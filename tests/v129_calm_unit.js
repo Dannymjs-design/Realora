@@ -7,7 +7,7 @@
 // did (checked against efdf6b7). Fixtures are shaped like Real's responses (NBA IND @ CLE as tests/v123_unit.js, NHL COL @ BOS as
 // tests/v122_unit.js, MLB NYY @ BOS, soccer ATA @ LEC as tests/look_unit.js).
 const { load, check, done } = require('./_script');
-const { execFileSync } = require('child_process'), path = require('path');
+const { gitShow, noHistory } = require('./_git'); // (1.70.0: a commit this checkout lacks fails in a shallow clone — tests/_git.js)
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const unesc = s => String(s).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -16,6 +16,7 @@ const Z = 1.2815516; // the 10th and the 90th of a normal
 const poisK = (lam, p) => { if (!(lam > 0)) return 0; let k = 0, t = Math.exp(-lam), s = t; while (s < p - 1e-12) { k++; t *= lam / k; s += t; } return k; };
 const BAND_RE = /<span class="lb"> · likely <span class="lbv">[^<]*<\/span><\/span>/, GAUGE_RE = /<span class="lg" [^>]*><span class="lgr">(?:<span class="lg[btd]"[^>]*><\/span>)*<\/span><\/span>/;
 const { n135 } = require('./_n135'); // (1.35's colours left out — see tests/_n135.js)
+const { clk169, mar169 } = require('./_n169'); // (1.69.0's clock in Real's form and a margin in words, mapped onto 1.28's line — see tests/_n169.js)
 const d1 = h => String(h).replace(/(<b class="lp">[^<\d]*)(\d+\.\d+)(<\/b>)/g, (m, a, v, c) => `${a}${(+v).toFixed(1)}${c}`); // (1.63.5: 1.28's projection to one decimal, as the panel writes it now)
 const strip = h => n135(String(h).replace(BAND_RE, '').replace(GAUGE_RE, '').replace(/ <span class="dim pfm">\([^<]*\)<\/span>/g, '').replace(/<span class="badge2 newsb(?: hard)? pfb">[^<]*<\/span> /g, '')).replace(/on track for /g, 'projected ').replace(/(<b class="lp">[^<\d]*)(\d+\.\d+)(<\/b>)/g, (m, a, v, c) => `${a}${(+v).toFixed(1)}${c}`); // (1.51: the live number says "on track for"; 1.63.5: to one decimal) // (the line as 1.28 drew it; 1.35's colours and their data left out; 1.65.0 (a): a prop's minutes / fouls chip and its badge too — tests/v165a_unit.js)
 const bandOfHtml = h => (String(h).match(/<span class="lbv">([^<]*)<\/span>/) || [])[1];
@@ -29,7 +30,7 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
   // (1.63.13: soccer's rest learns from what the game shows after the reading — gameOpen, checked in v16313_unit.js; this comparison with an older version is made with it switched off, so it still shows nothing ELSE changed)
   const SRC_NO_OPEN = (() => { const s0 = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), k = 'function gameOpen(expSince, goals, xgSince) {'; if (!s0.includes(k)) throw new Error('gameOpen not found'); return s0.replace(k, `${k} return 1;`); })();
   const S = load([...BASE, 'tickAt', 'bandOf', 'bandTxt', 'bandHtml', 'gaugeHtml', 'gaugeScale', 'gaugeAt', 'tickCalm', 'poisQ', 'liveNumsHtml', 'topHtml', 'projNumHtml', 'CSS', 'popHtml'], { settings: { minConf: 60 } }, { src: SRC_NO_OPEN });
-  let OLD = null; try { OLD = execFileSync('git', ['show', 'efdf6b7:real-predictor.user.js'], { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { OLD = null; }
+  const OLD = gitShow('efdf6b7');
   const O = OLD ? load(BASE, { settings: { minConf: 60 } }, { src: OLD }) : null;
 
   // ── the fixtures (each sets a copy of the script up the same way, so 1.28 and 1.29 can be held side by side) ──
@@ -242,17 +243,20 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
     check('Top picks: each live line\'s band and its gauge under it, the same as the card\'s — no %', rk2.length > 0 && rk2.every(l => !/%/.test(l) && (!/class="lt"/.test(l) || (BAND_RE.test(l) && GAUGE_RE.test(l)))), rk2.map(l => txtOf(l))); }
 
   // ── 7. display only: every pick is priced as 1.28 priced it, and its line reads as before but for the band ──
-  if (!O) check("1.28 (efdf6b7) isn't in this checkout (a shallow clone has no history that far back) — the before / after comparison is skipped", true);
+  if (!O) noHistory(check, 'efdf6b7', 'the tracker prices every pick exactly as 1.28 did');
   else {
     const diff = [];
+    // (1.69.0: 1.28's line with the clock in Real's form — h1 — and a margin in words — k1; the other side named from the reading's own names)
+    const othOf = rec => who => { const A = rec?.names?.a?.[0], H = rec?.names?.h?.[0]; return who === A ? H : who === H ? A : ''; };
+    const old169 = (h, rec) => mar169(clk169(d1(String(h))), othOf(rec));
     for (const [sport, set] of SETS) {
       const a = set(S), b = set(O);
       for (let i = 0; i < a.picks.length; i++) {
         const [ta, isProp, label] = a.picks[i], tb = b.picks[i][0];
         const sa = S.trackPick(ta, isProp, a.rec, S.cur.game, S.cur.liveBox), sb = O.trackPick(tb, isProp, b.rec, O.cur.game, O.cur.liveBox);
-        const nA = sa && sa.nums ? (({ spread, line, dir, tick, tickWhat, tot, bk, src, ...r }) => r)(sa.nums) : null, nB = sb && sb.nums ? sb.nums : null;
+        const nA = sa && sa.nums ? (({ spread, line, dir, tick, tickWhat, tot, bk, src, oth, ...r }) => r)(sa.nums) : null, nB = sb && sb.nums ? sb.nums : null; // (1.69.0 (k1): oth — a margin's other side, for its words; no price)
         const same = (!sa && !sb) || (!!sa && !!sb && Math.abs((sa.p ?? 0) - (sb.p ?? 0)) < 1e-12 && sa.txt === sb.txt && sa.done === sb.done && JSON.stringify(nA) === JSON.stringify(nB));
-        const ha = strip(S.trackHtml(ta, isProp, a.rec)), hb = d1(String(O.trackHtml(tb, isProp, b.rec)));
+        const ha = strip(S.trackHtml(ta, isProp, a.rec)), hb = old169(O.trackHtml(tb, isProp, b.rec), b.rec);
         if (!same || ha !== hb) diff.push([sport, label, { p: [sa?.p, sb?.p], txt: [sa?.txt, sb?.txt], html: ha === hb ? 'same' : [ha.slice(0, 200), hb.slice(0, 200)] }]);
       }
     }
@@ -260,15 +264,15 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
     for (const o of [{ box: nbaBox(14, { pf: 6 }), gone: true }, { box: [pl(1, 'Pascal', 'Siakam', { min: 20, pts: 30, reb: 3, '3fg': '3/5' }), pl(2, 'Jarrett', 'Allen', { min: 18, pts: 10, reb: 7 })] }, { game: Gm(60, 70, 3, 2, 0) }]) {
       const a = setNba(S, o), b = setNba(O, o);
       for (let i = 0; i < a.picks.length; i++) { const [ta, isProp, label] = a.picks[i]; if (o.gone && isProp) continue; /* (1.64.5: a player fouled out is settled in play on purpose — tests/v1645_den_unit.js) */ const sa = S.trackPick(ta, isProp, a.rec, S.cur.game, S.cur.liveBox), sb = O.trackPick(b.picks[i][0], isProp, b.rec, O.cur.game, O.cur.liveBox);
-        if (Math.abs((sa?.p ?? 0) - (sb?.p ?? 0)) > 1e-12 || sa?.txt !== sb?.txt || strip(S.trackHtml(ta, isProp, a.rec)) !== d1(String(O.trackHtml(b.picks[i][0], isProp, b.rec)))) diff.push(['nba variant', label]); }
+        if (Math.abs((sa?.p ?? 0) - (sb?.p ?? 0)) > 1e-12 || sa?.txt !== sb?.txt || strip(S.trackHtml(ta, isProp, a.rec)) !== old169(O.trackHtml(b.picks[i][0], isProp, b.rec), b.rec)) diff.push(['nba variant', label]); }
     }
     { // (the review's cases too: a player out hurt, baseball level in the 9th and the 10th)
       for (const status of ['Out', 'Questionable']) { const a = setNba(S), b = setNba(O); const inj = [{ player: { firstName: 'Pascal', lastName: 'Siakam' }, status }]; S.cur.liveInjuries = inj; O.cur.liveInjuries = inj;
         for (let i = 0; i < a.picks.length; i++) { const [ta, isProp, label] = a.picks[i], sa = S.trackPick(ta, isProp, a.rec, S.cur.game, S.cur.liveBox), sb = O.trackPick(b.picks[i][0], isProp, b.rec, O.cur.game, O.cur.liveBox);
-          if (Math.abs((sa?.p ?? 0) - (sb?.p ?? 0)) > 1e-12 || sa?.txt !== sb?.txt || strip(S.trackHtml(ta, isProp, a.rec)) !== d1(String(O.trackHtml(b.picks[i][0], isProp, b.rec)))) diff.push([`nba ${status}`, label]); }
+          if (Math.abs((sa?.p ?? 0) - (sb?.p ?? 0)) > 1e-12 || sa?.txt !== sb?.txt || strip(S.trackHtml(ta, isProp, a.rec)) !== old169(O.trackHtml(b.picks[i][0], isProp, b.rec), b.rec)) diff.push([`nba ${status}`, label]); }
         S.cur.liveInjuries = null; O.cur.liveInjuries = null; }
       const ra = mlbTied(S), rb = mlbTied(O);
-      ra.forEach((x, i) => { if (x.per < 9 && (Math.abs((x.st?.p ?? 0) - (rb[i].st?.p ?? 0)) > 1e-12 || x.st?.txt !== rb[i].st?.txt || strip(x.h) !== d1(rb[i].h))) diff.push(['mlb level', x.per, x.pick]); }); } // (1.29 track: level from the 9th on and extra innings are priced anew on purpose — tests/v129_track_unit.js's grid holds the rest to 1.28)
+      ra.forEach((x, i) => { if (x.per < 9 && (Math.abs((x.st?.p ?? 0) - (rb[i].st?.p ?? 0)) > 1e-12 || x.st?.txt !== rb[i].st?.txt || strip(x.h) !== old169(rb[i].h, { names: { a: ['NYY'], h: ['BOS'] } }))) diff.push(['mlb level', x.per, x.pick]); }); } // (1.29 track: level from the 9th on and extra innings are priced anew on purpose — tests/v129_track_unit.js's grid holds the rest to 1.28)
     check('the tracker prices every pick exactly as 1.28 did (its chance, its words, its numbers) — and each line reads as 1.28\'s once the band and gauge are taken out', !diff.length, diff.length ? diff : `${Object.keys(lines).length} picks in ${SETS.length} sports, 3 more NBA states, a player out hurt or questionable, baseball level in the 7th`);
   }
   done();

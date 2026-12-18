@@ -17,12 +17,13 @@
 // like Real's.
 // (1.69.0 h1, the watch of DSU @ WIS: the cards said "19:25.0 left" where the tiles said "19:25 left" — the old tenths on every card clock were the defect; every clock is now Real's form: whole seconds, tenths in the last minute)
 const { load, check, done } = require('./_script');
-const { execSync } = require('child_process');
+const { gitShow, noHistory } = require('./_git'); // (1.70.0: a commit this checkout lacks fails in a shallow clone — tests/_git.js)
+const { clk169 } = require('./_n169'); // (1.69.0 (h1): 1.40's clocks in Real's form — see tests/_n169.js)
 const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const odd = h => /\bNaN\b|\bundefined\b|\bnull%|Infinity|\[object/.test(txtOf(h)) || /data-[a-z]+="(NaN|undefined|null|Infinity|-Infinity)"/.test(h);
 const near = (a, b, e = 0.6) => Number.isFinite(+a) && Math.abs(+a - b) <= e;
-let old = null; try { old = execSync('git show d215ef3:real-predictor.user.js', { cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }).toString(); } catch { old = null; }
+const old = gitShow('d215ef3');
 
 const NAMES = ['predHtml', 'gameProjHtml', 'projLive', 'readAsPicks', 'stampReads', 'readFit', 'readHold', 'readNow', 'auditPred', 'tablesHtml', 'cur', 'view', 'diag'];
 // (1.63.13: soccer's rest learns from what the game shows after the reading — gameOpen, checked in v16313_unit.js; this comparison with an older version is made with it switched off, so it still shows nothing ELSE changed)
@@ -78,7 +79,7 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
     let same = 0, diff = [];
     for (const [sp, nm, pp, parts, ...qs] of other) for (const [m, t] of qs) { const ra = mkRec(sp, nm, pp, parts, [{ market: m, probability: 60, team: t }]), rb = JSON.parse(JSON.stringify(ra)); const gm = preGame(sp, nm); S.stampReads(ra.pred, ra, gm, null); O.stampReads(rb.pred, rb, gm, null); const a = ra.pred.market_reads[0], b = rb.pred.market_reads[0]; if (a.own === b.own && a.own_q === b.own_q) same++; else diff.push(`${m}: ${a.own} vs ${b.own}`); }
     check('…every read 1.40 priced is priced exactly as 1.40 did (soccer\'s halves, baseball\'s 1st inning, a side to score, overtime, a total)', diff.length === 0 && same >= 9, diff.join(' | ') || `${same} the same`);
-  } else check('(1.40 not in git here — the comparison with it is skipped)', true);
+  } else noHistory(check, 'd215ef3', '4. the readings left to the rules before 1.41, as 1.40 read them');
 
   // ── 2. held to its own projected score
   check('2. a chance more than 5 points from its own score is held 5 points from it: "COL to score in the 3rd period" 75 → 69.4 (own 64.4), Claude\'s 75 kept as held_from', near(colR.probability, colR.own + 5, 0.11) && colR.held_from === 75, JSON.stringify(colR));
@@ -135,9 +136,11 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
   const nq = [{ period: 'Q1', away: 27, home: 28 }, { period: 'Q2', away: 28, home: 28 }, { period: 'Q3', away: 27, home: 28 }, { period: 'Q4', away: 28, home: 28 }];
   const nbaR = mkRec('nba', nbaN, { away: 110, home: 112 }, nq), Q = (...ot) => L([['1st', 25, 25], ['2nd', 25, 25], ['3rd', 25, 25], ['4th', 25, 25], ...ot]);
   const bO = show(S, nbaR, { period: 5, periodName: 'OT', timeRemainingMinutes: 3, timeRemainingSeconds: 0, awayTeamScore: 104, homeTeamScore: 104 }, Q(['OT', 4, 4])), bOp = partsOf(bO);
-  const lt = (bOp.match(/<td class="otc"[^>]*>4 › <span class="lt" data-s="(\d+)" data-h="4" data-m="([\d.]+)"[^>]*>/) || []);
-  check('…NBA in overtime, 104-104 after 100-100 with 3:00 left: "● OT" 4 › 4 + the plain rate over 3 minutes (~7), running with the clock (data-s 180)', /● OT<\/th><th>Final<\/th>/.test(bOp) && lt[1] === '180' && near(+lt[2], 7.1, 1.5), bOp.slice(0, 800));
-  check('…its Final is regulation + overtime: 104 › 104 + the same rest', (() => { const f = bOp.match(/104 › <span class="lt" data-s="180" data-h="104" data-m="([\d.]+)"/); return f && +f[1] === +lt[2]; })(), bOp.slice(-800));
+  // (1.70.0 (a), its review: level with 3:00 left in overtime is inside the foul game's way in — each ticker holds its measured points in its
+  //  base, data-h = 4 + kp, and slides the rest; what is still to come is kp + data-m, the plain rate's ~7 and that)
+  const lt = (bOp.match(/<td class="otc"[^>]*>4 › <span class="lt" data-s="(\d+)" data-h="(4(?:\.\d+)?)" data-m="([\d.]+)"[^>]*>/) || []), ltKp = +lt[2] - 4, ltMore = ltKp + +lt[3];
+  check('…NBA in overtime, 104-104 after 100-100 with 3:00 left: "● OT" 4 › 4 + the plain rate over 3 minutes (~7), running with the clock (data-s 180)', /● OT<\/th><th>Final<\/th>/.test(bOp) && lt[1] === '180' && near(ltMore, 7.1, 1.5), bOp.slice(0, 800));
+  check('…its Final is regulation + overtime: 104 › 104 + the same rest', (() => { const f = bOp.match(/104 › <span class="lt" data-s="180" data-h="(104(?:\.\d+)?)" data-m="([\d.]+)"/); return f && near(+f[1] - 104, ltKp, 1e-4) && +f[2] === +lt[3]; })(), bOp.slice(-800));
   check('…the legend\'s time left coloured by overtime\'s own length (3:00 of 5 — green), not by the game\'s 48 minutes (red)', /<span class="lc g-a">3:00<\/span>/.test(legendOf(bO)), legendOf(bO));
   const b2 = partsOf(show(S, nbaR, { period: 6, periodName: '2OT', timeRemainingMinutes: 1, timeRemainingSeconds: 0, awayTeamScore: 112, homeTeamScore: 110 }, Q(['OT', 5, 5], ['2OT', 7, 5])));
   check('…a 2nd overtime: one column for every overtime (IND 12, CLE 10 so far), its title naming the 2nd', /<th class="otc" title="every overtime \(now the 2nd\): now › on track for[^"]*">● OT<\/th>/.test(b2) && /^12 › /.test(nums(b2, 0)) && /^10 › /.test(nums(b2, 1)), b2.slice(0, 400));
@@ -280,8 +283,8 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
       [nhlR, { period: 2, periodName: '2nd', timeRemainingMinutes: 10, timeRemainingSeconds: 0, awayTeamScore: 2, homeTeamScore: 1 }, L([['1st', 1, 1], ['2nd', 1, 0]])],
       [socR, { period: 2, periodName: '2nd Half', timeRemainingMinutes: 70, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 0 }, L([['1st', 1, 0], ['2nd', 0, 0]])]];
     const strip = h => h.replace(/<div class="headline">[\s\S]*?(?=<div class="tabs">)/, '').replace(/ data-g="[^"]*"/g, '').replace(/🔧 \d+</g, '🔧<').replace(/<span class="sw">[\s\S]*?<\/span>(?:<button class="rdi[^>]*>[^<]*<\/button>)?(?:<span class="sw rds">[\s\S]*?<\/span>)?/g, ''); // (1.42: the switcher — Pre-game, Live and ≡ — is 1.42's own; 1.45: the tiles over the tabs follow the game in the Live view) // (each cell's key carries the reading's time — the same either way; the 🔧 count is §2's audit notes)
-    const diffs = cases.map(([rec, g, per]) => strip(show(S, rec, g, per)).replace(/>Team picks \(\d+\)</g, '>Team picks<').replace(/<div class="wibox shut">[\s\S]*?<\/div>/, '').replace(/now › on track for/g, 'now › projected').replace(/ · on track for /g, ' · projected ').replace(/ · <span class="trd t-mid"[^>]*>[^<]*<\/span>/g, '') === strip(show(O, rec, g, per))); // (1.66.0 (b): the legend may say which way the game's total has been going — trdOf; this test draws one game at moments out of order) // (1.51: the live number says "on track for"; 1.58: a pre-game reading's What-if button is 1.58's own)
+    const diffs = cases.map(([rec, g, per]) => strip(show(S, rec, g, per)).replace(/>Team picks \(\d+\)</g, '>Team picks<').replace(/<div class="wibox shut">[\s\S]*?<\/div>/, '').replace(/now › on track for/g, 'now › projected').replace(/ · on track for /g, ' · projected ').replace(/ · <span class="trd t-mid"[^>]*>[^<]*<\/span>/g, '') === clk169(strip(show(O, rec, g, per)))); // (1.69.0 (h1): 1.40's clock in Real's form — "18:00.0 left" is "18:00 left" now, tests/_n169.js) (1.66.0 (b): the legend may say which way the game's total has been going — trdOf; this test draws one game at moments out of order) // (1.51: the live number says "on track for"; 1.58: a pre-game reading's What-if button is 1.58's own)
     check('5. before the game and in regulation (NBA, NHL, soccer — no chances), the Projections tab is byte for byte 1.40\'s', diffs.every(Boolean), JSON.stringify(diffs));
-  } else check('(1.40 not in git here — the byte-for-byte comparison is skipped)', true);
+  } else noHistory(check, 'd215ef3', '5. byte for byte as 1.40 elsewhere');
   done();
 })();

@@ -3,9 +3,11 @@
 // level from the 9th on, the soccer Projections tab's part being played — and a before / after grid: every other state priced exactly as
 // 1.28's script priced it (p, words, numbers, scoreDecided, the Projections tab), compared with that script itself when git has it.
 //   node tests/v129_track_unit.js
-const path = require('path'), { execSync } = require('child_process');
+const path = require('path');
 const { load, check, done } = require('./_script');
+const { gitShow, noHistory } = require('./_git'); // (1.70.0: a commit this checkout lacks fails in a shallow clone — tests/_git.js)
 const { n135 } = require('./_n135'); // (1.35's colours left out — see tests/_n135.js)
+const { clk169 } = require('./_n169'); // (1.69.0 (h1): 1.28's clocks in Real's form — see tests/_n169.js)
 
 const NAMES = ['trackPick', 'liveBase', 'fracLeftRaw', 'scoreDecided', 'pickState', 'projLive', 'cur', 'bandOf', 'bandTxt', 'xiLeft', 'xiPlayOn', 'xiRuns', 'extBase',
   'PULL_SECS', 'PULL_SHARE', 'PULL_RAMP', 'EN_RATE', 'X_RATE', 'XI_RUNS_MLB', 'endState', 'liveNumsHtml', 'woHalf', 'sideDist', 'xiGame', 'xiView', 'fmtSigned'];
@@ -14,7 +16,7 @@ const SRC_NO_OPEN = (() => { const s0 = require('fs').readFileSync(require('path
 const S = load(NAMES, {}, { src: SRC_NO_OPEN });
 let OLD = null, why = '';
 try { // the script this unit started from (1.28 + wave 1) — the grid's "before"
-  const src = execSync('git show a932a06:real-predictor.user.js', { cwd: path.join(__dirname, '..'), stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }).toString();
+  const src = gitShow('a932a06'); if (src == null) throw new Error('git show a932a06 could not be read');
   OLD = load(NAMES.filter(n => ['trackPick', 'liveBase', 'fracLeftRaw', 'scoreDecided', 'pickState', 'projLive', 'cur', 'endState'].includes(n)), {}, { src });
 } catch (e) { why = String(e.message || e).split('\n')[0]; }
 
@@ -344,11 +346,11 @@ check('bandOf "b" with nothing usable → no band', S.bandOf({ kind: 'count', ha
 }
 
 // ─────────────────────────────── 7. the grid: every other state as 1.28 priced it ───────────────────────────────
-if (!OLD) check(`grid: the 1.28 script isn't in this checkout (git show a932a06 — ${why}) — the before / after grid is skipped`, true);
+if (!OLD) noHistory(check, 'a932a06', `grid: every other state as 1.28 priced it (${why})`);
 else {
-  const sig = r => (r == null ? 'null' : JSON.stringify({ p: r.p, txt: r.txt, done: r.done || null, share: r.share, nums: r.nums ? (({ tp, tot, bk, ...o }) => o)(r.nums) : null, capped: r.capped || null })); // (1.29.1's tp — a part-of-game moneyline whose level end pushes — is the gauge card's display flag, no price; 1.35's tot and bk are the time left's colour and the band's memory, no price)
+  const sig = r => (r == null ? 'null' : JSON.stringify({ p: r.p, txt: r.txt, done: r.done || null, share: r.share, nums: r.nums ? (({ tp, tot, bk, oth, ...o }) => o)(r.nums) : null, capped: r.capped || null })); // (1.29.1's tp — a part-of-game moneyline whose level end pushes — is the gauge card's display flag, no price; 1.35's tot and bk are the time left's colour and the band's memory, no price; 1.69.0 (k1)'s oth is a margin's other side, for its words — no price)
   const baseSig = B => { if (!B) return 'null'; const o = { ...B }; delete o.so; delete o.en; delete o.enD; delete o.pp; delete o.ppD; delete o.nhw; return JSON.stringify(o); }; // (1.65.0 (e): pp, ppD, nhw — the power play and the walk's inputs, none without Real's notice)
-  const partSig = P => (P ? JSON.stringify({ fin: P.fin, legend: n135(P.legend).replace(/now › on track for/g, 'now › projected'), parts: P.__parts }) : 'null');
+  const partSig = P => (P ? JSON.stringify({ fin: P.fin, legend: clk169(n135(P.legend)).replace(/now › on track for/g, 'now › projected'), parts: P.__parts }) : 'null');
   const PICKS = {
     nhl: [tp('Moneyline', 'TOR', 'TOR'), tp('Moneyline', 'BOS', 'BOS'), tp('Puck Line', 'TOR -1.5', 'TOR'), tp('Puck Line', 'BOS +1.5', 'BOS'), tp('Puck Line', 'TOR +1.5', 'TOR'), tp('Puck Line', 'BOS -0.5', 'BOS'),
       tp('Total Goals', 'Over 5.5', 'game'), tp('Total Goals', 'Under 5.5', 'game'), tp('Total Goals', 'Over 6.5', 'game'), tp('TOR Team Total', 'Over 2.5', 'TOR'), tp('BOS Team Total', 'Under 2.5', 'BOS'), tp('TOR Team Total', 'Over 3.5', 'TOR'),
@@ -388,7 +390,7 @@ else {
   // a few more in MLB's play-offs (1.29 review: their "decided by" is now walk-off-aware too — onTie for every baseball game — so a baseball
   // margin question is compared below by its words and its direction, not its exact price)
   STATES.mlbpost = STATES.mlb.map(([g, p]) => [{ ...g, seasonType: 'post' }, p]); PICKS.mlbpost = [...PICKS.mlb, tp('Game decided by 1 run', 'Yes', 'game', 'other'), tp('Winning Margin', 'NYY by 2+', 'NYY', 'other')]; READS.mlbpost = READS.mlb;
-  let n = 0, diff = [], nBb = 0, nLvl = 0, nSoc = 0, nOt = 0, nFin = 0, nWalk = 0; const bbMoved = [], socBad = [], otBad = [], walkBad = [];
+  let n = 0, diff = [], nBb = 0, nLvl = 0, nSoc = 0, nOt = 0, nFin = 0, nWalk = 0, nXi = 0; const bbMoved = [], socBad = [], otBad = [], walkBad = [], xiBad = [];
   for (const sp of Object.keys(STATES)) for (const rec of READS[sp]) for (const [g, per] of STATES[sp]) {
     const sport = g.sport;
     for (const X of [S, OLD]) set(X, g, per);
@@ -405,6 +407,16 @@ else {
       if (/^(mlb|ncaabb)$/.test(sport) && /decided by/i.test(t.market) && r1 !== r0) { // (a level end is now played on by the walk-off's rule: "or fewer" only ever likelier)
         const a1 = JSON.parse(r1), a0 = JSON.parse(r0); nBb++;
         if (!(a1.txt === a0.txt && a1.done === a0.done && a1.p >= a0.p - 1e-12 && a1.p - a0.p < 0.1 && d1 === d0)) bbMoved.push(`${sp} ${g.periodName} ${t.market}: ${a0.p} → ${a1.p}`);
+        continue;
+      }
+      // (1.68.0 (h) review: "Extra innings" in the 9th by its halves — Real's words (xiLeft), the walk-off's rule at each side's half-inning
+      //  rate (xiGame) — priced anew by design, checked in tests/v168h_unit.js R1. Here: its top open, in words naming the half ("2 apart ·
+      //  top of the 9th", was "with ~0.5 innings left"), flagged xo for the drift trigger; the home side ahead at "Bot 9th": settled — no extra innings)
+      if (/^(mlb|ncaabb)$/.test(sport) && /^extra innings$/i.test(t.market) && +g.period === 9 && r1 !== r0) {
+        const a1 = JSON.parse(r1), a0 = JSON.parse(r0), no = /^no$/i.test(t.pick), half = (/^(top|bot)\b/i.exec(g.periodName) || [])[1]; nXi++;
+        const ok = d1 === d0 && (/^top$/i.test(half || '') ? a1.p > 0 && a1.p < 1 && a1.done === a0.done && a1.share === a0.share && a1.txt === String(a0.txt).replace(/ with ~0\.5 innings left$/, ' · top of the 9th') && a1.txt !== a0.txt && R1.xo === true
+          : /^bot$/i.test(half || '') && g.homeTeamScore > g.awayTeamScore ? a1.p === (no ? 1 : 0) && a1.done === (no ? 'won' : 'lost') && a1.txt === 'no extra innings' : false);
+        if (!ok) xiBad.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}: ${r0} ≠ ${r1}`);
         continue;
       }
       // (1.29 final review: a whole-game line on the score, level in regulation late in a sport whose level end goes on, has no calm band
@@ -432,6 +444,7 @@ else {
   check(`grid: the lines a level end now sends to overtime late in regulation (${nOt}, 1.63.1) moved in their price and its note alone`, nOt > 0 && !otBad.length, otBad.slice(0, 6).join(' | '));
   check(`grid: baseball "decided by N or fewer" not yet level from the 9th (${nBb} moved): the same words, only its level-end share redone by the walk-off — likelier, by under 10 points`, bbMoved.length === 0 && nBb > 0, bbMoved.join(' | '));
   check(`grid: the one- or two-goal 3rd periods inside 10:00 (${nWalk}, 1.65.0 (e)) are all walked — the pull's lift on`, nWalk >= 4 && !walkBad.length, walkBad.join(' | '));
+  check(`grid: baseball's "Extra innings" in the 9th (${nXi}, 1.68.0 (h) review): its top open in words naming the half, the home side ahead at "Bot 9th" settled — no extra innings`, nXi >= 4 && !xiBad.length, xiBad.slice(0, 4).join(' | '));
   check(`grid: ${n} prices, words, numbers, scoreDecided and Projections-tab rows outside the states this unit changed — identical to 1.28's`, diff.length === 0, diff.slice(0, process.env.ALLDIFF ? 999 : 6).join(' | ') || `${n} compared`);
   check(`grid: ${nLvl} lines level late in regulation (NHL 3-3 with 1:00 left, NFL 21-21 with 0:40) lost only their calm band — the rest as 1.28's`, nLvl >= 10, nLvl);
   // and the states it did change differ (the grid would be blind otherwise)

@@ -119,7 +119,7 @@ const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, 
 
 // ── 4. the games-list harness reads women's college games ─────────────────────────────────────────────────────────────────────
 {
-  const H = fs.readFileSync(path.join(__dirname, '..', 'tools', 'watch', 'gameslist.js'), 'utf8');
+  const H = ['gameslist.js', 'standin.js', 'serve.js'].map(f => fs.readFileSync(path.join(__dirname, '..', 'tools', 'watch', f), 'utf8')).join('\n'); // (the stand-in's sports and the basketball test live in the modules gameslist.js shares with games.js)
   T('tools/watch/gameslist.js has women\'s college basketball (list 3 made no readings: "reading \'parts\'")', () => [/ncaaw: \{ parts: 4, len: 10/.test(H) && /s === 'ncaaw'/.test(H), '']);
 }
 done();

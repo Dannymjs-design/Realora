@@ -110,7 +110,9 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
   // overtime: every part of regulation played; what's left at the plain overtime rate, as the picks have it
   { const g = { ...F.game, period: 5, periodName: 'OT', timeRemainingMinutes: 3, timeRemainingSeconds: 0, awayTeamScore: 105, homeTeamScore: 105 };
     const h = show(g, { livePeriods: [F.periods[0], F.periods[1], F.periods[2], { label: '4th', awayTeamScore: 25, homeTeamScore: 27 }, { label: 'OT', awayTeamScore: 0, homeTeamScore: 0 }] });
-    const p = partsOf(h), ms = [...p.matchAll(/data-s="180" data-h="105" data-m="([\d.]+)"/g)].map(m => +m[1]);
+    // (1.70.0 (a), its review: level with 3:00 left in overtime is inside the foul game's way in — the Final's ticker holds its measured
+    //  points in its base, data-h = 105 + kp, and slides the rest; "105 ›" is still the score, and what is to come is kp + data-m)
+    const p = partsOf(h), ms = [...p.matchAll(/105 › <span class="lt" data-s="180" data-h="(105(?:\.\d+)?)" data-m="([\d.]+)"/g)].map(m => +(+m[1] - 105 + +m[2]).toFixed(4));
     check('in overtime every part of regulation shows what it came to (Q4 25 / 27), none marked as being played (1.41: overtime\'s own column is — ● OT)', (p.match(/●/g) || []).length === 1 && /● OT<\/th><th>Final<\/th>/.test(p) && p.includes('<td title="the reading: 28"><b>25</b></td>') && p.includes('<td title="the reading: 28"><b>27</b></td>'));
     check('…the final: 105 › more at the plain overtime rate (the same for both sides, a few points — the reading\'s 110 isn\'t chased)', ms.length === 2 && ms[0] === ms[1] && ms[0] > 2 && ms[0] < 15, ms);
     check('…the legend runs the overtime\'s own clock (3:00)', /Live — now › on track for · <span class="lt" data-s="180"[^>]*><span class="lc">3:00<\/span> left/.test(h) && !odd(h) && attrsFinite(h)); }

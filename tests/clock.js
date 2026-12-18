@@ -71,7 +71,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await sleep(6000);
     // (1.63.5: a tile's clock ticks too and carries no projection — the line looked at is a card's, one not held to the box (data-hd), with the most still to come)
     const grab = () => pg.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; if (!r) return null; const el = [...r.querySelectorAll('.lt[data-t="1"]')].filter(x => x.querySelector('.lp') && !x.dataset.hd).sort((x, y) => Math.abs(+y.dataset.m) - Math.abs(+x.dataset.m))[0], hc = r.querySelector('.gclk'), sc = r.querySelector('.live .sc');
-      return { clock: el ? el.querySelector('.lc').textContent : null, proj: el ? el.querySelector('.lp').textContent : null, dot: el ? el.closest('.trk, .rk2')?.querySelector('.lgd')?.style.getPropertyValue('--x') || null : null, head: hc ? hc.textContent : null, score: sc ? sc.textContent.trim() : null }; });
+      return { at: Date.now(), clock: el ? el.querySelector('.lc').textContent : null, proj: el ? el.querySelector('.lp').textContent : null, dot: el ? el.closest('.trk, .rk2')?.querySelector('.lgd')?.style.getPropertyValue('--x') || null : null, head: hc ? hc.textContent : null, score: sc ? sc.textContent.trim() : null }; });
     const first = await grab();
     check(`${where}: the live lines are up with their clocks (Real's clock not seen running yet: still)`, !!first && !!first.clock && !!first.head, first);
     // Real's clock runs (pushed every second)
@@ -80,7 +80,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const r1 = await grab(); await sleep(2000); const r2 = await grab();
     const secs = s => { const m = /^(\d+):(\d+)(?:\.(\d))?$/.exec(s || ''); return m ? +m[1] * 60 + +m[2] + (m[3] ? +m[3] / 10 : 0) : NaN; };
     const ran = secs(r1.clock) - secs(r2.clock), ranHead = secs(r1.head) - secs(r2.head);
-    check(`${where}: while Real's clock runs, the panel's runs at the real second (2 s → about 2 s off the line's clock and the LIVE line's), and the projection moves with it`, ran > 1.2 && ran < 2.8 && ranHead >= 1 && ranHead <= 3 && (r1.proj !== r2.proj || (!!r1.dot && r1.dot !== r2.dot)), { r1, r2, ran, ranHead }); // (1.63.5: at one decimal a slow line's number can hold for 2 s — its gauge's dot, drawn from the same projection, moves every frame)
+    // (1.70.0: the clocks show whole seconds since 1.69.0 (h1), so two looks `el` seconds apart — the page's own time between them, a slow
+    // machine's grab included — read el ± 1 s apart; 2.8 s at most was a tenths-of-a-second clock's bound, and a 2.3 s gap read 3 s)
+    const el = (r2.at - r1.at) / 1000, near = x => x >= 1 && Math.abs(x - el) < 1.05;
+    check(`${where}: while Real's clock runs, the panel's runs at the real second (2 s → about 2 s off the line's clock and the LIVE line's), and the projection moves with it`, near(ran) && near(ranHead) && (r1.proj !== r2.proj || (!!r1.dot && r1.dot !== r2.dot)), { r1, r2, ran, ranHead, el: +el.toFixed(2) }); // (1.63.5: at one decimal a slow line's number can hold for 2 s — its gauge's dot, drawn from the same projection, moves every frame)
     // a timeout: Real's clock stops
     await pg.evaluate(() => { window.__sock.running = false; }); await sleep(5000);
     const s1 = await grab(); await sleep(2500); const s2 = await grab();
@@ -103,7 +106,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const hd = (await pg.evaluate(() => { window.__mo.disconnect(); return window.__hd; })).map(secs).filter(Number.isFinite).filter((x, k, a) => !k || x !== a[k - 1]);
       const lcs = (await pg.evaluate(() => window.__lc || [])).map(secs).filter(Number.isFinite).filter((x, k, a) => !k || x !== a[k - 1]);
       const ups = hd.slice(1).map((x, k) => x - hd[k]).filter(x => x > 0), upsL = lcs.slice(1).map((x, k) => x - lcs[k]).filter(x => x > 0.05);
-      check(`${where}: …and no turn of the panel's own leaves its clock above where it was — the LIVE line's nor a line's (a re-draw writes the clock shown, never Real's last number)`, hd.length > 20 && !ups.length && lcs.length > 20 && !upsL.length, { looks: hd.length, ups, lineLooks: lcs.length, upsL: upsL.map(x => +x.toFixed(1)) });
+      // (1.70.0: the looks are the clock's distinct numbers, one a second of a whole-second clock — the window's own seconds, about 20, less
+      // 3: "more than 20" asked for more numbers than the window had seconds on a slow machine's 20 s window)
+      const win = seen[0] - seen[seen.length - 1];
+      check(`${where}: …and no turn of the panel's own leaves its clock above where it was — the LIVE line's nor a line's (a re-draw writes the clock shown, never Real's last number)`, win > 12 && hd.length >= win - 3 && !ups.length && lcs.length >= win - 3 && !upsL.length, { looks: hd.length, ups, lineLooks: lcs.length, upsL: upsL.map(x => +x.toFixed(1)), win });
       await pg.evaluate(() => { window.__sock.running = false; window.__sock.sparse = 0; });
       const steps = seen.slice(1).map((x, k) => seen[k] - x), moved = seen[0] - seen[seen.length - 1];
       check(`${where}: Real sending its clock only every 8 s: the panel's clock keeps running between the updates (about 20 s in 20 s), never jumps (no step over 1.6 s) and never goes back`, moved > 12 && moved < 26 && steps.every(x => x >= -0.05 && x <= 1.6), { moved, maxStep: Math.max(...steps), minStep: Math.min(...steps), secs: (tms[tms.length - 1] / 1000).toFixed(1), seen: seen.join(' ') });

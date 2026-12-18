@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.69.0
+// @version      1.70.0
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -53,7 +53,7 @@
   const storeFam = k => { try {
     return /^learn:/.test(k) ? 'learner' : /^learnbak:/.test(k) ? 'learner backup' : PRED_KEY_RE.test(k) ? 'saved readings'
       : /^(flow2|flow1|pbp2|pbp1|top1|cmt2|cmt1|h2hbox|tn2|tn1|gfeed|scorebook|shotchart):|^flowidx2?$/.test(k) ? 'Real summaries cache'
-      : /^(stand|standinfo|rank|tags):/.test(k) ? 'standings, ratings & tags' : /^(diag|netx?|netk|slow)$/.test(k) ? 'problem log'
+      : /^(stand|standinfo|rank|tags):/.test(k) ? 'standings, ratings & tags' : /^(diag|netx?|netk|netn|slow)$/.test(k) ? 'problem log'
       : /^sgp:/.test(k) ? 'combos' : /^r1:|^r1keep$/.test(k) ? 'kept first steps' : /^wl:/.test(k) ? 'watch log' : /^mine:|^mybets$/.test(k) ? 'your bets' : /^(livec|ev):|^(scard|lnSt|offscript)$/.test(k) ? 'the checks\' own records' : /^(slate|bgGroup):|^(bgRead|bgLease|bgLearn|bgStopped|bgBackoff|bgRest|bgQueued|readBusy)$/.test(k) ? 'background reader' : 'settings & small';
   } catch { return 'settings & small'; } };
   /** (1.28) Writes; false when Tampermonkey throws (storage full, unavailable) — the old value is kept, and the problem log says so once a
@@ -140,7 +140,10 @@
   // whose check knows only Real, Anthropic and the Edge, never sees them in 'net' and never flags them; this version reads both.)
   // (1.29.2: Kalshi's public live game data — the live clock's, opt-in — under one more key, 'netk', so a tab still on 1.29.1, whose check
   // knows the outside scoreboards but not Kalshi, never sees it in 'net' or 'netx' and never flags it.)
-  const NET_KEY = 'net', NETX_KEY = 'netx', NETK_KEY = 'netk', net = { session: {}, pending: {}, pendingX: {}, pendingK: {}, pendingP: {}, sessionP: {} };
+  // (1.70.0: NCAA.com's game feed — an outside scoreboard since 1.69.0 — under one more key, 'netn', the same way: a tab still on 1.68.0 or
+  // before, whose check knows the scoreboards of 1.29 but not NCAA.com, read 1.69.0's count of it in 'netx' and said "⚠ SOMETHING OTHER
+  // THAN GET …" — tests/v1292_kalshi_unit.js's tab on 1.29.1, a comparison only CI ran: a shallow clone has no 1.29.1 to read.)
+  const NET_KEY = 'net', NETX_KEY = 'netx', NETK_KEY = 'netk', NETN_KEY = 'netn', net = { session: {}, pending: {}, pendingX: {}, pendingK: {}, pendingN: {}, pendingP: {}, sessionP: {} };
   /* 1.66.1 — Real's reads counted by kind (the CLE @ ORL watch on 1.66.0: "1,141 GETs by 00:44 … the record counts by host only, so I
    * couldn't tell which timer read most"; the user took the idea: "add all the feature ideas") — the 🔧 report and view say "light ×402 ·
    * stats ×310 · comments ×95 …", so 1.66's faster reads can be seen to stay gentle. A kind is the path's words alone (`netKind`: no id, no
@@ -151,24 +154,31 @@
   const netKind = path => { try { const w = String(path || '').split(/[?#]/)[0].split('/').filter(Boolean), out = []; if (NET_KIND_ONE.has(String(w[0] || '').toLowerCase())) return w[0].toLowerCase(); for (let i = 0; i < w.length; i++) { const x = w[i], prev = w[i - 1]; if (/\d/.test(x) || prev === 'sport' || prev === 'home' || prev === 'games' || x === 'games' || x === 'sport') continue; out.push(x.toLowerCase().replace(/[^a-z-]/g, '').slice(0, 24)); } const k = out.filter(Boolean).slice(-2).join('/'); return k || 'other'; } catch { return 'other'; } };
   const netTallyP = path => { const k = netKind(path); net.sessionP[k] = (net.sessionP[k] || 0) + 1; net.pendingP[k] = (net.pendingP[k] || 0) + 1; };
   const KALSHI_HOST = 'api.elections.kalshi.com', KALSHI_NET = `GET ${KALSHI_HOST}`;
-  const netTally = (method, host) => { const k = `${method} ${host}`, P = k === KALSHI_NET ? net.pendingK : extHostSet.has(k) ? net.pendingX : net.pending; net.session[k] = (net.session[k] || 0) + 1; P[k] = (P[k] || 0) + 1; };
+  const netTally = (method, host) => { const k = `${method} ${host}`, P = k === KALSHI_NET ? net.pendingK : extNewSet.has(k) ? net.pendingN : extHostSet.has(k) ? net.pendingX : net.pending; net.session[k] = (net.session[k] || 0) + 1; P[k] = (P[k] || 0) + 1; };
   const netStored = () => { const t = gv(NET_KEY, null); return t && t.by && t.since ? t : { since: Date.now(), by: {} }; };
   /** The outside scoreboards' counts — nothing from before the record's own start (a Clear made in a 1.28 tab resets 'net' only). */
   const netxStored = (base = netStored()) => { const t = gv(NETX_KEY, null); return t && t.by && t.since && t.since >= base.since ? t : { since: base.since, by: {} }; };
   /** Kalshi's counts (1.29.2) — the same way: nothing from before the record's own start (a Clear made in a 1.29.1 tab resets 'net'). */
   const netkStored = (base = netStored()) => { const t = gv(NETK_KEY, null); return t && t.by && t.since && t.since >= base.since ? t : { since: base.since, by: {} }; };
+  /** NCAA.com's counts (1.70.0) — the same way: nothing from before the record's own start (a Clear made in a 1.68.0 tab resets 'net'). */
+  const netnStored = (base = netStored()) => { const t = gv(NETN_KEY, null); return t && t.by && t.since && t.since >= base.since ? t : { since: base.since, by: {} }; };
   /** Real's reads by kind (1.66.1) — the same way: nothing from before the record's own start. */
   const netpStored = (base = netStored()) => { const t = gv(NETP_KEY, null); return t && t.by && t.since && t.since >= base.since ? t : { since: base.since, by: {} }; };
   const netpAll = () => { const t = netpStored(), by = { ...t.by }; for (const [k, n] of Object.entries(net.pendingP)) by[k] = (by[k] || 0) + n; return { since: t.since, by }; };
   const netKindLine = by => { const e = Object.entries(by || {}).sort((a, b) => b[1] - a[1]); return e.length ? e.slice(0, 14).map(([k, n]) => `${k} ×${n}`).join(' · ') + (e.length > 14 ? ` · ${e.length - 14} more kinds` : '') : ''; };
+  /** (1.70.0) What a 1.69.0 tab counted of NCAA.com under 'netx' moved under 'netn', once a tab — so a tab still on 1.68.0 stops reading it
+   *  there; the record's totals the same (netAll reads both). Nothing from before the record's own start is moved (netxStored). */
+  const netnMove = () => { const base = netStored(), x = netxStored(base), ks = Object.keys(x.by).filter(k => extNewSet.has(k)); if (!ks.length) return; const n = netnStored(base); for (const k of ks) { n.by[k] = (n.by[k] || 0) + (+x.by[k] || 0); delete x.by[k]; } gs(NETX_KEY, x); gs(NETN_KEY, n); };
   const netFlush = () => {
+    if (!net.movedN) { net.movedN = true; try { netnMove(); } catch { /* tried once a tab */ } }
     const ks = Object.keys(net.pending); if (ks.length) { const t = netStored(); for (const k of ks) t.by[k] = (t.by[k] || 0) + net.pending[k]; net.pending = {}; gs(NET_KEY, t); }
     const kx = Object.keys(net.pendingX); if (kx.length) { const t = netxStored(); for (const k of kx) t.by[k] = (t.by[k] || 0) + net.pendingX[k]; net.pendingX = {}; gs(NETX_KEY, t); }
     const kp = Object.keys(net.pendingP); if (kp.length) { const t = netpStored(); for (const k of kp) t.by[k] = (t.by[k] || 0) + net.pendingP[k]; net.pendingP = {}; gs(NETP_KEY, t); } // (1.66.1: Real's reads by kind — counts only)
     const kk = Object.keys(net.pendingK); if (kk.length) { const t = netkStored(); for (const k of kk) t.by[k] = (t.by[k] || 0) + net.pendingK[k]; net.pendingK = {}; gs(NETK_KEY, t); } // (counts only — 1.29.2)
+    const kn = Object.keys(net.pendingN); if (kn.length) { const t = netnStored(); for (const k of kn) t.by[k] = (t.by[k] || 0) + net.pendingN[k]; net.pendingN = {}; gs(NETN_KEY, t); } // (counts only — 1.70.0)
   };
   /** Every tab's counts (stored) plus this tab's not yet written: { since, by }. */
-  const netAll = () => { const t = netStored(), x = netxStored(t), kx = netkStored(t), by = { ...t.by }; for (const src of [x.by, kx.by, net.pending, net.pendingX, net.pendingK]) for (const [k, n] of Object.entries(src)) by[k] = (by[k] || 0) + n; return { since: t.since, by }; };
+  const netAll = () => { const t = netStored(), x = netxStored(t), kx = netkStored(t), nx = netnStored(t), by = { ...t.by }; for (const src of [x.by, kx.by, nx.by, net.pending, net.pendingX, net.pendingK, net.pendingN]) for (const [k, n] of Object.entries(src)) by[k] = (by[k] || 0) + n; return { since: t.since, by }; };
   const netLine = tally => { const e = Object.entries(tally || {}).sort((a, b) => b[1] - a[1]); return e.length ? e.map(([k, n]) => `${k} ×${n}`).join(' · ') : 'none yet'; };
   // (1.26: a POST to his own Edge address is the summary of a reading — `edgeSend` — and is allowed too.)
   // (1.29: a GET to an outside scoreboard — the NHL's own feed, ESPN's, the NBA's — is the live clock's (extClock): the address only, no
@@ -177,6 +187,7 @@
   // college feed and the NBA's play-by-play as clock sources in 1.69.0?": "Yes please". The NBA's play-by-play is on cdn.nba.com.)
   const EXT_HOSTS = { nhl: 'api-web.nhle.com', espn: 'site.api.espn.com', nba: 'cdn.nba.com', ncaa: 'sdataprod.ncaa.com' };
   const extHostSet = new Set(Object.values(EXT_HOSTS).map(h => `GET ${h}`));
+  const extNewSet = new Set([`GET ${EXT_HOSTS.ncaa}`]); // (1.70.0: the scoreboards a tab on 1.68.0 or before doesn't know — counted under 'netn', above)
   // (1.30: a read through Real's own reader on a page Real hasn't signed in goes to Real's signed-out server, mobileweb.realapp.com —
   // still a GET to Real, counted as such by realGetApp; it used to make the report and the 🔧 view shout "⚠ SOMETHING OTHER THAN GET".)
   const REAL_GETS = new Set(['GET web.realapp.com', 'GET mobileweb.realapp.com']);
@@ -777,6 +788,79 @@
     const here = () => { try { return String(cur.watch?.id ?? cur.gameId ?? ''); } catch { return ''; } }; // (a pinned game is cur.watch's — second review)
     while (feedCards.size > FEED_CARD_GAMES) { const old = [...feedCards.keys()].find(x => x !== here()); if (old == null) break; feedCards.delete(old); }
   }
+  /* 1.70.0 (d) D1 — an NHL player thrown out of the game (CAR @ UTA replayed: Jarvis's "Boarding + Game-misconduct" at P2 16:11 — his
+   * "Shots on Goal Under 2.5" stayed "has 0 (7:22 on ice) … on track for 0.9", a combo's leg "needs 3 more", until the final). A game
+   * misconduct, a match penalty or a gross misconduct sends him off for the rest of the game; a plain major, a minor or a 10-minute
+   * misconduct does not. Read from the plays the panel already holds — the plays and feeds its own reads bring (realGetRaw's wrapper:
+   * ejSee) and the feeds Real's page reads itself (heard, never asked for: Response.json) — with no request of its own. Kept in this tab
+   * only: the player's id, team and names, the kind and Real's clock at the play; nothing stored, nothing to the review, the learners, Edge
+   * or the problem log — and to Claude only the in-game briefing's LIVE NOW line (1.70.0 (e), ejBriefOf: his name, his side, the kind and
+   * Real's clock). goneFor reads it (ejOf) for a game in play, when its caller hands it the game — never at a reading's own moment
+   * (nhlMute, trackPick's noNote), never at a final. → ejMem: game id → Map(play key → { pk, pid, tm, fn, ln, k, per, left, clk, h, t0, back })
+   * (Its review:) kept by the PLAY — Real's play id, else the player and the play's moment — so the same play heard again without the words
+   * (a game misconduct taken back on review, Real's label corrected, a play deleted — deletedAt) takes it away; a game's feed answer that
+   * says the game is not in play (a past final collect() reads for its play-by-play, a game not begun) is not heard at all. Also an ejection:
+   * "Aggressor" (the NHL files it as a game misconduct — 3 of 3 in the NHL's own feeds of two seasons) and "Abuse-of-officials" with 10
+   * minutes or more and no other misconduct in its words (the NHL's game misconduct of that name — 4 of 30; the other 26 are 2-minute
+   * minors); never "Abusive-language" alone (a 10-minute misconduct as often as a game one). Real's own words for these two are not
+   * confirmed on Real's feed (its label is the NHL's own descKey, as "Boarding + Game-misconduct" and "Unsportsmanlike-conduct" are). */
+  const EJ_RE = /\bgame[\s-]*misconduct\b|\bmatch[\s-]*penalty\b|\bgross[\s-]*misconduct\b|\baggressor\b/i, EJ_ABUSE = /\babuse[\s-]*of[\s-]*officials?\b/i, EJ_GAMES = 6, EJ_NEAR = 3, ejMem = new Map();
+  /** A penalty play's ejection, by its words and Real's minutes: its kind ("game misconduct", "match penalty", "gross misconduct") or ''. */
+  function ejKind(p) {
+    if (!p || p.deletedAt || (p.type != null && !/penalt/i.test(String(p.type)))) return '';
+    const w = [p.label, p.detail, p.metricLabel, p.description].filter(x => typeof x === 'string').join(' · '), m = EJ_RE.exec(w);
+    if (m) { const k = m[0].toLowerCase().replace(/[\s-]+/g, ' '); return k === 'aggressor' ? 'game misconduct (aggressor)' : k; }
+    const pm = +p.additionalInfo?.penaltyMinutes;
+    return EJ_ABUSE.test(w) && pm >= 10 && !/misconduct/i.test(w) ? 'game misconduct (abuse of officials)' : '';
+  }
+  function ejHear(id, j, sport = 'nhl', feed = false) {
+    const plays = Array.isArray(j) ? j : Array.isArray(j?.plays) ? j.plays : null; if (id == null || !plays || sport !== 'nhl') return;
+    // (its review) only a game in play: a game's /feed answer carries its game — one not in play (a past final collect() reads for its
+    // play-by-play, a game not begun) is not heard, nor a /feed answer without it; /plays (no game of its own) is read for a game itself
+    // only, and the live feed (an array) lists the games in play — neither heard for the game on screen once it is over
+    const gm = !Array.isArray(j) && j?.game && typeof j.game === 'object' && String(j.game.id ?? id) === String(id) ? j.game : null;
+    if (gm ? !isLive(gm) : feed) return;
+    try { if (!gm && cur.game && String(cur.game.id) === String(id) && isEnded(cur.game)) return; } catch { /* (before the panel's own start) */ }
+    const k = String(id); let e = ejMem.get(k) || null;
+    // (its re-review) a play is known by Real's id; one heard without an id (another view of the feed) is matched by its player, period and
+    // clock within EJ_NEAR — to an entry kept by its id too, when that one's player, period and clock agree —, never two plays that both have
+    // ids and differ. A play heard without the words takes the ejection back only when it is a penalty play (or deleted) and the same answer
+    // has no ejection of that moment: a play's own sibling — the major beside its game misconduct, a shot at the same second — never does.
+    // (Its third round: that moment by the player, period and clock whatever the ids — an answer of the ejection with its id and a no-id
+    // major beside it. A no-id major alone in another answer can't be told from the ejection re-labelled without ids, and takes it back:
+    // no-id plays have never been seen on Real's feed.)
+    const rd = p => { const pl = p.primaryPlayer || null, pid = p.primaryPlayerId ?? pl?.id ?? null, mm = +p.timeRemainingMinutes, ss = +p.timeRemainingSeconds;
+      return { pk: p.id != null ? String(p.id) : null, pid: pid != null ? String(pid) : null, pl, fn: String(pl?.firstName || '').trim(), ln: String(pl?.lastName || '').trim(), per: +p.period, left: Number.isFinite(mm) ? mm * 60 + (Number.isFinite(ss) ? ss : 0) : null }; };
+    const near = (y, q) => y.per === q.per && y.left != null && q.left != null && Math.abs(y.left - q.left) <= EJ_NEAR
+      && (y.pid != null && q.pid != null ? y.pid === q.pid : !!(y.fn && y.ln && q.fn && q.ln) && `${y.fn}|${y.ln}`.toLowerCase() === `${q.fn}|${q.ln}`.toLowerCase());
+    const same = (y, q) => (y.pk == null || q.pk == null) && near(y, q); // (one play: near, and not two plays that both have ids)
+    const keyOf = q => (q.pk != null ? `p${q.pk}` : `x${q.pid != null ? q.pid : `${q.fn.toLowerCase()}|${q.ln.toLowerCase()}`}|${q.per}|${q.left}`);
+    const find = q => { const kq = keyOf(q); if (e && e.has(kq)) return kq; if (!e) return null; for (const [ky, y] of e) if (same(y, q)) return ky; return null; };
+    const rows = plays.filter(p => p && !(p.gameId != null && String(p.gameId) !== k) && !(p.sport && p.sport !== 'nhl')).map(p => ({ p, q: rd(p), kd: ejKind(p) }));
+    for (const { p, q, kd } of rows) {
+      const hit = find(q), was = hit ? e.get(hit) : null;
+      if (!kd) { // (the same play heard again without the words: no ejection now)
+        if (!was) continue;
+        const byId = q.pk != null && hit === `p${q.pk}`, pen = p.deletedAt || p.type == null || /penalt/i.test(String(p.type));
+        if (byId || (pen && !rows.some(r => r.kd && near(was, r.q)))) e.delete(hit); // (third round: its sibling by player, period and clock whatever the ids — the ejection with its id beside a no-id major)
+        continue;
+      }
+      const { pk, pid, pl, fn, ln, per, left } = q;
+      if (pid == null && !(fn && ln)) continue; // (no one named: nobody is called out)
+      if (!(per >= 1)) continue;
+      if (!e) { e = new Map(); ejMem.set(k, e); }
+      const dc = p.display?.clock, clk = dc && typeof dc.period === 'string' && typeof dc.time === 'string' && /^[A-Z0-9]{1,4}$/.test(dc.period) && /^\d{1,2}:\d{2}$/.test(dc.time) ? `${dc.period} ${dc.time}` : left != null ? `${per > 3 ? (per === 4 ? 'OT' : `${per - 3}OT`) : `P${per}`} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '';
+      const key = was && was.pk != null && pk == null ? hit : keyOf(q); // (an entry kept by its id stays so; one kept by its clock moves to the id once heard with it)
+      if (hit && hit !== key) e.delete(hit);
+      e.set(key, { pk: pk ?? was?.pk ?? null, pid: pid ?? was?.pid ?? null, tm: p.teamId ?? pl?.teamId ?? was?.tm ?? null, fn: fn || was?.fn || '', ln: ln || was?.ln || '', k: kd, per, left, clk, h: was?.h ?? Date.now(), ...(was && was.t0 != null ? { t0: was.t0 } : {}), ...(was && was.back ? { back: 1 } : {}) }); // (when it was first heard, his time on ice as first seen after it, and "he played on" — kept while the play is)
+    }
+    if (!e) return;
+    ejMem.delete(k); ejMem.set(k, e);
+    const here = () => { try { return String(cur.watch?.id ?? cur.gameId ?? ''); } catch { return ''; } };
+    while (ejMem.size > EJ_GAMES) { const old = [...ejMem.keys()].find(x => x !== here()); if (old == null) break; ejMem.delete(old); }
+  }
+  /** A read of the panel's own (realGetRaw): an NHL game's plays or feed heard for ejections — the answer untouched. */
+  function ejSee(path, body) { const m = /^\/games\/(\d+)\/sport\/nhl\/(plays|feed)\b/.exec(String(path || '')); if (m && body) ejHear(m[1], body, 'nhl', m[2] === 'feed'); }
   // (firstVisibleAt: when the tab was first in front — the page's own start when it was in front from the start, so the 20 s are the page's)
   let lateSeen = 0, lateAct = '', lateTimer = 0, typedAt = 0, firstVisibleAt = (typeof document !== 'undefined' && document.hidden) ? 0 : ((typeof performance !== 'undefined' && +performance.timeOrigin) || Date.now());
   const heardCount = () => pageNet.web + pageNet.mobile; // requests to Real's data heard (pictures and other hosts aside)
@@ -818,8 +902,9 @@
       const f0 = RP && RP[fn];
       if (typeof f0 !== 'function') continue;
       RP[fn] = function () {
-        let fid = null; try { if (!ownResp.has(this)) { const u = String(this.url || ''); heardAnswer(u, this.status); const m = fn === 'json' && u.startsWith(API) ? /\/games\/(\d+)\/sport\/soccer\/feed\b|\/livefeed\/all\/feed\b/.exec(u) : null; if (m) fid = m[1] || '*'; } } catch { /* only listening */ }
+        let fid = null, ejId = null, ejFeed = false; try { if (!ownResp.has(this)) { const u = String(this.url || ''); heardAnswer(u, this.status); const m = fn === 'json' && u.startsWith(API) ? /\/games\/(\d+)\/sport\/soccer\/feed\b|\/livefeed\/all\/feed\b/.exec(u) : null; if (m) fid = m[1] || '*'; const q = fn === 'json' && u.startsWith(API) ? /\/games\/(\d+)\/sport\/nhl\/(feed|plays)\b|\/livefeed\/all\/feed\b/.exec(u) : null; if (q) { ejId = q[1] || '*'; ejFeed = q[2] === 'feed'; } } } catch { /* only listening */ }
         const out = f0.apply(this, arguments);
+        if (ejId) { try { out.then(j => { try { if (ejId !== '*') ejHear(ejId, j, 'nhl', ejFeed); else for (const gid of new Set((j?.plays || []).filter(x => x?.sport === 'nhl' && /penalt/i.test(String(x?.type || ''))).map(x => x.gameId))) ejHear(gid, (j.plays || []).filter(x => x?.gameId === gid)); } catch { /* only listening */ } }, () => {}); } catch { /* only listening */ } } // (1.70.0 (d) D1: an NHL ejection from the feeds Real's page reads itself — ejHear)
         if (fid) { try { out.then(j => { try { if (fid !== '*') cardsHeard(fid, j); else for (const gid of new Set((j?.plays || []).filter(x => x?.type === 'Card' && x.sport === 'soccer').map(x => x.gameId))) cardsHeard(gid, (j.plays || []).filter(x => x?.gameId === gid)); if (fid === '*') for (const gid of new Set((j?.plays || []).filter(x => /^(Goal|Substitution|VAR)$/.test(String(x?.type || '')) && x.sport === 'soccer').map(x => x.gameId))) saPlaysSee(gid, (j.plays || []).filter(x => x?.gameId === gid)); /* (1.63.11: soccer's added time — the card entries stay the card games') */ } catch { /* only listening */ } }, () => {}); } catch { /* only listening */ } } // (1.63.5: soccer's card plays from the feeds Real's page reads itself)
         return out;
       };
@@ -1066,7 +1151,7 @@
    *  rejects with 'cancelled'. Readings pass it; the live check, the review and the rest pass none. */
   /** Every read of Real's the panel makes (1.64.2: its answer kept for a replay while ⚙ "Keep Real's answers" is on — raSee; `noKeep`:
    *  a read that is never kept, Real's line in play for "Wait for the drop"). */
-  async function realGetRaw(path, o = {}) { const b = await realGetRaw0(path, o); if (!o || o.noKeep !== true) raSee(path, b); return b; }
+  async function realGetRaw(path, o = {}) { const b = await realGetRaw0(path, o); if (!o || o.noKeep !== true) raSee(path, b); try { ejSee(path, b); } catch { /* only listening (1.70.0 (d) D1) */ } return b; }
   async function realGetRaw0(path, { retry = true, tries = 0, signal = null, gap = 120 } = {}) { // (1.28: `gap` — the spacing before this read; a deep pre-game reading's are DEEP.gap)
     if (signal && signal.aborted) throw cancelErr();
     { const w = gateWait(signal); if (w) await w; } // (1.30: a paused reading's next read waits for Resume)
@@ -10280,6 +10365,10 @@
       for (const t of d.stats?.gameBoxScore?.teamBoxScores || []) L.push(`${tk(t.teamId)} team: ${sv(t.statValues)}`);
       const leaders = (d.stats?.playerBoxScores || []).slice().sort((a, b) => (+b.value || 0) - (+a.value || 0)).slice(0, 12);
       for (const b of leaders) L.push(`${pname(b.player)} (${tk(b.teamId)}): ${sv(b.statValues)}`);
+      // (1.70.0 (e), R3 — the user's "Do all": "Tell Claude about an ejection in the live reading's notes. This sends one new thing to
+      // Claude.") an NHL player Real's plays show thrown out of the game, as the tracker reads him (ejBriefOf → ejOf at the game this
+      // reading gathered): his name, his side, the kind and Real's clock — never the play's own words, never an id
+      if (sport === 'nhl') { try { const ej = ejBriefOf(d.stats?.playerBoxScores, game, tk); if (ej.length) L.push(`Out of the game: ${ej.join(' · ')}`); } catch (e) { note('A reading section crashed', `LIVE NOW (out of the game): ${errLine(e)}`); } }
       const playTxt = p => { const lab = p.label && !/^(play|period)$/i.test(p.label) ? p.label : p.description || (/^(start|end) of/i.test(p.detail || '') ? '' : p.detail); const who = p.primaryPlayer ? pname(p.primaryPlayer) || p.primaryPlayer.lastName : ''; return lab ? `${lab}${who ? ` — ${who}` : ''}${p.team?.key ? ` (${p.team.key})` : ''}` : ''; };
       const pl = (d.plays?.plays || []).filter(p => playTxt(p)).sort((x, y) => (+x.sequence || 0) - (+y.sequence || 0)).slice(-20);
       const fn = d.flow?.now;
@@ -11759,7 +11848,7 @@ On purpose, you see NO odds, prices, betting lines or betting markets. Build you
   · Soccer — LINE-UPS, FORMATION & BENCH (the confirmed eleven against the usual one: a missing regular moves the goals, the winner and whoever takes his minutes; a man not in the eleven gets bench minutes at most), SUBSTITUTIONS (who comes off when — it caps a starter's shots, passes and minutes; a regular impact sub scores late), GOALS: WHEN THEY COME (period_points, first goal, late goals, the response to going behind), DISCIPLINE (cards in team_stats, the red-card read), COMPETITION (cup rotation, two-legged ties, results and season numbers by competition — for the side and for each player), SHOTS IN DETAIL (chance quality, build-up and timing: totals, team totals, both teams to score, shots; live, whether the score flatters a side), HOW THE SCORES CAME (set pieces, penalties, headers: corners, scorers), XG & COMEBACKS (how often each side scores again, levels or scores twice after going behind, behind or ahead at 60', split by whether it out-created the leader on xG: the draw, double chance, both teams to score, the trailing side's goals; live, a side behind with 2x the leader's xG scores again far more often than one behind and out-created), TRAILING-SIDE PRESSURE (shots, shots on target and xG per 15 minutes by the score, for and against: shots and shots-on-target lines and the trailing side's goals; in-game, project the rest from tonight's score state, not the match average), PENALTIES & SET-PIECE TAKERS (who takes penalties and scores them, penalties won and conceded, set-piece and header goals by player: anytime scorer and shots of the taker, the penalty read), KEEPERS VS EXPECTED (goals conceded against the xGOT of the shots each keeper faced, saves and shots on target faced: saves, goals against, clean sheets, the total — a keeper far above expected comes back toward it). Also in soccer: SHOTS, XG & XA BY PLAYER (each player's shots, shots on target, non-penalty xG and xA per 90 and his share of the team's in the matches he played: shots and shots-on-target props = his rate × the minutes you give him, moved by the team's projected shots in team_stats; anytime scorer from his npxG plus the penalty taker's share; assists from xA and big chances created; a player out tonight hands his share to whoever starts in his place); SUBSTITUTIONS also gives each starter's minutes a start — full 90s, when he usually comes off: set his MIN in player_projections from it, and his shots, passes and tackles with it; on a quick turnaround (TRAVEL & SCHEDULE SQUEEZE) lean toward his shorter games — and what the regular subs produce off the bench (a regular impact sub is a live scorer late: his output off the bench is listed); TRAILING-SIDE PRESSURE's corners line turns the same score-state lift into corners — team_stats corners, and in-game the corners still to come at tonight's state (an estimate from the shots: Real's feed has no corner plays); PENALTIES & SET-PIECE TAKERS' Tonight line (each side's chance of a penalty and of one in the match, pulled toward the league's base rate) is the base rate for the "a penalty" read — add the taker's penalty goals to his goals in player_projections, none when he is not in tonight's XI. Also in soccer (1.31): LEADS & HOW EACH SIDE HOLDS THEM (what each side did after leading by one or by two at half-time, how often a one-goal lead was kept, the shots it allows and takes per 15 minutes ahead against level, its corners by the score, its passes when two goals up) — 2nd-half goals, BTTS and a clean sheet when a side projects ahead, corners and shots once it leads, and a passer's passes when his side should lead comfortably (fewer when it sits on a lead, more when it keeps the ball — the line says which); LATE IN A LEVEL MATCH (the last 15 minutes of matches level and 0-0 at 75': shots, shots on target, xG, how often a goal comes) — late shots and shots-on-target lines, overs and unders from the 75th minute and the draw; in-game, level late, start what's left from its level-at-75' rows scaled to the minutes still to play, not from the match's whole rate; HALF-TIME CHANGES (how often each side changes at the break by the score, its forwards taken off when not winning, the starters it has taken off then) — a starter who may not come out for the 2nd half: his minutes, passes, shots and tackles come down; CARDS BY PLAYER (each booked player's cards per 90, who of them starts, the side's late cards) — a player to be carded and team cards; a red card is rare, so a red-card Yes needs more than a player's record. Also in soccer (1.37): POSSESSION & PASSES (each side's share of the ball and passes, tonight's share from both sides' usual, each regular passer's passes per 90 by the share and scaled to tonight's) — start a passer's passes from his line at tonight's share, not his season average: a side that will see little of the ball passes far less, its defenders too; team passes and possession; EARLY GOALS (scoring and conceding in the first 15 minutes, what each side did after conceding first, its shots, xG and goals per 15 behind against level) — 1st-half and early lines, BTTS, and a favourite's team total and the result when it may fall behind early; CORNERS & SHOTS (corners a shot and the share off target or blocked, with 60%+ of the ball and with under half) — a side's corners ≈ its shots tonight × its corners a shot in that kind of match; REFEREE & LATE CARDS (tonight's referee in the matches on file, the cards from the 75th by the score) — cards lines: the referee only with 3+ of his matches, a side behind late collects more; and in-game, a penalty awarded and not yet taken (LIVE NOW, the recent plays — a VAR check that ends in a penalty) is a goal about three times in four for the usual taker in PENALTIES & SET-PIECE TAKERS: his goal props and the team total from that moment. Also in soccer (1.44): LATE CHASE & COLLAPSE (a side behind at 70' — how often it scored once or twice and took a point, with a forward on from the bench by then or not; 3+ goals after 70' and comebacks from 3 down; a lead at 75' let go; the league's side behind at 75' by its shots in the last 15; live, what the side behind has put on target and who on it is booked) — a chasing side's team total, "to score", the draw and +1.5 lines: its late goals follow its shots then and the forwards it sends on, never the score alone; a side that lets leads go late weighs on the other's -1.5 and the under; CARDS BY SCORE & POSSESSION (cards per 90 while ahead, level and behind; cards with under 40% of the ball against 50%+) — cards lines: weigh the minutes each side will spend in each score, a side pressed back with little of the ball books more; SHOTS ON TARGET & SAVES (shots on target for and against, each keeper's saves by the other side's shots on target, the MATCHUP, each shooter's shots on target when his side has 5+ on target) — a keeper's saves follow the other side's shots on target in the MATCHUP, never his own average against a side that puts few on target; a shooter's shots-on-target range rises when his side projects 5+ on target. PENALTIES & SET-PIECE TAKERS adds the penalties each side conceded a match lately against the matches before. Also in soccer (1.50): RED CARDS & TEN MEN (each side's sendings-off and its opponents', its shots, on target, xG and goals a man down and a man up against 11 v 11, how often a starter booked 3+ times is sent off, the league's red rate and the goals a man down / up beside the goals model's own) — the red-card read starts from the base rate, a player's record second; once a red has come (one side short of the other), a side's shots, shots on target, team total and the result come from the man-down and man-up rows from the minute of the red, never the 11 v 11 rate — a red each is even numbers again, the 11 v 11 row (it holds 10 v 10); BOOKED STARTERS & EARLY EXITS (carded starters against the rest: off before the hour, at the break, sent off; card-prone starters; live, the booked starters still on) — SUBSTITUTIONS' minutes a start stay the base for MIN in player_projections: lower them for a card-prone starter or one booked early, and his tackles, passes, shots and fouls with them; END-OF-HALF GOALS (goals from 36' to the break for and against, by the score at 35', the half-time result changed after 35', goals after 80') — the 1st-half result, total and team lines and half-time / full-time. CARDS BY SCORE & POSSESSION adds cards per 90 at 11 v 11, a man down and a man up, and every side of both sides' matches by its share of the ball; REFEREE & LATE CARDS adds the two sides' card totals and the referee's shift (3+ of his matches) — DISCIPLINE stays the base for cards in team_stats, the shift the one thing added to it; SHOTS ON TARGET & SAVES adds the share of shots on target for and allowed (blocked and off target from the play by play), against tonight's opponent, and a cross-check — the MATCHUP stays the base for shots on target; TRAILING-SIDE PRESSURE adds each side's corners a match by the score it spent most of the match in — team corners by the score it projects to spend the match in. Also (1.59): XG & COMEBACKS now gives 3x+ the leader's xG and how often the side behind took a point or won — a live comeback read, never a sure one; PASS SHARE BY ROLE & SHAPE each starter's share of the passes by the shape played (a back three against a back four) — a passes prop in a new shape or role is read from that shape's rows, not his average; CORNER SHARE corners by the share of the ball and the opponent's level; SHORT REST & ROTATION the goals and shots on target after under 5 days' rest against 5½+ and the changes to the eleven; HALF-TIME CHANGES tonight's starters' own rates of coming off at the break (a passes or shots over on a starter often taken off at the break needs more). Also (1.59.1): QUIET STARTS BY PLAYER a regular shooter with no shot in the 1st half — his 2nd half, his game and how often he still reached his usual game (play by play recorded from 1.59.1 on, so it fills in over the coming weeks); live, tonight's quiet shooters — a shots or shots-on-target Under on one is less safe than the quiet half makes it look. Also (1.69): STARTER CONFIRMATION each regular's part in his last matches (started, on from the bench, unused) and tonight's eleven — before the line-ups a man who came off the bench lately is no sure starter: read his passes, shots and tackles lines as a bench role's until the eleven says otherwise; PLAYER COUNTS BY START & ROLE each regular's shots, on target, passes, tackles and chances created in a start (median, middle half, 1+ / 2+) and off the bench — set a prop line against his own spread as a starter; TACKLE RATE BY GAME STATE how often one tackle became two, by the share of the ball and the score at half-time (Real has no tackles by half); CREATOR SPLIT the side's chances created by role and each creator's share, starting and off the bench — a creator out hands his share to his role; LATE SHOT-ON-TARGET SURGE the shots on target a side adds and faces from 75' by its score then, and its usual and stand-in keepers — a keeper's saves Under against a side that may chase 2 down needs room; SUBSTITUTIONS also what the 2nd-half subs bring and which bench players score on coming on; PENALTIES also how often each side was given and gave away a penalty in up to 20 matches; SHORT REST & ROTATION also ATTACK REFRESH, the shots with 2+ forwards new to the eleven.
   · Basketball — STARTERS, BENCH & ROTATION (tonight's five against the usual five; who absorbs a missing starter's minutes and shots; a thin bench on a back-to-back), THREES, FREE THROWS & WHERE POINTS COME FROM (three-point volume and how much it swings sets how wide the total's range is; an opponent's 3P% drifts back to the league's; free-throw rate and fouls), CLOSE GAMES and CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE (the winner when it projects close, late fouling in the total, who takes the last shots, assists), FOUL TROUBLE RIGHT NOW (live: fewer minutes for a player in foul trouble; fouled out = nothing more), HALVES & LEAD SWINGS (1st half against 2nd, how much a lead at the half or a big late lead shrinks, the 2nd half when behind: period_points, half lines, the spread when one side projects well ahead, live reads at the break), MINUTES BY GAME SCRIPT (minutes when the side wins or loses by 20+ and in games within 6: pre-game, set MIN for the script you project — a likely blowout cuts the starters' minutes and every counting stat with them and lifts the bench's; one-game buckets are small samples), THREE-POINT VARIANCE & FREE THROWS (how often a side goes cold from three and what it scores then, free throws drawn and conceded — attempts, with the made a game beside them: the low end of team totals and the total, low/high ranges, threes in team_stats), STEALS & ASSISTS SPREAD (whose share of the team's steals and assists: steals and assists props, and who takes a missing player's share). Also in basketball: the SCORING MODEL's one-sided-game chance is how likely the starters sit the 4th — weigh MIN (pre-game, MINUTES BY GAME SCRIPT), bench props and the 4th-quarter / 2nd-half lines by it; MINUTES BY GAME SCRIPT's after-the-3rd rows show best when starters sit — pre-game, weigh them by that chance (its "about N tonight" figure) when you set MIN; MINUTES FROM HERE (live: each key player's minutes so far and the minutes the clock, the margin and his fouls leave him — in an in-game reading it sets MIN for every player it lists, a 15+ margin going into the 4th included (its garbage-time cut is that blowout): MINUTES BY GAME SCRIPT's rows — the 15+ row, an in-game "about N tonight" — and MINUTES WATCH then only check the size of its cut, and set MIN only for a player it doesn't list; scale what he adds from here by those minutes, not by the time left); FOUL LOAD (who gets into foul trouble and the minutes it costs — trim MIN for a foul-prone big, more so against a side that draws many free throws); WITH / WITHOUT's role split for a player out with no game without him on file is an estimate from positions and minutes — move MIN toward it, and the usage it doesn't cover goes mostly to the top scorers; REBOUND & ASSIST CHANCES (rebounds and assists follow the chances — his share on the floor × the minutes you give him × tonight's factor, the opponent's misses for rebounds, his side's made baskets for assists: rebounds / assists props, PRA, team rebounds and assists in team_stats); SHOOTING VS VOLUME (points, threes and PRA props: start a scorer's PTS from his volume line — shots and free throws per minute hold, a hot or cold shooting stretch is mostly noise; move off it only for a role change MINUTES WATCH or WITH / WITHOUT shows); THIN-SAMPLE PLAYERS (a player with under 5 games or 80 minutes — start his MIN and per-minute numbers here, what his side gets from his position, not from his short log; keep his range wide); THREE-POINT VARIANCE & FREE THROWS' expected threes tonight is the centre for threes in team_stats, and its range is most of the team total's range; HALVES & LEAD SWINGS' league line is the base rate when a side's own games are few — for H1 in period_points the half-time margin ≈ the projected margin × the share in the league line, more than half in a projected rout; PACE & EFFICIENCY's MATCHUP line (possessions from both sides' pace, each offence against the other's defence, schedule-adjusted when it says so, turnovers and free throws expected) is a second estimate of the total and team totals beside the SCORING MODEL, and the base for turnovers in team_stats and for free throws there — its "made" figure, never the tried one — possessions are the opportunities behind every counting prop; REST & SCHEDULE on a back-to-back's second night or a 3rd game in 4 nights lists each key player's own record on such nights — a "rest risk HIGH" player may sit: lower his MIN and weight the WITH / WITHOUT lines unless INJURIES / STATUS says he plays; SCORING BASELINE in college sets conference games apart from non-conference ones — when tonight is a conference game, lean on the conference row (familiar opponents, tighter margins), not a season average padded by non-conference mismatches. Also in basketball (1.31): SECOND HALF AFTER THE FIRST (after a slow start of its own or a low-scoring 1st half, what each side's 2nd half did; what a 15+ lead at the half became; the 4th quarter — men's college: the last 10 minutes — by the score going in) — 2nd-half and 4th-quarter lines, team totals, and live at the break: a slow 1st half is no reason to cut the 2nd half's projection when the side's own record says its pace comes back; RUNS & BIG QUARTERS (how often each side wins or loses a quarter by 10+, its biggest unanswered runs and 6-minute swings, made and allowed) — quarter and half spreads, and live, how much a run on the board says; FRONTCOURT, BOARDS & ROTATION (rebounds for and against, the game's total and the rebounds there to take, each big's minutes and share of the boards, the guards' share, the backup big, a big's boards with and without the other, where a missing big's boards went) — rebound props (a guard's boards when his side owns the glass), team and total rebounds, and the minutes of whoever fills a missing big's spot; FOULS & FREE THROWS FOR AND AGAINST (fouls committed and drawn, free throws TRIED for and against, by the margin, what a 10+ free-throw edge did, the game's total fouls, the MATCHUP line, live the pace so far) — fouls lines, free-throw props and team totals (team_stats' free throws stay the made ones); WHO SCORES WHEN THE TEAM SHOOTS WELL (each regular's points and share in the side's best-shooting third against the rest) — in a game you expect efficient, lift the players whose points rise with it, not everyone alike; SCORING FLOOR (each side's 10th / 25th percentile, its lowest games, against the stingiest defences it faced and against ranked sides) — cap a team total and game total read from a few big games when tonight's defence is that stingy; RETURN FROM TIME OFF (minutes in the first, second and third game back after missing 2+, together and for each key player) — pre-game, MIN and every counting stat of a player back tonight, and the minutes his teammates give back (in-game MINUTES FROM HERE sets MIN for the players it lists; this only checks the size of a return's cut); SHOT SHARE TONIGHT (live: each player's makes and tries, his share of the shots and his shooting against his usual) — a hot or cold start runs back toward his usual percentages; a cold scorer's share of the shots stays near his usual and the teammates taking more of them get more points. Also in basketball (1.37): BLOWOUTS & DROUGHTS (the 2nd half after a 20+ margin at the half, how much the scoring slows once a lead passes 25, what a side down 30+ scores from there, how often a side goes dry right after a 10+ run) — when a rout is likely, take the rest of the total and both team totals from those rows, not the game's whole pace; live, a game already out of reach; after a run, the dry-spell rows say how often the side that made it stalls — for live spreads and totals read just after one. Also in basketball (1.44): FIRST QUARTERS (ahead, level or behind after the 1st quarter — men's college: the first 10 minutes — and what each side went on to do; regulation's total after a fast or slow start against four times its pace) — 1st-quarter and 1st-half lines, and live: never carry a start's pace to the end, a fast start runs back toward the usual total; HOT & COLD STARTS (how much of a hot or cold 1st half from three or from the field was still there after the break, a player's hot 1st half against his usual 2nd half) — 2nd-half lines and points props after a hot or cold half: cut a hot side's or player's 2nd half back toward the usual by the share the rows show, not all the way; LATE LEADS & OVERTIME (how often a 5–7 lead with ~6 minutes left was gone by the end of regulation, the chance of overtime by the margin then, what an overtime adds; live in a close game, the total as a mix of regulation alone and regulation plus an overtime) — "Overtime: Yes / No", late spreads and live totals in a close game: the SCORING MODEL's total already holds the overtime's expected points — never add them again — but an under has to survive the overtime part of the mix; ROTATION LATELY (who started the last 3 against the games before, new to the five or out of it, minutes moved by 6+, the rotation after a week or more off) — pre-game, MIN and every counting prop of a player whose role just changed: the last 3 outweigh the season (in-game MINUTES FROM HERE sets MIN); POINT SOURCES & SHOT SHARE (each regular's share of the shots — in the side's lowest-scoring third too —, his points from free throws, threes and his two best nights, his median, his points and minutes in 15+ wins against close games) — points props: SHOOTING VS VOLUME's volume line stays the start; where his average leans on free throws or on a couple of big nights, set it toward his median here; a big's points in a likely rout from the 15+ row; PLAYERS HOME & AWAY (each key player's last 20 at home and away) — a gap over 8+ games each way that his minutes don't explain nudges his projection toward tonight's side of it, a few games are noise; TURNOVER BATTLE & SLOW FOES (turnovers for and against, the turnover battle and points off turnovers, the share that were steals and the MATCHUP from tonight's opponent's steals, scoring against slow, low-scoring opponents) — turnovers in team_stats: PACE & EFFICIENCY's MATCHUP stays the base, moved toward this MATCHUP where tonight's opponent's steals are far from the usual; team totals and the total against a slow foe from its slow-foes row. FRONTCOURT, BOARDS & ROTATION now ends with the rebounds MATCHUP (the side that owns the glass leaves fewer boards for the other's guards) and gives a missing big's minutes; FOULS & FREE THROWS FOR AND AGAINST adds the free throws it made in its one-sided losses and wins (10+) against games within 9 — what a blowout does to its trips to the line — and tonight's officials' fouls where Real names them. Also in basketball (1.50): SECOND QUARTERS & BENCH UNITS (the 2nd quarter won or lost by 8+ and the bench battle — 1st-half and 2nd-quarter lines, bench points), SHORT-HANDED USAGE (a scorer's points and shots per 36 with 2+ regulars out — points props when teammates are out), HOME & ROAD SCORING (a nudge on SCORING MODEL's team totals, which already hold the league's home edge — never their start), FOUL TROUBLE & MINUTES (a foul-prone starter's minutes and who gets them, 20+ free throws allowed — pre-game MIN and foul / free-throw lines), FORM BY OPPONENT LEVEL (form against peers — the winner and the spread), MINUTES SWINGS (how often a regular's minutes collapse — Unders near his average are safer, Overs riskier), HOT SHOOTING BY SOURCE (a hot start built on threes fades, one on the rim and the line carries — 2nd-half lines and totals), HOT HANDS TONIGHT (live: a player well ahead of his pace — weigh tonight's pace over his season hit rate), SCORING TREND (weight the last 2 when minutes or shots fell with them). ROTATION LATELY now names a deep-bench player who took 18+ minutes in the last 5 and whose minutes he took; FOULS & FREE THROWS FOR AND AGAINST the fouls over the last 5 against the 5 before. In-game MIN stays MINUTES FROM HERE's; team_stats' free throws stay the made ones. Also (1.59): BLOWOUT BENCH, THREES & WHISTLES — by the final margin (20+ either way against within 10): the starters' minutes, how deep the side goes, its bench's points, minutes and threes, its assisted share and the fouls on both sides, and each player whose minutes move most with the margin — when the spread is big, a starter's over and a bench player's under need these; OFFENSIVE REBOUND RATE the share of its own misses each side takes back and gives up, with a MATCHUP for team rebounds; SHORT-HANDED FATIGUE each half's margin with 2+ of a side's top three scorers out against all three on, and its big 2nd-half quarters; STAR USAGE VS DEFENSE the top scorer against the stingiest third of defences on file and tonight's place among them; BLOWOUTS & DROUGHTS now the scoring after first going 20+ up. Also (1.59.1): HOT & COLD STARTS' cold 1st halves — a player's 2 points or fewer (or under 30% of his usual) in the 1st half against his other games: his 2nd half, his game, how often he still reached his usual game and whether he had kept shooting; live, tonight's cold scorers at the break or so far — for a points Over or Under on a scorer who started cold: one who kept his shots usually gets much of his game back, so an Under there is less safe than his tally so far says; one whose shots dried up rarely does. Also (1.68.0 j): PACE BY QUARTER (the game's possessions by quarter — men's college: by half — in each side's games and the league's, the last part by the margin going in) — quarter and half totals and period_points: a part's total follows its possessions, never the whole game's pace spread evenly; BENCH RUNS (Real's runs made and allowed by quarter and, where the play by play has them, whether the bench or the starters were on) — 2nd-quarter and early-4th lines, a spread where one bench gives runs away, and live after a run; CLUTCH FREE THROWS (what each side and its opponents made at the line in clutch time against their whole game, the late ball-handlers' season free-throw percentage) — late spreads and totals in a game projected close: a clutch-time percentage on a few dozen tries is noise, the season figure is the one to use; LEAD PROTECTION IN CLUTCH (how each side's leads of 1–5 and 6–10 with ~5–6 minutes left ended, overtime counted, and the league's leaders' record by the size of the lead) — the winner and late spreads in a close game, and live in the last minutes; TRANSITION DEFENSE (where Real's box has them: fast-break points and points off turnovers allowed, a turnover's cost, the MATCHUP) — team totals against a side that runs, a total when both turn it over; MINUTES FOR RETURNING STARTERS (a starter's minutes in his first three games back by the length of the absence and whether Real named an injury, how often he started on return) — pre-game MIN of a starter back tonight or just back: RETURN FROM TIME OFF's tonight figure is the start, this section's row for the absence's length moves it (in-game MINUTES FROM HERE sets MIN). Each of these six is a lean on the base the SCORING MODEL, PACE & EFFICIENCY and MINUTES WATCH set — never the base itself. Also (1.69.0 c): LEAD-PROTECTION PACE (a side's own points in a quarter it entered 15+ up or down against its usual for that quarter) — a leader's quarter team total and a quarter's total once a rout is on; FIRST-HALF CEILING (1st-half margins and points — how often 20+, 30+, 40+ — and against the weakest third of the sides on file) — 1st-half spreads and team totals in a mismatch; ASSIST RATE ON MADE SHOTS (the share of made baskets assisted, for and against, and a MATCHUP) — assists in team_stats follow the made baskets, so a cold night cuts them; USAGE WITH A STAR OUT (each regular's shots, free throws tried and points without each side's two biggest users of possessions) — a teammate's points and free-throw props when a star sits: move toward the rows, not onto them; STARTERS WHEN BEHIND (starters' minutes, shots and points when trailing by 6–15 going into the last part, and how many play 30+ when 30+ down) — a trailing favourite's starters' Overs, an underdog's starters' minutes in a rout; LATE THREES & THE LINE (the share of shots from three, trips to the line and points from the line before the last part, in it and in clutch time; a 5+ lead out-tripped at the line late) — the last part's lines and the total in a close game, threes late; THREE-POINT VOLUME (threes tried and made by the final margin, the bench's share and who takes them in a one-sided game, the game's made threes and their range) — team and game threes, a bench shooter's threes in a likely rout; POSSESSION ENDINGS (how a side's possessions end — a turnover, a miss it doesn't get back, a basket, the line — and the pace by the margin) — turnovers and rebounds in team_stats, the total's pace in a rout. Deeper now: RUNS & BIG QUARTERS adds each side's own quarters of 40+ (WNBA 30+, college 25+) and the game's 1st-half range; BLOWOUTS & DROUGHTS the game's 2nd half after a 20+ margin at the half; LATE LEADS & OVERTIME a 10+ lead going into the 4th and how often it went; FOULS & FREE THROWS FOR AND AGAINST the make rate (the side's, its opponents', its key players') and made ≈ tries × that rate; OFFENSIVE REBOUND RATE the other side's boards without the side's top big, and second-chance points; TURNOVER BATTLE & SLOW FOES the margin when a side won or lost the turnovers by 5+ and its turnovers against slow opponents (college boxes have no points off turnovers); CLUTCH TIME's shot-takers each one's share of the side's clutch shots — the closer a late points prop leans on.
   · Football — SITUATIONAL FOOTBALL (third down, red zone, turnovers, sacks, penalties: whether yards become points — total, team totals, spread; sacks allowed cap a quarterback), GAME SCRIPT (the run/pass split when ahead and behind: attempts, carries and catches for the script you project), DOWN BY DOWN, DRIVES & BIG PLAYS (points per drive × drives = a team total; fourth-down aggression; explosive plays for longest-play and yardage numbers; where the throws go; field-goal range), HALVES & LEAD SWINGS (two-score leads kept or given back, 1st half against 2nd: period_points, half lines, spread), TARGET & CARRY SHARE (each receiver's share of the targets — NFL with targets a route and route share, which say more about next week's looks than the share itself; college from the play-by-play — and each back's share of the carries: receptions, receiving and rushing yards, anytime touchdowns; when a pass-catcher or back is out, start from the 'without' line — the games he missed first, else the estimate), SCORING BURSTS (quarters of 14+ points and scoreless quarters: quarter and half totals, team totals, comebacks). Also in football: SITUATIONAL FOOTBALL splits the turnover margin into interceptions and fumbles with the fumble-recovery rate — recoveries are close to a coin flip, so lean on the expected margin (at an even split of loose balls), not the actual one, for spreads, winners and turnover numbers; and gives the sack rate per dropback and pressure for and against, and tonight's matchup: team sacks, a quarterback's yards and completions; QUARTERBACK STARTS (who started each recent game and how the offence did under each: when tonight's quarterback is not the usual starter, start the team total, spread, passing props and the receivers' shares from his games — or, with none, lower them and widen the ranges — not from the season's averages); RED-ZONE TOUCHES (who gets the carries and targets inside the 20 and the 10: anytime-touchdown props and team touchdowns — a goal-line back's or a big receiver's share there matters more than his yards; scale it by the red-zone trips in DOWN BY DOWN and the opponent's red-zone defence); PER-PLAY EFFICIENCY's plays tonight from both sides' tempo: × yards a play for team yards, × the pass rate for attempts — every yardage prop starts from it, then GAME SCRIPT moves the split; (college) PER-PLAY EFFICIENCY's by-opponent row, where a side has one: start yardage from the row for tonight's kind of opponent — numbers piled up on smaller programs overstate an offence. Also in football (1.31): TARGET & CARRY SHARE's lean-games line (the main target's share of the targets when his side scored 17 or fewer, against its other games) — when tonight's offence projects poor (a strong defence, a backup quarterback), take his SHARE of the targets from that line rather than his season share, × the team's targets tonight from PER-PLAY EFFICIENCY, GAME SCRIPT and QUARTERBACK STARTS; its targets and yards a game come from games picked by their final score — partly his own quiet days, and lower scoring than a poor projection — so they show the direction only, never the starting point. Also (1.59): TURNOVER-DRIVEN SHORT FIELDS where each side's drives start and the points a drive, in the games it took the ball away 2+ times too; RB SHARE WHEN TRAILING the lead backs' carries by how the game went — a big underdog's lead back loses carries; DEFENDERS & LINEMEN OUT points allowed with and without each defence's busiest defenders, and the linemen and defenders listed out tonight (Real lists no linemen's games: two or more offensive linemen out means more sacks and pressure, read with SITUATIONAL FOOTBALL's sacks). Also (1.59.1): QUIET STARTS BY PLAYER a receiver's, runner's or passer's quiet 1st half (under 35% of his usual in his main yards) against his other games: his 2nd half, his game and whether his catches, carries or completions held up; live at the break, tonight's quiet ones — for yards props after a quiet half: touches that held up mean much of the game comes back. Also (1.69.0): EXPLOSIVE PLAYS (pass plays of 20+ a dropback and runs of 10+, each offence's and what each defence allows, a starter's yards with 3+ big pass plays against fewer, a target's longest catch a game: passing, receiving and longest-catch props ride on big plays — a defence that allows few cuts yards more than completions); QUARTERBACK RUNS (a starter's carries and rushing yards, by the score at the half, his goal-line carries: his rushing props and anytime touchdown); PASS RUSH VS PROTECTION (sacks and hits made and allowed, the result and the quarterback's yards when sacked 3+: the winner, spread, team sacks and his passing numbers); BAD-DEFENSE FLOOR (what a bottom-fifth offence scored against a bottom-fifth defence: a weak defence lifts the floor, but read the median and the 17-or-fewer count before a weak offence's team total); FIRST-HALF SCORING (each side's 1st halves, the 1st-half totals and the league's 1st half when both offences are below the middle: 1st-half and 1st-quarter totals, team halves and period_points); PASS VOLUME WHEN TRAILING (a starter's and a backup's attempts and yards by the score at the half: a side projected to trail throws more); DEFENSIVE DEPLETION (points and yards allowed with 3+ regular linemen or a top corner missing: an under that leans on a defence needs it whole); TARGET & CARRY SHARE's share by script, quarterback and form (take a player's share from the row of tonight's projected script and quarterback, not his season's). A line that holds in one game script only — a back's carries when his side leads, a receiver's yards when it trails, an under that needs the game close — is as likely as that script: give it the script's chance (GAME SCRIPT, PASS VOLUME WHEN TRAILING and RB SHARE WHEN TRAILING have each script's numbers), never a confidence as if the script were certain.
-  · Hockey — SHOTS, FACEOFFS & DISCIPLINE and SHOT QUALITY, ZONES & PENALTIES (shot share and quality: total, team totals, shots on goal, saves; penalties taken × the other side's power play), GOALIE REST (who starts and how fresh: total, winner, saves), THREE STARS (who is driving results), SHOT VOLUME & SCORE STATE (shots for and against, trend, games outshot by 10+, blocks, shots per 60 by the score: shots on goal, saves, blocked shots, team totals; live, the rest at tonight's score state), SPECIAL TEAMS MATCHUP (each power play against the other side's kill, recent and season: expected chances and power-play goals — team totals, power-play points, the power-play goal read), LATE GOALS & EMPTY NETS (3rd-period and last-5-minute scoring, one-goal games with 5 left, goals after two periods, overtime, empty-netters: total and 3rd-period lines, puck line, empty-net and overtime reads; live, goals still to come from this minute). Also in hockey: SHOT VOLUME & SCORE STATE's Tonight lines (each side's shots on goal from its own rate against the other side's allowed, and each likely goalie's saves at a save rate pulled toward the league's .900 by the shots it rests on) — team shots-on-goal lines, the goalie's saves and goals against; live, his saves so far plus the shots still to come at tonight's score state; read each side's shots by the score against the league's own score effect (all NHL games on file) — a state with under 40 minutes is thin; ICE TIME & ROLE TREND (each skater's shots on goal per 60 minutes, his last 10 pulled toward his season, × his recent ice time × the opponent's shots allowed → a shots-on-goal projection; power-play time up or down: shots, points, goals and assists props); SPECIAL TEAMS MATCHUP also says who is on the ice for each power play — every skater's share of his side's power-play time; most power-play goals go through the top unit: points, assists and goals props for those players, never past what the team's power-play goals allow. Also in hockey (1.31): SHOT SHARE, SHOT TOTALS & BIG LEADS (how much of the 1st period's shot share carries into the rest of regulation, how a 3-goal lead tilts the 3rd's shots, what a 2-0 lead became — 5+ goals, a 4+ win — and each side's shots for, against and the game's total over its last 10) — total and team shots, puck lines past 1.5, team totals of 4.5+, and live: a skater's shots from here follow his side's share of what's left (the carry-over), not tonight's early pace; HITS, PACE & SCORE STATE (hits for and against, the game's total, leading after two and trailing, each regular hitter's hits a game and per 60 and how often he gets one, live the pace) — hits props and team or total hits: a short streak is a small sample, the per-60 rate × his ice time tonight says more; PERIOD ENDS (goals in a period's last 6 minutes for and against, leads with 6 minutes left kept to the break) — leads after the 1st / 2nd and period totals, live late in a period. Also in hockey (1.44): BIG NIGHTS & TOP-LINE POINTS (how often each side scored or allowed 5+ in its last 20, the top three's points a game, their 2+ point nights, their share of the side's points and their points on its big nights) — team totals over 4.5 / 5.5 and points props of the top line: their 2+ point nights ride on the side's big nights, so they need the team total to get there; ONE-GOAL GAMES LATE (a one-goal game with 25 and with 3 minutes left: how often the side behind drew level, the side ahead held, the last minutes ended 2 apart) — "Overtime: Yes / No", the puck line ±1.5 and live one-goal 3rd periods; PENALTIES & POWER PLAYS (penalty minutes taken and drawn, power plays, the game's total penalty minutes game by game, tonight's officials where Real names them, the power-play regulars' shots with 4+ power plays against 2 or fewer) — penalty-minutes lines (a minor at a time; a fight or a major moves them by 5–10) and shots props of a top power-play unit, whose bursts ride on the power plays a game draws. SHOT VOLUME & SCORE STATE adds each side's last 10 shots allowed game by game; HITS, PACE & SCORE STATE its hits when trailing by 2+ after two and the game's total hits game by game. Also in hockey (1.50): GOALIE BLOW-UPS & PULLS (how often each side's starter gave up 4+ or was pulled in its last 10, how those games went — lost by 2+ —, each likely goalie's own rate and the base rate over every start on file; live the goalies tonight) — puck lines ±1.5 and team totals: a side whose starter blows up often keeps a +1.5's confidence down, while SHOT VOLUME & SCORE STATE's in-net line stays the goals-against projection; FAST STARTS & GOALS STILL TO COME (the goals by the 30th minute and how many came after, after 3+ and after 0–2, the league's by the goals then; live the games at tonight's goals by tonight's minute) — in-game game totals: what is left after an early burst comes at about the usual rate, never tonight's pace. BIG NIGHTS & TOP-LINE POINTS adds the game total's tail (6+ / 7+ / 8+ against a plain Poisson total of the same average) — an Under gets less confidence where the tail is fatter; SHOT VOLUME & SCORE STATE adds what each side held its opponents to against what they usually take, and each regular shooter's shots in his side's low- and high-volume games — a check on ICE TIME & ROLE TREND's shots projection, which stays the source of a skater's shots. Also (1.59): PERIOD GOAL DISTRIBUTION goals by period for and against, the scoreless 3rd and the 3rd after a level 2nd (for period totals and overtime); SHOTS ALLOWED & SHOOTERS each side's shots for and against, how often it holds a side under 25, and each key shooter's shots scaled by tonight's defence — a check beside ICE TIME & ROLE TREND, which stays the source. Also (1.59.1): QUIET STARTS BY PLAYER a regular shooter with no shot on goal in the first two periods — his 3rd period, his game and how often he still reached his usual game (play by play recorded from 1.59.1 on, so it fills in over the coming weeks); live in the 3rd, tonight's quiet shooters — for shots-on-goal props. Also (1.67.0): FACEOFF PACE each side's faceoffs a game and win rate, each regular centre's taken and won a game, tonight's expected faceoffs and each centre's share won against the other side's rate (his rate pulled toward 50% by the faceoffs it rests on) — faceoffs-won props: his taken is his share of the game's faceoffs, his won his rate against tonight's opponent, never his best night; live, tonight's so far plus the usual share of what is left. Also (1.69.0): OVERTIME BUMP how many one-goal games went past regulation and what an overtime gave the top skaters (ice time, shots, points, assists) — "Overtime: Yes / No", the 60-minute line, and a top skater's points, assists and shots: a likely overtime keeps an Under on them less sure; PP UNIT POINTS each power-play regular's points with 5+ power plays against 2 or fewer, tonight's expected power plays — his 2+ points ride on a 5+ night, so a projected 2–3 keeps an Over less sure; PENALTY DISCIPLINE BY PLAYER the skaters who take extra minors and misconducts, the power plays they hand over and what each minor costs at the other side's conversion — puck lines, the other side's team total and power-play goals; LATE GOALS BY TRAILING SIDE a one-goal game after two: how often the side behind gave up another (before 57' and from it, the empty net) or drew level — the puck line ±1.5 and 3rd-period totals; COMEBACK RATE how often each side came back from 2 down and let a 2-goal lead go — "Overtime: No", the puck line and the moneyline; in play, SHOT QUALITY LIVE where tonight's shots came from (the slot, close in, from range) against each side's usual, and the goals they would give at the league's rates by spot — live winner and team totals: a score ahead of its chances is running hot, never a pace; IN-GAME MINUTES SHORTFALL a regular skater well under his usual ice time tonight — his props from here, once the reason is read. SHOT VOLUME & SCORE STATE also gives each regular shooter's share of his side's shots × tonight's projected shots for the side, and his 2+ / 3+ at that — a check on ICE TIME & ROLE TREND, which stays the source; the team numbers now include power plays, faceoffs won, giveaways and takeaways.
+  · Hockey — SHOTS, FACEOFFS & DISCIPLINE and SHOT QUALITY, ZONES & PENALTIES (shot share and quality: total, team totals, shots on goal, saves; penalties taken × the other side's power play), GOALIE REST (who starts and how fresh: total, winner, saves), THREE STARS (who is driving results), SHOT VOLUME & SCORE STATE (shots for and against, trend, games outshot by 10+, blocks, shots per 60 by the score: shots on goal, saves, blocked shots, team totals; live, the rest at tonight's score state), SPECIAL TEAMS MATCHUP (each power play against the other side's kill, recent and season: expected chances and power-play goals — team totals, power-play points, the power-play goal read), LATE GOALS & EMPTY NETS (3rd-period and last-5-minute scoring, one-goal games with 5 left, goals after two periods, overtime, empty-netters: total and 3rd-period lines, puck line, empty-net and overtime reads; live, goals still to come from this minute). Also in hockey: SHOT VOLUME & SCORE STATE's Tonight lines (each side's shots on goal from its own rate against the other side's allowed, and each likely goalie's saves at a save rate pulled toward the league's .900 by the shots it rests on) — team shots-on-goal lines, the goalie's saves and goals against; live, his saves so far plus the shots still to come at tonight's score state; read each side's shots by the score against the league's own score effect (all NHL games on file) — a state with under 40 minutes is thin; ICE TIME & ROLE TREND (each skater's shots on goal per 60 minutes, his last 10 pulled toward his season, × his recent ice time × the opponent's shots allowed → a shots-on-goal projection; power-play time up or down: shots, points, goals and assists props); SPECIAL TEAMS MATCHUP also says who is on the ice for each power play — every skater's share of his side's power-play time; most power-play goals go through the top unit: points, assists and goals props for those players, never past what the team's power-play goals allow. Also in hockey (1.31): SHOT SHARE, SHOT TOTALS & BIG LEADS (how much of the 1st period's shot share carries into the rest of regulation, how a 3-goal lead tilts the 3rd's shots, what a 2-0 lead became — 5+ goals, a 4+ win — and each side's shots for, against and the game's total over its last 10) — total and team shots, puck lines past 1.5, team totals of 4.5+, and live: a skater's shots from here follow his side's share of what's left (the carry-over), not tonight's early pace; HITS, PACE & SCORE STATE (hits for and against, the game's total, leading after two and trailing, each regular hitter's hits a game and per 60 and how often he gets one, live the pace) — hits props and team or total hits: a short streak is a small sample, the per-60 rate × his ice time tonight says more; PERIOD ENDS (goals in a period's last 6 minutes for and against, leads with 6 minutes left kept to the break) — leads after the 1st / 2nd and period totals, live late in a period. Also in hockey (1.44): BIG NIGHTS & TOP-LINE POINTS (how often each side scored or allowed 5+ in its last 20, the top three's points a game, their 2+ point nights, their share of the side's points and their points on its big nights) — team totals over 4.5 / 5.5 and points props of the top line: their 2+ point nights ride on the side's big nights, so they need the team total to get there; ONE-GOAL GAMES LATE (a one-goal game with 25 and with 3 minutes left: how often the side behind drew level, the side ahead held, the last minutes ended 2 apart) — "Overtime: Yes / No", the puck line ±1.5 and live one-goal 3rd periods; PENALTIES & POWER PLAYS (penalty minutes taken and drawn, power plays, the game's total penalty minutes game by game, tonight's officials where Real names them, the power-play regulars' shots with 4+ power plays against 2 or fewer) — penalty-minutes lines (a minor at a time; a fight or a major moves them by 5–10) and shots props of a top power-play unit, whose bursts ride on the power plays a game draws. SHOT VOLUME & SCORE STATE adds each side's last 10 shots allowed game by game; HITS, PACE & SCORE STATE its hits when trailing by 2+ after two and the game's total hits game by game. Also in hockey (1.50): GOALIE BLOW-UPS & PULLS (how often each side's starter gave up 4+ or was pulled in its last 10, how those games went — lost by 2+ —, each likely goalie's own rate and the base rate over every start on file; live the goalies tonight) — puck lines ±1.5 and team totals: a side whose starter blows up often keeps a +1.5's confidence down, while SHOT VOLUME & SCORE STATE's in-net line stays the goals-against projection; FAST STARTS & GOALS STILL TO COME (the goals by the 30th minute and how many came after, after 3+ and after 0–2, the league's by the goals then; live the games at tonight's goals by tonight's minute) — in-game game totals: what is left after an early burst comes at about the usual rate, never tonight's pace. BIG NIGHTS & TOP-LINE POINTS adds the game total's tail (6+ / 7+ / 8+ against a plain Poisson total of the same average) — an Under gets less confidence where the tail is fatter; SHOT VOLUME & SCORE STATE adds what each side held its opponents to against what they usually take, and each regular shooter's shots in his side's low- and high-volume games — a check on ICE TIME & ROLE TREND's shots projection, which stays the source of a skater's shots. Also (1.59): PERIOD GOAL DISTRIBUTION goals by period for and against, the scoreless 3rd and the 3rd after a level 2nd (for period totals and overtime); SHOTS ALLOWED & SHOOTERS each side's shots for and against, how often it holds a side under 25, and each key shooter's shots scaled by tonight's defence — a check beside ICE TIME & ROLE TREND, which stays the source. Also (1.59.1): QUIET STARTS BY PLAYER a regular shooter with no shot on goal in the first two periods — his 3rd period, his game and how often he still reached his usual game (play by play recorded from 1.59.1 on, so it fills in over the coming weeks); live in the 3rd, tonight's quiet shooters — for shots-on-goal props. Also (1.67.0): FACEOFF PACE each side's faceoffs a game and win rate, each regular centre's taken and won a game, tonight's expected faceoffs and each centre's share won against the other side's rate (his rate pulled toward 50% by the faceoffs it rests on) — faceoffs-won props: his taken is his share of the game's faceoffs, his won his rate against tonight's opponent, never his best night; live, tonight's so far plus the usual share of what is left. Also (1.69.0): OVERTIME BUMP how many one-goal games went past regulation and what an overtime gave the top skaters (ice time, shots, points, assists) — "Overtime: Yes / No", the 60-minute line, and a top skater's points, assists and shots: a likely overtime keeps an Under on them less sure; PP UNIT POINTS each power-play regular's points with 5+ power plays against 2 or fewer, tonight's expected power plays — his 2+ points ride on a 5+ night, so a projected 2–3 keeps an Over less sure; PENALTY DISCIPLINE BY PLAYER the skaters who take extra minors and misconducts, the power plays they hand over and what each minor costs at the other side's conversion — puck lines, the other side's team total and power-play goals; LATE GOALS BY TRAILING SIDE a one-goal game after two: how often the side behind gave up another (before 57' and from it, the empty net) or drew level — the puck line ±1.5 and 3rd-period totals; COMEBACK RATE how often each side came back from 2 down and let a 2-goal lead go — "Overtime: No", the puck line and the moneyline; in play, SHOT QUALITY LIVE where tonight's shots came from (the slot, close in, from range) against each side's usual, and the goals they would give at the league's rates by spot — live winner and team totals: a score ahead of its chances is running hot, never a pace; IN-GAME MINUTES SHORTFALL a regular skater well under his usual ice time tonight — his props from here, once the reason is read. SHOT VOLUME & SCORE STATE also gives each regular shooter's share of his side's shots × tonight's projected shots for the side, and his 2+ / 3+ at that — a check on ICE TIME & ROLE TREND, which stays the source; the team numbers now include power plays, faceoffs won, giveaways and takeaways. Also (1.70.0): LIVE NOW's "Out of the game" line names a player thrown out tonight (ejected — a game misconduct, the aggressor's among them, a match penalty or a gross misconduct, at Real's clock): he plays no more — project him at what he has now, never a shot, point or minute more (his lines are settled at what he has, never void), and give his ice time, his power-play time and his shots to his teammates.
   · Baseball — LEFT / RIGHT SPLITS, PITCH MIX & CONTACT (match each starter's hand to the other line-up: winner, total, F5, strikeouts, hits, total bases, home runs; contact far from results = luck that fades), BATTING ORDER (plate appearances by slot: hits, runs, RBI, total bases), the weather, wind and roof under WEATHER, VENUE & OFFICIALS with PITCHING STAFF & PARK. Also in baseball: PITCHING STAFF & PARK also gives each starter's leash (pitches per inning, usual exit pitch count, 6+ IP share, the outs and batters they imply; a tight leash after a short start or a return caps it) — set every starting pitcher's IP / outs, batters faced, hits and walks allowed from it — and his strikeouts from its own-K-rate figure only in college baseball or for an MLB starter STRIKEOUT MATCHUP doesn't list — and give the bullpen the innings that are left (late innings, F5 against the full game); its bullpen line says who is likely out or limited tonight (pitched the last two days, 30+ pitches yesterday, 3 of 4 days) and how the available pen's ERA compares with the whole pen's — a worn pen adds runs in the late innings: the total, team totals, the full game against the F5, and the winner when it projects close; STRIKEOUT MATCHUP (MLB: each starter's strikeout rate met with the opposing nine's rate against his hand, times the batters his leash gives him — start every starting pitcher's K in player_projections, and team_stats strikeouts (by its pitchers), there — its matchup K replaces the leash's own-K-rate figure; a line-up not yet confirmed is last game's nine, so check LINEUP INFO); WEEKEND VS MIDWEEK (college baseball: weekend series bring a team's best starters; midweek games are often bullpen days with more runs and wider ranges — use tonight's row for the total, team totals, F5, the winner and the starters' outs and strikeouts); in LEFT / RIGHT SPLITS, PITCH MIX & CONTACT a starter's fastball down 1.5+ mph from his earlier outings, or fading 2+ mph within tonight's game, means fewer strikeouts and an earlier exit: lower his K and outs, and lift the other side's runs a little — live, it is the first sign he is tiring.
   · Tennis — MATCH SET-UP, SETS & TIEBREAKS (surface, best-of, round; sets, games a match and how close the sets run, tiebreaks, deciding sets, form on this surface, the record after winning and after losing the 1st set, meetings set by set; recent results with each opponent's rank and how the player does against opponents ranked like tonight's; and each player's load — days since his last match, sets and time on court in the last days, a match he retired from — fatigue matters late in long tournaments and in deciding sets) and SERVE & RETURN (hold and break rates, points behind first and second serve, aces, double faults — hold, break and break-point rates come from every point; first serve, aces and double faults from the notable games only): the winner, the set score, total games, tiebreaks, aces, breaks of serve. SETS & TOTAL GAMES MODEL is the script's own maths from both players' complete hold, break and point rates: start the winner, the set score, total games, a tiebreak, a deciding set and the first-set winner from it, then move it for surface, form, load and the meetings in MATCH SET-UP; live it starts from the score. Also (1.69.0 g): BREAK COUNT PACE each player's breaks a set and break points a return game from his own matches, and tonight his breaks, return games and break points by how many sets it goes — the base for breaks of serve and break-point lines (a longer match leaves more return games); SERVE & RETURN's aces and double faults a service game met with tonight's service games by sets — for ace and double-fault lines (a rate from the notable games alone runs high: it says so).
   · UFC — GAME FLOW's distance line (each fighter's distance share and how his fights ended, the script's chance the fight goes the distance, each fighter inside it, a finish a round and the expected fight time — Real's card gives the scheduled rounds; live, the finish chance from the round being fought): go the distance, method, round, each fighter inside the distance; STRIKES & TAKEDOWNS PER MINUTE (each fighter's career rates on Real met tonight × the expected fight time, and if it goes the distance): significant-strike and takedown projections; FIGHTERS' layoff (a year out is a long layoff): the winner, a finish. Also (1.69.0 g): STRIKES & TAKEDOWNS PER MINUTE by how the fight ends (each fighter's strikes at a finish in each round and at the distance, a round begun, and each strikes line as the minutes it needs against how often the fight lasts that long) — a strikes line is mostly how long the fight lasts; GAME FLOW's decisions and cards (each fighter's decisions on file with Real's word and the cards, and tonight a decision to each and "wins 30-27" on all three cards and on at least one) — a decision-score line is a decision win by that score, so its No wins on any finish.
@@ -12530,19 +12619,19 @@ Answer with the JSON object described by the response format.`;
    *  why; Claude's number kept as against_own / alt_against_own). A settled line is left to dropSettled. */
   /** (1.60.2) Why a player is out of the game at this moment — goneFor (fouled out, subbed off, sent off) or an injury Real lists that isn't
    *  questionable, doubtful, probable or a return — or null while he plays. outProps' rule, shared with carryEarlier. */
-  function playerOut(name, sport, stats) {
+  function playerOut(name, sport, stats, game = null, save = false) { // (1.70.0 (d) D1: `game` — the game, for an NHL ejection: the Live board's lbOut (the game on screen), and run()'s steps after Claude has answered (outProps, the picks carried, the panel's own lines — `save`: the reading's own moment, at the save))
     const box = stats?.playerBoxScores, tb = stats?.gameBoxScore?.teamBoxScores, inj = stats?.stats?.injuries;
     const bx = findBox(box, name);
     if (ruledOut(bx)) return 'ruled out — not playing';
     if (squadOf(name, sport, tb, box) === 'out') return 'not in the matchday squad';
-    const gone = bx ? goneFor(bx, sport, tb) : null, h = gone ? null : findBox(inj, name);
+    const gone = bx ? (save && sport === 'nhl' && game ? ejOf(bx, game, true) : null) || goneFor(bx, sport, tb, game) : null, h = gone ? null : findBox(inj, name);
     const hurt = h && !/returned|back/i.test(h.status || '') && !/question|doubt|probable/i.test(h.status || '') ? (h.boxScoreLabel || h.status || 'out') : null;
     return gone || hurt ? clip(String(gone || hurt), 60) : null;
   }
   function outProps(pred, sport, rec, game, stats, lend = fn => fn()) {
     const box = stats?.playerBoxScores;
     for (const t of pred?.player_props || []) {
-      const why = playerOut(t.player, sport, stats);
+      const why = playerOut(t.player, sport, stats, game, true); // (1.70.0 (d), its review: an NHL player ejected by the reading's moment — at the save, never in what went to Claude)
       if (!why) continue;
       t.out_now = why;
       for (const alt of [false, true]) {
@@ -18115,6 +18204,9 @@ Answer with the JSON object described by the response format.`;
    *  share or a plus-minus. */
   const PART_UP = /point|\bpts\b|rebound|assist|three|3-?p|3fg|steal|block|turnover|goal|shot|save|\btds?\b|touchdown|reception|catch|tackle|\bhits?\b|\bruns?\b|rbi|strikeout|\bks?\b|walk|sack|interception|foul|faceoff|corner|card|made|attempt/i, PART_NOT_UP = /yard|yds|\byd\b|plus|minus|\+\/-|rating|percent|%|avg|average|per\b|longest|net\b/i;
   const COUNT_STAT = (re => ({ re, test: x => re.test(String(x)) && !/\bpra\b|\b(?:points?|pts)\s*(?:\+|&|,|\/|\band\b)|(?:\+|&|,|\/|\band\b)\s*(?:points?|pts)\b/i.test(String(x)) }))(/goal|shot|save|assist|\btds?\b|touchdown|three|3-?p|3fg|\btwo[\s-]*point|\b2-?p(?:oint|t)|steal|block|turnover|rebound|reception|catch|card|tackle|\bhits?\b|\bruns?\b|rbi|strikeout|\bks?\b|walk|sack|interception|chance|corner|foul|home run|stolen|offside|faceoff|takeaway|giveaway|penalt/i); // (1.63.4, the NCAAW watch: a sum with a player's points in it — PRA, Pts + Reb, Pts + Ast — comes 2s and 3s at a time, never one at a time: "rebound" / "assist" inside it made its Under 22.5 80% while she sat on 0)
+  /** (1.70.0 (d), its review) A count a player ends with, as written: a time on ice ("toi#min" — propValue's minutes) as Real writes it, m:ss
+   *  ("ends with 7:22", never "7.366666666666666"); anything else as it is. */
+  const endTxt = (v, market) => { const e = PROP_STATS.find(([re]) => re.test(String(market || ''))); if (!e || !e[1].some(a => a.some(c => /#min$/.test(c))) || !Number.isFinite(+v)) return String(v); const x = Math.round(+v * 60); return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; };
   /** (1.62.2) Whether a box line has every column a prop market is counted from (blank or not) — Real's row for him at the opening seconds. */
   const propCols = (b, market) => { const m = statMap(b?.statValues), mk = String(market || ''); if (TWO_PT.test(mk)) return 'fg' in m && '3fg' in m; /* (1.69.0 (c)) */ const e = PROP_STATS.find(([re]) => re.test(mk)); return !!e && e[1].some(ls => ls.every(l => l.split('#')[0] in m)); }; // (review: the entry propValue reads first)
   /** 1.63.4 (the NBA watch: Wembanyama's and Tatum's "Double-Double" Over / Under 0.5 — "as read" all game, "box doesn't settle" at the
@@ -19176,8 +19268,80 @@ Answer with the JSON object described by the response format.`;
   /** (1.63.1, Nuggets @ Warriors watched live: Draymond Green, "Out" on Real with didNotPlay and an empty line, kept live props priced "has 0,
    *  needs 2 more") — a player Real marks out and not playing tonight: his props are void, as a book voids them. */
   const ruledOut = bx => !!bx && (bx.didNotPlay === true || bx.played === false) && !(bx.statValues || []).length && /^(?:out|inactive|suspended)\b|ruled out|\bo-?fs\b/i.test(String(bx.player?.injuryStatus || bx.injuryStatus || '').trim());
-  function goneFor(bx, sport, teamBox) {
+  /** 1.70.0 (d) D1 — an NHL player ejected (ejHear's plays: a game misconduct, a match penalty, a gross misconduct) by this game's moment:
+   *  "ejected — game misconduct at P2 16:11", else null. By Real's ids where the play has them (the play's player against the box row's);
+   *  with no id, by his full name — a full first name (never an initial: sameFirst's care), the same team where both say one, never a row
+   *  of two players who share a name (twinOf). Only a game in play, at the moment its caller prices: never at a reading's own moment (nhlMute —
+   *  run()'s lend —, a trackPick with noNote: the lines priced for Claude, the support, where each pick stood), never at a final (what the
+   *  review and the settle read is as before), never before the play (an older box's moment). What ejMem holds missing (the tracker's
+   *  tests lift this block alone): null.
+   *  (Its review:) his own box first — his time on ice past EJ_BACK over the first box seen at a moment after the play (a whole shift: a
+   *  box read just before the whistle never trips it) is a player still playing (an ejection taken back, a label Real got wrong): null
+   *  from then on (`back`, kept with the play). `save` (run()'s outProps, the picks carried, the panel's own lines — after Claude has
+   *  answered, at the save) takes it at the reading's own moment too: never the lines priced for Claude (noNote) — what Claude is told of
+   *  an ejection is the briefing's one line (1.70.0 (e), ejBriefOf, which passes `save` too).
+   *  (Its re-review:) the first time on ice only from the box on screen read after the play was heard (`h`, the hearing's time, against
+   *  cur.boxAt — when that read was sent): a box from before it holds less than he had at the play; a play he played on after (`back`) is
+   *  left out of the choice, so a later ejection of his is still read.
+   *  (Its third round:) "the box on screen" is the game on screen's own box as its read put it there: when each such box's read was sent is
+   *  kept with the box itself (boxReadAt — readLiveBox0's boxAt, bglSeed's statsAt) and read for the box ejOf is shown, never cur.boxAt
+   *  alone. A box lent in its place has none: another game's (bglLend lends a background snapshot — an older box kept when /stats didn't
+   *  answer, keepOld — with the clock's now as cur.boxAt), a reading's moment (run()'s lend / lendMoment), the problem log's look (auditPred),
+   *  the second panel's. And the game is the one on screen (cur.watch — csNow's way; bglLend leaves cur.watch alone). Such a pricing never
+   *  starts his time on ice; once the game on screen's own box has started it, a box past it still tells he played on (every box of a game
+   *  is its own, and his time on ice only goes up). */
+  const EJ_BACK = 60;
+  /** When the read of each box put on screen was sent (array → ms): readLiveBox0's boxAt; bglSeed's statsAt (when the background kept its
+   *  answer — seconds after it was sent, well inside EJ_BACK). Tab memory, a box at a time (a WeakMap: a box let go is forgotten with it).
+   *  Read by ejOf's `fresh` only. */
+  const boxReadAt = new WeakMap(), boxReadSet = (arr, at) => { try { if (Array.isArray(arr) && +at > 0) boxReadAt.set(arr, +at); } catch { /* only a mark */ } };
+  function ejOf(bx, game, save = false) {
+    try {
+      if (!bx || !game || (nhlMute > 0 && !save)) return null;
+      const e = ejMem.get(String(game.id)); if (!e || !e.size || !isLive(game) || playedOut(game)) return null;
+      const pid = bx.playerId ?? bx.player?.id, tm = bx.teamId ?? bx.player?.teamId;
+      const k = twinKey(bxFirst(bx), bxLast(bx)), f0 = String(bxFirst(bx) || '').trim(), byName = !twinOf(bx) && f0.length >= 2 && !/\./.test(f0) && k.includes(' ');
+      const his = y => (pid != null && y.pid != null ? String(y.pid) === String(pid) // (two ids that differ are two players)
+        : byName && y.fn.length >= 2 && !/\./.test(y.fn) && twinKey(y.fn, y.ln) === k && !(y.tm != null && tm != null && String(y.tm) !== String(tm)));
+      const per = +game.period, mm = +game.timeRemainingMinutes, ss = +game.timeRemainingSeconds, left = Number.isFinite(mm) ? mm * 60 + (Number.isFinite(ss) ? ss : 0) : null;
+      const past = y => !(Number.isFinite(per) && per >= 1 && (per < y.per || (per === y.per && left != null && y.left != null && left > y.left + 2))); // (a moment before the play is not his ejection yet)
+      let x = null; for (const y of e.values()) if (his(y) && past(y) && !y.back && (!x || y.per < x.per || (y.per === x.per && (y.left ?? -1) > (x.left ?? -1)))) x = y; // (his first such play is the one — of those he hasn't played on after: re-review)
+      if (!x) return null;
+      const toi = (() => { const v = statMap(bx.statValues || []).toi, m = /^(\d{1,3}):(\d{2})$/.exec(String(v ?? '').trim()); return m ? +m[1] * 60 + +m[2] : null; })();
+      // (re-review) the first time on ice is taken only from the box on screen read after the play was heard (boxReadAt: when its read was
+      // sent — third round): a box from before it — the tab away while he was thrown out, Real's feed heard on return before the panel's box — holds less
+      // than he had at the play, and the next box's would be taken for a shift he played. Any box after that can tell he played on: his
+      // time on ice only goes up.
+      const fresh = (() => { try { // (his row of that box — itself, or a copy with his id and the same time on ice)
+        const W = cur.watch; if (!W || String(W.id) !== String(game.id) || (W.sport != null && W.sport !== 'nhl')) return false; // (third round: the game on screen only)
+        if (!Array.isArray(cur.liveBox) || !(+boxReadAt.get(cur.liveBox) > +(x.h || 0))) return false; // (third round: that box's own read, never a box lent in its place)
+        if (cur.liveBox.includes(bx)) return true;
+        const r = pid != null ? cur.liveBox.find(b => String(b?.playerId ?? b?.player?.id ?? '') === String(pid)) : null;
+        return !!r && toi != null && String(statMap(r.statValues || []).toi ?? '').trim() === String(statMap(bx.statValues || []).toi ?? '').trim(); } catch { return false; } })();
+      if (toi != null) { if (x.t0 == null) { if (fresh) x.t0 = toi; } else if (toi > x.t0 + EJ_BACK) { x.back = 1; return ejOf(bx, game, save); } }
+      return `ejected — ${x.k}${x.clk ? ` at ${x.clk}` : ''}`;
+    } catch { return null; }
+  }
+  /** 1.70.0 (e), R3 — the in-game briefing's "Out of the game" line: each NHL player of the reading's box ejOf finds thrown out at the
+   *  reading's own moment (the game the reading gathered — ejOf's moment rule), as "Seth Jarvis (CAR) — ejected — game misconduct at P2
+   *  16:11". The briefing is written before Claude is asked (readingSteps, under asBg only), outside nhlQuiet, which mutes run()'s lend /
+   *  lendMoment after Claude answers; `save` is passed all the same, so the line never hangs on a mute. Nothing else of the briefing reads an
+   *  ejection (MINUTES FROM HERE's goneFor is handed no game): his name in full where Real's box gives it (Real's displayName is
+   *  "S. Jarvis"; the full name is what his props are written with — a twin's tag with it, pname's), his side's key, the kind
+   *  and Real's clock. Never the play's own words, never an id. → [line] (none when nobody is). */
+  function ejBriefOf(box, game, tk) {
+    const out = [], seen = new Set();
+    if (!Array.isArray(box) || !game) return out;
+    for (const b of box) {
+      const w = ejOf(b, game, true); if (!w) continue;
+      const id = String(b.playerId ?? b.player?.id ?? ''), full = `${bxFirst(b)} ${bxLast(b)}`.trim(), nm = (full.includes(' ') ? pname({ ...b.player, displayName: full }) : '') || pname(b.player) || full; if (!nm || (id && seen.has(id))) continue;
+      if (id) seen.add(id); out.push(`${nm} (${tk(b.teamId ?? b.player?.teamId)}) — ${w}`);
+    }
+    return out;
+  }
+  function goneFor(bx, sport, teamBox, game = null) {
     if (!bx) return null;
+    if (sport === 'nhl' && game) { const ej = ejOf(bx, game); if (ej) return ej; } // (1.70.0 (d) D1: ejected — a game misconduct, a match penalty)
     const m = statMap(bx.statValues || []), pid = bx.playerId || bx.player?.id, num = v => { const x = parseStat(v); return x ? x[0] : 0; };
     if (sport === 'soccer') {
       if (num(m.red) >= 1) return 'sent off';
@@ -19326,7 +19490,12 @@ Answer with the JSON object described by the response format.`;
     }
     if (cs && (cs.da > 0 || cs.dh > 0)) { ra += cs.da; rh += cs.dh; } else if (!(cs && cs.en)) cs = null; // (1.66.0 (d): the chat's moves — short-lived, bounded)
     if (!o.noEn && !o.noNote && !(nhlMute > 0) && !settled && !end && !otNext && !inOT) { let kn = null; try { kn = CS_AVG_DRIVE[sport] ? fdKneelCut(game, sport) : null; } catch { kn = null; } if (kn) { ra *= kn.f; rh *= kn.f; cs = { ...(cs || { da: 0, dh: 0, rows: [] }), kn }; } } // (1.67.0 (e): the side ahead can kneel it out — both rests cut, the game on screen now only; `cs` marks the line for the drift trigger)
-    if (!o.noEn && !o.noNote && !o.noCs && !(nhlMute > 0) && !settled && !end && !otNext) { let bp = null; try { bp = BP_LG[sport] ? bpCut(game, sport) : null; } catch { bp = null; } let B = null; try { B = bp ? bpApply(bp, ra, rh, sport, fNow) : null; } catch { B = null; } if (B) { ra = B.ra; rh = B.rh; cs = { ...(cs || { da: 0, dh: 0, rows: [] }), bp: B.bp, ch: true }; } } // (1.68.0 (a): the NBA's last two minutes by who has the ball — the game on screen now only (bpCut), bounded (bpApply); `cs` marks the line for the drift trigger, `ch` for the live-chance check — each priced without it)
+    let fgx = null; // (1.70.0 (a): the foul game — basketball's last minutes: the extra points the clock alone doesn't give, as measured; the game on screen now — foulGCut —, or a stop point's checkpoint / the path chart's moment (spAt), never a reading made late at this very score: its rest is its own end game)
+    const fgOk = game.spAt ? !o.noEn : !o.noEn && !o.noNote && !o.noCs && !(nhlMute > 0); // (review of 1.70.0 (a): a checkpoint is the panel's own price at that moment — Real's score and clock alone, no notice or chat of Real's in it — so the stop point and the path chart's back-fill carry the term as the head did)
+    if (FOULG[sport] && fgOk && !settled && !end && !otNext && !(rec.live && late && !moved)) { try { fgx = foulGCut(game, sport); } catch { fgx = null; } }
+    if (!o.noEn && !o.noNote && !o.noCs && !(nhlMute > 0) && !settled && !end && !otNext) { let bp = null; try { bp = BP_LG[sport] ? bpCut(game, sport) : null; if (bp && fgx) bp = foulGBp(bp, sport); } catch { bp = null; } let B = null; try { B = bp ? bpApply(bp, ra, rh, sport, fNow, fgx && fgx.vx) : null; } catch { B = null; } if (B) { ra = B.ra; rh = B.rh; cs = { ...(cs || { da: 0, dh: 0, rows: [] }), bp: B.bp, ch: true }; } } // (1.68.0 (a): the NBA's last two minutes by who has the ball — the game on screen now only (bpCut), bounded (bpApply); `cs` marks the line for the drift trigger, `ch` for the live-chance check — each priced without it) (1.70.0 (a): with the foul game on, bp's free throws are its — foulGBp —, and the bound is the spread with its variance)
+    let vx = null, fgk = null;
+    if (fgx) { ra += fgx.ea; rh += fgx.eh; vx = fgx.vx; fgk = { a: fgx.ea * fgx.hold, h: fgx.eh * fgx.hold }; cs = { ...(cs || { da: 0, dh: 0, rows: [] }), fg: { side: fgx.side, M: fgx.M, secs: fgx.secs, E: fgx.E, ea: fgx.ea, eh: fgx.eh, b: fgx.b, n: fgx.n }, ch: true }; } // (1.70.0 (a): added after bp's move — it moves only the clock's own rest; `cs` marks the line for the drift trigger, `ch` for the live-chance check — each priced without it; vx: the extra variance of what is still to come, for the lines that run to the end)
     if (o.noMore) { ra = 0; rh = 0; size = null; } // "if nothing more is scored" — used to tell which picks still need a goal
     if (o.plain) size = null; // 1.28: plain Poisson goals (the yes/no reads' second price — readPrice); the default is unchanged
     if (!Number.isFinite(ra) || !Number.isFinite(rh)) return null;
@@ -19341,7 +19510,7 @@ Answer with the JSON object described by the response format.`;
     const P9 = REG_PERIODS[sport] || 9, innTxt = () => (bs ? `${baseWhere(bs)} · ${bs.inning > P9 ? 'extra innings' : bs.inning === P9 && bs.half === 'end' ? 'extra innings next' : `~${Math.max(0.1, Math.round((P9 - (bs.inning - 1 + bs.part)) * 10) / 10)} innings left`}` : `~${Math.max(0.5, Math.round(fWords * 9 * 2) / 2)} innings left`);
     const xiTxt = () => { const x = xiLeft(game, sport); return `${x.half === 'top' ? 'top ' : x.half === 'bot' ? 'bottom ' : x.half === 'mid' ? 'middle of the ' : x.half === 'end' ? 'end of the ' : ''}${ordN(+game.period)}${x.half ? '' : ' inning'} · extra innings`; }; // (1.29: Real's half-inning past regulation — never "~0.5 innings left" in every extra inning)
     const left = so ? 'a shoot-out to decide it' : secs == null ? (/^(mlb|ncaabb)$/.test(rec?.sport || '') ? (P0 === 9 && inOT && !settled && !bs ? xiTxt() : innTxt()) : `${Math.round(fNow * 100)}% of the game left`) : secs < 300 ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} left` : `~${Math.round(secs / 60)} min left`;
-    return { sport, end, regMin, P0, inOT, et, settled, f0, otNext, otNow, fS, viewOver, fNow, k, a, h, a0, h0, ra, rh, szA, szH, secs, left, so, en, enD, pp: ppx, ppD, nhw, ...(cs ? { cs } : {}), ...(gl ? { gl } : {}) };
+    return { sport, end, regMin, P0, inOT, et, settled, f0, otNext, otNow, fS, viewOver, fNow, k, a, h, a0, h0, ra, rh, szA, szH, secs, left, so, en, enD, pp: ppx, ppD, nhw, ...(cs ? { cs } : {}), ...(gl ? { gl } : {}), ...(vx && !o.noMore ? { vx } : {}), ...(fgk && !o.noMore ? { fgk } : {}) }; // (fgk — review of 1.70.0 (a): the part of each side's foul-game points the clock doesn't run down between two reads, for the tickers)
   }
   /* 1.66.0 (b) — the live projection learns from the game itself where the games watched show it should (the user, Dec 16 2026, after
    * LR @ TEX — the reading 133.4, the final 148: "I also watched the projected total line slowly climb from 128 up to 148 … This acts like
@@ -20853,7 +21022,7 @@ Answer with the JSON object described by the response format.`;
   function bpCut(game, sp) {
     if (!BP_LG[sp] || !game || game.madeUp || game.kickoff || !(+game.period >= REG_PERIODS[sp])) return null; // (cheap first: before the 4th…)
     { const m0 = bpMem.get(`${sp}:${game.id}`); if (!m0 || !m0.x) return null; } // (…or no sighting of the ball kept for this game)
-    const now = Date.now(), mk = `${sp}|${cur.sport}|${fdMoment(game)}|${fdMoment(cur.game)}|${game.awayInBonus}${game.homeInBonus}|${bpVer}|${bpForce}|${Math.floor(now / 1000)}`;
+    const now = Date.now(), mk = `${sp}|${cur.sport}|${cur.watch?.sport}:${cur.watch?.id}|${fdMoment(game)}|${fdMoment(cur.game)}|${game.awayInBonus}${game.homeInBonus}|${bpVer}|${bpForce}|${Math.floor(now / 1000)}`; // (cur.watch in the key — review of 1.70.0 (a): a game the games you left lend has the moment it had on screen)
     if (bpCutMemo.k === mk) return bpCutMemo.v;
     let v = null;
     try {
@@ -20874,10 +21043,10 @@ Answer with the JSON object described by the response format.`;
   }
   /** The move put on liveBase's rests, bounded: the margin and the total moved by BP_Z of their spread at this time left at most (the
    *  tracker's own spread — learnedSd at half the game, scaled by the time left) → { ra, rh, bp (with the factors as put, and `cap`) } or null. */
-  function bpApply(bp, ra, rh, sport, fNow) {
+  function bpApply(bp, ra, rh, sport, fNow, vx = null) {
     if (!bp || !(ra >= 0) || !(rh >= 0)) return null;
     const dA = ra * bp.fa - ra, dH = rh * bp.fh - rh, dm = Math.abs(dH - dA), dt = Math.abs(dA + dH);
-    const sdOf = w => { const s5 = learnedSd(sport, w, 0.5); return s5 > 0 ? (s5 / Math.SQRT1_2) * Math.sqrt(Math.max(0.0008, fNow)) : null; };
+    const sdOf = w => { const s5 = learnedSd(sport, w, 0.5), x = vx ? Math.max(0, +vx[w] || 0) : 0; return s5 > 0 ? Math.sqrt(((s5 / Math.SQRT1_2) ** 2) * Math.max(0.0008, fNow) + x) : null; }; // (1.70.0 (a): vx — the foul game's extra variance, 'mar' / 'tot')
     const sm = sdOf('mar'), st = sdOf('tot'); if (!(sm > 0) || !(st > 0)) return null;
     const s = Math.min(1, dm > 1e-9 ? (BP_Z * sm) / dm : 1, dt > 1e-9 ? (BP_Z * st) / dt : 1), a2 = ra + s * dA, h2 = rh + s * dH;
     return { ra: a2, rh: h2, bp: { ...bp, cap: +s.toFixed(3), fa: ra > 0 ? a2 / ra : 1, fh: rh > 0 ? h2 / rh : 1 } };
@@ -20905,10 +21074,119 @@ Answer with the JSON object described by the response format.`;
       const e = v => Math.min(0.9995, Math.max(0.0005, v)), cl = v => Math.round(Math.min(LIVE_P_MAX, Math.max(1 - LIVE_P_MAX, v)) * 100);
       const qa = phi(zOf(e(q)) + zOf(e(alt)) - zOf(e(raw))), S = x.side === 'a' ? A : H, O = x.side === 'a' ? H : A;
       const lead = x.lead > 0 ? `up ${x.lead}` : x.lead < 0 ? `down ${-x.lead}` : 'level';
-      let cap = 1; if (x.foul) { try { const b = liveBase(r, g, {}); cap = Number.isFinite(b?.cs?.bp?.cap) ? b.cs.bp.cap : 1; } catch { cap = 1; } } // (re-review of 1.68.0 (a): the bound took the free throws off the margin — said so, never as a chance they moved)
+      let cap = 1, fgOn = false; if (x.foul) { try { const b = liveBase(r, g, {}); cap = Number.isFinite(b?.cs?.bp?.cap) ? b.cs.bp.cap : 1; fgOn = !!(b?.cs?.bp?.fg && b.cs.fg); } catch { cap = 1; } } // (re-review of 1.68.0 (a): the bound took the free throws off the margin — said so, never as a chance they moved) (1.70.0 (a): fgOn — the foul game's measured points carry them: foulGBp)
       const m0 = +g.timeRemainingMinutes || 0, cd = parseFloat(g.clockDecimal), clk = m0 === 0 && Number.isFinite(cd) ? headClock(cd) : `${m0}:${String(+g.timeRemainingSeconds || 0).padStart(2, '0')}`; // (the LIVE line's own clock text, as cbgTxt's)
-      const tip = `Who has the ball in the last two minutes, from Real's own possession (${x.src === 'store' ? "Real's live store" : "Real's last read"}, at this score): the side with it has the next trip, so its chance is priced with more of the trips left${x.foul ? `; ahead and in the bonus, it is fouled — two free throws, and the other side's trip back${cap < 1 ? ' (the move is at its bound here: the free throws are priced in the total, not in this chance)' : ''}` : ''}. The move is kept small (a few points at most) and fades once the ball has been theirs for a while with nothing new from Real. The lines of this game are priced with it while it stands; timeouts and the bonus are on the LIVE line.`;
-      return `<div class="ts bpt" title="${esc(tip)}"><b>${esc(S)} ball</b> · ${lead} · <span class="gclk">${esc(clk)}</span> — ${esc(S)} ${cl(q)}% (with ${esc(O)}'s ball: ${cl(qa)}%)${x.foul ? (cap < 1 ? ' · fouled — two shots, priced in the total' : ' · fouled, two shots') : ''}</div>`;
+      const tip = `Who has the ball in the last two minutes, from Real's own possession (${x.src === 'store' ? "Real's live store" : "Real's last read"}, at this score): the side with it has the next trip, so its chance is priced with more of the trips left${x.foul ? `; ahead and in the bonus, it is fouled — two free throws, and the other side's trip back${fgOn ? " (the foul game's own points carry them — on the Total tile: this chance moves only for who has the ball)" : cap < 1 ? ' (the move is at its bound here: the free throws are priced in the total, not in this chance)' : ''}` : ''}. The move is kept small (a few points at most) and fades once the ball has been theirs for a while with nothing new from Real. The lines of this game are priced with it while it stands; timeouts and the bonus are on the LIVE line.`;
+      return `<div class="ts bpt" title="${esc(tip)}"><b>${esc(S)} ball</b> · ${lead} · <span class="gclk">${esc(clk)}</span> — ${esc(S)} ${cl(q)}% (with ${esc(O)}'s ball: ${cl(qa)}%)${x.foul ? (cap < 1 || fgOn ? ' · fouled — two shots, priced in the total' : ' · fouled, two shots') : ''}</div>`;
+    } catch { return ''; }
+  }
+  /* 1.70.0 (a) — the foul game in the live projection (the user, asked "Should I build foul-game pricing into the live projection for the
+   * last minute of basketball?": "Yes"). liveBase's rests run linear in the game clock — a reading's rest scaled by the clock's share, or the
+   * plain rate late on — while the end of a close game scores with the clock stopped: the side behind fouls and the leader shoots two, the
+   * side behind hurries threes, timeouts and free throws come one after another. So the total and each side's total ran low, and the spread
+   * of what was still to come was too narrow.
+   * Measured offline, once, for this version, on ESPN's public play-by-play — 313 NBA games (Oct 20 – Dec 17 2026), 281 WNBA games (May 8 –
+   * Sep 20 2026), 715 men's and 616 women's college games (Nov 3 – Dec 17 2026) —: at checkpoints from 0:05 to 5:00 left in regulation's last
+   * period, each side's points to the end against the linear rest (the game's own pace so far × the time left). The figures below are that
+   * measurement written down as constants: the script never reads ESPN's play-by-play, nor asks anyone for them, at any time.
+   * - The extra still to come, E = A(lead) × rp × w, at every lead from level to 18 (the review of the first build: a cut-off at the
+   *   lead's edges ran against the score — one free throw took a total on track down 3.7 points): A on lead knots (FOULG_KN, joined straight
+   *   between, nothing at 18), fitted with no knot more than 0.6 points a point of lead from the next — so one point either way never moves
+   *   E by as much as the point itself (at most about 0.7 with the ramp), and a point scored never lowers the total on track.
+   * - rp, the ramp: soft in the seconds left against R = max(R0, lead × kc), kc FOULG_RP.K0 to M1 points of lead, K1 from M2, straight
+   *   between: rp = zq / (1 + zq³)^⅓, zq = (secs / R)^q — flat while the clock is well past R, down to nothing at 0:00. R0 is level's own
+   *   ramp, the league's `rl` (about the shot clock and a few seconds: a level game late holds for the last shot — the re-review of 9e21c22,
+   *   which had 20 s for every lead and gave level games late more than the data in men's college and the WNBA), easing to FOULG_RP.R0 by a
+   *   lead of 2. q, the late fade, is 1 to the league's q[1] points of lead and q[0] from q[2], straight between: with a big lead the side
+   *   behind gives up the chase in the last seconds sooner than the plain ramp has it (the re-review: the NBA's leads of 9–12 at 0:15–0:20
+   *   measured −0.2 ± 0.3 against 0.5). rl and q chosen per league by the other half's error, the games split by date both ways, among the
+   *   shapes that keep E within 0.75 a point of lead; A refitted with them. w, the way in of the points: whole from 2:00 (FOULG_WHOLE) left,
+   *   coming in straight from 4:00 (FOULG_IN).
+   * - The margin's variance comes in earlier, from 10:00 (FOULG_VIN), as ((10:00 − secs) / 8:00)^1.5 (FOULG_VP), whole from 2:00 (the
+   *   re-review: coming in with the points from 4:00, it grew faster than the clock's own spread went out, and the leader's chance fell as
+   *   the clock ran — the NBA up 1, 63.2% at 4:00 to 59.5% at 2:00 with no score). Measured, the margin's spread hardly falls from 5:00 to
+   *   2:00 in any league (each still 5–20 points² above the clock's own share there), so it is the true shape too, and the winner's log-loss
+   *   is lower in every league from 2:00 to 10:00. From 10:00 to 4:00 nothing else comes in: no points, the total's variance none.
+   *   The NBA's leader's share at a lead of 1 is a half (0.47 measured): with the reading's own lean gone as the clock runs, a share under
+   *   a half made the leader's chance fall at a lead of 1 whatever the variance.
+   * - sh: the leader's share of E (level: half each). vT / vM / vL / vR: the extra variance a point of E adds to the total, the margin, the
+   *   leader's total and the trailer's, against the tracker's own spread (learnedSd's priors scaled by the time left) — fitted at 1:00–2:00
+   *   left, × c30 under 0:30 (straight between 0:30 and 1:00): what the measured variance came to there. Each league's own.
+   * - n: the games with such a lead in the last 2:00 (FOULG_LEADS' buckets), g: the league's games measured.
+   * - Overtime: the same table (88 overtime periods: 2.10 points measured in their last 2:00, 2.46 from the table — kept: the sample is thin).
+   * - The games on file (flowPool's `tl`, pbp2's `late`) add nothing here: their last 16th starts at 3:00 (2:30 in a 40-minute game) and
+   *   holds 25–36 such games in a 100-game pool, a standard error about twice the table's.
+   * The game on screen at the panel's own moment (cur.watch, csNow and its clock within a second — bpCut's rule), and a stop point's
+   * checkpoint or the path chart's moment worked out from Real's score (spGameAt's `spAt`: the panel's own price at that moment); never a
+   * reading's own moment (noNote / nhlQuiet), the drift trigger's price (noEn), the live-chance check's (noCs), another made-up game or a
+   * reading made late at this very score (its rest is its own end game); `cs.fg` marks the line for the first two. Real's own score and
+   * clock: no request, no Claude call, nothing stored — and nothing of it to Claude, the review, the learners or Edge. */
+  const FOULG_KN = [0, 1, 2, 4, 7, 9.5, 12, 14, 16, 18], FOULG_RP = { R0: 20, K0: 4, K1: 10, M1: 6, M2: 16 }, FOULG_WHOLE = 120, FOULG_IN = 240, FOULG_VIN = 600, FOULG_VP = 1.5, FOULG_SAY = 0.25;
+  const FOULG = {
+    nba: { A: [2.56, 2.7, 2.99, 3.28, 3.08, 2.46, 1.78, 1.15, 0.55], rl: 30, q: [3, 6, 16], sh: [0.5, 0.5, 0.52, 0.6, 0.55, 0.27, 0, 0, 0], vT: [0, 0.35, 1.66, 3.04, 4.68, 6.57, 8.79, 11.12, 13.46], vM: [4.18, 3.45, 2.78, 2.26, 1.98, 1.97, 2.13, 2.35, 2.57], vL: [1.02, 0.82, 0.61, 0.34, 0, 0, 0, 0, 0], vR: [0, 0, 0.24, 0.81, 1.55, 2.47, 3.54, 4.68, 5.82], c30: { tot: 0.75, mar: 0.55, lead: 0.88, trail: 0.99 }, n: [31, 72, 118, 127, 87, 103, 72], g: 313, who: 'NBA' },
+    wnba: { A: [3.85, 3.85, 3.57, 3.15, 2.49, 1.73, 1.06, 0.6, 0.27], rl: 40, q: [2, 4, 9.5], sh: [0.5, 0.54, 0.56, 0.59, 0.52, 0.35, 0.11, 0, 0], vT: [0.06, 0.6, 1.2, 1.91, 2.71, 3.52, 4.29, 5.04, 5.79], vM: [2.71, 2.34, 1.97, 1.67, 1.5, 1.45, 1.48, 1.53, 1.59], vL: [0.25, 0.1, 0, 0, 0, 0, 0, 0, 0], vR: [0.52, 0.64, 0.76, 0.91, 1.09, 1.28, 1.47, 1.66, 1.85], c30: { tot: 1.06, mar: 0.75, lead: 1.5, trail: 0.98 }, n: [34, 80, 112, 103, 68, 75, 75], g: 281, who: 'WNBA' },
+    ncaam: { A: [1.53, 2.13, 2.73, 3.93, 4.93, 4.81, 3.6, 2.4, 1.2], rl: 30, q: [1.15, 2, 16], sh: [0.5, 0.52, 0.58, 0.57, 0.57, 0.54, 0.46, 0.33, 0.17], vT: [1.05, 1.33, 1.64, 2.1, 3.02, 4.19, 5.19, 5.96, 6.66], vM: [2.59, 2.17, 1.71, 1.33, 1.03, 0.98, 1.12, 1.32, 1.54], vL: [0.73, 0.76, 0.72, 0.6, 0.39, 0.15, 0, 0, 0], vR: [0, 0, 0, 0.36, 0.95, 1.67, 2.32, 2.86, 3.36], c30: { tot: 0.84, mar: 0.81, lead: 0.83, trail: 1.37 }, n: [61, 143, 193, 178, 132, 124, 119], g: 715, who: "men's college" },
+    ncaaw: { A: [2.52, 2.88, 3.15, 3.54, 3.73, 3.49, 2.83, 1.98, 1.06], rl: 35, q: [1.25, 4, 12], sh: [0.5, 0.64, 0.66, 0.64, 0.59, 0.56, 0.4, 0.2, 0], vT: [2.4, 2.21, 2, 1.91, 1.99, 2.07, 2.09, 2.05, 1.99], vM: [2.77, 2.2, 1.65, 1.14, 0.71, 0.38, 0.21, 0.16, 0.13], vL: [1.15, 1, 0.8, 0.55, 0.26, 0, 0, 0, 0], vR: [0.94, 0.76, 0.61, 0.59, 0.68, 0.77, 0.85, 0.91, 0.98], c30: { tot: 1.11, mar: 0.86, lead: 1.12, trail: 1.31 }, n: [41, 91, 142, 135, 87, 101, 109], g: 616, who: "women's college" },
+  };
+  const FOULG_LEADS = [[0, 0, 'level'], [1, 2, '1–2'], [3, 5, '3–5'], [6, 8, '6–8'], [9, 10, '9–10'], [11, 13, '11–13'], [14, 18, '14–18']];
+  /** A league's figure at a lead, joined straight between the knots (FOULG_KN; the last knot's value `end` — nothing for E and its variances). */
+  const foulGAt = (arr, M, end = 0) => { const X = FOULG_KN, last = X.length - 1; if (!(M > X[0])) return arr[0]; for (let i = 1; i <= last; i++) if (M <= X[i]) { const y1 = i === last ? end : arr[i]; return arr[i - 1] + ((y1 - arr[i - 1]) * (M - X[i - 1])) / (X[i] - X[i - 1]); } return end; };
+  /** The ramp's seconds at a lead: max(R0, lead × kc). */
+  const foulGR = (M, T) => { const p = FOULG_RP, kc = M <= p.M1 ? p.K0 : M >= p.M2 ? p.K1 : p.K0 + ((p.K1 - p.K0) * (M - p.M1)) / (p.M2 - p.M1), rl = T && T.rl > 0 ? T.rl : p.R0; return Math.max(rl + ((p.R0 - rl) * Math.min(1, M / 2)), M * kc); };
+  /** The late fade's power at a lead: 1 to q[1] points, q[0] from q[2], straight between (the re-review's E: a big lead's last seconds). */
+  const foulGQ = (M, T) => { const q = T && T.q; if (!q) return 1; return 1 + ((q[0] - 1) * Math.max(0, Math.min(1, (M - q[1]) / (q[2] - q[1])))); };
+  /** The foul game's extra still to come at a lead and a clock → { E, A, w, rp, sh, vx: { tot, mar, lead, trail }, hold, b, n } or null: the
+   *  shape alone. hold: the share of E the clock doesn't run down between two reads (1 − d ln E / d ln secs, held to 0–1 — the ticker slides
+   *  only the rest: review of the first build, its saw-tooth). */
+  function foulGOf(sp, M, secs) {
+    const T = FOULG[sp]; if (!T || !(M >= 0) || !(M < FOULG_KN[FOULG_KN.length - 1]) || !(secs > 0) || !(secs < FOULG_VIN)) return null;
+    const w = secs <= FOULG_WHOLE ? 1 : Math.max(0, (FOULG_IN - secs) / (FOULG_IN - FOULG_WHOLE)), wv = secs <= FOULG_WHOLE ? 1 : Math.pow((FOULG_VIN - secs) / (FOULG_VIN - FOULG_WHOLE), FOULG_VP);
+    const q = foulGQ(M, T), z = secs / foulGR(M, T), zq = Math.pow(z, q), z3 = zq * zq * zq, rp = zq / Math.cbrt(1 + z3), A = foulGAt(T.A, M), E1 = Math.max(0, A * rp); if (!(E1 > 0)) return null;
+    const E = E1 * w, C = k => { const c = T.c30[k]; return secs >= 60 ? 1 : secs <= 30 ? c : c + ((1 - c) * (secs - 30)) / 30; };
+    const v = (key, k, e = E) => Math.max(0, foulGAt(T[key], M)) * e * C(k);
+    const el = q / (1 + z3) - (secs > FOULG_WHOLE && secs < FOULG_IN ? secs / (FOULG_IN - secs) : 0), hold = 1 - Math.max(0, Math.min(1, el)); // (d ln rp / d ln secs is q / (1 + z^3q); the way in grows as the clock runs: held whole there)
+    const b = Math.max(0, FOULG_LEADS.findIndex(([lo, hi]) => M >= lo && M <= hi));
+    return { E, A, w, wv, rp, sh: M < 0.5 ? 0.5 : Math.max(0, Math.min(1, foulGAt(T.sh, M, T.sh[T.sh.length - 1]))), vx: { tot: v('vT', 'tot'), mar: v('vM', 'mar', E1 * wv), lead: v('vL', 'lead'), trail: v('vR', 'trail') }, hold, b, n: T.n[b] };
+  }
+  /** liveBase's term: the game on screen now — or a stop point's checkpoint / the path chart's moment (`spAt`) —, in regulation's last period
+   *  or an overtime, inside the window → { side (the leader's; '' level), M, secs, E, ea, eh (each side's part of it), vx: { tot, mar, a, h },
+   *  hold, b, n, w, rp } or null. */
+  function foulGCut(game, sp) {
+    const P = REG_PERIODS[sp]; if (!FOULG[sp] || !P || !game || (game.madeUp && !game.spAt) || game.kickoff || !(+game.period >= P) || !isLive(game) || playedOut(game) || endState(game, sp)) return null;
+    const a = +game.awayTeamScore || 0, h = +game.homeTeamScore || 0, M = Math.abs(a - h);
+    const secs = periodLeft(game, sp); if (!(secs > 0) || !(secs < FOULG_VIN)) return null;
+    if (!game.spAt) { // (a checkpoint is the panel's own price at that moment of the game — spGameAt —, never the game on screen's clock)
+      const W = cur.watch; if (!W || W.sport !== sp || String(W.id) !== String(game.id) || !csNow(game, sp)) return null; // (the game on screen — never one the games you left lend: bglLend leaves cur.watch alone)
+      const l0 = periodLeft(cur.game, sp); if (l0 == null || Math.abs(secs - l0) > 1) return null; // (at the panel's own moment of it — never a box's)
+    }
+    const x = foulGOf(sp, M, secs); if (!x) return null;
+    const side = h > a ? 'h' : a > h ? 'a' : '', eL = x.E * x.sh, eT = x.E - eL, vl = x.vx.lead, vt = x.vx.trail, v0 = (vl + vt) / 2; // (level: half each, and each side the two's mean)
+    const ea = side === 'a' ? eL : side === 'h' ? eT : x.E / 2, eh = x.E - ea;
+    return { side, M, secs, E: x.E, ea, eh, vx: { tot: x.vx.tot, mar: x.vx.mar, a: side === 'a' ? vl : side === 'h' ? vt : v0, h: side === 'h' ? vl : side === 'a' ? vt : v0 }, hold: x.hold, b: x.b, n: x.n, w: x.w, rp: x.rp };
+  }
+  /** bp's move with the foul game on (re-review of 1.68.0 (a)'s "fouled — two shots"): its free throws are the foul game's measured points
+   *  — bp keeps only who has the ball (bpFac without its foul part), so nothing is counted twice. */
+  function foulGBp(bp, sp) {
+    if (!bp || !bp.foul) return bp;
+    const F = bpFac(bp.T, false, LG_HOOPS[sp]), fx = 1 + bp.w * (F.fx - 1), fy = 1 + bp.w * (F.fy - 1);
+    return { ...bp, fg: 1, fa: bp.side === 'a' ? fx : fy, fh: bp.side === 'a' ? fy : fx, fx: F.fx, fy: F.fy };
+  }
+  /** The foul game's mark on a reading's lines now → liveBase's cs.fg ({ side, M, secs, E, ea, eh, b, n }) or null — for the tile's row, and
+   *  for the scoring model's line to be like for like (mdlLineHtml: the head's number carries it). */
+  const foulGOn = (rl, g) => { try { const b = rl && g && FOULG[rl.sport || cur.sport] ? liveBase(rl, g, {}) : null; return (b && b.cs && b.cs.fg && b.cs.fg.E > 0 && b.cs.fg) || null; } catch { return null; } };
+  /** The Total tile's row in play: "Foul game: about +3.5 more points than the clock alone gives — DUKE up 6 with 0:48 left (measured on 178
+   *  men's college games with a 6–8 point lead late)", "… — level with 0:20 left (measured on 31 NBA games level late)" — Real's own score
+   *  and clock (not .nolog); the clock runs with the LIVE line's (.gclk). */
+  function foulGHtml(rl, g, sp) {
+    try {
+      if (!FOULG[sp] || !rl || !g) return '';
+      const x = foulGOn(rl, g); if (!x || !(x.E >= FOULG_SAY)) return '';
+      const nm = namesOf(rl), T0 = FOULG[sp], lv = !x.side, L = lv ? '' : tkOf(nm, x.side), T = lv ? '' : tkOf(nm, x.side === 'a' ? 'h' : 'a'), bk = (FOULG_LEADS[x.b] || FOULG_LEADS[0])[2];
+      const m0 = +g.timeRemainingMinutes || 0, cd = parseFloat(g.clockDecimal), clk = m0 === 0 && Number.isFinite(cd) ? headClock(cd) : `${m0}:${String(+g.timeRemainingSeconds || 0).padStart(2, '0')}`; // (the LIVE line's own clock text, as cbgTxt's)
+      const eL = lv ? x.E / 2 : x.side === 'a' ? x.ea : x.eh, eT = x.E - eL;
+      const split = lv ? `about ${eL.toFixed(1)} a side` : `about ${eL.toFixed(1)} of them ${L}'s and ${eT.toFixed(1)} ${T}'s`;
+      const tip = `The foul game: late in a close game the clock stops while points still come — the side behind fouls and the leader shoots two, the side behind hurries threes, free throws and timeouts come one after another — so more points than the clock's own pace gives; ${split}. It fades as the clock runs out, and with a big lead, where the side behind gives up the chase. Measured offline on ${T0.g} ${T0.who} games of ESPN's public play-by-play — ${x.n} of them ${lv ? 'level' : `with a ${bk} point lead`} in the last two minutes — and kept as fixed figures (nothing is asked of ESPN or anyone while you watch): whole from 2:00 left, coming in from 4:00 — and the wider spread of the margin it brings coming in from 10:00, so that spread never widens as the clock runs (a reading's own lean toward the leader still fades with the time left). The total, each side's total and the spread of this game are priced with it, and with the wider spread of what is still to come that it brings (the likely range itself only ever shrinks). Real's own score and clock; nothing is sent anywhere.`;
+      return `<div class="lw lfg" title="${esc(tip)}">${esc(`Foul game: about +${x.E.toFixed(1)} more points than the clock alone gives — ${lv ? 'level' : `${L} up ${x.M}`} with `)}<span class="gclk">${esc(clk)}</span>${esc(` left (measured on ${x.n} ${T0.who} games ${lv ? 'level' : `with a ${bk} point lead`} late)`)}</div>`;
     } catch { return ''; }
   }
   /** The Spread tile's foul trouble → "Foul trouble — SAC: D. Sabonis 3 fouls in the 1st half, on the floor · OKC: C. Holmgren 5 fouls,
@@ -20947,7 +21225,7 @@ Answer with the JSON object described by the response format.`;
     if (!rl || !g || !HOOPS.has(sport) || !isLive(g) || playedOut(g)) return null;
     const B = liveBase(rl, g); if (!B || B.settled || B.inOT || B.otNext || !B.P0 || !(B.fNow > 0 && B.fNow <= OTC_LATE)) return null;
     const s5 = learnedSd(sport, 'mar', 0.5); if (!(s5 > 0)) return null;
-    const sd = (s5 / Math.SQRT1_2) * Math.sqrt(Math.max(0.0008, B.fNow)), mu = B.a - B.h + B.ra - B.rh, p = phi((0.5 - mu) / sd) - phi((-0.5 - mu) / sd);
+    const sd = Math.sqrt(((s5 / Math.SQRT1_2) ** 2) * Math.max(0.0008, B.fNow) + Math.max(0, +(B.vx && B.vx.mar) || 0)), mu = B.a - B.h + B.ra - B.rh, p = phi((0.5 - mu) / sd) - phi((-0.5 - mu) / sd); // (1.70.0 (a): the foul game's extra variance — B.vx)
     return Number.isFinite(p) ? { p, mu, sd } : null;
   }
   /** The Spread tile's "overtime chance now: 9% (about 1 in 11)" late in regulation; '' under OTC_MIN. */
@@ -21119,7 +21397,8 @@ Answer with the JSON object described by the response format.`;
     let otNote = ''; // (1.63.1: otMix — said on the line it priced)
     let csPf = null; // (1.66.0 (d): the chat on a prop's player — csPlayer; `cs` on the result for its card, `en` for the drift trigger)
     const res = (p, txt, nums = null) => ({ p: Math.max(0, Math.min(1, p)), txt: `${txt}${otNote}`, share: viewOver ? 0 : share, ...(nums ? { nums } : {}), ...(B.en || B.pp || B.cs || (csPf && !csPf.off) ? { en: true } : {}), ...(csPf ? { cs: csPf } : {}), ...((B.cs && B.cs.ch) || (csPf && !csPf.off) ? { csm: true } : {}), ...(xo ? { xo: true } : {}), ...(B.gl ? { gl: true } : {}) }); // nums: the live line's numbers (1.23 — see liveNumsHtml); en (1.29): priced with the pulled goalie's empty net — the live check's drift trigger measures it without (1.65.0 (e): and without a power play's minutes — never a reading started on a price only a power play moved)
-    const sdAt = which => { const s5 = learnedSd(sport, which, 0.5); return s5 ? (s5 / Math.SQRT1_2) * Math.sqrt(Math.max(0.0008, fNow)) : null; };
+    const vxOf = (which, s2) => { const v = B.vx; if (!v) return 0; const x = which === 'mar' ? v.mar : which === 'tot' ? v.tot : which === 'team' ? (s2 === 'a' ? v.a : s2 === 'h' ? v.h : 0) : 0; return Number.isFinite(+x) && +x > 0 ? +x : 0; }; // (1.70.0 (a): the foul game's extra variance of what is still to come — liveBase's vx)
+    const sdAt = which => { const s5 = learnedSd(sport, which, 0.5); if (!s5) return null; const s0 = (s5 / Math.SQRT1_2) * Math.sqrt(Math.max(0.0008, fNow)), x = vxOf(which); return x > 0 ? Math.sqrt(s0 * s0 + x) : s0; };
     const disc = !!EVENT_PTS[sport], pev = !!plain && P0 === 9; // (1.28 review: plain — baseball's runs one at a time, as goals are)
     let DA = null, DH = null, XG;
     const da = () => (DA ||= sideDist(sport, ra, szA, pev)), dh = () => (DH ||= sideDist(sport, rh, szH, pev));
@@ -21189,6 +21468,10 @@ Answer with the JSON object described by the response format.`;
             //  (the ceiling is kept only from a box read once Real's own period was past the part's — the box's own moment, cur.boxMom: never at a
             //  clock the panel ticked on to its end, nor from a box that lags the game; review of 1.64.4)
             const hiNow = (v1 ?? cur0) - (v0 ?? 0), pm = partSeenOf(t, game, sport), up = PART_UP.test(String(t.market || '')) && !PART_NOT_UP.test(String(t.market || ''));
+            // (1.70.0 (d), its re-review) a player gone in play — ejected, fouled out, off, a starter replaced — ends the part with what he had
+            // when the tracker saw him gone (pm.end, from the game on screen's own box): settled at the final as it was in play, never open
+            // again for want of the box at the part's start
+            if (pm.end != null) { const v = pm.end, won = over ? v > L : v < L; return { p: v === L ? 0.5 : won ? 1 : 0, txt: `${wNm}: ${pm.gw} — ends with ${endTxt(v, t.market)}`, done: v === L ? 'push' : won ? 'won' : 'lost', gone: true }; }
             if (up && Number.isFinite(hiNow) && (settled || so || partBoxPer(game, box, sport) > nAt(pw.s1))) pm.hi = pm.hi == null ? hiNow : Math.min(pm.hi, hiNow);
             const hi = Math.min(Number.isFinite(hiNow) ? hiNow : Infinity, pm.hi ?? Infinity);
             if (up && pm.lo != null && pm.lo > L) return { p: over ? 1 : 0, txt: `${wNm}: ended — had ${pm.lo} in it, past ${L}`, done: over ? 'won' : 'lost' };
@@ -21205,7 +21488,7 @@ Answer with the JSON object described by the response format.`;
         if (!Number.isFinite(projW)) return null;
         const span = Math.max(1e-6, pw.s1 - pw.s0), wl = before ? 1 : Math.max(0, (pw.s1 - e) / span);
         const hurtW = findBox(cur.liveInjuries, t.player), hf = !hurtW ? 1 : /returned|back/i.test(hurtW.status || '') ? 1 : /question|doubt|probable/i.test(hurtW.status || '') ? 0.5 : 0;
-        const goneW = goneFor(bx, sport, cur.liveTeamBox) || bbGone(bx, box, sport, t.market); // (1.67.0 (h): a baseball starter replaced — his first five's strikeouts are what he has)
+        const goneW = goneFor(bx, sport, cur.liveTeamBox, o.noNote ? null : game) || bbGone(bx, box, sport, t.market); // (1.67.0 (h): a baseball starter replaced — his first five's strikeouts are what he has)
         const bwW = goneW ? 1 : blowRest(rec, game, box, bx, sport); // (1.64.5: a part of the 2nd half in a blowout — the starters sit)
         const flW = goneW ? null : floorRest(rec, game, box, bx, sport, bwW); // (1.65.0 b: on the floor or on the bench now — a starter sitting in a rout is likely done)
         let restW = goneW ? 0 : Math.max(0, projW) * wl * hf * benchF * (flW ? flW.f : bwW);
@@ -21213,7 +21496,12 @@ Answer with the JSON object described by the response format.`;
         let pW, spreadW;
         if (isCountW && restW <= 25) { const cdf = m => { if (m < 0) return 0; let term = Math.exp(-restW), sum = term; for (let i = 1; i <= m; i++) { term *= restW / i; sum += term; } return Math.min(1, sum); }; pW = over ? 1 - cdf(Math.floor(L - have)) : cdf(Math.ceil(L - have) - 1); spreadW = { d: 'p', l: restW }; }
         else { const rs = (+t.range_high - +t.range_low) / 2.563, sd0 = (rs > 0 ? rs : Math.max(1, projW * 0.35)) * Math.sqrt(wl), sd = Math.max(0.3, sd0); pW = over ? phi((have + restW - L) / sd) : phi((L - have - restW) / sd); spreadW = { d: 'n', s: sd0, f: 0.3 }; }
-        if (goneW) pW = over ? 0.02 : 0.98;
+        // (1.70.0 (d), its review: a player who can add nothing more — ejected, fouled out, off — has what he ends with in this part too, as
+        //  the whole game's lines have it since 1.64.5: a part not begun ends at 0 in it, one under way at what he has; never 2 / 98 open)
+        { const qt = o.noNote || (() => { try { return nhlMute > 0; } catch { return false; } })(); // (a reading's own moment reads no ejection: it neither keeps nor clears one)
+          const pm = !qt && box === cur.liveBox && cur.game && String(cur.game.id) === String(game?.id) ? partSeenOf(t, game, sport) : null; // (re-review: kept for the final — the game on screen's own box only, never a made-up moment's)
+          if (pm) { if (goneW) { pm.end = have; pm.gw = goneW; } else { delete pm.end; delete pm.gw; } } } // (an ejection taken back: open again)
+        if (goneW) { const won = over ? have > L : have < L; return { ...res(have === L ? 0.5 : won ? 1 : 0, `${wNm}: ${goneW} — ends with ${endTxt(have, t.market)}`), done: have === L ? 'push' : won ? 'won' : 'lost', gone: true }; }
         if (!Number.isFinite(pW)) return null;
         share = before ? 1 : wl;
         const wS = regMin ? Math.round(Math.max(0, pw.s1 - Math.max(e, pw.s0)) * regMin * 60) : null, wT = regMin ? Math.round(span * regMin * 60) : null;
@@ -21235,7 +21523,7 @@ Answer with the JSON object described by the response format.`;
         if (!hv) return null;
         const need = DD_NEED(t.market), pl = (rec?.pred?.player_projections || []).find(x => x?.player && samePl(x.player, t.player));
         const pj = {}; for (const x of Array.isArray(pl?.stats) ? pl.stats : Object.entries(pl?.stats || {}).map(([stat, value]) => ({ stat, value }))) { const l = String(x?.stat ?? '').trim().toLowerCase(); if (DD_STATS.includes(l) && Number.isFinite(parseFloat(x.value))) pj[l] = parseFloat(x.value); }
-        const gone = goneFor(bx, sport, cur.liveTeamBox), hurt = findBox(cur.liveInjuries, t.player), hf = gone ? 0 : !hurt ? 1 : /returned|back/i.test(hurt.status || '') ? 1 : /question|doubt|probable/i.test(hurt.status || '') ? 0.5 : 0;
+        const gone = goneFor(bx, sport, cur.liveTeamBox, o.noNote ? null : game), hurt = findBox(cur.liveInjuries, t.player), hf = gone ? 0 : !hurt ? 1 : /returned|back/i.test(hurt.status || '') ? 1 : /question|doubt|probable/i.test(hurt.status || '') ? 0.5 : 0;
         let pYes;
         if (['pts', 'reb', 'ast'].every(l => l in pj)) {
           const pr = DD_STATS.map((l, i) => { const hv0 = hv[i], need0 = 10 - hv0; if (need0 <= 0) return 1; const rest = Math.max(0, (pj[l] || 0) * fNow) * hf; if (!(rest > 0)) return 0;
@@ -21280,7 +21568,7 @@ Answer with the JSON object described by the response format.`;
       const hurt = findBox(cur.liveInjuries, t.player), hurtF = !hurt ? 1 : /returned|back/i.test(hurt.status || '') ? 1 : /question|doubt|probable/i.test(hurt.status || '') ? 0.5 : 0;
       if (hurtF < 1) restExp *= hurtF;
       if (benchF < 1) restExp *= benchF; // (1.63.5: a substitute not yet on — a substitute's share of what is to come)
-      const gone = upDown ? null : goneFor(bx, sport, cur.liveTeamBox) || bbGone(bx, box, sport, t.market); // off the pitch or fouled out: what he has is what he ends with (1.67.0 (h): a baseball starter replaced — bbGone)
+      const gone = upDown ? null : goneFor(bx, sport, cur.liveTeamBox, o.noNote ? null : game) || bbGone(bx, box, sport, t.market); // off the pitch or fouled out: what he has is what he ends with (1.67.0 (h): a baseball starter replaced — bbGone)
       const bwF = upDown || gone ? 1 : blowRest(rec, game, box, bx, sport), flR = upDown || gone ? null : floorRest(rec, game, box, bx, sport, bwF), rwF = flR ? flR.f : bwF; if (rwF !== 1) restExp *= rwF; // (1.64.5: a blowout — the starters sit, the bench plays; 1.65.0 b: on the floor or on the bench now — floorRest)
       if (gone) restExp = 0;
       const hurtTxt = gone ? ` · ${gone}` : hurt && hurtF < 1 ? ` · ${hurt.boxScoreLabel || hurt.status}` : benchTxt || (flR ? flR.txt + floorBlowTxt(flR, bwF) : blowTxt(bwF));
@@ -21298,7 +21586,7 @@ Answer with the JSON object described by the response format.`;
       // (1.64.5, DEN @ POR watched: Clingan fouled out with 3 assists and 8 rebounds — "Assists Under 3.5 61% · fouled out" and "Rebounds Under
       //  12.5 95% · fouled out" stayed open to the final, and the Live list, which leaves a player out of the game off it, showed them nowhere)
       //  He can add nothing more: what he has is what he ends with — settled now
-      if (gone) { const won = over ? cur0 > L : cur0 < L; return { ...res(cur0 === L ? 0.5 : won ? 1 : 0, `${gone} — ends with ${cur0}`), done: cur0 === L ? 'push' : won ? 'won' : 'lost', gone: true }; } // (gone: outProps still prices the line 2 / 98, as 1.60.2)
+      if (gone) { const won = over ? cur0 > L : cur0 < L; return { ...res(cur0 === L ? 0.5 : won ? 1 : 0, `${gone} — ends with ${endTxt(cur0, t.market)}`), done: cur0 === L ? 'push' : won ? 'won' : 'lost', gone: true }; } // (gone: outProps still prices the line 2 / 98, as 1.60.2)
       if (gone || hurtF === 0) share = 0; // he can add nothing more: the arithmetic is the whole story now
       if (upDown) { const sd0 = (+t.range_high - +t.range_low) / 2.563, sd = Math.max(1, (sd0 > 0 ? sd0 : 8) * Math.sqrt(fNow)), pu = phi((cur0 - L) / sd); return res(over ? pu : 1 - pu, `at ${cur0 > 0 ? '+' : ''}${cur0} now, the line is ${L}, with ${left}` + hurtTxt); } // no drift assumed: from here it's as likely to rise as to fall
       if (!Number.isFinite(p)) return null; // (1.27.1: no projection and no range, and the confidence can't stand in — never "NaN%")
@@ -21645,7 +21933,8 @@ Answer with the JSON object described by the response format.`;
     const tag = win && win.what !== 'rest of the game' ? `${win.what}: ` : win ? 'since the reading: ' : '';
     let WA = null, WH = null;
     const wda = () => (WA ||= sideDist(sport, wra, szA, pev)), wdh = () => (WH ||= sideDist(sport, wrh, szH, pev));
-    const wsd = which => { const s5 = learnedSd(sport, which, 0.5); return s5 ? (s5 / Math.SQRT1_2) * Math.sqrt(Math.max(0.0008, fNow * wShare)) : null; };
+    const wsd = (which, s2) => { const s5 = learnedSd(sport, which, 0.5); if (!s5) return null; const s0 = (s5 / Math.SQRT1_2) * Math.sqrt(Math.max(0.0008, fNow * wShare)), x = toEnd && !before && !ended ? vxOf(which, s2) : 0; return x > 0 ? Math.sqrt(s0 * s0 + x) : s0; }; // (1.70.0 (a): a window that runs to the end carries the foul game's extra variance — a team's total its own side's: s2)
+    const kpOf = s2 => { const k = B.fgk; if (!k || !toEnd || before || ended) return 0; const v = s2 === 'a' ? +k.a : s2 === 'h' ? +k.h : +k.a + +k.h; return Number.isFinite(v) && v > 0 ? v : 0; }; // (review of 1.70.0 (a): the foul game's points the clock doesn't run down between two reads — the tickers hold them, liveNumsHtml's data-h, and slide only the rest)
     // 1.29 final review — the calm band of a whole-game line on the score, level in regulation in a sport whose level end goes on (hockey's
     // overtime / shoot-out, basketball's and football's overtime): it is drawn from the regulation rest, and the final number never ends
     // level — "likely 6" at 3-3 with 0:40 left (the 7th goal is certain), "likely BOS 0", NBA 110-110 at 0:05 "likely 220–221". No band
@@ -21899,11 +22188,11 @@ Answer with the JSON object described by the response format.`;
         spreadS = { d: 'b', v: Tdist };
       }
       else if (disc) { const dist = team === 'a' ? wda() : team === 'h' ? wdh() : convDist(wda(), wdh(), 1); p = over ? probOf(dist, x => cur2 + x > L) : probOf(dist, x => cur2 + x < L); spreadS = evSpread(sport, pev, team === 'h' ? [wrh, szH] : [wra, szA], team ? null : [wrh, szH], 1); }
-      else { const sd = wsd(team ? 'team' : 'tot'); if (!sd) return null; p = over ? phi((cur2 + rest - L) / sd) : phi((L - cur2 - rest) / sd); spreadS = { d: 'n', s: sd }; }
+      else { const sd = wsd(team ? 'team' : 'tot', team); if (!sd) return null; p = over ? phi((cur2 + rest - L) / sd) : phi((L - cur2 - rest) / sd); spreadS = { d: 'n', s: sd }; }
       if (!playOn) p = otMix(p, (u, v) => { const x0 = u - +st0[0], y0 = v - +st0[1], val = team === 'a' ? x0 : team === 'h' ? y0 : x0 + y0; return val === L ? (disc ? 0 : 0.5) : (over ? val > L : val < L) ? 1 : 0; }); // (a line on a level end: as the price it corrects counts it — a push is none of the discrete sports' price, half the normal's; a part of the game running to the end — a 2nd half, a 4th quarter — counts from its start)
       const need = Math.floor(L - cur2) + 1, lvl9 = runMore ? ` — level in the ${ordN(+game.period)}, at least one more to come` : '';
       return res(p, over ? `${tag}${cur2} so far${lvl9}, needs ${need} more with ${wLeft} (expected ~${rest.toFixed(1)} more)` : `${tag}${cur2} so far${lvl9}, room for ${need - 1} more with ${wLeft} (expected ~${rest.toFixed(1)} more)`,
-        { kind: 'count', have: cur2, more: Math.max(0, rest), secs: win ? wSecs : secs, tot: regMin ? Math.round((win ? Math.max(0, s1 - s0) : 1) * regMin * 60) : null, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${cur2} so far${lvl9}`, needTxt: over ? `needs ${need} more` : `room for ${need - 1} more`, spread: !playOn && lvlNoBand({ team: team || null }) ? null : spreadS, ...(!playOn && spreadS && lvlCand() && !lvlNoBand({ team: team || null }) ? { lvlCut: () => lvlTick({ team: team || null }) } : null), line: L, dir: over ? 'over' : 'under', tick: tickTxt(L, rungLine(shown) != null ? String(rungLine(shown) + 0.5) : null) }); // (1.29: a baseball game played on — its band from the very distribution its price reads, xiPlayOn's)
+        { kind: 'count', have: cur2, more: Math.max(0, rest), ...(!playOn && kpOf(team || '') > 0 ? { kp: r4(Math.min(Math.max(0, rest), kpOf(team || ''))) } : {}), secs: win ? wSecs : secs, tot: regMin ? Math.round((win ? Math.max(0, s1 - s0) : 1) * regMin * 60) : null, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${cur2} so far${lvl9}`, needTxt: over ? `needs ${need} more` : `room for ${need - 1} more`, spread: !playOn && lvlNoBand({ team: team || null }) ? null : spreadS, ...(!playOn && spreadS && lvlCand() && !lvlNoBand({ team: team || null }) ? { lvlCut: () => lvlTick({ team: team || null }) } : null), line: L, dir: over ? 'over' : 'under', tick: tickTxt(L, rungLine(shown) != null ? String(rungLine(shown) + 0.5) : null) }); // (1.29: a baseball game played on — its band from the very distribution its price reads, xiPlayOn's)
     }
     const marginDist = s2 => convDist(s2 === 'a' ? wda() : wdh(), s2 === 'a' ? wdh() : wda(), -1);
     if (/^(the )?(draw|tie)\b(?!\s*no bet)/i.test(shown) && !side(shown)) { // the draw itself ("Draw", "Draw 2nd half")
@@ -22031,7 +22320,7 @@ Answer with the JSON object described by the response format.`;
     if (hc && !dbl && !threeWay && !nhlLvl) p = otMix(p, (u, v) => cov1(s2 === 'a' ? (u - +st0[0]) - (v - +st0[1]) : (v - +st0[1]) - (u - +st0[0]))); // (1.63.1: a level end goes on to overtime — a written line's price there, never its cover at 0)
     const needM = dbl ? 'a win or a draw' : x > 0 ? (Math.ceil(x) - 1 > 0 ? `can lose by up to ${Math.ceil(x) - 1}` : 'must not lose') : x < 0 ? `must win by ${Math.floor(-x) + 1}+` : 'must win';
     return res(p, `${tag}${nhlLvl && so ? `${lvlTxt}` : `${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'} with ${wLeft}`}${dbl ? ' · a win or a draw' : x > 0 ? (Math.ceil(x) - 1 > 0 ? ` · can lose by up to ${Math.ceil(x) - 1}` : ' · must not lose') : x < 0 ? ` · must win by ${Math.floor(-x) + 1}+` : ''}`,
-      { kind: 'margin', who: tkOf(names, s2), oth: tkOf(names, s2 === 'a' ? 'h' : 'a'), have: mNow, more: moreM, secs: win ? wSecs : secs, tot: regMin ? Math.round((win ? Math.max(0, s1 - s0) : 1) * regMin * 60) : null, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${tkOf(names, s2)} ${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'}`, needTxt: needM, spread: !nhlLvl && !threeWay && !dbl && lvlNoBand({ margin: s2 }) ? null : spreadM, ...(!nhlLvl && !threeWay && !dbl && spreadM && lvlCand() && !lvlNoBand({ margin: s2 }) ? { lvlCut: () => lvlTick({ margin: s2 }) } : null), line: dbl ? -0.5 : -x, dir: 'over', tick: dbl ? 'win or draw' : x < 0 ? (Math.floor(-x) + 1 > 1 ? `win by ${Math.floor(-x) + 1}+` : 'win') : x > 0 ? (Math.ceil(x) - 1 > 0 ? `lose by up to ${Math.ceil(x) - 1}` : 'not lose') : 'win', tickWhat: `${tkOf(names, s2) || 'it'}${hc ? ` ${hc[1].replace('-', '−')} — ${needM}` : dbl ? ' — a win or a draw' : ' to win'}`, ...(!!win && tiePays && !dbl && !hc && x === 0 ? { tp: 1 } : null) }); // (1.29.1 review: a moneyline on part of the game whose level end gives the stake back — the alt-line card keeps its line at 0, never "−0.5") // (1.29: the margin the end must beat — a win or a draw: above −0.5; the gauge reads the picked side's margin, so its tick says what that margin must be, "win by 2+" for a −1.5 — never the line's number with its sign turned, nor a quarter line rounded — and its title the pick's own line as written: "BOS −1.5 — must win by 2+")
+      { kind: 'margin', who: tkOf(names, s2), oth: tkOf(names, s2 === 'a' ? 'h' : 'a'), have: mNow, more: moreM, ...(moreM === mRest && (kpOf('a') > 0 || kpOf('h') > 0) ? { kp: r4(kpOf(s2) - kpOf(s2 === 'a' ? 'h' : 'a')) } : {}), secs: win ? wSecs : secs, tot: regMin ? Math.round((win ? Math.max(0, s1 - s0) : 1) * regMin * 60) : null, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${tkOf(names, s2)} ${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'}`, needTxt: needM, spread: !nhlLvl && !threeWay && !dbl && lvlNoBand({ margin: s2 }) ? null : spreadM, ...(!nhlLvl && !threeWay && !dbl && spreadM && lvlCand() && !lvlNoBand({ margin: s2 }) ? { lvlCut: () => lvlTick({ margin: s2 }) } : null), line: dbl ? -0.5 : -x, dir: 'over', tick: dbl ? 'win or draw' : x < 0 ? (Math.floor(-x) + 1 > 1 ? `win by ${Math.floor(-x) + 1}+` : 'win') : x > 0 ? (Math.ceil(x) - 1 > 0 ? `lose by up to ${Math.ceil(x) - 1}` : 'not lose') : 'win', tickWhat: `${tkOf(names, s2) || 'it'}${hc ? ` ${hc[1].replace('-', '−')} — ${needM}` : dbl ? ' — a win or a draw' : ' to win'}`, ...(!!win && tiePays && !dbl && !hc && x === 0 ? { tp: 1 } : null) }); // (1.29.1 review: a moneyline on part of the game whose level end gives the stake back — the alt-line card keeps its line at 0, never "−0.5") // (1.29: the margin the end must beat — a win or a draw: above −0.5; the gauge reads the picked side's margin, so its tick says what that margin must be, "win by 2+" for a −1.5 — never the line's number with its sign turned, nor a quarter line rounded — and its title the pick's own line as written: "BOS −1.5 — must win by 2+")
   }
   /** The picks a saved prediction shows (confident ones, and safer lines standing in for coin flips), as [pick, isProp]. */
   const shownOf = pred => [...sorted(pred?.team_picks).show.map(t => [t, false]), ...sorted(pred?.player_props).show.map(t => [t, true])];
@@ -22642,6 +22931,145 @@ Answer with the JSON object described by the response format.`;
     const k = sameBetKey(t, isProp, !!t.promoted, namesOf(rec), rec.sport), hit = k && betIndex.map.get(k);
     return hit && (+hit.rec.at || 0) > (+rec.at || 0) ? [hit.t, hit.rec] : null;
   }
+  /* 1.70.0 (b) — one projection per player (the user, Dec 18 2026: "Yes also the projection per player"; DSU @ WIS watched on 1.69.0: an
+   * older reading's "Pts + Ast Under 22.5 … on track for 15.9", her minutes trimmed for the blowout, beside the newest reading's "Points
+   * Over 16.5 63% … on track for 17.5" — her points and assists on track for less than her points). In play, a prop card is priced by the
+   * newest reading of the game wherever that reading projects the player for what the card counts: the card's own line and side, the
+   * newest's projection of him for its market — its own row of that number, else his numbers in player_projections, label by label (a
+   * sum is the sum of the newest's: Pts + Ast is never under its Points) —, its moment, his minutes and its cuts (the blowout, the floor,
+   * the chat, a player gone, all as that reading's). The card says so ("· priced by the newest reading (Halftime)"). Where the newest
+   * projects him but not that number (a part it has no row of, a longest, a plus-minus, a double-double without his points, rebounds
+   * and assists, a stat with no column) the card keeps its own reading and says "· older reading" — never a made-up number. Where the
+   * newest says nothing of him (or projects him for no minutes), as before; a line about the rest of the game keeps its own reading
+   * (newerBet's rule); a newer reading's own row of the same bet prices it as before (newerBet). Display and the live chance only: no
+   * request, no Claude call, nothing to Claude, the review, the learners' inputs, Edge, the problem log or the watch log; never a price.
+   * The combos' legs and the games list's legs keep their pricing (liveOf's noPn), as do the back-in lines (biHtml: the newest has none
+   * of his). */
+  const PN_START = 12 * 3600e3, PN_REST = /rest[\s-]+of|remaining|from[\s-]+now/i, PN_NOT = /longest|\blng\b|plus[\s\/-]*minus|\+\s*\/\s*-|kick(?:ing|er)\s*points?|extra points?/i;
+  const pnBare = mk => String(mk || '').toLowerCase().replace(/\((?:own line|live|alt|safer)[^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  const pnFin = x => x !== null && x !== '' && x !== undefined && Number.isFinite(+x);
+  /** What a market counts, as one key — its PROP_STATS entry's label sets (a two-pointer's tries apart from its makes): two wordings of one
+   *  number ("Threes", "3-Point Field Goals Made") are one key. null: nothing the panel counts. */
+  const pnMk = (M, f) => mk => { const m = String(mk || ''); let v = M.get(m); if (v === undefined) { v = f(m); M.set(m, v); if (M.size > 600) M.delete(M.keys().next().value); } return v; }; // (a market's words read once: the cards are priced at every draw)
+  const pnKey = pnMk(new Map(), m => { const e = PROP_STATS.find(([re]) => re.test(m)); return e ? JSON.stringify(e[1]) + (TWO_PT.test(m) && /attempt|\batt\b|tried/i.test(m) ? '#a' : '') : null; });
+  /** The one number of his a market counts, by the first label set its entry reads ('blk' for "Blocks", '3fg#2' for "3-Point Attempts") —
+   *  null for a sum, a two-pointer or nothing counted. */
+  const pnLab = pnMk(new Map(), m => { if (TWO_PT.test(m)) return null; const e = PROP_STATS.find(([re]) => re.test(m)); return e && e[1][0].length === 1 ? e[1][0][0] : null; });
+  /** The newest reading's projection of a player for a prop card's market → { projection, range_low, range_high, at0, rate } ('dd': a
+   *  double-double priced from his projections) | 'none' (it projects him, not this) | 'out' (it projects him for no minutes) | null
+   *  (nothing of him). rate: the newest's own row of that count, whose confidence the tracker backs his rate out of (as a safer line's from
+   *  its main line — fromMain). */
+  const pnMemo = new WeakMap(); // reading → Map('player|market' → what pnProj0 found): a saved reading's numbers don't change
+  function pnProj(t, rl) {
+    if (!rl || !t) return null; let M = pnMemo.get(rl); if (!M) { M = new Map(); pnMemo.set(rl, M); }
+    const k = `${t.player}|${t.market}`; if (M.has(k)) return M.get(k);
+    const v = pnProj0(t, rl); M.set(k, v); if (M.size > 400) M.delete(M.keys().next().value); return v;
+  }
+  function pnProj0(t, rl) {
+    const P = rl?.pred, who = t?.player; if (!P || !who) return null;
+    const sport = rl.sport || cur.sport, mk = String(t.market || ''), live = !!rl.live;
+    const ownRow = x => x && x.own !== 'carry' && x.own !== 'carry-next' && x.player && samePl(x.player, who) && pnFin(x.projection) && !PN_REST.test(String(x.market || ''));
+    const rows = (P.player_props || []).filter(ownRow), pl = (P.player_projections || []).find(x => x && x.player && samePl(x.player, who)) || null;
+    const by = {}; if (pl) for (const x of Array.isArray(pl.stats) ? pl.stats : Object.entries(pl.stats || {}).map(([stat, value]) => ({ stat, value }))) if (x && x.stat != null) by[String(x.stat).trim().toLowerCase()] = x; // (a stat written twice: the last, as ownProj reads it)
+    if (!rows.length && !Object.keys(by).length) return null;
+    if (by.min && pnFin(by.min.value) && !(+by.min.value > 0)) return 'out'; // (projected for no minutes: nothing of him to price by — said on the card)
+    const sdOf = (lo, hi) => (pnFin(lo) && pnFin(hi) && +hi > +lo ? (+hi - +lo) / 2.563 : null), whole = x => !PART_MARKET.test(pnBare(x.market));
+    if (DD_NEED(mk)) return ['pts', 'reb', 'ast'].every(l => by[l] && Number.isFinite(parseFloat(by[l].value))) ? 'dd' : 'none';
+    if (PN_NOT.test(mk) || (PROP_NO_COL.test(mk) && !/touch/i.test(mk))) return 'none';
+    const rateOf = x => (x && COUNT_STAT.test(mk) && pnFin(x.confidence) && +x.confidence > 5 && +x.confidence < 95 && (x.pick === 'over' || x.pick === 'under') && Number.isFinite(lineIn(String(x.line ?? ''))) ? { pick: x.pick, line: x.line, confidence: +x.confidence } : null);
+    const fromRow = x => ({ projection: +x.projection, range_low: x.range_low, range_high: x.range_high, at0: pnFin(x.at0) ? +x.at0 : live ? undefined : 0, rate: rateOf(x) });
+    if (PART_MARKET.test(pnBare(mk))) { const c = rows.find(x => pnBare(x.market) === pnBare(mk)); return c ? fromRow(c) : 'none'; } // (a part: the newest's own row of that part — never his whole game's)
+    const key = pnKey(mk); if (!key) return 'none';
+    const ex = rows.find(x => whole(x) && pnKey(x.market) === key); if (ex) return fromRow(ex); // (its own row of this number, whatever the line)
+    const rf = (() => { try { return rangeFactor(lrnRO(sport)); } catch { return 1; } })(), at = pl && isRec(pl.at) ? pl.at : null;
+    const f0 = Math.max(0.0005, Math.min(1, +(rl.fracRaw ?? rl.frac) || 1)); // (the share of the game left at the newest's moment, as the tracker reads it)
+    const outs = v => { const [w, f] = String(v ?? '').split('.'); return Number.isFinite(+w) ? +w * 3 + (+(f || 0) || 0) : NaN; };
+    // (his number at the newest's moment, as ownProj reads it: Real's box then — a goalie's goals against shots less saves, sv/s, Real's box
+    //  having no ga (gaAt) —, none in it being none; an in-game reading without his numbers then: none, as ownProj)
+    const atOf = (lab, idx) => {
+      if (!live || !at) return 0;
+      if (at[lab] == null) { const g = lab === 'ga' ? gaAt(at) : null; return Number.isFinite(+g) && g != null ? +g : 0; }
+      const q = idx === 'outs' ? outs(at[lab]) : idx === 'min' ? toMin(at[lab]) : (parseStat(at[lab]) || [])[idx === '2' ? 1 : 0]; return Number.isFinite(+q) ? +q : 0;
+    };
+    const one = l => { // one of his numbers → [value, sd | null, at the reading's moment, his row of it | null] or null
+      const [lab, idx] = l.split('#');
+      // (his own row of that one number first: what that card of his is priced from — its range × rangeFactor here, as every part of a sum
+      //  is (ownProj's rule); his number then: the row's own, else as his projections give it, else — an in-game reading's row with neither —
+      //  the tracker's own stand-in for that part, its projection's share of the game played)
+      const r = rows.find(x => whole(x) && pnLab(x.market) === l);
+      if (r) { const s0 = sdOf(r.range_low, r.range_high); return [+r.projection, s0 == null ? null : s0 * rf, pnFin(r.at0) ? +r.at0 : !live ? 0 : at ? atOf(lab, idx) : f0 < 0.97 ? +r.projection * (1 - f0) : 0, r]; }
+      const x = by[lab] || (lab === 'goal' ? by.g : null); if (!x) return null;
+      const conv = q => (idx === 'outs' ? outs(q) : idx === 'min' ? toMin(q) : parseFloat(q)), v = idx === '2' ? parseFloat(x.att) : conv(x.value); if (!Number.isFinite(v)) return null;
+      const lo = idx === '2' ? NaN : conv(x.low), hi = idx === '2' ? NaN : conv(x.high), s = Number.isFinite(lo) && Number.isFinite(hi) && hi > lo ? ((hi - lo) / 2.563) * rf : null;
+      return [v, s, atOf(lab, idx), null];
+    };
+    const sum = (parts, sign = null) => { if (parts.some(p => !p)) return null; const sg = sign || parts.map(() => 1), v = parts.reduce((s, p, i) => s + sg[i] * p[0], 0), many = parts.length > 1;
+      const sd = parts.every(p => p[1] != null) ? Math.sqrt(parts.reduce((s, p) => s + p[1] * p[1], 0)) * (many ? 1.2 : 1) : null, a0 = parts.reduce((s, p, i) => s + sg[i] * p[2], 0); // (each part's number then its own — one part unknown never takes the rest with it)
+      if (!Number.isFinite(v)) return null; const V = Math.max(0, v); return { projection: V, ...(sd ? { range_low: V - 1.2816 * sd, range_high: V + 1.2816 * sd } : {}), at0: Number.isFinite(a0) ? Math.max(0, a0) : undefined, rate: many ? null : rateOf(parts[0][3]) };
+    };
+    if (TWO_PT.test(mk)) { const i = /attempt|\batt\b|tried/i.test(mk) ? '#2' : ''; return sum([one(`fg${i}`), one(`3fg${i}`)], [1, -1]) || 'none'; } // (a two-pointer: his field goals less his threes, as propValue counts it)
+    const e = PROP_STATS.find(([re]) => re.test(mk)); if (!e) return 'none';
+    for (const labs of e[1]) { const s = sum(labs.map(one)); if (s) return s; } // (the first set of his numbers the newest has, as propValue reads a box)
+    return 'none';
+  }
+  /** The newest reading of the game, when it is newer than a card's and the game is in play — else null. */
+  function pnNewest(r0) {
+    const g = cur.game; if (!r0 || !cur.preds || !g || !isLive(g) || playedOut(g)) return null;
+    const rl = latestRec(cur.preds); if (!rl || !rl.pred || rl === r0 || !(+rl.at > +r0.at) || rl.graded?.void) return null;
+    const s1 = Date.parse(rl.start || ''), s0 = Date.parse(r0.start || ''); // (review: Real may stamp the game's start again after a reading — the same game within PN_START)
+    if ((rl.sport && r0.sport && rl.sport !== r0.sport) || (Number.isFinite(s1) && Number.isFinite(s0) && Math.abs(s1 - s0) > PN_START)) return null; // (another game's reading: its own)
+    return rl;
+  }
+  /** A prop card priced by the newest reading → { t (the card's line and side on the newest's projection of him), rec } | { old: 1, rec }
+   *  (the newest projects him, not this number) | { out: 1, rec } (the newest projects him for no minutes) | null (as before). Kept per card
+   *  row while the newest and the row's line stand (pnRowMemo): the same row each draw, never built again. */
+  const pnRowMemo = new WeakMap(); // card row → { rl, sig, v }
+  function pnFor(t, r0) {
+    if (!t || !t.player) return null;
+    const rl = pnNewest(r0); if (!rl) return null;
+    const sig = `${t.player}|${t.market}|${t.team}|${t.pick}|${t.line}|${t.promoted ? 1 : 0}|${t.alt_line || ''}|${t.part || ''}`, m = pnRowMemo.get(t);
+    if (m && m.rl === rl && m.sig === sig) return m.v;
+    const v = pnFor0(t, rl); pnRowMemo.set(t, { rl, sig, v }); return v;
+  }
+  function pnFor0(t, rl) {
+    if (PN_REST.test(`${t.market} ${t.promoted ? t.alt_line || '' : ''}`)) return null;
+    let q = null; try { q = pnProj(t, rl); } catch { q = null; }
+    if (!q) return null; if (q === 'none') return { old: 1, rec: rl }; if (q === 'out') return { out: 1, rec: rl };
+    const base = { player: t.player, team: t.team, market: t.market, reason: '', pn: 1, ...(t.part ? { part: t.part } : {}) };
+    const line = t.promoted ? { pick: t.pick, line: t.line, promoted: true, alt_line: t.alt_line } : { pick: t.pick, line: t.line };
+    if (q === 'dd') return { t: { ...base, ...line }, rec: rl };
+    const shown = t.promoted ? String(t.alt_line || '') : `${t.pick === 'under' ? 'Under' : 'Over'} ${t.line}`;
+    const num = { projection: q.projection, ...(pnFin(q.range_low) && pnFin(q.range_high) ? { range_low: +q.range_low, range_high: +q.range_high } : {}), ...(q.at0 !== undefined && pnFin(q.at0) ? { at0: +q.at0 } : {}) };
+    return { t: { ...base, ...num, ...(q.rate ? { pick: q.rate.pick, line: q.rate.line, confidence: q.rate.confidence, promoted: true, alt_auto: true, alt_line: shown } : line) }, rec: rl };
+  }
+  /** Where a live card's numbers come from → { t, rec, nb (a newer reading's own row of the same bet), pn (the newest's projection of the
+   *  player), old (the newest projects him, not this number), out (the newest projects him for no minutes — this reading's number, said),
+   *  own: { t, rec } (the card's own pricing — when the other can't be priced) }. o.noPn: the player's projection by the newest left out
+   *  (the combos' legs, the games list's legs). */
+  function liveSrc(t, isProp, r0, o = {}) {
+    let nb = null; if (!t.gen) { try { nb = newerBet(t, isProp, r0); } catch { nb = null; } }
+    const own = { t: nb ? nb[0] : t, rec: nb ? nb[1] : r0 }, out = { ...own, nb: !!nb, own: { t, rec: r0 } };
+    if (!isProp || o.noPn) return out;
+    let p = null; try { p = pnFor(t, r0); } catch { p = null; }
+    if (!p) return out;
+    if (nb && +nb[1].at === +p.rec.at) return out; // (the newest reading's own row of this bet — a row it carried too: its own card, as before — never "older")
+    if (p.old) return { ...out, old: 1 };
+    if (p.out) return { ...out, out: 1 };
+    return { t: p.t, rec: p.rec, nb: false, pn: 1, own: nb ? { t: nb[0], rec: nb[1], nb: 1 } : { t, rec: r0 } };
+  }
+  /** (1.70.0 (b) review) A combo's player leg whose own card is priced by the newest reading's projection of him (liveSrc's pn): the combo
+   *  keeps its own reading's price for it, and says so — the two numbers never disagree unsaid. Never a demon leg (no card of its own). */
+  function pnLegOwn(rec, ref) {
+    try { const z = sgpRow(rec, ref); if (!z || !z[1] || !z[0] || z[0].demon) return null; const s = liveSrc(z[0], true, rec); return s.pn ? (s.own.nb ? s.own.rec : rec) : null; } catch { return null; }
+  } // (the re-review: → the reading that prices the leg — its own, or a middle reading's row of the same bet, as liveOf's noPn takes it — else null)
+  /** pnLegOwn's reading in words: "its own reading", or "the Live reading" for a middle reading's row. */
+  const pnLegTxt = (lo, rec) => (!lo || lo === rec || +lo.at === +rec?.at ? 'its own reading' : `the ${pnName(lo)} reading`);
+  /** The newest reading's name on its tab — "Halftime", "2nd half", "Live", "Pre-game". */
+  function pnName(r) {
+    const P = cur.preds || {}, sl = Object.keys(P).find(k => P[k] && +P[k].at === +r?.at), H = /^(soccer|nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(r?.sport || cur.sport || '');
+    if (!sl) return r?.live ? `at ${+r.live.away || 0}-${+r.live.home || 0}` : 'Pre-game';
+    return sl === 'pre' ? (r.live ? 'First look' : 'Pre-game') : sl === 'live' ? 'Live' : sl === 'live2' ? (H ? '2nd half' : 'Late game') : (r.trigger || r.atHalf === false || (+(r.fracRaw ?? r.frac) || 0.5) < 0.38 ? 'Live' : H ? 'Halftime' : 'Midgame');
+  }
   /* 1.63 — the live projection's high, low and average (the user: "for live projections we are still having jumpy lines, that's fair,
    * expected when playing sports, but to make that easier on me for finding lines on that projection can we get a high low avg on the live
    * projection?"). Every live number the panel follows — a card's, the Total tile's — keeps where it was on track for each time it was
@@ -22855,18 +23283,24 @@ Answer with the JSON object described by the response format.`;
   /** Where a shown pick stands right now (null when it can't be tracked) — anchored to where it was made, priced by the newest reading
    *  that holds the same bet. A tracker hiccup is logged, never shown. */
   const LIVE_P_MAX = 0.994;
-  function liveOf(t, isProp, rec) {
+  function liveOf(t, isProp, rec, o = {}) {
     try {
       const r0 = rec || cur.data;
-      let nb = t.gen ? null : newerBet(t, isProp, r0), [tt, rr] = nb || [t, r0]; // (1.28: the panel's own lines are priced as their own reading's — never by a newer reading's row)
+      // (1.28: the panel's own lines are priced as their own reading's — never by a newer reading's row; 1.70.0 (b): a prop card by the newest
+      //  reading's projection of the player — liveSrc, pnFor —, the panel's own prop lines too)
+      const src = liveSrc(t, isProp, r0, o);
+      let nb = src.nb, pn = !!src.pn, [tt, rr] = [src.t, src.rec];
       let st = anchorLive(trackPick(tt, isProp, rr, cur.game, cur.liveBox), tt);
-      if (!st && nb) { nb = null; [tt, rr] = [t, r0]; st = anchorLive(trackPick(t, isProp, r0, cur.game, cur.liveBox), t); } // (the newer reading's row can't be priced: this one's own)
+      if (!st && pn) { pn = false; nb = !!src.own.nb; [tt, rr] = [src.own.t, src.own.rec]; st = anchorLive(trackPick(tt, isProp, rr, cur.game, cur.liveBox), tt); } // (the newest's projection can't be priced here: as before)
+      if (!st && nb) { nb = false; [tt, rr] = [t, r0]; st = anchorLive(trackPick(t, isProp, r0, cur.game, cur.liveBox), t); } // (the newer reading's row can't be priced: this one's own)
       if (st && st.nums && !st.nums.bk) try { st.nums.bk = bandKey(t, isProp, r0); st.nums.wk = bandWide(t, isProp, r0) || st.nums.bk; st.nums.ek = bandEnds(t, isProp, r0) || st.nums.bk; } catch { /* no memory of its band */ } // (1.35: the line's likely range is held to what it showed — bandHold)
       if (st && st.nums && !st.done) { const lr = cur.preds ? latestRec(cur.preds) : null; if (!lr || !rr || (+rr.at || 0) >= (+lr.at || 0)) { st.nums.pj = 1; pjSee(st.nums); } } // (1.63: where it has been on track for — its high, low and average; review: by the newest reading only — an earlier reading's projection of the same number is another number)
       if (st && !st.done && rr?.sport === 'soccer' && st.p > GOAL_CAP && needsGoal(tt, isProp, rr, cur.game, cur.liveBox)) st = { ...st, p: GOAL_CAP, capped: true };
       if (st && !st.done && Number.isFinite(st.p) && (st.p > LIVE_P_MAX || st.p < 1 - LIVE_P_MAX)) st = { ...st, p: Math.min(LIVE_P_MAX, Math.max(1 - LIVE_P_MAX, st.p)) }; // (1.63.1: an open line is never "100%" nor "0%" — 99.5% and up rounded to 100 beside a line still to be won)
       if (st && st.nums && st.nums.pj && !st.done) trdPSee(st.nums, st.p); // (1.66.0 (b): the line's chance as the card shows it, as it went — trdPSee)
-      return st && nb ? { ...st, by: rr, c0: shownConf(tt) } : st; // (c0: the confidence of the row that priced it — the risk box measures from it)
+      if (st && pn) return { ...st, by: rr, pn: 1 }; // (1.70.0 (b): no c0 — the risk box measures from the card's own number, the newest's row being none of this line)
+      const fl = src.out ? { out: 1 } : src.old ? { old: 1 } : null; // (1.70.0 (b): old — a newer reading projects him, not this; out — the newest projects him for no minutes)
+      return st && nb ? { ...st, by: rr, c0: shownConf(tt), ...fl } : st && fl ? { ...st, ...fl } : st; // (c0: the confidence of the row that priced it — the risk box measures from it)
     } catch (e) { noteOnce('Live tracker crashed', errLine(e)); return null; }
   }
   /** A live pick's tone, by its chance now — 65%+ ok, 50–64% mid, under 50% bad; won / lost once settled. Since 1.22 the panel shows only
@@ -23237,7 +23671,8 @@ Answer with the JSON object described by the response format.`;
     if (!st) return '';
     const over = !!cur.game && playedOut(cur.game);
     const halfLook = r0 => r0?.kind === 'half' && !r0.trigger && r0.atHalf !== false && (+(r0.fracRaw ?? r0.frac) || 0.5) >= 0.38, halves = /^(soccer|nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(st.by?.sport || cur.sport || '');
-    const byTxt = st.by ? ` · by the ${halfLook(st.by) ? (halves ? 'halftime' : 'mid-game') : readingName(st.by)} reading` : ''; // (a newer reading holds the same bet: its numbers — said, never a %)
+    const outW = st.out && !st.done ? herWords(' — the newest reading projects him out', rec?.sport || cur.sport) : ''; // (1.70.0 (b) review: the newest has him at no minutes — his card keeps this reading's number, and says so)
+    const byTxt = st.pn ? (st.done ? '' : ` · priced by the newest reading (${pnName(st.by)})`) : st.by ? ` · by the ${halfLook(st.by) ? (halves ? 'halftime' : 'mid-game') : readingName(st.by)} reading${outW || (st.old ? ', older than the newest' : '')}` : outW ? `${outW.replace(/^ — /, ' · ')} — this is the older reading's number` : st.old && !st.done ? ' · older reading' : ''; // (a newer reading holds the same bet: its numbers — said, never a %; 1.70.0 (b): the newest's projection of him — pn —, a newer reading that projects him but not this number — old —, or the newest has him out — out)
     const pm = isProp && !st.done && !over ? propMinsOf(t, st.by || rec || cur.data, st) : null; // (1.65.0 (a): his minutes and fouls, and a badge)
     const w5 = st.done || over ? undefined : lbTrdWarn(t, isProp, st, rec || cur.data); // (1.68.0 (h): a prop line's warning, and an older reading's line by its own record — lbTrdWarn; undefined: a total's own, below)
     const tw = w5 != null ? w5 : !isProp && !st.done && !over && st.nums && st.nums.kind === 'count' && st.nums.pj && Number.isFinite(st.p) ? trdWarnHtml(st.nums, trdLineWords(st.nums), false, trdPct(st.p), true) : ''; // (1.66.0 (b): a shown total the number runs against — in words, no % (1.22's rule for the cards' live line) — its chance now and then)
@@ -23296,6 +23731,10 @@ Answer with the JSON object described by the response format.`;
   const glideOff = (key, now = Date.now()) => { const m = key ? glideMem.get(key) : null; if (!m || !m.off) return 0; const o = m.off * Math.exp(-Math.max(0, now - m.at) / 1000 / GLIDE_TAU); if (Math.abs(o) < 5e-4) { m.off = 0; return 0; } return o; };
   const glideSeen = (key, v, now = Date.now()) => { const m = key ? glideMem.get(key) : null; if (m) { m.shown = v; m.seen = now; } };
   /** A ticking line's projection at x (tickAt's), held for a count from the box: [the projection, what is still to come at its pace]. */
+  /** A live line's numbers as its ticker runs them (review of 1.70.0 (a)): the part of the foul game's points the clock doesn't run down
+   *  between two reads (nums.kp — liveBase's fgk) held with what it has, only the rest slid with the time left — never put back at each
+   *  redraw, a saw-tooth. have + more is the same number. */
+  const kpOf0 = n => (Number.isFinite(+n?.kp) ? +n.kp : 0), kpH = n => (kpOf0(n) ? r4(+n.have + kpOf0(n)) : n.have), kpM = n => (kpOf0(n) ? r4(+n.more - kpOf0(n)) : n.more); // (no kp: the numbers as before, to the digit)
   const heldAt = (d, x) => { if (!d || !d.hd) return x; const h = +d.h, m = +d.m, hs = +d.hs > 0 ? +d.hs : +d.s; return { left: x.left, proj: h + m, rest: hs > 0 ? m * Math.max(0, Math.min(1, x.left / hs)) : 0 }; };
   /** 1.23 — the live line in numbers: what the pick has, what it needs, the time left of its own stretch of the game and where it's
    *  projected to end ("has 14, needs 9 more · 18:32.4 left · projected 23.614"). The clock and the projection then run on their own,
@@ -23323,7 +23762,7 @@ Answer with the JSON object described by the response format.`;
     const tdT = warn || !n.pj ? '' : (() => { const tr = trdOf(n); return tr && (!hasL || (n.dir === 'under' ? tr.d > 0 : tr.d < 0)) ? trdHtml(n, tr) : ''; })(); // (1.66.0 (b): which way it has been going — trdOf; the newest reading's numbers only, as pjTxt) (1.69.0 h1, the watch of EIU @ DEP: "↘ running cold" on both an Over and an Under of one total — on a line, only where the move runs against its side)
     if (!Number.isFinite(n.secs)) return `${head}${esc(n.leftTxt || '')} · on track for <b class="lp${pc ? ` ${pc}` : ''}"${pjA}>${esc(proj)}</b>${tdT ? ` · ${tdT}` : ''}${bandHtml(n)}${warn || ''}`;
     const tot = Number.isFinite(+n.tot) && +n.tot > 0 ? Math.max(+n.tot, n.secs) : null, tc = tot ? tlCls(n.secs, tot) : '';
-    return `${head}<span class="lt" data-s="${n.secs}" data-h="${n.have}" data-m="${n.more}" data-k="${n.kind}" data-w="${esc(n.who || '')}" data-t="${n.ticks ? 1 : 0}"${tot ? ` data-o="${tot}"` : ''}${ld}${gk ? ` data-g="${esc(gk)}"` : ''}${go}${n.hold ? ` data-hd="1" data-hs="${n.hs}"` : ''}><span class="lc${tc ? ` ${tc}` : ''}">${clockTxt(n.secs)}</span> left · on track for <b class="lp${pc ? ` ${pc}` : ''}"${pjA}>${esc(proj)}</b></span>${tdT ? ` · ${tdT}` : ''}${bandHtml(n)}${warn || ''}`;
+    return `${head}<span class="lt" data-s="${n.secs}" data-h="${kpH(n)}" data-m="${kpM(n)}" data-k="${n.kind}" data-w="${esc(n.who || '')}" data-t="${n.ticks ? 1 : 0}"${tot ? ` data-o="${tot}"` : ''}${ld}${gk ? ` data-g="${esc(gk)}"` : ''}${go}${n.hold ? ` data-hd="1" data-hs="${n.hs}"` : ''}><span class="lc${tc ? ` ${tc}` : ''}">${clockTxt(n.secs)}</span> left · on track for <b class="lp${pc ? ` ${pc}` : ''}"${pjA}>${esc(proj)}</b></span>${tdT ? ` · ${tdT}` : ''}${bandHtml(n)}${warn || ''}`;
   }
   /* 1.35 — colour on the live numbers (the user: "for live projections and time left , have that color coded"). The time left by the share
    * of the pick's own stretch still to play (green half or more, yellow a quarter, orange a tenth, red the last tenth — tlCls); the
@@ -23390,7 +23829,7 @@ Answer with the JSON object described by the response format.`;
     let lo, hi;
     if (sp.d === 'p') { const q = sp.q > 1 ? sp.q : 1, lam = Math.max(0, +sp.l || 0) * rr; lo = have + q * poisQ(lam, pl); hi = have + q * poisQ(lam, ph); }
     else if (sp.d === 'n' || sp.d === 'y') {
-      const mean = have + more * rr, rest = Math.max(0, more * rr), sd = sp.d === 'y' ? Math.max(1.2 * Math.sqrt(rest), 0.3 * rest) : Math.max(+sp.f || 0, (+sp.s || 0) * Math.sqrt(rr));
+      const kp = Number.isFinite(+n.kp) ? +n.kp : 0, mean = have + kp + (more - kp) * rr, rest = Math.max(0, more * rr), sd = sp.d === 'y' ? Math.max(1.2 * Math.sqrt(rest), 0.3 * rest) : Math.max(+sp.f || 0, (+sp.s || 0) * Math.sqrt(rr)); // (kp — review of 1.70.0 (a): the foul game's points the clock doesn't run down, held — the ticker's own split, kpH / kpM)
       lo = R(mean - BAND_Z * sd); hi = R(mean + BAND_Z * sd);
     } else if (sp.d === 'b' && Array.isArray(sp.v) && sp.v.length) { // (1.29: a fixed distribution of what is still to come — the NHL's one goal in overtime, a level baseball game played on: never scaled with the time left)
       const dist = new Map(sp.v.filter(e => Array.isArray(e) && Number.isFinite(+e[0]) && +e[1] > 0).map(e => [+e[0], +e[1]]));
@@ -23465,7 +23904,7 @@ Answer with the JSON object described by the response format.`;
   const calmN = n => ({ ...n, more: r4(+n.more || 0), spread: n.spread ? JSON.parse(JSON.stringify(n.spread, (k, v) => r4(v))) : null });
   /** The data a gauge ticks from (the line's own numbers at the read) — its line's band text ticks with it (the gauge's parent holds both). */
   const bandData = n => { const c = (typeof n.lvlCut === 'function' && n.lvlCut()) || {};
-    return `${n.bk ? ` data-bk="${esc(n.bk)}"` : ''}${n.wk ? ` data-wk="${esc(n.wk)}"` : ''}${n.ek ? ` data-ek="${esc(n.ek)}"` : ''}${n.bt ? ' data-bt="1"' : ''} data-s="${n.secs}" data-h="${n.have}" data-m="${n.more}" data-k="${n.kind}" data-w="${esc(n.who || '')}" data-q="${esc(JSON.stringify(n.spread))}" data-t="${n.ticks && Number.isFinite(n.secs) ? 1 : 0}"${n.hold ? ` data-hd="1" data-hs="${n.hs}"` : ''}${c.lvc > 0 ? ` data-c="${c.lvc}"` : ''}${c.lvf > 0 ? ` data-f="${c.lvf}"` : ''}`; }; // (1.29 final review, round 3: a level line's lvc / lvf — trackPick0's lvlTick)
+    return `${n.bk ? ` data-bk="${esc(n.bk)}"` : ''}${n.wk ? ` data-wk="${esc(n.wk)}"` : ''}${n.ek ? ` data-ek="${esc(n.ek)}"` : ''}${n.bt ? ' data-bt="1"' : ''} data-s="${n.secs}" data-h="${n.have}" data-m="${n.more}"${kpOf0(n) ? ` data-kp="${r4(kpOf0(n))}"` : ''} data-k="${n.kind}" data-w="${esc(n.who || '')}" data-q="${esc(JSON.stringify(n.spread))}" data-t="${n.ticks && Number.isFinite(n.secs) ? 1 : 0}"${n.hold ? ` data-hd="1" data-hs="${n.hs}"` : ''}${c.lvc > 0 ? ` data-c="${c.lvc}"` : ''}${c.lvf > 0 ? ` data-f="${c.lvf}"` : ''}`; }; // (1.29 final review, round 3: a level line's lvc / lvf — trackPick0's lvlTick)
   /** A line's numbers as the band and gauge use them, and its band at the read — worked out once for the line's text and its gauge (a
    *  football score's band convolves every scoring play to come: a few milliseconds). */
   const calmMemo = new WeakMap();
@@ -23632,9 +24071,9 @@ Answer with the JSON object described by the response format.`;
       if (!k) { // (what the render drew is what is there: nothing is written until it changes)
         const d = el.dataset, v = el.parentElement?.querySelector('.lbv') || null, b = el.querySelector('.lgb'), dot = el.querySelector('.lgd'), pv = (e, p) => String(e?.style?.getPropertyValue?.(p) ?? '').trim();
         let sp = null; try { sp = JSON.parse(d.q || 'null'); } catch { /* none */ }
-        k = { n: { have: +d.h, more: +d.m, kind: d.k, who: d.w, spread: sp }, bk: d.bk || '', wk: d.wk || d.bk || '', ek: d.ek || d.bk || '', hd: d.hd ? { hd: 1, h: +d.h, m: +d.m, hs: +d.hs, s: +d.s } : null, s: +d.s, v, b, dot, a: +d.a, z: +d.z, rq: null, band: null, t: v ? v.textContent : null, bx: b ? `${pv(b, '--x')}|${pv(b, '--w')}` : null, dx: dot ? pv(dot, '--x') : null, c: +d.c || 0, f: +d.f || 0, lb: v ? v.parentElement || null : null, hid: false }; calmKids.set(el, k); }
+        k = { n: { have: +d.h, more: +d.m, kind: d.k, who: d.w, spread: sp, ...(+d.kp ? { kp: +d.kp } : {}) }, bk: d.bk || '', wk: d.wk || d.bk || '', ek: d.ek || d.bk || '', hd: d.hd ? { hd: 1, h: +d.h, m: +d.m, hs: +d.hs, s: +d.s } : null, s: +d.s, v, b, dot, a: +d.a, z: +d.z, rq: null, band: null, t: v ? v.textContent : null, bx: b ? `${pv(b, '--x')}|${pv(b, '--w')}` : null, dx: dot ? pv(dot, '--x') : null, c: +d.c || 0, f: +d.f || 0, lb: v ? v.parentElement || null : null, hid: false }; calmKids.set(el, k); }
       if (!k.n.spread || !Number.isFinite(k.s)) continue;
-      const x = heldAt(k.hd, tickAt(k.s, k.n.have, k.n.more, run)), r = k.hd ? 1 : k.s > 0 ? x.left / k.s : 0, step = k.n.spread.d === 'e' ? 200 : 500, rq = Math.round(r * step) / step; // (a score band of the low-scoring sports convolves its plays: worked out a little less often)
+      const x = heldAt(k.hd, tickAt(k.s, kpH(k.n), kpM(k.n), run)), r = k.hd ? 1 : k.s > 0 ? x.left / k.s : 0, step = k.n.spread.d === 'e' ? 200 : 500, rq = Math.round(r * step) / step; // (a score band of the low-scoring sports convolves its plays: worked out a little less often)
       // (1.29 final review, round 3: a level line past the point where a redraw's test would drop its band — lvc — shows none, as a redraw
       //  then does: never "likely BOS 0" at 2-2 between redraws; lvf — narrowed no further than a redraw's test was run for)
       const hide = k.c > 0 && rq < k.c; k.x = x;
@@ -24595,6 +25034,15 @@ Answer with the JSON object described by the response format.`;
     return a && !h ? 'a' : h && !a ? 'h' : '';
   }
   const STOP_SHOW_MS = 180000, STOP_LABEL_MS = 60000;
+  /** 1.70.0 (d) D2 — a notice's own countdown ("5 on 4, 1:52 remaining", "16:02 remaining in intermission"): its first time, in seconds,
+   *  and what it is besides — a power play's strength ("5on4"), else its words with every time taken out. → { rem, head } or null. */
+  const STOP_CD_RE = /(?:^|[\s,])(\d{1,2})?:(\d{2})\s*remaining\b/i, CD_UP = 5;
+  function stopCdOf(txt, kind) {
+    const t = String(txt || ''), m = STOP_CD_RE.exec(t); if (!m) return null;
+    const st = kind === 'pp' ? /\b([3-6])(?:\s+|-)on(?:\s+|-)([3-6])\b/i.exec(t) : null;
+    const head = st ? `${st[1]}on${st[2]}` : t.replace(/(?:^|[\s,])(?:\d{1,2})?:\d{2}\s*remaining\b/gi, ' #').toLowerCase().replace(/\s+/g, ' ').trim();
+    return { rem: (+m[1] || 0) * 60 + +m[2], head };
+  }
   let stopSign = null, stopLast = { key: null, by: {}, at: {} }, stopSaid = null;
   const STOP_GAP_MS = 180000, STOP_COUNT_WAIT = 20000;
   /** (1.58.1, the review of 1.57) A channel looked at — the store every half second while the game is on screen, a read when it comes: a
@@ -24627,6 +25075,37 @@ Answer with the JSON object described by the response format.`;
       if (i != null && /[bfh]/.test(f)) { sign = { kind: 'timeout', clk: true, label: 'Timeout', side: i ? 'h' : 'a', by: 'count' }; sig = `c|${+g.period}|${i}|${to[i]}`; }
     }
     if (!sign) return nhlCh;
+    // (1.70.0 (d) D2) a notice that counts its own time down — Real's "5 on 4, 1:52 remaining" — is one stoppage while it runs: the same
+    // kind, side, period and power play (its strength; another notice's words with the times taken out), the score as it was, and its
+    // time no more than it was (CD_UP) — only the words moved; a new penalty (its time back up, another strength, a goal) is a new sign
+    // (Its review:) a power play's side is Real's own — the game's `context` ("UTA PP"), the key its words carry, the notice's avatar
+    // (nhlNote's rule): Real's "5 on 4" names no team, and the other side's power play is another one. Where both sightings have the game's
+    // clock its time is judged by it — what was left then less the clock run since (exp), never more than that — however long play stood
+    // (a TV timeout, a review: 3 minutes and more inside one power play); with either clock unknown, as before, within STOP_SHOW_MS. Once a
+    // sign of its own (the TV timeout) has gone — its clock moved on, or no longer shown — the power play's sign is shown again (s0: as it
+    // was first seen), neither counted nor logged again.
+    if (!sign.by && !sign.clk) { const cd = stopCdOf(txt, sign.kind); if (cd) {
+      if (sign.kind === 'pp' && sport === 'nhl') { let ps = ''; try { ps = nhlNote(own, g)?.pp?.side || ''; } catch { ps = ''; } if (ps) sign = { ...sign, side: ps }; }
+      const cdm = stopLast.cd || (stopLast.cd = new Map()), left0 = periodLeft(g, sport), sc = `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}`, sd = sign.side || '';
+      // (re-review) Real's side comes and goes (its context on one sighting, none on the next): a sighting with no side is the countdown of
+      // either side whose time fits; a known side matches its own or one not yet known — only a known, different side is another power play
+      const fits = w => { const both = w.left != null && left0 != null, exp = both ? w.rem - (w.left - left0) : w.rem; // (an older sighting — the other channel's, its clock before this one's — held more of it then: exp is more)
+        return w.sc === sc && (both || Math.abs(at - w.at) < STOP_SHOW_MS) && cd.rem <= exp + CD_UP; };
+      let id = `${sign.kind}|${sd}|${+g.period}|${cd.head}`, was = null;
+      for (const [ky, w] of cdm) if (w.kd === `${sign.kind}|${+g.period}|${cd.head}` && (!sd || !w.sd || w.sd === sd) && fits(w) && (!was || w.at > was.at)) { id = ky; was = w; }
+      if (was) {
+        if (at >= was.at) cdm.set(id, { ...was, rem: cd.rem, left: left0, at, sc, sd: was.sd || sd, ...(!was.sd && sd && was.s0 ? { s0: { ...was.s0, side: sd } } : {}) });
+        if (stopSign && stopSign.key === key && stopSign.cd === id) { if (at >= (stopSign.seen || stopSign.at)) stopSign = { ...stopSign, txt, ch, seen: at, ...(sd && !stopSign.side ? { side: sd } : {}) }; } // (its words as now: stopShow keeps it while it runs; its side, once Real has said it, kept)
+        else if (was.s0 && at >= was.at) { // (another sign up since — a TV timeout inside it: once that has gone, this one again)
+          const cs = stopSign && stopSign.key === key ? stopShow(at) : null, moved = !!cs && cs.clk && cs.left != null && left0 != null && left0 < cs.left - 0.5;
+          if (!cs || moved) { stopSign = { ...(cdm.get(id)?.s0 || was.s0), txt, ch, seen: at }; return true; }
+        }
+        return nhlCh;
+      }
+      const per = +g.period;
+      cdm.delete(id); cdm.set(id, { kd: `${sign.kind}|${per}|${cd.head}`, sd, rem: cd.rem, left: left0, at, sc, s0: { key, period: per, left: left0, at, held: false, ...sign, cd: id } }); if (cdm.size > 40) cdm.delete(cdm.keys().next().value);
+      sign = { ...sign, cd: id };
+    } }
     // (1.58.1, the review of 1.57) a count that trails a timeout's words — Real lowers it a little later, sometimes after play is on again —
     // is that timeout, not another: no sign by the count within 3 minutes of a worded timeout of that team (or of no named team); and the
     // words that follow a timeout first seen by the count name it — the same stoppage, its clock as first held
@@ -25393,7 +25872,7 @@ Answer with the JSON object described by the response format.`;
   function stopShow(now = Date.now()) {
     const s = stopSign, g = cur.game;
     if (!s || s.key !== cur.key || !g || !isLive(g) || +g.period !== s.period) return null;
-    if (now - s.at > (s.clk ? STOP_SHOW_MS : STOP_LABEL_MS)) return null;
+    if (now - (s.clk ? s.at : s.seen || s.at) > (s.clk ? STOP_SHOW_MS : STOP_LABEL_MS)) return null; // (1.70.0 (d) D2: words that count down — seen again as they run)
     if (s.clk && s.left != null) {
       const on = (arr, real) => { let hv = s.left, set = false; for (const x of arr) { if (x.key !== s.key || x.period !== s.period || x.at <= s.at || !(x.left < hv - 0.5)) continue; if (real && s.held && !set && stopSettles(s, hv, x)) { hv = x.left; set = true; } else return true; } return false; }; // (1.58.1: Real's clock settling a tick under its notice is not play on — as clockEst)
       if (on(clockObs, true) || EXT_LIST.some(n => on(extObs[n] || [], false))) return null;
@@ -25705,7 +26184,8 @@ Answer with the JSON object described by the response format.`;
   /*  GET only, anonymous (no cookies), no headers of the panel's, never a redirect, 8 s; the address is all that goes out (a date, a    */
   /*  league, a game id, NCAA.com's fixed query hash); only the game on screen while it is live, the tab in front, the panel open with   */
   /*  a ticking line or the LIVE clock on screen (extTick's gate); a sighting only in Real's period with Real's score (extSee); three    */
-  /*  failures rest it 5 minutes, three rests turn it off for the session, extNever for the version; counted in netx. Their numbers     */
+  /*  failures rest it 5 minutes, three rests turn it off for the session, extNever for the version; counted in netx (NCAA.com's in      */
+  /*  netn since 1.70.0, which a tab on 1.68.0 never reads). Their numbers                                                               */
   /*  only move the clock: kept in tab memory (extObs, NCAA.com's day list 10 minutes — names and ids), never stored, never sent to      */
   /*  Claude, the review, the learners or Edge, never in a reading or the problem log (the 🔧 report: counts and on / off, as ESPN's).  */
   /*  - NCAA.com's own game feed (men's and women's college basketball — the arena stat crew's, ahead of ESPN's in the research's two     */
@@ -26508,8 +26988,8 @@ Answer with the JSON object described by the response format.`;
       const at = alt ? String(t.alt_line) : `${t.pick} ${t.line}`, L = lineIn(at), over = alt ? !/\bunder\b|^u\s?\d/i.test(at) : t.pick !== 'under', why = (RISK_WHY[fam] || [])[over ? 0 : 1];
       if (!Number.isFinite(L)) return '';
       const rg = lo != null && hi != null ? ` (range ${lo}–${hi})` : '';
-      return over ? `PLAYER PROJECTION: he finishes ${L} or under — the reading has him at ${proj ?? '?'}${rg}${lo != null && lo < L ? `; its low end, ${lo}, is under the line` : ''}${why ? `; ${why}` : ''}`
-        : `PLAYER PROJECTION: he goes past ${L} — the reading has him at ${proj ?? '?'}${rg}${hi != null && hi > L ? `; its high end, ${hi}, is past the line` : ''}${why ? `; ${why}` : ''}`;
+      return herWords(over ? `PLAYER PROJECTION: he finishes ${L} or under — the reading has him at ${proj ?? '?'}${rg}${lo != null && lo < L ? `; its low end, ${lo}, is under the line` : ''}${why ? `; ${why}` : ''}`
+        : `PLAYER PROJECTION: he goes past ${L} — the reading has him at ${proj ?? '?'}${rg}${hi != null && hi > L ? `; its high end, ${hi}, is past the line` : ''}${why ? `; ${why}` : ''}`, sport); // (1.70.0: in hers on a women's game — the panel's fixed words only)
     }
     const pk = String((alt ? t.alt_pick : t?.pick) || ''), L = lineIn(pk), dir = /\bover\b|^o\s?\d/i.test(pk) || rungLine(pk) != null ? 'over' : /\bunder\b|^u\s?\d/i.test(pk) ? 'under' : 'side';
     const what = countsOf(t) || (isTeamStatMarket(t?.market || '') ? 'count' : 'score'), name = what === 'score' ? 'SCORING PROJECTION' : 'TEAM NUMBERS';
@@ -26766,14 +27246,16 @@ Answer with the JSON object described by the response format.`;
             //  empty net adds to the Final (liveBase's enD), by the same share)
             const wSh = Math.max(0, C(s1) - C(Math.max(eNow, s0))) / Math.max(1e-6, 1 - C(eNow)), rr = [B.ra, B.rh];
             const more = [x.away, x.home].map((v, i) => (num(v) == null ? null : sport === 'soccer' ? rr[i] * wSh : Math.max(0, Math.max(0, +v - had[i]) * sh + (B.enD ? B.enD[i] * wSh : 0) + (B.ppD ? B.ppD[i] * (ppIn(B, eNow, s0, s1) ?? 0) : 0)))); // (1.65.0 (e): a power play's minutes in the part they fall in)
-            out = { state: 'live', have: [B.a - Z[0], B.h - Z[1]], more, secs: B.regMin ? Math.round(Math.max(0, s1 - eNow) * B.regMin * 60) : null };
+            const fg = B.cs && B.cs.fg && s1 >= 1 - 1e-6 && !B.inOT ? [+B.cs.fg.ea || 0, +B.cs.fg.eh || 0] : null; // (review of 1.70.0 (a): the foul game's points fall in the part that ends regulation — as the empty net's, so the parts add up to the Final)
+            if (fg) for (let i = 0; i < 2; i++) if (more[i] != null) more[i] += fg[i];
+            out = { state: 'live', have: [B.a - Z[0], B.h - Z[1]], more, secs: B.regMin ? Math.round(Math.max(0, s1 - eNow) * B.regMin * 60) : null, ...(fg && B.fgk ? { kp: [B.fgk.a, B.fgk.h] } : {}) };
           }
         }
       }
       parts.set(x, out);
       return out;
     };
-    const fin = final ? { got: [+g.awayTeamScore || 0, +g.homeTeamScore || 0] } : { have: [B.a, B.h], more: [B.ra, B.rh], secs: B.secs }; // (the picks' totals' own rest: soccer's goals model included)
+    const fin = final ? { got: [+g.awayTeamScore || 0, +g.homeTeamScore || 0] } : { have: [B.a, B.h], more: [B.ra, B.rh], secs: B.secs, ...(B.fgk ? { kp: [B.fgk.a, B.fgk.h] } : {}) }; // (the picks' totals' own rest: soccer's goals model included) (kp — review of 1.70.0 (a): the foul game's held points, for the ticker)
     if (!final && !B.settled && B.a === B.h && sport === 'nhl' && (B.otNow || B.otNext)) { // (1.29: level in overtime — one more goal, to the winner: each side now › now + its win chance, the two adding up to the game's certain total; nothing to tick)
       const D = convDist(sideDist(sport, B.ra), sideDist(sport, B.rh), -1), pA = probOf(D, z => z > 0) + 0.5 * probOf(D, z => z === 0);
       fin.more = [pA, 1 - pA]; fin.secs = null;
@@ -26831,7 +27313,7 @@ Answer with the JSON object described by the response format.`;
         const hurt = final ? null : findBox(cur.liveInjuries, pl.player), hurtF = !hurt ? 1 : /returned|back/i.test(hurt.status || '') ? 1 : /question|doubt|probable/i.test(hurt.status || '') ? 0.5 : 0; // (as the props' tracker has it)
         const bf = !final && sport === 'soccer' && squadOf(pl?.player, sport, cur.liveTeamBox, box) === 'bench' ? benchShare(B.fNow * (B.regMin || 90), pl?.player, rec) : 1; // (1.63.5: a row for a substitute not yet on)
         let fr = null; try { fr = final ? null : floorRest(rec, g, box, bx, sport, 1); } catch { fr = null; } // (1.65.0 b: a starter sitting in a rout stops adding minutes; a bench player on the floor then is lifted — as the cards price them)
-        o = { m: Object.fromEntries((bx.statValues || []).map(q => [String(q.label).toLowerCase(), q.value])), empty: !(bx.statValues || []).length, gone: final ? null : goneFor(bx, sport, cur.liveTeamBox) || bbGone(bx, box, sport), hurtF: hurtF * bf * (fr ? fr.f : 1), on: !!fr?.on };
+        o = { m: Object.fromEntries((bx.statValues || []).map(q => [String(q.label).toLowerCase(), q.value])), empty: !(bx.statValues || []).length, gone: final ? null : goneFor(bx, sport, cur.liveTeamBox, g) || bbGone(bx, box, sport), hurtF: hurtF * bf * (fr ? fr.f : 1), on: !!fr?.on };
       } else if (!final && box.length >= 4) { // (not in the box yet: he hasn't come on — 1.63.5: soccer's squad says whether he can: out of it, nothing to come; on the bench, a substitute's share)
         const sq = sport === 'soccer' ? squadOf(pl?.player, sport, cur.liveTeamBox, box) : null;
         o = { m: {}, empty: true, gone: sq === 'out' ? 'not in the matchday squad' : null, hurtF: sq === 'bench' ? benchShare(B.fNow * (B.regMin || 90), pl?.player, rec) : 1 };
@@ -26963,7 +27445,7 @@ Answer with the JSON object described by the response format.`;
     if (!B || B.settled || !(B.inOT || B.otNext) || !Array.isArray(fin?.more)) return null;
     const reg = otRegScore(rec, g, sport, B, fresh), n = B.otNext ? per + 1 - P0 : per - P0;
     const what = P0 === 9 ? 'the extra innings' : sport === 'soccer' ? 'extra time' : B.so ? 'the shoot-out' : n > 1 && !soSeason ? `every overtime (now the ${ordN(n)})` : 'overtime';
-    return { label, state: B.otNext ? 'next' : 'live', have: reg ? [B.a - reg[0], B.h - reg[1]] : null, more: pens ? [0, 0] : fin.more.slice(), secs: fin.secs,
+    return { label, state: B.otNext ? 'next' : 'live', have: reg ? [B.a - reg[0], B.h - reg[1]] : null, more: pens ? [0, 0] : fin.more.slice(), secs: fin.secs, ...(fin.kp && !pens ? { kp: fin.kp.slice() } : {}), // (kp — review of 1.70.0 (a): the Final's held foul-game points, so the column slides as the Final does and the two still add up between reads)
       title: B.so ? `${what}${B.otNext ? ', next' : ': now › on track for'} — the one goal Real adds to its winner's score` : B.otNext ? `${what}, next — projected from the score as it stands, at overtime's own rate` : `${what}: now › on track for — ${pens ? 'penalties decide it now; they don\'t count in the score' : 'what is still to come of the game, all of it in overtime now'}` };
   }
   /** 1.41 review — soccer's extra time left, in minutes, from Real's minute (counting up — 97' → 23 left — or counted within its half). */
@@ -26987,7 +27469,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** "15.4": where a number is projected to end — running with Real's clock (tickLive, `d` decimals) while there is time left; plain: the
    *  player tables' weight, not bold. */
-  const projNumHtml = (have, more, secs, ticks = true, d = 1, plain = false, ref = null, g = '', box = false) => { // (1.38: g — the cell's key, its number glides; box — a count from Real's box, held between box reads: heldN)
+  const projNumHtml = (have, more, secs, ticks = true, d = 1, plain = false, ref = null, g = '', box = false, kp = 0) => { // (kp — review of 1.70.0 (a): the foul game's points the clock doesn't run down between two reads, held by the ticker — kpH) // (1.38: g — the cell's key, its number glides; box — a count from Real's box, held between box reads: heldN)
     const tk = ticks && Number.isFinite(secs) && secs > 0, n = heldN({ src: box ? 'box' : '', bk: tk && g ? g : '', have: +have, more: Math.max(0, +more || 0), secs: +secs, ticks: tk });
     const h = +n.have, m = Math.max(0, +n.more || 0);
     // (1.38 review: at regulation's end — "End 4th", the clock out with a winner — a cell held at box + what was credited at pace stays there
@@ -26998,7 +27480,8 @@ Answer with the JSON object described by the response format.`;
     if (!Number.isFinite(h) || !Number.isFinite(v)) return '';
     const rc = ref != null && ref !== '' && Number.isFinite(+ref) ? refCls(v, +ref) : null; // (1.35: against the reading's own number — refCls)
     const inner = plain ? `<span class="lp pv${rc ? ` ${rc}` : ''}">${v.toFixed(d)}</span>` : `<b class="lp${rc ? ` ${rc}` : ''}">${v.toFixed(d)}</b>`;
-    return tk ? `<span class="lt" data-s="${secs}" data-h="${h}" data-m="${+m.toFixed(4)}" data-t="1" data-d="${d}"${rc != null ? ` data-r="${+ref}"` : ''}${tk && g ? ` data-g="${esc(g)}"` : ''}${go}${n.hold ? ` data-hd="1" data-hs="${n.hs}"` : ''}>${inner}</span>` : inner;
+    const kq = tk && Number.isFinite(+kp) && +kp > 0 && !n.hold ? Math.min(m, +kp) : 0;
+    return tk ? `<span class="lt" data-s="${secs}" data-h="${kq ? r4(h + kq) : h}" data-m="${+(m - kq).toFixed(4)}" data-t="1" data-d="${d}"${rc != null ? ` data-r="${+ref}"` : ''}${tk && g ? ` data-g="${esc(g)}"` : ''}${go}${n.hold ? ` data-hd="1" data-hs="${n.hs}"` : ''}>${inner}</span>` : inner;
   };
   /** 1.28 — the reading's own chance of a yes/no question, as the side it leans and how sure, in the grade's colour: P(yes) 6 → "No 94%"
    *  (the reading's chance of yes in the title); exactly 50: "50%". */
@@ -27021,7 +27504,7 @@ Answer with the JSON object described by the response format.`;
     const names = namesOf(rec), an = names?.a?.[0] || 'Away', hn = names?.h?.[0] || 'Home', out = [];
     const r1 = v => { const x = Math.round(+v * 10) / 10; return Number.isFinite(x) ? String(x) : ''; };
     const gk = w => `pj|${cur.key}|${rec?.at ?? ''}|${w}`; // (1.38: each live cell's key — its number glides, a team number's holds between box reads)
-    const nowTd = (have, more, secs, title, ref = null, g = '', box = false) => `<td title="${esc(title)}">${esc(r1(have))} › ${projNumHtml(have, more, secs, true, 1, false, ref, g, box)}</td>`; // "8 › 15.4" (1.35: coloured against the reading's own number, ref)
+    const nowTd = (have, more, secs, title, ref = null, g = '', box = false, kp = 0) => `<td title="${esc(title)}">${esc(r1(have))} › ${projNumHtml(have, more, secs, true, 1, false, ref, g, box, kp)}</td>`; // "8 › 15.4" (1.35: coloured against the reading's own number, ref)
     const gotTd = (got, read, title) => `<td title="${esc(title)}"><b>${esc(r1(got))}</b> <span class="dim">(${esc(r1(read))})</span></td>`; // after the final: "16 (15.2)"
     const pp = (p.period_points || []).filter(x => x && x.period && (Number.isFinite(+x.away) || Number.isFinite(+x.home))).slice(0, 12);
     if (pp.length && !lv) out.push(`<div class="tbl"><table><thead><tr><th>Score by part</th>${pp.map(x => `<th>${esc(x.period)}</th>`).join('')}<th>Final</th></tr></thead><tbody>${[['away', an], ['home', hn]].map(([k, nm]) => `<tr><td>${esc(nm)}</td>${pp.map(x => `<td>${esc(r1(x[k]))}</td>`).join('')}<td><b>${esc(r1(p.projected_points?.[k]))}</b></td></tr>`).join('')}</tbody></table></div>`);
@@ -27029,13 +27512,13 @@ Answer with the JSON object described by the response format.`;
       const td = (x, k, i) => {
         const v = lv.part(x), read = r1(x[k]);
         if (v?.state === 'done') return `<td${read ? ` title="the reading: ${esc(read)}"` : ''}><b>${esc(r1(v.got[i]))}</b></td>`;
-        if (v?.state === 'live' && v.more[i] != null) return nowTd(v.have[i], v.more[i], v.secs, `the reading: ${read}`, x[k], gk(`part|${x.period}|${k}`));
+        if (v?.state === 'live' && v.more[i] != null) return nowTd(v.have[i], v.more[i], v.secs, `the reading: ${read}`, x[k], gk(`part|${x.period}|${k}`), false, v.kp ? v.kp[i] : 0);
         return `<td>${esc(read)}</td>`;
       };
       const fin = (k, i) => {
         const read = r1(p.projected_points?.[k]), f = lv.fin;
         if (f.got) return gotTd(f.got[i], read, `the reading: ${read}`);
-        return Number.isFinite(f.more[i]) ? nowTd(f.have[i], f.more[i], f.secs, `the reading: ${read} — the parts may not add up to it exactly`, p.projected_points?.[k], gk(`fin|${k}`)) : `<td><b>${esc(read)}</b></td>`;
+        return Number.isFinite(f.more[i]) ? nowTd(f.have[i], f.more[i], f.secs, `the reading: ${read} — the parts may not add up to it exactly`, p.projected_points?.[k], gk(`fin|${k}`), false, f.kp ? f.kp[i] : 0) : `<td><b>${esc(read)}</b></td>`;
       };
       // 1.41 — overtime's own column, next to the Final, once overtime has started (or is next, level at "End …"): what it has come to ›
       //  what is still to come of the game, all of it overtime now — regulation's parts and this add up to the Final
@@ -27044,8 +27527,9 @@ Answer with the JSON object described by the response format.`;
         if (!ot) return '';
         if (ot.state === 'done') return `<td class="otc" title="${esc(ot.title)}"><b>${esc(r1(ot.got[i]))}</b></td>`;
         const m = ot.more[i]; if (!Number.isFinite(m)) return '<td class="otc"></td>';
-        if (ot.have) return nowTd(ot.have[i], m, ot.secs, ot.title, null, gk(`ot|${k}`)).replace('<td ', '<td class="otc" ');
-        return `<td class="otc" title="${esc(ot.title)} — regulation's own score isn't in Real's rows yet">+ ${projNumHtml(0, m, ot.secs, true, 1, false, null, gk(`ot|${k}`))}</td>`;
+        const kp = ot.kp ? +ot.kp[i] || 0 : 0;
+        if (ot.have) return nowTd(ot.have[i], m, ot.secs, ot.title, null, gk(`ot|${k}`), false, kp).replace('<td ', '<td class="otc" ');
+        return `<td class="otc" title="${esc(ot.title)} — regulation's own score isn't in Real's rows yet">+ ${projNumHtml(0, m, ot.secs, true, 1, false, null, gk(`ot|${k}`), false, kp)}</td>`;
       };
       out.push(`<div class="tbl"><table><thead><tr><th>Score by part</th>${pp.map(x => `<th>${lv.part(x)?.state === 'live' ? '● ' : ''}${esc(x.period)}</th>`).join('')}${otTh}<th>Final</th></tr></thead><tbody>${[['away', an], ['home', hn]].map(([k, nm], i) => `<tr><td>${esc(nm)}</td>${pp.map(x => td(x, k, i)).join('')}${otTd(k, i)}${fin(k, i)}</tr>`).join('')}</tbody></table></div>`);
     }
@@ -28590,8 +29074,12 @@ Answer with the JSON object described by the response format.`;
     if (isLive(game) || isEnded(game)) {
       // (second review of 1.63.15: priced at the clock shown — lbAt —, an old box's count would be put over the time left then: the line is
       //  priced at the box's moment as its card is, never flickering between the two, never kept in its history or as "when you added it")
-      const g0 = cur.game, s0 = g0 && game !== g0 && isLive(game) && box === cur.liveBox ? (() => { try { return trackPick(w.row, isProp, rec, g0, box); } catch { return null; } })() : null;
-      if (s0 && s0.boxThen && !s0.done) st = s0; else { try { st = trackPick(w.row, isProp, rec, game, box); } catch { st = null; } }
+      // (1.70.0 (b): a player's line by the newest reading's projection of him, as his card — pnFor; its own when that can't be priced)
+      //  (review: and says so as its card does — pn and by on st, so trackHtml words it and reads the newest's cuts — propMinsOf(t, st.by))
+      let row = w.row, rr = rec, fl = null; if (isProp && box === cur.liveBox) { let p = null; try { p = pnFor(w.row, rec); } catch { p = null; } if (p && p.t) { row = p.t; rr = p.rec; } else if (p) fl = p.out ? { out: 1 } : { old: 1 }; }
+      const tp = (g1, r1, rc1) => { try { const z = trackPick(r1, isProp, rc1, g1, box); return z && r1 !== w.row ? { ...z, by: rc1, pn: 1 } : z && fl ? { ...z, ...fl } : z; } catch { return null; } };
+      const g0 = cur.game, s0 = g0 && game !== g0 && isLive(game) && box === cur.liveBox ? tp(g0, row, rr) || (row !== w.row ? tp(g0, w.row, rec) : null) : null;
+      if (s0 && s0.boxThen && !s0.done) st = s0; else { st = tp(game, row, rr) || (row !== w.row ? tp(game, w.row, rec) : null); }
       if (!st) return null; if (st.done) return { done: st.done, st }; raw = st.p * 100;
     }
     else { let v = null; try { v = supportOf(w.row, isProp, false, rec, momentGame(rec, game), null); } catch { v = null; } if (v == null || !Number.isFinite(+v)) return null; raw = +v; }
@@ -28886,9 +29374,12 @@ Answer with the JSON object described by the response format.`;
   const csHalf = g => { const pn = String(g?.periodName || '').trim(); return /^top\b/i.test(pn) ? 'top' : /^(?:bot|bottom)\b/i.test(pn) ? 'bot' : /^(?:mid|middle|end)\b/i.test(pn) ? 'brk' : ''; };
   const csOuts = t => (/\b(?:no|0|zero|nobody) outs?\b|\bnobody out\b/i.test(t) ? 0 : /\b(?:1|one) out\b/i.test(t) ? 1 : /\b(?:2|two) outs\b/i.test(t) ? 2 : null);
   /** The game at this moment is the game on screen now (its id, period and score; its clock within 2½ minutes): never a reading's moment,
-   *  a made-up game (Wait for the drop's), the kick-off stand-in, a stop point's checkpoint or an old box's moment. */
+   *  a made-up game (Wait for the drop's), the kick-off stand-in, a stop point's checkpoint or an old box's moment — nor a game you left
+   *  that bglLend puts in cur.game for its pricing (review of 1.70.0 (a): cur.watch is the game on screen, and bglLend leaves it alone —
+   *  the possession cut, the chat's lift and the kneel cut are the game on screen's only). */
   function csNow(game, sport) {
-    const g = cur.game; if (!g || !game || !sport || game.madeUp || game.kickoff || cur.sport !== sport || String(g.id) !== String(game.id) || !isLive(game) || !isLive(g)) return false;
+    const g = cur.game, W = cur.watch; if (!g || !game || !sport || game.madeUp || game.kickoff || cur.sport !== sport || String(g.id) !== String(game.id) || !isLive(game) || !isLive(g)) return false;
+    if (!W || W.sport !== sport || String(W.id) !== String(game.id)) return false;
     if (+game.period !== +g.period || (+game.awayTeamScore || 0) !== (+g.awayTeamScore || 0) || (+game.homeTeamScore || 0) !== (+g.homeTeamScore || 0)) return false;
     const P = REG_PERIODS[sport], pm = PERIOD_MIN[sport];
     if (P && pm) { const d = Math.abs(fracLeftRaw(game, sport) - fracLeftRaw(g, sport)) * P * pm * 60; if (!(d <= 150)) return false; }
@@ -29324,7 +29815,7 @@ Answer with the JSON object described by the response format.`;
   const fdMoment = x => (x ? `${x.id}|${fdSig(x)}|${fdSc(x)}|${x.period}|${x.periodName}|${x.status}|${x.timeRemainingMinutes}:${x.timeRemainingSeconds}|${x.additionalInfo?.displayMinutes}:${x.additionalInfo?.displaySeconds}|${x.awayTimeoutsLeft}|${x.homeTimeoutsLeft}` : '');
   function fdKneelCut(game, sp) {
     if (!CS_AVG_DRIVE[sp] || !game || game.madeUp || game.kickoff) return null;
-    const mk = `${sp}|${cur.sport}|${fdMoment(game)}|${fdMoment(cur.game)}`; if (fdCutMemo.k === mk) return fdCutMemo.v;
+    const mk = `${sp}|${cur.sport}|${cur.watch?.sport}:${cur.watch?.id}|${fdMoment(game)}|${fdMoment(cur.game)}`; if (fdCutMemo.k === mk) return fdCutMemo.v; // (cur.watch in the key — review of 1.70.0 (a): a lent game's moment is the one it had on screen)
     let v = null;
     if (csNow(game, sp)) { const k = fdKneelNow(game, sp); if (k && k.ok && fdKneel(k.T0 + KN_SAFE, k.dn, k.dc, sp, k.T0 > 120).ok) v = { f: KN_REST, side: k.b.side }; } // (review: the warning still to come as it was at T0 — never brought back by the 6 s more)
     fdCutMemo = { k: mk, v };
@@ -29660,7 +30151,7 @@ Answer with the JSON object described by the response format.`;
       const pdone = prov && n && n.done ? n.done : null; // (provisional: how Real's last live box has it)
       const c = !w.done && n && n.c != null ? n.c : null;
       const head = `<div class="wh"><span class="lbl">${isProp ? `<b>${esc(w.row.player)}</b> <span class="dim">${esc(w.row.market)}</span>` : `<span class="dim">${esc(ky(w.row.market, rec))}</span>`} <b>${esc(watchTxt(w, rec))}</b> <span class="badge2">your line</span></span>${w.done ? `<span class="conf">${stateMark(w.done)}${doneWord(w.done)}</span>` : pdone ? `<span class="conf dim" title="From Real's last live box — its final box settles it">${stateMark(pdone)}${doneWord(pdone)} · provisional</span>` : c != null ? `<span class="conf ${confClass(c)}" data-wc>${c}%</span>` : '<span class="conf dim">—</span>'}<button class="wx" data-act="unwatch" data-wid="${esc(w.id)}" aria-label="Stop watching" title="Stop watching">×</button></div>`;
-      const made = `<div class="why dim">${Number.isFinite(+w.c0) ? `${w.c0}% when you added it` : 'added'} · from the ${esc(readingName(rec))} reading's numbers${n && n.l2 ? ` · the second learner moves it ${n.l2 > 0 ? '+' : ''}${n.l2}` : ''}</div>`;
+      const made = `<div class="why dim">${Number.isFinite(+w.c0) ? `${w.c0}% when you added it` : 'added'} · from the ${n && n.st && n.st.pn && n.st.by ? `newest reading's numbers (${esc(pnName(n.st.by))})` : `${esc(readingName(rec))} reading's numbers`}${n && n.l2 ? ` · the second learner moves it ${n.l2 > 0 ? '+' : ''}${n.l2}` : ''}</div>`;
       const trk = n && n.st ? trackHtml(w.row, isProp, rec, n.st) : '';
       const R = c != null ? watchRisk(w, rec, c) : null;
       const rk = R ? `<div class="wrk"><b>Main risk</b>${R.name ? ` · <span data-wrn class="${confClass(100 - R.happen)}">${esc(ky(R.name, rec))}</span>` : ''}: <span data-wrt class="rkt ${confClass(100 - R.happen)}">${esc(ky(R.txt, rec))}</span> — <b data-wr class="${confClass(100 - R.happen)}">${R.happen}%</b> it happens <span data-ws>${sparkHtml(w.hist, now)}</span></div>` : '';
@@ -29824,7 +30315,7 @@ Answer with the JSON object described by the response format.`;
       if (!x || x.asRead || !x.st || x.st.done || !saved.has(x.rec) || seenQ.has(x.q)) continue;
       let st = x.st;
       if (st.csm) { // (review of 1.66.0 (d): a chance the live chat moved is priced again without it — the check, livec: and the second learner measure the tracker's own)
-        try { const nb = x.t.gen ? null : newerBet(x.t, x.isProp, x.rec), [tt, rr] = nb || [x.t, x.rec]; st = anchorLive(trackPick(tt, x.isProp, rr, cur.game, cur.liveBox, { noCs: true }), tt); } catch { st = null; }
+        try { const src = liveSrc(x.t, x.isProp, x.rec), one = (tt, rr) => anchorLive(trackPick(tt, x.isProp, rr, cur.game, cur.liveBox, { noCs: true }), tt); st = one(src.t, src.rec); if (!st && src.pn) st = one(src.own.t, src.own.rec); } catch { st = null; } // (1.70.0 (b): priced as its card is — liveSrc)
         if (!st || st.done) continue;
         if (Number.isFinite(st.p)) st = { ...st, p: Math.min(LIVE_P_MAX, Math.max(1 - LIVE_P_MAX, st.p)) };
       }
@@ -30102,7 +30593,7 @@ Answer with the JSON object described by the response format.`;
   /** Every line of the game the board may show, priced now. Readings newest first; in each its picks' main and safer lines, then the
    *  panel's own. → [{ t (main or promoted copy), isProp, rec, gen, alt, q (question), k (bet key), st, pct, c (as read), pri }] */
   /** (1.60.2) Is this player out of the game on screen (playerOut, on the live box the panel holds)? */
-  const lbOut = (name, sport) => { if (!cur.liveBox) return null; try { return playerOut(name, sport, { playerBoxScores: cur.liveBox, gameBoxScore: { teamBoxScores: cur.liveTeamBox || [] }, stats: { injuries: cur.liveInjuries || [] } }); } catch { return null; } };
+  const lbOut = (name, sport) => { if (!cur.liveBox) return null; try { return playerOut(name, sport, { playerBoxScores: cur.liveBox, gameBoxScore: { teamBoxScores: cur.liveTeamBox || [] }, stats: { injuries: cur.liveInjuries || [] } }, cur.game); } catch { return null; } };
   function lbPool(isProp, at = null, mode = lineMode()) { // (1.69.0 (h2), D8 mode: the lines of the other mode for the switch's count — lmCount)
     // (1.34 review) every reading of the game, and the copies a score or drift update kept of the reading it replaced in its slot (snapEarlier)
     // — picks you may hold — each once, newest first (as heldReadings walks them)
@@ -31734,7 +32225,7 @@ Answer with the JSON object described by the response format.`;
   const ladOnTrack = on => (on.kind === 'margin' ? marWords(+on.have + +on.more, on.who, on.oth) : Math.max(+on.have, +on.have + +on.more).toFixed(1)); // (1.69.0 (k): a margin in words — "on track for WIS by 31.5")
   const ladOk = on => !!on && Number.isFinite(+on.have) && Number.isFinite(+on.more);
   const ladClock = (n, on = null) => { const tot = Number.isFinite(+n.tot) && +n.tot > 0 ? Math.max(+n.tot, +n.secs) : null, tc = tot ? tlCls(n.secs, tot) : '', o = ladOk(on) ? on : null;
-    return `<span class="lt" data-s="${n.secs}" data-h="${o ? +o.have : 0}" data-m="${o ? +o.more : 0}" data-k="${o ? esc(o.kind || 'count') : 'count'}" data-w="${o ? esc(o.who || '') : ''}" data-t="${n.ticks ? 1 : 0}" data-cw="1"${tot ? ` data-o="${tot}"` : ''}><span class="lc${tc ? ` ${tc}` : ''}">${clockTxt(n.secs)}</span>${o ? ` left · on track for <b class="lp">${esc(ladOnTrack(o))}</b>` : ''}</span>${o ? '' : ' left'}`; };
+    return `<span class="lt" data-s="${n.secs}" data-h="${o ? +kpH(o) : 0}" data-m="${o ? +kpM(o) : 0}" data-k="${o ? esc(o.kind || 'count') : 'count'}" data-w="${o ? esc(o.who || '') : ''}" data-t="${n.ticks ? 1 : 0}" data-cw="1"${tot ? ` data-o="${tot}"` : ''}><span class="lc${tc ? ` ${tc}` : ''}">${clockTxt(n.secs)}</span>${o ? ` left · on track for <b class="lp">${esc(ladOnTrack(o))}</b>` : ''}</span>${o ? '' : ' left'}`; };
   /** The time left as a tile's head says it: " · 5:12 left · on track for 104.3" (the ticking clock), " · top 7th · on track for 9.0" (no clock). */
   const ladLeft = (n, on = null) => { const at = (() => { try { return socAddTxt(cur.game); } catch { return ''; } })(); // (1.63.11: soccer's added time as counted in the time left)
     const why = at ? (() => { try { return saWhyTxt(cur.game); } catch { return ''; } })() : ''; // (1.67.0 (g): what it is counted from)
@@ -31755,7 +32246,7 @@ Answer with the JSON object described by the response format.`;
   const MDL_ON = 3, MDL_OFF = 2.5, mdlShown = new Map();
   function mdlLineHtml(n, on, v, keep = 0) {
     if (!ladOk(on) || !Number.isFinite(+v)) return '';
-    const tk = !!n.ticks && n.secs != null && Number.isFinite(+n.secs) && +n.secs > 0, h = +on.have;
+    const tk = !!n.ticks && n.secs != null && Number.isFinite(+n.secs) && +n.secs > 0, h = +on.have, kp = kpOf0(on); // (kp — review of 1.70.0 (a): the foul game's held points, in the model's figure as in the head's; the distance between them holds none — it cancels)
     const k0 = on.kind !== 'margin' && Number.isFinite(+keep) && +keep > 0 ? Math.min(+keep, Math.max(0, +v - h)) : 0;
     const gap = +v - (h + +on.more), mk = `${cur.key}|${on.kind === 'margin' ? 'm' : 't'}`, was = mdlShown.get(mk) === true;
     const show = Number.isFinite(gap) && (Math.abs(gap) >= MDL_ON || (was && Math.abs(gap) >= MDL_OFF));
@@ -31764,8 +32255,8 @@ Answer with the JSON object described by the response format.`;
     const num = (m, cls, k1 = 0) => { const hh = h + k1, mm = m - k1, t = esc(ladOnTrack({ ...on, have: hh, more: mm })); return tk ? `<span class="lt" data-s="${+n.secs}" data-h="${hh}" data-m="${mm}" data-k="${on.kind === 'margin' ? 'margin' : 'count'}" data-w="${esc(on.who || '')}" data-t="1"><b class="${cls}">${t}</b></span>` : `<b class="${cls}">${t}</b>`; };
     const sg = gap >= 0 ? 1 : -1, A = +v - h - k0 - +on.more; // (the distance as the clock runs: k0 the part it doesn't run down, A the part it does)
     const gapTxt = tk ? `<span class="lt" data-s="${+n.secs}" data-h="${r4(sg * k0)}" data-m="${r4(sg * A)}" data-k="gap" data-t="1" data-gh="${MDL_OFF}" data-mk="${esc(mk)}"><b class="lp pv">${Math.abs(gap).toFixed(1)}</b></span>` : `<b class="pv">${Math.abs(gap).toFixed(1)}</b>`;
-    const tip = `The script's own scoring model (Real's results only, no odds), worked again from the score and the clock now — between readings. The head's 'on track for' is the reading's figure${on.gl ? ', its rate learnt from the game since' : ''}; this line shows only while the two are ${MDL_ON}+ points apart. Display only: no chance reads it.`;
-    return `<div class="lw lmdl" title="${esc(tip)}">scoring model now: ${num(+v - h, 'lp', k0)} — ${gapTxt} ${gap > 0 ? 'over' : 'under'} on track</div>`; // (review of 1.66.0 (b): college basketball's rest is learnt from the game — glLearn — no longer the reading's rate alone)
+    const tip = `The script's own scoring model (Real's results only, no odds), worked again from the score and the clock now — between readings. The head's 'on track for' is the reading's figure${on.gl ? ', its rate learnt from the game since' : ''}; this line shows only while the two are ${MDL_ON}+ points apart.${on.fg ? " Late on both carry the foul game's measured points (the Total tile's row)." : ''} Display only: no chance reads it.`;
+    return `<div class="lw lmdl" title="${esc(tip)}">scoring model now: ${num(+v - h, 'lp', k0 + kp)} — ${gapTxt} ${gap > 0 ? 'over' : 'under'} on track</div>`; // (review of 1.66.0 (b): college basketball's rest is learnt from the game — glLearn — no longer the reading's rate alone)
   }
   /** "1 in 3½" — a chance under a half as one in so many (to the half). */
   const ladOneIn = p => { if (!(p > 0.02 && p < 0.4)) return ''; const x = Math.round(2 / p) / 2; return `about 1 in ${Math.floor(x)}${x % 1 ? '½' : ''}`; };
@@ -32173,8 +32664,8 @@ Answer with the JSON object described by the response format.`;
     const mine = ladMine(tk, e => `${e.b[1] === 'under' ? 'Under' : 'Over'} ${e.b[2]}`);
     // (1.69.0 (i): the total's path since this browser began following it — its high and low, the lines named at the bar and your ★ lines across; the small line of 1.68.0 (h) where there is no path yet)
     const pP = ppPath('t', n), pc = pP ? ppHtml(pP, { sp, what: 'total', refs: [...rows.filter(x => x.safe).map(x => ({ v: x.L, lab: `${x.side === 'Under' ? 'U' : 'O'} ${x.L}`, cls: 'pb' })), ...ppStarsTot(tk)] }) : '';
-    const head = `<div class="tpj lhd"><b>${now}</b> so far${ladLeft(n, { have: +n.have, more: +n.more, kind: 'count' })}</div>${pc ? `${tdh}${pc}` : trdSpkJoin(tdh, n) /* (1.68.0 (h): the projected total's last 10 min as a small line — trdSpkJoin) */}`;
-    let mdl = ''; try { const M = mdlNow(mdlRec(rl)); if (M) mdl = mdlLineHtml(n, { have: +n.have, more: +n.more, kind: 'count', gl: !!base.gl }, M.final, +M.ot || 0); } catch { mdl = ''; } // (1.65.0 d: the script's own model between readings — mdlNow)
+    const head = `<div class="tpj lhd"><b>${now}</b> so far${ladLeft(n, { have: +n.have, more: +n.more, kind: 'count', kp: kpOf0(n) })}</div>${pc ? `${tdh}${pc}` : trdSpkJoin(tdh, n) /* (1.68.0 (h): the projected total's last 10 min as a small line — trdSpkJoin) */}`;
+    let mdl = ''; try { const M = mdlNow(mdlRec(rl)); if (M) { const fg = foulGOn(rl, g); mdl = mdlLineHtml(n, { have: +n.have, more: +n.more, kind: 'count', kp: kpOf0(n), gl: !!base.gl, fg: !!fg }, M.final + (fg ? fg.E : 0), +M.ot || 0); } } catch { mdl = ''; } // (1.65.0 d: the script's own model between readings — mdlNow) (1.70.0 (a): with the foul game's measured points, as the head has them — foulGOn)
     mdl += tyLadHtml(rl, 'tot'); // (1.68.0 (i): the typical miss from here — tyLadHtml)
     // (1.63.12, the user: "i think wait for drop should also be built in the tiles as well . wait for drop is underated") — where a goal
     // (a run) is an event: when the next is due and the under to take right after it, by the reading's numbers — nothing when none is due
@@ -32186,6 +32677,7 @@ Answer with the JSON object described by the response format.`;
     if (CS_AVG_DRIVE[sp]) drop = `${fdTotHtml(g, sp)}${drop}`; // (1.67.0 (e): the clock-kill, the drive on, how the points came)
     if (sp === 'soccer') drop = `${socTotHtml(rl, g)}${drop}`; // (1.68.0 (f): the moving rest explained, goals against tonight's xG)
     if (HOOPS.has(sp)) drop = `${hbTotHtml(rl, g, sp)}${drop}`; // (1.68.0 (b): overtime from the margin into the 4th — hbOtHtml)
+    if (FOULG[sp]) drop = `${foulGHtml(rl, g, sp)}${drop}`; // (1.70.0 (a): the foul game — the extra points the lines above are priced with)
     const gt = gtTotHtml(g, sp) + bqHtml(g, sp) + shlHtml(rl, g, sp, namesOf(rl)); // (1.66.0 a: when garbage time began, and its points) (1.67.0 (c): the quarters against the reading, shooting against its usual)
     return { html: `<div class="ldr">${head}${mdl}${gt}${body}${none}${drop}${mine}</div>`, safe: rows.find(x => x.safe)?.pc ?? null };
   }
@@ -32230,12 +32722,12 @@ Answer with the JSON object described by the response format.`;
     const none = (rows.some(x => x.safe) ? '' : `<div class="lw">no line at your ${T}% bar now</div>`) + (hS.out ? `<div class="lw lhout">${esc(S)} ${sgn(hS.out.k)} fell to <span class="${confClass(hS.out.pc)}">${hS.out.pc}%</span> — the line at your bar moved out</div>` : ''); // (1.69.0 (j): why the named line moved out)
     let tk = ''; try { tk = betOf(row(A, -1.5), false, false, nm, sp)?.k || ''; } catch { tk = ''; }
     const mine = ladMine(tk, e => `${e.b[1] === 'h' ? H : A} ${Number.isFinite(+e.b[2]) && e.b[2] != null ? sgn(+e.b[2]) : ''}`.trim());
-    const n = base.nums, sg = sd0 === 'a' ? 1 : -1, O = sd0 === 'a' ? H : A, nS = { ...n, have: sg * +n.have, more: sg * (+n.more || 0), kind: 'margin', who: S, oth: O }, tds = trdHtml(nS); // (1.69.0 (k): oth — the margin in words, "DSU by 2 → WIS by 5")
+    const n = base.nums, sg = sd0 === 'a' ? 1 : -1, O = sd0 === 'a' ? H : A, nS = { ...n, have: sg * +n.have, more: sg * (+n.more || 0), kp: sg * kpOf0(n), kind: 'margin', who: S, oth: O }, tds = trdHtml(nS); // (1.69.0 (k): oth — the margin in words, "DSU by 2 → WIS by 5")
     // (1.69.0 (i): the margin's path from this side since this browser began following it — its high and low, the line named at your bar and your ★ spreads across)
     const fm = v => marWords(Math.round(v * 10) / 10, S, O), pP = ppPath('m', n, sd0); // (1.69.0 (k): the path's high, low and now in words — "high WIS by 6.0 · low DSU by 2.0")
     const pc = pP ? ppHtml(pP, { sp, what: `${S}'s margin`, fmt: fm, refs: [...rows.filter(x => x.safe).map(x => ({ v: -x.v, lab: `${S} ${sgn(x.v)}`, cls: 'pb' })), ...ppStarsMar(tk, sd0, nm)] }) : '';
-    const head = `<div class="tpj lhd"><b>${esc(S)}</b> ${lead > 0 ? `up ${lead}` : lead < 0 ? `down ${-lead}` : 'level'}${ladLeft(n, { have: sg * +n.have, more: sg * (+n.more || 0), kind: 'margin', who: S, oth: O })}</div>${tds ? `<div class="lw ltrd">${tds}</div>` : ''}${pc}`; // (1.63.10: on track for — the head's own side's margin) (1.66.0 (b): which way it has been going, from the head's side)
-    let mdl = ''; try { const M = mdlNow(mdlRec(rl)); if (M) mdl = mdlLineHtml(n, { have: sg * +n.have, more: sg * (+n.more || 0), kind: 'margin', who: S, oth: O, gl: !!base.gl }, sg * (M.a - M.h)); } catch { mdl = ''; } // (1.65.0 d: the script's own model between readings — mdlNow)
+    const head = `<div class="tpj lhd"><b>${esc(S)}</b> ${lead > 0 ? `up ${lead}` : lead < 0 ? `down ${-lead}` : 'level'}${ladLeft(n, { have: sg * +n.have, more: sg * (+n.more || 0), kp: sg * kpOf0(n), kind: 'margin', who: S, oth: O })}</div>${tds ? `<div class="lw ltrd">${tds}</div>` : ''}${pc}`; // (1.63.10: on track for — the head's own side's margin) (1.66.0 (b): which way it has been going, from the head's side)
+    let mdl = ''; try { const M = mdlNow(mdlRec(rl)); if (M) { const fg = foulGOn(rl, g); mdl = mdlLineHtml(n, { have: sg * +n.have, more: sg * (+n.more || 0), kp: sg * kpOf0(n), kind: 'margin', who: S, oth: O, gl: !!base.gl, fg: !!fg }, sg * (M.a - M.h + (fg ? fg.ea - fg.eh : 0))); } } catch { mdl = ''; } // (1.65.0 d: the script's own model between readings — mdlNow) (1.70.0 (a): with the foul game's measured points, as the head has them — foulGOn)
     mdl += tyLadHtml(rl, 'mar'); // (1.68.0 (i): the typical miss from here — tyLadHtml)
     const run = runHtml(sp, g, A, H) + dgHtml(sp, g, A, H); // (1.65.0 d: Real's scoring run in progress — runHtml) (1.68.0 (a): a side's scoring drought — dgHtml)
     const cw = coverWatchHtml(rl, g, sp, nm, tk) + otcHtml(rl, g, sp) + ftrHtml(rl, g, sp, nm) + flrHtml(g, sp, nm); // (1.68.0 (a): on the floor now — flrHtml) (1.66.0 a: a shown, ★ or Real's poll line near the lead late in a rout) (1.67.0 (c): the overtime chance now, foul trouble)
@@ -33192,7 +33684,7 @@ Answer with the JSON object described by the response format.`;
     const pp = rec.pred?.projected_points || {}, regMin = B.regMin || 0;
     const base = { ra: r6(B.ra), rh: r6(B.rh), szA: B.szA == null ? null : r6(B.szA), szH: B.szH == null ? null : r6(B.szH), fNow: r6(B.fNow), f0: r6(B.f0), a: B.a, h: B.h, a0: B.a0, h0: B.h0, otNow: !!B.otNow, otNext: !!B.otNext, regMin, P0, mode,
       tieOk: sport === 'nfl' && !/post/i.test(String(gameNow?.seasonType || '')), otF: r6(P0 === 9 ? 1 / 9 : (OT_MIN[sport] || PERIOD_MIN[sport] || 0) / Math.max(1, regMin || 1)), xir: P0 === 9 ? r6(xiRuns(sport, gameNow)) : null, xi,
-      pp: { a: sgpNum(pp.away), h: sgpNum(pp.home) } };
+      pp: { a: sgpNum(pp.away), h: sgpNum(pp.home) }, ...(B.vx ? { vx: { tot: r6(B.vx.tot), mar: r6(B.vx.mar) } } : {}) }; // (vx — review of 1.70.0 (a): the foul game's extra variance of what is still to come, as the tracker's wsd has it)
     let parts = null;
     if (mode === 'reg') {
       const Pp = hoops ? 4 : P0, e = 1 - B.fNow, curve = sport === 'soccer' ? goalCurve : x => x, jc = Math.min(Pp - 1, Math.floor(e * Pp + 1e-9)), inProg = e > jc / Pp + 1e-9;
@@ -33228,7 +33720,7 @@ Answer with the JSON object described by the response format.`;
       if (pl[canon]) return;
       const b = box ? findBox(box, name) : null, side = side0 || (b && gameNow ? (b.teamId === gameNow.awayTeamId ? 'a' : b.teamId === gameNow.homeTeamId ? 'h' : null) : null);
       const hurt = liveG ? findBox(cur.liveInjuries, name) : null, hurtF = !hurt ? 1 : /returned|back/i.test(hurt.status || '') ? 1 : /question|doubt|probable/i.test(hurt.status || '') ? 0.5 : 0;
-      pl[canon] = { s: side, st: 0, kap: 1, gone: liveG && b && goneFor(b, sport, cur.liveTeamBox) ? 1 : 0, hurt: hurtF };
+      pl[canon] = { s: side, st: 0, kap: 1, gone: liveG && b && goneFor(b, sport, cur.liveTeamBox) ? 1 : 0, hurt: hurtF }; // (1.70.0 (d), its review: no game here — the combos are made at the reading's own moment (lendMoment), where an ejection is never read; a player ejected by then has had his props taken out at the save — outProps — before they are made)
     };
     for (const [canon, x] of P) add(canon, x.name, x.side);
     for (const t of [...(rec.pred?.player_props || []), ...genLead(rec.gen?.props)]) if (t?.player) add(sgpCanon(P, t.player), t.player, sideIn(String(t.team || ''), namesOf(rec)) || null);
@@ -33317,7 +33809,8 @@ Answer with the JSON object described by the response format.`;
       if (mode === 'reg') for (let j = parts.jc; j < parts.Pp; j++) { const sj = parts.s[j]; if (!(sj > 0)) continue; segs.push({ j, mT: B.ra * parts.w.a[j] + B.rh * parts.w.h[j], mD: B.ra * parts.w.a[j] - B.rh * parts.w.h[j], sh: sj }); }
       for (let s = 0; s < 2; s++) { L.reg[s].fill(cur2[s]); L.near[s].fill(0.5); }
       for (const g of segs) {
-        const r = sgpRng(sim, `seg:${g.j}`), sdT = sT * Math.sqrt(B.fNow * g.sh), sdD = sM * Math.sqrt(B.fNow * g.sh), sa = g.j === 'ot' ? null : (L.seg[0][g.j] = mk()), sh = g.j === 'ot' ? null : (L.seg[1][g.j] = mk());
+        const xv = B.vx && (g.j === 'ot' || g.j === parts.Pp - 1) ? B.vx : null, sdT = Math.sqrt(sT * sT * B.fNow * g.sh + Math.max(0, +(xv && xv.tot) || 0)), sdD = Math.sqrt(sM * sM * B.fNow * g.sh + Math.max(0, +(xv && xv.mar) || 0)); // (review of 1.70.0 (a): the foul game's extra variance in the part that ends the game — the tracker's wsd)
+        const r = sgpRng(sim, `seg:${g.j}`), sa = g.j === 'ot' ? null : (L.seg[0][g.j] = mk()), sh = g.j === 'ot' ? null : (L.seg[1][g.j] = mk());
         for (let i = 0; i < N; i++) {
           const m = Math.sqrt(-2 * Math.log(r())), t = 2 * Math.PI * r(), T = g.mT + sdT * m * Math.cos(t), D = g.mD + sdD * m * Math.sin(t), a = (T + D) / 2, h = (T - D) / 2;
           L.reg[0][i] += a; L.reg[1][i] += h; if (sa) { sa[i] = a; sh[i] = h; }
@@ -34678,8 +35171,10 @@ Answer with the JSON object described by the response format.`;
     return 100 * phi(zOf(e(+c / 100)) - zOf(e(+dm.c / 100)) + zOf(e(+l0 / 100)));
   }
   const sgpPropNow = new Map(); // (a player's line: priced once per read of Real's box — the Live props' rule, 1.42)
-  /** A combo leg now: { p (0–1), done } as its card on Live has it, or null. at: the game at the shown clock (the board's lbAt) — never for
-   *  a player's line. */
+  /** A combo leg now: { p (0–1), done } as its own reading prices it, or null — a newer reading's row of the same bet as its card on Live has
+   *  it (newerBet), but a player's line never by the newest reading's projection of him (1.70.0 (b): liveOf's noPn — the combo's together is
+   *  its own reading's simulation; the leg says so where its card is priced by the newest — pnLegOwn). at: the game at the shown clock (the
+   *  board's lbAt) — never for a player's line. */
   function sgpLegNow(rec, ref, at = null) {
     const r0 = sgpRow(rec, ref); if (!r0) return null;
     const [row, isProp] = r0;
@@ -34687,7 +35182,7 @@ Answer with the JSON object described by the response format.`;
     if (pk && sgpPropNow.has(pk)) return sgpPropNow.get(pk);
     let st = null;
     if (!row.demon) {
-      st = liveOf(row, isProp, rec);
+      st = liveOf(row, isProp, rec, { noPn: 1 }); // (1.70.0 (b): a combo's leg keeps its own pricing — noPn)
       if (st && !st.done && at && !isProp) { const s2 = lbAtPrice(row, isProp, rec, at); if (s2) st = s2; }
     } else {
       const tr = g => { try { return trackPick(row, isProp, rec, g, cur.liveBox); } catch { return null; } };
@@ -34841,7 +35336,7 @@ Answer with the JSON object described by the response format.`;
     let ls = null; if (now && dm.of) { try { ls = sgpLegNow(rec, dm.of, lbAt()); } catch { ls = null; } }
     if (ls && ls.done === 'won') return ' has come in';
     if (ls && ls.done === 'lost') return ' has lost';
-    if (ls && !ls.done && Number.isFinite(+ls.p)) return ` is ${sgpPctNow(ls.p * 100)} now${c != null ? ` (read at ${c}%)` : ''}`;
+    if (ls && !ls.done && Number.isFinite(+ls.p)) return ` is ${sgpPctNow(ls.p * 100)} now${(lo => (lo ? ` by ${pnLegTxt(lo, rec)}` : ''))(dm.of && pnLegOwn(rec, dm.of))}${c != null ? ` (read at ${c}%)` : ''}`; // (1.70.0 (b) review: its card priced by the newest reading's projection of him — said)
     return c != null ? ` was ${c}% as read` : '';
   };
   function sgpCardHtml(x, rec, o = {}) {
@@ -34858,8 +35353,9 @@ Answer with the JSON object described by the response format.`;
     const liveC = now && now.c != null, readT = x.c != null ? `read at ${Math.round(x.c)}%${x.ind != null ? ` — alone, multiplied: ${Math.round(x.ind)}%, ${sgpLiftTxt(+x.lift)}` : ''}` : '';
     const togNow = liveC ? `<span>· together <b class="${confClass(now.c)}" data-sgn="${li}" title="Its chance now — counted again from its legs' chances now">${sgpPctNow(now.c)}</b> now${o.demon ? `<span data-sgo="${li}">${oneInNow(now.c) ? ` — ${oneInNow(now.c)}` : ''}</span>` : ''}</span>${readT ? `<span class="dim">· ${esc(readT)}</span>` : ''}` : '';
     const head = `<div class="h">${o.demon ? `<span class="fire">${esc(o.head || 'Demon combo')}</span>` : esc(o.head || 'Combo')}${wasTxt}${x.mom ? `<span>· built at ${esc(x.mom)}</span>` : ''}${liveC ? togNow : x.c != null ? `<span>· together <b class="${confClass(x.c)}">${Math.round(x.c)}%</b>${o.demon && oneIn(x.c) ? ` — ${oneIn(x.c)}` : ''}</span><span class="dim">· alone, multiplied: ${Math.round(x.ind)}% — ${sgpLiftTxt(+x.lift)}</span>` : ''}${trk && !done && !trk.over && n ? `<span>· Live: ${trk.won} of ${n} in, ${n - trk.won} to go</span>` : ''}</div>`;
-    // (1.48) a leg's chance: now while the game is on and the leg open — the number its card shows on Live —, else as read
-    const lc = (i, c) => { const l = now && now.legs[i]; return l && !l.done && l.p != null ? `<span class="conf ${confClass(l.p * 100)}" data-sgl="${li}|${i}" title="Its chance now — read at ${c}%">${sgpPctNow(l.p * 100)}</span>` : `<span class="conf ${confClass(c)}">${gradeHtml(c)}</span>`; };
+    // (1.48) a leg's chance: now while the game is on and the leg open — as its own reading prices it (sgpLegNow) —, else as read; 1.70.0 (b)
+    //  review: a player's leg whose card is priced by the newest reading's projection of him says it is by its own reading (pnLegOwn)
+    const lc = (i, c) => { const l = now && now.legs[i], ow = l && !l.done && l.p != null && pnLegOwn(rec, refs[i]); return l && !l.done && l.p != null ? `<span class="conf ${confClass(l.p * 100)}" data-sgl="${li}|${i}" title="Its chance now${ow ? ` by ${pnLegTxt(ow, rec)}'s numbers (its card is priced by the newest reading's projection of the player)` : ''} — read at ${c}%">${sgpPctNow(l.p * 100)}</span>${ow ? ` <span class="dim small pnleg">(by ${pnLegTxt(ow, rec)})</span>` : ''}` : `<span class="conf ${confClass(c)}">${gradeHtml(c)}</span>`; };
     const legRow = (ref, i) => {
       const r0 = sgpRow(rec, ref); if (!r0) return '';
       const [row, isProp] = r0, c = cOf(ref), d = doneOf(i), st = trk?.legs[i]?.st;
@@ -34927,7 +35423,7 @@ Answer with the JSON object described by the response format.`;
     const lostL = trk.legs.filter(l => l.done === 'lost');
     if (lostL.length) return `${lostL.length === 1 ? 'a leg has' : `${lostL.length} legs have`} lost`;
     let prod = 1;
-    for (const ref of refs) { const z = sgpRow(rec, ref); if (!z) return null; let st = null; try { st = liveOf(z[0], z[1], rec); } catch { st = null; } if (!st || !Number.isFinite(st.p)) return null; if (st.done === 'won') continue; if (st.done) return null; prod *= st.p; }
+    for (const ref of refs) { const z = sgpRow(rec, ref); if (!z) return null; let st = null; try { st = liveOf(z[0], z[1], rec, { noPn: 1 }); } catch { st = null; } if (!st || !Number.isFinite(st.p)) return null; if (st.done === 'won') continue; if (st.done) return null; prod *= st.p; }
     const ind = +x.ind / 100; // (sgpCombo keeps it as a whole percent)
     return ind > 0 && prod < SGP_FAIL * ind ? 'its legs have fallen far below where they were read' : null;
   }
@@ -37321,7 +37817,7 @@ Answer with the JSON object described by the response format.`;
     else if (a === 'bgStop') { bgStop(view.board || bgGroupOf(cur.key)?.k); render(); }
     else if (a === 'diag') { view.diag = true; render(); }
     else if (a === 'closeDiag') { view.diag = false; render(); }
-    else if (a === 'diagClear') { diag.items = {}; diag.since = Date.now(); diag.clearedAt = Date.now(); delete diag.net; diagOnce.clear(); gs('diag', diag); net.pending = {}; net.pendingX = {}; net.pendingK = {}; net.pendingP = {}; const t0 = Date.now(); gs(NET_KEY, { since: t0, by: {} }); gs(NETP_KEY, { since: t0, by: {} }); gs(NETX_KEY, { since: t0, by: {} }); gs(NETK_KEY, { since: t0, by: {} }); try { slowAdd = null; gs(SLOW_KEY, slowEmpty()); } catch { /* counted on */ } render(); }
+    else if (a === 'diagClear') { diag.items = {}; diag.since = Date.now(); diag.clearedAt = Date.now(); delete diag.net; diagOnce.clear(); gs('diag', diag); net.pending = {}; net.pendingX = {}; net.pendingK = {}; net.pendingN = {}; net.pendingP = {}; const t0 = Date.now(); gs(NET_KEY, { since: t0, by: {} }); gs(NETP_KEY, { since: t0, by: {} }); gs(NETX_KEY, { since: t0, by: {} }); gs(NETK_KEY, { since: t0, by: {} }); gs(NETN_KEY, { since: t0, by: {} }); try { slowAdd = null; gs(SLOW_KEY, slowEmpty()); } catch { /* counted on */ } render(); }
     else if (/^wi(Open|Reset|Tot|Mar|Out)$/.test(a)) wiAct(a, t); // (1.58: what if — the scenario lives in the tab)
     else if (a === 'mbTog') { if (mbToggle(+t.dataset.at, t.dataset.r || '')) render(); } // (1.58: ★ I took this)
     else if (a === 'dropTake') { if (dropTake(t.dataset.id || '', t.dataset.l || '', t.dataset.w || '', t.dataset.src === 'real' ? 'real' : '')) render(); } // (1.63: a line taken off "Wait for the drop")
@@ -37649,7 +38145,7 @@ Answer with the JSON object described by the response format.`;
         carryFx = { proj, at0, anchored: e => { try { const st = lend(() => anchorLive(trackPick(e.t, e.isProp, e.r, now, box), e.t)); return st && !st.done && Number.isFinite(st.p) ? st.p * 100 : null; } catch { return null; } } };
         if (carryIn && carryIn.length) try {
           carried = hgA(() => carryEarlier(res.pred, carryIn, { T, sport, names, cap: fracRaw > 0.1 ? 95 : 99, proj, at0,
-            out: row => playerOut(row.player, sport, data.stats), price: (row, isProp) => support(row, isProp, false), priceOf: (t, isProp, alt) => support(t, isProp, alt), state: (row, isProp) => lend(() => trackPick(row, isProp, recNow, gameNow, box)),
+            out: row => playerOut(row.player, sport, data.stats, gameNow, true), price: (row, isProp) => support(row, isProp, false), priceOf: (t, isProp, alt) => support(t, isProp, alt), state: (row, isProp) => lend(() => trackPick(row, isProp, recNow, gameNow, box)),
             anchored: e => { try { const st = lend(() => anchorLive(trackPick(e.t, e.isProp, e.r, now, box), e.t)); return st && !st.done && Number.isFinite(st.p) ? st.p * 100 : null; } catch { return null; } },
             note: err => noteOnce('An earlier pick could not be carried to the new reading', errLine(err)) }));
         } catch (e) { carried = null; noteOnce('An earlier pick could not be carried to the new reading', errLine(e)); }
@@ -37680,10 +38176,10 @@ Answer with the JSON object described by the response format.`;
       let gen = null;
       { const box = data.stats?.playerBoxScores;
         let h1m = null; if (HOOPS.has(sport) && !liveAt) { try { h1m = h1Lean(data, gameNow); } catch { h1m = null; } }
-        try { const gl = genLinesGen(res.pred, { sport, names, live: liveAt, T, fracRaw, book: bookLineOf(data), sideWas: genSideWas(predsThen), out: name => playerOut(name, sport, data.stats), h1: name => { if (!h1m || !h1m.size) return null; if (h1m.has(name)) return h1m.get(name); for (const [k, v] of h1m) if (samePl(k, name)) return v; return null; }, squad: name => squadOf(name, sport, data.stats?.gameBoxScore?.teamBoxScores, data.stats?.playerBoxScores), support: (t, isProp, alt) => supportOf(t, isProp, alt, recNow, gameNow, box), track: (t, isProp) => trackPick(t, isProp, recNow, gameNow, box),
+        try { const gl = genLinesGen(res.pred, { sport, names, live: liveAt, T, fracRaw, book: bookLineOf(data), sideWas: genSideWas(predsThen), out: name => playerOut(name, sport, data.stats, gameNow, true), h1: name => { if (!h1m || !h1m.size) return null; if (h1m.has(name)) return h1m.get(name); for (const [k, v] of h1m) if (samePl(k, name)) return v; return null; }, squad: name => squadOf(name, sport, data.stats?.gameBoxScore?.teamBoxScores, data.stats?.playerBoxScores), support: (t, isProp, alt) => supportOf(t, isProp, alt, recNow, gameNow, box), track: (t, isProp) => trackPick(t, isProp, recNow, gameNow, box),
             at: pts => { const r2 = { ...recNow, pred: { ...recNow.pred, projected_points: pts } }; return { support: t => supportOf(t, false, false, r2, gameNow, box), track: t => trackPick(t, false, r2, gameNow, box) }; } }); // (1.28 final: another projected score — the 1st half's own lines)
           const hg = gameHold(); for (;;) { const r = hg(() => lendMoment(() => gl.next())); if (r.done) { gen = r.value; break; } yield; } // (1.63.16: in slices — the moment lent to each)
-          if (gen && carryFx && kind !== 'pre' && predsThen[kind]) { yield; try { hg(() => genCarry(gen, predsThen[kind], { T, sport, cap: fracRaw > 0.1 ? 95 : 99, pred: res.pred, proj: carryFx.proj, at0: carryFx.at0, anchored: carryFx.anchored, out: row => playerOut(row.player, sport, data.stats), price: (row, alt) => support(row, true, alt), state: (row, alt) => lend(() => trackPick(alt ? { ...row, promoted: true } : row, true, recNow, gameNow, box)), note: err => noteOnce('An earlier pick could not be carried to the new reading', errLine(err)) })); } catch (e) { noteOnce('An earlier pick could not be carried to the new reading', errLine(e)); } } // (1.69.0 (h2): the panel's own lines shown on the reading this one replaces — genCarry; never sent to Claude)
+          if (gen && carryFx && kind !== 'pre' && predsThen[kind]) { yield; try { hg(() => genCarry(gen, predsThen[kind], { T, sport, cap: fracRaw > 0.1 ? 95 : 99, pred: res.pred, proj: carryFx.proj, at0: carryFx.at0, anchored: carryFx.anchored, out: row => playerOut(row.player, sport, data.stats, gameNow, true), price: (row, alt) => support(row, true, alt), state: (row, alt) => lend(() => trackPick(alt ? { ...row, promoted: true } : row, true, recNow, gameNow, box)), note: err => noteOnce('An earlier pick could not be carried to the new reading', errLine(err)) })); } catch (e) { noteOnce('An earlier pick could not be carried to the new reading', errLine(e)); } } // (1.69.0 (h2): the panel's own lines shown on the reading this one replaces — genCarry; never sent to Claude)
           lendMoment(() => { if (gen) { try { rangeCheck({ team_picks: gen.team || [] }, T, (t, alt) => numsBand(trackPick({ ...t, promoted: !!alt }, false, recNow, gameNow, box))); } catch { /* unmarked */ } const gp = genPred(gen); tagBets(gp, names, sport); ownHitRates(gp, data); if (liveG) markClosing(gp, sport, recNow, fracRaw); stampLive0(gp, recNow, liveG ? gameNow : { ...gameNow, fracKnown: startFrac(sport) }, box); }
         }); } catch (e) { gen = null; noteOnce('The panel\'s own lines could not be made', errLine(e)); } }
       yield;
@@ -38412,7 +38908,7 @@ Answer with the JSON object described by the response format.`;
     const st = await realGetRaw(`/games/${watch.id}/sport/${watch.sport}/stats`).catch(e => { if (String(e?.message || e) === 'no-headers' && dueLive(cur.game)) signedOutAt ||= Date.now(); return null; });
     if (!still() || !cur.watch || cur.watch.id !== watch.id) return null;
     if (st) { const m0 = cur.boxMom, per = st.gameBoxScore?.periods; cur.boxAt = boxAt; cur.boxMom = { at: boxAt, key, where, rows: per ? { per, where } : m0 && m0.key === key && m0.rows && m0.rows.per === cur.livePeriods ? m0.rows : null }; boxSeen = { at: boxAt, key, sc, where, settled }; } // (1.63.15: the game's moment the box is of — boxThen; rows: the period rows' own — rowsBehind)
-    if (st?.playerBoxScores) { cur.liveBox = st.playerBoxScores; if (watch.sport === 'nhl') goalieSee(cur.liveBox, watch.id); partSnapNote(cur.game, st.playerBoxScores, watch.sport); } if (st?.gameBoxScore?.periods) cur.livePeriods = st.gameBoxScore.periods; if (st?.gameBoxScore?.teamBoxScores) cur.liveTeamBox = st.gameBoxScore.teamBoxScores; if (st?.stats) cur.liveInjuries = st.stats.injuries || []; if (st) frSee(watch.id, st);
+    if (st?.playerBoxScores) { cur.liveBox = st.playerBoxScores; boxReadSet(st.playerBoxScores, boxAt); if (watch.sport === 'nhl') goalieSee(cur.liveBox, watch.id); partSnapNote(cur.game, st.playerBoxScores, watch.sport); } if (st?.gameBoxScore?.periods) cur.livePeriods = st.gameBoxScore.periods; if (st?.gameBoxScore?.teamBoxScores) cur.liveTeamBox = st.gameBoxScore.teamBoxScores; if (st?.stats) cur.liveInjuries = st.stats.injuries || []; if (st) frSee(watch.id, st);
     if (st) pushSee(watch, st, boxAt); // (1.65.0 d: Real's run, hockey's momentum line, the shots in the team box — the tiles' who's pushing now)
     if (st) dgSee(watch, st, boxAt); // (1.68.0 (a): each side's field goals at Real's clock — the Spread tile's scoring drought, dgHtml)
     if (st?.playerBoxScores && CB_SPORTS.has(watch.sport)) { try { cbfRead(st.playerBoxScores, cur.game); } catch { /* the fouls' memory only */ } } // (1.67.0 d: each college box noted as it lands — the first of a half / quarter is what its team fouls count from, cbfNow)
@@ -40386,7 +40882,7 @@ Answer with the JSON object described by the response format.`;
   function bglSeed(key) {
     cur.bgSeed = null;
     const s = bglSnap.get(key); if (!s || !(Date.now() - s.at < BGL_SEED_MS) || !s.game || !isLive(s.game)) return;
-    if (s.stats && Date.now() - +s.statsAt < BGL_SEED_MS) { cur.liveBox = s.stats.playerBoxScores || null; cur.livePeriods = s.stats.gameBoxScore?.periods || null; cur.liveTeamBox = s.stats.gameBoxScore?.teamBoxScores || null; cur.liveInjuries = s.stats.stats ? s.stats.stats.injuries || [] : null; cur.boxAt = +s.statsAt; cur.boxMom = s.statsWhere ? { at: +s.statsAt, key: cur.key, where: s.statsWhere, rows: cur.livePeriods ? { per: cur.livePeriods, where: s.statsWhere } : null } : null; frSee(s.game?.id, s.stats); }
+    if (s.stats && Date.now() - +s.statsAt < BGL_SEED_MS) { cur.liveBox = s.stats.playerBoxScores || null; boxReadSet(cur.liveBox, +s.statsAt); cur.livePeriods = s.stats.gameBoxScore?.periods || null; cur.liveTeamBox = s.stats.gameBoxScore?.teamBoxScores || null; cur.liveInjuries = s.stats.stats ? s.stats.stats.injuries || [] : null; cur.boxAt = +s.statsAt; cur.boxMom = s.statsWhere ? { at: +s.statsAt, key: cur.key, where: s.statsWhere, rows: cur.livePeriods ? { per: cur.livePeriods, where: s.statsWhere } : null } : null; frSee(s.game?.id, s.stats); }
     cur.bgSeed = { at: s.at, key };
   }
   /** The line above the tiles while it shows: kept up to date in the background, how long ago, and the full reading (Refresh) one tap away. */
@@ -40692,7 +41188,7 @@ Answer with the JSON object described by the response format.`;
    *  off, sent off (goneFor) — who has a box line from before he went. */
   const biOutKind = why => { const w = String(why || '').trim(); return !w || /^(?:fouled out|subbed off|sent off)\b/i.test(w) ? null : /^ruled out\b|matchday squad/i.test(w) ? 'pre' : 'inj'; };
   /** A player hurt in the game is back when Real's injury list says so (returned / back), and not ruled out → 'inj', else null. */
-  const biInjBack = (name, bx) => { if (bx && (ruledOut(bx) || goneFor(bx, cur.sport, cur.liveTeamBox))) return null; const h = findBox(cur.liveInjuries, name); return h && /returned|back/i.test(String(h.status || '')) ? 'inj' : null; };
+  const biInjBack = (name, bx) => { if (bx && (ruledOut(bx) || goneFor(bx, cur.sport, cur.liveTeamBox, cur.game))) return null; const h = findBox(cur.liveInjuries, name); return h && /returned|back/i.test(String(h.status || '')) ? 'inj' : null; };
   /** What the tracker needs of a reading to price his lines (its rows added by biAdd) — never its picks, briefing or record. */
   function biLite(rec) {
     const P = rec.pred || {};
@@ -40755,7 +41251,7 @@ Answer with the JSON object described by the response format.`;
     for (const c of cand) {
       if (out.length >= BI_PL) break;
       const bx = box ? findBox(box, c.name) : null;
-      if (bx && goneFor(bx, sp, cur.liveTeamBox)) continue; // (review of 1.65.0 (c): gone for good — fouled out, subbed off, sent off — is never back)
+      if (bx && goneFor(bx, sp, cur.liveTeamBox, cur.game)) continue; // (review of 1.65.0 (c): gone for good — fouled out, subbed off, sent off — is never back)
       const why = c.k === 'inj' ? biInjBack(c.name, bx) : bx && biPlayed(bx) ? 'box' : !(bx && ruledOut(bx)) && slots.some(x => (x.news?.items || []).some(it => it && it.kind === 'back' && samePl(it.name, c.name))) ? 'list' : null;
       if (!why) continue;
       if ((LB ? pool : [r]).some(q => biHas(q, c.name))) continue; // (his lines are on screen already)
@@ -40776,7 +41272,7 @@ Answer with the JSON object described by the response format.`;
       const lineOf = t => (t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`), when = at => { try { return new Date(+at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
       const blocks = L.map(x => {
         const rows = x.rows.map(({ row, ref }) => {
-          let st = null; if (inPlay) { try { st = liveOf(row, true, x.rec); } catch { st = null; } }
+          let st = null; if (inPlay) { try { st = liveOf(row, true, x.rec, { noPn: 1 }); } catch { st = null; } } // (1.70.0 (b): no newest projection of his to price by — the reading before he was listed out)
           const said = shownConf(row), now = inPlay ? ladPct(st) : null, d = st && st.done;
           const end = d ? ` → ${stateMark(d)} <b>${esc(doneWord(d))}</b>` : now != null ? ` → <span class="conf ${confClass(now)}" title="Its chance now, as the cards price it">${now}%</span> now` : '';
           let chip = ''; try { const e0 = x.rec.at0 != null ? mbLoad().l.find(e => +e.r === +x.rec.at0 && !!e.a === !!row.promoted && e.t && mbSameRow(e.t, row)) : null; chip = e0 ? mbChip(e0.ref, { at: +e0.r, sport: x.rec.sport }, d) : ref ? mbChip(ref, x.rec, d) : ''; } catch { chip = ''; } // (review of 1.65.0 (c): the same line ★'d on that reading before he was listed out is that mark — one tap takes it off)
@@ -41076,8 +41572,10 @@ Answer with the JSON object described by the response format.`;
    * winner, a part's — is priced as the tile prices a line (ladSt): a newer reading's own row of the same bet (newerBet, as before), else
    * the line itself against the newest reading's numbers (gen). One number for one mark wherever it is priced — the tiles, the strip, its
    * stop point, Wait for the drop's "you took", the alerts (mbRow). Its words, "when you took it" and your record are as they were. A
-   * player's prop and a team's count (corners, cards…) keep their reading — their numbers are the row's own —, as does a line about the
-   * rest of the game (it depends on when it was made: newerBet's rule). x: [row, isProp, reading] → the same, or the line by the newest. */
+   * team's count (corners, cards…) keeps its reading — its numbers are the row's own —, as does a line about the rest of the game (it
+   * depends on when it was made: newerBet's rule). A player's prop is passed on as it is: liveOf prices it by the newest reading's
+   * projection of the player where that reading has one for its number (1.70.0 (b) — pnFor), as his cards are. x: [row, isProp, reading]
+   * → the same, or the line by the newest. */
   function mbNewest(x) {
     try {
       if (!x) return x; const [t, isP, rec] = x, rl = cur.preds ? latestRec(cur.preds) : null;
@@ -41184,11 +41682,13 @@ Answer with the JSON object described by the response format.`;
     const nm = /(\d)(?:st|nd|rd|th)\b|\b[qp](\d)\b/i.exec(pn), clk = nm && +(nm[1] || nm[2]) === per || countsUp(sp) ? 0 : Math.max(0, Math.min(L, ((+g.timeRemainingMinutes || 0) * 60 + (+g.timeRemainingSeconds || 0)) / 60));
     return Math.min(P * L, (P - per) * L + clk);
   }
-  /** A copy of the game at E minutes of regulation played, with the score a-h (its period and clock as Real gives them). */
+  /** A copy of the game at E minutes of regulation played, with the score a-h (its period and clock as Real gives them). spAt (review of
+   *  1.70.0 (a)): the moment is the panel's own price of the game on screen at that clock and score — the foul game's term reads it
+   *  (foulGCut); everything else that refuses a made-up game still does. */
   function spGameAt(g, sp, E, a, h) {
-    if (SP_RUNS.test(sp || '')) { const P9 = REG_PERIODS[sp]; return { ...g, madeUp: true, status: g.status, period: Math.max(1, Math.min(P9, Math.floor(E + 1e-9) + 1)), periodName: '', awayTeamScore: a, homeTeamScore: h, kickoff: false, fracKnown: Math.max(0.0005, Math.min(1, (P9 - E) / P9)) }; } // (1.67.0 (h): E innings played — priced at exactly that share)
+    if (SP_RUNS.test(sp || '')) { const P9 = REG_PERIODS[sp]; return { ...g, madeUp: true, spAt: 1, status: g.status, period: Math.max(1, Math.min(P9, Math.floor(E + 1e-9) + 1)), periodName: '', awayTeamScore: a, homeTeamScore: h, kickoff: false, fracKnown: Math.max(0.0005, Math.min(1, (P9 - E) / P9)) }; } // (1.67.0 (h): E innings played — priced at exactly that share)
     const P = REG_PERIODS[sp], L = PERIOD_MIN[sp], per = Math.max(1, Math.min(P, Math.floor(E / L + 1e-9) + 1)), secs = Math.max(0, Math.round((per * L - E) * 60));
-    const x = { ...g, madeUp: true, status: g.status, period: per, awayTeamScore: a, homeTeamScore: h, clockDecimal: null, timeRemainingSeconds: 0 };
+    const x = { ...g, madeUp: true, spAt: 1, status: g.status, period: per, awayTeamScore: a, homeTeamScore: h, clockDecimal: null, timeRemainingSeconds: 0 };
     if (per !== +g.period || SP_BRK.test(String(g.periodName || '').trim()) || INT_WORD.test(String(g.periodName || '').trim())) x.periodName = String(per);
     return gameAtLeft(x, sp, secs);
   }
@@ -41209,7 +41709,8 @@ Answer with the JSON object described by the response format.`;
     const g = cur.game, sp = cur.sport, box = cur.liveBox, tb0 = cur.liveTeamBox;
     if (!g || !t0 || !r0 || !isLive(g) || playedOut(g) || !SP_CHECK[sp] || INDIVIDUAL.has(sp) || (r0.sport && r0.sport !== sp)) return null;
     const P = REG_PERIODS[sp], RM = SP_RUNS.test(sp) ? P : P * PERIOD_MIN[sp], left = spLeft(g, sp); if (left == null || !(left > 0.5)) return null; // (1.67.0 (h): baseball in innings)
-    let nb = null; if (!t0.gen) { try { nb = newerBet(t0, isProp, r0); } catch { nb = null; } }
+    let src = null; try { src = liveSrc(t0, isProp, r0); } catch { src = null; } // (1.70.0 (b): priced as its card is — a newer reading's row of the bet, or the newest's projection of the player)
+    const nb = src && (src.nb || src.pn) ? [src.t, src.rec] : null;
     let [t, rec] = nb || [t0, r0];
     const shown = String((isProp ? (t.promoted ? t.alt_line : '') : (t.promoted ? t.alt_pick : t.pick)) || ''), mk = String(t.market || '').toLowerCase();
     if (isProp && (PART_MARKET.test(mk) || /plus[\s\/-]*minus|\+\/-|longest|\blng\b/i.test(mk) || DD_NEED(t.market))) return null; // (a part prop keeps its count by part — partSeen — never moved here; the rest have no count to move)
@@ -41226,7 +41727,7 @@ Answer with the JSON object described by the response format.`;
       try { st = trackPick(t, isProp, rec, gx, bx, { boxNow: true }); } catch { st = null; } finally { if (tbx) tbIs(tb0); }
       return st;
     };
-    let s0 = trackAt(g, box, null); if (!s0 && nb) { [t, rec] = [t0, r0]; s0 = trackAt(g, box, null); }
+    let s0 = trackAt(g, box, null); if (!s0 && src && src.pn) { [t, rec] = [src.own.t, src.own.rec]; s0 = trackAt(g, box, null); } if (!s0 && nb && (t !== t0 || rec !== r0)) { [t, rec] = [t0, r0]; s0 = trackAt(g, box, null); }
     yield;
     if (!s0 || s0.done || !s0.nums || !Number.isFinite(+s0.nums.have) || !/^(count|margin)$/.test(s0.nums.kind || '')) return null;
     const have0 = +s0.nums.have, kind = s0.nums.kind;
@@ -42342,10 +42843,10 @@ Answer with the JSON object described by the response format.`;
     }
     let st = null, game = null;
     try {
-      if (cur.key === g.key) { game = cur.game; if (!game || !(isLive(game) || isEnded(game))) return null; st = liveOf(row, l.isProp, rec); }
+      if (cur.key === g.key) { game = cur.game; if (!game || !(isLive(game) || isEnded(game))) return null; st = liveOf(row, l.isProp, rec, { noPn: 1 }); } // (1.70.0 (b): a list leg keeps its own pricing — noPn)
       else {
         const a = bglSnap.get(g.key); game = a && a.game; if (!game || !(isLive(game) || (isEnded(game) && a.stats))) return null;
-        st = bglLend(g.key, game, a.stats, mxPredsOf(g, games), rec, () => liveOf(row, l.isProp, rec)); // (1.68.0 (c): its saved readings read once a drawing of the list — mxPredsOf)
+        st = bglLend(g.key, game, a.stats, mxPredsOf(g, games), rec, () => liveOf(row, l.isProp, rec, { noPn: 1 })); // (1.68.0 (c): its saved readings read once a drawing of the list — mxPredsOf)
       }
     } catch { st = null; }
     if (l.isProp && !(st && st.done)) { let vs = false; try { vs = multiVoidSoon(l.t, rec, game, multiBoxOf(g), g.sport); } catch { vs = false; } if (vs) return { lv: true, p: null }; } // (1.65.0 f: past halfway, not in Real's box — heading for void)
