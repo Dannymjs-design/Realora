@@ -11,9 +11,15 @@
 //      "19:59 left" — the ticker slid the lines (priced at Real's whole seconds) by the tenths (tickLeft, startTick)
 //   6  "MD up 29 · a blowout: MD's starters likely sit" under "End of the 4th quarter" (blowNoteOf)
 //   7  the list's row at "End 4th" (Real's final not posted yet): the winner row lost its chance now and had no ✓ (multiNow's reg)
+// and the review's follow-ups (8–11):
+//   8  (A) a ★ line's "needs" clock in a last minute ran up to a second ahead of the LIVE clock — ndOf's secs carried Real's tenths
+//      (spLeft's periodLeft) and the ticker slid them again from its whole-second base (ndOf, spLeft's `whole`)
+//   9  (B) a line's high / low look right after a draw in a last minute was taken unslid, at the whole-second base (pjSee)
+//   10 (C) the Spread tile's held line that became the Winner tile's line said "fell to 87%" at the 85% bar (ladSpread, ladHold's `why`)
+//   11 (D) a row with a last name and no display name was "Williams" beside two "A. Williams" (sideNm)
 // Made-up rows and games in Real's shapes. Display only: no request, no Claude call, nothing new to Claude, the review, the learners or Edge.
 //   node tests/v1701w1_unit.js   (RP_FILE=<another copy of the script> runs it on that copy: on 169043d every check but the "(guard)"
-//   ones fails; a name the copy lacks makes its checks fail, never the file stop)
+//   ones fails, on e77ddc3 checks 8–11's; a name the copy lacks makes its checks fail, never the file stop)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -146,5 +152,72 @@ if (S.tagBets) S.tagBets(rec.pred, NM, 'ncaaw');
   let h2 = ''; try { h2 = txt(L.multiHtml()); } catch (e) { h2 = `threw: ${e.message}`; }
   const r2 = (h2.match(/UMBC @ MD NCAAW · LIVE[^]*?(?= ⋯|$)/) || [h2.slice(0, 300)])[0];
   T('(guard) with 3:00 left: no mark yet', () => [/LIVE · UMBC 49-78 MD/.test(r2) && !/✓/.test(r2), r2]);
+}
+// ── 8–11. the review's follow-ups (A–D) ──
+// A: a ★ line's "needs" clock (ndOf → ndHtml's ticking span) in a period's last minute — its secs came from spLeft's periodLeft, Real's
+//    tenths and all, and the ticker slid them again by the whole-second base: "0:41.7" beside the LIVE line's 0:40.7 (0:41.0 before fix 5)
+{
+  const tp = { market: 'Spread', pick: 'MD -10.5', team: 'MD', counts: 'score', confidence: 80, reason: 'r', against: 'a' };
+  const r8 = JSON.parse(JSON.stringify(rec)); r8.pred.winner.win_probability = 80; r8.pred.projected_points = { away: 60, home: 70 }; r8.pred.winner.projected_score = 'UMBC 60 - MD 70'; r8.pred.team_picks = [tp];
+  const L = load(['cur', 'view', 'settings', 'tagBets', 'liveOf', 'ndOf', 'tickLeft', 'periodLeft', 'tickAt', 'clockTxt'], { settings: { minConf: 60, open: true } });
+  if (L.tagBets) L.tagBets(r8.pred, NM, 'ncaaw');
+  const at = g => { Object.assign(L.cur, { sport: 'ncaaw', key: `ncaaw:${GID}`, gameId: GID, watch: { sport: 'ncaaw', id: GID }, game: g, gameAt: Date.now(), liveBox: [], boxAt: Date.now(), livePeriods: [], liveTeamBox: [], liveInjuries: [], data: r8, preds: { pre: r8, live: null, half: null, live2: null }, phase: 'done' });
+    const st = L.liveOf(tp, false, r8), N = L.ndOf(tp, r8, st), base = L.tickLeft ? L.tickLeft(g, 'ncaaw') : L.periodLeft(g, 'ncaaw'), shown = L.periodLeft(g, 'ncaaw'), run = base - shown;
+    return { line: st && st.nums ? L.clockTxt(L.tickAt(+st.nums.secs, 0, 0, run).left) : null, need: N ? L.clockTxt(L.tickAt(+N.secs, 0, 0, run).left) : null, live: L.clockTxt(shown), secs: [st && st.nums && st.nums.secs, N && N.secs] }; };
+  const a = at(game(4, 0, 40, 60, 68, { clockDecimal: '40.7' }));
+  T('8. (A) a ★ MD −10.5 at Real\'s 0:40.7 of the 4th: its "needs" clock reads the LIVE line\'s "0:40.7" — never "0:41.7"', () => [a.need === '0:40.7' && a.live === '0:40.7', a]);
+  const b = at(game(4, 0, 14, 60, 68, { clockDecimal: '14.5' }));
+  T('…at 0:14.5: "0:14.5", the same as the line\'s own clock — never "0:15.5"', () => [b.need === '0:14.5' && b.line === b.need, b]);
+  const c = at(game(3, 4, 30, 47, 60));
+  T('(guard) no tenths (4:30 of the 3rd): the need\'s clock is the rest of regulation, the line\'s own — 14:30', () => [c.need === '14:30' && c.line === '14:30', c]);
+}
+// B: pjSee's look right after a draw in a last minute — lbAt() is null then (the clock shown is Real's own, tenths and all), so the look was
+//    taken at the whole-second base (0:40, its number unslid) while the card showed it at 0:40.7
+{
+  const SRC2 = SRC.replace('let lbShown = null, lbTickAt = 0, lbRedrawAt = 0;', 'let lbShown = null, lbTickAt = 0, lbRedrawAt = 0; const lbShownSet = v => { lbShown = v; };');
+  const nm9 = ['cur', 'view', 'settings', 'pjSee', 'lbShownSet', '~pjMem', 'tickLeft'].filter(n => n === 'lbShownSet' ? SRC2 !== SRC : has(n.replace(/^~/, '')));
+  const L = load0(nm9, { settings: { minConf: 60, open: true } }, { src: SRC2 });
+  const look = (g, shownSecs, key, secs) => {
+    Object.assign(L.cur, { sport: 'ncaaw', key: `ncaaw:${GID}`, gameId: GID, watch: { sport: 'ncaaw', id: GID }, game: g, gameAt: Date.now(), liveBox: [], boxAt: Date.now(), livePeriods: [], liveTeamBox: [], liveInjuries: [], data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done' });
+    if (!L.lbShownSet || !L.pjSee) return null;
+    L.lbShownSet({ secs: shownSecs, period: +g.period });
+    L.pjSee({ kind: 'count', wk: `ncaaw:${GID}|${key}`, have: 100, more: 10, secs, ticks: true, src: 'score' });
+    const e = L.pjMem && L.pjMem[`ncaaw:${GID}`] && L.pjMem[`ncaaw:${GID}`].k[`ncaaw:${GID}|${key}`]; return e ? { v: +(+e[0]).toFixed(3), secs: e[5] } : null;
+  };
+  const x = look(game(4, 0, 40, 60, 68, { clockDecimal: '40.7' }), 40.7, 'b1', 40);
+  T('9. (B) a high / low look right after a draw at Real\'s 0:40.7: taken at the clock shown — 0:40.7, 110.175 (110 + 10 × 40.7 / 40) — never unslid at 0:40, 110', () => [!!x && Math.abs(x.secs - 40.7) < 1e-9 && x.v === 110.175, x]);
+  const y = look(game(4, 0, 40, 60, 68, { clockDecimal: '40.7' }), 38.2, 'b2', 40);
+  T('(guard) the clock run on to 0:38.2: slid to it, as before — 38.2, 109.55', () => [!!y && Math.abs(y.secs - 38.2) < 1e-9 && y.v === 109.55, y]);
+  const z = look(game(3, 4, 30, 47, 60), 270, 'b3', 270);
+  T('(guard) no tenths, the clock shown Real\'s own (4:30): unslid — 270, 110', () => [!!z && z.secs === 270 && z.v === 110, z]);
+}
+// C: the Spread tile's held line leaving with its chance still at your bar — it had become the Winner tile's line — said "fell to 90%"
+{
+  const L = load(['cur', 'view', 'settings', 'tagBets', 'ladSpread', 'ladHoldMem', 'sameBetKey', 'namesOf'], { settings: { minConf: 85, open: true } });
+  if (L.tagBets) L.tagBets(rec.pred, NM, 'ncaaw');
+  Object.assign(L.cur, { sport: 'ncaaw', key: `ncaaw:${GID}`, gameId: GID, watch: { sport: 'ncaaw', id: GID }, game: game(3, 4, 30, 47, 73), gameAt: Date.now(), liveBox: [], boxAt: Date.now(), livePeriods: [], liveTeamBox: [], liveInjuries: [], data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done' });
+  const draw = wlk => txt(L.ladSpread(rec, 'h', wlk)?.html);
+  const h0 = draw(null), m = /MD −(\d+\.5) (\d+)% ← the first line at your (\d+)% bar now/.exec(h0);
+  T('(guard) the Spread tile names MD\'s first line at your 85% bar', () => [!!m && +m[3] === 85, h0.slice(0, 400)]);
+  let h1 = '';
+  if (m) {
+    const v = -m[1], row = { market: 'Spread', pick: `MD -${m[1]}`, team: 'MD', counts: 'score', confidence: 50, reason: '' };
+    const wlk = L.sameBetKey(row, false, false, L.namesOf(rec), 'ncaaw', rec.at);
+    L.ladHoldMem.set(`ncaaw:${GID}|sh`, { k: v, c: null, out: null, B: 85 }); h1 = draw(wlk);
+  }
+  const o = /MD −\d+\.5 (fell to (\d+)%|is the Winner tile's line now \( ?(\d+)% ?\)|left this tile's lines \( ?(\d+)% ?\)) — the line at your bar moved out/.exec(h1);
+  T('10. (C) the line held at the bar now the Winner tile\'s: "MD −N is the Winner tile\'s line now (N%) — …", never "fell to N%" at the 85% bar', () => [!!o && /is the Winner tile's line now/.test(o[0]) && +o[3] >= 85, o ? o[0] : h1.slice(0, 400)]);
+  let h2 = '';
+  if (m) { L.ladHoldMem.set(`ncaaw:${GID}|sh`, { k: -m[1] - 14, c: null, out: null, B: 85 }); h2 = draw(null); }
+  const o2 = /MD −\d+\.5 fell to (\d+)% — the line at your bar moved out/.exec(h2);
+  T('(guard) a held line under the bar still says "fell to N%" (N under 85)', () => [!!o2 && +o2[1] < 85, o2 ? o2[0] : h2.slice(0, 400)]);
+}
+// D: sideNm's fallback form — a row with a last name and no display name — against the others' own forms: "Williams" beside "A. Williams"
+//    and "A. Williams" was taken as a name of her own
+{
+  const rows = UMBC(new Set([1, 2, 3])); const hw = rows[2]; hw.player = { ...hw.player, displayName: '' };
+  const d1 = S.sideNm ? S.sideNm(hw, rows, 'dl') : null, d2 = S.sideNm ? S.sideNm(hw, rows, 'ld') : null;
+  T('11. (D) Heidi with no display name, beside the two "A. Williams": "Heidi Williams" both ways — never a bare "Williams"', () => [d1 === 'Heidi Williams' && d2 === 'Heidi Williams', [d1, d2]]);
+  T('(guard) a name of her own: "M. Crowley" display first, "Crowley" last name first', () => [S.sideNm && S.sideNm(rows[3], rows, 'dl') === 'M. Crowley' && S.sideNm(rows[3], rows, 'ld') === 'Crowley', S.sideNm && [S.sideNm(rows[3], rows, 'dl'), S.sideNm(rows[3], rows, 'ld')]]);
 }
 done();

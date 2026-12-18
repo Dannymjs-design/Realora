@@ -20376,7 +20376,7 @@ Answer with the JSON object described by the response format.`;
   function sideNm(b, rows, order = 'ld') {
     const F = { l: x => String(x?.player?.lastName || x?.player?.displayName || '').trim(), d: x => String(x?.player?.displayName || x?.player?.lastName || '').trim() };
     const id = String(pidOf(b)), all = (Array.isArray(rows) ? rows : []).filter(x => x && String(pidOf(x)) !== id);
-    for (const c of order) { const f = F[c], n = f && f(b); if (n && !all.some(x => f(x) === n)) return n; }
+    for (const c of order) { const f = F[c], n = f && f(b); if (n && !all.some(x => F.l(x) === n || F.d(x) === n)) return n; } // (the review: against every form the others are named by — a fallback "Williams" is no name of its own beside "A. Williams" / "H. Williams")
     const full = `${bxFirst(b)} ${bxLast(b)}`.replace(/\s+/g, ' ').trim();
     return full || F[order[0]]?.(b) || '';
   }
@@ -23601,7 +23601,10 @@ Answer with the JSON object described by the response format.`;
       //  read, a minute behind the clock the panel shows, the Live board's at the clock shown (lbAt): two clocks in one record, its high and
       //  average numbers never on screen. A look priced at Real's read while the panel's clock has run on is taken where the ticker shows the
       //  line — tickAt / heldAt, as tickLive draws it)
-      if (n.ticks && secs != null) try { const g1 = lbAt(), l0 = g1 ? tickLeft(cur.game, cur.sport) : null; if (g1 && l0 != null) { const run = cur.sport === 'soccer' ? socTickRun(cur.game, l0, lbShown.secs) : l0 - lbShown.secs; if (run > 0) { const x = tickAt(secs, +n.have, +n.more, run); if (!held) v = x.proj; secs = x.left; } } } catch { /* Real's read as it is */ }
+      //  (1.70.1 (w1), the review: slid whenever the ticker slides it — the shown clock's own period, run either way, at most 12 s back as
+      //  tickLiveNow has it —, so a look right after a draw in a period's last minute, where the whole-second base sits under the clock
+      //  shown, is taken at the clock shown too; lbAt's own re-price is left as it was: its game at the clock shown is priced in whole seconds)
+      if (n.ticks && secs != null) try { const g0 = cur.game, l0 = lbShown && lbShown.period === +g0.period && Number.isFinite(+lbShown.secs) ? tickLeft(g0, cur.sport) : null; if (l0 != null) { const run = Math.max(-12, cur.sport === 'soccer' ? socTickRun(g0, l0, +lbShown.secs) : l0 - lbShown.secs); if (run !== 0) { const x = tickAt(secs, +n.have, +n.more, run); if (!held) v = x.proj; secs = x.left; } } } catch { /* Real's read as it is */ }
       if (o.trdOnly) { if (Number.isFinite(v)) try { const tt = trdT(secs); if (tt != null) trdLook(n, k, tt, v, now); } catch { /* display only */ } return; }
       const g = k.split('|')[0], M = pjLoad(), G = isRec(M[g]) && isRec(M[g].k) ? M[g] : (M[g] = { at: now, k: {} }), e = Array.isArray(G.k[k]) ? G.k[k] : null;
       if (!Number.isFinite(v) || (e && now - (+e[4] || 0) < PJ_EVERY)) return;
@@ -33128,7 +33131,8 @@ Answer with the JSON object described by the response format.`;
   const LH_IN = 3, LH_DWELL = 30000, LH_SAY = 120000, LH_COIN = 2;
   const ladHoldMem = new Map();
   /** → { k, out }: the line to name. first: the first line at the bar now (null: none); o: { ok(k) — at the bar as the tile names it, pc(k)
-   *  — its chance or null, tighter(a, b), cands(first, held) — the lines tighter than held from first, tightest first, B — the bar }. */
+   *  — its chance or null, tighter(a, b), cands(first, held) — the lines tighter than held from first, tightest first, B — the bar, why(k) —
+   *  optional: a word for why a line still at the bar left (kept on out.why) }. */
   function ladHold(id, first, o, now = Date.now()) {
     if (ladHoldMem.size > 400) ladHoldMem.clear();
     const m = ladHoldMem.get(id);
@@ -33138,7 +33142,7 @@ Answer with the JSON object described by the response format.`;
     let okH = false; try { okH = m.k != null && !!o.ok(m.k); } catch { okH = false; }
     if (!okH) {
       let p = null; if (m.k != null && m.k !== first) try { p = o.pc(m.k); } catch { p = null; }
-      if (p != null) m.out = { k: m.k, pc: p, at: now }; // (it fell under the bar — said, unless the score settled it)
+      if (p != null) { let w = null; if (o.why) try { w = o.why(m.k) || null; } catch { w = null; } m.out = { k: m.k, pc: p, at: now, why: w }; } // (it fell under the bar — said, unless the score settled it; o.why (1.70.1 (w1), the review): why it left with its chance still at the bar)
       m.k = first; m.c = null;
     } else if (first != null && o.tighter(first, m.k)) {
       let best = null; try { for (const k of o.cands(first, m.k)) { const p = o.pc(k); if (p != null && p >= o.B + LH_IN && o.ok(k)) { best = k; break; } } } catch { best = null; }
@@ -33334,7 +33338,7 @@ Answer with the JSON object described by the response format.`;
     const ci = grid.reduce((best, v, i) => (dist(v) < dist(grid[best]) ? i : best), 0);
     // (1.69.0 (j): the line named at your bar and the one near an even chance held steady — ladHold, ladHoldCoin; never a line the Winner tile shows)
     const firstV = bi != null ? grid[bi] : null, okV = v => (!wlk || nk(v) !== wlk) && (cnt ? grid0.includes(v) : Math.abs(v) >= 1) && (x => x.pc != null && x.pc >= T)(one(v));
-    const hS = ladHold(`${cur.key}|s${sd0}`, firstV, { ok: okV, pc: v => one(v).pc, tighter: (x, y) => x < y, cands: (f, h) => { const r = []; for (let v = f; v < h && r.length < 40; v += 1) if (Math.abs(v) >= 1) r.push(v); return r; }, B: T });
+    const hS = ladHold(`${cur.key}|s${sd0}`, firstV, { ok: okV, pc: v => one(v).pc, tighter: (x, y) => x < y, cands: (f, h) => { const r = []; for (let v = f; v < h && r.length < 40; v += 1) if (Math.abs(v) >= 1) r.push(v); return r; }, B: T, why: v => (wlk && nk(v) === wlk ? 'wl' : null) });
     const safeV = hS.k, coinV = ladHoldCoin(`${cur.key}|sc${sd0}`, grid[ci], v => (!wlk || nk(v) !== wlk) && one(v).pc != null);
     const vals = [...new Set([safeV, coinV].filter(v => v != null))];
     if (vals.length < 2 && safeV != null) { const i = grid.indexOf(safeV); if (i > 0) vals.push(grid[i - 1]); }
@@ -33342,7 +33346,7 @@ Answer with the JSON object described by the response format.`;
     if (!rows.length) return null;
     const nextOnly = safeV != null && grid0.some(v => !grid.includes(v) && v < safeV); // (the Winner tile has the line before it)
     const body = rows.map(x => ladRow(`${S} ${sgn(x.v)}`, x.pc, x.safe ? (nextOnly ? `← the next line at your ${T}% bar (the one before it is on the Winner tile)` : `← the ${safeV === firstV ? 'first ' : ''}line at your ${T}% bar now`) : x.st?.nums?.needTxt ? esc(x.st.nums.needTxt) : '', x.safe)).join('');
-    const none = (rows.some(x => x.safe) ? '' : `<div class="lw">no line at your ${T}% bar now</div>`) + (hS.out ? `<div class="lw lhout">${esc(S)} ${sgn(hS.out.k)} fell to <span class="${confClass(hS.out.pc)}">${hS.out.pc}%</span> — the line at your bar moved out</div>` : ''); // (1.69.0 (j): why the named line moved out)
+    const none = (rows.some(x => x.safe) ? '' : `<div class="lw">no line at your ${T}% bar now</div>`) + (hS.out ? `<div class="lw lhout">${esc(S)} ${sgn(hS.out.k)} ${(pcS => (hS.out.why === 'wl' ? `is the Winner tile's line now (${pcS})` : hS.out.pc >= T ? `left this tile's lines (${pcS})` : `fell to ${pcS}`))(`<span class="${confClass(hS.out.pc)}">${hS.out.pc}%</span>`)} — the line at your bar moved out</div>` : ''); // (1.69.0 (j): why the named line moved out — 1.70.1 (w1), the review: "fell to 88%" at the 85% bar when it had become the Winner tile's line, its chance still at the bar)
     let tk = ''; try { tk = betOf(row(A, -1.5), false, false, nm, sp)?.k || ''; } catch { tk = ''; }
     const mine = ladMine(tk, e => `${e.b[1] === 'h' ? H : A} ${Number.isFinite(+e.b[2]) && e.b[2] != null ? sgn(+e.b[2]) : ''}`.trim());
     const n = base.nums, sg = sd0 === 'a' ? 1 : -1, O = sd0 === 'a' ? H : A, nS = { ...n, have: sg * +n.have, more: sg * (+n.more || 0), kp: sg * kpOf0(n), kind: 'margin', who: S, oth: O }, tds = trdHtml(nS); // (1.69.0 (k): oth — the margin in words, "DSU by 2 → WIS by 5")
@@ -42340,12 +42344,13 @@ Answer with the JSON object described by the response format.`;
   const SP_RUNS = /^(mlb|ncaabb)$/;
   const SP_BRK = /half ?time|^half$|^ht$|^end\b|intermission|break/i;
   const SP_VERIFY = 2, SP_SCAN = 70; // (review of 1.65.0 (c): the numbers past a turn checked; the most read one by one where it isn't one-way)
-  /** Minutes of regulation left in the game on screen (a break: the periods still to come), or null (overtime, not in play, a clock that counts up outside soccer). */
-  function spLeft(g, sp) {
+  /** Minutes of regulation left in the game on screen (a break: the periods still to come), or null (overtime, not in play, a clock that counts up outside soccer).
+   *  whole (1.70.1 (w1), the review): the period's clock in whole seconds (tickLeft) — the base every ticking line is slid from — never Real's tenths. */
+  function spLeft(g, sp, whole = false) {
     if (SP_RUNS.test(sp || '')) { if (!g || +g.period > REG_PERIODS[sp] || !isLive(g)) return null; const f = fracLeftRaw(g, sp); return Number.isFinite(f) ? Math.max(0, f) * REG_PERIODS[sp] : null; } // (1.67.0 (h): innings of regulation left)
     const P = REG_PERIODS[sp], L = PERIOD_MIN[sp], per = +g?.period || 1;
     if (!P || !L || !g || per > P || (countsUp(sp) && sp !== 'soccer')) return null;
-    const pl = periodLeft(g, sp); if (pl != null) return pl / 60 + (P - per) * L;
+    const pl = whole ? tickLeft(g, sp) : periodLeft(g, sp); if (pl != null) return pl / 60 + (P - per) * L;
     const pn = String(g.periodName || '').trim(); if (!(SP_BRK.test(pn) || INT_WORD.test(pn))) return null;
     // (review of 1.65.0 (c): at a break Real may already send the next period with its whole clock — CAMP @ DUKE's halftime came as period 1
     //  'Half' 0:00, then period 2 'Half' 20:00 — that clock is still to play; a 0:00, a break naming the period just ended ("1st Int", "End
@@ -42612,7 +42617,10 @@ Answer with the JSON object described by the response format.`;
     const startE = part ? part.s0 * RM : 0, endE = part ? part.s1 * RM : RM, Enow = RM - left, from = Math.max(Enow, startE), mins = endE - from;
     if (!(mins > 0.01)) return null;
     const names = namesOf(rec), a = +g.awayTeamScore || 0, h = +g.homeTeamScore || 0, before = Enow < startE - 0.01;
-    const out = { kind, sp, P, RM, fs: startE / RM, f0: from / RM, f1: endE / RM, mins, secs: Math.round(mins * 60), ticks: !before && periodLeft(g, sp) != null, part: part ? part.what : '', before, tids: [g.awayTeamId, g.homeTeamId] };
+    // (1.70.1 (w1), the review: the clock's secs in whole seconds, as every other ticking line's — the ticker slides them by tickBase's
+    //  whole-second base against the clock shown, so Real's tenths counted here too ran the need up to a second ahead of the LIVE clock)
+    const lw = spLeft(g, sp, true), wE = lw == null ? from : Math.max(RM - lw, startE), secs = Math.max(0, Math.round((endE - wE) * 60));
+    const out = { kind, sp, P, RM, fs: startE / RM, f0: from / RM, f1: endE / RM, mins, secs, ticks: !before && periodLeft(g, sp) != null, part: part ? part.what : '', before, tids: [g.awayTeamId, g.homeTeamId] };
     if (kind === 'margin') {
       const who = String(n.who || ''), kA = tkOf(names, 'a'), kH = tkOf(names, 'h'), side = who && who === kA && who !== kH ? 'a' : who && who === kH && who !== kA ? 'h' : null; if (!side) return null;
       if (whole && have !== (side === 'a' ? a - h : h - a)) return null; // (the tracker's margin is the side's — else it isn't what is said here)
