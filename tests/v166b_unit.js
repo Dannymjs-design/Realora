@@ -51,7 +51,7 @@ const onScreen = (S, sport, g, preds) => { Object.assign(S.cur, { sport, key: `$
   for (const [sp, pp, gm, f] of [['nba', { away: 110, home: 118 }, game('nba', 3, 6, 0, 60, 90), 0.375], ['nhl', { away: 2.8, home: 3.2 }, game('nhl', 2, 10, 0, 0, 3), 0.5]]) {
     const S2 = load(), r = pre(sp, pp); onScreen(S2, sp, gm, { pre: r, live: null, half: null, live2: null });
     const b = tryV(() => S2.liveBase(r, gm, { noNote: true })), fx = S2.fracLeftRaw(gm, sp);
-    // (1.70.0 (n) R2: the NHL's rest is the reading's × the season's own share of regulation goals still to come — nhlSh —, not the clock's;
+    // (1.70.1 (n)'s first build R2: the NHL's rest is the reading's × the season's own share of regulation goals still to come — nhlSh —, not the clock's;
     //  nothing learnt from the game either way)
     let nh = null; try { nh = S2.nhlSh; } catch { nh = null; } // (a copy without it: the clock's own share)
     const sh = sp === 'nhl' && typeof nh === 'function' ? nh(3600 * (1 - fx)) : fx;

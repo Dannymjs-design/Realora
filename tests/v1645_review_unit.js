@@ -60,12 +60,14 @@ const strip = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
   Object.assign(Q.cur, { game: g, livePeriods: [], liveBox: [], liveTeamBox: [], boxAt: Date.now(), key: 'k', finalBox: null, sport: 'nhl' });
   const tr = (market, pick) => Q.trackPick({ market, pick, team: 'game', counts: 'score', confidence: 70, reason: 'r' }, false, rec, g, []);
   const w = tr('NJD to Win (incl. OT and Shootout)', 'Yes'), so = tr('Game Decided by Shootout', 'No');
-  // (1.70.0 (n): regulation's margin from the pull walk — the extra attacker ties some one-goal games late: NJD to win 75% → 74%, the
+  // (1.70.1 (n)'s first build: regulation's margin from the pull walk — the extra attacker ties some one-goal games late: NJD to win 75% → 74%, the
   //  shoot-out 8% → 10%; a side up 1 with 30:00 left won 74% / 71% of two seasons' games, 8.5% / 11.2% of them went to a shoot-out)
   // (1.70.1 (n): the 3rd walked by the game's state — a level game colder late, more of them reach overtime: NJD to win 74% → 73%, the
   //  shoot-out 10% → 11%, inside the two seasons' figures above)
-  check('"NJD to Win (incl. OT and Shootout) · Yes", NJD up 1: priced as the winner (73% — 75% before 1.70.0 (n), 74% in it), not as a shoot-out', w && Math.round(w.p * 100) === 73 && !/shoot-out/.test(w.txt || ''), w && [w.p, w.txt]);
-  check('…"Game Decided by Shootout · No" is still the shoot-out (89% — 92% before 1.70.0 (n), 90% in it)', so && Math.round(so.p * 100) === 89 && /shoot-out/.test(so.txt || ''), so && [so.p, so.txt]);
+  check('"NJD to Win (incl. OT and Shootout) · Yes", NJD up 1: priced as the winner (73% — 75% before 1.70.1 (n)\'s first build, 74% in it), not as a shoot-out', w && Math.round(w.p * 100) === 73 && !/shoot-out/.test(w.txt || ''), w && [w.p, w.txt]);
+  // (1.70.1 (n), N3 of its re-review: the regular season's overtime measured — 64 in 100 level overtimes decided in it on two seasons, not
+  //  1.29's 57 —, so fewer reach the shoot-out: No 88.8% → 90.5%)
+  check('…"Game Decided by Shootout · No" is still the shoot-out (90–91% — 92% before 1.70.1 (n)\'s first build, 90% in it, 89% before the overtime was measured)', so && so.p > 0.9 && so.p < 0.912 && /shoot-out/.test(so.txt || ''), so && [so.p, so.txt]);
 }
 
 { // dropSettled at the half: a question comparing parts or joining one to the whole game stays; a part that is over goes

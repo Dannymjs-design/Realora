@@ -1,4 +1,4 @@
-// 1.70.0 (n) — the NHL game that went 0–1 (CAR @ UTA, Real's game 2026020558), replayed and its experiments run on two whole seasons
+// 1.70.1 (n) — the NHL game that went 0–1 (CAR @ UTA, Real's game 2026020558), replayed and its experiments run on two whole seasons
 // of the NHL's own play-by-play (offline, once — the figures are constants: the script reads them from nobody). The user: "can u go
 // over the nhl game that went 0-1 … I wanted to replay that game and experiments because that is room for a feature and for other
 // sports of stuff like that happening and would help a user"; the report read, "Do all".
@@ -6,11 +6,11 @@
 //       down 1 and ~2:30 down 2 (PULL_RS), an empty net the leader's at ~25 / ~32 goals a 60 (EN_M), the extra attacker's ~10 (X_M), the
 //       goalie back in after an empty-netter makes it 2 with little time left (PULL_AGAIN); the play-offs keep 1.29's; a made-up game (but a
 //       stop point's / the path chart's — spAt — and, since 1.70.1 (n), Wait for the drop's — stw) 1.65.0 (e)'s.
-//   R2  (1.70.0 (n): the reading's rest by the season's time shape, the overtime a level end brings at every point) — replaced in 1.70.1 (n).
+//   R2  (1.70.1 (n)'s first build: the reading's rest by the season's time shape, the overtime a level end brings at every point) — replaced in 1.70.1 (n).
 //   R4  "Games like this" on the Total tile (glkHtml): a game far off its pace — the NBA, men's college and the NFL at the half against the
 //       pre-game reading's 1st half, the NHL from 40:00 played by its goals against its shots on goal — says what such games did next, from
 //       figures measured offline (ESPN's and the NHL's public finals). Display only.
-// 1.70.1 (n) — the review of 1.70.0 (n):
+// 1.70.1 (n) — the review of its first build:
 //   A   the rest of regulation walked by the game's state (nhlWalkS): before the 3rd the season's shape, in it each side's rate by its state
 //       — level, up or down 1, 2, 3+ — with both goalies in (NHL_ST, nhlStAt: measured from those states, not the clock's share less the
 //       empty nets), the pull in the walk (down 3 too, late: PULL_3), whole-game totals from the walk's own joint (J) — level games late no
@@ -20,8 +20,8 @@
 //   D   a goalie's goals against — the tracker's card, its support and the combos — one rest (nhlGaDist), an overtime goal at a level end.
 //   E   the drift trigger: a line is en only where the pull moves it (1.29's window), so it compares the card's own price elsewhere.
 //   F   the words of "Wait for the drop" for a line that can't lose, and of "Games like this".
-// Made-up games in Real's shapes (no answer of Real's is kept here). "(guard)" checks pass on 1.70.0 (n)'s head too.
-//   node tests/v170n_unit.js            (RP_FILE=<another copy of the script> runs it against that copy — on 1.70.0 (n)'s head every
+// Made-up games in Real's shapes (no answer of Real's is kept here). "(guard)" checks pass on its first build's head (df91117) too.
+//   node tests/v170n_unit.js            (RP_FILE=<another copy of the script> runs it against that copy — on its first build's head (df91117) every
 //   1.70.1 (n) check fails but the "(guard)"s; a name the copy lacks makes its checks fail, never the file stop)
 'use strict';
 process.env.TZ = 'UTC';
@@ -43,7 +43,7 @@ const REC = (away = 2.9, home = 3.1, pp = null) => ({ sport: 'nhl', at: Date.now
   pred: { projected_points: { away, home }, ...(pp ? { period_points: pp } : {}), winner: { team: home >= away ? 'TOR' : 'BOS', win_probability: 55 }, team_picks: [], player_props: [] } });
 const tp = (market, pick, team, counts = 'score') => ({ market, pick, team, counts, confidence: 60, reason: 'r' });
 const NAMES = ['trackPick', 'trackPick0', 'liveBase', 'nhlWalk', 'nhlWalkS', 'nhlStAt', 'nhlQ', 'cur', 'fracLeftRaw', 'PULL_SECS', 'PULL_RS', 'EN_RATE', 'X_RATE', 'EN_M', 'X_M', 'PULL_AGAIN', 'pullAgain',
-  'NHL_SH_ALL', 'nhlSh', 'NHL_ST', 'NHL_ST_S', 'PULL_3', 'EN_M3', 'X_M3', 'NHL_3_LATE', 'pull3At', 'nhlGaDist', 'NHL_OT_GOAL', 'projLive', 'scalpPlan', 'settings'];
+  'NHL_SH_ALL', 'nhlSh', 'NHL_ST', 'NHL_ST_S', 'PULL_3', 'EN_M3', 'X_M3', 'NHL_3_LATE', 'pull3At', 'nhlGaDist', 'NHL_OT_GOAL', 'NHL_OT_RATE', 'projLive', 'scalpPlan', 'settings'];
 const mk = () => { const S = load(NAMES, { settings: { minConf: 60, totalsHigh: true } }); Object.assign(S.cur, { sport: 'nhl', watch: { sport: 'nhl', id: 70 }, key: 'nhl:70' }); return S; };
 const set = (S, g, per = []) => { Object.assign(S.cur, { game: g, livePeriods: per, liveBox: [], liveTeamBox: [], boxAt: Date.now(), finalBox: null }); return g; };
 const S = mk(), rec = REC();
@@ -83,7 +83,7 @@ T('R1 (guard) nhlWalk gives the final margin of regulation (md): a distribution 
   const gM = at(3, 2, 3, 9, 0, { madeUp: true }), BM = S.liveBase(rec, gM), uM = u(gM), gA = at(3, 2, 3, 9, 0, { madeUp: true, spAt: 1 }), BA = S.liveBase(rec, gA), uA = u(gA), gC = at(3, 2, 3, 9, 0), uC = u(gC);
   T('R1 (guard) a made-up game keeps 1.65.0 (e)\'s walk (no margin of the walk\'s); a stop point\'s checkpoint (spAt) is priced as the card', () => [BM && BM.en && !BM.md && BA && BA.md && uA && uC && uA.p === uC.p && uM && uM.p !== uC.p, [!!(BM && BM.md), !!(BA && BA.md), pc(uM), pc(uA), pc(uC)]]);
   const gS = at(3, 2, 3, 9, 0, { madeUp: true, stw: 1 }), BS = S.liveBase(rec, gS), uS = u(gS);
-  T('C Wait for the drop\'s "after the next goal" game (stw) is priced as the card — the state walk, its margin, its joint (1.70.0 (n): 1.65.0 (e)\'s, 12 points off)', () => [BS && BS.md && Array.isArray(BS.J) && uS && uC && uS.p === uC.p, [pc(uS), pc(uC)]]);
+  T('C Wait for the drop\'s "after the next goal" game (stw) is priced as the card — the state walk, its margin, its joint (1.70.1 (n)\'s first build: 1.65.0 (e)\'s, 12 points off)', () => [BS && BS.md && Array.isArray(BS.J) && uS && uC && uS.p === uC.p, [pc(uS), pc(uC)]]);
 }
 // the guards: a goal never lowers the scoring side's chance; the clock alone never moves an even game's leader the wrong way
 {
@@ -108,11 +108,11 @@ T('A the state\'s own rates (NHL_ST): seven states — level, up and down 1, 2, 
     return [ok && j && j[0] === X.E[0] && Math.abs(j[1] - (X.E[0] + X.E[1]) / 2) < 1e-12 && j[2] === X.E[3] && j[3] === X.T2[0] && j[4] === j[5], j]; });
 { // level with 3:00 left, an average reading (the reviewer's): two seasons' finals — overtime 83.8% / 81.1%, the game's Under (score + 1.5) 96.0 / 91.5
   const avg = REC(3.105, 3.2085), g = at(2, 2, 3, 3, 0), ot = pr(tp('Game to go to Overtime', 'Yes', 'game'), g, undefined, avg), un = pr(tp('Total Goals', 'Under 5.5', 'game'), g, undefined, avg), dr = pr(tp('Regulation Result', 'Draw', 'game'), g, undefined, avg);
-  T('A level 2-2 with 3:00 left: overtime 80–86% (the finals 83.8 / 81.1; 1.70.0 (n) 88.8), the game\'s Under 5.5 88–96% (96.0 / 91.5; 1.70.0 (n) 98.4), the 3-way\'s draw the overtime\'s own', () => [ot && un && dr && ot.p > 0.8 && ot.p < 0.86 && un.p > 0.88 && un.p < 0.96 && Math.abs(dr.p - ot.p) < 1e-9, [pc(ot), pc(un), pc(dr)]]);
+  T('A level 2-2 with 3:00 left: overtime 80–86% (the finals 83.8 / 81.1; 1.70.1 (n)\'s first build 88.8), the game\'s Under 5.5 88–96% (96.0 / 91.5; 1.70.1 (n)\'s first build 98.4), the 3-way\'s draw the overtime\'s own', () => [ot && un && dr && ot.p > 0.8 && ot.p < 0.86 && un.p > 0.88 && un.p < 0.96 && Math.abs(dr.p - ot.p) < 1e-9, [pc(ot), pc(un), pc(dr)]]);
 }
-{ // a goal never raises an Under on the game's total (the reviewer's 1,443 cases on 1.70.0 (n), up to 4.67 points)
+{ // a goal never raises an Under on the game's total (the reviewer's 1,443 cases on 1.70.1 (n)'s first build, up to 4.67 points)
   const r = REC(2.4, 3.6), u = (a, h) => pv(pr(tp('Total Goals', 'Under 3.5', 'game'), at(a, h, 3, 3, 0), undefined, r)), x0 = u(1, 0), x1 = u(1, 1);
-  T('A the reviewer\'s case: 2.4 / 3.6, 1-0 → 1-1 with 3:00 left, Under 3.5 comes down (1.70.0 (n): 95.9 → 98.5)', () => [x0 != null && x1 != null && x1 < x0 - 0.02, [x0, x1]]);
+  T('A the reviewer\'s case: 2.4 / 3.6, 1-0 → 1-1 with 3:00 left, Under 3.5 comes down (1.70.1 (n)\'s first build: 95.9 → 98.5)', () => [x0 != null && x1 != null && x1 < x0 - 0.02, [x0, x1]]);
   let n = 0; const bad = [];
   for (const rr of [REC(2.9, 3.2), REC(2.4, 3.6)]) for (const sx of [1200, 600, 360, 180, 90, 45]) for (let a = 0; a <= 4; a++) for (let h = 0; h <= 4; h++) for (const k of [1, 2, 3]) {
     const t = tp('Total Goals', `Under ${a + h + k + 0.5}`, 'game'), p0 = pv(S.trackPick(t, false, rr, set(S, Gs(a, h, sx)), []));
@@ -120,7 +120,7 @@ T('A the state\'s own rates (NHL_ST): seven states — level, up and down 1, 2, 
   }
   T(`A (monotone) a goal never raises an Under on the game's total by a quarter of a point or more — ${n} pairs, the 3rd's 20:00 to 0:45, scores to 4-4, lines s + 1.5 to s + 3.5, two readings (the down-3 pull's lift: under a tenth)`, () => [!bad.length, bad.slice(0, 6)]);
 }
-{ // the overtime a level end brings, at every point of regulation (1.70.0 (n) R2's, kept)
+{ // the overtime a level end brings, at every point of regulation (1.70.1 (n)'s first build R2's, kept)
   const g = at(1, 1, 2, 10, 0), u = pr(tp('Total Goals', 'Under 2.5', 'game'), g), o = pr(tp('Total Goals', 'Over 4.5', 'game'), g);
   T('A (guard) 1-1 at the 2nd\'s 10:00: Under 2.5 can\'t win — a level end brings overtime\'s goal or the shoot-out\'s — yet isn\'t settled: the ✗ waits for the final, the score itself hasn\'t lost it', () => [u && u.p < 0.005 && !u.done && o && o.p > 0.5 && o.p < 0.95, [pc(u), u && u.done, pc(o)]]);
   const RO = { ...rec, rowOf: '2', rowPts: { away: 1, home: 1 } }, BR = S.liveBase(RO, at(1, 1, 2, 10, 0));
@@ -146,7 +146,18 @@ T('A the state\'s own rates (NHL_ST): seven states — level, up and down 1, 2, 
   const sums = (g, rw) => { set(S, g, rows(rw)); const P = S.projLive(r); if (!P) return null; const ps = pp.map(x => P.part(x)), fin = P.fin; const sum = i => ps.reduce((s0, p) => s0 + (p.state === 'done' ? p.got[i] : p.state === 'live' ? p.have[i] + p.more[i] : NaN), 0); return { parts: [sum(0), sum(1)], fin: [fin.have[0] + fin.more[0], fin.have[1] + fin.more[1]] }; };
   const x = sums(G(2, 1, 3, 8, 0), [[1, 0], [0, 1], [1, 0]]), y = sums(G(1, 1, 3, 5, 0), [[1, 0], [0, 1], [0, 0]]);
   const eq = z => z && Math.abs(z.parts[0] - z.fin[0]) < 1e-9 && Math.abs(z.parts[1] - z.fin[1]) < 1e-9;
-  T('B the 3rd at 8:00, 2-1, and at 5:00, 1-1: the parts add up to the Final — the 3rd being played takes the walk\'s whole rest (1.70.0 (n): 2.589 / 1.361 against 2.714 / 1.499)', () => [eq(x) && eq(y), [x, y]]);
+  T('B the 3rd at 8:00, 2-1, and at 5:00, 1-1: the parts add up to the Final — the 3rd being played takes the walk\'s whole rest (1.70.1 (n)\'s first build: 2.589 / 1.361 against 2.714 / 1.499)', () => [eq(x) && eq(y), [x, y]]);
+  // (N2 of 1.70.1 (n)'s re-review) before the 3rd too: a part still to come is the walk's share of the Final's rest (proj), never the
+  // reading's own number beside a Final the walk moved — 169043d's 3-0 with 10:00 left in the 2nd: 2 + 1 + 0.476 + 0.967 = 4.443 against 4.595
+  const sums2 = (g, rw) => { set(S, g, rows(rw)); const P = S.projLive(r); if (!P) return null; const ps = pp.map(x => P.part(x)), fin = P.fin;
+    const sum = i => ps.reduce((s0, p, j) => s0 + (p.state === 'done' ? p.got[i] : p.state === 'live' ? p.have[i] + p.more[i] : p.proj && Number.isFinite(p.proj[i]) ? p.proj[i] : +pp[j][i ? 'home' : 'away']), 0);
+    return { parts: [sum(0), sum(1)], fin: [fin.have[0] + fin.more[0], fin.have[1] + fin.more[1]], st: ps.map(p => p.state).join('/') }; };
+  const N2 = [['2nd 10:00 3-0', G(3, 0, 2, 10, 0), [[2, 0], [1, 0]]], ['2nd 10:00 1-1', G(1, 1, 2, 10, 0), [[1, 0], [0, 1]]], ['1st 10:00 0-0', G(0, 0, 1, 10, 0), [[0, 0]]], ['1st 10:00 1-0', G(1, 0, 1, 10, 0), [[1, 0]]],
+    ['1st 1:40 2-1', G(2, 1, 1, 1, 40), [[2, 1]]], ['2nd 5:00 0-0', G(0, 0, 2, 5, 0), [[0, 0], [0, 0]]], ['2nd 1:40 2-2', G(2, 2, 2, 1, 40), [[1, 1], [1, 1]]], ['3rd 11:40 2-1', G(2, 1, 3, 11, 40), [[1, 0], [1, 1], [0, 0]]], ['3rd 5:00 1-1', G(1, 1, 3, 5, 0), [[1, 0], [0, 1], [0, 0]]]].map(([k, g, rw]) => [k, sums2(g, rw)]);
+  const gap = z => (z ? Math.max(Math.abs(z.parts[0] - z.fin[0]), Math.abs(z.parts[1] - z.fin[1])) : Infinity), W = N2.reduce((m, [, z]) => Math.max(m, gap(z)), 0);
+  T('B (N2) the 1st, 2nd and 3rd at several scores — 3-0 and 1-1 with 10:00 left in the 2nd among them: the parts played, the part being played and the parts to come add up to the Final (169043d: off by up to 0.15)', () => [W < 1e-6 && N2.every(([, z]) => z), N2.map(([k, z]) => `${k}: ${z ? `${z.parts.map(v => v.toFixed(3)).join('/')} vs ${z.fin.map(v => v.toFixed(3)).join('/')}` : 'none'}`)]);
+  const nx = N2[0][1] && (() => { set(S, G(3, 0, 2, 10, 0), rows([[2, 0], [1, 0]])); const P = S.projLive(r); return P && P.part(pp[2]); })();
+  T('B (N2) … the 3rd still to come at 3-0 with 10:00 left in the 2nd: the walk\'s share — its own number on the part, the reading\'s in its title', () => [nx && nx.state === 'next' && Array.isArray(nx.proj) && nx.proj.every(Number.isFinite) && Math.abs(nx.proj[0] - 2.9 / 3) > 1e-3, nx]);
 }
 
 // ─────────────────────────────── C. Wait for the drop's "after the next goal" ───────────────────────────────
@@ -158,13 +169,28 @@ T('A the state\'s own rates (NHL_ST): seven states — level, up and down 1, 2, 
   const due = Math.round(60 - lo / 60), da = 0, dh = 1; // (the plan's next goal goes to the side the reading favours: TOR)
   let want = null; for (let k = 0; k <= 4 && !want; k++) { const L = 5.5 + k, c = S.trackPick({ ...t, pick: `Under ${L}` }, false, r, Gs(3 + da, 1 + dh, Math.max(1, Math.round(lo))), []); if (c && c.p >= 0.85) want = { L, c: Math.round(c.p * 100) }; }
   set(S, g);
-  T('C 3-1 with 10:00 left, Under 5.5: the plan\'s next goal and the under to take after it are the card\'s own — its due minute and line from the card\'s prices (1.70.0 (n): priced on 1.65.0 (e)\'s maths, Under 6.5 at 90% where the card has it at 77%)', () => [pl && !pl.err && want && pl.min === due && pl.L === want.L && Math.abs(pl.c - want.c) <= 1, [pl && { min: pl.min, L: pl.L, c: pl.c }, { due, ...want }]]);
+  T('C 3-1 with 10:00 left, Under 5.5: the plan\'s next goal and the under to take after it are the card\'s own — its due minute and line from the card\'s prices (1.70.1 (n)\'s first build: priced on 1.65.0 (e)\'s maths, Under 6.5 at 90% where the card has it at 77%)', () => [pl && !pl.err && want && pl.min === due && pl.L === want.L && Math.abs(pl.c - want.c) <= 1, [pl && { min: pl.min, L: pl.L, c: pl.c }, { due, ...want }]]);
 }
 
 // ─────────────────────────────── D. a goalie's goals against: one rest ───────────────────────────────
 {
   T('D nhlGaDist: at a level end with nothing more in regulation, the other side\'s overtime goal — half of NHL_OT_GOAL in the regular season, half in the play-offs', () => { const B = { J: [[0, 0, 1]], a: 2, h: 2, enE: [0, 0] }, D = S.nhlGaDist && S.nhlGaDist(B, 0, false), P = S.nhlGaDist && S.nhlGaDist(B, 0, true), q = S.NHL_OT_GOAL / 2;
     return [D && P && Math.abs(D.get(1) - q) < 1e-12 && Math.abs(D.get(0) - (1 - q)) < 1e-12 && Math.abs(P.get(1) - 0.5) < 1e-12 && S.NHL_OT_GOAL > 0.5 && S.NHL_OT_GOAL < 0.65, D && [...D], P && [...P]]; });
+  // (N3 of 1.70.1 (n)'s re-review) the regular season's overtime measured: 207 of 326 level ends decided in it (2025-26), 80 of 124 (2026-27)
+  T('D (N3) the overtime\'s rate measured: about 64 in 100 level overtimes decided in it (1.29\'s 0.17: 57.3%) — the shoot-out about 36 in 100', () => [S.NHL_OT_RATE > 0.19 && S.NHL_OT_RATE < 0.215 && Math.abs(S.NHL_OT_GOAL - (1 - Math.exp(-S.NHL_OT_RATE * 5))) < 1e-12 && S.NHL_OT_GOAL > 0.625 && S.NHL_OT_GOAL < 0.655, [S.NHL_OT_RATE, S.NHL_OT_GOAL]]);
+  {
+    const so = (g, r = rec) => pr(tp('Game Decided by Shootout', 'Yes', 'game'), g, undefined, r), ov = (g, r = rec) => pr(tp('Game to go to Overtime', 'Yes', 'game'), g, undefined, r), e5 = Math.exp(-0.203 * 5);
+    const cells = [['2-2 at 10:00', at(2, 2, 3, 10, 0)], ['2-2 at 0:30', at(2, 2, 3, 0, 30)], ['1-2 at 3:00', at(1, 2, 3, 3, 0)], ['1-1 in the 2nd', at(1, 1, 2, 12, 0)]].map(([k, g]) => [k, pv(so(g)), pv(ov(g))]);
+    const e3 = at(2, 2, 3, 0, 0, { periodName: 'End 3rd' }), s3 = pv(so(e3)), o2 = at(2, 2, 4, 2, 0, { periodName: 'OT' }), s2 = pv(so(o2));
+    T('D (N3) the shoot-out question: a level end with no goal in the overtime — never more than the overtime, the overtime\'s own chance times the measured 36 in 100 (level at "End 3rd": 36.2%, 1.29: 42.7%; 2:00 left in the overtime: 66.6%)',
+      () => [cells.every(([, a, b]) => Number.isFinite(a) && Number.isFinite(b) && a <= b + 1e-9 && Math.abs(a - b * e5) < 0.004) && Math.abs(s3 - e5) < 0.002 && Math.abs(s2 - Math.exp(-0.203 * 2)) < 0.002, { cells, s3, s2 }]);
+    const wl = { player: 'Joseph Woll', team: 'TOR', market: 'Goals Against', line: '2.5', pick: 'under', projection: 2.9, range_low: 1, range_high: 5, confidence: 70, reason: 'r' };
+    const bxG = [{ player: { displayName: 'Joseph Woll', position: 'G' }, teamId: 2, statValues: [{ label: 'sv/s', value: '28/30' }, { label: 'ga', value: '2' }, { label: 'toi', value: '58:00' }] }];
+    const rW = { ...REC(), pred: { ...REC().pred, player_props: [wl] } }, wa = (g, r = rW) => { S.cur.liveBox = bxG; const x = S.trackPick(wl, true, r, g, bxG); S.cur.liveBox = []; return x; };
+    const w1 = wa(at(2, 2, 3, 0, 1)), wE = wa(at(2, 2, 3, 0, 0, { periodName: 'End 3rd' })), wO = wa(at(2, 2, 4, 2, 0, { periodName: 'OT' })), wP = wa(at(2, 2, 3, 0, 0, { periodName: 'End 3rd', seasonType: 'postseason' }));
+    T('D (N3) Woll on 2 at 2-2: his Under 2.5 a second before the end, at "End 3rd" and in the overtime — half the overtime\'s goal on him, the same either side of the end (68.1%; 1.29\'s Poisson at "End 3rd" said 85.3, 0:01 71.3), 2:00 into it 83.3%, the play-offs\' 50',
+      () => { const q = 1 - S.NHL_OT_GOAL / 2; return [w1 && wE && wO && wP && Math.abs(wE.p - q) < 1e-6 && Math.abs(w1.p - wE.p) < 0.01 && Math.abs(wO.p - (1 - 0.5 * (1 - Math.exp(-S.NHL_OT_RATE * 2)))) < 1e-6 && Math.abs(wP.p - 0.5) < 1e-6, [pc(w1), pc(wE), pc(wO), pc(wP)]]; });
+  }
   T('D nhlGaDist: his empty net only where the other side ends ahead — 2-3 with one more of TOR\'s into it (enE 1): BOS\'s goalie on no more', () => { const B = { J: [[0, 1, 1]], a: 2, h: 3, enE: [0, 1] }, D = S.nhlGaDist && S.nhlGaDist(B, 1, false); return [D && Math.abs((D.get(0) || 0) - 1) < 1e-12, D && [...D]]; });
   const SN = ['sgpBuild', 'sgpSim', 'sgpSimFor', 'sgpVar', 'sgpLeg', 'sgpPrice', 'sgpPrep', 'sgpMdReg', 'supportOf', 'trackPick', 'tagBets', 'genLines', 'genPred', 'cur', 'fracLeftRaw', 'goalCurve', 'liveBase'];
   const X = load(SN, { settings: { minConf: 60, learn: true } }), { FX, moment, build } = require('./_sgp_fx')(X, 60);
@@ -175,13 +201,13 @@ T('A the state\'s own rates (NHL_ST): seven states — level, up and down 1, 2, 
     const st = X.trackPick(t, true, m.rec, m.game, m.box), sup = X.supportOf(t, true, null, m.rec, m.game, m.box, true);
     R = { score: `${m.game.awayTeamScore}-${m.game.homeTeamScore}`, at0: ga && ga.at0, sim: N ? (100 * k) / N : null, tr: st && st.p * 100, sup, mean: N ? s / N - (ga.at0 || 0) : null, ra: +B.ra, J: Array.isArray(B.J) };
   } catch (e) { R = { err: e.message }; }
-  T('D 3-3 with 6:00 left, Woll on 2: his Under 2.5 — the card, its support and the combos one price, within a point, under 70 (the finals: no goal on him, overtime counted, 58.1%; 1.70.0 (n): the card 74.1, the combos 82.7)', () => [R && !R.err && R.J && Math.abs(R.sim - R.tr) <= 1 && Math.abs(R.sup - R.tr) < 1e-6 && R.tr < 70 && R.tr > 50, R]);
+  T('D 3-3 with 6:00 left, Woll on 2: his Under 2.5 — the card, its support and the combos one price, within a point, under 70 (the finals: no goal on him, overtime counted, 58.1%; 1.70.1 (n)\'s first build: the card 74.1, the combos 82.7)', () => [R && !R.err && R.J && Math.abs(R.sim - R.tr) <= 1 && Math.abs(R.sup - R.tr) < 1e-6 && R.tr < 70 && R.tr > 50, R]);
 }
 
 // ─────────────────────────────── E. the drift trigger compares the card's own price ───────────────────────────────
 {
   const r = REC(2.9, 3.2), t = tp('Puck Line', 'TOR -1.5', 'TOR'), x = pr(t, at(1, 2, 2, 5, 0), undefined, r), y = pr(t, at(1, 2, 3, 9, 0), undefined, r), z = pr(tp('Total Goals', 'Over 4.5', 'game'), at(1, 1, 3, 12, 0), undefined, r), w = pr(tp('Puck Line', 'BOS -1.5', 'BOS'), at(3, 0, 3, 9, 0), undefined, r);
-  T('E TOR −1.5 at 1-2 in the 2nd\'s 5:00, level in the 3rd\'s 12:00, three up with 9:00 left: no en — the drift trigger compares the card\'s own price (1.70.0 (n): en all game, 7 points early)', () => [x && !x.en && z && !z.en && w && !w.en, [x && x.en, z && z.en, w && w.en]]);
+  T('E TOR −1.5 at 1-2 in the 2nd\'s 5:00, level in the 3rd\'s 12:00, three up with 9:00 left: no en — the drift trigger compares the card\'s own price (1.70.1 (n)\'s first build: en all game, 7 points early)', () => [x && !x.en && z && !z.en && w && !w.en, [x && x.en, z && z.en, w && w.en]]);
   T('E (guard) … one goal in it with 9:00 left — 1.29\'s window: en, priced again without the pull', () => [y && y.en, y && y.en]);
 }
 
@@ -195,6 +221,24 @@ T('F4 "Wait for the drop" for a line that can\'t lose: the nearest line at the b
   const x1 = tw(1, 1, 2, 13), x2 = tw(1, 1, 3, 4, 2);
   T('F (guard) "Wait for the drop" names no line that can\'t lose: 1-1 in the 2nd, the next Over is certain (a level end brings overtime\'s goal or the shoot-out\'s) — none, said as such (sure)', () => [x1 && x1.none && x1.won && x1.sure && !(x1.c >= 100), x1]);
   T('F (guard) … a line the score has already won is still said won (1-1 with 4:00 left: Over 1.5), never sure', () => [x2 && x2.none && x2.won && !x2.sure && x2.L === 1.5, x2]);
+}
+
+// ─────────────────────────────── N4 of its re-review. the band test between redraws ───────────────────────────────
+{ // (lvlTick: a level line's cut, kept in game seconds by the walk's own inputs — its rest is no rate × the time left, so the old key
+  //  moved at every redraw and every level line was bisected afresh; the bisect walks at whole seconds, so nothing it walked becomes a
+  //  later redraw's price — 169043d: up to 1e-4)
+  const lines = [['Total Goals', 'Under 5.5', 'game'], ['Total Goals', 'Over 4.5', 'game'], ['Moneyline', 'TOR', 'TOR'], ['Puck Line', 'TOR -1.5', 'TOR'], ['Game to go to Overtime', 'Yes', 'game'], ['TOR Team Total', 'Over 2.5', 'TOR'], ['3rd Period Total Goals', 'Under 1.5', 'game']];
+  const r = REC(2.9, 3.2), px = (W, g, cut) => lines.map(([m, p, tm]) => { set(W, g); const x = W.trackPick(tp(m, p, tm), false, r, g, []); const c = cut && x && x.nums && typeof x.nums.lvlCut === 'function' ? x.nums.lvlCut() : null; return { p: x && x.p, c }; });
+  let worst = 0, n = 0; const bad = [];
+  for (const [sx, a] of [[2100, 1], [600, 2], [300, 1], [180, 2]]) for (const k of [3, 17, 41, 77, 130]) {
+    const A = mk(), B = mk(), p0 = px(A, Gs(a, a, sx - k), false); px(B, Gs(a, a, sx), true); const p1 = px(B, Gs(a, a, sx - k), false);
+    p0.forEach((v, i) => { n++; const d = Math.abs(v.p - p1[i].p); if (!(d < 1e-12)) bad.push(`${a}-${a} ${sx - k}s ${lines[i][1]}: ${d.toExponential(2)}`); worst = Math.max(worst, d || 0); });
+  }
+  T(`N4 a price is the same whatever level lines' cuts were asked before it — ${n} prices, 1-1 and 2-2 from the 2nd's 5:00 to 0:50 left, cuts asked 3 s to 2:10 earlier (169043d: up to 1e-4)`, () => [!bad.length && n === 140, bad.slice(0, 4)]);
+  const W = mk(); let kept = 0, same = 0, far = 0;
+  let prev = null;
+  for (let s = 0; s < 20; s++) { const sx = 300 - 2 * s, q = px(W, Gs(2, 2, sx), true), cut = q.map(x => (x.c && x.c.lvc != null ? x.c.lvc * sx : null)); kept += cut.filter(v => v != null).length; if (prev) prev.forEach((v, i) => { if (v != null && cut[i] != null) { same++; if (Math.abs(v - cut[i]) > 1.5) far++; } }); prev = cut; }
+  T('N4 (guard) 2-2 from 5:00 left, a redraw every 2 s: a level line\'s cut — where the band it draws drops — stays put on the clock (within the bisect\'s 1.5 s)', () => [kept > 20 && same > 20 && !far, { kept, same, far }]);
 }
 
 // ─────────────────────────────── R4. "Games like this" on the Total tile ───────────────────────────────
@@ -219,7 +263,7 @@ T('F4 "Wait for the drop" for a line that can\'t lose: the nearest line at the b
   const h1 = L('nba', nba);
   T('R4 the NBA at the half, 22 under the pre-game reading\'s 1st half (its total × the usual share): "Games like this" — it doesn\'t carry, the 2nd half back to the usual pace, the measured band and its n',
     () => [/^Games like this: the 1st half ran 22 under the pre-game reading's pace \(95 against 117\.2, its total × the 1st half's usual share\)\. It doesn't carry — in past games 18\+ under their expected pace at the half \(23\.2 under on average\), the 2nd half went back to the usual pace: 1\.5 under it, against 0\.5 under in all games \(NBA, 2025-26 and this season, 120 games; their pace expected from each side's own scoring before, not a reading\)\.$/.test(h1), h1]);
-  T('F8 the bands are said against a pace expected from each side\'s own scoring — the stand-in they were measured against — never as against a reading like this one (1.70.0 (n): "in games 18+ under at the half")', () => [/in past games 18\+ under their expected pace at the half/.test(h1) && /not a reading\)\.$/.test(h1), h1]);
+  T('F8 the bands are said against a pace expected from each side\'s own scoring — the stand-in they were measured against — never as against a reading like this one (1.70.1 (n)\'s first build: "in games 18+ under at the half")', () => [/in past games 18\+ under their expected pace at the half/.test(h1) && /not a reading\)\.$/.test(h1), h1]);
   let lt = null; try { lt = S4.ladTot(nba); } catch { lt = null; }
   const ht = lt && lt.html || '', iH = ht.indexOf('lhd'), iG = ht.indexOf('lglk'), iB = ht.indexOf('class="lr');
   T('R4 … on the Total tile in play, under its head and above its lines', () => [iH >= 0 && iG > iH && (iB < 0 || iG < iB), [iH, iG, iB]]);
@@ -267,9 +311,9 @@ T('F4 "Wait for the drop" for a line that can\'t lose: the nearest line at the b
   on('nhl', G4('nhl', 0, 1, 3, 8, 0), rows([0, 0], [0, 1], [0, 0]), hk, { tb: TB(24, 27) });
   const k1 = L('nhl', hk); on('nhl', G4('nhl', 0, 1, 3, 4, 0), rows([0, 0], [0, 1], [0, 0]), hk, { tb: TB(26, 30) }); const k2 = L('nhl', hk);
   T('R4 … each checkpoint its own figures: with 10:00 left 1.35 against 1.23 (289 games), with 5:00 left 0.92 against 0.81 (326)', () => [/with 10 minutes left \(the last point measured\), games 2\+ goals short of their shots scored 1\.35 more in regulation, against 1\.23 in all games .*289 games/.test(k1) && /with 5 minutes left \(the last point measured\), games 2\+ goals short of their shots scored 0\.92 more in regulation, against 0\.81 in all games .*326 games/.test(k2), [k1, k2]]);
-  T('F8 the NHL\'s bands said as they went: short of the shots with 5 and 10 minutes left, such games scored MORE than all games — "if anything it turns", never as if the same (1.70.0 (n): "It doesn\'t carry — … 0.92 more …, against 0.81")', () => [/^Games like this: .*It doesn't carry — if anything it turns: with 10 minutes left/.test(k1) && /It doesn't carry — if anything it turns: with 5 minutes left/.test(k2), [k1, k2]]);
+  T('F8 the NHL\'s bands said as they went: short of the shots with 5 and 10 minutes left, such games scored MORE than all games — "if anything it turns", never as if the same (1.70.1 (n)\'s first build: "It doesn\'t carry — … 0.92 more …, against 0.81")', () => [/^Games like this: .*It doesn't carry — if anything it turns: with 10 minutes left/.test(k1) && /It doesn't carry — if anything it turns: with 5 minutes left/.test(k2), [k1, k2]]);
   on('nhl', G4('nhl', 0, 1, 3, 11, 0), rows([0, 0], [0, 1], [0, 0]), hk, { tb: TB(22, 24) }); const k4 = L('nhl', hk);
-  T('F8 the checkpoint quoted is the last one passed, said so: at 11:00 left, "after two periods (the last point measured)" — its goals to come counted from there (1.70.0 (n): "after two periods" with no word of it)', () => [/It doesn't carry — after two periods \(the last point measured\), games 2\+ goals short of their shots scored 2\.17 more in regulation, about the same as the 2\.15 in all games/.test(k4), k4]);
+  T('F8 the checkpoint quoted is the last one passed, said so: at 11:00 left, "after two periods (the last point measured)" — its goals to come counted from there (1.70.1 (n)\'s first build: "after two periods" with no word of it)', () => [/It doesn't carry — after two periods \(the last point measured\), games 2\+ goals short of their shots scored 2\.17 more in regulation, about the same as the 2\.15 in all games/.test(k4), k4]);
   on('nhl', G4('nhl', 5, 4, 2, 0, 0, { periodName: '2nd' }), rows([3, 2], [2, 2], null), hk, { tb: TB(25, 26) });
   const k3 = L('nhl', hk);
   T('R4 … goals past the shots: 9 on 51 (5.4 at 10.5%) — 3.6 past, its own band', () => [/^Games like this: 9 goals on 51 shots on goal — 3\.6 past the league's 10\.5% of them\. It doesn't carry — after two periods, games 2\+ goals past their shots scored 2\.19 more in regulation, about the same as the 2\.15 in all games \(NHL, 2025-26 and this season, 263 games\)\.$/.test(k3), k3]);

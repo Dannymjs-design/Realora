@@ -336,7 +336,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       return { pick: t.pick, at, seq, bad, hid };
     };
     const NH3 = [{ label: '1st', awayTeamScore: 1, homeTeamScore: 0 }, { label: '2nd', awayTeamScore: 1, homeTeamScore: 2 }, { label: '3rd', awayTeamScore: 0, homeTeamScore: 0 }], NB4 = [...perB, { label: '4th', awayTeamScore: 23, homeTeamScore: 23 }];
-    // (1.70.0 (n) R2: at level the pull walk adds its goals into an empty net only after a goal, and the rest no longer counts them as well —
+    // (1.70.1 (n)'s first build R2: at level the pull walk adds its goals into an empty net only after a goal, and the rest no longer counts them as well —
     //  a level end is likelier late, so a level NHL band goes about 80 s sooner than 1.29's: the ML and +1.5 from 4:10, Over 4.5 from 2:30)
     const ticks = [tick('nhl', NH, { away: 3, home: 3 }, T('Moneyline', 'BOS', 60, 'BOS'), 2, 3, '3rd', NH3, 250), tick('nhl', NH, { away: 3, home: 3 }, T('Puck Line', 'TOR +1.5', 70, 'TOR'), 2, 3, '3rd', NH3, 250),
       tick('nhl', NH, { away: 3, home: 3 }, T('Total Goals', 'Over 4.5', 60), 2, 3, '3rd', NH3, 150), tick('nba', NB, { away: 112, home: 114 }, T('Moneyline', 'CLE', 66, 'CLE'), 105, 4, '4th', NB4, 60),
