@@ -14,10 +14,18 @@
 //       (outProps, the picks carried, the panel's own lines — never what goes to Claude); his time on ice ends as "7:22"; a part not begun
 //       settles as the whole game's lines do. D2: a power play's side is Real's own (the game's context — "5 on 4" names no team);
 //       its time judged by the game's clock, however long play stood; the power play shown again once a TV timeout inside it has gone.
+//   Its re-review (each a check that fails on dce4821, the build of its review): his first time on ice is taken only from the box on
+//       screen read after the play was heard (a box from before it — the tab away — made his time at the play look like a shift); a play
+//       he played on after is left out of the choice, so a later ejection of his is read; a play with no id is matched by its player,
+//       period and clock within 3 s (one play heard with and without an id is one; its sibling major or a shot at that second never takes
+//       it back); a part settled in play for a player gone stays settled at the final. D2: a sighting with no side is the power play of
+//       either side whose time fits — only a known, different side is another.
 // Every game below is made up in Real's shapes (the play is Real's own feed's, as its final answer for that game had it).
 //   node tests/v170d_unit.js            (RP_FILE=<another copy of the script> runs it against that copy — on 1.69.0 every check
 //   fails but the "(guard)"s and four "(review)"s that 1.69.0, with neither change, passes as well; on 83ed515 every "(review)" fails,
-//   every "(guard)" and "(review guard)" passes; a name the copy lacks makes its checks fail, never the file stop)
+//   every "(guard)" and "(review guard)" passes; on dce4821 every "(re-review)" fails, every guard of each round passes — a "(re-review
+//   guard)" holds what the rounds before built, so 1.69.0 and 83ed515 fail some; a name the copy lacks makes its checks fail, never the
+//   file stop)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -117,7 +125,7 @@ const tr = (S, t, g, rec = S.cur.data, o) => S.trackPick(t, true, rec, g, S.cur.
   T('D1. (review guard) another play of his without the words (a later minor) leaves the game misconduct as it was', () => { const v = S3.goneFor(JARVIS(), 'nhl', [], g); return [/^ejected — game misconduct at P2 16:11$/.test(String(v || '')), v]; });
   // his box: the first box after the play has 7:22 on ice; at P3 10:00 his box says 12:40 and 2 shots — he played on
   const S4 = mk(); onScreen(S4, g, [JARVIS(), AHO(), COOLEY()]);
-  safe(() => S4.ejHear(GID, { plays: [EJ()] }));
+  safe(() => S4.ejHear(GID, { plays: [EJ()] })); S4.cur.boxAt = Date.now() + 1000; // (the box on screen read after the play was heard — re-review: the first time on ice only from such a box)
   const u0 = safe(() => tr(S4, prop('Shots on Goal', 'under', 2.5, 2.1, 1, 4), g));
   const j2 = row(8482093, 'Seth', 'Jarvis', 12, { pts: 1, goal: 1, ast: 0, pim: 5, sog: 2, toi: '12:40' }), g3 = G(3, 10, 0);
   onScreen(S4, g3, [j2, AHO(), COOLEY()]);
@@ -125,7 +133,7 @@ const tr = (S, t, g, rec = S.cur.data, o) => S.trackPick(t, true, rec, g, S.cur.
   T('D1. (review) his box overrules it: 7:22 on ice after the play, 12:40 and 2 shots at P3 10:00 — "Shots on Goal Under 2.5" open again ("has 2 …"), never "won — ejected … ends with 2"', () => [u0 && u0.done === 'won' && u1 && !u1.done && /has 2/.test(u1.txt) && !/ejected/.test(u1.txt), [u0 && u0.txt, u1 && [u1.done, u1.txt]]]);
   T('D1. (review) …and from then on, a box of an earlier moment after the play too (he played on: kept with the play)', () => { const v = S4.goneFor(JARVIS(), 'nhl', [], g); return [v === null, v]; });
   const S5 = mk(); onScreen(S5, g, [row(8482093, 'Seth', 'Jarvis', 12, { sog: 0, toi: '07:02' })]);
-  safe(() => S5.ejHear(GID, { plays: [EJ()] }));
+  safe(() => S5.ejHear(GID, { plays: [EJ()] })); S5.cur.boxAt = Date.now() + 1000;
   const a5 = S5.goneFor(row(8482093, 'Seth', 'Jarvis', 12, { sog: 0, toi: '07:02' }), 'nhl', [], g), b5 = S5.goneFor(JARVIS(), 'nhl', [], G(2, 15, 0)), c5 = S5.goneFor(JARVIS(), 'nhl', [], G(3, 2, 0));
   T('D1. (review guard) a box read just before the whistle (7:02, then 7:22 on ice — 20 s of the shift he was penalised on): still ejected', () => [/^ejected/.test(String(a5 || '')) && /^ejected/.test(String(b5 || '')) && /^ejected/.test(String(c5 || '')), [a5, b5, c5]]);
 }
@@ -178,6 +186,85 @@ const tr = (S, t, g, rec = S.cur.data, o) => S.trackPick(t, true, rec, g, S.cur.
     T('D1. (review) a final\'s /feed (a past game collect() reads for its play-by-play) is not heard, nor a /feed with no game; a live one still is', () => { const S4 = mk(); onScreen(S4, g, [JARVIS()]); const fin = { ...G(3, 0, 0), id: 2026020100, status: 'final', isClosed: true }; S4.ejSee('/games/2026020100/sport/nhl/feed?version=2&view=all&viewFrame=default', { game: fin, plays: [{ ...EJ(), gameId: 2026020100 }] }); S4.ejSee('/games/2026020101/sport/nhl/feed?version=2&view=all&viewFrame=default', { plays: [{ ...EJ(), gameId: 2026020101 }] }); S4.ejSee(`/games/${GID}/sport/nhl/feed?version=2&view=all&viewFrame=default`, { game: g, plays: [EJ()] }); const ks = [...S4.ejMem.keys()]; return [ks.length === 1 && ks[0] === String(GID), ks]; });
     T('D1. (review) …so six past finals read never push a live game\'s ejection out of the memory', () => { const S5 = mk(); onScreen(S5, g, [JARVIS()]); const BG = 2026020600; S5.ejHear(BG, { plays: [{ ...EJ(), gameId: BG, primaryPlayerId: 777, primaryPlayer: { id: 777, firstName: 'Ann', lastName: 'Other', teamId: 30 }, teamId: 30 }] }); for (let i = 0; i < 6; i++) { const past = 2026020100 + i; S5.ejSee(`/games/${past}/sport/nhl/feed?version=2&view=all&viewFrame=default`, { game: { ...G(3, 0, 0), id: past, status: 'final', isClosed: true }, plays: [{ ...EJ(), gameId: past, primaryPlayerId: 900 + i }] }); } const v = S5.goneFor(row(777, 'Ann', 'Other', 30, { sog: 0, toi: '5:00' }), 'nhl', [], { ...G(2, 10, 0), id: BG, awayTeamId: 30, homeTeamId: 31 }); return [/^ejected/.test(String(v || '')) && S5.ejMem.size === 1, [v, [...S5.ejMem.keys()]]]; });
   })().then(() => d2()).catch(e => { check('the hearing checks ran', false, e && e.message); d2(); });
+}
+
+// ─────────────────────────────── 1.70.0 (d), its re-review (D1 and the part settle) ───────────────────────────────
+{ // (re-review, 1) his first time on ice only from a box read after the play was heard
+  const J = toi => row(8482093, 'Seth', 'Jarvis', 12, { pts: 0, goal: 0, ast: 0, pim: 15, sog: 0, toi });
+  const S = mk(), g = G(2, 14, 0), b0 = [J('5:30'), AHO(), COOLEY()]; onScreen(S, g, b0); S.cur.boxAt = Date.now() - 60e3; // (the box on screen from before the play: the tab was away while he was thrown out)
+  safe(() => S.ejHear(GID, { game: g, plays: [EJ()] })); // (Real's page's feed, heard on return before the panel's own box)
+  const a = S.goneFor(b0[0], 'nhl', [], g), l = safe(() => S.lbOut('Seth Jarvis', 'nhl'));
+  const see = (gg, toi, d) => { const b = [J(toi), AHO(), COOLEY()]; onScreen(S, gg, b); S.cur.boxAt = Date.now() + d; return b; };
+  const g1 = G(2, 13, 40), b1 = see(g1, '7:22', 1000), b = S.goneFor(b1[0], 'nhl', [], g1), st = safe(() => tr(S, prop('Shots on Goal', 'under', 2.5, 2.1, 1, 4), g1));
+  const g2 = G(3, 15, 0), b2 = see(g2, '7:22', 2000), c = S.goneFor(b2[0], 'nhl', [], g2);
+  T('D1. (re-review) a box from before the play (5:30 on ice) and then the next (7:22, his time at the play): still ejected at P2 13:40 and P3 15:00 — never "back" by a shift he never played', () => [[a, l, b, c].every(v => /^ejected — game misconduct at P2 16:11$/.test(String(v || ''))), [a, l, b, c]]);
+  T('D1. (re-review) …his "Shots on Goal Under 2.5" won — "ejected … ends with 0", never open again', () => [!!st && st.done === 'won' && /ejected — game misconduct at P2 16:11 — ends with 0/.test(st.txt), st && [st.done, st.txt]]);
+  const g3 = G(3, 10, 0), b3 = see(g3, '9:10', 3000), d = S.goneFor(b3[0], 'nhl', [], g3);
+  T('D1. (re-review guard) …a box with 9:10 on ice (he played on) takes it back', () => [d === null, d]);
+  const S2 = mk(), b4 = [J('7:02'), AHO(), COOLEY()]; onScreen(S2, g, b4); safe(() => S2.ejHear(GID, { game: g, plays: [EJ()] })); S2.cur.boxAt = Date.now() + 1000;
+  const cp = J('7:02'), e = S2.goneFor(cp, 'nhl', [], g), f = S2.goneFor(J('8:30'), 'nhl', [], G(2, 12, 0));
+  T('D1. (re-review guard) a copy of his row of the box on screen (his id, the same time on ice) is that box: 7:02, then 8:30 on ice — taken back', () => [/^ejected/.test(String(e || '')) && f === null, [e, f]]);
+}
+{ // (re-review, 4) a play he played on after never hides a later ejection of his
+  const J = toi => row(8482093, 'Seth', 'Jarvis', 12, { pts: 0, goal: 0, ast: 0, pim: 17, sog: 0, toi });
+  const S = mk(), e1 = PEN('Roughing + Game-misconduct', 8482093, 'Seth', 'Jarvis', 12, 1, 10, 0), e2 = PEN('Boarding + Game-misconduct', 8482093, 'Seth', 'Jarvis', 12, 3, 10, 0);
+  const see = (gg, toi, d) => { const b = [J(toi), AHO(), COOLEY()]; onScreen(S, gg, b); S.cur.boxAt = Date.now() + d; return S.goneFor(b[0], 'nhl', [], gg); };
+  safe(() => S.ejHear(GID, { game: G(1, 5, 0), plays: [e1] }));
+  const a = see(G(1, 5, 0), '3:00', 1000), b = see(G(1, 1, 0), '4:30', 2000);
+  T('D1. (re-review guard) a game misconduct at P1 10:00 he played on after (3:00, then 4:30 on ice): taken back', () => [/at P1 10:00$/.test(String(a || '')) && b === null, [a, b]]);
+  safe(() => S.ejHear(GID, { game: G(3, 9, 0), plays: [e1, e2] }));
+  const c = see(G(3, 9, 0), '12:00', 3000), d = see(G(3, 5, 0), '12:00', 4000);
+  T('D1. (re-review) …his second, at P3 10:00, is read: "ejected — game misconduct at P3 10:00" at P3 9:00 and P3 5:00 (12:00 on ice)', () => [/^ejected — game misconduct at P3 10:00$/.test(String(c || '')) && /at P3 10:00$/.test(String(d || '')), [c, d]]);
+}
+{ // (re-review, 5) a play with no id: matched by its player, period and clock within a few seconds
+  const g = G(2, 14, 0), noId = (x = {}) => { const p = { ...EJ(), ...x }; delete p.id; return p; };
+  const FIX = { label: 'Boarding', detail: 'Boarding', metricLabel: 'Boarding', additionalInfo: { penaltyMinutes: 5 } };
+  const S = mk(); onScreen(S, g, [JARVIS()]);
+  safe(() => S.ejHear(GID, { game: g, plays: [noId()] })); const a = S.goneFor(JARVIS(), 'nhl', [], g);
+  safe(() => S.ejHear(GID, { game: g, plays: [noId({ ...FIX, timeRemainingSeconds: 10, display: { clock: { period: 'P2', time: '16:10', isClutchTime: false } } })] }));
+  const b = S.goneFor(JARVIS(), 'nhl', [], g);
+  T('D1. (re-review) a play with no id, heard again a second off as "Boarding" (16:10, not 16:11): taken back', () => [/^ejected/.test(String(a || '')) && b === null, [a, b]]);
+  const S2 = mk(); onScreen(S2, g, [JARVIS()]);
+  safe(() => S2.ejHear(GID, { game: g, plays: [EJ()] })); safe(() => S2.ejHear(GID, { game: g, plays: [noId()] }));
+  const n2 = safe(() => S2.ejMem.get(String(GID)).size);
+  safe(() => S2.ejHear(GID, { game: g, plays: [{ ...EJ(), ...FIX }] })); const c = S2.goneFor(JARVIS(), 'nhl', [], g);
+  T('D1. (re-review) one play heard with its id and without (another view of the feed): one ejection kept, and the "Boarding" its id is heard with takes it back', () => [n2 === 1 && c === null, [n2, c]]);
+  const S3 = mk(); onScreen(S3, g, [JARVIS()]);
+  safe(() => S3.ejHear(GID, { game: g, plays: [noId(), noId(FIX)] })); const d = S3.goneFor(JARVIS(), 'nhl', [], g);
+  safe(() => S3.ejHear(GID, { game: g, plays: [{ type: 'Shot', gameId: GID, sport: 'nhl', label: 'Shot on goal', primaryPlayerId: 8482093, teamId: 12, period: 2, timeRemainingMinutes: 16, timeRemainingSeconds: 11 }] }));
+  const e = S3.goneFor(JARVIS(), 'nhl', [], g);
+  T('D1. (re-review) with no ids, the major beside its game misconduct in the same answer, then a shot of his at the same second, never take it back', () => [/^ejected/.test(String(d || '')) && /^ejected/.test(String(e || '')), [d, e]]);
+  const S4 = mk(); onScreen(S4, g, [JARVIS()]);
+  safe(() => S4.ejHear(GID, { game: g, plays: [noId()] })); safe(() => S4.ejHear(GID, { game: g, plays: [noId({ ...FIX, timeRemainingSeconds: 1, display: { clock: { period: 'P2', time: '16:01', isClutchTime: false } } })] }));
+  const f = S4.goneFor(JARVIS(), 'nhl', [], g);
+  const S5 = mk(); onScreen(S5, g, [JARVIS()]);
+  safe(() => S5.ejHear(GID, { game: g, plays: [{ ...EJ(), id: 9001, ...FIX }, { ...EJ(), id: 9002, label: 'Game-misconduct', detail: 'Game-misconduct', metricLabel: 'Game-misconduct', additionalInfo: { penaltyMinutes: 10 } }] }));
+  safe(() => S5.ejHear(GID, { game: g, plays: [{ ...EJ(), id: 9001, ...FIX }] })); const h = S5.goneFor(JARVIS(), 'nhl', [], g);
+  T('D1. (re-review guard) another penalty of his 10 s off (16:01) leaves it; two plays with ids (the major, its game misconduct) are two, the major heard again leaves the other', () => [/^ejected/.test(String(f || '')) && /^ejected/.test(String(h || '')), [f, h]]);
+}
+{ // (re-review, 3) a part settled in play for a player gone stays settled at the final
+  const NB = load(['trackPick', 'trackPick0', 'cur', 'settings', 'pboxKey'], { settings: { minConf: 60 } });
+  const nm = { a: ['DEN', 'Denver Nuggets', 'Denver', 'Nuggets'], h: ['POR', 'Portland Trail Blazers', 'Portland', 'Trail Blazers'] };
+  const BG = o => ({ id: 24244, sport: 'nba', season: 2027, status: 'inprogress', isClosed: false, period: 3, periodName: '3', timeRemainingMinutes: 4, timeRemainingSeconds: 0, awayTeamScore: 80, homeTeamScore: 70, awayTeamId: 20, homeTeamId: 19, awayTeam: { key: 'DEN', name: 'Nuggets' }, homeTeam: { key: 'POR', name: 'Trail Blazers' }, ...o });
+  const brow = (id, first, last, tid, o) => ({ playerId: id, teamId: tid, player: { id, firstName: first, lastName: last }, statValues: sv(o) });
+  const g = BG({}), rec = { sport: 'nba', label: 'DEN @ POR', kind: 'half', live: { away: 55, home: 50 }, at: Date.now() - 15 * 60e3, frac: 0.5, fracRaw: 0.5, names: nm, pred: { projected_points: { away: 115, home: 105 }, team_picks: [], player_props: [] } };
+  const box = [brow(9, 'Donovan', 'Clingan', 19, { min: 25, pts: 12, reb: 8, ast: 3, pf: 6 })];
+  safe(() => { Object.assign(NB.cur, { game: g, sport: 'nba', key: 'nba:24244', livePeriods: null, liveBox: box, liveTeamBox: [], liveInjuries: [], liveStats: null }); NB.cur.partPq = { k: NB.pboxKey('nba', 24244), rows: { 2: [brow(9, 'Donovan', 'Clingan', 19, { pts: 6 })] } }; });
+  const tp = (pick, gg, o) => { try { const x = NB.trackPick({ player: 'Donovan Clingan', market: '4th Quarter Points', line: '2.5', pick, projection: 3, range_low: 1, range_high: 6, confidence: 70, reason: '' }, true, rec, gg, box, o); return x && { p: x.p, done: x.done || null, txt: x.txt }; } catch (e) { return { err: e.message }; } };
+  const o0 = tp('over', g), u0 = tp('under', g), q = tp('under', g, { noNote: true });
+  const gF = BG({ status: 'closed', isClosed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 110, homeTeamScore: 100 });
+  safe(() => { NB.cur.game = gF; });
+  const oF = tp('over', gF), uF = tp('under', gF);
+  T('D1. (re-review guard) fouled out in the 3rd: "4th Quarter Points" Over 2.5 lost, Under won in play — "fouled out — ends with 0"', () => [o0 && o0.done === 'lost' && u0 && u0.done === 'won' && /fouled out — ends with 0/.test(u0.txt), [o0, u0, q]]);
+  T('D1. (re-review) …and at the final with no box at the 3rd\'s end, as in play — Over lost, Under won, never open (null)', () => [!!oF && oF.done === 'lost' && !!uF && uF.done === 'won' && /fouled out — ends with 0/.test(uF.txt), [oF, uF]]);
+  const S = mk(), gn = G(2, 14, 0), b = [JARVIS(), AHO(), COOLEY()]; onScreen(S, gn, b); safe(() => S.ejHear(GID, { game: gn, plays: [EJ()] })); S.cur.boxAt = Date.now() + 1000;
+  const P3 = prop('3rd Period Shots on Goal', 'over', 0.5, 0.7, 0, 2), a = safe(() => tr(S, P3, gn)), qn = safe(() => tr(S, P3, gn, S.cur.data, { noNote: true }));
+  const gE = G(3, 0, 0, { status: 'closed', isClosed: true, periodName: 'Final', homeTeamScore: 1 }); S.cur.game = gE; const fE = safe(() => tr(S, P3, gE));
+  T('D1. (re-review) ejected at P2 16:11: "3rd Period Shots on Goal Over 0.5" lost in play, and at the final as in play ("ejected … ends with 0") — a reading\'s own moment priced between (noNote) clears nothing', () => [!!a && a.done === 'lost' && !!qn && !qn.done && !!fE && fE.done === 'lost' && /ejected — game misconduct at P2 16:11 — ends with 0/.test(fE.txt), [a && a.txt, qn && qn.txt, fE && [fE.done, fE.txt]]]);
+  const S2 = mk(), J = toi => row(8482093, 'Seth', 'Jarvis', 12, { pts: 0, goal: 0, ast: 0, pim: 15, sog: 0, toi }), b2 = [J('7:22'), AHO(), COOLEY()]; onScreen(S2, gn, b2); safe(() => S2.ejHear(GID, { game: gn, plays: [EJ()] })); S2.cur.boxAt = Date.now() + 1000;
+  const a2 = safe(() => tr(S2, P3, gn)); const g9 = G(2, 9, 0), b9 = [J('9:00'), AHO(), COOLEY()]; onScreen(S2, g9, b9); S2.cur.boxAt = Date.now() + 2000; const m2 = safe(() => tr(S2, P3, g9));
+  S2.cur.game = gE; const f2 = safe(() => tr(S2, P3, gE));
+  T('D1. (re-review guard) an ejection his box takes back (9:00 on ice) leaves the part as before at the final: never "ejected … ends with 0"', () => [!!a2 && a2.done === 'lost' && !!m2 && !m2.done && !(f2 && /ejected/.test(String(f2.txt || ''))), [a2 && a2.txt, m2 && m2.txt, f2 && f2.txt]]);
 }
 
 // ─────────────────────────────── D2. one power play, one sign ───────────────────────────────
@@ -245,6 +332,28 @@ function d2() {
     const S2 = load(NM2, { settings: { minConf: 60 } }); onScreen(S2, G(2, 13, 0), []);
     run(S2, [[a, L(13, 0, '')], [a + 5e3, L(12, 55, '5 on 4, 2:00 remaining')], [a + 40e3, L(12, 20, '5 on 4, 1:25 remaining')], [a + 60e3, L(12, 20, '5 on 4, 1:25 remaining, TV timeout')], [a + 170e3, L(12, 20, '5 on 4, 1:25 remaining')]]);
     T('D2. (review guard) …while the clock still stands at the TV timeout\'s 12:20, the TV timeout stays the sign shown', () => { const s2 = S2.stopShow(); return [!!s2 && s2.kind === 'media', s2 && s2.kind]; });
+  }
+  { // (re-review, 2) Real's side comes and goes: a sighting with no side is the power play of either side whose time fits
+    const C = (min, sec, display, ctx) => ({ ...G(2, min, sec), ...note(display, ctx) });
+    const run2 = (S, steps) => { const was = { store: null, read: null }, out = []; for (const [at, g, ch] of steps) { S.cur.game = { ...g }; out.push(S.stopSee(was[ch], g, at, ch)); was[ch] = g; } return out; };
+    const a = Date.now() - 300e3;
+    const S = load(NM2, { settings: { minConf: 60 } }); onScreen(S, G(2, 13, 0), []);
+    const r = run2(S, [[a, C(12, 20, '', null), 'store'], [a + 5e3, C(12, 0, '5 on 4, 2:00 remaining', 'UTA PP'), 'store'], [a + 35e3, C(11, 30, '5 on 4, 1:30 remaining', null), 'store'],
+      [a + 65e3, C(11, 0, '5 on 4, 1:00 remaining', null), 'store'], [a + 95e3, C(10, 30, '5 on 4, 0:30 remaining', 'UTA PP'), 'store']]);
+    const sh = S.stopShow(a + 95e3), t = rep(S);
+    T('D2. (re-review) UTA\'s context on its first sighting only (none at 11:30 and 11:00, back at 10:30): one power play — "pp 1", the sign shown still UTA\'s', () => [/\bpp 1\b/.test(t) && /1 seen/.test(t) && !!sh && sh.kind === 'pp' && sh.side === 'h', [r, t, sh && [sh.kind, sh.side]]]);
+    const S2 = load(NM2, { settings: { minConf: 60 } }); onScreen(S2, G(2, 13, 0), []);
+    const r2 = run2(S2, [[a, C(12, 20, '', null), 'store'], [a + 1e3, C(12, 19, '', null), 'read'], [a + 5e3, C(12, 0, '5 on 4, 2:00 remaining', 'UTA PP'), 'store'], [a + 15e3, C(11, 50, '5 on 4, 1:50 remaining', null), 'read'],
+      [a + 35e3, C(11, 30, '5 on 4, 1:30 remaining', 'UTA PP'), 'store'], [a + 55e3, C(11, 10, '5 on 4, 1:10 remaining', null), 'read']]);
+    T('D2. (re-review) Real\'s store with the context, its read without: one power play — "pp 1", never "11:50 Power play" on the LIVE line', () => { const t2 = rep(S2), h2 = stl(S2); return [/\bpp 1\b/.test(t2) && /1 seen/.test(t2) && !/Power play/.test(h2), [r2, t2, h2]]; });
+    const S3 = load(NM2, { settings: { minConf: 60 } }); onScreen(S3, G(2, 13, 0), []);
+    const r3 = run2(S3, [[a, C(12, 20, '', null), 'store'], [a + 5e3, C(12, 0, '5 on 4, 2:00 remaining', null), 'store'], [a + 35e3, C(11, 30, '5 on 4, 1:30 remaining', 'UTA PP'), 'store'],
+      [a + 45e3, C(11, 20, '4 on 4, 1:20 remaining', null), 'store'], [a + 135e3, C(10, 0, '5 on 4, 0:40 remaining', 'CAR PP'), 'store'], [a + 155e3, C(9, 40, '5 on 4, 0:20 remaining', null), 'store']]);
+    const sh3 = S3.stopShow(a + 155e3), t3 = rep(S3);
+    T('D2. (re-review) no side at first, then UTA\'s: one power play, its side learnt — CAR\'s (a known, different side) is the second: "pp 2", the sign shown CAR\'s', () => [/\bpp 2\b/.test(t3) && /2 seen/.test(t3) && !!sh3 && sh3.kind === 'pp' && sh3.side === 'a', [r3, t3, sh3 && sh3.side, stl(S3)]]); // (stopSee's true is also a redraw asked for — nhlSee's: the 🔧 count says what is a sign)
+    const S4 = load(NM2, { settings: { minConf: 60 } }); onScreen(S4, G(2, 13, 0), []);
+    const r4 = run2(S4, [[a, C(12, 20, '', null), 'store'], [a + 5e3, C(12, 0, '5 on 4, 0:30 remaining', 'UTA PP'), 'store'], [a + 40e3, C(11, 25, '', null), 'store'], [a + 60e3, C(11, 5, '5 on 4, 2:00 remaining', null), 'store']]);
+    T('D2. (re-review guard) a power play with no side whose time is back up (a new penalty) is a new sign: "pp 2"', () => [/\bpp 2\b/.test(rep(S4)) && /2 seen/.test(rep(S4)), [r4, rep(S4)]]);
   }
   T('D2. (source) the countdown\'s memory is this tab\'s alone (stopLast), its words never in the 🔧 line', () => { const b = body('  function stopSee('); return [/stopCdOf\(txt, sign\.kind\)/.test(b) && /stopLast\.cd/.test(b) && !/\bgs\(|gsOk\(|GM_setValue|\bnote\(/.test(b), b.length]; });
   done();
