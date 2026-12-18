@@ -311,7 +311,7 @@ const milNine = () => MB.map((p, k) => (k < 5 ? bat(p, A, k + 1, k === 0 ? 1 : 2
   check('10c: (guard) a reliever listed with no pitch yet: still in; S1 pitching after an opener (not the game\'s starter): never called out', !!listed && listed.p > 0.5 && !listed.done && !!opener && opener.p > 0.5 && !opener.done, [listed && listed.p, opener && opener.p]);
   const two = { ...pit(S1, A, 15, 80, { k: 6 }) }, g = live(6, 'Top 6th', 2, 1), bx = [two, pit(R[0], A, 1, 9, { sp: false })];
   check('10d: (guard) a batting market on a pitcher\'s row is never "out of the game"; a reliever\'s own row never; another sport never', call(X, 'bbGone', two, bx, 'mlb', 'Hits') === null && call(X, 'bbGone', bx[1], bx, 'mlb', 'Strikeouts') === null && call(X, 'bbGone', two, bx, 'nba', 'Strikeouts') === null && call(X, 'bbGone', two, bx, 'mlb', 'Strikeouts') === 'out of the game', [call(X, 'bbGone', two, bx, 'mlb', 'Hits'), call(X, 'bbGone', two, bx, 'mlb', 'Strikeouts')]);
-  check('10e: the Projections tab\'s live cells the same (projLive: gone)', /gone: final \? null : goneFor\(bx, sport, cur\.liveTeamBox\) \|\| bbGone\(bx, box, sport\)/.test(SRC));
+  check('10e: the Projections tab\'s live cells the same (projLive: gone)', /gone: final \? null : goneFor\(bx, sport, cur\.liveTeamBox(?:, g)?\) \|\| bbGone\(bx, box, sport\)/.test(SRC)); // (1.70.0 (d): goneFor's fourth argument, the game — an NHL ejection)
   onScreen(X, g, rec, [pit(S1, A, 15, 80, { k: 6 }), pit(R[0], A, 1, 9, { sp: false }), ...milNine()]);
   const h = tryV(() => X.trackPick(hits, true, rec, X.cur.game, X.cur.liveBox));
   check('10f: (guard) a batter\'s line is as before', !!h && !/out of the game/.test(h.txt || ''), h && h.txt);

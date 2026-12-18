@@ -777,6 +777,39 @@
     const here = () => { try { return String(cur.watch?.id ?? cur.gameId ?? ''); } catch { return ''; } }; // (a pinned game is cur.watch's — second review)
     while (feedCards.size > FEED_CARD_GAMES) { const old = [...feedCards.keys()].find(x => x !== here()); if (old == null) break; feedCards.delete(old); }
   }
+  /* 1.70.0 (d) D1 — an NHL player thrown out of the game (CAR @ UTA replayed: Jarvis's "Boarding + Game-misconduct" at P2 16:11 — his
+   * "Shots on Goal Under 2.5" stayed "has 0 (7:22 on ice) … on track for 0.9", a combo's leg "needs 3 more", until the final). A game
+   * misconduct, a match penalty or a gross misconduct sends him off for the rest of the game; a plain major, a minor or a 10-minute
+   * misconduct does not. Read from the plays the panel already holds — the plays and feeds its own reads bring (realGetRaw's wrapper:
+   * ejSee) and the feeds Real's page reads itself (heard, never asked for: Response.json) — with no request of its own. Kept in this tab
+   * only: the player's id, team and names, the kind and Real's clock at the play; nothing stored, nothing to Claude, the review, the
+   * learners, Edge or the problem log. goneFor reads it (ejOf) for a game in play, when its caller hands it the game — never at a reading's
+   * own moment (nhlMute, trackPick's noNote), never at a final. → ejMem: game id → Map(player key → { pid, tm, fn, ln, k, per, left, clk }) */
+  const EJ_RE = /\bgame[\s-]*misconduct\b|\bmatch[\s-]*penalty\b|\bgross[\s-]*misconduct\b/i, EJ_GAMES = 6, ejMem = new Map();
+  function ejHear(id, j, sport = 'nhl') {
+    const plays = Array.isArray(j) ? j : Array.isArray(j?.plays) ? j.plays : null; if (id == null || !plays || sport !== 'nhl') return;
+    const k = String(id); let e = ejMem.get(k) || null;
+    for (const p of plays) {
+      if (!p || (p.gameId != null && String(p.gameId) !== k) || (p.sport && p.sport !== 'nhl')) continue;
+      if (p.type != null && !/penalt/i.test(String(p.type))) continue;
+      const w = [p.label, p.detail, p.metricLabel, p.description].filter(x => typeof x === 'string').join(' · '), m = EJ_RE.exec(w); if (!m) continue;
+      const pl = p.primaryPlayer || null, pid = p.primaryPlayerId ?? pl?.id ?? null, fn = String(pl?.firstName || '').trim(), ln = String(pl?.lastName || '').trim();
+      if (pid == null && !(fn && ln)) continue; // (no one named: nobody is called out)
+      const per = +p.period, mm = +p.timeRemainingMinutes, ss = +p.timeRemainingSeconds, left = Number.isFinite(mm) ? mm * 60 + (Number.isFinite(ss) ? ss : 0) : null;
+      if (!(per >= 1)) continue;
+      const key = pid != null ? `i${pid}` : `n${fn.toLowerCase()}|${ln.toLowerCase()}`;
+      if (!e) { e = new Map(); ejMem.set(k, e); }
+      const was = e.get(key); if (was && (was.per < per || (was.per === per && (was.left ?? -1) >= (left ?? -1)))) continue; // (his first such play is the one)
+      const dc = p.display?.clock, clk = dc && typeof dc.period === 'string' && typeof dc.time === 'string' && /^[A-Z0-9]{1,4}$/.test(dc.period) && /^\d{1,2}:\d{2}$/.test(dc.time) ? `${dc.period} ${dc.time}` : left != null ? `${per > 3 ? (per === 4 ? 'OT' : `${per - 3}OT`) : `P${per}`} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '';
+      e.set(key, { pid: pid != null ? String(pid) : null, tm: p.teamId ?? pl?.teamId ?? null, fn, ln, k: m[0].toLowerCase().replace(/[\s-]+/g, ' '), per, left, clk });
+    }
+    if (!e) return;
+    ejMem.delete(k); ejMem.set(k, e);
+    const here = () => { try { return String(cur.watch?.id ?? cur.gameId ?? ''); } catch { return ''; } };
+    while (ejMem.size > EJ_GAMES) { const old = [...ejMem.keys()].find(x => x !== here()); if (old == null) break; ejMem.delete(old); }
+  }
+  /** A read of the panel's own (realGetRaw): an NHL game's plays or feed heard for ejections — the answer untouched. */
+  function ejSee(path, body) { const m = /^\/games\/(\d+)\/sport\/nhl\/(?:plays|feed)\b/.exec(String(path || '')); if (m && body) ejHear(m[1], body); }
   // (firstVisibleAt: when the tab was first in front — the page's own start when it was in front from the start, so the 20 s are the page's)
   let lateSeen = 0, lateAct = '', lateTimer = 0, typedAt = 0, firstVisibleAt = (typeof document !== 'undefined' && document.hidden) ? 0 : ((typeof performance !== 'undefined' && +performance.timeOrigin) || Date.now());
   const heardCount = () => pageNet.web + pageNet.mobile; // requests to Real's data heard (pictures and other hosts aside)
@@ -818,8 +851,9 @@
       const f0 = RP && RP[fn];
       if (typeof f0 !== 'function') continue;
       RP[fn] = function () {
-        let fid = null; try { if (!ownResp.has(this)) { const u = String(this.url || ''); heardAnswer(u, this.status); const m = fn === 'json' && u.startsWith(API) ? /\/games\/(\d+)\/sport\/soccer\/feed\b|\/livefeed\/all\/feed\b/.exec(u) : null; if (m) fid = m[1] || '*'; } } catch { /* only listening */ }
+        let fid = null, ejId = null; try { if (!ownResp.has(this)) { const u = String(this.url || ''); heardAnswer(u, this.status); const m = fn === 'json' && u.startsWith(API) ? /\/games\/(\d+)\/sport\/soccer\/feed\b|\/livefeed\/all\/feed\b/.exec(u) : null; if (m) fid = m[1] || '*'; const q = fn === 'json' && u.startsWith(API) ? /\/games\/(\d+)\/sport\/nhl\/(?:feed|plays)\b|\/livefeed\/all\/feed\b/.exec(u) : null; if (q) ejId = q[1] || '*'; } } catch { /* only listening */ }
         const out = f0.apply(this, arguments);
+        if (ejId) { try { out.then(j => { try { if (ejId !== '*') ejHear(ejId, j); else for (const gid of new Set((j?.plays || []).filter(x => x?.sport === 'nhl' && /penalt/i.test(String(x?.type || ''))).map(x => x.gameId))) ejHear(gid, (j.plays || []).filter(x => x?.gameId === gid)); } catch { /* only listening */ } }, () => {}); } catch { /* only listening */ } } // (1.70.0 (d) D1: an NHL ejection from the feeds Real's page reads itself — ejHear)
         if (fid) { try { out.then(j => { try { if (fid !== '*') cardsHeard(fid, j); else for (const gid of new Set((j?.plays || []).filter(x => x?.type === 'Card' && x.sport === 'soccer').map(x => x.gameId))) cardsHeard(gid, (j.plays || []).filter(x => x?.gameId === gid)); if (fid === '*') for (const gid of new Set((j?.plays || []).filter(x => /^(Goal|Substitution|VAR)$/.test(String(x?.type || '')) && x.sport === 'soccer').map(x => x.gameId))) saPlaysSee(gid, (j.plays || []).filter(x => x?.gameId === gid)); /* (1.63.11: soccer's added time — the card entries stay the card games') */ } catch { /* only listening */ } }, () => {}); } catch { /* only listening */ } } // (1.63.5: soccer's card plays from the feeds Real's page reads itself)
         return out;
       };
@@ -1066,7 +1100,7 @@
    *  rejects with 'cancelled'. Readings pass it; the live check, the review and the rest pass none. */
   /** Every read of Real's the panel makes (1.64.2: its answer kept for a replay while ⚙ "Keep Real's answers" is on — raSee; `noKeep`:
    *  a read that is never kept, Real's line in play for "Wait for the drop"). */
-  async function realGetRaw(path, o = {}) { const b = await realGetRaw0(path, o); if (!o || o.noKeep !== true) raSee(path, b); return b; }
+  async function realGetRaw(path, o = {}) { const b = await realGetRaw0(path, o); if (!o || o.noKeep !== true) raSee(path, b); try { ejSee(path, b); } catch { /* only listening (1.70.0 (d) D1) */ } return b; }
   async function realGetRaw0(path, { retry = true, tries = 0, signal = null, gap = 120 } = {}) { // (1.28: `gap` — the spacing before this read; a deep pre-game reading's are DEEP.gap)
     if (signal && signal.aborted) throw cancelErr();
     { const w = gateWait(signal); if (w) await w; } // (1.30: a paused reading's next read waits for Resume)
@@ -12530,12 +12564,12 @@ Answer with the JSON object described by the response format.`;
    *  why; Claude's number kept as against_own / alt_against_own). A settled line is left to dropSettled. */
   /** (1.60.2) Why a player is out of the game at this moment — goneFor (fouled out, subbed off, sent off) or an injury Real lists that isn't
    *  questionable, doubtful, probable or a return — or null while he plays. outProps' rule, shared with carryEarlier. */
-  function playerOut(name, sport, stats) {
+  function playerOut(name, sport, stats, game = null) { // (1.70.0 (d) D1: `game` — the game on screen, for an NHL ejection; the Live board's lbOut alone passes it)
     const box = stats?.playerBoxScores, tb = stats?.gameBoxScore?.teamBoxScores, inj = stats?.stats?.injuries;
     const bx = findBox(box, name);
     if (ruledOut(bx)) return 'ruled out — not playing';
     if (squadOf(name, sport, tb, box) === 'out') return 'not in the matchday squad';
-    const gone = bx ? goneFor(bx, sport, tb) : null, h = gone ? null : findBox(inj, name);
+    const gone = bx ? goneFor(bx, sport, tb, game) : null, h = gone ? null : findBox(inj, name);
     const hurt = h && !/returned|back/i.test(h.status || '') && !/question|doubt|probable/i.test(h.status || '') ? (h.boxScoreLabel || h.status || 'out') : null;
     return gone || hurt ? clip(String(gone || hurt), 60) : null;
   }
@@ -19176,8 +19210,37 @@ Answer with the JSON object described by the response format.`;
   /** (1.63.1, Nuggets @ Warriors watched live: Draymond Green, "Out" on Real with didNotPlay and an empty line, kept live props priced "has 0,
    *  needs 2 more") — a player Real marks out and not playing tonight: his props are void, as a book voids them. */
   const ruledOut = bx => !!bx && (bx.didNotPlay === true || bx.played === false) && !(bx.statValues || []).length && /^(?:out|inactive|suspended)\b|ruled out|\bo-?fs\b/i.test(String(bx.player?.injuryStatus || bx.injuryStatus || '').trim());
-  function goneFor(bx, sport, teamBox) {
+  /** 1.70.0 (d) D1 — an NHL player ejected (ejHear's plays: a game misconduct, a match penalty, a gross misconduct) by this game's moment:
+   *  "ejected — game misconduct at P2 16:11", else null. By Real's ids where the play has them (the play's player against the box row's);
+   *  with no id, by his full name — a full first name (never an initial: sameFirst's care), the same team where both say one, never a row
+   *  of two players who share a name (twinOf). Only a game in play, at the moment its caller prices: never at a reading's own moment (nhlMute —
+   *  run()'s lend —, a trackPick with noNote: the lines priced for Claude, the support, where each pick stood), never at a final (what the
+   *  review and the settle read is as before), never before the play (an older box's moment). What ejMem holds missing (the tracker's
+   *  tests lift this block alone): null. */
+  function ejOf(bx, game) {
+    try {
+      if (!bx || !game || nhlMute > 0) return null;
+      const e = ejMem.get(String(game.id)); if (!e || !e.size || !isLive(game) || playedOut(game)) return null;
+      const pid = bx.playerId ?? bx.player?.id, tm = bx.teamId ?? bx.player?.teamId;
+      let x = pid != null ? e.get(`i${pid}`) || null : null;
+      if (!x && !twinOf(bx)) {
+        const k = twinKey(bxFirst(bx), bxLast(bx)), f0 = String(bxFirst(bx) || '').trim();
+        if (f0.length >= 2 && !/\./.test(f0) && k.includes(' ')) for (const y of e.values()) {
+          if (y.pid != null && pid != null) continue; // (two ids that differ are two players)
+          if (y.fn.length < 2 || /\./.test(y.fn) || twinKey(y.fn, y.ln) !== k) continue;
+          if (y.tm != null && tm != null && String(y.tm) !== String(tm)) continue;
+          x = y; break;
+        }
+      }
+      if (!x) return null;
+      const per = +game.period, mm = +game.timeRemainingMinutes, ss = +game.timeRemainingSeconds, left = Number.isFinite(mm) ? mm * 60 + (Number.isFinite(ss) ? ss : 0) : null;
+      if (Number.isFinite(per) && per >= 1 && (per < x.per || (per === x.per && left != null && x.left != null && left > x.left + 2))) return null; // (a moment before the play)
+      return `ejected — ${x.k}${x.clk ? ` at ${x.clk}` : ''}`;
+    } catch { return null; }
+  }
+  function goneFor(bx, sport, teamBox, game = null) {
     if (!bx) return null;
+    if (sport === 'nhl' && game) { const ej = ejOf(bx, game); if (ej) return ej; } // (1.70.0 (d) D1: ejected — a game misconduct, a match penalty)
     const m = statMap(bx.statValues || []), pid = bx.playerId || bx.player?.id, num = v => { const x = parseStat(v); return x ? x[0] : 0; };
     if (sport === 'soccer') {
       if (num(m.red) >= 1) return 'sent off';
@@ -21286,7 +21349,7 @@ Answer with the JSON object described by the response format.`;
         if (!Number.isFinite(projW)) return null;
         const span = Math.max(1e-6, pw.s1 - pw.s0), wl = before ? 1 : Math.max(0, (pw.s1 - e) / span);
         const hurtW = findBox(cur.liveInjuries, t.player), hf = !hurtW ? 1 : /returned|back/i.test(hurtW.status || '') ? 1 : /question|doubt|probable/i.test(hurtW.status || '') ? 0.5 : 0;
-        const goneW = goneFor(bx, sport, cur.liveTeamBox) || bbGone(bx, box, sport, t.market); // (1.67.0 (h): a baseball starter replaced — his first five's strikeouts are what he has)
+        const goneW = goneFor(bx, sport, cur.liveTeamBox, o.noNote ? null : game) || bbGone(bx, box, sport, t.market); // (1.67.0 (h): a baseball starter replaced — his first five's strikeouts are what he has)
         const bwW = goneW ? 1 : blowRest(rec, game, box, bx, sport); // (1.64.5: a part of the 2nd half in a blowout — the starters sit)
         const flW = goneW ? null : floorRest(rec, game, box, bx, sport, bwW); // (1.65.0 b: on the floor or on the bench now — a starter sitting in a rout is likely done)
         let restW = goneW ? 0 : Math.max(0, projW) * wl * hf * benchF * (flW ? flW.f : bwW);
@@ -21316,7 +21379,7 @@ Answer with the JSON object described by the response format.`;
         if (!hv) return null;
         const need = DD_NEED(t.market), pl = (rec?.pred?.player_projections || []).find(x => x?.player && samePl(x.player, t.player));
         const pj = {}; for (const x of Array.isArray(pl?.stats) ? pl.stats : Object.entries(pl?.stats || {}).map(([stat, value]) => ({ stat, value }))) { const l = String(x?.stat ?? '').trim().toLowerCase(); if (DD_STATS.includes(l) && Number.isFinite(parseFloat(x.value))) pj[l] = parseFloat(x.value); }
-        const gone = goneFor(bx, sport, cur.liveTeamBox), hurt = findBox(cur.liveInjuries, t.player), hf = gone ? 0 : !hurt ? 1 : /returned|back/i.test(hurt.status || '') ? 1 : /question|doubt|probable/i.test(hurt.status || '') ? 0.5 : 0;
+        const gone = goneFor(bx, sport, cur.liveTeamBox, o.noNote ? null : game), hurt = findBox(cur.liveInjuries, t.player), hf = gone ? 0 : !hurt ? 1 : /returned|back/i.test(hurt.status || '') ? 1 : /question|doubt|probable/i.test(hurt.status || '') ? 0.5 : 0;
         let pYes;
         if (['pts', 'reb', 'ast'].every(l => l in pj)) {
           const pr = DD_STATS.map((l, i) => { const hv0 = hv[i], need0 = 10 - hv0; if (need0 <= 0) return 1; const rest = Math.max(0, (pj[l] || 0) * fNow) * hf; if (!(rest > 0)) return 0;
@@ -21361,7 +21424,7 @@ Answer with the JSON object described by the response format.`;
       const hurt = findBox(cur.liveInjuries, t.player), hurtF = !hurt ? 1 : /returned|back/i.test(hurt.status || '') ? 1 : /question|doubt|probable/i.test(hurt.status || '') ? 0.5 : 0;
       if (hurtF < 1) restExp *= hurtF;
       if (benchF < 1) restExp *= benchF; // (1.63.5: a substitute not yet on — a substitute's share of what is to come)
-      const gone = upDown ? null : goneFor(bx, sport, cur.liveTeamBox) || bbGone(bx, box, sport, t.market); // off the pitch or fouled out: what he has is what he ends with (1.67.0 (h): a baseball starter replaced — bbGone)
+      const gone = upDown ? null : goneFor(bx, sport, cur.liveTeamBox, o.noNote ? null : game) || bbGone(bx, box, sport, t.market); // off the pitch or fouled out: what he has is what he ends with (1.67.0 (h): a baseball starter replaced — bbGone)
       const bwF = upDown || gone ? 1 : blowRest(rec, game, box, bx, sport), flR = upDown || gone ? null : floorRest(rec, game, box, bx, sport, bwF), rwF = flR ? flR.f : bwF; if (rwF !== 1) restExp *= rwF; // (1.64.5: a blowout — the starters sit, the bench plays; 1.65.0 b: on the floor or on the bench now — floorRest)
       if (gone) restExp = 0;
       const hurtTxt = gone ? ` · ${gone}` : hurt && hurtF < 1 ? ` · ${hurt.boxScoreLabel || hurt.status}` : benchTxt || (flR ? flR.txt + floorBlowTxt(flR, bwF) : blowTxt(bwF));
@@ -24820,6 +24883,15 @@ Answer with the JSON object described by the response format.`;
     return a && !h ? 'a' : h && !a ? 'h' : '';
   }
   const STOP_SHOW_MS = 180000, STOP_LABEL_MS = 60000;
+  /** 1.70.0 (d) D2 — a notice's own countdown ("5 on 4, 1:52 remaining", "16:02 remaining in intermission"): its first time, in seconds,
+   *  and what it is besides — a power play's strength ("5on4"), else its words with every time taken out. → { rem, head } or null. */
+  const STOP_CD_RE = /(?:^|[\s,])(\d{1,2})?:(\d{2})\s*remaining\b/i, CD_UP = 5;
+  function stopCdOf(txt, kind) {
+    const t = String(txt || ''), m = STOP_CD_RE.exec(t); if (!m) return null;
+    const st = kind === 'pp' ? /\b([3-6])(?:\s+|-)on(?:\s+|-)([3-6])\b/i.exec(t) : null;
+    const head = st ? `${st[1]}on${st[2]}` : t.replace(/(?:^|[\s,])(?:\d{1,2})?:\d{2}\s*remaining\b/gi, ' #').toLowerCase().replace(/\s+/g, ' ').trim();
+    return { rem: (+m[1] || 0) * 60 + +m[2], head };
+  }
   let stopSign = null, stopLast = { key: null, by: {}, at: {} }, stopSaid = null;
   const STOP_GAP_MS = 180000, STOP_COUNT_WAIT = 20000;
   /** (1.58.1, the review of 1.57) A channel looked at — the store every half second while the game is on screen, a read when it comes: a
@@ -24852,6 +24924,20 @@ Answer with the JSON object described by the response format.`;
       if (i != null && /[bfh]/.test(f)) { sign = { kind: 'timeout', clk: true, label: 'Timeout', side: i ? 'h' : 'a', by: 'count' }; sig = `c|${+g.period}|${i}|${to[i]}`; }
     }
     if (!sign) return nhlCh;
+    // (1.70.0 (d) D2) a notice that counts its own time down — Real's "5 on 4, 1:52 remaining" — is one stoppage while it runs: the same
+    // kind, side, period and power play (its strength; another notice's words with the times taken out), the score as it was, and its
+    // time no more than it was (CD_UP) — only the words moved; a new penalty (its time back up, another strength, a goal) is a new sign
+    if (!sign.by && !sign.clk) { const cd = stopCdOf(txt, sign.kind); if (cd) {
+      const cdm = stopLast.cd || (stopLast.cd = new Map()), id = `${sign.kind}|${sign.side || ''}|${+g.period}|${cd.head}`, was = cdm.get(id), left0 = periodLeft(g, sport), sc = `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}`;
+      const exp = was && was.left != null && left0 != null ? was.rem - (was.left - left0) : was ? was.rem : null; // (an older sighting — the other channel's — may hold more of it)
+      if (was && was.sc === sc && Math.abs(at - was.at) < STOP_SHOW_MS && cd.rem <= Math.max(was.rem, exp) + CD_UP) {
+        if (at >= was.at) cdm.set(id, { rem: cd.rem, left: left0, at, sc });
+        if (stopSign && stopSign.key === key && stopSign.cd === id && at >= (stopSign.seen || stopSign.at)) stopSign = { ...stopSign, txt, ch, seen: at }; // (its words as now: stopShow keeps it while it runs)
+        return nhlCh;
+      }
+      cdm.set(id, { rem: cd.rem, left: left0, at, sc }); if (cdm.size > 40) cdm.delete(cdm.keys().next().value);
+      sign = { ...sign, cd: id };
+    } }
     // (1.58.1, the review of 1.57) a count that trails a timeout's words — Real lowers it a little later, sometimes after play is on again —
     // is that timeout, not another: no sign by the count within 3 minutes of a worded timeout of that team (or of no named team); and the
     // words that follow a timeout first seen by the count name it — the same stoppage, its clock as first held
@@ -25618,7 +25704,7 @@ Answer with the JSON object described by the response format.`;
   function stopShow(now = Date.now()) {
     const s = stopSign, g = cur.game;
     if (!s || s.key !== cur.key || !g || !isLive(g) || +g.period !== s.period) return null;
-    if (now - s.at > (s.clk ? STOP_SHOW_MS : STOP_LABEL_MS)) return null;
+    if (now - (s.clk ? s.at : s.seen || s.at) > (s.clk ? STOP_SHOW_MS : STOP_LABEL_MS)) return null; // (1.70.0 (d) D2: words that count down — seen again as they run)
     if (s.clk && s.left != null) {
       const on = (arr, real) => { let hv = s.left, set = false; for (const x of arr) { if (x.key !== s.key || x.period !== s.period || x.at <= s.at || !(x.left < hv - 0.5)) continue; if (real && s.held && !set && stopSettles(s, hv, x)) { hv = x.left; set = true; } else return true; } return false; }; // (1.58.1: Real's clock settling a tick under its notice is not play on — as clockEst)
       if (on(clockObs, true) || EXT_LIST.some(n => on(extObs[n] || [], false))) return null;
@@ -27056,7 +27142,7 @@ Answer with the JSON object described by the response format.`;
         const hurt = final ? null : findBox(cur.liveInjuries, pl.player), hurtF = !hurt ? 1 : /returned|back/i.test(hurt.status || '') ? 1 : /question|doubt|probable/i.test(hurt.status || '') ? 0.5 : 0; // (as the props' tracker has it)
         const bf = !final && sport === 'soccer' && squadOf(pl?.player, sport, cur.liveTeamBox, box) === 'bench' ? benchShare(B.fNow * (B.regMin || 90), pl?.player, rec) : 1; // (1.63.5: a row for a substitute not yet on)
         let fr = null; try { fr = final ? null : floorRest(rec, g, box, bx, sport, 1); } catch { fr = null; } // (1.65.0 b: a starter sitting in a rout stops adding minutes; a bench player on the floor then is lifted — as the cards price them)
-        o = { m: Object.fromEntries((bx.statValues || []).map(q => [String(q.label).toLowerCase(), q.value])), empty: !(bx.statValues || []).length, gone: final ? null : goneFor(bx, sport, cur.liveTeamBox) || bbGone(bx, box, sport), hurtF: hurtF * bf * (fr ? fr.f : 1), on: !!fr?.on };
+        o = { m: Object.fromEntries((bx.statValues || []).map(q => [String(q.label).toLowerCase(), q.value])), empty: !(bx.statValues || []).length, gone: final ? null : goneFor(bx, sport, cur.liveTeamBox, g) || bbGone(bx, box, sport), hurtF: hurtF * bf * (fr ? fr.f : 1), on: !!fr?.on };
       } else if (!final && box.length >= 4) { // (not in the box yet: he hasn't come on — 1.63.5: soccer's squad says whether he can: out of it, nothing to come; on the bench, a substitute's share)
         const sq = sport === 'soccer' ? squadOf(pl?.player, sport, cur.liveTeamBox, box) : null;
         o = { m: {}, empty: true, gone: sq === 'out' ? 'not in the matchday squad' : null, hurtF: sq === 'bench' ? benchShare(B.fNow * (B.regMin || 90), pl?.player, rec) : 1 };
@@ -30331,7 +30417,7 @@ Answer with the JSON object described by the response format.`;
   /** Every line of the game the board may show, priced now. Readings newest first; in each its picks' main and safer lines, then the
    *  panel's own. → [{ t (main or promoted copy), isProp, rec, gen, alt, q (question), k (bet key), st, pct, c (as read), pri }] */
   /** (1.60.2) Is this player out of the game on screen (playerOut, on the live box the panel holds)? */
-  const lbOut = (name, sport) => { if (!cur.liveBox) return null; try { return playerOut(name, sport, { playerBoxScores: cur.liveBox, gameBoxScore: { teamBoxScores: cur.liveTeamBox || [] }, stats: { injuries: cur.liveInjuries || [] } }); } catch { return null; } };
+  const lbOut = (name, sport) => { if (!cur.liveBox) return null; try { return playerOut(name, sport, { playerBoxScores: cur.liveBox, gameBoxScore: { teamBoxScores: cur.liveTeamBox || [] }, stats: { injuries: cur.liveInjuries || [] } }, cur.game); } catch { return null; } };
   function lbPool(isProp, at = null, mode = lineMode()) { // (1.69.0 (h2), D8 mode: the lines of the other mode for the switch's count — lmCount)
     // (1.34 review) every reading of the game, and the copies a score or drift update kept of the reading it replaced in its slot (snapEarlier)
     // — picks you may hold — each once, newest first (as heldReadings walks them)
@@ -33458,7 +33544,7 @@ Answer with the JSON object described by the response format.`;
       if (pl[canon]) return;
       const b = box ? findBox(box, name) : null, side = side0 || (b && gameNow ? (b.teamId === gameNow.awayTeamId ? 'a' : b.teamId === gameNow.homeTeamId ? 'h' : null) : null);
       const hurt = liveG ? findBox(cur.liveInjuries, name) : null, hurtF = !hurt ? 1 : /returned|back/i.test(hurt.status || '') ? 1 : /question|doubt|probable/i.test(hurt.status || '') ? 0.5 : 0;
-      pl[canon] = { s: side, st: 0, kap: 1, gone: liveG && b && goneFor(b, sport, cur.liveTeamBox) ? 1 : 0, hurt: hurtF };
+      pl[canon] = { s: side, st: 0, kap: 1, gone: liveG && b && goneFor(b, sport, cur.liveTeamBox, gameNow) ? 1 : 0, hurt: hurtF };
     };
     for (const [canon, x] of P) add(canon, x.name, x.side);
     for (const t of [...(rec.pred?.player_props || []), ...genLead(rec.gen?.props)]) if (t?.player) add(sgpCanon(P, t.player), t.player, sideIn(String(t.team || ''), namesOf(rec)) || null);
@@ -40925,7 +41011,7 @@ Answer with the JSON object described by the response format.`;
    *  off, sent off (goneFor) — who has a box line from before he went. */
   const biOutKind = why => { const w = String(why || '').trim(); return !w || /^(?:fouled out|subbed off|sent off)\b/i.test(w) ? null : /^ruled out\b|matchday squad/i.test(w) ? 'pre' : 'inj'; };
   /** A player hurt in the game is back when Real's injury list says so (returned / back), and not ruled out → 'inj', else null. */
-  const biInjBack = (name, bx) => { if (bx && (ruledOut(bx) || goneFor(bx, cur.sport, cur.liveTeamBox))) return null; const h = findBox(cur.liveInjuries, name); return h && /returned|back/i.test(String(h.status || '')) ? 'inj' : null; };
+  const biInjBack = (name, bx) => { if (bx && (ruledOut(bx) || goneFor(bx, cur.sport, cur.liveTeamBox, cur.game))) return null; const h = findBox(cur.liveInjuries, name); return h && /returned|back/i.test(String(h.status || '')) ? 'inj' : null; };
   /** What the tracker needs of a reading to price his lines (its rows added by biAdd) — never its picks, briefing or record. */
   function biLite(rec) {
     const P = rec.pred || {};
@@ -40988,7 +41074,7 @@ Answer with the JSON object described by the response format.`;
     for (const c of cand) {
       if (out.length >= BI_PL) break;
       const bx = box ? findBox(box, c.name) : null;
-      if (bx && goneFor(bx, sp, cur.liveTeamBox)) continue; // (review of 1.65.0 (c): gone for good — fouled out, subbed off, sent off — is never back)
+      if (bx && goneFor(bx, sp, cur.liveTeamBox, cur.game)) continue; // (review of 1.65.0 (c): gone for good — fouled out, subbed off, sent off — is never back)
       const why = c.k === 'inj' ? biInjBack(c.name, bx) : bx && biPlayed(bx) ? 'box' : !(bx && ruledOut(bx)) && slots.some(x => (x.news?.items || []).some(it => it && it.kind === 'back' && samePl(it.name, c.name))) ? 'list' : null;
       if (!why) continue;
       if ((LB ? pool : [r]).some(q => biHas(q, c.name))) continue; // (his lines are on screen already)
