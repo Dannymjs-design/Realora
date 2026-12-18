@@ -40,7 +40,7 @@ const strip = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'
   const P = (p, m) => ({ player: p.displayName, team: 'LEE', stats: min(m) });
   T('g1a: two substitutes the reading gave 22 minutes, each with a prop line, on the bench: "LEE — all 11 of the reading\'s projected starters are in" ([11,11]) and neither "not in the starting eleven" — the build before said "11 of the reading\'s 13"', () => {
     const r = run(lee, subs, [...lee.map(p => P(p, 85)), ...subs.map(p => P(p, 22))]);
-    return [JSON.stringify(r.xi) === '{"LEE":[11,11]}' && !r.items.length && /Elevens posted \(checked [^)]+\) ?: LEE — all 11 of the reading's projected starters are in\.$/.test(r.t) && !/not in the starting eleven|13/.test(r.t), r];
+    return [JSON.stringify(r.xi) === '{"LEE":[11,11]}' && !r.items.length && /Elevens posted \(checked [^)]+\) ?: LEE — all 11 of the reading's projected starters are in\.$/.test(r.t) && !/not in the starting eleven|of the reading's 13/.test(r.t) /* (1.70.0: never a bare 13 — the note's own time, "checked 10:13 AM", has one: GitHub's run at 10:13 failed on it) */, r];
   });
   T('g1b: an eleven holds 11 — the reading had 12 at 85 minutes, one of them on the bench: at most 11 counted, the one left out a miss ("10 of the reading\'s 11", as lnDiff names him) — the build before counted [11,12]', () => {
     const r = run(lee, [extra], [...lee.map(p => P(p, 85)), P(extra, 85)]);
