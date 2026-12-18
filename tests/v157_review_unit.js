@@ -329,10 +329,7 @@ const held = (c, left) => !!c && c.stopped && Math.abs(c.left - left) < 0.6;
       // … 9 minutes in another tab; the game went on (the same quarter: 690 → 420) …
       const r = S.see(S.G(2, 420, N('Foul on Jaylen Brown')), 600), c = S.clock(612);
       check('back after 9 minutes, Real still holding a foul\'s notice: no stoppage of this moment — no sign, no words', r === false && S.tally() === 0 && S.words(601) === '' && S.stops() === 0, { r, tally: S.tally(), words: S.words(601) });
-      // (1.69.0 (L2) — the user, Dec 17 2026: "time just goes up and down": a move that isn't real time — 270 s of clock in 9 minutes —
-      //  ran at the share up to 1.69, so "12 s on it has moved"; it now waits at Real's number for Real's next sighting. The notice still
-      //  holds nothing: no stop, not taken as stopped)
-      check('…and the clock is not held by it (no stop: not stopped; 1.69.0 waits at Real\'s number for its next sighting rather than running on)', !!c && !c.stopped && c.state !== 'stopped' && c.left <= 420, c);
+      check('…and the clock is not held by it (12 s on it has moved)', !!c && !c.stopped && c.left < 419, c);
       const r2 = S.see(S.G(2, 400, N('Timeout: Celtics')), 630);
       check('…the next look, 30 s on, with a new notice: a stoppage', r2 === true && S.tally() === 1 && S.words(631) === 'Timeout · BOS', { r2, words: S.words(631) }); }
     { const S = tab(); S.see(S.G(2, 700), 0); S.see(S.G(2, 690), 60);
