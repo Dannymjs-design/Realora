@@ -795,7 +795,7 @@
    * ejSee) and the feeds Real's page reads itself (heard, never asked for: Response.json) — with no request of its own. Kept in this tab
    * only: the player's id, team and names, the kind and Real's clock at the play; nothing stored, nothing to Claude, the review, the
    * learners, Edge or the problem log. goneFor reads it (ejOf) for a game in play, when its caller hands it the game — never at a reading's
-   * own moment (nhlMute, trackPick's noNote), never at a final. → ejMem: game id → Map(play key → { pid, tm, fn, ln, k, per, left, clk, t0, back })
+   * own moment (nhlMute, trackPick's noNote), never at a final. → ejMem: game id → Map(play key → { pk, pid, tm, fn, ln, k, per, left, clk, h, t0, back })
    * (Its review:) kept by the PLAY — Real's play id, else the player and the play's moment — so the same play heard again without the words
    * (a game misconduct taken back on review, Real's label corrected, a play deleted — deletedAt) takes it away; a game's feed answer that
    * says the game is not in play (a past final collect() reads for its play-by-play, a game not begun) is not heard at all. Also an ejection:
@@ -803,7 +803,7 @@
    * minutes or more and no other misconduct in its words (the NHL's game misconduct of that name — 4 of 30; the other 26 are 2-minute
    * minors); never "Abusive-language" alone (a 10-minute misconduct as often as a game one). Real's own words for these two are not
    * confirmed on Real's feed (its label is the NHL's own descKey, as "Boarding + Game-misconduct" and "Unsportsmanlike-conduct" are). */
-  const EJ_RE = /\bgame[\s-]*misconduct\b|\bmatch[\s-]*penalty\b|\bgross[\s-]*misconduct\b|\baggressor\b/i, EJ_ABUSE = /\babuse[\s-]*of[\s-]*officials?\b/i, EJ_GAMES = 6, ejMem = new Map();
+  const EJ_RE = /\bgame[\s-]*misconduct\b|\bmatch[\s-]*penalty\b|\bgross[\s-]*misconduct\b|\baggressor\b/i, EJ_ABUSE = /\babuse[\s-]*of[\s-]*officials?\b/i, EJ_GAMES = 6, EJ_NEAR = 3, ejMem = new Map();
   /** A penalty play's ejection, by its words and Real's minutes: its kind ("game misconduct", "match penalty", "gross misconduct") or ''. */
   function ejKind(p) {
     if (!p || p.deletedAt || (p.type != null && !/penalt/i.test(String(p.type)))) return '';
@@ -821,18 +821,33 @@
     if (gm ? !isLive(gm) : feed) return;
     try { if (!gm && cur.game && String(cur.game.id) === String(id) && isEnded(cur.game)) return; } catch { /* (before the panel's own start) */ }
     const k = String(id); let e = ejMem.get(k) || null;
-    for (const p of plays) {
-      if (!p || (p.gameId != null && String(p.gameId) !== k) || (p.sport && p.sport !== 'nhl')) continue;
-      const pl = p.primaryPlayer || null, pid = p.primaryPlayerId ?? pl?.id ?? null, fn = String(pl?.firstName || '').trim(), ln = String(pl?.lastName || '').trim();
-      const per = +p.period, mm = +p.timeRemainingMinutes, ss = +p.timeRemainingSeconds, left = Number.isFinite(mm) ? mm * 60 + (Number.isFinite(ss) ? ss : 0) : null;
-      const key = p.id != null ? `p${p.id}` : `x${pid != null ? pid : `${fn.toLowerCase()}|${ln.toLowerCase()}`}|${per}|${left}`, was = e ? e.get(key) : null;
-      const kd = ejKind(p);
-      if (!kd) { if (was) e.delete(key); continue; } // (the same play heard again without the words: no ejection now)
+    // (its re-review) a play is known by Real's id; one heard without an id (another view of the feed) is matched by its player, period and
+    // clock within EJ_NEAR — to an entry kept by its id too, when that one's player, period and clock agree —, never two plays that both have
+    // ids and differ. A play heard without the words takes the ejection back only when it is a penalty play (or deleted) and the same answer
+    // has no ejection of that moment: a play's own sibling — the major beside its game misconduct, a shot at the same second — never does.
+    const rd = p => { const pl = p.primaryPlayer || null, pid = p.primaryPlayerId ?? pl?.id ?? null, mm = +p.timeRemainingMinutes, ss = +p.timeRemainingSeconds;
+      return { pk: p.id != null ? String(p.id) : null, pid: pid != null ? String(pid) : null, pl, fn: String(pl?.firstName || '').trim(), ln: String(pl?.lastName || '').trim(), per: +p.period, left: Number.isFinite(mm) ? mm * 60 + (Number.isFinite(ss) ? ss : 0) : null }; };
+    const same = (y, q) => (y.pk == null || q.pk == null) && y.per === q.per && y.left != null && q.left != null && Math.abs(y.left - q.left) <= EJ_NEAR
+      && (y.pid != null && q.pid != null ? y.pid === q.pid : !!(y.fn && y.ln && q.fn && q.ln) && `${y.fn}|${y.ln}`.toLowerCase() === `${q.fn}|${q.ln}`.toLowerCase());
+    const keyOf = q => (q.pk != null ? `p${q.pk}` : `x${q.pid != null ? q.pid : `${q.fn.toLowerCase()}|${q.ln.toLowerCase()}`}|${q.per}|${q.left}`);
+    const find = q => { const kq = keyOf(q); if (e && e.has(kq)) return kq; if (!e) return null; for (const [ky, y] of e) if (same(y, q)) return ky; return null; };
+    const rows = plays.filter(p => p && !(p.gameId != null && String(p.gameId) !== k) && !(p.sport && p.sport !== 'nhl')).map(p => ({ p, q: rd(p), kd: ejKind(p) }));
+    for (const { p, q, kd } of rows) {
+      const hit = find(q), was = hit ? e.get(hit) : null;
+      if (!kd) { // (the same play heard again without the words: no ejection now)
+        if (!was) continue;
+        const byId = q.pk != null && hit === `p${q.pk}`, pen = p.deletedAt || p.type == null || /penalt/i.test(String(p.type));
+        if (byId || (pen && !rows.some(r => r.kd && same(was, r.q)))) e.delete(hit);
+        continue;
+      }
+      const { pk, pid, pl, fn, ln, per, left } = q;
       if (pid == null && !(fn && ln)) continue; // (no one named: nobody is called out)
       if (!(per >= 1)) continue;
       if (!e) { e = new Map(); ejMem.set(k, e); }
       const dc = p.display?.clock, clk = dc && typeof dc.period === 'string' && typeof dc.time === 'string' && /^[A-Z0-9]{1,4}$/.test(dc.period) && /^\d{1,2}:\d{2}$/.test(dc.time) ? `${dc.period} ${dc.time}` : left != null ? `${per > 3 ? (per === 4 ? 'OT' : `${per - 3}OT`) : `P${per}`} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '';
-      e.set(key, { pid: pid != null ? String(pid) : null, tm: p.teamId ?? pl?.teamId ?? null, fn, ln, k: kd, per, left, clk, ...(was && was.t0 != null ? { t0: was.t0 } : {}), ...(was && was.back ? { back: 1 } : {}) }); // (his time on ice as first seen after it, and "he played on" — kept while the play is)
+      const key = was && was.pk != null && pk == null ? hit : keyOf(q); // (an entry kept by its id stays so; one kept by its clock moves to the id once heard with it)
+      if (hit && hit !== key) e.delete(hit);
+      e.set(key, { pk: pk ?? was?.pk ?? null, pid: pid ?? was?.pid ?? null, tm: p.teamId ?? pl?.teamId ?? was?.tm ?? null, fn: fn || was?.fn || '', ln: ln || was?.ln || '', k: kd, per, left, clk, h: was?.h ?? Date.now(), ...(was && was.t0 != null ? { t0: was.t0 } : {}), ...(was && was.back ? { back: 1 } : {}) }); // (when it was first heard, his time on ice as first seen after it, and "he played on" — kept while the play is)
     }
     if (!e) return;
     ejMem.delete(k); ejMem.set(k, e);
@@ -19254,7 +19269,10 @@ Answer with the JSON object described by the response format.`;
    *  (Its review:) his own box first — his time on ice past EJ_BACK over the first box seen at a moment after the play (a whole shift: a
    *  box read just before the whistle never trips it) is a player still playing (an ejection taken back, a label Real got wrong): null
    *  from then on (`back`, kept with the play). `save` (run()'s outProps, the picks carried, the panel's own lines — after Claude has
-   *  answered, at the save) takes it at the reading's own moment too: never what is sent to Claude. */
+   *  answered, at the save) takes it at the reading's own moment too: never what is sent to Claude.
+   *  (Its re-review:) the first time on ice only from the box on screen read after the play was heard (`h`, the hearing's time, against
+   *  cur.boxAt — when that read was sent): a box from before it holds less than he had at the play; a play he played on after (`back`) is
+   *  left out of the choice, so a later ejection of his is still read. */
   const EJ_BACK = 60;
   function ejOf(bx, game, save = false) {
     try {
@@ -19266,10 +19284,19 @@ Answer with the JSON object described by the response format.`;
         : byName && y.fn.length >= 2 && !/\./.test(y.fn) && twinKey(y.fn, y.ln) === k && !(y.tm != null && tm != null && String(y.tm) !== String(tm)));
       const per = +game.period, mm = +game.timeRemainingMinutes, ss = +game.timeRemainingSeconds, left = Number.isFinite(mm) ? mm * 60 + (Number.isFinite(ss) ? ss : 0) : null;
       const past = y => !(Number.isFinite(per) && per >= 1 && (per < y.per || (per === y.per && left != null && y.left != null && left > y.left + 2))); // (a moment before the play is not his ejection yet)
-      let x = null; for (const y of e.values()) if (his(y) && past(y) && (!x || y.per < x.per || (y.per === x.per && (y.left ?? -1) > (x.left ?? -1)))) x = y; // (his first such play is the one)
-      if (!x || x.back) return null;
+      let x = null; for (const y of e.values()) if (his(y) && past(y) && !y.back && (!x || y.per < x.per || (y.per === x.per && (y.left ?? -1) > (x.left ?? -1)))) x = y; // (his first such play is the one — of those he hasn't played on after: re-review)
+      if (!x) return null;
       const toi = (() => { const v = statMap(bx.statValues || []).toi, m = /^(\d{1,3}):(\d{2})$/.exec(String(v ?? '').trim()); return m ? +m[1] * 60 + +m[2] : null; })();
-      if (toi != null) { if (x.t0 == null) x.t0 = toi; else if (toi > x.t0 + EJ_BACK) { x.back = 1; return null; } }
+      // (re-review) the first time on ice is taken only from the box on screen read after the play was heard (cur.boxAt is when its read was
+      // sent): a box from before it — the tab away while he was thrown out, Real's feed heard on return before the panel's box — holds less
+      // than he had at the play, and the next box's would be taken for a shift he played. Any box after that can tell he played on: his
+      // time on ice only goes up.
+      const fresh = (() => { try { // (his row of that box — itself, or a copy with his id and the same time on ice)
+        if (!Array.isArray(cur.liveBox) || !(+cur.boxAt > +(x.h || 0))) return false;
+        if (cur.liveBox.includes(bx)) return true;
+        const r = pid != null ? cur.liveBox.find(b => String(b?.playerId ?? b?.player?.id ?? '') === String(pid)) : null;
+        return !!r && toi != null && String(statMap(r.statValues || []).toi ?? '').trim() === String(statMap(bx.statValues || []).toi ?? '').trim(); } catch { return false; } })();
+      if (toi != null) { if (x.t0 == null) { if (fresh) x.t0 = toi; } else if (toi > x.t0 + EJ_BACK) { x.back = 1; return ejOf(bx, game, save); } }
       return `ejected — ${x.k}${x.clk ? ` at ${x.clk}` : ''}`;
     } catch { return null; }
   }
@@ -21387,6 +21414,10 @@ Answer with the JSON object described by the response format.`;
             //  (the ceiling is kept only from a box read once Real's own period was past the part's — the box's own moment, cur.boxMom: never at a
             //  clock the panel ticked on to its end, nor from a box that lags the game; review of 1.64.4)
             const hiNow = (v1 ?? cur0) - (v0 ?? 0), pm = partSeenOf(t, game, sport), up = PART_UP.test(String(t.market || '')) && !PART_NOT_UP.test(String(t.market || ''));
+            // (1.70.0 (d), its re-review) a player gone in play — ejected, fouled out, off, a starter replaced — ends the part with what he had
+            // when the tracker saw him gone (pm.end, from the game on screen's own box): settled at the final as it was in play, never open
+            // again for want of the box at the part's start
+            if (pm.end != null) { const v = pm.end, won = over ? v > L : v < L; return { p: v === L ? 0.5 : won ? 1 : 0, txt: `${wNm}: ${pm.gw} — ends with ${endTxt(v, t.market)}`, done: v === L ? 'push' : won ? 'won' : 'lost', gone: true }; }
             if (up && Number.isFinite(hiNow) && (settled || so || partBoxPer(game, box, sport) > nAt(pw.s1))) pm.hi = pm.hi == null ? hiNow : Math.min(pm.hi, hiNow);
             const hi = Math.min(Number.isFinite(hiNow) ? hiNow : Infinity, pm.hi ?? Infinity);
             if (up && pm.lo != null && pm.lo > L) return { p: over ? 1 : 0, txt: `${wNm}: ended — had ${pm.lo} in it, past ${L}`, done: over ? 'won' : 'lost' };
@@ -21413,6 +21444,9 @@ Answer with the JSON object described by the response format.`;
         else { const rs = (+t.range_high - +t.range_low) / 2.563, sd0 = (rs > 0 ? rs : Math.max(1, projW * 0.35)) * Math.sqrt(wl), sd = Math.max(0.3, sd0); pW = over ? phi((have + restW - L) / sd) : phi((L - have - restW) / sd); spreadW = { d: 'n', s: sd0, f: 0.3 }; }
         // (1.70.0 (d), its review: a player who can add nothing more — ejected, fouled out, off — has what he ends with in this part too, as
         //  the whole game's lines have it since 1.64.5: a part not begun ends at 0 in it, one under way at what he has; never 2 / 98 open)
+        { const qt = o.noNote || (() => { try { return nhlMute > 0; } catch { return false; } })(); // (a reading's own moment reads no ejection: it neither keeps nor clears one)
+          const pm = !qt && box === cur.liveBox && cur.game && String(cur.game.id) === String(game?.id) ? partSeenOf(t, game, sport) : null; // (re-review: kept for the final — the game on screen's own box only, never a made-up moment's)
+          if (pm) { if (goneW) { pm.end = have; pm.gw = goneW; } else { delete pm.end; delete pm.gw; } } } // (an ejection taken back: open again)
         if (goneW) { const won = over ? have > L : have < L; return { ...res(have === L ? 0.5 : won ? 1 : 0, `${wNm}: ${goneW} — ends with ${endTxt(have, t.market)}`), done: have === L ? 'push' : won ? 'won' : 'lost', gone: true }; }
         if (!Number.isFinite(pW)) return null;
         share = before ? 1 : wl;
@@ -24998,19 +25032,24 @@ Answer with the JSON object described by the response format.`;
     // was first seen), neither counted nor logged again.
     if (!sign.by && !sign.clk) { const cd = stopCdOf(txt, sign.kind); if (cd) {
       if (sign.kind === 'pp' && sport === 'nhl') { let ps = ''; try { ps = nhlNote(own, g)?.pp?.side || ''; } catch { ps = ''; } if (ps) sign = { ...sign, side: ps }; }
-      const cdm = stopLast.cd || (stopLast.cd = new Map()), id = `${sign.kind}|${sign.side || ''}|${+g.period}|${cd.head}`, was = cdm.get(id), left0 = periodLeft(g, sport), sc = `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}`;
-      const both = !!was && was.left != null && left0 != null, exp = both ? was.rem - (was.left - left0) : was ? was.rem : null; // (an older sighting — the other channel's, its clock before this one's — held more of it then: exp is more)
-      if (was && was.sc === sc && (both || Math.abs(at - was.at) < STOP_SHOW_MS) && cd.rem <= exp + CD_UP) {
-        if (at >= was.at) cdm.set(id, { ...was, rem: cd.rem, left: left0, at, sc });
-        if (stopSign && stopSign.key === key && stopSign.cd === id) { if (at >= (stopSign.seen || stopSign.at)) stopSign = { ...stopSign, txt, ch, seen: at }; } // (its words as now: stopShow keeps it while it runs)
+      const cdm = stopLast.cd || (stopLast.cd = new Map()), left0 = periodLeft(g, sport), sc = `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}`, sd = sign.side || '';
+      // (re-review) Real's side comes and goes (its context on one sighting, none on the next): a sighting with no side is the countdown of
+      // either side whose time fits; a known side matches its own or one not yet known — only a known, different side is another power play
+      const fits = w => { const both = w.left != null && left0 != null, exp = both ? w.rem - (w.left - left0) : w.rem; // (an older sighting — the other channel's, its clock before this one's — held more of it then: exp is more)
+        return w.sc === sc && (both || Math.abs(at - w.at) < STOP_SHOW_MS) && cd.rem <= exp + CD_UP; };
+      let id = `${sign.kind}|${sd}|${+g.period}|${cd.head}`, was = null;
+      for (const [ky, w] of cdm) if (w.kd === `${sign.kind}|${+g.period}|${cd.head}` && (!sd || !w.sd || w.sd === sd) && fits(w) && (!was || w.at > was.at)) { id = ky; was = w; }
+      if (was) {
+        if (at >= was.at) cdm.set(id, { ...was, rem: cd.rem, left: left0, at, sc, sd: was.sd || sd, ...(!was.sd && sd && was.s0 ? { s0: { ...was.s0, side: sd } } : {}) });
+        if (stopSign && stopSign.key === key && stopSign.cd === id) { if (at >= (stopSign.seen || stopSign.at)) stopSign = { ...stopSign, txt, ch, seen: at, ...(sd && !stopSign.side ? { side: sd } : {}) }; } // (its words as now: stopShow keeps it while it runs; its side, once Real has said it, kept)
         else if (was.s0 && at >= was.at) { // (another sign up since — a TV timeout inside it: once that has gone, this one again)
           const cs = stopSign && stopSign.key === key ? stopShow(at) : null, moved = !!cs && cs.clk && cs.left != null && left0 != null && left0 < cs.left - 0.5;
-          if (!cs || moved) { stopSign = { ...was.s0, txt, ch, seen: at }; return true; }
+          if (!cs || moved) { stopSign = { ...(cdm.get(id)?.s0 || was.s0), txt, ch, seen: at }; return true; }
         }
         return nhlCh;
       }
       const per = +g.period;
-      cdm.set(id, { rem: cd.rem, left: left0, at, sc, s0: { key, period: per, left: left0, at, held: false, ...sign, cd: id } }); if (cdm.size > 40) cdm.delete(cdm.keys().next().value);
+      cdm.delete(id); cdm.set(id, { kd: `${sign.kind}|${per}|${cd.head}`, sd, rem: cd.rem, left: left0, at, sc, s0: { key, period: per, left: left0, at, held: false, ...sign, cd: id } }); if (cdm.size > 40) cdm.delete(cdm.keys().next().value);
       sign = { ...sign, cd: id };
     } }
     // (1.58.1, the review of 1.57) a count that trails a timeout's words — Real lowers it a little later, sometimes after play is on again —
