@@ -73,20 +73,23 @@ const recOf = (sport = 'nba') => ({ at: Date.now() - 120000, kind: 'live', sport
     S.view.open = true;
     await sleep(700); page.GameStore.AddGames({ games: [{ id: ID, sport: 'nba', timeRemainingMinutes: 5, timeRemainingSeconds: 59 }] }); await sleep(700);
     const price = () => { const st = S.trackPick(S.cur.data.pred.team_picks[0], false, S.cur.data, S.cur.game, null); return st ? st.p : null; };
-    const delays = [];
+    const delays = [], turns = [];
     let h = 58;
     for (let i = 0; i < 12; i++) {
       await sleep(37 + ((i * 131) % 400)); // (a push at a moment the look doesn't know)
       const p0 = price(), t0 = process.hrtime.bigint(); h += 2;
       page.GameStore.AddGames({ games: [{ id: ID, sport: 'nba', homeTeamScore: h }] });
-      let ms = null;
-      while (Number(process.hrtime.bigint() - t0) / 1e6 < 1500) { if (+S.cur.game.homeTeamScore === h && price() !== p0) { ms = Number(process.hrtime.bigint() - t0) / 1e6; break; } await new Promise(r => setImmediate(r)); } // (up to 1.5 s: the build before shows it at its next look)
-      delays.push(ms == null ? 9999 : ms);
+      let ms = null, n = 0;
+      while (Number(process.hrtime.bigint() - t0) / 1e6 < 1500) { if (+S.cur.game.homeTeamScore === h && price() !== p0) { ms = Number(process.hrtime.bigint() - t0) / 1e6; break; } await new Promise(r => setImmediate(r)); n++; } // (up to 1.5 s: the build before shows it at its next look)
+      delays.push(ms == null ? 9999 : ms); turns.push(ms == null ? 9999 : n);
     }
     for (const t of ticks) clearInterval(t);
     const avg = delays.reduce((a, b) => a + b, 0) / delays.length, max = Math.max(...delays);
-    console.log(`      measured: a score pushed into Real's store → the total's price changed: average ${avg.toFixed(1)} ms, most ${max.toFixed(1)} ms (${delays.map(x => x.toFixed(1)).join(', ')})`);
-    check('§1b measured over 12 pushes at random moments: the price moves within 5 ms of the push every time (1.65.2: up to the next half-second look — about 250 ms on average)', max < 5, { avg: +avg.toFixed(1), max: +max.toFixed(1) });
+    console.log(`      measured: a score pushed into Real's store → the total's price changed: average ${avg.toFixed(1)} ms, most ${max.toFixed(1)} ms (${delays.map(x => x.toFixed(1)).join(', ')}); turns of the event loop: ${turns.join(', ')}`);
+    // (1.70.0: counted in turns of the event loop, not milliseconds — the price is worked out in the push's own microtask, so it has moved
+    //  by the first turn after it on any machine; a wall-clock 5 ms failed whenever the machine was busy — the unit tests side by side, a
+    //  push once took 5.4 ms with every other one under 3 —, and 1.65.2's look every half second takes hundreds of turns)
+    check('§1b measured over 12 pushes at random moments: the price moves by the first turn of the event loop after the push every time — no timer waited for (1.65.2: up to the next half-second look — about 250 ms on average)', Math.max(...turns) <= 1, { turns, avg: +avg.toFixed(1), max: +max.toFixed(1) });
   }
   // ---- §1c beside the page: the listener in Real's page wraps the store as well and sends at once ----
   {

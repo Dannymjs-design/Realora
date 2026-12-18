@@ -10,7 +10,7 @@
 //   - with the box empty, every tab is drawn exactly as 1.29.1's code drew it (compared with the script before the find box, from git)
 //   - the box: shown with a reading's lists, hidden everywhere else; chips fill it; a new game empties it; Real's page hears none of its keys
 const { load, check, done } = require('./_script');
-const { execSync } = require('child_process');
+const { gitShow, noHistory } = require('./_git'); // (1.70.0: a commit this checkout lacks fails in a shallow clone — tests/_git.js)
 
 const NAMES = ['predHtml', 'cur', 'view', 'sorted', 'findWords', 'findQuery', 'findHit', 'findHay', 'findChipsHtml', 'findSetQ', 'findInput', 'render', 'mount', 'onClick', '~ui', '~findQ', 'FIND_TABS'];
 const st = () => ({ settings: { totalsHigh: false, minConf: 60, auto: true, learn: true, dailyBudget: 3, open: true } });
@@ -60,7 +60,7 @@ check('every word typed must start a word of the row: "j brown" / "jay" → Brow
 check('"70%" / "70%+" is the least chance shown — with words, both must hold', hit('70%', 'x', 72) && !hit('70%+', 'x', 69) && hit('brown 70%', rows9[0], 70) && !hit('brown 70%', rows9[0], 65) && !hit('brown 70%', rows9[4], 90));
 
 // ---- with the box empty, every tab is drawn exactly as before the find box (the script at f007aa2, from git)
-let old = null; try { old = execSync('git show f007aa2:real-predictor.user.js', { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64e6 }); } catch { /* no git history here */ }
+const old = gitShow('f007aa2');
 if (old) {
   const O = load(['predHtml', 'cur', 'view'], st(), { src: old });
   // (1.34 redrew the Team picks and Props cards on purpose — merged, grouped, colour-coded — so those two are held to "every card drawn" below)
@@ -71,7 +71,7 @@ if (old) {
   check('…and Team picks and Props draw every card with the box empty', allCards);
   const same2 = ['polls', 'why'].filter(tab => np(show(O, tab)) !== np(show(S, tab, 'brown')).replace(/>Props \(\d+ of (\d+)\)</, '>Props (N)<'));
   check('…and a query left in the box changes nothing on a tab it doesn\'t filter (Polls, Why)', !same2.length, same2.join(', ') || 'unchanged');
-} else check('(the script before the find box isn\'t in this checkout\'s history — the byte-for-byte comparison is skipped)', true);
+} else noHistory(check, 'f007aa2', 'with the box empty, Projections, Polls and Why drawn byte for byte as the script before the find box');
 
 // ---- Team picks
 const team0 = show(S, 'team'), teamBos = show(S, 'team', 'bos');
