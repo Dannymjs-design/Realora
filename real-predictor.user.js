@@ -23614,7 +23614,9 @@ Answer with the JSON object described by the response format.`;
       //  (1.70.1 (w1), the review: slid whenever the ticker slides it — the shown clock's own period, run either way, at most 12 s back as
       //  tickLiveNow has it —, so a look right after a draw in a period's last minute, where the whole-second base sits under the clock
       //  shown, is taken at the clock shown too; lbAt's own re-price is left as it was: its game at the clock shown is priced in whole seconds)
-      if (n.ticks && secs != null) try { const g0 = cur.game, l0 = lbShown && lbShown.period === +g0.period && Number.isFinite(+lbShown.secs) ? tickLeft(g0, cur.sport) : null; if (l0 != null) { const run = Math.max(-12, cur.sport === 'soccer' ? socTickRun(g0, l0, +lbShown.secs) : l0 - lbShown.secs); if (run !== 0) { const x = tickAt(secs, +n.have, +n.more, run); if (!held) v = x.proj; secs = x.left; } } } catch { /* Real's read as it is */ }
+      //  (its re-review: only the clock shown this frame, of this game — lbShownNow —, and none past 12 s under Real's read: the shown clock
+      //  takes Real's number then — glideTo —, and so does the card)
+      if (n.ticks && secs != null) try { const g0 = cur.game, ls = lbShownNow(), l0 = ls && ls.period === +g0.period && Number.isFinite(+ls.secs) ? tickLeft(g0, cur.sport) : null; if (l0 != null) { const r0 = cur.sport === 'soccer' ? socTickRun(g0, l0, +ls.secs) : l0 - ls.secs; if (r0 !== 0 && r0 >= -12) { const x = tickAt(secs, +n.have, +n.more, r0); if (!held) v = x.proj; secs = x.left; } } } catch { /* Real's read as it is */ }
       if (o.trdOnly) { if (Number.isFinite(v)) try { const tt = trdT(secs); if (tt != null) trdLook(n, k, tt, v, now); } catch { /* display only */ } return; }
       const g = k.split('|')[0], M = pjLoad(), G = isRec(M[g]) && isRec(M[g].k) ? M[g] : (M[g] = { at: now, k: {} }), e = Array.isArray(G.k[k]) ? G.k[k] : null;
       if (!Number.isFinite(v) || (e && now - (+e[4] || 0) < PJ_EVERY)) return;
@@ -27460,7 +27462,7 @@ Answer with the JSON object described by the response format.`;
     }
     tickCalm(run); // (1.29: the calm bands and gauges, in the same frame)
     if (cur.sport === 'nhl') { try { nhlTick(run); } catch { /* only the power play's words */ } } // (1.65.0 (e): the power play's and the empty-netter's chances with the clock)
-    if (!sync) { lbShown = shown != null && tickBase ? { secs: shown, period: tickBase.period } : null; lbTick(); sgpTick(); rkTick(); watchTick(); lcTick(); } // (1.52: the risk folds' chances; 1.34: the Live board's chances, re-priced at the clock shown; 1.48: the combos' — every 600 ms, the combos 1.2 s: a second and 2 s before 1.66 (c))
+    if (!sync) { lbShown = shown != null && tickBase ? { secs: shown, period: tickBase.period, key: cur.key, at: Date.now() } : null; lbTick(); sgpTick(); rkTick(); watchTick(); lcTick(); } // (1.52: the risk folds' chances; 1.34: the Live board's chances, re-priced at the clock shown; 1.48: the combos' — every 600 ms, the combos 1.2 s: a second and 2 s before 1.66 (c))
     if ((c || zero) && !(countsUp(cur.sport) && +cur.game.timeRemainingSeconds > 0)) for (const el of hc) { const t = countsUp(cur.sport) ? `${Math.min(+cur.game.period >= 2 ? 90 : 45, Math.floor(((+cur.game.period >= 2 ? 90 : 45) * 60 - shown) / 60))}'` : headClock(shown); if (el.textContent !== t) el.textContent = t; }
     for (const el of hc) { const own = stp ? `clock stopped${ss && ss.clk ? ` (${stopTxt(ss)})` : ''} — ${whose}` : whose, up = own ? el.closest?.('.live')?.getAttribute?.('title') || '' : '', ti = own && up ? `${own} · ${up}` : own; setTip(el, ti); if (el.classList && el.classList.contains('stp') !== stp) el.classList.toggle('stp', stp); } // (1.29; review: the LIVE line's own title — the score and when it was read, 1.21 — goes on after whose clock it is, and with nothing to say the clock has no title of its own, so the LIVE line's shows)
     if (!sync && !tickRaf && typeof requestAnimationFrame === 'function') tickRaf = requestAnimationFrame(tickLive); // (1.34 review: a re-draw lbTick started this frame has scheduled one already — startTick — never two loops)
@@ -31180,7 +31182,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** The game at the clock the panel shows (the game as Real last gave it, its clock run on to the shown second), or null when that is
    *  Real's own (no run yet, another period, a break). */
-  const lbAt = () => { const g = cur.game, sp = cur.sport, l0 = g ? periodLeft(g, sp) : null; return lbShown && g && l0 != null && lbShown.period === +g.period && lbShown.secs < l0 - 0.05 ? gameAtLeft(g, sp, lbShown.secs) : null; };
+  const lbAt = () => { const g = cur.game, sp = cur.sport, l0 = g ? periodLeft(g, sp) : null, ls = lbShownNow(); return ls && g && l0 != null && ls.period === +g.period && ls.secs < l0 - 0.05 ? gameAtLeft(g, sp, ls.secs) : null; }; // (1.70.1 (w1) re-review: lbShownNow — this frame's clock, of this game)
   /** A line's price at the shown clock — open lines only; a line done or unpriced there is left to Real's numbers. */
   const lbAtPrice = (t, isProp, rec, at) => {
     const g0 = cur.game; cur.game = at;
@@ -31405,7 +31407,13 @@ Answer with the JSON object described by the response format.`;
     if (sport === 'ncaaf' && g.additionalInfo) x.additionalInfo = { ...g.additionalInfo, displayMinutes: Math.floor(s / 60), displaySeconds: Math.floor(s % 60) };
     return x;
   }
-  let lbShown = null, lbTickAt = 0, lbRedrawAt = 0; // the clock tickLive shows ({ secs, period }); when the board was re-priced; when a re-price last re-drew it
+  let lbShown = null, lbTickAt = 0, lbRedrawAt = 0; // the clock tickLive shows ({ secs, period, key, at }); when the board was re-priced; when a re-price last re-drew it
+  /** (1.70.1 (w1), its re-review) the clock tickLive shows, only while it is this frame's: taken in the last LB_SHOWN_MS, of the game cur
+   *  holds now. tickLive leaves it as it was when the tab is hidden, the panel shut or the game not in play, so a draw on coming back (the
+   *  live check's, a store push) found the clock shown before the tab was hidden; and a game lent to the panel's sums (bglLend — a games
+   *  list's, a game you left) is never priced at the screen's clock. */
+  const LB_SHOWN_MS = 500;
+  const lbShownNow = () => (lbShown && lbShown.key === cur.key && Date.now() - (+lbShown.at || 0) < LB_SHOWN_MS ? lbShown : null);
   /** Every second while the board shows: each line re-priced with the clock the panel shows (the game as Real last gave it, its clock run
    *  on), its % and colour rewritten; a line crossing your bar re-draws the board (at most every 4 s) so it leaves or comes in. */
   function lbTick() { return slowTime('board', lbTickNow); } // (1.63.16: timed — slow moments)

@@ -364,7 +364,7 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
     // (b) the cards are drawn at the clock the panel shows, as sgpTick prices them two seconds later — never a jump at the first tick
     {
       screen(X, 'nba', nba, 0.5); const g = X.cur.game, l0 = (+g.timeRemainingMinutes || 0) * 60 + (+g.timeRemainingSeconds || 0);
-      X.__setShown({ secs: Math.max(1, l0 - 240), period: +g.period }); const at = X.lbAt();
+      X.__setShown({ secs: Math.max(1, l0 - 240), period: +g.period, key: X.cur.key, at: Date.now() }); const at = X.lbAt(); // (1.70.1 (w1) re-review: the clock shown as tickLive keeps it — this frame's, of this game)
       const h = String(X.predHtml()), shown = cards(h).filter(c => !/\bdemon\b/.test(c.slice(0, 80)) && !/Demon/.test(headOf(c)) && /together/.test(headOf(c)));
       const S = X.sgpShown(nba), xs = [...S.best, ...S.under];
       const want = xs.map(x => X.sgpNow(nba, x, at)).filter(z => z && z.c != null).map(z => (z.c < 0.5 ? 'under 1%' : `${Math.round(z.c)}%`));

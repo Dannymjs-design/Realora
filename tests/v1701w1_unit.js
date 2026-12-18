@@ -14,12 +14,14 @@
 // and the review's follow-ups (8–11):
 //   8  (A) a ★ line's "needs" clock in a last minute ran up to a second ahead of the LIVE clock — ndOf's secs carried Real's tenths
 //      (spLeft's periodLeft) and the ticker slid them again from its whole-second base (ndOf, spLeft's `whole`)
-//   9  (B) a line's high / low look right after a draw in a last minute was taken unslid, at the whole-second base (pjSee)
+//   9  (B) a line's high / low look right after a draw in a last minute was taken unslid, at the whole-second base (pjSee); 9b–9d its
+//      re-review: never slid by a clock shown before the tab was hidden, of another game, or more than 12 s above Real's read, nor a game
+//      lent to the panel's sums (bglLend) by the screen's clock (lbShownNow — and lbAt the same)
 //   10 (C) the Spread tile's held line that became the Winner tile's line said "fell to 87%" at the 85% bar (ladSpread, ladHold's `why`)
 //   11 (D) a row with a last name and no display name was "Williams" beside two "A. Williams" (sideNm)
 // Made-up rows and games in Real's shapes. Display only: no request, no Claude call, nothing new to Claude, the review, the learners or Edge.
 //   node tests/v1701w1_unit.js   (RP_FILE=<another copy of the script> runs it on that copy: on 169043d every check but the "(guard)"
-//   ones fails, on e77ddc3 checks 8–11's; a name the copy lacks makes its checks fail, never the file stop)
+//   ones fails, on e77ddc3 checks 8–11's, on 0105315 9b–9d's; a name the copy lacks makes its checks fail, never the file stop)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -175,14 +177,18 @@ if (S.tagBets) S.tagBets(rec.pred, NM, 'ncaaw');
 //    taken at the whole-second base (0:40, its number unslid) while the card showed it at 0:40.7
 {
   const SRC2 = SRC.replace('let lbShown = null, lbTickAt = 0, lbRedrawAt = 0;', 'let lbShown = null, lbTickAt = 0, lbRedrawAt = 0; const lbShownSet = v => { lbShown = v; };');
-  const nm9 = ['cur', 'view', 'settings', 'pjSee', 'lbShownSet', '~pjMem', 'tickLeft'].filter(n => n === 'lbShownSet' ? SRC2 !== SRC : has(n.replace(/^~/, '')));
+  const nm9 = ['cur', 'view', 'settings', 'pjSee', 'lbShownSet', '~pjMem', 'tickLeft', 'lbAt', 'bglLend'].filter(n => n === 'lbShownSet' ? SRC2 !== SRC : has(n.replace(/^~/, '')));
   const L = load0(nm9, { settings: { minConf: 60, open: true } }, { src: SRC2 });
-  const look = (g, shownSecs, key, secs) => {
-    Object.assign(L.cur, { sport: 'ncaaw', key: `ncaaw:${GID}`, gameId: GID, watch: { sport: 'ncaaw', id: GID }, game: g, gameAt: Date.now(), liveBox: [], boxAt: Date.now(), livePeriods: [], liveTeamBox: [], liveInjuries: [], data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done' });
+  const KEY = `ncaaw:${GID}`, screen = g => Object.assign(L.cur, { sport: 'ncaaw', key: KEY, gameId: GID, watch: { sport: 'ncaaw', id: GID }, game: g, gameAt: Date.now(), liveBox: [], boxAt: Date.now(), livePeriods: [], liveTeamBox: [], liveInjuries: [], data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done' });
+  // (the clock shown as tickLive keeps it: this frame's — `at` now — and of the game on screen — `key` —, unless a check says otherwise)
+  const shownAt = (secs, period, o = {}) => ({ secs, period, key: KEY, at: Date.now(), ...o });
+  const rd = (gk, key) => { const e = L.pjMem && L.pjMem[gk] && L.pjMem[gk].k[`${gk}|${key}`]; return e ? { v: +(+e[0]).toFixed(3), secs: e[5] } : null; };
+  const look = (g, shownSecs, key, secs, o = {}) => {
+    screen(g);
     if (!L.lbShownSet || !L.pjSee) return null;
-    L.lbShownSet({ secs: shownSecs, period: +g.period });
-    L.pjSee({ kind: 'count', wk: `ncaaw:${GID}|${key}`, have: 100, more: 10, secs, ticks: true, src: 'score' });
-    const e = L.pjMem && L.pjMem[`ncaaw:${GID}`] && L.pjMem[`ncaaw:${GID}`].k[`ncaaw:${GID}|${key}`]; return e ? { v: +(+e[0]).toFixed(3), secs: e[5] } : null;
+    L.lbShownSet(shownAt(shownSecs, +g.period, o));
+    L.pjSee({ kind: 'count', wk: `${KEY}|${key}`, have: 100, more: 10, secs, ticks: true, src: 'score' });
+    return rd(KEY, key);
   };
   const x = look(game(4, 0, 40, 60, 68, { clockDecimal: '40.7' }), 40.7, 'b1', 40);
   T('9. (B) a high / low look right after a draw at Real\'s 0:40.7: taken at the clock shown — 0:40.7, 110.175 (110 + 10 × 40.7 / 40) — never unslid at 0:40, 110', () => [!!x && Math.abs(x.secs - 40.7) < 1e-9 && x.v === 110.175, x]);
@@ -190,6 +196,33 @@ if (S.tagBets) S.tagBets(rec.pred, NM, 'ncaaw');
   T('(guard) the clock run on to 0:38.2: slid to it, as before — 38.2, 109.55', () => [!!y && Math.abs(y.secs - 38.2) < 1e-9 && y.v === 109.55, y]);
   const z = look(game(3, 4, 30, 47, 60), 270, 'b3', 270);
   T('(guard) no tenths, the clock shown Real\'s own (4:30): unslid — 270, 110', () => [!!z && z.secs === 270 && z.v === 110, z]);
+  // the re-review: the clock shown carries no game and no time — tickLive leaves it as it was when the tab is hidden, the panel shut or the
+  // game not in play, so the first draw on coming back (the live check's, a store push) took a look slid 12 s back from a clock a minute old
+  const p7 = look(game(3, 4, 30, 47, 60), 400, 'b4', 270, { at: Date.now() - 60e3 });
+  T('9b. back to the tab: the clock shown when it was hidden (6:40 of the 3rd, a minute ago), the new read 4:30 — the look at Real\'s read, 4:30 and 110 (the card\'s), never 4:42 and 110.444', () => [!!p7 && p7.secs === 270 && p7.v === 110, p7]);
+  const f12 = look(game(3, 4, 30, 47, 60), 400, 'b5', 270);
+  T('…this frame\'s clock more than 12 s above Real\'s read: the shown clock takes Real\'s number (glideTo), so does the look — 270, 110', () => [!!f12 && f12.secs === 270 && f12.v === 110, f12]);
+  const ok7 = look(game(3, 4, 30, 47, 60), 275, 'b6', 270);
+  T('(guard) this frame\'s clock 5 s above Real\'s read: slid to it — 275, 110.185', () => [!!ok7 && ok7.secs === 275 && ok7.v === 110.185, ok7]);
+  const oth = look(game(3, 4, 30, 47, 60), 265, 'b7', 270, { key: 'ncaaw:999' });
+  T('…a clock shown of another game (the screen moved on): no slide — 270, 110', () => [!!oth && oth.secs === 270 && oth.v === 110, oth]);
+  // a game lent to the panel's sums (bglLend — a games list's, a game you left) in the screen's period: never slid by the screen's clock
+  let lent = null, atL = 'n/a';
+  if (L.bglLend && L.lbShownSet && L.pjSee) {
+    screen(game(3, 4, 30, 47, 60)); L.lbShownSet(shownAt(265, 3));
+    const OK = 'ncaaw:555', og = { ...game(3, 6, 0, 30, 31), id: 555 };
+    L.bglLend(OK, og, null, { pre: rec }, rec, () => { L.pjSee({ kind: 'count', wk: `${OK}|b8`, have: 100, more: 10, secs: 360, ticks: true, src: 'score' }); atL = L.lbAt ? L.lbAt() : 'n/a'; });
+    lent = rd(OK, 'b8');
+  }
+  T('9c. a games list\'s game lent to the sums (bglLend), the screen\'s clock 4:25 of the 3rd: its look at its own read — 6:00, 110 — never slid 95 s to the screen\'s', () => [!!lent && lent.secs === 360 && lent.v === 110, lent]);
+  T('…and the board\'s clock (lbAt) is none for it', () => [atL === null, atL && atL.timeRemainingMinutes !== undefined ? `${atL.timeRemainingMinutes}:${atL.timeRemainingSeconds}` : atL]);
+  if (L.lbAt && L.lbShownSet) {
+    screen(game(3, 4, 30, 47, 60));
+    L.lbShownSet(shownAt(265, 3)); const fresh = L.lbAt();
+    L.lbShownSet(shownAt(265, 3, { at: Date.now() - 60e3 })); const stale = L.lbAt();
+    T('9d. lbAt: the board at this frame\'s clock (4:25), never at one a minute old', () => [!!fresh && +fresh.timeRemainingMinutes === 4 && +fresh.timeRemainingSeconds === 25 && stale === null, [fresh && `${fresh.timeRemainingMinutes}:${fresh.timeRemainingSeconds}`, stale]]);
+  } else T('9d. lbAt: the board at this frame\'s clock (4:25), never at one a minute old', () => [false, 'lbAt not loaded']);
+  if (L.lbShownSet) L.lbShownSet(null);
 }
 // C: the Spread tile's held line leaving with its chance still at your bar — it had become the Winner tile's line — said "fell to 90%"
 {
