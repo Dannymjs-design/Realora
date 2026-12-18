@@ -183,7 +183,8 @@ const overP = (sp, s, a, h, L, o = {}) => { const z = lgPick(sp, s, a, h, { ...F
       for (const s of [200, 150, 119, 90, 60, 45, 30, 20, 10, 5]) for (let M = 0; M <= 18; M++) { const t0 = onTrack(sp, s, B, B + M), dA = onTrack(sp, s, B + 1, B + M) - t0, dH = onTrack(sp, s, B, B + M + 1) - t0;
         for (const [d, w] of [[dA, 'away +1'], [dH, 'home +1']]) if (!(d >= worst)) { worst = d; wat = [sp, s, M, w]; } } }
     return [worst > 0.2, { worst, wat }]; });
-  T('…an Over line on one free throw: at leads of 2 and more, from 1:59 to 0:20 left, no Over within 8 points of on track moves more than 25 points for the foul game on top of what it moves without it, and none falls by 8 — the first build moved one 63 points (men\'s college up 2 → 3 at 0:20, Over 130.5 7% → 70%)', () => {
+  T('…an Over line on one free throw: at leads of 2 and more, from 1:59 to 0:20 left, no Over within 8 points of on track moves more than 25 points for the foul game on top of what it moves without it, and none falls by 8 more than its level end does (1.70.1: regulation\'s own price by 8 at most; a lead of 3 going to 4 takes overtime\'s path down as measured — women\'s college at 0:20, 11% → 1%) — the first build moved one 63 points (men\'s college up 2 → 3 at 0:20, Over 130.5 7% → 70%)', () => {
+    const OTQ = { market: 'Will the game go to overtime?', pick: 'Yes', team: 'game', counts: 'score' }, lvP = (sp, s, a, h) => { const z = lgPick(sp, s, a, h, OTQ); return z && Number.isFinite(z.p) ? z.p : 0; };
     let lo = Infinity, la = null, hi = -Infinity, ha = null, fall = Infinity, fa = null;
     for (const sp of Object.keys(LG)) { const B = LG[sp][2];
       for (const s of [119, 100, 90, 75, 60, 50, 45, 40, 30, 25, 20]) for (let M = 2; M <= 17; M++) for (const [da, dh] of [[1, 0], [0, 1]]) {
@@ -192,7 +193,9 @@ const overP = (sp, s, a, h, L, o = {}) => { const z = lgPick(sp, s, a, h, { ...F
         for (let k = -8; k <= 8; k++) { const L = Math.round(c) + k + 0.5; if (L < hv + 0.5) continue; // (a line the point settles: left out)
           const p0 = overP(sp, s, B, B + M, L), p1 = overP(sp, s, B + da, B + M + dh, L), q0 = overP(sp, s, B, B + M, L, { noEn: true }), q1 = overP(sp, s, B + da, B + M + dh, L, { noEn: true });
           const d = (p1 - p0) - (q1 - q0), here = [sp, s, M, da ? 'away +1' : 'home +1', L, +(100 * p0).toFixed(1), +(100 * p1).toFixed(1), +(100 * q0).toFixed(1), +(100 * q1).toFixed(1)];
-          if (d < lo) { lo = d; la = here; } if (d > hi) { hi = d; ha = here; } if (p1 - p0 < fall) { fall = p1 - p0; fa = here; } } } }
+          if (d < lo) { lo = d; la = here; } if (d > hi) { hi = d; ha = here; }
+          const r0 = overP(sp, s, B, B + M, L, { noOtMix: true }), r1 = overP(sp, s, B + da, B + M + dh, L, { noOtMix: true }), dl = Math.max(0, lvP(sp, s, B, B + M) - lvP(sp, s, B + da, B + M + dh)), f1 = Math.min(r1 - r0, p1 - p0 + dl); // (regulation's own move, and the whole move less its level end's own drop)
+          if (f1 < fall) { fall = f1; fa = [...here, +(100 * r0).toFixed(1), +(100 * r1).toFixed(1), +(100 * dl).toFixed(1)]; } } } }
     return [lo > -0.25 && hi < 0.25 && fall > -0.08, { lo: +(100 * lo).toFixed(1), la, hi: +(100 * hi).toFixed(1), ha, fall: +(100 * fall).toFixed(1), fa }]; });
   T('…the lead-2 overconfidence of the first build is gone: the NBA, HOM up 2 with 0:30 left — 75%–88% (measured 79% from 0:25 to 0:40 on ESPN\'s play-by-play; the first build said 95%)', () => {
     const p = lgPick('nba', 30, 100, 102, { market: 'Moneyline', pick: 'HOM', team: 'HOM', counts: 'score' }).p; return [p >= 0.75 && p <= 0.88, p]; });
@@ -341,8 +344,9 @@ const overP = (sp, s, a, h, L, o = {}) => { const z = lgPick(sp, s, a, h, { ...F
   T('§12 (A) the margin\'s whole spread never grows as the clock runs — 10:00 to 0:01 at every second, leads from level to 17, every league (9e21c22: it grew from 4:00 to 2:00 as the foul game\'s variance came in faster than the clock\'s own went out)', () => {
     const bad = [];
     for (const sp of Object.keys(LG)) { const B = LG[sp][2];
-      for (const M of [0, 1, 2, 3, 4, 6, 8, 10, 12, 14, 17]) { let prev = Infinity, k = 0; for (let s = 600; s >= 1; s--) { const z = pickAt(sp, s, B, B + M, SPR, 2), v = z && z.nums && z.nums.spread ? z.nums.spread.s : NaN;
-        if (!Number.isFinite(v) && M === 0 && s < 30) break; // (level in the last seconds: the tracker leaves the margin to overtime)
+      for (const M of [0, 1, 2, 3, 4, 6, 8, 10, 12, 14, 17]) { let prev = Infinity, k = 0, gone = 0; for (let s = 600; s >= 1; s--) { const z = pickAt(sp, s, B, B + M, SPR, 2), v = z && z.nums && z.nums.spread ? z.nums.spread.s : NaN;
+        if (gone) { if (Number.isFinite(v)) { bad.push([sp, M, s, 'back after', gone]); break; } k++; continue; } // (once left to overtime, it stays left)
+        if (!Number.isFinite(v) && M === 0 && s <= 60) { gone = s; k++; continue; } // (level in the last minute: the tracker leaves the margin to overtime once its level end takes the band's share — lvlNoBand; 1.70.1's measured level end has that from 0:30 in the NBA, 0:35 in women's college, 0:45 in men's college, where the normal's had it below 0:30)
         if (!(v <= prev + 1e-9)) { bad.push([sp, M, s, +prev.toFixed(4), +v.toFixed(4)]); break; } prev = v; k++; } if (k < 570) bad.push([sp, M, 'only', k]); } }
     return [!bad.length, bad.slice(0, 6)]; });
   T('…the leader\'s chance never falls as the clock runs with no score — 10:00 to 5:00 every 5 s, then every second to 0:01; every lead from 1 to 19, either side ahead; every league; readings HOM +2, even and the side behind +6 (9e21c22: the NBA up 1 went 63.2% → 59.5% from 4:00 to 2:00; 240 one-second falls in the reviewer\'s probe)', () => {
