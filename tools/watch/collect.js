@@ -1,14 +1,31 @@
-// One snapshot loop for every game of the games-list watch: GET only, signed out, Real's own signed-out headers borrowed in one page.
-// usage: node collect.js probe            — the day lists only (prints the games)
+// One snapshot loop for every game of a watch: GET only, signed out, Real's own signed-out headers borrowed in one page.
+// usage: node collect.js probe            — the day lists only (prints the games; keeps them in WORK/daylists for plan.js)
 //        node collect.js run              — rounds every 4 minutes until every game in plan.json has been final twice
-// Env: WORK (default: this folder), PLAN (default WORK/plan.json), EVERY (ms, default 240000), DAYS ("2026-12-12", Eastern days of the lists)
+//        node collect.js reads            — no request at all: the GETs each round would make over the plan's days, by the rules below
+// Env: WORK (default: this folder), PLAN (default WORK/plan.json), EVERY (ms, default 240000),
+//      DAYS (Eastern days of the day lists — default: the plan's days; probe: today and tomorrow, Eastern), SPORTS (default: the plan's)
+//      TEAM_LEAD (hours, default 8: a game's teams' pages are read once, this long before its start — fresh for that game)
+//      FAR (hours, default 6: a game further off than this has its feed read every 8th round; nearer, every 4th; from 100 min, every round)
+// What a round reads, per game (readsOf): /light (refused signed out: skipped once Real has refused it 3 times — kept in
+// WORK/collect-refused.json across a restart); the feed (+ /players) its first round, from 100 minutes before its start every round,
+// before that every 4th (every 8th when FAR off); /stats its first round and from 100 minutes before; /plays in play; once, TEAM_LEAD
+// hours before its start, its teams' pages (team, seasonfeed, schedule, recentgames, roster) for the game's season (the plan's, else the
+// feed's — read that round for it: Real answers /seasonfeed and /schedule 400 without one) and a tennis match's players'. A game is
+// done once final twice, postponed / cancelled, or still not begun 6 hours past its start. An endpoint kind Real refuses signed out
+// (401 / 403 — a team's /roster/stats, 400 — three times, never a 200) is not asked again, across a restart (RETRY_REFUSED=1 asks again).
+// SIGTERM / SIGINT stop it at once; a restart on the same WORK carries on from the next round (WORK/collect-round, collect-state.json).
 // Writes WORK/snaps/<sport>_<id>/<name>.<round>.json.gz only when a response changed, and an index.jsonl of {r, at, n, f};
-// WORK/daylists/<sport>_<day>.<round>.json.gz every 30 minutes; WORK/collect.log; WORK/collect-stats.json.
+// WORK/daylists/<sport>_<day>.<round>.json.gz (Real's /home/{sport}/day/next list) and g_<sport>_<day> (/games/{sport}/day/{day}, the
+// day's games the reading reads) every 30 minutes; WORK/collect.log; WORK/collect-stats.json; WORK/collect-state.json; WORK/collect-round.
 const puppeteer = require('puppeteer'); const fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
 const WORK = process.env.WORK || __dirname, MODE = process.argv[2] || 'run';
 const PLAN = process.env.PLAN || path.join(WORK, 'plan.json'), EVERY = +process.env.EVERY || 240000;
-const DAYS = String(process.env.DAYS || '2026-12-12').split(',');
-const SPORTS = String(process.env.SPORTS || 'ncaam,soccer,tennis,nhl').split(',');
+const eDay = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+const planNow = () => { const j = JSON.parse(fs.readFileSync(PLAN, 'utf8')); return (j.games || (j.lists || []).flatMap(l => l.games)).filter((g, i, a) => a.findIndex(x => x.sport === g.sport && +x.id === +g.id) === i); };
+const planG = (() => { try { return planNow(); } catch { return []; } })();
+const DAYS = String(process.env.DAYS || (planG.length && MODE !== 'probe' ? [...new Set(planG.map(g => g.day || eDay(Date.parse(g.start))))].sort().join(',') : `${eDay(Date.now())},${eDay(Date.now() + 864e5)}`)).split(',');
+const SPORTS = String(process.env.SPORTS || (planG.length && MODE !== 'probe' ? [...new Set(planG.map(g => g.sport))].join(',') : 'nba,ncaam,ncaaw,nhl,soccer,tennis,nfl,ncaaf,ufc,golf')).split(',');
+const TEAM_LEAD = +(process.env.TEAM_LEAD || 8) * 3600000, FAR = +(process.env.FAR || 6) * 3600000;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const log = s => { const l = `${new Date().toISOString().slice(11, 19)} ${s}`; fs.appendFileSync(path.join(WORK, 'collect.log'), l + '\n'); console.log(l); };
 const stats = { req: 0, ok: 0, e429: 0, e401: 0, other: 0, written: 0, bytes: 0, rounds: 0, reloads: 0 };
@@ -34,7 +51,8 @@ let maxAt = 0, maxV = 2; const maxNow = () => { if (Date.now() - maxAt > 20000) 
 const cutOf = g => { try { const c = JSON.parse(fs.readFileSync(path.join(WORK, 'collect-cut'), 'utf8')); return Date.now() >= Date.parse(c.at) && Date.parse(g.start) >= Date.parse(c.startFrom); } catch { return false; } };
 const byName = {}; // endpoint kind → { status: count }
 const kindOf = u => u.split('?')[0].replace(/\/\d+/g, '/#');
-const refused = new Set(); // endpoint kinds Real refuses signed out (401/403 three times) — not asked again
+const RF = path.join(WORK, 'collect-refused.json');
+const refused = new Set((() => { try { return process.env.RETRY_REFUSED ? [] : JSON.parse(fs.readFileSync(RF, 'utf8')); } catch { return []; } })()); // endpoint kinds Real refuses signed out (401 / 403 three times — a team's /roster/stats, 400 — never a 200) — not asked again, across a restart (RETRY_REFUSED=1 asks again)
 async function get(u) {
   const kd = kindOf(u); if (refused.has(kd)) return { st: 'skipped' };
   for (;;) {
@@ -45,7 +63,7 @@ async function get(u) {
     catch (e) { r = { st: -1, t: String(e) }; }
     active--;
     const bn = byName[kd] = byName[kd] || {}; bn[r.st] = (bn[r.st] || 0) + 1; stats.byName = byName;
-    if ((r.st === 401 || r.st === 403) && (bn[r.st] || 0) >= 3 && !bn[200]) { refused.add(kd); stats.refused = [...refused]; }
+    if ((r.st === 401 || r.st === 403 || (r.st === 400 && /roster\/stats/.test(kd))) && (bn[r.st] || 0) >= 3 && !bn[200] && !refused.has(kd)) { refused.add(kd); stats.refused = [...refused]; try { fs.writeFileSync(RF, JSON.stringify([...refused])); } catch { /* next time */ } log(`${kd}: refused ${bn[r.st]} times (${r.st}) — not asked again`); }
     if (r.st === 429) { stats.e429++; hold = Math.min(300000, hold ? hold * 2 : 10000); holdUntil = Date.now() + hold; log(`429 on ${u} — holding ${hold / 1000}s`); continue; }
     if (r.st === 200) { hold = 0; stats.ok++; return r.t; }
     if (r.st === 401 || r.st === 403) stats.e401++; else stats.other++;
@@ -66,21 +84,65 @@ function keep(dir, name, round, t) {
 }
 // what was last kept (a restart picks up where it was)
 function primeLast() {
-  const root = path.join(WORK, 'snaps'); if (!fs.existsSync(root)) return;
-  for (const g of fs.readdirSync(root)) { const ix = path.join(root, g, 'index.jsonl'); if (!fs.existsSync(ix)) continue;
-    for (const l of fs.readFileSync(ix, 'utf8').trim().split('\n').filter(Boolean)) { const e = JSON.parse(l); try { last.set(`snaps/${g}/${e.n}`, sum(zlib.gunzipSync(fs.readFileSync(path.join(root, g, e.f))).toString())); } catch {} } }
+  const dirs = [...['snaps', 'teams', 'players'].flatMap(r => (fs.existsSync(path.join(WORK, r)) ? fs.readdirSync(path.join(WORK, r)).map(d => `${r}/${d}`) : [])), 'daylists'];
+  for (const dir of dirs) { const ix = path.join(WORK, dir, 'index.jsonl'); if (!fs.existsSync(ix)) continue;
+    const newest = new Map(); for (const l of fs.readFileSync(ix, 'utf8').trim().split('\n').filter(Boolean)) { try { const e = JSON.parse(l); newest.set(e.n, e.f); } catch {} } // (only the newest of each name is compared with)
+    for (const [n, f] of newest) { try { last.set(`${dir}/${n}`, sum(zlib.gunzipSync(fs.readFileSync(path.join(WORK, dir, f))).toString())); } catch {} } }
 }
 async function dayLists(round) {
   const out = {};
   for (const s of SPORTS) for (const d of DAYS) {
     const t = await get(`/home/${s}/day/next?cohort=0&day=${d}`);
-    if (typeof t !== 'string') { log(`day list ${s} ${d}: ${t.st}`); continue; }
-    keep('daylists', `${s}_${d}`, round, t); try { out[`${s}_${d}`] = JSON.parse(t); } catch {}
+    if (typeof t !== 'string') { log(`day list ${s} ${d}: ${t.st}`); } else { keep('daylists', `${s}_${d}`, round, t); try { out[`${s}_${d}`] = JSON.parse(t); } catch {} }
+    if (MODE !== 'probe') { const g = await get(`/games/${s}/day/${d}`); if (typeof g === 'string') keep('daylists', `g_${s}_${d}`, round, g); } // (the day's games the reading reads: TODAY IN THIS COMPETITION, the league pools)
   }
   return out;
 }
 const isFinal = g => !!g && (g.isClosed === true || /final|closed|complete/i.test(String(g.status || '')));
+const OFF = /postpon|cancel|abandon|forfeit/i;
+const LEN_H = { nba: 2.5, ncaam: 2.1, ncaaw: 2.0, nhl: 2.6, soccer: 1.95, nfl: 3.3, ncaaf: 3.5, tennis: 2.5 }; // (the reads mode's guess at a game's length)
+/** What one round reads of a game: [[name, path]…] — s its state ({ seen, team, fin, done }), G what the last read said of it (null: nothing). */
+function readsOf(g, s, round, now, G) {
+  const gp = `/games/${g.id}/sport/${g.sport}`, startMs = Date.parse(g.start), on = !!G && G.status !== 'scheduled';
+  const near = now > startMs - 100 * 60000 || on, far = startMs - now > FAR, first = !s.seen;
+  const out = [['light', `${gp}/light`]];
+  const every = far ? 8 : 4; // (staggered by the game's id, so the far games' feeds are spread over the rounds, not all read in one)
+  const teamsDue = !s.team && now >= startMs - TEAM_LEAD, noSeason = teamsDue && !s.season && !g.season && !(G && G.season); // (the feed says the season the teams' pages need)
+  if (first || near || noSeason || (round + (+g.id % every)) % every === 0) out.push(['feed', `${gp}/feed?version=2&view=all&viewFrame=default`], ['players', `${gp}/players`]);
+  if (on || first || near) out.push(['stats', `${gp}/stats`]);
+  if (on) out.push(['plays', `${gp}/plays`]);
+  if (teamsDue) out.push(['teams', null]); // (the teams' pages: teamReads, once the game's season is known)
+  return out;
+}
+/** A game's teams' pages, for its season (Real's /seasonfeed and /schedule answer 400 without one) */
+const teamReads = (g, season) => [g.a, g.h].filter(Boolean).flatMap(t => { const tp = `/teams/${t}/sport/${g.sport}`;
+  return [['team', tp], ['seasonfeed', `${tp}/seasonfeed?season=${season}`], ['schedule', `${tp}/schedule?season=${season}`], ['recentgames', `${tp}/recentgames`], ['roster', `${tp}/roster/stats?gameId=${g.id}`]].map(([n, u]) => [t, n, u]); });
 (async () => {
+  if (MODE === 'reads') { // no request: the rounds over the plan's days, the GETs each would make (and without the paths Real refuses)
+    const games = planNow(), st = Object.fromEntries(games.map(g => [`${g.sport}_${g.id}`, {}])), t0 = Math.min(...games.map(g => Date.parse(g.start))) - 2 * 3600000, t1 = Math.max(...games.map(g => Date.parse(g.start))) + 6 * 3600000;
+    const R = new Set(process.env.REFUSED ? String(process.env.REFUSED).split(',') : ['/games/#/sport/#/light', '/games/#/sport/#/players', '/games/#/sport/#/plays', '/teams/#/sport/#/recentgames', '/teams/#/sport/#/roster/stats']);
+    const kind = u => u.split('?')[0].replace(/\/\d+/g, '/#').replace(/sport\/\w+/, 'sport/#');
+    const rows = []; let dayAt = -Infinity;
+    for (let round = 0, now = t0; now <= t1; round++, now += EVERY) {
+      let all = 0, asked = 0, live = 0, open = 0;
+      if (now - dayAt >= 30 * 60000) { all += 2 * SPORTS.length * DAYS.length; asked += SPORTS.length * DAYS.length; dayAt = now; } // (each sport and day: Real's home list, and /games/{s}/day/{d} — refused signed out)
+      for (const g of games) { const s = st[`${g.sport}_${g.id}`]; if (s.done) continue; const sm = Date.parse(g.start), endMs = sm + (LEN_H[g.sport] || 2.5) * 3600000;
+        const G = now < sm ? { status: 'scheduled' } : now < endMs ? { status: 'inprogress' } : { status: 'final', isClosed: true };
+        open++; if (G.status === 'inprogress') live++;
+        for (const [n, u] of readsOf(g, s, round, now, G)) { if (n === 'teams') { s.team = true; for (const [, , u2] of teamReads(g, 2027)) { all++; if (!R.has(kind(u2))) asked++; } continue; } all++; if (!R.has(kind(u))) asked++; }
+        s.seen = true; if (isFinal(G)) { s.fin = (s.fin || 0) + 1; if (s.fin >= 2) s.done = true; } }
+      rows.push({ at: new Date(now).toISOString(), round, open, live, all, asked });
+    }
+    const later = rows.slice(1), peak = later.reduce((a, b) => (b.asked > a.asked ? b : a)), mostLive = later.reduce((a, b) => (b.live > a.live ? b : a));
+    const line = r => `  ${r.at.slice(5, 16)}Z round ${String(r.round).padStart(3)} · ${String(r.live).padStart(2)} in play · ${String(r.open).padStart(2)} open · ${String(r.asked).padStart(3)} GETs (${r.all} if nothing were refused)`;
+    console.log(`reads: ${games.length} games · ${rows.length} rounds of ${EVERY / 60000} min from ${rows[0].at.slice(0, 16)}Z · Real asked ${rows.reduce((n, r) => n + r.asked, 0)} times in all (${rows.reduce((n, r) => n + r.all, 0)} if nothing were refused) · refused taken as: ${[...R].join(', ') || 'none'}`);
+    console.log(`the first round: ${rows[0].asked} GETs (${rows[0].all}) — every game's first read, the teams' pages of the games within ${TEAM_LEAD / 3600000} h, the day lists`);
+    console.log(`the busiest round after it: ${peak.at.slice(0, 16)}Z — ${peak.asked} GETs (${peak.all}), ${peak.live} in play · the most in play: ${mostLive.at.slice(0, 16)}Z — ${mostLive.live} in play, ${mostLive.asked} GETs (${mostLive.all})`);
+    console.log('by hour (the busiest round of each):');
+    const hours = new Map(); for (const r of rows) { const h = r.at.slice(0, 13); if (!hours.has(h) || r.asked > hours.get(h).asked) hours.set(h, r); }
+    for (const r of hours.values()) if (r.open) console.log(line(r));
+    return;
+  }
   const proxy = process.env.HTTPS_PROXY || '';
   b = await puppeteer.launch({ executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', args: ['--no-sandbox', ...(proxy ? [`--proxy-server=${proxy}`] : [])] });
   await headers();
@@ -91,12 +153,13 @@ const isFinal = g => !!g && (g.isClosed === true || /final|closed|complete/i.tes
     saveStats(); await b.close(); return;
   }
   primeLast();
-  const plan = JSON.parse(fs.readFileSync(PLAN, 'utf8'));
-  const games = plan.lists.flatMap(l => l.games).filter((g, i, a) => a.findIndex(x => x.sport === g.sport && x.id === g.id) === i);
+  const games = planNow();
   const st = Object.fromEntries(games.map(g => [`${g.sport}_${g.id}`, { fin: 0, team: false, done: false }]));
   const ST = path.join(WORK, 'collect-state.json'); if (fs.existsSync(ST)) Object.assign(st, JSON.parse(fs.readFileSync(ST, 'utf8')));
   let round = +(process.env.ROUND || 0), dayAt = 0;
   if (!process.env.ROUND && fs.existsSync(path.join(WORK, 'collect-round'))) round = +fs.readFileSync(path.join(WORK, 'collect-round'), 'utf8') + 1;
+  log(`run: ${games.length} games · days ${DAYS.join(',')} · sports ${SPORTS.join(',')} · from round ${round}${refused.size ? ` · refused before: ${[...refused].join(', ')}` : ''}`);
+  for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { log(`${sig} — stopped; the state of the last whole round is kept, and a restart carries on from the next`); saveStats(); process.exit(0); });
   for (;;) {
     const t0 = Date.now(); stats.rounds++;
     if (fs.existsSync(path.join(WORK, 'stop-collect'))) break;
@@ -104,25 +167,24 @@ const isFinal = g => !!g && (g.isClosed === true || /final|closed|complete/i.tes
     if (Date.now() - dayAt >= 30 * 60000) { await dayLists(round); dayAt = Date.now(); }
     let live = 0, open = 0, before = stats.req, okBefore = stats.ok;
     await Promise.all(games.map(async g => {
-      const k = `${g.sport}_${g.id}`, s = st[k]; if (s.done) return; if (cutOf(g)) { if (!s.cut) { s.cut = true; log(`${k} cut — not read any more (collect-cut)`); } return; } open++;
-      const gp = `/games/${g.id}/sport/${g.sport}`, dir = `snaps/${k}`;
-      let G = null; const lt = await get(`${gp}/light`);
-      if (typeof lt === 'string') { keep(dir, 'light', round, lt); try { G = JSON.parse(lt).game; } catch {} }
-      const startMs = Date.parse(g.start), near = Date.now() > startMs - 100 * 60000 || (G && G.status !== 'scheduled');
-      if (round === 0 || near || round % 4 === 0) { const f = await get(`${gp}/feed?version=2&view=all&viewFrame=default`); if (typeof f === 'string') { keep(dir, 'feed', round, f); if (!G) try { G = JSON.parse(f).game; } catch {} }
-        const pl = await get(`${gp}/players`); if (typeof pl === 'string') keep(dir, 'players', round, pl); }
-      if (G && G.status !== 'scheduled' || round === 0 || near) { const s2 = await get(`${gp}/stats`); if (typeof s2 === 'string') keep(dir, 'stats', round, s2); }
-      if (G && G.status !== 'scheduled') { live++; const pls = await get(`${gp}/plays`); if (typeof pls === 'string') keep(dir, 'plays', round, pls); }
-      if (!s.team) { // once: the teams' pages the reading asks for
-        const season = G && G.season;
-        for (const t of [g.a, g.h]) { if (!t) continue; const tp = `/teams/${t}/sport/${g.sport}`;
-          for (const [n, u] of [['team', tp], ['seasonfeed', `${tp}/seasonfeed?season=${season}`], ['schedule', `${tp}/schedule?season=${season}`], ['recentgames', `${tp}/recentgames`], ['roster', `${tp}/roster/stats?gameId=${g.id}`]]) {
-            const x = await get(u); if (typeof x === 'string') keep(`teams/${g.sport}_${t}`, n, round, x); } }
-        if (g.sport === 'tennis' && G) for (const pid of [G.awayPlayerId, G.homePlayerId]) { if (!pid) continue; const pp = `/players/${pid}/sport/tennis`;
-          for (const [n, u] of [['player', pp], ['seasonfeed', `${pp}/seasonfeed`]]) { const x = await get(u); if (typeof x === 'string') keep(`players/tennis_${pid}`, n, round, x); } }
-        s.team = true;
+      const k = `${g.sport}_${g.id}`, s = st[k] = st[k] || { fin: 0, team: false, done: false }; if (s.done) return; if (cutOf(g)) { if (!s.cut) { s.cut = true; log(`${k} cut — not read any more (collect-cut)`); } return; } open++;
+      const dir = `snaps/${k}`; let G = s.G ? { status: s.G } : null;
+      for (const [n, u] of readsOf(g, s, round, Date.now(), G)) {
+        if (n === 'teams') { const season = (G && G.season) || s.season || g.season; if (!season) continue; // (no season yet: next round, once the feed has said it)
+          for (const [t, nn, u2] of teamReads(g, season)) { const x = await get(u2); if (typeof x === 'string') keep(`teams/${g.sport}_${t}`, nn, round, x); }
+          s.team = true; continue; }
+        if (n === 'plays' && !(G && G.status !== 'scheduled')) continue;
+        const x = await get(u); if (typeof x !== 'string') continue;
+        keep(dir, n, round, x);
+        if (n === 'light' || n === 'feed') try { const g2 = JSON.parse(x).game; if (g2) { G = g2; if (g2.season) s.season = g2.season; } } catch {}
       }
+      if (g.sport === 'tennis' && G && G.awayPlayerId && !s.tnp) { for (const pid of [G.awayPlayerId, G.homePlayerId]) { if (!pid) continue; const pp = `/players/${pid}/sport/tennis`;
+        for (const [n, u] of [['player', pp], ['seasonfeed', `${pp}/seasonfeed`]]) { const x = await get(u); if (typeof x === 'string') keep(`players/tennis_${pid}`, n, round, x); } } s.tnp = true; }
+      s.seen = true; if (G) s.G = G.status;
+      if (G && G.status !== 'scheduled' && !isFinal(G)) live++;
       if (isFinal(G)) { s.fin++; if (s.fin >= 2) { s.done = true; log(`${k} final twice — its reads stop`); } }
+      else if (G && OFF.test(String(G.status || ''))) { s.done = true; log(`${k} ${G.status} — its reads stop`); }
+      else if ((!G || G.status === 'scheduled') && Date.now() > Date.parse(g.start) + 6 * 3600000) { s.done = true; log(`${k} still not begun 6 h past its start — its reads stop`); }
     }));
     fs.writeFileSync(ST, JSON.stringify(st)); fs.writeFileSync(path.join(WORK, 'collect-round'), String(round));
     log(`round ${round}: ${open} open, ${live} in play, ${stats.req - before} GETs in ${Math.round((Date.now() - t0) / 1000)}s · total ${stats.req} · 429s ${stats.e429} · 401/403 ${stats.e401} · other ${stats.other} · ${(stats.bytes / 1e6).toFixed(1)} MB kept`);

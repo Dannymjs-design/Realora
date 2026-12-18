@@ -72,7 +72,62 @@ pull code by text markers break if a helper moves out of their block; a `BETS_V`
 ## The games list (🎯) on many games at once
 - `collect.js` — one snapshot loop for every game of a run (signed out, GET only, two reads at a time, spaced, back-off on a 429; only changed responses written, gzipped): `snaps/<sport>_<id>/`, `teams/`, `players/`, `daylists/`. Its header says how to run it.
 - `gameslist.js` — the harness: one headless browser per list (each its own storage), each holding its games list on screen, served from those snapshots with a stand-in Claude per sport; after each collector round it dumps every view and the 🔧 log to `OUT/list<N>/step<NN>/`. Its header gives the plan file's shape and the run settings. Snapshots are never committed; delete them once the run is merged.
-- Control files in `WORK` / `OUT`, read as the run goes: `collect-max` (`1@<ISO>`: one read at a time from then — when another watch reads Real too), `collect-cut` (`{"startFrom": ISO, "at": ISO}`: from `at` on, games starting at or after `startFrom` are no longer read), `stop-gl` (the harness dumps every tab once more and stops), `STATUS-NOTE.txt` (its text is added to every `STATUS.txt` — a restart, a gap in the snapshots). A SIGTERM saves each tab's storage before the harness stops.
+- `games.js` — the same snapshots, one game a page, deep: see "Every game of two days" below.
+- Shared by the two harnesses: `serve.js` (Real answered from the snapshots), `standin.js` (the stand-in Claude, every sport the panel reads — football too) and `page.js` (the page's stand-in Tampermonkey, the request rules, the 🔧 report worked out from a store, memory).
+- Control files in `WORK` / `OUT`, read as the run goes: `collect-max` (`1@<ISO>`: one read at a time from then — when another watch reads Real too), `collect-cut` (`{"startFrom": ISO, "at": ISO}`: from `at` on, games starting at or after `startFrom` are no longer read), `stop-collect` (the collector stops before its next round), `stop-gl` (the harness dumps every tab once more and stops), `stop-games` (games.js the same), `STATUS-NOTE.txt` (its text is added to every `STATUS.txt` — a restart, a gap in the snapshots). A SIGTERM saves each tab's storage before the harness stops; the collector's, its state as of its last whole round.
+
+## Every game of two days (Fri Dec 18 – Sat Dec 19 2026)
+
+The user (Dec 17 2026): "watch all the games tomorrow and the next day" — every game on Real's Eastern day lists of both days, through
+the panel. One collector reads Real for the whole plan; `gameslist.js` holds the plan's games lists, and `games.js` follows games one at a
+time a page. Nothing of it touches the script; the snapshots stay in a scratch folder.
+
+1. **The day lists** (a few GETs a sport and day): `WORK=<scratch> node tools/watch/collect.js probe` — prints both days' games (today and
+   tomorrow, Eastern; `DAYS=2026-12-18,2026-12-19` to name them) and keeps Real's lists in `WORK/daylists/`.
+2. **The plan**: `WORK=<scratch> node tools/watch/plan.js` → `WORK/plan.json`: every game of the sports the stand-in answers (NBA, men's
+   and women's college basketball, the NHL, soccer, tennis, the NFL, college football — `SPORTS` to choose), postponed and cancelled ones
+   left out, cut into lists of at most 8 (`MAX`) by day, sport and start (`WINDOW` 3 h), kinds `both`, `team`, `props` in turn (`KINDS`).
+   `PROBE=<probe output>` reads the printed list instead. Each game carries `{ id, sport, start, label, a, h, day, season }`.
+3. **How hard it reads Real**: `WORK=<scratch> node tools/watch/collect.js reads` asks nothing and prints the GETs each round would make
+   (the first round, the busiest, by hour). For the 95 games of Dec 18–19: 252 GETs in the first round, then 30–93 a 4-minute round —
+   the busiest Saturday 16:00Z (14 games in play), the most in play Saturday 02:00Z (22, 54 GETs) — 17,855 in all over 44 hours,
+   two at a time, 200 ms apart, plus one page of Real's loaded a round for its signed-out headers. What Real refuses signed out (`/light`,
+   `/players`, `/plays`, a team's `/recentgames` and `/roster/stats`, `/games/{sport}/day/{day}`) is asked three times and then not
+   again (`WORK/collect-refused.json`, kept across a restart).
+4. **The collector**, in the background for the whole run: `WORK=<scratch> nohup node tools/watch/collect.js run > <scratch>/collect.out &`.
+   Rounds every 4 minutes (`EVERY`), the day lists every 30 minutes, a game's feed every round from 100 minutes before its start (every
+   4th before, every 8th more than 6 hours off — `FAR`), its box from then, its teams' pages once 8 hours before (`TEAM_LEAD`), done when
+   final twice. A restart on the same `WORK` carries on from the next round; `WORK/stop-collect` stops it.
+5. **The lists**: `WORK=<scratch> OUT=<scratch>/gl-out OPEN_BEFORE=2 SCRIPT=<your copy of the script> nohup node tools/watch/gameslist.js &`
+   — each list's browser opens 2 hours before its first game, its games picked on their own day's chip (a Saturday list built on Friday
+   night picks tomorrow), and closes itself once every game is final and `FINAL_EXTRA` (30 minutes) past (`OUT/list<N>/CLOSED`).
+6. **The games one at a time a page**: `WORK=<scratch> OUT=<scratch>/games-out MAXG=8 SCRIPT=<your copy> nohup node tools/watch/games.js &`
+   — each game in its own browser context (its own storage), opened 75 minutes before its start (`PRE_LEAD`) so the panel makes its own
+   pre-game reading, Refresh pressed once past halfway (the 2nd intermission in hockey) and once late (`REFRESH=half,late`), closed 30
+   minutes after the final (`POST`) once the reviews are in. At most `MAXG` at once: when more are due, one of each sport not yet running
+   first, then the earliest; a game that waits opens late, in play (said in `STATUS.txt`), and one over before a place is free is
+   "missed". `GAMES=nba:24261,nfl:… ` (or a file, one `sport:id` a line) follows only those; a restart on the same `OUT` carries on.
+   After each collector round every game in play or final is dumped to `OUT/<sport>_<id>/step<NN>/` — `panel.txt` (the panel as
+   shown, then each reading's head — the LIVE line, the tiles — and every tab with its folds open, Props and Combos in both line modes,
+   📈 and 🔧), `diag.txt` (the 🔧 report as copied), `store.json`, `shot.png`; `OUT/STATUS.txt` once a minute.
+7. **Read them as the user would** (steps 4–6 of the weekend watch above): every view at every step, every 🔧 entry sorted into a
+   defect or the harness, each defect fixed with a check that fails before; up to 5 feature ideas.
+
+Settings in both harnesses are the script's `DEFAULTS` with a stand-in API key (Kalshi's clock off, no Edge key); `BUDGET=<dollars>`
+and `SETTINGS='{"together":false,"learnAuto":false}'` change them (those two stop the panel reading other games in the background,
+which most of a page's CPU goes to before its game starts). A replay of old snapshots: `CLOCK_FROM=<ISO>` runs the page clock from then.
+
+**Memory and CPU** (measured Dec 18 2026 on the 4-core, 15 GB container, the script at 1.69.0; PSS — shared pages split between their
+users, so it adds up; RSS added up runs about twice as high):
+- `games.js`: 1 game and the harness 0.43 GB, 4 games 0.94 GB (RSS added up 2 GB) — each further game about 0.15–0.2 GB, growing a
+  little over its life as its storage fills: `MAXG=8` about 1.5–2 GB. Its Chrome used about a quarter of a core for 4 games over their
+  lives, more while a reading is made.
+- `gameslist.js`: one list of 5 games and the harness 0.4 GB (RSS added up 1.5 GB). Dec 18–19's 17 lists with `OPEN_BEFORE=2` are at
+  most 6 open at once (Friday 23:00Z): about 2.5 GB.
+- `collect.js`: 0.5 GB (the page of Real it loads for the headers), little CPU between rounds; the snapshots about 2 MB a game over its
+  whole life (gzipped, only changed answers kept) — 11 games of Dec 16–17 took 20 MB.
+- Saturday's busiest stretch has 26 games due at once (with games.js's 75 minutes before and 30 after): keep `MAXG` at 8 and let the rest
+  open as places free — or run two games.js on two `OUT`s with `GAMES` split by sport, if the memory is there.
 
 ## A signed-in helper browser (1.64.2): Real's answers, replayed here
 
