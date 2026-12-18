@@ -1,0 +1,150 @@
+// 1.70.1 (w1) — UMBC @ MD (women's college, Dec 18 2026, final 54-83) watched on 1.70.0 through the panel and a games list, and what the
+// watch found on screen:
+//   1  two of UMBC's players are "A. Williams" on Real (Angela and Alaina), with Heidi Williams beside them: "On the floor — UMBC:
+//      A. Williams 9m 1F, …, A. Williams 3m 2F" said neither which one, and one Williams on the floor was "Williams" of three (flrHtml)
+//   2  "Foul trouble — UMBC: A. Williams 4 fouls, one from out" — which one (ftrHtml)
+//   3  the Total tile's held line: "Over 117.5 fell to 86% — the line past the bar moved out" at the 85% bar — it had left for the range
+//      rule (inside its likely range), its chance still at the bar (ladTot)
+//   4  the Spread tile's model line from the side behind: "scoring model now: MD by 16.0 — 19.3 over on track" beside "on track for MD by
+//      35.3" — over / under in UMBC's terms while both figures were MD's (mdlLineHtml)
+//   5  at the end of the 2nd quarter Real's clock read 0:00 with 0.8 in its tenths: the LIVE line ran to "0:00.0", every tile and card said
+//      "19:59 left" — the ticker slid the lines (priced at Real's whole seconds) by the tenths (tickLeft, startTick)
+//   6  "MD up 29 · a blowout: MD's starters likely sit" under "End of the 4th quarter" (blowNoteOf)
+//   7  the list's row at "End 4th" (Real's final not posted yet): the winner row lost its chance now and had no ✓ (multiNow's reg)
+// Made-up rows and games in Real's shapes. Display only: no request, no Claude call, nothing new to Claude, the review, the learners or Edge.
+//   node tests/v1701w1_unit.js   (RP_FILE=<another copy of the script> runs it on that copy: on 169043d every check but the "(guard)"
+//   ones fails; a name the copy lacks makes its checks fail, never the file stop)
+'use strict';
+process.env.TZ = 'UTC';
+const fs = require('fs'), path = require('path');
+const { load: load0, check, done } = require('./_script');
+const FILE = process.env.RP_FILE || undefined;
+const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+const has = n => new RegExp(`(?:(?:function\\*?|const|let|var)\\s+${n}\\b|,\\s*${n}\\s*=)`).test(SRC);
+const load = (names, store = {}, opts = {}) => load0(names.filter(n => has(n.replace(/^~/, ''))), store, { ...opts, ...(FILE ? { file: FILE } : {}) });
+const txt = h => String(h || '').replace(/<svg[^]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, false, `threw: ${e && e.message}`); } check(what, !!r[0], r[1]); };
+
+// ── the made-up game: UMBC @ MD, women's college (10-minute quarters) ──
+const GID = 401916042, A = 2378, H = 120, NM = { a: ['UMBC', 'UMBC Retrievers'], h: ['MD', 'Maryland Terrapins'] }, DT = new Date(Date.now() - 1.5 * 3600e3).toISOString();
+const game = (per, mm, ss, a, h, x = {}) => ({ id: GID, sport: 'ncaaw', season: 2027, seasonType: 'regularseason', status: 'inprogress', isClosed: false, dateTime: DT, awayTeamId: A, homeTeamId: H,
+  awayTeam: { id: A, key: 'UMBC', name: 'UMBC' }, homeTeam: { id: H, key: 'MD', name: 'Maryland' }, period: per, periodName: String(per), timeRemainingMinutes: mm, timeRemainingSeconds: ss, clockDecimal: null, awayTeamScore: a, homeTeamScore: h, ...x });
+const STAMP = Date.parse('2026-12-18T16:40:00.000Z');
+const sv = (min, pf, pts) => [{ type: 8, label: 'min', value: min }, { label: 'pts', value: pts }, { label: 'reb', value: 3 }, { label: 'ast', value: 1 }, { label: 'fg', value: '3/7' }, { label: '3fg', value: '1/3' }, { label: 'fts', value: '1/2' }, { label: 'to', value: 1 }, { label: 'pf', value: pf }];
+const row = (id, tid, first, last, disp, mins, on, pf, st) => ({ id: 9000 + id, sport: 'ncaaw', season: 2027, playerId: id, teamId: tid, position: 'G', started: st ? 1 : 0, minutes: mins, seconds: 0,
+  onCourtAt: new Date(on ? STAMP : STAMP - 400000).toISOString(), gameStatus: 'inprogress', dateTime: DT, didNotPlay: false, statValues: sv(mins, pf, 6),
+  player: { id, sport: 'ncaaw', teamId: tid, firstName: first, lastName: last, displayName: disp }, team: { id: tid, key: tid === H ? 'MD' : 'UMBC' } });
+// UMBC: Angela Williams and Alaina Williams (both "A. Williams" on Real), Heidi Williams ("H. Williams"), and four others; MD: eight with names of their own
+const UMBC = on => [
+  row(1, A, 'Angela', 'Williams', 'A. Williams', 17, on.has(1), 4, true), row(2, A, 'Alaina', 'Williams', 'A. Williams', 16, on.has(2), 2, true), row(3, A, 'Heidi', 'Williams', 'H. Williams', 15, on.has(3), 1, true),
+  row(4, A, 'Maddie', 'Crowley', 'M. Crowley', 14, on.has(4), 1, true), row(5, A, 'Rainey', 'Welson', 'R. Welson', 14, on.has(5), 0, true), row(6, A, 'Kenzie', 'Pace', 'K. Pace', 9, on.has(6), 0, false),
+  row(7, A, 'Liv', 'Moss', 'L. Moss', 8, on.has(7), 1, false), row(8, A, 'Bree', 'Hall', 'B. Hall', 6, on.has(8), 0, false)];
+const MD = () => [[11, 'Oluchi', 'Thiero'], [12, 'Kaylene', 'Smikle'], [13, 'Saylor', 'Poffenbarger'], [14, 'Shiloh', 'Ewers'], [15, 'Amiyah', 'Reynolds'], [16, 'Breanna', 'Ford'], [17, 'Mir', 'Mcleod'], [18, 'Ava', 'Ober']]
+  .map(([id, f, l], i) => row(id, H, f, l, `${f[0]}. ${l}`, [18, 17, 16, 15, 15, 9, 8, 6][i], i < 5, 1, i < 5));
+const rec = { at: Date.now() - 3 * 3600e3, ver: 'test', kind: 'pre', sport: 'ncaaw', label: 'UMBC @ MD', names: NM, frac: 1, fracRaw: 1, bar: 60, tb: 85, live: null,
+  pred: { summary: 's', winner: { team: 'MD', win_probability: 95, projected_score: 'UMBC 55 - MD 81' }, projected_points: { away: 55, home: 81 },
+    team_picks: [{ market: 'Moneyline', pick: 'MD', team: 'MD', counts: 'score', confidence: 95, reason: 'r', against: 'a' }], player_props: [], player_projections: [], poll_picks: [], period_points: [], team_stats: [], market_reads: [], key_factors: ['k'], risks: ['r'] } };
+
+const NAMES = ['cur', 'view', 'settings', 'tagBets', 'flrHtml', 'ftrHtml', 'sideNm', 'ladTot', 'ladHoldMem', 'mdlLineHtml', 'tickLeft', 'periodLeft', 'startTick', '~tickBase', 'tickAt', 'clockTxt', 'blowNoteOf', 'blowHeadHtml', 'multiNow', 'multiHtml'];
+const S = load(NAMES, { settings: { minConf: 60, totalsHigh: true, open: true } });
+const setGame = (g, box) => Object.assign(S.cur, { sport: 'ncaaw', key: `ncaaw:${GID}`, gameId: GID, watch: { sport: 'ncaaw', id: GID }, game: g, gameAt: Date.now(), liveBox: box || [...UMBC(new Set([1, 2, 4, 5, 6])), ...MD()], boxAt: Date.now(), livePeriods: [], liveTeamBox: [], liveInjuries: [], data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done' });
+if (S.tagBets) S.tagBets(rec.pred, NM, 'ncaaw');
+
+// ── 1. On the floor ──
+{
+  setGame(game(3, 6, 0, 40, 58));
+  const h = () => txt(S.flrHtml(S.cur.game, 'ncaaw', NM));
+  const h1 = h();
+  T('1. both "A. Williams" on the floor: each by her full name — "Angela Williams 17m 4F", "Alaina Williams 16m 2F" — never "A. Williams" twice', () => [/UMBC : .*Angela Williams 17m 4F/.test(h1) && /Alaina Williams 16m 2F/.test(h1) && !/A\. Williams/.test(h1), h1]);
+  setGame(game(3, 6, 0, 40, 58), [...UMBC(new Set([2, 4, 5, 6, 7])), ...MD()]);
+  const h2 = h();
+  T('…one of them on the floor, the other on the bench: "Alaina Williams", never a bare "Williams" of three', () => [/Alaina Williams 16m 2F/.test(h2) && !/(^|[ ,:]) ?Williams \d/.test(h2.replace(/Alaina Williams/g, '')), h2]);
+  setGame(game(3, 6, 0, 40, 58), [...UMBC(new Set([3, 4, 5, 6, 7])), ...MD()]);
+  const h3 = h();
+  T('…Heidi on the floor: "H. Williams" (her own display name), never "Williams"', () => [/H\. Williams 15m 1F/.test(h3) && !/[:,] Williams /.test(h3), h3]);
+  T('(guard) names no one else on the side shares stay the last name: "Crowley 14m 1F", "Thiero 18m 1F"', () => [/Crowley 14m 1F/.test(h3) && /Thiero 18m 1F/.test(h3), h3]);
+}
+
+// ── 2. Foul trouble ──
+{
+  setGame(game(3, 6, 0, 40, 58));
+  const h = txt(S.ftrHtml(rec, S.cur.game, 'ncaaw', NM));
+  T('2. "Foul trouble — UMBC: Angela Williams 4 fouls, one from out" — not "A. Williams", which her teammate is too', () => [/Foul trouble — UMBC : Angela Williams 4 fouls, one from out/.test(h) && !/A\. Williams/.test(h), h]);
+  T('(guard) a starter with a name of her own keeps Real\'s display name (sideNm, display first)', () => {
+    const b = [...UMBC(new Set([1, 2, 4, 5, 6])), ...MD()]; b[3].statValues = sv(14, 4, 6); setGame(game(3, 6, 0, 40, 58), b);
+    const x = txt(S.ftrHtml(rec, S.cur.game, 'ncaaw', NM)); return [/M\. Crowley 4 fouls, one from out/.test(x), x];
+  });
+}
+
+// ── 3. the Total tile's held line ──
+{
+  setGame(game(3, 4, 30, 47, 73));
+  const draw = () => txt(S.ladTot(rec)?.html);
+  const h0 = draw(), m = /Over (\d+\.5) (\d+)% ← the line past the 85% bar now/.exec(h0);
+  T('(guard) the Total tile names its Over past the 85% bar', () => [!!m, h0.slice(0, 400)]);
+  let inR = null, any = [];
+  if (m && S.ladHoldMem) {
+    const L0 = +m[1];
+    for (let L = L0 + 1; L <= L0 + 12 && !inR; L++) { // (a line named a moment ago, tighter than the first past the bar now — still at the bar by its chance, inside the range)
+      S.ladHoldMem.set(`ncaaw:${GID}|tO`, { k: L - 0.5, c: null, out: null, B: 85 });
+      const h = draw(), o = /Over (\d+\.5) (fell to (\d+)%|is inside its likely range now \( ?(\d+)% ?\)) — the line past the bar moved out/.exec(h);
+      if (o) { any.push(o[0]); if (+(o[3] || o[4]) >= 85) inR = o; }
+    }
+  }
+  T('3. a held Over that left for the range rule at 85%+: "Over N is inside its likely range now (87%) — …", never "fell to 87%" at the 85% bar', () => [!!inR && /is inside its likely range now/.test(inR[0]) && !any.some(x => /fell to (8[5-9]|9\d)%/.test(x)), any]);
+  T('(guard) a held line under the bar still says "fell to N%"', () => { if (!m || !S.ladHoldMem) return [false, 'no tile']; S.ladHoldMem.set(`ncaaw:${GID}|tO`, { k: +m[1] + 29.5, c: null, out: null, B: 85 }); const h = draw(); return [/Over \d+\.5 fell to \d+% — the line past the bar moved out/.test(h) && !/fell to (8[5-9]|9\d)%/.test(h), (h.match(/Over \d+\.5 [^—]+— the line past the bar moved out/) || [h.slice(0, 300)])[0]]; });
+}
+
+// ── 4. the model line from the side behind ──
+{
+  setGame(game(2, 4, 33, 22, 34));
+  const n = { ticks: false, secs: 1500 }, mk = (have, more, who, oth) => ({ have, more, kind: 'margin', who, oth });
+  const a = txt(S.mdlLineHtml(n, mk(-12, -23.3, 'UMBC', 'MD'), -16));
+  T('4. both figures MD\'s, the head UMBC\'s: "scoring model now: MD by 16.0 — 19.3 under on track" (MD\'s 16 under its 35.3) — it said "over"', () => [a === 'scoring model now: MD by 16.0 — 19.3 under on track', a]);
+  const b = txt(S.mdlLineHtml(n, mk(-1, -3, 'UMBC', 'MD'), 2));
+  T('…one figure each side ("UMBC by 2.0" against "MD by 4.0"): "— 6.0 toward UMBC from on track"', () => [b === 'scoring model now: UMBC by 2.0 — 6.0 toward UMBC from on track', b]);
+  const c = txt(S.mdlLineHtml(n, mk(12, 23.3, 'MD', 'UMBC'), 16));
+  T('(guard) the head\'s own side ahead in both: as before — "scoring model now: MD by 16.0 — 19.3 under on track"', () => [c === 'scoring model now: MD by 16.0 — 19.3 under on track', c]);
+  const d = txt(S.mdlLineHtml(n, { have: 73, more: 70, kind: 'count' }, 148));
+  T('(guard) the total: as before — "scoring model now: 148.0 — 5.0 over on track"', () => [d === 'scoring model now: 148.0 — 5.0 over on track', d]);
+}
+
+// ── 5. the time left at Real's 0:00 with tenths ──
+{
+  const g = game(2, 0, 0, 32, 41, { clockDecimal: '0.8' });
+  setGame(g);
+  T('5. Real\'s 0:00 with 0.8 in its tenths: the lines\' clock is Real\'s whole seconds (0), the LIVE line\'s its tenths (0.8)', () => [S.tickLeft && S.tickLeft(g, 'ncaaw') === 0 && S.periodLeft(g, 'ncaaw') === 0.8, [S.tickLeft && S.tickLeft(g, 'ncaaw'), S.periodLeft(g, 'ncaaw')]]);
+  let base = null; try { S.startTick(); base = S.tickBase; } catch (e) { base = { err: e.message }; }
+  T('…the ticker\'s base is the lines\' clock: the 2nd half\'s 20:00 shown at "0:00.0" is "20:00 left", never "19:59"', () => { const left = base && Number.isFinite(base.left) ? S.tickAt(1200, 0, 0, base.left - 0).left : NaN; return [S.clockTxt(left) === '20:00', { base, shown: S.clockTxt(left) }]; });
+  const g2 = game(4, 0, 14, 60, 70, { clockDecimal: '14.5' }); setGame(g2); try { S.startTick(); } catch { /* the base below */ }
+  T('…in a last minute the lines\' time left is the LIVE line\'s to the tenth: "0:14.5" at Real\'s 14.5, never "0:14.0"', () => { const b = S.tickBase, left = b ? S.tickAt(14, 0, 0, b.left - 14.5).left : NaN; return [S.clockTxt(left) === '0:14.5', { base: b, shown: S.clockTxt(left) }]; });
+  const g3 = game(3, 4, 30, 47, 73); setGame(g3); try { S.startTick(); } catch { /* the base below */ }
+  T('(guard) no tenths: the same number as periodLeft (270 s)', () => [S.tickBase && S.tickBase.left === 270 && (!S.tickLeft || S.tickLeft(g3, 'ncaaw') === S.periodLeft(g3, 'ncaaw')), S.tickBase]);
+}
+
+// ── 6. the blowout note at the end of regulation ──
+{
+  const gE = game(4, 0, 0, 54, 83, { periodName: 'End 4th' });
+  setGame(gE);
+  T('6. "End 4th", MD up 29: no blowout note ("MD\'s starters likely sit") — regulation is over', () => [S.blowNoteOf(gE, 'ncaaw') === null && txt(S.blowHeadHtml(gE, rec)) === '', [S.blowNoteOf(gE, 'ncaaw'), txt(S.blowHeadHtml(gE, rec))]]);
+  const g4 = game(4, 3, 0, 49, 78); setGame(g4);
+  T('(guard) with 3:00 left and MD up 29: the note as before', () => { const h = txt(S.blowHeadHtml(g4, rec)); return [S.blowNoteOf(g4, 'ncaaw') !== null && /MD up 29/.test(h), h]; });
+}
+
+// ── 7. the games list's row at "End 4th" ──
+{
+  const NOW = Date.now(), store = { settings: { minConf: 60, learn: true }, multi: { v: 1, sets: [{ id: 'm1', made: NOW - 6 * 3600e3, kind: 'team', games: [{ key: `ncaaw:${GID}`, sport: 'ncaaw', id: GID, label: 'UMBC @ MD', start: NOW - 1.9 * 3600e3 }] }] }, [`pred:ncaaw:${GID}`]: JSON.parse(JSON.stringify(rec)) };
+  const L = load(['cur', 'view', 'settings', 'multiNow', 'multiHtml', 'tagBets'], store);
+  const gE = game(4, 0, 0, 54, 83, { periodName: 'End 4th' });
+  Object.assign(L.cur, { sport: 'ncaaw', key: `ncaaw:${GID}`, gameId: GID, watch: { sport: 'ncaaw', id: GID }, game: gE, gameAt: Date.now(), liveBox: [], boxAt: Date.now(), livePeriods: [], liveTeamBox: [], liveInjuries: [], phase: 'done' });
+  const nw = L.multiNow ? L.multiNow({ key: `ncaaw:${GID}`, sport: 'ncaaw', id: GID, label: 'UMBC @ MD', start: NOW - 1.9 * 3600e3 }, store[`pred:ncaaw:${GID}`]) : null;
+  T('7. multiNow at "End 4th" with a winner: live, and regulation over (reg)', () => [!!nw && nw.st === 'live' && nw.reg === 1, nw]);
+  let h = ''; try { L.view.multi = 'm1'; h = txt(L.multiHtml()); } catch (e) { h = `threw: ${e.message}`; }
+  const r = (h.match(/UMBC @ MD NCAAW · LIVE[^]*?(?= ⋯|$)/) || [h.slice(0, 300)])[0];
+  T('…the list\'s row marks its winner row "✓ MD 95%" while Real\'s final is not posted yet', () => [/LIVE · UMBC 54-83 MD/.test(r) && /✓ MD 95%/.test(r), r]);
+  Object.assign(L.cur, { game: game(4, 3, 0, 49, 78) });
+  let h2 = ''; try { h2 = txt(L.multiHtml()); } catch (e) { h2 = `threw: ${e.message}`; }
+  const r2 = (h2.match(/UMBC @ MD NCAAW · LIVE[^]*?(?= ⋯|$)/) || [h2.slice(0, 300)])[0];
+  T('(guard) with 3:00 left: no mark yet', () => [/LIVE · UMBC 49-78 MD/.test(r2) && !/✓/.test(r2), r2]);
+}
+done();
