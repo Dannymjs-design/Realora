@@ -221,6 +221,6 @@ const OS_ON = { offscript: { s: { nba: { r: 20, f: { n: 100, sum: 7000, hit: 50 
     } finally { performance.now = real; }
   }
   check('§4 the parts timed: the redraw, the live clocks\' frame, the Live board\'s and the combos\' ticks, a reading\'s slices, the games you left', /function render\(\) \{ return slowTime\('draw', renderNow\); \}/.test(SRC) && /function tickLive\(\) \{ return slowTime\('tick', tickLiveNow\); \}/.test(SRC) && /function lbTick\(\) \{ return slowTime\('board', lbTickNow\); \}/.test(SRC) && /function sgpTick\(\) \{ return slowTime\('sgp', sgpTickNow\); \}/.test(SRC) && /const r = slowTime\('step', \(\) => wrap\(\(\) => it\.next\(\)\)\);/.test(SRC) && /ot = slowTime\('bg', \(\) => bglOnTrack\(/.test(SRC));
-  check('§4 …stored as part of the problem log (⚙\'s storage list)', /\/\^\(diag\|netx\?\|netk\|slow\)\$\/\.test\(k\) \? 'problem log'/.test(SRC));
+  check('§4 …stored as part of the problem log (⚙\'s storage list — 1.70.0\'s netn, NCAA.com\'s request count, beside it)', /\/\^\(diag\|netx\?\|netk\|netn\|slow\)\$\/\.test\(k\) \? 'problem log'/.test(SRC));
 }
 done();

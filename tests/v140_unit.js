@@ -17,6 +17,7 @@
 //      halftime look no longer promised; Refresh still reads; on (the default): as before
 //   node tests/v140_unit.js
 const { load, check, done } = require('./_script');
+const { gitShow, noHistory } = require('./_git'); // (1.70.0: a commit this checkout lacks fails in a shallow clone — tests/_git.js)
 
 const T = 60;
 const NAMES = ['sgpBuild', 'sgpRow', 'sgpLeg', 'sgpLines', 'sgpDemonLines', 'sgpDemonSearch', 'sgpDemonRow', 'sgpSimFor', 'sgpCombo', 'sgpVar', 'sgpPrice', 'sgpTally', 'sgpLearn', 'sgpRecLine',
@@ -301,8 +302,8 @@ const cl = p => Math.min(0.995, Math.max(0.005, p));
   }
   {
     // (b) a 1.36–1.39 tab reading 1.40's records
-    let old = null; try { old = require('child_process').execSync('git show 61a711e:real-predictor.user.js', { cwd: require('path').join(__dirname, '..'), encoding: 'utf8', maxBuffer: 64e6, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { old = null; }
-    if (!old) check('(no 1.39 copy in git here — the older-tab checks skipped)', true);
+    const old = gitShow('61a711e');
+    if (!old) noHistory(check, '61a711e', 'a 1.36–1.39 tab reading 1.40\'s records');
     else {
       const O = load(['sgpLearn', 'sgpRecLine', 'sgpResHtml'], {}, { src: old, fetch });
       const rows = [{ id: 'd:a+b+c', w: 'demon', n: 3, refs: ['dT1', 'dT2', 'dP1'], c: 14, ind: 6, kg: null, done: 'won', legs: ['won', 'won', 'won'] },

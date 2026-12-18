@@ -8,6 +8,10 @@ const FILE = process.env.V1636_FILE || path.join(__dirname, '..', 'real-predicto
 let n = 0, bad = 0;
 const check = (what, ok, got) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${ok || got === undefined ? '' : ` → ${typeof got === 'string' ? got : JSON.stringify(got)}`}`); };
 const L0 = (names, store = {}, opts = {}) => { try { return load(names, store, { file: FILE, ...opts }); } catch (e) { return { err: String(e).slice(0, 200) }; } };
+// (1.70.0: the games list's late news runs every script timer within 3 ms but Real's give-up — READ_LIMIT, 25 s —, kept at its own time as
+//  v158_review_unit keeps it: at 3 ms it raced the stand-in Real's 1 ms answer and, on a busy machine — the unit tests side by side —,
+//  sometimes won: L2-07's second ask "given up", the elevens never read.)
+const RL = (L0(['READ_LIMIT']).READ_LIMIT) || 25000, quickRL = (fn, ms) => { if (ms === RL) { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; } return setTimeout(fn, Math.min(+ms || 0, 3)); };
 const tryV = f => { try { return f(); } catch (e) { return { err: String(e).slice(0, 200) }; } };
 const tx = r => (r && !r.err ? `${r.done || Math.round(r.p * 1000) / 10 + '%'} ${r.txt}` : r && r.err);
 
@@ -400,7 +404,7 @@ const NOW = Date.now(), HR = 3600e3, P3 = []; // (P3: part 3's checks that wait 
   const rec = { at: NOW - 5 * HR, ver: '1.63.5', kind: 'pre', sport: 'soccer', label: 'CLT @ NE', names: { a: ['CLT', 'Charlotte'], h: ['NE', 'Revolution'] }, frac: 1, fracRaw: 1, bar: 60, live: null, start: game.dateTime, news0: { ...(n0 || {}), at: NOW - 5 * HR },
     pred: { winner: { team: 'NE', win_probability: 60 }, projected_points: { away: 1.2, home: 1.6 }, team_picks: [], player_props: [prop('Ann Ay', 1.5), prop('Bob Bee', 1.5)], player_projections: [{ player: 'Ann Ay', team: 'CLT', stats: [{ stat: 'MIN', value: '85' }] }, { player: 'Bob Bee', team: 'NE', stats: [{ stat: 'MIN', value: '85' }] }] } };
   const store = { settings: { minConf: 60, open: true, apiKey: 'sk-ant-test' }, 'pred:soccer:9': JSON.parse(JSON.stringify(rec)), multi: { v: 1, sets: [{ id: 'm1', made: NOW - 6 * HR, games: [{ key: 'soccer:9', sport: 'soccer', id: 9, label: 'CLT @ NE', start }], kind: 'props' }] } };
-  const M = L0(['mlTick', 'cur', 'wrappedFetch'], store, { fetch: f, doc: { hidden: false, title: '' }, setTimeout: (fn, ms) => setTimeout(fn, Math.min(+ms || 0, 3)), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
+  const M = L0(['mlTick', 'cur', 'wrappedFetch'], store, { fetch: f, doc: { hidden: false, title: '' }, setTimeout: quickRL, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
   const back = () => { const o = store.lnSt && store.lnSt['soccer:9']; if (o) o.ask = (+o.ask || 0) - 11 * 60000; }; // (ten minutes and more since it was asked)
   P3.push((M.err ? Promise.resolve({ err: M.err }) : (async () => {
     await M.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); reads.length = 0;
@@ -533,7 +537,7 @@ const NOW = Date.now(), HR = 3600e3, P3 = []; // (P3: part 3's checks that wait 
     news: { at: NOW - 15 * 60000, items: [], noXi: true, tm: [[1, 'CLT', 'Charlotte'], [2, 'NE', 'Revolution']] },
     pred: { winner: { team: 'NE', win_probability: 60 }, projected_points: { away: 1.2, home: 1.6 }, team_picks: [], player_props: [prop('Ann Ay', 1.5), prop('Bob Bee', 1.5)], player_projections: [{ player: 'Ann Ay', team: 'CLT', stats: [{ stat: 'MIN', value: '85' }] }, { player: 'Bob Bee', team: 'NE', stats: [{ stat: 'MIN', value: '85' }] }] } };
   const store = { settings: { minConf: 60, open: true, apiKey: 'sk-ant-test' }, 'pred:soccer:19': JSON.parse(JSON.stringify(rec)), multi: { v: 1, sets: [{ id: 'm2', made: NOW - 6 * HR, games: [{ key: 'soccer:19', sport: 'soccer', id: 19, label: 'CLT @ NE', start }], kind: 'props' }] } };
-  const M = L0(['mlTick', 'cur', 'wrappedFetch'], store, { fetch: f, doc: { hidden: false, title: '' }, setTimeout: (fn, ms) => setTimeout(fn, Math.min(+ms || 0, 3)), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
+  const M = L0(['mlTick', 'cur', 'wrappedFetch'], store, { fetch: f, doc: { hidden: false, title: '' }, setTimeout: quickRL, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
   const back = () => { const o = store.lnSt && store.lnSt['soccer:19']; if (o) o.ask = (+o.ask || 0) - 11 * 60000; };
   P3.push((M.err ? Promise.resolve({ err: M.err }) : (async () => {
     await M.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); reads.length = 0;
@@ -626,7 +630,7 @@ const NOW = Date.now(), HR = 3600e3, P3 = []; // (P3: part 3's checks that wait 
   const rec = { at: NOW - 5 * HR, ver: '1.63.5', kind: 'pre', sport: 'soccer', label: 'CLT @ NE', names: { a: ['CLT', 'Charlotte'], h: ['NE', 'Revolution'] }, frac: 1, fracRaw: 1, bar: 60, live: null, start: game.dateTime, news0: { ...(n0 || {}), at: NOW - 5 * HR },
     pred: { winner: { team: 'NE', win_probability: 60 }, projected_points: { away: 1.2, home: 1.6 }, team_picks: [], player_props: [prop('Ann Ay', 1.5), prop('Bob Bee', 1.5)], player_projections: [{ player: 'Ann Ay', team: 'CLT', stats: [{ stat: 'MIN', value: '85' }] }, { player: 'Bob Bee', team: 'NE', stats: [{ stat: 'MIN', value: '85' }] }] } };
   const store = { settings: { minConf: 60, open: true, apiKey: 'sk-ant-test' }, 'pred:soccer:29': JSON.parse(JSON.stringify(rec)), multi: { v: 1, sets: [{ id: 'm3', made: NOW - 6 * HR, games: [{ key: 'soccer:29', sport: 'soccer', id: 29, label: 'CLT @ NE', start }], kind: 'props' }] } };
-  const M = L0(['mlTick', 'cur', 'wrappedFetch'], store, { fetch: f, doc: { hidden: false, title: '' }, setTimeout: (fn, ms) => setTimeout(fn, Math.min(+ms || 0, 3)), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
+  const M = L0(['mlTick', 'cur', 'wrappedFetch'], store, { fetch: f, doc: { hidden: false, title: '' }, setTimeout: quickRL, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
   const back = () => { const o = store.lnSt && store.lnSt['soccer:29']; if (o) o.ask = (+o.ask || 0) - 11 * 60000; };
   P3.push((M.err ? Promise.resolve({ err: M.err }) : (async () => {
     await M.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); reads.length = 0;

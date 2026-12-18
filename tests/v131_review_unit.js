@@ -6,8 +6,8 @@
 // RETURN FROM TIME OFF in-game, the two headings the learner keys whole, the learner's mark after an older tab's write, the NFL-only alias,
 // and the prompts' wording.
 //   node tests/v131_review_unit.js
-const path = require('path'), cp = require('child_process');
 const { load, check, done } = require('./_script');
+const { gitShow, noHistory } = require('./_git'); // (1.70.0: a commit this checkout lacks fails in a shallow clone — tests/_git.js)
 
 const S = load(['askedReadings', 'pbpSummary', 'pbpExtras', 'diag', 'stateExtras', 'goalsOf', 'noteFix', 'fixBuilt', 'fixCover', 'briefSections', 'FIX_BUILT_V', 'READING_SYSTEM']);
 const A = 11, H = 22;
@@ -177,8 +177,9 @@ const crashed = () => Object.values(S.diag.items || {}).filter(x => /crashed/i.t
   check('a take-deeper ask in other words with the section in the briefing — filed under the section\'s own name as a take-deeper ask (it went to "would have warned")', !!Lb.fix.add['HITS, PACE & SCORE STATE'], Lb.fix);
   check('TARGET LEADER VS TOP DEFENSE: the NFL\'s (its lean-games line), never college football\'s, where nothing answers it', S.fixCover('TARGET LEADER VS TOP DEFENSE', 'nfl', 2) === 'TARGET & CARRY SHARE' && S.fixCover('TARGET LEADER VS TOP DEFENSE', 'ncaaf', 2) == null && S.fixCover('TARGET LEADER VS TOP DEFENSE', 'ncaaf', 0) == null);
   // two tabs on one store: a 1.31 take-deeper ask under a new section's own name, then a tab on 1.30.x writes the record back
-  let old = null; for (const ref of ['e34dfcb', 'deae17f', '22a6f4e']) { try { old = cp.execSync(`git show ${ref}:real-predictor.user.js`, { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 64e6, stdio: ['ignore', 'pipe', 'ignore'] }); break; } catch { old = null; } }
-  if (!old || /askedReadings/.test(old)) check('(no 1.30.x copy in git here — the two-tab learner check runs where there is one)', true);
+  let old = null; for (const ref of ['e34dfcb', 'deae17f', '22a6f4e']) { old = gitShow(ref); if (old) break; }
+  if (!old) noHistory(check, 'e34dfcb', 'two tabs on one store, one of them on 1.30.x (the learner\'s take-deeper asks)');
+  else if (/askedReadings/.test(old)) check('(the copy read is not a 1.30.x one — the two-tab learner check needs one)', false);
   else {
     const store = {}, N = load(['getLearn', 'learnSave', 'noteFix'], store), O = load(['getLearn', 'learnSave'], store, { src: old });
     let L = N.getLearn('nba'); L.games = 5;
