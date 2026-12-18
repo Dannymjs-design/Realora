@@ -1768,6 +1768,7 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
   - (a): a prop is void by the player's absence only from a box that names both sides.
   - (h1): the Total tile's shifted lines fade with their distance from the card that holds the shift, and never cross an even chance against their own on-track number. College basketball's rest learnt between readings (1.66.0 (b)'s `glLearn`) waits until the game has moved 2 points past the reading's moment. The Projections tab's minutes still to come stop at the time left.
   - (h2): the panel's own prop lines shown at the bar are carried from a replaced reading, priced by the new one.
+  - (L2): the live clock shown waits at Real's last sighting in basketball's late windows, and after a stream's usual gap everywhere but soccer, rather than running ahead of Real and climbing back; the live numbers priced at the clock shown hold with it (no price of its own changes).
 
   **New to Claude.** Groups (c)–(g) add briefing sections, each from what `collect()` already holds, and READING_SYSTEM's bullets say what each is for:
   - (c): eight sections for basketball, and seven taken deeper;
