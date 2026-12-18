@@ -33,12 +33,14 @@ const wordsOnly = r => /^<div class="trk"><span class="tl">Live: [^<%]+<\/span><
 // the projection in the span the panel ticks (data-s seconds left, data-h has, data-m still expected, data-k count / margin, data-w the side) — no % anywhere;
 // 1.29: then " · likely {low–high}" (where it is likely to end — the calm band) and its small gauge at the foot of the line
 const numsRe = /^<div class="trk"><span class="tl">Live: ([^<%]+?), ([^<%]+) · <span class="lt" data-s="(\d+)" data-h="([^"%]+)" data-m="([^"%]+)" data-k="(count|margin)" data-w="([^"%]*)" data-t="([01])"><span class="lc">([^<%]+)<\/span> left · on track for <b class="lp">([^<%]+)<\/b><\/span><span class="lb"> · likely <span class="lbv">([^<%]+)<\/span><\/span><\/span><span class="lg" [^%]*?<\/span><\/span><\/div>$/;
-const mss = s => `${Math.floor(s / 60)}:${(Math.floor((s % 60) * 10) / 10).toFixed(1).padStart(4, '0')}`; // the clock as the panel writes it ("84:00.0")
+// (1.69.0 h1, the watch of DSU @ WIS: the cards said "19:25.0 left" where the tiles said "19:25 left" — the old tenths on every card clock were the defect; every clock is now Real's form: whole seconds, tenths in the last minute)
+const mss = s => { const x = Math.max(0, s); return x < 60 ? `0:${(Math.floor(x * 10) / 10).toFixed(1).padStart(4, '0')}` : `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`; }; // the clock as the panel writes it ("84:00")
 const numsOf = r => { const m = numsRe.exec(trkOf(r)); if (!m) return null;
   const n = { have: m[1], need: m[2], s: +m[3], h: +m[4], m: +m[5], k: m[6], w: m[7], t: m[8], clock: m[9], proj: m[10], band: m[11] }, v = n.h + n.m;
   n.ok = [n.s, n.h, n.m].every(Number.isFinite) && n.clock === mss(n.s) // the clock says the seconds it runs from, the projection is what it has + what's still expected
-    && n.proj === (n.k === 'margin' ? `${n.w ? `${n.w} ` : ''}${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}` : v.toFixed(1)) // (1.63.5: one decimal)
-    && (n.k === 'margin' ? new RegExp(`^${n.w} (0|[+−]\\d+)( to (0|[+−]\\d+))?$`).test(n.band) : /^\d+(–\d+)?$/.test(n.band)); // (a range of whole numbers — a margin's by its side)
+    // (1.69.0 (k): a side's margin in words as Results writes it — "ATA by 2.1", "level", a range "ATA by 4 to level" — the user's "Yes go with the recommendation"; it was "LEC −2.1", "LEC −4 to 0")
+    && n.proj === (n.k === 'margin' ? (n.w ? (+Math.abs(v).toFixed(1) === 0 ? 'level' : `${v > 0 ? n.w : { LEC: 'ATA', ATA: 'LEC' }[n.w]} by ${Math.abs(v).toFixed(1)}`) : `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`) : v.toFixed(1)) // (1.63.5: one decimal)
+    && (n.k === 'margin' ? /^(level|(ATA|LEC) by \d+)( to (level|((ATA|LEC) by )?\d+))?$/.test(n.band) : /^\d+(–\d+)?$/.test(n.band)); // (a range of whole numbers — a margin's in words)
   return n; };
 const numbers = r => !!numsOf(r)?.ok;
 const liveLine = r => wordsOnly(r) || numbers(r); // how it's going: in numbers where the tracker counts, in words where it doesn't — never a %
@@ -58,15 +60,15 @@ const exp4 = Object.fromEntries(four.pred.team_picks.map(t => [`${t.market} ${t.
 check('…every one of them is on the panel as its own card — its chance as read in its grade\'s colour (80% g-b, 76% g-c, 76% g-c, 62% g-d — no letter), its edge in that colour, a "Live:" line (in numbers or in words, never a %) — and every pick the tracker follows has its line (the count matches the list)',
   four4.every(x => x.r && graded(x.r, x.c) && liveLine(x.r)) && four4.map(x => S.confClass(x.c)).join() === 'g-b,g-c,g-c,g-d' && noLetters(h4) && tracked4 === trackable4 && trackable4 === 6 && !/and \d+ more/.test(text(h4)), `${four4.map(x => `${x.m} ${x.p}: ${edge(x.r)} ${confOf(x.r)} · ${text(trkOf(x.r)).trim()}`).join(' | ')} · ${tracked4} lines, ${trackable4} tracked`);
 const [u35, ata25, btts, draw] = four4.map(x => x.r), n35 = numsOf(u35), n25 = numsOf(ata25);
-check('…the two unders\' lines are in numbers (1.23): what they have and what they need, the time left on a clock that runs (84:00.0 — 84 of 90 minutes, set to tick), and where they\'re projected to end — what they have plus what the tracker still expects to come (its own "expected ~X more"), to 3 decimals, past their line (why they slipped, with no %); BTTS No and the draw, which it doesn\'t count, keep their words',
-  numbers(u35) && n35.have === '2 so far' && n35.need === 'room for 1 more' && n35.k === 'count' && n35.h === 2 && n35.s === 84 * 60 && n35.clock === '84:00.0' && n35.t === '1' && n35.m > 0 && n35.m.toFixed(1) === exp4['Total Goals Under 3.5'] && +n35.proj > 3.5
+check('…the two unders\' lines are in numbers (1.23): what they have and what they need, the time left on a clock that runs (84:00 — 84 of 90 minutes, set to tick), and where they\'re projected to end — what they have plus what the tracker still expects to come (its own "expected ~X more"), to 3 decimals, past their line (why they slipped, with no %); BTTS No and the draw, which it doesn\'t count, keep their words',
+  numbers(u35) && n35.have === '2 so far' && n35.need === 'room for 1 more' && n35.k === 'count' && n35.h === 2 && n35.s === 84 * 60 && n35.clock === '84:00' && n35.t === '1' && n35.m > 0 && n35.m.toFixed(1) === exp4['Total Goals Under 3.5'] && +n35.proj > 3.5
   && numbers(ata25) && n25.have === '2 so far' && n25.need === 'room for 0 more' && n25.k === 'count' && n25.h === 2 && n25.s === 84 * 60 && n25.t === '1' && n25.m > 0 && n25.m.toFixed(1) === exp4['ATA Team Total Under 2.5'] && +n25.proj > 2.5
   && wordsOnly(btts) && text(trkOf(btts)).trim() === 'Live: LEC still to score, with ~84 min left' && wordsOnly(draw) && text(trkOf(draw)).trim() === 'Live: 2 apart with ~84 min left',
   `${[u35, ata25, btts, draw].map(r => text(trkOf(r)).trim()).join(' | ')} · still expected ${n35 && n35.m.toFixed(3)} / ${n25 && n25.m.toFixed(3)} (the tracker: ~${exp4['Total Goals Under 3.5']} / ~${exp4['ATA Team Total Under 2.5']})`);
 { // a margin: the picked side's, and where it's projected to finish
   const hm = show(reading([T('Asian Handicap', 'LEC +1.5', 70, 'LEC')]), live(2, 0, 6)), rm = cardOf(hm, 'Asian Handicap', 'LEC +1.5'), nm = numsOf(rm), stm = S.liveOf({ ...T('Asian Handicap', 'LEC +1.5', 70, 'LEC') }, false, S.cur.data);
-  check('a handicap\'s line in numbers: the picked side\'s margin and what it may lose by, 84:00.0 left, its projected margin (what it has + what\'s expected, signed, by that side) — no %',
-    numbers(rm) && nm.k === 'margin' && nm.w === 'LEC' && nm.h === -2 && nm.have === 'LEC down 2' && nm.need === 'can lose by up to 1' && nm.clock === '84:00.0' && /^LEC −\d+\.\d$/.test(nm.proj) && !!stm?.nums && Math.abs(nm.m - stm.nums.more) < 1e-9 && graded(rm, 70) && noLivePct(hm),
+  check('a handicap\'s line in numbers: the picked side\'s margin and what it may lose by, 84:00 left, its projected margin (what it has + what\'s expected, signed, by that side) — no %',
+    numbers(rm) && nm.k === 'margin' && nm.w === 'LEC' && nm.h === -2 && nm.have === 'LEC down 2' && nm.need === 'can lose by up to 1' && nm.clock === '84:00' && /^ATA by \d+\.\d$/.test(nm.proj) /* (1.69.0 (k): a side's margin in words as Results writes it — LEC −2.1 is "ATA by 2.1"; the user's "Yes go with the recommendation") */ && !!stm?.nums && Math.abs(nm.m - stm.nums.more) < 1e-9 && graded(rm, 70) && noLivePct(hm),
     text(trkOf(rm)).trim()); }
 const nine = reading([...Array(9)].map((_, i) => T(`Goals market ${'ABCDEFGHI'[i]}`, `Under ${2.5 + (i % 2)}`, 80 - i)));
 const h9 = show(nine, live(2, 0, 6)), c9 = cards(h9), slip9 = S.slippedOf(nine.pred, nine).length;
@@ -103,7 +105,8 @@ check('Spread tile is the whole game\'s — not the 1st-half spread (81% in the 
 const t2 = tiles(show(reading([T('Total Corners', 'Over 7.5', 90, 'game', 'corners', { projection: 10 })]), null));
 check('no game total among the picks: the Total tile holds only the game\'s own total (1.63 — always there), never a corners line', /^Game goals: /.test(t2.Total || ''), JSON.stringify(t2));
 const h3 = show(reading([{ market: 'Total', pick: 'Over 2.5', confidence: 71, reason: 'r' }, { market: 'Spread', pick: 'ATA -0.5', confidence: 64, reason: 'r' }]), null), t3 = tiles(h3), b3 = bars(h3), o3 = tones(h3); // an older reading: no team / counts fields
-check('older readings without team / counts still fill both tiles (Over 2.5 71% in the C colour, ATA -0.5 64% in the D colour)', /^Over 2\.5 71%$/.test(t3.Total) && /^ATA -0\.5 64%$/.test(t3.Spread) && o3.Total === 'g-c' && o3.Spread === 'g-d' && b3.Total === 'g-c' && b3.Spread === 'g-d' && noLetters(h3), `${JSON.stringify(t3)} · ${JSON.stringify(o3)} · ${JSON.stringify(b3)}`);
+// (1.69.0 (r), R4: the Spread tile writes a line's minus as the card does — one minus on one screen, "ATA −0.5")
+check('older readings without team / counts still fill both tiles (Over 2.5 71% in the C colour, ATA −0.5 64% in the D colour)', /^Over 2\.5 71%$/.test(t3.Total) && /^ATA −0\.5 64%$/.test(t3.Spread) && o3.Total === 'g-c' && o3.Spread === 'g-d' && b3.Total === 'g-c' && b3.Spread === 'g-d' && noLetters(h3), `${JSON.stringify(t3)} · ${JSON.stringify(o3)} · ${JSON.stringify(b3)}`);
 
 // ---- a fresh read on its way: the current reading stays up
 show(four, live(2, 0, 6)); S.cur.phase = 'busy'; S.cur.step = 'Score changed (0-0 → 2-0): reading the game so far';

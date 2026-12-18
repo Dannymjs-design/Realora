@@ -16,8 +16,10 @@ const live = (x = {}) => ({ id: 1, sport: 'ncaam', status: 'inprogress', period:
 check('NCAAW 6: a line the tracker can\'t price says "as read — left to the review" once the game is over, never "not priced live yet"',
   /\$\{fin \? 'as read — left to the review' : (?:pov \? `as read — \$\{esc\(pov\)\}` : )?'as read — not priced live yet'\}/.test(SRC) && /const fin = !!cur\.game && playedOut\(cur\.game\); \/\/ \(1\.63\.4/.test(SRC));
 // 7) the tab counts at the final left out the settled rows the board draws ("Props (0)" beside 62 won lines)
+// (1.69.0 h1, the watch of EIU @ DEP: at "End 4th" the Live list drew its Final lines while the tabs said (0) — the count asked playedOut
+//  alone, the list played-out or regulation over with a winner; both now read one rule, lbFinNow, and the old piece was the defect)
 check('NCAAW 7: at the final the tab counts what the board draws — its won and lost lines too',
-  /S = !FQ && cur\.game && playedOut\(cur\.game\) \? \[\.\.\.B\.show, \.\.\.B\.hit, \.\.\.B\.drop\.filter\(x => x\.why === 'lost'\)\] : B\.show/.test(SRC));
+  /S = !FQ && lbFinNow\(r\.sport \|\| cur\.sport\) \? \[\.\.\.B\.show, \.\.\.B\.hit, \.\.\.B\.drop\.filter\(x => x\.why === 'lost'\)\] : B\.show/.test(SRC) && /const fin = lbFinNow\(sport\);/.test(SRC));
 // 8) a combo "together 100% now" with a leg open
 check('NCAAW 8: an open combo is never 100% — capped at LIVE_P_MAX, as an open line is', /return \{ c: Math\.max\(0\.01, Math\.min\(LIVE_P_MAX \* 100, p \* 100\)\), legs \};/.test(SRC));
 // 9) "him / his" on a women's game
@@ -32,8 +34,9 @@ check('NCAAW 8: an open combo is never 100% — capped at LIVE_P_MAX, as an open
 }
 // 10) mixed minus signs: "MD high -2.2 · low -4.5" beside bandSigned's "MD −4.5"
 {
-  const S = L0(['pjFmt']), t = S.err ? S.err : S.pjFmt({ hi: -2.2, lo: -4.5, avg: -3.3 }, NaN, 'margin', 'MD'), u = S.err ? '' : S.pjFmt({ hi: 2.25, lo: -0.3, avg: 1 }, NaN, 'total');
-  check('NCAAW 10 / NHL 12: the live projection\'s high / low write a minus as "−" ("MD high −2.2 · low −4.5"), never a hyphen', t === 'MD high −2.2 · low −4.5 · avg −3.3' && u === 'high 2.3 · low −0.3 · avg 1.0', [t, u]);
+  // (1.69.0 (k): a side's margin in words as Results writes it — "high NEB by 2.2", with no other side known "high MD down 2.2" — the user's "Yes go with the recommendation"; it was "MD high −2.2 · low −4.5 · avg −3.3")
+  const S = L0(['pjFmt']), t = S.err ? S.err : S.pjFmt({ hi: -2.2, lo: -4.5, avg: -3.3 }, NaN, 'margin', 'MD', 'NEB'), t0 = S.err ? S.err : S.pjFmt({ hi: -2.2, lo: -4.5, avg: -3.3 }, NaN, 'margin', 'MD'), u = S.err ? '' : S.pjFmt({ hi: 2.25, lo: -0.3, avg: 1 }, NaN, 'total');
+  check('NCAAW 10 / NHL 12: the live projection\'s high / low never write a hyphen for a minus: a margin in words ("high NEB by 2.2 · low NEB by 4.5"), any other number with "−"', t === 'high NEB by 2.2 · low NEB by 4.5 · avg NEB by 3.3' && t0 === 'high MD down 2.2 · low MD down 4.5 · avg MD down 3.3' && u === 'high 2.3 · low −0.3 · avg 1.0' && ![t, t0, u].some(x => /-/.test(x)), [t, t0, u]);
 }
 // 11) "Lines that rarely miss" corrected after one game — its pre-game and in-game reviews counted it twice
 {

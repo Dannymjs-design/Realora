@@ -286,9 +286,15 @@ const cl = p => Math.min(0.995, Math.max(0.005, p));
     for (const [ref, { t: row, p }] of Object.entries(b.out.dl || {})) {
       if (!p) continue;
       const [, , t0] = S0.sgpRow(b.saved, row.demon.of); lend(S0, m);
-      const bare = { ...t0 }; delete bare.confidence; delete bare.alt_confidence;
+      // (1.69.0 (a): the regular line of a safer line's demon (a ref ending in A) is the safer line itself — its alt_line, not the main line.
+      //  Before 1.69.0 the fixture's box rows (a display name only) were never read, every player "not in the box", and the two lines' prices
+      //  agreed by that alone; now the box is read, the step is from the safer line's own price.)
+      const isAlt = /A$/.test(String(row.demon.of)) && t0.alt_line != null;
+      const bare = isAlt ? { ...t0, line: String(parseFloat(String(t0.alt_line).replace(/^[^\d.]+/, ''))), pick: /^under/i.test(String(t0.alt_line)) ? 'under' : 'over' } : { ...t0 };
+      const own0 = isAlt ? { ...bare, confidence: t0.alt_confidence } : t0;
+      delete bare.confidence; delete bare.alt_confidence; if (isAlt) { delete bare.alt_line; delete bare.alt_pick; delete own0.alt_line; delete own0.alt_pick; delete own0.alt_confidence; }
       const pr = r => S0.trackPick(r, true, m.rec, m.game, m.box).p * 100, step = q0 => Math.round(100 * S0.phi(S0.zOf(cl(row.demon.c / 100)) - S0.zOf(cl(q0 / 100)) + S0.zOf(cl(pr(row) / 100))));
-      rows.push({ ref, got: b.out.leg[ref].c, bare: step(pr(bare)), own: step(pr(t0)) });
+      rows.push({ ref, got: b.out.leg[ref].c, bare: step(pr(bare)), own: step(pr(own0)) });
     }
     check('in-game (soccer at half time) a player\'s demon line is priced by the step between the two lines from the numbers alone — never the pick\'s own confidence, which the tracker leans on for the regular line and the demon row doesn\'t carry',
       rows.length >= 1 && rows.every(x => x.got === x.bare) && rows.some(x => x.own !== x.bare), rows);

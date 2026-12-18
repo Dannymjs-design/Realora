@@ -106,7 +106,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
     // the moneyline: its own price as before; in extra innings the game's outcomes give that same price — its band and projection from them
     { const g = G(5, 6, 10, 'Bot 10th'); Object.assign(S.cur, { game: g, livePeriods: rows([...per8, [9, 0, 0], [10, 2, 3]]) });
       const t = tp('Moneyline', 'BOS', 'BOS'), st = S.trackPick(t, false, rec, g, []), card = txt(S.trackHtml(t, false, rec, { ...st, done: null }));
-      check('…the moneyline once a walk-off is in: "projected BOS +1.000 · likely BOS +1" — never "+2.100 · likely +1 to +4" (a bottom half the game no longer plays); its price as before (100%)', /on track for BOS \+1\.0 · likely BOS \+1$/.test(card) && Math.abs(st.p - 1) < 1e-9, card); }
+      check('…the moneyline once a walk-off is in: "projected BOS +1.000 · likely BOS +1" — never "+2.100 · likely +1 to +4" (a bottom half the game no longer plays); its price as before (100%)', /on track for BOS by 1\.0 · likely BOS by 1$/.test(card) /* (1.69.0 (k): a margin in words as Results writes it — the user's "Yes go with the recommendation"; it was "BOS +1.0 · likely BOS +1") */ && Math.abs(st.p - 1) < 1e-9, card); }
     { const g = G(3, 3, 10, 'Bot 10th'); Object.assign(S.cur, { game: g, livePeriods: rows([...per8, [9, 0, 0], [10, 0, null]]) });
       const t = tp('Moneyline', 'BOS', 'BOS'), st = S.trackPick(t, false, rec, g, []), P = S.projLive(rec), fin = (P.fin.have[1] + P.fin.more[1]) - (P.fin.have[0] + P.fin.more[0]);
       check('…the moneyline level in the bottom 10th: its price as before (73.5%), its projection the Projections tab\'s Final (BOS +0.32, never +1.100)', Math.abs(st.p - 0.735) < 0.002 && Math.abs(st.nums.more - fin) < 0.01, { p: st.p, more: st.nums.more, fin }); }
@@ -138,7 +138,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       });
       const [tp9, md9, bt9, en9] = seen;
       check(`…round 3 (1.43): a level 9th (3-3), read at ${live.period} projecting ${pp.away}-${pp.home}: never "likely BOS 0" — the top of the 9th and "End 9th" no band (their price and projection one), the middle and the bottom of the 9th the game's outcomes' band (one price and projection); the run line keeps its band`,
-        seen.every(x => !/likely BOS 0\b|likely BOS [−-]?\d+ to 0\b/.test(x.card) && x.rl) && [tp9, en9].every(x => !x.band && !/likely/.test(x.card) && x.p === tp9.p && x.more === tp9.more) && [md9, bt9].every(x => x.band && /likely BOS/.test(x.card) && x.p === md9.p && x.more === md9.more),
+        seen.every(x => !/likely BOS 0\b|likely BOS [−-]?\d+ to 0\b|likely level\b(?! to)|likely \w+ by \d+ to level\b/.test(x.card) && x.rl) /* (1.69.0 (k): "likely BOS 0" is now said "likely level", "likely BOS −1 to 0" "likely NYY by 1 to level" — the user's "Yes go with the recommendation") */ && [tp9, en9].every(x => !x.band && !/likely/.test(x.card) && x.p === tp9.p && x.more === tp9.more) && [md9, bt9].every(x => x.band && /likely (BOS|NYY|level)/.test(x.card) && x.p === md9.p && x.more === md9.more),
         seen.map(x => `${x.pn}: ${x.card}${x.rl ? ' | run line banded' : ''}`));
     }
     { // a reading made in the top of the 10th, level, nothing scored since: its own view of the extra innings (xiView), which the plain price doesn't read
@@ -335,7 +335,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       tick('nhl', NH, { away: 3, home: 3 }, T('Total Goals', 'Over 4.5', 60), 2, 3, '3rd', NH3, 80), tick('nba', NB, { away: 112, home: 114 }, T('Moneyline', 'CLE', 66, 'CLE'), 105, 4, '4th', NB4, 60),
       tick('nba', NB, { away: 112, home: 114 }, T('Total Points', 'Over 210.5', 60), 105, 4, '4th', NB4, 120)];
     check('…round 3: between redraws (tickCalm, a minute of clock) a level line\'s band shows only where a redraw at that clock shows one — gone, never narrowed to "likely BOS 0" or "likely 4" at 2-2 (NHL ML and +1.5 from 2:30, Over 4.5 from 1:20; NBA ML from 1:00, the total from 2:00)',
-      ticks.every(x => x.bad === 0 && x.hid) && !ticks.some(x => /likely (BOS|TOR|CLE) 0(?! to)|likely 4(?!–)/.test(x.seq)), ticks.map(x => x.seq));
+      ticks.every(x => x.bad === 0 && x.hid) && !ticks.some(x => /likely (BOS|TOR|CLE) 0(?! to)|likely level(?! to)|likely 4(?!–)/.test(x.seq)) /* (1.69.0 (k): a level margin is said "level") */, ticks.map(x => x.seq));
     const far = tick('nhl', NH, { away: 3, home: 3 }, T('Moneyline', 'BOS', 60, 'BOS'), 2, 3, '3rd', NH3, 300);
     check('…a level line far from that point (NHL 2-2 with 5:00 left) keeps its band ticking for the minute, as before', far.bad === 0 && !far.hid && !/none/.test(far.seq), far.seq);
   });

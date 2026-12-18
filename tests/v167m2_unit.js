@@ -159,7 +159,7 @@ const onScreen = (S, rec, g, x = {}) => Object.assign(S.cur, { data: rec, preds:
   let b3 = null, bq = null, bm = null; try { b3 = S.betOf(TP('Winner After 3 Quarters (3-way)', 'Tie', 70), false, false, NM, 'nba'); bq = S.betOf(TP('Winner After 3 Quarters', 'LAL & Over 180.5', 70), false, false, NM, 'nba'); bm = S.betOf(TP('Winning Margin After 3 Quarters', 'LAL by 1-5', 70), false, false, NM, 'nba'); } catch (e) { b3 = { err: e.message }; }
   T('(guard) D7. a 3-way\'s Tie, a margin after three quarters: never the side ahead\'s bet', () => [!(b3 && b3.k === bw?.k) && !(bm && bm.k === bw?.k), [b3, bm]]);
   T('D7. …nor a combo picked on its market ("LAL & Over 180.5"): the pick a side\'s name alone', () => [!!bw && !(bq && bq.k === bw.k), bq]);
-  T('D7. the saved readings are tagged again (BETS_V 7)', () => [/const BETS_V = 7;/.test(SRC), 'source']);
+  T('D7. the saved readings are tagged again (BETS_V 7, or later: 1.69.0 made it 8)', () => [/const BETS_V = ([7-9]|\d{2,});/.test(SRC), 'source']);
   // R3 (the review): the 3-way wordings — the bare digit went first in the strip and left "way"; "Result" never passed WIN_Q
   const NH = { a: ['NYR', 'New York Rangers', 'New York', 'Rangers'], h: ['NJD', 'New Jersey Devils', 'New Jersey', 'Devils'] };
   const bo = (m, p, nm, sp) => { try { return S.betOf(TP(m, p, 70), false, false, nm, sp); } catch (e) { return { err: e.message }; } };

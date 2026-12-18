@@ -183,7 +183,9 @@ const CONF_ROWS = (() => { const x = fin('MEM', 70, 'VAN', 75), y = fin('VAN', 6
   T('(guard) a 6-point game: no rout, no bench line', () => { const y = txt(S.cbHtml(close)); return [!!y && !/rout|decided by 15/.test(y), y]; });
   const ty = call(S, 'cbKeep', dOf({ flow: { ...dOf().flow, sched: { [MEM]: MEM_SCHED.slice(0, 3), [TEX]: TEX_SCHED } } }), 'ncaam'), rt = { ...r, cb: ty };
   const yt = txt(call(S, 'cbHtml', rt));
-  T('11. a thin schedule: "⚠ Real lists only 3 of MEM\'s 11 games this season — the reading\'s numbers for MEM stand on those 3 (its season on Real: 81.8 scored, 79.7 allowed a game): keep its lines\' ranges wide."', () => [yt.includes("⚠ Real lists only 3 of MEM's 11 games this season — the reading's numbers for MEM stand on those 3 (its season on Real: 81.8 scored, 79.7 allowed a game): keep its lines' ranges wide."), yt]);
+  // (1.69.0 h1: the old words ended "…: keep its lines' ranges wide." — the briefing's advice to Claude, on the user's tile; the watch of DSU @
+  //  WIS took it for a defect, so the note now says it for the user)
+  T('11. a thin schedule: "⚠ Real lists only 3 of MEM\'s 11 games this season, so the reading\'s numbers for MEM are thin — they stand on those 3 (its season on Real: 81.8 scored, 79.7 allowed a game)."', () => [yt.includes("⚠ Real lists only 3 of MEM's 11 games this season, so the reading's numbers for MEM are thin — they stand on those 3 (its season on Real: 81.8 scored, 79.7 allowed a game).") && !/ranges wide/.test(yt), yt]);
   const yc = txt(call(S, 'cbHtml', { ...r, cb: CONF }));
   T('…a conference game: "a conference game (SEC) — SEC play this season: MEM 1-1 (+3.5), TEX 0-0"', () => [yc.includes('· a conference game (SEC) — SEC play this season: MEM 1-1 (+3.5), TEX 0-0') && !/non-conference/.test(yc), yc]);
   const half = { ...PRE, status: 'inprogress', period: 1, periodName: 'Half', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 30, homeTeamScore: 55 };

@@ -254,7 +254,7 @@ const NOW = Date.now(), HR = 3600e3, P3 = []; // (P3: part 3's checks that wait 
   const S = L0(['l2Html'], { 'learn2:ncaam': { v: 1, f: { near }, chat: { n: 0, bp: 0, bn: 0 } },
     'learn2:nhl': { v: 1, f: { near: { ...near, g: 6, b: { 8: { n: 30, s: 2550, w: 25, g: 2 } } }, watch: { n: 40, s: 3200, w: 32, b: { 8: { n: 40, s: 3200, w: 32 } } } }, chat: { n: 0, bp: 0, bn: 0 } } });
   const a = S.err ? S.err : tryV(() => plain(S.l2Html('ncaam', null)));
-  check('L1-06: "Lines that rarely miss: 41 settled · said 85% · came in 73%" from 2 games — "from 2 games — corrects from 5" (it said "on the mark")', typeof a === 'string' && /Lines that rarely miss: 41 settled · said 85% · came in 73% · from 2 games — corrects from 5/.test(a) && !/on the mark/.test(a), a);
+  check('L1-06: "Lines read at 90%+: 41 settled · said 85% · came in 73%" from 2 games — "from 2 games — corrects from 5" (it said "on the mark"; 1.69.0 names it "Lines read at 90%+" — there is no "Rarely miss" section now)', typeof a === 'string' && /Lines read at 90%\+: 41 settled · said 85% · came in 73% · from 2 games — corrects from 5/.test(a) && !/on the mark/.test(a), a);
   const b = S.err ? S.err : tryV(() => plain(S.l2Html('nhl', null)));
   check('…6 games, but the band it corrects by from 2: "not corrected yet — its 80–89% lines are from 2 games" (never "on the mark" 12 points off)', typeof b === 'string' && /came in 73% · not corrected yet — its 80–89% lines are from 2 games, it corrects from 5/.test(b), b);
   check('…a feature within 3 points of what it said is on the mark (a guard: 80% said, 80% came in)', typeof b === 'string' && /said 80% · came in 80% · on the mark/.test(b), b);

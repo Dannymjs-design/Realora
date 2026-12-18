@@ -127,7 +127,7 @@ const phi = z => 0.5 * (1 + Math.sign(z) * Math.sqrt(1 - Math.exp(-2 * z * z / M
     const shown4 = +(/on track for <b class="lp[^"]*">([\d.]+)<\/b>/.exec(h4) || [])[1], go4 = +(/data-go="([-\d.]+)"/.exec(h4) || [])[1];
     check('liveNumsHtml: a count gliding up from 11.2 to 17 after he made three at once never shows under the 13 he has — and the element says what is left of the glide (data-go, shown − projected)', shown4 >= 13 && shown4 < 17 && Math.abs(go4 - (shown4 - 17)) < 1e-3, { shown4, go4 });
     const m5 = String(S.liveNumsHtml({ kind: 'margin', bk: 'k5', have: -2, more: 1, secs: 600, ticks: true, who: 'CLE', haveTxt: 'CLE down 2', needTxt: 'must win', spread: { d: 'n', s: 4, f: 1 } }));
-    check('…a margin is never held to what it has (it can go either way): no floor, no hold', !/data-hd/.test(m5) && /on track for <b class="lp[^"]*">CLE −1\.0<\/b>/.test(m5), m5.slice(0, 300));
+    check('…a margin is never held to what it has (it can go either way): no floor, no hold', !/data-hd/.test(m5) && /on track for <b class="lp[^"]*">(CLE down 1\.0|[A-Z]+ by 1\.0)<\/b>/.test(m5) /* (1.69.0 (k): a margin in words — "CLE down 1.0" with no other side on screen, else the other side's "… by 1.0"; the user's "Yes go with the recommendation") */, m5.slice(0, 300));
   }
   done();
 })();

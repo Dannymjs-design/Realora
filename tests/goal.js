@@ -7,6 +7,7 @@
 //  6. (1.23) each live line shows what the pick has, the time left of its stretch and a projection — the clock running down between
 //     Real's reads and the projection sliding with it — and still no %.
 // Run: npm i puppeteer, then node tests/goal.js   (ends with "N checks, 0 wrong" and "errors []")
+// (1.69.0 h1, the watch of DSU @ WIS: the cards said "19:25.0 left" where the tiles said "19:25 left" — the old tenths on every card clock were the defect; every clock is now Real's form: whole seconds, tenths in the last minute)
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const raw = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
@@ -73,14 +74,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
    *  pick's own stretch, h: what it has, m: what's expected still to come, k: count / margin, t: whether it ticks) and the clock and
    *  the projection as the panel shows them right now (left: the clock in seconds). */
   const nums = (pg = p) => pg.evaluate(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.body .row')].filter(r => r.querySelector('.trk')).map(r => {
-    const lt = r.querySelector('.trk .lt'), d = lt ? lt.dataset : {}, lc = lt?.querySelector('.lc')?.textContent || '', m = /^(\d+):(\d\d\.\d)$/.exec(lc);
+    const lt = r.querySelector('.trk .lt'), d = lt ? lt.dataset : {}, lc = lt?.querySelector('.lc')?.textContent || '', m = /^(\d+):(\d\d(?:\.\d)?)$/.exec(lc);
     return { market: r.querySelector('.pick .lbl .dim')?.textContent.trim() || '', pick: r.querySelector('.pick .lbl b')?.textContent.trim() || '', txt: (() => { const c = r.querySelector('.trk').cloneNode(true); c.querySelectorAll('.trdw').forEach(e => e.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); })(), tw: r.querySelector('.trk .trdw')?.textContent.replace(/\s+/g, ' ').trim() || '', // (1.66.0 (b): the trend warning read on its own — the numbers line as before)
       
       lt: !!lt, s: +d.s, h: +d.h, m: +d.m, k: d.k, t: d.t, hd: d.hd === '1', go: +(d.go || 0), lc, left: m ? +m[1] * 60 + +m[2] : NaN, lp: lt?.querySelector('.lp')?.textContent || '' }; }));
-  const NUM_LINE = /^Live: .+ · \d+:\d\d\.\d left · on track for \d+\.\d · likely \d+(–\d+)?$/; // "Live: 2 so far, room for 1 more · 83:58.7 left · on track for 4.1 · likely 2–6" (1.29: then where it is likely to end)
+  const NUM_LINE = /^Live: .+ · \d+:\d\d(?:\.\d)? left · on track for \d+\.\d · likely \d+(–\d+)?$/; // "Live: 2 so far, room for 1 more · 83:58.7 left · on track for 4.1 · likely 2–6" (1.29: then where it is likely to end)
   /** The projection the panel shows agrees with its clock: what it has + what was expected to come, shrunk with the time left (to the
    *  projection's three decimals, and the clock's tenth of a second — the clock shows the tenths it has run down to). */
-  const projFits = x => x.s > 0 && Math.abs(+x.lp - ((x.hd ? x.h + x.m : x.h + (x.m * x.left) / x.s) + (x.go || 0))) <= 0.0506 + (x.hd ? 0 : (x.m * 0.1) / x.s) + 1e-6; // (1.38: a count from Real's box holds between box reads — data-hd: what it has + what was to come —; a number gliding to a new one carries what is left of the glide — data-go)
+  const projFits = x => x.s > 0 && Math.abs(+x.lp - ((x.hd ? x.h + x.m : x.h + (x.m * x.left) / x.s) + (x.go || 0))) <= 0.0506 + (x.hd ? 0 : (x.m * (/\./.test(x.lc) ? 0.1 : 1)) / x.s) + 1e-6; /* (1.69.0 h1: whole seconds over a minute — Real's form) */ // (1.38: a count from Real's box holds between box reads — data-hd: what it has + what was to come —; a number gliding to a new one carries what is left of the glide — data-go)
   /** Changes the game, then counts how many live checks it took for the panel to show the new score (and returns what it showed). */
   const afterGoal = async (change, want) => { const t0 = Date.now(); change(); let s;
     for (;;) { s = await ui(); if (s && s.live.includes(want)) break; if (Date.now() - t0 > 20000) return { polls: 99, s }; await sleep(100); }

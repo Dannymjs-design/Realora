@@ -67,7 +67,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   await p.goto('https://www.realapp.com/IndCleGame1');
   // 1) the game on screen's own reading first
-  check('the game on screen is read and shown first (its own reading — not marked as a background one)', await until(async () => !!(await rec(77)) && (await look()).includes('CLE -3.5')) && !(await rec(77)).auto);
+  // (1.69.0: one minus on one screen — the panel writes "CLE −4.5" as the card does, k1 and the review's R4)
+  check('the game on screen is read and shown first (its own reading — not marked as a background one)', await until(async () => !!(await rec(77)) && /CLE [-−]3\.5/.test(await look())) && !(await rec(77)).auto);
   // 2) the others, in the background, one at a time
   const twoRead = await until(async () => !!(await rec(78)) && !!(await rec(79)) && !!(await p.evaluate(() => window.__held)), 150000);
   check('the games starting with it are read in the background — BOS @ DAL and LAL @ NOP saved, NYK @ MIL being read', twoRead, await p.evaluate(() => Object.keys(window.__store).filter(k => /^pred:/.test(k))));
@@ -87,7 +88,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const shown = [...bestTxt.matchAll(/\d+ ((?:[A-Z]{3}) @ (?:[A-Z]{3})) · (?:Spread|Total Points) ([^%]*?) (\d+)%/g)].map(m => ({ game: m[1], pick: m[2], c: +m[3] }));
   check('…three picks, each in its own reading\'s words (BOS @ DAL\'s spread is DAL\'s, never the game on screen\'s), the best first', shown.length === 3 && shown.every((x, i) => !i || shown[i - 1].c >= x.c)
     && shown.every(x => x.pick.includes(x.game.slice(-3)) || /^(· alt )?Over /.test(x.pick)) /* (1.58.3: a total inside its likely range shows its safer line) */ && !/BOS @ DAL · Spread CLE/.test(bestTxt), shown);
-  check('…the panel\'s own reading untouched: still IND @ CLE\'s', (await look()).includes('CLE -3.5') && !(await q('.wait')), (await look()).slice(0, 120));
+  // (1.69.0: one minus on one screen — the panel writes "CLE −4.5" as the card does, k1 and the review's R4)
+  check('…the panel\'s own reading untouched: still IND @ CLE\'s', /CLE [-−]3\.5/.test(await look()) && !(await q('.wait')), (await look()).slice(0, 120));
   await click('[data-act="board"]'); await sleep(400);
   const board = await look();
   check('"All 4 games" opens the board: the best picks across the games, then each game (NYK @ MIL being read)', /Games starting at/.test(board) && /Best picks across the games/.test(board) && /Each game/.test(board) && /reading…/.test(board) && /LAL @ NOP/.test(board), board.slice(0, 260));
@@ -100,7 +102,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await sleep(6000);
   check('…and nothing more is read in the background', reads.slice(nReads).every(x => !gameOf(x.path) || gameOf(x.path) === 77) && (await p.evaluate(() => window.__gm)).length === nCalls, reads.slice(nReads).map(x => x.path).slice(0, 6));
   await click('[data-act="closeBoard"]'); await sleep(400);
-  check('Done: back to the Team picks tab, the readings made stay on the board', (await look()).includes('CLE -3.5') && /Best across 3 games/.test(await look()) && !/Reading the others/.test(await look()));
+  // (1.69.0: one minus on one screen — the panel writes "CLE −4.5" as the card does, k1 and the review's R4)
+  check('Done: back to the Team picks tab, the readings made stay on the board', /CLE [-−]3\.5/.test(await look()) && /Best across 3 games/.test(await look()) && !/Reading the others/.test(await look()));
   const gm2 = await p.evaluate(() => window.__gm);
   console.log(`Claude calls: ${gm2.length} · Real methods: ${[...methods].join(',')} · non-GET: ${[...methods].filter(m => m !== 'GET').length}`);
   check('only GETs went to Real', [...methods].every(m => m === 'GET'), [...methods]);

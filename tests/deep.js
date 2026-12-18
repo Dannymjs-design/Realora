@@ -122,7 +122,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const rec = await p.evaluate(k => window.__store[k], (await saved())[0]);
   check('…saved as a deep reading, its numbers checked (parts found, the check step ran) — check, picks: the first step cancelled after it was read is kept (1.63.2), not paid for again', rec && rec.deep === true && rec.checks && rec.checks.step === 'ran' && (rec.checks.found || []).join() === 'parts' && (await gm()).slice(callsA).map(x => x.kind).join() === 'check,picks', rec && { deep: rec.deep, checks: rec.checks, kinds: (await gm()).slice(callsA).map(x => x.kind) });
   const shown = await look();
-  check('…shown, its made line "Deep pre-game reading · checked"', /Deep pre-game reading · checked · /.test(shown) && shown.includes('CLE -4.5') && !BAD.test(shown), (/Deep pre-game reading[^·]*·[^·]*·[^·]*/.exec(shown) || [''])[0]);
+  // (1.69.0 (r), R4: Top picks and the tiles write the spread with the card's minus, "CLE −4.5")
+  check('…shown, its made line "Deep pre-game reading · checked"', /Deep pre-game reading · checked · /.test(shown) && /CLE [-−]4\.5/.test(shown) && !BAD.test(shown), (/Deep pre-game reading[^·]*·[^·]*·[^·]*/.exec(shown) || [''])[0]);
   const calls = await gm();
   check('every Claude call streamed with its effort and room: the reading and the check at xhigh / high with 64000, the picks at high with 48000, 30 minutes each', calls.every(c => c.stream && c.timeout === 30 * 60000)
     && calls.filter(c => c.kind === 'read').every(c => c.effort === 'xhigh' && c.max === 64000) && calls.filter(c => c.kind === 'check').every(c => c.effort === 'high' && c.max === 64000) && calls.filter(c => c.kind === 'picks').every(c => c.effort === 'high' && c.max === 48000),

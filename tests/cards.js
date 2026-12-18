@@ -90,22 +90,23 @@ const stand = (store, mode) => `window.__store = ${JSON.stringify(store)};
     const pg = await open(game0, { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: false, dailyBudget: 30, open: true, pinned: true, minConf: 60, totalsHigh: false }, 'pred:nba:77': pre, 'pred:nba:77:live': live }, 'hold');
     await sleep(5000);
     let B = await board(pg);
-    const spread = B && B.rows.find(x => /CLE -\d/.test(x.line || ''));
+    const spread = B && B.rows.find(x => /CLE [-−]\d/.test(x.line || ''));
     check('a live game opens on the Live board: one row a question, each with its chance now — a number in its grade\'s colour, its edge the same', !!B && B.head && B.rows.length >= 2 && B.rows.every(x => /^\d+%$/.test(x.pct) && x.cls.includes(`g-${grade(parseInt(x.pct, 10))}`) && x.edge === `e-${grade(parseInt(x.pct, 10))}`), B && B.rows);
-    check('…one spread row (the newest reading\'s side and line), not one a reading', !!spread && B.rows.filter(x => /CLE -\d/.test(x.line || '')).length === 1, B && B.rows.map(x => x.line));
+    // (1.69.0: k1 and the review's R4 write a line's minus as the card does — "CLE −7.5" — on the board, the tiles and Top picks)
+    check('…one spread row (the newest reading\'s side and line), not one a reading', !!spread && B.rows.filter(x => /CLE [-−]\d/.test(x.line || '')).length === 1, B && B.rows.map(x => x.line));
     check('the buttons sit on top of the panel (its first row)', /\bfoot\b/.test(B.top) && /\bftop\b/.test(B.top), B.top);
     check('…with Pre-game / Live, Live on', B.sw === 'pre,live*', B.sw);
     await click(pg, '[data-lm="pre"]'); await sleep(400);
     const P = await board(pg);
-    check('Pre-game: the pre-game reading\'s cards, as read (no live chance)', !P.head && !P.rows.length && P.cards >= 2 && P.sw === 'pre*,live' && await pg.evaluate(() => /CLE -4\.5/.test(document.getElementById('real-predictor').shadowRoot.querySelector('.body').textContent)), P);
+    check('Pre-game: the pre-game reading\'s cards, as read (no live chance)', !P.head && !P.rows.length && P.cards >= 2 && P.sw === 'pre*,live' && await pg.evaluate(() => /CLE [-−]4\.5/.test(document.getElementById('real-predictor').shadowRoot.querySelector('.body').textContent)), P);
     await click(pg, '[data-lm="live"]'); await sleep(400);
     B = await board(pg);
     check('…Live: the board again', B.head && B.rows.length >= 2 && B.sw === 'pre,live*');
     // Real's store pushes a score: CLE pulls away — the spread's chance rises, its colour with it; the cards slide
-    const before = B.rows.find(x => /CLE -\d/.test(x.line || '')), calls0 = await pg.evaluate(() => window.__calls), anim0 = await pg.evaluate(() => window.__anim);
+    const before = B.rows.find(x => /CLE [-−]\d/.test(x.line || '')), calls0 = await pg.evaluate(() => window.__calls), anim0 = await pg.evaluate(() => window.__anim);
     await pg.evaluate(() => window.__push({ awayTeamScore: 30, homeTeamScore: 55, timeRemainingMinutes: 4, timeRemainingSeconds: 10 })); await sleep(2500);
     B = await board(pg);
-    const after = B.rows.find(x => /CLE -\d/.test(x.line || ''));
+    const after = B.rows.find(x => /CLE [-−]\d/.test(x.line || ''));
     check('a score pushed into Real\'s store: the spread\'s chance moves up at once (no new reading), in its new grade\'s colour', !!before && !!after && parseInt(after.pct, 10) > parseInt(before.pct, 10) && after.cls.includes(`g-${grade(parseInt(after.pct, 10))}`), { before, after });
     check('…the cards slide to their places (Web Animations)', (await pg.evaluate(() => window.__anim)) > anim0, await pg.evaluate(() => window.__anim) - anim0);
     { const L1 = (await pg.evaluate(() => window.__animL)).slice(anim0).filter(x => !x.glow), ds = L1.map(x => x.d), byD = new Set(ds);
@@ -113,9 +114,9 @@ const stand = (store, mode) => `window.__store = ${JSON.stringify(store)};
     // IND runs off 28 straight: the spread falls under the bar — it leaves the board for the dropped list
     await pg.evaluate(() => window.__push({ awayTeamScore: 58, homeTeamScore: 55, timeRemainingMinutes: 3, timeRemainingSeconds: 0 })); await sleep(6000);
     B = await board(pg);
-    check('a line that falls under your bar leaves the Live list — no "Dropped" section (1.42)', !B.rows.some(x => /CLE -\d/.test(x.line || '')) && !B.drop, { rows: B.rows.map(x => `${x.line} ${x.pct}`), drop: B.drop });
+    check('a line that falls under your bar leaves the Live list — no "Dropped" section (1.42)', !B.rows.some(x => /CLE [-−]\d/.test(x.line || '')) && !B.drop, { rows: B.rows.map(x => `${x.line} ${x.pct}`), drop: B.drop });
     const dropTxt = await pg.evaluate(() => (document.getElementById('real-predictor').shadowRoot.querySelector('.lbdrop') || {}).textContent || '');
-    check('…nor anywhere else on the list (1.42: the reading\'s own cards keep it — behind ≡)', !/CLE -7\.5/.test(dropTxt), dropTxt.replace(/\s+/g, ' '));
+    check('…nor anywhere else on the list (1.42: the reading\'s own cards keep it — behind ≡)', !/CLE [-−]7\.5/.test(dropTxt), dropTxt.replace(/\s+/g, ' '));
     check('no Claude call — the board is the readings\' own lines re-priced', (await pg.evaluate(() => window.__calls)) === calls0);
     await pg.close();
   }

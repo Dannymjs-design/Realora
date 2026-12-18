@@ -21,7 +21,10 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
   const ft = S.trackPick({ market: 'IND Free Throws Made', pick: 'Over 20.5', confidence: 55 }, false, nrec, ng, []);
   check('NBA team free throws made: priced from the typical count (12 at the half, ~8.8 more for one side)', !!ft && /12 free throws so far/.test(ft.txt) && /expected ~8\.8 more/.test(ft.txt), ft && ft.txt);
   const pct = S.trackPick({ market: 'IND Free Throw Percentage', pick: 'Over 75.5', confidence: 55 }, false, nrec, ng, []), att = S.trackPick({ market: 'Free Throw Attempts', pick: 'Over 40.5', confidence: 55 }, false, nrec, ng, []);
-  check('…free-throw percentage and attempts aren\'t the made count Real\'s box gives: not tracked (review of 1.26.2)', pct === null && att === null, [pct && pct.txt, att && att.txt]);
+  check('…free-throw percentage isn\'t the made count Real\'s box gives: not tracked (review of 1.26.2)', pct === null, pct && pct.txt);
+  // (1.69.0 (c): the attempts are the second number of Real's made / tried column — 16 + 12 tried — so they are followed now; before,
+  // the market was left untracked for want of a column, which was the defect: "Free Throws Attempted" is a market Real lists)
+  check('…while free-throw attempts are the tries of that column: 28 so far (1.69.0 (c))', !!att && /^28 free throw attempts so far/.test(att.txt), att && att.txt);
   { S.cur.liveTeamBox = tb; const sa2 = S.trackPick({ market: 'BAR Shots Attempted', pick: 'Over 15.5', confidence: 60 }, false, rec, game, []);
     check('…but soccer\'s shot attempts are Real\'s chance column: still tracked (review of 1.26.2)', !!sa2 && /9 shots so far/.test(sa2.txt), sa2 && sa2.txt); }
   { const mg = { id: 9, sport: 'mlb', status: 'inprogress', awayTeamId: 7, homeTeamId: 8, awayTeam: { key: 'BOS', name: 'Red Sox' }, homeTeam: { key: 'NYY', name: 'Yankees' }, awayTeamScore: 1, homeTeamScore: 2, period: 3, periodName: 'Top 3rd' };

@@ -10,6 +10,11 @@ const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.u
 const NAMES = ['cur', 'view', 'settings', 'hoopsModel', 'goalsModel', 'ladSpread', 'ladTot', 'trackPick', 'tagBets', 'fracLeftRaw', 'goalCurve', 'frSee', 'predHtml', 'genLines', 'genPred', 'sgpBuild', 'supportOf',
   '~mdlKeep', '~mdlNow', '~mdlRec', '~pushSee', '~pushLight', '~pushHtml', '~runHtml', '~pushTile', '~pushMem', '~pushBoxSc', 'tileWords'];
 const load = (store = {}) => load0(NAMES, { settings: { minConf: 60, learn: true, totalsHigh: false }, ...store }, FILE ? { file: FILE } : {});
+// (1.69.0 (k): the model line shows only while it is 3+ points from the head's "on track for" — the user's "Yes go with the recommendation" —;
+//  parts 1 and 2 check the model's own figures, so they load the script with that gate at 0, where it always shows: tests/v169k1_unit.js checks the gate itself)
+const SRC_ALL = SRC.replace('const MDL_ON = 3, MDL_OFF = 2.5', 'const MDL_ON = 0, MDL_OFF = 0');
+const loadAll = (store = {}) => load0(NAMES, { settings: { minConf: 60, learn: true, totalsHigh: false }, ...store }, { src: SRC_ALL });
+const mdlNew = SRC_ALL !== SRC; // (the copy has 1.69.0 (k)'s words: "scoring model now: DUKE by 9.5 — 3.4 under on track")
 const tryV = f => { try { return f(); } catch (e) { return { err: String((e && e.message) || e).slice(0, 200) }; } };
 const strip = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/\s+/g, ' ').replace(/ \)/g, ')').trim();
 const near = (x, y, e) => Number.isFinite(x) && Number.isFinite(y) && Math.abs(x - y) <= e;
@@ -33,7 +38,7 @@ const headOf = html => { const m = /<div class="tpj lhd">([\s\S]*?)<\/div>/.exec
 
 // ════ 1. the script's own scoring model between readings ═════════════════════════════════════════════════════════════════════════════════
 {
-  const S = load();
+  const S = loadAll();
   const g = game(2, 8, 58, 53, 60), d = dOf(g), M = S.hoopsModel(d, 'ncaam');
   const mk = tryV(() => S.mdlKeep(M, 'ncaam'));
   check('1a: a basketball reading keeps the model\'s inputs — each side\'s pre-game rate and the scoring shape (mk)', !!mk && !mk.err && mk.s === 'h' && near(mk.a, M.pre.a, 0.001) && near(mk.h, M.pre.h, 0.001) && Array.isArray(mk.g) && mk.g.length === 17 && mk.n === 3, mk);
@@ -65,19 +70,22 @@ const headOf = html => { const m = /<div class="tpj lhd">([\s\S]*?)<\/div>/.exec
 
 // ════ 2. the Spread and Total tiles say it ════════════════════════════════════════════════════════════════════════════════════════════════
 {
-  const S = load();
+  const S = loadAll();
   const g = game(2, 8, 58, 53, 60), M = S.hoopsModel(dOf(g), 'ncaam'), mk = tryV(() => S.mdlKeep(M, 'ncaam'));
   const rec = reading(S, { mk: mk && !mk.err ? mk : undefined }), old = reading(S);
   onScreen(S, g, { pre: null, live: rec, half: null, live2: null });
   const sp = tryV(() => S.ladSpread(rec, null, null)), to = tryV(() => S.ladTot(rec));
   const sl = lineOf(sp && sp.html, 'lmdl'), tl0 = lineOf(to && to.html, 'lmdl');
   const mm = M.live.h - M.live.a, mt = M.live.final;
-  const fmt = v => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`;
-  check('2a: the Spread tile in play: "scoring model now: DUKE +X" — the model\'s margin from the head\'s side, worked from 53-60 with 8:58 left', sl.startsWith(`scoring model now: DUKE ${fmt(mm)}`), sl || sp);
-  const hd = headOf(sp && sp.html), onT = (/on track for (DUKE [+−][\d.]+)/.exec(hd) || [])[1];
-  check('2b: …beside the reading\'s own figure — the head\'s "on track for", to the digit', !!onT && (sl.endsWith(`(the reading: ${onT})`) || sl.endsWith(`(the reading, learnt from the game: ${onT})`)), [hd, sl]); // (1.66.0 (b) review: college basketball's rest is learnt from the game — the label says so)
-  check('2c: the Total tile: "scoring model now: T (the reading: …)" — the model\'s total with the chance of overtime, and the head\'s on-track total', tl0.startsWith(`scoring model now: ${mt.toFixed(1)}`) && (() => { const t = (/on track for ([\d.]+)/.exec(headOf(to && to.html)) || [])[1]; return !!t && (tl0.endsWith(`(the reading: ${t})`) || tl0.endsWith(`(the reading, learnt from the game: ${t})`)); })(), [tl0, headOf(to && to.html)]); // (1.66.0 (b) review: learnt from the game in college)
-  check('2d: both figures ride the head\'s ticking clock (a .lt each, the head\'s seconds and score) — never a high / low / avg on a tile', (() => { const m = /<div class="lw lmdl"[\s\S]*?<\/div>/.exec(String(sp && sp.html)); const h = m ? m[0] : ''; const lts = [...h.matchAll(/<span class="lt" data-s="(\d+)" data-h="([-\d.]+)" data-m="([-\d.e]+)" data-k="margin" data-w="DUKE" data-t="1">/g)]; return lts.length === 2 && +lts[0][1] === 538 && +lts[0][2] === 7 && !/high|low|avg/i.test(strip(h)); })(), sp && sp.html && (/<div class="lw lmdl"[\s\S]*?<\/div>/.exec(sp.html) || [''])[0]);
+  // (1.69.0 (k): a margin in words as Results writes it — "DUKE by 9.5" — and the model line said against the head: "— 3.4 under on track", no bracket; the user's "Yes go with the recommendation"; it was "DUKE +9.5 (the reading: DUKE +12.9)")
+  const fmt = v => (mdlNew ? (+Math.abs(v).toFixed(1) === 0 ? 'level' : `${v > 0 ? 'DUKE' : 'CAMP'} by ${Math.abs(v).toFixed(1)}`) : `DUKE ${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`);
+  const gapOk = (line, model, onTxt) => { const m = /— ([\d.]+) (over|under) on track$/.exec(line), on = +onTxt; return !!m && Number.isFinite(on) && Math.abs(+m[1] - Math.abs(model - on)) <= 0.11 && m[2] === (model > on ? 'over' : 'under') && !/\(the reading/.test(line); };
+  check('2a: the Spread tile in play: "scoring model now: DUKE by X" — the model\'s margin from the head\'s side, worked from 53-60 with 8:58 left', sl.startsWith(`scoring model now: ${fmt(mm)}`), sl || sp);
+  const hd = headOf(sp && sp.html), onT = (/on track for (DUKE by [\d.]+|CAMP by [\d.]+|level|DUKE [+−][\d.]+)/.exec(hd) || [])[1], onV = onT == null ? NaN : onT === 'level' ? 0 : /^CAMP/.test(onT) ? -+onT.replace(/^CAMP by /, '') : +onT.replace(/^DUKE (by )?\+?/, '').replace('−', '-');
+  check('2b: …against the reading\'s own figure — the head\'s "on track for": how far over or under it, to the digit, and no bracket', !!onT && gapOk(sl, mm, onV), [hd, sl]); // (1.66.0 (b) review: college basketball's rest is learnt from the game — the hover says so)
+  check('2c: the Total tile: "scoring model now: T — X over / under on track" — the model\'s total with the chance of overtime, against the head\'s on-track total', tl0.startsWith(`scoring model now: ${mt.toFixed(1)}`) && (() => { const t = (/on track for ([\d.]+)/.exec(headOf(to && to.html)) || [])[1]; return !!t && gapOk(tl0, mt, t); })(), [tl0, headOf(to && to.html)]);
+  // (1.69.0 (k): the model's figure and its distance from the head ride the clock — a margin .lt and a 'gap' .lt that takes the line away under 2.5)
+  check('2d: the model\'s figure and its distance from the head ride the head\'s ticking clock (a .lt each, the head\'s seconds and score) — never a high / low / avg on a tile', (() => { const m = /<div class="lw lmdl"[\s\S]*?<\/div>/.exec(String(sp && sp.html)); const h = m ? m[0] : ''; const lts = [...h.matchAll(/<span class="lt" data-s="(\d+)" data-h="([-\d.]+)" data-m="([-\d.e]+)" data-k="margin" data-w="DUKE" data-t="1">/g)], gp = [...h.matchAll(/<span class="lt" data-s="(\d+)" data-h="([-\d.e]+)" data-m="([-\d.e]+)" data-k="gap" data-t="1" data-gh="[\d.]+"/g)]; return lts.length === 1 && gp.length === 1 && +lts[0][1] === 538 && +lts[0][2] === 7 && +gp[0][1] === 538 && !/high|low|avg/i.test(strip(h)); })(), sp && sp.html && (/<div class="lw lmdl"[\s\S]*?<\/div>/.exec(sp.html) || [''])[0]);
   // pricing is the reading's alone: the tile's lines and chances as without the model
   onScreen(S, g, { pre: null, live: old, half: null, live2: null });
   const sp0 = tryV(() => S.ladSpread(old, null, null)), to0 = tryV(() => S.ladTot(old));
@@ -94,9 +102,9 @@ const headOf = html => { const m = /<div class="tpj lhd">([\s\S]*?)<\/div>/.exec
   // a redraw while the clock runs: the model line's figures tick (as the head's), so the tile's words for the update's glow leave it out
   const el = (txt, kids = {}) => ({ textContent: txt, querySelector: q => kids[q] || null });
   const tileOf = (md, row = 'DUKE −6.5 71%') => { const h0 = el(' · 8:58 left · on track for DUKE +12.9'), m0 = el(md); return el('', { '.v': el(`DUKE up 7${h0.textContent}${md}${row}`, { '.tpj': h0, '.lmdl': m0 }) }); };
-  const w1 = tryV(() => S.tileWords(tileOf('scoring model now: DUKE +9.5 (the reading: DUKE +12.9)'))), w2 = tryV(() => S.tileWords(tileOf('scoring model now: DUKE +9.4 (the reading: DUKE +12.8)')));
+  const w1 = tryV(() => S.tileWords(tileOf('scoring model now: DUKE by 9.5 — 3.4 under on track'))), w2 = tryV(() => S.tileWords(tileOf('scoring model now: DUKE by 9.4 — 3.4 under on track'))); // (1.69.0 (k)'s words)
   check('2i: a redraw whose only change is the model line\'s ticking figures never glows the tile (tileWords leaves the line out, as the head)', typeof w1 === 'string' && w1 === w2, [w1, w2]);
-  check('2j: (guard) a line\'s chance that moved still does', tryV(() => S.tileWords(tileOf('scoring model now: DUKE +9.5 (the reading: DUKE +12.9)', 'DUKE −6.5 64%'))) !== w1);
+  check('2j: (guard) a line\'s chance that moved still does', tryV(() => S.tileWords(tileOf('scoring model now: DUKE by 9.5 — 3.4 under on track', 'DUKE −6.5 64%'))) !== w1);
 }
 
 // ════ 3. Real's scoring run under the Spread head ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -241,7 +249,8 @@ const headOf = html => { const m = /<div class="tpj lhd">([\s\S]*?)<\/div>/.exec
   tryV(() => X.pushSee({ id: 7, sport: 'nba' }, { stats: { activeRun: { away: 9, home: 2, timeElapsed: 131 }, injuries: [] } }));
   X.view.tab = 'team'; X.view.lmode = null;
   const h = String(tryV(() => X.predHtml()));
-  check('4j: the panel\'s Live view in play: the Spread tile carries "BOS on a 9-2 run" and both tiles "scoring model now"', /<div class="lw lrun"[^>]*><b>BOS<\/b> on a <b>9-2<\/b> run in the last 2:11<\/div>/.test(h) && (h.match(/<div class="lw lmdl"/g) || []).length === 2, strip(h).slice(0, 400));
+  // (1.69.0 (k): "scoring model now" only on a tile where it is 3+ points from the head's figure — here the Spread's, 3.4 under; the Total's is closer — the user's "Yes go with the recommendation"; it was on both tiles)
+  check('4j: the panel\'s Live view in play: the Spread tile carries "BOS on a 9-2 run", and "scoring model now" where it is 3+ from on track', /<div class="lw lrun"[^>]*><b>BOS<\/b> on a <b>9-2<\/b> run in the last 2:11<\/div>/.test(h) && (mdlNew ? (() => { const ls = [...h.matchAll(/<div class="lw lmdl"[^>]*>([\s\S]*?)<\/div>/g)].map(x => strip(x[1])); return ls.length >= 1 && ls.every(l => { const g0 = /— ([\d.]+) (over|under) on track$/.exec(l); return !!g0 && +g0[1] >= 3; }) && /scoring model now: BOS by [\d.]+ — [\d.]+ under on track/.test(ls.join('|')); })() : (h.match(/<div class="lw lmdl"/g) || []).length === 2), strip(h).slice(0, 400));
   // Real's frames (the box read's /stats) up to the minute played: BOS 12 – DAL 4 over the last ten
   const a = g.awayTeamScore, hh = g.homeTeamScore, fr = Array.from({ length: 27 }, (_, k) => ({ x: (k / 48).toFixed(3), awayScore: k <= 16 ? Math.round((a - 12) * k / 16) : a - 12 + Math.round(12 * (k - 16) / 10), homeScore: k <= 16 ? Math.round((hh - 4) * k / 16) : hh - 4 + Math.round(4 * (k - 16) / 10) }));
   X.frSee(7, { stats: { differential: { scrubFrames: fr } } });

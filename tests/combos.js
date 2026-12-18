@@ -195,7 +195,7 @@ const claude = () => net.filter(x => x.u.startsWith('https://api.anthropic.com/'
     Object.assign(clock, { running: true, at: Date.now(), left: game.timeRemainingMinutes * 60 + game.timeRemainingSeconds }); await sleep(4500);
     const grab = () => inRoot(p, r => { const c = [...r.querySelectorAll('.best.sgp')].find(x => /^Your combo/.test(x.querySelector('.h')?.textContent.trim() || '')), el = c && c.querySelector('.lt[data-t="1"]'); return el ? [el.querySelector('.lc')?.textContent, el.querySelector('.lp')?.textContent, el.dataset.s, el.dataset.hd === '1'] : null; });
     let a = null, z = null;
-    for (let i = 0; i < 8; i++) { a = await grab(); await sleep(700); z = await grab(); if (a && z && a[2] === z[2] && (!z[3] || a[1] === z[1])) break; } // (1.38: a held line's number can be finishing a glide from a box read for a second or so — then it holds)
+    for (let i = 0; i < 8; i++) { a = await grab(); await sleep(1300); z = await grab(); /* (1.69.0 (h1): the clock in Real's form — whole seconds —, so 1.3 s apart: 0.7 s can fall inside one second shown) */ if (a && z && a[2] === z[2] && (!z[3] || a[1] === z[1])) break; } // (1.38: a held line's number can be finishing a glide from a box read for a second or so — then it holds)
     check('…its clock moves on its own while Real\'s clock runs — and its projection with it, or (a prop from Real\'s box, 1.38) held between box reads', !!a && !!z && a[2] === z[2] && a[0] !== z[0] && (z[3] ? a[1] === z[1] : a[1] !== z[1]), { before: a, after: z });
     clock.running = false;
   }

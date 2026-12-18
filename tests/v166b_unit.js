@@ -82,8 +82,9 @@ const looks = (S, wk, from, to, mk = (v, s) => tot(wk, 0, v, s), t0 = 1200, step
   const S6 = load(); onScreen(S6, 'ncaaw', g, { pre: null, live: null, half: null, live2: null });
   const mk = `ncaaw:${GID}|w|T|mar`, mar = (who, have, more, s) => ({ kind: 'margin', who, have, more, secs: s, ticks: false, pj: true, wk: mk, tot: 2400 });
   looks(S6, mk, 5, 13, (v, s) => mar('TX', 0, v, s));
-  check('2h: a margin says whose way it has been moving: "moving TX\'s way: TX +5.0 → +13.0"', tryV(() => S6.trdTxt(mar('TX', 4, 9, 600))) === 'moving TX\'s way: TX +5.0 → +13.0 in the last 10 min', tryV(() => S6.trdTxt(mar('TX', 4, 9, 600))));
-  check('2i: …and from the other side, the other way round: "moving away from LR: LR −5.0 → −13.0"', tryV(() => S6.trdTxt(mar('LR', -4, -9, 600))) === 'moving away from LR: LR −5.0 → −13.0 in the last 10 min', tryV(() => S6.trdTxt(mar('LR', -4, -9, 600))));
+  // (1.69.0 (k): a margin in words as Results writes it — "TX by 5.0 → 13.0" — the user's "Yes go with the recommendation"; it was "TX +5.0 → +13.0" / "LR −5.0 → −13.0")
+  check('2h: a margin says whose way it has been moving: "moving TX\'s way: TX by 5.0 → 13.0"', tryV(() => S6.trdTxt(mar('TX', 4, 9, 600))) === 'moving TX\'s way: TX by 5.0 → 13.0 in the last 10 min', tryV(() => S6.trdTxt(mar('TX', 4, 9, 600))));
+  check('2i: …and from the other side, the same margin: "moving away from LR: TX by 5.0 → 13.0"', tryV(() => S6.trdTxt(mar('LR', -4, -9, 600))) === 'moving away from LR: TX by 5.0 → 13.0 in the last 10 min', tryV(() => S6.trdTxt(mar('LR', -4, -9, 600))));
   // the NHL: one goal's move is no trend; two goals' is
   const Sn = load(), gn = game('nhl', 3, 10, 0, 2, 2); onScreen(Sn, 'nhl', gn, { pre: null, live: null, half: null, live2: null });
   const nk = `nhl:${GID}|w|T|game`; looks(Sn, nk, 5.6, 6.6);

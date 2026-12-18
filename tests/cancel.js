@@ -103,11 +103,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await click('[data-act="refresh"]');
   await until(() => q('.working [data-act="cancelRead"]'));
   const work = await q('.working');
-  check('Refresh over a reading: the working line on top has Cancel, and the reading stays up beneath it', /data-act="cancelRead"[^>]*>Cancel</.test(work || '') && (await look()).includes('CLE -7.5'), (work || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 120));
+  // (1.69.0: one minus on one screen — the panel writes "CLE −4.5" as the card does, k1 and the review's R4)
+  check('Refresh over a reading: the working line on top has Cancel, and the reading stays up beneath it', /data-act="cancelRead"[^>]*>Cancel</.test(work || '') && /CLE [-−]7\.5/.test(await look()), (work || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 120));
   await until(async () => (await p.evaluate(() => window.__calls)) > callsB, 90000); await sleep(300);
   await click('.working [data-act="cancelRead"]'); await sleep(500);
   const tB = await look(), recB2 = await p.evaluate(k => JSON.stringify(window.__store[k]), keyB);
-  check('Cancel stops it: the call aborted, the reading on screen stays (no working line), and storage is untouched', (await p.evaluate(() => window.__aborts)) === 2 && !(await q('.working')) && tB.includes('CLE -7.5') && recB2 === recB && (await saved()).length === 1, { aborts: await p.evaluate(() => window.__aborts), same: recB2 === recB, saved: await saved() });
+  check('Cancel stops it: the call aborted, the reading on screen stays (no working line), and storage is untouched', (await p.evaluate(() => window.__aborts)) === 2 && !(await q('.working')) && /CLE [-−]7\.5/.test(tB) /* (1.69.0: one minus on one screen) */ && recB2 === recB && (await saved()).length === 1, { aborts: await p.evaluate(() => window.__aborts), same: recB2 === recB, saved: await saved() });
   const spC = await spent();
   check('…only the aborted call\'s estimate is added — no reading cost counted for it', spC > spB && spC - spB < 0.05, spC - spB);
   const callsC = await p.evaluate(() => window.__calls);

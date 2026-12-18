@@ -102,7 +102,10 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
       rec.pred.team_picks.map(t => [t.pick, t.confidence, ns(t)]));
     const ht = show('team'), parts = ht.split('Rarely miss · ');
     const sure = parts[1] || '';
-    check('…the Team picks tab lists them in their own section, "Rarely miss" — Under 6.5, overtime No, LEC +2.5 and the reading\'s own Under 5.5 — never removed (item 19)', parts.length === 2 && /Rarely miss · 4/.test(ht) && /Under 6\.5/.test(sure) && /LEC \+2\.5/.test(sure) && /Under 5\.5/.test(sure) && /Overtime|No/.test(sure) && !/Under 6\.5|LEC \+2\.5|Under 5\.5/.test((parts[0].split('<div class="tabs')[1] || parts[0]).split('Who wins')[1] || ''), strip(ht).slice(0, 300));
+    // 1.51 listed them in their own section, "Rarely miss" (item 19). The user, Dec 17 2026: "i think rarely miss section needs to be removed" —
+    //   asked, "In the lists, not legs": 1.69.0 lists them in their own groups, still out of Top picks, the tiles and the legs (below).
+    const cardsT = (ht.split('<div class="tabs')[1] || ht).split('Who wins')[1] || '';
+    check('…the Team picks tab lists them among the cards in their own groups — Under 6.5, overtime No, LEC +2.5 and the reading\'s own Under 5.5 — never removed (item 19), with no "Rarely miss" section (1.69.0)', parts.length === 1 && !/Rarely miss/.test(ht) && /Under 6\.5/.test(cardsT) && /LEC \+2\.5/.test(cardsT) && /Under 5\.5/.test(cardsT) && /Overtime/.test(cardsT), strip(ht).slice(0, 300));
     const topS = (ht.split('Top picks')[1] || '').split('Who wins')[0];
     check('…and out of Top picks (a highlight, as the tiles): Under 3.5 leads there, never Under 6.5', /Under 3\.5/.test(topS) && !/Under 6\.5|LEC \+2\.5|Lookman/.test(topS), strip(topS).slice(0, 300));
     check('…the moneyline (92) stays among the cards', /ATA/.test(parts[0].split('<div class="tabs')[1] || '') && !/Moneyline/.test(sure), '');
@@ -110,7 +113,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
     const tot = (tiles.find(x => x[0] === 'Total') || [])[1] || '';
     check('…the Total tile never takes a line that rarely misses: Under 3.5 (80), never Under 6.5 (95, the strongest total)', /Under 3\.5/.test(tot) && !/6\.5/.test(tot), tiles);
     const hp = show('props'), sp = hp.split('Rarely miss · ');
-    check('…Props: the same section (Lookman Under 0.5 goals at 91)', sp.length === 2 && /Lookman/.test(sp[1]) && !/Lookman/.test(sp[0].split('<div class="tabs')[1] || ''), strip(hp).slice(0, 200));
+    check('…Props: the same — Lookman Under 0.5 goals at 91 among the cards, no "Rarely miss" section (1.69.0)', sp.length === 1 && /Lookman/.test(hp.split('<div class="tabs')[1] || ''), strip(hp).slice(0, 200));
   }
 
   // ---- the combos: no suggested leg rarely misses
@@ -204,7 +207,8 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
     S8.mount(); S8.view.open = true;
     const live = q => { S8.cur.data = rec8; S8.cur.preds = { pre: rec8, live: null, half: null, live2: null }; S8.cur.game = game8; S8.cur.sport = 'soccer'; S8.cur.phase = 'done'; S8.cur.key = 'soccer:1'; S8.view.tab = 'team'; S8.view.userTab = true; S8.view.lmode = 'live'; S8.view.find = q || ''; S8.cur.liveBox = []; return String(S8.predHtml()); };
     const h0 = live(''), main = (h0.split('Rarely miss · ')[0] || '');
-    check('…the Live board: the total question\'s line rarely misses (Under 6.5), and its next line at your bar (Under 3.5, 80) stays on the list above "Rarely miss" — as the Pre-game cards show both', /Rarely miss · /.test(h0) && /Under 3\.5/.test(main.split('Total Goals')[1] || ''), strip(main).slice(0, 300));
+    // (1.66.0 (a) kept the next line at the bar on the list above "Rarely miss"; with no such section in 1.69.0 the question's card is its own line.)
+    check('…the Live board: the total question\'s line read at 90%+ (Under 6.5) is the question\'s card on the list, the rest folded under it as the Pre-game cards fold them — no "Rarely miss" section (1.69.0)', !/Rarely miss/.test(h0) && /Total Goals Under 6\.5 \d+%/.test(strip(h0)) && /Same call · \d+ more/.test(strip(h0).split('Total Goals Under 6.5')[1] || ''), strip(main).slice(0, 300));
     const counts = ['under', 'ATA under'].map(q => { const h = live(q); return [(h.match(/data-li=/g) || []).length, (/(\d+) of (\d+) lines? match/.exec(strip(h)) || [])[1]]; });
     check('…with the find box in use, "N of M lines match" counts the rows drawn — "Rarely miss" ones too (review: "1 of 4" over 3 rows, "No line matches" over one)', counts.every(([drawn, said]) => +said === drawn && drawn > 0), counts);
     // chips: the row keeps its order while the box is in use

@@ -167,7 +167,7 @@ const El = (cls, kids = [], text = '') => { const e = { cls: cls ? cls.split(' '
     b: S.ladLeft({ secs: null, leftTxt: 'top 7th' }, { have: 7, more: 1.96, kind: 'count' }),
     z: S.ladLeft({ secs: 600, tot: 2880, ticks: 1 }),
   }));
-  check('8a: the Spread head says where the margin is on track for, in the ticking span (its numbers on it for the ticker)', !r.err && /data-h="6" data-m="2.4" data-k="margin" data-w="BOS"/.test(r.m) && /<\/span> left · on track for <b class="lp">BOS \+8\.4<\/b><\/span>$/.test(r.m), r);
+  check('8a: the Spread head says where the margin is on track for, in the ticking span (its numbers on it for the ticker)', !r.err && /data-h="6" data-m="2.4" data-k="margin" data-w="BOS"/.test(r.m) && /<\/span> left · on track for <b class="lp">BOS by 8\.4<\/b><\/span>$/.test(r.m) /* (1.69.0 (k): in words — "BOS by 8.4", was "BOS +8.4"; the user's "Yes go with the recommendation") */, r);
   check('8b: the Total head: "… left · on track for 135.7", ticking', !r.err && /data-h="104" data-m="31.66" data-k="count"/.test(r.c) && /left · on track for <b class="lp">135\.7<\/b>/.test(r.c), r.c);
   check('8c: no clock (baseball): "· top 7th · on track for 9.0"', !r.err && r.b === ' · top 7th · on track for <b>9.0</b>', r.b);
   check('8d: without a number the clock alone, as before ("· 10:00 left")', !r.err && /^ · <span class="lt"[^>]*data-h="0" data-m="0"[^>]*><span class="lc[^"]*">10:00<\/span><\/span> left$/.test(r.z), r.z);

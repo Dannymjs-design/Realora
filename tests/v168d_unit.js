@@ -74,7 +74,7 @@ const fetch = () => new Promise(() => {});
   const sg = (id, a, h, st, extra = {}) => ({ id, sport: 'nhl', start: st, status: 'scheduled', isClosed: false, a: { key: a }, h: { key: h }, ...extra });
   const st = { settings: { minConf: 60, dailyBudget: 50 }, 'pred:nhl:13': { sport: 'nhl', label: 'LOU @ UK', kind: 'pre', at: NOW - 5 * H1, ver: '1.67.0', bar: 60, pred: { summary: 's', winner: { team: 'UK', win_probability: 60 }, team_picks: [], player_props: [] } },
     bgLive: { 'nhl:13': { at: NOW - MIN, st: 'live', sc: [1, 2], pn: '2nd' } } };
-  const games = [sg(13, 'LOU', 'UK', early(NOW - H1)), sg(14, 'BOS', 'TOR', early(NOW - H1), { status: 'inprogress', period: 3, periodName: '3rd' }), sg(15, 'NYR', 'NJD', NOW + 3 * H1)];
+  const games = [sg(13, 'LOU', 'UK', early(NOW - H1)), sg(14, 'BOS', 'TOR', early(NOW - H1), { status: 'inprogress', period: 3, periodName: '3rd' }), sg(15, 'NYR', 'NJD', Math.max(NOW + 2 * MIN, Math.min(sod + 864e5 - 2 * MIN, NOW + 3 * H1)))]; // (1.69.0: inside your own day — 3 hours on, after 21:00 the game to come fell on tomorrow and this guard failed by the clock)
   for (const d of new Set([ed, new Date(NOW + 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), new Date(NOW - 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' })])) st[`slate:nhl:${d}`] = { at: NOW, games };
   const S = load(['cur', 'view', 'settings', 'pickHtml'], st);
   let h = ''; try { S.view.pick = { day: 0, sport: 'nhl', busy: new Set(), sel: [], set: null }; h = txt(S.pickHtml()); } catch (e) { h = `threw: ${e.message}`; }
