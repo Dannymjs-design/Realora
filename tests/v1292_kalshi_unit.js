@@ -410,7 +410,10 @@ const mk = (base, d = {}) => { const p = clone(base); Object.assign(p.body.live_
       // after the restart, 7:46 about a minute later, is the clock running down through the stop's value, never the raise taken back
       const later = S.clockEst([...kb, k(467, 8), k(466, 62)], 1e12 + 64000, 'nba'), soon = S.clockEst([...kb, k(467, 8), k(466, 15.5)], at60, 'nba');
       check('…clockEst, the take-back only within 8 s of the raise: Kalshi\'s 7:47 2 s after its stop, its 7:46 54 s later — play on again (not held, running at 7:46 or below); its 7:46 7.5 s after the raise — still taken back (held at 7:46, stopped)',
-        later.state !== 'stopped' && later.left <= 466 && later.running !== false && soon.left === 466 && soon.state === 'stopped', [later, soon]);
+        // (1.69.0 (L2) — the user, Dec 17 2026: "time just goes up and down": in a stop-heavy spell of a basketball game — here the clock
+        //  ran under 0.3 of the time lately, after the 54 s stop — play on again runs at most a second past the newest sighting, then
+        //  waits for the next one rather than running on; before 1.69 it ran on)
+        later.state !== 'stopped' && later.left <= 466 && (later.running !== false || later.left === 465) && soon.left === 466 && soon.state === 'stopped', [later, soon]);
       // two timeouts in one period, the first still among the sightings kept: the newest stop decides (taking the oldest, the first stop's
       // hold ends at 7:41 and the second timeout is run through)
       const two = [o(472, 0), o(470, 2), o(468, 4), o(466, 6), o(466, 6, true), o(461, 108), o(459, 110), o(455, 114), o(451, 118), o(449, 120), o(449, 120, true)];
