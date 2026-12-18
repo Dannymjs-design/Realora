@@ -416,7 +416,11 @@ else {
     // (1.70.0 (n): the NHL's regulation, the game within 2 — the walk's own margin at every point, its lift from the 3rd's start — is priced
     //  anew by design (tests/v170n_unit.js); compared here as the drift trigger prices it, without the walk (noEn), and its Projections tab
     //  only where nothing of the walk moved the rest)
-    const nE = sport === 'nhl' && +g.period <= 3 && !/^end/i.test(g.periodName) ? { noEn: true } : undefined;
+    // (1.70.0 (a) / 1.70.1: basketball where the foul game's table or the late game's shape moved liveBase's rest — the last 4:00 of
+    //  regulation, overtime (cs.fg), the shaped leagues' rest (hs) — is priced anew by design (tests/v170a_unit.js); only those states are
+    //  compared here as the drift trigger prices them, without it (noEn), and their Projections tab not at all)
+    const B0x = /^(nba|wnba|ncaam|ncaaw)$/.test(sport) ? S.liveBase(rec, g) : null, fgN = !!(B0x && (B0x.hs || (B0x.cs && B0x.cs.fg)));
+    const nE = (sport === 'nhl' && +g.period <= 3 && !/^end/i.test(g.periodName)) || fgN ? { noEn: true } : undefined;
     const b1 = baseSig(S.liveBase(rec, g, nE)), b0 = baseSig(OLD.liveBase(rec, g));
     n++; if (b1 !== b0) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} liveBase: ${b0} ≠ ${b1}`);
     for (const t of PICKS[sp]) {
@@ -452,7 +456,7 @@ else {
       if (r1c !== r0c && d1 === d0) { const a1 = JSON.parse(r1c), a0 = JSON.parse(r0c); if (/^(?:[^:]+: )?finished with /.test(String(a1.txt)) && / so far, past /.test(String(a0.txt))) { a1.txt = String(a1.txt).replace(/finished with (\d+(?: [^,]+)?), past/, '$1 so far, past'); r1c = JSON.stringify(a1); r0c = JSON.stringify(a0); nFin++; } }
       n++; if (r1c !== r0c || d1 !== d0) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}: ${r0} / ${d0} ≠ ${r1} / ${d1}`);
     }
-    if (sport !== 'soccer' && !(nE && S.liveBase(rec, g)?.ox)) { // (the soccer tab's part being played follows the Final's rest by design — checked above; 1.70.0 (n): an NHL rest the walk lifted, by design — and since R2 every NHL rest in regulation, the season's shape until 10:00 left (ox: the game priced by it))
+    if (sport !== 'soccer' && !(nE && S.liveBase(rec, g)?.ox) && !fgN) { // (the soccer tab's part being played follows the Final's rest by design — checked above; 1.70.0 (n): an NHL rest the walk lifted, by design — and since R2 every NHL rest in regulation, the season's shape until 10:00 left (ox: the game priced by it))
       const P1 = S.projLive(rec), P0 = OLD.projLive(rec);
       for (const [P, X] of [[P1, S], [P0, OLD]]) if (P) P.__parts = (rec.pred.period_points || []).map(row => P.part(row));
       n++; if (partSig(P1) !== partSig(P0)) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} projLive: ${partSig(P0)} ≠ ${partSig(P1)}`);
