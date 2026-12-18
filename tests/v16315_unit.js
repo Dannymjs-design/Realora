@@ -85,7 +85,7 @@ const FILE = process.env.FILE || null, opt = FILE ? { file: FILE } : {};
     Object.assign(P.cur, { key: 'nba:5', sport: 'nba', game: { id: 5, sport: 'nba', status: 'inprogress', isClosed: false, period: 2, periodName: '2nd', timeRemainingMinutes: 8, timeRemainingSeconds: 24, awayTeamScore: 30, homeTeamScore: 34, awayTeamId: 1, homeTeamId: 2, awayTeam: T[0], homeTeam: T[1] } });
     const n = (wk, x = {}) => ({ wk, kind: 'total', have: 64, more: 38.5, secs: 504, ticks: true, ...x });
     const rec = wk => { const g = P.pjLoad()['nba:5']; return g && g.k ? g.k[wk] : null; };
-    globalThis.__lbShown({ secs: 444, period: 2 }); P.pjSee(n('nba:5|w|T|h1tot'), 1e12);
+    globalThis.__lbShown({ secs: 444, period: 2, key: 'nba:5', at: Date.now() }); P.pjSee(n('nba:5|w|T|h1tot'), 1e12); // (1.70.1 (w1) re-review: the clock shown as tickLive keeps it — this frame's, of this game)
     const a = rec('nba:5|w|T|h1tot'), want = 64 + 38.5 * 444 / 504;
     check('a card\'s look priced at Real\'s read (102.5 at 8:24) while the panel shows 7:24 is kept where the ticker shows it (~97.9) — never a high no screen showed', !!a && Math.abs(a[0] - want) < 0.05 && Math.abs(a[1] - want) < 0.05, a);
     globalThis.__lbShown(null); P.pjSee(n('nba:5|w|T|h1b'), 1e12);
@@ -192,7 +192,7 @@ const FILE = process.env.FILE || null, opt = FILE ? { file: FILE } : {};
     const prop = { player: 'Jayson Tatum', market: 'Points', pick: 'over', line: 24.5, projection: 27, confidence: 70, reason: 'r' };
     const prec = { sport: 'nba', at: Date.now() - 10 * 60e3, label: 'BOS @ BKN', names: { a: ['BOS', 'Celtics'], h: ['BKN', 'Nets'] }, frac: 1, fracRaw: 1, pred: { projected_points: { away: 110, home: 112 }, team_picks: [], player_props: [prop] } };
     Object.assign(P.cur, { key: 'nba:5', sport: 'nba', game, liveBox: box, liveTeamBox: [], livePeriods: [], boxAt: Date.now() - 30e3, preds: { pre: prec }, data: prec });
-    globalThis.__lbShown({ secs: 444, period: 2 });
+    globalThis.__lbShown({ secs: 444, period: 2, key: 'nba:5', at: Date.now() }); // (1.70.1 (w1) re-review: this frame's clock, of this game)
     let st = null; try { st = P.liveOf(prop, true, prec); } catch (e) { st = { err: String(e) }; }
     const drawn = st && st.nums ? String(P.liveNumsHtml(st.nums)).replace(/<[^>]+>/g, ' ') : '', on = /on track for\s+([\d.]+)/.exec(drawn), e = st && st.nums ? P.pjLoad()['nba:5']?.k?.[st.nums.wk] : null;
     check('review: a player\'s points from the box, the panel\'s clock a minute past Real\'s read: the high / low record takes the number the card holds (on track for, unslid) — never one no screen showed', !!on && !!e && Math.abs(e[0] - +on[1]) < 0.051, [on && on[1], e]);
