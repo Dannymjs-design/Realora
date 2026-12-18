@@ -299,7 +299,11 @@ const D = iso => Date.parse(iso);
       if (!S.cur.game) continue; const c = S.clockNow(b + t * 1000); if (!c) continue; const v = S.glideTo(c, b + t * 1000);
       if (t >= 322 && t <= 340) shown.push({ t, v, hold: c.left, stopped: c.stopped });
     }
-    check('review: Real\'s store moved on to ESPN\'s time ran past the whistle — once its silence says stopped, the shown clock is back at its hold (never left below it)', shown.length && shown.every(x => x.stopped && Math.abs(x.v - x.hold) < 0.05), shown.filter((x, i) => i % 16 === 0).map(x => `${x.t}: ${x.v.toFixed(1)} / ${x.hold}`));
+    // (1.69.0 (L2) — the user, Dec 17 2026: "time just goes up and down". Up to 1.69 the shown clock climbed back to the hold here; the
+    //  user asked for it not to go back up: 2 s or less under Real's number it now waits there, never climbing — and never more than
+    //  2 s under the hold, never above it)
+    const flat = shown.every(x => Math.abs(x.v - shown[0].v) < 0.01);
+    check('review: Real\'s store moved on to ESPN\'s time ran past the whistle — once its silence says stopped, the shown clock waits within 2 s under its hold, never climbing back up (1.69.0 — before, it climbed back to the hold)', shown.length && flat && shown.every(x => x.stopped && x.v <= x.hold + 0.05 && x.hold - x.v <= 2.05), shown.filter((x, i) => i % 16 === 0).map(x => `${x.t}: ${x.v.toFixed(1)} / ${x.hold}`));
     // Real alone: a move after a silence that isn't at the real second (a restart) still never pulls the shown clock up (1.24.2)
     const R = load(NAMES, {}); Object.assign(R.cur, { key: 'nba:6', sport: 'nba', watch: { id: 6, sport: 'nba' }, game: null }); const vs = [];
     for (let t = 0; t <= 10; t++) { R.cur.game = gm(400 - t); R.cur.game.id = 6; R.noteObs(R.cur.game, b + t * 1000, 'store'); vs.push(R.glideTo(R.clockNow(b + t * 1000), b + t * 1000)); }
