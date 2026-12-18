@@ -20,10 +20,14 @@
 //       period and clock within 3 s (one play heard with and without an id is one; its sibling major or a shot at that second never takes
 //       it back); a part settled in play for a player gone stays settled at the final. D2: a sighting with no side is the power play of
 //       either side whose time fits — only a known, different side is another.
+//   Its third round (each a check that fails on c278687, the build of the re-review and R3): the first time on ice only from the game on
+//       screen's own box as its read put it there (boxReadAt — a box lent in its place: another game's by bglLend, with the clock's now as
+//       its time, the second panel's, a reading's moment, the problem log's look, starts nothing); a no-id major beside the ejection with
+//       its id in one answer never takes it back.
 // Every game below is made up in Real's shapes (the play is Real's own feed's, as its final answer for that game had it).
 //   node tests/v170d_unit.js            (RP_FILE=<another copy of the script> runs it against that copy — on 1.69.0 every check
 //   fails but the "(guard)"s and four "(review)"s that 1.69.0, with neither change, passes as well; on 83ed515 every "(review)" fails,
-//   every "(guard)" and "(review guard)" passes; on dce4821 every "(re-review)" fails, every guard of each round passes — a "(re-review
+//   every "(guard)" and "(review guard)" passes; on dce4821 every "(re-review)" fails, on c278687 every "(third round)", every guard of each round passes — a "(re-review
 //   guard)" holds what the rounds before built, so 1.69.0 and 83ed515 fail some; a name the copy lacks makes its checks fail, never the
 //   file stop)
 'use strict';
@@ -59,10 +63,12 @@ const PEN = (label, pid, first, last, tid, period, min, sec, x = {}) => ({ id: 2
   display: { clock: { period: `P${period}`, time: `${min}:${String(sec).padStart(2, '0')}`, isClutchTime: false } }, ...x });
 const EJ = () => PEN('Boarding + Game-misconduct', 8482093, 'Seth', 'Jarvis', 12, 2, 16, 11);
 const SHOT = { type: 'Shot', gameId: GID, sport: 'nhl', label: 'Shot on goal', primaryPlayerId: 8478427, teamId: 12, period: 2, timeRemainingMinutes: 15, timeRemainingSeconds: 50 };
-const NAMES = ['cur', 'settings', 'trackPick', 'trackPick0', 'goneFor', 'projLive', 'playerOut', 'lbOut', 'nhlQuiet', 'ejHear', 'ejSee', 'ejOf', 'ejMem', 'outProps', 'dropSettled'];
+const NAMES = ['cur', 'settings', 'trackPick', 'trackPick0', 'goneFor', 'projLive', 'playerOut', 'lbOut', 'nhlQuiet', 'ejHear', 'ejSee', 'ejOf', 'ejMem', 'outProps', 'dropSettled', 'boxReadSet', 'bglLend'];
 const mk = (store = { settings: { minConf: 60 } }, opts = {}) => load(NAMES, store, opts);
-const onScreen = (S, g, box, rec = REC()) => Object.assign(S.cur, { sport: 'nhl', key: `nhl:${GID}`, gameId: GID, watch: { sport: 'nhl', id: GID }, game: g, data: rec, preds: { pre: rec, live: null, half: null, live2: null },
-  liveBox: box, livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: Date.now(), finalBox: null, phase: 'done' });
+const onScreen = (S, g, box, rec = REC()) => { Object.assign(S.cur, { sport: 'nhl', key: `nhl:${GID}`, gameId: GID, watch: { sport: 'nhl', id: GID }, game: g, data: rec, preds: { pre: rec, live: null, half: null, live2: null },
+  liveBox: box, livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: Date.now(), finalBox: null, phase: 'done' }); safe(() => S.boxReadSet && S.boxReadSet(box, S.cur.boxAt)); return S.cur; };
+/** the box on screen read at t (its read put it there: readLiveBox0's boxAt — the third round's boxReadAt, and cur.boxAt as before) */
+const boxAtSet = (S, t) => { S.cur.boxAt = t; safe(() => S.boxReadSet && S.boxReadSet(S.cur.liveBox, t)); };
 const prop = (market, pick, line, projection, lo, hi, player = 'Seth Jarvis') => ({ player, market, pick, line: String(line), projection, range_low: lo, range_high: hi, confidence: 70, reason: 'r' });
 const tr = (S, t, g, rec = S.cur.data, o) => S.trackPick(t, true, rec, g, S.cur.liveBox, o);
 
@@ -125,7 +131,7 @@ const tr = (S, t, g, rec = S.cur.data, o) => S.trackPick(t, true, rec, g, S.cur.
   T('D1. (review guard) another play of his without the words (a later minor) leaves the game misconduct as it was', () => { const v = S3.goneFor(JARVIS(), 'nhl', [], g); return [/^ejected — game misconduct at P2 16:11$/.test(String(v || '')), v]; });
   // his box: the first box after the play has 7:22 on ice; at P3 10:00 his box says 12:40 and 2 shots — he played on
   const S4 = mk(); onScreen(S4, g, [JARVIS(), AHO(), COOLEY()]);
-  safe(() => S4.ejHear(GID, { plays: [EJ()] })); S4.cur.boxAt = Date.now() + 1000; // (the box on screen read after the play was heard — re-review: the first time on ice only from such a box)
+  safe(() => S4.ejHear(GID, { plays: [EJ()] })); boxAtSet(S4, Date.now() + 1000); // (the box on screen read after the play was heard — re-review: the first time on ice only from such a box)
   const u0 = safe(() => tr(S4, prop('Shots on Goal', 'under', 2.5, 2.1, 1, 4), g));
   const j2 = row(8482093, 'Seth', 'Jarvis', 12, { pts: 1, goal: 1, ast: 0, pim: 5, sog: 2, toi: '12:40' }), g3 = G(3, 10, 0);
   onScreen(S4, g3, [j2, AHO(), COOLEY()]);
@@ -133,7 +139,7 @@ const tr = (S, t, g, rec = S.cur.data, o) => S.trackPick(t, true, rec, g, S.cur.
   T('D1. (review) his box overrules it: 7:22 on ice after the play, 12:40 and 2 shots at P3 10:00 — "Shots on Goal Under 2.5" open again ("has 2 …"), never "won — ejected … ends with 2"', () => [u0 && u0.done === 'won' && u1 && !u1.done && /has 2/.test(u1.txt) && !/ejected/.test(u1.txt), [u0 && u0.txt, u1 && [u1.done, u1.txt]]]);
   T('D1. (review) …and from then on, a box of an earlier moment after the play too (he played on: kept with the play)', () => { const v = S4.goneFor(JARVIS(), 'nhl', [], g); return [v === null, v]; });
   const S5 = mk(); onScreen(S5, g, [row(8482093, 'Seth', 'Jarvis', 12, { sog: 0, toi: '07:02' })]);
-  safe(() => S5.ejHear(GID, { plays: [EJ()] })); S5.cur.boxAt = Date.now() + 1000;
+  safe(() => S5.ejHear(GID, { plays: [EJ()] })); boxAtSet(S5, Date.now() + 1000);
   const a5 = S5.goneFor(row(8482093, 'Seth', 'Jarvis', 12, { sog: 0, toi: '07:02' }), 'nhl', [], g), b5 = S5.goneFor(JARVIS(), 'nhl', [], G(2, 15, 0)), c5 = S5.goneFor(JARVIS(), 'nhl', [], G(3, 2, 0));
   T('D1. (review guard) a box read just before the whistle (7:02, then 7:22 on ice — 20 s of the shift he was penalised on): still ejected', () => [/^ejected/.test(String(a5 || '')) && /^ejected/.test(String(b5 || '')) && /^ejected/.test(String(c5 || '')), [a5, b5, c5]]);
 }
@@ -191,24 +197,24 @@ const tr = (S, t, g, rec = S.cur.data, o) => S.trackPick(t, true, rec, g, S.cur.
 // ─────────────────────────────── 1.70.0 (d), its re-review (D1 and the part settle) ───────────────────────────────
 { // (re-review, 1) his first time on ice only from a box read after the play was heard
   const J = toi => row(8482093, 'Seth', 'Jarvis', 12, { pts: 0, goal: 0, ast: 0, pim: 15, sog: 0, toi });
-  const S = mk(), g = G(2, 14, 0), b0 = [J('5:30'), AHO(), COOLEY()]; onScreen(S, g, b0); S.cur.boxAt = Date.now() - 60e3; // (the box on screen from before the play: the tab was away while he was thrown out)
+  const S = mk(), g = G(2, 14, 0), b0 = [J('5:30'), AHO(), COOLEY()]; onScreen(S, g, b0); boxAtSet(S, Date.now() - 60e3); // (the box on screen from before the play: the tab was away while he was thrown out)
   safe(() => S.ejHear(GID, { game: g, plays: [EJ()] })); // (Real's page's feed, heard on return before the panel's own box)
   const a = S.goneFor(b0[0], 'nhl', [], g), l = safe(() => S.lbOut('Seth Jarvis', 'nhl'));
-  const see = (gg, toi, d) => { const b = [J(toi), AHO(), COOLEY()]; onScreen(S, gg, b); S.cur.boxAt = Date.now() + d; return b; };
+  const see = (gg, toi, d) => { const b = [J(toi), AHO(), COOLEY()]; onScreen(S, gg, b); boxAtSet(S, Date.now() + d); return b; };
   const g1 = G(2, 13, 40), b1 = see(g1, '7:22', 1000), b = S.goneFor(b1[0], 'nhl', [], g1), st = safe(() => tr(S, prop('Shots on Goal', 'under', 2.5, 2.1, 1, 4), g1));
   const g2 = G(3, 15, 0), b2 = see(g2, '7:22', 2000), c = S.goneFor(b2[0], 'nhl', [], g2);
   T('D1. (re-review) a box from before the play (5:30 on ice) and then the next (7:22, his time at the play): still ejected at P2 13:40 and P3 15:00 — never "back" by a shift he never played', () => [[a, l, b, c].every(v => /^ejected — game misconduct at P2 16:11$/.test(String(v || ''))), [a, l, b, c]]);
   T('D1. (re-review) …his "Shots on Goal Under 2.5" won — "ejected … ends with 0", never open again', () => [!!st && st.done === 'won' && /ejected — game misconduct at P2 16:11 — ends with 0/.test(st.txt), st && [st.done, st.txt]]);
   const g3 = G(3, 10, 0), b3 = see(g3, '9:10', 3000), d = S.goneFor(b3[0], 'nhl', [], g3);
   T('D1. (re-review guard) …a box with 9:10 on ice (he played on) takes it back', () => [d === null, d]);
-  const S2 = mk(), b4 = [J('7:02'), AHO(), COOLEY()]; onScreen(S2, g, b4); safe(() => S2.ejHear(GID, { game: g, plays: [EJ()] })); S2.cur.boxAt = Date.now() + 1000;
+  const S2 = mk(), b4 = [J('7:02'), AHO(), COOLEY()]; onScreen(S2, g, b4); safe(() => S2.ejHear(GID, { game: g, plays: [EJ()] })); boxAtSet(S2, Date.now() + 1000);
   const cp = J('7:02'), e = S2.goneFor(cp, 'nhl', [], g), f = S2.goneFor(J('8:30'), 'nhl', [], G(2, 12, 0));
   T('D1. (re-review guard) a copy of his row of the box on screen (his id, the same time on ice) is that box: 7:02, then 8:30 on ice — taken back', () => [/^ejected/.test(String(e || '')) && f === null, [e, f]]);
 }
 { // (re-review, 4) a play he played on after never hides a later ejection of his
   const J = toi => row(8482093, 'Seth', 'Jarvis', 12, { pts: 0, goal: 0, ast: 0, pim: 17, sog: 0, toi });
   const S = mk(), e1 = PEN('Roughing + Game-misconduct', 8482093, 'Seth', 'Jarvis', 12, 1, 10, 0), e2 = PEN('Boarding + Game-misconduct', 8482093, 'Seth', 'Jarvis', 12, 3, 10, 0);
-  const see = (gg, toi, d) => { const b = [J(toi), AHO(), COOLEY()]; onScreen(S, gg, b); S.cur.boxAt = Date.now() + d; return S.goneFor(b[0], 'nhl', [], gg); };
+  const see = (gg, toi, d) => { const b = [J(toi), AHO(), COOLEY()]; onScreen(S, gg, b); boxAtSet(S, Date.now() + d); return S.goneFor(b[0], 'nhl', [], gg); };
   safe(() => S.ejHear(GID, { game: G(1, 5, 0), plays: [e1] }));
   const a = see(G(1, 5, 0), '3:00', 1000), b = see(G(1, 1, 0), '4:30', 2000);
   T('D1. (re-review guard) a game misconduct at P1 10:00 he played on after (3:00, then 4:30 on ice): taken back', () => [/at P1 10:00$/.test(String(a || '')) && b === null, [a, b]]);
@@ -257,14 +263,69 @@ const tr = (S, t, g, rec = S.cur.data, o) => S.trackPick(t, true, rec, g, S.cur.
   const oF = tp('over', gF), uF = tp('under', gF);
   T('D1. (re-review guard) fouled out in the 3rd: "4th Quarter Points" Over 2.5 lost, Under won in play — "fouled out — ends with 0"', () => [o0 && o0.done === 'lost' && u0 && u0.done === 'won' && /fouled out — ends with 0/.test(u0.txt), [o0, u0, q]]);
   T('D1. (re-review) …and at the final with no box at the 3rd\'s end, as in play — Over lost, Under won, never open (null)', () => [!!oF && oF.done === 'lost' && !!uF && uF.done === 'won' && /fouled out — ends with 0/.test(uF.txt), [oF, uF]]);
-  const S = mk(), gn = G(2, 14, 0), b = [JARVIS(), AHO(), COOLEY()]; onScreen(S, gn, b); safe(() => S.ejHear(GID, { game: gn, plays: [EJ()] })); S.cur.boxAt = Date.now() + 1000;
+  const S = mk(), gn = G(2, 14, 0), b = [JARVIS(), AHO(), COOLEY()]; onScreen(S, gn, b); safe(() => S.ejHear(GID, { game: gn, plays: [EJ()] })); boxAtSet(S, Date.now() + 1000);
   const P3 = prop('3rd Period Shots on Goal', 'over', 0.5, 0.7, 0, 2), a = safe(() => tr(S, P3, gn)), qn = safe(() => tr(S, P3, gn, S.cur.data, { noNote: true }));
   const gE = G(3, 0, 0, { status: 'closed', isClosed: true, periodName: 'Final', homeTeamScore: 1 }); S.cur.game = gE; const fE = safe(() => tr(S, P3, gE));
   T('D1. (re-review) ejected at P2 16:11: "3rd Period Shots on Goal Over 0.5" lost in play, and at the final as in play ("ejected … ends with 0") — a reading\'s own moment priced between (noNote) clears nothing', () => [!!a && a.done === 'lost' && !!qn && !qn.done && !!fE && fE.done === 'lost' && /ejected — game misconduct at P2 16:11 — ends with 0/.test(fE.txt), [a && a.txt, qn && qn.txt, fE && [fE.done, fE.txt]]]);
-  const S2 = mk(), J = toi => row(8482093, 'Seth', 'Jarvis', 12, { pts: 0, goal: 0, ast: 0, pim: 15, sog: 0, toi }), b2 = [J('7:22'), AHO(), COOLEY()]; onScreen(S2, gn, b2); safe(() => S2.ejHear(GID, { game: gn, plays: [EJ()] })); S2.cur.boxAt = Date.now() + 1000;
-  const a2 = safe(() => tr(S2, P3, gn)); const g9 = G(2, 9, 0), b9 = [J('9:00'), AHO(), COOLEY()]; onScreen(S2, g9, b9); S2.cur.boxAt = Date.now() + 2000; const m2 = safe(() => tr(S2, P3, g9));
+  const S2 = mk(), J = toi => row(8482093, 'Seth', 'Jarvis', 12, { pts: 0, goal: 0, ast: 0, pim: 15, sog: 0, toi }), b2 = [J('7:22'), AHO(), COOLEY()]; onScreen(S2, gn, b2); safe(() => S2.ejHear(GID, { game: gn, plays: [EJ()] })); boxAtSet(S2, Date.now() + 1000);
+  const a2 = safe(() => tr(S2, P3, gn)); const g9 = G(2, 9, 0), b9 = [J('9:00'), AHO(), COOLEY()]; onScreen(S2, g9, b9); boxAtSet(S2, Date.now() + 2000); const m2 = safe(() => tr(S2, P3, g9));
   S2.cur.game = gE; const f2 = safe(() => tr(S2, P3, gE));
   T('D1. (re-review guard) an ejection his box takes back (9:00 on ice) leaves the part as before at the final: never "ejected … ends with 0"', () => [!!a2 && a2.done === 'lost' && !!m2 && !m2.done && !(f2 && /ejected/.test(String(f2.txt || ''))), [a2 && a2.txt, m2 && m2.txt, f2 && f2.txt]]);
+}
+
+// ─────────────────────────────── 1.70.0 (d), its third round ───────────────────────────────
+{ // (third round, 1) a pricing with a box lent in the place of the game on screen's own never starts his time on ice
+  const JT = toi => row(8482093, 'Seth', 'Jarvis', 12, { pts: 0, goal: 0, ast: 0, pim: 15, sog: 0, toi });
+  const spin = ms => { const w = Date.now() + ms; while (Date.now() < w); };
+  const U = prop('Shots on Goal', 'under', 2.5, 2.1, 1, 4), won = x => !!x && x.done === 'won' && /ejected — game misconduct at P2 16:11/.test(String(x.txt || ''));
+  const show = x => x && [x.done || null, x.txt];
+  { // a list game or a game you left (the reviewer's p14 (2)): heard from the live feed while another game is on screen, priced by bglLend
+    const S = mk(), rec = REC(), g999 = G(1, 10, 0, { id: 999 });
+    Object.assign(S.cur, { sport: 'nhl', key: 'nhl:999', gameId: 999, watch: { sport: 'nhl', id: 999 }, game: g999, data: rec, preds: { pre: rec }, liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: Date.now() - 60e3, finalBox: null });
+    safe(() => S.ejHear(GID, [EJ()])); spin(5); // (the live feed's array: the games in play, this one's penalty plays)
+    const gNew = G(2, 14, 0), stale = { playerBoxScores: [JT('5:30'), AHO(), COOLEY()] }; // (the background's box kept from the read before the play — keepOld — with a newer game)
+    const a = safe(() => S.bglLend(`nhl:${GID}`, gNew, stale, { pre: rec }, rec, () => S.trackPick(U, true, rec, gNew, stale.playerBoxScores)));
+    spin(5); const nxt = { playerBoxScores: [JT('7:22'), AHO(), COOLEY()] }, g2 = G(2, 12, 0); // (the next background read: his time at the play)
+    const b = safe(() => S.bglLend(`nhl:${GID}`, g2, nxt, { pre: rec }, rec, () => S.trackPick(U, true, rec, g2, nxt.playerBoxScores)));
+    const g3 = G(2, 11, 0); onScreen(S, g3, [JT('7:22'), AHO(), COOLEY()], rec); boxAtSet(S, Date.now() + 5); // (then the game opened: its own box, read after the hearing)
+    const c = safe(() => tr(S, U, g3)), m = safe(() => [...S.ejMem.get(String(GID)).values()].map(y => !!y.back));
+    T('D1. (third round) a game not on screen priced by bglLend with the box the background kept from before the play (5:30), then its next read (7:22, his time at the play): his Shots Under 2.5 stays won — "ejected …" —, and on opening the game too', () => [won(a) && won(b) && won(c) && Array.isArray(m) && m.every(v => !v), [show(a), show(b), show(c), m]]);
+  }
+  { // the second panel showing the game on screen: bglLend lends the box on screen itself, with the clock's now as cur.boxAt
+    const S = mk(), g = G(2, 14, 0), b0 = [JT('5:30'), AHO(), COOLEY()];
+    onScreen(S, g, b0); boxAtSet(S, Date.now() - 60e3); // (the box on screen read a minute before the play was heard — the tab away)
+    safe(() => S.ejHear(GID, { game: g, plays: [EJ()] })); spin(5);
+    const a = safe(() => S.bglLend(`nhl:${GID}`, g, { playerBoxScores: S.cur.liveBox, gameBoxScore: { periods: [], teamBoxScores: [] } }, S.cur.preds, S.cur.data, () => S.trackPick(U, true, S.cur.data, g, S.cur.liveBox)));
+    const g1 = G(2, 13, 0); onScreen(S, g1, [JT('7:22'), AHO(), COOLEY()]); boxAtSet(S, Date.now() + 1000);
+    const c = safe(() => tr(S, U, g1)), d = S.goneFor(S.cur.liveBox[0], 'nhl', [], g1);
+    T('D1. (third round) the second panel on the game on screen (bglLend of the box on screen, older than the play), then the next box (7:22): still ejected — the lend\'s now is never that box\'s read', () => [won(a) && won(c) && /^ejected/.test(String(d || '')), [show(a), show(c), d]]);
+  }
+  { // a box lent in the place of the box on screen for one pricing (run()'s lend, the problem log's look — auditPred): the reading's gathered box
+    const S = mk(), g = G(2, 14, 0), b1 = [JT('7:22'), AHO(), COOLEY()];
+    onScreen(S, g, b1); safe(() => S.ejHear(GID, { game: g, plays: [EJ()] })); boxAtSet(S, Date.now() + 1000); // (the box on screen: read after the hearing)
+    const keep = S.cur.liveBox, gath = [JT('5:30'), AHO(), COOLEY()]; S.cur.liveBox = gath; const a = safe(() => tr(S, U, g)); S.cur.liveBox = keep; // (a gathering's box from before the play)
+    const c = safe(() => tr(S, U, G(2, 13, 0))), e = safe(() => S.goneFor(JT('9:00'), 'nhl', [], G(2, 10, 0)));
+    T('D1. (third round) a box lent for one pricing (a reading\'s gathered box, 5:30) starts nothing: the box on screen (7:22) still has him ejected', () => [won(a) && won(c), [show(a), show(c)]]);
+    T('D1. (third round guard) …and the box on screen still decides: 9:00 on ice (he played on) takes it back', () => [e === null, e]);
+  }
+  T('D1. (third round, source) readLiveBox0 and bglSeed mark the box they put on screen with its own read\'s time (boxReadSet), and ejOf\'s first time on ice reads that mark for the game on screen (cur.watch), never cur.boxAt', () => {
+    const rl = /cur\.liveBox = st\.playerBoxScores; boxReadSet\(st\.playerBoxScores, boxAt\);/.test(SRC), bs = /cur\.liveBox = s\.stats\.playerBoxScores \|\| null; boxReadSet\(cur\.liveBox, \+s\.statsAt\);/.test(SRC);
+    const ej = uncomment(body('  function ejOf(')), fr = /boxReadAt\.get\(cur\.liveBox\)/.test(ej) && /String\(W\.id\) !== String\(game\.id\)/.test(ej) && !/cur\.boxAt/.test(ej);
+    return [rl && bs && fr, { rl, bs, fr }]; });
+}
+{ // (third round, 2) the no-id sibling guard when one answer mixes ids (the reviewer's p15)
+  const g = G(2, 14, 0), maj = (() => { const p = { ...EJ(), label: 'Boarding', detail: 'Boarding', metricLabel: 'Boarding', additionalInfo: { penaltyMinutes: 5 } }; delete p.id; return p; })();
+  const S = mk(); onScreen(S, g, [JARVIS()]);
+  safe(() => S.ejHear(GID, { game: g, plays: [EJ(), maj] })); const a = S.goneFor(JARVIS(), 'nhl', [], g);
+  const S2 = mk(); onScreen(S2, g, [JARVIS()]);
+  safe(() => S2.ejHear(GID, { game: g, plays: [EJ()] })); const h0 = safe(() => [...S2.ejMem.get(String(GID)).values()][0].h);
+  safe(() => S2.ejHear(GID, { game: g, plays: [EJ(), maj] })); const b = S2.goneFor(JARVIS(), 'nhl', [], g);
+  safe(() => S2.ejHear(GID, { game: g, plays: [maj, EJ()] })); const c = S2.goneFor(JARVIS(), 'nhl', [], g), h1 = safe(() => [...S2.ejMem.get(String(GID)).values()][0].h);
+  T('D1. (third round) one answer with the ejection (its id) and a no-id major beside it, in either order: never taken back — the entry kept from its first hearing', () => [[a, b, c].every(v => /^ejected — game misconduct at P2 16:11$/.test(String(v || ''))) && h0 != null && h1 === h0, [a, b, c, h0, h1]]);
+  const S3 = mk(); onScreen(S3, g, [JARVIS()]);
+  safe(() => S3.ejHear(GID, { game: g, plays: [EJ()] })); safe(() => S3.ejHear(GID, { game: g, plays: [{ ...EJ(), label: 'Boarding', detail: 'Boarding', metricLabel: 'Boarding', additionalInfo: { penaltyMinutes: 5 } }, maj] }));
+  const d = S3.goneFor(JARVIS(), 'nhl', [], g);
+  T('D1. (third round guard) the ejection\'s own play heard by its id without the words (taken back on review) still takes it back, a no-id major beside it or not', () => [d === null, d]);
 }
 
 // ─────────────────────────────── D2. one power play, one sign ───────────────────────────────

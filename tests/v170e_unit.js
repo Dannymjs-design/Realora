@@ -1,12 +1,17 @@
 // 1.70.0 (e), R3 of the CAR @ UTA report — the user's "Do all" to the four NHL changes, R3 being "Tell Claude about an ejection in the live
 // reading's notes. This sends one new thing to Claude.": an NHL player Real's plays show thrown out of the game (1.70.0 (d)'s ejMem / ejOf)
 // is named in the in-game briefing's LIVE NOW — "Out of the game: Seth Jarvis (CAR) — ejected — game misconduct at P2 16:11" — so the
-// in-game reading (and through it the picks step) knows he plays no more. The briefing is made at the reading's own moment, inside nhlQuiet:
-// this one line reads the ejection through it (ejBriefOf → ejOf's `save`), nothing else of Real's notice does. His name, his side, the kind
-// and Real's clock — never the play's own words, never an id. READING_SYSTEM's hockey bullet says what the line is for.
+// in-game reading (and through it the picks step) knows he plays no more. The briefing is written before Claude is asked (readingSteps,
+// under asBg only) — outside nhlQuiet, which mutes run()'s lend / lendMoment after Claude answers; the line reads the ejection at the game the
+// reading gathered (ejBriefOf → ejOf, `save` passed all the same, so a mute never takes it away), and nothing else of the briefing reads an
+// ejection. His name, his side, the kind and Real's clock — never the play's own words, never an id. READING_SYSTEM's hockey bullet says
+// what the line is for: he plays no more, his lines settled at what he has (never void).
+// Its third round (a check that fails on c278687, the build of R3): READING_SYSTEM's words — "settled at what he has, never void", and the
+// kinds the line names (a gross misconduct, the aggressor's game misconduct).
 // Every game below is made up in Real's shapes (the play is Real's own feed's, as its final answer for that game had it).
 //   node tests/v170e_unit.js            (RP_FILE=<another copy of the script> runs it against that copy — on f2914a7, 1.70.0 (d) as its
-//   re-review left it, every check fails but the "(guard)"s; a name the copy lacks makes its checks fail, never the file stop)
+//   re-review left it, every check fails but the "(guard)"s; on c278687 only the "(third round)"; a name the copy lacks makes its checks
+//   fail, never the file stop)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -34,7 +39,7 @@ const PEN = (label, mins, pid = 8482093, first = 'Seth', last = 'Jarvis', tid = 
   primaryPlayer: { id: pid, sport: 'nhl', teamId: tid, firstName: first, lastName: last, displayName: `${first[0]}. ${last}` }, display: { clock: { period: `P${period}`, time: `${min}:${String(sec).padStart(2, '0')}`, isClutchTime: false } } });
 const EJ = () => PEN('Boarding + Game-misconduct', 15);
 
-const NAMES = ['brief', 'cur', 'settings', 'diag', 'ejHear', 'ejOf', 'ejMem', 'nhlQuiet', '~ejBriefOf', 'READING_SYSTEM'];
+const NAMES = ['brief', 'cur', 'settings', 'diag', 'ejHear', 'ejOf', 'ejMem', 'nhlQuiet', '~ejBriefOf', 'READING_SYSTEM', 'boxReadSet'];
 const mk = () => load(NAMES, { settings: { minConf: 60 } });
 /** an in-game reading's data, as collect() gathers it (only what LIVE NOW reads, every other section with nothing to read) */
 const mkD = (game, box) => ({ game, live: true, stats: { playerBoxScores: box, gameBoxScore: { periods: [], teamBoxScores: [{ teamId: 12, statValues: sv({ sog: 20, pim: 19 }) }, { teamId: 59, statValues: sv({ sog: 18, pim: 4 }) }] }, stats: { injuries: [] } },
@@ -42,8 +47,8 @@ const mkD = (game, box) => ({ game, live: true, stats: { playerBoxScores: box, g
   teamData: [{ team: CAR }, { games: [] }, CAR, { team: UTA }, { games: [] }, UTA], teamFeeds: [{ games: [] }, { games: [] }], flow: { sched: {}, perTeam: {}, sums: {} }, posts: { posts: [] }, postComments: [], polls: [] });
 const liveNow = txt => { const i = String(txt || '').indexOf('\n# LIVE NOW'); if (i < 0) return ''; const j = txt.indexOf('\n# ', i + 3); return txt.slice(i, j < 0 ? undefined : j); };
 const outLine = txt => (String(txt || '').match(/^Out of the game:.*$/m) || [''])[0];
-const onScreen = (S, g, box, boxAt = Date.now() + 1000) => Object.assign(S.cur, { sport: 'nhl', key: `nhl:${GID}`, gameId: GID, watch: { sport: 'nhl', id: GID }, game: g, liveBox: box, livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt, finalBox: null });
-const briefQ = (S, d) => S.nhlQuiet(() => S.brief(d)); // (the briefing as run() makes it: inside the reading's own moment)
+const onScreen = (S, g, box, boxAt = Date.now() + 1000) => { Object.assign(S.cur, { sport: 'nhl', key: `nhl:${GID}`, gameId: GID, watch: { sport: 'nhl', id: GID }, game: g, liveBox: box, livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt, finalBox: null }); safe(() => S.boxReadSet && S.boxReadSet(box, boxAt)); return S.cur; }; // (the box on screen as its read put it there — 1.70.0 (d)'s third round: boxReadAt)
+const briefQ = (S, d) => S.nhlQuiet(() => S.brief(d)); // (the briefing under the mute of run()'s lend: the line must not hang on it — the briefing itself is written outside it)
 
 { // the ejection named, at the reading's own moment
   const S = mk(), g = G(2, 14, 0), box = [J(), AHO(), COOLEY()], d = mkD(g, box);
@@ -51,7 +56,7 @@ const briefQ = (S, d) => S.nhlQuiet(() => S.brief(d)); // (the briefing as run()
   safe(() => S.ejHear(GID, { game: g, plays: [EJ()] })); onScreen(S, g, box);
   const b = safe(() => briefQ(S, d)), ln = outLine(liveNow(b));
   T('R3. an ejected player is named in LIVE NOW: "Out of the game: Seth Jarvis (CAR) — ejected — game misconduct at P2 16:11"', () => [ln === 'Out of the game: Seth Jarvis (CAR) — ejected — game misconduct at P2 16:11', [ln, liveNow(b).slice(0, 400)]]);
-  T('R3. …read at the reading\'s own moment (the briefing is made inside nhlQuiet), and the same outside it', () => { const o = outLine(liveNow(safe(() => S.brief(d)))); return [!!ln && o === ln, o]; });
+  T('R3. …the same outside nhlQuiet, where readingSteps writes the briefing, as inside it (run()\'s lend\'s mute — the line never hangs on it)', () => { const o = outLine(liveNow(safe(() => S.brief(d)))); return [!!ln && o === ln, o]; });
   T('R3. …nothing else of the play goes: the one line is all the briefing gains — never "Boarding", its minutes, a play or player id', () => {
     const a = String(before || '').split('\n'), z = String(b || '').split('\n'), add = z.filter(x => !a.includes(x)), gone = a.filter(x => !z.includes(x));
     return [!!before && add.length === 1 && add[0] === ln && !gone.length && !/Boarding|2036496|8482093|15 min|penaltyMinutes/.test(add.join('\n')), { add, gone }]; });
@@ -88,7 +93,9 @@ const briefQ = (S, d) => S.nhlQuiet(() => S.brief(d)); // (the briefing as run()
   T('R3. (source) ejBriefOf reads ejOf with its save (the reading\'s own moment) and nothing else of Real\'s: no read, storage, note or Claude call', () => [/ejOf\(b, game, true\)/.test(b) && !/realGet|bgGet|\bgs\(|gsOk\(|GM_setValue|\bnote\(|noteOnce|askClaude|edgeSend|fetch\(|\.label\b|\.detail\b|primaryPlayerId/.test(b), b.length]);
   T('R3. (source) LIVE NOW pushes it after the box\'s leaders, the NHL only', () => [/for \(const b of leaders\) L\.push\([^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n\s*if \(sport === 'nhl'\) \{ try \{ const ej = ejBriefOf\(d\.stats\?\.playerBoxScores, game, tk\); if \(ej\.length\) L\.push\(`Out of the game: \$\{ej\.join\(' · '\)\}`\)/.test(SRC), '']);
   const S = mk(), RS = String(safe(() => S.READING_SYSTEM) || '');
-  T('R3. READING_SYSTEM\'s hockey bullet says what the line is for: he plays no more — his lines end at what he has, his ice time to his teammates', () => { const i = RS.indexOf('· Hockey —'), j = RS.indexOf('\n', i), hk = i < 0 ? '' : RS.slice(i, j < 0 ? undefined : j);
-    return [/Also \(1\.70\.0\): LIVE NOW's "Out of the game" line names a player thrown out tonight/.test(hk) && /he plays no more/.test(hk) && /his ice time, his power-play time and his shots to his teammates/.test(hk), hk.slice(-420)]; });
+  const hkOf = () => { const i = RS.indexOf('· Hockey —'), j = RS.indexOf('\n', i); return i < 0 ? '' : RS.slice(i, j < 0 ? undefined : j); }, hk = hkOf();
+  T('R3. READING_SYSTEM\'s hockey bullet says what the line is for: he plays no more — his lines end at what he has, his ice time to his teammates', () => [/Also \(1\.70\.0\): LIVE NOW's "Out of the game" line names a player thrown out tonight/.test(hk) && /he plays no more/.test(hk) && /his ice time, his power-play time and his shots to his teammates/.test(hk), hk.slice(-460)]);
+  T('R3. (third round) …in the words that are true: his lines settled at what he has, never void; the kinds the line names — a game misconduct (the aggressor\'s among them), a match penalty, a gross misconduct', () => { const a = hk.slice(hk.indexOf('Also (1.70.0)'));
+    return [/settled at what he has, never void/.test(a) && !/settled or void/.test(a) && /gross misconduct/.test(a) && /aggressor/.test(a) && /match penalty/.test(a) && /game misconduct/.test(a), a]; });
 }
 done();
