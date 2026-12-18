@@ -23922,21 +23922,29 @@ Answer with the JSON object described by the response format.`;
    *     women's — and of every overtime), or the clock running under CLK_THIN of the time lately — every stream holds at its last
    *     sighting: nothing runs past it without a newer sighting moving down, but for a store that sends its clock every second (its running
    *     sightings under 2 s apart), which runs at most CLK_DENSE_RUN past its last push;
-   *   - a stream on its own — Real's, or an outside scoreboard's while its lag isn't learnt (never the mix of Real's sightings with an
-   *     outside scoreboard's, 1.29's fusion: estimated as it was) — waits for its next sighting everywhere else too: at the real second
-   *     for as long as its running sightings are usually apart (the median gap between two sightings a running clock joins, not one with
-   *     a stoppage in it), then held, never eased on; held through a stoppage and through a move that isn't real time, never run at the
-   *     share;
+   *   - a basketball store's stoppage (Real's clock where it was two sightings running: a free throw, a whistle) is held at any time;
+   *   - Real's store (pushed sightings, never a read's or an outside scoreboard's alone, never the mix of Real's sightings with an outside
+   *     scoreboard's — 1.29's fusion: estimated as it was) runs at the real second for its own usual gap between running sightings (the
+   *     median gap between two sightings a running clock joins, not one with a stoppage in it — never 1.5 × its quiet), read across up to
+   *     CLK_LONG; outside a stop-heavy spell it then eases on at the share as before (the review of 1.69.0 (L2): held there too, a clock
+   *     that ran on while Real said nothing — football's plays 40 s apart, hockey's long shifts, the clock read skipped while an update is
+   *     made — froze, then fell 15–27 s at once: the same up and down);
    *   - and the clock shown (glideTo) waits below Real's number rather than going back up by CLK_WAIT_UP or less: it runs again once
    *     Real's clock comes down to it.
    * Soccer's clock (it always runs within a half) is untouched. Display and the clock only: no price, no request, nothing to Claude. In
    * the simulation (tests/_clocksim.js's late spell, every parameter invented; tests/v169l2_unit.js): the last 2:30 of six NBA games with
-   * Real's store at plays only — the clock shown went up 57 times, 363 s in all, before; 2 times, 14 s, now, and its error against the
-   * true clock 2.1 s → 0.8 s; with the store sending every second as well, 47 rises (up to 1.9 s each) before, none now. */
+   * Real's store at plays only — inside the last 2:00 the clock shown went up 44 times, 249 s in all, before; never now (from 2:30: 57
+   * times, 363 s → 5, 62 s), and its error against the true clock 2.1 s → 0.8 s; with the store sending every second as well, 47 rises
+   * (up to 1.9 s each) before, none now. Normal play and a clock running through several plays: falls of over 1 s at once and the time
+   * the clock stood still while it ran about as before (six games: NHL 20 → 23 falls, NFL 48 → 48; holding there too had made them 88 and
+   * 98), the clock going back up a little less (NHL 2822 → 2450 s, NFL 4375 → 4285). */
   /** The late game's own stops, by the rule books (sport → [the first period, the seconds left]). */
   const CLK_LATE = { nba: [4, 120], wnba: [4, 120], ncaam: [2, 60], ncaaw: [4, 60] };
   const clockLate = (sport, period, left) => { const r = CLK_LATE[sport]; return !!r && +period >= r[0] && Number.isFinite(+left) && +left <= r[1]; };
   const CLK_THIN = 0.3, CLK_DENSE_RUN = 1, CLK_WAIT_UP = 2;
+  /** (1.69.0 (L2), its review) Real's store's running clock read across two sightings up to CLK_LONG s apart (football's running clock
+   *  between plays ~40 s apart). */
+  const CLK_LONG = 120;
   /** (1.69.0 (L2)) How often the panel's clock waited for Real (tab memory, counts only — the 🔧 report's line, clkWaitReport). */
   const clkWait = { up: 0, late: 0, seen: new Set() };
   const clkWaitReport = () => (clkWait.up || clkWait.late ? `The live clock (1.69.0 — it waits for Real): waited below Real's number rather than going back up ${clkWait.up}×; basketball's late windows held at Real's last sighting: ${clkWait.late} (this page since it opened; counts only)` : '');
@@ -23951,10 +23959,16 @@ Answer with the JSON object described by the response format.`;
       return { left: Math.max(0, lft - (now - base.at) / 1000), period: last.period, running: true, src: last.src };
     }
     let prev = null, pi = -1; for (let i = obs.length - 2; i >= 0; i--) if (last.at - obs[i].at >= 1000) { prev = obs[i]; pi = i; break; }
+    // (1.69.0 (L2)) one stream on its own (never the mix — 1.29's merged stream, Real's sightings with an outside scoreboard's moved onto
+    // one time —, estimated as before), and whether Real's store is pushing it (Real sends at its plays: a silence past its usual gap
+    // says something — a read's or an outside scoreboard's says only that it wasn't asked or hasn't moved). With the store, two sightings
+    // up to CLK_LONG apart whose clock moved at the real second ran between them (football's running clock between its plays, ~40 s)
+    const own = !obs.some(x => x.from && x.from !== 'real'), pushed = own && obs.some(x => x.src === 'store' && last.at - x.at <= 180000);
+    const ranBy = (dt, dc) => (dt <= 45 && dc >= 0.6 * dt && dc <= 1.3 * dt + 1) || (pushed && dt > 45 && dt <= CLK_LONG && dc >= 0.9 * dt && dc <= dt + 2);
     let state = 'unknown';
     if (prev) {
       const dt = (last.at - prev.at) / 1000, dc = prev.left - last.left;
-      if (dt <= 45 && dc >= 0.6 * dt && dc <= 1.3 * dt + 1) state = 'running';
+      if (ranBy(dt, dc)) state = 'running';
       else if (dc <= 0.2 && dt >= (last.src === 'store' ? 2 : 5)) state = 'stopped';
     }
     // how often Real sends its clock: within a few seconds (dense — silence then means its clock has stopped) or every 10–30 s (sparse —
@@ -23971,26 +23985,24 @@ Answer with the JSON object described by the response format.`;
     for (let i = 1; i < recent.length; i++) { const dt = (recent[i].at - recent[i - 1].at) / 1000, dc = recent[i - 1].left - recent[i].left; if (dt > 0 && dt <= 60 && dc >= -0.5 && dc <= dt + 1.5) { sDt += dt; sDc += Math.max(0, Math.min(dt, dc)); } }
     const share = Math.max(0.1, Math.min(1, (sDc + (RUN_SHARE[sport] ?? 0.45) * 30) / (sDt + 30)));
     const quiet = !dense && lgs.length ? lgs.sort((x, y) => x - y)[Math.floor(lgs.length / 2)] : gap; // (sparse: how long Real usually stays quiet)
-    // (1.69.0 (L2)) one stream on its own (never the mix — 1.29's merged stream, Real's sightings with an outside scoreboard's moved onto
-    // one time —, estimated as before), the gaps between two sightings a running clock joins, a store that sends its clock every second,
-    // and a stop-heavy spell of a basketball game
-    // — a store's run of every-second sightings left out once it no longer sends every second (its 1 s gaps say nothing of how long the
-    // clock runs between its sparse updates now)
-    const own = !obs.some(x => x.from && x.from !== 'real'), rg = [], G = obs.map((x, i) => (i ? (x.at - obs[i - 1].at) / 1000 : Infinity)), perSecRun = i => !dense && G[i] <= 1.5 && (G[i - 1] <= 1.5 || G[i + 1] <= 1.5);
-    for (let i = 1; i < obs.length; i++) { const dt = G[i], dc = obs[i - 1].left - obs[i].left; if (last.at - obs[i].at <= 180000 && dt >= 0.5 && dt <= 45 && dc >= 0.6 * dt && dc <= 1.3 * dt + 1 && !perSecRun(i)) rg.push(dt); }
+    // (1.69.0 (L2)) the gaps between two sightings a running clock joins, a store that sends its clock every second, and a stop-heavy
+    // spell of a basketball game — a store's run of every-second sightings left out once it no longer sends every second (its 1 s gaps
+    // say nothing of how long the clock runs between its sparse updates now)
+    const rg = [], G = obs.map((x, i) => (i ? (x.at - obs[i - 1].at) / 1000 : Infinity)), perSecRun = i => !dense && G[i] <= 1.5 && (G[i - 1] <= 1.5 || G[i + 1] <= 1.5);
+    for (let i = 1; i < obs.length; i++) { const dt = G[i], dc = obs[i - 1].left - obs[i].left; if (last.at - obs[i].at <= 180000 && dt >= 0.5 && ranBy(dt, dc) && !perSecRun(i)) rg.push(dt); }
     const rgm = rg.length >= 2 ? rg.sort((x, y) => x - y)[Math.floor(rg.length / 2)] : null, perSec = dense && rgm != null && rgm <= 2;
-    const heavy = !!CLK_LATE[sport] && (clockLate(sport, last.period, last.left) || share < CLK_THIN), wait = own || heavy, q = own && rgm != null ? rgm : quiet;
+    const heavy = !!CLK_LATE[sport] && (clockLate(sport, last.period, last.left) || share < CLK_THIN), wait = heavy, q = pushed && rgm != null ? rgm : quiet;
     // (1.66 (c), the user: "there is a delay when there is a score in the game or a pause. There needs to be zero delay for this" — a store
     //  that sends its clock every second has stopped once its next second is 0.8 s late: DENSE_T1, never the 3 s it ran on past a
     //  whistle before; sparse updates as ever)
-    const T1o = dense ? Math.max(DENSE_T1, Math.min(25, 1.5 * q)) : Math.max(3, Math.min(25, (own ? 1 : 1.5) * q));
+    const T1o = dense ? Math.max(DENSE_T1, Math.min(25, 1.5 * q)) : Math.max(3, Math.min(pushed ? CLK_LONG : 25, (pushed ? 1 : 1.5) * q)); // (the store: its own usual gap, up to the gap a running clock is read across)
     const T1 = heavy ? Math.min(T1o, perSec ? CLK_DENSE_RUN : 0) : T1o, K = 10, T2 = 15, K2 = 15, a = Math.min(ago, 150); // (2½ minutes without a word from Real: the estimate stops there)
     let run = 0, running = false;
     if (dense) { run = state === 'running' ? Math.min(a, T1) : 0; running = state === 'running' && ago < Math.max(T1, perSec ? DENSE_T1 : 0); } // (1.69.0 (L2): a store sending its clock every second still taken as stopped only once its next second is late)
-    else if (state === 'running') { if (!wait) { run = a <= T1 ? a : T1 + share * (a - T1) + (1 - share) * K * (1 - Math.exp(-(a - T1) / K)); running = ago < 150; } else { run = Math.min(a, T1); running = ago < T1; } } // (at the real second, easing to the share — 1.69.0 (L2): then held, waiting for Real)
+    else if (state === 'running') { if (!wait) { run = a <= T1 ? a : T1 + share * (a - T1) + (1 - share) * K * (1 - Math.exp(-(a - T1) / K)); running = ago < 150; } else { run = Math.min(a, T1); running = ago < T1; } } // (at the real second, easing to the share — 1.69.0 (L2): in a stop-heavy spell, then held, waiting for Real)
     else if (state === 'stopped') { // (a typical stoppage, then easing up — but not when Real has shown it stopped twice running, and never more than Real's usual quiet)
       let stops = 0; for (let i = obs.length - 1; i > 0 && stops < 2; i--) { if ((obs[i].at - obs[i - 1].at) >= 1000 && obs[i - 1].left - obs[i].left <= 0.2) stops++; else break; }
-      if (wait) { run = 0; running = false; } else { // (1.69.0 (L2): held until Real shows it running again)
+      if (wait || (pushed && CLK_LATE[sport])) { run = 0; running = false; } else { // (1.69.0 (L2): held until Real shows it running again — in a stop-heavy spell, and a basketball store's stoppage — a free throw, a whistle — at any time)
       run = stops >= 2 || a <= T2 ? 0 : Math.min(share * quiet, share * (a - T2) - share * K2 * (1 - Math.exp(-(a - T2) / K2))); running = stops < 2 && ago > T2 && ago < 150; } }
     else if (prev) { if (wait) { run = 0; running = false; } else { run = Math.min(quiet, share * a); running = ago < 150 && run < quiet; } } // (a move that isn't real time: the clock's expected run — never past Real's usual quiet)
     else { run = 0; running = false; } // (a single sighting: nothing yet says it runs)
@@ -24024,7 +24036,7 @@ Answer with the JSON object described by the response format.`;
         else if (x.left > hv + 0.5 && (who(x) === who(sv) || x.at - sv.at > 5000)) { hs.push({ v: hv, at: x.at }); hv = x.left; }
       }
       if (bi < 0) return { left: Math.max(0, hv), period: sv.period, running: false, state: 'stopped', src: last.src, share, dense };
-      if (pi < bi && sv.note && dense) return { left: Math.max(0, last.left - Math.min(a, T1)), period: last.period, running: ago < T1, state: 'running', src: last.src, share, dense }; // (1.58.1: after Real's own notice, a store that sends its clock every second is still dense — its silence after one sighting is a stoppage, never a clock running through the timeout)
+      if (pi < bi && sv.note && dense) return { left: Math.max(0, last.left - Math.min(a, T1)), period: last.period, running: ago < Math.max(T1, perSec ? DENSE_T1 : 0), state: 'running', src: last.src, share, dense }; // (1.69.0 (L2) review: as the dense branch — taken as stopped only once its next second is late) // (1.58.1: after Real's own notice, a store that sends its clock every second is still dense — its silence after one sighting is a stoppage, never a clock running through the timeout)
       if (pi < bi) { if (!wait) { run = a <= T1 ? a : T1 + share * (a - T1) + (1 - share) * K * (1 - Math.exp(-(a - T1) / K)); return { left: Math.max(0, last.left - run), period: last.period, running: ago < 150, state: 'running', src: last.src, share, dense: false }; } run = Math.min(a, T1); return { left: Math.max(0, last.left - run), period: last.period, running: ago < T1, state: 'running', src: last.src, share, dense: false }; }
     }
     return { left: Math.max(0, last.left - run), period: last.period, running, state, src: last.src, share, dense };
