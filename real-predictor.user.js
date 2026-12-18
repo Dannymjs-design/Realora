@@ -23925,8 +23925,9 @@ Answer with the JSON object described by the response format.`;
    * the simulation (tests/_clocksim.js's late spell, every parameter invented; tests/v169l2_unit.js): the last 2:30 of six NBA games with
    * Real's store at plays only — inside the last 2:00 the clock shown went up 44 times, 249 s in all, before; never now (from 2:30: 57
    * times, 363 s → 5, 62 s), and its error against the true clock 2.1 s → 0.8 s; with the store sending every second as well, 47 rises
-   * (up to 1.9 s each) before, none now. Normal play and a clock running through several plays: no more falls at once, nor time standing
-   * still while the clock runs, than before. */
+   * (up to 1.9 s each) before, none now. Normal play and a clock running through several plays: falls of over 1 s at once and the time
+   * the clock stood still while it ran about as before (six games: NHL 20 → 23 falls, NFL 48 → 48; holding there too had made them 88 and
+   * 98), the clock going back up a little less (NHL 2822 → 2450 s, NFL 4375 → 4285). */
   /** The late game's own stops, by the rule books (sport → [the first period, the seconds left]). */
   const CLK_LATE = { nba: [4, 120], wnba: [4, 120], ncaam: [2, 60], ncaaw: [4, 60] };
   const clockLate = (sport, period, left) => { const r = CLK_LATE[sport]; return !!r && +period >= r[0] && Number.isFinite(+left) && +left <= r[1]; };
