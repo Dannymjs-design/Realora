@@ -25692,9 +25692,11 @@ Answer with the JSON object described by the response format.`;
   /*    it every 5 s (a longer max-age: that long). A sighting is dated when NCAA.com made the answer (its Last-Modified, on this         */
   /*    computer's clock by the Date header; with none, when it came). Its clock "06:36", ":45" / "0:45.3" in the last minute; its        */
   /*    period "1st"…"4th" (men's halves "1st", "2nd"), "OT", "2OT"…; "HALFTIME" and any other word is a break. NCAA.com's hashes can     */
-  /*    change at any deploy: an answer that is an error, has no data or says the persisted query is unknown turns it off for this         */
-  /*    version at once (extNever's flag, the source's name and the version; one 🔧 line naming the kind) — never worked around: NCAA.com's */
-  /*    page is never read for a new hash; the next version asks again.                                                                */
+  /*    change at any deploy: an answer that says its persisted query is unknown (or that it takes none) turns it off for this version at */
+  /*    once (extNever's flag, the source's name and the version; one 🔧 line) — the one answer that can't come back without a new hash —  */
+  /*    never worked around: NCAA.com's page is never read for a new hash; the next version asks again. Any other error answer, or one     */
+  /*    with no data or no game in it, is an ordinary failure (extFail: three in a row rest it 5 minutes, three rests off for the session, */
+  /*    extNever as for every outside clock): a single bad answer never costs every college game for the rest of the version.           */
   /*  - The NBA's own play-by-play (cdn.nba.com, beside the scoreboard the panel reads): the game id the scoreboard matched, then         */
   /*    /static/json/liveData/playbyplay/playbyplay_{id}.json at the scoreboard's cadence (3.6 s from an answer; a longer max-age: that   */
   /*    long). Each new play is a sighting dated at its own timeActual (when the play happened), on this computer's clock by the Date      */
@@ -25702,6 +25704,9 @@ Answer with the JSON object described by the response format.`;
   /*    learnt. A play that stops the clock is a stop (clockEst holds it, as Kalshi's flagged timeout and Real's notice): a foul, a free   */
   /*    throw, a timeout, a violation, a substitution, a jump ball, a stoppage, a replay review or an ejection, a period's end, a made shot */
   /*    in the last 2:00 of the 4th and of overtime. The first answer gives only its last minute's plays (the rest of the game is past).  */
+  /*    Read only in the 4th quarter and overtime (nbapLate — the coordinator's review: the file grows to hundreds of KB over a game, and */
+  /*    read every 3.6 s from the tip it would be about 2,000 reads a game for a small gain in normal play; the stop-heavy spells, and the */
+  /*    user's complaint, are late). Before the 4th the NBA's scoreboard is the outside clock, as it was.                               */
   /*    The WNBA's play-by-play is on another host, not approved: not read.                                                            */
   /* ================================================================== */
   const NCAA_HOST = EXT_HOSTS.ncaa, NCAA_CODE = { ncaam: 'MBB', ncaaw: 'WBB' };
@@ -25740,19 +25745,23 @@ Answer with the JSON object described by the response format.`;
     const cs = j?.data?.contests; if (!Array.isArray(cs)) return null;
     return cs.map(c => { const ts = Array.isArray(c?.teams) ? c.teams : [], A = ts.find(t => t && t.isHome === false), H = ts.find(t => t && t.isHome === true), id = c?.contestId ?? c?.id; return A && H && id != null ? { id: String(id), start: (+c.startTimeEpoch || 0) * 1000, a: ncaaNames(A), h: ncaaNames(H), raw: c } : null; }).filter(Boolean);
   }
-  /** What makes an NCAA.com answer no answer at all — its persisted query unknown, an error, no data: the source is off for this version
-   *  then (its hashes changed). → 'unknown' | 'error' | 'nodata' | null. */
+  /** What makes an NCAA.com answer no answer at all → 'unknown' | 'error' | 'nodata' | null. 'unknown': it says its persisted query is
+   *  unknown, or that it takes no persisted query (NCAA_GONE, in its error's message or code) — the query itself gone: off for this
+   *  version (ncaaOff). 'error' (an error and no list of games) and 'nodata' (no list): an ordinary failure (extFail) — a server's bad
+   *  moment comes back (1.69.0 (L3), the coordinator's review: "A single bad answer must not cost every college game for the rest of the
+   *  version"). */
+  const NCAA_GONE = /persisted\s*query\s*not\s*(?:found|supported)|PERSISTED_QUERY_NOT_(?:FOUND|SUPPORTED)/i;
   function ncaaRefused(j) {
     const errs = Array.isArray(j?.errors) ? j.errors : [];
-    if (errs.some(e => /persisted\s*query\s*not\s*found|PERSISTED_QUERY_NOT_FOUND/i.test(`${e?.message || ''} ${e?.extensions?.code || ''}`))) return 'unknown';
+    if (errs.some(e => NCAA_GONE.test(`${e?.message || ''} ${e?.extensions?.code || ''}`))) return 'unknown';
     const data = j && typeof j === 'object' && j.data && typeof j.data === 'object' ? j.data : null;
     if (errs.length && !(data && Array.isArray(data.contests))) return 'error';
     return data && Array.isArray(data.contests) ? null : 'nodata';
   }
-  const NCAA_OFF_WHY = { unknown: 'its answer said the query is unknown (NCAA.com may have changed it)', error: 'it answered with an error instead of the game', nodata: 'it answered with no data' };
-  /** NCAA.com off for this version (a flag in extNever: the source's name, the version; q — its query refused), noted once. */
-  function ncaaOff(st, kind) {
-    extDead.ncaa = 'version'; st.phase = 'none'; st.why = NCAA_OFF_WHY[kind] || NCAA_OFF_WHY.nodata;
+  /** NCAA.com off for this version — only for an answer that says its query is unknown (a flag in extNever: the source's name, the
+   *  version; q — its query refused), noted once. */
+  function ncaaOff(st) {
+    extDead.ncaa = 'version'; st.phase = 'none'; st.why = 'its answer said the query is unknown (NCAA.com may have changed it)';
     try { const v = extNeverRead(); gs('extNever', { ...v, ncaa: { v: VER, n: EXT_NEVER_N, q: 1 } }); } catch { /* off for the session all the same */ }
     noteOnce('An outside clock was turned off for this version', `NCAA.com: ${st.why} — not asked again until the next version (never worked around) — the panel goes on with the other clocks`);
   }
@@ -25798,7 +25807,7 @@ Answer with the JSON object described by the response format.`;
     extGet(url, (ok, j, age, at, meta) => {
       st.busy = false;
       if (!ok || !j || typeof j !== 'object') return extFail(st, at);
-      const bad = ncaaRefused(j); if (bad) return ncaaOff(st, bad);
+      const bad = ncaaRefused(j); if (bad === 'unknown') return ncaaOff(st); if (bad) return extFail(st, at); // (1.69.0 (L3) review: an error or no data — an ordinary failure, never off for the version)
       const sk = extSkew(st, meta, at), when = meta && meta.lm ? Math.max(at - NCAA_OLD, Math.min(at, meta.lm + 500 + sk)) : at; // (when NCAA.com made it — its Last-Modified, on this computer's clock)
       if (find) {
         const list = ncaaList(j); if (!list) return extFail(st, at);
@@ -25841,6 +25850,9 @@ Answer with the JSON object described by the response format.`;
   /** A play that stops the clock: a foul, a free throw, a timeout, a violation, a substitution, a jump ball, a stoppage, a review, an
    *  ejection; a period's end; a made shot in the last 2:00 of the 4th and of overtime (the NBA's rule). */
   const nbapStop = (a, period, left, reg) => { const ty = String(a?.actionType || '').toLowerCase(); return NBAP_STOP.has(ty) || (ty === 'period' && /^end$/i.test(String(a?.subType || ''))) || (period >= reg && left <= 120 && (ty === '2pt' || ty === '3pt') && /^made$/i.test(String(a?.shotResult || ''))); };
+  /** Whether the play-by-play may be read now: only in the 4th quarter and overtime (Real's period as the panel holds it — a break Real
+   *  sends as the 4th's start, read by brkFix as the 3rd's end, is still the 3rd). */
+  const nbapLate = (game, sport) => { const p = +game?.period; return Number.isFinite(p) && p >= (REG_PERIODS[sport] || 4); };
   /** The play-by-play waits for the NBA's scoreboard to find the game: then its id (ten digits), and it reads it too. */
   function nbapWait(G, st) {
     const nb = G.srcs.nba; if (!nb) { st.phase = 'none'; st.why = "no NBA scoreboard to find the game"; return; }
@@ -26282,6 +26294,7 @@ Answer with the JSON object described by the response format.`;
       for (const st of Object.values(G.srcs)) {
         if (st.name === 'kalshi') { kalshiTick(G, st, now); continue; } // (1.29.2: its own module — only when ⚙'s "Kalshi's live game clock" is on)
         if (st.name === 'nbap' && st.phase === 'wait' && !extDead.nbap) nbapWait(G, st); // (1.69.0: the play-by-play waits for the scoreboard to find the game)
+        if (st.name === 'nbap' && !nbapLate(cur.game, sport)) continue; // (1.69.0 (L3) review: read only in the 4th quarter and overtime)
         if (!extDead[st.name] && !st.busy && now >= st.next && now >= st.offUntil && (st.phase === 'find' || st.phase === 'poll')) extAsk(G, st, now);
       }
     } catch (e) { noteOnce('Outside clock crashed', errLine(e)); }

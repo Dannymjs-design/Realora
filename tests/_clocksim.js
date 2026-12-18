@@ -111,11 +111,13 @@ function nbapStream(seed, T) {
  *  streams: { err (clockNow's mean |error|), shown (the shown clock's), rises (times the shown clock went back up by 0.5 s or more), up
  *  (the seconds it climbed in all), n, from (whose clock, per frame — 'nbap' / 'ncaa' where they pulled it down), refs (the fusion's
  *  reference stream, once a second) }. S: a script loaded with
- *  ['clockNow', 'clockEst', 'noteObs', 'extSee', 'cur', 'clockObs', 'glideTo', 'settings'] (and 'extLags' for refs). o: { ncaa, nbap,
+ *  ['clockNow', 'clockEst', 'noteObs', 'extSee', 'cur', 'clockObs', 'glideTo', 'settings'] (and 'extLags' for refs; 'nbapLate' for the
+ *  play-by-play's gate — a script that has it gives the play-by-play only where the script would read it). o: { ncaa, nbap,
  *  kalshi (the made-up Kalshi stream, for comparison), lagR (Real's own lag, s;
- *  3 by default), noEspn }. */
+ *  3 by default), noEspn, period (the period the game is in — the sport's own in SPORTS by default; 4: the NBA's 4th) }. */
+const ORD = ['', '1st', '2nd', '3rd', '4th'];
 function scoreShown(S, sport, real, seed, o = {}) {
-  const sp = SPORTS[sport], T = truth(sport, seed), base = 1.75e12;
+  const sp = o.period ? { ...SPORTS[sport], period: o.period, periodName: ORD[o.period] || 'OT' } : SPORTS[sport], T = truth(sport, seed), base = 1.75e12;
   const ev = [...streams(sport, seed, real, T, o.lagR ?? 3), ...(o.ncaa ? ncaaStream(seed, T) : []), ...(o.nbap ? nbapStream(seed, T) : []), ...(o.kalshi ? kalshiStream(seed, T) : [])].sort((a, b) => a.t - b.t);
   if (S.settings) S.settings.kalshiClock = !!o.kalshi;
   Object.assign(S.cur, { key: `${sport}:8${seed}`, sport, watch: { id: +`8${seed}`, sport }, game: null });
@@ -126,7 +128,7 @@ function scoreShown(S, sport, real, seed, o = {}) {
     while (i < ev.length && ev[i].t <= t) {
       const e = ev[i++], at = base + e.t * 1000;
       if (e.kind === 'real') { S.cur.game = gm(e.left); S.cur.gameAt = at; S.noteObs(S.cur.game, at, e.src); }
-      else if (S.cur.game && !(o.noEspn && e.kind === 'espn')) S.extSee(e.kind, { state: 'in', period: sp.period, left: e.left, run: e.run, brk: false, a: 0, h: 0, ...(e.stop ? { stop: true } : null) }, e.at != null ? base + e.at * 1000 : at, st[e.kind]);
+      else if (S.cur.game && !(o.noEspn && e.kind === 'espn') && !(e.kind === 'nbap' && S.nbapLate && !S.nbapLate(S.cur.game, sport))) S.extSee(e.kind, { state: 'in', period: sp.period, left: e.left, run: e.run, brk: false, a: 0, h: 0, ...(e.stop ? { stop: true } : null) }, e.at != null ? base + e.at * 1000 : at, st[e.kind]); // (1.69.0 (L3) review: the play-by-play only where the script reads it — nbapLate)
     }
     if (!S.cur.game || T.C(t) <= 0) continue;
     const now = base + t * 1000, c = S.clockNow(now); if (!c) continue;
@@ -220,7 +222,7 @@ function latePushes(G, mode0, seed) {
   return out.sort((x, y) => x.t - y.t);
 }
 /** The names lateRun needs from the loaded script. */
-const LATE_NAMES = ['extSee', 'clockNow', 'clockEst', 'noteObs', 'glideTo', 'storeGame', 'stopSee', 'cur', 'clockObs', 'settings', 'view'];
+const LATE_NAMES = ['extSee', 'clockNow', 'clockEst', 'noteObs', 'glideTo', 'storeGame', 'stopSee', 'cur', 'clockObs', 'settings', 'view']; // (1.69.0 (L3): load 'nbapLate' too, where the script has it, for the play-by-play's gate)
 function lateRun(S, sport, kind, mode, seed, r = 0.05) {
   const G = lateGame(kind, sport, seed), ev = latePushes(G, mode, seed), base = 1.75e12 + seed * 1e7;
   const per = kind === 'norm' ? (sport === 'ncaam' ? 1 : 2) : sport === 'ncaam' ? 2 : sport === 'nhl' ? 3 : 4;
@@ -237,6 +239,7 @@ function lateRun(S, sport, kind, mode, seed, r = 0.05) {
       const e = ev[i++], at = base + e.t * 1000;
       if (e.src === 'store') { S.storeGame(gm(e.v, e.a, e.h, e.note), at); got = true; }
       else if (e.src === 'espn') S.extSee('espn', { state: 'in', period: per, left: e.v, brk: false, a: e.a, h: e.h }, at, est);
+      else if (e.src === 'nbap' && S.nbapLate && !S.nbapLate(S.cur.game, sport)) { /* (1.69.0 (L3) review: not read before the 4th) */ }
       else if (e.src === 'nbap' || e.src === 'ncaa') S.extSee(e.src, { state: 'in', period: per, left: e.v, brk: false, a: e.a, h: e.h, ...(e.stop ? { stop: true } : null) }, base + e.at * 1000, ests[e.src]); // (1.69.0 (L3): dated at their own moments)
       else { const was = S.cur.game, g = { ...was, ...gm(e.v, e.a, e.h, e.note) }, own = { ...g }; delete g.liveNote; S.cur.game = g; S.cur.gameAt = at; S.noteObs(g, at, 'read'); S.stopSee(was, g, at, 'read', own); got = true; }
     }
