@@ -41,7 +41,7 @@ const SRC = fs.readFileSync(FILE, 'utf8');
 const has = n => new RegExp(`(?:const|let|var|function)\\s+${n}\\b|[,{]\\s*${n}\\s*=`).test(SRC);
 let NOW = Date.parse('2026-12-18T00:40:00Z'); Date.now = () => NOW;
 const WANT = ['extTick', 'extGame', 'extState', 'extObs', 'extSee', 'extReport', 'extDead', 'extLags', 'clockNow', 'clockEst', 'clockWho', 'extPull', 'noteObs', 'cur', 'view', 'clockObs', 'settings', 'glideTo',
-  'netAll', 'netOk', 'netWords', 'netFlush', 'diag', 'diagReport', 'EXT_SPORTS', 'EXT_HOSTS', 'EXT_WHO', 'NCAA_URL', 'NBAP_URL', 'ncaaPick', 'ncaaSecs', 'ncaaPeriod', 'ncaaSight', 'ncaaRefused', 'ncaaLists', 'nbapStop', 'nbapSecs', 'nbapLate', 'edgeSummary', 'nbapWait', 'extNeverClear', 'ncaaUnknown'];
+  'netAll', 'netOk', 'netWords', 'netFlush', 'diag', 'diagReport', 'EXT_SPORTS', 'EXT_HOSTS', 'EXT_WHO', 'NCAA_URL', 'NBAP_URL', 'ncaaPick', 'ncaaSecs', 'ncaaPeriod', 'ncaaSight', 'ncaaRefused', 'ncaaLists', 'nbapStop', 'nbapSecs', 'nbapLate', 'edgeSummary', 'nbapWait', 'extNeverClear', 'ncaaUnknown', 'extFail'];
 const NAMES = WANT.filter(has);
 const L = store => load(NAMES, store, { file: FILE, gm: GM.fn });
 const KEYS = 'anonymous,method,onabort,onerror,onload,ontimeout,redirect,timeout,url';
@@ -223,10 +223,10 @@ const src = (S, name) => S.extState && S.cur && S.extState.get(S.cur.key)?.srcs?
     setGame(S, WG(), W_NAMES); tick(S, 1); NOW += 5000; tick(S, 1); miss = false; tick(S, 12, 1000);
     const used = src(S, 'ncaa')?.used || 0; NOW += 6 * 60000; miss = true; tick(S, 1, 1000);
     check('a first "query unknown", then the game\'s query answers: cleared — a miss 6 minutes later is a first again, an ordinary failure, never off', used >= 1 && !S.extDead?.ncaa && !store.extNever?.ncaa, [used, S.extDead && S.extDead.ncaa, store.extNever]);
-    // one on each query: off — the list's after the game's
+    // one on each query: as one query's two — 20 s apart a moment's (two games, a slow server), 6 minutes apart off
     const S2 = L({}), st = { name: 'ncaa', failed: 0, fails: 0, rests: 0, next: 0, phase: 'poll' };
-    if (S2.ncaaUnknown) { S2.ncaaUnknown(st, NOW, 'game'); const one = S2.extDead?.ncaa; S2.ncaaUnknown(st, NOW + 20000, 'list');
-      check('…one on the game\'s query and one on the list\'s, 20 s apart: both queries refused — off for this version', !one && S2.extDead?.ncaa === 'version', [one, S2.extDead && S2.extDead.ncaa]);
+    if (S2.ncaaUnknown) { S2.ncaaUnknown(st, NOW, 'game'); S2.ncaaUnknown(st, NOW + 20000, 'list'); const one = S2.extDead?.ncaa; S2.ncaaUnknown(st, NOW + 6 * 60000, 'list');
+      check('…one on the game\'s query and one on the list\'s 20 s later: not off (a slow server\'s moment over two games); the list\'s again 6 minutes after the first: off for this version', !one && S2.extDead?.ncaa === 'version', [one, S2.extDead && S2.extDead.ncaa]);
       const S5 = L({}), st5 = { name: 'ncaa', failed: 0, fails: 0, rests: 0, next: 0, phase: 'poll' };
       S5.ncaaUnknown(st5, NOW, 'game'); S5.ncaaUnknown(st5, NOW + 2 * 3600e3, 'game'); const two = S5.extDead?.ncaa; S5.ncaaUnknown(st5, NOW + 2 * 3600e3 + 20000, 'game');
       check('…two misses 2 hours apart: the first forgotten after 30 minutes — the second a first again, not off; a third 20 s on, not off either', !two && !S5.extDead?.ncaa && st5.failed === 3, [two, S5.extDead && S5.extDead.ncaa, st5.failed]);
@@ -237,6 +237,10 @@ const src = (S, name) => S.extState && S.cur && S.extState.get(S.cur.key)?.srcs?
     check('a tab that hadn\'t heard NCAA.com, whose list answers: NCAA.com\'s query flag of this version kept (an earlier 1.69.0 build deleted it — one more request and 🔧 line a tab); an ordinary count (ESPN\'s) cleared as before', st3.extNever?.ncaa?.q === 1 && !st3.extNever?.espn, st3.extNever);
     const st4 = { extNever: { ncaa: { v: '1.68.0', n: 2, q: 1 } } }, S4 = L(st4); T(() => S4.extNeverClear('ncaa'));
     check('…an older version\'s flag: cleared', !st4.extNever?.ncaa, st4.extNever);
+    // a tab loaded before another turned NCAA.com off, never having heard it: its three rests count a session — the query's mark kept
+    const st6 = {}, S6 = L(st6); st6.extNever = { ncaa: { v: 'test', n: 2, q: 1 } };
+    const f6 = { name: 'ncaa', failed: 0, fails: 0, rests: 0, next: 0, phase: 'poll' }; for (let i = 0; i < 9; i++) T(() => S6.extFail ? S6.extFail(f6, NOW + i * 1000) : null);
+    check('…a tab that hadn\'t heard it, its three rests (no answer): the version\'s query mark kept — the 🔧 reason still "its query was refused" (an earlier 1.69.0 build wrote { v, n } over it)', st6.extNever?.ncaa?.q === 1 && st6.extNever.ncaa.n >= 2, st6.extNever);
   }
   {
     // the play-by-play takes the scoreboard's sides as it matched them: a neutral site listed the other way round (an NBA Cup game)

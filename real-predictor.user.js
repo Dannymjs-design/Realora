@@ -25624,7 +25624,7 @@ Answer with the JSON object described by the response format.`;
     st.fails = 0; st.rests++; st.offUntil = at + EXT_REST; extOffs[st.name] = (extOffs[st.name] || 0) + 1;
     if (extOffs[st.name] >= EXT_OFFS && !extDead[st.name]) {
       let never = false;
-      if (!extHeard[st.name] && st.name !== 'kalshi') { try { const v = extNeverRead(), e = extNeverOf(v[st.name]), n = (e && e.v === VER ? +e.n || 0 : 0) + 1; gs('extNever', { ...v, [st.name]: { v: VER, n } }); never = n >= EXT_NEVER_N; } catch { /* the session's off all the same */ } }
+      if (!extHeard[st.name] && st.name !== 'kalshi') { try { const v = extNeverRead(), e = extNeverOf(v[st.name]), n = (e && e.v === VER ? +e.n || 0 : 0) + 1; gs('extNever', { ...v, [st.name]: { v: VER, n, ...(e && e.v === VER && e.q ? { q: 1 } : {}) } }); never = n >= EXT_NEVER_N; } catch { /* the session's off all the same */ } }
       extDead[st.name] = never ? 'version' : true;
       noteOnce(never ? 'An outside clock was turned off for this version' : 'An outside clock was turned off for this session', `${EXT_SHORT[st.name]}: no answer three times in a row, three times over${never ? ` — and none at all in ${EXT_NEVER_N} sessions: not asked again until the next version` : ''} — the panel goes on with the other clocks`);
     }
@@ -25782,15 +25782,15 @@ Answer with the JSON object described by the response format.`;
     if (errs.length && !(data && Array.isArray(data.contests))) return 'error';
     return data && Array.isArray(data.contests) ? null : 'nodata';
   }
-  /** (1.69.0 (L3), its review) An answer that says a query is unknown: off for this version only on a second one 5 minutes or more after
-   *  the first in this tab, or one on each of the two queries — the first an ordinary failure, as a cold server's miss of a hash it does
-   *  know comes back (three in a row rest it 5 minutes, so the next ask is past the 5 minutes); an answer of that query since clears it,
-   *  and a first one 30 minutes old is forgotten (two misses hours apart are no hash gone). Never worked around either way: the same
+  /** (1.69.0 (L3), its review) An answer that says a query is unknown: off for this version only on a second one, of either query, 5
+   *  minutes or more after the first in this tab — the first an ordinary failure, as a cold server's miss of a hash it does know comes
+   *  back (three in a row rest it 5 minutes, so the next ask is past the 5 minutes); an answer of that query since clears it, and a first
+   *  one 30 minutes old is forgotten (two misses hours apart are no hash gone). Never worked around either way: the same
    *  address is asked again, never another. */
   const NCAA_GONE_GAP = 300000, NCAA_GONE_KEEP = 1800000;
   let ncaaGone = null; // (tab memory: { at, q } — the first such answer, and which query: 'list' | 'game')
   function ncaaUnknown(st, at, q) {
-    const g = ncaaGone && at - ncaaGone.at < NCAA_GONE_KEEP ? ncaaGone : null; if (g && (g.q !== q || at - g.at >= NCAA_GONE_GAP)) return ncaaOff(st);
+    const g = ncaaGone && at - ncaaGone.at < NCAA_GONE_KEEP ? ncaaGone : null; if (g && at - g.at >= NCAA_GONE_GAP) return ncaaOff(st);
     if (!g) ncaaGone = { at, q };
     return extFail(st, at);
   }
