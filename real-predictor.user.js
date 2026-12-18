@@ -21027,9 +21027,22 @@ Answer with the JSON object described by the response format.`;
    *   lead's edges ran against the score — one free throw took a total on track down 3.7 points): A on lead knots (FOULG_KN, joined straight
    *   between, nothing at 18), fitted with no knot more than 0.6 points a point of lead from the next — so one point either way never moves
    *   E by as much as the point itself (at most about 0.7 with the ramp), and a point scored never lowers the total on track.
-   * - rp, the ramp: soft in the seconds left against R = max(FOULG_RP.R0, lead × kc), kc FOULG_RP.K0 to M1 points of lead, K1 from M2,
-   *   straight between (one shape pooled over the four leagues): rp = z / (1 + z³)^⅓, z = secs / R — flat while the clock is well past R,
-   *   down to nothing at 0:00. w, the way in: whole from 2:00 (FOULG_WHOLE) left, coming in straight from 4:00 (FOULG_IN).
+   * - rp, the ramp: soft in the seconds left against R = max(R0, lead × kc), kc FOULG_RP.K0 to M1 points of lead, K1 from M2, straight
+   *   between: rp = zq / (1 + zq³)^⅓, zq = (secs / R)^q — flat while the clock is well past R, down to nothing at 0:00. R0 is level's own
+   *   ramp, the league's `rl` (about the shot clock and a few seconds: a level game late holds for the last shot — the re-review of 9e21c22,
+   *   which had 20 s for every lead and gave level games late more than the data in men's college and the WNBA), easing to FOULG_RP.R0 by a
+   *   lead of 2. q, the late fade, is 1 to the league's q[1] points of lead and q[0] from q[2], straight between: with a big lead the side
+   *   behind gives up the chase in the last seconds sooner than the plain ramp has it (the re-review: the NBA's leads of 9–12 at 0:15–0:20
+   *   measured −0.2 ± 0.3 against 0.5). rl and q chosen per league by the other half's error, the games split by date both ways, among the
+   *   shapes that keep E within 0.75 a point of lead; A refitted with them. w, the way in of the points: whole from 2:00 (FOULG_WHOLE) left,
+   *   coming in straight from 4:00 (FOULG_IN).
+   * - The margin's variance comes in earlier, from 10:00 (FOULG_VIN), as ((10:00 − secs) / 8:00)^1.5 (FOULG_VP), whole from 2:00 (the
+   *   re-review: coming in with the points from 4:00, it grew faster than the clock's own spread went out, and the leader's chance fell as
+   *   the clock ran — the NBA up 1, 63.2% at 4:00 to 59.5% at 2:00 with no score). Measured, the margin's spread hardly falls from 5:00 to
+   *   2:00 in any league (each still 5–20 points² above the clock's own share there), so it is the true shape too, and the winner's log-loss
+   *   is lower in every league from 2:00 to 10:00. From 10:00 to 4:00 nothing else comes in: no points, the total's variance none.
+   *   The NBA's leader's share at a lead of 1 is a half (0.47 measured): with the reading's own lean gone as the clock runs, a share under
+   *   a half made the leader's chance fall at a lead of 1 whatever the variance.
    * - sh: the leader's share of E (level: half each). vT / vM / vL / vR: the extra variance a point of E adds to the total, the margin, the
    *   leader's total and the trailer's, against the tracker's own spread (learnedSd's priors scaled by the time left) — fitted at 1:00–2:00
    *   left, × c30 under 0:30 (straight between 0:30 and 1:00): what the measured variance came to there. Each league's own.
@@ -21042,30 +21055,32 @@ Answer with the JSON object described by the response format.`;
    * reading's own moment (noNote / nhlQuiet), the drift trigger's price (noEn), the live-chance check's (noCs), another made-up game or a
    * reading made late at this very score (its rest is its own end game); `cs.fg` marks the line for the first two. Real's own score and
    * clock: no request, no Claude call, nothing stored — and nothing of it to Claude, the review, the learners or Edge. */
-  const FOULG_KN = [0, 1, 2, 4, 7, 9.5, 12, 14, 16, 18], FOULG_RP = { R0: 20, K0: 4, K1: 10, M1: 6, M2: 16 }, FOULG_WHOLE = 120, FOULG_IN = 240, FOULG_SAY = 0.25;
+  const FOULG_KN = [0, 1, 2, 4, 7, 9.5, 12, 14, 16, 18], FOULG_RP = { R0: 20, K0: 4, K1: 10, M1: 6, M2: 16 }, FOULG_WHOLE = 120, FOULG_IN = 240, FOULG_VIN = 600, FOULG_VP = 1.5, FOULG_SAY = 0.25;
   const FOULG = {
-    nba: { A: [2.42, 2.62, 2.98, 3.29, 3.01, 2.21, 1.33, 0.66, 0.23], sh: [0.5, 0.47, 0.52, 0.6, 0.55, 0.27, 0, 0, 0], vT: [0, 0.35, 1.66, 3.04, 4.68, 6.57, 8.79, 11.12, 13.46], vM: [4.18, 3.45, 2.78, 2.26, 1.98, 1.97, 2.13, 2.35, 2.57], vL: [1.02, 0.82, 0.61, 0.34, 0, 0, 0, 0, 0], vR: [0, 0, 0.24, 0.81, 1.55, 2.47, 3.54, 4.68, 5.82], c30: { tot: 0.75, mar: 0.55, lead: 0.88, trail: 0.99 }, n: [31, 72, 118, 127, 87, 103, 72], g: 313, who: 'NBA' },
-    wnba: { A: [3.45, 3.61, 3.48, 3.13, 2.42, 1.58, 0.86, 0.41, 0.16], sh: [0.5, 0.54, 0.56, 0.59, 0.52, 0.35, 0.11, 0, 0], vT: [0.06, 0.6, 1.2, 1.91, 2.71, 3.52, 4.29, 5.04, 5.79], vM: [2.71, 2.34, 1.97, 1.67, 1.5, 1.45, 1.48, 1.53, 1.59], vL: [0.25, 0.1, 0, 0, 0, 0, 0, 0, 0], vR: [0.52, 0.64, 0.76, 0.91, 1.09, 1.28, 1.47, 1.66, 1.85], c30: { tot: 1.06, mar: 0.75, lead: 1.5, trail: 0.98 }, n: [34, 80, 112, 103, 68, 75, 75], g: 281, who: 'WNBA' },
-    ncaam: { A: [1.5, 2.1, 2.7, 3.9, 4.91, 4.8, 3.6, 2.4, 1.2], sh: [0.5, 0.52, 0.58, 0.57, 0.57, 0.54, 0.46, 0.33, 0.17], vT: [1.05, 1.33, 1.64, 2.1, 3.02, 4.19, 5.19, 5.96, 6.66], vM: [2.59, 2.17, 1.71, 1.33, 1.03, 0.98, 1.12, 1.32, 1.54], vL: [0.73, 0.76, 0.72, 0.6, 0.39, 0.15, 0, 0, 0], vR: [0, 0, 0, 0.36, 0.95, 1.67, 2.32, 2.86, 3.36], c30: { tot: 0.84, mar: 0.81, lead: 0.83, trail: 1.37 }, n: [61, 143, 193, 178, 132, 124, 119], g: 715, who: "men's college" },
-    ncaaw: { A: [2.17, 2.73, 3.12, 3.55, 3.73, 3.44, 2.74, 1.88, 1], sh: [0.5, 0.64, 0.66, 0.64, 0.59, 0.56, 0.4, 0.2, 0], vT: [2.4, 2.21, 2, 1.91, 1.99, 2.07, 2.09, 2.05, 1.99], vM: [2.77, 2.2, 1.65, 1.14, 0.71, 0.38, 0.21, 0.16, 0.13], vL: [1.15, 1, 0.8, 0.55, 0.26, 0, 0, 0, 0], vR: [0.94, 0.76, 0.61, 0.59, 0.68, 0.77, 0.85, 0.91, 0.98], c30: { tot: 1.11, mar: 0.86, lead: 1.12, trail: 1.31 }, n: [41, 91, 142, 135, 87, 101, 109], g: 616, who: "women's college" },
+    nba: { A: [2.56, 2.7, 2.99, 3.28, 3.08, 2.46, 1.78, 1.15, 0.55], rl: 30, q: [3, 6, 16], sh: [0.5, 0.5, 0.52, 0.6, 0.55, 0.27, 0, 0, 0], vT: [0, 0.35, 1.66, 3.04, 4.68, 6.57, 8.79, 11.12, 13.46], vM: [4.18, 3.45, 2.78, 2.26, 1.98, 1.97, 2.13, 2.35, 2.57], vL: [1.02, 0.82, 0.61, 0.34, 0, 0, 0, 0, 0], vR: [0, 0, 0.24, 0.81, 1.55, 2.47, 3.54, 4.68, 5.82], c30: { tot: 0.75, mar: 0.55, lead: 0.88, trail: 0.99 }, n: [31, 72, 118, 127, 87, 103, 72], g: 313, who: 'NBA' },
+    wnba: { A: [3.85, 3.85, 3.57, 3.15, 2.49, 1.73, 1.06, 0.6, 0.27], rl: 40, q: [2, 4, 9.5], sh: [0.5, 0.54, 0.56, 0.59, 0.52, 0.35, 0.11, 0, 0], vT: [0.06, 0.6, 1.2, 1.91, 2.71, 3.52, 4.29, 5.04, 5.79], vM: [2.71, 2.34, 1.97, 1.67, 1.5, 1.45, 1.48, 1.53, 1.59], vL: [0.25, 0.1, 0, 0, 0, 0, 0, 0, 0], vR: [0.52, 0.64, 0.76, 0.91, 1.09, 1.28, 1.47, 1.66, 1.85], c30: { tot: 1.06, mar: 0.75, lead: 1.5, trail: 0.98 }, n: [34, 80, 112, 103, 68, 75, 75], g: 281, who: 'WNBA' },
+    ncaam: { A: [1.53, 2.13, 2.73, 3.93, 4.93, 4.81, 3.6, 2.4, 1.2], rl: 30, q: [1.15, 2, 16], sh: [0.5, 0.52, 0.58, 0.57, 0.57, 0.54, 0.46, 0.33, 0.17], vT: [1.05, 1.33, 1.64, 2.1, 3.02, 4.19, 5.19, 5.96, 6.66], vM: [2.59, 2.17, 1.71, 1.33, 1.03, 0.98, 1.12, 1.32, 1.54], vL: [0.73, 0.76, 0.72, 0.6, 0.39, 0.15, 0, 0, 0], vR: [0, 0, 0, 0.36, 0.95, 1.67, 2.32, 2.86, 3.36], c30: { tot: 0.84, mar: 0.81, lead: 0.83, trail: 1.37 }, n: [61, 143, 193, 178, 132, 124, 119], g: 715, who: "men's college" },
+    ncaaw: { A: [2.52, 2.88, 3.15, 3.54, 3.73, 3.49, 2.83, 1.98, 1.06], rl: 35, q: [1.25, 4, 12], sh: [0.5, 0.64, 0.66, 0.64, 0.59, 0.56, 0.4, 0.2, 0], vT: [2.4, 2.21, 2, 1.91, 1.99, 2.07, 2.09, 2.05, 1.99], vM: [2.77, 2.2, 1.65, 1.14, 0.71, 0.38, 0.21, 0.16, 0.13], vL: [1.15, 1, 0.8, 0.55, 0.26, 0, 0, 0, 0], vR: [0.94, 0.76, 0.61, 0.59, 0.68, 0.77, 0.85, 0.91, 0.98], c30: { tot: 1.11, mar: 0.86, lead: 1.12, trail: 1.31 }, n: [41, 91, 142, 135, 87, 101, 109], g: 616, who: "women's college" },
   };
   const FOULG_LEADS = [[0, 0, 'level'], [1, 2, '1–2'], [3, 5, '3–5'], [6, 8, '6–8'], [9, 10, '9–10'], [11, 13, '11–13'], [14, 18, '14–18']];
   /** A league's figure at a lead, joined straight between the knots (FOULG_KN; the last knot's value `end` — nothing for E and its variances). */
   const foulGAt = (arr, M, end = 0) => { const X = FOULG_KN, last = X.length - 1; if (!(M > X[0])) return arr[0]; for (let i = 1; i <= last; i++) if (M <= X[i]) { const y1 = i === last ? end : arr[i]; return arr[i - 1] + ((y1 - arr[i - 1]) * (M - X[i - 1])) / (X[i] - X[i - 1]); } return end; };
   /** The ramp's seconds at a lead: max(R0, lead × kc). */
-  const foulGR = M => { const p = FOULG_RP, kc = M <= p.M1 ? p.K0 : M >= p.M2 ? p.K1 : p.K0 + ((p.K1 - p.K0) * (M - p.M1)) / (p.M2 - p.M1); return Math.max(p.R0, M * kc); };
+  const foulGR = (M, T) => { const p = FOULG_RP, kc = M <= p.M1 ? p.K0 : M >= p.M2 ? p.K1 : p.K0 + ((p.K1 - p.K0) * (M - p.M1)) / (p.M2 - p.M1), rl = T && T.rl > 0 ? T.rl : p.R0; return Math.max(rl + ((p.R0 - rl) * Math.min(1, M / 2)), M * kc); };
+  /** The late fade's power at a lead: 1 to q[1] points, q[0] from q[2], straight between (the re-review's E: a big lead's last seconds). */
+  const foulGQ = (M, T) => { const q = T && T.q; if (!q) return 1; return 1 + ((q[0] - 1) * Math.max(0, Math.min(1, (M - q[1]) / (q[2] - q[1])))); };
   /** The foul game's extra still to come at a lead and a clock → { E, A, w, rp, sh, vx: { tot, mar, lead, trail }, hold, b, n } or null: the
    *  shape alone. hold: the share of E the clock doesn't run down between two reads (1 − d ln E / d ln secs, held to 0–1 — the ticker slides
    *  only the rest: review of the first build, its saw-tooth). */
   function foulGOf(sp, M, secs) {
-    const T = FOULG[sp]; if (!T || !(M >= 0) || !(M < FOULG_KN[FOULG_KN.length - 1]) || !(secs > 0) || !(secs < FOULG_IN)) return null;
-    const w = secs <= FOULG_WHOLE ? 1 : (FOULG_IN - secs) / (FOULG_IN - FOULG_WHOLE), z = secs / foulGR(M), z3 = z * z * z, rp = z / Math.cbrt(1 + z3), A = foulGAt(T.A, M);
-    const E = Math.max(0, A * w * rp); if (!(E > 0)) return null;
-    const C = k => { const c = T.c30[k]; return secs >= 60 ? 1 : secs <= 30 ? c : c + ((1 - c) * (secs - 30)) / 30; };
-    const v = (key, k) => Math.max(0, foulGAt(T[key], M)) * E * C(k);
-    const el = 1 / (1 + z3) - (secs > FOULG_WHOLE ? secs / (FOULG_IN - secs) : 0), hold = 1 - Math.max(0, Math.min(1, el)); // (d ln rp / d ln secs is 1 / (1 + z³); the way in grows as the clock runs: held whole there)
+    const T = FOULG[sp]; if (!T || !(M >= 0) || !(M < FOULG_KN[FOULG_KN.length - 1]) || !(secs > 0) || !(secs < FOULG_VIN)) return null;
+    const w = secs <= FOULG_WHOLE ? 1 : Math.max(0, (FOULG_IN - secs) / (FOULG_IN - FOULG_WHOLE)), wv = secs <= FOULG_WHOLE ? 1 : Math.pow((FOULG_VIN - secs) / (FOULG_VIN - FOULG_WHOLE), FOULG_VP);
+    const q = foulGQ(M, T), z = secs / foulGR(M, T), zq = Math.pow(z, q), z3 = zq * zq * zq, rp = zq / Math.cbrt(1 + z3), A = foulGAt(T.A, M), E1 = Math.max(0, A * rp); if (!(E1 > 0)) return null;
+    const E = E1 * w, C = k => { const c = T.c30[k]; return secs >= 60 ? 1 : secs <= 30 ? c : c + ((1 - c) * (secs - 30)) / 30; };
+    const v = (key, k, e = E) => Math.max(0, foulGAt(T[key], M)) * e * C(k);
+    const el = q / (1 + z3) - (secs > FOULG_WHOLE && secs < FOULG_IN ? secs / (FOULG_IN - secs) : 0), hold = 1 - Math.max(0, Math.min(1, el)); // (d ln rp / d ln secs is q / (1 + z^3q); the way in grows as the clock runs: held whole there)
     const b = Math.max(0, FOULG_LEADS.findIndex(([lo, hi]) => M >= lo && M <= hi));
-    return { E, A, w, rp, sh: M < 0.5 ? 0.5 : Math.max(0, Math.min(1, foulGAt(T.sh, M, T.sh[T.sh.length - 1]))), vx: { tot: v('vT', 'tot'), mar: v('vM', 'mar'), lead: v('vL', 'lead'), trail: v('vR', 'trail') }, hold, b, n: T.n[b] };
+    return { E, A, w, wv, rp, sh: M < 0.5 ? 0.5 : Math.max(0, Math.min(1, foulGAt(T.sh, M, T.sh[T.sh.length - 1]))), vx: { tot: v('vT', 'tot'), mar: v('vM', 'mar', E1 * wv), lead: v('vL', 'lead'), trail: v('vR', 'trail') }, hold, b, n: T.n[b] };
   }
   /** liveBase's term: the game on screen now — or a stop point's checkpoint / the path chart's moment (`spAt`) —, in regulation's last period
    *  or an overtime, inside the window → { side (the leader's; '' level), M, secs, E, ea, eh (each side's part of it), vx: { tot, mar, a, h },
@@ -21073,7 +21088,7 @@ Answer with the JSON object described by the response format.`;
   function foulGCut(game, sp) {
     const P = REG_PERIODS[sp]; if (!FOULG[sp] || !P || !game || (game.madeUp && !game.spAt) || game.kickoff || !(+game.period >= P) || !isLive(game) || playedOut(game) || endState(game, sp)) return null;
     const a = +game.awayTeamScore || 0, h = +game.homeTeamScore || 0, M = Math.abs(a - h);
-    const secs = periodLeft(game, sp); if (!(secs > 0) || !(secs < FOULG_IN)) return null;
+    const secs = periodLeft(game, sp); if (!(secs > 0) || !(secs < FOULG_VIN)) return null;
     if (!game.spAt) { // (a checkpoint is the panel's own price at that moment of the game — spGameAt —, never the game on screen's clock)
       const W = cur.watch; if (!W || W.sport !== sp || String(W.id) !== String(game.id) || !csNow(game, sp)) return null; // (the game on screen — never one the games you left lend: bglLend leaves cur.watch alone)
       const l0 = periodLeft(cur.game, sp); if (l0 == null || Math.abs(secs - l0) > 1) return null; // (at the panel's own moment of it — never a box's)
@@ -21092,7 +21107,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** The foul game's mark on a reading's lines now → liveBase's cs.fg ({ side, M, secs, E, ea, eh, b, n }) or null — for the tile's row, and
    *  for the scoring model's line to be like for like (mdlLineHtml: the head's number carries it). */
-  const foulGOn = (rl, g) => { try { const b = rl && g && FOULG[rl.sport || cur.sport] ? liveBase(rl, g, {}) : null; return (b && b.cs && b.cs.fg) || null; } catch { return null; } };
+  const foulGOn = (rl, g) => { try { const b = rl && g && FOULG[rl.sport || cur.sport] ? liveBase(rl, g, {}) : null; return (b && b.cs && b.cs.fg && b.cs.fg.E > 0 && b.cs.fg) || null; } catch { return null; } };
   /** The Total tile's row in play: "Foul game: about +3.5 more points than the clock alone gives — DUKE up 6 with 0:48 left (measured on 178
    *  men's college games with a 6–8 point lead late)", "… — level with 0:20 left (measured on 31 NBA games level late)" — Real's own score
    *  and clock (not .nolog); the clock runs with the LIVE line's (.gclk). */
@@ -21104,7 +21119,7 @@ Answer with the JSON object described by the response format.`;
       const m0 = +g.timeRemainingMinutes || 0, cd = parseFloat(g.clockDecimal), clk = m0 === 0 && Number.isFinite(cd) ? headClock(cd) : `${m0}:${String(+g.timeRemainingSeconds || 0).padStart(2, '0')}`; // (the LIVE line's own clock text, as cbgTxt's)
       const eL = lv ? x.E / 2 : x.side === 'a' ? x.ea : x.eh, eT = x.E - eL;
       const split = lv ? `about ${eL.toFixed(1)} a side` : `about ${eL.toFixed(1)} of them ${L}'s and ${eT.toFixed(1)} ${T}'s`;
-      const tip = `The foul game: late in a close game the clock stops while points still come — the side behind fouls and the leader shoots two, the side behind hurries threes, free throws and timeouts come one after another — so more points than the clock's own pace gives; ${split}. It fades as the clock runs out, and with a big lead, where the side behind gives up the chase. Measured offline on ${T0.g} ${T0.who} games of ESPN's public play-by-play — ${x.n} of them ${lv ? 'level' : `with a ${bk} point lead`} in the last two minutes — and kept as fixed figures (nothing is asked of ESPN or anyone while you watch): whole from 2:00 left, coming in from 4:00. The total, each side's total and the spread of this game are priced with it, and with the wider spread of what is still to come that it brings (the likely range itself only ever shrinks). Real's own score and clock; nothing is sent anywhere.`;
+      const tip = `The foul game: late in a close game the clock stops while points still come — the side behind fouls and the leader shoots two, the side behind hurries threes, free throws and timeouts come one after another — so more points than the clock's own pace gives; ${split}. It fades as the clock runs out, and with a big lead, where the side behind gives up the chase. Measured offline on ${T0.g} ${T0.who} games of ESPN's public play-by-play — ${x.n} of them ${lv ? 'level' : `with a ${bk} point lead`} in the last two minutes — and kept as fixed figures (nothing is asked of ESPN or anyone while you watch): whole from 2:00 left, coming in from 4:00 — and the wider spread of the margin it brings coming in from 10:00, so the leader's chance never falls as the clock runs. The total, each side's total and the spread of this game are priced with it, and with the wider spread of what is still to come that it brings (the likely range itself only ever shrinks). Real's own score and clock; nothing is sent anywhere.`;
       return `<div class="lw lfg" title="${esc(tip)}">${esc(`Foul game: about +${x.E.toFixed(1)} more points than the clock alone gives — ${lv ? 'level' : `${L} up ${x.M}`} with `)}<span class="gclk">${esc(clk)}</span>${esc(` left (measured on ${x.n} ${T0.who} games ${lv ? 'level' : `with a ${bk} point lead`} late)`)}</div>`;
     } catch { return ''; }
   }
