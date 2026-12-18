@@ -135,7 +135,7 @@ check('the pulled goalie\'s constants: 150 s down 1, 240 s down 2, 85% of it emp
         //  the leader TOR (into the empty net) the more, and the goals into an empty net (enE) all the leader's while the other side trails;
         //  where 1.29 lifted in full, the lift on 1.28's own rest within what both seasons' final scoreboards show at these states — the
         //  leader 0.9–1.8× 1.29's own lift, the trailer 0.3–1.9× (its few goals: noisy) —: the leader 80–200%, the trailer 40–200%; it was
-        //  65–300% and 35–300% in 1.70.0 (n))
+        //  65–300% and 35–300% in 1.70.1 (n)'s first build)
         const pA = B.ra - Bn.ra, pH = B.rh - Bn.rh, pl = [pA, pH], e = B.enE || [0, 0];
         const r29ok = r29[lead] >= 0.8 && r29[lead] <= 2 && r29[trl] >= 0.4 && r29[trl] <= 2;
         check(`pulled goalie ${tag}: the walk's pull lifts both sides, the leader TOR more, its goals into an empty net the leader's alone${lifted === true ? ' — the leader within 80–200% of 1.29\'s own lift, the trailer 40–200% (1.70.1 (n): as the final scoreboards show it at these states)' : ''}`, pA > 0 && pH > 0 && pl[lead] > pl[trl] && e[lead] > 0.02 && e[trl] < 0.01 && (lifted !== true || r29ok), [B0.ra, B.ra, Bn.ra, B0.rh, B.rh, Bn.rh, e, r29]);

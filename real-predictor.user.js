@@ -18291,7 +18291,7 @@ Answer with the JSON object described by the response format.`;
   // 0.107 — Hockey-Graphs, Meghan Hall 2020; the league's empty-net goals per 60 of empty-net time are higher still: these are the low end).
   // (1.29 review: PULL_RAMP — coaches pull at different times, some well before those 2½ / 4 minutes: the expected empty-net time ahead eases in
   //  over the 2 minutes before them, from none to the whole stretch, so the price moves with the clock instead of jumping at 2:30 or 4:00)
-  /* 1.70.0 (n) — the pull as the NHL plays it (the user, Dec 17 2026, after CAR 0 – UTA 1: "can u go over the nhl game that went 0-1 …
+  /* 1.70.1 (n) — the pull as the NHL plays it (the user, Dec 17 2026, after CAR 0 – UTA 1: "can u go over the nhl game that went 0-1 …
    * I wanted to replay that game and experiments because that is room for a feature and for other sports of stuff like that happening and
    * would help a user"; the replay and its experiments read, the user answered "Do all"). 1.29's league figures above were the low end, and the
    * pull came too early: measured offline, once, for this version, on the NHL's public play-by-play (api-web.nhle.com — every regular-season
@@ -18310,11 +18310,11 @@ Answer with the JSON object described by the response format.`;
    * where 42% / 43% came, now 42% / 38%; one up, said 25–30% hit 36%, 30–40% hit 41% — now 30–40% hit 35%, 40–50% hit 43%),
    * overtime −2.2% / −3.4%, regulation's 3-way −0.4% / −1.1%, the leader to win −0.4% / −0.2%, the game's Unders +0.1% / −1.9%.
    * League-wide figures, the same for every side; the play-offs (seasonType "post") keep 1.29's (PULL_SECS, EN_RATE, X_RATE), unmeasured. */
-  const PULL_SECS = { 1: 150, 2: 240 }, PULL_SHARE = 0.85, EN_RATE = 14 / 60, X_RATE = 6.4 / 60, PULL_RAMP = 120; // (1.29's — the play-offs' since 1.70.0 (n))
+  const PULL_SECS = { 1: 150, 2: 240 }, PULL_SHARE = 0.85, EN_RATE = 14 / 60, X_RATE = 6.4 / 60, PULL_RAMP = 120; // (1.29's — the play-offs' since 1.70.1 (n))
   const PULL_RS = { 1: 100, 2: 150 }, EN_M = { 1: 24.6 / 3600, 2: 31.8 / 3600 }, X_M = { 1: 10.5 / 3600, 2: 9.9 / 3600 }; // (the regular season's; goals a second, by how far down the side that pulled is)
   const PULL_POST = { secs: PULL_SECS, en: { 1: EN_RATE / 60, 2: EN_RATE / 60 }, x: { 1: X_RATE / 60, 2: X_RATE / 60 } }; // (the play-offs: 1.29's own figures — a later pull, no goalie back after an empty-netter)
   const PULL_AGAIN = [[15, 0.08], [45, 0.32], [90, 0.76], [180, 0.97]]; // ([seconds left at the empty-net goal that made it 2, the share pulled again])
-  /* 1.70.1 (n) — down 3 (review of 1.70.0 (n): with the 3rd walked by the state, a side 3 up took no pull at all, and games 3 apart late
+  /* 1.70.1 (n) — down 3 (review of its first build: with the 3rd walked by the state, a side 3 up took no pull at all, and games 3 apart late
    * scored about 0.55 goals in their last 3:00 where the walk gave 0.30). Measured as the pull above, on the same games: the share of the
    * time at down 3 with the trailing side's net empty, by the time left, in games 3 apart since before 3:00 left (an empty net kept after
    * an empty-netter made it 3, a pull at 3, a delayed penalty) — 10:00–6:00 2.4%, 6:00–4:00 15.9%, 4:00–3:00 26.0%, 3:00–2:00 24.0%,
@@ -18324,8 +18324,13 @@ Answer with the JSON object described by the response format.`;
    * 6.7 / 15.1 — 264 minutes of it). The regular season only. */
   const PULL_3 = [[600, 0], [480, 0.024], [300, 0.159], [210, 0.26], [150, 0.24], [105, 0.226], [75, 0.199], [45, 0.122], [15, 0.077]], EN_M3 = 19.3 / 3600, X_M3 = 8.9 / 3600, NHL_3_LATE = 180;
   const pull3At = s => { const A = PULL_3; if (!(s < A[0][0])) return 0; for (let i = 1; i < A.length; i++) if (s >= A[i][0]) return A[i][1] + ((A[i - 1][1] - A[i][1]) * (s - A[i][0])) / (A[i - 1][0] - A[i][0]); return A[A.length - 1][1]; };
+  /* (1.70.1 (n), N1 of its re-review — measured and not taken: a lag before the pull after a late goal that leaves the other side down
+   * 1 or 2 — from level at 1:30, 39 games got a goal and 3 another in regulation, where the walk pulls at once. The goalie in for 15–60 s on
+   * average (each season's own fit) brought those cells toward the data and every line at 85%+ better on both seasons, but lowered a
+   * level game's overtime 0.2–0.5 points, and 2025-26's level games went to overtime a point more often than said already: its overtime
+   * figures came out a shade worse, out of sample, at every lag tried. The walk pulls at once, as before.) */
   const pullAgain = s => { const A = PULL_AGAIN; if (!(s > A[0][0])) return A[0][1]; for (let i = 1; i < A.length; i++) if (s <= A[i][0]) return A[i - 1][1] + ((A[i][1] - A[i - 1][1]) * (s - A[i - 1][0])) / (A[i][0] - A[i - 1][0]); return A[A.length - 1][1]; };
-  /* 1.70.0 (n) — the season's time shape of regulation goals, measured with the pull's figures (the same 1,870 games): after each minute
+  /* 1.70.1 (n) — the season's time shape of regulation goals, measured with the pull's figures (the same 1,870 games): after each minute
    * played (0…60), the share of a game's regulation goals still to come (NHL_SH_ALL — empty-netters in it: the state walk, nhlWalkS, takes
    * it before the 3rd only, where they are next to none, and walks the 3rd by the game's state, the pull's goals its own). The two seasons
    * agree to a point or two at every minute (2026-27 after 20 / 40 / 50 minutes: 0.694 / 0.346 / 0.197; 2025-26: 0.708 / 0.360 / 0.208;
@@ -18333,7 +18338,7 @@ Answer with the JSON object described by the response format.`;
   const NHL_SH_ALL = [1, .9883, .9746, .9606, .9461, .9305, .9160, .9009, .8854, .8694, .8536, .8377, .8237, .8091, .7946, .7783, .7633, .7484, .7337, .7196, .7033, .6897, .6704, .6549, .6371, .6168, .5979, .5800, .5614, .5433, .5269, .5100, .4926, .4751, .4578, .4412, .4245, .4067, .3903, .3724, .3556, .3438, .3293, .3155, .3018, .2828, .2670, .2508, .2336, .2197, .2044, .1906, .1766, .1636, .1483, .1340, .1171, .0971, .0730, .0381, .0000];
   /** the share of regulation's goals still to come after t seconds played, between the minutes, straight */
   const nhlSh = t => { const T = NHL_SH_ALL, x = Math.max(0, Math.min(60, (+t || 0) / 60)), i = Math.min(59, Math.floor(x)), f = x - i; return T[i] + (T[i + 1] - T[i]) * f; };
-  /* (1.70.0 (n) R2 priced the rest by that shape to 6:00 left, eased back to the clock's by 3:00 (NHL_SH_FROM / NHL_SH_TO), less its share
+  /* (its first build's R2 priced the rest by that shape to 6:00 left, eased back to the clock's by 3:00 (NHL_SH_FROM / NHL_SH_TO), less its share
    * of goals into an empty net where the pull walk walked (NHL_SH_NE / nhlNeShare) — at a level score too, where no pull adds them back: a
    * level game's last minutes ran cold, its overtime too sure (the review). Since 1.70.1 (n) the state walk prices the rest: nhlWalkS.) */
   /* 1.65.0 (e) — the power play and the empty net in the live price (the NYR @ NJD watch, Dec 15: at P3 9:48 Real said "5 on 4, 2:00
@@ -18378,14 +18383,14 @@ Answer with the JSON object described by the response format.`;
     if (ENW_MEMO.has(key)) return ENW_MEMO.get(key);
     const ppEnd = pp ? sx - pp.rem : sx, rAt = (s, i) => (pp && s > ppEnd ? +pp.r[i] : i ? eH : eA);
     const mean = (i, lo, hi) => { const ov = pp ? Math.max(0, Math.min(hi, sx) - Math.max(lo, ppEnd)) : 0; return (i ? eH : eA) * (hi - lo - ov) + (pp ? +pp.r[i] : 0) * ov; };
-    // (1.70.0 (n): the measured figures — PULL_POST's in the play-offs —, and a fourth flag: 4, the goalie of the side 2 down stays in after
+    // (1.70.1 (n): the measured figures — PULL_POST's in the play-offs —, and a fourth flag: 4, the goalie of the side 2 down stays in after
     //  the empty-net goal that made it 2 — 1 − pullAgain of it, by the time left at that goal; any goal after it clears the flag)
     const PS = post ? PULL_POST.secs : PULL_RS, ENr = post ? PULL_POST.en : EN_M, Xr = post ? PULL_POST.x : X_M, back = !post;
     const s1 = enSide ? sx : Math.min(sx, PS[2] + PULL_RAMP / 2), DM = 12, W = 2 * DM + 1, NF = 8, ix = d => Math.max(-DM, Math.min(DM, d)) + DM;
     let P = new Float64Array(W * NF); // ([margin][the empty-net goals so far: 1 the away side's, 2 the home side's; 4 the goalie back in])
     { const pois = m => { const o = []; let t = Math.exp(-m); for (let x = 0; x <= 14; x++) { o.push(t); t *= m / (x + 1); } return o; }, pa = pois(mean(0, s1, sx)), ph = pois(mean(1, s1, sx));
       for (let x = 0; x <= 14; x++) for (let y = 0; y <= 14; y++) P[ix(a - h + x - y) * NF] += pa[x] * ph[y]; }
-    const N = Math.max(1, Math.ceil(s1 / ENW_DT)), dt = s1 / N, E = [mean(0, s1, sx), mean(1, s1, sx)], E0 = [E[0], E[1]], EN = [0, 0]; // (EN — 1.70.0 (n): each side's goals into an empty net, expected)
+    const N = Math.max(1, Math.ceil(s1 / ENW_DT)), dt = s1 / N, E = [mean(0, s1, sx), mean(1, s1, sx)], E0 = [E[0], E[1]], EN = [0, 0]; // (EN — 1.70.1 (n): each side's goals into an empty net, expected)
     for (let j = 0; j < N; j++) {
       const s = s1 - (j + 0.5) * dt, bA = rAt(s, 0), bH = rAt(s, 1), Q = new Float64Array(W * NF), ag = back ? pullAgain(s) : 1;
       E0[0] += bA * dt; E0[1] += bH * dt;
@@ -18409,12 +18414,12 @@ Answer with the JSON object described by the response format.`;
     let pa = 0, ph = 0, any = 0; const md = new Map(), m0 = a - h;
     for (let i = 0; i < W * NF; i++) { const f = i % NF, q = P[i]; if (!(q > 0)) continue; const z = Math.floor(i / NF) - DM - m0; md.set(z, (md.get(z) || 0) + q); if (!(f & 3)) continue; any += q; if (f & 1) pa += q; if (f & 2) ph += q; }
     for (const [z, q] of md) if (q < 1e-12) md.delete(z);
-    const out = { d: [E[0] - E0[0], E[1] - E0[1]], pEN: [pa, ph], any, md, en: EN }; // (md — 1.70.0 (n): the final margin of regulation, a − h, less the margin now → its chance)
+    const out = { d: [E[0] - E0[0], E[1] - E0[1]], pEN: [pa, ph], any, md, en: EN }; // (md — 1.70.1 (n): the final margin of regulation, a − h, less the margin now → its chance)
     if (ENW_MEMO.size > 120) ENW_MEMO.delete(ENW_MEMO.keys().next().value);
     ENW_MEMO.set(key, out);
     return out;
   }
-  /* 1.70.1 (n) — the 3rd period by the game's state (review of 1.70.0 (n): a level game late was priced at the clock's own share of the
+  /* 1.70.1 (n) — the 3rd period by the game's state (review of its first build: a level game late was priced at the clock's own share of the
    * reading's rest less the league's share of empty-net goals — two cuts, about 2.4 goals a 60 at 3:00 left where level games scored 3.7
    * to 4.9; a side 3 up took the season's shape, empty-netters in it, and the walk's on top). Measured on the same 1,870 regular-season
    * games: each side's goals with both goalies in, against what its pre-game expectation gives by the clock (a stand-in expectation from
@@ -18423,7 +18428,7 @@ Answer with the JSON object described by the response format.`;
    * run colder (0.78 of the clock's rate over the 3rd's first 17 minutes, 0.63 over its last 3), a side down 2 hotter (1.21 over the 3rd's
    * first 10), and a side up 1 colder late (0.73 from 5:00 to 3:00). Before the 3rd the season's shape alone (NHL_SH_ALL — the 1st and the
    * 2nd differ little by state). Each season's figures (these and the down-3 pull below) tested on the other season's games, both ways —
-   * a pre-game stand-in's price at 40, 20, 10, 6, 3 and 1½ minutes left, log loss (2025-26 / 2026-27; 1.70.0 (n) → now): the game's Unders
+   * a pre-game stand-in's price at 40, 20, 10, 6, 3 and 1½ minutes left, log loss (2025-26 / 2026-27; its first build → now): the game's Unders
    * 0.3276 → 0.3201 and 0.3328 → 0.3252, regulation's 3-way 0.4722 → 0.4718 and 0.4898 → 0.4885, overtime 0.4759 → 0.4735 and 0.4795 →
    * 0.4767, the leader to win the same and 0.4799 → 0.4792, the leader's −1.5 0.5149 → 0.5158 (the one that moved the wrong way) and
    * 0.5342 → 0.5324; overtime late said at 85%+: said 91.6 / 91.4 hit 88.3 / 86.0, now said 90.7 / 90.6 hit 90.8 / 89.2 (a final's
@@ -18623,7 +18628,15 @@ Answer with the JSON object described by the response format.`;
    *  his empty net — B.enE[o], taken from the games the other side ends ahead in, the only ones his net is ever empty in —, and at a level
    *  end the other side's overtime goal (half of NHL_OT_GOAL: the regular season's 5 minutes at 3-on-3, either side alike; the play-offs'
    *  always). The one rest the combos draw his goals against from too (sgpVar). → Map(goals → chance), or null */
-  const NHL_OT_GOAL = 1 - Math.exp(-0.17 * 5); // (an overtime's goal in the regular season, at the shoot-out question's SO_RATE)
+  /** (1.70.1 (n), N3 of its re-review) the regular season's 5-minute overtime at 3-on-3: its goals a minute — measured offline, once, on the
+   *  two seasons' NHL games level after regulation (2025-26: 207 of 326 decided in the overtime, 63.5%; 2026-27: 80 of 124, 64.5%; each
+   *  season's fit says the other's within a point, 1.29's 0.17 — 57.3% — six to seven points under both) and kept as a constant: no request
+   *  for it. One rate for the shoot-out question and a goalie's overtime goal — nhlGaDist, the card at a level end and in the overtime, the
+   *  combos —, and through them every level end otMix prices at "End 3rd": the shoot-out is a level end with no goal in the overtime, never
+   *  more than the overtime, and the overtime every level end. (A rate by the minute — slower in the overtime's first minute, faster in
+   *  its last two — fit one season better and the other worse: one rate.) */
+  const NHL_OT_RATE = 0.203;
+  const NHL_OT_GOAL = 1 - Math.exp(-NHL_OT_RATE * 5); // (an overtime's goal in the regular season: about 64 in 100)
   const nhlGaQ = (J, o, a, h, en) => { let nl = 0; for (const [x, y, p] of J) { const n = o ? y : x; if ((o ? h + y : a + x) > (o ? a + x : h + y)) nl += n * p; } return en > 0 && nl > 0 ? Math.min(1, en / nl) : 0; };
   /** (1.70.1 (n)) a goalie's side for nhlGaDist's o — the OTHER side, whose goals are his against: 0 away, 1 home; by his box row, else his
    *  pick's team, else his projection's; −1 unknown */
@@ -19704,8 +19717,10 @@ Answer with the JSON object described by the response format.`;
         //  chat says is empty now — is priced again without the pull, as before; the shape, the state's rates and the overtime are the card's own)
         en = !o.noEn && (!!enS || (sx <= ENW_FROM && m >= 1 && m <= 2));
         nhw = { sx, eA: q[0], eH: q[1], en: enS, pp: ppw, q: nq, post, st: 1, w: W, ...(en ? { wt: 1 } : {}) };
-        const at = r => { const s2 = Math.max(1, r * sx), pp2 = ppw && ppw.rem - (sx - s2) > 0 ? { rem: ppw.rem - (sx - s2), r: ppw.r } : null; return r >= 1 ? W : nhlWalkS(a, h, s2, q[0], q[1], pp2, enS, post, !!o.noEn); };
+        const at = r => { const s2 = Math.max(1, Math.round(r * sx)), pp2 = ppw && ppw.rem - (sx - s2) > 0 ? { rem: ppw.rem - (sx - s2), r: ppw.r } : null; return r >= 1 ? W : nhlWalkS(a, h, s2, q[0], q[1], pp2, enS, post, !!o.noEn); };
         rAt = r => { const w2 = at(r); return w2 ? [Math.max(0, w2.E[0]), Math.max(0, w2.E[1])] : [ra * r, rh * r]; }; // (the rest at r × the time left, the same state — lvlNoBand's test of the band tickCalm draws between redraws)
+        // (N4 of its re-review: at a whole second — the walk is kept by the second it is walked from (ENW_MEMO), so a bisect's walk at 312.4 s
+        //  became the 312 s a redraw then read, its price moved by up to 0.01 of a point by what was asked before it)
         jAt = r => { const w2 = at(r); return w2 ? w2.J : null; };
       }
     }
@@ -19729,7 +19744,7 @@ Answer with the JSON object described by the response format.`;
         if (w && w.d[0] + w.d[1] > 1e-9) { const was = [ra, rh]; ra = ra + Math.max(0, w.d[0]) * wt; rh = rh + Math.max(0, w.d[1]) * wt; en = true; enD = [ra - was[0], rh - was[1]]; nhw.wt = wt; enE = [Math.max(0, +w.en[0] || 0) * wt, Math.max(0, +w.en[1] || 0) * wt]; } // (enE: of what the walk added, the goals into an empty net — none of them a goalie's goals against, as the combos read his)
       }
     }
-    if (cs && (cs.da > 0 || cs.dh > 0)) { ra += cs.da; rh += cs.dh; if (md) { try { md = convDist(convDist(md, sideDist(sport, cs.da), 1), sideDist(sport, cs.dh), -1); } catch { md = null; } } if (J) { try { J = jAdd(J, sideDist(sport, cs.da), sideDist(sport, cs.dh)); } catch { J = null; md = null; } } if (wE) { const w0 = wE, e = 1 - fNow, c = [cs.da, cs.dh]; wE = (s0, s1) => w0(s0, s1).map((v, i) => v + (s0 <= e + 1e-9 && s1 > e ? c[i] : 0)); } } else if (!(cs && cs.en)) cs = null; // (1.66.0 (d): the chat's moves — short-lived, bounded) (1.70.0 (n): the walk's margin with them) (1.70.1 (n): its goals too, in the part being played)
+    if (cs && (cs.da > 0 || cs.dh > 0)) { ra += cs.da; rh += cs.dh; if (md) { try { md = convDist(convDist(md, sideDist(sport, cs.da), 1), sideDist(sport, cs.dh), -1); } catch { md = null; } } if (J) { try { J = jAdd(J, sideDist(sport, cs.da), sideDist(sport, cs.dh)); } catch { J = null; md = null; } } if (wE) { const w0 = wE, e = 1 - fNow, c = [cs.da, cs.dh]; wE = (s0, s1) => w0(s0, s1).map((v, i) => v + (s0 <= e + 1e-9 && s1 > e ? c[i] : 0)); } } else if (!(cs && cs.en)) cs = null; // (1.66.0 (d): the chat's moves — short-lived, bounded) (1.70.1 (n)'s first build: the walk's margin with them) (1.70.1 (n): its goals too, in the part being played)
     if (!o.noEn && !o.noNote && !(nhlMute > 0) && !settled && !end && !otNext && !inOT) { let kn = null; try { kn = CS_AVG_DRIVE[sport] ? fdKneelCut(game, sport) : null; } catch { kn = null; } if (kn) { ra *= kn.f; rh *= kn.f; cs = { ...(cs || { da: 0, dh: 0, rows: [] }), kn }; } } // (1.67.0 (e): the side ahead can kneel it out — both rests cut, the game on screen now only; `cs` marks the line for the drift trigger)
     if (!o.noEn && !o.noNote && !o.noCs && !(nhlMute > 0) && !settled && !end && !otNext) { let bp = null; try { bp = BP_LG[sport] ? bpCut(game, sport) : null; if (bp && fgx) bp = foulGBp(bp, sport); } catch { bp = null; } let B = null; try { B = bp ? bpApply(bp, ra, rh, sport, fNow, fgx && fgx.vx) : null; } catch { B = null; } if (B) { ra = B.ra; rh = B.rh; cs = { ...(cs || { da: 0, dh: 0, rows: [] }), bp: B.bp, ch: true }; } } // (1.68.0 (a): the NBA's last two minutes by who has the ball — the game on screen now only (bpCut), bounded (bpApply); `cs` marks the line for the drift trigger, `ch` for the live-chance check — each priced without it) (1.70.0 (a): with the foul game on, bp's free throws are its — foulGBp —, and the bound is the spread with its variance)
     let vx = null, fgk = null; const fgScr = !!(hb || fgx) && (game.spAt ? true : foulGScr(game, sport)); // (the tickers' hold — the screen's alone: the review of ffad282)
@@ -21799,7 +21814,7 @@ Answer with the JSON object described by the response format.`;
     const jMg = (Jx, i) => { const M = new Map(); for (const e of Jx) M.set(e[i], (M.get(e[i]) || 0) + e[2]); return M; };
     const jTot = (Jx, f) => { const M = new Map(); for (const [x, y, q] of Jx) { const v = f(x, y); M.set(v, (M.get(v) || 0) + q); } return M; };
     const da = () => (DA ||= B.J ? jMg(B.J, 0) : sideDist(sport, ra, szA, pev)), dh = () => (DH ||= B.J ? jMg(B.J, 1) : sideDist(sport, rh, szH, pev));
-    // (1.70.0 (n): the NHL's whole-game margin from the walk's own end — liveBase's md: the pull, the empty net and the goalie back in
+    // (1.70.1 (n): the NHL's whole-game margin from the walk's own end — liveBase's md: the pull, the empty net and the goalie back in
     //  walked over the margin —, never two Poissons with the empty net's goals added to each side's mean; 1.70.1 (n): the state walk's,
     //  the card's own price — the drift trigger prices it again only where the pull moves it, liveBase's en)
     const mD = () => (B.md ? B.md : convDist(da(), dh(), -1));
@@ -21977,6 +21992,13 @@ Answer with the JSON object described by the response format.`;
       //  less those into his empty net, and a level end's overtime goal: nhlGaDist, the combos' own rest for him; never a goalie off or hurt)
       const gaO = sport === 'nhl' && !gone && !restOf && hurtF === 1 && Array.isArray(B.J) && B.J.length && /goals? (?:against|conceded|allowed)|\bconced\w*/i.test(String(t.market || '')) ? gaSideOf(t, bx, rec, game) : -1;
       let gaD = null; if (gaO >= 0) { try { gaD = nhlGaDist(B, gaO, /post/i.test(String(game.seasonType || ''))); } catch { gaD = null; } }
+      // (1.70.1 (n), N3 of its re-review: level at "End 3rd" and in the overtime — no state walk there — the other side's overtime goal on
+      //  him as nhlGaDist has it a second before the end: half the chance of a goal in what is left of the overtime, at NHL_OT_RATE in the
+      //  regular season, sudden death's half in the play-offs, none in the shoot-out — 1.29's plain Poisson here jumped him 14 points)
+      if (!gaD && sport === 'nhl' && !gone && !restOf && hurtF === 1 && (otNext || otNow) && !settled && a === h && /goals? (?:against|conceded|allowed)|\bconced\w*/i.test(String(t.market || '')) && gaSideOf(t, bx, rec, game) >= 0) {
+        const mOT = otNow && Number.isFinite(+secs) ? Math.max(0, +secs) / 60 : 5, q = so ? 0 : 0.5 * (/post/i.test(String(game.seasonType || '')) ? 1 : 1 - Math.exp(-NHL_OT_RATE * mOT));
+        gaD = new Map([[0, 1 - q], [1, q]]);
+      }
       if (gaD) { let m = 0; for (const [x, q] of gaD) m += x * q; restExp = m; }
       const exp = cur0 + restExp;
       let p, spread = null; // (1.29: how what's still to come is spread, as priced here — the calm band, liveNumsHtml)
@@ -22038,10 +22060,10 @@ Answer with the JSON object described by the response format.`;
     }
     // (NYR @ NJD watched: "Game Decided by Shootout" · No 93% was "as read — not priced live yet" from the first minute and never settled)
     // The NHL's regular season: regulation ends level and the 5-minute overtime ends level too — the overtime's 3-on-3 at SO_RATE goals a
-    // minute (about 4 in 10 level overtimes reach the shoot-out). Settled once a goal decides regulation or the overtime, or the shoot-out starts.
+    // minute (1.70.1 (n): NHL_OT_RATE, measured — about 36 in 100 level overtimes reach the shoot-out; 1.29's 0.17 said 43). Settled once a goal decides regulation or the overtime, or the shoot-out starts.
     const soQ = sport === 'nhl' && /shoot/.test(both) ? namesOut(both.replace(WIN_OT, ' ').replace(SO_INCL, ' '), names) : ''; // (only where a shoot-out is named: the tracker runs every pick every frame) // (second review of 1.64.5: "Overtime/Shootout", "OT or Shootout", "to win in a shootout" are the overtime's or a side's questions — 1.64.4's rules; "Game Includes Shootout" is the shoot-out's)
     if (sport === 'nhl' && /shoot[- ]?outs?\b/.test(soQ) && !/\b(?:ot|overtime|to win|wins?|winner|money ?line|ml)\b/.test(soQ) && !(sideIn(mk, names) || sideIn(shown.replace(/^(yes|no)\b/i, ''), names)) && /^(yes|no)\b/i.test(shown) && !/post/i.test(String(game.seasonType || '')) && !/\b(?:goals?|saves?|attempts?)\b/.test(namesOut(both, names).replace(/\bdecided\b/g, ''))) {
-      const yes = /^yes/i.test(shown), P = REG_PERIODS.nhl || 3, SO_RATE = 0.17, fin = v => ({ p: v === yes ? 1 : 0, txt: v ? 'a shoot-out decides it' : `decided ${+game.period > P ? 'in overtime' : 'in regulation'}`, done: v === yes ? 'won' : 'lost' });
+      const yes = /^yes/i.test(shown), P = REG_PERIODS.nhl || 3, SO_RATE = NHL_OT_RATE, fin = v => ({ p: v === yes ? 1 : 0, txt: v ? 'a shoot-out decides it' : `decided ${+game.period > P ? 'in overtime' : 'in regulation'}`, done: v === yes ? 'won' : 'lost' });
       if (so || (settled && soEnded(game, sport))) return fin(true); // (a final the shoot-out decided: Real adds its goal to the winner — never "decided in overtime")
       if (settled || (+game.period > P && a !== h)) return fin(false);
       const mOT = otNow && Number.isFinite(+secs) ? Math.max(0, +secs) / 60 : 5, pSO0 = Math.exp(-SO_RATE * mOT);
@@ -22315,12 +22337,12 @@ Answer with the JSON object described by the response format.`;
     // the end and counts overtime (basketball's and football's 2nd half, 4th quarter) the same, from its start; never another part, a
     // regulation-only line, soccer or baseball (extra innings have their own maths). The combos' simulation reads the same (sgpScoreVar's g).
     const otMix = (p, hitAt) => {
-      const oxE = sport === 'nhl' && !!B.ox && fNow > OT_LATE; // (1.70.0 (n) R2: the NHL's overtime at every point of regulation — liveBase's ox: never a made-up game's but the stop point's and the path chart's)
+      const oxE = sport === 'nhl' && !!B.ox && fNow > OT_LATE; // (1.70.1 (n) R2: the NHL's overtime at every point of regulation — liveBase's ox: never a made-up game's but the stop point's and the path chart's)
       if (o.noOtMix || (win && (!toEnd || before)) || regOnly || settled || otNow || otNext || end || !P0 || P0 === 9 || sport === 'soccer' || !(fNow > 0 && (fNow <= OT_LATE || oxE)) || !Number.isFinite(p)) return p;
       const lv = []; // [level score, chance]
       let cm = null; // (1.70.1: basketball's level end measured — lvlEnd —, and the price made of it as one mixture: { pN, pM })
       if (disc && JW) { const M = new Map(); for (const [x, y, q] of JW) if (a + x === h + y) xiAdd(M, a + x, q); for (const [v, q] of M) if (q > 1e-5) lv.push([v, q]); } // (1.70.1 (n): the NHL's level ends from the state walk's own joint)
-      else if (disc) { const A = da(), H = dh(); for (const [x, px] of A) { const y = a + x - h, py = H.get(y) || 0; if (y >= 0 && px * py > 1e-5) lv.push([a + x, px * py]); } } // (1.70.0 (n) R2: the level ends by the sides' own rests — weighed by the walk's margin instead, the Unders ran worse in the last quarter on both seasons)
+      else if (disc) { const A = da(), H = dh(); for (const [x, px] of A) { const y = a + x - h, py = H.get(y) || 0; if (y >= 0 && px * py > 1e-5) lv.push([a + x, px * py]); } } // (1.70.1 (n) R2: the level ends by the sides' own rests — weighed by the walk's margin instead, the Unders ran worse in the last quarter on both seasons)
       else {
         const sd = sdAt('mar'); if (!sd) return p;
         const mu = a - h + ra - rh, pL = phi((0.5 - mu) / sd) - phi((-0.5 - mu) / sd), sLv = regMin && !inOT ? fNow * regMin * 60 : null, pM = HOOPS.has(sport) && sLv != null && sLv < LVL_END_TO ? lvlEnd(sport, a - h, sLv, pL) : null;
@@ -22373,7 +22395,7 @@ Answer with the JSON object described by the response format.`;
     const lvlS = HOOPS.has(sport) && regMin && !inOT ? fNow * regMin * 60 : null; // (1.70.1: regulation's seconds left, for lvlEnd)
     const lvlNoBand = (what, r0 = 1) => {
       if (!lvlCand()) return false;
-      const r = Math.max(1e-3, Math.min(1, +r0 || 0)), RA = r < 1 && B.rAt ? B.rAt(r) : null, ra1 = RA && ra > 0 ? (wra * RA[0]) / ra : wra * r, rh1 = RA && rh > 0 ? (wrh * RA[1]) / rh : wrh * r; // (1.70.0 (n): the NHL's walk — its lift isn't the clock's share: liveBase's own rest at r, rAt)
+      const r = Math.max(1e-3, Math.min(1, +r0 || 0)), RA = r < 1 && B.rAt ? B.rAt(r) : null, ra1 = RA && ra > 0 ? (wra * RA[0]) / ra : wra * r, rh1 = RA && rh > 0 ? (wrh * RA[1]) / rh : wrh * r; // (1.70.1 (n): the NHL's walk — its lift isn't the clock's share: liveBase's own rest at r, rAt)
       const otF = (OT_MIN[sport] || PERIOD_MIN[sport] || 0) / Math.max(1, regMin || 1), tieOk = sport === 'nfl' && !/post/i.test(String(game.seasonType || ''));
       const key = `${sport}|${tieOk ? 1 : 0}|${pev ? 1 : 0}|${(+wra).toFixed(6)}|${(+wrh).toFixed(6)}|${szA}|${szH}|${otF.toFixed(6)}|${what.margin || ''}|${what.team || ''}|${disc ? '' : `${wsd('mar')}|${wsd('tot')}|${wsd('team')}`}|${r}${RA ? `|${Math.round(B.nhw.sx)}|${a}|${RA.map(v => v.toFixed(6)).join(',')}` : ''}${lvlS != null ? `|s${lvlS.toFixed(3)}` : ''}`;
       if (lvlMemo.has(key)) return lvlMemo.get(key);
@@ -22442,7 +22464,12 @@ Answer with the JSON object described by the response format.`;
     //  floor kept is then still LVL_AHEAD − LVL_AGAIN ahead; a threshold the clock has reached is asked afresh too.)
     const lvlTick = what => {
       if (!lvlCand() || !(secs > 0)) return null;
-      const nf = Math.max(1e-6, fNow), tk = `${game.id}|${rec?.at}|${sport}|${a}-${h}|${game.period}|${game.seasonType || ''}|${pev ? 1 : 0}|${what.margin || ''}|${what.team || ''}|${(ra / nf).toFixed(5)}|${(rh / nf).toFixed(5)}|${wShare.toFixed(5)}|${szA}|${szH}|${disc ? '' : ['mar', 'tot', 'team'].map(w => learnedSd(sport, w, 0.5)).join(',')}`; // (round 7: the window's share too — a rest-of-the-game line drawn while the game shows a moment before the reading's has its own cut, never the whole game's)
+      // (1.70.1 (n), N4: the NHL's state walk — its rest is no rate × the time left, so ra / nf moved at every redraw and every level line
+      //  was bisected afresh, ~10 walks a line; the walk's own inputs — each side's rate a second, the power play's end on the clock, a net
+      //  Real or the chat says is empty, the play-offs, a quiet price — are the same state at every second, and lvlNoBand's test at r is the
+      //  walk at r × the time left: the answer kept in game seconds holds as it does for the other sports)
+      const NW = B.nhw && B.nhw.st === 1 && B.nhw.w ? B.nhw : null, nwKey = NW ? `w${(+NW.eA).toExponential(6)}|${(+NW.eH).toExponential(6)}|${NW.en || ''}|${NW.pp ? `${Math.round(NW.sx - NW.pp.rem)}:${NW.pp.r}` : ''}|${NW.q ? 1 : 0}|${NW.post ? 1 : 0}|${(ra - Math.max(0, NW.w.E[0])).toFixed(5)}|${(rh - Math.max(0, NW.w.E[1])).toFixed(5)}` : null;
+      const nf = Math.max(1e-6, fNow), tk = `${game.id}|${rec?.at}|${sport}|${a}-${h}|${game.period}|${game.seasonType || ''}|${pev ? 1 : 0}|${what.margin || ''}|${what.team || ''}|${nwKey || `${(ra / nf).toFixed(5)}|${(rh / nf).toFixed(5)}`}|${wShare.toFixed(5)}|${szA}|${szH}|${disc ? '' : ['mar', 'tot', 'team'].map(w => learnedSd(sport, w, 0.5)).join(',')}`; // (round 7: the window's share too — a rest-of-the-game line drawn while the game shows a moment before the reading's has its own cut, never the whole game's)
       const was = lvlTickMemo.get(tk);
       if (was && secs <= was.s0 && secs >= was.s0 - LVL_AGAIN) {
         if (was.c == null) return was.f > 0 ? { lvf: q4(was.f / secs) } : null;
@@ -22620,7 +22647,7 @@ Answer with the JSON object described by the response format.`;
       return res(p, over ? `${tag}${cur2} so far${lvl9}, needs ${need} more with ${wLeft} (expected ~${rest.toFixed(1)} more)` : `${tag}${cur2} so far${lvl9}, room for ${need - 1} more with ${wLeft} (expected ~${rest.toFixed(1)} more)`,
         { kind: 'count', have: cur2, more: Math.max(0, rest), ...(!playOn && kpOf(team || '') > 0 ? { kp: r4(Math.min(Math.max(0, rest), kpOf(team || ''))) } : {}), secs: win ? wSecs : secs, tot: regMin ? Math.round((win ? Math.max(0, s1 - s0) : 1) * regMin * 60) : null, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${cur2} so far${lvl9}`, needTxt: over ? `needs ${need} more` : `room for ${need - 1} more`, spread: !playOn && lvlNoBand({ team: team || null }) ? null : spreadS, ...(!playOn && spreadS && lvlCand() && !lvlNoBand({ team: team || null }) ? { lvlCut: () => lvlTick({ team: team || null }) } : null), line: L, dir: over ? 'over' : 'under', tick: tickTxt(L, rungLine(shown) != null ? String(rungLine(shown) + 0.5) : null) }); // (1.29: a baseball game played on — its band from the very distribution its price reads, xiPlayOn's)
     }
-    const marginDist = s2 => { if (B.md && (!win || (toEnd && !before))) { const D = mD(); return s2 === 'a' ? D : new Map([...D].map(([z, q]) => [-z, q])); } return convDist(s2 === 'a' ? wda() : wdh(), s2 === 'a' ? wdh() : wda(), -1); }; // (1.70.0 (n): the whole game's — or a part's that runs to the end and has begun — margin from the walk, mD)
+    const marginDist = s2 => { if (B.md && (!win || (toEnd && !before))) { const D = mD(); return s2 === 'a' ? D : new Map([...D].map(([z, q]) => [-z, q])); } return convDist(s2 === 'a' ? wda() : wdh(), s2 === 'a' ? wdh() : wda(), -1); }; // (1.70.1 (n): the whole game's — or a part's that runs to the end and has begun — margin from the walk, mD)
     if (/^(the )?(draw|tie)\b(?!\s*no bet)/i.test(shown) && !side(shown)) { // the draw itself ("Draw", "Draw 2nd half")
       if (ended) return { p: wa === wh ? 1 : 0, txt: `${tag}finished ${wa}-${wh}`, done: wa === wh ? 'won' : 'lost' };
       if (!disc) return null;
@@ -25659,7 +25686,7 @@ Answer with the JSON object described by the response format.`;
       let B = null; try { B = rec ? liveBase(rec, g) : null; } catch { B = null; }
       const typ = (TYPICAL_TOTAL.nhl || 6) / 2 / 3600, eA = B?.nhw && Number.isFinite(B.nhw.eA) ? B.nhw.eA : typ, eH = B?.nhw && Number.isFinite(B.nhw.eH) ? B.nhw.eH : typ;
       const pr = st?.pp ? ppRates(rec, st.pp.side, st.pp.n) : null, ppw = pr ? { rem: st.pp.rem, r: pr } : null;
-      const post = /post/i.test(String(g.seasonType || '')); let W = null; try { W = nhlWalk(a, h, sx, eA, eH, ppw, st?.en || null, post); } catch { W = null; } // (1.70.0 (n): the play-offs keep 1.29's figures)
+      const post = /post/i.test(String(g.seasonType || '')); let W = null; try { W = nhlWalk(a, h, sx, eA, eH, ppw, st?.en || null, post); } catch { W = null; } // (1.70.1 (n): the play-offs keep 1.29's figures)
       if (W) {
         const p = W.pEN[ld === 'a' ? 0 : 1], pct = `~<b class="nhp">${Math.round(p * 100)}%</b>`;
         const data = `data-k="en" data-a="${a}" data-hh="${h}" data-ea="${eA.toFixed(9)}" data-eh="${eH.toFixed(9)}"${st?.en ? ` data-en="${st.en}"` : ''}${post ? ' data-po="1"' : ''}${ppw ? ` data-pp="${Math.round(ppw.rem)},${ppw.r[0].toFixed(9)},${ppw.r[1].toFixed(9)}"` : ''}`;
@@ -27656,6 +27683,14 @@ Answer with the JSON object described by the response format.`;
     }
     // the score by part: what each part played came to, the part being played now › projected (its own clock), the parts to come as read
     const parts = new Map();
+    // (1.70.1 (n), N2 of its re-review: the NHL's parts by its own walk in every period — what is still to come of a part is the walk's goals
+    //  in it from now, wE, and the part that ends regulation the Final's rest less what the parts before it take, so the parts played, the
+    //  part being played and the parts to come add up to the Final in the 1st and 2nd as in the 3rd; the reading's own number in the title)
+    const nwOn = !final && sport === 'nhl' && !!(B && typeof B.wE === 'function'), nwPart = (s0, s1) => {
+      const lo = Math.max(eNow, s0); if (!(s1 > lo + 1e-9)) return [0, 0];
+      if (s1 >= 1 - 1e-6) { const pre = lo > eNow + 1e-9 ? B.wE(eNow, lo) : [0, 0]; return [B.ra, B.rh].map((v, i) => Math.max(0, (+v || 0) - (+pre[i] || 0))); }
+      return B.wE(lo, s1).map(v => Math.max(0, +v || 0));
+    };
     const part = x => {
       if (parts.has(x)) return parts.get(x);
       let out = null;
@@ -27663,7 +27698,7 @@ Answer with the JSON object described by the response format.`;
       if (w) {
         const [s0, s1] = w;
         if (eNow >= s1 - 1e-6) { const A = fresh && scoreAt(s1, sport, rec), Z = fresh && scoreAt(s0, sport, rec); if (A && Z) out = { state: 'done', got: [A[0] - Z[0], A[1] - Z[1]] }; } // (an old box's period rows are no "what it came to")
-        else if (eNow < s0 - 1e-6 || (brk && eNow < s0 + 1e-6)) out = { state: 'next' };
+        else if (eNow < s0 - 1e-6 || (brk && eNow < s0 + 1e-6)) { out = { state: 'next' }; if (nwOn) { try { const v = nwPart(s0, s1); out.proj = [x.away, x.home].map((r, i) => (num(r) == null ? null : v[i])); } catch { /* the reading's own number, as before */ } } }
         else if (!fresh) out = { state: 'live', more: [null, null] }; // (being played, its numbers as read until the next box)
         else {
           const Z = scoreAt(s0, sport, rec);
@@ -27675,10 +27710,8 @@ Answer with the JSON object described by the response format.`;
             //  exactly; elsewhere the reading's own split of the part as before, plus — the NHL's last minutes — what the pulled goalie's
             //  empty net adds to the Final (liveBase's enD), by the same share)
             const wSh = Math.max(0, C(s1) - C(Math.max(eNow, s0))) / Math.max(1e-6, 1 - C(eNow)), rr = [B.ra, B.rh];
-            // (1.70.1 (n): the NHL's by its own walk — liveBase's wE: the part that ends regulation takes the Final's rest whole, an earlier
-            //  part the reading's own split of it by the season's shape — NHL_SH_ALL's share of the part still to come —, as the Final does)
-            const nw = sport === 'nhl' && !!B.wE, A0 = nw ? nhlSh(Math.max(eAt, s0) * 3600) - nhlSh(s1 * 3600) : 0, shN = nw ? (A0 > 1e-9 ? Math.min(1, Math.max(0, nhlSh(eNow * 3600) - nhlSh(s1 * 3600)) / A0) : 0) : sh;
-            const more = [x.away, x.home].map((v, i) => (num(v) == null ? null : sport === 'soccer' || (nw && s1 >= 1 - 1e-6) ? rr[i] * (nw ? 1 : wSh) : Math.max(0, Math.max(0, +v - had[i]) * shN + (B.enD ? B.enD[i] * wSh : 0) + (B.ppD ? B.ppD[i] * (ppIn(B, eNow, s0, s1) ?? 0) : 0)))); // (1.65.0 (e): a power play's minutes in the part they fall in)
+            let nv = null; if (nwOn) { try { nv = nwPart(s0, s1); } catch { nv = null; } } // (1.70.1 (n), N2: the walk's own goals in the part from now — the power play and the pull in them already)
+            const more = [x.away, x.home].map((v, i) => (num(v) == null ? null : nv ? nv[i] : sport === 'soccer' ? rr[i] * wSh : Math.max(0, Math.max(0, +v - had[i]) * sh + (B.enD ? B.enD[i] * wSh : 0) + (B.ppD ? B.ppD[i] * (ppIn(B, eNow, s0, s1) ?? 0) : 0)))); // (1.65.0 (e): a power play's minutes in the part they fall in)
             const fg = B.cs && B.cs.fg && s1 >= 1 - 1e-6 && !B.inOT ? (B.hs ? [+B.cs.fg.pa || 0, +B.cs.fg.ph || 0] : [+B.cs.fg.ea || 0, +B.cs.fg.eh || 0]) : null; // (review of 1.70.0 (a): the foul game's points fall in the part that ends regulation — as the empty net's, so the parts add up to the Final) (B: the part's own rest by the shape — C —, and B's move beyond it)
             if (fg) for (let i = 0; i < 2; i++) if (more[i] != null) more[i] = Math.max(0, more[i] + fg[i]);
             out = { state: 'live', have: [B.a - Z[0], B.h - Z[1]], more, secs: B.regMin ? Math.round(Math.max(0, s1 - eNow) * B.regMin * 60) : null, ...(fg && B.fgk ? { kp: [B.fgk.a, B.fgk.h] } : {}) };
@@ -27946,6 +27979,7 @@ Answer with the JSON object described by the response format.`;
         const v = lv.part(x), read = r1(x[k]);
         if (v?.state === 'done') return `<td${read ? ` title="the reading: ${esc(read)}"` : ''}><b>${esc(r1(v.got[i]))}</b></td>`;
         if (v?.state === 'live' && v.more[i] != null) return nowTd(v.have[i], v.more[i], v.secs, `the reading: ${read}`, x[k], gk(`part|${x.period}|${k}`), false, v.kp ? v.kp[i] : 0);
+        if (v?.state === 'next' && v.proj && Number.isFinite(v.proj[i])) return `<td title="${esc(`the reading: ${read} — from here, its share of the Final's rest`)}">${esc(r1(v.proj[i]))}</td>`; // (1.70.1 (n), N2: the NHL's part to come by its own walk)
         return `<td>${esc(read)}</td>`;
       };
       const fin = (k, i) => {
@@ -31511,7 +31545,7 @@ Answer with the JSON object described by the response format.`;
     const at = L => ({ ...base, pick: rung != null ? `Over ${L}` : pk.replace(re, (m0, w) => `${w}${L}`) });
     const lostAt = new Set(); // (1.63.1: and lost — `pd`)
     const wonAt = new Set(); // (1.58.2: lines the score has already won — no market lists them: never the line to wait for)
-    const sureAt = new Set(); // (1.70.0 (n) R2: lines the score hasn't won but can't lose — the NHL's next Over at a level score, a level end bringing overtime's goal or the shoot-out's, from the 1st period on — never the line to wait for either)
+    const sureAt = new Set(); // (1.70.1 (n) R2: lines the score hasn't won but can't lose — the NHL's next Over at a level score, a level end bringing overtime's goal or the shoot-out's, from the 1st period on — never the line to wait for either)
     const price = L => {
       try {
         if (live) { const st = trackPick(at(L), false, rec, cur.game, cur.liveBox); if (st && st.done === 'won') wonAt.add(L); if (st && st.done === 'lost') lostAt.add(L); if (st && !st.done && Number.isFinite(st.p) && st.p >= 1 - 1e-6) sureAt.add(L); return !st ? null : st.done ? (st.done === 'won' ? 0.999 : 0.001) : Number.isFinite(st.p) ? st.p : null; }
@@ -33049,7 +33083,7 @@ Answer with the JSON object described by the response format.`;
     if (m && m.k != null && Math.abs(want - m.k) < LH_COIN && open(m.k)) return m.k;
     ladHoldMem.set(id, { k: want, c: null, out: null }); return want;
   }
-  /* 1.70.0 (n) R4 — "Games like this" on the Total tile (the user, after CAR @ UTA ended 0–1: "can u go over the nhl game that went 0-1 …
+  /* 1.70.1 (n) R4 — "Games like this" on the Total tile (the user, after CAR @ UTA ended 0–1: "can u go over the nhl game that went 0-1 …
    * that is room for a feature and for other sports of stuff like that happening and would help a user"). A game far off its pace gets one
    * line under the head saying what games like it did next, so "↘ running cold" is not read as a cold game staying cold:
    *  - the NBA, men's college and the NFL at the half — the 1st half's points (Real's period rows, through rowsBehind / partsScore) against
@@ -33195,7 +33229,7 @@ Answer with the JSON object described by the response format.`;
     if (HOOPS.has(sp)) drop = `${hbTotHtml(rl, g, sp)}${drop}`; // (1.68.0 (b): overtime from the margin into the 4th — hbOtHtml)
     if (FOULG[sp]) drop = `${foulGHtml(rl, g, sp)}${drop}`; // (1.70.0 (a): the foul game — the extra points the lines above are priced with)
     const gt = gtTotHtml(g, sp) + bqHtml(g, sp) + shlHtml(rl, g, sp, namesOf(rl)); // (1.66.0 a: when garbage time began, and its points) (1.67.0 (c): the quarters against the reading, shooting against its usual)
-    const glk = glkHtml(rl, g, sp, !!base.gl); // (1.70.0 (n) R4: what games this far off their pace did next — one line under the head)
+    const glk = glkHtml(rl, g, sp, !!base.gl); // (1.70.1 (n) R4: what games this far off their pace did next — one line under the head)
     return { html: `<div class="ldr">${head}${glk}${mdl}${gt}${body}${none}${drop}${mine}</div>`, safe: rows.find(x => x.safe)?.pc ?? null };
   }
   /** The Spread tile in play → { html } or null: one side's lines — the side of the tile's spread pick (hint 'a' / 'h'), else the side on
@@ -34202,7 +34236,7 @@ Answer with the JSON object described by the response format.`;
     const base = { ra: r6(B.ra), rh: r6(B.rh), szA: B.szA == null ? null : r6(B.szA), szH: B.szH == null ? null : r6(B.szH), fNow: r6(B.fNow), f0: r6(B.f0), a: B.a, h: B.h, a0: B.a0, h0: B.h0, otNow: !!B.otNow, otNext: !!B.otNext, regMin, P0, mode,
       tieOk: sport === 'nfl' && !/post/i.test(String(gameNow?.seasonType || '')), otF: r6(P0 === 9 ? 1 / 9 : (OT_MIN[sport] || PERIOD_MIN[sport] || 0) / Math.max(1, regMin || 1)), xir: P0 === 9 ? r6(xiRuns(sport, gameNow)) : null, xi,
       pp: { a: sgpNum(pp.away), h: sgpNum(pp.home) }, ...(B.vx ? { vx: { tot: r6(B.vx.tot), mar: r6(B.vx.mar) } } : {}),
-      ...(sport === 'nhl' && B.md ? { md: [...B.md].filter(e => e[1] > 1e-7).sort((x, y) => x[0] - y[0]).map(([z, q]) => [z, r6(q)]) } : {}), ...(sport === 'nhl' && B.enE ? { enE: B.enE.map(r6) } : {}), ...(B.ox && sport === 'nhl' ? { ox: 1 } : {}), ...(sport === 'nhl' && Array.isArray(B.J) && B.J.length ? { J: B.J.filter(e => e[2] > 1e-6).map(([x, y, q]) => [x, y, r6(q)]), ...(/post/i.test(String(gameNow?.seasonType || '')) ? { post: 1 } : {}) } : {}) }; // (J, post — 1.70.1 (n): the state walk's joint — each side's goals still to come in regulation, as the tracker prices every whole-game line —, and the play-offs' sudden-death overtime, for a goalie's goals against) (ox — 1.70.0 (n) R2: the tracker's overtime at every point of an NHL game, as sgpScoreVar reads it) (md, enE — 1.70.0 (n): regulation's margin from the pull walk, as the tracker prices the margin; the goals into an empty net in the rest) // (vx — review of 1.70.0 (a): the foul game's extra variance of what is still to come, as the tracker's wsd has it)
+      ...(sport === 'nhl' && B.md ? { md: [...B.md].filter(e => e[1] > 1e-7).sort((x, y) => x[0] - y[0]).map(([z, q]) => [z, r6(q)]) } : {}), ...(sport === 'nhl' && B.enE ? { enE: B.enE.map(r6) } : {}), ...(B.ox && sport === 'nhl' ? { ox: 1 } : {}), ...(sport === 'nhl' && Array.isArray(B.J) && B.J.length ? { J: B.J.filter(e => e[2] > 1e-6).map(([x, y, q]) => [x, y, r6(q)]), ...(/post/i.test(String(gameNow?.seasonType || '')) ? { post: 1 } : {}) } : {}) }; // (J, post — 1.70.1 (n): the state walk's joint — each side's goals still to come in regulation, as the tracker prices every whole-game line —, and the play-offs' sudden-death overtime, for a goalie's goals against) (ox — 1.70.1 (n)'s first build R2: the tracker's overtime at every point of an NHL game, as sgpScoreVar reads it) (md, enE — 1.70.1 (n)'s first build: regulation's margin from the pull walk, as the tracker prices the margin; the goals into an empty net in the rest) // (vx — review of 1.70.0 (a): the foul game's extra variance of what is still to come, as the tracker's wsd has it)
     let parts = null;
     if (mode === 'reg') {
       const Pp = hoops ? 4 : P0, e = 1 - B.fNow, curve = hoopsCv(B, sport), jc = Math.min(Pp - 1, Math.floor(e * Pp + 1e-9)), inProg = e > jc / Pp + 1e-9;
@@ -34421,7 +34455,7 @@ Answer with the JSON object described by the response format.`;
   function sgpScoreVar(sim, who, win) {
     const L = sim.L, B = sim.prep.base, parts = sim.prep.parts, N = SGP_N, sport = sim.sport;
     let A, H, gA, gH;
-    const lateOt = B.mode === 'reg' && B.P0 !== 9 && sport !== 'soccer' && +B.fNow > 0 && (+B.fNow <= OT_LATE || (sport === 'nhl' && !!B.ox)); // (1.70.0 (n) R2: the NHL's at every point, as its tracker's otMix) (1.63.1: the tracker prices the overtime a level end brings in the last OT_LATE of regulation — otMix)
+    const lateOt = B.mode === 'reg' && B.P0 !== 9 && sport !== 'soccer' && +B.fNow > 0 && (+B.fNow <= OT_LATE || (sport === 'nhl' && !!B.ox)); // (1.70.1 (n) R2: the NHL's at every point, as its tracker's otMix) (1.63.1: the tracker prices the overtime a level end brings in the last OT_LATE of regulation — otMix)
     if (win === 'game') { A = L.fin[0]; H = L.fin[1]; const gFin = B.mode === 'xi' || (B.mode === 'ot' && sport === 'nhl') || lateOt; gA = gFin ? A : L.reg[0]; gH = gFin ? H : L.reg[1]; }
     else if (win === 'reg') { A = gA = L.reg[0]; H = gH = L.reg[1]; }
     else {
@@ -34448,7 +34482,7 @@ Answer with the JSON object described by the response format.`;
       else if (who === 'btts') { v[i] = Math.min(A[i], H[i]); g[i] = Math.min(gA[i], gH[i]); tb[i] = A[i] <= H[i] ? nA[i] : nH[i]; }
       else return null;
     }
-    // (1.70.0 (n): the NHL's whole-game margin, as the tracker prices it — the pull walk's own (base.md) —: each draw's regulation margin
+    // (1.70.1 (n): the NHL's whole-game margin, as the tracker prices it — the pull walk's own (base.md) —: each draw's regulation margin
     //  moved to the walk's by its rank (the draws' order, so every combo's ties between legs stay the simulation's own); a level end the
     //  walk makes that the draw didn't goes on to overtime by a coin of its own)
     if (who === 'mar' && sport === 'nhl' && B.mode === 'reg' && Array.isArray(B.md) && B.md.length && !Array.isArray(B.J) && (win === 'game' || win === 'reg')) { // (1.70.1 (n): drawn from the walk's joint — J — the draws' own margin is the walk's already)
@@ -34457,7 +34491,7 @@ Answer with the JSON object described by the response format.`;
     }
     return { v, g, tb, int: !L.cont, kd: false };
   }
-  /** (1.70.0 (n)) Each draw's regulation margin (a − h) moved to the pull walk's (sim.prep.base.md) by its rank among the draws, and a
+  /** (1.70.1 (n)) Each draw's regulation margin (a − h) moved to the pull walk's (sim.prep.base.md) by its rank among the draws, and a
    *  coin for an overtime the walk's level end brings (+1 / −1) → { z, c }, kept on the simulation; null with no walk. */
   function sgpMdReg(sim) {
     if (sim.mdReg !== undefined) return sim.mdReg;
@@ -34609,7 +34643,7 @@ Answer with the JSON object described by the response format.`;
         }
         return { v, tb, int: true, kd: false, at0: src.at0 };
       }
-      const q = sport === 'nhl' && Array.isArray(B.enE) && Ro > 0 ? Math.max(0, Math.min(1, (+B.enE[o] || 0) / Ro)) : 0, rN = q > 0 ? sgpRng(sim, `en:${'ah'[o]}`) : null; // (1.70.0 (n): of the other side's goals the walk put into an empty net — enE —, none his: each goal to come one of them at that share)
+      const q = sport === 'nhl' && Array.isArray(B.enE) && Ro > 0 ? Math.max(0, Math.min(1, (+B.enE[o] || 0) / Ro)) : 0, rN = q > 0 ? sgpRng(sim, `en:${'ah'[o]}`) : null; // (1.70.1 (n): of the other side's goals the walk put into an empty net — enE —, none his: each goal to come one of them at that share)
       for (let i = 0; i < N; i++) { let x = plp.gone ? 0 : L.reg[o][i] - [B.a, B.h][o]; if (rN && x > 0) { let e = 0; for (let k = 0; k < x; k++) if (rN() < q) e++; x -= e; } v[i] = src.at0 + x; tb[i] = L.near[o][i]; }
       return { v, tb, int: true, kd: false, at0: src.at0 };
     }
