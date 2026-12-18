@@ -29,10 +29,12 @@
 //    problem log but the one line; clockWho names the two clocks;
 //  - the ceiling (after L2's "the clock waits for Real", at the coordinator's word): the two new clocks are never in the fusion; their
 //    newest sighting of the period may only take the panel's clock down or hold it — its own number, less at most PULL_RUN (2 s) while
-//    the panel's clock runs after a play that left it running —, never up, never more than PULL_MAX (20 s), never soccer's; in the
-//    made-up simulation (tests/_clocksim.js) the clock shown goes back up no more than with L2's rules alone, and is nearer the truth; the play-by-play fed to it only in the 4th (nbapLate), so a 2nd quarter is exactly as without.
+//    the panel's clock runs after a play that left it running —, never up, by PULL_MAX (20 s) at most — a cap, never a let-go (after
+//    L2's review fix a pull let go put the clock shown back up 17 s) —, never soccer's; in the made-up simulation (tests/_clocksim.js,
+//    whole games and L2's late spell, reads36 too) the clock shown goes back up no more than with L2's rules alone, and is nearer the
+//    truth; the play-by-play fed to it only in the 4th (nbapLate), so a 2nd quarter is exactly as without.
 const { load, check, done } = require('./_script');
-const { scoreShown } = require('./_clocksim');
+const { scoreShown, lateSuite, LATE_NAMES } = require('./_clocksim');
 const fs = require('fs'), path = require('path');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js');
 const SRC = fs.readFileSync(FILE, 'utf8');
@@ -353,7 +355,11 @@ const src = (S, name) => S.extState && S.cur && S.extState.get(S.cur.key)?.srcs?
     check('…the panel\'s clock held (a whistle no one has told yet, L2\'s wait): the ceiling held at its own number too — a ceiling run on through a whistle would take the clock under the true one', ph && Math.abs(ph.left - 100) < 1e-6 && ph.running === false, ph);
     const pu = pull({ left: 97 }, [{ left: 100, at: at1 }]), pf = pull({ left: 130 }, [{ left: 100, at: at1 }]), po = pull({ left: 105 }, [{ left: 100, at: at1, period: 3 }]);
     check('…never up: a ceiling over the panel\'s clock does nothing (1:37 stays 1:37)', pu && pu.left === 97 && !pu.pulled, pu);
-    check('…never more than PULL_MAX (20 s) down: a feed that far below is a feed in error', pf && pf.left === 130 && !pf.pulled, pf && pf.left);
+    check('…never more than PULL_MAX (20 s) down: a play 30 s below Real\'s clock takes it down 20 s and no further', pf && Math.abs(pf.left - 110) < 1e-6 && pf.pulled === true, pf && pf.left);
+    // (after L2's review fix, the coordinator's check that the ceiling adds no climbs: with Real read every 36 s in a busy spell, a pull
+    //  to a play 17 s under Real's clock was let go when a newer play came more than 20 s under it — the clock shown went back up 17 s)
+    const pr = pull({ left: 49.9, running: false }, [{ left: 33, at: base - 9000, stop: true }, { left: 28, at: base - 3000 }]);
+    check('…and a newer play further below never lets the pull go: Real at 0:49.9 (held), plays at 0:33 then 0:28 — taken down to 0:29.9, not back up to 0:49.9', pr && Math.abs(pr.left - 29.9) < 1e-6 && pr.pulled === true && pr.from === 'nbap', pr && pr.left);
     check('…only this period\'s sightings', po && po.left === 105 && !po.pulled, po && po.left);
     const pn = pull({ left: 105 }, [{ left: 100, at: base + 2000 }]);
     check('…never a sighting dated after now', pn && pn.left === 105, pn && pn.left);
@@ -386,6 +392,13 @@ const src = (S, name) => S.extState && S.cur && S.extState.get(S.cur.key)?.srcs?
     }
     const q0 = sum('nba', 'sparse', {}), q1 = sum('nba', 'sparse', { nbap: 1 });
     check('…a 2nd quarter (Real\'s store sparse): the play-by-play isn\'t read there, so the clock shown is exactly as without it', q0 && q1 && q1.from === 0 && q1.shown === q0.shown && q1.rises === q0.rises && q1.frozen === q0.frozen, q0 && q1 && { without: [q0.shown, q0.rises], with: [q1.shown, q1.rises], frames: q1.from });
+    // L2's late spell harness (lateSuite), its busy spells (Real read every 9 s, every 36 s while an update is made — 'reads36'): normal
+    // play in the NBA's 4th, and the last 2:30 — the clock shown goes back up no more with the play-by-play than without
+    const LN = [...LATE_NAMES, 'extObs', 'nbapLate'].filter(has);
+    for (const [kind, mode, n] of [['norm', 'reads36@4', 4], ['late', 'reads36', 4], ['norm', 'sparse@4', 3]]) {
+      const a = T(() => lateSuite(load(LN, { settings: { minConf: 60 } }, { file: FILE }), 'nba', kind, mode, n), null), b = T(() => lateSuite(load(LN, { settings: { minConf: 60 } }, { file: FILE }), 'nba', kind, mode.replace(/(@\d)?$/, '+nbap$1'), n), null);
+      check(`L2's late-spell harness, the NBA ${kind === 'late' ? 'last 2:30' : '4th quarter'}, Real ${mode.replace('@4', '')} (${n} games): with the play-by-play the clock shown goes back up no more often and by no more`, a && b && typeof a === 'object' && typeof b === 'object' && b.riseN <= a.riseN && b.rise <= a.rise + 0.5, a && b && { alone: [a.riseN, a.rise, a.err], with: [b.riseN, b.rise, b.err] });
+    }
     const d0 = sum('nba', 'dense', { period: 4 }), d1 = sum('nba', 'dense', { nbap: 1, period: 4 });
     check('…Real\'s store sending its clock every second: the clock shown never goes up with or without, and its error is the same (±0.02 s)', d0 && d1 && d0.rises === 0 && d1.rises === 0 && Math.abs(d1.shown - d0.shown) <= 0.02, d0 && d1 && [d0.shown, d1.shown, d0.rises, d1.rises]);
   }

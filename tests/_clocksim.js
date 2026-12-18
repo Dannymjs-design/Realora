@@ -211,7 +211,7 @@ function lateGame(kind, sport, seed) {
   return { seg, C, end: t + 5, plays, K };
 }
 function latePushes(G, mode0, seed) {
-  const espn = /\+espn/.test(mode0), mode = mode0.replace(/\+(espn|nbap|ncaa)/g, ''), r = rng(seed * 7 + 3), out = [];
+  const espn = /\+espn/.test(mode0), mode = mode0.replace(/\+(espn|nbap|ncaa)|@\d/g, ''), r = rng(seed * 7 + 3), out = [];
   const scoreAt = x => { let last = null; for (const p of G.plays) if (p.t <= x) last = p; return last; };
   if (espn) { const re = rng(seed * 11 + 1); let v = null, sc = null, nextUp = U(re, [0, 10]), last = null; for (let t = 0; t < G.end; t += 3.6) { while (nextUp <= t) { v = G.C(nextUp - 9); sc = scoreAt(nextUp - 9); nextUp += U(re, [8, 12]); } if (v != null && v !== last) { out.push({ t: t + 0.3, v: Math.round(v), a: sc ? sc.a : 0, h: sc ? sc.h : 0, src: 'espn' }); last = v; } } }
   if (mode === 'reads') { for (let t = 3 + U(r, [0, 5]); t < G.end; t += 9 + U(r, [0, 0.6])) { const p = scoreAt(t - 3); out.push({ t, v: G.C(t - 3), a: p ? p.a : 0, h: p ? p.h : 0, note: p ? p.note : '', src: 'read' }); } }
@@ -234,7 +234,8 @@ function latePushes(G, mode0, seed) {
 const LATE_NAMES = ['extSee', 'clockNow', 'clockEst', 'noteObs', 'glideTo', 'storeGame', 'stopSee', 'cur', 'clockObs', 'settings', 'view']; // (1.69.0 (L3): load 'nbapLate' too, where the script has it, for the play-by-play's gate)
 function lateRun(S, sport, kind, mode, seed, r = 0.05) {
   const G = lateGame(kind, sport, seed), ev = latePushes(G, mode, seed), base = 1.75e12 + seed * 1e7;
-  const per = kind === 'norm' || kind === 'run' ? (sport === 'ncaam' ? 1 : 2) : sport === 'ncaam' ? 2 : sport === 'nhl' ? 3 : 4;
+  const pm = /@(\d)/.exec(mode); // (1.69.0 (L3): '@4' in the mode — the stretch played in that period: the NBA's 4th, where its play-by-play is read)
+  const per = pm ? +pm[1] : kind === 'norm' || kind === 'run' ? (sport === 'ncaam' ? 1 : 2) : sport === 'ncaam' ? 2 : sport === 'nhl' ? 3 : 4;
   const gm = (v, a, h, note) => { const o = { period: per, periodName: String(per), timeRemainingMinutes: Math.floor(v / 60), timeRemainingSeconds: Math.floor(v % 60), status: 'inprogress', awayTeamScore: a, homeTeamScore: h, liveNote: note }; if (v < 60) o.clockDecimal = (Math.floor(v * 10) / 10).toFixed(1); return o; };
   const id = 800 + seed; Object.assign(S.cur, { key: `${sport}:${id}`, sport, watch: { id, sport }, gameId: id, data: { names: { a: ['AWY', 'Away'], h: ['HOM', 'Home'] } } });
   S.cur.game = { id, sport, ...gm(G.K.L0, 0, 0, ''), awayTeam: { key: 'AWY', name: 'Away' }, homeTeam: { key: 'HOM', name: 'Home' } }; delete S.cur.game.liveNote; S.cur.gameAt = base;

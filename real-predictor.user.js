@@ -25913,7 +25913,10 @@ Answer with the JSON object described by the response format.`;
    *  theirs runs): their newest sighting of this period is a ceiling — its own number; while the panel's clock itself runs, less at most
    *  PULL_RUN s for a play that left the clock running (none after a play that stopped it, none while the panel's clock is held: a
    *  ceiling run on through a whistle would take the clock under the true one) — and the panel's clock (Real's own, L2's rules, or 1.29's
-   *  fusion of the others) is taken down to it when it is above it, by PULL_MAX s at most (more is a feed in error). A newer sighting, or
+   *  fusion of the others) is taken down to it when it is above it, by PULL_MAX s at most — a sighting further below takes it down that
+   *  far and no further, and never lets a pull go (after L2's review fix, Real read every 36 s while an update is made: a pull let go
+   *  when a newer play came more than 20 s under Real's clock put the clock shown back up 17 s; capped, the clock shown rises only as
+   *  Real's own clock does). A newer sighting, or
    *  the panel's clock coming to a hold, can raise the ceiling by PULL_RUN at most, and the clock shown (glideTo) waits below a rise of
    *  CLK_WAIT_UP or less: it never shows one. A ceiling over the clock does nothing; soccer's clock (it counts up) is never touched. */
   const EXT_PULL = new Set(['ncaa', 'nbap']), PULL_RUN = CLK_WAIT_UP, PULL_MAX = 20; // (PULL_RUN: L2's own CLK_WAIT_UP — a rise the clock shown never shows)
@@ -25924,8 +25927,8 @@ Answer with the JSON object described by the response format.`;
       if (!extObs[n]) continue;
       const arr = extObs[n]; let x = null; for (let i = arr.length - 1; i >= 0 && !x; i--) if (arr[i].key === key && arr[i].period === per) x = arr[i];
       if (!x || x.at > now) continue;
-      const v = x.left - (x.stop || !c.running ? 0 : Math.min(PULL_RUN, Math.max(0, (now - x.at) / 1000)));
-      if (v < c.left - 0.05 && c.left - v <= PULL_MAX && (!lo || v < lo.v)) lo = { n, v };
+      const v = Math.max(c.left - PULL_MAX, x.left - (x.stop || !c.running ? 0 : Math.min(PULL_RUN, Math.max(0, (now - x.at) / 1000)))); // (PULL_MAX: a cap, never a let-go — a pull let go puts the clock back up)
+      if (v < c.left - 0.05 && (!lo || v < lo.v)) lo = { n, v };
     }
     return lo ? { ...c, left: Math.max(0, lo.v), from: lo.n, pulled: true, down: c.left - Math.max(0, lo.v), moved: 0, behind: null } : c; // (behind: the fusion's figure was of another clock)
   }
