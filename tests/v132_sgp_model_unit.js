@@ -176,8 +176,12 @@ function legsOf(X, m, b) {
     //  - shots on goal / on target as a team number: 5 — §4.4 makes them goals + saves with the saves loading .35 on the shooting side's
     //    goals, which is wider than the tracker's one Poisson on the team number;
     //  - baseball runs / RBIs: 4.5 — §4.4 thins them from the side's runs rest, which is negative-binomial in the tracker's own sideDist,
-    //    while propChance prices the prop as a Poisson of its own projection (an overdispersed thinning has more zeros).
-    const tol = (sport, r) => {
+    //    while propChance prices the prop as a Poisson of its own projection (an overdispersed thinning has more zeros);
+    //  - an NHL goalie's goals against where the pull walk walks (the 3rd — 1.70.0 (n)): 10 — the simulation's are the other side's goals
+    //    on him, its rest less the walk's goals into his empty net (enE), and since R2 that rest leaves out the league's share of goals into
+    //    an empty net the walk adds itself (nhlNeShare), while the tracker prices his own projection by the clock alone.
+    const tol = (sport, r, fl) => {
+      if (sport === 'nhl' && fl != null && fl <= 1 / 3 && /^pl:[^:]+:ga$/.test(r.leg.v)) return 10;
       if (r.leg.kind === 'score') return /^sc:[ah]:/.test(r.leg.v) && sport === 'nba' ? 5 : 1.5;
       const proj = +(r.row.projection ?? NaN);
       if (r.ref.startsWith('gP') && /^pl:[^:]+:[^:]*\+/.test(r.leg.v)) return 4;
@@ -188,7 +192,7 @@ function legsOf(X, m, b) {
     };
     for (const sport of Object.keys(FX)) for (const fl of [null, 0.75, 0.4, 0.1]) {
       const m = moment(FX[sport](), fl), b = build(S, m), { rows } = legsOf(S, m, b);
-      const bad = rows.filter(r => { const t = tol(sport, r); return t != null && Math.abs(r.sim - r.sup) > t; });
+      const bad = rows.filter(r => { const t = tol(sport, r, fl); return t != null && Math.abs(r.sim - r.sup) > t; });
       if (DEBUG) for (const r of rows) console.log(`  ${sport} ${fl ?? "pre"} ${r.ref.padEnd(5)} ${r.leg.kind.padEnd(5)} sim ${r.sim.toFixed(1).padStart(5)} tracker ${r.sup.toFixed(1).padStart(5)}  ${r.txt}  [${r.leg.v}] proj ${r.row.projection}`);
       check(`${sport} ${fl == null ? 'pre-game' : `${fl * 100}% left`}: every compiled leg (${rows.length}) within 1.5 of the tracker on the score (basketball team totals 5), 3 on counts`, rows.length >= 4 && !bad.length,
         bad.length ? bad.map(r => `${r.ref} ${r.txt}: sim ${r.sim.toFixed(1)} vs ${r.sup.toFixed(1)}`).slice(0, 5) : rows.length);

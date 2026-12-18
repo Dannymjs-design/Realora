@@ -10,7 +10,7 @@ const { n135 } = require('./_n135'); // (1.35's colours left out — see tests/_
 const { clk169 } = require('./_n169'); // (1.69.0 (h1): 1.28's clocks in Real's form — see tests/_n169.js)
 
 const NAMES = ['trackPick', 'liveBase', 'fracLeftRaw', 'scoreDecided', 'pickState', 'projLive', 'cur', 'bandOf', 'bandTxt', 'xiLeft', 'xiPlayOn', 'xiRuns', 'extBase',
-  'PULL_SECS', 'PULL_SHARE', 'PULL_RAMP', 'EN_RATE', 'X_RATE', 'XI_RUNS_MLB', 'endState', 'liveNumsHtml', 'woHalf', 'sideDist', 'xiGame', 'xiView', 'fmtSigned'];
+  'PULL_SECS', 'PULL_SHARE', 'PULL_RAMP', 'EN_RATE', 'X_RATE', 'XI_RUNS_MLB', 'endState', 'liveNumsHtml', 'woHalf', 'sideDist', 'xiGame', 'xiView', 'fmtSigned', 'NHL_SH_TO'];
 // (1.63.13: soccer's rest learns from what the game shows after the reading — gameOpen, checked in v16313_unit.js; this comparison with an older version is made with it switched off, so it still shows nothing ELSE changed)
 const SRC_NO_OPEN = (() => { const s0 = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), k = 'function gameOpen(expSince, goals, xgSince) {'; if (!s0.includes(k)) throw new Error('gameOpen not found'); return s0.replace(k, `${k} return 1;`); })();
 const S = load(NAMES, {}, { src: SRC_NO_OPEN });
@@ -135,7 +135,13 @@ check('the pulled goalie\'s constants: 150 s down 1, 240 s down 2, 85% of it emp
         // (1.70.0 (n): the measured rates — an empty net the leader's at ~25 a 60, the extra attacker ~10 (1.29's 14 and 6.4) —: where 1.29
         //  lifted in full, 65–300% of 1.29's own lift: in the last minute the trailer's net is empty all through it — 1.29 took 85% of it —
         //  and the extra attacker scores at ~10.5 a 60 against 1.29's 6.4, so the trailer's lift is ~2.6× 1.29's at 0:45)
-        check(`pulled goalie ${tag}: the walk lifts both sides, the leader TOR more (EN_RATE against X_RATE), enD the lift${lifted === true ? ' — within 65–300% of 1.29\'s own lift (1.70.0 (n): the measured rates)' : ''}`, lA > 0 && lH > lA && near(B.enD[0], lA, 1e-12) && near(B.enD[1], lH, 1e-12) && (lifted !== true || r29.every(x => x >= 0.65 && x <= 3)), [B0.ra, B.ra, B0.rh, B.rh, r29]);
+        // (1.70.0 (n) R2: until 3:00 left the reading's rest is the season's shape — whole until 6:00, eased back to the clock's own share by
+        //  3:00 —, one factor on both sides' rests, 1 outside it: the rest without the walk (B.ra − enD) is 1.28's times that factor, the same
+        //  on both sides; and where the walk walks the pull the base leaves out its share of goals into an empty net (nhlNeShare) — the walk adds
+        //  its own —, so a trailer's own lift (it scores into no empty net while it trails) can fall under 1.29's: there 35–300% of it)
+        const F = [(B.ra - B.enD[0]) / B0.ra, (B.rh - B.enD[1]) / B0.rh], shIn = Number.isFinite(S.NHL_SH_TO) && sx > S.NHL_SH_TO;
+        const fOk = near(F[0], F[1], 1e-9) && (shIn ? F[0] > 1 && F[0] < 1.5 : near(F[0], 1, 1e-12)), r29ok = r29[lead === 'a' ? 0 : 1] >= 0.65 && r29[lead === 'a' ? 1 : 0] >= 0.35 && r29.every(x => x <= 3);
+        check(`pulled goalie ${tag}: the walk lifts both sides, the leader TOR more (EN_RATE against X_RATE), the rest without it 1.28's times the season's shape${shIn ? ' (above 1)' : ' (1 here)'}${lifted === true ? ' — the leader within 65–300% of 1.29\'s own lift, the trailer 35–300% (1.70.0 (n): the measured rates; R2: the base\'s goals into an empty net left to the walk)' : ''}`, lA > 0 && lH > lA && B.enD[1] > B.enD[0] && fOk && (lifted !== true || r29ok), [B0.ra, B.ra, B0.rh, B.rh, B.enD, F, r29]);
         check(`pulled goalie ${tag}: the Under on the board's total is less sure than 1.28 had it`, un.p < u0.p - (lifted === true ? 0.05 : 0.02), [pct(u0), pct(un)]);
         const un0 = S.trackPick(tp('Total Goals', `Under ${a + h + 0.5}`, 'game'), false, nhlRec, g, [], { noEn: true });
         check(`pulled goalie ${tag}: without the empty net (the drift trigger's price) exactly 1.28's`, un0 && un0.p === u0.p && un0.txt === u0.txt && !un0.en, [pct(u0), pct(un0)]);
@@ -346,8 +352,9 @@ check('bandOf "b" with nothing usable → no band', S.bandOf({ kind: 'count', ha
   if (OLD) { const g = G('nhl', 2, 3, 3, '3rd', 9, 59), g1 = G('nhl', 2, 3, 3, '3rd', 10, 1); set(OLD, g, per); const c0 = OLD.trackPick(tp('Total Goals', 'Under 5.5', 'game'), false, nhlRec, g, []); set(OLD, g1, per); const d0 = OLD.trackPick(tp('Total Goals', 'Under 5.5', 'game'), false, nhlRec, g1, []);
     // (1.70.0 (n): the walk now acts from the 3rd's start, eased in over the 2nd's last 4 minutes: at 9:59 and 10:01 both walked, a hair
     //  apart; before 24:00 left — the 2nd period's 4:01 — exactly 1.28's own pricing)
-    const g2 = G('nhl', 2, 3, 2, '2nd', 4, 1); const per2 = [['1st', 1, 1], ['2nd', 1, 2]]; set(OLD, g2, per2); const e0 = OLD.trackPick(tp('Total Goals', 'Under 5.5', 'game'), false, nhlRec, g2, []); set(S, g2, per2); const e1 = S.trackPick(tp('Total Goals', 'Under 5.5', 'game'), false, nhlRec, g2, []);
-    check('F8: … 9:59 and 10:01 within half a point of each other, both walked (1.70.0 (n)), and before the walk eases in (24:01 left) exactly 1.28\'s own pricing', c && d && Math.abs(c.p - d.p) < 0.005 && !!d.en && c0 && d0 && e1 && e0 && !e1.en && e1.p === e0.p, [pct(c0), pct(c), d && d.en, pct(d0), pct(d), pct(e0), pct(e1)]); }
+    //  (R2: and the reading's rest by the season's shape until 10:00 left: at 24:01 the drift trigger's price — noEn, neither — is 1.28's own)
+    const g2 = G('nhl', 2, 3, 2, '2nd', 4, 1); const per2 = [['1st', 1, 1], ['2nd', 1, 2]]; set(OLD, g2, per2); const e0 = OLD.trackPick(tp('Total Goals', 'Under 5.5', 'game'), false, nhlRec, g2, []); set(S, g2, per2); const e1 = S.trackPick(tp('Total Goals', 'Under 5.5', 'game'), false, nhlRec, g2, [], { noEn: true });
+    check('F8: … 9:59 and 10:01 within half a point of each other, both walked (1.70.0 (n)), and before the walk eases in (24:01 left) the drift trigger\'s price exactly 1.28\'s own pricing', c && d && Math.abs(c.p - d.p) < 0.005 && !!d.en && c0 && d0 && e1 && e0 && !e1.en && e1.p === e0.p, [pct(c0), pct(c), d && d.en, pct(d0), pct(d), pct(e0), pct(e1)]); }
   const prices = []; for (let s = 600; s >= 150; s -= 10) { const u = U(Math.floor(s / 60), s % 60); prices.push(u.p); }
   check('F8: … and from 10:00 down to 2:30 the Under moves by under 2 points in any 10 seconds and only ever up (no cliff anywhere — 1.65.0 (e): the walk from 10:00; the clock\'s own last minutes steepen it, a 1.6-point step at 2:30)', prices.every((p, i) => !i || (p - prices[i - 1] < 0.02 && p >= prices[i - 1] - 1e-9)), prices.map(p => Math.round(p * 1000) / 10).join(' '));
 }
@@ -445,7 +452,7 @@ else {
       if (r1c !== r0c && d1 === d0) { const a1 = JSON.parse(r1c), a0 = JSON.parse(r0c); if (/^(?:[^:]+: )?finished with /.test(String(a1.txt)) && / so far, past /.test(String(a0.txt))) { a1.txt = String(a1.txt).replace(/finished with (\d+(?: [^,]+)?), past/, '$1 so far, past'); r1c = JSON.stringify(a1); r0c = JSON.stringify(a0); nFin++; } }
       n++; if (r1c !== r0c || d1 !== d0) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}: ${r0} / ${d0} ≠ ${r1} / ${d1}`);
     }
-    if (sport !== 'soccer' && !(nE && S.liveBase(rec, g)?.en)) { // (the soccer tab's part being played follows the Final's rest by design — checked above; 1.70.0 (n): an NHL rest the walk lifted, by design)
+    if (sport !== 'soccer' && !(nE && S.liveBase(rec, g)?.ox)) { // (the soccer tab's part being played follows the Final's rest by design — checked above; 1.70.0 (n): an NHL rest the walk lifted, by design — and since R2 every NHL rest in regulation, the season's shape until 10:00 left (ox: the game priced by it))
       const P1 = S.projLive(rec), P0 = OLD.projLive(rec);
       for (const [P, X] of [[P1, S], [P0, OLD]]) if (P) P.__parts = (rec.pred.period_points || []).map(row => P.part(row));
       n++; if (partSig(P1) !== partSig(P0)) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} projLive: ${partSig(P0)} ≠ ${partSig(P1)}`);

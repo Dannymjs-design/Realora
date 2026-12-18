@@ -8,6 +8,11 @@
 //       (eased in over the 2nd's last 4 minutes), the rates it walks with leaving out the empty-net goals it adds itself (nhlNeShare);
 //       the play-offs keep 1.29's; a made-up game (but a stop point's / the path chart's — spAt) 1.65.0 (e)'s; the drift trigger prices a
 //       line the walk's margin priced again without it (en), the band between redraws follows the walk's own rest (rAt).
+//   R2  the reading's rest by the season's own time shape of regulation goals (NHL_SH_ALL) until 6:00 left — eased back to the clock's own
+//       share by 3:00 (NHL_SH_FROM / NHL_SH_TO) —, where the walk walks the pull the rest's league share of goals into an empty net left to
+//       the walk (it adds its own — R1 counted them twice), and the overtime a level end brings priced at every point of regulation (otMix:
+//       1.63.1 had it in the last quarter only); a line either moved is en, the drift trigger prices it again without; a made-up game (but
+//       spAt's) and a part priced as a game of its own (readAsPicks' own(), rowOf) keep the clock's own share and no overtime.
 // Made-up games in Real's shapes (no answer of Real's is kept here). "(guard)" checks pass on the branch head too.
 //   node tests/v170n_unit.js            (RP_FILE=<another copy of the script> runs it against that copy — on the branch head every
 //   check fails but the "(guard)"s; a name the copy lacks makes its checks fail, never the file stop)
@@ -28,7 +33,7 @@ const G = (a, h, period, min, sec, x = {}) => ({ id: 70, sport: 'nhl', season: 2
 const REC = (away = 2.9, home = 3.1) => ({ sport: 'nhl', at: Date.now() - 3600e3, kind: 'pre', label: 'BOS @ TOR', names: { a: ['BOS', 'Bruins'], h: ['TOR', 'Maple Leafs'] }, frac: 1, fracRaw: 1,
   pred: { projected_points: { away, home }, winner: { team: home >= away ? 'TOR' : 'BOS', win_probability: 55 }, team_picks: [], player_props: [] } });
 const tp = (market, pick, team, counts = 'score') => ({ market, pick, team, counts, confidence: 60, reason: 'r' });
-const NAMES = ['trackPick', 'trackPick0', 'liveBase', 'nhlWalk', 'cur', 'fracLeftRaw', 'PULL_SECS', 'PULL_RS', 'EN_RATE', 'X_RATE', 'EN_M', 'X_M', 'PULL_AGAIN', 'pullAgain', 'NHL_SH_ALL', 'NHL_SH_NE', 'nhlSh', 'nhlNeShare'];
+const NAMES = ['trackPick', 'trackPick0', 'liveBase', 'nhlWalk', 'cur', 'fracLeftRaw', 'PULL_SECS', 'PULL_RS', 'EN_RATE', 'X_RATE', 'EN_M', 'X_M', 'PULL_AGAIN', 'pullAgain', 'NHL_SH_ALL', 'NHL_SH_NE', 'nhlSh', 'nhlNeShare', 'NHL_SH_FROM', 'NHL_SH_TO'];
 const mk = () => { const S = load(NAMES); Object.assign(S.cur, { sport: 'nhl', watch: { sport: 'nhl', id: 70 }, key: 'nhl:70' }); return S; };
 const set = (S, g) => { Object.assign(S.cur, { game: g, livePeriods: [], liveBox: [], liveTeamBox: [], boxAt: Date.now(), finalBox: null }); return g; };
 const S = mk(), rec = REC();
@@ -55,7 +60,8 @@ T('R1 nhlWalk gives the final margin of regulation (md): a distribution that add
   T('R1 one up with 10:00 left: the leader\'s −1.5 from the walk\'s own margin — about 40%, not the ~25% two Poissons gave', () => [p && p.p > 0.34 && p.p < 0.5, [pc(q), pc(p)]]);
   T('R1 … the line carries en (the drift trigger prices it again without the walk), and that price is the plain one — no md under noEn', () => [p && p.en && q && !q.en && q.p < p.p - 0.08 && B && B.md && !S.liveBase(rec, g, { noEn: true }).md, [p && p.en, q && q.en]]);
   const ml = pr(tp('Moneyline', 'BOS', 'BOS'), g), ot = pr(tp('Game to go to Overtime', 'Yes', 'game'), g), ml0 = pr(tp('Moneyline', 'BOS', 'BOS'), g, { noEn: true }), ot0 = pr(tp('Game to go to Overtime', 'Yes', 'game'), g, { noEn: true });
-  T('R1 … the trailer\'s pull makes a tie likelier too: overtime up (the same walk; the leader to win moves a point at most)', () => [ot && ot0 && ml && ml0 && ot.p > ot0.p + 0.02 && Math.abs(ml.p - ml0.p) < 0.01, [pc(ot0), pc(ot), pc(ml0), pc(ml)]]);
+  // (R2: the price without — noEn — leaves the season's shape out too, whose busier last minutes give the trailer more time to tie)
+  T('R1 … the trailer\'s pull makes a tie likelier too: overtime up (the same walk; the leader to win moves a point and a half at most)', () => [ot && ot0 && ml && ml0 && ot.p > ot0.p + 0.02 && Math.abs(ml.p - ml0.p) < 0.015, [pc(ot0), pc(ot), pc(ml0), pc(ml)]]);
 }
 // the lift from the 3rd's start; the 2nd's last 4 minutes ease it in
 {
@@ -111,6 +117,54 @@ T('R1 nhlWalk gives the final margin of regulation (md): a distribution that add
     GA = { mean: N ? s / N - (ga.at0 || 0) : null, rest: +B.ra, en: B.enE && +B.enE[0] };
   } catch (e) { GA = { err: e.message }; }
   T('R1 … up 3-2 with 4:48 left, TOR\'s goalie\'s goals against to come: BOS\'s rest less its goals into his empty net (enE), not all of it', () => [GA && GA.en > 0.01 && Number.isFinite(GA.mean) && Math.abs(GA.mean - (GA.rest - GA.en)) < 0.04 && GA.mean < GA.rest - 0.01, GA]);
+}
+
+// ─────────────────────────────── R2. the season's time shape, overtime at every point ───────────────────────────────
+{
+  const g = at(1, 1, 2, 10, 0), B = S.liveBase(rec, g), Bn = S.liveBase(rec, g, { noEn: true }), want = [2.9, 3.1].map(v => (S.nhlSh ? v * S.nhlSh(1800, false) : NaN));
+  T('R2 1-1 at the 2nd\'s 10:00, a pre-game reading: each side\'s rest its projection × the season\'s share of regulation goals still to come (more than the clock\'s half), flagged; the drift trigger\'s price (noEn) the clock\'s own half',
+    () => [B && B.shp && Math.abs(B.ra - want[0]) < 1e-9 && Math.abs(B.rh - want[1]) < 1e-9 && want[0] > 1.45 && Bn && !Bn.shp && Math.abs(Bn.ra - 1.45) < 1e-9, [B && [B.ra, B.rh, B.shp], want, Bn && Bn.ra]]);
+  const live = { ...rec, live: { away: 1, home: 1, period: '2nd', pnum: 2, clock: '10:00' }, frac: 0.5, fracRaw: 0.5, pred: { ...rec.pred, projected_points: { away: 2.4, home: 2.5 } } }, BL = S.liveBase(live, g);
+  T('R2 (guard) an in-game reading made at that very moment keeps its own rest (the shape\'s share from its moment is 1)', () => [BL && !BL.shp && Math.abs(BL.ra - 1.4) < 1e-9 && Math.abs(BL.rh - 1.5) < 1e-9, BL && [BL.ra, BL.rh, BL.shp]]);
+  // the shape whole until 6:00 left, eased back to the clock's own share by 3:00 (both sides by one factor: the rest without the walk over 1.28's)
+  const F = (m, sec) => { const x = S.liveBase(rec, at(0, 0, 3, m, sec)), sx = m * 60 + sec, lin = (2.9 * sx) / 3600; return x ? (x.ra - (x.enD ? x.enD[0] : 0)) / lin : NaN; };
+  const f7 = F(7, 0), f45 = F(4, 30), f2 = F(2, 0), w7 = S.nhlSh ? S.nhlSh(3600 - 420, false) / (420 / 3600) : NaN;
+  T('R2 … whole at 7:00 left (the 3rd\'s busier end), eased by 3:00 — between at 4:30 —, the clock\'s own share at 2:00', () => [S.NHL_SH_FROM === 360 && S.NHL_SH_TO === 180 && Math.abs(f7 - w7) < 1e-9 && f7 > 1.1 && f45 > 1 && f45 < f7 && Math.abs(f2 - 1) < 1e-9, [f7, w7, f45, f2]]);
+}
+{ // where the walk walks the pull, the rest's league share of goals into an empty net is the walk's (R1 counted them twice)
+  const g = at(2, 3, 3, 2, 0), B = S.liveBase(rec, g), sx = 120, was = [(2.9 * sx) / 3600, (3.1 * sx) / 3600], rho = S.nhlNeShare ? S.nhlNeShare(3600 - sx) : NaN;
+  let W = null; try { W = S.nhlWalk(2, 3, sx, (was[0] / sx) * rho, (was[1] / sx) * rho, null, null, false); } catch { W = null; }
+  const want = W ? [W.d[0] - (1 - rho) * was[0], W.d[1] - (1 - rho) * was[1]] : null;
+  T('R2 down 1 with 2:00 left: what the walk changes is its own lift less the rest\'s share of goals into an empty net (1 − nhlNeShare) — both still lifted, the leader the more', () => [B && want && B.enD && Math.abs(B.enD[0] - want[0]) < 1e-9 && Math.abs(B.enD[1] - want[1]) < 1e-9 && rho < 0.8 && B.enD[0] > 0 && B.enD[1] > B.enD[0], [B && B.enD, want, rho]]);
+}
+{ // overtime at every point of regulation
+  const g = at(1, 1, 2, 10, 0), u = pr(tp('Total Goals', 'Under 2.5', 'game'), g), u0 = pr(tp('Total Goals', 'Under 2.5', 'game'), g, { noEn: true }), o = pr(tp('Total Goals', 'Over 4.5', 'game'), g), o0 = pr(tp('Total Goals', 'Over 4.5', 'game'), g, { noEn: true });
+  T('R2 1-1 at the 2nd\'s 10:00: Under 2.5 can\'t win — a level end brings overtime\'s goal or the shoot-out\'s (1.63.1 priced it only in the last quarter) —, en; the drift trigger\'s price the plain one', () => [u && u.p < 0.005 && u.en && u0 && !u0.en && u0.p > 0.02, [pc(u), pc(u0)]]);
+  T('R2 … a total the shape and the overtime move carries en, its price without them (noEn) the plain one', () => [o && o.en && o0 && !o0.en && o.p > o0.p, [pc(o0), pc(o)]]);
+  const gM = at(1, 1, 2, 10, 0, { madeUp: true }), BM = S.liveBase(rec, gM), gA = at(1, 1, 2, 10, 0, { madeUp: true, spAt: 1 }), BA = S.liveBase(rec, gA);
+  T('R2 a made-up game (Wait for the drop\'s "after the next goal") keeps the clock\'s own share and no overtime of its own; a stop point\'s checkpoint (spAt) has both', () => [BM && !BM.shp && !BM.ox && Math.abs(BM.ra - 1.45) < 1e-9 && BA && BA.shp && BA.ox, [BM && [BM.ra, BM.shp, BM.ox], BA && [BA.ra, BA.shp, BA.ox]]]);
+  const RO = { ...rec, rowOf: '2', rowPts: { away: 1, home: 1 } }, BR = S.liveBase(RO, at(1, 1, 2, 10, 0));
+  T('R2 (guard) a period priced as a game of its own (readAsPicks\' own(): rowOf) — no shape, no overtime, no walk\'s margin', () => [BR && !BR.shp && !BR.ox && !BR.md && !BR.en, BR && [BR.shp, BR.ox, !!BR.md, BR.en]]);
+}
+{ // the clock alone never lowers an Under at a fixed score — no step at the shape's edges, none at 1.63.1's last quarter
+  const bad = [];
+  for (const [a, h] of [[0, 0], [1, 1], [2, 2], [2, 1], [1, 2], [3, 1], [2, 3]]) for (const k of [0, 1, 2]) {
+    const t = tp('Total Goals', `Under ${a + h + k + 0.5}`, 'game'); let last = null;
+    for (let T0 = 2400; T0 <= 3570; T0 += 15) { const per = T0 >= 2400 ? 3 : 2, left = 3600 - T0, g = at(a, h, per, Math.floor(left / 60), left % 60), r = pr(t, g), p = r ? (r.done === 'won' ? 1 : r.done === 'lost' ? 0 : r.p) : null;
+      if (p != null && last != null && p < last.p - 1e-9) bad.push(`${a}-${h} Under ${a + h + k + 0.5} ${Math.floor(last.left / 60)}:${String(last.left % 60).padStart(2, '0')} → ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}: ${(last.p * 100).toFixed(2)} → ${(p * 100).toFixed(2)}`);
+      if (p != null) last = { p, left }; }
+  }
+  T('R2 (monotone) the 3rd\'s clock alone never lowers an Under at a fixed score — seven scores, three lines each, every 15 s (no step at 6:00 or 3:00, none at 15:00 where 1.63.1\'s overtime began)', () => [!bad.length, bad.slice(0, 6)]);
+}
+
+{ // a line that can't lose is no line to wait for (1.58.2's rule for a line already won): the NHL's next Over at a level score
+  const W = load(['scalpTarget', 'cur', 'trackPick', 'settings'], { settings: { minConf: 60, totalsHigh: true } });
+  Object.assign(W.cur, { sport: 'nhl', watch: { sport: 'nhl', id: 70 }, key: 'nhl:70', preds: { pre: rec }, data: rec });
+  const tw = (a, h, per, m, up = 3) => { const g = G(a, h, per, m, 0); Object.assign(W.cur, { game: g, livePeriods: [], liveBox: [], liveTeamBox: [], boxAt: Date.now(), finalBox: null }); let x = null; try { x = W.scalpTarget(tp('Total Goals', `Over ${a + h + up + 0.5}`, 'game'), rec, 40, true); } catch (e) { x = { err: e.message }; } return x; };
+  const x1 = tw(1, 1, 2, 13), x2 = tw(1, 1, 3, 4, 2);
+  T('R2 "Wait for the drop" names no line that can\'t lose: 1-1 in the 2nd, the next Over is certain (a level end brings overtime\'s goal or the shoot-out\'s, now priced from the 1st period on) — none, said as such (sure), never "85%+ at Over 2.5 (100%) — wait"',
+    () => [x1 && x1.none && x1.won && x1.sure && !(x1.c >= 100), x1]);
+  T('R2 (guard) … a line the score has already won is still said won (1-1 with 4:00 left: Over 1.5), never sure', () => [x2 && x2.none && x2.won && !x2.sure && x2.L === 1.5, x2]);
 }
 
 done();

@@ -184,9 +184,11 @@ const sp = (X, t, isProp, rec) => strip(call(X, 'spWhole', t, isProp, rec) || ''
   const X = load([...SPN, 'fracLeftRaw', 'genLines', 'genPred', 'sgpBuild', 'goalCurve', 'supportOf'], { settings: { minConf: 60, learn: true } });
   const F = require('./_sgp_fx')(X, 60);
   const at = (sport, fl, picks) => { const f = F.FX[sport](); if (picks) f.team_picks = picks; const m = F.moment(f, fl); F.lend(X, m); X.tagBets(m.pred, m.rec.names, sport); const rec = { ...m.rec, at: NOW - 600000, kind: 'live' }; Object.assign(X.cur, { sport, data: rec, preds: { pre: null, live: rec, half: null, live2: null }, key: `${sport}:7` }); return rec; };
-  let rec = at('nhl', 0.4, [tp('Total Goals', 'Under 6.5', 'game', 72)]);
+  // (1.70.0 (n) R2: the overtime a level end brings priced at every point of regulation — at 2-2 with 24:00 left the Under 6.5 already
+  //  sits under an even chance, a 3-3 end going on to a 7th goal: nothing ahead of it to say; the Under 7.5 has its stop point)
+  let rec = at('nhl', 0.4, [tp('Total Goals', 'Under 7.5', 'game', 72)]);
   const nh = sp(X, rec.pred.team_picks[0], false, rec);
-  check('NHL Under 6.5: "the game has N+ goals with 15:00 left …" (1.70.0 (n): the pull walk lifts the 3rd from its start, so 15:00 and 10:00 left can share a count — "with 15:00 and 10:00 left")', /under an even chance if the game has \d+\+ goals with 15:00( and 10:00)? left/.test(nh), nh);
+  check('NHL Under 7.5: "the game has N+ goals with 15:00 left …" (1.70.0 (n): the pull walk lifts the 3rd from its start, so 15:00 and 10:00 left can share a count — "with 15:00 and 10:00 left")', /under an even chance if the game has \d+\+ goals with 15:00( and 10:00)? left/.test(nh), nh);
   rec = at('soccer', 0.4, [tp('Total Goals', 'Under 3.5', 'game', 74)]);
   const so = sp(X, rec.pred.team_picks[0], false, rec);
   check('soccer Under 3.5: by the minute — "the game has N+ goals at 60\'"', /under an even chance if the game has \d+\+ goals (at|from) 60'/.test(so), so);
