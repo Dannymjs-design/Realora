@@ -32,7 +32,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
   };
   const proto = [ // map3-winner's prototype (candidate % after the probit step to the reading's own chance)
     ['nba', 'MIL', 'CHI', 113, 118, 'h', 55, 'CHI +6.5', 75], ['nba', 'MIL', 'CHI', 115, 116, 'h', 52, 'CHI +7.5', 75], ['ncaam', 'DUK', 'UNC', 72, 74, 'h', 56, 'UNC +6.5', 77],
-    ['nfl', 'MIA', 'BUF', 23, 24.5, 'h', 54, 'BUF +10.5', 77], ['nhl', 'BOS', 'TOR', 2.9, 3.2, 'h', 54, 'TOR +1.5', 77], ['mlb', 'NYY', 'BOS', 4.6, 4.3, 'a', 53, 'NYY +1.5', 67],
+    ['nfl', 'MIA', 'BUF', 23, 24.5, 'h', 54, 'BUF +10.5', 77], ['nhl', 'BOS', 'TOR', 2.9, 3.2, 'h', 54, 'TOR +1.5', 73], /* (77 before 1.70.0 (n): the pull walk's margin at kick-off — the empty-netter makes two-goal games; a side's −1.5 said 28.8% / 28.6% before the drop over two seasons, 28.7% / 26.4% came) */ ['mlb', 'NYY', 'BOS', 4.6, 4.3, 'a', 53, 'NYY +1.5', 67],
     ['soccer', 'FUL', 'TOT', 1.5, 1.1, 'a', 45, 'FUL or Draw', 70], ['soccer', 'BOU', 'WOL', 1.2, 1.2, 'a', 36, 'BOU or Draw', 63]];
   for (const [sport, A, H, pa, ph, side, c, want, wc] of proto) {
     const { t } = win(sport, A, H, pa, ph, side, c);

@@ -132,8 +132,10 @@ const PER1 = [['1st', 1, 1]], PER2 = [['1st', 1, 1], ['2nd', 0, 0]];
     T('NJD up 1 with 5:00 left (1.29\'s pull began at 4:30): the pull still to come is in the price — NJD −1.5 above the price without it', () => [B && B.en && a && b && a.p > b.p + 0.05 && a.en, [pct(b), pct(a)]]); }
   { const g1 = at(2, 3, 9, 59), g2 = at(2, 3, 10, 1), B1 = S.liveBase(rec, g1), B2 = S.liveBase(rec, g2);
     T('the walk from 10:00 left: at 9:59 lifted (by a sliver — the ramp to 6:00)', () => [B1 && B1.en, B1 && B1.enD]);
-    T('(guard) at 10:01: no lift', () => [B2 && !B2.en, B2 && B2.en]); }
-  { const g = at(2, 2, 3, 0), B = S.liveBase(rec, g); T('(guard) level with 3:00 left: no pull, no lift (1.29 the same)', () => [B && !B.en, B && B.en]); }
+    // (1.70.0 (n): the walk now from the 3rd's start, eased in over the 2nd's last 4 minutes — 10:01 is walked; 24:01 left isn't)
+    const g3 = set(S, G(2, 3, 2, '2nd', 4, 1), [['1st', 1, 1], ['2nd', 1, 2]]), B3 = S.liveBase(rec, g3);
+    T('(guard) at 10:01 lifted too (1.70.0 (n)), and with 24:01 left — the 2nd\'s 4:01 — no lift', () => [B2 && B2.en && B3 && !B3.en, [B2 && B2.en, B3 && B3.en]]); }
+  { const g = at(2, 2, 3, 0), B = S.liveBase(rec, g); T('level with 3:00 left: no pull now, but a goal can bring one — walked, lifted a little (1.70.0 (n); 1.29 had none)', () => [B && B.en && B.enD[0] > 0 && B.enD[0] < 0.1, B && B.enD]); }
   { const g = at(1, 4, 3, 0), B = S.liveBase(rec, g); T('(guard) NJD up 3 with 3:00 left: no lift without Real\'s word', () => [B && !B.en, B && B.en]); }
   { const S2 = mk(); set(S2, G(1, 4, 3, '3rd', 3, 0), []); const g = see(S2, G(1, 4, 3, '3rd', 3, 0, note('Empty Net', 'NYR EN', TEAMS[0].avatar)), Date.now(), []), B = S2.liveBase(rec, g);
     T('Real\'s "Empty Net" (NYR down 3, its goalie out): priced at once — NJD\'s rest lifted by the empty net', () => [B && B.en && B.enD[1] > 0.15, B && B.enD]); }

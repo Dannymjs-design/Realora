@@ -60,8 +60,10 @@ const strip = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
   Object.assign(Q.cur, { game: g, livePeriods: [], liveBox: [], liveTeamBox: [], boxAt: Date.now(), key: 'k', finalBox: null, sport: 'nhl' });
   const tr = (market, pick) => Q.trackPick({ market, pick, team: 'game', counts: 'score', confidence: 70, reason: 'r' }, false, rec, g, []);
   const w = tr('NJD to Win (incl. OT and Shootout)', 'Yes'), so = tr('Game Decided by Shootout', 'No');
-  check('"NJD to Win (incl. OT and Shootout) · Yes", NJD up 1: priced as the winner (75%), not as a shoot-out', w && Math.round(w.p * 100) === 75 && !/shoot-out/.test(w.txt || ''), w && [w.p, w.txt]);
-  check('…"Game Decided by Shootout · No" is still the shoot-out', so && Math.round(so.p * 100) === 92 && /shoot-out/.test(so.txt || ''), so && [so.p, so.txt]);
+  // (1.70.0 (n): regulation's margin from the pull walk — the extra attacker ties some one-goal games late: NJD to win 75% → 74%, the
+  //  shoot-out 8% → 10%; a side up 1 with 30:00 left won 74% / 71% of two seasons' games, 8.5% / 11.2% of them went to a shoot-out)
+  check('"NJD to Win (incl. OT and Shootout) · Yes", NJD up 1: priced as the winner (74% — 75% before 1.70.0 (n)), not as a shoot-out', w && Math.round(w.p * 100) === 74 && !/shoot-out/.test(w.txt || ''), w && [w.p, w.txt]);
+  check('…"Game Decided by Shootout · No" is still the shoot-out (90% — 92% before 1.70.0 (n))', so && Math.round(so.p * 100) === 90 && /shoot-out/.test(so.txt || ''), so && [so.p, so.txt]);
 }
 
 { // dropSettled at the half: a question comparing parts or joining one to the whole game stays; a part that is over goes

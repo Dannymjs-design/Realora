@@ -76,8 +76,12 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
     ['mlb', mlbN, { away: 4.5, home: 4.2 }, [{ period: 'I1', away: 0.5, home: 0.5 }], ['A run in the 1st inning', 'game'], ['NYY to score in the 1st inning', 'NYY'], ['Extra innings', 'game']],
     ['nhl', nhlN, { away: 3.1, home: 3.4 }, p3, ['COL to score', 'COL'], ['Overtime', 'game'], ['Total goals over 6.5', 'game']]];
   if (O) {
-    let same = 0, diff = [];
-    for (const [sp, nm, pp, parts, ...qs] of other) for (const [m, t] of qs) { const ra = mkRec(sp, nm, pp, parts, [{ market: m, probability: 60, team: t }]), rb = JSON.parse(JSON.stringify(ra)); const gm = preGame(sp, nm); S.stampReads(ra.pred, ra, gm, null); O.stampReads(rb.pred, rb, gm, null); const a = ra.pred.market_reads[0], b = rb.pred.market_reads[0]; if (a.own === b.own && a.own_q === b.own_q) same++; else diff.push(`${m}: ${a.own} vs ${b.own}`); }
+    let same = 0, diff = [], ot170 = null;
+    // (1.70.0 (n): the NHL's overtime before the drop is the pull walk's own level end — its margin's, as the tracker prices it at every
+    //  point of regulation now: more than two Poissons' — measured on two seasons, 15.6% / 16.0% said against 22.7% / 25.1% that came,
+    //  now 19.5% / 20.0% — so it alone isn't 1.40's; checked below)
+    for (const [sp, nm, pp, parts, ...qs] of other) for (const [m, t] of qs) { const ra = mkRec(sp, nm, pp, parts, [{ market: m, probability: 60, team: t }]), rb = JSON.parse(JSON.stringify(ra)); const gm = preGame(sp, nm); S.stampReads(ra.pred, ra, gm, null); O.stampReads(rb.pred, rb, gm, null); const a = ra.pred.market_reads[0], b = rb.pred.market_reads[0]; if (sp === 'nhl' && m === 'Overtime') { ot170 = [a.own, b.own]; continue; } if (a.own === b.own && a.own_q === b.own_q) same++; else diff.push(`${m}: ${a.own} vs ${b.own}`); }
+    check('…the NHL\'s overtime before the drop: the pull walk\'s own level end (1.70.0 (n)) — above 1.40\'s two Poissons, by under 6 points', !!ot170 && ot170[0] > ot170[1] && ot170[0] - ot170[1] < 6, ot170);
     check('…every read 1.40 priced is priced exactly as 1.40 did (soccer\'s halves, baseball\'s 1st inning, a side to score, overtime, a total)', diff.length === 0 && same >= 9, diff.join(' | ') || `${same} the same`);
   } else noHistory(check, 'd215ef3', '4. the readings left to the rules before 1.41, as 1.40 read them');
 
@@ -104,7 +108,9 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
   const lateH = show(S, r1s, { period: 3, periodName: '3rd', timeRemainingMinutes: 5, timeRemainingSeconds: 0, awayTeamScore: 3, homeTeamScore: 2 }, P([1, 1], [2, 1], [0, 0]));
   const rOT = cellsOf(rowOf(lateH, 'Overtime')), rCOL = cellsOf(rowOf(lateH, 'COL to score in the 3rd period')), rNYR = cellsOf(rowOf(lateH, 'NYR to score in the 3rd period'));
   check('…in the 3rd, COL 3-2 with 5:00 left: a "Now" column beside each chance', /<th title="where each stands now[^"]*">Now<\/th>/.test(readsOf(lateH)) && rOT.length === 4, rOT.join(' | '));
-  check('…COL to score in the 3rd (none yet, 5 minutes left): no longer the 69% read before the game — Yes under a half (1.65.0 (e): COL up 1, NYR\'s goalie likely pulled late: the empty-netter is COL\'s — about a quarter before it)', /^Yes (1\d|2\d|3\d|4\d)%$/.test(rCOL[3]), rCOL.join(' | '));
+  // (1.70.0 (n): with the pull's measured figures — the trailer's net empty from about 1:40 left, the leader's empty-netter at about 25 a
+  //  60 — a side up 1 with 5:00 left scored again in regulation in 42% / 47% of two seasons' games; COL is projected above the average)
+  check('…COL to score in the 3rd (none yet, 5 minutes left): no longer the 69% read before the game — Yes about a half (1.65.0 (e): COL up 1, NYR\'s goalie likely pulled late: the empty-netter is COL\'s; 1.70.0 (n): the pull\'s measured figures — a side up 1 then scored again in 42–47% of two seasons\' games)', /^Yes (3\d|4\d|5[0-7])%$/.test(rCOL[3]), rCOL.join(' | '));
   check('…NYR to score in the 3rd (none yet, 5 minutes left, its goalie likely pulled): Yes about a quarter too', /^Yes (1\d|2\d|3[0-5])%$/.test(rNYR[3]), rNYR.join(' | '));
   check('…Overtime: the reading\'s No, from where the game stands — one NYR goal from level, 5 minutes left (a number, not the 84 read before the game: No 70–90%)', /^No (7\d|8\d|90)%$/.test(rOT[3]), rOT.join(' | '));
   const otH = show(S, r1s, { period: 4, periodName: 'OT', timeRemainingMinutes: 4, timeRemainingSeconds: 40, awayTeamScore: 3, homeTeamScore: 3 }, P([1, 1], [2, 1], [0, 1], [0, 0]));
