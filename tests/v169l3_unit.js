@@ -227,6 +227,9 @@ const src = (S, name) => S.extState && S.cur && S.extState.get(S.cur.key)?.srcs?
     const S2 = L({}), st = { name: 'ncaa', failed: 0, fails: 0, rests: 0, next: 0, phase: 'poll' };
     if (S2.ncaaUnknown) { S2.ncaaUnknown(st, NOW, 'game'); const one = S2.extDead?.ncaa; S2.ncaaUnknown(st, NOW + 20000, 'list');
       check('…one on the game\'s query and one on the list\'s, 20 s apart: both queries refused — off for this version', !one && S2.extDead?.ncaa === 'version', [one, S2.extDead && S2.extDead.ncaa]);
+      const S5 = L({}), st5 = { name: 'ncaa', failed: 0, fails: 0, rests: 0, next: 0, phase: 'poll' };
+      S5.ncaaUnknown(st5, NOW, 'game'); S5.ncaaUnknown(st5, NOW + 2 * 3600e3, 'game'); const two = S5.extDead?.ncaa; S5.ncaaUnknown(st5, NOW + 2 * 3600e3 + 20000, 'game');
+      check('…two misses 2 hours apart: the first forgotten after 30 minutes — the second a first again, not off; a third 20 s on, not off either', !two && !S5.extDead?.ncaa && st5.failed === 3, [two, S5.extDead && S5.extDead.ncaa, st5.failed]);
     } else check('…one on the game\'s query and one on the list\'s: off for this version (ncaaUnknown)', false, 'no ncaaUnknown');
     // another tab's answer never clears the query's flag of this version
     const st3 = { extNever: { ncaa: { v: 'test', n: 2, q: 1 }, espn: { v: 'test', n: 1 } } }, S3 = L(st3);

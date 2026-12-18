@@ -25784,12 +25784,13 @@ Answer with the JSON object described by the response format.`;
   }
   /** (1.69.0 (L3), its review) An answer that says a query is unknown: off for this version only on a second one 5 minutes or more after
    *  the first in this tab, or one on each of the two queries — the first an ordinary failure, as a cold server's miss of a hash it does
-   *  know comes back (three in a row rest it 5 minutes, so the next ask is past the 5 minutes); an answer of that query since clears it.
-   *  Never worked around either way: the same address is asked again, never another. */
-  const NCAA_GONE_GAP = 300000;
+   *  know comes back (three in a row rest it 5 minutes, so the next ask is past the 5 minutes); an answer of that query since clears it,
+   *  and a first one 30 minutes old is forgotten (two misses hours apart are no hash gone). Never worked around either way: the same
+   *  address is asked again, never another. */
+  const NCAA_GONE_GAP = 300000, NCAA_GONE_KEEP = 1800000;
   let ncaaGone = null; // (tab memory: { at, q } — the first such answer, and which query: 'list' | 'game')
   function ncaaUnknown(st, at, q) {
-    const g = ncaaGone; if (g && (g.q !== q || at - g.at >= NCAA_GONE_GAP)) return ncaaOff(st);
+    const g = ncaaGone && at - ncaaGone.at < NCAA_GONE_KEEP ? ncaaGone : null; if (g && (g.q !== q || at - g.at >= NCAA_GONE_GAP)) return ncaaOff(st);
     if (!g) ncaaGone = { at, q };
     return extFail(st, at);
   }
