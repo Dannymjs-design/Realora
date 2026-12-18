@@ -89,7 +89,7 @@ const mk = (base, d = {}) => { const p = clone(base); Object.assign(p.body.live_
     S.netFlush();
     check('…10 minutes of a live NBA game on screen with the setting at its default: not one request to Kalshi (the NBA\'s feed and ESPN asked as before)', gm.kalshi.length === 0 && gm.urls.length > 0 && !store.netk, [gm.kalshi.length, gm.urls.length]);
     check('…the NBA\'s sources in order: the NBA\'s own feed, Kalshi\'s (only when on), ESPN; WNBA and college: Kalshi\'s and ESPN; 1.47: football Kalshi\'s and ESPN, the NHL its own feed, Kalshi\'s, ESPN; baseball unchanged',
-      JSON.stringify(S.EXT_SPORTS) === JSON.stringify({ nhl: ['nhl', 'kalshi', 'espn'], nba: ['nba', 'kalshi', 'espn'], wnba: ['kalshi', 'espn'], ncaam: ['kalshi', 'espn'], ncaaw: ['kalshi', 'espn'], nfl: ['kalshi', 'espn'], ncaaf: ['kalshi', 'espn'], mlb: ['espn'], ncaabb: ['espn'] }), S.EXT_SPORTS);
+      JSON.stringify(S.EXT_SPORTS) === JSON.stringify({ nhl: ['nhl', 'kalshi', 'espn'], nba: ['nba', 'nbap', 'kalshi', 'espn'], wnba: ['kalshi', 'espn'], ncaam: ['ncaa', 'kalshi', 'espn'], ncaaw: ['ncaa', 'kalshi', 'espn'], nfl: ['kalshi', 'espn'], ncaaf: ['kalshi', 'espn'], mlb: ['espn'], ncaabb: ['espn'] }) /* (1.69.0: only the two new sources — the NBA's play-by-play beside its scoreboard, NCAA.com's game feed for college basketball; the user, asked "Should I add NCAA.com's college feed and the NBA's play-by-play as clock sources in 1.69.0?": "Yes please") */, S.EXT_SPORTS);
     check('…no Kalshi line in the 🔧 report while it was never on', !/Kalshi/.test(S.diagReport()));
   }
   {

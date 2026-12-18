@@ -1,0 +1,300 @@
+// 1.69.0 (L3) — two more outside clocks for basketball: NCAA.com's game feed (men's and women's college) and the NBA's play-by-play. The
+// user, Dec 17 2026: "is there a better way to get accurate time stats for the sports? … Basketball especially … time just goes up and down …
+// is there a better service or api i can use for the most less delay possible? We tried kalshi but i don't really see a difference. Im
+// willing to pay for the service" — and, asked "Should I add NCAA.com's college feed and the NBA's play-by-play as clock sources in
+// 1.69.0?": "Yes please". Both under the outside scoreboards' own rules (CLAUDE.md, 1.29): GET only, anonymous, no headers of ours,
+// redirect: 'error', 8 s; the URL (a date, a league, a game id, a fixed query hash) is all that goes out; only the game on screen while
+// it is live, the tab in front, the panel open and a ticking line on screen; its numbers only move the clock — tab memory, never stored,
+// never to Claude, Edge or the problem log. Every answer here is MADE UP in the feeds' shapes (no NCAA.com or NBA answer is kept in the
+// project): made-up schools (Coastal Bay State Pelicans at Ridgeline Rams, women's; Lakeshore Tech at Northfield State, men's), made-up
+// NBA game ids, times, clocks and scores. Checks:
+//  - the new host (@connect, EXT_HOSTS, the request record) and the sources by sport (the WNBA left out: its play-by-play is on another
+//    host);
+//  - NCAA.com: the two addresses only (NCAA_URL, checked before every request); finding the game on the Eastern day's list (women's WBB,
+//    men's MBB, the season's first year, the neighbouring day when it isn't there, "Coastal Bay St." is Coastal Bay State, a decoy of the
+//    same school without "St." never taken, none rather than a guess between two equal); the day list kept 10 minutes in tab memory;
+//  - the cadence floor: 5 s at most from an answer, its max-age when longer, never two at once;
+//  - the sightings: dated at Last-Modified on this computer's clock (the Date header), at most 30 s before the answer, an older copy
+//    dropped; ":45.3" in the last minute; only in Real's period with Real's score; a break ("HALFTIME") none; the final ends it;
+//  - off for this version on an answer that is an error, has no data or says the persisted query is unknown — one 🔧 line, a flag in
+//    storage, never asked again (not after a reload either), never NCAA.com's page; an empty list for the game is a failure, not off;
+//  - the NBA's play-by-play: only after the scoreboard matched the game, its ten-digit id; each new play a sighting at its timeActual on
+//    this computer's clock; the first answer's last minute only; the stops (foul, free throw, timeout, violation, substitution, jump ball,
+//    a period's end, a made shot in the last 2:00 of the 4th / overtime — not earlier); overtime numbered as Real's; the game's end ends it;
+//    read at the scoreboard's cadence; an answer for another game a failure;
+//  - the request's shape (exactly 1.29's outside-clock GET); nothing stored but the request counts (and the version flag), nothing in the
+//    problem log but the one line; clockWho names the two clocks;
+//  - the fusion: in the made-up simulation (tests/_clocksim.js) the play-by-play, dated at its plays' own moments, is learnt as the
+//    reference and the clock follows it.
+const { load, check, done } = require('./_script');
+const { scoreShown } = require('./_clocksim');
+const fs = require('fs'), path = require('path');
+const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js');
+const SRC = fs.readFileSync(FILE, 'utf8');
+const has = n => new RegExp(`(?:const|let|var|function)\\s+${n}\\b|[,{]\\s*${n}\\s*=`).test(SRC);
+let NOW = Date.parse('2026-12-18T00:40:00Z'); Date.now = () => NOW;
+const WANT = ['extTick', 'extGame', 'extState', 'extObs', 'extSee', 'extReport', 'extDead', 'extLags', 'clockNow', 'clockEst', 'clockWho', 'noteObs', 'cur', 'view', 'clockObs', 'settings', 'glideTo',
+  'netAll', 'netOk', 'netWords', 'netFlush', 'diag', 'diagReport', 'EXT_SPORTS', 'EXT_HOSTS', 'EXT_WHO', 'NCAA_URL', 'NBAP_URL', 'ncaaPick', 'ncaaSecs', 'ncaaPeriod', 'ncaaSight', 'ncaaRefused', 'ncaaLists', 'nbapStop', 'nbapSecs', 'edgeSummary'];
+const NAMES = WANT.filter(has);
+const L = store => load(NAMES, store, { file: FILE, gm: GM.fn });
+const KEYS = 'anonymous,method,onabort,onerror,onload,ontimeout,redirect,timeout,url';
+const NHOST = 'sdataprod.ncaa.com', NBA_PBP = /^https:\/\/cdn\.nba\.com\/static\/json\/liveData\/playbyplay\//;
+const T = (f, d) => { try { return f(); } catch (e) { return d === undefined ? `threw: ${e.message}` : d; } };
+
+// ---------- a stand-in for every outside host: NCAA.com and the NBA's from the test's own answers, everything else refused
+const GM = { reqs: [], ncaa: null, nba: null, at: new WeakMap() }; // (at: when each request went — kept apart, so the request itself is only what the script made)
+GM.fn = req => {
+  GM.reqs.push(req); GM.at.set(req, NOW);
+  const host = T(() => new URL(req.url).host, '');
+  const ans = (status, body, headers = '') => req.onload({ status, responseHeaders: headers, responseText: typeof body === 'string' ? body : JSON.stringify(body), finalUrl: req.url });
+  if (host === NHOST && GM.ncaa) { const r = GM.ncaa(req); if (r) ans(r.status || 200, r.body, r.headers || ''); else req.onerror({ status: 0 }); return { abort() {} }; }
+  if (host === 'cdn.nba.com' && GM.nba) { const r = GM.nba(req); if (r) ans(r.status || 200, r.body, r.headers || ''); else req.onerror({ status: 0 }); return { abort() {} }; }
+  req.onerror({ status: 0 }); return { abort() {} };
+};
+const hdr = (o = {}) => [o.date != null ? `date: ${new Date(o.date).toUTCString()}` : '', o.lm != null ? `last-modified: ${new Date(o.lm).toUTCString()}` : '', `cache-control: public, max-age=${o.maxAge ?? 5}`].filter(Boolean).join('\r\n');
+const vars = url => T(() => JSON.parse(decodeURIComponent(new URL(url).searchParams.get('variables'))), null);
+const metaOf = url => T(() => new URL(url).searchParams.get('meta'), '');
+const ncaaReqs = () => GM.reqs.filter(r => T(() => new URL(r.url).host, '') === NHOST);
+const pbpReqs = () => GM.reqs.filter(r => NBA_PBP.test(r.url));
+
+// ---------- the made-up women's game: Coastal Bay State Pelicans at Ridgeline Rams, 3rd quarter, 4:37 left, 41-38 (7 PM Eastern Dec 17)
+const WG = (o = {}) => ({ id: 601, sport: 'ncaaw', status: 'inprogress', period: 3, periodName: '3rd', timeRemainingMinutes: 4, timeRemainingSeconds: 37, awayTeamScore: 41, homeTeamScore: 38, dateTime: '2026-12-18T00:00:00Z', awayTeam: { key: 'CBST', name: 'Pelicans' }, homeTeam: { key: 'RDG', name: 'Rams' }, ...o });
+const W_NAMES = { a: ['CBST', 'Pelicans', 'Coastal Bay State', 'Coastal Bay State Pelicans'], h: ['RDG', 'Rams', 'Ridgeline', 'Ridgeline Rams'] };
+const team = (home, short, six, score = '') => ({ isHome: home, nameShort: short, name6Char: six, seoname: short.toLowerCase().replace(/[^a-z]+/g, '-'), score });
+const contest = (id, a, h, o = {}) => ({ contestId: id, gameState: o.gs || 'I', statusCodeDisplay: o.sd || 'live', currentPeriod: o.per ?? '3rd', contestClock: o.clk ?? '04:37', startTimeEpoch: o.start ?? 1797552000, teams: [a, h] });
+const LIST = () => ({ data: { contests: [
+  contest('6650002', team(false, 'Coastal Bay', 'COASTB', '20'), team(true, 'Hillcrest', 'HILLCR', '22')), // (a decoy: the same school without "St." — never the game)
+  contest('6650001', team(false, 'Coastal Bay St.', 'CBAYST', '41'), team(true, 'Ridgeline', 'RIDGLN', '38')),
+  contest('6650003', team(false, 'Maple Valley', 'MAPLEV'), team(true, 'Ridgeway', 'RIDGWY'), { gs: 'P', sd: 'pre', per: '', clk: '' }),
+] } });
+const GAME = (o = {}) => ({ data: { contests: [{ id: '6650001', clock: o.clk ?? '04:20', currentPeriod: o.per ?? '3rd', gameState: o.gs || 'I', statusCodeDisplay: o.sd || 'live', finalMessage: '', teams: [{ isHome: false, nameShort: 'Coastal Bay St.', score: o.a ?? 41 }, { isHome: true, nameShort: 'Ridgeline', score: o.h ?? 38 }] }] } });
+function setGame(S, g, names, key = `${g.sport}:${g.id}`) { Object.assign(S.cur, { key, sport: g.sport, watch: { id: g.id, sport: g.sport }, gameId: g.id, game: g, gameAt: NOW, data: { sport: g.sport, label: 'game', names } }); S.view.open = true; S.settings.kalshiClock = false; }
+const tick = (S, n = 1, step = 600) => { for (let i = 0; i < n; i++) { S.extTick(NOW, () => true); NOW += step; } };
+const src = (S, name) => S.extState && S.cur && S.extState.get(S.cur.key)?.srcs?.[name];
+
+(async () => {
+  // ============ 1. the new host and the sources by sport ============
+  {
+    const store = {}, S = L(store);
+    check('the header has its own @connect line for NCAA.com\'s feed (the user\'s "Yes please"), the other hosts as they were', /^\/\/ @connect\s+sdataprod\.ncaa\.com$/m.test(SRC) && /^\/\/ @connect\s+cdn\.nba\.com$/m.test(SRC) && /^\/\/ @connect\s+site\.api\.espn\.com$/m.test(SRC) && /^\/\/ @connect\s+api-web\.nhle\.com$/m.test(SRC));
+    check('…and nothing else of NCAA.com\'s or the NBA\'s: no www.ncaa.com, data.ncaa.com, stats.nba.com or wnba.com line', !/^\/\/ @connect\s+(www\.ncaa\.com|data\.ncaa\.com|stats\.nba\.com|.*wnba\.com)\s*$/m.test(SRC));
+    check('the request record takes a GET to NCAA.com as an outside scoreboard\'s, and says so', T(() => S.netOk({ 'GET sdataprod.ncaa.com': 3, 'GET cdn.nba.com': 2 }), false) === true && /GET to outside scoreboards for the live clock/.test(T(() => S.netWords({ 'GET sdataprod.ncaa.com': 1 }), '')), T(() => S.netWords({ 'GET sdataprod.ncaa.com': 1 })));
+    check('…never a POST to it, nor another host of NCAA.com\'s', T(() => S.netOk({ 'POST sdataprod.ncaa.com': 1 }), true) === false && T(() => S.netOk({ 'GET www.ncaa.com': 1 }), true) === false);
+    const E = S.EXT_SPORTS || {};
+    check('the sources: college basketball NCAA.com first, then Kalshi\'s (only when on), ESPN; the NBA its own scoreboard, its play-by-play, Kalshi\'s, ESPN; the WNBA as before (its play-by-play is on another host — not asked)', JSON.stringify(E.ncaaw) === '["ncaa","kalshi","espn"]' && JSON.stringify(E.ncaam) === '["ncaa","kalshi","espn"]' && JSON.stringify(E.nba) === '["nba","nbap","kalshi","espn"]' && JSON.stringify(E.wnba) === '["kalshi","espn"]' && JSON.stringify(E.nhl) === '["nhl","kalshi","espn"]', E);
+  }
+
+  // ============ 2. NCAA.com: finding the game, the request, the cadence, the sightings ============
+  {
+    GM.reqs.length = 0;
+    const store = {}, S = L(store);
+    const list = LIST(); let serverAhead = -2000; // (NCAA.com's clock 2 s behind this computer's)
+    GM.ncaa = req => { const m = metaOf(req.url); if (m === 'GetContests_web') return { body: list, headers: hdr({ date: NOW + serverAhead, lm: NOW + serverAhead }) }; if (m === 'GetGamecenterGameById_web') return GM.game(req); return null; };
+    GM.game = () => ({ body: GAME(), headers: hdr({ date: NOW + serverAhead, lm: NOW + serverAhead - 3000 }) });
+    setGame(S, WG(), W_NAMES);
+    tick(S, 1);
+    const q = ncaaReqs();
+    check('the first ask: NCAA.com\'s day list of women\'s D1 games for the game\'s Eastern day (12/17/2026, the 2026 season) — one request', q.length === 1 && metaOf(q[0].url) === 'GetContests_web' && JSON.stringify(vars(q[0].url)) === '{"sportCode":"WBB","division":1,"seasonYear":2026,"contestDate":"12/17/2026"}', q.map(r => r.url));
+    check('…written as NCAA.com\'s own pages write it (the date\'s slashes escaped) and passing the fixed-shape check (NCAA_URL)', q[0] && /contestDate%22%3A%2212%5C%2F17%5C%2F2026%22/.test(q[0].url) && T(() => S.NCAA_URL.test(q[0].url), false) === true, q[0] && q[0].url);
+    check('…exactly 1.29\'s outside-clock GET: anonymous (no cookies), no headers of ours, no body, redirect: \'error\', 8 s', q[0] && Object.keys(q[0]).sort().join(',') === KEYS && q[0].method === 'GET' && q[0].anonymous === true && q[0].redirect === 'error' && q[0].timeout === 8000 && !('headers' in q[0]) && !('data' in q[0]), q[0] && Object.keys(q[0]).sort().join(','));
+    const st = src(S, 'ncaa');
+    check('the game found: "Coastal Bay St." @ "Ridgeline" is Coastal Bay State at Ridgeline (the word matcher: St. = State), never the decoy "Coastal Bay" @ "Hillcrest"', st && st.id === '6650001' && st.flip === false && st.phase === 'poll', st && { id: st.id, phase: st.phase, why: st.why });
+    check('…the 🔧 line names the teams and the start, no id of NCAA.com\'s', st && /CBAYST @ RIDGLN, start 2026-12-18 00:00 UTC/.test(st.label) && !/6650001/.test(st.label), st && st.label);
+    const o0 = (S.extObs?.ncaa || []).filter(x => x.key === S.cur.key);
+    check('…and the list\'s own entry is the first sighting (04:37 in the 3rd, the score Real\'s): dated when NCAA.com made the list', o0.length === 1 && o0[0].left === 277 && o0[0].period === 3, o0);
+    // the cadence: the game read every 5 s at most from an answer
+    const t0 = NOW; let n0 = ncaaReqs().length;
+    for (let i = 0; i < 100; i++) { const c = 260 - i; GM.game = () => ({ body: GAME({ clk: `0${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}` }), headers: hdr({ date: NOW + serverAhead, lm: NOW + serverAhead - 1000 }) }); tick(S, 1); }
+    const games = ncaaReqs().slice(n0).filter(r => metaOf(r.url) === 'GetGamecenterGameById_web');
+    const gaps = games.map((r, i) => (i ? GM.at.get(r) - GM.at.get(games[i - 1]) : null));
+    check('the game itself then: GetGamecenterGameById_web with { id, week: null, staticTestEnv: null }, through NCAA_URL', games.length > 0 && games.every(r => JSON.stringify(vars(r.url)) === '{"id":"6650001","week":null,"staticTestEnv":null}' && T(() => S.NCAA_URL.test(r.url), false)), games[0] && games[0].url);
+    check('…every 5 s at most from an answer (its max-age 5; NCAA.com\'s own page polls every 5 s) — 60 s of ticks every 600 ms: 12 reads, not more', games.length >= 11 && games.length <= 12, [games.length, (NOW - t0) / 1000]);
+    // a longer max-age: that long
+    n0 = ncaaReqs().length; const t1 = NOW;
+    GM.game = () => ({ body: GAME({ clk: '02:00' }), headers: hdr({ date: NOW + serverAhead, lm: NOW + serverAhead - 1000, maxAge: 12 }) });
+    tick(S, 100);
+    const g2 = ncaaReqs().slice(n0);
+    check('…an answer whose max-age is longer (12 s): asked no sooner than that — 60 s, 5 or 6 reads', g2.length >= 5 && g2.length <= 6, [g2.length, (NOW - t1) / 1000]);
+    // the sightings' dating
+    const S2 = L({}); GM.reqs.length = 0; setGame(S2, WG(), W_NAMES);
+    GM.game = () => ({ body: GAME({ clk: '04:30' }), headers: hdr({ date: NOW + serverAhead, lm: NOW + serverAhead - 3000 }) });
+    tick(S2, 1); tick(S2, 1, 6000); tick(S2, 1);
+    const ob = (S2.extObs?.ncaa || []).filter(x => x.key === S2.cur.key), last = ob[ob.length - 1];
+    // what it should be: Last-Modified (3 s before NCAA.com's Date) + 500 ms (the middle of its second) + this computer's lead (2 s)
+    const want = (r => r && GM.at.get(r) - 3000)(ncaaReqs().filter(r => metaOf(r.url) === 'GetGamecenterGameById_web').pop());
+    check('a sighting is dated when NCAA.com made the answer: its Last-Modified on this computer\'s clock (by the Date header) — 3 s before it came, give or take the second', last && last.left === 270 && Math.abs(last.at - want) <= 600, last && { at: last.at - NOW, want: want - NOW });
+    check('…the clock read as NCAA.com writes it: "06:36" 396, ":45" 45, "0:45.3" 45.3 (the last minute in tenths), "45.3" 45.3; nonsense none', T(() => [S.ncaaSecs('06:36'), S.ncaaSecs(':45'), S.ncaaSecs('0:45.3'), S.ncaaSecs('45.3'), S.ncaaSecs('7:61'), S.ncaaSecs('')].join(), '') === '396,45,45.3,45.3,,');
+    check('…the period: "1st"…"4th" in the women\'s game, men\'s "1st" / "2nd" (a "3rd" is no men\'s period), "OT" the first overtime, "2OT" the second; "HALFTIME" none', T(() => [S.ncaaPeriod('3rd', 'ncaaw'), S.ncaaPeriod('3rd', 'ncaam'), S.ncaaPeriod('2nd', 'ncaam'), S.ncaaPeriod('OT', 'ncaaw'), S.ncaaPeriod('2OT', 'ncaam'), S.ncaaPeriod('HALFTIME', 'ncaam')].join(), '') === '3,,2,5,4,', T(() => [S.ncaaPeriod('3rd', 'ncaaw'), S.ncaaPeriod('3rd', 'ncaam'), S.ncaaPeriod('2nd', 'ncaam'), S.ncaaPeriod('OT', 'ncaaw'), S.ncaaPeriod('2OT', 'ncaam'), S.ncaaPeriod('HALFTIME', 'ncaam')]));
+    // an older copy, a too-old Last-Modified, no Last-Modified
+    const before = ob.length;
+    GM.game = () => ({ body: GAME({ clk: '04:10' }), headers: hdr({ date: NOW + serverAhead, lm: NOW + serverAhead - 20000 }) });
+    tick(S2, 1, 6000); tick(S2, 1);
+    const ob2 = (S2.extObs?.ncaa || []).filter(x => x.key === S2.cur.key);
+    check('…a copy older than one already read (another cache\'s): nothing taken', ob2.length === before, ob2.slice(before));
+    GM.game = () => ({ body: GAME({ clk: '04:00' }), headers: hdr({ date: NOW + serverAhead, lm: NOW + serverAhead + 1000 - 90000 + 90000 }) });
+    tick(S2, 1, 6000); tick(S2, 1);
+    GM.game = () => ({ body: GAME({ clk: '03:50' }), headers: 'cache-control: public, max-age=5' });
+    tick(S2, 1, 6000); const sent = NOW; tick(S2, 1);
+    const ob3 = (S2.extObs?.ncaa || []).filter(x => x.key === S2.cur.key), l3 = ob3[ob3.length - 1];
+    check('…an answer with no Last-Modified: dated when it came', l3 && l3.left === 230 && Math.abs(l3.at - sent) <= 700, l3 && l3.at - sent);
+    // Real's period and score
+    const used = src(S2, 'ncaa').used, ign = src(S2, 'ncaa').ignored, brk = src(S2, 'ncaa').brk;
+    GM.game = () => ({ body: GAME({ clk: '03:40', per: '4th' }), headers: hdr({ date: NOW, lm: NOW - 500 }) }); tick(S2, 1, 6000); tick(S2, 1);
+    GM.game = () => ({ body: GAME({ clk: '03:30', a: 50 }), headers: hdr({ date: NOW, lm: NOW - 500 }) }); tick(S2, 1, 6000); tick(S2, 1);
+    check('a sighting only in Real\'s period with Real\'s score: NCAA.com\'s 4th while Real shows the 3rd, and a score 9 points off — both set aside', src(S2, 'ncaa').used === used && src(S2, 'ncaa').ignored === ign + 2, [src(S2, 'ncaa').used - used, src(S2, 'ncaa').ignored - ign]);
+    GM.game = () => ({ body: GAME({ clk: '', per: 'HALFTIME' }), headers: hdr({ date: NOW, lm: NOW - 500 }) }); tick(S2, 1, 6000); tick(S2, 1);
+    check('…"HALFTIME" (no clock to run): a break, no sighting', src(S2, 'ncaa').brk === brk + 1 && src(S2, 'ncaa').used === used, [src(S2, 'ncaa').brk - brk]);
+    GM.game = () => ({ body: GAME({ clk: '', per: 'FINAL', gs: 'F', sd: 'final' }), headers: hdr({ date: NOW, lm: NOW - 500 }) }); tick(S2, 1, 6000); tick(S2, 1);
+    const nF = ncaaReqs().length; tick(S2, 100);
+    check('…the final: NCAA.com is done with the game — not asked again', src(S2, 'ncaa').phase === 'done' && ncaaReqs().length === nF, [src(S2, 'ncaa').phase, ncaaReqs().length - nF]);
+    check('never two at once: each request answered before the next went (the stand-in answers at once; 160 ticks, every NCAA.com request\'s own)', ncaaReqs().every((r, i, a) => !i || GM.at.get(r) >= GM.at.get(a[i - 1])));
+  }
+
+  // ============ 3. NCAA.com: the neighbouring day, the 10-minute list, the men's game, none rather than a guess ============
+  {
+    GM.reqs.length = 0;
+    const S = L({}); let lists = 0;
+    const MG = { id: 702, sport: 'ncaam', status: 'inprogress', period: 1, periodName: '1st', timeRemainingMinutes: 12, timeRemainingSeconds: 5, awayTeamScore: 14, homeTeamScore: 19, dateTime: '2027-03-05T02:00:00Z', awayTeam: { key: 'LKT', name: 'Owls' }, homeTeam: { key: 'NFST', name: 'Bison' } };
+    const MN = { a: ['LKT', 'Owls', 'Lakeshore Tech', 'Lakeshore Tech Owls'], h: ['NFST', 'Bison', 'Northfield State', 'Northfield State Bison'] };
+    GM.ncaa = req => { const m = metaOf(req.url), v = vars(req.url); if (m !== 'GetContests_web') return { body: { data: { contests: [] } } }; lists++;
+      if (v.contestDate === '03/04/2027') return { body: { data: { contests: [contest('7700001', team(false, 'Other', 'OTHER'), team(true, 'Teams', 'TEAMS'))] } } };
+      return { body: { data: { contests: [contest('7700009', team(false, 'Lakeshore Tech', 'LAKTEC', '14'), team(true, 'Northfield St.', 'NFLDST', '19'), { per: '1st', clk: '12:05', start: 1804212000 })] } } }; };
+    NOW = Date.parse('2027-03-05T02:40:00Z'); setGame(S, MG, MN); tick(S, 1); NOW += 1500; tick(S, 1);
+    const L1 = ncaaReqs().filter(r => metaOf(r.url) === 'GetContests_web').map(r => vars(r.url));
+    check('a men\'s game (9 PM Eastern Mar 4, 2027): MBB, the 2026 season; not on its day\'s list → the neighbouring day\'s a second later, found there', JSON.stringify(L1) === '[{"sportCode":"MBB","division":1,"seasonYear":2026,"contestDate":"03/04/2027"},{"sportCode":"MBB","division":1,"seasonYear":2026,"contestDate":"03/05/2027"}]' && src(S, 'ncaa')?.id === '7700009', [L1, src(S, 'ncaa') && src(S, 'ncaa').why]);
+    // the list from memory: another game of the same day in this tab, within 10 minutes → no list request
+    const MG2 = { ...MG, id: 703 }, before = lists;
+    setGame(S, MG2, MN); NOW += 60000; tick(S, 1); NOW += 1500; tick(S, 1); // (its day's list, then the neighbouring day's — both from memory)
+    check('the day\'s list is kept 10 minutes in tab memory: another of its games put on screen a minute later finds its game with no list request', lists === before && src(S, 'ncaa')?.id === '7700009', [lists - before, src(S, 'ncaa') && src(S, 'ncaa').phase]);
+    const kept = T(() => [...S.ncaaLists.values()][0], null);
+    check('…what it keeps: ids, starts and names only — no clock, no score, nothing of the answer itself', kept && kept.list.every(e => Object.keys(e).sort().join(',') === 'a,h,id,start'), kept && kept.list[0]);
+    setGame(S, { ...MG, id: 704 }, MN); NOW += 10 * 60000; tick(S, 1);
+    check('…past 10 minutes: read again', lists > before, lists - before);
+    // two equal fits: none
+    const S3 = L({}); GM.reqs.length = 0;
+    GM.ncaa = req => ({ body: { data: { contests: [contest('1', team(false, 'Lakeshore Tech', 'LAKTEC'), team(true, 'Northfield St.', 'NFLDST'), { start: 1804212000 }), contest('2', team(false, 'Lakeshore Tech', 'LAKTEC'), team(true, 'Northfield St.', 'NFLDST'), { start: 1804212000 })] } } });
+    setGame(S3, MG, MN); tick(S3, 1); NOW += 1500; tick(S3, 1);
+    check('two games that fit equally well: none rather than a guess — and nothing more asked', src(S3, 'ncaa')?.phase === 'none' && src(S3, 'ncaa')?.id == null && (T(() => { NOW += 60000; const n = ncaaReqs().length; tick(S3, 20); return ncaaReqs().length - n; }, 1) === 0), src(S3, 'ncaa') && [src(S3, 'ncaa').phase, src(S3, 'ncaa').why]);
+  }
+
+  // ============ 4. NCAA.com off for this version — never worked around ============
+  for (const [kind, body, words] of [
+    ['unknown', { errors: [{ message: 'PersistedQueryNotFound', extensions: { code: 'PERSISTED_QUERY_NOT_FOUND' } }] }, /query is unknown/],
+    ['error', { errors: [{ message: 'Internal server error' }] }, /error instead of the game/],
+    ['nodata', { data: null }, /no data/],
+  ]) {
+    GM.reqs.length = 0; NOW = Date.parse('2026-12-18T00:40:00Z');
+    const store = {}, S = L(store);
+    GM.ncaa = req => (metaOf(req.url) === 'GetContests_web' ? { body: LIST(), headers: hdr({ date: NOW, lm: NOW }) } : { body });
+    setGame(S, WG(), W_NAMES); tick(S, 1); NOW += 5000; tick(S, 1);
+    const n = ncaaReqs().length;
+    check(`an answer that ${kind === 'unknown' ? 'says the persisted query is unknown' : kind === 'error' ? 'is an error (no data)' : 'has no data'}: NCAA.com off for this version at once (a flag in storage — the source\'s name, the version)`, S.extDead?.ncaa === 'version' && store.extNever?.ncaa?.v === 'test' && store.extNever.ncaa.q === 1 && store.extNever.ncaa.n >= 2, [S.extDead && S.extDead.ncaa, store.extNever]);
+    tick(S, 600, 1000);
+    check('…not asked again (10 minutes of the game on screen) — and never NCAA.com\'s page or any other address of it for a new hash', ncaaReqs().length === n && GM.reqs.every(r => !/ncaa\.com/.test(r.url) || T(() => S.NCAA_URL.test(r.url), false)), [ncaaReqs().length - n, GM.reqs.filter(r => /ncaa\.com/.test(r.url)).map(r => r.url.slice(0, 60))]);
+    const D = S.diag ? JSON.stringify(S.diag) : '';
+    const line = (T(() => S.diagReport(), '') || '').split('\n').filter(x => /^\[An outside clock was turned off for this version\]/.test(x));
+    check('…one 🔧 line naming the source and the kind, and nothing of the game in it', (D.match(/An outside clock was turned off for this version/g) || []).length >= 1 && line.length === 1 && /NCAA\.com/.test(line[0]) && words.test(line[0]) && /never worked around/.test(line[0]) && !/6650001|Coastal|Ridgeline|04:20/.test(line[0]), line);
+    if (kind === 'unknown') {
+      const S2 = L(store); GM.reqs.length = 0; setGame(S2, WG({ id: 602 }), W_NAMES); tick(S2, 50);
+      check('…a reload (the same storage): still off for this version — not one request to NCAA.com', S2.extDead?.ncaa === 'version' && ncaaReqs().length === 0, ncaaReqs().length);
+      check('…the 🔧 report says so: "OFF for this version (its query was refused — never worked around)"', /OFF for this version \(its query was refused — never worked around\)/.test(T(() => S.extReport(), '')), T(() => S.extReport(), ''));
+    }
+  }
+  {
+    // the game not on NCAA.com's answer (an empty list for its id): a failure — three a rest — never off for the version
+    GM.reqs.length = 0; NOW = Date.parse('2026-12-18T00:40:00Z');
+    const store = {}, S = L(store);
+    GM.ncaa = req => (metaOf(req.url) === 'GetContests_web' ? { body: LIST() } : { body: { data: { contests: [] } } });
+    setGame(S, WG(), W_NAMES); tick(S, 60, 1000);
+    check('an answer with data but no game in it (an unknown id): a failure — three rest it 5 minutes — never off for the version', !S.extDead?.ncaa && !store.extNever?.ncaa && src(S, 'ncaa')?.rests >= 1, [S.extDead && S.extDead.ncaa, src(S, 'ncaa') && src(S, 'ncaa').rests]);
+  }
+
+  // ============ 5. the NBA's play-by-play ============
+  {
+    GM.reqs.length = 0; NOW = Date.parse('2026-12-18T02:00:00Z');
+    const store = {}, S = L(store);
+    const NG = (o = {}) => ({ id: 881, sport: 'nba', status: 'inprogress', period: 4, periodName: '4th', timeRemainingMinutes: 1, timeRemainingSeconds: 40, awayTeamScore: 100, homeTeamScore: 98, dateTime: '2026-12-18T00:30:00Z', awayTeam: { key: 'PHI', name: '76ers' }, homeTeam: { key: 'ATL', name: 'Hawks' }, ...o });
+    const GID = '0022600123';
+    let sbOk = false;
+    const SB = () => ({ scoreboard: { games: [{ gameId: GID, gameStatus: 2, gameTimeUTC: '2026-12-18T00:30:00Z', period: 4, gameClock: 'PT01M40.00S', awayTeam: { teamTricode: 'PHI', teamName: '76ers', teamCity: 'Philadelphia', score: 100 }, homeTeam: { teamTricode: 'ATL', teamName: 'Hawks', teamCity: 'Atlanta', score: 98 } }] } });
+    let acts = [], pbpGame = GID, skew = -1500; // (the CDN's clock 1.5 s behind this computer's)
+    GM.nba = req => { if (/todaysScoreboard/.test(req.url)) return sbOk ? { body: SB(), headers: hdr({ date: NOW + skew }) } : null; if (NBA_PBP.test(req.url)) return { body: { meta: { version: 1 }, game: { gameId: pbpGame, actions: acts } }, headers: hdr({ date: NOW + skew, maxAge: 3 }) }; return null; };
+    setGame(S, NG(), { a: ['PHI', '76ers', 'Philadelphia 76ers'], h: ['ATL', 'Hawks', 'Atlanta Hawks'] });
+    tick(S, 20);
+    check('the play-by-play waits for the NBA\'s scoreboard to match the game: none asked while it hasn\'t (the scoreboard not answering)', pbpReqs().length === 0 && src(S, 'nbap')?.phase === 'wait', src(S, 'nbap') && src(S, 'nbap').phase);
+    sbOk = true; NOW += 7000;
+    const iso = ms => new Date(ms + skew).toISOString(); // (the play's own moment as the NBA writes it — on its clock)
+    const A = (n, ty, sub, clk, o = {}) => ({ actionNumber: n, actionType: ty, subType: sub, clock: clk, period: o.p ?? 4, periodType: o.pt || 'REGULAR', timeActual: iso(o.t), scoreAway: String(o.a ?? 100), scoreHome: String(o.h ?? 98), ...(o.res ? { shotResult: o.res } : null) });
+    const t = NOW;
+    acts = [A(500, '2pt', 'jumpshot', 'PT03M10.00S', { t: t - 200000, res: 'Made' }), A(560, 'rebound', 'defensive', 'PT01M58.00S', { t: t - 30000 }), A(561, 'foul', 'personal', 'PT01M52.40S', { t: t - 20000 }), A(562, 'freethrow', '1 of 2', 'PT01M52.40S', { t: t - 12000 })];
+    tick(S, 1); tick(S, 1);
+    const pq = pbpReqs();
+    check('once the scoreboard matched: the play-by-play by its ten-digit id — cdn.nba.com/static/json/liveData/playbyplay/playbyplay_{id}.json, through NBAP_URL', pq.length >= 1 && pq[0].url === `https://cdn.nba.com/static/json/liveData/playbyplay/playbyplay_${GID}.json` && T(() => S.NBAP_URL.test(pq[0].url), false), pq.map(r => r.url));
+    check('…exactly 1.29\'s outside-clock GET (anonymous, no headers, no body, redirect: \'error\', 8 s)', pq[0] && Object.keys(pq[0]).sort().join(',') === KEYS && pq[0].method === 'GET' && pq[0].anonymous === true && pq[0].redirect === 'error' && pq[0].timeout === 8000);
+    check('…the 🔧 line names no id', src(S, 'nbap') && !/0022600123/.test(src(S, 'nbap').label), src(S, 'nbap') && src(S, 'nbap').label);
+    const ob = () => (S.extObs?.nbap || []).filter(x => x.key === S.cur.key);
+    const o1 = ob(), got = pq[0] && GM.at.get(pq[0]);
+    check('the first answer: only its last minute\'s plays (the rest of the game is past) — the rebound 30 s back and the foul, not the basket 3 minutes back (the free throw at the foul\'s clock adds nothing new)', o1.length === 2 && o1[0].left === 118 && o1[1].left === 112.4, o1.map(x => [x.left, x.stop, x.at - got]));
+    check('…each dated at its own moment (timeActual) on this computer\'s clock by the Date header: 30 s and 20 s before the answer, give or take the second', o1.length === 2 && Math.abs(o1[0].at - (t - 30000)) <= 600 && Math.abs(o1[1].at - (t - 20000)) <= 600, o1.map(x => x.at - t));
+    check('…a foul stops the clock (a stop); a rebound doesn\'t', o1.length === 2 && !o1[0].stop && o1[1].stop === true, o1.map(x => x.stop));
+    // the cadence: the scoreboard's (3.6 s from an answer; its max-age 3)
+    const n0 = pbpReqs().length; const tq = NOW; tick(S, 60); const gp = pbpReqs().slice(n0);
+    check('read at the NBA scoreboard\'s cadence: every 3.6 s at most from an answer — 36 s of ticks, 9 or 10 reads', gp.length >= 9 && gp.length <= 10, [gp.length, (NOW - tq) / 1000]);
+    // the stops — and what isn't one
+    const tt = NOW; acts = [...acts,
+      A(563, 'freethrow', '2 of 2', 'PT01M52.40S', { t: tt - 9000, h: 99 }), A(564, 'jumpball', 'startperiod', 'PT01M52.40S', { t: tt - 8500, h: 99 }),
+      A(565, '2pt', 'layup', 'PT01M40.00S', { t: tt - 6000, res: 'Made', a: 102, h: 99 }), A(566, 'rebound', 'offensive', 'PT01M30.00S', { t: tt - 5000, a: 102, h: 99 }),
+      A(567, 'timeout', 'full', 'PT01M28.00S', { t: tt - 4000, a: 102, h: 99 }), A(568, 'substitution', 'in', 'PT01M28.00S', { t: tt - 3500, a: 102, h: 99 }), A(569, 'violation', 'kickedball', 'PT01M20.00S', { t: tt - 2500, a: 102, h: 99 })];
+    S.cur.game = NG({ awayTeamScore: 102, homeTeamScore: 99, timeRemainingSeconds: 28 }); S.cur.gameAt = NOW;
+    NOW += 4000; tick(S, 1);
+    const o2 = ob().slice(o1.length);
+    check('the stops: a made shot in the last 2:00 of the 4th, a timeout, a violation — each taken as a stop (a second free throw, a jump ball and a substitution at a clock already taken as a stop add nothing new)', o2.length === 4 && [100, 88, 80].every(v => o2.some(x => Math.abs(x.left - v) < 0.01 && x.stop)), o2.map(x => [x.left, !!x.stop]));
+    check('…a rebound (play on) is no stop', o2.some(x => Math.abs(x.left - 90) < 0.01 && !x.stop), o2.map(x => [x.left, !!x.stop]));
+    check('the stop rule itself: a made 2 or 3 in the last 2:00 of the 4th or of overtime stops the clock, not in the 2nd quarter nor at 2:30 of the 4th; a miss never; a period\'s end does; a rebound doesn\'t', T(() => [
+      S.nbapStop({ actionType: '2pt', shotResult: 'Made' }, 4, 100, 4), S.nbapStop({ actionType: '3pt', shotResult: 'Made' }, 5, 60, 4), S.nbapStop({ actionType: '2pt', shotResult: 'Made' }, 2, 100, 4), S.nbapStop({ actionType: '2pt', shotResult: 'Made' }, 4, 150, 4),
+      S.nbapStop({ actionType: '3pt', shotResult: 'Missed' }, 4, 30, 4), S.nbapStop({ actionType: 'period', subType: 'end' }, 2, 0, 4), S.nbapStop({ actionType: 'rebound' }, 4, 30, 4), S.nbapStop({ actionType: 'jumpball' }, 1, 720, 4)].join(), '') === 'true,true,false,false,false,true,false,true');
+    check('…the NBA\'s clock "PT05M32.00S" is 332, "PT00M04.70S" 4.7', T(() => [S.nbapSecs('PT05M32.00S'), S.nbapSecs('PT00M04.70S'), S.nbapSecs('5:32')].join(), '') === '332,4.7,');
+    // Real's period and score; overtime numbered as Real's
+    const ign = src(S, 'nbap').ignored;
+    acts = [...acts, A(570, 'foul', 'personal', 'PT01M10.00S', { t: NOW - 2000, a: 109, h: 99 })]; NOW += 4000; tick(S, 1);
+    check('a play whose score isn\'t Real\'s (7 points off): set aside', src(S, 'nbap').ignored === ign + 1, src(S, 'nbap').ignored - ign);
+    S.cur.game = NG({ period: 5, periodName: 'OT', timeRemainingMinutes: 4, timeRemainingSeconds: 50, awayTeamScore: 104, homeTeamScore: 104 }); S.cur.gameAt = NOW;
+    acts = [...acts, A(580, 'foul', 'shooting', 'PT04M48.00S', { t: NOW - 1500, p: 1, pt: 'OVERTIME', a: 104, h: 104 })]; NOW += 4000; tick(S, 1);
+    const o5 = ob().pop();
+    check('…an overtime play (the NBA\'s period 1, OVERTIME) is Real\'s 5th period', o5 && o5.period === 5 && o5.left === 288, o5);
+    // another game's answer: a failure; the game's end
+    const f0 = src(S, 'nbap').failed; pbpGame = '0022600999'; NOW += 4000; tick(S, 1); pbpGame = GID;
+    check('an answer for another game (its gameId not the one asked): a failure, nothing taken', src(S, 'nbap').failed === f0 + 1);
+    acts = [...acts, A(700, 'game', 'end', 'PT00M00.00S', { t: NOW - 1000, p: 1, pt: 'OVERTIME', a: 110, h: 108 })]; NOW += 7000; tick(S, 1);
+    const nE = pbpReqs().length; tick(S, 60);
+    check('the game\'s end: the play-by-play is done — not asked again', src(S, 'nbap').phase === 'done' && pbpReqs().length === nE, [src(S, 'nbap').phase, pbpReqs().length - nE]);
+    // nothing stored or sent
+    S.netFlush && S.netFlush();
+    const keys = Object.keys(store).filter(k => !['settings'].includes(k)), J = JSON.stringify(store);
+    check('nothing of either feed in storage: only the request counts (outside scoreboards: netx — NCAA.com\'s and the NBA\'s GETs)', keys.every(k => ['netx', 'net', 'netp', 'diag', 'extNever'].includes(k)) && !/0022600123|6650001|PT01M|freethrow|timeActual|Hawks|76ers/.test(J), [keys, J.slice(0, 200)]);
+    check('…the request record counts them as outside scoreboards\' (netx), apart from Real\'s', /cdn\.nba\.com/.test(JSON.stringify(store.netx || {})), store.netx);
+    const D = T(() => S.diagReport(), '');
+    check('…and the problem log has nothing of them but counts and on / off: no play, no clock of theirs, no id (the NBA\'s scoreboard\'s own line names its game as before 1.69)', /the NBA's play-by-play: matched the scoreboard's game — asked \d+, answered \d+/.test(D) && !/0022600123|PT01M|freethrow|timeActual/.test(D.replace(/\(NBA game 0022600123\)/g, '')), D.split('\n').filter(x => /play-by-play/.test(x)).map(x => x.slice(0, 400)));
+    const es = T(() => JSON.stringify(S.edgeSummary ? S.edgeSummary({ sport: 'nba', id: 881, pred: {} }) : {}), '');
+    check('…nor in Edge\'s summary', !/nbap|ncaa\.com|play-by-play/.test(es));
+  }
+
+  // ============ 6. whose clock, and the fusion ============
+  {
+    const S = L({});
+    const w1 = T(() => S.clockWho({ from: 'nbap', moved: 0, refFrom: 'nbap', behind: 2.2 }), ''), w2 = T(() => S.clockWho({ from: 'real', moved: 0, refFrom: 'ncaa', behind: 6 }), ''), w3 = T(() => S.clockWho({ from: 'ncaa', moved: 0, refFrom: 'ncaa', behind: 0 }), '');
+    check('clockWho names the two clocks: "the clock from the NBA\'s play-by-play", "the clock from NCAA.com\'s game feed"', /the clock from the NBA's play-by-play/.test(w1) && /the clock from NCAA\.com's game feed/.test(w3) && /Real's own clock/.test(w2), [w1, w2, w3]);
+    // the made-up simulation (tests/_clocksim.js — its parameters invented): Real's own clock sparse (pushed every 10–30 s, 3 s behind), ESPN
+    // 9 s behind; the play-by-play's plays dated at their own moments (0.3–1.5 s after the play), readable 2–6 s later, polled every 3.6 s
+    const SN = ['clockNow', 'clockEst', 'noteObs', 'extSee', 'cur', 'clockObs', 'glideTo', 'settings', 'extLags'].filter(has);
+    let a = 0, b = 0, n = 0, ref = 0, refN = 0;
+    for (const seed of [1, 2, 3]) {
+      const r0 = T(() => scoreShown(load(SN, {}, { file: FILE }), 'nba', 'sparse', seed), null), r1 = T(() => scoreShown(load(SN, {}, { file: FILE }), 'nba', 'sparse', seed, { nbap: 1 }), null);
+      if (!r0 || !r1 || typeof r1 !== 'object') { a = NaN; break; }
+      a += r0.err * r0.n; b += r1.err * r1.n; n += r0.n; ref += r1.refs.nbap || 0; refN += Object.values(r1.refs).reduce((x, y) => x + y, 0);
+    }
+    check('the fusion (made-up simulation, NBA, Real sparse): the play-by-play, dated at its plays\' own moments, is learnt as the reference most of the game (extLags — the least lag)', refN > 0 && ref / refN >= 0.8, [ref, refN]);
+    check('…and the clock follows it: clockNow\'s error well under half of what it is without (Real\'s clock and ESPN\'s alone)', Number.isFinite(a) && n > 0 && b / n < 0.6 * (a / n), [a / n, b / n]);
+  }
+  done();
+})().catch(e => { check(`the test itself ran — ${e && e.message}`, false); done(); });

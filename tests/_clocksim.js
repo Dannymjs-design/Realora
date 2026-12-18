@@ -12,10 +12,19 @@
 //         then a value a second back; a timeout flagged at some stoppages; each message available after a short made-up delay, polled
 //         every 2 s (the panel's own cadence) — a sighting when the clock changed (dated by the stamp), or a stop when a newer timeout was
 //         flagged.
+//   (1.69.0) two more made-up streams, each only when asked for, each with its own random sequence (the other streams stay as they
+//         were for every seed), in the shapes the research of Dec 17 2026 found — the parameters are assumptions, said in each:
+//         - ncaaStream: NCAA.com's game feed — event-stamped (its clock is the clock at the last play the stat crew logged, a play
+//           every 4–30 s: it holds, then steps), polled every 5 s, each answer made by NCAA.com up to 5 s before (its max-age) and dated by it
+//           (Last-Modified), a sighting when its clock changed;
+//         - nbapStream: the NBA's play-by-play — each play a sighting dated at its own moment (timeActual), a play that stops the clock
+//           a stop, each play readable a few seconds after it, polled every 3.6 s (the scoreboard's cadence).
 const SPORTS = {
   nhl: { len: 1200, play: [20, 60], stop: [15, 45], period: 2, periodName: '2nd' },
   nba: { len: 720, play: [10, 60], stop: [5, 60], period: 2, periodName: '2nd' },
   nfl: { len: 900, play: [25, 45], stop: [20, 90], period: 2, periodName: '2nd' },
+  ncaaw: { len: 600, play: [10, 60], stop: [5, 60], period: 2, periodName: '2nd' }, // (1.69.0: women's college quarters)
+  ncaam: { len: 1200, play: [10, 60], stop: [5, 60], period: 1, periodName: '1st' }, // (1.69.0: men's college halves)
 };
 const rng = seed => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const U = (r, [a, b]) => a + (b - a) * r();
@@ -29,8 +38,8 @@ function truth(sport, seed) {
   return { seg, C, R, end: Math.min(t, sp.len * 4) };
 }
 /** The sightings each stream makes, in the order they become known: { t (known at, s), kind: 'real' | 'nhl' | 'espn', ... }. */
-function streams(sport, seed, real, T) {
-  const r = rng(seed * 7 + 3), out = [], lagR = 3;
+function streams(sport, seed, real, T, lagR = 3) { // (1.69.0: lagR — Real's own lag, 3 s unless a measurement asks otherwise)
+  const r = rng(seed * 7 + 3), out = [];
   if (real === 'dense') { let last = null; for (let t = lagR; t < T.end; t += 0.25) { const v = Math.round(T.C(t - lagR)); if (v !== last) { out.push({ t, kind: 'real', src: 'store', left: v }); last = v; } } }
   else if (real === 'sparse') { let last = null; for (let t = lagR + U(r, [0, 5]); t < T.end; t += U(r, [10, 30])) { const v = Math.round(T.C(t - lagR)); if (v !== last) { out.push({ t, kind: 'real', src: 'store', left: v }); last = v; } } }
   else for (let t = lagR + U(r, [0, 5]); t < T.end; t += 15) out.push({ t, kind: 'real', src: 'read', left: Math.round(T.C(t - lagR)) });
@@ -58,6 +67,79 @@ function kalshiStream(seed, T) {
   }
   return out;
 }
+/** (1.69.0) A made-up NCAA.com-shaped stream (assumed parameters): the stat crew logs a play every 4–30 s while the clock runs and one at
+ *  each stoppage's whistle, each 1–4 s after it happened (the clock as it was at the play); NCAA.com's answer is made up to 5 s before it is
+ *  served (its max-age 5), polled every 5 s and in 0.15 s; a sighting { t (known at), kind: 'ncaa', at (its Last-Modified), left } when
+ *  its clock changed. */
+function ncaaStream(seed, T) {
+  const r = rng(seed * 17 + 11), plays = [], out = [];
+  for (const s of T.seg) {
+    if (s.run) { for (let t = s.t0 + U(r, [2, 12]); t < s.t1; t += U(r, [4, 30])) plays.push({ m: t, left: Math.max(0, Math.round(T.C(t))) }); }
+    else plays.push({ m: s.t0 + 0.2, left: Math.max(0, Math.round(T.C(s.t0))) }); // (the whistle: a foul, a timeout, a violation)
+  }
+  for (const p of plays) p.log = p.m + U(r, [1, 4]);
+  plays.sort((a, b) => a.log - b.log);
+  let lm = -Infinity, last = null;
+  for (let p = U(r, [0, 5]); p < T.end; p += 5) {
+    lm = Math.max(lm, p - U(r, [0, 5])); // (the answer as NCAA.com made it, up to 5 s before)
+    let v = null; for (const x of plays) { if (x.log > lm) break; v = x.left; }
+    if (v != null && v !== last) { out.push({ t: p + 0.15, kind: 'ncaa', at: lm, left: v }); last = v; }
+  }
+  return out;
+}
+/** (1.69.0) A made-up NBA-play-by-play-shaped stream (assumed parameters): a play every 3–14 s while the clock runs; at each stoppage a
+ *  play that stops the clock at its whistle (a foul, a timeout, a violation), and 0–2 more in it (free throws, a substitution); each dated
+ *  at its moment (timeActual, 0.3–1.5 s after the play), readable 2–6 s after that; polled every 3.6 s and in 0.15 s — a sighting
+ *  { t (known at), kind: 'nbap', at (timeActual), left, stop? } for each new play, in its order. */
+function nbapStream(seed, T) {
+  const r = rng(seed * 19 + 7), plays = [], out = [];
+  for (const s of T.seg) {
+    if (s.run) { for (let t = s.t0 + U(r, [2, 9]); t < s.t1; t += U(r, [3, 14])) plays.push({ m: t, left: T.C(t) }); }
+    else { const v = T.C(s.t0), n = Math.floor(r() * 3); plays.push({ m: s.t0 + 0.1, left: v, stop: true }); for (let i = 0; i < n; i++) { const t = s.t0 + U(r, [1, Math.max(1.1, s.t1 - s.t0 - 0.5)]); if (t < s.t1) plays.push({ m: t, left: v, stop: true }); } }
+  }
+  for (const p of plays) { p.ta = p.m + U(r, [0.3, 1.5]); p.ready = p.ta + U(r, [2, 6]); }
+  plays.sort((a, b) => a.ta - b.ta);
+  let k = 0; const ready = plays.slice().sort((a, b) => a.ready - b.ready), seen = new Set();
+  for (let p = U(r, [0, 3.6]); p < T.end; p += 3.6) {
+    while (k < ready.length && ready[k].ready <= p) seen.add(ready[k++]);
+    const fresh = plays.filter(x => seen.has(x) && !x.out); // (the feed lists every play readable by now; the new ones, in their order)
+    for (const x of fresh) { x.out = true; out.push({ t: p + 0.15, kind: 'nbap', at: Math.min(p + 0.15, x.ta), left: Math.round(x.left * 10) / 10, ...(x.stop ? { stop: true } : null) }); }
+  }
+  return out;
+}
+/** (1.69.0) The clock the panel shows (clockNow through glideTo, every 0.25 s) against the truth over one game, with or without the two new
+ *  streams: { err (clockNow's mean |error|), shown (the shown clock's), rises (times the shown clock went back up by 0.5 s or more), up
+ *  (the seconds it climbed in all), n, from (whose clock, per frame), refs (the reference stream, per frame) }. S: a script loaded with
+ *  ['clockNow', 'clockEst', 'noteObs', 'extSee', 'cur', 'clockObs', 'glideTo', 'settings'] (and 'extLags' for refs). o: { ncaa, nbap,
+ *  kalshi (the made-up Kalshi stream, for comparison), lagR (Real's own lag, s;
+ *  3 by default), noEspn }. */
+function scoreShown(S, sport, real, seed, o = {}) {
+  const sp = SPORTS[sport], T = truth(sport, seed), base = 1.75e12;
+  const ev = [...streams(sport, seed, real, T, o.lagR ?? 3), ...(o.ncaa ? ncaaStream(seed, T) : []), ...(o.nbap ? nbapStream(seed, T) : []), ...(o.kalshi ? kalshiStream(seed, T) : [])].sort((a, b) => a.t - b.t);
+  if (S.settings) S.settings.kalshiClock = !!o.kalshi;
+  Object.assign(S.cur, { key: `${sport}:8${seed}`, sport, watch: { id: +`8${seed}`, sport }, game: null });
+  const st = {}; for (const k of ['nhl', 'espn', 'ncaa', 'nbap', 'kalshi']) st[k] = { name: k, flip: false, hist: [], used: 0, ignored: 0, brk: 0 };
+  const gm = left => ({ id: +`8${seed}`, sport, status: 'inprogress', period: sp.period, periodName: sp.periodName, timeRemainingMinutes: Math.floor(left / 60), timeRemainingSeconds: Math.round(left % 60), awayTeamScore: 0, homeTeamScore: 0 });
+  let i = 0, prev = null, climb = 0; const e1 = [], e2 = [], from = {}, refs = {}; let rises = 0, up = 0;
+  for (let t = 1; t < T.end; t += 0.25) {
+    while (i < ev.length && ev[i].t <= t) {
+      const e = ev[i++], at = base + e.t * 1000;
+      if (e.kind === 'real') { S.cur.game = gm(e.left); S.cur.gameAt = at; S.noteObs(S.cur.game, at, e.src); }
+      else if (S.cur.game && !(o.noEspn && e.kind === 'espn')) S.extSee(e.kind, { state: 'in', period: sp.period, left: e.left, run: e.run, brk: false, a: 0, h: 0, ...(e.stop ? { stop: true } : null) }, e.at != null ? base + e.at * 1000 : at, st[e.kind]);
+    }
+    if (!S.cur.game || T.C(t) <= 0) continue;
+    const now = base + t * 1000, c = S.clockNow(now); if (!c) continue;
+    const v = S.glideTo(c, now);
+    if (prev != null && v > prev + 1e-6) climb += v - prev; else { if (climb >= 0.5) { rises++; up += climb; } climb = 0; }
+    prev = v;
+    if (t < 120) continue;
+    const tv = T.C(t); e1.push(Math.abs(c.left - tv)); e2.push(Math.abs(v - tv)); from[c.from] = (from[c.from] || 0) + 1;
+    if (S.extLags && Number.isInteger(t)) { const L = S.extLags(now), ks = Object.keys(L).filter(k => k !== 'base' && k !== 'n' && k !== 'via' && L[k] != null); const rf = ks.length ? ks.reduce((p, q) => (L[q] < L[p] ? q : p)) : 'none'; refs[rf] = (refs[rf] || 0) + 1; }
+  }
+  if (climb >= 0.5) { rises++; up += climb; }
+  const mean = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
+  return { err: mean(e1), shown: mean(e2), rises, up, n: e2.length, mins: T.end / 60, from, refs };
+}
 /** Scores the 1.24.2 estimator (Real's own stream alone) and the fused clockNow over one game: mean |error| against the truth, every
  *  second from 2 minutes in. S: a script loaded with ['clockNow', 'clockEst', 'noteObs', 'extSee', 'cur', 'clockObs']. */
 function score(S, sport, real, seed, o = {}) {
@@ -82,4 +164,4 @@ function score(S, sport, real, seed, o = {}) {
   const mean = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
   return { old: mean(err.old), fused: mean(err.fused), n: err.old.length, from };
 }
-module.exports = { SPORTS, truth, streams, kalshiStream, score, rng };
+module.exports = { SPORTS, truth, streams, kalshiStream, score, rng, ncaaStream, nbapStream, scoreShown };
