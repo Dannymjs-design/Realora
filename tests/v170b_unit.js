@@ -12,6 +12,10 @@
 //   8  the likely range is never wider at no more time left (bandHold)
 //   9  a combo's leg and a games list leg keep their own pricing (noPn); a line about the rest of the game too; before the game nothing moves
 //  10  the trend's memory: a card the newest prices keeps its looks as the newest's number; the older reading's looks left as they were
+//  R1–R7  the review of 6b07958: a goalie's goals against at the newest's moment (gaAt); a row the newest carried is its own card, never
+//      "older"; a watched line says it is priced by the newest (st.by, st.pn); a combo's leg by its own reading, said; a start Real stamped
+//      again; the newest projecting him out, said; the newest's numbers read as ownProj reads them (ranges × rangeFactor, the last of a stat
+//      written twice, each part's number at its moment). On 6b07958 (RP_FILE=) every R check but the guard R5b fails.
 // Display and the live chance only: no request, no Claude call, nothing to Claude, the review, the learners' inputs or Edge. Made-up games in
 // Real's shapes.
 //   node tests/v170b_unit.js   (RP_FILE=<another copy of the script> runs it on that copy: on 1.69.0 every check but the "(guard)"
@@ -142,6 +146,90 @@ const setup = (S, withHalf, game = G(3, 5, 44, 56)) => {
     const bare = st2 && st2.nums && st2.nums.wk, bl = bare ? S.trdMem.get(bare) || [] : [];
     return [!!st2 && st2.pn && st2.nums.pj === 1 && !!kp() && JSON.parse(was).length >= 3 && JSON.stringify(S.trdMem.get(kp()) || []) === was && bl.length >= 1 && bl.length <= 5, { keys: [...S.trdMem.keys()], bare: bl.length }];
   });
+}
+
+// ── R. the review of 6b07958 ──
+// R1. a goalie's Goals Against: Real's NHL box has no ga — his count at the newest's moment is shots less saves (gaAt), as ownProj reads it
+{
+  const S = load([...NAMES, 'pnProj0', 'ownProj'], { settings: { minConf: 60 } });
+  const st0 = new Date(N - 4000e3).toISOString(), nm = { a: ['NYR', 'New York Rangers', 'Rangers'], h: ['NJD', 'New Jersey Devils', 'Devils'] };
+  const g = { id: 88, sport: 'nhl', status: 'inprogress', period: 2, periodName: '2nd', timeRemainingMinutes: 10, timeRemainingSeconds: 0, awayTeamScore: 2, homeTeamScore: 1, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'NYR', name: 'Rangers' }, homeTeam: { key: 'NJD', name: 'Devils' }, dateTime: st0 };
+  const gk = { sport: 'nhl', gameStatus: 'inprogress', teamId: 2, team: { key: 'NJD' }, playerId: 50, player: { id: 50, firstName: 'Jacob', lastName: 'Markstrom', position: 'G' }, minutes: 30, seconds: 0, statValues: sv({ 'sv/s': '14/16', 'sv%': '.875', toi: '30:00' }) };
+  const sk = (pid, tid) => ({ sport: 'nhl', gameStatus: 'inprogress', teamId: tid, team: { key: tid === 1 ? 'NYR' : 'NJD' }, playerId: pid, player: { id: pid, firstName: 'P' + pid, lastName: 'S' + pid }, minutes: 10, seconds: 0, statValues: sv({ g: 0, a: 0, pts: 0, sog: 1, toi: '10:00' }) });
+  const bx = [gk, ...Array.from({ length: 12 }, (_, i) => sk(101 + i, 2)), ...Array.from({ length: 12 }, (_, i) => sk(201 + i, 1))];
+  const card = { player: 'Jacob Markstrom', team: 'NJD', market: 'Goals Against', line: '3.5', pick: 'under', projection: 2.8, range_low: 1, range_high: 5, confidence: 62, reason: 'r', against: 'a' };
+  const pre = { at: N - 5 * 3600e3, kind: 'pre', sport: 'nhl', start: st0, names: nm, frac: 1, fracRaw: 1, live: null, pred: { projected_points: { away: 3, home: 2.8 }, team_picks: [], player_props: [card], player_projections: [] } };
+  const live = { at: N - 900e3, kind: 'live', sport: 'nhl', start: st0, names: nm, frac: 0.75, fracRaw: 0.75, live: { away: 1, home: 1, period: '1st', pnum: 1 }, pred: { projected_points: { away: 3, home: 3 }, team_picks: [], player_props: [],
+    player_projections: [{ player: 'Jacob Markstrom', team: 'NJD', stats: [{ stat: 'SV/S', value: 26, att: 29 }, { stat: 'GA', value: 3, low: 1.5, high: 4.5 }, { stat: 'TOI', value: 60 }], at: { 'sv/s': '6/7', 'sv%': '.857', toi: '15:00' } }] } };
+  S.tagBets(pre.pred, nm, 'nhl'); S.tagBets(live.pred, nm, 'nhl');
+  Object.assign(S.cur, { sport: 'nhl', key: 'nhl:88', game: g, gameAt: Date.now(), liveBox: bx, livePeriods: [], liveTeamBox: null, liveInjuries: [], boxAt: Date.now(), boxMom: null, data: live, preds: { pre, live, half: null, live2: null } });
+  T('R1. a goalie\'s Goals Against priced by the newest: his goals against at its moment are shots less saves (7 − 6 = 1), as the newest\'s own line (ownProj) has it — on track for 2 + 2 × (0.5 / 0.75)', () => {
+    const q = S.pnProj0(card, live), o = S.ownProj(live.pred.player_projections[0], 'nhl', live).find(x => /Against/.test(x.market)), st = S.liveOf(card, true, pre), want = 2 + (3 - 1) * (0.5 / 0.75);
+    return [q && q.at0 === 1 && o && o.t.at0 === 1 && st && st.pn && Math.abs(onTrack(st) - want) < 0.05, { at0: q && q.at0, own: o && o.t.at0, onTrack: onTrack(st), want: Math.round(want * 100) / 100 }];
+  });
+}
+// R2. the newest reading holding the bet as a row it carried: its own card, as before — never "older than the newest"
+{
+  const S = load(NAMES, { settings: { minConf: 60 } });
+  const { pre, half } = setup(S, true), stl = pre.pred.player_props[1];
+  half.pred.player_props.push({ ...stl, confidence: 70, own: 'carry', at0: 1 }); S.tagBets(half.pred, names, 'ncaaw');
+  const st = S.liveOf(stl, true, pre), h = txt(S.trackHtml(stl, true, pre, st));
+  T('R2. an older card the newest holds as a carried row: priced by that row — "· by the halftime reading", never "older than the newest"', () => [!!st && st.by === half && !st.old && !st.pn && /by the halftime reading/.test(h) && !/older/.test(h), { by: st && st.by === half, old: st && st.old, txt: h.slice(-120) }]);
+}
+// R3. a watched line on an older reading's prop says it is priced by the newest, and takes the newest's cuts (st.by)
+{
+  const store = { settings: { minConf: 60 } };
+  const S = load([...NAMES, 'watchesHtml'], store);
+  const { pre, half } = setup(S, true), pa = pre.pred.player_props[0];
+  const w = { id: 'w1', at: pre.at, isProp: true, row: S.watchRow(pa, true, 25.5, 'under'), made: Date.now(), hist: [], rk: {} };
+  store['watchl:ncaaw:77'] = { at: Date.now(), list: [w], gone: [] };
+  const wn = S.watchNow(w, S.watchRec(w), S.cur.game, S.cur.liveBox), h = txt(S.watchesHtml(true));
+  T('R3. a watched line (◎) on an older reading\'s Pts + Ast: its numbers are the newest\'s, said as its card says it — "from the newest reading\'s numbers (Halftime)", "· priced by the newest reading (Halftime)"', () => [!!wn && wn.st && wn.st.pn && wn.st.by === half && /from the newest reading's numbers \(Halftime\)/.test(h) && /priced by the newest reading \(Halftime\)/.test(h), { pn: wn && wn.st && wn.st.pn, by: wn && wn.st && wn.st.by === half, txt: h.slice(0, 300) }]);
+}
+// R4. a combo's player leg keeps its own reading's price (its together is that reading's simulation) — and says so where his card is the newest's
+{
+  const S = load([...NAMES, 'pnLegOwn', 'sgpRow'], { settings: { minConf: 60 } });
+  const { pre } = setup(S, true);
+  T('R4. (source) a combo card\'s leg in play and a demon\'s regular line say "by its own reading" where pnLegOwn holds', () => [/ow \? ' <span class="dim small pnleg">\(by its own reading\)<\/span>' : ''/.test(SRC) && /dm\.of && pnLegOwn\(rec, dm\.of\) \? ' by its own reading' : ''/.test(SRC), 'source']);
+  T('R4. a combo\'s leg on an older reading\'s Pts + Ast, whose card the newest prices: the leg is said to be "by its own reading" (pnLegOwn); its steals leg, the card on its own reading, is not', () => {
+    const a = S.pnLegOwn(pre, 'P1'), b = S.pnLegOwn(pre, 'P2'), leg = S.sgpLegNow(pre, 'P1'), card = S.liveOf(pre.pred.player_props[0], true, pre), own = S.liveOf(pre.pred.player_props[0], true, pre, { noPn: 1 });
+    return [a === true && b === false && !!leg && !!own && Math.abs(leg.p - own.p) < 1e-9 && card.pn, { P1: a, P2: b, leg: leg && leg.p, own: own && own.p, card: card && card.p }];
+  });
+}
+// R5. Real stamping the game's start again after the pre-game reading: still the same game
+{
+  const S = load(NAMES, { settings: { minConf: 60 } });
+  const { pre, half } = setup(S, true), pa = pre.pred.player_props[0];
+  half.start = new Date(Date.parse(pre.start) + 3600e3).toISOString();
+  T('R5. the newest reading\'s start an hour after the older one\'s (Real moved the game\'s start): the older card is still priced by the newest', () => { const st = S.liveOf(pa, true, pre); return [!!st && st.pn === 1, st && st.pn]; });
+  half.start = new Date(Date.parse(pre.start) + 2 * 86400e3).toISOString();
+  T('(guard) R5b. a start two days apart: another game — the card keeps its own reading', () => { const st = S.liveOf(pa, true, pre); return [!!st && !st.pn, st && st.pn]; });
+}
+// R6. the newest projects her for no minutes: the card keeps its own number, and says so
+{
+  const S = load(NAMES, { settings: { minConf: 60 } });
+  const { pre, half } = setup(S, true), pa = pre.pred.player_props[0];
+  half.pred.player_props = []; half.pred.player_projections[0].stats = [{ stat: 'MIN', value: 0 }, { stat: 'PTS', value: 0 }];
+  const st = S.liveOf(pa, true, pre), h = txt(S.trackHtml(pa, true, pre, st));
+  let own = null; try { own = S.anchorLive(S.trackPick(pa, true, pre, S.cur.game, S.cur.liveBox), pa); } catch { own = null; }
+  T('R6. the newest reading has her at 0 minutes: her older card keeps its own number and says "· the newest reading projects her out — this is the older reading\'s number"', () => [!!st && !st.pn && st.out === 1 && own && Math.abs(st.p - Math.min(0.995, Math.max(0.005, own.p))) < 1e-9 && /the newest reading projects her out — this is the older reading's number/.test(h), { out: st && st.out, txt: h.slice(-140) }]);
+}
+// R7. the newest's numbers read as ownProj reads them
+{
+  const store = { settings: { minConf: 60 }, 'learn:ncaaw': { games: 4, calibV: 2, range: { in: 30, n: 100 } } };
+  const S = load([...NAMES, 'pnProj0', 'rangeFactor', 'getLearn'], store);
+  const { pre, half } = setup(S, true), pa = pre.pred.player_props[0], pl = half.pred.player_projections[0];
+  let rf = NaN; try { rf = S.rangeFactor(S.getLearn('ncaaw')); } catch { rf = NaN; }
+  T('R7a. the newest\'s range for a sum: every part × rangeFactor (ownProj\'s rule) — her Points row\'s too, not only her assists from her projections', () => {
+    const q = S.pnProj0(pa, half), rowSd = (24 - 15) / 2.563, astSd = (5 - 2) / 2.563, want = 1.2816 * 1.2 * Math.sqrt((rowSd * rf) ** 2 + (astSd * rf) ** 2);
+    return [rf > 1.05 && q && Math.abs((q.range_high - q.range_low) / 2 - want) < 0.01, { rf, half: q && (q.range_high - q.range_low) / 2, want }];
+  });
+  pl.stats = [{ stat: 'MIN', value: 32 }, { stat: 'PTS', value: 10, low: 6, high: 14 }, { stat: 'PTS', value: 19.5, low: 15, high: 24 }, { stat: 'AST', value: 3.5, low: 2, high: 5 }];
+  half.pred.player_props = []; S.tagBets(half.pred, names, 'ncaaw');
+  T('R7b. a stat the newest wrote twice: the last, as ownProj reads it (her points 19.5, not 10)', () => { const q = S.pnProj0({ ...pa, market: 'Points', line: '20.5' }, half); return [q && q.projection === 19.5, q && q.projection]; });
+  half.pred.player_props = [{ player: 'Mahogany Cottingham', team: 'WIS', market: 'Points', line: '16.5', pick: 'over', projection: 19.5, range_low: 15, range_high: 24, confidence: 63, reason: 'r', against: 'a' }]; S.tagBets(half.pred, names, 'ncaaw');
+  pl.stats = [{ stat: 'MIN', value: 32 }, { stat: 'PTS', value: 19.5, low: 15, high: 24 }, { stat: 'AST', value: 3.5, low: 2, high: 5 }];
+  T('R7c. a sum one of whose parts has no number at the newest\'s moment (its Points row without at0): that part from her numbers then (8), the other its own (1) — never the whole sum guessed', () => { const q = S.pnProj0(pa, half); return [q && q.at0 === 9, q && q.at0]; });
 }
 
 // ── 9c. before the game, and after it: nothing moves ──
