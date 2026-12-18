@@ -19287,8 +19287,9 @@ Answer with the JSON object described by the response format.`;
    *  kept with the box itself (boxReadAt — readLiveBox0's boxAt, bglSeed's statsAt) and read for the box ejOf is shown, never cur.boxAt
    *  alone. A box lent in its place has none: another game's (bglLend lends a background snapshot — an older box kept when /stats didn't
    *  answer, keepOld — with the clock's now as cur.boxAt), a reading's moment (run()'s lend / lendMoment), the problem log's look (auditPred),
-   *  the second panel's. And the game is the one on screen (cur.watch — csNow's way; bglLend leaves cur.watch alone). Such a pricing neither
-   *  starts his time on ice nor takes the ejection back: it holds, and the game on screen's own boxes decide. */
+   *  the second panel's. And the game is the one on screen (cur.watch — csNow's way; bglLend leaves cur.watch alone). Such a pricing never
+   *  starts his time on ice; once the game on screen's own box has started it, a box past it still tells he played on (every box of a game
+   *  is its own, and his time on ice only goes up). */
   const EJ_BACK = 60;
   /** When the read of each box put on screen was sent (array → ms): readLiveBox0's boxAt; bglSeed's statsAt (when the background kept its
    *  answer — seconds after it was sent, well inside EJ_BACK). Tab memory, a box at a time (a WeakMap: a box let go is forgotten with it).
