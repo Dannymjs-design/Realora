@@ -20,6 +20,8 @@ const mkEl = () => { const el = { _h: '', kids: new Map(), style: {}, dataset: {
   addEventListener() {}, appendChild() {}, remove() {}, contains: () => true, querySelectorAll: () => [], querySelector(sel) { if (!this.kids.has(sel)) this.kids.set(sel, mkEl()); return this.kids.get(sel); } }; return el; };
 const stubDoc = () => { const root = mkEl(); return { createElement: () => ({ attachShadow: () => root, remove() {} }), documentElement: { contains: () => false, appendChild() {} } }; };
 const H1 = 3600e3;
+// (the date-bound sections: Date.now moved to 6 PM UTC of the run's own day, so a game a few hours back is still "today" whatever the hour)
+const atSix = at0 => { const d = new Date(at0()); d.setUTCHours(18, 0, 0, 0); const off = d.getTime() - at0(); return () => at0() + off; };
 
 // ── the made-up game: AWY @ HOM, women's college (four 10-minute quarters) ──
 const GID = 7101, A = 11, H = 22, NM = { a: ['AWY', 'Away U', 'Away University'], h: ['HOM', 'Home U', 'Home University'] };
@@ -203,6 +205,7 @@ const RP = { at: Date.now() - 3 * H1, l: [SPREAD, TOTAL, WHO] };
 
   // ── 6. today's other games of the league against their pre-game reading's total ──
   {
+    const at6 = Date.now; Date.now = atSix(at6); // (the day's games 1–4 h before an hour ago: a fixed 6 PM UTC, so the run's own hour never moves them to another day)
     const day = Date.now() - 1 * H1;
     const ix = { v: 1, g: {
       'ncaaw:1': { s: 'ncaaw', id: '1', l: 'BCU @ DCU', st: day - 4 * H1, f: [60, 70], pp: [58, 64], sl: { pre: 'p' } },
@@ -233,6 +236,7 @@ const RP = { at: Date.now() - 3 * H1, l: [SPREAD, TOTAL, WHO] };
     Object.assign(S3.cur, { game: sg, sport: 'soccer', key: `soccer:${GID}`, data: { ...rec0(), sport: 'soccer' }, preds: {}, phase: 'done' });
     T('…(guard) soccer: a game whose competition the panel doesn\'t hold is left out (Real\'s store has none here)', () => [txt(S3.tcHtml(S3.cur.data)) === '', null]);
     T('…(guard) from this browser alone: no request, no Claude call in it (source)', () => [!/realGet|askClaude|claudeJson|GM_xmlhttpRequest/.test((SRC.match(/const TC_MIN = 2[^]*?\/\*\* The games being read now/) || ['realGet'])[0]), null]);
+    Date.now = at6;
   }
 
   // ── its review ──
@@ -248,6 +252,7 @@ const RP = { at: Date.now() - 3 * H1, l: [SPREAD, TOTAL, WHO] };
   }
   {
     // R2. soccer's Today card: the competition kept on the saved reading (cp) and the games index
+    const atR2 = Date.now; Date.now = atSix(atR2); // (as section 6: a fixed 6 PM UTC)
     const day = Date.now() - H1;
     const SX = { v: 1, g: { 'soccer:1': { s: 'soccer', id: '1', l: 'ARS @ CHE', st: day - 3 * H1, f: [2, 1], pp: [1.2, 1.3], sl: { pre: 'p' }, cp: 'Premier League' }, 'soccer:2': { s: 'soccer', id: '2', l: 'LIV @ MCI', st: day - 2 * H1, f: [0, 0], pp: [1.4, 1.5], sl: { pre: 'p' }, cp: 'Premier League' },
       'soccer:3': { s: 'soccer', id: '3', l: 'BAR @ RMA', st: day - 2 * H1, f: [3, 3], pp: [1.4, 1.5], sl: { pre: 'p' }, cp: 'LaLiga' } } };
@@ -257,6 +262,7 @@ const RP = { at: Date.now() - 3 * H1, l: [SPREAD, TOTAL, WHO] };
     let t = ''; try { t = txt(S.tcHtml(S.cur.data)); } catch (e) { t = `threw ${e.message}`; }
     T('R2. (review) soccer: "Today\'s other Premier League games read here: 2 final — …" (LaLiga\'s left out)', () => [/^Today's other Premier League games read here: 2 final — 1 over the pre-game reading's total, 1 under/.test(t) && /ARS 2-1 CHE \(read 2\.5, \+0\.5\) · LIV 0-0 MCI \(read 2\.9, −2\.9\)$/.test(t), t]);
     T('…the games index keeps a reading\'s competition (glEntry), and a soccer reading is saved with Real\'s own (run())', () => { const e = S.glEntry('soccer', 4, { pre: { at: 1, label: 'FUL @ TOT', cp: 'Premier League', start: sg.dateTime, pred: { projected_points: { away: 1, home: 1 } } } }); return [!!e && e.cp === 'Premier League' && /if \(sport === 'soccer' && typeof game\.conference === 'string' && game\.conference\.trim\(\)\) out\.cp = game\.conference\.trim\(\)\.slice\(0, 40\);/.test(SRC), e && e.cp]; });
+    Date.now = atR2;
   }
   {
     // R3. Real's over / under poll in soccer after extra time: the mark and its words agree, on the 90 minutes
