@@ -32705,6 +32705,76 @@ Answer with the JSON object described by the response format.`;
     if (m && m.k != null && Math.abs(want - m.k) < LH_COIN && open(m.k)) return m.k;
     ladHoldMem.set(id, { k: want, c: null, out: null }); return want;
   }
+  /* 1.70.0 (n) R4 — "Games like this" on the Total tile (the user, after CAR @ UTA ended 0–1: "can u go over the nhl game that went 0-1 …
+   * that is room for a feature and for other sports of stuff like that happening and would help a user"). A game far off its pace gets one
+   * line under the head saying what games like it did next, so "↘ running cold" is not read as a cold game staying cold:
+   *  - the NBA, men's college and the NFL at the half — the 1st half's points (Real's period rows, through rowsBehind / partsScore) against
+   *    the pre-game reading's own 1st half (its period_points' H1, else Q1 + Q2, else its projected total × the league's 1st-half share),
+   *    from GLK_K of the league's spread (GLK[sp].sd) either way, until the end of regulation;
+   *  - the NHL from 40:00 played — the goals so far against the shots on goal Real's team box has, at the league's GLK_HK.sh a shot, 2+
+   *    either way (GLK_HK.k), regulation only.
+   * The figures are constants measured offline, once, from public final scoreboards: ESPN's (the NBA's 2025-26 and 2026-27 to Dec 17,
+   * men's college 2026-27 to Dec 17, the NFL's 2025 and 2026 to Dec 17 — each side's pre-game expectation from its points for and the other
+   * side's against in the games before, shrunk to the league, the home edge) and the NHL's own feed (2025-26 and 2026-27 to Dec 17, every
+   * goal and shot on goal by its second). Pooled: the band's games, the 1st half against the pre-game pace and the 2nd half after it
+   * ([n, at the half, after it]); all games' 2nd half against the pre-game pace (`all`); the share of the 1st half's run that carried
+   * (`carry`: the NBA's and the NFL's are within their noise of none, men's college's a fifth either way). The NHL's by checkpoint: the
+   * goals to come in regulation in games 2+ under (`u`) and over (`o`) their shots, against all games at that minute. No request to anyone
+   * at runtime; display only — no chance reads it, nothing is stored, nothing goes to Claude, the review, the learners, Edge or the
+   * problem log. Only where it was measured: never soccer (it learns its own rest — gameOpen), baseball, the WNBA, women's college,
+   * college football or a one-on-one sport. */
+  const GLK_K = 1.5;
+  const GLK = {
+    nba: { sd: 12, sh: 0.505, src: 'NBA, 2025-26 and this season', u: [120, -23.2, -1.5], o: [97, 23.6, -0.9], all: -0.5, carry: 0 },
+    ncaam: { sd: 10.5, sh: 0.475, src: "men's college, this season", u: [108, -20.4, -5.5], o: [85, 21.4, 3.4], all: -1.2, carry: 0.2 },
+    nfl: { sd: 9, sh: 0.5, src: 'NFL, 2025 and this season', u: [23, -16.3, -1.9], o: [33, 17.1, -2.8], all: 0.05, carry: 0 },
+  };
+  const GLK_HK = { sh: 0.105, k: 2, src: 'NHL, 2025-26 and this season',
+    at: [[5 / 60, 'with 5 minutes left', { u: [326, 0.92], o: [309, 0.73], all: 0.81 }], [1 / 6, 'with 10 minutes left', { u: [289, 1.35], o: [311, 1.14], all: 1.23 }], [1 / 3, 'after two periods', { u: [242, 2.17], o: [263, 2.19], all: 2.15 }]] };
+  /** The pre-game reading's own 1st half (H1, else Q1 + Q2), else its projected total × the league's share → { v, own } or null. */
+  function glkPre1(pre, sp) {
+    const pp = pre?.pred?.projected_points, T = +pp?.away + +pp?.home, rows = (pre?.pred?.period_points || []).map(x => ({ x, p: partOf(x?.period) })).filter(r => r.p);
+    const tot = r => (r && Number.isFinite(+r.x.away) && Number.isFinite(+r.x.home) ? +r.x.away + +r.x.home : null), one = (kind, k) => { const m = rows.filter(r => r.p.kind === kind && r.p.k === k); return m.length === 1 ? tot(m[0]) : null; };
+    let v = one('h', 1); if (v == null && REG_PERIODS[sp] === 4) { const q1 = one('q', 1), q2 = one('q', 2); if (q1 != null && q2 != null) v = q1 + q2; }
+    if (v == null && REG_PERIODS[sp] === 2) v = one('p', 1);
+    if (v != null && v > 0) return { v, own: true };
+    return Number.isFinite(T) && T > 0 ? { v: T * GLK[sp].sh, own: false } : null;
+  }
+  /** The Total tile's "Games like this" line, or ''. */
+  function glkHtml(rl, g, sp, gl = false) {
+    try {
+      if (!g || !isLive(g) || playedOut(g)) return '';
+      const per = +g.period || 0, P = REG_PERIODS[sp]; if (!P || per > P) return ''; // (regulation only: overtime is its own game)
+      const ou = v => (Math.abs(v) < 0.05 ? 'level with' : `${Math.abs(v).toFixed(1)} ${v > 0 ? 'over' : 'under'}`), pt = (v, u) => `${v} ${v === 1 ? u[0] : u[1]}`; // ("5.5 under", "0.9 over" — the pre-game pace's points)
+      const tip = 'Measured once, offline, from public final scoreboards (no request at runtime): what games this far off their pace did next. Display only: no chance reads it.';
+      if (GLK[sp]) {
+        const G = GLK[sp], n = P / 2, pn = String(g.periodName || '').trim();
+        const half = /^(ht|half|half ?time|halftime)$/i.test(pn) || ((g.timeRemainingMinutes != null || per > n) && fracLeftRaw(g, sp) <= 0.5 + 1e-9); // (the 1st half over — at its break, or by the clock: as pastHalfway reads a timed sport)
+        if (!half || rowsBehind(sp, g, n)) return '';
+        const h = partsScore(cur.livePeriods, n, sp), pre = cur.preds?.pre && !cur.preds.pre.live ? cur.preds.pre : null; if (!h || !pre) return '';
+        const E = glkPre1(pre, sp), a1 = +h[0] + +h[1]; if (!E || !Number.isFinite(a1) || a1 > (+g.awayTeamScore || 0) + (+g.homeTeamScore || 0)) return '';
+        const D = a1 - E.v; if (!(Math.abs(D) >= GLK_K * G.sd)) return '';
+        const up = D > 0, B = up ? G.o : G.u, far = +(GLK_K * G.sd).toFixed(1), word = up ? 'over' : 'under';
+        const said = `the 1st half ran ${Math.round(Math.abs(D))} ${word} the pre-game reading's pace (${a1} against ${E.v.toFixed(1)}${E.own ? '' : ', its total × the 1st half\'s usual share'})`;
+        const was = `in games ${far}+ ${word} at the half (${ou(B[1])} on average)`;
+        const got = G.carry ? `About a fifth of it carries — ${was}, the 2nd half ran ${ou(B[2])} the pre-game pace, against ${ou(G.all)} in all games`
+          : `It doesn't carry — ${was}, the 2nd half went back to the usual pace: ${ou(B[2])} it, against ${ou(G.all)} in all games`;
+        const lean = G.carry && gl ? ' The lines above lean that way already: they learn the pace from the game since the reading.' : ''; // (glLearn moved this rest — liveBase's `gl`)
+        return `<div class="lw lglk" title="${esc(tip)}">Games like this: ${esc(said)}. ${esc(got)} (${esc(G.src)}, ${B[0]} games).${esc(lean)}</div>`;
+      }
+      if (sp === 'nhl') {
+        const fl = fracLeftRaw(g, sp), K = GLK_HK; if (!(fl <= 1 / 3 + 1e-9) || !(Date.now() - (+cur.boxAt || 0) < BOX_OLD)) return '';
+        const tb = cur.liveTeamBox; if (!boxReal(tb)) return '';
+        const sog = hkBoth(tb, g, 'sog'), goals = (+g.awayTeamScore || 0) + (+g.homeTeamScore || 0); if (!sog || sog[0] + sog[1] < 20) return '';
+        const D = goals - K.sh * (sog[0] + sog[1]); if (!(Math.abs(D) >= K.k)) return '';
+        const at = K.at.find(x => fl <= x[0] + 1e-9), F = at[2], up = D > 0, B = up ? F.o : F.u, word = up ? 'past' : 'short of';
+        const said = `${pt(goals, ['goal', 'goals'])} on ${sog[0] + sog[1]} shots on goal — ${Math.abs(D).toFixed(1)} ${word} the league's ${Math.round(K.sh * 1000) / 10}% of them`;
+        const got = `It doesn't carry — games ${K.k}+ goals ${word} their shots ${at[1]} scored ${B[1].toFixed(2)} more in regulation, against ${F.all.toFixed(2)} in all games`;
+        return `<div class="lw lglk" title="${esc(tip)}">Games like this: ${esc(said)}. ${esc(got)} (${esc(K.src)}, ${B[0]} games).</div>`;
+      }
+      return '';
+    } catch { return ''; }
+  }
   /** The Total tile in play → { html, safe } or null (no live numbers: the tile as before). */
   function ladTot(r) {
     const sp = r?.sport || cur.sport, g = cur.game;
@@ -32774,7 +32844,8 @@ Answer with the JSON object described by the response format.`;
     if (HOOPS.has(sp)) drop = `${hbTotHtml(rl, g, sp)}${drop}`; // (1.68.0 (b): overtime from the margin into the 4th — hbOtHtml)
     if (FOULG[sp]) drop = `${foulGHtml(rl, g, sp)}${drop}`; // (1.70.0 (a): the foul game — the extra points the lines above are priced with)
     const gt = gtTotHtml(g, sp) + bqHtml(g, sp) + shlHtml(rl, g, sp, namesOf(rl)); // (1.66.0 a: when garbage time began, and its points) (1.67.0 (c): the quarters against the reading, shooting against its usual)
-    return { html: `<div class="ldr">${head}${mdl}${gt}${body}${none}${drop}${mine}</div>`, safe: rows.find(x => x.safe)?.pc ?? null };
+    const glk = glkHtml(rl, g, sp, !!base.gl); // (1.70.0 (n) R4: what games this far off their pace did next — one line under the head)
+    return { html: `<div class="ldr">${head}${glk}${mdl}${gt}${body}${none}${drop}${mine}</div>`, safe: rows.find(x => x.safe)?.pc ?? null };
   }
   /** The Spread tile in play → { html } or null: one side's lines — the side of the tile's spread pick (hint 'a' / 'h'), else the side on
    *  track to lead — with their chance now, the first at your bar marked. Never a line the Winner tile shows (wlk: its bet's key), never a

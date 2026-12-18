@@ -13,6 +13,9 @@
 //       the walk (it adds its own — R1 counted them twice), and the overtime a level end brings priced at every point of regulation (otMix:
 //       1.63.1 had it in the last quarter only); a line either moved is en, the drift trigger prices it again without; a made-up game (but
 //       spAt's) and a part priced as a game of its own (readAsPicks' own(), rowOf) keep the clock's own share and no overtime.
+//   R4  "Games like this" on the Total tile (glkHtml): a game far off its pace — the NBA, men's college and the NFL at the half against the
+//       pre-game reading's 1st half, the NHL from 40:00 played by its goals against its shots on goal — says what such games did next, from
+//       figures measured offline (ESPN's and the NHL's public finals): it doesn't carry (men's college: about a fifth). Display only.
 // Made-up games in Real's shapes (no answer of Real's is kept here). "(guard)" checks pass on the branch head too.
 //   node tests/v170n_unit.js            (RP_FILE=<another copy of the script> runs it against that copy — on the branch head every
 //   check fails but the "(guard)"s; a name the copy lacks makes its checks fail, never the file stop)
@@ -165,6 +168,93 @@ T('R1 nhlWalk gives the final margin of regulation (md): a distribution that add
   T('R2 "Wait for the drop" names no line that can\'t lose: 1-1 in the 2nd, the next Over is certain (a level end brings overtime\'s goal or the shoot-out\'s, now priced from the 1st period on) — none, said as such (sure), never "85%+ at Over 2.5 (100%) — wait"',
     () => [x1 && x1.none && x1.won && x1.sure && !(x1.c >= 100), x1]);
   T('R2 (guard) … a line the score has already won is still said won (1-1 with 4:00 left: Over 1.5), never sure', () => [x2 && x2.none && x2.won && !x2.sure && x2.L === 1.5, x2]);
+}
+
+// ─────────────────────────────── R4. "Games like this" on the Total tile ───────────────────────────────
+{
+  const S4 = load(['glkHtml', 'glkPre1', 'ladTot', 'cur', 'GLK', 'GLK_HK', 'GLK_K', 'trackPick']);
+  const AW = { id: 1, key: 'BOS', name: 'Celtics' }, HO = { id: 2, key: 'NYK', name: 'Knicks' };
+  const G4 = (sp, a, h, period, min, sec, x = {}) => ({ id: 71, sport: sp, season: 2026, seasonType: 'regularseason', status: 'inprogress', isClosed: false, period, periodName: '', timeRemainingMinutes: min, timeRemainingSeconds: sec,
+    awayTeamScore: a, homeTeamScore: h, awayTeamId: 1, homeTeamId: 2, awayTeam: AW, homeTeam: HO, ...x });
+  const R4 = (sp, away, home, pp = [], o = {}) => ({ sport: sp, at: Date.now() - 7200e3, kind: 'pre', label: 'BOS @ NYK', names: { a: ['BOS', 'Celtics'], h: ['NYK', 'Knicks'] }, frac: 1, fracRaw: 1,
+    pred: { projected_points: { away, home }, period_points: pp, winner: { team: 'NYK', win_probability: 55 }, team_picks: [], player_props: [] }, ...o });
+  const rows = (...p) => p.map((x, i) => ({ sequence: i + 1, label: `${i + 1}`, awayTeamScore: x ? x[0] : null, homeTeamScore: x ? x[1] : null }));
+  const on = (sp, g, rw, rec, o = {}) => { Object.assign(S4.cur, { sport: sp, watch: { sport: sp, id: 71 }, key: `${sp}:71`, game: g, livePeriods: rw, liveBox: [], liveTeamBox: o.tb || [], boxAt: o.boxAt ?? Date.now(), boxMom: null, finalBox: null, preds: o.preds || { pre: rec }, data: rec });
+    if (o.readAt) S4.cur.boxMom = { key: S4.cur.key, rows: { per: rw, where: JSON.stringify(o.readAt) } }; // (the moment Real's rows were read — rowsBehind)
+    return g; };
+  const txt = h => String(h || '').replace(/<[^>]+>/g, '').trim();
+  const L = (sp, rec, gl) => { try { return txt(S4.glkHtml(rec, S4.cur.game, sp, gl)); } catch (e) { return `threw: ${e.message}`; } };
+  const sv = o => Object.entries(o).map(([label, value]) => ({ label, value })), TB = (a, h) => [{ teamId: 1, statValues: sv({ sog: a, hits: 10 }) }, { teamId: 2, statValues: sv({ sog: h, hits: 12 }) }];
+
+  // the NBA at the half: projected 115-117 (232, its 1st half 232 × 0.505 = 117.2), the 1st half 45 + 50 = 95 — 22 under, past 1.5 × 12
+  const nba = R4('nba', 115, 117);
+  on('nba', G4('nba', 45, 50, 2, 0, 0, { periodName: 'Half' }), rows([22, 25], [23, 25], null, null), nba);
+  const h1 = L('nba', nba);
+  T('R4 the NBA at the half, 22 under the pre-game reading\'s 1st half (its total × the usual share): "Games like this" — it doesn\'t carry, the 2nd half back to the usual pace, the measured band and its n',
+    () => [/^Games like this: the 1st half ran 22 under the pre-game reading's pace \(95 against 117\.2, its total × the 1st half's usual share\)\. It doesn't carry — in games 18\+ under at the half \(23\.2 under on average\), the 2nd half went back to the usual pace: 1\.5 under it, against 0\.5 under in all games \(NBA, 2025-26 and this season, 120 games\)\.$/.test(h1), h1]);
+  let lt = null; try { lt = S4.ladTot(nba); } catch { lt = null; }
+  const ht = lt && lt.html || '', iH = ht.indexOf('lhd'), iG = ht.indexOf('lglk'), iB = ht.indexOf('class="lr');
+  T('R4 … on the Total tile in play, under its head and above its lines', () => [iH >= 0 && iG > iH && (iB < 0 || iG < iB), [iH, iG, iB]]);
+  on('nba', G4('nba', 64, 65, 3, 6, 0), rows([22, 25], [23, 25], [19, 15], null), nba);
+  T('R4 … through the 2nd half, from Real\'s rows of the 1st (a row after it filled in)', () => [/ran 22 under/.test(L('nba', nba)), L('nba', nba)]);
+  on('nba', G4('nba', 74, 79, 2, 0, 0, { periodName: 'Half' }), rows([37, 40], [37, 39], null, null), nba);
+  const ov = L('nba', nba);
+  T('R4 … a 1st half far over its pace says over, with its own band', () => [/ran 36 over/.test(ov) && /in games 18\+ over at the half \(23\.6 over on average\), the 2nd half went back to the usual pace: 0\.9 under it/.test(ov) && /97 games/.test(ov), ov]);
+  const nbaQ = R4('nba', 115, 117, [{ period: 'Q1', away: 28, home: 29 }, { period: 'Q2', away: 27, home: 28 }, { period: 'Q3', away: 30, home: 30 }, { period: 'Q4', away: 30, home: 30 }]);
+  on('nba', G4('nba', 45, 50, 2, 0, 0, { periodName: 'Half' }), rows([22, 25], [23, 25], null, null), nbaQ);
+  T('R4 … the reading\'s own 1st half where it has one (Q1 + Q2 = 112) — 17 under, inside 18: none; 1 more point under it: the line, by its own half', () => {
+    const a = L('nba', nbaQ); on('nba', G4('nba', 44, 50, 2, 0, 0, { periodName: 'Half' }), rows([21, 25], [23, 25], null, null), nbaQ); const b = L('nba', nbaQ);
+    return [a === '' && /ran 18 under the pre-game reading's pace \(94 against 112\.0\)\./.test(b), [a, b]]; });
+  const none = [];
+  const no = (what, sp, g, rw, rec, o) => { on(sp, g, rw, rec, o); const x = L(sp, rec); if (x !== '') none.push(`${what}: ${x.slice(0, 60)}`); };
+  no('within 1.5 sd', 'nba', G4('nba', 55, 60, 2, 0, 0, { periodName: 'Half' }), rows([27, 30], [28, 30], null, null), nba);
+  no('before the half', 'nba', G4('nba', 40, 50, 2, 3, 0), rows([22, 25], [18, 25], null, null), nba);
+  no('rows behind the score (read at the 2nd\'s 3:00, scored since)', 'nba', G4('nba', 49, 52, 2, 0, 0, { periodName: 'Half' }), rows([22, 25], [20, 25], null, null), nba, { readAt: [2, '2nd', 3, 0, 0, 0, 0, 'inprogress'] });
+  no('overtime', 'nba', G4('nba', 100, 100, 5, 3, 0), rows([22, 25], [23, 25], [27, 25], [28, 25], [0, 0]), nba);
+  no('no pre-game reading', 'nba', G4('nba', 45, 50, 2, 0, 0, { periodName: 'Half' }), rows([22, 25], [23, 25], null, null), { ...nba, kind: 'half', live: { pnum: 2 } }, { preds: { half: { ...nba, kind: 'half', live: { pnum: 2 } } } });
+  no('the final', 'nba', G4('nba', 95, 100, 4, 0, 0, { status: 'closed', isClosed: true }), rows([22, 25], [23, 25], [25, 25], [25, 25]), nba);
+  for (const sp of ['wnba', 'ncaaw', 'ncaaf', 'soccer', 'mlb']) no(`not measured: ${sp}`, sp, G4(sp, 20, 30, sp === 'mlb' ? 7 : 3, 5, 0), rows([10, 15], [10, 15], [0, 0]), R4(sp, 60, 70));
+  T('R4 none within 1.5 of the league\'s spread, before the half, from rows behind the score, in overtime, without a pre-game reading, at the final, nor in a sport not measured (the WNBA, women\'s college, college football, soccer, baseball)', () => [!none.length, none]);
+
+  // men's college: 72-75 (its 1st half 147 × 0.475 = 69.8), 25-28 at the half — 17 under
+  const cm = R4('ncaam', 72, 75);
+  on('ncaam', G4('ncaam', 25, 28, 2, 20, 0, { periodName: 'Half' }), rows([25, 28], null), cm);
+  const c0 = L('ncaam', cm), c1 = L('ncaam', cm, true);
+  T('R4 men\'s college: about a fifth of it carries — the band and all games\' 2nd half against the pre-game pace; "the lines above lean that way" only where glLearn moved the rest',
+    () => [/the 1st half ran 17 under the pre-game reading's pace \(53 against 69\.8, its total × the 1st half's usual share\)\. About a fifth of it carries — in games 15\.8\+ under at the half \(20\.4 under on average\), the 2nd half ran 5\.5 under the pre-game pace, against 1\.2 under in all games \(men's college, this season, 108 games\)\.$/.test(c0)
+      && c1 === `${c0} The lines above lean that way already: they learn the pace from the game since the reading.`, [c0, c1]]);
+  // the NFL: 24-21 with its own halves (13 + 10 = 23), 3-0 into the 3rd — 20 under
+  const nf = R4('nfl', 24, 21, [{ period: 'Q1', away: 7, home: 5 }, { period: 'Q2', away: 6, home: 5 }]);
+  on('nfl', G4('nfl', 3, 0, 3, 15, 0), rows([3, 0], [0, 0], [0, 0], null), nf);
+  const f0 = L('nfl', nf);
+  T('R4 the NFL: it doesn\'t carry — from 1.5 × 9 points off at the half (the 2+ sd bands too thin to quote)', () => [/^Games like this: the 1st half ran 20 under the pre-game reading's pace \(3 against 23\.0\)\. It doesn't carry — in games 13\.5\+ under at the half \(16\.3 under on average\), the 2nd half went back to the usual pace: 1\.9 under it, against 0\.1 over in all games \(NFL, 2025 and this season, 23 games\)\.$/.test(f0), f0]);
+
+  // the NHL — CAR @ UTA itself: 0-1 after two, 18 + 21 shots on goal (4.1 at the league's 10.5%) — 3.1 short
+  const hk = R4('nhl', 2.9, 3.1);
+  on('nhl', G4('nhl', 0, 1, 2, 0, 0, { periodName: '2nd' }), rows([0, 0], [0, 1], null), hk, { tb: TB(18, 21) });
+  const k0 = L('nhl', hk);
+  T('R4 the NHL, CAR @ UTA at the 2nd intermission (0-1 on 39 shots): goals short of the shots don\'t carry — games like it scored 2.17 more against 2.15 in all games',
+    () => [/^Games like this: 1 goal on 39 shots on goal — 3\.1 short of the league's 10\.5% of them\. It doesn't carry — games 2\+ goals short of their shots after two periods scored 2\.17 more in regulation, against 2\.15 in all games \(NHL, 2025-26 and this season, 242 games\)\.$/.test(k0), k0]);
+  on('nhl', G4('nhl', 0, 1, 3, 8, 0), rows([0, 0], [0, 1], [0, 0]), hk, { tb: TB(24, 27) });
+  const k1 = L('nhl', hk); on('nhl', G4('nhl', 0, 1, 3, 4, 0), rows([0, 0], [0, 1], [0, 0]), hk, { tb: TB(26, 30) }); const k2 = L('nhl', hk);
+  T('R4 … each checkpoint its own figures: with 10:00 left 1.35 against 1.23 (289 games), with 5:00 left 0.92 against 0.81 (326)', () => [/with 10 minutes left scored 1\.35 more in regulation, against 1\.23 in all games .*289 games/.test(k1) && /with 5 minutes left scored 0\.92 more in regulation, against 0\.81 in all games .*326 games/.test(k2), [k1, k2]]);
+  on('nhl', G4('nhl', 5, 4, 2, 0, 0, { periodName: '2nd' }), rows([3, 2], [2, 2], null), hk, { tb: TB(25, 26) });
+  const k3 = L('nhl', hk);
+  T('R4 … goals past the shots: 9 on 51 (5.4 at 10.5%) — 3.6 past, its own band', () => [/^Games like this: 9 goals on 51 shots on goal — 3\.6 past the league's 10\.5% of them\. It doesn't carry — games 2\+ goals past their shots after two periods scored 2\.19 more in regulation, against 2\.15 in all games \(NHL, 2025-26 and this season, 263 games\)\.$/.test(k3), k3]);
+  const nh = [];
+  const nno = (what, g, rw, o) => { on('nhl', g, rw, hk, o); const x = L('nhl', hk); if (x !== '') nh.push(`${what}: ${x.slice(0, 60)}`); };
+  nno('before 40:00 played', G4('nhl', 0, 1, 2, 5, 0, { periodName: '2nd' }), rows([0, 0], [0, 1], null), { tb: TB(18, 21) });
+  nno('within 2 goals', G4('nhl', 2, 1, 2, 0, 0, { periodName: '2nd' }), rows([1, 0], [1, 1], null), { tb: TB(18, 21) });
+  nno('an old box', G4('nhl', 0, 1, 2, 0, 0, { periodName: '2nd' }), rows([0, 0], [0, 1], null), { tb: TB(18, 21), boxAt: Date.now() - 10 * 60e3 });
+  nno('an all-zero box', G4('nhl', 0, 1, 2, 0, 0, { periodName: '2nd' }), rows([0, 0], [0, 1], null), { tb: TB(0, 0) });
+  nno('overtime', G4('nhl', 1, 1, 4, 3, 0, { periodName: 'OT' }), rows([0, 0], [0, 1], [1, 0], [0, 0]), { tb: TB(30, 33) });
+  T('R4 the NHL none before 40:00 played, within 2 goals of the shots, from an old or all-zero box, or in overtime', () => [!nh.length, nh]);
+
+  // display only
+  const t4 = { market: 'Total Goals', pick: 'Under 2.5', team: 'game', counts: 'score', confidence: 60, reason: 'r' };
+  on('nhl', G4('nhl', 0, 1, 3, 8, 0), rows([0, 0], [0, 1], [0, 0]), hk, { tb: TB(24, 27) });
+  let p0 = null, p1 = null; try { p0 = S4.trackPick(t4, false, hk, S4.cur.game, []); L('nhl', hk); S4.ladTot(hk); p1 = S4.trackPick(t4, false, hk, S4.cur.game, []); } catch { p0 = p1 = null; }
+  T('R4 (guard) display only: a line\'s price is the same before and after the tile is drawn', () => [p0 && p1 && p0.p === p1.p, [p0 && p0.p, p1 && p1.p]]);
 }
 
 done();
