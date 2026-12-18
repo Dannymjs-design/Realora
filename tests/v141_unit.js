@@ -135,9 +135,11 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
   const nq = [{ period: 'Q1', away: 27, home: 28 }, { period: 'Q2', away: 28, home: 28 }, { period: 'Q3', away: 27, home: 28 }, { period: 'Q4', away: 28, home: 28 }];
   const nbaR = mkRec('nba', nbaN, { away: 110, home: 112 }, nq), Q = (...ot) => L([['1st', 25, 25], ['2nd', 25, 25], ['3rd', 25, 25], ['4th', 25, 25], ...ot]);
   const bO = show(S, nbaR, { period: 5, periodName: 'OT', timeRemainingMinutes: 3, timeRemainingSeconds: 0, awayTeamScore: 104, homeTeamScore: 104 }, Q(['OT', 4, 4])), bOp = partsOf(bO);
-  const lt = (bOp.match(/<td class="otc"[^>]*>4 › <span class="lt" data-s="(\d+)" data-h="4" data-m="([\d.]+)"[^>]*>/) || []);
-  check('…NBA in overtime, 104-104 after 100-100 with 3:00 left: "● OT" 4 › 4 + the plain rate over 3 minutes (~7), running with the clock (data-s 180)', /● OT<\/th><th>Final<\/th>/.test(bOp) && lt[1] === '180' && near(+lt[2], 7.1, 1.5), bOp.slice(0, 800));
-  check('…its Final is regulation + overtime: 104 › 104 + the same rest', (() => { const f = bOp.match(/104 › <span class="lt" data-s="180" data-h="104" data-m="([\d.]+)"/); return f && +f[1] === +lt[2]; })(), bOp.slice(-800));
+  // (1.70.0 (a), its review: level with 3:00 left in overtime is inside the foul game's way in — each ticker holds its measured points in its
+  //  base, data-h = 4 + kp, and slides the rest; what is still to come is kp + data-m, the plain rate's ~7 and that)
+  const lt = (bOp.match(/<td class="otc"[^>]*>4 › <span class="lt" data-s="(\d+)" data-h="(4(?:\.\d+)?)" data-m="([\d.]+)"[^>]*>/) || []), ltKp = +lt[2] - 4, ltMore = ltKp + +lt[3];
+  check('…NBA in overtime, 104-104 after 100-100 with 3:00 left: "● OT" 4 › 4 + the plain rate over 3 minutes (~7), running with the clock (data-s 180)', /● OT<\/th><th>Final<\/th>/.test(bOp) && lt[1] === '180' && near(ltMore, 7.1, 1.5), bOp.slice(0, 800));
+  check('…its Final is regulation + overtime: 104 › 104 + the same rest', (() => { const f = bOp.match(/104 › <span class="lt" data-s="180" data-h="(104(?:\.\d+)?)" data-m="([\d.]+)"/); return f && near(+f[1] - 104, ltKp, 1e-4) && +f[2] === +lt[3]; })(), bOp.slice(-800));
   check('…the legend\'s time left coloured by overtime\'s own length (3:00 of 5 — green), not by the game\'s 48 minutes (red)', /<span class="lc g-a">3:00<\/span>/.test(legendOf(bO)), legendOf(bO));
   const b2 = partsOf(show(S, nbaR, { period: 6, periodName: '2OT', timeRemainingMinutes: 1, timeRemainingSeconds: 0, awayTeamScore: 112, homeTeamScore: 110 }, Q(['OT', 5, 5], ['2OT', 7, 5])));
   check('…a 2nd overtime: one column for every overtime (IND 12, CLE 10 so far), its title naming the 2nd', /<th class="otc" title="every overtime \(now the 2nd\): now › on track for[^"]*">● OT<\/th>/.test(b2) && /^12 › /.test(nums(b2, 0)) && /^10 › /.test(nums(b2, 1)), b2.slice(0, 400));
