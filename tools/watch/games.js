@@ -304,5 +304,5 @@ process.on('SIGINT', () => stopAll('SIGINT'));
     if (!tabs.size && chosen.every(g => !['waiting', 'open'].includes(gs0(g).state))) { if (dumping) await dumping; writeStatus(r); log('games: every game done'); break; }
     await sleep(5000);
   }
-  saveState(); for (const B of browsers) await B.b.close().catch(() => {});
+  saveState(); for (const B of browsers) await B.b.close().catch(() => {}); process.exit(0); // (the 30 s storage save would keep node up for ever)
 })().catch(e => { log('GAMES CRASH ' + (e && e.stack || e)); process.exit(1); });

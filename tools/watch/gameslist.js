@@ -232,6 +232,6 @@ async function openAndBuild(L) { const tab = await openTab(L); await sleep(2000)
     await sleep(10000);
   }
   for (const tab of tabs.filter(t => !t.closed)) { await saveStore(tab); await tab.browser.close().catch(() => {}); }
-  log('gameslist: done');
+  log('gameslist: done'); process.exit(0); // (the 30 s storage save would keep node up for ever)
 })().catch(e => { log('GAMESLIST CRASH ' + (e && e.stack || e)); process.exit(1); });
 function listsAllFinal() { return LISTS.map(n => PLAN.lists.find(l => l.n === n)).filter(Boolean).every(L => listFinal(L)); }
