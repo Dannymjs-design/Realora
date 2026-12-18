@@ -34,7 +34,7 @@ function legsOf(X, m, b) {
       let sup = b.support(t, isProp, alt); if (sup == null) continue;
       // (1.38: a prop is held to the plain count — the build's guard does the same; propChance's generous +0.69 for a whole-number Over is
       // the cards' own reading, never the simulation's)
-      if (isProp && X.supportOf) { const q = X.supportOf(t, true, alt, null, null, null, true); if (q != null) sup = q; }
+      if (isProp && X.supportOf) { const q = X.supportOf(t, true, alt, m.rec, m.game, m.box, true); if (q != null) sup = q; } // (1.70.1 (n): the moment, as the build's guard passes it — an NHL goalie's goals against is the tracker's there)
       rows.push({ ref: `${pre}${i + 1}${alt ? 'A' : ''}`, row, isProp, leg, sim: X.sgpPrice(x, leg, m.sport) * 100, sup: +sup, txt: `${isProp ? `${t.player} ${t.market} ${alt ? t.alt_line : `${t.pick} ${t.line}`}` : `${t.market}: ${alt ? t.alt_pick : t.pick}`}` });
     }
   });
@@ -143,7 +143,7 @@ function legsOf(X, m, b) {
     check('soccer: 200 leg sets (TOT win & BTTS, BTTS & Over 2.5, H1 Over 0.5 & Over 2.5, and random ones) within 3 standard errors of the exact grid', !bad.length, bad.length ? bad.slice(0, 4) : worst);
   }
   { // NHL: total and margin pairs against the convolution (a level end: one goal on a coin)
-    const { b } = built.nhl, sim = S.sgpSimFor(b.saved), B0 = b.out.prep.base, C = O.nhlConv({ ra: B0.ra, rh: B0.rh });
+    const { b } = built.nhl, sim = S.sgpSimFor(b.saved), B0 = b.out.prep.base, C = O.nhlConv({ a: B0.a || 0, h: B0.h || 0, ra: B0.ra, rh: B0.rh, ...(B0.J ? { J: B0.J } : {}) }); // (1.70.1 (n): the state walk's joint where the base carries it)
     const fa = S.sgpVar(sim, 'sc:a:game').v, fh = S.sgpVar(sim, 'sc:h:game').v, bad = [];
     for (const L of [4.5, 5.5, 6.5, 7.5]) for (const mg of [-1.5, -0.5, 0.5, 1.5]) for (const dir of [1, -1]) {
       let k = 0; for (let i = 0; i < N; i++) if (dir * (fa[i] + fh[i] - L) > 0 && fh[i] - fa[i] > mg) k++;
@@ -177,11 +177,9 @@ function legsOf(X, m, b) {
     //    goals, which is wider than the tracker's one Poisson on the team number;
     //  - baseball runs / RBIs: 4.5 — §4.4 thins them from the side's runs rest, which is negative-binomial in the tracker's own sideDist,
     //    while propChance prices the prop as a Poisson of its own projection (an overdispersed thinning has more zeros);
-    //  - an NHL goalie's goals against where the pull walk walks (the 3rd — 1.70.0 (n)): 10 — the simulation's are the other side's goals
-    //    on him, its rest less the walk's goals into his empty net (enE), and since R2 that rest leaves out the league's share of goals into
-    //    an empty net the walk adds itself (nhlNeShare), while the tracker prices his own projection by the clock alone.
+    //  (an NHL goalie's goals against has none since 1.70.1 (n): the simulation's and the tracker's are one rest — the state walk's other
+    //  side's goals on him, less those into his empty net, and a level end's overtime goal: nhlGaDist)
     const tol = (sport, r, fl) => {
-      if (sport === 'nhl' && fl != null && fl <= 1 / 3 && /^pl:[^:]+:ga$/.test(r.leg.v)) return 10;
       if (r.leg.kind === 'score') return /^sc:[ah]:/.test(r.leg.v) && sport === 'nba' ? 5 : 1.5;
       const proj = +(r.row.projection ?? NaN);
       if (r.ref.startsWith('gP') && /^pl:[^:]+:[^:]*\+/.test(r.leg.v)) return 4;

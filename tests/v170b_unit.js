@@ -151,7 +151,7 @@ const setup = (S, withHalf, game = G(3, 5, 44, 56)) => {
 // ── R. the review of 6b07958 ──
 // R1. a goalie's Goals Against: Real's NHL box has no ga — his count at the newest's moment is shots less saves (gaAt), as ownProj reads it
 {
-  const S = load([...NAMES, 'pnProj0', 'ownProj'], { settings: { minConf: 60 } });
+  const S = load([...NAMES, 'pnProj0', 'ownProj', '~liveBase', '~nhlGaDist'], { settings: { minConf: 60 } });
   const st0 = new Date(N - 4000e3).toISOString(), nm = { a: ['NYR', 'New York Rangers', 'Rangers'], h: ['NJD', 'New Jersey Devils', 'Devils'] };
   const g = { id: 88, sport: 'nhl', status: 'inprogress', period: 2, periodName: '2nd', timeRemainingMinutes: 10, timeRemainingSeconds: 0, awayTeamScore: 2, homeTeamScore: 1, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'NYR', name: 'Rangers' }, homeTeam: { key: 'NJD', name: 'Devils' }, dateTime: st0 };
   const gk = { sport: 'nhl', gameStatus: 'inprogress', teamId: 2, team: { key: 'NJD' }, playerId: 50, player: { id: 50, firstName: 'Jacob', lastName: 'Markstrom', position: 'G' }, minutes: 30, seconds: 0, statValues: sv({ 'sv/s': '14/16', 'sv%': '.875', toi: '30:00' }) };
@@ -163,9 +163,14 @@ const setup = (S, withHalf, game = G(3, 5, 44, 56)) => {
     player_projections: [{ player: 'Jacob Markstrom', team: 'NJD', stats: [{ stat: 'SV/S', value: 26, att: 29 }, { stat: 'GA', value: 3, low: 1.5, high: 4.5 }, { stat: 'TOI', value: 60 }], at: { 'sv/s': '6/7', 'sv%': '.857', toi: '15:00' } }] } };
   S.tagBets(pre.pred, nm, 'nhl'); S.tagBets(live.pred, nm, 'nhl');
   Object.assign(S.cur, { sport: 'nhl', key: 'nhl:88', game: g, gameAt: Date.now(), liveBox: bx, livePeriods: [], liveTeamBox: null, liveInjuries: [], boxAt: Date.now(), boxMom: null, data: live, preds: { pre, live, half: null, live2: null } });
-  T('R1. a goalie\'s Goals Against priced by the newest: his goals against at its moment are shots less saves (7 − 6 = 1), as the newest\'s own line (ownProj) has it — on track for 2 + 2 × (0.5 / 0.75)', () => {
-    const q = S.pnProj0(card, live), o = S.ownProj(live.pred.player_projections[0], 'nhl', live).find(x => /Against/.test(x.market)), st = S.liveOf(card, true, pre), want = 2 + (3 - 1) * (0.5 / 0.75);
-    return [q && q.at0 === 1 && o && o.t.at0 === 1 && st && st.pn && Math.abs(onTrack(st) - want) < 0.05, { at0: q && q.at0, own: o && o.t.at0, onTrack: onTrack(st), want: Math.round(want * 100) / 100 }];
+  // (1.70.1 (n): an NHL goalie's goals against are now the state walk's own rest for the other side — less the goals into his empty net, and
+  //  a level end's overtime goal — nhlGaDist over liveBase's joint, the combos' own rest for him; where the script has it, the figure on track
+  //  is 2 + that rest (o 0: NYR's goals, the away side's), beside the clock's 2 + 2 × (0.5 / 0.75); at0 = 1 and "priced by the newest" are read as before)
+  T('R1. a goalie\'s Goals Against priced by the newest: his goals against at its moment are shots less saves (7 − 6 = 1), as the newest\'s own line (ownProj) has it — on track for 2 + the newest\'s rest for NYR (by the clock 2 × (0.5 / 0.75); from 1.70.1 (n) the state walk\'s, nhlGaDist)', () => {
+    const q = S.pnProj0(card, live), o = S.ownProj(live.pred.player_projections[0], 'nhl', live).find(x => /Against/.test(x.market)), st = S.liveOf(card, true, pre), clk = 2 + (3 - 1) * (0.5 / 0.75);
+    let want = clk, walk = false;
+    if (typeof S.nhlGaDist === 'function' && typeof S.liveBase === 'function') { const D = S.nhlGaDist(S.liveBase(live, g), 0, false); if (D) { let m = 0; for (const [x, p] of D) m += x * p; want = 2 + m; walk = true; } }
+    return [q && q.at0 === 1 && o && o.t.at0 === 1 && st && st.pn && Math.abs(onTrack(st) - want) < 0.05 && Math.abs(want - clk) < 0.3, { at0: q && q.at0, own: o && o.t.at0, onTrack: onTrack(st), want: Math.round(want * 100) / 100, clock: Math.round(clk * 100) / 100, walk }];
   });
 }
 // R2. the newest reading holding the bet as a row it carried: its own card, as before — never "older than the newest"
