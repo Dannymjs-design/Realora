@@ -18992,7 +18992,10 @@ Answer with the JSON object described by the response format.`;
   /* 1.70.3 (A), its review (finding 6: an overtime's Live board of ~50 score lines took ~30 ms a pass) — the prices at a level end that
    * goes on to another overtime (otMix's zAt: the tracker run again at "End …", level, for each level score) kept across the lines and the
    * draws of one game. Such a price reads the game at that end — its clock set to 0 and the scores to the level score —, never the clock
-   * now, so the clock isn't in its key: the reading, the line, the box, the options and the level score are; and every entry goes the
+   * now, so the clock isn't in its key: the reading, the line, the box, the options and the level score are — and, since its re-review
+   * (finding 3: a read can bring Real's period rows, or a team box, under the box object it had), the period rows, the box's moment
+   * (cur.boxMom — its rows, as rowsBehind reads them, its board, and whether it is the box's own read, as partBoxPer asks), the team box
+   * and the injury list, each by its own identity; and every entry goes the
    * moment the game's score, period or anything else it carries in (otZSig) moves, or 20 s on (the learner's record moves slowly). Never
    * the level score the game stands at now while the chat has a situation open on it (its say there is its own — csLift, otZChat);
    * basketball's only (otHoops).
@@ -19012,7 +19015,7 @@ Answer with the JSON object described by the response format.`;
   /** Whether the chat has a situation open on this game now (csMem): the price at the level score it stands at reads it then (csLift, the
    *  game on screen alone) — never kept. */
   const otZChat = (game, sport) => { try { const M = csMem.get(`${sport}:${game.id}`); return !!(M && M.open && M.open.length); } catch { return true; } };
-  const otZKey = (t, rec, box, noMore, plain, o) => { let tk = null; try { tk = JSON.stringify(t); } catch { return null; } return `${rec?.at || ''}|${rec?.kind || ''}|${rec?.sport || ''}|${otZIdOf(rec?.pred)}|${otZIdOf(box)}|${noMore ? 1 : 0}${plain ? 1 : 0}${o.noNote ? 1 : 0}${o.noEn ? 1 : 0}${o.noCs ? 1 : 0}${o.noLearn ? 1 : 0}${o.yaDone ? 1 : 0}|${tk}`; };
+  const otZKey = (t, rec, box, noMore, plain, o) => { let tk = null; try { tk = JSON.stringify(t); } catch { return null; } return `${rec?.at || ''}|${rec?.kind || ''}|${rec?.sport || ''}|${otZIdOf(rec?.pred)}|${otZIdOf(box)}|${otZIdOf(cur.livePeriods)}|${otZIdOf(cur.boxMom)}${cur.boxMom && +cur.boxMom.at === +cur.boxAt ? '=' : ''}|${otZIdOf(cur.liveTeamBox)}|${otZIdOf(cur.liveInjuries)}|${noMore ? 1 : 0}${plain ? 1 : 0}${o.noNote ? 1 : 0}${o.noEn ? 1 : 0}${o.noCs ? 1 : 0}${o.noLearn ? 1 : 0}${o.yaDone ? 1 : 0}|${tk}`; };
   const lvlTickMemo = new Map(); // (1.29 final review, round 4: trackPick0's lvlTick — where a level line's band drops, in game seconds)
   const lvlOtMemo = new Map(); // (1.29 final review, round 4: lvlNoBand — football's overtime step, by its state)
   /** A reading made in this state — level from the 9th on, or in extra innings — whose score hasn't moved since: its projected rest already
@@ -22054,6 +22057,12 @@ Answer with the JSON object described by the response format.`;
    *  1:00, and a straight line between the two (OT_LVL_FADE) — so the level end never moves faster than regulation's own does from 0:15
    *  to 0:20. At a lead of 1–3 an overtime's level end is regulation's (LVL_END), as measured. */
   const otLvlF = sp => { const f = OT_LVL[sp] ? +OT_LVL[sp].f : 1; return f > 0 ? f : 1; };
+  /** (1.70.3 (A), its re-review, finding 2) The combos' draws made level in the last 0:30 — where the card's handicaps take the measured level end
+   *  and its moneyline doesn't —: this share of them from each side alike (the moneyline's own price), the rest at random (the mixture's,
+   *  the handicaps'). Chosen by the card's own prices, not by results — the most the combos sat off the card in the last 0:30, the four
+   *  leagues, leads 0–3, regulation and an overtime: at 0 (all at random, as before) the moneyline 5.2 points and a handicap at ±1.5 or
+   *  ±3.5 0.8; at 0.5, 3.0 and 1.9; at 0.7, 2.0 and 2.7; at 1, 3.1 and 4.0. */
+  const LVL_SG_B = 0.7;
   /** (1.70.3 (A)) A basketball league's overtime figures → OT_HOOPS's row, or null (another sport: its overtime is its own). */
   const otHoops = sp => (HOOPS.has(sp) && OT_HOOPS[sp]) || null;
   /** (1.70.3 (A)) The chance an overtime ends level from its tip (OT_LVL's T), or null (another sport; OT_LVL off). */
@@ -35070,15 +35079,44 @@ Answer with the JSON object described by the response format.`;
         }
       }
       // (1.70.3 (A), its review, finding 4) The level end's share in the draws: lvlEnd's own — the measured one the card's otMix prices
-      // with (B.lv: inside 2:00 of regulation, an overtime, or level before one) — in place of the normal's. As the card's mixture holds
-      // them: a draw that doesn't end level made level at its own total, or one that does given the margin of a draw that doesn't (its total
-      // kept), each by its own chance; the part that ends the game moved with it, so the parts still add up.
+      // with (B.lv: inside 2:00 of regulation, an overtime, or level before one) — in place of the normal's: a draw that doesn't end level
+      // made level at its own total, or one that does given a margin (its total kept); the part that ends the game moved with it, so the
+      // parts still add up.
+      // (1.70.3 (A), its re-review, finding 2: taken at random, as the card's mixture holds them, the draws made level moved the moneyline and the
+      //  near handicaps off the card's at a lead of 1–3 — ncaaw up 2 at 0:40, the moneyline 87.2% on the card, 82.8% in the combos; NBA up
+      //  2 at 0:20, 83.5% / 79.9% — for the card prices those with the normal's own level end: the moneyline always — held under
+      //  LVL_ML_OT's cap —, a handicap outside the last 0:30–0:40 — LVL_HC_IN / LVL_HC_OUT —; only the totals, and a handicap in the
+      //  last 0:30, take the measured share. So which draws are made level follows what the card prices with it: outside that last
+      //  0:30, the draws whose margins are what the overtime they go to would give them — each by the overtime's margin density over
+      //  regulation's own at its margin, so a margin's line keeps the normal's price, as the card's does, while the totals take the
+      //  overtime's points; inside it, LVL_SG_B of them from each side alike — a side's wins lost and won back an even chance in the
+      //  overtime, so the moneyline keeps its price — and the rest at random, the mixture's, the two card prices that disagree there met
+      //  between. Card / combos over the four leagues, leads 0–3, 0:05 to 1:30 of regulation and of an overtime: the moneyline within
+      //  2.1 points (5.2 before), a handicap at ±1.5 or ±3.5 within 3.1 (5.9 before; in the last 0:30 within 2.7, where all at random had
+      //  it within 0.8 — the price of keeping the moneyline; the 3.1 is college level at 0:40, ±3.5, where regulation's draws are too
+      //  narrow to give all the overtime's wide margins), the totals as before. A level end made fewer, the same way: its margin the
+      //  overtime's own, else a non-level draw's — each side alike for LVL_SG_B of them)
       if (B.lv && segs.length && lvV > 0) {
         const sd = Math.sqrt(lvV), pN = phi((0.5 - lvMu) / sd) - phi((-0.5 - lvMu) / sd), pM = lvlEnd(sport, cur2[0] - cur2[1], +B.lv.s, pN, !!B.lv.ot);
         const isL = i => Math.abs(L.reg[0][i] - L.reg[1][i]) < 0.5, NL = []; let e = 0; for (let i = 0; i < N; i++) if (isL(i)) e++; else NL.push(i); e /= N;
         const rL = sgpRng(sim, 'lvl'), mv = (i, a, h) => { const da = a - L.reg[0][i], dh = h - L.reg[1][i]; L.reg[0][i] = a; L.reg[1][i] = h; if (jLast != null && L.seg[0][jLast] && L.seg[1][jLast]) { L.seg[0][jLast][i] += da; L.seg[1][jLast][i] += dh; } };
-        if (Number.isFinite(pM) && pM > e + 1e-9 && e < 1) { const q = (pM - e) / (1 - e); for (const i of NL) if (rL() < q) { const T = (L.reg[0][i] + L.reg[1][i]) / 2; mv(i, T, T); } }
-        else if (Number.isFinite(pM) && pM < e - 1e-9 && e > 0 && NL.length) { const q = (e - pM) / e; for (let i = 0; i < N; i++) if (isL(i) && rL() < q) { const j = NL[Math.floor(rL() * NL.length) % NL.length], D = L.reg[0][j] - L.reg[1][j], T = L.reg[0][i] + L.reg[1][i]; mv(i, (T + D) / 2, (T - D) / 2); } }
+        const sL = +B.lv.s, hcW = sL <= LVL_HC_IN ? 1 : sL >= LVL_HC_OUT ? 0 : (LVL_HC_OUT - sL) / (LVL_HC_OUT - LVL_HC_IN), bW = hcW * LVL_SG_B, rW = hcW - bW, iW = 1 - hcW; // (the card's handicap weight — otMix's mW —; of it LVL_SG_B each side alike, the rest at random; outside it the overtime's own margins)
+        const oH = B.otH, oF = B.otF || 0, oD = oH ? Math.sqrt(sM * sM * oF * oH.m + Math.max(0, +oH.vm || 0)) : sM * Math.sqrt(oF), Dof = i => L.reg[0][i] - L.reg[1][i]; // (oD: the overtime loop's own margin spread below)
+        if (Number.isFinite(pM) && pM > e + 1e-9 && e < 1) {
+          const n = NL.length, K = (pM - e) * N, qR = K / n; let pI = null, bP = 0, bN = 0;
+          if (iW > 0 && oD > 0) { // (each draw by exp(its log-density ratio) × E, at most 1, E found so the draws made level come to K — the ratios scaled to their largest, so none overflows)
+            pI = new Float64Array(n); let xm = -Infinity; for (let k = 0; k < n; k++) { const D = Dof(NL[k]), x = ((D - lvMu) * (D - lvMu)) / (2 * sd * sd) - (D * D) / (2 * oD * oD); pI[k] = x; if (x > xm) xm = x; }
+            for (let k = 0; k < n; k++) pI[k] = Math.exp(pI[k] - xm);
+            const sum = l => { const E = Math.exp(l); let t = 0; for (let k = 0; k < n; k++) t += Math.min(1, E * pI[k]); return t; };
+            let lo = Math.log(Math.max(1e-300, K / n)), hi = lo; while (hi < 690 && sum(hi) < K) hi += 8; for (let it = 0; it < 40 && hi - lo > 1e-9; it++) { const m = (lo + hi) / 2; if (sum(m) < K) lo = m; else hi = m; }
+            const E = Math.exp(hi), t = sum(hi), add = t < K ? Math.min(1, (K - t) / Math.max(1, n - t)) : 0; for (let k = 0; k < n; k++) { const v = Math.min(1, E * pI[k]); pI[k] = v + (1 - v) * add; } // (a share no draw's ratio reaches, as there are none to give it: the rest at random)
+          }
+          if (bW > 0) { let np = 0; for (const i of NL) if (Dof(i) > 0) np++; const nn = n - np, h2 = K / 2; if (h2 <= np && h2 <= nn) { bP = h2 / np; bN = h2 / nn; } else if (np < nn) { bP = 1; bN = (K - np) / nn; } else { bN = 1; bP = (K - nn) / np; } } // (half from each side — all of the scarcer side where it has fewer)
+          for (let k = 0; k < n; k++) { const i = NL[k], pi = rW * qR + (bW > 0 ? bW * (Dof(i) > 0 ? bP : bN) : 0) + iW * (pI ? pI[k] : qR); if (rL() < pi) { const T = (L.reg[0][i] + L.reg[1][i]) / 2; mv(i, T, T); } }
+        } else if (Number.isFinite(pM) && pM < e - 1e-9 && e > 0 && NL.length) { const q = (e - pM) / e; for (let i = 0; i < N; i++) if (isL(i) && rL() < q) { const T = L.reg[0][i] + L.reg[1][i], u = rL(); let D;
+          if (u < hcW || !(oD > 0)) { D = Dof(NL[Math.floor(rL() * NL.length) % NL.length]); if (u < bW && rL() < 0.5) D = -D; } // (a non-level draw's margin — either side alike for LVL_SG_B of them)
+          else { D = 0; for (let k = 0; Math.abs(D) < 0.5 && k < 30; k++) D = oD * Math.sqrt(-2 * Math.log(rL())) * Math.cos(2 * Math.PI * rL()); if (Math.abs(D) < 0.5) D = D < 0 ? -0.5 : 0.5; } // (the overtime's own margin, as the loop below would give it)
+          mv(i, (T + D) / 2, (T - D) / 2); } }
       }
     } else if (mode === 'reg' && sport === 'nhl' && Array.isArray(B.J) && B.J.length) { // (1.70.1 (n): the NHL's rest of regulation from the state walk's joint — both sides' goals together, as the tracker prices every whole-game line —, each goal to its part by the walk's own split, parts.w)
       const { Pp, jc } = parts, Jn = [...B.J].sort((u, v) => u[0] - v[0] || u[1] - v[1]), cum = []; let c = 0; for (const e of Jn) { c += Math.max(0, +e[2] || 0); cum.push(c); }

@@ -19,14 +19,17 @@
 //      level more often than a 1-point one);
 //   §7 late regulation follows: NBA level, 0:05 left, "BOS +3.5" inside the measured; other sports untouched (1.70.2's own prices);
 //   §8 the combos: the score layer's overtime at the measured spread, and its level end the card's own — late in regulation and late
-//      in an overtime the combos' draws give a line what its card says (its review, finding 4);
+//      in an overtime the combos' draws give a line what its card says (its review, finding 4), and at a lead of 1–3 the moneyline and
+//      the near handicaps stay with the card (its re-review, finding 2);
 //   §9 the source: the figures written down with their counts, no request;
 //   §10 its review: the note's words are 1.70.1's (finding 3), a bare "OT 0:00" with a lead priced as 1.70.2 prices it (finding 5 — that
 //      check is 1.70.2's own prices: it fails on aaef49a, the build reviewed, and passes on 1.70.2), the level-score prices shared
-//      across one draw's lines with the same answers (finding 6), and the tip's foul game only for a live game of its own (finding 8).
+//      across one draw's lines with the same answers (finding 6) — and, its re-review (finding 3), with the same answers when a read
+//      brings new period rows under the box it had —, and the tip's foul game only for a live game of its own (finding 8).
 //   node tests/v1703a_unit.js            (RP_FILE=<another copy of the script> runs it against that copy — every check not marked
 //   "(guard)" fails on 5d23c56, 1.70.2 as merged, but §10's bare "OT 0:00" with a lead; every check of its review fails on aaef49a, the
-//   build reviewed, but the level bare 0:00 one, which keeps what it did; a name the copy lacks makes its checks fail, never the file stop)
+//   build reviewed, but the level bare 0:00 one, which keeps what it did; the two of its re-review — §8's lead of 1–3 and §10's period
+//   rows — fail on 30b4fd3; a name the copy lacks makes its checks fail, never the file stop)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -86,10 +89,13 @@ T('…OT_LVL: the level end from the tip (T — 37 of 344 NBA and WNBA first ove
   return [ok && ['nhl', 'nfl', 'ncaaf', 'soccer', 'mlb'].every(sp => S.otHoops(sp) === null) && S.otHoops('nba') === S.OT_HOOPS.nba, { OT_LVL: S.OT_LVL, fade: S.OT_LVL_FADE }]; });
 { // ESPN's play-by-play: the overtimes at level at each mark from 0:45 to 2:00 that ended level (the pros: the NBA and the WNBA; college: men's and women's)
   const LV = { pro: [[45, 11, 30], [50, 8, 30], [60, 6, 32], [75, 10, 34], [90, 4, 30], [105, 8, 33], [120, 6, 45]], col: [[45, 39, 113], [50, 35, 105], [60, 31, 100], [75, 31, 102], [90, 33, 103], [105, 25, 109], [120, 29, 117]] };
-  for (const [grp, sp] of [['pro', 'nba'], ['col', 'ncaam']]) T(`§1 an overtime at level from 0:45 to 2:00 ends level about as often as ${grp === 'pro' ? 'the NBA\'s and the WNBA\'s' : 'college\'s'} did — the level end lvlEnd says there, weighted as the marks were seen, inside the measured band (${grp === 'pro' ? '53 of 234' : '223 of 749'}; aaef49a said ${grp === 'pro' ? '34%' : '35%'} — its review, finding 1)`, () => {
+  // (its re-review, the nit: 1.70.2's lvlEnd has no overtime of its own — it reads regulation's level end there, which is inside both
+  //  bands too. The pros' check also asks for the overtime's own to be nearer what held than regulation's (1.70.2: 27.5% against 22.6%),
+  //  which 1.70.2 fails; college's regulation figure, 29.0% against 29.8%, is as near as the overtime's, so that one stays a guard)
+  for (const [grp, sp] of [['pro', 'nba'], ['col', 'ncaam']]) T(`${grp === 'col' ? '(guard) ' : ''}§1 an overtime at level from 0:45 to 2:00 ends level about as often as ${grp === 'pro' ? 'the NBA\'s and the WNBA\'s' : 'college\'s'} did — the level end lvlEnd says there, weighted as the marks were seen, inside the measured band (${grp === 'pro' ? '53 of 234' : '223 of 749'}; aaef49a said ${grp === 'pro' ? '34%' : '35%'} — its review, finding 1)${grp === 'pro' ? ', and nearer what held than regulation\'s own level end at those marks (1.70.2, which read regulation\'s there: 27.5%)' : ''}`, () => {
     if (typeof S.lvlEnd !== 'function') return [false, 'no lvlEnd'];
-    let n = 0, k = 0, m = 0; for (const [s, kk, nn] of LV[grp]) { n += nn; k += kk; m += nn * S.lvlEnd(sp, 0, s, 0, true); } const [lo, hi] = wilson(k, n), v = m / n;
-    return [v >= lo && v <= hi, { said: r3(v), held: r3(k / n), band: [r3(lo), r3(hi)] }]; });
+    let n = 0, k = 0, m = 0, mR = 0; for (const [s, kk, nn] of LV[grp]) { n += nn; k += kk; m += nn * S.lvlEnd(sp, 0, s, 0, true); mR += nn * S.lvlEnd(sp, 0, s, 0, false); } const [lo, hi] = wilson(k, n), v = m / n, vR = mR / n, y = k / n;
+    return [v >= lo && v <= hi && (grp === 'col' || Math.abs(v - y) < Math.abs(vR - y)), { said: r3(v), held: r3(y), band: [r3(lo), r3(hi)], 'regulation\'s own': r3(vR) }]; });
 }
 T('…otSd: an NBA overtime\'s margin spread from its tip √(144 × 5/48 × 1.6 + the foul game\'s 5.29) = 5.41 (1.70.2: 3.87, no foul game at "End 4th")', () => {
   const v = typeof S.otSd === 'function' ? S.otSd('nba', 'mar') : NaN; return [Math.abs(v - 5.41) < 0.02 && S.otSd('nhl', 'mar') === null, r3(v)]; });
@@ -193,7 +199,16 @@ T('(guard) §7 other sports\' overtimes are their own: the NHL\'s "End 3rd" leve
         const L = S.sgpScoreLayer({ prep, sport: sp, seed: 777, nrm: new Map() });
         for (const [t, pk] of [[SP('HOM +3.5'), { k: 'sp', x: 3.5 }], [SP('HOM -1.5'), { k: 'sp', x: -1.5 }], [TOT(`Over ${a + h + 4.5}`), { k: 'tot', x: a + h + 4.5 }], [TOT(`Over ${a + h + 10.5}`), { k: 'tot', x: a + h + 10.5 }]]) {
           const c = pr(sp, per, secs, a, h, t), d = cov(L, pk); if (sp === 'nba' && /0:05 level/.test(lbl) && t.pick === 'HOM +3.5') got.push([lbl, r3(c), r3(d)]); if (!(Math.abs(c - d) <= 0.02)) bad.push([sp, lbl, t.pick, r3(c), r3(d)]); } } }
-    return [!bad.length, bad.length ? bad.slice(0, 6) : got]; });
+    return [!bad.length, bad.length ? bad.slice(0, 6) : got]; });  // (its re-review, finding 2: made level at random, the draws moved the moneyline and the near handicaps off the card at a lead of 1–3 —
+  //  the card prices those with the normal's own level end but in a handicap's last 0:30 —; now the draws made level are the overtime's
+  //  own margins outside that 0:30, and inside it LVL_SG_B of them from each side alike, the rest at random)
+  T('§8 …and at a lead of 1–3 the moneyline and the near handicaps stay with the card, within 2.5 points: women\'s college up 2 at 0:40, the moneyline (30b4fd3: card 87.2%, combos 82.8%); NBA up 2 at 0:20 (83.5% / 79.9%) and up 1 at 0:05 (81.2% / 85.1%), the moneyline; women\'s college up 3 at 1:30, "HOM −1.5" (81.3% / 77.7%); an NBA overtime up 2 at 0:20, the moneyline (82.0% / 78.6%) — and the totals keep the measured level end\'s points: NBA level at 0:20, the Over at the score + 4.5, within a point (68.7%) (its re-review, finding 2)', () => {
+    if (typeof S.sgpScoreLayer !== 'function') return [false, 'no sgpScoreLayer'];
+    const bad = [], got = []; for (const [sp, lbl, per, secs, a, h, t, pk, tol] of [['ncaaw', 'reg 0:40 up 2', 4, 40, 100, 102, ML('HOM'), { k: 'sp', x: -0.5 }, 0.025], ['nba', 'reg 0:20 up 2', 4, 20, 100, 102, ML('HOM'), { k: 'sp', x: -0.5 }, 0.025], ['nba', 'reg 0:05 up 1', 4, 5, 100, 101, ML('HOM'), { k: 'sp', x: -0.5 }, 0.025],
+      ['ncaaw', 'reg 1:30 up 3', 4, 90, 100, 103, SP('HOM -1.5'), { k: 'sp', x: -1.5 }, 0.025], ['nba', 'OT 0:20 up 2', 5, 20, 100, 102, ML('HOM'), { k: 'sp', x: -0.5 }, 0.025], ['nba', 'reg 0:20 level', 4, 20, 100, 100, TOT('Over 204.5'), { k: 'tot', x: 204.5 }, 0.01]]) {
+      const { g, rec } = at(sp, per, secs, a, h); let prep = null; try { prep = S.sgpPrep(rec, { recNow: rec, gameNow: g, data: {}, liveG: true }); } catch { prep = null; } if (!prep) { bad.push([sp, lbl, 'no prep']); continue; }
+      const d = [777, 778].map(seed => cov(S.sgpScoreLayer({ prep, sport: sp, seed, nrm: new Map() }), pk)).reduce((x, y) => x + y, 0) / 2, c = pr(sp, per, secs, a, h, t); got.push([sp, lbl, t.pick, r3(c), r3(d)]); if (!(Math.abs(c - d) <= tol)) bad.push([sp, lbl, t.pick, r3(c), r3(d)]); }
+    return [!bad.length, bad.length ? bad : got]; });
 }
 
 // ── §10 its review's other findings ──
@@ -217,13 +232,25 @@ T('§10 …and level at a bare 0:00 still prices the overtime it brings, as aaef
     if (!S2) return [false, 'no OTZ_MS = 20000 to switch off'];
     const lines = B => [ML('HOM'), ...[0.5, 1.5, 2.5, 3.5, 5.5, 7.5].flatMap(x => [SP(`HOM +${x}`), SP(`HOM -${x}`), SP(`AWY +${x}`)]), ...[2, 4, 6, 9, 12].flatMap(k => [TOT(`Over ${B + k + 0.5}`), TOT(`Under ${B + k + 0.5}`)]), TTH('HOM Over 104.5')];
     const kept = () => (S.otZMem instanceof Map ? [...S.otZMem.values()].reduce((x, e) => x + (e.m ? e.m.size : 0), 0) : 0);
-    const BX = new Map(), draw = (X, sp, per, s, a, h, rec0) => { const { g } = at(sp, per, s, a, h, {}, X); X.cur.preds = { pre: rec0 }; X.cur.data = rec0; if (!BX.has(X)) BX.set(X, []); X.cur.liveBox = BX.get(X); return lines(a + h).map(t => { const st = X.trackPick(t, false, rec0, g, X.cur.liveBox); return st && Number.isFinite(st.p) ? st.p : NaN; }); }; // (the box as Real's read put it there: one array until the next read)
+    const BX = new Map(), draw = (X, sp, per, s, a, h, rec0) => { const { g } = at(sp, per, s, a, h, {}, X); X.cur.preds = { pre: rec0 }; X.cur.data = rec0; if (!BX.has(X)) BX.set(X, { b: [], p: [], t: [] }); const q = BX.get(X); Object.assign(X.cur, { liveBox: q.b, livePeriods: q.p, liveTeamBox: q.t }); return lines(a + h).map(t => { const st = X.trackPick(t, false, rec0, g, X.cur.liveBox); return st && Number.isFinite(st.p) ? st.p : NaN; }); }; // (the box, Real's period rows and the team box as Real's read put them there: one array each until the next read — 1.70.3 (A)'s re-review keys the memo by each)
     const bad = [], reuse = []; let n = 0; for (const sp of ['nba', 'ncaam']) { const per = LG[sp][0] + 1, r1 = at(sp, per, 120, 100, 100).rec, r2 = at(sp, per, 120, 100, 100, {}, S2).rec; let a = 100, h = 100;
       for (let s = 120; s >= 1; s -= 7) { if (s % 3 === 0) h += 2; else if (s % 5 === 0) a += 2; else if (s % 7 === 0) a += 1;
         const P = draw(S, sp, per, s, a, h, r1), Q = draw(S2, sp, per, s, a, h, r2); P.forEach((p, i) => { n++; if (!(p === Q[i] || (Number.isNaN(p) && Number.isNaN(Q[i])))) bad.push([sp, s, a, h, i, p, Q[i]]); });
         if (s > 1) { const k0 = kept(); draw(S, sp, per, s - 1, a, h, r1); reuse.push([k0, kept() - k0]); } } }
     const none = reuse.filter(([k0, d]) => k0 > 0 && d === 0).length, few = reuse.every(([k0, d]) => k0 > 0 && d <= k0 / 5); // (a second on, the likeliest level scores can move a point: a few new calls then)
     return [!bad.length && n > 500 && reuse.length > 10 && none >= 0.75 * reuse.length && few, bad.length ? bad.slice(0, 4) : { n, 'draws a second on with nothing new': `${none} of ${reuse.length}`, few }]; });
+  T('§10 …and a read that brings Real\'s period rows under the box object it had prices with them: 1:00 of an overtime, level 100-100, the same box and team box, the rows alone changed — 25-22, 24-26, 25-25, 26-27 ↔ 30-20, 30-20, 20-30, 20-30 — "2nd Half Spread HOM +2.5" and "2nd Half Total Points Over 104.5" the same to the last digit as with nothing kept, NBA and women\'s college (its re-review, finding 3: 30b4fd3 kept the first rows\' level-end price — NBA "2nd Half Spread HOM +2.5" 97.15% where 99.99998% is its price); the box\'s moment (cur.boxMom) put with the rows and taken away again changes nothing either (a guard: in an overtime no price here reads it)', () => {
+    if (!S2) return [false, 'no OTZ_MS = 20000 to switch off'];
+    const rows1 = [[25, 22], [24, 26], [25, 25], [26, 27]], rows2 = [[30, 20], [30, 20], [20, 30], [20, 30]], R = x => x.map(([a, h], i) => ({ label: ORD[i + 1], awayTeamScore: a, homeTeamScore: h }));
+    const L = [{ market: '2nd Half Spread', pick: 'HOM +2.5', team: 'HOM', counts: 'score' }, { market: '2nd Half Total Points', pick: 'Over 104.5', team: 'game', counts: 'score' }];
+    const bad = [], got = []; let n = 0;
+    for (const sp of ['nba', 'ncaaw']) { const per = LG[sp][0] + 1, K = [S, S2].map(X => ({ X, rec: at(sp, per, 60, 100, 100, {}, X).rec, b: [], t: [], r1: R(rows1), r2: R(rows2) }));
+      for (const [w, mom] of [['r1', 0], ['r2', 0], ['r1', 0], ['r2', 1], ['r2', 0], ['r1', 1]]) { const P = K.map(k => { const { g } = at(sp, per, 60, 100, 100, {}, k.X), wh = JSON.stringify([per, 'OT', 1, 0, null, null, null, 'inprogress', '100-100']);
+          Object.assign(k.X.cur, { preds: { pre: k.rec }, data: k.rec, liveBox: k.b, liveTeamBox: k.t, livePeriods: k[w], boxMom: mom ? { at: k.X.cur.boxAt, key: k.X.cur.key, where: wh, rows: { per: k[w], where: wh } } : null });
+          return L.map(t => { const st = k.X.trackPick(t, false, k.rec, g, k.b); return st && Number.isFinite(st.p) ? st.p : NaN; }); });
+        P[0].forEach((p, i) => { n++; got.push(r3(p)); if (!(p === P[1][i] || (Number.isNaN(p) && Number.isNaN(P[1][i])))) bad.push([sp, w, mom ? 'with the box\'s moment' : 'rows', L[i].pick, p, P[1][i]]); }); } }
+    for (const X of [S, S2]) X.cur.boxMom = null;
+    return [!bad.length && n === 24, bad.length ? bad.slice(0, 4) : got.slice(0, 6)]; });
 }
 T('§10 "End 4th" level prices the tip\'s foul game only for a game of its own — never a made-up one (scalpPlan\'s, a stop point\'s without its moment): foulGOwn, as foulGCut has it (its review, finding 8)', () => {
   const { g, rec } = at('nba', 4, 0, 100, 100, { end: 1 }), B1 = S.liveBase(rec, g), B2 = S.liveBase(rec, { ...g, madeUp: true });
