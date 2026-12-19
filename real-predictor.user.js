@@ -19216,6 +19216,23 @@ Answer with the JSON object described by the response format.`;
   }
   /** The chance a team-stat pick wins if its own projection is right (0–1), or null. */
   const teamStatChance = (t, pick) => { const x = teamStatModel(t, pick); return x ? poisChance(x.m, x.base, x.L, x.over, x.lump) : null; };
+  /* 1.70.3 (C) review — one rule for "is this team_stats row the whole game's count", shared by fitTeamPicks (the card's projection),
+   * genLines' team lines and the Total tile's corners and cards (skcWhole). Each took the first row of the count and the side it met: a
+   * "1st Half Corners" row listed before "Corners" fitted Claude's "Total Corners Over 8.5" to 4.4 — the card "on track for 7.9" beside the
+   * tile's 11.5 —, and a row named for a stretch of minutes ("Corners in the first 10 minutes", "Corners 0-10 min", "Last 15 minutes
+   * corners", "Corners after 75") or for what a side gave up ("Corners Conceded", "Shots Against") passed as the whole game's, gameWindow
+   * finding no part in its words. Not the whole game: a part (gameWindow's halves, quarters, periods, innings), the rest of it, a window of
+   * minutes, "first / last / next N", "after / before N", conceded / against / allowed, booking points (TEAM_STATS reads them as cards), a
+   * handicap, a spread, a margin, "most", a race. Plain "points" stays (basketball's "Points in the Paint", "Bench Points"), as does a name with
+   * no number ("Penalty Minutes", "First Downs"). */
+  const TS_REST = /rest[\s-]+of|remaining|from[\s-]+now/i;
+  const TS_NOT = /\b\d+\s*(?:min(?:ute)?s?\b|mins?\.|['’])|\bmin(?:ute)?s?\.?\s*\d|\b(?:first|last|opening|final|next)\s+\d+\b|\b(?:after|before|until|by)\s+(?:the\s+)?\d+|\b\d+\s*[-–]\s*\d+\b|conced|\bagainst\b|\ballowed\b|\bbooking\s+points?\b|handicap|spread|margin|\bmost\b|\brace\b/i;
+  const tsWhole = (stat, sport) => {
+    const s = String(stat ?? '').toLowerCase();
+    if (!s.trim() || TS_REST.test(s) || TS_NOT.test(s)) return false;
+    let w; try { w = gameWindow(s, sport, {}, 1); } catch { w = false; }
+    return w === null;
+  };
   /** (1.45, the report after 1.44: TOR @ GEN "TOR Cards (live line): Over 2.5 — simulated 54.7%, the tracker 75.3%". The pick projected
    *  TOR's cards at about 3.4 and the reading's own team numbers at about 2.8; the card was priced from the first, the combos from the
    *  second — with two cards in already, 1.4 still to come against 0.8.) A team-number pick that counts what the reading's team_stats count
@@ -19226,7 +19243,7 @@ Answer with the JSON object described by the response format.`;
   function fitTeamPicks(pred, names, sport) {
     const rows = (pred?.team_stats || []).filter(r => r && Number.isFinite(+r.value) && r.value !== '' && r.value != null), out = [];
     if (!rows.length || !names) return out;
-    const of = (alts, side) => { const r = rows.find(x => teamStatAlts(String(x.stat || '').toLowerCase()) === alts && sideIn(String(x.team || ''), names) === side); return r ? +r.value : null; };
+    const of = (alts, side) => { const r = rows.find(x => teamStatAlts(String(x.stat || '').toLowerCase()) === alts && sideIn(String(x.team || ''), names) === side && tsWhole(x.stat, sport)); return r ? +r.value : null; }; // (1.70.3 (C) review: the whole game's row of the count — never a part's, a window's or what a side conceded listed before it: tsWhole)
     for (const t of pred?.team_picks || []) {
       const alts = countsOf(t); if (!alts) continue;
       const both = `${t.market || ''} ${t.pick || ''}`.toLowerCase();
@@ -33517,42 +33534,51 @@ Answer with the JSON object described by the response format.`;
    * 9.8". Corners and cards are soccer's biggest markets besides goals. The reading already projects them and Real's box already counts
    * them, but nothing puts the two side by side during the game." — "Build the top three"). One row each under the goals' rows, when Real's
    * team box has the column:
-   *   "Corners: 7 so far (LAZ 5 · FRO 2) — on track for 9.6 · the reading had 9.8 (LAZ 5.6 · FRO 4.2)"
-   *  · so far, and each side's: Real's team box read as the tracker reads a "Total Corners" / "Total Cards" pick — teamCount with TEAM_STATS'
+   *   "Corners: 7 in 52' (LAZ 5 · FRO 2) — on track for 9.6 · the reading had 9.8 (LAZ 5.6 · FRO 4.2)"
+   *  · so far, and each side's, at the minute Real's clock shows ("in 52'", "in 90'+2" in added time, "at half-time" — its review): Real's team box read as the tracker reads a "Total Corners" / "Total Cards" pick — teamCount with TEAM_STATS'
    *    own entry (corners: `cor`, else `corners`; cards: the `yellow` and `red` columns added, as a "Total Cards" card counts them — a straight
    *    red is 1, a second yellow whatever Real's box writes for it in those two columns: 1 + 1 if it writes the first yellow and the red, 2 + 1
    *    if it writes both yellows and the red; not confirmed on Real's data, so the tile says the columns it adds);
    *  · on track for: the tracker's own number for the game's total of it, never a second model — trackPick, the very call liveOf makes for a
-   *    card, on the game's-total row of the newest reading whose team_stats project it for both sides: that reading's own card on it where it
-   *    has one (a pick of Claude's on its team_stats number — fitTeamPicks —, or its own line of it), else the row the panel's own lines make
-   *    of it (genLines' teamLine: both sides' rows added, at0 the box at the reading). Its have + more is what the card's "on track for" says
-   *    at the same moment, the line being far past any count (a count's rest never reads the line). trackPick rather than liveOf: the card's
-   *    high / low look (pjSee's pjhist) and its chance's path stay the card's own — nothing stored by the tile;
+   *    card: the newest reading's card on the game's total (Claude's pick, or the panel's own line of it — skcCard), what every card of it on
+   *    screen is priced from (liveOf; an older reading's card of the same bet by that one's row — newerBet), else, with no card as new as
+   *    them, the row the panel's own lines make of the newest reading's team_stats (genLines' teamLine: both sides' rows added, at0 the box at
+   *    the reading). The figure is the card's own: liveNumsHtml's heldN and glide under the card's band key, in a `.lt` with the card's data
+   *    (skcFig), so tickLive slides both alike — the line far past any count (a count's rest never reads the line). trackPick rather than
+   *    liveOf: the card's high / low look (pjSee's pjhist) and its chance's path stay the card's own — nothing stored by the tile;
    *  · a box older than BOX_OLD: as the card is priced — at the box's own moment (boxThen), "as Real's box had it 3 min ago" —, else nothing
    *    (hkTotHtml's rule: its rows wait for the next box);
    *  · the reading had: that reading's own team_stats, the game's and each side's — named when it isn't the tile's own reading (a newer one
-   *    that doesn't project it: "the Pre-game reading had"). Only rows of the whole game's count (skcWhole): a part's ("1st Half Corners"),
-   *    booking points (TEAM_STATS reads "Booking Points" as cards), a handicap's, a race's or the rest of the game's are no projection of it.
+   *    that doesn't project it: "the Pre-game reading had"); a card priced off its reading's rows, or of a reading without them, says its own
+   *    number as the card's ("the reading's card had 12.0", "the Live reading's card had 10.5"). Only rows of the whole game's count
+   *    (skcWhole — tsWhole, the rule fitTeamPicks and genLines now share): a part's ("1st Half Corners"), a window of minutes's, what a side
+   *    conceded, booking points (TEAM_STATS reads "Booking Points" as cards), a handicap's, a race's or the rest of the game's are no
+   *    projection of it; in play each side's row stands above that side's count when read (genLines' rule). With no reading projecting all
+   *    cards: "no reading projects cards (yellow + red)", and a reading's yellow cards rows named as yellow cards where it has them.
    *  No raw pace ("on pace for 11": so far over the minutes played × the match's length). Nothing in the project measures whether a match's
    *  corners or cards keep the pace they began at, and what is known points against it: 1.70.1's "Games like this" found basketball's and the
    *  NFL's pace at the half doesn't carry; corners come about one in nine minutes, so 4 in the first 20' — "on pace for 18" — is a 1-in-5
    *  start for a match whose number is 10, the noise as wide as the gap; and a side behind takes more of them late. A pace that far from the
    *  panel's own number would read as a line to chase — the bait the user called out in 1.66.0 (b) — while "on track for" already takes what
-   *  the box has counted. No row from an all-zero box (boxReal), from a box without the column, past the 90 minutes (extra time: the tracker
+   *  the box has counted. Its review's middle way: the minute beside the count ("7 in 52'"), so the pace is there to read, never worked out
+   *  as a figure of its own. No row from an all-zero box (boxReal), from a box without the column, past the 90 minutes (extra time: the tracker
    *  leaves a count to the review) or at the final (the tile isn't drawn); with no reading projecting it, so far alone. Display only: no
    *  request, no Claude call, nothing stored, nothing to Claude, the review, the learners, the calibration, Edge or the problem log; never a
    *  price. Memoised per box (skcMemo: a new box, a new memo) and the game's state. */
   const SKC = [['corners', 'Corners'], ['cards', 'Cards']];
   const skcMemo = new WeakMap();
-  const SKC_RE = /rest[\s-]+of|remaining|from[\s-]+now/i;
   const SKC_NOT = /handicap|spread|margin|\bmost\b|\brace\b|\bpoints?\b/i; // (fitTeamPicks' own: "Booking Points" reads as cards in TEAM_STATS, and a handicap's, a race's or "most" is no count of the game)
-  /** A team_stats row of the whole game's count (not a part of it — "1st Half Corners" —, its rest, booking points or a handicap). */
-  const skcWhole = stat => { if (GEN_SKIP.test(stat) || SKC_NOT.test(stat) || SKC_RE.test(stat)) return false; let w; try { w = gameWindow(stat.toLowerCase(), 'soccer', {}, 1); } catch { w = false; } return w === null; };
-  /** The newest reading of the game on screen (rl's slots) whose team_stats project `alts` for both sides → { R, a, h, v, a0 } or null —
-   *  a reading whose rows are at or under what the box had when it was made is no projection of the game (genLines' rule) and is passed by. */
+  /** A team_stats row of the whole game's count (not a part of it — "1st Half Corners" —, a window of minutes, what a side conceded, its
+   *  rest, booking points or a handicap): tsWhole, the rule fitTeamPicks and genLines read rows by (1.70.3 (C) review), and GEN_SKIP's. */
+  const skcWhole = stat => !GEN_SKIP.test(stat) && !SKC_NOT.test(stat) && tsWhole(stat, 'soccer');
+  /** The game on screen's soccer readings, the newest first (rl and the slots). */
+  const skcRecs = rl => [...new Set([rl, ...Object.values(cur.preds || {})].filter(x => x && x.pred && (x.sport || cur.sport) === 'soccer'))].sort((x, y) => (+y.at || 0) - (+x.at || 0));
+  /** The newest reading of the game on screen (rl's slots) whose team_stats project `alts` for both sides → { R, a, h, v, a0 } or null.
+   *  In play each side's row must stand above that side's own count when the reading was made (its at0) — genLines' rule, side by side
+   *  (1.70.3 (C) review: the sum alone let one side's rest-of-game row through beside the other's whole-game one); a reading whose rows
+   *  don't is no projection of the game and is passed by. */
   function skcRead(rl, alts) {
-    const L = [...new Set([rl, ...Object.values(cur.preds || {})].filter(x => x && x.pred && (x.sport || cur.sport) === 'soccer'))].sort((x, y) => (+y.at || 0) - (+x.at || 0));
-    for (const R of L) {
+    for (const R of skcRecs(rl)) {
       const nm = namesOf(R); if (!nm) continue;
       let a = null, h = null;
       for (const x of R.pred.team_stats || []) {
@@ -33560,68 +33586,106 @@ Answer with the JSON object described by the response format.`;
         const s = sideIn(String(x.team || ''), nm); if (s === 'a' && !a) a = x; else if (s === 'h' && !h) h = x;
       }
       if (!a || !h) continue;
-      const z = x => (x.at0 === '' || x.at0 == null || !Number.isFinite(+x.at0) ? null : +x.at0), v = +a.value + +h.value, a0 = R.live ? (z(a) != null && z(h) != null ? z(a) + z(h) : null) : 0;
-      if (R.live && a0 != null && v <= a0) continue;
-      return { R, nm, a: +a.value, h: +h.value, v, a0 };
+      const z = x => (x.at0 === '' || x.at0 == null || !Number.isFinite(+x.at0) ? null : +x.at0);
+      if (R.live && !(z(a) != null && z(h) != null && +a.value > z(a) && +h.value > z(h))) continue;
+      return { R, nm, a: +a.value, h: +h.value, v: +a.value + +h.value, a0: R.live ? z(a) + z(h) : 0 };
     }
     return null;
   }
-  /** The game's-total row to price for `word` from the reading found (skcRead): its own card on the game's total — Claude's, or its own
-   *  line — on its team_stats number, else genLines' row of it; the line far past any count. */
-  function skcRow(word, alts, F, far) {
-    const { R, nm, v } = F;
-    for (const t of [...(R.pred.team_picks || []), ...((R.gen && R.gen.team) || [])]) {
-      if (!t || t.promoted || countsOf(t, 'soccer') !== alts || teamOf(t, nm) !== null || !/\b(?:over|under)\b/i.test(String(t.pick || '')) || SKC_RE.test(`${t.market || ''} ${t.pick || ''}`) || SKC_NOT.test(String(t.market || ''))) continue;
-      let w; try { w = gameWindow(`${t.market || ''} ${t.pick || ''}`.toLowerCase(), 'soccer', {}, 1); } catch { w = false; } if (w !== null) continue;
-      if (!(Math.abs(+t.projection - v) < 0.051)) continue; // (a card on the reading's own number: fitTeamPicks' 3 decimals, genLines' one)
-      return { ...t, pick: `Under ${far}`, alt_pick: '', alt_confidence: 0 };
+  /** 1.70.3 (C) review — the newest reading of the game on screen that holds a card on the game's total of `alts` (Claude's pick, or the
+   *  panel's own line of it) → { R, t } or null: what every such card on screen is priced from (liveOf; an older reading's card of the same
+   *  bet by this one's row — newerBet). Whatever its projection: a reading's card can stand where its team_stats can't be read as the game's
+   *  (none for a side, or rows of the rest of the game) — the tile priced the older reading's rows then, 10.8 beside the cards' 10.1. */
+  function skcCard(rl, alts) {
+    for (const R of skcRecs(rl)) {
+      const nm = namesOf(R); if (!nm) continue;
+      for (const t of [...(R.pred.team_picks || []), ...((R.gen && R.gen.team) || [])]) {
+        if (!t || countsOf(t, 'soccer') !== alts || teamOf(t, nm) !== null || !/\b(?:over|under)\b/i.test(String(t.pick || ''))) continue;
+        if (SKC_NOT.test(String(t.market || '')) || !tsWhole(`${t.market || ''} ${t.pick || ''}`, 'soccer')) continue;
+        if (t.projection === '' || t.projection == null || !(+t.projection > 0)) continue;
+        return { R, t };
+      }
     }
-    return { gen: 1, market: `Total ${titleCase(word)} (both sides)`, team: 'game', counts: word, pick: `Under ${far}`, projection: Math.round(v * 10) / 10, confidence: 50, reason: '', ...(R.live && F.a0 != null ? { at0: F.a0 } : {}) };
+    return null;
   }
-  /** Each kind's numbers now → [{ word, lab, A, H, sa, sh, n, on, bt, F }] (on: the tracker's on track for, null with no reading or none
-   *  priced; bt: the old box's minutes when priced at its moment) — [] when none can be drawn. */
+  /** A card's own number for the game: its projection — or, a reading made in play whose projection is at or under what it had then, that
+   *  plus what it had (a rest-of-game number: teamRest's own reading of it). */
+  const skcCardGame = C => { const pj = +C.t.projection, a0 = C.t.at0 === '' || C.t.at0 == null || !Number.isFinite(+C.t.at0) ? null : +C.t.at0; return C.R.live && a0 != null && pj <= a0 ? a0 + pj : pj; };
+  /** The minute the count is at, in Real's own form: "in 52'", "in 90'+2" (added time — the minute stands at 45 / 90 and Real's seconds are
+   *  the added minute), "at half-time" ('' when it can't be told). */
+  const skcMin = g => {
+    if (!g) return '';
+    const per = +g.period || 1; if (per === 1 && socBreak(g)) return 'at half-time';
+    const endM = per >= 2 ? 90 : 45, mm = +g.timeRemainingMinutes || 0, ss = +g.timeRemainingSeconds || 0;
+    if (mm >= endM) return `in ${endM}'${ss > 0 ? `+${Math.min(30, Math.round(ss))}` : ''}`;
+    const m = socMinute(g); return Number.isFinite(m) ? `in ${Math.max(1, Math.floor(m))}'` : '';
+  };
+  /** Each kind's numbers now → [{ word, lab, A, H, sa, sh, n, nums, on, bt, min, F, C, Y }] (nums: the tracker's own, with the card's band
+   *  key — null with no reading or none priced; on: its have + more, before the card's hold and glide; bt: the old box's minutes when priced at its moment; min: skcMin at the box's moment; C: the card
+   *  priced, when it is; Y: cards only, no reading projecting all of them — a reading's yellow cards rows) — [] when none can be drawn. */
   function socCntOf(rl, g) {
     const out = [];
     if (!g || g !== cur.game || !isLive(g) || playedOut(g) || (rl?.sport || cur.sport) !== 'soccer' || !(+g.period >= 1 && +g.period <= 2)) return out;
     const tb = cur.liveTeamBox; if (!Array.isArray(tb) || !boxReal(tb)) return out;
     const old = !!(cur.boxAt && Date.now() - cur.boxAt >= BOX_OLD), nm0 = namesOf(rl);
     const A = nm0 ? tkOf(nm0, 'a') : g.awayTeam?.key || 'Away', H = nm0 ? tkOf(nm0, 'h') : g.homeTeam?.key || 'Home';
+    let th = null; if (old) { try { th = boxThen(g, cur.liveBox); } catch { th = null; } }
     for (const [word, lab] of SKC) {
       const alts = teamStatAlts(word); if (!alts) continue;
       const sa = teamCount(tb, cur.liveBox, g.awayTeamId, alts), sh = teamCount(tb, cur.liveBox, g.homeTeamId, alts);
       if (!(Number.isFinite(sa) && Number.isFinite(sh) && sa >= 0 && sh >= 0)) continue; // (Real's box without the column)
-      const F = skcRead(rl, alts); let on = null, bt = 0;
-      if (F) {
-        const far = Math.floor(2 * Math.max(F.v, sa + sh) + 20) + 0.5;
-        let st = null; try { st = trackPick(skcRow(word, alts, F, far), false, F.R, cur.game, cur.liveBox); } catch { st = null; }
+      const F = skcRead(rl, alts), C0 = skcCard(rl, alts), C = C0 && (!F || (+C0.R.at || 0) >= (+F.R.at || 0)) ? C0 : null; // (the newest reading's card first — what the cards on screen are priced from)
+      let nums = null, bt = 0;
+      if (C || F) {
+        const far = Math.floor(2 * Math.max(F ? F.v : 0, C ? skcCardGame(C) : 0, sa + sh) + 20) + 0.5, RR = C ? C.R : F.R;
+        const row = C ? { ...C.t, promoted: false, pick: `Under ${far}`, alt_pick: '', alt_confidence: 0 }
+          : { gen: 1, market: `Total ${titleCase(word)} (both sides)`, team: 'game', counts: word, pick: `Under ${far}`, projection: Math.round(F.v * 10) / 10, confidence: 50, reason: '', ...(F.R.live ? { at0: F.a0 } : {}) };
+        let st = null; try { st = trackPick(row, false, RR, cur.game, cur.liveBox); } catch { st = null; }
         const n = st && !st.done && st.nums && st.nums.kind === 'count' ? st.nums : null;
-        if (n && Number.isFinite(+n.have) && Number.isFinite(+n.more)) { on = +n.have + Math.max(0, +n.more); bt = +n.bt || 0; }
+        if (n && Number.isFinite(+n.have) && Number.isFinite(+n.more)) {
+          let bk = ''; try { bk = C ? bandKey(C.t, false, RR) : `${cur.key}|${RR.at ?? ''}|T||skc:${word}`; } catch { bk = ''; } // (the card's own key — liveOf's bandKey of it: one held number, one glide)
+          nums = { ...n, bk }; bt = +n.bt || 0;
+        }
       }
       if (old && !bt) continue; // (an old box not priced at its own moment: nothing, as hkTotHtml)
-      out.push({ word, lab, A, H, sa, sh, n: sa + sh, on, bt, F });
+      let Y = null; if (word === 'cards' && !C && !F) { try { Y = skcRead(rl, teamStatAlts('yellow cards')); } catch { Y = null; } }
+      out.push({ word, lab, A, H, sa, sh, n: sa + sh, nums, on: nums ? +nums.have + Math.max(0, +nums.more) : null, bt, min: skcMin(bt && th ? th.g : g), F, C, Y });
     }
     return out;
   }
-  /** The Total tile's corners and cards rows in play (soccer) → HTML ('' when none). */
-  function socCntHtml(rl, g) {
+  /** The row's "on track for": the very figure a card's ticker shows (liveNumsHtml's — heldN, glideStart, never under what is in) in a `.lt`
+   *  with the card's own data, so tickLive slides both alike between Real's reads; it ticks only while the tile's head does (tk), so no
+   *  ticking line is put on screen that wasn't there. → { P, html }. */
+  function skcFig(n0, tk) {
+    const n = heldN(n0), gk = n.ticks && Number.isFinite(+n.secs) && n.bk ? n.bk : '', P0 = +n.have + +n.more, Pg = gk ? glideStart(gk, P0) : P0, P = Math.max(+n.have, Pg);
+    if (!Number.isFinite(+n.secs)) return { P, html: `<b class="lp">${P.toFixed(1)}</b>` };
+    const go = gk && Math.abs(P - P0) >= 5e-4 ? ` data-go="${(P - P0).toFixed(4)}"` : '';
+    return { P, html: `<span class="lt" data-s="${n.secs}" data-h="${kpH(n)}" data-m="${kpM(n)}" data-k="${n.kind}" data-w="${esc(n.who || '')}" data-t="${n.ticks && tk ? 1 : 0}"${gk ? ` data-g="${esc(gk)}"` : ''}${go}${n.hold ? ` data-hd="1" data-hs="${n.hs}"` : ''}><b class="lp">${P.toFixed(1)}</b></span>` };
+  }
+  /** The Total tile's corners and cards rows in play (soccer) → HTML ('' when none). tk: the tile's head ticks. */
+  function socCntHtml(rl, g, tk = false) {
     try {
       const tb = cur.liveTeamBox; if (!g || !Array.isArray(tb) || (rl?.sport || cur.sport) !== 'soccer') return '';
       const old = cur.boxAt && Date.now() - cur.boxAt >= BOX_OLD ? Math.max(2, Math.round((Date.now() - cur.boxAt) / 60000)) : 0;
       const key = [cur.key, rl?.at, Object.keys(SLOT_KEYS).map(sl => cur.preds?.[sl]?.at || 0).join(','), g.id, g.status, g.period, g.periodName, g.timeRemainingMinutes, g.timeRemainingSeconds, g.clockDecimal, g.context, g.awayTeamScore, g.homeTeamScore, cur.boxAt || 0, cur.boxMom?.at || 0, old].join('|');
       let M = skcMemo.get(tb); if (!M) { M = new Map(); skcMemo.set(tb, M); }
-      if (M.has(key)) return M.get(key);
-      const f1 = v => (Math.round(v * 10) / 10).toFixed(1);
-      const html = socCntOf(rl, g).map(x => {
-        const so = x.bt ? `<b>${x.n}</b> (${esc(x.A)} ${x.sa} · ${esc(x.H)} ${x.sh}) as Real's box had it ${x.bt} min ago` : `<b>${x.n}</b> so far (${esc(x.A)} ${x.sa} · ${esc(x.H)} ${x.sh})`;
-        const who = x.F ? (x.F.R === rl || +x.F.R.at === +rl?.at ? 'the reading' : `the ${pnName(x.F.R)} reading`) : '';
-        const had = x.F ? ` · ${who} had ${f1(x.F.v)} (${esc(x.A)} ${f1(x.F.a)} · ${esc(x.H)} ${f1(x.F.h)})` : '';
-        const tr = x.on != null ? ` — on track for <b>${f1(x.on)}</b>${had}` : x.F ? had.replace(/^ · /, ' — ') : ` — no reading projects ${x.word}`;
-        const tip = `${x.word === 'cards' ? 'Yellow and red cards' : 'Corners'} from Real's team box, both sides and each side's — counted as the panel counts a "Total ${x.lab}" card${x.word === 'cards' ? ' (its yellow and red columns added: a straight red is 1, a second yellow counts as Real\'s box writes it)' : ''}. On track for: what a card on the game's total of them is on track for at the same moment — the tracker's own number, from the reading's team numbers and what the box has counted. Display only.`;
+      let rows = M.get(key); if (!rows) { rows = socCntOf(rl, g); if (M.size > 40) M.clear(); M.set(key, rows); } // (the tracker's numbers memoised; the figure drawn afresh each time — the hold and the glide are the ticker's)
+      const f1 = v => (Math.round(v * 10) / 10).toFixed(1), whoR = R => (R === rl || +R.at === +rl?.at ? 'the reading' : `the ${pnName(R)} reading`);
+      return rows.map(x => {
+        const split = `(${esc(x.A)} ${x.sa} · ${esc(x.H)} ${x.sh})`;
+        const so = `<b>${x.n}</b> ${x.min ? esc(x.min) : 'so far'} ${split}${x.bt ? `, as Real's box had it ${x.bt} min ago` : ''}`;
+        const rowsTxt = F => `${whoR(F.R)} had ${f1(F.v)} (${esc(x.A)} ${f1(F.a)} · ${esc(x.H)} ${f1(F.h)})`;
+        let had = '';
+        if (x.C) had = x.F && x.F.R === x.C.R && Math.abs(+x.C.t.projection - x.F.v) < 0.051 ? rowsTxt(x.F) : `${whoR(x.C.R).replace(/ reading$/, " reading's card")} had ${f1(skcCardGame(x.C))}`; // (a card off its reading's rows, or of a reading without them: the card's own number, named as the card's)
+        else if (x.F) had = rowsTxt(x.F);
+        let tr;
+        if (x.nums) tr = ` — on track for ${skcFig(x.nums, tk).html}${had ? ` · ${had}` : ''}`;
+        else if (had) tr = ` — ${had}`;
+        else if (x.word === 'cards') tr = x.Y ? ` — no reading projects all cards (yellow + red) · ${whoR(x.Y.R)} had ${f1(x.Y.v)} yellow cards (${esc(x.A)} ${f1(x.Y.a)} · ${esc(x.H)} ${f1(x.Y.h)})` : ' — no reading projects cards (yellow + red)';
+        else tr = ` — no reading projects ${x.word}`;
+        const tip = `${x.word === 'cards' ? 'Yellow and red cards' : 'Corners'} from Real's team box, both sides and each side's — counted as the panel counts a "Total ${x.lab}" card${x.word === 'cards' ? ' (its yellow and red columns added: a straight red is 1, a second yellow counts as Real\'s box writes it)' : ''}, at the minute Real's clock showed. On track for: what a card on the game's total of them is on track for at the same moment — the tracker's own number, from the newest reading's card on it (else its team numbers) and what the box has counted. Display only.`;
         return `<div class="lw skct" title="${esc(tip)}">${x.lab}: ${so}${tr}</div>`;
       }).join('');
-      if (M.size > 40) M.clear();
-      M.set(key, html);
-      return html;
     } catch { return ''; }
   }
   /** The Total tile in play → { html, safe } or null (no live numbers: the tile as before). */
@@ -33689,7 +33753,7 @@ Answer with the JSON object described by the response format.`;
     if (sp === 'nhl') drop = `${nhlTileHtml(rl)}${hkTotHtml(rl)}${drop}`; // (1.65.0 (e): the power play and the empty net — the lines above are priced with them; 1.67.0 (f): shots, the goalies, special teams — hkTotHtml)
     if (BB_SPORTS.test(sp)) drop = `${bbInnHtml(g)}${drop}`; // (1.67.0 (h): the runs by inning against the pre-game reading's own rows)
     if (CS_AVG_DRIVE[sp]) drop = `${fdTotHtml(g, sp)}${drop}`; // (1.67.0 (e): the clock-kill, the drive on, how the points came)
-    if (sp === 'soccer') drop = `${socTotHtml(rl, g)}${socCntHtml(rl, g)}${drop}`; // (1.68.0 (f): the moving rest explained, goals against tonight's xG) (1.70.3 (C): corners and cards so far, on track for and the reading's — socCntHtml)
+    if (sp === 'soccer') drop = `${socTotHtml(rl, g)}${socCntHtml(rl, g, !!(n.ticks && Number.isFinite(+n.secs)))}${drop}`; // (1.68.0 (f): the moving rest explained, goals against tonight's xG) (1.70.3 (C): corners and cards so far, on track for and the reading's — socCntHtml)
     if (HOOPS.has(sp)) drop = `${hbTotHtml(rl, g, sp)}${drop}`; // (1.68.0 (b): overtime from the margin into the 4th — hbOtHtml)
     if (FOULG[sp]) drop = `${foulGHtml(rl, g, sp)}${drop}`; // (1.70.0 (a): the foul game — the extra points the lines above are priced with)
     const gt = gtTotHtml(g, sp) + bqHtml(g, sp) + shlHtml(rl, g, sp, namesOf(rl)); // (1.66.0 a: when garbage time began, and its points) (1.67.0 (c): the quarters against the reading, shooting against its usual)
@@ -34395,7 +34459,7 @@ Answer with the JSON object described by the response format.`;
     const rowsBy = new Map(); // counts word → { a, h }
     for (const row of pred.team_stats || []) {
       const stat = String(row?.stat || ''), alts = teamStatAlts(stat), s = sideIn(String(row?.team || ''), names), v = +row?.value;
-      if (!alts || !s || GEN_SKIP.test(stat) || !Number.isFinite(v) || !(v > 0)) continue;
+      if (!alts || !s || GEN_SKIP.test(stat) || !Number.isFinite(v) || !(v > 0) || !tsWhole(stat, sport)) continue; // (1.70.3 (C) review: the whole game's row only — a part's, a window's or what a side conceded is no game line: tsWhole)
       let word = COUNTS.find(w => w !== 'score' && w !== 'other' && teamStatAlts(w) === alts);
       if (!word) continue;
       if (word === 'shots on target' && sport !== 'soccer') word = 'shots on goal';
