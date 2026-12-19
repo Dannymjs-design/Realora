@@ -114,7 +114,12 @@ const E6 = E9('nba', 6, 48), sh6 = at9(TAB.nba.sh, 6);
   T('§2 …a game 8 s off the clock on screen (a box\'s moment): priced at its own clock — the table at 0:40, never slid to the clock on screen', () => {
     const b = S.liveBase(rec, { ...g, timeRemainingSeconds: 40 }, {}); return [!!fgOf(b) && near(fgOf(b).E, Ex(6, 40), 1e-9) && !near(Ex(6, 40), Ex(6, 48), 1e-3), { E: fgOf(b) && fgOf(b).E, at40: Ex(6, 40), at48: Ex(6, 48) }]; });
   const sp = (mm, ss, a, h, x = {}) => { const gg = game(4, mm, ss, a, h, x); setGame(gg); fresh(); return S.liveBase(rec, S.cur.game, {}); };
-  T('(guard) …settled (the final) and overtime next (level at the end of regulation) take none', () => [none(sp(0, 0, 100, 106, { status: 'closed', isClosed: true, periodName: 'Final' })) !== false && none(sp(0, 0, 106, 106, { periodName: 'End 4th' })) !== false, 'final / End 4th']);
+  // (1.70.3 (A): overtime next — level at "End 4th" — now takes the overtime's own foul game at its tip, foulGTip: its spread only (E 0 at
+  //  the tip, a level lead's extra comes in the overtime's last 2:00 as before), so the price at "End 4th" is the overtime's at 5:00 — the
+  //  NBA's "+3.5" 72.1% both, where 5d23c56 (1.70.2) had 81.7% at "End 4th" and 78.1% at the tip; the final still takes none)
+  T('(guard) …settled (the final) takes none; overtime next (level at the end of regulation) takes the overtime\'s own at its tip — its spread, no points (1.70.3 (A))', () => {
+    const fin = sp(0, 0, 100, 106, { status: 'closed', isClosed: true, periodName: 'Final' }), e4 = sp(0, 0, 106, 106, { periodName: 'End 4th' }), x = fgOf(e4), tip = has('foulGTip');
+    return [none(fin) !== false && (tip ? !!x && x.E === 0 && !!e4.vx && e4.vx.mar > 0 : none(e4) !== false), { e4: x && { E: x.E, vx: e4.vx } }]; });
   T('…every lead under 18 takes it — level, 1, 2, 11, 17 (the first build: 3–10 only, the cliff at its edges) —; 18 and up none', () => {
     const on = [0, 1, 2, 11, 17].map(M => fgOf(sp(0, 48, 106 - M, 106))), off = [18, 25].map(M => sp(0, 48, 106 - M, 106));
     return [on.every(Boolean) && on[0].side === '' && off.every(none), on.map(x => x && [x.side, +x.E.toFixed(2)])]; });
@@ -346,7 +351,7 @@ const overP = (sp, s, a, h, L, o = {}) => { const z = lgPick(sp, s, a, h, { ...F
     for (const sp of Object.keys(LG)) { const B = LG[sp][2];
       for (const M of [0, 1, 2, 3, 4, 6, 8, 10, 12, 14, 17]) { let prev = Infinity, k = 0, gone = 0; for (let s = 600; s >= 1; s--) { const z = pickAt(sp, s, B, B + M, SPR, 2), v = z && z.nums && z.nums.spread ? z.nums.spread.s : NaN;
         if (gone) { if (Number.isFinite(v)) { bad.push([sp, M, s, 'back after', gone]); break; } k++; continue; } // (once left to overtime, it stays left)
-        if (!Number.isFinite(v) && M === 0 && s <= 60) { gone = s; k++; continue; } // (level in the last minute: the tracker leaves the margin to overtime once its level end takes the band's share — lvlNoBand; 1.70.1's measured level end has that from 0:30 in the NBA, 0:35 in women's college, 0:45 in men's college, where the normal's had it below 0:30)
+        if (!Number.isFinite(v) && M === 0 && s <= 75) { gone = s; k++; continue; } // (level in the last minute: the tracker leaves the margin to overtime once its level end takes the band's share — lvlNoBand; 1.70.1's measured level end has that from 0:30 in the NBA, 0:35 in women's college, 0:45 in men's college, where the normal's had it below 0:30) (1.70.3 (A): the overtime's margin as measured is wider — the NBA's 5.4 points from the tip, was 3.9 —, so a level end's share falls outside the band sooner: from 0:44 in the NBA and the WNBA, 0:53 in women's college, 1:03 in men's college — 5d23c56 (1.70.2) 0:30, 0:28, 0:35, 0:45 —; the last 1:15, was the last minute)
         if (!(v <= prev + 1e-9)) { bad.push([sp, M, s, +prev.toFixed(4), +v.toFixed(4)]); break; } prev = v; k++; } if (k < 570) bad.push([sp, M, 'only', k]); } }
     return [!bad.length, bad.slice(0, 6)]; });
   T('…the leader\'s chance never falls as the clock runs with no score — 10:00 to 5:00 every 5 s, then every second to 0:01; every lead from 1 to 19, either side ahead; every league; readings HOM +2, even and the side behind +6 (9e21c22: the NBA up 1 went 63.2% → 59.5% from 4:00 to 2:00; 240 one-second falls in the reviewer\'s probe)', () => {

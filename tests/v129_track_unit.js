@@ -400,7 +400,7 @@ else {
   // a few more in MLB's play-offs (1.29 review: their "decided by" is now walk-off-aware too — onTie for every baseball game — so a baseball
   // margin question is compared below by its words and its direction, not its exact price)
   STATES.mlbpost = STATES.mlb.map(([g, p]) => [{ ...g, seasonType: 'post' }, p]); PICKS.mlbpost = [...PICKS.mlb, tp('Game decided by 1 run', 'Yes', 'game', 'other'), tp('Winning Margin', 'NYY by 2+', 'NYY', 'other')]; READS.mlbpost = READS.mlb;
-  let n = 0, diff = [], nBb = 0, nLvl = 0, nSoc = 0, nOt = 0, nFin = 0, nWalk = 0, nXi = 0, nSt = 0, nPl = 0; const bbMoved = [], socBad = [], otBad = [], walkBad = [], xiBad = [], stBad = [];
+  let n = 0, diff = [], nBb = 0, nLvl = 0, nSoc = 0, nOt = 0, nFin = 0, nWalk = 0, nXi = 0, nSt = 0, nPl = 0, nO3 = 0, nMb = 0; const bbMoved = [], socBad = [], otBad = [], walkBad = [], xiBad = [], stBad = [], o3Bad = [], mbBad = [];
   for (const sp of Object.keys(STATES)) for (const rec of READS[sp]) for (const [g, per] of STATES[sp]) {
     const sport = g.sport;
     for (const X of [S, OLD]) set(X, g, per);
@@ -423,6 +423,15 @@ else {
     //  compared here as the drift trigger prices them, without it (noEn), and their Projections tab not at all)
     const B0x = /^(nba|wnba|ncaam|ncaaw)$/.test(sport) ? S.liveBase(rec, g) : null, fgN = !!(B0x && (B0x.hs || (B0x.cs && B0x.cs.fg)));
     const nE = fgN ? { noEn: true } : undefined;
+    // (1.70.3 (A): basketball level at "End 4th" and in an overtime is priced anew by design — the overtime as measured offline on ESPN's
+    //  public finals (OT_HOOPS: its points, its margin's and its total's spread; OT_LVL: its own level end; the tip's foul game at "End
+    //  4th" — NBA "+3.5" at "End 4th" level 81.7% → 72.1%, where 288 such games held 68.6%), checked in tests/v1703a_unit.js. Here only
+    //  what the score settles there — scoreDecided and the tracker's ✓ / ✗ —, as the NHL's walked states above)
+    if (B0x && (B0x.otNext || B0x.inOT)) {
+      nO3++;
+      for (const t of PICKS[sp]) { const R1 = S.trackPick(t, false, rec, g, []), R0 = OLD.trackPick(t, false, rec, g, []), d1 = S.scoreDecided(t, t.pick, g, rec.names, sport), d0 = OLD.scoreDecided(t, t.pick, g, rec.names, sport); n++; if (d1 !== d0 || (R1 && R1.done) !== (R0 && R0.done)) o3Bad.push(`${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}: ${R0 && R0.done} / ${d0} ≠ ${R1 && R1.done} / ${d1}`); }
+      continue;
+    }
     const b1 = baseSig(S.liveBase(rec, g, nE)), b0 = baseSig(OLD.liveBase(rec, g));
     n++; if (b1 !== b0) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} liveBase: ${b0} ≠ ${b1}`);
     for (const t of PICKS[sp]) {
@@ -431,6 +440,13 @@ else {
       if (/^(mlb|ncaabb)$/.test(sport) && /decided by/i.test(t.market) && r1 !== r0) { // (a level end is now played on by the walk-off's rule: "or fewer" only ever likelier)
         const a1 = JSON.parse(r1), a0 = JSON.parse(r0); nBb++;
         if (!(a1.txt === a0.txt && a1.done === a0.done && a1.p >= a0.p - 1e-12 && a1.p - a0.p < 0.1 && d1 === d0)) bbMoved.push(`${sp} ${g.periodName} ${t.market}: ${a0.p} → ${a1.p}`);
+        continue;
+      }
+      // (1.70.3 (A): basketball's "decided by N or fewer" — a level end goes on to an overtime whose margin is now the measured one
+      //  (otSd: NBA 5.41 from the tip, 1.28's 3.87): its price alone moves, by under 3 points; its words, ✓ / ✗ and the rest as 1.28's)
+      if (/^(nba|wnba|ncaam|ncaaw)$/.test(sport) && /decided by/i.test(t.market) && r1 !== r0) {
+        const a1 = JSON.parse(r1), a0 = JSON.parse(r0), p1 = a1.p; nMb++; a1.p = a0.p;
+        if (!(JSON.stringify(a1) === JSON.stringify(a0) && d1 === d0 && Math.abs(p1 - a0.p) < 0.03)) mbBad.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}: ${r0} ≠ ${r1}`);
         continue;
       }
       // (1.68.0 (h) review: "Extra innings" in the 9th by its halves — Real's words (xiLeft), the walk-off's rule at each side's half-inning
@@ -470,7 +486,9 @@ else {
   check(`grid: the one- or two-goal 3rd periods inside 10:00 (${nWalk}, 1.65.0 (e)) are all walked — the pull's lift on`, nWalk >= 4 && !walkBad.length, walkBad.join(' | '));
   check(`grid: the NHL's other regulation states (${nSt}, 1.70.1 (n)) are all priced by the state walk, and what the score settles there is 1.28's`, nSt >= 4 && !stBad.length, stBad.slice(0, 6).join(' | '));
   check(`grid: baseball's "Extra innings" in the 9th (${nXi}, 1.68.0 (h) review): its top open in words naming the half, the home side ahead at "Bot 9th" settled — no extra innings`, nXi >= 4 && !xiBad.length, xiBad.slice(0, 4).join(' | '));
-  check(`grid: basketball's states the foul game or the late shape moves still have their Projections tab compared, as the drift trigger prices it (${nPl}, round 5 of 1.70.1)`, nPl >= 4, nPl);
+  check(`grid: basketball level at "End 4th" and in an overtime (${nO3}, 1.70.3 (A)) priced anew — what the score settles there 1.28's`, nO3 >= 2 && !o3Bad.length, o3Bad.slice(0, 6).join(' | '));
+  check(`grid: basketball's "decided by N or fewer" (${nMb} moved, 1.70.3 (A)): only its price, by under 3 points — the overtime's measured margin`, nMb >= 1 && !mbBad.length, mbBad.slice(0, 6).join(' | '));
+  check(`grid: basketball's states the foul game or the late shape moves still have their Projections tab compared, as the drift trigger prices it (${nPl}, round 5 of 1.70.1; 1.70.3 (A): the overtime's state, 104-102, is left out above with "End 4th" level — priced anew —, so two readings' late 4th remain)`, nPl >= 2, nPl);
   check(`grid: ${n} prices, words, numbers, scoreDecided and Projections-tab rows outside the states this unit changed — identical to 1.28's`, diff.length === 0, diff.slice(0, process.env.ALLDIFF ? 999 : 6).join(' | ') || `${n} compared`);
   check(`grid: ${nLvl} lines level late in regulation (NFL 21-21 with 0:40 — the NHL's 3-3 with 1:00 left is the state walk's since 1.70.1 (n)) lost only their calm band — the rest as 1.28's`, nLvl >= 4, nLvl);
   // and the states it did change differ (the grid would be blind otherwise)

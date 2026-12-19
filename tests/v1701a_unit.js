@@ -94,7 +94,10 @@ T('§2 the Overtime question at a lead of 0–3 with 0:05, 0:10 and 0:20 left is
   T('§2 NBA 106-106, 0:05 left: "Under 225.5" near the measured — 30%–50% (a level end, 64% of such games, goes to overtime, whose points pass 13 about 19 times in 20; 161a0de: 67%)', () => [u >= 0.3 && u <= 0.5, r3(u)]);
   T('…"BOS +3.5" 80%–90% (161a0de: 93.5%), and one mixture: its regulation part where it doesn\'t end level, overtime\'s own price where it does — 1 − pL (1 − its price at "End 4th")', () => {
     const exp = 1 - ot * (1 - sE); return [sp >= 0.8 && sp <= 0.9 && Math.abs(sp - exp) < 0.01, { sp: r3(sp), level: r3(ot), atEnd: r3(sE), exp: r3(exp), under: [r3(u), r3(uE), r3(1 - ot * (1 - uE))] }]; });
-  T('(guard) …"Under 225.5" the same mixture: 1 − pL (1 − its price at "End 4th")', () => [Math.abs(u - (1 - ot * (1 - uE))) < 0.01, [r3(u), r3(1 - ot * (1 - uE))]]);
+  // (1.70.3 (A): the level ends land on 106-106, 107-107… and the overtime's Under now falls faster across them — it scores 0.91 × the
+  //  plain rate on a narrower total, as measured (OT_HOOPS) —, so the mixture over them sits a little further from the one level score's
+  //  price at "End 4th": 0.359 against 0.369, where 5d23c56 (1.70.2) had 0.354 against 0.363 — 0.015, was 0.01)
+  T('(guard) …"Under 225.5" the same mixture: 1 − pL (1 − its price at "End 4th")', () => [Math.abs(u - (1 - ot * (1 - uE))) < 0.015, [r3(u), r3(1 - ot * (1 - uE))]]);
 }
 // ── §3 one chance for one thing ──
 T('(guard) §3 the Spread tile\'s overtime chance (otcOf) is the Overtime question\'s, a lead of 0–3, 0:05 to 1:50 (the NBA and men\'s college)', () => {
@@ -150,7 +153,7 @@ T('§6 the table is written down as constants with its counts, and asks no one: 
         const ok = s <= 30 ? Math.abs(p - pm) < 1e-9 : s >= 40 ? Math.abs(p - pn) < 1e-9 : p >= Math.min(pm, pn) - 1e-9 && p <= Math.max(pm, pn) + 1e-9;
         if (!ok) bad.push([sp, M, t.pick, s, r3(p), r3(pm), r3(pn)]); } }
     return [!bad.length && n === 720 && apart > 100 && IN === 30 && OUT === 40, { n, apart, IN, OUT, bad: bad.slice(0, 6) }]; });
-  T('§7 …and no written line steps much more inside the ease than either side of it: the largest step a second from 0:40 to 0:30 under 0.7 points and under 1.5 × the largest in the 5 seconds below it and above it — every league, the readings to ±20 (the pros) / ±30 (college), leads 0–3, lines 0.5–4.5 both ways (0a24f73, eased out by 0:35: 1.01 a second — women\'s college, the reading HOM by 30, up 2, "HOM −1.5", 0:31 → 0:30, 73.3% → 72.3% —, 2.0 × the steps either side)', () => {
+  T('§7 …and no written line steps much more inside the ease than either side of it: the largest step a second from 0:40 to 0:30 under 0.8 points and under 1.7 × the largest in the 5 seconds below it and above it (1.70.3 (A): 0.7 and 1.5 × before the overtime\'s measured margin) — every league, the readings to ±20 (the pros) / ±30 (college), leads 0–3, lines 0.5–4.5 both ways (0a24f73, eased out by 0:35: 1.01 a second — women\'s college, the reading HOM by 30, up 2, "HOM −1.5", 0:31 → 0:30, 73.3% → 72.3% —, 2.0 × the steps either side)', () => {
     if (!hasHc) return [false, 'no LVL_HC_IN / LVL_HC_OUT'];
     const res = {}, bad = [];
     for (const sp of Object.keys(LG)) { const base = LG[sp][2] * 2 - 12; let ease = [0, null], nat = 0;
@@ -160,7 +163,12 @@ T('§6 the table is written down as constants with its counts, and asks no one: 
           const step = s => Math.abs(P[s] - P[s + 1]);
           for (let s = IN; s <= OUT - 1; s++) if (!(step(s) <= ease[0])) ease = [step(s), [pk, lean, M, `${s + 1}→${s}`, r3(P[s + 1]), r3(P[s])]];
           for (let s = OUT; s <= OUT + 5; s++) nat = Math.max(nat, step(s)); for (let s = IN - 6; s <= IN - 1; s++) nat = Math.max(nat, step(s)); } }
-      res[sp] = { ease: r3(ease[0]), natural: r3(nat), ratio: r3(ease[0] / nat), at: ease[1] }; if (!(ease[0] < 0.7 && ease[0] <= 1.5 * nat)) bad.push(sp); }
+      // (1.70.3 (A): the overtime's margin as measured is wider — NBA 5.41 from the tip, was 3.87 — so a level game's "HOM −3.5" at
+      //  "End …" is likelier (men's college 26.6%, was 18.4%) and the gap the ease bridges between the mixture and the normal's own sum is
+      //  wider: its largest step 0.74 a second, 1.61 × the seconds either side (men's college, level, the reading AWY by 30, "HOM −3.5",
+      //  0:31 → 0:30, 15.2% → 15.9%; women's college 0.71, the pros 0.61–0.63), where 5d23c56 (1.70.2) had 0.47–0.56 and 1.09–1.20 ×
+      //  — still under a point a second: 0.8 and 1.7 ×, was 0.7 and 1.5 ×)
+      res[sp] = { ease: r3(ease[0]), natural: r3(nat), ratio: r3(ease[0] / nat), at: ease[1] }; if (!(ease[0] < 0.8 && ease[0] <= 1.7 * nat)) bad.push(sp); }
     return [!bad.length, res]; });
 }
 { // the moneyline held under the level end

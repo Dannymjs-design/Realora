@@ -19958,7 +19958,7 @@ Answer with the JSON object described by the response format.`;
     let cR = 1; if (hsOk && !(late && moved)) { const g0 = hoopsG(sport, Math.min(1, f0) * hgReg(sport)); if (g0 > 0 && f0 > 0) cR = g0 / Math.min(1, f0); } // (nit 1 of the review of ffad282: the straight line an in-game reading's rest is measured from — its own pace from its moment, G(its moment) / its share of the clock — so inside 2:00 the table goes on exactly where de1c891 had it)
     let ra, rh, dS = 0; // (dS: the shape's part of each side's rest — B)
     if (P0 === 9 && otNow) { const xl = xiLeft(game, sport), r = xiRuns(sport, game); ra = r * xl.a; rh = r * xl.h; } // (1.29: an extra inning, side by side — the top: the away side's half still to come, the home side's whole; the bottom: the home side's alone — each half-inning at the extra-inning rate, MLB's with its runner on 2nd)
-    else if ((late && moved) || otNext || otNow) { ra = rh = ((TYPICAL_TOTAL[sport] || 0) * gNow) / 2; } // the reading's end-game script has played out, or an overtime it never planned for: a plain scoring rate
+    else if ((late && moved) || otNext || otNow) { ra = rh = (((TYPICAL_TOTAL[sport] || 0) * gNow) / 2) * ((otNext || otNow) && otHoops(sport) ? otHoops(sport).r : 1); } // the reading's end-game script has played out, or an overtime it never planned for: a plain scoring rate (1.70.3 (A): basketball's overtime at its own measured rate — OT_HOOPS' r)
     else {
       const xa = Math.max(0, +pp.away - a0), xh = Math.max(0, +pp.home - h0), d = ((xa + xh) * (kS - k)) / 2; ra = xa * k + d; rh = xh * k + d; dS = d; // (B: the shape's part of the rest — d — a half each: it moves the total, never the margin — measured, a side ahead late doesn't run on at its own pace)
       if (late) { ra = Math.min(ra, Math.max(0, +pp.away - a)); rh = Math.min(rh, Math.max(0, +pp.home - h)); } // late on, a score the reading expected doesn't come twice
@@ -19972,6 +19972,7 @@ Answer with the JSON object described by the response format.`;
     if (GL_LEARN[sport] && !late && !otNow && !otNext && !settled && !o.noMore && !o.noLearn) { try { gl = glLearn(sport, ra, rh, kS, a - a0, h - h0); if (gl && dS) { const g1 = glLearn(sport, ra - dS, rh - dS, k, a - a0, h - h0) || { ra: ra - dS, rh: rh - dS }, d2 = (gl.ra + gl.rh - g1.ra - g1.rh) / 2; gl = { ...gl, ra: Math.max(0, g1.ra + d2), rh: Math.max(0, g1.rh + d2) }; } } catch { gl = null; } if (gl) { ra = gl.ra; rh = gl.rh; } } // (B: the level learnt by the shaped clock — kS —, the margin as the clock alone learns it — k, commit 1's —, the difference a half each: the shape moves the total, never the margin)
     let fgx = null, fgT = false; // (1.70.0 (a): the foul game — basketball's last minutes: the extra points the clock alone doesn't give, as measured; a live game at its own score and clock — foulGCut: on screen, lent as of its read, or a stop point's checkpoint / the path chart's moment (spAt) —, never a reading made late at this very score: its rest is its own end game. fgT: the table applies — fgx null then is a lead past its last knot, nothing to add)
     if (FOULG[sport] && fgOk && !settled && !end && !otNext && !(rec.live && late && !moved)) { fgT = true; try { fgx = foulGCut(game, sport); } catch { fgx = null; } }
+    else if (otNext && FOULG[sport] && fgOk && !settled && otHoops(sport) && !(rec.live && late && !moved)) { fgT = true; try { fgx = foulGTip(sport); } catch { fgx = null; } } // (1.70.3 (A): level at "End 4th" — or at an overtime's end — priced as the next overtime's tip, the foul game's variance there with it: the price doesn't step when the overtime starts)
     let hb = null; // (1.70.0 (a), B: the late game's term from the shaped rests — foulGB; inside 2:00 the shape's part above the straight line comes off here, before the chat's and bp's moves, as commit 1's foul game is measured against the straight line — only where the table goes on (fgT): with it left out, the shape stands alone)
     if (hsOk && fgT) { try { hb = foulGB(sport, game, ra, rh, sNow, cR); } catch { hb = null; } if (hb && !hb.inner && !(hb.wF > 0)) hb = null; if (hb && hb.inner) { ra = Math.max(0, ra - hb.l / 2); rh = Math.max(0, rh - hb.l / 2); } }
     let size = null;
@@ -21878,9 +21879,10 @@ Answer with the JSON object described by the response format.`;
   /** (1.70.1) The chance regulation ends level at a lead and s seconds of it left, against the tracker's own normal pN: LVL_END inside
    *  1:30, eased into pN to 2:00, pN outside (a lead past 3, overtime, any other sport) — the clock to a millionth of a second, so a
    *  clock's 119.9999999 is 2:00 and the normal itself to its last digit. */
-  function lvlEnd(sp, M, s0, pN) {
-    const m = Math.round(Math.abs(+M)), s = Math.round(+s0 * 1e6) / 1e6; if (!HOOPS.has(sp) || !Number.isFinite(pN) || !(m >= 0) || m >= LVL_END.length || !(s > 0) || !(s < LVL_END_TO)) return pN;
+  function lvlEnd(sp, M, s0, pN, ot = false) {
+    const m = Math.round(Math.abs(+M)), s = Math.round(+s0 * 1e6) / 1e6, T = ot ? otTipLvl(sp) : null, S = T != null ? OT_MIN[sp] * 60 : 0; if (!HOOPS.has(sp) || !Number.isFinite(pN) || !(m >= 0) || m >= LVL_END.length || !(s > 0) || !(s < LVL_END_TO || (T != null && s <= S))) return pN;
     const K = LVL_END_K, row = LVL_END[m], last = K.length - 1;
+    if (s >= K[last] && T != null) { const u = Math.max(0, Math.min(1, (S - s) / (S - K[last]))); return T + (row[last] - T) * Math.pow(u, OT_LVL_P); } // (1.70.3 (A): an overtime from 1:30 to its tip — toward the level end measured at the tip, OT_LVL, where the normal said about half of it)
     if (s >= K[last]) { const w = (s - K[last]) / (LVL_END_TO - K[last]); return row[last] * (1 - w) + pN * w; }
     let x0 = 0, v0 = m === 0 ? 1 : 0;
     for (let i = 0; i <= last; i++) { if (s <= K[i]) return v0 + ((row[i] - v0) * (s - x0)) / (K[i] - x0); x0 = K[i]; v0 = row[i]; }
@@ -21965,6 +21967,64 @@ Answer with the JSON object described by the response format.`;
       }
       return out.length ? `<div class="lw lftr" title="Starters and big-minute players in foul trouble by MINUTES FROM HERE's own rules (the prop cards' badge), from Real's box: a player in trouble sits much of the stretch ahead — the spread and his side's points with him. Display only: no chance reads it.">Foul trouble — ${out.join(' · ')}</div>` : '';
     } catch { return ''; }
+  }
+  /* 1.70.3 (A) — basketball's overtime priced as measured. The user, Dec 19 2026, chose it ("Price basketball's overtime margin
+   * properly … When a close game is level or nearly level late, overtime is priced too narrow: BOS +3.5 at 0:05 says 87.5% where
+   * similar games held about 79–84%. Spreads and totals late in tight games are where you set stop losses"). The tracker priced an
+   * overtime as regulation's clock share — its points, its margin's and its total's spread —, and a level "End 4th" had none of the
+   * foul game the overtime's tip has: NBA "End 4th" level said BOS +3.5 81.7% where 288 such games held 68.6%, and 78.1% at the tip;
+   * men's college said a level total + 15.5 Over 66.9% where 82.2% went over (its overtimes score faster than its regulation).
+   * Measured offline, once, on ESPN's public scoreboards — every final game: the NBA 2022-23 to Dec 18 2026, 5,695 games, 288 level
+   * after regulation; the WNBA 2022–2026, 1,429 and 56; men's college 2022-23 to Dec 18 2026, 27,339 and 1,466; women's college the
+   * same seasons, 25,914 and 1,058 — and ESPN's public play-by-play of 1,097 of those overtimes (the NBA's and the WNBA's, college's of
+   * 2025-26 and 2026-27): written down here as constants, so the script never reads ESPN, nor asks anyone for them, at any time.
+   * OT_HOOPS, a league's overtime against the plain one (TYPICAL_TOTAL × the clock's share; MARGIN_SD / TOTAL_SD × √ the share):
+   *   r  — its points: the NBA's overtimes scored 0.91 × the plain rate (21.7 a first overtime against 23.8), the WNBA's 0.97, men's
+   *        college 1.14 (20.2 against 18.1), women's 1.10 (18.2 against 16.9);
+   *   m  — the margin's variance from the clock, 1.6 × in every league (fitted on the four together; each alone 1.5–1.7);
+   *   t, tm — the total's and a side's own, each league's (the WNBA's the NBA's: 56 games are too few to fit).
+   * The variance at the tip from the foul game (foulGTip — foulGOf level with the whole overtime left) goes on top, at "End 4th" too.
+   * OT_LVL: an overtime's chance of ending level from its tip — 37 of 344 NBA and WNBA first overtimes, 377 of 2,524 college ones (the
+   * normal said about half of that) —, eased into LVL_END's figures at 1:30 by the square of the share of 3:30 gone (OT_LVL_P): in the
+   * play-by-play 182 of 1,279 overtimes ended level from 5:00 at level, 35 of 162 from 2:00 at level, 43 of 277 from 2:00 up 1. Inside
+   * 1:30 an overtime takes LVL_END as regulation does (from level at 0:05 132 of 196 overtimes ended level, LVL_END 0.68; at 0:30 60
+   * of 137, LVL_END 0.52 — a little under it from 0:15 to 1:30, the NBA's most: too few to fit a table of its own).
+   * Fitted by log-loss on the "End 4th" level states (the side +0.5 to +9.5, the margin bands, totals and team totals at the level score
+   * + 0.5 to + 45.5). Out of sample — each half of the dates (alternate weeks) priced by the figures fitted on the other —, log-loss
+   * against 1.70.2: at "End 4th" level the side 0.4880 → 0.4631, the margin bands 0.5528 → 0.5053, totals 0.4871 → 0.3357, a side's
+   * 0.4525 → 0.3632; in an overtime (5:00 to 0:05, leads to 10) 0.3739 → 0.3401, 0.4270 → 0.4170, 0.5336 → 0.2837, 0.4704 → 0.2854,
+   * the moneyline 0.4755 → 0.4666; late in regulation (leads 0–3, 0:02 to 2:30, 503 games) 0.3406 → 0.3368, 0.4185 → 0.4111, 0.3507 →
+   * 0.3348, 0.3406 → 0.3292 — a little worse only in the WNBA's totals from 0:35 (0.2654 → 0.2687, 88 games) and the NBA's side and
+   * bands from 0:35 to 1:30 (0.3233 → 0.3238, 0.3645 → 0.3667). Level with 0:05 left the side +3.5 says 81% (1.70.2 87%), 76.4% held.
+   * A normal can't hold both the middle and the tails of an overtime's margin (it is flat from 1 to 6 points, then falls away): the NBA's
+   * +3.5 at "End 4th" says 72%, +9.5 96% (measured 68.6%, 97.0%). Nothing of it is stored or sent to Claude, the review, the learners or
+   * Edge; other sports' overtimes are their own (otHoops null). */
+  const OT_HOOPS = {
+    nba: { r: 0.91, m: 1.6, t: 0.72, tm: 0.7 },
+    wnba: { r: 0.97, m: 1.6, t: 0.72, tm: 0.7 },
+    ncaam: { r: 1.14, m: 1.6, t: 0.96, tm: 0.84 },
+    ncaaw: { r: 1.1, m: 1.6, t: 0.98, tm: 1.06 },
+  };
+  const OT_LVL = { nba: 0.108, wnba: 0.108, ncaam: 0.149, ncaaw: 0.149 }, OT_LVL_P = 2;
+  /** (1.70.3 (A)) A basketball league's overtime figures → OT_HOOPS's row, or null (another sport: its overtime is its own). */
+  const otHoops = sp => (HOOPS.has(sp) && OT_HOOPS[sp]) || null;
+  /** (1.70.3 (A)) The chance an overtime ends level from its tip (OT_LVL), or null (another sport; OT_LVL off). */
+  const otTipLvl = sp => (otHoops(sp) && Number.isFinite(OT_LVL[sp]) && OT_MIN[sp] > 0 ? OT_LVL[sp] : null);
+  /** (1.70.3 (A)) The foul game at an overtime's tip — level, its whole clock — as foulGCut gives it in play there (liveBase's term at
+   *  "End 4th" level, so the price there is the tip's own: no step when the overtime starts) → foulGCut's answer, or null. */
+  function foulGTip(sp) {
+    const T = OT_MIN[sp]; if (!FOULG[sp] || !otHoops(sp) || !(T > 0)) return null;
+    const secs = T * 60, x = foulGOf(sp, 0, secs); if (!x) return null;
+    const v0 = (x.vx.lead + x.vx.trail) / 2;
+    return { side: '', M: 0, secs, E: x.E, ea: x.E / 2, eh: x.E / 2, vx: { tot: x.vx.tot, mar: x.vx.mar, a: v0, h: v0 }, hold: x.hold, b: x.b, n: x.n, w: x.w, rp: x.rp };
+  }
+  /** (1.70.3 (A)) A whole overtime's spread from its tip — the margin's ('mar'), the total's ('tot') or a side's own ('team'): the clock's at
+   *  its share × the measured factor, with the foul game's variance at the tip — what the tracker prices "End 4th" level with, for a level
+   *  end that goes on to another overtime (the margin questions' onTie, the band's test, the combos). null for another sport. */
+  function otSd(sp, which) {
+    const x = otHoops(sp), s5 = x ? learnedSd(sp, which, 0.5) : null, reg = (REG_PERIODS[sp] || 0) * (PERIOD_MIN[sp] || 0); if (!x || !(s5 > 0) || !(reg > 0) || !(OT_MIN[sp] > 0)) return null;
+    const f = foulGTip(sp), v = !f ? 0 : which === 'mar' ? f.vx.mar : which === 'tot' ? f.vx.tot : f.vx.a, k = which === 'mar' ? x.m : which === 'tot' ? x.t : x.tm;
+    return Math.sqrt(((s5 / Math.SQRT1_2) ** 2) * (OT_MIN[sp] / reg) * k + Math.max(0, +v || 0));
   }
   /** The chance regulation ends level now, as the tracker's otMix takes it (liveBase's rests, learnedSd's spread at the time left) → { p } or null. */
   function otcOf(rl, g, sport) {
@@ -22145,7 +22205,8 @@ Answer with the JSON object described by the response format.`;
     let csPf = null; // (1.66.0 (d): the chat on a prop's player — csPlayer; `cs` on the result for its card, `en` for the drift trigger)
     const res = (p, txt, nums = null) => ({ p: Math.max(0, Math.min(1, p)), txt: `${txt}${otNote}`, share: viewOver ? 0 : share, ...(nums ? { nums } : {}), ...(B.en || B.pp || B.cs || B.sb || (csPf && !csPf.off) ? { en: true } : {}), ...(csPf ? { cs: csPf } : {}), ...((B.cs && B.cs.ch) || (csPf && !csPf.off) ? { csm: true } : {}), ...(xo ? { xo: true } : {}), ...(B.gl ? { gl: true } : {}) }); // nums: the live line's numbers (1.23 — see liveNumsHtml); en (1.29): priced with the pulled goalie's empty net — the live check's drift trigger measures it without (1.65.0 (e): and without a power play's minutes — never a reading started on a price only a power play moved)
     const vxOf = (which, s2) => { const v = B.vx; if (!v) return 0; const x = which === 'mar' ? v.mar : which === 'tot' ? v.tot : which === 'team' ? (s2 === 'a' ? v.a : s2 === 'h' ? v.h : 0) : 0; return Number.isFinite(+x) && +x > 0 ? +x : 0; }; // (1.70.0 (a): the foul game's extra variance of what is still to come — liveBase's vx)
-    const sdAt = which => { const s5 = learnedSd(sport, which, 0.5); if (!s5) return null; const s0 = (s5 / Math.SQRT1_2) * Math.sqrt(Math.max(0.0008, fNow)), x = vxOf(which); return x > 0 ? Math.sqrt(s0 * s0 + x) : s0; };
+    const otX = (otNow || otNext) && !settled ? otHoops(sport) : null, otK = which => (!otX ? 1 : which === 'mar' ? otX.m : which === 'tot' ? otX.t : otX.tm); // (1.70.3 (A): basketball's overtime — the clock's own spread × the measured factor, the margin's, the total's, a side's)
+    const sdAt = which => { const s5 = learnedSd(sport, which, 0.5); if (!s5) return null; const s0 = (s5 / Math.SQRT1_2) * Math.sqrt(Math.max(0.0008, fNow) * otK(which)), x = vxOf(which); return x > 0 ? Math.sqrt(s0 * s0 + x) : s0; };
     const disc = !!EVENT_PTS[sport], pev = !!plain && P0 === 9; // (1.28 review: plain — baseball's runs one at a time, as goals are)
     let DA = null, DH = null, XG;
     // (1.70.1 (n): the NHL's rest of regulation — each side's goals added, from the state walk's own joint: liveBase's J — its two sides,
@@ -22383,7 +22444,7 @@ Answer with the JSON object described by the response format.`;
           if (P0 === 9 && disc) return probOf(xiPlayOn(sport, game, pev).mar, z => hit(z)); // (1.29: the deciding extra inning's margin, as the total and the run line play it on — MLB's regular season with its runner on 2nd; 1.29 review: every baseball game by its rules, the home side's half ending at the winning run — college and the play-offs too, their plain inning no longer a symmetric margin)
           const rO = ((TYPICAL_TOTAL[sport] || 0) * otF) / 2;
           if (disc) { const D = convDist(sideDist(sport, rO, null, pev), sideDist(sport, rO, null, pev), -1), nz = probOf(D, z => z !== 0); if (tieOk) return probOf(D, z => hit(z)); return nz > 1e-9 ? probOf(D, z => z !== 0 && hit(z)) / nz : +hit(0); }
-          const s5 = learnedSd(sport, 'mar', 0.5), sO = s5 ? (s5 / Math.SQRT1_2) * Math.sqrt(otF) : null;
+          const s5 = learnedSd(sport, 'mar', 0.5), sO = otSd(sport, 'mar') || (s5 ? (s5 / Math.SQRT1_2) * Math.sqrt(otF) : null); // (1.70.3 (A): basketball's overtime at its measured spread — otSd)
           if (!sO) return +hit(0);
           const Q = (lo, hi) => phi(hi / sO) - phi(lo / sO), lvl = Q(-0.5, 0.5);
           return (le ? Q(-n - 0.5, n + 0.5) - lvl : 1 - Q(-(n - 1) - 0.5, (n - 1) + 0.5)) / Math.max(1e-9, 1 - lvl);
@@ -22595,7 +22656,7 @@ Answer with the JSON object described by the response format.`;
           const onTie = (() => { // a level end played on (overtime, an extra inning), from the side's view: the side wins it by k half the time
             if (sport === 'soccer' || tieOk) return +hit(0);
             if (disc) return 0.5 * +hit(levelAdd || 1) + 0.5 * +hit(-(levelAdd || 1));
-            const otF = (OT_MIN[sport] || PERIOD_MIN[sport] || 0) / Math.max(1, regMin || 1), s5 = learnedSd(sport, 'mar', 0.5), sO = s5 ? (s5 / Math.SQRT1_2) * Math.sqrt(otF) : null;
+            const otF = (OT_MIN[sport] || PERIOD_MIN[sport] || 0) / Math.max(1, regMin || 1), s5 = learnedSd(sport, 'mar', 0.5), sO = otSd(sport, 'mar') || (s5 ? (s5 / Math.SQRT1_2) * Math.sqrt(otF) : null); // (1.70.3 (A): otSd, as above)
             if (!sO) return 0.5 * +hit(1) + 0.5 * +hit(-1);
             const Q = (l, u) => phi(u / sO) - phi(l / sO), lv = Q(-0.5, 0.5), up = hi === Infinity ? 1 - phi((lo - 0.5) / sO) : Q(lo - 0.5, hi + 0.5);
             return (sdM ? up : 2 * up) / Math.max(1e-9, 1 - lv); // (the side wins the overtime by k: its margin's own share, the overtime never ending level)
@@ -22680,25 +22741,34 @@ Answer with the JSON object described by the response format.`;
     // regulation-only line, soccer or baseball (extra innings have their own maths). The combos' simulation reads the same (sgpScoreVar's g).
     const otMix = (p, hitAt, hcE) => {
       const oxE = sport === 'nhl' && !!B.ox && fNow > OT_LATE; // (1.70.1 (n) R2: the NHL's overtime at every point of regulation — liveBase's ox: never a made-up game's but the stop point's and the path chart's)
-      if (o.noOtMix || (win && (!toEnd || before)) || regOnly || settled || otNow || otNext || end || !P0 || P0 === 9 || sport === 'soccer' || !(fNow > 0 && (fNow <= OT_LATE || oxE)) || !Number.isFinite(p)) return p;
+      const otB = !!otX && (otNow || otNext); // (1.70.3 (A): basketball in an overtime, or level at "End 4th" with one next — its level end goes on to another overtime, priced as one there)
+      const lite = o.noOtMix === 'lite' && otB && !!end; // (1.70.3 (A): the price at a level end that goes on to another overtime, asked by a price before it — its own overtime's level end in it, as the panel shows it there, but lighter: see zAt)
+      if ((o.noOtMix && !lite) || (win && (!toEnd || before)) || regOnly || settled || (!otB && (otNow || otNext)) || (end && !(otB && (end === 'level' || end === 'zero'))) || !P0 || P0 === 9 || sport === 'soccer' || !(fNow > 0 && (fNow <= OT_LATE || oxE)) || !Number.isFinite(p)) return p;
       const lv = []; // [level score, chance]
       let cm = null; // (1.70.1: basketball's level end measured — lvlEnd —, and the price made of it as one mixture: { pN, pM })
       if (disc && JW) { const M = new Map(); for (const [x, y, q] of JW) if (a + x === h + y) xiAdd(M, a + x, q); for (const [v, q] of M) if (q > 1e-5) lv.push([v, q]); } // (1.70.1 (n): the NHL's level ends from the state walk's own joint)
       else if (disc) { const A = da(), H = dh(); for (const [x, px] of A) { const y = a + x - h, py = H.get(y) || 0; if (y >= 0 && px * py > 1e-5) lv.push([a + x, px * py]); } } // (1.70.1 (n) R2: the level ends by the sides' own rests — weighed by the walk's margin instead, the Unders ran worse in the last quarter on both seasons)
       else {
         const sd = sdAt('mar'); if (!sd) return p;
-        const mu = a - h + ra - rh, pL = phi((0.5 - mu) / sd) - phi((-0.5 - mu) / sd), sLv = regMin && !inOT ? fNow * regMin * 60 : null, pM = HOOPS.has(sport) && sLv != null && sLv < LVL_END_TO ? lvlEnd(sport, a - h, sLv, pL) : null;
-        const mW = !hcE || sLv == null ? 1 : sLv <= LVL_HC_IN ? 1 : sLv >= LVL_HC_OUT ? 0 : (LVL_HC_OUT - sLv) / (LVL_HC_OUT - LVL_HC_IN); // (round 5: a handicap takes the measured level end in the last 0:30 only, eased out by 0:40 since round 6 — LVL_HC_IN / LVL_HC_OUT)
+        const mu = a - h + ra - rh, pL = phi((0.5 - mu) / sd) - phi((-0.5 - mu) / sd), sLv = regMin && (!inOT || otB) ? fNow * regMin * 60 : null, pM = HOOPS.has(sport) && sLv != null && (sLv < LVL_END_TO || otB) ? lvlEnd(sport, a - h, sLv, pL, otB) : null; // (1.70.3 (A): in an overtime — and level before one, its tip — the level end measured there: lvlEnd's `ot`)
+        const mW = !hcE || sLv == null ? 1 : lite ? 0 : sLv <= LVL_HC_IN ? 1 : sLv >= LVL_HC_OUT ? 0 : (LVL_HC_OUT - sLv) / (LVL_HC_OUT - LVL_HC_IN); // (round 5: a handicap takes the measured level end in the last 0:30 only, eased out by 0:40 since round 6 — LVL_HC_IN / LVL_HC_OUT) (1.70.3 (A): a lite call is an overtime's tip, a whole 5:00 from its end — a handicap's own sum there, as the panel shows it)
         if (pM != null && pM !== pL && mW > 0) cm = { pN: Math.max(0, Math.min(1, pL)), pM, mW }; // (outside the table the normal's own sum, as before)
         if (pL > 1e-5 || (cm && pM > 1e-5)) { // (the level score: each side's rest given the two meeting — its mean (a + h + the rest) / 2, its spread half the total's; five points of it)
           const m = (a + h + ra + rh) / 2, sT = sdAt('tot'), sL = sT ? sT / 2 : 0, top = Math.max(a, h);
-          for (const [z, w] of [[0, 0.5333], [1.3556, 0.2221], [-1.3556, 0.2221], [2.857, 0.0113], [-2.857, 0.0113]]) { if (!sL && z) continue; lv.push([Math.max(top, m + z * sL), (cm ? 1 : pL) * (sL ? w : 1)]); } // (1.70.1: each point unrounded — its price straight between the level scores either side of it, so a point crossing a whole score never jumps the line: NBA 100-100, "Under 202.5" 15.6% at 0:20 → 11.8% at 0:19 → 12.9% at 0:18)
+          for (const [z, w] of lite ? [[0, 1]] : [[0, 0.5333], [1.3556, 0.2221], [-1.3556, 0.2221], [2.857, 0.0113], [-2.857, 0.0113]]) { if (!sL && z) continue; lv.push([Math.max(top, m + z * sL), (cm ? 1 : pL) * (sL ? w : 1)]); } // (1.70.1: each point unrounded — its price straight between the level scores either side of it, so a point crossing a whole score never jumps the line: NBA 100-100, "Under 202.5" 15.6% at 0:20 → 11.8% at 0:19 → 12.9% at 0:18)
         }
       }
       let d = 0, dO = 0, n = 0, zW = 0, hW = 0, wW = 0;
-      const zMemo = new Map(), zAt = v => { if (zMemo.has(v)) return zMemo.get(v); const g2 = { ...game, period: P0, periodName: `End ${ordN(P0)}`, timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: v, homeTeamScore: v };
-        let z = null; try { z = trackPick0(t, false, rec, g2, box, noMore, plain, { ...o, noOtMix: true }); } catch { z = null; }
-        const q = z && Number.isFinite(z.p) ? z.p : null; zMemo.set(v, q); return q; };
+      const pZ = otB ? +game.period + (otNext ? 1 : 0) : P0, nZ = pZ > P0 ? `End ${pZ - P0 > 1 ? pZ - P0 : ''}OT` : `End ${ordN(P0)}`; // (1.70.3 (A): in an overtime — or level before one — its own end, level: the next overtime's tip)
+      // (1.70.3 (A)) The level end's price — "End …" level — as the panel shows it there: in basketball with its overtime measured
+      // (otHoops) that price holds the overtime's own level end (another overtime, OT_LVL), so a price before it asks for it with its own
+      // (noOtMix 'lite'), or the price at 0:01 and at "End 4th" would part by the overtime's level end — 1.8 points on NBA "+3.5". A
+      // lite call is one level deep and lighter: its own level ends priced plainly (noOtMix), a handicap's at its own price (an overtime's
+      // margin from level is the next one's: no call), a total's at the one likeliest level score, the calls shared across the level scores
+      // asked (zSh). Anything else, and every other sport, as before (noOtMix).
+      const zLite = !!otHoops(sport) && !lite, zMemo = lite && o.zSh ? o.zSh : new Map(), zSh = zLite ? new Map() : undefined, zAt = v => { const k = lite ? `${pZ}|${v}` : v; if (zMemo.has(k)) return zMemo.get(k); if (lite && hcE) { zMemo.set(k, p); return p; } const g2 = { ...game, period: pZ, periodName: nZ, timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: v, homeTeamScore: v };
+        let z = null; try { z = trackPick0(t, false, rec, g2, box, noMore, plain, { ...o, noOtMix: zLite ? 'lite' : true, zSh }); } catch { z = null; }
+        const q = z && Number.isFinite(z.p) ? z.p : null; zMemo.set(k, q); return q; };
       for (const [x, w] of lv.sort((u, q) => q[1] - u[1]).slice(0, 8)) {
         const v0 = Math.floor(x + 1e-9), fr = Math.max(0, Math.min(1, x - v0)), z0 = zAt(v0), z1 = fr > 1e-6 ? zAt(v0 + 1) : z0; // (the disc branch's scores are whole: fr 0)
         if (z0 == null || z1 == null) continue;
@@ -22709,7 +22779,7 @@ Answer with the JSON object described by the response format.`;
       // / (1 − pN). The same as before where pM is pN; a level moneyline stays an even chance either way.
       if (cm && n && wW > 0) { const Z = zW / wW, H = hW / wW, R = Math.max(0, Math.min(1, (p - cm.pN * H) / Math.max(1e-9, 1 - cm.pN))), q = cm.pM * Z + (1 - cm.pM) * R; d = cm.mW >= 1 ? q - p : cm.mW * (q - p) + (1 - cm.mW) * dO; } // (round 5: between 0:30 and 0:40 — 0:35 before round 6 — a handicap's price is the mixture's and the normal's own sum, weighed — no jump at either end)
       if (!n || Math.abs(d) < 1e-6) return p;
-      if (Math.abs(d) >= 0.005) { if (!oxE) xo = true; otNote = ' · overtime if it ends level'; } // (1.70.1 (n): earlier than the last quarter the NHL's overtime is the card's own price — the drift trigger reads it as the card does) // (the live check's drift trigger never starts a reading on a price this maths moved — and only where it moved it: the review, every 4th-quarter total and spread had lost the trigger)
+      if (Math.abs(d) >= 0.005) { if (!oxE) xo = true; otNote = otB ? ' · another overtime if it ends level' : ' · overtime if it ends level'; } // (1.70.1 (n): earlier than the last quarter the NHL's overtime is the card's own price — the drift trigger reads it as the card does) // (the live check's drift trigger never starts a reading on a price this maths moved — and only where it moved it: the review, every 4th-quarter total and spread had lost the trigger)
       return Math.max(0, Math.min(1, p + d));
     };
     share = before ? 1 : win?.what === 'rest of the game' ? kS : Math.min(1, Math.max(0, s1 - Math.max(e, s0)) / Math.max(1e-6, s1 - Math.max(1 - fS, s0))); // a window not started yet keeps all of it
@@ -22717,7 +22787,7 @@ Answer with the JSON object described by the response format.`;
     const tag = win && win.what !== 'rest of the game' ? `${win.what}: ` : win ? 'since the reading: ' : '';
     let WA = null, WH = null;
     const wda = () => (WA ||= JW ? jMg(JW, 0) : sideDist(sport, wra, szA, pev)), wdh = () => (WH ||= JW ? jMg(JW, 1) : sideDist(sport, wrh, szH, pev));
-    const wsd = (which, s2) => { const s5 = learnedSd(sport, which, 0.5); if (!s5) return null; const s0 = (s5 / Math.SQRT1_2) * Math.sqrt(Math.max(0.0008, fNow * wShare)), x = toEnd && !before && !ended ? vxOf(which, s2) : 0; return x > 0 ? Math.sqrt(s0 * s0 + x) : s0; }; // (1.70.0 (a): a window that runs to the end carries the foul game's extra variance — a team's total its own side's: s2)
+    const wsd = (which, s2) => { const s5 = learnedSd(sport, which, 0.5); if (!s5) return null; const s0 = (s5 / Math.SQRT1_2) * Math.sqrt(Math.max(0.0008, fNow * wShare) * otK(which)), x = toEnd && !before && !ended ? vxOf(which, s2) : 0; return x > 0 ? Math.sqrt(s0 * s0 + x) : s0; }; // (1.70.0 (a): a window that runs to the end carries the foul game's extra variance — a team's total its own side's: s2)
     const kpOf = s2 => { const k = B.fgk; if (!k || !toEnd || before || ended) return 0; const v = s2 === 'a' ? +k.a : s2 === 'h' ? +k.h : +k.a + +k.h; return Number.isFinite(v) && v > 0 ? v : 0; }; // (review of 1.70.0 (a): the foul game's points the clock doesn't run down between two reads — the tickers hold them, liveNumsHtml's data-h, and slide only the rest)
     // 1.29 final review — the calm band of a whole-game line on the score, level in regulation in a sport whose level end goes on (hockey's
     // overtime / shoot-out, basketball's and football's overtime): it is drawn from the regulation rest, and the final number never ends
@@ -22786,12 +22856,12 @@ Answer with the JSON object described by the response format.`;
       const sdM = sdR(sdM0, 'mar'), muM = ra1 - rh1, pN = Pn(muM, sdM, -0.5, 0.5), pL = lvlS != null ? lvlEnd(sport, 0, lvlS * r, pN) : pN; // (1.70.1: basketball's level end inside 2:00 measured, at the time left the test is for — otMix's own)
       if (what.margin) { // (a level end — within half a point — never stays level: the overtime's own margin, until it isn't level)
         const mu = what.margin === 'a' ? muM : -muM, lo = mu - BZ * sdM, hi = mu + BZ * sdM, l0 = Math.max(lo, -0.5), h0 = Math.min(hi, 0.5);
-        const sO = (s5m / Math.SQRT1_2) * Math.sqrt(otF), lO = Pn(0, sO, -0.5, 0.5), kN = pL === pN ? 1 : (1 - pL) / Math.max(1e-9, 1 - pN); // (the ends that aren't level, as many as the measured level end leaves — the mixture otMix prices)
+        const sO = otSd(sport, 'mar') || (s5m / Math.SQRT1_2) * Math.sqrt(otF), lO = Pn(0, sO, -0.5, 0.5), kN = pL === pN ? 1 : (1 - pL) / Math.max(1e-9, 1 - pN); // (the ends that aren't level, as many as the measured level end leaves — the mixture otMix prices)
         return put(kN * (Pn(mu, sdM, lo, hi) - Pn(mu, sdM, l0, h0)) + (pL * (Pn(0, sO, lo, hi) - Pn(0, sO, l0, h0))) / Math.max(1e-9, 1 - lO) < LVL_COV);
       }
       const which = what.team ? 'team' : 'tot', sd0 = wsd(which), s5 = learnedSd(sport, which, 0.5); if (!sd0 || !s5) return put(false);
       const sd = sdR(sd0, which), rest = what.team === 'a' ? ra1 : what.team === 'h' ? rh1 : ra1 + rh1, lo = rest - BZ * sd, hi = rest + BZ * sd;
-      const otM = (TYPICAL_TOTAL[sport] || 0) * otF * (what.team ? 0.5 : 1), sdO = (s5 / Math.SQRT1_2) * Math.sqrt(otF); // (a level end adds an overtime's points)
+      const otM = (TYPICAL_TOTAL[sport] || 0) * otF * (what.team ? 0.5 : 1) * (otHoops(sport) ? otHoops(sport).r : 1), sdO = otSd(sport, which) || (s5 / Math.SQRT1_2) * Math.sqrt(otF); // (a level end adds an overtime's points) (1.70.3 (A): basketball's at its measured rate and spread — OT_HOOPS, otSd)
       return put((1 - pL) * Pn(rest, sd, lo, hi) + pL * Pn(rest + otM, Math.hypot(sd, sdO), lo, hi) < LVL_COV);
     };
     // 1.29 final review, round 3 — lvlNoBand decided only at a redraw, and tickCalm narrowed the band it let through between redraws (up to
@@ -23121,7 +23191,7 @@ Answer with the JSON object described by the response format.`;
       //  lead never wins less), so the cap never falls as the lead grows and a basket — or a free throw — never lowers its scorer: the
       //  leader's own normal, itself never lower at a larger lead, under a cap that never falls. Out of sample at 0:05–1:30, better in
       //  every league; 0:35–2:30 as it was)
-      if (!hc && !dbl && !win && !regOnly && !threeWay && !otNow && !otNext && HOOPS.has(sport) && regMin && !inOT && mNow !== 0 && Math.abs(mNow) <= 3) {
+      if (!hc && !dbl && !win && !regOnly && !threeWay && (otX ? otNow : !otNow && !otNext && !inOT) && HOOPS.has(sport) && regMin && mNow !== 0 && Math.abs(mNow) <= 3) { // (1.70.3 (A): an overtime's last 2:00 too — measured, its level ends late run as regulation's: LVL_END)
         const sL = fNow * regMin * 60, M = Math.abs(mNow);
         const mx = m => { let v = lvlEnd(sport, m, Math.min(sL, 89.999), 0); for (let i = 0; i < LVL_END_K.length && LVL_END_K[i] <= sL; i++) v = Math.max(v, LVL_END[m][i]); return v; };
         let mxs = 0; for (let j = M; j < LVL_END.length; j++) mxs = Math.max(mxs, mx(j));
@@ -34813,7 +34883,7 @@ Answer with the JSON object described by the response format.`;
     const pp = rec.pred?.projected_points || {}, regMin = B.regMin || 0;
     const base = { ra: r6(B.ra), rh: r6(B.rh), szA: B.szA == null ? null : r6(B.szA), szH: B.szH == null ? null : r6(B.szH), fNow: r6(B.fNow), f0: r6(B.f0), a: B.a, h: B.h, a0: B.a0, h0: B.h0, otNow: !!B.otNow, otNext: !!B.otNext, regMin, P0, mode,
       tieOk: sport === 'nfl' && !/post/i.test(String(gameNow?.seasonType || '')), otF: r6(P0 === 9 ? 1 / 9 : (OT_MIN[sport] || PERIOD_MIN[sport] || 0) / Math.max(1, regMin || 1)), xir: P0 === 9 ? r6(xiRuns(sport, gameNow)) : null, xi,
-      pp: { a: sgpNum(pp.away), h: sgpNum(pp.home) }, ...(B.vx ? { vx: { tot: r6(B.vx.tot), mar: r6(B.vx.mar) } } : {}),
+      pp: { a: sgpNum(pp.away), h: sgpNum(pp.home) }, ...(B.vx ? { vx: { tot: r6(B.vx.tot), mar: r6(B.vx.mar) } } : {}), ...(hoops && otHoops(sport) ? (x => ({ otH: { r: r6(x.r), m: r6(x.m), t: r6(x.t), ...(f => ({ vm: r6(f ? f.vx.mar : 0), vt: r6(f ? f.vx.tot : 0) }))(foulGTip(sport)) } }))(otHoops(sport)) : {}),
       ...(sport === 'nhl' && B.md ? { md: [...B.md].filter(e => e[1] > 1e-7).sort((x, y) => x[0] - y[0]).map(([z, q]) => [z, r6(q)]) } : {}), ...(sport === 'nhl' && B.enE ? { enE: B.enE.map(r6) } : {}), ...(B.ox && sport === 'nhl' ? { ox: 1 } : {}), ...(sport === 'nhl' && Array.isArray(B.J) && B.J.length ? { J: B.J.filter(e => e[2] > 1e-6).map(([x, y, q]) => [x, y, r6(q)]), ...(/post/i.test(String(gameNow?.seasonType || '')) ? { post: 1 } : {}) } : {}) }; // (J, post — 1.70.1 (n): the state walk's joint — each side's goals still to come in regulation, as the tracker prices every whole-game line —, and the play-offs' sudden-death overtime, for a goalie's goals against) (ox — 1.70.1 (n)'s first build R2: the tracker's overtime at every point of an NHL game, as sgpScoreVar reads it) (md, enE — 1.70.1 (n)'s first build: regulation's margin from the pull walk, as the tracker prices the margin; the goals into an empty net in the rest) // (vx — review of 1.70.0 (a): the foul game's extra variance of what is still to come, as the tracker's wsd has it)
     let parts = null;
     if (mode === 'reg') {
@@ -34942,7 +35012,7 @@ Answer with the JSON object described by the response format.`;
       if (mode === 'reg') for (let j = parts.jc; j < parts.Pp; j++) { const sj = parts.s[j]; if (!(sj > 0)) continue; segs.push({ j, mT: B.ra * parts.w.a[j] + B.rh * parts.w.h[j], mD: B.ra * parts.w.a[j] - B.rh * parts.w.h[j], sh: sj }); }
       for (let s = 0; s < 2; s++) { L.reg[s].fill(cur2[s]); L.near[s].fill(0.5); }
       for (const g of segs) {
-        const xv = B.vx && (g.j === 'ot' || g.j === parts.Pp - 1) ? B.vx : null, sdT = Math.sqrt(sT * sT * B.fNow * g.sh + Math.max(0, +(xv && xv.tot) || 0)), sdD = Math.sqrt(sM * sM * B.fNow * g.sh + Math.max(0, +(xv && xv.mar) || 0)); // (review of 1.70.0 (a): the foul game's extra variance in the part that ends the game — the tracker's wsd)
+        const xv = B.vx && (g.j === 'ot' || g.j === parts.Pp - 1) ? B.vx : null, kO = g.j === 'ot' && B.otH ? B.otH : null, sdT = Math.sqrt(sT * sT * B.fNow * g.sh * (kO ? kO.t : 1) + Math.max(0, +(xv && xv.tot) || 0)), sdD = Math.sqrt(sM * sM * B.fNow * g.sh * (kO ? kO.m : 1) + Math.max(0, +(xv && xv.mar) || 0)); // (review of 1.70.0 (a): the foul game's extra variance in the part that ends the game — the tracker's wsd) (1.70.3 (A): an overtime being played, or next, at its measured spread — the tracker's otK)
         const r = sgpRng(sim, `seg:${g.j}`), sa = g.j === 'ot' ? null : (L.seg[0][g.j] = mk()), sh = g.j === 'ot' ? null : (L.seg[1][g.j] = mk());
         for (let i = 0; i < N; i++) {
           const m = Math.sqrt(-2 * Math.log(r())), t = 2 * Math.PI * r(), T = g.mT + sdT * m * Math.cos(t), D = g.mD + sdD * m * Math.sin(t), a = (T + D) / 2, h = (T - D) / 2;
@@ -34980,7 +35050,8 @@ Answer with the JSON object described by the response format.`;
       if (mode !== 'xi' && sport !== 'soccer') {
         if (sport === 'nhl') { if (a === h) { if (rO() < 0.5) a++; else h++; } }
         else if (cont) {
-          for (let n = 0; Math.abs(a - h) < 0.5 && n < 4; n++) { const m = Math.sqrt(-2 * Math.log(rO())), t = 2 * Math.PI * rO(), T = TT * otF + sT * Math.sqrt(otF) * m * Math.cos(t), D = sM * Math.sqrt(otF) * m * Math.sin(t); a += (T + D) / 2; h += (T - D) / 2; }
+          const oH = B.otH, oT = oH ? Math.sqrt(sT * sT * otF * oH.t + Math.max(0, +oH.vt || 0)) : sT * Math.sqrt(otF), oD = oH ? Math.sqrt(sM * sM * otF * oH.m + Math.max(0, +oH.vm || 0)) : sM * Math.sqrt(otF), oM = TT * otF * (oH ? oH.r : 1); // (1.70.3 (A): a whole overtime from its tip at its measured rate and spread — otSd's, the foul game's at the tip with it)
+          for (let n = 0; Math.abs(a - h) < 0.5 && n < 4; n++) { const m = Math.sqrt(-2 * Math.log(rO())), t = 2 * Math.PI * rO(), T = oM + oT * m * Math.cos(t), D = oD * m * Math.sin(t); a += (T + D) / 2; h += (T - D) / 2; }
           if (Math.abs(a - h) < 0.5) { if (rO() < 0.5) a += 1; else h += 1; }
         } else if (fb) {
           const lam = (TT * otF) / 2 / evMean;
