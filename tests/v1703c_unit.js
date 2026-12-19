@@ -10,7 +10,10 @@
 // build before it (0195250) — RP_FILE=<that copy> — and on 1.70.2. Its second review (section 10, 7c's length names, 7d against 1.70.2): a name
 // that states the game's own length ("Total Corners (90 mins)") is the whole game's, and every reader of "the whole game's row" goes by
 // tsWhole — run()'s carry, trackPick0's corner duel, the card window by side, the combos' team numbers and their note, fitTeamPicks' own
-// pick; each check of it fails on the build before it (64b5125).
+// pick; each check of it fails on the build before it (64b5125). Its third review (section 11, 7c's names): the end of a range ("Corners
+// 80-90 mins", "Shots (40-60 mins)", "Hits 7-9 innings") is never the game's length, college baseball's "(7 innings)" and "(90 min + extra
+// time)" are not the whole game, nor is added time alone ("Corners 90+", "Corners in stoppage time"); a carried part card takes this
+// reading's own pick, else its rows, of that very part; each check of it fails on the build before it (82f6a1c).
 //   node tests/v1703c_unit.js            (RP_FILE=<another copy of the script> runs it against that copy)
 'use strict';
 process.env.TZ = 'UTC';
@@ -272,12 +275,23 @@ const newer = (X, P, mins, fx, edit) => {
 
 // ── 7. (its review, 2 and 5) one rule for the whole game's row: tsWhole — fitTeamPicks, genLines, the tile ────────────────────────────
 // (its second review, 1) names that state the game's own length — the whole game's; another length or a stretch of it — never
+// (its third review, 1) the end of a range — never the game's length
+const LEN_END = [['soccer', 'Cards 80-90 mins'], ['soccer', "Cards 80-90'"], ['soccer', 'Corners 75 - 90 minutes'], ['soccer', "Corners 60-90'"], ['soccer', 'Corners 46-90 mins'], ['soccer', 'Corners 30-90 mins'],
+  ['soccer', 'Corners 61 to 90 mins'], ['soccer', 'Corners from 80 to 90 mins'], ['soccer', 'Corners between 80 and 90 minutes'], ['nhl', 'Shots 40-60 min'], ['nhl', 'Shots (40-60 mins)'], ['nfl', 'Touchdowns 45-60 min'],
+  ['nba', 'Rebounds 36-48 min'], ['wnba', 'Rebounds 30-40 min'], ['wnba', 'Rebounds 20-40 min'], ['ncaam', 'Rebounds 30-40 min'], ['ncaaw', 'Rebounds 20-40 min'], ['mlb', 'Hits 7-9 innings'], ['ncaabb', 'Hits 7-9 innings']];
+// (its third review, 2 and 4) college baseball's "(7 innings)" and the 90 minutes with extra time — and, as cautious, the 90 by a word before it
+const LEN_EXTRA = [['ncaabb', 'Hits (7 innings)'], ['soccer', 'Corners (90 min + extra time)'], ['soccer', 'Corners in the first 90 minutes'], ['soccer', "Corners until 90'"], ['soccer', "Corners by 90'"], ['nhl', 'Shots (60 min + OT)']];
+// (its third review, 5) added time alone, and a minute by its order
+const LEN_ADD = [['soccer', 'Corners 90+'], ['soccer', 'Corners in stoppage time'], ['soccer', 'Corners (stoppage time)'], ['soccer', 'Corners in added time'], ['soccer', 'Corners 45+ mins'], ['soccer', "Corners 90'+"],
+  ['soccer', 'Corners — 80th to 90th minute']];
 const LEN_YES = [['soccer', 'Corners (90 mins)'], ['soccer', 'Corners - 90 Minutes'], ['soccer', 'Corners in 90 minutes'], ['soccer', "Corners 90'"], ['soccer', 'Corners, 90 mins'], ['soccer', 'Shots On Target (90 mins)'],
   ['soccer', 'Cards (90 min + stoppage)'], ['soccer', 'Cards 0-90'], ['soccer', 'Total Corners (90 mins) Over 8.5'], ['nba', 'Rebounds (48 min)'], ['nba', 'Threes in 48 minutes'], ['wnba', 'Threes in 40 minutes'], ['ncaam', 'Rebounds (40 min)'],
-  ['nhl', 'Shots on Goal (60 min)'], ['nhl', '60 Minute Shots'], ['nhl', 'Hits (60 minutes)'], ['nfl', 'Touchdowns (60 minutes)'], ['ncaaf', 'Sacks (60 minutes)'], ['mlb', 'Hits (9 innings)'], ['ncaabb', 'Hits (7 innings)']];
+  ['nhl', 'Shots on Goal (60 min)'], ['nhl', '60 Minute Shots'], ['nhl', 'Hits (60 minutes)'], ['nfl', 'Touchdowns (60 minutes)'], ['ncaaf', 'Sacks (60 minutes)'], ['mlb', 'Hits (9 innings)'], ['ncaabb', 'Hits (9 innings)'],
+  // (its third review: the match with its added time is the whole game's; a line before the length is no range)
+  ['soccer', 'Total Corners 9.5 (90 mins incl. stoppage)'], ['soccer', 'Cards (90 mins incl. stoppage time)'], ['soccer', 'Corners (90 min + injury time)'], ['soccer', 'Corners 0 - 90 mins'], ['soccer', 'Total Corners 9.5 - 90 mins']];
 const LEN_NOT = [['soccer', 'Corners (45 mins)'], ['soccer', 'Corners after 90 mins'], ['soccer', 'Corners first 90 minutes'], ['soccer', 'Corners 80-90'], ['soccer', '1st Half Corners (90 mins)'], ['soccer', 'Corners Conceded (90 mins)'],
   ['soccer', 'Corners 0-10 min (90 mins)'], ['nba', 'Rebounds (40 min)'], ['wnba', 'Threes in 48 minutes'], ['nhl', 'Shots (90 mins)'], ['nhl', 'Shots 1st Period'], ['mlb', 'Hits 1st 5 Innings'], ['mlb', 'First 5 Innings Hits'],
-  ['mlb', 'Hits (7 innings)'], ['ncaabb', 'First 7 Innings Hits']];
+  ['mlb', 'Hits (7 innings)'], ['ncaabb', 'First 7 Innings Hits'], ...LEN_END, ...LEN_EXTRA, ...LEN_ADD];
 {
   const X = load(WANT, SET);
   const WIN = ['1st Half Corners', 'Corners in the first 10 minutes', 'Corners 0-10 min', 'Last 15 minutes corners', 'Corners after 75', 'Corners Conceded'];
@@ -428,6 +442,16 @@ const LEN_NOT = [['soccer', 'Corners (45 mins)'], ['soccer', 'Corners after 90 m
     !r.err && r.off && r.off.t === '0' && r.head != null && r.row === r.head, r.err || r);
 }
 // ── 10. (its second review) a name with the game's own length is the whole game's; every reader of "the whole game's row" by tsWhole ──
+// run()'s inner `proj` (the carry's number for a card carried onto a new reading), lifted from the script's own text: from "const proj = (row,
+// isProp) => {" to "const at0 = (row, isProp) => { try {", both at eight spaces' indent, with the names it reads
+const CARRY = ['countsOf', 'teamOf', 'sideIn', 'teamStatAlts', 'PART_MARKET', 'tsWhole', 'tsWin', 'tsSameWin'];
+const carryProj = (X, names) => {
+  const i0 = SRC.indexOf('        const proj = (row, isProp) => {'), i1 = SRC.indexOf('        const at0 = (row, isProp) => { try {', i0);
+  if (i0 < 0 || i1 < 0) throw new Error('run()\'s carry `proj` not found');
+  const mk = new Function('P1', 'names', 'sport', 'same', ...CARRY, `${SRC.slice(i0, i1)}\nreturn proj;`);
+  const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  return (P1, row) => { const pj = mk(P1, names, 'soccer', same, ...CARRY.map(n => X[n]))(row, false); return pj ? pj.projection : undefined; };
+};
 {
   // 1: the newest reading's card worded as Real words it — "Total Corners (90 mins)" — is the card the tile prices (p12)
   const X = load(WANT, SET);
@@ -462,14 +486,10 @@ const LEN_NOT = [['soccer', 'Corners (45 mins)'], ['soccer', 'Corners after 90 m
 {
   // 2: run()'s carry — an earlier reading's card carried onto a new one takes this reading's whole-game number (run()'s inner `proj`,
   //    lifted from the script's own text: from "const proj = (row, isProp) => {" to "const at0 = (row, isProp) => { try {")
-  const X = load([...WANT, 'countsOf', 'teamOf', 'sideIn', 'teamStatAlts', 'PART_MARKET'], SET);
+  const X = load([...WANT, ...CARRY], SET);
   const r = T(() => {
-    const i0 = SRC.indexOf('        const proj = (row, isProp) => {'), i1 = SRC.indexOf('        const at0 = (row, isProp) => { try {', i0);
-    if (i0 < 0 || i1 < 0) return { err: 'run()\'s carry `proj` not found' };
-    const mk = new Function('P1', 'names', 'sport', 'same', 'countsOf', 'teamOf', 'sideIn', 'teamStatAlts', 'PART_MARKET', 'tsWhole', `${SRC.slice(i0, i1)}\nreturn proj;`);
-    const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
     const { FX, moment } = require('./_sgp_fx')(X, 60), m = moment(FX.soccer(), null), names = X.namesOf(m.rec);
-    const projOf = (P1, row) => { const pj = mk(P1, names, 'soccer', same, X.countsOf, X.teamOf, X.sideIn, X.teamStatAlts, X.PART_MARKET, X.tsWhole)(row, false); return pj ? pj.projection : undefined; };
+    const projOf = carryProj(X, names);
     const base = () => { const P1 = JSON.parse(JSON.stringify(m.pred)); P1.team_picks = P1.team_picks.filter(t => t.counts !== 'corners'); return P1; };
     const half = P1 => { const c = P1.team_stats.filter(x => x.stat === 'Corners'); P1.team_stats = [...c.map(x => ({ ...x, stat: '1st Half Corners', value: +(x.value * 0.4).toFixed(2) })), ...P1.team_stats]; return P1; };
     const row = { market: 'Total Corners', pick: 'Over 8.5', team: 'game', counts: 'corners', projection: 9.0, confidence: 70 };
@@ -484,7 +504,7 @@ const LEN_NOT = [['soccer', 'Corners (45 mins)'], ['soccer', 'Corners after 90 m
   check('10d: run()\'s carry: a carried "Total Corners Over 8.5" takes this reading\'s whole-game rows (9.8) when a "1st Half Corners" row comes first (64b5125: 3.92, the half\'s)', !r.err && r.a === 9.8, r.err || r);
   check('10e: …its own pick only of the whole game: a "Corners 0-10 min" or a conceded pick is no projection of it (9.8, FUL 5.1 — 64b5125: 1.4, 4.0); a whole-game pick still is (9.6)',
     !r.err && r.b === 9.8 && r.bF === 5.1 && r.w === 9.6, r.err || r);
-  check('10f: …and a carried part ("1st Half Total Corners Over 4.5") takes only this reading\'s own pick of that same market (4.2), else no projection — never the whole game\'s (64b5125: 9.6, 9.8)',
+  check('10f: …and a carried part ("1st Half Total Corners Over 4.5") takes this reading\'s own pick of that same market (4.2), else — with no rows of that half — no projection; never the whole game\'s (64b5125: 9.6, 9.8)',
     !r.err && r.c === 4.2 && r.c0 === null, r.err || r);
 }
 {
@@ -526,5 +546,65 @@ const LEN_NOT = [['soccer', 'Corners (45 mins)'], ['soccer', 'Corners after 90 m
     !r.err && Math.abs(r.sim[0] - r.sim[1]) < 1e-9 && Math.abs(r.sim[0] - 5.1) < 0.2 && r.why === '', r.err || [r.sim, r.why]);
   check('10j: fitTeamPicks leaves a window\'s ("Corners 0-10 min" Over 1.5) and a conceded pick ("FUL Corners Conceded" Over 3.5) on their own numbers (1.4, 4.0) — 64b5125 fitted them to 9.8 and FUL\'s 5.1',
     !r.err && JSON.stringify(r.fit) === '[1.4,4]', r.err || r.fit);
+}
+
+// ── 11. (its third review) the end of a range, college's "(7 innings)", extra time, added time alone; a carried part's own number ──────
+{
+  // 1: a window card at the end of the match as the newest reading's corners card — "Corners 80-90 mins" Over 0.5 on 1.4 (p13, 82f6a1c: "on
+  //    track for 8.4 · the reading's card had 1.4"): no projection of the game's corners; the tile goes by the Pre-game card, as with none
+  const X = load(WANT, SET);
+  const WD = ['Corners 80-90 mins', 'Corners 75 - 90 minutes', "Corners 60-90'", 'Corners from 80 to 90 mins'];
+  const r = T(() => WD.map(w => {
+    const P = live(X, null), recP = P.rec;
+    const recL = newer(X, P, 40, f => { f.team_stats = f.team_stats.filter(x => x.stat !== 'Corners'); }, R => { const c = R.pred.team_picks.find(t => t.counts === 'corners'); c.projection = 1.4; c.at0 = 0; c.market = w; c.pick = 'Over 0.5'; delete c.bet; }); // (its bet tag as tagBets wrote it for these words — none)
+    const gQ = { ...P.g, period: 1, periodName: '1st Half', timeRemainingMinutes: 42, timeRemainingSeconds: 0 };
+    Object.assign(X.cur, { game: gQ, data: recL, preds: { pre: recP, live: recL, half: null, live2: null }, liveTeamBox: setBox(P.tb, { cor: 4, yellow: 1, red: 0 }, { cor: 3, yellow: 0, red: 0 }), liveBox: [], boxAt: Date.now(), boxMom: null, key: 'soccer:7' });
+    const cP = X.liveOf(recP.pred.team_picks.find(t => t.counts === 'corners'), false, recP), h = fn(X.socCntHtml)(recL, gQ, true) || '';
+    return { w, row: rowsOf(h)[0], lpP: lpOf(X.liveNumsHtml(cP.nums)), lpT: lpOf(rowHtml(h, 0)) };
+  }));
+  check('11a: a window card at the match\'s end as the newest reading\'s corners card ("Corners 80-90 mins", "… 75 - 90 minutes", "… 60-90\'", "… from 80 to 90 mins", Over 0.5 on 1.4) is no projection of the game\'s corners: "Corners: 7 in 42\' (FUL 4 · TOT 3) — on track for N · the Pre-game reading had 9.8 (FUL 5.1 · TOT 4.7)", N the Pre-game card\'s own figure (82f6a1c: "on track for 8.4 · the reading\'s card had 1.4")',
+    !r.err && r.every(x => x.lpP && x.lpT === x.lpP && x.row === `Corners: 7 in 42' (FUL 4 · TOT 3) — on track for ${x.lpP} · the Pre-game reading had 9.8 (FUL 5.1 · TOT 4.7)`), r.err || r);
+}
+{
+  // 1 and 3: run()'s carry, from the card's words and this reading's own
+  const X = load([...WANT, ...CARRY], SET);
+  const r = T(() => {
+    const names = { a: ['FUL', 'Fulham'], h: ['TOT', 'Tottenham', 'Spurs'] }, pj = carryProj(X, names);
+    const W = [{ stat: 'Corners', team: 'FUL', value: 5.1 }, { stat: 'Corners', team: 'TOT', value: 4.7 }], H = [{ stat: '1st Half Corners', team: 'FUL', value: 2.3 }, { stat: '1st Half Corners', team: 'TOT', value: 2.0 }];
+    const P = (ts, tp = []) => ({ team_stats: JSON.parse(JSON.stringify(ts)), team_picks: tp });
+    const card = (market, pick, team = 'game') => ({ market, pick, team, counts: 'corners', projection: 9, confidence: 70 });
+    const own = (market, pick, v, team = 'game') => ({ market, pick, team, counts: 'corners', projection: v, confidence: 66 });
+    const partC = card('1st Half Total Corners', 'Over 4.5');
+    return {
+      c7: pj(P(W), card('Corners 80-90 mins', 'Over 0.5')),
+      c8: pj(P([{ stat: 'Corners 80-90 mins', team: 'FUL', value: 0.8 }, { stat: 'Corners 80-90 mins', team: 'TOT', value: 0.7 }, ...W]), card('Total Corners', 'Over 8.5')),
+      c1: pj(P([...H, ...W]), partC), c2: pj(P([...W, ...H]), partC),
+      c3: pj(P([...W, ...H], [own('1st Half Corners', 'Over 3.5', 4.2)]), partC), c3b: pj(P([...W, ...H], [own('1st Half Total Corners', 'Over 3.5', 4.2)]), partC),
+      c3c: pj(P(W, [own('Total Corners', 'Over 8.5', 9.6)]), partC),
+      side: pj(P([...W, ...H]), card('1st Half FUL Corners', 'FUL Over 2.5', 'FUL')),
+      h2: pj(P([...W, ...H]), card('2nd Half Total Corners', 'Over 4.5')),
+      h2c: pj(P([...W, ...H], [own('1st Half Corners', 'Over 3.5', 4.2)]), card('2nd Half Total Corners', 'Over 4.5')),
+      wn: pj(P([...W, ...H]), card('Corners 0-10 min', 'Over 1.5')),
+    };
+  });
+  check('11b: run()\'s carry: a carried "Corners 80-90 mins" card takes no whole-game number (none — 82f6a1c: 9.8), and a carried "Total Corners" passes over "Corners 80-90 mins" rows listed first (9.8 — 82f6a1c: 1.5)',
+    !r.err && r.c7 === null && r.c8 === 9.8, r.err || r);
+  check('11c: …a carried part ("1st Half Total Corners") takes this reading\'s own pick of that very half in any wording ("1st Half Corners" 4.2), else its rows of it, the game\'s or a side\'s ("1st Half Corners" FUL 2.3 + TOT 2.0 = 4.3, listed first or last; FUL\'s 2.3) — 82f6a1c: none, none, none, none',
+    !r.err && r.c1 === 4.3 && r.c2 === 4.3 && r.c3 === 4.2 && r.side === 2.3, r.err || r);
+  check('11d: (guard) …never the whole game\'s (a whole-game pick only: none), another half\'s (a "2nd Half" card beside 1st-half rows and pick: none), and a window keeps its own market\'s match (none) — and an own pick of the same market words still holds (4.2)',
+    !r.err && r.c3c === null && r.h2 === null && r.h2c === null && r.wn === null && r.c3b === 4.2, r.err || r);
+}
+{
+  // 1, 2, 4 and 5: tsWhole, name by name
+  const X = load(WANT, SET);
+  const r = T(() => { const no = L => L.filter(([sp, n]) => X.tsWhole(n, sp) !== false).map(([sp, n]) => `${sp}: ${n}`); return { end: no(LEN_END), inn: no([['ncaabb', 'Hits (7 innings)']]), xt: no([['soccer', 'Corners (90 min + extra time)']]), add: no(LEN_ADD), yes: [['soccer', 'Total Corners 9.5 (90 mins incl. stoppage)'], ['soccer', 'Cards (90 mins incl. stoppage time)'], ['soccer', 'Corners (90 min + injury time)'], ['soccer', 'Cards (90 min + stoppage)'], ['soccer', 'Corners 0 - 90 mins'], ['soccer', 'Cards 0-90'], ['soccer', 'Total Corners 9.5 - 90 mins'], ['ncaabb', 'Hits (9 innings)']].filter(([sp, n]) => X.tsWhole(n, sp) !== true).map(([sp, n]) => `${sp}: ${n}`) }; });
+  check('11e: tsWhole — the end of a range is never the game\'s length: "Cards 80-90 mins", "Corners 61 to 90 mins", "Corners between 80 and 90 minutes", "Shots (40-60 mins)", "Touchdowns 45-60 min", "Rebounds 36-48 min", "Rebounds 30-40 min" (WNBA, college), "Hits 7-9 innings"… (82f6a1c: the whole game\'s)',
+    !r.err && !r.end.length, r.err || r.end);
+  check('11f: …college baseball\'s "Hits (7 innings)" is not its whole game (REG_PERIODS: 9 innings), nor "Corners (90 min + extra time)" the 90 minutes (82f6a1c: both the whole game\'s)',
+    !r.err && !r.inn.length && !r.xt.length, r.err || [r.inn, r.xt]);
+  check('11g: …nor added time alone, nor a minute by its order: "Corners 90+", "Corners in stoppage time", "Corners (stoppage time)", "Corners in added time", "Corners 45+ mins", "Corners 90\'+", "Corners — 80th to 90th minute" (82f6a1c: the whole game\'s)',
+    !r.err && !r.add.length, r.err || r.add);
+  check('11h: (guard) …while the match with its added time, "0-90" and a line before the length stay the whole game\'s: "Total Corners 9.5 (90 mins incl. stoppage)", "(90 mins incl. stoppage time)", "(90 min + injury time)", "(90 min + stoppage)", "Corners 0 - 90 mins", "Cards 0-90", "Total Corners 9.5 - 90 mins", college\'s "Hits (9 innings)"',
+    !r.err && !r.yes.length, r.err || r.yes);
 }
 done();

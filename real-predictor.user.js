@@ -19231,27 +19231,49 @@ Answer with the JSON object described by the response format.`;
    * mins)" read as a window of minutes (TS_NOT's "N min"), so the tile passed over the newest reading's card ("on track for 12.3 · the
    * Pre-game reading had 9.8" beside the card's 13.8) and fitTeamPicks / genLines passed over the rows. The sport's own full length only —
    * AFTER_WHOLE's "90 mins" / "60 min", in each sport's minutes (REG_PERIODS × PERIOD_MIN: soccer 90, the NHL and football 60, the NBA 48,
-   * the WNBA and college basketball 40) and forms: "N min(s) / minute(s)", "N'", "0-N", "(N min + stoppage)"; baseball's "(9 innings)",
-   * college baseball's "(7 innings)" too — is taken out before the rules below, never after a word that makes it a stretch ("first", "last",
-   * "next", "after", "before", "until", "by", "through"…). "Corners 0-10 min", "Hits 1st 5 Innings", "First 5 Innings Hits", "Shots 1st
-   * Period" stay as they were. */
-  const TS_INN = { mlb: [9], ncaabb: [9, 7] };
-  const TS_LEN_NOT = /\b(?:first|1st|last|final|opening|next|after|before|until|by|past|beyond|through|thru)\s+(?:the\s+)?$/i;
+   * the WNBA and college basketball 40) and forms: "N min(s) / minute(s)", "N'", "0-N", "(N min + stoppage)"; baseball's "(9 innings)" —
+   * is taken out before the rules below, never after a word that makes it a stretch ("first", "last", "next", "after", "before", "until",
+   * "by", "through"…). "Corners 0-10 min", "Hits 1st 5 Innings", "First 5 Innings Hits", "Shots 1st Period" stay as they were.
+   * Its third review: never the end of a range either — "Cards 80-90 mins", "Corners 61 to 90 mins", "Corners between 80 and 90 minutes",
+   * "Shots (40-60 mins)", "Hits 7-9 innings" were left as "80-", which no rule refuses, and read as the whole game (a "Corners 80-90 mins"
+   * card, 1.4, on the tile as "on track for 8.4"): TS_LEN_NOT's second alternative is a range's opening number right before it (an
+   * integer — "Total Corners 9.5 - 90 mins" is a line and the length); "0-90" stays the whole game by tsLenRe's own first alternative.
+   * College baseball's "(7 innings)" is not its whole game (REG_PERIODS.ncaabb is 9; nothing in the script knows a 7-inning game), and
+   * "(90 min + extra time)" is not the 90 minutes (extra time is a cup's 30 more): neither is taken out. */
+  const TS_INN = { mlb: [9], ncaabb: [9] };
+  const TS_LEN_NOT = /\b(?:first|1st|last|final|opening|next|after|before|until|by|past|beyond|through|thru)\s+(?:the\s+)?$|(?<![\d.])\d+\s*(?:['’]|min(?:ute)?s?\.?|innings?)?\s*(?:[-–]|to|and)\s*$/i;
+  /** (its third review) Added time alone is no whole game: "Corners in stoppage time", "Corners (stoppage time)", "Corners in added time"
+   *  (never after "incl." / "including" or a "+" — "(90 mins incl. stoppage time)", "(90 min + injury time)" are the match with it), and in
+   *  soccer "Corners 90+", "Corners 45+ mins", "Corners 90'+" (a half's or the match's minute and a "+" — not "+ stoppage", the strip's own). */
+  const TS_ADD = /(?<!\b(?:incl?|including)\.?\s*|\+\s*)\b(?:stoppage|added|injury)\s+time\b/i;
+  const TS_PLUS = /\b(?:45|90)\s*['’]?\s*(?:min(?:ute)?s?\.?)?\s*\+(?!\s*(?:stoppage|added|injury)\b)/i;
+  /** (its third review) A minute named by its order is a minute of the game, never the whole of it: "Corners — 80th to 90th minute". */
+  const TS_ORD = /\b\d+(?:st|nd|rd|th)\s*(?:min(?:ute)?s?\b|['’])/i;
   const tsLenMemo = new Map();
   const tsLenRe = sport => {
     if (tsLenMemo.has(sport)) return tsLenMemo.get(sport);
     const inn = TS_INN[sport], m = (REG_PERIODS[sport] || 0) * (PERIOD_MIN[sport] || 0), U = `(?:min(?:ute)?s?\\b\\.?|['’])`;
     const re = inn ? new RegExp(`\\(?\\b(?:${inn.join('|')})\\s+innings?\\b\\)?`, 'gi')
-      : m > 0 ? new RegExp(`\\b0\\s*[-–]\\s*${m}(?!\\d)(?:\\s*${U})?|\\b${m}\\s*${U}(?:\\s*\\+\\s*(?:stoppage|added|injury|extra)(?:\\s+time)?\\b)?`, 'gi') : null;
+      : m > 0 ? new RegExp(`\\b0\\s*[-–]\\s*${m}(?!\\d)(?:\\s*${U})?|\\b${m}\\s*${U}(?:\\s*\\+\\s*(?:stoppage|added|injury)(?:\\s+time)?\\b)?`, 'gi') : null;
     tsLenMemo.set(sport, re); return re;
   };
   const tsLenOff = (s, sport) => { const re = tsLenRe(sport); return re ? s.replace(re, (m0, off) => (TS_LEN_NOT.test(s.slice(0, off)) ? m0 : ' ')) : s; };
   const tsWhole = (stat, sport) => {
-    const s = tsLenOff(String(stat ?? '').toLowerCase(), sport);
+    const s0 = String(stat ?? '').toLowerCase();
+    if (TS_ADD.test(s0) || TS_ORD.test(s0) || (sport === 'soccer' && TS_PLUS.test(s0))) return false; // (its third review: added time alone, a minute by its order)
+    const s = tsLenOff(s0, sport);
     if (!s.trim() || TS_REST.test(s) || TS_NOT.test(s)) return false;
     let w; try { w = gameWindow(s, sport, {}, 1); } catch { w = false; }
     return w === null;
   };
+  /* (its third review) A part of the game a team number is of — run()'s carry finds this reading's number for a carried part card ("1st
+   * Half Total Corners") by it: gameWindow's own window (its s0 / s1 and its words), of a count of that part only — never what a side
+   * conceded, a handicap, a margin, "most", a race, booking points, a window of minutes or added time inside it (TS_CNT_NOT: TS_NOT but
+   * for "first / last N", which gameWindow reads as the part itself — "First 5 Innings Hits"). → the window, or null. */
+  const TS_CNT_NOT = /\b\d+\s*(?:min(?:ute)?s?\b|mins?\.|['’])|\bmin(?:ute)?s?\.?\s*\d|\b(?:after|before|until|by)\s+(?:the\s+)?\d+|\b\d+\s*[-–]\s*\d+\b|conced|\bagainst\b|\ballowed\b|\bbooking\s+points?\b|handicap|spread|margin|\bmost\b|\brace\b/i;
+  const tsWin = (txt, sport) => { const x = String(txt ?? '').toLowerCase(); if (!x.trim() || TS_CNT_NOT.test(x) || TS_ADD.test(x) || TS_ORD.test(x)) return null; let w; try { w = gameWindow(x, sport, {}, 1); } catch { w = false; } return w || null; };
+  /** Is `txt` (a row's stat, a pick's market and words) of the very part w0 is? */
+  const tsSameWin = (w0, txt, sport) => { const w = w0 ? tsWin(txt, sport) : null; return !!w && w.s0 === w0.s0 && w.s1 === w0.s1 && w.what === w0.what; };
   /** (1.45, the report after 1.44: TOR @ GEN "TOR Cards (live line): Over 2.5 — simulated 54.7%, the tracker 75.3%". The pick projected
    *  TOR's cards at about 3.4 and the reading's own team numbers at about 2.8; the card was priced from the first, the combos from the
    *  second — with two cards in already, 1.4 still to come against 0.8.) A team-number pick that counts what the reading's team_stats count
@@ -39283,10 +39305,22 @@ Answer with the JSON object described by the response format.`;
           // (1.70.3 (C) second review: the whole game's number only — this reading's own pick of the whole game's count, else its whole-game
           //  team_stats rows (tsWhole: a "1st Half Corners" row listed before "Corners" gave a carried "Total Corners" card the half's number,
           //  and the Total tile now names that card); a carried row that is itself a part, a window or what a side conceded takes only this
-          //  reading's own pick of that same market — none: no projection, priced by the tracker now, as a part prop above)
+          //  reading's own pick of that same market — none: no projection, priced by the tracker now, as a part prop above.
+          //  Its third review: a carried part — gameWindow's own part, "1st Half Total Corners" — takes this reading's own pick of the same
+          //  count, side and part (tsSameWin: "1st Half Corners Over 3.5" is it), else its team_stats rows of that part, and only then the
+          //  same words; a window of minutes or a conceded count, which gameWindow reads as no part, the same words alone)
           const ownT = x => x && x.own !== 'carry' && x.own !== 'carry-next' && same(countsOf(x), al) && teamOf(x, names) === sd && Number.isFinite(+x.projection) && x.projection !== null && x.projection !== '';
-          const sd = teamOf(row, names), bareT = mk => String(mk || '').toLowerCase().replace(/\((?:own line|live|alt|safer)[^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
-          if (!tsWhole(`${row.market || ''} ${(row.promoted ? row.alt_pick : row.pick) || ''}`, sport)) { const c = (P1.team_picks || []).find(x => ownT(x) && bareT(x.market) === bareT(row.market)); return c ? { projection: +c.projection } : { projection: null }; }
+          const sd = teamOf(row, names), bareT = mk => String(mk || '').toLowerCase().replace(/\((?:own line|live|alt|safer)[^)]*\)/g, ' ').replace(/\s+/g, ' ').trim(), rowT = `${row.market || ''} ${(row.promoted ? row.alt_pick : row.pick) || ''}`;
+          if (!tsWhole(rowT, sport)) {
+            const w0 = tsWin(rowT, sport);
+            if (w0) {
+              const cw = (P1.team_picks || []).find(x => ownT(x) && tsSameWin(w0, `${x.market || ''} ${x.pick || ''}`, sport)); if (cw) return { projection: +cw.projection };
+              const rw = (P1.team_stats || []).filter(x => x && same(teamStatAlts(String(x.stat || '')), al) && Number.isFinite(+x.value) && tsSameWin(w0, x.stat, sport)), ofW = s2 => rw.find(x => sideIn(String(x.team || ''), names) === s2);
+              const vW = sd ? ofW(sd)?.value : sd === null && ofW('a') && ofW('h') ? +ofW('a').value + +ofW('h').value : null;
+              if (vW != null && Number.isFinite(+vW)) return { projection: +vW };
+            }
+            const c = (P1.team_picks || []).find(x => ownT(x) && bareT(x.market) === bareT(row.market)); return c ? { projection: +c.projection } : { projection: null };
+          }
           const c = (P1.team_picks || []).find(x => ownT(x) && !PART_MARKET.test(String(x.market || '').toLowerCase()) && tsWhole(`${x.market || ''} ${x.pick || ''}`, sport));
           if (c) return { projection: +c.projection };
           const rows = (P1.team_stats || []).filter(x => x && same(teamStatAlts(String(x.stat || '')), al) && Number.isFinite(+x.value) && tsWhole(x.stat, sport)), of = s2 => rows.find(x => sideIn(String(x.team || ''), names) === s2);
