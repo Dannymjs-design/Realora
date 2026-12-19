@@ -1,0 +1,236 @@
+// tools/preview/fixtures.js — MADE-UP games in the shapes Real's API answers in, for the panel preview (build.js).
+//
+// Nothing here was captured from Real: every team, player, score and number is invented (the teams are fictional, the players' names are
+// made up), so no answer of Real's, no personal data and nothing of Kalshi's is kept in the repository (CLAUDE.md: "captured Real answers
+// are never kept in the repo"). The shapes follow REAL-DATA.md and the browser tests' own mocks (tests/goal.js, tests/v162.js…):
+//   /games/{id}/sport/{s}/light   { game }
+//   /games/{id}/sport/{s}/stats   { gameBoxScore: { periods, teamBoxScores }, playerBoxScores, stats: { differential | momentum }, metadata }
+//   /games/{id}/sport/{s}/players { players: [{ id, teamId, firstName, lastName, position, primaryRanking, details: [{ text }] }] }
+//   /games/{id}/sport/{s}/posts   { posts } and /polls/{id} { poll } — one "pick the winner" poll a game
+//   /teams/{id}/sport/{s}/recentgames, …/schedule — a few past finals, so the briefing and the free look have a season to read
+//   /home/{s}/day/next            { content: { games } } — the day's list the games list (🎯) picks from
+//
+// A game is in one of three phases — 'pre', 'live' or 'final' — set by build.js; its start (T0) never moves: build.js moves the page's
+// clock instead, as tools/watch/page.js does, so a reading made before the start is the same reading in play and at the final.
+'use strict';
+
+/* a small seeded random number generator: the same numbers every build */
+function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+
+const SPORTS = {
+  nba: { parts: 4, len: 12, pname: i => ['1st', '2nd', '3rd', '4th'][i], pace: 228, live: { period: 3, min: 5, sec: 12, a: 81, h: 77 }, fin: { a: 112, h: 118 } },
+  soccer: { parts: 2, len: 45, pname: i => ['1st', '2nd'][i], pace: 2.7, live: { period: 2, min: 67, sec: 0, a: 1, h: 1 }, fin: { a: 1, h: 2 } },
+  nhl: { parts: 3, len: 20, pname: i => ['1st', '2nd', '3rd'][i], pace: 6.2, live: { period: 2, min: 8, sec: 40, a: 2, h: 1 }, fin: { a: 3, h: 2 } },
+  nfl: { parts: 4, len: 15, pname: i => ['1st', '2nd', '3rd', '4th'][i], pace: 45, live: { period: 3, min: 6, sec: 30, a: 17, h: 13 }, fin: { a: 24, h: 20 } },
+};
+
+/* fictional teams, keys and players (invented names) */
+const TEAMS = {
+  nba: [{ id: 9101, key: 'RIV', name: 'Comets', city: 'Riverton' }, { id: 9102, key: 'LKP', name: 'Owls', city: 'Lakeport' },
+    { id: 9103, key: 'MDW', name: 'Falcons', city: 'Meadowview' }, { id: 9104, key: 'SNC', name: 'Rays', city: 'Sun City' },
+    { id: 9105, key: 'GRV', name: 'Bison', city: 'Granite Valley' }, { id: 9106, key: 'PTH', name: 'Herons', city: 'Port Hale' }],
+  soccer: [{ id: 9201, key: 'NBR', name: 'Northbridge FC', city: 'Northbridge' }, { id: 9202, key: 'CSU', name: 'Castleford United', city: 'Castleford' }],
+  nhl: [{ id: 9301, key: 'FRB', name: 'Wolves', city: 'Frostburg' }, { id: 9302, key: 'GLC', name: 'Glaciers', city: 'Glacier City' }],
+  nfl: [{ id: 9401, key: 'BAY', name: 'Mariners', city: 'Bayview' }, { id: 9402, key: 'RRK', name: 'Rams', city: 'Redrock' }],
+};
+const FIRST = ['Marcus', 'Theo', 'Jalen', 'Owen', 'Dario', 'Elias', 'Kofi', 'Ruben', 'Silas', 'Nico', 'Andre', 'Felix', 'Mateo', 'Isaac', 'Tobias', 'Caleb', 'Hugo', 'Victor', 'Leon', 'Jonas', 'Emil', 'Rafael', 'Simon', 'Adrian'];
+const LAST = ['Okafor', 'Lindqvist', 'Brandt', 'Mercer', 'Ashby', 'Calloway', 'Duarte', 'Fenwick', 'Galloway', 'Hartley', 'Ingram', 'Jansen', 'Kessler', 'Lowell', 'Marsh', 'Navarro', 'Oakes', 'Prescott', 'Quinlan', 'Rowe', 'Sterling', 'Tolliver', 'Vance', 'Whitlock', 'Yates', 'Ziegler', 'Abbott', 'Bancroft', 'Corrigan', 'Delaney'];
+
+/* a side's players by sport: [position, a season line's numbers] */
+const ROSTER = {
+  nba: [['G', 26.4, 4.1, 7.2], ['F', 21.8, 8.3, 3.0], ['C', 15.2, 11.4, 2.1], ['G', 12.9, 3.2, 4.4], ['F', 10.1, 5.6, 1.8], ['G', 8.4, 2.0, 2.9], ['F', 6.2, 4.1, 1.0], ['C', 4.8, 3.9, 0.6]],
+  soccer: [['G', 0, 0, 0], ['D', 1, 0, 0], ['D', 0, 1, 0], ['D', 0, 0, 0], ['D', 2, 1, 0], ['M', 3, 4, 0], ['M', 5, 2, 0], ['M', 2, 6, 0], ['F', 11, 3, 0], ['F', 8, 5, 0], ['F', 6, 2, 0], ['M', 1, 1, 0], ['F', 2, 0, 0]],
+  nhl: [['C', 21, 30, 0], ['LW', 17, 22, 0], ['RW', 14, 19, 0], ['D', 5, 24, 0], ['D', 3, 15, 0], ['C', 9, 14, 0], ['LW', 7, 10, 0], ['RW', 6, 9, 0], ['D', 2, 11, 0], ['D', 1, 8, 0], ['G', 0, 0, 0]],
+  nfl: [['QB', 0, 0, 0], ['RB', 0, 0, 0], ['WR', 0, 0, 0], ['WR', 0, 0, 0], ['TE', 0, 0, 0], ['K', 0, 0, 0]],
+};
+
+function makePlayers(sport, team, side, rand) {
+  return ROSTER[sport].map(([pos, a, b, c], i) => {
+    const id = team.id * 100 + i + 1, fn = FIRST[(team.id + i * 7) % FIRST.length], ln = LAST[(team.id * 3 + i * 5) % LAST.length];
+    const det = sport === 'nba' ? `${a.toFixed(1)} pts · ${b.toFixed(1)} reb · ${c.toFixed(1)} ast`
+      : sport === 'nhl' ? (pos === 'G' ? 'Expected goalie · .912 SV%' : `${a} goals · ${a + b} pts`)
+        : sport === 'soccer' ? (pos === 'G' ? '9 clean sheets' : `${a} goals · ${b} assists`)
+          : pos === 'QB' ? `${pos} · 3105 pyds, 22 ptds, 7 int` : pos === 'RB' ? `${pos} · 1012 yds, 9 tds, 31 rec` : pos === 'K' ? `${pos} · 24 fg` : `${pos} · ${845 - i * 120} yds, ${6 - i} tds, ${61 - i * 9} rec`;
+    return { id, teamId: team.id, firstName: fn, lastName: ln, position: pos, team: { id: team.id, key: team.key, name: team.name }, primaryRanking: (side === 'a' ? 10 : 11) + i * 20,
+      details: [{ text: det }], seasonAverages: { minutes: sport === 'nba' ? Math.max(12, 36 - i * 3) : sport === 'soccer' ? (i < 11 ? 85 : 20) : 18 }, injuryStatus: null, _line: [a, b, c], _rand: rand() };
+  });
+}
+
+/** One made-up game. o: { sport, id, away, home (team objects), T0 (its start, ms), seed } */
+function makeGame(o) {
+  const S = SPORTS[o.sport], rand = rng(o.seed || o.id);
+  const fx = { sport: o.sport, id: o.id, a: o.away, h: o.home, T0: o.T0, S, phase: 'pre', seed: o.seed || o.id };
+  fx.players = [...makePlayers(o.sport, o.away, 'a', rand), ...makePlayers(o.sport, o.home, 'h', rand)];
+  fx.label = `${o.away.key} @ ${o.home.key}`;
+  fx.live = o.live || S.live; fx.fin = o.fin || S.fin;
+  return fx;
+}
+
+const clean = p => { const { _line, _rand, ...rest } = p; return rest; };
+
+/** The share of regulation played in a phase. */
+function playedShare(fx) {
+  const S = fx.S;
+  if (fx.phase === 'pre') return 0; if (fx.phase === 'final') return 1;
+  const L = fx.live;
+  if (fx.sport === 'soccer') return Math.min(1, L.min / 90);
+  return ((L.period - 1) * S.len + (S.len - L.min - L.sec / 60)) / (S.parts * S.len);
+}
+
+/** Real's game object as /light and the feed carry it. */
+function gameOf(fx) {
+  const S = fx.S, g = { id: fx.id, sport: fx.sport, season: 2026, awayTeamId: fx.a.id, homeTeamId: fx.h.id, awayTeam: { id: fx.a.id, key: fx.a.key, name: fx.a.name }, homeTeam: { id: fx.h.id, key: fx.h.key, name: fx.h.name },
+    dateTime: new Date(fx.T0).toISOString(), day: new Date(fx.T0).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), overUnder: fx.sport === 'nba' ? 227.5 : fx.sport === 'nfl' ? 44.5 : undefined, pointSpread: fx.sport === 'nba' ? '-3.5' : undefined,
+    conference: fx.sport === 'soccer' ? 'Preview League' : null };
+  if (fx.phase === 'pre') return { ...g, status: 'scheduled', isClosed: false, gameEndDateTime: null, period: null, periodName: '', timeRemainingMinutes: null, timeRemainingSeconds: 0, awayTeamScore: fx.sport === 'nba' ? 0 : null, homeTeamScore: fx.sport === 'nba' ? 0 : null };
+  if (fx.phase === 'final') return { ...g, status: 'final', isClosed: true, gameEndDateTime: new Date(fx.T0 + (fx.sport === 'nfl' ? 200 : 140) * 60000).toISOString(), period: S.parts, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: fx.fin.a, homeTeamScore: fx.fin.h };
+  const L = fx.live;
+  const live = { ...g, status: 'inprogress', isClosed: false, gameEndDateTime: null, period: L.period, periodName: fx.sport === 'soccer' ? (L.period === 1 ? 'H1' : 'H2') : S.pname(L.period - 1), timeRemainingMinutes: L.min, timeRemainingSeconds: L.sec, awayTeamScore: L.a, homeTeamScore: L.h };
+  if (fx.sport === 'nba') Object.assign(live, { possessionTeamId: fx.h.id, awayInBonus: false, homeInBonus: true, largestLead: 9, leadChanges: 7, awayTimeoutsRemaining: 4, homeTimeoutsRemaining: 3, display: { isClutchTime: false } });
+  if (fx.sport === 'nfl') Object.assign(live, { additionalInfo: { possessionTeamId: fx.h.id, down: 2, distanceToGo: 6, yardsToEndzone: 38, yardLine: 38 } });
+  return live;
+}
+
+/** The score by part, as far as the phase goes: [[a, h] …] (null for a part not played). */
+function partsOf(fx) {
+  const S = fx.S, n = S.parts, out = [];
+  const tot = fx.phase === 'final' ? fx.fin : fx.phase === 'live' ? fx.live : { a: 0, h: 0 }, cur = fx.phase === 'final' ? n : fx.phase === 'live' ? fx.live.period : 0;
+  let ra = tot.a, rh = tot.h;
+  for (let i = 0; i < n; i++) {
+    if (i >= cur) { out.push(null); continue; }
+    const last = i === cur - 1, share = last ? 1 : 1 / (cur - i);
+    const a = last ? ra : Math.round(ra * share * (0.85 + 0.3 * ((fx.seed * (i + 3)) % 7) / 7)), h = last ? rh : Math.round(rh * share * (0.85 + 0.3 * ((fx.seed * (i + 5)) % 7) / 7));
+    const A = Math.max(0, Math.min(ra, a)), H = Math.max(0, Math.min(rh, h)); out.push([A, H]); ra -= A; rh -= H;
+  }
+  return out;
+}
+
+/** A player's box line at a share f of the game (each player its own share of his side's score). */
+function boxRow(fx, p, f, sideScore) {
+  const sp = fx.sport, mine = fx.players.filter(x => x.teamId === p.teamId), i = mine.indexOf(p);
+  const base = { playerId: p.id, teamId: p.teamId, position: p.position, player: { id: p.id, firstName: p.firstName, lastName: p.lastName, position: p.position } };
+  if (sp === 'nba') {
+    const w = mine.map(x => x._line[0]), W = w.reduce((s, v) => s + v, 0), pts = Math.round(sideScore * w[i] / W), mins = Math.round(Math.max(10, 36 - i * 3) * f);
+    const fga = Math.max(pts ? 1 : 0, Math.round(pts / 1.15)), fgm = Math.round(pts / 2.4), t3 = Math.round(pts / 9);
+    return { ...base, minutes: mins, seconds: 0, starter: i < 5, onCourtAt: i < 5 ? '2026-12-19T00:00:00Z' : null, statValues: [{ label: 'min', value: mins }, { label: 'pts', value: pts }, { label: 'reb', value: Math.round(p._line[1] * f) }, { label: 'ast', value: Math.round(p._line[2] * f) },
+      { label: 'fg', value: `${fgm}/${fga}` }, { label: '3fg', value: `${t3}/${t3 * 2 + 1}` }, { label: 'fts', value: `${Math.max(0, pts - fgm * 2 - t3)}/${Math.max(0, pts - fgm * 2 - t3) + 1}` }, { label: 'stl', value: Math.round(f * 1.2) }, { label: 'blk', value: Math.round(f * (i === 2 ? 2 : 0.4)) }, { label: 'to', value: Math.round(f * 2) }, { label: 'pf', value: Math.round(f * (i === 2 ? 4 : 2)) }] };
+  }
+  if (sp === 'soccer') {
+    const mins = Math.round(90 * f * (i < 11 ? 1 : 0.2)), goal = p.position === 'F' && i === 8 ? Math.min(1, sideScore) : 0;
+    return { ...base, minutes: mins, statValues: [{ label: 'min', value: mins }, { label: 'goal', value: goal }, { label: 'sot', value: p.position === 'F' ? Math.round(2 * f) : 0 }, { label: 'chance', value: p.position === 'G' ? 0 : Math.round((p.position === 'F' ? 3 : 1) * f) }, { label: 'cc', value: Math.round(f) }, { label: 'yellow', value: i === 6 && f > 0.5 ? 1 : 0 }] };
+  }
+  if (sp === 'nhl') {
+    if (p.position === 'G') return { ...base, minutes: Math.round(60 * f), statValues: [{ label: 'sv/s', value: `${Math.round(26 * f)}/${Math.round(28 * f)}` }, { label: 'toi', value: `${Math.round(60 * f)}:00` }] };
+    return { ...base, minutes: Math.round(18 * f), statValues: [{ label: 'g', value: i < 2 ? Math.min(1, Math.max(0, sideScore - i)) : 0 }, { label: 'a', value: i < 3 && sideScore > 0 ? 1 : 0 }, { label: 'sog', value: Math.round((4 - i * 0.3) * f) }, { label: 'toi', value: `${Math.round(19 * f)}:00` }, { label: 'fo', value: p.position === 'C' ? `${Math.round(9 * f)}/${Math.round(17 * f)}` : '0/0' }] };
+  }
+  // football
+  const P = p.position;
+  if (P === 'QB') return { ...base, statValues: [{ label: 'c/att', value: `${Math.round(22 * f)}/${Math.round(33 * f)}` }, { label: 'pyds', value: Math.round(255 * f) }, { label: 'ptd', value: Math.round(1.8 * f) }, { label: 'int', value: 0 }, { label: 'rutd', value: 0 }] };
+  if (P === 'RB') return { ...base, statValues: [{ label: 'car', value: Math.round(17 * f) }, { label: 'ruyds', value: Math.round(76 * f) }, { label: 'td', value: Math.round(0.7 * f) }] };
+  if (P === 'K') return { ...base, statValues: [{ label: 'fg', value: `${Math.round(1.6 * f)}/${Math.round(2 * f)}` }, { label: 'xp', value: `${Math.round(2 * f)}/${Math.round(2 * f)}` }] };
+  return { ...base, statValues: [{ label: 'rec', value: Math.round(5 * f) }, { label: 'reyds', value: Math.round(58 * f) }, { label: 'td', value: i === 2 ? Math.round(0.8 * f) : 0 }] };
+}
+
+/** Real's /stats answer in the phase ({} before the start). */
+function statsOf(fx) {
+  if (fx.phase === 'pre') return {};
+  const f = playedShare(fx), sc = fx.phase === 'final' ? fx.fin : fx.live, parts = partsOf(fx), sp = fx.sport, S = fx.S;
+  const periods = parts.map((p, i) => ({ label: sp === 'soccer' ? `H${i + 1}` : S.pname(i), sequence: i + 1, awayTeamScore: p ? p[0] : null, homeTeamScore: p ? p[1] : null }));
+  const team = (t, score) => {
+    const sv = sp === 'nba' ? [['fg', `${Math.round(score / 2.4)}/${Math.round(score / 1.15)}`], ['3fg', `${Math.round(score / 9)}/${Math.round(score / 3.6)}`], ['fts', `${Math.round(score / 6)}/${Math.round(score / 5)}`], ['reb', Math.round(44 * f)], ['ast', Math.round(25 * f)], ['to', Math.round(13 * f)], ['stl', Math.round(7 * f)], ['blk', Math.round(5 * f)], ['pf', Math.round(19 * f)]]
+      : sp === 'soccer' ? [['cor', Math.round(5 * f + (t === fx.h ? 1 : 0))], ['sot', Math.round(4 * f)], ['chance', Math.round(12 * f)], ['yellow', Math.round(2 * f)], ['red', 0], ['poss', t === fx.h ? 54 : 46]]
+        : sp === 'nhl' ? [['sog', Math.round(30 * f)], ['hits', Math.round(22 * f)], ['blks', Math.round(14 * f)], ['pim', Math.round(8 * f)], ['ppo', Math.round(3 * f)], ['pp%', '33.3'], ['fo', `${Math.round(27 * f)}/${Math.round(55 * f)}`]]
+          : [['yds', Math.round(350 * f)], ['to', 1], ['sack', Math.round(2 * f)], ['int', 0], ['td', 0], ['pen', Math.round(6 * f)]];
+    return { teamId: t.id, statValues: sv.map(([label, value]) => ({ label, value })) };
+  };
+  const rows = fx.players.map(p => boxRow(fx, p, f, p.teamId === fx.a.id ? sc.a : sc.h));
+  const out = { gameBoxScore: { periods, teamBoxScores: [team(fx.a, sc.a), team(fx.h, sc.h)] }, playerBoxScores: rows, stats: {}, metadata: {} };
+  if (sp === 'nba' || sp === 'nfl') { // Real's minute-by-minute score (scrub frames): x the share of regulation played
+    const n = Math.round(f * S.parts * S.len), fr = []; let a = 0, h = 0;
+    for (let m = 0; m <= n; m++) { const t = n ? m / n : 0; a = Math.round(sc.a * t); h = Math.round(sc.h * t + (m % 4 === 1 ? 1 : 0) * (t < 1 ? 1 : 0)); fr.push({ x: (m / (S.parts * S.len)).toFixed(3), awayScore: Math.min(a, sc.a), homeScore: Math.min(h, sc.h) }); }
+    out.stats.differential = { scrubFrames: fr };
+    if (sp === 'nba' && fx.phase === 'live') out.stats.activeRun = { away: 8, home: 2, timeElapsed: 142 };
+  }
+  if (sp === 'nhl') out.stats.momentum = { momentum: Array.from({ length: Math.round(f * 60) }, (_, m) => ({ x: m / 60, y: Math.sin(m / 6) * 0.5 })) };
+  if (sp === 'soccer') out.metadata.scorers = { goals: { away: sc.a ? [{ name: `${fx.players[8].firstName.slice(0, 1)}. ${fx.players[8].lastName}`, minutes: ['23\''] }] : [], home: sc.h ? [{ name: 'H', minutes: fx.phase === 'final' ? ['51\'', '84\''] : ['51\''] }] : [] } };
+  return out;
+}
+
+/** a poll: who wins (Real's own kind), with made-up votes */
+const pollIdOf = fx => fx.id * 10 + 1;
+function postsOf(fx) { return { posts: [{ id: fx.id * 10, header: 'Game poll', commentCount: 0, additionalInfo: { pollId: pollIdOf(fx) }, content: { nodes: [{ text: `Who wins ${fx.a.key} @ ${fx.h.key}?` }] } }] }; }
+function pollOf(fx) {
+  return { poll: { id: pollIdOf(fx), awayTeamId: fx.a.id, homeTeamId: fx.h.id, additionalInfo: { type: 'gamewinner' }, locksAt: new Date(fx.T0).toISOString(),
+    options: [{ label: fx.a.key, count: 412, priority: 1, additionalInfo: { teamId: fx.a.id } }, { label: fx.h.key, count: 538, priority: 2, additionalInfo: { teamId: fx.h.id } }] } };
+}
+
+/* a side's past games: six finals in the weeks before (scores made up) */
+function pastOf(fx, team, all) {
+  const out = [], rand = rng(team.id * 31 + fx.seed), opps = all.filter(t => t.id !== team.id && t.id !== (team.id === fx.a.id ? fx.h.id : fx.a.id));
+  const S = fx.S;
+  for (let k = 0; k < 6; k++) {
+    const opp = opps[k % Math.max(1, opps.length)] || { id: team.id + 50, key: 'OPP', name: 'Opponents' }, home = k % 2 === 0;
+    const base = fx.sport === 'nba' ? 112 : fx.sport === 'nfl' ? 22 : fx.sport === 'nhl' ? 3 : 1.4, sd = fx.sport === 'nba' ? 11 : fx.sport === 'nfl' ? 8 : 1.4;
+    const s1 = Math.max(0, Math.round(base + sd * (rand() - 0.5) * 2)), s2 = Math.max(0, Math.round(base + sd * (rand() - 0.5) * 2));
+    const id = fx.id * 100 + team.id % 100 * 10 + k, dt = new Date(fx.T0 - (k + 1) * 2.5 * 864e5);
+    out.push({ id, sport: fx.sport, season: 2026, status: 'final', isClosed: true, dateTime: dt.toISOString(), gameEndDateTime: new Date(+dt + 150 * 60000).toISOString(),
+      awayTeamId: home ? opp.id : team.id, homeTeamId: home ? team.id : opp.id, awayTeam: home ? opp : team, homeTeam: home ? team : opp,
+      awayTeamScore: home ? s2 : s1, homeTeamScore: home ? s1 : s2, period: S.parts, periodName: 'Final' });
+  }
+  return out;
+}
+function pastStats(fx, g) {
+  const S = fx.S, n = S.parts;
+  const split = v => { const out = []; let r = v; for (let i = 0; i < n; i++) { const x = i === n - 1 ? r : Math.round(v / n); out.push(x); r -= x; } return out; };
+  const A = split(g.awayTeamScore), H = split(g.homeTeamScore);
+  return { gameBoxScore: { periods: A.map((a, i) => ({ label: fx.sport === 'soccer' ? `H${i + 1}` : S.pname(i), sequence: i + 1, awayTeamScore: a, homeTeamScore: H[i] })), teamBoxScores: [] }, playerBoxScores: [] };
+}
+function scheduleOf(fx, team, all) {
+  const items = pastOf(fx, team, all).map(g => { const home = g.homeTeamId === team.id, mine = home ? g.homeTeamScore : g.awayTeamScore, theirs = home ? g.awayTeamScore : g.homeTeamScore;
+    return { type: 'game', gameId: g.id, status: 'final', outcome: mine > theirs ? 'W' : mine < theirs ? 'L' : 'T', scoreLabel: `${mine}-${theirs}`, opponent: { id: home ? g.awayTeamId : g.homeTeamId }, venueLabel: home ? 'vs' : '@', dateLabel: new Date(g.dateTime).toDateString().slice(4, 10) }; });
+  return { schedule: { sections: [{ title: 'Regular Season', items }] } };
+}
+
+/**
+ * Answers one of "Real"'s GETs from the made-up games. games: every fixture (each with its phase); path: the URL's path and query.
+ * → the JSON body, or {} for anything the preview has no made-up answer for (counted in unknown).
+ */
+function answer(games, full, unknown) {
+  const pth = full.split('?')[0]; let m;
+  const byId = id => games.find(g => +g.id === +id);
+  const allTeams = sp => TEAMS[sp] || [];
+  if ((m = /^\/games\/(\d+)\/sport\/(\w+)\/(light|stats|players|posts|feed|plays)$/.exec(pth))) {
+    const fx = byId(m[1]);
+    if (!fx) { // a past game's own stats (the briefing's recent games)
+      for (const g of games) for (const t of [g.a, g.h]) { const pg = pastOf(g, t, allTeams(g.sport)).find(x => +x.id === +m[1]); if (pg) return m[3] === 'stats' ? pastStats(g, pg) : m[3] === 'light' ? { game: pg } : {}; }
+      return {};
+    }
+    const G = gameOf(fx);
+    if (m[3] === 'light') return { game: G };
+    if (m[3] === 'stats') return statsOf(fx);
+    if (m[3] === 'players') return { players: fx.players.map(clean) };
+    if (m[3] === 'posts') return postsOf(fx);
+    if (m[3] === 'feed') return /[?&]x=1/.test(full) ? { game: G } : { game: G, players: fx.players.map(clean), plays: [], posts: postsOf(fx).posts };
+    if (m[3] === 'plays') return { plays: [] };
+  }
+  if ((m = /^\/polls\/(\d+)$/.exec(pth))) { const fx = games.find(g => pollIdOf(g) === +m[1]); return fx ? pollOf(fx) : {}; }
+  // (the day's list: every made-up game of the sport, whatever day is asked — a preview built near midnight Eastern still has games to pick)
+  if ((m = /^\/home\/(\w+)\/day\/next$/.exec(pth))) return { content: { games: games.filter(g => g.sport === m[1]).map(gameOf) } };
+  if ((m = /^\/games\/(\w+)\/day\/(\d{4}-\d\d-\d\d)$/.exec(pth))) return { games: games.filter(g => g.sport === m[1] && gameOf(g).day === m[2]).map(gameOf) };
+  if ((m = /^\/teams\/(\d+)\/sport\/(\w+)\/(recentgames|schedule|seasonfeed)$/.exec(pth))) {
+    const fx = games.find(g => g.sport === m[2] && (g.a.id === +m[1] || g.h.id === +m[1])); if (!fx) return {};
+    const t = fx.a.id === +m[1] ? fx.a : fx.h;
+    if (m[3] === 'schedule') return /season=2026/.test(full) ? scheduleOf(fx, t, allTeams(fx.sport)) : { schedule: { sections: [] } };
+    return { games: pastOf(fx, t, allTeams(fx.sport)) };
+  }
+  if ((m = /^\/teams\/(\d+)\/sport\/(\w+)$/.exec(pth))) { const t = allTeams(m[2]).find(x => x.id === +m[1]); return t ? { team: { ...t, fullName: `${t.city} ${t.name}` } } : {}; }
+  if (/^\/players\/\d+\/sport\/\w+\/seasonfeed$/.test(pth)) return { playerBoxScores: [] };
+  if (/^\/odds\/markets$/.test(pth)) return { groups: [], markets: [] };
+  if (/^\/comments\//.test(pth)) return { comments: [] };
+  if (/^\/livefeed\//.test(pth)) return { plays: [] };
+  if (/^\/tags\/(\d+)\/sport\/\w+\/info$/.test(pth)) return {};
+  const u = pth.replace(/\d+/g, '#'); if (unknown) unknown[u] = (unknown[u] || 0) + 1;
+  return {};
+}
+
+module.exports = { SPORTS, TEAMS, makeGame, gameOf, statsOf, answer, playedShare };

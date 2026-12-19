@@ -1,0 +1,198 @@
+// tools/preview/harness.js — the real script in headless Chromium against the made-up games (fixtures.js) and the stand-in Claude
+// (tools/watch/standin.js), for the panel preview (build.js).
+//
+// Nothing leaves this machine — every request the page makes is answered or stopped here:
+//   - www.realapp.com/<code>: a stub page this file writes (a neutral dark backdrop in the shape of a game page, the game's title, and the
+//     app's first read of the game's feed — so the panel hears a read and finds the game — then its /livefeed read every 45 s);
+//   - web.realapp.com: GETs answered from fixtures.js; OPTIONS 204; anything that is not a GET is answered 405 and listed (realNonGet);
+//   - every other request the page makes is aborted and listed (blocked) — the preview's check fails on any;
+//   - GM_xmlhttpRequest (Tampermonkey's own request): api.anthropic.com/v1/messages → the stand-in Claude, here in Node; anything else (the
+//     outside clocks, Kalshi, Edge, the batches API) fails as offline at once inside the page and is counted by host (offHosts) — it never
+//     reaches the network either.
+// Tampermonkey's storage is kept here in Node (store), so a page for another phase of the game starts from what the last one left.
+'use strict';
+const fs = require('fs'), path = require('path');
+const { makeStandIn } = require('../watch/standin.js');
+const FX = require('./fixtures.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const SCRIPT_FILE = path.join(ROOT, 'real-predictor.user.js');
+
+/** The browser: Playwright's Chromium when it resolves (a cloud container has it), else puppeteer's (the CI's browser tests install
+ *  puppeteer) — PUPPETEER_EXECUTABLE_PATH, else a Playwright Chromium under /opt/pw-browsers, else puppeteer's own. Never installs one.
+ *  PREVIEW_BROWSER=puppeteer picks puppeteer where both resolve. → { kind, browser }, or throws with what to do. */
+async function launch() {
+  let pw = null, pp = null;
+  if (process.env.PREVIEW_BROWSER !== 'puppeteer') { try { pw = require('playwright'); } catch { /* below */ } }
+  if (pw) return { kind: 'playwright', browser: await pw.chromium.launch() };
+  try { pp = require('puppeteer'); } catch { /* below */ }
+  if (pp) {
+    let exe = process.env.PUPPETEER_EXECUTABLE_PATH || null;
+    if (!exe) { try { const d = '/opt/pw-browsers'; for (const x of fs.readdirSync(d).filter(n => /^chromium-\d+$/.test(n)).sort().reverse()) { const f = path.join(d, x, 'chrome-linux64', 'chrome'); if (fs.existsSync(f)) { exe = f; break; } } } catch { /* none there */ } }
+    try { return { kind: 'puppeteer', browser: await pp.launch({ args: ['--no-sandbox'], ...(exe ? { executablePath: exe } : {}) }) }; }
+    catch (e) { throw new Error(`puppeteer resolved but no browser started (${String(e.message).split('\n')[0]}) — set PUPPETEER_EXECUTABLE_PATH to a Chrome you have.`); }
+  }
+  throw new Error("no browser: neither require('playwright') nor require('puppeteer') resolved. A cloud container has Playwright and its Chromium; elsewhere `npm i --no-save puppeteer` (as the CI's browser tests do), or set PUPPETEER_EXECUTABLE_PATH to a Chrome you have. (Never `playwright install` in a cloud container.)");
+}
+
+/**
+ * The script as the preview loads it. Only strings the browser tests already replace (CLAUDE.md "Testing"), so the script is never edited:
+ *   attachShadow({ mode: 'closed' }) → open (the panel can be read and serialized)
+ *   }, 36000);   the live check every 2.5 s (the game's phase changes are seen at once)
+ *   Date.now() - lastLiveCheck < 69000 / Date.now() - lastAutoRun < 180000   their guards, shortened with it
+ *   const CLOCK_READ_MS = 9000;   the clock read every 2 s
+ */
+const SPEED = [["attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })"], ['}, 36000);', '}, 2500);'], ['Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 2000'],
+  ['Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 2000'], ['const CLOCK_READ_MS = 9000;', 'const CLOCK_READ_MS = 2000;']];
+function loadScript() {
+  let s = fs.readFileSync(SCRIPT_FILE, 'utf8');
+  for (const [a, b] of SPEED) { if (!s.includes(a)) throw new Error(`the script no longer has the string the preview replaces: ${a} (see tools/preview/README.md)`); s = s.replace(a, b); }
+  const v = (/^\/\/ @version\s+(\S+)/m.exec(s) || [])[1] || '0';
+  return { script: s, version: v };
+}
+
+/* the backdrop behind the panel: a neutral dark page in the shape of a game page (no one's name, logo or brand) — shared with build.js's pages */
+const BACKDROP_CSS = `html,body{margin:0;height:100%}body{background:#0b0c0f;color:#c9ced8;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#bd-top{height:56px;border-bottom:1px solid #1d2028;display:flex;align-items:center;gap:18px;padding:0 24px;background:#101217}
+#bd-top .bd-logo{width:28px;height:28px;border-radius:8px;background:#232733}#bd-top .bd-nav{width:64px;height:10px;border-radius:5px;background:#232733}
+#bd-main{max-width:760px;margin:24px 0 0 48px;padding:0 0 40px}
+#bd-main .bd-score{height:120px;border-radius:14px;background:#13151b;border:1px solid #1d2028;display:flex;align-items:center;justify-content:space-around;font-weight:650;font-size:22px;color:#e3e6ec}
+#bd-main .bd-tabs{display:flex;gap:10px;margin:18px 0}#bd-main .bd-tabs span{width:72px;height:26px;border-radius:13px;background:#171a21}
+#bd-main .bd-post{height:92px;border-radius:12px;background:#13151b;border:1px solid #1a1d24;margin:0 0 12px}
+@media (max-width:600px){#bd-main{margin:16px 12px}}`;
+const backdropHtml = (away, home) => `<div id="bd-top"><span class="bd-logo"></span><span class="bd-nav"></span><span class="bd-nav"></span><span class="bd-nav"></span></div>
+<div id="bd-main"><div class="bd-score"><span>${away}</span><span>vs</span><span>${home}</span></div><div class="bd-tabs"><span></span><span></span><span></span></div><div class="bd-post"></div><div class="bd-post"></div><div class="bd-post"></div><div class="bd-post"></div></div>`;
+const esc = s => String(s).replace(/[<&>"]/g, c => ({ '<': '&lt;', '&': '&amp;', '>': '&gt;', '"': '&quot;' }[c]));
+/** The stub of a game page: the title Real gives one, the backdrop, the app's first read of the game's feed, its /livefeed read every 45 s. */
+function stubHtml(fx, noSign) {
+  const title = `${fx.a.city} ${fx.a.name} vs ${fx.h.city} ${fx.h.name} Predictions, Odds & Preview - ${new Date(fx.T0).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' })} | Real Sports App`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>${BACKDROP_CSS}</style></head><body>${backdropHtml(esc(fx.a.key), esc(fx.h.key))}${noSign ? '' : `<script>const appFetch=window.fetch; const H={'Content-Type':'application/json','real-request-token':'tok'}; setTimeout(()=>appFetch('https://web.realapp.com/games/${fx.id}/sport/${fx.sport}/feed?x=1',{headers:H}),300); setInterval(()=>appFetch('https://web.realapp.com/livefeed/all/feed',{headers:H}),45000);</script>`}</body></html>`;
+}
+/** A game page's address, 8–16 letters and digits as Real's own short codes are. */
+const pagePath = fx => `/pv${fx.sport}${fx.id}`.replace(/[^A-Za-z0-9/]/g, '').padEnd(9, 'x');
+
+/** Tampermonkey's GM_* calls stood in for, and the page's clock moved by `off` ms (the page's now = the real now + off). */
+function initJs({ off, store, version }) {
+  return `(() => {
+    ${off ? `const RD = Date, OFF = ${off}; class D extends RD { constructor(...a) { if (a.length === 0) super(RD.now() + OFF); else super(...a); } static now() { return RD.now() + OFF; } } D.UTC = RD.UTC; D.parse = RD.parse; window.Date = D;` : ''}
+    try { Object.defineProperty(document, 'hidden', { get: () => false }); Object.defineProperty(document, 'visibilityState', { get: () => 'visible' }); document.hasFocus = () => true; } catch (e) {}
+    try { Object.defineProperty(navigator, 'clipboard', { get: () => ({ writeText: () => Promise.resolve() }) }); } catch (e) {}
+    window.__store = ${JSON.stringify(store)};
+    window.GM_getValue = (k, d) => (k in window.__store ? JSON.parse(JSON.stringify(window.__store[k])) : d);
+    window.GM_setValue = (k, v) => { window.__store[k] = JSON.parse(JSON.stringify(v === undefined ? null : v)); try { window.__gmSet(k, JSON.stringify(v === undefined ? null : v)); } catch (e) {} };
+    window.GM_deleteValue = k => { delete window.__store[k]; try { window.__gmDel(k); } catch (e) {} };
+    window.GM_listValues = () => Object.keys(window.__store); window.unsafeWindow = window; window.GM_setClipboard = () => {}; window.GM_notification = () => {};
+    window.GM_info = { script: { version: '${version}' } };
+    window.GM_xmlhttpRequest = o => {
+      const url = String(o.url || '');
+      if (/^https:\\/\\/api\\.anthropic\\.com\\/v1\\/messages\\/batches/.test(url)) { // (the cost saver's reviews: a batch of one, kept in Node)
+        let ab = false; const sub = url.replace(/^https:\\/\\/api\\.anthropic\\.com\\/v1\\/messages\\/batches/, '');
+        window.__batch(String(o.method || 'GET'), sub, String(o.data || '')).then(r => setTimeout(() => { if (!ab) o.onload({ status: r.status, responseText: r.text }); }, 30));
+        return { abort() { ab = true; o.onabort && o.onabort(); } };
+      }
+      if (!/^https:\\/\\/api\\.anthropic\\.com\\/v1\\/messages$/.test(url)) { try { window.__offHost(url); } catch (e) {} setTimeout(() => o.onerror && o.onerror({ status: 0, error: 'offline in the preview' }), 20); return { abort() {} }; }
+      let body = {}; try { body = JSON.parse(o.data); } catch (e) {}
+      const sys = String(Array.isArray(body.system) ? body.system.map(x => x.text || '').join(' ') : body.system || ''), msg = (body.messages || []).map(m => typeof m.content === 'string' ? m.content : (m.content || []).map(c => c.text || '').join(' ')).join(' ');
+      let ab = false;
+      window.__claudeAns(sys, msg).then(r => setTimeout(() => { if (!ab) o.onload({ status: 200, responseText: JSON.stringify({ id: 'msg_preview', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', usage: { input_tokens: 20000, output_tokens: 4000 }, content: [{ type: 'text', text: r.txt }] }) }); }, r.ms));
+      return { abort() { ab = true; o.onabort && o.onabort(); } };
+    };
+  })();`;
+}
+
+/**
+ * A preview session: one browser context (desktop or phone) and the made-up games.
+ *   device: 'desktop' (1440×900) | 'phone' (390×844, touch — the script's own phone layout comes on by itself)
+ */
+const ALL = []; // (every session made: build.js reads their network records, a failed scenario's too)
+async function session(B, { device, games, store = {} }) {
+  const { script, version } = loadScript();
+  const S = { device, games, store: JSON.parse(JSON.stringify(store)), blocked: [], realNonGet: [], realGets: 0, offHosts: {}, unknown: {}, errs: [], claude: [], latency: 300, version, page: null, off: 0 };
+  const plan = () => games.map(g => ({ id: g.id, sport: g.sport, start: new Date(g.T0).toISOString(), label: g.label }));
+  const gameAt = (sport, id) => { const fx = games.find(g => g.sport === sport && +g.id === +id); if (!fx) return null; const G = FX.gameOf(fx); return { G, feed: { game: G, players: FX.answer(games, `/games/${id}/sport/${sport}/players`).players, plays: [], posts: [] }, stats: FX.statsOf(fx), fin: fx.phase === 'final' }; };
+  const si = makeStandIn({ gameAt, planGames: plan() });
+  S.si = si; ALL.push(S);
+  const VIEW = device === 'phone' ? { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { width: 1440, height: 900, deviceScaleFactor: 2, isMobile: false, hasTouch: false };
+  const fns = {}, expose = (name, f) => { fns[name] = f; };
+  expose('__gmSet', (k, v) => { S.store[k] = v == null ? null : JSON.parse(v); });
+  expose('__gmDel', k => { delete S.store[k]; });
+  expose('__offHost', u => { let h = '?'; try { h = new URL(u).host; } catch { /* kept as ? */ } S.offHosts[h] = (S.offHosts[h] || 0) + 1; });
+  expose('__claudeAns', (sys, msg) => {
+    let a = { what: String(sys).slice(0, 24), o: null };
+    try { a = si.answer(sys, msg, Date.now() + S.off); } catch (e) { S.errs.push(`stand-in: ${e.message}`); }
+    S.claude.push(a.what);
+    const o = a.o || (a.what === 'picks' ? { team_picks: [], player_props: [] } : { picks: [], projections: [], misses: [], reads: [], summary: 'Stand-in review.', playbook: [] });
+    return { txt: JSON.stringify(o), ms: S.latency };
+  });
+  const batches = new Map(); let bN = 0;
+  expose('__batch', (method, sub, data) => {
+    if (method === 'POST' && !sub) {
+      let req = null; try { req = JSON.parse(data).requests[0]; } catch { /* below */ }
+      if (!req) return { status: 400, text: JSON.stringify({ error: { message: 'no request' } }) };
+      const P = req.params || {}, sys = String(Array.isArray(P.system) ? P.system.map(x => x.text || '').join(' ') : P.system || ''), msg = (P.messages || []).map(m => typeof m.content === 'string' ? m.content : (m.content || []).map(c => c.text || '').join(' ')).join(' ');
+      let a = { o: null }; try { a = si.answer(sys, msg, Date.now() + S.off); } catch (e) { S.errs.push(`stand-in: ${e.message}`); }
+      S.claude.push(`${a.what || 'review'} (batch)`);
+      const id = `msgbatch_preview${++bN}`; batches.set(id, { cid: req.custom_id, model: P.model, txt: JSON.stringify(a.o || { picks: [], projections: [], misses: [], reads: [], summary: 'Stand-in review.', playbook: [] }) });
+      return { status: 200, text: JSON.stringify({ id, type: 'message_batch', processing_status: 'in_progress' }) };
+    }
+    const m = /^\/([A-Za-z0-9_-]+)(\/results)?$/.exec(sub), b = m && batches.get(m[1]);
+    if (!b) return { status: 404, text: JSON.stringify({ error: { message: 'batch not found' } }) };
+    if (!m[2]) return { status: 200, text: JSON.stringify({ id: m[1], type: 'message_batch', processing_status: 'ended' }) };
+    return { status: 200, text: JSON.stringify({ custom_id: b.cid, result: { type: 'succeeded', message: { id: 'msg_preview', type: 'message', role: 'assistant', model: b.model, stop_reason: 'end_turn', usage: { input_tokens: 20000, output_tokens: 4000 }, content: [{ type: 'text', text: b.txt }] } } }) + '\n' };
+  });
+  /** What a request of the page gets: { fulfill: { status, headers, contentType, body } } | { pass: 1 } | { stop: 1 } (listed in blocked). */
+  const answerReq = (method, u) => {
+    if (u.startsWith('https://www.realapp.com/')) { const fx = games.find(g => u.includes(pagePath(g))) || S.screen; return { fulfill: { status: 200, contentType: 'text/html', body: stubHtml(fx, S.noSign) } }; }
+    if (u.startsWith('https://web.realapp.com/')) {
+      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,OPTIONS' };
+      if (method === 'OPTIONS') return { fulfill: { status: 204, headers: cors, body: '' } };
+      const full = u.replace('https://web.realapp.com', '');
+      if (method !== 'GET') { S.realNonGet.push(`${method} ${full}`); return { fulfill: { status: 405, headers: cors, body: '{}' } }; }
+      S.realGets++;
+      let body = {}; try { body = FX.answer(games, full, S.unknown); } catch (e) { S.errs.push(`fixture ${full}: ${e.message}`); }
+      return { fulfill: { status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(body) } };
+    }
+    if (u.startsWith('data:') || u.startsWith('blob:')) return { pass: 1 };
+    S.blocked.push(u.slice(0, 120)); return { stop: 1 };
+  };
+  let ctx;
+  if (B.kind === 'playwright') {
+    ctx = await B.browser.newContext({ viewport: { width: VIEW.width, height: VIEW.height }, deviceScaleFactor: 2, isMobile: VIEW.isMobile, hasTouch: VIEW.hasTouch, timezoneId: 'America/New_York', locale: 'en-US' });
+    for (const [k, f] of Object.entries(fns)) await ctx.exposeFunction(k, f);
+    await ctx.route('**/*', route => { const r = route.request(), a = answerReq(r.method(), r.url()); return a.fulfill ? route.fulfill(a.fulfill) : a.pass ? route.continue() : route.abort(); });
+  } else ctx = await (B.browser.createBrowserContext ? B.browser.createBrowserContext() : B.browser.createIncognitoBrowserContext());
+  S.ctx = ctx;
+  /** A fresh page on a game, its clock `off` ms from now (the store carried over). */
+  S.open = async (fx, off = 0) => {
+    if (S.page) { await S.page.close().catch(() => {}); S.page = null; }
+    S.off = off; S.screen = fx;
+    const page = await ctx.newPage(); S.page = page;
+    page.on('pageerror', e => S.errs.push(String(e.stack || e).split('\n').slice(0, 2).join(' | ')));
+    if (B.kind === 'playwright') {
+      await page.addInitScript({ content: initJs({ off, store: S.store, version }) });
+      await page.addInitScript({ content: script });
+    } else { // (puppeteer: the same, set on each page)
+      await page.setViewport(VIEW); await page.emulateTimezone('America/New_York');
+      for (const [k, f] of Object.entries(fns)) await page.exposeFunction(k, f);
+      await page.setRequestInterception(true);
+      page.on('request', r => { const a = answerReq(r.method(), r.url()); const p = a.fulfill ? r.respond(a.fulfill) : a.pass ? r.continue() : r.abort(); Promise.resolve(p).catch(() => {}); });
+      await page.evaluateOnNewDocument(initJs({ off, store: S.store, version }));
+      await page.evaluateOnNewDocument(script);
+    }
+    await page.goto(`https://www.realapp.com${pagePath(fx)}`);
+    return page;
+  };
+  S.close = async () => { await ctx.close().catch(() => {}); };
+  return S;
+}
+
+/* the panel, read and pressed (inside its shadow root, opened by the replacement above) */
+const inRoot = (page, fn, arg) => page.evaluate(([f, a]) => { const r = document.getElementById('real-predictor')?.shadowRoot; return r ? new Function('r', 'a', `return (${f})(r, a)`)(r, a) : null; }, [fn.toString(), arg]);
+const text = page => inRoot(page, r => [...r.children].filter(e => e.tagName !== 'STYLE').map(e => e.innerText || '').join('\n'));
+const has = (page, sel) => inRoot(page, (r, s) => !!r.querySelector(s), sel);
+const click = (page, sel, nth = 0) => inRoot(page, (r, a) => { const b = [...r.querySelectorAll(a.sel)].filter(x => x.offsetParent || x.getClientRects().length)[a.nth] || r.querySelectorAll(a.sel)[a.nth]; if (b) { b.click(); return true; } return false; }, { sel, nth });
+const clickText = (page, sel, re) => inRoot(page, (r, a) => { const rx = new RegExp(a.re); const b = [...r.querySelectorAll(a.sel)].find(x => rx.test((x.innerText || x.textContent || '').trim())); if (b) { b.click(); return true; } return false; }, { sel, re: re.source });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (f, ms = 30000, step = 300) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await f()) return true; } catch { /* the page between draws */ } await sleep(step); } return false; };
+
+module.exports = { ALL, launch, session, loadScript, SPEED, BACKDROP_CSS, backdropHtml, esc, pagePath, inRoot, text, has, click, clickText, sleep, until };
