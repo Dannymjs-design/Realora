@@ -16,6 +16,13 @@
 //               Real's /light has it (signed out, /light is refused and the feed's game carries no additionalInfo) — the harness's
 //               doctoring, flagged on the answer (S.doctored) so a dump says so
 //   cacheN      parsed snapshots kept in memory (a feed is ~1 MB of JSON; default 160)
+//   bf          a backfill of Real's own answers for past games (BF/games/<sport>/<id>.feed.json.gz + .stats.json.gz, BF/sched, BF/days —
+//               backfill.js): every past game a reading asks for (its whole feed, Top plays, box, light, momentum built from the plays,
+//               shotchart) answered from it, counted on tab.bf (asked / answered / notHeld by kind) and tab.bfMiss (ids not held);
+//               the replayed games' schedules and team pages as of their (moved) start
+//   replay      [{ sport, id, at }]: backfilled games replayed as if played from `at` (pre-game → in play — score, clock, period rows,
+//               the plays so far, the team box from WORK/infra/recon.js where it rebuilds one — → final), listed on that day's list
+//   momentum    'synth' (default: a past game's /momentum made from its plays) or 'none' (Real's answer with no momentum line)
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -27,6 +34,7 @@ const gameKey = g => `${g.sport}:${g.id}`;
 
 function makeServe(o) {
   const WORK = o.WORK, planGames = o.planGames || [], seedAt = o.seedAt || null, keepPlayers = !!o.keepPlayers, footBall = !!o.footBall, CACHE_N = +o.cacheN || 160;
+  const BFX = o.bf ? require('./backfill.js').makeBackfill({ BF: o.bf, replay: o.replay || [], momentum: o.momentum || 'synth' }) : null; // (the lead's backfill: past games' whole feed and final box, schedules; backfilled games replayed live)
   const ixCache = new Map(), fileCache = new Map();
   function ixOf(dir) {
     const f = path.join(WORK, dir, 'index.jsonl'); if (!fs.existsSync(f)) return [];
@@ -87,6 +95,7 @@ function makeServe(o) {
   }
   /** One game at time t: { G, feed, stats, pre (doctored), fin, doctored } */
   function gameAt(sport, id, t) {
+    if (BFX && BFX.isReplay(sport, id)) return BFX.stateAt(sport, id, t); // (a backfilled game replayed live, shifted onto the run's clock)
     const dir = `snaps/${sport}_${id}`, fs0 = snapOf(dir, 'feed', t); if (!fs0 || !fs0.v) return null;
     let feed = fs0.v; const st = snapOf(dir, 'stats', t); let stats = st && st.v || {};
     const pg = planGames.find(x => x.sport === sport && +x.id === +id), start = pg ? Date.parse(pg.start) : startOf(feed.game);
@@ -115,9 +124,11 @@ function makeServe(o) {
     return out;
   }
   function dayListAt(sport, day, t) {
-    const s = snapOf('daylists', `${sport}_${day}`, t); if (!s || !s.v) return { content: { games: [] } };
-    const j = clone(s.v); const gs = (j.content && j.content.games) || [];
+    const s = snapOf('daylists', `${sport}_${day}`, t);
+    const j = s && s.v ? clone(s.v) : { content: { day, games: [] } }; if (!j.content) j.content = { day, games: [] }; if (!Array.isArray(j.content.games)) j.content.games = [];
+    const gs = j.content.games;
     for (let i = 0; i < gs.length; i++) { const x = gs[i]; if (Date.parse(x.dateTime) > t && x.status !== 'scheduled') gs[i] = preGame(x); }
+    if (BFX) for (const g of BFX.replayOn(sport, day, t)) if (!gs.some(x => +x.id === +g.id)) gs.push(g); // (the replayed games, on the day they are shifted to)
     return j;
   }
   /** A team page: the newest capture at or before t, else the first one (a team read again for a later game is served as it was then). */
@@ -138,6 +149,7 @@ function makeServe(o) {
   /** One of Real's GETs, answered (tab: the harness's counters — unknown, dayReads). */
   function answerReal(tab, full, t) {
     const pth = full.split('?')[0]; let m;
+    if (BFX) { const a = BFX.answer(tab, full, t, (sp, id) => !!snapOf(`snaps/${sp}_${id}`, 'feed', t)); if (a !== undefined) return a; } // (a past game, a replayed one, a schedule by season: the backfill)
     if ((m = /^\/games\/(\d+)\/sport\/(\w+)\/(light|stats|players|posts|feed|plays|momentum|gamelineup|teamselect|shotchart|scorebook|situational-insight)$/.exec(pth))) {
       const id = +m[1], sp = m[2], what = m[3], S = gameAt(sp, id, t);
       if (!S) return {};
@@ -171,7 +183,7 @@ function makeServe(o) {
   }
   /** the stand-in Claude's picks (Real's lines) and players (the '*top' injection) */
   function useStandIn(si) { picksOf = (sp, id, t) => si.standIn('picks', sp, id, t); topOf = (sp, feed) => si.topPlayer(sp, feed); }
-  return { ixOf, readGz, snapOf, roundOf, preGame, gameAt, dayListAt, teamFile, marketsFor, answerReal, useStandIn, INJ };
+  return { ixOf, readGz, snapOf, roundOf, preGame, gameAt, dayListAt, teamFile, marketsFor, answerReal, useStandIn, INJ, BFX };
 }
 /** A game page's address on www.realapp.com: 8–16 letters and digits, as Real's own short codes are (the panel reads no other page as a game's). */
 function pagePath(sport, id) {

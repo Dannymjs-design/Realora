@@ -108,9 +108,9 @@ const paths = st => st.sent.map(x => x.p);
       S.view.open = false; await S.flTick(NOW); tries.push(state.sent.length); S.view.open = true;
       S.cur.phase = 'busy'; await S.flTick(NOW); tries.push(state.sent.length); S.cur.phase = 'nokey';
       S.cur.preds = { pre: { at: NOW - HR, sport: 'ncaaw', pred: {} } }; await S.flTick(NOW); tries.push(state.sent.length); S.cur.preds = null;
-      const nhl = { ...GAME({ sport: 'nhl' }) }; onScreen(S, nhl, 'nokey'); await S.flTick(NOW); tries.push(state.sent.length);
+      const nhl = { ...GAME({ sport: 'golf' }) }; onScreen(S, nhl, 'nokey'); await S.flTick(NOW); tries.push(state.sent.length);
       onScreen(S, GAME({ status: 'closed', isClosed: true }), 'nokey'); await S.flTick(NOW); tries.push(state.sent.length);
-      check('§2 (guard) nothing read with the panel shut, a reading under way, a reading saved, a sport with no model (NHL), a game over', tries.every(n => n === 0), tries);
+      check('§2 (guard) nothing read with the panel shut, a reading under way, a reading saved, a sport with no model (golf — 1.70.5 gave the NHL one), a game over', tries.every(n => n === 0), tries);
       check('…(guard) and none of them shows a free look', (() => { onScreen(S, nhl, 'nokey'); return S.flHtml('set') === ''; })());
     } else check('§2 (not built)', false, S.err);
     // signed out (no sign-in heard)
@@ -194,18 +194,18 @@ const paths = st => st.sent.map(x => x.p);
     const S = await setup(store, state);
     if (!S.err) {
       Object.assign(S.cur, { key: 'nba:1', sport: 'nba', game: null, phase: 'idle' }); S.view.open = true;
-      S.view.pick = { day: 0, sport: null, busy: new Set(), set: null, sel: [{ key: `ncaaw:${GID}`, sport: 'ncaaw', id: GID, label: 'AWY @ HOM', start: NOW + 3 * HR }, { key: 'ncaaw:9002', sport: 'ncaaw', id: 9002, label: 'AWY @ HOM', start: NOW + 5 * HR }, { key: 'nhl:5', sport: 'nhl', id: 5, label: 'NYR @ NJD', start: NOW + 2 * HR }] };
+      S.view.pick = { day: 0, sport: null, busy: new Set(), set: null, sel: [{ key: `ncaaw:${GID}`, sport: 'ncaaw', id: GID, label: 'AWY @ HOM', start: NOW + 3 * HR }, { key: 'ncaaw:9002', sport: 'ncaaw', id: 9002, label: 'AWY @ HOM', start: NOW + 5 * HR }, { key: 'golf:5', sport: 'golf', id: 5, label: 'NYR @ NJD', start: NOW + 2 * HR }] };
       await S.flTick(NOW); const t1 = paths(state); state.sent.length = 0;
       await S.flTick(NOW + 2000); const t2 = paths(state); state.sent.length = 0;
       await S.flTick(NOW + S.FL_TURN + 3000); const t3 = paths(state); state.sent.length = 0;
       check('§6 the picker\'s games: one a turn (the soonest first), FL_TURN apart', t1.length === 7 && t1.every(x => !/9002/.test(x)) && t2.length === 0 && t3.length === 7 && t3[0] === '/games/9002/sport/ncaaw/light', [t1.length, t2.length, t3[0]]);
       await S.flTick(NOW + 2 * S.FL_TURN + 4000); await S.flTick(NOW + 3 * S.FL_TURN + 5000);
-      check('…only the games added: no sport without a model (NHL), nothing else of the day', t1.length === 7 && !paths(state).some(x => /nhl|\/day\//.test(x)) && state.sent.length === 0, paths(state));
+      check('…only the games added: no sport without a model (golf), nothing else of the day', t1.length === 7 && !paths(state).some(x => /golf|\/day\//.test(x)) && state.sent.length === 0, paths(state));
       const ln = S.flLine({ sport: 'ncaaw', id: GID });
       check('§6 each basketball game added gets one line: "model: HOM by 36 · total 140"', ln === 'model: HOM by 36 · total 140', ln);
       let ph = ''; try { ph = plain(S.pickHtml()); } catch (e) { ph = String(e); }
       check('…in the picker, under the game picked', /AWY @ HOM model: HOM by 36 · total 140/.test(ph), ph.slice(0, 300));
-      check('…(guard) a game with no free look: no line', S.flLine({ sport: 'nhl', id: 5 }) === '' && S.flLine({ sport: 'ncaaw', id: 424242 }) === '');
+      check('…(guard) a game with no free look: no line', S.flLine({ sport: 'golf', id: 5 }) === '' && S.flLine({ sport: 'ncaaw', id: 424242 }) === '');
       // a list's games not read yet (view.multi): the same turn reads them, and the list's row carries the line
       store.multi = { v: 1, sets: [{ id: 'm1', made: Date.now(), games: [{ key: 'ncaaw:9003', sport: 'ncaaw', id: 9003, label: 'AWY @ HOM', start: NOW + 4 * HR }, { key: `ncaaw:${GID}`, sport: 'ncaaw', id: GID, label: 'AWY @ HOM', start: NOW + 3 * HR }] }] };
       S.view.pick = null; S.view.multi = 'm1'; state.sent.length = 0;

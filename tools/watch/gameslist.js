@@ -46,7 +46,7 @@ const SEED_AT = E('SEED_AT') ? Date.parse(E('SEED_AT')) : null, SEED_MAX = +(E('
 const SETTLE = +(E('SETTLE') || 90000), FINAL_EXTRA = +(E('FINAL_EXTRA') || 1800000), TZ_PAGE = E('TZ_PAGE') || 'America/New_York';
 const CHROME = E('PUPPETEER_EXECUTABLE_PATH') || E('CHROME') || '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome';
 let puppeteer; try { puppeteer = require('puppeteer'); } catch { puppeteer = require(path.join(__dirname, '..', '..', 'node_modules', 'puppeteer')); }
-let loadScriptFns = null; try { loadScriptFns = require(path.join(__dirname, '..', '..', 'tests', '_script.js')).load; } catch { try { loadScriptFns = require(E('SCRIPT_TESTS') || '/home/user/Realora/tests/_script.js').load; } catch { loadScriptFns = null; } }
+let loadScriptFns = null; try { loadScriptFns = require(path.join(__dirname, '..', '..', 'tests', '_script.js')).load; } catch { try { if (!E('SCRIPT_TESTS')) throw 0; loadScriptFns = require(E('SCRIPT_TESTS')).load; } catch { loadScriptFns = null; } }
 const VERSION = (/@version\s+(\S+)/.exec(fs.readFileSync(SCRIPT, 'utf8')) || [])[1] || '0';
 const script = fs.readFileSync(SCRIPT, 'utf8').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const sleep = ms => new Promise(r => setTimeout(r, ms));

@@ -76,9 +76,9 @@ const onScreen = (S, r, g) => Object.assign(S.cur, { sport: g.sport, key: `${g.s
   // the Spread tile's path: the margin's high and low in words (the labels in the chart too)
   const st2 = { settings: { minConf: 60, totalsHigh: true }, pjpath: { 'ncaam:41': { at: realNow(), t: [[600, 120], [900, 124], [1200, 128], [1500, 126]], m: [[600, 2], [900, -4], [1200, -12], [1500, -9]] } } }; // (the margin kept the away side's way: DSU up 2 at first, then WIS)
   const S2 = load(['cur', 'settings', 'ladSpread'], st2); const r2 = rec(); onScreen(S2, r2, game({ period: 2, timeRemainingMinutes: 14, timeRemainingSeconds: 0 }));
-  T('1i. the Spread tile\'s path of the margin, across level: "high WIS by 43.6 … · low DSU by 2.0 … · now WIS by 43.6", the chart\'s own labels in the same words', () => {
+  T('1i. the Spread tile\'s path of the margin, across level: "high WIS by 40.8 … · low DSU by 2.0 … · now WIS by 40.8" (43.6 before 1.70.5 (hoops): WIS up 30 with 14:00 left is garbage time — gtHoops slows the rest and gives the side behind part of it), the chart\'s own labels in the same words', () => {
     const P = fn(S2, 'ladSpread')(r2), h = P ? String(P.html) : '';
-    return [/<svg class="ppc"/.test(h) && /high WIS by 43\.6 \([^)]*\) · low DSU by 2\.0 \([^)]*\) · now WIS by 43\.6/.test(txt(h)) && />DSU by 2\.0<\/text>/.test(h) && !/(high|low) [+−]\d/.test(txt(h)), txt(h).slice(0, 300)];
+    return [/<svg class="ppc"/.test(h) && /high WIS by 40\.8 \([^)]*\) · low DSU by 2\.0 \([^)]*\) · now WIS by 40\.8/.test(txt(h)) && />DSU by 2\.0<\/text>/.test(h) && !/(high|low) [+−]\d/.test(txt(h)), txt(h).slice(0, 300)];
   });
 }
 

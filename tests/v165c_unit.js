@@ -148,8 +148,8 @@ const sp = (X, t, isProp, rec) => strip(call(X, 'spWhole', t, isProp, rec) || ''
   const X = load(SPN, { settings: { minConf: 60, learn: true } });
   const rec = wRec(); X.tagBets(rec.pred, wN, 'ncaaw');
   const [spr, tot] = rec.pred.team_picks;
-  wSet(X, wGame(4, '4th', 6, 51, 26, 67), rec, [...wRows, { label: '3rd', sequence: 3, awayTeamScore: 5, homeTeamScore: 15 }, { label: '4th', sequence: 4, awayTeamScore: 3, homeTeamScore: 10 }]);
-  check('(guard) STO +48.5 at 26-67 with 6:51 left (under an even chance already — the alert\'s moment): nothing', sp(X, spr, false, rec) === '', sp(X, spr, false, rec));
+  wSet(X, wGame(4, '4th', 6, 51, 24, 67), rec, [...wRows, { label: '3rd', sequence: 3, awayTeamScore: 5, homeTeamScore: 15 }, { label: '4th', sequence: 4, awayTeamScore: 1, homeTeamScore: 10 }]); // (1.70.5 hoops: 24-67, not 26-67 — garbage time now has the side behind closing part of a 41-point lead, gtHoops: STO +48.5 at 26-67 is 51%, at 24-67 33%)
+  check('(guard) STO +48.5 at 24-67 with 6:51 left (under an even chance already — the alert\'s moment): nothing', sp(X, spr, false, rec) === '', sp(X, spr, false, rec));
   check('…its Under 130.5 then (99%) still has one: "the game has N+ points with 5:00 left …"', /under an even chance if the game has \d+\+ points with 5:00 left/.test(sp(X, tot, false, rec)), sp(X, tot, false, rec));
   wSet(X, { ...wGame(0, '', 0, 0, 0, 0), status: 'scheduled' }, rec);
   check('(guard) a game not started: nothing', sp(X, tot, false, rec) === '');

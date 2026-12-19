@@ -260,7 +260,7 @@ async function runCheck() {
     return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body), clone() { return this; } };
   };
   const R = load(['run', 'cur', 'wrappedFetch', 'trackPick'], st, { fetch: f, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } },
-    setTimeout: (fn, ms) => (ms >= 8000 && !(ms % 1000 !== 0 && ms < 60000) ? 0 : setTimeout(fn, Math.min(ms, 3))),
+    setTimeout: (fn, ms) => (ms >= 8000 && !(ms % 1000 !== 0 && ms < 60000) && !/\bthrottle\b/.test(String(new Error().stack)) ? 0 : setTimeout(fn, Math.min(ms, 3))), // (the 1.70.5 merge: with every wait cut to 3 ms the reads' turns — nextSlot, lastSent — run seconds ahead of the clock, and a throttle wait of exactly 8 or 9 s was dropped as a give-up: the run never settled, 1 time in 8–12 on 1.70.4 and 1.70.5 alike under load. A wait for a read's turn always fires)
     claude: body => { bodies.push(body); const sch = JSON.stringify(body.output_config || body.output_format || body.tools || ''); return /player_props/.test(sch) && !/period_points/.test(sch) ? PICKS : READ; } });
   await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
   Object.assign(R.cur, { key: 'ncaaw:401912975', gameId: 401912975, sport: 'ncaaw', watch: { id: 401912975, sport: 'ncaaw' }, preds: { pre: st['pred:ncaaw:401912975'], live: null, half: null, live2: null } });
