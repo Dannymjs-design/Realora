@@ -27522,6 +27522,7 @@ Answer with the JSON object described by the response format.`;
   };
   const RISK_TEAM_WHY = { over: 'a slow, low-scoring game', under: 'a fast game, a late run or overtime', side: 'a closer game than projected — a late run, a cold spell' };
   const r1r = v => (v === '' || v == null || !Number.isFinite(+v) ? null : +(+v).toFixed(1)); // (review: no projection is none, never 0)
+  const BTTS_PLAIN = /^\s*(?:both (?:teams|sides) to score|btts)\s*\??\s*(?:(?:[-–:]\s*|\(\s*)(?:yes|no)\s*\)?)?\s*$/i; // (the plain question only — "Both Teams to Score", "BTTS", "… - Yes"; 1.70.1 w3)
   /** A risk from a pick's own numbers, for a card that has none of Claude's → the risk's text, "NAME: what beats it". */
   function dataRisk(t, rec) {
     const sport = rec?.sport || cur.sport, fam = OWN_FAMILY[sport] || '', proj = r1r(t?.projection);
@@ -27538,10 +27539,12 @@ Answer with the JSON object described by the response format.`;
     const what = countsOf(t) || (isTeamStatMarket(t?.market || '') ? 'count' : 'score'), name = what === 'score' ? 'SCORING PROJECTION' : 'TEAM NUMBERS';
     if (dir === 'side') { // (review: an underdog's + handicap is beaten by a one-sided game, the favourite's line by a close one)
       // (1.70.1 w3, CHI @ OTT: the panel's own "Both Teams to Score · Yes" said "a closer game than projected … (the reading has the margin
-      //  at 5.6)" — its projection is the game's total (genLines' r1(pa + ph)), and what beats it is a side kept off the board)
-      if (/both (teams?|sides?) (to )?scor|\bbtts\b/i.test(String(t?.market || '')) && !/\d/.test(String(t?.market || '')) && /^(yes|no)\b/i.test(pk.trim())) { // (a "both teams N+" is another question)
-        const no = /^no\b/i.test(pk.trim()), u = sport === 'soccer' || sport === 'nhl' ? 'goals' : 'points';
-        return `${name}: ${no ? 'both sides score — a more open game than projected' : 'one side is kept off the board — a shutout'}${proj != null ? ` (the reading has ${proj} ${u} in all)` : ''}`;
+      //  at 5.6)" — its projection is the game's total (genLines' r1(pa + ph)), and what beats it is a side kept off the board. Only the
+      //  plain question, in soccer and the NHL — genLines' own line: "… a Touchdown" (a field goal still scores), baseball's runs, a part's
+      //  "… in the First Half", "… and Win" and "both teams N+" are other questions, left to the general words)
+      if ((sport === 'soccer' || sport === 'nhl') && BTTS_PLAIN.test(String(t?.market || '')) && /^(yes|no)\b/i.test(pk.trim())) {
+        const no = /^no\b/i.test(pk.trim());
+        return `${name}: ${no ? 'both sides score — a more open game than projected' : 'one side is kept off the board — a shutout'}${proj != null ? ` (the reading has ${proj} goals in all)` : ''}`;
       }
       const hcp = (/([+-]\d+(?:\.\d+)?)\s*$/.exec(pk.replace(/\([^)]*\)/g, '').trim()) || [])[1], hv = hcp != null ? +hcp : null;
       if (hv != null && hv > 0) return `${name}: the other side wins by ${Math.floor(hv) + 1} or more — a more one-sided game than projected${proj != null ? ` (the reading has the margin at ${proj})` : ''}`;

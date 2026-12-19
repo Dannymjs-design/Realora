@@ -12,8 +12,10 @@
 //      off for this session] ×1" — one kind with two details listed twice (dgGlance)
 // Made-up readings and games in Real's shapes. Display only: no request, no Claude call, nothing new to Claude, the review, the learners
 // or Edge.
-//   node tests/v1701w3_unit.js   (RP_FILE=<another copy of the script> runs it on that copy: on 0105315 every check but the "(guard)"
-//   ones fails; a name the copy lacks makes its checks fail, never the file stop)
+//   node tests/v1701w3_unit.js   (RP_FILE=<another copy of the script> runs it on that copy: on 0105315 the five findings' checks fail
+//   and "(guard)" ones but the plain question's hold; on 2b09dae — the first build of these fixes — the four "(review)" checks of 1 fail,
+//   the "(review)" checks of 4 pass (a coverage check of the "✓ in now" path, which 2b09dae already had); a name the copy lacks makes its
+//   checks fail, never the file stop)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -35,7 +37,7 @@ const pred = () => ({ summary: 's', winner: { team: 'OTT', win_probability: 52, 
   player_projections: [{ player: 'Drake Batherson', team: 'OTT', stats: [{ stat: 'PTS', value: 0.9 }] }], poll_picks: [], period_points: [], team_stats: [],
   market_reads: [{ market: 'overtime', team: 'game', probability: 6, basis: 'b' }], key_factors: ['k'], risks: ['r'] });
 const rec = { at: START - 75 * 60000, ver: 'test', kind: 'pre', sport: 'nhl', label: 'CHI @ OTT', names: NM, frac: 1, fracRaw: 1, bar: 60, tb: 85, live: null, pred: pred() };
-const NAMES = ['cur', 'view', 'settings', 'tagBets', 'dataRisk', 'gameProjHtml', 'projLive', 'pushSee', 'pushHtml', 'mxLeanTxt', 'multiCardHtml', 'dgGlance', 'VER', 'LIVE_P_MAX'];
+const NAMES = ['cur', 'view', 'settings', 'tagBets', 'dataRisk', 'gameProjHtml', 'projLive', 'pushSee', 'pushHtml', 'mxLeanTxt', 'multiCardHtml', 'multiLegLive', 'dgGlance', 'VER', 'LIVE_P_MAX'];
 const S = load(NAMES, { settings: { minConf: 60, totalsHigh: true, open: true } });
 const setGame = (g, box = []) => Object.assign(S.cur, { sport: 'nhl', key: `nhl:${GID}`, gameId: GID, watch: { sport: 'nhl', id: GID }, game: g, gameAt: Date.now(), liveBox: box, boxAt: Date.now(), livePeriods: [], liveTeamBox: [], liveInjuries: [], data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done' });
 if (S.tagBets) S.tagBets(rec.pred, NM, 'nhl');
@@ -46,6 +48,13 @@ if (S.tagBets) S.tagBets(rec.pred, NM, 'nhl');
   T('1. "Both Teams to Score · Yes": a side kept off the board — never "a closer game … the margin at 5.6" (5.6 is the total)', () => { const t = S.dataRisk(bt('Yes'), rec); return [t === 'SCORING PROJECTION: one side is kept off the board — a shutout (the reading has 5.6 goals in all)', t]; });
   T('1. …and its No: both sides score', () => { const t = S.dataRisk(bt('No'), rec); return [/^SCORING PROJECTION: both sides score — a more open game than projected \(the reading has 5\.6 goals in all\)$/.test(t) && !/margin/.test(t), t]; });
   T('1. (guard) "Both Teams to Score 100+" is another question — no shutout said', () => { const t = S.dataRisk({ ...bt('Yes'), market: 'Both Teams to Score 100+ Points' }, { ...rec, sport: 'nba' }); return [!/shutout|goals in all/.test(t), t]; });
+  // (the review of 2b09dae: the branch only for genLines' own plain question — soccer and the NHL; every other wording keeps the general words)
+  const gw = (mk, sport, proj = 2.8) => S.dataRisk({ ...bt('Yes'), market: mk, projection: proj }, { ...rec, sport });
+  T('1. (review) NFL "Both Teams to Score a Touchdown" keeps the general words — a field goal still scores: no "shutout", no "points in all"', () => { const t = gw('Both Teams to Score a Touchdown', 'nfl'); return [!/shutout|in all/.test(t) && /closer game than projected/.test(t), t]; });
+  T('1. (review) MLB "Both Teams to Score" keeps the general words — never "points" for runs', () => { const t = gw('Both Teams to Score', 'mlb', 8.6); return [!/shutout|points in all|goals in all/.test(t) && /closer game than projected/.test(t), t]; });
+  T('1. (review) soccer\'s "Both Teams to Score in the First Half" is a part — never "in all"', () => { const t = gw('Both Teams to Score in the First Half', 'soccer', 1.2); return [!/shutout|in all/.test(t), t]; });
+  T('1. (review) soccer\'s "Both Teams to Score and Win" is another question — not only the shutout named', () => { const t = gw('Both Teams to Score and Win', 'soccer'); return [!/shutout|in all/.test(t), t]; });
+  T('1. (guard) the plain question in its other wordings: "BTTS - Yes", "Both Teams To Score?" — the shutout', () => { const a = gw('BTTS - Yes', 'soccer'), b = gw('Both Teams To Score?', 'nhl'); return [/a shutout \(the reading has 2\.8 goals in all\)$/.test(a) && /a shutout \(the reading has 2\.8 goals in all\)$/.test(b), [a, b]]; });
   T('1. (guard) the panel\'s own moneyline keeps its words — a closer game, the margin', () => { const t = S.dataRisk({ gen: 1, market: 'Moneyline', team: 'OTT', counts: 'score', pick: 'OTT', projection: 0.2, confidence: 52 }, rec); return [/a closer game than projected .* \(the reading has the margin at 0\.2\)$/.test(t), t]; });
 }
 
@@ -81,6 +90,19 @@ if (S.tagBets) S.tagBets(rec.pred, NM, 'nhl');
   r4.settled = { picks: [{ ref: 'T1', done: 'won' }] };
   const after = S.mxLeanTxt(x, [g4]), card = txt(S.multiCardHtml(x, [g4], 0, 'w3'));
   T('4. "Both Teams to Score · Yes" in: no lean said — one open leg leans on nothing', () => [after === '' && !/Leans on one outcome/.test(card), { after, card: card.slice(0, 300) }]);
+  // (the review of 2b09dae: the "✓ in now" path — a leg the game on screen has already won, multiLegLive's done — with nothing settled yet;
+  //  a coverage check: it passes on 2b09dae and fails on 0105315)
+  const r5 = { ...rec, pred: pred() }; r5.pred.team_picks.push({ market: 'Total Goals', pick: 'Over 4.5', team: 'game', counts: 'score', confidence: 70, projection: 5.6, reason: 'r', against: 'a' });
+  if (S.tagBets) S.tagBets(r5.pred, NM, 'nhl');
+  const g5 = { key: `nhl:${GID}`, sport: 'nhl', id: GID, label: 'CHI @ OTT', start: START, rec: r5 };
+  const L5 = (ref, t, isProp, c) => ({ gi: 0, ref, t, isProp, alt: false, c });
+  const l2 = [L5('T1', r5.pred.team_picks[0], false, 88), L5('P1', r5.pred.player_props[0], true, 85)], l3 = [L5('T1', r5.pred.team_picks[0], false, 88), L5('T2', r5.pred.team_picks[1], false, 70), l2[1]];
+  const X5 = lg => ({ size: lg.length, c: 60, p: 0.6, legs: lg, parts: [{ n: lg.length, p: 0.6 }], games: 1, pairs: 1 });
+  setGame(game(2, 10, 0, 1, 1)); Object.assign(S.cur, { data: r5, preds: { pre: r5, live: null, half: null, live2: null } });
+  const inNow = (() => { try { const v = S.multiLegLive(l2[0], [g5]); return v && v.done; } catch { return null; } })();
+  const n2 = S.mxLeanTxt(X5(l2), [g5]), n3 = S.mxLeanTxt(X5(l3), [g5]);
+  T('4. (review) P2 1-1, "Both Teams to Score · Yes" ✓ in now, nothing settled: the 2-leg combo says no lean', () => [inNow === 'won' && n2 === '', { inNow, n2 }]);
+  T('4. (review) …and with "Over 4.5" still open beside it, the 3-leg combo leans on its 2 open legs: "its 2 legs all need goals"', () => [/CHI @ OTT: its 2 legs all need goals/.test(n3), n3]);
 }
 
 // ── 5. the 🔧 report's glance: one kind, its details folded ──
