@@ -24052,7 +24052,7 @@ Answer with the JSON object described by the response format.`;
   function wxTick(now = Date.now()) {
     try {
       if (setNow('alerts') !== true || !cur.key || !cur.game || !cur.sport || !isLive(cur.game) || playedOut(cur.game) || INDIVIDUAL.has(cur.sport)) return;
-      const key = cur.key, L = watchLoad(cur.sport, cur.game.id), bar = minConf(), at = lbAt() || cur.game, lab = String(cur.data?.label || ''), AL = gv(AL_KEY, null) || {};
+      const key = cur.key, L = watchLoad(cur.sport, cur.game.id), bar = minConf(), at = lbAt(true) || cur.game, lab = String(cur.data?.label || ''), AL = gv(AL_KEY, null) || {}; // (1.70.2: hidden, the clock shown when the tab was hidden — lbAt's keep)
       for (const w of L.list) {
         if (!w || w.done || !w.row) continue;
         const rec = watchRec(w); if (!rec) continue;
@@ -31296,7 +31296,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** The game at the clock the panel shows (the game as Real last gave it, its clock run on to the shown second), or null when that is
    *  Real's own (no run yet, another period, a break). */
-  const lbAt = () => { const g = cur.game, sp = cur.sport, l0 = g ? periodLeft(g, sp) : null, ls = lbShownNow(); return ls && g && l0 != null && ls.period === +g.period && ls.secs < l0 - 0.05 ? gameAtLeft(g, sp, ls.secs) : null; }; // (1.70.1 (w1) re-review: lbShownNow — this frame's clock, of this game)
+  const lbAt = (keep = false) => { const g = cur.game, sp = cur.sport, l0 = g ? periodLeft(g, sp) : null, ls = lbShownNow() || (keep ? lbShownHid() : null); return ls && g && l0 != null && ls.period === +g.period && ls.secs < l0 - 0.05 ? gameAtLeft(g, sp, ls.secs) : null; }; // (1.70.1 (w1) re-review: lbShownNow — this frame's clock, of this game)
   /** A line's price at the shown clock — open lines only; a line done or unpriced there is left to Real's numbers. */
   const lbAtPrice = (t, isProp, rec, at) => {
     const g0 = cur.game; cur.game = at;
@@ -31527,7 +31527,15 @@ Answer with the JSON object described by the response format.`;
    *  live check's, a store push) found the clock shown before the tab was hidden; and a game lent to the panel's sums (bglLend — a games
    *  list's, a game you left) is never priced at the screen's clock. */
   const LB_SHOWN_MS = 500;
-  const lbShownNow = () => (lbShown && lbShown.key === cur.key && Date.now() - (+lbShown.at || 0) < LB_SHOWN_MS ? lbShown : null);
+  /** (1.70.2, the two nits its check left) A: one render is one frame — the clock shown as it began (`lbHeld`, set by render()) holds for
+   *  every card it draws, so a render longer than LB_SHOWN_MS never prices its later cards and its board at Real's read. B: with the tab
+   *  hidden tickLive stamps nothing, so wxTick's first hidden turn priced a watched line at Real's read, 1–2 s back from the clock it was
+   *  last priced at, and a line just under your bar could alert "back at your bar" as you left: `lbShownHid` is the clock shown when the
+   *  tab was hidden (stamped within LB_SHOWN_MS of it, of this game), which wxTick keeps while the tab stays hidden (lbAt's `keep`). Real's
+   *  read moving under it, or a new period, lets it go as lbAt always has. */
+  let lbHeld = null;
+  const lbShownNow = () => (lbHeld && lbHeld.key === cur.key ? lbHeld : lbShown && lbShown.key === cur.key && Date.now() - (+lbShown.at || 0) < LB_SHOWN_MS ? lbShown : null);
+  const lbShownHid = () => (typeof document !== 'undefined' && document.hidden && lbShown && lbShown.key === cur.key && +lbShown.at >= lastHiddenAt - LB_SHOWN_MS ? lbShown : null);
   /** Every second while the board shows: each line re-priced with the clock the panel shows (the game as Real last gave it, its clock run
    *  on), its % and colour rewritten; a line crossing your bar re-draws the board (at most every 4 s) so it leaves or comes in. */
   function lbTick() { return slowTime('board', lbTickNow); } // (1.63.16: timed — slow moments)
@@ -38333,7 +38341,9 @@ Answer with the JSON object described by the response format.`;
   }
 
   function render() { return slowTime('draw', renderNow); } // (1.63.16: timed — slow moments)
-  function renderNow() {
+  /** (1.70.2) One render is one frame: the clock shown as it began (lbHeld) holds for every card it draws — lbShownNow. */
+  function renderNow() { const h = lbHeld; if (!h) lbHeld = lbShownNow(); try { renderNow0(); } finally { lbHeld = h; } }
+  function renderNow0() {
     try { const w0 = root && typeof root.querySelector === 'function' ? root.querySelector('.wrap') : null; if (w0 && w0.classList) w0.classList.toggle('nkb', nkLow()); } catch { /* where it was */ }
     try { endWatch(); } catch { /* only timers: the live check wraps the game up */ }
     try { trdGameNums(); } catch { /* display only (1.66.0 (b): the game's own total and margin looked at — trdMem) */ }
