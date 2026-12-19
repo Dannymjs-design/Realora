@@ -19246,7 +19246,14 @@ Answer with the JSON object described by the response format.`;
    *  (never after "incl." / "including" or a "+" — "(90 mins incl. stoppage time)", "(90 min + injury time)" are the match with it), and in
    *  soccer "Corners 90+", "Corners 45+ mins", "Corners 90'+" (a half's or the match's minute and a "+" — not "+ stoppage", the strip's own). */
   const TS_ADD = /(?<!\b(?:incl?|including)\.?\s*|\+\s*)\b(?:stoppage|added|injury)\s+time\b/i;
-  const TS_PLUS = /\b(?:45|90)\s*['’]?\s*(?:min(?:ute)?s?\.?)?\s*\+(?!\s*(?:stoppage|added|injury)\b)/i;
+  /** (its fourth review) Added time said to be IN the count is the match with it, taken out before TS_ADD looks: "(incl. all stoppage
+   *  time)", "including any stoppage time", "(90 mins plus stoppage time)", "(90 mins with stoppage time)", "(90 mins inclusive of stoppage
+   *  time)", "- stoppage time included". Never "and" ("Corners between 85' and stoppage time" is a window) — and what stands around it is
+   *  read as before: "from 85 mins incl. stoppage time", "80-90 (incl. stoppage time)" stay windows, "2nd half incl. stoppage time" the half. */
+  const TS_ADD_IN = /(?:\b(?:incl?\.?|including|inclusive\s+of|plus|with|w\/)|\+)\s*(?:(?:all|any|the)\s+)?(?:stoppage|added|injury)\s+time\b|\b(?:stoppage|added|injury)\s+time\s+included\b/gi;
+  /** (its fourth review) A 45 is the 1st half's added time only with a minute mark before or after its "+", or the added minute: "45'+",
+   *  "45 min +", "45+ mins", "45+2", "45 + 2" — a bare "45+" is a count's rung ("Total Tackles 45+"); a bare "90+" stays added time. */
+  const TS_PLUS = /\b90\s*['’]?\s*(?:min(?:ute)?s?\.?)?\s*\+(?!\s*(?:stoppage|added|injury)\b)|\b45\s*(?:['’]|min(?:ute)?s?\b\.?)\s*\+(?!\s*(?:stoppage|added|injury)\b)|\b45\s*\+\s*(?:\d|['’]|min(?:ute)?s?\b)/i;
   /** (its third review) A minute named by its order is a minute of the game, never the whole of it: "Corners — 80th to 90th minute". */
   const TS_ORD = /\b\d+(?:st|nd|rd|th)\s*(?:min(?:ute)?s?\b|['’])/i;
   const tsLenMemo = new Map();
@@ -19259,7 +19266,7 @@ Answer with the JSON object described by the response format.`;
   };
   const tsLenOff = (s, sport) => { const re = tsLenRe(sport); return re ? s.replace(re, (m0, off) => (TS_LEN_NOT.test(s.slice(0, off)) ? m0 : ' ')) : s; };
   const tsWhole = (stat, sport) => {
-    const s0 = String(stat ?? '').toLowerCase();
+    const s0 = String(stat ?? '').toLowerCase().replace(TS_ADD_IN, ' '); // (its fourth review: added time said to be in it — the match with it)
     if (TS_ADD.test(s0) || TS_ORD.test(s0) || (sport === 'soccer' && TS_PLUS.test(s0))) return false; // (its third review: added time alone, a minute by its order)
     const s = tsLenOff(s0, sport);
     if (!s.trim() || TS_REST.test(s) || TS_NOT.test(s)) return false;
@@ -19270,8 +19277,10 @@ Answer with the JSON object described by the response format.`;
    * Half Total Corners") by it: gameWindow's own window (its s0 / s1 and its words), of a count of that part only — never what a side
    * conceded, a handicap, a margin, "most", a race, booking points, a window of minutes or added time inside it (TS_CNT_NOT: TS_NOT but
    * for "first / last N", which gameWindow reads as the part itself — "First 5 Innings Hits"). → the window, or null. */
-  const TS_CNT_NOT = /\b\d+\s*(?:min(?:ute)?s?\b|mins?\.|['’])|\bmin(?:ute)?s?\.?\s*\d|\b(?:after|before|until|by)\s+(?:the\s+)?\d+|\b\d+\s*[-–]\s*\d+\b|conced|\bagainst\b|\ballowed\b|\bbooking\s+points?\b|handicap|spread|margin|\bmost\b|\brace\b/i;
-  const tsWin = (txt, sport) => { const x = String(txt ?? '').toLowerCase(); if (!x.trim() || TS_CNT_NOT.test(x) || TS_ADD.test(x) || TS_ORD.test(x)) return null; let w; try { w = gameWindow(x, sport, {}, 1); } catch { w = false; } return w || null; };
+  const TS_CNT_NOT = /\b\d+\s*(?:min(?:ute)?s?\b|mins?\.|['’])|\bmin(?:ute)?s?\.?\s*\d|\b(?:after|before|until|by)\s+(?:the\s+)?\d+|\b\d+\s*[-–]\s*\d+\b|conced|\bagainst\b|\ballowed\b|\bbooking\s+points?\b|handicap|spread|margin|\bmost\b|\brace\b|\b3[\s-]?way\b|\b1x2\b|\bodd\b|\beven\b|\bexactly\b/i;
+  // (its fourth review: never the rest of a part — "Rest of 1st Half Corners" 1.4 gave a carried "1st Half Total Corners" 1.4 where the half's
+  //  rows say 4.3 —, a part's 3-way or 1X2, its odd / even or an exact count: their projection is no count of the part)
+  const tsWin = (txt, sport) => { const x = String(txt ?? '').toLowerCase(); if (!x.trim() || TS_REST.test(x) || TS_CNT_NOT.test(x) || TS_ADD.test(x.replace(TS_ADD_IN, ' ')) || TS_ORD.test(x)) return null; let w; try { w = gameWindow(x, sport, {}, 1); } catch { w = false; } return w || null; };
   /** Is `txt` (a row's stat, a pick's market and words) of the very part w0 is? */
   const tsSameWin = (w0, txt, sport) => { const w = w0 ? tsWin(txt, sport) : null; return !!w && w.s0 === w0.s0 && w.s1 === w0.s1 && w.what === w0.what; };
   /** (1.45, the report after 1.44: TOR @ GEN "TOR Cards (live line): Over 2.5 — simulated 54.7%, the tracker 75.3%". The pick projected
