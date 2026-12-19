@@ -7,12 +7,16 @@
 // change, and pass on both. Its review (sections 6–9): the row on the newest reading's card — the number every corners card on screen
 // shows —, one rule for a whole game's team_stats row (tsWhole: fitTeamPicks, genLines and the tile), each side above its own count in
 // play, yellow cards said as yellow cards, the minute beside the count, the figure ticking as the card's; each check of it fails on the
-// build before it (0195250) — RP_FILE=<that copy> — and on 1.70.2.
+// build before it (0195250) — RP_FILE=<that copy> — and on 1.70.2. Its second review (section 10, 7c's length names, 7d against 1.70.2): a name
+// that states the game's own length ("Total Corners (90 mins)") is the whole game's, and every reader of "the whole game's row" goes by
+// tsWhole — run()'s carry, trackPick0's corner duel, the card window by side, the combos' team numbers and their note, fitTeamPicks' own
+// pick; each check of it fails on the build before it (64b5125).
 //   node tests/v1703c_unit.js            (RP_FILE=<another copy of the script> runs it against that copy)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
+const { gitShow, noHistory } = require('./_git'); // (its second review: 7d compares genLines with 1.70.2 on main)
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 // (a name the copy doesn't have is left out of the load — on 1.70.2 its checks then fail as WRONG, never as a crash)
@@ -267,6 +271,13 @@ const newer = (X, P, mins, fx, edit) => {
 }
 
 // ── 7. (its review, 2 and 5) one rule for the whole game's row: tsWhole — fitTeamPicks, genLines, the tile ────────────────────────────
+// (its second review, 1) names that state the game's own length — the whole game's; another length or a stretch of it — never
+const LEN_YES = [['soccer', 'Corners (90 mins)'], ['soccer', 'Corners - 90 Minutes'], ['soccer', 'Corners in 90 minutes'], ['soccer', "Corners 90'"], ['soccer', 'Corners, 90 mins'], ['soccer', 'Shots On Target (90 mins)'],
+  ['soccer', 'Cards (90 min + stoppage)'], ['soccer', 'Cards 0-90'], ['soccer', 'Total Corners (90 mins) Over 8.5'], ['nba', 'Rebounds (48 min)'], ['nba', 'Threes in 48 minutes'], ['wnba', 'Threes in 40 minutes'], ['ncaam', 'Rebounds (40 min)'],
+  ['nhl', 'Shots on Goal (60 min)'], ['nhl', '60 Minute Shots'], ['nhl', 'Hits (60 minutes)'], ['nfl', 'Touchdowns (60 minutes)'], ['ncaaf', 'Sacks (60 minutes)'], ['mlb', 'Hits (9 innings)'], ['ncaabb', 'Hits (7 innings)']];
+const LEN_NOT = [['soccer', 'Corners (45 mins)'], ['soccer', 'Corners after 90 mins'], ['soccer', 'Corners first 90 minutes'], ['soccer', 'Corners 80-90'], ['soccer', '1st Half Corners (90 mins)'], ['soccer', 'Corners Conceded (90 mins)'],
+  ['soccer', 'Corners 0-10 min (90 mins)'], ['nba', 'Rebounds (40 min)'], ['wnba', 'Threes in 48 minutes'], ['nhl', 'Shots (90 mins)'], ['nhl', 'Shots 1st Period'], ['mlb', 'Hits 1st 5 Innings'], ['mlb', 'First 5 Innings Hits'],
+  ['mlb', 'Hits (7 innings)'], ['ncaabb', 'First 7 Innings Hits']];
 {
   const X = load(WANT, SET);
   const WIN = ['1st Half Corners', 'Corners in the first 10 minutes', 'Corners 0-10 min', 'Last 15 minutes corners', 'Corners after 75', 'Corners Conceded'];
@@ -294,45 +305,58 @@ const newer = (X, P, mins, fx, edit) => {
     ['soccer', 'Corners Conceded'], ['nhl', 'Shots Against'], ['mlb', 'Hits Allowed'], ['soccer', 'Booking Points'], ['soccer', 'Corner Handicap'], ['soccer', 'Rest of Game Corners'], ['soccer', 'Corners Remaining'], ['soccer', 'Most Corners'], ['soccer', 'Race to 5 Corners'], ['nba', '1st Quarter Rebounds'], ['nhl', '2nd Period Shots on Goal']];
   const YES = [['soccer', 'Corners'], ['soccer', 'Cards'], ['soccer', 'Yellow Cards'], ['soccer', 'Shots on Target'], ['soccer', 'Shots'], ['soccer', 'Fouls'], ['nba', 'Points in the Paint'], ['nba', 'Fast Break Points'], ['nba', 'Bench Points'], ['nba', 'Second Chance Points'], ['nba', 'Points off Turnovers'], ['nba', 'Rebounds'], ['nba', 'Threes'], ['nba', 'Offensive Rebounds'],
     ['nhl', 'Penalty Minutes'], ['nhl', 'Power Play Goals'], ['nhl', 'Faceoffs Won'], ['nhl', 'Blocked Shots'], ['nhl', 'Shots on Goal'], ['nhl', 'Hits'], ['nfl', 'First Downs'], ['nfl', 'Total Yards'], ['nfl', 'Third Down Conversions'], ['nfl', '2-Point Conversions'], ['nfl', 'Field Goals'], ['nfl', 'Sacks'], ['nfl', 'Penalty Yards'],
-    ['mlb', 'Strikeouts'], ['mlb', 'Home Runs'], ['mlb', 'Hits + Runs + Errors'], ['mlb', 'Hits'], ['mlb', 'Walks']];
+    ['mlb', 'Strikeouts'], ['mlb', 'Home Runs'], ['mlb', 'Hits + Runs + Errors'], ['mlb', 'Hits'], ['mlb', 'Walks'],
+    // (its second review: a name that states the game's own length is the whole game's — Real's soccer wording "Total Corners (90 mins)")
+    ...LEN_YES];
+  NOT.push(...LEN_NOT);
   const r = T(() => ({ not: NOT.filter(([sp, n]) => X.tsWhole(n, sp) !== false), yes: YES.filter(([sp, n]) => X.tsWhole(n, sp) !== true) }));
-  check('7c: tsWhole — no part, window of minutes, "first / last N", "after N", conceded / against / allowed, booking points, handicap, rest of the game, "most" or race is the whole game\'s row; every ordinary row is (basketball\'s "Points in the Paint", "Bench Points", hockey\'s "Penalty Minutes", football\'s "First Downs", "2-Point Conversions")',
+  check('7c: tsWhole — no part, window of minutes, "first / last N", "after N", conceded / against / allowed, booking points, handicap, rest of the game, "most" or race is the whole game\'s row; every ordinary row is (basketball\'s "Points in the Paint", "Bench Points", hockey\'s "Penalty Minutes", football\'s "First Downs", "2-Point Conversions") — and so is a name that states the game\'s own length ("Corners (90 mins)", "Cards 0-90", "Rebounds (48 min)", "60 Minute Shots", "Hits (9 innings)"…), another length or a stretch of it never ("Corners 0-10 min", "Corners (45 mins)", "Rebounds (40 min)" in the NBA, "First 7 Innings Hits" in college)',
     !r.err && !r.not.length && !r.yes.length, r.err || r);
 }
 {
-  // genLines' team lines: the same as the build without the rule for every ordinary row (pre-game with more rows, in play from the fixtures'),
-  // changed only where a part's, a window's or a conceded row stood before the whole game's
-  const RULE = '    if (!s.trim() || TS_REST.test(s) || TS_NOT.test(s)) return false;';
-  const OFF = SRC.includes(RULE) ? SRC.replace(RULE, '    return true; // (the test: no rule)') : SRC;
+  // genLines' team lines: the same as 1.70.2's (no rule) for every ordinary row — and for the rows named with the game's own length, renamed
+  // in as each count's only rows (its second review: the rule's own copy without TS_NOT couldn't see "Corners (90 mins)" refused) —, changed
+  // only where a part's, a window's or a conceded row stood before the whole game's
+  const BASE = gitShow('5d23c56');
   const GW = ['genLines', 'genPred', 'tagBets', 'supportOf', 'trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'settings'];
   const MORE = { nba: ['Points in the Paint', 'Fast Break Points', 'Bench Points', 'Offensive Rebounds', 'Turnovers', 'Steals', 'Blocks'], nhl: ['Power Play Goals', 'Penalty Minutes', 'Faceoffs Won', 'Blocked Shots', 'Takeaways', 'Hits'],
     nfl: ['First Downs', 'Total Yards', 'Penalties', 'Penalty Yards', 'Field Goals', 'Touchdowns', 'Interceptions'], mlb: ['Runs', 'Home Runs', 'Walks', 'Stolen Bases', 'Errors', 'Hits + Runs + Errors'], soccer: ['Yellow Cards', 'Cards', 'Fouls', 'Offsides', 'Shots', 'Tackles', 'Saves'] };
-  const genTeam = (src, sport, left, add) => {
+  const REN = { soccer: { Corners: 'Corners (90 mins)', 'Shots on Target': 'Shots On Target (90 mins)', Cards: 'Cards (90 min + stoppage)', Fouls: 'Fouls 0-90', Shots: "Shots 90'", 'Yellow Cards': 'Yellow Cards - 90 Minutes' },
+    nba: { Rebounds: 'Rebounds (48 min)', Threes: 'Threes in 48 minutes', Steals: 'Steals, 48 mins' }, nhl: { 'Shots on Goal': 'Shots on Goal (60 min)', Hits: 'Hits (60 minutes)', 'Blocked Shots': '60 Minute Blocked Shots' },
+    nfl: { Touchdowns: 'Touchdowns (60 minutes)', Sacks: 'Sacks (60 min)', 'First Downs': 'First Downs in 60 minutes' }, mlb: { Hits: 'Hits (9 innings)', Strikeouts: 'Strikeouts (9 innings)', Walks: 'Walks (9 innings)' } };
+  const genTeam = (src, sport, left, add, ren) => {
     const X = load0(GW.filter(n => has(n)), { settings: { totalsHigh: false, minConf: 60, learn: true } }, { src });
     const fx = require('./_sgp_fx')(X, 60), f = fx.FX[sport](); if (add) add(f);
     const m = fx.moment(f, left); if (left != null) stampAt0(m.pred, m);
+    if (ren) for (const x of m.pred.team_stats || []) if (ren[x.stat]) x.stat = ren[x.stat];
     fx.lend(X, m);
     const { pred, rec, game } = m, names = rec.names;
     X.tagBets(pred, names, sport);
     const gen = X.genLines(pred, { sport, names, live: rec.live, T: 60, fracRaw: rec.fracRaw, support: (t, p, a) => X.supportOf(t, p, a, rec, game, m.box), track: (t, p) => X.trackPick(t, p, rec, game, m.box) });
     return ((gen && gen.team) || []).map(t => [t.market, t.pick, t.projection, t.confidence, t.alt_pick, t.alt_confidence, t.at0]);
   };
-  const r = T(() => {
-    const diff = [], n = { pre: 0, live: 0 };
+  const r = BASE == null ? null : T(() => {
+    const diff = [], n = { pre: 0, live: 0, ren: 0 }, renMoved = [];
     for (const sp of ['nba', 'soccer', 'nhl', 'nfl', 'mlb']) {
       const add = f => { const [A, H] = [f.names.a[0], f.names.h[0]]; MORE[sp].forEach((st, i) => f.team_stats.push({ stat: st, team: A, value: 3 + i * 1.3 }, { stat: st, team: H, value: 2.6 + i * 1.1 })); };
-      const a = genTeam(SRC, sp, null, add), b = genTeam(OFF, sp, null, add); n.pre += a.length; if (JSON.stringify(a) !== JSON.stringify(b)) diff.push([sp, 'pre', a.length, b.length]);
-      const c = genTeam(SRC, sp, 0.5), d = genTeam(OFF, sp, 0.5); n.live += c.length; if (JSON.stringify(c) !== JSON.stringify(d)) diff.push([sp, 'live', c.length, d.length]);
+      const a = genTeam(SRC, sp, null, add), b = genTeam(BASE, sp, null, add); n.pre += a.length; if (JSON.stringify(a) !== JSON.stringify(b)) diff.push([sp, 'pre', a.length, b.length]);
+      const c = genTeam(SRC, sp, 0.5), d = genTeam(BASE, sp, 0.5); n.live += c.length; if (JSON.stringify(c) !== JSON.stringify(d)) diff.push([sp, 'live', c.length, d.length]);
+      const e = genTeam(SRC, sp, null, add, REN[sp]), e0 = genTeam(BASE, sp, null, add, REN[sp]); n.ren += e.length; if (JSON.stringify(e) !== JSON.stringify(e0)) diff.push([sp, 'pre, the length names', e.length, e0.length]);
+      const l = genTeam(SRC, sp, 0.5, null, REN[sp]), l0 = genTeam(BASE, sp, 0.5, null, REN[sp]); if (JSON.stringify(l) !== JSON.stringify(l0)) diff.push([sp, 'live, the length names', l.length, l0.length]);
+      if (JSON.stringify(e) !== JSON.stringify(a)) renMoved.push([sp, e.length, a.length]); // (renamed or not, the same lines: GEN_LABEL names them)
     }
     const win = f => { const c = f.team_stats.filter(x => x.stat === 'Corners'); f.team_stats = [...c.map(x => ({ ...x, stat: 'Corners 0-10 min', value: +(x.value * 0.15).toFixed(2) })), ...c.map(x => ({ ...x, stat: 'Corners Conceded', value: x.value + 1 })), ...f.team_stats]; };
-    const w1 = genTeam(SRC, 'soccer', null, win), w0 = genTeam(OFF, 'soccer', null, win);
+    const w1 = genTeam(SRC, 'soccer', null, win), w0 = genTeam(BASE, 'soccer', null, win);
     const cor = L => L.filter(x => /corners/i.test(x[0])).map(x => [x[0], x[2]]);
-    return { diff, n, w1: cor(w1), w0: cor(w0) };
+    return { diff, n, renMoved, w1: cor(w1), w0: cor(w0) };
   });
-  check('7d: (guard) genLines\' team lines are the same as without the rule for every ordinary row — five sports, pre-game with 6–7 more rows each, and in play',
-    !r.err && !r.diff.length && r.n.pre > 20 && r.n.live > 4, r.err || r);
+  if (r == null) { noHistory(check, '5d23c56', '7d / 7e: genLines\' team lines against 1.70.2'); }
+  else {
+  check('7d: (guard) genLines\' team lines are 1.70.2\'s (5d23c56, no rule) for every ordinary row — five sports, pre-game with 6–7 more rows each, and in play — and for rows named with the game\'s own length ("Corners (90 mins)", "Rebounds (48 min)", "Shots on Goal (60 min)", "Touchdowns (60 minutes)", "Hits (9 innings)"…), the same lines as the plain names',
+    !r.err && !r.diff.length && !r.renMoved.length && r.n.pre > 20 && r.n.live > 4 && r.n.ren === r.n.pre, r.err || r);
   check('7e: …and change only where a window\'s ("Corners 0-10 min") or a conceded row stands before "Corners": the corners lines on the whole game\'s rows (FUL 5.1 · TOT 4.7 · 9.8), none of their own',
     !r.err && JSON.stringify(r.w1) !== JSON.stringify(r.w0) && r.w1.length && r.w1.every(([mk, pj]) => (/FUL/.test(mk) ? pj === 5.1 : /TOT/.test(mk) ? pj === 4.7 : pj === 9.8)), r.err || [r.w1, r.w0]);
+  }
 }
 
 // ── 8. (its review, 4–8) each side above its count, yellow cards, a window's rows on the tile, the minute ─────────────────────────────
@@ -402,5 +426,105 @@ const newer = (X, P, mins, fx, edit) => {
     !r.err && r.a[0] && r.a[0] === r.a[1] && r.a[2] && r.b[0] === r.b[1] && r.b[2] && r.b[3] === '1' && /Total Corners/.test(r.dg || ''), r.err || r);
   check('9b: …ticking only while the tile\'s head ticks — drawn by the Total tile with the head\'s data-t, and data-t="0" when the head\'s clock doesn\'t (no ticking line put on screen that wasn\'t there)',
     !r.err && r.off && r.off.t === '0' && r.head != null && r.row === r.head, r.err || r);
+}
+// ── 10. (its second review) a name with the game's own length is the whole game's; every reader of "the whole game's row" by tsWhole ──
+{
+  // 1: the newest reading's card worded as Real words it — "Total Corners (90 mins)" — is the card the tile prices (p12)
+  const X = load(WANT, SET);
+  const r = T(() => {
+    const P = live(X, null), recP = P.rec;
+    const recL = newer(X, P, 40, f => { f.team_stats = f.team_stats.filter(x => x.stat !== 'Corners'); }, R => { const c = R.pred.team_picks.find(t => t.counts === 'corners'); c.projection = 12.0; c.at0 = 5; c.market = 'Total Corners (90 mins)'; });
+    const gQ = { ...P.g, period: 1, periodName: '1st Half', timeRemainingMinutes: 42, timeRemainingSeconds: 0 };
+    Object.assign(X.cur, { game: gQ, data: recL, preds: { pre: recP, live: recL, half: null, live2: null }, liveTeamBox: setBox(P.tb, { cor: 4, yellow: 1, red: 0 }, { cor: 3, yellow: 0, red: 0 }), liveBox: [], boxAt: Date.now(), boxMom: null, key: 'soccer:7' });
+    const cL = X.liveOf(recL.pred.team_picks.find(t => t.counts === 'corners'), false, recL), h = fn(X.socCntHtml)(recL, gQ, true) || '';
+    return { rows: rowsOf(h), lpL: lpOf(X.liveNumsHtml(cL.nums)), lpT: lpOf(rowHtml(h, 0)) };
+  });
+  check(`10a: the newest reading's card worded as Real words it — "Total Corners (90 mins)" (p12): "Corners: 7 in 42' (FUL 4 · TOT 3) — on track for ${r.err ? '?' : r.lpL} · the reading's card had 12.0", the card's own figure (64b5125: "on track for 12.3 · the Pre-game reading had 9.8")`,
+    !r.err && r.lpL && r.lpT === r.lpL && r.rows[0] === `Corners: 7 in 42' (FUL 4 · TOT 3) — on track for ${r.lpL} · the reading's card had 12.0`, r.err || r);
+}
+{
+  // 1: fitTeamPicks and genLines read the rows Real's wording names — "Corners (90 mins)" as each side's only rows
+  const X = load(WANT, SET);
+  const r = T(() => {
+    const { FX, moment } = require('./_sgp_fx')(X, 60);
+    const f = FX.soccer(); for (const x of f.team_stats) if (x.stat === 'Corners') x.stat = 'Corners (90 mins)';
+    const m = moment(f, null), pr = JSON.parse(JSON.stringify(m.pred)), card = pr.team_picks.find(t => t.counts === 'corners');
+    card.projection = 10.0; X.fitTeamPicks(pr, X.namesOf(m.rec), 'soccer');
+    X.tagBets(m.pred, m.rec.names, 'soccer');
+    const gen = X.genLines(m.pred, { sport: 'soccer', names: m.rec.names, live: m.rec.live, T: 60, fracRaw: m.rec.fracRaw, support: (t, p, a) => X.supportOf(t, p, a, m.rec, m.game, m.box), track: (t, p) => X.trackPick(t, p, m.rec, m.game, m.box) });
+    return { fit: card.projection, cor: ((gen && gen.team) || []).filter(t => /corners/i.test(t.market)).map(t => [t.market, t.projection]) };
+  });
+  check('10b: fitTeamPicks fits "Total Corners Over 8.5" to rows named "Corners (90 mins)" (5.1 + 4.7 = 9.8) — 64b5125 left it at its own 10.0',
+    !r.err && r.fit === 9.8, r.err || r);
+  check('10c: …and genLines makes the corners lines from them (FUL 5.1 · TOT 4.7; the game\'s is Claude\'s card) — 64b5125 made none',
+    !r.err && r.cor.length >= 2 && r.cor.some(([mk]) => /FUL/.test(mk)) && r.cor.some(([mk]) => /TOT/.test(mk)) && r.cor.every(([mk, pj]) => (/FUL/.test(mk) ? pj === 5.1 : /TOT/.test(mk) ? pj === 4.7 : pj === 9.8)), r.err || r);
+}
+{
+  // 2: run()'s carry — an earlier reading's card carried onto a new one takes this reading's whole-game number (run()'s inner `proj`,
+  //    lifted from the script's own text: from "const proj = (row, isProp) => {" to "const at0 = (row, isProp) => { try {")
+  const X = load([...WANT, 'countsOf', 'teamOf', 'sideIn', 'teamStatAlts', 'PART_MARKET'], SET);
+  const r = T(() => {
+    const i0 = SRC.indexOf('        const proj = (row, isProp) => {'), i1 = SRC.indexOf('        const at0 = (row, isProp) => { try {', i0);
+    if (i0 < 0 || i1 < 0) return { err: 'run()\'s carry `proj` not found' };
+    const mk = new Function('P1', 'names', 'sport', 'same', 'countsOf', 'teamOf', 'sideIn', 'teamStatAlts', 'PART_MARKET', 'tsWhole', `${SRC.slice(i0, i1)}\nreturn proj;`);
+    const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+    const { FX, moment } = require('./_sgp_fx')(X, 60), m = moment(FX.soccer(), null), names = X.namesOf(m.rec);
+    const projOf = (P1, row) => { const pj = mk(P1, names, 'soccer', same, X.countsOf, X.teamOf, X.sideIn, X.teamStatAlts, X.PART_MARKET, X.tsWhole)(row, false); return pj ? pj.projection : undefined; };
+    const base = () => { const P1 = JSON.parse(JSON.stringify(m.pred)); P1.team_picks = P1.team_picks.filter(t => t.counts !== 'corners'); return P1; };
+    const half = P1 => { const c = P1.team_stats.filter(x => x.stat === 'Corners'); P1.team_stats = [...c.map(x => ({ ...x, stat: '1st Half Corners', value: +(x.value * 0.4).toFixed(2) })), ...P1.team_stats]; return P1; };
+    const row = { market: 'Total Corners', pick: 'Over 8.5', team: 'game', counts: 'corners', projection: 9.0, confidence: 70 };
+    const rowH = { market: '1st Half Total Corners', pick: 'Over 4.5', team: 'game', counts: 'corners', projection: 4.0, confidence: 70 };
+    const a = projOf(half(base()), row);
+    const P2 = base(); P2.team_picks.push({ market: 'Corners 0-10 min', pick: 'Over 1.5', team: 'game', counts: 'corners', projection: 1.4, confidence: 60 }, { market: 'FUL Corners Conceded', pick: 'Over 3.5', team: 'FUL', counts: 'corners', projection: 4.0, confidence: 60 });
+    const b = projOf(P2, row), bF = projOf(P2, { ...row, market: 'FUL Corners', pick: 'FUL Over 4.5', team: 'FUL' });
+    const P3 = base(); P3.team_picks.push({ market: 'Total Corners', pick: 'Over 8.5', team: 'game', counts: 'corners', projection: 9.6, confidence: 66 }, { market: '1st Half Total Corners', pick: 'Over 3.5', team: 'game', counts: 'corners', projection: 4.2, confidence: 64 });
+    const c = projOf(P3, rowH), c0 = projOf(base(), rowH), w = projOf(P3, row);
+    return { a, b, bF, c, c0, w };
+  });
+  check('10d: run()\'s carry: a carried "Total Corners Over 8.5" takes this reading\'s whole-game rows (9.8) when a "1st Half Corners" row comes first (64b5125: 3.92, the half\'s)', !r.err && r.a === 9.8, r.err || r);
+  check('10e: …its own pick only of the whole game: a "Corners 0-10 min" or a conceded pick is no projection of it (9.8, FUL 5.1 — 64b5125: 1.4, 4.0); a whole-game pick still is (9.6)',
+    !r.err && r.b === 9.8 && r.bF === 5.1 && r.w === 9.6, r.err || r);
+  check('10f: …and a carried part ("1st Half Total Corners Over 4.5") takes only this reading\'s own pick of that same market (4.2), else no projection — never the whole game\'s (64b5125: 9.6, 9.8)',
+    !r.err && r.c === 4.2 && r.c0 === null, r.err || r);
+}
+{
+  // 2: the other readers of "the whole game's row" — trackPick0's corner duel, the card window by side, the combos' team numbers and their
+  //    note, fitTeamPicks' own pick — read the same whatever part's, window's or conceded rows the reading lists first
+  const X = load([...WANT, 'socCardSideHtml', 'sgpSim', 'sgpVar', 'sgpTsWhy'], SET);
+  const r = T(() => {
+    const out = {};
+    const pre = (pred, word, f = 0.4, nm = '1st Half') => { const c = pred.team_stats.filter(x => x.stat === word); pred.team_stats = [...c.map(x => ({ ...x, stat: `${nm} ${word}`, value: +(x.value * f).toFixed(2) })), ...pred.team_stats]; return pred; };
+    // trackPick0's handicap duel (rowPj)
+    const P = live(X, 0.35), hc = { market: 'Corner Handicap', pick: 'TOT -1.5', team: 'TOT', counts: 'corners', confidence: 60, reason: '' };
+    X.cur.liveTeamBox = setBox(P.tb, { cor: 5 }, { cor: 2 }); X.cur.boxAt = Date.now();
+    const r2 = { ...P.rec, at: P.rec.at + 7, pred: pre(JSON.parse(JSON.stringify(P.rec.pred)), 'Corners') };
+    const s1 = X.trackPick(hc, false, P.rec, X.cur.game, X.cur.liveBox), s2 = X.trackPick(hc, false, r2, X.cur.game, X.cur.liveBox);
+    out.duel = [s1 && s1.p, s2 && s2.p];
+    // the card window by side (socCardSideHtml)
+    const rc = JSON.parse(JSON.stringify(P.rec)); rc.pred.team_stats.push({ stat: 'Cards', team: 'FUL', value: 2.4 }, { stat: 'Cards', team: 'TOT', value: 1.6 });
+    X.cur.liveTeamBox = setBox(P.tb, { cor: 5, yellow: 1, red: 0 }, { cor: 2, yellow: 0, red: 0 });
+    const rc2 = JSON.parse(JSON.stringify(rc)); rc2.pred.team_stats.unshift({ stat: 'Cards in the first 10 minutes', team: 'FUL', value: 0.2 }, { stat: 'Cards in the first 10 minutes', team: 'TOT', value: 0.6 });
+    out.side = [strip(fn(X.socCardSideHtml)(rc, X.cur.game, 0.3) || ''), strip(fn(X.socCardSideHtml)(rc2, X.cur.game, 0.3) || '')];
+    // the combos' team numbers (sgpTeamVar's rest) and their note (sgpTsWhy)
+    const { FX, moment, build } = require('./_sgp_fx')(X, 60), m = moment(FX.soccer(), null), b = build(X, m);
+    const sv2 = { ...b.saved, at: b.saved.at + 9, pred: pre(JSON.parse(JSON.stringify(b.saved.pred)), 'Corners') };
+    const mean = v => (v ? v.v.reduce((a, x) => a + x, 0) / v.v.length : NaN);
+    out.sim = [mean(X.sgpVar(X.sgpSim(b.saved, b.out.prep), 'ts:a:cor')), mean(X.sgpVar(X.sgpSim(sv2, b.out.prep), 'ts:a:cor'))];
+    const card = { market: 'Total Corners', pick: 'Over 8.5', team: 'game', counts: 'corners', projection: 9.8 };
+    out.why = fn(X.sgpTsWhy)(card, sv2.pred, X.namesOf(m.rec), 'soccer');
+    // fitTeamPicks' own pick: a window's or a conceded pick keeps its own number
+    const pr = JSON.parse(JSON.stringify(m.pred)); pr.team_picks.push({ market: 'Corners 0-10 min', pick: 'Over 1.5', team: 'game', counts: 'corners', projection: 1.4, confidence: 60 }, { market: 'FUL Corners Conceded', pick: 'Over 3.5', team: 'FUL', counts: 'corners', projection: 4.0, confidence: 60 });
+    X.fitTeamPicks(pr, X.namesOf(m.rec), 'soccer');
+    out.fit = pr.team_picks.filter(t => /0-10|Conceded/.test(t.market)).map(t => t.projection);
+    return out;
+  });
+  check('10g: trackPick0\'s corner duel ("Corner Handicap" · TOT −1.5) prices each side\'s rest from its whole-game row — the same with "1st Half Corners" listed first (64b5125: the half\'s)',
+    !r.err && Number.isFinite(r.duel[0]) && r.duel[0] === r.duel[1], r.err || r.duel);
+  check('10h: the card window by side (socCardSideHtml) splits by each side\'s whole-game cards — the same with "Cards in the first 10 minutes" listed first',
+    !r.err && /a card for FUL \d+%/.test(r.side[0]) && r.side[0] === r.side[1], r.err || r.side);
+  check('10i: the combos\' team numbers (sgpTeamVar) draw FUL\'s corners from its whole-game row (mean ≈ 5.1) with "1st Half Corners" listed first — and the guard\'s note (sgpTsWhy) finds no disagreement with a 9.8 card',
+    !r.err && Math.abs(r.sim[0] - r.sim[1]) < 1e-9 && Math.abs(r.sim[0] - 5.1) < 0.2 && r.why === '', r.err || [r.sim, r.why]);
+  check('10j: fitTeamPicks leaves a window\'s ("Corners 0-10 min" Over 1.5) and a conceded pick ("FUL Corners Conceded" Over 3.5) on their own numbers (1.4, 4.0) — 64b5125 fitted them to 9.8 and FUL\'s 5.1',
+    !r.err && JSON.stringify(r.fit) === '[1.4,4]', r.err || r.fit);
 }
 done();

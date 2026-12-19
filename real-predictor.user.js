@@ -19227,8 +19227,27 @@ Answer with the JSON object described by the response format.`;
    * no number ("Penalty Minutes", "First Downs"). */
   const TS_REST = /rest[\s-]+of|remaining|from[\s-]+now/i;
   const TS_NOT = /\b\d+\s*(?:min(?:ute)?s?\b|mins?\.|['’])|\bmin(?:ute)?s?\.?\s*\d|\b(?:first|last|opening|final|next)\s+\d+\b|\b(?:after|before|until|by)\s+(?:the\s+)?\d+|\b\d+\s*[-–]\s*\d+\b|conced|\bagainst\b|\ballowed\b|\bbooking\s+points?\b|handicap|spread|margin|\bmost\b|\brace\b/i;
+  /* 1.70.3 (C) second review — a name that states the game's own length is the whole game's: Real's soccer wording "Total Corners (90
+   * mins)" read as a window of minutes (TS_NOT's "N min"), so the tile passed over the newest reading's card ("on track for 12.3 · the
+   * Pre-game reading had 9.8" beside the card's 13.8) and fitTeamPicks / genLines passed over the rows. The sport's own full length only —
+   * AFTER_WHOLE's "90 mins" / "60 min", in each sport's minutes (REG_PERIODS × PERIOD_MIN: soccer 90, the NHL and football 60, the NBA 48,
+   * the WNBA and college basketball 40) and forms: "N min(s) / minute(s)", "N'", "0-N", "(N min + stoppage)"; baseball's "(9 innings)",
+   * college baseball's "(7 innings)" too — is taken out before the rules below, never after a word that makes it a stretch ("first", "last",
+   * "next", "after", "before", "until", "by", "through"…). "Corners 0-10 min", "Hits 1st 5 Innings", "First 5 Innings Hits", "Shots 1st
+   * Period" stay as they were. */
+  const TS_INN = { mlb: [9], ncaabb: [9, 7] };
+  const TS_LEN_NOT = /\b(?:first|1st|last|final|opening|next|after|before|until|by|past|beyond|through|thru)\s+(?:the\s+)?$/i;
+  const tsLenMemo = new Map();
+  const tsLenRe = sport => {
+    if (tsLenMemo.has(sport)) return tsLenMemo.get(sport);
+    const inn = TS_INN[sport], m = (REG_PERIODS[sport] || 0) * (PERIOD_MIN[sport] || 0), U = `(?:min(?:ute)?s?\\b\\.?|['’])`;
+    const re = inn ? new RegExp(`\\(?\\b(?:${inn.join('|')})\\s+innings?\\b\\)?`, 'gi')
+      : m > 0 ? new RegExp(`\\b0\\s*[-–]\\s*${m}(?!\\d)(?:\\s*${U})?|\\b${m}\\s*${U}(?:\\s*\\+\\s*(?:stoppage|added|injury|extra)(?:\\s+time)?\\b)?`, 'gi') : null;
+    tsLenMemo.set(sport, re); return re;
+  };
+  const tsLenOff = (s, sport) => { const re = tsLenRe(sport); return re ? s.replace(re, (m0, off) => (TS_LEN_NOT.test(s.slice(0, off)) ? m0 : ' ')) : s; };
   const tsWhole = (stat, sport) => {
-    const s = String(stat ?? '').toLowerCase();
+    const s = tsLenOff(String(stat ?? '').toLowerCase(), sport);
     if (!s.trim() || TS_REST.test(s) || TS_NOT.test(s)) return false;
     let w; try { w = gameWindow(s, sport, {}, 1); } catch { w = false; }
     return w === null;
@@ -19249,7 +19268,7 @@ Answer with the JSON object described by the response format.`;
       const both = `${t.market || ''} ${t.pick || ''}`.toLowerCase();
       if (/attempt|tried|%|percent|\bpct\b|handicap|spread|margin|most\b|race\b|points?\b/.test(both)) continue; // (a handicap's or a race's projection isn't a count; booking points aren't cards)
       if (!/\bover\b|\bunder\b|^\s*[ou]\s?\d|(?:^|\s)\d+\s*\+(?=\s|$)/i.test(String(t.pick || ''))) continue; // (an over / under, or a rung — a yes / no keeps its own words)
-      let w; try { w = gameWindow(both, sport, {}, 1); } catch { w = false; } if (w !== null) continue;
+      if (!tsWhole(both, sport)) continue; // (1.70.3 (C) second review: the pick itself the whole game's count — gameWindow's rule and tsWhole's: a window's ("Corners 0-10 min") or a conceded pick took the whole game's rows)
       const tm = teamOf(t, names), side = tm !== undefined ? tm : sideIn(String(t.market || ''), names) || null;
       const v = side ? of(alts, side) : (() => { const a = of(alts, 'a'), h = of(alts, 'h'); return a != null && h != null ? a + h : null; })();
       if (v == null || !(v > 0)) continue;
@@ -22856,7 +22875,7 @@ Answer with the JSON object described by the response format.`;
         if ((vA == null || vH == null) && (game.kickoff || game.fracKnown === 1)) { vA = 0; vH = 0; }
         if (vA == null || vH == null) return null;
         const x = hcm ? +hcm[1] : 0, typ = dAlts.map(q => TEAM_TYPICAL[sport]?.[q.join('+')]).find(q => q != null), e0 = 1 - f0;
-        const rowPj = sd => { for (const r of rec?.pred?.team_stats || []) { if (sideIn(String(r?.team || ''), names) !== sd || teamStatAlts(String(r?.stat || '')) !== dAlts) continue; const v = +r.value; if (Number.isFinite(v)) return v; } return NaN; };
+        const rowPj = sd => { for (const r of rec?.pred?.team_stats || []) { if (sideIn(String(r?.team || ''), names) !== sd || teamStatAlts(String(r?.stat || '')) !== dAlts || !tsWhole(r?.stat, sport)) continue; const v = +r.value; if (Number.isFinite(v)) return v; } return NaN; }; // (1.70.3 (C) second review: the whole match's row — never a part's, a window's or what a side conceded listed first: tsWhole)
         const restOf = sd => teamRest({ pj: rowPj(sd), a0: null, v: sd === 'a' ? vA : vH, typ, team: sd, win: null, wNow: fNow, wAt: f0, k, e, e0, sport, game, row: true });
         const rA = settled ? 0 : restOf('a'), rH = settled ? 0 : restOf('h');
         if (rA == null || rH == null) return null;
@@ -29610,7 +29629,7 @@ Answer with the JSON object described by the response format.`;
     try {
       const nm = namesOf(r); if (!nm || !g || !(lam > 0) || !Array.isArray(r?.pred?.team_stats)) return '';
       const alts = teamStatAlts('cards'); if (!alts) return '';
-      const val = s => { const x = r.pred.team_stats.find(q => q && Number.isFinite(+q.value) && q.value !== '' && q.value != null && teamStatAlts(String(q.stat || '').toLowerCase()) === alts && sideIn(String(q.team || ''), nm) === s); return x ? +x.value : null; };
+      const val = s => { const x = r.pred.team_stats.find(q => q && Number.isFinite(+q.value) && q.value !== '' && q.value != null && teamStatAlts(String(q.stat || '').toLowerCase()) === alts && sideIn(String(q.team || ''), nm) === s && tsWhole(q.stat, 'soccer')); return x ? +x.value : null; }; // (1.70.3 (C) second review: each side's whole-game cards, less its box — tsWhole)
       const vA = val('a'), vH = val('h'); if (vA == null || vH == null || !(vA + vH > 0)) return socRefHtml(r);
       const tb = cur.liveTeamBox, have = id => (Array.isArray(tb) && id != null ? teamStatValue(tb, id, alts) : null) || 0;
       const rA = Math.max(0.15 * vA, vA - have(g.awayTeamId)), rH = Math.max(0.15 * vH, vH - have(g.homeTeamId)), sA = rA + rH > 0 ? rA / (rA + rH) : 0.5;
@@ -35207,7 +35226,7 @@ Answer with the JSON object described by the response format.`;
     const sport = sim.sport, L = sim.L, B = sim.prep.base, rec = sim.rec, names = sim.names;
     if (alts === TD_ALTS && L.td) { const v = new Float32Array(N), tb = new Float32Array(N); for (let i = 0; i < N; i++) { v[i] = at0 + L.td[si][i]; tb[i] = L.near[si][i]; } return { v, tb, int: true, kd: false, at0 }; }
     let mu = null;
-    for (const row of rec.pred?.team_stats || []) { if (teamStatAlts(String(row?.stat || '').toLowerCase()) !== alts || sideIn(String(row?.team || ''), names) !== s) continue; const v = sgpNum(row.value); if (v == null) continue; mu = v > at0 ? v - at0 : sgpTeamPast(alts, sport, at0, +B.fNow || 0); break; } // (1.63.4: a whole-game number at or under the count so far is no rest-of-game number — "Total Rebounds Under 93.5 simulated 0.0%, the tracker 91.4%")
+    for (const row of rec.pred?.team_stats || []) { if (teamStatAlts(String(row?.stat || '').toLowerCase()) !== alts || sideIn(String(row?.team || ''), names) !== s || !tsWhole(row?.stat, sport)) continue; /* (1.70.3 (C) second review: the whole game's row — tsWhole) */ const v = sgpNum(row.value); if (v == null) continue; mu = v > at0 ? v - at0 : sgpTeamPast(alts, sport, at0, +B.fNow || 0); break; } // (1.63.4: a whole-game number at or under the count so far is no rest-of-game number — "Total Rebounds Under 93.5 simulated 0.0%, the tracker 91.4%")
     const sideOf = t => { const tm = teamOf(t, names); return tm !== undefined ? tm : sideIn(String(t.market || ''), names) || null; };
     const picks = [...(rec.pred?.team_picks || []), ...(rec.gen?.team || [])].filter(t => countsOf(t) === alts && sgpNum(t.projection) > 0);
     if (mu == null) for (const t of picks) if (sideOf(t) === s) { const pj = +t.projection, a0 = sgpNum(t.at0) ?? at0; mu = pj > a0 ? pj - a0 : pj; break; }
@@ -35589,12 +35608,12 @@ Answer with the JSON object described by the response format.`;
   /** (1.39, from the report after 1.38 — "Total Hits (own line): Over 33.5 — simulated 88.1%, the tracker 71.1%": the tracker prices a team
    *  pick from its own projection, the simulation from the reading's team numbers, and the two weren't the same number.) Says so in the
    *  guard's note when they differ by a whole count: " — the pick projects 36, the reading's team numbers 42.5"; '' otherwise. */
-  function sgpTsWhy(t, pred, names) {
+  function sgpTsWhy(t, pred, names, sport) {
     try {
       const alts = countsOf(t); if (!alts) return '';
       const tf = teamOf(t, names), side = tf === null ? null : tf || sideIn(String(t.pick || ''), names) || sideIn(String(t.market || ''), names); // (review: its side as the tracker reads it — a team field it can't place reads the words)
       if (tf === undefined && !side) return '';
-      const rows = (pred?.team_stats || []).filter(r => teamStatAlts(String(r?.stat || '')) === alts && Number.isFinite(+r?.value));
+      const rows = (pred?.team_stats || []).filter(r => teamStatAlts(String(r?.stat || '')) === alts && Number.isFinite(+r?.value) && tsWhole(r?.stat, sport)); // (1.70.3 (C) second review: the reading's whole-game team numbers — tsWhole)
       const of = s0 => rows.find(r => sideIn(String(r?.team || ''), names) === s0);
       const v = side ? of(side)?.value : of('a') && of('h') ? +of('a').value + +of('h').value : null, pj = +t.projection;
       if (v == null || !Number.isFinite(+v)) return t.projection == null || t.projection === '' ? ' — the pick has no projection of its own' : '';
@@ -35651,7 +35670,7 @@ Answer with the JSON object described by the response format.`;
       let stp = st && !st.done && Number.isFinite(+st.p) ? +st.p * 100 : null;
       if (stp != null && st.capped) { const u = unCap(); if (u != null && u > stp) stp = u; }
       if (Math.abs(price - +sup) > tolA && !(stp != null && Math.abs(price - stp) <= tolA)) {
-        note('A combo leg\'s numbers disagreed with the tracker', `${sport} ${label}: ${shownText(row, isProp, names)} — simulated ${price.toFixed(1)}%, the tracker ${(+sup).toFixed(1)}%${stp != null && Math.abs(stp - +sup) >= 0.5 ? ` (${stp.toFixed(1)}% at the reading's moment)` : ''}${isProp ? '' : sgpTsWhy(t, pred, names)}`);
+        note('A combo leg\'s numbers disagreed with the tracker', `${sport} ${label}: ${shownText(row, isProp, names)} — simulated ${price.toFixed(1)}%, the tracker ${(+sup).toFixed(1)}%${stp != null && Math.abs(stp - +sup) >= 0.5 ? ` (${stp.toFixed(1)}% at the reading's moment)` : ''}${isProp ? '' : sgpTsWhy(t, pred, names, sport)}`);
         out.drop.guard++; continue;
       }
       const c = Math.round(alt ? +t.alt_confidence : +t.confidence);
@@ -39261,9 +39280,16 @@ Answer with the JSON object described by the response format.`;
             return o && o.t ? { projection: o.t.projection, range_low: o.t.range_low, range_high: o.t.range_high } : { projection: null };
           }
           const al = countsOf(row); if (!al) return null; // (the score: priced from this reading's projected_points)
-          const sd = teamOf(row, names), c = (P1.team_picks || []).find(x => x && x.own !== 'carry' && x.own !== 'carry-next' && same(countsOf(x), al) && teamOf(x, names) === sd && Number.isFinite(+x.projection) && x.projection !== null && x.projection !== '' && !PART_MARKET.test(String(x.market || '').toLowerCase()));
+          // (1.70.3 (C) second review: the whole game's number only — this reading's own pick of the whole game's count, else its whole-game
+          //  team_stats rows (tsWhole: a "1st Half Corners" row listed before "Corners" gave a carried "Total Corners" card the half's number,
+          //  and the Total tile now names that card); a carried row that is itself a part, a window or what a side conceded takes only this
+          //  reading's own pick of that same market — none: no projection, priced by the tracker now, as a part prop above)
+          const ownT = x => x && x.own !== 'carry' && x.own !== 'carry-next' && same(countsOf(x), al) && teamOf(x, names) === sd && Number.isFinite(+x.projection) && x.projection !== null && x.projection !== '';
+          const sd = teamOf(row, names), bareT = mk => String(mk || '').toLowerCase().replace(/\((?:own line|live|alt|safer)[^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+          if (!tsWhole(`${row.market || ''} ${(row.promoted ? row.alt_pick : row.pick) || ''}`, sport)) { const c = (P1.team_picks || []).find(x => ownT(x) && bareT(x.market) === bareT(row.market)); return c ? { projection: +c.projection } : { projection: null }; }
+          const c = (P1.team_picks || []).find(x => ownT(x) && !PART_MARKET.test(String(x.market || '').toLowerCase()) && tsWhole(`${x.market || ''} ${x.pick || ''}`, sport));
           if (c) return { projection: +c.projection };
-          const rows = (P1.team_stats || []).filter(x => x && same(teamStatAlts(String(x.stat || '')), al) && Number.isFinite(+x.value)), of = s2 => rows.find(x => sideIn(String(x.team || ''), names) === s2);
+          const rows = (P1.team_stats || []).filter(x => x && same(teamStatAlts(String(x.stat || '')), al) && Number.isFinite(+x.value) && tsWhole(x.stat, sport)), of = s2 => rows.find(x => sideIn(String(x.team || ''), names) === s2);
           const v = sd ? of(sd)?.value : sd === null && of('a') && of('h') ? +of('a').value + +of('h').value : null;
           return { projection: v != null && Number.isFinite(+v) ? +v : null };
         };
