@@ -13,10 +13,18 @@
 // on (4); the league's measure had been fitted to the double count and is begun afresh under 'socadd2' (5); the board reached a reading's
 // own moment and what Claude is told (nhlQuiet, noNote, the briefing — 6) and made-up games (the stop point, the path chart — 7); "-0.0"
 // in learnBlock and recordHtml (8); a change with no minute claimed its player, and a player of no known side was counted under both (9).
+// Its re-review (10–15): a reading made while the board was up kept its moment on the estimate's ruler while its card counted the board's,
+// so k and soccerRest's share sat at 1 and its lines froze through added time (a reading at 90'+1 with "+6" held its Over at 14.5% to
+// 90'+6 — 10); what Claude is told is Real's own status words ("+3" on the # GAME line, as before) but none of the board's arithmetic (11);
+// a moment rebuilt from the game on screen at another half (scalpPlan's planned minute, boxThen's box) took today's board (12); the half's
+// watch opened at the board's first sighting, freezing what was said before 90:00 (13); a board Real dropped from `context` mid added time
+// was forgotten, and a 1st half's "+N" left standing into the 2nd half was taken for its board (14); askClaude's blend and brief() run
+// whole read the board (15).
 // Made-up boxes and games in Real's shapes (LAZ @ FRO's changes: 48', 65', 76' for one side, 56', 67', 76' for the other). Display and the
 // clock only: no request, no Claude call, nothing new to Claude but the sign of a zero.
 //   node tests/v1701w2_unit.js   (RP_FILE=<another copy of the script> runs it on that copy: on 0105315 every check but the "(guard)"
-//   ones fails, on c3edc43 every check of 4–9 and the board checks of 2 that its review changed; a name the copy lacks makes its checks
+//   ones fails, on c3edc43 every check of 4–9 and the board checks of 2 that its review changed, on c9bda64 every check of 10–15 but three
+//   "(guard)" ones (the last guard of 14, the half's memory, is new and fails there); a name the copy lacks makes its checks
 //   fail, never the file stop)
 'use strict';
 process.env.TZ = 'UTC';
@@ -45,7 +53,7 @@ const side = (tid, base) => {
 };
 const TB = () => [side(A, 100), side(H, 200)];
 const pb = (tid, yel) => ({ playerId: tid * 10, teamId: tid, statValues: [{ label: 'yellow', value: String(yel) }, { label: 'red', value: '0' }] });
-const NAMES = ['cur', 'saCounts', 'socAddOf', 'socAddBase', 'socLeft', 'socAddTxt', 'saWhyTxt', 'saBoard', 'projLines', 'tableLines', 'fracLeft', 'nhlQuiet', 'liveBase', 'trackPick', 'spGameAt', 'saObs', 'saFactor', 'saRecHtml', 'planLine'];
+const NAMES = ['cur', 'saCounts', 'socAddOf', 'socAddBase', 'socLeft', 'socAddTxt', 'saWhyTxt', 'saBoard', 'projLines', 'tableLines', 'fracLeft', 'nhlQuiet', 'liveBase', 'trackPick', 'spGameAt', 'saObs', 'saFactor', 'saRecHtml', 'planLine', 'saQuiet', 'fracLeftRaw'];
 const S = load(NAMES);
 const onScreen = (g, tb, box = [pb(A, 1), pb(H, 1)]) => Object.assign(S.cur, { sport: 'soccer', game: g, key: `soccer:${g.id}`, gameId: g.id, watch: { sport: 'soccer', id: g.id }, liveTeamBox: tb, liveBox: box,
   livePeriods: [{ label: '1st', sequence: 1, awayTeamScore: 2, homeTeamScore: 0 }], liveInjuries: [], boxAt: Date.now() });
@@ -80,7 +88,7 @@ T('2e. a board seen in the 88th minute already counts (Real can post it before 9
   T('(guard) "Agg 2-1" is no board: the estimate, as with no context', () => { const a = est({ context: 'Agg 2-1' }), b = est({ context: '' }); return [Math.abs(a - b) < 1e-9, { a, b }]; });
   T('(guard) a "+3" left on the 2nd half at 48\' is no board: the estimate', () => { const a = est({ context: '+3' }, 2, 48, 0), b = est({ context: '' }, 2, 48, 0); return [Math.abs(a - b) < 1e-9, { a, b }]; });
   T('(guard) a "+3" at 80\' is no board: the estimate', () => { const a = est({ context: '+3' }, 2, 80, 0), b = est({ context: '' }, 2, 80, 0); return [Math.abs(a - b) < 1e-9, { a, b }]; });
-  T('(guard) the 1st half\'s board never sets the 2nd half\'s added time', () => { const a = est({ context: '+3' }, 1, 45, 1, 1), b = est({ context: '' }, 1, 45, 1, 1); return [Math.abs(a - b) < 1e-9, { a, b }]; });
+  T('(guard) a half\'s board is that half\'s only: a "+3" read for the other half than the game\'s gives the estimate (a "+3" left standing into the next half: 14b)', () => { const a = est({ context: '+3' }, 1, 45, 1, 1), b = est({ context: '' }, 1, 45, 1, 1); return [Math.abs(a - b) < 1e-9, { a, b }]; });
   T('(guard) with no board the tiles still say the estimate ("about N\' added")', () => { const g = gm(61690, 2, 88, 0, 1, 1); onScreen(g, TB()); const t = S.socAddTxt(g); return [/^about \d+' added$/.test(t), t]; });
   T('(guard) the league\'s measure learns from the estimate, never from the board (socAddBase reads no context)', () => {
     const g = gm(61691, 2, 90, 0, 1, 1, { context: '+9' }); onScreen(g, TB()); const a = S.socAddBase(g, 1, 90); const g2 = { ...g, context: '' }; const b = S.socAddBase(g2, 1, 90); return [Math.abs(a - b) < 1e-9 && a !== 9, { a, b }]; });
@@ -179,4 +187,85 @@ T('4d. Wait for the drop\'s timeline keeps the same half minute past Real\'s boa
     const only76 = Object.fromEntries(Object.entries(SUBS).filter(([, x]) => (x.subOnMinute || x.subOffMinute) === "76'")); const tb = TB().map(t => ({ ...t, subMinutes: only76, bench: t.bench.map(b => { const x = { ...b }; delete x.subOnMinute; if (only76[b.id]) x.subOnMinute = only76[b.id].subOnMinute; return x; }) }));
     const s = sOf(gm(73003, 2, 88, 0, 1, 1), tb, 1); return [s === 2, s]; });
 }
+
+// ── 10. (re-review, finding 1) a reading made while the board is up: its moment on the board's ruler, so its lines decay through added time ──
+{
+  const q = fn => (S.saQuiet ? S.saQuiet(fn) : fn());
+  const recAt = (id, mm, ss, ctx, pp = 1.08) => { const g0 = gm(id, 2, mm, ss, 1, 1, { context: ctx }); onScreen(g0, [{ teamId: A, lineup: {}, bench: [], subMinutes: {} }, { teamId: H, lineup: {}, bench: [], subMinutes: {} }], []); const f0 = q(() => S.fracLeftRaw(g0, 'soccer'));
+    return { sport: 'soccer', at: 1, frac: f0, fracRaw: f0, pred: { projected_points: { away: pp, home: pp }, team_picks: [], player_props: [] }, names: { a: ['AAA'], h: ['HHH'] }, live: { away: 1, home: 1, period: 'H2', pnum: 2 } }; };
+  const OV = { market: 'Total Goals', pick: 'Over 2.5', confidence: 15, team: 'game', counts: 'score' };
+  const at = (rec, id, mm, ss, ctx, o) => { const g = gm(id, 2, mm, ss, 1, 1, { context: ctx }); onScreen(g, [{ teamId: A, lineup: {}, bench: [], subMinutes: {} }, { teamId: H, lineup: {}, bench: [], subMinutes: {} }], []); const st = S.trackPick(OV, false, rec, g, null, o); return { p: st && st.p, B: S.liveBase(rec, g, o || {}), g }; };
+  T('10a. the reviewer\'s case: a reading at 90\'+1, 1-1, "+6" up (projected 1.08-1.08): its Over 2.5 falls minute by minute to 90\'+6 — never held at the reading\'s 14.5% through added time', () => {
+    const rec = recAt(74001, 90, 1, '+6'), ps = [1, 2, 3, 4, 5, 6].map(ss => at(rec, 74001, 90, ss, '+6').p);
+    return [ps.every(Number.isFinite) && ps.every((p, k) => k === 0 || p < ps[k - 1] - 0.005) && ps[5] < ps[0] / 2, ps.map(p => p && +p.toFixed(4))]; });
+  T('10b. a reading at 85\' (before the board): from the board\'s first sighting at 88\' its Over falls — never sat at its share\'s cap of 1 until 90\'+3', () => {
+    const rec = recAt(74002, 85, 0, '', 1.4), ps = [[88, 0], [89, 0], [90, 1], [90, 3]].map(([mm, ss]) => at(rec, 74002, mm, ss, '+6').p);
+    return [ps.every(Number.isFinite) && ps.every((p, k) => k === 0 || p < ps[k - 1] - 0.003), ps.map(p => p && +p.toFixed(4))]; });
+  T('(guard) a reading at 80\': its moment is the same on either ruler (no added time counted at 80\'), so the board at 88\' moves its Over only by the time it adds now — up, never down — and from there it falls', () => {
+    const rec = recAt(74003, 80, 0, '', 1.4), a = at(rec, 74003, 88, 0, ''), b = at(rec, 74003, 88, 0, '+6'), c = at(rec, 74003, 89, 0, '+6');
+    return [a.B && b.B && Math.abs(a.B.f0 - b.B.f0) < 1e-12 && b.p > a.p && c.p < b.p, { f0: [a.B && a.B.f0, b.B && b.B.f0], p: [a.p, b.p, c.p] }]; });
+  T('(guard) noNote (what Claude is told) and noEn (the drift trigger\'s price) still price with no board at all — the reading\'s moment and the clock both the estimate\'s', () => {
+    const rec = recAt(74004, 90, 1, '+6'); const r = [];
+    for (const o of [{ noNote: true }, { noEn: true }]) { const x = at(rec, 74004, 90, 3, '+6', o), y = at(rec, 74004, 90, 3, '', o); r.push(x.B && y.B && Math.abs(x.B.f0 - y.B.f0) < 1e-12 && Math.abs(x.B.fNow - y.B.fNow) < 1e-12 && Math.abs(x.p - y.p) < 1e-12 && !x.B.sb); }
+    return [r.every(Boolean), r]; });
+  T('10c. Wait for the drop\'s moment of the game on screen at its clock now (made up, `sbr`) is priced as its card: the reading\'s moment on the board\'s ruler too', () => {
+    const rec = recAt(74005, 90, 1, '+6'), c = at(rec, 74005, 90, 3, '+6'), f = S.fracLeftRaw(c.g, 'soccer'), mk = { ...c.g, madeUp: true, sbr: 1, fracKnown: f }, B = S.liveBase(rec, mk);
+    return [c.B && B && c.B.k < 0.9 && Math.abs(B.k - c.B.k) < 1e-9, { card: c.B && c.B.k, made: B && B.k }]; });
+  T('10d. …and scalpPlan prices the game on screen\'s own moment so (its `br`), its planned minute made up (`gq`, no board of another moment)', () => {
+    const ok = /const s0 = row0 && stAt\(row0, f0, 0, 0, live && sp === 'soccer' && !!cur\.game\)/.test(SRC) && /gq = \{ \.\.\.g0, madeUp: true, /.test(SRC) && /const gAt = \(f, da, dh, br\) => \(\{ \.\.\.g0, madeUp: true, \.\.\.\(br \? \{ sbr: 1 \} : \{\}\)/.test(SRC); return [ok, ok]; });
+}
+
+// ── 11. (re-review, finding 2 — kept by the coordinator) Real's own status words reach Claude as before; the board's arithmetic never does ──
+{
+  let B = null; try { B = load(['brief', 'cur'], { settings: { minConf: 60 } }); } catch { B = null; }
+  const soc = ctx => { const { mkLive } = require('./_cc146'); const d = structuredClone(mkLive(2, 90, [1, 1], 0.9));
+    Object.assign(d.game, { sport: 'soccer', period: 2, periodName: '2nd Half', timeRemainingMinutes: 90, timeRemainingSeconds: 2, awayTeamScore: 1, homeTeamScore: 1, conference: 'Serie A', context: ctx });
+    for (const td of [d.teamData[1], d.teamData[4]]) for (const x of td.games) { x.sport = 'soccer'; x.homeTeamScore %= 4; x.awayTeamScore %= 3; }
+    for (const f of d.teamFeeds) for (const x of f.games) x.sport = 'soccer';
+    const it = k => ({ s: d.game.season, v: k % 2 ? 'vs' : '@', sc: ['2-1', '1-1', '0-2', '3-1', '1-0', '2-2', '0-1', '1-3'][k], o: ['W', 'T', 'L', 'W', 'W', 'T', 'L', 'L'][k] });
+    d.flow.sched = { 11: Array.from({ length: 8 }, (_, k) => it(k)), 22: Array.from({ length: 8 }, (_, k) => it(7 - k)) }; return d; };
+  const txt = d => { Object.assign(B.cur, { sport: 'soccer', game: d.game, key: 'soccer:1', gameId: 1 }); const b = B.brief(d); return String(typeof b === 'string' ? b : b?.text || ''); };
+  T('11a. brief() at 90\'+2 with "+3" against the same game with none: only Real\'s own words differ (the # GAME line\'s "— +3", COMPETITION\'s "· +3") — no SCORING MODEL figure, share or minute', () => {
+    if (!B) return [false, 'no brief'];
+    const a = txt(soc('+3')).split('\n'), b = txt(soc('')).split('\n'); if (a.length !== b.length) return [false, { a: a.length, b: b.length }];
+    const diff = a.map((l, k) => [l, b[k]]).filter(([x, y]) => x !== y), strip = l => l.replace(/ (?:—|·) \+3$/, '').replace(/ — [A-Z][a-z]{2}, \d+ [A-Z][a-z]{2} \d{4} [\d:]+ GMT/, '');
+    const only = diff.every(([x, y]) => strip(x) === strip(y)), model = a.some(l => /^# SCORING MODEL/.test(l));
+    return [model && diff.length === 2 && only && diff.some(([x]) => /status: inprogress — \+3$/.test(x)) && diff.some(([x]) => /^This match: Serie A · \+3$/.test(x)), diff.map(([x, y]) => [x.slice(0, 160), y.slice(0, 160)])]; });
+}
+
+// ── 12. (re-review, nit 3) a moment rebuilt from the game on screen at another period takes no board of it ──
+{
+  T('12a. on screen at 45\'+2 with the 1st half\'s "+3": the same game rebuilt at 89\' of the 2nd half (scalpPlan\'s planned minute, boxThen\'s box) has the 2nd half\'s estimate, not "+3"', () => {
+    const g = gm(75001, 1, 45, 2, 0, 1, { context: '+3' }); onScreen(g, TB()); const r = { ...g, period: 2, periodName: '2nd Half', timeRemainingMinutes: 89, timeRemainingSeconds: 0 };
+    const a = S.socAddOf(r, 1), e = S.socAddOf({ ...r, context: '' }, 1), on = S.socAddOf(g, 0); return [Math.abs(a - e) < 1e-9 && Math.abs(on - 4.25) < 1e-9, { a, e, on }]; });
+}
+
+// ── 13–14. (re-review, nits 4 and 5) the board kept beside the half's watch, remembered while the half lasts, and a stale "+N" set aside ──
+{
+  const SUB89 = { 106: { subOffMinute: "89'" }, 156: { subOnMinute: "89'" } };
+  const tb89 = () => TB().map(t => ({ ...t, subMinutes: { ...t.subMinutes, ...SUB89 }, bench: t.bench.map(b => (SUB89[b.id] ? { ...b, subOnMinute: "89'" } : b)) }));
+  const seat = (St, g, tb) => Object.assign(St.cur, { sport: 'soccer', game: g, key: `soccer:${g.id}`, gameId: g.id, watch: { sport: 'soccer', id: g.id }, liveTeamBox: tb, liveBox: [pb(A, 1), pb(H, 1)], livePeriods: [], liveInjuries: [], boxAt: Date.now() });
+  const sees = (St, id, list, T0 = 1.9e12) => { let t = T0; for (const [mm, ss, ctx, tb, more] of list) { const g = gm(id, 2, mm, ss, 1, 1, { context: ctx, ...(more || {}) }); seat(St, g, tb || TB()); St.saObs(g, (t += 30000)); } };
+  T('13a. a half with Real\'s board up from 88\': what was said is still the estimate at the end of regulation — a substitution at 89\' in it (the watch opens at 90:00, as before the board)', () => {
+    const store = {}, St = load(NAMES, store); const id = 76001;
+    sees(St, id, [[88, 0, '+4'], [89, 30, '+4', tb89()], [90, 0, '+4', tb89()], [90, 5, '+4', tb89()], [90, 5, '+4', tb89(), { status: 'closed', isClosed: true }]]);
+    const g = gm(id, 2, 90, 0, 1, 1); seat(St, g, tb89()); const e90 = St.socAddBase(g, 1, 90); const g88 = gm(id + 1, 2, 88, 0, 1, 1); seat(St, g88, TB()); const e88 = St.socAddBase(g88, 1, 90);
+    const v = store.socadd2; return [v && Math.abs(v.all[1] - e90) < 1e-9 && e90 > e88 && v.ob && JSON.stringify(v.ob.all) === '[1.5,1]', { est: v && v.all, e90, e88, ob: v && v.ob }]; });
+  T('14a. a board Real drops from `context` mid added time is remembered while the half lasts: "+5" seen at 90\'+1, none at 90\'+2 — still 6.25 added, and half a minute left at 90\'+7', () => {
+    const St = load(NAMES, {}); const id = 76002; sees(St, id, [[90, 0, '+5'], [90, 1, '+5'], [90, 2, '']]);
+    const g = gm(id, 2, 90, 2, 1, 1); seat(St, g, TB()); const a = St.socAddOf(g, 1); const g7 = gm(id, 2, 90, 7, 1, 1); seat(St, g7, TB()); const l = St.socLeft(g7); return [Math.abs(a - 6.25) < 1e-9 && Math.abs(l - 0.5) < 1e-9, { a, l }]; });
+  T('14b. a 1st half\'s "+3" left standing in `context` into the 2nd (seen at 60\' and 75\'): at 88\'30 it is no board — the estimate', () => {
+    const St = load(NAMES, {}); const id = 76003; sees(St, id, [[60, 0, '+3'], [75, 0, '+3'], [88, 30, '+3']]);
+    const g = gm(id, 2, 88, 30, 1, 1, { context: '+3' }); seat(St, g, TB()); const a = St.socAddOf(g, 1), e = St.socAddOf({ ...g, context: '' }, 1); return [Math.abs(a - e) < 1e-9, { a, e }]; });
+  T('(guard) …but once Real has cleared it (80\'), a "+3" posted at 89\' is the board', () => {
+    const St = load(NAMES, {}); const id = 76004; sees(St, id, [[60, 0, '+3'], [80, 0, ''], [89, 0, '+3']]);
+    const g = gm(id, 2, 89, 0, 1, 1, { context: '+3' }); seat(St, g, TB()); const a = St.socAddOf(g, 1); return [Math.abs(a - 4.25) < 1e-9, a]; });
+  T('(guard) the 1st half\'s board remembered is the 1st half\'s only: none in the 2nd half\'s added time with no board of its own', () => {
+    const run = c1 => { const St = load(NAMES, {}); const id = 76005; let h1 = null; for (const [per, mm, ss, ctx] of [[1, 45, 1, c1], [1, 45, 2, c1], [1, 45, 3, ''], [2, 46, 0, ''], [2, 90, 1, '']]) { const g = gm(id, per, mm, ss, 1, 1, { context: ctx }); seat(St, g, TB()); St.saObs(g, 1.9e12 + mm * 60000 + ss * 1000); if (per === 1 && ss === 3) h1 = St.socAddOf(g, 0); }
+      const g = gm(id, 2, 90, 1, 1, 1); seat(St, g, TB()); return [St.socAddOf(g, 1), h1]; };
+    const [a, h1] = run('+3'), [e] = run(''); return [Math.abs(a - e) < 1e-9 && Math.abs(h1 - 4.25) < 1e-9, { a, e, h1 }]; });
+}
+
+// ── 15. (re-review, nit 6) askClaude quiet throughout: the blend carried into the reading's tables at the moment Claude was told ──
+T('15a. askClaude\'s blendCarry (its playedAt) runs inside saQuiet', () => { const ok = /saQuiet\(\(\) => blendCarry\(reading, cctx\)\)/.test(SRC) && /function brief\(d\) \{ const it = briefGen\(d\); for \(;;\) \{ const r = saQuiet\(\(\) => it\.next\(\)\);/.test(SRC); return [ok, ok]; });
 done();
