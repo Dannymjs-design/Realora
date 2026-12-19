@@ -12495,7 +12495,11 @@ Answer with the JSON object described by the response format.`;
       const p0 = +rec.live.pnum || (/2/.test(String(rec.live.period || '')) ? 2 : 1); if (p0 !== per || socBoardOf(g, i) == null) return null;
       const endM = i ? 90 : 45, mm = +g.timeRemainingMinutes || 0, ss = +g.timeRemainingSeconds || 0; let m = mm + ss / 60; if (i === 1 && m < 45) m += 45;
       const tNow = mm >= endM ? endM + Math.min(30, ss) : m, A = socAddOf(g, i), Aq = saQuiet(() => socAddOf(g, i));
-      const t0 = Math.min(tNow, saLeftWhen(i, f0 * 90, Aq, SOC_LAST));
+      let t0 = Math.min(tNow, saLeftWhen(i, f0 * 90, Aq, SOC_LAST));
+      // (1.70.2, its last check: a reading made past the estimate's end sits at its floor — saLeftWhen gives the earliest such moment, and a
+      //  reading at 90'+4 with "+2" up was put at 90'+1.5, its card 19.3% where the reading said 51.8%. Then the reading's moment is the clock
+      //  now less the minutes since it was saved — added time runs on — no earlier than that, never later than now)
+      if (f0 * 90 - (i ? 0 : 45) <= SOC_LAST + 1e-9 && +rec.at > 0) { const nowT = cur.game && String(cur.game.id) === String(g.id) && +cur.gameAt > 0 ? +cur.gameAt : Date.now(); t0 = Math.min(tNow, Math.max(t0, tNow - Math.max(0, nowT - +rec.at) / 60000)); }
       const v = saLeftAt(i, t0, A, SA_PAST) / 90; return Number.isFinite(v) && v > 0 ? v : null;
     } catch { return null; }
   }
@@ -12552,10 +12556,10 @@ Answer with the JSON object described by the response format.`;
       if (per > 2 || (per === 1 && socBreak(g)) || ended2) return;
       const i = per >= 2 ? 1 : 0, endM = i ? 90 : 45;
       { // (re-review, nit 5) the half's board remembered, and a "+N" standing before the half's board window set aside while it stands
-        let e = saBd.get(gid); if (!e || e.i !== i || e.p !== per) { e = { i, p: per, n: null, st: null }; saBd.set(gid, e); while (saBd.size > SA_GAMES) saBd.delete(saBd.keys().next().value); }
+        let e = saBd.get(gid), fresh = false; if (!e || e.i !== i || e.p !== per) { fresh = true; e = { i, p: per, n: null, st: null }; saBd.set(gid, e); while (saBd.size > SA_GAMES) saBd.delete(saBd.keys().next().value); }
         let m = mm + ss / 60; if (i === 1 && m < 45) m += 45;
         const mt = SA_BOARD.exec(String(g.context ?? '')), inWin = mm >= endM || m >= endM - 2;
-        if (!inWin) e.st = mt ? +mt[1] : null; else if (!mt || +mt[1] !== +e.st) e.st = null; // (in the window: once it changes — cleared, or another number — what comes is the board)
+        if (!inWin) e.st = mt && (fresh || +mt[1] === +e.st) ? +mt[1] : null; else if (!mt || +mt[1] !== +e.st) e.st = null; // (in the window: once it changes — cleared, or another number — what comes is the board) (1.70.2, its last check: a stale "+N" only one standing at the half's first sighting — a "+4" Real posts at 87' is the board from 88')
         const bd = saBoardRaw(g, i); if (bd != null) e.n = Math.max(+e.n || 0, bd); // (the board raised, never lowered, while the half lasts)
       }
       if (mm >= endM) { // (added time: Real's 'seconds' is the added minute) (re-review, nit 4: the watch opens here, as before the board — what was said is the estimate at the end of regulation, every stop to 90:00 in it)
@@ -19795,7 +19799,7 @@ Answer with the JSON object described by the response format.`;
     const sb = !!gB && socBoardOf(gB, (+gB.period || 1) >= 2 ? 1 : 0) != null;
     const f0L = sb ? saMoment(rec, gB, f0) : null, f0K = f0L ?? f0; // (f0K: the reading's moment on the ruler fNow is on — never saved)
     const fS = rec.live ? f0K : Math.min(f0, startFrac(sport));
-    if (!settled && (!(fNow > 0) || ((sb && f0L == null ? saQuiet(() => fracLeftRaw(game, sport)) : fNow) > f0K + 0.02 && !otNow && !otNext))) return null; // (an overtime is more time than a late reading planned for) (w2 review: the reading's moment against the clock on its own ruler)
+    if (!settled && (!(fNow > 0) || ((sb ? (game.madeUp ? false : saQuiet(() => fracLeftRaw(game, sport)) > f0 + 0.02) : fNow > f0K + 0.02) && !otNow && !otNext))) return null; // (an overtime is more time than a late reading planned for) (w2 review: the reading's moment against the clock on its own ruler) (1.70.2, its last check: with the board up, earlier than the reading on the estimate's ruler, where both were measured — the fade's ruler isn't one-way for a board past SOC_FADE, and a "+12" blanked a card from 88' to 90'+1)
     const k = Math.min(1, fNow / f0K), a = reg90 ? +reg90[0] : +game.awayTeamScore || 0, h = reg90 ? +reg90[1] : +game.homeTeamScore || 0, a0 = +rec.live?.away || 0, h0 = +rec.live?.home || 0;
     const late = f0 < 0.1, moved = a !== a0 || h !== h0;
     // (1.70.0 (a), B: basketball's rest spread over the clock by the late game's measured scoring shape — hoopsG —, in the foul game's own

@@ -19,13 +19,15 @@
 // a moment rebuilt from the game on screen at another half (scalpPlan's planned minute, boxThen's box) took today's board (12); the half's
 // watch opened at the board's first sighting, freezing what was said before 90:00 (13); a board Real dropped from `context` mid added time
 // was forgotten, and a 1st half's "+N" left standing into the 2nd half was taken for its board (14); askClaude's blend and brief() run
-// whole read the board (15).
+// whole read the board (15). Its last check (16, in 1.70.2): a board past the fade's minutes ("+12" in the 2nd half, "+6" in the 1st) blanked
+// a card as "earlier than the reading" (A); a "+4" Real posted at 87' was set aside as a stale one for the whole half (B); a reading made
+// past the estimate's end was put at the earliest moment of its floor — at 90'+3 with "+6", 1.5 minutes early, its card 0.73 of itself (C).
 // Made-up boxes and games in Real's shapes (LAZ @ FRO's changes: 48', 65', 76' for one side, 56', 67', 76' for the other). Display and the
 // clock only: no request, no Claude call, nothing new to Claude but the sign of a zero.
 //   node tests/v1701w2_unit.js   (RP_FILE=<another copy of the script> runs it on that copy: on 0105315 every check but the "(guard)"
 //   ones fails, on c3edc43 every check of 4–9 and the board checks of 2 that its review changed, on c9bda64 every check of 10–15 but three
-//   "(guard)" ones (the last guard of 14, the half's memory, is new and fails there); a name the copy lacks makes its checks
-//   fail, never the file stop)
+//   "(guard)" ones (the last guard of 14, the half's memory, is new and fails there), on b03d06c every check of 16 but its one "(guard)";
+//   a name the copy lacks makes its checks fail, never the file stop)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -268,4 +270,29 @@ T('4d. Wait for the drop\'s timeline keeps the same half minute past Real\'s boa
 
 // ── 15. (re-review, nit 6) askClaude quiet throughout: the blend carried into the reading's tables at the moment Claude was told ──
 T('15a. askClaude\'s blendCarry (its playedAt) runs inside saQuiet', () => { const ok = /saQuiet\(\(\) => blendCarry\(reading, cctx\)\)/.test(SRC) && /function brief\(d\) \{ const it = briefGen\(d\); for \(;;\) \{ const r = saQuiet\(\(\) => it\.next\(\)\);/.test(SRC); return [ok, ok]; });
+// ── 16. (1.70.2, the re-review's last check — nits A–C) a big board never blanks a card, a board Real posts before the window is the board, and
+//        a reading made past the estimate's end is priced at its own moment ──
+{
+  const q = fn => (S.saQuiet ? S.saQuiet(fn) : fn()), TBE = () => [{ teamId: A, lineup: {}, bench: [], subMinutes: {} }, { teamId: H, lineup: {}, bench: [], subMinutes: {} }];
+  const recAt = (id, per, mm, ss, ctx, at, pp = 1.4) => { const g0 = gm(id, per, mm, ss, 1, 1, { context: ctx }); onScreen(g0, TBE(), []); const f0 = q(() => S.fracLeftRaw(g0, 'soccer'));
+    return { sport: 'soccer', at, frac: f0, fracRaw: f0, pred: { projected_points: { away: pp, home: pp }, team_picks: [], player_props: [] }, names: { a: ['AAA'], h: ['HHH'] }, live: { away: 1, home: 1, period: per === 2 ? 'H2' : 'H1', pnum: per } }; };
+  const OV = { market: 'Total Goals', pick: 'Over 2.5', confidence: 15, team: 'game', counts: 'score' };
+  const px = (rec, id, per, mm, ss, ctx) => { const g = gm(id, per, mm, ss, 1, 1, { context: ctx }); onScreen(g, TBE(), []); const st = S.trackPick(OV, false, rec, g, null), B = S.liveBase(rec, g); return { p: st && st.p, k: B && B.k }; };
+  T('16a. (A) a reading at 81\', "+12" up from 88\' (more added time than the fade\'s 10 minutes): its card priced at every minute to 90\'+1 — never blank', () => {
+    const rec = recAt(77001, 2, 81, 0, '', 1), ps = [[88, 0], [89, 0], [90, 0], [90, 1], [90, 3]].map(([mm, ss]) => px(rec, 77001, 2, mm, ss, '+12').p);
+    return [ps.every(Number.isFinite), ps.map(p => p && +p.toFixed(4))]; });
+  T('…and a 1st-half reading at 41\', "+6" up from 43\': priced at 45:00 and 45\'+2', () => {
+    const rec = recAt(77002, 1, 41, 0, '', 1), ps = [[43, 0], [44, 0], [45, 0], [45, 2]].map(([mm, ss]) => px(rec, 77002, 1, mm, ss, '+6').p);
+    return [ps.every(Number.isFinite), ps.map(p => p && +p.toFixed(4))]; });
+  T('(guard) a game before the reading on the estimate\'s ruler is still no price: a reading at 85\', the clock read back at 83\' with "+6" in `context`', () => {
+    const rec = recAt(77003, 2, 85, 0, '', 1), x = px(rec, 77003, 2, 83, 0, '+6'); return [x.p == null, x]; });
+  T('16b. (B) `context` empty at 86\', Real posts "+4" at 87\' and keeps it: from 88\' it is the board (4 and what play runs past it, 5.25) — never set aside as a stale one', () => {
+    const St = load(NAMES, {}), id = 77004; let t = 1.9e12; const seat = g => Object.assign(St.cur, { sport: 'soccer', game: g, key: `soccer:${g.id}`, gameId: g.id, watch: { sport: 'soccer', id: g.id }, liveTeamBox: TB(), liveBox: [pb(A, 1), pb(H, 1)], livePeriods: [], liveInjuries: [], boxAt: Date.now() });
+    for (const [mm, ctx] of [[60, ''], [86, ''], [87, '+4'], [88, '+4']]) { const g = gm(id, 2, mm, 0, 1, 1, { context: ctx }); seat(g); St.saObs(g, (t += 30000)); }
+    const g = gm(id, 2, 88, 0, 1, 1, { context: '+4' }); seat(g); const a = St.socAddOf(g, 1); return [Math.abs(a - 5.25) < 1e-9, a]; });
+  T('16c. (C) a reading at 90\'+3 with "+6" up and the estimate past its end (its moment at the estimate\'s floor): at its own moment the card is the reading\'s — its share k 1, never put 1.5 minutes earlier', () => {
+    const rec = recAt(77005, 2, 90, 3, '+6', Date.now()), x = px(rec, 77005, 2, 90, 3, '+6'); return [x.k != null && Math.abs(x.k - 1) < 1e-3, x]; });
+  T('16d. …and a minute after it (saved a minute ago, the clock at 90\'+4) it runs down: k 3.25 / 4.25 of the board\'s ruler', () => {
+    const rec = recAt(77006, 2, 90, 3, '+6', Date.now() - 60000), x = px(rec, 77006, 2, 90, 4, '+6'); return [x.k != null && Math.abs(x.k - 3.25 / 4.25) < 0.02, x]; });
+}
 done();
