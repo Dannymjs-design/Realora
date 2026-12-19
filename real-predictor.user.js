@@ -18522,32 +18522,69 @@ Answer with the JSON object described by the response format.`;
    * answered "Build the top three"). The card said only "a pull late if it stays within two" / "the goalie pull is likely late"; it now
    * says when, from the walk's own figures — the regular season's measured pull (PULL_RS: the median time left at a side's first pull,
    * about 1:40 down 1 and 2:30 down 2, spread over PULL_RAMP — the walk's own window, which opens a minute before it), the play-offs'
-   * 1.29's (PULL_SECS: 2:30 / 4:00, unmeasured), down 3 the regular season's own (PULL_3: the share of games with the net empty, at its
-   * most around 3:30 left; none in the play-offs, as 1.29's pullAt has it), none 4 or more down. Words only: the card's price is the
-   * walk's as before, the card has none at a reading's own moment or in the drift trigger's price (nhw.q, noEn: null — so the words
-   * never reach Claude), and nothing is read, stored or measured for them. */
+   * 1.29's (PULL_SECS: 2:30 / 4:00 — unmeasured, so said as the panel's estimate), down 3 the regular season's own (PULL_3: the share of
+   * the time with the net empty — its window from where it first reaches half its peak, its peak; none in the play-offs, as 1.29's pullAt
+   * has it), none priced 4 or more down. Before the 3rd's last 10:00 (ENW_FROM, where the walk's pull begins) every margin says it as
+   * a condition — "if it stays 1 down, … in the 3rd" — and level keeps 1.65.0 (e)'s words. The LIVE line's and the Total tile's own row
+   * (nhlNow) says the same clause. Words only: the card's price is the walk's as before, the card has none at a reading's own moment or in
+   * the drift trigger's price (nhw.q, noEn: null — so the words never reach Claude), and nothing is read, stored or measured for them.
+   * Every form fits the second panel's 120 characters (d2l's clip) with 4-letter keys and the longest clock ("~50 min left").
+   * Its review: 3 down said "seldom … late" beside a price the 3-down pull makes most of — now time-aware from PULL_3 (PULL_3W); before
+   * the 3rd the 1- and 2-down words read as a forecast — now the condition; past the time a side's own question says it as usual; "no pull
+   * 4 down" denied what Real's notice can show — now "rare … the panel prices none"; the play-offs' times said as an estimate. */
   const pullMS = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`; // (the clock's own form — the figures are whole seconds)
+  /** PULL_3's own window, read from the constant (never written here): its peak (P, the time left of its highest share, top) and where its
+   *  share first reaches half the peak on the way up (O — pull3At's straight joins, to the nearest 10 s). */
+  const PULL_3W = (() => {
+    const A = PULL_3, pk = A.reduce((x, y) => (y[1] > x[1] ? y : x)), half = pk[1] / 2; let O = pk[0];
+    for (let i = 1; i < A.length && A[i - 1][0] > pk[0]; i++) if (A[i][1] >= half && A[i - 1][1] < half) { O = A[i][0] + ((A[i - 1][0] - A[i][0]) * (A[i][1] - half)) / (A[i][1] - A[i - 1][1]); break; }
+    return { P: pk[0], top: pk[1], O: Math.round(O / 10) * 10 };
+  })();
   /** the pull a side m down (0: level — the side that falls 1 behind) would make, with s seconds of regulation left → { k, P, m } — k:
-   *  'soon' before the walk's window opens (P + PULL_RAMP / 2), 'open' from then to its middle P, 'past' after it; 'rare' down 3 in the
-   *  regular season (P: PULL_3's peak, top its share); 'none' 4 or more down, or 3 down in the play-offs. */
+   *  'far' before the 3rd's last 10:00 (ENW_FROM); 'soon' before the walk's window opens (P + PULL_RAMP / 2; 3 down PULL_3W.O), 'open'
+   *  from then to its middle P (3 down: PULL_3's peak), 'past' after it; 'none' 4 or more down, or 3 down in the play-offs. r: 3 down. */
   function pullWin(m, s, post) {
     m = Math.abs(Math.round(+m || 0));
     if (m >= 4 || (m === 3 && post)) return { k: 'none', m };
-    if (m === 3) { const pk = PULL_3.reduce((x, y) => (y[1] > x[1] ? y : x)); return { k: 'rare', m, P: pk[0], top: pk[1] }; }
+    if (m === 3) { const w = PULL_3W; return { k: s > ENW_FROM ? 'far' : s > w.O ? 'soon' : s >= w.P ? 'open' : 'past', m, P: w.P, O: w.O, r: 1 }; }
     const P = (post ? PULL_SECS : PULL_RS)[Math.max(1, m)];
-    return { k: s > P + PULL_RAMP / 2 ? 'soon' : s >= P ? 'open' : 'past', m, P };
+    return { k: s > ENW_FROM ? 'far' : s > P + PULL_RAMP / 2 ? 'soon' : s >= P ? 'open' : 'past', m, P };
   }
   /** the card's words after "NJD up 1 with 3:00 left — " (or "level with …"): who pulls and when. m the margin, s seconds left, TR the
-   *  trailing side's name (the one that would pull), mine: the question is the trailing side's own empty-net goal — its net is the one
-   *  likely emptied, so it needs the lead first. '' where 1.65.0 (e)'s own words stand (level before the 3rd's last 10:00). */
+   *  trailing side's name (the one that would pull), mine: the question is the trailing side's own empty-net goal — it needs the lead first,
+   *  and it is the side that pulls. '' where 1.65.0 (e)'s own words stand (level before the 3rd's last 10:00). The play-offs' times are
+   *  1.29's, unmeasured: said as the panel's estimate ("priced"), never "usual". */
   function pullSay(m, s, post, TR, mine) {
-    const w = pullWin(m, s, post), P = w.P != null ? pullMS(w.P) : '';
-    if (w.k === 'none') return m === 3 ? 'an empty net needs a one- or two-goal game late' : `no pull ${m} down — an empty net needs a closer game late`; // (the play-offs at 3: 1.29's own words — no pull there)
-    if (!m) { if (s > ENW_FROM) return ''; return w.k === 'past' ? `past the usual pull time (about ${P} at 1 down) — whoever falls 1 behind can pull at once` : `whoever falls 1 behind likely pulls its goalie from about ${P} left`; }
-    if (mine) return w.k === 'rare' ? `${TR} needs the lead first` : `${TR} needs the lead first: the net likely emptied late is its own, from about ${P} left at ${m} down`;
-    if (w.k === 'rare') return `${TR} seldom pulls 3 down, and late — its net is empty in about 1 game in ${Math.round(1 / w.top)} at most, around ${P} left`;
-    if (w.k === 'soon') return `${TR} likely pulls its goalie from about ${P} left at ${m} down`;
-    if (w.k === 'open') return `${TR} is in its usual pull window (typically about ${P} left at ${m} down)`;
+    const w = pullWin(m, s, post), P = w.P != null ? pullMS(w.P) : '', k = w.k;
+    if (k === 'none') return m === 3 ? 'an empty net needs a one- or two-goal game late' : `a pull ${m} down is rare — the panel prices none until it's closer`; // (the play-offs at 3: 1.29's own words — no pull there)
+    if (!m) {
+      if (k === 'far') return '';
+      if (post) return k === 'past' ? `past the priced pull time (about ${P}, an estimate) — whoever falls 1 behind can pull at once` : `whoever falls 1 behind: its pull is priced from about ${P} left (an estimate)`;
+      return k === 'past' ? `past the usual pull time (about ${P} at 1 down) — whoever falls 1 behind can pull at once` : `whoever falls 1 behind likely pulls its goalie from about ${P} left`;
+    }
+    if (mine) {
+      if (w.r) return `${TR} needs the lead first`;
+      const who = post ? 'priced' : 'likely';
+      if (k === 'far') return `${TR} needs the lead first — at ${m} down late, it's the side ${who} to pull`;
+      if (post) return k === 'past' ? `${TR} needs the lead first — its pull was priced from about ${P} (an estimate)` : `${TR} needs the lead first — its pull is priced from about ${P} left (an estimate)`;
+      return k === 'past' ? `${TR} needs the lead first — it's the side likely to pull (usually from about ${P} at ${m} down)` : `${TR} needs the lead first — it's the side likely to pull, from about ${P} left at ${m} down`;
+    }
+    if (w.r) {
+      const O = pullMS(w.O);
+      if (k === 'far') return `if it stays 3 down, ${TR} may pull from about ${O} left in the 3rd, most often at ${P}`;
+      if (k === 'soon') return `${TR} may pull 3 down from about ${O} left — most often around ${P}`;
+      if (k === 'open') return `${TR} is in the 3-down pull window (most often around ${P} left)`;
+      return `past the 3-down peak (about ${P} left) — ${TR}'s net can still come out`;
+    }
+    if (post) {
+      if (k === 'far') return `if it stays ${m} down, ${TR}'s pull is priced from about ${P} left in the 3rd (an estimate)`;
+      if (k === 'soon') return `${TR}'s pull is priced from about ${P} left at ${m} down (an estimate — play-offs unmeasured)`;
+      if (k === 'open') return `${TR}'s pull is priced as due now (about ${P} left at ${m} down — an estimate)`;
+      return `past ${TR}'s priced pull time (about ${P} at ${m} down, an estimate) — it can come any moment`;
+    }
+    if (k === 'far') return `if it stays ${m} down, ${TR} likely pulls its goalie from about ${P} left in the 3rd`;
+    if (k === 'soon') return `${TR} likely pulls its goalie from about ${P} left at ${m} down`;
+    if (k === 'open') return `${TR} is in its usual pull window (typically about ${P} left at ${m} down)`;
     return `past ${TR}'s usual pull time (about ${P} at ${m} down) — it can come any moment`;
   }
   const ENW_MEMO = new Map();
@@ -25936,8 +25973,8 @@ Answer with the JSON object described by the response format.`;
   }
   /** 1.65.0 (e) — what the LIVE line and the Total tile say of it (the game on screen, in a period being played): the power play — "NYR on
    *  the power play · 1:42 left — a goal in it ~20%" (the side's chance to score on it, at its rate) — and, late in a one- or two-goal game
-   *  or with Real's "Empty Net", "NJD up 1, 3:00 left — the goalie pull is likely late, an empty-netter ~25%" (the leading side's, from the
-   *  walk). The time left runs with the clock (.lt) and the chance with it (nhlTick). By the reading's rates when there is one (rec), the
+   *  or with Real's "Empty Net", "NJD up 1, 3:00 left — NYR likely pulls its goalie from about 1:40 left at 1 down, an empty-netter ~25%"
+   *  (the leading side's, from the walk; the clause the card's own since 1.70.3 (B) — pullSay). The time left runs with the clock (.lt) and the chance with it (nhlTick). By the reading's rates when there is one (rec), the
    *  league's when not. → [{ k, s, html (its words, escaped), data }] — memoized by the game's moment. */
   let nhlNowMemo = { k: '', v: [] };
   function nhlNow(rec) {
@@ -25961,7 +25998,9 @@ Answer with the JSON object described by the response format.`;
       if (W) {
         const p = W.pEN[ld === 'a' ? 0 : 1], pct = `~<b class="nhp">${Math.round(p * 100)}%</b>`;
         const data = `data-k="en" data-a="${a}" data-hh="${h}" data-ea="${eA.toFixed(9)}" data-eh="${eH.toFixed(9)}"${st?.en ? ` data-en="${st.en}"` : ''}${post ? ' data-po="1"' : ''}${ppw ? ` data-pp="${Math.round(ppw.rem)},${ppw.r[0].toFixed(9)},${ppw.r[1].toFixed(9)}"` : ''}`;
-        out.push({ k: 'en', s: sx, data, html: st?.en ? `${esc(kOf(st.en))}'s net is empty — ${esc(kOf(ld))} up ${m}, ${lt(sx)} left: an empty-netter ${pct}` : `${esc(kOf(ld))} up ${m}, ${lt(sx)} left — the goalie pull is likely late, an empty-netter ${pct}` });
+        // (1.70.3 (B), its review: the card's own clause — pullSay — so the LIVE line, the Total tile and the card say one thing; 1.65.0 (e): "the goalie pull is likely late")
+        const pw = st?.en ? '' : pullSay(m, Math.round(sx), post, kOf(ld === 'a' ? 'h' : 'a'), false);
+        out.push({ k: 'en', s: sx, data, html: st?.en ? `${esc(kOf(st.en))}'s net is empty — ${esc(kOf(ld))} up ${m}, ${lt(sx)} left: an empty-netter ${pct}` : `${esc(kOf(ld))} up ${m}, ${lt(sx)} left — ${esc(pw)}, an empty-netter ${pct}` });
       }
     }
     nhlNowMemo = { k: key, v: out };
