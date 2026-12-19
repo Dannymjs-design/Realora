@@ -33,10 +33,11 @@ function soccerGrid({ ra, rh, szA = null, szH = null, pA, pH, nMax = 22 }) {
   return { prob(ok) { let s = 0; for (const [a1, a2, pa] of cellsA) for (const [h1, h2, ph] of cellsH) if (ok(a1, a2, h1, h2)) s += pa * ph; return s; } };
 }
 /** NHL: the final (A, H) from a regulation of independent Poisson rests, level settled by one goal on a coin. */
-function nhlConv({ a = 0, h = 0, ra, rh, nMax = 25 }) {
-  const pa = countPmf(ra, null, nMax), ph = countPmf(rh, null, nMax), cells = [];
-  for (let x = 0; x <= nMax; x++) for (let y = 0; y <= nMax; y++) {
-    const p = pa[x] * ph[y]; if (p < 1e-15) continue;
+function nhlConv({ a = 0, h = 0, ra, rh, nMax = 25, J = null }) { // (J — 1.70.1 (n): the state walk's own joint of each side's goals added, [x, y, chance], in place of the two Poissons)
+  const pa = J ? null : countPmf(ra, null, nMax), ph = J ? null : countPmf(rh, null, nMax), cells = [], tot = J ? J.reduce((u, e) => u + e[2], 0) : 1;
+  const grid = J ? J.map(([x, y, p]) => [x, y, p / tot]) : [].concat(...Array.from({ length: nMax + 1 }, (_, x) => Array.from({ length: nMax + 1 }, (_, y) => [x, y, pa[x] * ph[y]])));
+  for (const [x, y, p] of grid) {
+    if (p < 1e-15) continue;
     const A = a + x, H = h + y;
     if (A === H) { cells.push([A + 1, H, p / 2, A, H]); cells.push([A, H + 1, p / 2, A, H]); } else cells.push([A, H, p, A, H]);
   }

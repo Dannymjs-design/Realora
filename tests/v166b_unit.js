@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
-const NAMES = ['cur', 'view', 'settings', 'liveBase', 'trackPick', 'trackHtml', 'liveOf', 'pjSee', 'pjOf', 'ladTot', 'ladSpread', 'scalpHtml', 'fracLeftRaw',
+const NAMES = ['cur', 'view', 'settings', '~nhlSh', 'liveBase', 'trackPick', 'trackHtml', 'liveOf', 'pjSee', 'pjOf', 'ladTot', 'ladSpread', 'scalpHtml', 'fracLeftRaw',
   '~glLearn', '~GL_LEARN', '~trdOf', '~trdTxt', '~trdHtml', '~trdWarn', '~trdWarnHtml', '~trdPSee', '~trdLineWords', '~trdMem', '~trdPMem', '~trdGameNums'];
 const load = (store = {}) => load0(NAMES, { settings: { minConf: 60, learn: true, totalsHigh: true }, ...store }, FILE ? { file: FILE } : {});
 const tryV = f => { try { return f(); } catch (e) { return { err: String((e && e.message) || e).slice(0, 200) }; } };
@@ -37,7 +37,8 @@ const onScreen = (S, sport, g, preds) => { Object.assign(S.cur, { sport, key: `$
   check('1c: …by glLearn — a gamma posterior a side (60 points of the reading against it) and on the level (400), bounded 0.6–1.6: 19.1 / 29.7', !!gl && !gl.err && near(gl.ra, 19.10, 0.05) && near(gl.rh, 29.72, 0.05) && near(B.ra, gl.ra, 1e-9) && near(B.rh, gl.rh, 1e-9) && near(B.gl?.m, gl.m, 1e-12), gl);
   check('1d: the reading\'s own number is never rewritten — its projected score as saved', JSON.stringify(rec) === keep, null);
   const tp = tryV(() => S.trackPick({ market: 'Total Points', pick: 'Under 139.5', team: 'game', counts: 'score', confidence: 70 }, false, rec, g, [], {}));
-  check('1e: every line priced from the rest moves with it — the total\'s tracker: still to come = the learnt rest', !!tp && !tp.err && near(+tp.nums?.more, B.ra + B.rh, 0.051), tp && { more: tp.nums?.more, rest: B && B.ra + B.rh });
+  const B2 = tryV(() => S.liveBase(rec, g, {})); // (1.70.0 (a), B: the tracker prices the game on screen at the panel's own moment — the late game's shape in its rest; B above is the reading's own moment, noNote)
+  check('1e: every line priced from the rest moves with it — the total\'s tracker: still to come = the learnt rest', !!tp && !tp.err && near(+tp.nums?.more, B2.ra + B2.rh, 0.051), tp && { more: tp.nums?.more, rest: B2 && B2.ra + B2.rh });
   // at the reading's own moment nothing is learnt yet
   const recL = { ...pre('ncaaw', { away: 50, home: 70 }), kind: 'live', live: { away: 20, home: 50, period: '3', clock: '5:00' }, frac: fl, fracRaw: fl };
   const B0 = tryV(() => S.liveBase(recL, g, { noNote: true }));
@@ -50,7 +51,15 @@ const onScreen = (S, sport, g, preds) => { Object.assign(S.cur, { sport, key: `$
   for (const [sp, pp, gm, f] of [['nba', { away: 110, home: 118 }, game('nba', 3, 6, 0, 60, 90), 0.375], ['nhl', { away: 2.8, home: 3.2 }, game('nhl', 2, 10, 0, 0, 3), 0.5]]) {
     const S2 = load(), r = pre(sp, pp); onScreen(S2, sp, gm, { pre: r, live: null, half: null, live2: null });
     const b = tryV(() => S2.liveBase(r, gm, { noNote: true })), fx = S2.fracLeftRaw(gm, sp);
-    check(`1i: ${sp}: the rest is the reading's rest × the time left, as before (the games watched: learning made it worse)`, near(fx, f, 1e-9) && !!b && !b.err && near(b.ra, pp.away * fx, 1e-9) && near(b.rh, pp.home * fx, 1e-9) && !b.gl, b && { ra: b.ra, rh: b.rh });
+    // (1.70.1 (n)'s first build R2: the NHL's rest is the reading's × the season's own share of regulation goals still to come — nhlSh —, not the clock's;
+    //  nothing learnt from the game either way)
+    let nh = null; try { nh = S2.nhlSh; } catch { nh = null; } // (a copy without it: the clock's own share)
+    const sh = sp === 'nhl' && typeof nh === 'function' ? nh(3600 * (1 - fx)) : fx;
+    // (1.70.1 (n): the NHL's 3rd walked by the game's state — each side's rate by its own state there (0-3 here), the reading's rest
+    //  normalized at its own moment over every path from it (nhlQ: the pull's goals in it) — so its rest is the shape's within 5% (3.8%
+    //  under for the side down 3, 1.6% over for the side up 3), never learnt)
+    const tl = sp === 'nhl' && typeof nh === 'function' && /NHL_ST_C = /.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) ? 0.05 : 0, nr = (x, y) => (tl ? Math.abs(x - y) <= tl * y : near(x, y, 1e-9));
+    check(`1i: ${sp}: the rest is the reading's rest × the time left${sp === 'nhl' ? ' (the NHL: by the season\'s time shape — R2 —, within 5% by the game\'s state in the 3rd — 1.70.1 (n))' : ''}, as before (the games watched: learning made it worse)`, near(fx, f, 1e-9) && !!b && !b.err && nr(b.ra, pp.away * sh) && nr(b.rh, pp.home * sh) && !b.gl, b && { ra: b.ra, rh: b.rh, sh });
   }
 }
 
