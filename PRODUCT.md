@@ -54,6 +54,10 @@ or prices — and keeps its own track record to correct itself.
 - `READINGS.html` / `READINGS.md` and `REAL-DATA.md` (what the readings read); `docs/HISTORY.md` (why each piece exists, with the owner's
   own words).
 - No screenshots, brand assets or style guide are kept in the repository.
+- The panel itself can be seen: `node tools/preview/build.js` runs the real script on made-up games and a stand-in Claude and writes every
+  view — before the start, in play, finished, the games list, ⚙ 📈 🔧, no key — as standalone pages (the panel's markup and its own CSS)
+  and desktop and phone screenshots into `preview/` (git-ignored; `preview/index.html` is the gallery). Critique those pages; change only
+  the script, then build again (`tools/preview/README.md`).
 
 ## Product Principles
 
