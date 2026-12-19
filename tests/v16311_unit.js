@@ -10,6 +10,8 @@ const FILE = process.env.V16311_FILE || path.join(__dirname, '..', 'real-predict
 let n = 0, bad = 0;
 const check = (what, ok, got) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${ok || got === undefined ? '' : ` → ${typeof got === 'string' ? got : JSON.stringify(got)}`}`.slice(0, 1200)); };
 const tryV = f => { try { return f(); } catch (e) { return { err: String(e && e.stack || e).slice(0, 300) }; } };
+// (1.70.1 (w2) review: the measure's storage key as the script names it — 'socadd2' since it was begun afresh, 'socadd' before)
+const SAK = (fs.readFileSync(FILE, 'utf8').match(/SA_KEY = '([a-z0-9]+)'/) || [])[1] || 'socadd';
 const NAMES = ['socAddOf', 'socAddBase', 'socLeft', 'fracLeft', 'saObs', 'saFactor', 'cardsHeard', 'socAddTxt', 'cur', 'SOC_ADD', 'ladLeft'];
 const mk = (store = {}) => { try { return load(NAMES, store, { file: FILE }); } catch (e) { return { err: String(e).slice(0, 200) }; } };
 const gm = (id, per, min, sec, a, h, more = {}) => ({ id, sport: 'soccer', status: 'inprogress', isClosed: false, period: per, periodName: per === 2 ? '2nd Half' : '1st Half', timeRemainingMinutes: min, timeRemainingSeconds: sec, awayTeamScore: a, homeTeamScore: h, awayTeamId: 1, homeTeamId: 2, conference: 'Premier League', ...more });
@@ -82,12 +84,12 @@ const onScreen = (S, g, box) => Object.assign(S.cur, { sport: 'soccer', game: g,
     const g = gm(531, 2, 90, 6, 1, 1); onScreen(S, g, {});
     S.saObs(g, T); S.saObs({ ...g, timeRemainingSeconds: 8 }, T + 60000);
     S.saObs({ ...g, status: 'closed', isClosed: true }, T + 120000);
-    const one = JSON.parse(JSON.stringify(store.socadd || null));
+    const one = JSON.parse(JSON.stringify(store[SAK] || null));
     const g2 = gm(532, 2, 90, 3, 0, 0); onScreen(S, g2, {});
     S.saObs(g2, T); S.saObs({ ...g2, status: 'closed', isClosed: true }, T + 300000); // (5 minutes unseen: no measure)
-    const two = JSON.parse(JSON.stringify(store.socadd || null));
+    const two = JSON.parse(JSON.stringify(store[SAK] || null));
     S.saObs(g, T + 400000); S.saObs({ ...g, status: 'closed', isClosed: true }, T + 420000); // (the same half again: counted once)
-    return { one, two, again: JSON.parse(JSON.stringify(store.socadd || null)) };
+    return { one, two, again: JSON.parse(JSON.stringify(store[SAK] || null)) };
   });
   check('4a: a half watched to its end — the last added minute Real showed (8) is kept against what the estimate said, by competition', !r.err && r.one && r.one.all[2] === 1 && Math.abs(r.one.all[0] - 8.5) < 1e-9 && r.one.all[1] > 0 && r.one.lg['Premier League'] && r.one.lg['Premier League'][2] === 1, r.one);
   check('4b: a half whose last minutes went unseen is no measure', !r.err && r.two && r.two.all[2] === 1, r.two);
@@ -97,7 +99,7 @@ const onScreen = (S, g, box) => Object.assign(S.cur, { sport: 'soccer', game: g,
 
 // 5 — the measure moves the estimate: a league whose halves run long is given more, shrunk while there are few
 {
-  const store = { socadd: { v: 1, all: [48, 24, 6], lg: { 'Premier League': [48, 24, 6] }, seen: [] } }, S = mk(store);
+  const store = { [SAK]: { v: 1, all: [48, 24, 6], lg: { 'Premier League': [48, 24, 6] }, seen: [] } }, S = mk(store);
   const r = S.err ? S : tryV(() => {
     const f = S.saFactor('Premier League'), f0 = S.saFactor('Serie A'), g = gm(541, 1, 0, 0, 0, 0); onScreen(S, g, {});
     return { f, f0, a: S.socAddOf(g, 0, 0) };
@@ -161,11 +163,11 @@ const onScreen = (S, g, box) => Object.assign(S.cur, { sport: 'soccer', game: g,
     const T = 1.8e12, g = gm(571, 2, 90, 5, 1, 1); onScreen(S, g, {});
     S.saObs({ ...g, timeRemainingSeconds: 6 }, T + 100000); S.saObs(g, T); // (a read asked earlier arrives after a newer push)
     S.saObs({ ...g, status: 'closed', isClosed: true }, T + 150000);
-    const d = JSON.parse(JSON.stringify(store.socadd || null));
+    const d = JSON.parse(JSON.stringify(store[SAK] || null));
     const g2 = gm(572, 1, 45, 30, 0, 0); onScreen(S, g2, {}); S.saObs(g2, T); S.saObs({ ...g2, period: 2, timeRemainingMinutes: 0, timeRemainingSeconds: 0 }, T + 30000); // (a clock stuck at 45:30)
-    const e = JSON.parse(JSON.stringify(store.socadd || null));
+    const e = JSON.parse(JSON.stringify(store[SAK] || null));
     const g3 = gm(573, 2, 90, 4, 0, 0); onScreen(S, g3, { noBox: true }); S.saObs(g3, T); S.saObs({ ...g3, status: 'closed', isClosed: true }, T + 30000); // (a reload in added time: nothing counted yet)
-    const f = JSON.parse(JSON.stringify(store.socadd || null));
+    const f = JSON.parse(JSON.stringify(store[SAK] || null));
     return { d, e, f };
   });
   check('8d: a read asked before a newer push never moves the last added minute\'s time back — the half is measured', !r.err && r.d && r.d.all[2] === 1, r.d);
