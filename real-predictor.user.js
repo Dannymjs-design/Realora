@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.70.3
+// @version      1.70.4
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -54,7 +54,7 @@
     return /^learn:/.test(k) ? 'learner' : /^learnbak:/.test(k) ? 'learner backup' : PRED_KEY_RE.test(k) ? 'saved readings'
       : /^(flow2|flow1|pbp2|pbp1|top1|cmt2|cmt1|h2hbox|tn2|tn1|gfeed|scorebook|shotchart):|^flowidx2?$/.test(k) ? 'Real summaries cache'
       : /^(stand|standinfo|rank|tags):/.test(k) ? 'standings, ratings & tags' : /^(diag|netx?|netk|netn|slow)$/.test(k) ? 'problem log'
-      : /^sgp:/.test(k) ? 'combos' : /^r1:|^r1keep$/.test(k) ? 'kept first steps' : /^wl:/.test(k) ? 'watch log' : /^mine:|^mybets$/.test(k) ? 'your bets' : /^(livec|ev):|^(scard|lnSt|offscript)$/.test(k) ? 'the checks\' own records' : /^(slate|bgGroup):|^(bgRead|bgLease|bgLearn|bgStopped|bgBackoff|bgRest|bgQueued|readBusy)$/.test(k) ? 'background reader' : 'settings & small';
+      : /^ra:/.test(k) ? 'Real\'s answers' : /^sgp:/.test(k) ? 'combos' : /^r1:|^r1keep$/.test(k) ? 'kept first steps' : /^wl:/.test(k) ? 'watch log' : /^mine:|^mybets$/.test(k) ? 'your bets' : /^(livec|ev):|^(scard|lnSt|offscript)$/.test(k) ? 'the checks\' own records' : /^(slate|bgGroup):|^(bgRead|bgLease|bgLearn|bgStopped|bgBackoff|bgRest|bgQueued|readBusy)$/.test(k) ? 'background reader' : 'settings & small';
   } catch { return 'settings & small'; } };
   /** (1.28) Writes; false when Tampermonkey throws (storage full, unavailable) — the old value is kept, and the problem log says so once a
    *  family per tab (the family and the error's name, never the value). Tampermonkey's GM_setValue returns nothing, so only a throw in the
@@ -3995,7 +3995,7 @@
    * new one lacks), and kept — minus the keys this index deletes: a 1.27 tab still open (not reloaded since the update) reads its league
    * pools from it alone (1.28 final: deleting it left that tab with no pool, and its seedPool reading Real's day lists again after every
    * pre-game reading); its puts are taken in again. */
-  const CACHE_MAX = 6000, CACHE_BYTES = 60e6, CACHE_IDX = 'flowidx2', CACHE_OLD = 'flowidx';
+  const CACHE_MAX = 6000, CACHE_BYTES = 24e6, CACHE_CUT_MAX = 300, CACHE_IDX = 'flowidx2', CACHE_OLD = 'flowidx'; // (1.70.4: 60 MB → 24 MB, and never past the room the whole budget leaves it — storeRoom, STORE_CAP)
   const cachePending = new Map(); // key → size, put in this tab and not yet in the stored index
   let cacheFlushT = 0;
   /** The stored index, [[key, size]] — [] when there is none, null when it couldn't be read (a flush then leaves this tab's puts pending:
@@ -4028,7 +4028,8 @@
       if (!cachePending.size && idx.length === stored.length) return; // (nothing new: the 1.27 list holds nothing the index lacks)
       let bytes = idx.reduce((a, e) => a + (+e[1] || 0), 0);
       const keep = new Set(cachePending.keys()), cut = [];
-      while (idx.length && (idx.length > CACHE_MAX || bytes > CACHE_BYTES) && !keep.has(idx[0][0])) { const e = idx.shift(); bytes -= +e[1] || 0; cut.push(e[0]); }
+      const capB = Math.min(CACHE_BYTES, storeRoom('Real summaries cache')); // (1.70.4: the room the whole budget leaves the cache)
+      while (idx.length && (idx.length > CACHE_MAX || bytes > capB) && !keep.has(idx[0][0]) && cut.length < CACHE_CUT_MAX) { const e = idx.shift(); bytes -= +e[1] || 0; cut.push(e[0]); } // (review of 1.70.4: CACHE_CUT_MAX a flush — the cap's fall from 60 to 24 MB never deletes thousands in one go; the next flush, or the trim, takes the rest)
       if (!gsOk(CACHE_IDX, JSON.stringify(idx))) return; // (left pending: tried again at the next put)
       cachePending.clear();
       if (old && cut.length) { const cs = new Set(cut), rest = old.filter(k => !cs.has(k)); if (rest.length < old.length) gsOk(CACHE_OLD, JSON.stringify(rest)); } // (1.27's list kept for a 1.27 tab, without the summaries deleted here)
@@ -16703,23 +16704,31 @@ Answer with the JSON object described by the response format.`;
    * how much — numbers only) is on 📈's storage line. */
   const SLIM_DAYS = 30, SLIM_STEP = 12, SLIM_STAT = 'slimStat';
   let slimLeft = SLIM_STEP;
-  function slimOld(k, r, now = Date.now()) {
-    const G = r && r.graded;
-    if (!G || r.slim || (!r.gen && !r.sgp && !r.hk && !r.sk && !r.pls && !r.tns && !r.fe && !r.rz && !r.fp && !r.uf?.sr && !r.hb && !r.hs && !r.ct && !r.mg && !r.sh && !r.sv && !r.rn && !r.bbk) || slimLeft <= 0) return false; // (review of 1.67.0 (f): an NHL reading's `hk` alone is reason enough; review of 1.68.0 (g): a tennis reading's `tns` — tennis has no panel's own lines —, football's and a fight's kept rates the same; 1.68.0's final review: every kept field the body lets go, so one held alone is let go too)
-    if (setNow('slim') === false) return false;
+  function slimOld(k, r, now = Date.now(), o = null) { // (1.70.4: o.force — for room, storeTrimGen: neither SLIM_DAYS nor the turn's count, never in slimStat; o.deep — also the copies of earlier picks and the full projection tables; o.freed: the bytes as sent it let go)
+    const G = r && r.graded, force = !!(o && o.force), deep = !!(o && o.deep);
+    const lite = !!r && !r.slim && !(!r.gen && !r.sgp && !r.hk && !r.sk && !r.pls && !r.tns && !r.fe && !r.rz && !r.fp && !r.uf?.sr && !r.hb && !r.hs && !r.ct && !r.mg && !r.sh && !r.sv && !r.rn && !r.bbk);
+    const dp = deep && !!r && !(r.slim && r.slim.d) && !!((Array.isArray(r.earlier) && r.earlier.length) || r.sections || (r.pred && (r.pred.player_projections || r.pred.risks || r.pred.key_factors)));
+    if (!G || (!lite && !dp) || (slimLeft <= 0 && !force)) return false; // (review of 1.67.0 (f): an NHL reading's `hk` alone is reason enough; review of 1.68.0 (g): a tennis reading's `tns` — tennis has no panel's own lines —, football's and a fight's kept rates the same; 1.68.0's final review: every kept field the body lets go, so one held alone is let go too)
+    if (!force && setNow('slim') === false) return false; // (review of 1.70.4: ⚙'s setting is 1.58's 30-day housekeeping — a slim for room goes on, else whole readings would go first)
     if (!G.void && !(G.learn && (G.learned || G.learn.sv))) return false; // (the learner's inputs are with the review — nothing it reads is lost)
-    if (!(+G.at > 0) || now - +G.at < SLIM_DAYS * 864e5) return false;
+    if (!(+G.at > 0) || (!force && now - +G.at < SLIM_DAYS * 864e5)) return false;
     const fresh = gvTry(k); if (!fresh.ok || !fresh.v || +fresh.v.at !== +r.at || !fresh.v.graded) return false; // (another tab's newer copy: left)
-    const v = fresh.v, was = JSON.stringify(v).length;
-    const genN = v.gen ? ['team', 'props'].reduce((a, key) => a + (Array.isArray(v.gen[key]) ? v.gen[key].length : 0), 0) : 0;
+    const v = fresh.v, wasS = JSON.stringify(v), was = wasS.length;
+    const genN = v.slim ? +v.slim.gen || 0 : v.gen ? ['team', 'props'].reduce((a, key) => a + (Array.isArray(v.gen[key]) ? v.gen[key].length : 0), 0) : 0;
     delete v.gen; delete v.sgp; delete v.biWas; delete v.bbk; delete v.hk; delete v.hb; // (1.65.0 (c): the lines kept for a player back — biWas — go with them: the game is long over) (review of 1.67.0 (h): baseball's kept leashes, pens, park and weather — bbk — the same: nothing shows them after the final; review of 1.67.0 (f): the NHL's `hk` too — the tiles and cards read it in play only)
     delete v.pls; // (1.68.0 (i): the cards' last-10 and split numbers — plsKeep)
     delete v.sk; // (1.68.0 (f): soccer's kept taker, classes, referee and ten men — nothing shows them after the final)
     delete v.hs; delete v.ct; delete v.mg; delete v.sh; delete v.sv; delete v.rn; // (1.68.0 (a): a basketball reading's shooting, clutch shots and missed games — the cards' notes, nothing after the final; and 1.67.0 (c)'s sh / sv / rn, saved since its review)
     delete v.fe; delete v.rz; delete v.fp; delete v.tns; // (1.68.0 (g): football's efficiency, red-zone shares and plays, tennis's serve — read in play and before it only)
     if (v.uf && typeof v.uf === 'object') delete v.uf.sr; // (review of 1.68.0 (g): the strike rates are the fight from here's, in play only — the fight lines' own line, uf, stays as 1.67.0 (j) kept it)
-    v.slim = { at: now, gen: genN };
+    if (deep) { // (1.70.4, the user's "Slim deeper, then oldest go": what only the game's own screens showed — the learner, the review and the records read none of it)
+      delete v.earlier; delete v.sections;
+      if (isRec(v.pred)) { delete v.pred.player_projections; delete v.pred.risks; delete v.pred.key_factors; }
+    }
+    v.slim = { at: v.slim ? +v.slim.at || now : now, gen: genN, ...(deep || (v.slim && v.slim.d) ? { d: deep ? now : v.slim.d } : {}) };
     if (!gsOk(k, v)) return false;
+    if (o) o.freed = Math.max(0, sendLen(k, wasS) - sendLen(k, JSON.stringify(v))); // (1.70.4: as sent — storeTrimGen's terms)
+    if (force) return true; // (1.70.4: a slim for room is said by the trim's own line, never as one "reviewed over 30 days ago")
     slimLeft--;
     try { const st = gv(SLIM_STAT, null) || { n: 0, bytes: 0 }; gs(SLIM_STAT, { n: (+st.n || 0) + 1, bytes: (+st.bytes || 0) + Math.max(0, was - JSON.stringify(v).length), at: now }); } catch { /* only a tally */ }
     return true;
@@ -37710,7 +37719,164 @@ Answer with the JSON object described by the response format.`;
   /*  30 minutes, a slice of keys at a time; shared by every tab as      */
   /*  `storeStat`). Sizes are the stored JSON's length (~bytes).          */
   /* ================================================================== */
-  const STORE_STAT = 'storeStat', STORE_EVERY = 30 * 60000, STORE_SLICE = 25, STORE_HEAVY = 250e6;
+  const STORE_STAT = 'storeStat', STORE_EVERY = 30 * 60000, STORE_SLICE = 25;
+  /* 1.70.4 — the ceiling. Tampermonkey starts a script on a page by handing it its code and EVERY value it keeps, in one message, and Chrome
+   * refuses a message over 64 MiB: past that the script never starts — no panel at all, and "Unchecked runtime.lastError: Message exceeded
+   * maximum allowed size of 64MiB" in the page's console, once a frame (the user, Dec 19 2026: "panel isnt poping up for me"). Tampermonkey
+   * 5.5.1's own code read and measured on it: each value goes in as it keeps it — a type letter and its JSON — written into the message's
+   * JSON once more (a quote or a backslash one byte more, a letter past ASCII its UTF-8 bytes): quote-heavy values stopped a script at
+   * 66.3–67.3 MB so counted; the panel's own code costs 5.55 MB of it (1.70.4), so it stops starting past about 61.5 MB of saved data as sent.
+   * The panel measures what each value costs as SENT (sendLen — storeMeasure's `sent`, beside the stored JSON length it always showed) and
+   * keeps the whole under STORE_CAP of it. Over it, storeTrimGen lets go — down to STORE_TO, a slice at a time — in this order: the summaries
+   * cache down to its working minimum (CACHE_KEEP: Real is read again when one is needed, never more often than a reading asks), the reviewed
+   * readings' own lines and combos (slimOld's, before its 30 days: the learner already has what it took from them; the oldest review first),
+   * the watch log, Real's answers, then — the user's choice, asked Dec 19 2026 with 285 readings at 38 MB: "Slim deeper, then oldest go" —
+   * the reviewed readings' copies of earlier picks and full projection tables (the oldest reading first), then the oldest whole readings
+   * (reviewed, counted by the learner, DROP_DAYS old at least, never the game on screen), and only then the cache below its minimum. Nothing
+   * the learner holds is taken out of it, and no setting, key or ★ mark is ever let go. Between measures the cache's flush and Real's answers'
+   * sweep keep to the room the budget leaves them (storeRoom). 1.70.3 and before let the cache alone keep 60 MB and Real's answers 48 MB. */
+  const STORE_LIMIT = 64 * 1048576, STORE_CODE = 8e6, STORE_CAP = 48e6, STORE_TO = 42e6, STORE_WARN = 54e6, STORE_AUTO = 6 * 3600e3, STORE_NEAR = 30e6, STORE_AUTO_NEAR = 3600e3, STORE_FLOOR = 2e6, CACHE_KEEP = 10e6, DROP_DAYS = 14, STORE_HOT = 42e6, STORE_AUTO_HOT = 15 * 60000, STORE_LEASE = 'storeLease', STORE_LEASE_MS = 120000, STORE_SETTLE = 45000, STORE_MS = 12, STORE_TRIM = 'Saved data was near Tampermonkey\'s limit';
+  const STORE_T0 = Date.now();
+  /** What one value costs in Tampermonkey's message, in bytes: its key and the kept string ('o' + JSON, or the string) written as a JSON
+   *  string — a quote or a backslash one byte more, a control letter its escape, a letter past ASCII its UTF-8 bytes. `s`: the kept body. */
+  function sendLen(k, s) {
+    let x = 0;
+    for (let j = 0; j < s.length; j++) {
+      const c = s.charCodeAt(j);
+      if (c < 0x20) x += c === 8 || c === 9 || c === 10 || c === 12 || c === 13 ? 1 : 5;
+      else if (c === 34 || c === 92) x++;
+      else if (c >= 0x80) x += c < 0x800 || (c >= 0xd800 && c <= 0xdfff) ? 1 : 2;
+    }
+    return s.length + x + String(k).length + 7; // (the type letter, the two pairs of quotes, the colon and the comma)
+  }
+  /** A measure's total as sent (an older measure — no `sent` — its stored total taken a quarter more), and a family's. */
+  const sentOf = st => (Number.isFinite(+st?.sent) ? +st.sent : (+st?.total || 0) * 1.25);
+  const famSent = (st, fam) => { const f = st && st.fam && st.fam[fam]; return f ? (Number.isFinite(+f.sent) ? +f.sent : (+f.bytes || 0) * 1.25) : 0; };
+  /** The room the whole budget leaves a family, by this version's last measure (any tab's), in the family's own stored bytes (what the cache's
+   *  index and Real's answers' chunks count): STORE_CAP as sent less everything else, at the family's own sent-to-stored ratio, never under
+   *  STORE_FLOOR — the cache never under CACHE_KEEP (past that the trim lets readings go first). No measure of this version yet (another
+   *  version's counts its families otherwise — Real's answers were "settings & small" before): Infinity, the family's own cap holds. */
+  function storeRoom(fam) {
+    let st = null; try { st = storeStatNow(); } catch { st = null; }
+    if (!st || st.ver !== VER || !Number.isFinite(+st.sent)) return Infinity;
+    const f = st.fam && st.fam[fam], fs = famSent(st, fam), ratio = f && fs > 0 && +f.bytes > 0 ? +f.bytes / fs : 0.8;
+    return Math.max(fam === 'Real summaries cache' ? CACHE_KEEP : STORE_FLOOR, STORE_CAP - Math.max(0, sentOf(st) - fs)) * ratio;
+  }
+  /** The summaries cache cut, oldest first (its index's order; this tab's puts not flushed yet kept), until `need` bytes as sent are free or
+   *  `keep` bytes as sent are left → bytes as sent let go — with those the measure saw (sz: each entry's size as sent) that are gone since
+   *  (another tab's flush, the flush here), so a cut made meanwhile is never taken again from the readings. */
+  function cacheTrimTo(need, keep, sz, defer = null) { // (defer: an array the cut keys go to — storeTrimGen deletes them a slice at a time)
+    try { cacheFlush(); } catch { /* the stored index as it is */ }
+    const stored = cacheIdxRead(); if (!stored) return 0;
+    const idx = cacheIndex(stored), pend = new Set(cachePending.keys()), cut = [], inIdx = new Set(idx.map(e => e[0]));
+    let since = 0; if (sz) for (const [k, b] of sz) if (!inIdx.has(k) && !pend.has(k)) since += b;
+    const n = e => (sz && sz.has(e[0]) ? sz.get(e[0]) : Math.round((+e[1] || 0) * 1.15));
+    let bytes = idx.reduce((a, e) => a + n(e), 0), gone = 0;
+    while (idx.length && since + gone < need && bytes - n(idx[0]) >= keep && !pend.has(idx[0][0])) { const e = idx.shift(), b = n(e); bytes -= b; gone += b; cut.push(e[0]); }
+    if (cut.length) {
+      if (!gsOk(CACHE_IDX, JSON.stringify(idx))) return since;
+      const old = cacheOldRead(); if (old) { const cs = new Set(cut), rest = old.filter(k => !cs.has(k)); if (rest.length < old.length) gsOk(CACHE_OLD, JSON.stringify(rest)); }
+      if (defer) defer.push(...cut); else for (const k of cut) { try { GM_deleteValue(k); } catch { /* gone */ } }
+    }
+    if (sz) { for (const k of cut) sz.delete(k); for (const k of [...sz.keys()]) if (!inIdx.has(k) && !pend.has(k)) sz.delete(k); } // (counted once: a later cut starts from what is left)
+    return since + gone;
+  }
+  /** The watch log's games let go, the oldest first, until `need` bytes as sent (a chunk the measure didn't size read for its own). */
+  function wlTrim(need, sz) {
+    const ix = wlIx(), keys = Object.keys(ix).sort((a, b) => (+(ix[a] && ix[a].at) || 0) - (+(ix[b] && ix[b].at) || 0));
+    const size = k => { if (sz && sz.has(k)) return sz.get(k); try { const v = gv(k, null); return v == null ? 0 : sendLen(k, JSON.stringify(v)); } catch { return 0; } };
+    let gone = 0, any = false;
+    for (const k of keys) {
+      if (gone >= need) break;
+      const x = ix[k], n = isRec(x) ? +x.n || 0 : WL_MAX;
+      for (let c = 0; c * WL_CHUNK < Math.max(n, 1); c++) gone += size(`wl:${k}:${c}`);
+      wlDrop(k, x); delete ix[k]; any = true;
+    }
+    if (any) { if (Object.keys(ix).length) gsOk(WL_IX, ix); else { try { GM_deleteValue(WL_IX); } catch { /* gone */ } } }
+    return gone;
+  }
+  /** Real's answers let go, the oldest chunk first, until `need` bytes as sent. */
+  function raTrim(need, sz) {
+    let gone = 0;
+    for (const c of raChunks()) { if (gone >= need) break; try { GM_deleteValue(c.k); } catch { /* gone */ } gone += (sz && sz.get(c.k)) || c.bytes; }
+    return gone;
+  }
+  /** Over STORE_CAP as sent: down to STORE_TO in the order above, a step a `yield` (storeMeasure runs it in slices of STORE_MS) → what was
+   *  let go (bytes as sent by part; `dn` the readings deleted, by kind; `games` the games still read), or null. sz: { cache, wl, ra } each
+   *  key's size as sent; reads: the saved readings with a review, as measured — [{ k, g: its review's time, at, s: slimmed, d: slimmed deep,
+   *  ok: the learner has it, x: its size as sent, gid, vd: void, live }]; gk: game → its saved readings. */
+  function* storeTrimGen(st, sz, now = Date.now()) {
+    const S = sentOf(st); let need = S - STORE_TO; if (!(need > 0) || S <= STORE_CAP) return null;
+    const out = { at: now, from: S, cache: 0, slim: 0, wl: 0, ra: 0, deep: 0, drop: 0, low: 0, n: { slim: 0, deep: 0 }, dn: { n: 0, graded: 0, void: 0, pre: 0, inGame: 0 }, games: null, dk: [] };
+    const take = (f, b) => { const x = Math.max(0, +b || 0); out[f] += x; need -= x; };
+    const reads = Array.isArray(sz.reads) ? sz.reads : [], gk = sz.gk instanceof Map ? sz.gk : null, here = cur.key ? String(cur.key) : '';
+    const fresh = c => { const r = gvTry(c.k); return r.ok && isRec(r.v) && r.v.graded && +r.v.at === c.at ? r.v : null; }; // (another tab's newer reading in its slot: left)
+    function* del(keys) { for (let j = 0; j < keys.length; j++) { try { GM_deleteValue(keys[j]); } catch { /* gone */ } if (j % 100 === 99) yield; } } // (a hundred deletions a slice)
+    // (review of 1.70.4) what no pass touches: the game on screen, a game in a kept games list (its pre-game reading's combos price the
+    // list's same-game pairs — sgp.prep), a game with a ★ mark (its replaced readings settle the marks — earlier); the games lists
+    // Tampermonkey couldn't read: every pre-game reading spared from the slims, none deleted
+    const lists = multiRead(), inList = lists ? new Set(lists.flatMap(s0 => s0.games.filter(Boolean).map(g => `${g.sport}:${g.id}`))) : null;
+    const mk = new Map(), marked = gid => { if (mk.has(gid)) return mk.get(gid); const m = gvTry(`mine:${gid}`), y = !m.ok || (isRec(m.v) && Array.isArray(m.v.l) && m.v.l.length > 0); mk.set(gid, y); return y; };
+    const spare = c => c.gid === here || (inList ? inList.has(c.gid) : !c.live) || marked(c.gid);
+    // (review of 1.70.4) counted by the learner's own record — L.counted, else countedBefore — never a review whose learner write failed
+    // (learnReconcile puts those back from the saved reading: neither its sections nor the reading may go first)
+    const Lm = new Map(), counted = (k, v) => {
+      const G = v && v.graded; if (!G) return false; if (G.void) return true; if (!G.learn) return false;
+      const sp = (PRED_KEY_RE.exec(k) || [])[1]; if (!sp) return false;
+      let L = Lm.get(sp); if (L === undefined) { try { L = getLearn(sp); } catch { L = null; } if (L && L.unread) L = null; Lm.set(sp, L); }
+      return !!L && (L.counted?.[countedKey(k, v)] != null || +G.at <= (+L.countedBefore || 0));
+    };
+    { const cut = []; try { take('cache', cacheTrimTo(need, CACHE_KEEP, sz.cache, cut)); } catch { /* the next part */ } yield* del(cut); yield; }
+    for (const c of reads.filter(x => !x.s).sort((p, q) => p.g - q.g)) { // the reviewed readings' own lines and combos, the oldest review first
+      if (need <= 0) break;
+      if (spare(c)) continue;
+      const v = fresh(c); if (!v || v.slim) continue;
+      const o = { force: true, freed: 0 }; if (slimOld(c.k, v, now, o)) { take('slim', o.freed); c.x -= o.freed; c.s = true; out.n.slim++; }
+      yield;
+    }
+    if (need > 0) { try { take('wl', wlTrim(need, sz.wl)); } catch { /* the next part */ } yield; }
+    if (need > 0) { try { take('ra', raTrim(need, sz.ra)); } catch { /* the next part */ } yield; }
+    for (const c of reads.filter(x => !x.d).sort((p, q) => p.at - q.at)) { // deeper: the copies of earlier picks and the full projection tables, the oldest reading first
+      if (need <= 0) break;
+      if (spare(c)) continue;
+      const v = fresh(c); if (!v || (v.slim && v.slim.d) || !counted(c.k, v)) continue;
+      const o = { force: true, deep: true, freed: 0 }; if (slimOld(c.k, v, now, o)) { take('deep', o.freed); c.x -= o.freed; c.s = c.d = true; out.n.deep++; }
+      yield;
+    }
+    const left = new Set();
+    // the oldest whole readings — the in-game ones first (the pre-game correction and the off-script record are made from the pre-game ones), each the oldest first
+    for (const c of inList ? reads.filter(x => x.ok && now - x.at > DROP_DAYS * 864e5 && !spare(x)).sort((p, q) => (p.live ? 0 : 1) - (q.live ? 0 : 1) || p.at - q.at) : []) {
+      if (need <= 0) break;
+      const v = fresh(c); if (!v || !counted(c.k, v)) continue;
+      try { GM_deleteValue(c.k); } catch { continue; }
+      take('drop', c.x); out.dn.n++; out.dk.push(c.k); if (c.vd) out.dn.void++; else out.dn.graded++; if (c.live) out.dn.inGame++; else out.dn.pre++;
+      left.add(c.gid); if (gk) gk.set(c.gid, Math.max(0, (gk.get(c.gid) || 0) - 1));
+      yield;
+    }
+    if (left.size) { const ix = glRead(); for (const gid of left) { if (!ix || !ix.g[gid]) continue; const i = gid.indexOf(':'); try { glUpdate(gid.slice(0, i), gid.slice(i + 1)); } catch { /* only the games list */ } yield; } } // (the games index: made again from what is left — only a game it still lists)
+    if (gk) out.games = [...gk.values()].filter(n => n > 0).length;
+    if (need > 0) { const cut = []; try { take('low', cacheTrimTo(need, STORE_FLOOR, sz.cache, cut)); } catch { /* nothing more is let go */ } yield* del(cut); } // (only when nothing else may go)
+    out.gone = out.cache + out.slim + out.wl + out.ra + out.deep + out.drop + out.low;
+    const parts = [['cache', 'Real summaries cache'], ['slim', `the own lines and combos of ${out.n.slim} reviewed reading${out.n.slim === 1 ? '' : 's'}`], ['wl', 'watch log'], ['ra', 'Real\'s answers'], ['deep', `the earlier picks' copies and projection tables of ${out.n.deep} reviewed reading${out.n.deep === 1 ? '' : 's'}`], ['drop', `${out.dn.n} oldest reading${out.dn.n === 1 ? '' : 's'}`], ['low', 'Real summaries cache below its minimum']].filter(([f]) => out[f] > 0).map(([f, w]) => `${w} ${mb(out[f])}`);
+    if (out.gone > 0) noteOnce(STORE_TRIM, `${mb(out.from)} as Tampermonkey hands it over, over the panel's ${mb(STORE_CAP)} — let go: ${parts.join(', ')}`);
+    if (S - out.gone > STORE_CAP) noteOnce(STORE_TRIM, `still ${mb(S - out.gone)} as sent after letting go of all it may — the readings of the last ${DROP_DAYS} days, those waiting for their review and the learner are the rest (Tampermonkey can't start the panel past about ${mb(STORE_LIMIT - STORE_CODE)})`);
+    return out;
+  }
+  /** On its own (1.70.4): measured again once the last measure (any tab's) is STORE_AUTO old — STORE_AUTO_NEAR when it was STORE_NEAR or
+   *  more as sent, STORE_AUTO_HOT (every look) from STORE_HOT (a night of readings can add several MB between two measures; a game in play
+   *  on screen or not — the measure and the trim go in slices and wait for a reading) — or another version's; never in a page's first
+   *  STORE_SETTLE, in a tab behind, or while a reading is being made. */
+  function storeAuto(now = Date.now()) {
+    try {
+      if (now - STORE_T0 < STORE_SETTLE) return false;
+      if (typeof document !== 'undefined' && document.hidden) return false;
+      if (storeRun || cur.phase === 'busy') return false;
+      const st = storeStatNow(), S = st ? sentOf(st) : 0;
+      if (st && st.ver === VER && now - st.at < (S >= STORE_HOT ? STORE_AUTO_HOT : S >= STORE_NEAR ? STORE_AUTO_NEAR : STORE_AUTO)) return false;
+      return storeMeasure();
+    } catch { return false; }
+  }
+  setTimeout(() => { storeAuto(); }, 50000); setInterval(() => { storeAuto(); }, 20 * 60000);
   let storeRun = null;
   const mb = n => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)} MB` : n >= 1e3 ? `${Math.round(n / 1e3)} KB` : `${Math.max(0, Math.round(n))} bytes`);
   const storeStatNow = () => { const v = gv(STORE_STAT, null); return isRec(v) && Number.isFinite(+v.total) && v.fam ? v : null; };
@@ -37719,23 +37885,29 @@ Answer with the JSON object described by the response format.`;
    *  are put on it (so they're trimmed in turn), and entries listed without a size get theirs. */
   function storeMeasure(sync = false) {
     if (storeRun || (!sync && cur.phase === 'busy')) return false;
+    if (!sync) { const ls = gv(STORE_LEASE, null); if (isRec(ls) && ls.tab !== TAB_ID && Date.now() - (+ls.at || 0) < STORE_LEASE_MS) return false; } // (review of 1.70.4: one tab measures and trims at a time — two would each let go of what is needed)
     let keys; try { keys = (GM_listValues() || []).slice(); } catch { return false; }
+    let leaseAt = 0; const lease = () => { if (sync || Date.now() - leaseAt < 20000) return; leaseAt = Date.now(); gsOk(STORE_LEASE, { tab: TAB_ID, at: leaseAt }); }; lease();
     const fam = {}, R = { n: 0, games: new Set(), graded: 0, waiting: 0, void: 0, pre: 0, inGame: 0, oldest: 0 }, sports = new Set(), cacheSz = new Map(), lg = {}; // (lg: each learner's graded readings as measured — storeMeasureMaybe)
-    let i = 0, total = 0;
+    const raSz = new Map(), wlSz = new Map(), cacheX = new Map(), reads = [], gk = new Map(), allT = []; // (1.70.4, for storeTrimGen: each kept answer chunk's, watch-log chunk's and cache entry's size as sent — cacheSz stays the stored length, as the index counts —; the reviewed readings; each game's saved readings)
+    let i = 0, total = 0, sent = 0; // (1.70.4: sent — what Tampermonkey's message carries of it, sendLen)
     storeRun = { at: Date.now() };
     const step = () => {
-      const end = sync ? keys.length : Math.min(keys.length, i + STORE_SLICE);
-      for (; i < end; i++) {
+      const t0 = Date.now(), i0 = i; lease();
+      for (; i < keys.length; i++) {
+        if (!sync && i > i0 && (i - i0 >= STORE_SLICE || Date.now() - t0 > STORE_MS)) break; // (1.70.4: a slice is 25 keys or 12 ms, whichever comes first)
         const k = keys[i], r = gvTry(k); if (!r.ok || r.v === undefined) continue;
-        let n = 0; try { n = typeof r.v === 'string' ? r.v.length : (JSON.stringify(r.v) || '').length; } catch { n = 0; }
-        const f = storeFam(k), e = (fam[f] ||= { n: 0, bytes: 0 }); e.n++; e.bytes += n; total += n;
+        let n = 0, x = 0; try { const body = typeof r.v === 'string' ? r.v : JSON.stringify(r.v) || ''; n = body.length; x = sendLen(k, body); } catch { n = 0; x = 0; }
+        const f = storeFam(k), e = (fam[f] ||= { n: 0, bytes: 0, sent: 0 }); e.n++; e.bytes += n; e.sent += x; total += n; sent += x;
         if (f === 'learner') { sports.add(k.slice(6)); lg[k.slice(6)] = isRec(r.v) ? +r.v.games || 0 : 0; }
-        if (f === 'Real summaries cache' && !/^flowidx2?$/.test(k)) cacheSz.set(k, n);
+        if (f === 'Real summaries cache' && !/^flowidx2?$/.test(k)) { cacheSz.set(k, n); cacheX.set(k, x); }
+        else if (/^ra:c:/.test(k)) raSz.set(k, x); else if (/^wl:/.test(k)) wlSz.set(k, x);
         const m = PRED_KEY_RE.exec(k);
         if (m && isRec(r.v)) {
-          const v = r.v; R.n++; R.games.add(`${m[1]}:${m[2]}`); if (m[3]) R.inGame++; else R.pre++;
+          const v = r.v, gid = `${m[1]}:${m[2]}`; R.n++; R.games.add(gid); gk.set(gid, (gk.get(gid) || 0) + 1); if (m[3]) R.inGame++; else R.pre++;
           if (v.graded?.void) R.void++; else if (v.graded) R.graded++; else R.waiting++;
-          const t = Date.parse(v.start || '') || +v.at || 0; if (t && (!R.oldest || t < R.oldest)) R.oldest = t;
+          const t = Date.parse(v.start || '') || +v.at || 0; if (t && (!R.oldest || t < R.oldest)) R.oldest = t; allT.push([k, t]);
+          const G = v.graded; if (G) reads.push({ k, g: +G.at || 0, at: +v.at || 0, s: !!v.slim, d: !!(v.slim && v.slim.d), ok: !!(G.void || (G.learn && (G.learned || G.learn.sv))), x, gid, vd: !!G.void, live: !!m[3] });
         }
       }
       if (i < keys.length) { if (!(storeRun.t = setTimeout(step, 0))) { /* (no timers: finish now) */ step(); } return; }
@@ -37749,11 +37921,43 @@ Answer with the JSON object described by the response format.`;
         for (const e of idx2 || []) if (!(+e[1] > 0) && cacheSz.has(e[0])) { e[1] = cacheSz.get(e[0]); fixed++; }
         if (fixed) gsOk(CACHE_IDX, JSON.stringify(idx2));
       } catch { /* measured all the same */ }
-      const cacheN = (() => { try { return cacheIndex().length; } catch { return 0; } })();
-      const st = { at: Date.now(), ver: VER, total, fam, sports: sports.size, lg, cacheN, cacheMax: CACHE_MAX,
+      const cacheNow = () => { try { return cacheIndex().length; } catch { return 0; } };
+      const st = { at: Date.now(), ver: VER, total, sent, fam, sports: sports.size, lg, cacheN: cacheNow(), cacheMax: CACHE_MAX,
         readings: { n: R.n, games: R.games.size, graded: R.graded, waiting: R.waiting, void: R.void, pre: R.pre, inGame: R.inGame, oldest: R.oldest } };
-      gsOk(STORE_STAT, st); storeRun = null;
-      if (!sync && view.open && (view.record || view.settings)) render();
+      const done = tr => {
+        try { // (1.70.4) what the trim let go, taken off the measure — and said
+          if (tr && tr.gone > 0) {
+            const FM = { cache: 'Real summaries cache', low: 'Real summaries cache', slim: 'saved readings', deep: 'saved readings', drop: 'saved readings', wl: 'watch log', ra: 'Real\'s answers' };
+            let goneB = 0;
+            for (const [f, w] of Object.entries(FM)) {
+              const e = st.fam[w], g = +tr[f] || 0; if (!(g > 0) || !e) continue;
+              const b = e.sent > 0 ? Math.min(e.bytes, g * e.bytes / e.sent) : 0; // (the stored bytes at the family's own ratio)
+              e.bytes = Math.max(0, e.bytes - b); e.sent = Math.max(0, e.sent - g); goneB += b;
+            }
+            if (tr.dn && tr.dn.n) { const Rr = st.readings, P = st.fam['saved readings']; Rr.n = Math.max(0, Rr.n - tr.dn.n); Rr.graded = Math.max(0, Rr.graded - tr.dn.graded); Rr.void = Math.max(0, Rr.void - tr.dn.void); Rr.pre = Math.max(0, Rr.pre - tr.dn.pre); Rr.inGame = Math.max(0, Rr.inGame - tr.dn.inGame); if (tr.games != null) Rr.games = tr.games; if (P) P.n = Math.max(0, P.n - tr.dn.n); }
+            st.total = Math.max(0, total - goneB); st.sent = Math.max(0, sent - tr.gone); st.cacheN = cacheNow();
+            if (tr.dk && tr.dk.length) { const g = new Set(tr.dk); let o = 0; for (const [k, t] of allT) if (!g.has(k) && t && (!o || t < o)) o = t; st.readings.oldest = o; } // (📈's "since …": the oldest left)
+            st.trim = { at: tr.at, from: tr.from, gone: tr.gone, dn: tr.dn ? tr.dn.n : 0 };
+          } else { const was = storeStatNow(); if (was && was.trim && Date.now() - was.trim.at < 7 * 864e5) st.trim = was.trim; }
+        } catch { /* measured all the same */ }
+        gsOk(STORE_STAT, st); storeRun = null;
+        if (!sync) { try { const ls = gv(STORE_LEASE, null); if (isRec(ls) && ls.tab === TAB_ID) GM_deleteValue(STORE_LEASE); } catch { /* it runs out */ } }
+        if (!sync && view.open && (view.record || view.settings)) render();
+      };
+      let gen = null; try { gen = sent > STORE_CAP ? storeTrimGen(st, { cache: cacheX, ra: raSz, wl: wlSz, reads, gk }) : null; } catch { gen = null; }
+      if (!gen) { done(null); return; }
+      const run = () => { // (in slices of STORE_MS on the page's own timer; it waits while a reading is being made)
+        const t0 = Date.now();
+        try {
+          for (;;) {
+            if (!sync && cur.phase === 'busy' && (storeRun.t = setTimeout(run, 3000))) { lease(); return; }
+            const r = gen.next();
+            if (r.done) { done(r.value); return; }
+            if (!sync && Date.now() - t0 > STORE_MS && (storeRun.t = setTimeout(run, 0))) { lease(); return; }
+          }
+        } catch { done(null); }
+      };
+      run();
     };
     step();
     return true;
@@ -37767,7 +37971,7 @@ Answer with the JSON object described by the response format.`;
   const storeReviewed = st => { if (!isRec(st?.lg)) return false; for (const sp of new Set([...Object.keys(st.lg), cur.sport || cur.data?.sport].filter(Boolean))) { let n = 0; try { n = +getLearn(sp)?.games || 0; } catch { n = 0; } if (n !== (+st.lg[sp] || 0)) return true; } return false; };
   const storeMeasureMaybe = () => { try { const st = storeStatNow(); if (!st || Date.now() - st.at > STORE_EVERY || st.ver !== VER || storeReviewed(st)) { storeWant = cur.phase === 'busy'; if (!storeWant) storeMeasure(); } } catch { /* the line says so */ } };
   /** ⚙'s line. */
-  const storeTotalTxt = () => { const st = storeStatNow(); return st ? `${mb(st.total)} (details in 📈)` : storeRun ? 'measuring…' : cur.phase === 'busy' ? 'measured in 📈 once the reading being made is done' : 'open 📈 to measure it'; };
+  const storeTotalTxt = () => { const st = storeStatNow(); return st ? `${mb(st.total)} (details in 📈)${sentOf(st) > STORE_WARN ? ' — close to what Tampermonkey can start the panel with' : ''}` : storeRun ? 'measuring…' : cur.phase === 'busy' ? 'measured in 📈 once the reading being made is done' : 'open 📈 to measure it'; };
   /** 📈's storage line (HTML). */
   function storeHtml() {
     const st = storeStatNow();
@@ -37779,8 +37983,8 @@ Answer with the JSON object described by the response format.`;
       `learner ${mb(L.bytes)} (${num(st.sports)} sport${st.sports === 1 ? '' : 's'}${B.n ? `, backups ${mb(B.bytes)}` : ''})`,
       `saved readings ${mb(P.bytes)} (${num(R.n)} reading${R.n === 1 ? '' : 's'} of ${num(R.games)} game${R.games === 1 ? '' : 's'}${since}; ${num(R.graded)} reviewed, ${num(R.waiting)} waiting${R.void ? `, ${num(R.void)} not played` : ''})`,
       `Real summaries cache ${mb(C.bytes)} (${num(st.cacheN)} of ${num(st.cacheMax || CACHE_MAX)})`,
-      `other ${mb(other)}`, `total ${mb(st.total)}`];
-    return `<div class="why"><b>Stored:</b> ${esc(parts.join(' · '))} <span class="dim">— measured ${esc(new Date(st.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}${storeRun ? ', measuring again…' : ''}. Nothing the learner learned from is deleted for space; only the cache of Real summaries is trimmed (read from Real again when needed)${slimTxt()}.</span>${st.total > STORE_HEAVY ? ` <span class="dim">Every Real tab loads Tampermonkey's copy of all this — it keeps working, tabs just open slower.</span>` : ''}</div>`;
+      `other ${mb(other)}`, `total ${mb(st.total)}${Number.isFinite(+st.sent) ? ` (${mb(st.sent)} as Tampermonkey hands it to the panel)` : ''}`];
+    return `<div class="why"><b>Stored:</b> ${esc(parts.join(' · '))} <span class="dim">— measured ${esc(new Date(st.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}${storeRun ? ', measuring again…' : ''}. The learner's record is never deleted; the cache of Real summaries is trimmed (read from Real again when needed)${slimTxt()} — and past ${esc(mb(STORE_CAP))} as Tampermonkey hands it over, so it can still start the panel (it hands the panel all of this at once, with the script, and Chrome refuses more than 64 MB), these go, the oldest first: that cache down to ${esc(mb(CACHE_KEEP))}, the reviewed readings' own lines and combos, the watch log, Real's answers, then the reviewed readings' copies of earlier picks and full projection tables, then whole readings over ${DROP_DAYS} days old the learner has counted — never one of a game in a games list, with a ★ mark or on screen (the learner keeps what it learned from them; the scorecard, the pre-game correction, the off-script check and the crowd's record count only the readings still kept; that game's Results tab is gone).</span>${st.trim && Date.now() - st.trim.at < 7 * 864e5 ? ` <span class="dim">${esc(mb(st.trim.gone))} let go ${esc(new Date(st.trim.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}${+st.trim.dn > 0 ? ` (${+st.trim.dn} old reading${+st.trim.dn === 1 ? '' : 's'} deleted)` : ''} to stay under it.</span>` : ''}${sentOf(st) > STORE_WARN ? ` <span class="warn">${esc(mb(sentOf(st)))} as Tampermonkey hands it over is close to what it can start the panel with (about ${esc(mb(STORE_LIMIT - STORE_CODE))}, beside the script itself) — what is left is the readings of the last ${DROP_DAYS} days, those waiting for their review, games in a list or with a ★, and the learner: tell Claude.</span>` : ''}</div>`;
   }
   /** (1.28) "Copy the learner": every sport's record as JSON — the learner only (never the settings, the API key, the Edge key or
    *  anything of Real's sign-in), for safe keeping. */
@@ -37955,7 +38159,7 @@ Answer with the JSON object described by the response format.`;
   const RA_NOT = /^\/comments\/|\/comments(?:\?|\/|$)/;
   // (case matters: "possessionTeamId" is the game's, "sessionId" / "realSessionToken" a sign-in's)
   const RA_DROP = /^(?:user|users|author|owner|createdBy|me|viewer|currentUser|following|followed|juice|vig)$|^(?:my|viewer|currentUser|isFollow|hasVoted|voted|userVote|userPrediction|userPick|userSelection|user)[A-Z_]|^(?:token|session|cookie|password|secret|email|phone|wallet|balance|auth|payout|implied)|(?:Token|Session|Cookie|Password|Secret|Email|Phone|Wallet|Balance|Auth|Payout|Implied)|[oO]dds|[pP]rice|[mM]oneyline/;
-  const RA_GAP = 33000, RA_LIVE = 72000, RA_PRE = 360000, /* (55 s / 2 min / 10 min → 33 s / 72 s / 6 min: the user's 40%, 1.66 (c)) */ RA_PRE_LEAD = 90 * 60000, RA_CHUNK = 256000, RA_FLUSH = 120000, RA_ONE = 4e6, RA_MAX = 48e6, RA_DAYS = 3, RA_ST = 'ra:st';
+  const RA_GAP = 33000, RA_LIVE = 72000, RA_PRE = 360000, /* (55 s / 2 min / 10 min → 33 s / 72 s / 6 min: the user's 40%, 1.66 (c)) */ RA_PRE_LEAD = 90 * 60000, RA_CHUNK = 256000, RA_FLUSH = 120000, RA_ONE = 4e6, RA_MAX = 24e6, /* (1.70.4: 48 MB → 24 MB, and never past the room the whole budget leaves them — storeRoom) */ RA_DAYS = 3, RA_ST = 'ra:st';
   // (review: any key naming a person, a viewer's own mark or a device, in any case and anywhere in it — "username", "hasVoted", "posterId")
   const RA_WHO = /user|viewer|voted|follow|author|owner|poster|creator|createdby|handle|avatar|profile|wager|coin|uuid|device|email|phone/i;
   const raClean = (k, v) => (k && (RA_DROP.test(k) || RA_WHO.test(k)) ? undefined : v);
@@ -38035,8 +38239,8 @@ Answer with the JSON object described by the response format.`;
   /** Chunks past RA_DAYS let go, then the oldest while the whole would pass RA_MAX with `more` bytes on (run on every write, and once a page
    *  loads, the setting on or off). */
   function raSweep(more = 0, now = Date.now()) {
-    const cs = raChunks(); let tot = cs.reduce((a, c) => a + c.bytes, 0) + more;
-    for (const c of cs) { if (now - c.at > RA_DAYS * 864e5 || tot > RA_MAX) { try { GM_deleteValue(c.k); } catch { /* gone */ } tot -= c.bytes; } }
+    const cs = raChunks(); let tot = cs.reduce((a, c) => a + c.bytes, 0) + more; const capB = Math.min(RA_MAX, storeRoom("Real's answers")); // (1.70.4)
+    for (const c of cs) { if (now - c.at > RA_DAYS * 864e5 || tot > capB) { try { GM_deleteValue(c.k); } catch { /* gone */ } tot -= c.bytes; } }
     const st = gv(RA_ST, null); if (isRec(st)) { let gone = false; for (const [k, x] of Object.entries(st)) if (!isRec(x) || now - (+x.at || 0) > RA_DAYS * 864e5) { delete st[k]; gone = true; } if (gone) gsOk(RA_ST, st); }
   }
   setTimeout(() => { try { if (raChunks().length || gv(RA_ST, null)) raSweep(); } catch { /* the next keep sweeps */ } }, 40000);
@@ -38825,13 +39029,13 @@ Answer with the JSON object described by the response format.`;
       <label class="chk"><input type="checkbox" data-set="second" ${settings.second === true ? 'checked' : ''}> Second opinion — ask Claude for each deep pre-game reading a second time (the same briefing, nothing of the first answer shown), and say where the two differ: who wins, the total, and which picks the second reading's numbers make less likely. About doubles what a deep reading costs, inside the same daily budget; the first reading is on screen meanwhile</label>
       <label class="chk"><input type="checkbox" data-set="alerts" ${settings.alerts === true ? 'checked' : ''}> Desktop alerts — while you are not looking at Real's tab (it is behind another tab, or its window is not the one you are in), a browser notification when a reading is ready or its second opinion differs on who wins, and when one of your bets (★) settles. While Real's tab is still the one showing in its window (nothing is read from a hidden tab): also when a bet of yours falls under an even chance, and when late news rules out a player a reading counted on — and when a line you watch (◎) crosses your bar either way, or its main risk jumps. Each once; nothing is sent anywhere</label>
       <label class="chk"><input type="checkbox" data-set="watchLog" ${settings.watchLog === true ? 'checked' : ''}> Watch log — the panel keeps what it shows you here (each tab you look at, about every ${Math.round(WL_EVERY / 60000)} minutes, the game's score with it — never ⚙), for ${WL_DAYS} days in this browser; 🔧 <b>Save the watch log</b> puts it in a file with the problem report, for Claude to read through your own view. Nothing is sent anywhere</label>
-      <label class="chk"><input type="checkbox" data-set="keepAnswers" ${settings.keepAnswers === true ? 'checked' : ''}> Keep Real's answers — for a replay of the games you open: what Real answers the panel's reads of them (game data only — never its chat, an account page, a price or anything of your sign-in), kept ${RA_DAYS} days in this browser; 🔧 <b>Save Real's answers</b> puts them in a file for Claude Code to replay with agents in Claude's place. With no API key above, the game on screen is gathered as a reading would and followed in play — no reading, nothing spent</label>
+      <label class="chk"><input type="checkbox" data-set="keepAnswers" ${settings.keepAnswers === true ? 'checked' : ''}> Keep Real's answers — for a replay of the games you open: what Real answers the panel's reads of them (game data only — never its chat, an account page, a price or anything of your sign-in), kept ${RA_DAYS} days in this browser, the newest ${Math.round(RA_MAX / 1e6)} MB at most (less when the panel's other saved data leaves less room — the oldest go first, so save them after a night's games); 🔧 <b>Save Real's answers</b> puts them in a file for Claude Code to replay with agents in Claude's place. With no API key above, the game on screen is gathered as a reading would and followed in play — no reading, nothing spent</label>
       <div class="small dim" data-ra>${raLineHtml()}</div>
       <label class="chk"><input type="checkbox" data-set="lateNews" ${settings.lateNews !== false ? 'checked' : ''}> Late news — in the last ${Math.round(LN_LEAD / 60000)} minutes before a game you have open starts, look at Real's injury list (and soccer's elevens) again every ${Math.round(LN_GAP / 60000)} minutes and say what changed for the players its pre-game reading counted on</label>
       <label class="chk"><input type="checkbox" data-set="newsAuto" ${settings.newsAuto !== false ? 'checked' : ''}> …and read the game again by itself, once, when a player the reading projected or picked is ruled out or left out of the eleven</label>
       <label class="chk"><input type="checkbox" data-set="together" ${settings.together ? 'checked' : ''}> When I open a game before it starts, also read the other games of that sport that start within 15 minutes of it (before they start), and show the best picks across them</label>
       <label class="chk"><input type="checkbox" data-set="cheap" ${settings.cheap !== false ? 'checked' : ''}> Keep the games I left up to date — the score and Real's box every 72 s for the last 3 games I left with a reading, or only the ones I mark ⟳ in the games list (no Claude call; ⏸ pauses one). Coming back shows them at once; Refresh reads one in full.</label>
-      <label class="chk"><input type="checkbox" data-set="slim" ${settings.slim !== false ? 'checked' : ''}> Slim old readings — ${SLIM_DAYS} days after its review a saved reading lets go of the panel's own lines and its combos (most of its size); the picks, every projection, the review and everything the learner took from it stay</label>
+      <label class="chk"><input type="checkbox" data-set="slim" ${settings.slim !== false ? 'checked' : ''}> Slim old readings — ${SLIM_DAYS} days after its review a saved reading lets go of the panel's own lines and its combos (most of its size); the picks, every projection, the review and everything the learner took from it stay. On or off, sooner when the panel's saved data nears what Tampermonkey can start it with (📈)</label>
       <div class="small dim">The panel moves by its head — drag it anywhere${settings.panelPos ? ' <button class="btn" data-act="panelBack">Put it back</button>' : ''}. ⧉ in the head opens a second panel for another game; ✕ closes it.</div>
       <label class="chk"><input type="checkbox" data-set="learn" ${settings.learn ? 'checked' : ''}> Learn from finished games (grades them, feeds the lessons back in, and corrects confidences and safer lines once there's enough data)</label>
       <label class="chk"><input type="checkbox" data-set="learnAuto" ${settings.learnAuto ? 'checked' : ''}> <span>Learning mode — on its own, read a few games that are about to start (before they start only, never in-game; spread over the day's games, not the first ones) so the learner gets more finished games to grade · <input type="number" min="0" max="24" step="1" data-set="learnPerDay" value="${esc(settings.learnPerDay)}" style="width:4.2em;display:inline-block;margin:0 3px;padding:2px 5px"> a day at most <span class="dim">(needs Learn on)</span></span></label>
@@ -39085,6 +39289,20 @@ Answer with the JSON object described by the response format.`;
     if (!f) return;
     f.classList.add('ftop');
     if (box.firstElementChild !== f) box.insertBefore(f, box.firstChild);
+    try { storeWarnPut(box, f); } catch { /* the panel as drawn */ }
+  }
+  /** (1.70.4) The panel's saved data close to what Tampermonkey can start it with — said under the foot of every view, not only in 📈 and ⚙
+   *  (the measure is any tab's; read at most every 5 s). */
+  let storeWarnMemo = { at: 0, t: '' };
+  function storeWarnPut(box, f) {
+    if (Date.now() - storeWarnMemo.at > 5000) {
+      let t = ''; try { const st = storeStatNow(); if (st && sentOf(st) > STORE_WARN) t = `<b>The panel's saved data is close to the most Tampermonkey can start it with</b> — ${esc(mb(sentOf(st)))} as it hands it over, of about ${esc(mb(STORE_LIMIT - STORE_CODE))}. The oldest of what may go has gone; what is left is the readings of the last ${DROP_DAYS} days, those waiting for their review, games in a list or with a ★, and the learner. 📈 has the details — tell Claude.`; } catch { t = ''; }
+      storeWarnMemo = { at: Date.now(), t };
+    }
+    const old = [...box.children].find(x => x.classList && x.classList.contains('stwarn')), t = storeWarnMemo.t;
+    if (!t) { if (old) old.remove(); return; }
+    const d = old || document.createElement('div'); d.className = 'warn stwarn'; if (d.innerHTML !== t) d.innerHTML = t;
+    if (f.nextSibling !== d) box.insertBefore(d, f.nextSibling);
   }
   function onClick(e) {
     userAt = Date.now();
