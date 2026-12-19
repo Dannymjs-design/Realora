@@ -18516,6 +18516,40 @@ Answer with the JSON object described by the response format.`;
    *  middle of the pull times, spread over PULL_RAMP, PULL_SHARE of it empty; none down 3 or more — unless Real says the net is empty now
    *  (`now`): then it stays out while the side trails by 1 to 3. */
   const pullAt = (s, m, now, PS = PULL_SECS) => (m < 1 ? 0 : now && m <= 3 ? PULL_SHARE : m > 2 ? 0 : PULL_SHARE * Math.max(0, Math.min(1, (PS[m] + PULL_RAMP / 2 - s) / PULL_RAMP)));
+  /* 1.70.3 (B) — the pull window on the "Empty Net Goal" card (the user, Dec 19 2026, offered "The pull window on the NHL's Empty Net Goal
+   * card, from the CHI @ OTT watch. It would say something like "OTT likely pulls the goalie from about 1:40 left at 1 down" … It tells
+   * you when the empty-net and late-total risk starts, which matters for timing a hockey stop loss. Display only, no new reads." — he
+   * answered "Build the top three"). The card said only "a pull late if it stays within two" / "the goalie pull is likely late"; it now
+   * says when, from the walk's own figures — the regular season's measured pull (PULL_RS: the median time left at a side's first pull,
+   * about 1:40 down 1 and 2:30 down 2, spread over PULL_RAMP — the walk's own window, which opens a minute before it), the play-offs'
+   * 1.29's (PULL_SECS: 2:30 / 4:00, unmeasured), down 3 the regular season's own (PULL_3: the share of games with the net empty, at its
+   * most around 3:30 left; none in the play-offs, as 1.29's pullAt has it), none 4 or more down. Words only: the card's price is the
+   * walk's as before, the card has none at a reading's own moment or in the drift trigger's price (nhw.q, noEn: null — so the words
+   * never reach Claude), and nothing is read, stored or measured for them. */
+  const pullMS = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`; // (the clock's own form — the figures are whole seconds)
+  /** the pull a side m down (0: level — the side that falls 1 behind) would make, with s seconds of regulation left → { k, P, m } — k:
+   *  'soon' before the walk's window opens (P + PULL_RAMP / 2), 'open' from then to its middle P, 'past' after it; 'rare' down 3 in the
+   *  regular season (P: PULL_3's peak, top its share); 'none' 4 or more down, or 3 down in the play-offs. */
+  function pullWin(m, s, post) {
+    m = Math.abs(Math.round(+m || 0));
+    if (m >= 4 || (m === 3 && post)) return { k: 'none', m };
+    if (m === 3) { const pk = PULL_3.reduce((x, y) => (y[1] > x[1] ? y : x)); return { k: 'rare', m, P: pk[0], top: pk[1] }; }
+    const P = (post ? PULL_SECS : PULL_RS)[Math.max(1, m)];
+    return { k: s > P + PULL_RAMP / 2 ? 'soon' : s >= P ? 'open' : 'past', m, P };
+  }
+  /** the card's words after "NJD up 1 with 3:00 left — " (or "level with …"): who pulls and when. m the margin, s seconds left, TR the
+   *  trailing side's name (the one that would pull), mine: the question is the trailing side's own empty-net goal — its net is the one
+   *  likely emptied, so it needs the lead first. '' where 1.65.0 (e)'s own words stand (level before the 3rd's last 10:00). */
+  function pullSay(m, s, post, TR, mine) {
+    const w = pullWin(m, s, post), P = w.P != null ? pullMS(w.P) : '';
+    if (w.k === 'none') return m === 3 ? 'an empty net needs a one- or two-goal game late' : `no pull ${m} down — an empty net needs a closer game late`; // (the play-offs at 3: 1.29's own words — no pull there)
+    if (!m) { if (s > ENW_FROM) return ''; return w.k === 'past' ? `past the usual pull time (about ${P} at 1 down) — whoever falls 1 behind can pull at once` : `whoever falls 1 behind likely pulls its goalie from about ${P} left`; }
+    if (mine) return w.k === 'rare' ? `${TR} needs the lead first` : `${TR} needs the lead first: the net likely emptied late is its own, from about ${P} left at ${m} down`;
+    if (w.k === 'rare') return `${TR} seldom pulls 3 down, and late — its net is empty in about 1 game in ${Math.round(1 / w.top)} at most, around ${P} left`;
+    if (w.k === 'soon') return `${TR} likely pulls its goalie from about ${P} left at ${m} down`;
+    if (w.k === 'open') return `${TR} is in its usual pull window (typically about ${P} left at ${m} down)`;
+    return `past ${TR}'s usual pull time (about ${P} at ${m} down) — it can come any moment`;
+  }
   const ENW_MEMO = new Map();
   /* 1.70.1 (n), N4b of its re-review — the walks are kept by the whole second they are walked from (ENW_MEMO, NHQ_MEMO), so they are
    * walked at that second: a made-up game's fractional moment (scalpPlan's bisect, a stop point's checkpoint) walked at 312.4 s and kept
@@ -22290,7 +22324,10 @@ Answer with the JSON object described by the response format.`;
       let W = null; try { W = N.w || nhlWalk(a, h, N.sx, N.eA, N.eH, N.pp, N.en, !!N.post); } catch { W = null; } // (1.70.1 (n): the state walk's own, where liveBase walked it)
       if (!W) return null;
       const pY = enSd ? W.pEN[enSd === 'a' ? 0 : 1] : W.any, m0 = Math.abs(a - h), ld = a > h ? 'a' : 'h';
-      const say = N.en ? `${tkOf(names, N.en)}'s net is empty — ${tkOf(names, ld)} up ${m0} with ${left}` : (m0 === 1 || m0 === 2) ? `${tkOf(names, ld)} up ${m0} with ${left} — ${N.sx <= ENW_SAY ? 'the goalie pull is likely late' : 'a pull late if it stays within two'}` : `${m0 ? `${tkOf(names, ld)} up ${m0}` : 'level'} with ${left} — an empty net needs a one- or two-goal game late`;
+      // (1.70.3 (B): when the side behind likely pulls — pullSay, from the walk's own figures; words only, pY as before. A side's own question
+      //  — its goal into the other side's empty net — is the leader's chance; a side behind needs the lead first, the empty net likely late its own)
+      const tr = ld === 'a' ? 'h' : 'a', pw = N.en ? '' : pullSay(m0, Number.isFinite(+secs) ? +secs : Math.round(N.sx), !!N.post, tkOf(names, tr), !!enSd && m0 > 0 && enSd === tr);
+      const say = N.en ? `${tkOf(names, N.en)}'s net is empty — ${tkOf(names, ld)} up ${m0} with ${left}` : `${m0 ? `${tkOf(names, ld)} up ${m0}` : 'level'} with ${left} — ${pw || 'an empty net needs a one- or two-goal game late'}`;
       return { ...res(yes ? pY : 1 - pY, say), en: true }; // (en: the live check's drift trigger measures it without the pull — never a reading started on it)
     }
     if (/overtime|\bot\b|extra (time|innings)/.test(both) && !WIN_OT1.test(both) && /^(yes|no)\b/i.test(shown) && !/\b(?:decided by|margin)\b\D{0,12}?\d/.test(both) && !/(1st|2nd|3rd|first|second|third)\s*(half|period|quarter)/.test(both)) { // "Game goes to OT": regulation ends level
