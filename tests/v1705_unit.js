@@ -37,7 +37,7 @@ T('3c. the phone\'s labels bigger than the desktop\'s (the chips, tile names, ta
   const lab = rules.find(([s]) => s.includes('.wrap.ph .badge2') && s.includes('.wrap.ph .tile .k') && s.includes('.wrap.ph th')), live = rules.find(([s]) => s.includes('.wrap.ph .tile .tpj') && s.includes('.wrap.ph .trk .tl'));
   return [lab && /11\.5px/.test(lab[1]) && live && /12\.5px/.test(live[1]), `${lab?.[1]} / ${live?.[1]}`];
 });
-T('3d. (guard) the ★ elements untouched: .mbc 22 px, .mbsp, .mbr .mbt still cut with an ellipsis', () => [/width:\s*22px/.test(rule('.mbc')) && /font-size:\s*10\.5px/.test(rule('.mbsp')) && /text-overflow:\s*ellipsis/.test(rule('.mbr .mbt')), rule('.mbc').slice(0, 60)]);
+T('3d. the ★ elements: .mbc 22 px and .mbsp as they were; a ★ line\'s words wrap (no ellipsis) and its × is a 28 px target (44 px on a phone)', () => [/width:\s*22px/.test(rule('.mbc')) && /font-size:\s*10\.5px/.test(rule('.mbsp')) && !/ellipsis/.test(rule('.mbr .mbt')) && /overflow-wrap:\s*anywhere/.test(rule('.mbr .mbt')) && /min-width:\s*28px/.test(rule('.mbx')) && /min-width:\s*44px/.test(rule('.wrap.ph .mbx')), rule('.mbr .mbt')]);
 
 // 4. the chips neutral: "kept · pre-game 80%", the reading's score chip, "2nd look", "your line" were yellow like a warning
 T('4. .badge2 on the card\'s own ground, not the warning yellow', () => { const b = rule('.badge2'); return [!/background:\s*var\(--mid\)/.test(b) && /background:\s*var\(--card2\)/.test(b) && /border:/.test(b), b]; });
@@ -69,6 +69,32 @@ T('7a. the games list\'s foot holds no "Delete list"; it ends the list\'s own Re
 {
   let S = null; try { S = load(['diagHtml'], {}, { file: FILE }); } catch (e) { S = { err: e.message }; }
   T('7b. 🔧\'s Clear beside the report\'s count, not in the foot beside Done', () => { const h = S.diagHtml(), f = (/<div class="foot[^"]*">[\s\S]*?<\/div>/.exec(h) || [''])[0]; return [/data-act="closeDiag"/.test(f) && !/diagClear/.test(f) && /<b>Problem report<\/b>[^]*?data-act="diagClear"/.test(h), f.slice(0, 160)]; });
-  T('7c. (guard) 🔧 keeps every button (look_unit\'s own list)', () => { const acts = [...S.diagHtml().matchAll(/data-act="([^"]+)"/g)].map(m => m[1]).sort().join(','); return [acts === 'btFile,closeDiag,diagClear,diagCopy', acts]; });
+  T('7c. (guard) 🔧 keeps every button (look_unit\'s own list)', () => { const acts = [...S.diagHtml().matchAll(/data-act="([^"]+)"/g)].map(m => m[1]).sort().join(','); return [acts === 'btFile,closeDiag,diagClear,diagCopy,exFold', acts]; });
+}
+// 8–19. the bigger changes (the user: "id say change everything you found")
+{
+  let S = null; try { S = load(['headScoreHtml', 'exFold', 'exOn', 'mxStateTxt', 'pickSportOrder', 'workLineHtml'], {}, { file: FILE }); } catch (e) { S = { err: e.message }; }
+  const g = { status: 'In progress', period: 3, periodName: '3rd Quarter', timeRemainingMinutes: 5, timeRemainingSeconds: 10, awayTeamScore: 81, homeTeamScore: 77 };
+  T('8a. the head says the score and the clock in play: "RIV 81-77 LKP · Q3 5:10", its clock ticking (.gclk)', () => { const h = S.headScoreHtml(g, 'nba', { label: 'RIV @ LKP' }); return [/class="hsc"/.test(h) && /RIV 81-77 LKP · Q3 <span class="gclk">5:10<\/span>/.test(h), h]; });
+  T('8b. …"FINAL" at the final, nothing before the start or for a match of one on one', () => { const f = S.headScoreHtml({ ...g, status: 'Final' }, 'nba', { label: 'RIV @ LKP' }), pre = S.headScoreHtml({ ...g, status: 'Scheduled' }, 'nba', { label: 'RIV @ LKP' }), tn = S.headScoreHtml(g, 'tennis', { label: 'A vs B' }); return [/hsc fin/.test(f) && /FINAL<\/span> RIV 81-77 LKP/.test(f) && pre === '' && tn === '', `${f} | ${pre} | ${tn}`]; });
+  T('8c. the head\'s clock ticks with the body\'s (tickLiveNow reads ui.head\'s .gclk too)', () => [/ui\.head\.querySelectorAll\('\.gclk'\)/.test(SRC), '']);
+  T('9a. an explainer is open the first 3 minutes after first sight, then one line with "▸" — its words kept in the page, hidden', () => {
+    const h1 = S.exFold('t1', 'why', 'The words.', 'How', '');
+    return [/aria-expanded="true"/.test(h1) && /▾ How/.test(h1) && /<div class="exw">The words\.<\/div>/.test(h1), h1];
+  });
+  T('9b. …later (the first sight 4 minutes back) folded: ▸ and hidden', () => { let L = null; try { L = load(['exFold'], { exSeen: { t2: Date.now() - 4 * 60000 } }, { file: FILE }); } catch (e) { return [false, e.message]; } const h = L.exFold('t2', 'why', 'The words.', 'How'); return [/aria-expanded="false"/.test(h) && /▸ How/.test(h) && /<div class="exw" hidden>The words\.<\/div>/.test(h), h]; });
+  T('9c. the Live board, 📈, 🔧 and the picker fold theirs; a tap opens one (exFold in onClick)', () => [["exFold('lb',", "exFold('record',", "exFold('diag',", "exFold('pick',", "if (a === 'exFold')"].every(x => SRC.includes(x)), '']);
+  T('9d. the Results tab doesn\'t say where the review stands twice (finalNow leaves reviewTxt to the strip there)', () => [/view\.tab === 'results' \? \(settles \?/.test(SRC), '']);
+  T('10. a paused reading holds still (no pulse, ❚❚) and Resume is the main button', () => [/\.working\.paused i::before\s*\{\s*content:\s*'❚❚'/.test(CSS) && /animation:\s*none/.test(rule('.working.paused i')) && /<button class="btn primary" data-act="resumeRead"/.test(SRC) && /class="working\$\{pausedCls\(\)\}"/.test(SRC), rule('.working.paused i')]);
+  T('11. the picks step in plain words — no "(reading is locked)"', () => [!/reading is locked/.test(SRC) && SRC.includes("Picking against the lines — the reading itself is done"), '']);
+  T('12. the yes / no table names its column ("Reading", not an empty head over "No 94%")', () => [SRC.includes(`<th>The reading's own chances</th><th title="the reading's own chance of each question's answer — no odds">Reading</th>`), '']);
+  T('13. "coin flip" on a tile at a normal weight', () => [/font-weight:\s*500/.test(rule('.tile .v > span.dim')), rule('.tile .v > span.dim')]);
+  T('14. Wait for the drop: a line a total, wrapping, no "·" between them', () => [/flex-basis:\s*100%/.test(rule('.scalpcall .scr')) && /display:\s*none/.test(rule('.scalpcall .scs')) && /<span class="scr">/.test(SRC), rule('.scalpcall .scr')]);
+  T('15. the results notice on a phone at the foot, clear of the panel\'s head and its folded button', () => [/\.nw\.ph\{bottom:calc\(64px/.test(SRC) && !/\.nw\.ph\{bottom:auto;top:/.test(SRC), '']);
+  T('16a. a list game being read says its step once: "Reading both teams…", never "reading… · Reading both teams"', () => { const a = S.mxStateTxt({ state: 'reading…', step: 'Reading both teams' }), b = S.mxStateTxt({ state: 'waiting', step: '' }); return [a === 'Reading both teams…' && b === 'waiting', `${a} | ${b}`]; });
+  T('16b. a list\'s scores never break across lines (.mxsc), a game\'s legs hang under it (.mxlg)', () => [/nowrap/.test(rule('.mxsc')) && /border-left/.test(rule('.mxlg')) && /<span class="mxsc">/.test(SRC), rule('.mxlg')]);
+  T('17. the picker: no second "Pick games to read" under the head; the sports by family; a picked game marked', () => { const o = S.pickSportOrder(); return [!SRC.includes('<div class="sec">Pick games to read</div>') && o.indexOf('nba') < o.indexOf('wnba') && o.indexOf('wnba') < o.indexOf('nfl') && o.indexOf('ncaaw') < o.indexOf('nhl') && /<div class="row\$\{on \? ' sel' : ''\}">/.test(SRC) && /inset 3px 0 0/.test(rule('.row.sel')), o.join(',')]; });
+  T('18. ⚙ in groups, every box one size', () => [['Readings', 'Alerts &amp; saved files', 'Late news &amp; the background', 'The panel', 'Learning &amp; the live clock', 'Your bar &amp; budget'].every(x => SRC.includes(`<div class="sec sg">${x}</div>`)) && /width:\s*15px/.test(rule('label.chk input[type=checkbox]')), rule('label.chk input[type=checkbox]')]);
+  T('19. "Same call" wraps as a sentence, its ▸ at the right', () => [/display:block/.test(rule('.sfd>.rkh')) && /position:absolute/.test(rule('.sfd>.rkh .cv')), rule('.sfd>.rkh')]);
 }
 done();

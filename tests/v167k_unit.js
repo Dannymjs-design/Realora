@@ -112,7 +112,7 @@ const onScreen = (S, r, g = game(), box = BOX) => Object.assign(S.cur, { sport: 
   const B = { hit: [{ k: 1 }, { k: 2 }, { k: 3 }, { k: 4 }], drop: [{ why: 'lost' }, { why: 'below' }], wait: [{ k: 9 }, { k: 8 }, { k: 7 }] };
   T('7. "So far: ✓ 4 won · ✗ 1 lost · 9 at your bar now · 3 waiting for the drop" (a line dropped under your bar is no loss; review: the strip\'s own count)', () => { const h = txt(S.lbTallyHtml(B, 9, false, [{}, {}, {}])); return [h === 'So far: ✓ 4 won · ✗ 1 lost · 9 at your bar now · 3 waiting for the drop', h]; });
   T('7. …the Props tab has nothing waiting; nothing won or lost yet: nothing said', () => { const h = txt(S.lbTallyHtml(B, 5, true)); return [h === 'So far: ✓ 4 won · ✗ 1 lost · 5 at your bar now' && S.lbTallyHtml({ hit: [], drop: [{ why: 'below' }], wait: [{}] }, 3, false) === '', h]; });
-  T('7. (source) under the board\'s heading in play — never while the find box searches, nor at the final', () => [/won picks shrink to the top\$\{isProp \?[^\n]*\.<\/div>\$\{lbTallyHtml\(B, list\.length, isProp\)/.test(SRC), 'source']);
+  T('7. (source) under the board\'s heading in play — never while the find box searches, nor at the final', () => [/won picks shrink to the top\$\{isProp \?[^\n]*\.(?:<\/div>|`, 'How this list works', [^\n]*\)\})\$\{lbTallyHtml\(B, list\.length, isProp\)/.test(SRC) /* (1.70.5: the heading's how is exFold's, folded after first sight) */, 'source']);
 }
 
 // ── 8. the Projections tab: who is running furthest from the reading ──
