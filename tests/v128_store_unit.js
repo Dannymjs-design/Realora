@@ -168,12 +168,15 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     check('…a cache entry its index didn\'t list is adopted at the front (trimmed first), and a listed one\'s size filled in', idx[0][0] === 'pbp2:nba:8' && idx[1][0] === 'flow2:nba:9' && idx[1][1] === size(base['flow2:nba:9']), idx);
     const line = txt(S.recordHtml());
     check('📈\'s line: learner (2 sports, backups), saved readings (4 of 3 games; 2 reviewed, 1 waiting, 1 not played), the cache (2 of 6,000), other, total — and what is never deleted',
-      /Stored: learner \S+ (KB|bytes) \(2 sports, backups \S+ (KB|bytes)\) · saved readings \S+ (KB|bytes) \(4 readings of 3 games since [A-Z][a-z]{2} \d+; 2 reviewed, 1 waiting, 1 not played\) · Real summaries cache \S+ (KB|bytes) \(2 of 6,000\) · other \S+ (KB|bytes) · total \S+ (KB|bytes)/.test(line) && /Nothing the learner learned from is deleted for space/.test(line) && !/Every Real tab loads/.test(line), (line.match(/Stored:.{0,330}/) || [''])[0]);
+      /Stored: learner \S+ (KB|bytes) \(2 sports, backups \S+ (KB|bytes)\) · saved readings \S+ (KB|bytes) \(4 readings of 3 games since [A-Z][a-z]{2} \d+; 2 reviewed, 1 waiting, 1 not played\) · Real summaries cache \S+ (KB|bytes) \(2 of 6,000\) · other \S+ (KB|bytes) · total \S+ (KB|bytes)/.test(line) && /The learner's record is never deleted/.test(line) /* (1.70.4: the user's 'Slim deeper, then oldest go' — readings it has counted can go, its record never) */ && !/Every Real tab loads/.test(line), (line.match(/Stored:.{0,330}/) || [''])[0]);
     check('…no NaN, undefined, null or [object Object] on 📈 or ⚙', !/NaN|undefined|null|\[object Object\]/.test(line + txt(S.settingsHtml())));
     const S2 = load(NAMES, st);
     check('⚙ shows the total — in another tab too (storeStat is shared)', /^\S+ (KB|bytes) \(details in 📈\)$/.test(S2.storeTotalTxt()) && txt(S2.settingsHtml()).includes(`Storage used: ${S2.storeTotalTxt()}`), S2.storeTotalTxt());
-    st.storeStat = { ...T, total: 300e6 };
-    check('above 250 MB: a dim note that every Real tab loads Tampermonkey\'s copy', /Every Real tab loads Tampermonkey's copy of all this — it keeps working, tabs just open slower/.test(txt(S2.storeHtml())) && /300 MB \(details in 📈\)/.test(S2.storeTotalTxt()), S2.storeTotalTxt());
+    st.storeStat = { ...T, total: 300e6, sent: 300e6 };
+    // (1.70.4: 1.28's "every Real tab loads Tampermonkey's copy of all this — it keeps working, tabs just open slower" was wrong past
+    //  64 MB — Tampermonkey hands the script its whole storage in one message and Chrome refuses one over 64 MiB, so the panel
+    //  never starts. Past STORE_WARN (54 MB as Tampermonkey hands it over) both 📈 and ⚙ now say so.)
+    check('above the warning: 📈 and ⚙ say it is close to what Tampermonkey can start the panel with', /300 MB as Tampermonkey hands it over is close to what it can start the panel with \(about 59\.1 MB, beside the script itself\)/.test(txt(S2.storeHtml())) && !/it keeps working, tabs just open slower/.test(txt(S2.storeHtml())) && /^300 MB \(details in 📈\) — close to what Tampermonkey can start the panel with$/.test(S2.storeTotalTxt()), S2.storeTotalTxt());
     S2.cur.phase = 'busy';
     check('never measured while a reading is being made', S2.storeMeasure() === false);
     // slices: 25 keys a slice, on the page's own timer
@@ -237,9 +240,9 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     S.cacheFlush();
     const idx3 = JSON.parse(st.flowidx2);
     check(`past ${S.CACHE_MAX} entries the oldest are deleted (the index and the values; 1.27's list loses them too — never taken in again)`, S.CACHE_MAX === 6000 && idx3.length === 6000 && !('pbp2:nba:1' in st) && !('flow2:nba:100' in st) && 'top1:nba:0' in st && idx3[0][0] === 'top1:nba:0' && JSON.parse(st.flowidx).length === 0 && S.cacheIndex().length === 6000, { n: idx3.length, old: st.flowidx });
-    const st2 = {}, S2 = load(NAMES, st2), big = 'x'.repeat(21e6);
+    const st2 = {}, S2 = load(NAMES, st2), big = 'x'.repeat(Math.round(S2.CACHE_BYTES * 0.35)); // (1.70.4: the cap 24 MB — 60 MB before; three entries of 35% of it, the oldest over)
     for (const k of ['gfeed:1', 'gfeed:2', 'gfeed:3']) { S2.cachePut(k, big); S2.cacheFlush(); }
-    check(`past ${S2.CACHE_BYTES / 1e6} MB the oldest go too`, S2.CACHE_BYTES === 60e6 && !('gfeed:1' in st2) && 'gfeed:2' in st2 && 'gfeed:3' in st2 && JSON.parse(st2.flowidx2).map(e => e[0]).join() === 'gfeed:2,gfeed:3');
+    check(`past ${S2.CACHE_BYTES / 1e6} MB the oldest go too`, S2.CACHE_BYTES === 24e6 && !('gfeed:1' in st2) && 'gfeed:2' in st2 && 'gfeed:3' in st2 && JSON.parse(st2.flowidx2).map(e => e[0]).join() === 'gfeed:2,gfeed:3');
   }
 
   // ================================================================ S6: counted once, across tabs; a lost update put back
