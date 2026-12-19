@@ -18534,11 +18534,16 @@ Answer with the JSON object described by the response format.`;
    * 4 down" denied what Real's notice can show — now "rare … the panel prices none"; the play-offs' times said as an estimate. */
   const pullMS = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`; // (the clock's own form — the figures are whole seconds)
   /** PULL_3's own window, read from the constant (never written here): its peak (P, the time left of its highest share, top) and where its
-   *  share first reaches half the peak on the way up (O — pull3At's straight joins, to the nearest 10 s). */
+   *  share first reaches half the peak on the way up (O — pull3At's straight joins, to the nearest 10 s, never under P). The search starts
+   *  at PULL_3's first point, so a curve at half its peak or more there opens at it (1.70.3 (B)'s re-review: it started at the peak and such
+   *  a curve's window shrank to nothing); an empty or all-zero PULL_3 has no window (null — no 3-down pull said), never a throw at load. */
   const PULL_3W = (() => {
-    const A = PULL_3, pk = A.reduce((x, y) => (y[1] > x[1] ? y : x)), half = pk[1] / 2; let O = pk[0];
-    for (let i = 1; i < A.length && A[i - 1][0] > pk[0]; i++) if (A[i][1] >= half && A[i - 1][1] < half) { O = A[i][0] + ((A[i - 1][0] - A[i][0]) * (A[i][1] - half)) / (A[i][1] - A[i - 1][1]); break; }
-    return { P: pk[0], top: pk[1], O: Math.round(O / 10) * 10 };
+    const A = (Array.isArray(PULL_3) ? PULL_3 : []).filter(x => Array.isArray(x) && Number.isFinite(+x[0]) && Number.isFinite(+x[1]));
+    if (!A.length) return null;
+    const pk = A.reduce((x, y) => (y[1] > x[1] ? y : x)), half = pk[1] / 2; if (!(pk[1] > 0)) return null;
+    let O = A[0][0];
+    if (!(A[0][1] >= half)) for (let i = 1; i < A.length && A[i - 1][0] > pk[0]; i++) if (A[i][1] >= half && A[i - 1][1] < half) { O = A[i][0] + ((A[i - 1][0] - A[i][0]) * (A[i][1] - half)) / (A[i][1] - A[i - 1][1]); break; }
+    return { P: pk[0], top: pk[1], O: Math.max(pk[0], Math.round(O / 10) * 10) };
   })();
   /** the pull a side m down (0: level — the side that falls 1 behind) would make, with s seconds of regulation left → { k, P, m } — k:
    *  'far' before the 3rd's last 10:00 (ENW_FROM); 'soon' before the walk's window opens (P + PULL_RAMP / 2; 3 down PULL_3W.O), 'open'
@@ -18546,7 +18551,7 @@ Answer with the JSON object described by the response format.`;
   function pullWin(m, s, post) {
     m = Math.abs(Math.round(+m || 0));
     if (m >= 4 || (m === 3 && post)) return { k: 'none', m };
-    if (m === 3) { const w = PULL_3W; return { k: s > ENW_FROM ? 'far' : s > w.O ? 'soon' : s >= w.P ? 'open' : 'past', m, P: w.P, O: w.O, r: 1 }; }
+    if (m === 3) { const w = PULL_3W; if (!w) return { k: 'none', m }; return { k: s > ENW_FROM ? 'far' : s > w.O ? 'soon' : s >= w.P ? 'open' : 'past', m, P: w.P, O: w.O, r: 1 }; }
     const P = (post ? PULL_SECS : PULL_RS)[Math.max(1, m)];
     return { k: s > ENW_FROM ? 'far' : s > P + PULL_RAMP / 2 ? 'soon' : s >= P ? 'open' : 'past', m, P };
   }
@@ -18556,6 +18561,7 @@ Answer with the JSON object described by the response format.`;
    *  1.29's, unmeasured: said as the panel's estimate ("priced"), never "usual". */
   function pullSay(m, s, post, TR, mine) {
     const w = pullWin(m, s, post), P = w.P != null ? pullMS(w.P) : '', k = w.k;
+    if (mine && m > 0 && (k === 'none' || w.r)) return `${TR} needs the lead first`; // (1.70.3 (B)'s re-review: a side's own question asked before 'none' — 4+ down, 3 down in the play-offs — as at 3 down)
     if (k === 'none') return m === 3 ? 'an empty net needs a one- or two-goal game late' : `a pull ${m} down is rare — the panel prices none until it's closer`; // (the play-offs at 3: 1.29's own words — no pull there)
     if (!m) {
       if (k === 'far') return '';
@@ -18563,7 +18569,6 @@ Answer with the JSON object described by the response format.`;
       return k === 'past' ? `past the usual pull time (about ${P} at 1 down) — whoever falls 1 behind can pull at once` : `whoever falls 1 behind likely pulls its goalie from about ${P} left`;
     }
     if (mine) {
-      if (w.r) return `${TR} needs the lead first`;
       const who = post ? 'priced' : 'likely';
       if (k === 'far') return `${TR} needs the lead first — at ${m} down late, it's the side ${who} to pull`;
       if (post) return k === 'past' ? `${TR} needs the lead first — its pull was priced from about ${P} (an estimate)` : `${TR} needs the lead first — its pull is priced from about ${P} left (an estimate)`;
@@ -18579,7 +18584,7 @@ Answer with the JSON object described by the response format.`;
     if (post) {
       if (k === 'far') return `if it stays ${m} down, ${TR}'s pull is priced from about ${P} left in the 3rd (an estimate)`;
       if (k === 'soon') return `${TR}'s pull is priced from about ${P} left at ${m} down (an estimate — play-offs unmeasured)`;
-      if (k === 'open') return `${TR}'s pull is priced as due now (about ${P} left at ${m} down — an estimate)`;
+      if (k === 'open') return `${TR} is in its priced pull window (about ${P} left at ${m} down — an estimate)`; // (1.70.3 (B)'s re-review: the window, as the regular season's — the walk's pull share is 0 at its start, half at P — never "due now")
       return `past ${TR}'s priced pull time (about ${P} at ${m} down, an estimate) — it can come any moment`;
     }
     if (k === 'far') return `if it stays ${m} down, ${TR} likely pulls its goalie from about ${P} left in the 3rd`;

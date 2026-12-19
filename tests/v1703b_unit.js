@@ -11,7 +11,8 @@
 //   • before the 3rd's last 10:00 (ENW_FROM, the level case's switch too): "if it stays 1 down, CHI likely pulls its goalie from about
 //     1:40 left in the 3rd"
 //   • the play-offs: 1.29's (PULL_SECS: 2:30 / 4:00), unmeasured — said as the panel's estimate: "CHI's pull is priced from about 2:30
-//     left at 1 down (an estimate — play-offs unmeasured)", "… priced as due now (…)", "past CHI's priced pull time (…, an estimate) — …";
+//     left at 1 down (an estimate — play-offs unmeasured)", "CHI is in its priced pull window (…)", "past CHI's priced pull time (…, an
+//     estimate) — …";
 //     never the regular season's; 3 down there: 1.29's own words (no pull)
 //   • 3 down, the regular season (PULL_3: the window from where its share first reaches half its peak, 5:40, to the peak, 3:30): "CHI may
 //     pull 3 down from about 5:40 left — most often around 3:30", "CHI is in the 3-down pull window (most often around 3:30 left)",
@@ -19,16 +20,17 @@
 //   • level in the 3rd's last 10:00: "whoever falls 1 behind likely pulls its goalie from about 1:40 left" (past it: "can pull at once")
 //   • 4 or more apart: "a pull 4 down is rare — the panel prices none until it's closer"
 //   • a side's own question: the leader's is the pull's (the same words); a side behind "needs the lead first — it's the side likely to
-//     pull, from about 1:40 left at 1 down" (past it: "(usually from about 1:40 at 1 down)")
+//     pull, from about 1:40 left at 1 down" (past it: "(usually from about 1:40 at 1 down)"; 3 down, 4+ down: "CHI needs the lead first")
 //   • the net already empty (Real's "Empty Net"): the words as before
 // Words only: the card's price is 1.70.2's at every state (a guard against 5d23c56, 1.70.2 on main), the row's chance too, and it has no
 // price — so no words — at a reading's own moment (noNote, nhlQuiet: the lines sent to Claude) or in the drift trigger's price (noEn).
 // Every form fits the second panel's 120 characters (d2l's clip). Section 8 is the review of the first build (677305b): each of its checks
-// fails there.
-// Made-up games in Real's shapes (no answer of Real's is kept here). "(guard)" checks pass on 677305b too; those of sections 1–7 and 8.2d,
-// 8.2e and 8.7b on 1.70.2 as well.
+// fails there. Section 9 is the re-review of fcd1d42: each of its checks fails there.
+// Made-up games in Real's shapes (no answer of Real's is kept here). "(guard)" checks pass on 677305b and fcd1d42 too; those of sections
+// 1–7 and 8.2d, 8.2e and 8.7b on 1.70.2 as well (8.3c and 9.2c, guards of the reviews, fail there: 1.70.2's words, no PULL_3W).
 //   node tests/v1703b_unit.js   (RP_FILE=<another copy of the script> runs it on that copy: on 1.70.2 every check but those guards fails,
-//   on 677305b every check of section 8 but its guards; a name the copy lacks makes its checks fail, never the file stop)
+//   on 677305b every check of section 8 but its guards, on fcd1d42 every check of section 9 but its guard; a name the copy lacks makes
+//   its checks fail, never the file stop)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -89,9 +91,9 @@ T('1r. …5 apart', () => is(say(GAME, G(5, 0, 400)), "CHI up 5 with ~7 min left
 
 // ─────────────────────────────── 2. the play-offs: 1.29's times, never the regular season's ───────────────────────────────
 T('2a. the play-offs, 1 down (4:12 left): "CHI\'s pull is priced from about 2:30 left at 1 down (an estimate — play-offs unmeasured)" (PULL_SECS, 1.29\'s — said as the panel\'s estimate, 1.70.3 (B)\'s review)', () => is(say(GAME, G(2, 3, 252, PO)), "OTT up 1 with 4:12 left — CHI's pull is priced from about 2:30 left at 1 down (an estimate — play-offs unmeasured)"));
-T('2b. …in the window at 3:20 (it opens at 3:30): "priced as due now"', () => is(say(GAME, G(2, 3, 200, PO)), "OTT up 1 with 3:20 left — CHI's pull is priced as due now (about 2:30 left at 1 down — an estimate)"));
+T('2b. …in the window at 3:20 (it opens at 3:30): "CHI is in its priced pull window" (fcd1d42: "priced as due now" — 1.70.3 (B)\'s re-review)', () => is(say(GAME, G(2, 3, 200, PO)), 'OTT up 1 with 3:20 left — CHI is in its priced pull window (about 2:30 left at 1 down — an estimate)'));
 T('2c. …past it at 2:20', () => is(say(GAME, G(2, 3, 140, PO)), "OTT up 1 with 2:20 left — past CHI's priced pull time (about 2:30 at 1 down, an estimate) — it can come any moment"));
-T('2d. 2 down with 4:12 left: in the window (about 4:00 at 2 down — it opens at 5:00)', () => is(say(GAME, G(1, 3, 252, PO)), "OTT up 2 with 4:12 left — CHI's pull is priced as due now (about 4:00 left at 2 down — an estimate)"));
+T('2d. 2 down with 4:12 left: in the window (about 4:00 at 2 down — it opens at 5:00)', () => is(say(GAME, G(1, 3, 252, PO)), 'OTT up 2 with 4:12 left — CHI is in its priced pull window (about 4:00 left at 2 down — an estimate)'));
 T('2e. 2 down with ~7 min left: before it', () => is(say(GAME, G(1, 3, 400, PO)), "OTT up 2 with ~7 min left — CHI's pull is priced from about 4:00 left at 2 down (an estimate — play-offs unmeasured)"));
 T('2f. level late: about 2:30, an estimate', () => is(say(GAME, G(2, 2, 252, PO)), 'level with 4:12 left — whoever falls 1 behind: its pull is priced from about 2:30 left (an estimate)'));
 T('2g. (guard) 3 down: no pull there (1.29 has none) — its words, never PULL_3\'s ("seldom", "3:30")', () => { const x = say(GAME, G(0, 3, 252, PO)); return [x === 'OTT up 3 with 4:12 left — an empty net needs a one- or two-goal game late', x]; });
@@ -117,7 +119,7 @@ T('4d. "OTT Empty Net Goal" with OTT down 2 (CHI up 2, 4:12): OTT needs the lead
 T('4e. the play-offs, "CHI Empty Net Goal", CHI down 1: about 2:30, an estimate', () => is(say(CHI, G(2, 3, 252, PO)), 'OTT up 1 with 4:12 left — CHI needs the lead first — its pull is priced from about 2:30 left (an estimate)'));
 T('4f. 3 down: "OTT Empty Net Goal" (OTT up 3) PULL_3\'s words; "CHI Empty Net Goal" "CHI needs the lead first"', () => { const a = say(OTT, G(0, 3, 252)), b = say(CHI, G(0, 3, 252)); return [a === say(GAME, G(0, 3, 252)) && /CHI is in the 3-down pull window/.test(a) && b === 'OTT up 3 with 4:12 left — CHI needs the lead first', [a, b]]; });
 T('4g. level late: each side\'s question the game\'s words (whoever falls 1 behind)', () => { const a = say(OTT, G(2, 2, 252)), b = say(CHI, G(2, 2, 252)); return [a === b && a === 'level with 4:12 left — whoever falls 1 behind likely pulls its goalie from about 1:40 left', [a, b]]; });
-T('4h. 4 apart: either side\'s question "a pull 4 down is rare"', () => { const a = say(OTT, G(0, 4, 252)), b = say(CHI, G(0, 4, 252)); return [a === b && /a pull 4 down is rare — the panel prices none until it's closer$/.test(a), [a, b]]; });
+T('4h. 4 apart: the leader\'s question "a pull 4 down is rare", the side behind\'s "CHI needs the lead first" (fcd1d42: the rare words for both — 1.70.3 (B)\'s re-review)', () => { const a = say(OTT, G(0, 4, 252)), b = say(CHI, G(0, 4, 252)); return [a === say(GAME, G(0, 4, 252)) && /a pull 4 down is rare — the panel prices none until it's closer$/.test(a) && b === 'OTT up 4 with 4:12 left — CHI needs the lead first', [a, b]]; });
 T('4i. "No" says the same words as "Yes"', () => { const a = say(EN('CHI Empty Net Goal', 'CHI', 'No'), G(2, 3, 252)), b = say(CHI, G(2, 3, 252)); return [a === b && /needs the lead first/.test(a), a]; });
 
 // ─────────────────────────────── 5. the card and the Live board draw the tracker's words ───────────────────────────────
@@ -165,7 +167,7 @@ T('4i. "No" says the same words as "Yes"', () => { const a = say(EN('CHI Empty N
   // 2. the LIVE line's and the Total tile's own row say the card's clause (one screen, one wording)
   const row = (Sx, g) => { set(Sx, g); Sx.cur.sport = 'nhl'; return strip(Sx.nhlLiveHtml(rec)); };
   T('8.2a the LIVE line at 1-3 with 1:40 left: "OTT up 2, 1:40 left — past CHI\'s usual pull time (about 2:30 at 2 down) — it can come any moment, an empty-netter ~N%" (677305b: "the goalie pull is likely late" beside the card\'s "past CHI\'s usual pull time")', () => { const x = row(S, G(1, 3, 100)); return [/^OTT up 2, 1:40 left — past CHI's usual pull time \(about 2:30 at 2 down\) — it can come any moment, an empty-netter ~\d+%$/.test(x), x]; });
-  T('8.2b …the play-offs, 2 down at 4:40: "CHI\'s pull is priced as due now (about 4:00 left at 2 down — an estimate), an empty-netter ~N%"', () => { const x = row(S, G(1, 3, 280, PO)); return [/^OTT up 2, 4:40 left — CHI's pull is priced as due now \(about 4:00 left at 2 down — an estimate\), an empty-netter ~\d+%$/.test(x), x]; });
+  T('8.2b …the play-offs, 2 down at 4:40: "CHI is in its priced pull window (about 4:00 left at 2 down — an estimate), an empty-netter ~N%" (1.70.3 (B)\'s re-review: "priced as due now")', () => { const x = row(S, G(1, 3, 280, PO)); return [/^OTT up 2, 4:40 left — CHI is in its priced pull window \(about 4:00 left at 2 down — an estimate\), an empty-netter ~\d+%$/.test(x), x]; });
   {
     const bad = []; let n = 0;
     for (const post of [false, true]) for (const [a, h] of [[2, 3], [1, 3], [3, 2], [3, 1]]) for (const sx of [360, 330, 300, 252, 230, 211, 200, 161, 150, 140, 120, 101, 100, 80, 40, 5]) {
@@ -206,8 +208,10 @@ T('4i. "No" says the same words as "Yes"', () => { const a = say(EN('CHI Empty N
   {
     const bad = []; let n = 0;
     for (const post of [false, true]) for (const [a, h] of [[0, 4], [4, 0], [1, 6], [10, 0]]) for (const sx of [3000, 900, 600, 300, 150, 30]) for (const t of [GAME, CHI, OTT]) {
-      const x = say(t, G(a, h, sx, post ? PO : {})), m = Math.abs(a - h); n++; if (x !== `${a > h ? 'CHI' : 'OTT'} up ${m} with ${x && x.split(' with ')[1].split(' — ')[0]} — a pull ${m} down is rare — the panel prices none until it's closer`) bad.push([sx, x]); }
-    T(`8.5a 4 or more apart (${n} cards): "a pull 4 down is rare — the panel prices none until it's closer", never "no pull" (677305b: "no pull 4 down — …")`, () => [n > 100 && !bad.length, bad.slice(0, 3)]);
+      const x = say(t, G(a, h, sx, post ? PO : {})), m = Math.abs(a - h), lead = a > h ? 'CHI' : 'OTT', behind = t.team === (a > h ? 'OTT' : 'CHI'); n++;
+      const want = `${lead} up ${m} with ${x && x.split(' with ')[1].split(' — ')[0]} — ${behind ? `${a > h ? 'OTT' : 'CHI'} needs the lead first` : `a pull ${m} down is rare — the panel prices none until it's closer`}`; // (1.70.3 (B)'s re-review: the side behind's own question — its lead first)
+      if (x !== want) bad.push([sx, t.team, x]); }
+    T(`8.5a 4 or more apart (${n} cards): "a pull 4 down is rare — the panel prices none until it's closer" (the side behind's own question: "… needs the lead first"), never "no pull" (677305b: "no pull 4 down — …")`, () => [n > 100 && !bad.length, bad.slice(0, 3)]);
   }
   // 6. the play-offs' times are 1.29's, unmeasured: an estimate, never "usual"
   {
@@ -232,6 +236,37 @@ T('4i. "No" says the same words as "Yes"', () => { const a = say(EN('CHI Empty N
     T(`8.7a every form of the card's text (${forms.size} forms, ${n} cards — UTAH @ MONT, every margin, both questions' sides, Yes and No, the regular season and the play-offs, ~60 min to 0:05 left, the net empty) is 120 characters or fewer (the longest ${max}: "${maxT}") — 677305b's longest ran past it`, () => [n > 1500 && forms.size >= 20 && !long.length, long.slice(0, 3)]);
     T('8.7b (guard) the second panel clips the tracker\'s text at 120 (d2l)', () => [SRC.includes('<div class="d2l dim small">${esc(clip(st.txt, 120))}</div>'), '']);
   }
+}
+
+// ─────────────────────────────── 9. its re-review — each check fails on fcd1d42, but its guard ───────────────────────────────
+{
+  const clause = x => (x ? x.slice(x.indexOf(' — ') + 3) : null), row = (Sx, g) => { set(Sx, g); Sx.cur.sport = 'nhl'; return strip(Sx.nhlLiveHtml(rec)); };
+  // N2: the play-offs' window, as the regular season's ("in its … pull window"), never "due now" — the walk's pull share is 0 at its start
+  T('9.1a the play-offs, 1 down at 3:00 (its window, 3:30 to 2:30): "CHI is in its priced pull window (about 2:30 left at 1 down — an estimate)" (fcd1d42: "CHI\'s pull is priced as due now")', () => is(say(GAME, G(2, 3, 180, PO)), 'OTT up 1 with 3:00 left — CHI is in its priced pull window (about 2:30 left at 1 down — an estimate)'));
+  {
+    const bad = []; let n = 0;
+    for (const [a, h, m] of [[2, 3, 1], [3, 2, 1], [1, 3, 2], [3, 1, 2]]) { const P = S.PULL_SECS[m], tr = a < h ? 'CHI' : 'OTT';
+      for (let sx = P + 60; sx >= P; sx -= 10) { const g = G(a, h, sx, PO), x = clause(say(GAME, g)), r = sx <= 360 ? row(S, g) : null; n++;
+        const want = `${tr} is in its priced pull window (about ${Math.floor(P / 60)}:${String(P % 60).padStart(2, '0')} left at ${m} down — an estimate)`;
+        if (x !== want || (r != null && !r.includes(` — ${want}, an empty-netter ~`)) || /due now|\b(usual|usually|typically|likely)\b/.test(x)) bad.push([`${a}-${h}`, sx, x, r]); } }
+    T(`9.1b …every card in the play-offs' window (${n}: either side 1 or 2 down, its start to its middle) says it, and the LIVE row the same clause; never "due now"`, () => [n > 20 && !bad.length, bad.slice(0, 3)]);
+  }
+  // N3: PULL_3W reads a curve at half its peak from its first point, and an empty PULL_3 neither throws at load nor says a 3-down pull
+  const P3 = 'const PULL_3 = [[600, 0], [480, 0.024], [300, 0.159], [210, 0.26], [150, 0.24], [105, 0.226], [75, 0.199], [45, 0.122], [15, 0.077]]';
+  const with3 = arr => { if (!SRC.includes(P3)) return { err: 'no PULL_3 line' }; try { return { S: mk(NAMES.filter(n => has(n.replace(/^~/, ''))), { src: SRC.replace(P3, `const PULL_3 = ${arr}`) }) }; } catch (e) { return { err: String((e && e.message) || e) }; } };
+  {
+    const L = with3('[[600, 0.2], [300, 0.3], [150, 0.1], [15, 0.05]]'), w = L.S && L.S.pullWin ? L.S.pullWin(3, 450, false) : null; // (a copy without pullWin — 1.70.2 — fails the check, never the file)
+    const x = L.S ? (() => { const g = set(L.S, G(0, 3, 450)); const r = L.S.trackPick(GAME, false, rec, g, []); return r ? r.txt : null; })() : null;
+    T('9.2a PULL_3 made up with its first point above half its peak (0.2 of 0.3, at 10:00): the window opens there — 3 down at 7:30 "in the 3-down pull window (most often around 5:00 left)" (fcd1d42: the search began at the peak and the window shrank to nothing — "may pull 3 down from about 5:00 left — most often around 5:00")', () => [!L.err && w && w.k === 'open' && w.O === 600 && w.P === 300 && x === 'OTT up 3 with ~8 min left — CHI is in the 3-down pull window (most often around 5:00 left)', L.err || [w, x]]);
+  }
+  {
+    const L = with3('[]'), ok = L.S && L.S.pullWin && L.S.pullSay, w = ok ? L.S.pullWin(3, 252, false) : null, x = ok ? L.S.pullSay(3, 252, false, 'CHI', false) : null, y = ok ? L.S.pullSay(1, 252, false, 'CHI', false) : null;
+    T('9.2b …and an empty PULL_3: the script loads (fcd1d42: the reduce of an empty array threw at load), says no 3-down pull ("none": 1.29\'s words), and the 1-down words stand', () => [!L.err && w && w.k === 'none' && x === 'an empty net needs a one- or two-goal game late' && y === 'CHI likely pulls its goalie from about 1:40 left at 1 down', L.err || [w, x, y]]);
+  }
+  T('9.2c (guard) today\'s PULL_3: the window as before (its peak 3:30, half of it at 5:40)', () => { const w = S.pullWin(3, 252, false); return [w && w.P === 210 && w.O === 340, w]; });
+  // N4: the side behind's own question at 4+ down (and 3 down in the play-offs): its lead first, as at 3 down
+  T('9.3a "CHI Empty Net Goal" with CHI 4 down (4:12): "OTT up 4 with 4:12 left — CHI needs the lead first" (fcd1d42: "a pull 4 down is rare — …")', () => is(say(CHI, G(0, 4, 252)), 'OTT up 4 with 4:12 left — CHI needs the lead first'));
+  T('9.3b …the play-offs, CHI 3 down: the same (fcd1d42: "an empty net needs a one- or two-goal game late"); the game\'s question keeps 1.29\'s words', () => { const a = say(CHI, G(0, 3, 252, PO)), b = say(GAME, G(0, 3, 252, PO)); return [a === 'OTT up 3 with 4:12 left — CHI needs the lead first' && b === 'OTT up 3 with 4:12 left — an empty net needs a one- or two-goal game late', [a, b]]; });
 }
 
 // ─────────────────────────────── 7. the price as 1.70.2's at every state (a guard) ───────────────────────────────
