@@ -337,7 +337,8 @@ const box = (m, a, h) => [{ teamId: 1, statValues: [...m.tb[0].statValues, ...sv
 
 // ── 9. 📈: each league's added time against what the panel said ─────────────────────────────────────────────────────────────────
 {
-  const store = { socadd: { v: 1, all: [66, 55, 14], lg: { 'Premier League': [36, 30, 8], 'La Liga': [10, 10, 2], Bundesliga: [20, 15, 4] } } };
+  const SAK = (SRC.match(/SA_KEY = '([a-z0-9]+)'/) || [])[1] || 'socadd'; // (1.70.1 (w2) review: the measure's key as the script names it — 'socadd2' since it was begun afresh)
+  const store = { [SAK]: { v: 1, all: [66, 55, 14], lg: { 'Premier League': [36, 30, 8], 'La Liga': [10, 10, 2], Bundesliga: [20, 15, 4] } } };
   const X = load(['saRecHtml', 'recordHtml', 'saFactor'], store);
   const r = T(() => ({ s: strip(X.saRecHtml ? X.saRecHtml('soccer') : ''), nba: X.saRecHtml ? X.saRecHtml('nba') : 'x', f: X.saFactor('Premier League'), f2: X.saFactor('Bundesliga') }));
   check('9a: "Added time by league": the Premier League 1.20× (8 halves), the Bundesliga 1.33× (4) — each with the factor the panel now uses — and every league 1.20× (14); La Liga\'s 2 halves left out',
