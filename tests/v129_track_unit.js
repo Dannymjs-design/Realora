@@ -2,7 +2,7 @@
 // "goes to N if it wins", the shoot-out's words, the Projections tab's Final), hockey's pulled goalie, baseball's extra innings and a game
 // level from the 9th on, the soccer Projections tab's part being played — and a before / after grid: every other state priced exactly as
 // 1.28's script priced it (p, words, numbers, scoreDecided, the Projections tab), compared with that script itself when git has it.
-//   node tests/v129_track_unit.js
+//   node tests/v129_track_unit.js            (RP_FILE=<another copy of the script> runs it against that copy)
 const path = require('path');
 const { load, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git'); // (1.70.0: a commit this checkout lacks fails in a shallow clone — tests/_git.js)
@@ -12,13 +12,17 @@ const { clk169 } = require('./_n169'); // (1.69.0 (h1): 1.28's clocks in Real's 
 const NAMES = ['trackPick', 'liveBase', 'fracLeftRaw', 'scoreDecided', 'pickState', 'projLive', 'cur', 'bandOf', 'bandTxt', 'xiLeft', 'xiPlayOn', 'xiRuns', 'extBase',
   'PULL_SECS', 'PULL_SHARE', 'PULL_RAMP', 'EN_RATE', 'X_RATE', 'XI_RUNS_MLB', 'endState', 'liveNumsHtml', 'woHalf', 'sideDist', 'xiGame', 'xiView', 'fmtSigned'];
 // (1.63.13: soccer's rest learns from what the game shows after the reading — gameOpen, checked in v16313_unit.js; this comparison with an older version is made with it switched off, so it still shows nothing ELSE changed)
-const SRC_NO_OPEN = (() => { const s0 = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), k = 'function gameOpen(expSince, goals, xgSince) {'; if (!s0.includes(k)) throw new Error('gameOpen not found'); return s0.replace(k, `${k} return 1;`); })();
+const SRC_NO_OPEN = (() => { const s0 = require('fs').readFileSync(process.env.RP_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), /* (1.70.3 (A): RP_FILE runs it against another copy) */ k = 'function gameOpen(expSince, goals, xgSince) {'; if (!s0.includes(k)) throw new Error('gameOpen not found'); return s0.replace(k, `${k} return 1;`); })();
 const S = load(NAMES, {}, { src: SRC_NO_OPEN });
 let OLD = null, why = '';
 try { // the script this unit started from (1.28 + wave 1) — the grid's "before"
   const src = gitShow('a932a06'); if (src == null) throw new Error('git show a932a06 could not be read');
   OLD = load(NAMES.filter(n => ['trackPick', 'liveBase', 'fracLeftRaw', 'scoreDecided', 'pickState', 'projLive', 'cur', 'endState'].includes(n)), {}, { src });
 } catch (e) { why = String(e.message || e).split('\n')[0]; }
+// (1.70.3 (A), its review, finding 7: basketball's "End 4th" level and overtime states — priced anew — are compared with 1.70.2 as merged
+//  in everything the change doesn't mean to move: all but the price, the note's words, and the overtime's measured points and spread)
+let V2 = null;
+try { const s2 = gitShow('5d23c56'), k = 'function gameOpen(expSince, goals, xgSince) {'; if (s2) V2 = load(['trackPick', 'liveBase', 'scoreDecided', 'projLive', 'cur', 'endState'], {}, { src: s2.includes(k) ? s2.replace(k, `${k} return 1;`) : s2 }); } catch { V2 = null; }
 
 const TEAMS = {
   nhl: [{ id: 1, key: 'BOS', name: 'Bruins' }, { id: 2, key: 'TOR', name: 'Maple Leafs' }],
@@ -400,7 +404,7 @@ else {
   // a few more in MLB's play-offs (1.29 review: their "decided by" is now walk-off-aware too — onTie for every baseball game — so a baseball
   // margin question is compared below by its words and its direction, not its exact price)
   STATES.mlbpost = STATES.mlb.map(([g, p]) => [{ ...g, seasonType: 'post' }, p]); PICKS.mlbpost = [...PICKS.mlb, tp('Game decided by 1 run', 'Yes', 'game', 'other'), tp('Winning Margin', 'NYY by 2+', 'NYY', 'other')]; READS.mlbpost = READS.mlb;
-  let n = 0, diff = [], nBb = 0, nLvl = 0, nSoc = 0, nOt = 0, nFin = 0, nWalk = 0, nXi = 0, nSt = 0, nPl = 0; const bbMoved = [], socBad = [], otBad = [], walkBad = [], xiBad = [], stBad = [];
+  let n = 0, diff = [], nBb = 0, nLvl = 0, nSoc = 0, nOt = 0, nFin = 0, nWalk = 0, nXi = 0, nSt = 0, nPl = 0, nO3 = 0, nO3c = 0, nMb = 0; const bbMoved = [], socBad = [], otBad = [], walkBad = [], xiBad = [], stBad = [], o3Bad = [], mbBad = [];
   for (const sp of Object.keys(STATES)) for (const rec of READS[sp]) for (const [g, per] of STATES[sp]) {
     const sport = g.sport;
     for (const X of [S, OLD]) set(X, g, per);
@@ -423,6 +427,23 @@ else {
     //  compared here as the drift trigger prices them, without it (noEn), and their Projections tab not at all)
     const B0x = /^(nba|wnba|ncaam|ncaaw)$/.test(sport) ? S.liveBase(rec, g) : null, fgN = !!(B0x && (B0x.hs || (B0x.cs && B0x.cs.fg)));
     const nE = fgN ? { noEn: true } : undefined;
+    // (1.70.3 (A): basketball level at "End 4th" and in an overtime is priced anew by design — the overtime as measured offline on ESPN's
+    //  public finals (OT_HOOPS: its points, its margin's and its total's spread; OT_LVL: its own level end; the tip's foul game at "End
+    //  4th" — NBA "+3.5" at "End 4th" level 81.7% → 72.1%, where 288 such games held 68.6%), checked in tests/v1703a_unit.js. Here only
+    //  what the score settles there — scoreDecided and the tracker's ✓ / ✗ —, as the NHL's walked states above)
+    if (B0x && (B0x.otNext || B0x.inOT)) {
+      nO3++;
+      for (const t of PICKS[sp]) { const R1 = S.trackPick(t, false, rec, g, []), R0 = OLD.trackPick(t, false, rec, g, []), d1 = S.scoreDecided(t, t.pick, g, rec.names, sport), d0 = OLD.scoreDecided(t, t.pick, g, rec.names, sport); n++; if (d1 !== d0 || (R1 && R1.done) !== (R0 && R0.done)) o3Bad.push(`${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}: ${R0 && R0.done} / ${d0} ≠ ${R1 && R1.done} / ${d1}`);
+        // (1.70.3 (A), its review, finding 7: everything else there as 1.70.2's — its words (the note "· overtime if it ends level" aside,
+        //  1.70.1's own words), the numbers, the settled marks and the Projections tab below —, all but the price and what the overtime's
+        //  measured figures move by design: the points still to come (OT_HOOPS's r — "expected ~N more", nums.more) and the spread (s))
+        if (!V2) continue; set(V2, g, per);
+        const R2 = V2.trackPick(t, false, rec, g, []), d2 = V2.scoreDecided(t, t.pick, g, rec.names, sport), q = x => { if (x == null) return 'null'; const a = JSON.parse(sig(x)); a.p = 'p'; a.txt = String(a.txt).replace(/ · overtime if it ends level$/, '').replace(/\(expected ~[\d.]+ more\)/, '(expected ~N more)'); if (a.nums) { if (a.nums.more != null) a.nums.more = 'more'; if (a.nums.spread && a.nums.spread.s != null) a.nums.spread.s = 's'; } return JSON.stringify(a); }, s1 = q(R1), s2 = q(R2);
+        nO3c++; if (s1 !== s2 || d1 !== d2) o3Bad.push(`vs 1.70.2: ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}: ${s2} / ${d2} ≠ ${s1} / ${d1}`); }
+      if (V2) { set(V2, g, per); const P1 = S.projLive(rec, rec.pred), P2 = V2.projLive(rec); for (const P of [P1, P2]) if (P) P.__parts = (rec.pred.period_points || []).map(row => P.part(row));
+        const pq = P => (P ? partSig({ ...P, fin: P.fin && { ...P.fin, more: 'more' } }) : 'null'); nO3c++; if (pq(P1) !== pq(P2)) o3Bad.push(`vs 1.70.2: ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} projLive: ${pq(P2)} ≠ ${pq(P1)}`); }
+      continue;
+    }
     const b1 = baseSig(S.liveBase(rec, g, nE)), b0 = baseSig(OLD.liveBase(rec, g));
     n++; if (b1 !== b0) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} liveBase: ${b0} ≠ ${b1}`);
     for (const t of PICKS[sp]) {
@@ -431,6 +452,13 @@ else {
       if (/^(mlb|ncaabb)$/.test(sport) && /decided by/i.test(t.market) && r1 !== r0) { // (a level end is now played on by the walk-off's rule: "or fewer" only ever likelier)
         const a1 = JSON.parse(r1), a0 = JSON.parse(r0); nBb++;
         if (!(a1.txt === a0.txt && a1.done === a0.done && a1.p >= a0.p - 1e-12 && a1.p - a0.p < 0.1 && d1 === d0)) bbMoved.push(`${sp} ${g.periodName} ${t.market}: ${a0.p} → ${a1.p}`);
+        continue;
+      }
+      // (1.70.3 (A): basketball's "decided by N or fewer" — a level end goes on to an overtime whose margin is now the measured one
+      //  (otSd: NBA 5.41 from the tip, 1.28's 3.87): its price alone moves, by under 3 points; its words, ✓ / ✗ and the rest as 1.28's)
+      if (/^(nba|wnba|ncaam|ncaaw)$/.test(sport) && /decided by/i.test(t.market) && r1 !== r0) {
+        const a1 = JSON.parse(r1), a0 = JSON.parse(r0), p1 = a1.p; nMb++; a1.p = a0.p;
+        if (!(JSON.stringify(a1) === JSON.stringify(a0) && d1 === d0 && Math.abs(p1 - a0.p) < 0.03)) mbBad.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}: ${r0} ≠ ${r1}`);
         continue;
       }
       // (1.68.0 (h) review: "Extra innings" in the 9th by its halves — Real's words (xiLeft), the walk-off's rule at each side's half-inning
@@ -470,7 +498,10 @@ else {
   check(`grid: the one- or two-goal 3rd periods inside 10:00 (${nWalk}, 1.65.0 (e)) are all walked — the pull's lift on`, nWalk >= 4 && !walkBad.length, walkBad.join(' | '));
   check(`grid: the NHL's other regulation states (${nSt}, 1.70.1 (n)) are all priced by the state walk, and what the score settles there is 1.28's`, nSt >= 4 && !stBad.length, stBad.slice(0, 6).join(' | '));
   check(`grid: baseball's "Extra innings" in the 9th (${nXi}, 1.68.0 (h) review): its top open in words naming the half, the home side ahead at "Bot 9th" settled — no extra innings`, nXi >= 4 && !xiBad.length, xiBad.slice(0, 4).join(' | '));
-  check(`grid: basketball's states the foul game or the late shape moves still have their Projections tab compared, as the drift trigger prices it (${nPl}, round 5 of 1.70.1)`, nPl >= 4, nPl);
+  check(`grid: basketball level at "End 4th" and in an overtime (${nO3}, 1.70.3 (A)) priced anew — what the score settles there 1.28's, and everything but the price, the note's words and the overtime's measured points and spread 1.70.2's (${nO3c} compared; its review, finding 7)`, nO3 >= 2 && nO3c >= 20 && !o3Bad.length, o3Bad.slice(0, 6).join(' | '));
+  if (!V2) noHistory(check, '5d23c56', 'grid: basketball\'s overtime states against 1.70.2');
+  check(`grid: basketball's "decided by N or fewer" (${nMb} moved, 1.70.3 (A)): only its price, by under 3 points — the overtime's measured margin`, nMb >= 1 && !mbBad.length, mbBad.slice(0, 6).join(' | '));
+  check(`grid: basketball's states the foul game or the late shape moves still have their Projections tab compared, as the drift trigger prices it (${nPl}, round 5 of 1.70.1; 1.70.3 (A): the overtime's state, 104-102, is left out above with "End 4th" level — priced anew —, so two readings' late 4th remain)`, nPl >= 2, nPl);
   check(`grid: ${n} prices, words, numbers, scoreDecided and Projections-tab rows outside the states this unit changed — identical to 1.28's`, diff.length === 0, diff.slice(0, process.env.ALLDIFF ? 999 : 6).join(' | ') || `${n} compared`);
   check(`grid: ${nLvl} lines level late in regulation (NFL 21-21 with 0:40 — the NHL's 3-3 with 1:00 left is the state walk's since 1.70.1 (n)) lost only their calm band — the rest as 1.28's`, nLvl >= 4, nLvl);
   // and the states it did change differ (the grid would be blind otherwise)
