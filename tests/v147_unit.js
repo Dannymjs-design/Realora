@@ -194,6 +194,9 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
     const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
     const tilesOf = h => String(h).replace(/<div class="gtot">[\s\S]*?<\/div>/g, '').split('class="tile').slice(1).map(x => strip('<' + x.split('</div></div>')[0]));
     // (1.63.5: a Live view tile in play lists its lines — nested — read whole)
+    // (1.70.3 (C): soccer's corners and cards rows under the goals' carry their own "on track for" — a corners or cards card's number, not the
+    //  tile's — so the Total tile is read without them where its own number is counted: noCnt)
+    const noCnt = h => String(h || '').replace(/<div class="lw skct"[^>]*>.*?<\/div>/g, '');
     const tileOf = (h, k) => { const s = String(h), i = s.indexOf(`<div class="k">${k}</div>`); if (i < 0) return ''; const st = s.lastIndexOf('<div class="tile', i); let d = 0, j = st; const re = /<\/?div\b/g; re.lastIndex = st; let m; while ((m = re.exec(s))) { d += m[0] === '<div' ? 1 : -1; if (!d) { j = m.index + 6; break; } } return s.slice(st, j); };
     const ladRows = h => [...String(h).matchAll(/<div class="lr( sf)?"><span class="ll">([^<]*)<\/span> <span class="g-[a-f]">(\d+)%<\/span>(?:<div class="lw">([^<]*)<\/div>)?<\/div>/g)].map(m => ({ line: m[2], p: +m[3], note: m[4] || '', safe: !!m[1] }));
     const cardPct = (h, line) => { const m = new RegExp(`<b>${line.replace(/[+.]/g, c => `\\${c}`)}</b></span><span class="conf lpct[^"]*"[^>]*>(\\d+)%`).exec(h); return m ? +m[1] : null; };
@@ -207,7 +210,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
       X.view.tab = 'team'; X.view.lmode = o.lmode ?? null; if (o.which) X.view.which = o.which;
       const h = String(X.predHtml()), tl = tilesOf(h);
       const lad = !o.lmode && /<div class="tile lad">/.test(h); // (1.63.5: the Live view's tiles in play — their lines, read whole)
-      return { h, W: tl.find(x => /^Winner/.test(x)) || '', Sp: lad ? strip(tileOf(h, 'Spread')) : tl.find(x => /^Spread/.test(x)) || '', To: lad ? strip(tileOf(h, 'Total')) : tl.find(x => /^Total/.test(x)) || '', SpL: ladRows(tileOf(h, 'Spread')), ToL: ladRows(tileOf(h, 'Total')) };
+      return { h, W: tl.find(x => /^Winner/.test(x)) || '', Sp: lad ? strip(tileOf(h, 'Spread')) : tl.find(x => /^Spread/.test(x)) || '', To: lad ? strip(noCnt(tileOf(h, 'Total'))) : tl.find(x => /^Total/.test(x)) || '', SpL: ladRows(tileOf(h, 'Spread')), ToL: ladRows(tileOf(h, 'Total')) };
     };
     { // the user's case: the likeliest outcome under the winner's bar
       const X = mk(), s = scene(X, 1, 1, 45), m = /^Winner FUL or Draw (\d+)% now FUL to win: a coin flip now · read at 1-1: FUL or Draw 66%$/.exec(s.W);
@@ -279,7 +282,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
       const card = line => { const i = s.h.indexOf(`<b>${line}</b></span><span class="conf lpct`); if (i < 0) return null; const m = /<span class="lt"[^>]*><span class="lc[^"]*">([^<]+)<\/span> left · on track for <b class="lp[^"]*">([^<]+)<\/b>/.exec(s.h.slice(i)); return m ? { left: m[1], p: m[2] } : null; };
       // (1.63.5 — the user: "i could've picked a over 0.5 early on and now its slowly going down": "on track for" left the tiles; their head's
       //  time left ticks with the clock as the card's does, in whole seconds)
-      const sp = tileOf(s.h, 'Spread'), to = tileOf(s.h, 'Total'), w = tl.find(x => /"k">Winner/.test(x)) || ''; void proj;
+      const sp = tileOf(s.h, 'Spread'), to = noCnt(tileOf(s.h, 'Total')), w = tl.find(x => /"k">Winner/.test(x)) || ''; void proj;
       const clk = h => (/<span class="lt"[^>]*data-t="1"[^>]*data-cw="1"[^>]*><span class="lc[^"]*">(\d+:\d\d)<\/span>/.exec(h) || [])[1] || null, cl = card('Under 3.5');
       check('Live, 1-1 in the 30th: the Spread and Total tiles carry "on track for" once, beside their head\'s time left (1.63.10), which ticks with the clock (data-t="1"), in whole seconds — the number in the same ticking span', [sp, to].every(h => (strip(h).match(/on track for/g) || []).length === 1 && / left · on track for (?:level\b|(?:TOT |FUL )?(?:by )?\d)/.test(strip(h)) /* (1.69.0 (k): a margin in words — "FUL by 0.1", "level"; the user's "Yes go with the recommendation") */ && /<span class="lt"[^>]*data-t="1"[^>]*><span class="lc[^"]*">\d+:\d\d<\/span> left · on track for <b class="lp">/.test(h)) && !!clk(sp) && !!clk(to), [strip(sp), strip(to)]);
       check('…the same time left as the card of that line, without its tenths', !!cl && clk(to) === cl.left.replace(/\.\d$/, ''), [clk(to), cl]);

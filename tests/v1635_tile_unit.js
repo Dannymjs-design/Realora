@@ -17,6 +17,9 @@ const part = (name, fn) => { console.log(`\n── ${name}`); try { return fn();
 const L0 = (names, store = {}, opts = {}) => { try { return load(names, store, { file: FILE, ...opts }); } catch (e) { return null; } };
 const txt = h => String(h || '').replace(/<div/g, '\n<div').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/[ \t]+/g, ' ').replace(/\n\s*/g, '\n').trim();
 const flat = h => txt(h).replace(/\n/g, ' ').replace(/\s+/g, ' ').trim();
+// (1.70.3 (C): soccer's corners and cards rows under the goals' carry their own "on track for" — a corners or cards card's number, not the
+//  tile's — so the tile's own number is counted without them: noCnt)
+const noCnt = h => String(h || '').replace(/<div class="lw skct"[^>]*>.*?<\/div>/g, '');
 const OT1 = s => (String(s).match(/on track for/g) || []).length === 1 && / left · on track for (?:level\b|(?:[A-Z]{2,4} by )?\d+(?:\.\d)?\b)/.test(String(s)); // (1.69.0 (k): a margin in words as Results writes it — "BOS by 8.3", "level" — the user's "Yes go with the recommendation"; it was "BOS +8.3"; 1.63.10, the user: "can the live projection be inputed next to the time left?" — once, right after the time left; never a high / low / avg)
 /** A tile's HTML from a panel's HTML, by its key — whole, nested divs and all. */
 const tileOf = (h, k) => { const s = String(h), i = s.indexOf(`<div class="k">${k}</div>`); if (i < 0) return ''; const st = s.lastIndexOf('<div class="tile', i); let d = 0, j = st; const re = /<\/?div\b/g; re.lastIndex = st; let m; while ((m = re.exec(s))) { d += m[0] === '<div' ? 1 : -1; if (!d) { j = m.index + 6; break; } } return s.slice(st, j); };
@@ -161,7 +164,7 @@ part('The Live view: the Spread and Total tiles in play, a soccer game read at h
   Object.assign(X.cur, { sport: 'soccer', key: 'soccer:7', gameId: 7, game: g, gameAt: Date.now(), data: rec, preds: { pre: null, live: rec, half: null, live2: null }, phase: 'done', liveBox: m.box, liveTeamBox: m.tb, livePeriods: [{ label: '1st', sequence: 1, awayTeamScore: 1, homeTeamScore: 1 }, { label: '2nd', sequence: 2, awayTeamScore: 0, homeTeamScore: 0 }], boxAt: Date.now() });
   X.view.tab = 'team'; X.view.lmode = null;
   const h = String(X.predHtml()), To = tileOf(h, 'Total'), Sp = tileOf(h, 'Spread');
-  check('the Total tile: the score so far, the lines with their chance now, the 85% line marked — "on track for" once beside the time left (1.63.10), no high / low / avg', /2 so far · \d+:\d\d left/.test(flat(To)) && rowsOf(To).length >= 2 && rowsOf(To).some(r => r.safe && r.pct >= 85) && OT1(flat(To)) && !/\bhigh \d|\bavg\b/.test(flat(To)), flat(To));
+  check('the Total tile: the score so far, the lines with their chance now, the 85% line marked — "on track for" once beside the time left (1.63.10), no high / low / avg', /2 so far · \d+:\d\d left/.test(flat(To)) && rowsOf(To).length >= 2 && rowsOf(To).some(r => r.safe && r.pct >= 85) && OT1(flat(noCnt(To))) && !/\bhigh \d|\bavg\b/.test(flat(To)), flat(To));
   check('the Spread tile: a side\'s handicaps a goal and more (never ±0.5 — the Winner tile\'s), its chance now', rowsOf(Sp).length >= 1 && rowsOf(Sp).every(r => /^(FUL|TOT) [+−][1-9]\.5$/.test(r.line)) && OT1(flat(Sp)), flat(Sp));
   check('no tile in play carries the old ticking "on track for" line (tpj with a projection)', !/class="tpj"><span class="lt"/.test(h) && !/on track for/.test(flat(tileOf(h, 'Winner'))), '');
 });
