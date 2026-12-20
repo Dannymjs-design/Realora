@@ -295,7 +295,7 @@ T('F4 "Wait for the drop" for a line that can\'t lose: the nearest line at the b
   T('F8 the bands are said against a pace expected from each side\'s own scoring — the stand-in they were measured against — never as against a reading like this one (1.70.1 (n)\'s first build: "in games 18+ under at the half")', () => [/in past games 18\+ under their expected pace at the half/.test(h1) && /not a reading\)\.$/.test(h1), h1]);
   let lt = null; try { lt = S4.ladTot(nba); } catch { lt = null; }
   const ht = lt && lt.html || '', iH = ht.indexOf('lhd'), iG = ht.indexOf('lglk'), iB = ht.indexOf('class="lr');
-  T('R4 … on the Total tile in play, under its head and above its lines', () => [iH >= 0 && iG > iH && (iB < 0 || iG < iB), [iH, iG, iB]]);
+  T('R4 … on the Total tile in play, under its head, after its lines, in the tile\'s "▸ N more" (1.70.10 (b): the over / under lines right under the head — the owner\'s "zero … buried primary numbers" — and the context rows folded; was under the head and above the lines)', () => [iH >= 0 && iG > iH && iB > iH && iG > iB && ht.lastIndexOf('class="exw" hidden', iG) > iB, [iH, iG, iB]]);
   on('nba', G4('nba', 64, 65, 3, 6, 0), rows([22, 25], [23, 25], [19, 15], null), nba);
   T('R4 … through the 2nd half, from Real\'s rows of the 1st (a row after it filled in)', () => [/ran 22 under/.test(L('nba', nba)), L('nba', nba)]);
   on('nba', G4('nba', 74, 79, 2, 0, 0, { periodName: 'Half' }), rows([37, 40], [37, 39], null, null), nba);

@@ -85,7 +85,8 @@ part('[2] Real\'s lines: read as numbers only, matched to the waiting total, "th
   check('[2] the strip on top of Team picks says it too: "Real Under 5.5 — the drop is here"', /Real Under 5\.5 — the drop is here/.test(strip1), strip1);
   X.bookLive.set('soccer:7', { at: Date.now(), linesAt: Date.now(), lines: new Map() });
   const c = show(0.4), uc = row(c.rows, /Total Goals Under 3\.5/);
-  check('[2] Real read but none of its lines is this total: said plainly', /None of Real's lines is this total as one line now \(read just now\)/.test(uc), uc);
+  // (1.70.10 c: the sentence the same on every row is said once under the rows — "is any of these totals" —, a row's own otherwise)
+  check('[2] Real read but none of its lines is this total: said plainly', /None of Real's lines is this total as one line now \(read just now\)/.test(uc) || (/None of Real's lines is any of these totals as one line now \(read just now\)/.test(c.html) && !/is this total as one line/.test(c.html)), uc);
   X.bookLive.set('soccer:7', { at: Date.now(), linesAt: null, lines: new Map(), failed: 1 });
   const cf = show(0.4), ucf = row(cf.rows, /Total Goals Under 3\.5/);
   check('(review) [2] the first read failed: "Real\'s line couldn\'t be read just now" — never "none of its lines"', /Real's line couldn't be read just now/.test(ucf) && !/None of Real's lines/.test(ucf), ucf);

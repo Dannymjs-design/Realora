@@ -227,7 +227,7 @@ const ST = { settings: { minConf: 60, learn: true, totalsHigh: true } };
   const was = Date.now; let tile = null;
   try { for (let i = 0; i <= 10; i++) { Date.now = () => realNow() + i * 60000; onScreen(S, r, game({ period: 3, periodName: '3', timeRemainingMinutes: 10 - i, timeRemainingSeconds: 0, awayTeamScore: 30 + (i >> 1), homeTeamScore: 38 + (i - (i >> 1)) })); try { S.trdGameNums(); } catch { /* none */ } }
     tile = S.ladTot(r); } finally { Date.now = was; }
-  const rows = txt(tile && tile.html).split(/(?=(?:Over|Under) \d+\.5 \d+%)/).filter(x => /← the line past the 85% bar now/.test(x));
+  const rows = txt(tile && tile.html).split(/(?=(?:Over|Under) \d+\.5 \d+%)/).filter(x => /← the line past the 85% bar now/.test(x)).map(x => x.split(/ [↗↘] /)[0]); // (1.70.10 (b): the tile's trend row now follows its lines — each row's words are cut at it)
   const oR = rows.find(x => /^Over/.test(x)) || '', uR = rows.find(x => /^Under/.test(x)) || '';
   T('12b. the Total tile names "the total running cold" on its Over past the bar only, never on its Under (both said it)', () => [!!oR && !!uR && /running cold/.test(oR) && !/running cold/.test(uR), rows]);
 }

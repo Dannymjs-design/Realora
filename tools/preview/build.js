@@ -14,7 +14,7 @@
 //
 //   audit.json, audit.md   with --audit: each view measured on the live page right after its capture (tools/preview/audit.js)
 //
-//   node tools/preview/build.js [--only=view,view…] [--out=dir] [--phone | --desktop] [--jobs=4] [--audit] [--list [--json]]
+//   node tools/preview/build.js [--only=view,view…] [--out=dir] [--phone | --desktop] [--jobs=4] [--audit] [--first-list] [--list [--json]]
 'use strict';
 const fs = require('fs'), path = require('path');
 const H = require('./harness.js'), FX = require('./fixtures.js'), A = require('./audit.js');
@@ -25,6 +25,11 @@ const OUT = path.resolve(opt('out') || path.join(ROOT, 'preview'));
 const ONLY = opt('only') ? new Set(String(opt('only')).split(',').map(s => s.trim()).filter(Boolean)) : null;
 const JOBS = Math.max(1, +opt('jobs') || 4);
 const AUDIT = !!opt('audit');
+// (1.70.10) The games list's explainer folds for good once seen (exSeen's 'mxintro', 1.70.6's first-sight rule): the list views are built as
+// the owner sees them from his second list on — the mark seeded two hours old. --first-list leaves it out: the first list after 1.70.10, the
+// explainer open its 3 minutes.
+const FIRST_LIST = !!opt('first-list');
+const listSeen = st => (FIRST_LIST ? st : { ...st, exSeen: { ...(st.exSeen || {}), mxintro: Date.now() - 2 * 3600e3 } });
 const DEVICES = opt('phone') && !opt('desktop') ? ['phone'] : opt('desktop') && !opt('phone') ? ['desktop'] : ['desktop', 'phone'];
 
 const HOUR = 3600e3, MIN = 60e3;
@@ -227,7 +232,7 @@ async function nokeyScenario(B, device) {
 async function multiScenario(B, device) {
   const T = FX.TEAMS.nba, games = [FX.makeGame({ sport: 'nba', id: 880101, away: T[0], home: T[1], T0 }), FX.makeGame({ sport: 'nba', id: 880102, away: T[2], home: T[3], T0: T0 + 30 * MIN, seed: 7 }),
     FX.makeGame({ sport: 'nba', id: 880103, away: T[4], home: T[5], T0: T0 + 60 * MIN, seed: 11 })];
-  const S = await H.session(B, { device, games, store: { settings: { ...SETTINGS, auto: false } } });
+  const S = await H.session(B, { device, games, store: listSeen({ settings: { ...SETTINGS, auto: false } }) });
   try {
     await S.open(games[0], 0);
     await H.until(() => H.has(S.page, '[data-act="pickHead"]'), 30000); await H.sleep(1500); await unfold(S); await H.sleep(500);
@@ -285,7 +290,7 @@ async function mlistScenario(B, device) {
   const LIVE = [{ period: 3, min: 4, sec: 10, a: 58, h: 89 }, { period: 4, min: 2, sec: 40, a: 101, h: 99 }, { period: 2, min: 6, sec: 0, a: 44, h: 47 }, { period: 3, min: 9, sec: 30, a: 70, h: 66 }, { period: 4, min: 7, sec: 5, a: 88, h: 92 }, { period: 3, min: 1, sec: 50, a: 84, h: 71 }];
   const G = [30, 31, 32, 33, 34, 35, 36, 37, 40, 41, 42, 43, 44].map((m, i) => FX.makeGame({ sport: 'nba', id: 880201 + i, away: T[2 * i], home: T[2 * i + 1], T0: at(m), seed: 13 + i, live: LIVE[i % LIVE.length] }));
   const R = [0, 1, 2, 3].map(i => FX.makeGame({ sport: 'nba', id: 880301 + i, away: T[26 + 2 * i], home: T[27 + 2 * i], T0: at(180 + 10 * i), seed: 41 + i }));
-  const S = await H.session(B, { device, games: [...G, ...R], store: { settings: { ...SETTINGS, auto: false, dailyBudget: 500 } },
+  const S = await H.session(B, { device, games: [...G, ...R], store: listSeen({ settings: { ...SETTINGS, auto: false, dailyBudget: 500 } }),
     speed: [['BGL_TICK = 18000', 'BGL_TICK = 3000'], ['setInterval(() => { bglTick(); }, 18000 + 7);', 'setInterval(() => { bglTick(); }, 3000 + 7);']] });
   try {
     await S.open(G[0], 0);
@@ -356,8 +361,8 @@ async function mhomeScenario(B, device) {
     L('pvpin2', asL(games.pin2), { pin: now0 - D, name: 'Weekend slate' }), L('pvold1', past(3, 3, 0), { sum: sum(3, [5, 2, 0, 0, 0, 0], [1, 1, 0, 0]) }),
     L('pvold2', past(4, 3, 10), { sum: sum(4, [6, 3, 1, 0, 0, 0], [2, 1, 0, 0]) }), L('pvold3', past(2, 6, 20), { pin: now0 - 6 * D, sum: sum(2, [3, 1, 0, 1, 0, 0], [0, 1, 0, 0]) })];
   const all = Object.values(games).flat(), lead = `nba:${games.now[0].id}`;
-  const S = await H.session(B, { device, games: all, store: { settings: { ...SETTINGS, auto: false, dailyBudget: 0 }, multi: { v: 1, sets },
-    bgLease: { by: 'pv-other-tab', at: now0, key: lead, step: "Gathering Real's data", c: 1, keys: { [lead]: "Gathering Real's data" }, list: 'multi:pvnow' } } });
+  const S = await H.session(B, { device, games: all, store: listSeen({ settings: { ...SETTINGS, auto: false, dailyBudget: 0 }, multi: { v: 1, sets },
+    bgLease: { by: 'pv-other-tab', at: now0, key: lead, step: "Gathering Real's data", c: 1, keys: { [lead]: "Gathering Real's data" }, list: 'multi:pvnow' } }) });
   try {
     await S.open(games.now[0], 0);
     await H.until(() => H.has(S.page, '[data-act="pickHead"]'), 30000); await H.sleep(1500); await unfold(S); await H.sleep(500);
@@ -379,8 +384,8 @@ async function mpickScenario(B, device) {
   const games = [FX.makeGame({ sport: 'nba', id: 880601, away: T[0], home: T[1], T0 }), FX.makeGame({ sport: 'nba', id: 880602, away: T[2], home: T[3], T0: T0 + 30 * MIN, seed: 7 }),
     FX.makeGame({ sport: 'nba', id: 880603, away: T[4], home: T[5], T0: T0 + 60 * MIN, seed: 11 })];
   const draft = [FX.makeGame({ sport: 'nba', id: 880611, away: M[0], home: M[1], T0: T0 + 90 * MIN, seed: 21 }), FX.makeGame({ sport: 'nba', id: 880612, away: M[2], home: M[3], T0: T0 + 120 * MIN, seed: 22 })];
-  const S = await H.session(B, { device, games: [...games, ...draft], store: { settings: { ...SETTINGS, auto: false },
-    multiDraft: { at: now0 - 40 * MIN, sel: draft.map(g => ({ key: `nba:${g.id}`, sport: 'nba', id: g.id, label: g.label, start: g.T0 })) } } });
+  const S = await H.session(B, { device, games: [...games, ...draft], store: listSeen({ settings: { ...SETTINGS, auto: false },
+    multiDraft: { at: now0 - 40 * MIN, sel: draft.map(g => ({ key: `nba:${g.id}`, sport: 'nba', id: g.id, label: g.label, start: g.T0 })) } }) });
   try {
     await S.open(games[0], 0);
     await H.until(() => H.has(S.page, '[data-act="pickHead"]'), 30000); await H.sleep(1500); await unfold(S); await H.sleep(500);

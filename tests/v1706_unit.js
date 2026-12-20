@@ -32,7 +32,7 @@ T('3a. no font-size under 11 px in the stylesheet but the kept few (9.5–10.5 p
   const small = rules.filter(([s, b]) => { const m = /font-size:\s*([\d.]+)px/.exec(b); return m && +m[1] < 11 && !KEEP.has(s); }).map(([s]) => s);
   return [!small.length, small.join(' | ')];
 });
-T('3b. the tile rows at 11 px (.ldr .lw after the ★ line\'s shared rule), the ★ line itself as it was (10.5 px)', () => [/font-size:\s*11px/.test(rule('.ldr .lw')) && /font-size:\s*10\.5px/.test(rule('.ldr .lw,.ldr .lmine')), rule('.ldr .lw')]);
+T('3b. the tile rows at 12 px (.ldr .lw after the ★ line\'s shared rule — 11 px until 1.70.10 (b), which reads the desktop tile rows as the phone\'s), the ★ line itself as it was (10.5 px)', () => [/font-size:\s*12px/.test(rule('.ldr .lw')) && /font-size:\s*10\.5px/.test(rule('.ldr .lw,.ldr .lmine')), rule('.ldr .lw')]);
 T('3c. the phone\'s labels bigger than the desktop\'s (the chips, tile names, table heads; the tiles\' and cards\' live lines 12.5 px)', () => {
   const lab = rules.find(([s]) => s.includes('.wrap.ph .badge2') && s.includes('.wrap.ph .tile .k') && s.includes('.wrap.ph th')), live = rules.find(([s]) => s.includes('.wrap.ph .tile .tpj') && s.includes('.wrap.ph .trk .tl'));
   return [lab && /11\.5px/.test(lab[1]) && live && /12\.5px/.test(live[1]), `${lab?.[1]} / ${live?.[1]}`];

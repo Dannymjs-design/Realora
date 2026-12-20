@@ -10,7 +10,7 @@ open preview/index.html                # the gallery
 ```
 
 Options: `--only=nba-live-tiles,settings` (some views), `--desktop` / `--phone` (one device), `--out=<dir>`, `--jobs=4` (scenarios side
-by side), `--audit` (the measuring audit, below), `--list` (the views; `--list --json` for a tool). Every view takes about 15 minutes (the
+by side), `--audit` (the measuring audit, below), `--first-list` (the list views at the first list's first sight, below), `--list` (the views; `--list --json` for a tool). Every view takes about 15 minutes (the
 13-game list's scenario is the long one: about 5–7 minutes a device). It needs Playwright with its Chromium (a cloud container has both: `chromium.launch()`
 needs nothing), else puppeteer (`npm i --no-save puppeteer`, as the CI's browser tests do; `PUPPETEER_EXECUTABLE_PATH` for a Chrome you have).
 Without either it stops with a message (exit 3). It never installs a browser.
@@ -68,6 +68,9 @@ How the games list's own states are reached — each one the script can really b
   13-game list's rows are read in play in under a minute.
 - `list-home-many`: eight lists in storage (`multi`), one named in another tab's fresh lease (`bgLease`, as a tab leading the reading writes
   it), three of past days with the summary a finished list keeps (`s.sum`); ⚙'s daily budget 0, so the reader's gate is shut ('budget').
+- every list scenario (1.70.10): the games list's explainer folds for good once seen (`exSeen`'s `mxintro`, 1.70.6's first-sight rule), so
+  the list views are built as the owner sees them from his second list on — the mark seeded two hours old; `--first-list` builds them
+  without it (the first list after 1.70.10: "How this list reads" open its first 3 minutes).
 - `list-picker-freelook`: three games picked with automatic readings off; the free look reads a picked game with no reading by itself
   (`flListNext`); a draft in storage (`multiDraft`) is offered on top.
 
