@@ -123,8 +123,12 @@ async function stepsRun(src, sport, o = {}) {
   if (o.review && out) { const k = Object.keys(store).find(x => /^pred:/.test(x) && store[x] && store[x].kind === 'live' && store[x].at >= T0 - 60e3) || null; const live = k ? store[k] : null; if (live) { live.at = T0 - 5 * 3600e3; await S.gradeOne(k, live); } }
   return { sink, lb };
 }
-const mask = t => String(t).replace(/\d+(?:\.\d+)?/g, '#');
-const userOf = b => { const m = b.messages && b.messages[0]; return typeof m?.content === 'string' ? m.content : JSON.stringify(b.messages); };
+/* (1.70.9 — tests/v1709_payload_unit.js holds that change) HOME & ROAD SCORING's heading says, in the NBA, the WNBA and women's college,
+ * that the model's team totals do NOT hold the league's home edge; 1.70.5 said they did, in every league. Mapped back to 1.70.5's words
+ * here, the one place, before anything is compared — so this test keeps meaning what it meant (1.70.8 against 1.70.5). */
+const V1709 = t => String(t).split("the SCORING MODEL's team totals do not hold the league's home edge in this league, so that edge is still to be counted: beyond it, a side's own home / road gap, over 8+ games each way, is worth a nudge toward tonight's side of it").join("the SCORING MODEL's totals already hold the league's home edge: a side's own home / road gap well beyond it, over 8+ games each way, is worth a nudge toward tonight's side of it");
+const mask = t => V1709(t).replace(/\d+(?:\.\d+)?/g, '#');
+const userOf = b => { const m = b.messages && b.messages[0]; return V1709(typeof m?.content === 'string' ? m.content : JSON.stringify(b.messages)); };
 const restOf = b => JSON.stringify({ ...b, messages: (b.messages || []).map((m, i) => (i === 0 ? { ...m, content: '<user>' } : m)) });
 /** where two texts first part, for a check's message */
 const at = (x, y) => { let i = 0; while (i < x.length && x[i] === y[i]) i++; return { here: x.slice(Math.max(0, i - 80), i + 120), there: y.slice(Math.max(0, i - 80), i + 120) }; };
