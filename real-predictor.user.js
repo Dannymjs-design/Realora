@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.70.8
+// @version      1.70.9
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -8472,7 +8472,11 @@
         if (side[aT] && side[hT]) { const a = (side[aT].as + side[hT].ha) / 2, h = (side[hT].hs + side[aT].aa) / 2; out.push(`MATCHUP at tonight's venue: ${tk(aT)} ≈ (its ${f1(side[aT].as)} away + ${tk(hT)} allows ${f1(side[hT].ha)} at home) / 2 = ${f1(a)} · ${tk(hT)} ≈ (its ${f1(side[hT].hs)} at home + ${tk(aT)} allows ${f1(side[aT].aa)} away) / 2 = ${f1(h)} · the game ≈ ${f1(a + h)}`); }
         const lg = flowPool(sport, d.flow?.sums).filter(sm => Array.isArray(sm?.fin) && (+sm.fin[0] || 0) + (+sm.fin[1] || 0) > 0);
         if (out.length && lg.length >= 40) out.push(`All ${LG} games on file (${lg.length}): home sides ${f1(avg(lg.map(sm => +sm.fin[1] || 0)))}, away sides ${f1(avg(lg.map(sm => +sm.fin[0] || 0)))} (${sg(avg(lg.map(sm => (+sm.fin[1] || 0) - (+sm.fin[0] || 0))))} at home)`);
-        return out.length ? `\n# HOME & ROAD SCORING (basketball, each side's last 20 results at home and away — record, points scored and allowed, the game's total and margin — tonight's venue matchup and the league's home edge; for team totals and the game total — the SCORING MODEL's totals already hold the league's home edge: a side's own home / road gap well beyond it, over 8+ games each way, is worth a nudge toward tonight's side of it; a few games is noise; a neutral site is listed as Real lists it)\n` + out.join('\n') : null;
+        // (1.70.9) "the SCORING MODEL's totals already hold the league's home edge" is true only where the model's points carry its margin —
+        // HOOPS_PRE[sport].pts (men's college since 1.70.8); in the NBA, the WNBA and women's college its team totals hold no home edge. The
+        // user: keep it only for men's college and correct it for the NBA and women's college (the WNBA with the NBA). The switch is `pts`.
+        const hrEdge = HOOPS_PRE[sport] && HOOPS_PRE[sport].pts ? `the SCORING MODEL's totals already hold the league's home edge: a side's own home / road gap well beyond it, over 8+ games each way, is worth a nudge toward tonight's side of it` : `the SCORING MODEL's team totals do not hold the league's home edge in this league, so that edge is still to be counted: beyond it, a side's own home / road gap, over 8+ games each way, is worth a nudge toward tonight's side of it`;
+        return out.length ? `\n# HOME & ROAD SCORING (basketball, each side's last 20 results at home and away — record, points scored and allowed, the game's total and margin — tonight's venue matchup and the league's home edge; for team totals and the game total — ${hrEdge}; a few games is noise; a neutral site is listed as Real lists it)\n` + out.join('\n') : null;
       });
 
       // (1.50) FOUL TROUBLE & MINUTES — how often a starter picked up foul trouble (whole-game fouls: Real's box has none by half), his minutes
