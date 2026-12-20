@@ -18148,6 +18148,10 @@ Answer with the JSON object described by the response format.`;
       requestAnimationFrame(() => { el.classList.add('on'); start(); });
     } catch { /* only the notice */ }
   }
+  /** (1.70.7 F19) The panel open on a game's Results tab: no results notice on top of it (newsTick waits; renderNow0 takes one down). */
+  function newsHeld() {
+    try { return !!(view.open && cur.data && view.tab === 'results' && !view.settings && !view.record && !view.slip && !view.pick && !view.multi && !view.board && !view.diag && cur.phase !== 'nokey'); } catch { return false; }
+  }
   /** Every 4 seconds in each Real tab in front: a game on screen whose results came in elsewhere is drawn again; news not shown yet is
    *  claimed — at once by the tab with the focus, after 15 seconds by any tab in front — and shown, one notice for all of it. */
   function newsTick() {
@@ -18156,6 +18160,7 @@ Answer with the JSON object described by the response format.`;
       const v = newsRead(), now = Date.now();
       if (!v.items.length) return;
       if (cur.watch) { const k = `${cur.watch.sport}:${cur.watch.id}`, it = v.items.find(x => x.k === k); if (it && (newsSeen[k] || 0) < +it.upd) { const first = newsSeen[k] == null; newsSeen[k] = +it.upd; if (!first && cur.phase !== 'busy') { cur.preds = loadPreds(cacheKey(cur.watch.sport, cur.watch.id)); showSaved(); render(); } } }
+      if (newsHeld()) { if (noteEl) noteHide(); return; } // (1.70.7 F19: none over the Results tab — it says the same, and the notice sat on its text; what is due waits for another view)
       const focus = typeof document.hasFocus === 'function' ? document.hasFocus() : true;
       const due = v.items.filter(x => newsRank(x.kind) > newsRank(x.shownKind) && now - (+x.upd || 0) < 6 * 3600000 && (focus || now - (+x.upd || 0) > 15000));
       if (!due.length) return;
@@ -18377,7 +18382,7 @@ Answer with the JSON object described by the response format.`;
     .panel ul { margin: 0; padding-left: 16px; } .panel li { margin: 4px 0; }
     /* buttons, fields */
     .btn { background: var(--card2); color: var(--txt); border: 1px solid var(--line); border-radius: 9px; padding: 5px 9px; font: inherit; font-size: 12px; font-weight: 550; cursor: pointer; white-space: nowrap; flex: none; transition: border-color .15s, background .15s; }
-    .btn:hover { border-color: var(--acc); background: #20242d; } .btn.primary { background: var(--acc2); border-color: var(--acc2); color: #fff; } .btn.primary:hover { background: #3a7bea; }
+    .btn:hover { border-color: var(--acc); background: #20242d; } .btn.primary { background: var(--acc2); border-color: var(--acc2); color: #fff; } .btn.primary:hover { background: #2864d4; } ::placeholder { color: var(--mute); opacity: 1; }
     input, select { width: 100%; box-sizing: border-box; background: var(--card); color: var(--txt); border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; font: inherit; margin: 4px 0 10px; outline: none; }
     input:focus, select:focus { border-color: var(--acc); box-shadow: 0 0 0 3px rgba(91,157,255,.15); }
     .find { padding: 8px 12px 6px; border-bottom: 1px solid var(--line2); } .find input { margin: 0; padding: 6px 9px; }
@@ -18385,6 +18390,7 @@ Answer with the JSON object described by the response format.`;
     .glb { padding: 0 10px 8px 12px; } .glb input { margin: 0 0 4px; padding: 5px 9px; } .gll { max-height: 34vh; overflow-y: auto; scrollbar-width: none; } .gll::-webkit-scrollbar { display: none; } .gsh { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); margin: 6px 0 2px; } .gle { padding: 6px 0; } .glr { display: flex; align-items: baseline; gap: 7px; width: 100%; background: none; border: 0; border-radius: 7px; color: var(--txt); font: inherit; font-size: 12px; padding: 4px 6px; cursor: pointer; text-align: left; } .glr:hover, .glr.on { background: var(--card2); } .glr.on { box-shadow: inset 2px 0 0 var(--acc); } .glr .gs { flex: none; font-size: 11px; font-weight: 700; color: var(--mute); min-width: 3.6em; } .glr .gn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .glr .gm { flex: none; color: var(--dim); font-size: 11px; white-space: nowrap; } .glr .gw { flex: none; font-size: 11px; font-weight: 700; white-space: nowrap; } .glr .greal { flex: 0 1 auto; text-decoration: underline dotted; text-underline-offset: 2px; } .glr .greal:hover { color: var(--acc); text-decoration-style: solid; } .glr .greal + .gm { margin-left: auto; }
     .fc { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; } .fc:empty { display: none; } .find .fc { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .find .fc::-webkit-scrollbar { display: none; } .find .fc button { flex: none; white-space: nowrap; }
     .fc button { background: var(--card); border: 1px solid var(--line); color: var(--dim); font: inherit; font-size: 11.5px; padding: 1px 8px; border-radius: 999px; cursor: pointer; } .fc button.on { background: var(--acc2); border-color: var(--acc2); color: #fff; }
+    .mxmn[hidden] { display: none; } .mxmn .btn { font-size: 11.5px; font-weight: 450; padding: 1px 8px; border-radius: 999px; } .rfc { color: var(--dim); font-weight: 450; }
     .mxdel { margin-left: auto; flex: none; background: none; border: 1px solid rgba(255,107,94,.35); color: #ffb0a8; font: inherit; font-size: 11.5px; padding: 1px 8px; border-radius: 999px; cursor: pointer; } .fc button.mxdel { background: none; border-color: rgba(255,107,94,.35); color: #ffb0a8; } .mxdel:hover { border-color: var(--bad); color: var(--bad); } .wrap.ph .mxdel { min-height: 36px; padding: 5px 11px; }
 .btn.on { border-color: var(--acc2); color: var(--acc); }
 .btn:disabled { opacity: .45; cursor: default; }
@@ -29523,11 +29529,35 @@ Answer with the JSON object described by the response format.`;
   const EX_KEY = 'exSeen', EX_MS = 3 * 60000;
   function exOn(k) {
     if (view.exOpen && k in view.exOpen) return !!view.exOpen[k];
+    if (/^z:/.test(k)) return false; // (1.70.7: a fold that starts shut — ⚙'s explanations, 📈's storage — opened only by a tap, for this tab)
     let m = {}; try { m = gv(EX_KEY, {}) || {}; } catch { m = {}; }
     if (!(+m[k] > 0)) { m[k] = Date.now(); try { gs(EX_KEY, m); } catch { /* display only */ } return true; }
     return Date.now() - +m[k] < EX_MS;
   }
   const exFold = (k, cls, body, label = 'How this reads', lead = '') => { const on = exOn(k); const b = `<button class="lnk exb" data-act="exFold" data-k="${esc(k)}" aria-expanded="${on}">${on ? '▾' : '▸'} ${esc(label)}</button>`; return `<div class="${cls} exf">${lead ? `${lead} ${b}` : b}<div class="exw"${on ? '' : ' hidden'}>${body}</div></div>`; };
+  /** (1.70.7 F29) exFold for a fold that starts shut (its key 'z:…' — exOn): the same markup, the same tap. */
+  const exShut = (k, cls, body, label, on0 = false) => { const kk = `z:${k}`, on = view.exOpen && kk in view.exOpen ? !!view.exOpen[kk] : on0; return `<div class="${cls} exf"><button class="lnk exb" data-act="exFold" data-k="${esc(kk)}" aria-expanded="${on}">${on ? '▾' : '▸'} ${esc(label)}</button><div class="exw"${on ? '' : ' hidden'}>${body}</div></div>`; };
+  /** (1.70.7 F30) ⚙'s checkboxes, one line each: a label longer than CHK_MIN letters keeps its words to its first " — ", " (" or ": "
+   *  (outside any tag of its own) on show, the rest in a fold opened by its ▸ (a button inside the label: tapping it never ticks the box).
+   *  The words are all still in the page, in their order; ⚙ is patched, not drawn again, so the tap opens it in place (onClick). */
+  const CHK_MIN = 90;
+  function chkSplit(b) {
+    let d = 0, cm = -1;
+    for (let i = 0; i < b.length; i++) {
+      if (!d && (b.startsWith(' — ', i) || b.startsWith(' (', i) || b.startsWith(': ', i) || b.startsWith(' <span class="dim">(', i))) return cm >= 0 && i > 80 ? cm : i;
+      if (b[i] === '<') { const e = b.indexOf('>', i); if (e < 0) return -1; const t = b.slice(i, e + 1); if (/^<\//.test(t)) d--; else if (!/\/>$|^<(br|input|img)\b/i.test(t)) d++; i = e; continue; }
+      if (!d && cm < 0 && i >= 20 && b.startsWith(', ', i)) cm = i; // (a comma past a few words: the split when the first of those comes late)
+    }
+    return cm;
+  }
+  function chkFold(html) {
+    return String(html).replace(/(<label class="chk"><input type="checkbox" data-set="(\w+)"[^>]*>)([^]*?)<\/label>/g, (all, head, k, body) => {
+      if (/<(input|select|button)\b/.test(body) || body.replace(/<[^>]+>/g, '').length < CHK_MIN) return all;
+      const i = chkSplit(body); if (i < 3) return all;
+      const kk = `z:set:${k}`, on = !!(view.exOpen && view.exOpen[kk]);
+      return `${head}${body.slice(0, i)}<span class="cxd"${on ? '' : ' hidden'}>${body.slice(i)}</span> <button class="lnk exb" data-act="exFold" data-k="${kk}" aria-expanded="${on}" title="More about this">${on ? '▾' : '▸'}</button></label>`;
+    });
+  }
   const CAT_SHUT = 'catShut';
   const catShut = () => { try { return new Set([].concat(gv(CAT_SHUT, []) || []).map(String)); } catch { return new Set(); } };
   const catShutNow = () => (findQ ? new Set() : catShut()); // (review: while the find box searches, every group is open — a match is never hidden in a shut one)
@@ -38098,7 +38128,7 @@ Answer with the JSON object described by the response format.`;
     return `<div class="gamerow"><span class="game">${esc(r.label || '')}${socCupHtml(r)}${cur.offPage ? ' · last game you opened' : ''}</span><span class="sp"></span>${switcher}</div>${cur.offPage && cur.unseen && cur.unseen.path === location.pathname ? `<div class="warn note">${unseenTxt()} Until then this is the last game you opened.</div>` : ''}${working}${holdNote(r)}${bglNote(r)}${lnNote(r)}${fdQbNote(r)}${evNote(r)}${op2Note(r)}${liveNow}${finalNow}${disagree}<div class="headline">${tiles}</div>${cbHtml(r)}${tcHtml(r)}${mbHtml()}
       <div class="tabs${tabs.length > 6 ? ' more' : tabs.length > 5 ? ' many' : ''}">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${view.tab === k ? 'on' : ''}">${l}${quiet && !ledOn && view.tab === k ? workLed() : ''}</button>`).join('')}</div>
       ${body}
-      <div class="foot"><span class="dim small">${madeLine}${nckHtml(r)}</span><span class="sp"></span>${holdBtn(r)}${r.ended || cur.offPage || cur.phase === 'busy' ? '' : '<button class="btn" data-act="refresh">Refresh</button>'}<button class="btn" data-act="record" title="Track record and what it has learned">📈</button><button class="btn" data-act="diag" title="Problems the panel noticed — copy them for Claude in one batch">🔧${diagCount() ? ' ' + diagCount() : ''}</button><button class="btn" data-act="settings">⚙</button></div>`;
+      <div class="foot"><span class="dim small">${madeLine}${nckHtml(r)}</span><span class="sp"></span>${holdBtn(r)}${r.ended || cur.offPage || cur.phase === 'busy' ? '' : refreshBtn()}<button class="btn" data-act="record" title="Track record and what it has learned">📈</button><button class="btn" data-act="diag" title="Problems the panel noticed — copy them for Claude in one batch">🔧${diagCount() ? ' ' + diagCount() : ''}</button><button class="btn" data-act="settings">⚙</button></div>`;
   }
 
   /* ================================================================== */
@@ -38360,6 +38390,8 @@ Answer with the JSON object described by the response format.`;
   /** ⚙'s line. */
   const storeTotalTxt = () => { const st = storeStatNow(); return st ? `${mb(st.total)} (details in 📈)${sentOf(st) > STORE_WARN ? ' — close to what Tampermonkey can start the panel with' : ''}` : storeRun ? 'measuring…' : cur.phase === 'busy' ? 'measured in 📈 once the reading being made is done' : 'open 📈 to measure it'; };
   /** 📈's storage line (HTML). */
+  /** (1.70.7 F29) The panel's saved data past STORE_WARN as Tampermonkey hands it over (📈 opens its storage fold by itself). */
+  const storeHot = () => { try { const st = storeStatNow(); return !!st && Number.isFinite(+st.sent) && +st.sent > STORE_WARN; } catch { return false; } };
   function storeHtml() {
     const st = storeStatNow();
     if (!st) return `<div class="why">Storage: ${storeRun ? 'measuring…' : cur.phase === 'busy' ? 'measured once the reading being made is done' : 'not measured yet'}</div>`;
@@ -39193,14 +39225,12 @@ Answer with the JSON object described by the response format.`;
         ${L.playbook.length ? `<div style="margin-top:8px"><div class="sec" style="margin:0 0 2px">Playbook</div><ul>${L.playbook.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></div>` : ''}</div>`;
     }).filter(Boolean);
     return `<div class="sec">Track record</div>${exFold('record', 'small dim exrec', `Every finished game is graded against Real's final numbers. The picks, the winner and the poll picks: by the review. Every player's projection on the Projections tab — each player who played, each count the reading projected that Real's final box has (no % columns, plus-minus, averages or rates; innings pitched counted in outs; golf: the score to par and the finishing place), with a pitcher's and a goalie's numbers, and a passer's interceptions and sacks, kept apart from the others': by the script itself (the review checks a sample of them too). The projected final score and the reading's own tables (score by part, team numbers, yes / no chances): by the script — the yes / no chances by the box where it settles them, else by the review. The record, the confidence check, the projection biases and the playbook go into every new prediction for that sport — and the script itself corrects the picks' and the winner's confidences, leans the shown total on its scoring model (basketball, soccer) and sizes the ranges of the safer lines and the panel's own lines from it.`, 'How games are graded')}
-      ${storeHtml()}
-      ${learnModeHtml()}
-      ${awakeHtml()}
+      ${blocks.join('') || '<div class="msg dim">Nothing graded yet — it starts once games you got predictions for are over.</div>'}
       ${(() => { try { return psLine(); } catch { return ''; } })()}
       ${(() => { try { return osRecHtml(); } catch { return ''; } })()}
       ${mbRecHtml()}
-      ${blocks.join('') || '<div class="msg dim">Nothing graded yet — it starts once games you got predictions for are over.</div>'}
       ${lrHtml()}
+      ${exShut('store', 'small dim exst', `${storeHtml()}${learnModeHtml()}${awakeHtml()}`, 'Storage, learning mode and learning while you\'re away', storeHot()) /* (1.70.7 F29: the record first; the storage details folded under it — open by themselves only when the panel's data is close to what Tampermonkey can start it with) */}
       <div class="foot">${blocks.length ? `<button class="btn" data-act="learnCopy" title="Every sport's record as text, for safe keeping — the learner only: no settings, no API key">${view.learnCopied && Date.now() - view.learnCopied < 4000 ? 'Copied ✓ — keep it somewhere safe' : 'Copy the learner'}</button><button class="btn" data-act="learnFile" title="The same copy as a file in your downloads — the learner only: no settings, no API key">${view.learnFiled && Date.now() - view.learnFiled < 4000 ? 'Saved ✓' : 'Save as a file'}</button>` : ''}<button class="btn" data-act="learnBack" title="Put the learner back from a copy or a saved file — after a new browser, a new profile, or lost storage">${view.lrOpen ? 'Close' : 'Put back…'}</button><span class="sp"></span><button class="btn primary" data-act="closeRecord">Done</button></div>`;
   }
   /** (1.28) "412 graded readings (150 pre-game · 262 in-game)" — readings counted before they were told apart said so. */
@@ -39405,14 +39435,14 @@ Answer with the JSON object described by the response format.`;
    * rebuild the form under your typing (a key half pasted, a number, an open list). Only ⚙'s own actions (the Edge fields and buttons)
    * draw it again — view.settingsRedraw. */
   function settingsHtml() {
-    return `<div data-view="settings"><div data-fl>${flHtml('set')}</div><div data-busy>${settingsBusyHtml()}</div><div class="sec">Settings</div>
+    return chkFold(`<div data-view="settings"><div data-fl>${flHtml('set')}</div><div data-busy>${settingsBusyHtml()}</div><div class="sec">Settings</div>
       <div class="small dim">Claude API key (from console.anthropic.com). It's kept in Tampermonkey's storage and only sent to Anthropic — realapp.com can't see it.</div>
       <input type="password" data-set="apiKey" placeholder="sk-ant-…" value="${esc(settings.apiKey)}">
       <div class="small dim">Backup API key (optional) — used only when Anthropic turns the first one down (refused, its credit run out) or rate-limits it. Kept the same way and sent to Anthropic only. Keys from the same Anthropic account share one credit balance: against running out, the backup must come from another account.</div>
       <input type="password" data-set="apiKey2" placeholder="sk-ant-… (optional)" value="${esc(settings.apiKey2 || '')}">
       <div class="small dim" data-keyst>${esc(keyStatusTxt())}</div>
-      <div class="small dim">Model</div>
-      <select data-set="model">${Object.entries(MODELS).map(([k, m]) => `<option value="${k}" ${settings.model === k ? 'selected' : ''}>${esc(m.label)} — $${m.inUsd}/$${m.outUsd} per M tokens</option>`).join('')}</select>
+      <div class="small dim">Model <span class="dim">· its price per million tokens, in / out</span></div>
+      <select data-set="model">${Object.entries(MODELS).map(([k, m]) => `<option value="${k}" ${settings.model === k ? 'selected' : ''} title="${esc(m.label)}">${esc(modelShort(m.label))} · $${m.inUsd}/$${m.outUsd}</option>`).join('')}</select>
       <div class="sec sg">Readings</div>
       <label class="chk"><input type="checkbox" data-set="auto" ${settings.auto ? 'checked' : ''}> Predict automatically when I open a game</label>
       <label class="chk"><input type="checkbox" data-set="saver" ${settings.saver !== false ? 'checked' : ''}> Cost saver — about half what readings cost: deep pre-game readings of the games you open think one level less and their check isn't sent the whole briefing again; the games read in the background (starting together, your games lists) are read standard; the picks step goes to Haiku 5.5 (your model if Haiku fails); in-game, Claude reads by itself only for the halftime look (Refresh still reads); reviews of finished games go through Anthropic's batch at half price (they come back within the hour, rarely later). 📈 shows how readings did with it and without.</label>
@@ -39440,7 +39470,7 @@ Answer with the JSON object described by the response format.`;
       <div class="small dim">The panel moves by its head — drag it anywhere${settings.panelPos ? ' <button class="btn" data-act="panelBack">Put it back</button>' : ''}. ⧉ in the head opens a second panel for another game; ✕ closes it.</div>
       <div class="sec sg">Learning &amp; the live clock</div>
       <label class="chk"><input type="checkbox" data-set="learn" ${settings.learn ? 'checked' : ''}> Learn from finished games (grades them, feeds the lessons back in, and corrects confidences and safer lines once there's enough data)</label>
-      <label class="chk"><input type="checkbox" data-set="learnAuto" ${settings.learnAuto ? 'checked' : ''}> <span>Learning mode — on its own, read a few games that are about to start (before they start only, never in-game; spread over the day's games, not the first ones) so the learner gets more finished games to grade · <input type="number" min="0" max="24" step="1" data-set="learnPerDay" value="${esc(settings.learnPerDay)}" style="width:4.2em;display:inline-block;margin:0 3px;padding:2px 5px"> a day at most <span class="dim">(needs Learn on)</span></span></label>
+      <label class="chk"><input type="checkbox" data-set="learnAuto" ${settings.learnAuto ? 'checked' : ''}> <span>Learning mode · <input type="number" min="0" max="24" step="1" data-set="learnPerDay" value="${esc(settings.learnPerDay)}" style="width:4.2em;display:inline-block;margin:0 3px;padding:2px 5px"> a day at most <span class="dim">(needs Learn on)</span>${((on) => `<span class="cxd"${on ? '' : ' hidden'}> — on its own, read a few games that are about to start (before they start only, never in-game; spread over the day's games, not the first ones) so the learner gets more finished games to grade</span> <button class="lnk exb" data-act="exFold" data-k="z:set:learnAuto" aria-expanded="${on}" title="More about this">${on ? '▾' : '▸'}</button>`)(!!(view.exOpen && view.exOpen['z:set:learnAuto']))}</span></label>
       <div class="small dim" data-learnsp>${esc(learnSpendTxt())}</div>
       <label class="chk"><input type="checkbox" data-set="kalshiClock" ${settings.kalshiClock === true ? 'checked' : ''}> Kalshi's live game clock <span class="dim">(NBA, WNBA, college basketball, NFL, college football, NHL — for the live lines' clock only)</span></label>
       <div class="small dim">${KALSHI_NOTE}${kalshiOffVer || gv('kalshiOff', null) === VER ? ' <b>Off for this version: Kalshi refused the panel\'s request (403) — it won\'t be asked again until the next version.</b>' : ''}</div>
@@ -39454,8 +39484,10 @@ Answer with the JSON object described by the response format.`;
       <div class="small dim" data-spkind>${esc(spendKindTxt())}</div>
       <div class="small dim">Storage used: <span data-store>${esc(storeTotalTxt())}</span></div>
       ${edgeSettingsHtml()}
-      <div class="foot"><span class="sp"></span><button class="btn primary" data-act="closeSettings">Done</button></div></div>`;
+      <div class="foot"><span class="sp"></span><button class="btn primary" data-act="closeSettings">Done</button></div></div>`);
   }
+  /** (1.70.7 F30) A model's name as ⚙'s list shows it: "Sonnet 5.5, recommended" — the first of its words in brackets (a phone cut the whole). */
+  const modelShort = l => String(l).replace(/\s*\(([^,)]+)[^)]*\)\s*$/, ', $1');
   const patched = new WeakMap(); // (what each patched spot last showed: written again only when it changes — a click on Cancel is never cut off)
   function patchSettings(sv, seed = false) { // (seed: just drawn — only noted)
     const put = (sel, v, html) => { const el = sv.querySelector(sel); if (!el || patched.get(el) === v) return; patched.set(el, v); if (seed) return; if (html) el.innerHTML = v; else el.textContent = v; };
@@ -39494,6 +39526,7 @@ Answer with the JSON object described by the response format.`;
     try { trdGameNums(); } catch { /* display only (1.66.0 (b): the game's own total and margin looked at — trdMem) */ }
     try { renderInner(); } catch (e) { note('Panel render crashed', errLine(e)); try { ui.body.innerHTML = `<div class="msg err">Something went wrong drawing the panel — it's in the problem log (🔧).</div>`; } catch { /* ignore */ } }
     try { tabsCue(); } catch { /* display only */ }
+    try { if (noteEl && newsHeld()) noteHide(); } catch { /* display only (1.70.7 F19) */ }
     drawnLook();
   }
   /** 1.70.6 — the phone's tab row scrolls sideways with its scrollbar hidden, so Polls and Why sat past the edge with nothing to say so (the
@@ -39746,7 +39779,7 @@ Answer with the JSON object described by the response format.`;
     if (t.dataset.which) { if (t.dataset.lm) view.lmode = t.dataset.lm; view.which = t.dataset.which; if (cur.key && (view.overAtOpen || readingsOver(cur.preds) || (cur.game && isEnded(cur.game)))) { whichMem.set(cur.key, view.which); if (whichMem.size > 200) whichMem.delete(whichMem.keys().next().value); } showSaved(); render(); return; } // (1.28: a finished game's choice is kept in this tab)
     const a = t.dataset.act;
     if (a && /^gl[A-Z]/.test(a)) { glAct(a, t); return; } // (1.49: the games list)
-    if (a === 'exFold') { const k = String(t.dataset.k || ''); if (k) { const was = exOn(k); view.exOpen = { ...(view.exOpen || {}), [k]: !was }; render(); } return; } // (1.70.6: an explainer folded or opened)
+    if (a === 'exFold') { const k = String(t.dataset.k || ''); if (k) { const z = /^z:/.test(k), was = z && typeof t.getAttribute === 'function' && t.getAttribute('aria-expanded') != null ? t.getAttribute('aria-expanded') === 'true' : exOn(k); view.exOpen = { ...(view.exOpen || {}), [k]: !was }; if (z) { try { const lb = t.closest && t.closest('label.chk'), fx = t.closest && t.closest('.exf'), w = lb ? lb.querySelector('.cxd') : fx ? fx.querySelector('.exw') : null; if (w) { w.hidden = was; t.setAttribute('aria-expanded', String(!was)); t.textContent = t.textContent.replace(/^[▸▾]/, was ? '▸' : '▾'); } } catch { /* drawn again below */ } } render(); } return; } // (1.70.7: a fold that starts shut opens in place — ⚙ is patched, not drawn again) // (1.70.6: an explainer folded or opened)
     if (a === 'pickHead') view.slip = false; // (1.36: 🎯 over my slip)
     if (a === 'pickHead') { if ((view.pick || view.multi) && view.open && !view.settings && !view.record && !view.diag) { view.pick = null; view.multi = null; multiSims.clear(); } else if (view.pick || view.multi) { view.open = true; view.diag = false; view.record = false; if (keyAny()) view.settings = false; settings.open = true; saveSettings(); } else { if (multiAll().length) multiHome(); else pickOpen(); settings.open = true; saveSettings(); } render(); return; } // (1.67.0 (a): on "Your lists" whenever a list is kept) // (1.33: 🎯 — the picker, or back; review: a picker or list under ⚙ / 📈 / 🔧, or with the panel folded, is shown, not closed)
     if (a && /^slip/.test(a) && slipAct(a, t)) return; // (1.36: my slip)
@@ -44487,7 +44520,21 @@ Answer with the JSON object described by the response format.`;
   const mpUntil = () => (mpState.lv ? mpState.at + MP_HOLD : 0);
   /** What reading one list game is put at — the picker's own estimate (pickCost): a deep reading's price 90+ minutes before the start where
    *  ⚙ reads deep, else a standard one's share of it. */
-  function multiEst(g, now = Date.now()) { const model = MODELS[settings.model] ? settings.model : 'claude-sonnet-5-5', deep = DEEP_COST[model] ?? 1.2; return pickDeep() && +g.start - now >= DEEP_LEAD ? deep : deep * MULTI_STD * (saverOn() ? SAVER_STD : 1); }
+  function multiEst(g, now = Date.now()) { const model = MODELS[settings.model] ? settings.model : 'claude-sonnet-5-5', deep = DEEP_COST[model] ?? 1.2; return pickDeep() && +g.start - now >= DEEP_LEAD ? deep : stdEst(); }
+  /** What a standard reading is counted at (the games list's estimate of one — multiEst). */
+  function stdEst() { const model = MODELS[settings.model] ? settings.model : 'claude-sonnet-5-5'; return (DEEP_COST[model] ?? 1.2) * MULTI_STD * (saverOn() ? SAVER_STD : 1); }
+  /** (1.70.7 F23 — the critique: "Refresh spends money without saying so") Refresh with what it is about to cost: the estimate the budget
+   *  gates and the games list already use — a deep reading's when readPlan makes this one deep (Refresh may go deep whatever the budget),
+   *  else a standard one's. No key: said, nothing spent. Past today's budget: said (a Refresh still reads). Display only — no call, no hold. */
+  function refreshCost() {
+    try {
+      if (!keyAny()) return { txt: 'no API key', why: 'Add your Claude API key in ⚙ to read the game' };
+      const pl = readPlan(cur.game, { force: true }), usd = pl.deep ? +pl.usd || deepCost(MODELS[settings.model] ? settings.model : 'claude-sonnet-5-5') : stdEst(), bud = +settings.dailyBudget || 0, over = spend() + usd > bud;
+      if (!Number.isFinite(usd) || usd <= 0) return null;
+      return { txt: `~$${usd.toFixed(2)}${over ? ' · past today\'s budget' : ''}`, why: `Claude reads the game again in full — about $${usd.toFixed(2)} (${pl.deep ? 'a deep reading' : 'a standard reading'}, an estimate); spent today $${spend().toFixed(2)} of $${bud.toFixed(2)}${over ? ' — this one goes past it' : ''}` };
+    } catch { return null; }
+  }
+  const refreshBtn = () => { const c = refreshCost(); return `<button class="btn" data-act="refresh"${c ? ` title="${esc(c.why)}"` : ''}>Refresh${c ? ` <span class="rfc">· ${esc(c.txt)}</span>` : ''}</button>`; };
   /** One more game's estimate fits today's budget with every reading in flight counted (their holds — this tab's list games', the panel's,
    *  the other tabs'). */
   const multiFits = usd => spend() + heldElse(null) + usd <= (+setNow('dailyBudget') || 0) * bgShare('pick');
@@ -45332,7 +45379,7 @@ Answer with the JSON object described by the response format.`;
       let pr = ''; if (grp === 'now') { try { const p0 = multiProgress(s, multiGames(s)); pr = p0 ? p0.txt : ''; } catch { pr = ''; } }
       let res = ''; if (grp !== 'next') { try { res = multiTcTxt(mhTally(s, c, o)); } catch { res = ''; } }
       const st = [`read ${c.read} of ${c.n}`, c.rd ? `${c.rd} being read` : '', c.on ? `${c.on} in play` : '', c.fin ? `${c.fin} final` : '', s.stop && c.wait + c.rd === 0 && c.read < c.n ? 'stopped' : '', c.blk && !c.rd ? `not read yet — ${MULTI_OFF_TXT[o.gate] || o.gate}` : ''].filter(Boolean).join(' · '); // (review of 1.67.0 (a): a list the reader can't read says why — the list's own words)
-      return `<div class="row"><div class="pick"><span class="lbl"><button class="lnk" data-act="multiOpen" data-id="${esc(s.id)}"><b>${s.pin ? '📌 ' : ''}${esc(multiName(s))}</b> · ${c.n} game${c.n === 1 ? '' : 's'}</button><span class="dim">${esc(st)}</span></span><span class="dim small">${esc(multiWhen(multiFirst(s) || +s.made || now))}</span></div>${pr ? `<div class="why small">${esc(pr)}</div>` : ''}${res ? `<div class="why small dim">So far — ${esc(res)}</div>` : ''}</div>`;
+      return `<div class="row"><div class="pick"><span class="lbl"><button class="lnk" data-act="multiOpen" data-id="${esc(s.id)}"><b>${s.pin ? '📌 ' : ''}${esc(multiName(s))}</b>&nbsp;· ${c.n} game${c.n === 1 ? '' : 's'}</button><span class="dim">${esc(st)}</span></span><span class="dim small">${esc(multiWhen(multiFirst(s) || +s.made || now))}</span></div>${pr ? `<div class="why small">${esc(pr)}</div>` : ''}${res ? `<div class="why small dim">So far — ${esc(res)}</div>` : ''}</div>`;
     };
     const sec = (t, L, grp) => (L.length ? `<div class="sec">${t}</div>${L.map(x => card(x, grp)).join('')}` : '');
     let early = ''; if (G.early.length) { let day = ''; early = '<div class="sec">Earlier</div>' + G.early.map(x => { const d = localDay(x.first || +x.s.made || now), h = d !== day ? `<div class="dim small msg">${esc(multiDayTxt(x.first || +x.s.made || now))}</div>` : ''; day = d; return h + card(x, 'early'); }).join(''); }
@@ -46044,6 +46091,29 @@ Answer with the JSON object described by the response format.`;
   /** 1.70.6: a list row's state in one phrase — a game being read says its step ("Reading both teams…"), never "reading… · Reading both teams". */
   /** 1.70.6: the picker's sport chips by family — basketball, football, hockey, baseball, soccer, the rest — never SLATE_SPORTS' own order (the likeliest first, for the look-ups). */
   const PICK_ORDER = ['nba', 'wnba', 'ncaam', 'ncaaw', 'nfl', 'ncaaf', 'nhl', 'mlb', 'ncaabb', 'soccer', 'tennis'];
+  /* 1.70.7 F18 — the picker showed all 11 sports' chips (16 chips at once with the days and the windows). It shows the sports with games
+   * on the picker's day: a sport whose day list this browser holds (any age — no request is made for it) shows when it has a game that
+   * day and folds when it has none; a sport not looked up yet shows in its season (PICK_SEASON: first and last month, wrapping the new
+   * year; soccer every month). The sport chosen and the sports of the games picked always show; "＋ N more" shows the rest. Display only. */
+  const PICK_SEASON = { nba: [10, 6], wnba: [5, 10], ncaam: [11, 4], ncaaw: [11, 4], nfl: [9, 2], ncaaf: [8, 1], nhl: [10, 6], mlb: [3, 11], ncaabb: [2, 6], tennis: [1, 11] };
+  const pickInSeason = (sp, m) => { const r = PICK_SEASON[sp]; return !r || (r[0] <= r[1] ? m >= r[0] && m <= r[1] : m >= r[0] || m <= r[1]); };
+  /** Whether the day list this browser holds says the sport has games on the picker's day → true / false / null (not held for each of its Eastern days). */
+  function pickHasGames(sp, d, now = Date.now()) {
+    const day = pickDay(d, now), src = pickSrc(d, now); let all = true;
+    for (const ed of src) {
+      const c = gv(`slate:${sp}:${ed}`, null);
+      if (!c || !Array.isArray(c.games)) { all = false; continue; }
+      if (c.games.some(x => x && (+x.start ? localDay(+x.start) === day : ed === day))) return true;
+    }
+    return all ? false : null;
+  }
+  /** The picker's sport chips → { shown: [sport], more: the number folded }. */
+  function pickSportsShown(P, now = Date.now()) {
+    const all = pickSportOrder(), t = new Date(now), m = new Date(t.getFullYear(), t.getMonth(), t.getDate() + (P && P.day ? 1 : 0), 12).getMonth() + 1;
+    const keep = new Set([P && P.sport, ...((P && P.sel) || []).map(g => g.sport)].filter(Boolean));
+    const today = all.filter(sp => { if (keep.has(sp)) return true; let h = null; try { h = pickHasGames(sp, P ? P.day : 0, now); } catch { h = null; } return h == null ? pickInSeason(sp, m) : h; });
+    return { shown: P && P.more ? all : today, more: all.length - today.length };
+  }
   const pickSportOrder = () => [...PICK_ORDER.filter(x => SLATE_SPORTS.includes(x)), ...SLATE_SPORTS.filter(x => !PICK_ORDER.includes(x))];
   const mxStateTxt = g => (g.state === 'reading…' && g.step ? `${String(g.step).replace(/[.…\s]+$/, '')}…` : `${g.state || ''}${g.step ? ` · ${g.step}` : ''}`);
   function multiHtml() {
@@ -46132,9 +46202,11 @@ Answer with the JSON object described by the response format.`;
     let dzH = '', hereH = ''; if (!warm) { try { dzH = mxDangerHtml(games, legsU, ord, T); } catch { dzH = ''; } if (!(board && !mxFoldOn(s))) { try { hereH = mxHereHtml(s, games, singles, cutG, T, ord, shownC); } catch { hereH = ''; } } } // (1.68.0 (c): legs in danger on top; combos from here beside "These combos so far" — none of the combos drawn, and none worked out while the night board's fold hides it)
     let ivOn = true; try { ivOn = mxIntroOn(s, board); } catch { ivOn = true; } const foldShut = board && !mxFoldOn(s); // (1.68.0 (c): the night board's intro and its best picks and combos, folded)
     // (1.67.0 (a)) the list's name — yours, else its day and sports —, back to "Your lists", Rename and Pin
+    const mnOn = view.mlMenu === s.id; // (1.70.7 F17: the "⋯ List" fold open — tab memory)
     const nameH = view.mren && view.mren.id === s.id
       ? `<div class="fc" data-mrow style="margin:0 0 6px"><input data-mren value="${esc(view.mren.v || '')}" maxlength="40" placeholder="${esc(multiName({ ...s, name: '' }))}" style="margin:0;padding:3px 8px;flex:1 1 140px;width:auto"><button data-act="multiRenOk">Save</button><button data-act="multiRenNo">Cancel</button></div>`
-      : `${view.mpinFull === s.id ? `<div class="warn small msg">${MULTI_PINS} lists are pinned already — unpin one on "Your lists" to pin this one.</div>` : ''}<div class="fc" style="margin:0 0 6px;align-items:center"><button data-act="multiHome" title="Every list kept — being read, today's, to come and earlier">‹ Your lists</button><b>${s.pin ? '📌 ' : ''}${esc(multiName(s))}</b><button data-act="multiRen" title="Name this list">Rename</button><button class="${s.pin ? 'on' : ''}" data-act="multiPin" aria-pressed="${!!s.pin}" title="${s.pin ? 'Unpin — kept 14 days after its last game, as the others' : 'Pin — kept until you unpin it'}">${s.pin ? 'Unpin' : 'Pin'}</button>${mxToCome(s) ? '<button data-act="multiDup" title="A new list with this one\'s games still to come — add or take out games, then Read them">Duplicate</button>' : '<button data-act="multiAgain" title="Today\'s games of this list\'s teams, in the picker">Teams again</button>'}<button class="mxdel" data-act="multiDel" title="Forget this list — the readings stay; Undo brings it back for 10 seconds">Delete list</button></div>`; // (1.67.0 (b): Duplicate, or the teams again once its games are over)
+      : `${view.mpinFull === s.id ? `<div class="warn small msg">${MULTI_PINS} lists are pinned already — unpin one on "Your lists" to pin this one.</div>` : ''}<div class="fc" style="margin:0 0 6px;align-items:center"><button data-act="multiHome" title="Every list kept — being read, today's, to come and earlier">‹ Your lists</button><b>${s.pin ? '📌 ' : ''}${esc(multiName(s))}</b><button class="mxmb${mnOn ? ' on' : ''}" data-act="multiMenu" aria-expanded="${mnOn}" title="Rename, pin, copy, mark, duplicate or delete this list">⋯ List</button></div>
+      <div class="fc mxmn"${mnOn ? '' : ' hidden'}><button data-act="multiRen" title="Name this list">Rename</button><button class="${s.pin ? 'on' : ''}" data-act="multiPin" aria-pressed="${!!s.pin}" title="${s.pin ? 'Unpin — kept 14 days after its last game, as the others' : 'Pin — kept until you unpin it'}">${s.pin ? 'Unpin' : 'Pin'}</button>${mxToCome(s) ? '<button data-act="multiDup" title="A new list with this one\'s games still to come — add or take out games, then Read them">Duplicate</button>' : '<button data-act="multiAgain" title="Today\'s games of this list\'s teams, in the picker">Teams again</button>'}<button class="btn" data-act="multiCopyAll" title="Every game's read, the best picks and the combos, as text — no odds">${view.multiCopied && view.multiCopied.k === `${s.id}|all` && Date.now() - view.multiCopied.at < 4000 ? 'Copied ✓' : 'Copy the list'}</button>${warm ? '' : mxStarAllHtml(games, legsU)}<button class="mxdel" data-act="multiDel" title="Forget this list — the readings stay; Undo brings it back for 10 seconds">Delete list</button></div>`; // (1.67.0 (b): Duplicate, or the teams again once its games are over; 1.70.7 F17: these, Copy and ★ in the "⋯ List" fold — the critique counted 10 controls before the first game)
     const none = read.length < 2 ? `<div class="dim msg">${read.length ? 'One game is read so far' : 'No game is read yet'} — the combos start once two are.</div>`
       : warm ? warmH : !combos.length ? `<div class="dim msg">No combo across these games reaches ${SGP_FLOOR}% from main lines at ${mxBarName(T)} of ${T}%.</div>` : '';
     return `<div class="sec">Your games · ${s.games.length} game${s.games.length === 1 ? '' : 's'} · ${esc(sports)}</div>${nameH}${prog}${tally}
@@ -46151,7 +46223,7 @@ Answer with the JSON object described by the response format.`;
       ${under.length ? `<div class="sec">Under ${mxBarName(T)} <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· from ${SGP_FLOOR}% — by the chance now once a game is on</span></div>${under.map(x => multiCardHtml(x, games, combos.indexOf(x), s.id, tagOf(x))).join('')}` : ''}
       ${altH}
       `}
-      <div class="foot"><span class="sp"></span><button class="btn" data-act="multiCopyAll" title="Every game's read, the best picks and the combos, as text — no odds">${view.multiCopied && view.multiCopied.k === `${s.id}|all` && Date.now() - view.multiCopied.at < 4000 ? 'Copied ✓' : 'Copy the list'}</button>${warm ? '' : mxStarAllHtml(games, legsU)}<button class="btn" data-act="multiEdit">Edit games</button><button class="btn primary" data-act="multiClose">Done</button></div>`;
+      <div class="foot"><span class="sp"></span><button class="btn" data-act="multiEdit">Edit games</button><button class="btn primary" data-act="multiClose">Done</button></div>`;
   }
   /* --- the picker (view.pick: { day: 0 | 1, sport, sel: [{ key, sport, id, label, start }], set: the list being edited, busy: Set }) --- */
   // (1.63.2 — "the list's day is Eastern while its times are local": the picker's day and the list's times are your own calendar's — localDay)
@@ -46257,7 +46329,7 @@ Answer with the JSON object described by the response format.`;
     return `${exFold('pick', 'dim small msg', `Each is read in full before it starts, up to ${MULTI_PAR} at once in the background; then the list shows the best picks across them — team picks, player props or both, your choice on the list — and combos of those picks. No odds.`, 'How a list is read', `<span>Pick games — any sports, up to ${MULTI_MAX}.</span>`) /* (1.70.6: the head already says "Pick games to read"; the how folds after first sight) */}
       ${pickOfferHtml(P)}${lists.length ? `<div class="fc" style="margin:0 0 8px">${P.from === 'home' || lists.length > 3 ? `<button data-act="multiHome">‹ Your lists · ${lists.length}</button>` : lists.map(s => `<button data-act="multiOpen" data-id="${esc(s.id)}">${s.games.length} games · ${esc(multiSports(s))} · ${esc(multiWhen(+s.made))}</button>`).join('')}</div>` : ''}
       <div class="fc">${chip('pickDay', !P.day, 'Today', ' data-d="0"')}${chip('pickDay', !!P.day, 'Tomorrow', ' data-d="1"')}</div>
-      <div class="fc" style="margin-bottom:8px">${pickSportOrder().map(sp => chip('pickSport', P.sport === sp, MULTI_TAG[sp] || sp, ` data-s="${sp}"`)).join('')}</div>
+      <div class="fc" style="margin-bottom:8px">${(ps => ps.shown.map(sp => chip('pickSport', P.sport === sp, MULTI_TAG[sp] || sp, ` data-s="${sp}"`)).join('') + (ps.more ? `<button class="pkm" data-act="pickMore" aria-expanded="${!!P.more}" title="${P.more ? 'Only the sports with games that day' : 'The sports with no games that day, or out of season'}">${P.more ? 'Fewer' : `＋ ${ps.more} more`}</button>` : ''))(pickSportsShown(P))}</div>
       ${P.sport && sl && sl.st === 'ok' && sl.games.length ? pickWinHtml(P, addN) : ''}${list}${picked}
       <div class="foot"><button class="btn" data-act="pickClose">Cancel</button><span class="sp"></span>${P.sel.length ? '<button class="btn" data-act="pickClear">Clear</button>' : ''}<button class="btn primary" data-act="pickRead"${P.sel.length >= 2 ? '' : ' disabled title="Pick two or more games"'}>${P.set ? 'Save' : 'Read them'}</button></div>`;
   }
@@ -46296,6 +46368,7 @@ Answer with the JSON object described by the response format.`;
     if (a === 'multiHome') { view.mren = null; view.mpinFull = null; multiHome(); render(); return true; }
     if (a === 'multiChip') { const id = el.dataset.id; if (multiGet(id)) { if (view.multi !== id) { if (view.mlBack !== id) multiSims.clear(); delete view.multiRes; } mlWarmOpen(id); view.mlBack = null; view.multi = id; view.pick = null; view.slip = false; view.open = true; view.diag = false; view.record = false; if (keyAny()) view.settings = false; settings.open = true; saveSettings(); } render(); return true; } // (1.67.0 (a): the head's "🎯 3/6" opens the list being read; m1, G7: "‹ 🎯" back from a game of it keeps its simulations — they are its own, and opening a game lets none go)
     if (a === 'multiRen') { const s = multiGet(view.multi); if (s) view.mren = { id: s.id, v: typeof s.name === 'string' ? s.name : '' }; render(); setTimeout(() => { try { const fi = ui && ui.body.querySelector('[data-mren]'); if (fi) fi.focus({ preventScroll: true }); } catch { /* as drawn */ } }, 0); return true; }
+    if (a === 'multiMenu') { view.mlMenu = view.mlMenu === view.multi ? null : view.multi; render(); return true; } // (1.70.7 F17: the list's rarer controls, folded)
     if (a === 'multiRenNo') { view.mren = null; render(); return true; }
     if (a === 'multiRenOk') { const s = multiGet(view.multi), m = view.mren; if (s && m && m.id === s.id) { const n = String(m.v || '').replace(/\s+/g, ' ').trim().slice(0, 40); if (n) s.name = n; else delete s.name; multiPut(s); } view.mren = null; render(); return true; } // (an empty name: the list's own — its day and sports)
     if (a === 'multiPin') { const s = multiGet(view.multi); view.mpinFull = null; if (s) { if (s.pin) delete s.pin; else if (multiAll().filter(x => x.pin).length >= MULTI_PINS) view.mpinFull = s.id; else s.pin = Date.now(); if (view.mpinFull !== s.id) multiPut(s); } render(); return true; } // (1.67.0 (a): kept past MULTI_KEEP until unpinned; review: MULTI_PINS at most — a list always has room)
@@ -46341,6 +46414,7 @@ Answer with the JSON object described by the response format.`;
     if (a === 'pickDraftDrop') { P.offer = null; pickDraftSave(P); render(); return true; } // (only what is picked now stays the draft)
     if (a === 'pickDay') { P.day = +el.dataset.d ? 1 : 0; pickLoad(P.sport, P.day); render(); return true; }
     if (a === 'pickSport') { P.sport = el.dataset.s; pickLoad(P.sport, P.day); render(); return true; }
+    if (a === 'pickMore') { P.more = !P.more; render(); return true; } // (1.70.7 F18: the other sports' chips)
     if (a === 'pickAgain') { for (const day of pickSrc(P.day)) { const k = `slate:${P.sport}:${day}`, c = gv(k, null); if (!c || (Date.now() - (+c.at || 0) > 30000 && !Array.isArray(c.games))) GM_deleteValue(k); } pickLoad(P.sport, P.day); render(); return true; }
     if (a === 'pickClear') { P.sel = []; pickDraftSave(P); render(); return true; }
     if (a === 'pickTog') {

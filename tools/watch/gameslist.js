@@ -101,6 +101,7 @@ async function buildList(tab) {
   const groups = [...new Set(L.games.map(g => `${g.sport}|${dayOf(tab, g)}`))];
   for (const gk of groups) {
     const [sp, d] = gk.split('|');
+    if (!(await q(tab, `[data-act="pickSport"][data-s="${sp}"]`)) && (await q(tab, '[data-act="pickMore"]'))) { await click(tab, '[data-act="pickMore"]'); await sleep(300); } // (1.70.7: the other sports behind "＋ N more")
     await click(tab, `[data-act="pickSport"][data-s="${sp}"]`); await sleep(400);
     if (await q(tab, `[data-act="pickDay"][data-d="${d}"]`)) { await click(tab, `[data-act="pickDay"][data-d="${d}"]`); await sleep(400); } // (a game on the next Eastern day is on the Tomorrow list)
     const gs = L.games.filter(g => g.sport === sp && String(dayOf(tab, g)) === d);
