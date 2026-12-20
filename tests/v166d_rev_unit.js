@@ -19,7 +19,7 @@ const T = (what, fn) => { let ok = false, got; try { const r = fn(); ok = !!r[0]
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const near = (u, v, e = 1e-6) => Number.isFinite(u) && Number.isFinite(v) && Math.abs(u - v) <= e;
 
-const NAMES = ['cur', 'view', 'liveBase', 'trackPick', 'chatMerge', 'chatLive', 'watchNow', 'lcRows', '~csFeed', '~csLift', '~csSweep', '~csMem', '~csRealF', '~csDrive', '~csPlayer', '~csBallOf'];
+const NAMES = ['~gridBall', 'cur', 'view', 'liveBase', 'trackPick', 'chatMerge', 'chatLive', 'watchNow', 'lcRows', '~csFeed', '~csLift', '~csSweep', '~csMem', '~csRealF', '~csDrive', '~csPlayer', '~csBallOf'];
 /** a comment said `ago` seconds before now (negative: just now) */
 const c = (t, who, ago) => ({ id: `c${who}-${ago}-${t.length}-${t.slice(0, 6)}`, plainText: t, createdAt: new Date(Date.now() - ago * 1000).toISOString(), user: { id: who } });
 /** this tab has known the score for 10 minutes (a team situation is never opened from words said before the tab knew the score) */
@@ -153,6 +153,9 @@ const mkY = pn => mkS({ sport: 'mlb', g: MLB(pn), rec: RY });
   T('§4 the chat moved the Over\'s chance on the card — the live-chance check (livec:, lcAdj, the second learner) keeps the tracker\'s own, as before it', () => [p0 && p1 && p1.p > p0.p + 0.005 && Array.isArray(r0) && r0.length > 0 && JSON.stringify(r0) === JSON.stringify(r1), [p0 && p0.p, p1 && p1.p, r0, r1]]);
 }
 // ─────────────── §5 football from Real's data ───────────────
+// (1.70.5 football: the ball's worth by the whole field — GRID_BALL, measured offline — in place of csDrive less an average drive: the side
+//  with the ball's own share, (t + m) / 2, at the yard line and the down; the old figures where the build has no GRID_BALL)
+const gbX = (S, y, d, old) => { const gb = (() => { try { return S.gridBall; } catch { return null; } })(); if (typeof gb !== 'function') return old; const b = gb('nfl', y, d); return (b.t + b.m) / 2; };
 {
   const S = mkF(NFL({ possessionTeamId: 31, down: 2, distanceToGo: 6, yardsToEndzone: 6 }, { timeRemainingMinutes: 0, timeRemainingSeconds: 0 }));
   T('§5 0:00 of the 2nd (halftime, Real\'s last down kept): no drive left — no move', () => { const v = lift(S, RF, S.cur.game); return [!v, v]; });
@@ -164,19 +167,22 @@ const mkY = pn => mkS({ sport: 'mlb', g: MLB(pn), rec: RY });
   const S = mkF(NFL(ai), RFL({ ball: { s: 'a', y: 4, d: 1, t: 4, p: 2 } }));
   T('…an in-game reading made at this spot of this drive (its briefing gave Claude the ball): no second move', () => { const v = lift(S, S.cur.data, S.cur.game); return [!v, v]; });
   const S2 = mkF(NFL(ai), RFL({ ball: { s: 'a', y: 40, d: 1, t: 10, p: 2 } }));
-  T('…made at the 40 of this drive: only what it gained since (5.28 − 2.84 = +2.44, never the whole +3.28)', () => { const v = lift(S2, S2.cur.data, S2.cur.game); return [v && near(v.a, 5.28 - 2.84, 1e-3), v]; });
+  T('…made at the 40 of this drive: only what it gained since — the ball\'s worth at the 4 less its worth at the 40 (GRID_BALL, 1.70.5; 1.66\'s drive points 5.28 − 2.84 = +2.44 before), never the whole', () => { const v = lift(S2, S2.cur.data, S2.cur.game); return [v && near(v.a, gbX(S2, 4, 1, 5.28) - gbX(S2, 40, 1, 2.84), 1e-3), v]; });
   const S3 = mkF(NFL(ai), RFL({ ball: { s: 'h', y: 30, d: 3, t: 2, p: 2 } }));
-  T('…made while DEN had the ball: a new drive — the whole +3.28', () => { const v = lift(S3, S3.cur.data, S3.cur.game); return [v && near(v.a, 3.28, 1e-3), v]; });
+  T('…made while DEN had the ball: a new drive — the whole +3.28', () => { const v = lift(S3, S3.cur.data, S3.cur.game); const gb = (() => { try { return S3.gridBall; } catch { return null; } })(), was = typeof gb === 'function' ? (b => (b.t - b.m) / 2)(gb('nfl', 30, 3)) : 0; return [v && near(v.a, gbX(S3, 4, 1, 3.28) - was, 1e-3), v]; }); // (1.70.5 football: the whole field has a worth — the reading's own, DEN's ball at its 30 on 3rd down, gave KC (t − m) / 2 of it; only the change since is added)
   const S5 = mkF(NFL(ai), RFL({}));
   T('…a reading saved with no ball (before 1.66), at this score within 5 minutes of play: it may have seen this drive — nothing', () => { const v = lift(S5, S5.cur.data, S5.cur.game); return [!v, v]; });
   const S6 = mkF(NFL(ai), RFL({ ball: 0 }));
-  T('…a reading made when Real said no ball (a kick-off): a new drive — the whole move', () => { const v = lift(S6, S6.cur.data, S6.cur.game); return [v && near(v.a, 3.28, 1e-3), v]; });
+  T('…a reading made when Real said no ball (a kick-off): a new drive — the whole move', () => { const v = lift(S6, S6.cur.data, S6.cur.game); return [v && near(v.a, gbX(S6, 4, 1, 3.28), 1e-3), v]; });
   T('…the reading keeps the ball as its briefing had it (rec.live.ball — Real\'s side, yards, down, distance, period)', () => { let b = null; try { b = S.csBallOf(NFL(ai)); } catch { b = null; } return [b && b.ball && b.ball.s === 'a' && b.ball.y === 4 && b.ball.d === 1 && b.ball.t === 4 && b.ball.p === 2 && /csBallOf\(now\)/.test(SRC), b]; });
 }
 {
   const x = (d, t) => { const S = mkF(NFL({ possessionTeamId: 31, down: d, distanceToGo: t, yardsToEndzone: 19 })); const v = lift(S, RF, S.cur.game); return v ? v.a : 0; };
   const a = x(3, 1), b = x(3, 15);
-  T('…the distance to go is read: 3rd & 15 at the 19 well under 3rd & 1 there', () => [a > 1 && b < 0.6 * a, [a, b]]);
+  // (1.70.5 football: GRID_BALL reads the yard line and the down only — the distance to go, fitted offline beside them, lowered no error out of
+  //  fold: NFL margin MSE −0.06%, college +0.08% — so 3rd & 1 and 3rd & 15 at the 19 are worth the same; the old rule where there is no GRID_BALL)
+  const grid = (() => { const S = mkF(NFL({})); try { return typeof S.gridBall === 'function'; } catch { return false; } })();
+  T('…the distance to go is read: 3rd & 15 at the 19 well under 3rd & 1 there (1.70.5: by the down and the yard line alone)', () => [grid ? a > 0 && near(a, b, 1e-9) : a > 1 && b < 0.6 * a, [a, b]]);
 }
 // ─────────────── §6 the past, stat lines and questions ───────────────
 for (const [what, mk, sp, gid, raw] of [

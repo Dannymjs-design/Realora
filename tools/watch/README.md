@@ -9,7 +9,7 @@ answers every request itself — nothing goes to Anthropic, Kalshi, Edge or an o
 1. **Find a game**: `node tools/watch/find.js nba` lists the game pages Real's sport page links to (`https://www.realapp.com/<code>`) and the
    API reads behind them; the game id and team ids are in the feed (`/games/{id}/sport/{sport}/feed`).
 2. **Snapshot it through the game**: `WORK=<scratch> GID=… SPORT=… PAGE=… tools/watch/loop.sh` saves every GET Real's own page makes, every
-   4 minutes, into `s00`, `s01`, … until the game has been final twice. Once, at the start, also save each team's page into `team_<KEY>`
+   75 s (`EVERY`, seconds), into `s00`, `s01`, … until the game has been final twice. Once, at the start, also save each team's page into `team_<KEY>`
    (`node tools/watch/snap.js <team page> team_<KEY>`) and, for the briefing's past games, `past/<id>_stats.json`, `<id>_feed.json`,
    `pl_<player id>.json`.
 3. **Replay it into the panel**: `WORK=<scratch> GID=… SPORT=… A=<away id> H=<home id> KA=<away key> KH=<home key> PAGE=… PRE="away,home"
@@ -51,7 +51,7 @@ For a sport with none yet (football), adapt the nearest: its minutes, its parts,
 1. **Find the games**: `node tools/watch/find.js <sport>` from a scratch folder (it writes `find-<sport>.json` there; kick-off times are the
    container's clock, UTC).
 2. **One agent per game**, in the background, each in its own work folder with its own copy of `real-predictor.user.js` (the repository is
-   edited while it watches): the game id and team ids from the feed; `loop.sh` in the background (a snapshot every 4 minutes until final
+   edited while it watches): the game id and team ids from the feed; `loop.sh` in the background (a snapshot every 75 s until final
    twice); both team pages and the past games (`stand-ins/fetchpast.js`); its sport's stand-in with `SCRIPT=<its copy>`. A pre-game reading,
    the automatic ones, `read2` touched once or twice in play, the reviews after the final. At every snapshot it reads every view (Team picks,
    Props, Projections, Live board, Wait for the drop, the tiles, combos, Results, 📈, 🔧 via `diagtxt.js`) and reports each defect with what
@@ -64,7 +64,7 @@ For a sport with none yet (football), adapt the nearest: its minutes, its parts,
    watched, the count against the earlier runs, the worst defects in the user's terms, what held up, the version Tampermonkey picks up.
 
 Harness artefacts, not defects: "The review left out picks the box settles" (the stand-in review returns no picks); outside clocks off (by
-design); "The reading doesn't add up" (the stand-in's period_points); goal windows "unseen" (the snapshots move the clock ~4 minutes at a
+design); "The reading doesn't add up" (the stand-in's period_points); goal windows "unseen" (the snapshots move the clock ~75 s at a
 time); "No polls on this game yet" in play. Learned: `git worktree` folders land in `.claude/worktrees/` (add it to `.git/info/exclude`,
 remove them after merging); a `//` comment inside a one-line arrow function comments out the rest of the line (use `/* */`); tests that
 pull code by text markers break if a helper moves out of their block; a `BETS_V` bump needs `tests/fold_unit.js` / `live121_unit.js`.
@@ -75,6 +75,24 @@ pull code by text markers break if a helper moves out of their block; a `BETS_V`
 - `games.js` — the same snapshots, one game a page, deep: see "Every game of two days" below.
 - Shared by the two harnesses: `serve.js` (Real answered from the snapshots), `standin.js` (the stand-in Claude, every sport the panel reads — football too) and `page.js` (the page's stand-in Tampermonkey, the request rules, the 🔧 report worked out from a store, memory).
 - Control files in `WORK` / `OUT`, read as the run goes: `collect-max` (`1@<ISO>`: one read at a time from then — when another watch reads Real too), `collect-cut` (`{"startFrom": ISO, "at": ISO}`: from `at` on, games starting at or after `startFrom` are no longer read), `stop-collect` (the collector stops before its next round), `stop-gl` (the harness dumps every tab once more and stops), `stop-games` (games.js the same), `STATUS-NOTE.txt` (its text is added to every `STATUS.txt` — a restart, a gap in the snapshots). A SIGTERM saves each tab's storage before the harness stops; the collector's, its state as of its last whole round.
+
+- `stress.js` (1.70.5) — the games list under load: one list of N games read by the real script in headless Chrome, every read answered
+  locally (nothing leaves the machine — `page.js`'s rules): today's games from the collector's snapshots (`serve.js`), past games from a
+  backfill of Real's own answers (`backfill.js`), Claude by the stand-in at a latency and with faults you set. Modes: `MODE=par` (PAR=4 —
+  the script as it is — or PAR=1, one game at a time, a copy with MULTI_PAR 1), `MODE=errors` (CLAUDE_FAULTS, REAL_FAIL, REAL_BUCKET),
+  `MODE=backout` (Done out mid-read, another game opened, a reload: the list resumes) and `MODE=replay` (the page's clock run SPEED times
+  over CLOCK_FROM while the list's games go from pre-game to final, the list's text and long tasks sampled). Env: `WORK` (required, a
+  folder outside the repository: its `snaps/`, `teams/`, `daylists/`, `bf/`; the run writes to `WORK/stress/run-<time>` — never into the
+  repository, an OUT inside it is refused), `BF`, `OUT`, `SCRIPT` (default the repository's script), `GAMES`, `REPLAY`, `CLAUDE_MS`,
+  `REAL_MS`, `SEED`, `KIND`, `TIMEOUT_MIN`, `MOMENTUM`, `SETTINGS`, `PUPPETEER_EXECUTABLE_PATH`; the header lists each. Writes
+  `result.json` (wall clock, each game's time, Claude's calls, Real's reads in flight and their gaps, the play-by-play pipeline — past-game
+  reads asked / answered, the summaries kept, each briefing's PLAY BY PLAY and GAME FLOW present —, page errors, the 🔧 kinds, non-GET
+  requests). Offline.
+- `backfill.js` (1.70.5) — "Real" for past and replayed games, from the backfill (`tools/replay/fetch.js`'s `WORK/bf`: day lists, whole
+  feeds, final boxes, schedules), used by `serve.js` when given `bf`: a past game's feed / stats / plays / light / momentum (built from the
+  feed's plays) / players, a side's schedule cut at the game's start, and a backfilled final replayed live on the run's clock (the plays up
+  to the moment, the period rows from them; the live team box from `tools/replay/recon.js`'s rebuild, else none). Every doctoring is listed
+  on the tab. Offline: it reads files only.
 
 ## Every game of two days (Fri Dec 18 – Sat Dec 19 2026)
 
@@ -95,8 +113,11 @@ time a page. Nothing of it touches the script; the snapshots stay in a scratch f
    `/players`, `/plays`, a team's `/recentgames` and `/roster/stats`, `/games/{sport}/day/{day}`) is asked three times and then not
    again (`WORK/collect-refused.json`, kept across a restart).
 4. **The collector**, in the background for the whole run: `WORK=<scratch> nohup node tools/watch/collect.js run > <scratch>/collect.out &`.
-   Rounds every 4 minutes (`EVERY`), the day lists every 30 minutes, a game's feed every round from 100 minutes before its start (every
-   4th before, every 8th more than 6 hours off — `FAR`), its box from then, its teams' pages once 8 hours before (`TEAM_LEAD`), done when
+   Rounds every 75 s (`EVERY`; 4 minutes before, which skipped scoring runs, power plays, red cards and empty nets — a 12-game round of
+   games in play is ~60 GETs, about 15 s at two at a time; a round that runs over starts the next at once, never two at once), a game
+   neither in play nor within 100 minutes of its start every 4 minutes as before (`SLOW`), the borrowed headers every 4 minutes
+   (`HDR_EVERY`), the day lists every 30 minutes, a game's feed every round from 100 minutes before its start (every
+   4th of its reads before, every 8th more than 6 hours off — `FAR`), its box from then, its teams' pages once 8 hours before (`TEAM_LEAD`), done when
    final twice. A restart on the same `WORK` carries on from the next round; `WORK/stop-collect` stops it.
 5. **The lists**: `WORK=<scratch> OUT=<scratch>/gl-out OPEN_BEFORE=2 SCRIPT=<your copy of the script> nohup node tools/watch/gameslist.js &`
    — each list's browser opens 2 hours before its first game, its games picked on their own day's chip (a Saturday list built on Friday

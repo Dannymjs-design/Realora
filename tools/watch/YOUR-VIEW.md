@@ -50,7 +50,7 @@ its hard rules bind you: Real is read-only (never post, vote, comment, predict, 
 never touch or print a key, never open ⚙ except to tick "Watch log" if it is off.
 
 1. Find my Real tab (the game I have open). Make sure ⚙ "Watch log" is ticked (tick it if not, then close ⚙).
-2. Every 4 minutes until the game is final: take a screenshot of the panel, then click through its tabs (Team picks, Props, Projections,
+2. Every 60–90 seconds until the game is final (4 minutes skips scoring runs, power plays, red cards and empty nets): take a screenshot of the panel, then click through its tabs (Team picks, Props, Projections,
    the Live board, Wait for the drop, the tiles, Combos, Results) with a screenshot of each. Look for numbers that contradict each other
    or the game on Real's own page (score, clock, players), lines settled wrong or never settled, chances that don't move when the game
    does, words that don't fit, anything cut off or overlapping. Note each one with the time, the tab, and what you saw. Leave Real's

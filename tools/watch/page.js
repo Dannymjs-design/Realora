@@ -18,14 +18,20 @@ const ROOT = 'document.getElementById("real-predictor")?.shadowRoot';
  *   store   the Tampermonkey storage to start from
  *   usage   'fixed' (20000 in / 5000 out a call — gameslist.js's) or 'len' (the request's length / 4 in, 4000 out: a spend like the real one)
  */
-function initJs({ off = 0, store, version, usage = 'fixed', latency = 400 }) {
+function initJs({ off = 0, store, version, usage = 'fixed', latency = 400, speed = 1, r0 = 0 }) {
+  // speed (stress.js's replay): the page's clock runs `speed` times the real one from r0 (this computer's ms) on, starting at r0 − off
   return `(() => {
-    ${off ? `const RD = Date, OFF = ${off}; class D extends RD { constructor(...a) { if (a.length === 0) super(RD.now() - OFF); else super(...a); } static now() { return RD.now() - OFF; } } D.UTC = RD.UTC; D.parse = RD.parse; window.Date = D;` : ''}
+    ${speed !== 1 ? `const RD = Date, OFF = ${off}, SP = ${speed}, R0 = ${r0}; const vn = () => R0 - OFF + (RD.now() - R0) * SP; class D extends RD { constructor(...a) { if (a.length === 0) super(vn()); else super(...a); } static now() { return vn(); } } D.UTC = RD.UTC; D.parse = RD.parse; window.Date = D;`
+    : off ? `const RD = Date, OFF = ${off}; class D extends RD { constructor(...a) { if (a.length === 0) super(RD.now() - OFF); else super(...a); } static now() { return RD.now() - OFF; } } D.UTC = RD.UTC; D.parse = RD.parse; window.Date = D;` : ''}
     try { Object.defineProperty(document, 'hidden', { get: () => false }); Object.defineProperty(document, 'visibilityState', { get: () => 'visible' }); document.hasFocus = () => true; } catch (e) {}
     try { Object.defineProperty(navigator, 'clipboard', { get: () => ({ writeText: t => { try { window.__clip(String(t)); } catch (e) {} return Promise.resolve(); } }) }); } catch (e) {}
     window.__store = ${JSON.stringify(store)};
     const put = (k, v) => { try { window.__gmSet(k, v === undefined ? null : JSON.stringify(v)); } catch (e) {} };
-    window.GM_getValue = (k, d) => (k in window.__store ? JSON.parse(JSON.stringify(window.__store[k])) : d);
+    window.__gv = {}; // (stress.js: each key's reads and the bytes copied, as Tampermonkey hands back a copy each time)
+    window.__gvSt = {}; // (and, for the keys window.__gvStackRe matches, who read them: the script's own functions on the stack)
+    window.GM_getValue = (k, d) => { if (!(k in window.__store)) return d; const j = JSON.stringify(window.__store[k]), e = window.__gv[k] || (window.__gv[k] = [0, 0]); e[0]++; e[1] += j.length;
+      if (window.__gvStackRe && window.__gvStackRe.test(k)) { const fr = String(new Error().stack).split('\\n').slice(2).map(l => (/at (?:Object\\.)?([\\w$.]+) /.exec(l) || [])[1]).filter(f => f && !/^(gv|gvTry|window\\.GM_getValue|GM_getValue|Array\\.|Map\\.|eval)$/.test(f)).slice(0, 5).join(' < '); const st = window.__gvSt[fr] || (window.__gvSt[fr] = [0, 0]); st[0]++; st[1] += j.length; }
+      return JSON.parse(j); };
     window.GM_setValue = (k, v) => { window.__store[k] = JSON.parse(JSON.stringify(v)); put(k, v); };
     window.GM_deleteValue = k => { delete window.__store[k]; try { window.__gmDel(k); } catch (e) {} };
     window.GM_listValues = () => Object.keys(window.__store); window.unsafeWindow = window; window.GM_setClipboard = t => { try { window.__clip(String(t)); } catch (e) {} }; window.GM_notification = o => { try { window.__note(JSON.stringify(o && typeof o === 'object' ? { title: o.title, text: o.text } : { text: String(o) })); } catch (e) {} };
@@ -45,7 +51,10 @@ function initJs({ off = 0, store, version, usage = 'fixed', latency = 400 }) {
       let body = {}; try { body = JSON.parse(o.data); } catch (e) {}
       const { sys, msg } = flat(body);
       let ab = false;
-      window.__claudeAns(sys, msg).then(txt => setTimeout(() => { if (!ab) o.onload({ status: 200, responseText: JSON.stringify({ id: 'msg_standin', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', usage: usageOf(sys, msg), content: [{ type: 'text', text: txt }] }) }); }, ${latency}));
+      window.__claudeAns(sys, msg).then(r => { // (a string: the answer after the fixed latency; { s, d, t, stop } from a harness's hook: its status, delay, text)
+        let st = 200, d = ${latency}, txt = r, stop = 'end_turn'; if (r && typeof r === 'object') { st = r.s || 200; d = r.d == null ? d : r.d; txt = r.t; stop = r.stop || stop; }
+        setTimeout(() => { if (ab) return; if (st !== 200) { o.onload({ status: st, responseText: txt || JSON.stringify({ type: 'error', error: { type: st === 529 ? 'overloaded_error' : st === 429 ? 'rate_limit_error' : 'api_error', message: 'stand-in ' + st } }) }); return; }
+          o.onload({ status: 200, responseText: JSON.stringify({ id: 'msg_standin', type: 'message', role: 'assistant', model: body.model, stop_reason: stop, usage: usageOf(sys, msg), content: [{ type: 'text', text: txt }] }) }); }, d); });
       return { abort() { ab = true; o.onabort && o.onabort(); } };
     };
   })();`;
@@ -68,7 +77,7 @@ async function attach(page, tab, opts) {
   for (const k of ['errs', 'real', 'claude', 'notes', 'alerts']) tab[k] = tab[k] || [];
   tab.aborted = tab.aborted || new Set(); tab.unknown = tab.unknown || {}; tab.offHosts = tab.offHosts || {}; tab.gets = tab.gets || 0;
   page.on('pageerror', e => tab.errs.push(String(e.stack || e).split('\n').slice(0, 3).join(' | ')));
-  await page.exposeFunction('__gmSet', (k, v) => { tab.store[k] = v == null ? null : JSON.parse(v); tab.dirty = true; });
+  await page.exposeFunction('__gmSet', (k, v) => { tab.store[k] = v == null ? null : JSON.parse(v); tab.dirty = true; if (opts.onSet) try { opts.onSet(k, tab.store[k]); } catch { /* the harness's own */ } });
   await page.exposeFunction('__gmDel', k => { delete tab.store[k]; tab.dirty = true; });
   await page.exposeFunction('__clip', t => { tab.clip = t; });
   await page.exposeFunction('__note', t => { tab.alerts.push(`${new Date(vnow()).toISOString().slice(11, 19)} ${t}`); if (tab.alerts.length > 50) tab.alerts.shift(); });
@@ -81,7 +90,9 @@ async function attach(page, tab, opts) {
       if (tab.dir) try { tab.unans = (tab.unans || 0) + 1; if (tab.unans <= 5) require('fs').writeFileSync(require('path').join(tab.dir, `unanswered-${tab.unans}.txt`), `${String(sys).slice(0, 300)}\n\n----- the message (first 6000 characters) -----\n${String(msg).slice(0, 6000)}\n`); } catch { /* no folder */ } }
     return JSON.stringify(a.o);
   };
-  await page.exposeFunction('__claudeAns', (sys, msg) => claudeOf(sys, msg));
+  // opts.claudeHook({ sys, msg, n, what }) → null (as before) | { s: status, d: delay ms, t: text, stop } — stress.js's latency and faults
+  let cN = 0;
+  await page.exposeFunction('__claudeAns', (sys, msg) => { const n = ++cN; const h = opts.claudeHook ? opts.claudeHook({ sys, msg, n, tab }) : null; if (!h) return claudeOf(sys, msg); if (h.s && h.s !== 200) { tab.claude.push(`(${h.s} from the stand-in)`); return h; } const txt = claudeOf(sys, msg); return { s: 200, d: h.d, t: h.mangle ? h.mangle(txt) : txt, stop: h.stop }; });
   await page.exposeFunction('__batch', (method, sub, reqJson) => {
     if (method === 'POST' && !sub) {
       let q = null; try { q = JSON.parse(reqJson); } catch { /* below */ }
@@ -110,10 +121,19 @@ async function attach(page, tab, opts) {
     const full = u.replace('https://web.realapp.com', '');
     if (r.method() !== 'GET') { tab.real.push(`${new Date(vnow()).toISOString().slice(11, 19)} ${r.method()} ${full}`); return r.respond({ status: 405, headers: cors, body: '{}' }).catch(() => {}); }
     tab.gets++;
-    let body = {}; try { body = serve.answerReal(tab, full, vnow()); } catch (e) { tab.notes.push('answer failed ' + full + ': ' + e.message); }
-    return r.respond({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(body) }).catch(() => {});
+    // stress.js: opts.realDelay(full) → ms before Real answers; opts.realFault(full) → a status (500, 429…) answered instead; opts.onReal(e) —
+    // each GET's { full, at (received, this computer's ms), vt (the page's clock), done, status } for the concurrency and gap counts
+    const ev = { full, at: Date.now(), vt: vnow(), status: 200 }; if (opts.onReal) opts.onReal(ev);
+    const fault = opts.realFault ? opts.realFault(full, tab) : null, delay = opts.realDelay ? opts.realDelay(full, tab) : 0;
+    const send = () => { ev.done = Date.now();
+      if (fault) { ev.status = fault; return r.respond({ status: fault, contentType: 'application/json', headers: { ...cors, ...(fault === 429 ? { 'retry-after': '2' } : {}) }, body: JSON.stringify({ error: 'stand-in ' + fault }) }).catch(() => {}); }
+      let body = {}; try { body = serve.answerReal(tab, full, vnow()); } catch (e) { tab.notes.push('answer failed ' + full + ': ' + e.message); }
+      return r.respond({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(body) }).catch(() => {}); };
+    if (delay > 0) { setTimeout(send, delay); return; }
+    return send();
   });
-  await page.evaluateOnNewDocument(initJs({ off: tab.off || 0, store: tab.store, version, usage: opts.usage || 'fixed' }));
+  await page.evaluateOnNewDocument(initJs({ off: tab.off || 0, store: tab.store, version, usage: opts.usage || 'fixed', speed: opts.speed || 1, r0: opts.r0 || 0 }));
+  if (opts.longTasks) await page.evaluateOnNewDocument(`(() => { window.__lt = []; window.__fx = []; try { performance.setResourceTimingBufferSize(1000000); } catch (e) {} try { const f0 = window.fetch; window.fetch = function (u, i) { try { const s = String(u && u.url || u); if (s.startsWith('https://web.realapp.com/')) window.__fx.push([s.slice(23), performance.timeOrigin + performance.now()]); } catch (e) {} return f0.apply(this, arguments); }; } catch (e) {} try { new PerformanceObserver(l => { for (const e of l.getEntries()) { window.__lt.push([Math.round(e.startTime), Math.round(e.duration)]); if (window.__lt.length > 5000) window.__lt.shift(); } }).observe({ type: 'longtask', buffered: true }); } catch (e) {} })();`);
   await page.evaluateOnNewDocument(script);
 }
 /* the panel, read and pressed (inside its shadow root — the harnesses open it: attachShadow({ mode: 'open' })) */
