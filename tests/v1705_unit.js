@@ -75,9 +75,9 @@ T('7a. the games list\'s foot holds no "Delete list"; it ends the list\'s own Re
 {
   let S = null; try { S = load(['headScoreHtml', 'exFold', 'exOn', 'mxStateTxt', 'pickSportOrder', 'workLineHtml'], {}, { file: FILE }); } catch (e) { S = { err: e.message }; }
   const g = { status: 'In progress', period: 3, periodName: '3rd Quarter', timeRemainingMinutes: 5, timeRemainingSeconds: 10, awayTeamScore: 81, homeTeamScore: 77 };
-  T('8a. the head says the score and the clock in play: "RIV 81-77 LKP · Q3 5:10", its clock ticking (.gclk)', () => { const h = S.headScoreHtml(g, 'nba', { label: 'RIV @ LKP' }); return [/class="hsc"/.test(h) && /RIV 81-77 LKP · Q3 <span class="gclk">5:10<\/span>/.test(h), h]; });
+  T('8a. the head says the score and the clock in play: "RIV 81-77 LKP · Q3 5:10", its clock ticking (.gclk)', () => { const h = S.headScoreHtml(g, 'nba', { label: 'RIV @ LKP' }); return [/class="hsc"/.test(h) && /RIV 81-77 LKP · Q3 <span class="hgclk">5:10<\/span>/.test(h), h]; });
   T('8b. …"FINAL" at the final, nothing before the start or for a match of one on one', () => { const f = S.headScoreHtml({ ...g, status: 'Final' }, 'nba', { label: 'RIV @ LKP' }), pre = S.headScoreHtml({ ...g, status: 'Scheduled' }, 'nba', { label: 'RIV @ LKP' }), tn = S.headScoreHtml(g, 'tennis', { label: 'A vs B' }); return [/hsc fin/.test(f) && /FINAL<\/span> RIV 81-77 LKP/.test(f) && pre === '' && tn === '', `${f} | ${pre} | ${tn}`]; });
-  T('8c. the head\'s clock ticks with the body\'s (tickLiveNow reads ui.head\'s .gclk too)', () => [/ui\.head\.querySelectorAll\('\.gclk'\)/.test(SRC), '']);
+  T('8c. the head\'s clock ticks with the body\'s (tickLiveNow reads ui.head\'s .gclk too)', () => [/ui\.head\.querySelectorAll\('\.hgclk'\)/.test(SRC), '']);
   T('9a. an explainer is open the first 3 minutes after first sight, then one line with "▸" — its words kept in the page, hidden', () => {
     const h1 = S.exFold('t1', 'why', 'The words.', 'How', '');
     return [/aria-expanded="true"/.test(h1) && /▾ How/.test(h1) && /<div class="exw">The words\.<\/div>/.test(h1), h1];

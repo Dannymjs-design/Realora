@@ -1507,7 +1507,7 @@
     const p0 = g.periodName || (g.period ? 'P' + g.period : ''), pn = p0 ? String(partName(p0, sp)) : '', brk = /^(half|halftime|ht|end\b)/i.test(p0) || INT_WORD.test(p0);
     let per = pn; for (const [re, to] of HS_PART) if (re.test(pn)) { per = pn.replace(re, to); break; }
     const clk = brk || !PERIOD_MIN[sp] || g.timeRemainingMinutes == null ? '' : sp === 'soccer' ? `${+g.timeRemainingMinutes || 0}${+g.timeRemainingSeconds > 0 ? `+${+g.timeRemainingSeconds}` : ''}'` : (+g.timeRemainingMinutes || 0) === 0 && g.clockDecimal != null && Number.isFinite(parseFloat(g.clockDecimal)) ? headClock(parseFloat(g.clockDecimal)) : `${+g.timeRemainingMinutes || 0}:${String(+g.timeRemainingSeconds || 0).padStart(2, '0')}`;
-    const when = sp === 'soccer' && clk ? `<span class="gclk">${esc(clk)}</span>` : `${esc(per)}${clk ? ` <span class="gclk">${esc(clk)}</span>` : ''}`;
+    const when = sp === 'soccer' && clk ? `<span class="hgclk">${esc(clk)}</span>` : `${esc(per)}${clk ? ` <span class="hgclk">${esc(clk)}</span>` : ''}`;
     return `<span class="hsc" title="Real's score now — the LIVE line below has the rest"><i></i>${sc}${when ? ` · ${when}` : ''}</span>`;
   }
   const partName = (lab, sport) => {
@@ -17961,7 +17961,7 @@ Answer with the JSON object described by the response format.`;
     .pin { background: none; border: 0; cursor: pointer; font-size: 13px; color: var(--dim); opacity: .6; filter: grayscale(1); padding: 0 2px; }
     .pin.on { opacity: 1; filter: none; color: var(--txt); }
     .lbq .bqg { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 2px 6px; margin-top: 3px; } .lbq .bqs { display: none; } .lbq .bqc { display: block; padding: 2px 5px; border: 1px solid var(--line2); border-radius: 6px; font-variant-numeric: tabular-nums; } .lbq .bqc.on { border-color: var(--line); } .lbq .bqc > span:first-child { display: block; } .lbq .bqc > .dim { font-size: 11px; }
-    .hsc { flex: none; display: inline-flex; align-items: center; gap: 5px; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; margin-right: 8px; padding-right: 8px; border-right: 1px solid var(--line); } .hsc i { width: 6px; height: 6px; border-radius: 50%; background: var(--red); flex: none; } .hsc .gclk { color: var(--mid); } .hsc .hlv { font-size: 11px; letter-spacing: .06em; color: var(--dim); } .wrap.ph .hsc { font-size: 15px; } .pin:hover { opacity: .8; }
+    .hsc { flex: none; display: inline-flex; align-items: center; gap: 5px; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; margin-right: 8px; padding-right: 8px; border-right: 1px solid var(--line); } .hsc i { width: 6px; height: 6px; border-radius: 50%; background: var(--red); flex: none; } .hsc .hgclk { color: var(--mid); } .hsc .hlv { font-size: 11px; letter-spacing: .06em; color: var(--dim); } .wrap.ph .hsc { font-size: 15px; } .pin:hover { opacity: .8; }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); flex: none; box-shadow: 0 0 0 3px rgba(91,157,255,.14); }
     .dot.busy { animation: pulse 1s infinite; } .dot.err { background: var(--red); box-shadow: 0 0 0 3px rgba(255,77,79,.14); } .dot.paused { background: var(--mid); box-shadow: 0 0 0 3px rgba(244,192,68,.16); } .dot.done { background: var(--ok); box-shadow: 0 0 0 3px rgba(52,209,122,.14); } .dot.off { background: #636366; box-shadow: none; }
     @keyframes pulse { 50% { opacity: .3; } }
@@ -27903,7 +27903,7 @@ Answer with the JSON object described by the response format.`;
   function tickLiveNow(sync = false) { // (sync — 1.69.0 (L2): the clocks only, right as the panel is drawn — startTick)
     if (!sync) tickRaf = 0;
     if (!ui || !ui.body || !view.open || document.hidden || !cur.game || !isLive(cur.game)) return;
-    const els = ui.body.querySelectorAll('.lt[data-t="1"]'), hc = [...ui.body.querySelectorAll('.gclk'), ...(ui.head && typeof ui.head.querySelectorAll === 'function' ? ui.head.querySelectorAll('.gclk') : [])]; // (1.70.5: the head's score clock too — headScoreHtml)
+    const els = ui.body.querySelectorAll('.lt[data-t="1"]'), hc = [...ui.body.querySelectorAll('.gclk'), ...(ui.head && typeof ui.head.querySelectorAll === 'function' ? ui.head.querySelectorAll('.hgclk') : [])]; // (1.70.5: the head's score clock too — headScoreHtml; its own class, so the LIVE line's .gclk stays the first one in the panel)
     const ss = stopTick(); // (1.57: Real's stoppage words — gone once play is seen on again)
     if (!els.length && !hc.length) { if (sync) return; lbShown = null; lbTick(); sgpTick(); lcTick(); return; }
     const c = pausedFor() > 0 || staleFor() > 0 ? null : clockNow();
