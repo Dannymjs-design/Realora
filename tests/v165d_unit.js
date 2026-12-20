@@ -177,7 +177,7 @@ const headOf = html => { const m = /<div class="tpj lhd">([\s\S]*?)<\/div>/.exec
   S.cur.game = hg(2, 2, 0, 0, 2); tryV(() => S.pushSee({ id: NID, sport: 'nhl' }, box(18, 15), realNow() - 40000));
   S.cur.game = hg(3, 15, 35, 0, 2); tryV(() => S.pushSee({ id: NID, sport: 'nhl' }, box(23, 17), realNow()));
   const P = strip(tryV(() => S.pushHtml('nhl', S.cur.game, 'NYR', 'NJD')));
-  check('4a: NYR @ NJD at P3 15:35 (NJD 98% now): "Real\'s momentum: NYR on top the last 10 min · shots NYR 9 – NJD 2"', P === "Real's momentum: NYR on top the last 10 min · shots NYR 9 – NJD 2", P);
+  check('4a: NYR @ NJD at P3 15:35 (NJD 98% now): "Real\'s momentum: NYR on top the last 10 min · shots NYR 9 – NJD 2"', P === "Real's momentum: NYR on top the last 10 min NJD NYR · shots NYR 9 – NJD 2" /* (1.70.7 F32: the momentum line's keys at its ends — the home side's, NJD, at its top) */, P);
   const tile = '<div class="tile"><div class="k">Winner</div><div class="v">NJD <span class="g-a">98%</span> <span class="dim small">now</span><div class="ts">read at 0-2: NJD 90%</div></div><div class="bar g-a"><i style="width:98%"></i></div></div>';
   const T2 = String(tryV(() => S.pushTile(tile, { sport: 'nhl' }, { a: ['NYR'], h: ['NJD'] })));
   check('4b: the line goes under the Winner tile\'s own words, inside the tile (its title says it is display only)', T2.startsWith(tile.slice(0, -6)) && /<div class="ts tpush" title="[^"]*Display only[^"]*">Real's momentum/.test(T2) && T2.endsWith('</div></div>'), T2.slice(-300));
@@ -186,7 +186,7 @@ const headOf = html => { const m = /<div class="tpj lhd">([\s\S]*?)<\/div>/.exec
   tryV(() => S2.pushSee({ id: NID, sport: 'nhl' }, box(20, 16), realNow() - 60000));
   S2.cur.game = hg(3, 15, 35, 0, 2); tryV(() => S2.pushSee({ id: NID, sport: 'nhl' }, box(23, 17), realNow()));
   const P2 = strip(tryV(() => S2.pushHtml('nhl', S2.cur.game, 'NYR', 'NJD')));
-  check('4c: (span) the box reads seen reach only 3½ minutes back: no shots figure — Real\'s momentum alone', P2 === "Real's momentum: NYR on top the last 10 min", P2);
+  check('4c: (span) the box reads seen reach only 3½ minutes back: no shots figure — Real\'s momentum alone', P2 === "Real's momentum: NYR on top the last 10 min NJD NYR" /* (1.70.7 F32: the line's keys) */, P2);
   // Real's momentum even over the span: the shots alone, under "The last 10 min:"
   const S3 = load(); const flat = { stats: { injuries: [], momentum: { momentum: Array.from({ length: 46 }, (_, k) => ({ x: (k / 60).toFixed(3), y: k % 2 ? 0.2 : -0.2 })) } } };
   Object.assign(S3.cur, { sport: 'nhl', key: `nhl:${NID}`, game: hg(2, 6, 0, 0, 2), watch: { id: NID, sport: 'nhl' } });

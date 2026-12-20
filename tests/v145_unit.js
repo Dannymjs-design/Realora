@@ -125,7 +125,9 @@ const ladRows = h => [...String(h).matchAll(/<div class="lr( sf)?"><span class="
     // the reading's own cards: as read
     X.cur.game = g; X.cur.livePeriods = per; X.view.lmode = 'slot'; X.view.which = 'live';
     const tl2 = tilesOf(String(X.predHtml()));
-    check('the reading\'s own cards (≡ → its button): the tiles as read — "FUL or Draw 66%", "TOT +1.5 84%", "Under 3.5 75%", no "now"', /^Winner FUL or Draw 66%/.test(tl2.find(x => /^Winner/.test(x)) || '') && /^Spread TOT \+1\.5 84%$/.test(tl2.find(x => /^Spread/.test(x)) || '') && /^Total Under 3\.5 75%$/.test(tl2.find(x => /^Total/.test(x)) || ''), tl2);
+    // (1.70.7 F5: the Winner tile under the bar leads with who wins and names the line at your bar as its second row — it was "Winner FUL or
+//  Draw 66%" as the tile's big number)
+    check('the reading\'s own cards (≡ → its button): the tiles as read — "FUL or Draw 66%" (the Winner tile\'s line at your bar), "TOT +1.5 84%", "Under 3.5 75%", no "now"', /^Winner coin flip leans FUL The line at your bar: FUL or Draw 66%$/.test(tl2.find(x => /^Winner/.test(x)) || '') && /^Spread TOT \+1\.5 84%$/.test(tl2.find(x => /^Spread/.test(x)) || '') && /^Total Under 3\.5 75%$/.test(tl2.find(x => /^Total/.test(x)) || ''), tl2);
     // before the game: as read
     const Y = mk(), mp = moment(FX.soccer()), bp = build(Y, mp), pre = { ...bp.saved, kind: 'pre', at: Date.now() - 400000, bar: T };
     Object.assign(Y.cur, { sport: 'soccer', key: 'soccer:7', gameId: 7, game: { id: 7, sport: 'soccer', status: 'scheduled', isClosed: false, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'FUL' }, homeTeam: { key: 'TOT' }, dateTime: new Date(Date.now() + 3600e3).toISOString(), awayTeamScore: 0, homeTeamScore: 0 }, gameAt: Date.now(), data: pre, preds: { pre, live: null, half: null, live2: null }, phase: 'done' });

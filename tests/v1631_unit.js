@@ -129,7 +129,8 @@ const P = st => (st && Number.isFinite(st.p) ? Math.round(st.p * 100) : null);
   check('the Live board keeps the range\'s memory by Real\'s last read (its moment ahead of it) — the cards never "put the clock back" and widen it', /nums: \{ \.\.\.x\.nums, ahead: run \}/.test(src) && /\+n\.secs \+ \(\+n0\.ahead \|\| 0\)/.test(src));
   check('the high / low beside a ticking number is redrawn with it (tickLive → pjFmt)', /kid\.pj\.dataset, t = pjFmt\(/.test(src));
   check('an open line is never shown at 100% / 0%', /LIVE_P_MAX = 0\.994/.test(src) && /st\.p > LIVE_P_MAX/.test(src));
-  check('the Winner tile\'s coin flip is marked at the final', /W && W\.kind === 'flip' \? tileHtml\('Winner', `\$\{\(\(\) => \{ const g = cur\.game; if \(!g \|\| !playedOut\(g\)\)/.test(src));
+  // (1.70.7 F39: the coin flip's tile is winLeadTile's — at the final "✓ LKP won — leaned LKP", the mark its lean's; it was drawn in place)
+  check('the Winner tile\'s coin flip is marked at the final', /W && \(W\.kind === 'row' \|\| W\.kind === 'flip'\) \? winLeadTile\(W, r, nm, finOf\)/.test(src) && /function winLeadTile\(W, r, nm, fin\) \{[^]*?if \(g && playedOut\(g\)\) \{[^]*?stateMark\(res\)/.test(src));
   check('the Total tile, level in the NHL\'s overtime: what the tracker says, never a bare "4 so far · projected 4.1"', /if \(st && st\.done && st\.txt\) return `<div class="gtot">/.test(src));
   let S = null; try { S = load(['scalpCallHtml'], {}, { file: FILE }); } catch { S = null; }
   let h = ''; try { h = S.scalpCallHtml([{ mk: 'BOS Rebounds', pk: 'Over 18.5', pct: 70, to: 'Over 17.5' }, { mk: 'DAL Rebounds', pk: 'Over 18.5', pct: 72, to: 'Over 17.5' }]).replace(/<[^>]+>/g, ''); } catch (e) { h = String(e); }
