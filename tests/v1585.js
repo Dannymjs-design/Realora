@@ -66,7 +66,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('a tap on the strip goes to the list (it scrolls up into view)', top1 < top0 - 20, { top0, top1 });
   // the groups
   const heads = await pg.evaluate(`[...${root}.querySelectorAll('.cat')].map(x => x.dataset.k + ':' + x.textContent.trim())`);
-  check('the cards in groups, each heading foldable: who wins, halves & quarters, team numbers', heads.some(x => /^t\|win:/.test(x)) && heads.some(x => /^t\|part:.*Halves & quarters/i.test(x)) && heads.some(x => /^t\|count:.*Team numbers/i.test(x)), heads);
+  check('the cards in groups, each heading foldable: who wins or the spread, halves & quarters, team numbers', heads.some(x => /^t\|(win|spread):/.test(x)) /* (1.70.7 F5: a spread card groups under Spread, not who wins) */ && heads.some(x => /^t\|part:.*Halves & quarters/i.test(x)) && heads.some(x => /^t\|count:.*Team numbers/i.test(x)), heads);
   const partCard = '.catg:has(> .cat[data-k="t|part"]) .catb > *';
   check('"Halves & quarters" open: its card shows', await shown(partCard));
   await click('.cat[data-k="t|part"]'); await sleep(300);

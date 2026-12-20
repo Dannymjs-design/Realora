@@ -132,6 +132,7 @@ async function pickGames(games) {
   if (await q('[data-act="pick"]')) { await click('[data-act="pick"]'); await sleep(1200); } // (lists kept: "＋ New list")
   for (const gk of [...new Set(games.map(g => `${g.sport}|${dayOf(g)}`))]) {
     const [sp, d] = gk.split('|');
+    if (!(await q(`[data-act="pickSport"][data-s="${sp}"]`)) && (await q('[data-act="pickMore"]'))) { await click('[data-act="pickMore"]'); await sleep(300); } // (1.70.7: the other sports behind "＋ N more")
     await click(`[data-act="pickSport"][data-s="${sp}"]`); await sleep(500);
     if (await q(`[data-act="pickDay"][data-d="${d}"]`)) { await click(`[data-act="pickDay"][data-d="${d}"]`); await sleep(500); }
     const gs = games.filter(g => g.sport === sp && String(dayOf(g)) === d);

@@ -94,7 +94,9 @@ const odd = h => /NaN|undefined|\[object|Infinity/.test(String(h));
     !r.err && /^90 min now: FUL \d+% · draw \d+% · TOT (?:<1|\d+)% · halves 1-0 · 0-1 so far$/.test(r.late.row) && !r.late.odd, r.err || r.late);
   check('3b: …the three add up to 100 (a share under a point said "<1%"), and the outcome the tile names keeps its own number', !r.err && Math.abs(pcts(r.late.row).slice(0, 3).reduce((a, b) => a + b, 0) - 100) <= 1 && (() => { const m = /(?:^|Winner )(?:A draw|FUL|TOT) (\d+)% now/.exec(r.late.t); return !!m && pcts(r.late.row).slice(0, 3).includes(+m[1]); })(), r.err || [r.late.t.slice(0, 80), r.late.row]);
   check('3c: at 80\', 2-0, the halves say 1-0 · 1-0 and the side behind\'s share under a point is "<1%"; in the 1st half no halves part (FUL 31% · draw 45% · TOT 24%)', !r.err && /^90 min now: FUL \d+% · draw (?:<1|\d+)% · TOT <1% · halves 1-0 · 1-0 so far$/.test(r.lead.row) && r.direct === '90 min now: FUL 31% · draw 45% · TOT 24%', r.err || [r.lead.row, r.direct]);
-  check('3d: (guard) a Winner tile that names one of the reading\'s own cards ("FUL or Draw 72% now") keeps that card\'s number alone — no row beside it', !r.err && /^Winner FUL or Draw \d+% now/.test(r.h1.t) && r.h1.row === '', r.err || r.h1);
+  // (1.70.7 F5: under the bar the tile leads with who wins, the card it names its second row — "The line at your bar: FUL or Draw 72% now";
+//  it was the tile's big number, "Winner FUL or Draw 72% now")
+check('3d: (guard) a Winner tile that names one of the reading\'s own cards ("The line at your bar: FUL or Draw 72% now") keeps that card\'s number alone — no row beside it', !r.err && /^Winner coin flip leans FUL now · .* The line at your bar: FUL or Draw \d+% now$/.test(r.h1.t) && r.h1.row === '', r.err || r.h1);
 }
 
 // ── 4. the added time: what it was counted from ────────────────────────────────────────────────────────────────────────────────

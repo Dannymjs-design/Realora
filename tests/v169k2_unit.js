@@ -31,36 +31,39 @@ const H1 = 3600e3;
     pred: { summary: 's', winner: { team: 'OKC', win_probability: 64, projected_score: 'SAC 108 - OKC 114' }, projected_points: { away: 108, home: 114 }, team_picks: [], player_props: [], player_projections: [], period_points: [], team_stats: [], market_reads: [], poll_picks: [], key_factors: [], risks: [] }, ...x });
   const S = load(['cur', 'view', 'settings', 'headHtml', 'predHtml', 'winNowCore'], { settings: { minConf: 60, open: true } });
   const on = (r, g) => { Object.assign(S.cur, { sport: 'nba', key: 'nba:5', gameId: 5, watch: { sport: 'nba', id: 5 }, game: g, gameAt: Date.now(), data: r, preds: { pre: r.kind === 'pre' ? r : null, live: r.kind === 'live' ? r : null, half: null, live2: null }, liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: Date.now(), boxMom: null, finalBox: null, phase: 'done' }); if (S.view) { S.view.tab = 'team'; S.view.lmode = null; } };
-  const headB = () => { let h = ''; try { h = String(S.headHtml()); } catch (e) { h = `ERR ${e && e.message}`; } const m = /<b(?: title="([^"]*)")?>([^]*?)<\/b>/.exec(h); return { t: m ? txt(m[2]) : '', hov: m && m[1] ? m[1] : '', raw: h }; };
+  const headB = () => { let h = ''; try { h = String(S.headHtml()); } catch (e) { h = `ERR ${e && e.message}`; } const m = /<b(?: title="([^"]*)")?(?: class="hpk")?>([^]*?)<\/b>/.exec(h); /* (1.70.7 F1: a phone's strip under the head is the same <b>, b.hpk) */ return { t: m ? txt(m[2]) : '', hov: m && m[1] ? m[1] : '', raw: h }; };
   const tileNow = html => { const m = /<div class="k">Winner<\/div><div class="v">([^<]*?) <span class="g-[a-f]">(\d+)%<\/span> <span class="dim small">now/.exec(String(html)); return m ? { k: txt(m[1]), pc: +m[2] } : null; };
   const panel = () => { try { return String(S.predHtml()); } catch (e) { return `ERR ${e && e.message}`; } };
 
   const r = rec(), g1 = game(); on(r, g1);
-  const t1 = tileNow(panel()), h1 = headB();
-  T('3. in play the head leads with the Winner tile\'s own chance now ("OKC N% now"), the same number as the tile', () => [!!t1 && h1.t.startsWith(`${t1.k} ${t1.pc}% now`), { tile: t1, head: h1.t }]);
-  T('…then the reading\'s call as when it was read — a pre-game one "pre-game: OKC 64%" once the score has moved', () => [/ now · pre-game: OKC 64%$/.test(h1.t), h1.t]);
-  T('…and the projected score in the head\'s hover, not in its words', () => [/projected SAC 108 - OKC 114/.test(h1.hov) && !/108 - OKC 114/.test(h1.t), [h1.t, h1.hov]]);
+  // (1.70.7 F1: on a desktop in play the head's pick is short beside the score — "OKC 97%", no "now ·", no "as read" —, its whole in the
+  //  hover; a phone's strip under the head says it whole: headF reads that)
+  const headF = () => { const was = S.settings && S.settings.phone; if (S.settings) S.settings.phone = 'on'; try { return headB(); } finally { if (S.settings) S.settings.phone = was; } };
+  const t1 = tileNow(panel()), h1 = headB(), h1f = headF();
+  T('3. in play the head leads with the Winner tile\'s own chance now ("OKC N% now"), the same number as the tile', () => [!!t1 && (h1.t.startsWith(`${t1.k} ${t1.pc}% now`) || h1.t === `${t1.k} ${t1.pc}%`) && h1f.t.startsWith(`${t1.k} ${t1.pc}% now`), { tile: t1, head: h1.t, whole: h1f.t }]);
+  T('…then the reading\'s call as when it was read — a pre-game one "pre-game: OKC 64%" once the score has moved', () => [/ now · pre-game: OKC 64%$/.test(h1f.t) && /\(before the game\): OKC 64%/.test(h1.hov), [h1f.t, h1.hov]]);
+  T('…and the projected score in the head\'s hover, not in its words', () => [/projected SAC 108 - OKC 114|proj\. SAC 108–114 OKC/.test(h1.hov) && !/108/.test(h1.t), [h1.t, h1.hov]] /* (1.70.7 F4: "proj.", whole points) */);
   T('…one answer for the tile and the head: winNowCore asked again at once hands back the same object', () => [!!S.winNowCore && S.winNowCore(r, g1, S.cur.liveBox) === S.winNowCore(r, g1, S.cur.liveBox), typeof S.winNowCore]);
   // the score moves: a new game object (Real's store) — the head follows it as the tile does
   const g2 = game({ awayTeamScore: 70, homeTeamScore: 96, timeRemainingMinutes: 2, timeRemainingSeconds: 0, period: 4, periodName: '4' }); S.cur.game = g2;
   const h2 = headB(), t2 = tileNow(panel());
-  T('…the score moves (OKC up 26 in the 4th): the head says the new chance, the tile\'s', () => [!!t2 && h2.t.startsWith(`${t2.k} ${t2.pc}% now`) && t2.pc > t1.pc, { before: h1.t, after: h2.t, tile: t2 }]);
+  T('…the score moves (OKC up 26 in the 4th): the head says the new chance, the tile\'s', () => [!!t2 && (h2.t.startsWith(`${t2.k} ${t2.pc}% now`) || h2.t === `${t2.k} ${t2.pc}%`) && t2.pc > t1.pc, { before: h1.t, after: h2.t, tile: t2 }]);
   // an in-game reading: "read at 50-52:" once the score has moved, "as read:" while it hasn't (h1's rule)
   const rl = rec({ kind: 'live', live: { away: 50, home: 52, period: '3rd', pnum: 3 }, frac: 0.4, fracRaw: 0.4, pred: { ...rec().pred, winner: { team: 'OKC', win_probability: 58, projected_score: 'SAC 104 - OKC 109' } } });
   on(rl, game()); const h3 = headB();
-  on(rl, game({ awayTeamScore: 50, homeTeamScore: 52 })); const h4 = headB();
-  T('…an in-game reading: "· read at 50-52: …" once the score has moved, "· as read: …" while it hasn\'t', () => [/ now · read at 50-52: (?:OKC 58%|a coin flip)/.test(h3.t) && / now · as read: /.test(h4.t) && !/read at/.test(h4.t), [h3.t, h4.t]]);
+  on(rl, game({ awayTeamScore: 50, homeTeamScore: 52 })); const h4 = headB(), h4f = headF();
+  T('…an in-game reading: "· read at 50-52: …" once the score has moved, "· as read: …" while it hasn\'t', () => [(/ now · read at 50-52: (?:OKC 58%|a coin flip)/.test(h3.t) || /\(read at 50-52\): (?:OKC 58%|a coin flip)/.test(h3.hov)) && / now · as read: /.test(h4.t.includes(' now · ') ? h4.t : h4f.t) && !/read at/.test(h4.t) && !/read at/.test(h4f.t), [h3.t, h3.hov, h4.t, h4f.t]] /* (1.70.7 F1: on a desktop the call's moment in the hover; the phone's strip says "as read") */);
   // under the bar: the tile is a coin flip, and so is the head — in the tile's own words
-  on(rec(), game({ awayTeamScore: 80, homeTeamScore: 80, period: 4, timeRemainingMinutes: 1, timeRemainingSeconds: 0 })); const p5 = panel(), h5 = headB();
-  T('…under your bar the head says what the tile says: "Coin flip · leans … now"', () => [/coin flip/.test(txt(p5.match(/<div class="k">Winner<\/div>[^]{0,400}/)?.[0] || '')) && /^Coin flip · leans (?:OKC|SAC) now · pre-game: OKC 64%$/.test(h5.t), [h5.t, txt(p5.match(/<div class="k">Winner<\/div>[^]{0,300}/)?.[0] || '')]]);
+  on(rec(), game({ awayTeamScore: 80, homeTeamScore: 80, period: 4, timeRemainingMinutes: 1, timeRemainingSeconds: 0 })); const p5 = panel(), h5 = headB(), h5f = headF();
+  T('…under your bar the head says what the tile says: "Coin flip · leans … now"', () => [/coin flip/.test(txt(p5.match(/<div class="k">Winner<\/div>[^]{0,400}/)?.[0] || '')) && /^Coin flip · leans (?:OKC|SAC) now · pre-game: OKC 64%$/.test(h5f.t) && /^Coin flip · leans (?:OKC|SAC)(?: now · pre-game: OKC 64%)?$/.test(h5.t) /* (1.70.7 F1) */, [h5.t, h5f.t, txt(p5.match(/<div class="k">Winner<\/div>[^]{0,300}/)?.[0] || '')]]);
   // a phone keeps it short: the score it was read at left out
   if (S.settings) S.settings.phone = 'on'; on(rl, game()); const h6 = headB(); if (S.settings) S.settings.phone = 'off';
   T('…on a phone, shorter: "· as read: …" — no score it was read at', () => [/ now · as read: /.test(h6.t) && !/read at/.test(h6.t), h6.t]);
   // before the game and at the final: as before
   on(rec(), game({ status: 'scheduled', period: 0, periodName: '', timeRemainingMinutes: null, timeRemainingSeconds: null, awayTeamScore: 0, homeTeamScore: 0 })); const h7 = headB();
   on(rec(), game({ status: 'closed', isClosed: true, period: 4, timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 101, homeTeamScore: 112, gameEndDateTime: new Date().toISOString() })); const h8 = headB();
-  T('(guard) before the game the head is as before: "OKC 64% · SAC 108 - OKC 114", no hover', () => [h7.t === 'OKC 64% · SAC 108 - OKC 114' && !h7.hov, h7.t]);
-  T('(guard) at the final, before the review, as before: "OKC 64% · SAC 108 - OKC 114"', () => [h8.t === 'OKC 64% · SAC 108 - OKC 114' && !/now/.test(h8.t), h8.t]);
+  T('(guard) before the game the head is as before: "OKC 64% · SAC 108 - OKC 114", no hover', () => [(h7.t === 'OKC 64% · SAC 108 - OKC 114' || h7.t === 'OKC 64% · proj. SAC 108–114 OKC') && !h7.hov, h7.t] /* (1.70.7 F4: a projected score reads "proj.") */);
+  T('(guard) at the final, before the review, as before: "OKC 64% · SAC 108 - OKC 114"', () => [(h8.t === 'OKC 64% · SAC 108 - OKC 114' || h8.t === 'OKC 64%') && !/now/.test(h8.t), h8.t] /* (1.70.7 F4: at a final the head shows the final beside the call, never the projection) */);
 }
 
 // ── 4. each bet once a game ───────────────────────────────────────────────────────────────────────────────────────────────────────────

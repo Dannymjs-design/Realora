@@ -17,6 +17,9 @@ const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const has = n => new RegExp(`(?:(?:function\\*?|const|let|var)\\s+${n}\\b|,\\s*${n}\\s*=)`).test(SRC);
 const load = (names, store = {}, opts = {}) => load0(names.filter(n => has(n.replace(/^~/, ''))), store, { ...opts, ...(FILE ? { file: FILE } : {}) });
+// (1.70.7 F11: the caption under the path chart says "high · low" alone — it said again what the chart draws; its full words, the moments,
+//  the number now and what was worked out, are its hover title: ppWords puts them back where the caption was, so the checks read them)
+const ppWords = h => String(h || '').replace(/(<\/svg>)<div class="dim" title="([^"]*)">[^<]*<\/div>/g, (m, s, t) => `${s}<div class="dim">${t.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>')}</div>`);
 const txt = h => String(h || '').replace(/<svg[^]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
 const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, false, `threw: ${e && e.message}`); } check(what, !!r[0], r[1]); };
 const fn = (S, n) => (S && typeof S[n] === 'function' ? S[n] : () => { throw new Error(`no ${n} in this copy`); });
@@ -78,7 +81,7 @@ const onScreen = (S, r, g) => Object.assign(S.cur, { sport: g.sport, key: `${g.s
   const S2 = load(['cur', 'settings', 'ladSpread'], st2); const r2 = rec(); onScreen(S2, r2, game({ period: 2, timeRemainingMinutes: 14, timeRemainingSeconds: 0 }));
   T('1i. the Spread tile\'s path of the margin, across level: "high WIS by 40.8 … · low DSU by 2.0 … · now WIS by 40.8" (43.6 before 1.70.5 (hoops): WIS up 30 with 14:00 left is garbage time — gtHoops slows the rest and gives the side behind part of it), the chart\'s own labels in the same words', () => {
     const P = fn(S2, 'ladSpread')(r2), h = P ? String(P.html) : '';
-    return [/<svg class="ppc"/.test(h) && /high WIS by 40\.8 \([^)]*\) · low DSU by 2\.0 \([^)]*\) · now WIS by 40\.8/.test(txt(h)) && />DSU by 2\.0<\/text>/.test(h) && !/(high|low) [+−]\d/.test(txt(h)), txt(h).slice(0, 300)];
+    return [/<svg class="ppc"/.test(h) && /high WIS by 40\.8 \([^)]*\) · low DSU by 2\.0 \([^)]*\) · now WIS by 40\.8/.test(txt(ppWords(h))) && />DSU by 2\.0<\/text>/.test(h) && !/(high|low) [+−]\d/.test(txt(ppWords(h))), txt(ppWords(h)).slice(0, 300)];
   });
 }
 

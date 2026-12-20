@@ -108,7 +108,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await click('[data-act="pickHead"]'); await sleep(500);
     const sh = await look(); seen.shelf = sh;
     check('🎯 with a list kept: "Your lists", the list under "Reading now" with its progress and "read N of 6"', /Your lists/.test(sh) && /Reading now/.test(sh) && /read \d of 6/.test(sh) && !!(await q('[data-act="multiOpen"]')) && !!(await q('[data-act="pick"]')), sh.slice(0, 300));
-    check('…its card by the list\'s name ("Thu Dec 17 · NBA" — its first game\'s day and sports) · 6 games', /^\s*\S{3} \S{3} \d{1,2} · NBA · 6 games\s*$/.test(txt(await q('[data-act="multiOpen"]'))), txt(await q('[data-act="multiOpen"]')));
+    check('…its card by the list\'s name ("Thu Dec 17 · NBA" — its first game\'s day and sports) · 6 games', /^\s*\S{3} \S{3} \d{1,2} · NBA (?:&nbsp;)?· 6 games\s*$/.test(txt(await q('[data-act="multiOpen"]'))), txt(await q('[data-act="multiOpen"]'))); // (1.70.7 F28: a no-break space before the card's "·" — "NBA · 6 games", never "NBA· 6 games")
   }
   const all = await until(async () => { for (const id of IDS) if (!(await rec(id))) return false; return true; }, 240000);
   const secs = (Date.now() - t0) / 1000;
@@ -136,7 +136,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const L2 = await store('multi');
   check('Pin: the list kept until you unpin it (pin in storage), "Unpin" offered, 📌 by its name', L2 && +L2.sets[0].pin > 0 && /Unpin/.test(txt(await q('[data-act="multiPin"]'))) && /📌 Friday six/.test(await look()), L2 && L2.sets[0].pin);
   await click('[data-act="multiHome"]'); await sleep(300);
-  check('"‹ Your lists": the card by its new name, 📌', /📌 Friday six · 6 games/.test(txt(await q('[data-act="multiOpen"]'))), txt(await q('[data-act="multiOpen"]')));
+  check('"‹ Your lists": the card by its new name, 📌', /📌 Friday six (?:&nbsp;)?· 6 games/.test(txt(await q('[data-act="multiOpen"]'))), txt(await q('[data-act="multiOpen"]'))); // (1.70.7 F28: a no-break space before the card's "·" — "NBA · 6 games", never "NBA· 6 games")
   await click('[data-act="multiOpen"]'); await sleep(300);
   await click('[data-act="multiDel"]'); await sleep(400);
   const after = await p.evaluate(() => ({ sets: (window.__store.multi && window.__store.multi.sets || []).length, preds: Object.keys(window.__store).filter(k => /^pred:/.test(k)).length }));

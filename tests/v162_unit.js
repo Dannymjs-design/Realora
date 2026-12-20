@@ -53,7 +53,7 @@ try {
   const ph = css.slice(css.indexOf('.wrap.ph {'));
   check('[3] the phone block fills the screen over any desktop place', /\.wrap\.ph \{ left: 0 !important; top: 0 !important; right: 0 !important; bottom: 0 !important; width: auto !important; height: 100vh; height: 100dvh;/.test(ph));
   check('[3] …its list fills what is left under the head and scrolls on its own', /\.wrap\.ph \.body \{ flex: 1 1 auto; min-height: 0; max-height: none !important; overscroll-behavior: contain;/.test(ph));
-  check('[3] …the tabs stay on top while it scrolls', /\.wrap\.ph \.tabs \{ position: sticky; top: 0;/.test(ph));
+  check('[3] …the tabs stay on top while it scrolls', /\.wrap\.ph \.tabs \{ position: sticky; top: 0;/.test(ph) || (/(?:^|\n)\s*\.tabs \{[^}]*position: sticky; top: 0;/.test(css) && !/\.wrap\.ph \.tabs \{[^}]*position:/.test(ph))); // (1.70.7 F25: the tabs are sticky everywhere — the phone block keeps it)
   check('[3] …fields are 16 px', /\.wrap\.ph input, \.wrap\.ph select, \.wrap\.ph textarea \{ font-size: 16px; \}/.test(ph));
   check('[3] …no ⧉ (the second panel) offered', /\.wrap\.ph \[data-act="dup"\] \{ display: none; \}/.test(ph));
   check('[3] …folded: a button in the bottom corner, its head only', /\.wrap\.ph\.shut \{ left: auto !important; top: auto !important; right: 12px !important; bottom: calc\(14px/.test(ph) && /\.wrap\.ph\.shut \.card > :not\(\.head\) \{ display: none !important; \}/.test(ph));
@@ -76,7 +76,7 @@ try {
   check('[4] a second panel hidden by the phone layout is no second panel for the background reads (no read every minute)', /if \(d2Live\(\)\) keys = \[d2S\.key/.test(wanted) && /d2Live\(\) && d2S\.key === key(?: \? BGL_D2_EVERY|, every = ip \? BGL_PRE_EVERY : i2 \? BGL_D2_EVERY)/.test(wanted) /* (1.66 (c) review: bglDue names the second panel's game once, for its cadence and its back-off) */ && !/d2On\(\)/.test(wanted) && /const d2Live = \(\) => d2On\(\) && !phoneIs;/.test(src));
   check('[4] …nor drawn while hidden, and drawn at once when the screen is wide again', /if \(!d2On\(\)\) \{ if \(d2Host\) d2Unmount\(\); return; \}\n      if \(phoneIs\) return;/.test(src) && /if \(was && !phoneIs\) try \{ if \(d2On\(\) && d2Host\) d2Draw\(true\);/.test(src));
   check('[4] the tray comes back when the panel goes (unmount)', /function unmount\(\) \{[^\n]*host = null; try \{ phoneTray\(\); \}/.test(src));
-  check('[4] the results notice sits at the top on a phone, never over the folded button', /wrap\.classList\.toggle\('ph', !!phoneIs\)/.test(src) && /\.nw\.ph\{bottom:auto;top:calc\(10px/.test(src));
+  check('[4] the results notice on a phone never over the folded button (1.70.5: at the foot 64 px up, clear of it and of the panel\'s head — at the top before)', /wrap\.classList\.toggle\('ph', !!phoneIs\)/.test(src) && /\.nw\.ph\{bottom:calc\(64px/.test(src));
 } catch (e) { check('[4] ran', false, String(e && e.stack || e)); }
 
 console.log(`${n} checks, ${bad} wrong`);

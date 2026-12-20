@@ -98,6 +98,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const one = await look();
   check('picking BOS @ DAL and LAL @ NOP: "Picked · 2", what reading them comes to, "Read them" still waits for… no — two is enough', /Picked · 2/.test(one) && /About \$\d+\.\d\d to read the 2 not read yet/.test(one) && !(await q('[data-act="pickRead"][disabled]')), one.match(/Picked.{0,160}/)?.[0]);
   // 2) the NHL's: a finished game can't be picked
+  if (!(await q('[data-act="pickSport"][data-s="nhl"]'))) { await click('[data-act="pickMore"]'); await sleep(200); } // (1.70.7 F18: a sport out of season or with no games that day is behind "＋ N more")
   await click('[data-act="pickSport"][data-s="nhl"]');
   check('NHL: its day list loads; the finished game says so and has no ＋', await until(async () => !!(await q('[data-act="pickTog"][data-k="nhl:701"]')), 20000) && !(await q('[data-act="pickTog"][data-k="nhl:702"]')) && /NYR @ NJD\s*final/.test(await look()), (await look()).match(/NYR @ NJD.{0,30}/)?.[0]);
   await click('[data-act="pickTog"][data-k="nhl:701"]'); await sleep(200);
@@ -122,7 +123,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // 4) the list's view
   await until(async () => !(await q('.working')) && /Best team picks across the games/.test(await look()), 20000);
   const list = await look();
-  check('each game with its winner and projected score — basketball\'s in whole points, hockey\'s to a tenth (2.6-3.4, never "3-3")', /BOS @ DAL.*DAL[^@]*74%.*BOS 104-114 DAL/.test(list) && /LAL @ NOP.*NOP[^@]*70%.*LAL 108-116 NOP/.test(list) && /BOS @ TOR.*TOR[^@]*62%.*BOS 2\.6-3\.4 TOR/.test(list), list.slice(0, 400));
+  check('each game with its winner and projected score — basketball\'s in whole points, hockey\'s to a tenth (2.6-3.4, never "3-3")', /BOS @ DAL.*DAL[^@]*74%.*BOS 104[-–]114 DAL/.test(list) && /LAL @ NOP.*NOP[^@]*70%.*LAL 108[-–]116 NOP/.test(list) && /BOS @ TOR.*TOR[^@]*62%.*BOS 2\.6[-–]3\.4 TOR/.test(list) /* (1.70.7 F4: "proj. BOS 104–114 DAL", the projected score never in the live score's form) */, list.slice(0, 400));
   const best = txt(await q('.best'));
   check('"Best team picks across the games": team picks from all three games', /BOS @ DAL ·/.test(best) && /LAL @ NOP ·/.test(best) && /BOS @ TOR ·/.test(best), best.slice(0, 400));
   if (/data-act="multiAlt"/.test(await p.evaluate(() => document.getElementById('real-predictor').shadowRoot.innerHTML))) check('…(1.53) player props among the legs where they are at your bar, the alt lines in a fold of their own (▸ Alt lines)', (r78.pred.player_props || []).length === 1 && !/· alt\b/.test(best), (r78.pred.player_props || []).length);
@@ -139,11 +140,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // 6) a reload keeps the list; 🎯 shows it among the lists
   await p.reload(); await until(async () => !!(await q('[data-act="pickHead"]')), 30000); await sleep(500);
   await click('[data-act="pickHead"]');
-  check('after a reload: 🎯 opens on "Your lists" — your list by its name ("… · NBA, NHL · 3 games", 1.67.0 (a))', await until(async () => !!(await q('[data-act="multiOpen"]')), 15000) && /NBA, NHL · 3 games/.test(txt(await q('[data-act="multiOpen"]'))) && /Your lists/.test(await look()), txt(await q('[data-act="multiOpen"]')));
+  check('after a reload: 🎯 opens on "Your lists" — your list by its name ("… · NBA, NHL · 3 games", 1.67.0 (a); 1.70.7 F28: the space before "·" is a no-break one, so the dot never starts a line)', await until(async () => !!(await q('[data-act="multiOpen"]')), 15000) && /NBA, NHL ?(?:&nbsp;|\u00a0)?\s?· 3 games/.test(txt(await q('[data-act="multiOpen"]'))) && /Your lists/.test(await look()), txt(await q('[data-act="multiOpen"]')));
   await click('[data-act="multiOpen"]'); await sleep(400);
   await until(async () => (await qa('.best.sgp')).length === cards.length, 15000); // (its rows and best picks first, "Working out the combos…", then the list whole — 1.67.0 (m1))
   check('…opened, its games read and its combos there again, nothing read anew', /Your games · 3 games/.test(await look()) && (await qa('.best.sgp')).length === cards.length && (await p.evaluate(() => window.__gm.length)) === 6, (await qa('.best.sgp')).length);
   // 7) Delete list: the readings stay
+  await click('[data-act="multiMenu"]'); await sleep(300); // (1.70.7 F17: Delete list is in the list's "⋯ List" fold)
   await click('[data-act="multiDel"]'); await sleep(400);
   const after = await p.evaluate(() => ({ sets: (window.__store.multi && window.__store.multi.sets || []).length, preds: Object.keys(window.__store).filter(k => /^pred:/.test(k)).length }));
   check('Delete list: the list is forgotten, the three readings stay', after.sets === 0 && after.preds === 3 && !/Your games ·/.test(await look()), after);

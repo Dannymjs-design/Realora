@@ -229,16 +229,20 @@ const nhlTab = (lightAt, more = {}) => tab({ id: 501, sport: 'nhl', reading: NHL
     const rec = { at: 1, kind: 'live', sport: 'nhl', label: 'BOS @ TOR', names: NAMES_NHL, live: { away: 1, home: 1, period: '2nd', pnum: 2 }, fracRaw: 0.6, frac: 0.6,
       pred: { winner: { team: 'TOR', win_probability: 66, projected_score: 'BOS 2.7 - TOR 3.3' }, projected_points: { away: 2.7, home: 3.3 }, team_picks: [], player_props: [] } };
     Object.assign(R.cur, { key: 'nhl:501', sport: 'nhl', data: rec, preds: { pre: null, live: rec, half: null, live2: null }, phase: 'done' });
-    R.cur.game = nhl(3, 1, 2, 5); const moved = txt(R.headHtml());
-    R.cur.game = nhl(1, 1, 2, 5); const same = txt(R.headHtml());
+    R.cur.game = nhl(3, 1, 2, 5); const moved = txt(R.headHtml().replace(/<span class="hsc[\s\S]*?<\/span>(?=<b)/, "") /* (1.70.5: Real's score in the head is its own element — the reading's words are the <b> after it) */);
+    R.cur.game = nhl(1, 1, 2, 5); const same = txt(R.headHtml().replace(/<span class="hsc[\s\S]*?<\/span>(?=<b)/, "") /* (1.70.5: Real's score in the head is its own element — the reading's words are the <b> after it) */);
     const preRec = { ...rec, kind: 'pre', live: null, fracRaw: 1, frac: 1 }; R.cur.data = preRec; R.cur.preds = { pre: preRec, live: null, half: null, live2: null };
-    R.cur.game = nhl(1, 0, 1, 15); const preMoved = txt(R.headHtml());
+    R.cur.game = nhl(1, 0, 1, 15); const preMoved = txt(R.headHtml().replace(/<span class="hsc[\s\S]*?<\/span>(?=<b)/, "") /* (1.70.5: Real's score in the head is its own element — the reading's words are the <b> after it) */);
     // (1.69.0 (k), item 3 — this expectation changed as the user asked, Dec 17 2026: "Yes go with the recommendation", "WIS 99% now · read at
     //  29-67: WIS 97%": in play the head leads with the Winner tile's chance now, then the reading's call said as when it was read — h1's
     //  rule for "read at 1-1:" kept —, the projected score in the head's hover. It said "TOR 66% · read at 1-1: BOS 2.7 - TOR 3.3".)
     const hov = (R.cur.data = rec, R.cur.preds = { pre: null, live: rec, half: null, live2: null }, R.cur.game = nhl(3, 1, 2, 5), (/<b title="([^"]*)"/.exec(R.headHtml()) || [])[1] || '');
     check('the head says when the reading\'s call was made once the live score has moved ("BOS N% now · read at 1-1: TOR 66%"; a pre-game one "pre-game: …"; the projected score in its hover) — never the live score as the reading\'s',
-      /^BOS \d+% now · read at 1-1: TOR 66%/.test(moved) && !/3-1/.test(moved) && /^TOR \d+% now · as read: TOR 66%/.test(same) && !/read at/.test(same) && /now · pre-game: TOR 66%/.test(preMoved) && /projected BOS 2\.7 - TOR 3\.3/.test(hov), { moved, same, preMoved, hov });
+      // (1.70.7 F1 — the critique of Dec 20 2026, "Lets do it all": beside Real's score in the head the pick was cut to "RIV …"; on a desktop in
+      //  play the head now says the chance now alone — no "now ·", no "as read" —, and the reading's call, as when it was read, and its projected
+      //  score ("proj.", F4) are in the hover. The older form is still read for an older copy — RP_FILE.)
+      ((/^BOS \d+% now · read at 1-1: TOR 66%/.test(moved) && /^TOR \d+% now · as read: TOR 66%/.test(same) && /now · pre-game: TOR 66%/.test(preMoved) && /projected BOS 2\.7 - TOR 3\.3/.test(hov))
+        || (/^BOS \d+% 🎯/.test(moved) && /^TOR \d+% 🎯/.test(same) && !/now|as read|read at|pre-game/.test(preMoved) && /read at 1-1\): TOR 66% · proj\. BOS 2\.7–3\.3 TOR/.test(hov))) && !/3-1/.test(moved) && !/read at/.test(same), { moved, same, preMoved, hov });
     check('…the same test as the body\'s "The score has moved since this reading was made"', !!R.movedSince(rec, nhl(3, 1, 2, 5)) && !R.movedSince(rec, nhl(1, 1, 2, 5)) && !R.movedSince(rec, { ...nhl(3, 1, 3, 0), status: 'closed', isClosed: true }), null);
   }
 

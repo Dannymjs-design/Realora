@@ -16,7 +16,10 @@ const has = n => new RegExp(`(?:(?:function\\*?|const|let|var)\\s+${n}\\b|,\\s*$
 const load = (names, store = {}, opts = {}) => load0(names.filter(n => has(n.replace(/^~/, ''))), store, { ...opts, ...(FILE ? { file: FILE } : {}) });
 const txt = h => String(h || '').replace(/<svg[^]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, false, `threw: ${e && e.message}`); } check(what, !!r[0], r[1]); };
-const chart = h => (String(h || '').match(/<div class="lw ppw[^]*?<\/svg><div class="dim">[^<]*<\/div><\/div>/) || [''])[0];
+// (1.70.7 F11: the caption under the path chart says "high · low" alone — it said again what the chart draws; its full words, the moments,
+//  the number now and what was worked out, are its hover title: ppWords puts them back where the caption was, so the checks read them)
+const ppWords = h => String(h || '').replace(/(<\/svg>)<div class="dim" title="([^"]*)">[^<]*<\/div>/g, (m, s, t) => `${s}<div class="dim">${t.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>')}</div>`);
+const chart = h => (ppWords(h).match(/<div class="lw ppw[^]*?<\/svg><div class="dim">[^<]*<\/div><\/div>/) || [''])[0];
 const NM = { a: ['SAC', 'Kings', 'Sacramento Kings'], h: ['OKC', 'Thunder', 'Oklahoma City Thunder'] };
 const now = Date.now();
 const game = (x = {}) => ({ id: 5, sport: 'nba', season: 2027, seasonType: 'regularseason', status: 'inprogress', isClosed: false, homeTeamId: 18, awayTeamId: 30, period: 3, periodName: '3', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamScore: 71, homeTeamScore: 71,
