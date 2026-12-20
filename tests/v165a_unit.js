@@ -257,7 +257,7 @@ const qsOf = h => (String(h).match(/<span class="badge2 newsb hard qsb"[^>]*>([^
   }
 
   // ── 6. the late-news check keeps the whole list it read (news.qs) — names, side keys, Real's words; nothing of a sign-in ───────────
-  { const sleep = ms => new Promise(r => setTimeout(r, ms)), quick = (fn, ms) => setTimeout(fn, Math.min(+ms || 0, 3)), now = Date.now();
+  { const sleep = ms => new Promise(r => setTimeout(r, ms)), quick = (fn, ms) => { if (ms === 25000) { const t = setTimeout(fn, 25000); if (t.unref) t.unref(); return t; } return setTimeout(fn, Math.min(+ms || 0, 3)); }, now = Date.now();
     const game = { id: 7, sport: 'nba', status: 'Scheduled', dateTime: new Date(now + 50 * 60000).toISOString(), awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'BOS', name: 'Celtics' }, homeTeam: { key: 'DAL', name: 'Mavericks' }, awayTeamScore: 0, homeTeamScore: 0, period: 0 };
     const Pl = (id, teamId, first, last, injuryStatus = '') => ({ id, teamId, firstName: first, lastName: last, name: `${first} ${last}`, injuryStatus, position: 'G' });
     const list = [Pl(11, 1, 'Jay', 'Ess', 'Questionable'), Pl(12, 1, 'Dee', 'White', ''), Pl(21, 2, 'Luke', 'Dee', 'Out')];
@@ -279,7 +279,7 @@ const qsOf = h => (String(h).match(/<span class="badge2 newsb hard qsb"[^>]*>([^
   }
 
   // ── 6b. the games list's late news (mlTick) keeps the list it read too ─────────────────────────────────────────────────────────────
-  { const sleep = ms => new Promise(r => setTimeout(r, ms)), quick = (fn, ms) => setTimeout(fn, Math.min(+ms || 0, 3)), now = Date.now(), start = now + 60 * 60000;
+  { const sleep = ms => new Promise(r => setTimeout(r, ms)), quick = (fn, ms) => { if (ms === 25000) { const t = setTimeout(fn, 25000); if (t.unref) t.unref(); return t; } return setTimeout(fn, Math.min(+ms || 0, 3)); }, now = Date.now(), start = now + 60 * 60000;
     const game = { id: 8, sport: 'nba', status: 'Scheduled', dateTime: new Date(start).toISOString(), awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'BOS', name: 'Celtics' }, homeTeam: { key: 'DAL', name: 'Mavericks' }, awayTeamScore: 0, homeTeamScore: 0, period: 0 };
     const Pl = (id, teamId, first, last, injuryStatus = '') => ({ id, teamId, firstName: first, lastName: last, name: `${first} ${last}`, injuryStatus, position: 'G' });
     const S0 = load(['lnSnap']), n0 = S0.lnSnap({ game, players: { players: [Pl(11, 1, 'Jay', 'Ess', ''), Pl(21, 2, 'Luke', 'Dee', '')] } }, 'nba');

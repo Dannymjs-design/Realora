@@ -21,7 +21,9 @@ let n = 0, bad = 0;
 const check = (what, ok, got) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${ok || got === undefined ? '' : ` → ${typeof got === 'string' ? got : JSON.stringify(got)}`}`); };
 const L0 = (names, store = {}, opts = {}) => { try { return load(names, store, { file: FILE, ...opts }); } catch (e) { return { err: String(e) }; } };
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
-const sleep = ms => new Promise(r => setTimeout(r, ms)), quick = (fn, ms) => setTimeout(fn, Math.min(+ms || 0, 3));
+// (1.70.6: READ_LIMIT — 25 s — is kept, as v158_review_unit and v1636_unit keep it: squashed to 3 ms it raced the stand-in Real's 1 ms answer and, on a busy
+//  machine — the whole suite side by side —, sometimes won: §1's players list "given up", 4 checks wrong. v165a_unit's two stand-ins the same.)
+const sleep = ms => new Promise(r => setTimeout(r, ms)), quick = (fn, ms) => { if (ms === 25000) { const t = setTimeout(fn, 25000); if (t.unref) t.unref(); return t; } return setTimeout(fn, Math.min(+ms || 0, 3)); };
 const deep = x => JSON.parse(JSON.stringify(x));
 const T = 60;
 
