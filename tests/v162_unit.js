@@ -53,7 +53,7 @@ try {
   const ph = css.slice(css.indexOf('.wrap.ph {'));
   check('[3] the phone block fills the screen over any desktop place', /\.wrap\.ph \{ left: 0 !important; top: 0 !important; right: 0 !important; bottom: 0 !important; width: auto !important; height: 100vh; height: 100dvh;/.test(ph));
   check('[3] …its list fills what is left under the head and scrolls on its own', /\.wrap\.ph \.body \{ flex: 1 1 auto; min-height: 0; max-height: none !important; overscroll-behavior: contain;/.test(ph));
-  check('[3] …the tabs stay on top while it scrolls', /\.wrap\.ph \.tabs \{ position: sticky; top: 0;/.test(ph));
+  check('[3] …the tabs stay on top while it scrolls', /\.wrap\.ph \.tabs \{ position: sticky; top: 0;/.test(ph) || (/(?:^|\n)\s*\.tabs \{[^}]*position: sticky; top: 0;/.test(css) && !/\.wrap\.ph \.tabs \{[^}]*position:/.test(ph))); // (1.70.7 F25: the tabs are sticky everywhere — the phone block keeps it)
   check('[3] …fields are 16 px', /\.wrap\.ph input, \.wrap\.ph select, \.wrap\.ph textarea \{ font-size: 16px; \}/.test(ph));
   check('[3] …no ⧉ (the second panel) offered', /\.wrap\.ph \[data-act="dup"\] \{ display: none; \}/.test(ph));
   check('[3] …folded: a button in the bottom corner, its head only', /\.wrap\.ph\.shut \{ left: auto !important; top: auto !important; right: 12px !important; bottom: calc\(14px/.test(ph) && /\.wrap\.ph\.shut \.card > :not\(\.head\) \{ display: none !important; \}/.test(ph));

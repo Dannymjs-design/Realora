@@ -133,7 +133,7 @@ const onScreen = (S, game, box, rec = recW, key = 'ncaaw:77') => Object.assign(S
   const rowOf = lab => (r.h || '').slice((r.h || '').indexOf(`${lab} `)).split(/ (?:RMX @ WVX|TOX @ MIX|A\. Ace vs B\. Base|Best team picks) /)[0];
   check(`an NHL row in play says where the game is heading: "LIVE · TOX 2-1 MIX · 3rd period · 7:03 · on track for ${r.n}"`, !r.err && new RegExp(`LIVE · TOX 2-1 MIX · [^·]+· 7:03 · on track for ${String(r.n).replace(/\./g, '\\.')}`).test(rowOf('TOX @ MIX')), r.err || rowOf('TOX @ MIX'));
   check(`…the game on screen too (college basketball, whole points): "on track for ${r.w}"`, !r.err && new RegExp(`LIVE · RMX 40-60 WVX · .*on track for ${r.w}`).test(rowOf('RMX @ WVX')), r.err || rowOf('RMX @ WVX'));
-  check('…the pre-game read stays beside it ("read TOX 3.2-3.4 MIX")', !r.err && /on track for [\d.]+-[\d.]+ .*read TOX 3\.2-3\.4 MIX/.test(rowOf('TOX @ MIX')), r.err || rowOf('TOX @ MIX'));
+  check('…the pre-game read stays beside it ("read TOX 3.2-3.4 MIX")', !r.err && /on track for [\d.]+-[\d.]+ .*(?:read TOX 3\.2-3\.4|proj\. TOX 3\.2–3\.4) MIX/.test(rowOf('TOX @ MIX')) /* (1.70.7 F4: a projected score reads "proj." — never in the live score's form) */, r.err || rowOf('TOX @ MIX'));
   check('(guard) a one-on-one match in play: no "on track for"', !r.err && /A\. Ace vs B\. Base Tennis · LIVE/.test(r.h) && !/on track for/.test(rowOf('A. Ace vs B. Base')), r.err || rowOf('A. Ace vs B. Base'));
 }
 

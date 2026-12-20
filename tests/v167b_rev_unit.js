@@ -130,7 +130,7 @@ const listOf = (id, games, extra = {}) => ({ id, made: NOW - 1000, games, ...ext
     tryV(() => S.multiPut(listOf('m6', [gOf('nba', now - 12 * 864e5), gOf('nhl', now - 12 * 864e5), gOf('soccer', now - 12 * 864e5)], { name: 'Old' })));
     Object.assign(S.view, { open: true, multi: 'm6' }); S.cur.phase = 'ready';
     const hd = strip(tryV(() => S.headHtml(), ''));
-    check('b6 a list 12 days old, its three games read, none in the games index any more (10 days): the head says "🎯 Old · 3/3 read", as its card on the shelf', /🎯 Old · 3\/3 read/.test(hd), hd.slice(0, 120));
+    check('b6 a list 12 days old, its three games read, none in the games index any more (10 days): the head says "🎯 Old · 3/3 read", as its card on the shelf', /(?:🎯 )?Old · 3\/3 read/.test(hd) /* (1.70.7 F26: the list's head title carries no 🎯 of its own) */, hd.slice(0, 120));
   }
 
   // ── b7 the alt lines' combos filed by now; the list's own bar named so ────────────────────────────────────────────────────────────

@@ -81,13 +81,15 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
   const red = win('nba', 'MIL', 'CHI', 113, 118, 'h', 55);
   red.pred.winner.team = 'Chicago Bulls'; red.pred.summary = 's'; S.tagBets(red.pred, nbaNames, 'nba');
   const rRec = recOf({ ...red.pred, player_props: [], player_projections: [] });
-  { const W = S.winnerShown(rRec), h = showRec(rRec), tl = tileOf(h);
+  { const W = S.winnerShown(rRec), h = showRec(rRec), tl = tileOf(h), vOf = x => txtOf((x.split('<div class="v">')[1] || '') + '</div>');
     check('winnerShown, pre-game, a 55% winner: the row closest to a plain win at the red line or above — the made line CHI +6.5 75%', W.kind === 'row' && W.txt === 'CHI +6.5' && W.c === 75, W);
-    check('…the Winner tile shows it in its own colour, with a dim line in words — "CHI to win: a coin flip" (1.29: the winner "Chicago Bulls" by its key), no red number', /CHI \+6\.5 <span class="g-c">75%<\/span><div class="ts">CHI to win: a coin flip/.test(tl) && !/55%/.test(tl), txtOf(tl));
+    // (1.70.7 F5: the Winner tile led with a spread — "CHI +6.5 75%" big, "CHI to win: a coin flip" under it; it leads with who wins now —
+    //  the coin flip and its lean, still no red number (1.28) — and the line at your bar is a second row in its own colour)
+    check('…the Winner tile leads with who wins — a coin flip leaning CHI (1.29: the winner "Chicago Bulls" by its key), no red number — and the line at your bar, CHI +6.5 75%, is a second row in its own colour', /^<span class="dim">coin flip<\/span><div class="ts">leans CHI<\/div><div class="ts wrow2"><span class="dim">The line at your bar:<\/span> <b>CHI \+6\.5<\/b> <span class="g-c">75%<\/span>/.test(tl.split('<div class="v">')[1] || '') && !/55%/.test(tl), vOf(tl));
     S.view.open = true;
-    check('…the head reads "CHI +6.5 75% · <projected score>"', /<b>CHI \+6\.5 75% · MIL 113 - CHI 118<\/b>/.test(String(S.headHtml())), txtOf(S.headHtml())); }
+    check('…the head reads "CHI +6.5 75% · <projected score>"', /<b>CHI \+6\.5 75% · (?:MIL 113 - CHI 118|<span class="psc">proj\. MIL 113–118 CHI<\/span>)<\/b>/ /* (1.70.7 F4: the projected score said as one — "proj.", dimmed) */.test(String(S.headHtml())), txtOf(S.headHtml())); }
   { const liveG = { ...nbaGame, status: 'inprogress', period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamScore: 50, homeTeamScore: 47 }, tl = tileOf(showRec(rRec, liveG));
-    check('…live: the same row (no live % on it)', /CHI \+6\.5 <span class="g-c">75%<\/span>/.test(tl) && !/now|~/.test(txtOf(tl)), txtOf(tl)); }
+    check('…live: the same row (no live % on it)', /<b>CHI \+6\.5<\/b> <span class="g-c">75%<\/span>/.test(tl) /* (1.70.7 F5: the line at your bar, a second row) */ && !/now|~/.test(txtOf(tl)), txtOf(tl)); }
   for (const [fa, fh, mark] of [[110, 107, '✓'], [120, 108, '✗']]) {
     const fin = { ...nbaGame, status: 'closed', isClosed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: fa, homeTeamScore: fh, gameEndDateTime: new Date().toISOString() };
     const tl = tileOf(showRec(rRec, fin));
@@ -97,7 +99,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
     S.tagBets(flipRec.pred, nbaNames, 'nba');
     const W = S.winnerShown(flipRec), tl = tileOf(showRec(flipRec));
     check('nothing on the winner\'s side at the red line or above: "coin flip · leans CHI" — no number, no bar', W.kind === 'flip' && /coin flip/.test(tl) && /leans CHI/.test(tl) && !/\d+%|class="bar/.test(tl), txtOf(tl));
-    check('…the head reads "Coin flip · <projected score>"', /<b>Coin flip · MIL 113 - CHI 118<\/b>/.test(String(S.headHtml())), txtOf(S.headHtml())); }
+    check('…the head reads "Coin flip · <projected score>"', /<b>Coin flip · (?:MIL 113 - CHI 118|<span class="psc">proj\. MIL 113–118 CHI<\/span>)<\/b>/ /* (1.70.7 F4) */.test(String(S.headHtml())), txtOf(S.headHtml())); }
   { const old = recOf({ summary: 's', projected_points: { away: 113, home: 118 }, winner: { team: 'CHI', win_probability: 55, projected_score: 'MIL 113 - CHI 118' }, team_picks: [{ market: 'Moneyline', pick: 'CHI', confidence: 55, team: 'CHI', counts: 'score', reason: 'r', against: 'a' }, { market: 'Spread', pick: 'CHI +4.5', confidence: 74, team: 'CHI', counts: 'score', reason: 'r', against: 'a' }], player_props: [], player_projections: [] }, 'nba', nbaNames, { ver: '1.27.1' });
     S.tagBets(old.pred, nbaNames, 'nba');
     const W = S.winnerShown(old);
@@ -350,7 +352,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
       const rec = { at: Date.now() - 60000, ver: 'test', kind: 'pre', sport: 'nba', label: 'MIL @ CHI', names: NB, bar: 60, frac: 1, fracRaw: 1, live: null, pred: p };
       Object.assign(R.cur, { sport: 'nba', key: 'nba:9', gameId: 9, game: { id: 9, sport: 'nba', status: 'scheduled', awayTeamId: 1, homeTeamId: 2, period: 0, awayTeamScore: 0, homeTeamScore: 0 }, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done', liveBox: null, liveTeamBox: null }); R.view.lmode = 'pre'; R.view.tab = 'team';
       const h = String(R.predHtml()), tiles = txtOf(h.slice(h.indexOf('<div class="tile">'), h.indexOf('<div class="tile">') + 1400)), S = R.sorted(p.team_picks);
-      check('review: Claude\'s Moneyline CHI with its + handicap (CHI +6.5 77) folds the Spread\'s rung (CHI +3.5 72) — the row that holds its bet is the Winner tile\'s (1.28 final: no Spread tile repeats it — one row per bet)', S.folded.some(f => /Spread/.test(f.t.market) && f.why === 'rung') && /Winner CHI \+6\.5 77%/.test(tiles) && !/Spread CHI/.test(tiles) && /Total Over 228\.5 62%/.test(tiles), tiles.slice(0, 200));
+      check('review: Claude\'s Moneyline CHI with its + handicap (CHI +6.5 77) folds the Spread\'s rung (CHI +3.5 72) — the row that holds its bet is the Winner tile\'s (1.28 final: no Spread tile repeats it — one row per bet)', S.folded.some(f => /Spread/.test(f.t.market) && f.why === 'rung') && /Winner coin flip leans CHI The line at your bar: CHI \+6\.5 77%/.test(tiles) /* (1.70.7 F5: who wins first, the line at your bar its second row — it was "Winner CHI +6.5 77%") */ && !/Spread CHI/.test(tiles) && /Total Over 228\.5 62%/.test(tiles), tiles.slice(0, 200));
       check('…PICKS_SYSTEM: a who-wins safer line is left "" when the spread pick already gives that side a + line (one row per bet)', /who-wins pick under the bar[^]{0,300}?else a \+ handicap [^]{0,40}? — but "" when your spread \/ handicap pick already gives that side a \+ line \(one row per bet/.test(R.PICKS_SYSTEM)); }
 
     // 6) the Winner tile under the red line shows only a row weaker than a plain win — never a plain win or a minus handicap under "to win: a coin flip"

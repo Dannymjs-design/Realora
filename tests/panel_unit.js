@@ -96,7 +96,9 @@ const h1 = show(reading([T('Total Corners', 'Over 7.5', 90, 'game', 'corners', {
 check('Total tile is the game total in goals — not corners, a half, or one team\'s (80% in the B colour, a B bar, no letter)', /^Under 3\.5 80%$/.test(t1.Total) && o1.Total === 'g-b' && b1.Total === 'g-b' && noLetters(h1), `${t1.Total} · ${o1.Total} · ${b1.Total}`);
 // (1.28 final) the reading's winner here is ATA at 52% (in the red): the Winner tile shows the whole-game handicap ATA +1.5 81% — and no
 // Spread tile repeats that row; with the winner at 65% the Winner tile is the winner and the Spread tile is that handicap
-check('the winner in the red: the Winner tile is the whole game\'s handicap ATA +1.5 81% (never the 1st-half spread), and no Spread tile repeats it', /^ATA \+1\.5 81%/.test(t1.Winner) && t1.Spread === undefined, JSON.stringify(t1));
+// (1.70.7 F5: the tile leads with who wins — "coin flip · leans ATA", no red number — and the handicap is its second row, "The line at your bar:
+//  ATA +1.5 81%"; it was the tile's big number)
+check('the winner in the red: the Winner tile leads with who wins (a coin flip leaning ATA) and the whole game\'s handicap ATA +1.5 81% is its second row (never the 1st-half spread), and no Spread tile repeats it', /^coin flip leans ATA$/.test(t1.Winner) && /<div class="k">Winner<\/div><div class="v">(?:(?!<div class="k">).)*?<div class="ts wrow2"><span class="dim">The line at your bar:<\/span> <b>ATA \+1\.5<\/b> <span class="g-b">81%<\/span>/.test(h1) && t1.Spread === undefined, JSON.stringify(t1));
 const r1g = reading([T('Total Corners', 'Over 7.5', 90, 'game', 'corners', { projection: 10 }), T('1st Half Total Goals', 'Under 1.5', 85), T('LEC Total Goals', 'Under 1.5', 83, 'LEC'), T('Total Goals', 'Under 3.5', 80),
   T('1st Half Spread', 'ATA +0.5', 88, 'ATA'), T('Asian Handicap', 'ATA +1.5', 81, 'ATA')]);
 r1g.pred.winner = { ...r1g.pred.winner, win_probability: 65 };

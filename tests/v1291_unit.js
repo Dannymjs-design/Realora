@@ -5,6 +5,7 @@
 // line needs from now, the projection and the range against it, safer or harder than the pick's own line, the pick's own line on its tick,
 // whole numbers the way the tracker counts them; the line as a whole for the "likely …" words; never a %, NaN or undefined; display only
 // (nothing saved). gaugeOf takes only the panel's own gauges.
+// (1.70.7 F36: the line under the pointer is "This line" — "Alt line" before, jargon; the checks read either)
 // (1.69.0 h1, the watch of DSU @ WIS: the cards said "19:25.0 left" where the tiles said "19:25 left" — the old tenths on every card clock were the defect; every clock is now Real's form: whole seconds, tenths in the last minute)
 const { load, check, done } = require('./_script');
 const S = load(['popHtml', 'popAlt', 'popSig', 'gaugeHtml', 'gaugeOf', 'bandOf', 'cur', 'pop'], { settings: { minConf: 60 } });
@@ -23,9 +24,9 @@ const over = gaugeFor({ kind: 'count', have: 5, more: 8.1, secs: 2070, leftTxt: 
 check('an Over count draws a gauge whose data the card reads (its line, direction and scale)', !!over && over.d.l === '10.5' && over.d.dr === 'over' && +over.d.z > +over.d.a, over && over.d);
 const k0 = { x: { proj: 13.1, left: 2070 }, band: [10, 17] }; over.d.t = '1';
 { const { alt, t } = at(over, 6.6, k0);
-  check('a point left of the line reads the half-point alt line nearest it ("Alt line Over 6.5"): needs 2 more with the time left, a pace beside the pace on track (two decimals — review: 0.33 and 0.27 printed alike), the projection past it, the whole range clearing it, 4 lower than the pick — safer', alt.v === 6.5 && !alt.own && /Alt line Over 6\.5/.test(t) && /From now needs 2 more · 34:30 left/.test(t) && /Pace needs 0\.58 per 10 min · going at 2\.35/.test(t) && /On track for 13\.1 — 6\.6 past it/.test(t) && /Likely 10–17 — the whole range clears this line \(8 times in 10\)/.test(t) && /Your pick Over 10\.5 — this line is 4 lower: safer/.test(t) && clean(t), t); }
+  check('a point left of the line reads the half-point alt line nearest it ("Alt line Over 6.5"): needs 2 more with the time left, a pace beside the pace on track (two decimals — review: 0.33 and 0.27 printed alike), the projection past it, the whole range clearing it, 4 lower than the pick — safer', alt.v === 6.5 && !alt.own && /(?:Alt|This) line Over 6\.5/.test(t) && /From now needs 2 more · 34:30 left/.test(t) && /Pace needs 0\.58 per 10 min · going at 2\.35/.test(t) && /On track for 13\.1 — 6\.6 past it/.test(t) && /Likely 10–17 — the whole range clears this line \(8 times in 10\)/.test(t) && /Your pick Over 10\.5 — this line is 4 lower: safer/.test(t) && clean(t), t); }
 { const { t } = at(over, 16.9, k0);
-  check('a point right of it: a harder line — needs 12 more, the projection short of it, inside the range, 6 higher', /Alt line Over 16\.5/.test(t) && /needs 12 more/.test(t) && /On track for 13\.1 — 3\.4 short of it/.test(t) && /this line is inside it/.test(t) && /this line is 6 higher: harder/.test(t) && clean(t), t); }
+  check('a point right of it: a harder line — needs 12 more, the projection short of it, inside the range, 6 higher', /(?:Alt|This) line Over 16\.5/.test(t) && /needs 12 more/.test(t) && /On track for 13\.1 — 3\.4 short of it/.test(t) && /this line is inside it/.test(t) && /this line is 6 higher: harder/.test(t) && clean(t), t); }
 { const { t } = at(over, 19.2, k0);
   check('…past the range: none of the range reaches it', /none of the range reaches this line/.test(t) && clean(t), t); }
 { const { alt, t } = at(over, 4.4, k0);
@@ -43,16 +44,16 @@ const k0 = { x: { proj: 13.1, left: 2070 }, band: [10, 17] }; over.d.t = '1';
 const under = gaugeFor({ kind: 'count', have: 30, more: 54, secs: 1440, leftTxt: '24:00 left', ticks: true, haveTxt: 'has 30', spread: { d: 'p', l: 54 }, line: 87.5, dir: 'under' });
 under.d.t = '1'; const ku = { x: { proj: 84, left: 1440 }, band: [76, 92] };
 { const { t } = at(under, 90.6, ku);
-  check('an Under: a higher alt line ("Alt line Under 90.5") has room for 60 more, the projection under it, 3 higher — safer', /Alt line Under 90\.5/.test(t) && /From now room for 60 more · 24:00 left/.test(t) && /On track for 84 — 6\.5 under it/.test(t) && /this line is 3 higher: safer/.test(t) && !/Pace/.test(t) && clean(t), t); }
+  check('an Under: a higher alt line ("Alt line Under 90.5") has room for 60 more, the projection under it, 3 higher — safer', /(?:Alt|This) line Under 90\.5/.test(t) && /From now room for 60 more · 24:00 left/.test(t) && /On track for 84 — 6\.5 under it/.test(t) && /this line is 3 higher: safer/.test(t) && !/Pace/.test(t) && clean(t), t); }
 { const { t } = at(under, 79.6, ku);
-  check('…a lower one is harder, the projection over it', /Alt line Under 79\.5/.test(t) && /On track for 84 — 4\.5 over it/.test(t) && /8 lower: harder/.test(t) && clean(t), t); }
+  check('…a lower one is harder, the projection over it', /(?:Alt|This) line Under 79\.5/.test(t) && /On track for 84 — 4\.5 over it/.test(t) && /8 lower: harder/.test(t) && clean(t), t); }
 { const { t } = at(under, 29.6, ku);
   check('…a line below what it already has is already over it', /already over it \(has 30\)/.test(t), t); }
 
 // ── a rung: "13+" (an Over 12.5 written as a ladder rung) — the alt lines are rungs too ──
 const rung = gaugeFor({ kind: 'count', have: 9, more: 5, secs: 1500, leftTxt: '25:00 left', ticks: true, haveTxt: 'has 9', spread: { d: 'p', l: 5 }, line: 12.5, dir: 'over', tick: '13+' });
 { const { t } = at(rung, 14.6, null);
-  check('a rung pick ("13+") reads its alt lines as rungs ("Alt line 15+") and itself as written — "13+", never "Over 13+" (which reads as 14+)', /Alt line 15\+/.test(t) && /Your pick 13\+ — this line is 2 higher: harder/.test(t) && !/Over 13\+/.test(t) && clean(t), t); }
+  check('a rung pick ("13+") reads its alt lines as rungs ("Alt line 15+") and itself as written — "13+", never "Over 13+" (which reads as 14+)', /(?:Alt|This) line 15\+/.test(t) && /Your pick 13\+ — this line is 2 higher: harder/.test(t) && !/Over 13\+/.test(t) && clean(t), t); }
 { const { alt, t } = at(rung, 12.52, null);
   check('…on its own tick: "Your pick\'s line 13+"', alt.own && /Your pick's line 13\+/.test(t) && !/Over 13\+/.test(t), t); }
 
@@ -60,11 +61,11 @@ const rung = gaugeFor({ kind: 'count', have: 9, more: 5, secs: 1500, leftTxt: '2
 const spr = gaugeFor({ kind: 'margin', who: 'CLE', have: 5, more: 1.2, secs: 1800, leftTxt: '30:00 left', ticks: true, haveTxt: 'CLE up 5', spread: { d: 'n', s: 9 }, line: 7.5, dir: 'over', tick: 'win by 8+', tickWhat: 'CLE −7.5 — must win by 8+' });
 spr.d.t = '1'; const ks = { x: { proj: 6.2, left: 1800 }, band: [-5, 18] };
 { const { t } = at(spr, 3.8, ks);
-  check('a spread\'s alt lines are spreads for the same side ("Alt line CLE −3.5"): must win by 4+, by -1 from here (already up 5: "can be outscored by up to 1"), the projection clear of it, 4 higher than "CLE −7.5" as written (review: it said lower) — safer', /Alt line CLE −3\.5/.test(t) && /From now CLE must win by 4\+ — can be outscored by up to 1 from here · 30:00 left/.test(t) && /On track for CLE by 6\.2 — 2\.7 clear of it/.test(t) /* (1.69.0 (k): a margin in words as Results writes it — the user's "Yes go with the recommendation"; it was "CLE +6.2") */ && /Your pick CLE −7\.5 — this line is 4 higher: safer/.test(t) && clean(t), t); }
+  check('a spread\'s alt lines are spreads for the same side ("Alt line CLE −3.5"): must win by 4+, by -1 from here (already up 5: "can be outscored by up to 1"), the projection clear of it, 4 higher than "CLE −7.5" as written (review: it said lower) — safer', /(?:Alt|This) line CLE −3\.5/.test(t) && /From now CLE must win by 4\+ — can be outscored by up to 1 from here · 30:00 left/.test(t) && /On track for CLE by 6\.2 — 2\.7 clear of it/.test(t) /* (1.69.0 (k): a margin in words as Results writes it — the user's "Yes go with the recommendation"; it was "CLE +6.2") */ && /Your pick CLE −7\.5 — this line is 4 higher: safer/.test(t) && clean(t), t); }
 { const { t } = at(spr, -2.4, ks);
-  check('…below level the alt line is a + line ("CLE +2.5": can lose by up to 2)', /Alt line CLE \+2\.5/.test(t) && /CLE can lose by up to 2/.test(t) && clean(t), t); }
+  check('…below level the alt line is a + line ("CLE +2.5": can lose by up to 2)', /(?:Alt|This) line CLE \+2\.5/.test(t) && /CLE can lose by up to 2/.test(t) && clean(t), t); }
 { const { t } = at(spr, 12.6, ks);
-  check('…above the pick a harder spread ("CLE −12.5": must win by 13+, must outscore by 8+ from here), the projection short of it', /Alt line CLE −12\.5/.test(t) && /must win by 13\+ — must outscore the other side by 8\+ from here/.test(t) && /On track for CLE by 6\.2 — 6\.3 short of it/.test(t) /* (1.69.0 (k): a margin in words as Results writes it — the user's "Yes go with the recommendation"; it was "CLE +6.2") */ && /harder/.test(t) && clean(t), t); }
+  check('…above the pick a harder spread ("CLE −12.5": must win by 13+, must outscore by 8+ from here), the projection short of it', /(?:Alt|This) line CLE −12\.5/.test(t) && /must win by 13\+ — must outscore the other side by 8\+ from here/.test(t) && /On track for CLE by 6\.2 — 6\.3 short of it/.test(t) /* (1.69.0 (k): a margin in words as Results writes it — the user's "Yes go with the recommendation"; it was "CLE +6.2") */ && /harder/.test(t) && clean(t), t); }
 { const { alt, t } = at(spr, 7.55, ks);
   check('…on the pick\'s own tick: "Your pick\'s line CLE −7.5"', alt.own && /Your pick's line CLE −7\.5/.test(t), t); }
 
@@ -72,9 +73,9 @@ spr.d.t = '1'; const ks = { x: { proj: 6.2, left: 1800 }, band: [-5, 18] };
 const ml = gaugeFor({ kind: 'margin', who: 'IND', have: -4, more: 1, secs: 1200, leftTxt: '20:00 left', ticks: true, haveTxt: 'IND down 4', spread: { d: 'n', s: 8 }, line: -0, dir: 'over', tick: 'win', tickWhat: 'IND to win' });
 check('a moneyline\'s gauge has its tick at 0', !!ml && +ml.d.l === 0 && ml.d.tw === 'IND to win', ml && ml.d);
 { const { t } = at(ml, 2.6, null);
-  check('a moneyline\'s alt lines are spreads ("Alt line IND −2.5": must win by 3+, must outscore by 7+ from here), 2 lower (as a handicap) than the pick — a win is −0.5 (review: it read 3) — harder', /Alt line IND −2\.5/.test(t) && /IND must win by 3\+ — must outscore the other side by 7\+ from here/.test(t) && /Your pick IND to win — this line is 2 lower: harder/.test(t) && clean(t), t); }
+  check('a moneyline\'s alt lines are spreads ("Alt line IND −2.5": must win by 3+, must outscore by 7+ from here), 2 lower (as a handicap) than the pick — a win is −0.5 (review: it read 3) — harder', /(?:Alt|This) line IND −2\.5/.test(t) && /IND must win by 3\+ — must outscore the other side by 7\+ from here/.test(t) && /Your pick IND to win — this line is 2 lower: harder/.test(t) && clean(t), t); }
 { const { t } = at(ml, -2.4, null);
-  check('…"IND +2.5" is 3 higher — safer (review: a + line read as harder than the win)', /Alt line IND \+2\.5/.test(t) && /this line is 3 higher: safer/.test(t) && clean(t), t); }
+  check('…"IND +2.5" is 3 higher — safer (review: a + line read as harder than the win)', /(?:Alt|This) line IND \+2\.5/.test(t) && /this line is 3 higher: safer/.test(t) && clean(t), t); }
 { const { alt, t } = at(ml, 0.4, null);
   check('…"IND −0.5" (just right of the tick) IS the moneyline: "Your pick\'s line IND to win", no comparison', alt.own && /Your pick's line IND to win/.test(t) && !/Your pick IND/.test(t) && /must win by 1\+/.test(t), t); }
 { const { alt, t } = at(ml, 0.02, null);
@@ -86,9 +87,9 @@ check('a part-of-game moneyline carries data-tp (a level end pushes)', !!f5 && f
 { const { alt, t } = at(f5, 0.02, null);
   check('…on its tick it is its own line at 0, never "−0.5" (review: "must win by 1+" when a tie pushes)', alt.own && alt.v === 0 && /Your pick's line NYY to win/.test(t), { alt, t }); }
 { const { t } = at(f5, 1.6, null);
-  check('…an alt NYY −1.5 is 1.5 lower (as written) — harder (review: it read 2)', /Alt line NYY −1\.5/.test(t) && /this line is 1\.5 lower: harder/.test(t) && clean(t), t); }
+  check('…an alt NYY −1.5 is 1.5 lower (as written) — harder (review: it read 2)', /(?:Alt|This) line NYY −1\.5/.test(t) && /this line is 1\.5 lower: harder/.test(t) && clean(t), t); }
 { const { t } = at(f5, -0.4, null);
-  check('…an alt NYY +0.5 is 0.5 higher — safer (review: it read 1)', /Alt line NYY \+0\.5/.test(t) && /this line is 0\.5 higher: safer/.test(t), t); }
+  check('…an alt NYY +0.5 is 0.5 higher — safer (review: it read 1)', /(?:Alt|This) line NYY \+0\.5/.test(t) && /this line is 0\.5 higher: safer/.test(t), t); }
 // ── the line as a whole for a moneyline: compared as −0.5, never 0 (review: "+0.3 — clear of what it needs" beside "must gain 1") ──
 { const ml3 = gaugeFor({ kind: 'margin', who: 'LIV', have: 0, more: 0.3, secs: 1800, leftTxt: '30:00 left', ticks: true, haveTxt: 'LIV level', spread: { d: 'n', s: 1.1 }, line: -0, dir: 'over', tick: 'win', tickWhat: 'LIV to win' });
   const t = text(S.popHtml(ml3.g, null, null));
@@ -112,12 +113,12 @@ const dc = gaugeFor({ kind: 'margin', who: 'RBL', have: 0, more: 0.3, secs: 1800
 { const { alt, t } = at(dc, -0.48, null);
   check('a double chance on its own tick reads its own words whole — "Your pick\'s line RBL — a win or a draw" (review: "RBL" alone)', alt.own && /Your pick's line RBL — a win or a draw/.test(t), t); }
 { const { t } = at(dc, 1.6, null);
-  check('…its alt lines are spreads, compared with the pick in its own words', /Alt line RBL −1\.5/.test(t) && /Your pick RBL — a win or a draw — this line is 2 lower: harder/.test(t) && clean(t), t); }
+  check('…its alt lines are spreads, compared with the pick in its own words', /(?:Alt|This) line RBL −1\.5/.test(t) && /Your pick RBL — a win or a draw — this line is 2 lower: harder/.test(t) && clean(t), t); }
 
 // ── a quarter line: the gap as written, never rounded to a tenth ──
 const qtr = gaugeFor({ kind: 'count', have: 1, more: 1.6, secs: 2400, leftTxt: '40:00 left', ticks: true, haveTxt: 'has 1', spread: { d: 'p', l: 1.6 }, line: 2.25, dir: 'over' });
 { const { t } = at(qtr, 4.6, null);
-  check('an alt line 2.25 from a quarter line says "2.25 higher" (review: "2.3")', /Alt line Over 4\.5/.test(t) && /this line is 2\.25 higher: harder/.test(t) && clean(t), t); }
+  check('an alt line 2.25 from a quarter line says "2.25 higher" (review: "2.3")', /(?:Alt|This) line Over 4\.5/.test(t) && /this line is 2\.25 higher: harder/.test(t) && clean(t), t); }
 
 // ── a whole-number Under: the line itself is a push ──
 const u3 = gaugeFor({ kind: 'count', have: 2, more: 0.4, secs: 1200, leftTxt: '20:00 left', ticks: true, haveTxt: 'has 2', spread: { d: 'p', l: 0.4 }, line: 3, dir: 'under' });
@@ -130,12 +131,12 @@ const u3b = gaugeFor({ kind: 'count', have: 3, more: 0.4, secs: 1200, leftTxt: '
 // ── a count has no alt line under half a point ──
 const zero = gaugeFor({ kind: 'count', have: 0, more: 0.8, secs: 2400, leftTxt: '40:00 left', ticks: true, haveTxt: 'has 0', spread: { d: 'p', l: 0.8 }, line: 1.5, dir: 'over' });
 { const { alt, t } = at(zero, -3.2, null);
-  check('a point left of 0 on a count reads "Over 0.5", never a negative line (review: "Over -3.5")', alt.v === 0.5 && /Alt line Over 0\.5/.test(t) && !/-\d|−\d/.test(t.replace(/\d+:\d+/g, '')), { alt, t }); }
+  check('a point left of 0 on a count reads "Over 0.5", never a negative line (review: "Over -3.5")', alt.v === 0.5 && /(?:Alt|This) line Over 0\.5/.test(t) && !/-\d|−\d/.test(t.replace(/\d+:\d+/g, '')), { alt, t }); }
 
 // ── baseball: a gauge that doesn't tick (no clock) — no pace, the innings left in words ──
 const mlb = gaugeFor({ kind: 'count', have: 4, more: 3.4, secs: null, leftTxt: '~3.5 innings left', ticks: false, haveTxt: 'has 4', spread: { d: 'p', l: 3.4 }, line: 8.5, dir: 'over' });
 { const { t } = at(mlb, 9.6, null);
-  check('baseball (no clock): the alt line with the innings left in words, no pace', /Alt line Over 9\.5/.test(t) && /From now needs 6 more · ~3\.5 innings left/.test(t) && !/Pace/.test(t) && /On track for 7\.4 — 2\.1 short of it/.test(t) && clean(t), t); }
+  check('baseball (no clock): the alt line with the innings left in words, no pace', /(?:Alt|This) line Over 9\.5/.test(t) && /From now needs 6 more · ~3\.5 innings left/.test(t) && !/Pace/.test(t) && /On track for 7\.4 — 2\.1 short of it/.test(t) && clean(t), t); }
 
 // ── the line as a whole (the "likely …" words): as before, and it invites moving along the bar ──
 { const t = text(S.popHtml(over.g, k0, null));

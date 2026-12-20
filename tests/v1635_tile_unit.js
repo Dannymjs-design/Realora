@@ -20,7 +20,7 @@ const flat = h => txt(h).replace(/\n/g, ' ').replace(/\s+/g, ' ').trim();
 // (1.70.3 (C): soccer's corners and cards rows under the goals' carry their own "on track for" — a corners or cards card's number, not the
 //  tile's — so the tile's own number is counted without them: noCnt)
 const noCnt = h => String(h || '').replace(/<div class="lw skct"[^>]*>.*?<\/div>/g, '');
-const OT1 = s => (String(s).match(/on track for/g) || []).length === 1 && / left · on track for (?:level\b|(?:[A-Z]{2,4} by )?\d+(?:\.\d)?\b)/.test(String(s)); // (1.69.0 (k): a margin in words as Results writes it — "BOS by 8.3", "level" — the user's "Yes go with the recommendation"; it was "BOS +8.3"; 1.63.10, the user: "can the live projection be inputed next to the time left?" — once, right after the time left; never a high / low / avg)
+const OT1 = s => (String(s).match(/on track for/g) || []).length === 1 && / left(?: in the game)? · on track for (?:level\b|(?:[A-Z]{2,4} by )?\d+(?:\.\d)?\b)/.test(String(s)); // (1.69.0 (k): a margin in words as Results writes it — "BOS by 8.3", "level" — the user's "Yes go with the recommendation"; it was "BOS +8.3"; 1.63.10, the user: "can the live projection be inputed next to the time left?" — once, right after the time left; never a high / low / avg) // (1.70.7 F10: the tiles say "left in the game", not the head clock's)
 /** A tile's HTML from a panel's HTML, by its key — whole, nested divs and all. */
 const tileOf = (h, k) => { const s = String(h), i = s.indexOf(`<div class="k">${k}</div>`); if (i < 0) return ''; const st = s.lastIndexOf('<div class="tile', i); let d = 0, j = st; const re = /<\/?div\b/g; re.lastIndex = st; let m; while ((m = re.exec(s))) { d += m[0] === '<div' ? 1 : -1; if (!d) { j = m.index + 6; break; } } return s.slice(st, j); };
 /** The lines a tile lists: [{ line, pct, note, safe }]. */
@@ -68,7 +68,7 @@ part('Soccer 1-1 at 70\': 90 minutes plus added time as the tracker counts them'
   const X = mk(); if (!X) { check('the script loads', false); return; }
   const rec = recOf('soccer', SO, { away: 1.2, home: 1.5 }), g = gmOf('soccer', SO)('inprogress', 1, 1, 2, 70, 0, '2nd Half'); onScreen(X, rec, g);
   const h = X.gameTotHtml(rec), rows = rowsOf(h), t = flat(h), o = rows.find(r => r.line === 'Over 2.5');
-  check('"2 so far · 20:00 left · on track for …" — no tenths, its number once (1.63.10)', /^2 so far · 2\d:\d\d left · on track for \d/.test(t) && OT1(t) && !/high|avg/.test(t), t);
+  check('"2 so far · 20:00 left(?: in the game)? · on track for …" — no tenths, its number once (1.63.10)', /^2 so far · 2\d:\d\d left(?: in the game)? · on track for \d/.test(t) && OT1(t) && !/high|avg/.test(t), t); // (1.70.7 F10: the tiles say "left in the game", not the head clock's)
   check('Over 2.5 at the tracker\'s chance (a goal needed: never over 88% — GOAL_CAP)', !!o && o.pct === own(X, rec, 'Total', 'Over 2.5') && o.pct <= 88 && /^needs a goal/.test(o.note), [o, own(X, rec, 'Total', 'Over 2.5')]);
   check('no line the score settled: no Over / Under 0.5 or 1.5', !rows.some(r => /\b[01]\.5$/.test(r.line)), rows);
   const s = rows.find(r => r.safe);
@@ -87,13 +87,13 @@ part('NBA, SAS 78-84 BOS with 6:12 left in the 3rd: the total by the point, the 
   const rec = recOf('nba', NB, { away: 110, home: 116 }, [{ market: 'Spread', pick: 'BOS -4.5', team: 'BOS', counts: 'score', confidence: 62, reason: 'r' }]), g = gmOf('nba', NB)('inprogress', 78, 84, 3, 6, 12, '3rd'); onScreen(X, rec, g);
   X.view.tab = 'team'; X.view.lmode = null;
   const h = String(X.predHtml()), To = tileOf(h, 'Total'), Sp = tileOf(h, 'Spread'), tr = rowsOf(To), sr = rowsOf(Sp);
-  check('the Total tile: "162 so far · 18:12 left", lines with chances, "on track for" once beside the time left (1.63.10)', /162 so far · 18:12 left · on track for \d/.test(flat(To)) && tr.length >= 2 && OT1(flat(To)) && !/\bavg\b/.test(flat(To)), flat(To));
+  check('the Total tile: "162 so far · 18:12 left", lines with chances, "on track for" once beside the time left (1.63.10)', /162 so far · 18:12 left(?: in the game)? · on track for \d/.test(flat(To)) && tr.length >= 2 && OT1(flat(To)) && !/\bavg\b/.test(flat(To)), flat(To)); // (1.70.7 F10: the tiles say "left in the game", not the head clock's)
   const near = tr.find(r => /^needs \d+ more points/.test(r.note));
   check('…the Over nearest where it is going says what it needs ("needs N more points"), at the tracker\'s chance', !!near && near.pct === own(X, rec, 'Total', near.line) && +near.note.match(/needs (\d+)/)[1] === Math.ceil(+near.line.split(' ')[1] - 162), [near, near && own(X, rec, 'Total', near.line)]);
   const su = tr.find(r => r.safe && /^Under/.test(r.line)), L = su ? +su.line.split(' ')[1] : NaN;
   const bd = X.numsBand ? X.numsBand(X.liveOf({ market: 'Total', pick: 'Under 400.5', team: 'game', counts: 'score', confidence: 50, reason: '' }, false, rec)) : null, lower = su ? own(X, rec, 'Total', `Under ${L - 1}`) : null;
   check('…the 85% Under is the first: one point lower is under 85% or inside the likely range — and it clears the range itself', !!su && su.pct >= 85 && (lower < 85 || (bd && L - 1 <= bd[1])) && (!bd || L > bd[1]) && su.pct === own(X, rec, 'Total', su.line), [su, lower, bd]);
-  check('the Spread tile: the side of the tile\'s own pick (BOS), "BOS up 6", lines with chances now', /BOS up 6/.test(flat(Sp)) && sr.length >= 2 && sr.every(r => /^BOS [+−]\d+\.5$/.test(r.line)) && OT1(flat(Sp)) && /BOS up 6 · \d+:\d\d left · on track for BOS by \d/.test(flat(Sp)) /* (1.69.0 (k): in words) */ /* (1.63.10: the head's own side's margin — BOS the home side) */, flat(Sp));
+  check('the Spread tile: the side of the tile\'s own pick (BOS), "BOS up 6", lines with chances now', /BOS up 6/.test(flat(Sp)) && sr.length >= 2 && sr.every(r => /^BOS [+−]\d+\.5$/.test(r.line)) && OT1(flat(Sp)) && /BOS up 6 · \d+:\d\d left(?: in the game)? · on track for BOS by \d/.test(flat(Sp)) /* (1.69.0 (k): in words) */ /* (1.63.10: the head's own side's margin — BOS the home side) */, flat(Sp)); // (1.70.7 F10: the tiles say "left in the game", not the head clock's)
   const ss = sr.find(r => r.safe), v = ss ? +ss.line.replace('BOS ', '').replace('−', '-') : NaN;
   const stingier = ss ? own(X, rec, 'Spread', `BOS ${v - 1 > 0 ? '+' : '-'}${Math.abs(v - 1)}`, 'BOS') : null;
   check('…the first line at your bar (60%) marked "← the first line at your 60% bar now": a point stingier is under it', !!ss && ss.pct >= 60 && /← the first line at your 60% bar now/.test(ss.note) && stingier != null && stingier < 60 && ss.pct === own(X, rec, 'Spread', `BOS ${v > 0 ? '+' : '-'}${Math.abs(v)}`, 'BOS'), [ss, stingier]);

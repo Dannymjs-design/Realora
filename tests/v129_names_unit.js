@@ -154,10 +154,10 @@ const F = reading(true), Kr = reading(false), F0 = JSON.stringify(F);
   check('the Winner, Spread tiles: the same for both readings ("CLE 66%", "CLE −4.5 64%")', tileOf(hF) === tileOf(hK) && /Winner CLE 66%/.test(tileOf(hF)) && /Spread CLE −4\.5 64%/.test(tileOf(hF)), [tileOf(hF), tileOf(hK)]);
   check('…the summary the same: "CLE should handle IND at home; CLE by 7."', txtOf((hF.split('<div class="lead">')[1] || '').split('</div>')[0]) === 'CLE should handle IND at home; CLE by 7.' && (hF.split('<div class="lead">')[1] || '').split('</div>')[0] === (hK.split('<div class="lead">')[1] || '').split('</div>')[0], txtOf((hF.split('<div class="lead">')[1] || '').split('</div>')[0]));
   const rF = S.sorted(F.pred.team_picks).show.map(t => txtOf(S.teamRow(t))), rK = (S.cur.data = Kr, S.sorted(Kr.pred.team_picks).show.map(t => txtOf(S.teamRow(t))));
-  check('…every pick row the same — market, pick, reason, against and its risk fold ("IND Team Total Under 110.5", "Moneyline · alt IND +9.5")', rF.length === 3 && rF.join('|') === rK.join('|') && rF.some(r => /^IND Team Total Under 110\.5/.test(r)) && rF.some(r => /^Moneyline · alt IND \+9\.5/.test(r) && /Main line IND is a coin flip/.test(r)) && rF.some(r => /CLE ?'s defence holds IND to 108/.test(r) && /IND pushes the pace/.test(r)), rF);
+  check('…every pick row the same — market, pick, reason, against and its risk fold ("IND Team Total Under 110.5", "Moneyline · alt IND +9.5")', rF.length === 3 && rF.join('|') === rK.join('|') && rF.some(r => /^IND Team Total Under 110\.5/.test(r)) && rF.some(r => /^Moneyline · safer line IND \+9\.5/.test(r) /* (1.70.7 F36: "· alt" → "· safer line") */ && /Main line IND is a coin flip/.test(r)) && rF.some(r => /CLE ?'s defence holds IND to 108/.test(r) && /IND pushes the pace/.test(r)), rF);
   S.cur.data = F;
   const hdF = txtOf(S.headHtml()); S.cur.data = Kr; const hdK = txtOf(S.headHtml());
-  check('…the head\'s title the same: "CLE 66% · IND 108 - CLE 115"', hdF === hdK && /CLE 66% · IND 108 - CLE 115/.test(hdF), [hdF, hdK]);
+  check('…the head\'s title the same: "CLE 66% · IND 108 - CLE 115"', hdF === hdK && /CLE 66% · (?:IND 108 - CLE 115|proj\. IND 108–115 CLE)/.test(hdF) /* (1.70.7 F4: "proj.", by ppTxt's rule) */, [hdF, hdK]);
   const tF = txtOf(S.topHtml(F.pred, F)), tK = txtOf(S.topHtml(Kr.pred, Kr));
   check('…Top picks the same', tF === tK && /IND Team Total/.test(tF), tF.slice(0, 160)); }
 { const wF = txtOf(show(F, 'why')), wK = txtOf(show(Kr, 'why'));
@@ -194,7 +194,7 @@ check('nothing stored changes: the reading is as written after every tab was dra
   // (1.69.0 (r), R4: the tile's minus is the card's, "MIA −6.5")
   check('ORL @ MIA, one reading with "Heat", one with "MIA": the Winner and Spread tiles the same ("Winner MIA 66% · Spread MIA −6.5 70%")', tA === tB && /Winner MIA 66%/.test(tA) && /Spread MIA −6\.5 70%/.test(tA), [tA, tB]);
   S.cur.data = A; const hA = txtOf(S.headHtml()); S.cur.data = B; const hB = txtOf(S.headHtml());
-  check('…the head\'s title the same ("MIA 66% · ORL 100 - MIA 108")', hA === hB && /MIA 66% · ORL 100 - MIA 108/.test(hA), [hA, hB]);
+  check('…the head\'s title the same ("MIA 66% · ORL 100 - MIA 108")', hA === hB && /MIA 66% · (?:ORL 100 - MIA 108|proj\. ORL 100–108 MIA)/.test(hA) /* (1.70.7 F4) */, [hA, hB]);
   const heads = h => [...h.matchAll(/<tr class="team-h"><td[^>]*>([^<]*)<\/td>/g)].map(m => m[1]);
   check('…the Projections tab\'s groups the same (MIA, ORL — never "Heat" beside "MIA")', heads(showG(A, 'players')).sort().join() === 'MIA,ORL' && heads(showG(B, 'players')).sort().join() === 'MIA,ORL', [heads(showG(A, 'players')), heads(showG(B, 'players'))]);
   const pA = txtOf(showG(A, 'polls')), pB = txtOf(showG(B, 'polls'));

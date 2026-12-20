@@ -156,7 +156,7 @@ const click = (S, act, data = {}) => S.onClick({ target: { closest: () => ({ dat
     const h = S.multiHtml(), pos = k => h.indexOf(k);
     check('§3 🎯 with lists kept opens on "Your lists" (not the picker)', S.view.multi === HOME(S) && !S.view.pick && /Your lists/.test(h), S.view.multi);
     check('…grouped: Reading now, Today, Upcoming, Earlier (by day) — in that order', pos('Reading now') > 0 && pos('Reading now') < pos('>Today<') && pos('>Today<') < pos('Upcoming') && pos('Upcoming') < pos('Earlier'), [pos('Reading now'), pos('>Today<'), pos('Upcoming'), pos('Earlier')]);
-    check('…each card: its name (its day and sports) · its games, "read N of M", in play / final', /data-id="mToday"><b>\w{3} \w{3} \d{1,2} · NBA<\/b> · 2 games<\/button><span class="dim">read 2 of 2 · 1 in play · 1 final</.test(h) && /data-id="mNow"><b>[^<]+<\/b> · 1 game<\/button><span class="dim">read 0 of 1</.test(h), (h.match(/data-id="mToday".{0,200}/) || [])[0]);
+    check('…each card: its name (its day and sports) · its games, "read N of M", in play / final' /* (1.70.7 F28: the space before "·" a no-break one — a phone's inline-flex link dropped it) */, /data-id="mToday"><b>\w{3} \w{3} \d{1,2} · NBA<\/b>(?: |&nbsp;)· 2 games<\/button><span class="dim">read 2 of 2 · 1 in play · 1 final</.test(h) && /data-id="mNow"><b>[^<]+<\/b>(?: |&nbsp;)· 1 game<\/button><span class="dim">read 0 of 1</.test(h), (h.match(/data-id="mToday".{0,200}/) || [])[0]);
     check('…a pinned list kept past 14 days, 📌 by its name; "＋ New list" opens the picker', /data-id="mPin"><b>📌 /.test(h) && /data-act="pick">＋ New list/.test(h));
     click(S, 'pick'); click(S, 'pickClose');
     check('…its Cancel goes back to "Your lists"', S.view.multi === HOME(S) && !S.view.pick);

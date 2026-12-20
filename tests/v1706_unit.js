@@ -56,13 +56,16 @@ T('5c. the slot switch, the risk fold and the chips on the phone 36 px or more',
   T('6a. a new tab row brings the tab you\'re on into view and fades its right edge while more lie past it', () => { const x = mk(), f = get(x.t); f(); return [x.t.scrollLeft === 450 + 70 - 366 + 40 && x.cls.has('cr'), `${x.t.scrollLeft} ${[...x.cls]}`]; });
   T('6b. scrolled to its end, no fade; back, the fade again', () => { const x = mk(), f = get(x.t); f(); x.scroll(620 - 366); const end = !x.cls.has('cr'); x.scroll(10); return [end && x.cls.has('cr'), [...x.cls].join()]; });
   T('6c. the same row on screen again keeps where you scrolled it', () => { const x = mk(), f = get(x.t); f(); x.scroll(20); f(); return [x.t.scrollLeft === 20, x.t.scrollLeft]; });
-  T('6d. off the phone: nothing moved, no fade', () => { const x = mk(); x.t.closest = () => null; const f = get(x.t); f(); return [x.t.scrollLeft === 0 && !x.cls.has('cr'), x.t.scrollLeft]; });
+  // (1.70.7 F3 — the second critique: the desktop's tabs were cut to "P…"; they scroll in one row with the same fade now, and the tab you're on
+  //  is brought into view there too — it was "off the phone: nothing moved, no fade")
+  T('6d. off the phone the same: the tab you\'re on brought into view, the fade while more lie past the edge', () => { const x = mk(); x.t.closest = () => null; const f = get(x.t); f(); return [x.t.scrollLeft === 450 + 70 - 366 + 40 && x.cls.has('cr'), x.t.scrollLeft]; });
   T('6e. the stylesheet\'s fade and renderNow0 asking for it', () => [rules.some(([s, b2]) => s === '.wrap.ph .tabs.cr::after' && /position:\s*sticky/.test(b2)) && /renderInner\(\);[^\n]*\n\s*try \{ tabsCue\(\); \}/.test(SRC), '']);
 }
 
 // 7. destructive buttons away from Done
 T('7a. the games list\'s foot holds no "Delete list"; it ends the list\'s own Rename / Pin / Duplicate row', () => {
-  const foot = (/<div class="foot"><span class="sp"><\/span><button class="btn" data-act="multiCopyAll"[^\n]*/.exec(SRC) || [''])[0];
+  // (1.70.7 F17: Copy the list and ★ moved from the foot into the list's "⋯ List" fold, with Rename / Pin / Duplicate / Delete — the foot is Edit games and Done)
+  const foot = (/<div class="foot"><span class="sp"><\/span><button class="btn" data-act="(?:multiCopyAll|multiEdit)"[^\n]*/.exec(SRC) || [''])[0];
   const row = (/data-act="multiAgain"[^\n]*<button class="mxdel" data-act="multiDel"[^\n]*/.exec(SRC) || [''])[0];
   return [foot && !/multiDel/.test(foot) && row, foot.slice(0, 80)];
 });

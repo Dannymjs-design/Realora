@@ -80,13 +80,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('a live count line with a gauge and its line is on the Team picks tab', !!g0 && g0.w > 100 && Number.isFinite(g0.tick), g0);
   await p.mouse.move(5, 5); await sleep(200);
   const xAt = v => g0.x + ((v - g0.a) / (g0.z - g0.a)) * g0.w;
-  const head = t => (t.match(/(?:Alt line|Your pick's line) (?:Over|Under) ([−+]?[\d.]+)/) || [])[1];
+  const head = t => (t.match(/(?:Alt line|This line|Your pick's line) (?:Over|Under) ([−+]?[\d.]+)/) || [])[1];
+  // (1.70.7 F36: "This line" on the card — "Alt line" before; read either)
   // a lower alt line (left of the pick's tick by more than the snap): safer for an Over
   const vLo = Math.max(g0.have + 1, g0.a + 0.6), lo = Math.min(xAt(vLo), g0.tick - 12);
   await p.mouse.move(lo, g0.y, { steps: 4 }); await sleep(400);
   const c1 = await card(), m1 = await mark();
   check('moving onto the bar shows an alt line for the pick there ("Alt line Over N.5"), what it needs from now with the time left, the projection against it, the likely range against it, how it compares with the pick\'s own line — and the rest as before (now, the time left, the clock)',
-    !!c1 && c1.shown && /Alt line Over \d+\.5/.test(c1.txt) && /From now (needs \d+ more|already past it) · \d+:\d\d(?:\.\d)? left/.test(c1.txt) && /On track for [\d.]+ — ([\d.]+ (past|short of) it|right on it)/.test(c1.txt) && /Likely .+ — .+ \(8 times in 10\)/.test(c1.txt) && /Your pick Over 10\.5 — this line is [\d.]+ lower: safer/.test(c1.txt) && /Now .+ left · clock (running|stopped) · /.test(c1.txt) && /not priced, not one of the reading's picks/.test(c1.txt), c1 && c1.txt);
+    !!c1 && c1.shown && /(?:Alt|This) line Over \d+\.5/.test(c1.txt) /* (1.70.7 F36: "This line", "Alt line" before) */ && /From now (needs \d+ more|already past it) · \d+:\d\d(?:\.\d)? left/.test(c1.txt) && /On track for [\d.]+ — ([\d.]+ (past|short of) it|right on it)/.test(c1.txt) && /Likely .+ — .+ \(8 times in 10\)/.test(c1.txt) && /Your pick Over 10\.5 — this line is [\d.]+ lower: safer/.test(c1.txt) && /Now .+ left · clock (running|stopped) · /.test(c1.txt) && /not priced, not one of the reading's picks/.test(c1.txt), c1 && c1.txt);
   check('…the alt line is a half-point line under the pointer, with a marker on the bar where that line sits', !!head(c1.txt) && /\.5$/.test(head(c1.txt)) && m1.n === 1 && Math.abs(m1.x - xAt(+head(c1.txt))) < 3, { alt: head(c1.txt), m1, at: head(c1.txt) && xAt(+head(c1.txt)) });
   check('…never a % (1.22), never undefined / NaN', !!c1 && !/%/.test(c1.txt) && !/undefined|NaN|null|\[object/.test(c1.txt), c1 && c1.txt);
   check('…placed beside the bar, inside the window, centred near the marker', !!c1 && c1.top > 0 && c1.left >= 0 && c1.left + c1.w <= 1400 && Math.abs(c1.top - g0.cy) < 260 && Math.abs(c1.left + c1.w / 2 - m1.x) < c1.w, c1 && { top: c1.top, left: c1.left, w: c1.w, gauge: g0 });
@@ -167,7 +168,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const own = await card();
     await p.evaluate(() => { const el = document.getElementById('real-predictor').shadowRoot.querySelector('.lgx')?.closest('.lg'); if (!el) return; const L = +el.dataset.l; el.dataset.a = String(L - 4); el.dataset.z = String(L + 4); });
     await sleep(400); const still = await card();
-    check('a card pinned on the pick\'s own line stays on it when the bar\'s scale narrows', !!own && /Your pick's line/.test(own.txt) && !!still && still.shown && /Your pick's line/.test(still.txt) && !/Alt line/.test(still.txt), [own && own.txt.slice(0, 60), still && still.txt.slice(0, 60)]);
+    check('a card pinned on the pick\'s own line stays on it when the bar\'s scale narrows', !!own && /Your pick's line/.test(own.txt) && !!still && still.shown && /Your pick's line/.test(still.txt) && !/Alt line|This line/.test(still.txt), [own && own.txt.slice(0, 60), still && still.txt.slice(0, 60)]);
     await p.mouse.click(30, 1250); await sleep(300); }
   // review round 3: a tap on a pinned card closes it and nothing beneath it acts; a drag whose lift lands outside the panel still ends
   { const g = await gauge(); await p.mouse.click(g.x + g.w * 0.4, g.y); await sleep(300);
@@ -224,7 +225,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const hits = await p.evaluate(() => window.__hits), after = await card();
     check('a panel narrower than the card: a click on the part of the pinned card over Real\'s page closes it, and Real\'s page gets neither the click nor the press (review 5: it went through)', !!pt && hits === 0 && !!after && after.shown === false, { pt, hits, shown: after && after.shown, c: c && { left: c.left }, pr });
     await p.evaluate(() => { document.getElementById('__catch')?.remove(); document.getElementById('real-predictor').shadowRoot.getElementById('__thin')?.remove(); }); await sleep(500); }
-  { const g = await gauge(); await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, el = [...r.querySelectorAll('.lg[data-t="1"]')].find(e => e.dataset.k === 'count'), body = r.querySelector('.body'); body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top - 30; }); await sleep(400);
+  { const g = await gauge(); await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, el = [...r.querySelectorAll('.lg[data-t="1"]')].find(e => e.dataset.k === 'count'), body = r.querySelector('.body'); body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top - 90; }); await sleep(400); // (1.70.7 F25: the tabs stay on top on a desktop too — the gauge brought clear of them, 90 px down, not 30)
     const g2 = await p.evaluate(() => { const el = [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.lg[data-t="1"]')].find(e => e.dataset.k === 'count'), b = el.getBoundingClientRect(); return { x: b.left, y: b.top + 6, w: b.width }; });
     await p.touchscreen.tap(g2.x + g2.w * 0.5, g2.y); await sleep(250);
     const c = await card(), spot = c && c.shown ? await p.evaluate(c => { const r = document.getElementById('real-predictor').shadowRoot; for (let y = c.top + 8; y < c.top + c.h - 4; y += 6) for (let x = c.left + 8; x < c.left + c.w - 4; x += 12) { const e = r.elementFromPoint(x, y); if (e && (e.closest('.rkh') || (e.closest('.lg') && e.closest('.lg').dataset.act === 'gz'))) return { x, y, what: e.closest('.rkh') ? 'fold' : 'bar' }; } return null; }, c) : null;

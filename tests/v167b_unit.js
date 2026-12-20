@@ -280,7 +280,7 @@ const listOf = (id, games, extra = {}) => ({ id, made: NOW - 1000, games, ...ext
     tryV(() => S.multiPut(listOf('m15', [gOf('nba', now - 40 * MIN), gOf('nhl', now - 50 * MIN), gOf('soccer')], { name: 'Tonight' })));
     Object.assign(S.view, { open: true, multi: 'm15' }); S.cur.phase = 'ready';
     const hd = strip(tryV(() => S.headHtml(), ''));
-    check('§15 G3: over a list the head names it — "🎯 Tonight · 3/3 read" (its three readings saved; the review: counted as the shelf counts), never "Prediction ready to run"', /🎯 Tonight · 3\/3 read/.test(hd) && !/Prediction ready to run/.test(hd), hd.slice(0, 120));
+    check('§15 G3: over a list the head names it — "🎯 Tonight · 3/3 read" (its three readings saved; the review: counted as the shelf counts), never "Prediction ready to run"', /(?:🎯 )?Tonight · 3\/3 read/.test(hd) /* (1.70.7 F26: the list's head title carries no 🎯 of its own) */ && !/Prediction ready to run/.test(hd), hd.slice(0, 120));
     tryV(() => S.pickOpen()); const hp = strip(tryV(() => S.headHtml(), ''));
     check('…over the picker: "Pick games to read"', /^Pick games to read/.test(hp), hp.slice(0, 60));
     S.view.pick = null; S.view.multi = 'm15';
@@ -300,7 +300,7 @@ const listOf = (id, games, extra = {}) => ({ id, made: NOW - 1000, games, ...ext
       Object.assign(S9.view, { open: true, multi: 'm9b' });
       const hw = strip(tryV(() => S9.multiHtml(), '')), ml = { gi: 0, ref: 'W:flip', t: { market: 'Moneyline', pick: 'BOS', team: 'BOS', counts: 'score', confidence: 50 }, alt: false, isProp: false };
       const bos = tryV(() => S9.multiLegLive(ml, games)), want = bos && Number.isFinite(bos.pct) ? (bos.pct >= 50 ? `BOS ${bos.pct}%` : `DAL ${100 - bos.pct}%`) : '?';
-      check(`…G12: a live row's coin flip says which side the game favours now — "coin flip · leans BOS · now ${want}" (BOS to win priced as a leg is)`, /coin flip · leans BOS · now (BOS|DAL) \d+% · read BOS 116-110 DAL/.test(hw) && hw.includes(`now ${want}`), (hw.match(/BOS @ DAL NBA[^]{0,200}/) || [''])[0]);
+      check(`…G12: a live row's coin flip says which side the game favours now — "coin flip · leans BOS · now ${want}" (BOS to win priced as a leg is)`, /coin flip · leans BOS · now (BOS|DAL) \d+% · (?:read BOS 116-110|proj\. BOS 116–110) DAL/.test(hw) /* (1.70.7 F4: a projected score reads "proj.") */ && hw.includes(`now ${want}`), (hw.match(/BOS @ DAL NBA[^]{0,200}/) || [''])[0]);
     }
     // G10: Delete — Undo for 10 s
     S.view.multi = 'm15'; click(S, 'multiDel');
