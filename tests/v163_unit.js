@@ -16,7 +16,7 @@ const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').rep
 // (1.70.3 (C): soccer's corners and cards rows under the goals' carry their own "on track for" — a corners or cards card's number, not the
 //  tile's — so the tile's own number is counted without them: noCnt)
 const noCnt = h => String(h || '').replace(/<div class="lw skct"[^>]*>.*?<\/div>/g, '');
-const OT1 = s => (String(s).match(/on track for/g) || []).length === 1 && / left · on track for (?:[A-Z]{2,4} )?[+−]?\d+(?:\.\d)?\b/.test(String(s)); // (1.63.10, the user: "can the live projection be inputed next to the time left?" — once, right after the time left; never a high / low / avg)
+const OT1 = s => (String(s).match(/on track for/g) || []).length === 1 && / left(?: in the game)? · on track for (?:[A-Z]{2,4} )?[+−]?\d+(?:\.\d)?\b/.test(String(s)); // (1.63.10, the user: "can the live projection be inputed next to the time left?" — once, right after the time left; never a high / low / avg) // (1.70.7 F10: the tiles say "left in the game", not the head clock's)
 const rowsOf = h => String(h).split('<div class="wrow">').slice(1).map(x => strip(x.replace(/<\/div>\s*<\/div>.*$/, '')));
 let n = 0, bad = 0;
 const check = (what, ok, got) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${ok || got === undefined ? '' : ` → ${typeof got === 'string' ? got : JSON.stringify(got)}`}`.slice(0, 1200)); };
@@ -103,7 +103,7 @@ part('[1] the game\'s whole total on the Total tile, always', () => {
   //  now its slowly going down" —; "on track for" and the high / low / avg stay on the cards. Without the lines (a reading's own cards
   //  view): what it has and the time left.)
   const b0 = strip(X.gameTotHtml(rec, false, false));
-  check('[1] in play: the total so far and the time left (ticking as the cards\', whole seconds), with where it is on track for beside it (1.63.10), then its lines with their chance now', /^\d+ so far · \d+:\d{2} left · on track for \d+\.\d (Over|Under) \d+\.5 \d+%/.test(b) && OT1(b) && !/high|avg/.test(b) && /class="lt"/.test(X.gameTotHtml(rec)) && /^Game goals: \d+ so far · \d+:\d{2} left · on track for \d+\.\d$/.test(b0), [b, b0]);
+  check('[1] in play: the total so far and the time left (ticking as the cards\', whole seconds), with where it is on track for beside it (1.63.10), then its lines with their chance now', /^\d+ so far · \d+:\d{2} left(?: in the game)? · on track for \d+\.\d (Over|Under) \d+\.5 \d+%/.test(b) && OT1(b) && !/high|avg/.test(b) && /class="lt"/.test(X.gameTotHtml(rec)) && /^Game goals: \d+ so far · \d+:\d{2} left(?: in the game)? · on track for \d+\.\d$/.test(b0), [b, b0]); // (1.70.7 F10: the tiles say "left in the game", not the head clock's)
   const g = { ...m.game, status: 'closed', period: 2, awayTeamScore: 2, homeTeamScore: 1 }; Object.assign(X.cur, { game: g });
   const c = strip(X.gameTotHtml(rec));
   check('[1] after the final: the final and what was projected', /^Game goals: 3 final · projected \d+\.\d$/.test(c), c);

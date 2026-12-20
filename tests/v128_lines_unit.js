@@ -85,7 +85,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
     check('winnerShown, pre-game, a 55% winner: the row closest to a plain win at the red line or above — the made line CHI +6.5 75%', W.kind === 'row' && W.txt === 'CHI +6.5' && W.c === 75, W);
     check('…the Winner tile shows it in its own colour, with a dim line in words — "CHI to win: a coin flip" (1.29: the winner "Chicago Bulls" by its key), no red number', /CHI \+6\.5 <span class="g-c">75%<\/span><div class="ts">CHI to win: a coin flip/.test(tl) && !/55%/.test(tl), txtOf(tl));
     S.view.open = true;
-    check('…the head reads "CHI +6.5 75% · <projected score>"', /<b>CHI \+6\.5 75% · MIL 113 - CHI 118<\/b>/.test(String(S.headHtml())), txtOf(S.headHtml())); }
+    check('…the head reads "CHI +6.5 75% · <projected score>"', /<b>CHI \+6\.5 75% · (?:MIL 113 - CHI 118|<span class="psc">proj\. MIL 113–118 CHI<\/span>)<\/b>/ /* (1.70.7 F4: the projected score said as one — "proj.", dimmed) */.test(String(S.headHtml())), txtOf(S.headHtml())); }
   { const liveG = { ...nbaGame, status: 'inprogress', period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamScore: 50, homeTeamScore: 47 }, tl = tileOf(showRec(rRec, liveG));
     check('…live: the same row (no live % on it)', /CHI \+6\.5 <span class="g-c">75%<\/span>/.test(tl) && !/now|~/.test(txtOf(tl)), txtOf(tl)); }
   for (const [fa, fh, mark] of [[110, 107, '✓'], [120, 108, '✗']]) {
@@ -97,7 +97,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
     S.tagBets(flipRec.pred, nbaNames, 'nba');
     const W = S.winnerShown(flipRec), tl = tileOf(showRec(flipRec));
     check('nothing on the winner\'s side at the red line or above: "coin flip · leans CHI" — no number, no bar', W.kind === 'flip' && /coin flip/.test(tl) && /leans CHI/.test(tl) && !/\d+%|class="bar/.test(tl), txtOf(tl));
-    check('…the head reads "Coin flip · <projected score>"', /<b>Coin flip · MIL 113 - CHI 118<\/b>/.test(String(S.headHtml())), txtOf(S.headHtml())); }
+    check('…the head reads "Coin flip · <projected score>"', /<b>Coin flip · (?:MIL 113 - CHI 118|<span class="psc">proj\. MIL 113–118 CHI<\/span>)<\/b>/ /* (1.70.7 F4) */.test(String(S.headHtml())), txtOf(S.headHtml())); }
   { const old = recOf({ summary: 's', projected_points: { away: 113, home: 118 }, winner: { team: 'CHI', win_probability: 55, projected_score: 'MIL 113 - CHI 118' }, team_picks: [{ market: 'Moneyline', pick: 'CHI', confidence: 55, team: 'CHI', counts: 'score', reason: 'r', against: 'a' }, { market: 'Spread', pick: 'CHI +4.5', confidence: 74, team: 'CHI', counts: 'score', reason: 'r', against: 'a' }], player_props: [], player_projections: [] }, 'nba', nbaNames, { ver: '1.27.1' });
     S.tagBets(old.pred, nbaNames, 'nba');
     const W = S.winnerShown(old);

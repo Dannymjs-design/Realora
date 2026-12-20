@@ -206,7 +206,7 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   S.tagBets(rec.pred, names, 'ncaaw');
   Object.assign(S.cur, { sport: 'ncaaw', key: 'ncaaw:5', gameId: 5, game: G, gameAt: Date.now(), liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: Date.now(), boxMom: null, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done' });
   const head = () => txt(S.headHtml().replace(/<span class="sp">[\s\S]*$/, ''));
-  T('R4.2 with the Live board on, the head leads with the chance now (k2, unchanged)', () => { S.view.lmode = undefined; S.view.tab = 'team'; S.predHtml(); const h = head(); return [/\d+% now/.test(h), h]; });
+  T('R4.2 with the Live board on, the head leads with the chance now (k2, unchanged)', () => { S.view.lmode = undefined; S.view.tab = 'team'; S.predHtml(); const h = head(), hv = (/<b title="([^"]*)"/.exec(S.headHtml()) || [])[1] || ''; return [/\d+% now/.test(h) || (/WIS \d+%\s*$/.test(h) && /The winner's chance now/.test(hv)), [h, hv]]; }); // (1.70.7 F1: on a desktop in play the short pick, "now" in its hover
   T('R4.2 with a reading\'s own cards tapped (the board off), the head says the reading\'s call as the Winner tile does — no "now"', () => { S.view.lmode = 'pre'; S.view.tab = 'team'; const p = txt(S.predHtml()), h = head(); return [!/% now/.test(h) && /WIS 80%/.test(h) && !/WIS \d+% now/.test(p.slice(p.indexOf('Winner'), p.indexOf('Winner') + 80)), { h, tile: p.slice(p.indexOf('Winner'), p.indexOf('Winner') + 60) }]; });
   S.view.lmode = undefined;
 }
