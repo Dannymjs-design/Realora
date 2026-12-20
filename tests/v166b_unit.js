@@ -32,9 +32,9 @@ const onScreen = (S, sport, g, preds) => { Object.assign(S.cur, { sport, key: `$
   const B = tryV(() => S.liveBase(rec, g, { noNote: true })), fl = S.fracLeftRaw(g, 'ncaaw');
   const plainA = 60 * fl, plainH = 74 * fl;
   check('1a: the reading\'s rest from here — before 1.66.0 its rest then × the time left (60 × 0.375 = 22.5, 74 × 0.375 = 27.75)', near(fl, 0.375, 1e-9), { fl });
-  check('1b: college basketball learns each side\'s rest from the game since the reading: TX, far above what was expected of it by now, has more to come — LR less', !!B && !B.err && B.rh > plainH + 1 && B.ra < plainA - 1, B && { ra: B.ra, rh: B.rh, plainA, plainH });
+  check('1b: college basketball learns each side\'s rest from the game since the reading: TX, far above what was expected of it by now, has more to come — LR less', !!B && !B.err && (B.gl?.rh ?? B.rh) > plainH + 1 && (B.gl?.ra ?? B.ra) < plainA - 1, B && { ra: B.gl?.ra ?? B.ra, rh: B.gl?.rh ?? B.rh, plainA, plainH }); // (1.70.5 hoops: a 30-point lead late in the 3rd is garbage time too — gtHoops moves the rest after glLearn, so glLearn's own answer is read from B.gl)
   const gl = tryV(() => S.glLearn('ncaaw', plainA, plainH, fl, 20, 50));
-  check('1c: …by glLearn — a gamma posterior a side (60 points of the reading against it) and on the level (400), bounded 0.6–1.6: 19.1 / 29.7', !!gl && !gl.err && near(gl.ra, 19.10, 0.05) && near(gl.rh, 29.72, 0.05) && near(B.ra, gl.ra, 1e-9) && near(B.rh, gl.rh, 1e-9) && near(B.gl?.m, gl.m, 1e-12), gl);
+  check('1c: …by glLearn — a gamma posterior a side (60 points of the reading against it) and on the level (400), bounded 0.6–1.6: 19.1 / 29.7', !!gl && !gl.err && near(gl.ra, 19.10, 0.05) && near(gl.rh, 29.72, 0.05) && near(B.gl?.ra ?? B.ra, gl.ra, 1e-9) && near(B.gl?.rh ?? B.rh, gl.rh, 1e-9) && near(B.gl?.m, gl.m, 1e-12), gl);
   check('1d: the reading\'s own number is never rewritten — its projected score as saved', JSON.stringify(rec) === keep, null);
   const tp = tryV(() => S.trackPick({ market: 'Total Points', pick: 'Under 139.5', team: 'game', counts: 'score', confidence: 70 }, false, rec, g, [], {}));
   const B2 = tryV(() => S.liveBase(rec, g, {})); // (1.70.0 (a), B: the tracker prices the game on screen at the panel's own moment — the late game's shape in its rest; B above is the reading's own moment, noNote)

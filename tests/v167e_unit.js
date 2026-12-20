@@ -103,7 +103,7 @@ const row = (pid, teamId, first, last, pos, o) => ({ teamId, playerId: pid, posi
   const h = NFL({ ...ball('a', 1, 10, 70), period: 4, periodName: '4th', timeRemainingMinutes: 1, timeRemainingSeconds: 50, awayTeamScore: 24, homeTeamScore: 20, homeTimeoutsLeft: 2 }), S3 = mk(h);
   T('…DEN with 2 timeouts, 1:50 left: "KC up 4 with the ball: kneeling from here gives DEN about 1:03 back (DEN with 2 timeouts) — KC needs a 1st down to run it out"; no cut', () => {
     const w = strip(S3.fdSpreadHtml(h, 'nfl')), B = S3.liveBase(RF, h, {}), Bn = S3.liveBase(RF, h, { noEn: true });
-    return [/KC up 4 with the ball: kneeling from here gives DEN about 1:03 back \(DEN with 2 timeouts\) — KC needs a 1st down to run it out/.test(w) && B && near(B.ra, Bn.ra, 1e-9), [w, B && B.ra, Bn && Bn.ra]];
+    return [/KC up 4 with the ball: kneeling from here gives DEN about 1:03 back \(DEN with 2 timeouts\) — KC needs a 1st down to run it out/.test(w) && B && !(B.cs && B.cs.kn) && (B.cs?.gx || near(B.ra, Bn.ra, 1e-9)), [w, B && B.ra, Bn && Bn.ra]]; // (1.70.5 football: the ball's worth, GRID_BALL, moves the rest by design — no kneel cut is the claim)
   });
   const f3 = NFL({ ...ball('a', 1, 10, 70), period: 4, periodName: '4th', timeRemainingMinutes: 3, timeRemainingSeconds: 10, awayTeamScore: 24, homeTeamScore: 20, homeTimeoutsLeft: 3 }), S5 = mk(f3);
   T('…3:10 left, DEN with 3 timeouts (kneeling would give 3:02 back): no kneel row — far from a kneel-out', () => { const w = (() => { try { return strip(S5.fdSpreadHtml(f3, 'nfl')); } catch { return 'x'; } })(); return [w !== 'x' && !/kneel/.test(w), w]; });

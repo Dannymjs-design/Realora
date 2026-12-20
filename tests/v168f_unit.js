@@ -254,12 +254,12 @@ const box = (m, a, h) => [{ teamId: 1, statValues: [...m.tb[0].statValues, ...sv
   const sc = (0 + 1.2 * 0.7) / ((120 + 90) / 90), cc = (3 + 1.0 * 1.3) / ((120 + 90) / 90);
   check(`6e: ten men — "Ten men: FUL a man down — FUL a man down in its matches on file (120'): ~${sc.toFixed(1)} scored, ~${cc.toFixed(1)} conceded per 90 (each pulled toward its 11 v 11 rate × 0.70 / 1.30, the league's on file, one match's weight)"`,
     !r.err && r.ten === `Ten men: FUL a man down — FUL a man down in its matches on file (120'): ~${sc.toFixed(1)} scored, ~${cc.toFixed(1)} conceded per 90 (each pulled toward its 11 v 11 rate × 0.70 / 1.30, the league's on file, one match's weight)`, r.err || r.ten);
-  check('6f: …with nothing kept: the goals model\'s own — "the goals model takes 0.68× FUL\'s goals and 1.22× TOT\'s from here"', !r.err && r.tenM === "Ten men: FUL a man down — the goals model takes 0.68× FUL's goals and 1.22× TOT's from here", r.err || r.tenM);
-  check('6f2: (review F3) the league\'s multipliers kept and no side\'s own: the goals model\'s RED_CARD (0.68 / 1.22), the league\'s as "the league\'s on file"',
-    !r.err && r.lgOnly === "Ten men: FUL a man down — the goals model takes 0.68× FUL's goals and 1.22× TOT's from here · the league's on file: a man down 0.55×, a man up 1.45× the 11 v 11 goals (120 matches)", r.err || r.lgOnly);
+  check('6f: …with nothing kept: the goals model\'s own — "the goals model takes 0.75× FUL\'s goals and 1.30× TOT\'s from here" (RED_CARD, 1.70.5: 0.68× and 1.22× before)', !r.err && r.tenM === "Ten men: FUL a man down — the goals model takes 0.75× FUL's goals and 1.30× TOT's from here", r.err || r.tenM);
+  check('6f2: (review F3) the league\'s multipliers kept and no side\'s own: the goals model\'s RED_CARD (0.75 / 1.3 since 1.70.5; 0.68 / 1.22 before), the league\'s as "the league\'s on file"',
+    !r.err && r.lgOnly === "Ten men: FUL a man down — the goals model takes 0.75× FUL's goals and 1.30× TOT's from here · the league's on file: a man down 0.55×, a man up 1.45× the 11 v 11 goals (120 matches)", r.err || r.lgOnly);
   check('6f3: (review F3) a reading made after the red: nothing of the goals model taking more — "read after the red: the reading\'s own numbers have it"', !r.err && /^Ten men: FUL a man down — read after the red: the reading's own numbers have it/.test(r.after || '') && !/goals model takes/.test(r.after), r.err || r.after);
-  check('6f4: (review) two reds — "Nine men: FUL 2 men down" at 0.68² / 1.22²; FUL 2, TOT 1 — "Nine men: FUL 9 v TOT\'s 10"',
-    !r.err && r.two === "Nine men: FUL 2 men down — the goals model takes 0.46× FUL's goals and 1.49× TOT's from here" && r.both === "Nine men: FUL 9 v TOT's 10 — the goals model takes 0.56× FUL's goals and 1.01× TOT's from here", r.err || [r.two, r.both]);
+  check('6f4: (review) two reds — "Nine men: FUL 2 men down" at 0.75² / 1.3² (1.70.5; 0.68² / 1.22² before); FUL 2, TOT 1 — "Nine men: FUL 9 v TOT\'s 10"',
+    !r.err && r.two === "Nine men: FUL 2 men down — the goals model takes 0.56× FUL's goals and 1.69× TOT's from here" && r.both === "Nine men: FUL 9 v TOT's 10 — the goals model takes 0.73× FUL's goals and 1.27× TOT's from here", r.err || [r.two, r.both]);
   check('6g: both drawn on the Winner tile in play', !r.err && /FUL behind with 4\.7× TOT's xG/.test(r.tile) && /Ten men: FUL a man down/.test(r.tile), r.err || r.tile);
 }
 

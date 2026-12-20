@@ -1,4 +1,4 @@
-// 1.70.5 — the critique's quick fixes (Dec 19 2026): the user, after an Impeccable critique of every view on desktop and phone, chose
+// 1.70.6 (built as 1.70.5) — the critique's quick fixes (Dec 19 2026): the user, after an Impeccable critique of every view on desktop and phone, chose
 // "Quick fixes first": the head's buttons given a colour (⧉, ✕, ↗, "↶ Undo delete", "‹ 🎯", "Slip N", "🎯 0/3" were drawn near-black on
 // the dark head), the faint grey readable, nothing under 11 px (the ★ elements left as they are), the yellow chips neutral, the phone's
 // tap sizes and its tab row's cue, and the games list's "Delete list" and 🔧's "Clear" away from Done. Display only. Each check below

@@ -89,7 +89,7 @@ const feed = (S, pts, t0 = 0) => { const was = Date.now; try { pts.forEach(([sec
   const p = o => { const st = tryV(() => S.anchorLive(S.trackPick(t, false, rec, g, [], o), t)); return st && Number.isFinite(st.p) ? st : null; };
   const le = p({}), pl = p({ noLearn: true });
   check('R4a: the tracker passes o.noLearn to liveBase — the price without the learnt rest differs from the learnt one', !!le && !!pl && Math.abs(le.p - pl.p) > 0.02, { learnt: le && le.p, plain: pl && pl.p });
-  check('R4b: …and marks a price the learnt rest moved (gl), as en marks the empty net', !!le && le.gl === true && !pl.gl, { learnt: le && le.gl, plain: pl && pl.gl });
+  check('R4b: …and marks a price the learnt rest moved (gl), as en marks the empty net', !!le && le.gl === 'learn' /* (1.70.5 (hoops): st.gl names what moved the rest — 'learn', 'gt' or 'both' — for Wait for the drop's words; it was true) */ && !pl.gl, { learnt: le && le.gl, plain: pl && pl.gl });
   check('R4c: the live check\'s drift trigger prices such a line again without it (noLearn), as it does the empty net (noEn)', /if \(\(st\?\.en \|\| st\?\.gl\) && !st\.done\) st = anchorLive\(trackPick\(t, isProp, base, game, cur\.liveBox, \{ noEn: !!st\.en, noLearn: !!st\.gl \}\), t\);/.test(SRC), null);
 }
 
@@ -99,9 +99,9 @@ const feed = (S, pts, t0 = 0) => { const was = Date.now; try { pts.forEach(([sec
   const rec = reading('ncaaw', { away: 60, home: 74 }); rec.pred.team_picks = [pick];
   const S = load(); onScreen(S, 'ncaaw', game('ncaaw', 3, 5, 0, 20, 50), { pre: rec });
   const h = strip(tryV(() => S.scalpHtml(rec)));
-  // (1.70.0 (a), B: 118.8 before the late game's scoring shape moved the women's college rest, 120.9 with it — pinned, and liveBase's own number the same)
+  // (1.70.0 (a), B: 118.8 before the late game's scoring shape moved the women's college rest, 120.9 with it; 1.70.5 (hoops): 119.2 — a 30-point lead late in the 3rd is garbage time, gtHoops — pinned, and liveBase's own number the same)
   const B5 = tryV(() => S.liveBase(rec, S.cur.game, {})), own = B5 && Number.isFinite(B5.ra) && Number.isFinite(B5.rh) ? (20 + 50 + B5.ra + B5.rh).toFixed(1) : '?';
-  check(`R5a: Wait for the drop in college: "On track for 120.9 at the reading's rate, learnt from the game so far, from here" — liveBase's own number (${own}) — (not the reading's rate alone; one decimal since 1.67.0 m2 — it said 119.0)`, own === '120.9' && /On track for 120\.9 at the reading's rate, learnt from the game so far, from here/.test(h) && !/at the reading's rate from here/.test(h), h.slice(0, 300));
+  check(`R5a: Wait for the drop in college: "On track for 119.2 at the reading's rate, learnt from the game so far, from here" — liveBase's own number (${own}) — (not the reading's rate alone; one decimal since 1.67.0 m2 — it said 119.0)`, own === '119.2' && /On track for 119\.2 at the reading's rate, learnt from the game so far and slowed for garbage time, from here/.test(h) /* (1.70.5 (hoops): the words name both moves — glLearn's and gtHoops' — GL_SAY) */ && !/at the reading's rate from here/.test(h), h.slice(0, 300));
   const pickN = { market: 'Total Points', pick: 'Under 215.5', team: 'game', counts: 'score', confidence: 75, reason: '' };
   const recN = reading('nba', { away: 110, home: 118 }); recN.pred.team_picks = [pickN];
   const S2 = load(); onScreen(S2, 'nba', game('nba', 3, 6, 0, 60, 90), { pre: recN });

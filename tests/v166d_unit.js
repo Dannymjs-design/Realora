@@ -21,7 +21,7 @@ const strip = h => String(h || '').replace(/<[^>]+>/g, '').replace(/&#39;|&apos;
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const near = (u, v, e = 1e-6) => Number.isFinite(u) && Number.isFinite(v) && Math.abs(u - v) <= e;
 
-const NAMES = ['cur', 'view', 'settings', 'liveBase', 'trackPick', 'trackHtml', 'nhlQuiet', 'fracLeftRaw', 'chatLive', 'chatWanted', 'chatPoll', 'chatText', 'chatTime',
+const NAMES = ['~gridBall', 'cur', 'view', 'settings', 'liveBase', 'trackPick', 'trackHtml', 'nhlQuiet', 'fracLeftRaw', 'chatLive', 'chatWanted', 'chatPoll', 'chatText', 'chatTime',
   '~csWanted', '~chatMerge', '~csFeed', '~csLift', '~csPlayer', '~csSweep', '~csW', '~csRecHtml', '~csReport', '~csLiveHtml', '~csTileHtml', '~csCardHtml', '~csMem', '~csDrive', '~csTally', '~CS_POLL_MS', '~csRealF', '~csNow'];
 const NOW = Date.now();
 // ---- basketball: LAL @ BOS ----
@@ -137,8 +137,10 @@ const rest = (S, rec, g, o) => { const B = S.liveBase(rec, g, o); return B ? [B.
   const RF = { sport: 'nfl', at: NOW - 7200e3, label: 'KC @ DEN', names: { a: ['KC', 'Chiefs'], h: ['DEN', 'Broncos'] }, frac: 1, fracRaw: 1, pred: { projected_points: { away: 24, home: 21 }, team_picks: [], player_props: [] } };
   const mkF = g => { const S = load(NAMES, {}); Object.assign(S.cur, { sport: 'nfl', key: 'nfl:601', watch: { sport: 'nfl', id: 601 }, game: g, data: RF, preds: { pre: RF }, liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [] }); S.view.open = true; prime(S, g.sport, g.id); return S; };
   { const g = NFL({ additionalInfo: { possessionTeamId: 31, down: 1, distanceToGo: 4, yardsToEndzone: 4 } }), S = mkF(g);
-    const L = (() => { try { return S.csLift(RF, g); } catch { return null; } })(), x = (() => { try { return S.csDrive(4, 1) - 2; } catch { return NaN; } })();
-    T('§5 football: Real says KC 1st & goal at the 4 — its own move, +(the drive\'s points − an average drive\'s 2) to KC\'s rest, weight 1', () => [L && L.rows.length === 1 && L.rows[0].src === 'real' && near(L.da, x) && /Real: KC 1st & goal at the 4 — \+3\.\d to KC's rest/.test(strip(S.csLiveHtml(RF))), [L, strip(S.csLiveHtml(RF))]]);
+    const L = (() => { try { return S.csLift(RF, g); } catch { return null; } })(), x = (() => { try { const gb = (() => { try { return S.gridBall; } catch { return null; } })(); if (typeof gb === 'function') { const b = gb('nfl', 4, 1); return (b.t + b.m) / 2; } return S.csDrive(4, 1) - 2; } catch { return NaN; } })(); // (1.70.5 football: the ball's worth by the whole field — GRID_BALL, measured — its own share of the total and the margin, (t + m) / 2, in place of the drive's points less an average drive's)
+    // (1.70.5 football: the ball's worth reads the down and the yard line only, so the row names no distance — "1st down at the 4")
+    // (1.70.5 review, live 3: the row says each side's move and names the yard line as the LIVE line does — "at the DEN 4")
+    T('§5 football: Real says KC 1st & goal at the 4 — its own move, weight 1: the ball\'s worth (GRID_BALL — 1.66\'s drive less an average drive before 1.70.5) to KC\'s rest, the other side\'s said beside it', () => [L && L.rows.length === 1 && L.rows[0].src === 'real' && near(L.da, x) && (S.gridBall ? /Real: KC ball, 1st down at the DEN 4 — KC's rest \+\d\.\d, DEN's −\d/ : /Real: KC 1st & goal at the 4 — \+\d\.\d to KC's rest/).test(strip(S.csLiveHtml(RF))), [L, strip(S.csLiveHtml(RF))]]);
     feed(S, [c('KC 1st and goal', 'u1', 20), c('chiefs inside the 5', 'u2', 8)], 'nfl', 601);
     T('…the chat saying the same adds nothing (no double count)', () => { const L2 = S.csLift(RF, g); return [L2 && near(L2.da, x) && L2.rows.every(r => r.src === 'real'), L2]; }); }
   { const g = NFL({ additionalInfo: {} }), S = mkF(g);
