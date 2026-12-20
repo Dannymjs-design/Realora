@@ -67,10 +67,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   h = await html(); let pr = await genRows();
   const V153 = /data-act="lines"/.test(h); // (1.53: main lines by default, "Alt lines only" behind the switch)
   if (V153) {
-    check('Props (1.53, main lines — the default): the panel\'s own lines at their main line only, never a safer one', pr.length >= 1 && pr.every(x => !/ · alt/.test(x)) && !/data-act="genall"/.test(h) && !/undefined|NaN|\[object Object\]|null%/.test(pr.join(' ')), { rows: pr.length });
+    check('Props (1.53, main lines — the default): the panel\'s own lines at their main line only, never a safer one', pr.length >= 1 && pr.every(x => !/ · (?:alt|safer line)/.test(x)) /* (1.70.7 F36: "· safer line", "· alt" before) */ && !/data-act="genall"/.test(h) && !/undefined|NaN|\[object Object\]|null%/.test(pr.join(' ')), { rows: pr.length });
     await p.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('button[data-act="lines"][data-v="alt"]').click()); await sleep(400);
     const pa = await genRows();
-    check('…"Alt lines only": the safer lines, and main and alt together every one of the panel\'s own lines at your bar (1.51: no "and N more")', pa.length >= 1 && pa.every(x => / · alt/.test(x)) && pr.length + pa.length >= 12 && !/undefined|NaN|\[object Object\]|null%/.test(pa.join(' ')), { main: pr.length, alt: pa.length });
+    check('…"Alt lines only": the safer lines, and main and alt together every one of the panel\'s own lines at your bar (1.51: no "and N more")', pa.length >= 1 && pa.every(x => / · (?:alt|safer line)/.test(x)) && pr.length + pa.length >= 12 && !/undefined|NaN|\[object Object\]|null%/.test(pa.join(' ')), { main: pr.length, alt: pa.length });
     await p.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('button[data-act="lines"][data-v="main"]').click()); await sleep(400);
     h = await html(); pr = await genRows();
   } else check('Props: the panel\'s own lines for the players (Claude gave no props) — every one of them (1.51: no "and N more")', pr.length >= 12 && !/data-act="genall"/.test(h) && !/undefined|NaN|\[object Object\]|null%/.test(pr.join(' ')), { rows: pr.length });

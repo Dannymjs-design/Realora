@@ -53,7 +53,7 @@ const appFetch=window.fetch; setTimeout(()=>appFetch('https://web.realapp.com/ga
   const grab=re=>{const m=txt.match(re);return m?m[0]:'(none)';};
   log.push('B after the HAW field goal (13-16, 0:09 left):');
   for (const re of [/Live: down 3[^%]*% now/g,/Live: 29 so far[^%]*% now/g,/Live: 16 so far[^%]*% now/g,/Since this reading[^.]*\./]) { const m=txt.match(re); log.push('   '+(m?[...new Set(m)].join(' | '):'(none)')); }
-  log.push('   ✗ marks: '+(txt.match(/✗/g)||[]).length+' · "Sacramento State +3.5" rows: '+(txt.match(/Spread \(live\)( · alt)?Sacramento State \+3\.5/g)||[]).length);
+  log.push('   ✗ marks: '+(txt.match(/✗/g)||[]).length+' · "Sacramento State +3.5" rows: '+(txt.match(/Spread \(live\)( · (?:alt|safer line))?Sacramento State \+3\.5/g)||[]).length);
   await p.screenshot({path:__dirname+'/e-after.png',clip:{x:960,y:60,width:440,height:1100}});
   log.push('errors '+JSON.stringify(errs)+' · Real methods '+JSON.stringify([...methods]));
   console.log(log.join('\n')); await b.close();

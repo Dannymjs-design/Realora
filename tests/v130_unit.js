@@ -246,9 +246,9 @@ const carryTest = (async () => {
   const html = S.predHtml(), text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   check('…each with its badge ("kept · pre-game 88%") — the when-made % only, never a live "% now"', /kept · pre-game 88%/.test(text) && /kept · pre-game 91%/.test(text) && !/% now|~\d+%/.test(text.replace(/together (\d+%|under 1%) now/g, '')), text.slice(0, 400)); // (1.48: the combos' line under Top picks has its chance now — the user's ask; the picks' badges don't)
   S.view.lmode = 'pre'; S.view.tab = 'props';
-  if (S.settings) { // (1.53: main lines by default — Siakam's main line Over 26.5 is a coin flip, its next line Over 22.5 is under Alt lines only)
+  if (S.settings) { // (1.53: main lines by default — Siakam's main line Over 26.5 is a coin flip, its next line Over 22.5 is under Safer lines only)
     const tpM = S.predHtml().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    check('1.53, main lines: Siakam\'s next line is on the watch list, pointing to Alt lines only; "Won already … ✓ Pascal Siakam Points Over 15.5" still said', /Pascal Siakam Points Over 26\.5 58% → safer Over 22\.5 \(74%\) under Alt lines only/.test(tpM) && /Won already, from earlier readings: ✓ Pascal Siakam Points Over 15\.5 \(90% pre-game\)/.test(tpM), tpM.slice(0, 300));
+    check('1.53, main lines: Siakam\'s next line is on the watch list, pointing to Alt lines only; "Won already … ✓ Pascal Siakam Points Over 15.5" still said', /Pascal Siakam Points Over 26\.5 58% → safer Over 22\.5 \(74%\) under Safer lines only/.test(tpM) && /Won already, from earlier readings: ✓ Pascal Siakam Points Over 15\.5 \(90% pre-game\)/.test(tpM), tpM.slice(0, 300));
     S.settings.lines = 'alt';
   }
   const tp2 = S.predHtml().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');

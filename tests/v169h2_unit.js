@@ -131,8 +131,8 @@ const deep = x => JSON.parse(JSON.stringify(x));
   S.settings.lines = 'main';
   T('6. Combos with none at your bar under Main lines and 2 under Alt lines: the message says so — "(2 at your bar in Alt lines)" — and the switch counts each side', () => {
     let h = ''; try { h = String(S.sgpHtml(comboRec, comboRec)); } catch (e) { h = `threw ${e.message}`; }
-    const t = txt(h), m = /Main lines <span class="lmn">(\d+)<\/span>[^]*?Alt lines only <span class="lmn">(\d+)<\/span>/.exec(h);
-    return [/No combo of this reading's legs reaches your bar of 60%/.test(t) && /\(2 at your bar in Alt lines\)/.test(t) && m && m[1] === '0' && m[2] === '2', [t.slice(0, 300), m && [m[1], m[2]]]];
+    const t = txt(h), m = /Main lines <span class="lmn">(\d+)<\/span>[^]*?Safer lines only <span class="lmn">(\d+)<\/span>/.exec(h);
+    return [/No combo of this reading's legs reaches your bar of 60%/.test(t) && /\(2 at your bar in Safer lines only\)/.test(t) /* (1.70.7 F36: one word on screen for the safer line) */ && m && m[1] === '0' && m[2] === '2', [t.slice(0, 300), m && [m[1], m[2]]]];
   });
   S.settings.lines = 'main';
 
