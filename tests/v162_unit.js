@@ -76,7 +76,7 @@ try {
   check('[4] a second panel hidden by the phone layout is no second panel for the background reads (no read every minute)', /if \(d2Live\(\)\) keys = \[d2S\.key/.test(wanted) && /d2Live\(\) && d2S\.key === key(?: \? BGL_D2_EVERY|, every = ip \? BGL_PRE_EVERY : i2 \? BGL_D2_EVERY)/.test(wanted) /* (1.66 (c) review: bglDue names the second panel's game once, for its cadence and its back-off) */ && !/d2On\(\)/.test(wanted) && /const d2Live = \(\) => d2On\(\) && !phoneIs;/.test(src));
   check('[4] …nor drawn while hidden, and drawn at once when the screen is wide again', /if \(!d2On\(\)\) \{ if \(d2Host\) d2Unmount\(\); return; \}\n      if \(phoneIs\) return;/.test(src) && /if \(was && !phoneIs\) try \{ if \(d2On\(\) && d2Host\) d2Draw\(true\);/.test(src));
   check('[4] the tray comes back when the panel goes (unmount)', /function unmount\(\) \{[^\n]*host = null; try \{ phoneTray\(\); \}/.test(src));
-  check('[4] the results notice sits at the top on a phone, never over the folded button', /wrap\.classList\.toggle\('ph', !!phoneIs\)/.test(src) && /\.nw\.ph\{bottom:auto;top:calc\(10px/.test(src));
+  check('[4] the results notice on a phone never over the folded button (1.70.5: at the foot 64 px up, clear of it and of the panel\'s head — at the top before)', /wrap\.classList\.toggle\('ph', !!phoneIs\)/.test(src) && /\.nw\.ph\{bottom:calc\(64px/.test(src));
 } catch (e) { check('[4] ran', false, String(e && e.stack || e)); }
 
 console.log(`${n} checks, ${bad} wrong`);

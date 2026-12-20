@@ -229,10 +229,10 @@ const nhlTab = (lightAt, more = {}) => tab({ id: 501, sport: 'nhl', reading: NHL
     const rec = { at: 1, kind: 'live', sport: 'nhl', label: 'BOS @ TOR', names: NAMES_NHL, live: { away: 1, home: 1, period: '2nd', pnum: 2 }, fracRaw: 0.6, frac: 0.6,
       pred: { winner: { team: 'TOR', win_probability: 66, projected_score: 'BOS 2.7 - TOR 3.3' }, projected_points: { away: 2.7, home: 3.3 }, team_picks: [], player_props: [] } };
     Object.assign(R.cur, { key: 'nhl:501', sport: 'nhl', data: rec, preds: { pre: null, live: rec, half: null, live2: null }, phase: 'done' });
-    R.cur.game = nhl(3, 1, 2, 5); const moved = txt(R.headHtml());
-    R.cur.game = nhl(1, 1, 2, 5); const same = txt(R.headHtml());
+    R.cur.game = nhl(3, 1, 2, 5); const moved = txt(R.headHtml().replace(/<span class="hsc[\s\S]*?<\/span>(?=<b)/, "") /* (1.70.5: Real's score in the head is its own element — the reading's words are the <b> after it) */);
+    R.cur.game = nhl(1, 1, 2, 5); const same = txt(R.headHtml().replace(/<span class="hsc[\s\S]*?<\/span>(?=<b)/, "") /* (1.70.5: Real's score in the head is its own element — the reading's words are the <b> after it) */);
     const preRec = { ...rec, kind: 'pre', live: null, fracRaw: 1, frac: 1 }; R.cur.data = preRec; R.cur.preds = { pre: preRec, live: null, half: null, live2: null };
-    R.cur.game = nhl(1, 0, 1, 15); const preMoved = txt(R.headHtml());
+    R.cur.game = nhl(1, 0, 1, 15); const preMoved = txt(R.headHtml().replace(/<span class="hsc[\s\S]*?<\/span>(?=<b)/, "") /* (1.70.5: Real's score in the head is its own element — the reading's words are the <b> after it) */);
     // (1.69.0 (k), item 3 — this expectation changed as the user asked, Dec 17 2026: "Yes go with the recommendation", "WIS 99% now · read at
     //  29-67: WIS 97%": in play the head leads with the Winner tile's chance now, then the reading's call said as when it was read — h1's
     //  rule for "read at 1-1:" kept —, the projected score in the head's hover. It said "TOR 66% · read at 1-1: BOS 2.7 - TOR 3.3".)
