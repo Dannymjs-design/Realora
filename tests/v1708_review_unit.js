@@ -1,4 +1,4 @@
-// 1.70.6 review, round 1 — the fixes the adversarial review of the 1.70.6 merge (its "models" reviewer) asked for, each with a check that
+// 1.70.8 review, round 1 — the fixes the adversarial review of the 1.70.8 merge (its "models" reviewer) asked for, each with a check that
 // fails on the merge as reviewed (RP_FILE=<that copy>) and holds here. Made-up games in Real's shapes; nothing leaves the machine.
 //   F4 — HOOPS_SEASON0 needs 3+ games in the season feed (1 or 2: no model, as before), and the free look then names that side with its count.
 //   F5 — gridTier reads the conferences written out ("Mid-Eastern Athletic Conference", "Colonial Athletic Association", "Pioneer Football
@@ -6,8 +6,8 @@
 //   F6 — the combos draw college football's scoring plays from its drives, as the cards price them (the NFL's draws as 1.70.5's).
 //   F9 — soccer: SOC_SHRINK_SIDE = SOC_SHRINK takes the 12-pull's own pair — 1.70.5 to the last digit.
 //   F11 — the free look's no-model words name a side only when it is a reason there is no model.
-// (F2's request paths are in tests/v1706_payload_unit.js, F7's pins in tests/v1706_cfb_unit.js B8, F8's in tests/v1705_replay_unit.js.)
-//   node tests/v1706_review_unit.js   (RP_FILE=<another copy> runs it against that copy)
+// (F2's request paths are in tests/v1708_payload_unit.js, F7's pins in tests/v1708_cfb_unit.js B8, F8's in tests/v1705_replay_unit.js.)
+//   node tests/v1708_review_unit.js   (RP_FILE=<another copy> runs it against that copy)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -31,7 +31,7 @@ const OLD_REF = '9a55bde', OLD = gitShow(OLD_REF); // (1.70.5 on main)
   const dOf = (schA, fA) => ({ game, teamIds: [A, H], flow: { sched: { [A]: schA, [H]: homeRows }, sums: {}, noShape: 1, perTeam: {} }, teamFeeds: [fA, feed(5)], deep: {}, extra: { pastTalk: {}, tags: {}, pbp: {} }, stats: null, key: [], feeds: [], players: { players: [] }, teamData: [{}, { games: [] }, {}, {}, { games: [] }, {}], posts: { posts: [] }, postComments: [], polls: [] });
   for (const G of [1, 2]) {
     const d = dOf([], feed(G)), m = S.hoopsModel(d, 'ncaaw');
-    T(`F4 a side Real lists none of, its season feed ${G} game${G > 1 ? 's' : ''}: no model (1.70.6 as reviewed: a model on ${G})`, () => [m === null, m && m.sides && m.sides[0]]);
+    T(`F4 a side Real lists none of, its season feed ${G} game${G > 1 ? 's' : ''}: no model (1.70.8 as reviewed: a model on ${G})`, () => [m === null, m && m.sides && m.sides[0]]);
     let br = ''; try { br = S.brief(dOf([], feed(G))); } catch (e) { br = `threw ${e.message}`; }
     T(`F4 …and no SCORING MODEL in the briefing (${G})`, () => [!br.includes('# SCORING MODEL'), br.slice(0, 80)]);
     const x = S.flSlim(d, 'ncaaw'), w = x && S.flNoModelTxt ? S.flNoModelTxt('ncaaw', { x }, S.flKeys(x, game)) : '';

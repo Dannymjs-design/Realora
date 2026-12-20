@@ -1,4 +1,4 @@
-// 1.70.6 — nothing new is sent to Claude. Every request a stand-in Claude is sent — the reading, the check (a deep reading), the picks and
+// 1.70.8 — nothing new is sent to Claude. Every request a stand-in Claude is sent — the reading, the check (a deep reading), the picks and
 // the review — by this build and by 1.70.5 on main (9a55bde), for made-up games in Real's shapes: the NBA, men's college, women's college,
 // soccer, college football and the NFL, before the start and in play, standard and deep (a deep reading's parts don't add up, so its check
 // step is sent). The system prompts, the schemas and every other
@@ -24,7 +24,7 @@
 // The games list's caching (fixMem): a game gathered twice in one tab (collect() as a list game gathers, `bg`) — the second briefing byte
 // for byte the first, its past boxes, last-season schedules and splits from fixMem (no read of them the second time).
 // The clock is held still while the requests are made (both builds at the same moment), so a time in them is the same time.
-//   node tests/v1706_payload_unit.js   (RP_FILE=<another copy> compares that copy with 1.70.5)
+//   node tests/v1708_payload_unit.js   (RP_FILE=<another copy> compares that copy with 1.70.5)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -106,7 +106,7 @@ async function requests(src, sport, o) {
   }
   return { sink, br };
 }
-/** (1.70.6 review, F2) run()'s in-game path: readingSteps (the in-game reading run() makes) after an earlier pre-game reading with shown
+/** (1.70.8 review, F2) run()'s in-game path: readingSteps (the in-game reading run() makes) after an earlier pre-game reading with shown
  *  picks — its `held` lines ("— 64% pre-game → ~N% now (…)"), its # KEEP THE EARLIER LINES and, on a drift update, its `moved` lines — and
  *  that reading's own in-play review; the learner seeded by `seed` graded pre-game readings before it (learnBlock's YOUR TRACK RECORD). */
 async function stepsRun(src, sport, o = {}) {
@@ -193,7 +193,7 @@ const same = (X, Y, raw, fix = t => t) => {
     T('W2 …and the blend sentence, numbers masked, is 1.70.5\'s own for that SHORT_LIST game', () => [!!bl(pk(X)) && bl(pk(X)) === bl(pk(Y1)) && !bl(pk(Y)), { now: bl(pk(X)).slice(0, 200), was: bl(pk(Y1)).slice(0, 200) }]);
   }
 
-  // ================= W2, deep and reviewed (1.70.6 review, F1 — accepted as part of the approved women's fix): with the model restored, every
+  // ================= W2, deep and reviewed (1.70.8 review, F1 — accepted as part of the approved women's fix): with the model restored, every
   // place a basketball model shows in Claude's requests shows — the deep check step's "(your reading blended with the script's own scoring
   // model — see SCORING MODEL)" and the review's claude_points / model_points — each, numbers masked, 1.70.5's own for a SHORT_LIST game
   {

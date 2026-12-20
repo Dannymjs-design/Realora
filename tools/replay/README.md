@@ -36,12 +36,12 @@ node tools/replay/run2.js --sport=nhl --set=tune --out=$WORK/res/base.json      
 node tools/replay/run2.js --sport=nhl --set=tune --file=cand.js --priorFrom=$WORK/res/base.json --lines=$WORK/res/base.json --out=$WORK/res/cand.json
 node tools/replay/score2.js $WORK/res/base.json $WORK/res/cand.json --md
 ```
-**The prior is the model's points** (1.70.6): each side's pre-game points as the panel shows them — `pre.a` / `pre.h`, the free look's
-"X by N", SCORING MODEL's "Before tip", the tiles' model line — with the chance of overtime's points split evenly. Before 1.70.6 the runner
+**The prior is the model's points** (1.70.8): each side's pre-game points as the panel shows them — `pre.a` / `pre.h`, the free look's
+"X by N", SCORING MODEL's "Before tip", the tiles' model line — with the chance of overtime's points split evenly. Before 1.70.8 the runner
 took the model's own margin (`pre.margin`) instead, and for basketball that was not what the panel showed: the points were each side's
 scoring and the other's allowing, and never carried the margin's scale or its home edge — so 1.70.5's men's college "× 1.25" was scored on a
-margin no screen showed (1.70.6 makes men's college's points carry it). `--margin` keeps the old way. Every other sport — the NHL, the NFL,
-college football, soccer — prices the same either way (their points are the margin's), and men's college's too since 1.70.6.
+margin no screen showed (1.70.8 makes men's college's points carry it). `--margin` keeps the old way. Every other sport — the NHL, the NFL,
+college football, soccer — prices the same either way (their points are the margin's), and men's college's too since 1.70.8.
 
 `--priorFrom` gives both arms the same prior and `--lines` the same O/U line; drop them to measure a candidate's own prior. `--limit=N`
 prices the first N games; `--jobs=N` splits them over processes (results identical for any N). `--patch=` reads text patches from

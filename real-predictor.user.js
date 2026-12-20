@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.70.6
+// @version      1.70.8
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -1206,14 +1206,14 @@
   /** Every read of Real's the panel makes (1.64.2: its answer kept for a replay while ⚙ "Keep Real's answers" is on — raSee; `noKeep`:
    *  a read that is never kept, Real's line in play for "Wait for the drop"). */
   async function realGetRaw(path, o = {}) {
-    const fx = o && o.fixed ? fixWant(path, o.fixed) : null; // (1.70.6: an answer that can't change, read once a tab — fixMem)
+    const fx = o && o.fixed ? fixWant(path, o.fixed) : null; // (1.70.8: an answer that can't change, read once a tab — fixMem)
     if (fx) { const h = fixGet(path); if (h !== undefined) return h; } // (a landed whole answer kept — never a read under way: two asks of a path at once are two reads, as 1.70.5's)
     const b = await realGetRaw0(path, o);
     if (fx) fixSet(path, o.fixed, b);
     else fixSeen(path, b); // (review of the reads, F2: a read of a kept path without `fixed` — the review, settleGame, a final read, the screen's box — replaces the kept copy when whole, else drops it)
     if (!o || o.noKeep !== true) raSee(path, b); try { ejSee(path, b); } catch { /* only listening (1.70.0 (d) D1) */ } return b;
   }
-  /* 1.70.6 (multi) — the answers that can't change, read once a tab (the user, Dec 20 2026: "Add request deduplication and in-memory/session
+  /* 1.70.8 (multi) — the answers that can't change, read once a tab (the user, Dec 20 2026: "Add request deduplication and in-memory/session
    * caching (shared schedules, team boxes, static game metadata, and anything fetched redundantly across games or refresh cycles) while
    * keeping strict 120 ms read spacing and zero increase in rate-limit refusals"). A games list's games, the free look and a game gathered
    * again in this tab (a list game opened in play, "Read again after late news", a reading tried again) asked Real again for answers that
@@ -3774,7 +3774,7 @@
     const miss = Object.keys(need).sort((p, q) => need[q] - need[p]).slice(0, TAG_NEW);
     if (miss.length) {
       onStep?.(`Reading the names of ${miss.length} of Real's play tags (kept for good)`);
-      const got = await pool(miss.map(id => () => realGet(`/tags/${id}/sport/${sport}/info`, 'tag').catch(() => null)), 2); // (1.70.6: a tag's name — fixMem: two games of a sport gathered side by side read it once)
+      const got = await pool(miss.map(id => () => realGet(`/tags/${id}/sport/${sport}/info`, 'tag').catch(() => null)), 2); // (1.70.8: a tag's name — fixMem: two games of a sport gathered side by side read it once)
       let added = 0;
       miss.forEach((id, i) => { const t = got[i]?.tag; if (t && (t.hashTag || t.label)) { dict[id] = [String(t.hashTag || t.label).toLowerCase(), String(t.label || t.hashTag), +got[i].count || 0]; added++; } });
       if (added) try { GM_setValue(`tags:${sport}`, JSON.stringify(dict)); } catch { /* storage full — use them this time only */ }
@@ -3801,11 +3801,11 @@
    * the finals ran 1.15–1.55 × the model's margin in every quarter of the tuning set (185 games), and 1.25 brought the pre-game margin's miss
    * from 16.29 to 15.48 points, the first half's 13.61 to 13.20; the NBA (279 games: no scale or home edge held up from one fold to the next)
    * and women's college (130: the live margin worse with it) are as before. */
-  /* 1.70.6 (nba, alt) — the NBA's home edge before the tip 1.5 (2.5 before), measured offline, once: the home sides' margin was 1.74 over last
+  /* 1.70.8 (nba, alt) — the NBA's home edge before the tip 1.5 (2.5 before), measured offline, once: the home sides' margin was 1.74 over last
    * season's 1,230 games (2025-26, rebuilt from every side's own schedule on Real) and 1.35 this season so far; at 2.5 the home side's chance
    * ran about 5 points high in every quarter of the tuning set (279 games). The NBA's scale as before (bM 1). Where the margin is used only —
    * the overtime points and the one-sided-game chance: the NBA's points before the tip carry no home edge, as before (no `pts`). */
-  /* 1.70.6 (merge) — `pts`: the two sides' points before the tip carry the model's margin — pre.a = (T − m0) / 2, pre.h = (T + m0) / 2, with
+  /* 1.70.8 (merge) — `pts`: the two sides' points before the tip carry the model's margin — pre.a = (T − m0) / 2, pre.h = (T + m0) / 2, with
    * T the model's total as before and m0 the margin it already works out (the net ratings' difference × bM, + home). Before, the points were
    * each side's (its scoring + the other's allowing) / 2: the margin's scale and the home edge reached only the overtime points and the
    * one-sided-game chance, never SCORING MODEL's "Before tip" points, the free look's "X by N", the tiles' model line (mdlKeep's rates) or the
@@ -3841,7 +3841,7 @@
   /** (review of 1.64.4) The side's finished games this season on Real's schedule (GAME FLOW's read — the whole season, never the recent-games
    *  list's few), or null with no schedule read: what SHORT_LIST counts as listed. */
   const seasonListed = (d, tid, game) => { const L = d?.flow?.sched?.[tid]; return Array.isArray(L) ? L.filter(it => (game?.season == null || it.s === game.season) && schedScore(it)).length : null; };
-  /** (1.70.6 ncaaw) A side Real's schedule lists NONE of this season (and none of last — Real serves no women's college season before
+  /** (1.70.8 ncaaw) A side Real's schedule lists NONE of this season (and none of last — Real serves no women's college season before
    *  2027, signed out: every last-season schedule of the 1.70.5 backfill came back empty), while its season feed counts its games with
    *  points for and against: the model on those season numbers, as SHORT_LIST's partial list already is. Before, SHORT_LIST's "one game
    *  listed at least" left such a side — a small school whose games Real lists only against the sides it covers, on the night of its
@@ -3849,10 +3849,10 @@
    *  side would otherwise have nothing: a side with any listed game, this season or last, is as before (men's college and the NBA never
    *  reach it while Real lists their seasons). */
   const HOOPS_SEASON0 = true;
-  /** (1.70.6 review) …only from 3 games in the season feed (the side's own list needs 3 this season before it stands alone — `cur.length >= 3`):
+  /** (1.70.8 review) …only from 3 games in the season feed (the side's own list needs 3 this season before it stands alone — `cur.length >= 3`):
    *  1 or 2 games are no model, as before, and the free look says so by the side (flNoModelTxt). */
   const HOOPS_SEASON0_MIN = 3;
-  /** (1.70.6 ncaaw) SCORING MODEL says "topped up with last season" only where last season's games are in the side's numbers (n > cur):
+  /** (1.70.8 ncaaw) SCORING MODEL says "topped up with last season" only where last season's games are in the side's numbers (n > cur):
    *  a women's side with 1–2 games this season and none of last (Real serves none) was told to Claude as topped up — it isn't. The
    *  words are 1.26's; only where they were false they are left out. Men's college and the NBA: the same unless a side has fewer than 3
    *  games this season and none of last season on Real. */
@@ -3867,7 +3867,7 @@
       let so = null; try { so = seasonOf(d, d.teamIds.indexOf(tid), game); } catch { so = null; }
       if (so && so.ppg && so.oppg && SHORT_LIST(cur.length, so)) return { n: so.G, cur: so.G, listed: cur.length, season: true, f: so.ppg, ag: so.oppg };
       const list = cur.length >= 3 ? cur : all.filter(x => x.s !== game.season).slice(-Math.max(0, 6 - 2 * cur.length)).concat(cur);
-      if (!list.length) return HOOPS_SEASON0 && so && so.ppg && so.oppg && so.G >= HOOPS_SEASON0_MIN ? { n: so.G, cur: so.G, listed: 0, season: true, f: so.ppg, ag: so.oppg } : null; // (1.70.6 ncaaw: none listed — see HOOPS_SEASON0)
+      if (!list.length) return HOOPS_SEASON0 && so && so.ppg && so.oppg && so.G >= HOOPS_SEASON0_MIN ? { n: so.G, cur: so.G, listed: 0, season: true, f: so.ppg, ag: so.oppg } : null; // (1.70.8 ncaaw: none listed — see HOOPS_SEASON0)
       const n = list.length;
       return { n, cur: cur.length, f: list.reduce((a, x) => a + x.us, 0) / n, ag: list.reduce((a, x) => a + x.them, 0) / n };
     };
@@ -3875,7 +3875,7 @@
     if (!sa || !sh) return null;
     const HP = HOOPS_PRE[sport], nMin = Math.min(sa.cur, sh.cur), mS = HP ? HP.bM * (HP.kM ? nMin / (nMin + HP.kM) : 1) : 1; // (1.70.5 hoops: the margin's scale on the two sides' net ratings, shrunk while they have few games this season — HOOPS_PRE)
     const eA = (sa.f + sh.ag) / 2, eH = (sh.f + sa.ag) / 2, T = eA + eH, msd = MARGIN_SD[sport], m0 = (eH - eA) * mS + (HP && HP.home != null ? HP.home : M.home);
-    const expA = HP && HP.pts ? (T - m0) / 2 : eA, expH = HP && HP.pts ? (T + m0) / 2 : eH; // (1.70.6: the points carry the margin where HOOPS_PRE says `pts` — men's college; the total T as before)
+    const expA = HP && HP.pts ? (T - m0) / 2 : eA, expH = HP && HP.pts ? (T + m0) / 2 : eH; // (1.70.8: the points carry the margin where HOOPS_PRE says `pts` — men's college; the total T as before)
     const out = { sides: [sa, sh], reg: M.reg, pre: { a: expA, h: expH, T, otPts: levelOdds(m0, msd) * M.ot, margin: m0, sd: learnedSd(sport, 'tot', 1) } };
     out.pre.final = T + out.pre.otPts;
     // (1.65.0 d) the scoring shape kept on the model, pre-game too — a reading keeps it (mdlKeep) for the tiles' model between readings
@@ -3995,7 +3995,7 @@
    * (inside its noise). Pulling only the expected total toward the league's level instead, the strengths kept, was measured too and
    * cost the winner more on the tuning matches. */
   const SOC_SHRINK = 12;
-  /* (1.70.6) The same pull, lighter, for how the expected goals are shared between the two sides: 6 matches (SOC_SHRINK's 12 before).
+  /* (1.70.8) The same pull, lighter, for how the expected goals are shared between the two sides: 6 matches (SOC_SHRINK's 12 before).
    * goalsModel works each side's attack and defence out twice — pulled SOC_SHRINK matches toward the league, and SOC_SHRINK_SIDE — and
    * keeps the total of the first (the over / under 1.70.5's pull made better) split between the sides as the second splits its own:
    * away = total × a' / (a' + h'). A share, not a difference: the model is multiplicative (attack × the other's defence), so who scores
@@ -4025,7 +4025,7 @@
         xn: xs.length, xgf: xs.length ? xs.reduce((x, y) => x + y[0], 0) / xs.length : null, xga: xs.length ? xs.reduce((x, y) => x + y[1], 0) / xs.length : null, sxg: row ? per(row.xg) : null, sxga: row ? per(row.xgc) : null };
       const xf = o.sxg ?? o.xgf, xa = o.sxga ?? o.xga, xw = xf == null ? 0 : o.sxg != null ? 0.6 : 0.6 * (o.xn / (o.xn + 4)), shrink = (r, k) => (n * r + k) / (n + k);
       const rA = ((1 - xw) * o.gf + xw * (xf ?? o.gf)) / lg, rD = ((1 - xw) * o.ga + xw * (xa ?? o.ga)) / lg;
-      o.att = shrink(rA, SOC_SHRINK); o.def = shrink(rD, SOC_SHRINK); o.attS = shrink(rA, SOC_SHRINK_SIDE); o.defS = shrink(rD, SOC_SHRINK_SIDE); // (1.70.6: the total's pull and the sides' — SOC_SHRINK_SIDE)
+      o.att = shrink(rA, SOC_SHRINK); o.def = shrink(rD, SOC_SHRINK); o.attS = shrink(rA, SOC_SHRINK_SIDE); o.defS = shrink(rD, SOC_SHRINK_SIDE); // (1.70.8: the total's pull and the sides' — SOC_SHRINK_SIDE)
       // at this venue: better or worse than its overall, against what's usual for home / away — pulled in while matches are few
       const vf = o.vn && o.gf > 0 ? o.vgf / o.gf / HOME_EDGE[atHome ? 1 : 0] : 1, vd = o.vn && o.ga > 0 ? o.vga / o.ga / HOME_EDGE[atHome ? 0 : 1] : 1;
       o.venF = Math.max(0.85, Math.min(1.15, (o.vn * vf + 10) / (o.vn + 10))); o.venD = Math.max(0.85, Math.min(1.15, (o.vn * vd + 10) / (o.vn + 10)));
@@ -4034,7 +4034,7 @@
     const sa = side(game.awayTeamId, false), sh = side(game.homeTeamId, true);
     if (!sa || !sh) return null;
     const lim = v => Math.max(0.2, Math.min(4, v)), xA = (at, df) => lg * HOME_EDGE[0] * at * sa.venF * df * sh.venD, xH = (at, df) => lg * HOME_EDGE[1] * at * sh.venF * df * sa.venD;
-    const T12 = xA(sa.att, sh.def) + xH(sh.att, sa.def), wA = xA(sa.attS, sh.defS), wH = xH(sh.attS, sa.defS); // (1.70.6: the total from SOC_SHRINK's pull, the sides' shares from SOC_SHRINK_SIDE's)
+    const T12 = xA(sa.att, sh.def) + xH(sh.att, sa.def), wA = xA(sa.attS, sh.defS), wH = xH(sh.attS, sa.defS); // (1.70.8: the total from SOC_SHRINK's pull, the sides' shares from SOC_SHRINK_SIDE's)
     const one = SOC_SHRINK_SIDE === SOC_SHRINK, xa12 = xA(sa.att, sh.def), xh12 = xH(sh.att, sa.def); // (review: one pull — the 12-pull's own pair, 1.70.5's to the last digit)
     const expA = lim(one ? xa12 : (T12 * wA) / (wA + wH)), expH = lim(one ? xh12 : (T12 * wH) / (wA + wH));
     const pois = (m, k) => { let q = Math.exp(-m); for (let i = 1; i <= k; i++) q *= m / i; return q; };
@@ -4131,7 +4131,7 @@
     ncaaf: { lg: 27, h: 3, dec: 0.96, k: 3, wPrev: 3, rg: 0.7, tO: [4, -4, -13, 0], tD: [-6, 4, 15, 0], sdM: 16.3, sdT: 16.3, otP: 0.045, otPts: 12 },
   };
   /** A conference's tier in college football (0 Power 4 — and Notre Dame's "FBS Ind." —, 1 the rest of FBS, 2 FCS, 3 unknown), from Real's own words.
-   *  (1.70.6) Each tier by its own list: FCS too (GRID_FCS — the FCS conferences Real writes, and their other spellings), so a name on no list —
+   *  (1.70.8) Each tier by its own list: FCS too (GRID_FCS — the FCS conferences Real writes, and their other spellings), so a name on no list —
    *  a lower division, a spelling Real hasn't used before — or none at all (an empty or absent conference) is GRID_UNK, the unknown tier, with
    *  neutral figures (GRID_MODEL.ncaaf's tO / tD at GRID_UNK), never FCS (1.70.5 read every unlisted name as FCS) nor, for a side's own empty
    *  conference, Power 4 (gridModel's old `?? 0`). Neutral is no tier offset (0, 0) — the league's own level, claiming nothing: with every
@@ -4141,12 +4141,12 @@
    *  FCS "Big Sky", "CAA", "MVFC", "SoCon", "Southland", "SWAC", "MEAC", "OVC", "ASUN", "Patriot", "NEC", "FCS Ind."; and "PAC" (Saint
    *  Francis's Division III conference — now unknown). "FBS Ind." holds UConn as well as Notre Dame: Power 4, as 1.70.5 had it. */
   const GRID_P4 = /^(?:sec|southeastern|big ?(?:10|ten|12|twelve)|b1g|acc|atlantic coast|fbs ind(?:\.|ependents?)?)$/i, GRID_G5 = /^(?:aac|american(?: athletic)?|mwc|mw|mountain west|c-?usa|conference usa|mac|mid-american|sun ?belt|pac(?:ific)? ?-?12)$/i;
-  const GRID_FCS = /^(?:big sky|caa|coastal(?: athletic)?|colonial(?: athletic)?|ivy(?: league)?|meac|mid-eastern(?: athletic)?|mvfc|missouri valley(?: football)?|nec|northeast|ovc|big south(?:-?ovc)?|ohio valley|patriot(?: league)?|pioneer(?: football)?(?: league)?|pfl|socon|southern|southland|swac|southwestern athletic|uac|united athletic|asun|atlantic sun|wac|western athletic|fcs ind(?:\.|ependents?)?)$/i; // (1.70.6 review: the written-out names too — "Mid-Eastern Athletic Conference", "Colonial Athletic Association", "Pioneer Football League", "FCS Independents" —, "Pac 12", "B1G", "MW"; round 2: "Pacific-12", "Pacific 12")
+  const GRID_FCS = /^(?:big sky|caa|coastal(?: athletic)?|colonial(?: athletic)?|ivy(?: league)?|meac|mid-eastern(?: athletic)?|mvfc|missouri valley(?: football)?|nec|northeast|ovc|big south(?:-?ovc)?|ohio valley|patriot(?: league)?|pioneer(?: football)?(?: league)?|pfl|socon|southern|southland|swac|southwestern athletic|uac|united athletic|asun|atlantic sun|wac|western athletic|fcs ind(?:\.|ependents?)?)$/i; // (1.70.8 review: the written-out names too — "Mid-Eastern Athletic Conference", "Colonial Athletic Association", "Pioneer Football League", "FCS Independents" —, "Pac 12", "B1G", "MW"; round 2: "Pacific-12", "Pacific 12")
   const GRID_UNK = 3;
   const gridTier = c => { const s = String(c ?? '').trim().replace(/^the\s+/i, '').replace(/\s+(?:conference|conf\.?|association)$/i, '').replace(/\s+/g, ' '); return !s ? GRID_UNK : GRID_P4.test(s) ? 0 : GRID_G5.test(s) ? 1 : GRID_FCS.test(s) ? 2 : GRID_UNK; }; // (a name written out — "Big Ten Conference", "the Mountain West" — is its tier's too)
   function gridModel(d, sport) {
     const M = GRID_MODEL[sport], game = d && d.game; if (!M || !game || !d.flow?.sched) return null;
-    const cfb = sport === 'ncaaf', tierOf = c => (cfb ? gridTier(c) : 0); // (1.70.6: an unknown or empty conference is GRID_UNK, never Power 4 or FCS)
+    const cfb = sport === 'ncaaf', tierOf = c => (cfb ? gridTier(c) : 0); // (1.70.8: an unknown or empty conference is GRID_UNK, never Power 4 or FCS)
     const side = (tid, conf) => {
       const all = (d.flow.sched[tid] || []).map(it => ({ ...schedScore(it), s: it.s, loc: it.v === 'vs' ? 1 : it.v === '@' ? -1 : 0, ot: tierOf(it.oc) })).filter(x => Number.isFinite(x.us) && Number.isFinite(x.them));
       const cur = all.filter(x => x.s === game.season), prev = all.filter(x => x.s !== game.season && +x.s === +game.season - 1), own = tierOf(conf);
@@ -5083,7 +5083,7 @@
     const token = bg || own1 ? 0 : collectToken;
     const stopped = () => !!(signal && signal.aborted) || (!bg && !own1 && token !== collectToken);
     const stop = () => { if (stopped()) throw cancelErr(); }; // (after each stage: a cancelled collect goes no further)
-    const realGet = (path, fx) => { if (stopped()) return Promise.reject(cancelErr()); return get(path, { signal, ...(dp ? { gap: DEEP.gap } : {}), ...(fx ? { fixed: fx } : {}) }); }; // (1.70.6 (multi): fx — an answer that can't change: realGetRaw's `fixed`)
+    const realGet = (path, fx) => { if (stopped()) return Promise.reject(cancelErr()); return get(path, { signal, ...(dp ? { gap: DEEP.gap } : {}), ...(fx ? { fixed: fx } : {}) }); }; // (1.70.8 (multi): fx — an answer that can't change: realGetRaw's `fixed`)
     const chat = path => (o.noChat ? Promise.resolve(null) : realGet(path)); // (no key: Real's chat read for no one — never kept, no briefing)
     const g = `/games/${gameId}/sport/${sport}`;
     onStep('Reading the game');
@@ -5188,7 +5188,7 @@
     });
     if (sport === 'golf' && stats?.previousYearGame?.id) { recentIds.push(stats.previousYearGame.id); if (std) std.recent.push(stats.previousYearGame.id); }
     onStep(`Reading ${recentIds.length} recent games in full`);
-    const deepList = await pool(recentIds.map(id => () => realGet(`/games/${id}/sport/${sport}/stats`, 'box')), 2); // (1.70.6: each a finished game — fixMem)
+    const deepList = await pool(recentIds.map(id => () => realGet(`/games/${id}/sport/${sport}/stats`, 'box')), 2); // (1.70.8: each a finished game — fixMem)
     stop();
     const deep = {};
     recentIds.forEach((id, i) => { if (deepList[i]) deep[id] = deepList[i]; });
@@ -5200,7 +5200,7 @@
       onStep('Reading how both sides\' recent games unfolded');
       const seasonNow = game.season;
       const sched = await pool(teamIds.flatMap(t => [
-        () => realGet(`/teams/${t}/sport/${sport}/schedule?season=${seasonNow - 1}`, 'sched'), // (1.70.6: last season's — kept only when every game in it is final)
+        () => realGet(`/teams/${t}/sport/${sport}/schedule?season=${seasonNow - 1}`, 'sched'), // (1.70.8: last season's — kept only when every game in it is final)
         () => realGet(`/teams/${t}/sport/${sport}/schedule?season=${seasonNow}`),
       ]), 2);
       stop();
@@ -5440,7 +5440,7 @@
       return [
         () => realGet(`/playerstretch/${p.id}/stats?sport=${sport}&numGames=1000&location=${atHome ? 'home' : 'away'}&season=${season}`),
         () => realGet(`/playerstretch/${p.id}/stats?sport=${sport}&numGames=1000&location=allLocations&season=${season}&opponentTeamId=${opp}`),
-        () => realGet(`/playerstretch/${p.id}/stats?sport=${sport}&numGames=1000&location=allLocations&season=${season - 1}&opponentTeamId=${opp}`, 'split'), // (1.70.6: last season's — fixMem)
+        () => realGet(`/playerstretch/${p.id}/stats?sport=${sport}&numGames=1000&location=allLocations&season=${season - 1}&opponentTeamId=${opp}`, 'split'), // (1.70.8: last season's — fixMem)
       ];
     }), 2);
     stop();
@@ -19168,7 +19168,7 @@ Answer with the JSON object described by the response format.`;
   /** 1.29 — the runs one side is expected to add in a whole extra half-inning. */
   const xiGhost = (sport, game) => sport === 'mlb' && !/post/i.test(String(game?.seasonType || '')); // (MLB's regular season: the runner on 2nd)
   const xiRuns = (sport, game) => (xiGhost(sport, game) ? XI_RUNS_MLB : (TYPICAL_TOTAL[sport] || 0) / 18);
-  /* (1.70.6 cfb) College football's scoring plays come from its drives, never at random over the clock: a side has a near-fixed number of
+  /* (1.70.8 cfb) College football's scoring plays come from its drives, never at random over the clock: a side has a near-fixed number of
    * possessions, each a scoring play or not — a binomial count, never the Poisson's. The Poisson gave each side a spread of about 12.8 points at
    * 27 expected (two sides apart: about 18.3 on the margin at kick-off), where the margin's own miss on Real's finals is about 15 (the TUNE
    * games of Aug 29 – Nov 7 2026: 15.3, and 15.1 for the total): the winner's chance before the game was too flat — a calibration slope of
@@ -19181,7 +19181,7 @@ Answer with the JSON object described by the response format.`;
    * third.) A whole number of drives is a binomial; between two whole numbers the two binomials are mixed so the price moves smoothly with
    * the rate. College football only: the NFL's numbers are 1.70.5's to the last digit. Kept per rate in tab memory (gridDrivesMemo). */
   const GRID_Q = { ncaaf: { q: 0.3, x: 1 } };
-  /** (1.70.6 review) The count of scoring plays gridDrives prices — the two binomials mixed — as its cumulative chances (→ Float64Array, k = 0…),
+  /** (1.70.8 review) The count of scoring plays gridDrives prices — the two binomials mixed — as its cumulative chances (→ Float64Array, k = 0…),
    *  for the combos' draws (sgpScoreLayerGen's sideEvents); cumInv inverts it as poisInv does the Poisson ({ x, near }). */
   const gridCumMemo = new Map(); // (review, round 2: one table a (rate, q, x) — tab memory, 400 at most; the draws read it, never build it)
   function gridCountCum(lam, G) {
@@ -19200,7 +19200,7 @@ Answer with the JSON object described by the response format.`;
   //  one object reused, read at once by its caller: no allocation a draw)
   const CUM_Q = { x: 0, near: 0.5 };
   const cumInv = (cum, u) => { let lo = 0, hi = cum.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (u > cum[m]) lo = m + 1; else hi = m; } const x = lo, b = x ? cum[x - 1] : 0, p = cum[x] - b; CUM_Q.x = x; CUM_Q.near = p > 0 ? Math.min(1, Math.max(0, (u - b) / p)) : 0.5; return CUM_Q; };
-  /** (1.70.6 cfb) A side's points from here (→ Map(points → chance)) with its scoring plays a binomial over its drives (gridQ: q, x). */
+  /** (1.70.8 cfb) A side's points from here (→ Map(points → chance)) with its scoring plays a binomial over its drives (gridQ: q, x). */
   const gridDrivesMemo = new Map();
   function gridDrives(ev, lam, G) {
     const key = `${G.q}|${G.x}|${lam}`, hit = gridDrivesMemo.get(key); if (hit) return new Map(hit);
@@ -19221,7 +19221,7 @@ Answer with the JSON object described by the response format.`;
   // plainEv (1.28 review): one point a play — baseball's runs as plain Poisson, the yes/no reads' second price (readPrice)
   function sideDist(sport, expPts, size = null, plainEv = false) {
     const ev = plainEv ? [[1, 1]] : EVENT_PTS[sport], mean = ev.reduce((x, [pt, w]) => x + pt * w, 0), lam = Math.max(0, expPts) / mean;
-    if (!plainEv && !(size > 0) && GRID_Q[sport] && lam > 0) return gridDrives(ev, lam, GRID_Q[sport]); // (1.70.6 cfb: college football's scoring plays by its drives — GRID_Q)
+    if (!plainEv && !(size > 0) && GRID_Q[sport] && lam > 0) return gridDrives(ev, lam, GRID_Q[sport]); // (1.70.8 cfb: college football's scoring plays by its drives — GRID_Q)
     const nb = size > 0 && lam > 0, q = nb ? lam / (size + lam) : 0;
     const out = new Map(); let conv = new Map([[0, 1]]), pn = nb ? Math.pow(size / (size + lam), size) : Math.exp(-lam);
     for (let n = 0; n <= (nb ? 22 : 14); n++) {
@@ -35570,7 +35570,7 @@ Answer with the JSON object described by the response format.`;
     const TT = TYPICAL_TOTAL[sport] || 0, sT = prep.sd?.tot || 0, sM = prep.sd?.mar || 0;
     const sideEvents = (s, lam, sz, segW) => { // a side's plays from here: how many (Poisson, or its gamma mixture), each one's points and part
       const rS = sgpRng(sim, `side:${'ah'[s]}`), rE = sgpRng(sim, `ev:${'ah'[s]}`), rG = sz > 0 && lam > 0 ? sgpRng(sim, `gam:${'ah'[s]}`) : null;
-      const dq = !(sz > 0) && lam > 0 && GRID_Q[sport] ? gridCountCum(lam, GRID_Q[sport]) : null; // (1.70.6 review: college football's plays by its drives, as the cards price them — gridDrives)
+      const dq = !(sz > 0) && lam > 0 && GRID_Q[sport] ? gridCountCum(lam, GRID_Q[sport]) : null; // (1.70.8 review: college football's plays by its drives, as the cards price them — gridDrives)
       for (let i = 0; i < N; i++) {
         const q = dq ? cumInv(dq, rS()) : poisInv(rG ? gammaDraw(sz, lam / sz, rG) : lam, rS()); let tot = 0, td = 0;
         for (let k = 0; k < q.x; k++) {
@@ -35669,7 +35669,7 @@ Answer with the JSON object described by the response format.`;
     yield; // (1.63.16: a place the reading's steps may give the page back)
     // a level end, for whole-game legs only (regulation-only legs read reg): played on as the tracker plays it
     const rO = sgpRng(sim, 'ot'), otF = B.otF || 0, nflOts = B.tieOk ? (mode === 'ot' ? 0 : 1) : 8;
-    const otLam = (TT * otF) / 2 / evMean, otDq = fb && GRID_Q[sport] && otLam > 0 ? gridCountCum(otLam, GRID_Q[sport]) : null; // (1.70.6 review: college football's overtime by its drives, as the tracker's — the table once a build, round 2)
+    const otLam = (TT * otF) / 2 / evMean, otDq = fb && GRID_Q[sport] && otLam > 0 ? gridCountCum(otLam, GRID_Q[sport]) : null; // (1.70.8 review: college football's overtime by its drives, as the tracker's — the table once a build, round 2)
     for (let i = 0; i < N; i++) {
       let a = L.reg[0][i], h = L.reg[1][i];
       if (mode !== 'xi' && sport !== 'soccer') {
@@ -38945,7 +38945,7 @@ Answer with the JSON object described by the response format.`;
     const tids = [game.awayTeamId, game.homeTeamId], s = +game.season;
     if (tids.some(t => t == null) || !Number.isFinite(s)) return { game, fail: 'real' };
     const paths = [...tids.flatMap(t => [`/teams/${t}/sport/${sport}/schedule?season=${s - 1}`, `/teams/${t}/sport/${sport}/schedule?season=${s}`]), ...(HOOPS.has(sport) ? tids.map(t => `/teams/${t}/sport/${sport}/seasonfeed?season=${s}`) : [])];
-    const got = await pool(paths.map(p => () => get(p)), 2); // (1.70.6: not through fixMem — measured: the free look's last-season schedule served to the list's gathering moved that game's reads a slot earlier and, under the limiter model, its splits into another game's — more refused, not fewer)
+    const got = await pool(paths.map(p => () => get(p)), 2); // (1.70.8: not through fixMem — measured: the free look's last-season schedule served to the list's gathering moved that game's reads a slot earlier and, under the limiter model, its splits into another game's — more refused, not fewer)
     if ([1, 3].some(i => !got[i] || !got[i].schedule)) return { game, fail: 'real' }; // (each side's schedule this season: what the model stands on)
     const sched = {};
     tids.forEach((tid, i) => { sched[tid] = [...schedGames(got[i * 2]).map(it => ({ ...it, season: s - 1 })), ...schedGames(got[i * 2 + 1]).map(it => ({ ...it, season: s }))].filter(it => it.gameId !== game.id && it.scoreLabel).map(it => ({ s: it.season, sc: it.scoreLabel, o: it.outcome, v: it.venueLabel, ...(GRID_MODEL[sport] ? { oc: it.opponent?.conference || null } : {}) })); }); // (1.70.5 football: the opponent's conference)
@@ -39018,7 +39018,7 @@ Answer with the JSON object described by the response format.`;
     });
     return { pre, live, warns };
   }
-  /** (1.70.6 ncaaw) Why the free look has no model, said by side: a side with no finished game on Real this season and none of last
+  /** (1.70.8 ncaaw) Why the free look has no model, said by side: a side with no finished game on Real this season and none of last
    *  season ("Real lists none from last season" — women's college: Real serves no season before 2027), or in basketball a season feed
    *  under HOOPS_SEASON0_MIN games; a side that has a model of its own is never named; else 1.65.0's words. From the kept inputs only
    *  (x.sch, x.fd): no read. */
@@ -39028,7 +39028,7 @@ Answer with the JSON object described by the response format.`;
       (Array.isArray(x && x.t) ? x.t : []).forEach((tid, i) => {
         const rows = (Array.isArray(x.sch && x.sch[tid]) ? x.sch[tid] : []).filter(r => Array.isArray(r) && schedScore({ sc: r[1], o: r[2] }));
         const now = rows.filter(r => +r[0] === +x.s).length, last = rows.length - now, fdG = HOOPS.has(sport) && Array.isArray(x.fd) && Array.isArray(x.fd[i]) ? +x.fd[i][0] || 0 : 0;
-        // (1.70.6 review) a side is named only when it is a reason there is no model: no game of its own this season or last on Real's list
+        // (1.70.8 review) a side is named only when it is a reason there is no model: no game of its own this season or last on Real's list
         // (a side with last season's games has a model of its own), and in basketball no season feed of HOOPS_SEASON0_MIN games
         if (now || last || (HOOPS_SEASON0 && fdG >= HOOPS_SEASON0_MIN)) return;
         why.push(fdG > 0 ? `${keys[i]} has no finished game listed on Real this season, and its season numbers count only ${fdG} game${fdG === 1 ? '' : 's'}` : `${keys[i]} has no finished game on Real this season yet, and Real lists none from last season`);
@@ -41581,7 +41581,7 @@ Answer with the JSON object described by the response format.`;
     // games, a past game two sides share — is that one read (lrShared): collect() looks in its caches before it reads, and writes them only
     // once its own pool of reads is done, so games gathered side by side each missed them and read the same paths again (24 reads of the
     // power ratings for 4 games, where one after another read them 6 times)
-    if (o.fixed && fixWant(path, o.fixed) && fixMem.has(path)) { const h = fixGet(path); if (h !== undefined) return h; } // (1.70.6: an answer that can't change, already read in this tab — no wait, no read; none kept: on at once, as 1.70.5, no turn given away)
+    if (o.fixed && fixWant(path, o.fixed) && fixMem.has(path)) { const h = fixGet(path); if (h !== undefined) return h; } // (1.70.8: an answer that can't change, already read in this tab — no wait, no read; none kept: on at once, as 1.70.5, no turn given away)
     const sh = r && r.lr ? lrShareOf(path, r) : null;
     if (sh) { const j = await Promise.race([sh.j, r.dead.then(() => null)]); if (dead()) throw cancelErr(); if (j != null) { try { return JSON.parse(j); } catch { /* read here */ } } } // (its own copy of the answer — collect() may change what it is handed; its reader stopped, or Real gave it nothing: read here, as one game alone would)
     const p = bgGet0(path, o, signal, r, dead);
@@ -41937,7 +41937,7 @@ Answer with the JSON object described by the response format.`;
     try {
       const light = await bgGet(`/games/${id}/sport/${sport}/light`, { signal });
       const game = light && light.game;
-      if (!game || String(game.id) !== String(id)) { st = 'failed'; why = 'real'; realF = true; return null; } // (1.70.6 review of the reads, F4: Real's own failure — its back-off)
+      if (!game || String(game.id) !== String(id)) { st = 'failed'; why = 'real'; realF = true; return null; } // (1.70.8 review of the reads, F4: Real's own failure — its back-off)
       r.label = bgLabel(game, sport);
       const start = Date.parse(game.dateTime || '') || 0;
       if (isEnded(game) || isLive(game)) { st = 'skipped'; why = isEnded(game) ? 'ended' : 'live'; return null; }
@@ -42006,7 +42006,7 @@ Answer with the JSON object described by the response format.`;
         else {
           st = 'failed';
           why = r.claude ? 'claude' : 'real'; // (before the Claude steps it is Real's reads — its first look, a section's — tried once more later)
-          realF = !r.claude && (!!(e && e.real) || BG_REAL_ERR.test(m)); // (1.70.6 review of the reads, F4: only a failure that is Real's — the game not found, no sign-in, a read Real didn't answer — takes the back-off; an exception of the script's own keeps 1.70.5's two tries)
+          realF = !r.claude && (!!(e && e.real) || BG_REAL_ERR.test(m)); // (1.70.8 review of the reads, F4: only a failure that is Real's — the game not found, no sign-in, a read Real didn't answer — takes the back-off; an exception of the script's own keeps 1.70.5's two tries)
           perm = why === 'claude' && !retryOk(m, {}, e); refused = !!(e && e.refusal); // (1.63.2 review: a refusal, a refused key, no credit, a request Claude can't take — never the minute's retry)
           if (e && (e.status === 401 || /x-api-key|authentication/i.test(m))) { gradingOff = keysPrint(); gs('gradingOffKey', keysPrint()); } // (a refused key: no tab tries it again until it changes or works — as the reviews)
           note('A background reading failed', errLine(e) + keysTried(e), `${sport} ${r.label} (${src})`);
@@ -44556,7 +44556,7 @@ Answer with the JSON object described by the response format.`;
    *  of it shown, nothing under way. */
   const multiHereFree = key => cur.key === key && settings.auto === false && !cur.data && cur.phase !== 'busy';
   const MULTI_REAL_WAIT = 3 * 60000; // (1.63: a list game Real failed is tried again after this — alone: the others are not held)
-  /* 1.70.6 (multi) — a list game Real fails for 10 minutes and more (the user, Dec 20 2026: "Add retry handling for list games that fail on
+  /* 1.70.8 (multi) — a list game Real fails for 10 minutes and more (the user, Dec 20 2026: "Add retry handling for list games that fail on
    * Real over a 10+ minute window instead of permanently giving up"). 1.70.5 tried it twice, MULTI_REAL_WAIT apart, then "not read — the
    * reading failed" for good, though Real was answering again long before its start. Now it is tried again on a back-off — the waits after
    * each failure in MULTI_REAL_BACK (3, 3, 6, 12, 24, then 30 minutes; the first two 1.70.5's), MULTI_REAL_TRIES failures at most (about
@@ -44578,7 +44578,7 @@ Answer with the JSON object described by the response format.`;
     let r = bgReadAll()[key];
     if (r && r.pf && r.by === TAB_ID) r = r.pfPrev || null; // (1.56 review: this tab's own read-ahead of it — still the list's next game)
     if (!r) return true;
-    if (r.st === 'failed' && r.why === 'real' && r.rf) return multiRealAgain(r) && Date.now() >= multiRealAt(r); // (1.70.6: Real failing it — again on a back-off, MULTI_REAL_BACK; review of the reads, F4: only a failure that is Real's)
+    if (r.st === 'failed' && r.why === 'real' && r.rf) return multiRealAgain(r) && Date.now() >= multiRealAt(r); // (1.70.8: Real failing it — again on a back-off, MULTI_REAL_BACK; review of the reads, F4: only a failure that is Real's)
     if (r.st === 'failed') return (r.why === 'real' || (r.why === 'claude' && !r.perm)) && (+r.n || 0) < 2 && Date.now() - (+r.at || 0) >= (r.why === 'claude' ? RETRY_MS : MULTI_REAL_WAIT); // (1.63.2 / 1.70.5's: twice at most) // (1.63.2: Claude failing it — once more, a minute later, from what Claude already sent)
     if (r.st === 'reading') return r.by !== TAB_ID && Date.now() - (+r.at || 0) > BG_LEASE; // (1.63: renewed every minute while it runs — a page gone stops renewing it; the 10 minutes held a reloaded list that long)
     if (r.st === 'skipped') return /^(opened|stopped|held)$/.test(r.why || '');
@@ -44740,15 +44740,15 @@ Answer with the JSON object described by the response format.`;
       const key = `${g.sport}:${g.id}`, P = loadPreds(cacheKey(g.sport, g.id)), rec0 = multiRec(P), rec = rec0 ? { ...rec0, sport: rec0.sport || g.sport } : null, br = reads[key];
       const run = bgRunOf(key), here = !!run, there = !here && leaseHas(lease, key) && lease.by !== TAB_ID && now - (+lease.at || 0) < BG_LEASE; // (1.67.0 (a): a list's games side by side — each its own run, the lease names them all)
       const rb = !!br && br.st === 'failed' && br.why === 'real' && !!br.rf; // (review of the reads, F4: Real's own failure — its back-off; else 1.70.5's two tries)
-      const again = !!br && br.st === 'failed' && (rb ? multiRealAgain(br) : (br.why === 'real' || (br.why === 'claude' && !br.perm)) && (+br.n || 0) < 2), failed = !!br && br.st === 'failed' && !again; // (1.63.2: Claude's failure is tried once more too; 1.70.6: Real's on its back-off)
+      const again = !!br && br.st === 'failed' && (rb ? multiRealAgain(br) : (br.why === 'real' || (br.why === 'claude' && !br.perm)) && (+br.n || 0) < 2), failed = !!br && br.st === 'failed' && !again; // (1.63.2: Claude's failure is tried once more too; 1.70.8: Real's on its back-off)
       const state = rec ? '' : here || there ? 'reading…' : fgMarked(key) || (cur.key === key && cur.phase === 'busy') ? PANEL_READING
         : failed ? 'not read — the reading failed'
         : (br && br.st === 'skipped' && /^(live|ended|started|soon)$/.test(br.why || '')) || !(+g.start - now >= MULTI_LEAD) ? 'not read — it started first'
         : stopped ? 'not read — stopped' : gate ? `not read yet — ${MULTI_OFF_TXT[gate] || gate}`
-        : again ? (rb ? (t => `waiting — Real didn't answer; trying again ${t > now ? `at ${bgTime(t)}` : 'now'}`)(multiRealAt(br)) : 'waiting — the reading failed; trying again shortly') // (1.70.6: Real's back-off says when)
+        : again ? (rb ? (t => `waiting — Real didn't answer; trying again ${t > now ? `at ${bgTime(t)}` : 'now'}`)(multiRealAt(br)) : 'waiting — the reading failed; trying again shortly') // (1.70.8: Real's back-off says when)
         : heldOnly ? 'waiting — another reading is with Claude now' : 'waiting';
       const tryNow = again && rb && (+br.n || 0) >= 2 && /^waiting — Real/.test(state); // (review of the reads, F6: Try again on a game waiting on Real's back-off from its 2nd failure — reads now, the count kept)
-      return { ...g, key, rec, state, failed, ...(tryNow ? { tryNow: 1 } : {}), step: here ? run.step : there ? leaseStep(lease, key) : '', ...(again && rb && /^waiting/.test(state) ? { retryAt: multiRealAt(br) } : {}) }; // (1.70.6: retryAt — Real's back-off, for the progress line)
+      return { ...g, key, rec, state, failed, ...(tryNow ? { tryNow: 1 } : {}), step: here ? run.step : there ? leaseStep(lease, key) : '', ...(again && rb && /^waiting/.test(state) ? { retryAt: multiRealAt(br) } : {}) }; // (1.70.8: retryAt — Real's back-off, for the progress line)
     });
   }
   /** The list's progress line, or null when nothing of it is being read or waits. */
@@ -44756,7 +44756,7 @@ Answer with the JSON object described by the response format.`;
     const nowA = games.filter(g => g.state === 'reading…'), now0 = nowA[0], wait = games.filter(g => /^waiting/.test(g.state)), done = games.filter(g => g.rec || /^not read/.test(g.state)).length;
     if (!now0 && !wait.length) return null;
     const bo = bgBackoffNow();
-    const rb = wait.length && wait.every(g => g.retryAt) ? wait.slice().sort((x, y) => x.retryAt - y.retryAt)[0] : null; // (1.70.6: every game waiting is on Real's back-off — say when, not "shortly")
+    const rb = wait.length && wait.every(g => g.retryAt) ? wait.slice().sort((x, y) => x.retryAt - y.retryAt)[0] : null; // (1.70.8: every game waiting is on Real's back-off — say when, not "shortly")
     const next = !canRead() ? "waiting for Real's sign-in" : bo ? `paused after a reading failed — again at ${bgTime(+bo.until)}` : bgHeldOnly('pick') ? 'waiting while another reading is with Claude' : rb ? `Real didn't answer for ${rb.label} — trying again ${rb.retryAt > Date.now() ? `at ${bgTime(rb.retryAt)}` : 'now'}` : 'the next one shortly';
     // (1.67.0 (a): the list's games side by side — "Reading 4 at once — 3 of 11 read · …", and the pace Claude asked for)
     const par = multiPar(), up = mpUntil(), slow = up && (nowA.length || wait.length) ? ` (Claude asked to slow down — ${par} at a time until ${bgTime(up)})` : ''; // (review of 1.67.0 (a): the pace looked at first — it is what steps back up; read after it, the line said a time already past)
@@ -45718,7 +45718,7 @@ Answer with the JSON object described by the response format.`;
   function mxAlertTick(now = Date.now()) {
     try {
       if (setNow('alerts') !== true || typeof GM_notification !== 'function' || !alertAway()) return 0;
-      // (1.70.6 review of the reads, F3: a list whose last game gave up, or started first, with nothing in flight and nothing waiting — told it was read,
+      // (1.70.8 review of the reads, F3: a list whose last game gave up, or started first, with nothing in flight and nothing waiting — told it was read,
       //  as a list whose last game was saved is told from bgReadOne; mxReadDone looks at its games and tells each count once)
       if (!BGQ.lr.size && !bgGate('pick', { sign: false, held: false })) for (const s0 of multiAll()) if (now - (+s0.made || 0) < 864e5 && !multiStopped(s0)) mxReadDone(s0.id, true); // (round 2: nothing while the reader can't read the list)
       const L = multiAll().filter(s => { const t0 = multiFirst(s); return !!t0 && t0 <= now && now - multiEnd(s) < 864e5; }); if (!L.length) return 0;
@@ -45732,7 +45732,7 @@ Answer with the JSON object described by the response format.`;
       } finally { multiLvOn = was; }
     } catch { return 0; }
   }
-  setInterval(() => { mxAlertTick(); try { fixTrim(); } catch { /* fixMem's sweep — nothing else */ } }, 30000); // (1.70.6 review of the reads, F5: fixMem's entries past FIX_MS swept on this turn, no interval of its own)
+  setInterval(() => { mxAlertTick(); try { fixTrim(); } catch { /* fixMem's sweep — nothing else */ } }, 30000); // (1.70.8 review of the reads, F5: fixMem's entries past FIX_MS swept on this turn, no interval of its own)
   /** (F8) The list read — every game it could read, read: an alert with its best pick (from bgReadOne, as its last game is saved). */
   function mxReadDone(group, unreadOnly = false) { // (review of the reads, F3: unreadOnly — from mxAlertTick: only a list with a game not read, the case bgReadOne's saved run never tells)
     try {

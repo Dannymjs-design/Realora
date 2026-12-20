@@ -146,7 +146,7 @@ function makeServe(o) {
     const out = { groups: [], markets: ms }; mkMemo.set(mk0, out); if (mkMemo.size > 300) mkMemo.delete(mkMemo.keys().next().value);
     return out;
   }
-  /** (1.70.6) A made-up "0 games" split in Real's shape: the sport's usual rows, every value "-". */
+  /** (1.70.8) A made-up "0 games" split in Real's shape: the sport's usual rows, every value "-". */
   function emptySplit(sport) {
     const L = /^(nba|wnba|ncaam|ncaaw)$/.test(sport) ? ['pts', 'reb', 'ast', 'stl', 'blk', '3pm', 'min'] : sport === 'nhl' ? ['g', 'a', 'pts', 'sog', 'pim', 'toi'] : sport === 'soccer' ? ['g', 'a', 'sh', 'sot', 'min'] : /^(nfl|ncaaf)$/.test(sport) ? ['pyds', 'ptd', 'ruyds', 'rec', 'recyds', 'td'] : ['pts'];
     const row = (l, i) => ({ type: String(i + 1), label: l, isPercentage: false, value: '-' });
@@ -180,7 +180,7 @@ function makeServe(o) {
     if ((m = /^\/players\/(\d+)\/sport\/tennis(\/seasonfeed)?$/.exec(pth))) { const s = snapOf(`players/tennis_${m[1]}`, m[2] ? 'seasonfeed' : 'player', t); return s ? s.v : (m[2] ? { playerBoxScores: [] } : {}); }
     if (/^\/players\/\d+\/sport\/\w+\/seasonfeed$/.test(pth)) return { playerBoxScores: [] };
     if ((m = /^\/polls\/(\d+)$/.exec(pth))) return {};
-    // (1.70.6) a player's split the recordings don't hold: Real always answers a split with its whole shape, and for a player with no game in it
+    // (1.70.8) a player's split the recordings don't hold: Real always answers a split with its whole shape, and for a player with no game in it
     // "Averages · 0 games" with its usual rows at "-" (the lead's probe, signed out) — made up here in that shape, never a captured answer
     if (/^\/playerstretch\/\d+\/stats$/.test(pth)) return emptySplit(new URLSearchParams(full.split('?')[1] || '').get('sport'));
     if (/^\/tags\/(\d+)\/sport\/\w+\/info$/.test(pth)) { const id = +/\/tags\/(\d+)/.exec(pth)[1]; return { tag: { id, label: 'Tag ' + id, hashTag: 'tag' + id }, count: 100 }; }

@@ -77,11 +77,11 @@ else {
   const sched = (us, them, n) => Array.from({ length: n }, (_, i) => ({ sc: `${us}-${them}`, o: us > them ? 'W' : 'L', s: 2027, i }));
   for (const [live, nm] of [[false, 'before the tip'], [true, 'in play']]) {
     const d = () => ({ game: live ? game('nba', 2, 0, 0, 52, 54) : game('nba', 1, 12, 0, 0, 0, { status: 'scheduled' }), teamIds: [A, H], live, flow: { sched: { [A]: sched(110, 112, 8), [H]: sched(116, 104, 8) }, noShape: true, sums: {} } });
-    // (1.70.6: the NBA's home edge is 1.5 where the margin is used — HOOPS_PRE.nba, tests/v1706_hoops_unit.js —, so the margin, the overtime
+    // (1.70.8: the NBA's home edge is 1.5 where the margin is used — HOOPS_PRE.nba, tests/v1708_hoops_unit.js —, so the margin, the overtime
     //  points and the final they make move on purpose; every other figure — the sides, each side's points, the total, the projected score in
     //  play — stays 1.70.4's to the last digit)
     const nba6 = /nba: \{ bM: 1, home: 1\.5 \}/.test(SRC), keep = m => { if (!nba6 || !m) return m; const x = JSON.parse(JSON.stringify(m)); for (const k of ['pre', 'live']) if (x[k]) { delete x[k].margin; delete x[k].otPts; delete x[k].final; } return x; };
-    T(`(guard) §3 the NBA's hoopsModel ${nm} the same as 1.70.4${nba6 ? ' (but its margin and overtime points — 1.70.6\'s home edge)' : ''}`, () => { const a = S.hoopsModel(d(), 'nba'), b = O.hoopsModel(d(), 'nba'); return [!!a && JSON.stringify(keep(a)) === JSON.stringify(keep(b)), a && a.pre]; });
+    T(`(guard) §3 the NBA's hoopsModel ${nm} the same as 1.70.4${nba6 ? ' (but its margin and overtime points — 1.70.8\'s home edge)' : ''}`, () => { const a = S.hoopsModel(d(), 'nba'), b = O.hoopsModel(d(), 'nba'); return [!!a && JSON.stringify(keep(a)) === JSON.stringify(keep(b)), a && a.pre]; });
   }
 }
 

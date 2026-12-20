@@ -1,4 +1,4 @@
-// 1.70.6 cfb — college football: (A) a conference on no list is an explicit unknown tier with neutral figures, never FCS (1.70.5 read
+// 1.70.8 cfb — college football: (A) a conference on no list is an explicit unknown tier with neutral figures, never FCS (1.70.5 read
 // every unlisted name as FCS, and a side's own empty conference as Power 4); (B) the winner's chance before the game was too flat — each
 // side's scoring plays now come from its drives (a binomial over the drives still to come, GRID_Q), never the Poisson's, the NFL's untouched.
 // Made-up games in Real's shapes (no answer of Real's is kept here). Every check fails on 1.70.5 (RP_FILE=<base>: a name the copy lacks makes
@@ -87,8 +87,8 @@ else {
     return [mx === 0 && JSON.stringify(a) === JSON.stringify(b), `sideDist max |diff| ${mx} · gridModel same ${JSON.stringify(a) === JSON.stringify(b)}`];
   });
 }
-// (1.70.6 review, finding 7) college football's "End 4th" level, pinned: tests/v1703a_unit.js §7 leaves college football out of its 1.70.2
-// comparison since the drives price its overtime too; these are 1.70.6's own prices at 24-24 "End 4th" (1.70.5: HOM +3.5 .6766, Over 55.5 .6655)
+// (1.70.8 review, finding 7) college football's "End 4th" level, pinned: tests/v1703a_unit.js §7 leaves college football out of its 1.70.2
+// comparison since the drives price its overtime too; these are 1.70.8's own prices at 24-24 "End 4th" (1.70.5: HOM +3.5 .6766, Over 55.5 .6655)
 {
   const P = load(['cur', 'trackPick', 'bpMem'], { settings: { minConf: 60, totalsHigh: true, learn: true, open: true } });
   const g = { id: 24911, sport: 'ncaaf', season: 2026, seasonType: 'regularseason', status: 'inprogress', isClosed: false, dateTime: new Date(Date.now() - 2.2 * 3600e3).toISOString(), awayTeamId: 30, homeTeamId: 18, awayTeam: { id: 30, key: 'AWY', name: 'Aways' }, homeTeam: { id: 18, key: 'HOM', name: 'Homes' }, period: 4, periodName: 'End 4th', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 24, homeTeamScore: 24, display: { isClutchTime: false } };

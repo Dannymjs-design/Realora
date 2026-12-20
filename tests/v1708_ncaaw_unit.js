@@ -1,4 +1,4 @@
-// 1.70.6 (ncaaw) — women's college basketball's games the 1.70.5 tuning run could not price, and what the panel does with their shapes.
+// 1.70.8 (ncaaw) — women's college basketball's games the 1.70.5 tuning run could not price, and what the panel does with their shapes.
 //   Real serves no women's college season before 2027 (signed out: every last-season schedule and season feed empty), and lists a small
 //   school's games only against the sides it covers — so a side can come to a game with no listed result at all.
 //   §1 hoopsModel: a side Real lists none of, whose season feed counts its games (points for and against), is modelled on those season
@@ -9,7 +9,7 @@
 //   §3 SCORING MODEL's "topped up with last season" only where last season's games are in the numbers (HOOPS_TOPUP_SAID): a women's side
 //      with 1–2 games and no last season was told it was topped up.
 //   §4 (guards) men's college and the NBA: hoopsModel's answer the same as 1.70.5's to the last digit wherever 1.70.5 had one.
-//   node tests/v1706_ncaaw_unit.js   (RP_FILE=<another copy> runs it against that copy — every check not marked "(guard)" fails on 1.70.5)
+//   node tests/v1708_ncaaw_unit.js   (RP_FILE=<another copy> runs it against that copy — every check not marked "(guard)" fails on 1.70.5)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -71,7 +71,7 @@ const S = load(NAMES, { settings: { minConf: 60, learn: true } }), S0 = S;
   else {
     const O = load0(['hoopsModel', 'flSlim', 'flModel'], { settings: { minConf: 60, learn: true } }, { src: src5 });
     let n = 0, bad = 0, ex = null;
-    // (1.70.6 merge) the merged build's other basketball piece — HOOPS_PRE's NBA home edge and men's `pts` (tests/v1706_hoops_unit.js) — set
+    // (1.70.8 merge) the merged build's other basketball piece — HOOPS_PRE's NBA home edge and men's `pts` (tests/v1708_hoops_unit.js) — set
     // back to 1.70.5's HOOPS_PRE, so this guard still checks this piece alone: hoopsModel as 1.70.5 wherever 1.70.5 had a model.
     const S = /const HOOPS_PRE = \{[^\n]*\};/.test(SRC) ? load0(['hoopsModel'], { settings: { minConf: 60, learn: true } }, { src: SRC.replace(/const HOOPS_PRE = \{[^\n]*\};/, 'const HOOPS_PRE = { ncaam: { bM: 1.25 } };') }) : S0;
     for (const sport of ['ncaam', 'nba', 'ncaaw']) for (const cases of [

@@ -1,9 +1,9 @@
-// 1.70.6 (soccer) — the user, Dec 20 2026: "Split `SOC_SHRINK` so total-goal expectation keeps the stronger league pull (`12`) while team
+// 1.70.8 (soccer) — the user, Dec 20 2026: "Split `SOC_SHRINK` so total-goal expectation keeps the stronger league pull (`12`) while team
 // strength/margin/winner keeps a lighter pull (test around `6` on tune)." goalsModel works each side's attack and defence out twice —
-// pulled SOC_SHRINK (12) matches toward the league and SOC_SHRINK_SIDE (6, the user's figure — 1.70.6 ships 6; the agent froze 8 as its best and 6 as its alternative) — and keeps the first's total, shared between the sides as the
+// pulled SOC_SHRINK (12) matches toward the league and SOC_SHRINK_SIDE (6, the user's figure — 1.70.8 ships 6; the agent froze 8 as its best and 6 as its alternative) — and keeps the first's total, shared between the sides as the
 // second shares its own (away = total × a' / (a' + h')). Every reader takes that one pair: the kick-off chances, out.pre, mdlKeep's mk,
 // the in-play rest, the free look. SOC_SHRINK_SIDE = 12 is 1.70.5 to the last digit.
-// The fixtures are made up. Run: node tests/v1706_soccer_unit.js   (RP_FILE = another copy of the script runs it on that one)
+// The fixtures are made up. Run: node tests/v1708_soccer_unit.js   (RP_FILE = another copy of the script runs it on that one)
 'use strict';
 const { load } = require('./_script');
 const { gitShow, noHistory } = require('./_git');

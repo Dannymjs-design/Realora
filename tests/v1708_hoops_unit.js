@@ -1,4 +1,4 @@
-// 1.70.6 (merge) — basketball's pre-game model, two pieces in HOOPS_PRE (hoopsModel):
+// 1.70.8 (merge) — basketball's pre-game model, two pieces in HOOPS_PRE (hoopsModel):
 //   (a) the NBA's home edge 1.5 (2.5 before), where the margin is used: the overtime points (otPts) and the one-sided-game chance. The NBA's
 //       points before the tip (pre.a / pre.h) carry no home edge, as before.
 //   (b) men's college's points carry the model's margin (`pts`): pre.a = (T − m0) / 2, pre.h = (T + m0) / 2 — T the model's total, m0 the margin
@@ -8,7 +8,7 @@
 //   §1 the constants.  §2 the NBA (a).  §3 men's college (b).  §4 (guards) the WNBA, women's college and the NBA's points as 1.70.5's.
 //   §5 (guard) nothing new to Claude: the briefing's words are 1.70.5's — only numbers move.
 // The fixtures are made up, in Real's shapes.
-//   node tests/v1706_hoops_unit.js   (RP_FILE=<another copy> runs it against that copy — every check not marked "(guard)" fails on 1.70.5)
+//   node tests/v1708_hoops_unit.js   (RP_FILE=<another copy> runs it against that copy — every check not marked "(guard)" fails on 1.70.5)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');

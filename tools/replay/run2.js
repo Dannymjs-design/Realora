@@ -94,9 +94,9 @@ function main() {
     if (sport === 'soccer') return { prior: { a: m.pre.a, h: m.pre.h }, m, pre: { T: m.pre.T, hw: m.pre.hw, dr: m.pre.dr, aw: m.pre.aw } };
     if (!Number.isFinite(m.pre.final)) return null;
     const T = m.pre.final, mg = m.pre.margin;
-    // (1.70.6) the prior as the PANEL shows the model — its points pre.a / pre.h (the free look, SCORING MODEL's "Before tip", the tiles' model
+    // (1.70.8) the prior as the PANEL shows the model — its points pre.a / pre.h (the free look, SCORING MODEL's "Before tip", the tiles' model
     // line), the chance of overtime's points split evenly. --margin keeps 1.70.5's way: the model's own margin (pre.margin), which for
-    // basketball the points never carried before 1.70.6 (men's college's do since). Every other sport is the same either way.
+    // basketball the points never carried before 1.70.8 (men's college's do since). Every other sport is the same either way.
     if (!('margin' in A) && Number.isFinite(m.pre.a) && Number.isFinite(m.pre.h)) { const ot = T - (m.pre.a + m.pre.h); return { prior: { a: m.pre.a + ot / 2, h: m.pre.h + ot / 2 }, m, pre: { T, margin: m.pre.h - m.pre.a } }; }
     return { prior: { a: (T - mg) / 2, h: (T + mg) / 2 }, m, pre: { T, margin: mg } };
   }
