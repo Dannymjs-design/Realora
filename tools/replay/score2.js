@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// score2 — scores run2.js results. usage: node tools/replay/score2.js <base result> [<candidate result> …] [--md] [--json] [--phases=Pre,Early,Mid,Late]
+// score2 — scores run2.js results. usage: node tools/replay/score2.js <base result> [<candidate result> …] [--md] [--json] [--phases=Pre,Early,Mid,Late] [--mixed]
 // Per sport × phase — Pre (the kick-off state, f = 0), Early (0 < f ≤ 1/3), Mid (1/3 < f ≤ 2/3), Late (2/3 < f < 1); f is the share of
 // regulation played (overtime, soccer's 2nd-half added time and the end of regulation, f = 1, are in no phase). A game counts once in a
 // phase: its moments there are averaged first, then the games are averaged.
@@ -18,6 +18,11 @@
 const fs = require('fs'), path = require('path');
 const args = process.argv.slice(2), files = args.filter(a => !a.startsWith('--')), A = Object.fromEntries(args.filter(a => a.startsWith('--')).map(a => { const m = /^--([^=]+)=?(.*)$/.exec(a); return [m[1], m[2]]; }));
 if (!files.length) { console.error('usage: node tools/replay/score2.js <base> [<cand> …] [--md] [--json]'); process.exit(1); }
+// (1.70.8) the files' priors must be of one kind: run2.js scores the model's points by default since 1.70.8 (`priorAs` 'points') and its
+// margin with --margin (a file with no `priorAs` is 1.70.5's runner: 'margin'); for basketball the two differ, so a Δ between them is two
+// prior definitions, not two builds. --mixed compares them all the same.
+{ const kinds = files.map(f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')).priorAs || 'margin'; } catch { return null; } });
+  if (!('mixed' in A) && new Set(kinds.filter(Boolean)).size > 1) { console.error(`score2: the files were priced with different priors (${files.map((f, i) => `${path.basename(f)}: ${kinds[i]}`).join(', ')}) — run2.js's default since 1.70.8 is the model's points, --margin the old way; run the arms alike, or pass --mixed to compare them anyway`); process.exit(2); } }
 const PHASES = (A.phases || 'Pre,Early,Mid,Late').split(',');
 const phaseOf = s => (s.k === 'kick' || (s.f === 0 && s.k === 'start') ? 'Pre' : s.f > 0 && s.f <= 1 / 3 ? 'Early' : s.f > 1 / 3 && s.f <= 2 / 3 ? 'Mid' : s.f > 2 / 3 && s.f < 1 ? 'Late' : null);
 const clip = p => Math.min(0.999, Math.max(0.001, p));

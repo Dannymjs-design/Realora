@@ -6,7 +6,7 @@
 //   --today: the recorded games of WORK/ev/games (ev/states.js's files) with their recorded states — ev/run.js's own path, for the
 //     fidelity check and for today's games.
 // usage:
-//   node tools/replay/run2.js --sport=<s> [--set=tune|hold|all] [--file=<script copy>] [--patch=a,b] [--prior=<module.js>] [--priorFrom=<result>]
+//   node tools/replay/run2.js --sport=<s> [--set=tune|hold|all] [--file=<script copy>] [--patch=a,b] [--prior=<module.js>] [--priorFrom=<result>] [--margin]
 //        [--lines=<result>] [--step=60] [--out=<file>] [--jobs=N] [--only=id,id] [--limit=N] [--noball] [--nonhl]
 //   node tools/replay/run2.js --today [--set=tune|hold|all|evtune|evvalidate] [--extra=ev/watchlog.json] [--prior=reading] [--smoke] [--file=…]
 // Output (JSON): { file, patches, sport, set, src, prior, games: [ { key, id, sport, set, how, prior {a,h}, pre, L, final {a,h,T,M},
@@ -75,7 +75,7 @@ function main() {
   const patches = (A.patch || '').split(',').filter(Boolean); src = applyPatches(src, patches);
   const NAMES = ['cur', 'liveBase', 'trackPick', 'flSlim', 'flModel', 'schedGames', 'fracLeftRaw', 'learnedSd', 'mdlKeep', 'isLive', 'HOOPS_MODEL', 'REG_PERIODS', 'endState', 'nhlSee', 'FL_SPORTS'];
   const S = load(NAMES, { settings: { minConf: 60, learn: true, totalsHigh: true, saver: true } }, { src, saver: true });
-  const out = { file: path.relative(WORK, path.resolve(fileArg)), patches, sport: A.sport || null, set: SET, src: TODAY ? 'today' : 'backfill', priorMode: A.prior || (A.priorFrom ? `from ${A.priorFrom}` : 'script/naive'), recon: TODAY ? null : `v${require('./recon').RECON_V} ${'scaled' in A ? 'scaled' : 'strict'}`, games: [], skipped: {}, exceptions: {} };
+  const out = { file: path.relative(WORK, path.resolve(fileArg)), patches, sport: A.sport || null, set: SET, src: TODAY ? 'today' : 'backfill', priorMode: A.prior || (A.priorFrom ? `from ${A.priorFrom}` : 'script/naive'), priorAs: 'margin' in A ? 'margin' : 'points', recon: TODAY ? null : `v${require('./recon').RECON_V} ${'scaled' in A ? 'scaled' : 'strict'}`, games: [], skipped: {}, exceptions: {} };
   const skip = r => { out.skipped[r] = (out.skipped[r] || 0) + 1; };
   const exc = (e, where) => { const m = `${where}: ${String(e && e.message || e).slice(0, 120)}`; out.exceptions[m] = (out.exceptions[m] || 0) + 1; };
   const fin = g => !!g && (g.isClosed === true || /final|closed|complete/i.test(String(g.status || '')));
@@ -93,7 +93,12 @@ function main() {
     const m = S.flModel(sport, { x, ok: 1 }, G); if (!m || !m.pre) return null;
     if (sport === 'soccer') return { prior: { a: m.pre.a, h: m.pre.h }, m, pre: { T: m.pre.T, hw: m.pre.hw, dr: m.pre.dr, aw: m.pre.aw } };
     if (!Number.isFinite(m.pre.final)) return null;
-    const T = m.pre.final, mg = m.pre.margin; return { prior: { a: (T - mg) / 2, h: (T + mg) / 2 }, m, pre: { T, margin: mg } };
+    const T = m.pre.final, mg = m.pre.margin;
+    // (1.70.8) the prior as the PANEL shows the model — its points pre.a / pre.h (the free look, SCORING MODEL's "Before tip", the tiles' model
+    // line), the chance of overtime's points split evenly. --margin keeps 1.70.5's way: the model's own margin (pre.margin), which for
+    // basketball the points never carried before 1.70.8 (men's college's do since). Every other sport is the same either way.
+    if (!('margin' in A) && Number.isFinite(m.pre.a) && Number.isFinite(m.pre.h)) { const ot = T - (m.pre.a + m.pre.h); return { prior: { a: m.pre.a + ot / 2, h: m.pre.h + ot / 2 }, m, pre: { T, margin: m.pre.h - m.pre.a } }; }
+    return { prior: { a: (T - mg) / 2, h: (T + mg) / 2 }, m, pre: { T, margin: mg } };
   }
 
   // ---- the pricing of one game's moments: ev/run.js's loop, word for word where it can be

@@ -26,7 +26,8 @@
 //      GAMES="soccer:60604,nhl:2026020548" (today's recorded games), REPLAY="nfl:19464@2026-12-19T15:00:00Z,…" (backfilled games and the start
 //      each is moved to), CLOCK_FROM (the page's clock at the start, ISO), SPEED (replay; 1 elsewhere), PAR (4|1), KIND (team|props|both),
 //      CLAUDE_MS="3000-8000" (a call's latency, uniform), REAL_MS="60-220" (each GET's), SEED, TIMEOUT_MIN (default 40), MOMENTUM (synth|none),
-//      SETTINGS='{…}' merged over the stand-in's, PUPPETEER_EXECUTABLE_PATH.
+//      SETTINGS='{…}' merged over the stand-in's, PUPPETEER_EXECUTABLE_PATH, KEEP_REQ=1 (every request the stand-in Claude is sent, kept whole
+//      under OUT/req), AGAIN=1 (par: the same games read a second time in the same tab — OUT/again).
 'use strict';
 const fs = require('fs'), path = require('path');
 const E = (k, d) => (process.env[k] !== undefined && process.env[k] !== '' ? process.env[k] : d);
@@ -74,9 +75,10 @@ const RF = parseList(E('REAL_FAIL', '')).map(x => { const [st, word, p, until] =
 const RB = parseList(E('REAL_BUCKET', '')).map(x => { const [word, n, ms] = x.split(':'); return { word, n: +n, ms: +ms, ts: [] }; });
 const isApp = full => /[?&]x=1/.test(full) || /^\/livefeed\//.test(full); // (Real's page's own reads — the stub's — not the script's)
 const faults = { claude: [], real: {} };
-function claudeHook({ sys, msg, n }) {
+function claudeHook({ sys, msg, n, raw }) {
   const what = /GRADE|review/i.test(String(sys).slice(0, 400)) ? 'review' : /picks/i.test(String(sys).slice(0, 200)) ? 'picks' : 'reading';
   if (what === 'reading' && /# GAME/.test(msg)) briefSee(msg);
+  if (KEEP_REQ && raw) reqKeep(what, msg, raw);
   const k = CF.get(n), d = claudeMs();
   if (k === '429' || k === '529') { faults.claude.push({ n, k, at: Date.now() }); return { s: +k, d: Math.min(d, 1500) }; }
   if (k === 'bad') { faults.claude.push({ n, k, at: Date.now() }); return { d, mangle: t => 'Here is the reading you asked for: ' + t.slice(0, 200) + ' …' }; }
@@ -93,6 +95,15 @@ function realFault(full) {
 const reads = []; // every GET of the script's: { full, at, done, vt, status }
 const savedAt = {}; // `${sport}:${id}` → ms after Read them its pre-game reading was saved
 let readClick = 0;
+// KEEP_REQ=1: every request the stand-in Claude is sent, kept whole as the script sent it (its JSON body: model, system, messages, schema…)
+// under OUT/req/<sport>_<id>_<what>_<n>.json — bench.sh compares two builds' reading requests byte for byte (reqdiff.js)
+const KEEP_REQ = E('KEEP_REQ', '') === '1', reqN = {};
+function reqKeep(what, msg, raw) {
+  try { const m = /\(stand-in · (\w+):(\d+)\)/.exec(msg); let key = m ? `${m[1]}_${m[2]}` : null;
+    if (!key) { const g = si.gameOfBriefing ? si.gameOfBriefing(msg) : null; if (g) key = `${g.sport}_${g.id}`; }
+    key = `${key || 'unknown'}_${what}`; reqN[key] = (reqN[key] || 0) + 1;
+    const d = path.join(OUT, 'req'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, `${key}_${reqN[key]}.json`), raw); } catch { /* a request not kept is a request not compared */ }
+}
 const briefs = {}; // `${sport}:${id}` → { pbp: chars of # PLAY BY PLAY, flow: chars of # GAME FLOW, scores: chars of # HOW THE SCORES CAME }
 function briefSee(msg) {
   const m = /\(stand-in · (\w+):(\d+)\)/.exec(msg); let key = m ? `${m[1]}:${m[2]}` : null;
@@ -250,6 +261,19 @@ const ltSum = lt => { const d = lt.map(x => x[1]).sort((a, b) => a - b); return 
   res.allRead = done; res.wallMs = wall; res.savedAt = savedAt; res.readN = readN();
   if (PROFILE_READ && readCdp) { try { res.readProfile = await readProfStop(); fs.writeFileSync(path.join(OUT, 'read-profile.json'), JSON.stringify(res.readProfile, null, 1)); log(`read profile: ${res.readProfile.longN} stretches of ${LONG_MS} ms+ (${res.readProfile.longMs} ms) · in them: ${res.readProfile.inLong.slice(0, 8).map(x => `${x.fn} ${x.ms}`).join(' · ')}`); } catch (e) { log('profile: ' + e.message); } }
   check(`every list game read (${planGames.length})`, done, `${readN()} in ${(wall / 1000).toFixed(1)} s`);
+  // AGAIN=1 (par): the same games read once more in the same tab — their readings, combos and marks taken out of storage, a new list picked
+  // and read — so what the tab's own memory saves on a second gathering of the same games shows (Real's reads of the second pass: OUT/again/)
+  if (E('AGAIN', '') === '1' && MODE === 'par' && done) {
+    const n1 = reads.length;
+    await page.evaluate(() => { for (const k of Object.keys(window.__store)) if (/^(pred|sgp|r1):/.test(k) || k === 'bgRead' || k === 'multiDraft') window.GM_deleteValue(k); });
+    for (const k of Object.keys(savedAt)) delete savedAt[k];
+    await click('[data-act="multiClose"]'); await sleep(1500);
+    await pickGames(planGames); await readThem(); log('AGAIN: Read them pressed (second pass)');
+    const done2 = await until(planGames.length, TIMEOUT), wall2 = Date.now() - readClick, R2 = reads.slice(n1);
+    fs.mkdirSync(path.join(OUT, 'again'), { recursive: true }); fs.writeFileSync(path.join(OUT, 'again', 'reads.jsonl'), R2.map(e => JSON.stringify(e)).join('\n') + '\n');
+    res.again = { allRead: done2, wallMs: wall2, reads: R2.length, byKind: byKindCount(R2) };
+    check(`AGAIN: every list game read a second time (${planGames.length})`, done2, `${readN()} in ${(wall2 / 1000).toFixed(1)} s, ${R2.length} reads`);
+  }
   if (MODE === 'backout') {
     await click('[data-act="multiClose"]').catch(() => {}); await sleep(800); await click('[data-act="pickHead"]'); await sleep(1500);
     const home4 = await look(); fs.writeFileSync(path.join(OUT, 'shelf-3.txt'), home4);

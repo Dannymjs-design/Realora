@@ -32,6 +32,12 @@ let J = null; try { J = JSON.parse(sc.stdout); } catch { J = null; }
 T('score2: Total MAE by phase (Pre and Mid: 1.0 on the base), the candidate paired against it (0.5, Δ −0.5)', () => { const P = J && J.sports.nhl; return [!!P && Math.abs(P.Pre.totMAE - 1) < 1e-9 && Math.abs(P.Mid.totMAE - 1) < 1e-9 && Math.abs(P.Pre.cands[0].totMAE.cand - 0.5) < 1e-9 && Math.abs(P.Pre.cands[0].totMAE.d + 0.5) < 1e-9 && P.Pre.games === 3, { err: sc.stderr.slice(0, 200), P: P && P.Pre }]; });
 const tab = spawnSync(process.execPath, [path.join(RP, 'score2.js'), path.join(tmp, 'base.json')], { encoding: 'utf8' });
 T('score2: prints its table', () => [/nhl/.test(tab.stdout) && /Pre\s+3/.test(tab.stdout) && /TotMAE/.test(tab.stdout), tab.stdout.slice(0, 300)]);
+// (1.70.8 review) score2 refuses files priced with different priors (absent = 'margin', 1.70.5's runner) unless --mixed
+fs.writeFileSync(path.join(tmp, 'pts.json'), JSON.stringify({ ...res(0.5), priorAs: 'points' })); fs.writeFileSync(path.join(tmp, 'mar.json'), JSON.stringify({ ...res(0.5), priorAs: 'margin' }));
+const mixed = spawnSync(process.execPath, [path.join(RP, 'score2.js'), path.join(tmp, 'base.json'), path.join(tmp, 'pts.json'), '--json'], { encoding: 'utf8' });
+T('score2: a margin file (no priorAs) against a points file — refused, saying why', () => [mixed.status === 2 && /different priors/.test(mixed.stderr) && /--mixed/.test(mixed.stderr), { status: mixed.status, err: mixed.stderr.slice(0, 200) }]);
+const mixOk = spawnSync(process.execPath, [path.join(RP, 'score2.js'), path.join(tmp, 'base.json'), path.join(tmp, 'pts.json'), '--json', '--mixed'], { encoding: 'utf8' }), alike = spawnSync(process.execPath, [path.join(RP, 'score2.js'), path.join(tmp, 'base.json'), path.join(tmp, 'mar.json'), '--json'], { encoding: 'utf8' });
+T('score2: …compared with --mixed; and a missing priorAs reads as \'margin\' (base vs margin: compared)', () => [mixOk.status === 0 && alike.status === 0, [mixOk.status, alike.status]]);
 // the data stays outside: no WORK, no run
 const env = { ...process.env }; delete env.WORK; delete env.BF;
 const nw = spawnSync(process.execPath, [path.join(RP, 'run2.js'), '--sport=nhl', '--set=tune', '--limit=1'], { encoding: 'utf8', env });
