@@ -40,7 +40,7 @@ const T = 60;
       check('…the strongest first, and the `from` map points each copy at its own pick (the ref, ＋, the risk fold find it)', A.show.every(t => list.includes(A.from.get(t))) && A.show[0].alt_confidence >= A.show[1].alt_confidence);
       check('…display only: sorted() and shownOf see every line as before (the learner\'s tally, the grading)', S.sorted(list, T).show.length === 3 && (!S.shownOf || S.shownOf({ team_picks: [], player_props: list }).length === 3));
       const sw = String(S.lmSwHtml('props'));
-      check('…the switch: "Main lines" / "Alt lines only", the one on lit, data-act="lines"', /data-act="lines" data-v="main"/.test(sw) && /data-act="lines" data-v="alt" class="on"/.test(sw) && /Alt lines only/.test(strip(sw)));
+      check('…the switch: "Main lines" / "Alt lines only", the one on lit, data-act="lines"', /data-act="lines" data-v="main"/.test(sw) && /data-act="lines" data-v="alt" class="on"/.test(sw) && /Safer lines only/.test(strip(sw)) /* (1.70.7 F36: "Alt lines only" → "Safer lines only") */);
       S.settings.lines = 'main';
     }
   }
@@ -230,7 +230,7 @@ const T = 60;
     S.settings.lines = 'main';
     Object.assign(S.cur, { sport: 'nba', data: { sport: 'nba', at: 5, pred: { player_props: [] } }, preds: {} });
     const w = strip(S.watchHtml([pp('B Two', 26.5, 52, 'Over 20.5', 78)], true));
-    check('…main lines: a coin flip whose safer line is at the bar is on the watch list, saying where its safer line is', /B Two/.test(w) && /safer Over 20\.5 \(78%\) under Alt lines only/.test(w), w);
+    check('…main lines: a coin flip whose safer line is at the bar is on the watch list, saying where its safer line is', /B Two/.test(w) && /safer Over 20\.5 \(78%\) under Safer lines only/.test(w) /* (1.70.7 F36) */, w);
     S.settings.lines = 'alt';
     const w2 = strip(S.watchHtml([pp('B Two', 26.5, 52, 'Over 20.5', 78)], true));
     check('…alt lines only: its safer line is a card, so it isn\'t listed (as 1.52)', !/B Two/.test(w2), w2);

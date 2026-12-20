@@ -175,7 +175,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
     // round 2: the line given back ends the other way (Over 4.5 lost at 3-1) — shown with its ✗ at the final, as the Results line counts it
     R.storeGame(nhl(3, 1, 3, 0, 0, 'final'), 5000); R.cur.game = nhl(3, 1, 3, 0, 0, 'final');
     const fin = txt(R.cardsHtml(rec, false, [], null, new Map())), tally = R.genTally(gr);
-    check('…round 2: at the 3-1 final the line reopened by the take-back and lost is on the tab with its ✗ — the tab shows the lines the Results line counts', /✗ Total Goals · alt Over 4\.5/.test(fin) && /finished on 4 → lost/.test(fin) && tally.w + tally.l === (R.cardsHtml(rec, false, [], null, new Map()).match(/data-gen="1"/g) || []).length, { tally, fin: fin.slice(0, 300) });
+    check('…round 2: at the 3-1 final the line reopened by the take-back and lost is on the tab with its ✗ — the tab shows the lines the Results line counts', /✗ Total Goals · safer line Over 4\.5/.test(fin) /* (1.70.7 F36) */ && /finished on 4 → lost/.test(fin) && tally.w + tally.l === (R.cardsHtml(rec, false, [], null, new Map()).match(/data-gen="1"/g) || []).length, { tally, fin: fin.slice(0, 300) });
     check('…and a mark the final went against no longer holds: no "won while this reading was being made" for a line that lost', R.rsLine(gen.team[0], false, true, rec) === false, R.rsLine(gen.team[0], false, true, rec));
     const gen2 = JSON.parse(JSON.stringify(gen)); delete gen2.settledInRead; gen2.team[0].alt_read_settled = 'won';
     const gr2 = R.gradeGen({ ...rec, gen: gen2 }, 'nhl', nhl(5, 1, 3, 0, 0, 'final'), box(), true);
@@ -216,7 +216,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       R.storeGame(nhl(4, 1, 3, 6, 0)); st.game = nhl(4, 1, 3, 6, 0); // (a real BOS goal later: 4-1 — the same way the lines were marked)
       const tabTxt = txt(R.cardsHtml(rec, false, [], null, new Map()));
       check('…a later real goal (4-1) wins the reopened lines the way they were marked: the panel\'s line stays on the tab with its ✓, Claude\'s pick stays in Top picks, and no "settled while this reading was being made"',
-        /✓ Total Goals · alt Over 4\.5/.test(tabTxt) && R.topPicks(pred, 5, rec).some(x => x.t.pick === 'Over 4.5') && !R.readSettledHtml(pred.team_picks, false, rec), { tab: tabTxt.slice(0, 220), top: R.topPicks(pred, 5, rec).map(x => x.t.pick) });
+        /✓ Total Goals · safer line Over 4\.5/.test(tabTxt) /* (1.70.7 F36) */ && R.topPicks(pred, 5, rec).some(x => x.t.pick === 'Over 4.5') && !R.readSettledHtml(pred.team_picks, false, rec), { tab: tabTxt.slice(0, 220), top: R.topPicks(pred, 5, rec).map(x => x.t.pick) });
       const fin = nhl(4, 1, 3, 0, 0, 'final'), gr = R.gradeGen(store[KEY], 'nhl', fin, box(1), true), tal = gr ? R.genTally(gr) : null;
       check('…and at the 4-1 final the saved reading grades it (won) beside the never-marked TOR Under 2.5 — the Results line counts the line the tab showed', !!gr && gr.rows.length === 2 && gr.rows.every(r => r.done === 'won') && tal.w === 2, gr); }
     { // a read going down while Real's live store still has the goal is no take-back (a /light a moment behind the store)
