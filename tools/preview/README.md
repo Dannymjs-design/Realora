@@ -10,7 +10,8 @@ open preview/index.html                # the gallery
 ```
 
 Options: `--only=nba-live-tiles,settings` (some views), `--desktop` / `--phone` (one device), `--out=<dir>`, `--jobs=4` (scenarios side
-by side), `--list` (the views; `--list --json` for a tool). It needs Playwright with its Chromium (a cloud container has both: `chromium.launch()`
+by side), `--audit` (the measuring audit, below), `--list` (the views; `--list --json` for a tool). Every view takes about 15 minutes (the
+13-game list's scenario is the long one: about 5–7 minutes a device). It needs Playwright with its Chromium (a cloud container has both: `chromium.launch()`
 needs nothing), else puppeteer (`npm i --no-save puppeteer`, as the CI's browser tests do; `PUPPETEER_EXECUTABLE_PATH` for a Chrome you have).
 Without either it stops with a message (exit 3). It never installs a browser.
 
@@ -23,7 +24,8 @@ Without either it stops with a message (exit 3). It never installs a browser.
   so in a comment at its top.
 - `<view>@phone.html` — the same in the phone layout (the script's own `.wrap.ph`, full screen), for the views built on a phone too.
 - `<view>@desktop.png` (1440×900) and `<view>@phone.png` (390×844, touch), both at 2× — the live page as the browser drew it.
-- `index.html` — the gallery; `preview.json` — what was built, the network record and any page error.
+- `index.html` — the gallery; `preview.json` — what was built, the version, the network record and any page error.
+- with `--audit`: `audit.json` and `audit.md` — every view measured (below).
 
 **Limits**: a snapshot. Clocks don't tick, nothing answers a hover or a tap, the results notice and the background reader's tray (their
 own shadow roots) are in the screenshots but not in the pages, and a list scrolled in the live page (`…-live-drop`, `…-live-board`,
@@ -39,16 +41,59 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `<sport>-live-tiles` | in play: the LIVE line and the Winner / Spread / Total tiles with the path chart |
 | `<sport>-live-drop` / `-live-board` / `-live-props` | in play: "Wait for the drop", the Live board, the prop cards with their live meters |
 | `<sport>-live-mybets` (NBA, soccer) | in play: "Your bets on this game" after a ★ mark |
+| `<sport>-live-projections` (NBA, soccer on the phone too; NHL, NFL desktop) | in play: Projections — the live columns ("Now", the parts to come), running ahead / behind, every player |
 | `<sport>-final-results` | finished: Results |
 | `working`, `paused` | a reading being made (its step, clock and Cancel), and paused part-way (Resume) |
 | `folded` | the panel folded to its head |
 | `settings`, `record`, `problem-log` | ⚙, 📈, 🔧 |
-| `nokey-freelook` | no API key: the short view with the free look |
+| `nokey-freelook`, `nokey-freelook-live` | no API key: the short view with the free look — before the start, and in play ("Model from here") |
 | `list-picker`, `list-reading`, `list-read`, `list-home` | 🎯 the games list: the picker, a list being read, a list read (rows, best picks, combos), "Your lists" |
+| `list-queue` | a 13-game list being read: four in flight ("Reading 4 at once — …"), some read, the rest queued ("next in line", "reads about 5th — starts in …, may start first"), the head's 🎯 n/m |
+| `list-retry` | a list where Real failed games: waiting on its back-off (1st failure), its 3rd failure (Try again), due now, failed for good (Try again), beside read games |
+| `list-board`, `list-live` | the 13-game list in play: the night board (one line a game, legs as dots), and the full view (LIVE rows, "on track for", legs' chance now, "So far", combos from here) |
+| `second-panel` (desktop) | ⧉ the second panel beside the main one, over the list in play (the phone layout hides it) |
+| `list-home-many` | "Your lists" with eight kept: one being read in another tab, pinned, Today, Upcoming, Earlier by day with results, the rest waiting on a spent budget |
+| `list-picker-freelook` | the picker: picked games with the free look's line, and a draft offered ("Your picks from before") |
+
+How the games list's own states are reached — each one the script can really be in, none drawn by hand:
+- `list-queue`: the stand-in reads the list's first games, then its calls are held (`S.stall`, let go by `S.release`) so four stay in flight
+  (the list's own four at a time) and the rest wait. The queue's words time a turn by the list's own readings (`mxPerRead`: the median `ms`
+  on `bgRead`); the stand-in reads a game in seconds, so those `ms` are set to 25 minutes in storage — a slow reading — and the last games,
+  starting close together, are the ones whose turn may come after their start.
+- `list-retry`: a second list made in storage as 🎯 keeps one, with read games and four Real failed, each marked as `bgReadOne` marks a
+  failure on Real (`bgRead`: `st: 'failed'`, `why: 'real'`, `rf`, `n`, `at` — as `tests/v1708_multi_unit.js` does). The one due now stays
+  waiting because the four in flight hold every slot.
+- `list-board` / `list-live` / `second-panel`: every game read, then the page's clock 70 minutes past the first start. This scenario alone
+  also replaces `BGL_TICK = 18000` and `setInterval(() => { bglTick(); }, 18000 + 7);` with 3000 (the games you left read one a turn), so a
+  13-game list's rows are read in play in under a minute.
+- `list-home-many`: eight lists in storage (`multi`), one named in another tab's fresh lease (`bgLease`, as a tab leading the reading writes
+  it), three of past days with the summary a finished list keeps (`s.sum`); ⚙'s daily budget 0, so the reader's gate is shut ('budget').
+- `list-picker-freelook`: three games picked with automatic readings off; the free look reads a picked game with no reading by itself
+  (`flListNext`); a draft in storage (`multiDraft`) is offered on top.
 
 **Not covered yet**: tennis, golf, UFC, baseball and the other leagues' own views (the stand-in Claude has no reading for golf or UFC, and
-baseball's watch was never built); the second panel (⧉); the waiting-for-sign-in state (with no sign-in the panel doesn't draw yet); the
+baseball's watch was never built); the waiting-for-sign-in state (with no sign-in the panel doesn't draw yet); the
 desktop alerts (the browser's own notice); Combos and Why tabs as views of their own (they are in the tabs row of every game view).
+
+## The measuring audit (`audit.js`)
+
+`node tools/preview/build.js --audit` measures each view on the **live page** right after its capture (desktop 1440×900, phone 390×844 with
+touch) and writes `audit.json` and `audit.md` beside the previews; `node tools/preview/audit.js [--dir=preview] [--only=…]` measures the
+standalone pages already built (deterministic: the same pages give the same file; a list scrolled in the live page is measured from its top)
+into `audit-pages.json` / `audit-pages.md`, in a few seconds. It measures; it changes nothing; the pages it opens ask for nothing.
+
+Per view and device, each item with its selector path from the panel's `.wrap`, its text (60 characters) and its numbers:
+**overflow** (a scroll container wider inside than its box; a box past the panel's edge; a box an ancestor's `overflow: hidden` clips — the
+tabs and the find chips listed apart as scrolling by design, with whether they fade at the edge), **clipped** text (an ellipsis or nowrap box
+narrower than its text), **cramped** (a pill, chip, badge or boxed button whose text comes within 4 px of its edge or under 18 px tall; one
+word or number alone on a block's last line; a number and its unit on two lines), **small type** (under 11 px — an SVG label at its drawn
+size; on the phone a number under 12 px), **small taps** (a `data-act`, button, link, tab, select or checkbox under 44 × 44, its ::before /
+::after counted; two closer than 8 px), **contrast** (under 4.5:1, or 3:1 at 18 px+ / bold 14 px+, against the first opaque ground behind
+it — a gradient's ground is the average of its stops, marked `img`), the **primary numbers** (the live total, the margin, the winner's and
+the over / under chances, the free look's line, the game's state, a list's progress, rows and legs: y on screen and unscrolled, size, weight,
+the median and largest text around it, below the first screen on the phone, smaller than around) and the **DOM weight** (elements, depth,
+the 10 heaviest subtrees, repeated items with elements per item, inline styles). `audit.md` sums them by area (main panel, tiles, live
+projections, games list — `areaOf`) and device, lists the worst five of each, and every view.
 
 ## How it works
 
@@ -88,5 +133,6 @@ a control only where a choice is really the user's; **the phone too** — every 
 as they are (they keep ★ marks, Real's line in play and the chat out of the problem and watch logs); no odds or prices on screen. Many
 tests read pieces of the markup as written (CLAUDE.md "Testing" lists them) — run `node tests/run_all.js` after a change.
 
-`node tests/preview_check.js` (a browser test, about 5 minutes: it runs the whole build) checks every listed view is built, each page holds
-the panel and its text with no script, the phone pages carry the phone layout, and no request left the page.
+`node tests/preview_check.js` (a browser test, about 15 minutes: it runs the whole build with `--audit`) checks every listed view is built,
+each page holds the panel and its text with no script, the phone pages carry the phone layout, no request left the page, every view was
+measured in the audit's shape, and `audit.js` on two standalone pages gives the same file twice.

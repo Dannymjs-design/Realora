@@ -44,9 +44,9 @@ async function launch() {
  */
 const SPEED = [["attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })"], ['}, 36000);', '}, 2500);'], ['Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 2000'],
   ['Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 2000'], ['const CLOCK_READ_MS = 9000;', 'const CLOCK_READ_MS = 2000;']];
-function loadScript() {
+function loadScript(extra = []) {
   let s = fs.readFileSync(SCRIPT_FILE, 'utf8');
-  for (const [a, b] of SPEED) { if (!s.includes(a)) throw new Error(`the script no longer has the string the preview replaces: ${a} (see tools/preview/README.md)`); s = s.replace(a, b); }
+  for (const [a, b] of [...SPEED, ...extra]) { if (!s.includes(a)) throw new Error(`the script no longer has the string the preview replaces: ${a} (see tools/preview/README.md)`); s = s.replace(a, b); }
   const v = (/^\/\/ @version\s+(\S+)/m.exec(s) || [])[1] || '0';
   return { script: s, version: v };
 }
@@ -94,7 +94,10 @@ function initJs({ off, store, version }) {
       let body = {}; try { body = JSON.parse(o.data); } catch (e) {}
       const sys = String(Array.isArray(body.system) ? body.system.map(x => x.text || '').join(' ') : body.system || ''), msg = (body.messages || []).map(m => typeof m.content === 'string' ? m.content : (m.content || []).map(c => c.text || '').join(' ')).join(' ');
       let ab = false;
-      window.__claudeAns(sys, msg).then(r => setTimeout(() => { if (!ab) o.onload({ status: 200, responseText: JSON.stringify({ id: 'msg_preview', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', usage: { input_tokens: 20000, output_tokens: 4000 }, content: [{ type: 'text', text: r.txt }] }) }); }, r.ms));
+      const rel0 = window.__rel || 0, t0 = performance.now(); // (a long wait — S.stall — ends early when the build lets it go: S.release)
+      window.__claudeAns(sys, msg).then(r => { const done = () => { if (!ab) o.onload({ status: 200, responseText: JSON.stringify({ id: 'msg_preview', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', usage: { input_tokens: 20000, output_tokens: 4000 }, content: [{ type: 'text', text: r.txt }] }) }); };
+        if (r.ms <= 10000) { setTimeout(done, r.ms); return; }
+        const poll = () => { if (ab) return; if (performance.now() - t0 >= r.ms || (window.__rel || 0) !== rel0) done(); else setTimeout(poll, 200); }; setTimeout(poll, 200); });
       return { abort() { ab = true; o.onabort && o.onabort(); } };
     };
   })();`;
@@ -105,9 +108,9 @@ function initJs({ off, store, version }) {
  *   device: 'desktop' (1440×900) | 'phone' (390×844, touch — the script's own phone layout comes on by itself)
  */
 const ALL = []; // (every session made: build.js reads their network records, a failed scenario's too)
-async function session(B, { device, games, store = {} }) {
-  const { script, version } = loadScript();
-  const S = { device, games, store: JSON.parse(JSON.stringify(store)), blocked: [], realNonGet: [], realGets: 0, offHosts: {}, unknown: {}, errs: [], claude: [], latency: 300, version, page: null, off: 0 };
+async function session(B, { device, games, store = {}, speed = [] }) {
+  const { script, version } = loadScript(speed); // (speed: a scenario's own replacements beside SPEED — build.js says which and why)
+  const S = { device, games, store: JSON.parse(JSON.stringify(store)), blocked: [], realNonGet: [], realGets: 0, offHosts: {}, unknown: {}, errs: [], claude: [], latency: 300, stall: false, version, page: null, off: 0 };
   const plan = () => games.map(g => ({ id: g.id, sport: g.sport, start: new Date(g.T0).toISOString(), label: g.label }));
   const gameAt = (sport, id) => { const fx = games.find(g => g.sport === sport && +g.id === +id); if (!fx) return null; const G = FX.gameOf(fx); return { G, feed: { game: G, players: FX.answer(games, `/games/${id}/sport/${sport}/players`).players, plays: [], posts: [] }, stats: FX.statsOf(fx), fin: fx.phase === 'final' }; };
   const si = makeStandIn({ gameAt, planGames: plan() });
@@ -122,7 +125,7 @@ async function session(B, { device, games, store = {} }) {
     try { a = si.answer(sys, msg, Date.now() + S.off); } catch (e) { S.errs.push(`stand-in: ${e.message}`); }
     S.claude.push(a.what);
     const o = a.o || (a.what === 'picks' ? { team_picks: [], player_props: [] } : { picks: [], projections: [], misses: [], reads: [], summary: 'Stand-in review.', playbook: [] });
-    return { txt: JSON.stringify(o), ms: S.latency };
+    return { txt: JSON.stringify(o), ms: S.stall ? 30 * 60000 : S.latency }; // (S.stall: the call waits until S.release — readings held in flight)
   });
   const batches = new Map(); let bN = 0;
   expose('__batch', (method, sub, data) => {
@@ -182,6 +185,8 @@ async function session(B, { device, games, store = {} }) {
     await page.goto(`https://www.realapp.com${pagePath(fx)}`);
     return page;
   };
+  /** Lets every call held by S.stall answer now (the next ones take S.latency). */
+  S.release = async () => { S.stall = false; if (S.page) await S.page.evaluate(() => { window.__rel = (window.__rel || 0) + 1; }).catch(() => {}); };
   S.close = async () => { await ctx.close().catch(() => {}); };
   return S;
 }
