@@ -18256,7 +18256,7 @@ Answer with the JSON object described by the response format.`;
     .tile .v { font-weight: 650; font-size: 14px; margin-top: 2px; letter-spacing: -.01em; } .tile .gtot, .pjr { font-size: 11px; font-weight: 450; color: var(--mute); } .tile .gtot { margin-top: 3px; line-height: 1.3; } .tile .ts { font-size: 11px; font-weight: 450; color: var(--mute); margin-top: 1px; } .tile .tpj { font-size: 11.5px; font-weight: 450; color: var(--mute); margin-top: 2px; line-height: 1.3; font-variant-numeric: tabular-nums; } .tile .tpj .lp { font-weight: 650; }
     .tile .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--line2); } .tile .bar i { display: block; height: 100%; background: currentColor; opacity: .85; }
     /* (1.63.5) the Spread and Total tiles in play: their lines and chances now, side by side under the Winner tile */
-    .headline:has(>.lad){grid-template-columns:1fr 1fr;align-items:start}.headline:has(>.lad)>.tile:first-child:not(.lad){grid-column:1/-1}.ldr{margin-top:3px;font-size:12px;font-weight:450;line-height:1.3;font-variant-numeric:tabular-nums}.ldr .lhd{margin:0 0 3px}.ldr b,.ldr .ll{font-weight:650;color:var(--txt)}.ldr .lr{padding:2px 0}.ldr .ldrop{margin-top:3px;padding:2px 5px;border-left:3px solid var(--mid);background:color-mix(in srgb,var(--mid) 8%,transparent)}.ldr .lr+.lr{border-top:1px solid var(--line2)}.ldr .lr>span[class^="g-"]{font-weight:650;float:right}.ldr .sf .ll{color:var(--ga)}.ldr .lw,.ldr .lmine{clear:both;font-size:10.5px;color:var(--mute)} .ldr .lw{font-size:11px}.ldr .lmine{margin-top:3px;color:var(--dim)}
+    .headline:has(>.lad){grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));align-items:start}.headline:has(>.lad)>.tile:first-child:not(.lad){grid-column:1/-1}.ldr{margin-top:3px;font-size:12px;font-weight:450;line-height:1.3;font-variant-numeric:tabular-nums}.ldr .lhd{margin:0 0 3px}.ldr b,.ldr .ll{font-weight:650;color:var(--txt)}.ldr .lr{padding:2px 0}.ldr .ldrop{margin-top:3px;padding:2px 5px;border-left:3px solid var(--mid);background:color-mix(in srgb,var(--mid) 8%,transparent)}.ldr .lw.ldrop{color:var(--dim)}.nwr{white-space:nowrap}.tile .wrow2{font-size:12.5px;margin-top:2px}.mok{display:inline-flex;flex-direction:column;vertical-align:middle;font-size:11px;line-height:1;margin-left:3px}.ldr .lr+.lr{border-top:1px solid var(--line2)}.ldr .lr>span[class^="g-"]{font-weight:650;float:right}.ldr .sf .ll{color:var(--ga)}.ldr .lw,.ldr .lmine{clear:both;font-size:10.5px;color:var(--mute)} .ldr .lw{font-size:11px}.ldr .lmine{margin-top:3px;color:var(--dim)}
     /* tabs */
     .tabs { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 10px; padding: 3px; background: var(--card); border: 1px solid var(--line); border-radius: 11px; }
     .tabs button { flex: 1 0 auto; background: none; color: var(--dim); border: 0; border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 12px; font-weight: 550; cursor: pointer; white-space: nowrap; }
@@ -21070,7 +21070,7 @@ Answer with the JSON object described by the response format.`;
       //  shots' 10-minute heading, with no word of its span or of which side is which. With no side on top to name, the line goes after the
       //  parts with its own words and its ▲ / ▼, as when it stands alone; with one named, beside that heading as before)
       if (!mo) return `<div class="ts tpush" title="Who's pushing now — Real's own live data the panel reads anyway, over the last ${PUSH_WIN} minutes of the game clock${ks ? `, and its momentum line over the last ${ks.span} minutes` : ''}. Display only: no chance reads it.">The last ${PUSH_WIN} min: ${parts.join(' · ')}${ks ? ` · Real's momentum, the last ${ks.span} min ${ks.html} ${ks.leg}` : ''}</div>`;
-      return `<div class="ts tpush" title="Who's pushing now — Real's own live data the panel reads anyway (its momentum line), over the last ${PUSH_WIN} minutes of the game clock. Display only: no chance reads it.">${mo}${ks ? ` ${ks.html}` : ''}${parts.length ? ` · ${parts.join(' · ')}` : ''}</div>`;
+      return `<div class="ts tpush" title="Who's pushing now — Real's own live data the panel reads anyway (its momentum line), over the last ${PUSH_WIN} minutes of the game clock. Display only: no chance reads it.">${mo}${ks ? ` ${ks.keyed || ks.html}` : ''}${parts.length ? ` · ${parts.join(' · ')}` : ''}</div>`;
     } catch { return ''; }
   }
   /** The live Winner tile with its "who's pushing now" line under it (the game on screen; nm: the reading's names). */
@@ -24653,7 +24653,8 @@ Answer with the JSON object described by the response format.`;
       const c = Math.max(T, last), w = P.filter(p => p[0] > c - MO_SPK - 0.01); if (w.length < MO_MIN) return null;
       const svg = spkSvg(w, { x0: Math.max(0, c - MO_SPK), x1: c, lo: -1, hi: 1, mid: 0, w: 84, h: 18 }); if (!svg) return null;
       const span = Math.max(1, Math.min(MO_SPK, Math.round(c - w[0][0])));
-      return { span, html: `<span class="tspk" title="${esc(`Real's own momentum line (its live game data, a point a minute) over the last ${span} minutes of the game clock: above the dashed line ${H} had the play, below it ${A}. Display only: no chance reads it.`)}">${svg}</span>`, leg: `<span class="dim">▲ ${esc(H)} · ▼ ${esc(A)}</span>` }; // (leg: which side is which — said beside the line where no heading names the side on top)
+      const tt = esc(`Real's own momentum line (its live game data, a point a minute) over the last ${span} minutes of the game clock: above the dashed line ${H} had the play, below it ${A}. Display only: no chance reads it.`);
+      return { span, html: `<span class="tspk" title="${tt}">${svg}</span>`, keyed: `<span class="tspk" title="${tt}">${svg}<span class="mok"><span>${esc(H)}</span><span>${esc(A)}</span></span></span>` /* (1.70.7 F32: the team keys at the line's ends — the home side's at its top, the away side's at its bottom — where no ▲ / ▼ says which is which) */, leg: `<span class="dim">▲ ${esc(H)} · ▼ ${esc(A)}</span>` }; // (leg: which side is which — said beside the line where no heading names the side on top)
     } catch { return null; }
   }
   const moSpkHtml = (sp, g, A, H) => { const k = moSpkOf(sp, g, A, H); return k ? `<div class="ts tmo">Real's momentum, the last ${k.span} min ${k.html} ${k.leg}</div>` : ''; };
@@ -26671,6 +26672,8 @@ Answer with the JSON object described by the response format.`;
   const hkBoth = (tb, g, lab) => { const x = [teamStatValue(tb, g.awayTeamId, [[lab]]), teamStatValue(tb, g.homeTeamId, [[lab]])]; return x[0] != null && x[1] != null && x.every(hkCnt) ? x : null; };
   /** The reading's own team number for a side (team_stats: "shots on goal", "penalty minutes"…) → its row, or null. */
   const hkRow = (rl, nm, s, re) => { for (const x of (rl && rl.pred && rl.pred.team_stats) || []) { if (x && re.test(String(x.stat || '')) && sideIn(String(x.team || ''), nm) === s && Number.isFinite(+x.value)) return x; } return null; };
+  /** 1.70.7 F31 — a pair of numbers as one piece that never breaks across lines ("28–30", never "28–" then "30" on a phone). */
+  const nwr = (a, b, sep = '–') => `<span class="nwr">${esc(String(a))}${sep}${esc(String(b))}</span>`;
   /** The Total tile's power plays and penalty minutes tonight (Real's team box) — '' otherwise. */
   function hkSpecHtml(rl, g, tb, nm) {
     if (!boxReal(tb)) return '';
@@ -26678,7 +26681,7 @@ Answer with the JSON object described by the response format.`;
     const A = hkK(g, nm, 'a'), H = hkK(g, nm, 'h'), pg = ppo ? [ppGoals(tb, g.awayTeamId), ppGoals(tb, g.homeTeamId)].map((x, i) => (hkCnt(x) && x <= ppo[i] ? x : null)) : null; // (review of 1.67.0 (f): pp% × ppo through the same guard — a goal count past the power plays is unread)
     const pp = ppo ? (ppo[0] === 0 && ppo[1] === 0 ? 'no power plays yet' : `Power plays ${esc(A)} ${pg[0] ?? '?'} for ${ppo[0]} · ${esc(H)} ${pg[1] ?? '?'} for ${ppo[1]}`) : ''; // (both sides read and both 0 — never two numbers added: -1 and 1 is no "no power plays")
     const ra = hkRow(rl, nm, 'a', /^penalty minutes$|^pim$/i), rh = hkRow(rl, nm, 'h', /^penalty minutes$|^pim$/i);
-    const pm = pim ? `penalty minutes ${pim[0]}–${pim[1]}${ra && rh ? ` (the reading ${Math.round(+ra.value)}–${Math.round(+rh.value)})` : ''}` : '';
+    const pm = pim ? `penalty minutes ${nwr(pim[0], pim[1])}${ra && rh ? ` (the reading ${nwr(Math.round(+ra.value), Math.round(+rh.value))})` : ''}` : '';
     const s = [pp, pm].filter(Boolean).join(' · ');
     return s ? `<div class="lw hksp" title="Tonight's special teams and discipline from Real's team box (power-play goals: its pp% × its power plays). Display only.">${s.charAt(0).toUpperCase()}${s.slice(1)}</div>` : '';
   }
@@ -26699,10 +26702,10 @@ Answer with the JSON object described by the response format.`;
     // (review of 1.67.0 (f): a side's rate only from 10 shots of its own — "1 of 2" below that, never "50%" beside the league's 10%; none in a
     //  shoot-out, by soEnded's own reading of one — a play-off game's 5th period is its second overtime and keeps the line)
     const fr = i => (sog[i] >= 10 ? `${Math.round((100 * Math.min(sc[i], sog[i])) / sog[i])}%` : `${Math.min(sc[i], sog[i])} of ${sog[i]}`), pc2 = sog[0] >= 10 && sog[1] >= 10;
-    const fin = sog[0] + sog[1] >= 10 && !soEnded(g, 'nhl') ? ` · scored on ${fr(0)} – ${fr(1)}${pc2 ? ' of them' : ''} (the league about ${Math.round(HK_LG_SH * 100)}%)` : '';
+    const fin = sog[0] + sog[1] >= 10 && !soEnded(g, 'nhl') ? ` · scored on ${nwr(fr(0), fr(1), ' – ')}${pc2 ? ' of them' : ''} (the league about ${Math.round(HK_LG_SH * 100)}%)` : '';
     const RE = /^shots? on goal$|^sog$|^shots$/i, ra = hkRow(rl, nm, 'a', RE), rh = hkRow(rl, nm, 'h', RE);
     let rd = '';
-    if (ra && rh) { const [ta, th] = hkOnTrack(rl, [ra, rh]); rd = ` · the reading ${Math.round(+ra.value)}–${Math.round(+rh.value)}${ta != null && th != null ? `, on track for ${Math.round(ta)}–${Math.round(th)}` : ''}`; }
+    if (ra && rh) { const [ta, th] = hkOnTrack(rl, [ra, rh]); rd = ` · the reading ${nwr(Math.round(+ra.value), Math.round(+rh.value))}${ta != null && th != null ? `, on track for ${nwr(Math.round(ta), Math.round(th))}` : ''}`; }
     return `<div class="lw hksh" title="Shots on goal tonight from Real's team box, and how many of them went in (none said in a shoot-out); the reading's own shots on goal and where they are on track to end, as the Projections tab has them. Display only.">Shots ${b(sog[0], sog[1], `${A} ${sog[0]}`)} – ${b(sog[1], sog[0], `${H} ${sog[1]}`)}${fin}${rd}</div>`;
   }
   /** The Total tile's goalies in net now, their saves tonight against their own last games the reading read (`hk.g`) — '' otherwise. */
@@ -29489,7 +29492,9 @@ Answer with the JSON object described by the response format.`;
   const CAT_PART = { nba: 'Halves & quarters', wnba: 'Halves & quarters', ncaaw: 'Halves & quarters', ncaam: 'Halves', nfl: 'Halves & quarters', ncaaf: 'Halves & quarters', soccer: 'Halves', nhl: 'Periods', mlb: 'Innings', ncaabb: 'Innings', tennis: 'Sets' };
   const CAT_PART_RE = /half|period|quarter|\binnings?\b|\b(1st|2nd|3rd|4th|5th)\b|\bq[1-4]\b|\b[1-4]q\b|\bh[12]\b|\b[12]h\b|\bset\s*[1-5]\b|first five|\bf5\b/i;
   const CAT_WIN = /moneyline|\bml\b|spread|handicap|run ?line|puck ?line|to win|winner|match result|\b1x2\b|3[- ]?way|draw no bet|double chance|\bdnb\b|\bresult\b/i;
-  const CAT_ORDER = ['win', 'total', 'part', 'count', 'other'];
+  const CAT_ORDER = ['win', 'spread', 'total', 'part', 'count', 'other'];
+  /** 1.70.7 F5 — a spread, handicap, run line or puck line of the whole game has its own group, under the Spread tile's name, never "Who wins" (the critique: "Spread cards also sit under the WHO WINS heading"). */
+  const CAT_SPREAD = /spread|handicap|run ?line|puck ?line/i;
   /** A prop's group: its stat as the market names it ("Points", "Pts + Reb + Ast"), without "Player", "Total", "(own line)". */
   /* (1.69.0 (h2), D7: "Pts + Reb + Ast" and "Points + Rebounds + Assists" under two headings — the same stat in two wordings) A market whose
    * words are the stat PROP_STATS reads first for it (propValue's own entry) and nothing else is grouped by that stat's one name; a market
@@ -29505,6 +29510,7 @@ Answer with the JSON object described by the response format.`;
     const mk = String(t?.market || ''), all = `${mk} ${t?.pick || ''}`;
     if (CAT_PART_RE.test(mk) && !/rest[\s-]+of|remaining|from now/i.test(mk)) return { k: 'part', name: CAT_PART[sport] || 'Parts of the game' };
     if (countsOf(t) || (!t?.counts && isTeamStatMarket(mk))) return { k: 'count', name: 'Team numbers' };
+    if (CAT_SPREAD.test(mk) && !/total|over|under/i.test(mk)) return { k: 'spread', name: 'Spread' };
     if (CAT_WIN.test(mk) && !/total|over|under/i.test(mk)) return { k: 'win', name: 'Who wins' };
     if (/total|\bover\b|\bunder\b|points|goals|runs|games/i.test(all)) return { k: 'total', name: CAT_UNIT[OWN_FAMILY[sport]] || (sport === 'tennis' ? 'Games & sets' : 'Totals') };
     if (CAT_WIN.test(mk)) return { k: 'win', name: 'Who wins' };
@@ -33464,6 +33470,23 @@ Answer with the JSON object described by the response format.`;
   }
   /** The words under a replaced winner: "CHI to win: a coin flip" — never its red number. */
   const winLeanTxt = (W, rec = cur.data) => `${W.draw ? 'A draw' : `${esc(ky(W.lean, rec))} to win`}: ${W.leanC < UNLIKELY ? 'unlikely' : 'a coin flip'}`;
+  /* 1.70.7 F5 (the second design critique: "The Winner tile leads with a spread: the big number is 'RIV +10.5 97% now' while its own small
+   * line says 'RIV to win: a coin flip now'"; the user approved "the Winner tile's big number is the chance to win") — the tile leads with
+   * who wins: at the winner's bar its chance ("RIV 64% now", as before), under it the coin flip and its lean — never a red number, 1.28's
+   * rule —; the line at your bar closest to a plain win that 1.28 / 1.63.3 put there — a + handicap, draw no bet, a double chance
+   * (winRowTxt) — is a second, smaller row (wrow2), never the tile's big number. F39: at the final a coin
+   * flip says who won and how it leaned — "✓ LKP won — leaned LKP" —, never "✓ coin flip". Display only. */
+  const winRow2 = (txt, c, mark = '', now = false) => `<div class="ts wrow2">${mark}<span class="dim">The line at your bar:</span> <b>${txt}</b> <span class="${confClass(c)}">${gradeHtml(c)}</span>${now ? ' <span class="dim">now</span>' : ''}</div>`;
+  function winLeadTile(W, r, nm, fin) {
+    const g = cur.game, sp = cur.sport || r?.sport, who = W.draw ? 'A draw' : esc(ky(W.lean, r)), row = W.kind === 'row' ? winRow2(esc(ky(W.txt, r)), W.c, stateMark(fin(W.t))) : '';
+    if (g && playedOut(g)) {
+      const d = (+g.awayTeamScore || 0) - (+g.homeTeamScore || 0), sd = W.draw ? null : sideIn(String(W.lean || ''), nm);
+      const res = W.draw ? (d === 0 ? 'won' : 'lost') : sd && (d || sp === 'soccer') ? (d && (sd === 'a') === (d > 0) ? 'won' : 'lost') : '';
+      const out = d ? `${esc(ky(tkOf(nm, d > 0 ? 'a' : 'h'), r))} won` : sp === 'soccer' ? 'A draw' : 'Level';
+      return tileHtml('Winner', `${stateMark(res)}${out} <span class="dim small">— leaned ${W.draw ? 'a draw' : who}</span>${row}`);
+    }
+    return tileHtml('Winner', `<span class="dim">coin flip</span><div class="ts">leans ${W.draw ? 'a draw' : who}</div>${row}`); // (1.28: a winner in the red is never shown as a red number — the lead is who it leans to, never a spread)
+  }
   /** 1.29 — the score at a reading's moment ({ away, home }; a pre-game reading's 0-0) when the live game has moved on from it, else null:
    *  the body's "The score has moved since this reading was made" and the head title's "read at 1-1: …" use this one test. */
   const movedSince = (r, g0 = cur.game) => { const was = r?.live || (g0 && isLive(g0) ? { away: 0, home: 0 } : null); return g0 && isLive(g0) && was && (+was.away !== +(g0.awayTeamScore || 0) || +was.home !== +(g0.homeTeamScore || 0)) ? was : null; };
@@ -33829,7 +33852,10 @@ Answer with the JSON object described by the response format.`;
       const svg = ppSvg(P, { refs: o.refs, per: (PERIOD_MIN[sp] || 0) * 60, fmt: f }); if (!svg) return '';
       const star = (o.refs || []).some(r => r.star), wk = i => (P[i][2] ? ', worked out' : ''), words = ih - il >= 0.05 ? `high ${f(ih)} (${ppWhen(P[hiI][0], sp)}${wk(hiI)}) · low ${f(il)} (${ppWhen(P[loI][0], sp)}${wk(loI)}) · now ${f(last[1])}` : `steady at ${f(last[1])}`;
       const tip = `Where the ${o.what || 'total'} has been on track for ${ppSince(P[0][0], sp).replace(/^S/, 's')}, as this browser priced it${ppFillTip(P)} — the reading's numbers, not a price: its high and its low marked, the line this tile names at your bar${star ? ' and your ★ lines' : ''} drawn across. Display only.`;
-      return `<div class="lw ppw${star ? ' nolog' : ''}" title="${esc(tip)}">${svg}<div class="dim">${esc(ppSince(P[0][0], sp))}${esc(ppFillSaid(P, sp))}: ${esc(words)}</div></div>`;
+      // (1.70.7 F11: the caption said again what the chart draws — 4–5 lines in a tile; it says the high and the low alone, the moments, the
+      //  number now and what was worked out in its own hover)
+      const short = ih - il >= 0.05 ? `high ${f(ih)} · low ${f(il)}` : `steady at ${f(last[1])}`;
+      return `<div class="lw ppw${star ? ' nolog' : ''}" title="${esc(tip)}">${svg}<div class="dim" title="${esc(`${ppSince(P[0][0], sp)}${ppFillSaid(P, sp)}: ${words}`)}">${esc(short)}</div></div>`;
     } catch { return ''; }
   }
   /** Your ★ lines of the game's total (tk: its bet's key) as the chart's lines across. */
@@ -37851,16 +37877,19 @@ Answer with the JSON object described by the response format.`;
       const plain = top.k ? winCards.filter(y => y.wn.d === top.s && y.wn.need === 1).sort((u, v) => v.x.pct - u.x.pct)[0] : null;
       if (plain && pc < winBar()) return cardTile(plain.x, read);
       if (pc >= winBar()) return (say(top.k ? esc(ky(top.k, r)) : 'A draw', pc), { html: tileHtml('Winner', `${top.k ? esc(ky(top.k, r)) : 'A draw'} <span class="${confClass(pc)}">${gradeHtml(pc)}</span> <span class="dim small">now</span><div class="ts">${read}</div>`, pc) });
-      const draw = !top.k, lean = draw ? 'A draw' : `${esc(ky(top.k, r))} to win`, leanTxt = `${lean}: ${pc < UNLIKELY ? 'unlikely' : 'a coin flip'} now`;
+      const draw = !top.k;
       let best = null;
       for (const { x, wn } of winCards) {
         if (draw ? wn.need > 0 : wn.d !== top.s || wn.need >= 1) continue;
         const dist = Math.abs(wn.need - (draw ? 0 : 1));
         if (!best || dist < best.dist || (dist === best.dist && x.pct > best.x.pct)) best = { x, dist };
       }
-      if (best) return cardTile(best.x, `${leanTxt} · ${read}`);
-      say(`Coin flip · leans ${draw ? 'a draw' : esc(ky(top.k, r))}`, null);
-      return { html: tileHtml('Winner', `<span class="dim">coin flip</span><div class="ts">leans ${draw ? 'a draw' : esc(ky(top.k, r))} now — no winner line at your bar · ${read}</div>`) };
+      // (1.70.7 F5: the tile leads with who wins — under the bar the coin flip and its lean, never a red number (1.28) —; the Live card
+      //  closest to a plain win — a handicap, draw no bet, a double chance — is its second row, at the card's own chance now; its key still
+      //  keeps that line off the Spread tile — WLk)
+      const lw = draw ? 'a draw' : esc(ky(top.k, r)); say(`Coin flip · leans ${lw}`, null);
+      const row = best ? winRow2(esc(ky(winRowTxt(best.x.t, namesOf(best.x.rec), best.x.rec?.sport || sp), best.x.rec)), best.x.pct, '', true) : '';
+      return { k: best ? best.x.k : undefined, html: tileHtml('Winner', `<span class="dim">coin flip</span><div class="ts">leans ${lw} now${best ? '' : ' — no winner line at your bar'} · ${read}</div>${row}`) };
     };
     // (1.47) In the Live view a Spread or Total tile whose pick fell under your bar (or lost) takes the Live cards' line for that question —
     // the next line at your bar, as the cards replace it —, else the best card of that kind at your bar, else "nothing at your bar now";
@@ -37907,8 +37936,7 @@ Answer with the JSON object described by the response format.`;
     let LS = null, LT = null; if (ladOn && LTL) { try { LS = ladSpread(r, spHint, WLk); } catch (e) { noteOnce('The Spread tile could not list its lines', errLine(e)); } try { LT = ladTot(r); } catch (e) { noteOnce('The Total tile could not list its lines', errLine(e)); } }
     const ladTile = (k, x, L) => (!L ? tnTileAdd(k, r, x) /* (1.68.0 (g): tennis's games and sets in play) */ : tileHtml(k, L.html).replace('<div class="tile">', '<div class="tile lad">'));
     const tiles = [
-      hkPreWin(WL ? hkWinTile(pushTile(wn3Tile(WL, WL0 && !WL0.k ? wn3o : null, r, nm), r, nm), r, nm) /* (1.65.0 d: who's pushing now — 1.67.0 (f): the NHL's overtime and after-two lines; 1.67.0 (g): soccer's three outcomes now) */ : W && W.kind === 'row' ? tileHtml('Winner', `${stateMark(finOf(W.t))}${esc(ky(W.txt, r))} <span class="${confClass(W.c)}">${gradeHtml(W.c)}</span><div class="ts">${winLeanTxt(W, r)}</div>`, W.c) // (1.28: a winner in the red shows the row closest to a plain win for it, at the red line or above — winnerShown)
-        : W && W.kind === 'flip' ? tileHtml('Winner', `${(() => { const g = cur.game; if (!g || !playedOut(g)) return ''; const d = (+g.awayTeamScore || 0) - (+g.homeTeamScore || 0), sd = W.draw ? null : sideIn(String(W.lean || ''), nm); return W.draw ? stateMark(d === 0 ? 'won' : 'lost') : sd && (d || (cur.sport || r.sport) === 'soccer') ? stateMark(d && (sd === 'a') === (d > 0) ? 'won' : 'lost') : ''; })()}<span class="dim">coin flip</span><div class="ts">leans ${W.draw ? 'a draw' : esc(ky(W.lean, r))}</div>`) // (1.63.1: at the final, how its lean ended — never "coin flip leans TOR" with no mark)
+      hkPreWin(WL ? hkWinTile(pushTile(wn3Tile(WL, WL0 && !WL0.k ? wn3o : null, r, nm), r, nm), r, nm) /* (1.65.0 d: who's pushing now — 1.67.0 (f): the NHL's overtime and after-two lines; 1.67.0 (g): soccer's three outcomes now) */ : W && (W.kind === 'row' || W.kind === 'flip') ? winLeadTile(W, r, nm, finOf) // (1.70.7 F5: under the winner's bar the big number is the chance to win, the line at your bar a second row; F39: a coin flip's final says who won and how it leaned — winLeadTile)
         : tileHtml('Winner', `${(() => { const g = cur.game, sd = g && playedOut(g) ? sideIn(String(p.winner?.team || ''), nm) : null, d = sd ? (+g.awayTeamScore || 0) - (+g.homeTeamScore || 0) : 0; return sd && (d || (cur.sport || r.sport) === 'soccer') ? stateMark(d && (sd === 'a') === (d > 0) ? 'won' : 'lost') : ''; })()}${esc(ky(p.winner?.team, r))} <span class="${(cur.sport || r.sport) === 'golf' ? '' : confClass(p.winner?.win_probability)}">${gradeHtml(p.winner?.win_probability || 0)}</span>`, (cur.sport || r.sport) === 'golf' ? null : p.winner?.win_probability), r, nm) /* (1.68.0 (e): the NHL before the game — likely in net and his rest, bad nights, PDO) */,
       ladTile('Spread', tyTile(tile('Spread', isSpread), r), LS), ladTile('Total', (x => { const gT = LT ? '' : gameTotHtml(r, !!x, false); return !gT ? x : x ? x.replace(/<\/div>$/, `${gT}</div>`) : tileHtml('Total', gT); })(tile('Total', (tnGamesTotAny = [...TP.show, ...TP.folded.map(f => f.t), ...(TP.hidden || [])].some(tnGamesTot), isTotalTile))), LT), // (1.63: the game's whole total, always; 1.63.5: in play, its lines — ladTile)
       tnTileHtml(r), // (1.67.0 (i): tennis — the set maths before and during the match, the load and the meetings, the match in numbers at the final)
@@ -38092,8 +38120,14 @@ Answer with the JSON object described by the response format.`;
       + pauseNow
       + (moved && FOLLOW_SPORTS.has(cur.sport || r.sport) ? `<div class="warn note">The score has moved since this reading was made (${+was.away || 0}-${+was.home || 0} then) — its picks and grades are as read then; the line under each says how it's going.</div>` : '') : pauseNow;
 
-    const agRows = [...planT.against, ...planP.against].filter(x => x.rows.length), nAgainst = agRows.reduce((n, x) => n + x.rows.length, 0); // bets, one each — not every copy
-    const disagree = nAgainst ? `<div class="warn"><b>This reading disagrees with ${nAgainst === 1 ? 'a pick' : `${nAgainst} picks`} from ${esc([...new Set(agRows.map(x => `the ${x.e.what} reading`))].join(' and '))}.</b> <span class="after">The score moving isn't a reason to switch sides: a pick on the other side is only shown when the numbers clear it by a margin, and the earlier ${nAgainst === 1 ? 'pick stays' : 'picks stay'} tracked under the picks.</span></div>` : '';
+    const agRows = [...planT.against, ...planP.against.map(x => ({ ...x, isProp: true }))].filter(x => x.rows.length), nAgainst = agRows.reduce((n, x) => n + x.rows.length, 0); // bets, one each — not every copy
+    // (1.70.7 F34, the critique: the banner "doesn't name the pick it disagrees with" — it names both: this reading's line and the earlier
+    //  pick it takes the other side of, as the earlier pick's own row says it — nowTxt's rule —, and points at where that pick is followed)
+    const agPair = (() => { try { const sp = r.sport || cur.sport, say = (x, isP, R) => (isP ? `${x.player} ${x.promoted ? x.alt_line : `${x.pick === 'over' ? 'Over' : 'Under'} ${x.line}`}` : ky(teamPickTxt(x, !!x.promoted), R));
+      for (const { e, rows, isProp } of agRows) for (const t of rows) { const b = betObj(t, !!isProp, !!t.promoted, namesOf(e) || nm, sp, e.at, e.live); if (!b) continue;
+        for (const c of (isProp ? PP.show : TP.show)) { const rel = betRelation(b, betObj(c, !!isProp, !!c.promoted, nm, sp, r.at, r.live)); if (!rel || rel === 'same' || rel === 'rung' || !(rel === 'against' || rel.side)) continue;
+          return ` It has <b>${esc(lnMinus(say(c, isProp, r)))}</b> (${shownConf(c)}%) — your ${esc(e.what)} pick was <b>${esc(lnMinus(say(t, isProp, e.names ? e : r)))}</b> (${shownConf(t)}%), still tracked under the picks ↓.`; } } } catch { /* the banner as before */ } return ''; })();
+    const disagree = nAgainst ? `<div class="warn"><b>This reading disagrees with ${nAgainst === 1 ? 'a pick' : `${nAgainst} picks`} from ${esc([...new Set(agRows.map(x => `the ${x.e.what} reading`))].join(' and '))}.</b>${agPair} <span class="after">The score moving isn't a reason to switch sides: a pick on the other side is only shown when the numbers clear it by a margin${agPair ? '' : `, and the earlier ${nAgainst === 1 ? 'pick stays' : 'picks stay'} tracked under the picks`}.</span></div>` : '';
     const working = quiet ? '' : workLineHtml(); // (1.28: with Cancel; a deep reading's stage and clock)
     return `<div class="gamerow"><span class="game">${esc(r.label || '')}${socCupHtml(r)}${cur.offPage ? ' · last game you opened' : ''}</span><span class="sp"></span>${switcher}</div>${cur.offPage && cur.unseen && cur.unseen.path === location.pathname ? `<div class="warn note">${unseenTxt()} Until then this is the last game you opened.</div>` : ''}${working}${holdNote(r)}${bglNote(r)}${lnNote(r)}${fdQbNote(r)}${evNote(r)}${op2Note(r)}${liveNow}${finalNow}${disagree}<div class="headline">${tiles}</div>${cbHtml(r)}${tcHtml(r)}${mbHtml()}
       <div class="tabs${tabs.length > 6 ? ' more' : tabs.length > 5 ? ' many' : ''}">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${view.tab === k ? 'on' : ''}">${l}${quiet && !ledOn && view.tab === k ? workLed() : ''}</button>`).join('')}</div>

@@ -23,7 +23,8 @@ part('the groups fold', () => {
   const row = x => `<div class="row" data-fl="${x.t.pick}">${x.t.pick}</div>`;
   const h0 = X.groupHtml(items, false, 'nba', row);
   const heads = [...h0.matchAll(/<div class="cat" data-act="cat" data-k="([^"]+)"[^>]*aria-expanded="(true|false)"/g)].map(m => [m[1], m[2]]);
-  check('every group heading folds (data-act "cat"), keyed by team / prop and the group: who wins, points, halves, team numbers', JSON.stringify(heads.map(x => x[0])) === JSON.stringify(['t|win', 't|total', 't|part', 't|count']) && heads.every(x => x[1] === 'true'), heads);
+  // (1.70.7 F5: the Spread pick has its own group, "Spread" — 't|spread' — where it sat under "Who wins", 't|win')
+  check('every group heading folds (data-act "cat"), keyed by team / prop and the group: spread, points, halves, team numbers', JSON.stringify(heads.map(x => x[0])) === JSON.stringify(['t|spread', 't|total', 't|part', 't|count']) && heads.every(x => x[1] === 'true'), heads);
   check('…each group\'s cards inside its own box, under its heading', (h0.match(/<div class="catg">/g) || []).length === 4 && /class="catb"><div class="row" data-fl="Over 88\.5">/.test(h0), h0.slice(0, 400));
   check('a tap shuts "Halves & quarters" — kept in storage', X.catToggle('t|part') === true && JSON.stringify(store.catShut) === JSON.stringify(['t|part']));
   const h1 = X.groupHtml(items, false, 'nba', row);

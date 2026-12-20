@@ -192,6 +192,10 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
     const mk = (file = null) => load(WANT, { settings: { totalsHigh: false, minConf: T, learn: true } }, file ? { file } : {});
     const S0 = mk(); const { FX, moment, build } = require('./_sgp_fx')(S0, T);
     const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+    // (1.70.7 F5: the Winner tile under the bar leads with who wins — "coin flip · leans FUL" — and the line at your bar is its second row,
+    //  "The line at your bar: FUL or Draw 75% now"; as146 writes a tile back in 1.46's words — "FUL or Draw 75% now FUL to win: a coin flip
+    //  now" — so the checks below still read 1.46's tile, word for word)
+    const as146 = w => String(w).replace(/^Winner coin flip leans (.+?)( now)?( · read at [^]*?)? The line at your bar: (.+?) (\d+%)( now)?$/, (m, side, nw, rd, ln, pc, nw2) => `Winner ${ln} ${pc}${nw2 || ''} ${side === 'a draw' ? 'A draw' : `${side} to win`}: a coin flip${nw || ''}${rd || ''}`);
     const tilesOf = h => String(h).replace(/<div class="gtot">[\s\S]*?<\/div>/g, '').split('class="tile').slice(1).map(x => strip('<' + x.split('</div></div>')[0]));
     // (1.63.5: a Live view tile in play lists its lines — nested — read whole)
     // (1.70.3 (C): soccer's corners and cards rows under the goals' carry their own "on track for" — a corners or cards card's number, not the
@@ -210,7 +214,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
       X.view.tab = 'team'; X.view.lmode = o.lmode ?? null; if (o.which) X.view.which = o.which;
       const h = String(X.predHtml()), tl = tilesOf(h);
       const lad = !o.lmode && /<div class="tile lad">/.test(h); // (1.63.5: the Live view's tiles in play — their lines, read whole)
-      return { h, W: tl.find(x => /^Winner/.test(x)) || '', Sp: lad ? strip(tileOf(h, 'Spread')) : tl.find(x => /^Spread/.test(x)) || '', To: lad ? strip(noCnt(tileOf(h, 'Total'))) : tl.find(x => /^Total/.test(x)) || '', SpL: ladRows(tileOf(h, 'Spread')), ToL: ladRows(tileOf(h, 'Total')) };
+      return { h, W: as146(tl.find(x => /^Winner/.test(x)) || ''), Sp: lad ? strip(tileOf(h, 'Spread')) : tl.find(x => /^Spread/.test(x)) || '', To: lad ? strip(noCnt(tileOf(h, 'Total'))) : tl.find(x => /^Total/.test(x)) || '', SpL: ladRows(tileOf(h, 'Spread')), ToL: ladRows(tileOf(h, 'Total')) };
     };
     { // the user's case: the likeliest outcome under the winner's bar
       const X = mk(), s = scene(X, 1, 1, 45), m = /^Winner FUL or Draw (\d+)% now FUL to win: a coin flip now · read at 1-1: FUL or Draw 66%$/.exec(s.W);
@@ -297,7 +301,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
       { const f = () => { const X = mk.apply(null, arguments); return X; };
         const pre = file => { const Y = mk(file), mp = moment(FX.soccer()), bp = build(Y, mp), r = { ...bp.saved, kind: 'pre', at: Date.now() - 400000, bar: T };
           Object.assign(Y.cur, { sport: 'soccer', key: 'soccer:7', gameId: 7, game: { id: 7, sport: 'soccer', status: 'scheduled', isClosed: false, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'FUL' }, homeTeam: { key: 'TOT' }, dateTime: new Date(Date.now() + 3600e3).toISOString(), awayTeamScore: 0, homeTeamScore: 0 }, gameAt: Date.now(), data: r, preds: { pre: r, live: null, half: null, live2: null }, phase: 'done' });
-          Y.view.tab = 'team'; Y.view.lmode = null; return tilesOf(String(Y.predHtml())); };
+          Y.view.tab = 'team'; Y.view.lmode = null; return tilesOf(String(Y.predHtml())).map(as146); };
         void f; const a = pre(null), z = pre(oldFile);
         check('before the game: the tiles exactly 1.46\'s', JSON.stringify(a) === JSON.stringify(z) && a.length >= 2, [a, z]); }
       try { fs.unlinkSync(oldFile); } catch {}
