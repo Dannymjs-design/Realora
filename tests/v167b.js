@@ -81,7 +81,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('…tapped: the six picked ("Picked · 6 · 6 to read")', /Picked · 6\s*· 6 to read/.test(await look()), (await look()).match(/Picked.{0,40}/)?.[0]);
   await click('[data-act="pickRead"]'); await sleep(600);
   const hd = await head();
-  check('"Read them": the head names the list — "🎯 <its day> · NBA · D/6 read" (never "Prediction ready to run")', /🎯 \S{3} \S{3} \d{1,2} · NBA · \d\/6 read/.test(hd) && !/Prediction ready to run/.test(hd), hd);
+  check('"Read them": the head names the list — "🎯 <its day> · NBA · D/6 read" (never "Prediction ready to run")', /(?:🎯 )?\S{3} \S{3} \d{1,2} · NBA · \d\/6 read/.test(hd) /* (1.70.7 F26: the list's head title carries no 🎯 of its own) */ && !/Prediction ready to run/.test(hd), hd);
   const all = await until(async () => { for (const id of IDS) if (!(await rec(id))) return false; return true; }, 120000);
   check('all six read and saved', all);
   await until(async () => /Best team picks/.test(await look()) && !/Reading \d at once/.test(await look()), 20000);

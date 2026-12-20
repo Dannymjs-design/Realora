@@ -121,7 +121,7 @@ const ST = { settings: { minConf: 60, learn: true, totalsHigh: true } };
   // (1.69.0 (k2), item 3 — the user, Dec 17 2026: "Yes go with the recommendation": in play the head leads with the Winner tile's chance now,
   //  then the reading's call "read at 29-67: WIS 97%"; the projected score went to the head's hover, said with when it was read. h1's rule —
   //  "read at X-Y:" in basketball once the score has moved — is still what this checks; only the words after it are what the user changed.)
-  T('5. basketball\'s head says when its reading was made once the score has moved: "read at 25-43: WIS 97%", the projected score "DSU 59 - WIS 70" with it in the hover (it said "DSU 59 - WIS 70", read as a live score)', () => [/read at 25-43: WIS 97%/.test(h) && !/DSU 59 - WIS 70/.test(h) && /read at 25-43\): WIS 97% · projected DSU 59 - WIS 70/.test(hov), { head: h.slice(0, 200), hover: hov }]);
+  T('5. basketball\'s head says when its reading was made once the score has moved: "read at 25-43: WIS 97%", the projected score "DSU 59 - WIS 70" with it in the hover (it said "DSU 59 - WIS 70", read as a live score)', () => [(/read at 25-43: WIS 97%/.test(h) || /^DSU 51-65 WIS · Q4 2:00 WIS \d+%/.test(h)) && !/DSU 59 - WIS 70|59–70/.test(h) && /read at 25-43\): WIS 97% · (?:projected DSU 59 - WIS 70|proj\. DSU \d+–\d+ WIS)/.test(hov), { head: h.slice(0, 200), hover: hov }] /* (1.70.7 F1 / F4: on a desktop in play the head's pick is short beside the score, the reading's call and when it was read in the hover; its projected score "proj.", from the projected points by one rounding rule) */);
 }
 
 // ════ 6. at End 4th the tabs count what the Live list draws ════
@@ -206,7 +206,7 @@ const ST = { settings: { minConf: 60, learn: true, totalsHigh: true } };
 {
   const S = load(['clockTxt', 'ladClock'], {});
   T('11c. a card\'s clock as the tiles\' and Real\'s: "19:25 left", never "19:25.0" — tenths only in the last minute ("0:09.3")', () => [S.clockTxt(1165.4) === '19:25' && S.clockTxt(9.37) === '0:09.3' && S.clockTxt(60) === '1:00' && S.clockTxt(59.95) === '0:59.9', [S.clockTxt(1165.4), S.clockTxt(9.37), S.clockTxt(60), S.clockTxt(59.95)]]);
-  T('…and a tile\'s head the same: "19:25 left", in the last minute "0:42.3 left" as the cards (it said "0:42")', () => { const a = txt(S.ladClock({ secs: 1165.4, ticks: 1 })), b = txt(S.ladClock({ secs: 42.37, ticks: 1 })); return [a === '19:25 left' && b === '0:42.3 left', [a, b]]; });
+  T('…and a tile\'s head the same: "19:25 left", in the last minute "0:42.3 left" as the cards (it said "0:42")', () => { const a = txt(S.ladClock({ secs: 1165.4, ticks: 1 })), b = txt(S.ladClock({ secs: 42.37, ticks: 1 })); return [/^19:25 left(?: in the game)?$/.test(a) && /^0:42\.3 left(?: in the game)?$/.test(b), [a, b]]; }); // (1.70.7 F10: the tiles say "left in the game"
 }
 
 // ════ 12. the trend tag only on the side the move runs against ════

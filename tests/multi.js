@@ -123,7 +123,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // 4) the list's view
   await until(async () => !(await q('.working')) && /Best team picks across the games/.test(await look()), 20000);
   const list = await look();
-  check('each game with its winner and projected score — basketball\'s in whole points, hockey\'s to a tenth (2.6-3.4, never "3-3")', /BOS @ DAL.*DAL[^@]*74%.*BOS 104-114 DAL/.test(list) && /LAL @ NOP.*NOP[^@]*70%.*LAL 108-116 NOP/.test(list) && /BOS @ TOR.*TOR[^@]*62%.*BOS 2\.6-3\.4 TOR/.test(list), list.slice(0, 400));
+  check('each game with its winner and projected score — basketball\'s in whole points, hockey\'s to a tenth (2.6-3.4, never "3-3")', /BOS @ DAL.*DAL[^@]*74%.*BOS 104[-–]114 DAL/.test(list) && /LAL @ NOP.*NOP[^@]*70%.*LAL 108[-–]116 NOP/.test(list) && /BOS @ TOR.*TOR[^@]*62%.*BOS 2\.6[-–]3\.4 TOR/.test(list) /* (1.70.7 F4: "proj. BOS 104–114 DAL", the projected score never in the live score's form) */, list.slice(0, 400));
   const best = txt(await q('.best'));
   check('"Best team picks across the games": team picks from all three games', /BOS @ DAL ·/.test(best) && /LAL @ NOP ·/.test(best) && /BOS @ TOR ·/.test(best), best.slice(0, 400));
   if (/data-act="multiAlt"/.test(await p.evaluate(() => document.getElementById('real-predictor').shadowRoot.innerHTML))) check('…(1.53) player props among the legs where they are at your bar, the alt lines in a fold of their own (▸ Alt lines)', (r78.pred.player_props || []).length === 1 && !/· alt\b/.test(best), (r78.pred.player_props || []).length);

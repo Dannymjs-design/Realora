@@ -238,7 +238,11 @@ const nhlTab = (lightAt, more = {}) => tab({ id: 501, sport: 'nhl', reading: NHL
     //  rule for "read at 1-1:" kept —, the projected score in the head's hover. It said "TOR 66% · read at 1-1: BOS 2.7 - TOR 3.3".)
     const hov = (R.cur.data = rec, R.cur.preds = { pre: null, live: rec, half: null, live2: null }, R.cur.game = nhl(3, 1, 2, 5), (/<b title="([^"]*)"/.exec(R.headHtml()) || [])[1] || '');
     check('the head says when the reading\'s call was made once the live score has moved ("BOS N% now · read at 1-1: TOR 66%"; a pre-game one "pre-game: …"; the projected score in its hover) — never the live score as the reading\'s',
-      /^BOS \d+% now · read at 1-1: TOR 66%/.test(moved) && !/3-1/.test(moved) && /^TOR \d+% now · as read: TOR 66%/.test(same) && !/read at/.test(same) && /now · pre-game: TOR 66%/.test(preMoved) && /projected BOS 2\.7 - TOR 3\.3/.test(hov), { moved, same, preMoved, hov });
+      // (1.70.7 F1 — the critique of Dec 20 2026, "Lets do it all": beside Real's score in the head the pick was cut to "RIV …"; on a desktop in
+      //  play the head now says the chance now alone — no "now ·", no "as read" —, and the reading's call, as when it was read, and its projected
+      //  score ("proj.", F4) are in the hover. The older form is still read for an older copy — RP_FILE.)
+      ((/^BOS \d+% now · read at 1-1: TOR 66%/.test(moved) && /^TOR \d+% now · as read: TOR 66%/.test(same) && /now · pre-game: TOR 66%/.test(preMoved) && /projected BOS 2\.7 - TOR 3\.3/.test(hov))
+        || (/^BOS \d+% 🎯/.test(moved) && /^TOR \d+% 🎯/.test(same) && !/now|as read|read at|pre-game/.test(preMoved) && /read at 1-1\): TOR 66% · proj\. BOS 2\.7–3\.3 TOR/.test(hov))) && !/3-1/.test(moved) && !/read at/.test(same), { moved, same, preMoved, hov });
     check('…the same test as the body\'s "The score has moved since this reading was made"', !!R.movedSince(rec, nhl(3, 1, 2, 5)) && !R.movedSince(rec, nhl(1, 1, 2, 5)) && !R.movedSince(rec, { ...nhl(3, 1, 3, 0), status: 'closed', isClosed: true }), null);
   }
 
