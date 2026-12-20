@@ -141,7 +141,7 @@ const { load, check, done } = require('./_script');
     check('…and a results notice is waiting: the game, its final, each reading\'s record, settled (the review still to come)', news && news.kind === 'settled' && news.slots.pre.w === 4 && news.slots.pre.l === 2 && news.final.away === 112 && news.wait >= 2, news);
     const T = S.newsText([news])[0];
     check('…its words: the game and final, each reading\'s record, whose numbers — never a %, a letter grade or NaN', /BOS @ DAL · final 112-104/.test(T.head) && /Pre-game 4-2/.test(T.recs) && /Real.s final box/.test(T.by) && !/%|NaN|undefined|\b[A-F][+-]?\b(?! @)/.test(T.head.replace('BOS @ DAL', '') + T.recs + T.by), T);
-    S.newsTick();
+    S.view.tab = 'team'; S.newsTick(); S.view.tab = 'results'; // (1.70.7 F19: no results notice while the Results tab is on screen — it comes on another tab)
     check('newsTick claims it in the tab in front (the stand-in page has no body: nothing drawn, only claimed) — one notice per kind', st.gradedNews.items[0].shownKind === 'settled' && st.gradedNews.items[0].shownBy === S.TAB_ID);
     st.gradedNews.items[0].shownBy = 'x'; S.newsTick();
     check('…and never again for the same kind', st.gradedNews.items[0].shownBy === 'x');

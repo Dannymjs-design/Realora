@@ -62,7 +62,8 @@ T('5c. the slot switch, the risk fold and the chips on the phone 36 px or more',
 
 // 7. destructive buttons away from Done
 T('7a. the games list\'s foot holds no "Delete list"; it ends the list\'s own Rename / Pin / Duplicate row', () => {
-  const foot = (/<div class="foot"><span class="sp"><\/span><button class="btn" data-act="multiCopyAll"[^\n]*/.exec(SRC) || [''])[0];
+  // (1.70.7 F17: Copy the list and ★ moved from the foot into the list's "⋯ List" fold, with Rename / Pin / Duplicate / Delete — the foot is Edit games and Done)
+  const foot = (/<div class="foot"><span class="sp"><\/span><button class="btn" data-act="(?:multiCopyAll|multiEdit)"[^\n]*/.exec(SRC) || [''])[0];
   const row = (/data-act="multiAgain"[^\n]*<button class="mxdel" data-act="multiDel"[^\n]*/.exec(SRC) || [''])[0];
   return [foot && !/multiDel/.test(foot) && row, foot.slice(0, 80)];
 });
