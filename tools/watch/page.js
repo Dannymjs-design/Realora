@@ -51,7 +51,7 @@ function initJs({ off = 0, store, version, usage = 'fixed', latency = 400, speed
       let body = {}; try { body = JSON.parse(o.data); } catch (e) {}
       const { sys, msg } = flat(body);
       let ab = false;
-      window.__claudeAns(sys, msg).then(r => { // (a string: the answer after the fixed latency; { s, d, t, stop } from a harness's hook: its status, delay, text)
+      window.__claudeAns(sys, msg, String(o.data || '')).then(r => { // (a string: the answer after the fixed latency; { s, d, t, stop } from a harness's hook: its status, delay, text)
         let st = 200, d = ${latency}, txt = r, stop = 'end_turn'; if (r && typeof r === 'object') { st = r.s || 200; d = r.d == null ? d : r.d; txt = r.t; stop = r.stop || stop; }
         setTimeout(() => { if (ab) return; if (st !== 200) { o.onload({ status: st, responseText: txt || JSON.stringify({ type: 'error', error: { type: st === 529 ? 'overloaded_error' : st === 429 ? 'rate_limit_error' : 'api_error', message: 'stand-in ' + st } }) }); return; }
           o.onload({ status: 200, responseText: JSON.stringify({ id: 'msg_standin', type: 'message', role: 'assistant', model: body.model, stop_reason: stop, usage: usageOf(sys, msg), content: [{ type: 'text', text: txt }] }) }); }, d); });
@@ -90,9 +90,9 @@ async function attach(page, tab, opts) {
       if (tab.dir) try { tab.unans = (tab.unans || 0) + 1; if (tab.unans <= 5) require('fs').writeFileSync(require('path').join(tab.dir, `unanswered-${tab.unans}.txt`), `${String(sys).slice(0, 300)}\n\n----- the message (first 6000 characters) -----\n${String(msg).slice(0, 6000)}\n`); } catch { /* no folder */ } }
     return JSON.stringify(a.o);
   };
-  // opts.claudeHook({ sys, msg, n, what }) → null (as before) | { s: status, d: delay ms, t: text, stop } — stress.js's latency and faults
+  // opts.claudeHook({ sys, msg, n, tab, raw (the request's whole body as the script sent it) }) → null (as before) | { s: status, d: delay ms, t: text, stop } — stress.js's latency and faults
   let cN = 0;
-  await page.exposeFunction('__claudeAns', (sys, msg) => { const n = ++cN; const h = opts.claudeHook ? opts.claudeHook({ sys, msg, n, tab }) : null; if (!h) return claudeOf(sys, msg); if (h.s && h.s !== 200) { tab.claude.push(`(${h.s} from the stand-in)`); return h; } const txt = claudeOf(sys, msg); return { s: 200, d: h.d, t: h.mangle ? h.mangle(txt) : txt, stop: h.stop }; });
+  await page.exposeFunction('__claudeAns', (sys, msg, raw) => { const n = ++cN; const h = opts.claudeHook ? opts.claudeHook({ sys, msg, n, tab, raw }) : null; if (!h) return claudeOf(sys, msg); if (h.s && h.s !== 200) { tab.claude.push(`(${h.s} from the stand-in)`); return h; } const txt = claudeOf(sys, msg); return { s: 200, d: h.d, t: h.mangle ? h.mangle(txt) : txt, stop: h.stop }; });
   await page.exposeFunction('__batch', (method, sub, reqJson) => {
     if (method === 'POST' && !sub) {
       let q = null; try { q = JSON.parse(reqJson); } catch { /* below */ }
