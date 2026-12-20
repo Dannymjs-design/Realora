@@ -28337,7 +28337,9 @@ Answer with the JSON object described by the response format.`;
    *  lower case but the game's team keys and the few short capitals that are names (xG, PP, OT…). Display only. */
   const RK_KEEP = /^(?:XG|PP|PK|OT|FT|FG|QB|RB|WR|TE|NBA|WNBA|NHL|NFL|MLB|KO|PDO|VAR)$/;
   const rkName = (s, rec) => { const ks = new Set(); try { const n = namesOf(rec) || {}; for (const k of [tkOf(n, 'a'), tkOf(n, 'h')]) if (k) ks.add(String(k)); } catch { /* lower case throughout */ }
-    const w = String(s || '').trim().split(/(\s+)/).map(x => (ks.has(x) ? x : RK_KEEP.test(x) ? (x === 'XG' ? 'xG' : x) : x.toLowerCase())).join(''); return w ? `the ${w}` : ''; };
+    let nm = false; const cap = x => x.charAt(0) + x.slice(1).toLowerCase(); // (1.70.7 review: an initial — "J." — and the word after it are a name: "J. Johnson"; a key's possessive stays the key's — "LKP's")
+    const w = String(s || '').trim().split(/(\s+)/).map(x => { if (/^\s+$/.test(x)) return x; const ps = x.match(/^(.+?)('S|’S)$/); const b = ps ? ps[1] : x, sfx = ps ? `${ps[2][0]}s` : '';
+      const o = ks.has(b) ? b : RK_KEEP.test(b) ? (b === 'XG' ? 'xG' : b) : /^[A-Z]\.$/.test(b) ? b : nm ? cap(b) : b.toLowerCase(); nm = /^[A-Z]\.$/.test(b); return o + sfx; }).join(''); return w ? `the ${w}` : ''; };
   function riskHtml(t, st, extra = '', key = '', names, rec = cur.data) { // (1.28: names — another game's reading, the board's; 1.29: rec — the reading whose names keyed() writes it with)
     const R = riskOf(t, rec), txt = R.txt; // (1.34: a line from the reading's numbers is never labelled the panel's — readings saved before it say so in their words) // (a reading from before 1.22 has no risk: the pick's own case against it, written with the reading)
     if (!txt && !extra) return '';
@@ -29551,8 +29553,7 @@ Answer with the JSON object described by the response format.`;
   const EX_KEEP = 'exKeep', EX_PIN = new Set(['chips']);
   function exOn(k) {
     if (EX_PIN.has(k)) { let s = {}; try { s = gv(EX_KEEP, {}) || {}; } catch { s = {}; }
-      if (view.exOpen && k in view.exOpen) { const v = view.exOpen[k] ? 1 : 0; if (s[k] !== v) { try { gs(EX_KEEP, { ...s, [k]: v }); } catch { /* this tab only */ } } return !!v; }
-      if (k in s) return !!s[k]; }
+      if (k in s) return !!s[k]; } // (1.70.7 review: read here, written only by its tap — onClick —, so two tabs never rewrite it on every draw)
     if (view.exOpen && k in view.exOpen) return !!view.exOpen[k];
     if (/^z:/.test(k)) return false; // (1.70.7: a fold that starts shut — ⚙'s explanations, 📈's storage — opened only by a tap, for this tab)
     let m = {}; try { m = gv(EX_KEY, {}) || {}; } catch { m = {}; }
@@ -32196,7 +32197,7 @@ Answer with the JSON object described by the response format.`;
     // (1.42: the same card as Pre-game's — what it was read at and which reading in the chance's title, an in-game reading's name a badge)
     // (1.70.7 F9: an in-game reading's badge is the score it was made at — "81-77" on every card said the score the head already says;
     //  shown only when the game has moved on from it, so the card says it was priced at an older moment — lbSameNow)
-    const src = (rec === cur.preds?.pre && !rec.live) || lbSameNow(rec) ? '' : `<span class="badge2" title=""${esc(`from the ${from}${also ? ` · also ${also.replace(/<[^>]+>/g, '')}` : ''}`)}">${esc(rec === cur.preds?.pre ? 'first look' : readingName(rec))}</span>`;
+    const src = (rec === cur.preds?.pre && !rec.live) || lbSameNow(rec) ? '' : `<span class="badge2" title="${esc(`from the ${from}${also ? ` · also ${also.replace(/<[^>]+>/g, '')}` : ''}`)}">${esc(rec === cur.preds?.pre ? 'first look' : readingName(rec))}</span>`;
     return `<div class="row lbr e-${confClass(pct).slice(2)}" data-fl="${esc(x.fl || x.q)}" data-li="${i}"><div class="pick"><span class="lbl">${carryBadge(t) || ''}${src}${isProp ? `<b>${esc(t.player)}</b>${qsTagHtml(t.player, rec)}${rstTagHtml(t.player, rec)}${mgTagHtml(t.player, rec)}${socTagHtml(t, rec, true)}` : ''}<span class="dim">${esc(ky(t.market, rec))}${t.promoted ? ' · safer line' : ''}</span><b>${line}</b>${lbComboAlso(x)}${tmBadge(t, isProp, rec)}</span>`
       + `<span class="conf lpct ${confClass(pct)}${x.asRead ? ' asr' : ''}" title="${x.asRead ? `As read ${x.c}% — ${fin ? 'the game is over: the review settles it' : pov ? esc(pov) : 'Real\'s live numbers don\'t price it yet'}` : `Its chance now (read at ${x.c}%) — ${isProp ? 're-priced with each read of Real\'s box' : 're-priced as the game runs'}`}">${pct}%</span>${rec === sgpComboRec(cur.data) ? sgpChip(sgpRefOf(t, rec), st?.done, rec) : ''}${mbChip(sgpRefOf(t, rec), rec, st?.done)}${watchChip(t, isProp, rec, st?.done)}${heatHtml(t, isProp, rec)}</div>`
       + `${x.asRead ? `<div class="lbm dim small">${fin ? 'as read — left to the review' : pov ? `as read — ${esc(pov)}` : 'as read — not priced live yet'}</div>` : ''}${st?.done ? '' : cdnHtml(t, rec?.sport || cur.sport)}${riskUpHtml(t, st, rec)}${trackHtml(t, isProp, rec, st)}${isProp && !st?.done ? bbPitHtml(t, rec) + bbPaHtml(t, rec) : ''}${isProp && !st?.done ? hkGkCardHtml(t, rec, st) : ''}${isProp && !st?.done ? fgRzHtml(t, rec) : ''}${isProp && !st?.done ? hbPropHtml(t, st, rec) : ''}${isProp && !st?.done ? scdChipHtml(t, rec) : '' /* (1.68.0 (h): a score Real's box hasn't credited yet) */}${isProp ? plsHtml(t, rec, st) : ''}${reason ? `<div class="why"><span class="wl">Why</span> ${t.promoted && isProp && /\d/.test(String(t.line || '')) ? `<span class="dim">(of the reading's own line, ${esc(`${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`)})</span> ` : ''}${reason}</div>` : ''}${riskHtml(t, st, '', riskKey(`lb${x.gen ? 'g' : 'c'}`, rec?.at, t, isProp, names), names, rec)}${tail}</div>`;
@@ -33541,7 +33542,9 @@ Answer with the JSON object described by the response format.`;
   function winLeadTile(W, r, nm, fin) {
     const g = cur.game, sp = cur.sport || r?.sport, who = W.draw ? 'A draw' : esc(ky(W.lean, r)), row = W.kind === 'row' ? winRow2(esc(ky(W.txt, r)), W.c, stateMark(fin(W.t))) : '';
     if (g && playedOut(g)) {
-      const d = (+g.awayTeamScore || 0) - (+g.homeTeamScore || 0), sd = W.draw ? null : sideIn(String(W.lean || ''), nm);
+      let d = (+g.awayTeamScore || 0) - (+g.homeTeamScore || 0); const sd = W.draw ? null : sideIn(String(W.lean || ''), nm);
+      if (sp === 'ufc') { let E = null; try { E = ufEnd(g); } catch { E = null; } d = E && !E.nc && E.side ? (E.side === 'a' ? 1 : -1) : 0; } // (1.70.7 review: a fight's score is 0-0 at its final — its winner is Real's result, ufEnd)
+      if (!d && sp !== 'soccer') return tileHtml('Winner', `<span class="dim">coin flip</span><div class="ts">leaned ${W.draw ? 'a draw' : who}</div>${row}`); // (1.70.7 review: no winner the panel can read — never "Level", never a mark)
       const res = W.draw ? (d === 0 ? 'won' : 'lost') : sd && (d || sp === 'soccer') ? (d && (sd === 'a') === (d > 0) ? 'won' : 'lost') : '';
       const out = d ? `${esc(ky(tkOf(nm, d > 0 ? 'a' : 'h'), r))} won` : sp === 'soccer' ? 'A draw' : 'Level';
       return tileHtml('Winner', `${stateMark(res)}${out} <span class="dim small">— leaned ${W.draw ? 'a draw' : who}</span>${row}`);
@@ -33619,7 +33622,8 @@ Answer with the JSON object described by the response format.`;
           const lab = !R.live ? 'pre-game' : mv && !phoneNow() ? `read at ${+R.live.away || 0}-${+R.live.home || 0}` : 'as read';
           title = `${lead} · ${lab}: ${was}`; short = lead.replace(/ now$/, ''); bTitle = `The winner's chance now, as the Winner tile has it · the reading's call (${R.live ? `read at ${+R.live.away || 0}-${+R.live.home || 0}` : 'before the game'}): ${was} · ${esc(projScoreTxt(R, mvSp))}`; winHeadDrawn = lead; // (1.70.7 F1: short — "RIV +10.5 97%", no "now ·", no "as read", beside the score on a desktop)
         }
-      } catch { /* the reading's call, as before */ } }
+      } catch { /* the reading's call, as before */ }
+      if (short === call && g0 && isLive(g0) && !fin0) short = `${call} · ${R.live ? 'as read' : 'pre-game'}`; } // (1.70.7 review: with no chance now — the Live board off — the call beside the score says when it was made, never as if it were now)
     else if (cur.phase === 'busy') { title = `${pausedCls() ? 'Paused · ' : ''}${esc(stepTxt() || 'Working…')}`; const sn = workStepN(); short = `${pausedCls() ? 'Paused' : 'Updating'}${sn ? ` · step ${sn[0]} of ${sn[1]}` : ''}`; bTitle = title; } // (1.70.7 F1 / F16: beside the score, the step's number — its words in the hover)
     else if (cur.phase === 'ended') title = 'Game is over — no new prediction';
     else if (cur.phase === 'nokey') title = !view.open && settings.keepAnswers === true ? 'No API key · folded: Real\'s answers aren\'t kept' : noKeyShortOn() ? 'Real Predictor · no API key' : 'Add your Claude API key'; // (1.65.2: raTick keeps nothing while the panel is folded)
@@ -34740,7 +34744,6 @@ Answer with the JSON object described by the response format.`;
   /** Real's own reader found, but Real refused it since its last answer (1.23.7): Real isn't signing this tab in — a reload alone won't do. */
   const readerRefused = () => !!realFn && clientOff > clientOkAt;
   const READER_NO_TXT = 'Real is refusing the panel\'s reads on this tab — check you\'re still signed in to Real, then reload the page (F5). The panel carries on by itself once Real answers.';
-  /** What the panel is doing — unless it is waiting for a sign-in it can't get on this tab (a late start: only a reload helps). */
   /** 1.70.7 F16 — which of a reading's three steps it is on, from its own step's words: Real's data (1), Claude's reading and its check (2), the
    *  picks (3) → [n, 3]; null with no key (no Claude: the gathering is all there is) or for words of none of them. Display only. */
   function workStepN(t = cur.step) {
@@ -34750,6 +34753,7 @@ Answer with the JSON object described by the response format.`;
   /** (1.70.7 F16) The first reading's line under its step: the game's name and the step's number — never words of another step ("Reading Real's
    *  data, then asking Claude" under "Picking against the lines"). */
   const workSubTxt = () => { const sn = workStepN(), nm = cur.data?.label || [cur.game?.awayTeam?.key, cur.game?.homeTeam?.key].filter(Boolean).join(' @ '); return sn ? `${nm ? `${nm} · ` : ''}step ${sn[0]} of ${sn[1]}` : `${keyAny() ? 'Reading Real\'s data, then asking Claude' : 'Reading the game from Real'}`; }; // (1.65.2's words, as v1652_unit reads them)
+  /** What the panel is doing — unless it is waiting for a sign-in it can't get on this tab (a late start: only a reload helps). */
   const stepTxt = () => (cur.waitSign && readerRefused() ? 'Real is refusing the panel\'s reads — check you\'re signed in to Real' : cur.waitSign && lateSeen ? 'Can\'t read Real on this tab — reload the page (F5)' : cur.step);
   const unseenTxt = () => (cur.unseen?.noSign ? (readerRefused() ? `Real opened this game from its own cache. ${READER_NO_TXT}` : lateSeen ? `Real opened this game from its own cache. ${lateTxt('look the game up')}` : UNSIGNED_TXT) : UNSEEN_TXT);
   /* 1.24 — the Projections tab: tap a player for his props (the reading's, as the Props tab has them), or — when the reading has none for him —
@@ -39872,7 +39876,7 @@ Answer with the JSON object described by the response format.`;
     if (t.dataset.which) { if (t.dataset.lm) view.lmode = t.dataset.lm; view.which = t.dataset.which; if (cur.key && (view.overAtOpen || readingsOver(cur.preds) || (cur.game && isEnded(cur.game)))) { whichMem.set(cur.key, view.which); if (whichMem.size > 200) whichMem.delete(whichMem.keys().next().value); } showSaved(); render(); return; } // (1.28: a finished game's choice is kept in this tab)
     const a = t.dataset.act;
     if (a && /^gl[A-Z]/.test(a)) { glAct(a, t); return; } // (1.49: the games list)
-    if (a === 'exFold') { const k = String(t.dataset.k || ''); if (k) { const z = /^z:/.test(k), was = z && typeof t.getAttribute === 'function' && t.getAttribute('aria-expanded') != null ? t.getAttribute('aria-expanded') === 'true' : exOn(k); view.exOpen = { ...(view.exOpen || {}), [k]: !was }; if (z) { try { const lb = t.closest && t.closest('label.chk'), fx = t.closest && t.closest('.exf'), w = lb ? lb.querySelector('.cxd') : fx ? fx.querySelector('.exw') : null; if (w) { w.hidden = was; t.setAttribute('aria-expanded', String(!was)); t.textContent = t.textContent.replace(/^[▸▾]/, was ? '▸' : '▾'); } } catch { /* drawn again below */ } } render(); } return; } // (1.70.7: a fold that starts shut opens in place — ⚙ is patched, not drawn again) // (1.70.6: an explainer folded or opened)
+    if (a === 'exFold') { const k = String(t.dataset.k || ''); if (k) { const z = /^z:/.test(k), was = z && typeof t.getAttribute === 'function' && t.getAttribute('aria-expanded') != null ? t.getAttribute('aria-expanded') === 'true' : exOn(k); view.exOpen = { ...(view.exOpen || {}), [k]: !was }; if (EX_PIN.has(k)) { try { gs(EX_KEEP, { ...(gv(EX_KEEP, {}) || {}), [k]: was ? 0 : 1 }); } catch { /* this tab only: view.exOpen */ } } if (z) { try { const lb = t.closest && t.closest('label.chk'), fx = t.closest && t.closest('.exf'), w = lb ? lb.querySelector('.cxd') : fx ? fx.querySelector('.exw') : null; if (w) { w.hidden = was; t.setAttribute('aria-expanded', String(!was)); t.textContent = t.textContent.replace(/^[▸▾]/, was ? '▸' : '▾'); } } catch { /* drawn again below */ } } render(); } return; } // (1.70.7: a fold that starts shut opens in place — ⚙ is patched, not drawn again) // (1.70.6: an explainer folded or opened)
     if (a === 'pickHead') view.slip = false; // (1.36: 🎯 over my slip)
     if (a === 'pickHead') { if ((view.pick || view.multi) && view.open && !view.settings && !view.record && !view.diag) { view.pick = null; view.multi = null; multiSims.clear(); } else if (view.pick || view.multi) { view.open = true; view.diag = false; view.record = false; if (keyAny()) view.settings = false; settings.open = true; saveSettings(); } else { if (multiAll().length) multiHome(); else pickOpen(); settings.open = true; saveSettings(); } render(); return; } // (1.67.0 (a): on "Your lists" whenever a list is kept) // (1.33: 🎯 — the picker, or back; review: a picker or list under ⚙ / 📈 / 🔧, or with the panel folded, is shown, not closed)
     if (a && /^slip/.test(a) && slipAct(a, t)) return; // (1.36: my slip)
