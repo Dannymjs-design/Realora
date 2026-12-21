@@ -18425,7 +18425,7 @@ Answer with the JSON object described by the response format.`;
     .tile .v { font-weight: 650; font-size: 14px; margin-top: 2px; letter-spacing: -.01em; } .tile .gtot, .pjr { font-size: 11px; font-weight: 450; color: var(--mute); } .tile .gtot { margin-top: 3px; line-height: 1.3; } .tile .gtot b { display: block; font-size: 14px; font-weight: 650; color: var(--txt); } .tile .ts { font-size: 11px; font-weight: 450; color: var(--mute); margin-top: 1px; } .tile .tpj { font-size: 11.5px; font-weight: 450; color: var(--mute); margin-top: 2px; line-height: 1.3; font-variant-numeric: tabular-nums; } .tile .tpj .lp { font-weight: 650; }
     .tile .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--line2); } .tile .bar i { display: block; height: 100%; background: currentColor; opacity: .85; }
     /* (1.63.5) the Spread and Total tiles in play: their lines and chances now, side by side under the Winner tile */
-    .headline:has(>.lad){grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));align-items:start}.headline:has(>.lad)>.tile:first-child:not(.lad){grid-column:1/-1}.ldr{margin-top:3px;font-size:12px;font-weight:450;line-height:1.3;font-variant-numeric:tabular-nums}.ldr .lhd{margin:0 0 3px}/* 1.70.10 b: the tiles' big numbers */.ldr .lhd .lon{display:block;margin-top:2px}.ldr .lhd .lsep{display:none}.ldr .lhd .lon b{font-size:20px;line-height:1.15;font-weight:700;letter-spacing:-.01em}.ldr .lhd .lon .sldr,.ldr .lhd .lon .sldr b{font-size:12px;font-weight:500;letter-spacing:0;color:var(--mute);white-space:nowrap}.wrap.ph .ldr .lhd .lon .sldr,.wrap.ph .ldr .lhd .lon .sldr b{font-size:12.5px}.sldb{font-size:12px;font-weight:650;letter-spacing:.02em}.sldb:empty{display:none}.headline:has(>.lad)>.tile:not(.lad)>.v{font-size:20px;line-height:1.2}.ldr b,.ldr .ll{font-weight:650;color:var(--txt)}.ldr .lr{padding:2px 0}.ldr .ldrop{margin-top:3px;padding:2px 5px;border-left:3px solid var(--mid);background:color-mix(in srgb,var(--mid) 8%,transparent)}.ldr .lw.ldrop{color:var(--dim)}.nwr{white-space:nowrap}.tile .wrow2{font-size:12.5px;margin-top:2px}.mok{display:inline-flex;flex-direction:column;vertical-align:middle;font-size:11px;line-height:1;margin-left:3px}.ldr .lr+.lr{border-top:1px solid var(--line2)}.ldr .lr>.ll,.ldr .lr>span[class^="g-"]{font-size:14px}.ldr .lr>span[class^="g-"]{font-weight:650;float:right}.ldr .sf:has(>.g-a) .ll{color:var(--ga)}.ldr .sf:has(>.g-b) .ll{color:var(--gb)}.ldr .sf:has(>.g-c) .ll{color:var(--gc)}.ldr .sf:has(>.g-d) .ll{color:var(--gd)}.ldr .lw,.ldr .lmine{clear:both;font-size:12px;color:var(--mute)}.ldr .lr+.lw{margin-top:5px}.ldr .lfx .exb{font-size:12px}.wrap.ph .ldr .lfx .exb{position:relative}.wrap.ph .ldr .lfx .exb::after{content:"";position:absolute;inset:-6px -12px}/* (1.70.10, the merge: the tile's "▸ N more" a 44 px tap on a phone, the tile no taller) */.ldr .lmine{margin-top:3px;color:var(--dim)}
+    .headline:has(>.lad){grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));align-items:start}.headline:has(>.lad)>.tile:first-child:not(.lad){grid-column:1/-1}.ldr{margin-top:3px;font-size:12px;font-weight:450;line-height:1.3;font-variant-numeric:tabular-nums}.ldr .lhd{margin:0 0 3px}/* 1.70.10 b: the tiles' big numbers */.ldr .lhd .lon{display:block;margin-top:2px}.ldr .lhd .lsep{display:none}.ldr .lhd .lon b{font-size:20px;line-height:1.15;font-weight:700;letter-spacing:-.01em}.ldr .lhd .lon .sldr,.ldr .lhd .lon .sldr b{font-size:12px;font-weight:500;letter-spacing:0;color:var(--mute);white-space:nowrap}.wrap.ph .ldr .lhd .lon .sldr,.wrap.ph .ldr .lhd .lon .sldr b{font-size:12.5px}.sldb{font-size:12px;font-weight:650;letter-spacing:.02em}.sldb:empty{display:none}.ldr .lw.sldb.t-mid,.sldb.t-mid{color:var(--mid)}.sldbi{display:inline-block}.headline:has(>.lad)>.tile:not(.lad)>.v{font-size:20px;line-height:1.2}.ldr b,.ldr .ll{font-weight:650;color:var(--txt)}.ldr .lr{padding:2px 0}.ldr .ldrop{margin-top:3px;padding:2px 5px;border-left:3px solid var(--mid);background:color-mix(in srgb,var(--mid) 8%,transparent)}.ldr .lw.ldrop{color:var(--dim)}.nwr{white-space:nowrap}.tile .wrow2{font-size:12.5px;margin-top:2px}.mok{display:inline-flex;flex-direction:column;vertical-align:middle;font-size:11px;line-height:1;margin-left:3px}.ldr .lr+.lr{border-top:1px solid var(--line2)}.ldr .lr>.ll,.ldr .lr>span[class^="g-"]{font-size:14px}.ldr .lr>span[class^="g-"]{font-weight:650;float:right}.ldr .sf:has(>.g-a) .ll{color:var(--ga)}.ldr .sf:has(>.g-b) .ll{color:var(--gb)}.ldr .sf:has(>.g-c) .ll{color:var(--gc)}.ldr .sf:has(>.g-d) .ll{color:var(--gd)}.ldr .lw,.ldr .lmine{clear:both;font-size:12px;color:var(--mute)}.ldr .lr+.lw{margin-top:5px}.ldr .lfx .exb{font-size:12px}.wrap.ph .ldr .lfx .exb{position:relative}.wrap.ph .ldr .lfx .exb::after{content:"";position:absolute;inset:-6px -12px}/* (1.70.10, the merge: the tile's "▸ N more" a 44 px tap on a phone, the tile no taller) */.ldr .lmine{margin-top:3px;color:var(--dim)}
     /* tabs */
     .tabs { display: flex; position: sticky; top: 0; z-index: 4; overflow-x: auto; scrollbar-width: none; gap: 2px; margin: 0 0 10px; padding: 3px; background: var(--card); border: 1px solid var(--line); border-radius: 11px; }
     .tabs button { flex: 1 0 auto; background: none; color: var(--dim); border: 0; border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 12px; font-weight: 550; cursor: pointer; white-space: nowrap; }
@@ -34162,7 +34162,7 @@ Answer with the JSON object described by the response format.`;
     goal: { T: { db: 0.25, w: 30, late: [] }, M: { db: 0.25, w: 30, late: [] } },
   };
   const SLD_FL = 0.5, SLD_GAP = 1000, SLD_STALE = 120000, SLD_GAMES = 8;
-  const SLD_READ = 30000, SLD_K = 6, SLD_N = 3, SLD_X = 2, SLD_IN = 5; // (the badge: a read every 30 real s, the last 6, HOLDING from 3 in a row, VOLATILE at 2+ crossings, shown within 5 deadbands)
+  const SLD_READ = 30000, SLD_K = 6, SLD_N = 3, SLD_X = 2, SLD_IN = 5, SLD_OUT = 6; // (the badge: a read every 30 real s, the last 6, HOLDING from 3 in a row, VOLATILE at 2+ crossings, shown from within 5 deadbands and kept until beyond 6 — 1.70.12 (s) 2b: no coming and going at the edge)
   const sldFam = sp => (HOOPS.has(sp) ? 'hoops' : sp === 'nfl' || sp === 'ncaaf' ? 'foot' : sp === 'nhl' || sp === 'soccer' ? 'goal' : null);
   const sldRule = (sp, k) => (SLD_RULE[sldFam(sp)] || {})[k] || null;
   const sldMem = new Map(); // `${game key}|T` / `|M` → { s, sd, pt, at, sig, tk, rt, reads: [{ t, v, d, sd, rl }], bl, bk } (tab memory)
@@ -34205,10 +34205,10 @@ Answer with the JSON object described by the response format.`;
   const SLD_TIP = "Each read is the tile's raw on-track number, one look 30 seconds apart, against the line as it stood at that read — the panel's own number, no odds. HOLDING: the last reads in a row on one side of it by half the deadband or more; VOLATILE: the last six crossed it twice or more.";
   /** The badge's words: words(side, b) names the line ('UNDER 224.5', 'RIV −2.5'; '' — the drop row's, no number). In play only while the
    *  raw number is within SLD_IN deadbands of the line, or VOLATILE. */
-  function sldBadgeTxt(b, db, words, near = true, abs = false) {
+  function sldBadgeTxt(b, db, words, near = true, abs = false, was = false) { // (was: the badge was showing — it goes only beyond SLD_OUT deadbands)
     if (!b || !b.st) return '';
     if (b.st === 'vol') return 'VOLATILE · flipping';
-    if (!near || !(Math.abs(b.last) <= SLD_IN * db)) return '';
+    if (!near || !(Math.abs(b.last) <= (was ? SLD_OUT : SLD_IN) * db)) return '';
     const w = words(b.side, b); return `HOLDING${w ? ` ${w}` : ''} · ${b.n} reads (${sldAvg(abs ? Math.abs(b.avg) : b.avg)} avg)`; // (a spread: the side that holds, by how much — always +)
   }
   const sldBadgeHtml = (txt, key, cls = '') => `<div class="lw sldb${/^VOL/.test(txt) ? ' t-mid' : ''}${cls}"${key ? ` data-sldb="${esc(key)}"` : ''} title="${esc(SLD_TIP)}">${esc(txt)}</div>`;
@@ -34226,7 +34226,7 @@ Answer with the JSON object described by the response format.`;
    *  line restarts the reads; each read keeps its own d. */
   function sldLineSet(k, bl) {
     if (!sldHere()) return; const m = sldOf(`${cur.key}|${k}`);
-    if ((m.bl && m.bl.id) !== (bl && bl.id)) m.reads = (m.reads || []).map(r => ({ ...r, d: NaN }));
+    if ((m.bl && m.bl.id) !== (bl && bl.id)) { m.reads = (m.reads || []).map(r => ({ ...r, d: NaN })); m.bon = false; }
     m.bl = bl || null;
   }
   /** A read's distance from a line: the total's over (raw − L), the spread's cover (the side's margin + its line); vA: the away margin. */
@@ -34241,7 +34241,7 @@ Answer with the JSON object described by the response format.`;
     if (kid.sv === undefined) { kid.sv = typeof el.querySelector === 'function' ? el.querySelector('.sldv') : null; kid.st = kid.sv ? kid.sv.textContent : undefined; } // (the text the draw wrote: no write until it changes)
     if (kid.sv) { const t = k === 'M' ? marWords(sg * s, d.w, kid.sv.dataset ? kid.sv.dataset.o : '') : s.toFixed(1); if (t !== kid.st) { kid.sv.textContent = t; kid.st = t; } }
     if (now - m.rt >= SLD_READ) { m.rt = now; sldRead(m, k, v, now); if (kid.sb === undefined) { const box = typeof el.closest === 'function' ? el.closest('.ldr') : null; kid.sb = box && box.querySelector ? box.querySelector(`.sldb[data-sldb="${d.sld}"]`) : null; }
-      if (kid.sb) { const R = sldRule(cur.sport, k), t = sldBadgeTxt(sldBadgeOf(m.reads, R.db), R.db, m.bw || (() => ''), true, k === 'M'); if (t !== kid.sb.textContent) { kid.sb.textContent = t; if (kid.sb.classList) kid.sb.classList.toggle('t-mid', /^VOL/.test(t)); } } }
+      if (kid.sb) { const R = sldRule(cur.sport, k), t = sldBadgeTxt(sldBadgeOf(m.reads, R.db), R.db, m.bw || (() => ''), true, k === 'M', !!m.bon); m.bon = !!t; if (t !== kid.sb.textContent) { kid.sb.textContent = t; if (kid.sb.classList) kid.sb.classList.toggle('t-mid', /^VOL/.test(t)); } } }
   }
   /** One badge read: the raw number, its distance from the tile's line, and — the whole game's total only, for the "Wait for the drop" row —
    *  its distance from Real's line in play as last read (bookLineNow — tab memory; none once older than two of its reads). Kept SLD_K × 2. */
@@ -34252,13 +34252,13 @@ Answer with the JSON object described by the response format.`;
   /** The tile's badge at a render (its line named), '' when none. */
   function sldTileBadge(k, words) {
     if (!sldHere()) return ''; const m = sldOf(`${cur.key}|${k}`), R = sldRule(cur.sport, k); if (!R) return '';
-    m.bw = words; const t = m.bl ? sldBadgeTxt(sldBadgeOf(m.reads, R.db), R.db, words, true, k === 'M') : '';
+    m.bw = words; const t = m.bl ? sldBadgeTxt(sldBadgeOf(m.reads, R.db), R.db, words, true, k === 'M', !!m.bon) : ''; m.bon = !!t;
     return m.bl ? sldBadgeHtml(t, `${cur.key}|${k}`) : '';
   }
   /** A ★ line's badge (inside its own .nolog row): the tile's reads against the ★ line. */
   function sldStarBadge(k, bl, words) {
     if (!sldHere() || !bl) return ''; const m = sldMem.get(`${cur.key}|${k}`), R = sldRule(cur.sport, k); if (!m || !R) return '';
-    const t = sldBadgeTxt(sldBadgeOf(m.reads.map(r => ({ d: sldD(k, r.v, bl) })), R.db), R.db, words, true, k === 'M');
+    const sk = `${k}|${bl.L ?? `${bl.X}${bl.v}`}`, on = (m.son ||= {}), t = sldBadgeTxt(sldBadgeOf(m.reads.map(r => ({ d: sldD(k, r.v, bl) })), R.db), R.db, words, true, k === 'M', !!on[sk]); on[sk] = !!t;
     return t ? sldBadgeHtml(t, '') : '';
   }
   /** "Wait for the drop"'s badge, inside that row's .nolog element only: the whole game's total against Real's line in play as each read
@@ -34268,7 +34268,7 @@ Answer with the JSON object described by the response format.`;
     try {
       if (!sldHere() || !q || !t || (t.team && t.team !== 'game') || PART_MARKET.test(String(t.market || '').toLowerCase()) || countsOf(t)) return '';
       const m = sldMem.get(`${cur.key}|T`), R = sldRule(cur.sport, 'T'); if (!m || !R) return '';
-      m.bk = { q }; const t2 = sldBadgeTxt(sldBadgeOf(m.reads.map(r => ({ d: r.rd })), R.db), R.db, s => (s > 0 ? 'OVER' : 'UNDER'));
+      m.bk = { q }; const t2 = sldBadgeTxt(sldBadgeOf(m.reads.map(r => ({ d: r.rd })), R.db), R.db, s => (s > 0 ? 'OVER' : 'UNDER'), true, false, !!m.don); m.don = !!t2;
       return t2 ? ` <span class="sldb sldbi${/^VOL/.test(t2) ? ' t-mid' : ''}" title="${esc(SLD_TIP.replace("against the line as it stood at that read", "against Real's line as last read at that read"))}">${esc(t2)}</span>` : '';
     } catch { return ''; }
   }

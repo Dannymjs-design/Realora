@@ -134,6 +134,18 @@ T('3d. an event takes the raw number at once, inside the deadband; so does the f
   });
 }
 
+// ── 5h. (stage 2b) the gate's hysteresis: on within 5 deadbands, off only beyond 6 ──
+{
+  const S5 = load([...NAMES, 'sldTileBadge'], { settings: { minConf: 60 } }); onScreen(S5, rec(), game());
+  const m = S5.sldOf ? S5.sldOf('nba:5|T') : null, w = s => `${s > 0 ? 'OVER' : 'UNDER'} 226.5`;
+  const seq = []; if (m && S5.sldTileBadge) { m.bl = { id: 'bar', L: 226.5 }; m.reads = []; for (const k of [4.8, 5.6, 5.2, 5.6, 4.9, 5.5, 5.8, 6.3, 5.6]) { m.reads.push({ v: 226.5 - 2 * k, d: -2 * k }); seq.push(txt(S5.sldTileBadge('T', w)).replace(/ ·.*/, '') || '—'); } }
+  T('5h. the badge comes on within 5 deadbands (4.9), stays while the raw number wanders to 5.5 and 5.8, goes beyond 6 (6.3) and does not come back at 5.6', () => [seq.join('|') === '—|—|—|—|HOLDING UNDER 226.5|HOLDING UNDER 226.5|HOLDING UNDER 226.5|—|—', seq]);
+}
+// ── 5i. (stage 2b, the 390 px look) VOLATILE in the amber on the tile (a .lw row's own grey had won), the drop row's badge kept whole ──
+{
+  const a0 = SRC.indexOf('const CSS = `'), css = a0 > 0 ? SRC.slice(a0, SRC.indexOf('\n  `;', a0)) : '';
+  T('5i. VOLATILE is drawn in the amber (.ldr .lw.sldb.t-mid → var(--mid): 10.65:1 on the tile), and the drop row\'s badge is one block (inline-block)', () => [/\.ldr \.lw\.sldb\.t-mid[^{]*\{color:var\(--mid\)\}/.test(SRC) && /\.sldbi\{display:inline-block\}/.test(SRC), 1]);
+}
 // ── 6. the 1-s turn ──
 {
   const S4 = load(NAMES, { settings: { minConf: 60 } }); onScreen(S4, rec(), game());
