@@ -404,6 +404,7 @@ else {
   // a few more in MLB's play-offs (1.29 review: their "decided by" is now walk-off-aware too — onTie for every baseball game — so a baseball
   // margin question is compared below by its words and its direction, not its exact price)
   STATES.mlbpost = STATES.mlb.map(([g, p]) => [{ ...g, seasonType: 'post' }, p]); PICKS.mlbpost = [...PICKS.mlb, tp('Game decided by 1 run', 'Yes', 'game', 'other'), tp('Winning Margin', 'NYY by 2+', 'NYY', 'other')]; READS.mlbpost = READS.mlb;
+  const PRD_ON = /const PRD_LG = /.test(require('fs').readFileSync(process.env.RP_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')); let nPrd = 0; const prdBad = []; // (1.70.12 (p))
   let n = 0, diff = [], nBb = 0, nLvl = 0, nSoc = 0, nOt = 0, nFin = 0, nWalk = 0, nXi = 0, nSt = 0, nPl = 0, nO3 = 0, nO3c = 0, nMb = 0; const bbMoved = [], socBad = [], otBad = [], walkBad = [], xiBad = [], stBad = [], o3Bad = [], mbBad = [];
   for (const sp of Object.keys(STATES)) for (const rec of READS[sp]) for (const [g, per] of STATES[sp]) {
     const sport = g.sport;
@@ -454,6 +455,13 @@ else {
         if (!(a1.txt === a0.txt && a1.done === a0.done && a1.p >= a0.p - 1e-12 && a1.p - a0.p < 0.1 && d1 === d0)) bbMoved.push(`${sp} ${g.periodName} ${t.market}: ${a0.p} → ${a1.p}`);
         continue;
       }
+      // (1.70.12 (p): a basketball half's or quarter's line is priced with its measured spread — PRD's ratio on the tracker's own part
+      //  spread (prdRatio) — by design, checked in tests/v17012p_unit.js: here its price and its spread alone move; its words, its numbers
+      //  and what the score settles are 1.28's)
+      if (PRD_ON && /^(nba|wnba|ncaam|ncaaw)$/.test(sport) && /\b(1st|2nd|3rd|4th)[\s-]+(half|quarter)\b/i.test(`${t.market} ${t.pick}`) && r1 !== r0) {
+        const a1 = JSON.parse(r1), a0 = JSON.parse(r0), mk = a => { a.p = 'p'; if (a.capped != null) a.capped = 'c'; if (a.nums && a.nums.spread) a.nums.spread = 's'; return JSON.stringify(a); };
+        if (mk(a1) === mk(a0) && d1 === d0) { nPrd++; continue; } // (anything else is the rest of the grid's to judge, below)
+      }
       // (1.70.3 (A): basketball's "decided by N or fewer" — a level end goes on to an overtime whose margin is now the measured one
       //  (otSd: NBA 5.41 from the tip, 1.28's 3.87): its price alone moves, by under 3 points; its words, ✓ / ✗ and the rest as 1.28's)
       if (/^(nba|wnba|ncaam|ncaaw)$/.test(sport) && /decided by/i.test(t.market) && r1 !== r0) {
@@ -492,6 +500,7 @@ else {
       n++; if (partSig(P1) !== partSig(P0)) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} projLive: ${partSig(P0)} ≠ ${partSig(P1)}`);
     }
   }
+  if (PRD_ON) check(`grid: basketball's half and quarter lines (${nPrd}, 1.70.12 (p)) moved in their price and spread alone — the measured part spread`, nPrd > 0, nPrd);
   check(`grid: soccer's last minutes (1.63.1) have more time left than 1.28 gave them — the added time still to come (${nSoc} compared)`, nSoc > 0 && !socBad.length, socBad.join(' | '));
   check(`grid: the lines a level end now sends to overtime late in regulation (${nOt}, 1.63.1) moved in their price and its note alone`, nOt > 0 && !otBad.length, otBad.slice(0, 6).join(' | '));
   check(`grid: baseball "decided by N or fewer" not yet level from the 9th (${nBb} moved): the same words, only its level-end share redone by the walk-off — likelier, by under 10 points`, bbMoved.length === 0 && nBb > 0, bbMoved.join(' | '));

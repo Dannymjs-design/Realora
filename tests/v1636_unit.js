@@ -97,7 +97,7 @@ const tx = r => (r && !r.err ? `${r.done || Math.round(r.p * 1000) / 10 + '%'} $
     Object.assign(S.cur, { game: g, sport: 'ncaam', liveBox: [], liveTeamBox: [], livePeriods: null });
     return ['IU', 'UCF'].map(k => S.readPrice({ market: `${k} to lead at half-time`, probability: 50, team: k }, rec, g));
   });
-  check('5: "IU to lead at half-time" and "UCF to lead at half-time" at 36-38 with 0:44 left leave room for a level half (they added to 100%: priced as the 1st half\'s moneyline, a level half a push)', Array.isArray(r) && r.every(Number.isFinite) && r[0] + r[1] < 0.97 && r[0] > 0.75 && r[1] < 0.1, r);
+  check('5: "IU to lead at half-time" and "UCF to lead at half-time" at 36-38 with 0:44 left leave room for a level half (they added to 100%: priced as the 1st half\'s moneyline, a level half a push)', Array.isArray(r) && r.every(Number.isFinite) && r[0] + r[1] < 0.97 && r[0] > 0.75 && r[1] < (/const PRD_LG = /.test(require('fs').readFileSync(process.env.RP_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) ? 0.15 : 0.1), r); // (1.70.12 (p) moved this pin: the 1st half's margin priced with men's college's measured half spread — ×1.52 of the time-scaled one, PRD; measured flat to the half's last 2:00 — so the side 2 down with 0:44 left leads 12.5%, not under 10%)
 }
 
 

@@ -54,6 +54,8 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `second-panel` (desktop) | ⧉ the second panel beside the main one, over the list in play (the phone layout hides it) |
 | `list-home-many` | "Your lists" with eight kept: one being read in another tab, pinned, Today, Upcoming, Earlier by day with results, the rest waiting on a spent budget |
 | `list-picker-freelook` | the picker: picked games with the free look's line, and a draft offered ("Your picks from before") |
+| `nba-periods-pre` / `-open` / `-q1` / `-half` / `-q3`, `ncaam-periods-pre` / `-h1` / `-half` | (1.70.12 (p)) basketball's Periods box on Team picks by the game clock — before the tip (`-open`: the 2nd half's row tapped open, its lines as their cards), the 1st quarter (men's college: the 1st half) under way, halftime, after three; a four-quarter league and men's college (halves only) |
+| `nba-live-settled` (1.70.12 (s)) | in play: the Total and Spread heads' Settled figure with "raw …" beside it and their HOLDING badges against the reading's own lines (VOLATILE, a ★ row's badge and the drop row's badge are checked in `tests/v17012s_unit.js`: the made-up game doesn't reach them) |
 | `sx-search` | 🔍 the stat explorer's search, empty: the game on screen's players and teams, then recent lookups |
 | `sx-player`, `sx-player-bar`, `sx-player-1q` | a player opened from his prop card (Pts + Ast Under, the reading's line and projection preloaded): the line bar, the hit-rate strip, the bar chart, filters, splits, matchup and log; a bar tapped; the 1Q pill — each quarter rebuilt from the made-up plays |
 | `sx-team-for`, `sx-team-against`, `sx-team-margin` | an NBA team: its points (For), its opponents' (Against), the game's margin |
@@ -75,6 +77,8 @@ How the games list's own states are reached — each one the script can really b
 - every list scenario (1.70.10): the games list's explainer folds for good once seen (`exSeen`'s `mxintro`, 1.70.6's first-sight rule), so
   the list views are built as the owner sees them from his second list on — the mark seeded two hours old; `--first-list` builds them
   without it (the first list after 1.70.10: "How this list reads" open its first 3 minutes). The game scenarios likewise seed the disagreement banner's fold (`exSeen`'s `agree`, folded once seen); `--first-list` leaves it out too.
+- `nba-live-settled` (1.70.12 (s), the `stab` scenario): the game in play with a reading asked in play held (`S.stall`), so the badge
+  follows the pre-game reading's own lines; the scenario replaces `const SLD_READ = 30000` (the badge's read, 1.5 s here).
 - `list-picker-freelook`: three games picked with automatic readings off; the free look reads a picked game with no reading by itself
   (`flListNext`); a draft in storage (`multiDraft`) is offered on top.
 - the `sx-*` views (1.71.0): three made-up games marked `deep` in `fixtures.js` (NBA 880401, NHL 880402, soccer 880403) whose sides have a

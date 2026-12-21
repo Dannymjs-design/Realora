@@ -2,16 +2,16 @@
 // changes to projections. Do NOT modify any projection math, READING_SYSTEM, PICKS_SYSTEM, READING_SCHEMA, PICKS_SCHEMA, collect()/brief()
 // model inputs, calibrate() learner, psApply(), fillAlts(), soccerAlts(), priceCheck(), flipCheck(), or track-record grading. Existing
 // unit/replay/backtest outputs must remain byte-for-byte identical."
-// This guard runs the same readings through this build and through 1.70.11 on main (1a1a0cd), the clock held still, a stand-in Claude
+// This guard runs the same readings through this build and through 1.70.12 on main (83a2b52), the clock held still, a stand-in Claude
 // answering both the same, and checks:
-//   a. READING_SYSTEM, PICKS_SYSTEM, READING_SCHEMA and PICKS_SCHEMA byte for byte 1.70.11's;
+//   a. READING_SYSTEM, PICKS_SYSTEM, READING_SCHEMA and PICKS_SCHEMA byte for byte 1.70.12's;
 //   b. every request a stand-in Claude is sent — the reading, the check (deep), the picks and the review, before the start and in play,
 //      standard and deep, run()'s in-game path (readingSteps) after a pre-game reading, and a seeded learner, for eight leagues — byte for
-//      byte 1.70.11's;
+//      byte 1.70.12's;
 //   c. the reading each path returns (askClaude's pred; readingSteps' saved record, its version field set aside) and every reading and
-//      learner record it stored, byte for byte 1.70.11's.
+//      learner record it stored, byte for byte 1.70.12's.
 // The machinery is tests/v17011_payload_unit.js's (copied).
-//   node tests/v171_sx_guard_unit.js   (RP_FILE=<another copy> compares that copy with 1.70.11)
+//   node tests/v171_sx_guard_unit.js   (RP_FILE=<another copy> compares that copy with 1.70.12)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -19,7 +19,7 @@ const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
-const BASE_REF = '1a1a0cd', BASE_SRC = gitShow(BASE_REF); // (1.70.11 on main)
+const BASE_REF = '83a2b52', BASE_SRC = gitShow(BASE_REF); // (1.70.12 on main — 1.70.11's 1a1a0cd before 1.71.0 was merged with 1.70.12)
 const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, false, `threw: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`); } check(what, !!r[0], r[1]); };
 
 // ---------- the clock held still
@@ -114,11 +114,11 @@ const noVer = v => JSON.stringify(v, (k, x) => (VOL.has(k) ? undefined : x));
 const storeOf = st => Object.keys(st || {}).filter(k => /^(pred:|learn|r1:|scard|preshrink|offscript|livec:|chatsit)/.test(k)).sort().map(k => [k, noVer(st[k])]);
 
 (async () => {
-  if (!BASE_SRC) { noHistory(check, BASE_REF, 'the requests and readings against 1.70.11'); done(); return; }
+  if (!BASE_SRC) { noHistory(check, BASE_REF, 'the requests and readings against 1.70.12'); done(); return; }
 
   // ================= a. the prompts and schemas
   for (const n of ['READING_SYSTEM', 'PICKS_SYSTEM', 'READING_SCHEMA', 'PICKS_SCHEMA']) {
-    T(`a. ${n} byte for byte 1.70.11's`, () => { const a = load0([n], {}, { src: SRC })[n], b = load0([n], {}, { src: BASE_SRC })[n]; const x = typeof a === 'string' ? a : JSON.stringify(a), y = typeof b === 'string' ? b : JSON.stringify(b); return [!!y && x === y, x === y ? y.length : at(x || '', y || '')]; });
+    T(`a. ${n} byte for byte 1.70.12's`, () => { const a = load0([n], {}, { src: SRC })[n], b = load0([n], {}, { src: BASE_SRC })[n]; const x = typeof a === 'string' ? a : JSON.stringify(a), y = typeof b === 'string' ? b : JSON.stringify(b); return [!!y && x === y, x === y ? y.length : at(x || '', y || '')]; });
   }
 
   // ================= b. / c.
@@ -126,12 +126,12 @@ const storeOf = st => Object.keys(st || {}).filter(k => /^(pred:|learn|r1:|scard
   const cmp = async (nm, mk) => {
     let X = null, Y = null;
     try { X = await mk(SRC); Y = await mk(BASE_SRC); } catch (e) { check(`${nm}: the requests could be made`, false, String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); return; }
-    T(`b. ${nm}: every request to Claude byte for byte 1.70.11's`, () => {
+    T(`b. ${nm}: every request to Claude byte for byte 1.70.12's`, () => {
       if (X.sink.length !== Y.sink.length || X.sink.some((x, i) => x.k !== Y.sink[i].k)) return [false, [X.sink.map(x => x.k), Y.sink.map(x => x.k)]];
       for (let i = 0; i < X.sink.length; i++) { const x = body(X.sink[i].body), y = body(Y.sink[i].body); if (x !== y) return [false, { kind: X.sink[i].k, ...at(x, y) }]; }
       nReq += X.sink.length; return [X.sink.length > 0, X.sink.map(x => x.k).join(', ')];
     });
-    T(`c. ${nm}: the reading it returns and every record it stored byte for byte 1.70.11's`, () => {
+    T(`c. ${nm}: the reading it returns and every record it stored byte for byte 1.70.12's`, () => {
       const xr = noVer(X.pred || X.out || null), yr = noVer(Y.pred || Y.out || null);
       if (xr !== yr) return [false, { what: 'returned', ...at(xr, yr) }];
       const xs = storeOf(X.store), ys = storeOf(Y.store);

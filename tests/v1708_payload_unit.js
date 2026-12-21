@@ -127,8 +127,11 @@ async function stepsRun(src, sport, o = {}) {
  * that the model's team totals do NOT hold the league's home edge; 1.70.5 said they did, in every league. Mapped back to 1.70.5's words
  * here, the one place, before anything is compared — so this test keeps meaning what it meant (1.70.8 against 1.70.5). */
 const V1709 = t => String(t).split("the SCORING MODEL's team totals do not hold the league's home edge in this league, so that edge is still to be counted: beyond it, a side's own home / road gap, over 8+ games each way, is worth a nudge toward tonight's side of it").join("the SCORING MODEL's totals already hold the league's home edge: a side's own home / road gap well beyond it, over 8+ games each way, is worth a nudge toward tonight's side of it");
+/* (1.70.12 (p) — tests/v17012p_payload_unit.js holds that change) basketball's reading carries PERIOD SHARES, its picks step PERIOD SPREADS,
+ * and a review's list of the readings names the section: taken out here, the one place, so this test keeps meaning what it meant. */
+const V17012 = t => String(t).replace(/\n\n# PERIOD SHARES \(basketball[\s\S]*?(?=\n\n# |\n# |$)/g, '').replace(/\\n\\n# PERIOD SHARES \(basketball[\s\S]*?(?=\\n\\n# |\\n# |"|$)/g, '').replace(/\n\n# PERIOD SPREADS \(basketball[^\n]*/g, '').replace(/\\n\\n# PERIOD SPREADS \(basketball[\s\S]*?(?=\\n\\n|")/g, '').split(' · PERIOD SHARES').join('');
 const mask = t => V1709(t).replace(/\d+(?:\.\d+)?/g, '#');
-const userOf = b => { const m = b.messages && b.messages[0]; return V1709(typeof m?.content === 'string' ? m.content : JSON.stringify(b.messages)); };
+const userOf = b => { const m = b.messages && b.messages[0]; return V17012(V1709(typeof m?.content === 'string' ? m.content : JSON.stringify(b.messages))); };
 /* (1.70.11 — tests/v17011_payload_unit.js holds that change) READING_SYSTEM's basketball bullet no longer says SCORING MODEL's team totals
  * "already hold the league's home edge" (one system prompt for every sport). Put back here, the one place, before anything is compared — so
  * this test keeps meaning what it meant (1.70.8 against 1.70.5). */
@@ -261,7 +264,7 @@ const same = (X, Y, raw, fix = t => t) => {
       const n = r => r.reads.filter(FIXED).length;
       T(`multi: a game gathered twice in one tab — the second briefing byte for byte the first (${X.b.br.length} characters)`, () => [X.a.br.length > 1000 && X.a.br === X.b.br, at(X.a.br, X.b.br)]);
       T(`multi: …its past boxes, last-season schedules and splits from fixMem the second time — ${n(X.a)} read the first time, ${n(X.b)} the second (1.70.5: ${n(Y.a)}, then ${n(Y.b)})`, () => [n(X.a) > 0 && n(X.b) === 0 && n(Y.b) > 0, { now: [n(X.a), n(X.b)], was: [n(Y.a), n(Y.b)] }]);
-      T('(guard) multi: …and the first gathering\'s briefing is 1.70.5\'s word for word (numbers masked — the NBA\'s home edge moves its overtime and one-sided-game figures)', () => [mask(X.a.br) === mask(Y.a.br), at(mask(X.a.br), mask(Y.a.br))]);
+      T('(guard) multi: …and the first gathering\'s briefing is 1.70.5\'s word for word (numbers masked — the NBA\'s home edge moves its overtime and one-sided-game figures)', () => [mask(V17012(X.a.br)) === mask(Y.a.br), at(mask(V17012(X.a.br)), mask(Y.a.br))]); // (1.70.12 (p): PERIOD SHARES taken out first)
     }
   }
 

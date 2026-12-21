@@ -322,7 +322,7 @@ T('FIX_BUILT_V is 13 (the merge bumped it once): the eight new sections are at 1
   const NEW = ['LEAD-PROTECTION PACE', 'FIRST-HALF CEILING', 'ASSIST RATE ON MADE SHOTS', 'USAGE WITH A STAR OUT', 'STARTERS WHEN BEHIND', 'LATE THREES & THE LINE', 'THREE-POINT VOLUME', 'POSSESSION ENDINGS'];
   const DEEP = { 'RUNS & BIG QUARTERS': 3, 'BLOWOUTS & DROUGHTS': 4, 'LATE LEADS & OVERTIME': 5, 'FOULS & FREE THROWS FOR AND AGAINST': 3, 'OFFENSIVE REBOUND RATE': 9, 'TURNOVER BATTLE & SLOW FOES': 5, 'CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE': 0 };
   const deepOk = Object.entries(DEEP).every(([to, v]) => { const r = (S.FIX_BUILT || []).filter(b => b.to === to && H(b)); return r.length >= 1 && r.every(b => b.since <= v) && r.some(b => b.since === v); });
-  return [S.FIX_BUILT_V === 13 /* (the merge bumped it once, as this group asked) */ && at13.length === NEW.length && NEW.every(n => at13.includes(n) && SRC.includes(`\\n# ${n} (`)) && deepOk && SRC.includes('\\n# CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE ('), [S.FIX_BUILT_V, at13]];
+  return [S.FIX_BUILT_V >= 13 /* (the merge bumped it once, as this group asked; 1.70.12 (p) made it 14 — PERIOD SHARES) */ && at13.length === NEW.length && NEW.every(n => at13.includes(n) && SRC.includes(`\\n# ${n} (`)) && deepOk && SRC.includes('\\n# CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE ('), [S.FIX_BUILT_V, at13]];
 });
 T('the asks of the v1.68.0 report find their section in each league that asked (from a record moved under 12)', () => {
   const ok = [['nba', 'USAGE JUMP WITH A STAR OUT', 'USAGE WITH A STAR OUT'], ['nba', 'MISSING-BIG GLASS LEAKAGE', 'OFFENSIVE REBOUND RATE'],
