@@ -106,7 +106,11 @@ async function stepsRun(src, sport, o = {}) {
   if (o.review && out) { const k = Object.keys(store).find(x => /^pred:/.test(x) && store[x] && store[x].kind === 'live' && store[x].at >= T0 - 60e3) || null; const live = k ? store[k] : null; if (live) { live.at = T0 - 5 * 3600e3; await S.gradeOne(k, live); } }
   return { sink: [...all, ...sink] };
 }
-const body = b => JSON.stringify(b);
+/* (1.70.12, the merge) 1.70.11 took ", which already hold the league's home edge" out of READING_SYSTEM's basketball bullet (one system prompt
+ * for every sport — tests/v17011_payload_unit.js holds that change). Put back here, the one place, before anything is compared — so this test
+ * keeps meaning what it means: the period block, line and name against 1.70.10, nothing else. (tests/v17012_payload_unit.js holds the two together.) */
+const V17011 = t => String(t).split("HOME & ROAD SCORING (a nudge on SCORING MODEL's team totals — never their start)").join("HOME & ROAD SCORING (a nudge on SCORING MODEL's team totals, which already hold the league's home edge — never their start)");
+const body = b => V17011(JSON.stringify(b));
 const at = (x, y) => { let i = 0; while (i < x.length && x[i] === y[i]) i++; return { here: x.slice(Math.max(0, i - 80), i + 160), there: y.slice(Math.max(0, i - 80), i + 160) }; };
 /* the two pieces, as they sit in a request's JSON body */
 const BLOCK_RE = /\\n\\n# PERIOD SHARES \(basketball[\s\S]*?(?=\\n\\n# |\\n# |"|$)/g, LINE_RE = /\\n\\n# PERIOD SPREADS \(basketball[\s\S]*?(?=\\n\\n|")/g;
@@ -170,7 +174,7 @@ const blockOf = br => { const i = br.indexOf('\n# PERIOD SHARES ('); if (i < 0) 
   T('a. every basketball league\'s reviews named the section (" · PERIOD SHARES" once in a review\'s readings list); no other sport\'s did', () => [HOOPS4.every(sp => tallies[sp]?.review?.named > 0) && ['soccer', 'nhl', 'ncaaf', 'nfl'].every(sp => !tallies[sp]?.review?.named), Object.fromEntries(Object.entries(tallies).map(([k, v]) => [k, v.review]))]);
   // ================= e. the system prompts
   for (const n of ['READING_SYSTEM', 'PICKS_SYSTEM']) {
-    const a = load0([n], {}, { src: SRC })[n], b = load0([n], {}, { src: BASE_SRC })[n];
+    const a = V17011(load0([n], {}, { src: SRC })[n]), b = load0([n], {}, { src: BASE_SRC })[n]; // (1.70.12, the merge: 1.70.11's stretch put back — V17011)
     T(`e. ${n} byte for byte 1.70.10's`, () => [typeof a === 'string' && a.length > 1000 && a === b, at(a || '', b || '')]);
   }
   done();

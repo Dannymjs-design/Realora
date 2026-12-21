@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.70.11
+// @version      1.70.12
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -18425,7 +18425,7 @@ Answer with the JSON object described by the response format.`;
     .tile .v { font-weight: 650; font-size: 14px; margin-top: 2px; letter-spacing: -.01em; } .tile .gtot, .pjr { font-size: 11px; font-weight: 450; color: var(--mute); } .tile .gtot { margin-top: 3px; line-height: 1.3; } .tile .gtot b { display: block; font-size: 14px; font-weight: 650; color: var(--txt); } .tile .ts { font-size: 11px; font-weight: 450; color: var(--mute); margin-top: 1px; } .tile .tpj { font-size: 11.5px; font-weight: 450; color: var(--mute); margin-top: 2px; line-height: 1.3; font-variant-numeric: tabular-nums; } .tile .tpj .lp { font-weight: 650; }
     .tile .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--line2); } .tile .bar i { display: block; height: 100%; background: currentColor; opacity: .85; }
     /* (1.63.5) the Spread and Total tiles in play: their lines and chances now, side by side under the Winner tile */
-    .headline:has(>.lad){grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));align-items:start}.headline:has(>.lad)>.tile:first-child:not(.lad){grid-column:1/-1}.ldr{margin-top:3px;font-size:12px;font-weight:450;line-height:1.3;font-variant-numeric:tabular-nums}.ldr .lhd{margin:0 0 3px}/* 1.70.10 b: the tiles' big numbers */.ldr .lhd .lon{display:block;margin-top:2px}.ldr .lhd .lsep{display:none}.ldr .lhd .lon b{font-size:20px;line-height:1.15;font-weight:700;letter-spacing:-.01em}.ldr .lhd .lon .sldr,.ldr .lhd .lon .sldr b{font-size:12px;font-weight:500;letter-spacing:0;color:var(--mute);white-space:nowrap}.wrap.ph .ldr .lhd .lon .sldr,.wrap.ph .ldr .lhd .lon .sldr b{font-size:12.5px}.sldb{font-size:12px;font-weight:650;letter-spacing:.02em}.sldb:empty{display:none}.ldr .lw.sldb.t-mid,.sldb.t-mid{color:var(--mid)}.sldbi{display:inline-block}.headline:has(>.lad)>.tile:not(.lad)>.v{font-size:20px;line-height:1.2}.ldr b,.ldr .ll{font-weight:650;color:var(--txt)}.ldr .lr{padding:2px 0}.ldr .ldrop{margin-top:3px;padding:2px 5px;border-left:3px solid var(--mid);background:color-mix(in srgb,var(--mid) 8%,transparent)}.ldr .lw.ldrop{color:var(--dim)}.nwr{white-space:nowrap}.tile .wrow2{font-size:12.5px;margin-top:2px}.mok{display:inline-flex;flex-direction:column;vertical-align:middle;font-size:11px;line-height:1;margin-left:3px}.ldr .lr+.lr{border-top:1px solid var(--line2)}.ldr .lr>.ll,.ldr .lr>span[class^="g-"]{font-size:14px}.ldr .lr>span[class^="g-"]{font-weight:650;float:right}.ldr .sf:has(>.g-a) .ll{color:var(--ga)}.ldr .sf:has(>.g-b) .ll{color:var(--gb)}.ldr .sf:has(>.g-c) .ll{color:var(--gc)}.ldr .sf:has(>.g-d) .ll{color:var(--gd)}.ldr .lw,.ldr .lmine{clear:both;font-size:12px;color:var(--mute)}.ldr .lr+.lw{margin-top:5px}.ldr .lfx .exb{font-size:12px}.wrap.ph .ldr .lfx .exb{position:relative}.wrap.ph .ldr .lfx .exb::after{content:"";position:absolute;inset:-6px -12px}/* (1.70.10, the merge: the tile's "▸ N more" a 44 px tap on a phone, the tile no taller) */.ldr .lmine{margin-top:3px;color:var(--dim)}
+    .headline:has(>.lad){grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));align-items:start}.headline:has(>.lad)>.tile:first-child:not(.lad){grid-column:1/-1}.ldr{margin-top:3px;font-size:12px;font-weight:450;line-height:1.3;font-variant-numeric:tabular-nums}.ldr .lhd{margin:0 0 3px}/* 1.70.10 b: the tiles' big numbers */.ldr .lhd .lon{display:block;margin-top:2px}.ldr .lhd .lsep{display:none}.ldr .lhd .lon b{font-size:20px;line-height:1.15;font-weight:700;letter-spacing:-.01em}.ldr .lhd .lon .sldr,.ldr .lhd .lon .sldr b{font-size:12px;font-weight:500;letter-spacing:0;color:var(--mute);white-space:nowrap}.wrap.ph .ldr .lhd .lon .sldr,.wrap.ph .ldr .lhd .lon .sldr b{font-size:12.5px}.sldb{font-size:12px;font-weight:650;letter-spacing:.02em}.sldb:empty{display:none}.ldr .lw.sldb.t-mid,.sldb.t-mid{color:var(--mid)}.sldbi{display:inline-block}.ldr .lmine .lw.sldb{font-size:inherit}.headline:has(>.lad)>.tile:not(.lad)>.v{font-size:20px;line-height:1.2}.ldr b,.ldr .ll{font-weight:650;color:var(--txt)}.ldr .lr{padding:2px 0}.ldr .ldrop{margin-top:3px;padding:2px 5px;border-left:3px solid var(--mid);background:color-mix(in srgb,var(--mid) 8%,transparent)}.ldr .lw.ldrop{color:var(--dim)}.nwr{white-space:nowrap}.tile .wrow2{font-size:12.5px;margin-top:2px}.mok{display:inline-flex;flex-direction:column;vertical-align:middle;font-size:11px;line-height:1;margin-left:3px}.ldr .lr+.lr{border-top:1px solid var(--line2)}.ldr .lr>.ll,.ldr .lr>span[class^="g-"]{font-size:14px}.ldr .lr>span[class^="g-"]{font-weight:650;float:right}.ldr .sf:has(>.g-a) .ll{color:var(--ga)}.ldr .sf:has(>.g-b) .ll{color:var(--gb)}.ldr .sf:has(>.g-c) .ll{color:var(--gc)}.ldr .sf:has(>.g-d) .ll{color:var(--gd)}.ldr .lw,.ldr .lmine{clear:both;font-size:12px;color:var(--mute)}.ldr .lr+.lw{margin-top:5px}.ldr .lfx .exb{font-size:12px}.wrap.ph .ldr .lfx .exb{position:relative}.wrap.ph .ldr .lfx .exb::after{content:"";position:absolute;inset:-6px -12px}/* (1.70.10, the merge: the tile's "▸ N more" a 44 px tap on a phone, the tile no taller) */.ldr .lmine{margin-top:3px;color:var(--dim)}
     /* tabs */
     .tabs { display: flex; position: sticky; top: 0; z-index: 4; overflow-x: auto; scrollbar-width: none; gap: 2px; margin: 0 0 10px; padding: 3px; background: var(--card); border: 1px solid var(--line); border-radius: 11px; }
     .tabs button { flex: 1 0 auto; background: none; color: var(--dim); border: 0; border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 12px; font-weight: 550; cursor: pointer; white-space: nowrap; }
@@ -34255,9 +34255,12 @@ Answer with the JSON object described by the response format.`;
     m.bw = words; const t = m.bl ? sldBadgeTxt(sldBadgeOf(m.reads, R.db), R.db, words, true, k === 'M', !!m.bon) : ''; m.bon = !!t;
     return m.bl ? sldBadgeHtml(t, `${cur.key}|${k}`) : '';
   }
-  /** A ★ line's badge (inside its own .nolog row): the tile's reads against the ★ line. */
+  /** A ★ line's badge (inside its own .nolog row): the tile's reads against the ★ line. (1.70.12, the merge: one badge for one line — a ★ on
+   *  the very line the tile's own badge is on, the same number, side and line, gets none of its own while the tile's shows: the tile says it
+   *  once — sldSameLine; a ★ on another line, or the tile's badge empty, keeps its own.) */
   function sldStarBadge(k, bl, words) {
     if (!sldHere() || !bl) return ''; const m = sldMem.get(`${cur.key}|${k}`), R = sldRule(cur.sport, k); if (!m || !R) return '';
+    if (m.bon && sldSameLine(k, m.bl, bl)) return ''; // (the tile's badge showing this draw — m.bon, set by sldTileBadge before the ★ rows are drawn)
     const sk = `${k}|${bl.L ?? `${bl.X}${bl.v}`}`, on = (m.son ||= {}), t = sldBadgeTxt(sldBadgeOf(m.reads.map(r => ({ d: sldD(k, r.v, bl) })), R.db), R.db, words, true, k === 'M', !!on[sk]); on[sk] = !!t;
     return t ? sldBadgeHtml(t, '') : '';
   }
@@ -34273,11 +34276,14 @@ Answer with the JSON object described by the response format.`;
     } catch { return ''; }
   }
   const sldSgn = v => `${v > 0 ? '+' : '−'}${Math.abs(v)}`;
+  /** (1.70.12, the merge) The tile's badge line (sldLineSet's) and a ★ line the same line: the same number (k), the same line and the same side —
+   *  a total's Over / Under (sd), a spread's side (X) and its line (v). */
+  const sldSameLine = (k, tb, bl) => !!tb && !!bl && (k === 'T' ? Number.isFinite(+tb.L) && +tb.L === +bl.L && !!tb.sd && tb.sd === bl.sd : (tb.X === 'a' || tb.X === 'h') && tb.X === bl.X && Number.isFinite(+tb.v) && +tb.v === +bl.v);
   /** A ★ row's badge: its line from the mark (the total's side and line; the spread's side and its line). */
   function sldStarOf(sk, e) {
     try {
       if (!Array.isArray(e && e.b) || !Number.isFinite(+e.b[2]) || e.b[2] == null) return '';
-      if (sk === 'T') { const L = +e.b[2]; return sldStarBadge('T', { L }, s => `${s > 0 ? 'OVER' : 'UNDER'} ${L}`); }
+      if (sk === 'T') { const L = +e.b[2]; return sldStarBadge('T', { L, sd: e.b[1] === 'under' ? 'under' : 'over' }, s => `${s > 0 ? 'OVER' : 'UNDER'} ${L}`); }
       const nm = namesOf(cur.preds ? latestRec(cur.preds) : cur.data), A = tkOf(nm, 'a'), H = tkOf(nm, 'h'), X = e.b[1] === 'h' ? 'h' : 'a', v = +e.b[2];
       return sldStarBadge('M', { X, v }, s => (s > 0 ? `${X === 'a' ? A : H} ${sldSgn(v)}` : `${X === 'a' ? H : A} ${sldSgn(-v)}`));
     } catch { return ''; }
@@ -35015,16 +35021,16 @@ Answer with the JSON object described by the response format.`;
       return ladRow(`${x.side} ${x.L}`, x.pc, note, x.safe); }).join('');
     const none = (rows.some(x => x.safe) ? '' : `<div class="lw">no line at the ${B}% bar yet</div>`) + lhOut.map(([sd, o]) => `<div class="lw lhout">${sd} ${o.k + 0.5} ${o.pc >= B ? `is inside its likely range now (<span class="${confClass(o.pc)}">${o.pc}%</span>)` : `fell to <span class="${confClass(o.pc)}">${o.pc}%</span>`} — the line past the bar moved out</div>`).join(''); // (1.69.0 (j): why the named line moved out — 1.70.1 (w1), UMBC @ MD: "Over 117.5 fell to 86%" at the 85% bar; it had left for the range rule, its chance still at the bar)
     let tk = ''; try { tk = betOf(row('Over 0.5'), false, false, namesOf(rl), sp)?.k || ''; } catch { tk = ''; }
-    const mine = ladMine(tk, e => `${e.b[1] === 'under' ? 'Under' : 'Over'} ${e.b[2]}`, 'T');
     // (1.69.0 (i): the total's path since this browser began following it — its high and low, the lines named at the bar and your ★ lines across; the small line of 1.68.0 (h) where there is no path yet)
     const pP = ppPath('t', n), pc = pP ? ppHtml(pP, { sp, what: 'total', refs: [...rows.filter(x => x.safe).map(x => ({ v: x.L, lab: `${x.side === 'Under' ? 'U' : 'O'} ${x.L}`, cls: 'pb' })), ...ppStarsTot(tk)] }) : '';
     // (1.70.12 (s): the Settled figure and its badge — the reading's own main total line, else the line named at the bar; never a settled line)
     let sldO = null, sldB = ''; try { if (sldHere() && n.secs != null && Number.isFinite(+n.secs)) {
       const v = Math.max(+n.have + kpOf0(n), +n.have + +n.more), S = sldAtDraw('T', v, rl.at, +n.secs); sldO = { key: `${cur.key}|T`, txt: S.toFixed(1), tip: sldTitle(sp) };
       const mb = sldMainOf(rl, tk, sp), mst = mb ? ladSt(rl, row(`${mb.d === 'under' ? 'Under' : 'Over'} ${+mb.l}`)) : null, sf = rows.find(x => x.safe);
-      const bl = mb && mst && !mst.done ? { id: `r${rl.at}|${+mb.l}`, L: +mb.l } : sf ? { id: 'bar', L: sf.L } : null;
+      const bl = mb && mst && !mst.done ? { id: `r${rl.at}|${+mb.l}`, L: +mb.l, sd: mb.d === 'under' ? 'under' : 'over' } : sf ? { id: 'bar', L: sf.L, sd: sf.side === 'Under' ? 'under' : 'over' } : null; // (1.70.12, the merge: sd — the line's side, for sldSameLine)
       sldLineSet('T', bl); if (bl) sldB = sldTileBadge('T', s => `${s > 0 ? 'OVER' : 'UNDER'} ${bl.L}`);
     } } catch { sldO = null; sldB = ''; }
+    const mine = ladMine(tk, e => `${e.b[1] === 'under' ? 'Under' : 'Over'} ${e.b[2]}`, 'T'); // (1.70.12, the merge: after the tile's badge line is set this draw — one badge for one line, sldSameLine)
     const head = `<div class="tpj lhd"><b>${now}</b> so far${ladLeft(n, { have: +n.have, more: +n.more, kind: 'count', kp: kpOf0(n), sld: sldO })}</div>${sldB}`, tr = pc ? tdh : trdSpkJoin(tdh, n) /* (1.68.0 (h): the projected total's last 10 min as a small line — trdSpkJoin) */; // (1.70.10 b: the chart drawn after the lines — ladPart)
     let mdl = ''; try { const M = mdlNow(mdlRec(rl)); if (M) { const fg = foulGOn(rl, g); mdl = mdlLineHtml(n, { have: +n.have, more: +n.more, kind: 'count', kp: kpOf0(n), gl: base.gl || false, fg: !!fg }, M.final + (fg ? (fg.hs ? (+fg.pa || 0) + (+fg.ph || 0) : fg.E) : 0), +M.ot || 0); } } catch { mdl = ''; } // (1.65.0 d: the script's own model between readings — mdlNow) (1.70.0 (a): with the foul game's measured points, as the head has them — foulGOn)
     mdl += tyLadHtml(rl, 'tot'); // (1.68.0 (i): the typical miss from here — tyLadHtml)
@@ -35084,7 +35090,6 @@ Answer with the JSON object described by the response format.`;
     const body = rows.map(x => ladRow(`${S} ${sgn(x.v)}`, x.pc, x.safe ? (nextOnly ? `← the next line at your ${T}% bar (the one before it is on the Winner tile)` : `← the ${safeV === firstV ? 'first ' : ''}line at your ${T}% bar now`) : x.st?.nums?.needTxt ? esc(x.st.nums.needTxt) : '', x.safe)).join('');
     const none = (rows.some(x => x.safe) ? '' : `<div class="lw">no line at your ${T}% bar now</div>`) + (hS.out ? `<div class="lw lhout">${esc(S)} ${sgn(hS.out.k)} ${(pcS => (hS.out.why === 'wl' ? `is the Winner tile's line now (${pcS})` : hS.out.pc >= T ? `left this tile's lines (${pcS})` : `fell to ${pcS}`))(`<span class="${confClass(hS.out.pc)}">${hS.out.pc}%</span>`)} — the line at your bar moved out</div>` : ''); // (1.69.0 (j): why the named line moved out — 1.70.1 (w1), the review: "fell to 88%" at the 85% bar when it had become the Winner tile's line, its chance still at the bar)
     let tk = ''; try { tk = betOf(row(A, -1.5), false, false, nm, sp)?.k || ''; } catch { tk = ''; }
-    const mine = ladMine(tk, e => `${e.b[1] === 'h' ? H : A} ${Number.isFinite(+e.b[2]) && e.b[2] != null ? sgn(+e.b[2]) : ''}`.trim(), 'M');
     const n = base.nums, sg = sd0 === 'a' ? 1 : -1, O = sd0 === 'a' ? H : A, nS = { ...n, have: sg * +n.have, more: sg * (+n.more || 0), kp: sg * kpOf0(n), kind: 'margin', who: S, oth: O }, tds = trdHtml(nS); // (1.69.0 (k): oth — the margin in words, "DSU by 2 → WIS by 5")
     // (1.69.0 (i): the margin's path from this side since this browser began following it — its high and low, the line named at your bar and your ★ spreads across)
     const fm = v => marWords(Math.round(v * 10) / 10, S, O), pP = ppPath('m', n, sd0); // (1.69.0 (k): the path's high, low and now in words — "high WIS by 6.0 · low DSU by 2.0")
@@ -35096,6 +35101,7 @@ Answer with the JSON object described by the response format.`;
       const bl = X0 && mst && !mst.done ? { id: `r${rl.at}|${X0}|${+mb.l}`, X: X0, v: +mb.l } : safeV != null ? { id: `bar|${sd0}`, X: sd0, v: safeV } : null;
       sldLineSet('M', bl); if (bl) sldB = sldTileBadge('M', s => (s > 0 ? `${bl.X === 'a' ? A : H} ${sgn(bl.v)}` : `${bl.X === 'a' ? H : A} ${sgn(-bl.v)}`));
     } } catch { sldO = null; sldB = ''; }
+    const mine = ladMine(tk, e => `${e.b[1] === 'h' ? H : A} ${Number.isFinite(+e.b[2]) && e.b[2] != null ? sgn(+e.b[2]) : ''}`.trim(), 'M'); // (1.70.12, the merge: after the tile's badge line is set this draw — one badge for one line, sldSameLine)
     const head = `<div class="tpj lhd"><b>${esc(S)}</b> ${lead > 0 ? `up ${lead}` : lead < 0 ? `down ${-lead}` : 'level'}${ladLeft(n, { have: sg * +n.have, more: sg * (+n.more || 0), kp: sg * kpOf0(n), kind: 'margin', who: S, oth: O, sld: sldO })}</div>${sldB}`, tr = tds ? `<div class="lw ltrd">${tds}</div>` : ''; // (1.70.10 b: the trend and the chart after the lines — ladPart) // (1.63.10: on track for — the head's own side's margin) (1.66.0 (b): which way it has been going, from the head's side)
     let mdl = ''; try { const M = mdlNow(mdlRec(rl)); if (M) { const fg = foulGOn(rl, g); mdl = mdlLineHtml(n, { have: sg * +n.have, more: sg * (+n.more || 0), kp: sg * kpOf0(n), kind: 'margin', who: S, oth: O, gl: base.gl || false, fg: !!fg }, sg * (M.a - M.h + (fg ? (fg.hs ? (+fg.pa || 0) - (+fg.ph || 0) : fg.ea - fg.eh) : 0))); } } catch { mdl = ''; } // (1.65.0 d: the script's own model between readings — mdlNow) (1.70.0 (a): with the foul game's measured points, as the head has them — foulGOn)
     mdl += tyLadHtml(rl, 'mar'); // (1.68.0 (i): the typical miss from here — tyLadHtml)

@@ -120,7 +120,12 @@ async function stepsRun(src, sport, o = {}) {
   if (o.review && out) { const k = Object.keys(store).find(x => /^pred:/.test(x) && store[x] && store[x].kind === 'live' && store[x].at >= T0 - 60e3) || null; const live = k ? store[k] : null; if (live) { live.at = T0 - 5 * 3600e3; await S.gradeOne(k, live); } }
   return { sink: [...all, ...sink] };
 }
-const body = b => JSON.stringify(b);
+/* (1.70.12, the merge) basketball's PERIOD SHARES (the reading, a check that carries the briefing), PERIOD SPREADS (the picks step) and the
+ * section's name in a review's list of the readings — 1.70.12 (p)'s, tests/v17012p_payload_unit.js holds them — taken out of this build's
+ * requests here, the one place, before anything is compared, so this test keeps meaning what it means: the stretch against 1.70.10, nothing else.
+ * (tests/v17012_payload_unit.js holds the two together.) */
+const V17012 = x => x.replace(/\\n\\n# PERIOD SHARES \(basketball[\s\S]*?(?=\\n\\n# |\\n# |"|$)/g, '').replace(/\\n\\n# PERIOD SPREADS \(basketball[\s\S]*?(?=\\n\\n|")/g, '').split(' · PERIOD SHARES').join('');
+const body = b => V17012(JSON.stringify(b));
 const at = (x, y) => { let i = 0; while (i < x.length && x[i] === y[i]) i++; return { here: x.slice(Math.max(0, i - 80), i + 160), there: y.slice(Math.max(0, i - 80), i + 160) }; };
 /* every request against 1.70.10's, paired in order and tallied (counted from 1.70.10's requests: one carries READING_SYSTEM when 1.70.10's
    has the old clause). b: those that carry it, byte for byte once the stretch is put back; c: the rest, byte for byte as they are */
