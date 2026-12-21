@@ -8,6 +8,7 @@
 //   R-F6 the score read's wait for the socket asks whether the box held is of the score now;
 //   the redraw signature reads the last frame of the box's differential and momentum, not only their counts.
 // (R-F7 is in v17012l_unit §1, R-F8 in v17012_payload_unit, R's cautions on L-2 / L-3 in tests/v17012m.js.)
+// Fix round 5 adds M-N4 (a read weighed part by part), the NHL ejection baseline, S-1 (a reading's box and bglSeed are whole boxes).
 // Fix round 4 adds the re-checks: M-N1 (a socket frame stamps only what it carries), M-N2, R-N1, R-N2; R-N5 makes the guards compare differences.
 // The worlds are tests/_vt_world.js: the whole script on a virtual clock against a stand-in Real (made-up answers in Real's shapes).
 // Run: node tests/v17012r_unit.js   (ends "N checks, 0 wrong")
@@ -162,6 +163,88 @@ const S6 = s => +(s / 1000).toFixed(2);
     check('R-N2a a reading\'s gathering sends the game\'s /stats while a live read waits for its 3-s mark: that read gives its turn up (before: 22.08 then 23.10)', !bad.length, { bad, reads: sa.map(r => S6(r.at)) });
     const f = world({ seconds: 40, scoreEvery: 0, events: [[20000, 'gather'], [22000, 'fold']] }), sf = statsOf(f).filter(r => r.at > 22000 && r.at < 30000);
     check('R-N2b the panel folded while the poll\'s read waited for the mark: nothing read (before: read at 23.10, folded)', sf.length === 0, sf.map(r => S6(r.at)));
+  }
+  // ================================================================================================================================
+  // Fix round 5 — M-N4 (a read that lands weighed part by part), M's note on the NHL ejection baseline, S-1 (the whole box's time)
+  // ================================================================================================================================
+  {
+    const Gm = o => ({ id: 7, sport: 'nba', status: 'inprogress', awayTeamId: 1, homeTeamId: 2, ...o });
+    const rw = (id, t, pts) => ({ id, playerId: id, teamId: t, player: { firstName: 'P', lastName: 'N' + id }, statValues: [{ label: 'min', value: '10' }, { label: 'pts', value: String(pts) }] });
+    const per = (q2a, q2h, q3a, q3h) => [{ sequence: 1, label: '1st', awayTeamScore: 25, homeTeamScore: 25 }, { sequence: 2, label: '2nd', awayTeamScore: q2a, homeTeamScore: q2h }, { sequence: 3, label: '3rd', awayTeamScore: q3a, homeTeamScore: q3h }, { sequence: 4, label: '4th', awayTeamScore: null, homeTeamScore: null }];
+    const tb = (a, h) => [{ teamId: 1, statValues: [{ label: 'pts', value: String(a) }] }, { teamId: 2, statValues: [{ label: 'pts', value: String(h) }] }];
+    const setup = async (lateHeard) => {
+      const fresh = { playerBoxScores: [rw(1, 1, 30), rw(2, 2, 25)], gameBoxScore: { periods: per(35, 30, 6, 5), teamBoxScores: tb(66, 60) }, stats: {} };
+      const fetch = async url => { await new Promise(r => setTimeout(r, 400)); const pth = new URL(url).pathname; return { status: 200, ok: true, headers: { get: () => null }, json: async () => (/\/stats$/.test(pth) ? fresh : {}) }; };
+      const S5 = load(['readLiveBox0', 'boxFromWs', 'boxFromPage', 'cur', 'rowsBehind', 'scoreAt', 'wrappedFetch'], { settings: { minConf: 75, apiKey: '' } }, { file: FILE, fetch, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
+      await S5.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
+      Object.assign(S5.cur, { sport: 'nba', key: 'nba:7', game: Gm({ period: 2, periodName: '2nd', timeRemainingMinutes: 4, timeRemainingSeconds: 0, awayTeamScore: 50, homeTeamScore: 48 }), watch: { id: 7, sport: 'nba' }, preds: {} });
+      await S5.readLiveBox0(S5.cur.watch, () => true, 'page', { st: { playerBoxScores: [rw(1, 1, 20), rw(2, 2, 18)], gameBoxScore: { periods: per(25, 23, null, null), teamBoxScores: tb(50, 48) }, stats: {} }, at: Date.now() - 120000 });
+      S5.cur.game = Gm({ period: 3, periodName: '3rd', timeRemainingMinutes: 9, timeRemainingSeconds: 0, awayTeamScore: 66, homeTeamScore: 60 });
+      const pr = S5.readLiveBox0(S5.cur.watch, () => true, 'poll');
+      await new Promise(r => setTimeout(r, 150)); lateHeard(S5);
+      const r = await pr; return { S5, r };
+    };
+    { const { S5, r } = await setup(S5 => S5.boxFromWs({ playerBoxScores: [rw(1, 1, 28)] }, Date.now()));
+      const pts = id => { const x = (S5.cur.liveBox || []).find(b => b.id === id); return x && x.statValues[1].value; };
+      check('M-N4a (the reviewer\'s starve.js) a frame of one player\'s row lands while the poll\'s whole box is in flight: the poll is taken — its period rows (rowsBehind false, the 2nd half 60-55 known) and team boxes — (before: dropped whole, {drop: true})', !!r && !r.drop && S5.rowsBehind('nba', S5.cur.game, 2) === false && JSON.stringify(S5.scoreAt(0.5, 'nba', { sport: 'nba', pred: {} }, S5.cur.game)) === '[60,55]' && JSON.stringify(S5.cur.liveTeamBox) === JSON.stringify(tb(66, 60)), { r, rb: S5.rowsBehind('nba', S5.cur.game, 2) });
+      check('M-N4b …and the players\' rows shown are never older than the frame\'s: the player the frame carried (heard after the poll was asked) keeps its row, 28; the other comes from the poll, 25', pts(1) === '28' && pts(2) === '25', [pts(1), pts(2)]); }
+    { const { S5, r } = await setup(S5 => S5.boxFromPage(7, 'nba', { playerBoxScores: [rw(1, 1, 29), rw(2, 2, 24)], gameBoxScore: { periods: per(35, 30, 4, 3), teamBoxScores: tb(64, 58) }, stats: {} }, Date.now()));
+      check('M-N4c (guard) a whole box heard from Real\'s page while the poll is in flight: the older read never replaces it — dropped, the heard period rows and team box kept', !!r && r.drop === true && (S5.cur.livePeriods || [])[2] && S5.cur.livePeriods[2].awayTeamScore === 4 && JSON.stringify(S5.cur.liveTeamBox) === JSON.stringify(tb(64, 58)), r); }
+  }
+  {
+    // M's note: a socket frame's rows count as a box read for the NHL ejection baseline — only the rows it carried
+    const S6n = load(['readLiveBox0', 'boxFromWs', 'cur', 'ejHear', 'ejOf', 'ejMem'], { settings: { minConf: 60 } }, { file: FILE, win: { XMLHttpRequest: class {} }, setTimeout: (f, ms) => setTimeout(f, Math.min(ms || 0, 3)) });
+    const GID = 2026020558, sv = o => Object.entries(o).map(([label, value]) => ({ label, value: String(value) }));
+    const G = { id: GID, sport: 'nhl', season: 2026, seasonType: 'regularseason', status: 'inprogress', isClosed: false, period: 2, periodName: '2nd', timeRemainingMinutes: 15, timeRemainingSeconds: 0, awayTeamScore: 0, homeTeamScore: 0, awayTeamId: 12, homeTeamId: 59, dateTime: new Date(Date.now() - 5400e3).toISOString() };
+    const JA = toi => ({ id: 1, playerId: 8482093, teamId: 12, position: 'RW', player: { id: 8482093, firstName: 'Seth', lastName: 'Jarvis', teamId: 12 }, statValues: sv({ pts: 0, sog: 0, toi }) });
+    const AHO = toi => ({ id: 2, playerId: 8478427, teamId: 12, position: 'C', player: { id: 8478427, firstName: 'Sebastian', lastName: 'Aho', teamId: 12 }, statValues: sv({ pts: 0, sog: 2, toi }) });
+    const CO = () => ({ id: 3, playerId: 8483431, teamId: 59, position: 'C', player: { id: 8483431, firstName: 'Logan', lastName: 'Cooley', teamId: 59 }, statValues: sv({ pts: 1, sog: 3, toi: '14:02' }) });
+    Object.assign(S6n.cur, { sport: 'nhl', key: `nhl:${GID}`, gameId: GID, watch: { sport: 'nhl', id: GID }, game: G, preds: {}, liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [] });
+    await S6n.readLiveBox0(S6n.cur.watch, () => true, 'page', { st: { playerBoxScores: [JA('07:22'), AHO('15:10'), CO()], gameBoxScore: { periods: [], teamBoxScores: [{ teamId: 12, statValues: [] }, { teamId: 59, statValues: [] }] }, stats: {} }, at: Date.now() - 60000 });
+    const EJ = { id: 2036497000, gameId: GID, sport: 'nhl', points: 0, primaryPlayerId: 8482093, teamId: 12, type: 'Penalty', detail: 'Boarding + Game-misconduct', label: 'Boarding + Game-misconduct', metricLabel: 'Boarding + Game-misconduct', period: 2, timeRemainingMinutes: 16, timeRemainingSeconds: 11, additionalInfo: { penaltyMinutes: 15 }, primaryPlayer: { id: 8482093, teamId: 12, firstName: 'Seth', lastName: 'Jarvis' }, display: { clock: { period: 'P2', time: '16:11' } } };
+    S6n.ejHear(GID, { plays: [EJ] });
+    await new Promise(r => setTimeout(r, 5));
+    S6n.boxFromWs({ playerBoxScores: [AHO('15:40')] }, Date.now()); await new Promise(r => setTimeout(r, 10));
+    const jaRow = () => (S6n.cur.liveBox || []).find(b => b.playerId === 8482093);
+    const w0 = S6n.ejOf(jaRow(), S6n.cur.game), t0a = [...(S6n.ejMem.get(String(GID)) || new Map()).values()][0]?.t0;
+    S6n.boxFromWs({ playerBoxScores: [JA('07:22')] }, Date.now() + 5); await new Promise(r => setTimeout(r, 10));
+    S6n.ejOf(jaRow(), S6n.cur.game); const t0b = [...(S6n.ejMem.get(String(GID)) || new Map()).values()][0]?.t0;
+    check('M-note the NHL ejection baseline: a socket frame that carried no row of the ejected player starts none (his held row is from before the play); the next frame carrying his row does (before: the passed-along row started it)', /ejected/.test(String(w0)) && t0a == null && t0b === 442, { w0, t0a, t0b });
+  }
+  {
+    // S-1: the whole box's time is cur.boxAt unless a frame without the game box moved it — a reading's box and bglSeed are whole boxes
+    const F = (() => { const sv = o => Object.entries(o).map(([label, value]) => ({ label, value: String(value) }));
+      const game = { id: 77, sport: 'nba', status: 'inprogress', awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'IND', name: 'Pacers' }, homeTeam: { key: 'CLE', name: 'Cavaliers' }, period: 1, periodName: '1st', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamScore: 20, homeTeamScore: 18, dateTime: new Date(Date.now() - 1800e3).toISOString() };
+      const rec = { at: Date.now() - 6000e3, kind: 'pre', sport: 'nba', label: 'IND @ CLE', names: { a: ['IND', 'Pacers'], h: ['CLE', 'Cavaliers'] }, bar: 60, fracRaw: 1, pred: { summary: 's', projected_points: { away: 110, home: 112 }, team_picks: [], player_props: [], player_projections: [{ player: 'Pascal Siakam', team: 'IND', stats: [{ stat: 'PTS', value: 24, low: 16, high: 32 }] }], statOrder: ['PTS'], statLines: [] } };
+      const box = [{ id: 1, teamId: 1, player: { firstName: 'Pascal', lastName: 'Siakam' }, statValues: sv({ pts: 8 }) }, { id: 2, teamId: 2, player: { firstName: 'Jarrett', lastName: 'Allen' }, statValues: sv({ pts: 6 }) }];
+      const periods = [{ sequence: 1, label: '1st', awayTeamScore: 20, homeTeamScore: 18 }, { sequence: 2, label: '2nd', awayTeamScore: null, homeTeamScore: null }];
+      const teamBox = [{ teamId: 1, statValues: sv({ pts: 20 }) }, { teamId: 2, statValues: sv({ pts: 18 }) }];
+      return { game, rec, box, periods, teamBox }; })();
+    const mk = () => { const urls = [], body = u => (/\/light$/.test(u) ? { game: F.game } : /\/stats$/.test(u) ? { playerBoxScores: F.box, gameBoxScore: { teamBoxScores: F.teamBox, periods: F.periods }, stats: { injuries: [] } } : {});
+      const fetch = async (url, init = {}) => { urls.push(`${(init.method || 'GET').toUpperCase()} ${url}`); const b = body(String(url)); return { status: 200, ok: true, headers: { get: k => (/content-type/i.test(k) ? 'application/json' : null) }, json: async () => b, text: async () => JSON.stringify(b) }; };
+      const Q = load(['liveCheck', 'wrappedFetch', 'cur', 'view', 'boxFromWs', 'readLiveBox0', 'bglSeed', 'bglSnap'], { settings: { minConf: 60, learn: false, apiKey: '', dailyBudget: 50, auto: true } }, { file: FILE, fetch, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 2))) });
+      return { Q, urls }; };
+    const prep = async (Q, urls) => { await Q.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); urls.length = 0;
+      Object.assign(Q.cur, { watch: { id: 77, sport: 'nba' }, key: 'nba:77', sport: 'nba', data: F.rec, preds: { pre: F.rec, live: null, half: null, live2: null }, phase: 'done', game: F.game, gameAt: Date.now() - 70000, liveTeamBox: F.teamBox, liveBox: F.box, livePeriods: F.periods });
+      Q.view.tab = 'players'; Q.view.open = true; };
+    const statsOf = urls => urls.filter(u => /\/games\/77\/sport\/nba\/stats$/.test(u)).length;
+    { const { Q, urls } = mk(); await prep(Q, urls);
+      // an earlier rows-only frame, then a reading's own box put on screen 18 s ago (run()'s cur.boxAt)
+      Q.cur.boxAt = Date.now() - 60000; await Q.readLiveBox0(Q.cur.watch, () => true, 'page', { st: { playerBoxScores: F.box, gameBoxScore: { teamBoxScores: F.teamBox, periods: F.periods }, stats: {} }, at: Date.now() - 50000 });
+      Q.boxFromWs({ playerBoxScores: [{ ...F.box[0], statValues: [{ label: 'pts', value: '10' }] }] }, Date.now() - 40000); await new Promise(r => setTimeout(r, 5));
+      Q.cur.boxAt = Date.now() - 18000; urls.length = 0;
+      await Q.liveCheck();
+      check('S-1a a reading\'s own box put on screen 18 s ago (run()\'s path), after an earlier rows-only frame: the live check reads the score, not the box (before: an extra /stats)', statsOf(urls) === 0 && urls.some(u => /\/light$/.test(u)), urls); }
+    { const { Q, urls } = mk(); await prep(Q, urls);
+      Q.bglSnap.set('nba:77', { at: Date.now() - 18000, game: F.game, stats: { playerBoxScores: F.box, gameBoxScore: { teamBoxScores: F.teamBox, periods: F.periods }, stats: { injuries: [] } }, statsAt: Date.now() - 18000, statsWhere: null });
+      Q.cur.boxAt = 0; Q.bglSeed('nba:77'); urls.length = 0;
+      await Q.liveCheck();
+      check('S-1b coming back to a game kept up to date in the background (bglSeed, its box 18 s old): the live check reads no /stats again inside its window', Q.cur.boxAt > 0 && statsOf(urls) === 0, urls); }
+    { const { Q, urls } = mk(); await prep(Q, urls);
+      Q.cur.boxAt = Date.now() - 60000; await Q.readLiveBox0(Q.cur.watch, () => true, 'page', { st: { playerBoxScores: F.box, gameBoxScore: { teamBoxScores: F.teamBox, periods: F.periods }, stats: {} }, at: Date.now() - 50000 });
+      Q.boxFromWs({ playerBoxScores: [{ ...F.box[0], statValues: [{ label: 'pts', value: '10' }] }] }, Date.now() - 5000); await new Promise(r => setTimeout(r, 5)); urls.length = 0;
+      await Q.liveCheck();
+      check('S-1c (M-N1 stays) a rows-only frame 5 s ago on a whole box 50 s old: still not the whole box — the live check reads /stats', statsOf(urls) === 1, urls); }
   }
   console.log(`${checks} checks, ${wrong} wrong`);
   process.exit(wrong ? 1 : 0);
