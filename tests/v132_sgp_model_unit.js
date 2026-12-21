@@ -188,8 +188,15 @@ function legsOf(X, m, b) {
       if (/^pl:[^:]+:(r|rbi)$/.test(r.leg.v) && /^(mlb|ncaabb)$/.test(sport)) return 4.5;
       return 3;
     };
+    // (1.70.12 (p): a basketball half's or quarter's card is priced with its measured spread — prdRatio, tests/v17012p_unit.js —, while the
+    //  combos' simulation keeps the time-scaled part spread it always drew (the leg shows its card's own chance; the combos' guard,
+    //  SGP_AGREE, still keeps out a leg whose simulation is far from its card). The simulation is held to the tracker here with the ratio
+    //  taken out, as before; the ratio's own leg-by-leg gap is checked below)
+    const SRC_P = require('fs').readFileSync(process.env.RP_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), KP = '  function prdRatio(sport, what, which, wl, toEnd) {';
+    const S1 = SRC_P.includes(KP) ? load(NAMES, STORE(), { src: SRC_P.replace(KP, `${KP} return 1;`) }) : S, prdGap = [];
     for (const sport of Object.keys(FX)) for (const fl of [null, 0.75, 0.4, 0.1]) {
-      const m = moment(FX[sport](), fl), b = build(S, m), { rows } = legsOf(S, m, b);
+      if (S1 !== S && /^(nba|wnba|ncaam|ncaaw)$/.test(sport)) { const m0 = moment(FX[sport](), fl), b0 = build(S, m0); for (const r of legsOf(S, m0, b0).rows) if (/\b(1st|2nd|3rd|4th)[\s-]+(half|quarter)\b/i.test(r.txt) && r.leg.kind === 'score') prdGap.push([sport, fl, r.txt, +(r.sim - r.sup).toFixed(1)]); }
+      const m = moment(FX[sport](), fl), b = build(S1, m), { rows } = legsOf(S1, m, b);
       const bad = rows.filter(r => { const t = tol(sport, r, fl); return t != null && Math.abs(r.sim - r.sup) > t; });
       if (DEBUG) for (const r of rows) console.log(`  ${sport} ${fl ?? "pre"} ${r.ref.padEnd(5)} ${r.leg.kind.padEnd(5)} sim ${r.sim.toFixed(1).padStart(5)} tracker ${r.sup.toFixed(1).padStart(5)}  ${r.txt}  [${r.leg.v}] proj ${r.row.projection}`);
       check(`${sport} ${fl == null ? 'pre-game' : `${fl * 100}% left`}: every compiled leg (${rows.length}) within 1.5 of the tracker on the score (basketball team totals 5), 3 on counts`, rows.length >= 4 && !bad.length,
@@ -199,7 +206,8 @@ function legsOf(X, m, b) {
       const over = rows.filter(r => shown.has(r.ref) && Math.abs(r.sim - r.sup) > S.SGP_AGREE[r.leg.kind === 'score' ? 'score' : 'count']);
       check(`${sport} ${fl == null ? 'pre-game' : `${fl * 100}% left`}: the build's own guard dropped exactly the shown lines past SGP_AGREE (${over.length}) — none since 1.38`,
         b.out.drop.guard === over.length && over.length === 0 && over.every(r => !b.out.ok.includes(r.ref)), { drop: b.out.drop, over: over.map(r => `${r.ref} ${r.txt}: ${r.sim.toFixed(1)} vs ${r.sup.toFixed(1)}`) });
-    }
+    }    if (S1 !== S) check(`(1.70.12 (p)) basketball's half and quarter legs compiled with the measured part spread on the card: each within the combos' guard (SGP_AGREE, 8) of its card — the simulation's own part spread kept (${prdGap.length} legs)`, prdGap.length > 0 && prdGap.every(x => Math.abs(x[3]) <= 8), prdGap.slice(0, 8));
+
     // NHL level at "End 3rd" and MLB level in the 9th
     const endStates = [
       ['nhl', f => ({ game: { id: 7, sport: 'nhl', status: 'inprogress', isClosed: false, period: 3, periodName: 'End 3rd', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: f.A }, homeTeam: { key: f.H }, seasonType: 'regular', awayTeamScore: 3, homeTeamScore: 3 }, per: [['1st', 1, 1], ['2nd', 1, 1], ['3rd', 1, 1]].map(([label, a, h], i) => ({ label, sequence: i + 1, awayTeamScore: a, homeTeamScore: h })) }),

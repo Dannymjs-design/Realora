@@ -73,6 +73,17 @@ V('list-live', 'mlist', '🎯 The 13-game list in play, full view: rows LIVE wit
 V('second-panel', 'mlist', '⧉ The second panel (another game, beside the main one) over the list in play — desktop only (the phone layout hides it).', false);
 V('list-home-many', 'mhome', '🎯 "Your lists" with eight kept lists: one being read (in another tab), pinned ones, Today, Upcoming, Earlier by day with their results, the rest waiting on a spent budget.', true);
 V('list-picker-freelook', 'mpick', '🎯 The picker: picked games with the free look\'s line, and a draft offered ("Your picks from before").', true);
+// (1.70.12 (p)) basketball's Periods box on Team picks, by the game clock: a four-quarter league (the NBA) and men's college (halves only)
+V('nba-periods-pre', 'periods', 'NBA, before the tip: the Periods box on Team picks — 1Q, 1H, 2H (lit), 4Q, each with its projected score and lines at your bar.', true);
+V('nba-periods-open', 'periods', 'NBA, before the tip: the Periods box with the 2nd half\'s row tapped open — its lines as their cards (☆, the Why, the safer line).', true);
+V('nba-periods-q1', 'periods', 'NBA, the 1st quarter under way: the Periods box — the 1st quarter and the 1st half gone (begun), the 2nd half and the 4th left.', true);
+V('nba-periods-half', 'periods', 'NBA at halftime: the Periods box — the 2nd half lit, the 4th quarter.', true);
+V('nba-periods-q3', 'periods', 'NBA after three: the Periods box — the 4th quarter lit.', true);
+V('ncaam-periods-pre', 'periods', 'Men\'s college, before the tip: the Periods box — the 1st half and the 2nd half (lit), no quarter.', true);
+V('ncaam-periods-h1', 'periods', 'Men\'s college, the 1st half under way: the Periods box — the 2nd half alone.', true);
+V('ncaam-periods-half', 'periods', 'Men\'s college at halftime: the Periods box — the 2nd half lit.', true);
+// (1.70.12 (s)) the live projection's stability layer — the badge's reads every 1.5 s here instead of 30 s (SLD_READ)
+V('nba-live-settled', 'stab', 'NBA, in play: the Total and Spread heads holding their Settled figure with the raw number beside it ("raw …"), and the Total tile\'s HOLDING badge against the reading\'s own line.', true);
 
 if (opt('list') && opt('json')) { console.log(JSON.stringify(VIEWS)); process.exit(0); }
 if (opt('list')) { for (const v of VIEWS) console.log(`${v.name.padEnd(22)} ${v.phone ? 'desktop + phone' : 'desktop        '}  ${v.desc}`); process.exit(0); }
@@ -168,6 +179,21 @@ const nyAt = (days, h, m) => { const at = Date.now() + days * 864e5, p = new Int
   const off = Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute')) - Math.floor(at / MIN) * MIN; return Date.UTC(g('year'), g('month') - 1, g('day'), h, m) - off; }; // (the page's clock is New York's — harness.js)
 const T0 = LONG_START ? nyAt(2, 23, 51) : Math.round((Date.now() + 3 * HOUR) / MIN) * MIN;
 
+/** (1.70.12 (s)) The stability layer as the script reaches it: the made-up game in play, its pre-game reading's own lines; a badge read every
+ *  1.5 s here (SLD_READ) so the reads behind HOLDING are there at the capture. */
+async function stabScenario(B, device) {
+  const [a, h] = FX.TEAMS.nba, g = FX.makeGame({ sport: 'nba', id: 880101, away: a, home: h, T0 });
+  const S = await H.session(B, { device, games: [g], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } }, speed: [['const SLD_READ = 30000', 'const SLD_READ = 1500']] });
+  try {
+    S.latency = 300; await S.open(g, 0);
+    await H.until(async () => !!S.store['pred:nba:880101'], 90000); await waitIdle(S); await H.sleep(1500);
+    g.phase = 'live'; S.stall = true; // (a reading asked in play waits: the badge follows the pre-game reading's own lines)
+    await S.open(g, T0 - Date.now() + 70 * MIN);
+    await H.until(async () => /LIVE/.test(await H.text(S.page)), 30000); await H.sleep(4000);
+    await tab(S, 'team'); await H.until(() => H.has(S.page, '.sldb[data-sldb$="|T"]:not(:empty)'), 30000);
+    await capture(S, 'nba-live-settled', { wait: 800 });
+  } finally { await S.close(); }
+}
 async function gameScenario(B, device, sport, id) {
   const [a, h] = FX.TEAMS[sport];
   const g = FX.makeGame({ sport, id, away: a, home: h, T0 });
@@ -221,6 +247,26 @@ async function gameScenario(B, device, sport, id) {
   return S;
 }
 
+/** (1.70.12 (p)) The Periods box: a reading before the tip, then the game at each moment the box changes (its clock and score set). */
+async function periodsScenario(B, device, sport, id) {
+  const [a, h] = FX.TEAMS[sport], g = FX.makeGame({ sport, id, away: a, home: h, T0 });
+  const S = await H.session(B, { device, games: [g], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } } });
+  const toBox = () => H.inRoot(S.page, r => { const e = r.querySelector('.best.prd'); if (!e) return false; e.scrollIntoView({ block: 'center' }); return true; }); // (the box in the middle of the list — clear of the sticky tabs)
+  try {
+    S.latency = 300; await S.open(g, 0);
+    await H.until(async () => !!S.store[`pred:${sport}:${id}`], 90000); await waitIdle(S); await H.sleep(1500);
+    await tab(S, 'team'); await H.sleep(500); await toBox(); await capture(S, `${sport}-periods-pre`);
+    if (sport === 'nba' && wanted('nba-periods-open', device)) { // (stage 2c: the 2nd half's row tapped open — its lines as cards; folded again after, so the later views are as before)
+      const tap = () => H.inRoot(S.page, r => { const b = r.querySelector('.prd button[data-act="prdRow"]'); if (b) b.click(); return !!b; });
+      await tap(); await H.sleep(900); await toBox(); await capture(S, 'nba-periods-open'); await tap(); await H.sleep(600);
+    }
+    const at = (live, mins, name) => async () => { g.phase = 'live'; g.live = live; await S.open(g, T0 - Date.now() + mins * MIN); await H.until(async () => /LIVE/.test(await H.text(S.page)), 30000); await H.sleep(3000); await waitIdle(S, 90000); await H.sleep(1500); await tab(S, 'team'); await H.sleep(1200); if (!(await toBox())) console.log(`   (${name}: no Periods box to scroll to)`); await capture(S, name); };
+    const steps = sport === 'nba' ? [[{ period: 1, min: 7, sec: 0, a: 12, h: 14 }, 8, 'nba-periods-q1'], [{ period: 2, min: 0, sec: 0, a: 56, h: 60 }, 40, 'nba-periods-half'], [{ period: 3, min: 0, sec: 0, a: 84, h: 90 }, 75, 'nba-periods-q3']]
+      : [[{ period: 1, min: 12, sec: 0, a: 15, h: 13 }, 12, 'ncaam-periods-h1'], [{ period: 1, min: 0, sec: 0, a: 33, h: 36 }, 45, 'ncaam-periods-half']];
+    for (const [live, mins, name] of steps) if (wanted(name, device)) await at(live, mins, name)();
+  } finally { await S.close(); }
+  return S;
+}
 async function nokeyScenario(B, device) {
   const [a, h] = FX.TEAMS.nba.slice(2, 4), g = FX.makeGame({ sport: 'nba', id: 880050, away: a, home: h, T0 });
   const S = await H.session(B, { device, games: [g], store: { settings: { ...SETTINGS, apiKey: '' } } });
@@ -429,7 +475,9 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
   const sessions = [], jobs = [];
   for (const device of DEVICES) {
     for (const [i, [sp]] of GAME_SPORTS.entries()) if (scenWanted(sp, device) || (sp === 'nba' && ['working', 'paused', 'folded', 'settings', 'record', 'problem-log'].some(n => wanted(n, device)))) jobs.push([`${sp} (${device})`, () => gameScenario(B, device, sp, 880001 + i)]);
+    if (scenWanted('periods', device)) { jobs.push([`periods, NBA (${device})`, () => periodsScenario(B, device, 'nba', 880201)]); jobs.push([`periods, men's college (${device})`, () => periodsScenario(B, device, 'ncaam', 880202)]); } // (1.70.12 (p))
     if (scenWanted('nokey', device)) jobs.push([`no key (${device})`, () => nokeyScenario(B, device)]);
+    if (scenWanted('stab', device)) jobs.push([`the stability layer (${device})`, () => stabScenario(B, device)]);
     if (scenWanted('multi', device)) jobs.push([`games list (${device})`, () => multiScenario(B, device)]);
     if (scenWanted('mlist', device)) jobs.push([`a 13-game list (${device})`, () => mlistScenario(B, device)]);
     if (scenWanted('mhome', device)) jobs.push([`many lists kept (${device})`, () => mhomeScenario(B, device)]);

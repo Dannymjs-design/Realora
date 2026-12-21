@@ -88,7 +88,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const L0 = await look();
   // ── a game's legs under its row ──
   const lg = await qa('[data-act="multiLg"]');
-  check('each read row has "▸ N legs · N open …%" — its legs at the list\'s bar, folded', lg.length === 6 && lg.every(h => /aria-expanded="false"/.test(h) && /▸ \d+ legs · \d+ open \d+/.test(txt(h))), lg.map(txt).slice(0, 2));
+  check('each read row has "▸ N legs · N open …%" — its legs at the list\'s bar, folded', lg.length === 6 && lg.every(h => /aria-expanded="false"/.test(h) && /▸ \d+ legs · \d+ open \d+/.test(txt(h))), lg.map(txt).slice(0, 2)); // (1.70.12, fix round 8 — the last review's F2: strict again, as 1.70.11 had it. Round 6 had let "1 leg" through: (p)'s period Winner rows were legs of a list and took the 12 best picks' places from Claude's own — NYK @ CHI's Spread CHI −3.5 left out. They are no legs now (prdNoLeg), so every row has its two again)
   await click(`[data-act="multiLg"][data-k="nba:${IDS[0]}"]`); await sleep(300);
   const ex = await q(`[data-act="multiLg"][data-k="nba:${IDS[0]}"]`), rows0 = (await qa('.mxlg .leg')).length || (await qa('.mxlg > *')).length;
   check('…tapped: the game\'s legs unfold under it — each a leg\'s row; the button says ▾ (aria-expanded)', /aria-expanded="true"/.test(ex || '') && /▾/.test(txt(ex)) && rows0 >= 2 && /BOS @ DAL/.test(txt(await q('.mxlg'))), { ex: txt(ex), rows0 });

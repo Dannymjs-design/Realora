@@ -150,7 +150,8 @@ const recOf = (sport = 'nba') => ({ at: Date.now() - 120000, kind: 'live', sport
       const due = queue.filter(t => !t.cleared && /boxSoonFire/.test(String(t.fn)));
       check('§4b hockey: a goal reads the box at once (1.65.2: ~8 s on, and only once the box was 30 s old)', stats(S) === 1, S.st.reads);
       check('…and once more 4.8 s after the goal for the scorer\'s credit (1.29\'s 8 s cut by the user\'s 40%)', due.length === 1 && Math.abs(due[0].ms - 4800) < 200 && S.BOX_SOON_MS === 4800, due.map(t => t.ms));
-      if (due.length) { due[0].cleared = true; due[0].fn(); await sleep(30); }
+      // (1.70.12 (l): at most one box read in 3 s whatever asks — the 4.8 s timer fires with the clock 4.8 s on, as it does in the page)
+      { const realNow = Date.now; Date.now = () => realNow() + 4800; try { if (due.length) { due[0].cleared = true; due[0].fn(); await sleep(30); } } finally { Date.now = realNow; } }
       check('…which reads it again', stats(S) === 2, S.st.reads);
     }
     { // never two at once: a second score while the first one's read is under way — one more read, 6 s after the first began (its review)
@@ -159,8 +160,8 @@ const recOf = (sport = 'nba') => ({ at: Date.now() - 120000, kind: 'live', sport
       S.storeGame({ ...S.cur.game, homeTeamScore: 61 }); await sleep(20);
       check('§4c a second basket while the first one\'s box read is under way: no second read at once (never two at once)', stats(S) === 1, S.st.reads);
       S.st.hold = null; free(); await sleep(60);
-      const gap = queue.filter(t => !t.cleared && t.ms >= 5000 && t.ms <= 6000);
-      check('…once it lands, one more set for 6 s after the first began (its review: at most one box read in 6 s a game — the one under way began before the second basket)', stats(S) === 1 && gap.length === 1, [S.st.reads, queue.filter(t => !t.cleared).map(t => t.ms)]);
+      const gap = queue.filter(t => !t.cleared && t.ms >= 2000 && t.ms <= 3000); // (1.70.12 (l): BOX_SCORE_GAP 6 s → 3 s — one number for every box read of the game on screen)
+      check('…once it lands, one more set for 3 s after the first began (its review: at most one box read in 3 s a game since 1.70.12 (l), 6 s before — the one under way began before the second basket)', stats(S) === 1 && gap.length === 1, [S.st.reads, queue.filter(t => !t.cleared).map(t => t.ms)]);
       const realNow = Date.now; Date.now = () => realNow() + 6100;
       try { if (gap.length) { gap[0].cleared = true; gap[0].fn(); } await sleep(30); } finally { Date.now = realNow; }
       check('…which reads it then', stats(S) === 2, S.st.reads);
@@ -189,7 +190,7 @@ const recOf = (sport = 'nba') => ({ at: Date.now() - 120000, kind: 'live', sport
     check('§5 the reading and updating cadences cut by 40% (the box 20 → 12 s, Real\'s clock read 15 → 9 s, the games you left 2 min / 1 min / 10 min / 30 s → 72 s / 36 s / 6 min / 18 s, the chat a minute → 36 s, the late news 10 → 6 min, Real\'s answers 55 s / 2 min / 10 min → 33 s / 72 s / 6 min, the free look 20 → 12 s, Real\'s line 3 min → 108 s, the outside clocks 6 → 3.6 s, Kalshi 2 / 6 / 15 s → 1.2 / 3.6 / 9 s, …)', !bad.length, bad.join(' · '));
     check('…the pool\'s spacing ~120 ms, a deep reading\'s 210 ms — 1.66.1, the user: "Cut the gap to 120 ms" (kept at 200 / 350 by 1.66.0\'s review until he said so)', /async function throttle\(gap = 120\)/.test(SRC) && /gap = 120\) \{ \/\/ \(1\.28/.test(SRC) && /signal = null, gap = 120 \} = \{\}\)/.test(SRC) && v('DEEP') && v('DEEP').gap === 210);
     check('…NOT cut (its review): the back-offs — the games you left 2 min / 1 min / 10 min a failure doubling, Real\'s clock read a minute after Real didn\'t answer; the box after a score at most one read per 6 s; the Kalshi counts scaled to cover the same time (50 unreadable answers, 34 disagreeing)',
-      v('BGL_BACK') === 120000 && v('BGL_D2_BACK') === 60000 && v('BGL_PRE_BACK') === 600000 && v('CLOCK_REST') === 60000 && v('BOX_SCORE_GAP') === 6000 && v('KALSHI_UNREAD') === 50 && v('KALSHI_MISS') === 34,
+      v('BGL_BACK') === 120000 && v('BGL_D2_BACK') === 60000 && v('BGL_PRE_BACK') === 600000 && v('CLOCK_REST') === 60000 && v('BOX_SCORE_GAP') === 3000 /* (1.70.12 (l): 6 s → 3 s at the user's word, Dec 21 2026 — one number for every box read of the game on screen) */ && v('KALSHI_UNREAD') === 50 && v('KALSHI_MISS') === 34,
       [v('BGL_BACK'), v('BGL_D2_BACK'), v('BGL_PRE_BACK'), v('CLOCK_REST'), v('BOX_SCORE_GAP'), v('KALSHI_UNREAD'), v('KALSHI_MISS')]);
     const iv = re => (intervals.find(x => re.test(x.fn)) || {}).ms;
     const want = [[/liveCheck\(\); \}$/, 36000, 'the live check'], [/chatPoll\(\)/, 9000, 'the chat look'], [/lnTick\(\); mbTick\(\)/, 18011, 'the late news'], [/bglTick\(\); \}$/, 18007, 'the games you left'], [/raTick\(\); \}$/, 18000, 'Real\'s answers'],

@@ -111,7 +111,7 @@ else {
   const mask = t => String(t).replace(/[+−-]?\d+(?:\.\d+)?/g, '#');
   const sec = t => { const i = t.indexOf('# SCORING MODEL'); return i < 0 ? '' : t.slice(i, t.indexOf('\n#', i + 5) > 0 ? t.indexOf('\n#', i + 5) : undefined); };
   for (const sp of ['ncaam', 'nba']) for (const [nm, d] of [['pre-game', () => mkD(sp, 30, 6, { pa: [4, 1], ph: [-2, 3] })], ['in play', () => mkD(sp, 30, 6, { pa: [4, 1], ph: [-2, 3], live: true, game: LIVE[sp] })]]) {
-    let x = '', y = ''; try { x = B1.brief(d()); } catch (e) { x = `threw ${e.message}`; } try { y = B0.brief(d()); } catch (e) { y = `threw ${e.message}`; }
+    let x = '', y = ''; try { x = String(B1.brief(d())).replace(/\n\n# PERIOD SHARES \(basketball[\s\S]*?(?=\n\n# |\n# |$)/, ''); /* (1.70.12 (p): PERIOD SHARES taken out — tests/v17012p_payload_unit.js holds it) */ } catch (e) { x = `threw ${e.message}`; } try { y = B0.brief(d()); } catch (e) { y = `threw ${e.message}`; }
     T(`(guard) §5 ${sp} ${nm}: the whole briefing's words are 1.70.5's (numbers masked), SCORING MODEL there in both`, () => [!!sec(x) && !!sec(y) && mask(x) === mask(y), { a: mask(sec(x)).slice(0, 300), b: mask(sec(y)).slice(0, 300) }]);
     T(`§5 ${sp} ${nm}: …and SCORING MODEL's figures moved (${sp === 'ncaam' ? 'the "Before tip" points' : 'the overtime points, the one-sided-game chance'})`, () => [sec(x) !== sec(y), sec(x).slice(0, 220)]);
   }

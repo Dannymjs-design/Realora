@@ -79,7 +79,7 @@ T('9a. the LIVE line marked when the head shows the score (data-hs), its score a
 {
   const S = L();
   T('10a. the tile head says "17:10 left in the game · on track for …"', () => { const h = S.ladClock({ secs: 1030, tot: 2880, ticks: 1 }, { have: 158, more: 80, kind: 'count' }); return [/17:10<\/span> left in the game(?: · |<span class=\"lon\"><span class=\"lsep\"> · <\/span>)on track for/.test(h) /* (1.70.10 (b): \" · on track for X\" in its own span, the tile head's big number on its own line — the words as they were) */, txt(h)]; });
-  T('10b. …not in the clock\'s yellow: the tiles\' time left takes the tile\'s colour', () => [/color:\s*inherit/.test(ruleOf('.lhd .lc')), ruleOf('.lhd .lc')]);
+  T('10b. …not in the clock\'s yellow: the tiles\' time left in the head\'s own grey', () => [/color:\s*var\(--dim\)/.test(ruleOf('.lhd .lc:not(.stp)')), ruleOf('.lhd .lc:not(.stp)')]); // (1.70.12, fix rounds 4–5 moved this pin: a stopped clock left out of the rule (U-N1), and the running head clock one step lighter than the stopped one's --mute — --dim, U-N3; 1.70.7 had it inherit the tile's colour)
 }
 
 // F16 — the working line's sub-line: the game and the step's number

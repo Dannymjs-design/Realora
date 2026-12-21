@@ -290,14 +290,22 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
     const put = (sport, g, o = {}) => { const r = recOf(sport); Object.assign(B.cur, { key: `${sport}:${ID}`, gameId: ID, sport, watch: { id: ID, sport }, game: g, gameAt: Date.now(), data: r, preds: { pre: r, live: null, half: null, live2: null }, liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: Date.now() - (o.age ?? 25000), phase: o.phase || 'done' }); B.view.open = o.open ?? true; };
     const step = async ms => { skew += ms; B.boxFastTick(); await new Promise(r => setTimeout(r, 25)); return reads.filter(x => /\/stats$/.test(x)).length; };
     put('nba', G('nba', { period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 10 }));
-    const n1 = await step(0), n2 = await step(5000), n3 = await step(16000), n4 = await step(1000);
-    check('in play (the 2nd quarter), the panel open: Real\'s box is read once its last read is 20 s old — then every 20 s, never sooner', n1 === 1 && n2 === 1 && n3 === 2 && n4 === 2, [n1, n2, n3, n4]);
+    // (1.70.12 (l): the poll starts at 4 s — LIVE_LEVELS 4 → 6 → 9 → 12 s by what Real's box brings; 20 s in 1.48, 12 s from 1.66)
+    // (1.70.12, fix round 7 moved this: the 4-s poll runs while Real shows something new — here its clock running, a second a step, as Real's store sends it; with nothing new it rests at 12 s — v17012r_unit R7a–c)
+    const tk = () => { const g = B.cur.game; B.cur.game = { ...g, timeRemainingSeconds: (+g.timeRemainingSeconds + 59) % 60 }; };
+    const n1 = (tk(), await step(0)), n2 = (tk(), await step(2000)), n3 = (tk(), await step(2500)), n4 = (tk(), await step(1000));
+    check('in play (the 2nd quarter), the panel open: Real\'s box is read once its last read is 4 s old (1.70.12 (l); 20 s in 1.48) — then every 4 s, never sooner', n1 === 1 && n2 === 1 && n3 === 2 && n4 === 2, [n1, n2, n3, n4]);
     let n = 0; const none = async (what, sport, g, o) => { put(sport, g, o); const a = reads.length; await step(30000); await step(30000); if (reads.length !== a) n++; return reads.length === a ? '' : what; };
     const off = [await none('a break (halftime)', 'nba', G('nba', { period: 2, periodName: 'Halftime', timeRemainingMinutes: 0, timeRemainingSeconds: 0 })), await none('End 3rd', 'nba', G('nba', { period: 3, periodName: 'End 3rd', timeRemainingMinutes: 0, timeRemainingSeconds: 0 })),
       await none('0:00', 'nba', G('nba', { period: 3, periodName: '3rd', timeRemainingMinutes: 0, timeRemainingSeconds: 0 })), await none('soccer at half time', 'soccer', G('soccer', { period: 1, periodName: 'Half Time' })),
       await none('baseball between innings', 'mlb', G('mlb', { period: 5, periodName: 'Mid 5th' })), await none('the panel folded', 'nba', G('nba', { period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 10 }), { open: false }),
-      await none('a reading being gathered', 'nba', G('nba', { period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 10 }), { phase: 'busy' }), await none('tennis', 'tennis', G('tennis', { period: 1, periodName: 'Set 1' }))].filter(Boolean);
-    check('…never in a break (halftime, "End 3rd", 0:00, soccer\'s half time, between innings), with the panel folded, while a reading is gathered, nor for one-on-one sports', !off.length, off);
+      await none('tennis', 'tennis', G('tennis', { period: 1, periodName: 'Set 1' }))].filter(Boolean);
+    check('…never in a break (halftime, "End 3rd", 0:00, soccer\'s half time, between innings), with the panel folded, nor for one-on-one sports', !off.length, off);
+    { // (1.70.12 (l): while a reading of the game is being gathered — none in 1.48 to 1.70.10, every 12 s now: LIVE_BUSY_MS)
+      put('nba', G('nba', { period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 10 }), { phase: 'busy' }); const b0 = reads.length;
+      const b1 = (await step(30000), reads.length), b2 = (await step(6000), reads.length), b3 = (await step(6500), reads.length);
+      check('…while a reading is gathered: every 12 s (1.70.12 (l); never in 1.70.10)', b1 === b0 + 1 && b2 === b1 && b3 === b1 + 1, [b0, b1, b2, b3]);
+    }
     put('soccer', G('soccer', { period: 2, periodName: '2nd Half' })); const s1 = reads.length; await step(30000);
     put('mlb', G('mlb', { period: 5, periodName: 'Top 5th' })); const s2 = reads.length; await step(30000);
     check('…soccer\'s 2nd half and the top of an inning are play: read', reads.length === s2 + 1 && s2 === s1 + 1, [s1, s2, reads.length]);
