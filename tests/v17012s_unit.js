@@ -88,7 +88,8 @@ T('3d. an event takes the raw number at once, inside the deadband; so does the f
   const t1 = (() => { try { return S.ladTot(r).html; } catch (e) { return `ERR ${e.message}`; } })(), sp1 = (() => { try { return S.ladSpread(r).html; } catch (e) { return `ERR ${e.message}`; } })();
   const hd = h => (h.match(/<div class="tpj lhd">[^]*?<\/span><\/span><\/div>/) || [''])[0];
   T('4a. the Total tile\'s head: the Settled figure big (b.sldv), "raw N" beside it — today\'s .lp inside the same ticking .lt, marked data-sld', () => [/<span class="lt"[^>]*data-sld="nba:5\|T"[^>]*>[^]*on track for <b class="sldv"[^>]*>\d+\.\d<\/b> <span class="sldr">raw <b class="lp">\d+\.\d<\/b><\/span>/.test(hd(t1)), txt(hd(t1))]);
-  T('4b. the Spread tile the same, in words from its side, its sign kept (data-sg)', () => [/data-sld="nba:5\|M" data-sg="-?1"[^]*<b class="sldv" data-o="(?:SAC|OKC)"[^>]*>(?:OKC|SAC) by \d+\.\d<\/b> <span class="sldr">raw <b class="lp">(?:OKC|SAC) by \d+\.\d<\/b>/.test(hd(sp1)), txt(hd(sp1))]);
+  // (1.70.12, fix round 1 (U-S3) moved this pin: the raw margin on the Settled figure's own side is its number alone — "raw 2.8"; in full only on the other side or level)
+  T('4b. the Spread tile the same, in words from its side, its sign kept (data-sg)', () => [/data-sld="nba:5\|M" data-sg="-?1"[^]*<b class="sldv" data-o="(?:SAC|OKC)"[^>]*>(?:OKC|SAC) by \d+\.\d<\/b> <span class="sldr">raw <b class="lp">(?:(?:OKC|SAC) by )?\d+\.\d<\/b>/.test(hd(sp1)), txt(hd(sp1))]);
   const num = h => +((/<b class="sldv"[^>]*>([\d.]+)<\/b>/.exec(h) || [])[1]), rawN = h => +((/raw <b class="lp">([\d.]+)<\/b>/.exec(h) || [])[1]);
   const S0 = num(t1);
   const t2 = (() => { try { onScreen(S, r, game({ timeRemainingSeconds: 0 })); return S.ladTot(r).html; } catch { return ''; } })(); // (12 s of clock later, no score: the raw number sank a little)
@@ -106,7 +107,7 @@ T('3d. an event takes the raw number at once, inside the deadband; so does the f
   T('5a. nothing before 3 reads; HOLDING from 3 in a row on one side by half a deadband; VOLATILE at 2 crossings in the last 6', () => { const a = B([-3, -3]), b = B([-3, -2.5, -4]), c = B([2, -2, 2, -0.5]), d = B([-3, -0.5, -3]); return [a.st === '' && b.st === 'hold' && b.n === 3 && c.st === 'vol' && d.st === '', [a, b, c, d]]; });
   T('5b. the words: "HOLDING UNDER 224.5 · 3 reads (−3.2 avg)", "VOLATILE · flipping"; a spread\'s side by how much it holds (+); none past 5 deadbands', () => {
     const w = s => `${s > 0 ? 'OVER' : 'UNDER'} 224.5`, x = S.sldBadgeTxt(B([-3, -3.4, -3.2]), 2, w), v = S.sldBadgeTxt(B([2, -2, 2]), 2, w), sp = S.sldBadgeTxt(B([-1.5, -2.1, -1.8], 2.5), 2.5, s => (s > 0 ? 'OKC −2.5' : 'SAC +2.5'), true, true), far = S.sldBadgeTxt(B([-11, -12, -12]), 2, w);
-    return [x === 'HOLDING UNDER 224.5 · 3 reads (−3.2 avg)' && v === 'VOLATILE · flipping' && sp === 'HOLDING SAC +2.5 · 3 reads (+1.8 avg)' && far === '', [x, v, sp, far]];
+    return [x === 'HOLDING UNDER 224.5 · 3 reads (−3.2 avg)' && v === 'VOLATILE · flipping' && sp === 'HOLDING SAC +2.5 · 3 reads (clears it by 1.8 avg)' /* (1.70.12, fix round 1 (U-P3) moved this pin: a spread's badge says by how much it clears its line, never a bare signed number) */ && far === '', [x, v, sp, far]];
   });
 }
 {
@@ -161,19 +162,37 @@ T('3d. an event takes the raw number at once, inside the deadband; so does the f
   T('7. "scoring model now: 148.0 — 5.0 over raw" (it rides the raw number, and says so)', () => [l === 'scoring model now: 148.0 — 5.0 over raw', l]);
 }
 
+// ── 5j–5l. (1.70.12, fix round 1 — review M's m-5: mutants that had survived) the memory's bounds and the drop path's storage ──
+{
+  const S5 = load([...NAMES, 'SLD_K', 'SLD_GAMES'], { settings: { minConf: 60 } }); onScreen(S5, rec(), game());
+  let len = null; if (S5.sldTick && S5.sldOf) { const m = S5.sldOf('nba:5|T'); m.bl = { id: 'x', L: 224.5 }; const el = { querySelector: () => null, closest: () => null }, kid = { d: { sld: 'nba:5|T', sg: '1', w: '' } }; const t0 = Date.now() + 9e6; for (let i = 0; i < 40; i++) S5.sldTick(el, kid, 220 + (i % 3), t0 + i * 31000, 2000); len = m.reads.length; }
+  T('5j. the badge\'s reads are capped: 40 reads 31 s apart keep 2 × SLD_K (12) at most — the badge reads the last SLD_K (6)', () => [len != null && len <= 2 * (S5.SLD_K || 6) && len >= (S5.SLD_K || 6), len]);
+  let sz = null; if (S5.sldOf && S5.sldMem) { for (let g = 0; g < 20; g++) { S5.sldOf(`nba:${100 + g}|T`); S5.sldOf(`nba:${100 + g}|M`); } sz = S5.sldMem.size; }
+  T('5k. sldMem is bounded: 20 games\' totals and margins keep 8 games\' (16 entries) at most — tab memory that never grows', () => [sz != null && sz <= 2 * (S5.SLD_GAMES || 8) && sz > 0, sz]);
+  const fnSrc = name => { const i = SRC.indexOf(`function ${name}(`); if (i < 0) { const c = SRC.indexOf(`const ${name} = `); return c < 0 ? '' : SRC.slice(c, SRC.indexOf('\n', c)); } const j = SRC.indexOf('\n  }\n', i); return SRC.slice(i, j < 0 ? i + 4000 : j).replace(/\/\*[^]*?\*\//g, '').replace(/\/\/[^\n]*/g, ''); };
+  const path = ['bookLineNow', 'sldDropBadge', 'sldRead', 'sldBadgeOf', 'sldBadgeTxt'].map(n => [n, fnSrc(n)]);
+  T('5l. the drop row\'s badge path writes nothing to storage, logs nothing and reads nothing of Real: bookLineNow (beside bookWanted, outside the sld block), sldDropBadge, sldRead, sldBadgeOf, sldBadgeTxt', () => [path.every(([, b]) => b.length > 40 && !/\bgs\(|gsOk\(|GM_setValue|localStorage|sessionStorage|indexedDB|document\.cookie|\bnote\(|noteOnce\(|realGet|bgGet|fetch\(|GM_xmlhttpRequest/.test(b)), path.map(([n, b]) => `${n}:${b.length}`)]);
+}
+
 // ── 8. guards against 1.70.10 ──
 {
   const OLDSRC = gitShow('dce1821');
   if (!OLDSRC) noHistory(check, 'dce1821', '8. prices and the head\'s data-* compared with 1.70.10');
   else {
     const O = load0(['cur', 'settings', 'view', 'ladTot', 'ladSpread', 'trackPick', 'liveBase'], { settings: { minConf: 60, totalsHigh: true } }, { src: OLDSRC });
-    const N = load0(['cur', 'settings', 'view', 'ladTot', 'ladSpread', 'trackPick', 'liveBase'], { settings: { minConf: 60, totalsHigh: true } }, FILE ? { file: FILE } : {});
+    const N = load0(['cur', 'settings', 'view', 'ladTot', 'ladSpread', 'trackPick', 'liveBase', ...(has('sldMem') ? ['sldMem'] : [])], { settings: { minConf: 60, totalsHigh: true } }, FILE ? { file: FILE } : {});
     const rows = [{ market: 'Total', pick: 'Under 226.5', team: 'game', counts: 'score', confidence: 50, reason: '' }, { market: 'Spread', pick: 'OKC -2.5', team: 'OKC', counts: 'score', confidence: 50, reason: '' }, { market: 'Moneyline', pick: 'SAC', team: 'SAC', counts: 'score', confidence: 50, reason: '' }];
     const grid = []; for (const per of [1, 2, 3, 4, 5]) for (const m of [11, 6, 1, 0]) for (const sc of [[20, 24], [70, 72], [101, 99], [108, 108]]) grid.push(game({ period: per, periodName: String(per), timeRemainingMinutes: per === 5 ? Math.min(m, 4) : m, timeRemainingSeconds: 30, awayTeamScore: sc[0], homeTeamScore: sc[1] }));
     let diff = 0, n = 0; const ds = [];
     for (const g of grid) { const r = rec(); onScreen(O, r, g); onScreen(N, r, g); for (const t of rows) { let a, b; try { a = JSON.stringify(O.trackPick(t, false, r, g, [], {})); } catch (e) { a = `E${e.message}`; } try { b = JSON.stringify(N.trackPick(t, false, r, g, [], {})); } catch (e) { b = `E${e.message}`; } n++; if (a !== b) { diff++; if (ds.length < 2) ds.push([a.slice(0, 120), b.slice(0, 120)]); } }
       let la, lb; try { la = JSON.stringify(O.liveBase(r, g, {})); } catch { la = 'E'; } try { lb = JSON.stringify(N.liveBase(r, g, {})); } catch { lb = 'E'; } n++; if (la !== lb) diff++; }
     T(`8a. (guard) trackPick and liveBase on ${grid.length} states (total, spread, winner) are 1.70.10's to the digit`, () => [diff === 0 && n > 300, [diff, n, ds]]);
+    // (1.70.12, fix round 1 — review M's m-5: the same grid with sldMem filled — every state's tiles drawn first, and each Settled value then held
+    //  far off the raw number — so a Settled value fed into a price fails here too, not only in v17012m_unit)
+    let diff2 = 0, n2 = 0; const ds2 = [];
+    for (const g of grid) { const r = rec(); onScreen(O, r, g); onScreen(N, r, g); try { N.ladTot(r); N.ladSpread(r); } catch { /* drawn or not */ } if (N.sldMem) for (const m of N.sldMem.values()) { m.s = 999; m.at = Date.now(); m.sig = m.sig || 'x'; }
+      for (const t of rows) { let a2, b2; try { a2 = JSON.stringify(O.trackPick(t, false, r, g, [], {})); } catch (e) { a2 = `E${e.message}`; } try { b2 = JSON.stringify(N.trackPick(t, false, r, g, [], {})); } catch (e) { b2 = `E${e.message}`; } n2++; if (a2 !== b2) { diff2++; if (ds2.length < 2) ds2.push([a2.slice(0, 120), b2.slice(0, 120)]); } } }
+    T(`8c. (guard) the same with sldMem filled and every Settled value held far off: trackPick 1.70.10's to the digit (${grid.length} states)`, () => [diff2 === 0 && n2 > 150 && !!N.sldMem && N.sldMem.size > 0, [diff2, n2, N.sldMem && N.sldMem.size, ds2]]);
     const r = rec(); const g = game(); onScreen(O, r, g); onScreen(N, r, g);
     const lt = h => [...String(h).matchAll(/<span class="lt"([^>]*)>/g)].map(x => x[1].replace(/ data-sld="[^"]*" data-sg="[^"]*"/, '')).join('|');
     const a = (() => { try { return lt(O.ladTot(r).html) + lt(O.ladSpread(r).html); } catch { return 'E'; } })(), b = (() => { try { return lt(N.ladTot(r).html) + lt(N.ladSpread(r).html); } catch { return 'E'; } })();

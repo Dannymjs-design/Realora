@@ -63,7 +63,7 @@ const B = (S, k) => S.sldOf ? S.sldOf(`nba:5|${k}`) : null;
   try { S.mbToggle(r.at, 'T1'); } catch { /* none */ }
   const run = (star) => {
     const m = B(S, 'T'); if (!m || typeof S.sldTick !== 'function') return null;
-    m.bl = { id: `r${r.at}|226.5`, L: 226.5 }; m.reads = [{ v: 223.0, d: -3.5 }, { v: 223.4, d: -3.1 }]; m.rt = 0; m.tk = 0; m.bon = false; m.sdup = !!star; m.bw = s => `${s > 0 ? 'OVER' : 'UNDER'} 226.5`; // (two reads: nothing yet — the third, at this tick, turns it on)
+    m.bl = { id: `r${r.at}|226.5`, L: 226.5 }; m.reads = [{ v: 223.0, d: -3.5 }, { v: 223.4, d: -3.1 }]; m.rt = 0; m.tk = 0; m.bon = false; m.bsh = true /* (fix round 1: it has shown before in this game — its first showing is a draw's, U-S2) */; m.sdup = !!star; m.bw = s => `${s > 0 ? 'OVER' : 'UNDER'} 226.5`; // (two reads: nothing yet — the third, at this tick, turns it on)
     const sb = { textContent: '', classList: { toggle() {} } }, el = { querySelector: () => null, closest: () => ({ querySelector: q => (/sldb/.test(q) ? sb : null) }) }, kid = { d: { sld: 'nba:5|T', sg: '1', w: '' } };
     const a0 = S.sldDrawAsked; S.sldTick(el, kid, 222.9, Date.now() + 3600e3, 2000); return { on: sb.textContent, asked: S.sldDrawAsked - a0 };
   };
@@ -178,6 +178,42 @@ const B = (S, k) => S.sldOf ? S.sldOf(`nba:5|${k}`) : null;
   T('m8. (guard) the same box landing again: the same signature — no redraw', () => [typeof sig === 'function' && sig(same) === sig(b0), null]);
   T('m8. (guard) a player\'s count (a card), a team count (the tiles\' rows — corners), a period row (the Periods box, a part\'s lines): each a new signature — a redraw', () => [typeof sig === 'function' && ch(b => { b.playerBoxScores[0].statValues[0].value = '12'; }) && ch(b => { b.gameBoxScore.teamBoxScores[0].statValues[0].value = '5'; }) && ch(b => { b.gameBoxScore.periods[1].awayTeamScore = 3; }), null]);
   T('m8. soccer\'s substitution in the team box (subMinutes, the lineup, the bench — the added time, so the tiles\' numbers, the Settled figure and the badge\'s reads; the squad on the cards) and a player\'s start or out-reason: a new signature', () => [typeof sig === 'function' && ch(b => { b.gameBoxScore.teamBoxScores[0].subMinutes = { 10: 61 }; }) && ch(b => { b.gameBoxScore.teamBoxScores[1].lineup = [{ playerId: 21, slot: 1 }]; }) && ch(b => { b.gameBoxScore.teamBoxScores[0].bench = []; }) && ch(b => { b.playerBoxScores[1].started = true; }) && ch(b => { b.playerBoxScores[1].didNotPlayDisplay = 'Inactive'; }), null]);
+}
+
+// ── F. fix round 1 (the lead's FIXES1.md) ──
+{
+  const S = load([...NAMES, 'sldTick', '~sldDrawAsked', 'sldTileBadge', 'sldBadgeTxt', 'sldBadgeOf', 'sldDropBadge', 'sldTitle', 'sldRawTxt', 'mdlLineHtml', 'sldHere', 'CSS'], { settings: { minConf: 60, totalsHigh: true } }), r = rec(); onScreen(S, r, game());
+  const fn = n => typeof S[n] === 'function';
+  // U-S2: the tile's badge line kept once shown; its first showing at a draw
+  const m = B(S, 'T');
+  const tick = (bsh, reads) => { if (!m || !fn('sldTick')) return null; m.bl = { id: `r${r.at}|226.5`, L: 226.5 }; m.reads = reads; m.rt = 0; m.tk = 0; m.bon = false; m.bsh = bsh; m.sdup = false; m.bw = s => `${s > 0 ? 'OVER' : 'UNDER'} 226.5`;
+    const sb = { textContent: '', classList: { toggle() {} } }, el = { querySelector: () => null, closest: () => ({ querySelector: q => (/sldb/.test(q) ? sb : null) }) }, kid = { d: { sld: 'nba:5|T', sg: '1', w: '' } };
+    const a0 = S.sldDrawAsked; S.sldTick(el, kid, 222.9, Date.now() + 7200e3, 2000); return { txt: sb.textContent, asked: S.sldDrawAsked - a0 }; };
+  const first = tick(false, [{ v: 223.0, d: -3.5 }, { v: 223.4, d: -3.1 }]), later = tick(true, [{ v: 223.0, d: -3.5 }, { v: 223.4, d: -3.1 }]);
+  T('F U-S2. the tile\'s badge\'s first showing in a game is a draw\'s: the 1-s tick writes nothing and asks one draw; once it has shown, the tick writes it', () => [!!first && first.txt === '' && first.asked === 1 && !!later && /^HOLDING UNDER 226\.5/.test(later.txt) && later.asked === 0, [first, later]]);
+  const drawn = (bsh, reads) => { if (!m || !fn('sldTileBadge')) return ''; m.bl = { id: `r${r.at}|226.5`, L: 226.5 }; m.reads = reads; m.bon = false; m.bsh = bsh; return S.sldTileBadge('T', s => `${s > 0 ? 'OVER' : 'UNDER'} 226.5`); };
+  const e0 = drawn(false, []), e1 = drawn(true, []), C = String(S.CSS || '');
+  T('F U-S2. once shown in this game the tile\'s badge keeps its line when it has nothing to say (.sldk: an empty line of the badge\'s height), never shown before: none (display:none)', () => [/class="lw sldb sldk"/.test(e1) && !/sldk/.test(e0) && /\.sldb\.sldk:empty\{display:block\}/.test(C) && /\.sldb\.sldk:empty::before\{content:"\u00a0"\}/.test(C), [e0, e1]]);
+  const ms = B(S, 'T'); if (ms) { ms.bl = { id: `r${r.at}|226.5`, L: 226.5 }; ms.bon = false; ms.ssh = { 'T|228.5': 'HOLDING UNDER 228.5 · 3 reads (−3.0 avg)' }; ms.reads = [{ v: 229 }, { v: 229.1 }, { v: 229.2 }]; }
+  const sh = (() => { try { return S.sldStarBadge('T', { L: 228.5 }, s => `${s > 0 ? 'OVER' : 'UNDER'} 228.5`); } catch (e) { return `ERR ${e.message}`; } })();
+  T('F U-S2. a ★ row\'s badge once shown keeps its place with nothing to say: its last words hidden (.sldh, visibility:hidden, aria-hidden), inside its .nolog row', () => [/class="lw sldb sldh" aria-hidden="true">HOLDING UNDER 228\.5/.test(sh) && /\.sldh\{visibility:hidden\}/.test(C), sh]);
+  // U-S3: raw beside the Settled margin
+  T('F U-S3. "raw 30.9" on the Settled figure\'s side; in full on the other side or level ("raw LKP by 0.3", "raw level")', () => { if (!fn('sldRawTxt')) return [false, 'no sldRawTxt']; const a = S.sldRawTxt(30.9, 'RIV', 'LKP', 31.5), b = S.sldRawTxt(-0.3, 'RIV', 'LKP', 1.2), c = S.sldRawTxt(0.02, 'RIV', 'LKP', 1.2); return [a === '30.9' && b === 'LKP by 0.3' && c === 'level', [a, b, c]]; });
+  const sm = B(S, 'M'); if (sm) { sm.s = NaN; }
+  const sp = (() => { try { return S.ladSpread(r).html; } catch (e) { return `ERR ${e.message}`; } })();
+  T('F U-S3. the Spread head as drawn: "on track for OKC by N raw N" — the raw number alone on the big figure\'s side (data-v carries the side for the ticker)', () => [/<b class="sldv"[^>]* data-v="-?[\d.]+"[^>]*>OKC by \d+\.\d<\/b> <span class="sldr">raw <b class="lp">\d+\.\d<\/b>/.test(sp), txt(sp).slice(0, 160)]);
+  T('F U-S3. (source) the ticker writes the raw margin the same short way every frame (sldRawTxt with the Settled side sldTick keeps — kid.ssv)', () => [/d\.sld \? sldRawTxt\(pv, d\.w, '', kid\.ssv/.test(SRC) && /if \(k === 'M'\) kid\.ssv = sg \* s;/.test(SRC), null]);
+  // U-P3, U-notes
+  const bOf = ds => S.sldBadgeOf(ds.map(d => ({ d })), 2.5);
+  T('F U-P3. a spread\'s badge: "HOLDING RIV −2.5 · 3 reads (clears it by 1.8 avg)"; the total\'s keeps the owner\'s "(−3.2 avg)"', () => { const a = S.sldBadgeTxt(bOf([1.5, 2.1, 1.8]), 2.5, () => 'RIV −2.5', true, true), b = S.sldBadgeTxt(S.sldBadgeOf([-3, -3.4, -3.2].map(d => ({ d })), 2), 2, () => 'UNDER 224.5'); return [a === 'HOLDING RIV −2.5 · 3 reads (clears it by 1.8 avg)' && b === 'HOLDING UNDER 224.5 · 3 reads (−3.2 avg)', [a, b]]; });
+  const md = B(S, 'T'); if (md) md.reads = [{ v: 220, rd: -3 }, { v: 220.5, rd: -2.6 }, { v: 219.8, rd: -3.9 }];
+  const dr = (() => { try { return S.sldDropBadge({ market: 'Total Points', pick: 'Under 230.5', team: 'game', counts: 'score' }, 'q1'); } catch (e) { return `ERR ${e.message}`; } })();
+  T('F U-note. the drop row\'s badge says against what: "vs Real\'s line: HOLDING UNDER · 3 reads (−3.2 avg)" (no number of Real\'s)', () => [/>vs Real's line: HOLDING UNDER · 3 reads \(−3\.2 avg\)</.test(dr.replace(/&#39;/g, "'")), dr]);
+  T('F U-note. the big figure\'s title says the path chart and the high / low are the raw number\'s', () => [/path chart and the high \/ low beside it are the raw number's/.test(fn('sldTitle') ? S.sldTitle('nba') : ''), fn('sldTitle') ? S.sldTitle('nba').slice(-160) : '']);
+  // M n-5: the model line's "raw" only with the layer on
+  const ml = on => { try { if (!on) S.cur.watch = { sport: 'nba', id: 999 }; else S.cur.watch = { sport: 'nba', id: 5 }; return txt(S.mdlLineHtml({ ticks: false, secs: 1500 }, { have: 73, more: 70, kind: 'count' }, 148)); } catch { return ''; } };
+  const lOn = ml(true), lOff = ml(false); S.cur.watch = { sport: 'nba', id: 5 };
+  T('F M n-5. the model line says "raw" only beside a raw figure (the layer on); off (a game lent, no layer) its words are 1.70.10\'s ("… over on track")', () => [/over raw$/.test(lOn) && /over on track$/.test(lOff), [lOn, lOff]]);
 }
 
 // ── m6. the version ──

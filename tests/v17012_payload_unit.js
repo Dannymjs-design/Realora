@@ -12,6 +12,7 @@
 //      comparing the whole body byte for byte with 1.70.10's: nothing else, in any field (the system prompts, the schemas, the settings);
 //      each piece only where it belongs (never in another kind of request, never twice);
 //   c. men's college: its section and its line, as sent, hold no Q1–Q4 and no "quarter" outside the sentences that forbid them;
+//   c2. every section and line sent word for word the golden strings (tests/_prd_golden.js — review M's I-2, fix round 1);
 //   d. how many requests of each sport and kind were compared, and how many carried each piece (printed; each league's kinds all there).
 // tests/v17011_payload_unit.js (the stretch alone) and tests/v17012p_payload_unit.js (the period pieces alone) each map the other's words back,
 // one place each. The machinery is tests/v17012p_payload_unit.js's (copied). The clock is held still while the requests are made.
@@ -165,6 +166,15 @@ const one = (sport, X, Y, t) => {
     const B = [], L = []; for (const x of sent.ncaam || []) { const b = body(x.body); B.push(...(b.match(BLOCK_RE) || [])); L.push(...(b.match(LINE_RE) || [])); }
     T(`c. men's college: every PERIOD SHARES section sent (${B.length}) says two halves and holds no Q1–Q4 and no "quarter" outside the sentences that forbid them`, () => [B.length > 0 && B.every(b => /two 20-minute halves, no quarters/.test(b) && !/\bQ[1-4]\b|quarter/i.test(forbid(b))), B.find(b => /\bQ[1-4]\b|quarter/i.test(forbid(b))) || B.length]);
     T(`c. men's college: every PERIOD SPREADS line sent (${L.length}) says "make no quarter pick" and holds no Q1–Q4 and no other "quarter"`, () => [L.length > 0 && L.every(l => /make no quarter pick/.test(l) && !/\bQ[1-4]\b|quarter/i.test(forbid(l))), L.find(l => /\bQ[1-4]\b|quarter/i.test(forbid(l))) || L.length]);
+  }
+  // ================= c2. the words themselves (review M's I-2, fix round 1): every section and line sent is the golden one — tests/_prd_golden.js
+  {
+    const { PRD_GOLDEN } = require('./_prd_golden'), un = m => JSON.parse(`"${m}"`).replace(/^\n+/, ''), un0 = q => q.replace(/^\n+/, ''), tn = z => z.replace(/^(Tonight the SCORING MODEL's regulation score splits this way: ).*$/m, '$1#');
+    const bad = []; let nb = 0, nl = 0;
+    for (const sp of HOOPS4) { const g = PRD_GOLDEN[sp]; for (const x of sent[sp] || []) { const b = body(x.body);
+      for (const m of b.match(BLOCK_RE) || []) { nb++; const z = un(m); if (z !== un0(g.brief) && tn(z) !== tn(un0(g.tonight))) bad.push(`${sp} ${x.k}: ${z.slice(0, 160)}`); }
+      for (const m of b.match(LINE_RE) || []) { nl++; if (un(m) !== g.picks) bad.push(`${sp} picks: ${un(m).slice(0, 120)}`); } } }
+    T(`c2. every PERIOD SHARES section (${nb}) and PERIOD SPREADS line (${nl}) sent is the golden text word for word (a section before the tip with its "Tonight" numbers the model's)`, () => [nb > 0 && nl > 0 && bad.length === 0, bad.slice(0, 3)]);
   }
   // ================= d. the counts
   let all = 0; const sum = { stretch: 0, block: 0, line: 0, named: 0 };

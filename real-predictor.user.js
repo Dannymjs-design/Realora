@@ -15244,6 +15244,7 @@ Answer with the JSON object described by the response format.`;
     }
     let r1raw = null; if (r1k && !kept && r1.json && !r1.truncated) { try { r1raw = JSON.stringify(r1.json); } catch { r1raw = null; } } // (before anything below changes it)
     let reading = fixPercents(r1.json);
+    if (r1raw && PRD_LG[sport] && !PRD_LG[sport].some(p => p[0] === 'Q')) { try { const gj = JSON.parse(r1raw); prdGate(gj, sport); r1raw = JSON.stringify(gj); } catch { r1raw = null; } } // (1.70.12, fix round 1 — review M's m-2: the first step kept as gated — men's college's quarters never kept)
     if (reading && reading.winner && r1raw) r1Keep(r1k, r1raw, r1.model, deep, plan.r1news || '');
     const prdCut = { pp: 0, tp: 0, mr: 0 }; // (1.70.12 (p): men's college has no quarters — a quarter row or read of Claude's never reaches the picks step, the panel or storage: prdGate)
     if (reading && PRD_LG[sport]) { try { const c = prdGate(reading, sport); prdCut.pp += c.pp; prdCut.mr += c.mr; } catch { /* as it came */ } }
@@ -15310,6 +15311,7 @@ Answer with the JSON object described by the response format.`;
     }
     const cctx = { sport, names: (plan && plan.names) || null, game: (plan && plan.game) || null, live: !!live, sc: (model && model.live && model.live.sc) || null, cup: (plan && plan.cup) || null };
     const checks = { found: [], fixed: 0, left: [], step: deep ? 'none' : null };
+    let ppBefore = null; // (1.70.12, fix round 1 (M I-1): the reading's own period rows before a check answer replaced them)
     try { saQuiet(() => blendCarry(reading, cctx)); /* (1.70.1 (w2) re-review: its moment — playedAt — as Claude was told it: no added-time board of Real's) */ } catch (e) { nw(() => noteOnce('Could not carry the blend into the reading\'s tables', errLine(e))); }
     let issues = [];
     try { issues = tableCheck(reading, cctx); } catch (e) { nw(() => noteOnce('Could not check the reading\'s numbers', errLine(e))); }
@@ -15326,7 +15328,7 @@ Answer with the JSON object described by the response format.`;
         // (1.64) the saver: the check is about the reading's own numbers — sent the reading and what doesn't add up, not the briefing again
         const slim = saverOn(), base = slim ? `Today is ${new Date().toDateString()}. ${String(sport || '').toUpperCase()}: ${tkOf(cctx.names, 'a')} @ ${tkOf(cctx.names, 'h')}. THE BRIEFING IS NOT SENT AGAIN FOR THIS CHECK — your reading below was made from the full briefing: work from it. Change only what you need to make its numbers agree with each other and with projected_points; keep every other field, player, row and number exactly as it is.` : readUser;
         const ck = await checkStep(reading, issues, base, cctx, signal, { ...xo('check'), slim });
-        cost += ck.cost; holdLeft(); reading = ck.reading; checks.step = 'ran'; checks.left = ck.left; checks.fixed = Math.max(0, issues.length - ck.left.length);
+        cost += ck.cost; holdLeft(); ppBefore = reading.period_points; reading = ck.reading; checks.step = 'ran'; checks.left = ck.left; checks.fixed = Math.max(0, issues.length - ck.left.length);
       } catch (e) {
         if (isCancel(e) || (signal && signal.aborted)) throw e; // (a Cancel during the check is a cancelled reading)
         if (Number.isFinite(e && e.cost)) cost += e.cost;
@@ -15336,6 +15338,9 @@ Answer with the JSON object described by the response format.`;
     if ((checks.left || []).some(x => x.k === 'players')) fitNow();
     if (signal && signal.aborted) throw cancelErr();
     if (!keyAny()) throw new Error('no-key'); // (removed in ⚙ while step 1 ran: nothing more is sent)
+    // (1.70.12, fix round 1 — review M's I-1: the gate on the reading as it stands just before the picks request is built — a deep reading's check
+    //  answer replaced its period rows and reads after the first gate; a check answer whose rows are all gated away keeps the first step's own)
+    if (reading && PRD_LG[sport]) { try { const c = prdGate(reading, sport); prdCut.pp += c.pp; prdCut.mr += c.mr; prdCut.tp += c.tp; if (c.pp && Array.isArray(reading.period_points) && !reading.period_points.length && Array.isArray(ppBefore) && ppBefore.length) reading.period_points = ppBefore; } catch { /* as it came */ } }
     onStep('Picking against the lines — the reading itself is done'); stage('picks');
     let r2 = null, picksError = null, pExtra = 0;
     try {
@@ -18470,7 +18475,7 @@ Answer with the JSON object described by the response format.`;
     .tile .v { font-weight: 650; font-size: 14px; margin-top: 2px; letter-spacing: -.01em; } .tile .gtot, .pjr { font-size: 11px; font-weight: 450; color: var(--mute); } .tile .gtot { margin-top: 3px; line-height: 1.3; } .tile .gtot b { display: block; font-size: 14px; font-weight: 650; color: var(--txt); } .tile .ts { font-size: 11px; font-weight: 450; color: var(--mute); margin-top: 1px; } .tile .tpj { font-size: 11.5px; font-weight: 450; color: var(--mute); margin-top: 2px; line-height: 1.3; font-variant-numeric: tabular-nums; } .tile .tpj .lp { font-weight: 650; }
     .tile .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--line2); } .tile .bar i { display: block; height: 100%; background: currentColor; opacity: .85; }
     /* (1.63.5) the Spread and Total tiles in play: their lines and chances now, side by side under the Winner tile */
-    .headline:has(>.lad){grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));align-items:start}.headline:has(>.lad)>.tile:first-child:not(.lad){grid-column:1/-1}.ldr{margin-top:3px;font-size:12px;font-weight:450;line-height:1.3;font-variant-numeric:tabular-nums}.ldr .lhd{margin:0 0 3px}/* 1.70.10 b: the tiles' big numbers */.ldr .lhd .lon{display:block;margin-top:2px}.ldr .lhd .lsep{display:none}.ldr .lhd .lon b{font-size:20px;line-height:1.15;font-weight:700;letter-spacing:-.01em}.ldr .lhd .lon .sldr,.ldr .lhd .lon .sldr b{font-size:12px;font-weight:500;letter-spacing:0;color:var(--mute);white-space:nowrap}.wrap.ph .ldr .lhd .lon .sldr,.wrap.ph .ldr .lhd .lon .sldr b{font-size:12.5px}.sldb{font-size:12px;font-weight:650;letter-spacing:.02em}.sldb:empty{display:none}.ldr .lw.sldb.t-mid,.sldb.t-mid{color:var(--mid)}.sldbi{display:inline-block}.ldr .lmine .lw.sldb{font-size:inherit}.headline:has(>.lad)>.tile:not(.lad)>.v{font-size:20px;line-height:1.2}.ldr b,.ldr .ll{font-weight:650;color:var(--txt)}.ldr .lr{padding:2px 0}.ldr .ldrop{margin-top:3px;padding:2px 5px;border-left:3px solid var(--mid);background:color-mix(in srgb,var(--mid) 8%,transparent)}.ldr .lw.ldrop{color:var(--dim)}.nwr{white-space:nowrap}.tile .wrow2{font-size:12.5px;margin-top:2px}.mok{display:inline-flex;flex-direction:column;vertical-align:middle;font-size:11px;line-height:1;margin-left:3px}.ldr .lr+.lr{border-top:1px solid var(--line2)}.ldr .lr>.ll,.ldr .lr>span[class^="g-"]{font-size:14px}.ldr .lr>span[class^="g-"]{font-weight:650;float:right}.ldr .sf:has(>.g-a) .ll{color:var(--ga)}.ldr .sf:has(>.g-b) .ll{color:var(--gb)}.ldr .sf:has(>.g-c) .ll{color:var(--gc)}.ldr .sf:has(>.g-d) .ll{color:var(--gd)}.ldr .lw,.ldr .lmine{clear:both;font-size:12px;color:var(--mute)}.ldr .lr+.lw{margin-top:5px}.ldr .lfx .exb{font-size:12px}.wrap.ph .ldr .lfx .exb{position:relative}.wrap.ph .ldr .lfx .exb::after{content:"";position:absolute;inset:-6px -12px}/* (1.70.10, the merge: the tile's "▸ N more" a 44 px tap on a phone, the tile no taller) */.ldr .lmine{margin-top:3px;color:var(--dim)}
+    .headline:has(>.lad){grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));align-items:start}.headline:has(>.lad)>.tile:first-child:not(.lad){grid-column:1/-1}.ldr{margin-top:3px;font-size:12px;font-weight:450;line-height:1.3;font-variant-numeric:tabular-nums}.ldr .lhd{margin:0 0 3px}/* 1.70.10 b: the tiles' big numbers */.ldr .lhd .lon{display:block;margin-top:2px}.ldr .lhd .lsep{display:none}.ldr .lhd .lon b{font-size:20px;line-height:1.15;font-weight:700;letter-spacing:-.01em}.ldr .lhd .lon .sldr,.ldr .lhd .lon .sldr b{font-size:12px;font-weight:500;letter-spacing:0;color:var(--mute);white-space:nowrap}.wrap.ph .ldr .lhd .lon .sldr,.wrap.ph .ldr .lhd .lon .sldr b{font-size:12.5px}.sldb{font-size:12px;font-weight:650;letter-spacing:.02em}.sldb:empty{display:none}.ldr .lw.sldb.t-mid,.sldb.t-mid{color:var(--mid)}.sldbi{display:inline-block}.sldb.sldk:empty{display:block}.sldb.sldk:empty::before{content:" "}.sldh{visibility:hidden}.ldr .lmine .lw.sldb{font-size:inherit}.headline:has(>.lad)>.tile:not(.lad)>.v{font-size:20px;line-height:1.2}.ldr b,.ldr .ll{font-weight:650;color:var(--txt)}.ldr .lr{padding:2px 0}.ldr .ldrop{margin-top:3px;padding:2px 5px;border-left:3px solid var(--mid);background:color-mix(in srgb,var(--mid) 8%,transparent)}.ldr .lw.ldrop{color:var(--dim)}.nwr{white-space:nowrap}.tile .wrow2{font-size:12.5px;margin-top:2px}.mok{display:inline-flex;flex-direction:column;vertical-align:middle;font-size:11px;line-height:1;margin-left:3px}.ldr .lr+.lr{border-top:1px solid var(--line2)}.ldr .lr>.ll,.ldr .lr>span[class^="g-"]{font-size:14px}.ldr .lr>span[class^="g-"]{font-weight:650;float:right}.ldr .sf:has(>.g-a) .ll{color:var(--ga)}.ldr .sf:has(>.g-b) .ll{color:var(--gb)}.ldr .sf:has(>.g-c) .ll{color:var(--gc)}.ldr .sf:has(>.g-d) .ll{color:var(--gd)}.ldr .lw,.ldr .lmine{clear:both;font-size:12px;color:var(--mute)}.ldr .lr+.lw{margin-top:5px}.ldr .lfx .exb{font-size:12px}.wrap.ph .ldr .lfx .exb{position:relative}.wrap.ph .ldr .lfx .exb::after{content:"";position:absolute;inset:-6px -12px}/* (1.70.10, the merge: the tile's "▸ N more" a 44 px tap on a phone, the tile no taller) */.ldr .lmine{margin-top:3px;color:var(--dim)}
     /* tabs */
     .tabs { display: flex; position: sticky; top: 0; z-index: 4; overflow-x: auto; scrollbar-width: none; gap: 2px; margin: 0 0 10px; padding: 3px; background: var(--card); border: 1px solid var(--line); border-radius: 11px; }
     .tabs button { flex: 1 0 auto; background: none; color: var(--dim); border: 0; border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 12px; font-weight: 550; cursor: pointer; white-space: nowrap; }
@@ -18561,7 +18566,7 @@ Answer with the JSON object described by the response format.`;
     /* top picks */
     .best { background: linear-gradient(180deg, #131a26, #11151d); border: 1px solid #22344f; border-radius: 14px; padding: 10px 11px 5px; margin: 0 0 10px; }
     .best .h { display: flex; align-items: baseline; gap: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #8fbaff; margin-bottom: 7px; }
-    .prd .prr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 5px 0; border-top: 1px solid var(--line2); font-size: 12px; } .prd .hi > b { color: var(--acc); } .prd .prl { white-space: nowrap; } .prd .prb { font-size: 11px; color: var(--dim); padding: 0; margin-left: auto; } .prd .prc { padding: 0 0 4px; } .wrap.ph .prd .prb { min-height: 44px; min-width: 44px; } .best .h span { font-weight: 450; text-transform: none; letter-spacing: 0; color: var(--mute); }
+    .prd .prr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 5px 0; border-top: 1px solid var(--line2); font-size: 12px; } .prd .hi > b { color: var(--acc); } .prd .prl { white-space: nowrap; } .prd .prb { font-size: 11px; color: var(--dim); padding: 0; margin-left: auto; } .prd .prc { padding: 0 0 4px; } .wrap.ph .prd .prb { padding: 15px 0 15px 15px; margin: -15px 0 -15px auto; } /* (1.70.12, fix round 1 (U-S1): a 44-px target from padding with negative margins — no empty 44-px line under a row) */ .prd .prot { font-size: 11px; color: var(--dim); margin-left: -6px; } .best .h span { font-weight: 450; text-transform: none; letter-spacing: 0; color: var(--mute); }
     .best .row { background: none; border: 0; border-top: 1px solid rgba(255,255,255,.06); border-radius: 0; margin: 0; padding: 7px 0 7px 24px; } .best .row::before { display: none; }
     .best .row:first-of-type { border-top: 0; }
     .rk { position: absolute; left: 0; top: 7px; width: 17px; height: 17px; border-radius: 50%; background: rgba(91,157,255,.16); color: #a9c8ff; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
@@ -22832,9 +22837,10 @@ Answer with the JSON object described by the response format.`;
    *   flat through a part, and toward 1 in the last 2:00 of a part that ends the game (the late-game terms there were measured on their own
    *   in 1.70.0–1.70.3) — so a part that ends the game eases to 1 from 4:00 to 2:00 left in it (PRD_FADE). Never the whole game, never
    *   another sport, never a window of minutes or the rest of the game. .tie — a quarter and a half ending level, "1 time in N".
-   *   The NBA's Q3 / Q4: the tuning games' Q4 share (24.1 %, Q3 25.6 %) did not repeat on the holdout (the holdout used as a veto, the
-   *   lead's ruling), so the NBA's measured 2nd half (49.7 %) is taken evenly — 24.9 % and 24.8 % (24.85 each, to the block's one decimal), a neutral
-   *   fallback decided, not fitted on it. */
+   *   The NBA's Q3 / Q4: the tuning games' Q4 share (24.1 %, Q3 25.6 %) repeated on the holdout in sign at about half its size (Q3 25.4 %,
+   *   Q4 24.7 %), and the model with 24.1 % scored no better there than the plain split (the holdout used as a veto, the lead's ruling), so
+   *   the NBA's measured 2nd half (49.7 %) is taken evenly — 24.9 % and 24.8 % (not quite equal, so the block's one decimal adds up), a neutral
+   *   fallback decided on the holdout: those cells' holdout rows are not a clean out-of-sample score (fix round 1 — review M's m-4). */
   const PRD_LG = { nba: ['Q1', 'H1', 'H2', 'Q4'], wnba: ['Q1', 'H1', 'H2', 'Q4'], ncaaw: ['Q1', 'H1', 'H2', 'Q4'], ncaam: ['H1', 'H2'] };
   const PRD = {
     nba: { n: 279, from: 'Oct 20', to: 'Nov 29 2026', otE: 1.2, tie: [18, 28], k: { Q1: 0.2502, Q2: 0.253, Q3: 0.249, Q4: 0.248, H1: 0.5031, H2: 0.4969 }, c: { Q1: 0.24, Q2: 0.34, Q3: 0.24, Q4: 0.18, H1: 0.58, H2: 0.42 }, sd: { T: { Q1: 7.9, Q2: 8.73, Q3: 8.83, Q4: 8.4, H1: 12.2, H2: 12.98 }, M: { Q1: 9.14, Q2: 8.83, Q3: 9.04, Q4: 7.93, H1: 12.01, H2: 10.79 }, S: { Q1: 6.05, Q2: 6.21, Q3: 6.35, Q4: 5.77, H1: 8.55, H2: 8.46 } }, r: { T: { Q1: 0.75, Q2: 0.83, Q3: 0.84, Q4: 0.8, H1: 0.82, H2: 0.87 }, M: { Q1: 1.52, Q2: 1.47, Q3: 1.51, Q4: 1.32, H1: 1.42, H2: 1.27 }, S: { Q1: 0.82, Q2: 0.84, Q3: 0.86, Q4: 0.78, H1: 0.82, H2: 0.81 } } },
@@ -22847,7 +22853,9 @@ Answer with the JSON object described by the response format.`;
   const PRD_NAME = { Q1: '1st Quarter', Q2: '2nd Quarter', Q3: '3rd Quarter', Q4: '4th Quarter', H1: '1st Half', H2: '2nd Half' };
   const PRD_LEAGUE = { nba: 'NBA', wnba: 'WNBA', ncaaw: "women's college", ncaam: "men's college" };
   /** (1.70.12 (p)) The measured spread of a basketball part over the tracker's own (which: 'tot' | 'mar' | 'team'; what: gameWindow's
-   *  part name; wl: the part's seconds left; toEnd: a part that runs to the end of the game) → the factor on wsd's time part, 1 elsewhere. */
+   *  part name; wl: the part's seconds left; toEnd: a part that runs to the end of the game) → the factor on wsd's time part, 1 elsewhere.
+   *  (Fix round 1 — review M's n-1: the ratio was measured against the tracker's prior spread, and it multiplies the whole game's spread in
+   *  use — learnedSd —, so in a browser whose learner has moved that spread a part's spread moves with it: by design.) */
   function prdRatio(sport, what, which, wl, toEnd) {
     const L = PRD[sport], id = PRD_PART[String(what || '').toLowerCase()];
     if (!L || !id) return 1;
@@ -22858,16 +22866,19 @@ Answer with the JSON object described by the response format.`;
     return 1 + (r - 1) * f;
   }
   /** (1.70.12 (p)) A league's periods by the measured split of a projected score (regulation's: less the mean overtime points) →
-   *  { Q1: { a, h } … } for PRD_LG's periods (and Q2 / Q3 where `all`), or null. */
+   *  { Q1: { a, h } … } for PRD_LG's periods (and Q2 / Q3 where `all`), or null. (1.70.12, fix round 1 — review M's m-1: a 2nd half and a
+   *  4th quarter are settled with overtime — the tracker's rule —, so their rows carry the league's mean overtime points on top of their
+   *  regulation share, each side's by its share of the points: Q1 + Q2 + Q3 + Q4 and H1 + H2 add up to the projected score. The words to
+   *  Claude — prdBrief's "Tonight" line — are the regulation split and say so: unchanged.) */
   function prdSplit(sport, pa, ph, all = false) {
     const L = PRD[sport]; if (!L || !Number.isFinite(+pa) || !Number.isFinite(+ph) || !(+pa + +ph > 0)) return null;
-    const T = Math.max(0, +pa + +ph - (L.otE || 0)), M = +ph - +pa, out = {};
-    for (const p of all ? Object.keys(L.k) : PRD_LG[sport]) { const t = L.k[p] * T, d = L.c[p] * M; out[p] = { a: Math.round(((t - d) / 2) * 10) / 10, h: Math.round(((t + d) / 2) * 10) / 10 }; }
+    const E = Math.min(L.otE || 0, +pa + +ph), T = Math.max(0, +pa + +ph - E), M = +ph - +pa, fa = +pa / (+pa + +ph), out = {};
+    for (const p of all ? Object.keys(L.k) : PRD_LG[sport]) { const ot = p === 'H2' || p === 'Q4' ? E : 0, t = L.k[p] * T, d = L.c[p] * M; out[p] = { a: Math.round(((t - d) / 2 + ot * fa) * 10) / 10, h: Math.round(((t + d) / 2 + ot * (1 - fa)) * 10) / 10 }; }
     return out;
   }
   /** (1.70.12 (p)) The gate on Claude's answer: in a league with no quarters (men's college — PRD_LG) every quarter row of period_points,
    *  quarter pick and quarter read is dropped → the counts { pp, tp, mr } (none elsewhere). */
-  const PRD_Q_RE = /\bquarters?\b|\bq[1-4]\b|\b[1-4]q\b/i;
+  const PRD_Q_RE = /\bquarters?\b|\bqtrs?\b|\bq-?[1-4]\b|\b[1-4]q\b/i; // (1.70.12, fix round 1 — review M's n-6: "1st Qtr", "Q-1" too — the gate only; gameWindow as it was)
   function prdGate(pred, sport) {
     const n = { pp: 0, tp: 0, mr: 0 }, lg = PRD_LG[sport];
     if (!pred || !lg || lg.some(p => p[0] === 'Q')) return n;
@@ -22916,17 +22927,18 @@ Answer with the JSON object described by the response format.`;
   }
   /** (1.70.12 (p)) Which periods the box shows now, by the game clock (the owner: "hide expired windows like 1Q once Q1 is underway/complete;
    *  highlight 2H pre-game and at halftime; surface 4Q heading into Q4") → { show: [ids], hi: id | null }. A period leaves the box once it
-   *  has begun; before the tip all of the league's, the 2nd half first and lit; at halftime the 2nd half lit; after three the 4th lit. */
+   *  has begun; before the tip all of the league's, the 2nd half lit; at halftime the 2nd half lit; after three the 4th lit — always in the
+   *  order they are played (fix round 1). */
   function prdVis(sport, g) {
     const lg = PRD_LG[sport]; if (!lg) return { show: [], hi: null };
-    if (!g || (!isLive(g) && !playedOut(g) && !isEnded(g))) return { show: ['H2', ...lg.filter(p => p !== 'H2')], hi: 'H2' };
+    if (!g || (!isLive(g) && !playedOut(g) && !isEnded(g))) return { show: lg.slice(), hi: 'H2' }; // (1.70.12, fix round 1 — review U's P4: the periods in the order they are played, the lit one accented in its place)
     if (!isLive(g)) return { show: [], hi: null };
     const REG = REG_PERIODS[sport] || 0, per = +g.period || 1, full = (PERIOD_MIN[sport] || 0) * 60, secs = (+g.timeRemainingMinutes || 0) * 60 + (+g.timeRemainingSeconds || 0) + (+g.clockDecimal > 0 ? 1 : 0);
     const notYet = s => per < s || (per === s && full > 0 && secs >= full); // (a period not begun: Real's clock still full at its start)
     const done = n => (per === n && (secs <= 0 || /^end\b|half ?time|^half$|^ht$/i.test(String(g.periodName || '')))) || (per === n + 1 && full > 0 && secs >= full); // (period n just played: its 0:00 or Real's break, or the next one not started)
     const startOf = { Q1: 1, H1: 1, H2: REG / 2 + 1, Q4: REG }, show = per > REG ? [] : lg.filter(p => notYet(startOf[p]));
     const hi = show.includes('H2') && (done(REG / 2) || notYet(1)) ? 'H2' : show.includes('Q4') && done(REG - 1) ? 'Q4' : null; // (live at the tip, the clock still full: as before it)
-    return { show: hi ? [hi, ...show.filter(p => p !== hi)] : show, hi };
+    return { show, hi };
   }
   /** (1.70.12 (p)) The reading's period_points with basketball's periods it has no row for filled: before the game the measured split of
    *  its projected score (prdSplit), in play — a part not begun — the tracker's own number for it at the reading's moment (track: genLines'
@@ -28629,7 +28641,7 @@ Answer with the JSON object described by the response format.`;
         if (t !== kid.c) { kid.lc.textContent = t; kid.c = t; } if (kid.s !== stp) { if (kid.lc.classList) kid.lc.classList.toggle('stp', stp); setTip(kid.lc, stp ? 'clock stopped' : ''); kid.s = stp; } }
       if (kid.pj === undefined) kid.pj = kid.lp && kid.lp.dataset && kid.lp.dataset.hi != null ? kid.lp : null; // (1.63.1: the high / low as the number runs; 1.69.0 (k): in the number's own hover — its title — no longer beside it)
       if (kid.pj) { const q = kid.pj.dataset, t = pjFmt({ hi: +q.hi, lo: +q.lo, avg: +q.av }, pv, d.k, d.w); if (t && t !== kid.pjt) { setTip(kid.pj, pjTip(t)); kid.pjt = t; } }
-      if (kid.lp) { const t = d.k === 'margin' ? marWords(pv, d.w) : d.k === 'gap' ? Math.max(0, pv).toFixed(1) : pv.toFixed(d.d != null && Number.isFinite(+d.d) ? +d.d : 1); if (t !== kid.p) { kid.lp.textContent = t; kid.p = t; } }
+      if (kid.lp) { const t = d.k === 'margin' ? (d.sld ? sldRawTxt(pv, d.w, '', kid.ssv === undefined ? (kid.ssv = (e => (e && e.dataset && e.dataset.v != null ? +e.dataset.v : NaN))(typeof el.querySelector === 'function' ? el.querySelector('.sldv') : null)) : kid.ssv) : marWords(pv, d.w)) : d.k === 'gap' ? Math.max(0, pv).toFixed(1) : pv.toFixed(d.d != null && Number.isFinite(+d.d) ? +d.d : 1); if (t !== kid.p) { kid.lp.textContent = t; kid.p = t; } }
       if (d.sld && !sync) { try { sldTick(el, kid, pv, nowT, x.left); } catch { /* the raw number above stands */ } } // (1.70.12 (s): the Settled figure decided at most once a second on the value just drawn — sldTick) // (data-d: the decimals — 1.63.5: one everywhere, the picks' lines too) (1.69.0 (k): a margin in words — marWords; 'gap': the scoring model's distance from on track, mdlLineHtml)
       if (d.gh && pv < +d.gh) { const box = kid.md === undefined ? (kid.md = typeof el.closest === 'function' ? el.closest('.lmdl') : null) : kid.md; if (box && box.style && box.style.display !== 'none') { box.style.display = 'none'; if (d.mk) mdlShown.set(d.mk, false); } } // (1.69.0 (k): the model's line goes once it is under 2.5 points from on track — the gap only narrows with the clock; a redraw says it again past 3)
     }
@@ -30129,6 +30141,7 @@ Answer with the JSON object described by the response format.`;
    *  line, the fold, the safer line —, right under the row; a second tap folds them. Closed by default; open by default while one of its
    *  lines carries your ★ (so a mark is never hidden — its ★ is the card's own chip). Tab memory only (view.prdOpen, game|period), never
    *  stored. prdMarked reads the marks by their refs (gT{n}, as genRows names a line) — no card is built for a closed row. */
+  const prdHold = new Map(), PRD_HYS = 2; // (1.70.12, fix round 1 (U-P6): the box's spread / winner chips held at the bar — prdBoxHtml)
   const prdOpenKey = (r, id) => `${cur.key || `${r?.sport || cur.sport}:?`}|${id}`;
   const prdMarked = (r, id) => { try { const M = mbLoad(), T = r?.gen?.team || []; return !!M.l.length && M.l.some(e => { if (+e.r !== +r.at) return false; const m = /^gT(\d+)A?$/.exec(String(e.ref || '')); return !!m && prdOfMk(T[+m[1] - 1]?.market) === id; }); } catch { return false; } };
   const prdOpen = (r, id) => { const k = prdOpenKey(r, id), v = view.prdOpen; return v && k in v ? !!v[k] : prdMarked(r, id); };
@@ -30143,8 +30156,13 @@ Answer with the JSON object described by the response format.`;
       const chip = t => {
         const alt = !!t.alt_pick && +t.alt_confidence > +t.confidence, pk = alt ? t.alt_pick : t.pick, c0 = alt ? +t.alt_confidence : +t.confidence;
         const lv = onG ? liveOf(alt ? { ...t, promoted: true } : t, false, r) : null; if (lv && lv.done) return ''; // (the line the chip names — its safer line as its card prices it)
-        const c = lv && Number.isFinite(lv.p) ? Math.round(100 * lv.p) : c0;
-        if (!(c >= lineBar(t, alt))) return '';
+        const c = lv && Number.isFinite(lv.p) ? Math.round(100 * lv.p) : c0, bar = lineBar(t, alt);
+        // (1.70.12, fix round 1 — review U's P6: in play a spread's or a winner's chip once shown stays until it is PRD_HYS points under the bar —
+        //  no blinking at the bar with a draw a second; the % shown is the true one. A total's or a team total's chip never: the totals' 85 % is
+        //  the owner's own rule. Tab memory only — prdHold, by game, period and line.)
+        const hk = `${cur.key}|${prdOfMk(t.market)}|${t.market}|${pk}`, hy = !!lv && !/total/i.test(t.market) && /spread|winner|handicap/i.test(t.market);
+        if (!(c >= bar) && !(hy && prdHold.has(hk) && c >= bar - PRD_HYS)) { prdHold.delete(hk); return ''; }
+        if (hy) { prdHold.set(hk, 1); while (prdHold.size > 200) prdHold.delete(prdHold.keys().next().value); }
         const w = /winner/i.test(t.market) ? `${pk} to win` : /team total/i.test(t.market) && !String(pk).startsWith(t.team) ? `${t.team} ${pk}` : pk;
         return `<span class="prl" title="${esc(`${t.market} · ${t.against || t.reason || ''}`)}">${esc(w)} · <b class="${confClass(c)}">${c}%</b></span>`;
       };
@@ -30152,7 +30170,7 @@ Answer with the JSON object described by the response format.`;
         const z = Z[id], ls = (r.gen.team || []).filter(t => prdOfMk(t.market) === id).map(chip).filter(Boolean), k = prdOpenKey(r, id), on = prdOpen(r, id);
         const fold = `<button class="lnk prb" data-act="prdRow" data-k="${esc(k)}" aria-expanded="${on}" title="${on ? 'Fold its cards' : 'Its lines as cards — mark one you took, its Why, its safer line'}">${on ? '▾' : '▸'} cards</button>`;
         const cards = on ? `<div class="prc">${cardsHtml(r, false, [], null, null, t => prdOfMk(t.market) === id && prdInBox(t, r)) || '<div class="dim small">No card at your bar for this period.</div>'}</div>` : ''; // (stage 2c: the cards built only for an open row)
-        return `<div class="prr${V.hi === id ? ' hi' : ''}"${id === 'H2' || id === 'Q4' ? ` title="Overtime counts, as the panel settles a ${lg.includes('Q4') ? '2nd-half or 4th-quarter' : '2nd-half'} line on the score"` : ''}><b>${nm[id]}</b><span class="dim">${esc(kA)} ${(+z[0]).toFixed(1)} – ${esc(kH)} ${(+z[1]).toFixed(1)}</span>${ls.length ? ls.join('') : '<span class="dim small">no line at your bar</span>'}${fold}</div>${cards}`;
+        return `<div class="prr${V.hi === id ? ' hi' : ''}"${id === 'H2' || id === 'Q4' ? ` title="Overtime counts, as the panel settles a ${lg.includes('Q4') ? '2nd-half or 4th-quarter' : '2nd-half'} line on the score"` : ''}><b>${nm[id]}</b>${id === 'H2' || id === 'Q4' ? '<span class="dim small prot">· OT counts</span>' : ''}<span class="dim">${esc(kA)} ${(+z[0]).toFixed(1)} – ${esc(kH)} ${(+z[1]).toFixed(1)}</span>${ls.length ? ls.join('') : '<span class="dim small">no line at your bar</span>'}${fold}</div>${cards}`;
       }).join('');
       return `<div class="best prd"><div class="h">Periods <span>· lines from this reading's score by period — no odds</span></div>${rows}</div>`;
     } catch { return ''; }
@@ -33876,6 +33894,10 @@ Answer with the JSON object described by the response format.`;
       if (pop.g !== g) popShow(g, false, onBar ? gaugeVal(g, e.clientX) : null);
       else if (onBar) popScrub(g, e.clientX); else if (pop.cv != null) { pop.cv = null; popTick(); }
     });
+    // (1.70.12, fix round 1 — L-2 / L-3: a press in the panel and the mouse over it, for boxDraw — one pair of listeners on the panel, none per row)
+    root.addEventListener('pointerdown', () => { bdPress = Date.now(); }, true);
+    if (!bdDocOn && typeof document.addEventListener === 'function') { bdDocOn = true; const up = () => { bdPress = 0; }; document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', up, true); }
+    if (host && typeof host.addEventListener === 'function') { host.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') bdHover = true; }); host.addEventListener('pointerleave', () => { bdHover = false; }); }
     root.addEventListener('pointerdown', e => {
       if (!e.pointerType || e.pointerType === 'mouse') return;
       if (e.isPrimary === false) return; // (review: a second finger never touches the drag of the first)
@@ -34205,8 +34227,9 @@ Answer with the JSON object described by the response format.`;
    * The rule (sldStep), calibrated on 1.70.10's own prices over Real's finished games in real time (TUNE; the stage-1 findings): the Settled
    * value takes the raw number (never a mean) when (1) a game event happened since its last decision (sldSig: a period's end or start and
    * overtime everywhere; any score in football, the NHL and soccer; a red card in soccer; a new reading; the first sighting; a tab that was
-   * hidden; SLD_STALE without a decision); (2) the raw number is a deadband (`db`) from it; (3) it has been on one side of it by at least
-   * SLD_FL of the deadband, with no decision on the other side, for `w` real seconds. Late in the game a smaller deadband and window (`late`:
+   * hidden; SLD_STALE without a decision); (2) the raw number is a deadband (`db`) from it; (3) `w` real seconds have passed since it first
+   * crossed SLD_FL of the deadband on one side, with no decision past the floor on the other side since — reads back inside the floor
+   * neither restart nor stop that window (counted from the first crossing: fix round 1, review M's n-3). Late in the game a smaller deadband and window (`late`:
    * [regulation seconds left from, db, w], the last that applies wins; overtime takes the last). Decided once a second on the ticker's own
    * value (sldTick inside tickLiveNow) — a draw starts the hold afresh only (sldAtDraw; the merge) — so the headline is the same whether Real's reads come every 1, 5 or 12 s.
    * Basketball's total takes the graded late rule and the margins and football the 2:00 one (the three measured, the fewest flips whose run
@@ -34266,7 +34289,7 @@ Answer with the JSON object described by the response format.`;
     if (!b || !b.st) return '';
     if (b.st === 'vol') return 'VOLATILE · flipping';
     if (!near || !(Math.abs(b.last) <= (was ? SLD_OUT : SLD_IN) * db)) return '';
-    const w = words(b.side, b); return `HOLDING${w ? ` ${w}` : ''} · ${b.n} reads (${sldAvg(abs ? Math.abs(b.avg) : b.avg)} avg)`; // (a spread: the side that holds, by how much — always +)
+    const w = words(b.side, b); return `HOLDING${w ? ` ${w}` : ''} · ${b.n} reads (${abs ? `clears it by ${Math.abs(b.avg).toFixed(1)}` : sldAvg(b.avg)} avg)`; // (a spread: the side that holds, by how much it clears the line — 1.70.12, fix round 1 (U-P3): never a bare signed number beside "+2.5", which reads as a margin)
   }
   const sldBadgeHtml = (txt, key, cls = '') => `<div class="lw sldb${/^VOL/.test(txt) ? ' t-mid' : ''}${cls}"${key ? ` data-sldb="${esc(key)}"` : ''} title="${esc(SLD_TIP)}">${esc(txt)}</div>`;
   /** The layer only for the game on screen as it is now — never a game lent to the panel's sums (bglLend), a reading's own moment or a
@@ -34300,9 +34323,11 @@ Answer with the JSON object described by the response format.`;
     const k = /\|M$/.test(d.sld) ? 'M' : 'T', sg = +d.sg || 1, v = k === 'M' ? sg * pv : pv, rl = cur.preds ? latestRec(cur.preds) : null;
     const s = sldStep(m, v, now, { sp: cur.sport, k, sig: sldSig(cur.game, cur.sport, rl?.at), left, ot: sldOt(cur.game, cur.sport), hid: sldHid(m) });
     if (kid.sv === undefined) { kid.sv = typeof el.querySelector === 'function' ? el.querySelector('.sldv') : null; kid.st = kid.sv ? kid.sv.textContent : undefined; } // (the text the draw wrote: no write until it changes)
-    if (kid.sv) { const t = k === 'M' ? marWords(sg * s, d.w, kid.sv.dataset ? kid.sv.dataset.o : '') : s.toFixed(1); if (t !== kid.st) { kid.sv.textContent = t; kid.st = t; } }
+    if (kid.sv) { const t = k === 'M' ? marWords(sg * s, d.w, kid.sv.dataset ? kid.sv.dataset.o : '') : s.toFixed(1); if (k === 'M') kid.ssv = sg * s; if (t !== kid.st) { kid.sv.textContent = t; kid.st = t; } } // (kid.ssv: the Settled margin's side, for the raw number's short form — sldRawTxt)
     if (now - m.rt >= SLD_READ) { m.rt = now; sldRead(m, k, v, now); if (kid.sb === undefined) { const box = typeof el.closest === 'function' ? el.closest('.ldr') : null; kid.sb = box && box.querySelector ? box.querySelector(`.sldb[data-sldb="${d.sld}"]`) : null; }
-      if (kid.sb) { const R = sldRule(cur.sport, k), t = sldBadgeTxt(sldBadgeOf(m.reads, R.db), R.db, m.bw || (() => ''), true, k === 'M', !!m.bon), was = !!m.bon; m.bon = !!t; if (was !== m.bon && m.sdup) sldAskDraw(); if (t !== kid.sb.textContent) { kid.sb.textContent = t; if (kid.sb.classList) kid.sb.classList.toggle('t-mid', /^VOL/.test(t)); } } }
+      if (kid.sb) { const R = sldRule(cur.sport, k), t = sldBadgeTxt(sldBadgeOf(m.reads, R.db), R.db, m.bw || (() => ''), true, k === 'M', !!m.bon), was = !!m.bon; m.bon = !!t; if (was !== m.bon && m.sdup) sldAskDraw();
+        if (t && !m.bsh) sldAskDraw(); // (1.70.12, fix round 1 (U-S2): the badge's first showing in a game comes at a draw, which keeps its line from then on — never the tick moving the tile's lines)
+        else if (t !== kid.sb.textContent) { kid.sb.textContent = t; if (kid.sb.classList) kid.sb.classList.toggle('t-mid', /^VOL/.test(t)); } } }
   }
   /** One badge read: the raw number, its distance from the tile's line, and — the whole game's total only, for the "Wait for the drop" row —
    *  its distance from Real's line in play as last read (bookLineNow — tab memory; none once older than two of its reads). Kept SLD_K × 2. */
@@ -34314,7 +34339,8 @@ Answer with the JSON object described by the response format.`;
   function sldTileBadge(k, words) {
     if (!sldHere()) return ''; const m = sldOf(`${cur.key}|${k}`), R = sldRule(cur.sport, k); if (!R) return '';
     m.bw = words; m.sdup = false; const t = m.bl ? sldBadgeTxt(sldBadgeOf(m.reads, R.db), R.db, words, true, k === 'M', !!m.bon) : ''; m.bon = !!t;
-    return m.bl ? sldBadgeHtml(t, `${cur.key}|${k}`) : '';
+    if (t) m.bsh = true; // (1.70.12, fix round 1 (U-S2): once the tile's badge has shown in this game its line keeps its place — sldk —, so the tile's lines move at most once a game, at a draw)
+    return m.bl ? sldBadgeHtml(t, `${cur.key}|${k}`, m.bsh ? ' sldk' : '') : '';
   }
   /** A ★ line's badge (inside its own .nolog row): the tile's reads against the ★ line. (1.70.12, the merge: one badge for one line — a ★ on
    *  the very line the tile's own badge is on, the same number and line whatever side, gets none of its own while the tile's shows: the tile
@@ -34322,9 +34348,11 @@ Answer with the JSON object described by the response format.`;
    *  draws asks for a draw — sldAskDraw.) */
   function sldStarBadge(k, bl, words) {
     if (!sldHere() || !bl) return ''; const m = sldMem.get(`${cur.key}|${k}`), R = sldRule(cur.sport, k); if (!m || !R) return '';
-    if (sldSameLine(k, m.bl, bl)) { m.sdup = true; if (m.bon) return ''; } // (the tile's badge showing this draw — m.bon, set by sldTileBadge before the ★ rows are drawn; m.sdup: a ★ row on its line, for sldTick)
-    const sk = `${k}|${bl.L ?? `${bl.X}${bl.v}`}`, on = (m.son ||= {}), t = sldBadgeTxt(sldBadgeOf(m.reads.map(r => ({ d: sldD(k, r.v, bl) })), R.db), R.db, words, true, k === 'M', !!on[sk]); on[sk] = !!t;
-    return t ? sldBadgeHtml(t, '') : '';
+    const sk = `${k}|${bl.L ?? `${bl.X}${bl.v}`}`, sh = (m.ssh ||= {}), held = () => (sh[sk] ? `<div class="lw sldb sldh" aria-hidden="true">${esc(sh[sk])}</div>` : ''); // (1.70.12, fix round 1 (U-S2): a ★ row's badge, once shown in this game, keeps its place — its last words, hidden — when it has none to say)
+    if (sldSameLine(k, m.bl, bl)) { m.sdup = true; if (m.bon) return held(); } // (the tile's badge showing this draw — m.bon, set by sldTileBadge before the ★ rows are drawn; m.sdup: a ★ row on its line, for sldTick)
+    const on = (m.son ||= {}), t = sldBadgeTxt(sldBadgeOf(m.reads.map(r => ({ d: sldD(k, r.v, bl) })), R.db), R.db, words, true, k === 'M', !!on[sk]); on[sk] = !!t;
+    if (t) sh[sk] = t;
+    return t ? sldBadgeHtml(t, '') : held();
   }
   /** "Wait for the drop"'s badge, inside that row's .nolog element only: the whole game's total against Real's line in play as each read
    *  found it — the user's exact form, no number of Real's ("HOLDING UNDER · 4 reads (−3.2 avg)"). q: the row's question (bookKeyOf).
@@ -34333,8 +34361,10 @@ Answer with the JSON object described by the response format.`;
     try {
       if (!sldHere() || !q || !t || (t.team && t.team !== 'game') || PART_MARKET.test(String(t.market || '').toLowerCase()) || countsOf(t)) return '';
       const m = sldMem.get(`${cur.key}|T`), R = sldRule(cur.sport, 'T'); if (!m || !R) return '';
-      m.bk = { q }; const t2 = sldBadgeTxt(sldBadgeOf(m.reads.map(r => ({ d: r.rd })), R.db), R.db, s => (s > 0 ? 'OVER' : 'UNDER'), true, false, !!m.don); m.don = !!t2;
-      return t2 ? ` <span class="sldb sldbi${/^VOL/.test(t2) ? ' t-mid' : ''}" title="${esc(SLD_TIP.replace("against the line as it stood at that read", "against Real's line as last read at that read"))}">${esc(t2)}</span>` : '';
+      m.bk = { q }; const t0 = sldBadgeTxt(sldBadgeOf(m.reads.map(r => ({ d: r.rd })), R.db), R.db, s => (s > 0 ? 'OVER' : 'UNDER'), true, false, !!m.don); m.don = !!t0;
+      const t2 = t0 ? `vs Real's line: ${t0}` : ''; if (t2) m.dsh = t2; // (1.70.12, fix round 1 (U-note): said against what — Real's line, no number —, so it can't read as advice; once shown in this game it keeps its place, hidden, when it has none to say)
+      if (!t2) return m.dsh ? ` <span class="sldb sldbi sldh" aria-hidden="true">${esc(m.dsh)}</span>` : '';
+      return ` <span class="sldb sldbi${/^VOL/.test(t0) ? ' t-mid' : ''}" title="${esc(SLD_TIP.replace("against the line as it stood at that read", "against Real's line as last read at that read"))}">${esc(t2)}</span>`;
     } catch { return ''; }
   }
   const sldSgn = v => `${v > 0 ? '+' : '−'}${Math.abs(v)}`;
@@ -34361,16 +34391,19 @@ Answer with the JSON object described by the response format.`;
     return null;
   }
   const sldTitle = sp => { const R = sldRule(sp, 'T'), M = sldRule(sp, 'M'); if (!R) return ''; const u = sldFam(sp) === 'goal' ? 'goals' : 'points', ev = sldFam(sp) === 'hoops' ? "a period's end and overtime" : sldFam(sp) === 'foot' ? "a score, a quarter's end and overtime" : sp === 'soccer' ? 'a goal, a red card and half-time' : "a goal, a period's end and overtime";
-    return `Held steady: the big figure moves when the raw number is ${R.db}${M.db !== R.db ? ` (the margin ${M.db})` : ''} ${u} from it, or stays on one side of it for ${R.w} s, and at once on ${ev} or a new reading${R.late.length ? ` — late in the game ${R.late.map(([at, d, w]) => `from ${Math.round(at / 60)}:00 left ${d} and ${w} s`).join(', ')}, overtime too` : ''}. The raw number beside it is the one every chance and line here is priced from.`; };
+    return `Held steady: the big figure moves when the raw number is ${R.db}${M.db !== R.db ? ` (the margin ${M.db})` : ''} ${u} from it, or stays on one side of it for ${R.w} s, and at once on ${ev} or a new reading${R.late.length ? ` — late in the game ${R.late.map(([at, d, w]) => `from ${Math.round(at / 60)}:00 left ${d} and ${w} s`).join(', ')}, overtime too` : ''}. The raw number beside it is the one every chance and line here is priced from — the path chart and the high / low beside it are the raw number's too.`; }; // (1.70.12, fix round 1 (U-note))
   /* 1.63.10 — the live number beside the time left (the user, Dec 13 2026: "on these tiles can the live projection be inputed next to the
    * time left? for all sport tiles"): the Total tile's head and the Spread tile's say where the game is on track to end — what it has plus
    * what is still to come at the reading's rate over the time left (1.51's words: "on track for", never "projected") — and the ticker runs
    * it with the clock (`.lp` in the same `.lt`). `on`: { have, more, kind, who } (a margin from the head's own side); none → the clock alone. */
-  const ladOnTrack = on => (on.kind === 'margin' ? marWords(+on.have + +on.more, on.who, on.oth) : Math.max(+on.have, +on.have + +on.more).toFixed(1)); // (1.69.0 (k): a margin in words — "on track for WIS by 31.5")
+  const ladOnTrack = on => (on.kind === 'margin' ? marWords(+on.have + +on.more, on.who, on.oth) : Math.max(+on.have, +on.have + +on.more).toFixed(1));
+  /** (1.70.12, fix round 1 (U-S3)) The raw margin beside a Settled one: its number alone when it is on the Settled figure's side ("raw 30.9"),
+   *  in full when it is on the other side or level ("raw LKP by 0.3", "raw level") — written so by the draw and by the ticker every frame. */
+  const sldRawTxt = (raw, who, oth, sv) => { const t = marF1(Math.abs(+raw)), u = marF1(Math.abs(+sv)); return +t > 0 && +u > 0 && Math.sign(+raw) === Math.sign(+sv) ? t : marWords(+raw, who, oth); }; // (1.69.0 (k): a margin in words — "on track for WIS by 31.5")
   const ladOk = on => !!on && Number.isFinite(+on.have) && Number.isFinite(+on.more);
   const ladClock = (n, on = null) => { const tot = Number.isFinite(+n.tot) && +n.tot > 0 ? Math.max(+n.tot, +n.secs) : null, tc = tot ? tlCls(n.secs, tot) : '', o = ladOk(on) ? on : null;
     const sd = o && o.sld; // (1.70.12 (s): the Settled figure big, the raw number beside it — "raw N", today's .lp, ticking as before)
-    return `<span class="lt" data-s="${n.secs}" data-h="${o ? +kpH(o) : 0}" data-m="${o ? +kpM(o) : 0}" data-k="${o ? esc(o.kind || 'count') : 'count'}" data-w="${o ? esc(o.who || '') : ''}" data-t="${n.ticks ? 1 : 0}" data-cw="1"${tot ? ` data-o="${tot}"` : ''}${sd ? ` data-sld="${esc(sd.key)}" data-sg="${sd.sg || 1}"` : ''}><span class="lc${tc ? ` ${tc}` : ''}">${clockTxt(n.secs)}</span>${o ? ` left in the game${ladOnTxt(sd ? `<b class="sldv"${sd.oth ? ` data-o="${esc(sd.oth)}"` : ''} title="${esc(sd.tip || '')}">${esc(sd.txt)}</b> <span class="sldr">raw <b class="lp">${esc(ladOnTrack(o))}</b></span>` : `<b class="lp">${esc(ladOnTrack(o))}</b>`)}` : ''}</span>${o ? '' : ' left in the game'}`; }; // (1.70.7 F10: the game's time left, said so — "17:10 left in the game" beside the head's "Q3 5:10" —, in the tile's own colour, never the clock's yellow: .lhd .lc)
+    return `<span class="lt" data-s="${n.secs}" data-h="${o ? +kpH(o) : 0}" data-m="${o ? +kpM(o) : 0}" data-k="${o ? esc(o.kind || 'count') : 'count'}" data-w="${o ? esc(o.who || '') : ''}" data-t="${n.ticks ? 1 : 0}" data-cw="1"${tot ? ` data-o="${tot}"` : ''}${sd ? ` data-sld="${esc(sd.key)}" data-sg="${sd.sg || 1}"` : ''}><span class="lc${tc ? ` ${tc}` : ''}">${clockTxt(n.secs)}</span>${o ? ` left in the game${ladOnTxt(sd ? `<b class="sldv"${sd.oth ? ` data-o="${esc(sd.oth)}"` : ''}${Number.isFinite(+sd.v) ? ` data-v="${+sd.v}"` : ''} title="${esc(sd.tip || '')}">${esc(sd.txt)}</b> <span class="sldr">raw <b class="lp">${esc(o.kind === 'margin' && Number.isFinite(+sd.v) ? sldRawTxt(+o.have + +o.more, o.who, o.oth, +sd.v) : ladOnTrack(o))}</b></span>` : `<b class="lp">${esc(ladOnTrack(o))}</b>`)}` : ''}</span>${o ? '' : ' left in the game'}`; }; // (1.70.7 F10: the game's time left, said so — "17:10 left in the game" beside the head's "Q3 5:10" —, in the tile's own colour, never the clock's yellow: .lhd .lc)
   /** (1.70.10 b) " · on track for X" in its own span (.lon, its " · " a .lsep): a tile's head (.ldr .lhd) draws it as the tile's big number on
    *  a line of its own, its words beside it, the " · " hidden; anywhere else it reads inline as before. The words and the number as they were. */
   const ladOnTxt = num => `<span class="lon"><span class="lsep"> · </span>on track for ${num}</span>`;
@@ -34403,7 +34436,7 @@ Answer with the JSON object described by the response format.`;
     const num = (m, cls, k1 = 0) => { const hh = h + k1, mm = m - k1, t = esc(ladOnTrack({ ...on, have: hh, more: mm })); return tk ? `<span class="lt" data-s="${+n.secs}" data-h="${hh}" data-m="${mm}" data-k="${on.kind === 'margin' ? 'margin' : 'count'}" data-w="${esc(on.who || '')}" data-t="1"><b class="${cls}">${t}</b></span>` : `<b class="${cls}">${t}</b>`; };
     const sg = gap >= 0 ? 1 : -1, A = +v - h - k0 - +on.more; // (the distance as the clock runs: k0 the part it doesn't run down, A the part it does)
     const gapTxt = tk ? `<span class="lt" data-s="${+n.secs}" data-h="${r4(sg * k0)}" data-m="${r4(sg * A)}" data-k="gap" data-t="1" data-gh="${MDL_OFF}" data-mk="${esc(mk)}"><b class="lp pv">${Math.abs(gap).toFixed(1)}</b></span>` : `<b class="pv">${Math.abs(gap).toFixed(1)}</b>`;
-    const rw = sldFam(cur.sport) ? 'raw' : 'on track'; // (1.70.12 (s): the head's big figure is the Settled one — the gap is measured against the raw number beside it, and named so)
+    const rw = sldFam(cur.sport) && sldHere() ? 'raw' : 'on track'; // (1.70.12, fix round 1 (M n-5): "raw" only where a raw figure is beside the big one — the layer on) // (1.70.12 (s): the head's big figure is the Settled one — the gap is measured against the raw number beside it, and named so)
     const tip = `The script's own scoring model (Real's results only, no odds), worked again from the score and the clock now — between readings. The head's ${rw === 'raw' ? "raw number (beside 'on track for')" : "'on track for'"} is the reading's figure${on.gl ? GL_TIP[on.gl] || GL_TIP.learn : ''}; this line shows only while the two are ${MDL_ON}+ points apart.${on.fg ? " Late on both carry the foul game's measured points (the Total tile's row)." : ''} Display only: no chance reads it.`;
     // (1.70.1 (w1), UMBC @ MD: "scoring model now: MD by 16.0 — 19.3 over on track" beside "on track for MD by 35.3" — over and under are
     //  the head side's margin, UMBC's, while both figures were MD's. Both figures the other side's: said in its terms; one each side (or
@@ -35163,7 +35196,7 @@ Answer with the JSON object described by the response format.`;
     const pc = pP ? ppHtml(pP, { sp, what: `${S}'s margin`, fmt: fm, refs: [...rows.filter(x => x.safe).map(x => ({ v: -x.v, lab: `${S} ${sgn(x.v)}`, cls: 'pb' })), ...ppStarsMar(tk, sd0, nm)] }) : '';
     // (1.70.12 (s): the Settled margin — kept in the away side's terms, said from the tile's side — and its badge against the reading's own main spread line, else the line named at the bar)
     let sldO = null, sldB = ''; try { if (sldHere() && n.secs != null && Number.isFinite(+n.secs)) {
-      const SA = sldAtDraw('M', +n.have + (+n.more || 0), rl.at, +n.secs); sldO = { key: `${cur.key}|M`, sg, oth: O, txt: marWords(sg * SA, S, O), tip: sldTitle(sp) };
+      const SA = sldAtDraw('M', +n.have + (+n.more || 0), rl.at, +n.secs); sldO = { key: `${cur.key}|M`, sg, oth: O, txt: marWords(sg * SA, S, O), tip: sldTitle(sp), v: sg * SA };
       const mb = sldMainOf(rl, tk, sp), X0 = mb && (mb.d === 'h' || mb.d === 'a') ? mb.d : null, K = X0 === 'h' ? H : A, mst = X0 ? ladSt(rl, row(K, +mb.l)) : null;
       const bl = X0 && mst && !mst.done ? { id: `r${rl.at}|${X0}|${+mb.l}`, X: X0, v: +mb.l } : safeV != null ? { id: `bar|${sd0}`, X: sd0, v: safeV } : null;
       sldLineSet('M', bl); if (bl) sldB = sldTileBadge('M', s => (s > 0 ? `${bl.X === 'a' ? A : H} ${sgn(bl.v)}` : `${bl.X === 'a' ? H : A} ${sgn(-bl.v)}`));
@@ -40517,6 +40550,10 @@ Answer with the JSON object described by the response format.`;
     rkLive = new Map(); // (1.52: the risk folds priced live, as this draw lists them)
     const scroll = ui.body.scrollTop; // keep your place in the panel when it updates
     const tblK = `${cur.key}|${view.tab}|${view.which || ''}|${+!!view.settings}${+!!view.record}${+!!view.diag}${+!!view.board}|${String(view.find || '').trim()}`, tblX = tblK === tblKey ? [...ui.body.querySelectorAll('.tbl')].map(x => x.scrollLeft) : []; // (1.28: the wide tables' sideways scroll too — the same tab of the same game)
+    // (1.70.12, fix round 1 — L-1: the tab row's sideways scroll kept across a draw while the tab you're on stays the same — with (l)'s box a
+    //  draw can come every few seconds in play, and snapping the row back to the current tab left a tab off screen at 390 px out of reach;
+    //  the tab is brought into view only at the first draw and when it changes — cueRow's bring)
+    const tabsX = tblK === tblKey ? (t => (t && Number.isFinite(+t.scrollLeft) ? +t.scrollLeft : null))(typeof ui.body.querySelector === 'function' ? ui.body.querySelector('.tabs') : null) : null;
     tblKey = tblK;
     ui.head.innerHTML = headHtml();
     ui.body.style.display = view.open ? '' : 'none';
@@ -40570,6 +40607,7 @@ Answer with the JSON object described by the response format.`;
     footTop();
     ui.body.scrollTop = scroll;
     if (tblX.some(Boolean)) ui.body.querySelectorAll('.tbl').forEach((x, i) => { if (tblX[i]) x.scrollLeft = tblX[i]; });
+    if (tabsX != null) { try { const t = ui.body.querySelector('.tabs'); if (t && t.classList) { t.scrollLeft = tabsX; cueRow(t, false); } } catch { /* the row as drawn */ } } // (L-1: kept where you scrolled it — seen, so tabsCue won't bring the tab back)
     { const end = playWas ? playAfter() : flipRects ? flipAfter() : 0; if (end > 0) { flowUntil = Date.now() + end; flowSig = flowS; } else flowUntil = 0; }
     try { startTick(); } catch { /* the live lines just don't run between reads */ }
     if (deepNow()) deepTick(); // (1.28: a deep reading's stage clocks)
@@ -42064,14 +42102,26 @@ Answer with the JSON object described by the response format.`;
    * draw records — renderNow0) or the box drawn last was near BOX_OLD (its "as Real's box had it N min ago" words go). The clock and its
    * lines stay tickLiveNow's. */
   let bdLast = 0, bdT = null, bdSig = null, bdOld = false, boxSigNow = null, boxLast = null, boxHeard = { key: '', at: 0 };
-  const BD_MS = 1000;
+  let bdPress = 0, bdHover = false, bdBusyAt = 0, bdDocOn = false; // (1.70.12, fix round 1 — L-2 / L-3: a press in the panel, the mouse over it, since when a box's draw has waited)
+  const BD_MS = 1000, BD_HOVER_MS = 4000, BD_BUSY_MAX = 5000, BD_BUSY_LOOK = 250;
+  /** (1.70.12, fix round 1 — L-2) The owner is in the middle of something in the panel: a pointer down in it (a tap or a drag under way), or
+   *  text selected in it. A box's draw waits for that to end, BD_BUSY_MAX at most — stats never freeze. One place, no listener per row. */
+  function bdBusy() {
+    try {
+      if (bdPress && Date.now() - bdPress < BD_BUSY_MAX) return true; // (a lift never heard — outside the window — counts no longer than the wait itself)
+      const sel = (root && typeof root.getSelection === 'function' ? root.getSelection() : null) || (typeof document.getSelection === 'function' ? document.getSelection() : null);
+      return !!sel && !sel.isCollapsed && sel.rangeCount > 0 && !!sel.anchorNode && (sel.anchorNode === host || (!!root && typeof root.contains === 'function' && root.contains(sel.anchorNode)));
+    } catch { return false; }
+  }
   function boxDraw() {
     try {
       if (!host || !document.documentElement.contains(host) || view.settings) return;
       if (bdSig === boxSigNow && !bdOld) return;
-      const now = Date.now(), due = bdLast + BD_MS;
-      if (now >= due) { render(); return; }
-      if (!bdT) bdT = setTimeout(() => { bdT = null; try { boxDraw(); } catch { /* the next box or draw */ } }, due - now);
+      const now = Date.now(), wait = ms => { if (!bdT) bdT = setTimeout(() => { bdT = null; try { boxDraw(); } catch { /* the next box or draw */ } }, ms); };
+      if (bdBusy()) { if (!bdBusyAt) bdBusyAt = now; if (now - bdBusyAt < BD_BUSY_MAX) { wait(BD_BUSY_LOOK); return; } } // (L-2: until the press ends or the selection goes — 5 s at most, then drawn all the same)
+      const due = bdLast + (bdHover ? BD_HOVER_MS : BD_MS); // (L-3: with the mouse resting over the panel, a box is drawn every 4 s at most — so a title can be read; away from it, once a second)
+      if (now >= due) { bdBusyAt = 0; render(); return; }
+      wait(due - now);
     } catch { /* the next draw shows it */ }
   }
   /** What a box shows, as one string: each player's line, minutes, floor and status; the team boxes; the period rows; the injuries, runs and leads. */
