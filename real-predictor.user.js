@@ -5448,10 +5448,10 @@
       bats.forEach((p, i) => { const v = hitSummary(hc[i]); if (v) extra.hits[p.id] = v; });
     }
 
-    // Team strength with league ranks, home/away team splits, Real's own prediction market.
+    // Team strength with league ranks, home/away team splits. (Real's own prediction market is odds too: never read — the null below.)
     const season = game.season, st = seasonKind(game) || 'regularseason';
     const [a, h] = [game.awayTeamId, game.homeTeamId];
-    onStep('Reading team rankings, splits and Real\'s prediction market');
+    onStep('Reading team rankings and splits'); // (1.70.11: the label named Real's prediction market, which this step never reads — it is odds)
     const [compare, awayFeed, homeFeed, awayRoad, homeHome, awayL10, homeL10, predMarkets] = await pool([
       () => (solo ? null : realGet(`/teams/sport/${sport}/compare?firstTeamId=${a}&secondTeamId=${h}&firstTeamSeason=${season}&secondTeamSeason=${season}&firstTeamSeasonType=${st}&secondTeamSeasonType=${st}`)),
       () => (sport === 'ufc' ? realGet(`/teams/${a}/sport/ufc/seasonfeed`) : solo ? null : realGet(`/teams/${a}/sport/${sport}/seasonfeed?season=${season}`)), // (1.26, UFC: each fighter's page — his fights and Real's career rates, as Real's fighter page reads them)

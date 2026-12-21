@@ -37,6 +37,13 @@ const NEW = 'Reading lines, polls, posts and players';
     return [txt(h).includes(`Halftime update: ${NEW}…`) && !/odds/i.test(txt(h)), txt(h)];
   });
   T('1e. "Reading odds" is nowhere in the script', () => [!SRC.includes('Reading odds'), (SRC.match(/.{0,40}Reading odds.{0,40}/) || [])[0]]);
+  // (the review of 1.70.11) the watch tools' busy check reads the working line's words: it must know the new label, and still a 1.70.10 tab's
+  T('1f. tools/watch: every busy check that knew "Reading odds" knows "Reading lines" too', () => { const fs = require('fs'), path = require('path'), W = path.join(__dirname, '..', 'tools', 'watch');
+    const files = [path.join(W, 'harness.js'), ...fs.readdirSync(path.join(W, 'stand-ins')).filter(f => f.endsWith('.js')).map(f => path.join(W, 'stand-ins', f))];
+    const bad = [], seen = []; for (const f of files) { const s = fs.readFileSync(f, 'utf8'); const m = s.match(/\/Working\|[^\n]*?\/\.test\(/); if (!m) continue; seen.push(path.basename(f)); const re = new RegExp(m[0].slice(1, m[0].lastIndexOf('/'))); if (!re.test(`${NEW}…`) || !re.test('Reading odds, polls, posts and players…')) bad.push(path.basename(f)); }
+    return [seen.length >= 8 && !bad.length, `${seen.length} busy checks; wrong: ${bad.join(', ') || 'none'}`]; });
+  // (the review of 1.70.11) the step after it named "Real's prediction market", which collect() never reads (it is odds: the pool's null)
+  T('1g. the rankings step names what it reads: "Reading team rankings and splits" — no prediction market in a step label', () => [SRC.includes("onStep('Reading team rankings and splits')") && !/onStep\('[^']*prediction market/.test(SRC), (SRC.match(/onStep\('Reading team rankings[^)]*\)/) || [''])[0]]);
 
   // ── 2. the ★ rows at 12 px ──
   const a0 = SRC.indexOf('const CSS = `'), CSS = a0 > 0 ? SRC.slice(a0, SRC.indexOf('\n  `;', a0)) : '';

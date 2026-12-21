@@ -65,7 +65,8 @@ T('m8. a tile\'s "▸ N more" a 44 px tap on a phone (its 32 px button and a 6 p
 T('m9. the games list\'s progress sentence at 13 px, its count as before', () => [/\.mxpg\{font-size:13px\}/.test(CSS) && /\.mxpg b\{font-size:13px\}/.test(CSS), '']);
 
 // ── m6: the version ──
-// (1.70.11 moved m6: the version is 1.70.10 or a later 1.70.1x — 1.70.11 bumped it; @name as it was)
-T('m6. @version 1.70.10 (or a later 1.70.1x) — @name and @namespace as they were', () => [/^\/\/ @version {6}1\.70\.1\d$/m.test(SRC) && /^\/\/ @name {9}Real Predictor/m.test(SRC), (SRC.match(/^\/\/ @version.*$/m) || [''])[0]]);
+// (1.70.11 moved m6: the version is 1.70.10 or later, read as numbers — never a pattern that a later version outgrows; each release's own
+//  test pins its own version; @name as it was)
+T('m6. @version at least 1.70.10 — @name and @namespace as they were', () => { const v = (SRC.match(/^\/\/ @version {6}(\d+)\.(\d+)\.(\d+)$/m) || []).slice(1).map(Number); const ok = v.length === 3 && (v[0] > 1 || (v[0] === 1 && (v[1] > 70 || (v[1] === 70 && v[2] >= 10)))); return [ok && /^\/\/ @name {9}Real Predictor/m.test(SRC), (SRC.match(/^\/\/ @version.*$/m) || [''])[0]]; });
 
 done();
