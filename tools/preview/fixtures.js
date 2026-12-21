@@ -326,7 +326,7 @@ function deepStats(fx, pg) {
  *  score never going down, and each player's points by quarter so far on his plays (Real's periodPoints) with his assists so far ('2') */
 function deepFeed(fx, pg) {
   if (fx.sport !== 'nba') return { game: pg, plays: [] };
-  const S = fx.S, per = deepPeriods(fx, pg), ev = [], r = rng(+pg.id * 17 + 3);
+  const S = fx.S, per = deepPeriods(fx, pg), ev = [], r = rng(+pg.id * 17 + 3), tok = {}; // (tok: each side's assists by quarter — a passer a token, given to a teammate's basket of that quarter, so his running line adds up to his box line)
   for (const t of [fx.a, fx.h]) {
     if (pg.awayTeamId !== t.id && pg.homeTeamId !== t.id) continue;
     for (const x of deepLines(fx, pg, t)) {
@@ -334,20 +334,22 @@ function deepFeed(fx, pg) {
       const w = [0, 1, 2, 3].map(() => 0.7 + 0.6 * r()), two = spreadOver(x.x.fgm - x.x.t3, S.parts, r, w), thr = spreadOver(x.x.t3, S.parts, r, w), trips = Math.ceil(x.x.ftm / 2), ftq = spreadOver(trips, S.parts, r, w), ast = spreadOver(x.x.ast, S.parts, r, w);
       let ftLeft = x.x.ftm, ftaLeft = x.x.fta;
       for (let q = 0; q < S.parts; q++) {
-        for (let n = 0; n < two[q]; n++) ev.push({ q, t: r(), p: x.p, kind: 'two', ast: n < ast[q] });
-        for (let n = 0; n < thr[q]; n++) ev.push({ q, t: r(), p: x.p, kind: 'three', ast: two[q] + n < ast[q] });
+        for (let n = 0; n < two[q]; n++) ev.push({ q, t: r(), p: x.p, kind: 'two' });
+        for (let n = 0; n < thr[q]; n++) ev.push({ q, t: r(), p: x.p, kind: 'three' });
+        for (let n = 0; n < ast[q]; n++) ((tok[t.id] ||= {})[q] ||= []).push(x.p);
         for (let n = 0; n < ftq[q]; n++) { const m = n === ftq[q] - 1 && q === S.parts - 1 ? ftLeft : Math.min(ftLeft, 2); if (m <= 0) continue; const a = Math.min(ftaLeft, m + (ftaLeft > ftLeft && r() < 0.5 ? 1 : 0)); ftLeft -= m; ftaLeft -= a; ev.push({ q, t: r(), p: x.p, kind: 'ft', m, a }); }
         if (q === S.parts - 1 && ftLeft > 0) { ev.push({ q, t: r(), p: x.p, kind: 'ft', m: ftLeft, a: Math.max(ftLeft, ftaLeft) }); ftLeft = 0; }
       }
     }
   }
   ev.sort((a, b) => a.q - b.q || a.t - b.t);
+  for (const e of ev) { if (e.kind === 'ft') continue; const L = (tok[e.p.teamId] || {})[e.q] || [], ok = L.map((p, j) => [p, j]).filter(([p]) => p.id !== e.p.id); if (!ok.length) continue; const [b, j] = ok[Math.floor(r() * ok.length)]; L.splice(j, 1); e.by = b; }
   const pp = {}, as = {}, sc = { [pg.awayTeamId]: 0, [pg.homeTeamId]: 0 }, plays = [], N = ev.length;
   ev.forEach((e, i) => {
     const pid = e.p.id, tid = e.p.teamId, q = e.q + 1, pts = e.kind === 'two' ? 2 : e.kind === 'three' ? 3 : e.m; const m = (pp[pid] ||= {}); m[q] = (m[q] || 0) + pts; sc[tid] += pts;
     for (const id of Object.keys(sc)) if (+id !== tid && ![fx.a.id, fx.h.id].includes(+id)) sc[id] = Math.floor((+id === pg.awayTeamId ? pg.awayTeamScore : pg.homeTeamScore) * (i + 1) / N);
     const meta = { [pid]: { periodPoints: { ...m }, 2: as[pid] || 0 } }; let b = null;
-    if (e.ast) { const mates = fx.players.filter(p => p.teamId === tid && p.id !== pid); b = mates[Math.floor(r() * mates.length)]; if (b) { as[b.id] = (as[b.id] || 0) + 1; meta[b.id] = { 2: as[b.id], ...(pp[b.id] ? { periodPoints: { ...pp[b.id] } } : {}) }; } }
+    if (e.by) { b = e.by; { as[b.id] = (as[b.id] || 0) + 1; meta[b.id] = { 2: as[b.id], ...(pp[b.id] ? { periodPoints: { ...pp[b.id] } } : {}) }; } }
     if (e.kind === 'ft') meta.fts = `${e.m}/${e.a}`;
     plays.push({ id: +pg.id * 1000 + i + 1, sequence: i + 1, period: q, type: e.kind === 'ft' ? 'FreeThrows' : 'FieldGoalMade', teamId: tid, primaryPlayerId: pid, secondaryPlayerId: b ? b.id : null,
       label: e.kind === 'three' ? `${24 + (i % 4)}' three` : e.kind === 'two' ? ['layup', 'jumper', 'dunk', 'floater'][i % 4] : `free throws ${e.m}/${e.a}`, distance: e.kind === 'three' ? 24 + (i % 4) : e.kind === 'two' ? 3 + (i % 12) : 15,
