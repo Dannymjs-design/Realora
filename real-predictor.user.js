@@ -1150,6 +1150,9 @@
   }
   /** Can the panel read Real now: a sign-in heard from Real's page, or Real's own reader. */
   const canRead = () => !!appHeaders || !!realClient();
+  /** (1.71.0) Real's player and team search (the stat explorer's 🔍): refused signed out — a refusal there is that search's alone, never the
+   *  sign-in's (no note, no sign-in state touched; realGetRaw0 / realGetApp throw `refused` and the explorer turns its search off for the tab). */
+  const SX_SOFT = /^\/(players|teams)\/sport\/\w+\/search$/;
   async function realGetApp(path, fn, tries = 0, signal = null, gap = 120) { // (1.28: `gap` — a deep pre-game reading spaces its reads further, DEEP.gap)
     const pt0 = arguments[5] || Date.now(), noHold = !!arguments[6]; // (1.70.5: when this read first asked — a re-ask behind a refused kind keeps it, so its wait is bounded from the first ask; review F2: noHold — the game on screen's zero-delay reads never wait on a kind)
     const pat = path.split('?')[0].replace(/\d+/g, '#'), url = API + path;
@@ -1181,6 +1184,7 @@
         const wait = 1500 * 2 ** tries; nextSlot = Math.max(nextSlot, Date.now() + wait); free(); // (the slot is given back for the wait)
         return patRetry(pat, wait, async () => { await sleep(wait); return realGetApp(path, fn, tries + 1, signal, gap); }, signal); // (1.70.5: the kind's other reads wait for this one)
       }
+      if ((st === 401 || st === 403) && SX_SOFT.test(pat)) throw Object.assign(new Error('refused'), { refused: st }); // (1.71.0: the explorer's search — its own refusal, never the sign-in's)
       if (st === 401 || st === 403) {
         pageNet.refused++; pageNet.lastRefused = Date.now(); clientNo.add(pat);
         // the borrowed sign-in's rule: only ONE kind of read that never answered, refused within a minute of an answered read, is that endpoint
@@ -1311,6 +1315,7 @@
         free(); // (the slot is given back for the wait)
         return patRetry(pat, wait, async () => { await sleep(wait); return realGetRaw0(path, { retry, tries: tries + 1, signal, gap, noHold }); }, signal); // (1.70.5: the kind's other reads wait for this one)
       }
+      if ((r.status === 401 || r.status === 403) && SX_SOFT.test(pat)) throw Object.assign(new Error('refused'), { refused: r.status }); // (1.71.0: the explorer's search — its own refusal, never the sign-in's)
       if (r.status === 401 || r.status === 403) pageNet.refused++, pageNet.lastRefused = Date.now();
       // 1.23.4 — one endpoint refusing isn't the sign-in expiring: a sign-in Real accepted within the last minute, and under ~4½ minutes old, is
       // kept (only this read is refused). Throwing it away there left the panel "waiting for Real's sign-in" until Real's page was used again.
@@ -39197,6 +39202,970 @@ Answer with the JSON object described by the response format.`;
     const cf = sport === 'ncaaf' ? [(g.awayTeam && g.awayTeam.conference) || '', (g.homeTeam && g.homeTeam.conference) || ''].map(c => String(c).slice(0, 30)) : null; // (1.70.5 review, models 3: each side's own conference — its tier — for a list row's model, flLine)
     return { v: 1, s: g.season, t: tids, k: [(g.awayTeam && g.awayTeam.key) || '', (g.homeTeam && g.homeTeam.key) || ''], sch: S, ...(fd ? { fd } : {}), ...(tb ? { tb } : {}), ...(cf && cf.some(Boolean) ? { c: cf } : {}) };
   }
+  /* 1.71.0 — the stat explorer: engine (the 🔍 page's data; its page is drawn by the 1.71.0 block before renderInner0). The user, Dec 21
+   * 2026: a PickFinder-style look at any player's or team's past games — full game and its parts (1Q / 1H / 1P / F5 / 1st inn. / Set 1),
+   * hit rates against a line he moves, the games behind them —, every sport the panel covers. Visual and research only: nothing here is
+   * read by a reading, a pick, the tracker, the learners, the grading or the prompts, and nothing here changes them.
+   *
+   * What it reads of Real — GET only, through realGetRaw (the pool's 2 at a time, its gaps, `lastSent`, the 429 kind holds), each read
+   * behind the game on screen's (RUN_GATES' onScreen false), never kept among Real's answers (noKeep):
+   *   a player — `/players/{id}/sport/{s}` (his card) and `/players/{id}/sport/{s}/seasonfeed?season={cur}&limit=200` (the season's game
+   *     log; the default sends 10 rows); last season's log only on the Season filter's Last / Both; a teammate's log only once he is chosen
+   *     for With / Without, his team's roster (`/teams/{tid}/sport/{s}/players?season=`) only once that filter is opened; a UFC fighter is
+   *     a team (`/teams/{id}/sport/ufc/seasonfeed`, one read);
+   *   a team — `/teams/{id}/sport/{s}/schedule?season=` (fixed 'sched': a finished season is kept with fixMem) and its season feed
+   *     (`/teams/{id}/sport/{s}/seasonfeed?season=`); its team box game by game (`/teamstretch/{id}/feed?…`) only on a box stat in For;
+   *   a part of the game — each game's `/stats` (fixed 'box', shared with the readings' cache) for a team's parts and Against / Game box
+   *     stats, the newest 20 at most; a player's parts from each game's play feed (`/games/{id}/sport/{s}/feed?version=2&view=…`), the
+   *     newest 10 games he played, `view=scoring` where it carries every number asked; each feed parsed at once (in slices) into a small
+   *     summary by player and period and the answer let go;
+   *   search — `/players/sport/{s}/search?query=` / `/teams/sport/{s}/search?query=`, on the page's own debounced typing only; a 401 / 403
+   *     there turns remote search off for the tab (sxSearchOff) and is never taken for an expired sign-in (SX_SOFT in realGetRaw0 /
+   *     realGetApp: no note, no sign-in state touched). `/intellisearch` (Real's AI question box) is never read.
+   * Only on the user's own action, only while 🔍 shows, the panel is open, the tab is in front and canRead(): one AbortController a
+   * lookup (sxCtl; search its own, sxSCtl) — a new lookup, closing 🔍 (sxAbort) or the tab going hidden drops what waits. No prefetch,
+   * no timer that reads (sxKick only redraws). Kept in tab memory only (sxMem: compact parsed forms, never a raw feed — 10 minutes for this
+   * season's answers, the card and the roster, 6 hours for a finished game's box or feed summary and last season; 80 entries, 8 MB, least
+   * recently used first; a failed or empty answer never kept; two asks of one path share one read). Storage: `sxRecent` alone (12 at
+   * most — ids and names). Nothing to Claude, Edge, the review, the learners or the problem log; never an odds, price or "value" — a hit
+   * rate is history. Player periods are this block's own count of Real's plays (never pbpSummary's pq / ph, which read an and-1 layup as
+   * a three and keep a basket Real took back); what can't be told exactly is marked ≈ (ax), never drawn as exact. */
+  const SX_TTL = 10 * 60e3, SX_OLD = 6 * 3600e3, SX_MAX = 80, SX_BYTES = 8e6, SX_PER_N = 10, SX_PER_MAX = 20, SX_BOX_N = 20, SX_RECENT = 12, SX_RETRY = 60e3, SX_SCAP = 20, SX_SEEN_MAX = 3000;
+  const SX_SPN = { nba: 'NBA', wnba: 'WNBA', ncaam: 'NCAAM', ncaaw: 'NCAAW', nfl: 'NFL', ncaaf: 'NCAAF', nhl: 'NHL', mlb: 'MLB', ncaabb: 'NCAA baseball', soccer: 'Soccer', tennis: 'Tennis', ufc: 'UFC', golf: 'Golf' };
+  const SX_ALL = ['nba', 'nfl', 'nhl', 'soccer', 'ncaam', 'ncaaf', 'mlb', 'wnba', 'ncaaw', 'ncaabb', 'tennis', 'ufc', 'golf']; // ("All": the first 6 in season, the game on screen's first)
+  const SX_PL = { full: 'Full', q1: '1Q', h1: '1H', q2: '2Q', q3: '3Q', q4: '4Q', h2: '2H', p1: '1P', p2: '2P', p3: '3P', i1: '1st inn.', f5: 'F5', s1: 'Set 1' };
+  /** The period pills of each sport, in order: [{ key, label }] (the first is the whole game). */
+  const SX_PARTS = (() => {
+    const L = ks => ks.map(key => ({ key, label: SX_PL[key] })), Q = L(['full', 'q1', 'h1', 'q2', 'q3', 'q4', 'h2']), B = L(['full', 'i1', 'f5']);
+    return { nba: Q, wnba: Q, ncaaw: Q, nfl: Q, ncaaf: Q, ncaam: L(['full', 'h1', 'h2']), nhl: L(['full', 'p1', 'p2', 'p3']), soccer: L(['full', 'h1', 'h2']), mlb: B, ncaabb: B, tennis: [{ key: 'full', label: 'Match' }, { key: 's1', label: 'Set 1' }], ufc: L(['full']), golf: L(['full']) };
+  })();
+  const SX_PK = { q1: ['q', 1], q2: ['q', 2], q3: ['q', 3], q4: ['q', 4], h1: ['h', 1], h2: ['h', 2], p1: ['p', 1], p2: ['p', 2], p3: ['p', 3], i1: ['i', 1], f5: ['f', 5], s1: ['s', 1] };
+  /** A part key → partOf's { kind, k } (null for the whole game). */
+  const sxPartK = key => (SX_PK[key] ? { kind: SX_PK[key][0], k: SX_PK[key][1] } : null);
+  /** The regulation periods a part covers in a sport → [1, 2] (1H of a four-quarter game), or null. */
+  const sxPers = (sp, key) => { const R = REG_PERIODS[sp] || 0, p = SX_PK[key]; if (!p || !R) return null; const [kind, k] = p; if (kind === 'h') return R === 2 ? [k] : R === 4 ? [2 * k - 1, 2 * k] : null; if (kind === 'q') return R === 4 ? [k] : null; if (kind === 'p') return R === 3 ? [k] : null; return null; };
+  const sxFam = sp => (HOOPS.has(sp) ? 'hoops' : sp === 'nfl' || sp === 'ncaaf' ? 'grid' : BB_SPORTS.test(sp) ? 'bb' : sp === 'nhl' || sp === 'soccer' || sp === 'tennis' || sp === 'golf' || sp === 'ufc' ? sp : null);
+  const sxNum = (m, spec) => { const [l, i] = String(spec).split('#'); if (!m || !(l in m)) return null; if (i === 'min') { const t = /^(\d+):(\d{2})$/.exec(String(m[l]).trim()); return t ? +t[1] + +t[2] / 60 : Number.isFinite(parseFloat(m[l])) ? parseFloat(m[l]) : null; } const v = parseStat(m[l]); const x = v ? v[i ? +i - 1 : 0] : null; return x == null || !Number.isFinite(+x) ? null : +x; };
+  const sxRow = sv => ({ statValues: (sv || []).map(([label, value]) => ({ label, value })) });
+  const sxMap = sv => Object.fromEntries(sv || []);
+  /* The stats: [key, label, short, market words, step, kind, parts ('P' — the sport's player parts; 'S' — the score's parts; '' the whole
+   * game only), position ('G' a goalie, 'QB', 'RB', 'WR', 'P' a pitcher, or none), and for a team: its source ('sc' the score, 'box'
+   * the team box, 'row' the period rows) and its lens ('fa' For / Against, 'g' Game)]. The market words are those propValue reads for a
+   * player and teamStatAlts(·, sport) for a team, so a deep link's words land on the same pill (sxStatOf). */
+  const SXP = {
+    hoops: [['pts', 'Points', 'PTS', 'Points', 1, 'n', 'P'], ['reb', 'Rebounds', 'REB', 'Rebounds', 1, 'n', 'P'], ['ast', 'Assists', 'AST', 'Assists', 1, 'n', 'P'],
+      ['pra', 'Pts + Reb + Ast', 'PRA', 'Pts + Reb + Ast', 1, 'n', 'P'], ['pr', 'Pts + Reb', 'P+R', 'Pts + Reb', 1, 'n', 'P'], ['pa', 'Pts + Ast', 'P+A', 'Pts + Ast', 1, 'n', 'P'], ['ra', 'Reb + Ast', 'R+A', 'Reb + Ast', 1, 'n', 'P'],
+      ['3pm', 'Threes made', '3PM', 'Threes', 1, 'n', 'P'], ['3pa', 'Threes attempted', '3PA', 'Threes Attempted', 1, 'n', 'P'], ['fgm', 'Field goals made', 'FGM', 'Field Goals Made', 1, 'n', 'P'],
+      ['fga', 'Field goals attempted', 'FGA', 'Field Goals Attempted', 1, 'n', 'P'], ['ftm', 'Free throws made', 'FTM', 'Free Throws Made', 1, 'n', 'P'], ['fta', 'Free throws attempted', 'FTA', 'Free Throws Attempted', 1, 'n', 'P'],
+      ['stl', 'Steals', 'STL', 'Steals', 1, 'n', 'P'], ['blk', 'Blocks', 'BLK', 'Blocks', 1, 'n', 'P'], ['sb', 'Steals + Blocks', 'S+B', 'Steals + Blocks', 1, 'n', 'P'], ['to', 'Turnovers', 'TO', 'Turnovers', 1, 'n', 'P'],
+      ['dd', 'Double-double', 'DD', 'Double-Double', 0, 'bin', ''], ['td', 'Triple-double', 'TD', 'Triple-Double', 0, 'bin', ''], ['min', 'Minutes', 'MIN', 'Minutes', 1, 'n', '']],
+    grid: [['pyds', 'Passing yards', 'PASS YDS', 'Passing Yards', 5, 'n', 'P', 'QB'], ['ptd', 'Passing TDs', 'PASS TD', 'Passing TDs', 1, 'n', 'P', 'QB'], ['cmp', 'Completions', 'CMP', 'Completions', 1, 'n', 'P', 'QB'],
+      ['patt', 'Pass attempts', 'ATT', 'Pass Attempts', 1, 'n', 'P', 'QB'], ['int', 'Interceptions thrown', 'INT', 'Interceptions', 1, 'n', 'P', 'QB'],
+      ['ruyds', 'Rushing yards', 'RUSH YDS', 'Rushing Yards', 5, 'n', 'P', 'RB'], ['car', 'Rush attempts', 'CAR', 'Rush Attempts', 1, 'n', 'P', 'RB'],
+      ['reyds', 'Receiving yards', 'REC YDS', 'Receiving Yards', 5, 'n', 'P', 'WR'], ['rec', 'Receptions', 'REC', 'Receptions', 1, 'n', 'P', 'WR'], ['tgt', 'Targets', 'TGT', 'Targets', 1, 'n', 'P', 'WR'],
+      ['rry', 'Rush + rec yards', 'R+R YDS', 'Rush + Rec Yards', 5, 'n', 'P', 'RB'], ['atd', 'Anytime TD', 'TD', 'Anytime TD', 0, 'bin', 'P']],
+    nhl: [['pts', 'Points', 'PTS', 'Points', 1, 'n', 'P'], ['g', 'Goals', 'G', 'Goals', 1, 'n', 'P'], ['a', 'Assists', 'A', 'Assists', 1, 'n', 'P'], ['sog', 'Shots on goal', 'SOG', 'Shots on Goal', 1, 'n', 'P'],
+      ['hits', 'Hits', 'HIT', 'Hits', 1, 'n', 'P'], ['blks', 'Blocked shots', 'BLK', 'Blocked Shots', 1, 'n', 'P'], ['fow', 'Faceoffs won', 'FOW', 'Faceoffs Won', 1, 'n', 'P'], ['toi', 'Time on ice', 'TOI', 'Time on Ice', 1, 'n', ''],
+      ['sv', 'Saves', 'SV', 'Saves', 1, 'n', 'P', 'G'], ['ga', 'Goals against', 'GA', 'Goals Against', 1, 'n', 'P', 'G']],
+    soccer: [['sh', 'Shots', 'SH', 'Shots', 1, 'n', 'P'], ['sot', 'Shots on target', 'SOT', 'Shots on Target', 1, 'n', 'P'], ['g', 'Goals', 'G', 'Goals', 1, 'n', 'P'], ['ags', 'Anytime goalscorer', 'AGS', 'Anytime Goalscorer', 0, 'bin', 'P'],
+      ['a', 'Assists', 'A', 'Assists', 1, 'n', 'P'], ['gpa', 'Goals + assists', 'G+A', 'Goals + Assists', 1, 'n', 'P'], ['pass', 'Passes', 'PASS', 'Passes', 5, 'n', ''], ['tkl', 'Tackles', 'TKL', 'Tackles', 1, 'n', ''],
+      ['crd', 'Cards', 'CRD', 'Cards', 1, 'n', 'P'], ['sv', 'Saves', 'SV', 'Saves', 1, 'n', 'P', 'G'], ['gc', 'Goals conceded', 'GA', 'Goals Conceded', 1, 'n', '', 'G']],
+    bb: [['h', 'Hits', 'H', 'Hits', 1, 'n', ''], ['tb', 'Total bases', 'TB', 'Total Bases', 1, 'n', ''], ['hrr', 'Hits + runs + RBIs', 'H+R+RBI', 'Hits + Runs + RBIs', 1, 'n', ''], ['r', 'Runs', 'R', 'Runs', 1, 'n', ''],
+      ['rbi', 'RBIs', 'RBI', 'RBIs', 1, 'n', ''], ['hr', 'Home runs', 'HR', 'Home Runs', 1, 'n', ''], ['sb', 'Stolen bases', 'SB', 'Stolen Bases', 1, 'n', ''], ['bb', 'Walks', 'BB', 'Walks', 1, 'n', ''],
+      ['k', 'Strikeouts', 'K', 'Strikeouts', 1, 'n', ''], ['outs', 'Outs recorded', 'OUTS', 'Outs Recorded', 1, 'n', '', 'P'], ['er', 'Earned runs', 'ER', 'Earned Runs', 1, 'n', '', 'P'],
+      ['ha', 'Hits allowed', 'HA', 'Hits Allowed', 1, 'n', '', 'P'], ['pc', 'Pitches', 'PC', 'Pitch Count', 5, 'n', '', 'P']],
+    tennis: [['gw', 'Games won', 'GW', 'Games Won', 1, 'n', 'P'], ['tg', 'Total games', 'GMS', 'Total Games', 1, 'n', 'P'], ['sw', 'Sets won', 'SETS', 'Sets Won', 1, 'n', ''], ['ace', 'Aces', 'ACE', 'Aces', 1, 'n', ''], ['df', 'Double faults', 'DF', 'Double Faults', 1, 'n', '']],
+    golf: [['tp', 'Score to par', 'TO PAR', 'Score to Par', 1, 'n', ''], ['bird', 'Birdies', 'BIR', 'Birdies', 1, 'n', ''], ['bog', 'Bogeys', 'BOG', 'Bogeys', 1, 'n', ''], ['fin', 'Finish', 'POS', 'Finishing Position', 1, 'n', '']],
+    ufc: [['win', 'Win', 'W', 'To Win', 0, 'bin', ''], ['rds', 'Rounds', 'RDS', 'Total Rounds', 1, 'n', '']],
+  };
+  const SXT = {
+    hoops: [['pts', 'Points', 'PTS', 'Points', 1, 'n', 'S', '', 'sc', 'fa'], ['reb', 'Rebounds', 'REB', 'Rebounds', 1, 'n', '', '', 'box', 'fa'], ['ast', 'Assists', 'AST', 'Assists', 1, 'n', '', '', 'box', 'fa'],
+      ['3pm', 'Threes made', '3PM', 'Threes', 1, 'n', '', '', 'box', 'fa'], ['fgm', 'Field goals made', 'FGM', 'Field Goals Made', 1, 'n', '', '', 'box', 'fa'], ['ftm', 'Free throws made', 'FTM', 'Free Throws Made', 1, 'n', '', '', 'box', 'fa'],
+      ['stl', 'Steals', 'STL', 'Steals', 1, 'n', '', '', 'box', 'fa'], ['blk', 'Blocks', 'BLK', 'Blocks', 1, 'n', '', '', 'box', 'fa'], ['to', 'Turnovers', 'TO', 'Turnovers', 1, 'n', '', '', 'box', 'fa'],
+      ['tot', 'Total points', 'TOT', 'Total Points', 1, 'n', 'S', '', 'sc', 'g'], ['mar', 'Margin', 'MAR', 'Point Spread', 0.5, 'spread', 'S', '', 'sc', 'g'], ['treb', 'Total rebounds', 'REB', 'Total Rebounds', 1, 'n', '', '', 'box', 'g'], ['t3pm', 'Total threes', '3PM', 'Total Threes', 1, 'n', '', '', 'box', 'g']],
+    grid: [['pts', 'Points', 'PTS', 'Points', 1, 'n', 'S', '', 'sc', 'fa'], ['yds', 'Total yards', 'YDS', 'Total Yards', 5, 'n', '', '', 'box', 'fa'], ['ruyds', 'Rushing yards', 'RUSH', 'Rushing Yards', 5, 'n', '', '', 'box', 'fa'],
+      ['pyds', 'Passing yards', 'PASS', 'Passing Yards', 5, 'n', '', '', 'box', 'fa'], ['td', 'Touchdowns', 'TD', 'Touchdowns', 1, 'n', '', '', 'box', 'fa'], ['sack', 'Sacks', 'SACK', 'Sacks', 1, 'n', '', '', 'box', 'fa'], ['to', 'Turnovers', 'TO', 'Turnovers', 1, 'n', '', '', 'box', 'fa'],
+      ['tot', 'Total points', 'TOT', 'Total Points', 1, 'n', 'S', '', 'sc', 'g'], ['mar', 'Margin', 'MAR', 'Point Spread', 0.5, 'spread', 'S', '', 'sc', 'g'], ['ttd', 'Total touchdowns', 'TD', 'Total Touchdowns', 1, 'n', '', '', 'box', 'g']],
+    nhl: [['g', 'Goals', 'G', 'Goals', 1, 'n', 'S', '', 'sc', 'fa'], ['sog', 'Shots on goal', 'SOG', 'Shots on Goal', 1, 'n', '', '', 'box', 'fa'], ['hits', 'Hits', 'HIT', 'Hits', 1, 'n', '', '', 'box', 'fa'],
+      ['blks', 'Blocked shots', 'BLK', 'Blocked Shots', 1, 'n', '', '', 'box', 'fa'], ['ppg', 'Power-play goals', 'PPG', 'Power Play Goals', 1, 'n', '', '', 'box', 'fa'], ['pim', 'Penalty minutes', 'PIM', 'Penalty Minutes', 1, 'n', '', '', 'box', 'fa'],
+      ['tot', 'Total goals', 'TOT', 'Total Goals', 1, 'n', 'S', '', 'sc', 'g'], ['mar', 'Margin', 'MAR', 'Puck Line', 0.5, 'spread', 'S', '', 'sc', 'g'], ['tsog', 'Total shots on goal', 'SOG', 'Total Shots on Goal', 1, 'n', '', '', 'box', 'g']],
+    soccer: [['g', 'Goals', 'G', 'Goals', 1, 'n', 'S', '', 'sc', 'fa'], ['sot', 'Shots on target', 'SOT', 'Shots on Target', 1, 'n', '', '', 'box', 'fa'], ['cor', 'Corners', 'COR', 'Corners', 1, 'n', '', '', 'box', 'fa'],
+      ['crd', 'Cards', 'CRD', 'Cards', 1, 'n', '', '', 'box', 'fa'], ['tkl', 'Tackles', 'TKL', 'Tackles', 1, 'n', '', '', 'box', 'fa'],
+      ['tot', 'Total goals', 'TOT', 'Total Goals', 1, 'n', 'S', '', 'sc', 'g'], ['mar', 'Margin', 'MAR', 'Handicap', 0.5, 'spread', 'S', '', 'sc', 'g'], ['btts', 'Both teams to score', 'BTTS', 'Both Teams To Score', 0, 'bin', 'S', '', 'sc', 'g'],
+      ['cs', 'Clean sheet', 'CS', 'Clean Sheet', 0, 'bin', 'S', '', 'sc', 'g'], ['tcor', 'Total corners', 'COR', 'Total Corners', 1, 'n', '', '', 'box', 'g'], ['tcrd', 'Total cards', 'CRD', 'Total Cards', 1, 'n', '', '', 'box', 'g']],
+    bb: [['r', 'Runs', 'R', 'Runs', 1, 'n', 'S', '', 'sc', 'fa'], ['h', 'Hits', 'H', 'Hits', 1, 'n', '', '', 'box', 'fa'], ['k', 'Strikeouts', 'K', 'Strikeouts', 1, 'n', '', '', 'box', 'fa'],
+      ['tot', 'Total runs', 'TOT', 'Total Runs', 1, 'n', 'S', '', 'sc', 'g'], ['mar', 'Margin', 'MAR', 'Run Line', 0.5, 'spread', 'S', '', 'sc', 'g'], ['yrfi', 'Run in the 1st (YRFI)', 'YRFI', 'Run in 1st Inning', 0, 'bin', '', '', 'row', 'g']],
+    ufc: [['win', 'Win', 'W', 'To Win', 0, 'bin', '', '', 'sc', 'fa'], ['rds', 'Rounds', 'RDS', 'Total Rounds', 1, 'n', '', '', 'sc', 'fa']],
+  };
+  /** The stats no market words of propValue's read (a tennis match's games and sets, a golfer's round, a fight): their own reading of a game
+   *  → a number or null (part: 's1' — a tennis match's first set). */
+  const sxSetsOf = (g, part) => (Array.isArray(g.sets) && g.sets.length ? (part === 's1' ? g.sets.slice(0, 1) : g.sets) : null);
+  const SX_FN = {
+    'tennis:gw': (g, part) => { const S = sxSetsOf(g, part); return S ? S.reduce((n, x) => n + x[0], 0) : null; },
+    'tennis:tg': (g, part) => { const S = sxSetsOf(g, part); return S ? S.reduce((n, x) => n + x[0] + x[1], 0) : null; },
+    'tennis:sw': g => { const S = sxSetsOf(g); return S ? S.filter(x => x[0] > x[1]).length : null; },
+    'tennis:ace': g => sxNum(sxMap(g.sv), 'aces'), 'tennis:df': g => sxNum(sxMap(g.sv), 'df'),
+    'golf:tp': g => { const x = String(sxMap(g.sv)['+/-'] ?? '').trim(); if (/^e(ven)?$/i.test(x)) return 0; const v = parseFloat(x.replace(/^\+/, '')); return Number.isFinite(v) ? v : null; },
+    'golf:bird': g => sxNum(sxMap(g.sv), 'bird'), 'golf:bog': g => sxNum(sxMap(g.sv), 'bog'),
+    'golf:fin': g => { const m = /^T?(\d+)$/i.exec(String(g.fin || '').trim()); return m ? +m[1] : null; },
+    'ufc:win': g => (g.wl === 'W' ? 1 : g.wl ? 0 : null), 'ufc:rds': g => (Number.isFinite(+g.rds) && g.rds != null ? +g.rds : null),
+  };
+  const sxMemoStats = new Map();
+  /** The stat pills of a sport → [{ key, label, short, mk, step, kind, parts, team?, pos?, lens?, src? }], the default first. `pos` (an
+   *  optional 4th argument, the player's position) puts his own first and leaves out a goalie's or pitcher's numbers for the others
+   *  (and the others' for him). A team's are its lens's ('for' / 'against': its own and its opponent's; 'game': both sides'). */
+  function sxStats(sp, k, lens, pos) {
+    const fam = sxFam(sp), team = k === 't' || sp === 'ufc', key = `${sp}|${team ? 't' : 'p'}|${team ? lens || 'for' : ''}|${pos || ''}`;
+    if (sxMemoStats.has(key)) return sxMemoStats.get(key);
+    const src = (team ? SXT : SXP)[fam] || [];
+    const pp = (SX_PARTS[sp] || []).map(x => x.key).filter(x => x !== 'full'), ppl = BB_SPORTS.test(sp) ? [] : pp; // (a baseball player's innings: never)
+    const P = String(pos || '').toUpperCase(), gk = sp === 'nhl' || sp === 'soccer' ? /^(G|GK)$/.test(P) : false, pit = BB_SPORTS.test(sp) && /^(P|SP|RP)$/.test(P);
+    let out = [];
+    for (const [key2, label, short, mk, step, kind, parts, ps, from, ln] of team && sp === 'tennis' ? [] : team && sp === 'golf' ? [] : src) {
+      if (team && sp !== 'ufc' && (ln === 'g') !== (lens === 'game')) continue;
+      if (!team && (sp === 'nhl' || sp === 'soccer') && (ps === 'G') !== gk && P) continue;
+      if (!team && BB_SPORTS.test(sp) && P && ps === 'P' && !pit) continue;
+      if (!team && BB_SPORTS.test(sp) && pit && ps !== 'P' && !/^(k|bb)$/.test(key2)) continue;
+      const o = { key: key2, label, short, mk, step, kind, parts: parts === 'P' ? (team ? [] : ppl) : parts === 'S' ? pp.filter(x => sp !== 'tennis') : [] };
+      if (team) Object.assign(o, { team: true, src: from, lens: ln });
+      if (ps) o.pos = ps;
+      out.push(o);
+    }
+    if (pit) out = [...out.filter(s => s.key === 'k'), ...out.filter(s => s.key !== 'k')];
+    if (fam === 'grid') { const want = /^QB$/.test(P) ? 'QB' : /^(RB|FB|HB)$/.test(P) ? 'RB' : /^(WR|TE)$/.test(P) ? 'WR' : null; if (want && !team) out = [...out.filter(s => s.pos === want), ...out.filter(s => s.pos !== want)]; }
+    sxMemoStats.set(key, out);
+    return out;
+  }
+  /** The stat a key names in this sport, entity and lens — or its first. */
+  const sxStatBy = (sp, k, lens, key, pos) => { const L = sxStats(sp, k, lens, pos); return L.find(s => s.key === key) || sxStats(sp, k, lens).find(s => s.key === key) || L[0] || null; };
+  /** A part's words in a market ("1st Quarter Points", "Points 1H", "First 5 Innings Runs", "Set 1 Games") → a part key, '' (none said),
+   *  or null (a part this explorer has no pill for: a race, the rest of the game, overtime…). */
+  function sxPartIn(mk) {
+    const t = String(mk || '').toLowerCase();
+    if (/rest[\s-]+of|remaining|from now|\bnext\b|race to|first to/.test(t) || (/overtime|\bot\b/.test(t) && !/incl|including|\band (?:ot|overtime)\b|\+\s*(?:ot|overtime)\b/.test(t))) return null; // (a stretch no pill has: overtime alone, the rest of the game, a race)
+    if (!PART_MARKET.test(t) && !/\bset\s*1\b|\b1st set\b|first set|\bf5\b|first (?:5|five) innings/.test(t)) return '';
+    let m;
+    if (/\bf5\b|first (?:5|five) innings|1st (?:5|five) innings/.test(t)) return 'f5';
+    if ((m = /\b(1st|first|2nd|second|3rd|third|4th|fourth)\s+(half|quarter|period|inning|set)\b/.exec(t))) { const n = { '1st': 1, first: 1, '2nd': 2, second: 2, '3rd': 3, third: 3, '4th': 4, fourth: 4 }[m[1]], kd = { half: 'h', quarter: 'q', period: 'p', inning: 'i', set: 's' }[m[2]]; return SX_PL[`${kd}${n}`] ? `${kd}${n}` : null; }
+    if ((m = /\b(half|quarter|period|inning|set)\s*([1-4])\b/.exec(t))) { const kd = { half: 'h', quarter: 'q', period: 'p', inning: 'i', set: 's' }[m[1]]; return SX_PL[`${kd}${m[2]}`] ? `${kd}${m[2]}` : null; }
+    if ((m = /\b([1-4])\s*([hqp])\b/.exec(t)) || (m = /\b([hqp])\s*([1-4])\b/.exec(t))) { const [a, b] = /\d/.test(m[1]) ? [m[2], m[1]] : [m[1], m[2]]; return SX_PL[`${a}${b}`] ? `${a}${b}` : null; }
+    return null;
+  }
+  /** Market words with their part said in them taken out ("1st Quarter Points" → "Points"). */
+  const sxBareMk = mk => String(mk || '').replace(/\b(1st|first|2nd|second|3rd|third|4th|fourth)\s+(half|quarter|period|inning|set)\b|\b(half|quarter|period|inning|set)\s*[1-4]\b|\b[1-4]\s*[hqp]\b|\b[hqp]\s*[1-4]\b|\bf5\b|first (?:5|five) innings|1st (?:5|five) innings/gi, ' ').replace(/\s+/g, ' ').trim();
+  /** A market's place in PROP_STATS as propValue reads it — the columns it counts (so "PRA" and "Pts + Reb + Ast" are one) → a key or null. */
+  const sxPropSig = mk => { const t = String(mk || ''); if (DD_NEED(t)) return `dd${DD_NEED(t)}`; if (TWO_PT.test(t)) return 'two'; const e = PROP_STATS.find(([re]) => re.test(t)); return e ? JSON.stringify(e[1]) : null; };
+  /** A deep link's market words → { stat, part, lens? } (the pill and the part; a team's market said of both sides — a total, a spread,
+   *  both to score — names the Game lens), or null when no pill reads them. */
+  function sxStatOf(sp, k, mk) {
+    const part = sxPartIn(mk); if (part === null) return null;
+    const bare = sxBareMk(mk) || String(mk || ''), low = bare.toLowerCase(), team = k === 't' || sp === 'ufc';
+    const okPart = (s, p) => (!p || p === 'full' ? 'full' : s.parts.includes(p) ? p : null);
+    const pick = (s, lens) => { const p = okPart(s, part); return p ? { stat: s.key, part: p, ...(lens ? { lens } : {}) } : null; };
+    if (!team) {
+      const L = sxStats(sp, 'p');
+      for (const s of L) if (SX_FN[`${sp}:${s.key}`] && s.mk.toLowerCase() === low) return pick(s);
+      const e = sxPropSig(bare); if (e == null) return null;
+      for (const s of L) if (!SX_FN[`${sp}:${s.key}`] && sxPropSig(s.mk) === e) return pick(s);
+      return null;
+    }
+    if (sp === 'ufc') { const L = sxStats(sp, 't'), s = /\bround/.test(low) ? L.find(x => x.key === 'rds') : /to win|winner|\bwin\b/.test(low) ? L.find(x => x.key === 'win') : null; return s ? { stat: s.key, part: 'full' } : null; }
+    const G = sxStats(sp, 't', 'game'), F = sxStats(sp, 't', 'for');
+    if (/both teams? to score|\bbtts\b/.test(low)) { const s = G.find(x => x.key === 'btts'); return s ? pick(s, 'game') : null; }
+    if (/clean sheet/.test(low)) { const s = G.find(x => x.key === 'cs'); return s ? pick(s, 'game') : null; }
+    if (/\b(yrfi|nrfi)\b|run in (?:the )?1st inning|1st inning run/.test(low)) { const s = G.find(x => x.key === 'yrfi'); return s ? { stat: s.key, part: 'full', lens: 'game' } : null; }
+    if (/spread|handicap|puck line|run line|\bmargin\b/.test(low)) { const s = G.find(x => x.key === 'mar'); return s ? pick(s, 'game') : null; }
+    const al = teamStatAlts(bare, sp), both = /\btotal\b|\bcombined\b|\bmatch\b|\bgame\b/.test(low) && !/team total/.test(low);
+    if (al && isTeamStatMarket(bare, sp)) { // ("Total Yards" is a side's own count where no Game pill counts it)
+      if (both) for (const s of G) if (s.src === 'box' && teamStatAlts(s.mk, sp) === al) return pick(s, 'game');
+      for (const s of F) if (s.src === 'box' && teamStatAlts(s.mk, sp) === al) return pick(s, null);
+      return null;
+    }
+    if (/\b(points?|goals?|runs?|score)\b|\btotal\b/.test(low) || /to win|winner/.test(low)) { const s = both ? G.find(x => x.key === 'tot') : F.find(x => x.src === 'sc'); return s ? pick(s, both ? 'game' : null) : null; }
+    return null;
+  }
+  /* ---- tab memory, the gates, the reads */
+  let sxVer = 0, sxBytes = 0, sxCtl = null, sxLookKey = '', sxSCtl = null, sxSearchOff = false, sxDrawAt = 0, sxDrawT = 0;
+  const sxMem = new Map(), sxFly = new Map(), sxErr = new Map(), sxSeen = new Map(), sxSeason = new Map();
+  const sxSize = v => { try { return JSON.stringify(v).length; } catch { return 1e5; } };
+  /** A kept answer (its compact form), touched as the newest; undefined when none or past its time. */
+  const sxPeek = p => { const e = sxMem.get(p); if (!e) return undefined; if (Date.now() - e.at > e.ttl) { sxMem.delete(p); sxBytes -= e.b; return undefined; } sxMem.delete(p); sxMem.set(p, e); return e.v; };
+  function sxPut(p, v, ttl) {
+    const b = sxSize(v); if (b > SX_BYTES / 4) return;
+    const o = sxMem.get(p); if (o) { sxBytes -= o.b; sxMem.delete(p); }
+    sxMem.set(p, { at: Date.now(), ttl, v, b }); sxBytes += b;
+    while (sxMem.size > SX_MAX || sxBytes > SX_BYTES) { const [k, e] = sxMem.entries().next().value; sxMem.delete(k); sxBytes -= e.b; }
+  }
+  /** The explorer may read now: 🔍 shows, the panel is open, the tab is in front, and Real can be read. */
+  const sxOn = () => !!(view.sx && view.open && !(typeof document !== 'undefined' && document.hidden) && canRead());
+  /** The lookup's controller (one a lookup — a new player or team drops what the last one waits for); its reads wait behind the game on screen's. */
+  function sxLook(key) {
+    if (key != null && key !== sxLookKey) { try { sxCtl?.abort(); } catch { /* gone */ } sxCtl = null; sxLookKey = key; }
+    if (!sxCtl || sxCtl.signal.aborted) { sxCtl = new AbortController(); RUN_GATES.set(sxCtl.signal, { onScreen: () => false }); }
+    return sxCtl;
+  }
+  /** 🔍 closed, a new search, the tab hidden: every read the explorer waits for is dropped (a read already on its way finishes unread). */
+  function sxAbort() {
+    for (const c of [sxCtl, sxSCtl]) { try { c?.abort(); } catch { /* gone */ } }
+    sxCtl = null; sxSCtl = null; sxLookKey = '';
+    try { clearTimeout(sxDrawT); } catch { /* none */ } sxDrawT = 0;
+  }
+  try { document.addEventListener('visibilitychange', () => { try { if (document.hidden) sxAbort(); } catch { /* next time */ } }); } catch { /* no page */ }
+  /** The page drawn again — at most every 250 ms, and only while 🔍 shows (a draw, never a read of its own). */
+  function sxKick() {
+    if (!view.sx) return;
+    const wait = sxDrawAt + 250 - Date.now();
+    if (wait > 0) { if (!sxDrawT) sxDrawT = setTimeout(() => { sxDrawT = 0; sxKick(); }, wait); return; }
+    sxDrawAt = Date.now();
+    try { if (ui && view.open && host && document.documentElement.contains(host)) render(); } catch { /* the next draw */ }
+  }
+  /** One of the explorer's reads: its kept form, or undefined while it is read (kicked when the gates allow and it hasn't just failed).
+   *  parse(answer) → the compact form to keep (may be a promise: a feed parsed in slices); null / undefined: not kept, the read failed. */
+  function sxGet(path, parse, ttl, o = {}) {
+    const v = sxPeek(path); if (v !== undefined) return v;
+    if (sxFly.has(path) || !sxOn() || Date.now() - (sxErr.get(path) || 0) < SX_RETRY) return undefined;
+    const ctl = o.ctl || sxLook(), sig = ctl.signal; if (sig.aborted) return undefined;
+    const pr = realGetRaw(path, { signal: sig, noKeep: true, ...(o.fixed ? { fixed: o.fixed } : {}) })
+      .then(b => (b == null || sig.aborted ? null : parse(b, path)))
+      .then(x => { if (sig.aborted) return; if (x == null) sxErr.set(path, Date.now()); else { sxPut(path, x, typeof ttl === 'function' ? ttl(x) : ttl); sxErr.delete(path); } },
+        e => { if (isCancel(e) || sig.aborted) return; if (e && e.refused && o.onRefused) o.onRefused(e); sxErr.set(path, Date.now()); })
+      .finally(() => { if (sxFly.get(path) === pr) sxFly.delete(path); sxVer++; sxKick(); });
+    sxFly.set(path, pr);
+    return undefined;
+  }
+  /** Where a path stands: 'ok' (kept), 'load' (being read, or waiting for the gates), 'err' (failed a moment ago). */
+  const sxState = p => (sxMem.has(p) && sxPeek(p) !== undefined ? 'ok' : sxFly.has(p) ? 'load' : Date.now() - (sxErr.get(p) || 0) < SX_RETRY ? 'err' : 'load');
+  /** An entity seen in an answer (a roster, a schedule's opponent, a search result) — kept for the local search tier. */
+  function sxSee(k, sp, id, n, key, tid, sub) {
+    if (id == null || !n) return;
+    const kk = `${k}:${sp}:${id}`; sxSeen.delete(kk); sxSeen.set(kk, { k, sp, id: String(id), n: String(n).slice(0, 60), sub: String(sub || '').slice(0, 30), key: key ? String(key).slice(0, 12) : '', tid: tid != null ? String(tid) : '' });
+    while (sxSeen.size > SX_SEEN_MAX) sxSeen.delete(sxSeen.keys().next().value);
+  }
+  const sxNm = p => (p ? [p.firstName, p.lastName].filter(Boolean).join(' ') || p.displayName || p.name || '' : '');
+  /** A sport's current season: as an answer of this tab said it, else the game on screen's (its own sport), else null (read it). */
+  const sxSeaOf = sp => sxSeason.get(sp) || (cur.game && cur.sport === sp && +cur.game.season > 0 ? +cur.game.season : null);
+  const sxSeaSee = (sp, s) => { if (+s > 0 && (!sxSeason.has(sp) || +s > sxSeason.get(sp))) sxSeason.set(sp, +s); };
+  /* ---- Real's answers → their compact forms (each kept in sxMem; null: nothing worth keeping) */
+  const SX_MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const sxSv = list => (list || []).filter(q => q && q.label != null).map(q => [String(q.label), q.value == null ? '' : typeof q.value === 'number' ? q.value : String(q.value)]);
+  const sxDay = (day, t) => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(String(day || '')); if (m) return `${+m[1]}/${+m[2]}`; if (t > 1e11) { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; } return ''; };
+  /** P1, the player's card → { id, n, pos, st (Real's status word), tm: { id, key, name }, cs (this season), ls (last), rank }. */
+  function sxCardParse(j, sp) {
+    const p = j?.player; if (!p || p.id == null) return null;
+    const t = j.team || {}, ss = (j.seasonInfo || []).map(s => +s?.id).filter(x => x > 0).sort((a, b) => b - a), cs = +j.currentSeason || ss[0] || null;
+    sxSeaSee(sp, cs);
+    const o = { id: String(p.id), n: sxNm(p), pos: String(p.position || ''), st: String(p.injuryStatus || p.status || ''), tm: { id: t.id ?? p.teamId ?? null, key: String(t.key || p.team || ''), name: String(t.name || t.displayName || '') }, cs, ls: ss.find(x => x < cs) || (cs ? cs - 1 : null), rank: +p.rankings?.primaryRanking || null };
+    if (o.tm.id != null) o.tm.id = String(o.tm.id);
+    sxSee('p', sp, o.id, o.n, o.tm.key, o.tm.id, o.pos);
+    return o;
+  }
+  /** A game-log row → the explorer's game (this side first). Preseason: none. */
+  function sxGameOf(r, sp, pid) {
+    if (!r || r.gameId == null || /pre-?season/i.test(String(r.seasonType || ''))) return null;
+    const ten = sp === 'tennis', golf = sp === 'golf', me = String(r.playerId ?? pid ?? '');
+    const home = ten ? String(r.homePlayerId) === me : r.homeTeamId != null && String(r.homeTeamId) === String(r.teamId);
+    const oo = ten ? (home ? r.awayPlayer : r.homePlayer) : (home ? r.awayTeam : r.homeTeam), oid = ten ? (home ? r.awayPlayerId : r.homePlayerId) : r.opponentTeamId ?? (home ? r.awayTeamId : r.homeTeamId);
+    const hs = numOk(r.homeTeamScore) ? +r.homeTeamScore : null, as = numOk(r.awayTeamScore) ? +r.awayTeamScore : null, us = home ? hs : as, them = home ? as : hs;
+    const w = String(r.gameResultLabel || '').toUpperCase(), wl = golf ? '' : w === 'W' ? 'W' : w === 'L' ? 'L' : /^(D|T)$/.test(w) ? 'T' : '';
+    const sv = sxSv(r.statValues), m = sxMap(sv), fam = sxFam(sp), t = Date.parse(r.dateTime || '') || Date.parse(r.day || '') || 0;
+    let min = null, mins = null;
+    if (fam === 'hoops' || sp === 'soccer') { const x = 'min' in m ? sxNum(m, 'min#min') : numOk(r.minutes) && +r.minutes > 1 ? +r.minutes + (+r.seconds || 0) / 60 : null; if (x != null && x >= 0) { mins = +x.toFixed(1); min = `${Math.round(x)}m`; } }
+    else if (sp === 'nhl' && /^\d+:\d{2}$/.test(String(m.toi ?? '').trim())) { min = String(m.toi).trim(); mins = +sxNum(m, 'toi#min').toFixed(1); }
+    const g = { gid: String(r.gameId), t, d: sxDay(r.day, t), sea: +r.season || null, post: /post|playoff/i.test(String(r.seasonType || '')), home, oppTid: oid != null ? String(oid) : '', opp: '', on: '', us, them, wl, dnp: r.didNotPlay === true || r.played === false, min, mins, sv, tid: r.teamId != null ? String(r.teamId) : '', pos: String(r.position || '') };
+    if (ten) { g.opp = String(oo?.lastName || oo?.displayName || ''); g.on = sxNm(oo); const A = r.additionalInfo?.awayScoreInfo?.setScores, H = r.additionalInfo?.homeScoreInfo?.setScores; if (Array.isArray(A) && Array.isArray(H)) g.sets = A.map((x, i) => (home ? [+H[i]?.games, +x?.games] : [+x?.games, +H[i]?.games])).filter(s => Number.isFinite(s[0]) && Number.isFinite(s[1])); }
+    else if (golf) { g.on = String(r.tournamentName || r.label || ''); g.fin = String(r.positionDisplay ?? r.position ?? ''); g.rs = Array.isArray(r.roundScores) ? r.roundScores.filter(x => Number.isFinite(+x)).map(Number) : []; }
+    else { g.opp = String(oo?.key || ''); g.on = String(oo?.name || oo?.displayName || ''); if (oo && oid != null) sxSee('t', sp, oid, g.on || g.opp, g.opp); }
+    return g;
+  }
+  /** P2, the season's game log → { sea, g: [games newest first] }. */
+  function sxLogParse(j, sp, pid) {
+    const rows = j?.playerBoxScores; if (!Array.isArray(rows)) return null;
+    sxSeaSee(sp, j?.statsInfo?.season);
+    const g = rows.map(r => sxGameOf(r, sp, pid)).filter(Boolean).sort((a, b) => b.t - a.t);
+    return { sea: +j?.statsInfo?.season || (g[0] && g[0].sea) || null, g };
+  }
+  /** A UFC fighter's fights (Real keeps a fighter as a team: `/teams/{id}/sport/ufc/seasonfeed`) → { sea, g, team }. */
+  function sxUfcParse(j, sp, id) {
+    if (!Array.isArray(j?.games)) return null;
+    let team = null; const g = [];
+    for (const x of j.games) {
+      if (!x || x.id == null || !/final|closed|complete/i.test(String(x.status || '')) && !x.isClosed) continue;
+      const home = String(x.homeTeamId) === String(id), me = home ? x.homeTeam : x.awayTeam, oo = home ? x.awayTeam : x.homeTeam;
+      if (!home && String(x.awayTeamId) !== String(id)) continue;
+      if (me && !team) team = { id: String(id), key: String(me.key || ''), name: String(me.name || me.displayName || '') };
+      const us = numOk(home ? x.homeTeamScore : x.awayTeamScore) ? +(home ? x.homeTeamScore : x.awayTeamScore) : null, them = numOk(home ? x.awayTeamScore : x.homeTeamScore) ? +(home ? x.awayTeamScore : x.homeTeamScore) : null;
+      const rd = /\bR(\d)\b/.exec(String(x.context || '')), how = String((home ? x.display?.homeScoreDisplay : x.display?.awayScoreDisplay) || '').slice(0, 8), t = Date.parse(x.dateTime || '') || 0;
+      const oid = home ? x.awayTeamId : x.homeTeamId; if (oo && oid != null) sxSee('t', 'ufc', oid, oo.name || oo.key, oo.key);
+      g.push({ gid: String(x.id), t, d: sxDay(x.day, t), sea: +x.season || null, post: false, home, oppTid: oid != null ? String(oid) : '', opp: String(oo?.key || ''), on: String(oo?.name || ''), us, them, wl: us != null && them != null ? (us > them ? 'W' : us < them ? 'L' : 'T') : '', dnp: false, min: null, mins: null, sv: [['RES', how], ...(rd ? [['RDS', +rd[1]]] : [])], rds: rd ? +rd[1] : null, tid: String(id) });
+    }
+    if (team) sxSee('t', 'ufc', id, team.name, team.key);
+    return { sea: +j?.statsInfo?.season || null, g: g.sort((a, b) => b.t - a.t), team };
+  }
+  /** T1, a team's schedule → { sea, g: [finished games, newest first], next: { txt, gid, oppTid, t } | null, rec: { all, home, away } }.
+   *  A game's date from its month's section ("2026-10-…") and its own "Oct 20" (no year on a finished game). */
+  function sxSchedParse(j, sp, tid) {
+    const S = j?.schedule; if (!S || !Array.isArray(S.sections)) return null;
+    sxSeaSee(sp, S.season);
+    const out = { sea: +S.season || null, g: [], next: null, rec: {} };
+    for (const x of S.summary?.stats || []) if (x && /^(overall|home|away)$/.test(x.id) && x.value) out.rec[x.id === 'overall' ? 'all' : x.id] = String(x.value).slice(0, 12);
+    let y = null, pm = -1, idx = 0;
+    for (const sec of S.sections) {
+      const tag = `${sec?.title || ''} ${sec?.id || ''}`, pre = /pre-?season/i.test(tag), post = /post|playoff/i.test(tag), ym = /^(\d{4})-(\d{2})/.exec(String(sec?.id || ''));
+      if (ym) { y = +ym[1]; pm = +ym[2] - 1; }
+      for (const it of sec?.items || []) {
+        if (!it || it.type !== 'game' || it.gameId == null || pre) continue;
+        idx++;
+        const md = /^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})/.exec(String(it.dateLabel || '')), mo = md ? SX_MON.indexOf(md[1].toLowerCase()) : -1;
+        if (!ym && mo >= 0 && y != null && pm >= 0 && mo < pm - 5) y++;
+        if (mo >= 0) pm = mo;
+        const t0 = Date.parse(it.dateTime || '') || (y != null && mo >= 0 ? new Date(y, mo, +md[2], 12).getTime() : idx), o = it.opponent || {};
+        if (o.id != null) sxSee('t', sp, o.id, o.name || o.displayName || o.key, o.key);
+        if (/final|closed|complete/i.test(String(it.status || '')) && it.outcome) {
+          const s = schedScore({ sc: it.scoreLabel, o: it.outcome }), oc = String(it.outcome).toUpperCase();
+          out.g.push({ gid: String(it.gameId), t: t0, d: mo >= 0 ? `${mo + 1}/${+md[2]}` : '', sea: out.sea, post, home: it.venueLabel !== '@', oppTid: o.id != null ? String(o.id) : '', opp: String(o.key || ''), on: String(o.name || o.displayName || ''), us: s ? s.us : null, them: s ? s.them : null, wl: oc === 'W' ? 'W' : oc === 'L' ? 'L' : /^(D|T)$/.test(oc) ? 'T' : '', dnp: false, min: null, mins: null, sv: [], tid: String(tid) });
+        } else if (!out.next && !/final|closed|complete|cancel|postpon/i.test(String(it.status || ''))) {
+          const tt = Date.parse(it.dateTime || '') || 0, when = tt ? `${new Date(tt).toLocaleDateString('en-US', { weekday: 'short' })} ${new Date(tt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : String(it.weekdayDateLabel || it.dateLabel || '');
+          out.next = { txt: `${it.venueLabel === '@' ? '@' : 'vs'} ${o.key || o.name || ''} · ${when}`.trim(), gid: String(it.gameId), oppTid: o.id != null ? String(o.id) : '', t: tt };
+        }
+      }
+    }
+    out.g.sort((a, b) => b.t - a.t);
+    return out;
+  }
+  /** T2, a team's season feed → { sea, st: [[category, label, value, rank]], team } (the header and the matchup card; never a line or a price). */
+  function sxTFeedParse(j, sp, tid) {
+    const si = j?.statsInfo; if (!si && !Array.isArray(j?.games)) return null;
+    sxSeaSee(sp, si?.season);
+    const st = [];
+    for (const [cat, list] of Object.entries(si?.stats || {})) if (Array.isArray(list)) for (const x of list) if (x && x.label != null && x.value != null && x.value !== '') st.push([String(cat), String(x.displayLabel || x.label).slice(0, 40), String(x.value).slice(0, 12), numOk(x.rank) ? +x.rank : null]);
+    let team = null;
+    for (const g of j?.games || []) { const me = String(g?.homeTeamId) === String(tid) ? g.homeTeam : String(g?.awayTeamId) === String(tid) ? g.awayTeam : null; if (me) { team = { id: String(tid), key: String(me.key || ''), name: String(me.name || me.displayName || '') }; break; } }
+    if (team) sxSee('t', sp, tid, team.name || team.key, team.key);
+    return { sea: +si?.season || null, st, team };
+  }
+  /** T3, the season's own team box game by game → { by: { gameId: sv } } (preseason left out). */
+  function sxStretchParse(j) {
+    const rows = j?.teamBoxScores; if (!Array.isArray(rows) || !rows.length) return null;
+    const by = {}; for (const r of rows) if (r && r.gameId != null && !/pre-?season/i.test(String(r.seasonType || ''))) by[r.gameId] = sxSv(r.statValues);
+    return { by };
+  }
+  /** A game's `/stats` → { per (Real's period rows), tb: [{ teamId, sv }], pb (football and the NHL only: their team counts read players' lines), real }. */
+  function sxBoxParse(j, sp) {
+    const gb = j?.gameBoxScore; if (!gb || !Array.isArray(gb.teamBoxScores) || !gb.teamBoxScores.length) return null;
+    return { per: (gb.periods || []).filter(Boolean).map(p => ({ label: p.label, awayTeamScore: p.awayTeamScore, homeTeamScore: p.homeTeamScore, sequence: p.sequence })),
+      tb: gb.teamBoxScores.filter(Boolean).map(t => ({ teamId: t.teamId, sv: sxSv(t.statValues) })),
+      pb: sp === 'nfl' || sp === 'ncaaf' || sp === 'nhl' ? (j.playerBoxScores || []).filter(Boolean).map(b => ({ teamId: b.teamId, playerId: b.playerId, position: b.position || '', started: b.started, sv: sxSv(b.statValues) })) : [],
+      real: boxReal(gb.teamBoxScores) };
+  }
+  /** A team's roster → [{ id, n, pos, status }]. */
+  function sxRosterParse(j, sp) {
+    const L = j?.players; if (!Array.isArray(L) || !L.length) return null;
+    return L.filter(p => p && p.id != null).map(p => { const o = { id: String(p.id), n: sxNm(p), pos: String(p.position || ''), status: String(p.injuryStatus || p.status || '') }; sxSee('p', sp, o.id, o.n, p.team, p.teamId, o.pos); return o; });
+  }
+  /* ---- a player's parts of the game, from Real's play feed (this block's own count — never pbpSummary's pq / ph) */
+  /** The feed's plays as Real means them, in order: deleted plays left out; a play sent again (its event id and kind; men's college has no
+   *  event ids — its place in the game and kind) kept once, the newest; a basket Real took back (basketball: a later play's score lower than
+   *  its own) left out. */
+  function sxPlaysOf(j, sp) {
+    const L = (j?.plays || []).filter(p => p && !p.deletedAt && p.type && p.type !== 'Period'), by = new Map();
+    L.forEach((p, i) => {
+      const a = p.additionalInfo || {}, e = a.nbaGameEventId ?? a.nhlEventId ?? a.dedupeKey ?? a.eventId;
+      const k = e != null ? `${p.type}|e${e}` : sp === 'ncaam' && p.sequence != null ? `${p.type}|s${p.sequence}` : `#${p.id ?? `i${i}`}`, o = by.get(k);
+      if (!o || (+p.id || 0) > (+o.id || 0)) by.set(k, p);
+    });
+    let P = [...by.values()];
+    P.sort((a, b) => (+a.sequence || 0) - (+b.sequence || 0) || (+a.id || 0) - (+b.id || 0));
+    if (HOOPS.has(sp)) { // (a score never goes down: a basket a later play's score is under was taken back — Real re-sends it rather than deleting it, and a scoring-only feed has no turnover play to say so)
+      const tot = p => (numOk(p.awayTeamScore) && numOk(p.homeTeamScore) ? +p.awayTeamScore + +p.homeTeamScore : null), low = new Array(P.length + 1).fill(Infinity);
+      for (let i = P.length - 1; i >= 0; i--) { const t = tot(P[i]); low[i] = Math.min(low[i + 1], t == null ? Infinity : t); }
+      P = P.filter((p, i) => !(p.type === 'FieldGoalMade' && tot(p) != null && low[i + 1] < tot(p)));
+    }
+    return P;
+  }
+  /** A basket's three: Real's words ("24' three", "3-pt") or 22 ft+ — never its points (an and-1 layup is worth 3 in Real's play). */
+  const sxThree = p => { const t = `${p.label || ''} ${p.detail || ''}`; return !/\btwo\b|layup|dunk|\btip\b|tip-in|hook|floater|alley|putback/i.test(t) && (/\bthree\b|\bbomb\b|3-?pt|3-point|heave/i.test(t) || +p.distance >= 22); };
+  const SX_SNAP = { reb: '3', ast: '2', stl: '4', blk: '5', to: '6', 'fg#2': '19', '3fg#2': '22' }; // (Real's running line on each play: 2 ast, 3 reb, 4 stl, 5 blk, 6 to, 19 FGA, 22 3PA)
+  /** Basketball (→ the summary's P / N): points by period from Real's own `periodPoints`; made baskets and threes from the made plays; free
+   *  throws from each trip's "m/a"; rebounds, assists, steals, blocks, turnovers and the tries from Real's running line on each play —
+   *  what it adds within a period is that period's; across a period's end, the plays naming him between the two lines say where, when they
+   *  account for all of it — else the periods it spans are ≈ (N[spec].a). A scoring-only feed carries points, baskets, free throws and
+   *  assists only (cov). */
+  function* sxHoopsGen(P, scoring) {
+    const S = {}, at = {}, sn = {}, pp = {}, one = (id, tid) => { const o = (S[id] ||= { t: '', x: {} }); if (tid != null && !o.t) o.t = String(tid); return o; };
+    const cell = (id, per) => (one(id).x[per] ||= { pts: 0, fgm: 0, tpm: 0, ftm: 0, fta: 0 }), att = (spec, id, i, per) => { if (id != null) ((at[spec] ||= {})[id] ||= []).push([i, per]); };
+    let np = 0;
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i], per = +p.period || 0, t = p.type, a = p.primaryPlayerId, b = p.secondaryPlayerId, c = p.tertiaryPlayerId; if (!(per > 0)) continue;
+      np = Math.max(np, per);
+      if (t === 'FieldGoalMade' && a != null) { one(a, p.teamId); const x = cell(a, per), th = sxThree(p); x.fgm++; if (th) x.tpm++; att('fg#2', a, i, per); if (th) att('3fg#2', a, i, per); if (b != null && String(b) !== String(a)) att('ast', b, i, per); }
+      else if (t === 'FieldGoalMissed' && a != null) { att('fg#2', a, i, per); if (sxThree(p)) att('3fg#2', a, i, per); att('reb', b, i, per); }
+      else if (t === 'Block') { att('blk', a, i, per); att('reb', c, i, per); }
+      else if (t === 'Steal') { att('stl', a, i, per); att('to', b, i, per); }
+      else if (t === 'Turnover') att('to', a, i, per);
+      const ft = /^(\d+)\s*\/\s*(\d+)$/.exec(String(p.metadata?.fts || ''));
+      if (ft && a != null && (t === 'FreeThrows' || t === 'FieldGoalMade')) { one(a, p.teamId); const x = cell(a, per); x.ftm += +ft[1]; x.fta += +ft[2]; }
+      for (const [id, v] of Object.entries(p.metadata || {})) {
+        if (!/^\d+$/.test(id) || !v || typeof v !== 'object') continue;
+        if (v.periodPoints && typeof v.periodPoints === 'object') pp[id] = v.periodPoints;
+        for (const [spec, key] of Object.entries(SX_SNAP)) if (v[key] != null && Number.isFinite(+v[key])) ((sn[spec] ||= {})[id] ||= []).push([i, per, +v[key]]);
+      }
+      if (i % 250 === 249) yield;
+    }
+    for (const [id, q] of Object.entries(pp)) { one(id); for (const [k, v] of Object.entries(q)) if (+k > 0 && Number.isFinite(+v)) { cell(id, +k).pts = +v; np = Math.max(np, +k); } }
+    const N = {}, cov = scoring ? ['ast'] : Object.keys(SX_SNAP);
+    for (const spec of cov) for (const [id, ss] of Object.entries(sn[spec] || {})) {
+      const r = { v: {}, a: [], last: 0, lp: 1, tail: [] }, A = (at[spec] && at[spec][id]) || [];
+      let pi = -1, p0 = 1, pv = 0;
+      for (const [i, pr, v] of ss) {
+        const d = v - pv;
+        if (d > 0) { if (p0 === pr) r.v[pr] = (r.v[pr] || 0) + d; else { const rs = A.filter(([k]) => k > pi && k <= i); if (rs.length === d) for (const [, q] of rs) r.v[q] = (r.v[q] || 0) + 1; else { r.v[pr] = (r.v[pr] || 0) + d; for (let q = p0; q <= pr; q++) if (!r.a.includes(q)) r.a.push(q); } } }
+        pi = i; p0 = pr; pv = Math.max(pv, v);
+      }
+      r.last = pv; r.lp = p0; r.tail = A.filter(([k]) => k > pi).map(([, q]) => q);
+      ((N[id] ||= {})[spec] = r);
+      one(id);
+    }
+    for (const [spec, by] of Object.entries(at)) if (cov.includes(spec)) for (const [id, A] of Object.entries(by)) if (!(N[id] && N[id][spec])) { ((N[id] ||= {})[spec] = { v: {}, a: [], last: 0, lp: 1, tail: A.map(([, q]) => q) }); one(id); }
+    return { P: S, N, np, cov: scoring ? ['pts', 'fg', '3fg', 'fts', 'ast'] : null };
+  }
+  /** The NHL, soccer and football: each play counted to its players, by period. → the summary's P. */
+  function* sxCountGen(P, sp) {
+    const S = {}, add = (id, tid, per, lab, n = 1) => { if (id == null || !n) return; const o = (S[id] ||= { t: '', x: {} }); if (tid != null && !o.t) o.t = String(tid); const c = (o.x[per] ||= {}); c[lab] = (c[lab] || 0) + n; };
+    let np = 0;
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i], per = +p.period || 0, t = p.type, a = p.primaryPlayerId, b = p.secondaryPlayerId, c = p.tertiaryPlayerId, tm = p.teamId, lab = String(p.label || ''); if (!(per > 0)) continue;
+      np = Math.max(np, per);
+      if (sp === 'nhl') {
+        if (t === 'Goal') { add(a, tm, per, 'goal'); add(a, tm, per, 'sog'); add(a, tm, per, 'pts'); for (const q of [b, c]) if (q != null) { add(q, tm, per, 'ast'); add(q, tm, per, 'pts'); } if (p.quaternaryPlayerId != null) add(p.quaternaryPlayerId, null, per, 'ga'); }
+        else if (t === 'ShotOnGoal') { add(a, tm, per, 'sog'); add(b, null, per, 'sv'); }
+        else if (t === 'Hit') add(a, tm, per, 'hits'); else if (t === 'BlockedShot') add(a, tm, per, 'blks'); else if (t === 'Giveaway') add(a, tm, per, 'gva'); else if (t === 'Takeaway') add(a, tm, per, 'tka');
+        else if (t === 'Faceoff') { add(a, tm, per, 'fow'); add(a, tm, per, 'fot'); add(b, null, per, 'fot'); }
+      } else if (sp === 'soccer') {
+        if (t === 'Goal') { if (!/own goal/i.test(lab)) { add(a, tm, per, 'goal'); add(a, tm, per, 'chance'); add(a, tm, per, 'sot'); add(b, tm, per, 'ast'); } }
+        else if (t === 'ShotOnGoal') { add(a, tm, per, 'chance'); if (!/blocked/i.test(lab)) { add(a, tm, per, 'sot'); if (b != null && String(b) !== String(a)) add(b, null, per, 'save'); } }
+        else if (t === 'ShotOffTarget') add(a, tm, per, 'chance');
+        else if (t === 'Card') add(a, tm, per, (p.tags || []).includes(9220) || /\bred\b/i.test(lab) ? 'red' : 'yellow');
+      } else {
+        const ai = p.additionalInfo || {}; if (!ai.noPlay) {
+          const own = ai.possessionTeamId == null || String(ai.possessionTeamId) === String(tm), y = Number.isFinite(+ai.totalYardsGained) && ai.totalYardsGained !== null && ai.totalYardsGained !== '' ? +ai.totalYardsGained : +p.distance || 0, st = p.subType;
+          if (own && (t === 'PassCompleted' || (t === 'Touchdown' && st === 'PassCompleted'))) { add(a, tm, per, 'rec'); add(a, tm, per, 'tgt'); add(a, tm, per, 'reyds', y); add(b, tm, per, 'cmp'); add(b, tm, per, 'att'); add(b, tm, per, 'pyds', y); if (t === 'Touchdown') { add(a, tm, per, 'retd'); add(b, tm, per, 'ptd'); } }
+          else if (own && t === 'PassIncomplete') { add(a, tm, per, 'tgt'); add(b, tm, per, 'att'); }
+          else if (t === 'PassIntercepted') { const q = b ?? a; add(q, null, per, 'att'); add(q, null, per, 'int'); }
+          else if (own && (t === 'Rush' || (t === 'Touchdown' && st === 'Rush'))) { add(a, tm, per, 'car'); add(a, tm, per, 'ruyds', y); if (t === 'Touchdown') add(a, tm, per, 'rutd'); }
+        }
+      }
+      if (i % 250 === 249) yield;
+    }
+    return { P: S, N: {}, np, cov: null };
+  }
+  /** A game's play feed → its summary { v, vw, np, n, P: { pid: { t, x: { period: counts } } }, N (basketball's running-line splits), cov }
+   *  — parsed in slices, the answer let go. A basketball feed of Real's notable plays only (under 100) is none. */
+  async function sxFeedParse(j, sp, vw) {
+    const P = sxPlaysOf(j, sp);
+    if (HOOPS.has(sp) && vw === 'all' && P.length < 100) return null;
+    if (!P.length) return null;
+    const res = await stepSlices(f => f(), function* () { return yield* (HOOPS.has(sp) ? sxHoopsGen(P, vw === 'scoring') : sxCountGen(P, sp)); });
+    return res && Object.keys(res.P).length ? { v: 1, vw, n: P.length, ...res } : null;
+  }
+  /** One player's numbers by period from a game's summary, set against his own line of that game (m — the game log's): → { per: { label:
+   *  value } (in Real's labels — only those his line has), ax: { per: [labels ≈] }, bad: { label: [the periods' sum, his line's] } where they differ }. */
+  function sxCells(sum, pid, m, sp) {
+    if (!sum || !sum.P) return null; const S = sum.P[pid] || { t: '', x: {} }; // (in a feed that names him nowhere: nothing by period — set against his line below)
+    const R = REG_PERIODS[sp] || 4, np = Math.max(R, +sum.np || 0), pers = Array.from({ length: np }, (_, i) => i + 1), out = {}, ax = {}, bad = {};
+    const axAdd = (per, lab) => { const a = (ax[per] ||= []); if (!a.includes(lab)) a.push(lab); };
+    const has = l => l in m, tot = spec => sxNum(m, spec);
+    for (const q of pers) out[q] = {};
+    if (HOOPS.has(sp)) {
+      const x = q => S.x[q] || { pts: 0, fgm: 0, tpm: 0, ftm: 0, fta: 0 }, N = (sum.N && sum.N[pid]) || {}, cov = sum.cov;
+      const snap = spec => { // the running-line stat, finished at his line's total
+        const r = N[spec], T = tot(spec); if (T == null) return null;
+        const v = {}, a = new Set(r ? r.a : []);
+        if (r) for (const [q, n] of Object.entries(r.v)) v[q] = (v[q] || 0) + n;
+        const d = T - (r ? r.last : 0), tail = r ? r.tail : [];
+        if (d > 0) { if (tail.length === d) for (const q of tail) v[q] = (v[q] || 0) + 1; else { const lp = r ? r.lp : 1; v[lp] = (v[lp] || 0) + d; for (let q = r && r.last ? lp : 1; q <= np; q++) a.add(q); } }
+        else if (d < 0) { for (const q of pers) a.add(q); bad[spec] = [r.last, T]; }
+        return { v, a };
+      };
+      const sums = { pts: 0, fgm: 0, tpm: 0, ftm: 0, fta: 0 }; for (const q of pers) for (const k of Object.keys(sums)) sums[k] += x(q)[k] || 0;
+      const chk = (lab, got, want) => { if (want != null && got !== want) { bad[lab] = [got, want]; for (const q of pers) axAdd(q, lab); } };
+      chk('pts', sums.pts, tot('pts')); chk('fg', sums.fgm, tot('fg')); chk('3fg', sums.tpm, tot('3fg')); chk('fts', sums.ftm, tot('fts')); chk('fts#2', sums.fta, tot('fts#2'));
+      const sp2 = {}; for (const spec of Object.keys(SX_SNAP)) if (!cov || cov.includes(spec)) sp2[spec] = snap(spec);
+      for (const q of pers) {
+        const c = x(q), o = out[q];
+        if (has('pts')) o.pts = c.pts;
+        if (has('fg')) o.fg = sp2['fg#2'] ? `${c.fgm}/${sp2['fg#2'].v[q] || 0}` : `${c.fgm}`;
+        if (has('3fg')) o['3fg'] = sp2['3fg#2'] ? `${c.tpm}/${sp2['3fg#2'].v[q] || 0}` : `${c.tpm}`;
+        if (has('fts')) o.fts = `${c.ftm}/${c.fta}`;
+        for (const [spec, s] of Object.entries(sp2)) { if (!s || spec.includes('#')) continue; if (has(spec)) o[spec] = s.v[q] || 0; }
+        for (const [spec, s] of Object.entries(sp2)) if (s && s.a.has(q)) axAdd(q, spec);
+      }
+    } else {
+      const L = sp === 'nhl' ? ['goal', 'ast', 'pts', 'sog', 'hits', 'blks', 'gva', 'tka'] : sp === 'soccer' ? ['goal', 'ast', 'chance', 'sot', 'yellow', 'red', 'save'] : ['rec', 'reyds', 'tgt', 'car', 'ruyds', 'rutd', 'retd', 'pyds', 'ptd'];
+      const n = (q, k) => (S.x[q] && S.x[q][k]) || 0, sumOf = k => pers.reduce((s, q) => s + n(q, k), 0);
+      const qb = has('c/att') || has('pyds');
+      for (const q of pers) {
+        const o = out[q];
+        for (const k of L) if (has(k)) o[k] = n(q, k);
+        if (sp === 'nhl') { if (has('fo')) o.fo = `${n(q, 'fow')}/${n(q, 'fot')}`; if (has('sv/s')) o['sv/s'] = `${n(q, 'sv')}/${n(q, 'sv') + n(q, 'ga')}`; }
+        else if (sp !== 'soccer') { if (has('c/att')) o['c/att'] = `${n(q, 'cmp')}/${n(q, 'att')}`; if (has('int') && qb) o.int = n(q, 'int'); if (has('td')) o.td = n(q, 'rutd') + n(q, 'retd'); if (has('yds') && !qb) o.yds = n(q, 'ruyds') + n(q, 'reyds'); }
+      }
+      const chk = (lab, got) => { const want = sxNum(m, lab); if (want != null && got !== want) { bad[lab] = [got, want]; for (const q of pers) axAdd(q, lab); } };
+      for (const k of L) if (has(k)) chk(k, sumOf(k));
+      if (sp === 'nhl') { if (has('fo')) chk('fo', sumOf('fow')); if (has('sv/s')) { chk('sv/s', sumOf('sv')); chk('sv/s#2', sumOf('sv') + sumOf('ga')); } }
+      else if (sp !== 'soccer') { if (has('c/att')) { chk('c/att', sumOf('cmp')); chk('c/att#2', sumOf('att')); } if (has('int') && qb) chk('int', sumOf('int')); if (has('td')) chk('td', sumOf('rutd') + sumOf('retd')); if (has('yds') && !qb) chk('yds', sumOf('ruyds') + sumOf('reyds')); }
+      if (sp === 'ncaaf') for (const q of pers) for (const k of Object.keys(out[q])) axAdd(q, k); // (college: the plays run a play off Real's box at times — every cell ≈)
+    }
+    return { per: out, ax, bad };
+  }
+  /** The labels a market reads on a line (propValue's own choice of columns) → ['pts', 'reb', 'fg#2', …]. */
+  const sxLabs = (mk, m) => { if (DD_NEED(mk)) return DD_STATS.slice(); if (TWO_PT.test(mk)) return ['fg', '3fg']; const e = PROP_STATS.find(([re]) => re.test(String(mk))); if (!e) return []; const a = e[1].find(ls => ls.every(l => l.split('#')[0] in m)); return a ? a.slice() : []; };
+  /** A part's line for a player (the periods it covers added: "m/a" both numbers) → { row, ax } | null. */
+  function sxPartRow(cells, pers) {
+    if (!cells || !pers) return null;
+    const acc = {}, ax = new Set();
+    for (const q of pers) { const c = cells.per[q]; if (!c) return null; for (const [k, v] of Object.entries(c)) { const x = parseStat(v) || [0]; const a = acc[k] || (acc[k] = x.map(() => 0)); x.forEach((n, i) => { a[i] = (a[i] || 0) + (+n || 0); }); } for (const l of cells.ax[q] || []) ax.add(l); }
+    return { row: { statValues: Object.entries(acc).map(([label, a]) => ({ label, value: a.length > 1 ? `${a[0]}/${a[1]}` : a[0] })) }, ax };
+  }
+  /* ---- the reads of a lookup (each through sxGet: kept, or kicked when the gates allow) */
+  const sxPathCard = (sp, id) => `/players/${id}/sport/${sp}`;
+  const sxPathLog = (sp, id, s) => `/players/${id}/sport/${sp}/seasonfeed?${s ? `season=${s}&` : ''}limit=200`; // (s 0: Real's own default season — a card Real didn't give)
+  const sxPathSch = (sp, id, s) => `/teams/${id}/sport/${sp}/schedule?season=${s}`;
+  const sxPathTFd = (sp, id, s) => `/teams/${id}/sport/${sp}/seasonfeed${s ? `?season=${s}` : ''}`;
+  const sxPathStr = (sp, id, s) => `/teamstretch/${id}/feed?sport=${sp}&numGames=1000&currNumGames=0&location=allLocations&season=${s}`;
+  const sxPathBox = (sp, gid) => `/games/${gid}/sport/${sp}/stats`;
+  const sxPathFeed = (sp, gid, vw) => `/games/${gid}/sport/${sp}/feed?version=2&view=${vw}&viewFrame=default`;
+  const sxPathRos = (sp, tid, s) => `/teams/${tid}/sport/${sp}/players${s ? `?season=${s}` : ''}`;
+  const sxPathUfc = id => `/teams/${id}/sport/ufc/seasonfeed`;
+  const sxTeamSel = sel => !!sel && (sel.k === 't' || sel.sp === 'ufc');
+  /** The game on screen's gathering (collect's, tab memory) — what it already holds is used before Real is asked. */
+  const sxMemo = () => { try { return cur.gameId != null && cur.sport ? (memoOf(`${cur.sport}:${cur.gameId}`) || {}).data || null : null; } catch { return null; } };
+  /** A season's log of a player (this season 10 minutes, an older one 6 hours). */
+  const sxLogOf = (sp, id, s) => (s != null ? sxGet(sxPathLog(sp, id, s), j => sxLogParse(j, sp, id), x => (x.sea && sxSeaOf(sp) && x.sea < sxSeaOf(sp) ? SX_OLD : SX_TTL)) : undefined);
+  /** A team's schedule of a season (fixMem keeps a finished season's). */
+  const sxSchOf = (sp, id, s) => (s ? sxGet(sxPathSch(sp, id, s), j => sxSchedParse(j, sp, id), x => (x.sea && sxSeaOf(sp) && x.sea < sxSeaOf(sp) ? SX_OLD : SX_TTL), { fixed: 'sched' }) : undefined);
+  /** A team's season feed (its stat ranks): the game on screen's gathering first, then a kept answer (with or without the season), else read. */
+  function sxT2(sp, tid, cs) {
+    const m = sxMemo(), g = cur.game;
+    if (m && g && cur.sport === sp && (!cs || !(+g.season > 0) || +g.season === +cs)) {
+      const i = String(g.awayTeamId) === String(tid) ? 0 : String(g.homeTeamId) === String(tid) ? 1 : -1, f = i >= 0 && Array.isArray(m.teamFeeds) ? m.teamFeeds[i] : null;
+      if (f && (f.statsInfo || Array.isArray(f.games))) { const k = `memo:t2:${sp}:${tid}`; let v = sxPeek(k); if (v === undefined) { v = sxTFeedParse(f, sp, tid); if (v) sxPut(k, v, SX_TTL); } if (v) return v; }
+    }
+    const pS = cs ? sxPathTFd(sp, tid, cs) : null, pB = sxPathTFd(sp, tid, null);
+    if (pS) { const v = sxPeek(pS); if (v !== undefined) return v; }
+    { const v = sxPeek(pB); if (v !== undefined && (!cs || !v.sea || +v.sea === +cs)) return v; }
+    return sxGet(pS || pB, j => sxTFeedParse(j, sp, tid), SX_TTL);
+  }
+  /** A past game's box: kept, else the game on screen's gathering's copy (its `deep`), else read (fixed 'box'). → { per, tb, pb, real } */
+  function sxBoxOf(sp, gid) {
+    const p = sxPathBox(sp, gid), v = sxPeek(p); if (v !== undefined) return v;
+    const m = sxMemo(), raw = m && cur.sport === sp && m.deep ? m.deep[gid] : null;
+    if (raw) { const x = sxBoxParse(raw, sp); if (x) { sxPut(p, x, SX_OLD); return x; } }
+    return sxGet(p, j => sxBoxParse(j, sp), SX_OLD, { fixed: 'box' });
+  }
+  const sxWhen = t => { const d = new Date(t); return `${d.toLocaleDateString('en-US', { weekday: 'short' })} ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`; };
+  /** The game on screen as a side's next game (its own sport, not over) → { txt, gid, oppTid } | null. */
+  function sxNextCur(sp, tid, key, pid) {
+    const g = cur.game; if (!g || cur.sport !== sp || isEnded(g)) return null;
+    const ten = sp === 'tennis' && pid != null, home = ten ? String(g.homePlayerId) === String(pid) : tid != null && String(g.homeTeamId) === String(tid), away = ten ? String(g.awayPlayerId) === String(pid) : tid != null && String(g.awayTeamId) === String(tid);
+    if (!home && !away) return null;
+    const me = ten ? (home ? g.homePlayer : g.awayPlayer) : home ? g.homeTeam : g.awayTeam, oo = ten ? (home ? g.awayPlayer : g.homePlayer) : home ? g.awayTeam : g.homeTeam, t = Date.parse(g.dateTime || '') || 0;
+    const nm = o => String((ten ? o?.lastName : o?.key) || o?.name || ''), when = isLive(g) ? 'live now' : t ? sxWhen(t) : '';
+    return { txt: `${nm(me) || key || ''} ${home ? 'vs' : '@'} ${nm(oo)}${when ? ` · ${when}` : ''}`.replace(/\s+/g, ' ').trim(), gid: String(cur.gameId ?? g.id ?? ''), oppTid: String((ten ? (home ? g.awayPlayerId : g.homePlayerId) : home ? g.awayTeamId : g.homeTeamId) ?? '') };
+  }
+  /** Why nothing is being read now (said on the page while a lookup waits) — '' when it can read. */
+  const sxWhy = () => (!view.sx || !view.open ? '' : typeof document !== 'undefined' && document.hidden ? 'Paused while this tab is in the background' : !canRead() ? 'Waiting for Real to sign in on this tab' : '');
+  /** The open player or team → { st: 'load' | 'ok' | 'err', why?, card, cur (this season), last }. Kicks the card and the season's log (a
+   *  player), or the season feed and the schedule (a team) — idempotent: a kept answer is used, a read under way joined. */
+  function sxEnt(sel) {
+    if (!sel || sel.id == null || !sel.sp) return { st: 'err', why: 'Nothing to look up', card: null, cur: null, last: null };
+    const sp = sel.sp, id = String(sel.id), team = sxTeamSel(sel);
+    sxLook(`${team ? 't' : 'p'}:${sp}:${id}`);
+    const out = (st, card, cs, ls, base) => { const o = { st, card, cur: cs || null, last: ls || null }; const w = st === 'load' ? sxWhy() : st === 'err' ? `Real didn't answer for ${card && card.n || sel.n || 'this lookup'} — it is asked again in a minute` : ''; if (w) o.why = w; if (base) o.base = base; return o; };
+    if (sp === 'ufc') {
+      const p = sxPathUfc(id), f = sxGet(p, j => sxUfcParse(j, sp, id), SX_TTL), tm = (f && f.team) || { id, key: sel.key || '', name: sel.n || '' };
+      const w = f ? f.g.filter(g => g.wl === 'W').length : 0, l = f ? f.g.filter(g => g.wl === 'L').length : 0;
+      const card = { n: sel.n || tm.name || tm.key, key: tm.key, team: tm, pos: '', status: '', rec: f && f.g.length ? `${w}-${l}` : null, rank: null, next: sxNextCur(sp, id, tm.key) };
+      return out(f ? 'ok' : sxState(p) === 'err' ? 'err' : 'load', card, f && f.sea, null, f ? [f] : null);
+    }
+    if (!team) {
+      const pc = sxPathCard(sp, id), c = sxGet(pc, j => sxCardParse(j, sp), SX_TTL);
+      let cs = sel.season || (c && c.cs) || sxSeaOf(sp), ls = (c && c.ls) || (cs ? cs - 1 : null);
+      if (!cs && !c && sxState(pc) === 'err') cs = 0; // (no card from Real: the log of Real's own default season)
+      const log = sxLogOf(sp, id, cs), pl = cs != null ? sxPathLog(sp, id, cs) : null;
+      if (cs === 0 && log && log.sea) { cs = log.sea; ls = cs - 1; }
+      const tm = c ? c.tm : { id: sel.tid != null ? String(sel.tid) : null, key: sel.key || '', name: '' };
+      const card = { n: (c && c.n) || sel.n || '', key: tm.key || sel.key || '', team: tm, pos: (c && c.pos) || sel.pos || '', status: (c && c.st) || '', rec: null, rank: (c && c.rank) || null, next: sxNextCur(sp, tm.id, tm.key, id) };
+      const st = log ? 'ok' : (pl && sxState(pl) === 'err') || (cs == null && sxState(pc) === 'err') ? 'err' : 'load';
+      return out(st, card, cs, ls, log ? [log] : null);
+    }
+    const t2 = sxT2(sp, id, sel.season || sxSeaOf(sp)), cs = sel.season || sxSeaOf(sp) || (t2 && t2.sea), ls = cs ? cs - 1 : null;
+    const sch = sxSchOf(sp, id, cs), ps = cs ? sxPathSch(sp, id, cs) : null, tm = { id, key: sel.key || (t2 && t2.team && t2.team.key) || '', name: (t2 && t2.team && t2.team.name) || sel.n || '' };
+    const g = cur.game, own = g && cur.sport === sp ? (String(g.awayTeamId) === id ? g.awayTeam : String(g.homeTeamId) === id ? g.homeTeam : null) : null;
+    const nx = sch && sch.next ? { txt: `${tm.key ? `${tm.key} ` : ''}${sch.next.txt}`, gid: sch.next.gid, oppTid: sch.next.oppTid } : sxNextCur(sp, id, tm.key);
+    const card = { n: sel.n || tm.name || tm.key, key: tm.key, team: tm, pos: '', status: '', rec: (sch && sch.rec && sch.rec.all) || null, rank: (own && +own.overallRank) || null, next: nx };
+    const st = sch ? 'ok' : (ps && sxState(ps) === 'err') || (!cs && sxState(sxPathTFd(sp, id, null)) === 'err') ? 'err' : 'load';
+    return out(st, card, cs, ls, sch ? [sch] : null);
+  }
+  /* ---- a player's or team's games, valued for one stat and part */
+  /** A whole game's number of a player's stat (propValue's — its words are the panel's; the special few their own) → number | null. */
+  function sxValP(s, sp, g) {
+    const fn = SX_FN[`${sp}:${s.key}`]; if (fn) { const v = fn(g, null); return v == null || !Number.isFinite(+v) ? null : +v; }
+    const v = propValue(sxRow(g.sv), s.mk);
+    if (v == null || !Number.isFinite(+v)) return null;
+    return s.kind === 'bin' ? (+v >= 1 ? 1 : 0) : +v;
+  }
+  /** The basketball / NHL numbers Real's scoring-only feed carries every one of — made, never tried (else the whole feed is read). */
+  const SX_SCOR = { hoops: ['pts', 'fg', '3fg', 'fts', 'ast'], nhl: ['goal', 'ast', 'pts'] };
+  /** A feed's numbers that don't add up to his line by more than a slip (a basket Real moved, a trip it split): none drawn for that game. */
+  const sxFar = (got, want) => Math.abs(got - want) > Math.max(2, 0.15 * Math.abs(want));
+  /** A part's number of a player's stat from the game's summary → { v, ax, far } (v null: not there). */
+  function sxValPart(s, sp, g, sum, pid, part) {
+    const fn = SX_FN[`${sp}:${s.key}`]; if (fn) { const v = fn(g, part); return { v: v == null || !Number.isFinite(+v) ? null : +v, ax: false, far: false }; }
+    const m = sxMap(g.sv), cells = sxCells(sum, pid, m, sp), pr = sxPartRow(cells, sxPers(sp, part));
+    if (!pr) return { v: null, ax: false, far: false };
+    const labs = sxLabs(s.mk, m), base = l => l.split('#')[0], badOf = l => cells.bad[l] || (l.includes('#') ? cells.bad[base(l)] : null) || null;
+    if (labs.some(l => { const b = badOf(l); return b && sxFar(b[0], b[1]); })) return { v: null, ax: true, far: true };
+    const ax = labs.some(l => pr.ax.has(l) || (l.includes('#') && pr.ax.has(base(l))) || !!badOf(l));
+    const v = propValue(pr.row, s.mk);
+    if (v == null || !Number.isFinite(+v)) return { v: null, ax, far: false };
+    return { v: s.kind === 'bin' ? (+v >= 1 ? 1 : 0) : +v, ax, far: false };
+  }
+  /** A game's 2–3 numbers beside the bar (the tries behind a count, a skater's time and shots…). */
+  function sxVol(sp, g, pos) {
+    const m = sxMap(g.sv), fam = sxFam(sp), P = String(pos || g.pos || '').toUpperCase(), raw = l => (l in m && String(m[l]).trim() !== '' ? String(m[l]).trim() : null);
+    const L = fam === 'hoops' ? [['FGA', 'fg#2'], ['3PA', '3fg#2'], ['FTA', 'fts#2']] : sp === 'nhl' ? ('sv/s' in m ? [['SA', 'sv/s#2'], ['TOI', '=toi']] : [['TOI', '=toi'], ['SOG', 'sog'], ['HIT', 'hits']])
+      : sp === 'soccer' ? [['MIN', 'min'], ['xG', '=xG'], ['SH', 'chance']] : fam === 'grid' ? ('c/att' in m || /^QB$/.test(P) ? [['ATT', 'c/att#2'], ['CMP', 'c/att'], ['CAR', 'car']] : [['TGT', 'tgt'], ['REC', 'rec'], ['CAR', 'car']])
+        : fam === 'bb' ? ('ip' in m ? [['IP', '=ip'], ['PC', 'p-st']] : [['AB', 'h/ab#2'], ['BB', 'bb']]) : sp === 'tennis' ? [['1st%', '=1st%'], ['DF', 'df']] : sp === 'golf' ? [['BIR', 'bird'], ['BOG', 'bog']] : [];
+    const out = [];
+    for (const [lab, spec] of L) { const v = spec[0] === '=' ? raw(spec.slice(1)) : sxNum(m, spec); if (v != null && v !== '') out.push([lab, typeof v === 'number' ? +(+v).toFixed(2) : String(v).slice(0, 8)]); }
+    return out.slice(0, 3);
+  }
+  const sxBoxLine = sv => (sv || []).slice(0, 24).map(([l, v]) => [String(l).toUpperCase(), v]);
+  /** A game as the page draws it (a bar, a row of the log) — this side first. */
+  const sxOut = (g, sp, v, ax, full, vol, box) => ({ gid: g.gid, t: g.t, d: g.d || '', at: sp === 'golf' || sp === 'ufc' ? '' : g.home ? 'vs' : '@', opp: sp === 'golf' ? clip(g.on || '', 14) : g.opp || clip(g.on || '', 10), on: g.on || '', oppTid: g.oppTid || '', home: !!g.home,
+    sc: g.us != null && g.them != null ? `${g.us}-${g.them}` : '', wl: g.wl || '', min: full ? g.min || null : null, v: v == null ? null : +(+v).toFixed(2), ax: !!ax, vol: vol || [], box: box || [], sea: g.sea || null, post: !!g.post });
+  /** A team's box stat of one game from a box (For, Against, the two added) → number | null. */
+  function sxTeamBoxVal(s, sp, box, tid, oid, lens) {
+    if (!box || !box.real) return null;
+    const alts = teamStatAlts(s.mk, sp); if (!alts) return null;
+    const tb = box.tb.map(t => ({ teamId: t.teamId, statValues: sxRow(t.sv).statValues })), pb = (box.pb || []).map(b => ({ teamId: b.teamId, playerId: b.playerId, position: b.position, started: b.started, statValues: sxRow(b.sv).statValues }));
+    const one = x => { const r = tb.find(q => String(q.teamId) === String(x)); if (!r) return null; const v = teamCount(tb, pb, r.teamId, alts); return v == null || !Number.isFinite(+v) ? null : +v; };
+    if (lens === 'game') { const a = one(tid), b = one(oid); return a == null || b == null ? null : a + b; }
+    return one(lens === 'against' ? oid : tid);
+  }
+  /** A team's score stat of one game for a lens (the part's own score from Real's period rows) → number | null. */
+  function sxTeamScVal(s, sp, us, them, lens) {
+    if (us == null || them == null) return null;
+    const k = s.key, a = lens === 'against' ? them : us, b = lens === 'against' ? us : them;
+    if (k === 'tot') return us + them; if (k === 'mar') return us - them; if (k === 'btts') return us > 0 && them > 0 ? 1 : 0; if (k === 'cs') return them === 0 ? 1 : 0;
+    return s.kind === 'bin' ? (a > b ? 1 : 0) : a;
+  }
+  /** A part's score (this side first) from a box's period rows → [us, them] | null (rows that don't add up to the final: none). */
+  function sxPartSc(sp, box, g, part) {
+    if (!box || !Array.isArray(box.per) || g.us == null || g.them == null) return null;
+    const game = g.home ? { awayTeamScore: g.them, homeTeamScore: g.us } : { awayTeamScore: g.us, homeTeamScore: g.them }, pk = sxPartK(part), played = playedParts(box.per, game, sp);
+    const r = pk && played ? partActual(pk, sp, played, game) : null;
+    return r ? (g.home ? [r.h, r.a] : [r.a, r.h]) : null;
+  }
+  const sxSerMemo = new Map();
+  /** The open player's or team's games for the page's stat, part and filters (newest first, after the filters, before the window) →
+   *  { st, games, have, want, note, approx, unit, side, kind, part, stat }. Kicks what the query needs: last season's log, a teammate's
+   *  log, the parts' feeds or boxes, the team box. */
+  function sxSeries(sel, q) {
+    q = q || {};
+    const none = (st, note) => ({ st, games: [], have: 0, want: 0, note: note || '', approx: false, unit: '', side: q.side === 'u' ? 'u' : 'o', kind: 'n', part: 'full', stat: null });
+    if (!sel || sel.id == null || !sel.sp) return none('err', 'Nothing to look up');
+    const fo = q.from || {}, key = JSON.stringify([sel.k, sel.sp, String(sel.id), sel.season || 0, q.stat, q.part, q.lens, q.sea, q.venue, q.opp, q.wo ? [q.wo.id, q.wo.on] : 0, fo.opp || '', q.pn || 0, q.side, sxVer, sxOn(), Math.floor(Date.now() / 60e3), cur.gameId || '']);
+    const hit = sxSerMemo.get(key); if (hit) return hit;
+    const res = sxSeries0(sel, q);
+    sxSerMemo.set(key, res); while (sxSerMemo.size > 8) sxSerMemo.delete(sxSerMemo.keys().next().value);
+    return res;
+  }
+  function sxSeries0(sel, q) {
+    const sp = sel.sp, id = String(sel.id), team = sxTeamSel(sel), ent = sxEnt(sel), side = q.side === 'u' ? 'u' : 'o';
+    const lens = team && sp !== 'ufc' ? (q.lens === 'against' || q.lens === 'game' ? q.lens : 'for') : null, pos = team ? '' : (ent.card && ent.card.pos) || sel.pos || '';
+    const s = sxStatBy(sp, team ? 't' : 'p', lens, q.stat, pos);
+    const base = { st: ent.st, games: [], have: 0, want: 0, note: '', approx: false, unit: s ? s.short : '', side, kind: s ? s.kind : 'n', part: 'full', stat: s ? s.key : null };
+    if (!s) return { ...base, note: team && (sp === 'tennis' || sp === 'golf') ? `${SX_SPN[sp] || sp} has no team numbers — look up a player` : 'No numbers for this sport yet' };
+    const part = q.part && q.part !== 'full' && s.parts.includes(q.part) ? q.part : 'full', PL = SX_PL[part] || part;
+    base.part = part;
+    const notes = []; if (q.part && q.part !== 'full' && part === 'full') notes.push(`${SX_PL[q.part] || q.part} isn't counted for ${s.label.toLowerCase()} — the whole game is shown`);
+    // the seasons asked
+    const cs = ent.cur, ls = ent.last, seas = sp === 'ufc' ? [cs || 0] : q.sea === 'last' ? [ls] : q.sea === 'both' ? [cs, ls] : [cs];
+    let lists = [], wait = false, fail = false;
+    if (sp === 'ufc') { if (ent.base) lists = ent.base; else wait = ent.st === 'load', fail = ent.st === 'err'; }
+    else for (const se of seas) {
+      if (!se) { if (ent.st === 'err') fail = true; else wait = true; continue; }
+      const v = se === cs && ent.base ? ent.base[0] : team ? sxSchOf(sp, id, se) : sxLogOf(sp, id, se), p = team ? sxPathSch(sp, id, se) : sxPathLog(sp, id, se);
+      if (v) lists.push(v); else if (sxState(p) === 'err') fail = se; else wait = se;
+    }
+    if (lists.length && (wait || fail)) { const lw = (wait || fail) !== cs; notes.push(wait ? sxWhy() || `Reading ${lw ? 'last' : 'this'} season…` : `Real didn't answer for ${lw ? 'last' : 'this'} season — asked again in a minute`); }
+    if (!lists.length) return { ...base, st: fail && !wait ? 'err' : 'load', note: fail && !wait ? `Real didn't answer — it is asked again in a minute` : sxWhy() || (q.sea === 'last' || q.sea === 'both' ? 'Reading last season…' : 'Reading the season…') };
+    const seen = new Set();
+    let games = lists.flatMap(x => x.g).filter(g => !g.dnp && !seen.has(g.gid) && seen.add(g.gid)).sort((a, b) => b.t - a.t);
+    const st0 = wait ? 'load' : 'ok';
+    if (!games.length) return { ...base, st: st0, note: team ? 'No finished games this season yet' : q.sea === 'last' ? 'No games played last season' : 'No games played this season — try Season: Last' };
+    // the filters
+    if (q.venue === 'home') games = games.filter(g => g.home); else if (q.venue === 'away') games = games.filter(g => !g.home);
+    const oppT = q.opp === 'h2h' ? String((q.from && q.from.opp) || (ent.card && ent.card.next && ent.card.next.oppTid) || '') : q.opp && q.opp !== 'all' ? String(q.opp) : '';
+    if (q.opp === 'h2h' && !oppT) notes.push('No next opponent known — every opponent is shown');
+    if (oppT) games = games.filter(g => g.oppTid === oppT);
+    if (!team && q.wo && q.wo.id != null && String(q.wo.id) !== id) {
+      const tl = seas.filter(Boolean).map(se => [se, sxLogOf(sp, String(q.wo.id), se)]), nm = q.wo.n || 'his teammate';
+      if (tl.some(([, v]) => !v)) { const er = tl.some(([se, v]) => !v && sxState(sxPathLog(sp, String(q.wo.id), se)) === 'err'); return { ...base, st: er ? 'err' : 'load', note: er ? `Real didn't answer for ${nm}'s games — asked again in a minute` : sxWhy() || `Reading ${nm}'s games…` }; }
+      const on = new Set(tl.flatMap(([, v]) => v.g.filter(g => !g.dnp).map(g => g.gid)));
+      games = games.filter(g => (q.wo.on === 'without' ? !on.has(g.gid) : on.has(g.gid)));
+      notes.push(`${q.wo.on === 'without' ? 'Without' : 'With'} ${nm}: ${games.length} game${games.length === 1 ? '' : 's'}`);
+    }
+    // the values
+    let out = [], have = 0, want = 0, nax = 0, nfar = 0;
+    if (!team) {
+      if (part === 'full') { out = games.map(g => { const v = sxValP(s, sp, g); return sxOut(g, sp, v, false, true, sxVol(sp, g, pos), sxBoxLine(g.sv)); }); have = want = games.length; }
+      else if (SX_FN[`${sp}:${s.key}`]) { out = games.map(g => { const r = sxValPart(s, sp, g, null, id, part); return sxOut(g, sp, r.v, false, false, [], sxBoxLine(g.sv)); }); have = want = games.length; }
+      else {
+        const N = Math.min(SX_PER_MAX, Math.max(1, +q.pn || SX_PER_N)), fam = sxFam(sp), pick = games.slice(0, N);
+        want = pick.length;
+        for (const g of games) {
+          if (!pick.includes(g)) { out.push(sxOut(g, sp, null, false, false, [], sxBoxLine(g.sv))); continue; }
+          const m = sxMap(g.sv), labs = sxLabs(s.mk, m), sc = SX_SCOR[fam], vw = sc && labs.length && labs.every(l => sc.includes(l)) ? 'scoring' : 'all';
+          let sum = sxPeek(sxPathFeed(sp, g.gid, 'all'));
+          if (sum === undefined && vw === 'scoring') sum = sxPeek(sxPathFeed(sp, g.gid, 'scoring'));
+          if (sum === undefined) sum = sxGet(sxPathFeed(sp, g.gid, vw), j => sxFeedParse(j, sp, vw), SX_OLD);
+          if (sum === undefined) { out.push(sxOut(g, sp, null, false, false, [], sxBoxLine(g.sv))); continue; }
+          have++;
+          const r = sxValPart(s, sp, g, sum, id, part); if (r.far) nfar++; if (r.ax && r.v != null) nax++;
+          out.push(sxOut(g, sp, r.v, r.ax, false, [], sxBoxLine(g.sv)));
+        }
+        const gone = want - have, failed = pick.filter(g => sxState(sxPathFeed(sp, g.gid, 'all')) === 'err' && sxState(sxPathFeed(sp, g.gid, 'scoring')) === 'err').length;
+        notes.unshift(`${PL} from Real's play-by-play of the last ${want} game${want === 1 ? '' : 's'}${gone > 0 ? ` (${have} read${failed && failed === gone ? '' : ' so far'})` : ''}${nax ? ` · ${nax} ≈` : ''}${nfar ? ` · ${nfar} didn't add up` : ''}`);
+      }
+    } else if (sp === 'ufc') { out = games.map(g => sxOut(g, sp, (SX_FN[`ufc:${s.key}`] || (() => null))(g), false, true, [], g.sv)); have = want = games.length; }
+    else if (s.src === 'sc' && part === 'full') { out = games.map(g => sxOut(g, sp, sxTeamScVal(s, sp, g.us, g.them, lens), false, true, [], [])); have = want = games.length; }
+    else {
+      const alts = s.src === 'box' ? teamStatAlts(s.mk, sp) : null, needPb = alts && (alts === TD_ALTS || alts === FG_ALTS || alts === HKFO_ALTS || alts === BENCH_ALTS);
+      if (s.src === 'box' && lens === 'for' && !needPb) { // the season's own team box, game by game (one read a season)
+        const by = {}; let w2 = false, f2 = false;
+        for (const se of [...new Set(games.map(g => g.sea).filter(Boolean))]) { const p = sxPathStr(sp, id, se), v = sxGet(p, j => sxStretchParse(j), se < (cs || se) ? SX_OLD : SX_TTL); if (v) Object.assign(by, v.by); else if (sxState(p) === 'err') f2 = true; else w2 = true; }
+        want = games.length;
+        out = games.map(g => { const sv = by[g.gid]; if (sv) have++; const v = sv ? sxTeamBoxVal(s, sp, { tb: [{ teamId: 0, sv }], pb: [], real: true }, 0, null, 'for') : null; return sxOut(g, sp, v, false, true, [], sxBoxLine(sv)); });
+        if (w2 || f2) notes.unshift(f2 && !w2 ? `Real didn't answer for ${SX_SPN[sp] || ''} team boxes — asked again in a minute` : `Reading the team's box scores…`);
+      } else { // each game's own box, the newest 20 (Against / Game box numbers, numbers counted from the players' lines, the parts, the 1st inning)
+        const pick = games.slice(0, SX_BOX_N); want = pick.length;
+        for (const g of games) {
+          if (!pick.includes(g)) { out.push(sxOut(g, sp, null, false, part === 'full', [], [])); continue; }
+          const box = sxBoxOf(sp, g.gid); if (box === undefined) { out.push(sxOut(g, sp, null, false, part === 'full', [], [])); continue; }
+          have++;
+          let v = null;
+          if (s.src === 'box') v = sxTeamBoxVal(s, sp, box, id, g.oppTid, lens);
+          else if (s.src === 'row') { const r = sxPartSc(sp, box, g, 'i1'); v = r ? (r[0] + r[1] > 0 ? 1 : 0) : null; }
+          else { const r = sxPartSc(sp, box, g, part); if (!r) nfar++; v = r ? sxTeamScVal(s, sp, r[0], r[1], lens) : null; }
+          const tl = box.tb && box.tb.find(t => String(t.teamId) === (lens === 'against' ? String(g.oppTid) : id));
+          out.push(sxOut(g, sp, v, false, part === 'full', [], sxBoxLine(tl && tl.sv)));
+        }
+        const what = s.src === 'sc' ? PL : s.src === 'row' ? '1st inning' : lens === 'game' ? 'Both sides' : lens === 'against' ? 'Against' : s.label;
+        notes.unshift(`${what}: ${have} of ${want} games' box scores read${have < want ? ' so far' : ''}${games.length > want ? ` (the newest ${want})` : ''}${nfar ? ` · ${nfar} without period rows that add up` : ''}`);
+      }
+    }
+    if (q.sea === 'both' || q.sea === 'last') notes.push(q.sea === 'both' ? 'This season and last' : 'Last season');
+    const approx = out.some(g => g.ax && g.v != null);
+    return { ...base, st: st0, games: out, have, want, note: notes.filter(Boolean).join(' · '), approx };
+  }
+  /* ---- the hit rates (history only: how often the number went over or under the line in these games) */
+  /** The games' record against a line → { w: { l5, l10, l15, l20, h2h, szn } each { h, p, m, n }, avg, med, diff, strk, lo, hi, home, away,
+   *  l5a, l10a }. Over: a hit is v > line; under: v < line; a spread: v + line > 0 (under: < 0); equal, a push. The windows are the newest
+   *  N games given (a game with no number left out of n); h2h those against oppTid; szn this season's. */
+  function sxCalc(games, line, side, kind, oppTid) {
+    const G = Array.isArray(games) ? games : [], L = Number.isFinite(+line) && line !== null && line !== '' ? +line : null, sd = side === 'u' ? 'u' : 'o';
+    const dir = v => { if (L == null) return 0; const x = kind === 'spread' ? v + L : v - L; return x > 1e-9 ? 1 : x < -1e-9 ? -1 : 0; };
+    const rec = list => { const o = { h: 0, p: 0, m: 0, n: 0 }; for (const g of list) { if (g.v == null || !Number.isFinite(+g.v)) continue; o.n++; if (L == null) continue; const d = dir(+g.v); if (!d) o.p++; else if ((d > 0) === (sd === 'o')) o.h++; else o.m++; } return o; };
+    const vals = list => list.filter(g => g.v != null && Number.isFinite(+g.v)).map(g => +g.v);
+    const mean = a => (a.length ? +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : null);
+    const median = a => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y), k = b.length >> 1; return +(b.length % 2 ? b[k] : (b[k - 1] + b[k]) / 2).toFixed(1); };
+    const sea = Math.max(0, ...G.map(g => +g.sea || 0)), all = vals(G);
+    const w = { l5: rec(G.slice(0, 5)), l10: rec(G.slice(0, 10)), l15: rec(G.slice(0, 15)), l20: rec(G.slice(0, 20)), h2h: rec(oppTid ? G.filter(g => String(g.oppTid) === String(oppTid)) : []), szn: rec(sea ? G.filter(g => +g.sea === sea) : G) };
+    const avg = mean(all), split = list => ({ ...rec(list), avg: mean(vals(list)) });
+    let strk = null;
+    if (L != null) { const vs = all; let n = 0, d0 = 0; for (const v of vs) { const d = dir(v); if (!d) break; if (!d0) d0 = d; if (d !== d0) break; n++; } if (n) strk = { n, side: d0 > 0 ? 'o' : 'u' }; }
+    return { w, avg, med: median(all), diff: avg == null || L == null ? null : +(kind === 'spread' ? avg + L : avg - L).toFixed(1), strk, lo: all.length ? Math.min(...all) : null, hi: all.length ? Math.max(...all) : null,
+      home: split(G.filter(g => g.home)), away: split(G.filter(g => !g.home)), l5a: mean(vals(G.slice(0, 5))), l10a: mean(vals(G.slice(0, 10))) };
+  }
+  /** The lines the page offers to snap to → [{ k: 'posted' | 'proj' | 'l10' | 'szn', label, v }]: the deep link's own line and the reading's
+   *  projection (only for the same stat and part), the last 10's median, the season's average — each at the stat's half step (a spread's
+   *  the line that would push at its number: −margin). A yes / no stat has its one line (none). */
+  function sxSnaps(sel, q, games) {
+    q = q || {};
+    if (!sel) return [];
+    const team = sxTeamSel(sel), sp = sel.sp, lens = team && sp !== 'ufc' ? q.lens || 'for' : null, s = sxStatBy(sp, team ? 't' : 'p', lens, q.stat, sel.pos);
+    if (!s || s.kind === 'bin') return [];
+    const part = q.part || 'full', half = v => Math.round(v - 0.5) + 0.5, spr = v => { const x = -Math.round(v * 2) / 2; return x === 0 ? 0 : x; }, fit = v => (s.kind === 'spread' ? spr(v) : half(v)), out = [];
+    const fo = q.from; let same = false;
+    if (fo && fo.mk) { const m = sxStatOf(sp, team ? 't' : 'p', fo.mk); same = !!m && m.stat === s.key && (m.part || 'full') === part && (!m.lens || !team || m.lens === lens); }
+    if (same && Number.isFinite(+fo.line) && fo.line !== null && fo.line !== '') out.push({ k: 'posted', label: 'Posted', v: +fo.line });
+    if (same && Number.isFinite(+fo.proj) && fo.proj !== null && fo.proj !== '') out.push({ k: 'proj', label: 'Proj', v: fit(+fo.proj) });
+    const G = (games || []).filter(g => g && g.v != null && Number.isFinite(+g.v)), l10 = (games || []).slice(0, 10).filter(g => g && g.v != null && Number.isFinite(+g.v)).map(g => +g.v).sort((a, b) => a - b);
+    if (l10.length) { const k = l10.length >> 1, med = l10.length % 2 ? l10[k] : (l10[k - 1] + l10[k]) / 2; out.push({ k: 'l10', label: 'L10', v: fit(med) }); }
+    const sea = Math.max(0, ...G.map(g => +g.sea || 0)), S = G.filter(g => !sea || +g.sea === sea).map(g => +g.v);
+    if (S.length) out.push({ k: 'szn', label: 'SZN', v: fit(S.reduce((a, b) => a + b, 0) / S.length) });
+    return out;
+  }
+  /* ---- search (the panel's own players and teams at once; Real's search on the page's own typing) */
+  const sxMatch1 = (it, toks, ql) => { const w = normName(it.n).split(' '); return (toks.length > 0 && toks.every(t => w.some(x => x.startsWith(t)))) || (!!it.key && it.key.toLowerCase() === ql); };
+  const sxScope = sp => (sp === 'all' ? null : !sp || sp === 'cur' ? cur.sport || null : sp);
+  /** "All": the sports in season (the game on screen's first), 6 at most — those with team search for Teams. */
+  const sxAllSports = ent => { const m = new Date().getMonth() + 1, L = SX_ALL.filter(s => pickInSeason(s, m) && !(ent === 't' && (s === 'tennis' || s === 'golf'))); const c = cur.sport && L.includes(cur.sport) ? [cur.sport] : []; return [...c, ...L.filter(s => !c.includes(s))].slice(0, 6); };
+  const sxSPath = (sp, e, t) => `/${e === 't' ? 'teams' : 'players'}/sport/${sp}/search?query=${encodeURIComponent(t)}`;
+  let sxSText = '';
+  /** The search's own controller: a new text drops what the last one waits for. */
+  function sxSCtlFor(text) {
+    if (text !== sxSText || !sxSCtl || sxSCtl.signal.aborted) { if (text !== sxSText) { try { sxSCtl?.abort(); } catch { /* gone */ } } sxSText = text; if (!sxSCtl || sxSCtl.signal.aborted) { sxSCtl = new AbortController(); RUN_GATES.set(sxSCtl.signal, { onScreen: () => false }); } }
+    return sxSCtl;
+  }
+  function sxSearchParse(j, sp, e) {
+    const L = e === 't' ? j?.teams : j?.players; if (!Array.isArray(L)) return null;
+    const out = [];
+    for (const x of L.slice(0, 40)) {
+      if (!x || x.id == null) continue;
+      let it;
+      if (e === 't') { const key = String(x.key || x.abbr || ''); it = { k: 't', sp, id: String(x.id), n: String(x.name || x.displayName || key), sub: key, key, tid: String(x.id) }; }
+      else { const tk = typeof x.team === 'string' ? x.team : String(x.team?.key || ''), tid = x.teamId ?? x.team?.id; it = { k: 'p', sp, id: String(x.id), n: sxNm(x) || String(x.name || ''), sub: [x.position, tk].filter(Boolean).join(' · '), key: tk, tid: tid != null ? String(tid) : '' }; }
+      if (!it.n) continue;
+      sxSee(it.k, sp, it.id, it.n, it.key, it.tid, it.sub); out.push(it);
+    }
+    return out;
+  }
+  /** Real's search of one sport and kind → its items, or undefined while it is read (a longer text that extends a kept shorter one with
+   *  fewer than SX_SCAP items is that answer filtered — no read). */
+  function sxRemote(sp, e, text) {
+    const p = sxSPath(sp, e, text), v = sxPeek(p); if (v !== undefined) return v;
+    const toks = normName(text).split(' ').filter(Boolean), ql = text.toLowerCase();
+    for (let i = text.length - 1; i >= 2; i--) { const w = sxPeek(sxSPath(sp, e, text.slice(0, i))); if (w !== undefined && w.length < SX_SCAP) return w.filter(it => sxMatch1(it, toks, ql)); }
+    if (sxSearchOff) return [];
+    return sxGet(p, j => sxSearchParse(j, sp, e), SX_TTL, { ctl: sxSCtlFor(text), onRefused: () => { if (!sxSearchOff) { sxSearchOff = true; sxVer++; } } });
+  }
+  /** The search → { busy, items: [{ k, sp, id, n, sub, key, tid }], note, remote }: the panel's own players and teams (the game on screen,
+   *  the recent lookups, those its answers named) at once, Real's search (2 letters or more) when it lands. A UFC fighter is a team. */
+  function sxSearch(q, sp, k) {
+    const text = String(q || '').trim().slice(0, 40), ql = text.toLowerCase(), toks = normName(text).split(' ').filter(Boolean), ent = k === 't' ? 't' : 'p', scope = sxScope(sp);
+    const seenK = new Set(), loc = [], rem = [], add = (it, list) => { const kk = `${it.k}:${it.sp}:${it.id}`; if (seenK.has(kk)) return; seenK.add(kk); list.push(it); };
+    const okIt = it => it && SX_SPN[it.sp] && (!scope || it.sp === scope) && (it.sp === 'ufc' || it.k === ent);
+    if (toks.length) {
+      const Q = sxQuick(), pool = [...(Q.game ? [...Q.game.teams, ...Q.game.players] : []), ...Q.recent, ...[...sxSeen.values()].reverse()];
+      const hits = pool.filter(it => okIt(it) && sxMatch1(it, toks, ql)), nn = it => normName(it.n);
+      hits.sort((a, b) => (nn(a).startsWith(toks.join(' ')) ? 0 : 1) - (nn(b).startsWith(toks.join(' ')) ? 0 : 1));
+      for (const it of hits) add({ k: it.k, sp: it.sp, id: String(it.id), n: it.n, sub: it.sub || '', key: it.key || '', tid: it.tid || '' }, loc);
+    }
+    let busy = false, remote = false, note = '';
+    if (text.length >= 2 && !sxSearchOff) {
+      const sports = scope ? [scope] : sxAllSports(ent);
+      for (const s2 of sports) {
+        const e2 = s2 === 'ufc' ? 't' : ent; if (e2 === 't' && (s2 === 'tennis' || s2 === 'golf')) continue;
+        const r = sxRemote(s2, e2, text);
+        if (r === undefined) { if (sxFly.has(sxSPath(s2, e2, text))) busy = true; continue; }
+        remote = true; for (const it of r) add(it, rem);
+      }
+    }
+    if (sxSearchOff && text.length >= 2) note = "Search on Real isn't available on this tab — showing players and teams the panel already knows";
+    else if (text.length === 1) note = 'Type 2 letters or more to search Real';
+    else if (text.length >= 2 && !remote && !busy) note = sxWhy();
+    return { busy, items: [...loc, ...rem].slice(0, 40), note, remote };
+  }
+  /** The page's empty state → { game: { teams, players } | null (the game on screen's), recent } — no read. */
+  function sxQuick() {
+    const recent = sxRecent(), g = cur.game, sp = cur.sport;
+    if (!g || !sp || !SX_SPN[sp]) return { game: null, recent };
+    const teams = [], players = [], keyOf = tid => (String(g.awayTeamId) === String(tid) ? g.awayTeam?.key : String(g.homeTeamId) === String(tid) ? g.homeTeam?.key : '') || '';
+    if (sp === 'tennis') { for (const [pid, po] of [[g.awayPlayerId, g.awayPlayer], [g.homePlayerId, g.homePlayer]]) if (pid != null && sxNm(po)) players.push({ k: 'p', sp, id: String(pid), n: sxNm(po), sub: '', key: '', tid: '' }); }
+    else if (sp !== 'golf') for (const [tid, t] of [[g.awayTeamId, g.awayTeam], [g.homeTeamId, g.homeTeam]]) if (tid != null && t) teams.push({ k: 't', sp, id: String(tid), n: String(t.name || t.displayName || t.key || ''), sub: String(t.key || ''), key: String(t.key || ''), tid: String(tid) });
+    if (sp !== 'ufc' && sp !== 'tennis') {
+      const m = sxMemo(), box = Array.isArray(cur.liveBox) && cur.liveBox.length ? cur.liveBox : m && m.stats && Array.isArray(m.stats.playerBoxScores) && m.stats.playerBoxScores.length ? m.stats.playerBoxScores : null;
+      const rows = box ? box.filter(b => b && !(b.didNotPlay && b.didNotPlayDisplay)).map(b => ({ id: pidOf(b), n: `${bxFirst(b)} ${bxLast(b)}`.trim(), tid: b.teamId ?? b.team?.id, pos: b.position || b.player?.position || '' }))
+        : (m && Array.isArray(m.players?.players) ? m.players.players : m && Array.isArray(m.key) ? m.key : []).map(p => ({ id: p.id, n: sxNm(p), tid: p.teamId, pos: p.position || '' }));
+      const seenP = new Set();
+      for (const r of rows) { if (r.id == null || !r.n || seenP.has(String(r.id))) continue; seenP.add(String(r.id)); const key = keyOf(r.tid); players.push({ k: 'p', sp, id: String(r.id), n: r.n, sub: [r.pos, key].filter(Boolean).join(' · '), key, tid: r.tid != null ? String(r.tid) : '' }); if (players.length >= 60) break; }
+    }
+    return { game: teams.length || players.length ? { teams, players } : null, recent };
+  }
+  /* ---- the recent lookups (storage: ids and names only, 12 at most) */
+  function sxRecent() {
+    let L = []; try { L = gv('sxRecent', []); } catch { L = []; }
+    return (Array.isArray(L) ? L : []).filter(x => x && (x.k === 'p' || x.k === 't') && SX_SPN[x.sp] && x.id != null && x.n).slice(0, SX_RECENT)
+      .map(x => ({ k: x.k, sp: x.sp, id: String(x.id), n: String(x.n).slice(0, 60), sub: x.key ? String(x.key).slice(0, 12) : '', key: x.key ? String(x.key).slice(0, 12) : '', tid: x.tid != null ? String(x.tid) : '', at: +x.at || 0 }));
+  }
+  function sxRecentAdd(sel) {
+    if (!sel || (sel.k !== 'p' && sel.k !== 't') || !SX_SPN[sel.sp] || sel.id == null || !sel.n) return;
+    const e = { k: sel.k, sp: sel.sp, id: String(sel.id), n: String(sel.n).slice(0, 60), at: Date.now() };
+    if (sel.key) e.key = String(sel.key).slice(0, 12); if (sel.tid != null && sel.tid !== '') e.tid = String(sel.tid);
+    const L = [e, ...sxRecent().filter(x => !(x.k === e.k && x.sp === e.sp && x.id === e.id)).map(x => { const o = { k: x.k, sp: x.sp, id: x.id, n: x.n, at: x.at }; if (x.key) o.key = x.key; if (x.tid) o.tid = x.tid; return o; })].slice(0, SX_RECENT);
+    try { gs('sxRecent', L); } catch { /* a full store: the list as it was */ }
+  }
+  /** A player's teammates for With / Without → { st, list: [{ id, n, status, out }] } (his team's roster, read once the filter opens). */
+  function sxTeammates(sel) {
+    if (!sel || sxTeamSel(sel) || sel.id == null) return { st: 'err', list: [] };
+    const e = sxEnt(sel), tid = (e.card && e.card.team && e.card.team.id) || sel.tid;
+    if (tid == null || tid === '') return { st: e.st === 'err' ? 'err' : 'load', list: [] };
+    const cs = e.cur, p = sxPathRos(sel.sp, tid, cs), r = sxGet(p, j => sxRosterParse(j, sel.sp), SX_TTL);
+    if (!r) return { st: sxState(p) === 'err' ? 'err' : 'load', list: [] };
+    return { st: 'ok', list: r.filter(x => x.id !== String(sel.id) && x.n).map(x => ({ id: x.id, n: x.n, status: x.status, out: /^out\b|injured reserve|\bir\b|suspend|inactive/i.test(x.status) })) };
+  }
+  /** The matchup card: the side's and its opponent's season numbers with their ranks → { st, rows: [{ label, us, them, usRank, themRank }], src }.
+   *  The game on screen's comparison when it is these two sides ('memo'), else the opponent's season feed ('feed', one read) beside the
+   *  side's own where it is held. */
+  function sxMatch(sel, oppTid) {
+    if (!sel || oppTid == null || oppTid === '') return { st: 'err', rows: [], src: '' };
+    const sp = sel.sp, team = sxTeamSel(sel), e = sxEnt(sel), tid = team ? String(sel.id) : e.card && e.card.team && e.card.team.id, o = String(oppTid);
+    const g = cur.game, m = sxMemo(), cmp = m && m.compare;
+    if (g && cur.sport === sp && tid != null && cmp && Array.isArray(cmp.comparisonStats)) {
+      const ids = [String(g.awayTeamId), String(g.homeTeamId)], ui = ids.indexOf(String(tid)), oi = ids.indexOf(o);
+      if (ui >= 0 && oi >= 0 && ui !== oi) {
+        const A = cmp.firstTeamCompareStats || [], H = cmp.secondTeamCompareStats || [], by = (L, k) => L.find(x => x && x.stat === k) || {};
+        const rows = cmp.comparisonStats.filter(c => c && c.stat != null).slice(0, 16).map(c => { const a = by(A, c.stat), h = by(H, c.stat), us = ui === 0 ? a : h, th = ui === 0 ? h : a; return { label: String(c.displayLabel || c.label || '').slice(0, 40), us: us.value != null ? String(us.value) : '', them: th.value != null ? String(th.value) : '', usRank: numOk(us.rank) ? +us.rank : null, themRank: numOk(th.rank) ? +th.rank : null }; }).filter(r => r.label);
+        if (rows.length) return { st: 'ok', rows, src: 'memo' };
+      }
+    }
+    const cs = e.cur, them = sxT2(sp, o, cs);
+    if (!them) return { st: sxState(sxPathTFd(sp, o, cs)) === 'err' ? 'err' : 'load', rows: [], src: 'feed' };
+    let us = null; if (tid != null) { const m2 = sxMemo(); us = (m2 && cur.game && cur.sport === sp ? sxPeek(`memo:t2:${sp}:${tid}`) : undefined) || sxPeek(sxPathTFd(sp, tid, cs)) || sxPeek(sxPathTFd(sp, tid, null)) || null; }
+    const rows = them.st.slice(0, 16).map(([cat, label, value, rank]) => { const u = us && us.st.find(x => x[0] === cat && x[1] === label); return { label: `${/def/i.test(cat) ? 'Def · ' : ''}${label}`, us: u ? u[2] : '', them: value, usRank: u ? u[3] : null, themRank: rank }; });
+    return { st: 'ok', rows, src: 'feed' };
+  }
+  /* ---- a row of the panel → Real's ids */
+  /** A panel row's player or team → { k, sp, id, n, key, tid, pos } | null: a player by the box (findBox, the twin rule) and the game's
+   *  players list, never by a first initial that more than one of the game's players could be; a team by the game on screen's two sides. */
+  function sxResolve(t, rec, kind) {
+    const sp = (rec && rec.sport) || cur.sport; if (!sp || !SX_SPN[sp]) return null;
+    const g = cur.game && cur.sport === sp ? cur.game : null;
+    const nearT = (x, o) => { const a = normName(x); if (!a || !o) return false; return [o.key, o.name, o.displayName, o.lastName, o.firstName && o.lastName ? `${o.firstName} ${o.lastName}` : ''].filter(Boolean).map(normName).some(k => k && (a === k || a.endsWith(` ${k}`) || a.startsWith(`${k} `) || k.endsWith(` ${a}`))); };
+    const sameGame = !!g && (!rec || rec === cur.data || !rec.names || nearT(rec.names.a, sp === 'tennis' ? g.awayPlayer : g.awayTeam) || nearT(rec.names.h, sp === 'tennis' ? g.homePlayer : g.homeTeam));
+    if (!sameGame) return null;
+    const team = kind === 't' || (sp === 'ufc' && kind !== 'p');
+    if (team || sp === 'ufc') {
+      const w = typeof t === 'string' ? t : t && (t.team || t.key || t.name || t.player) || ''; if (!w || /^game$/i.test(String(w))) return null;
+      const sides = [[g.awayTeamId, g.awayTeam, rec && rec.names && rec.names.a], [g.homeTeamId, g.homeTeam, rec && rec.names && rec.names.h]];
+      for (const [id, o, rn] of sides) { if (id == null || !o) continue; if (nearT(w, o) || (rn && normName(rn) === normName(w))) return { k: 't', sp, id: String(id), n: String(o.name || o.displayName || o.key || ''), key: String(o.key || ''), tid: String(id), pos: '' }; }
+      return null;
+    }
+    const nm0 = typeof t === 'string' ? t : t && (typeof t.player === 'string' ? t.player : t.player ? sxNm(t.player) : t.name) || ''; if (!nm0) return null;
+    if (sp === 'tennis') { for (const [pid, po] of [[g.awayPlayerId, g.awayPlayer], [g.homePlayerId, g.homePlayer]]) { if (pid == null || !po) continue; const f = findBox([{ playerId: pid, player: po }], nm0); if (f) return { k: 'p', sp, id: String(pid), n: sxNm(po), key: '', tid: '', pos: '' }; } return null; }
+    const m = sxMemo(), rows = [];
+    const addRows = L => { for (const b of L || []) if (b && pidOf(b) != null && !rows.some(r => String(pidOf(r)) === String(pidOf(b)))) rows.push(b); };
+    if (Array.isArray(cur.liveBox)) addRows(cur.liveBox);
+    if (m && m.stats && Array.isArray(m.stats.playerBoxScores)) addRows(m.stats.playerBoxScores);
+    const lst = m && Array.isArray(m.players?.players) ? m.players.players : m && Array.isArray(m.key) ? m.key : [];
+    addRows(lst.filter(p => p && p.id != null).map(p => ({ playerId: p.id, teamId: p.teamId, position: p.position || '', player: { id: p.id, firstName: p.firstName, lastName: p.lastName, displayName: p.displayName, position: p.position } })));
+    if (!rows.length) return null;
+    const tw = twinSplit(nm0), parts = normName(tw.base).split(' ').filter(Boolean), first = parts.length > 1 ? parts.slice(0, -1).join(' ') : '', last = parts[parts.length - 1] || '';
+    if (!last) return null;
+    if (first.length <= 1) { // ("J. Williams": only where one player of the game has that initial and that last name)
+      const c = rows.filter(b => { const bn = normName(`${bxFirst(b)} ${bxLast(b)}`).split(' '); return bn[bn.length - 1] === last && (!first || normName(bxFirst(b))[0] === first) && twinTagOk(tw.tag, b); });
+      if (new Set(c.map(b => String(pidOf(b)))).size !== 1) return null;
+    }
+    const b = findBox(rows, nm0); if (!b || pidOf(b) == null) return null;
+    const tid = b.teamId ?? b.team?.id, key = String(g.awayTeamId) === String(tid) ? g.awayTeam?.key : String(g.homeTeamId) === String(tid) ? g.homeTeam?.key : '';
+    return { k: 'p', sp, id: String(pidOf(b)), n: `${bxFirst(b)} ${bxLast(b)}`.trim() || nm0, key: String(key || ''), tid: tid != null ? String(tid) : '', pos: String(b.position || b.player?.position || '') };
+  }
+  /* (1.71.0) the tab back in front: the page asked again for what its lookup still waits for (a draw — the reads are the lookup's own) */
+  try { document.addEventListener('visibilitychange', () => { try { if (!document.hidden && view.sx) { sxVer++; sxKick(); } } catch { /* next time */ } }); } catch { /* no page */ }
+  /* ---- 1.71.0 — the stat explorer: engine (end) */
   /** The free look's reads (→ { game, x } | { game, ended } | { fail }): the game's light, each side's schedule this season and last (the
    *  same answers and rows as collect's GAME FLOW read) and, in basketball, each side's season feed — GET only, through the read pool. */
   async function flLite(sport, id) {
