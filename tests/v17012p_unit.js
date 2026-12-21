@@ -21,14 +21,14 @@ const SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'r
 const BASE_REF = 'dce1821', BASE_SRC = gitShow(BASE_REF);
 const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, false, `threw: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`); } check(what, !!r[0], r[1]); };
 const has = (src, n) => new RegExp(`(?:function\\*?|const|let|var)\\s+${n}\\b`).test(src);
-const NAMES = ['cur', 'trackPick', 'supportOf', 'genLines', 'genKind', 'prdSplit', 'prdBrief', 'prdPicksLine', 'prdGate', 'prdVis', 'prdBoxHtml', 'prdRatio', 'PRD', 'PRD_LG', 'gradeGen', 'settings'];
+const NAMES = ['prdInBox', 'cur', 'trackPick', 'supportOf', 'genLines', 'genKind', 'prdSplit', 'prdBrief', 'prdPicksLine', 'prdGate', 'prdVis', 'prdBoxHtml', 'prdRatio', 'PRD', 'PRD_LG', 'gradeGen', 'settings'];
 const L1 = s => load(NAMES.filter(n => has(s, n)), { settings: { minConf: 75, totalsHigh: true, learn: true } }, { src: s });
 const S = L1(SRC), B = BASE_SRC ? L1(BASE_SRC) : null;
 for (const n of NAMES) if (!(n in S)) S[n] = /^[A-Z_]+$/.test(n) ? undefined : () => null; // (a copy without a piece — RP_FILE=1.70.10 —: its checks wrong, never the file stopped)
 
 // ---------- 1. the constants, as measured (a copy: a change to PRD needs this copy changed with it)
 const COPY = {
-  nba: { n: 279, otE: 1.2, k: { Q1: 0.2502, Q2: 0.253, Q3: 0.2561, Q4: 0.2408, H1: 0.5031, H2: 0.4969 }, c: { Q1: 0.24, Q2: 0.34, Q3: 0.24, Q4: 0.18, H1: 0.58, H2: 0.42 }, rM: { Q1: 1.52, H1: 1.42, H2: 1.27, Q4: 1.32 }, rT: { Q1: 0.75, H1: 0.82, H2: 0.87, Q4: 0.8 } },
+  nba: { n: 279, otE: 1.2, k: { Q1: 0.2502, Q2: 0.253, Q3: 0.249, Q4: 0.248, H1: 0.5031, H2: 0.4969 } /* (the lead's ruling: the tuning games' Q4 24.1 % did not repeat on the holdout — the 2nd half's 49.7 % taken evenly) */, c: { Q1: 0.24, Q2: 0.34, Q3: 0.24, Q4: 0.18, H1: 0.58, H2: 0.42 }, rM: { Q1: 1.52, H1: 1.42, H2: 1.27, Q4: 1.32 }, rT: { Q1: 0.75, H1: 0.82, H2: 0.87, Q4: 0.8 } },
   wnba: { n: 161, otE: 1.42, k: { Q1: 0.2562, Q2: 0.2415, Q3: 0.2529, Q4: 0.2494, H1: 0.4977, H2: 0.5023 }, c: { Q1: 0.24, Q2: 0.34, Q3: 0.24, Q4: 0.18, H1: 0.58, H2: 0.42 }, rM: { Q1: 1.25, H1: 1.31, H2: 1.22, Q4: 1.26 }, rT: { Q1: 1.03, H1: 1.07, H2: 1.08, Q4: 1.04 } },
   ncaaw: { n: 130, otE: 0, k: { Q1: 0.2408, Q2: 0.2449, Q3: 0.2641, Q4: 0.2502, H1: 0.4857, H2: 0.5143 }, c: { Q1: 0.24, Q2: 0.34, Q3: 0.24, Q4: 0.18, H1: 0.58, H2: 0.42 }, rM: { Q1: 1.35, H1: 1.4, H2: 1.29, Q4: 1.17 }, rT: { Q1: 1.03, H1: 1.16, H2: 1.08, Q4: 1.02 } },
   ncaam: { n: 185, otE: 0.46, k: { H1: 0.4795, H2: 0.5205 }, c: { H1: 0.5646, H2: 0.4354 }, rM: { H1: 1.52, H2: 1.39 }, rT: { H1: 0.93, H2: 0.93 } },
@@ -39,7 +39,7 @@ T('1. the shares add up: Q1–Q4 to 1 (within rounding) and H1 = Q1 + Q2; a leag
 
 // ---------- 2. the gate at every layer
 T('2. the model: men\'s college\'s split holds H1 / H2 only — never a quarter (prdSplit, all parts asked too)', () => { const a = S.prdSplit('ncaam', 70, 76), b = S.prdSplit('ncaam', 70, 76, true); return [JSON.stringify(Object.keys(a)) === '["H1","H2"]' && JSON.stringify(Object.keys(b)) === '["H1","H2"]', [a, b]]; });
-T('2. the model: a four-quarter league\'s split: its periods, and the shares not a ÷2 / ÷4 (NBA 110–118: 4Q 24.1 % of regulation, not 25 %)', () => { const a = S.prdSplit('nba', 110, 118), T0 = 228 - 1.2; return [JSON.stringify(Object.keys(a)) === '["Q1","H1","H2","Q4"]' && Math.abs(a.Q4.a + a.Q4.h - 0.2408 * T0) < 0.11 && Math.abs(a.Q4.a + a.Q4.h - T0 / 4) > 1, a]; });
+T('2. the model: a four-quarter league\'s split: its periods, and the shares not a ÷2 / ÷4 (women\'s college 64–70: Q3 26.4 % of regulation, not 25 %; the NBA\'s 4Q 24.8 % — its measured 2nd half taken evenly)', () => { const a = S.prdSplit('ncaaw', 64, 70, true), T0 = 134, n = S.prdSplit('nba', 110, 118); return [JSON.stringify(Object.keys(S.prdSplit('nba', 110, 118))) === '["Q1","H1","H2","Q4"]' && Math.abs(a.Q3.a + a.Q3.h - 0.2641 * T0) < 0.11 && Math.abs(a.Q3.a + a.Q3.h - T0 / 4) > 1.5 && Math.abs(n.Q4.a + n.Q4.h - 0.248 * (228 - 1.2)) < 0.11, [a, n]]; });
 const names = { a: ['BOS', 'Celtics'], h: ['DET', 'Pistons'] };
 const kickOf = sport => ({ id: 1, sport, status: 'inprogress', isClosed: false, awayTeamId: 1, homeTeamId: 2, period: 1, awayTeamScore: 0, homeTeamScore: 0, fracKnown: 1, kickoff: true });
 const genOf = (X, sport, pred) => { const rec = { sport, label: 'BOS @ DET', names, kind: 'pre', frac: 1, fracRaw: 1, live: null, pred }, k = kickOf(sport); Object.assign(X.cur, { sport, game: null, liveBox: null, liveTeamBox: null, preds: {} });
@@ -51,16 +51,16 @@ const PRED = (pa, ph, pp = []) => ({ projected_points: { away: pa, home: ph }, p
   const gn = genOf(S, 'nba', PRED(108, 118));
   T('2. the rows: the NBA with no period_points: each of 1Q / 1H / 2H / 4Q has its total, both sides\' totals, its spread and its winner (fails on 1.70.10: no rows, no lines)', () => { const m = (gn?.team || []).map(t => t.market), need = ['1st Quarter', '1st Half', '2nd Half', '4th Quarter'].every(p => m.includes(`${p} Total`) && m.includes(`${p} BOS Team Total`) && m.includes(`${p} DET Team Total`) && m.includes(`${p} Spread`) && m.includes(`${p} Winner`)); return [need && !m.some(x => /^(2nd|3rd) Quarter/.test(x)), m]; });
   T('2. the drawing: men\'s college\'s Periods box names halves only', () => { const r = { sport: 'ncaam', names, gen: gm, at: 1 }; S.cur.game = null; S.cur.sport = 'ncaam'; const h = S.prdBoxHtml(r); return [/1st half/.test(h) && /2nd half/.test(h) && !/quarter/i.test(h), h.slice(0, 400)]; });
-  T('2. the drawing: the NBA\'s box before the tip — the 2nd half first and lit, then 1Q, 1H, 4Q; its lines at the bar, no odds', () => { const r = { sport: 'nba', names, gen: gn, at: 1 }; S.cur.game = null; S.cur.sport = 'nba'; const h = S.prdBoxHtml(r), o = ['2nd half', '1st quarter', '1st half', '4th quarter'].map(x => h.indexOf(`<b>${x}</b>`)); return [o.every((v, i) => v > 0 && (i === 0 || v > o[i - 1])) && /class="prr hi"><b>2nd half/.test(h) && /class="prl"/.test(h) && !/odds\b(?! —| ")/.test(h.replace('no odds', '')), h.slice(0, 600)]; });
+  T('2. the drawing: the NBA\'s box before the tip — the 2nd half first and lit, then 1Q, 1H, 4Q; its lines at the bar, no odds', () => { const r = { sport: 'nba', names, gen: gn, at: 1 }; S.cur.game = null; S.cur.sport = 'nba'; const h = S.prdBoxHtml(r), o = ['2nd half', '1st quarter', '1st half', '4th quarter'].map(x => h.indexOf(`<b>${x}</b>`)); return [o.every((v, i) => v > 0 && (i === 0 || v > o[i - 1])) && /class="prr hi" title="Overtime counts, as the panel settles a 2nd-half or 4th-quarter line on the score"><b>2nd half/.test(h) && /class="prl"/.test(h) && !/odds\b(?! —| ")/.test(h.replace('no odds', '')), h.slice(0, 600)]; });
 }
 {
   let h = ''; try { const gn = genOf(S, 'nba', PRED(108, 118)), r = { sport: 'nba', names, gen: gn, at: 1 };
     S.cur.game = { id: 1, sport: 'nba', status: 'inprogress', period: 2, periodName: '2nd', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 56, homeTeamScore: 60, awayTeamId: 1, homeTeamId: 2 }; S.cur.sport = 'nba'; S.cur.livePeriods = []; S.cur.liveBox = [];
     h = String(S.prdBoxHtml(r)); } catch (e) { h = `threw: ${e.message}`; } S.cur.game = null;
-  T('2. the drawing at halftime: the 2nd half lit, then the 4th — the 1st quarter and half gone — each with its lines at the bar priced now (its safer line as its card prices it)', () => [/class="prr hi"><b>2nd half<\/b>/.test(h) && h.indexOf('<b>4th quarter</b>') > h.indexOf('<b>2nd half</b>') && !/1st (quarter|half)<\/b>/.test(h) && (h.match(/class="prl"/g) || []).length >= 2, h.slice(0, 700)]);
+  T('2. the drawing at halftime: the 2nd half lit, then the 4th — the 1st quarter and half gone — each with its lines at the bar priced now (its safer line as its card prices it)', () => [/class="prr hi" title="Overtime counts[^"]*"><b>2nd half<\/b>/.test(h) && h.indexOf('<b>4th quarter</b>') > h.indexOf('<b>2nd half</b>') && !/1st (quarter|half)<\/b>/.test(h) && (h.match(/class="prl"/g) || []).length >= 2, h.slice(0, 700)]);
 }
 T('2. the words: men\'s college\'s section — two halves, "write no quarter row (Q1–Q4)", no other Q1–Q4; the picks line — "make no quarter pick"', () => { const b = S.prdBrief('ncaam', { A: 'GONZ', H: 'UCLA', a: 76.9, h: 79.4 }), l = S.prdPicksLine('ncaam'); return [/two 20-minute halves, no quarters/.test(b) && b.split(/\bQ[1-4]\b/).length - 1 === 2 && /write no quarter row \(Q1–Q4\)/.test(b) && /make no quarter pick/.test(l) && !/\bQ[1-4]\b/.test(l), { b, l }]; });
-T('2. the words: a four-quarter league\'s section and line name its quarters; none for another sport', () => [/Q1 25\.0% · Q2 25\.3% · Q3 25\.6% · Q4 24\.1%/.test(S.prdBrief('nba', null)) && /a quarter's total/.test(S.prdPicksLine('ncaaw')) && S.prdBrief('nfl', null) === '' && S.prdPicksLine('nhl') === '' && S.prdBrief('soccer') === '', S.prdBrief('nba', null).slice(0, 300)]);
+T('2. the words: a four-quarter league\'s section and line name its quarters; none for another sport', () => [/Q1 25\.0% · Q2 25\.3% · Q3 24\.9% · Q4 24\.8% of regulation's \(1st half 50\.3%, 2nd half 49\.7%\)/.test(S.prdBrief('nba', null)) && /a quarter's total/.test(S.prdPicksLine('ncaaw')) && S.prdBrief('nfl', null) === '' && S.prdPicksLine('nhl') === '' && S.prdBrief('soccer') === '', S.prdBrief('nba', null).slice(0, 300)]);
 {
   const ans = { period_points: [{ period: 'H1', away: 30, home: 36 }, { period: 'Q1', away: 15, home: 18 }, { period: '2nd quarter', away: 15, home: 18 }, { period: 'H2', away: 36, home: 40 }], team_picks: [{ market: '1st Quarter Total', pick: 'Over 30.5' }, { market: '1st Half Total', pick: 'Over 64.5' }, { market: 'Q4 Spread', pick: 'UCLA -2.5' }, { market: '4th Quarter Winner', pick: 'UCLA' }, { market: 'Moneyline', pick: 'UCLA' }], market_reads: [{ market: 'UCLA to win the 3rd quarter', probability: 55 }, { market: 'Overtime', probability: 5 }] };
   const c = S.prdGate(ans, 'ncaam') || {};
@@ -117,6 +117,18 @@ if (B) {
     ['before the tip', 'ncaam', { status: 'scheduled' }, 'H2,H1|H2'], ['1st half', 'ncaam', live('ncaam', { timeRemainingMinutes: 12 }), 'H2'], ['halftime', 'ncaam', live('ncaam', { timeRemainingMinutes: 0, periodName: 'Halftime' }), 'H2|H2'], ['2nd half', 'ncaam', live('ncaam', { period: 2, timeRemainingMinutes: 10 }), ''], ['before the tip', 'ncaaw', { status: 'scheduled' }, 'H2,Q1,H1,Q4|H2'], ['end of the 3rd', 'wnba', live('wnba', { period: 3, timeRemainingMinutes: 0 }), 'Q4|Q4'], ['any moment', 'nfl', { status: 'scheduled' }, '']];
   const got = want.map(([m, sp, G]) => [m, sp, V(sp, G)]);
   T('5. the Periods box by the game clock — a period gone once begun; the 2nd half lit before the tip and at halftime, the 4th after three; men\'s college halves only', () => [got.every((x, i) => x[2] === want[i][3]), got.filter((x, i) => x[2] !== want[i][3])]);
+}
+
+// ---------- 5b. a period's lines: in the box until it begins, then cards and the Live board again (prdInBox — the cards' and the board's filter)
+{
+  let got = null;
+  try {
+    const gn = genOf(S, 'nba', PRED(108, 118)), r = { sport: 'nba', names, gen: gn, at: 1 }, t4 = (gn?.team || []).find(t => /^4th Quarter /.test(t.market)), t1 = (gn?.team || []).find(t => /^1st Half /.test(t.market));
+    const at = G => { S.cur.game = G; return [S.prdInBox(t4, r), S.prdInBox(t1, r)]; };
+    got = { half: at(live('nba', { period: 2, timeRemainingMinutes: 0, periodName: 'Halftime', awayTeamScore: 56, homeTeamScore: 60 })), q4: at(live('nba', { period: 4, timeRemainingMinutes: 9, awayTeamScore: 84, homeTeamScore: 90 })), claude: S.prdInBox({ ...t4, gen: undefined }, r) };
+  } catch (e) { got = `threw: ${e.message}`; }
+  S.cur.game = null;
+  T('5b. a 4th-quarter line sits in the box at halftime (not a card), and is a card again once the 4th has begun; a begun 1st half\'s line never in the box; Claude\'s own pick never', () => [!!got && got.half?.[0] === true && got.half?.[1] === false && got.q4?.[0] === false && got.claude === false, got]);
 }
 
 // ---------- 6. grading

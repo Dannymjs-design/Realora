@@ -123,7 +123,11 @@ const same = (X, Y, sport, tally) => {
     if (X[i].k !== 'picks' && nl) return [false, { kind: X[i].k, why: 'the picks line in another request', nl }];
     if (y.includes('# SCORING MODEL') && nb !== 1) return [false, { kind: X[i].k, why: 'a request with the briefing without PERIOD SHARES once', nb }];
     if (!y.includes('# SCORING MODEL') && nb) return [false, { kind: X[i].k, why: 'PERIOD SHARES in a request without the briefing', nb }];
-    if (X[i].k === 'review' && count(x, NAMED) > 1) return [false, { kind: 'review', why: 'the section named more than once', n: count(x, NAMED) }];
+    if (X[i].k === 'review') { // (the lead's ruling, item 4: a basketball review differs from 1.70.10's by " · PERIOD SHARES" in its readings list and nothing else)
+      const want = y.includes('THE READINGS IT WAS MADE FROM') && /SCORING MODEL ·/.test(y) ? 1 : 0, got = count(x, NAMED);
+      t.named = (t.named || 0) + got;
+      if (got !== want || nb || nl || x.split(NAMED).join('') !== y) return [false, { kind: 'review', why: 'a review must differ by " · PERIOD SHARES" once (where it lists the readings) and nothing else', want, got, nb, nl }];
+    }
     if (strip(x) !== y) return [false, { kind: X[i].k, brief, ...at(strip(x), y) }];
   }
   return [true, X.map(x => x.k).join(', ')];
@@ -163,6 +167,7 @@ const blockOf = br => { const i = br.indexOf('\n# PERIOD SHARES ('); if (i < 0) 
   }
   for (const [sp, t] of Object.entries(tallies)) console.log(`  compared, ${sp}: ${Object.entries(t).map(([k, v]) => `${k} ${v.n} (block ${v.block}, line ${v.line})`).join(' · ')}`);
   T('(guard) a. each basketball league sent requests with the section and picks requests with the line (both kinds compared)', () => [HOOPS4.every(sp => tallies[sp] && Object.values(tallies[sp]).some(v => v.block > 0) && tallies[sp].picks && tallies[sp].picks.line > 0), tallies]);
+  T('a. every basketball league\'s reviews named the section (" · PERIOD SHARES" once in a review\'s readings list); no other sport\'s did', () => [HOOPS4.every(sp => tallies[sp]?.review?.named > 0) && ['soccer', 'nhl', 'ncaaf', 'nfl'].every(sp => !tallies[sp]?.review?.named), Object.fromEntries(Object.entries(tallies).map(([k, v]) => [k, v.review]))]);
   // ================= e. the system prompts
   for (const n of ['READING_SYSTEM', 'PICKS_SYSTEM']) {
     const a = load0([n], {}, { src: SRC })[n], b = load0([n], {}, { src: BASE_SRC })[n];

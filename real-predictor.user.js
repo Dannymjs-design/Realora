@@ -22786,10 +22786,13 @@ Answer with the JSON object described by the response format.`;
    *   game's (its halves pull against each other), the NBA's quarter totals ~0.8×. Measured at every minute of each part on the same games:
    *   flat through a part, and toward 1 in the last 2:00 of a part that ends the game (the late-game terms there were measured on their own
    *   in 1.70.0–1.70.3) — so a part that ends the game eases to 1 from 4:00 to 2:00 left in it (PRD_FADE). Never the whole game, never
-   *   another sport, never a window of minutes or the rest of the game. .tie — a quarter and a half ending level, "1 time in N". */
+   *   another sport, never a window of minutes or the rest of the game. .tie — a quarter and a half ending level, "1 time in N".
+   *   The NBA's Q3 / Q4: the tuning games' Q4 share (24.1 %, Q3 25.6 %) did not repeat on the holdout (the holdout used as a veto, the
+   *   lead's ruling), so the NBA's measured 2nd half (49.7 %) is taken evenly — 24.9 % and 24.8 % (24.85 each, to the block's one decimal), a neutral
+   *   fallback decided, not fitted on it. */
   const PRD_LG = { nba: ['Q1', 'H1', 'H2', 'Q4'], wnba: ['Q1', 'H1', 'H2', 'Q4'], ncaaw: ['Q1', 'H1', 'H2', 'Q4'], ncaam: ['H1', 'H2'] };
   const PRD = {
-    nba: { n: 279, from: 'Oct 20', to: 'Nov 29 2026', otE: 1.2, tie: [18, 28], k: { Q1: 0.2502, Q2: 0.253, Q3: 0.2561, Q4: 0.2408, H1: 0.5031, H2: 0.4969 }, c: { Q1: 0.24, Q2: 0.34, Q3: 0.24, Q4: 0.18, H1: 0.58, H2: 0.42 }, sd: { T: { Q1: 7.9, Q2: 8.73, Q3: 8.83, Q4: 8.4, H1: 12.2, H2: 12.98 }, M: { Q1: 9.14, Q2: 8.83, Q3: 9.04, Q4: 7.93, H1: 12.01, H2: 10.79 }, S: { Q1: 6.05, Q2: 6.21, Q3: 6.35, Q4: 5.77, H1: 8.55, H2: 8.46 } }, r: { T: { Q1: 0.75, Q2: 0.83, Q3: 0.84, Q4: 0.8, H1: 0.82, H2: 0.87 }, M: { Q1: 1.52, Q2: 1.47, Q3: 1.51, Q4: 1.32, H1: 1.42, H2: 1.27 }, S: { Q1: 0.82, Q2: 0.84, Q3: 0.86, Q4: 0.78, H1: 0.82, H2: 0.81 } } },
+    nba: { n: 279, from: 'Oct 20', to: 'Nov 29 2026', otE: 1.2, tie: [18, 28], k: { Q1: 0.2502, Q2: 0.253, Q3: 0.249, Q4: 0.248, H1: 0.5031, H2: 0.4969 }, c: { Q1: 0.24, Q2: 0.34, Q3: 0.24, Q4: 0.18, H1: 0.58, H2: 0.42 }, sd: { T: { Q1: 7.9, Q2: 8.73, Q3: 8.83, Q4: 8.4, H1: 12.2, H2: 12.98 }, M: { Q1: 9.14, Q2: 8.83, Q3: 9.04, Q4: 7.93, H1: 12.01, H2: 10.79 }, S: { Q1: 6.05, Q2: 6.21, Q3: 6.35, Q4: 5.77, H1: 8.55, H2: 8.46 } }, r: { T: { Q1: 0.75, Q2: 0.83, Q3: 0.84, Q4: 0.8, H1: 0.82, H2: 0.87 }, M: { Q1: 1.52, Q2: 1.47, Q3: 1.51, Q4: 1.32, H1: 1.42, H2: 1.27 }, S: { Q1: 0.82, Q2: 0.84, Q3: 0.86, Q4: 0.78, H1: 0.82, H2: 0.81 } } },
     wnba: { n: 161, from: 'May 8', to: 'Aug 9 2026', otE: 1.42, tie: [25, 40], k: { Q1: 0.2562, Q2: 0.2415, Q3: 0.2529, Q4: 0.2494, H1: 0.4977, H2: 0.5023 }, c: { Q1: 0.24, Q2: 0.34, Q3: 0.24, Q4: 0.18, H1: 0.58, H2: 0.42 }, sd: { T: { Q1: 8.74, Q2: 7.71, Q3: 8.29, Q4: 8.86, H1: 12.79, H2: 12.99 }, M: { Q1: 6.91, Q2: 7.69, Q3: 7.51, Q4: 6.91, H1: 10.18, H2: 9.47 }, S: { Q1: 5.62, Q2: 5.44, Q3: 5.59, Q4: 5.65, H1: 8.2, H2: 8.03 } }, r: { T: { Q1: 1.03, Q2: 0.91, Q3: 0.97, Q4: 1.04, H1: 1.07, H2: 1.08 }, M: { Q1: 1.25, Q2: 1.41, Q3: 1.36, Q4: 1.26, H1: 1.31, H2: 1.22 }, S: { Q1: 0.94, Q2: 0.92, Q3: 0.93, Q4: 0.95, H1: 0.98, H2: 0.95 } } },
     ncaaw: { n: 130, from: 'Nov 5', to: 'Dec 3 2026', otE: 0, tie: [35, 52], k: { Q1: 0.2408, Q2: 0.2449, Q3: 0.2641, Q4: 0.2502, H1: 0.4857, H2: 0.5143 }, c: { Q1: 0.24, Q2: 0.34, Q3: 0.24, Q4: 0.18, H1: 0.58, H2: 0.42 }, sd: { T: { Q1: 7.62, Q2: 7.92, Q3: 7.43, Q4: 7.76, H1: 12.14, H2: 11.69 }, M: { Q1: 7.97, Q2: 7.17, Q3: 8.42, Q4: 7.15, H1: 11.72, H2: 11.16 }, S: { Q1: 5.67, Q2: 5.39, Q3: 5.75, Q4: 5.32, H1: 8.69, H2: 8.32 } }, r: { T: { Q1: 1.03, Q2: 1.08, Q3: 0.97, Q4: 1.02, H1: 1.16, H2: 1.08 }, M: { Q1: 1.35, Q2: 1.22, Q3: 1.38, Q4: 1.17, H1: 1.4, H2: 1.29 }, S: { Q1: 1.09, Q2: 1.05, Q3: 1.08, Q4: 1, H1: 1.19, H2: 1.1 } } },
     ncaam: { n: 185, from: 'Nov 2', to: 'Dec 2 2026', otE: 0.46, tie: [null, 37], k: { H1: 0.4795, H2: 0.5205 }, c: { H1: 0.5646, H2: 0.4354 }, sd: { T: { H1: 10.88, H2: 11.42 }, M: { H1: 11.58, H2: 11.01 }, S: { H1: 8.36, H2: 8.15 } }, r: { T: { H1: 0.93, H2: 0.93 }, M: { H1: 1.52, H2: 1.39 }, S: { H1: 1.02, H2: 0.95 } } },
@@ -30082,7 +30085,7 @@ Answer with the JSON object described by the response format.`;
       };
       const rows = show.map(id => {
         const z = Z[id], ls = (r.gen.team || []).filter(t => prdOfMk(t.market) === id).map(chip).filter(Boolean);
-        return `<div class="prr${V.hi === id ? ' hi' : ''}"><b>${nm[id]}</b><span class="dim">${esc(kA)} ${(+z[0]).toFixed(1)} – ${esc(kH)} ${(+z[1]).toFixed(1)}</span>${ls.length ? ls.join('') : '<span class="dim small">no line at your bar</span>'}</div>`;
+        return `<div class="prr${V.hi === id ? ' hi' : ''}"${id === 'H2' || id === 'Q4' ? ` title="Overtime counts, as the panel settles a ${lg.includes('Q4') ? '2nd-half or 4th-quarter' : '2nd-half'} line on the score"` : ''}><b>${nm[id]}</b><span class="dim">${esc(kA)} ${(+z[0]).toFixed(1)} – ${esc(kH)} ${(+z[1]).toFixed(1)}</span>${ls.length ? ls.join('') : '<span class="dim small">no line at your bar</span>'}</div>`;
       }).join('');
       return `<div class="best prd"><div class="h">Periods <span>· lines from this reading's score by period — no odds</span></div>${rows}</div>`;
     } catch { return ''; }
@@ -32437,6 +32440,7 @@ Answer with the JSON object described by the response format.`;
         if (alt && !(isProp ? t.alt_line : t.alt_pick)) continue;
         if (isProp && (mode === 'alt') !== alt) continue; // (1.53: the props' main lines, or alt lines only)
         if (t?.closing) continue; // (1.34 review: a part of the game nearly over when read — sorted() leaves it out of every list)
+        if (gen && !isProp && prdInBox(t, rec)) continue; // (1.70.12 (p): a basketball period's own line sits in the Periods box until the period begins — then here, followed live)
         if ((alt ? t.alt_flip : t.flip) && !(alt ? t.alt_flip : t.flip).clear) continue; // (no chasing: the other side of an earlier pick without a clear margin — as sorted() leaves it out)
         if (rsLine(t, isProp, alt, rec)) continue; // (1.34 review: settled by the score while its reading was made — kept off every list, as sorted() and Top picks do)
         const row = alt ? (t.promoted ? t : { ...t, promoted: true }) : t, k = sameBetKey(t, isProp, alt, namesOf(rec), rec.sport, rec.at);
