@@ -152,8 +152,8 @@ const sc = g => `${g.awayTeamScore}-${g.homeTeamScore}`, clk = g => `${g.timeRem
     check('a goal 5 s after the last box read: read at once all the same (1.29 waited until that box was 30 s old)', nStats(S) === 1 && pending().length === 1, [S.st.reads, pending().map(t => t.ms)]);
     skew += 4800; fireDue(); await tick();
     check('…and once more 4.8 s on', nStats(S) === 2, S.st.reads);
-    S.st.reads.length = 0; skew += 5000; S.st.game = G(1, 3, 1, 7, 0); S.storeGame(G(1, 3, 1, 7, 0)); await tick(); // (another goal 5 s later)
-    check('…a second goal 5 s after the last box read began: its read set for 6 s after that one (1.66 (c) review: at most one box read in 6 s a game; 1.29: a minute after the first), its second 4.8 s on', nStats(S) === 0 && gapped().length === 1 && Math.abs(gapped()[0].ms - 1000) < 200 && pending().length === 1 && Math.abs(pending()[0].ms - 4800) < 200, [S.st.reads, gapped().map(t => t.ms), pending().map(t => t.ms)]);
+    S.st.reads.length = 0; skew += 2000; S.st.game = G(1, 3, 1, 7, 0); S.storeGame(G(1, 3, 1, 7, 0)); await tick(); // (another goal 2 s later — 1.70.12 (l): BOX_SCORE_GAP 6 s → 3 s, so 5 s on became 2 s on, the read set a second later as before)
+    check('…a second goal 2 s after the last box read began: its read set for 3 s after that one (1.70.12 (l): at most one box read in 3 s a game; 6 s in 1.66 (c)\'s review; 1.29: a minute after the first), its second 4.8 s on', nStats(S) === 0 && gapped().length === 1 && Math.abs(gapped()[0].ms - 1000) < 200 && pending().length === 1 && Math.abs(pending()[0].ms - 4800) < 200, [S.st.reads, gapped().map(t => t.ms), pending().map(t => t.ms)]);
     skew += 1000; fireDue(); await tick();
     check('…which reads it a second later', nStats(S) === 1, S.st.reads);
     queue.length = 0; }
@@ -217,8 +217,8 @@ const sc = g => `${g.awayTeamScore}-${g.homeTeamScore}`, clk = g => `${g.timeRem
     skew += 2000; S.st.game = G(1, 3, 1, 7, 20); S.storeGame(G(1, 3, 1, 7, 20)); await tick();
     check('a second goal while the first one\'s box read is under way: no second read at once (never two at once)', nStats(S) === 1, S.st.reads);
     S.st.hold = null; open(); await tick(); await tick();
-    check('…once the first lands, the second goal\'s read set for 6 s after the first began (1.66 (c) review: at most one box read in 6 s a game)', nStats(S) === 1 && gapped().length === 1 && Math.abs(gapped()[0].due - (Date.now() + 4000)) < 300, [S.st.reads, gapped().map(t => t.due - Date.now())]);
-    skew += 4000; fireDue(); await tick();
+    check('…once the first lands, the second goal\'s read set for 3 s after the first began (1.70.12 (l): at most one box read in 3 s a game; 6 s in 1.66 (c)\'s review)', nStats(S) === 1 && gapped().length === 1 && Math.abs(gapped()[0].due - (Date.now() + 1000)) < 300, [S.st.reads, gapped().map(t => t.due - Date.now())]);
+    skew += 1000; fireDue(); await tick();
     check('…then read, one at a time', nStats(S) === 2 && S.st.maxFly <= 1, [S.st.reads, S.st.maxFly]);
     queue.length = 0; }
 

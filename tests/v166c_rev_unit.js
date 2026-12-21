@@ -168,12 +168,13 @@ const G0 = { id: ID, sport: 'nba', status: 'inprogress', period: 3, periodName: 
     const S = await panel('nba'); queue.length = 0;
     await basket(S, 60);
     check('R3 (guard) a basket with no box read in the last 6 s: Real\'s box read at once', stats(S) === 1, S.st.reads);
-    skew += 2000; await basket(S, 62);
-    const t1 = live().filter(t => t.ms >= 3000 && t.ms <= 4100);
-    check('R3 a basket 2 s after the last box read began: no read at once — one set for 6 s after that read (at most one box read in 6 s a game)', stats(S) === 1 && t1.length === 1, [S.st.reads, live().map(t => t.ms)]);
+    // (1.70.12 (l): BOX_SCORE_GAP 6 s → 3 s — the same steps on the 3 s scale: a basket 1 s on, a third 2 s on, the set read at 3 s)
+    skew += 1000; await basket(S, 62);
+    const t1 = live().filter(t => t.ms >= 1000 && t.ms <= 2100);
+    check('R3 a basket 1 s after the last box read began: no read at once — one set for 3 s after that read (at most one box read in 3 s a game; 6 s before 1.70.12 (l))', stats(S) === 1 && t1.length === 1, [S.st.reads, live().map(t => t.ms)]);
     skew += 1000; await basket(S, 64);
     check('…a third basket meanwhile folded into the one set (no read, no second timer)', stats(S) === 1 && live().filter(t => t.ms >= 1000 && t.ms <= 6000).length === 1, live().map(t => t.ms));
-    skew += 3100; if (t1.length) { t1[0].cleared = true; t1[0].fn(); } await sleep(30);
+    skew += 1100; if (t1.length) { t1[0].cleared = true; t1[0].fn(); } await sleep(30);
     check('…the one set reads the box at its time — one read for both baskets', stats(S) === 2, S.st.reads);
     skew += 7000; await basket(S, 66);
     check('…a basket 7 s after the last read began: at once', stats(S) === 3, S.st.reads);
