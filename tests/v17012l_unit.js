@@ -114,7 +114,7 @@ const NAMES = ['lpLeaseTake', 'cur', 'view', 'wrappedFetch', 'boxFastTick', 'rea
     const reads = []; let hold = null, pts = 4, change = true, bsc = [40, 38];
     const fetch = async url => { const p = new URL(url).pathname; reads.push({ p, at: Date.now() }); if (/\/stats$/.test(p) && hold) await hold; if (change) pts++; const body = /\/stats$/.test(p) ? BOX(pts, bsc[0], bsc[1]) : {}; return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body), clone() { return this; } }; };
     const store = { settings: { minConf: 60, apiKey: 'sk-ant-test', auto: false, learn: false, open: true } };
-    const S = L(NAMES, store, { fetch, win: XHR, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms || 0, 3)) });
+    const S = L([...NAMES, 'boxSoon'], store, { fetch, win: XHR, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms || 0, 3)) });
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
     const put = (o = {}) => { Object.assign(S.cur, { key: `nba:${o.id || ID}`, gameId: o.id || ID, sport: 'nba', watch: { id: o.id || ID, sport: 'nba' }, game: G({ id: o.id || ID, ...(o.g || {}) }), gameAt: Date.now(), data: recOf(), preds: o.noRec ? { pre: null, live: null, half: null, live2: null } : { pre: recOf(), live: null, half: null, live2: null }, liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: Date.now() - 30000, phase: o.phase || 'done' }); S.view.open = o.open !== false; };
     const n = () => reads.filter(x => /\/stats$/.test(x.p)).length;
@@ -132,14 +132,17 @@ const NAMES = ['lpLeaseTake', 'cur', 'view', 'wrappedFetch', 'boxFastTick', 'rea
     const lag = []; let ka = 40; for (let i = 0; i < 8; i++) { ka += 2; known(ka, 38); await step(S.lpEvery ? S.lpEvery().ms : 12000); lag.push(S.lp ? S.lp.lvl : null); }
     check('§3c Real\'s box behind the score known (its period rows at 40-38 while the panel knows 42…56-38): one level slower every two answers — 4 → 6 → 9 → 12 s', !!S.lp && lag[0] === 0 && lag[1] === 1 && lag[3] === 2 && lag[5] === 3 && lag[7] === 3, lag);
     // …and Real's box carrying a score first known less than the level's time ago: one faster
-    const up = []; for (let i = 0; i < 3; i++) { ka += 2; known(ka, 38); skew += 1000; bsc = [ka, 38]; await step(S.lpEvery ? S.lpEvery().ms - 1000 : 12000); up.push(S.lp ? S.lp.lvl : null); }
-    check('§3c2 …Real\'s box carrying the score first known under the level\'s time ago: one level faster each answer', up[0] === 2 && up[1] === 1 && up[2] === 0, up);
+    const up = []; for (let i = 0; i < 6; i++) { ka += 2; known(ka, 38); skew += 1000; bsc = [ka, 38]; await step(S.lpEvery ? S.lpEvery().ms - 1000 : 12000); up.push(S.lp ? S.lp.lvl : null); }
+    check('§3c2 …Real\'s box carrying the score first known under the level\'s time ago at two answers in a row: one level faster (the lead\'s 2c — one answer stepped a 10 s box back every time)', up[0] === 3 && up[1] === 2 && up[2] === 2 && up[3] === 1 && up[4] === 1 && up[5] === 0, up);
+    // (2c) a score's own read is evidence too: the box it brings behind the score, then a poll behind it — one level slower
+    { put(); if (S.lpReset) S.lpReset(); await step(4000); bsc = [40, 38]; skew += 4000; known(44, 38); if (S.boxSoon) S.boxSoon(Date.now()); await sleep(20); const l1 = S.lp ? S.lp.lag : null; await step(4000); const l2 = S.lp ? S.lp.lvl : null;
+      check('§3c3 a score\'s read whose box is behind the score, then a poll behind it: one level slower (the score\'s read is a poll of the box — in the harness it otherwise hid every lag of a 10 s box)', l1 === 1 && l2 === 1, { lagAfterScoreRead: l1, level: l2 }); }
     // stand-ins whose box Real refreshes only every 10 s and every 30 s, the game scoring every 7 s: the poll backs off by the lag rule
     const slowBox = async every => { put(); if (S.lpReset) S.lpReset(); let sa = 40, shown = [40, 38], lastRef = Date.now(), lastEv = Date.now(); const n0 = n(), t0 = Date.now(), lvs = [];
       bsc = shown.slice(); while (Date.now() - t0 < 4 * 60000) { const ms = S.lpEvery ? S.lpEvery().ms : 12000; skew += ms; while (Date.now() - lastEv >= 7000) { lastEv += 7000; sa += 2; } if (Date.now() - lastRef >= every) { lastRef = Date.now() - ((Date.now() - lastRef) % every); shown = [sa, 38]; } bsc = shown.slice(); known(sa, 38); run(); S.boxFastTick(); await sleep(15); lvs.push(S.lp ? S.lp.lvl : null); }
       bsc = [40, 38]; return { perMin: +((n() - n0) / ((Date.now() - t0) / 60000)).toFixed(1), slow: lvs.filter(x => x > 0).length, of: lvs.length, last: lvs.slice(-6) }; };
     const p10 = await slowBox(10000), p30 = await slowBox(30000);
-    check('§3k Real\'s box refreshed every 10 s / every 30 s while the game scores every 7 s: the poll backs off by the lag rule (1.70.10: 12 s whatever; 4 s would be 15 a minute)', p10.slow > 0 && p10.perMin < 14 && p30.slow > p30.of / 2 && p30.perMin < 9, { p10, p30 });
+    check('§3k Real\'s box refreshed every 10 s / every 30 s while the game scores every 7 s: the poll backs off by the lag rule (1.70.10: 12 s whatever; 4 s would be 15 a minute)', p10.slow >= p10.of * 0.4 && p10.perMin < 13 && p30.slow > p30.of * 0.8 && p30.perMin < 7, { p10, p30 }); // (2c: two fresh answers to step faster — a score every 7 s here keeps a 10 s box near 4 s about half the time)
     // the gates, one by one
     const none = async (what, o, extra) => { put(o); if (extra) extra(); const k = n(); await step(30000); await step(30000); return n() === k ? '' : what; };
     const realDoc = S.view; // (document.hidden is the loader's own)

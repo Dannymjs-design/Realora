@@ -41979,7 +41979,7 @@ Answer with the JSON object described by the response format.`;
         if (at > (+boxSoonWs || 0)) { boxSoonWs = at; boxGapSet(key, at, Math.max(last + gap, now + WS_WAIT_MS)); return; } // (else waited for WS_WAIT_MS; nothing heard by then: read)
       }
       boxSoonAt = now; boxFastAt = now;
-      boxReadP = readLiveBox(watch, () => cur.key === key, 'score').then(r => { if (r && !r.at) boxFastRest = Date.now() + 60000; else if (r?.at) boxSoonGot = r.at; if (r) boxDraw(); })
+      boxReadP = readLiveBox(watch, () => cur.key === key, 'score').then(r => { if (r && !r.at) boxFastRest = Date.now() + 60000; else if (r?.at) { boxSoonGot = r.at; if (!r.drop && cur.key === key && lp.key === key) lpAdapt(r.sc, cur.game, Date.now()); } if (r) boxDraw(); }) // (2c: a score's read is a poll of the box too — its answer is evidence for the lag rule; the score's own reads otherwise reset the poll's turn and hid every lag in the harness's 10 s box)
         .catch(() => { boxFastRest = Date.now() + 60000; }).finally(() => { boxReadP = null; });
     } catch { /* the live check reads the box */ }
   }
@@ -42024,8 +42024,8 @@ Answer with the JSON object described by the response format.`;
    * the tab is hidden … honor strict 120 ms read spacing, and auto-back off on any rate-limit response"). The fast box above, from 12 s to
    * 4 s, slower only on evidence that Real's own box lags the game (the lead's ruling, 2b): 4 → 6 → 9 → 12 s (LIVE_LEVELS) — two polled
    * answers in a row whose box is of a score behind the score the panel already knows (Real's store, /light — the box's own score is its
-   * period rows and last frame, pushBoxSc): one level slower; an answer whose box carries a score first known less than the level's time
-   * ago: one faster; a break, another game on screen or the tab back in front: 4 s again (lpReset). No score, no evidence: an unchanged box
+   * period rows and last frame, pushBoxSc): one level slower; two answers in a row whose box carries a score first known less than the
+   * level's time ago: one faster; a break, another game on screen or the tab back in front: 4 s again (lpReset). No score, no evidence: an unchanged box
    * is no sign Real is slow (in soccer or hockey nothing may have happened), so a quiet game stays at 4 s. A box heard from Real's own page (readLiveBox0's `heard`) is a box like a read's: the poll
    * waits its whole interval from it, so it stands down while Real's page brings it; while Real's socket has brought this game's box in the last minute (WS_ALIVE_MS) it asks at 1.70.10's 12 s at most, the socket's own box coming as Real sends it. 12 s while a reading of the game is being made
    * (LIVE_BUSY_MS — 1.70.10 read none), and in a second tab on the same game (one tab a game at the fast levels: the lease, LP_LEASE). Real's
@@ -42037,8 +42037,8 @@ Answer with the JSON object described by the response format.`;
   const LIVE_LEVELS = [4000, 6000, 9000, 12000], LIVE_BUSY_MS = 12000, LIVE_BACK1 = 12000, LIVE_BACK1_MS = 5 * 60000, LIVE_BACK2_MS = 10 * 60000, LIVE_STEP_SAME = 30000;
   const LP_LEASE = 'livePollLease', LP_LEASE_MS = 45000, LP_RENEW_MS = 20000; // (the lease renewed every 20 s, free after 45 s — bglLease's cadence)
   const WS_ALIVE_MS = 60000, WS_WAIT_MS = 2000; let boxSoonWs = 0;
-  const lp = { wsKey: '', wsAt: 0, lvl: 0, lag: 0, key: '', back: 0, backUntil: 0, stepAt: 0, h429: null, u429: 0, t: 0, leaseAt: 0 };
-  function lpReset() { lp.lvl = 0; lp.lag = 0; }
+  const lp = { wsKey: '', wsAt: 0, lvl: 0, lag: 0, fresh: 0, key: '', back: 0, backUntil: 0, stepAt: 0, h429: null, u429: 0, t: 0, leaseAt: 0 };
+  function lpReset() { lp.lvl = 0; lp.lag = 0; lp.fresh = 0; }
   /** The interval in force now → { ms, tag } (Infinity: no poll — the live check alone). */
   function lpEvery(now = Date.now()) {
     if (now < lp.backUntil) return lp.back < Infinity ? { ms: lp.back, tag: 'back12' } : { ms: Infinity, tag: 'back36' };
@@ -42055,13 +42055,15 @@ Answer with the JSON object described by the response format.`;
   }
   /** One polled answer of the game on screen: the score its box is of (pushBoxSc's [away, home], or null) against the score the panel
    *  knows now (`g`) and when that score was first known (scoreMark). Behind at two answers in a row: one level slower; the box carrying a
-   *  score first known less than the level's time ago — Real's box as fresh as the level can tell —: one faster; anything else: as it was. */
+   *  score first known less than the level's time ago — Real's box as fresh as the level can tell — at two answers in a row: one faster
+   *  (the lead's 2c); anything else: as it was. */
   function lpAdapt(bsc, g, at = Date.now()) {
     if (!bsc || !g) return;
     const ka = +g.awayTeamScore || 0, kh = +g.homeTeamScore || 0, behind = bsc[0] <= ka && bsc[1] <= kh && bsc[0] + bsc[1] < ka + kh;
-    if (behind) { if (++lp.lag >= 2) { lp.lvl = Math.min(LIVE_LEVELS.length - 1, lp.lvl + 1); lp.lag = 0; } return; }
+    if (behind) { lp.fresh = 0; if (++lp.lag >= 2) { lp.lvl = Math.min(LIVE_LEVELS.length - 1, lp.lvl + 1); lp.lag = 0; } return; }
     lp.lag = 0;
-    if (lp.lvl > 0 && bsc[0] === ka && bsc[1] === kh && scoreMark.key === cur.key && scoreMark.sc === `${ka}-${kh}` && at - scoreMark.at < LIVE_LEVELS[lp.lvl] && ka + kh > 0) lp.lvl--;
+    if (lp.lvl > 0 && bsc[0] === ka && bsc[1] === kh && scoreMark.key === cur.key && scoreMark.sc === `${ka}-${kh}` && at - scoreMark.at < LIVE_LEVELS[lp.lvl] && ka + kh > 0) { if (++lp.fresh >= 2) { lp.lvl--; lp.fresh = 0; } } // (2c: two such answers in a row — one let a box Real refreshes every 10 s back to 4 s after every step)
+    else lp.fresh = 0;
   }
   /** Real's rate limit on the box, seen as its kind's hold growing (realGetRaw0 / realGetApp's 429 — patRetry): the step down. */
   function lpSee429(sport, now = Date.now()) {
