@@ -217,6 +217,22 @@ const B = (S, k) => S.sldOf ? S.sldOf(`nba:5|${k}`) : null;
   T('F M n-5. the model line says "raw" only beside a raw figure (the layer on); off (a game lent, no layer) its words are 1.70.10\'s ("… over on track")', () => [/over raw$/.test(lOn) && /over on track$/.test(lOff), [lOn, lOff]]);
 }
 
+// ── F3. the clock inside a tracker line (fix round 3, the lead's item 2): every grade's colour at 4.5:1 or more on a card and a fold's card,
+//    worked out from the CSS constant's own values — the line's dim a colour, not an opacity (with .82 the grade scale's red was 4.36 / 4.11)
+{
+  const CSSv = load0(['CSS'], {}, FILE ? { file: FILE } : {}).CSS || '';
+  const rules = CSSv.replace(/\/\*[\s\S]*?\*\//g, '').split('}').map(r => r.split('{')).filter(x => x.length === 2).map(([sl, b]) => [sl.trim(), b.trim()]);
+  const ruleOf = sel => (rules.find(([sl]) => sl.split(',').map(x => x.trim()).includes(sel)) || [, ''])[1];
+  const vr = n => (CSSv.match(new RegExp(`--${n}:\\s*(#[0-9a-fA-F]{6})`)) || [])[1];
+  const hex = h => [0, 2, 4].map(i => parseInt(h.replace('#', '').slice(i, i + 2), 16));
+  const Lum = c => { const a = c.map(x => x / 255).map(x => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
+  const ratio = (fg, bg, op) => { const F = hex(fg), B = hex(bg), M = F.map((x, i) => Math.round(x * op + B[i] * (1 - op))); const x = Lum(M), y = Lum(B); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const tl = ruleOf('.trk .tl'), op = +((/opacity:\s*([\d.]+)/.exec(tl) || [, 1])[1]);
+  const out = [];
+  for (const g of ['ga', 'gb', 'gc', 'gd', 'gf']) for (const bg of ['card', 'card2']) { const r = ratio(vr(g), vr(bg), op); if (!(r >= 4.5)) out.push(`${g} on ${bg} ${r.toFixed(2)}`); }
+  T('F3. a tracker line\'s clock in every grade colour (.lc.g-a … .lc.g-f) at 4.5:1+ on a card and a fold\'s card — the line\'s dim a colour the stylesheet already has, no opacity (fix round 3; before: the red 4.36 / 4.11)', () => [!!tl && op === 1 && out.length === 0 && /color:\s*#d4d8df/.test(tl) && vr('gf') === '#ff5e57', { rule: tl, bad: out }]);
+}
+
 // ── m6. the version ──
 T('m6. @version 1.70.12 (the three parts, one release)', () => [/\/\/ @version\s+1\.70\.12\s*\n/.test(SRC), (/@version\s+(\S+)/.exec(SRC) || [])[1]]);
 done();
