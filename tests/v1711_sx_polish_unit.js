@@ -15,9 +15,10 @@ const a0 = SRC.indexOf('const CSS = `'), CSS = a0 > 0 ? SRC.slice(a0, SRC.indexO
 const rules = []; { const re = /([^{}]+)\{([^{}]*)\}/g; let m; while ((m = re.exec(CSS))) rules.push([m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim().replace(/\s+/g, ' '), m[2]]); }
 const rule = sel => rules.filter(([s]) => s === sel).map(([, b]) => b).join(';');
 
-const NAMES = ['view', 'cur', 'sxBarsSvg', 'sxSnaps', 'sxSnapHtml', 'sxModel', 'sxBlank', 'sxChartHtml', 'sxStripHtml', 'sxLogHtml', 'sxMatchHtml', 'sxOppBadge', 'sxLab',
-  'setMatch(f) { sxMatch = f; return true; }', 'setUi(v) { ui = v; }'];
+const NAMES = ['view', 'cur', 'sxBarsSvg', 'sxSnaps', 'sxSnapHtml', 'sxModel', 'sxBlank', 'sxChartHtml', 'sxStripHtml', 'sxLogHtml', 'sxMatchHtml', 'sxOppBadge', 'sxLab', 'sxKpiHtml', 'sxSplitHtml', 'sxMatch', 'sxAct',
+  'setMatch(f) { sxMatch = f; return true; }', 'setUi(v) { ui = v; }', 'setPh(v) { phoneIs = v; }', 'setT2(f) { sxT2 = f; return true; }', 'setRender(f) { render = f; }'];
 const S = load(NAMES.filter(has), {}, { file: FILE, win: { innerWidth: 1280 } });
+S.realMatch = S.sxMatch;
 if (S.setUi) S.setUi({ body: { scrollTop: 0 }, head: null });
 
 const G = (i, v, o = {}) => ({ gid: 100 + i, t: 1e12 - i * 864e5, d: `12/${20 - i}`, at: i % 2 ? '@' : 'vs', opp: 'RIV', oppTid: 902, home: !(i % 2), sc: '110-104', wl: 'W', min: `${30 + i}m`, v, ax: false, vol: [['FGA', 14]], box: [['MIN', 30 + i], ['PTS', v], ['REB', 7], ['FG', '12/25'], ['3FG', '4/10'], ['FTS', '7/8']], sea: 2026, post: false, ...o });
@@ -27,8 +28,8 @@ const VALS = [34, 39, 34, 28, 33, 38, 29, 22, 39, 33], GAMES = VALS.map((v, i) =
 {
   const svg = S.sxBarsSvg(GAMES, 32.5, { w: 366, key: 'k', proj: 24.8, sel: 103 });
   const vs = [...svg.matchAll(/<text class="v"/g)].map(m => m.index), pills = [...svg.matchAll(/<rect class="vb" x="([\d.]+)" y="([\d.]+)" width="(\d+)" height="([\d.]+)"/g)];
-  const before = vs.every(i => /<rect class="vb"[^>]*\/>$/.test(svg.slice(Math.max(0, i - 120), i)));
-  T('1a. every value label has its own pill right behind it (a <rect class="vb"> just before each <text class="v">)', () => [vs.length === 10 && pills.length === 10 && before, `${vs.length} values, ${pills.length} pills, each behind: ${before}`]);
+  const cxs = [...svg.matchAll(/<text class="v" x="([\d.]+)"/g)].map(m => +m[1]), before = svg.lastIndexOf('<rect class="vb"') < vs[0] && cxs.every((c, i) => pills[i] && Math.abs(+pills[i][1] + +pills[i][3] / 2 - c) <= 0.1);
+  T('1a. every value label has its own pill behind it, and every pill comes before every value (a later pill never covers the number beside it)', () => [vs.length === 10 && pills.length === 10 && before, `${vs.length} values, ${pills.length} pills, each behind: ${before}`]);
   const th = svg.indexOf('<line class="th"'), pj = svg.indexOf('<line class="pj"'), v0 = svg.indexOf('<rect class="vb"');
   T('1b. the pills paint after the dashed line and the dotted projection — the digits are never sliced by either', () => [th > 0 && pj > 0 && v0 > th && v0 > pj, `th ${th} pj ${pj} first pill ${v0}`]);
   // the pill under 28 / 29 covers the dashed 32.5 where the line crosses the label; and never its own bar's top
@@ -37,10 +38,10 @@ const VALS = [34, 39, 34, 28, 33, 38, 29, 22, 39, 33], GAMES = VALS.map((v, i) =
   const ok = pills.every(m => { const x = +m[1], y = +m[2], w = +m[3], h = +m[4], cx = x + w / 2, b = bars.find(q => cx > q.x && cx < q.x + q.w); return b && y + h <= b.y + 1e-9 && h >= 12 && w >= 14; });
   const cross = pills.filter(m => ty >= +m[2] && ty <= +m[2] + +m[4]).length;
   T('1c. each pill 12+ px tall around its 11 px digits, its bottom clear of its bar\'s top; the 32.5 line runs under the pills of the values on it', () => [ok && cross >= 1, `${cross} pill(s) across the line at y ${ty}`]);
-  T('1d. the pill is the card\'s colour, a little see-through', () => [/fill:var\(--card\)/.test(rule('.sxc .vb')) && /fill-opacity:\.9/.test(rule('.sxc .vb')), rule('.sxc .vb')]);
+  T('1d. the pill is the card\'s colour, a little see-through', () => [/fill:var\(--card\)/.test(rule('.sxc .vb')) && /fill-opacity:\.96/.test(rule('.sxc .vb')), rule('.sxc .vb')]);
   const sel = svg.indexOf('<rect class="sel"'), lastPill = svg.lastIndexOf('<rect class="vb"');
   T('1e. the tapped game\'s outline paints after the pills, so no pill covers its top edge', () => [sel > lastPill && lastPill > 0, `sel ${sel} last pill ${lastPill}`]);
-  const neg = S.sxBarsSvg([G(0, -6), G(1, 4)], -3.5, { w: 366, kind: 'spread' }), np = /<rect class="vb" x="[\d.]+" y="([\d.]+)"[^>]*\/><text class="v"[^>]*>−6</.exec(neg), nb = /<rect class="bu" x="[\d.]+" y="([\d.]+)" width="\d+" height="([\d.]+)"/.exec(neg);
+  const neg = S.sxBarsSvg([G(0, -6), G(1, 4)], -3.5, { w: 366, kind: 'spread' }), np = [...neg.matchAll(/<rect class="vb" x="[\d.]+" y="([\d.]+)"/g)][1], nb = /<rect class="bu" x="[\d.]+" y="([\d.]+)" width="\d+" height="([\d.]+)"/.exec(neg);
   T('1f. a value under its bar (a loss) has its pill too, below the bar\'s end', () => [!!np && !!nb && +np[1] >= +nb[1] + +nb[2], `${np && np[1]} vs ${nb && +nb[1] + +nb[2]}`]);
 }
 
@@ -55,8 +56,8 @@ const VALS = [34, 39, 34, 28, 33, 38, 29, 22, 39, 33], GAMES = VALS.map((v, i) =
   T('2b. the chip reads "Proj 24.8", as the dotted line and its legend do; a tap sets the line at 24.5 (its data-v) — its title says both', () => [pb[3] === '24.8' && pb[1] === '24.5' && /24\.8/.test(pb[2]) && /24\.5/.test(pb[2]), JSON.stringify(pb.slice(1))]);
   const lit = (h.match(/class="on"/g) || []).length;
   T('2c. which chip is lit still goes by the line: Posted 32.5 lit, "Proj 24.8" not', () => [lit === 1 && /class="on"[^>]*>Posted/.test(h) && /<button(?![^>]*class="on")[^>]*>Proj 24\.8</.test(h), `${lit} lit`]);
-  const hs = S.sxSnapHtml({ kind: 'spread', snaps: [{ k: 'proj', label: 'Proj', v: -5.5, x: 5.3 }], line: -5.5 });
-  T('2d. a margin\'s projection says its sign — "Proj +5.3" — and a tap sets the spread −5.5 (lit at −5.5)', () => [/>Proj \+5\.3</.test(hs) && /data-v="-5\.5"/.test(hs) && /class="on"/.test(hs), txt(hs)]);
+  const hs = S.sxSnapHtml({ kind: 'spread', snaps: [{ k: 'proj', label: 'Proj', v: -5.5, x: 5.3 }, { k: 'l10', label: 'L10', v: -2 }, { k: 'szn', label: 'SZN', v: 2 }], line: -5.5 });
+  T('2d. a projected margin of +5.3 is said as the spread its neighbours are — "Proj −5.3" beside "L10 −2 | SZN +2" — and a tap sets −5.5 (lit at −5.5)', () => [/>Proj −5\.3<[\s\S]*>L10 −2<[\s\S]*>SZN \+2</.test(hs) && /data-v="-5\.5"/.test(hs) && /class="on"/.test(hs), txt(hs)]);
   // sxModel's own projection, when the chip is where it comes from: the exact number, never the chip's line
   S.view.open = true;
   S.view.sx = { ...S.sxBlank(), mode: 'p', sel, stat: 'pts', part: 'full', line: 32.5, from: { mk: 'Points', st: 'xx', line: 32.5, proj: 24.8, part: 'full' }, back: {} };
@@ -80,7 +81,7 @@ const M0 = o => ({ ser: { st: 'ok' }, games: GAMES, cg: GAMES, st: { key: 'pts',
   T('3d. …and its column heads say FT and 3PT', () => [hs.includes('FT') && hs.includes('3PT') && !hs.includes('FTS') && !hs.includes('3FG'), hs.join(' | ')]);
   const soc = M0({ sel: { k: 'p', sp: 'soccer', id: 5, n: 'Ana Ruiz' }, st: { key: 'sot', label: 'Shots on target', short: 'SOT', kind: 'n' }, games: [G(0, 2, { box: [['MIN', 90], ['GOAL', 1], ['SOT', 2], ['CHANCE', 4], ['CC', 1]] })] });
   let sl = ''; try { sl = S.sxLogHtml(soc); } catch (e) { sl = 'threw ' + e; }
-  T('3e. soccer\'s CHANCE (shot attempts) is said SHOTS; a label not sure of (CC) is left as Real writes it', () => [/<th>SHOTS<\/th>/.test(sl) && !/<th>CHANCE<\/th>/.test(sl) && /<th>CC<\/th>/.test(sl), (sl.match(/<thead>[\s\S]*?<\/thead>/) || [''])[0]]);
+  T('3e. soccer\'s CHANCE (shot attempts) is said SHOTS, its CC (chances created) CHANCES', () => [/<th>SHOTS<\/th>/.test(sl) && !/<th>CHANCE<\/th>/.test(sl) && /<th>CHANCES<\/th>/.test(sl) && !/<th>CC<\/th>/.test(sl), (sl.match(/<thead>[\s\S]*?<\/thead>/) || [''])[0]]);
 }
 {
   const g = [G(0, 6), G(1, -3), G(2, 2)], svg = l => S.sxBarsSvg(g, l, { w: 366, kind: 'spread' }), pill = s => txt((/<text class="tpt"[^>]*>([^<]*)</.exec(s) || [])[1]);
@@ -91,7 +92,7 @@ const M0 = o => ({ ser: { st: 'ok' }, games: GAMES, cg: GAMES, st: { key: 'pts',
   const m = M0({ kind: 'spread', line: -2, proj: 5.3, st: { key: 'mar', label: 'Margin', short: 'MAR', kind: 'spread' }, sel: { k: 't', sp: 'nba', id: 902, n: 'Owls', key: 'LKP' }, k: 't', lens: 'game', games: g, cg: g });
   let ch = ''; try { ch = S.sxChartHtml(m); } catch (e) { ch = 'threw ' + e; }
   T('5d. the page draws the margin\'s pill as the caption says it: ">+2" beside "a margin over +2 covers, +2 pushes"', () => [/>&gt;\+2</.test(ch) && /a margin over \+2 covers, \+2 pushes/.test(txt(ch)), txt(ch).slice(0, 200)]);
-  T('5e. …and the projected margin signed in the legend: "dotted: the reading\'s projection +5.3"', () => [/dotted: the reading's projection \+5\.3/.test(txt(ch)), (txt(ch).match(/dotted:[^·]*/) || [''])[0]]);
+  T('5e. …and the projection said as a spread and as its margin: "dotted: the reading\'s projection −5.3 — a margin of +5.3"', () => [/dotted: the reading's projection −5\.3 — a margin of \+5\.3/.test(txt(ch)), (txt(ch).match(/dotted:[^·]*/) || [''])[0]]);
 }
 
 // ======== 4. a No's red stub
@@ -108,7 +109,7 @@ const M0 = o => ({ ser: { st: 'ok' }, games: GAMES, cg: GAMES, st: { key: 'pts',
   const tap = rule('.wrap.ph :is(.sxbar input,.sxv .fc button,.sxv .sw button,.sxv .btn,.sxk button,.sxln input,.sxbk,.sxpl .lnk,.sxag)');
   T('6a. every control of the page 40 px on a phone — the pills, the switches, the hit-rate cells, the line\'s − + and field, ‹, the search field', () => [/min-height:40px/.test(tap), tap]);
   T('6b. the AVG / MED / DIFF / STRK tiles are no buttons: no min-height, label and number on one line', () => { const r = rule('.wrap.ph :is(.sxk.k4,.sxk.k2)>div'); return [/flex-direction:row/.test(r) && !/min-height/.test(r) && /display:flex/.test(rule('.wrap.ph :is(.sxk.k4,.sxk.k2)')), r]; });
-  T('6c. the hit-rate cells tight: 11 px lines for the window and the count, 16 for the %, 1 px padding', () => [/line-height:11px/.test(rule('.wrap.ph .sxk button :is(i,small)')) && /line-height:16px/.test(rule('.wrap.ph .sxk button b')) && /padding:1px 2px/.test(rule('.wrap.ph .sxk button')), '']);
+  T('6c. the hit-rate cells tight: 12 px lines for the window and the count, 16 for the %, 3 px of padding off the border', () => [/line-height:12px/.test(rule('.wrap.ph .sxk button :is(i,small)')) && /line-height:16px/.test(rule('.wrap.ph .sxk button b')) && /padding:3px 2px/.test(rule('.wrap.ph .sxk button')), '']);
   T('6d. the gaps between the rows 6 px or less on a phone, the head\'s ‹ taking no more than its row (−6 px each way)', () => { const g = rule('.wrap.ph :is(.sxe,.sxpt,.sxlens,.sxln,.sxr)'); return [/margin-bottom:6px/.test(g) && /margin:-6px 0/.test(rule('.wrap.ph .sxbk')) && /margin:2px 0 6px/.test(rule('.wrap.ph .sxsub')), g]; });
   T('6e. the links and ×s 40 px on a phone from padding with negative margins (no taller row), the log\'s rows 40 px', () => [/padding:12px 0;margin:-12px 0/.test(rule('.wrap.ph :is(.sxsub .lnk,.sxfl .lnk)')) && /min-height:40px/.test(rule('.wrap.ph :is(.sxsh .lnk,.sxx)')) && /height:40px/.test(rule('.wrap.ph .sxlog tr')), '']);
   T('6f. (guard) no text under 11 px in the page\'s rules', () => { const bad = rules.filter(([s, b]) => /\.sx/.test(s) && /font-size:\s*([\d.]+)px/.test(b) && +/font-size:\s*([\d.]+)px/.exec(b)[1] < 11); return [!bad.length, bad.map(x => x[0]).join(' | ')]; });
@@ -125,26 +126,70 @@ const M0 = o => ({ ser: { st: 'ok' }, games: GAMES, cg: GAMES, st: { key: 'pts',
   const h = mh({});
   T('7a. a player\'s page, his side\'s numbers not held: the opponent\'s column alone — no column of dashes', () => [(h.match(/<th>/g) || []).length === 2 && !/<td>–<\/td>/.test(h) && /<th>RIV<\/th>/.test(h), (h.match(/<thead>[\s\S]*?<\/thead>/) || [''])[0]]);
   T('7b. the heading says whose numbers they are, in plain words — never "· feed" or "· memo"', () => [/Opponent · RIV/.test(txt(h)) && /Real's own numbers and league ranks/.test(txt(h)) && !/· (feed|memo)\b/.test(txt(h)), txt(h).slice(0, 140)]);
-  T('7c. the badge: points — the opponent\'s defence as Real lists it, "RIV\'s defence allows 111.3 · #1 on Real", saying it is the team\'s, not a position\'s', () => [/RIV's defence allows 111\.3 · #1 on Real/.test(txt(h)) && /not a position's/.test(h), txt(h).slice(0, 200)]);
+  T('7c. the badge names its stat in Real\'s words: "RIV · opponent points 111.3 · team rank #1 on Real", its title saying it is the team\'s, not a position\'s', () => [/RIV · opponent points 111\.3 · team rank #1 on Real/.test(txt(h)) && /not a position's/.test(h), txt(h).slice(0, 200)]);
   const pa = mh({ st: { key: 'pa', label: 'Pts + Ast', short: 'P+A', kind: 'n' } });
-  T('7d. (guard) no row of the stat\'s words (Pts + Ast): no badge — never a made-up defence against a position', () => [!/defence allows|offence puts up/.test(txt(pa)) && /<th>RIV<\/th>/.test(pa), txt(pa).slice(0, 120)]);
+  T('7d. (guard) no row of the stat\'s words (Pts + Ast): no badge — never a made-up defence against a position', () => [!/class="sxob"/.test(pa) && /<th>RIV<\/th>/.test(pa), txt(pa).slice(0, 120)]);
   const st = mh({ st: { key: 'stl', label: 'Steals', short: 'STL', kind: 'n' } });
-  T('7e. (guard) a defence\'s own count (its steals) is no "allows": no badge for steals', () => [!/defence allows|offence puts up/.test(txt(st)), txt(st).slice(0, 120)]);
+  T('7e. (guard) a defence\'s own count (its steals) is no "allows": no badge for steals', () => [!/class="sxob"/.test(st), txt(st).slice(0, 120)]);
   const q1 = mh({ part: 'q1' });
-  T('7f. (guard) a part (1Q) against a whole season\'s row: no badge', () => [!/defence allows/.test(txt(q1)), '']);
+  T('7f. (guard) a part (1Q) against a whole season\'s row: no badge', () => [!/class="sxob"/.test(q1), '']);
   const ag = mh({ k: 't', lens: 'against', sel: { k: 't', sp: 'nba', id: 901, n: 'Owls', key: 'LKP' } });
-  T('7g. a side\'s Against: the opponent\'s own offence, "RIV\'s offence puts up 116.6 · #24 on Real"', () => [/RIV's offence puts up 116\.6 · #24 on Real/.test(txt(ag)), txt(ag).slice(0, 200)]);
+  T('7g. a side\'s Against: the opponent\'s own, "RIV · points 116.6 · team rank #24 on Real"', () => [/RIV · points 116\.6 · team rank #24 on Real/.test(txt(ag)), txt(ag).slice(0, 200)]);
   const gm = mh({ k: 't', lens: 'game', st: { key: 'tot', label: 'Total points', short: 'TOT', kind: 'n' }, sel: { k: 't', sp: 'nba', id: 901, n: 'Owls', key: 'LKP' } });
-  T('7h. (guard) the Game lens (two sides\' sum): no badge', () => [!/defence allows|offence puts up/.test(txt(gm)), '']);
+  T('7h. (guard) the Game lens (two sides\' sum): no badge', () => [!/class="sxob"/.test(gm), '']);
   set(ROWS.map((r, i) => ({ ...r, us: String(100 + i), usRank: i + 1 })));
   const two = mh({ k: 't', sel: { k: 't', sp: 'nba', id: 901, n: 'Owls', key: 'LKP' } });
   T('7i. both sides held: both columns, "Matchup · LKP vs RIV"', () => [(two.match(/<th>/g) || []).length === 3 && /Matchup · LKP vs RIV/.test(txt(two)), txt(two).slice(0, 100)]);
   if (S.setMatch) S.setMatch(() => ({ st: 'ok', rows: [{ label: 'Goals against', us: '2.9', them: '3.1', usRank: 9, themRank: 20 }], src: 'memo' }));
   const nh = mh({ sel: { k: 't', sp: 'nhl', id: 5, n: 'Hawks', key: 'ICV' }, k: 't', lens: 'for', st: { key: 'g', label: 'Goals', short: 'G', kind: 'n' } });
-  T('7j. the game on screen\'s comparison is said so ("this game\'s comparison"); hockey\'s goals → the opponent\'s goals against', () => [/this game's comparison/i.test(txt(nh)) && /RIV's defence allows 3\.1 · #20 on Real/.test(txt(nh)), txt(nh).slice(0, 200)]);
+  T('7j. the game on screen\'s comparison is said so ("this game\'s comparison"); hockey\'s goals → the opponent\'s goals against', () => [/this game's comparison/i.test(txt(nh)) && /RIV · goals against 3\.1 · team rank #20 on Real/.test(txt(nh)), txt(nh).slice(0, 200)]);
   if (S.setMatch) S.setMatch(() => ({ st: 'ok', rows: [{ label: 'Def · Opponent points', us: '', them: '111.3', usRank: null, themRank: null }], src: 'feed' }));
   const nr = mh({});
-  T('7k. a row with no rank from Real: the badge names no rank', () => [/RIV's defence allows 111\.3 on Real/.test(txt(nr)) && !/#\d/.test((txt(nr).match(/defence allows[^·]*/) || [''])[0]), txt(nr).slice(0, 160)]);
+  T('7k. a row with no rank from Real: the badge names no rank', () => [/RIV · opponent points 111\.3 on Real/.test(txt(nr)) && !/team rank/.test(txt(nr)), txt(nr).slice(0, 160)]);
+}
+// ======== the review of 4be920c: what it found, each wrong on that build
+{
+  const r = (label, them, rk = 5) => ({ label, them: String(them), themRank: rk });
+  const B = (label, rows, o = {}) => { try { const x = S.sxOppBadge({ st: { label }, part: 'full', kind: 'n', k: 'p', lens: 'for', sel: { sp: 'nba' }, ...o }, rows, 'OPP'); return x && x.txt; } catch (e) { return 'threw ' + e; } };
+  const AG = { k: 't', lens: 'against' }, NHL = { sel: { sp: 'nhl' } };
+  for (const [st, bad, good, o] of [['Points', 'Opp points in the paint', 'Opponent points'], ['Threes made', 'Opp 3-pointers attempted', 'Opp 3-pointers made'], ['Goals', 'Expected goals against', 'Goals against'], ['Rebounds', 'Opp offensive rebounds', 'Opp rebounds'],
+    ['Rebounds', 'Offensive rebounds', 'Rebounds', AG], ['Goals', 'Power play goals', 'Goals', { ...AG, ...NHL }], ['Touchdowns', 'Passing touchdowns allowed', 'Touchdowns allowed']])
+    T(`r3. ${st}: never "${bad}", listed first or last`, () => { const a = B(st, [r(bad, 1), r(good, 2)], o), b = B(st, [r(good, 2), r(bad, 1)], o), c = B(st, [r(bad, 1)], o), w = `OPP · ${good[0].toLowerCase()}${good.slice(1)} 2 · team rank #5 on Real`; return [a === w && b === w && c === null, [a, b, c].join(' | ')]; });
+  T('r3h. "per game" and Real\'s short forms: "Goals against per game", "OPPG", "opp ppg", and "ppg" for a side\'s Against', () => { const L = [B('Goals', [r('Goals against per game', 2.9)], NHL), B('Points', [r('ppg', 110), r('Def · OPPG', 111.3)]), B('Points', [r('opp ppg', 111.3)]), B('Points', [r('Def · oppg', 111.3), r('ppg', 110)], AG)]; return [/goals against per game 2\.9/.test(L[0]) && /OPPG 111\.3/.test(L[1]) && /opp ppg 111\.3/.test(L[2]) && /ppg 110/.test(L[3]), L.join(' | ')]; });
+  T('r3i. none for steals, blocks, turnovers, sacks or strikeouts (whose they are reads backwards)', () => { const L = [['Steals', 'Opp steals'], ['Blocks', 'Opp blocks'], ['Turnovers', 'Opp turnovers'], ['Sacks', 'Sacks allowed'], ['Strikeouts', 'Opp strikeouts']].map(([a, b]) => B(a, [r(b, 7.9)])); return [L.every(x => x === null), L.join(' | ')]; });
+  T('r3j. none for a rank of 0 or below', () => { const L = [0, -1].map(k => B('Points', [r('Opponent points', 111.3, k)])); return [L.every(x => x === null), L.join(' | ')]; });
+  T('r3k. every row Real gives is looked through, the table still 16: a row past the 16th has its badge', () => {
+    S.setT2(() => ({ st: [...Array.from({ length: 17 }, (_, i) => ['Offense', `Thing ${i}`, '1', 2]), ['Defense', 'Opponent points', '111.3', 1]] }));
+    let M = null; try { M = S.realMatch({ k: 't', sp: 'nba', id: 901 }, 902); } catch (e) { M = { e: String(e) }; }
+    if (S.setMatch) S.setMatch(() => M); const h = S.sxMatchHtml(M0({ k: 't', sel: { k: 't', sp: 'nba', id: 901, n: 'Owls', key: 'LKP' } }));
+    return [M.rows && M.rows.length === 16 && /opponent points 111\.3/.test(h), `${M.rows && M.rows.length} rows; ${M.e || ''}`]; });
+}
+{
+  const svg = S.sxBarsSvg(GAMES, 32.5, { w: 366 }), w28 = [...svg.matchAll(/<rect class="vb"[^>]*width="(\d+)"/g)].map(m => +m[1]);
+  T('r5. the pills 5 px each side of their digits ("28": 13.4 + 10), so no dash butts against a number', () => [w28.every(w => w >= 20) && Math.max(...w28) >= 24, w28.join(',')]);
+  const many = S.sxBarsSvg(Array.from({ length: 20 }, (_, i) => G(i, 27, { ax: true, d: '1/1', opp: 'A', at: 'vs', min: '' })), 27.5, { w: 366 }), P = [...many.matchAll(/<rect class="vb" x="([\d.-]+)"[^>]*width="(\d+)"/g)].map(m => [+m[1], +m[1] + +m[2]]);
+  T('r5b. …never wider than reaches the pill beside it', () => [P.length === 20 && P.every((p, i) => !i || P[i - 1][1] <= p[0] + 2), P.slice(0, 3).join(' | ')]);
+}
+{
+  const wide = VALS.map((v, i) => G(i, v, { d: ['12/19', '12/16', '12/13', '12/11', '12/8', '12/6', '12/3', '12/1', '11/28', '11/25'][i], at: [1, 3, 4, 5, 7, 9].includes(i) ? '@' : 'vs', opp: ['GRV', 'BEL', 'EWK', 'SNC', 'RIV', 'DUN', 'MDW', 'PTH', 'CDP', 'FHV'][i] })), h = S.sxChartHtml(M0({ games: wide, cg: wide })), w = +(/<svg class="sxc" width="(\d+)"/.exec(h) || [])[1];
+  T('r6. a desktop chart the box holds (over 380, under 392 px) is not faded; one that scrolls is', () => { const L = Array.from({ length: 20 }, (_, i) => G(i, 20 + i)); return [w > 380 && w <= 392 && !/class="sxcw sxs"/.test(h) && /class="sxcw sxs"/.test(S.sxChartHtml(M0({ games: L, cg: L }))), `${w} px`]; });
+}
+{
+  const L = Array.from({ length: 22 }, (_, i) => G(i, 20 + i, { d: `11/${30 - i}` })), n = h => (h.match(/<tr class="[^"]*" data-act="sxBar"/g) || []).length, at = (ph, q = {}) => { S.setPh(ph); try { return S.sxLogHtml(M0({ games: L, q: { ...M0({}).q, ...q } })); } finally { S.setPh(false); } };
+  T('r7. a phone\'s log: the newest 10, then "▸ 12 more games"', () => { const h = at(true); return [n(h) === 10 && /data-act="sxLog">▸ 12 more games</.test(h), `${n(h)} rows`]; });
+  T('r7b. …the rest once tapped, or when the tapped bar\'s game is among them (never when it is among the 10)', () => { const a = [n(at(true, { lg: true })), n(at(true, { bar: 115 })), n(at(true, { bar: 103 }))]; return [a.join() === '22,22,10', a.join()]; });
+  T('r7c. the desktop keeps every row', () => { const h = at(false); return [n(h) === 22 && !/sxLog/.test(h) && n(at(true)) === 10, `${n(h)}`]; });
+  T('r7d. the tap opens it in tab memory; each new player or team begins with it closed', () => { S.view.sx = { ...S.sxBlank(), mode: 'p', sel: { k: 'p', sp: 'nba', id: 1 } }; if (S.setRender) S.setRender(() => {}); const a = S.view.sx.lg; S.sxAct('sxLog', { dataset: {} }); const b = S.view.sx.lg; S.view.sx = null; return [a === false && b === true && S.sxBlank().lg === false, `${a} ${b}`]; });
+}
+{
+  const st = S.sxStripHtml(M0({ q: { ...M0({}).q, bar: 100 } }));
+  T('r8a. the strip\'s pairs each whole with the separator before it, a line\'s first separator clipped off — none dangles', () => [/<span><i>·<\/i>FT 7\/8<\/span>/.test(st) && /white-space:nowrap/.test(rule('.sxps span')) && /overflow:hidden/.test(rule('.sxps')) && /margin-left:-12px/.test(rule('.sxps>div')) && /width:12px/.test(rule('.sxps i')), txt(st).slice(0, 90)]);
+  const sg = G(0, 4, { vol: [['SH', 4], ['xG', 0.4]], box: [['GOAL', 1], ['CHANCE', 4], ['CC', 1]] }), so = o => M0({ sel: { k: 'p', sp: 'soccer', id: 5, n: 'Ana Ruiz' }, st: { key: 'sh', label: 'Shots', short: 'SH', kind: 'n' }, games: [sg], cg: [sg], ...o });
+  T('r8b. soccer\'s Shots: the log has them once (SH, no SHOTS column), and the strip too', () => { const l = S.sxLogHtml(so({})), t = txt(S.sxStripHtml(so({ q: { ...M0({}).q, bar: 100 } }))); return [!/<th>SHOTS<\/th>/.test(l) && /<th>SH<\/th>/.test(l) && (t.match(/\b(SH|SHOTS)\b/g) || []).length === 1, t]; });
+  const c = { avg: -1.8, med: 2, diff: -3.8, strk: { n: 1, side: 'o' }, w: {}, lo: -35, hi: 28, home: { avg: 2.5, n: 4, h: 2 } };
+  T('r8c. a margin\'s MED signed beside its AVG ("−1.8", "+2"), its range "−35 to +28"', () => { const k = txt(S.sxKpiHtml(c, { kind: 'spread' })), p = txt(S.sxSplitHtml(M0({ kind: 'spread', calc: c }))); return [/AVG −1\.8 MED \+2 /.test(k) && /RANGE −35 to \+28/.test(p) && /HOME \+2\.5/.test(p), `${k.slice(-60)} / ${p}`]; });
+  T('r8d. a count\'s stay as they were: "MED 2", "RANGE 22–47"', () => { const k = txt(S.sxKpiHtml(c, { kind: 'n' })), p = txt(S.sxSplitHtml(M0({ calc: { ...c, lo: 22, hi: 47 } }))); return [/MED 2 /.test(k) && /RANGE 22–47/.test(p), p]; });
+  T('r8e. a phone\'s AVG / MED / DIFF the same width, STRK what it needs', () => [/flex:1 1 0/.test(rule('.wrap.ph .sxk.k4>div')) && /flex:0 1 auto/.test(rule('.wrap.ph .sxk.k4>div:last-child')), rule('.wrap.ph .sxk.k4>div')]);
 }
 // ======== the version
 T('v. @version 1.71.1 or later', () => { const v = (/@version\s+([\d.]+)/.exec(SRC) || [])[1] || ''; const [a, b, c] = v.split('.').map(Number); return [a > 1 || (a === 1 && (b > 71 || (b === 71 && c >= 1))), v]; });
