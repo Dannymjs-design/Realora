@@ -18419,7 +18419,7 @@ Answer with the JSON object described by the response format.`;
     .pin { background: none; border: 0; cursor: pointer; font-size: 13px; color: var(--dim); opacity: .8; filter: grayscale(1); padding: 3px 5px; margin: -3px 0; min-width: 24px; } /* (1.70.10 a: a12) */
     .pin.on { opacity: 1; filter: none; color: var(--txt); }
     .lbq .bqg { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 2px 6px; margin-top: 3px; } .lbq .bqs { display: none; } .lbq .bqc { display: block; padding: 2px 5px; border: 1px solid var(--line2); border-radius: 6px; font-variant-numeric: tabular-nums; } .lbq .bqc.on { border-color: var(--line); } .lbq .bqc > span:first-child { display: block; } .lbq .bqc > .dim { font-size: 11px; } .lbq .bqn { white-space: nowrap; }
-    .hsc { flex: none; display: inline-flex; align-items: center; gap: 5px; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; margin-right: 8px; padding-right: 8px; border-right: 1px solid var(--line); } .hsc i { width: 6px; height: 6px; border-radius: 50%; background: var(--red); flex: none; } .hsc .hgclk { color: var(--mid); } .hsc .hlv { font-size: 11px; letter-spacing: .06em; color: var(--dim); } .wrap.ph .hsc { font-size: 15px; } .psc { color: var(--dim); font-weight: 500; } .wrap.ph .head:has(> .hpk) { flex-wrap: wrap; row-gap: 0; } .wrap.ph .head:has(> .hpk) .hsc { border: 0; } .wrap.ph .head b.hpk { flex: 1 0 100%; font-size: 13px; font-weight: 550; color: var(--dim); } .wrap.ph.shut .hpk { display: none; } .live[data-hs] > .sc, .live[data-hs] > .per, .live[data-hs]:not(:has(> :not(i, .lv, .sep, .sc, .per))) { display: none; } .lhd .lc, .gtot .lc { color: inherit !important; } .pin:hover { opacity: 1; }
+    .hsc { flex: none; display: inline-flex; align-items: center; gap: 5px; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; margin-right: 8px; padding-right: 8px; border-right: 1px solid var(--line); } .hsc i { width: 6px; height: 6px; border-radius: 50%; background: var(--red); flex: none; } .hsc .hgclk { color: var(--mid); } .hsc .hlv { font-size: 11px; letter-spacing: .06em; color: var(--dim); } .wrap.ph .hsc { font-size: 15px; } .psc { color: var(--dim); font-weight: 500; } .wrap.ph .head:has(> .hpk) { flex-wrap: wrap; row-gap: 0; } .wrap.ph .head:has(> .hpk) .hsc { border: 0; } .wrap.ph .head b.hpk { flex: 1 0 100%; font-size: 13px; font-weight: 550; color: var(--dim); } .wrap.ph.shut .hpk { display: none; } .live[data-hs] > .sc, .live[data-hs] > .per, .live[data-hs]:not(:has(> :not(i, .lv, .sep, .sc, .per))) { display: none; } .lhd .lc:not(.stp), .gtot .lc:not(.stp) { color: inherit !important; } .pin:hover { opacity: 1; }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); flex: none; box-shadow: 0 0 0 3px rgba(91,157,255,.14); }
     .dot.busy { animation: pulse 1s infinite; } .dot.err { background: var(--red); box-shadow: 0 0 0 3px rgba(255,77,79,.14); } .dot.paused { background: var(--mid); box-shadow: 0 0 0 3px rgba(244,192,68,.16); } .dot.done { background: var(--ok); box-shadow: 0 0 0 3px rgba(52,209,122,.14); } .dot.off { background: #636366; box-shadow: none; }
     @keyframes pulse { 50% { opacity: .3; } }
@@ -18549,9 +18549,8 @@ Answer with the JSON object described by the response format.`;
     .trk { margin: 7px 0 2px; font-size: 11.5px; font-weight: 550; }
     .trk .now { font-weight: 750; } .trk .dim { font-weight: 450; }
     .t-ok { color: var(--ok); } .t-mid { color: var(--mid); } .t-bad { color: var(--bad); }
-    .trk .tl { color: #d4d8df; font-weight: 450; } /* (1.70.12, fix round 3: the line's dim as a colour, not an opacity — an opacity of .82 took the clock coloured inside it down too: the grade scale's red, .lc.g-f, 4.36:1 on a card, 4.11:1 on a fold's card; now 5.97 / 5.55) */
+    .trk .tl { color: #d4d8df; font-weight: 450; } /* (1.70.12 r3: a colour, not .82 opacity — the clock in it kept 4.5:1) */
     .lt .lc, .lp { font-variant-numeric: tabular-nums; } .lp { font-weight: 700; color: var(--txt); } .lp.pv { font-weight: inherit; color: inherit; }
-    .lc.stp, .gclk.stp { opacity: .5; } /* 1.29: the clock is stopped (a timeout, a whistle, a review) */
     .lc.g-a, .lp.g-a, .rk2 b.lp.g-a { color: var(--ga); } .lc.g-b, .lp.g-b, .rk2 b.lp.g-b { color: var(--gb); } .lc.g-c, .lp.g-c, .rk2 b.lp.g-c { color: var(--gc); } .lc.g-d, .lp.g-d, .rk2 b.lp.g-d { color: var(--gd); } .lc.g-f, .lp.g-f, .rk2 b.lp.g-f { color: var(--gf); } /* 1.35: the time left and the projection coloured (tlCls / pjCls / refCls) */
     .lc, .lp { transition: color .6s; }
     /* 1.29 the calm band: neutral colours only */
@@ -18646,6 +18645,7 @@ Answer with the JSON object described by the response format.`;
     .wrap.ph.shut > .card { border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 8px 26px rgba(0,0,0,.55); }
     .wrap.ph.shut .card > :not(.head) { display: none !important; }
     .wrap.ph.shut .head { min-height: 46px; padding: 6px 10px 6px 14px; border-bottom: 0; } .wrap.ph.shut .head b { max-width: 52vw; font-size: 14px; }
+    .lc.stp, .gclk.stp { color: var(--mute); } /* 1.29: a stopped clock — 1.70.12 r4: grey, not .5 opacity; last, so it wins by order */
   `;
 
   let host = null, root = null, ui = null;
@@ -20315,21 +20315,21 @@ Answer with the JSON object described by the response format.`;
    * moment (what it had then and what was still to come then) and says so; the next box prices it from its own moment again. The score's
    * lines are Real's score, pushed as it changes: never held back. Only the game on screen as it is (cur.game itself — never a moment made up from it) with its own box (cur.boxMom: the board
    * the box was read at, readLiveBox and a reading's own read; none while a reading's box is lent). → { g: the game as at the box, mins } or null. */
-  function boxThen(game, box) {
-    const m = cur.boxMom, g0 = cur.game;
-    if (!m || !game || !g0 || game !== g0 || box !== cur.liveBox || m.key !== cur.key || m.at !== cur.boxAt || !m.where || !(Date.now() - m.at > BOX_OLD) || !isLive(game)) return null;
-    let w = null; try { w = JSON.parse(m.where); } catch { w = null; }
+  function boxThen(game, box, part = 'pl') { // (fix round 4 — M-N1: part — 'pl' the players' rows, 'tb' the team box: each at its own moment)
+    const m = cur.boxMom, g0 = cur.game, mm = m && (part === 'tb' ? m.tb : m.pl) || m;
+    if (!m || !game || !g0 || game !== g0 || box !== cur.liveBox || m.key !== cur.key || m.at !== cur.boxAt || !mm.where || !(Date.now() - mm.at > BOX_OLD) || !isLive(game)) return null;
+    let w = null; try { w = JSON.parse(mm.where); } catch { w = null; }
     if (!Array.isArray(w)) return null;
     const sc = String(w[8] || '').split('-').map(Number), sp = cur.sport;
     const g = { ...game, period: w[0], periodName: w[1], timeRemainingMinutes: w[2], timeRemainingSeconds: w[3], clockDecimal: w[4], status: w[7], additionalInfo: { ...(game.additionalInfo || {}), displayMinutes: w[5], displaySeconds: w[6] }, ...(sc.length === 2 && sc.every(Number.isFinite) ? { awayTeamScore: sc[0], homeTeamScore: sc[1] } : {}) };
     if (!isLive(g)) return null;
     const f1 = fracLeftRaw(g, sp), f2 = fracLeftRaw(game, sp);
-    return Number.isFinite(f1) && Number.isFinite(f2) && f1 > f2 + 0.01 ? { g, mins: Math.max(2, Math.round((Date.now() - m.at) / 60000)) } : null;
+    return Number.isFinite(f1) && Number.isFinite(f2) && f1 > f2 + 0.01 ? { g, mins: Math.max(2, Math.round((Date.now() - mm.at) / 60000)) } : null;
   }
   function trackPick(t, isProp, rec, game, box, o) {
     if (o && (o.noNote || o.noEn) && !(saMute > 0) && (rec?.sport || cur.sport) === 'soccer') return saQuiet(() => trackPick(t, isProp, rec, game, box, o)); // (1.70.1 (w2) review: as trackPick0)
     let then = null;
-    if (!(o && o.boxNow) && (isProp || countsOf(t))) { try { then = boxThen(game, box); } catch { then = null; } }
+    if (!(o && o.boxNow) && (isProp || countsOf(t))) { try { then = boxThen(game, box, isProp ? 'pl' : 'tb'); } catch { then = null; } }
     let r0 = trackPick0(t, isProp, rec, then ? then.g : game, box, false, false, o || {}); // (o.noEn, 1.29 review: the price without the pulled goalie's empty net — the live check's drift trigger)
     if (then && !r0) { then = null; r0 = trackPick0(t, isProp, rec, game, box, false, false, o || {}); } // (review of 1.63.15: a reading newer than the box can't be priced from before its own moment — the clock now, as before)
     const r = then && r0 && !r0.done ? { ...r0, txt: `${r0.txt} · as Real's box had it ${then.mins} min ago`, boxThen: then.mins, ...(r0.nums ? { nums: { ...r0.nums, ticks: false, bt: then.mins, note: [r0.nums.note, `as Real's box had it ${then.mins} min ago`].filter(Boolean).join(' · ') } } : {}) } : r0; // (bt: its range is held, never re-kept from the box's moment — bandHold)
@@ -30161,8 +30161,8 @@ Answer with the JSON object described by the response format.`;
         const c = lv && Number.isFinite(lv.p) ? Math.round(100 * lv.p) : c0, bar = lineBar(t, alt);
         // (1.70.12, fix round 1 — review U's P6: in play a spread's or a winner's chip once shown stays until it is PRD_HYS points under the bar —
         //  no blinking at the bar with a draw a second; the % shown is the true one. A total's or a team total's chip never: the totals' 85 % is
-        //  the owner's own rule. Tab memory only — prdHold, by game, period and line.)
-        const hk = `${cur.key}|${prdOfMk(t.market)}|${t.market}|${pk}`, hy = !!lv && !/total/i.test(t.market) && /spread|winner|handicap/i.test(t.market);
+        //  the owner's own rule. Tab memory only — prdHold, by game, period and kind of line.)
+        const hy = !!lv && !/total/i.test(t.market) && /spread|winner|handicap/i.test(t.market), hk = `${cur.key}|${prdOfMk(t.market)}|${(/spread|winner|handicap/i.exec(t.market) || [''])[0].toLowerCase()}`; // (fix round 4 — U-N2: the hold by the period and the kind of line, never the pick's words — a chip moving between its main and its safer line keeps it)
         if (!(c >= bar) && !(hy && prdHold.has(hk) && c >= bar - PRD_HYS)) { prdHold.delete(hk); return ''; }
         if (hy) { prdHold.set(hk, 1); while (prdHold.size > 200) prdHold.delete(prdHold.keys().next().value); }
         const w = /winner/i.test(t.market) ? `${pk} to win` : /team total/i.test(t.market) && !String(pk).startsWith(t.team) ? `${t.team} ${pk}` : pk;
@@ -40390,7 +40390,7 @@ Answer with the JSON object described by the response format.`;
   /** (1.70.2) One render is one frame: the clock shown as it began (lbHeld) holds for every card it draws — lbShownNow. */
   function renderNow() { const h = lbHeld; if (!h) lbHeld = lbShownNow(); try { glRoScope(renderNow0); } finally { lbHeld = h; } } // (1.70.5: glRoScope — the games index read once a drawing)
   function renderNow0() {
-    try { bdLast = Date.now(); bdSig = boxSigNow; bdOld = !!cur.boxAt && bdLast - cur.boxAt > BOX_OLD - 15000; } catch { /* (1.70.12 (l): what this draw shows of the box — boxDraw) */ }
+    try { bdLast = Date.now(); bdSig = boxSigNow; bdForce = false; bdOld = !!cur.boxAt && bdLast - cur.boxAt > BOX_OLD - 15000; } catch { /* (1.70.12 (l): what this draw shows of the box — boxDraw) */ }
     try { const w0 = root && typeof root.querySelector === 'function' ? root.querySelector('.wrap') : null; if (w0 && w0.classList) { w0.classList.toggle('nkb', nkLow()); w0.classList.toggle('inplay', !!(cur.game && isLive(cur.game))); } } catch { /* where it was */ }
     try { if (ui && ui.find && ui.find.classList) ui.find.classList.toggle('has', !!String(view.find || '').trim()); } catch { /* display only (1.70.6: the phone's chips shown while the box has words) */ }
     try { endWatch(); } catch { /* only timers: the live check wraps the game up */ }
@@ -41842,7 +41842,7 @@ Answer with the JSON object described by the response format.`;
     // (1.70.12 (l): at most one /stats start in BOX_SCORE_GAP (3 s) for the game on screen, whatever asks — the poll, a score, the end, the
     //  live check: a read asked sooner waits for that mark, counted as under way from it — boxFlying, so nothing starts beside it)
     const now0 = Date.now(), m0 = boxMark(), from = Math.max(now0, m0 ? m0 + BOX_SCORE_GAP : 0); /* (fix round 2 — R-F4: from the last one actually sent too) */ boxFlying.add(from); boxStart = { key: cur.key, at: from }; // (1.66 (c): the box reads under way, by when each began — boxScoreFire: never two at once; boxStart: the game's last read began then — at most one a score's every BOX_SCORE_GAP)
-    try { if (from > now0) { await sleep(from - now0); if (!still() || !cur.watch || cur.watch.id !== watch.id || document.hidden) return null; } return await readLiveBox0(watch, still, how); } // (a tab hidden while it waited: nothing read)
+    try { if (from > now0) { await sleep(from - now0); if (!still() || !cur.watch || cur.watch.id !== watch.id || document.hidden) return null; if (boxSent.key === cur.key && boxSent.at > now0 && Date.now() - boxSent.at < BOX_SCORE_GAP) return null; if (how !== 'check' && !view.open) return null; } return await readLiveBox0(watch, still, how); } // (a tab hidden while it waited: nothing read) (fix round 4 — R-N2: its gates looked at again once its turn comes — a /stats of the game sent meanwhile by anyone, a reading's gathering too, or the panel folded meanwhile (the live check's own read aside): the turn given up)
     finally { boxFlying.delete(from); if (!boxFlying.size && boxAfter) { const a = boxAfter; boxAfter = null; setTimeout(() => boxScoreFire(a.key, a.at, a.floor), 0); } } // (a score that came while it was under way: its own game's read as soon as it lands — keyed by the score's game, never the read's)
   }
   /* 1.70.12 (l) — the one writer of the game on screen's box. Every box goes through readLiveBox0: the panel's own reads (`how`: 'poll', 'score',
@@ -41858,7 +41858,17 @@ Answer with the JSON object described by the response format.`;
     if (!still() || !cur.watch || cur.watch.id !== watch.id) return null;
     if (st && !heard && boxHeard.key === key && boxHeard.at > boxAt) { liveSt.drop++; return { at: +cur.boxAt || boxAt, drop: true }; } // (1.70.12 (l): asked before the last box heard from Real's page — set aside)
     if (st && heard && (+cur.boxAt || 0) > boxAt) return null; // (1.70.12 (l): a heard box older than the box held)
-    if (st) { const m0 = cur.boxMom, per = st.gameBoxScore?.periods; cur.boxAt = boxAt; cur.boxMom = { at: boxAt, key, where, rows: per ? { per, where } : m0 && m0.key === key && m0.rows && m0.rows.per === cur.livePeriods ? m0.rows : null }; boxSeen = { at: boxAt, key, sc, where, settled }; } // (1.63.15: the game's moment the box is of — boxThen; rows: the period rows' own — rowsBehind)
+    if (st) { // (1.63.15: the game's moment the box is of — boxThen; rows: the period rows' own — rowsBehind)
+      // (1.70.12, fix round 4 — M-N1: each part of the box keeps the moment it was really read at. A socket frame stamps only what it carried —
+      //  its player rows (pl), its game box (gb: the period rows and the team boxes) —; what it didn't carry keeps the held part's own moment,
+      //  so a frame of one player's row never passes the held period rows or team boxes off as current — rowsBehind, boxThen's team box —,
+      //  and never counts as a whole box for the poll's and the live check's turn — boxGbSeen, boxWholeAt)
+      const m0 = cur.boxMom, same = !!(m0 && m0.key === key), P = heard && heard.part, pl = !P || P.pl, gb = !P || P.gb, per = st.gameBoxScore?.periods, now = { at: boxAt, where };
+      cur.boxAt = boxAt;
+      cur.boxMom = { at: boxAt, key, where, rows: per && gb ? { per, where } : same && m0.rows && m0.rows.per === cur.livePeriods ? m0.rows : null, pl: pl || !same ? now : m0.pl || { at: m0.at, where: m0.where }, tb: gb || !same ? now : m0.tb || { at: m0.at, where: m0.where } };
+      if (gb) boxGbSeen = { key, at: boxAt };
+      boxSeen = { at: boxAt, key, sc, where, settled };
+    }
     if (st?.playerBoxScores) { cur.liveBox = st.playerBoxScores; boxReadSet(st.playerBoxScores, boxAt); if (watch.sport === 'nhl') goalieSee(cur.liveBox, watch.id); partSnapNote(cur.game, st.playerBoxScores, watch.sport); } if (st?.gameBoxScore?.periods) cur.livePeriods = st.gameBoxScore.periods; if (st?.gameBoxScore?.teamBoxScores) cur.liveTeamBox = st.gameBoxScore.teamBoxScores; if (st?.stats) cur.liveInjuries = st.stats.injuries || []; if (st) frSee(watch.id, st);
     if (st) pushSee(watch, st, boxAt); // (1.65.0 d: Real's run, hockey's momentum line, the shots in the team box — the tiles' who's pushing now)
     if (st) dgSee(watch, st, boxAt); // (1.68.0 (a): each side's field goals at Real's clock — the Spread tile's scoring drought, dgHtml)
@@ -41918,7 +41928,7 @@ Answer with the JSON object described by the response format.`;
       if (!watch || cur.key !== key || !cur.game || playedOut(cur.game) || document.hidden || !view.open) return; // (the final's wrap-up reads the box) (fix round 2 — R-F1: folded, the live check's read alone)
       if (liveChecking || boxReadP || !canRead() || Date.now() - clientOff < 60000 || pausedFor() > 0 || staleFor() > 0 || !boxReaders(watch)) return;
       if (Date.now() - (+cur.boxAt || 0) < 4800) return; // (the box is a few seconds old already)
-      boxReadP = readLiveBox(watch, () => cur.key === key, 'end').then(r => { if (r) boxDraw(); }).catch(() => {}).finally(() => { boxReadP = null; }); // (1.70.12 (l): drawn by boxDraw — once a second at most, only when what the box shows moved)
+      boxReadP = readLiveBox(watch, () => cur.key === key, 'end').then(r => { if (r) boxDraw(true); }) /* (fix round 4 — M-N2: the end-of-regulation box drawn as 1.70.10 drew it, whatever the redraw signature says — its moment moves the lines' words) */.catch(() => {}).finally(() => { boxReadP = null; }); // (1.70.12 (l): drawn by boxDraw — once a second at most, only when what the box shows moved)
     } catch { /* the live check reads the box */ }
   }
   const BOX_SOON_MS = 4800, BOX_OWE_MAX = 1; // (1.66 (c): 8 s → 4.8 s, and the box's 30 s age, the minute between these reads and the 20 s after a live check gone — the read is at once)
@@ -42082,8 +42092,9 @@ Answer with the JSON object described by the response format.`;
     const h = patHold.size ? patHold.get(`/games/#/sport/${sport}/stats`) : null, u = h ? +h.until || 0 : 0;
     if (!h || !(u > 0) || (h === lp.h429 && !(u > lp.u429))) return; lp.h429 = h; lp.u429 = u; liveSt.e429++; // (a new hold — Real's answer had ended the last, patOk — or the same one grown: a refusal)
     if (now - lp.stepAt < LIVE_STEP_SAME) return; // (the same refusal's retries and give-up)
+    const was = now < lp.backUntil ? lp.back : 0;
     if (now < lp.backUntil) { lp.back = Infinity; lp.backUntil = now + LIVE_BACK2_MS; } else { lp.back = LIVE_BACK1; lp.backUntil = now + LIVE_BACK1_MS; }
-    lp.stepAt = now; liveSt.steps++;
+    lp.stepAt = now; if (lp.back !== was) liveSt.steps++; // (fix round 4 — R-N1: the 🔧 line's "stepped down" counts a change of level only — a hold re-armed at the live check's 36 s alone is a refusal seen, e429)
   }
   /** The poll's time at each interval (the 🔧 line), counted on the 300 ms turn while it is on. */
   function lpTime(tag, now) { if (lp.t && now - lp.t < 2000) liveSt.lvl[tag] = (liveSt.lvl[tag] || 0) + (now - lp.t); lp.t = now; }
@@ -42097,7 +42108,7 @@ Answer with the JSON object described by the response format.`;
       if (!latestRec(cur.preds) || !boxReaders(watch)) { lp.t = 0; return; }
       const ev = lpEvery(now); lpTime(ev.tag, now);
       if (!(ev.ms < Infinity)) return;
-      if (now - (+cur.boxAt || 0) < ev.ms || now - boxFastAt < ev.ms || now < boxFastRest || now - lastLiveCheck < 3000) return;
+      if (now - Math.min(+cur.boxAt || 0, boxWholeAt()) < ev.ms || now - boxFastAt < ev.ms || now < boxFastRest || now - lastLiveCheck < 3000) return; // (fix round 4 — M-N1: a frame of player rows alone never stands for the whole box's turn)
       if (liveChecking || boxReadP || boxFlying.size || !canRead() || now - clientOff < 60000 || pausedFor() > 0 || staleFor() > 0) return;
       if (patBusy(`/games/#/sport/${watch.sport}/stats`, now)) return; // (1.70.12 (l): a kind Real is holding is waited out)
       if (ev.ms < BOX_FAST_MS) lpLeaseTake(now);
@@ -42110,7 +42121,8 @@ Answer with the JSON object described by the response format.`;
    * (one timer for the whole panel), and only when what the box shows moved since the last draw (boxSigNow against bdSig, which every
    * draw records — renderNow0) or the box drawn last was near BOX_OLD (its "as Real's box had it N min ago" words go). The clock and its
    * lines stay tickLiveNow's. */
-  let bdLast = 0, bdT = null, bdSig = null, bdOld = false, boxSigNow = null, boxLast = null, boxHeard = { key: '', at: 0 };
+  let bdLast = 0, bdT = null, bdSig = null, bdOld = false, boxSigNow = null, boxLast = null, boxHeard = { key: '', at: 0 }, boxGbSeen = { key: '', at: 0 }, bdForce = false; // (bdForce: the end-of-regulation box drawn whatever its signature — fix round 4, M-N2) (boxGbSeen: the last box with its game box — the period rows and team boxes —, read or heard: fix round 4, M-N1)
+  const boxWholeAt = () => (boxGbSeen.key === cur.key ? +boxGbSeen.at || 0 : 0);
   let bdPress = 0, bdHover = false, bdBusyAt = 0, bdDocOn = false, bdSelAt = 0; // (1.70.12, fix round 1 — L-2 / L-3: a press in the panel, the mouse over it, since when a box's draw has waited)
   const BD_MS = 1000, BD_HOVER_MS = 4000, BD_BUSY_MAX = 5000, BD_BUSY_LOOK = 250;
   /** (1.70.12, fix round 1 — L-2) The owner is in the middle of something in the panel: a pointer down in it (a tap or a drag under way), or
@@ -42123,10 +42135,11 @@ Answer with the JSON object described by the response format.`;
       return !!sel && !sel.isCollapsed && sel.rangeCount > 0 && !!sel.anchorNode && (sel.anchorNode === host || (!!root && typeof root.contains === 'function' && root.contains(sel.anchorNode)));
     } catch { return false; }
   }
-  function boxDraw() {
+  function boxDraw(force = false) {
     try {
+      if (force) bdForce = true;
       if (!host || !document.documentElement.contains(host) || view.settings) return;
-      if (bdSig === boxSigNow && !bdOld) return;
+      if (bdSig === boxSigNow && !bdOld && !bdForce) return;
       const now = Date.now(), wait = ms => { if (!bdT) bdT = setTimeout(() => { bdT = null; try { boxDraw(); } catch { /* the next box or draw */ } }, ms); };
       if (bdBusy()) { if (!bdBusyAt) bdBusyAt = now; if (now - bdBusyAt < BD_BUSY_MAX) { wait(BD_BUSY_LOOK); return; } } // (L-2: until the press ends or the selection goes — 5 s at most, then drawn all the same)
       const due = bdLast + (bdHover ? BD_HOVER_MS : BD_MS); // (L-3: with the mouse resting over the panel, a box is drawn every 4 s at most — so a title can be read; away from it, once a second)
@@ -42148,7 +42161,7 @@ Answer with the JSON object described by the response format.`;
   const liveSt = { rd: {}, page: 0, ws: { seen: 0, took: 0, off: 0 }, store: 0, drop: 0, lvl: {}, e429: 0, steps: 0 };
   function liveStTook(how) { if (how === 'page') liveSt.page++; else if (how === 'ws') liveSt.ws.took++; else liveSt.rd[how] = (liveSt.rd[how] || 0) + 1; }
   /** A box heard for the game on screen → readLiveBox0 with it (sync: no read). */
-  function boxHeardTake(st, at, how) { readLiveBox0(cur.watch, () => true, how, { st, at }).catch(() => {}); }
+  function boxHeardTake(st, at, how, part = null) { readLiveBox0(cur.watch, () => true, how, { st, at, part }).catch(() => {}); } // (fix round 4 — M-N1: part, what a socket frame carried — { pl, gb }: the rest of the box keeps the moment it was read at)
   /** Real's page's own /stats answer of game `id` (a whole box: not a page of a long one) — heard, never asked for. */
   function boxFromPage(id, sport, j, at = Date.now()) {
     try {
@@ -42179,7 +42192,7 @@ Answer with the JSON object described by the response format.`;
     if (!rows.some(r => ids.has(String(r.id))) && gb == null) return false; // (1.70.12, fix round 2 — R-F2: taken only when it proves its game — a row of the box held, or team boxes naming both sides; a stats-only or empty frame is set aside and touches nothing)
     const byId = new Map(base.map(r => [String(r && r.id), r])); for (const r of rows) byId.set(String(r.id), r);
     const st = { ...b.st, playerBoxScores: [...byId.values()], gameBoxScore: gb != null ? gb : b.st.gameBoxScore, stats: sp != null ? { ...(b.st.stats || {}), ...sp } : b.st.stats };
-    boxHeardTake(st, at, 'ws'); lp.wsKey = cur.key; lp.wsAt = at; boxDraw(); return true;
+    boxHeardTake(st, at, 'ws', { pl: rows.length > 0, gb: gb != null }); lp.wsKey = cur.key; lp.wsAt = at; boxDraw(); return true;
   }
   /** The 🔧 report's line (counts only — never a frame's content, an address or an id). */
   function liveStReport() {
@@ -42248,7 +42261,7 @@ Answer with the JSON object described by the response format.`;
         // (1.28: the Projections tab's live numbers come from the same box — the one read a minute; for the tab alone never sooner than 45 s
         // after the last, so opening the tab — projWake — adds no second read within the minute. 1.29: the box a score Real's store pushed
         // brought forward, under PROJ_GAP (45 s) old, is this minute's — the score moved the minute's read, it didn't add one)
-        const fresh = Date.now() - (+cur.boxAt || 0) < PROJ_GAP, tabOnly = !boxReaders(watch, false);
+        const fresh = Date.now() - Math.min(+cur.boxAt || 0, boxWholeAt()) < PROJ_GAP, tabOnly = !boxReaders(watch, false); // (fix round 4 — M-N1: the whole box's time — a rows-only frame never skips the read that brings the period rows)
         // (1.29 review: …while the board still shows the score that box was read at — a score since (the store's, or this /light's) is read
         // in this round, as 1.28 did, and owed; one owed is paid back by a round whose box nothing on the scoreboard has moved since — boxOwe)
         const brought = !!boxSoonGot && cur.boxAt === boxSoonGot && boxSeen.at === cur.boxAt && boxSeen.key === cur.key;

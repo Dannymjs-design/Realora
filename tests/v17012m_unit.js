@@ -233,6 +233,25 @@ const B = (S, k) => S.sldOf ? S.sldOf(`nba:5|${k}`) : null;
   T('F3. a tracker line\'s clock in every grade colour (.lc.g-a … .lc.g-f) at 4.5:1+ on a card and a fold\'s card — the line\'s dim a colour the stylesheet already has, no opacity (fix round 3; before: the red 4.36 / 4.11)', () => [!!tl && op === 1 && out.length === 0 && /color:\s*#d4d8df/.test(tl) && vr('gf') === '#ff5e57', { rule: tl, bad: out }]);
 }
 
+// ── F4. a stopped clock (fix round 4 — U-N1, the lead's ruling): the muted grey at full opacity, 4.5:1+ on a card and a fold's card, winning
+//    over the grade colours by order, and no opacity under 1 left on any clock (1.29's half opacity put it at 2.3–4.0:1)
+{
+  const CSSv = load0(['CSS'], {}, FILE ? { file: FILE } : {}).CSS || '';
+  const flat = CSSv.replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = flat.split('}').map(r => r.split('{')).filter(x => x.length === 2).map(([sl, b], i) => [sl.trim().split(',').map(x => x.trim()), b.trim(), i]);
+  const vr = n => (CSSv.match(new RegExp(`--${n}:\\s*(#[0-9a-fA-F]{6})`)) || [])[1];
+  const hex = h => [0, 2, 4].map(i => parseInt(h.replace('#', '').slice(i, i + 2), 16));
+  const Lum = c => { const a = c.map(x => x / 255).map(x => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
+  const ratio = (fg, bg) => { const x = Lum(hex(fg)), y = Lum(hex(bg)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const stp = rules.filter(([sl]) => sl.includes('.lc.stp') && sl.includes('.gclk.stp')).pop(), col = stp && (/color:\s*var\(--([a-z0-9]+)\)/.exec(stp[1]) || [])[1];
+  const rC = col ? ratio(vr(col), vr('card')) : 0, rC2 = col ? ratio(vr(col), vr('card2')) : 0;
+  const clockSel = /\.(lc|gclk|hgclk|lt|tl)\b/;
+  const dim = rules.filter(([sl, b]) => sl.some(x => clockSel.test(x)) && /opacity:\s*0?\.\d/.test(b)).map(([sl, b]) => `${sl.join(',')} {${b}}`);
+  const lastGrade = Math.max(...rules.filter(([sl]) => sl.some(x => /^\.lc\.g-[a-f]$/.test(x))).map(r => r[2]));
+  const inh = rules.find(([sl, b]) => sl.some(x => /^\.lhd \.lc/.test(x)) && /inherit !important/.test(b));
+  T('F4. a stopped clock (.lc.stp, .gclk.stp) is the muted grey at full opacity: 4.5:1+ on a card and a fold\'s card, after every grade colour (order, no !important), the tiles\' head clock\'s inherit leaving it out, and no opacity under 1 on any clock (fix round 4 — U-N1; before: opacity .5, 2.3–4.0:1)', () => [!!stp && col === 'mute' && !/opacity/.test(stp[1]) && !/!important/.test(stp[1]) && rC >= 4.5 && rC2 >= 4.5 && stp[2] > lastGrade && !!inh && inh[0].every(x => /:not\(\.stp\)/.test(x)) && dim.length === 0, { rule: stp && stp[1], card: +rC.toFixed(2), card2: +rC2.toFixed(2), dim, inh: inh && inh[0] }]);
+}
+
 // ── m6. the version ──
 T('m6. @version 1.70.12 (the three parts, one release)', () => [/\/\/ @version\s+1\.70\.12\s*\n/.test(SRC), (/@version\s+(\S+)/.exec(SRC) || [])[1]]);
 done();

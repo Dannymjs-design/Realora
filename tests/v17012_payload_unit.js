@@ -179,10 +179,10 @@ const one = (sport, X, Y, t) => {
   }
   // ================= c3. no price, odds or Kalshi word in the new words, in every request of every league (the safety review's R-F8, fix round 2)
   {
-    const PRICE = /odds|moneyline|price|kalshi|\$|\(-?\d{3}\)|[+-]1\d\d\b/i, un = m => JSON.parse(`"${m}"`); // (the section's own true words — "no lines" — trip none of these)
+    const PRICE = /odds|moneyline|price|kalshi|\$|\(-?\d{3}\)|[+-]1\d\d\b|\bevens\b|\b[1-9]\.\d{2}\b/i /* (fix round 4 — R-N4: decimal odds, "1.91"-style — the section's numbers carry one decimal at most —, and "evens" / "at evens") */, un = m => JSON.parse(`"${m}"`); // (the section's own true words — "no lines" — trip none of these)
     const bad = []; let n = 0;
     for (const [sp, xs] of Object.entries(sent)) for (const x of xs) { const b = body(x.body); for (const m of [...(b.match(BLOCK_RE) || []), ...(b.match(LINE_RE) || [])]) { n++; const z = un(m); if (PRICE.test(z)) bad.push(`${sp} ${x.k}: ${(z.match(PRICE) || [''])[0]} — ${z.slice(0, 100)}`); } }
-    T(`c3. every PERIOD SHARES section and PERIOD SPREADS line sent (${n}, every league's requests) holds no price-like form and nothing of Kalshi's ("(-110)", "+150", "$", "price", "moneyline", "odds", "Kalshi")`, () => [n > 0 && bad.length === 0, bad.slice(0, 3)]);
+    T(`c3. every PERIOD SHARES section and PERIOD SPREADS line sent (${n}, every league's requests) holds no price-like form and nothing of Kalshi's ("(-110)", "+150", "1.91", "evens", "$", "price", "moneyline", "odds", "Kalshi")`, () => [n > 0 && bad.length === 0, bad.slice(0, 3)]);
   }
   // ================= d. the counts
   let all = 0; const sum = { stretch: 0, block: 0, line: 0, named: 0 };

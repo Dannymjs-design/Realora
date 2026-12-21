@@ -8,6 +8,7 @@
 //   R-F6 the score read's wait for the socket asks whether the box held is of the score now;
 //   the redraw signature reads the last frame of the box's differential and momentum, not only their counts.
 // (R-F7 is in v17012l_unit §1, R-F8 in v17012_payload_unit, R's cautions on L-2 / L-3 in tests/v17012m.js.)
+// Fix round 4 adds the re-checks: M-N1 (a socket frame stamps only what it carries), M-N2, R-N1, R-N2; R-N5 makes the guards compare differences.
 // The worlds are tests/_vt_world.js: the whole script on a virtual clock against a stand-in Real (made-up answers in Real's shapes).
 // Run: node tests/v17012r_unit.js   (ends "N checks, 0 wrong")
 const path = require('path'), { execFileSync } = require('child_process');
@@ -89,18 +90,21 @@ const S6 = s => +(s / 1000).toFixed(2);
     const a = ws0();
     check(`R-F2 ${what}: set aside, counted — the box, the injuries, the stats and the socket's mark untouched`, held() === h0 && a.off === (b.off || 0) + 1 && (a.took || 0) === (b.took || 0) && S.lp.wsKey === '', { ws: a, wsKey: S.lp.wsKey });
   }
+  const tk0 = (S.liveSt && S.liveSt.ws.took) || 0; // (fix round 4 — R-N5: the guards compare differences, so they pass before the fix too)
   S.wsHeard({ playerBoxScores: [row(1, A, 12)] }, Date.now());
-  check('R-F2 (guard) a frame with a row of the box held: taken, through the one writer', (S.cur.liveBox || []).some(r => r.id === 1 && r.statValues[0].value === '12') && S.lp.wsKey === `nba:${ID}`, S.liveSt && S.liveSt.ws);
+  check('R-F2 (guard) a frame with a row of the box held: taken, through the one writer', (S.cur.liveBox || []).some(r => r.id === 1 && r.statValues[0].value === '12') && S.liveSt.ws.took === tk0 + 1 && S.lp.wsKey === `nba:${ID}`, S.liveSt && S.liveSt.ws);
+  const tk1 = S.liveSt.ws.took;
   S.wsHeard({ gameBoxScore: { periods: [{ sequence: 1, label: '1st', awayTeamScore: 22, homeTeamScore: 18 }], teamBoxScores: [{ teamId: A, statValues: [] }, { teamId: H, statValues: [] }] } }, Date.now());
-  check('R-F2 (guard) a frame whose team boxes name both sides: taken', S.liveSt && S.liveSt.ws && S.liveSt.ws.took === 2, S.liveSt && S.liveSt.ws);
+  check('R-F2 (guard) a frame whose team boxes name both sides: taken', S.liveSt && S.liveSt.ws && S.liveSt.ws.took === tk1 + 1, S.liveSt && S.liveSt.ws);
   // R-F3
   const box0 = JSON.stringify(S.cur.liveBox), pg0 = (S.liveSt && S.liveSt.page) || 0;
   const url = `https://web.realapp.com/games/${ID}/sport/nba/stats`;
   const got = await S.realGetApp(`/games/${ID}/sport/nba/stats`, async u => new Resp(u, BOX(30)).json());
   await new Promise(r => setTimeout(r, 30));
   check('R-F3 the panel\'s own /stats through Real\'s reader: its answer handed back, never taken as Real\'s page\'s box (no "heard", the box held untouched)', !!got && got.playerBoxScores && ((S.liveSt && S.liveSt.page) || 0) === pg0 && JSON.stringify(S.cur.liveBox) === box0, { page: S.liveSt && S.liveSt.page });
+  const pg1 = (S.liveSt && S.liveSt.page) || 0;
   await new Resp(url, BOX(31)).json(); await new Promise(r => setTimeout(r, 30));
-  check('R-F3 (guard) Real\'s page\'s own /stats answer (not the panel\'s): heard, its box taken', ((S.liveSt && S.liveSt.page) || 0) === pg0 + 1 && (S.cur.liveBox || []).some(r => r.id === 1 && r.statValues[0].value === '31'), { page: S.liveSt && S.liveSt.page });
+  check('R-F3 (guard) Real\'s page\'s own /stats answer (not the panel\'s): heard, its box taken', ((S.liveSt && S.liveSt.page) || 0) === pg1 + 1 && (S.cur.liveBox || []).some(r => r.id === 1 && r.statValues[0].value === '31'), { page: S.liveSt && S.liveSt.page });
   // ================================================================================================================================
   // The redraw signature: the last frame of the box's lists
   // ================================================================================================================================
@@ -110,6 +114,54 @@ const S6 = s => +(s / 1000).toFixed(2);
     check('the redraw signature moves when the last frame of the differential moves at the same count', S.boxSigOf(fr(4)) !== S.boxSigOf(fr(5)));
     check('…and the momentum\'s', S.boxSigOf(mo(0.2)) !== S.boxSigOf(mo(0.4)));
     check('(guard) the same box, the same signature', S.boxSigOf(fr(4)) === S.boxSigOf(fr(4)));
+  }
+  // ================================================================================================================================
+  // Fix round 4 — the re-checks: M-N1 (each part of the box at the moment it was really read), M-N2, R-N1, R-N2
+  // ================================================================================================================================
+  {
+    // M-N1, the reviewer's probe (recheck/wsrows.js) as a check: a box read at 4:00 of the 2nd quarter, the game now at 9:00 of the 3rd, then a
+    // socket frame of one player's row alone
+    const S4 = load(['readLiveBox0', 'boxFromWs', 'cur', 'rowsBehind', 'scoreAt', 'trackPick', 'boxThen'], { settings: { minConf: 75 } }, { file: FILE, win: { XMLHttpRequest: class {} }, setTimeout: (f, ms) => setTimeout(f, Math.min(ms || 0, 3)) });
+    const Gm = o => ({ id: 7, sport: 'nba', status: 'inprogress', awayTeamId: 1, homeTeamId: 2, ...o });
+    const rw = (id, t, pts) => ({ id, playerId: id, teamId: t, player: { firstName: 'P', lastName: 'N' + id }, statValues: [{ label: 'min', value: '10' }, { label: 'pts', value: String(pts) }] });
+    const tb = (a, h) => [{ teamId: 1, statValues: [{ label: 'pts', value: String(a) }, { label: 'fga', value: '40' }] }, { teamId: 2, statValues: [{ label: 'pts', value: String(h) }, { label: 'fga', value: '38' }] }];
+    const per = (q2a, q2h) => [{ sequence: 1, label: '1st', awayTeamScore: 25, homeTeamScore: 25 }, { sequence: 2, label: '2nd', awayTeamScore: q2a, homeTeamScore: q2h }, { sequence: 3, label: '3rd', awayTeamScore: null, homeTeamScore: null }, { sequence: 4, label: '4th', awayTeamScore: null, homeTeamScore: null }];
+    const g1 = Gm({ period: 2, periodName: '2nd', timeRemainingMinutes: 4, timeRemainingSeconds: 0, awayTeamScore: 50, homeTeamScore: 48 });
+    Object.assign(S4.cur, { sport: 'nba', key: 'nba:7', game: g1, watch: { id: 7, sport: 'nba' }, preds: {} });
+    const st1 = { playerBoxScores: [rw(1, 1, 20), rw(2, 2, 18)], gameBoxScore: { periods: per(25, 23), teamBoxScores: tb(50, 48) }, stats: {} };
+    await S4.readLiveBox0(S4.cur.watch, () => true, 'page', { st: st1, at: Date.now() - 150000 });
+    const g2 = Gm({ period: 3, periodName: '3rd', timeRemainingMinutes: 9, timeRemainingSeconds: 0, awayTeamScore: 66, homeTeamScore: 60 }); S4.cur.game = g2;
+    const rec = { sport: 'nba', label: 'A @ H', names: { a: ['AWY'], h: ['HOM'] }, kind: 'pre', frac: 1, fracRaw: 1, pred: { projected_points: { away: 112, home: 108 } } };
+    const P = () => { const r = S4.trackPick({ market: '2nd Half Total', pick: 'Over 112.5', team: 'game', counts: 'score', confidence: 50, reason: '' }, false, rec, S4.cur.game, S4.cur.liveBox); return r ? [+r.p.toFixed(4), r.nums && r.nums.have] : null; };
+    const before = { rb: S4.rowsBehind('nba', S4.cur.game, 2), p: P() };
+    S4.boxFromWs({ playerBoxScores: [rw(1, 1, 26)] }, Date.now()); await new Promise(r => setTimeout(r, 20));
+    const after = { rb: S4.rowsBehind('nba', S4.cur.game, 2), p: P(), at: S4.scoreAt(0.5, 'nba', rec, S4.cur.game) };
+    check('M-N1a (the reviewer\'s probe) a frame of one player\'s row after the period boundary: the held period rows stay of their own moment — rowsBehind true, "2nd Half Total Over 112.5" not priced from them (before: 83.5 % with 28 so far where the truth is 11)', before.rb === true && after.rb === true && after.p === null && after.at == null, { before, after });
+    let tbThen = null, plThen = null; try { tbThen = S4.boxThen(S4.cur.game, S4.cur.liveBox, 'tb'); plThen = S4.boxThen(S4.cur.game, S4.cur.liveBox, 'pl'); } catch (e) { tbThen = `threw ${e.message}`; }
+    check('M-N1b …and the held team box keeps its own moment: a team count is priced as at the box\'s 2nd-quarter read (boxThen\'s team box), the players\' rows the frame carried as now', !!tbThen && tbThen.g && tbThen.g.period === 2 && plThen === null, { tb: tbThen && tbThen.g ? [tbThen.g.period, tbThen.mins] : tbThen, pl: plThen });
+    S4.boxFromWs({ playerBoxScores: [rw(1, 1, 30)], gameBoxScore: { periods: per(35, 30), teamBoxScores: tb(66, 60) } }, Date.now() + 5); await new Promise(r => setTimeout(r, 20));
+    check('M-N1c (guard) a frame that carries its game box does stamp the period rows as now: rowsBehind false', S4.rowsBehind('nba', S4.cur.game, 2) === false, S4.cur.boxMom && S4.cur.boxMom.rows && S4.cur.boxMom.rows.where);
+    // the poll / live check still bring the whole box on their own turn while the socket sends player rows alone
+    const ev = [[10000, 'ws', [40, 38]]]; for (let t = 12000; t < 120000; t += 2000) ev.push([t, 'wsr']);
+    const w = world({ seconds: 120, scoreEvery: 0, events: ev }), st = statsOf(w).filter(r => r.at > 12000);
+    check('M-N1d a socket sending one player\'s row every 2 s: the poll still reads the whole box on its own 12-s turn (before: starved — only the live check\'s read every 36 s)', st.length >= 8 && min(gaps(st)) >= 11000 && (w.liveSt.rd.poll || 0) >= 8, { reads: st.map(r => S6(r.at)), rd: w.liveSt && w.liveSt.rd });
+  }
+  {
+    // M-N2: the end-of-regulation box drawn whatever the redraw signature says
+    const SRC = require('fs').readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+    check('M-N2 the end-of-regulation read draws whatever the signature: endBoxFire hands boxDraw(true), and boxDraw\'s signature test gives way to it (bdForce, cleared at the draw)', /'end'\)\.then\(r => \{ if \(r\) boxDraw\(true\); \}\)/.test(SRC) && /if \(bdSig === boxSigNow && !bdOld && !bdForce\) return;/.test(SRC) && /bdSig = boxSigNow; bdForce = false;/.test(SRC));
+  }
+  {
+    // R-N1: "stepped down" counts a change of level only
+    const g = world({ seconds: 360, open: false, storm: [30, 330], only429: 'stats$', scoreEvery: 7000 });
+    check('R-N1 a 5-minute 429 storm on /stats: Real\'s refusals seen 15 times, the poll stepped down twice — 12 s, then the live check alone — (before: 8 "steps", each re-armed hold counted)', !!g.liveSt && g.liveSt.e429 > 2 && g.liveSt.steps === 2, g.liveSt);
+    // R-N2: a live /stats read looks at its gates again once its turn comes
+    const a = world({ seconds: 60, scoreEvery: 0, events: [[20000, 'gather'], [20500, 'score', [41, 38]], [22000, 'gather']] }), sa = statsOf(a);
+    const gi = new Set(a.gathers.map(gt => sa.findIndex(r => r.at >= gt)).filter(i => i >= 0)), bad = []; // (the gatherings' own sends — not a live path's)
+    for (const i of gi) { const nx = sa.slice(i + 1).find((r, j) => !gi.has(i + 1 + j)); if (nx && nx.at - sa[i].at < 3000) bad.push([S6(sa[i].at), S6(nx.at)]); }
+    check('R-N2a a reading\'s gathering sends the game\'s /stats while a live read waits for its 3-s mark: that read gives its turn up (before: 22.08 then 23.10)', !bad.length, { bad, reads: sa.map(r => S6(r.at)) });
+    const f = world({ seconds: 40, scoreEvery: 0, events: [[20000, 'gather'], [22000, 'fold']] }), sf = statsOf(f).filter(r => r.at > 22000 && r.at < 30000);
+    check('R-N2b the panel folded while the poll\'s read waited for the mark: nothing read (before: read at 23.10, folded)', sf.length === 0, sf.map(r => S6(r.at)));
   }
   console.log(`${checks} checks, ${wrong} wrong`);
   process.exit(wrong ? 1 : 0);

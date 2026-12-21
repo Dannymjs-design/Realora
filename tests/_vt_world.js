@@ -3,7 +3,8 @@
 // Run as a child process: node tests/_vt_world.js '<scenario JSON>'   (RP_FILE=<another copy> runs that copy) → one JSON line.
 // Scenario: sport, seconds, open (false: folded), openAt (s), scoreEvery (ms, 0: none), pts, storm [from, to] (s: 429s), only429 (a path
 // pattern), leaseOther (another tab holds the game's lease, renewing it), events [[ms, kind, arg]] — kind 'score' ([away, home]: the
-// store's score now), 'ws' ([away, home]: a GameStatsUpdated frame of this game whose box is of that score), 'gather' (a /stats of the
+// store's score now), 'ws' ([away, home]: a GameStatsUpdated frame of this game whose box is of that score), 'wsr' (a frame of one player's
+// row alone), 'fold' / 'open' (the panel), 'gather' (a /stats of the
 // game asked as a reading's gathering asks it — realGetRaw).
 const { load } = require('./_script');
 const SC = JSON.parse(process.argv[2] || '{}');
@@ -69,6 +70,9 @@ let t0 = T;
       const e = evs[ei++];
       if (e.k === 'score') score = e.v.slice();
       else if (e.k === 'ws') S.wsHeard({ playerBoxScores: [row(1, A, 4 + Math.max(0, e.v[0] - 40))], gameBoxScore: { periods: periods(e.v), teamBoxScores: [{ teamId: A, statValues: [] }, { teamId: H, statValues: [] }] } }, T);
+      else if (e.k === 'wsr') S.wsHeard({ playerBoxScores: [row(1, A, 4 + Math.max(0, score[0] - 40))] }, T); // (fix round 4: a frame of one player's row alone — no game box)
+      else if (e.k === 'fold') S.view.open = false;
+      else if (e.k === 'open') S.view.open = true;
       else if (e.k === 'gather') { gathers.push(now); S.realGetRaw(`/games/${ID}/sport/${SP}/stats`).catch(() => {}); }
     }
   }

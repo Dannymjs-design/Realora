@@ -200,6 +200,23 @@ if (B) {
     p6 = { spC, toC, held: at(spC + 1), gone: at(spC + 3), back: at(spC + 1) }; S.settings.minConf = toC; const tShown = t(S.prdBoxHtml(r)); S.settings.minConf = toC + 1; p6.tot = [tShown, t(S.prdBoxHtml(r))];
     S.settings.minConf = mc; S.cur.game = null; if (S.view) S.view.prdOpen = undefined;
   } catch (e) { p6 = `threw: ${e.message}`; }
+  // U-N2 (fix round 4): the hold by the period and the kind of line — the chip moving from its line to another (its safer line, or the panel's
+  //  own line moved) keeps its hold
+  let n2 = null;
+  try {
+    const mc = S.settings.minConf; if (S.view) S.view.prdOpen = { 'nba:1|H2': false, 'nba:1|Q4': false };
+    const gn = genOf(S, 'nba', PRED(108, 118)), r = { sport: 'nba', names, gen: gn, at: 1, label: 'BOS @ DET', kind: 'pre', pred: PRED(108, 118) };
+    const G = live('nba', { period: 2, timeRemainingMinutes: 0, periodName: 'Halftime', awayTeamScore: 56, homeTeamScore: 60 });
+    Object.assign(S.cur, { sport: 'nba', key: 'nba:1', game: G, data: r, preds: { pre: r, live: null, half: null, live2: null }, livePeriods: [], liveBox: [], liveTeamBox: [], liveInjuries: [] });
+    const t = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    S.settings.minConf = 60; const a0 = t(S.prdBoxHtml(r)), c0 = +((/BOS \+13\.5 · (\d+)%/.exec(a0) || [])[1]);
+    const ln = (r.gen.team || []).find(x => /2nd Half Spread/i.test(x.market) && /BOS \+13\.5/.test(x.alt_pick));
+    if (ln) ln.alt_pick = 'BOS +13'; // (the chip's line — the spread's safer line — moves, as the panel's own safer line does)
+    S.settings.minConf = c0; const a1 = t(S.prdBoxHtml(r)), c1 = +((/BOS \+13 · (\d+)%/.exec(a1) || [])[1]);
+    n2 = { c0, c1, found: !!ln };
+    S.settings.minConf = mc; S.cur.game = null; if (S.view) S.view.prdOpen = undefined;
+  } catch (e) { n2 = `threw: ${e.message}`; }
+  T('F U-N2. the chip held through a change of its line: BOS +13.5 shown at 80 %, its line moved to BOS +13 (79 %) with the bar at 80 — still shown, its hold by the period and the kind of line (before: keyed by the words, gone)', () => [!!n2 && n2.found && n2.c0 >= 61 && Number.isFinite(n2.c1) && n2.c1 < n2.c0 && n2.c1 >= n2.c0 - 2, n2]);
   T('F P6. in play a spread chip once shown (BOS +13.5) stays 1 point under the bar, goes 3 under, and stays gone back 1 under; a total\'s chip (Over 95.5) goes at once 1 under — the totals\' bar is the owner\'s rule', () => [!!p6 && p6.spC > 60 && /BOS \+13\.5 ·/.test(p6.held) && !/BOS \+13\.5 ·/.test(p6.gone) && !/BOS \+13\.5 ·/.test(p6.back) && /Over 95\.5 ·/.test(p6.tot[0]) && !/Over 95\.5 ·/.test(p6.tot[1]), p6]);
 }
 
