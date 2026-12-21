@@ -89,4 +89,21 @@ T('U13. the find box\'s placeholder shorter on a phone, the whole one its title,
   T('U6b. …the explanation one tap away ("▸ Why it doesn\'t switch", folded once seen — exFold), every word of it as 1.70.7 F34 had it', () => [/data-act="exFold" data-k="agree" aria-expanded="false">▸ Why it doesn't switch<\/button><div class="exw" hidden>This reading disagrees with a pick from the pre-game reading\. It has <b>Over 3\.5<\/b> \(\d+%\) — your pre-game pick was <b>Under 3\.5<\/b> \(80%\), still tracked under the picks ↓\. <span class="after">The score moving isn't a reason to switch sides: a pick on the other side is only shown when the numbers clear it by a margin\.<\/span>/.test(b), txt(b).slice(0, 300)]);
 }
 
+// ── the last look (round 3): the head before the start and with no key, the name cell ──
+{
+  const S = load(['headHtml', 'cur', 'view', 'settings'], { settings: { minConf: 60, open: true, apiKey: 'sk-ant-test' } });
+  const set = (r, g, phase = 'done') => { S.cur.phase = phase; S.cur.data = r; S.cur.game = g; S.cur.sport = 'nba'; S.cur.key = 'nba:1'; S.view.open = true; };
+  const rec = { sport: 'nba', label: 'RIV @ LKP', at: Date.now() - 3600e3, names: null, pred: { summary: 's', projected_points: { away: 111.4, home: 115.2 }, winner: { team: 'LKP', win_probability: 52, projected_score: 'RIV 111.4 - LKP 115.2' }, team_picks: [], player_props: [], player_projections: [] } };
+  const G = o => ({ id: 1, status: 'Scheduled', period: 0, awayTeamScore: 0, homeTeamScore: 0, awayTeam: { key: 'RIV' }, homeTeam: { key: 'LKP' }, ...o });
+  const day2 = new Date(Date.now() + 2 * 864e5); day2.setHours(23, 51, 0, 0);
+  T('R3-1a. before the start with a long pick, another day\'s start keeps its time on the chip ("11:51 PM") and its day name in the chip\'s title', () => { set(rec, G({ dateTime: day2.toISOString() })); const h = S.headHtml(), m = /<span class="hsc pre" title="When the game starts \(your time\): ([A-Z][a-z]{2} 11:51 PM)">11:51 PM<\/span>/.exec(h); return [!!m, h.slice(0, 260)]; });
+  T('R3-1b. …and no status dot beside it when it says only "done" (the chip is the state — 1.70.7 F8\'s one dot)', () => { set(rec, G({ dateTime: day2.toISOString() })); const h = S.headHtml(); return [/class="hsc pre"/.test(h) && !/class="dot done"/.test(h), h.slice(0, 120)]; });
+  T('R3-1c. (guard) a short head keeps the day on the chip ("Prediction ready to run")', () => { set(rec, G({ dateTime: day2.toISOString() }), 'ready'); const h = S.headHtml(); return [/class="hsc pre"[^>]*>[A-Z][a-z]{2} 11:51 PM</.test(h), h.slice(0, 200)]; });
+  T('R3-2. in play with no API key on a desktop the head\'s words go to the strip under the score (b.hpk, last), whole', () => { set(null, G({ status: 'In progress', period: 3, periodName: '3rd Quarter', timeRemainingMinutes: 5, timeRemainingSeconds: 10, awayTeamScore: 81, homeTeamScore: 77 }), 'nokey'); const h = S.headHtml(); return [/<b class="hpk">Add your Claude API key<\/b>$/.test(h) && /class="hsc"/.test(h), h.slice(-160)]; });
+  T('R3-2b. (guard) with no key before the start the head is as before: no strip', () => { set(null, G(), 'nokey'); const h = S.headHtml(); return [!/class="hpk"/.test(h) && /Add your Claude API key/.test(h), '']; });
+}
+T('R3-1d. the head\'s room on a desktop: its gap 4 px (the head\'s buttons still 8 px apart), the start chip without its rule, the projected score 12 px', () => [/\.wrap:not\(\.ph\) \.head \{ gap: 4px; padding-left: 12px; padding-right: 10px; \} \.wrap:not\(\.ph\) \.head \.pin \+ \.pin \{ margin-left: 4px; \} \.wrap:not\(\.ph\) \.head \.pin \{ padding: 3px 4px; \} \.hsc\.pre \{ margin-right: 2px; padding-right: 0; border-right: 0; \} \.wrap:not\(\.ph\) \.head b \.psc \{ font-size: 12px; \}/.test(CSS) && /const HS_DAY_LEN = 30;/.test(SRC), '']);
+T('R3-2c. the strip\'s rules on every device (it is drawn on a desktop only with no key in play)', () => [/\.head:has\(> \.hpk\) \{ flex-wrap: wrap; row-gap: 0; \} \.head:has\(> \.hpk\) \.hsc \{ border: 0; \} \.head b\.hpk \{ flex: 1 0 100%;/.test(CSS), '']);
+T('R3-3. a player\'s name cell keeps "· 2 props" together on both devices (no "▸ · / 2 props")', () => [/\.tbl td:first-child > \.dim\.small \{ white-space: nowrap; \}/.test(CSS), '']);
+
 done();

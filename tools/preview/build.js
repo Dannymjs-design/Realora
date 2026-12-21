@@ -14,7 +14,7 @@
 //
 //   audit.json, audit.md   with --audit: each view measured on the live page right after its capture (tools/preview/audit.js)
 //
-//   node tools/preview/build.js [--only=view,view…] [--out=dir] [--phone | --desktop] [--jobs=4] [--audit] [--first-list] [--list [--json]]
+//   node tools/preview/build.js [--only=view,view…] [--out=dir] [--phone | --desktop] [--jobs=4] [--audit] [--first-list] [--long-start] [--list [--json]]
 'use strict';
 const fs = require('fs'), path = require('path');
 const H = require('./harness.js'), FX = require('./fixtures.js'), A = require('./audit.js');
@@ -161,7 +161,12 @@ const waitIdle = async (S, ms = 90000) => {
 };
 /** On a phone a page with nothing to show keeps the panel folded to a button (phoneHome): a tap on its head opens it. */
 const unfold = S => H.inRoot(S.page, r => { const w = r.querySelector('.wrap'); if (w && w.classList.contains('shut')) { r.querySelector('.head').click(); return true; } return false; });
-const T0 = Math.round((Date.now() + 3 * HOUR) / MIN) * MIN;
+// (1.70.10, the last look) --long-start: the games start the day after tomorrow at 11:51 PM — the head's longest start chip ("Tue 11:51 PM"),
+// which the default start three hours on rarely is; the game views before the start then show it (the head must stay one line on a desktop)
+const LONG_START = !!opt('long-start');
+const nyAt = (days, h, m) => { const at = Date.now() + days * 864e5, p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(at)), g = t => +p.find(x => x.type === t).value;
+  const off = Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute')) - Math.floor(at / MIN) * MIN; return Date.UTC(g('year'), g('month') - 1, g('day'), h, m) - off; }; // (the page's clock is New York's — harness.js)
+const T0 = LONG_START ? nyAt(2, 23, 51) : Math.round((Date.now() + 3 * HOUR) / MIN) * MIN;
 
 async function gameScenario(B, device, sport, id) {
   const [a, h] = FX.TEAMS[sport];

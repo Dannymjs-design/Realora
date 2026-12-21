@@ -10,7 +10,7 @@ open preview/index.html                # the gallery
 ```
 
 Options: `--only=nba-live-tiles,settings` (some views), `--desktop` / `--phone` (one device), `--out=<dir>`, `--jobs=4` (scenarios side
-by side), `--audit` (the measuring audit, below), `--first-list` (the list views at the first list's first sight, below), `--list` (the views; `--list --json` for a tool). Every view takes about 15 minutes (the
+by side), `--audit` (the measuring audit, below), `--first-list` (the list views at the first list's first sight, below), `--long-start` (the games start the day after tomorrow at 11:51 PM — the head's longest start, "Tue 11:51 PM"), `--list` (the views; `--list --json` for a tool). Every view takes about 15 minutes (the
 13-game list's scenario is the long one: about 5–7 minutes a device). It needs Playwright with its Chromium (a cloud container has both: `chromium.launch()`
 needs nothing), else puppeteer (`npm i --no-save puppeteer`, as the CI's browser tests do; `PUPPETEER_EXECUTABLE_PATH` for a Chrome you have).
 Without either it stops with a message (exit 3). It never installs a browser.
