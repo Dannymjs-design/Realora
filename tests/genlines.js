@@ -88,8 +88,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     else check('…its fold opens with a click: where the line comes from (the projection, its range never under 0), no "that it doesn\'t happen" chance', fold === null && /From the projection/.test(txt) && !/panel's/.test(txt) && !/range -/.test(txt) && !/that it doesn't happen/.test(txt), txt.slice(0, 140));
   }
   { // the live lines tick with Real's clock between reads
-    Object.assign(clock, { running: true, at: Date.now(), left: game.timeRemainingMinutes * 60 + game.timeRemainingSeconds }); await sleep(4500);
     const grab = () => p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, rows = [...r.querySelectorAll('.row[data-gen="1"]')]; const el = rows.map(x => x.querySelector('.lt[data-t="1"]')).filter(Boolean).sort((x, y) => +y.dataset.m - +x.dataset.m)[0]; return el ? [el.querySelector('.lc')?.textContent, el.querySelector('.lp')?.textContent, el.dataset.s, el.dataset.hd || ''] : null; });
+    // (1.70.12, fix round 8: the wait is for the panel's first sighting of the running clock — the line's own data-s moving —, 15 s at most; a
+    //  fixed 4.5 s before. This test's live check, sped up to every 4 s, shares the one-/light-in-4-s mark (LIGHT_CAP_MS): a check waits for the
+    //  mark, and when that wait carries it past the next 4-s turn the turn is skipped (liveChecking), so its reads come 4 or 8 s apart and
+    //  Real's running clock could still be unread 5.8 s after it started — the line then rightly stood at the stopped clock (1 run in 4 here,
+    //  none with the mark off). At the real intervals — the live check every 36 s, the clock read every 5 s where it was 9 — a running
+    //  clock is seen sooner than on 1.70.11)
+    const s0 = ((await grab()) || [])[2];
+    Object.assign(clock, { running: true, at: Date.now(), left: game.timeRemainingMinutes * 60 + game.timeRemainingSeconds });
+    for (let i = 0; i < 30; i++) { await sleep(500); const g = await grab(); if (g && g[2] !== s0) break; }
     let a = null, b2 = null;
     for (let i = 0; i < 8; i++) { a = await grab(); await sleep(1300); /* (1.70.0: the clock in Real's form — whole seconds since 1.69.0 (h1) —, so 1.3 s apart as combos.js: 0.7 s can fall inside one second shown) */ b2 = await grab(); if (a && b2 && a[2] === b2[2]) break; }
     check('…their live lines\' clock and projection move on their own while Real\'s clock runs, as Claude\'s do (1.38: a count held from Real\'s box — data-hd — keeps its projection until the next box — only its clock is checked)', !!a && !!b2 && a[2] === b2[2] && a[0] !== b2[0] && (!!a[3] || a[1] !== b2[1]), { before: a, after: b2 });
