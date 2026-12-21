@@ -42069,7 +42069,10 @@ Answer with the JSON object described by the response format.`;
   const LP_LEASE = 'livePollLease', LP_LEASE_MS = 45000, LP_RENEW_MS = 20000; // (the lease renewed every 20 s, free after 45 s — bglLease's cadence)
   const WS_ALIVE_MS = 60000, WS_WAIT_MS = 2000; let boxSoonWs = 0;
   const lp = { wsKey: '', wsAt: 0, lvl: 0, lag: 0, fresh: 0, key: '', back: 0, backUntil: 0, stepAt: 0, h429: null, u429: 0, t: 0, leaseAt: 0 };
-  function lpReset() { lp.lvl = 0; lp.lag = 0; lp.fresh = 0; }
+  function lpReset() { lp.lvl = 0; lp.lag = 0; lp.fresh = 0; lp.ws = ''; lp.signAt = 0; lp.signBox = null; }
+  const LP_SIGN_MS = 12000; // (fix round 7: after a sign, the fast levels for 12 s at most — until a box that differs lands)
+  /** (fix round 7) The game's watched fields as one string — what a sign is a change of: the board (boardSig — the score, the clock, the period, the status), the stoppage notice, timeouts, bonus, possession. */
+  const lpWatchSig = g => { try { return JSON.stringify([boardSig(g), g.liveNote ?? null, ...STOP_FIELDS.map(k => g[k] ?? null), g.possessionTeamId ?? null]); } catch { return ''; } };
   /** The interval in force now → { ms, tag } (Infinity: no poll — the live check alone). */
   function lpEvery(now = Date.now()) {
     if (now < lp.backUntil) return lp.back < Infinity ? { ms: lp.back, tag: 'back12' } : { ms: Infinity, tag: 'back36' };
@@ -42115,7 +42118,15 @@ Answer with the JSON object described by the response format.`;
       if (lp.key !== cur.key) { lp.key = cur.key; lpReset(); }
       if (!boxFastPlay(g, watch.sport)) { lpReset(); lp.t = 0; return; } // (a break: 4 s again when play resumes)
       if (!latestRec(cur.preds) || !boxReaders(watch)) { lp.t = 0; return; }
-      const ev = lpEvery(now); lpTime(ev.tag, now);
+      // (1.70.12, fix round 7 — the poll follows Real's own signs: the fast levels only while Real is showing something new for the game on
+      //  screen — a change in its watched fields (the score, the clock, the period, the status, the stoppage notice, timeouts, bonus,
+      //  possession), by the store look or a /light answer. After a sign the poll runs at its level until a box lands that differs from the
+      //  one held, LP_SIGN_MS at most; then it rests at BOX_FAST_MS (1.70.10's 12 s) until the next sign. No read of its own: cur.game, as
+      //  the store look and the /light reads leave it)
+      const ws = lpWatchSig(g); if (ws !== lp.ws) { lp.ws = ws; lp.signAt = now; lp.signBox = boxSigNow; }
+      let ev = lpEvery(now);
+      if (ev.ms < BOX_FAST_MS && !(now - lp.signAt < LP_SIGN_MS && boxSigNow === lp.signBox)) ev = { ms: BOX_FAST_MS, tag: 'rest' };
+      lpTime(ev.tag, now);
       if (!(ev.ms < Infinity)) return;
       if (now - Math.min(+cur.boxAt || 0, boxWholeAt()) < ev.ms || now - boxFastAt < ev.ms || now < boxFastRest || now - lastLiveCheck < 3000) return; // (fix round 4 — M-N1: a frame of player rows alone never stands for the whole box's turn)
       if (liveChecking || boxReadP || boxFlying.size || !canRead() || now - clientOff < 60000 || pausedFor() > 0 || staleFor() > 0) return;
@@ -42207,7 +42218,7 @@ Answer with the JSON object described by the response format.`;
   function liveStReport() {
     const s = liveSt, rd = s.rd, nRd = Object.values(rd).reduce((a, b) => a + b, 0);
     if (!nRd && !s.page && !s.ws.seen && !s.store && !s.e429) return '';
-    const T = { ws: '12 s while Real\'s socket brought the box', 4: '4 s', 6: '6 s (Real\'s box lagging)', 9: '9 s (Real\'s box lagging)', 12: '12 s (Real\'s box lagging)', busy: '12 s while a reading was made', lease: '12 s (another tab polled it)', back12: '12 s after Real\'s rate limit', back36: 'the live check alone after Real\'s rate limit twice' };
+    const T = { ws: '12 s while Real\'s socket brought the box', 4: '4 s', 6: '6 s (Real\'s box lagging)', 9: '9 s (Real\'s box lagging)', 12: '12 s (Real\'s box lagging)', busy: '12 s while a reading was made', lease: '12 s (another tab polled it)', back12: '12 s after Real\'s rate limit', back36: 'the live check alone after Real\'s rate limit twice', rest: '12 s resting — nothing new from Real since its box' }; // (fix round 7: rest)
     const lv = Object.keys(T).filter(k => (s.lvl[k] || 0) >= 1000).map(k => `${T[k]} ${Math.round(s.lvl[k] / 1000)} s`).join(' · ');
     return `Live stats of the game on screen (1.70.12 (l) — this page since it opened, counts only): boxes read by the panel ${nRd} (the poll ${rd.poll || 0}, after a score ${rd.score || 0}, the live check ${rd.check || 0}, the end ${rd.end || 0}); heard from Real's page's own box ${s.page}; Real's socket: ${s.ws.seen} box update${s.ws.seen === 1 ? '' : 's'} seen, ${s.ws.took} taken, ${s.ws.off} set aside; reads set aside for a newer heard box ${s.drop}; Real's store: ${s.store} sighting${s.store === 1 ? '' : 's'}; the poll's time: ${lv || 'none'}; Real's rate limit on the box ${s.e429}× (stepped down ${s.steps}×)`;
   }

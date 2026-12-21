@@ -8,6 +8,7 @@
 //   R-F6 the score read's wait for the socket asks whether the box held is of the score now;
 //   the redraw signature reads the last frame of the box's differential and momentum, not only their counts.
 // (R-F7 is in v17012l_unit §1, R-F8 in v17012_payload_unit, R's cautions on L-2 / L-3 in tests/v17012m.js.)
+// Fix round 7 adds the poll that follows Real's own signs (R7a–c).
 // Fix round 5 adds M-N4 (a read weighed part by part), the NHL ejection baseline, S-1 (a reading's box and bglSeed are whole boxes).
 // Fix round 4 adds the re-checks: M-N1 (a socket frame stamps only what it carries), M-N2, R-N1, R-N2; R-N5 makes the guards compare differences.
 // The worlds are tests/_vt_world.js: the whole script on a virtual clock against a stand-in Real (made-up answers in Real's shapes).
@@ -245,6 +246,18 @@ const S6 = s => +(s / 1000).toFixed(2);
       Q.boxFromWs({ playerBoxScores: [{ ...F.box[0], statValues: [{ label: 'pts', value: '10' }] }] }, Date.now() - 5000); await new Promise(r => setTimeout(r, 5)); urls.length = 0;
       await Q.liveCheck();
       check('S-1c (M-N1 stays) a rows-only frame 5 s ago on a whole box 50 s old: still not the whole box — the live check reads /stats', statsOf(urls) === 1, urls); }
+  }
+  // ================================================================================================================================
+  // Fix round 7 — the poll follows Real's own signs: fast only while Real shows something new for the game on screen
+  // ================================================================================================================================
+  {
+    const perMin = (w, re, secs) => statsOf(w).length / (secs / 60);
+    const a = world({ seconds: 180, scoreEvery: 7000 }), na = perMin(a, null, 180);
+    check('R7a (guard) a clock that moves every second (Real\'s store): the poll at 4 s as built — 16+ box reads a minute (16.67 before this round)', na >= 16, +na.toFixed(2));
+    const b = world({ seconds: 180, scoreEvery: 7000, batch: 30000 }), nb = perMin(b, null, 180), bs = (b.batches || []).filter(x => x[0] <= 170000);
+    check('R7b Real\'s data in 30-second batches (clock, score and box together), its store on: about 5 box reads a minute — the 12-s rest and one or two after each batch (before: 14.67) — each batch\'s box on screen within 5 s', nb <= 6.5 && bs.length >= 5 && bs.every(x => x[1] != null && x[1] <= 5000), { perMin: +nb.toFixed(2), batches: bs });
+    const d = world({ seconds: 120, scoreEvery: 0, dead: [0, 90], events: [[60000, 'ctx', 'Timeout']] }), sd = statsOf(d), inDead = sd.filter(r => r.at > 2000 && r.at < 59000), after = sd.filter(r => r.at >= 60000 && r.at < 61500);
+    check('R7c a dead ball (the clock stopped, nothing new for 90 s): the box read every 12 s (1.70.10\'s cadence; before: every 4 s) — and a stoppage notice in it (a timeout at 60 s) brings a read at the next turn', min(gaps(inDead)) >= 11500 && after.length === 1, { dead: inDead.map(r => S6(r.at)), after: after.map(r => S6(r.at)) });
   }
   console.log(`${checks} checks, ${wrong} wrong`);
   process.exit(wrong ? 1 : 0);

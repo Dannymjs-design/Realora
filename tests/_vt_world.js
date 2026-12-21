@@ -27,8 +27,12 @@ async function advance(to) {
   T = to; await flush();
 }
 const ID = 77, A = 11, H = 12, SP = SC.sport || 'nba';
-let score = [40, 38], clk = 600, boxScore = [40, 38];
-const G = () => ({ id: ID, sport: SP, status: 'inprogress', isClosed: false, awayTeamScore: score[0], homeTeamScore: score[1], awayTeamId: A, homeTeamId: H, period: 2, periodName: '2nd', timeRemainingMinutes: Math.floor(clk / 60), timeRemainingSeconds: Math.floor(clk % 60), dateTime: new Date(T - 3600e3).toISOString() });
+let score = [40, 38], clk = 600, boxScore = [40, 38], ctx = null;
+// (fix round 7: batch — Real's own data in steps of SC.batch ms: what Real serves — the clock, the score, the box — is the game as at the last
+//  step; vis holds it. dead [from, to] s: a dead ball, the clock stopped and no score. 'ctx': a stoppage notice in the game's context.)
+const vis = { score: score.slice(), clk };
+const visNow = () => (SC.batch ? vis : { score, clk });
+const G = () => { const v = visNow(); return { id: ID, sport: SP, status: 'inprogress', isClosed: false, awayTeamScore: v.score[0], homeTeamScore: v.score[1], awayTeamId: A, homeTeamId: H, period: 2, periodName: '2nd', timeRemainingMinutes: Math.floor(v.clk / 60), timeRemainingSeconds: Math.floor(v.clk % 60), context: ctx, dateTime: new Date(T - 3600e3).toISOString() }; };
 const row = (id, tid, pts) => ({ id, teamId: tid, playerId: id * 10, minutes: 10, seconds: 0, player: { firstName: 'P', lastName: `N${id}` }, statValues: [{ label: 'pts', value: String(pts) }, { label: 'pf', value: '1' }] });
 const periods = sc => [{ sequence: 1, label: '1st', awayTeamScore: 20, homeTeamScore: 18 }, { sequence: 2, label: '2nd', awayTeamScore: sc[0] - 20, homeTeamScore: sc[1] - 18 }];
 const BOX = sc => ({ playerBoxScores: [row(1, A, 4 + Math.max(0, sc[0] - 40)), row(2, H, 6)], gameBoxScore: { periods: periods(sc), teamBoxScores: [{ teamId: A, statValues: [{ label: 'pf', value: '3' }] }, { teamId: H, statValues: [{ label: 'pf', value: '2' }] }] }, stats: { injuries: [] } });
@@ -37,7 +41,7 @@ const fetch = async (url, init) => {
   const p = new URL(url).pathname; reads.push({ p, at: T - t0, m: (init && init.method) || 'GET', x: mode429 ? 1 : 0 });
   const st = mode429 && (!SC.only429 || new RegExp(SC.only429).test(p)) ? 429 : 200;
   let body = {};
-  if (/\/stats$/.test(p)) { if (!SC.boxLag) boxScore = score.slice(); body = BOX(boxScore); } else if (/\/light$/.test(p)) body = { game: G() };
+  if (/\/stats$/.test(p)) { if (!SC.boxLag) boxScore = visNow().score.slice(); body = BOX(boxScore); } else if (/\/light$/.test(p)) body = { game: G() };
   return { status: st, ok: st === 200, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body), url };
 };
 const store = { GetGame: () => (SC.noStore ? null : G()) }; // (noStore: Real's store gives nothing — the panel's own /light reads alone)
@@ -59,24 +63,27 @@ let t0 = T;
   if (SC.leaseOther) lease();
   const END = (SC.seconds || 240) * 1000, every = SC.scoreEvery == null ? 7000 : SC.scoreEvery;
   const evs = (SC.events || []).map(e => ({ at: e[0], k: e[1], v: e[2] })).sort((a, b) => a.at - b.at);
-  let nextScore = every ? every : Infinity, side = 0, nextSec = 1000, ei = 0; const gathers = [], seen = []; let chg = null; const STEP = SC.sample || 1000; // (sample: ms between looks at the panel's score — seen: [changed at, shown at])
+  let nextScore = every ? every : Infinity, side = 0, nextSec = 1000, ei = 0; const gathers = [], seen = [], batches = [], boxSeen = []; let bWait = null; let chg = null; const STEP = SC.sample || 1000; // (sample: ms between looks at the panel's score — seen: [changed at, shown at])
   while (T - t0 < END) {
     const due = Math.min(nextSec, nextScore, ei < evs.length ? evs[ei].at : Infinity);
     await advance(t0 + due);
     const now = T - t0;
+    { const lpp = S.cur.livePeriods; if (Array.isArray(lpp)) { const sa = lpp.reduce((t, r) => t + (+r.awayTeamScore || 0), 0), sh = lpp.reduce((t, r) => t + (+r.homeTeamScore || 0), 0); for (const b of batches) if (!b.shown && b.sc[0] === sa && b.sc[1] === sh) { b.shown = now; } } }
     if (chg && S.cur.game && +S.cur.game.awayTeamScore === chg.a && +S.cur.game.homeTeamScore === chg.h) { seen.push([chg.at, now]); chg = null; }
-    if (now >= nextSec) { nextSec += STEP; clk = Math.max(1, clk - STEP / 1000); if (SC.leaseOther && now % 20000 === 0) lease(); mode429 = !!SC.storm && now >= SC.storm[0] * 1000 && now < SC.storm[1] * 1000; if (SC.openAt != null && now >= SC.openAt * 1000) S.view.open = true; }
-    if (now >= nextScore) { score[side] += SC.pts || 2; side = 1 - side; nextScore += every; if (SC.sample) chg = { at: now, a: score[0], h: score[1] }; }
+    const dead = SC.dead && now >= SC.dead[0] * 1000 && now < SC.dead[1] * 1000;
+    if (now >= nextSec) { nextSec += STEP; if (!dead) clk = Math.max(1, clk - STEP / 1000); if (SC.batch && now % SC.batch === 0) { vis.score = score.slice(); vis.clk = clk; batches.push({ at: now, sc: score.slice() }); } if (SC.leaseOther && now % 20000 === 0) lease(); mode429 = !!SC.storm && now >= SC.storm[0] * 1000 && now < SC.storm[1] * 1000; if (SC.openAt != null && now >= SC.openAt * 1000) S.view.open = true; }
+    if (now >= nextScore && !dead) { score[side] += SC.pts || 2; side = 1 - side; nextScore += every; if (SC.sample) chg = { at: now, a: score[0], h: score[1] }; }
     while (ei < evs.length && evs[ei].at <= now) {
       const e = evs[ei++];
       if (e.k === 'score') score = e.v.slice();
       else if (e.k === 'ws') S.wsHeard({ playerBoxScores: [row(1, A, 4 + Math.max(0, e.v[0] - 40))], gameBoxScore: { periods: periods(e.v), teamBoxScores: [{ teamId: A, statValues: [] }, { teamId: H, statValues: [] }] } }, T);
       else if (e.k === 'wsr') S.wsHeard({ playerBoxScores: [row(1, A, 4 + Math.max(0, score[0] - 40))] }, T); // (fix round 4: a frame of one player's row alone — no game box)
       else if (e.k === 'fold') S.view.open = false;
+      else if (e.k === 'ctx') ctx = e.v;
       else if (e.k === 'open') S.view.open = true;
       else if (e.k === 'gather') { gathers.push(now); S.realGetRaw(`/games/${ID}/sport/${SP}/stats`).catch(() => {}); }
     }
   }
-  console.log(JSON.stringify({ reads, gathers, seen, liveSt: S.liveSt ? { rd: S.liveSt.rd, e429: S.liveSt.e429, steps: S.liveSt.steps } : null, lp: S.lp ? { back: S.lp.back, backUntil: S.lp.backUntil - T } : null }));
+  console.log(JSON.stringify({ reads, gathers, seen, batches: batches.map(b => [b.at, b.shown == null ? null : b.shown - b.at]), liveSt: S.liveSt ? { rd: S.liveSt.rd, e429: S.liveSt.e429, steps: S.liveSt.steps } : null, lp: S.lp ? { back: S.lp.back, backUntil: S.lp.backUntil - T } : null }));
   process.exit(0);
 })().catch(e => { console.log(JSON.stringify({ err: String(e && e.stack) })); process.exit(1); });

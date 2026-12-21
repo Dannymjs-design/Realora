@@ -291,7 +291,9 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
     const step = async ms => { skew += ms; B.boxFastTick(); await new Promise(r => setTimeout(r, 25)); return reads.filter(x => /\/stats$/.test(x)).length; };
     put('nba', G('nba', { period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 10 }));
     // (1.70.12 (l): the poll starts at 4 s — LIVE_LEVELS 4 → 6 → 9 → 12 s by what Real's box brings; 20 s in 1.48, 12 s from 1.66)
-    const n1 = await step(0), n2 = await step(2000), n3 = await step(2500), n4 = await step(1000);
+    // (1.70.12, fix round 7 moved this: the 4-s poll runs while Real shows something new — here its clock running, a second a step, as Real's store sends it; with nothing new it rests at 12 s — v17012r_unit R7a–c)
+    const tk = () => { const g = B.cur.game; B.cur.game = { ...g, timeRemainingSeconds: (+g.timeRemainingSeconds + 59) % 60 }; };
+    const n1 = (tk(), await step(0)), n2 = (tk(), await step(2000)), n3 = (tk(), await step(2500)), n4 = (tk(), await step(1000));
     check('in play (the 2nd quarter), the panel open: Real\'s box is read once its last read is 4 s old (1.70.12 (l); 20 s in 1.48) — then every 4 s, never sooner', n1 === 1 && n2 === 1 && n3 === 2 && n4 === 2, [n1, n2, n3, n4]);
     let n = 0; const none = async (what, sport, g, o) => { put(sport, g, o); const a = reads.length; await step(30000); await step(30000); if (reads.length !== a) n++; return reads.length === a ? '' : what; };
     const off = [await none('a break (halftime)', 'nba', G('nba', { period: 2, periodName: 'Halftime', timeRemainingMinutes: 0, timeRemainingSeconds: 0 })), await none('End 3rd', 'nba', G('nba', { period: 3, periodName: 'End 3rd', timeRemainingMinutes: 0, timeRemainingSeconds: 0 })),
