@@ -44,6 +44,31 @@ Rules the script keeps: **GET only**, two requests at a time with gaps, back-off
 | `/odds/markets?sport&gameId` | **the lines only (numbers), for the picks step.** Never prices, and never shown to the reading. **1.61: in play, the main line of each total waiting in "Wait for the drop"** — the market's name and each outcome's side and line only (`bookLinesOf`), tab memory only, never sent to Claude | per reading; in play every 108 s at most (3 minutes before 1.66) while a total waits on screen |
 | `/games/{s}/day/{day}` | the day's games (to find and grade them; the league pool's seed reads past days) — **1.58.3: the reading's own day, once a reading: each finished game's scores and competition name (`conference`) for TODAY IN THIS COMPETITION** | per reading |
 
+### The stat explorer's reads (1.71.0, 🔍)
+
+Read only on a tap with 🔍 open, the panel open, the tab in front and Real readable (`sxOn`), GET only, through `realGetRaw` (the pool of
+2, its 120 ms gaps, the per-kind back-off), behind the game on screen's own reads, one lookup at a time (`sxCtl`), never prefetched and never
+on a timer. What it reads is kept in tab memory only (`sxMem`: 80 answers / 8 MB, least recently used first; 10 minutes, or 6 hours for a
+finished game's box, its play summary and an older season); a read that failed is asked again only after a minute (`sxErr`). Storage holds
+the recent lookups alone (`sxRecent`: 12 at most, ids and names). Nothing of it goes to Claude, the review, the learners, Edge or the problem
+log, and it moves no projection.
+
+| Endpoint | What the explorer takes from it | When |
+|---|---|---|
+| `/players/{id}/sport/{s}` | the player card: name, position, injury status, team (id, key, name), `seasonInfo` (the seasons Real has for him) and `currentSeason` | opening a player |
+| `/players/{id}/sport/{s}/seasonfeed?season=&limit=200` | his game log, a row a game: `gameId`, `day` / `dateTime`, `seasonType` (preseason left out), `gameResultLabel`, both scores, his team, home and away, the opponent, `didNotPlay`, minutes, `started`, `statValues` (every column); `statsInfo.season`. `limit=` is honoured (Real's default is 10 rows) | opening a player; last season once on "Last" / "Both" |
+| `/teams/{id}/sport/{s}/players?season=` | the roster: ids, names, positions, injury status — for With / Without | opening the teammate filter |
+| `/teams/{id}/sport/{s}/schedule?season=` | every game of the season: `scoreLabel` (the team's score first), `outcome`, `venueLabel`, `opponent`, the month's section; the summary's records; the next game | opening a team (a finished season kept by fixMem, `fixed: 'sched'`) |
+| `/teams/{id}/sport/{s}/seasonfeed?season=` | the team's season numbers with ranks (`statsInfo.stats`, Offense / Defense) for the header and the matchup card — never a line or a price | opening a team; the opponent's for the matchup card |
+| `/teamstretch/{id}/feed?sport=&numGames=1000&currNumGames=0&location=allLocations&season=` (new) | every game of the season with the team's own box (`teamBoxScores[]`, `gameId`, `statValues`) — one read a season for a box stat's For lens. `currNumGames` is required (without it Real answers 400) | a team box stat, For |
+| `/games/{id}/sport/{s}/stats` | a past game's period rows, both team boxes and (football, the NHL) its players' lines — the Against and Game lenses, a part of the game, YRFI; the newest 20 games at most | a team stat that needs them (fixMem's `fixed: 'box'`) |
+| `/games/{id}/sport/{s}/feed?version=2&view=scoring\|all&viewFrame=default` | a player's numbers by period, rebuilt from the plays (basketball's `metadata[pid].periodPoints` and running line, free-throw trips' `metadata.fts`; the NHL's, soccer's and football's plays counted to their players); `view=scoring` when every number asked is a made count it carries. Parsed in slices, the answer let go, the summary kept | a part pill (1Q, 1H, 2P…), his newest 10 games played (20 at most) |
+| `/players/sport/{s}/search?query=`, `/teams/sport/{s}/search?query=` | Real's own player / team search: `{ players }` / `{ teams }` | 2+ letters typed, 200 ms after the last; one sport, or "All": the 6 in season. **401 signed out** (Dec 2026): search then turns off for the tab (`SX_SOFT` — counted toward nothing of the sign-in, nothing logged) and the explorer lists the players and teams it already knows. Whether a signed-in tab answers is not confirmed |
+| `/teams/{id}/sport/ufc/seasonfeed` | a fighter's fights (Real keeps a fighter as a team) | opening a fighter |
+
+Never read by the explorer: `/intellisearch` (Real's AI answers — it records the search on Real's side, answers in its own words and is 401
+signed out), `/odds/…`, any moneyline, spread or over / under field, `/playerboxscorebreakouts`, `recentgames`, `compare`, `momentum`.
+
 ## 2. Endpoints the app uses that the script does not read — and why
 
 | Endpoint | What it holds | Why not |
@@ -53,7 +78,7 @@ Rules the script keeps: **GET only**, two requests at a time with gaps, back-off
 | `/news/{id}` | a news item (trade, signing) with its player and team | the app only loads these one by one from links; there is no list to read them from without posting or searching |
 | `/plays/{id}?type&version` | one play in full | already in the All-plays feed |
 | `/tags/{id}/sport/{s}/items/top`, `/items/recent` | the league's top or latest plays / performances carrying a tag | league-wide lists, not about this game; the tag's name and count (read) are what help |
-| `/players/{id}/sport/{s}` | a player card: birth date, height, weight, foot / hand, draft, rankings | the same fields come with the game's player list; one request per player otherwise |
+| `/players/{id}/sport/{s}` | a player card: birth date, height, weight, foot / hand, draft, rankings | the same fields come with the game's player list; one request per player otherwise — read since 1.71.0 by the stat explorer only, on a tap (above) |
 | `/home/{s}/next`, `/livefeed/all/feed`, `/homemenu`, `/groupunseeninfo` | the slate's days, the cross-sport live ticker, menus | not about the game being read |
 | `/home/{s}/day/next?cohort=0&day=YYYY-MM-DD` | that day's games (`content.games`: id, sport, `awayTeam` / `homeTeam` with key and name, tennis `awayPlayer` / `homePlayer`) | read since 1.23.2 only to tell which game a page is when Real opened it from its cache (no feed) and no saved reading names it: the page title's two teams and date, the likeliest sports first, at most 11 reads, once per address (`gameBySlate`) |
 | `/games/{id}/sport/{s}/stadiumsvg` | a drawing of the stadium | no numbers in it |
