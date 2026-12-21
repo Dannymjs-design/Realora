@@ -79,7 +79,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       //  can redraw between the look-up and the picture — "Node is detached from document" on GitHub's run — so it is looked up again)
       const card = await p.evaluateHandle(() => document.getElementById('real-predictor').shadowRoot.querySelector('.trk .lg[data-t="1"]')?.closest('.card, .row') || null);
       const el = card && card.asElement(); if (!el) break;
-      try { await el.screenshot({ path: __dirname + '/during-band.png' }); break; } catch (e) { if (!/detached/i.test(String(e && e.message))) throw e; await sleep(200); }
+      try { await el.screenshot({ path: __dirname + '/during-band.png' }); break; } catch (e) { if (!/detached|not visible/i.test(String(e && e.message))) throw e; await sleep(200); } // (1.71.0: "Node is either not visible…" — the same redraw caught a moment later)
     }
   }
   check('…a pick\'s main risk from the reading (in its fold) and the chance it doesn\'t happen (70%, in the C colour, no letter)', /Main risk ?: the quarter scoring ?QUARTER SCORING: IND has won the 2nd quarter/.test(txt) /* (1.70.7 F15: "Main risk · QUARTER SCORING" in sentence case) */ && /70% that it doesn't happen/.test(txt) && /QUARTER SCORING: IND has won the 2nd quarter[^<]*(<\/span>)?<div class="rk2"[^>]*><span class="g-c">70%<\/span> that it doesn't happen/.test(h), (txt.match(/Main risk ?QUARTER[^·]{0,120}/) || [''])[0]);

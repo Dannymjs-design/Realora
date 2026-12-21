@@ -318,6 +318,13 @@ T('n8. a phone\'s taps 44 px: the rows, the hit-rate cells, the line\'s − + an
     return [a === '' && /🔍/.test(b), JSON.stringify([a, b.slice(0, 40)])];
   });
 }
+// (the lead's look at the rebuilt previews) a margin's legend: a whole-number spread pushes at its number — never "a 2 margin covers −2"
+{
+  const { S } = fresh({ data: REC });
+  const lg = line => { S.view.sx = { ...S.sxBlank(), mode: 't', sel: { k: 't', sp: 'nba', id: 902, n: 'Minnesota Timberwolves', key: 'MIN' }, lens: 'game', stat: 'mar', line, back: {} }; return txt(S.sxDetailHtml(S.sxModel())); };
+  const a = lg(-2), b = lg(-3.5);
+  T('rv11. the margin\'s legend: −2 — a margin over 2 covers, 2 pushes; −3.5 — a margin over 3.5 covers', () => [/dashed: −2 — a margin over 2 covers, 2 pushes/.test(a) && /dashed: −3\.5 — a margin over 3\.5 covers(?!,)/.test(b) && !/margin covers/.test(a + b), [a.match(/dashed:[^·]*/), b.match(/dashed:[^·]*/)].join(' | ')]);
+}
 // N5: a name whose card market isn't one of his props opens his page on its default stat — never another prop's line
 {
   const { S, ui } = fresh({ data: REC });
