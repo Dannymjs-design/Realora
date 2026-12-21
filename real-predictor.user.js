@@ -18585,6 +18585,26 @@ Answer with the JSON object described by the response format.`;
     .wrap.ph.shut > .card { border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 8px 26px rgba(0,0,0,.55); }
     .wrap.ph.shut .card > :not(.head) { display: none !important; }
     .wrap.ph.shut .head { min-height: 46px; padding: 6px 10px 6px 14px; border-bottom: 0; } .wrap.ph.shut .head b { max-width: 52vw; font-size: 14px; }
+    /* (1.71.0) the stat explorer (🔍) */
+    .sxbar{padding:8px 12px 6px;border-bottom:1px solid var(--line2)}.sxbar input{margin:0;padding:6px 9px}.sxv{font-variant-numeric:tabular-nums}
+    .sxr{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 0 8px}.sxr button,.sxpt button,.sxfl .sw button{flex:none;white-space:nowrap}.sxr.cr{mask-image:linear-gradient(to left,transparent,#000 34px)}
+    .sxe,.sxpt,.sxlens,.sxh,.sxln{display:flex;align-items:center;gap:8px;margin:0 0 10px;min-width:0}.sxpt .sw,.sxlens .sw,.sxfl .sw{max-width:100%;overflow-x:auto;scrollbar-width:none}
+    .sxi{display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;color:var(--txt);font:inherit;padding:8px 11px;margin:0 0 5px;cursor:pointer}.sxi span{margin-left:auto;font-size:11.5px}.sxi::after{content:'›';color:var(--mute)}
+    .sxq{display:flex;gap:6px;flex-wrap:wrap}.sxqh{margin:10px 0 0;font-weight:650}
+    .sxh{margin:0}.sxh b{font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sxbk{background:none;border:0;color:var(--acc);font:inherit;font-size:22px;line-height:1;padding:0 4px 2px 0;cursor:pointer}.sxsub{margin:2px 0 10px}
+    .sxln{gap:6px;margin:0 0 8px}.sxln .btn{min-width:34px;padding:4px 0;font-size:15px}.sxln input{width:68px;flex:none;margin:0;text-align:center;font-weight:700;font-size:15px;padding:4px 6px}.sxlb{margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .sxk{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:0 0 6px}.sxk.k4{grid-template-columns:repeat(4,minmax(0,1fr))}.sxk.k3{grid-template-columns:repeat(3,minmax(0,1fr))}.sxk.k2{grid-template-columns:1fr 1fr}
+    .sxk>*{display:flex;flex-direction:column;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:5px 2px 4px;font:inherit;color:var(--txt);min-width:0}.sxk button{cursor:pointer}.sxk button.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}.sxk button:disabled{opacity:.5}
+    .sxk i{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--mute)}.sxk b{font-size:15px;font-weight:750;white-space:nowrap}.sxk small{font-size:11px;color:var(--dim)}.sxk .hi{color:var(--ok)}.sxk .md{color:var(--mid)}.sxk .lo{color:var(--bad)}.sxk .na{color:var(--mute)}
+    .sxcw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding-top:6px;margin:0 0 4px;scrollbar-width:thin}.sxld{padding:22px 12px;text-align:center}.sxs{mask-image:linear-gradient(to right,transparent,#000 22px)}.sxc{display:block;margin:0 auto}
+    .sxc text{font-size:11px;fill:var(--dim);letter-spacing:-.02em}.sxc .v,.sxc .tpt{fill:var(--txt);font-weight:700}.sxc .on{fill:var(--acc)}.sxc .bo{fill:var(--ok)}.sxc .bu{fill:var(--bad)}.sxc .bp{fill:var(--mute)}.sxc .bn{fill:var(--acc2)}.sxc .ax{fill-opacity:.5}.sxc .z,.sxc .ss{stroke:var(--line)}.sxc .ss{stroke-dasharray:2 3}
+    .sxc .th{stroke:var(--txt);stroke-width:1.5;stroke-dasharray:5 4}.sxc .pj{stroke:var(--acc);stroke-width:1.5;stroke-dasharray:1 4;stroke-linecap:round}.sxc .tpb{fill:var(--card2);stroke:var(--dim)}.sxc .sel{fill:none;stroke:var(--acc);stroke-width:2}.sxc .hit{fill:transparent;cursor:pointer}
+    .sxcap,.sxlg,.sxhint,.sxnt{margin:0 0 6px}.sxst{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:7px 10px;margin:0 0 6px}.sxsh{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.sxsh .lnk,.sxx{color:var(--dim);font-size:16px;line-height:1}
+    .sxfl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center}.sxfl>span{font-size:11.5px;color:var(--dim)}.sxfl>div{display:flex;align-items:center;gap:8px;min-width:0}.sxtm{margin:6px 0 0}
+    .sxmt td:first-child,.sxlog td:first-child{text-align:left;color:var(--dim)}.sxlog td{white-space:nowrap}.sxlog tr{cursor:pointer}.sxlog tr.on td{background:var(--card2)}.sxlog .o{color:var(--ok);font-weight:700}.sxlog .u{color:var(--bad);font-weight:700}.sxlog .p{color:var(--mute)}
+    .sxpl{margin:6px 0 2px}.sxv .sec:first-child{margin-top:14px}.sxn,.sxm,.sxhk{cursor:pointer;text-decoration:underline dotted rgba(155,162,174,.5);text-underline-offset:3px}.sxn:hover,.sxm:hover,.sxhk:hover{color:var(--acc)}
+    .wrap.ph .sxbar{flex:none}.wrap.ph .sxcw{margin:0 -12px 4px;border-radius:0;border-width:1px 0}.wrap.ph :is(.sxi,.sxk>*,.sxln .btn,.sxln input,.sxbk,.sxpl .lnk){min-height:44px}.wrap.ph :is(.sxln .btn,.sxbk){min-width:44px}.wrap.ph .sxk b{font-size:16px}
+    .wrap.ph :is(.sxn,.sxm,.sxhk){position:relative}.wrap.ph :is(.sxn,.sxm,.sxhk)::after{content:"";position:absolute;inset:-11px -2px}
   `;
 
   let host = null, root = null, ui = null;
@@ -31737,7 +31757,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** (1.54 review) The bar shows only while the panel shows a game's cards — hidden (kept, with what is typed) when the panel is folded or ⚙ /
    *  📈 / 🔧 is open, and back after. */
-  function watchBarShow() { const b = ui && ui.wbar; if (!b || !b.style) return; const on = !!view.wPend && !!view.open && !!cur.data && !view.settings && !view.record && !view.diag, d = on ? '' : 'none'; if (b.style.display !== d) b.style.display = d; }
+  function watchBarShow() { const b = ui && ui.wbar; if (!b || !b.style) return; const on = !!view.wPend && !!view.open && !!cur.data && !view.settings && !view.record && !view.diag && !view.sx, d = on ? '' : 'none'; if (b.style.display !== d) b.style.display = d; }
   function watchBarClose() { view.wPend = null; if (ui?.wbar) { ui.wbar.style.display = 'none'; fitBody(); } }
   function watchAdd() {
     const p = view.wPend, g = cur.game, sp = cur.sport; if (!p || !g || !sp) return;
@@ -33573,15 +33593,15 @@ Answer with the JSON object described by the response format.`;
     host = document.createElement('div');
     host.id = 'real-predictor';
     root = shadowOf(host);
-    root.innerHTML = `<style>${CSS}</style><div class="wrap"><div class="card"><div class="head"></div><div class="gl" style="display:none"><div class="glh"></div><div class="glb" style="display:none"><input type="search" data-gl placeholder="Find a game — team key or name" aria-label="Find a game you read" autocomplete="off" spellcheck="false" enterkeyhint="search"><div class="gll"></div></div></div><div class="find" style="display:none"><input type="search" data-find placeholder="Find a pick or player — name, team, market, line" aria-label="Find a pick or player" autocomplete="off" spellcheck="false" enterkeyhint="search"><div class="fc"></div></div><div class="wbar" style="display:none"><span class="wbl"></span> <span class="wdir sw"><button data-act="wdir" data-v="over">Over</button><button data-act="wdir" data-v="under">Under</button></span><input type="text" inputmode="decimal" data-wl aria-label="Your line" autocomplete="off" spellcheck="false"><button class="btn primary" data-act="watchAdd">Watch</button><button class="btn" data-act="watchX" aria-label="Close">×</button><div class="wmsg dim small"></div></div><div class="body"></div></div></div>`;
-    ui = { head: root.querySelector('.head'), body: root.querySelector('.body'), card: root.querySelector('.card'), find: root.querySelector('.find'), findIn: root.querySelector('[data-find]'), fc: root.querySelector('.fc'), gl: root.querySelector('.gl'), glh: root.querySelector('.glh'), glb: root.querySelector('.glb'), glIn: root.querySelector('[data-gl]'), gll: root.querySelector('.gll'), wbar: root.querySelector('.wbar'), wl: root.querySelector('[data-wl]'), wbl: root.querySelector('.wbl'), wdir: root.querySelector('.wdir'), wmsg: root.querySelector('.wmsg') }; view.wPend = null; // (1.54: the line watcher's bar — drawn once, never re-drawn)
+    root.innerHTML = `<style>${CSS}</style><div class="wrap"><div class="card"><div class="head"></div><div class="gl" style="display:none"><div class="glh"></div><div class="glb" style="display:none"><input type="search" data-gl placeholder="Find a game — team key or name" aria-label="Find a game you read" autocomplete="off" spellcheck="false" enterkeyhint="search"><div class="gll"></div></div></div><div class="find" style="display:none"><input type="search" data-find placeholder="Find a pick or player — name, team, market, line" aria-label="Find a pick or player" autocomplete="off" spellcheck="false" enterkeyhint="search"><div class="fc"></div></div><div class="wbar" style="display:none"><span class="wbl"></span> <span class="wdir sw"><button data-act="wdir" data-v="over">Over</button><button data-act="wdir" data-v="under">Under</button></span><input type="text" inputmode="decimal" data-wl aria-label="Your line" autocomplete="off" spellcheck="false"><button class="btn primary" data-act="watchAdd">Watch</button><button class="btn" data-act="watchX" aria-label="Close">×</button><div class="wmsg dim small"></div></div><div class="sxbar" style="display:none"><input type="search" data-sx placeholder="Search any player or team" aria-label="Search a player or team" autocomplete="off" spellcheck="false" enterkeyhint="search"></div><div class="body"></div></div></div>`;
+    ui = { head: root.querySelector('.head'), body: root.querySelector('.body'), card: root.querySelector('.card'), find: root.querySelector('.find'), findIn: root.querySelector('[data-find]'), fc: root.querySelector('.fc'), gl: root.querySelector('.gl'), glh: root.querySelector('.glh'), glb: root.querySelector('.glb'), glIn: root.querySelector('[data-gl]'), gll: root.querySelector('.gll'), wbar: root.querySelector('.wbar'), wl: root.querySelector('[data-wl]'), wbl: root.querySelector('.wbl'), wdir: root.querySelector('.wdir'), wmsg: root.querySelector('.wmsg'), sxBar: root.querySelector('.sxbar'), sxIn: root.querySelector('[data-sx]') }; view.wPend = null; // (1.54: the line watcher's bar — drawn once, never re-drawn)
     // (1.63.4: GitHub's runner again — the find bar wrapped onto a second line after the body was fitted, in a wider font: the bars
     //  above the list fit it whenever their own height changes, not only when they are drawn)
-    try { if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => { if (!glInRender) fitBody(); }); [ui.find, ui.gl, ui.wbar].forEach(el => { if (el) ro.observe(el); }); } } catch {}
+    try { if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => { if (!glInRender) fitBody(); }); [ui.find, ui.gl, ui.wbar, ui.sxBar].forEach(el => { if (el) ro.observe(el); }); } } catch {}
     glSig = ''; glListSig = ''; if (ui.glIn) ui.glIn.value = view.glQ || ''; // (1.49: the games list's field — drawn once, as the find box)
     findChips = null; if (ui.findIn) ui.findIn.value = view.find || ''; // (1.30: the find box — drawn once, never re-drawn: a re-draw of the panel leaves what you type, the caret and the phone's keyboard alone)
-    root.addEventListener('input', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null && !e.isComposing) findInput(el.value); if (el && el.dataset && el.dataset.gl != null && !e.isComposing) glInput(el.value); if (el && el.dataset && el.dataset.mren != null && view.mren && !e.isComposing) view.mren.v = String(el.value || '').slice(0, 40); if (el && el.dataset && el.dataset.lr === 'txt' && !e.isComposing) { const v = String(el.value || '').trim(); if (v.length > 30 && v.startsWith('{') && v.endsWith('}')) lrTake(v); } }); // (1.58: a pasted copy of the learner is read the moment it is whole)
-    root.addEventListener('compositionend', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null) findInput(el.value); if (el && el.dataset && el.dataset.gl != null) glInput(el.value); if (el && el.dataset && el.dataset.mren != null && view.mren) view.mren.v = String(el.value || '').slice(0, 40); }); // (1.49 review: the games list's search too; review of 1.67.0 (a): a list's name — a word being composed is kept once it is whole)
+    root.addEventListener('input', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null && !e.isComposing) findInput(el.value); if (el && el.dataset && el.dataset.sx != null && !e.isComposing) sxInput(el.value); if (el && el.dataset && el.dataset.sxl != null && !e.isComposing) sxLineType(el.value); if (el && el.dataset && el.dataset.gl != null && !e.isComposing) glInput(el.value); if (el && el.dataset && el.dataset.mren != null && view.mren && !e.isComposing) view.mren.v = String(el.value || '').slice(0, 40); if (el && el.dataset && el.dataset.lr === 'txt' && !e.isComposing) { const v = String(el.value || '').trim(); if (v.length > 30 && v.startsWith('{') && v.endsWith('}')) lrTake(v); } }); // (1.58: a pasted copy of the learner is read the moment it is whole)
+    root.addEventListener('compositionend', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null) findInput(el.value); if (el && el.dataset && el.dataset.sx != null) sxInput(el.value); if (el && el.dataset && el.dataset.gl != null) glInput(el.value); if (el && el.dataset && el.dataset.mren != null && view.mren) view.mren.v = String(el.value || '').slice(0, 40); }); // (1.49 review: the games list's search too; review of 1.67.0 (a): a list's name — a word being composed is kept once it is whole)
     // (1.48: the chips sit on one row that scrolls sideways — the mouse wheel over it scrolls it along, only while there is more to see)
     if (ui.fc && ui.fc.addEventListener) ui.fc.addEventListener('wheel', e => { const f = ui.fc, d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? 0 : e.deltaY; if (!d || f.scrollWidth <= f.clientWidth + 1) return; const was = f.scrollLeft; f.scrollLeft += d; if (f.scrollLeft !== was) e.preventDefault(); }, { passive: false });
     // (1.30: the panel's own fields keep their typing to themselves — Real's page hears none of it: "/" would jump to Real's search, Escape close Real's pane. Nothing acts on a key.)
@@ -33799,7 +33819,7 @@ Answer with the JSON object described by the response format.`;
   }
   function headHtml() {
     if (phoneHomeNow()) { let slN = 0; try { slN = slipItems().filter(it => !slipOver(it)).reduce((n, it) => n + it.c.legs.length, 0); } catch { slN = 0; } // (1.62.1: the button on a page with no game)
-      return `<span class="dot ${canRead() ? 'done' : 'off'}"></span><b>Real Predictor</b><span class="sp"></span>${multiChipHtml()}${slN || view.slip ? `<button class="pin slipc${view.slip ? ' on' : ''}" data-act="slipHead">Slip${slN ? ` ${slN}` : ''}</button>` : ''}<button class="pin${view.pick || view.multi ? ' on' : ''}" data-act="pickHead" title="Pick games to read">🎯</button><span class="dim">${view.open ? '▾' : '▸'}</span>`; }
+      return `<span class="dot ${canRead() ? 'done' : 'off'}"></span><b>Real Predictor</b><span class="sp"></span>${multiChipHtml()}${slN || view.slip ? `<button class="pin slipc${view.slip ? ' on' : ''}" data-act="slipHead">Slip${slN ? ` ${slN}` : ''}</button>` : ''}<button class="pin${view.pick || view.multi ? ' on' : ''}" data-act="pickHead" title="Pick games to read">🎯</button>${sxPin()}<span class="dim">${view.open ? '▾' : '▸'}</span>`; }
     const dotCls = cur.phase === 'busy' ? (pausedCls() ? 'paused' : 'busy') /* (1.70.7 F2: a paused reading's dot holds still) */ : cur.phase === 'error' ? 'err' : cur.phase === 'done' ? (pausedFor() > 0 || staleFor() > 0 ? 'paused' : 'done') : 'off';
     let title = 'Real Predictor', bTitle = '', short = ''; winHeadDrawn = ''; // (1.70.7 F1: short — the pick as it fits beside the score on a desktop in play)
     const g0 = cur.game, fin0 = !!(g0 && playedOut(g0)), spH = cur.sport || cur.data?.sport;
@@ -33859,7 +33879,7 @@ Answer with the JSON object described by the response format.`;
     if (live) { if (dotCls === 'done') dot = ''; else hs = hs.replace('<i></i>', ''); }
     if (live && !strip && short) { if (!bTitle) bTitle = title.replace(/<[^>]*>/g, ''); title = short; }
     const tb = `<b${bTitle ? ` title="${bTitle}"` : ''}${strip ? ' class="hpk"' : ''}>${title}</b>`;
-    return `${dot}${hs}${strip ? '' : tb}<span class="sp"></span>${multiChipHtml()}${slip}<button class="pin${view.pick || view.multi ? ' on' : ''}" data-act="pickHead" title="Pick games to read — the best team picks and combos across them">🎯</button><button class="pin${d2On() ? ' on' : ''}" data-act="dup" title="${d2On() ? 'Close the second panel' : 'A second panel for another game — move it by its head'}">⧉</button><span class="dim small">${view.open ? '▾' : '▸'}</span>${strip ? tb : ''}`;
+    return `${dot}${hs}${strip ? '' : tb}<span class="sp"></span>${multiChipHtml()}${slip}<button class="pin${view.pick || view.multi ? ' on' : ''}" data-act="pickHead" title="Pick games to read — the best team picks and combos across them">🎯</button><button class="pin${d2On() ? ' on' : ''}" data-act="dup" title="${d2On() ? 'Close the second panel' : 'A second panel for another game — move it by its head'}">⧉</button>${sxPin()}<span class="dim small">${view.open ? '▾' : '▸'}</span>${strip ? tb : ''}`;
   }
 
   /** 1.63 — the game's whole total on the Total tile, always (the user: "i think there should always be a total points, goals whatever sport
@@ -38376,7 +38396,7 @@ Answer with the JSON object described by the response format.`;
       const tableFor = gi => {
         const rows = list.filter(pl => lineOf(pl) === gi), has = new Set(rows.flatMap(pl => Object.keys(full(pl))));
         const cols = (lines[gi] ? lines[gi].filter(c => has.has(c)) : []).concat(labels.filter(c => has.has(c) && !(lines[gi] || []).includes(c)));
-        return `<div class="tbl"><table><thead><tr><th>Player</th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${teams.map(t => { const tr = rows.filter(x => tmOf(x) === t); return tr.length ? `<tr class="team-h"><td colspan="${cols.length + 1}">${esc(t)}</td></tr>` + tr.map(x => { const st = full(x); return `<tr><td><button class="lnk pl" data-act="pl" data-k="${esc(plKey(x))}" aria-expanded="${plOn(x)}">${esc(x.player)}</button>${lv && lv.on && lv.on(x) ? '<span class="t-ok" title="On the floor now (Real\'s box)"> •</span>' : ''}${qsTagHtml(x.player, r)}${nProps(x) ? ` <span class="dim small">· ${nProps(x)} prop${nProps(x) > 1 ? 's' : ''}</span>` : ''}</td>${cols.map(c => plTd(x, c, st[c])).join('')}</tr>${plOn(x) ? `<tr class="plx"><td colspan="${cols.length + 1}"><div class="plp">${playerPropsHtml(x, p, r)}${hkSvLadderHtml(x, r)}${bbLadHtml(x, r)}${plWords(x, cols, st)}${pperHtml(x, cols, st, r, lv)}</div></td></tr>` : ''}`; }).join('') : ''; }).join('')}</tbody></table></div>`;
+        return `<div class="tbl"><table><thead><tr><th>Player</th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${teams.map(t => { const tr = rows.filter(x => tmOf(x) === t); return tr.length ? `<tr class="team-h"><td colspan="${cols.length + 1}">${esc(t)}</td></tr>` + tr.map(x => { const st = full(x); return `<tr><td><button class="lnk pl" data-act="pl" data-k="${esc(plKey(x))}" aria-expanded="${plOn(x)}">${esc(x.player)}</button>${lv && lv.on && lv.on(x) ? '<span class="t-ok" title="On the floor now (Real\'s box)"> •</span>' : ''}${qsTagHtml(x.player, r)}${nProps(x) ? ` <span class="dim small">· ${nProps(x)} prop${nProps(x) > 1 ? 's' : ''}</span>` : ''}</td>${cols.map(c => plTd(x, c, st[c])).join('')}</tr>${plOn(x) ? `<tr class="plx"><td colspan="${cols.length + 1}"><div class="plp">${playerPropsHtml(x, p, r)}${hkSvLadderHtml(x, r)}${sxPlLink(x, r)}${bbLadHtml(x, r)}${plWords(x, cols, st)}${pperHtml(x, cols, st, r, lv)}</div></td></tr>` : ''}`; }).join('') : ''; }).join('')}</tbody></table></div>`;
       };
       const sideQ = !FW || ['a', 'h'].some(s2 => findHit(FW, findWords(((nm || {})[s2] || []).join(' ')))); // (1.30: the game's own tables only when the find box names a side)
       const gp = sideQ ? gameProjHtml(p, r, lv) : '', legend = lv && list.length && !gp.startsWith(lv.legend) ? lv.legend : ''; // (the live legend once, at the top)
@@ -39783,7 +39803,7 @@ Answer with the JSON object described by the response format.`;
       if (ws.length) { const h = workLineHtml(); if (!h) return false; if (ws[0].rpWork !== h) { ws[0].outerHTML = h; const nw = ui.body.querySelector(':scope > .working'); if (nw) nw.rpWork = h; } }
       else { const t = workLedTitle(); for (const l of leds) if (l.getAttribute('title') !== t) l.setAttribute('title', t); }
       try { endWatch(); } catch { /* only timers, as render's */ }
-      ui.head.innerHTML = headHtml();
+      ui.head.innerHTML = headHtml(); sxHeadDeco();
       if (deepNow()) deepTick();
       etaTick();
       drawnLook();
@@ -40042,7 +40062,7 @@ Answer with the JSON object described by the response format.`;
   function fitBody() {
     if (!ui || !ui.body) return;
     if (phoneIs) { if (ui.body.style.maxHeight) ui.body.style.maxHeight = ''; return; } // (1.62: the phone layout's list fills the screen under its head — the stylesheet's own)
-    const f = ui.find && ui.find.style && ui.find.style.display !== 'none' ? +ui.find.offsetHeight || 40 : 0, g = ui.gl && ui.gl.style && ui.gl.style.display !== 'none' ? +ui.gl.offsetHeight || 0 : 0, wb = ui.wbar && ui.wbar.style && ui.wbar.style.display !== 'none' ? +ui.wbar.offsetHeight || 40 : 0;
+    const f = ui.find && ui.find.style && ui.find.style.display !== 'none' ? +ui.find.offsetHeight || 40 : 0, g = ui.gl && ui.gl.style && ui.gl.style.display !== 'none' ? +ui.gl.offsetHeight || 0 : 0, wb = (ui.wbar && ui.wbar.style && ui.wbar.style.display !== 'none' ? +ui.wbar.offsetHeight || 40 : 0) + (view.sx && ui.sxBar && ui.sxBar.style && ui.sxBar.style.display !== 'none' ? +ui.sxBar.offsetHeight || 44 : 0);
     // (1.57: a moved panel stays whole on screen — placed again by its own size, its list cut to what fits under its top; while you drag
     //  it, from where it is now — never put back to the place kept before)
     // (1.58.1, the review of 1.57: also during the very first drag — no place is kept yet; and a place another tab took away — "Put it back" —
@@ -40055,9 +40075,596 @@ Answer with the JSON object described by the response format.`;
     else if (f || g || wb) mh = `calc(100vh - ${Math.max(96, 150 + f + g + wb)}px)`;
     if (ui.body.style.maxHeight !== mh) ui.body.style.maxHeight = mh;
   }
+  /* 1.71.0 — the stat explorer: the page (🔍). The owner, Dec 21 2026: a PickFinder-style look at any player's or team's history inside
+   * the panel — the game log against a line set on the page, its hit rates over the last 5 / 10 / 15 / 20 games, head to head and the season, a bar
+   * a game (green over the line, red under, grey a push), the filters, the splits and the matchup — for players and teams in every sport the
+   * panel covers; and from the game panel a tap on a player's name or a market's words opens it there with the line and the reading's
+   * projection, ‹ going back to the very view and scroll it was opened from. This block is the page only: what it draws and how it is routed. The
+   * data — every read of Real (GET only, on a tap, through the pool), the stats each sport has and the sums — is the engine's (the block
+   * before flLite); nothing here reads Real, keeps anything (the engine's 'sxRecent' alone), tells Claude, Edge, the review, the learners or
+   * the problem log anything, or names a price: a hit rate is history. The body is drawn again only when what it shows changes (sxSig:
+   * view.sx and the engine's sxVer), so the live game's ticks never move the page, its scroll or the line being typed; the line typed is
+   * read on `input` (300 ms after the last change), never from a key. The deep links add nothing to a card's markup: a name or a market's
+   * words is made the tap once the reading is drawn (sxDeco), the Projections tab's opened player gains a "Game log" link, and in play or
+   * at a final the head's two team keys (sxHeadDeco). */
+  const SX_TAGX = { ufc: 'UFC', golf: 'Golf' }, sxTag = sp => MULTI_TAG[sp] || SX_TAGX[sp] || String(sp || '').toUpperCase();
+  const SX_PL = { full: 'Full', q1: '1Q', h1: '1H', q2: '2Q', q3: '3Q', q4: '4Q', h2: '2H', p1: '1P', p2: '2P', p3: '3P', i1: '1st inn.', f5: 'F5', s1: 'Set 1' };
+  const SX_WINS = [['l5', 'L5', 5], ['l10', 'L10', 10], ['l15', 'L15', 15], ['l20', 'L20', 20], ['h2h', 'H2H', 0], ['szn', 'SZN', 0]];
+  /** Tab memory of the page itself: the scroll to put the body at on the next draw (scr), a line set by a tap while the field kept the
+   *  focus (lnSet), the rows drawn (items: search results and quick picks; tm: teammates) and the page last drawn (pk). */
+  const sxUi = { scr: null, lnSet: false, items: [], tm: [], pk: '' };
+  let sxDrawn = '', sxT = 0, sxLnT = 0;
+  const sxBlank = () => ({ mode: 'search', q: '', sp: 'cur', ent: 'p', sel: null, from: null, stat: null, part: 'full', lens: 'for', line: null, side: 'o', win: 'l10', venue: 'all', opp: 'all', sea: 'cur', wo: null, bar: null, wq: false, ret: null, back: null });
+  const sxOk = v => v != null && v !== '' && typeof v !== 'object' && Number.isFinite(+v);
+  /** A number as the page says it: whole, else one decimal; a true minus; sgn: a plus sign too. '–' for none. */
+  function sxFmt(v, sgn) { if (!sxOk(v)) return '–'; const x = +v, r = Math.round(Math.abs(x) * 10) / 10, s = Number.isInteger(r) ? String(r) : r.toFixed(1); return x < 0 && r > 0 ? `−${s}` : sgn && x > 0 && r > 0 ? `+${s}` : s; }
+  const sxNum = v => { const s = String(v ?? '').trim().replace(/[−–]/g, '-').replace(',', '.'); if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(s)) return null; const n = +s; return Number.isFinite(n) && Math.abs(n) < 1e5 ? Math.round(n * 100) / 100 : null; };
+  const sxR1 = v => Math.round(v * 10) / 10;
+  /** The chart's column: the panel's list less its padding and the chart's border (a phone: the screen's width) — the window's width, never a box's layout. */
+  const sxW = () => { const W = (typeof window !== 'undefined' && +window.innerWidth) || 1280; return phoneIs ? Math.max(260, W) : Math.max(260, Math.min(420, W - 28) - 40); }; // (a phone's chart runs the screen's width; a desktop's: the card's and the chart's borders, the list's padding, a thin scrollbar)
+  /** A period pill's words: the engine's SX_PARTS where it has them, else the page's own (the same words). */
+  function sxPartLab(sp, k) {
+    try { const P = typeof SX_PARTS !== 'undefined' && SX_PARTS ? SX_PARTS[sp] : null;
+      if (Array.isArray(P)) { for (const x of P) { if (Array.isArray(x) && x[0] === k && x[1]) return String(x[1]); if (x && typeof x === 'object' && !Array.isArray(x) && x.key === k && x.label) return String(x.label); } }
+      else if (P && typeof P === 'object' && P[k]) return String(typeof P[k] === 'object' ? P[k].label || k : P[k]); } catch { /* the page's own words */ }
+    return k === 'full' && sp === 'tennis' ? 'Match' : SX_PL[k] || String(k || '');
+  }
+  /** The parts in the engine's order where it gives one, else as the stat lists them. */
+  function sxPartOrd(sp, parts) {
+    let ord = []; try { const P = typeof SX_PARTS !== 'undefined' && SX_PARTS ? SX_PARTS[sp] : null; ord = Array.isArray(P) ? P.map(x => (Array.isArray(x) ? x[0] : x && typeof x === 'object' ? x.key : x)) : P && typeof P === 'object' ? Object.keys(P) : []; } catch { ord = []; }
+    const at = k => { const i = ord.indexOf(k); return i < 0 ? 99 : i; };
+    return parts.map((k, i) => [k, i]).sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1]).map(([k]) => k);
+  }
+  /** The sports the search offers: the game on screen's, then those with games now (the picker's rule), then the fights and golf. */
+  function sxSports() { let s = []; try { s = (pickSportsShown(null) || {}).shown || []; } catch { s = []; } return [...new Set([...s, 'soccer', 'ufc', 'golf'])].filter(x => MULTI_TAG[x] || SX_TAGX[x]); }
+  const sxCurSp = () => cur.sport || cur.data?.sport || null;
+  /** What the body shows, as one string: a draw only when it changes (the engine bumps sxVer on every answer that changes anything). */
+  function sxSig() {
+    const q = view.sx; if (!q) return '';
+    const { back, ret, ...f } = q;
+    let qk = ''; if (q.mode === 'search' && String(q.q || '').trim().length < 2) { try { qk = JSON.stringify(sxQuick()); } catch { qk = ''; } }
+    return `${JSON.stringify(f)}|${typeof sxVer !== 'undefined' ? sxVer : 0}|${+phoneIs}|${cur.key || ''}|${qk}`;
+  }
+  const sxPageKey = () => { const q = view.sx; return !q ? '' : q.mode === 'search' ? 'search' : `${q.mode}|${q.sel ? `${q.sel.k}:${q.sel.sp}:${q.sel.id}` : ''}`; };
+  /** Where the panel was, to go back to it: its view, its folds and its scroll (sxLeave). */
+  const sxSnapNow = () => ({ open: !!view.open, tab: view.tab, which: view.which, lmode: view.lmode, settings: !!view.settings, record: !!view.record, diag: !!view.diag, board: view.board, slip: !!view.slip, pick: view.pick, multi: view.multi, find: view.find, userTab: view.userTab, exOpen: view.exOpen, scroll: ui && ui.body ? +ui.body.scrollTop || 0 : 0, gid: cur.key || null });
+  /** 🔍 opened: on o (a mode, a player or team, a deep link's line…) or on the search; what the panel showed is kept to go back to. */
+  function sxStart(o = {}) {
+    const back = view.sx ? view.sx.back : sxSnapNow();
+    if (!view.sx) { view.settings = false; view.record = false; view.diag = false; view.board = false; view.slip = false; view.pick = null; view.multi = null; }
+    view.open = true;
+    view.sx = { ...sxBlank(), ...o, back };
+    if (view.sx.sp === 'cur' && !sxCurSp()) view.sx.sp = 'all';
+    sxUi.scr = 0; sxUi.lnSet = false;
+    try { popHide(); } catch { /* no card pinned */ }
+    if (ui && ui.sxIn && view.sx.mode === 'search') ui.sxIn.value = view.sx.q || '';
+    render();
+    if (view.sx && view.sx.mode === 'search' && !phoneIs) setTimeout(() => { try { if (view.sx && view.sx.mode === 'search' && ui && ui.sxIn && !ui.sxIn.value) ui.sxIn.focus({ preventScroll: true }); } catch { /* the field as it is */ } }, 0); // (a phone's keyboard would hide the quick picks: there, a tap in the field)
+  }
+  /** ‹ — a player or team opened from the search goes back to the search (its words, scope and scroll); anything else leaves 🔍. */
+  function sxBack() {
+    const q = view.sx; if (!q) return;
+    if (q.mode !== 'search' && q.ret) {
+      const r = q.ret;
+      view.sx = { ...sxBlank(), q: r.q || '', sp: r.sp || 'cur', ent: r.ent || 'p', win: q.win, back: q.back };
+      sxUi.scr = +r.scroll || 0;
+      if (ui && ui.sxIn) ui.sxIn.value = view.sx.q;
+      render(); return;
+    }
+    sxLeave();
+  }
+  /** 🔍 closed: the panel as it was — its tab, reading, overlays and scroll — unless the game on screen changed meanwhile (then its own first view). */
+  function sxLeave() {
+    const q = view.sx; if (!q) return;
+    const b = q.back, same = !!b && b.gid === (cur.key || null);
+    sxQuit();
+    if (b && same) { for (const k of ['open', 'tab', 'which', 'lmode', 'settings', 'record', 'diag', 'board', 'slip', 'pick', 'multi', 'find', 'userTab']) view[k] = b[k]; if (b.exOpen !== undefined) view.exOpen = b.exOpen; }
+    else if (b) view.open = b.open;
+    render();
+    if (same && ui && ui.body) ui.body.scrollTop = b.scroll || 0;
+  }
+  /** 🔍 let go with nothing put back (🎯, a list or the slip opened from the head); what the engine waits on is dropped. */
+  function sxQuit() { view.sx = null; clearTimeout(sxT); clearTimeout(sxLnT); sxT = sxLnT = 0; sxDrawn = ''; try { sxAbort(); } catch { /* nothing waiting */ } }
+  /** The search box typed in (the static .sxbar — never drawn again, so the caret and a phone's keyboard stay): the list follows 200 ms on. */
+  function sxInput(v) {
+    if (!view.sx) return;
+    userAt = Date.now();
+    const s = String(v || '').slice(0, 60);
+    clearTimeout(sxT);
+    sxT = setTimeout(() => { sxT = 0; if (!view.sx || view.sx.mode !== 'search' || view.sx.q === s) return; view.sx.q = s; render(); if (ui && ui.body) ui.body.scrollTop = 0; }, 200);
+  }
+  /** The line typed (its own field in the body): read 300 ms after the last change, at once when it is left (change). */
+  function sxLineType(v, now) {
+    clearTimeout(sxLnT); sxLnT = 0;
+    const go = () => { sxLnT = 0; const q = view.sx, n = sxNum(v); if (!q || q.mode === 'search' || n == null || q.line === n) return; q.line = n; render(); };
+    if (now) go(); else sxLnT = setTimeout(go, 300);
+  }
+  /** The static search bar shown only on the search page (⚙ wins over it, as over the page). */
+  const sxShown = () => !!view.sx && !!view.open && !view.settings && !(cur.phase === 'nokey' && !noKeyShortOn());
+  function sxBarShow() {
+    const b = ui && ui.sxBar; if (!b || !b.style) return;
+    const on = sxShown() && view.sx.mode === 'search', d = on ? '' : 'none';
+    if (b.style.display !== d) b.style.display = d;
+    if (on && ui.sxIn && root && root.activeElement !== ui.sxIn && ui.sxIn.value !== (view.sx.q || '')) ui.sxIn.value = view.sx.q || '';
+  }
+
+  /** The head's 🔍 — beside 🎯 (after ⧉, which a phone hides), lit while the explorer is open; a tap then closes it. */
+  function sxPin() { return `<button class="pin${view.sx ? ' on' : ''}" data-act="sxOpen" title="${view.sx ? 'Close the stat explorer' : 'Stat explorer — any player\'s or team\'s game log and hit rates'}" aria-label="Stat explorer">🔍</button>`; }
+  /* ---- the model of a player's or a team's page: the engine asked once a draw, its answers taken as they are (a stat, a part or a line
+   *      that isn't there yet is the default — never written back, so the page's signature moves only with what was asked) */
+  function sxModel() {
+    const q = view.sx; if (!q || !q.sel) return null;
+    const sel = q.sel, sp = sel.sp, k = sel.k === 't' ? 't' : 'p', lens = k === 't' ? q.lens || 'for' : 'for';
+    let ent = null, stats = [];
+    try { ent = sxEnt(sel) || null; } catch { ent = null; }
+    try { stats = (sxStats(sp, k, lens) || []).filter(s => s && s.key != null); } catch { stats = []; }
+    const st = stats.find(s => s.key === q.stat) || stats[0] || null, kind = st && (st.kind === 'bin' || st.kind === 'spread') ? st.kind : 'n';
+    const parts = st && Array.isArray(st.parts) && st.parts.length ? sxPartOrd(sp, st.parts) : ['full'], part = parts.includes(q.part) ? q.part : parts.includes('full') ? 'full' : parts[0];
+    const qe = { ...q, lens, stat: st ? st.key : null, part };
+    let ser = null; try { ser = st ? sxSeries(sel, qe) || null : null; } catch { ser = null; }
+    const games = ser && Array.isArray(ser.games) ? ser.games.filter(g => g && g.gid != null) : [];
+    let snaps = []; try { snaps = st ? (sxSnaps(sel, qe, games) || []).filter(s => s && sxOk(s.v)) : []; } catch { snaps = []; }
+    const card = ent && ent.card ? ent.card : null, f = q.from;
+    let line = kind === 'bin' ? 0.5 : sxOk(q.line) ? +q.line : null;
+    if (line == null && f && sxOk(f.line) && (!f.st || f.st === qe.stat) && (f.part || 'full') === part) line = +f.line;
+    if (line == null) for (const sk of ['posted', 'l10', 'szn', 'proj']) { const s = snaps.find(x => x.k === sk); if (s) { line = +s.v; break; } }
+    if (line == null) { const vs = games.map(g => g.v).filter(sxOk).map(Number).sort((a, b) => a - b); if (vs.length) { const L = Math.floor(vs[Math.floor(vs.length / 2)]) + 0.5; line = kind === 'spread' ? -L : L; } }
+    const side = q.side === 'u' ? 'u' : 'o';
+    const oppTid = q.opp != null && !['all', 'h2h'].includes(q.opp) ? q.opp : f && f.opp != null ? f.opp : card && card.next && card.next.oppTid != null ? card.next.oppTid : null;
+    let calc = null; try { calc = games.length && line != null ? sxCalc(games, line, side, kind, oppTid) || null : null; } catch { calc = null; }
+    const proj = f && sxOk(f.proj) && (!f.st || f.st === qe.stat) && (f.part || 'full') === part ? +f.proj : (snaps.find(s => s.k === 'proj') || {}).v ?? null;
+    const W = SX_WINS.find(w => w[0] === q.win) || SX_WINS[1], cg = W[2] ? games.slice(0, W[2]) : games;
+    return { q, qe, sel, sp, k, lens, ent, card, stats, st, kind, parts, part, ser, games, snaps, line, side, oppTid, calc, proj, W, cg };
+  }
+  /** The opponent's key for "vs MIN": the games' own, else the game on screen's. */
+  function sxOppKey(m) {
+    if (m.oppTid == null) return '';
+    const g = m.games.find(x => x.oppTid != null && String(x.oppTid) === String(m.oppTid)); if (g && g.opp) return String(g.opp);
+    const G = cur.game; if (G) { if (String(G.awayTeamId) === String(m.oppTid)) return G.awayTeam?.key || ''; if (String(G.homeTeamId) === String(m.oppTid)) return G.homeTeam?.key || ''; }
+    return '';
+  }
+  const sxSideW = (kind, s) => (kind === 'bin' ? (s === 'u' ? 'No' : 'Yes') : kind === 'spread' ? (s === 'u' ? 'short' : 'covered') : s === 'u' ? 'Under' : 'Over');
+  const sxLnTxt = m => (m.line == null ? '' : m.kind === 'spread' ? sxFmt(m.line, true) : sxFmt(m.line));
+
+  /* ---- the builders */
+  /** The chart: one bar a game, oldest on the left, the newest on the right; green over the line, red under, grey a push — by the line,
+   *  whichever side is picked; the value over each bar, the date and the opponent ("@BOS" away) under it, the minutes under those; a dashed
+   *  line at the line with its number in a pill on the right, the reading's projection a faint dotted line; a transparent column over each
+   *  game for the tap, the tapped one outlined. Drawn at 1:1 (text 11 px by the stylesheet): a bar 22–44 px by the count, a scroll box
+   *  opened at the newest end when wider than the column. o: { kind, proj, sel (the tapped game), w (the column), key, lab (the pill), aria } */
+  function sxBarsSvg(games, line, o = {}) {
+    const G = (Array.isArray(games) ? games : []).filter(g => g && g.gid != null).slice().reverse(), n = G.length; if (!n) return '';
+    const kind = o.kind || 'n', bin = kind === 'bin', thr = sxOk(line) ? (kind === 'spread' ? -line : +line) : null, pj = !bin && sxOk(o.proj) ? +o.proj : null;
+    const vals = G.map(g => (sxOk(g.v) ? +g.v : null)), live = vals.filter(v => v != null), Wc = sxOk(o.w) ? +o.w : 366;
+    // (a column as wide as its labels at 11 px — "@MIN" ~30 px, "@GSW" ~36 —, so none touches its neighbours; wider than the panel: the scroll
+    //  box. The widths are a system sans's at 11 px, a little over rather than under; the pill as wide as its number.)
+    const tw = t => [...String(t || '')].reduce((a, c) => a + (c === '@' ? 10.4 : c === 'W' ? 10.9 : c === 'M' ? 9.7 : c === 'I' ? 2.8 : c === '1' ? 4.3 : c === 'm' ? 9.4 : /[A-Z]/.test(c) ? 7.5 : /\d/.test(c) ? 6.7 : /[a-z]/.test(c) ? 5.8 : /[/:.]/.test(c) ? 3.8 : 7.1), 0);
+    const lab = String(o.lab || sxFmt(thr)), pw = Math.max(28, Math.ceil(tw(lab) * 1.08 + 10));
+    const lw = G.map(g => Math.max(tw(g.d), tw(`${g.at === '@' ? '@' : ''}${g.opp || ''}`), tw(g.min))), need = Math.ceil(Math.max(0, ...lw.map((w, i) => (i ? (w + lw[i - 1]) / 2 : 0))) + 3); // (two labels side by side, 3 px between)
+    const padL = 4, padR = thr != null && !bin ? pw + 6 : 6, step = Math.max(32, Math.min(52, need), Math.min(52, Math.floor((Wc - padL - padR) / n))), bw = Math.max(22, Math.min(44, Math.round(step * 0.7))), gap = step - bw;
+    const width = padL + n * step + padR, top = 18, ph = 128, ex = [...(thr != null ? [thr] : []), ...(pj != null ? [pj] : [])];
+    let lo = Math.min(0, ...live, ...ex), hi = Math.max(0, ...live, ...ex); if (bin) { lo = 0; hi = 1; } if (hi - lo < 1e-9) hi = lo + 1;
+    const y = v => top + (hi - v) / (hi - lo) * ph, y0 = sxR1(y(0)), base = top + ph + (lo < 0 ? 14 : 0), hasMin = G.some(g => g.min), H = base + (hasMin ? 46 : 32), xR = width - padR + 2;
+    const bars = [], labs = [], hits = [];
+    G.forEach((g, i) => {
+      const x0 = padL + i * step, x = x0 + gap / 2, cx = x0 + step / 2, v = vals[i], on = o.sel != null && String(o.sel) === String(g.gid);
+      if (i && g.sea != null && G[i - 1].sea != null && G[i - 1].sea !== g.sea) bars.push(`<line class="ss" x1="${x0}" x2="${x0}" y1="${top - 8}" y2="${base}"/>`);
+      if (v != null) {
+        const yv = bin ? (v >= 0.5 ? y(1) : y0 - 3) : y(v), yt = sxR1(Math.min(yv, y0)), h = sxR1(Math.max(2, Math.abs(yv - y0)));
+        const c = thr == null ? 'bn' : v > thr + 1e-9 ? 'bo' : v < thr - 1e-9 ? 'bu' : 'bp';
+        bars.push(`<rect class="${c}${g.ax ? ' ax' : ''}" x="${x}" y="${yt}" width="${bw}" height="${h}" rx="3"/>`);
+        labs.push(`<text class="v" x="${cx}" y="${sxR1(v < 0 ? yt + h + 12 : yt - 4)}" text-anchor="middle">${esc(bin ? (v >= 0.5 ? 'Yes' : 'No') : `${g.ax ? '≈' : ''}${sxFmt(v)}`)}</text>`);
+        if (on) bars.push(`<rect class="sel" x="${x - 2.5}" y="${sxR1(yt - 2.5)}" width="${bw + 5}" height="${sxR1(h + 5)}" rx="4"/>`);
+      } else labs.push(`<text class="nv" x="${cx}" y="${y0 - 4}" text-anchor="middle">–</text>`);
+      const ot = `${g.at === '@' ? '@' : ''}${g.opp || ''}`;
+      labs.push(`<text class="${on ? 'on' : g.post ? 'po' : ''}" x="${cx}" y="${base + 14}" text-anchor="middle">${esc(g.d || '')}</text><text class="${on ? 'on' : ''}" x="${cx}" y="${base + 28}" text-anchor="middle">${esc(ot)}</text>${hasMin && g.min ? `<text class="mn" x="${cx}" y="${base + 42}" text-anchor="middle">${esc(g.min)}</text>` : ''}`);
+      const tt = [g.d, ot, [g.wl, g.sc].filter(Boolean).join(' '), v != null ? `${bin ? (v >= 0.5 ? 'yes' : 'no') : sxFmt(v)}${o.unit ? ` ${o.unit}` : ''}` : 'no number', g.min, g.post ? 'play-offs' : ''].filter(Boolean).join(' · ');
+      hits.push(`<rect class="hit" data-act="sxBar" data-g="${esc(g.gid)}" x="${x0}" y="0" width="${step}" height="${H}"><title>${esc(tt)}</title></rect>`);
+    });
+    const mk = [`<line class="z" x1="${padL}" x2="${xR}" y1="${y0}" y2="${y0}"/>`];
+    if (pj != null) mk.push(`<line class="pj" x1="${padL}" x2="${xR}" y1="${sxR1(y(pj))}" y2="${sxR1(y(pj))}"/>`);
+    if (thr != null && !bin) { const yt = sxR1(y(thr)); mk.push(`<line class="th" x1="${padL}" x2="${xR}" y1="${yt}" y2="${yt}"/><rect class="tpb" x="${xR + 2}" y="${sxR1(yt - 9)}" width="${pw}" height="18" rx="9"/><text class="tpt" x="${sxR1(xR + 2 + pw / 2)}" y="${sxR1(yt + 4)}" text-anchor="middle">${esc(lab)}</text>`); }
+    return `<div class="sxcw${width > Wc ? ' sxs' : ''}" data-sxc="${esc(o.key || '')}"><svg class="sxc" width="${width}" height="${H}" viewBox="0 0 ${width} ${H}" role="img" aria-label="${esc(o.aria || `${n} games`)}">${bars.join('')}${mk.join('')}${labs.join('')}${hits.join('')}</svg></div>`;
+  }
+  /** The hit rates: L5 L10 L15 L20 H2H SZN, each its % in its colour (60%+ green, 40–60 amber, under 40 red) over its hits of the games;
+   *  each a button — the chart's window (H2H: only the games against this opponent). Under them AVG MED DIFF STRK (a yes / no stat: its rate and run).
+   *  calc: sxCalc's; o: { win, opp, h2h (the opponent's key), kind, side, lnTxt } */
+  function sxKpiHtml(calc, o = {}) {
+    const w = (calc && calc.w) || {}, kind = o.kind || 'n', sd = o.side === 'u' ? 'u' : 'o', sw = sxSideW(kind, sd), lt = o.lnTxt ? ` ${o.lnTxt}` : '';
+    const cell = ([k, lab]) => {
+      const x = w[k] || {}, n = +x.n || 0, h = +x.h || 0, p = +x.p || 0, pc = n ? Math.round(100 * h / n) : null, cls = pc == null ? 'na' : pc >= 60 ? 'hi' : pc >= 40 ? 'md' : 'lo';
+      const on = k === 'h2h' ? o.opp === 'h2h' : o.opp !== 'h2h' && o.win === k, off = k === 'h2h' && !o.h2h;
+      const tt = `${k === 'h2h' ? (o.h2h ? `Against ${o.h2h}` : 'Head to head — no opponent to compare with') : k === 'szn' ? 'The games listed' : `The last ${k.slice(1)}`}: ${n ? `${h} of ${n} ${kind === 'n' ? `${sw.toLowerCase()}${lt}` : sw.toLowerCase()}${p ? ` · ${p} push${p > 1 ? 'es' : ''}` : ''}` : 'no games'}${off ? '' : ' — tap: the chart shows these'}`;
+      return `<button class="${on ? 'on' : ''}" data-act="sxWin" data-v="${k}" title="${esc(tt)}"${off ? ' disabled' : ''}><i>${lab}</i><b class="${cls}">${pc == null ? '—' : `${pc}%`}</b><small>${h}/${n}</small></button>`;
+    };
+    const diff = calc && sxOk(calc.diff) ? +calc.diff : null, sk = calc && calc.strk && +calc.strk.n > 0 ? calc.strk : null, good = d => (kind === 'spread' || sd === 'o' ? d > 0 : d < 0);
+    const skC = sk ? ((kind === 'spread' ? 'o' : sd) === sk.side ? 'hi' : 'lo') : 'na', skT = sk ? `${+sk.n} ${sxSideW(kind, sk.side).toLowerCase()}` : '—';
+    const two = kind === 'bin' ? [['RATE', calc && sxOk(calc.avg) ? `${Math.round(100 * calc.avg)}%` : '—', ''], ['STRK', skT, skC]]
+      : [['AVG', calc ? sxFmt(calc.avg) : '–', ''], ['MED', calc ? sxFmt(calc.med) : '–', ''], ['DIFF', diff == null ? '–' : sxFmt(diff, true), diff == null || Math.abs(diff) < 0.05 ? '' : good(diff) ? 'hi' : 'lo'], ['STRK', skT, skC]];
+    return `<div class="sxk">${SX_WINS.map(cell).join('')}</div><div class="sxk k${two.length}">${two.map(([l, v, c]) => `<div><i>${l}</i><b${c ? ` class="${c}"` : ''}>${esc(v)}</b></div>`).join('')}</div>`;
+  }
+  /** The search page: the sport (this game's, all, each with games now), Players | Teams, then the results — or, with nothing typed, this
+   *  game's teams and players and the recent lookups, one tap each. */
+  function sxSearchHtml() {
+    const q = view.sx, cs = sxCurSp(), sps = sxSports().filter(s => s !== cs), items = [];
+    sxUi.items = items;
+    const b = (act, on, lab, v, tt) => `<button class="${on ? 'on' : ''}" data-act="${act}" data-v="${esc(v)}"${tt ? ` title="${esc(tt)}"` : ''}>${esc(lab)}</button>`;
+    const spEff = q.sp === 'cur' ? cs || 'all' : q.sp;
+    const head = `<div class="fc sxr" data-sxr="sp">${cs ? b('sxSp', q.sp === 'cur', `${sxTag(cs)} · this game`, 'cur', 'The sport of the game on screen') : ''}${b('sxSp', q.sp === 'all' || (q.sp === 'cur' && !cs), 'All sports', 'all')}${sps.map(s => b('sxSp', q.sp === s, sxTag(s), s)).join('')}</div>`;
+    const row = (it, why) => { const i = items.push(it) - 1, sub = [it.key || '', it.sub && it.sub !== it.key ? it.sub : '', q.sp === 'all' || why || (cs && it.sp !== cs) ? sxTag(it.sp) : ''].filter(Boolean).join(' · ');
+      return `<button class="sxi" data-act="sxPick" data-i="${i}"><b>${esc(it.n || '')}</b>${sub ? `<span class="dim">${esc(sub)}</span>` : ''}</button>`; };
+    const chip = it => { const i = items.push(it) - 1; return `<button data-act="sxPick" data-i="${i}"${it.sub ? ` title="${esc(it.sub)}"` : ''}>${esc(it.n || '')}</button>`; };
+    const s = String(q.q || '').trim();
+    let note = '', body = '';
+    if (s.length >= 2) {
+      let R = null; try { R = sxSearch(s, spEff, q.ent) || null; } catch { R = null; }
+      const its = R && Array.isArray(R.items) ? R.items.filter(x => x && x.id != null && x.n) : [];
+      note = R && R.note ? String(R.note) : R && R.busy ? 'Searching Real…' : '';
+      body = its.length ? its.slice(0, 40).map(it => row(it)).join('') : R && R.busy ? '' : `<div class="msg dim">No ${q.ent === 't' ? 'team' : 'player'} matches “${esc(s)}”${spEff === 'all' ? '' : ` in ${esc(sxTag(spEff))} — try All sports`}.</div>`;
+    } else {
+      let Q = null; try { Q = sxQuick() || null; } catch { Q = null; }
+      const G = Q && Q.game, rec = Q && Array.isArray(Q.recent) ? Q.recent.filter(x => x && x.id != null && x.n) : [];
+      if (G && ((G.teams || []).length || (G.players || []).length)) {
+        const tms = (G.teams || []).filter(x => x && x.id != null), pls = (G.players || []).filter(x => x && x.id != null && x.n);
+        const lab = tms.map(t => t.key || t.n).filter(Boolean).join(' @ ');
+        body += `<div class="sec">This game${lab ? ` · ${esc(lab)}` : ''}</div>${tms.length ? `<div class="sxq">${tms.map(t => `<button class="btn" data-act="sxPick" data-i="${items.push(t) - 1}">${esc(t.n || t.key || '')}</button>`).join('')}</div>` : ''}`;
+        const by = new Map(); for (const p of pls) { const k = String(p.tid ?? p.key ?? ''); if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
+        for (const [k, ps] of by) { const t = tms.find(x => String(x.id) === k) || null; body += `<div class="sxqh dim small">${esc(t ? t.key || t.n : ps[0].key || '')}</div><div class="fc">${ps.slice(0, 18).map(chip).join('')}</div>`; }
+      }
+      if (rec.length) body += `<div class="sec">Recent</div>${rec.slice(0, 12).map(it => row(it, true)).join('')}`;
+      if (!body) body = `<div class="msg dim">Search any player or team in any sport the panel covers — or, on a game, tap a player's name or a market's words on a card to open the game log there.</div>`;
+    }
+    return `<div data-view="sx" class="sxv">${head}<div class="sxe"><span class="sw">${b('sxEnt', q.ent !== 't', 'Players', 'p')}${b('sxEnt', q.ent === 't', 'Teams', 't')}</span>${note ? `<span class="dim small">${esc(note)}</span>` : ''}</div>${body}</div>`;
+  }
+  /** A page's head: ‹, the name, the team's key, a status that isn't "active", then the position (or a team's record and rank), the sport
+   *  and the next game — a tap on it keeps only the games against that opponent. A team's lens under it: For · Against · Game. */
+  function sxHeadHtml(m) {
+    const c = m.card || {}, sel = m.sel, tm = c.team || {}, nm = c.n || sel.n || '', key = m.k === 't' ? c.key || sel.key : tm.key || sel.key;
+    const st = String(c.status || '').trim(), stOn = !!st && !/^(active|healthy|available|probable)$/i.test(st);
+    const sub = [m.k === 'p' ? c.pos || sel.pos : '', m.k === 't' ? c.rec : '', m.k === 't' ? c.rank : '', sxTag(m.sp)].filter(x => x != null && String(x).trim()).map(String);
+    const nx = c.next && c.next.txt ? `<button class="lnk sxmu" data-act="sxOpp" data-v="h2h" title="Only the games against this opponent">${esc(c.next.txt)}</button>` : '';
+    const err = m.ent && m.ent.st === 'err' ? `<div class="msg err">${esc(m.ent.why || 'Real didn\'t answer for this one — try again in a minute.')}</div>` : '';
+    const lens = m.k === 't' ? `<div class="sxlens"><span class="sw">${[['for', 'For', 'What they do'], ['against', 'Against', 'What their opponents do against them'], ['game', 'Game', 'Both sides together: the total, the margin, both scoring']].map(([v, l, t]) => `<button class="${m.lens === v ? 'on' : ''}" data-act="sxLens" data-v="${v}" title="${t}">${l}</button>`).join('')}</span></div>` : '';
+    return `<div class="sxh"><button class="sxbk" data-act="sxClose" aria-label="Back" title="Back">‹</button><b>${esc(nm || (m.ent && m.ent.st === 'load' ? 'Loading…' : ''))}</b>${key ? `<span class="badge2">${esc(key)}</span>` : ''}${stOn ? `<span class="badge2 newsb hard">${esc(st)}</span>` : ''}</div><div class="sxsub dim small">${esc(sub.join(' · '))}${nx ? `${sub.length ? ' · ' : ''}${nx}` : ''}</div>${err}${lens}`;
+  }
+  /** The stats (one row that scrolls sideways) and the periods this stat can be read for. */
+  function sxStatsHtml(m) {
+    if (!m.stats.length) return m.ent && m.ent.st === 'load' ? '' : `<div class="msg dim small">No stat of ${esc(sxTag(m.sp))} Real lists here.</div>`;
+    const pills = `<div class="fc sxr" data-sxr="st">${m.stats.map(s => `<button class="${m.st && s.key === m.st.key ? 'on' : ''}" data-act="sxStat" data-v="${esc(s.key)}"${s.label ? ` title="${esc(s.label)}"` : ''}>${esc(s.short || s.label || s.key)}</button>`).join('')}</div>`;
+    return m.parts.length > 1 ? `${pills}<div class="sxpt"><span class="sw">${m.parts.map(p => `<button class="${p === m.part ? 'on' : ''}" data-act="sxPart" data-v="${esc(p)}">${esc(sxPartLab(m.sp, p))}</button>`).join('')}</span></div>` : pills;
+  }
+  /** The line: − its number + (its own field, read as typed), Over | Under (Yes | No; a spread has no side); then the lines to snap to. */
+  function sxLineHtml(m) {
+    const lab = `${m.st ? esc(m.st.label || m.st.short || '') : ''}${m.part !== 'full' ? ` · ${esc(sxPartLab(m.sp, m.part))}` : ''}`;
+    const side = m.kind === 'spread' ? '' : `<span class="sw">${['o', 'u'].map(s => `<button class="${m.side === s ? 'on' : ''}" data-act="sxSide" data-v="${s}">${sxSideW(m.kind, s)}</button>`).join('')}</span>`;
+    if (m.kind === 'bin') return `<div class="sxln">${side}<span class="dim small sxlb">${lab}</span></div>`;
+    return `<div class="sxln"><button class="btn" data-act="sxLine" data-v="-1" aria-label="Lower the line">−</button><input type="text" inputmode="${m.kind === 'spread' ? 'text' : 'decimal'}" data-sxl value="${esc(sxLnTxt(m))}" aria-label="${m.kind === 'spread' ? 'The spread' : 'The line'}" autocomplete="off" spellcheck="false"><button class="btn" data-act="sxLine" data-v="1" aria-label="Raise the line">+</button>${side}<span class="dim small sxlb">${m.kind === 'spread' ? `spread · ${lab}` : lab}</span></div>`;
+  }
+  function sxSnapHtml(m) {
+    if (m.kind === 'bin' || !m.snaps.length) return '';
+    return `<div class="fc sxr" data-sxr="sn">${m.snaps.map(s => `<button class="${m.line != null && Math.abs(+s.v - m.line) < 1e-9 ? 'on' : ''}" data-act="sxSnap" data-v="${esc(+s.v)}" title="${esc(s.k === 'posted' ? 'The line on the card you came from' : s.k === 'proj' ? 'The reading\'s projection' : s.k === 'l10' ? 'Around the last 10' : 'Around this season')}">${esc(s.label || s.k)} ${esc(m.kind === 'spread' ? sxFmt(s.v, true) : sxFmt(s.v))}</button>`).join('')}</div>`;
+  }
+  function sxKpiFor(m) { return sxKpiHtml(m.calc, { win: m.q.win, opp: m.q.opp, h2h: sxOppKey(m), kind: m.kind, side: m.side, lnTxt: sxLnTxt(m) }); }
+  /** The chart, what it shows in words, the sample's own note, and the tapped game's strip. */
+  function sxChartHtml(m) {
+    const ser = m.ser || {}, who = m.k === 't' ? `${m.card?.key || m.sel.key || 'the team'}'s` : 'the';
+    const want = sxOk(ser.want) && +ser.want > 0 ? ` — ${+ser.have || 0} of ${+ser.want}` : '';
+    if (!m.cg.length) {
+      const t = !m.st ? '' : ser.st === 'err' ? esc(ser.note || 'Real didn\'t answer — try again in a minute.') : ser.st === 'load' || !m.ser ? `Reading ${esc(who)} games on Real${esc(want)}…` : esc(ser.note || 'No game with a number for this stat yet.');
+      return t ? `<div class="sxcw sxld"><span class="dim small">${t}</span></div>` : '';
+    }
+    const unit = m.st ? m.st.short || m.st.label || '' : '', ox = sxOppKey(m), lt = sxLnTxt(m);
+    const svg = sxBarsSvg(m.cg, m.line, { kind: m.kind, proj: m.proj, sel: m.q.bar, w: sxW(), unit, key: [m.sel.id, m.qe.stat, m.part, m.q.win, m.q.opp, m.q.venue, m.q.sea, m.cg.length].join('|'), lab: m.kind === 'spread' ? sxFmt(-m.line) : '', aria: `${m.cg.length} games of ${unit}${lt ? `, line ${lt}` : ''}` });
+    const cap = [`${m.W[2] ? `Last ${m.cg.length}` : 'The games listed'}${m.q.opp === 'h2h' && ox ? ` vs ${ox}` : ''}`, m.q.venue !== 'all' ? (m.q.venue === 'home' ? 'at home' : 'away') : '', m.q.sea === 'last' ? 'last season' : m.q.sea === 'both' ? 'this season and last' : '', m.q.wo ? `${m.q.wo.on === 'without' ? 'without' : 'with'} ${String(m.q.wo.n || '').split(' ').pop()}` : '', 'newest on the right'].filter(Boolean).join(' · ');
+    const lg = [lt && m.kind !== 'bin' ? (m.kind === 'spread' ? `dashed: a ${sxFmt(-m.line)} margin covers ${lt}` : `dashed: the line ${lt}`) : '', m.proj != null && m.kind !== 'bin' ? `dotted: the reading's projection ${sxFmt(m.proj)}` : '', m.cg.some(g => g.ax) ? '≈ worked out, not Real\'s own number' : ''].filter(Boolean).join(' · ');
+    const nt = [ser.st === 'load' ? `still reading${want}` : '', ser.note ? String(ser.note) : ''].filter(Boolean).join(' · ');
+    return `<div class="sxcap dim small">${esc(cap)}</div>${svg}${lg ? `<div class="sxlg dim small">${esc(lg)}</div>` : ''}${nt ? `<div class="sxnt small">${ser.approx ? '<span class="badge2" title="Some numbers are worked out from the plays, not Real\'s own box">≈</span> ' : ''}${esc(nt)}</div>` : ''}${sxStripHtml(m)}`;
+  }
+  /** The tapped game: its day, opponent, result and minutes; the stat with its supporting numbers; the whole line of that game. */
+  function sxStripHtml(m) {
+    const g = m.q.bar != null ? m.games.find(x => String(x.gid) === String(m.q.bar)) : null;
+    if (!g) return `<div class="sxhint dim small">Tap a bar for its game.</div>`;
+    let wd = ''; try { wd = sxOk(g.t) ? new Date(+g.t).toLocaleDateString([], { weekday: 'short' }) : ''; } catch { wd = ''; }
+    const v = sxOk(g.v) ? +g.v : null, thr = m.line == null ? null : m.kind === 'spread' ? -m.line : m.line, c = v == null || thr == null ? '' : v > thr + 1e-9 ? 'over' : v < thr - 1e-9 ? 'under' : 'dim';
+    const pr = (a, b) => `${esc(a)} ${esc(b)}`, vol = Array.isArray(g.vol) ? g.vol.filter(x => Array.isArray(x) && x[0] != null && x[1] != null) : [], box = Array.isArray(g.box) ? g.box.filter(x => Array.isArray(x) && x[0] != null && x[1] != null) : [];
+    const unit = m.st ? m.st.short || m.st.label || '' : '';
+    return `<div class="sxst"><div class="sxsh"><b>${esc([wd, g.d].filter(Boolean).join(' '))} · ${esc(`${g.at === '@' ? '@' : 'vs '}${g.opp || ''}`)}</b><span class="dim">${esc([[g.wl, g.sc].filter(Boolean).join(' '), g.min, g.post ? 'play-offs' : ''].filter(Boolean).join(' · '))}</span><span class="sp"></span><button class="lnk" data-act="sxBar" data-g="" aria-label="Close this game">×</button></div><div><b class="${c}">${esc(v == null ? 'no number' : m.kind === 'bin' ? (v >= 0.5 ? 'Yes' : 'No') : `${g.ax ? '≈' : ''}${sxFmt(v)}`)} ${esc(unit)}</b>${vol.map(x => ` · ${pr(x[0], x[1])}`).join('')}</div>${box.length ? `<div class="dim small">${box.map(x => pr(x[0], x[1])).join(' · ')}</div>` : ''}</div>`;
+  }
+  /** The filters: where it was played, the opponent, the season, a teammate on or off. (The window is the hit rates' own row.) */
+  function sxFiltHtml(m) {
+    const q = m.q, sw = (act, now, opts) => `<span class="sw">${opts.map(([v, l, t]) => `<button class="${String(now) === String(v) ? 'on' : ''}" data-act="${act}" data-v="${esc(v)}"${t ? ` title="${esc(t)}"` : ''}>${esc(l)}</button>`).join('')}</span>`;
+    const ox = sxOppKey(m), rows = [['Window', sw('sxWin', q.opp === 'h2h' ? '' : q.win, SX_WINS.filter(w => w[0] !== 'h2h').map(([v, l]) => [v, l === 'SZN' ? 'All' : l]))], ['Venue', sw('sxVenue', q.venue, [['all', 'All'], ['home', 'Home'], ['away', 'Away']])]];
+    if (ox || q.opp === 'h2h') rows.push(['Opponent', sw('sxOpp', q.opp === 'h2h' ? 'h2h' : 'all', [['all', 'All'], ['h2h', ox ? `vs ${ox}` : 'H2H', 'Only the games against this opponent']])]);
+    rows.push(['Season', sw('sxSea', q.sea, [['cur', 'This'], ['last', 'Last'], ['both', 'Both']])]);
+    if (m.k === 'p') {
+      let wo = '';
+      if (q.wo) { const s = String(q.wo.n || '').split(' ').pop(); wo = `${sw('sxWo', q.wo.on === 'without' ? 'without' : 'with', [['with', `With ${s}`], ['without', `Without ${s}`]])}<button class="lnk sxx" data-act="sxWo" data-v="x" aria-label="Every game again" title="Every game again">×</button>`; }
+      else wo = `<button class="lnk" data-act="sxWo" data-v="open" aria-expanded="${!!q.wq}">${q.wq ? 'Hide teammates' : 'Choose a teammate…'}</button>`;
+      rows.push(['Teammate', wo]);
+    }
+    let tl = '';
+    if (m.k === 'p' && q.wq && !q.wo) {
+      let T = null; try { T = sxTeammates(m.sel) || null; } catch { T = null; }
+      const L = T && Array.isArray(T.list) ? T.list.filter(x => x && x.id != null && x.n) : [];
+      sxUi.tm = L;
+      tl = L.length ? `<div class="fc sxtm">${L.map((x, i) => `<button data-act="sxWo" data-v="pick" data-i="${i}"${x.status ? ` title="${esc(x.status)}"` : ''}>${esc(x.n)}${x.out ? ' <span class="err">out</span>' : ''}</button>`).join('')}</div>` : `<div class="dim small sxtm">${T && T.st === 'load' ? 'Reading the roster on Real…' : 'No teammates listed.'}</div>`;
+    }
+    return `<div class="sec">Filters</div><div class="sxfl">${rows.map(([l, h]) => `<span>${l}</span><div>${h}</div>`).join('')}</div>${tl}`;
+  }
+  /** Splits: at home, away, the last 5 and 10, the season and its range — each with its hit rate where the engine gives one. */
+  function sxSplitHtml(m) {
+    const c = m.calc; if (!c) return '';
+    const f = v => (m.kind === 'bin' ? `${Math.round(100 * v)}%` : sxFmt(v)); // (a yes / no stat: its rate)
+    const cell = (l, x) => { if (x == null) return ''; const o = typeof x === 'object' ? x : { avg: x }, a = sxOk(o.avg) ? f(+o.avg) : null; if (a == null) return '';
+      const n = +o.n || 0, h = +o.h || 0; return `<div><i>${l}</i><b>${esc(a)}</b>${n ? `<small>${h}/${n}</small>` : ''}</div>`; };
+    const cs = [cell('HOME', c.home), cell('AWAY', c.away), cell('LAST 5', c.l5a), cell('LAST 10', c.l10a), cell('ALL', c.avg), m.kind !== 'bin' && sxOk(c.lo) && sxOk(c.hi) ? `<div><i>RANGE</i><b>${esc(`${sxFmt(c.lo)}–${sxFmt(c.hi)}`)}</b></div>` : ''].filter(Boolean);
+    return cs.length ? `<div class="sec">Splits · ${m.kind === 'bin' ? 'how often' : 'averages'}</div><div class="sxk k3">${cs.join('')}</div>` : '';
+  }
+  /** The matchup: this side and the opponent on Real's season numbers, with their ranks. */
+  function sxMatchHtml(m) {
+    if (m.oppTid == null) return '';
+    let M = null; try { M = sxMatch(m.sel, m.oppTid) || null; } catch { M = null; }
+    const rows = M && Array.isArray(M.rows) ? M.rows.filter(r => r && r.label) : [];
+    if (!rows.length) return M && M.st === 'load' ? `<div class="sec">Matchup</div><div class="dim small">Reading the opponent's season on Real…</div>` : '';
+    const us = m.k === 't' ? m.card?.key || m.sel.key || '' : m.card?.team?.key || m.sel.key || '', them = sxOppKey(m) || 'Opp';
+    const v = (x, r) => `${esc(x == null || x === '' ? '–' : typeof x === 'number' ? sxFmt(x) : String(x))}${sxOk(r) ? ` <span class="dim">#${+r}</span>` : ''}`;
+    return `<div class="sec">Matchup${M.src ? ` · ${esc(M.src)}` : ''}</div><div class="panel sxmt"><table><thead><tr><th></th><th>${esc(us || 'Us')}</th><th>${esc(them)}</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.label)}</td><td>${v(r.us, r.usRank)}</td><td>${v(r.them, r.themRank)}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  /** The game log: every game listed, newest first — the stat in its colour against the line, then the whole line Real gives for it. A
+   *  row taps as its bar does. */
+  function sxLogHtml(m) {
+    const gs = m.games; if (!gs.length) return '';
+    const st = m.st, sh = st ? st.short || st.label || '' : '', thr = m.line == null ? null : m.kind === 'spread' ? -m.line : m.line, hasMin = gs.some(g => g.min);
+    const labs = [...new Set(gs.slice(0, 6).flatMap(g => (Array.isArray(g.box) ? g.box : []).filter(x => Array.isArray(x) && x[0] != null).map(x => String(x[0]))))].filter(l => l.toUpperCase() !== String(sh).toUpperCase()).slice(0, 12); // (the stat's own column once)
+    const tr = g => { const v = sxOk(g.v) ? +g.v : null, c = v == null || thr == null ? '' : v > thr + 1e-9 ? 'o' : v < thr - 1e-9 ? 'u' : 'p', bx = new Map((Array.isArray(g.box) ? g.box : []).filter(x => Array.isArray(x)).map(x => [String(x[0]), x[1]]));
+      return `<tr class="${String(m.q.bar) === String(g.gid) ? 'on' : ''}" data-act="sxBar" data-g="${esc(g.gid)}"><td>${esc(g.d || '')} <span class="dim">${esc(`${g.at === '@' ? '@' : 'vs '}${g.opp || ''}`)}</span></td><td>${esc([g.wl, g.sc].filter(Boolean).join(' ') || '–')}</td>${hasMin ? `<td>${esc(g.min || '–')}</td>` : ''}<td class="sxv${c ? ` ${c}` : ''}">${esc(v == null ? '–' : m.kind === 'bin' ? (v >= 0.5 ? 'Yes' : 'No') : `${g.ax ? '≈' : ''}${sxFmt(v)}`)}</td>${labs.map(l => `<td>${esc(bx.has(l) && bx.get(l) != null ? String(bx.get(l)) : '–')}</td>`).join('')}</tr>`; };
+    return `<div class="sec">Game log · ${gs.length} game${gs.length === 1 ? '' : 's'}</div><div class="tbl sxlog"><table><thead><tr><th>Game</th><th>Result</th>${hasMin ? '<th>Min</th>' : ''}<th>${esc(sh)}</th>${labs.map(l => `<th>${esc(l)}</th>`).join('')}</tr></thead><tbody>${gs.map(tr).join('')}</tbody></table></div>`;
+  }
+  /** The page's parts, each its own box — so a line typed redraws everything but its own field (sxPatch). */
+  function sxRegions(m) { return { hd: sxHeadHtml(m), st: sxStatsHtml(m), ln: m.st ? sxLineHtml(m) : '', sn: sxSnapHtml(m), kp: m.st ? sxKpiFor(m) : '', ch: sxChartHtml(m), fl: m.st ? sxFiltHtml(m) : '', sp: sxSplitHtml(m) + sxMatchHtml(m), lg: sxLogHtml(m) }; }
+  function sxDetailHtml(m) { const R = sxRegions(m); return `<div data-view="sx" class="sxv">${Object.entries(R).map(([k, h]) => `<div data-sxp="${k}">${h}</div>`).join('')}</div>`; }
+  function sxPatch(box, m) {
+    const R = sxRegions(m);
+    for (const el of box.querySelectorAll('[data-sxp]')) {
+      const k = el.dataset.sxp; if (!(k in R)) continue;
+      if (k !== 'ln') { if (el.innerHTML !== R[k]) el.innerHTML = R[k]; continue; }
+      for (const b of el.querySelectorAll('[data-act="sxSide"]')) b.className = b.dataset.v === m.side ? 'on' : '';
+      const i = sxUi.lnSet ? el.querySelector('[data-sxl]') : null; if (i) i.value = sxLnTxt(m);
+    }
+  }
+  /** The page drawn (renderInner0's branch, after ⚙): only when its signature moved; the body's scroll kept on the same page, the rows'
+   *  and the chart's sideways scroll too (a new chart opens at its newest end); a line being typed keeps its field (sxPatch). */
+  function sxDraw(scroll) {
+    const sig = sxSig(), box = typeof ui.body.querySelector === 'function' ? ui.body.querySelector(':scope > [data-view="sx"]') : null;
+    if (box && sig === sxDrawn) return;
+    const pk = sxPageKey(), same = !!box && sxUi.pk === pk, ae = root && root.activeElement, typing = same && !!(ae && ae.dataset && ae.dataset.sxl != null && box.contains(ae));
+    const hx = new Map(); if (same) { try { for (const el of box.querySelectorAll('[data-sxr],[data-sxc]')) hx.set(el.dataset.sxr ? `r:${el.dataset.sxr}` : `c:${el.dataset.sxc}`, el.scrollLeft); } catch { /* as drawn */ } }
+    const m = view.sx.mode === 'search' ? null : sxModel();
+    if (typing && m) sxPatch(box, m);
+    else { ui.body.innerHTML = m ? sxDetailHtml(m) : sxSearchHtml(); ui.body.scrollTop = same && sxUi.scr == null ? scroll : +sxUi.scr || 0; }
+    sxUi.scr = null; sxUi.lnSet = false; sxUi.pk = pk; sxDrawn = sig;
+    try {
+      for (const el of ui.body.querySelectorAll('[data-sxc]')) { const k = `c:${el.dataset.sxc}`; el.scrollLeft = hx.has(k) ? hx.get(k) : 1e6; } // (the newest end — the browser stops it at the edge: no measure)
+      for (const el of ui.body.querySelectorAll('[data-sxr]')) { const k = `r:${el.dataset.sxr}`; if (hx.has(k)) el.scrollLeft = hx.get(k); cueRow(el, !hx.has(k)); }
+    } catch { /* the rows as drawn */ }
+  }
+
+  /* ---- the acts (onClick hands every data-act="sx…" here) */
+  function sxAct(a, t) {
+    const q = view.sx, d = (t && t.dataset) || {}, v = d.v;
+    if (a === 'sxOpen') { if (q) sxLeave(); else sxStart({}); return; }
+    if (a === 'sxFrom') { sxFromEl(t); return; }
+    if (!q) return;
+    if (a === 'sxClose') { sxBack(); return; }
+    if (a === 'sxSp') q.sp = v || 'all';
+    else if (a === 'sxEnt') q.ent = v === 't' ? 't' : 'p';
+    else if (a === 'sxPick') {
+      const it = sxUi.items[+d.i]; if (!it || it.id == null) return;
+      const sel = { k: it.k === 't' ? 't' : 'p', sp: it.sp || sxCurSp() || 'nba', id: it.id, n: it.n || '', ...(it.key ? { key: it.key } : {}), ...(it.tid != null ? { tid: it.tid } : {}), ...(it.pos ? { pos: it.pos } : {}) };
+      view.sx = { ...sxBlank(), mode: sel.k, sel, win: q.win, back: q.back, ret: q.mode === 'search' ? { q: q.q, sp: q.sp, ent: q.ent, scroll: ui && ui.body ? +ui.body.scrollTop || 0 : 0 } : q.ret };
+      sxUi.scr = 0;
+      try { sxRecentAdd(sel); } catch { /* not kept */ }
+    }
+    else if (a === 'sxStat') { if (q.stat === v) return; q.stat = v; q.line = null; q.bar = null; }
+    else if (a === 'sxPart') { if (q.part === v) return; q.part = v; q.line = null; }
+    else if (a === 'sxLens') { if (q.lens === v) return; q.lens = ['for', 'against', 'game'].includes(v) ? v : 'for'; q.stat = null; q.line = null; q.bar = null; }
+    else if (a === 'sxLine' || a === 'sxSnap') {
+      const m = sxModel(); if (!m || m.kind === 'bin') return;
+      let n = a === 'sxSnap' ? sxNum(v) : m.line == null ? null : m.line + (+v < 0 ? -1 : 1) * (m.st && +m.st.step > 0 ? +m.st.step : 1);
+      if (n == null) return; n = Math.round(n * 2) / 2; if (m.kind === 'n' && n < 0.5 && !m.games.some(g => sxOk(g.v) && +g.v < 0)) n = 0.5; // (a count's line never under 0.5; a plus-minus goes below 0)
+      q.line = n; sxUi.lnSet = true;
+    }
+    else if (a === 'sxSide') q.side = v === 'u' ? 'u' : 'o';
+    else if (a === 'sxWin') { if (v === 'h2h') q.opp = q.opp === 'h2h' ? 'all' : 'h2h'; else { q.win = SX_WINS.some(w => w[0] === v) ? v : 'l10'; if (q.opp === 'h2h') q.opp = 'all'; } }
+    else if (a === 'sxVenue') q.venue = ['home', 'away'].includes(v) ? v : 'all';
+    else if (a === 'sxOpp') q.opp = v === 'h2h' ? (q.opp === 'h2h' ? 'all' : 'h2h') : 'all';
+    else if (a === 'sxSea') q.sea = ['last', 'both'].includes(v) ? v : 'cur';
+    else if (a === 'sxWo') {
+      if (v === 'open') q.wq = !q.wq;
+      else if (v === 'pick') { const x = sxUi.tm[+d.i]; if (!x) return; q.wo = { id: x.id, n: x.n || '', on: x.out ? 'without' : 'with' }; q.wq = false; }
+      else if (v === 'with' || v === 'without') { if (q.wo) q.wo = { ...q.wo, on: v }; }
+      else { q.wo = null; q.wq = false; }
+    }
+    else if (a === 'sxBar') { const g = d.g || ''; q.bar = !g || String(q.bar) === String(g) ? null : g; }
+    else return;
+    render();
+  }
+
+  /* ---- the deep links: a card's player name or market words, the Projections tab's opened player, the head's team keys. None of them
+   *      is in a card's markup (the strings the tests read are as they were): once a reading is drawn, each name or market's words whose
+   *      row the reading on screen holds is made the tap (data-act="sxFrom", its row kept beside it in tab memory) — never inside .nolog. */
+  const sxCtx = new WeakMap();
+  function sxDeco() {
+    const B = ui && ui.body; if (!B || typeof B.querySelectorAll !== 'function') return;
+    const recs = [...new Set([cur.data, ...Object.values(cur.preds || {})])].filter(r => r && r.pred);
+    if (!recs.length) return;
+    const P = new Map(), T = [];
+    for (const r of recs) {
+      for (const t of [...(r.pred.player_props || []), ...((r.gen && r.gen.props) || [])]) if (t && t.player) { const k = String(t.player); if (!P.has(k)) P.set(k, []); P.get(k).push([t, r]); }
+      for (const t of [...(r.pred.team_picks || []), ...((r.gen && r.gen.team) || [])]) if (t && t.market) T.push([t, r]);
+    }
+    const mark = (el, cls, c, tt) => { el.classList.add(cls); el.dataset.act = 'sxFrom'; if (!el.title) el.title = tt; sxCtx.set(el, c); };
+    for (const lb of B.querySelectorAll('.lbl')) {
+      if (lb.closest('.nolog, .mbc, .cq')) continue;
+      const kids = [...lb.children], di = kids.findIndex(x => x.tagName === 'SPAN' && x.classList.contains('dim')); if (di < 0) continue;
+      const dim = kids[di], mk = String(dim.textContent || '').replace(/ · safer line$/, '').trim(), nb = kids.slice(0, di).find(x => x.tagName === 'B'), nx = kids[di + 1], pk = nx ? String(nx.textContent || '').trim() : '';
+      const row = lb.closest('.row'), li = row && row.classList.contains('lbr') ? lbLive[+row.dataset.li] : null;
+      if (nb) {
+        if (nb.dataset.act) continue;
+        const nm = String(nb.textContent || ''), c = P.get(nm) || [];
+        const hit = li && li.isProp && String(li.t.player) === nm ? [li.t, li.rec] : c.find(([t]) => mk && String(t.market || '').trim() === mk) || c.find(([, r]) => r === cur.data) || c[0] || null;
+        if (hit) mark(nb, 'sxn', { t: hit[0], rec: hit[1], kind: 'p', pk: String(hit[0].market || '').trim() === mk ? pk : '' }, `${nm} — game log and hit rates`);
+      } else if (nx && nx.tagName === 'B' && !dim.dataset.act) {
+        let hit = li && !li.isProp ? [li.t, li.rec] : null;
+        if (!hit) { const c = T.filter(([t, r]) => { try { return String(ky(t.market, r) || '').trim() === mk; } catch { return false; } }); hit = c.find(([t, r]) => { try { return [false, true].some(al => lnMinus(ky(teamPickTxt(t, al, namesOf(r)), r)).trim() === pk); } catch { return false; } }) || c[0] || null; }
+        if (hit) mark(dim, 'sxm', { t: hit[0], rec: hit[1], kind: 't', pk }, 'Game log and hit rates for this market');
+      }
+    }
+  }
+  /** The head's two team keys in play or at a final, made the tap (with the panel open: folded, the head folds and unfolds as ever). */
+  function sxHeadDeco() {
+    try {
+      if (!ui || !ui.head || !view.open || typeof ui.head.querySelector !== 'function' || typeof document === 'undefined' || typeof document.createElement !== 'function') return;
+      const hs = ui.head.querySelector('.hsc'), g = cur.game; if (!hs || !g || hs.classList.contains('pre')) return;
+      const sides = String(cur.data?.label || [g.awayTeam?.key, g.homeTeam?.key].filter(Boolean).join(' @ ')).split(/ @ | vs /); if (sides.length !== 2) return;
+      const rx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), re = new RegExp(`^(\\s*)(${rx(sides[0])}) (\\d+-\\d+) (${rx(sides[1])})([\\s\\S]*)$`);
+      for (const n of [...hs.childNodes]) {
+        if (n.nodeType !== 3) continue; const m = re.exec(n.data || ''); if (!m) continue;
+        const k = (txt, s) => { const e = document.createElement('span'); e.className = 'sxhk'; e.textContent = txt; e.dataset.act = 'sxFrom'; e.dataset.sxs = s; e.title = `${txt} — the team's game log and hit rates`; return e; };
+        n.replaceWith(document.createTextNode(m[1]), k(m[2], 'a'), document.createTextNode(` ${m[3]} `), k(m[4], 'h'), document.createTextNode(m[5]));
+        break;
+      }
+    } catch { /* the head as drawn */ }
+  }
+  /** The Projections tab's opened player: a link to the player's game log (opened on the first prop of theirs in this reading, else the default stat). */
+  function sxPlLink(x, r) { return x && x.player ? `<div class="sxpl"><button class="lnk" data-act="sxFrom" data-sxp="${esc(x.player)}" data-sxt="${esc(x.team || '')}">Game log and hit rates</button></div>` : ''; }
+  /** A deep link's tap: its row, the reading and the kind → the page opened on it. */
+  function sxFromEl(el) {
+    if (!el || !el.dataset) return;
+    let c = sxCtx.get(el) || null;
+    if (!c && el.dataset.sxp != null) { const nm = String(el.dataset.sxp), r = cur.data, t = ((r && r.pred && r.pred.player_props) || []).find(x => x && x.player === nm); c = { t: t || { player: nm, team: el.dataset.sxt || '' }, rec: r, kind: 'p', pk: '' }; }
+    if (!c && el.dataset.sxs) {
+      if (dragTap()) return; // (the head moves the panel: the click a drag ends with is no tap)
+      const g = cur.game; if (!g) return; const a = el.dataset.sxs === 'a', tid = a ? g.awayTeamId : g.homeTeamId, tm = (a ? g.awayTeam : g.homeTeam) || {}, key = String(el.textContent || tm.key || '');
+      c = { t: { team: key, market: '' }, rec: cur.data, kind: 't', pk: '', sel: tid != null ? { k: 't', sp: sxCurSp() || 'nba', id: tid, n: tm.name || key, key } : null };
+    }
+    if (c) sxGo(c);
+  }
+  /** A row's line and side from the words drawn: "Over 24.5" / "25+" / "CLE −5.5" / "Yes"; a spread its signed number. */
+  function sxRowLine(txt, kind) {
+    const s = String(txt || ''), side = /\b(under|no)\b/i.test(s) ? 'u' : 'o';
+    if (kind === 'spread') { const m = /([+\-−])\s?(\d+(?:\.\d+)?)/.exec(s); return { line: m ? (m[1] === '+' ? 1 : -1) * +m[2] : null, side: 'o' }; }
+    let n = null; try { n = lineIn(s); } catch { n = null; }
+    return { line: sxOk(n) ? +n : null, side };
+  }
+  function sxGo(c) {
+    const rec = c.rec || cur.data, t = c.t || {}, kind = c.kind === 't' ? 't' : 'p';
+    let sel = null; try { sel = sxResolve(t, rec, kind) || null; } catch { sel = null; }
+    if (!sel && c.sel) sel = c.sel;
+    if (!sel || sel.id == null) { const nm = kind === 'p' ? String(t.player || '') : ''; sxStart({ mode: 'search', q: nm, ent: kind }); return; } // (a team the row doesn't name — a game's total — or one Real's ids can't be found for: the search, this game's teams first)
+    let so = null; try { so = t.market ? sxStatOf(sel.sp, sel.k, String(t.market)) || null : null; } catch { so = null; }
+    let lens = so && so.lens ? so.lens : 'for', sk = null;
+    if (sel.k === 't' && so && so.stat != null && !so.lens) for (const L of ['for', 'game', 'against']) { try { if ((sxStats(sel.sp, 't', L) || []).some(s => s && s.key === so.stat)) { lens = L; break; } } catch { /* the next */ } }
+    try { sk = so && so.stat != null ? ((sxStats(sel.sp, sel.k, lens) || []).find(s => s && s.key === so.stat) || {}).kind || null : null; } catch { sk = null; }
+    const pk = c.pk || (kind === 'p' ? (t.promoted ? String(t.alt_line || '') : `${t.pick === 'under' ? 'Under' : 'Over'} ${t.line ?? ''}`) : String((t.promoted ? t.alt_pick : t.pick) || ''));
+    const ln = so ? sxRowLine(pk, sk) : { line: null, side: 'o' }, g = cur.game, myT = sel.k === 't' ? sel.id : sel.tid;
+    const opp = g && myT != null ? (String(myT) === String(g.awayTeamId) ? g.homeTeamId : String(myT) === String(g.homeTeamId) ? g.awayTeamId : null) : null;
+    const part = so && so.part ? so.part : 'full';
+    const from = { line: ln.line, side: ln.side, part, mk: String(t.market || ''), proj: sxOk(t.projection) ? +t.projection : null, gid: g ? g.id ?? null : rec ? rec.id ?? null : null, opp: opp ?? null, st: so ? so.stat ?? null : null };
+    sxStart({ mode: sel.k, sel, from, stat: so ? so.stat ?? null : null, part, lens: sel.k === 't' ? lens : 'for', line: ln.line, side: ln.side });
+    try { sxRecentAdd(sel); } catch { /* not kept */ }
+  }
+  /* SX_STUBS_BEGIN — the lead deletes this block at the merge */
+  // Stand-ins for build E's engine, in its contract's shapes, so the page can be drawn and tested alone: made-up numbers, no read of Real.
+  var sxVer = 0;
+  function sxStubH(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function sxStubR(seed) { let x = seed || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }
+  function sxStats(sp, k, lens) {
+    const P = (key, label, short, mk, parts, kind = 'n', step = 1) => ({ key, label, short, mk, step, kind, parts });
+    if (k === 't') {
+      if (lens === 'against') return [P('pa', 'Points allowed', 'PTS', 'Points', ['full', 'q1', 'h1']), P('tpa', 'Threes allowed', '3PM', '3-Pointers Made', ['full'])];
+      if (lens === 'game') return [P('tot', 'Game total', 'TOTAL', 'Total Points', ['full', 'q1', 'h1']), P('mar', 'Margin', 'MARGIN', 'Spread', ['full', 'h1'], 'spread', 0.5)];
+      return [P('pts', 'Team points', 'PTS', 'Points', ['full', 'q1', 'h1']), P('3pm', 'Threes made', '3PM', '3-Pointers Made', ['full']), P('reb', 'Rebounds', 'REB', 'Rebounds', ['full'])];
+    }
+    return [P('pts', 'Points', 'PTS', 'Points', ['full', 'q1', 'h1']), P('reb', 'Rebounds', 'REB', 'Rebounds', ['full', 'q1']), P('ast', 'Assists', 'AST', 'Assists', ['full']), P('pra', 'Pts + Reb + Ast', 'PRA', 'Pts + Reb + Ast', ['full']), P('3pm', '3-pointers made', '3PM', '3-Pointers Made', ['full']), P('stl', 'Steals', 'STL', 'Steals', ['full']), P('dd', 'Double-double', 'DD', 'Double Double', ['full'], 'bin')];
+  }
+  function sxStatOf(sp, k, mk) {
+    const s = String(mk || '').toLowerCase(), part = /1st quarter|\b1q\b/.test(s) ? 'q1' : /1st half|\b1h\b/.test(s) ? 'h1' : 'full';
+    const stat = /pts \+ reb \+ ast|\bpra\b/.test(s) ? 'pra' : /rebound/.test(s) ? 'reb' : /assist/.test(s) ? 'ast' : /three|3-point/.test(s) ? '3pm' : /double/.test(s) ? 'dd' : /spread|margin|handicap/.test(s) ? 'mar' : /total/.test(s) ? (k === 't' ? 'tot' : 'pts') : /point/.test(s) ? 'pts' : null;
+    return stat ? { stat, part } : null;
+  }
+  function sxResolve(t, rec, kind) {
+    const g = cur.game || {}, sp = (rec && rec.sport) || cur.sport || 'nba';
+    if (kind === 't') { const k = String((t && t.team) || ''); const a = g.awayTeam?.key === k, h = g.homeTeam?.key === k; if (!a && !h) return null; const tm = a ? g.awayTeam : g.homeTeam; return { k: 't', sp, id: a ? g.awayTeamId : g.homeTeamId, n: tm.name || k, key: k }; }
+    if (!t || !t.player) return null;
+    const side = sxStubH(t.player) % 2 ? 'a' : 'h', tm = (side === 'a' ? g.awayTeam : g.homeTeam) || {};
+    return { k: 'p', sp, id: sxStubH(t.player) % 100000, n: String(t.player), key: tm.key || 'SAC', tid: (side === 'a' ? g.awayTeamId : g.homeTeamId) ?? 901, pos: ['G', 'F', 'C'][sxStubH(t.player) % 3] };
+  }
+  function sxEnt(sel) {
+    if (!sel) return { st: 'err', why: 'Nothing chosen.' };
+    const t = sel.k === 't';
+    return { st: 'ok', card: { n: sel.n, key: sel.key || '', team: { id: t ? sel.id : sel.tid, key: sel.key || '', name: '' }, pos: sel.pos || '', status: sel.n === 'Keegan Murray' ? 'Questionable' : '', rec: t ? '18-9' : '', rank: t ? '4th in the West' : '', next: { txt: `${sel.key || 'SAC'} vs MIN · Thu 10:00 PM`, gid: 77, oppTid: 902 } }, cur: null, last: null };
+  }
+  function sxSeries(sel, q) {
+    const st = (sxStats(sel.sp, sel.k, q.lens) || []).find(s => s.key === q.stat) || {}, R = sxStubR(sxStubH(`${sel.id}|${q.stat}|${q.part}|${q.lens}`));
+    const opps = [['BOS', 903], ['MIN', 902], ['LAL', 904], ['DEN', 905], ['PHX', 906], ['GSW', 907], ['DAL', 908], ['MIN', 902]], base = { pts: 22, reb: 7, ast: 5, pra: 34, '3pm': 2.4, stl: 1.1, pa: 112, tpa: 13, tot: 226, mar: 2, '3pm_t': 13 }[q.stat] ?? 10;
+    const div = q.part === 'q1' ? 4 : q.part === 'h1' ? 2 : 1, now = Date.UTC(2026, 11, 20);
+    let games = [];
+    for (let i = 0; i < 26; i++) {
+      const [opp, oppTid] = opps[i % opps.length], home = R() < 0.5, us = 100 + Math.round(R() * 30), them = 100 + Math.round(R() * 30), t = now - (i * 2 + 1) * 86400000, dt = new Date(t);
+      let v = st.kind === 'bin' ? (R() < 0.45 ? 1 : 0) : st.kind === 'spread' ? us - them : Math.max(0, Math.round((base / div) * (0.55 + R() * 0.9)));
+      if (sel.k === 'p' && i === 6) v = null;
+      const min = sel.k === 'p' ? `${24 + Math.round(R() * 14)}m` : null;
+      games.push({ gid: 5000 + i, t, d: `${dt.getUTCMonth() + 1}/${dt.getUTCDate()}`, at: home ? 'vs' : '@', opp, oppTid, home, sc: `${us}-${them}`, wl: us > them ? 'W' : us < them ? 'L' : 'T', min, v, ax: q.part === 'q1' && i % 5 === 2, vol: sel.k === 'p' ? [['FGA', 12 + (i % 7)], ['3PA', 4 + (i % 4)], ['FTA', 3 + (i % 5)]] : [], box: sel.k === 'p' ? [['PTS', 18 + (i % 9)], ['REB', 5 + (i % 6)], ['AST', 3 + (i % 5)], ['STL', i % 3], ['BLK', i % 2], ['TO', 1 + (i % 4)], ['FG', `${7 + (i % 4)}/${14 + (i % 5)}`], ['3FG', `${i % 4}/${4 + (i % 4)}`]] : [['FG', `${38 + (i % 6)}/${85 + (i % 9)}`], ['3FG', `${11 + (i % 5)}/${33 + (i % 7)}`], ['REB', 40 + (i % 8)]], sea: i < 20 ? 'cur' : 'last', post: false });
+    }
+    if (q.venue === 'home') games = games.filter(g => g.home); else if (q.venue === 'away') games = games.filter(g => !g.home);
+    if (q.sea === 'cur') games = games.filter(g => g.sea === 'cur'); else if (q.sea === 'last') games = games.filter(g => g.sea === 'last');
+    if (q.opp === 'h2h') games = games.filter(g => g.oppTid === 902);
+    if (q.wo) games = games.filter((g, i) => (q.wo.on === 'without' ? i % 4 === 0 : i % 4 !== 0));
+    games = games.filter(g => g.v != null || sel.k === 'p');
+    return { st: 'ok', games, have: 10, want: 10, note: q.part === 'q1' ? '1Q from the last 10 games with plays — 2 worked out (≈)' : '', approx: q.part === 'q1', unit: st.short || '', side: 'o', kind: st.kind || 'n' };
+  }
+  function sxCalc(games, line, side, kind, oppTid) {
+    const one = gs0 => { let h = 0, p = 0, m = 0; for (const g of gs0) { if (g.v == null) continue; const d = kind === 'spread' ? g.v + line : g.v - line; if (Math.abs(d) < 1e-9) p++; else if ((d > 0) === (side !== 'u')) h++; else m++; } return { h, p, m, n: h + p + m }; };
+    const vs = games.map(g => g.v).filter(v => v != null), avg = vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : null, srt = [...vs].sort((a, b) => a - b), med = srt.length ? (srt.length % 2 ? srt[(srt.length - 1) / 2] : (srt[srt.length / 2 - 1] + srt[srt.length / 2]) / 2) : null;
+    let strk = null; for (const g of games) { if (g.v == null) continue; const d = kind === 'spread' ? g.v + line : g.v - line; if (Math.abs(d) < 1e-9) break; const s = d > 0 ? 'o' : 'u'; if (!strk) strk = { n: 1, side: s }; else if (strk.side === s) strk.n++; else break; }
+    const av = gs0 => { const v = gs0.map(g => g.v).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+    return { w: { l5: one(games.slice(0, 5)), l10: one(games.slice(0, 10)), l15: one(games.slice(0, 15)), l20: one(games.slice(0, 20)), h2h: one(games.filter(g => oppTid != null && String(g.oppTid) === String(oppTid))), szn: one(games.filter(g => g.sea !== 'last')) }, avg, med, diff: avg == null ? null : kind === 'spread' ? avg + line : avg - line, strk, lo: srt[0] ?? null, hi: srt[srt.length - 1] ?? null, home: av(games.filter(g => g.home)), away: av(games.filter(g => !g.home)), l5a: av(games.slice(0, 5)), l10a: av(games.slice(0, 10)) };
+  }
+  function sxSnaps(sel, q, games) {
+    const out = [], f = q.from, h = v => Math.floor(v) + 0.5;
+    if (f && f.line != null && (!f.st || f.st === q.stat)) out.push({ k: 'posted', label: 'Posted', v: f.line });
+    if (f && f.proj != null && (!f.st || f.st === q.stat)) out.push({ k: 'proj', label: 'Proj', v: h(f.proj) });
+    const v10 = games.slice(0, 10).map(g => g.v).filter(v => v != null).sort((a, b) => a - b); if (v10.length) out.push({ k: 'l10', label: 'L10', v: h(v10[Math.floor(v10.length / 2)]) });
+    const vs = games.map(g => g.v).filter(v => v != null); if (vs.length) out.push({ k: 'szn', label: 'SZN', v: h(vs.reduce((a, b) => a + b, 0) / vs.length) });
+    return out;
+  }
+  function sxSearch(q, sp, k) {
+    const L = [['p', 'nba', 101, 'Domantas Sabonis', 'C', 'SAC', 901], ['p', 'nba', 102, 'De\'Aaron Fox', 'G', 'SAC', 901], ['p', 'nba', 103, 'Keegan Murray', 'F', 'SAC', 901], ['p', 'nba', 104, 'Anthony Edwards', 'G', 'MIN', 902], ['p', 'nba', 105, 'Rudy Gobert', 'C', 'MIN', 902], ['p', 'nhl', 201, 'Connor McDavid', 'C', 'EDM', 950], ['p', 'nfl', 301, 'Patrick Mahomes', 'QB', 'KC', 960], ['t', 'nba', 901, 'Sacramento Kings', 'NBA', 'SAC', 901], ['t', 'nba', 902, 'Minnesota Timberwolves', 'NBA', 'MIN', 902], ['t', 'nhl', 950, 'Edmonton Oilers', 'NHL', 'EDM', 950]];
+    const s = String(q || '').toLowerCase(), items = L.filter(x => x[0] === k && (sp === 'all' || x[1] === sp) && x[3].toLowerCase().includes(s)).map(([k0, sp0, id, n, pos, key, tid]) => ({ k: k0, sp: sp0, id, n, sub: k0 === 'p' ? pos : '', key, tid }));
+    return { busy: false, items, note: '', remote: false };
+  }
+  function sxRecent() { const v = gv('sxRecent', []); return Array.isArray(v) ? v.slice(0, 12) : []; }
+  function sxRecentAdd(sel) { if (!sel || sel.id == null) return; const it = { k: sel.k, sp: sel.sp, id: sel.id, n: sel.n, key: sel.key || '', tid: sel.tid ?? null, sub: sel.pos || '' }; gs('sxRecent', [it, ...sxRecent().filter(x => !(x.k === it.k && x.sp === it.sp && String(x.id) === String(it.id)))].slice(0, 12)); }
+  function sxQuick() {
+    const g = cur.game, sp = cur.sport || 'nba', rec = cur.data;
+    let game = null;
+    if (g && g.awayTeam && g.homeTeam) {
+      const teams = [[g.awayTeamId, g.awayTeam], [g.homeTeamId, g.homeTeam]].map(([id, t]) => ({ k: 't', sp, id, n: t.name || t.key, key: t.key, tid: id }));
+      const seen = new Set(), players = [];
+      for (const t of (rec && rec.pred && rec.pred.player_props) || []) { if (!t || !t.player || seen.has(t.player)) continue; seen.add(t.player); const s = sxResolve(t, rec, 'p'); if (s) players.push({ ...s, sub: s.pos }); }
+      game = { teams, players };
+    }
+    return { game, recent: sxRecent() };
+  }
+  function sxTeammates(sel) { return { st: 'ok', list: [['Domantas Sabonis', ''], ['Keegan Murray', 'Questionable'], ['Malik Monk', 'Out'], ['Kevin Huerter', '']].filter(([n]) => n !== sel.n).map(([n, status], i) => ({ id: 700 + i, n, status, out: status === 'Out' })) }; }
+  function sxMatch(sel, oppTid) { return { st: 'ok', src: 'season averages', rows: [{ label: 'Points', us: 117.2, them: 113.4, usRank: 6, themRank: 18 }, { label: 'Allowed', us: 112.9, them: 108.1, usRank: 15, themRank: 3 }, { label: 'Pace', us: 100.4, them: 97.8, usRank: 9, themRank: 26 }, { label: 'Threes made', us: 13.1, them: 12.2, usRank: 11, themRank: 20 }] }; }
+  function sxAbort() { /* nothing waiting */ }
+  function sxKick() { sxVer++; render(); }
+  /* SX_STUBS_END */
   function renderInner() {
     findDrew = false;
-    try { renderInner0(); } finally { findBar(findDrew && !!cur.data && !!view.open && FIND_TABS.test(view.tab)); glInRender = true; try { glDraw(); } finally { glInRender = false; } try { watchBarShow(); } catch { /* the bar stays as it is */ } phoneApply(); fitBody(); }
+    try { renderInner0(); } finally { findBar(findDrew && !!cur.data && !!view.open && FIND_TABS.test(view.tab)); glInRender = true; try { glDraw(); } finally { glInRender = false; } try { watchBarShow(); } catch { /* the bar stays as it is */ } /* (1.71.0: the deep links, the head's keys and 🔍's search bar) */ if (findDrew && !view.sx) { try { sxDeco(); } catch { /* the names as drawn */ } } sxHeadDeco(); try { sxBarShow(); } catch { /* as it is */ } phoneApply(); fitBody(); }
   }
   function renderInner0() {
     if (!ui) return;
@@ -40065,7 +40672,7 @@ Answer with the JSON object described by the response format.`;
     sgpLive = []; // (1.48 review: the combos priced live are the ones this draw puts on screen — none on 📈, the slip, 🎯 or ⚙)
     rkLive = new Map(); // (1.52: the risk folds priced live, as this draw lists them)
     const scroll = ui.body.scrollTop; // keep your place in the panel when it updates
-    const tblK = `${cur.key}|${view.tab}|${view.which || ''}|${+!!view.settings}${+!!view.record}${+!!view.diag}${+!!view.board}|${String(view.find || '').trim()}`, tblX = tblK === tblKey ? [...ui.body.querySelectorAll('.tbl')].map(x => x.scrollLeft) : []; // (1.28: the wide tables' sideways scroll too — the same tab of the same game)
+    const tblK = `${cur.key}|${view.tab}|${view.which || ''}|${+!!view.settings}${+!!view.record}${+!!view.diag}${+!!view.board}${view.sx ? 'x' : ''}|${String(view.find || '').trim()}`, tblX = tblK === tblKey ? [...ui.body.querySelectorAll('.tbl')].map(x => x.scrollLeft) : []; // (1.28: the wide tables' sideways scroll too — the same tab of the same game)
     tblKey = tblK;
     ui.head.innerHTML = headHtml();
     ui.body.style.display = view.open ? '' : 'none';
@@ -40077,6 +40684,7 @@ Answer with the JSON object described by the response format.`;
       const nv = ui.body.querySelector(':scope > [data-view="settings"]'); if (nv) patchSettings(nv, true);
       return;
     }
+    if (view.sx) { sxDraw(scroll); return; } // (1.71.0: the stat explorer — ⚙ wins over it; it over every other view)
     if (view.record) { if (storeWant && cur.phase !== 'busy') { storeWant = false; storeMeasureMaybe(); } ui.body.innerHTML = recordHtml(); footTop(); ui.body.scrollTop = scroll; try { const fi = view.lrOpen ? ui.body.querySelector('[data-lr="file"]') : null; if (fi) fi.addEventListener('change', e => { e.stopPropagation(); lrFile(fi); }); } catch { /* the panel's own change listener takes it */ } return; } // (1.58: the file field hears its own change — a redraw while the browser's file window is open would leave it off the panel) // (1.28: 📈 opened during a reading — measured now it's done)
     if (view.slip) { ui.body.innerHTML = slipHtml(); footTop(); ui.body.scrollTop = scroll; return; } // (1.36: my slip, across games)
     if (view.pick) { ui.body.innerHTML = pickHtml(); footTop(); ui.body.scrollTop = scroll; return; } // (1.33: picking games for a list)
@@ -40168,6 +40776,8 @@ Answer with the JSON object described by the response format.`;
     if (t.dataset.tab) { view.tab = t.dataset.tab; view.userTab = true; render(); projWake(); return; }
     if (t.dataset.which) { if (t.dataset.lm) view.lmode = t.dataset.lm; view.which = t.dataset.which; if (cur.key && (view.overAtOpen || readingsOver(cur.preds) || (cur.game && isEnded(cur.game)))) { whichMem.set(cur.key, view.which); if (whichMem.size > 200) whichMem.delete(whichMem.keys().next().value); } showSaved(); render(); return; } // (1.28: a finished game's choice is kept in this tab)
     const a = t.dataset.act;
+    if (a && /^sx/.test(a)) return sxAct(a, t, e); // (1.71.0: the stat explorer's own acts)
+    if (view.sx && a !== 'dup' && t.closest && t.closest('.head')) sxQuit(); // (🎯, a list or the slip from the head: 🔍 let go, nothing put back)
     if (a && /^gl[A-Z]/.test(a)) { glAct(a, t); return; } // (1.49: the games list)
     if (a === 'exFold') { const k = String(t.dataset.k || ''); if (k) { const z = /^z:/.test(k), was = z && typeof t.getAttribute === 'function' && t.getAttribute('aria-expanded') != null ? t.getAttribute('aria-expanded') === 'true' : exOn(k); view.exOpen = { ...(view.exOpen || {}), [k]: !was }; if (EX_PIN.has(k)) { try { gs(EX_KEEP, { ...(gv(EX_KEEP, {}) || {}), [k]: was ? 0 : 1 }); } catch { /* this tab only: view.exOpen */ } } if (z) { try { const lb = t.closest && (t.closest('label.chk') || t.closest('.kxf')) /* (1.70.10 a: a9's lines too) */, fx = t.closest && t.closest('.exf'), w = lb ? lb.querySelector('.cxd') : fx ? fx.querySelector('.exw') : null; if (w) { w.hidden = was; t.setAttribute('aria-expanded', String(!was)); t.textContent = t.textContent.replace(/^[▸▾]/, was ? '▸' : '▾'); } } catch { /* drawn again below */ } } render(); } return; } // (1.70.7: a fold that starts shut opens in place — ⚙ is patched, not drawn again) // (1.70.6: an explainer folded or opened)
     if (a === 'pickHead') view.slip = false; // (1.36: 🎯 over my slip)
@@ -40257,6 +40867,7 @@ Answer with the JSON object described by the response format.`;
     if (e.target.dataset.edge) { edgeChange(e.target); return; }
     if (e.target.dataset.lr === 'file') { lrFile(e.target); return; } // (1.58: the learner's saved file chosen)
     if (e.target.dataset.lr === 'txt') { const v = String(e.target.value || '').trim(); if (v) lrTake(v); return; }
+    if (e.target.dataset.sxl != null) { sxLineType(e.target.value, true); return; } // (1.71.0: the explorer's line, left)
     const k = e.target.dataset.set;
     if (!k) return;
     settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? +e.target.value : e.target.value.trim();
@@ -42947,7 +43558,7 @@ Answer with the JSON object described by the response format.`;
   function glDraw() {
     try {
       const b = ui && ui.gl; if (!b) return;
-      const show = !!view.open && !view.settings && !view.record && !view.diag, ix = show ? glReadRO() : null;
+      const show = !!view.open && !view.settings && !view.record && !view.diag && !view.sx, ix = show ? glReadRO() : null;
       if (ix && ix.seeded !== GL_V) glSeed(); // (the first time: the games read before 1.49 come in, a few at a time)
       const rows = show ? glRows(view.glQ || '', ix) : [], any = show && (rows.length || (view.glQ || '').trim() || (ix && Object.keys(ix.g).length));
       const d = any ? '' : 'none'; if (b.style.display !== d) { b.style.display = d; if (!glInRender) fitBody(); } // (1.63.3 — GitHub's run of gamelist.js: the bar shown between renders left the body its old height until the next one)
@@ -45835,7 +46446,7 @@ Answer with the JSON object described by the response format.`;
     mcDrawn = mcSig(v) + mxChipSig(); return h + x;
   }
   /** The head drawn again when its chip changed (a list's game read, the list done) — whatever the panel shows. */
-  function multiChipPatch() { try { if (ui && ui.head && mcSig(multiChipOf()) + mxChipSig() !== mcDrawn) ui.head.innerHTML = headHtml(); } catch { /* the next draw */ } }
+  function multiChipPatch() { try { if (ui && ui.head && mcSig(multiChipOf()) + mxChipSig() !== mcDrawn) { ui.head.innerHTML = headHtml(); sxHeadDeco(); } } catch { /* the next draw */ } }
   /* the picker's draft — a new list's half-made selection, kept as you pick */
   /** The draft: { at, sel } — null when none, MD_DAYS old, or every game in it has started (then forgotten). */
   function pickDraft(now = Date.now()) {
