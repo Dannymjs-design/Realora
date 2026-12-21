@@ -14,11 +14,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const XHR = { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } };
 const ID = 77, A = 11, H = 12;
 const row = (id, tid, pts, mins = 10) => ({ id, teamId: tid, playerId: id * 10, minutes: mins, seconds: 0, player: { firstName: 'P', lastName: `N${id}` }, statValues: [{ label: 'pts', value: String(pts) }, { label: 'pf', value: '1' }] });
-const BOX = (pts = 4) => ({ playerBoxScores: [row(1, A, pts), row(2, H, 6)], gameBoxScore: { periods: [{ sequence: 1, label: '1st', awayTeamScore: 20, homeTeamScore: 18 }], teamBoxScores: [{ teamId: A, statValues: [{ label: 'pf', value: '3' }] }, { teamId: H, statValues: [{ label: 'pf', value: '2' }] }] }, stats: { injuries: [] } });
+const BOX = (pts = 4, sa = 20, sh = 18) => ({ playerBoxScores: [row(1, A, pts), row(2, H, 6)], gameBoxScore: { periods: [{ sequence: 1, label: '1st', awayTeamScore: sa, homeTeamScore: sh }], teamBoxScores: [{ teamId: A, statValues: [{ label: 'pf', value: '3' }] }, { teamId: H, statValues: [{ label: 'pf', value: '2' }] }] }, stats: { injuries: [] } });
 const G = (more = {}) => ({ id: ID, sport: 'nba', status: 'inprogress', isClosed: false, awayTeamScore: 40, homeTeamScore: 38, awayTeamId: A, homeTeamId: H, period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 10, dateTime: new Date(Date.now() - 3600e3).toISOString(), ...more });
 const prop = { player: 'P N1', market: 'Points', line: '10.5', pick: 'over', projection: 12, range_low: 8, range_high: 16, confidence: 70, reason: 'r', against: 'a' };
 const recOf = () => ({ at: Date.now() - 600000, kind: 'pre', sport: 'nba', label: 'X @ Y', names: { a: ['X'], h: ['Y'] }, bar: 60, pred: { projected_points: { away: 100, home: 98 }, team_picks: [], player_props: [prop], player_projections: [], team_stats: [], period_points: [] } });
-const NAMES = ['cur', 'view', 'wrappedFetch', 'boxFastTick', 'readLiveBox', 'readLiveBox0', '~boxReadP', 'wsTapInstall', 'wsHeard', 'boxFromWs', 'boxFromPage', 'pageBoxOf', 'liveSt', 'lp', 'lpReset', 'lpAdapt', 'lpEvery', 'LIVE_LEVELS', 'liveStReport', 'patHold', 'BOX_SCORE_GAP', '~boxLast', '~boxSigNow', 'boxSigOf', 'LP_LEASE', 'TAB_ID', 'boxDraw'];
+const NAMES = ['lpLeaseTake', 'cur', 'view', 'wrappedFetch', 'boxFastTick', 'readLiveBox', 'readLiveBox0', '~boxReadP', 'wsTapInstall', 'wsHeard', 'boxFromWs', 'boxFromPage', 'pageBoxOf', 'liveSt', 'lp', 'lpReset', 'lpAdapt', 'lpEvery', 'LIVE_LEVELS', 'liveStReport', 'patHold', 'BOX_SCORE_GAP', '~boxLast', '~boxSigNow', 'boxSigOf', 'LP_LEASE', 'TAB_ID', 'boxDraw'];
 
 (async () => {
   // ==================================================================================================================================
@@ -111,8 +111,8 @@ const NAMES = ['cur', 'view', 'wrappedFetch', 'boxFastTick', 'readLiveBox', 'rea
   // ==================================================================================================================================
   {
     const realNow = Date.now; let skew = 0; Date.now = () => realNow() + skew;
-    const reads = []; let hold = null, pts = 4, change = true, refresh = 0;
-    const fetch = async url => { const p = new URL(url).pathname; reads.push({ p, at: Date.now() }); if (/\/stats$/.test(p) && hold) await hold; if (change) pts++; const body = /\/stats$/.test(p) ? BOX(refresh ? Math.floor(Date.now() / refresh) : pts) : {}; return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body), clone() { return this; } }; };
+    const reads = []; let hold = null, pts = 4, change = true, bsc = [40, 38];
+    const fetch = async url => { const p = new URL(url).pathname; reads.push({ p, at: Date.now() }); if (/\/stats$/.test(p) && hold) await hold; if (change) pts++; const body = /\/stats$/.test(p) ? BOX(pts, bsc[0], bsc[1]) : {}; return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body), clone() { return this; } }; };
     const store = { settings: { minConf: 60, apiKey: 'sk-ant-test', auto: false, learn: false, open: true } };
     const S = L(NAMES, store, { fetch, win: XHR, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms || 0, 3)) });
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
@@ -123,17 +123,23 @@ const NAMES = ['cur', 'view', 'wrappedFetch', 'boxFastTick', 'readLiveBox', 'rea
     put();
     const a = await step(0), b = await step(2000), c = await step(2100);
     check('§3a in play, the panel open: the box read once its last read is 4 s old (1.70.10: 12 s)', a === 1 && b === 1 && c === 2, [a, b, c]);
-    // Real's box unchanged three answers in a row while the clock ran: one level slower — and on to 12 s
-    change = false; const lv = [];
-    for (let i = 0; i < 12; i++) { await step(S.lpEvery ? S.lpEvery().ms : 12000); lv.push(S.lp ? S.lp.lvl : null); }
-    check('§3b Real\'s box unchanged while the clock runs: 4 → 6 → 9 → 12 s, three same answers a level (it finds Real\'s pace by itself)', !!S.lp && S.lp.lvl === 3 && lv.indexOf(1) >= 2 && lv.indexOf(3) > lv.indexOf(2), lv);
-    change = true; const lv2 = [];
-    for (let i = 0; i < 6; i++) { await step(S.lpEvery ? S.lpEvery().ms : 12000); lv2.push(S.lp ? S.lp.lvl : null); }
-    check('§3c …a changing box: two changed answers in a row, one level faster', !!S.lp && S.lp.lvl === 0 && lv2[1] === 2, lv2);
-    // a box Real refreshes only every 10 s, then every 30 s: the poll settles at Real's pace, not faster (1.70.10: every 12 s whatever)
-    const pace = async ms => { put(); if (S.lpReset) S.lpReset(); refresh = ms; const n0 = n(), t0 = Date.now(); for (let i = 0; i < 40; i++) await step(S.lpEvery ? Math.min(S.lpEvery().ms, 12000) : 12000); refresh = 0; return { lvl: S.lp ? S.LIVE_LEVELS[S.lp.lvl] : null, perMin: +((n() - n0) / ((Date.now() - t0) / 60000)).toFixed(1) }; };
-    const p10 = await pace(10000), p30 = await pace(30000);
-    check('§3k a box Real refreshes every 10 s: the poll settles at 6 s or slower; every 30 s: at 12 s (it stops asking faster than Real refreshes)', !!p10.lvl && p10.lvl >= 6000 && p30.lvl === 12000, { p10, p30 });
+    // (the lead's ruling, 2b) a quiet game — Real's box at the score the panel knows, nothing changing for two minutes: the poll stays at 4 s
+    change = false; const lv = []; for (let i = 0; i < 30; i++) { await step(4000); lv.push(S.lp ? S.lp.lvl : null); }
+    const q0 = n(); change = true; await step(4000); const q1 = n();
+    check('§3b a quiet game (Real\'s box at the score known, no change for 2 minutes): the poll stays at 4 s — an unchanged box is no sign Real is slow — and the next change is read at the next 4 s', !!S.lp && lv.every(x => x === 0) && q1 === q0 + 1, { levels: [...new Set(lv)], read: q1 - q0 });
+    // Real's box behind the score the panel knows at two answers in a row: one level slower, on to 12 s
+    const known = (a, h) => { S.cur.game = { ...S.cur.game, awayTeamScore: a, homeTeamScore: h }; S.cur.gameAt = Date.now(); };
+    const lag = []; let ka = 40; for (let i = 0; i < 8; i++) { ka += 2; known(ka, 38); await step(S.lpEvery ? S.lpEvery().ms : 12000); lag.push(S.lp ? S.lp.lvl : null); }
+    check('§3c Real\'s box behind the score known (its period rows at 40-38 while the panel knows 42…56-38): one level slower every two answers — 4 → 6 → 9 → 12 s', !!S.lp && lag[0] === 0 && lag[1] === 1 && lag[3] === 2 && lag[5] === 3 && lag[7] === 3, lag);
+    // …and Real's box carrying a score first known less than the level's time ago: one faster
+    const up = []; for (let i = 0; i < 3; i++) { ka += 2; known(ka, 38); skew += 1000; bsc = [ka, 38]; await step(S.lpEvery ? S.lpEvery().ms - 1000 : 12000); up.push(S.lp ? S.lp.lvl : null); }
+    check('§3c2 …Real\'s box carrying the score first known under the level\'s time ago: one level faster each answer', up[0] === 2 && up[1] === 1 && up[2] === 0, up);
+    // stand-ins whose box Real refreshes only every 10 s and every 30 s, the game scoring every 7 s: the poll backs off by the lag rule
+    const slowBox = async every => { put(); if (S.lpReset) S.lpReset(); let sa = 40, shown = [40, 38], lastRef = Date.now(), lastEv = Date.now(); const n0 = n(), t0 = Date.now(), lvs = [];
+      bsc = shown.slice(); while (Date.now() - t0 < 4 * 60000) { const ms = S.lpEvery ? S.lpEvery().ms : 12000; skew += ms; while (Date.now() - lastEv >= 7000) { lastEv += 7000; sa += 2; } if (Date.now() - lastRef >= every) { lastRef = Date.now() - ((Date.now() - lastRef) % every); shown = [sa, 38]; } bsc = shown.slice(); known(sa, 38); run(); S.boxFastTick(); await sleep(15); lvs.push(S.lp ? S.lp.lvl : null); }
+      bsc = [40, 38]; return { perMin: +((n() - n0) / ((Date.now() - t0) / 60000)).toFixed(1), slow: lvs.filter(x => x > 0).length, of: lvs.length, last: lvs.slice(-6) }; };
+    const p10 = await slowBox(10000), p30 = await slowBox(30000);
+    check('§3k Real\'s box refreshed every 10 s / every 30 s while the game scores every 7 s: the poll backs off by the lag rule (1.70.10: 12 s whatever; 4 s would be 15 a minute)', p10.slow > 0 && p10.perMin < 14 && p30.slow > p30.of / 2 && p30.perMin < 9, { p10, p30 });
     // the gates, one by one
     const none = async (what, o, extra) => { put(o); if (extra) extra(); const k = n(); await step(30000); await step(30000); return n() === k ? '' : what; };
     const realDoc = S.view; // (document.hidden is the loader's own)
@@ -149,8 +155,12 @@ const NAMES = ['cur', 'view', 'wrappedFetch', 'boxFastTick', 'readLiveBox', 'rea
     // another tab polls this game: 12 s here
     put(); store[S.LP_LEASE || 'livePollLease'] = { [`nba:${ID}`]: { t: 'another-tab', at: Date.now() } };
     const e = S.lpEvery ? S.lpEvery() : { ms: null };
-    check('§3f another visible tab polls this game (the lease): this one keeps 12 s', e.ms === 12000, e);
+    store[S.LP_LEASE || 'livePollLease'] = { [`nba:${ID}`]: { t: 'another-tab', at: Date.now() - 40000 } }; const e40 = S.lpEvery ? S.lpEvery() : { ms: null };
+    store[S.LP_LEASE || 'livePollLease'] = { [`nba:${ID}`]: { t: 'another-tab', at: Date.now() - 46000 } }; const e46 = S.lpEvery ? S.lpEvery() : { ms: null };
+    check('§3f another visible tab polls this game (the lease): this one keeps 12 s — the other\'s lease 40 s old still holds, 46 s old is free (45 s, renewed every 20 s — bglLease\'s cadence)', e.ms === 12000 && e40.ms === 12000 && e46.ms !== 12000, { e, e40, e46 });
     delete store[S.LP_LEASE || 'livePollLease'];
+    { const w0 = []; const L0 = { ...store }; if (S.lp) S.lp.leaseAt = 0; const take = S.lpLeaseTake || (() => {}); const t = Date.now(); take(t); const a1 = JSON.stringify(store[S.LP_LEASE || 'livePollLease']); take(t + 10000); const a2 = JSON.stringify(store[S.LP_LEASE || 'livePollLease']); take(t + 21000); const a3 = JSON.stringify(store[S.LP_LEASE || 'livePollLease']);
+      check('§3f2 this tab\'s lease written at once, not again 10 s on, again 21 s on (renewed every 20 s)', !!a1 && a1 === a2 && a3 !== a2, [a1, a2, a3]); delete store[S.LP_LEASE || 'livePollLease']; }
     // never two box reads at once: a read under way, the tick does nothing
     put(); let free; hold = new Promise(r => { free = r; }); await step(30000); const h0 = n(); await step(8000); await step(8000); const h1 = n(); hold = null; free(); await sleep(20);
     check('§3g (guard) never two box reads at once: a slow answer never queues a second', h1 === h0, [h0, h1]);
@@ -207,6 +217,31 @@ const NAMES = ['cur', 'view', 'wrappedFetch', 'boxFastTick', 'readLiveBox', 'rea
     Date.now = realNow;
   }
   // ==================================================================================================================================
+  // §4d A score's read at a slower level waits for the level's own turn (Real's box known to lag); §4e a cap's wait ends with no read when the
+  //     tab is hidden meanwhile (the read goal.js caught in a hidden tab, fixed before c0385df)
+  // ==================================================================================================================================
+  {
+    const reads = [], queue = []; const doc = { hidden: false, readyState: 'interactive', addEventListener() {} };
+    const fetch = async url => { const p = new URL(url).pathname; reads.push(p); const body = /\/stats$/.test(p) ? BOX(4) : {}; return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body), clone() { return this; } }; };
+    const S = L([...NAMES, 'boxSoon', '~boxStart'], { settings: { minConf: 60, apiKey: 'sk-ant-test', auto: false, learn: false, open: true } }, { fetch, win: XHR, doc, setTimeout: (fn, ms) => { if ((ms || 0) >= 1000 && ms < 20000) { const t = { fn, ms }; queue.push(t); return t; } return ms >= 20000 ? 0 : setTimeout(fn, Math.min(ms || 0, 3)); } });
+    await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
+    Object.assign(S.cur, { key: `nba:${ID}`, gameId: ID, sport: 'nba', watch: { id: ID, sport: 'nba' }, game: G(), gameAt: Date.now(), data: recOf(), preds: { pre: recOf(), live: null, half: null, live2: null }, liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: Date.now() - 30000, phase: 'done' });
+    const n = () => reads.filter(x => /\/stats$/.test(x)).length;
+    if (S.lp) { S.lp.key = S.cur.key; S.lp.lvl = 2; } // (the poll at 9 s: Real's box known to lag)
+    if (S.boxStart) S.boxStart.key = ''; S.cur.boxAt = Date.now() - 2000; // (the last box taken 2 s ago)
+    if (S.boxSoon) S.boxSoon(Date.now()); await sleep(20);
+    const set = queue.filter(t => t.ms >= 6500 && t.ms <= 7100);
+    check('§4d a score at the 9 s level (Real\'s box lagging): no read at once — set for the level\'s own turn, 9 s after the last box', n() === 0 && set.length === 1, { reads: n(), set: queue.map(t => t.ms) });
+    queue.length = 0; if (S.lp) S.lp.lvl = 0; await sleep(10); if (S.boxStart) S.boxStart.key = ''; S.cur.boxAt = Date.now() - 30000;
+    if (S.boxSoon) S.boxSoon(Date.now() + 1); await sleep(20);
+    check('§4d2 …at the 4 s level a score reads at once', n() === 1, n());
+    // §4e: a second read asked at once is planned for the 3 s mark; the tab hidden meanwhile: nothing read when the wait ends
+    const n4e = n(); queue.length = 0; const r2 = S.readLiveBox ? S.readLiveBox(S.cur.watch, () => true, 'check') : null; await sleep(10);
+    const wait = queue.find(t => t.ms >= 1000 && t.ms <= 3100);
+    doc.hidden = true; if (wait) wait.fn(); const got = r2 ? await r2 : 'none'; await sleep(20); doc.hidden = false;
+    check('§4e a box read waiting for the 3 s mark ends with nothing read when the tab was hidden meanwhile (a build without the fix read it once — goal.js\'s hidden tab)', !!wait && got === null && n() === n4e, { planned: !!wait, got, reads: n() });
+  }
+  // ==================================================================================================================================
   // §5 (source) What the rule keeps: the strings the browser tests replace, hidden tabs, the store look folded, the clock read's numbers
   // ==================================================================================================================================
   {
@@ -214,6 +249,7 @@ const NAMES = ['cur', 'view', 'wrappedFetch', 'boxFastTick', 'readLiveBox', 'rea
     check('§5a (guard) the strings the browser tests replace are kept as written', keep.every(k => SRC.includes(k)), keep.filter(k => !SRC.includes(k)));
     const tick = (/const CLOCK_REST = 60000;[\s\S]*?\n {2}setInterval\(\(\) => \{\n[\s\S]*?\n {2}\}, 300\);/.exec(SRC) || [''])[0];
     check('§5b the store is looked at folded too (no view.open in the 300 ms turn\'s first gate), never in a hidden tab', /if \(!cur\.watch \|\| !cur\.game \|\| !isLive\(cur\.game\) \|\| document\.hidden\) \{/.test(tick));
+    check('§5c0 (guard) the clock read only while Real\'s store is not trusted — 1.70.10\'s own rule, storeAlive (no /light through a timeout while the store is alive)', /if \(storeAlive\(\) \|\| periodLeft\(cur\.game, cur\.sport\) == null/.test(tick) && !/storeQuiet/.test(SRC));
     check('§5c the clock read while the store gives nothing: 5 s open, 9 s folded, one /light in 4 s', /CLOCK_FAST_MS = Math\.round\(CLOCK_READ_MS \* 5 \/ 9\)/.test(SRC) && /fold \? CLOCK_READ_MS : CLOCK_FAST_MS/.test(tick) && /lightAt < LIGHT_CAP_MS/.test(tick));
     check('§5d (guard) the fast poll asks nothing in a hidden tab (boxFastTick\'s first gate)', /INDIVIDUAL\.has\(watch\.sport\) \|\| document\.hidden \|\| !view\.open\)/.test(SRC));
   }

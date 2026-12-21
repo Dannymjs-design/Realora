@@ -27616,12 +27616,12 @@ Answer with the JSON object described by the response format.`;
   const CLOCK_READ_MS = 9000;
   /* 1.70.12 (l) — the store looked at whenever the game on screen is live and the tab in front, the panel open or folded (1.70.10 looked only
    * with it open, so a folded panel's head waited for the live check's 36 s): a look in this browser, no read. Real's clock read (/light)
-   * while the store gives nothing — no store sighting in the last STORE_QUIET_MS (5 s): every CLOCK_FAST_MS (5 s; 9 s before) with the panel
+   * while the store gives nothing — 1.70.10's own rule, storeAlive: no store sighting in the last minute (a timeout with the store alive reads
+   * nothing) —: every CLOCK_FAST_MS (5 s; 9 s before) with the panel
    * open and a ticking line on screen, every CLOCK_READ_MS (9 s) folded with the head's clock ticking; at most one /light in LIGHT_CAP_MS
    * (4 s) for the game on screen, the live check's too (lightAt). */
-  const CLOCK_FAST_MS = Math.round(CLOCK_READ_MS * 5 / 9), STORE_QUIET_MS = 5000, LIGHT_CAP_MS = Math.round(CLOCK_READ_MS * 4 / 9);
+  const CLOCK_FAST_MS = Math.round(CLOCK_READ_MS * 5 / 9), LIGHT_CAP_MS = Math.round(CLOCK_READ_MS * 4 / 9);
   let lightAt = 0, clockRestAt = 0; // (clockRestAt: a minute's rest after a read Real didn't answer — CLOCK_REST, whatever the interval)
-  const storeQuiet = () => !(storeSeen.key === cur.key && storeSeen.n > 0 && Date.now() - storeSeen.at < STORE_QUIET_MS);
   const CLOCK_REST = 60000; // (the wait after a read Real didn't answer — a back-off, kept at a minute by 1.66 (c)'s review)
   setInterval(() => {
     try {
@@ -27631,7 +27631,7 @@ Answer with the JSON object described by the response format.`;
       else { const fn = realGameStore(); if (fn) storeGame(fn(cur.watch.sport, cur.watch.id)); }
       boxFastTick(); // (1.48: Real's box every 12 s (20 s before 1.66) while you watch the game in play — a card, a tackle, a rebound sooner)
       const fold = !view.open; // (1.70.12 (l): folded, the head's clock — its score — is what the read keeps up)
-      if (!storeQuiet() || periodLeft(cur.game, cur.sport) == null || !(fold ? ui?.head?.querySelector?.('.hgclk') : ui?.body?.querySelector('.lt[data-t="1"]'))) return;
+      if (storeAlive() || periodLeft(cur.game, cur.sport) == null || !(fold ? ui?.head?.querySelector?.('.hgclk') : ui?.body?.querySelector('.lt[data-t="1"]'))) return;
       if (clockReading || Date.now() - lastClockRead < (fold ? CLOCK_READ_MS : CLOCK_FAST_MS) || Date.now() - lightAt < LIGHT_CAP_MS || Date.now() < clockRestAt || Date.now() - lastLiveCheck < 6000 || !canRead() || Date.now() - clientOff < 60000 || cur.phase === 'busy' || staleFor() > 0 || pausedFor() > 0) return;
       lastClockRead = Date.now(); lightAt = lastClockRead; clockReading = true;
       const watch = cur.watch, askC = Date.now();
@@ -41858,7 +41858,7 @@ Answer with the JSON object described by the response format.`;
     if (st) rsReopen(); // (1.29 final review, round 3: within a take-back's minutes, the box that follows it reopens a prop the goal had settled)
     let moved = false;
     if (st) { boxLast = { key, at: boxAt, st }; const sig = boxSigOf(st); moved = sig !== boxSigNow; boxSigNow = sig; if (heard) boxHeard = { key, at: boxAt }; liveStTook(how); } // (1.70.12 (l): the box held, for Real's socket's updates to be added to; what it shows — boxDraw, the poll's levels)
-    return { at: st ? boxAt : 0, moved };
+    return { at: st ? boxAt : 0, moved, sc: st ? pushBoxSc(st) : null };
   }
   /* 1.29 — the box after a pushed score. Real's live store shows a goal the moment it is scored, but the lines that read the box (the
    * scorer's props, a goalie's goals against, the Projections tab's player and team rows, the panel's own lines) waited for the live
@@ -41973,6 +41973,7 @@ Answer with the JSON object described by the response format.`;
       if (boxFlying.size) { const was = boxAfter && boxAfter.key === key ? boxAfter : null; boxAfter = { key, at: Math.max(was ? was.at : 0, at), floor: !!floor && (!was || was.floor) }; return; } // (never two at once)
       const last = boxStart.key === key ? +boxStart.at || 0 : 0, gap = now < lp.backUntil ? Math.max(BOX_SCORE_GAP, lp.back) : BOX_SCORE_GAP; // (1.70.12 (l): stepped down after Real's rate limit — a score waits the step's 12 s too)
       if (floor && now - last < gap) { boxGapSet(key, at, last + gap); return; } // (at most one in 3 s — 6 s before 1.70.12: set for that mark after the last)
+      if (floor && lp.key === key && lp.lvl > 0) { const turn = Math.max(last, +cur.boxAt || 0) + LIVE_LEVELS[lp.lvl]; if (now < turn) { boxGapSet(key, at, turn); return; } } // (1.70.12 (l), the lead's 2b: at a slower level — Real's box known to lag the score — a score waits for the level's own turn from the last box: an early read would bring the box already held)
       if (floor && lp.wsKey === key && now - lp.wsAt < WS_ALIVE_MS) { // (1.70.12 (l): Real's socket brings this game's box — its update for the score is its own)
         if (lp.wsAt >= at - WS_WAIT_MS) return; // (heard within WS_WAIT_MS of the score, before or after it: Real's box for it — the two sockets' messages come in either order)
         if (at > (+boxSoonWs || 0)) { boxSoonWs = at; boxGapSet(key, at, Math.max(last + gap, now + WS_WAIT_MS)); return; } // (else waited for WS_WAIT_MS; nothing heard by then: read)
@@ -42021,9 +42022,11 @@ Answer with the JSON object described by the response format.`;
    * live game stats (score, clock, period, fouls, shots, box stats) without triggering Real rate limits or redraw spikes … Safe lightweight
    * fallback polling (only where passive tap isn't available) … only for the single active visible live game … pause automatically when
    * the tab is hidden … honor strict 120 ms read spacing, and auto-back off on any rate-limit response"). The fast box above, from 12 s to
-   * an interval that finds Real's own pace: 4 → 6 → 9 → 12 s (LIVE_LEVELS) — three answers in a row that brought the box already held
-   * while the game's clock ran: one level slower; two in a row that each brought a change: one faster; a break, another game on screen or
-   * the tab back in front: 4 s again (lpReset). A box heard from Real's own page (readLiveBox0's `heard`) is a box like a read's: the poll
+   * 4 s, slower only on evidence that Real's own box lags the game (the lead's ruling, 2b): 4 → 6 → 9 → 12 s (LIVE_LEVELS) — two polled
+   * answers in a row whose box is of a score behind the score the panel already knows (Real's store, /light — the box's own score is its
+   * period rows and last frame, pushBoxSc): one level slower; an answer whose box carries a score first known less than the level's time
+   * ago: one faster; a break, another game on screen or the tab back in front: 4 s again (lpReset). No score, no evidence: an unchanged box
+   * is no sign Real is slow (in soccer or hockey nothing may have happened), so a quiet game stays at 4 s. A box heard from Real's own page (readLiveBox0's `heard`) is a box like a read's: the poll
    * waits its whole interval from it, so it stands down while Real's page brings it; while Real's socket has brought this game's box in the last minute (WS_ALIVE_MS) it asks at 1.70.10's 12 s at most, the socket's own box coming as Real sends it. 12 s while a reading of the game is being made
    * (LIVE_BUSY_MS — 1.70.10 read none), and in a second tab on the same game (one tab a game at the fast levels: the lease, LP_LEASE). Real's
    * rate limit on the box (a 429, seen as its kind's hold growing — patHold) steps it to 12 s for 5 minutes, a second inside them to the
@@ -42032,10 +42035,10 @@ Answer with the JSON object described by the response format.`;
    * nothing paused or stale, never two box reads at once, the kind not held (it waits a hold out — the score's read and the clock read
    * keep 1.70.5's noHold), at most one /stats start in 3 s whatever asks (readLiveBox), through the same pool. Tab memory only. */
   const LIVE_LEVELS = [4000, 6000, 9000, 12000], LIVE_BUSY_MS = 12000, LIVE_BACK1 = 12000, LIVE_BACK1_MS = 5 * 60000, LIVE_BACK2_MS = 10 * 60000, LIVE_STEP_SAME = 30000;
-  const LP_LEASE = 'livePollLease', LP_LEASE_MS = 25000;
+  const LP_LEASE = 'livePollLease', LP_LEASE_MS = 45000, LP_RENEW_MS = 20000; // (the lease renewed every 20 s, free after 45 s — bglLease's cadence)
   const WS_ALIVE_MS = 60000, WS_WAIT_MS = 2000; let boxSoonWs = 0;
-  const lp = { chg: [], sameAt: 0, wsKey: '', wsAt: 0, lvl: 0, same: 0, moved: 0, key: '', clk: '', back: 0, backUntil: 0, stepAt: 0, h429: null, u429: 0, t: 0, leaseAt: 0 };
-  function lpReset() { lp.lvl = 0; lp.same = 0; lp.moved = 0; lp.clk = ''; lp.chg = []; lp.sameAt = 0; }
+  const lp = { wsKey: '', wsAt: 0, lvl: 0, lag: 0, key: '', back: 0, backUntil: 0, stepAt: 0, h429: null, u429: 0, t: 0, leaseAt: 0 };
+  function lpReset() { lp.lvl = 0; lp.lag = 0; }
   /** The interval in force now → { ms, tag } (Infinity: no poll — the live check alone). */
   function lpEvery(now = Date.now()) {
     if (now < lp.backUntil) return lp.back < Infinity ? { ms: lp.back, tag: 'back12' } : { ms: Infinity, tag: 'back36' };
@@ -42047,26 +42050,18 @@ Answer with the JSON object described by the response format.`;
   /** Whether this tab may poll the game on screen at the fast levels: no other tab polled it in the last LP_LEASE_MS. */
   function lpLeaseOk(now = Date.now()) { try { const L = gv(LP_LEASE, null), e = L && L[cur.key]; return !e || e.t === TAB_ID || now - (+e.at || 0) > LP_LEASE_MS; } catch { return true; } }
   function lpLeaseTake(now = Date.now()) {
-    if (now - lp.leaseAt < 8000) return; lp.leaseAt = now;
+    if (now - lp.leaseAt < LP_RENEW_MS) return; lp.leaseAt = now;
     try { const L = gv(LP_LEASE, null) || {}, o = {}; for (const [k, e] of Object.entries(L)) if (k !== cur.key && e && now - (+e.at || 0) < 60000) o[k] = e; o[cur.key] = { t: TAB_ID, at: now }; gs(LP_LEASE, o); } catch { /* the 12 s as before */ }
   }
-  /** The game's clock, for "the clock ran": a sport whose clock counts up or isn't Real's countdown always runs in play. */
-  const lpClk = (g, sp) => (countsUp(sp) || !PERIOD_MIN[sp] ? String(Date.now()) : JSON.stringify([g?.period, g?.timeRemainingMinutes, g?.timeRemainingSeconds, g?.additionalInfo?.displayMinutes, g?.additionalInfo?.displaySeconds]));
-  /** One polled answer (asked at `at`): whether it brought a change, and whether the clock ran since the last. Besides the rule of three and
-   *  two, the box's own pace: once a change is on record (the last 3 minutes) with an answer that brought nothing after the change
-   *  before it, never faster than the shortest time between two changes those answers point to (each change lies between the last answer
-   *  that brought nothing and the one that brought it: the middle of the least and the most — at a level slower than the box every answer is
-   *  a change, and nothing is pointed to) —
-   *  a box Real refreshes only every 10 s changes no faster than that, and a 4 s poll of it would mostly bring the box it holds (the
-   *  harness's stand-in Real, 1.70.12 (l): the rule of three alone held a 10 s box at 4 s, 12 reads a minute). */
-  function lpAdapt(moved, ran, at = Date.now()) {
-    if (moved) {
-      const prev = (lp.chg || []).length ? lp.chg[lp.chg.length - 1] : null; // (the time between two changes: each change lies between the last answer that brought nothing and the one that brought it — the middle of the least and the most it can be)
-      (lp.chg ||= []).push({ t: at, s: lp.sameAt, lb: prev && prev.s && lp.sameAt > prev.t ? ((lp.sameAt - prev.t) + (at - prev.s)) / 2 : null }); if (lp.chg.length > 5) lp.chg.shift();
-      lp.same = 0; if (++lp.moved >= 2) { lp.lvl = Math.max(0, lp.lvl - 1); lp.moved = 0; }
-    } else { lp.moved = 0; lp.sameAt = at; if (ran && ++lp.same >= 3) { lp.lvl = Math.min(LIVE_LEVELS.length - 1, lp.lvl + 1); lp.same = 0; } }
-    const lbs = (lp.chg || []).filter(x => at - x.t < 3 * 60000 && x.lb != null).map(x => x.lb);
-    if (lbs.length >= 1) { const g = Math.min(...lbs); let f = 0; while (f < LIVE_LEVELS.length - 1 && LIVE_LEVELS[f + 1] <= g + 250) f++; if (lp.lvl < f) lp.lvl = f; }
+  /** One polled answer of the game on screen: the score its box is of (pushBoxSc's [away, home], or null) against the score the panel
+   *  knows now (`g`) and when that score was first known (scoreMark). Behind at two answers in a row: one level slower; the box carrying a
+   *  score first known less than the level's time ago — Real's box as fresh as the level can tell —: one faster; anything else: as it was. */
+  function lpAdapt(bsc, g, at = Date.now()) {
+    if (!bsc || !g) return;
+    const ka = +g.awayTeamScore || 0, kh = +g.homeTeamScore || 0, behind = bsc[0] <= ka && bsc[1] <= kh && bsc[0] + bsc[1] < ka + kh;
+    if (behind) { if (++lp.lag >= 2) { lp.lvl = Math.min(LIVE_LEVELS.length - 1, lp.lvl + 1); lp.lag = 0; } return; }
+    lp.lag = 0;
+    if (lp.lvl > 0 && bsc[0] === ka && bsc[1] === kh && scoreMark.key === cur.key && scoreMark.sc === `${ka}-${kh}` && at - scoreMark.at < LIVE_LEVELS[lp.lvl] && ka + kh > 0) lp.lvl--;
   }
   /** Real's rate limit on the box, seen as its kind's hold growing (realGetRaw0 / realGetApp's 429 — patRetry): the step down. */
   function lpSee429(sport, now = Date.now()) {
@@ -42092,8 +42087,8 @@ Answer with the JSON object described by the response format.`;
       if (liveChecking || boxReadP || boxFlying.size || !canRead() || now - clientOff < 60000 || pausedFor() > 0 || staleFor() > 0) return;
       if (patBusy(`/games/#/sport/${watch.sport}/stats`, now)) return; // (1.70.12 (l): a kind Real is holding is waited out)
       if (ev.ms < BOX_FAST_MS) lpLeaseTake(now);
-      boxFastAt = now; const key = cur.key, clk = lpClk(g, watch.sport), ran = !!lp.clk && clk !== lp.clk; lp.clk = clk;
-      boxReadP = readLiveBox(watch, () => cur.key === key, 'poll').then(r => { if (r && !r.at) boxFastRest = Date.now() + 60000; else if (r) { boxFastGot = r.at; if (!r.drop && cur.key === key) lpAdapt(!!r.moved, ran, r.at); boxDraw(); } }) // (null: another game came on screen meanwhile — nothing written, no rest)
+      boxFastAt = now; const key = cur.key;
+      boxReadP = readLiveBox(watch, () => cur.key === key, 'poll').then(r => { if (r && !r.at) boxFastRest = Date.now() + 60000; else if (r) { boxFastGot = r.at; if (!r.drop && cur.key === key) lpAdapt(r.sc, cur.game, Date.now()); boxDraw(); } }) // (null: another game came on screen meanwhile — nothing written, no rest)
         .catch(() => { boxFastRest = Date.now() + 60000; }).finally(() => { boxReadP = null; });
     } catch { /* the live check reads the box */ }
   }
@@ -42174,7 +42169,7 @@ Answer with the JSON object described by the response format.`;
   function liveStReport() {
     const s = liveSt, rd = s.rd, nRd = Object.values(rd).reduce((a, b) => a + b, 0);
     if (!nRd && !s.page && !s.ws.seen && !s.store && !s.e429) return '';
-    const T = { ws: '12 s while Real\'s socket brought the box', 4: '4 s', 6: '6 s', 9: '9 s', 12: '12 s', busy: '12 s while a reading was made', lease: '12 s (another tab polled it)', back12: '12 s after Real\'s rate limit', back36: 'the live check alone after Real\'s rate limit twice' };
+    const T = { ws: '12 s while Real\'s socket brought the box', 4: '4 s', 6: '6 s (Real\'s box lagging)', 9: '9 s (Real\'s box lagging)', 12: '12 s (Real\'s box lagging)', busy: '12 s while a reading was made', lease: '12 s (another tab polled it)', back12: '12 s after Real\'s rate limit', back36: 'the live check alone after Real\'s rate limit twice' };
     const lv = Object.keys(T).filter(k => (s.lvl[k] || 0) >= 1000).map(k => `${T[k]} ${Math.round(s.lvl[k] / 1000)} s`).join(' · ');
     return `Live stats of the game on screen (1.70.12 (l) — this page since it opened, counts only): boxes read by the panel ${nRd} (the poll ${rd.poll || 0}, after a score ${rd.score || 0}, the live check ${rd.check || 0}, the end ${rd.end || 0}); heard from Real's page's own box ${s.page}; Real's socket: ${s.ws.seen} box update${s.ws.seen === 1 ? '' : 's'} seen, ${s.ws.took} taken, ${s.ws.off} set aside; reads set aside for a newer heard box ${s.drop}; Real's store: ${s.store} sighting${s.store === 1 ? '' : 's'}; the poll's time: ${lv || 'none'}; Real's rate limit on the box ${s.e429}× (stepped down ${s.steps}×)`;
   }
