@@ -41057,7 +41057,6 @@ Answer with the JSON object described by the response format.`;
    * words is made the tap once the reading is drawn (sxDeco), the Projections tab's opened player gains a "Game log" link, and in play or
    * at a final the head's two team keys (sxHeadDeco). */
   const SX_TAGX = { ufc: 'UFC', golf: 'Golf' }, sxTag = sp => MULTI_TAG[sp] || SX_TAGX[sp] || String(sp || '').toUpperCase();
-  const SX_PL = { full: 'Full', q1: '1Q', h1: '1H', q2: '2Q', q3: '3Q', q4: '4Q', h2: '2H', p1: '1P', p2: '2P', p3: '3P', i1: '1st inn.', f5: 'F5', s1: 'Set 1' };
   const SX_WINS = [['l5', 'L5', 5], ['l10', 'L10', 10], ['l15', 'L15', 15], ['l20', 'L20', 20], ['h2h', 'H2H', 0], ['szn', 'SZN', 0]];
   /** Tab memory of the page itself: the scroll to put the body at on the next draw (scr), a line set by a tap while the field kept the
    *  focus (lnSet), the rows drawn (items: search results and quick picks; tm: teammates) and the page last drawn (pk). */
@@ -41067,7 +41066,7 @@ Answer with the JSON object described by the response format.`;
   const sxOk = v => v != null && v !== '' && typeof v !== 'object' && Number.isFinite(+v);
   /** A number as the page says it: whole, else one decimal; a true minus; sgn: a plus sign too. '–' for none. */
   function sxFmt(v, sgn) { if (!sxOk(v)) return '–'; const x = +v, r = Math.round(Math.abs(x) * 10) / 10, s = Number.isInteger(r) ? String(r) : r.toFixed(1); return x < 0 && r > 0 ? `−${s}` : sgn && x > 0 && r > 0 ? `+${s}` : s; }
-  const sxNum = v => { const s = String(v ?? '').trim().replace(/[−–]/g, '-').replace(',', '.'); if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(s)) return null; const n = +s; return Number.isFinite(n) && Math.abs(n) < 1e5 ? Math.round(n * 100) / 100 : null; };
+  const sxNumIn = v => { const s = String(v ?? '').trim().replace(/[−–]/g, '-').replace(',', '.'); if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(s)) return null; const n = +s; return Number.isFinite(n) && Math.abs(n) < 1e5 ? Math.round(n * 100) / 100 : null; };
   const sxR1 = v => Math.round(v * 10) / 10;
   /** The chart's column: the panel's list less its padding and the chart's border (a phone: the screen's width) — the window's width, never a box's layout. */
   const sxW = () => { const W = (typeof window !== 'undefined' && +window.innerWidth) || 1280; return phoneIs ? Math.max(260, W) : Math.max(260, Math.min(420, W - 28) - 40); }; // (a phone's chart runs the screen's width; a desktop's: the card's and the chart's borders, the list's padding, a thin scrollbar)
@@ -41145,7 +41144,7 @@ Answer with the JSON object described by the response format.`;
   /** The line typed (its own field in the body): read 300 ms after the last change, at once when it is left (change). */
   function sxLineType(v, now) {
     clearTimeout(sxLnT); sxLnT = 0;
-    const go = () => { sxLnT = 0; const q = view.sx, n = sxNum(v); if (!q || q.mode === 'search' || n == null || q.line === n) return; q.line = n; render(); };
+    const go = () => { sxLnT = 0; const q = view.sx, n = sxNumIn(v); if (!q || q.mode === 'search' || n == null || q.line === n) return; q.line = n; render(); };
     if (now) go(); else sxLnT = setTimeout(go, 300);
   }
   /** The static search bar shown only on the search page (⚙ wins over it, as over the page). */
@@ -41439,7 +41438,7 @@ Answer with the JSON object described by the response format.`;
     else if (a === 'sxLens') { if (q.lens === v) return; q.lens = ['for', 'against', 'game'].includes(v) ? v : 'for'; q.stat = null; q.line = null; q.bar = null; }
     else if (a === 'sxLine' || a === 'sxSnap') {
       const m = sxModel(); if (!m || m.kind === 'bin') return;
-      let n = a === 'sxSnap' ? sxNum(v) : m.line == null ? null : m.line + (+v < 0 ? -1 : 1) * (m.st && +m.st.step > 0 ? +m.st.step : 1);
+      let n = a === 'sxSnap' ? sxNumIn(v) : m.line == null ? null : m.line + (+v < 0 ? -1 : 1) * (m.st && +m.st.step > 0 ? +m.st.step : 1);
       if (n == null) return; n = Math.round(n * 2) / 2; if (m.kind === 'n' && n < 0.5 && !m.games.some(g => sxOk(g.v) && +g.v < 0)) n = 0.5; // (a count's line never under 0.5; a plus-minus goes below 0)
       q.line = n; sxUi.lnSet = true;
     }
@@ -41543,94 +41542,6 @@ Answer with the JSON object described by the response format.`;
     sxStart({ mode: sel.k, sel, from, stat: so ? so.stat ?? null : null, part, lens: sel.k === 't' ? lens : 'for', line: ln.line, side: ln.side });
     try { sxRecentAdd(sel); } catch { /* not kept */ }
   }
-  /* SX_STUBS_BEGIN — the lead deletes this block at the merge */
-  // Stand-ins for build E's engine, in its contract's shapes, so the page can be drawn and tested alone: made-up numbers, no read of Real.
-  var sxVer = 0;
-  function sxStubH(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
-  function sxStubR(seed) { let x = seed || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }
-  function sxStats(sp, k, lens) {
-    const P = (key, label, short, mk, parts, kind = 'n', step = 1) => ({ key, label, short, mk, step, kind, parts });
-    if (k === 't') {
-      if (lens === 'against') return [P('pa', 'Points allowed', 'PTS', 'Points', ['full', 'q1', 'h1']), P('tpa', 'Threes allowed', '3PM', '3-Pointers Made', ['full'])];
-      if (lens === 'game') return [P('tot', 'Game total', 'TOTAL', 'Total Points', ['full', 'q1', 'h1']), P('mar', 'Margin', 'MARGIN', 'Spread', ['full', 'h1'], 'spread', 0.5)];
-      return [P('pts', 'Team points', 'PTS', 'Points', ['full', 'q1', 'h1']), P('3pm', 'Threes made', '3PM', '3-Pointers Made', ['full']), P('reb', 'Rebounds', 'REB', 'Rebounds', ['full'])];
-    }
-    return [P('pts', 'Points', 'PTS', 'Points', ['full', 'q1', 'h1']), P('reb', 'Rebounds', 'REB', 'Rebounds', ['full', 'q1']), P('ast', 'Assists', 'AST', 'Assists', ['full']), P('pra', 'Pts + Reb + Ast', 'PRA', 'Pts + Reb + Ast', ['full']), P('3pm', '3-pointers made', '3PM', '3-Pointers Made', ['full']), P('stl', 'Steals', 'STL', 'Steals', ['full']), P('dd', 'Double-double', 'DD', 'Double Double', ['full'], 'bin')];
-  }
-  function sxStatOf(sp, k, mk) {
-    const s = String(mk || '').toLowerCase(), part = /1st quarter|\b1q\b/.test(s) ? 'q1' : /1st half|\b1h\b/.test(s) ? 'h1' : 'full';
-    const stat = /pts \+ reb \+ ast|\bpra\b/.test(s) ? 'pra' : /rebound/.test(s) ? 'reb' : /assist/.test(s) ? 'ast' : /three|3-point/.test(s) ? '3pm' : /double/.test(s) ? 'dd' : /spread|margin|handicap/.test(s) ? 'mar' : /total/.test(s) ? (k === 't' ? 'tot' : 'pts') : /point/.test(s) ? 'pts' : null;
-    return stat ? { stat, part } : null;
-  }
-  function sxResolve(t, rec, kind) {
-    const g = cur.game || {}, sp = (rec && rec.sport) || cur.sport || 'nba';
-    if (kind === 't') { const k = String((t && t.team) || ''); const a = g.awayTeam?.key === k, h = g.homeTeam?.key === k; if (!a && !h) return null; const tm = a ? g.awayTeam : g.homeTeam; return { k: 't', sp, id: a ? g.awayTeamId : g.homeTeamId, n: tm.name || k, key: k }; }
-    if (!t || !t.player) return null;
-    const side = sxStubH(t.player) % 2 ? 'a' : 'h', tm = (side === 'a' ? g.awayTeam : g.homeTeam) || {};
-    return { k: 'p', sp, id: sxStubH(t.player) % 100000, n: String(t.player), key: tm.key || 'SAC', tid: (side === 'a' ? g.awayTeamId : g.homeTeamId) ?? 901, pos: ['G', 'F', 'C'][sxStubH(t.player) % 3] };
-  }
-  function sxEnt(sel) {
-    if (!sel) return { st: 'err', why: 'Nothing chosen.' };
-    const t = sel.k === 't';
-    return { st: 'ok', card: { n: sel.n, key: sel.key || '', team: { id: t ? sel.id : sel.tid, key: sel.key || '', name: '' }, pos: sel.pos || '', status: sel.n === 'Keegan Murray' ? 'Questionable' : '', rec: t ? '18-9' : '', rank: t ? '4th in the West' : '', next: { txt: `${sel.key || 'SAC'} vs MIN · Thu 10:00 PM`, gid: 77, oppTid: 902 } }, cur: null, last: null };
-  }
-  function sxSeries(sel, q) {
-    const st = (sxStats(sel.sp, sel.k, q.lens) || []).find(s => s.key === q.stat) || {}, R = sxStubR(sxStubH(`${sel.id}|${q.stat}|${q.part}|${q.lens}`));
-    const opps = [['BOS', 903], ['MIN', 902], ['LAL', 904], ['DEN', 905], ['PHX', 906], ['GSW', 907], ['DAL', 908], ['MIN', 902]], base = { pts: 22, reb: 7, ast: 5, pra: 34, '3pm': 2.4, stl: 1.1, pa: 112, tpa: 13, tot: 226, mar: 2, '3pm_t': 13 }[q.stat] ?? 10;
-    const div = q.part === 'q1' ? 4 : q.part === 'h1' ? 2 : 1, now = Date.UTC(2026, 11, 20);
-    let games = [];
-    for (let i = 0; i < 26; i++) {
-      const [opp, oppTid] = opps[i % opps.length], home = R() < 0.5, us = 100 + Math.round(R() * 30), them = 100 + Math.round(R() * 30), t = now - (i * 2 + 1) * 86400000, dt = new Date(t);
-      let v = st.kind === 'bin' ? (R() < 0.45 ? 1 : 0) : st.kind === 'spread' ? us - them : Math.max(0, Math.round((base / div) * (0.55 + R() * 0.9)));
-      if (sel.k === 'p' && i === 6) v = null;
-      const min = sel.k === 'p' ? `${24 + Math.round(R() * 14)}m` : null;
-      games.push({ gid: 5000 + i, t, d: `${dt.getUTCMonth() + 1}/${dt.getUTCDate()}`, at: home ? 'vs' : '@', opp, oppTid, home, sc: `${us}-${them}`, wl: us > them ? 'W' : us < them ? 'L' : 'T', min, v, ax: q.part === 'q1' && i % 5 === 2, vol: sel.k === 'p' ? [['FGA', 12 + (i % 7)], ['3PA', 4 + (i % 4)], ['FTA', 3 + (i % 5)]] : [], box: sel.k === 'p' ? [['PTS', 18 + (i % 9)], ['REB', 5 + (i % 6)], ['AST', 3 + (i % 5)], ['STL', i % 3], ['BLK', i % 2], ['TO', 1 + (i % 4)], ['FG', `${7 + (i % 4)}/${14 + (i % 5)}`], ['3FG', `${i % 4}/${4 + (i % 4)}`]] : [['FG', `${38 + (i % 6)}/${85 + (i % 9)}`], ['3FG', `${11 + (i % 5)}/${33 + (i % 7)}`], ['REB', 40 + (i % 8)]], sea: i < 20 ? 'cur' : 'last', post: false });
-    }
-    if (q.venue === 'home') games = games.filter(g => g.home); else if (q.venue === 'away') games = games.filter(g => !g.home);
-    if (q.sea === 'cur') games = games.filter(g => g.sea === 'cur'); else if (q.sea === 'last') games = games.filter(g => g.sea === 'last');
-    if (q.opp === 'h2h') games = games.filter(g => g.oppTid === 902);
-    if (q.wo) games = games.filter((g, i) => (q.wo.on === 'without' ? i % 4 === 0 : i % 4 !== 0));
-    games = games.filter(g => g.v != null || sel.k === 'p');
-    return { st: 'ok', games, have: 10, want: 10, note: q.part === 'q1' ? '1Q from the last 10 games with plays — 2 worked out (≈)' : '', approx: q.part === 'q1', unit: st.short || '', side: 'o', kind: st.kind || 'n' };
-  }
-  function sxCalc(games, line, side, kind, oppTid) {
-    const one = gs0 => { let h = 0, p = 0, m = 0; for (const g of gs0) { if (g.v == null) continue; const d = kind === 'spread' ? g.v + line : g.v - line; if (Math.abs(d) < 1e-9) p++; else if ((d > 0) === (side !== 'u')) h++; else m++; } return { h, p, m, n: h + p + m }; };
-    const vs = games.map(g => g.v).filter(v => v != null), avg = vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : null, srt = [...vs].sort((a, b) => a - b), med = srt.length ? (srt.length % 2 ? srt[(srt.length - 1) / 2] : (srt[srt.length / 2 - 1] + srt[srt.length / 2]) / 2) : null;
-    let strk = null; for (const g of games) { if (g.v == null) continue; const d = kind === 'spread' ? g.v + line : g.v - line; if (Math.abs(d) < 1e-9) break; const s = d > 0 ? 'o' : 'u'; if (!strk) strk = { n: 1, side: s }; else if (strk.side === s) strk.n++; else break; }
-    const av = gs0 => { const v = gs0.map(g => g.v).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-    return { w: { l5: one(games.slice(0, 5)), l10: one(games.slice(0, 10)), l15: one(games.slice(0, 15)), l20: one(games.slice(0, 20)), h2h: one(games.filter(g => oppTid != null && String(g.oppTid) === String(oppTid))), szn: one(games.filter(g => g.sea !== 'last')) }, avg, med, diff: avg == null ? null : kind === 'spread' ? avg + line : avg - line, strk, lo: srt[0] ?? null, hi: srt[srt.length - 1] ?? null, home: av(games.filter(g => g.home)), away: av(games.filter(g => !g.home)), l5a: av(games.slice(0, 5)), l10a: av(games.slice(0, 10)) };
-  }
-  function sxSnaps(sel, q, games) {
-    const out = [], f = q.from, h = v => Math.floor(v) + 0.5;
-    if (f && f.line != null && (!f.st || f.st === q.stat)) out.push({ k: 'posted', label: 'Posted', v: f.line });
-    if (f && f.proj != null && (!f.st || f.st === q.stat)) out.push({ k: 'proj', label: 'Proj', v: h(f.proj) });
-    const v10 = games.slice(0, 10).map(g => g.v).filter(v => v != null).sort((a, b) => a - b); if (v10.length) out.push({ k: 'l10', label: 'L10', v: h(v10[Math.floor(v10.length / 2)]) });
-    const vs = games.map(g => g.v).filter(v => v != null); if (vs.length) out.push({ k: 'szn', label: 'SZN', v: h(vs.reduce((a, b) => a + b, 0) / vs.length) });
-    return out;
-  }
-  function sxSearch(q, sp, k) {
-    const L = [['p', 'nba', 101, 'Domantas Sabonis', 'C', 'SAC', 901], ['p', 'nba', 102, 'De\'Aaron Fox', 'G', 'SAC', 901], ['p', 'nba', 103, 'Keegan Murray', 'F', 'SAC', 901], ['p', 'nba', 104, 'Anthony Edwards', 'G', 'MIN', 902], ['p', 'nba', 105, 'Rudy Gobert', 'C', 'MIN', 902], ['p', 'nhl', 201, 'Connor McDavid', 'C', 'EDM', 950], ['p', 'nfl', 301, 'Patrick Mahomes', 'QB', 'KC', 960], ['t', 'nba', 901, 'Sacramento Kings', 'NBA', 'SAC', 901], ['t', 'nba', 902, 'Minnesota Timberwolves', 'NBA', 'MIN', 902], ['t', 'nhl', 950, 'Edmonton Oilers', 'NHL', 'EDM', 950]];
-    const s = String(q || '').toLowerCase(), items = L.filter(x => x[0] === k && (sp === 'all' || x[1] === sp) && x[3].toLowerCase().includes(s)).map(([k0, sp0, id, n, pos, key, tid]) => ({ k: k0, sp: sp0, id, n, sub: k0 === 'p' ? pos : '', key, tid }));
-    return { busy: false, items, note: '', remote: false };
-  }
-  function sxRecent() { const v = gv('sxRecent', []); return Array.isArray(v) ? v.slice(0, 12) : []; }
-  function sxRecentAdd(sel) { if (!sel || sel.id == null) return; const it = { k: sel.k, sp: sel.sp, id: sel.id, n: sel.n, key: sel.key || '', tid: sel.tid ?? null, sub: sel.pos || '' }; gs('sxRecent', [it, ...sxRecent().filter(x => !(x.k === it.k && x.sp === it.sp && String(x.id) === String(it.id)))].slice(0, 12)); }
-  function sxQuick() {
-    const g = cur.game, sp = cur.sport || 'nba', rec = cur.data;
-    let game = null;
-    if (g && g.awayTeam && g.homeTeam) {
-      const teams = [[g.awayTeamId, g.awayTeam], [g.homeTeamId, g.homeTeam]].map(([id, t]) => ({ k: 't', sp, id, n: t.name || t.key, key: t.key, tid: id }));
-      const seen = new Set(), players = [];
-      for (const t of (rec && rec.pred && rec.pred.player_props) || []) { if (!t || !t.player || seen.has(t.player)) continue; seen.add(t.player); const s = sxResolve(t, rec, 'p'); if (s) players.push({ ...s, sub: s.pos }); }
-      game = { teams, players };
-    }
-    return { game, recent: sxRecent() };
-  }
-  function sxTeammates(sel) { return { st: 'ok', list: [['Domantas Sabonis', ''], ['Keegan Murray', 'Questionable'], ['Malik Monk', 'Out'], ['Kevin Huerter', '']].filter(([n]) => n !== sel.n).map(([n, status], i) => ({ id: 700 + i, n, status, out: status === 'Out' })) }; }
-  function sxMatch(sel, oppTid) { return { st: 'ok', src: 'season averages', rows: [{ label: 'Points', us: 117.2, them: 113.4, usRank: 6, themRank: 18 }, { label: 'Allowed', us: 112.9, them: 108.1, usRank: 15, themRank: 3 }, { label: 'Pace', us: 100.4, them: 97.8, usRank: 9, themRank: 26 }, { label: 'Threes made', us: 13.1, them: 12.2, usRank: 11, themRank: 20 }] }; }
-  function sxAbort() { /* nothing waiting */ }
-  function sxKick() { sxVer++; render(); }
-  /* SX_STUBS_END */
   function renderInner() {
     findDrew = false;
     try { renderInner0(); } finally { findBar(findDrew && !!cur.data && !!view.open && FIND_TABS.test(view.tab)); glInRender = true; try { glDraw(); } finally { glInRender = false; } try { watchBarShow(); } catch { /* the bar stays as it is */ } /* (1.71.0: the deep links, the head's keys and 🔍's search bar) */ if (findDrew && !view.sx) { try { sxDeco(); } catch { /* the names as drawn */ } } sxHeadDeco(); try { sxBarShow(); } catch { /* as it is */ } phoneApply(); fitBody(); }

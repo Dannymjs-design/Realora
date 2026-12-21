@@ -40,7 +40,7 @@ function mkUi() { const st = () => ({ display: 'none' }); return { head: { inner
 const timers = [];
 const NAMES = ['CSS', 'view', 'cur', 'render', 'onClick', 'glDraw', 'watchBarShow', 'headHtml', 'setUi(v) { ui = v; }', 'setPh(v) { phoneIs = v; }', 'bumpV() { sxVer++; }',
   'setEng(o) { try { for (const [k, f] of Object.entries(o)) { if (k === "sxResolve") sxResolve = f; else if (k === "sxStatOf") sxStatOf = f; else if (k === "sxStats") sxStats = f; else if (k === "sxQuick") sxQuick = f; else if (k === "sxSearch") sxSearch = f; else if (k === "sxEnt") sxEnt = f; else if (k === "sxSeries") sxSeries = f; else if (k === "sxCalc") sxCalc = f; else if (k === "sxSnaps") sxSnaps = f; else if (k === "sxTeammates") sxTeammates = f; else if (k === "sxMatch") sxMatch = f; else if (k === "sxRecentAdd") sxRecentAdd = f; } return true; } catch { return false; } }',
-  'sxBarsSvg', 'sxKpiHtml', 'sxSearchHtml', 'sxDetailHtml', 'sxHeadHtml', 'sxModel', 'sxSig', 'sxAct', 'sxStart', 'sxGo', 'sxFromEl', 'sxDeco', 'sxHeadDeco', 'sxPlLink', 'sxBlank', 'sxNum', 'sxLineType', 'sxInput', 'sxBarShow', 'sxPin', 'sxFmt'];
+  'sxBarsSvg', 'sxKpiHtml', 'sxSearchHtml', 'sxDetailHtml', 'sxHeadHtml', 'sxModel', 'sxSig', 'sxAct', 'sxStart', 'sxGo', 'sxFromEl', 'sxDeco', 'sxHeadDeco', 'sxPlLink', 'sxBlank', 'sxNumIn', 'sxLineType', 'sxInput', 'sxBarShow', 'sxPin', 'sxFmt'];
 const docX = { createElement: tag => El(tag), createTextNode: d => ({ nodeType: 3, data: d }) };
 const L = () => load(NAMES.filter(has), {}, { file: FILE, setTimeout: (f, ms) => { timers.push([f, ms]); return timers.length; }, doc: docX, win: { innerWidth: 1280 } });
 const fire = () => { while (timers.length) timers.shift()[0](); };
@@ -203,7 +203,7 @@ function fresh(o = {}) {
 // ======== the line typed
 {
   const { S } = fresh();
-  T('t1. the line as typed: "24,5", "−5.5", "+3" — and nothing for words', () => [S.sxNum('24,5') === 24.5 && S.sxNum('−5.5') === -5.5 && S.sxNum('+3') === 3 && S.sxNum('abc') === null && S.sxNum('') === null, '']);
+  T('t1. the line as typed: "24,5", "−5.5", "+3" — and nothing for words', () => [S.sxNumIn('24,5') === 24.5 && S.sxNumIn('−5.5') === -5.5 && S.sxNumIn('+3') === 3 && S.sxNumIn('abc') === null && S.sxNumIn('') === null, '']);
   S.sxStart({ mode: 'p', sel: { k: 'p', sp: 'nba', id: 101, n: 'Domantas Sabonis', key: 'SAC', tid: 901 }, stat: 'pts' });
   timers.length = 0; S.sxLineType('24,5'); const before = S.view.sx.line; fire();
   T('t2. read 300 ms after the last change (a timer, never a key)', () => [before === null && S.view.sx.line === 24.5, `${before} → ${S.view.sx.line}`]);
