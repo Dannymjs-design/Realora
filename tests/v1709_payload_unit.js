@@ -116,7 +116,11 @@ async function stepsRun(src, sport, o = {}) {
   if (o.review && out) { const k = Object.keys(store).find(x => /^pred:/.test(x) && store[x] && store[x].kind === 'live' && store[x].at >= T0 - 60e3) || null; const live = k ? store[k] : null; if (live) { live.at = T0 - 5 * 3600e3; await S.gradeOne(k, live); } }
   return { sink: [...all, ...sink] };
 }
-const body = b => JSON.stringify(b);
+/* (1.70.11 — tests/v17011_payload_unit.js holds that change) READING_SYSTEM's basketball bullet no longer says SCORING MODEL's team totals
+ * "already hold the league's home edge" (one system prompt for every sport). Put back here, the one place, before anything is compared — so
+ * this test keeps meaning what it meant (1.70.9 against 1.70.8: here and in e.). */
+const V17011 = t => String(t).split("HOME & ROAD SCORING (a nudge on SCORING MODEL's team totals — never their start)").join("HOME & ROAD SCORING (a nudge on SCORING MODEL's team totals, which already hold the league's home edge — never their start)");
+const body = b => V17011(JSON.stringify(b));
 const at = (x, y) => { let i = 0; while (i < x.length && x[i] === y[i]) i++; return { here: x.slice(Math.max(0, i - 80), i + 160), there: y.slice(Math.max(0, i - 80), i + 160) }; };
 /* every request byte for byte; `back`: put the old clause back where the new one is first (d.) — each request's tally into `tally` */
 const same = (X, Y, back, tally) => {
@@ -184,7 +188,7 @@ const headOf = br => { const i = br.indexOf(HEAD); return i < 0 ? '' : br.slice(
 
   // ================= e. READING_SYSTEM byte for byte
   {
-    const a = load0(['READING_SYSTEM'], {}, { src: SRC }).READING_SYSTEM, b = load0(['READING_SYSTEM'], {}, { src: BASE_SRC }).READING_SYSTEM;
+    const a = V17011(load0(['READING_SYSTEM'], {}, { src: SRC }).READING_SYSTEM), b = load0(['READING_SYSTEM'], {}, { src: BASE_SRC }).READING_SYSTEM;
     T('e. READING_SYSTEM byte for byte 1.70.8\'s (its "which already hold the league\'s home edge" left, one prompt for every sport)', () => [typeof a === 'string' && a.length > 1000 && a === b && a.includes('which already hold the league\'s home edge'), at(a || '', b || '')]);
   }
   done();

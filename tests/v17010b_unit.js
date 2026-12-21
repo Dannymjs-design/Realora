@@ -67,7 +67,8 @@ T('0. (guard) the stylesheet is read', () => [CSS.length > 20000 && rules.length
 T('b3. the Winner tile\'s chance in play (beside the Spread and Total tiles\' lines) at 20 px', () => [/font-size:\s*20px/.test(rule('.headline:has(>.lad)>.tile:not(.lad)>.v')), rule('.headline:has(>.lad)>.tile:not(.lad)>.v')]);
 T('b5. the game\'s total on the Total tile ("Game points: projected 226.2", "230 final") a line of its own at 14 px', () => [/display:\s*block/.test(rule('.tile .gtot b')) && /font-size:\s*14px/.test(rule('.tile .gtot b')), rule('.tile .gtot b')]);
 T('b6. a line\'s name and chance at 14 px', () => [/font-size:\s*14px/.test(rule('.ldr .lr>.ll,.ldr .lr>span[class^="g-"]')), rule('.ldr .lr>.ll,.ldr .lr>span[class^="g-"]')]);
-T('b10. the tiles\' rows at 12 px on a desktop (the phone\'s 12.5 px as before); the ★ line\'s own 10.5 px as it was', () => [/font-size:\s*12px/.test(rule('.ldr .lw')) && /font-size:\s*10\.5px/.test(rule('.ldr .lw,.ldr .lmine')) && /font-size:\s*12\.5px/.test(rule('.wrap.ph .tile .tpj, .wrap.ph .tile .ts, .wrap.ph .ldr .lw, .wrap.ph .trk .tl')), rule('.ldr .lw')]);
+// (1.70.11 moved b10: the ★ line's shared rule is 12 px now, 1.70.10 (b)'s separate .ldr .lw override folded into it)
+T('b10. the tiles\' rows at 12 px on a desktop (the phone\'s 12.5 px as before); the ★ line at 12 px too since 1.70.11 (10.5 px before)', () => [/font-size:\s*12px/.test(rule('.ldr .lw,.ldr .lmine')) && !/font-size:\s*(?!12px)[\d.]+px/.test(rule('.ldr .lw')) && /font-size:\s*12\.5px/.test(rule('.wrap.ph .tile .tpj, .wrap.ph .tile .ts, .wrap.ph .ldr .lw, .wrap.ph .trk .tl')), rule('.ldr .lw')]);
 T('b1d. a row after the lines stands apart from the last line\'s note', () => [/margin-top:\s*5px/.test(rule('.ldr .lr+.lw')), rule('.ldr .lr+.lw')]);
 
 // ── b4: the fold ──
