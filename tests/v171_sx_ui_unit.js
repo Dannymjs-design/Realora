@@ -144,6 +144,7 @@ function fresh(o = {}) {
   T('d4. the parts in one column, each its own region: head, stats, line, snaps, hit rates, chart, filters, splits, log', () => [['hd', 'st', 'ln', 'sn', 'kp', 'ch', 'fl', 'sp', 'lg'].every(k => d.includes(`<div data-sxp="${k}">`)) && /<div class="tbl sxlog">/.test(d), '']);
   T('d5. the game log: every game, the stat coloured by the line, each row a tap as its bar', () => [(d.match(/<tr class="[^"]*" data-act="sxBar" data-g="\d+"/g) || []).length === 12 && /<td class="sxv o">24</.test(d) && /<td class="sxv u">18</.test(d) && /<td class="sxv p">19\.5</.test(d), '']);
   T('d5b. an Under: the log\'s numbers coloured as its bars — green under the line, red over it', () => { const u = S.sxDetailHtml({ ...m, side: 'u' }); return [/<td class="sxv u">24</.test(u) && /<td class="sxv o">18</.test(u) && /<td class="sxv p">19\.5</.test(u), '']; });
+  T('d5c. a bar tapped: the strip\'s number coloured as its bar — red on an Under for 24 over 19.5, green on an Over', () => { const g = m.games.find(x => +x.v === 24), q2 = { ...m.q, bar: g && g.gid }, u = S.sxDetailHtml({ ...m, side: 'u', q: q2 }), o = S.sxDetailHtml({ ...m, side: 'o', q: q2 }); return [!!g && /<b class="under">24 /.test(u) && /<b class="over">24 /.test(o), '']; });
   T('d6. the filters: window, venue, opponent, season, a teammate', () => [/<span>Window<\/span>/.test(d) && /<span>Venue<\/span>/.test(d) && /<span>Opponent<\/span>[^]*vs MIN/.test(d) && /<span>Season<\/span>/.test(d) && /<span>Teammate<\/span>[^]*Choose a teammate/.test(d), '']);
   T('d7. the detail\'s words are clean', () => [!LOOK.test(txt(d)), (txt(d).match(LOOK) || [''])[0]]);
   // a team's page, the lens, a margin
@@ -151,6 +152,8 @@ function fresh(o = {}) {
   const t = S.sxDetailHtml(S.sxModel());
   T('d8. a team: For · Against · Game, the margin against a spread — its number signed, no Over | Under', () => [/class="on" data-act="sxLens" data-v="game"/.test(t) && /data-sxl value="−3\.5"/.test(t) && !/data-act="sxSide"/.test(t) && /<span>Teammate</.test(t) === false, '']);
   // nothing from the engine at all: the page still draws, honestly
+  // (1.71.0, the lead's merge: AVG MED DIFF were the whole season's beside the chart's ten bars — the margin view said AVG −2.1 over bars that averaged −1.8)
+  T('d8b. AVG MED DIFF are the window\'s (L10\'s under L10): the page asks the sums again for the games the chart shows', () => { const seen = []; S.setEng({ sxCalc: (gs, ...a) => { seen.push(gs.length); return { ...ENG.sxCalc(), avg: gs.length, med: gs.length, diff: gs.length }; } }); const mm = S.sxModel(); S.setEng(ENG); return [mm.cg.length === 10 && seen.includes(mm.games.length) && seen.includes(10) && mm.calc.avg === 10 && mm.calc.med === 10 && mm.calc.diff === 10 && mm.calc.w, `${seen} → ${mm.calc.avg}`]; });
   T('d9. Real not read yet (no stats, no games): the page draws its head and nothing false', () => { S.setEng({ sxStats: () => [], sxSeries: () => null, sxEnt: () => ({ st: 'load' }) }); S.view.sx = { ...S.sxBlank(), mode: 'p', sel: { k: 'p', sp: 'nba', id: 5, n: 'Someone' }, back: {} }; const e = S.sxDetailHtml(S.sxModel()); S.setEng(ENG); return [/<b>Someone<\/b>/.test(e) && !LOOK.test(txt(e)), txt(e)]; });
   void ui;
 }
