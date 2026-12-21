@@ -115,7 +115,10 @@ const vOf = h => { const t = (h.split('<div class="tile">')[1] || '').split(/<di
   const S = load(['cur', 'view', 'predHtml', 'tagBets'], { settings: { totalsHigh: false, minConf: 60, learn: true } });
   S.tagBets(pre.pred, NM, 'soccer'); S.tagBets(live.pred, NM, 'soccer');
   Object.assign(S.cur, { sport: 'soccer', key: 'soccer:4', gameId: 4, game: g, data: live, preds: { pre, live, half: null, live2: null }, phase: 'done', liveBox: null, liveTeamBox: null }); S.view.lmode = 'slot'; S.view.which = 'live'; S.view.tab = 'team';
-  const h = (() => { try { return String(S.predHtml()); } catch (e) { return `threw ${e.message}`; } })(), ban = txt((/<div class="warn"><b>This reading disagrees[^]*?<\/div>/.exec(h) || [''])[0]);
+  const h = (() => { try { return String(S.predHtml()); } catch (e) { return `threw ${e.message}`; } })(), ban = txt((/<div class="warn agr exf">[^]*?<\/div><\/div>|<div class="warn"><b>This reading disagrees[^]*?<\/div>/.exec(h) || [''])[0]).replace(/^Disagrees with your pre-game pick: .*?[▸▾] Why it doesn't switch /, '');
+  // (1.70.10, the reviews' U6: the banner leads with the two calls — "Disagrees with your pre-game pick: Over 3.5 78% now · you had Under 3.5 80%
+  //  — tracked below ↓" — and its sentences, word for word as F34 left them, sit behind exFold's "Why it doesn't switch": the lead is taken off
+  //  here and F34's words read as before; v17010r_unit pins the lead)
   T('F34a. the banner names both: "It has Over 3.5 (78%) — your pre-game pick was Under 3.5 (80%), still tracked under the picks ↓" (1.70.6 named neither)', () => [/^This reading disagrees with a pick from the pre-game reading\. It has Over 3\.5 \(\d+%\) — your pre-game pick was Under 3\.5 \(80%\), still tracked under the picks ↓\./.test(ban), ban]);
   T('F34b. (guard) …and says where that pick is followed once only (no second "the earlier pick stays tracked under the picks")', () => [(ban.match(/tracked under the picks/g) || []).length === 1 && /isn't a reason to switch sides/.test(ban), ban]);
 }

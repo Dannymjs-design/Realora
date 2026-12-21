@@ -166,7 +166,7 @@ const T0 = Math.round((Date.now() + 3 * HOUR) / MIN) * MIN;
 async function gameScenario(B, device, sport, id) {
   const [a, h] = FX.TEAMS[sport];
   const g = FX.makeGame({ sport, id, away: a, home: h, T0 });
-  const S = await H.session(B, { device, games: [g], store: { settings: SETTINGS } });
+  const S = await H.session(B, { device, games: [g], store: FIRST_LIST ? { settings: SETTINGS } : { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } } }); // (1.70.10: the disagreement banner's explanation folded once seen, as the owner sees it after its first 3 minutes; --first-list shows it open)
   try {
     // ---- before the start: a reading made by itself (auto), the stand-in answering slowly enough to see it working
     S.latency = sport === 'nba' ? 6000 : 300;

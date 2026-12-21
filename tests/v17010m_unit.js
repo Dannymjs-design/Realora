@@ -50,7 +50,7 @@ T('m3b. (guard) inside its first 3 minutes of being seen the explainer stays ope
 
 // ── m4: the phone's Games bar keeps its ▾ ──
 T('m4. on a phone the Games bar\'s ▾ sits at the bar\'s right edge whatever the words\' length (no longer clipped with them), the words fading out before it — a mask, no box behind the ▾', () => [
-  /\.wrap\.ph \.glt \{ position: relative; padding-right: 22px; -webkit-mask-image: linear-gradient\(to right, #000 calc\(100% - 34px\), transparent calc\(100% - 22px\), #000 calc\(100% - 22px\)\);/.test(CSS) && /\.wrap\.ph \.glt > \.gar \{ position: absolute; right: 0;/.test(CSS), '']);
+  /\.wrap\.ph \.glt \{ position: relative; padding-right: 18px; -webkit-mask-image: linear-gradient\(to right, #000 calc\(100% - 30px\), transparent calc\(100% - 18px\), #000 calc\(100% - 18px\)\);/.test(CSS) /* (1.70.10, the reviews' round: 18 px — at 22 a long bar's last count went 3 px under the fade) */ && /\.wrap\.ph \.glt > \.gar \{ position: absolute; right: 0;/.test(CSS), '']);
 
 // ── m5: one row size across the areas ──
 T('m5. the LIVE line\'s rows at the tiles\' rows\' size: 12 px on a desktop, 12.5 px on a phone', () => [

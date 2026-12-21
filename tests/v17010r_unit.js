@@ -1,0 +1,86 @@
+// 1.70.10 — the reviews' fixes (U: the panel at 390 px and on a desktop; Z: zero regression), drawing only. Every check not marked
+// "(guard)" fails on the merge as reviewed (d4b6860): RP_FILE=<that copy> runs it there.
+'use strict';
+const fs = require('fs'), path = require('path');
+const { load: load0, check, done } = require('./_script');
+const FILE = process.env.RP_FILE || undefined;
+const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+const has = n => new RegExp(`(?:(?:function\\*?|const|let|var)\\s+${n}\\b|,\\s*${n}\\s*=)`).test(SRC);
+const load = (names, store = {}, opts = {}) => load0(names.filter(n => has(n.replace(/^~/, ''))), store, { ...opts, ...(FILE ? { file: FILE } : {}) });
+const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, false, `threw: ${e && e.message}`); } check(what, !!r[0], r[1]); };
+const CSS = (() => { const a = SRC.indexOf('const CSS = `'); return a < 0 ? '' : SRC.slice(a, SRC.indexOf('`;', a)); })();
+const MIN = 60000, H1 = 3600e3;
+
+// ── U1, U3, U4, U7, U9, U11, U12, U15, U8: the stylesheet ──
+T('U1. the head\'s chips never shrink or wrap ("🎯 / 4/13"), its words balanced (no lone "read")', () => [/\.head \.pin \{ flex: none; white-space: nowrap; \}/.test(CSS) && /\.head b:not\(\.hpk\) \{ text-wrap: balance; \}/.test(CSS), '']);
+T('U3. "▸ How this list reads" keeps its 44 px tap (−14 px up and down) and its row is 7 px taller above and 4 below, so the tap no longer takes "‹ Your lists" (7 px above) or the chips (10 px below)', () => [/\.ph \.mxl~\.msg:has\(>\[data-act=multiIntro\]\) \{ padding: 9px 0 12px; \}/.test(CSS) && /\.ph :is\(\.mxl,\.mxh\)~:is\(\.row,\.msg\) \.lnk\[data-act\^=multi\]::after,\.ph \.mxp \[data-act=pickTog\]::after\{content:"";position:absolute;inset:-14px -17px\}/.test(CSS), '']);
+T('U6c. the banner\'s words 12 px (12.5 on a phone) — its figures were 11.5 px — and its fold a 44 px tap on a phone', () => [/\.warn\.agr \{ font-size: 12px; \} \.wrap\.ph \.warn\.agr \{ font-size: 12\.5px; \} \.wrap\.ph \.warn\.agr \.exb \{ position: relative; \} \.wrap\.ph \.warn\.agr \.exb::after \{ content: ""; position: absolute; inset: -6px -4px; \}/.test(CSS), '']);
+T('U4. the budget banner on Your lists keeps the warning\'s own padding (.msg\'s came after it)', () => [/\.warn\.msg \{ padding: 7px 9px; \}/.test(CSS), '']);
+T('U7. the sticky name column covers the table\'s 7 px padding to its left — no scrolled cell peeks out', () => [/\.tbl td:first-child,\.tbl th:first-child\{[^}]*box-shadow:-7px 0 0 var\(--card\),1px 0 0 var\(--line2\)\}/.test(CSS), '']);
+T('U9. the night board: a game in play has its dots on its name\'s line, the live line under both (no element added)', () => [/\.mxl~\.row\.mxb>\.pick:has\(\.mxlv\) \{ grid: auto\/auto minmax\(0,1fr\) auto; grid-template-areas: "n w m" "s s s"; column-gap: 18px; \}/.test(CSS) && /\.mxl~\.row\.mxb>\.pick:has\(\.mxlv\)>\.lbl \{ display: contents; \}/.test(CSS) && /return `<div class="row mxb"><div class="pick">/.test(SRC), '']);
+T('U11. ⚙\'s ▸ taps reach 11 px up and down on a phone, 7 on a desktop — neighbouring lines\' taps no longer overlap', () => [/\.wrap\.ph \.chk \.exb::after, \.wrap\.ph \.kxf \.exb::after \{ inset: -11px -12px; \}/.test(CSS) && /\.chk \.exb::after, \.kxf \.exb::after \{ content: ""; position: absolute; inset: -7px -8px; \}/.test(CSS), '']);
+T('U12. the free look\'s figure lines a step up (600, 15 px on a phone), their labels as they were — no markup in the words', () => [/\.wibox\.fl > div:not\(\[class\]\) \{ font-weight: 600; text-wrap: pretty; \}/.test(CSS) && /\.wrap\.ph \.wibox\.fl > div:not\(\[class\]\) \{ font-size: 15px; \}/.test(CSS) && /Free look: \$\{esc\(flNoModelTxt\(/.test(SRC), '']);
+T('U15. lone words: the list\'s live line, its notes, the foot\'s meta and the tile\'s second line wrap "pretty"', () => [/\.mxlv, \.mxl~\.msg, \.ftop > \.small, \.tile \.v \.ts \{ text-wrap: pretty; \}/.test(CSS), '']);
+T('U8b. a separator before "Try again", drawn (the row\'s text as it was)', () => [/\.mxst\+\.lnk\[data-act=multiRetry\]::before \{ content: "· "; color: var\(--mute\); \}/.test(CSS), '']);
+
+
+// ── U8, U14: the rows' words ──
+{
+  const now = Date.now(), start = now + 3 * H1;
+  const games = [501, 502].map(id => ({ sport: 'nba', id, label: `A${id} @ H${id}`, start }));
+  const S = load(['multiGames', 'mxStateHtml', 'gs', 'gv'], { settings: { apiKey: 'sk-ant-standin-000', dailyBudget: 500 }, multi: { v: 1, sets: [{ id: 'L1', made: now - 600e3, games }] } }, { setTimeout });
+  S.gs('bgRead', { 'nba:501': { st: 'failed', why: 'real', rf: 1, n: 3, at: now - MIN, by: 'other' } });
+  T('U8. "try 4 of 12" never broken (one nowrap span), the words as before', () => { const g = S.multiGames({ id: 'L1', games }).find(x => x.id === 501); const h = S.mxStateHtml(g); return [/<span class="nwr">try 4 of 12<\/span>/.test(h) && /trying again at [^<]+ · <span class="nwr">try 4 of 12/.test(h), txt(h)]; });
+}
+T('U14. a game\'s legs say each chance with its % — "2 open 92% · 89%", never "92 · 89%"', () => [/nums\.slice\(0, 3\)\.map\(v => `\$\{v\}%`\)/.test(SRC), '']);
+
+// ── U2, U5, Z F7: the progress block ──
+const drawList = (reads, n = 3) => {
+  const now = Date.now();
+  const games = Array.from({ length: n }, (_, i) => ({ sport: 'nba', id: 601 + i, label: `A${601 + i} @ H${601 + i}`, start: now + (3 + i) * H1 }));
+  const list = { id: 'L3', made: now - 10 * MIN, iv: now - 10 * MIN, games };
+  const S = load(['multiHtml', 'multiProgress', 'multiGames', 'view', 'gs', 'gv'], { settings: { apiKey: 'sk-ant-standin-000', dailyBudget: 500, minConf: 60 }, multi: { v: 1, sets: [list] } }, { setTimeout });
+  S.gs('bgRead', reads(now));
+  S.view.multi = 'L3';
+  const h = S.multiHtml(), m = h.match(/<div class="working mxpg">[^]*?<\/div>/);
+  return { S, list, h, blk: m ? m[0] : '' };
+};
+{
+  const { blk } = drawList(now => ({ 'nba:601': { st: 'failed', why: 'real', rf: 1, n: 1, at: now - MIN, by: 'other' } }));
+  T('U2. the progress block keeps each part of its second line whole, and the time ("done ~7:31 PM")', () => [/<span class="mxpw"><span class="nwr">2 waiting<\/span> · <span class="nwr">1 waiting on Real<\/span> · <span class="nwr">done ~[^<]+<\/span>/.test(blk), txt(blk)]);
+  T('Z F7. with a game waiting on Real, the time says it doesn\'t count the retries — the estimate as before', () => [/<span class="nwr">done ~[^<]+<\/span> \(not counting Real's retries\)<\/span>/.test(blk), txt(blk)]);
+  T('U5b. (guard) nothing failed for good: the count as multiProgress says it, "0 of 3 read", no "not read"', () => [/<b>0 of 3 read<\/b>/.test(blk) && !/not read/.test(txt(blk)), txt(blk)]);
+  T('U2c. each game\'s name in the block\'s sentence kept whole (nowrap — the names the rows hold, longest first; a time too)', () => [SRC.includes("t1 = t1.split(L).join(`<span class=\"nwr\">${L}</span>`);") && SRC.includes(".replace(/(\\d{1,2}:\\d\\d [AP]M)(?![^<]*<\\/span>)/g, '<span class=\"nwr\">$1</span>')"), '']);
+}
+{
+  const { S, list, blk } = drawList(now => ({ 'nba:601': { st: 'failed', why: 'real', rf: 1, n: 12, at: now - H1, by: 'other' }, 'nba:602': { st: 'failed', why: 'real', rf: 1, n: 1, at: now - MIN, by: 'other' } }));
+  T('U5. a game Real failed for good is not counted read: "0 of 3 read · 1 not read" — as the head\'s chip counts', () => [/<b>0 of 3 read<\/b> · 1 not read/.test(blk), txt(blk)]);
+  T('U5c. (guard) multiProgress\'s own sentence — the alert reads it — is as before: the failed game counted done, "1 of 3 read"', () => { const p = S.multiProgress(list, S.multiGames(list)); return [!!p && /^1 of 3 read — /.test(p.txt), p && p.txt]; });
+}
+
+// ── Z F3: the "Reading now" card keeps the slow-down notice ──
+T('Z F3. the card\'s "Now: …" keeps "(Claude asked to slow down — 2 at a time until …)" from multiProgress\'s own sentence', () => [SRC.includes("if (pr) pr += (String(p0.txt).match(/ \\(Claude asked to slow down — [^)]*\\)$/) || [''])[0];"), '']);
+
+// ── U13: the find box on a phone ──
+T('U13. the find box\'s placeholder shorter on a phone, the whole one its title, set with the layout (never in a draw)', () => [
+  SRC.includes("const FIND_PH = 'Find a pick or player — name, team, market, line', FIND_PH_SHORT = 'Find a pick, player or team';") && SRC.includes("f.setAttribute('placeholder', phoneIs ? FIND_PH_SHORT : FIND_PH); f.setAttribute('title', FIND_PH);") && /data-find placeholder="Find a pick or player — name, team, market, line"/.test(SRC), '']);
+
+// ── U6: the disagreement banner ──
+{
+  const NM = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
+  const g = { id: 4, sport: 'soccer', status: 'inprogress', isClosed: false, period: 1, periodName: '1st', timeRemainingMinutes: 30, timeRemainingSeconds: 0, awayTeamScore: 2, homeTeamScore: 1, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'ATA', name: 'Atalanta' }, homeTeam: { key: 'LEC', name: 'Lecce' } };
+  const T1 = (market, pick, confidence, team = 'game') => ({ market, pick, confidence, team, counts: 'score', reason: 'r', against: 'a' });
+  const pre = { at: Date.now() - 4 * 3600e3, ver: 'test', kind: 'pre', what: 'pre-game', sport: 'soccer', label: 'ATA @ LEC', names: NM, frac: 1, fracRaw: 1, bar: 60, live: null, pred: { summary: 's', projected_points: { away: 1.5, home: 1.0 }, winner: { team: 'ATA', win_probability: 50 }, team_picks: [T1('Total Goals', 'Under 3.5', 80)], player_props: [], player_projections: [] } };
+  const live = { at: Date.now() - 60e3, ver: 'test', kind: 'live', sport: 'soccer', label: 'ATA @ LEC', names: NM, frac: 0.7, fracRaw: 0.7, bar: 60, live: { away: 2, home: 1 }, pred: { summary: 's', projected_points: { away: 2.6, home: 1.6 }, winner: { team: 'ATA', win_probability: 62 }, team_picks: [T1('Total Goals', 'Over 3.5', 78)], player_props: [], player_projections: [] },
+    against: [{ ...pre, what: 'pre-game' }] };
+  const S = load(['cur', 'view', 'predHtml', 'tagBets'], { settings: { totalsHigh: false, minConf: 60, learn: true }, exSeen: { agree: Date.now() - H1 } });
+  S.tagBets(pre.pred, NM, 'soccer'); S.tagBets(live.pred, NM, 'soccer');
+  Object.assign(S.cur, { sport: 'soccer', key: 'soccer:4', gameId: 4, game: g, data: live, preds: { pre, live, half: null, live2: null }, phase: 'done', liveBox: null, liveTeamBox: null }); S.view.lmode = 'slot'; S.view.which = 'live'; S.view.tab = 'team';
+  const h = (() => { try { return String(S.predHtml()); } catch (e) { return `threw ${e.message}`; } })(), m = /<div class="warn agr exf">[^]*?<\/div><\/div>/.exec(h), b = m ? m[0] : '';
+  const lead = b.replace(/<button[^]*$/, '');
+  T('U6. the banner leads with the two calls and their figures: "Disagrees with your pre-game pick: Over 3.5 78% now · you had Under 3.5 80% — tracked below ↓"', () => [/^Disagrees with your pre-game pick: Over 3\.5 \d+% now · you had Under 3\.5 80% — tracked below ↓$/.test(txt(lead)), txt(lead) || txt(h).slice(0, 200)]);
+  T('U6b. …the explanation one tap away ("▸ Why it doesn\'t switch", folded once seen — exFold), every word of it as 1.70.7 F34 had it', () => [/data-act="exFold" data-k="agree" aria-expanded="false">▸ Why it doesn't switch<\/button><div class="exw" hidden>This reading disagrees with a pick from the pre-game reading\. It has <b>Over 3\.5<\/b> \(\d+%\) — your pre-game pick was <b>Under 3\.5<\/b> \(80%\), still tracked under the picks ↓\. <span class="after">The score moving isn't a reason to switch sides: a pick on the other side is only shown when the numbers clear it by a margin\.<\/span>/.test(b), txt(b).slice(0, 300)]);
+}
+
+done();

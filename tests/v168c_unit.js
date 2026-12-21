@@ -107,7 +107,7 @@ const night3 = (extra = {}) => [gOf('nba', NOW - HR), gOf('nhl', NOW - HR), gOf(
     const s = S.multiGet('mG'), games = tryV(() => S.multiGames(s), []), shownOf = (gs, gi) => tryV(() => { const B = S.multiBuilt(s, gs, T); return S.mxLegsOf(S.multiTop(B.singles), B.combos, gs).filter(l => l.gi === gi); }, []), nL = shownOf(games, 0).length; // (review: the legs the list shows — its best picks' and its combos' —, as Legs in danger and the tally count them)
     const h = tryV(() => S.multiHtml(), ''), t = strip(h);
     const sm = (t.match(/BOS @ DAL NBA · LIVE[^]*?▸ (\d+ legs · [^▸]*?)(?= FUL @ TOT| BOS @ TOR)/) || [])[1] || '';
-    check(`§2 under each read row its legs in the list's best picks and combos, how they stand — "▸ ${nL} legs · ${nL} open 97 · 63 · 2% ⚠" (open: their chance now)`, nL > 0 && new RegExp(`^${nL} legs · ${nL} open \\d+( · \\d+)*%( …)? ⚠`).test(sm), sm);
+    check(`§2 under each read row its legs in the list's best picks and combos, how they stand — "▸ ${nL} legs · ${nL} open 97 · 63 · 2% ⚠" (open: their chance now)`, nL > 0 && new RegExp(`^${nL} legs · ${nL} open \\d+%( · \\d+%)*( …)? ⚠`).test(sm) /* (1.70.10, the reviews' U14: each chance with its %, "97% · 63% · 2%" — "97 · 63 · 2%" read as a 97 and a %) */, sm);
     check('…a button that unfolds them (multiLg, the game\'s key), folded at first', /data-act="multiLg" data-k="nba:7" aria-expanded="false"/.test(h));
     click(S, 'multiLg', { k: 'nba:7' });
     const h2 = tryV(() => S.multiHtml(), ''), rows = (h2.match(/<div class="mxlg">([^]*?)<\/div><\/div><\/div><\/div>/) || [''])[0];

@@ -70,7 +70,7 @@ How the games list's own states are reached — each one the script can really b
   it), three of past days with the summary a finished list keeps (`s.sum`); ⚙'s daily budget 0, so the reader's gate is shut ('budget').
 - every list scenario (1.70.10): the games list's explainer folds for good once seen (`exSeen`'s `mxintro`, 1.70.6's first-sight rule), so
   the list views are built as the owner sees them from his second list on — the mark seeded two hours old; `--first-list` builds them
-  without it (the first list after 1.70.10: "How this list reads" open its first 3 minutes).
+  without it (the first list after 1.70.10: "How this list reads" open its first 3 minutes). The game scenarios likewise seed the disagreement banner's fold (`exSeen`'s `agree`, folded once seen); `--first-list` leaves it out too.
 - `list-picker-freelook`: three games picked with automatic readings off; the free look reads a picked game with no reading by itself
   (`flListNext`); a draft in storage (`multiDraft`) is offered on top.
 
