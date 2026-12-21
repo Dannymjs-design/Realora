@@ -54,6 +54,10 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `second-panel` (desktop) | ⧉ the second panel beside the main one, over the list in play (the phone layout hides it) |
 | `list-home-many` | "Your lists" with eight kept: one being read in another tab, pinned, Today, Upcoming, Earlier by day with results, the rest waiting on a spent budget |
 | `list-picker-freelook` | the picker: picked games with the free look's line, and a draft offered ("Your picks from before") |
+| `sx-search` | 🔍 the stat explorer's search, empty: the game on screen's players and teams, then recent lookups |
+| `sx-player`, `sx-player-bar`, `sx-player-1q` | a player opened from his prop card (Pts + Ast Under, the reading's line and projection preloaded): the line bar, the hit-rate strip, the bar chart, filters, splits, matchup and log; a bar tapped; the 1Q pill — each quarter rebuilt from the made-up plays |
+| `sx-team-for`, `sx-team-against`, `sx-team-margin` | an NBA team: its points (For), its opponents' (Against), the game's margin |
+| `sx-soccer-team` | a soccer team, both teams to score (Game) |
 
 How the games list's own states are reached — each one the script can really be in, none drawn by hand:
 - `list-queue`: the stand-in reads the list's first games, then its calls are held (`S.stall`, let go by `S.release`) so four stay in flight
@@ -73,6 +77,12 @@ How the games list's own states are reached — each one the script can really b
   without it (the first list after 1.70.10: "How this list reads" open its first 3 minutes). The game scenarios likewise seed the disagreement banner's fold (`exSeen`'s `agree`, folded once seen); `--first-list` leaves it out too.
 - `list-picker-freelook`: three games picked with automatic readings off; the free look reads a picked game with no reading by itself
   (`flListNext`); a draft in storage (`multiDraft`) is offered on top.
+- the `sx-*` views (1.71.0): three made-up games marked `deep` in `fixtures.js` (NBA 880401, NHL 880402, soccer 880403) whose sides have a
+  whole made-up season — 22 games, 2 of them against each other, each with its box, period rows, a play feed whose players' parts add up to
+  their box lines, the players' season logs (only when asked with `limit=`, as the explorer asks), schedules, season feeds with ranks and
+  rosters. The scenario reads the NBA game, opens Props, taps the first player's name (the deep link), waits for the explorer's text to
+  stand 2.5 s, taps a bar, then the 1Q pill; ‹ closes it, 🔍 opens the search; a team is opened from the search and its lens and stat pills
+  tapped as you would.
 
 **Not covered yet**: tennis, golf, UFC, baseball and the other leagues' own views (the stand-in Claude has no reading for golf or UFC, and
 baseball's watch was never built); the waiting-for-sign-in state (with no sign-in the panel doesn't draw yet); the

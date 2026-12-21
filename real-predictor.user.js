@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.70.11
+// @version      1.71.0
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -39222,7 +39222,7 @@ Answer with the JSON object described by the response format.`;
     const cf = sport === 'ncaaf' ? [(g.awayTeam && g.awayTeam.conference) || '', (g.homeTeam && g.homeTeam.conference) || ''].map(c => String(c).slice(0, 30)) : null; // (1.70.5 review, models 3: each side's own conference — its tier — for a list row's model, flLine)
     return { v: 1, s: g.season, t: tids, k: [(g.awayTeam && g.awayTeam.key) || '', (g.homeTeam && g.homeTeam.key) || ''], sch: S, ...(fd ? { fd } : {}), ...(tb ? { tb } : {}), ...(cf && cf.some(Boolean) ? { c: cf } : {}) };
   }
-  /* 1.71.0 — the stat explorer: engine (the 🔍 page's data; its page is drawn by the 1.71.0 block before renderInner0). The user, Dec 21
+  /* 1.71.0 — the stat explorer: engine (the 🔍 page's data; its page is drawn by the 1.71.0 block just before renderInner). The user, Dec 21
    * 2026: a PickFinder-style look at any player's or team's past games — full game and its parts (1Q / 1H / 1P / F5 / 1st inn. / Set 1),
    * hit rates against a line he moves, the games behind them —, every sport the panel covers. Visual and research only: nothing here is
    * read by a reading, a pick, the tracker, the learners, the grading or the prompts, and nothing here changes them.
