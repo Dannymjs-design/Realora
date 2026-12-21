@@ -6,7 +6,7 @@
 // clock between reads; the reading is saved with them apart from Claude's picks (`gen`); only GETs go to Real, one call to Claude.
 const puppeteer = require('puppeteer');
 const fs = require('fs');
-const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
+const script = fs.readFileSync(process.env.RP_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
   .replace('}, 36000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })").replace('const CLOCK_READ_MS = 9000;', 'const CLOCK_READ_MS = 1500;');
 const clock = { running: false, at: 0, left: 0 };
 const players = [['Pascal', 'Siakam', 1, 24, 7, 3.9, 1.6], ['Tyrese', 'Haliburton', 1, 19, 4, 9.1, 2.9], ['Myles', 'Turner', 1, 15, 7.2, 1.5, 1.8], ['Andrew', 'Nembhard', 1, 11, 3.1, 4.6, 1.1], ['Obi', 'Toppin', 1, 9.5, 4.1, 1.2, 0.9],
@@ -114,6 +114,25 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   }
   console.log(`Claude calls: ${await p.evaluate(() => window.__calls)} · Real methods: ${[...methods].join(',')} · non-GET: ${[...methods].filter(m => m !== 'GET').length}`);
   check('the reading\'s two calls to Claude only (the panel\'s lines cost none); only GETs went to Real', (await p.evaluate(() => window.__calls)) === 2 && [...methods].every(m => m === 'GET'), [...methods]);
+  { // (1.70.12, fix round 6 — S-2: the Periods box sits between the "Wait for the drop" strip and the slide's anchor (.flipa) on the Live list,
+    //  so a Periods row opening, or a period beginning — the box growing or shrinking — moves the whole list, never slides each card below it)
+    await p.evaluate(() => { window.__store.settings.liveBoard = true; window.__anims = []; const a0 = Element.prototype.animate; Element.prototype.animate = function (k, o) { try { if (this.dataset && this.dataset.fl != null) { const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec((k && k[0] && k[0].transform) || ''); if (m) window.__anims.push(+m[2]); } } catch { /* only counting */ } return a0.call(this, k, o); }; });
+    await tab('team'); await sleep(300); const lmOn = await p.evaluate(() => { const b = document.getElementById('real-predictor').shadowRoot.querySelector('[data-lm="live"]'); if (b) b.click(); return !!b; }); await sleep(900); // (the Live list: the slot switch's "live" — the setting is read at the start)
+    const r6 = await p.evaluate(async () => { const r = document.getElementById('real-predictor').shadowRoot, w = ms => new Promise(z => setTimeout(z, ms)), box = () => r.querySelector('.prd'), H = () => (box() ? box().getBoundingClientRect().height : 0);
+      const rows = r.querySelectorAll('.body [data-fl]').length, lm = !!r.querySelector('[data-lm="live"]'), order = (() => { const b = r.querySelector('.body').innerHTML, iS = b.indexOf('scalpcall'), iB = b.indexOf('class="best prd'), iA = b.indexOf('class="flipa"'); return { iS, iB, iA }; })();
+      const bt = r.querySelector('.prd button[data-act="prdRow"][aria-expanded="false"]') || r.querySelector('.prd button[data-act="prdRow"]'); if (!bt) return { err: 'no box row', rows, box: !!box() };
+      window.__anims = []; const h0 = H(); bt.click(); await w(1500); const h1 = H();
+      return { rows, order, d: h1 - h0, anims: window.__anims.slice() }; });
+    const slid = (r6.anims || []).filter(dy => Math.abs(Math.abs(dy) - Math.abs(r6.d)) <= 2);
+    check('S-2. the Live list: the Periods box between the strip and the slide\'s anchor; a Periods row opened (the box grows) slides no card below it — the list moves whole', !r6.err && r6.rows > 0 && r6.order.iB >= 0 && r6.order.iA > r6.order.iB && (r6.order.iS < 0 || r6.order.iS < r6.order.iB) && Math.abs(r6.d) > 10 && slid.length === 0, { ...r6, slid });
+    // a period beginning: the 2nd half's row leaves the box (the box shrinks), Real's clock read brings the new period
+    const h0 = await p.evaluate(() => { window.__anims = []; const b = document.getElementById('real-predictor').shadowRoot.querySelector('.prd'); return b ? b.getBoundingClientRect().height : 0; });
+    Object.assign(game, { period: 3, periodName: '3rd', timeRemainingMinutes: 11, timeRemainingSeconds: 50 }); Object.assign(clock, { running: false });
+    let r7 = null; for (let i = 0; i < 20; i++) { await sleep(1000); r7 = await p.evaluate(() => { const b = document.getElementById('real-predictor').shadowRoot.querySelector('.prd'); return { h: b ? b.getBoundingClientRect().height : 0, anims: window.__anims.slice(), rows: document.getElementById('real-predictor').shadowRoot.querySelectorAll('.prd .prr').length }; }); if (r7.h !== h0) break; }
+    await sleep(1500); const an7 = await p.evaluate(() => window.__anims.slice()), d7 = r7.h - h0, slid7 = an7.filter(dy => Math.abs(Math.abs(dy) - Math.abs(d7)) <= 2);
+    check('S-2. …and a period beginning (the box shrinks as the 3rd quarter starts): no card below slides by the box\'s change', Math.abs(d7) > 10 && slid7.length === 0, { h0, h1: r7 && r7.h, rows: r7 && r7.rows, anims: an7.slice(0, 12), slid: slid7 });
+    await p.evaluate(() => { window.__store.settings.liveBoard = false; });
+  }
   console.log('errors ' + JSON.stringify(errs));
   console.log(`${checks} checks, ${wrong} wrong`);
   await b.close();

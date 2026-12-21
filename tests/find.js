@@ -70,7 +70,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pg.keyboard.type('bro', { delay: 60 });
   score = 53; await sleep(3200); // the score moves: the live check re-draws the panel meanwhile
   await pg.keyboard.type('wn', { delay: 60 });
-  score = 55; await sleep(3200);
+  score = 55; await sleep(5200); // (1.70.12, fix round 6 — S-3: one /light in 4 s for the game on screen (LIGHT_CAP_MS) now holds this test's live check, sped up to 2.5 s, to a read every 4 s; at the real intervals — the live check every 36 s, the clock read every 5 s with no store — nothing is later than 1.70.11: the score shown at a median 2.6 s, worst 6.2 s, against 1.70.11's 3.7 s / 8.8 s, measured on (l)'s harness)
   s = await st();
   check('the panel re-draws as Real\'s score moves — and the box keeps what was typed, its focus and its caret', s.live !== live0 && /55/.test(s.live) && s.val === 'brown' && s.focus && s.caret === 5, { live0, live: s.live, val: s.val, focus: s.focus, caret: s.caret });
   check('…and the lists keep only what matches: Jaylen Brown\'s card, "1 of 4 props match “brown”"', s.cards.length === 1 && /Jaylen Brown/.test(s.cards[0]) && /1 of 4 props match “brown”/.test(s.body) && /Props \(1 of 4\)/.test(s.body), { cards: s.cards, line: (s.body.match(/\d+ of \d+ props match[^·]*/) || [''])[0] });

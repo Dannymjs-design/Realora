@@ -88,7 +88,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const L0 = await look();
   // ── a game's legs under its row ──
   const lg = await qa('[data-act="multiLg"]');
-  check('each read row has "▸ N legs · N open …%" — its legs at the list\'s bar, folded', lg.length === 6 && lg.every(h => /aria-expanded="false"/.test(h) && /▸ \d+ legs · \d+ open \d+/.test(txt(h))), lg.map(txt).slice(0, 2));
+  check('each read row has "▸ N legs · N open …%" — its legs at the list\'s bar, folded', lg.length === 6 && lg.every(h => /aria-expanded="false"/.test(h) && /▸ \d+ legs? · \d+ open \d+/.test(txt(h))), lg.map(txt).slice(0, 2)); // (1.70.12, fix round 6 — S-4 moved this pin: "1 leg" is a row's own singular. With (p) a list game's period lines are legs — each game's "1st Half Winner" at 65 % joins its spread at 65 % —, and the best picks' 12 in all now cut NYK @ CHI's Spread CHI −3.5, 65 % before and after, behind the other 65 % legs: its row says "▸ 1 leg · 1 open 79%" (1.70.11: "2 legs · 79% · 65%"), BOS @ DAL's "3 legs" (its 1st Half Winner DAL 65 % among them). The legs are what the list shows — mxLegsOf over the best picks and the combos —, unfiltered by the Periods box)
   await click(`[data-act="multiLg"][data-k="nba:${IDS[0]}"]`); await sleep(300);
   const ex = await q(`[data-act="multiLg"][data-k="nba:${IDS[0]}"]`), rows0 = (await qa('.mxlg .leg')).length || (await qa('.mxlg > *')).length;
   check('…tapped: the game\'s legs unfold under it — each a leg\'s row; the button says ▾ (aria-expanded)', /aria-expanded="true"/.test(ex || '') && /▾/.test(txt(ex)) && rows0 >= 2 && /BOS @ DAL/.test(txt(await q('.mxlg'))), { ex: txt(ex), rows0 });
@@ -108,7 +108,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await click('[data-act="multiFold"]'); await sleep(300);
   check('…tapped again: behind the fold', !(await q('.best:not(.sgp)')) && !(await q('.best.sgp')));
   await click('[data-act="multiBoard"][data-k="0"]'); await sleep(400);
-  check('"Full view": the rows with their legs\' summary, the best picks and the combos again — the intro too', (await qa('[data-act="multiLg"]')).every(h => /▸ \d+ legs/.test(txt(h))) && !!(await q('.best:not(.sgp)')) && (await qa('.best.sgp')).length > 0 && /Each game is read in full|▸ How this list reads/.test(await look()) /* (1.70.10 d: the full view's intro follows the list's own s.iv rule as the board's does — shown its first 3 minutes, then folded) */ && !(await q('[data-act="multiFold"]')));
+  check('"Full view": the rows with their legs\' summary, the best picks and the combos again — the intro too', (await qa('[data-act="multiLg"]')).every(h => /▸ \d+ legs?\b/.test(txt(h))) /* (fix round 6 — S-4: "1 leg" too) */ && !!(await q('.best:not(.sgp)')) && (await qa('.best.sgp')).length > 0 && /Each game is read in full|▸ How this list reads/.test(await look()) /* (1.70.10 d: the full view's intro follows the list's own s.iv rule as the board's does — shown its first 3 minutes, then folded) */ && !(await q('[data-act="multiFold"]')));
   // ── ★ a combo, every open leg ──
   const mineAll = async () => p.evaluate(() => Object.keys(window.__store).filter(k => /^mine:/.test(k)).reduce((t, k) => t + ((window.__store[k] || {}).l || []).length, 0));
   const sb = await q('.best.sgp .nolog [data-act="multiStar"]'), nS = +((txt(sb).match(/these (\d) legs/) || [])[1] || 0);

@@ -17,12 +17,16 @@ const unit = all.filter(f => f.endsWith('_unit.js')), browser = all.filter(f => 
 const only = process.argv.slice(2);
 const want = f => !only.length || only.some(o => (o === 'unit' ? f.endsWith('_unit.js') : o === 'browser' ? !f.endsWith('_unit.js') : f.includes(o)));
 
+/** A file's own time limit, in minutes, where one is named — every other file 12 (1.70.12, fix round 6: preview_check.js builds every view
+ *  of the panel, phone and desktop, and took 9–10 minutes alone on 1.70.11; side by side with others it passed 12 — its views are never cut to fit). */
+const LIMIT_MIN = { 'preview_check.js': 30 };
+const limitOf = file => LIMIT_MIN[file] || 12;
 function run(file) {
   return new Promise(resolve => {
     const t0 = Date.now(), c = spawn(process.execPath, [path.join(__dirname, file)], { cwd: ROOT });
     let out = '';
     c.stdout.on('data', d => { out += d; }); c.stderr.on('data', d => { out += d; });
-    const timer = setTimeout(() => { out += '\n(timed out after 12 minutes)'; c.kill('SIGKILL'); }, 12 * 60000);
+    const timer = setTimeout(() => { out += `\n(timed out after ${limitOf(file)} minutes)`; c.kill('SIGKILL'); }, limitOf(file) * 60000);
     c.on('close', code => {
       clearTimeout(timer);
       const why = [];
