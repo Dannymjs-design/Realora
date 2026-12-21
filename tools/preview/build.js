@@ -73,6 +73,15 @@ V('list-live', 'mlist', '🎯 The 13-game list in play, full view: rows LIVE wit
 V('second-panel', 'mlist', '⧉ The second panel (another game, beside the main one) over the list in play — desktop only (the phone layout hides it).', false);
 V('list-home-many', 'mhome', '🎯 "Your lists" with eight kept lists: one being read (in another tab), pinned ones, Today, Upcoming, Earlier by day with their results, the rest waiting on a spent budget.', true);
 V('list-picker-freelook', 'mpick', '🎯 The picker: picked games with the free look\'s line, and a draft offered ("Your picks from before").', true);
+// (1.71.0) the stat explorer (🔍): three deep games (fixtures.js's deep: true — each side's whole season, game by game)
+V('sx-search', 'sx', '🔍 The stat explorer: the search page with nothing typed — this game\'s players and teams, and the recent lookups.', true);
+V('sx-player', 'sx', '🔍 A player opened from his prop card (NBA): the card\'s line, hit rates L5…SZN, his games as bars against the line, the filters, splits and his log.', true);
+V('sx-player-bar', 'sx', '🔍 The same with a bar tapped: that game\'s detail strip (date, opponent, score, minutes, his line).', true);
+V('sx-player-1q', 'sx', '🔍 The same player\'s 1st quarter, from Real\'s play-by-play of his last 10 games.', true);
+V('sx-team-against', 'sx', '🔍 A team (NBA) through the Against lens: what its opponents scored, game by game.', true);
+V('sx-team-margin', 'sx', '🔍 The Game lens: the margin against a spread, its hit rates.', true);
+V('sx-team-for', 'sx', '🔍 An NHL side\'s own numbers (the For lens).', true);
+V('sx-soccer-team', 'sx', '🔍 A soccer side through the Game lens: both teams to score, game by game.', true);
 
 if (opt('list') && opt('json')) { console.log(JSON.stringify(VIEWS)); process.exit(0); }
 if (opt('list')) { for (const v of VIEWS) console.log(`${v.name.padEnd(22)} ${v.phone ? 'desktop + phone' : 'desktop        '}  ${v.desc}`); process.exit(0); }
@@ -234,6 +243,53 @@ async function nokeyScenario(B, device) {
   } finally { await S.close(); }
   return S;
 }
+/** (1.71.0) The stat explorer (🔍). Three deep games (fixtures.js's deep: true: each side's whole season — game logs, schedules, team boxes
+ *  by game, each past game's box and basketball's play feed), every read answered there:
+ *  - the NBA game read before its start, a player opened from his prop card (the card's line), a bar tapped, his 1st quarter;
+ *  - ‹ back to the panel, 🔍 again: the search page (this game's players and teams, the recent lookup);
+ *  - a team: the Against lens, the Game lens's margin;
+ *  - an NHL side's own numbers; a soccer side's both teams to score. */
+async function sxScenario(B, device) {
+  const T = FX.TEAMS, mk = (sport, id, a, h) => FX.makeGame({ sport, id, away: a, home: h, T0, deep: true });
+  const nba = mk('nba', 880401, T.nba[0], T.nba[1]), nhl = mk('nhl', 880402, T.nhl[0], T.nhl[1]), soc = mk('soccer', 880403, T.soccer[0], T.soccer[1]);
+  const S = await H.session(B, { device, games: [nba, nhl, soc], store: FIRST_LIST ? { settings: SETTINGS } : { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } } });
+  const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || '');
+  /** the explorer's page as it settles: its text unchanged for 2.5 s (45 s at most) */
+  const steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
+  const sxGo = async sel => { const ok = await H.click(S.page, sel); if (!ok) console.log(`   (the stat explorer: ${sel} not found)`); await H.sleep(300); await steady(); return ok; };
+  const team = async (re) => { await sxGo('[data-act="sxEnt"][data-v="t"]'); const ok = await H.clickText(S.page, '[data-act="sxPick"]', re); if (!ok) console.log(`   (the stat explorer: no team ${re.source} to pick)`); await H.sleep(300); await steady(); };
+  const opened = async (g) => { await S.open(g, 0); await H.until(async () => !!S.store[`pred:${g.sport}:${g.id}`], 90000); await waitIdle(S); await H.sleep(1200); await unfold(S); };
+  try {
+    S.latency = 300;
+    // ---- the NBA game: a player from his prop card
+    await opened(nba);
+    await tab(S, 'props'); await H.until(() => H.has(S.page, '.sxn'), 20000);
+    if (!(await H.click(S.page, '.sxn'))) console.log('   (the stat explorer: no prop card name to tap)');
+    await H.sleep(300); await steady();
+    await capture(S, 'sx-player', { wait: 1200 });
+    if (wanted('sx-player-bar', device)) {
+      await H.inRoot(S.page, r => { const L = [...r.querySelectorAll('rect[data-act="sxBar"]')]; const b = L[L.length - 2] || L[0]; if (b) b.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); return !!b; });
+      await H.sleep(500); await steady(); await capture(S, 'sx-player-bar', { wait: 800 });
+      await H.click(S.page, '[data-act="sxBar"][data-g=""]'); await H.sleep(300);
+    }
+    await sxGo('[data-act="sxPart"][data-v="q1"]'); await steady(60000);
+    await capture(S, 'sx-player-1q', { wait: 1200 });
+    // ---- back to the panel, then 🔍: the search page
+    await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(600);
+    await sxGo('[data-act="sxOpen"]');
+    await capture(S, 'sx-search', { wait: 1000 });
+    // ---- a team: Against, then the Game lens's margin
+    await team(new RegExp(T.nba[1].name));
+    await sxGo('[data-act="sxLens"][data-v="against"]'); await capture(S, 'sx-team-against', { wait: 1000 });
+    await sxGo('[data-act="sxLens"][data-v="game"]'); await sxGo('[data-act="sxStat"][data-v="mar"]'); await capture(S, 'sx-team-margin', { wait: 1000 });
+    // ---- an NHL side's own numbers
+    if (wanted('sx-team-for', device)) { await opened(nhl); await sxGo('[data-act="sxOpen"]'); await team(new RegExp(T.nhl[0].name)); await capture(S, 'sx-team-for', { wait: 1000 }); }
+    // ---- a soccer side: both teams to score
+    if (wanted('sx-soccer-team', device)) { await opened(soc); await sxGo('[data-act="sxOpen"]'); await team(new RegExp(T.soccer[1].name)); await sxGo('[data-act="sxLens"][data-v="game"]'); await sxGo('[data-act="sxStat"][data-v="btts"]'); await capture(S, 'sx-soccer-team', { wait: 1000 }); }
+  } finally { await S.close(); }
+  return S;
+}
+
 async function multiScenario(B, device) {
   const T = FX.TEAMS.nba, games = [FX.makeGame({ sport: 'nba', id: 880101, away: T[0], home: T[1], T0 }), FX.makeGame({ sport: 'nba', id: 880102, away: T[2], home: T[3], T0: T0 + 30 * MIN, seed: 7 }),
     FX.makeGame({ sport: 'nba', id: 880103, away: T[4], home: T[5], T0: T0 + 60 * MIN, seed: 11 })];
@@ -434,6 +490,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('mlist', device)) jobs.push([`a 13-game list (${device})`, () => mlistScenario(B, device)]);
     if (scenWanted('mhome', device)) jobs.push([`many lists kept (${device})`, () => mhomeScenario(B, device)]);
     if (scenWanted('mpick', device)) jobs.push([`the picker's free look (${device})`, () => mpickScenario(B, device)]);
+    if (scenWanted('sx', device)) jobs.push([`the stat explorer (${device})`, () => sxScenario(B, device)]);
   }
   try { // (each scenario its own browser context, store and stand-in: JOBS of them side by side)
     let next = 0;

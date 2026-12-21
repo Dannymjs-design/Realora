@@ -41167,7 +41167,7 @@ Answer with the JSON object described by the response format.`;
     try { ent = sxEnt(sel) || null; } catch { ent = null; }
     try { stats = (sxStats(sp, k, lens) || []).filter(s => s && s.key != null); } catch { stats = []; }
     const st = stats.find(s => s.key === q.stat) || stats[0] || null, kind = st && (st.kind === 'bin' || st.kind === 'spread') ? st.kind : 'n';
-    const parts = st && Array.isArray(st.parts) && st.parts.length ? sxPartOrd(sp, st.parts) : ['full'], part = parts.includes(q.part) ? q.part : parts.includes('full') ? 'full' : parts[0];
+    const parts = ['full', ...(st && Array.isArray(st.parts) ? sxPartOrd(sp, st.parts.filter(k => k && k !== 'full')) : [])], part = parts.includes(q.part) ? q.part : 'full'; // (the engine's parts are the ones besides the whole game, which every stat has: Full first, always)
     const qe = { ...q, lens, stat: st ? st.key : null, part };
     let ser = null; try { ser = st ? sxSeries(sel, qe) || null : null; } catch { ser = null; }
     const games = ser && Array.isArray(ser.games) ? ser.games.filter(g => g && g.gid != null) : [];
@@ -41202,7 +41202,7 @@ Answer with the JSON object described by the response format.`;
    *  opened at the newest end when wider than the column. o: { kind, proj, sel (the tapped game), w (the column), key, lab (the pill), aria } */
   function sxBarsSvg(games, line, o = {}) {
     const G = (Array.isArray(games) ? games : []).filter(g => g && g.gid != null).slice().reverse(), n = G.length; if (!n) return '';
-    const kind = o.kind || 'n', bin = kind === 'bin', thr = sxOk(line) ? (kind === 'spread' ? -line : +line) : null, pj = !bin && sxOk(o.proj) ? +o.proj : null;
+    const kind = o.kind || 'n', bin = kind === 'bin', thr = sxOk(line) ? (kind === 'spread' ? -line : +line) : null, pj = !bin && sxOk(o.proj) ? +o.proj : null, un = o.side === 'u';
     const vals = G.map(g => (sxOk(g.v) ? +g.v : null)), live = vals.filter(v => v != null), Wc = sxOk(o.w) ? +o.w : 366;
     // (a column as wide as its labels at 11 px — "@MIN" ~30 px, "@GSW" ~36 —, so none touches its neighbours; wider than the panel: the scroll
     //  box. The widths are a system sans's at 11 px, a little over rather than under; the pill as wide as its number.)
@@ -41219,7 +41219,7 @@ Answer with the JSON object described by the response format.`;
       if (i && g.sea != null && G[i - 1].sea != null && G[i - 1].sea !== g.sea) bars.push(`<line class="ss" x1="${x0}" x2="${x0}" y1="${top - 8}" y2="${base}"/>`);
       if (v != null) {
         const yv = bin ? (v >= 0.5 ? y(1) : y0 - 3) : y(v), yt = sxR1(Math.min(yv, y0)), h = sxR1(Math.max(2, Math.abs(yv - y0)));
-        const c = thr == null ? 'bn' : v > thr + 1e-9 ? 'bo' : v < thr - 1e-9 ? 'bu' : 'bp';
+        const c = thr == null ? 'bn' : v > thr + 1e-9 ? (un ? 'bu' : 'bo') : v < thr - 1e-9 ? (un ? 'bo' : 'bu') : 'bp'; // (green: the side picked wins — an Over above the line, an Under below it — so the bars agree with the hit rates above them)
         bars.push(`<rect class="${c}${g.ax ? ' ax' : ''}" x="${x}" y="${yt}" width="${bw}" height="${h}" rx="3"/>`);
         labs.push(`<text class="v" x="${cx}" y="${sxR1(v < 0 ? yt + h + 12 : yt - 4)}" text-anchor="middle">${esc(bin ? (v >= 0.5 ? 'Yes' : 'No') : `${g.ax ? '≈' : ''}${sxFmt(v)}`)}</text>`);
         if (on) bars.push(`<rect class="sel" x="${x - 2.5}" y="${sxR1(yt - 2.5)}" width="${bw + 5}" height="${sxR1(h + 5)}" rx="4"/>`);
@@ -41322,7 +41322,7 @@ Answer with the JSON object described by the response format.`;
       return t ? `<div class="sxcw sxld"><span class="dim small">${t}</span></div>` : '';
     }
     const unit = m.st ? m.st.short || m.st.label || '' : '', ox = sxOppKey(m), lt = sxLnTxt(m);
-    const svg = sxBarsSvg(m.cg, m.line, { kind: m.kind, proj: m.proj, sel: m.q.bar, w: sxW(), unit, key: [m.sel.id, m.qe.stat, m.part, m.q.win, m.q.opp, m.q.venue, m.q.sea, m.cg.length].join('|'), lab: m.kind === 'spread' ? sxFmt(-m.line) : '', aria: `${m.cg.length} games of ${unit}${lt ? `, line ${lt}` : ''}` });
+    const svg = sxBarsSvg(m.cg, m.line, { kind: m.kind, side: m.side, proj: m.proj, sel: m.q.bar, w: sxW(), unit, key: [m.sel.id, m.qe.stat, m.part, m.q.win, m.q.opp, m.q.venue, m.q.sea, m.cg.length].join('|'), lab: m.kind === 'spread' ? sxFmt(-m.line) : '', aria: `${m.cg.length} games of ${unit}${lt ? `, line ${lt}` : ''}` });
     const cap = [`${m.W[2] ? `Last ${m.cg.length}` : 'The games listed'}${m.q.opp === 'h2h' && ox ? ` vs ${ox}` : ''}`, m.q.venue !== 'all' ? (m.q.venue === 'home' ? 'at home' : 'away') : '', m.q.sea === 'last' ? 'last season' : m.q.sea === 'both' ? 'this season and last' : '', m.q.wo ? `${m.q.wo.on === 'without' ? 'without' : 'with'} ${String(m.q.wo.n || '').split(' ').pop()}` : '', 'newest on the right'].filter(Boolean).join(' · ');
     const lg = [lt && m.kind !== 'bin' ? (m.kind === 'spread' ? `dashed: a ${sxFmt(-m.line)} margin covers ${lt}` : `dashed: the line ${lt}`) : '', m.proj != null && m.kind !== 'bin' ? `dotted: the reading's projection ${sxFmt(m.proj)}` : '', m.cg.some(g => g.ax) ? '≈ worked out, not Real\'s own number' : ''].filter(Boolean).join(' · ');
     const nt = [ser.st === 'load' ? `still reading${want}` : '', ser.note ? String(ser.note) : ''].filter(Boolean).join(' · ');
@@ -41384,7 +41384,7 @@ Answer with the JSON object described by the response format.`;
     const gs = m.games; if (!gs.length) return '';
     const st = m.st, sh = st ? st.short || st.label || '' : '', thr = m.line == null ? null : m.kind === 'spread' ? -m.line : m.line, hasMin = gs.some(g => g.min);
     const labs = [...new Set(gs.slice(0, 6).flatMap(g => (Array.isArray(g.box) ? g.box : []).filter(x => Array.isArray(x) && x[0] != null).map(x => String(x[0]))))].filter(l => l.toUpperCase() !== String(sh).toUpperCase()).slice(0, 12); // (the stat's own column once)
-    const tr = g => { const v = sxOk(g.v) ? +g.v : null, c = v == null || thr == null ? '' : v > thr + 1e-9 ? 'o' : v < thr - 1e-9 ? 'u' : 'p', bx = new Map((Array.isArray(g.box) ? g.box : []).filter(x => Array.isArray(x)).map(x => [String(x[0]), x[1]]));
+    const tr = g => { const v = sxOk(g.v) ? +g.v : null, un = m.side === 'u', c = v == null || thr == null ? '' : v > thr + 1e-9 ? (un ? 'u' : 'o') : v < thr - 1e-9 ? (un ? 'o' : 'u') : 'p', bx = new Map((Array.isArray(g.box) ? g.box : []).filter(x => Array.isArray(x)).map(x => [String(x[0]), x[1]]));
       return `<tr class="${String(m.q.bar) === String(g.gid) ? 'on' : ''}" data-act="sxBar" data-g="${esc(g.gid)}"><td>${esc(g.d || '')} <span class="dim">${esc(`${g.at === '@' ? '@' : 'vs '}${g.opp || ''}`)}</span></td><td>${esc([g.wl, g.sc].filter(Boolean).join(' ') || '–')}</td>${hasMin ? `<td>${esc(g.min || '–')}</td>` : ''}<td class="sxv${c ? ` ${c}` : ''}">${esc(v == null ? '–' : m.kind === 'bin' ? (v >= 0.5 ? 'Yes' : 'No') : `${g.ax ? '≈' : ''}${sxFmt(v)}`)}</td>${labs.map(l => `<td>${esc(bx.has(l) && bx.get(l) != null ? String(bx.get(l)) : '–')}</td>`).join('')}</tr>`; };
     return `<div class="sec">Game log · ${gs.length} game${gs.length === 1 ? '' : 's'}</div><div class="tbl sxlog"><table><thead><tr><th>Game</th><th>Result</th>${hasMin ? '<th>Min</th>' : ''}<th>${esc(sh)}</th>${labs.map(l => `<th>${esc(l)}</th>`).join('')}</tr></thead><tbody>${gs.map(tr).join('')}</tbody></table></div>`;
   }
