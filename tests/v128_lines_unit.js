@@ -14,7 +14,8 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
 (async () => {
   const NAMES = ['lmSorted', 'winAlts', 'supportOf', 'needsGoal', 'trackPick', 'cur', 'view', 'predHtml', 'headHtml', 'winnerShown', 'calibNote', 'genLines', 'genPred', 'evenLine', 'ownLines', 'ownProj', 'sorted',
     'tagBets', 'teamRow', 'propRow', 'liveOf', 'gradeGen', 'genTally', 'updateLearn', 'getLearn', 'recordHtml', 'onClick', 'teamStatChance', 'propChance', 'PICKS_SYSTEM', 'markClosing', 'stampLive0', 'minConf', 'settings', 'boardRowHtml'];
-  const S = load(NAMES.filter(n => n !== 'boardRowHtml'), { settings: { totalsHigh: false, minConf: 60, learn: true } });
+  const SRC0 = require('fs').readFileSync(process.env.RP_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8'); // (1.70.12 (p): prdInBox where the build has it)
+  const S = load([...NAMES.filter(n => n !== 'boardRowHtml'), ...(/const prdInBox = /.test(SRC0) ? ['prdInBox'] : [])], { settings: { totalsHigh: false, minConf: 60, learn: true } });
 
   // ── A. the winner in the red ───────────────────────────────────────────────────────────────────────────────────────────────────────
   const kick = (sport, pred, names, label) => { // the reading's moment for a pre-game reading: the kick-off stand-in, as readingSteps prices it
@@ -246,7 +247,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
     const gb = genFor(big), rec = recOf(big, 'nba', names, { gen: gb, label: 'IND @ CLE' });
     const show = tab => { Object.assign(S.cur, { sport: 'nba', key: 'nba:77', gameId: 77, game, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done', liveBox: null, liveTeamBox: null }); S.view.lmode = 'pre'; S.view.tab = tab; return String(S.predHtml()); };
     const LM = x => (V153 && S.lmSorted ? S.lmSorted(x) : x); // (1.53: the Props tab's main lines — the default)
-    const ht = show('team'), hp = show('props'), shownP = LM(S.sorted(gb.props)).show.length, shownT = S.sorted(gb.team).show.length;
+    const ht = show('team'), hp = show('props'), shownP = LM(S.sorted(gb.props)).show.length, shownT = S.sorted(gb.team).show.filter(t => !(S.prdInBox && S.prdInBox(t, rec))).length; // (1.70.12 (p): a basketball period's own lines sit in the Periods box before it begins, not among the cards — one row a bet)
     const genN = h => (h.match(/<div class="row[^"]*" data-gen="1">/g) || []).length;
     check('Team picks (1.34): the lines from the reading\'s numbers are cards among Claude\'s — no "panel\'s line" badge, no heading of their own, all of them (1.51)', !/panel's/.test(ht) && genN(ht) === shownT && /CLE -5\.5/.test(ht) && !odd(ht), { shownT, n: genN(ht) });
     check('Props (1.51 — "show everything"): every shown line from the reading\'s numbers, no "and N more", no "Show fewer"', genN(hp) === shownP && !/data-act="genall"|Show fewer|more lines from this reading/.test(hp) && !odd(hp), { shownP, n: genN(hp) });

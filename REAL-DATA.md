@@ -159,3 +159,16 @@ Every play: `type`, `label`, `detail`, `period`, clock, `points`, `distance`, `t
 | Soccer | `expectedValues` (stat type 23 = xG of the shot), `numPasses`; cards, substitutions, long possessions and VAR checks are play types |
 | Basketball | shot `distance`, `points`, the score at the time (clutch), `secondaryPlayerId` on a made basket (the pass) |
 | Tennis | games: `server`, `isBreak`, `isTiebreak`, `points` [{`server`, `winner`, `isAce`, `isDoubleFault`, `firstServeFault`, running score}]; sets: `setNumber`, `setGamesAway`, `setGamesHome`, `isTiebreak`, `durationDisplay` |
+
+**1.70.12 (p) — scoring and stats by period (basketball), as Real carries them.** Game / team: the final box's period rows (`gameBoxScore.periods`:
+`sequence`, `label`, both scores — "1st"–"4th" in the NBA, the WNBA and women's college, "1st" / "2nd" (halves) in men's college, then "OT",
+"2OT" …; they added up to Real's final on the backfill's games used), the same rows live on `/stats` (a part not begun came back 0-0 in an NBA
+recording, null in college), and each feed play's period, clock and both scores. Player: the box is whole-game only; **each feed play's
+`metadata[playerId]` carries that player's running line, and `periodPoints` his points by period** (`{"1": 5, "2": 12, "3": 14, "4": 7}`; key
+`"1"` his points) — on Real's finished games' `view=all` feeds, read signed out, a player's newest entry matched his final box points for
+1,734 of 1,735 NBA players checked (WNBA 1,538 / 1,543, men's college 1,676 / 1,687, women's college 1,608 / 1,631; 80 feeds a league).
+Only points are given by period. Whether a live feed or `/plays` carries `periodPoints` is not confirmed; the script does not read it.
+Period **lines**: `/odds/markets` answers 401 signed out, so none was confirmed; the feed's game object holds the whole game's spread and
+total only, and its `hasOddsMarkets` was false on every women's college and WNBA finished-game feed checked (40 each). Market names the
+owner's reports show for basketball parts ("Winner After 3 Quarters", "to Win Both Halves", "2nd Half Total", "1st Half Spread", "to lead
+at half-time") were read from picks' words, never a captured answer; no player period line of Real's has been seen.

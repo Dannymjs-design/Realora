@@ -121,13 +121,16 @@ async function stepsRun(src, sport, o = {}) {
  * this test keeps meaning what it meant (1.70.9 against 1.70.8: here and in e.). */
 const V17011 = t => String(t).split("HOME & ROAD SCORING (a nudge on SCORING MODEL's team totals — never their start)").join("HOME & ROAD SCORING (a nudge on SCORING MODEL's team totals, which already hold the league's home edge — never their start)");
 const body = b => V17011(JSON.stringify(b));
+/* (1.70.12 (p)) basketball's PERIOD SHARES (the reading), PERIOD SPREADS (the picks step) and the section's name in a review's list of the readings,
+ * as they sit in a request's JSON body — taken out of this build's requests before they are compared (tests/v17012p_payload_unit.js holds them) */
+const V17012 = x => x.replace(/\\n\\n# PERIOD SHARES \(basketball[\s\S]*?(?=\\n\\n# |\\n# |"|$)/g, '').replace(/\\n\\n# PERIOD SPREADS \(basketball[\s\S]*?(?=\\n\\n|")/g, '').split(' · PERIOD SHARES').join('');
 const at = (x, y) => { let i = 0; while (i < x.length && x[i] === y[i]) i++; return { here: x.slice(Math.max(0, i - 80), i + 160), there: y.slice(Math.max(0, i - 80), i + 160) }; };
 /* every request byte for byte; `back`: put the old clause back where the new one is first (d.) — each request's tally into `tally` */
 const same = (X, Y, back, tally) => {
   if (tally) for (const y of Y) { const t = (tally[y.k] ||= { carrying: 0, other: 0 }); if (count(body(y.body), OLD)) t.carrying++; else t.other++; } // (what was compared, counted from 1.70.8's requests)
   if (X.length !== Y.length || X.some((x, i) => x.k !== Y[i].k)) return [false, { kinds: [X.map(x => x.k), Y.map(x => x.k)] }];
   for (let i = 0; i < X.length; i++) {
-    let x = body(X[i].body); const y = body(Y[i].body), nx = count(x, NEW), ox = count(x, OLD), oy = count(y, OLD);
+    let x = V17012(body(X[i].body)); const y = body(Y[i].body), nx = count(x, NEW), ox = count(x, OLD), oy = count(y, OLD); // (1.70.12 (p): PERIOD SHARES / PERIOD SPREADS taken out first — tests/v17012p_payload_unit.js holds them)
     if (back) {
       if (ox !== 0) return [false, { kind: X[i].k, why: 'this build still sends the old clause', ox }];
       if (nx !== oy) return [false, { kind: X[i].k, why: 'the new clause not once where the old one was', new: nx, old: oy }];
