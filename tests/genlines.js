@@ -101,6 +101,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const drawnP = await p.evaluate(async () => { const r = document.getElementById('real-predictor').shadowRoot; r.querySelector('[data-tab="props"]').click(); await new Promise(z => setTimeout(z, 400)); const b = r.querySelector('.body').innerHTML; const n = (b.match(/data-gen="1"/g) || []).length + +((b.match(/and (\d+) more lines from this reading's numbers/) || [])[1] || 0); r.querySelector('[data-tab="team"]').click(); return n; });
     check('the Props tab counts every line it draws — here the lines from the reading\'s numbers (Claude gave no props)', pc > 0 && pc === drawnP, { tabs, drawnP });
   }
+  { // (1.70.12 (p) stage 2c: at 390 px, a Periods box row opened by a tap, ☆ on its card, the mark in "Your bets on this game")
+    await p.setViewport({ width: 390, height: 844 }); await sleep(800); // (no isMobile: puppeteer reloads the page for it — the phone layout's 44 px target is measured by the previews' audit)
+    const r0 = await p.evaluate(async () => { const r = document.getElementById('real-predictor').shadowRoot, w = ms => new Promise(z => setTimeout(z, ms)); r.querySelector('[data-tab="team"]')?.click(); await w(500);
+      const bt = r.querySelector('.prd button[data-act="prdRow"]'); if (!bt) return { err: 'no box row', box: !!r.querySelector('.prd') }; const k = bt.dataset.k, shut = !r.querySelector('.prd .prc'), ph = !!r.querySelector('.wrap.ph'), h = bt.getBoundingClientRect().height;
+      bt.click(); await w(500); const st = r.querySelector('.prd .prc .mbc:not(.on)'); if (!st) return { err: 'no ☆ in the opened row', k, html: (r.querySelector('.prd') || {}).innerHTML?.slice(0, 400) };
+      const ref = st.dataset.r; st.click(); await w(600);
+      const box = r.querySelector('.mbbox'), on = !!r.querySelector(`.prd .prc .mbc.on[data-r="${ref}"]`), opened = r.querySelector(`.prd button[data-act="prdRow"][data-k="${k}"]`)?.getAttribute('aria-expanded');
+      return { k, shut, ph, h, ref, on, opened, bets: box ? box.textContent.replace(/\s+/g, ' ').slice(0, 300) : null, nolog: !!(box && box.classList.contains('nolog')), store: Object.keys(window.__store).filter(x => /prd/.test(x) || String(JSON.stringify(window.__store[x])).includes(k)) }; });
+    check('390 px: a Periods box row is shut until tapped, its fold a 44 px target on the phone; a tap opens its cards, ☆ on one marks it (★ on the card, the row stays open) and "Your bets on this game" lists it with its %; nothing of the fold stored', !r0.err && r0.shut && (!r0.ph || r0.h >= 44) && r0.on && r0.opened === 'true' && r0.nolog && /\d+%/.test(r0.bets || '') && r0.store.length === 0, r0);
+    await p.setViewport({ width: 1400, height: 1300 }); await sleep(400);
+  }
   console.log(`Claude calls: ${await p.evaluate(() => window.__calls)} · Real methods: ${[...methods].join(',')} · non-GET: ${[...methods].filter(m => m !== 'GET').length}`);
   check('the reading\'s two calls to Claude only (the panel\'s lines cost none); only GETs went to Real', (await p.evaluate(() => window.__calls)) === 2 && [...methods].every(m => m === 'GET'), [...methods]);
   console.log('errors ' + JSON.stringify(errs));

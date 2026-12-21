@@ -21,7 +21,7 @@ const SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'r
 const BASE_REF = 'dce1821', BASE_SRC = gitShow(BASE_REF);
 const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, false, `threw: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`); } check(what, !!r[0], r[1]); };
 const has = (src, n) => new RegExp(`(?:function\\*?|const|let|var)\\s+${n}\\b`).test(src);
-const NAMES = ['prdInBox', 'cur', 'trackPick', 'supportOf', 'genLines', 'genKind', 'prdSplit', 'prdBrief', 'prdPicksLine', 'prdGate', 'prdVis', 'prdBoxHtml', 'prdRatio', 'PRD', 'PRD_LG', 'gradeGen', 'settings'];
+const NAMES = ['prdInBox', 'cur', 'trackPick', 'supportOf', 'genLines', 'genKind', 'prdSplit', 'prdBrief', 'prdPicksLine', 'prdGate', 'prdVis', 'prdBoxHtml', 'prdRatio', 'PRD', 'PRD_LG', 'gradeGen', 'settings', 'cardsHtml', 'mbToggle', 'mbLoad', 'mbHtml', 'view'];
 const L1 = s => load(NAMES.filter(n => has(s, n)), { settings: { minConf: 75, totalsHigh: true, learn: true } }, { src: s });
 const S = L1(SRC), B = BASE_SRC ? L1(BASE_SRC) : null;
 for (const n of NAMES) if (!(n in S)) S[n] = /^[A-Z_]+$/.test(n) ? undefined : () => null; // (a copy without a piece — RP_FILE=1.70.10 —: its checks wrong, never the file stopped)
@@ -129,6 +129,35 @@ if (B) {
   } catch (e) { got = `threw: ${e.message}`; }
   S.cur.game = null;
   T('5b. a 4th-quarter line sits in the box at halftime (not a card), and is a card again once the 4th has begun; a begun 1st half\'s line never in the box; Claude\'s own pick never', () => [!!got && got.half?.[0] === true && got.half?.[1] === false && got.q4?.[0] === false && got.claude === false, got]);
+}
+
+// ---------- 5c. (stage 2c) a box row opens to its period's own cards — ☆ / ★ as a card has it; closed by default, open with a mark; tab memory
+{
+  let G = null;
+  try {
+    const gn = genOf(S, 'nba', PRED(108, 118)), r = { sport: 'nba', names, gen: gn, at: 1, label: 'BOS @ DET', kind: 'pre', pred: PRED(108, 118) };
+    Object.assign(S.cur, { sport: 'nba', game: null, key: 'nba:1', data: r, preds: { pre: r }, liveBox: null, liveTeamBox: null });
+    delete S.store['mine:nba:1']; S.view.prdOpen = undefined;
+    const closed = String(S.prdBoxHtml(r)), k = 'nba:1|H2';
+    S.view.prdOpen = { [k]: true }; const open = String(S.prdBoxHtml(r));
+    const i0 = open.indexOf('<div class="prc">'), seg = i0 < 0 ? '' : open.slice(i0 + 17, open.indexOf('<div class="prr', i0) > 0 ? open.indexOf('<div class="prr', i0) : undefined);
+    const own = String(S.cardsHtml({ ...r, gen: { ...gn, prd: null } }, false, [], null, null)), cards = seg.split('<div class="row').slice(1).map(x => '<div class="row' + x.replace(/<\/div>(?:<\/div>)?$/, ''));
+    const refs = [...seg.matchAll(/data-act="mbTog" data-r="([^"]+)" data-at="1"/g)].map(m => m[1]), ref = refs[0];
+    const keys0 = Object.keys(S.store).filter(x => /prd|\|H2/.test(x)), anyK = JSON.stringify(S.store).includes(k);
+    const made = ref ? S.mbToggle(1, ref) : false, M = S.store['mine:nba:1'], e = M && M.l && M.l[0];
+    S.view.prdOpen = undefined; const marked = String(S.prdBoxHtml(r)), strip = String(S.mbHtml());
+    S.cur.game = live('nba', { period: 3, timeRemainingMinutes: 9, awayTeamScore: 56, homeTeamScore: 60, rows: [{ sequence: 1, awayTeamScore: 27, homeTeamScore: 30 }, { sequence: 2, awayTeamScore: 26, homeTeamScore: 28 }, { sequence: 3, awayTeamScore: 3, homeTeamScore: 2 }] }); S.cur.livePeriods = S.cur.game.rows;
+    const later = String(S.cardsHtml(r, false, [], null, null)), strip2 = String(S.mbHtml());
+    G = { closed, open, seg, own, cards, ref, refs, keys0, anyK, made, e, marked, strip, later, strip2 };
+  } catch (x) { G = { err: x.stack }; }
+  S.cur.game = null; if (S.view) S.view.prdOpen = undefined; delete S.store['mine:nba:1'];
+  const g = G || {};
+  T('5c. closed by default: each row a ▸ cards fold (data-act prdRow), no card built and no ☆ in the box (fails on 75c88a8)', () => [!!g.closed && (g.closed.match(/data-act="prdRow"/g) || []).length === 4 && /aria-expanded="false"[^>]*>▸ cards<\/button>/.test(g.closed) && !/class="prc"/.test(g.closed) && !/data-act="mbTog"/.test(g.closed), g.err || (g.closed || '').slice(0, 500)]);
+  T('5c. opened: the 2nd half\'s own lines as the cards list draws them — each card word for word one of the cards\' own, ☆ and the Why line in it; ▾ on its fold; only its period (fails on 75c88a8)', () => [g.cards?.length >= 2 && g.cards.every(c => g.own.includes(c)) && /aria-expanded="true"[^>]*>▾ cards<\/button>/.test(g.open) && /class="wl">Why</.test(g.seg) && g.refs.length >= 2 && !/1st Quarter|1st Half|4th Quarter/.test(g.seg), g.err || { n: g.cards?.length, bad: (g.cards || []).filter(c => !g.own.includes(c)).map(c => c.slice(0, 200)), seg: (g.seg || '').slice(0, 300) }]);
+  T('5c. the state is tab memory: a row opened (view.prdOpen) and nothing of it in storage (fails on 75c88a8: no row opens)', () => [/class="prc"/.test(g.open || '') && g.keys0.length === 0 && g.anyK === false, g.err || g.keys0]);
+  T('5c. ☆ on an opened row\'s card: the same mine: entry a card\'s ☆ makes (its reading, its ref, no o flag); the row then opens by default and draws the ★ as the card\'s own chip (fails on 75c88a8)', () => [g.made === true && !!g.e && +g.e.r === 1 && g.e.ref === g.ref && !('o' in g.e) && /aria-expanded="true"[^>]*>▾ cards/.test(g.marked) && new RegExp(`<button class="mbc on" data-act="mbTog" data-r="${g.ref}"`).test(g.marked), g.err || { e: g.e, m: (g.marked || '').slice(0, 300) }]);
+  T('5c. every ★ / ☆ in the opened box is a card\'s own .mbc chip or inside .nolog — as a card has it', () => { const h = (g.marked || '').replace(/<button class="mbc[^"]*"[^>]*>[★☆]<\/button>/g, ''), rest = h.replace(/<[^>]*class="[^"]*\bnolog\b[^"]*"[^>]*>[\s\S]*?<\/(?:span|div)>/g, ''); return [!!g.marked && /[★]/.test(g.marked) && !/[★☆]/.test(rest), g.err || rest.match(/.{0,80}[★☆].{0,40}/g)]; });
+  T('5c. "Your bets on this game" lists the mark, priced (a %), before the tip and once the 2nd half has begun — then the line is an ordinary card, still ★', () => [/class="[^"]*nolog/.test(g.strip) && /\d+%/.test(g.strip) && /2nd Half/.test(g.strip) && /\d+%/.test(g.strip2) && /2nd Half/.test(g.strip2) && new RegExp(`<button class="mbc on" data-act="mbTog" data-r="${g.ref}"`).test(g.later), g.err || { s: (g.strip || '').slice(0, 300), s2: (g.strip2 || '').slice(0, 200) }]);
 }
 
 // ---------- 6. grading

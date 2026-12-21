@@ -18516,7 +18516,7 @@ Answer with the JSON object described by the response format.`;
     /* top picks */
     .best { background: linear-gradient(180deg, #131a26, #11151d); border: 1px solid #22344f; border-radius: 14px; padding: 10px 11px 5px; margin: 0 0 10px; }
     .best .h { display: flex; align-items: baseline; gap: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #8fbaff; margin-bottom: 7px; }
-    .prd .prr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 5px 0; border-top: 1px solid var(--line2); font-size: 12px; } .prd .hi > b { color: var(--acc); } .prd .prl { white-space: nowrap; } .best .h span { font-weight: 450; text-transform: none; letter-spacing: 0; color: var(--mute); }
+    .prd .prr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 5px 0; border-top: 1px solid var(--line2); font-size: 12px; } .prd .hi > b { color: var(--acc); } .prd .prl { white-space: nowrap; } .prd .prb { font-size: 11px; color: var(--dim); padding: 0; margin-left: auto; } .prd .prc { padding: 0 0 4px; } .wrap.ph .prd .prb { min-height: 44px; min-width: 44px; } .best .h span { font-weight: 450; text-transform: none; letter-spacing: 0; color: var(--mute); }
     .best .row { background: none; border: 0; border-top: 1px solid rgba(255,255,255,.06); border-radius: 0; margin: 0; padding: 7px 0 7px 24px; } .best .row::before { display: none; }
     .best .row:first-of-type { border-top: 0; }
     .rk { position: absolute; left: 0; top: 7px; width: 17px; height: 17px; border-radius: 50%; background: rgba(91,157,255,.16); color: #a9c8ff; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
@@ -30067,6 +30067,13 @@ Answer with the JSON object described by the response format.`;
   const prdOfMk = m => { const x = /^(1st|2nd|3rd|4th) (half|quarter)\b/i.exec(String(m || '').trim()); return x ? PRD_PART[`${x[1]} ${x[2]}`.toLowerCase()] || null : null; };
   /** (1.70.12 (p)) Whether a panel's own line sits in the Periods box now (then not among the cards: one row a bet). */
   const prdInBox = (t, r) => { const sp = r?.sport || cur.sport, id = t?.gen ? prdOfMk(t.market) : null; if (!id || !PRD_LG[sp] || !PRD_LG[sp].includes(id) || !r?.gen?.prd?.[id]) return false; try { return prdVis(sp, cur.game).show.includes(id); } catch { return false; } };
+  /** (1.70.12 (p), stage 2c) A Periods box row opened (▸ cards): that period's own lines as the cards list draws them — ☆ / ★, the Why
+   *  line, the fold, the safer line —, right under the row; a second tap folds them. Closed by default; open by default while one of its
+   *  lines carries your ★ (so a mark is never hidden — its ★ is the card's own chip). Tab memory only (view.prdOpen, game|period), never
+   *  stored. prdMarked reads the marks by their refs (gT{n}, as genRows names a line) — no card is built for a closed row. */
+  const prdOpenKey = (r, id) => `${cur.key || `${r?.sport || cur.sport}:?`}|${id}`;
+  const prdMarked = (r, id) => { try { const M = mbLoad(), T = r?.gen?.team || []; return !!M.l.length && M.l.some(e => { if (+e.r !== +r.at) return false; const m = /^gT(\d+)A?$/.exec(String(e.ref || '')); return !!m && prdOfMk(T[+m[1] - 1]?.market) === id; }); } catch { return false; } };
+  const prdOpen = (r, id) => { const k = prdOpenKey(r, id), v = view.prdOpen; return v && k in v ? !!v[k] : prdMarked(r, id); };
   /** (1.70.12 (p)) The Periods box on Team picks: each of the league's periods not begun (prdVis — the 2nd half lit before the tip and at
    *  halftime, the 4th after three), its projected score and the panel's own lines of it at your bar — its total, the spread, each side's
    *  total, its winner; in play at their chance now (liveOf), as their cards. From the draw's own numbers: no request, no timer. */
@@ -30084,14 +30091,16 @@ Answer with the JSON object described by the response format.`;
         return `<span class="prl" title="${esc(`${t.market} · ${t.against || t.reason || ''}`)}">${esc(w)} · <b class="${confClass(c)}">${c}%</b></span>`;
       };
       const rows = show.map(id => {
-        const z = Z[id], ls = (r.gen.team || []).filter(t => prdOfMk(t.market) === id).map(chip).filter(Boolean);
-        return `<div class="prr${V.hi === id ? ' hi' : ''}"${id === 'H2' || id === 'Q4' ? ` title="Overtime counts, as the panel settles a ${lg.includes('Q4') ? '2nd-half or 4th-quarter' : '2nd-half'} line on the score"` : ''}><b>${nm[id]}</b><span class="dim">${esc(kA)} ${(+z[0]).toFixed(1)} – ${esc(kH)} ${(+z[1]).toFixed(1)}</span>${ls.length ? ls.join('') : '<span class="dim small">no line at your bar</span>'}</div>`;
+        const z = Z[id], ls = (r.gen.team || []).filter(t => prdOfMk(t.market) === id).map(chip).filter(Boolean), k = prdOpenKey(r, id), on = prdOpen(r, id);
+        const fold = `<button class="lnk prb" data-act="prdRow" data-k="${esc(k)}" aria-expanded="${on}" title="${on ? 'Fold its cards' : 'Its lines as cards — mark one you took, its Why, its safer line'}">${on ? '▾' : '▸'} cards</button>`;
+        const cards = on ? `<div class="prc">${cardsHtml(r, false, [], null, null, t => prdOfMk(t.market) === id && prdInBox(t, r)) || '<div class="dim small">No card at your bar for this period.</div>'}</div>` : ''; // (stage 2c: the cards built only for an open row)
+        return `<div class="prr${V.hi === id ? ' hi' : ''}"${id === 'H2' || id === 'Q4' ? ` title="Overtime counts, as the panel settles a ${lg.includes('Q4') ? '2nd-half or 4th-quarter' : '2nd-half'} line on the score"` : ''}><b>${nm[id]}</b><span class="dim">${esc(kA)} ${(+z[0]).toFixed(1)} – ${esc(kH)} ${(+z[1]).toFixed(1)}</span>${ls.length ? ls.join('') : '<span class="dim small">no line at your bar</span>'}${fold}</div>${cards}`;
       }).join('');
       return `<div class="best prd"><div class="h">Periods <span>· lines from this reading's score by period — no odds</span></div>${rows}</div>`;
     } catch { return ''; }
   }
-  function cardsHtml(r, isProp, rows, plan, from) {
-    const sport = r?.sport || cur.sport, gv = genRows(r, isProp).filter(x => isProp || !prdInBox(x.t, r)); // (1.70.12 (p): a period's own lines in the Periods box are not cards too) (1.51 — the user: "remove the show fewer / more at the bottom, show everything": every line, no "and N more")
+  function cardsHtml(r, isProp, rows, plan, from, only = null) { // (1.70.12 (p) stage 2c: only — a Periods box row's own lines, drawn flat as these cards)
+    const sport = r?.sport || cur.sport, gv = genRows(r, isProp).filter(x => (only ? only(x.t) : isProp || !prdInBox(x.t, r))); // (1.70.12 (p): a period's own lines in the Periods box are not cards too) (1.51 — the user: "remove the show fewer / more at the bottom, show everything": every line, no "and N more")
     const items = [...rows.map((t, i) => ({ t, ref: sgpRefOf(t, r, from), gen: false, i })), ...gv.map((x, i) => ({ ...x, gen: true, i: 1000 + i }))];
     items.sort((a, b) => shownConf(b.t) - shownConf(a.t) || a.i - b.i);
     const onG = !!cur.game && (isLive(cur.game) || playedOut(cur.game)), doneOf = onG ? x => liveOf(x.t, false)?.done || pickState(x.t, cur.game, !!x.t.promoted) : null; // (review: settled lines stand alone — teamRow's own ✓ / ✗)
@@ -30099,7 +30108,7 @@ Answer with the JSON object described by the response format.`;
     const heads = !isProp && !findQ ? sameFold(main, x => x.t, () => r, doneOf) : main; // (1.39: the same call under its strongest card — every row flat while the find box searches)
     const fid = y => `same|${r?.at ?? ''}|${y.gen ? 'g' : 'c'}|${y.t.market}|${y.t.promoted ? y.t.alt_pick : y.t.pick}`; // (review: each card's own key — the fold stays open whichever of its cards heads it)
     const rowOf = x => (isProp ? propRow(x.t, x.gen ? null : plan, x.ref) : teamRow(x.t, x.gen ? null : plan, x.ref, sameHtml(x, sameKeys(x, fid), r, rowOf)));
-    return heads.length ? groupHtml(heads, isProp, sport, rowOf) : '';
+    return heads.length ? (only ? heads.map(rowOf).join('') : groupHtml(heads, isProp, sport, rowOf)) : '';
   }
 
   /* 1.53 — time windows (item 7: "more picks not bettable now — soccer goal / cards in the next 10 minutes, time of first goal, more for
@@ -40363,6 +40372,7 @@ Answer with the JSON object described by the response format.`;
     if (t.dataset.which) { if (t.dataset.lm) view.lmode = t.dataset.lm; view.which = t.dataset.which; if (cur.key && (view.overAtOpen || readingsOver(cur.preds) || (cur.game && isEnded(cur.game)))) { whichMem.set(cur.key, view.which); if (whichMem.size > 200) whichMem.delete(whichMem.keys().next().value); } showSaved(); render(); return; } // (1.28: a finished game's choice is kept in this tab)
     const a = t.dataset.act;
     if (a && /^gl[A-Z]/.test(a)) { glAct(a, t); return; } // (1.49: the games list)
+    if (a === 'prdRow') { const k = String(t.dataset.k || ''); if (k) { const was = typeof t.getAttribute === 'function' && t.getAttribute('aria-expanded') === 'true'; view.prdOpen = { ...(view.prdOpen || {}), [k]: !was }; render(); } return; } // (1.70.12 (p) stage 2c: a Periods box row's cards, tab memory)
     if (a === 'exFold') { const k = String(t.dataset.k || ''); if (k) { const z = /^z:/.test(k), was = z && typeof t.getAttribute === 'function' && t.getAttribute('aria-expanded') != null ? t.getAttribute('aria-expanded') === 'true' : exOn(k); view.exOpen = { ...(view.exOpen || {}), [k]: !was }; if (EX_PIN.has(k)) { try { gs(EX_KEEP, { ...(gv(EX_KEEP, {}) || {}), [k]: was ? 0 : 1 }); } catch { /* this tab only: view.exOpen */ } } if (z) { try { const lb = t.closest && (t.closest('label.chk') || t.closest('.kxf')) /* (1.70.10 a: a9's lines too) */, fx = t.closest && t.closest('.exf'), w = lb ? lb.querySelector('.cxd') : fx ? fx.querySelector('.exw') : null; if (w) { w.hidden = was; t.setAttribute('aria-expanded', String(!was)); t.textContent = t.textContent.replace(/^[▸▾]/, was ? '▸' : '▾'); } } catch { /* drawn again below */ } } render(); } return; } // (1.70.7: a fold that starts shut opens in place — ⚙ is patched, not drawn again) // (1.70.6: an explainer folded or opened)
     if (a === 'pickHead') view.slip = false; // (1.36: 🎯 over my slip)
     if (a === 'pickHead') { if ((view.pick || view.multi) && view.open && !view.settings && !view.record && !view.diag) { view.pick = null; view.multi = null; multiSims.clear(); } else if (view.pick || view.multi) { view.open = true; view.diag = false; view.record = false; if (keyAny()) view.settings = false; settings.open = true; saveSettings(); } else { if (multiAll().length) multiHome(); else pickOpen(); settings.open = true; saveSettings(); } render(); return; } // (1.67.0 (a): on "Your lists" whenever a list is kept) // (1.33: 🎯 — the picker, or back; review: a picker or list under ⚙ / 📈 / 🔧, or with the panel folded, is shown, not closed)

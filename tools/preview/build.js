@@ -75,6 +75,7 @@ V('list-home-many', 'mhome', '🎯 "Your lists" with eight kept lists: one being
 V('list-picker-freelook', 'mpick', '🎯 The picker: picked games with the free look\'s line, and a draft offered ("Your picks from before").', true);
 // (1.70.12 (p)) basketball's Periods box on Team picks, by the game clock: a four-quarter league (the NBA) and men's college (halves only)
 V('nba-periods-pre', 'periods', 'NBA, before the tip: the Periods box on Team picks — 1Q, 1H, 2H (lit), 4Q, each with its projected score and lines at your bar.', true);
+V('nba-periods-open', 'periods', 'NBA, before the tip: the Periods box with the 2nd half\'s row tapped open — its lines as their cards (☆, the Why, the safer line).', true);
 V('nba-periods-q1', 'periods', 'NBA, the 1st quarter under way: the Periods box — the 1st quarter and the 1st half gone (begun), the 2nd half and the 4th left.', true);
 V('nba-periods-half', 'periods', 'NBA at halftime: the Periods box — the 2nd half lit, the 4th quarter.', true);
 V('nba-periods-q3', 'periods', 'NBA after three: the Periods box — the 4th quarter lit.', true);
@@ -238,6 +239,10 @@ async function periodsScenario(B, device, sport, id) {
     S.latency = 300; await S.open(g, 0);
     await H.until(async () => !!S.store[`pred:${sport}:${id}`], 90000); await waitIdle(S); await H.sleep(1500);
     await tab(S, 'team'); await H.sleep(500); await toBox(); await capture(S, `${sport}-periods-pre`);
+    if (sport === 'nba' && wanted('nba-periods-open', device)) { // (stage 2c: the 2nd half's row tapped open — its lines as cards; folded again after, so the later views are as before)
+      const tap = () => H.inRoot(S.page, r => { const b = r.querySelector('.prd button[data-act="prdRow"]'); if (b) b.click(); return !!b; });
+      await tap(); await H.sleep(900); await toBox(); await capture(S, 'nba-periods-open'); await tap(); await H.sleep(600);
+    }
     const at = (live, mins, name) => async () => { g.phase = 'live'; g.live = live; await S.open(g, T0 - Date.now() + mins * MIN); await H.until(async () => /LIVE/.test(await H.text(S.page)), 30000); await H.sleep(3000); await waitIdle(S, 90000); await H.sleep(1500); await tab(S, 'team'); await H.sleep(1200); if (!(await toBox())) console.log(`   (${name}: no Periods box to scroll to)`); await capture(S, name); };
     const steps = sport === 'nba' ? [[{ period: 1, min: 7, sec: 0, a: 12, h: 14 }, 8, 'nba-periods-q1'], [{ period: 2, min: 0, sec: 0, a: 56, h: 60 }, 40, 'nba-periods-half'], [{ period: 3, min: 0, sec: 0, a: 84, h: 90 }, 75, 'nba-periods-q3']]
       : [[{ period: 1, min: 12, sec: 0, a: 15, h: 13 }, 12, 'ncaam-periods-h1'], [{ period: 1, min: 0, sec: 0, a: 33, h: 36 }, 45, 'ncaam-periods-half']];

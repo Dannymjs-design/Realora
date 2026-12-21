@@ -54,7 +54,7 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `second-panel` (desktop) | ⧉ the second panel beside the main one, over the list in play (the phone layout hides it) |
 | `list-home-many` | "Your lists" with eight kept: one being read in another tab, pinned, Today, Upcoming, Earlier by day with results, the rest waiting on a spent budget |
 | `list-picker-freelook` | the picker: picked games with the free look's line, and a draft offered ("Your picks from before") |
-| `nba-periods-pre` / `-q1` / `-half` / `-q3`, `ncaam-periods-pre` / `-h1` / `-half` | (1.70.12 (p)) basketball's Periods box on Team picks by the game clock — before the tip, the 1st quarter (men's college: the 1st half) under way, halftime, after three; a four-quarter league and men's college (halves only) |
+| `nba-periods-pre` / `-open` / `-q1` / `-half` / `-q3`, `ncaam-periods-pre` / `-h1` / `-half` | (1.70.12 (p)) basketball's Periods box on Team picks by the game clock — before the tip (`-open`: the 2nd half's row tapped open, its lines as their cards), the 1st quarter (men's college: the 1st half) under way, halftime, after three; a four-quarter league and men's college (halves only) |
 
 How the games list's own states are reached — each one the script can really be in, none drawn by hand:
 - `list-queue`: the stand-in reads the list's first games, then its calls are held (`S.stall`, let go by `S.release`) so four stay in flight
