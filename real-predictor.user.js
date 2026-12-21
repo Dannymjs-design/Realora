@@ -34207,8 +34207,8 @@ Answer with the JSON object described by the response format.`;
    * overtime everywhere; any score in football, the NHL and soccer; a red card in soccer; a new reading; the first sighting; a tab that was
    * hidden; SLD_STALE without a decision); (2) the raw number is a deadband (`db`) from it; (3) it has been on one side of it by at least
    * SLD_FL of the deadband, with no decision on the other side, for `w` real seconds. Late in the game a smaller deadband and window (`late`:
-   * [regulation seconds left from, db, w], the last that applies wins; overtime takes the last). Decided at every render and once a second on
-   * the ticker's own value (sldTick inside tickLiveNow) — so the headline is the same whether Real's reads come every 1, 5 or 12 s.
+   * [regulation seconds left from, db, w], the last that applies wins; overtime takes the last). Decided once a second on the ticker's own
+   * value (sldTick inside tickLiveNow) — a draw starts the hold afresh only (sldAtDraw; the merge) — so the headline is the same whether Real's reads come every 1, 5 or 12 s.
    * Basketball's total takes the graded late rule and the margins and football the 2:00 one (the three measured, the fewest flips whose run
    * lag from 5:00 to 2:00 is 30 s or less at the 95th percentile with the gap in the last 2:00 and overtime 1.0 or less). The NHL and soccer
    * at 0.25 goals for one behaviour in every sport with a clock (measured: next to no gain there — their raw number doesn't whipsaw).
