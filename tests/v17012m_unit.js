@@ -268,5 +268,7 @@ const B = (S, k) => S.sldOf ? S.sldOf(`nba:5|${k}`) : null;
 }
 
 // ── m6. the version ──
-T('m6. @version 1.70.12 (the three parts, one release)', () => [/\/\/ @version\s+1\.70\.12\s*\n/.test(SRC), (/@version\s+(\S+)/.exec(SRC) || [])[1]]);
+// (1.71.0: 1.70.12 or later — a later version carries the three parts on; the pin was 1.70.12 exactly)
+const vOf = v => String(v || '').split('.').map(Number), vGe = (a, b) => { for (let i = 0; i < 3; i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); } return true; };
+T('m6. @version 1.70.12 or later (the three parts, one release)', () => { const v = (/\/\/ @version\s+(\S+)\s*\n/.exec(SRC) || [])[1]; return [!!v && vGe(vOf(v), [1, 70, 12]), v]; });
 done();
