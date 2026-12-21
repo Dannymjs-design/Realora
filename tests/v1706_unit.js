@@ -27,17 +27,21 @@ T('2. --mute at 4.5:1 or more on the panel, its head, its cards (3.55–4.13 bef
 T('2b. (guard) --dim still above --mute, so the two greys stay two', () => [ratio(vars.dim, vars.card) > ratio(vars.mute, vars.card) + 0.8, `${ratio(vars.dim, vars.card).toFixed(2)} vs ${ratio(vars.mute, vars.card).toFixed(2)}`]);
 
 // 3. nothing under 11 px, but the ★ elements (left as they are), a glyph (.leandot, .heat), the numbered dot (.rk) and the path chart's own units
-const KEEP = new Set(['.ppc text', '.leandot', '.heat', '.rk', '.mbsp', '.ldr .lw,.ldr .lmine']);
+// (1.70.11: the ★ rows — .mbsp and the ★ line's shared rule — are 12 px now, so they are no longer kept under 11 px; the owner, Dec 21 2026:
+//  "bump ★ rows from 10.5 px to at least 12 px for 390 px readability")
+const KEEP = new Set(['.ppc text', '.leandot', '.heat', '.rk']);
 T('3a. no font-size under 11 px in the stylesheet but the kept few (9.5–10.5 px on 31 rules before)', () => {
   const small = rules.filter(([s, b]) => { const m = /font-size:\s*([\d.]+)px/.exec(b); return m && +m[1] < 11 && !KEEP.has(s); }).map(([s]) => s);
   return [!small.length, small.join(' | ')];
 });
-T('3b. the tile rows at 12 px (.ldr .lw after the ★ line\'s shared rule — 11 px until 1.70.10 (b), which reads the desktop tile rows as the phone\'s), the ★ line itself as it was (10.5 px)', () => [/font-size:\s*12px/.test(rule('.ldr .lw')) && /font-size:\s*10\.5px/.test(rule('.ldr .lw,.ldr .lmine')), rule('.ldr .lw')]);
+// (1.70.11 moved 3b: the ★ line's shared rule is 12 px itself, so 1.70.10 (b)'s separate `.ldr .lw{font-size:12px}` is folded into it)
+T('3b. the tile rows at 12 px (11 px until 1.70.10 (b), which reads the desktop tile rows as the phone\'s), and since 1.70.11 the ★ line too (10.5 px before) — one shared rule', () => [/font-size:\s*12px/.test(rule('.ldr .lw,.ldr .lmine')) && !/font-size:\s*(?!12px)[\d.]+px/.test(rule('.ldr .lw')), rule('.ldr .lw,.ldr .lmine')]);
 T('3c. the phone\'s labels bigger than the desktop\'s (the chips, tile names, table heads; the tiles\' and cards\' live lines 12.5 px)', () => {
   const lab = rules.find(([s]) => s.includes('.wrap.ph .badge2') && s.includes('.wrap.ph .tile .k') && s.includes('.wrap.ph th')), live = rules.find(([s]) => s.includes('.wrap.ph .tile .tpj') && s.includes('.wrap.ph .trk .tl'));
   return [lab && /11\.5px/.test(lab[1]) && live && /12\.5px/.test(live[1]), `${lab?.[1]} / ${live?.[1]}`];
 });
-T('3d. the ★ elements: .mbc 22 px and .mbsp as they were; a ★ line\'s words wrap (no ellipsis) and its × is a 28 px target (44 px on a phone)', () => [/width:\s*22px/.test(rule('.mbc')) && /font-size:\s*10\.5px/.test(rule('.mbsp')) && !/ellipsis/.test(rule('.mbr .mbt')) && /overflow-wrap:\s*anywhere/.test(rule('.mbr .mbt')) && /min-width:\s*28px/.test(rule('.mbx')) && /min-width:\s*44px/.test(rule('.wrap.ph .mbx')), rule('.mbr .mbt')]);
+// (1.70.11 moved 3d: .mbsp 12 px — 10.5 px before)
+T('3d. the ★ elements: .mbc 22 px and .mbsp at 12 px (1.70.11); a ★ line\'s words wrap (no ellipsis) and its × is a 28 px target (44 px on a phone)', () => [/width:\s*22px/.test(rule('.mbc')) && /font-size:\s*12px/.test(rule('.mbsp')) && !/ellipsis/.test(rule('.mbr .mbt')) && /overflow-wrap:\s*anywhere/.test(rule('.mbr .mbt')) && /min-width:\s*28px/.test(rule('.mbx')) && /min-width:\s*44px/.test(rule('.wrap.ph .mbx')), rule('.mbr .mbt')]);
 
 // 4. the chips neutral: "kept · pre-game 80%", the reading's score chip, "2nd look", "your line" were yellow like a warning
 T('4. .badge2 on the card\'s own ground, not the warning yellow', () => { const b = rule('.badge2'); return [!/background:\s*var\(--mid\)/.test(b) && /background:\s*var\(--card2\)/.test(b) && /border:/.test(b), b]; });

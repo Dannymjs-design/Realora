@@ -470,10 +470,11 @@ const trayTest = async () => { // (run after the other sections: it moves the cl
     T.S.readFree(); await sleep(5); T.S.readFree(); await Promise.all([low, hi]);
     check('a read for the game on screen waits ahead of one for a reading made off screen (READ_MAX still 2)', order.join() === 'on screen,off screen', order);
     T.S.readFree(); T.S.readFree();
-    const live = [{ key: 'nba:9', label: 'IND @ CLE', path: '/abc', kind: 'half', step: 'Halftime update: Reading odds, polls, posts and players', at: Date.now() - 65000, ctl: new AbortController() }];
+    // (1.70.11 moved the step's words: "Reading lines, …" — the step reads Real's lines for their numbers only, never odds)
+    const live = [{ key: 'nba:9', label: 'IND @ CLE', path: '/abc', kind: 'half', step: 'Halftime update: Reading lines, polls, posts and players', at: Date.now() - 65000, ctl: new AbortController() }];
     T.S.fgRuns.set('nba:9', { run: live[0] });
     const h = T.S.trayHtml(live, [{ key: 'nba:10', label: 'BOS @ DAL', path: '/def', kind: 'pre', how: 'ready', at: Date.now() }, { key: 'nba:11', label: 'NYK @ MIL', kind: 'live', how: 'failed', why: 'Real\'s sign-in lapsed on this page — open the game to read it again', at: Date.now() }]);
-    check('the tray: how many are under way, each game with its stage, its time, Pause and Cancel', /1 reading under way/.test(txt(h)) && /IND @ CLE · halftime look/.test(txt(h)) && /Reading odds, polls, posts and players… · 1:0[45]/.test(txt(h)) && /data-tact="pause"/.test(h) && /data-tact="cancel"/.test(h), txt(h));
+    check('the tray: how many are under way, each game with its stage, its time, Pause and Cancel', /1 reading under way/.test(txt(h)) && /IND @ CLE · halftime look/.test(txt(h)) && /Reading lines, polls, posts and players… · 1:0[45]/.test(txt(h)) && /data-tact="pause"/.test(h) && /data-tact="cancel"/.test(h), txt(h));
     check('…a reading ready (open it) and one not saved, with why', /✓ BOS @ DAL · pre-game Ready — open the game to see it/.test(txt(h)) && /NYK @ MIL · live Not saved — Real's sign-in lapsed/.test(txt(h)), txt(h));
     check('…while a reading is under way here a game opens in a new tab (reloading this one would stop it) — never a % or a pick in the tray', /target="_blank"/.test(h) && !/%/.test(txt(h)));
     T.S.fgRuns.clear();
