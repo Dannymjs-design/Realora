@@ -34276,8 +34276,12 @@ Answer with the JSON object described by the response format.`;
   /** At a render: the Settled value of the tile's number (k 'T' the total, 'M' the margin in the away side's terms), the raw number v. */
   function sldAtDraw(k, v, recAt, left) {
     if (!sldHere() || !Number.isFinite(v)) return v;
-    const m = sldOf(`${cur.key}|${k}`), now = Date.now();
-    return sldStep(m, v, now, { sp: cur.sport, k, sig: sldSig(cur.game, cur.sport, recAt), left, ot: sldOt(cur.game, cur.sport), hid: sldHid(m) });
+    const m = sldOf(`${cur.key}|${k}`), now = Date.now(), sig = sldSig(cur.game, cur.sport, recAt), hid = sldHid(m);
+    // (1.70.12, the merge: the hold is the 1-s ticker's (sldTick) — a draw shows it and never decides it, but where the hold starts afresh:
+    // the first sighting, an event (sig), a tab that was hidden, a hold gone stale. With (l)'s boxes every 1–4 s and a draw a second, a draw
+    // deciding on its own fresher number at its own moment had held other numbers than the ticker would — v17012m_unit m7.)
+    if (Number.isFinite(m.s) && m.sig === sig && !hid && now - m.at <= SLD_STALE) return m.s;
+    return sldStep(m, v, now, { sp: cur.sport, k, sig, left, ot: sldOt(cur.game, cur.sport), hid });
   }
   /** The badge's line for the tile (set at a render): { id, L (total) | X, v (spread: side 'a' / 'h' and its line) } — a change of which
    *  line restarts the reads; each read keeps its own d. */
@@ -34298,7 +34302,7 @@ Answer with the JSON object described by the response format.`;
     if (kid.sv === undefined) { kid.sv = typeof el.querySelector === 'function' ? el.querySelector('.sldv') : null; kid.st = kid.sv ? kid.sv.textContent : undefined; } // (the text the draw wrote: no write until it changes)
     if (kid.sv) { const t = k === 'M' ? marWords(sg * s, d.w, kid.sv.dataset ? kid.sv.dataset.o : '') : s.toFixed(1); if (t !== kid.st) { kid.sv.textContent = t; kid.st = t; } }
     if (now - m.rt >= SLD_READ) { m.rt = now; sldRead(m, k, v, now); if (kid.sb === undefined) { const box = typeof el.closest === 'function' ? el.closest('.ldr') : null; kid.sb = box && box.querySelector ? box.querySelector(`.sldb[data-sldb="${d.sld}"]`) : null; }
-      if (kid.sb) { const R = sldRule(cur.sport, k), t = sldBadgeTxt(sldBadgeOf(m.reads, R.db), R.db, m.bw || (() => ''), true, k === 'M', !!m.bon); m.bon = !!t; if (t !== kid.sb.textContent) { kid.sb.textContent = t; if (kid.sb.classList) kid.sb.classList.toggle('t-mid', /^VOL/.test(t)); } } }
+      if (kid.sb) { const R = sldRule(cur.sport, k), t = sldBadgeTxt(sldBadgeOf(m.reads, R.db), R.db, m.bw || (() => ''), true, k === 'M', !!m.bon), was = !!m.bon; m.bon = !!t; if (was !== m.bon && m.sdup) sldAskDraw(); if (t !== kid.sb.textContent) { kid.sb.textContent = t; if (kid.sb.classList) kid.sb.classList.toggle('t-mid', /^VOL/.test(t)); } } }
   }
   /** One badge read: the raw number, its distance from the tile's line, and — the whole game's total only, for the "Wait for the drop" row —
    *  its distance from Real's line in play as last read (bookLineNow — tab memory; none once older than two of its reads). Kept SLD_K × 2. */
@@ -34309,15 +34313,16 @@ Answer with the JSON object described by the response format.`;
   /** The tile's badge at a render (its line named), '' when none. */
   function sldTileBadge(k, words) {
     if (!sldHere()) return ''; const m = sldOf(`${cur.key}|${k}`), R = sldRule(cur.sport, k); if (!R) return '';
-    m.bw = words; const t = m.bl ? sldBadgeTxt(sldBadgeOf(m.reads, R.db), R.db, words, true, k === 'M', !!m.bon) : ''; m.bon = !!t;
+    m.bw = words; m.sdup = false; const t = m.bl ? sldBadgeTxt(sldBadgeOf(m.reads, R.db), R.db, words, true, k === 'M', !!m.bon) : ''; m.bon = !!t;
     return m.bl ? sldBadgeHtml(t, `${cur.key}|${k}`) : '';
   }
   /** A ★ line's badge (inside its own .nolog row): the tile's reads against the ★ line. (1.70.12, the merge: one badge for one line — a ★ on
-   *  the very line the tile's own badge is on, the same number, side and line, gets none of its own while the tile's shows: the tile says it
-   *  once — sldSameLine; a ★ on another line, or the tile's badge empty, keeps its own.) */
+   *  the very line the tile's own badge is on, the same number and line whatever side, gets none of its own while the tile's shows: the tile
+   *  says it once — sldSameLine; a ★ on another line, or the tile's badge empty, keeps its own; the tile's badge changing state between
+   *  draws asks for a draw — sldAskDraw.) */
   function sldStarBadge(k, bl, words) {
     if (!sldHere() || !bl) return ''; const m = sldMem.get(`${cur.key}|${k}`), R = sldRule(cur.sport, k); if (!m || !R) return '';
-    if (m.bon && sldSameLine(k, m.bl, bl)) return ''; // (the tile's badge showing this draw — m.bon, set by sldTileBadge before the ★ rows are drawn)
+    if (sldSameLine(k, m.bl, bl)) { m.sdup = true; if (m.bon) return ''; } // (the tile's badge showing this draw — m.bon, set by sldTileBadge before the ★ rows are drawn; m.sdup: a ★ row on its line, for sldTick)
     const sk = `${k}|${bl.L ?? `${bl.X}${bl.v}`}`, on = (m.son ||= {}), t = sldBadgeTxt(sldBadgeOf(m.reads.map(r => ({ d: sldD(k, r.v, bl) })), R.db), R.db, words, true, k === 'M', !!on[sk]); on[sk] = !!t;
     return t ? sldBadgeHtml(t, '') : '';
   }
@@ -34333,14 +34338,19 @@ Answer with the JSON object described by the response format.`;
     } catch { return ''; }
   }
   const sldSgn = v => `${v > 0 ? '+' : '−'}${Math.abs(v)}`;
-  /** (1.70.12, the merge) The tile's badge line (sldLineSet's) and a ★ line the same line: the same number (k), the same line and the same side —
-   *  a total's Over / Under (sd), a spread's side (X) and its line (v). */
-  const sldSameLine = (k, tb, bl) => !!tb && !!bl && (k === 'T' ? Number.isFinite(+tb.L) && +tb.L === +bl.L && !!tb.sd && tb.sd === bl.sd : (tb.X === 'a' || tb.X === 'h') && tb.X === bl.X && Number.isFinite(+tb.v) && +tb.v === +bl.v);
+  /** (1.70.12, the merge) The tile's badge line (sldLineSet's) and a ★ line the same line: the same number (k) and the same line, whichever side
+   *  the ★ took (the lead's ruling: the badge's words say where the number sits against the line, not the bet's side) — a total's line (L); a
+   *  spread's side and line, or the other side of it (OKC −2.5 and SAC +2.5 are one line). */
+  const sldSameLine = (k, tb, bl) => !!tb && !!bl && (k === 'T' ? Number.isFinite(+tb.L) && +tb.L === +bl.L : (tb.X === 'a' || tb.X === 'h') && (bl.X === 'a' || bl.X === 'h') && Number.isFinite(+tb.v) && Number.isFinite(+bl.v) && (tb.X === bl.X ? +tb.v === +bl.v : +tb.v === -bl.v));
+  /** (1.70.12, the merge) The tile's badge came on or went off at a 30-s read between draws while a ★ row stands on its line (m.sdup, set by
+   *  the draw): one draw asked, so the ★ row's own badge goes or comes back at once (rare — the badge changes state ~16 times a game). */
+  let sldDrawAsked = 0, sldDrawT = null;
+  function sldAskDraw() { sldDrawAsked++; if (!sldDrawT) sldDrawT = setTimeout(() => { sldDrawT = null; try { render(); } catch { /* the next draw */ } }, 0); }
   /** A ★ row's badge: its line from the mark (the total's side and line; the spread's side and its line). */
   function sldStarOf(sk, e) {
     try {
       if (!Array.isArray(e && e.b) || !Number.isFinite(+e.b[2]) || e.b[2] == null) return '';
-      if (sk === 'T') { const L = +e.b[2]; return sldStarBadge('T', { L, sd: e.b[1] === 'under' ? 'under' : 'over' }, s => `${s > 0 ? 'OVER' : 'UNDER'} ${L}`); }
+      if (sk === 'T') { const L = +e.b[2]; return sldStarBadge('T', { L }, s => `${s > 0 ? 'OVER' : 'UNDER'} ${L}`); }
       const nm = namesOf(cur.preds ? latestRec(cur.preds) : cur.data), A = tkOf(nm, 'a'), H = tkOf(nm, 'h'), X = e.b[1] === 'h' ? 'h' : 'a', v = +e.b[2];
       return sldStarBadge('M', { X, v }, s => (s > 0 ? `${X === 'a' ? A : H} ${sldSgn(v)}` : `${X === 'a' ? H : A} ${sldSgn(-v)}`));
     } catch { return ''; }
@@ -35084,7 +35094,7 @@ Answer with the JSON object described by the response format.`;
     let sldO = null, sldB = ''; try { if (sldHere() && n.secs != null && Number.isFinite(+n.secs)) {
       const v = Math.max(+n.have + kpOf0(n), +n.have + +n.more), S = sldAtDraw('T', v, rl.at, +n.secs); sldO = { key: `${cur.key}|T`, txt: S.toFixed(1), tip: sldTitle(sp) };
       const mb = sldMainOf(rl, tk, sp), mst = mb ? ladSt(rl, row(`${mb.d === 'under' ? 'Under' : 'Over'} ${+mb.l}`)) : null, sf = rows.find(x => x.safe);
-      const bl = mb && mst && !mst.done ? { id: `r${rl.at}|${+mb.l}`, L: +mb.l, sd: mb.d === 'under' ? 'under' : 'over' } : sf ? { id: 'bar', L: sf.L, sd: sf.side === 'Under' ? 'under' : 'over' } : null; // (1.70.12, the merge: sd — the line's side, for sldSameLine)
+      const bl = mb && mst && !mst.done ? { id: `r${rl.at}|${+mb.l}`, L: +mb.l } : sf ? { id: 'bar', L: sf.L } : null;
       sldLineSet('T', bl); if (bl) sldB = sldTileBadge('T', s => `${s > 0 ? 'OVER' : 'UNDER'} ${bl.L}`);
     } } catch { sldO = null; sldB = ''; }
     const mine = ladMine(tk, e => `${e.b[1] === 'under' ? 'Under' : 'Over'} ${e.b[2]}`, 'T'); // (1.70.12, the merge: after the tile's badge line is set this draw — one badge for one line, sldSameLine)
@@ -42068,7 +42078,7 @@ Answer with the JSON object described by the response format.`;
   function boxSigOf(st) {
     try {
       const s = st.stats || {}, gb = st.gameBoxScore || {};
-      return JSON.stringify([(st.playerBoxScores || []).map(r => r && [r.id, r.minutes, r.seconds, r.onCourtAt, r.didNotPlay, r.injuryStatus, r.statValues]), (gb.teamBoxScores || []).map(t => t && [t.teamId, t.statValues]), gb.periods, s.injuries, s.activeRun, s.runs, s.largestLead, s.leadChanges, s.awayPlayerRun, s.homePlayerRun, s.differential && s.differential.length, s.momentum && s.momentum.length, st.metadata && st.metadata.scorers]);
+      return JSON.stringify([(st.playerBoxScores || []).map(r => r && [r.id, r.minutes, r.seconds, r.onCourtAt, r.didNotPlay, r.didNotPlayDisplay, r.started, r.injuryStatus, r.statValues]), gb.teamBoxScores || [], /* (1.70.12, the merge: the team boxes whole — soccer's lineups, benches and subMinutes feed the added time, the time left and so the tiles' numbers, the Settled figure and the badge's reads; the squad and the scorer's tags on the cards — v17012m_unit m8) */ gb.periods, s.injuries, s.activeRun, s.runs, s.largestLead, s.leadChanges, s.awayPlayerRun, s.homePlayerRun, s.differential && s.differential.length, s.momentum && s.momentum.length, st.metadata && st.metadata.scorers]);
     } catch { return `x${Date.now()}`; }
   }
   /* 1.70.12 (l) — the box heard from Real's own page, at no read of the panel's: its own /stats answer (boxFromPage — the Response.json tap,
