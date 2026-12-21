@@ -12,16 +12,24 @@
 //   index.html             a gallery of every view
 // Nothing leaves this machine: no request to Real, Anthropic or anyone (harness.js; the build fails if the page tried one).
 //
-//   node tools/preview/build.js [--only=view,view…] [--out=dir] [--phone | --desktop] [--jobs=4] [--list [--json]]
+//   audit.json, audit.md   with --audit: each view measured on the live page right after its capture (tools/preview/audit.js)
+//
+//   node tools/preview/build.js [--only=view,view…] [--out=dir] [--phone | --desktop] [--jobs=4] [--audit] [--first-list] [--long-start] [--list [--json]]
 'use strict';
 const fs = require('fs'), path = require('path');
-const H = require('./harness.js'), FX = require('./fixtures.js');
+const H = require('./harness.js'), FX = require('./fixtures.js'), A = require('./audit.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const args = process.argv.slice(2), opt = k => { const a = args.find(x => x === `--${k}` || x.startsWith(`--${k}=`)); return a == null ? null : a.includes('=') ? a.slice(a.indexOf('=') + 1) : true; };
 const OUT = path.resolve(opt('out') || path.join(ROOT, 'preview'));
 const ONLY = opt('only') ? new Set(String(opt('only')).split(',').map(s => s.trim()).filter(Boolean)) : null;
 const JOBS = Math.max(1, +opt('jobs') || 4);
+const AUDIT = !!opt('audit');
+// (1.70.10) The games list's explainer folds for good once seen (exSeen's 'mxintro', 1.70.6's first-sight rule): the list views are built as
+// the owner sees them from his second list on — the mark seeded two hours old. --first-list leaves it out: the first list after 1.70.10, the
+// explainer open its 3 minutes.
+const FIRST_LIST = !!opt('first-list');
+const listSeen = st => (FIRST_LIST ? st : { ...st, exSeen: { ...(st.exSeen || {}), mxintro: Date.now() - 2 * 3600e3 } });
 const DEVICES = opt('phone') && !opt('desktop') ? ['phone'] : opt('desktop') && !opt('phone') ? ['desktop'] : ['desktop', 'phone'];
 
 const HOUR = 3600e3, MIN = 60e3;
@@ -31,7 +39,7 @@ const SETTINGS = { apiKey: KEY, auto: true, dailyBudget: 30, open: true, deep: f
 /* ---------- the views: name, what state it shows, the scenario that reaches it, whether it is built on a phone too ---------- */
 const GAME_SPORTS = [['nba', 'NBA'], ['soccer', 'soccer'], ['nhl', 'NHL'], ['nfl', 'NFL']];
 const VIEWS = [];
-const V = (name, scen, desc, phone = true) => VIEWS.push({ name, scen, desc, phone });
+const V = (name, scen, desc, phone = true) => VIEWS.push({ name, scen, desc, phone, area: A.areaOf(name) });
 for (const [sp, nm] of GAME_SPORTS) {
   const main = sp === 'nba' || sp === 'soccer';
   V(`${sp}-pre-team`, sp, `${nm}, before the start, with a reading: Team picks (the Winner / Spread / Total tiles and the picks).`, main);
@@ -42,6 +50,7 @@ for (const [sp, nm] of GAME_SPORTS) {
   V(`${sp}-live-drop`, sp, `${nm}, in play: "Wait for the drop" (scrolled to it).`, main);
   V(`${sp}-live-board`, sp, `${nm}, in play: the Live board — every reading's picks with their chance now (scrolled to it).`, main);
   V(`${sp}-live-props`, sp, `${nm}, in play: Props — each prop card with its live meter.`, main);
+  V(`${sp}-live-projections`, sp, `${nm}, in play: Projections — the live columns ("Now", the parts still to come), running ahead / behind, every player.`, main);
   if (main) V(`${sp}-live-mybets`, sp, `${nm}, in play: "Your bets on this game" after a ★ mark on a pick.`, main);
   V(`${sp}-final-results`, sp, `${nm}, finished: Results.`, main);
 }
@@ -52,10 +61,18 @@ V('record', 'nba', '📈 The record (the learner, spend, storage).', true);
 V('problem-log', 'nba', '🔧 The problem log.', true);
 V('paused', 'nba', 'Waiting: a reading paused part-way (Resume), before the start.', true);
 V('nokey-freelook', 'nokey', 'No API key: the short view with the free look (the model from each side\'s results).', true);
+V('nokey-freelook-live', 'nokey', 'No API key, the game in play: the short view with the free look\'s "Model from here".', true);
 V('list-picker', 'multi', '🎯 The games list: the picker with three games picked.', true);
 V('list-reading', 'multi', '🎯 A list being read: its progress (games in flight) and Stop.', true);
 V('list-read', 'multi', '🎯 A list read: its rows, best picks across the games and combos.', true);
 V('list-home', 'multi', '🎯 "Your lists": the kept lists.', true);
+V('list-queue', 'mlist', '🎯 A 13-game list being read: four in flight ("Reading 4 at once — …"), some read, the rest queued with their words ("next in line", "reads about 5th — starts in …, may start first"), the head\'s 🎯 n/m chip.', true);
+V('list-retry', 'mlist', '🎯 A list where Real failed games: one waiting on its back-off (1st failure, no button), one on its 3rd failure (Try again), one due now, one failed for good (Try again), beside read games.', true);
+V('list-board', 'mlist', '🎯 The 13-game list in play as the night board: one line a game, its legs as dots.', true);
+V('list-live', 'mlist', '🎯 The 13-game list in play, full view: rows LIVE with their score and "on track for", legs with their chance now, the "So far" tally, legs in danger, combos from here.', true);
+V('second-panel', 'mlist', '⧉ The second panel (another game, beside the main one) over the list in play — desktop only (the phone layout hides it).', false);
+V('list-home-many', 'mhome', '🎯 "Your lists" with eight kept lists: one being read (in another tab), pinned ones, Today, Upcoming, Earlier by day with their results, the rest waiting on a spent budget.', true);
+V('list-picker-freelook', 'mpick', '🎯 The picker: picked games with the free look\'s line, and a draft offered ("Your picks from before").', true);
 
 if (opt('list') && opt('json')) { console.log(JSON.stringify(VIEWS)); process.exit(0); }
 if (opt('list')) { for (const v of VIEWS) console.log(`${v.name.padEnd(22)} ${v.phone ? 'desktop + phone' : 'desktop        '}  ${v.desc}`); process.exit(0); }
@@ -64,7 +81,7 @@ const wanted = (name, device) => { const v = VIEWS.find(x => x.name === name); r
 const scenWanted = (scen, device) => VIEWS.some(v => v.scen === scen && wanted(v.name, device));
 
 /* ---------- capturing a view ---------- */
-const manifest = [];
+const manifest = [], audits = [];
 const fileName = (name, device, ext) => (ext === 'png' ? `${name}@${device}.png` : device === 'phone' ? `${name}@phone.html` : `${name}.html`);
 /** The panel's markup and its stylesheet, as drawn right now (the shadow root opened by harness.js). */
 const serialize = page => page.evaluate(() => {
@@ -78,7 +95,9 @@ const serialize = page => page.evaluate(() => {
       else if (s.tagName === 'TEXTAREA') el.textContent = s.value; else if (s.type !== 'password') el.setAttribute('value', s.value); }); });
   const html = clone.map(n => n.outerHTML || '').join('');
   const wrap = r.querySelector('.wrap');
-  return { css, html, wrapClass: wrap ? wrap.className : '', text: (wrap ? wrap.innerText : '').replace(/\s+/g, ' ').trim() };
+  // (the second panel, ⧉, is its own host with the same stylesheet: written beside the first when it is open)
+  const h2 = document.getElementById('real-predictor-2'), r2 = h2 && h2.shadowRoot, html2 = r2 ? [...r2.childNodes].filter(n => n.nodeName !== 'STYLE').map(n => n.outerHTML || '').join('') : '';
+  return { css, html, html2, wrapClass: wrap ? wrap.className : '', text: (wrap ? wrap.innerText : '').replace(/\s+/g, ' ').trim() };
 });
 function standalone(view, device, ser, fx) {
   const css = ser.css.replace(/:host\b/g, '.rp-host');
@@ -100,7 +119,7 @@ function standalone(view, device, ser, fx) {
 ${css}</style>
 </head><body>
 ${H.backdropHtml(H.esc(fx ? fx.a.key : 'AWAY'), H.esc(fx ? fx.h.key : 'HOME'))}
-<div class="rp-host" id="real-predictor">${ser.html}</div>
+<div class="rp-host" id="real-predictor">${ser.html}</div>${ser.html2 ? `\n<div class="rp-host" id="real-predictor-2">${ser.html2}</div>` : ''}
 </body></html>
 `;
 }
@@ -119,6 +138,10 @@ async function capture(S, name, o = {}) {
   const png = fileName(name, device, 'png'), html = fileName(name, device, 'html');
   await page.screenshot({ path: path.join(OUT, png) });
   fs.writeFileSync(path.join(OUT, html), standalone(view, device, ser, S.screen));
+  if (AUDIT) { // (the live page as drawn, right after its capture — measured, nothing changed)
+    try { audits.push({ view: name, device, area: view.area, m: await page.evaluate(A.measure, { hostId: o.auditHost || 'real-predictor' }) }); }
+    catch (e) { audits.push({ view: name, device, area: view.area, m: { missing: true, error: String(e.message).slice(0, 200) } }); }
+  }
   manifest.push({ name, device, png, html, wrapClass: ser.wrapClass, textLen: ser.text.length, desc: view.desc });
   console.log(`   ✓ ${name} (${device}) — ${ser.text.length} characters of text`);
 }
@@ -138,12 +161,17 @@ const waitIdle = async (S, ms = 90000) => {
 };
 /** On a phone a page with nothing to show keeps the panel folded to a button (phoneHome): a tap on its head opens it. */
 const unfold = S => H.inRoot(S.page, r => { const w = r.querySelector('.wrap'); if (w && w.classList.contains('shut')) { r.querySelector('.head').click(); return true; } return false; });
-const T0 = Math.round((Date.now() + 3 * HOUR) / MIN) * MIN;
+// (1.70.10, the last look) --long-start: the games start the day after tomorrow at 11:51 PM — the head's longest start chip ("Tue 11:51 PM"),
+// which the default start three hours on rarely is; the game views before the start then show it (the head must stay one line on a desktop)
+const LONG_START = !!opt('long-start');
+const nyAt = (days, h, m) => { const at = Date.now() + days * 864e5, p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(at)), g = t => +p.find(x => x.type === t).value;
+  const off = Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute')) - Math.floor(at / MIN) * MIN; return Date.UTC(g('year'), g('month') - 1, g('day'), h, m) - off; }; // (the page's clock is New York's — harness.js)
+const T0 = LONG_START ? nyAt(2, 23, 51) : Math.round((Date.now() + 3 * HOUR) / MIN) * MIN;
 
 async function gameScenario(B, device, sport, id) {
   const [a, h] = FX.TEAMS[sport];
   const g = FX.makeGame({ sport, id, away: a, home: h, T0 });
-  const S = await H.session(B, { device, games: [g], store: { settings: SETTINGS } });
+  const S = await H.session(B, { device, games: [g], store: FIRST_LIST ? { settings: SETTINGS } : { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } } }); // (1.70.10: the disagreement banner's explanation folded once seen, as the owner sees it after its first 3 minutes; --first-list shows it open)
   try {
     // ---- before the start: a reading made by itself (auto), the stand-in answering slowly enough to see it working
     S.latency = sport === 'nba' ? 6000 : 300;
@@ -176,6 +204,7 @@ async function gameScenario(B, device, sport, id) {
     await capture(S, `${sport}-live-drop`, { scroll: /Wait for the drop/ });
     await capture(S, `${sport}-live-board`, { scroll: /^Live · every reading/ });
     await tab(S, 'props'); await capture(S, `${sport}-live-props`);
+    if (wanted(`${sport}-live-projections`, device)) { await tab(S, 'players'); await capture(S, `${sport}-live-projections`, { wait: 1500 }); }
     if (wanted(`${sport}-live-mybets`, device)) {
       await tab(S, 'team'); await H.sleep(500);
       await H.click(S.page, '[data-act="mbTog"]'); await H.sleep(800);
@@ -195,14 +224,20 @@ async function gameScenario(B, device, sport, id) {
 async function nokeyScenario(B, device) {
   const [a, h] = FX.TEAMS.nba.slice(2, 4), g = FX.makeGame({ sport: 'nba', id: 880050, away: a, home: h, T0 });
   const S = await H.session(B, { device, games: [g], store: { settings: { ...SETTINGS, apiKey: '' } } });
-  try { await S.open(g, 0); await H.until(async () => /model|Before|free look|key/i.test(await H.text(S.page)), 30000); await H.sleep(6000); await capture(S, 'nokey-freelook', { wait: 2000 }); }
-  finally { await S.close(); }
+  try {
+    await S.open(g, 0); await H.until(async () => /model|Before|free look|key/i.test(await H.text(S.page)), 30000); await H.sleep(6000); await capture(S, 'nokey-freelook', { wait: 2000 });
+    if (wanted('nokey-freelook-live', device)) { // (the same game in play — the page's clock 70 minutes past the start: the free look's "Model from here")
+      g.phase = 'live'; await S.open(g, T0 - Date.now() + 70 * MIN);
+      await H.until(async () => /Model from here/.test(await H.text(S.page)), 60000); await H.sleep(3000);
+      await capture(S, 'nokey-freelook-live', { wait: 2000 });
+    }
+  } finally { await S.close(); }
   return S;
 }
 async function multiScenario(B, device) {
   const T = FX.TEAMS.nba, games = [FX.makeGame({ sport: 'nba', id: 880101, away: T[0], home: T[1], T0 }), FX.makeGame({ sport: 'nba', id: 880102, away: T[2], home: T[3], T0: T0 + 30 * MIN, seed: 7 }),
     FX.makeGame({ sport: 'nba', id: 880103, away: T[4], home: T[5], T0: T0 + 60 * MIN, seed: 11 })];
-  const S = await H.session(B, { device, games, store: { settings: { ...SETTINGS, auto: false } } });
+  const S = await H.session(B, { device, games, store: listSeen({ settings: { ...SETTINGS, auto: false } }) });
   try {
     await S.open(games[0], 0);
     await H.until(() => H.has(S.page, '[data-act="pickHead"]'), 30000); await H.sleep(1500); await unfold(S); await H.sleep(500);
@@ -224,6 +259,147 @@ async function multiScenario(B, device) {
       if (!/Your lists/.test(await H.text(S.page))) await H.click(S.page, '[data-act="multiHome"]');
       await capture(S, 'list-home', { wait: 1500 });
     }
+  } finally { await S.close(); }
+  return S;
+}
+
+/* ---------- the games list's own states (1.70.8's design phase: the queue, Real's retries, a list in play, many lists kept, the free look) ---------- */
+const KEYS = gs => gs.map(g => `${g.sport}:${g.id}`);
+const savedN = (S, gs) => gs.filter(g => !!S.store[`pred:${g.sport}:${g.id}`]).length;
+/** Opens a kept list by its id from wherever the panel is: 🎯 (or the list's "‹ Your lists"), then its card. */
+async function openList(S, id) {
+  if (!(await H.click(S.page, '[data-act="multiHome"]'))) { await unfold(S); await H.click(S.page, '[data-act="pickHead"]'); await H.sleep(1200); if (!/Your lists/.test(await H.text(S.page))) await H.click(S.page, '[data-act="multiHome"]'); }
+  await H.until(() => H.has(S.page, `[data-act="multiOpen"][data-id="${id}"]`), 15000);
+  await H.click(S.page, `[data-act="multiOpen"][data-id="${id}"]`); await H.sleep(1500);
+}
+/** In the page's own storage (the script reads it there): f(store-like helpers) — Tampermonkey's values as the script keeps them. */
+const inStore = (S, f, arg) => S.page.evaluate(([src, a]) => new Function('a', `return (${src})(a)`)(a), [f.toString(), arg]);
+
+/**
+ * A 13-game list read four at a time (list-queue), a list where Real failed games beside it (list-retry), then the 13 in play (list-board,
+ * list-live) and, on a desktop, the second panel (second-panel).
+ *  - The queue: the list's first games read by the stand-in, then its calls held (S.stall) so four stay in flight — multiPar's four — and
+ *    the rest wait their turn. The queue's words time a turn by the list's own readings (mxPerRead: the median of their `ms` on bgRead);
+ *    the stand-in reads a game in seconds, so those `ms` are set to 25 minutes — a slow reading, as a deep one with its three calls is
+ *    — and the last games, starting close together, are then the ones whose turn may come after their start ("may start first").
+ *  - Real's retries: a second list (made in storage as 🎯 keeps one) with three of the read games and four Real failed, each marked as
+ *    bgReadOne marks a failure on Real (bgRead: st 'failed', why 'real', rf, n failures, at) — n 1 a minute ago (waiting, no button), n 3 a
+ *    minute ago (waiting, Try again), n 2 four minutes ago (due now — it stays waiting because the four in flight hold every slot) and n 12
+ *    (failed for good, Try again), as tests/v1708_multi_unit.js marks them.
+ *  - In play: the calls let go, every game read, the page's clock 70 minutes past the first start. The games you left are kept up to date
+ *    one a turn (bglTick); this scenario alone replaces BGL_TICK = 18000 and bglTick's 18000 + 7 interval with 3000, so the list's rows are
+ *    read in a minute rather than four.
+ */
+async function mlistScenario(B, device) {
+  const T = FX.MORE.nba, now0 = Date.now(), at = m => Math.round((now0 + m * MIN) / MIN) * MIN;
+  const LIVE = [{ period: 3, min: 4, sec: 10, a: 58, h: 89 }, { period: 4, min: 2, sec: 40, a: 101, h: 99 }, { period: 2, min: 6, sec: 0, a: 44, h: 47 }, { period: 3, min: 9, sec: 30, a: 70, h: 66 }, { period: 4, min: 7, sec: 5, a: 88, h: 92 }, { period: 3, min: 1, sec: 50, a: 84, h: 71 }];
+  const G = [30, 31, 32, 33, 34, 35, 36, 37, 40, 41, 42, 43, 44].map((m, i) => FX.makeGame({ sport: 'nba', id: 880201 + i, away: T[2 * i], home: T[2 * i + 1], T0: at(m), seed: 13 + i, live: LIVE[i % LIVE.length] }));
+  const R = [0, 1, 2, 3].map(i => FX.makeGame({ sport: 'nba', id: 880301 + i, away: T[26 + 2 * i], home: T[27 + 2 * i], T0: at(180 + 10 * i), seed: 41 + i }));
+  const S = await H.session(B, { device, games: [...G, ...R], store: listSeen({ settings: { ...SETTINGS, auto: false, dailyBudget: 500 } }),
+    speed: [['BGL_TICK = 18000', 'BGL_TICK = 3000'], ['setInterval(() => { bglTick(); }, 18000 + 7);', 'setInterval(() => { bglTick(); }, 3000 + 7);']] });
+  try {
+    await S.open(G[0], 0);
+    await H.until(() => H.has(S.page, '[data-act="pickHead"]'), 30000); await H.sleep(1500); await unfold(S); await H.sleep(500);
+    await H.click(S.page, '[data-act="pickHead"]');
+    await H.until(() => H.has(S.page, `[data-act="pickTog"][data-k="nba:${G[12].id}"]`), 30000);
+    for (const g of G) { await H.click(S.page, `[data-act="pickTog"][data-k="nba:${g.id}"]`); await H.sleep(150); }
+    S.latency = 300;
+    await H.click(S.page, '[data-act="pickRead"]');
+    if (!(await H.until(async () => savedN(S, G) >= 3, 240000))) console.log(`   (list-queue: only ${savedN(S, G)} games read before the hold)`);
+    S.stall = true;
+    if (!(await H.until(async () => /Reading 4 at once/.test(await H.text(S.page)), 120000))) console.log('   (list-queue: never four in flight)');
+    const listA = ((S.store.multi && S.store.multi.sets) || []).find(x => x.games && x.games.length === G.length);
+    await inStore(S, keys => { const m = GM_getValue('bgRead', {}) || {}; for (const k of keys) if (m[k] && m[k].st === 'saved') m[k].ms = 25 * 60000; GM_setValue('bgRead', m); }, KEYS(G));
+    if (listA) await openList(S, listA.id);
+    await H.until(async () => /may start first/.test(await H.text(S.page)), 20000);
+    await capture(S, 'list-queue', { wait: 1500 });
+    // ---- Real's retries: a second list, beside the first (its four in flight hold every slot)
+    const readG = G.filter(g => !!S.store[`pred:nba:${g.id}`]).slice(0, 3);
+    await inStore(S, a => {
+      const now = Date.now(), v = GM_getValue('multi', null) || { v: 1, sets: [] };
+      v.sets.push({ id: 'pvretry', made: now, games: a.games });
+      GM_setValue('multi', v);
+      const m = GM_getValue('bgRead', {}) || {}, mk = (n, ago) => ({ st: 'failed', why: 'real', rf: 1, n, at: now - ago, by: 'pv-other-tab', src: 'pick' });
+      m[a.r[0]] = mk(1, 60000); m[a.r[1]] = mk(3, 60000); m[a.r[2]] = mk(2, 4 * 60000); m[a.r[3]] = mk(12, 60000);
+      GM_setValue('bgRead', m);
+    }, { games: [...readG, ...R].map(g => ({ sport: g.sport, id: g.id, label: g.label, start: g.T0 })), r: KEYS(R) });
+    await openList(S, 'pvretry');
+    await capture(S, 'list-retry', { wait: 1500 });
+    // ---- every game read, then in play
+    await S.release(); S.latency = 300;
+    if (!(await H.until(async () => savedN(S, G) === G.length, 360000, 1000))) console.log(`   (the 13-game list: ${savedN(S, G)} read before play)`);
+    await H.sleep(3000);
+    for (const g of G) g.phase = 'live';
+    await S.open(G[0], G[0].T0 - Date.now() + 70 * MIN);
+    await H.until(async () => /LIVE/.test(await H.text(S.page)), 30000); await H.sleep(3000); await unfold(S);
+    if (listA) await openList(S, listA.id);
+    // (the list's rows read one game a turn — bglTick, sped up here: until at most one row still says "its score not read yet", 150 s at most)
+    if (!(await H.until(async () => ((await H.text(S.page)).match(/its score not read yet/g) || []).length <= 1, 150000, 2000))) console.log('   (list-board: some rows never read in play)');
+    await H.sleep(3000);
+    await capture(S, 'list-board', { wait: 1500 });
+    if (await H.click(S.page, '[data-act="multiBoard"][data-k="0"]')) { await H.sleep(1500); await capture(S, 'list-live', { wait: 1500 }); }
+    else console.log('   (list-live: no "Full view" to tap)');
+    if (wanted('second-panel', device)) { await H.click(S.page, '[data-act="dup"]'); await H.sleep(4000); await capture(S, 'second-panel', { wait: 1500, auditHost: 'real-predictor-2' }); }
+  } finally { await S.close(); }
+  return S;
+}
+
+/**
+ * "Your lists" with eight kept lists, all made in storage as 🎯 keeps them (multi: { v, sets }) — no reading of their own:
+ *  one being read in another tab (bgLease naming its first game, as a tab that leads the reading writes it), two pinned, today's,
+ *  upcoming ones, and three of past days with the summary a finished list keeps (s.sum: its tally, at the kind and bar it was counted at).
+ *  ⚙'s daily budget is 0 here, so the reader's gate is shut ('budget'): the lists still to read say why, as multiHomeHtml words it.
+ */
+async function mhomeScenario(B, device) {
+  const T = FX.MORE.nba, now0 = Date.now(), D = 864e5, mk = (i, t, id) => FX.makeGame({ sport: 'nba', id, away: T[(2 * i) % 34], home: T[(2 * i + 1) % 34], T0: Math.round(t / MIN) * MIN, seed: 60 + i });
+  const day0 = new Date(new Date(now0).toLocaleString('en-US', { timeZone: 'America/New_York' })); // (Eastern wall clock, for "today")
+  const left = (24 - day0.getHours()) * 60 - day0.getMinutes(); // (minutes to midnight Eastern)
+  const soon = m => now0 + Math.min(m, Math.max(15, left - 20)) * MIN; // (today's games stay today, however late the build runs)
+  const games = { now: [0, 1, 2, 3].map(i => mk(i, soon(90 + 15 * i), 880401 + i)), pin1: [4, 5, 6].map(i => mk(i, soon(150 + 10 * i), 880411 + i)),
+    today: [7, 8].map(i => mk(i, now0 - 50 * MIN + 10 * i * MIN, 880421 + i)), next: [9, 10, 11].map(i => mk(i, now0 + D + 60 * i * MIN, 880431 + i)),
+    pin2: [12, 13, 14, 15].map(i => mk(i, now0 + 2 * D + 30 * i * MIN, 880441 + i)) };
+  const past = (n, k, i0) => Array.from({ length: n }, (_, i) => ({ sport: 'nba', id: 880500 + i0 + i, label: `${T[(2 * (i0 + i)) % 34].key} @ ${T[(2 * (i0 + i) + 1) % 34].key}`, start: Math.round((now0 - k * D + i * 30 * MIN) / MIN) * MIN }));
+  const L = (id, gs, extra = {}) => ({ id, made: Math.min(...gs.map(g => g.start)) - 2 * 3600e3, games: gs, ...extra });
+  const asL = gs => gs.map(g => ({ sport: g.sport, id: g.id, label: g.label, start: g.T0 }));
+  const sum = (n, l, c) => ({ at: now0 - D, k: 'team', T: 60, r: n, n, t: { l, c, n: l.reduce((a, b) => a + b, 0), nc: c.reduce((a, b) => a + b, 0) }, m: [], g: 'preview', x: [] });
+  const sets = [L('pvnow', asL(games.now)), L('pvpin1', asL(games.pin1), { pin: now0 - 3 * D }), L('pvtoday', asL(games.today)), L('pvnext', asL(games.next), { name: 'Tomorrow night' }),
+    L('pvpin2', asL(games.pin2), { pin: now0 - D, name: 'Weekend slate' }), L('pvold1', past(3, 3, 0), { sum: sum(3, [5, 2, 0, 0, 0, 0], [1, 1, 0, 0]) }),
+    L('pvold2', past(4, 3, 10), { sum: sum(4, [6, 3, 1, 0, 0, 0], [2, 1, 0, 0]) }), L('pvold3', past(2, 6, 20), { pin: now0 - 6 * D, sum: sum(2, [3, 1, 0, 1, 0, 0], [0, 1, 0, 0]) })];
+  const all = Object.values(games).flat(), lead = `nba:${games.now[0].id}`;
+  const S = await H.session(B, { device, games: all, store: listSeen({ settings: { ...SETTINGS, auto: false, dailyBudget: 0 }, multi: { v: 1, sets },
+    bgLease: { by: 'pv-other-tab', at: now0, key: lead, step: "Gathering Real's data", c: 1, keys: { [lead]: "Gathering Real's data" }, list: 'multi:pvnow' } }) });
+  try {
+    await S.open(games.now[0], 0);
+    await H.until(() => H.has(S.page, '[data-act="pickHead"]'), 30000); await H.sleep(1500); await unfold(S); await H.sleep(500);
+    await H.click(S.page, '[data-act="pickHead"]'); await H.sleep(1500);
+    if (!/Your lists/.test(await H.text(S.page))) await H.click(S.page, '[data-act="multiHome"]');
+    await H.sleep(3000);
+    await capture(S, 'list-home-many', { wait: 1500 });
+  } finally { await S.close(); }
+  return S;
+}
+
+/**
+ * The picker with the free look: three games picked (the game on screen and two more); the free look reads a picked game that has no
+ * reading (flListNext: view.pick's games, one a turn), so their lines come in on their own. A draft is in storage as the picker keeps one
+ * (multiDraft: { at, sel }) — two other games picked before and not read —, offered on top ("Your picks from before").
+ */
+async function mpickScenario(B, device) {
+  const T = FX.TEAMS.nba, M = FX.MORE.nba, now0 = Date.now();
+  const games = [FX.makeGame({ sport: 'nba', id: 880601, away: T[0], home: T[1], T0 }), FX.makeGame({ sport: 'nba', id: 880602, away: T[2], home: T[3], T0: T0 + 30 * MIN, seed: 7 }),
+    FX.makeGame({ sport: 'nba', id: 880603, away: T[4], home: T[5], T0: T0 + 60 * MIN, seed: 11 })];
+  const draft = [FX.makeGame({ sport: 'nba', id: 880611, away: M[0], home: M[1], T0: T0 + 90 * MIN, seed: 21 }), FX.makeGame({ sport: 'nba', id: 880612, away: M[2], home: M[3], T0: T0 + 120 * MIN, seed: 22 })];
+  const S = await H.session(B, { device, games: [...games, ...draft], store: listSeen({ settings: { ...SETTINGS, auto: false },
+    multiDraft: { at: now0 - 40 * MIN, sel: draft.map(g => ({ key: `nba:${g.id}`, sport: 'nba', id: g.id, label: g.label, start: g.T0 })) } }) });
+  try {
+    await S.open(games[0], 0);
+    await H.until(() => H.has(S.page, '[data-act="pickHead"]'), 30000); await H.sleep(1500); await unfold(S); await H.sleep(500);
+    await H.click(S.page, '[data-act="pickHead"]');
+    await H.until(() => H.has(S.page, '[data-act="pickTog"][data-k="nba:880603"]'), 30000);
+    for (const g of games) { await H.click(S.page, `[data-act="pickTog"][data-k="nba:${g.id}"]`); await H.sleep(250); }
+    if (!(await H.until(async () => ((await H.text(S.page)).match(/free look|model:|Model/gi) || []).length >= 2, 90000, 1500))) console.log('   (list-picker-freelook: the free look lines did not come)');
+    await H.sleep(2000);
+    await capture(S, 'list-picker-freelook', { wait: 1500 });
   } finally { await S.close(); }
   return S;
 }
@@ -255,6 +431,9 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     for (const [i, [sp]] of GAME_SPORTS.entries()) if (scenWanted(sp, device) || (sp === 'nba' && ['working', 'paused', 'folded', 'settings', 'record', 'problem-log'].some(n => wanted(n, device)))) jobs.push([`${sp} (${device})`, () => gameScenario(B, device, sp, 880001 + i)]);
     if (scenWanted('nokey', device)) jobs.push([`no key (${device})`, () => nokeyScenario(B, device)]);
     if (scenWanted('multi', device)) jobs.push([`games list (${device})`, () => multiScenario(B, device)]);
+    if (scenWanted('mlist', device)) jobs.push([`a 13-game list (${device})`, () => mlistScenario(B, device)]);
+    if (scenWanted('mhome', device)) jobs.push([`many lists kept (${device})`, () => mhomeScenario(B, device)]);
+    if (scenWanted('mpick', device)) jobs.push([`the picker's free look (${device})`, () => mpickScenario(B, device)]);
   }
   try { // (each scenario its own browser context, store and stand-in: JOBS of them side by side)
     let next = 0;
@@ -268,7 +447,14 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
   const off = {}; for (const s of sessions) for (const [k, v] of Object.entries(s.offHosts)) off[k] = (off[k] || 0) + v;
   const report = { built: new Date().toISOString(), seconds: Math.round((Date.now() - t0) / 1000), views: manifest, network: { realGets: sessions.reduce((n, s) => n + s.realGets, 0), blocked, realNonGet: nonGet, stoppedInPage: off }, pageErrors: errs,
     notCovered: VIEWS.flatMap(v => (DEVICES.filter(d => wanted(v.name, d)).filter(d => !manifest.some(m => m.name === v.name && m.device === d && !m.missing)).map(d => `${v.name} (${d})`))) };
+  report.version = H.loadScript().version;
   fs.writeFileSync(path.join(OUT, 'preview.json'), JSON.stringify(report, null, 1));
+  if (AUDIT) {
+    const order = new Map(VIEWS.map((v, i) => [v.name, i]));
+    const { json, md } = A.report(audits.sort((a, b) => order.get(a.view) - order.get(b.view) || a.device.localeCompare(b.device)), { mode: 'live pages', version: report.version, what: `Measured on the live page as the harness drew each view, right after its capture (a list scrolled to its part as in the screenshot), from version ${report.version}.` });
+    fs.writeFileSync(path.join(OUT, 'audit.json'), JSON.stringify(json, null, 1) + '\n'); fs.writeFileSync(path.join(OUT, 'audit.md'), md);
+    console.log(`audit: ${audits.length} views measured → ${path.join(OUT, 'audit.md')}`);
+  }
   fs.writeFileSync(path.join(OUT, 'index.html'), gallery());
   console.log(`\n${manifest.filter(m => !m.missing).length} views written to ${OUT}/ in ${report.seconds} s — open ${path.join(OUT, 'index.html')}`);
   console.log(`network: ${report.network.realGets} GETs answered by the made-up games · requests leaving the page: ${blocked.length} · not-GET to Real: ${nonGet.length} · stopped in the page (Tampermonkey's request: ${Object.entries(off).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'})`);

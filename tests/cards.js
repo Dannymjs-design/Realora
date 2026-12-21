@@ -80,7 +80,7 @@ const stand = (store, mode) => `window.__store = ${JSON.stringify(store)};
   const board = pg => pg.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; if (!r) return null;
     const rows = [...r.querySelectorAll('.row.lbr')].map(x => ({ line: x.querySelector('.lbl')?.textContent.replace(/\s+/g, ' ').trim(), pct: x.querySelector('.lpct')?.textContent, cls: x.querySelector('.lpct')?.className, edge: (x.className.match(/\be-[a-f]\b/) || [''])[0] }));
     const body = r.querySelector('.body'), first = body && body.firstElementChild;
-    return { head: !!r.querySelector('.lbhead'), rows, top: first ? first.className : '', sw: [...r.querySelectorAll('[data-lm]')].map(x => `${x.dataset.lm}${x.classList.contains('on') ? '*' : ''}`).join(','), drop: (r.querySelector('.lbdrop button')?.textContent || ''), cards: r.querySelectorAll('.row:not(.lbr)').length };
+    return { head: !!r.querySelector('.lbhead'), rows, top: first ? first.className : '', ftop: (f => (f ? `${f.className}<${f.previousElementSibling ? f.previousElementSibling.className : ''}` : ''))(r.querySelector('.body > .foot.ftop')), sw: [...r.querySelectorAll('[data-lm]')].map(x => `${x.dataset.lm}${x.classList.contains('on') ? '*' : ''}`).join(','), drop: (r.querySelector('.lbdrop button')?.textContent || ''), cards: r.querySelectorAll('.row:not(.lbr)').length };
   });
   const click = (pg, sel) => pg.evaluate(s => { const el = document.getElementById('real-predictor')?.shadowRoot?.querySelector(s); if (el) el.click(); return !!el; }, sel);
   const grade = p => (p >= 90 ? 'a' : p >= 80 ? 'b' : p >= 70 ? 'c' : p >= 60 ? 'd' : 'f');
@@ -94,7 +94,8 @@ const stand = (store, mode) => `window.__store = ${JSON.stringify(store)};
     check('a live game opens on the Live board: one row a question, each with its chance now — a number in its grade\'s colour, its edge the same', !!B && B.head && B.rows.length >= 2 && B.rows.every(x => /^\d+%$/.test(x.pct) && x.cls.includes(`g-${grade(parseInt(x.pct, 10))}`) && x.edge === `e-${grade(parseInt(x.pct, 10))}`), B && B.rows);
     // (1.69.0: k1 and the review's R4 write a line's minus as the card does — "CLE −7.5" — on the board, the tiles and Top picks)
     check('…one spread row (the newest reading\'s side and line), not one a reading', !!spread && B.rows.filter(x => /CLE [-−]\d/.test(x.line || '')).length === 1, B && B.rows.map(x => x.line));
-    check('the buttons sit on top of the panel (its first row)', /\bfoot\b/.test(B.top) && /\bftop\b/.test(B.top), B.top);
+    // (1.70.10 a: a8 — in play on a desktop too the view's buttons go under the game's tiles, as the phone's since 1.70.6; still above the tabs)
+    check('the buttons sit under the game\'s tiles in play (marked ftop, right after the headline)', /\bftop\b/.test(B.ftop) && /<.*\bheadline\b/.test(B.ftop), B.ftop);
     check('…with Pre-game / Live, Live on', B.sw === 'pre,live*', B.sw);
     await click(pg, '[data-lm="pre"]'); await sleep(400);
     const P = await board(pg);

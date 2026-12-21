@@ -78,7 +78,7 @@ T('9a. the LIVE line marked when the head shows the score (data-hs), its score a
 // F10 — the tiles' time left is the game's, in the tile's own colour
 {
   const S = L();
-  T('10a. the tile head says "17:10 left in the game · on track for …"', () => { const h = S.ladClock({ secs: 1030, tot: 2880, ticks: 1 }, { have: 158, more: 80, kind: 'count' }); return [/17:10<\/span> left in the game · on track for/.test(h), txt(h)]; });
+  T('10a. the tile head says "17:10 left in the game · on track for …"', () => { const h = S.ladClock({ secs: 1030, tot: 2880, ticks: 1 }, { have: 158, more: 80, kind: 'count' }); return [/17:10<\/span> left in the game(?: · |<span class=\"lon\"><span class=\"lsep\"> · <\/span>)on track for/.test(h) /* (1.70.10 (b): \" · on track for X\" in its own span, the tile head's big number on its own line — the words as they were) */, txt(h)]; });
   T('10b. …not in the clock\'s yellow: the tiles\' time left takes the tile\'s colour', () => [/color:\s*inherit/.test(ruleOf('.lhd .lc')), ruleOf('.lhd .lc')]);
 }
 

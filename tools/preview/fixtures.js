@@ -33,6 +33,16 @@ const TEAMS = {
   nhl: [{ id: 9301, key: 'FRB', name: 'Wolves', city: 'Frostburg' }, { id: 9302, key: 'GLC', name: 'Glaciers', city: 'Glacier City' }],
   nfl: [{ id: 9401, key: 'BAY', name: 'Mariners', city: 'Bayview' }, { id: 9402, key: 'RRK', name: 'Rams', city: 'Redrock' }],
 };
+/* more fictional NBA sides, for the games list's own views (a 13-game list, its retries): never the opponents of the six above (pastOf reads
+ * TEAMS only — the other views are as they were), found by /teams/{id} as any side is */
+const MORE = {
+  nba: [['ASH', 'Lynx', 'Ashford'], ['BEL', 'Pioneers', 'Bellmont'], ['CDP', 'Tides', 'Cedar Point'], ['DUN', 'Foxes', 'Dunmore'], ['EWK', 'Kestrels', 'Eastwick'], ['FHV', 'Stags', 'Fairhaven'],
+    ['GLR', 'Otters', 'Glenrock'], ['HBV', 'Ravens', 'Harborview'], ['IRW', 'Cyclones', 'Ironwood'], ['JNB', 'Mustangs', 'Juniper Bay'], ['KGF', 'Wardens', 'Kingsfield'], ['LWM', 'Sparrows', 'Lowmoor'],
+    ['MBK', 'Harriers', 'Millbrook'], ['NGT', 'Badgers', 'Northgate'], ['OKR', 'Tritons', 'Oakridge'], ['PCR', 'Embers', 'Pinecrest'], ['QYH', 'Voyagers', 'Quarry Hill'], ['RDF', 'Monarchs', 'Redfield'],
+    ['STB', 'Breakers', 'Stonebridge'], ['THB', 'Pilots', 'Thornbury'], ['UPF', 'Sentinels', 'Upton Falls'], ['VLM', 'Coyotes', 'Valemont'], ['WBK', 'Ospreys', 'Westbrook'], ['YRW', 'Gales', 'Yarrow'],
+    ['ZPB', 'Mariners', 'Zephyr Bay'], ['AMB', 'Larks', 'Amberly'], ['BCW', 'Bobcats', 'Birchwood'], ['CLW', 'Herons', 'Clearwater'], ['DFW', 'Drifters', 'Driftwood'], ['ELH', 'Elks', 'Elmhurst'],
+    ['FXH', 'Hounds', 'Foxhollow'], ['GRS', 'Granites', 'Greystone'], ['HLW', 'Owls', 'Hollowell'], ['IVP', 'Ivies', 'Ivyport']].map(([key, name, city], i) => ({ id: 9111 + i, key, name, city })),
+};
 const FIRST = ['Marcus', 'Theo', 'Jalen', 'Owen', 'Dario', 'Elias', 'Kofi', 'Ruben', 'Silas', 'Nico', 'Andre', 'Felix', 'Mateo', 'Isaac', 'Tobias', 'Caleb', 'Hugo', 'Victor', 'Leon', 'Jonas', 'Emil', 'Rafael', 'Simon', 'Adrian'];
 const LAST = ['Okafor', 'Lindqvist', 'Brandt', 'Mercer', 'Ashby', 'Calloway', 'Duarte', 'Fenwick', 'Galloway', 'Hartley', 'Ingram', 'Jansen', 'Kessler', 'Lowell', 'Marsh', 'Navarro', 'Oakes', 'Prescott', 'Quinlan', 'Rowe', 'Sterling', 'Tolliver', 'Vance', 'Whitlock', 'Yates', 'Ziegler', 'Abbott', 'Bancroft', 'Corrigan', 'Delaney'];
 
@@ -223,7 +233,7 @@ function answer(games, full, unknown) {
     if (m[3] === 'schedule') return /season=2026/.test(full) ? scheduleOf(fx, t, allTeams(fx.sport)) : { schedule: { sections: [] } };
     return { games: pastOf(fx, t, allTeams(fx.sport)) };
   }
-  if ((m = /^\/teams\/(\d+)\/sport\/(\w+)$/.exec(pth))) { const t = allTeams(m[2]).find(x => x.id === +m[1]); return t ? { team: { ...t, fullName: `${t.city} ${t.name}` } } : {}; }
+  if ((m = /^\/teams\/(\d+)\/sport\/(\w+)$/.exec(pth))) { const t = [...allTeams(m[2]), ...(MORE[m[2]] || [])].find(x => x.id === +m[1]); return t ? { team: { ...t, fullName: `${t.city} ${t.name}` } } : {}; }
   if (/^\/players\/\d+\/sport\/\w+\/seasonfeed$/.test(pth)) return { playerBoxScores: [] };
   if (/^\/odds\/markets$/.test(pth)) return { groups: [], markets: [] };
   if (/^\/comments\//.test(pth)) return { comments: [] };
@@ -233,4 +243,4 @@ function answer(games, full, unknown) {
   return {};
 }
 
-module.exports = { SPORTS, TEAMS, makeGame, gameOf, statsOf, answer, playedShare };
+module.exports = { SPORTS, TEAMS, MORE, makeGame, gameOf, statsOf, answer, playedShare };

@@ -108,7 +108,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await click('[data-act="multiFold"]'); await sleep(300);
   check('…tapped again: behind the fold', !(await q('.best:not(.sgp)')) && !(await q('.best.sgp')));
   await click('[data-act="multiBoard"][data-k="0"]'); await sleep(400);
-  check('"Full view": the rows with their legs\' summary, the best picks and the combos again — the intro too', (await qa('[data-act="multiLg"]')).every(h => /▸ \d+ legs/.test(txt(h))) && !!(await q('.best:not(.sgp)')) && (await qa('.best.sgp')).length > 0 && /Each game is read in full/.test(await look()) && !(await q('[data-act="multiFold"]')));
+  check('"Full view": the rows with their legs\' summary, the best picks and the combos again — the intro too', (await qa('[data-act="multiLg"]')).every(h => /▸ \d+ legs/.test(txt(h))) && !!(await q('.best:not(.sgp)')) && (await qa('.best.sgp')).length > 0 && /Each game is read in full|▸ How this list reads/.test(await look()) /* (1.70.10 d: the full view's intro follows the list's own s.iv rule as the board's does — shown its first 3 minutes, then folded) */ && !(await q('[data-act="multiFold"]')));
   // ── ★ a combo, every open leg ──
   const mineAll = async () => p.evaluate(() => Object.keys(window.__store).filter(k => /^mine:/.test(k)).reduce((t, k) => t + ((window.__store[k] || {}).l || []).length, 0));
   const sb = await q('.best.sgp .nolog [data-act="multiStar"]'), nS = +((txt(sb).match(/these (\d) legs/) || [])[1] || 0);

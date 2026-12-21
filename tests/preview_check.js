@@ -1,12 +1,15 @@
 // The panel preview (tools/preview/build.js) kept honest: it builds every listed view — desktop and, where listed, phone —, each standalone
 // page holds the panel's root and its own text, carries no JavaScript, and opens with no request of its own; the phone pages carry the
 // phone layout's class; and the page made no request that left it (nothing to Real but GETs, nothing anywhere else).
-// Run: node tests/preview_check.js   (Playwright with its Chromium — a cloud container has both; about 5 minutes: it runs the whole build)
-//      PREVIEW_OUT=<dir> node tests/preview_check.js   checks a build already made there instead of building again
+// The measuring audit (tools/preview/audit.js) kept honest too: the build's --audit wrote audit.json and audit.md with every view measured,
+// each in the shape the design pass reads (counts, items with a selector path, the primary numbers, the DOM weight); and the audit of two
+// standalone pages, run twice, writes the same file both times and asks for nothing.
+// Run: node tests/preview_check.js   (Playwright with its Chromium — a cloud container has both; about 15 minutes: it runs the whole build)
+//      PREVIEW_OUT=<dir> node tests/preview_check.js   checks a build already made there (with --audit) instead of building again
 // Ends with "N checks, 0 wrong" and "errors []". It is not part of run_all.js's unit tests (it is a browser test, and slow).
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
-const BUILD = path.join(__dirname, '..', 'tools', 'preview', 'build.js'), H = require('../tools/preview/harness.js');
+const BUILD = path.join(__dirname, '..', 'tools', 'preview', 'build.js'), H = require('../tools/preview/harness.js'), A = require('../tools/preview/audit.js');
 let checks = 0, wrong = 0; const errs = [];
 const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${!ok && got !== undefined ? ` → ${typeof got === 'string' ? got : JSON.stringify(got)}` : ''}`); };
 
@@ -18,7 +21,7 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
   if (!out) {
     out = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-preview-'));
     const t0 = Date.now();
-    try { const log = execFileSync(process.execPath, [BUILD, `--out=${out}`], { encoding: 'utf8', maxBuffer: 64e6, timeout: 20 * 60000 }); console.log(log.split('\n').filter(l => /views written|network:|not built|page errors/.test(l)).join('\n')); }
+    try { const log = execFileSync(process.execPath, [BUILD, `--out=${out}`, '--audit'], { encoding: 'utf8', maxBuffer: 64e6, timeout: 40 * 60000 }); console.log(log.split('\n').filter(l => /views written|network:|not built|page errors/.test(l)).join('\n')); }
     catch (e) { errs.push(`the build failed: ${String(e.stdout || e.message).split('\n').slice(-6).join(' | ')}`); }
     console.log(`(built in ${Math.round((Date.now() - t0) / 1000)} s)`);
   }
@@ -39,6 +42,25 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
       && (device === 'phone' ? /<div class="wrap[^"]*\bph\b/.test(page) : !/<div class="wrap[^"]*\bph\b/.test(page)) && gallery.includes(path.basename(html));
     check(`${v.name} (${device}): page + screenshot, the panel's root, ${text.length} characters of text, no script${device === 'phone' ? ', the phone layout (.wrap.ph)' : ''}, in the gallery`, ok, { page: !!page, png: fs.existsSync(png), text: text.length });
   }
+  // the audit: every built view measured, in its shape
+  const aud = (() => { try { return JSON.parse(fs.readFileSync(path.join(out, 'audit.json'), 'utf8')); } catch { return null; } })();
+  const built = rep.views.filter(m => !m.missing);
+  check('the build\'s audit wrote audit.json and audit.md', !!aud && fs.existsSync(path.join(out, 'audit.md')) && /## By area and device/.test(fs.readFileSync(path.join(out, 'audit.md'), 'utf8')));
+  if (aud) {
+    const keys = ['overflow', 'designedScroll', 'clipped', 'cramped', 'smallType', 'smallNum', 'smallTaps', 'closeTaps', 'contrast'];
+    const missing = built.filter(m => !aud.views.some(v => v.view === m.name && v.device === m.device && !v.missing)).map(m => `${m.name} (${m.device})`);
+    check('every built view was measured', missing.length === 0, missing);
+    const bad = aud.views.filter(v => !v.missing && !(keys.every(k => Array.isArray(v.items[k]) && v.counts[k] === v.items[k].length) && Array.isArray(v.primary) && v.dom && v.dom.elements > 20 && Array.isArray(v.dom.heaviest) && A.AREAS.includes(v.area)
+      && keys.every(k => v.items[k].every(x => typeof x.sel === 'string' && (x.sel.startsWith('.wrap') || x.sel.startsWith('…')))))).map(v => `${v.view} (${v.device})`);
+    check('each measure in its shape: counts that match its items, each item with a selector path, the primary numbers, the DOM weight, an area', bad.length === 0, bad);
+    const tiles = aud.views.find(v => v.view === 'nba-live-tiles' && v.device === 'phone');
+    check('nba-live-tiles (phone): the live total, the margin and the winner\'s chance found among the primary numbers', !!tiles && ['live total', 'margin', 'winner chance'].every(w => tiles.primary.some(p => p.what === w)), tiles && tiles.primary.map(p => p.what));
+  }
+  // the audit of standalone pages: deterministic, offline
+  { const AUD = path.join(__dirname, '..', 'tools', 'preview', 'audit.js'), only = '--only=nba-live-tiles,list-read', runs = [];
+    for (let i = 0; i < 2; i++) { try { execFileSync(process.execPath, [AUD, `--dir=${out}`, only], { encoding: 'utf8', timeout: 5 * 60000 }); runs.push(fs.readFileSync(path.join(out, 'audit-pages.json'), 'utf8')); } catch (e) { errs.push(`audit.js failed: ${String(e.stdout || e.message).split('\n').slice(-3).join(' | ')}`); } }
+    const j = runs[0] ? JSON.parse(runs[0]) : null;
+    check('audit.js on two standalone pages, run twice: the same file both times, four pages measured (desktop and phone), nothing asked', runs.length === 2 && runs[0] === runs[1] && !!j && j.views.length === 4 && j.views.every(v => !v.missing)); }
   // two standalone pages opened as a design tool opens them: no request but the file itself, and the panel drawn where it sits
   const L = await H.launch(), b = L.browser;
   try {

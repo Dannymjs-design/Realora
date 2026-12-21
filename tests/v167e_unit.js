@@ -123,7 +123,7 @@ const row = (pid, teamId, first, last, pos, o) => ({ teamId, playerId: pid, posi
   T('…KC down 4, 5:00 left: "KC down 4 with 5:00 left: a touchdown wins it · KC has the ball, 2nd & 6 at the DEN 40 · KC 2 timeouts left"', () => [/KC down 4 with 5:00 left: a touchdown wins it · KC has the ball, 2nd & 6 at the DEN 40 · KC 2 timeouts left/.test(strip(S2.fdSpreadHtml(g, 'nfl'))), strip(S2.fdSpreadHtml(g, 'nfl'))]);
   const g2 = NFL({ ...ball('a', 2, 6, 40), period: 4, periodName: '4th', timeRemainingMinutes: 9, timeRemainingSeconds: 0, awayTeamScore: 20, homeTeamScore: 24 });
   T('…not before the last 8 minutes, nor in the 3rd', () => [S2.fdSpreadHtml(g2, 'nfl') === '' && S2.fdSpreadHtml(NFL({ period: 3, timeRemainingMinutes: 2 }), 'nfl') === '', S2.fdSpreadHtml(g2, 'nfl')]);
-  T('…wired into the Spread tile beside the cover watch', () => [/const fdS = CS_AVG_DRIVE\[sp\] \? fdSpreadHtml\(g, sp\) : ''/.test(SRC) && /\$\{cw\}\$\{fdS\}\$\{body\}/.test(SRC), 'source']);
+  T('…wired into the Spread tile beside the cover watch', () => [/const fdS = CS_AVG_DRIVE\[sp\] \? fdSpreadHtml\(g, sp\) : ''/.test(SRC) && /\$\{cw\}\$\{fdS\}`\)/.test(SRC) /* (1.70.10 (b): the lines first under the head, the rows after them by ladPart — was ${cw}${fdS}${body}) */, 'source']);
 }
 // ─────────────── §6 the drive on ───────────────
 {

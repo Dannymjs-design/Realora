@@ -91,7 +91,7 @@ const fn = n => (typeof n === 'function' ? n : () => null);
     !r.err && c && r.kind === 'count' && Math.abs(c.on - r.on) < 1e-9 && r.card.pj === 9.43 && r.card.at0 === 6 && r.cardTxt.includes(`on track for ${f1(r.on)}`) && Math.abs(c.v - 9.43) < 1e-9, r.err || [c, r.on, r.card, r.cardTxt]);
   const iS = r.totS ? r.totS.indexOf('Since the in-game reading') : -1, iC = r.totS ? r.totS.indexOf("Corners: 7 in 62'") : -1, iW = r.totS ? r.totS.indexOf('Wait for the drop') : -1;
   check('1c: …drawn on the Total tile (predHtml) under the goals\' rows ("Since the in-game reading…") and before "Wait for the drop", a row of the tile\'s own kind (lw) — never .nolog',
-    !r.err && iS >= 0 && iC > iS && (iW < 0 || iC < iW) && /<div class="lw skct" title="/.test(r.tot) && !/class="[^"]*nolog[^"]*"[^>]*>[^<]*Corners:/.test(r.tot), r.err || r.totS);
+    !r.err && iS >= 0 && iC > iS && (iW < 0 || iC > iW) && /<div class="exw" hidden>(?:(?!<div class="exw").)*<div class="lw skct" title="/.test(r.tot) /* (1.70.10 (b): the context rows — the goals' and the corners' — in the tile's "▸ N more", after the lines and the plans (Wait for the drop first): the owner's "zero … buried primary numbers"; it was before Wait for the drop) */ && /<div class="lw skct" title="/.test(r.tot) && !/class="[^"]*nolog[^"]*"[^>]*>[^<]*Corners:/.test(r.tot), r.err || r.totS);
   check('1d: …and nothing is stored by drawing it (Tampermonkey\'s storage the same before and after)', !r.err && r.rows.length === 1 && !r.stored, r.err || [r.rows, r.stored]);
 }
 
@@ -229,7 +229,7 @@ const fn = n => (typeof n === 'function' ? n : () => null);
   const words = r.err ? '' : `${strip(r.cnt)} ${(r.cnt.match(/title="[^"]*"/g) || []).join(' ')}`;
   check('5d: the rows say no price, odds, value or edge', !r.err && rowsOf(r.cnt).length === 2 && !/\bodds\b|\bprices?\b|\bpriced\b|\bvalue\b|\bedge\b|\$/i.test(words), r.err || words);
   check('5e: (guard) the Total tile\'s goals lines are as they were — the tile without the corners column is the tile with it, less its row',
-    !r.err && r.w && r.wo && r.w.replace(/<div class="lw skct"[^>]*>.*?<\/div>/g, '') === r.wo && JSON.stringify(r.ws) === JSON.stringify(r.wos), r.err || [r.w && r.w.length, r.wo && r.wo.length]);
+    !r.err && r.w && r.wo && r.w.replace(/<div class="lw skct"[^>]*>.*?<\/div>/g, '').replace(/▸ \d+ more/, '▸ N more') === r.wo.replace(/▸ \d+ more/, '▸ N more') /* (1.70.10 (b): the fold's count says one row fewer) */ && JSON.stringify(r.ws) === JSON.stringify(r.wos), r.err || [r.w && r.w.length, r.wo && r.wo.length]);
 }
 // ── 6. (its review, 1) the row on the newest reading's card — the number every corners card on screen shows ──────────────────────────
 const lpOf = h => { const m = /<b class="lp[^"]*"[^>]*>([^<]*)<\/b>/.exec(String(h || '')); return m ? m[1] : null; };

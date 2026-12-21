@@ -198,7 +198,7 @@ const click = (S, act, data = {}) => S.onClick({ target: { closest: () => ({ dat
     check('…what it costs in storage: a few hundred bytes — at most a few kilobytes for a whole 16-game list', bytes > 0 && bytes < 400 && bigBytes > 0 && bigBytes < 3000, { bytes, bigBytes });
     S.view.multi = HOME(S);
     let hh = ''; try { hh = S.multiHomeHtml(); } catch { hh = ''; }
-    check('…its card on "Your lists" says its results from the summary — no reading loaded', /So far — legs 1 in · 1 out · 1 void · 0 open/.test(hh), (hh.match(/So far[^<]*/) || [])[0]);
+    check('…its card on "Your lists" says its results from the summary — no reading loaded', /(?:So far|Final) — legs 1 in · 1 out · 1 void · 0 open/.test(hh) /* (1.70.10 d: a list whose every leg is decided says "Final —", the list's own rule) */, (hh.match(/So far[^<]*/) || [])[0]);
   }
 
   // ── §5 the name, Rename, Pin, Delete ────────────────────────────────────────────────────────────────────────────────────────────────
