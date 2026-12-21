@@ -8,7 +8,7 @@
 //   R-F6 the score read's wait for the socket asks whether the box held is of the score now;
 //   the redraw signature reads the last frame of the box's differential and momentum, not only their counts.
 // (R-F7 is in v17012l_unit §1, R-F8 in v17012_payload_unit, R's cautions on L-2 / L-3 in tests/v17012m.js.)
-// Fix round 7 adds the poll that follows Real's own signs (R7a–c).
+// Fix round 7 adds the poll that follows Real's own signs (R7a–c); fix round 8 its cap, the notice as a sign and the lease through a rest (R7d–f).
 // Fix round 5 adds M-N4 (a read weighed part by part), the NHL ejection baseline, S-1 (a reading's box and bglSeed are whole boxes).
 // Fix round 4 adds the re-checks: M-N1 (a socket frame stamps only what it carries), M-N2, R-N1, R-N2; R-N5 makes the guards compare differences.
 // The worlds are tests/_vt_world.js: the whole script on a virtual clock against a stand-in Real (made-up answers in Real's shapes).
@@ -258,6 +258,13 @@ const S6 = s => +(s / 1000).toFixed(2);
     check('R7b Real\'s data in 30-second batches (clock, score and box together), its store on: about 5 box reads a minute — the 12-s rest and one or two after each batch (before: 14.67) — each batch\'s box on screen within 5 s', nb <= 6.5 && bs.length >= 5 && bs.every(x => x[1] != null && x[1] <= 5000), { perMin: +nb.toFixed(2), batches: bs });
     const d = world({ seconds: 120, scoreEvery: 0, dead: [0, 90], events: [[60000, 'ctx', 'Timeout']] }), sd = statsOf(d), inDead = sd.filter(r => r.at > 2000 && r.at < 59000), after = sd.filter(r => r.at >= 60000 && r.at < 61500);
     check('R7c a dead ball (the clock stopped, nothing new for 90 s): the box read every 12 s (1.70.10\'s cadence; before: every 4 s) — and a stoppage notice in it (a timeout at 60 s) brings a read at the next turn', min(gaps(inDead)) >= 11500 && after.length === 1, { dead: inDead.map(r => S6(r.at)), after: after.map(r => S6(r.at)) });
+    // (fix round 8 — the last review's F1, F3 and F4: each fails on the round-7 build)
+    const e = world({ seconds: 120, scoreEvery: 0, dead: [0, 120], events: [[30000, 'ctx', 'Timeout']] }), se = statsOf(e).filter(r => r.at >= 40000 && r.at < 120000);
+    check('R7d the cap on a sign (LP_SIGN_MS): a notice in a dead ball, the box unchanged, brings the fast level for 12 s at most — from 40 s on the box is read every 12 s again (without the cap, or with it at a minute: every 4.2 s on)', se.length >= 5 && min(gaps(se)) >= 11500, se.map(r => S6(r.at)));
+    const f = world({ seconds: 90, scoreEvery: 0, dead: [0, 90], events: [[30000, 'eph', 'Timeout']] }), sf = statsOf(f), at30 = sf.filter(r => r.at >= 30000 && r.at < 31500);
+    check('R7e Real\'s stoppage notice by its words alone (additionalInfo.ephemeralInfo — no context, no timeout count moved) is a sign: a read at the next turn (before: none until the 12-s rest came round)', at30.length === 1, sf.map(r => S6(r.at)));
+    const h = world({ seconds: 180, scoreEvery: 7000, batch: 30000 }), lw = (h.leaseW || []).map(at => ({ at }));
+    check('R7f a resting poll keeps the lease it took: written again about every 20 s through the rests (before: once, at its first fast read, then lapsed 45 s on)', lw.length >= 6 && Math.max(...gaps(lw)) <= 30000, lw.map(x => S6(x.at)));
   }
   console.log(`${checks} checks, ${wrong} wrong`);
   process.exit(wrong ? 1 : 0);

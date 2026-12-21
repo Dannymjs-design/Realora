@@ -42068,11 +42068,11 @@ Answer with the JSON object described by the response format.`;
   const LIVE_LEVELS = [4000, 6000, 9000, 12000], LIVE_BUSY_MS = 12000, LIVE_BACK1 = 12000, LIVE_BACK1_MS = 5 * 60000, LIVE_BACK2_MS = 10 * 60000, LIVE_STEP_SAME = 30000;
   const LP_LEASE = 'livePollLease', LP_LEASE_MS = 45000, LP_RENEW_MS = 20000; // (the lease renewed every 20 s, free after 45 s — bglLease's cadence)
   const WS_ALIVE_MS = 60000, WS_WAIT_MS = 2000; let boxSoonWs = 0;
-  const lp = { wsKey: '', wsAt: 0, lvl: 0, lag: 0, fresh: 0, key: '', back: 0, backUntil: 0, stepAt: 0, h429: null, u429: 0, t: 0, leaseAt: 0 };
+  const lp = { wsKey: '', wsAt: 0, lvl: 0, lag: 0, fresh: 0, key: '', back: 0, backUntil: 0, stepAt: 0, h429: null, u429: 0, t: 0, leaseAt: 0, leaseKey: '' };
   function lpReset() { lp.lvl = 0; lp.lag = 0; lp.fresh = 0; lp.ws = ''; lp.signAt = 0; lp.signBox = null; }
   const LP_SIGN_MS = 12000; // (fix round 7: after a sign, the fast levels for 12 s at most — until a box that differs lands)
-  /** (fix round 7) The game's watched fields as one string — what a sign is a change of: the board (boardSig — the score, the clock, the period, the status), the stoppage notice, timeouts, bonus, possession. */
-  const lpWatchSig = g => { try { return JSON.stringify([boardSig(g), g.liveNote ?? null, ...STOP_FIELDS.map(k => g[k] ?? null), g.possessionTeamId ?? null]); } catch { return ''; } };
+  /** (fix round 7) The game's watched fields as one string — what a sign is a change of: the board (boardSig — the score, the clock, the period, the status), a new stoppage notice of Real's (the stop sign it put up), timeouts, bonus, possession. */
+  const lpWatchSig = g => { try { return JSON.stringify([boardSig(g), stopSign && stopSign.key === cur.key ? stopSign.at : 0, ...STOP_FIELDS.map(k => g[k] ?? null), g.possessionTeamId ?? null]); } catch { return ''; } }; // (fix round 8 — F3: the notice by the stop sign it put up — stopSee's, one for one stoppage whichever channel told it, its `at` the same while a countdown notice runs; cur.game itself never holds the notice's words: storeGame and the clock read take liveNote off it)
   /** The interval in force now → { ms, tag } (Infinity: no poll — the live check alone). */
   function lpEvery(now = Date.now()) {
     if (now < lp.backUntil) return lp.back < Infinity ? { ms: lp.back, tag: 'back12' } : { ms: Infinity, tag: 'back36' };
@@ -42084,7 +42084,7 @@ Answer with the JSON object described by the response format.`;
   /** Whether this tab may poll the game on screen at the fast levels: no other tab polled it in the last LP_LEASE_MS. */
   function lpLeaseOk(now = Date.now()) { try { const L = gv(LP_LEASE, null), e = L && L[cur.key]; return !e || e.t === TAB_ID || now - (+e.at || 0) > LP_LEASE_MS; } catch { return true; } }
   function lpLeaseTake(now = Date.now()) {
-    if (now - lp.leaseAt < LP_RENEW_MS) return; lp.leaseAt = now;
+    if (now - lp.leaseAt < LP_RENEW_MS) return; lp.leaseAt = now; lp.leaseKey = cur.key;
     try { const L = gv(LP_LEASE, null) || {}, o = {}; for (const [k, e] of Object.entries(L)) if (k !== cur.key && e && now - (+e.at || 0) < 60000) o[k] = e; o[cur.key] = { t: TAB_ID, at: now }; gs(LP_LEASE, o); } catch { /* the 12 s as before */ }
   }
   /** One polled answer of the game on screen: the score its box is of (pushBoxSc's [away, home], or null) against the score the panel
@@ -42119,13 +42119,14 @@ Answer with the JSON object described by the response format.`;
       if (!boxFastPlay(g, watch.sport)) { lpReset(); lp.t = 0; return; } // (a break: 4 s again when play resumes)
       if (!latestRec(cur.preds) || !boxReaders(watch)) { lp.t = 0; return; }
       // (1.70.12, fix round 7 — the poll follows Real's own signs: the fast levels only while Real is showing something new for the game on
-      //  screen — a change in its watched fields (the score, the clock, the period, the status, the stoppage notice, timeouts, bonus,
+      //  screen — a change in its watched fields (the score, the clock, the period, the status, a new stoppage notice, timeouts, bonus,
       //  possession), by the store look or a /light answer. After a sign the poll runs at its level until a box lands that differs from the
       //  one held, LP_SIGN_MS at most; then it rests at BOX_FAST_MS (1.70.10's 12 s) until the next sign. No read of its own: cur.game, as
       //  the store look and the /light reads leave it)
       const ws = lpWatchSig(g); if (ws !== lp.ws) { lp.ws = ws; lp.signAt = now; lp.signBox = boxSigNow; }
       let ev = lpEvery(now);
       if (ev.ms < BOX_FAST_MS && !(now - lp.signAt < LP_SIGN_MS && boxSigNow === lp.signBox)) ev = { ms: BOX_FAST_MS, tag: 'rest' };
+      if (ev.tag === 'rest' && lp.leaseKey === cur.key && now - lp.leaseAt < LP_LEASE_MS) lpLeaseTake(now); // (fix round 8 — F4: a resting poll keeps the lease it took — renewed every 20 s while this tab is the game's poller, in front, the panel open —, so a second visible tab on the game stays at 1.70.10's cadences through a rest and the two never both start a fast read at the next sign; a tab that never took it, or let it lapse, takes none here)
       lpTime(ev.tag, now);
       if (!(ev.ms < Infinity)) return;
       if (now - Math.min(+cur.boxAt || 0, boxWholeAt()) < ev.ms || now - boxFastAt < ev.ms || now < boxFastRest || now - lastLiveCheck < 3000) return; // (fix round 4 — M-N1: a frame of player rows alone never stands for the whole box's turn)
@@ -45902,11 +45903,19 @@ Answer with the JSON object described by the response format.`;
     singles.sort((a, b) => b.c - a.c);
     return { singles, combos: [], more: {}, warm: true };
   }
+  /** (1.70.12, fix round 8 — the last review's F2) A basketball period line 1.70.12 (p) added — a period's Winner row, or any line of a
+   *  period the panel filled in itself (the measured split before the game, the tracker's number in play: gen.prd's source other than the
+   *  reading's own row, 'c') — is no leg of a games list. The list's best picks are 12 in all and 3 a game by chance (multiTop), and before
+   *  this each basketball game's period winners — a favourite's 1st quarter, 1st half, 2nd half and 4th quarter, the same call as its game
+   *  pick four times over — took those places from Claude's own picks (six games: a 65 % spread of Claude's left out for period winners at
+   *  65 %). A list's legs are of the kinds they were of in 1.70.11; the Periods box on Team picks shows the period lines, each with its
+   *  cards. A reading saved before 1.70.12 has no gen.prd and no Winner row: its lines as before. */
+  const prdNoLeg = (t, rec) => { const sp = rec?.sport, id = t?.gen ? prdOfMk(t.market) : null; if (!id || !PRD_LG[sp] || !PRD_LG[sp].includes(id)) return false; const z = rec?.gen?.prd?.[id]; return /\bWinner$/i.test(String(t.market || '').trim()) || (Array.isArray(z) && z[2] !== 'c'); };
   /** A game's team legs: the team lines its reading shows at your bar (sgpLines: Claude's and the panel's own, a safer line where it is
    *  shown) under SGP_SURE — never a prop. → [{ gi, ref, t, alt, c }], the likeliest first. */
   function multiLegs(rec, gi, T, mode = 'main', kind = 'team') {
     // (1.53 — item 14: "no alt lines by default — an alt section — and player props": the main lines, or the alt lines apart; props too)
-    let lines = []; try { lines = sgpLines(rec, T).filter(x => !!x.alt === (mode === 'alt')); } catch { lines = []; }
+    let lines = []; try { lines = sgpLines(rec, T).filter(x => !!x.alt === (mode === 'alt') && !(!x.isProp && prdNoLeg(x.t, rec))); } catch { lines = []; } // (1.70.12, fix round 8: prdNoLeg — the period lines 1.70.12 added are no legs of a list)
     const out = multiOut(rec); // (1.63.2: a player the list's late-news check found ruled out or left out — his props are no legs)
     return lines.filter(x => (kind === 'both' || (kind === 'props') === !!x.isProp) && !(x.isProp && out.some(n => samePl(n, x.t.player)))) // (1.63.2: team picks, props or both — the list's choice; team picks as the picker says)
       .map(x => ({ gi, ref: x.ref, t: x.t, alt: !!x.alt, isProp: !!x.isProp, c: Math.round(x.alt ? +x.t.alt_confidence : +x.t.confidence) }))

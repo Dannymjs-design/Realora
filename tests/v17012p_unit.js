@@ -21,7 +21,7 @@ const SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'r
 const BASE_REF = 'dce1821', BASE_SRC = gitShow(BASE_REF);
 const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, false, `threw: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`); } check(what, !!r[0], r[1]); };
 const has = (src, n) => new RegExp(`(?:function\\*?|const|let|var)\\s+${n}\\b`).test(src);
-const NAMES = ['prdInBox', 'cur', 'trackPick', 'supportOf', 'genLines', 'genKind', 'prdSplit', 'prdBrief', 'prdPicksLine', 'prdGate', 'prdVis', 'prdBoxHtml', 'prdRatio', 'PRD', 'PRD_LG', 'gradeGen', 'settings', 'cardsHtml', 'mbToggle', 'mbLoad', 'mbHtml', 'view'];
+const NAMES = ['prdNoLeg', 'multiLegs', 'multiTop', 'prdInBox', 'cur', 'trackPick', 'supportOf', 'genLines', 'genKind', 'prdSplit', 'prdBrief', 'prdPicksLine', 'prdGate', 'prdVis', 'prdBoxHtml', 'prdRatio', 'PRD', 'PRD_LG', 'gradeGen', 'settings', 'cardsHtml', 'mbToggle', 'mbLoad', 'mbHtml', 'view'];
 const L1 = s => load(NAMES.filter(n => has(s, n)), { settings: { minConf: 75, totalsHigh: true, learn: true } }, { src: s });
 const S = L1(SRC), B = BASE_SRC ? L1(BASE_SRC) : null;
 for (const n of NAMES) if (!(n in S)) S[n] = /^[A-Z_]+$/.test(n) ? undefined : () => null; // (a copy without a piece — RP_FILE=1.70.10 —: its checks wrong, never the file stopped)
@@ -231,6 +231,23 @@ const { PRD_GOLDEN } = require('./_prd_golden');
 }
 // ---------- F. I-1 and m-2 (review M): a deep men's college reading whose check answer holds Q1–Q4 rows and a quarter read — the picks request
 //  holds no quarter and the reading keeps its own halves; the first step kept (r1Keep) holds no quarter either
+// ---------- fix round 8 (the last review's F2): the period lines 1.70.12 added are no legs of a games list
+{
+  const pick = (m, pk, c) => ({ market: m, pick: pk, team: 'DET', counts: 'score', confidence: c, reason: 'r' });
+  const recOf = (pred, gen, sport = 'nba') => ({ at: Date.now(), kind: 'pre', sport, label: 'BOS @ DET', names, pred, gen });
+  const predA = { ...PRED(100, 116), winner: { team: 'DET', win_probability: 80 }, team_picks: [pick('Spread', 'DET -3.5', 77), pick('Moneyline', 'DET', 80)] };
+  let gA = null, gC = null; try { gA = genOf(S, 'nba', predA); gC = genOf(S, 'nba', { ...predA, period_points: [{ period: 'H1', away: 48, home: 58 }, { period: 'H2', away: 52, home: 58 }] }); } catch { /* the checks below say so */ }
+  S.cur.game = null; S.cur.sport = 'nba';
+  const legsOf = rec => { let L = []; try { L = S.multiLegs(rec, 0, 60) || []; } catch { L = []; } return L; }, isPrd = l => !!l.t.gen && /^(1st|2nd|3rd|4th) (half|quarter)\b/i.test(l.t.market);
+  T('F2a. the fixture is a real one: genLines gives the NBA game its period Winner rows, at 60 %+ (DET by 16), and gen.prd says the panel filled every period itself', () => { const w = (gA?.team || []).filter(t => / Winner$/.test(t.market)); return [w.length === 4 && w.every(t => t.pick === 'DET' && +t.confidence >= 60) && Object.values(gA.prd || {}).length === 4 && Object.values(gA.prd).every(z => z[2] === 'm'), { w: w.map(t => `${t.market} ${t.confidence}`), prd: gA && gA.prd }]; });
+  T('F2b. a games list\'s legs of that game: Claude\'s two picks — no period line of the panel\'s own (before: its four period winners were legs)', () => { const L = legsOf(recOf(predA, gA)), m = L.map(l => `${l.ref} ${l.t.market}`); return [L.length >= 2 && L.some(l => l.ref === 'T1') && L.some(l => l.ref === 'T2') && !L.some(isPrd), m]; });
+  T('F2c. six such games: every game\'s two Claude picks are among the list\'s 12 best (before: the period winners took the places — a later game\'s spread left out)', () => { const all = []; for (let g = 0; g < 6; g++) { let L = []; try { L = S.multiLegs(recOf(predA, gA), g, 60) || []; } catch { L = []; } all.push(...L); } all.sort((a, b) => b.c - a.c); const top = S.multiTop(all); return [top.length === 12 && [0, 1, 2, 3, 4, 5].every(g => top.filter(l => l.gi === g && !l.t.gen).length === 2), top.map(l => `${l.gi}:${l.t.market}`)]; });
+  T('F2d. the rule itself: a period\'s Winner row never; a line of a period the panel filled in (the measured split) never; a line of a period the reading gave its own row for stays a leg as in 1.70.11', () => { const rC = recOf(predA, gC), row = m => (gC?.team || []).find(t => t.market === m), h1s = row('1st Half Spread'), h1w = row('1st Half Winner'), q1 = (gC?.team || []).find(t => /^1st Quarter /.test(t.market) && !/Winner/.test(t.market));
+    return [!!h1s && !!h1w && !!q1 && gC.prd.H1[2] === 'c' && gC.prd.Q1[2] === 'm' && S.prdNoLeg(h1s, rC) === false && S.prdNoLeg(h1w, rC) === true && S.prdNoLeg(q1, rC) === true, { prd: gC && gC.prd, h1s: !!h1s, h1w: !!h1w, q1: q1 && q1.market }]; });
+  T('F2e. left alone: a reading saved before 1.70.12 (no gen.prd), another sport\'s part line, a pick of Claude\'s named like a period, a prop', () => { const g = { gen: 1, market: '1st Half Spread', pick: 'DET -2.5', team: 'DET', counts: 'score', confidence: 70 };
+    return [S.prdNoLeg(g, { sport: 'nba', gen: { team: [g] } }) === false && S.prdNoLeg(g, { sport: 'nfl', gen: { team: [g], prd: { H1: [1, 2, 'm'] } } }) === false && S.prdNoLeg({ ...g, gen: undefined, market: '1st Half Winner' }, { sport: 'nba', gen: { prd: { H1: [1, 2, 'm'] } } }) === false && S.prdNoLeg({ gen: 1, market: '1st Quarter Points', player: 'A B' }, { sport: 'nfl' }) === false, null]; });
+}
+
 const i1 = (async () => {
   const kindOf = b => { const t = JSON.stringify(b); return t.includes('THE PREDICTION (JSON)') ? 'review' : t.includes('# THE READING (fixed)') ? 'picks' : t.includes('# YOUR READING (to check)') ? 'check' : 'reading'; };
   const sink = [], READ = () => ({ summary: 's', winner: { team: 'HOM', win_probability: 64, projected_score: 'AWY 70 - HOM 76' }, projected_points: { away: 70, home: 76 }, team_picks: [], player_props: [], player_projections: [], key_factors: ['k'], risks: ['r'], poll_picks: [], team_stats: [],
