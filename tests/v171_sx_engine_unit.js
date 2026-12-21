@@ -232,7 +232,7 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     const sel = { k: 'p', sp: 'nba', id: '101', n: 'Avery Stone' };
     const sn = S.sxSnaps(sel, { stat: 'pts', part: 'full', from: { mk: 'Points', line: 26.5, proj: 27.3 } }, [g(30), g(24), g(11)]);
     check('2i the lines to snap to: the deep link\'s own (26.5) and the projection (27.3 → 27.5) for the same stat; L10 median 24 → 24.5 (a whole number goes up the half); the season average 21.7 → 21.5',
-      JSON.stringify(sn) === JSON.stringify([{ k: 'posted', label: 'Posted', v: 26.5 }, { k: 'proj', label: 'Proj', v: 27.5 }, { k: 'l10', label: 'L10', v: 24.5 }, { k: 'szn', label: 'SZN', v: 21.5 }]), sn);
+      JSON.stringify(sn) === JSON.stringify([{ k: 'posted', label: 'Posted', v: 26.5 }, { k: 'proj', label: 'Proj', v: 27.5, x: 27.3 }, { k: 'l10', label: 'L10', v: 24.5 }, { k: 'szn', label: 'SZN', v: 21.5 }]), sn); // (1.71.1: the projection's own number kept as x — its chip says "Proj 27.3", a tap sets 27.5)
     check('2j …not the deep link\'s own for another stat or part (rebounds; points 1Q); a margin snaps to the line that pushes at it (a median of +2 → −2); a yes / no has none',
       !S.sxSnaps(sel, { stat: 'reb', part: 'full', from: { mk: 'Points', line: 26.5 } }, [g(9)]).some(x => x.k === 'posted') && !S.sxSnaps(sel, { stat: 'pts', part: 'q1', from: { mk: 'Points', line: 26.5 } }, [g(9)]).some(x => x.k === 'posted')
       && S.sxSnaps({ k: 't', sp: 'nba', id: '1' }, { stat: 'mar', lens: 'game' }, [g(6), g(-2)])[0].v === -2 && !S.sxSnaps(sel, { stat: 'dd' }, [g(1)]).length);
