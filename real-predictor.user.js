@@ -504,7 +504,7 @@
           setTimeout(() => { let a = null; try { a = JSON.parse(d.slice(i)); } catch (e) { a = null; } try { take(Array.isArray(a) && a[0] === WS_EVENT && a[1] && typeof a[1] === 'object' ? a[1] : null, at); } catch (e) { /* only listening */ } }, 0);
         } catch (e) { /* never in Real's way */ }
       };
-      const P = new Proxy(WS0, { construct(t, args, nt) { const sock = Reflect.construct(t, args, nt); try { sock.addEventListener('message', onMsg); } catch (e) { /* Real's socket as it was */ } return sock; } });
+      const P = new Proxy(WS0, { construct(t, args, nt) { const sock = Reflect.construct(t, args, nt); try { EventTarget.prototype.addEventListener.call(sock, 'message', onMsg); } catch (e) { /* Real's socket as it was */ } /* (1.70.12, fix round 2 — R-F7: EventTarget's own method, never the socket's — a subclass's override never sees our listener) */ return sock; } });
       win.WebSocket = P;
       return true;
     } catch (e) { return false; }
@@ -951,7 +951,7 @@
       const f0 = RP && RP[fn];
       if (typeof f0 !== 'function') continue;
       RP[fn] = function () {
-        let fid = null, ejId = null, ejFeed = false, bx = null; try { if (!ownResp.has(this)) { const u = String(this.url || ''); heardAnswer(u, this.status); if (fn === 'json' && this.status === 200) bx = pageBoxOf(u); const m = fn === 'json' && u.startsWith(API) ? /\/games\/(\d+)\/sport\/soccer\/feed\b|\/livefeed\/all\/feed\b/.exec(u) : null; if (m) fid = m[1] || '*'; const q = fn === 'json' && u.startsWith(API) ? /\/games\/(\d+)\/sport\/nhl\/(feed|plays)\b|\/livefeed\/all\/feed\b/.exec(u) : null; if (q) { ejId = q[1] || '*'; ejFeed = q[2] === 'feed'; } } } catch { /* only listening */ }
+        let fid = null, ejId = null, ejFeed = false, bx = null; try { if (!ownResp.has(this)) { const u = String(this.url || ''); heardAnswer(u, this.status); if (fn === 'json' && this.status === 200 && !ownUrls.has(u)) bx = pageBoxOf(u); /* (1.70.12, fix round 2 — R-F3: the panel's own read through Real's reader is never "heard from Real's page") */ const m = fn === 'json' && u.startsWith(API) ? /\/games\/(\d+)\/sport\/soccer\/feed\b|\/livefeed\/all\/feed\b/.exec(u) : null; if (m) fid = m[1] || '*'; const q = fn === 'json' && u.startsWith(API) ? /\/games\/(\d+)\/sport\/nhl\/(feed|plays)\b|\/livefeed\/all\/feed\b/.exec(u) : null; if (q) { ejId = q[1] || '*'; ejFeed = q[2] === 'feed'; } } } catch { /* only listening */ }
         const out = f0.apply(this, arguments);
         if (bx) { try { out.then(j => { try { boxFromPage(bx.id, bx.sport, j); } catch { /* only listening */ } }, () => {}); } catch { /* only listening */ } } // (1.70.12 (l): Real's page's own box of the game on screen — boxFromPage)
         if (ejId) { try { out.then(j => { try { if (ejId !== '*') ejHear(ejId, j, 'nhl', ejFeed); else for (const gid of new Set((j?.plays || []).filter(x => x?.sport === 'nhl' && /penalt/i.test(String(x?.type || ''))).map(x => x.gameId))) ejHear(gid, (j.plays || []).filter(x => x?.gameId === gid)); } catch { /* only listening */ } }, () => {}); } catch { /* only listening */ } } // (1.70.0 (d) D1: an NHL ejection from the feeds Real's page reads itself — ejHear)
@@ -1068,6 +1068,7 @@
    * before it goes, so the work between a turn and its fetch never eats into the next one's gap) — never sooner than it would have gone,
    * never a read more. */
   let lastSent = 0;
+  let boxSent = { key: '', at: 0 }; // (1.70.12, fix round 2 — R-F4: when a /stats of the game on screen was last actually sent, whoever asked — boxSentSee)
   async function throttle(gap = 120) {
     const now = Date.now();
     const at = Math.max(now, nextSlot);
@@ -1215,7 +1216,7 @@
       const alt = 'https://mobileweb.realapp.com' + path, mark = u => ownUrls.set(u, (ownUrls.get(u) || 0) + 1); // (the store may read Real's signed-out server instead)
       mark(url); mark(alt); ownStatus.delete(url); ownStatus.delete(alt);
       let j = null, st = 0, err = null;
-      lastSent = Math.max(lastSent, Date.now()); // (1.70.5: the gap is counted from the read as it goes — throttle)
+      lastSent = Math.max(lastSent, Date.now()); boxSentSee(path); // (1.70.5: the gap is counted from the read as it goes — throttle)
       try { j = await withLimit(fn(url, { method: 'GET', ...(ctl ? { signal: ctl.signal } : {}) }), late); }
       catch (e) { err = e; st = +(e && e.statusCode) || ownStatus.get(url) || ownStatus.get(alt) || 0; } // (an error whose body isn't Real's JSON: its status from the answer itself)
       finally { setTimeout(() => { for (const u of [url, alt]) { const n = (ownUrls.get(u) || 1) - 1; if (n > 0) ownUrls.set(u, n); else { ownUrls.delete(u); ownStatus.delete(u); } } }, 2000); }
@@ -1343,7 +1344,7 @@
       const ctl = typeof AbortController === 'function' ? new AbortController() : null, late = () => { ctl?.abort(); note('Real didn\'t answer in time', `${pat} — given up after ${READ_LIMIT / 1000} s`); };
       if (signal && ctl) { const ab = () => ctl.abort(); signal.addEventListener('abort', ab, { once: true }); unhook = () => signal.removeEventListener('abort', ab); } // (1.28: a Cancel stops it at once)
       const credsUsed = appCreds;
-      lastSent = Math.max(lastSent, Date.now()); // (1.70.5: the gap is counted from the read as it goes — throttle)
+      lastSent = Math.max(lastSent, Date.now()); boxSentSee(path); // (1.70.5: the gap is counted from the read as it goes — throttle)
       const r = await withLimit(nativeFetch(API + path, { method: 'GET', headers: used, ...(credsUsed ? { credentials: credsUsed } : {}), ...(ctl ? { signal: ctl.signal } : {}) }).catch(e => { if (ctl?.signal.aborted) return null; throw e; }), late);
       if (signal && signal.aborted) throw cancelErr();
       if (!r) return null;
@@ -33896,8 +33897,10 @@ Answer with the JSON object described by the response format.`;
     });
     // (1.70.12, fix round 1 — L-2 / L-3: a press in the panel and the mouse over it, for boxDraw — one pair of listeners on the panel, none per row)
     root.addEventListener('pointerdown', () => { bdPress = Date.now(); }, true);
-    if (!bdDocOn && typeof document.addEventListener === 'function') { bdDocOn = true; const up = () => { bdPress = 0; }; document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', up, true); }
-    if (host && typeof host.addEventListener === 'function') { host.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') bdHover = true; }); host.addEventListener('pointerleave', () => { bdHover = false; }); }
+    if (!bdDocOn && typeof window !== 'undefined' && typeof window.addEventListener === 'function') { bdDocOn = true; const up = () => { bdPress = 0; }; // (fix round 2 — R's cautions: cleared on a lift or a cancel heard on window, on blur and when the tab hides; a selection's wait from its last change)
+      window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true); window.addEventListener('blur', () => { bdPress = 0; bdHover = false; });
+      if (typeof document.addEventListener === 'function') { document.addEventListener('visibilitychange', () => { if (document.hidden) { bdPress = 0; bdHover = false; } }); document.addEventListener('selectionchange', () => { bdSelAt = Date.now(); }); } }
+    if (host && typeof host.addEventListener === 'function') { const hov = () => { try { return typeof matchMedia === 'function' && matchMedia('(hover: hover)').matches; } catch { return false; } }; host.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && hov()) bdHover = true; }); host.addEventListener('pointerleave', () => { bdHover = false; }); } // (the hover rule for a mouse only, where the device hovers — a phone never sits at one draw in 4 s)
     root.addEventListener('pointerdown', e => {
       if (!e.pointerType || e.pointerType === 'mouse') return;
       if (e.isPrimary === false) return; // (review: a second finger never touches the drag of the first)
@@ -41830,10 +41833,14 @@ Answer with the JSON object described by the response format.`;
   /** One read of the game's live box (/stats) into the panel — the players' lines, the period rows, the team box, the injuries — when the
    *  same game is still on screen and `still()` (a live check that a newer one took over writes nothing). null: nothing was written;
    *  else { at }: the box's time (cur.boxAt), 0 when Real gave no answer. */
+  /** (1.70.12, fix round 2 — R-F4) A /stats of the game on screen actually sent, whoever asked (the poll, a score, the end, the live check, a
+   *  reading's gathering, raTick, a read's own retry): the 3-s mark the live paths keep is stamped here. */
+  function boxSentSee(path) { try { const w = cur.watch; if (w && path === `/games/${w.id}/sport/${w.sport}/stats`) boxSent = { key: cur.key, at: Date.now() }; } catch { /* the mark as it was */ } }
+  const boxMark = () => Math.max(boxStart.key === cur.key ? +boxStart.at || 0 : 0, boxSent.key === cur.key ? +boxSent.at || 0 : 0);
   async function readLiveBox(watch, still = () => true, how = 'check') {
     // (1.70.12 (l): at most one /stats start in BOX_SCORE_GAP (3 s) for the game on screen, whatever asks — the poll, a score, the end, the
     //  live check: a read asked sooner waits for that mark, counted as under way from it — boxFlying, so nothing starts beside it)
-    const now0 = Date.now(), from = Math.max(now0, boxStart.key === cur.key ? (+boxStart.at || 0) + BOX_SCORE_GAP : 0); boxFlying.add(from); boxStart = { key: cur.key, at: from }; // (1.66 (c): the box reads under way, by when each began — boxScoreFire: never two at once; boxStart: the game's last read began then — at most one a score's every BOX_SCORE_GAP)
+    const now0 = Date.now(), m0 = boxMark(), from = Math.max(now0, m0 ? m0 + BOX_SCORE_GAP : 0); /* (fix round 2 — R-F4: from the last one actually sent too) */ boxFlying.add(from); boxStart = { key: cur.key, at: from }; // (1.66 (c): the box reads under way, by when each began — boxScoreFire: never two at once; boxStart: the game's last read began then — at most one a score's every BOX_SCORE_GAP)
     try { if (from > now0) { await sleep(from - now0); if (!still() || !cur.watch || cur.watch.id !== watch.id || document.hidden) return null; } return await readLiveBox0(watch, still, how); } // (a tab hidden while it waited: nothing read)
     finally { boxFlying.delete(from); if (!boxFlying.size && boxAfter) { const a = boxAfter; boxAfter = null; setTimeout(() => boxScoreFire(a.key, a.at, a.floor), 0); } } // (a score that came while it was under way: its own game's read as soon as it lands — keyed by the score's game, never the read's)
   }
@@ -41907,7 +41914,7 @@ Answer with the JSON object described by the response format.`;
   function endBoxFire(key) {
     try {
       const watch = cur.watch;
-      if (!watch || cur.key !== key || !cur.game || playedOut(cur.game) || document.hidden) return; // (the final's wrap-up reads the box)
+      if (!watch || cur.key !== key || !cur.game || playedOut(cur.game) || document.hidden || !view.open) return; // (the final's wrap-up reads the box) (fix round 2 — R-F1: folded, the live check's read alone)
       if (liveChecking || boxReadP || !canRead() || Date.now() - clientOff < 60000 || pausedFor() > 0 || staleFor() > 0 || !boxReaders(watch)) return;
       if (Date.now() - (+cur.boxAt || 0) < 4800) return; // (the box is a few seconds old already)
       boxReadP = readLiveBox(watch, () => cur.key === key, 'end').then(r => { if (r) boxDraw(); }).catch(() => {}).finally(() => { boxReadP = null; }); // (1.70.12 (l): drawn by boxDraw — once a second at most, only when what the box shows moved)
@@ -41916,6 +41923,9 @@ Answer with the JSON object described by the response format.`;
   const BOX_SOON_MS = 4800, BOX_OWE_MAX = 1; // (1.66 (c): 8 s → 4.8 s, and the box's 30 s age, the minute between these reads and the 20 s after a live check gone — the read is at once)
   /** 1.66 (c) review — a score's box read at once only when the game's last box read began BOX_SCORE_GAP (6 s; 3 s since 1.70.12 (l)) ago or more; else one read
    *  set for 6 s after that one, and later scores fold into it (basketball's baskets every few seconds: at most one read in 6 s). */
+  const BOX_SCORE_GAP_OLD = 6000; // (1.70.12, fix round 2 — R-F5: 1.70.10's — a tab without the game's lease)
+  /** (fix round 2 — R-F6) The box held is of the score the panel knows now (its own score — pushBoxSc). */
+  const boxOfScore = key => { try { const b = boxLast, g = cur.game; if (!b || b.key !== key || !g) return false; const sc = pushBoxSc(b.st); return !!sc && sc[0] === (+g.awayTeamScore || 0) && sc[1] === (+g.homeTeamScore || 0); } catch { return false; } };
   const BOX_SCORE_GAP = 3000; // (1.70.12 (l): 6 s → 3 s — the user, Dec 21 2026: "Eliminate the ~30-second lag on displayed live game stats"; one number for every box read of the game on screen, the poll's too: readLiveBox's mark)
   let boxSoonT = null, boxSoonDue = 0, boxSoonKey = '', boxSoonAt = 0, boxSoonGot = 0, boxSoonFor = 0, boxReadP = null, boxAfter = null; // (boxSoonGot: the time of the box it brought; boxSoonFor: the latest score it was asked for; boxAfter: { key, at, floor } — a score a read under way began before)
   let boxStart = { key: '', at: 0 }, boxGapT = null, boxGap = null; // (boxStart: the last box read's game and start; boxGap: { key, at } — the score read waiting out BOX_SCORE_GAP)
@@ -41957,8 +41967,9 @@ Answer with the JSON object described by the response format.`;
       else boxSoonKey = key;
     } catch { /* the live check reads the box */ }
   }
-  /** The guards every box read a score brings keeps: the game on screen in play, the tab in front, Real readable, nothing paused or stale, something on screen reading the box. */
-  const boxScoreOk = (watch, key) => !!watch && cur.key === key && !!cur.game && isLive(cur.game) && !document.hidden && canRead() && !(Date.now() - clientOff < 60000) && !(pausedFor() > 0) && !(staleFor() > 0) && boxReaders(watch);
+  /** The guards every box read a score brings keeps: the game on screen in play, the panel open (1.70.12, fix round 2 — R-F1: folded, no box
+   *  read but the live check's own), the tab in front, Real readable, nothing paused or stale, something on screen reading the box. */
+  const boxScoreOk = (watch, key) => !!watch && cur.key === key && !!view.open && !!cur.game && isLive(cur.game) && !document.hidden && canRead() && !(Date.now() - clientOff < 60000) && !(pausedFor() > 0) && !(staleFor() > 0) && boxReaders(watch);
   /** 1.66 (c) — the box read for a score seen at `at`, now: nothing when a read began after it (the score's own is under way or done); one
    *  under way that began before it → the next one the moment it lands (boxAfter). Its review: with `floor`, at most one read in
    *  BOX_SCORE_GAP a game (boxGapSet — the 4.8 s second read of an event sport has none); a read made counts as boxFastTick's (it waits its
@@ -41967,16 +41978,16 @@ Answer with the JSON object described by the response format.`;
     try {
       const watch = cur.watch, now = Date.now();
       if (!boxScoreOk(watch, key)) return;
-      if (+cur.boxAt >= at || [...boxFlying].some(f => f >= at)) return; // (a box read after the score: it has it)
+      if ([...boxFlying].some(f => f >= at) || (+cur.boxAt >= at && !(boxHeard.key === key && boxHeard.at === +cur.boxAt && !boxOfScore(key)))) return; // (a box read after the score: it has it) (fix round 2 — R-F6: a box heard from Real after the score has it only when it is of the score now)
       if (now < boxFastRest) return; // (Real didn't answer the last: a minute's rest)
       if (now < lp.backUntil && !(lp.back < Infinity)) return; // (1.70.12 (l): Real's rate limit twice in 5 minutes — the live check's 36 s alone)
       if (boxFlying.size) { const was = boxAfter && boxAfter.key === key ? boxAfter : null; boxAfter = { key, at: Math.max(was ? was.at : 0, at), floor: !!floor && (!was || was.floor) }; return; } // (never two at once)
-      const last = boxStart.key === key ? +boxStart.at || 0 : 0, gap = now < lp.backUntil ? Math.max(BOX_SCORE_GAP, lp.back) : BOX_SCORE_GAP; // (1.70.12 (l): stepped down after Real's rate limit — a score waits the step's 12 s too)
+      const last = boxStart.key === key || boxSent.key === key ? boxMark() : 0, lease = lpLeaseOk(now), gap = now < lp.backUntil ? Math.max(BOX_SCORE_GAP, lp.back) : lease ? BOX_SCORE_GAP : BOX_SCORE_GAP_OLD; // (1.70.12 (l): stepped down after Real's rate limit — a score waits the step's 12 s too) (fix round 2 — R-F4: from the last read actually sent; R-F5: a tab without the game's lease keeps 1.70.10's one score read in 6 s)
       if (floor && now - last < gap) { boxGapSet(key, at, last + gap); return; } // (at most one in 3 s — 6 s before 1.70.12: set for that mark after the last)
-      if (floor && lp.key === key && lp.lvl > 0) { const turn = Math.max(last, +cur.boxAt || 0) + LIVE_LEVELS[lp.lvl]; if (now < turn) { boxGapSet(key, at, turn); return; } } // (1.70.12 (l), the lead's 2b: at a slower level — Real's box known to lag the score — a score waits for the level's own turn from the last box: an early read would bring the box already held)
+      if (floor && lease && lp.key === key && lp.lvl > 0) { const turn = Math.max(last, +cur.boxAt || 0) + LIVE_LEVELS[lp.lvl]; if (now < turn) { boxGapSet(key, at, turn); return; } } // (1.70.12 (l), the lead's 2b: at a slower level — Real's box known to lag the score — a score waits for the level's own turn from the last box: an early read would bring the box already held)
       if (floor && lp.wsKey === key && now - lp.wsAt < WS_ALIVE_MS) { // (1.70.12 (l): Real's socket brings this game's box — its update for the score is its own)
-        if (lp.wsAt >= at - WS_WAIT_MS) return; // (heard within WS_WAIT_MS of the score, before or after it: Real's box for it — the two sockets' messages come in either order)
-        if (at > (+boxSoonWs || 0)) { boxSoonWs = at; boxGapSet(key, at, Math.max(last + gap, now + WS_WAIT_MS)); return; } // (else waited for WS_WAIT_MS; nothing heard by then: read)
+        if (boxOfScore(key)) return; // (fix round 2 — R-F6: the box held is already of the score now — Real's socket brought it)
+        if (at > (+boxSoonWs || 0)) { boxSoonWs = at; boxGapSet(key, at, Math.max(last + gap, at + WS_WAIT_MS)); return; } // (else a frame that makes it so is waited for, WS_WAIT_MS from the score; none by then: read — a frame before the score that doesn't carry it never cancels the read)
       }
       boxSoonAt = now; boxFastAt = now;
       boxReadP = readLiveBox(watch, () => cur.key === key, 'score').then(r => { if (r && !r.at) boxFastRest = Date.now() + 60000; else if (r?.at) { boxSoonGot = r.at; if (!r.drop && cur.key === key && lp.key === key) lpAdapt(r.sc, cur.game, Date.now()); } if (r) boxDraw(); }) // (2c: a score's read is a poll of the box too — its answer is evidence for the lag rule; the score's own reads otherwise reset the poll's turn and hid every lag in the harness's 10 s box)
@@ -42078,9 +42089,9 @@ Answer with the JSON object described by the response format.`;
   function boxFastTick() {
     try {
       const watch = cur.watch, g = cur.game, now = Date.now();
+      if (watch && !INDIVIDUAL.has(watch.sport)) lpSee429(watch.sport, now); // (1.70.12, fix round 2 — R-F1: Real's rate limit on the box seen whatever asked and whether or not the panel is open)
       if (!watch || !g || INDIVIDUAL.has(watch.sport) || document.hidden || !view.open) { lp.t = 0; return; }
       if (lp.key !== cur.key) { lp.key = cur.key; lpReset(); }
-      lpSee429(watch.sport, now);
       if (!boxFastPlay(g, watch.sport)) { lpReset(); lp.t = 0; return; } // (a break: 4 s again when play resumes)
       if (!latestRec(cur.preds) || !boxReaders(watch)) { lp.t = 0; return; }
       const ev = lpEvery(now); lpTime(ev.tag, now);
@@ -42099,13 +42110,14 @@ Answer with the JSON object described by the response format.`;
    * draw records — renderNow0) or the box drawn last was near BOX_OLD (its "as Real's box had it N min ago" words go). The clock and its
    * lines stay tickLiveNow's. */
   let bdLast = 0, bdT = null, bdSig = null, bdOld = false, boxSigNow = null, boxLast = null, boxHeard = { key: '', at: 0 };
-  let bdPress = 0, bdHover = false, bdBusyAt = 0, bdDocOn = false; // (1.70.12, fix round 1 — L-2 / L-3: a press in the panel, the mouse over it, since when a box's draw has waited)
+  let bdPress = 0, bdHover = false, bdBusyAt = 0, bdDocOn = false, bdSelAt = 0; // (1.70.12, fix round 1 — L-2 / L-3: a press in the panel, the mouse over it, since when a box's draw has waited)
   const BD_MS = 1000, BD_HOVER_MS = 4000, BD_BUSY_MAX = 5000, BD_BUSY_LOOK = 250;
   /** (1.70.12, fix round 1 — L-2) The owner is in the middle of something in the panel: a pointer down in it (a tap or a drag under way), or
    *  text selected in it. A box's draw waits for that to end, BD_BUSY_MAX at most — stats never freeze. One place, no listener per row. */
   function bdBusy() {
     try {
-      if (bdPress && Date.now() - bdPress < BD_BUSY_MAX) return true; // (a lift never heard — outside the window — counts no longer than the wait itself)
+      if (bdPress && Date.now() - bdPress < BD_BUSY_MAX) return true; // (the 5 s from the gesture's start — a lift never heard counts no longer than the wait itself)
+      if (!bdSelAt || Date.now() - bdSelAt >= BD_BUSY_MAX) return false; // (fix round 2: a selection left standing holds a draw 5 s from its last change, never for good)
       const sel = (root && typeof root.getSelection === 'function' ? root.getSelection() : null) || (typeof document.getSelection === 'function' ? document.getSelection() : null);
       return !!sel && !sel.isCollapsed && sel.rangeCount > 0 && !!sel.anchorNode && (sel.anchorNode === host || (!!root && typeof root.contains === 'function' && root.contains(sel.anchorNode)));
     } catch { return false; }
@@ -42122,10 +42134,11 @@ Answer with the JSON object described by the response format.`;
     } catch { /* the next draw shows it */ }
   }
   /** What a box shows, as one string: each player's line, minutes, floor and status; the team boxes; the period rows; the injuries, runs and leads. */
+  const sigTail = x => { try { const t = a => [a.length, a[a.length - 1]]; if (Array.isArray(x)) return t(x); if (x && typeof x === 'object') return Object.keys(x).map(k => (Array.isArray(x[k]) ? [k, ...t(x[k])] : [k, x[k]])); return x == null ? null : x; } catch { return null; } }; // (fix round 2: a list's count and its last frame — Real's differential and momentum are objects holding their frames, scrubFrames)
   function boxSigOf(st) {
     try {
       const s = st.stats || {}, gb = st.gameBoxScore || {};
-      return JSON.stringify([(st.playerBoxScores || []).map(r => r && [r.id, r.minutes, r.seconds, r.onCourtAt, r.didNotPlay, r.didNotPlayDisplay, r.started, r.injuryStatus, r.statValues]), gb.teamBoxScores || [], /* (1.70.12, the merge: the team boxes whole — soccer's lineups, benches and subMinutes feed the added time, the time left and so the tiles' numbers, the Settled figure and the badge's reads; the squad and the scorer's tags on the cards — v17012m_unit m8) */ gb.periods, s.injuries, s.activeRun, s.runs, s.largestLead, s.leadChanges, s.awayPlayerRun, s.homePlayerRun, s.differential && s.differential.length, s.momentum && s.momentum.length, st.metadata && st.metadata.scorers]);
+      return JSON.stringify([(st.playerBoxScores || []).map(r => r && [r.id, r.minutes, r.seconds, r.onCourtAt, r.didNotPlay, r.didNotPlayDisplay, r.started, r.injuryStatus, r.statValues]), gb.teamBoxScores || [], /* (1.70.12, the merge: the team boxes whole — soccer's lineups, benches and subMinutes feed the added time, the time left and so the tiles' numbers, the Settled figure and the badge's reads; the squad and the scorer's tags on the cards — v17012m_unit m8) */ gb.periods, s.injuries, s.activeRun, s.runs, s.largestLead, s.leadChanges, s.awayPlayerRun, s.homePlayerRun, sigTail(s.differential), sigTail(s.momentum), /* (fix round 2: the last frame too, not only the count) */ st.metadata && st.metadata.scorers]);
     } catch { return `x${Date.now()}`; }
   }
   /* 1.70.12 (l) — the box heard from Real's own page, at no read of the panel's: its own /stats answer (boxFromPage — the Response.json tap,
@@ -42162,7 +42175,7 @@ Answer with the JSON object described by the response format.`;
     if (!Array.isArray(rows) || !rows.every(r => r && typeof r === 'object' && r.id != null && (ids.has(String(r.id)) || sides.includes(String(r.teamId))))) return false;
     const gb = p.gameBoxScore; if (gb != null) { const tb = gb && gb.teamBoxScores; if (typeof gb !== 'object' || !Array.isArray(tb) || !sides.every(sd => tb.some(t => t && String(t.teamId) === sd))) return false; }
     const sp = p.stats; if (sp != null && (typeof sp !== 'object' || Array.isArray(sp))) return false;
-    if (!rows.length && gb == null && sp == null) return false;
+    if (!rows.some(r => ids.has(String(r.id))) && gb == null) return false; // (1.70.12, fix round 2 — R-F2: taken only when it proves its game — a row of the box held, or team boxes naming both sides; a stats-only or empty frame is set aside and touches nothing)
     const byId = new Map(base.map(r => [String(r && r.id), r])); for (const r of rows) byId.set(String(r.id), r);
     const st = { ...b.st, playerBoxScores: [...byId.values()], gameBoxScore: gb != null ? gb : b.st.gameBoxScore, stats: sp != null ? { ...(b.st.stats || {}), ...sp } : b.st.stats };
     boxHeardTake(st, at, 'ws'); lp.wsKey = cur.key; lp.wsAt = at; boxDraw(); return true;

@@ -13,6 +13,7 @@
 //      each piece only where it belongs (never in another kind of request, never twice);
 //   c. men's college: its section and its line, as sent, hold no Q1–Q4 and no "quarter" outside the sentences that forbid them;
 //   c2. every section and line sent word for word the golden strings (tests/_prd_golden.js — review M's I-2, fix round 1);
+//   c3. no price-like form, odds word or Kalshi in those sections and lines, in every request of every league (the safety review's R-F8);
 //   d. how many requests of each sport and kind were compared, and how many carried each piece (printed; each league's kinds all there).
 // tests/v17011_payload_unit.js (the stretch alone) and tests/v17012p_payload_unit.js (the period pieces alone) each map the other's words back,
 // one place each. The machinery is tests/v17012p_payload_unit.js's (copied). The clock is held still while the requests are made.
@@ -175,6 +176,13 @@ const one = (sport, X, Y, t) => {
       for (const m of b.match(BLOCK_RE) || []) { nb++; const z = un(m); if (z !== un0(g.brief) && tn(z) !== tn(un0(g.tonight))) bad.push(`${sp} ${x.k}: ${z.slice(0, 160)}`); }
       for (const m of b.match(LINE_RE) || []) { nl++; if (un(m) !== g.picks) bad.push(`${sp} picks: ${un(m).slice(0, 120)}`); } } }
     T(`c2. every PERIOD SHARES section (${nb}) and PERIOD SPREADS line (${nl}) sent is the golden text word for word (a section before the tip with its "Tonight" numbers the model's)`, () => [nb > 0 && nl > 0 && bad.length === 0, bad.slice(0, 3)]);
+  }
+  // ================= c3. no price, odds or Kalshi word in the new words, in every request of every league (the safety review's R-F8, fix round 2)
+  {
+    const PRICE = /odds|moneyline|price|kalshi|\$|\(-?\d{3}\)|[+-]1\d\d\b/i, un = m => JSON.parse(`"${m}"`); // (the section's own true words — "no lines" — trip none of these)
+    const bad = []; let n = 0;
+    for (const [sp, xs] of Object.entries(sent)) for (const x of xs) { const b = body(x.body); for (const m of [...(b.match(BLOCK_RE) || []), ...(b.match(LINE_RE) || [])]) { n++; const z = un(m); if (PRICE.test(z)) bad.push(`${sp} ${x.k}: ${(z.match(PRICE) || [''])[0]} — ${z.slice(0, 100)}`); } }
+    T(`c3. every PERIOD SHARES section and PERIOD SPREADS line sent (${n}, every league's requests) holds no price-like form and nothing of Kalshi's ("(-110)", "+150", "$", "price", "moneyline", "odds", "Kalshi")`, () => [n > 0 && bad.length === 0, bad.slice(0, 3)]);
   }
   // ================= d. the counts
   let all = 0; const sum = { stretch: 0, block: 0, line: 0, named: 0 };

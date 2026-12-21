@@ -4,7 +4,8 @@
 //   L-2: a box's draw waits while a pointer is down in the panel or text is selected in it — and draws anyway after 5 s (stats never freeze);
 //   L-3 (desktop): with the mouse resting over the panel, box-driven draws come every 4 s at most; away from it, about once a second.
 // The harness of tests/v17012l.js (a stand-in Real whose box changes at our word, heard as Real's page's own /stats answer — no read of the
-// panel's needed). Run: node tests/v17012m.js   (RP_FILE=<another copy>; ends "N checks, 0 wrong" and "errors []").
+// panel's needed). Fix round 2 adds R's cautions: the window's blur ends a press, a selection left standing, a phone's "mouse".
+// Run: node tests/v17012m.js   (RP_FILE=<another copy>; ends "N checks, 0 wrong" and "errors []").
 const fs = require('fs'), http = require('http'), crypto = require('crypto');
 const puppeteer = require('puppeteer');
 let WORLD = 'w3';
@@ -76,8 +77,8 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
 (async () => {
   const b = await puppeteer.launch({ args: ['--no-sandbox'] });
   const errs = [], nonGet = [];
-  const open = async (w, h, phone) => {
-    const pg = await b.newPage(); await pg.setViewport({ width: w, height: h });
+  const open = async (w, h, phone, touch) => {
+    const pg = await b.newPage(); await pg.setViewport({ width: w, height: h, ...(touch ? { isMobile: true, hasTouch: true } : {}) }); // (fix round 2: touch — a device that doesn't hover)
     pg.on('pageerror', e => errs.push(String(e))); pg.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
     await pg.setRequestInterception(true);
     pg.on('request', r => { const u = r.url();
@@ -90,6 +91,10 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
         return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
       return r.continue(); });
     const st = JSON.parse(JSON.stringify(store0)); st.settings.phone = phone ? 'on' : 'off';
+    // (fix round 2: the device's hover, as a real one reports it — the headless browser says "none" even on a desktop: a desktop with a mouse
+    //  hovers, a phone doesn't)
+    const hov = `(() => { const mm = window.matchMedia.bind(window); window.matchMedia = q => (/\\(\\s*hover\\s*:\\s*hover\\s*\\)/.test(q) ? { matches: ${!touch}, media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; } } : mm(q)); })();`;
+    await pg.evaluateOnNewDocument(hov);
     await pg.evaluateOnNewDocument(stand.replace(JSON.stringify(store0), JSON.stringify(st)) + '\n' + script); await pg.evaluateOnNewDocument(probe);
     await pg.goto('https://www.realapp.com/IndCleGame');
     await sleep(6000);
@@ -129,6 +134,32 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
     check('L-2. text selected in the panel: a box\'s draw waits (2.5 s) — and comes anyway once 5 s have passed (stats never freeze)', sel && rSel === w2 - 1 && rSel2 === w2, { selected: sel, want: w2, at2_5s: rSel, at6s: rSel2 });
     await pg.evaluate(() => document.getSelection().removeAllRanges());
     await pg.close();
+  }
+  // ---- fix round 2 (R's cautions on L-2 / L-3): a press the window's blur ends; a selection left standing; a mouse on a device that doesn't hover
+  {
+    const pg = await open(1400, 1100, false); await props(pg); await sleep(1500);
+    await pg.mouse.move(5, 5); await sleep(4500);
+    await pg.evaluate(() => { const sr = document.getElementById('real-predictor').shadowRoot, el = sr.querySelector('.body .row') || sr.querySelector('.body'); el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, pointerType: 'touch', isPrimary: true, pointerId: 8 })); });
+    await pg.evaluate(() => window.dispatchEvent(new Event('blur'))); // (the lift never heard: the window lost the focus — another app, a dialog)
+    await bump(pg); const w3 = S.reb; await sleep(1800); const rBlur = await rebShown(pg);
+    check('R. a press whose lift is never heard: the window\'s blur ends its wait — the box is drawn within 1.8 s (before: held its 5 s)', rBlur === w3, { want: w3, shown: rBlur });
+    await sleep(6000); // (every box before drawn — on a build that still holds the press, its 5 s too — so no draw takes the selection away)
+    const sel = await pg.evaluate(() => { const sr = document.getElementById('real-predictor').shadowRoot, n = [...sr.querySelectorAll('.body *')].find(e => e.childNodes.length && e.textContent.trim().length > 6 && e.children.length === 0); if (!n) return false; const s = document.getSelection(); s.removeAllRanges(); s.setBaseAndExtent(n.firstChild, 0, n.firstChild, Math.min(5, n.firstChild.length || 0)); return true; });
+    await sleep(6500); // (the selection left as it is, past the wait)
+    const stood = await pg.evaluate(() => { const sr = document.getElementById('real-predictor').shadowRoot, s = (sr.getSelection && sr.getSelection()) || document.getSelection(); return !!s && !s.isCollapsed; });
+    await bump(pg); const w4 = S.reb; await sleep(1800); const rSel = await rebShown(pg);
+    check('R. a selection left standing over 5 s holds no draw: the next box is drawn within 1.8 s (before: every box waited 5 s while it stood)', sel && stood && rSel === w4, { selected: sel, stood, want: w4, shown: rSel });
+    await pg.evaluate(() => document.getSelection().removeAllRanges());
+    await pg.close();
+  }
+  {
+    const ph = await open(390, 844, true, true); // (a phone: the device doesn't hover)
+    const hov = await ph.evaluate(() => matchMedia('(hover: hover)').matches);
+    const xy = await ph.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot.querySelector('.body').getBoundingClientRect(); return { x: r.left + 40, y: r.top + 60 }; });
+    await ph.evaluate(p => { const sr = document.getElementById('real-predictor').shadowRoot; sr.host.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', clientX: p.x, clientY: p.y })); }, xy); // (a mouse's enter, as some phones send after a tap)
+    const d0 = await draws(ph); for (let i = 0; i < 8; i++) { await bump(ph); await sleep(1000); } const n = (await draws(ph)) - d0;
+    check('R. on a device that doesn\'t hover, a "mouse" pointerenter never slows the draws: about once a second (6+ in 8 s; before: every 4 s)', !hov && n >= 6, { hover: hov, draws: n });
+    await ph.close();
   }
   // ---- L-3: the mouse resting over the panel on a desktop
   {

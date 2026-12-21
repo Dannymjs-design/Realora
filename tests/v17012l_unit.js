@@ -27,11 +27,12 @@ const NAMES = ['lpLeaseTake', 'cur', 'view', 'wrappedFetch', 'boxFastTick', 'rea
   // ==================================================================================================================================
   {
     const urlReads = [], argsSeen = [];
-    class FakeWS { // (a stand-in of the browser's WebSocket: Real's code makes it, listens to it)
-      constructor(...a) { argsSeen.push(a); this._u = a[0]; this.ls = []; this.onmessage = null; }
+    let ownAdd = 0; // (fix round 2 — R-F7: an addEventListener Real's socket class has of its own is never the tap's way in)
+    class FakeWS extends EventTarget { // (a stand-in of the browser's WebSocket — an EventTarget, as the browser's is: Real's code makes it, listens to it)
+      constructor(...a) { super(); argsSeen.push(a); this._u = a[0]; this.onmessage = null; }
       get url() { urlReads.push(1); return this._u; }
-      addEventListener(t, f) { if (t === 'message') this.ls.push(f); }
-      emit(data) { const ev = { data }; for (const f of this.ls) f(ev); if (this.onmessage) this.onmessage(ev); }
+      addEventListener(t, f, o) { ownAdd++; return super.addEventListener(t, f, o); }
+      emit(data) { const ev = new MessageEvent('message', { data }); this.dispatchEvent(ev); if (this.onmessage) this.onmessage(ev); }
     }
     FakeWS.OPEN = 1; FakeWS.CONNECTING = 0;
     const win = { ...XHR, WebSocket: FakeWS };
@@ -55,6 +56,7 @@ const NAMES = ['lpLeaseTake', 'cur', 'view', 'wrappedFetch', 'boxFastTick', 'rea
     await sleep(40);
     JSON.parse = P0;
     check('§1c (guard) Real\'s own handler got every frame, in order, unchanged (the tap only listens)', real.length === all.length && real.every((x, i) => x === all[i]), real.length);
+    check('§1d2 (fix round 2 — R-F7) the tap listens through EventTarget\'s own addEventListener: an override on Real\'s socket class is never called', ownAdd === 0, ownAdd);
     check('§1d (guard) the socket\'s address was never read (its url getter, the constructor\'s arguments — the handshake carries the sign-in)', urlReads.length === 0, urlReads.length);
     const leak = parsed.filter(x => /SID-SECRET|owner@example|SocketInitialData|"GameUpdated"|GameStatsUpdatedX|Leaderboard/.test(x));
     check('§1e no decoy parsed — the open packet, the connect packet, SocketInitialData, another event, a near-name, a binary frame: the prefix check comes first', leak.length === 0 && parsed.some(x => /^\["GameStatsUpdated"/.test(x)), { leak: leak.length, parsed: parsed.length });
@@ -70,7 +72,7 @@ const NAMES = ['lpLeaseTake', 'cur', 'view', 'wrappedFetch', 'boxFastTick', 'rea
     const pa = (/function pageAgent\(NS, API\) \{[\s\S]*?\n {2}\}\n/.exec(SRC) || [''])[0];
     check('§1j beside the page, the listener in Real\'s page runs the same tap (its third argument) and sends only the payload', /arguments\[2\]/.test(pa) && /t: 'ws', d, at/.test(pa) && /\$\{wsTapInstall\.toString\(\)\}/.test(SRC));
     const tapSrc = S.wsTapInstall ? Function.prototype.toString.call(S.wsTapInstall) : '';
-    check('§1k (source) the tap never touches .url, never keeps a frame (no store, no log), and its allow-list is GameStatsUpdated alone', !!tapSrc && !/\.url\b|args\[|GM_|note\(|gs\(|console\./.test(tapSrc) && (tapSrc.match(/GameStatsUpdated/g) || []).length === 2 && !/SocketInitialData|GameUpdated"/.test(tapSrc));
+    check('§1k (source) the tap never touches .url, never keeps a frame (no store, no log), and its allow-list is GameStatsUpdated alone', !!tapSrc && !/\.url\b|args\[|args\.|String\(args|JSON\.stringify\(args|\$\{args|GM_|note\(|gs\(|console\./.test(tapSrc) /* (fix round 2, R-F7's note: args.at(0) and the like too) */ && (tapSrc.match(/GameStatsUpdated/g) || []).length === 2 && !/SocketInitialData|GameUpdated"/.test(tapSrc));
   }
   // ==================================================================================================================================
   // §2 Real's page's own /stats answer heard (Response.json) — the whole box only, the game on screen only; a read asked before it set aside
