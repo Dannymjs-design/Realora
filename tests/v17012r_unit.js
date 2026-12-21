@@ -8,7 +8,7 @@
 //   R-F6 the score read's wait for the socket asks whether the box held is of the score now;
 //   the redraw signature reads the last frame of the box's differential and momentum, not only their counts.
 // (R-F7 is in v17012l_unit §1, R-F8 in v17012_payload_unit, R's cautions on L-2 / L-3 in tests/v17012m.js.)
-// Fix round 7 adds the poll that follows Real's own signs (R7a–c); fix round 8 its cap, the notice as a sign and the lease through a rest (R7d–f).
+// Fix round 7 adds the poll that follows Real's own signs (R7a–c); fix round 8 its cap, the notice as a sign and the lease through a rest (R7d–f), renewed only at a real read (R8-N1).
 // Fix round 5 adds M-N4 (a read weighed part by part), the NHL ejection baseline, S-1 (a reading's box and bglSeed are whole boxes).
 // Fix round 4 adds the re-checks: M-N1 (a socket frame stamps only what it carries), M-N2, R-N1, R-N2; R-N5 makes the guards compare differences.
 // The worlds are tests/_vt_world.js: the whole script on a virtual clock against a stand-in Real (made-up answers in Real's shapes).
@@ -264,7 +264,37 @@ const S6 = s => +(s / 1000).toFixed(2);
     const f = world({ seconds: 90, scoreEvery: 0, dead: [0, 90], events: [[30000, 'eph', 'Timeout']] }), sf = statsOf(f), at30 = sf.filter(r => r.at >= 30000 && r.at < 31500);
     check('R7e Real\'s stoppage notice by its words alone (additionalInfo.ephemeralInfo — no context, no timeout count moved) is a sign: a read at the next turn (before: none until the 12-s rest came round)', at30.length === 1, sf.map(r => S6(r.at)));
     const h = world({ seconds: 180, scoreEvery: 7000, batch: 30000 }), lw = (h.leaseW || []).map(at => ({ at }));
-    check('R7f a resting poll keeps the lease it took: written again about every 20 s through the rests (before: once, at its first fast read, then lapsed 45 s on)', lw.length >= 6 && Math.max(...gaps(lw)) <= 30000, lw.map(x => S6(x.at)));
+    check('R7f a resting poll keeps the lease it took: written again at its rest reads, never 45 s apart — it does not lapse (before: once, at its first fast read, then lapsed 45 s on)', lw.length >= 5 && Math.max(...gaps(lw)) < 45000, lw.map(x => S6(x.at)));
+  }
+  // ================================================================================================================================
+  // Fix round 8, the re-check's note (R8-N1): the lease is renewed only at a read this tab really makes
+  // ================================================================================================================================
+  {
+    const realNow = Date.now; let skew = 0; Date.now = () => realNow() + skew;
+    try {
+      const run = async (failAfter) => {
+        const store = { settings: { totalsHigh: false, minConf: 60, apiKey: 'sk-ant-x', auto: false, learn: false, open: true } }; let fail = false; const reads = [];
+        const fetch = async url => { const p = new URL(url).pathname; reads.push(p);
+          if (fail && /\/stats$/.test(p)) return { status: 500, ok: false, headers: { get: () => null }, json: async () => ({}), text: async () => '{}', clone() { return this; } };
+          const body = /\/stats$/.test(p) ? { playerBoxScores: [{ teamId: 1, player: { firstName: 'A', lastName: 'B' }, statValues: [{ label: 'pts', value: '4' }] }], gameBoxScore: { periods: [], teamBoxScores: [] }, stats: { injuries: [] } } : {};
+          return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body), clone() { return this; } }; };
+        const B = load(['boxFastTick', 'cur', 'view', 'wrappedFetch'], store, { file: FILE, fetch, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 3)), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
+        await B.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
+        const prop = { player: 'A B', market: 'Points', line: '10.5', pick: 'over', projection: 12, range_low: 8, range_high: 16, confidence: 70, reason: 'r', against: 'a' };
+        const rec = { at: Date.now() - 600000, kind: 'pre', sport: 'nba', label: 'X @ Y', names: { a: ['X'], h: ['Y'] }, bar: 60, pred: { projected_points: { away: 100, home: 98 }, team_picks: [], player_props: [prop], player_projections: [], team_stats: [], period_points: [] } };
+        Object.assign(B.cur, { key: 'nba:77', gameId: 77, sport: 'nba', watch: { id: 77, sport: 'nba' }, game: { id: 77, sport: 'nba', status: 'inprogress', isClosed: false, awayTeamScore: 40, homeTeamScore: 38, period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 10 }, gameAt: Date.now(), data: rec, preds: { pre: rec, live: null, half: null, live2: null }, liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: Date.now() - 25000, phase: 'done' }); B.view.open = true;
+        const tk = () => { const g = B.cur.game; B.cur.game = { ...g, timeRemainingSeconds: (+g.timeRemainingSeconds + 59) % 60 }; }; // (Real's clock a second on: a sign)
+        const step = async ms => { skew += ms; B.boxFastTick(); await new Promise(r => setTimeout(r, 25)); }, leaseAt = () => +(((store.livePollLease || {})['nba:77'] || {}).at) || 0;
+        tk(); await step(0); tk(); await step(4500); const a0 = leaseAt(), n0 = reads.filter(x => /\/stats$/.test(x)).length; // (two fast reads: the lease taken)
+        if (failAfter) { fail = true; tk(); await step(4500); } // (a read Real didn't answer: the poll rests a minute — boxFastRest)
+        const n1 = reads.filter(x => /\/stats$/.test(x)).length;
+        for (let i = 0; i < 13; i++) await step(3000); // (39 s with nothing new: the 12-s rest)
+        return { a0, a1: leaseAt(), n0, n1, n2: reads.filter(x => /\/stats$/.test(x)).length };
+      };
+      const ok = await run(false), no = await run(true);
+      check('R8-N1 (guard) resting and able to read: the box read every 12 s and the lease renewed at those reads (written again within 39 s)', ok.a0 > 0 && ok.n2 - ok.n1 >= 2 && ok.a1 > ok.a0, ok);
+      check('R8-N1 resting and not reading (Real didn\'t answer: the minute\'s rest): no box read — and the lease is not renewed, it lapses to a tab that can read (before: renewed all the same, 12 s for the other tab for as long as this one sat there)', no.a0 > 0 && no.n2 === no.n1 && no.a1 === no.a0, no);
+    } finally { Date.now = realNow; }
   }
   console.log(`${checks} checks, ${wrong} wrong`);
   process.exit(wrong ? 1 : 0);

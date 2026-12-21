@@ -42126,13 +42126,12 @@ Answer with the JSON object described by the response format.`;
       const ws = lpWatchSig(g); if (ws !== lp.ws) { lp.ws = ws; lp.signAt = now; lp.signBox = boxSigNow; }
       let ev = lpEvery(now);
       if (ev.ms < BOX_FAST_MS && !(now - lp.signAt < LP_SIGN_MS && boxSigNow === lp.signBox)) ev = { ms: BOX_FAST_MS, tag: 'rest' };
-      if (ev.tag === 'rest' && lp.leaseKey === cur.key && now - lp.leaseAt < LP_LEASE_MS) lpLeaseTake(now); // (fix round 8 — F4: a resting poll keeps the lease it took — renewed every 20 s while this tab is the game's poller, in front, the panel open —, so a second visible tab on the game stays at 1.70.10's cadences through a rest and the two never both start a fast read at the next sign; a tab that never took it, or let it lapse, takes none here)
       lpTime(ev.tag, now);
       if (!(ev.ms < Infinity)) return;
       if (now - Math.min(+cur.boxAt || 0, boxWholeAt()) < ev.ms || now - boxFastAt < ev.ms || now < boxFastRest || now - lastLiveCheck < 3000) return; // (fix round 4 — M-N1: a frame of player rows alone never stands for the whole box's turn)
       if (liveChecking || boxReadP || boxFlying.size || !canRead() || now - clientOff < 60000 || pausedFor() > 0 || staleFor() > 0) return;
       if (patBusy(`/games/#/sport/${watch.sport}/stats`, now)) return; // (1.70.12 (l): a kind Real is holding is waited out)
-      if (ev.ms < BOX_FAST_MS) lpLeaseTake(now);
+      if (ev.ms < BOX_FAST_MS || (ev.tag === 'rest' && lp.leaseKey === cur.key && now - lp.leaseAt < LP_LEASE_MS)) lpLeaseTake(now); // (fix round 8 — F4: a resting poll keeps the lease it took, renewed as it reads at its rest — every other 12-s read, lpLeaseTake's 20 s —, so a second visible tab on the game stays at 1.70.10's cadences through a rest and the two never both start a fast read at the next sign; only at a read this tab really makes — past every gate above: a tab that can't read (signed out, paused, stale, resting after a failed read, its kind held) renews nothing and the lease lapses to the tab that can — and never by a tab that didn't take it or let it lapse)
       boxFastAt = now; const key = cur.key;
       boxReadP = readLiveBox(watch, () => cur.key === key, 'poll').then(r => { if (r && !r.at) boxFastRest = Date.now() + 60000; else if (r) { boxFastGot = r.at; if (!r.drop && cur.key === key) lpAdapt(r.sc, cur.game, Date.now()); boxDraw(); } }) // (null: another game came on screen meanwhile — nothing written, no rest)
         .catch(() => { boxFastRest = Date.now() + 60000; }).finally(() => { boxReadP = null; });
