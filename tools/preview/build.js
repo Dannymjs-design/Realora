@@ -82,6 +82,8 @@ V('nba-periods-q3', 'periods', 'NBA after three: the Periods box — the 4th qua
 V('ncaam-periods-pre', 'periods', 'Men\'s college, before the tip: the Periods box — the 1st half and the 2nd half (lit), no quarter.', true);
 V('ncaam-periods-h1', 'periods', 'Men\'s college, the 1st half under way: the Periods box — the 2nd half alone.', true);
 V('ncaam-periods-half', 'periods', 'Men\'s college at halftime: the Periods box — the 2nd half lit.', true);
+// (1.70.12 (s)) the live projection's stability layer — the badge's reads every 1.5 s here instead of 30 s (SLD_READ)
+V('nba-live-settled', 'stab', 'NBA, in play: the Total and Spread heads holding their Settled figure with the raw number beside it ("raw …"), and the Total tile\'s HOLDING badge against the reading\'s own line.', true);
 
 if (opt('list') && opt('json')) { console.log(JSON.stringify(VIEWS)); process.exit(0); }
 if (opt('list')) { for (const v of VIEWS) console.log(`${v.name.padEnd(22)} ${v.phone ? 'desktop + phone' : 'desktop        '}  ${v.desc}`); process.exit(0); }
@@ -177,6 +179,21 @@ const nyAt = (days, h, m) => { const at = Date.now() + days * 864e5, p = new Int
   const off = Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute')) - Math.floor(at / MIN) * MIN; return Date.UTC(g('year'), g('month') - 1, g('day'), h, m) - off; }; // (the page's clock is New York's — harness.js)
 const T0 = LONG_START ? nyAt(2, 23, 51) : Math.round((Date.now() + 3 * HOUR) / MIN) * MIN;
 
+/** (1.70.12 (s)) The stability layer as the script reaches it: the made-up game in play, its pre-game reading's own lines; a badge read every
+ *  1.5 s here (SLD_READ) so the reads behind HOLDING are there at the capture. */
+async function stabScenario(B, device) {
+  const [a, h] = FX.TEAMS.nba, g = FX.makeGame({ sport: 'nba', id: 880101, away: a, home: h, T0 });
+  const S = await H.session(B, { device, games: [g], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } }, speed: [['const SLD_READ = 30000', 'const SLD_READ = 1500']] });
+  try {
+    S.latency = 300; await S.open(g, 0);
+    await H.until(async () => !!S.store['pred:nba:880101'], 90000); await waitIdle(S); await H.sleep(1500);
+    g.phase = 'live'; S.stall = true; // (a reading asked in play waits: the badge follows the pre-game reading's own lines)
+    await S.open(g, T0 - Date.now() + 70 * MIN);
+    await H.until(async () => /LIVE/.test(await H.text(S.page)), 30000); await H.sleep(4000);
+    await tab(S, 'team'); await H.until(() => H.has(S.page, '.sldb[data-sldb$="|T"]:not(:empty)'), 30000);
+    await capture(S, 'nba-live-settled', { wait: 800 });
+  } finally { await S.close(); }
+}
 async function gameScenario(B, device, sport, id) {
   const [a, h] = FX.TEAMS[sport];
   const g = FX.makeGame({ sport, id, away: a, home: h, T0 });
@@ -460,6 +477,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     for (const [i, [sp]] of GAME_SPORTS.entries()) if (scenWanted(sp, device) || (sp === 'nba' && ['working', 'paused', 'folded', 'settings', 'record', 'problem-log'].some(n => wanted(n, device)))) jobs.push([`${sp} (${device})`, () => gameScenario(B, device, sp, 880001 + i)]);
     if (scenWanted('periods', device)) { jobs.push([`periods, NBA (${device})`, () => periodsScenario(B, device, 'nba', 880201)]); jobs.push([`periods, men's college (${device})`, () => periodsScenario(B, device, 'ncaam', 880202)]); } // (1.70.12 (p))
     if (scenWanted('nokey', device)) jobs.push([`no key (${device})`, () => nokeyScenario(B, device)]);
+    if (scenWanted('stab', device)) jobs.push([`the stability layer (${device})`, () => stabScenario(B, device)]);
     if (scenWanted('multi', device)) jobs.push([`games list (${device})`, () => multiScenario(B, device)]);
     if (scenWanted('mlist', device)) jobs.push([`a 13-game list (${device})`, () => mlistScenario(B, device)]);
     if (scenWanted('mhome', device)) jobs.push([`many lists kept (${device})`, () => mhomeScenario(B, device)]);

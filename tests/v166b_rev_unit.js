@@ -111,7 +111,9 @@ const feed = (S, pts, t0 = 0) => { const was = Date.now; try { pts.forEach(([sec
   const mOf = (gl, v) => String(tryV(() => S.mdlLineHtml({ ticks: false, secs: 900 }, { have: 70, more: 48.8, kind: 'count', ...(gl ? { gl: true } : {}) }, v)) || '');
   const m1 = mOf(true, 123), m0 = mOf(false, 123), mNear = mOf(true, 121);
   const old166 = /\(the reading, learnt from the game: 118\.8 ?\)/.test(strip(mOf(true, 121)) + strip(m1));
-  check('R5c: the scoring model\'s line, 3+ from the head, is said against it ("— 4.2 over on track") with the learnt figure named in its hover; without learning, the hover says the reading\'s figure alone; 2.2 away it is not shown', old166 ? false : /^scoring model now: 123\.0 — 4\.2 over on track$/.test(strip(m1)) && /title="[^"]*learnt from the game/.test(m1) && /^scoring model now: 123\.0 — 4\.2 over on track$/.test(strip(m0)) && !/learnt from the game/.test(m0) && mNear === '', { m1: strip(m1), m0: strip(m0), mNear });
+  // (1.70.12 (s) moved R5c: the gap is measured against the raw number beside the head's Settled figure and named "raw" — "— 4.2 over raw";
+  //  "on track" before. Either word passes; the figures and the hover are checked as before)
+  check('R5c: the scoring model\'s line, 3+ from the head, is said against it ("— 4.2 over on track") with the learnt figure named in its hover; without learning, the hover says the reading\'s figure alone; 2.2 away it is not shown', old166 ? false : /^scoring model now: 123\.0 — 4\.2 over (?:on track|raw)$/.test(strip(m1)) && /title="[^"]*learnt from the game/.test(m1) && /^scoring model now: 123\.0 — 4\.2 over (?:on track|raw)$/.test(strip(m0)) && !/learnt from the game/.test(m0) && mNear === '', { m1: strip(m1), m0: strip(m0), mNear });
 }
 
 // ════ 6. the game's own numbers looked at each draw stay in tab memory — pjhist as before ═══════════════════════════════════════════════

@@ -18425,7 +18425,7 @@ Answer with the JSON object described by the response format.`;
     .tile .v { font-weight: 650; font-size: 14px; margin-top: 2px; letter-spacing: -.01em; } .tile .gtot, .pjr { font-size: 11px; font-weight: 450; color: var(--mute); } .tile .gtot { margin-top: 3px; line-height: 1.3; } .tile .gtot b { display: block; font-size: 14px; font-weight: 650; color: var(--txt); } .tile .ts { font-size: 11px; font-weight: 450; color: var(--mute); margin-top: 1px; } .tile .tpj { font-size: 11.5px; font-weight: 450; color: var(--mute); margin-top: 2px; line-height: 1.3; font-variant-numeric: tabular-nums; } .tile .tpj .lp { font-weight: 650; }
     .tile .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--line2); } .tile .bar i { display: block; height: 100%; background: currentColor; opacity: .85; }
     /* (1.63.5) the Spread and Total tiles in play: their lines and chances now, side by side under the Winner tile */
-    .headline:has(>.lad){grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));align-items:start}.headline:has(>.lad)>.tile:first-child:not(.lad){grid-column:1/-1}.ldr{margin-top:3px;font-size:12px;font-weight:450;line-height:1.3;font-variant-numeric:tabular-nums}.ldr .lhd{margin:0 0 3px}/* 1.70.10 b: the tiles' big numbers */.ldr .lhd .lon{display:block;margin-top:2px}.ldr .lhd .lsep{display:none}.ldr .lhd .lon b{font-size:20px;line-height:1.15;font-weight:700;letter-spacing:-.01em}.headline:has(>.lad)>.tile:not(.lad)>.v{font-size:20px;line-height:1.2}.ldr b,.ldr .ll{font-weight:650;color:var(--txt)}.ldr .lr{padding:2px 0}.ldr .ldrop{margin-top:3px;padding:2px 5px;border-left:3px solid var(--mid);background:color-mix(in srgb,var(--mid) 8%,transparent)}.ldr .lw.ldrop{color:var(--dim)}.nwr{white-space:nowrap}.tile .wrow2{font-size:12.5px;margin-top:2px}.mok{display:inline-flex;flex-direction:column;vertical-align:middle;font-size:11px;line-height:1;margin-left:3px}.ldr .lr+.lr{border-top:1px solid var(--line2)}.ldr .lr>.ll,.ldr .lr>span[class^="g-"]{font-size:14px}.ldr .lr>span[class^="g-"]{font-weight:650;float:right}.ldr .sf:has(>.g-a) .ll{color:var(--ga)}.ldr .sf:has(>.g-b) .ll{color:var(--gb)}.ldr .sf:has(>.g-c) .ll{color:var(--gc)}.ldr .sf:has(>.g-d) .ll{color:var(--gd)}.ldr .lw,.ldr .lmine{clear:both;font-size:12px;color:var(--mute)}.ldr .lr+.lw{margin-top:5px}.ldr .lfx .exb{font-size:12px}.wrap.ph .ldr .lfx .exb{position:relative}.wrap.ph .ldr .lfx .exb::after{content:"";position:absolute;inset:-6px -12px}/* (1.70.10, the merge: the tile's "▸ N more" a 44 px tap on a phone, the tile no taller) */.ldr .lmine{margin-top:3px;color:var(--dim)}
+    .headline:has(>.lad){grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));align-items:start}.headline:has(>.lad)>.tile:first-child:not(.lad){grid-column:1/-1}.ldr{margin-top:3px;font-size:12px;font-weight:450;line-height:1.3;font-variant-numeric:tabular-nums}.ldr .lhd{margin:0 0 3px}/* 1.70.10 b: the tiles' big numbers */.ldr .lhd .lon{display:block;margin-top:2px}.ldr .lhd .lsep{display:none}.ldr .lhd .lon b{font-size:20px;line-height:1.15;font-weight:700;letter-spacing:-.01em}.ldr .lhd .lon .sldr,.ldr .lhd .lon .sldr b{font-size:12px;font-weight:500;letter-spacing:0;color:var(--mute);white-space:nowrap}.wrap.ph .ldr .lhd .lon .sldr,.wrap.ph .ldr .lhd .lon .sldr b{font-size:12.5px}.sldb{font-size:12px;font-weight:650;letter-spacing:.02em}.sldb:empty{display:none}.headline:has(>.lad)>.tile:not(.lad)>.v{font-size:20px;line-height:1.2}.ldr b,.ldr .ll{font-weight:650;color:var(--txt)}.ldr .lr{padding:2px 0}.ldr .ldrop{margin-top:3px;padding:2px 5px;border-left:3px solid var(--mid);background:color-mix(in srgb,var(--mid) 8%,transparent)}.ldr .lw.ldrop{color:var(--dim)}.nwr{white-space:nowrap}.tile .wrow2{font-size:12.5px;margin-top:2px}.mok{display:inline-flex;flex-direction:column;vertical-align:middle;font-size:11px;line-height:1;margin-left:3px}.ldr .lr+.lr{border-top:1px solid var(--line2)}.ldr .lr>.ll,.ldr .lr>span[class^="g-"]{font-size:14px}.ldr .lr>span[class^="g-"]{font-weight:650;float:right}.ldr .sf:has(>.g-a) .ll{color:var(--ga)}.ldr .sf:has(>.g-b) .ll{color:var(--gb)}.ldr .sf:has(>.g-c) .ll{color:var(--gc)}.ldr .sf:has(>.g-d) .ll{color:var(--gd)}.ldr .lw,.ldr .lmine{clear:both;font-size:12px;color:var(--mute)}.ldr .lr+.lw{margin-top:5px}.ldr .lfx .exb{font-size:12px}.wrap.ph .ldr .lfx .exb{position:relative}.wrap.ph .ldr .lfx .exb::after{content:"";position:absolute;inset:-6px -12px}/* (1.70.10, the merge: the tile's "▸ N more" a 44 px tap on a phone, the tile no taller) */.ldr .lmine{margin-top:3px;color:var(--dim)}
     /* tabs */
     .tabs { display: flex; position: sticky; top: 0; z-index: 4; overflow-x: auto; scrollbar-width: none; gap: 2px; margin: 0 0 10px; padding: 3px; background: var(--card); border: 1px solid var(--line); border-radius: 11px; }
     .tabs button { flex: 1 0 auto; background: none; color: var(--dim); border: 0; border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 12px; font-weight: 550; cursor: pointer; white-space: nowrap; }
@@ -28559,7 +28559,7 @@ Answer with the JSON object described by the response format.`;
     for (const el of els) { // (1.28: the Projections tab can hold hundreds — each line's two children looked up once, and written only when their text changes)
       // (1.67.0 (l): the line's own numbers read once, with its two children — a line's data-* never change once drawn but data-go, the
       // ticker's own; reading the element's dataset a dozen times a line every frame was most of the frame's work)
-      let kid = tickKids.get(el); if (!kid) { const ds = el.dataset, cl = e => (e && e.classList ? ['g-a', 'g-b', 'g-c', 'g-d', 'g-f'].find(z => e.classList.contains(z)) || '' : ''); kid = { lc: el.querySelector('.lc'), lp: el.querySelector('.lp'), c: null, p: null, s: false, go: ds.go || '', d: { s: +ds.s, h: +ds.h, m: +ds.m, hs: +ds.hs, hd: ds.hd, g: ds.g, k: ds.k, o: ds.o, l: ds.l, dr: ds.dr, u: ds.u, r: ds.r, cw: ds.cw, w: ds.w, d: ds.d, gh: ds.gh, mk: ds.mk } }; kid.tc = cl(kid.lc); kid.pc = cl(kid.lp); tickKids.set(el, kid); }
+      let kid = tickKids.get(el); if (!kid) { const ds = el.dataset, cl = e => (e && e.classList ? ['g-a', 'g-b', 'g-c', 'g-d', 'g-f'].find(z => e.classList.contains(z)) || '' : ''); kid = { lc: el.querySelector('.lc'), lp: el.querySelector('.lp'), c: null, p: null, s: false, go: ds.go || '', d: { s: +ds.s, h: +ds.h, m: +ds.m, hs: +ds.hs, hd: ds.hd, g: ds.g, k: ds.k, o: ds.o, l: ds.l, dr: ds.dr, u: ds.u, r: ds.r, cw: ds.cw, w: ds.w, d: ds.d, gh: ds.gh, mk: ds.mk, sld: ds.sld, sg: ds.sg } }; kid.tc = cl(kid.lc); kid.pc = cl(kid.lp); tickKids.set(el, kid); }
       const d = kid.d, x = heldAt(d, tickAt(+d.s, +d.h, +d.m, run)), pg = d.g ? glideFrame(d.g, x.proj, nowT) : x.proj, pv = d.k !== 'margin' && d.k !== 'gap' && Number.isFinite(+d.h) ? Math.max(+d.h, pg) : pg; if (d.g) glideSeen(d.g, pv, nowT); // (1.38: a count from the box held between box reads, and the number gliding to a new one — heldAt, glideOff; a count never under what it has)
       if (d.g) { const go = Math.abs(pv - x.proj) >= 5e-4 ? (pv - x.proj).toFixed(4) : ''; if (go !== kid.go) { if (go) el.dataset.go = go; else delete el.dataset.go; kid.go = go; } } // (1.38: what is left of the glide, on the element while it lasts)
       { // (1.35: the time left's colour and the projection's, as the clock runs — tlCls / pjCls / refCls)
@@ -28572,7 +28572,8 @@ Answer with the JSON object described by the response format.`;
         if (t !== kid.c) { kid.lc.textContent = t; kid.c = t; } if (kid.s !== stp) { if (kid.lc.classList) kid.lc.classList.toggle('stp', stp); setTip(kid.lc, stp ? 'clock stopped' : ''); kid.s = stp; } }
       if (kid.pj === undefined) kid.pj = kid.lp && kid.lp.dataset && kid.lp.dataset.hi != null ? kid.lp : null; // (1.63.1: the high / low as the number runs; 1.69.0 (k): in the number's own hover — its title — no longer beside it)
       if (kid.pj) { const q = kid.pj.dataset, t = pjFmt({ hi: +q.hi, lo: +q.lo, avg: +q.av }, pv, d.k, d.w); if (t && t !== kid.pjt) { setTip(kid.pj, pjTip(t)); kid.pjt = t; } }
-      if (kid.lp) { const t = d.k === 'margin' ? marWords(pv, d.w) : d.k === 'gap' ? Math.max(0, pv).toFixed(1) : pv.toFixed(d.d != null && Number.isFinite(+d.d) ? +d.d : 1); if (t !== kid.p) { kid.lp.textContent = t; kid.p = t; } } // (data-d: the decimals — 1.63.5: one everywhere, the picks' lines too) (1.69.0 (k): a margin in words — marWords; 'gap': the scoring model's distance from on track, mdlLineHtml)
+      if (kid.lp) { const t = d.k === 'margin' ? marWords(pv, d.w) : d.k === 'gap' ? Math.max(0, pv).toFixed(1) : pv.toFixed(d.d != null && Number.isFinite(+d.d) ? +d.d : 1); if (t !== kid.p) { kid.lp.textContent = t; kid.p = t; } }
+      if (d.sld && !sync) { try { sldTick(el, kid, pv, nowT, x.left); } catch { /* the raw number above stands */ } } // (1.70.12 (s): the Settled figure decided at most once a second on the value just drawn — sldTick) // (data-d: the decimals — 1.63.5: one everywhere, the picks' lines too) (1.69.0 (k): a margin in words — marWords; 'gap': the scoring model's distance from on track, mdlLineHtml)
       if (d.gh && pv < +d.gh) { const box = kid.md === undefined ? (kid.md = typeof el.closest === 'function' ? el.closest('.lmdl') : null) : kid.md; if (box && box.style && box.style.display !== 'none') { box.style.display = 'none'; if (d.mk) mdlShown.set(d.mk, false); } } // (1.69.0 (k): the model's line goes once it is under 2.5 points from on track — the gap only narrows with the clock; a redraw says it again past 3)
     }
     tickCalm(run); // (1.29: the calm bands and gauges, in the same frame)
@@ -33231,6 +33232,9 @@ Answer with the JSON object described by the response format.`;
     if (e.linesAt == null) return e.failed ? { failed: true } : null;
     const v = e.lines.get(bk.q); return v ? { L: v.L, at: e.linesAt } : { none: true, at: e.linesAt };
   };
+  /** (1.70.12 (s)) Real's line now of a question, as last read — none once older than two of its reads: the drop row's stability badge only
+   *  (sldRead, tab memory; nothing of it is kept, sent or logged). */
+  const bookLineNow = (q, now = Date.now()) => { const e = bookLive.get(cur.key), x = e && e.lines && e.linesAt != null && now - e.linesAt <= 2 * BOOK_EVERY ? e.lines.get(q) : null; return x && Number.isFinite(+x.L) ? +x.L : null; };
   function bookWanted() {
     const g = cur.game, sp = cur.sport;
     if (!g || !sp || !cur.key || INDIVIDUAL.has(sp) || !view.open || document.hidden || !isLive(g) || playedOut(g) || cur.offPage) return false;
@@ -33290,7 +33294,7 @@ Answer with the JSON object described by the response format.`;
     else if (bk && Number.isFinite(+bk.L)) {
       const pc = pd[+bk.L] ? null : px[+bk.L], drop = !pd[+bk.L] && ok && (tg.over ? +bk.L <= tg.L : +bk.L >= tg.L);
       out.book = `${side} ${bk.L}`; out.drop = drop; out.pc = pc;
-      out.html += `<div class="why small nolog">Real's line now: <b>${side} ${esc(bk.L)}</b> <span class="dim">(read ${agoTxt(bk.at)})</span>${pc != null ? ` — <span class="${confClass(pc)}">${pc}%</span> by the reading's numbers` : ''}: ${drop ? `<b class="wdrop">the drop is here</b> — at or past the ${TB}% line (${side} ${tg.L})` : ok ? `not yet — the drop is ${side} ${tg.L} or ${tg.over ? 'lower' : 'higher'}` : noTg}.</div>`;
+      out.html += `<div class="why small nolog">Real's line now: <b>${side} ${esc(bk.L)}</b> <span class="dim">(read ${agoTxt(bk.at)})</span>${pc != null ? ` — <span class="${confClass(pc)}">${pc}%</span> by the reading's numbers` : ''}: ${drop ? `<b class="wdrop">the drop is here</b> — at or past the ${TB}% line (${side} ${tg.L})` : ok ? `not yet — the drop is ${side} ${tg.L} or ${tg.over ? 'lower' : 'higher'}` : noTg}.${sldDropBadge(t, (bookKeyOf(t, rec) || {}).q)}</div>`; // (1.70.12 (s): the badge against Real's line in play — inside this .nolog row only, tab memory, no number of Real's)
     }
     return out;
   }
@@ -34131,6 +34135,160 @@ Answer with the JSON object described by the response format.`;
   const clockWhole = s => { const x = Math.max(0, Math.floor(+s || 0)); return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; };
   /** The time left on a tile's head, ticking as the cards' clock does (tickLive) — whole seconds; with `on` (1.63.10) the number it is on
    *  track for in the same span (data-h / -m / -k / -w its own), else the clock alone (data-h / -m 0). */
+  /* 1.70.12 (s) — the Settled headline and the edge stability badge (the user, Dec 21 2026: "Stop the displayed live projection from
+   * whipsawing on single-possession noise without touching the underlying model math … Keep a Settled headline projection (total and
+   * margin) alongside the raw tick underneath. Hold the Settled headline steady until the raw projection either crosses a sport-appropriate
+   * deadband threshold … or holds the same direction across 2 consecutive reads separated by a real window (~20–30 s or a completed
+   * possession) … Break the deadband immediately on real game-state events … Keep the raw figure subtly visible"; and "Track recent reads
+   * against the live line and render a compact, 390 px-safe decision badge … HOLDING UNDER · 4 reads (−3.2 avg) … VOLATILE · flipping").
+   * A display layer only: the Total and Spread tiles' big figure (ladTot / ladSpread's head, through ladLeft → ladClock) shows the Settled
+   * value (`b.sldv`), and the raw number the tracker prices stays beside it as "raw N" — today's `.lp`, ticking every frame as before.
+   * Nothing priced, stored, sent, learnt or logged ever reads the Settled value or the badge; every chance, line, alert, chart and trend keeps
+   * the raw number. Tab memory only (`sldMem`, SLD_GAMES games).
+   * The rule (sldStep), calibrated on 1.70.10's own prices over Real's finished games in real time (TUNE; the stage-1 findings): the Settled
+   * value takes the raw number (never a mean) when (1) a game event happened since its last decision (sldSig: a period's end or start and
+   * overtime everywhere; any score in football, the NHL and soccer; a red card in soccer; a new reading; the first sighting; a tab that was
+   * hidden; SLD_STALE without a decision); (2) the raw number is a deadband (`db`) from it; (3) it has been on one side of it by at least
+   * SLD_FL of the deadband, with no decision on the other side, for `w` real seconds. Late in the game a smaller deadband and window (`late`:
+   * [regulation seconds left from, db, w], the last that applies wins; overtime takes the last). Decided at every render and once a second on
+   * the ticker's own value (sldTick inside tickLiveNow) — so the headline is the same whether Real's reads come every 1, 5 or 12 s.
+   * Basketball's total takes the graded late rule and the margins and football the 2:00 one (the three measured, the fewest flips whose run
+   * lag from 5:00 to 2:00 is 30 s or less at the 95th percentile with the gap in the last 2:00 and overtime 1.0 or less). The NHL and soccer
+   * at 0.25 goals for one behaviour in every sport with a clock (measured: next to no gain there — their raw number doesn't whipsaw).
+   * Baseball and the one-on-one sports: off (raw, as before). */
+  const SLD_RULE = {
+    hoops: { T: { db: 2, w: 30, late: [[300, 1.5, 20], [120, 1, 10]] }, M: { db: 2.5, w: 30, late: [[120, 1, 10]] } },
+    foot: { T: { db: 2, w: 30, late: [[120, 1, 10]] }, M: { db: 2, w: 30, late: [[120, 1, 10]] } },
+    goal: { T: { db: 0.25, w: 30, late: [] }, M: { db: 0.25, w: 30, late: [] } },
+  };
+  const SLD_FL = 0.5, SLD_GAP = 1000, SLD_STALE = 120000, SLD_GAMES = 8;
+  const SLD_READ = 30000, SLD_K = 6, SLD_N = 3, SLD_X = 2, SLD_IN = 5; // (the badge: a read every 30 real s, the last 6, HOLDING from 3 in a row, VOLATILE at 2+ crossings, shown within 5 deadbands)
+  const sldFam = sp => (HOOPS.has(sp) ? 'hoops' : sp === 'nfl' || sp === 'ncaaf' ? 'foot' : sp === 'nhl' || sp === 'soccer' ? 'goal' : null);
+  const sldRule = (sp, k) => (SLD_RULE[sldFam(sp)] || {})[k] || null;
+  const sldMem = new Map(); // `${game key}|T` / `|M` → { s, sd, pt, at, sig, tk, rt, reads: [{ t, v, d, sd, rl }], bl, bk } (tab memory)
+  const sldOf = key => { let m = sldMem.get(key); if (!m) { m = { s: NaN, sd: 0, pt: 0, at: 0, sig: null, tk: 0, rt: 0, reads: [], bl: null, bk: null }; sldMem.set(key, m); while (sldMem.size > 2 * SLD_GAMES) sldMem.delete(sldMem.keys().next().value); } return m; };
+  /** What breaks the hold at once, as one word: the period (and its name — a break, "End 1st", "Halftime"), the score where a score is an
+   *  event (football, the NHL, soccer — never basketball's), soccer's red cards, and the reading the number comes from. */
+  function sldSig(g, sp, recAt) {
+    const f = sldFam(sp); if (!g || !f) return '';
+    const sc = f === 'hoops' ? '' : `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}`;
+    const rd = sp === 'soccer' ? (x => `${(x?.away || []).length}/${(x?.home || []).length}`)(g.scorers && g.scorers.redCards) : '';
+    return `${g.period}|${String(g.periodName || '')}|${sc}|${rd}|${recAt ?? ''}`;
+  }
+  /** The overtime of a game (overtime takes the last late rule). */
+  const sldOt = (g, sp) => !!g && Number.isFinite(+g.period) && +g.period > (REG_PERIODS[sp] || 99);
+  /** One decision → the Settled value. m: sldMem's entry; v: the raw number now; o: { sp, k: 'T' | 'M', sig, left (regulation seconds
+   *  left), ot, hid (the tab was hidden since the last decision) }. The raw number is taken whole — never a number the tracker didn't give. */
+  function sldStep(m, v, now, o) {
+    const R = sldRule(o.sp, o.k); if (!R || !Number.isFinite(v)) return v;
+    let db = R.db, w = R.w; for (const [at, d2, w2] of R.late) if (o.ot || (Number.isFinite(o.left) && o.left <= at)) { db = d2; w = w2; }
+    const snap = () => { m.s = v; m.sd = 0; m.pt = now; };
+    if (!Number.isFinite(m.s) || m.sig !== o.sig || o.hid || now - m.at > SLD_STALE) snap();
+    else {
+      const d = v - m.s;
+      if (Math.abs(d) >= db - 1e-9) snap();
+      else if (w > 0 && Math.abs(d) >= SLD_FL * db) { const sd = Math.sign(d); if (m.sd === sd) { if (now - m.pt >= w * 1000) snap(); } else { m.sd = sd; m.pt = now; } }
+    }
+    m.at = now; m.sig = o.sig; return m.s;
+  }
+  /** The badge from the reads (each read's d: the raw number less the line as it stood at that read, in the line's own sense — the total's
+   *  over, the spread's side covering) → { st: 'hold' | 'vol' | '', n, side, avg } — nothing before SLD_N reads. db: the sport's deadband. */
+  function sldBadgeOf(reads, db) {
+    const R = (reads || []).filter(r => Number.isFinite(r && r.d)); if (R.length < SLD_N) return { st: '' };
+    const last = R[R.length - 1], side = Math.sign(last.d); let n = 0;
+    for (let i = R.length - 1; i >= 0 && side && Math.sign(R[i].d) === side && Math.abs(R[i].d) >= SLD_FL * db; i--) n++;
+    if (n >= SLD_N) { const k = Math.min(n, SLD_K), xs = R.slice(-k); return { st: 'hold', n: k, side, avg: xs.reduce((a, r) => a + r.d, 0) / k, last: last.d }; }
+    const W = R.slice(-SLD_K); let cr = 0, ps = 0; for (const r of W) { const s = Math.sign(r.d); if (s && ps && s !== ps) cr++; if (s) ps = s; }
+    return cr >= SLD_X ? { st: 'vol', last: last.d } : { st: '', last: last.d };
+  }
+  const sldAvg = x => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(1)}`;
+  const SLD_TIP = "Each read is the tile's raw on-track number, one look 30 seconds apart, against the line as it stood at that read — the panel's own number, no odds. HOLDING: the last reads in a row on one side of it by half the deadband or more; VOLATILE: the last six crossed it twice or more.";
+  /** The badge's words: words(side, b) names the line ('UNDER 224.5', 'RIV −2.5'; '' — the drop row's, no number). In play only while the
+   *  raw number is within SLD_IN deadbands of the line, or VOLATILE. */
+  function sldBadgeTxt(b, db, words, near = true, abs = false) {
+    if (!b || !b.st) return '';
+    if (b.st === 'vol') return 'VOLATILE · flipping';
+    if (!near || !(Math.abs(b.last) <= SLD_IN * db)) return '';
+    const w = words(b.side, b); return `HOLDING${w ? ` ${w}` : ''} · ${b.n} reads (${sldAvg(abs ? Math.abs(b.avg) : b.avg)} avg)`; // (a spread: the side that holds, by how much — always +)
+  }
+  const sldBadgeHtml = (txt, key, cls = '') => `<div class="lw sldb${/^VOL/.test(txt) ? ' t-mid' : ''}${cls}"${key ? ` data-sldb="${esc(key)}"` : ''} title="${esc(SLD_TIP)}">${esc(txt)}</div>`;
+  /** The layer only for the game on screen as it is now — never a game lent to the panel's sums (bglLend), a reading's own moment or a
+   *  made-up game. */
+  const sldHere = () => { const g = cur.game, W = cur.watch; return !!g && !!W && !g.madeUp && W.sport === cur.sport && String(W.id) === String(g.id) && !!sldFam(cur.sport) && isLive(g); };
+  const sldHid = m => !!lastHiddenAt && lastHiddenAt > m.at;
+  /** At a render: the Settled value of the tile's number (k 'T' the total, 'M' the margin in the away side's terms), the raw number v. */
+  function sldAtDraw(k, v, recAt, left) {
+    if (!sldHere() || !Number.isFinite(v)) return v;
+    const m = sldOf(`${cur.key}|${k}`), now = Date.now();
+    return sldStep(m, v, now, { sp: cur.sport, k, sig: sldSig(cur.game, cur.sport, recAt), left, ot: sldOt(cur.game, cur.sport), hid: sldHid(m) });
+  }
+  /** The badge's line for the tile (set at a render): { id, L (total) | X, v (spread: side 'a' / 'h' and its line) } — a change of which
+   *  line restarts the reads; each read keeps its own d. */
+  function sldLineSet(k, bl) {
+    if (!sldHere()) return; const m = sldOf(`${cur.key}|${k}`);
+    if ((m.bl && m.bl.id) !== (bl && bl.id)) m.reads = (m.reads || []).map(r => ({ ...r, d: NaN }));
+    m.bl = bl || null;
+  }
+  /** A read's distance from a line: the total's over (raw − L), the spread's cover (the side's margin + its line); vA: the away margin. */
+  const sldD = (k, v, bl) => (!bl ? NaN : k === 'T' ? v - bl.L : (bl.X === 'a' ? v : -v) + bl.v);
+  /** The 1-s turn (tickLiveNow): the decision on the value the frame just drew, and a badge read every SLD_READ. Writes the big figure and
+   *  the badge only when their text changes. */
+  function sldTick(el, kid, pv, now, left) {
+    const d = kid.d; if (!sldHere()) return;
+    const m = sldOf(d.sld); if (now - m.tk < SLD_GAP) return; m.tk = now;
+    const k = /\|M$/.test(d.sld) ? 'M' : 'T', sg = +d.sg || 1, v = k === 'M' ? sg * pv : pv, rl = cur.preds ? latestRec(cur.preds) : null;
+    const s = sldStep(m, v, now, { sp: cur.sport, k, sig: sldSig(cur.game, cur.sport, rl?.at), left, ot: sldOt(cur.game, cur.sport), hid: sldHid(m) });
+    if (kid.sv === undefined) { kid.sv = typeof el.querySelector === 'function' ? el.querySelector('.sldv') : null; kid.st = kid.sv ? kid.sv.textContent : undefined; } // (the text the draw wrote: no write until it changes)
+    if (kid.sv) { const t = k === 'M' ? marWords(sg * s, d.w, kid.sv.dataset ? kid.sv.dataset.o : '') : s.toFixed(1); if (t !== kid.st) { kid.sv.textContent = t; kid.st = t; } }
+    if (now - m.rt >= SLD_READ) { m.rt = now; sldRead(m, k, v, now); if (kid.sb === undefined) { const box = typeof el.closest === 'function' ? el.closest('.ldr') : null; kid.sb = box && box.querySelector ? box.querySelector(`.sldb[data-sldb="${d.sld}"]`) : null; }
+      if (kid.sb) { const R = sldRule(cur.sport, k), t = sldBadgeTxt(sldBadgeOf(m.reads, R.db), R.db, m.bw || (() => ''), true, k === 'M'); if (t !== kid.sb.textContent) { kid.sb.textContent = t; if (kid.sb.classList) kid.sb.classList.toggle('t-mid', /^VOL/.test(t)); } } }
+  }
+  /** One badge read: the raw number, its distance from the tile's line, and — the whole game's total only, for the "Wait for the drop" row —
+   *  its distance from Real's line in play as last read (bookLineNow — tab memory; none once older than two of its reads). Kept SLD_K × 2. */
+  function sldRead(m, k, v, now) {
+    let rd = NaN; if (k === 'T' && m.bk) { const L = bookLineNow(m.bk.q, now); if (L != null) rd = v - L; }
+    m.reads.push({ t: now, v, d: sldD(k, v, m.bl), rd }); if (m.reads.length > 2 * SLD_K) m.reads.splice(0, m.reads.length - 2 * SLD_K);
+  }
+  /** The tile's badge at a render (its line named), '' when none. */
+  function sldTileBadge(k, words) {
+    if (!sldHere()) return ''; const m = sldOf(`${cur.key}|${k}`), R = sldRule(cur.sport, k); if (!R) return '';
+    m.bw = words; const t = m.bl ? sldBadgeTxt(sldBadgeOf(m.reads, R.db), R.db, words, true, k === 'M') : '';
+    return m.bl ? sldBadgeHtml(t, `${cur.key}|${k}`) : '';
+  }
+  /** A ★ line's badge (inside its own .nolog row): the tile's reads against the ★ line. */
+  function sldStarBadge(k, bl, words) {
+    if (!sldHere() || !bl) return ''; const m = sldMem.get(`${cur.key}|${k}`), R = sldRule(cur.sport, k); if (!m || !R) return '';
+    const t = sldBadgeTxt(sldBadgeOf(m.reads.map(r => ({ d: sldD(k, r.v, bl) })), R.db), R.db, words, true, k === 'M');
+    return t ? sldBadgeHtml(t, '') : '';
+  }
+  /** "Wait for the drop"'s badge, inside that row's .nolog element only: the whole game's total against Real's line in play as each read
+   *  found it — the user's exact form, no number of Real's ("HOLDING UNDER · 4 reads (−3.2 avg)"). q: the row's question (bookKeyOf).
+   *  Tab memory only; never stored, sent, logged or watch-logged (the row is .nolog). */
+  function sldDropBadge(t, q) {
+    try {
+      if (!sldHere() || !q || !t || (t.team && t.team !== 'game') || PART_MARKET.test(String(t.market || '').toLowerCase()) || countsOf(t)) return '';
+      const m = sldMem.get(`${cur.key}|T`), R = sldRule(cur.sport, 'T'); if (!m || !R) return '';
+      m.bk = { q }; const t2 = sldBadgeTxt(sldBadgeOf(m.reads.map(r => ({ d: r.rd })), R.db), R.db, s => (s > 0 ? 'OVER' : 'UNDER'));
+      return t2 ? ` <span class="sldb sldbi${/^VOL/.test(t2) ? ' t-mid' : ''}" title="${esc(SLD_TIP.replace("against the line as it stood at that read", "against Real's line as last read at that read"))}">${esc(t2)}</span>` : '';
+    } catch { return ''; }
+  }
+  const sldSgn = v => `${v > 0 ? '+' : '−'}${Math.abs(v)}`;
+  /** A ★ row's badge: its line from the mark (the total's side and line; the spread's side and its line). */
+  function sldStarOf(sk, e) {
+    try {
+      if (!Array.isArray(e && e.b) || !Number.isFinite(+e.b[2]) || e.b[2] == null) return '';
+      if (sk === 'T') { const L = +e.b[2]; return sldStarBadge('T', { L }, s => `${s > 0 ? 'OVER' : 'UNDER'} ${L}`); }
+      const nm = namesOf(cur.preds ? latestRec(cur.preds) : cur.data), A = tkOf(nm, 'a'), H = tkOf(nm, 'h'), X = e.b[1] === 'h' ? 'h' : 'a', v = +e.b[2];
+      return sldStarBadge('M', { X, v }, s => (s > 0 ? `${X === 'a' ? A : H} ${sldSgn(v)}` : `${X === 'a' ? H : A} ${sldSgn(-v)}`));
+    } catch { return ''; }
+  }
+  /** The reading's own main line of a number (its shown pick's own line, never its safer line) — betOf's { d, l } — else null. */
+  function sldMainOf(rl, tk, sp) {
+    try { const L = sorted(rl?.pred?.team_picks); for (const t of [...(L?.show || []), ...(rl?.pred?.team_picks || [])]) { const b = betOf(t, false, false, namesOf(rl), sp); if (b && b.k === tk && Number.isFinite(+b.l)) return b; } } catch { /* none */ } // (a shown pick first, else the reading's pick of it that waits — a total under the totals bar)
+    return null;
+  }
+  const sldTitle = sp => { const R = sldRule(sp, 'T'), M = sldRule(sp, 'M'); if (!R) return ''; const u = sldFam(sp) === 'goal' ? 'goals' : 'points', ev = sldFam(sp) === 'hoops' ? "a period's end and overtime" : sldFam(sp) === 'foot' ? "a score, a quarter's end and overtime" : sp === 'soccer' ? 'a goal, a red card and half-time' : "a goal, a period's end and overtime";
+    return `Held steady: the big figure moves when the raw number is ${R.db}${M.db !== R.db ? ` (the margin ${M.db})` : ''} ${u} from it, or stays on one side of it for ${R.w} s, and at once on ${ev} or a new reading${R.late.length ? ` — late in the game ${R.late.map(([at, d, w]) => `from ${Math.round(at / 60)}:00 left ${d} and ${w} s`).join(', ')}, overtime too` : ''}. The raw number beside it is the one every chance and line here is priced from.`; };
   /* 1.63.10 — the live number beside the time left (the user, Dec 13 2026: "on these tiles can the live projection be inputed next to the
    * time left? for all sport tiles"): the Total tile's head and the Spread tile's say where the game is on track to end — what it has plus
    * what is still to come at the reading's rate over the time left (1.51's words: "on track for", never "projected") — and the ticker runs
@@ -34138,7 +34296,8 @@ Answer with the JSON object described by the response format.`;
   const ladOnTrack = on => (on.kind === 'margin' ? marWords(+on.have + +on.more, on.who, on.oth) : Math.max(+on.have, +on.have + +on.more).toFixed(1)); // (1.69.0 (k): a margin in words — "on track for WIS by 31.5")
   const ladOk = on => !!on && Number.isFinite(+on.have) && Number.isFinite(+on.more);
   const ladClock = (n, on = null) => { const tot = Number.isFinite(+n.tot) && +n.tot > 0 ? Math.max(+n.tot, +n.secs) : null, tc = tot ? tlCls(n.secs, tot) : '', o = ladOk(on) ? on : null;
-    return `<span class="lt" data-s="${n.secs}" data-h="${o ? +kpH(o) : 0}" data-m="${o ? +kpM(o) : 0}" data-k="${o ? esc(o.kind || 'count') : 'count'}" data-w="${o ? esc(o.who || '') : ''}" data-t="${n.ticks ? 1 : 0}" data-cw="1"${tot ? ` data-o="${tot}"` : ''}><span class="lc${tc ? ` ${tc}` : ''}">${clockTxt(n.secs)}</span>${o ? ` left in the game${ladOnTxt(`<b class="lp">${esc(ladOnTrack(o))}</b>`)}` : ''}</span>${o ? '' : ' left in the game'}`; }; // (1.70.7 F10: the game's time left, said so — "17:10 left in the game" beside the head's "Q3 5:10" —, in the tile's own colour, never the clock's yellow: .lhd .lc)
+    const sd = o && o.sld; // (1.70.12 (s): the Settled figure big, the raw number beside it — "raw N", today's .lp, ticking as before)
+    return `<span class="lt" data-s="${n.secs}" data-h="${o ? +kpH(o) : 0}" data-m="${o ? +kpM(o) : 0}" data-k="${o ? esc(o.kind || 'count') : 'count'}" data-w="${o ? esc(o.who || '') : ''}" data-t="${n.ticks ? 1 : 0}" data-cw="1"${tot ? ` data-o="${tot}"` : ''}${sd ? ` data-sld="${esc(sd.key)}" data-sg="${sd.sg || 1}"` : ''}><span class="lc${tc ? ` ${tc}` : ''}">${clockTxt(n.secs)}</span>${o ? ` left in the game${ladOnTxt(sd ? `<b class="sldv"${sd.oth ? ` data-o="${esc(sd.oth)}"` : ''} title="${esc(sd.tip || '')}">${esc(sd.txt)}</b> <span class="sldr">raw <b class="lp">${esc(ladOnTrack(o))}</b></span>` : `<b class="lp">${esc(ladOnTrack(o))}</b>`)}` : ''}</span>${o ? '' : ' left in the game'}`; }; // (1.70.7 F10: the game's time left, said so — "17:10 left in the game" beside the head's "Q3 5:10" —, in the tile's own colour, never the clock's yellow: .lhd .lc)
   /** (1.70.10 b) " · on track for X" in its own span (.lon, its " · " a .lsep): a tile's head (.ldr .lhd) draws it as the tile's big number on
    *  a line of its own, its words beside it, the " · " hidden; anywhere else it reads inline as before. The words and the number as they were. */
   const ladOnTxt = num => `<span class="lon"><span class="lsep"> · </span>on track for ${num}</span>`;
@@ -34171,16 +34330,17 @@ Answer with the JSON object described by the response format.`;
     const num = (m, cls, k1 = 0) => { const hh = h + k1, mm = m - k1, t = esc(ladOnTrack({ ...on, have: hh, more: mm })); return tk ? `<span class="lt" data-s="${+n.secs}" data-h="${hh}" data-m="${mm}" data-k="${on.kind === 'margin' ? 'margin' : 'count'}" data-w="${esc(on.who || '')}" data-t="1"><b class="${cls}">${t}</b></span>` : `<b class="${cls}">${t}</b>`; };
     const sg = gap >= 0 ? 1 : -1, A = +v - h - k0 - +on.more; // (the distance as the clock runs: k0 the part it doesn't run down, A the part it does)
     const gapTxt = tk ? `<span class="lt" data-s="${+n.secs}" data-h="${r4(sg * k0)}" data-m="${r4(sg * A)}" data-k="gap" data-t="1" data-gh="${MDL_OFF}" data-mk="${esc(mk)}"><b class="lp pv">${Math.abs(gap).toFixed(1)}</b></span>` : `<b class="pv">${Math.abs(gap).toFixed(1)}</b>`;
-    const tip = `The script's own scoring model (Real's results only, no odds), worked again from the score and the clock now — between readings. The head's 'on track for' is the reading's figure${on.gl ? GL_TIP[on.gl] || GL_TIP.learn : ''}; this line shows only while the two are ${MDL_ON}+ points apart.${on.fg ? " Late on both carry the foul game's measured points (the Total tile's row)." : ''} Display only: no chance reads it.`;
+    const rw = sldFam(cur.sport) ? 'raw' : 'on track'; // (1.70.12 (s): the head's big figure is the Settled one — the gap is measured against the raw number beside it, and named so)
+    const tip = `The script's own scoring model (Real's results only, no odds), worked again from the score and the clock now — between readings. The head's ${rw === 'raw' ? "raw number (beside 'on track for')" : "'on track for'"} is the reading's figure${on.gl ? GL_TIP[on.gl] || GL_TIP.learn : ''}; this line shows only while the two are ${MDL_ON}+ points apart.${on.fg ? " Late on both carry the foul game's measured points (the Total tile's row)." : ''} Display only: no chance reads it.`;
     // (1.70.1 (w1), UMBC @ MD: "scoring model now: MD by 16.0 — 19.3 over on track" beside "on track for MD by 35.3" — over and under are
     //  the head side's margin, UMBC's, while both figures were MD's. Both figures the other side's: said in its terms; one each side (or
     //  level): "toward" the side the model leans to — words that hold as both figures slide with the clock)
     const dir = (() => {
-      if (on.kind !== 'margin' || !on.who) return `${gap > 0 ? 'over' : 'under'} on track`;
+      if (on.kind !== 'margin' || !on.who) return `${gap > 0 ? 'over' : 'under'} ${rw}`;
       const O = on.oth || marOth(on.who), sd = x => (+marF1(Math.abs(x)) > 0 ? (x > 0 ? 1 : -1) : 0), m = sd(+v), t = sd(h + +on.more);
-      if (!O || (m > 0 && t > 0)) return `${gap > 0 ? 'over' : 'under'} on track`;
-      if (m < 0 && t < 0) return `${gap > 0 ? 'under' : 'over'} on track`;
-      return `toward ${esc(gap > 0 ? on.who : O)} from on track`;
+      if (!O || (m > 0 && t > 0)) return `${gap > 0 ? 'over' : 'under'} ${rw}`;
+      if (m < 0 && t < 0) return `${gap > 0 ? 'under' : 'over'} ${rw}`;
+      return `toward ${esc(gap > 0 ? on.who : O)} from ${rw}`;
     })();
     return `<div class="lw lmdl" title="${esc(tip)}">scoring model now: ${num(+v - h, 'lp', k0 + kp)} — ${gapTxt} ${dir}</div>`; // (review of 1.66.0 (b): college basketball's rest is learnt from the game — glLearn — no longer the reading's rate alone)
   }
@@ -34196,7 +34356,7 @@ Answer with the JSON object described by the response format.`;
     } catch { return ''; }
   };
   /** The ★ lines of this game that are bets of key k (the game's total, its spread): "★ you took Over 0.5 at 74% (10:00 3rd period) → 29% now". */
-  function ladMine(k, words) {
+  function ladMine(k, words, sk = null) { // (1.70.12 (s) sk: 'T' / 'M' — the ★ line's own badge, inside its .nolog row)
     try {
       const M = mbLoad(); if (!k || !M.l.length) return '';
       return M.l.filter(e => Array.isArray(e.b) && e.b[0] === k).slice(-2).map(e => {
@@ -34205,7 +34365,7 @@ Answer with the JSON object described by the response format.`;
         const res = e.res || mbDone(st && st.done), now = res ? null : ladPct(st), was = Number.isFinite(+e.cn) && e.cn != null ? +e.cn : /^W:/.test(String(e.ref || '')) && Number.isFinite(+e.c) && e.c != null ? +e.c : null;
         const end = res ? `<b class="${res === 'won' ? 'over' : res === 'lost' ? 'loss' /* (1.70.7 F7: lost in red, not the orange of under your bar) */ : 'dim'}">${res === 'won' ? '✓ won' : res === 'lost' ? '✗ lost' : 'push'}</b>` : now != null ? `<span class="${confClass(now)}">${now}%</span> now` : '';
         const tw = !res && st && st.nums && now != null ? trdWarnHtml(st.nums, words(e), true, now) : ''; // (1.66.0 (b): the number running against your line — its chance now and then; inside the ★ element)
-        return `<div class="lmine nolog">★ you took ${e.rl ? "Real's " : ''}${esc(words(e))}${was != null ? ` at <span class="${confClass(was)}">${was}%</span>` : ''}${e.gm ? ` (${esc(e.gm)})` : ''}${end ? ` → ${end}` : ''}${tw}${res || !x ? '' : `${ndHtml(e, x, st)}${spHtml(e, M, now)}`}</div>`; // (1.65.0 (c): its stop point — spHtml; 1.66.1 (b): what it needs — ndHtml)
+        return `<div class="lmine nolog">★ you took ${e.rl ? "Real's " : ''}${esc(words(e))}${was != null ? ` at <span class="${confClass(was)}">${was}%</span>` : ''}${e.gm ? ` (${esc(e.gm)})` : ''}${end ? ` → ${end}` : ''}${tw}${res || !x ? '' : `${ndHtml(e, x, st)}${spHtml(e, M, now)}`}${!res && sk ? sldStarOf(sk, e) : ''}</div>`; // (1.65.0 (c): its stop point — spHtml; 1.66.1 (b): what it needs — ndHtml)
       }).join('');
     } catch { return ''; }
   }
@@ -34855,10 +35015,17 @@ Answer with the JSON object described by the response format.`;
       return ladRow(`${x.side} ${x.L}`, x.pc, note, x.safe); }).join('');
     const none = (rows.some(x => x.safe) ? '' : `<div class="lw">no line at the ${B}% bar yet</div>`) + lhOut.map(([sd, o]) => `<div class="lw lhout">${sd} ${o.k + 0.5} ${o.pc >= B ? `is inside its likely range now (<span class="${confClass(o.pc)}">${o.pc}%</span>)` : `fell to <span class="${confClass(o.pc)}">${o.pc}%</span>`} — the line past the bar moved out</div>`).join(''); // (1.69.0 (j): why the named line moved out — 1.70.1 (w1), UMBC @ MD: "Over 117.5 fell to 86%" at the 85% bar; it had left for the range rule, its chance still at the bar)
     let tk = ''; try { tk = betOf(row('Over 0.5'), false, false, namesOf(rl), sp)?.k || ''; } catch { tk = ''; }
-    const mine = ladMine(tk, e => `${e.b[1] === 'under' ? 'Under' : 'Over'} ${e.b[2]}`);
+    const mine = ladMine(tk, e => `${e.b[1] === 'under' ? 'Under' : 'Over'} ${e.b[2]}`, 'T');
     // (1.69.0 (i): the total's path since this browser began following it — its high and low, the lines named at the bar and your ★ lines across; the small line of 1.68.0 (h) where there is no path yet)
     const pP = ppPath('t', n), pc = pP ? ppHtml(pP, { sp, what: 'total', refs: [...rows.filter(x => x.safe).map(x => ({ v: x.L, lab: `${x.side === 'Under' ? 'U' : 'O'} ${x.L}`, cls: 'pb' })), ...ppStarsTot(tk)] }) : '';
-    const head = `<div class="tpj lhd"><b>${now}</b> so far${ladLeft(n, { have: +n.have, more: +n.more, kind: 'count', kp: kpOf0(n) })}</div>`, tr = pc ? tdh : trdSpkJoin(tdh, n) /* (1.68.0 (h): the projected total's last 10 min as a small line — trdSpkJoin) */; // (1.70.10 b: the chart drawn after the lines — ladPart)
+    // (1.70.12 (s): the Settled figure and its badge — the reading's own main total line, else the line named at the bar; never a settled line)
+    let sldO = null, sldB = ''; try { if (sldHere() && n.secs != null && Number.isFinite(+n.secs)) {
+      const v = Math.max(+n.have + kpOf0(n), +n.have + +n.more), S = sldAtDraw('T', v, rl.at, +n.secs); sldO = { key: `${cur.key}|T`, txt: S.toFixed(1), tip: sldTitle(sp) };
+      const mb = sldMainOf(rl, tk, sp), mst = mb ? ladSt(rl, row(`${mb.d === 'under' ? 'Under' : 'Over'} ${+mb.l}`)) : null, sf = rows.find(x => x.safe);
+      const bl = mb && mst && !mst.done ? { id: `r${rl.at}|${+mb.l}`, L: +mb.l } : sf ? { id: 'bar', L: sf.L } : null;
+      sldLineSet('T', bl); if (bl) sldB = sldTileBadge('T', s => `${s > 0 ? 'OVER' : 'UNDER'} ${bl.L}`);
+    } } catch { sldO = null; sldB = ''; }
+    const head = `<div class="tpj lhd"><b>${now}</b> so far${ladLeft(n, { have: +n.have, more: +n.more, kind: 'count', kp: kpOf0(n), sld: sldO })}</div>${sldB}`, tr = pc ? tdh : trdSpkJoin(tdh, n) /* (1.68.0 (h): the projected total's last 10 min as a small line — trdSpkJoin) */; // (1.70.10 b: the chart drawn after the lines — ladPart)
     let mdl = ''; try { const M = mdlNow(mdlRec(rl)); if (M) { const fg = foulGOn(rl, g); mdl = mdlLineHtml(n, { have: +n.have, more: +n.more, kind: 'count', kp: kpOf0(n), gl: base.gl || false, fg: !!fg }, M.final + (fg ? (fg.hs ? (+fg.pa || 0) + (+fg.ph || 0) : fg.E) : 0), +M.ot || 0); } } catch { mdl = ''; } // (1.65.0 d: the script's own model between readings — mdlNow) (1.70.0 (a): with the foul game's measured points, as the head has them — foulGOn)
     mdl += tyLadHtml(rl, 'tot'); // (1.68.0 (i): the typical miss from here — tyLadHtml)
     // (1.63.12, the user: "i think wait for drop should also be built in the tiles as well . wait for drop is underated") — where a goal
@@ -34917,12 +35084,19 @@ Answer with the JSON object described by the response format.`;
     const body = rows.map(x => ladRow(`${S} ${sgn(x.v)}`, x.pc, x.safe ? (nextOnly ? `← the next line at your ${T}% bar (the one before it is on the Winner tile)` : `← the ${safeV === firstV ? 'first ' : ''}line at your ${T}% bar now`) : x.st?.nums?.needTxt ? esc(x.st.nums.needTxt) : '', x.safe)).join('');
     const none = (rows.some(x => x.safe) ? '' : `<div class="lw">no line at your ${T}% bar now</div>`) + (hS.out ? `<div class="lw lhout">${esc(S)} ${sgn(hS.out.k)} ${(pcS => (hS.out.why === 'wl' ? `is the Winner tile's line now (${pcS})` : hS.out.pc >= T ? `left this tile's lines (${pcS})` : `fell to ${pcS}`))(`<span class="${confClass(hS.out.pc)}">${hS.out.pc}%</span>`)} — the line at your bar moved out</div>` : ''); // (1.69.0 (j): why the named line moved out — 1.70.1 (w1), the review: "fell to 88%" at the 85% bar when it had become the Winner tile's line, its chance still at the bar)
     let tk = ''; try { tk = betOf(row(A, -1.5), false, false, nm, sp)?.k || ''; } catch { tk = ''; }
-    const mine = ladMine(tk, e => `${e.b[1] === 'h' ? H : A} ${Number.isFinite(+e.b[2]) && e.b[2] != null ? sgn(+e.b[2]) : ''}`.trim());
+    const mine = ladMine(tk, e => `${e.b[1] === 'h' ? H : A} ${Number.isFinite(+e.b[2]) && e.b[2] != null ? sgn(+e.b[2]) : ''}`.trim(), 'M');
     const n = base.nums, sg = sd0 === 'a' ? 1 : -1, O = sd0 === 'a' ? H : A, nS = { ...n, have: sg * +n.have, more: sg * (+n.more || 0), kp: sg * kpOf0(n), kind: 'margin', who: S, oth: O }, tds = trdHtml(nS); // (1.69.0 (k): oth — the margin in words, "DSU by 2 → WIS by 5")
     // (1.69.0 (i): the margin's path from this side since this browser began following it — its high and low, the line named at your bar and your ★ spreads across)
     const fm = v => marWords(Math.round(v * 10) / 10, S, O), pP = ppPath('m', n, sd0); // (1.69.0 (k): the path's high, low and now in words — "high WIS by 6.0 · low DSU by 2.0")
     const pc = pP ? ppHtml(pP, { sp, what: `${S}'s margin`, fmt: fm, refs: [...rows.filter(x => x.safe).map(x => ({ v: -x.v, lab: `${S} ${sgn(x.v)}`, cls: 'pb' })), ...ppStarsMar(tk, sd0, nm)] }) : '';
-    const head = `<div class="tpj lhd"><b>${esc(S)}</b> ${lead > 0 ? `up ${lead}` : lead < 0 ? `down ${-lead}` : 'level'}${ladLeft(n, { have: sg * +n.have, more: sg * (+n.more || 0), kp: sg * kpOf0(n), kind: 'margin', who: S, oth: O })}</div>`, tr = tds ? `<div class="lw ltrd">${tds}</div>` : ''; // (1.70.10 b: the trend and the chart after the lines — ladPart) // (1.63.10: on track for — the head's own side's margin) (1.66.0 (b): which way it has been going, from the head's side)
+    // (1.70.12 (s): the Settled margin — kept in the away side's terms, said from the tile's side — and its badge against the reading's own main spread line, else the line named at the bar)
+    let sldO = null, sldB = ''; try { if (sldHere() && n.secs != null && Number.isFinite(+n.secs)) {
+      const SA = sldAtDraw('M', +n.have + (+n.more || 0), rl.at, +n.secs); sldO = { key: `${cur.key}|M`, sg, oth: O, txt: marWords(sg * SA, S, O), tip: sldTitle(sp) };
+      const mb = sldMainOf(rl, tk, sp), X0 = mb && (mb.d === 'h' || mb.d === 'a') ? mb.d : null, K = X0 === 'h' ? H : A, mst = X0 ? ladSt(rl, row(K, +mb.l)) : null;
+      const bl = X0 && mst && !mst.done ? { id: `r${rl.at}|${X0}|${+mb.l}`, X: X0, v: +mb.l } : safeV != null ? { id: `bar|${sd0}`, X: sd0, v: safeV } : null;
+      sldLineSet('M', bl); if (bl) sldB = sldTileBadge('M', s => (s > 0 ? `${bl.X === 'a' ? A : H} ${sgn(bl.v)}` : `${bl.X === 'a' ? H : A} ${sgn(-bl.v)}`));
+    } } catch { sldO = null; sldB = ''; }
+    const head = `<div class="tpj lhd"><b>${esc(S)}</b> ${lead > 0 ? `up ${lead}` : lead < 0 ? `down ${-lead}` : 'level'}${ladLeft(n, { have: sg * +n.have, more: sg * (+n.more || 0), kp: sg * kpOf0(n), kind: 'margin', who: S, oth: O, sld: sldO })}</div>${sldB}`, tr = tds ? `<div class="lw ltrd">${tds}</div>` : ''; // (1.70.10 b: the trend and the chart after the lines — ladPart) // (1.63.10: on track for — the head's own side's margin) (1.66.0 (b): which way it has been going, from the head's side)
     let mdl = ''; try { const M = mdlNow(mdlRec(rl)); if (M) { const fg = foulGOn(rl, g); mdl = mdlLineHtml(n, { have: sg * +n.have, more: sg * (+n.more || 0), kp: sg * kpOf0(n), kind: 'margin', who: S, oth: O, gl: base.gl || false, fg: !!fg }, sg * (M.a - M.h + (fg ? (fg.hs ? (+fg.pa || 0) - (+fg.ph || 0) : fg.ea - fg.eh) : 0))); } } catch { mdl = ''; } // (1.65.0 d: the script's own model between readings — mdlNow) (1.70.0 (a): with the foul game's measured points, as the head has them — foulGOn)
     mdl += tyLadHtml(rl, 'mar'); // (1.68.0 (i): the typical miss from here — tyLadHtml)
     const run = runHtml(sp, g, A, H) + dgHtml(sp, g, A, H); // (1.65.0 d: Real's scoring run in progress — runHtml) (1.68.0 (a): a side's scoring drought — dgHtml)

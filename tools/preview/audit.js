@@ -230,8 +230,8 @@ function measure(o) {
     it.below = it.y0 + 0 >= VH; it.smaller = med != null && f < med; P.push(it); };
   const win = tileK('winner'), spr = tileK('spread'), tot = tileK('total'), mt = tileK('match');
   if (win) add('winner chance', chanceIn(win.querySelector('.v')) || win.querySelector('.v'));
-  if (spr) add('margin', spr.querySelector('.lp') || spr.querySelector('.v'));
-  if (tot) { add('live total', tot.querySelector('.lp') || tot.querySelector('.gtot b') || tot.querySelector('.v')); add('over / under chance', chanceIn(tot.querySelector('.lr')) || chanceIn(tot.querySelector('.v'))); }
+  if (spr) add('margin', spr.querySelector('.sldv') || spr.querySelector('.lp') || spr.querySelector('.v')); // (1.70.12 (s): the big figure is the Settled one, b.sldv; the raw .lp beside it is the small one)
+  if (tot) { add('live total', tot.querySelector('.sldv') || tot.querySelector('.lp') || tot.querySelector('.gtot b') || tot.querySelector('.v')); add('over / under chance', chanceIn(tot.querySelector('.lr')) || chanceIn(tot.querySelector('.v'))); }
   if (mt) add('match chance', chanceIn(mt) || mt.querySelector('.v'));
   const live = [...wrap.querySelectorAll('.live')].find(shown);
   if (live) { add('state: score', live.querySelector('.sc')); add('state: clock', live.querySelector('.gclk') || live.querySelector('.per')); }

@@ -108,13 +108,16 @@ if (S.tagBets) S.tagBets(rec.pred, NM, 'ncaaw');
   setGame(game(2, 4, 33, 22, 34));
   const n = { ticks: false, secs: 1500 }, mk = (have, more, who, oth) => ({ have, more, kind: 'margin', who, oth });
   const a = txt(S.mdlLineHtml(n, mk(-12, -23.3, 'UMBC', 'MD'), -16));
-  T('4. both figures MD\'s, the head UMBC\'s: "scoring model now: MD by 16.0 — 19.3 under on track" (MD\'s 16 under its 35.3) — it said "over"', () => [a === 'scoring model now: MD by 16.0 — 19.3 under on track', a]);
+  // (1.70.12 (s) moved these four pins: the gap is measured against the raw number beside the Settled figure, and named "raw" — "19.3 under
+  //  raw", "6.0 toward UMBC from raw"; the direction words, the subject of these checks, are unchanged. RAWW: the word the build under test uses)
+  const RAWW = /Settled headline/.test(SRC) ? 'raw' : 'on track';
+  T('4. both figures MD\'s, the head UMBC\'s: "scoring model now: MD by 16.0 — 19.3 under on track" (MD\'s 16 under its 35.3) — it said "over"', () => [a === `scoring model now: MD by 16.0 — 19.3 under ${RAWW}`, a]);
   const b = txt(S.mdlLineHtml(n, mk(-1, -3, 'UMBC', 'MD'), 2));
-  T('…one figure each side ("UMBC by 2.0" against "MD by 4.0"): "— 6.0 toward UMBC from on track"', () => [b === 'scoring model now: UMBC by 2.0 — 6.0 toward UMBC from on track', b]);
+  T('…one figure each side ("UMBC by 2.0" against "MD by 4.0"): "— 6.0 toward UMBC from on track"', () => [b === `scoring model now: UMBC by 2.0 — 6.0 toward UMBC from ${RAWW}`, b]);
   const c = txt(S.mdlLineHtml(n, mk(12, 23.3, 'MD', 'UMBC'), 16));
-  T('(guard) the head\'s own side ahead in both: as before — "scoring model now: MD by 16.0 — 19.3 under on track"', () => [c === 'scoring model now: MD by 16.0 — 19.3 under on track', c]);
+  T('(guard) the head\'s own side ahead in both: as before — "scoring model now: MD by 16.0 — 19.3 under on track"', () => [c === `scoring model now: MD by 16.0 — 19.3 under ${RAWW}`, c]);
   const d = txt(S.mdlLineHtml(n, { have: 73, more: 70, kind: 'count' }, 148));
-  T('(guard) the total: as before — "scoring model now: 148.0 — 5.0 over on track"', () => [d === 'scoring model now: 148.0 — 5.0 over on track', d]);
+  T('(guard) the total: as before — "scoring model now: 148.0 — 5.0 over on track"', () => [d === `scoring model now: 148.0 — 5.0 over ${RAWW}`, d]);
 }
 
 // ── 5. the time left at Real's 0:00 with tenths ──
