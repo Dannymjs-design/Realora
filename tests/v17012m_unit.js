@@ -197,6 +197,7 @@ const B = (S, k) => S.sldOf ? S.sldOf(`nba:5|${k}`) : null;
   const ms = B(S, 'T'); if (ms) { ms.bl = { id: `r${r.at}|226.5`, L: 226.5 }; ms.bon = false; ms.ssh = { 'T|228.5': 'HOLDING UNDER 228.5 · 3 reads (−3.0 avg)' }; ms.reads = [{ v: 229 }, { v: 229.1 }, { v: 229.2 }]; }
   const sh = (() => { try { return S.sldStarBadge('T', { L: 228.5 }, s => `${s > 0 ? 'OVER' : 'UNDER'} 228.5`); } catch (e) { return `ERR ${e.message}`; } })();
   T('F U-S2. a ★ row\'s badge once shown keeps its place with nothing to say: its last words hidden (.sldh, visibility:hidden, aria-hidden), inside its .nolog row', () => [/class="lw sldb sldh" aria-hidden="true">HOLDING UNDER 228\.5/.test(sh) && /\.sldh\{visibility:hidden\}/.test(C), sh]);
+  T('F U-S3. on the phone the badge keeps one line with a 6-letter key and a two-digit spread ("HOLDING MIZZOU −12.5 · 6 reads (clears it by 10.4 avg)" — measured at 390 px: two lines with the badge\'s letter-spacing, one without): .wrap.ph .ldr .lw.sldb{letter-spacing:0}', () => [/\.wrap\.ph \.ldr \.lw\.sldb\{letter-spacing:0\}/.test(C), null]);
   // U-S3: raw beside the Settled margin
   T('F U-S3. "raw 30.9" on the Settled figure\'s side; in full on the other side or level ("raw LKP by 0.3", "raw level")', () => { if (!fn('sldRawTxt')) return [false, 'no sldRawTxt']; const a = S.sldRawTxt(30.9, 'RIV', 'LKP', 31.5), b = S.sldRawTxt(-0.3, 'RIV', 'LKP', 1.2), c = S.sldRawTxt(0.02, 'RIV', 'LKP', 1.2); return [a === '30.9' && b === 'LKP by 0.3' && c === 'level', [a, b, c]]; });
   const sm = B(S, 'M'); if (sm) { sm.s = NaN; }
