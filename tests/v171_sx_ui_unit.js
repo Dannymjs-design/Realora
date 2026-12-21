@@ -40,7 +40,7 @@ function mkUi() { const st = () => ({ display: 'none' }); return { head: { inner
 const timers = [];
 const NAMES = ['CSS', 'view', 'cur', 'render', 'onClick', 'glDraw', 'watchBarShow', 'headHtml', 'setUi(v) { ui = v; }', 'setPh(v) { phoneIs = v; }', 'bumpV() { sxVer++; }',
   'setEng(o) { try { for (const [k, f] of Object.entries(o)) { if (k === "sxResolve") sxResolve = f; else if (k === "sxStatOf") sxStatOf = f; else if (k === "sxStats") sxStats = f; else if (k === "sxQuick") sxQuick = f; else if (k === "sxSearch") sxSearch = f; else if (k === "sxEnt") sxEnt = f; else if (k === "sxSeries") sxSeries = f; else if (k === "sxCalc") sxCalc = f; else if (k === "sxSnaps") sxSnaps = f; else if (k === "sxTeammates") sxTeammates = f; else if (k === "sxMatch") sxMatch = f; else if (k === "sxRecentAdd") sxRecentAdd = f; } return true; } catch { return false; } }',
-  'sxBarsSvg', 'sxKpiHtml', 'sxSearchHtml', 'sxDetailHtml', 'sxHeadHtml', 'sxModel', 'sxSig', 'sxAct', 'sxStart', 'sxGo', 'sxFromEl', 'sxDeco', 'sxHeadDeco', 'sxPlLink', 'sxBlank', 'sxNumIn', 'sxLineType', 'sxInput', 'sxBarShow', 'sxPin', 'sxFmt'];
+  'sxBarsSvg', 'sxKpiHtml', 'sxSearchHtml', 'sxDetailHtml', 'sxHeadHtml', 'sxModel', 'sxSig', 'sxAct', 'sxStart', 'sxGo', 'sxFromEl', 'sxDeco', 'sxHeadDeco', 'sxPlLink', 'sxBlank', 'sxNumIn', 'sxLineType', 'sxInput', 'sxBarShow', 'sxPin', 'sxFmt', 'setRead(v) { appHeaders = v ? { x: 1 } : null; }', 'errSet(p, t) { sxErr.set(p, t); }', 'errClear() { sxErr.clear(); }', 'sxFailing', 'setNoKey(v) { settings.noKeyShort = !v; }'];
 const docX = { createElement: tag => El(tag), createTextNode: d => ({ nodeType: 3, data: d }) };
 const L = () => load(NAMES.filter(has), {}, { file: FILE, setTimeout: (f, ms) => { timers.push([f, ms]); return timers.length; }, doc: docX, win: { innerWidth: 1280 } });
 const fire = () => { while (timers.length) timers.shift()[0](); };
@@ -266,5 +266,66 @@ T('n4. no price words: no odds, price, value or edge on the page', () => [!/\b(o
 T('n5. the head\'s 🔍 on the phone\'s folded home too (beside 🎯)', () => [/data-act="pickHead" title="Pick games to read">🎯<\/button>\$\{sxPin\(\)\}/.test(SRC) && /⧉<\/button>\$\{sxPin\(\)\}/.test(SRC), '']);
 T('n6. the search bar drawn once in mount (like the find box), routed with the composition guard, fitted, flex:none on a phone', () => [/<div class="sxbar" style="display:none"><input type="search" data-sx /.test(SRC) && /el\.dataset\.sx != null && !e\.isComposing\) sxInput/.test(SRC) && /\[ui\.find, ui\.gl, ui\.wbar, ui\.sxBar\]/.test(SRC) && /ui\.sxBar\.offsetHeight/.test(SRC) && /flex:none/.test(rule('.wrap.ph .sxbar')), '']);
 T('n7. no text under 11 px in its rules', () => { const bad = rules.filter(([s, b]) => /\.sx/.test(s) && /font-size:\s*([\d.]+)px/.test(b) && +/font-size:\s*([\d.]+)px/.exec(b)[1] < 11); return [!bad.length, bad.map(x => x[0]).join(' | ')]; });
-T('n8. a phone\'s taps 44 px: the rows, the hit-rate cells, the line\'s − + and field, ‹', () => [/min-height:44px/.test(rule('.wrap.ph :is(.sxi,.sxk>*,.sxln .btn,.sxln input,.sxbk,.sxpl .lnk)')), '']);
+T('n8. a phone\'s taps 44 px: the rows, the hit-rate cells, the line\'s − + and field, ‹, Try again', () => [/min-height:44px/.test(rule('.wrap.ph :is(.sxi,.sxk>*,.sxln .btn,.sxln input,.sxbk,.sxpl .lnk,.sxag)')), '']);
+// ---- its review (Fable, adversarial, on the merged build): each check fails on the build before the fix
+{
+  const { S, ui } = fresh({ data: REC }); void ui;
+  const P = { ...S.sxBlank(), mode: 'p', sel: { k: 'p', sp: 'nba', id: 101, n: 'Domantas Sabonis', key: 'SAC', tid: 901 }, back: {} };
+  // F2 (a): a page drawn while Real can't be read is drawn again — and read — once it can
+  T('rv1. F2: the page\'s signature holds the read gate, so "Waiting for Real to sign in" is drawn again when the sign-in lands', () => { S.view.sx = { ...P }; if (S.setRead) S.setRead(false); const a = S.sxSig(); if (S.setRead) S.setRead(true); const b = S.sxSig(); if (S.setRead) S.setRead(false); return [!!S.setRead && a !== b, `${a.slice(-12)} → ${b.slice(-12)}`]; });
+  // F2 (b): no promise of a read that never comes — a failure offers Try again, a tap that forgets it
+  T('rv2. F2: a read failed a moment ago — "Try again" on the page (no "asked again in a minute" anywhere); the tap forgets the failure and draws', () => {
+    if (!S.errSet || !S.sxFailing) return [false, 'no sxFailing'];
+    S.view.sx = { ...P }; S.errSet('/players/101/sport/nba', Date.now()); S.setEng({ sxEnt: sel => ({ st: 'err', why: 'Real didn\'t answer for Domantas Sabonis', card: { n: sel.n, key: sel.key } }) });
+    const h = S.sxDetailHtml(S.sxModel()); S.setEng(ENG);
+    const tap = /data-act="sxAgain"/.test(h); S.sxAct('sxAgain', { dataset: {} });
+    return [tap && !/again in a minute/.test(SRC) && S.sxFailing() === false, txt(h).slice(0, 200)];
+  });
+  T('rv3. F2: no failure, no Try again', () => { if (S.errClear) S.errClear(); S.view.sx = { ...P }; const h = S.sxDetailHtml(S.sxModel()); return [!/sxAgain/.test(h), '']; });
+  // F3: a spread keeps no hidden Under
+  T('rv4. F3: Under picked on Points, then the margin (no side switch): its hit rates are "covered" — the sums are asked with Over', () => {
+    const seen = []; S.setEng({ sxCalc: (gs, line, side, kind) => { seen.push(`${side}:${kind}`); return ENG.sxCalc(); } });
+    S.view.sx = { ...S.sxBlank(), mode: 't', sel: { k: 't', sp: 'nba', id: 902, n: 'Minnesota Timberwolves', key: 'MIN' }, lens: 'game', stat: 'mar', line: -3.5, side: 'u', back: {} };
+    const m = S.sxModel(), h = S.sxDetailHtml(m); S.setEng(ENG);
+    return [m.side === 'o' && seen.length && seen.every(x => x === 'o:spread') && !/short/.test(h.match(/<div class="sxk">[\s\S]*?<\/div>/)?.[0] || ''), seen.join()];
+  });
+  // F4: the player's position goes to the stat list
+  T('rv5. F4: the stats asked by his position (the card\'s, else the row\'s) — a receiver, a goalie, a pitcher opens on his own', () => {
+    const seen = []; S.setEng({ sxStats: (sp, k, lens, pos) => { seen.push(pos); return ENG.sxStats(sp, k, lens); } });
+    S.view.sx = { ...P, sel: { ...P.sel, pos: 'C' } }; S.sxModel();
+    S.setEng({ sxEnt: sel => ({ st: 'ok', card: { n: sel.n, key: sel.key, team: { id: 901, key: 'SAC', name: 'Kings' }, pos: 'G' } }) }); S.sxModel(); S.setEng(ENG);
+    return [seen[0] === 'C' && seen[seen.length - 1] === 'G', seen.join()];
+  });
+  // F7: search 350 ms after the last letter
+  T('rv6. F7: the search reads 350 ms after the last letter (the spec\'s), not 200', () => { S.view.sx = { ...S.sxBlank(), mode: 'search', back: {} }; timers.length = 0; S.sxInput('Sab'); const t = timers.find(([, ms]) => ms === 350); timers.length = 0; return [!!t, '']; });
+  // N8: a window past the games read
+  T('rv7. N8: a part read for the newest 10 of more games — L15 / L20 say "10 read", never a rate over 10 under L15', () => {
+    const k = S.sxKpiHtml(ENG.sxCalc(), { win: 'l10', kind: 'n', side: 'o', lnTxt: '5.5', cap: 10 });
+    const cell = lab => (k.match(new RegExp(`<button[^>]*><i>${lab}</i>[\\s\\S]*?</button>`)) || [''])[0];
+    return [/—/.test(cell('L15')) && /10 read/.test(cell('L15')) && /disabled/.test(cell('L20')) && /%/.test(cell('L10')) && !/disabled/.test(cell('L10')), cell('L15')];
+  });
+  // N10: one snap lit
+  T('rv8. N10: two snaps of the same number — only the first lit', () => {
+    S.setEng({ sxSnaps: () => [{ k: 'posted', label: 'Posted', v: 21.5 }, { k: 'l10', label: 'L10', v: 21.5 }] });
+    S.view.sx = { ...P, line: 21.5 }; const h = S.sxDetailHtml(S.sxModel()); S.setEng(ENG);
+    const sn = (h.match(/data-sxr="sn">[\s\S]*?<\/div>/) || [''])[0];
+    return [(sn.match(/class="on"/g) || []).length === 1, sn];
+  });
+  // N6: no dead 🔍 while the no-key panel is ⚙ alone
+  T('rv9. N6: with no key before ⚙\'s first Done the head has no 🔍; with the short view it has', () => {
+    if (!S.setNoKey) return [false, 'no setter'];
+    S.cur.phase = 'nokey'; S.setNoKey(true); const a = S.sxPin(); S.setNoKey(false); const b = S.sxPin(); S.cur.phase = 'idle';
+    return [a === '' && /🔍/.test(b), JSON.stringify([a, b.slice(0, 40)])];
+  });
+}
+// N5: a name whose card market isn't one of his props opens his page on its default stat — never another prop's line
+{
+  const { S, ui } = fresh({ data: REC });
+  const nm = El('b', '', 'Domantas Sabonis'), dim = El('span', 'dim', 'Rebounds'), pk = El('b', '', 'Over 9.5');
+  const lb = El('div', 'lbl', '', [nm, dim, pk]); El('div', 'row', '', [lb]);
+  ui.body.lbl = [lb]; S.sxDeco();
+  let go = null; S.setEng({ sxResolve: (t, rec, kind) => { go = t; return ENG.sxResolve(t, rec, kind); } });
+  S.sxFromEl(nm); S.setEng(ENG);
+  T('rv10. N5: the name on a Rebounds card he has no prop of opens his page with no market and no line (not his Points prop\'s 19.5)', () => [nm.dataset.act === 'sxFrom' && go && !go.market && go.line == null && (S.view.sx && S.view.sx.line == null) && !(S.view.sx && S.view.sx.from && S.view.sx.from.line != null), JSON.stringify({ go, line: S.view.sx && S.view.sx.line, from: S.view.sx && S.view.sx.from })]);
+}
 done();
