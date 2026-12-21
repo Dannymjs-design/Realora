@@ -248,8 +248,23 @@ const B = (S, k) => S.sldOf ? S.sldOf(`nba:5|${k}`) : null;
   const clockSel = /\.(lc|gclk|hgclk|lt|tl)\b/;
   const dim = rules.filter(([sl, b]) => sl.some(x => clockSel.test(x)) && /opacity:\s*0?\.\d/.test(b)).map(([sl, b]) => `${sl.join(',')} {${b}}`);
   const lastGrade = Math.max(...rules.filter(([sl]) => sl.some(x => /^\.lc\.g-[a-f]$/.test(x))).map(r => r[2]));
-  const inh = rules.find(([sl, b]) => sl.some(x => /^\.lhd \.lc/.test(x)) && /inherit !important/.test(b));
+  const inh = rules.find(([sl, b]) => sl.some(x => /^\.lhd \.lc/.test(x)) && /!important/.test(b)); // (fix round 5 moved this: the head's running clock is --dim since U-N3, no longer inherit — still leaving the stopped one out)
   T('F4. a stopped clock (.lc.stp, .gclk.stp) is the muted grey at full opacity: 4.5:1+ on a card and a fold\'s card, after every grade colour (order, no !important), the tiles\' head clock\'s inherit leaving it out, and no opacity under 1 on any clock (fix round 4 — U-N1; before: opacity .5, 2.3–4.0:1)', () => [!!stp && col === 'mute' && !/opacity/.test(stp[1]) && !/!important/.test(stp[1]) && rC >= 4.5 && rC2 >= 4.5 && stp[2] > lastGrade && !!inh && inh[0].every(x => /:not\(\.stp\)/.test(x)) && dim.length === 0, { rule: stp && stp[1], card: +rC.toFixed(2), card2: +rC2.toFixed(2), dim, inh: inh && inh[0] }]);
+}
+
+// ── F5. a tile's head: the running clock and the stopped one told apart (fix round 5 — U-N3): the running one --dim, the stopped --mute,
+//    each 4.5:1+ on a card and a fold's card (before: the running one inherited the head's --mute, so the two looked the same)
+{
+  const CSSv = load0(['CSS'], {}, FILE ? { file: FILE } : {}).CSS || '';
+  const rules = CSSv.replace(/\/\*[\s\S]*?\*\//g, '').split('}').map(r => r.split('{')).filter(x => x.length === 2).map(([sl, b]) => [sl.trim().split(',').map(x => x.trim()), b.trim()]);
+  const vr = n => (CSSv.match(new RegExp(`--${n}:\\s*(#[0-9a-fA-F]{6})`)) || [])[1];
+  const hex = h => [0, 2, 4].map(i => parseInt(h.replace('#', '').slice(i, i + 2), 16));
+  const Lum = c => { const a = c.map(x => x / 255).map(x => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
+  const ratio = (fg, bg) => { const x = Lum(hex(fg)), y = Lum(hex(bg)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const run = rules.find(([sl]) => sl.includes('.lhd .lc:not(.stp)')), stp = rules.filter(([sl]) => sl.includes('.lc.stp')).pop();
+  const cR = run && (/color:\s*var\(--([a-z0-9]+)\)/.exec(run[1]) || [])[1], cS = stp && (/color:\s*var\(--([a-z0-9]+)\)/.exec(stp[1]) || [])[1];
+  const rr = c => ['card', 'card2'].map(b => +ratio(vr(c), vr(b)).toFixed(2));
+  T('F5. a tile\'s head clock: running in --dim, stopped in --mute — two colours, each 4.5:1+ on a card and a fold\'s card (fix round 5 — U-N3)', () => [!!cR && !!cS && cR === 'dim' && cS === 'mute' && vr(cR) !== vr(cS) && [...rr(cR), ...rr(cS)].every(x => x >= 4.5), { running: cR && [cR, ...rr(cR)], stopped: cS && [cS, ...rr(cS)] }]);
 }
 
 // ── m6. the version ──
