@@ -110,10 +110,10 @@ async function requests(src, sport, o) {
 async function stepsRun(src, sport, o = {}) { // (1.72.0: o.picks — the pre-game reading's picks; o.g / o.stats — the game in play; o.drift — a drift update, its moved lines; o.kind 'half' — the halftime second look)
   const sink = [], store = { settings: { ...settings } }, S = mkS(sport, sink, src, store, false, o.picks || PICKS_OF(sport));
   await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
-  const save = (i, d, res, live) => { const g = d.game, rec = { at: T0 - (6 - i) * 3600e3, ver: 'x', start: g.dateTime, kind: live ? 'live' : 'pre', sport, label: 'AWY @ HOM', names: { a: ['AWY', 'Aways'], h: ['HOM', 'Homes'] }, bar: 60, pred: res.pred }; store[`pred:${sport}:${100 + i}`] = rec; return rec; };
+  const save = (i, d, res, live) => { const g = d.game, rec = { at: T0 - (6 - i) * 3600e3, ver: 'x', start: g.dateTime, kind: live ? 'live' : 'pre', sport, label: 'AWY @ HOM', names: { a: ['AWY', 'Aways'], h: ['HOM', 'Homes'] }, bar: 60, om: { v: 1 }, pred: res.pred }; store[`pred:${sport}:${100 + i}`] = rec; return rec; }; // (om: the mark run() leaves on a reading saved since 1.72.0 — oppKeep —, outside pred; 1.70.12 reads nothing of it)
   const ask = async (d, live) => S.askClaude(S.brief(d), 'LINES', 'LOGS', live ? 'AWY 1-0 HOM' : false, sport, () => {}, [], d.model || null, [], null, { where: () => null, game: d.game, names: { a: ['AWY'], h: ['HOM'] } });
   for (let i = 0; i < (o.seed || 0); i++) { const d = mkD(sport), r = save(i, d, await ask(d, false), false); await S.gradeOne(`pred:${sport}:${100 + i}`, r); }
-  const d0 = mkD(sport), pre = save(10, d0, await ask(d0, false), false); pre.tb = 85;
+  const d0 = mkD(sport), pre = save(10, d0, await ask(d0, false), false); pre.tb = 85; if (o.proj) pre.pred.player_projections = o.proj; // (o.proj: that reading's player projections — with none a player's lines go by the clock)
   const all = sink.slice(); sink.length = 0;
   const d = mkD(sport, { live: true, game: o.g || LIVE_G[sport], stats: o.stats });
   if (o.stats) S.cur.livePeriods = o.stats.gameBoxScore.periods; // (a drift update's moved lines read the rows on screen)
@@ -267,6 +267,32 @@ const one = (sport, X, Y, tally, pre = false) => {
       T(`d3. ${sport}: …the held 2nd-half line beside it is 1.70.12's byte for byte, its overtime note there`, () => { const a = L(x, h2), b = L(y, h2); return [a.length > 0 && a.join('\n') === b.join('\n') && a[0].includes(OT), { now: a[0], was: b[0] }]; });
       T(`d3. ${sport}: …and the rest of that request, every other line, is 1.70.12's${sport === 'nba' ? ' but for the mask\'s numbers (basketball\'s blend in play)' : ''}`, () => { const cut = u => u.split('\n').filter(l => !q4.test(l)).join('\n'), u = V1720U(cut(x), sport), v = cut(y), S = sport === 'nba' ? sameText(u, v) : { ok: u === v }; return [S.ok && x.split('\n').length === y.split('\n').length, { ...S, ...at(u, v) }]; });
     }
+  }
+  // ================= d4. a rout with players projected: the earlier picks' lines, held and moved — on a starter's minutes, and in 1.70.12's words
+  // (the review of the joined build: the blowout's words beside a starter's line followed the panel's new price — "· a blowout: the starters
+  //  sit" gone from some lines, "his minutes trimmed" where 1.70.12 said the other —, and no request here had a reading with projections)
+  {
+    const P5 = { confidence: 78, reason: 'r', against: 'a', risk: 'x', risk_clear: 70 }, sv = o => Object.entries(o).map(([label, value]) => ({ label, value: String(value) }));
+    const routOf = (sport, lead, played, on, out = 5) => { // the away side ahead; its five and the home side's: `on` — on the floor —, else `out` minutes on the bench
+      const REG = sport === 'ncaam' ? 40 : 48, q = sport === 'ncaam' ? 20 : 12, left = REG - played, per = Math.min(REG / q, Math.floor(played / q) + 1), pl = per * q - played, N = per - 1, st = on ? played * 0.75 : Math.min(played - out, played * 0.72), T1 = RealDate.parse('2026-12-02T19:58:00Z');
+      const man = (id, t, f, l, min, floor, pts) => ({ playerId: id, teamId: t, started: id % 100 < 5 ? 1 : 0, player: { id, firstName: f, lastName: l }, minutes: Math.floor(min), seconds: Math.round((min % 1) * 60), onCourtAt: new RealDate(floor ? T1 : T1 - out * 156e3).toISOString(), statValues: sv({ min: Math.round(min), pts, reb: 4, ast: 3, pf: 2, fg: '6/11', '3fg': '1/3', fts: '2/2', to: 1, stl: 1, blk: 0 }) });
+      const side = (t, b, nm) => Array.from({ length: 10 }, (_, i) => man(b + i, t, nm, `${nm}${'abcdefghij'[i]}`, i < 5 ? st : played - st, i < 5 ? on : !on, i < 5 ? Math.round(0.6 * st) : 3));
+      const tot = Math.round(2.3 * played), a = Math.round((tot * 2 + lead) / 2), h = a - lead, cut = (x, i) => (i < N ? Math.floor(x / (N + 1)) : x - N * Math.floor(x / (N + 1)));
+      const who = [['Star Stara', 'AWY'], ['Star Starb', 'AWY'], ['Star Starg', 'AWY'], ['Home Homea', 'HOM']], pj = Math.round(0.6 * 0.7 * REG);
+      return { g: { period: per, periodName: ['1st', '2nd', '3rd', '4th'][N], timeRemainingMinutes: Math.floor(pl), timeRemainingSeconds: Math.round((pl % 1) * 60), awayTeamScore: a, homeTeamScore: h },
+        stats: { playerBoxScores: [...side(A, 100, 'Star'), ...side(H, 200, 'Home')], gameBoxScore: { teamBoxScores: [], periods: Array.from({ length: per }, (_, i) => ({ sequence: i + 1, label: ['1st', '2nd', '3rd', '4th'][i], awayTeamScore: cut(a, i), homeTeamScore: cut(h, i) })) } },
+        picks: { team_picks: [{ ...P5, market: 'Total Points', pick: `Over ${sport === 'ncaam' ? 131.5 : 205.5}`, team: 'game', counts: 'score', confidence: 88 }], player_props: who.flatMap(([player, team], i) => [{ ...P5, player, team, market: 'Points', pick: i === 1 ? 'under' : 'over', line: i === 2 ? 5.5 : pj - 1.5, projection: i === 2 ? 7 : pj, range_low: 4, range_high: 30 }, ...(i < 2 ? [{ ...P5, player, team, market: 'Rebounds', pick: 'over', line: 5.5, projection: 7, range_low: 3, range_high: 11 }] : [])]) },
+        proj: who.map(([player, team], i) => ({ player, team, line: 'MIN, PTS, REB', stats: [{ stat: 'MIN', value: Math.round((i === 2 ? 0.3 : 0.71) * REG) }, { stat: 'PTS', value: i === 2 ? 7 : pj }, { stat: 'REB', value: 7 }] })), left };
+    };
+    const W1 = ' · a blowout: the starters sit', W2 = 'his minutes trimmed', seen = { [W1]: 0, [W2]: 0, held: 0, moved: 0, differ: 0 }, u0 = b => userOf(b).split('\n').filter(l => /^- (?:Star|Home) /.test(l) && /→/.test(l));
+    for (const sport of ['nba', 'ncaam']) for (const [lead, sh, on, drift] of [[23, 0.6, true], [23, 0.7, false], [26, 0.7, true], [17, 0.8, true], [27, 0.82, false], [17, 0.82, false], [23, 0.7, true, true], [22, 0.82, false, true]]) {
+      const played = Math.round(sh * (sport === 'ncaam' ? 40 : 48) * 2) / 2, o = { ...routOf(sport, lead, played, on), ...(drift ? { drift: true } : {}) }, nm = `d4. ${sport}, a side ${lead} ahead with ${o.left}:00 left, its starters ${on ? 'on the floor' : 'on the bench'}${drift ? ', a drift update' : ''}`;
+      const r = await cmp(sport, nm, src => stepsRun(src, sport, o)); if (!r) continue;
+      const last = R => u0(R.sink.filter(x => x.k === 'picks').pop().body), x = last(r.X), y = last(r.Y);
+      seen[drift ? 'moved' : 'held'] += x.length; for (const w of [W1, W2]) seen[w] += y.filter(l => l.includes(w)).length; seen.differ += x.filter((l, i) => l !== y[i]).length;
+      T(`${nm}: every player's line in 1.70.12's words, its numbers alone moved`, () => [x.length > 0 && x.length === y.length && x.every((l, i) => maskLine(l).t === maskLine(y[i]).t), x.map((l, i) => [l, y[i]]).filter(([p, q]) => maskLine(p).t !== maskLine(q).t).slice(0, 2)]);
+    }
+    T('d4. …and those requests are the case: held and moved lines, the blowout said both ways by 1.70.12, his minutes priced (lines whose numbers moved)', () => [Object.values(seen).every(n => n > 0), seen]);
   }
   // ================= e. the system prompts and the schemas themselves
   {

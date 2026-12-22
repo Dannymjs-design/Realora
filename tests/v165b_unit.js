@@ -225,11 +225,14 @@ const rout = { // Q4 5:30, STO 26 – LSU 70 (34:30 played): LSU's Johnson and F
   const box = mkBox({ secs: rout, on: [102, 103, 104, 106, 107, 202, 203, 204, 205, 208], off: { 101: at - 65e3, 105: at - 400e3, 201: at - 30e3, 109: at - 120e3, 206: at - 90e3, 207: at - 60e3, 108: at - 500e3 }, at });
   const pj = [{ player: 'ZaKiyah Johnson', team: 'LSU', stats: [{ stat: 'MIN', value: 30 }, { stat: 'PTS', value: 16 }] }, { player: 'Grace Knox', team: 'LSU', stats: [{ stat: 'MIN', value: 26 }, { stat: 'PTS', value: 9 }] }];
   const rec = { ...pre, pred: { ...pre.pred, player_projections: pj } };
-  const run = bx => { Object.assign(S.cur || {}, { game: g, sport: 'ncaaw', key: 'ncaaw:401912975', liveBox: bx, liveTeamBox: [], livePeriods: null, liveInjuries: [], boxAt: Date.now(), boxMom: null, finalBox: null, preds: { pre: rec } }); return call(S.projLive, rec); };
-  const lv = run(box), lvB = run(bare(box));
+  const run = (bx, g0 = g, r0 = rec) => { Object.assign(S.cur || {}, { game: g0, sport: 'ncaaw', key: 'ncaaw:401912975', liveBox: bx, liveTeamBox: [], livePeriods: null, liveInjuries: [], boxAt: Date.now(), boxMom: null, finalBox: null, preds: { pre: r0 } }); return call(S.projLive, r0); };
   const minOf = (L, i) => { if (!L || L.err || typeof L.pl !== 'function') return null; const x = L.pl(pj[i], 'MIN', pj[i].stats[0]); return x ? x.have + x.more : null; };
+  // (1.72.0's review: a cut comes in over the minutes he sits, never on one box's say. Off 65 seconds of the wall clock — 25 of the game's —
+  //  Johnson's number comes down a little; still off at 2:40 left she has stopped adding minutes. It was "under 28" in that first box, a step of
+  //  2.3 minutes. Each look is read as it is made — the tab remembers him, by the reading —, the box with no stamps by a reading of its own.)
+  const lv = run(box), m0 = minOf(lv, 0), at2 = at + 170 * 2.6e3, late = gm(4, 2, 40, 28, 72), on2 = [102, 103, 104, 106, 107, 202, 203, 204, 205, 208], m2 = minOf(run(mkBox({ secs: { ...rout, ...Object.fromEntries(on2.map(id => [id, rout[id] + 170])) }, on: on2, off: { 101: at - 65e3, 105: at - 400e3 }, at: at2 }), late), 0), mB = minOf(run(bare(box), g, { ...rec, at: rec.at + 1 }), 0);
   check('the Projections tab: Knox (on the floor) has the dot, Johnson (on the bench) none', lv && typeof lv.on === 'function' && lv.on(pj[1]) === true && lv.on(pj[0]) === false, lv && lv.err);
-  check('…Johnson, sitting for good 44 up, stops adding minutes (on track for under 28, not her pre-game share)', minOf(lv, 0) != null && minOf(lvB, 0) != null && minOf(lv, 0) < 28 && minOf(lv, 0) < minOf(lvB, 0), [minOf(lv, 0), minOf(lvB, 0)]);
+  check('…Johnson, 44 up: just sat down, a little under what the same box says with no stamps; sitting for good (2:40 left), she stops adding minutes (on track for under 28, not her pre-game share)', m0 != null && m2 != null && mB != null && m0 < mB && m2 < 28 && m2 < m0 - 1, [m0, mB, m2]);
 }
 
 // ── (review of 1.65.0 b, B1 / B4) the run itself: an in-game reading made 44 up with 5:30 left keeps whom its MINUTES FROM HERE cut as likely
