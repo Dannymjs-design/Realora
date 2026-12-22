@@ -7,7 +7,8 @@
 // where the minute shown is those seconds' own: a line saying another minute is left as it is, and the pin fails.
 const clkOf = s => { const x = Math.max(0, +s || 0); return x < 60 ? `0:${(Math.floor(x * 10) / 10).toFixed(1).padStart(4, '0')}` : `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`; };
 const clkBack = (at, s) => { const m = /^(<span class="lc[^"]*">)(\d+)m<\/span>$/.exec(at); return m && s >= 300 && Math.round(s / 60) === +m[2] ? `${m[1]}${clkOf(s)}</span>` : at; };
-const NV = '<span class="nv(?: lt)?"[^>]*><span class="nwr">(Needs|Room for) (\\d+)(?: [A-Z0-9]+)?</span> <span class="nwr">in ((?:<span class="lc[^"]*">[^<]*</span>)|[^<]*)</span> · <span class="nwr"><b class="nvx"[^>]*>[^<]*</b> normal</span></span>';
+const NV = '<span class="nv(?: lt)?"[^>]*><span class="nwr">(Needs|Room for) (\\d+(?:\\.5)?)(?: (?:[A-Z0-9]+|threes?))?</span> <span class="nwr">in ((?:<span class="lc[^"]*">[^<]*</span>)|[^<]*?)(?: by the clock|, OT counted)?</span>(?:<span class="nvr"[^>]*> · <span class="nwr"><b class="nvx"[^>]*>[^<]*</b> normal</span></span>)?</span>';
+// (its review: the ratio in a piece of its own, left out where it argues with the chance; "by the clock" on a player's, "OT counted", "threes", half a sack)
 const CARD = new RegExp(`(Live: |Leg to watch — )([^<]*)(<span class="dim pfm">[^<]*</span>)?([^<]*) · (<span class="lt"[^>]*>)?${NV} · `, 'g'), ROW = new RegExp(` ?${NV}`, 'g');
 // (the merge: a number priced from a fallback says so after it — "(est.)", "(league)", "(game)", nvFbHtml —: the tag taken out, 1.70.12 had none; tests/v1720r_unit.js checks it)
 const FB = / <span class="dim nwr" title="No [^"]*">\((?:est\.|league|game)\)<\/span>/g;
@@ -21,7 +22,7 @@ const nR = html => String(html ?? '').replace(FB, '').replace(CARD, (m0, pre, a,
 /** The same on a line's plain text (the browser tests read textContent): "Live: 2 so far · Room for 1 in 83:59 · 0.44× normal · on track for …" →
  *  "Live: 2 so far, room for 1 more · 83:59 left · on track for …" (a player's Under too: its line isn't in the text). From 5:00 up the text says
  *  "84m": clk is the line's clock as nLeft reads it in the page — without it the text is left as it is. */
-const TEXT = /^((?:.*?(?:Live: |Leg to watch — ))?[^·]*?(?:\([^)]*\))?)((?: · (?!Needs \d|Room for \d)[^·]*)*) · (Needs|Room for) (\d+)(?: [A-Z0-9]+)? in (\d+:\d\d(?:\.\d)?|\d+m) · [\d.]+×\+? normal · /;
+const TEXT = /^((?:.*?(?:Live: |Leg to watch — ))?[^·]*?(?:\([^)]*\))?)((?: · (?!Needs \d|Room for \d)[^·]*)*) · (Needs|Room for) (\d+(?:\.5)?)(?: (?:[A-Z0-9]+|threes?))? in (\d+:\d\d(?:\.\d)?|\d+m)(?: by the clock)?(?: · [\d.]+×\+? normal)? · /;
 const nT = (t, clk = '') => String(t ?? '').replace(TEXT, (m0, have, note, verb, n, at) => { const c = /m$/.test(at) ? clk : at; return /:/.test(c) ? `${have}, ${verb === 'Needs' ? 'needs' : 'room for'} ${n} more${note} · ${c} left · ` : m0; });
 /** In the page (window.__nLeft, by nLeftSrc): a ticking line's clock now → { lc: "83:59", left: its seconds }. One said in minutes is worked out as
  *  the ticker does it: every line runs by one run (tickLiveNow), and that run is read off a clock of the panel still in m:ss — a tile's head, its
@@ -37,4 +38,4 @@ const nLeftSrc = `window.__nLeft = ${nLeft};`;
 /** load() as tests/_script.js gives it, whose drawing functions hand their HTML back in 1.70.12's words (nR) — the script itself untouched. */
 const DRAW = ['trackHtml', 'predHtml', 'propRow', 'riskHtml', 'topHtml', 'lbRowHtml', 'lbHtml', 'watchHtml', 'cardsHtml', 'teamRow', 'sgpCardHtml', 'gameTotHtml', 'ladTot', 'ladSpread'];
 const nrLoad = load => (...a) => { const S = load(...a); for (const k of DRAW) if (typeof S[k] === 'function') { const f = S[k]; S[k] = (...b) => { const r = f(...b); return r && typeof r === 'object' && typeof r.html === 'string' ? { ...r, html: nR(r.html) } : typeof r === 'string' ? nR(r) : r; }; } return S; };
-module.exports = { nR, nT, nrLoad, nLeft, nLeftSrc };
+module.exports = { nR, nT, nrLoad, nLeft, nLeftSrc, NV };
