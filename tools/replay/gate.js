@@ -50,9 +50,9 @@ function valuesOf(JB, JC) {
   for (const sp of new Set([...IB.keys(), ...IC.keys()])) {
     const FB = IB.get(sp) || new Map(), FC = IC.get(sp) || new Map();
     for (const fam of new Set([...FB.keys(), ...FC.keys()])) {
-      const sg = (sig[sp] || {})[fam], key = CELLS.includes(fam) ? fam : `${fam[0]}:all`, id = `${sp}|${key}`; if (!V.has(id)) V.set(id, { sp, fam: key, sg: CELLS.includes(fam) ? sg : 1, both: 0, alone: 0, off: 0, items: new Map() }); const v = V.get(id);
+      const sg = (sig[sp] || {})[fam], key = CELLS.includes(fam) ? fam : `${fam[0]}:all`, id = `${sp}|${key}`; if (!V.has(id)) V.set(id, { sp, fam: key, sg: CELLS.includes(fam) ? sg : 1, both: 0, alone: 0, off: 0, no: {}, items: new Map() }); const v = V.get(id);
       const B = FB.get(fam) || [], C = new Map((FC.get(fam) || []).map(x => [x.id, x])), e = epsG[sp] && typeof epsG[sp] === 'object' ? epsG[sp] : epsG, ep = e[fam.replace(/^m(?=[TM]$)/, '')] > 0 && CELLS.includes(fam) ? e[fam.replace(/^m(?=[TM]$)/, '')] : EPS_K * sg;
-      for (const x of B) { const y = C.get(x.id); if (!y) { v.alone += x.m.length; continue; } C.delete(x.id); if ((x.Ls ?? x.L) !== (y.Ls ?? y.L) || x.mu !== y.mu || !(sg > 0)) { v.off++; continue; }
+      for (const x of B) { const y = C.get(x.id); if (!y) { v.alone += x.m.length; continue; } C.delete(x.id); if ((x.Ls ?? x.L) !== (y.Ls ?? y.L) || x.mu !== y.mu) { v.off++; continue; } if (!(sg > 0)) { v.no[fam] = (v.no[fam] || 0) + 1; continue; } // (no: a kind of number the tuning games had none of — no spread of its own to be scored in: left out of both arms, and said)
         const [p, r, alone, both] = bothOf(x, y); v.alone += alone; v.both += both; if (!both) continue; if (!v.items.has(x.g)) v.items.set(x.g, []); v.items.get(x.g).push(two(p, r, sg, ep, key)); }
       for (const y of C.values()) v.alone += y.m.length;
     }
@@ -123,19 +123,20 @@ function main(argv) {
   if (!dir || !fs.existsSync(dir)) stop('usage: node tools/replay/gate.js <dir> [--cand=<name>] [--json=<file>]   (the dir with A_<sport>_base.json, A_<sport>_<name>.json, B_base.json, B_<name>.json)');
   const F = fs.readdirSync(dir).map(f => /^(?:A_([a-z]+)|(B))_([^.]+)\.json$/.exec(f)).filter(Boolean).map(m => ({ f: m[0], tier: m[2] ? 'B' : 'A', sp: m[1] || null, arm: m[3] })), arms = [...new Set(F.map(x => x.arm).filter(x => x !== 'base'))], cand = A.cand || (arms.length === 1 ? arms[0] : null);
   if (!cand) stop(arms.length ? `which candidate? --cand=${arms.join(' | ')}` : `no candidate's results in ${dir}`);
-  const of = (tier, sp, arm) => F.find(x => x.tier === tier && x.sp === sp && x.arm === arm), T = { A: new Map(), B: new Map() }, copies = { base: new Map(), [cand]: new Map() }, bad = [], empty = [], count = [], threw = [];
+  const of = (tier, sp, arm) => F.find(x => x.tier === tier && x.sp === sp && x.arm === arm), T = { A: new Map(), B: new Map() }, copies = { base: new Map(), [cand]: new Map() }, bad = [], empty = [], count = [], threw = [], plain = [];
   for (const b of F.filter(x => x.arm === 'base')) {
     const c = of(b.tier, b.sp, cand), nm = b.tier === 'B' ? 'the recorded nights' : b.sp; if (!c) { bad.push(`${nm}: no result of ${cand}`); continue; }
     const JB = read(path.join(dir, b.f)), JC = read(path.join(dir, c.f)); for (const [k, J] of [['base', JB], [cand, JC]]) { if (J.md5) copies[k].set(J.md5, [...(copies[k].get(J.md5) || []), nm]); const n = Object.values(J.exceptions || {}).reduce((a, x) => a + (+x || 0), 0); if (n) threw.push(`${nm}, ${k === 'base' ? '1.70.12' : cand}: the script threw ${n} times`); }
     if ((JB.priorAs || 'margin') !== (JC.priorAs || 'margin')) bad.push(`${nm}: the two arms were priced with different priors`);
     const V = valuesOf(JB, JC), priced = [...V.values()].filter(v => v.G.size); if (!priced.length) { const sk = Object.entries(JB.skipped || {}).map(([k, v]) => `${k}: ${v}`).join('; '); empty.push(`${nm}: nothing priced${sk ? ` (${sk})` : ''}`); continue; }
     const off = [...V.values()].reduce((a, v) => a + v.off, 0); if (off) bad.push(`${nm}: ${off} numbers with another line or prior — run the candidate with --priorFrom and --lines`);
+    for (const v of V.values()) for (const [f, n] of Object.entries(v.no)) (CELLS.includes(f) ? bad : plain).push(`${nm}: ${v.sp}'s ${NAME[f] || f} (${n} numbers) not scored — no spread of it in the results' sigma`);
     for (const [k, v] of V) T[b.tier].set(k, v); count.push(`${nm} ${b.tier === 'B' ? [...new Set(priced.map(v => v.sp))].map(s => `${s} ${Math.max(...priced.filter(v => v.sp === s).map(v => v.G.size))}`).join(', ') : Math.max(...priced.map(v => v.G.size))}`);
   }
   for (const [k, m] of Object.entries(copies)) if (m.size > 1) bad.push(`${k === 'base' ? '1.70.12' : cand}: results of ${m.size} copies of the script (${[...m].map(([x, L]) => `${x.slice(0, 8)}: ${L.join(', ')}`).join(' · ')})`);
   if (!T.A.size && !T.B.size) bad.push('nothing priced in any sport');
   const md = k => [...copies[k].keys()][0] || 'not in the results', pc = v => `${v >= 0 ? '+' : ''}${(100 * v).toFixed(1)} %`, num = (v, sg) => (Number.isFinite(v) ? (sg > 3 ? v.toFixed(2) : v.toFixed(3)) : '—'), row = c => console.log(`| ${c.join(' | ')} |`), head = c => { row(c); console.log(`|${c.map(() => '---').join('|')}|`); };
-  console.log(`# The gate: 1.70.12 (${md('base')}) → ${cand} (${md(cand)})\n\nGames scored: ${count.join(' · ') || 'none'}.`); for (const x of [...empty, ...threw]) console.log(`- ${x}`);
+  console.log(`# The gate: 1.70.12 (${md('base')}) → ${cand} (${md(cand)})\n\nGames scored: ${count.join(' · ') || 'none'}.`); for (const x of [...empty, ...threw, ...plain]) console.log(`- ${x}`);
   if (bad.length) { for (const x of bad) console.log(`- CAN'T BE JUDGED — ${x}`); console.error(`gate: ${bad.join('; ')}`); if (A.json) fs.writeFileSync(A.json, JSON.stringify({ cand, bad, empty }, null, 1)); process.exitCode = 2; return; }
   const V = judge(T), board = [], named = [];
   for (const [tier, m] of Object.entries(T)) for (const sp of SPORTS) for (const fam of ['T', 'M', 'mT', 'mM', 't:all', 'p:all']) { const v = m.get(`${sp}|${fam}`); if (!v || !v.G.size) continue;
