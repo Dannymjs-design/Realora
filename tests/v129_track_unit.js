@@ -405,6 +405,7 @@ else {
   // margin question is compared below by its words and its direction, not its exact price)
   STATES.mlbpost = STATES.mlb.map(([g, p]) => [{ ...g, seasonType: 'post' }, p]); PICKS.mlbpost = [...PICKS.mlb, tp('Game decided by 1 run', 'Yes', 'game', 'other'), tp('Winning Margin', 'NYY by 2+', 'NYY', 'other')]; READS.mlbpost = READS.mlb;
   const PRD_ON = /const PRD_LG = /.test(require('fs').readFileSync(process.env.RP_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')); let nPrd = 0; const prdBad = []; // (1.70.12 (p))
+  const Q4REG = /const q4Reg = /.test(require('fs').readFileSync(process.env.RP_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')); let nQ4 = 0; const q4Bad = []; // (1.70.13: a 4th quarter without overtime — this build's own rule)
   let n = 0, diff = [], nBb = 0, nLvl = 0, nSoc = 0, nOt = 0, nFin = 0, nWalk = 0, nXi = 0, nSt = 0, nPl = 0, nO3 = 0, nO3c = 0, nMb = 0; const bbMoved = [], socBad = [], otBad = [], walkBad = [], xiBad = [], stBad = [], o3Bad = [], mbBad = [];
   for (const sp of Object.keys(STATES)) for (const rec of READS[sp]) for (const [g, per] of STATES[sp]) {
     const sport = g.sport;
@@ -434,7 +435,11 @@ else {
     //  what the score settles there — scoreDecided and the tracker's ✓ / ✗ —, as the NHL's walked states above)
     if (B0x && (B0x.otNext || B0x.inOT)) {
       nO3++;
-      for (const t of PICKS[sp]) { const R1 = S.trackPick(t, false, rec, g, []), R0 = OLD.trackPick(t, false, rec, g, []), d1 = S.scoreDecided(t, t.pick, g, rec.names, sport), d0 = OLD.scoreDecided(t, t.pick, g, rec.names, sport); n++; if (d1 !== d0 || (R1 && R1.done) !== (R0 && R0.done)) o3Bad.push(`${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}: ${R0 && R0.done} / ${d0} ≠ ${R1 && R1.done} / ${d1}`);
+      for (const t of PICKS[sp]) { const R1 = S.trackPick(t, false, rec, g, []), R0 = OLD.trackPick(t, false, rec, g, []), d1 = S.scoreDecided(t, t.pick, g, rec.names, sport), d0 = OLD.scoreDecided(t, t.pick, g, rec.names, sport);
+        // (1.70.13 — the owner: "Exclude OT for 4Q lines (keep OT included for 2H)": at "End 4th" level and in an overtime a 4th-quarter line is
+        //  over — settled on regulation's 4th quarter, by design (tests/v17013ap_unit.js) —, where 1.28 and 1.70.2 still priced it open)
+        if (Q4REG && /\b4th[\s-]+quarter\b/i.test(`${t.market} ${t.pick}`)) { nQ4++; if (!(R1 && R1.done)) q4Bad.push(`${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}: open (${R1 && R1.txt})`); continue; }
+        n++; if (d1 !== d0 || (R1 && R1.done) !== (R0 && R0.done)) o3Bad.push(`${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}: ${R0 && R0.done} / ${d0} ≠ ${R1 && R1.done} / ${d1}`);
         // (1.70.3 (A), its review, finding 7: everything else there as 1.70.2's — its words (the note "· overtime if it ends level" aside,
         //  1.70.1's own words), the numbers, the settled marks and the Projections tab below —, all but the price and what the overtime's
         //  measured figures move by design: the points still to come (OT_HOOPS's r — "expected ~N more", nums.more) and the spread (s))
@@ -507,6 +512,7 @@ else {
   check(`grid: the one- or two-goal 3rd periods inside 10:00 (${nWalk}, 1.65.0 (e)) are all walked — the pull's lift on`, nWalk >= 4 && !walkBad.length, walkBad.join(' | '));
   check(`grid: the NHL's other regulation states (${nSt}, 1.70.1 (n)) are all priced by the state walk, and what the score settles there is 1.28's`, nSt >= 4 && !stBad.length, stBad.slice(0, 6).join(' | '));
   check(`grid: baseball's "Extra innings" in the 9th (${nXi}, 1.68.0 (h) review): its top open in words naming the half, the home side ahead at "Bot 9th" settled — no extra innings`, nXi >= 4 && !xiBad.length, xiBad.slice(0, 4).join(' | '));
+  if (Q4REG) check(`grid: (1.70.13) a 4th-quarter line at "End 4th" level and in an overtime (${nQ4}) is settled on regulation's 4th quarter`, nQ4 >= 2 && !q4Bad.length, q4Bad.slice(0, 4).join(' | '));
   check(`grid: basketball level at "End 4th" and in an overtime (${nO3}, 1.70.3 (A)) priced anew — what the score settles there 1.28's, and everything but the price, the note's words and the overtime's measured points and spread 1.70.2's (${nO3c} compared; its review, finding 7)`, nO3 >= 2 && nO3c >= 20 && !o3Bad.length, o3Bad.slice(0, 6).join(' | '));
   if (!V2) noHistory(check, '5d23c56', 'grid: basketball\'s overtime states against 1.70.2');
   check(`grid: basketball's "decided by N or fewer" (${nMb} moved, 1.70.3 (A)): only its price, by under 3 points — the overtime's measured margin`, nMb >= 1 && !mbBad.length, mbBad.slice(0, 6).join(' | '));

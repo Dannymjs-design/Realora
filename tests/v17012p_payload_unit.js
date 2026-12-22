@@ -17,6 +17,7 @@ process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
+const { V17013 } = require('./_v17013'); // (1.70.13: the owner's four approved wording items put back — tests/v17013_payload_unit.js asserts each)
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const BASE_REF = 'dce1821', BASE_SRC = gitShow(BASE_REF); // (1.70.10 on main)
@@ -110,7 +111,7 @@ async function stepsRun(src, sport, o = {}) {
  * for every sport — tests/v17011_payload_unit.js holds that change). Put back here, the one place, before anything is compared — so this test
  * keeps meaning what it means: the period block, line and name against 1.70.10, nothing else. (tests/v17012_payload_unit.js holds the two together.) */
 const V17011 = t => String(t).split("HOME & ROAD SCORING (a nudge on SCORING MODEL's team totals — never their start)").join("HOME & ROAD SCORING (a nudge on SCORING MODEL's team totals, which already hold the league's home edge — never their start)");
-const body = b => V17011(JSON.stringify(b));
+const body = b => V17013(V17011(JSON.stringify(b)));
 const at = (x, y) => { let i = 0; while (i < x.length && x[i] === y[i]) i++; return { here: x.slice(Math.max(0, i - 80), i + 160), there: y.slice(Math.max(0, i - 80), i + 160) }; };
 /* the two pieces, as they sit in a request's JSON body */
 const BLOCK_RE = /\\n\\n# PERIOD SHARES \(basketball[\s\S]*?(?=\\n\\n# |\\n# |"|$)/g, LINE_RE = /\\n\\n# PERIOD SPREADS \(basketball[\s\S]*?(?=\\n\\n|")/g;

@@ -491,8 +491,8 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
     const nf = run('nfl', NF, G('nfl', 10, 10, 2, '2nd', 5, 0), { away: 24, home: 25 }, [T('2nd Half Total Points', 'Over 20.5', 64), T('2nd Half Spread', 'BUF -1.5', 61, 'BUF'), T('Rest of the Game Total Points', 'Over 3.5', 60)], G('nfl', 17, 17, 4, '4th', 0, 30), perF);
     const nh = run('nhl', NH, G('nhl', 2, 2, 2, '2nd', 5, 0), { away: 3, home: 3 }, [T('Rest of the Game Spread', 'BOS -0.5', 60, 'BOS')], G('nhl', 2, 2, 3, '3rd', 0, 40), perN);
     const all = [...nb, ...nf, ...nh];
-    check('…round 6: level in the last seconds with overtime next (NBA 110-110 at 0:05, NFL 17-17 at 0:30, NHL 2-2 at 0:40): a 2nd half, a 4th quarter and the rest of the game show no band ("likely BOS 0", "likely BUF 0" gone), as the whole game\'s lines',
-      all.every(x => !x.band && !/likely/.test(x.card)), all.map(x => `${x.pick}: ${x.card}`));
+    check('…round 6: level in the last seconds with overtime next (NBA 110-110 at 0:05, NFL 17-17 at 0:30, NHL 2-2 at 0:40): a 2nd half and the rest of the game show no band ("likely BOS 0", "likely BUF 0" gone), as the whole game\'s lines; a 4th quarter keeps its band (1.70.13 moved this pin: it stops at regulation — the owner, "Exclude OT for 4Q lines (keep OT included for 2H)" —, so its end is fixed and its band holds it)',
+      all.every(x => (/4th Quarter/.test(x.pick) ? x.band && /likely/.test(x.card) : !x.band && !/likely/.test(x.card))), all.map(x => `${x.pick}: ${x.card}`));
     const far = run('nba', NB, G('nba', 55, 55, 3, '3rd', 6, 0), { away: 112, home: 114 }, [T('2nd Half Total Points', 'Over 112.5', 64), T('2nd Half Spread', 'CLE -1.5', 61, 'CLE')], G('nba', 100, 100, 4, '4th', 4, 0), perB);
     check('…a 2nd-half line level with 4:00 left keeps its band (as the whole game\'s does)', far.every(x => x.band && /likely/.test(x.card)), far.map(x => `${x.pick}: ${x.card}`));
   });

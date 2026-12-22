@@ -30,6 +30,7 @@ process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
+const { V17013S, V17013U } = require('./_v17013'); // (1.70.13: the owner's four approved wording items put back — the review's system prompt, SCORING MODEL's two sentences, HOME & ROAD SCORING's no-model heading; tests/v17013_payload_unit.js asserts each)
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const BASE_REF = '9a55bde', BASE_SRC = gitShow(BASE_REF); // (1.70.5 on main)
@@ -130,13 +131,13 @@ const V1709 = t => String(t).split("the SCORING MODEL's team totals do not hold 
 /* (1.70.12 (p) — tests/v17012p_payload_unit.js holds that change) basketball's reading carries PERIOD SHARES, its picks step PERIOD SPREADS,
  * and a review's list of the readings names the section: taken out here, the one place, so this test keeps meaning what it meant. */
 const V17012 = t => String(t).replace(/\n\n# PERIOD SHARES \(basketball[\s\S]*?(?=\n\n# |\n# |$)/g, '').replace(/\\n\\n# PERIOD SHARES \(basketball[\s\S]*?(?=\\n\\n# |\\n# |"|$)/g, '').replace(/\n\n# PERIOD SPREADS \(basketball[^\n]*/g, '').replace(/\\n\\n# PERIOD SPREADS \(basketball[\s\S]*?(?=\\n\\n|")/g, '').split(' · PERIOD SHARES').join('');
-const mask = t => V1709(t).replace(/\d+(?:\.\d+)?/g, '#');
-const userOf = b => { const m = b.messages && b.messages[0]; return V17012(V1709(typeof m?.content === 'string' ? m.content : JSON.stringify(b.messages))); };
+const mask = t => V1709(V17013U(t)).replace(/\d+(?:\.\d+)?/g, '#');
+const userOf = b => { const m = b.messages && b.messages[0]; return V17012(V1709(V17013U(typeof m?.content === 'string' ? m.content : JSON.stringify(b.messages)))); };
 /* (1.70.11 — tests/v17011_payload_unit.js holds that change) READING_SYSTEM's basketball bullet no longer says SCORING MODEL's team totals
  * "already hold the league's home edge" (one system prompt for every sport). Put back here, the one place, before anything is compared — so
  * this test keeps meaning what it meant (1.70.8 against 1.70.5). */
 const V17011 = t => String(t).split("HOME & ROAD SCORING (a nudge on SCORING MODEL's team totals — never their start)").join("HOME & ROAD SCORING (a nudge on SCORING MODEL's team totals, which already hold the league's home edge — never their start)");
-const restOf = b => V17011(JSON.stringify({ ...b, messages: (b.messages || []).map((m, i) => (i === 0 ? { ...m, content: '<user>' } : m)) }));
+const restOf = b => V17013S(V17011(JSON.stringify({ ...b, messages: (b.messages || []).map((m, i) => (i === 0 ? { ...m, content: '<user>' } : m)) })));
 /** where two texts first part, for a check's message */
 const at = (x, y) => { let i = 0; while (i < x.length && x[i] === y[i]) i++; return { here: x.slice(Math.max(0, i - 80), i + 120), there: y.slice(Math.max(0, i - 80), i + 120) }; };
 /** compare two runs' requests: kinds, every field but the user content byte for byte, the user content masked (or not) */

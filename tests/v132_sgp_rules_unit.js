@@ -71,10 +71,11 @@ const deep = x => JSON.parse(JSON.stringify(x));
     for (const k of ['READING_SYSTEM', 'PICKS_SYSTEM', 'GRADE_SYSTEM']) check(`${k}: no word of the combos (no parlay, same-game or SGP; "combo" only as the props' P+R+A combos)`, !/parlay|same-game|\bsgp\b/i.test(S[k]) && !/combo/i.test(String(S[k]).replace(/and the combos \(P\+R\+A, P\+R, P\+A, R\+A, steals\+blocks\)/, '')));
     let base = null; try { base = cp.execSync('git show origin/main:real-predictor.user.js', { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 64e6, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { base = null; }
     const HR_NEW = "HOME & ROAD SCORING (a nudge on SCORING MODEL's team totals — never their start)", HR_OLD = "HOME & ROAD SCORING (a nudge on SCORING MODEL's team totals, which already hold the league's home edge — never their start)";
+    const { V17013S } = require('./_v17013');
     const v17011 = !!base && require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8').includes(HR_NEW) && base.includes(HR_OLD), V17011 = t => String(t).split(HR_NEW).join(HR_OLD);
     if (!base) check('(no git copy of main here — the prompts against it are checked where there is one)', true);
     else {
-      const B = load(NAMES.filter(n => /SYSTEM|SCHEMA/.test(n)), { settings: {} }, { src: base }), same = k => JSON.stringify(k === 'READING_SYSTEM' && v17011 ? V17011(S[k]) : S[k]) === JSON.stringify(B[k]);
+      const B = load(NAMES.filter(n => /SYSTEM|SCHEMA/.test(n)), { settings: {} }, { src: base }), same = k => JSON.stringify(k === 'READING_SYSTEM' && v17011 ? V17011(S[k]) : k === 'GRADE_SYSTEM' ? V17013S(S[k]) /* (1.70.13: the owner's approved review sentence — a 4th quarter graded without overtime — put back; tests/v17013_payload_unit.js asserts it) */ : S[k]) === JSON.stringify(B[k]);
       // (1.70.11 took ", which already hold the league's home edge" out of READING_SYSTEM's basketball bullet on purpose — the owner's word,
       // Dec 21 2026; tests/v17011_payload_unit.js holds it: here it is put back before READING_SYSTEM is compared, until main holds 1.70.11)
       // (1.37 changed GRADE_SYSTEM / GRADE_SCHEMA — the chat after a miss, Real's soccer columns — and READING_SYSTEM — its new sections — on
