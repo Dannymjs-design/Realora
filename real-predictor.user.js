@@ -12596,7 +12596,7 @@ Answer with the JSON object described by the response format.`;
   function scoreDecided(t, pick, game, names, sport = game?.sport) {
     if (sport === 'tennis') { const v = tnDecided(t, pick, game, names); if (v) return v; if (/\bgames?\b|tie[- ]?break/.test(String(t.market || '').toLowerCase())) return null; } // (1.63.3: sets, games and tiebreaks by the set score; a match's games never by its sets — Real's score)
     const a = +game.awayTeamScore || 0, h = +game.homeTeamScore || 0;
-    pick = partSay(pick || '', sport, true, true); t = partRow(t, sport); // (1.72.0, review B-2)
+    pick = partSay(pick || '', sport, true, pkOf(t.market)); t = partRow(t, sport); // (1.72.0, review B-2)
     const m = String(t.market || '').toLowerCase(), pk = String(pick || '').toLowerCase(), both = m + ' ' + pk;
     // (review of 1.63.6: "Both teams to score again" · Yes, read at 1-1, was won by the score at once — the tracker counts after the reading;
     //  the score as it stands can't tell what came after a reading, so a question about what comes after it is the tracker's and the review's)
@@ -15923,7 +15923,7 @@ Answer with the JSON object described by the response format.`;
     const m = `${market || ''} ${pick || ''}`.toLowerCase();
     if (type === 'prop') return /\bunder\b/.test(m) ? 'props under' : 'props over';
     if (type === 'poll') return 'polls';
-    if (type !== 'winner' && (SHORT_PART.test(m) || SHORT_PD.test(market || '') || PART_THE1.test(market || ''))) return 'quarter / period'; // (1.22: one quarter, period or inning — short and swingy, graded apart, safer lines too)
+    if (type !== 'winner' && (SHORT_PART.test(m) || SHORT_PD.test(market || '') || PART_THE1.test(market || '') || SHORT_PART.test(partSay(pick || '', 'nba', true, pkOf(market)).toLowerCase()))) return 'quarter / period'; // (1.22: one quarter, period or inning — short and swingy, graded apart, safer lines too)
     if (type === 'alt') return 'alt lines';
     if (type === 'winner') return 'winner';
     if (/spread|handicap|run ?line|puck ?line|[+-]\d+(\.\d)?\b(?!.*\b(over|under)\b)/.test(m) && !/total|over|under/.test(m)) return 'spread';
@@ -20359,12 +20359,16 @@ Answer with the JSON object described by the response format.`;
   const PART_THE1 = new RegExp(PART_THE.source, 'i');
   /** pk (the third review, the merge): these are a pick's own words — "HOM - pulls away in the 4th", "Over 220.5 - 60+ in the 4th" are the whole game's,
    *  a remark beside them —, so a bare ordinal ("in the 4th", "3rd Pd") names a part in the market's words alone; a part written out ("4th Qtr",
-   *  "Final Quarter") does in both, as "4th Quarter" always has. */
-  function partSay(text, sport = '', reg = true, pk = false) {
+   *  "Final Quarter") does in both, as "4th Quarter" always has. And right behind the pick's own line (pk 2 — pkOf): "Total Points" · "Over 55.5 in the
+   *  4th", "Spread" · "HOM -2.5 in the 3rd" are that quarter's (reviewer A: ✓ won as the game's) — where the market names no part itself and asks no
+   *  who-wins question, whose pick has no line. */
+  const PK_LINE = /^(?:(?:(?:\d+(?=[a-z])|[^\d,;:()[\]–—-])*\s)?(?:(?:over|under|o|u)\s*\d+(?:\.\d+)?|[-+−–]\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*\+))(?:\s+(?:total|combined|team|made|points?|pts|goals?|runs?|touchdowns?|tds?|rebounds?|assists?|steals?|blocks?|(?:three|3)[- ]?pointers?|threes|3s|field|free|throws?|sacks?|turnovers?|(?:pass|rush|receiv)ing|receptions?|yards?|yds|saves?|shots?|on\s+(?:goal|target)))*\s+(?:(?:in|of|for|during)\s+)?(?:the\s+)?$/i;
+  const pkOf = market => { const m = String(market || ''); return /\b(?:halves|half|quarters?|qtrs?|periods?|pds?|innings?|[1-4][hqp]|[hqp][1-4])\b|\bmoney ?line\b|\bml\b|\bwin(?:s|ner|ning)?\b(?! margin)|\bresult\b/i.test(m) || PART_THE1.test(m) ? 1 : 2; }, pkLine = (pk, before) => pk === 2 && PK_LINE.test(before);
+  function partSay(text, sport = '', reg = true, pk = 0) {
     const x = String(text ?? ''); if (!PART_ODD.test(x)) return x;
-    const nhl = sport === 'nhl', q4 = REG_PERIODS[sport] === 4, cm = sport === 'ncaam', k = `${nhl ? 'n' : q4 ? 'q' : cm ? 'm' : sport ? 's' : ''}${reg ? 1 : 0}${pk ? 'p' : ''}|${x}`; let y = partSaid.get(k); if (y !== undefined) return y;
+    const nhl = sport === 'nhl', q4 = REG_PERIODS[sport] === 4, cm = sport === 'ncaam', k = `${nhl ? 'n' : q4 ? 'q' : cm ? 'm' : sport ? 's' : ''}${reg ? 1 : 0}${pk ? `p${pk}` : ''}|${x}`; let y = partSaid.get(k); if (y !== undefined) return y;
     y = x.replace(/(\b|\d(?:st|nd|rd|th))qtr(s?)\b\.?/gi, (m, b, p) => `${b ? `${b} ` : ''}quarter${p}`) // "4th Qtr", "Qtr.", "4thQtr"
-      .replace(/\b(1st|2nd|3rd|first|second|third|final|last)(\s+|-)pd\b\.?/gi, (m, o) => (pk ? m : `${o} period`)).replace(/\bpd\b\.?(?=\s*[1-3]\b)/gi, m => (pk ? m : 'period')) // "3rd Pd"
+      .replace(/\b(1st|2nd|3rd|first|second|third|final|last)(\s+|-)pd\b\.?/gi, (m, o, s1, at, all) => (pk && !pkLine(pk, all.slice(0, at)) ? m : `${o} period`)).replace(/\bpd\b\.?(?=\s*[1-3]\b)/gi, (m, at, all) => (pk && !pkLine(pk, all.slice(0, at)) ? m : 'period')) // "3rd Pd"
       .replace(/\bq[\s.-]+([1-4])\b(?![+%\d]|\.\d)/gi, 'q$1') // "Q-4", "Q 4", "Q.4"
       .replace(/(?<![\w-])p[\s.-]+([1-3])\b(?![+%\d]|\.\d)/gi, (m, n) => (nhl || !sport ? `p${n}` : m)) // "P-3", the NHL's
       .replace(/\b(1st|2nd|3rd|4th|first|second|third|fourth|final|last|closing)-(half|quarter|period)\b/gi, '$1 $2') // "4th-quarter"
@@ -20374,7 +20378,7 @@ Answer with the JSON object described by the response format.`;
       .replace(/\b(?:final|last|closing)\s+(?:2|two)\s+quarters\b/gi, '2nd half')
       .replace(/\b(?:final|last|closing)\s+half\b(?!\s*[-\s]\s*(?:hour|minute|inning|an?\b))/gi, '2nd half')
       .replace(PART_ORDS, (m, a, b, w) => { const A = PART_N[a.toLowerCase()], B = PART_N[b.toLowerCase()], n = /^h/i.test(w) ? 'half' : w.toLowerCase(); return A === B ? m : `${A} ${n} & ${B} ${n}`; }) // "1st and 2nd Quarter"
-      .replace(PART_THE, (m, a, th, o) => { if (pk) return m; const n = PART_N[o.toLowerCase()], w = q4 ? 'quarter' : nhl && n !== '4th' ? 'period' : cm ? (/^[12]/.test(n) ? 'half' : 'quarter') : ''; return w ? `${a} ${th}${n} ${w}` : m; }) // "Winner of the 4th"
+      .replace(PART_THE, (m, a, th, o, at, all) => { if (pk && !(/^(?:in|of|for|during)$/i.test(a) && pkLine(pk, all.slice(0, at)))) return m; const n = PART_N[o.toLowerCase()], w = q4 ? 'quarter' : nhl && n !== '4th' ? 'period' : cm ? (/^[12]/.test(n) ? 'half' : 'quarter') : ''; return w ? `${a} ${th}${n} ${w}` : m; }) // "Winner of the 4th"
       .replace(/\b(after|through|thru|end\s+of)\s+(the\s+)?(?:q([1-4])|([1-4])q|p([1-3]))\b/gi, (m, a, th, q, r, p) => `${a} ${PART_N[q || r || p]} ${p ? 'period' : 'quarter'}`); // "after Q3": the parts so far
     if (q4) y = y.replace(/\b(1st|2nd|3rd|4th|first|second|third|fourth|2|3|4|two|three|four)\s+period(s?)\b/gi, '$1 quarter$2'); // (review D2-2: "after 3 periods" where quarters are played)
     if (reg) y = y.replace(nhl ? /\b(?:(?:at\s+)?(?:the\s+)?end\s+of|after|through|thru)\s+(?:the\s+)?(?:(?:all\s+)?(?:3|three)\s+periods|(?:3rd|third)\s+period)\b/gi : /\b(?:(?:at\s+)?(?:the\s+)?end\s+of|after|through|thru)\s+(?:the\s+)?(?:(?:all\s+)?(?:4|four)\s+quarters|(?:4th|fourth)\s+quarter)\b/gi, 'regulation');
@@ -20383,14 +20387,14 @@ Answer with the JSON object described by the response format.`;
   /** A question's words, market and pick in one text → partSay's, the pick's (pk: the words the text ends with) read as a pick's. */
   function partJoin(both, pk, sport, reg = true) {
     const x = String(both ?? ''), p = String(pk ?? ''), i = x.length - p.length; if (!p || i <= 0 || !PART_ODD.test(p) || x.slice(i).toLowerCase() !== p.toLowerCase()) return partSay(x, sport, reg);
-    return partHalf(partSay(x.slice(0, i), sport, reg) + partSay(x.slice(i), sport, reg, true));
+    return partHalf(partSay(x.slice(0, i), sport, reg) + partSay(x.slice(i), sport, reg, pkOf(x.slice(0, i))));
   }
   /** A row with its market and picks in partSay's words — the row itself where they say so already. */
   const partRowMemo = new WeakMap();
   function partRow(t, sport, reg = true) {
     if (!t || typeof t !== 'object' || !(PART_ODD.test(t.market || '') || PART_ODD.test(t.pick || '') || PART_ODD.test(t.alt_pick || ''))) return t;
     const w = partRowMemo.get(t); if (w && w.sp === sport && w.reg === reg && w.m === t.market && w.p === t.pick && w.a === t.alt_pick) return w.r;
-    const f = (v, pk) => (typeof v === 'string' ? partSay(v, sport, reg, pk) : v), n = { market: f(t.market), pick: f(t.pick, true), alt_pick: f(t.alt_pick, true) }, same = n.market === t.market && n.pick === t.pick && n.alt_pick === t.alt_pick;
+    const f = (v, pk) => (typeof v === 'string' ? partSay(v, sport, reg, pk) : v), pk = pkOf(t.market), n = { market: f(t.market), pick: f(t.pick, pk), alt_pick: f(t.alt_pick, pk) }, same = n.market === t.market && n.pick === t.pick && n.alt_pick === t.alt_pick;
     const r = same ? t : { ...t, market: n.market, ...(t.pick !== undefined ? { pick: n.pick } : {}), ...(t.alt_pick !== undefined ? { alt_pick: n.alt_pick } : {}) };
     partRowMemo.set(t, { sp: sport, reg, m: t.market, p: t.pick, a: t.alt_pick, r }); return r;
   }
