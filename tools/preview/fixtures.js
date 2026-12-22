@@ -221,6 +221,9 @@ const DEEP_TEAMS = {
     ['WHB', 'Whalers', 'Whitby'], ['BRN', 'Barons', 'Brennan'], ['KST', 'Kestrels', 'Kingston Bay']].map(([key, name, city], i) => ({ id: 9311 + i, key, name, city })),
   soccer: [['ALW', 'Allerwick Town', 'Allerwick'], ['BRF', 'Brayford Rovers', 'Brayford'], ['CHM', 'Chalmers Athletic', 'Chalmers'], ['DNV', 'Danvers City', 'Danvers'], ['EBR', 'Elbridge Albion', 'Elbridge'],
     ['FLM', 'Fallowmere FC', 'Fallowmere'], ['GWT', 'Greywater United', 'Greywater'], ['HMS', 'Holmsby Wanderers', 'Holmsby']].map(([key, name, city], i) => ({ id: 9211 + i, key, name, city })),
+  // (1.71.3) football's, for the explorer's receiver and kicker
+  nfl: [['CDH', 'Lancers', 'Cedar Hill'], ['DMT', 'Quarrymen', 'Delmont'], ['ESK', 'Chargers', 'Eskridge'], ['FLB', 'Gulls', 'Flatbush Bay'], ['GDN', 'Knights', 'Gladstone'],
+    ['HVL', 'Miners', 'Hartsville'], ['KNW', 'Bulls', 'Kenwick'], ['LRD', 'Outlaws', 'Laredo Pass']].map(([key, name, city], i) => ({ id: 9411 + i, key, name, city })),
 };
 const deepOpps = fx => (fx.sport === 'nba' ? [...TEAMS.nba.filter(t => t.id !== fx.a.id && t.id !== fx.h.id), ...MORE.nba.slice(0, 6)] : DEEP_TEAMS[fx.sport] || []);
 const T3 = t => ({ id: t.id, key: t.key, name: t.name });
@@ -228,11 +231,12 @@ const DEEP_SC = { nba: [113, 12], nhl: [3.1, 1.7], soccer: [1.35, 1.15], nfl: [2
 /** n units spread over k parts (seeded): → counts by part. */
 const spreadOver = (n, k, r, w) => { const out = new Array(k).fill(0); const W = w || out.map(() => 1), T = W.reduce((a, b) => a + b, 0); for (let i = 0; i < n; i++) { let x = r() * T, j = 0; while (j < k - 1 && x >= W[j]) { x -= W[j]; j++; } out[j]++; } return out; };
 /** a side's past games, this season (DEEP_N) or last (DEEP_LAST): Real's game objects, newest first */
+const deepN = (fx, last) => (fx.sport === 'nfl' ? (last ? 10 : 14) : last ? DEEP_LAST : DEEP_N), deepGap = fx => (fx.sport === 'nfl' ? 7 : 2.6); // (1.71.3: football plays once a week)
 function deepPast(fx, team, last = false) {
   const other = team.id === fx.a.id ? fx.h : fx.a, opps = deepOpps(fx), [m, sd] = DEEP_SC[fx.sport] || [3, 1.5], S = fx.S, out = [];
   const sc = r => Math.max(0, Math.round(m + sd * (r() + r() + r() - 1.5) * 2));
-  for (let k = 0; k < (last ? DEEP_LAST : DEEP_N); k++) {
-    const dt = new Date(fx.T0 - (k + 1) * 2.6 * 864e5 - (k % 3) * 3600e3 - (last ? 300 * 864e5 : 0));
+  for (let k = 0; k < deepN(fx, last); k++) {
+    const dt = new Date(fx.T0 - (k + 1) * deepGap(fx) * 864e5 - (k % 3) * 3600e3 - (last ? 300 * 864e5 : 0));
     let id, home, us, them, opp;
     if (!last && k in DEEP_MEET) { // tonight's two sides met: one game, in both lists
       const j = DEEP_MEET[k], r = rng(fx.id * 7 + j * 13 + 1); let hs = sc(r), as = sc(r); if (hs === as && fx.sport !== 'soccer') hs += 1;
@@ -260,6 +264,12 @@ function hoopShoot(pts, r) {
   const fgm = (pts - t3 - ftm) / 2;
   return { t3, ftm, fgm, fga: fgm + Math.round(fgm * (0.85 + 0.4 * r())) + (pts === 0 && r() < 0.6 ? 2 : 0), tpa: t3 + Math.round(t3 * 1.3 + r() * 2), fta: ftm + (ftm > 0 && r() < 0.45 ? 1 : 0) };
 }
+/** (1.71.3) a football side's scores for its points: touchdowns, extra points, field goals (6 × td + xp + 3 × fg = points where any do) */
+function gridScores(us, r) {
+  const L = []; for (let td = 0; td * 6 <= us; td++) for (let xp = Math.max(0, td - 1); xp <= td; xp++) { const rest = us - td * 6 - xp; if (rest >= 0 && rest % 3 === 0 && rest / 3 <= 6) L.push({ td, xp, fg: rest / 3 }); }
+  if (!L.length) return { td: 0, xp: 0, fg: Math.floor(us / 3) };
+  L.sort((a, b) => Math.abs(a.fg - 1.7) + (a.td - a.xp) * 0.8 - Math.abs(b.fg - 1.7) - (b.td - b.xp) * 0.8); return L[Math.floor(r() * Math.min(2, L.length))];
+}
 /** each of a side's players' line in a past game → [{ p, sv: [[label, value]], min, started, dnp, x (basketball: his shooting, for the feed) }] */
 function deepLines(fx, pg, team) {
   const sp = fx.sport, mine = fx.players.filter(p => p.teamId === team.id), r = rng(+pg.id * 11 + team.id), home = pg.homeTeamId === team.id;
@@ -286,6 +296,14 @@ function deepLines(fx, pg, team) {
     fw.forEach((p, i) => { const att = p.position === 'F' ? 1.4 : p.position === 'M' ? 0.7 : 0.25, ch = gs[i] + Math.round(att * 2 * r()), sot = Math.min(ch, gs[i] + Math.round(att * r())), sub = mine.indexOf(p) >= 11;
       out.push({ p, min: sub ? Math.round(10 + r() * 25) : Math.round(70 + r() * 20), started: !sub, dnp: false, sv: [['min', sub ? Math.round(10 + r() * 25) : 90], ['goal', gs[i]], ['ast', as[i]], ['chance', ch], ['sot', sot], ['cc', Math.round(r() * 3 * att)], ['yellow', r() < 0.12 ? 1 : 0], ['red', 0], ['pass', `${Math.round(25 + r() * 30)}/${Math.round(35 + r() * 30)}`]] }); });
     gk.forEach(p => out.push({ p, min: 90, started: true, dnp: false, sv: [['min', 90], ['save', Math.round(1 + r() * 4)], ['ga', them]] }));
+  } else if (sp === 'nfl') { // (1.71.3) the passer's yards are his receivers' and runners', the touchdowns the score's, the kicker's kicks the rest of it
+    const { td, xp, fg } = gridScores(us, r), qb = mine.find(p => p.position === 'QB'), rb = mine.find(p => p.position === 'RB'), ct = mine.filter(p => /^(WR|TE)$/.test(p.position)), k0 = mine.find(p => p.position === 'K');
+    const T = spreadOver(td, 5, r, [1.1, 1.0, 0.6, 0.7, 0.2]), rec = [...ct, rb].map((p, i) => { const tg = Math.round([8, 6, 5, 3][i] * (0.5 + r())), c = Math.max(T[[1, 2, 3, -1][i]] || 0, Math.round(tg * (0.5 + 0.35 * r()))), y = c ? Math.round(c * (i === 3 ? 7 : 12) * (0.6 + 0.8 * r())) : 0; return { p, tg: Math.max(tg, c), c, y, td: i < 3 ? T[i + 1] : 0, lng: c ? Math.min(y, Math.round(y / c + (y - y / c) * (0.25 + 0.4 * r()))) : 0 }; });
+    const cmp = rec.reduce((a, x) => a + x.c, 0), py = rec.reduce((a, x) => a + x.y, 0), ptd = rec.reduce((a, x) => a + x.td, 0), car = Math.round(13 + r() * 10), ry = Math.round(car * (3 + 2.6 * r())), qc = Math.round(2 + r() * 4), qy = Math.round(qc * (r() * 7 - 0.5));
+    if (qb) out.push({ p: qb, min: 0, started: true, dnp: false, sv: [['c/att', `${cmp}/${cmp + Math.round(7 + r() * 9)}`], ['pyds', py], ['ptd', ptd], ['int', r() < 0.55 ? 0 : r() < 0.8 ? 1 : 2], ['car', qc], ['ruyds', qy], ['rutd', T[4]], ['sack', Math.floor(r() * 4)]] });
+    if (rb) { const x = rec[rec.length - 1]; out.push({ p: rb, min: 0, started: true, dnp: false, sv: [['yds', ry + x.y], ['td', T[0]], ['car', car], ['ruyds', ry], ['rutd', T[0]], ['lng', Math.max(4, Math.round(ry * (0.15 + 0.25 * r())))], ['rec', x.c], ['reyds', x.y], ['retd', 0], ['lng', x.lng], ['tgt', x.tg]] }); }
+    for (const x of rec.slice(0, ct.length)) out.push({ p: x.p, min: 0, started: true, dnp: false, sv: [['yds', x.y], ['td', x.td], ['rec', x.c], ['reyds', x.y], ['retd', x.td], ['lng', x.lng], ['tgt', x.tg], ['car', 0], ['ruyds', 0], ['rutd', 0]] });
+    if (k0) out.push({ p: k0, min: 0, started: true, dnp: false, sv: [['fg%', `${fg}/${fg + (r() < 0.25 ? 1 : 0)}`], ['xp%', `${xp}/${td}`], ['lng', fg ? Math.round(28 + r() * 27) : 0]] });
   }
   return out;
 }
@@ -308,6 +326,10 @@ function deepTeamBox(fx, pg, teamId) {
   if (sp === 'soccer') {
     const ch = L ? sum('chance') : us + Math.round(6 + r() * 8), sot = L ? sum('sot') : Math.min(ch, us + Math.round(2 + r() * 4)), yel = L ? sum('yellow') : Math.floor(r() * 4);
     return [['cor', Math.round(2 + r() * 8)], ['sot', sot], ['chance', ch], ['yellow', yel], ['red', r() < 0.06 ? 1 : 0], ['poss', Math.round(40 + r() * 20)], ['tkl', Math.round(12 + r() * 10)]];
+  }
+  if (sp === 'nfl') { // (1.71.3)
+    const py = L ? sum('pyds') : Math.round(150 + r() * 170), ry = L ? sum('ruyds') : Math.round(70 + r() * 90);
+    return [['yds', py + ry], ['pyds', py], ['ruyds', ry], ['fd', Math.round((py + ry) / 17)], ['to', Math.floor(r() * 3)], ['sack', Math.floor(r() * 5)], ['int', r() < 0.5 ? 0 : 1], ['td', 0], ['pen', Math.round(3 + r() * 6)]];
   }
   return [];
 }
@@ -404,11 +426,12 @@ function deepTeamFeed(fx, team, season) {
   const box = (pg, id, lab) => { const v = (deepTeamBox(fx, pg, id).find(x => x[0] === lab) || [])[1]; return String(v ?? 0).includes('/') ? String(v).split('/').map(Number) : +v || 0; };
   const pct = (lab, mine = true) => { let m = 0, a = 0; for (const pg of games) { const v = box(pg, mine ? team.id : (pg.homeTeamId === team.id ? pg.awayTeamId : pg.homeTeamId), lab); if (Array.isArray(v)) { m += v[0]; a += v[1]; } } return a ? (100 * m / a).toFixed(1) : '0.0'; };
   // (a rank that goes with its number — 1.71.2's matchup says which way a rank runs from the two sides' own: a league's usual low and high a row; the defence's and turnovers from the fewest)
-  const f1 = v => v.toFixed(1), LG = { Points: [104, 122], 'Field goal %': [43, 50], '3-point %': [32, 40], Rebounds: [39, 48], Assists: [21, 30], Turnovers: [11, 16, 1], 'Opponent points': [104, 122, 1], 'Opponent FG %': [43, 50, 1], 'Opponent 3-point %': [32, 40, 1], Steals: [6, 10], Blocks: [3.5, 7],
-    Goals: fx.sport === 'soccer' ? [0.7, 2.3] : [2.4, 3.9], 'Shots on goal': [25, 34], 'Power play %': [14, 28], 'Goals against': [2.4, 3.9, 1], 'Penalty kill %': [72, 87], Hits: [15, 28], 'Shots on target': [3, 6.5], Corners: [3.5, 7], 'Goals conceded': [0.7, 2.3, 1], 'Clean sheets': [2, 14] };
+  const f1 = v => v.toFixed(1), LG = { Points: [104, 122], 'Field goal %': [43, 50], '3-point %': [32, 40], Rebounds: [39, 48], Assists: [21, 30], Turnovers: [11, 16, 1], 'Opponent points': fx.sport === 'nfl' ? [15, 30, 1] : [104, 122, 1], 'Opponent FG %': [43, 50, 1], 'Opponent 3-point %': [32, 40, 1], Steals: [6, 10], Blocks: [3.5, 7],
+    'Points per game': [15, 30], 'Passing yards per game': [170, 280], 'Rushing yards per game': [85, 150], 'Opponent passing yards': [170, 280, 1], Goals: fx.sport === 'soccer' ? [0.7, 2.3] : [2.4, 3.9], 'Shots on goal': [25, 34], 'Power play %': [14, 28], 'Goals against': [2.4, 3.9, 1], 'Penalty kill %': [72, 87], Hits: [15, 28], 'Shots on target': [3, 6.5], Corners: [3.5, 7], 'Goals conceded': [0.7, 2.3, 1], 'Clean sheets': [2, 14] };
   const rk = (label, value) => { const [lo, hi, low] = LG[label] || [0, 1], f = Math.max(0, Math.min(1, (+value - lo) / (hi - lo))); return 1 + Math.round(29 * (low ? f : 1 - f)); };
   const S = fx.sport === 'nba' ? { Offense: [['Points', f1(sum(own))], ['Field goal %', pct('fg')], ['3-point %', pct('3fg')], ['Rebounds', f1(sum(pg => box(pg, team.id, 'reb')))], ['Assists', f1(sum(pg => box(pg, team.id, 'ast')))], ['Turnovers', f1(sum(pg => box(pg, team.id, 'to')))]],
     Defense: [['Opponent points', f1(sum(opp))], ['Opponent FG %', pct('fg', false)], ['Opponent 3-point %', pct('3fg', false)], ['Steals', f1(sum(pg => box(pg, team.id, 'stl')))], ['Blocks', f1(sum(pg => box(pg, team.id, 'blk')))]] }
+    : fx.sport === 'nfl' ? { Offense: [['Points per game', f1(sum(own))], ['Passing yards per game', f1(sum(pg => box(pg, team.id, 'pyds')))], ['Rushing yards per game', f1(sum(pg => box(pg, team.id, 'ruyds')))]], Defense: [['Opponent points', f1(sum(opp))], ['Opponent passing yards', f1(sum(pg => box(pg, pg.homeTeamId === team.id ? pg.awayTeamId : pg.homeTeamId, 'pyds')))]] } // (1.71.3)
     : fx.sport === 'nhl' ? { Offense: [['Goals', f1(sum(own))], ['Shots on goal', f1(sum(pg => box(pg, team.id, 'sog')))], ['Power play %', '21.4']], Defense: [['Goals against', f1(sum(opp))], ['Penalty kill %', '79.8'], ['Hits', f1(sum(pg => box(pg, team.id, 'hits')))]] }
       : { Offense: [['Goals', f1(sum(own))], ['Shots on target', f1(sum(pg => box(pg, team.id, 'sot')))], ['Corners', f1(sum(pg => box(pg, team.id, 'cor')))]], Defense: [['Goals conceded', f1(sum(opp))], ['Clean sheets', String(games.filter(pg => opp(pg) === 0).length)]] };
   const stats = Object.fromEntries(Object.entries(S).map(([c, L]) => [c, L.map(([label, value]) => ({ label, displayLabel: label, value, rank: rk(label, value) }))]));
@@ -418,10 +441,42 @@ function deepTeamFeed(fx, team, season) {
 function deepStretch(fx, team, season) {
   return { teamBoxScores: deepPast(fx, team, +season === 2025).map(pg => ({ gameId: pg.id, seasonType: 'regular', teamId: team.id, statValues: svOf(deepTeamBox(fx, pg, team.id)) })) };
 }
+/* ---- (1.71.3) three who play alone — a golfer, a tennis player, a fighter —, opened from the recent lookups: their card and season (a fighter: his
+ *  fights, a career's), answered only beside a deep game. The tournaments' names are golf's own (the page shortens them); every result is made up. */
+const SOLO = { golf: { id: 9601, n: 'Anders Lindqvist', key: 'SWE' }, tennis: { id: 9602, n: 'Marek Holub', key: 'CZE' }, ufc: { id: 9603, n: 'Dario Fenwick', key: 'FEN' } };
+const soloDay = (T0, days) => new Date(T0 - days * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+function golfRows(T0) {
+  const EV = [['The Genesis Invitational', 'T12'], ['WM Phoenix Open', 'T31'], ['THE PLAYERS Championship', 'CUT'], ['Masters Tournament', 'T7'], ['RBC Heritage', 'T18'], ['PGA Championship', '4'], ['the Memorial Tournament presented by Workday', 'T24'], ['U.S. Open', 'CUT'], ['Travelers Championship', 'T9'],
+    ['The Open Championship', 'T15'], ['FedEx St. Jude Championship', '2'], ['BMW Championship', 'T21'], ['TOUR Championship', 'T11'], ['Butterfield Bermuda Championship', '1']], r = rng(41);
+  return EV.map(([tn, f], i) => { const cut = f === 'CUT', base = cut ? 73.5 : 68.2 + Math.min(3, (+f.replace(/\D/g, '') || 40) / 12), rs = Array.from({ length: cut ? 2 : 4 }, () => Math.round(base + r() * 3 - 1.5)), par = rs.reduce((a, x) => a + x - 71, 0), d = soloDay(T0, 20 + i * 17);
+    return { gameId: 960100 + i, playerId: SOLO.golf.id, teamId: 9691, position: f, positionDisplay: f, label: f, tournamentName: tn, roundScores: rs, currentRound: rs.length, thru: 18, gameStatus: 'final', season: 2026, seasonType: 'Regular Season', day: d, dateTime: `${d}T17:00:00Z`, statValues: svOf([['+/-', par > 0 ? `+${par}` : par ? String(par) : 'E'], ['thru', 18], ['bird', Math.round(rs.length * (3 + r() * 2.5))], ['eag', 0], ['par', rs.length * 11], ['bog', Math.round(rs.length * (1.5 + r() * 1.5))], ['dbl', 0]]) }; });
+}
+function tennisRows(T0) {
+  const OP = [['Jannik', 'Voss'], ['Taro', 'Ishii'], ['Felix', 'Auer'], ['Diego', 'Paz'], ['Luca', 'Ferrand']], r = rng(77);
+  return Array.from({ length: 18 }, (_, i) => { const win = r() < 0.62, three = r() < 0.42, S = [], one = w => { const l = Math.floor(r() * 5), hi = l === 4 && r() < 0.5 ? 7 : 6, lo = hi === 7 ? (r() < 0.5 ? 5 : 6) : l; return w ? [hi, lo] : [lo, hi]; }; S.push(one(three ? !win : win), one(win)); if (three) S.push(one(win));
+    const me = { id: SOLO.tennis.id, firstName: 'Marek', lastName: 'Holub' }, op = { id: 9650 + (i % 5), firstName: OP[i % 5][0], lastName: OP[i % 5][1] }, home = i % 2 === 0, sw = S.filter(x => x[0] > x[1]).length, st = j => S.map(x => ({ games: x[j], isWinner: x[j] > x[1 - j] })), d = soloDay(T0, 3 + i * 9);
+    return { gameId: 960200 + i, playerId: SOLO.tennis.id, teamId: 9692, homePlayerId: home ? me.id : op.id, awayPlayerId: home ? op.id : me.id, homePlayer: home ? me : op, awayPlayer: home ? op : me, homeTeamId: home ? 9692 : 9693, awayTeamId: home ? 9693 : 9692, homeTeamScore: home ? sw : S.length - sw, awayTeamScore: home ? S.length - sw : sw, gameResultLabel: win ? 'W' : 'L',
+      season: 2026, seasonType: 'Regular Season', day: d, dateTime: `${d}T18:00:00Z`, tournamentName: 'Preview Open', additionalInfo: { bestOf: 3, homeScoreInfo: { setScores: st(home ? 0 : 1) }, awayScoreInfo: { setScores: st(home ? 1 : 0) } }, statValues: svOf([['aces', Math.floor(2 + r() * 10)], ['df', Math.floor(r() * 5)]]) }; });
+}
+function ufcRows(T0) {
+  const FT = [['Okada', 'KO/TKO', 'L', 'Main · R2, 3:41\nPunches'], ['Marsh', 'UD', 'L', 'Main · R3\n30-27, 29-28, 29-28'], ['Stane', 'L', 'Sub', 'Main · R3, 1:12\nRear naked choke'], ['Whitlock', 'Sub', 'L', 'Prelims · R1, 2:05\nArmbar'], ['Rowe', 'SD', 'L', 'Main · R3\n29-28, 28-29, 29-28'], ['Calder', 'KO/TKO', 'L', 'Prelims · R3, 4:20\nHead kick'], ['Yates', 'L', 'UD', 'Prelims · R3\n30-27, 30-27, 29-28'], ['Vance', 'KO/TKO', 'L', 'Prelims · R1, 0:48\nPunch']];
+  return { statsInfo: { season: 'All-time', games: FT.length }, games: FT.map(([n, me, op, context], i) => { const w = me !== 'L', o = { id: 9660 + i, key: n.toUpperCase().slice(0, 3), name: n }, s = { id: SOLO.ufc.id, key: SOLO.ufc.key, name: 'Fenwick' }, home = i % 2 === 0, d = soloDay(T0, 60 + i * 118);
+    return { id: 960300 + i, status: 'final', isClosed: true, season: 2026, homeTeamId: home ? s.id : o.id, awayTeamId: home ? o.id : s.id, homeTeam: home ? s : o, awayTeam: home ? o : s, homeTeamScore: home === w ? 1 : 0, awayTeamScore: home === w ? 0 : 1, homeResult: home ? me : op, awayResult: home ? op : me, day: d, dateTime: `${d}T03:00:00Z`, context, display: { homeScoreDisplay: home ? me : op, awayScoreDisplay: home ? op : me } }; }) };
+}
+function soloAnswer(T0, pth, sea) {
+  let m; if ((m = /^\/players\/(\d+)\/sport\/(golf|tennis)(\/seasonfeed)?$/.exec(pth)) && +m[1] === SOLO[m[2]].id) {
+    const x = SOLO[m[2]], [firstName, lastName] = x.n.split(' ');
+    if (!m[3]) return { player: { id: x.id, firstName, lastName, position: m[2] === 'golf' ? '18' : '26', teamId: m[2] === 'golf' ? 9691 : 9692 }, team: { id: m[2] === 'golf' ? 9691 : 9692, key: x.key, name: x.key }, seasonInfo: [{ id: 2026 }, { id: 2025 }], currentSeason: 2026 };
+    return { statsInfo: { season: +sea }, playerBoxScores: +sea === 2026 ? (m[2] === 'golf' ? golfRows(T0) : tennisRows(T0)) : [] };
+  }
+  if (pth === `/teams/${SOLO.ufc.id}/sport/ufc/seasonfeed`) return ufcRows(T0);
+  return undefined;
+}
 /** the deep answers: → the body, or undefined (not a deep read: the answers below as before) */
 function deepAnswer(games, full, pth) {
   const D = games.filter(g => g.deep); if (!D.length) return undefined;
   const q = new URLSearchParams(full.split('?')[1] || ''), sea = q.get('season') || 2026; let m;
+  { const s = soloAnswer(D[0].T0, pth, sea); if (s !== undefined) return s; } // (1.71.3)
   const side = (sp, id) => { for (const g of D) if (g.sport === sp) for (const t of [g.a, g.h]) if (t.id === +id) return { fx: g, t }; return null; };
   const pl = (sp, id) => { for (const g of D) if (g.sport === sp) { const p = g.players.find(x => x.id === +id); if (p) return { fx: g, p }; } return null; };
   if ((m = /^\/games\/(\d+)\/sport\/(\w+)\/(stats|feed|light)$/.exec(pth))) { const f = deepFind(D, m[1]); if (!f) return undefined; return m[3] === 'stats' ? deepStats(f.fx, f.pg) : m[3] === 'feed' ? deepFeed(f.fx, f.pg) : { game: f.pg }; }
@@ -480,4 +535,4 @@ function answer(games, full, unknown) {
   return {};
 }
 
-module.exports = { SPORTS, TEAMS, MORE, makeGame, gameOf, statsOf, answer, playedShare };
+module.exports = { SPORTS, TEAMS, MORE, SOLO, makeGame, gameOf, statsOf, answer, playedShare };

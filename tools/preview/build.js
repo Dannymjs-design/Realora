@@ -93,6 +93,13 @@ V('sx-team-against', 'sx', '🔍 A team (NBA) through the Against lens: what its
 V('sx-team-margin', 'sx', '🔍 The Game lens: the margin against a spread, its hit rates.', true);
 V('sx-team-for', 'sx', '🔍 An NHL side\'s own numbers (the For lens).', true);
 V('sx-soccer-team', 'sx', '🔍 A soccer side through the Game lens: both teams to score, game by game.', true);
+V('sx-team-win', 'sx', '🔍 The Game lens: a side\'s wins (NBA), Yes / No, game by game.', true); // (1.71.3)
+// (1.71.3) the other sports, in a session of their own: a football game read (its receiver and kicker), and three who play alone from the recent lookups
+V('sx-nfl-wr', 'sxs', '🔍 A receiver opened from his receiving-yards card (NFL): his own position\'s stats, the touchdown among the first.', true);
+V('sx-nfl-k', 'sxs', '🔍 A kicker (NFL): field goals, extra points, kicking points, his longest.', true);
+V('sx-golf', 'sxs', '🔍 A golfer\'s finishing places against a line, two missed cuts among them (worse than any place), the tournaments\' short names.', true);
+V('sx-ufc', 'sxs', '🔍 A fighter\'s rounds by the fight\'s clock, his whole career, dates with the year.', true);
+V('sx-tennis', 'sxs', '🔍 A tennis player\'s total games a match.', true);
 
 if (opt('list') && opt('json')) { console.log(JSON.stringify(VIEWS)); process.exit(0); }
 if (opt('list')) { for (const v of VIEWS) console.log(`${v.name.padEnd(22)} ${v.phone ? 'desktop + phone' : 'desktop        '}  ${v.desc}`); process.exit(0); }
@@ -318,7 +325,10 @@ async function sxScenario(B, device) {
       await H.sleep(500); await steady(); await capture(S, 'sx-player-bar', { wait: 800 });
       await H.click(S.page, '[data-act="sxBar"][data-g=""]'); await H.sleep(300);
     }
-    await sxGo('[data-act="sxPart"][data-v="open"]'); await sxGo('[data-act="sxPart"][data-v="q1"]'); await steady(60000); // (1.71.2: the periods behind "Full ▾")
+    // (1.71.3: the period is picked in the filters' own list; 1.71.2 kept its periods behind "Full ▾")
+    const per = await H.inRoot(S.page, r => { const e = r.querySelector('select[data-sxf="part"]'); if (!e) return false; e.value = 'q1'; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); return true; });
+    if (!per) { await sxGo('[data-act="sxPart"][data-v="open"]'); await sxGo('[data-act="sxPart"][data-v="q1"]'); }
+    await H.sleep(300); await steady(60000);
     await capture(S, 'sx-player-1q', { wait: 1200 });
     // ---- back to the panel, then 🔍: the search page
     await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(600);
@@ -328,10 +338,37 @@ async function sxScenario(B, device) {
     await team(new RegExp(T.nba[1].name));
     await sxGo('[data-act="sxLens"][data-v="against"]'); await capture(S, 'sx-team-against', { wait: 1000 });
     await sxGo('[data-act="sxLens"][data-v="game"]'); await sxGo('[data-act="sxStat"][data-v="mar"]'); await capture(S, 'sx-team-margin', { wait: 1000 });
+    if (wanted('sx-team-win', device)) { await sxGo('[data-act="sxStat"][data-v="win"]'); await capture(S, 'sx-team-win', { wait: 1000 }); } // (1.71.3)
     // ---- an NHL side's own numbers
     if (wanted('sx-team-for', device)) { await opened(nhl); await sxGo('[data-act="sxOpen"]'); await team(new RegExp(T.nhl[0].name)); await capture(S, 'sx-team-for', { wait: 1000 }); }
     // ---- a soccer side: both teams to score
     if (wanted('sx-soccer-team', device)) { await opened(soc); await sxGo('[data-act="sxOpen"]'); await team(new RegExp(T.soccer[1].name)); await sxGo('[data-act="sxLens"][data-v="game"]'); await sxGo('[data-act="sxStat"][data-v="btts"]'); await capture(S, 'sx-soccer-team', { wait: 1000 }); }
+  } finally { await S.close(); }
+  return S;
+}
+
+/** (1.71.3) The stat explorer in the other sports: a made-up NFL game read, its receiver opened from his receiving-yards card, its kicker and three
+ *  who play alone (a golfer, a fighter, a tennis player — fixtures.js's SOLO) from the recent lookups, which this session starts with. The bar
+ *  is 55% here: the stand-in says a receiver's yards at about 58%. */
+async function sxsScenario(B, device) {
+  const T = FX.TEAMS.nfl, nfl = FX.makeGame({ sport: 'nfl', id: 880404, away: T[0], home: T[1], T0, deep: true }), at = Date.now() - 3600e3, K = nfl.players.find(p => p.teamId === T[1].id && p.position === 'K');
+  const sxRecent = [{ k: 'p', sp: 'nfl', id: String(K.id), n: `${K.firstName} ${K.lastName}`, key: T[1].key, tid: String(T[1].id), at }, { k: 'p', sp: 'golf', id: String(FX.SOLO.golf.id), n: FX.SOLO.golf.n, at }, { k: 't', sp: 'ufc', id: String(FX.SOLO.ufc.id), n: FX.SOLO.ufc.n, key: FX.SOLO.ufc.key, at }, { k: 'p', sp: 'tennis', id: String(FX.SOLO.tennis.id), n: FX.SOLO.tennis.n, at }];
+  const S = await H.session(B, { device, games: [nfl], store: { settings: { ...SETTINGS, minConf: 55 }, sxRecent, ...(FIRST_LIST ? {} : { exSeen: { agree: Date.now() - 2 * 3600e3 } }) } });
+  const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || '');
+  const steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
+  const sxGo = async sel => { const ok = await H.click(S.page, sel); if (!ok) console.log(`   (the stat explorer: ${sel} not found)`); await H.sleep(300); await steady(); return ok; };
+  const recent = async n => { await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(500); if (!(await H.has(S.page, '[data-act="sxPick"]'))) await sxGo('[data-act="sxOpen"]'); const ok = await H.clickText(S.page, '[data-act="sxPick"]', new RegExp(n)); if (!ok) console.log(`   (the stat explorer: no recent lookup ${n})`); await H.sleep(300); await steady(); };
+  try {
+    S.latency = 300;
+    await S.open(nfl, 0); await H.until(async () => !!S.store['pred:nfl:880404'], 90000); await waitIdle(S); await H.sleep(1200); await unfold(S);
+    await tab(S, 'props'); await H.until(() => H.has(S.page, '.sxn'), 20000);
+    const ok = await H.inRoot(S.page, r => { const L = [...r.querySelectorAll('.sxn')], b = L.find(x => { let e = x; for (let i = 0; e && i < 5; i++, e = e.parentElement) if (/Receiving Yards/.test(e.innerText || '')) return (e.innerText || '').length < 900; return false; }); if (b) b.click(); return !!b; });
+    if (!ok) console.log('   (the stat explorer: no receiving-yards card to tap)');
+    await H.sleep(300); await steady(); await capture(S, 'sx-nfl-wr', { wait: 1200 });
+    if (wanted('sx-nfl-k', device)) { await recent(`${K.firstName} ${K.lastName}`); await capture(S, 'sx-nfl-k', { wait: 1000 }); }
+    if (wanted('sx-golf', device)) { await recent(FX.SOLO.golf.n); await sxGo('[data-act="sxStat"][data-v="fin"]'); await sxGo('[data-act="sxSide"][data-v="u"]'); await capture(S, 'sx-golf', { wait: 1000 }); }
+    if (wanted('sx-ufc', device)) { await recent(FX.SOLO.ufc.n); await sxGo('[data-act="sxStat"][data-v="rds"]'); await capture(S, 'sx-ufc', { wait: 1000 }); }
+    if (wanted('sx-tennis', device)) { await recent(FX.SOLO.tennis.n); await sxGo('[data-act="sxStat"][data-v="tg"]'); await capture(S, 'sx-tennis', { wait: 1000 }); }
   } finally { await S.close(); }
   return S;
 }
@@ -539,6 +576,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('mhome', device)) jobs.push([`many lists kept (${device})`, () => mhomeScenario(B, device)]);
     if (scenWanted('mpick', device)) jobs.push([`the picker's free look (${device})`, () => mpickScenario(B, device)]);
     if (scenWanted('sx', device)) jobs.push([`the stat explorer (${device})`, () => sxScenario(B, device)]);
+    if (scenWanted('sxs', device)) jobs.push([`the stat explorer, other sports (${device})`, () => sxsScenario(B, device)]); // (1.71.3)
   }
   try { // (each scenario its own browser context, store and stand-in: JOBS of them side by side)
     let next = 0;

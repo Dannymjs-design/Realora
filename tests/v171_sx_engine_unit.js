@@ -145,13 +145,16 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
 
   /* ======== 1. the registry */
   {
+    // (1.71.3, F1 / F4 / F6: the pills it added — a runner's two longest gains, a kicker's, a defender's and a punter's own, offensive and defensive
+    //  rebounds, fouls, plus / minus and the rest, extra-base hits — each need a line of their own kind here)
     const ROWS = {
-      nba: [sv({ min: '36:00', pts: 30, reb: 9, ast: 7, stl: 2, blk: 1, fg: '11/22', '3fg': '4/9', fts: '4/5', to: 3 })],
-      ncaam: [sv({ min: 30, pts: 20, reb: 9, ast: 7, stl: 2, blk: 1, fg: '7/14', '3fg': '2/5', fts: '4/5', to: 3 })],
-      nhl: [sv({ pts: 2, goal: 1, ast: 1, sog: 4, hits: 3, blks: 2, fo: '9/15', toi: '19:40' }), sv({ 'sv/s': '27/29', toi: '60:00' })],
-      nfl: [sv({ 'c/att': '22/33', pyds: 250, ptd: 2, int: 1, car: 4, ruyds: 15, rutd: 0 }), sv({ car: 18, ruyds: 90, rutd: 1, rec: 4, reyds: 30, retd: 0, tgt: 5 })],
-      soccer: [sv({ min: 90, goal: 1, ast: 0, pass: '30/38', chance: 4, sot: 2, tkl: 2, yellow: 1, red: 0 }), sv({ save: 4, ga: 1 })],
-      mlb: [sv({ 'h/ab': '2/4', rbi: 1, r: 1, so: 1, bb: 1, hr: 1, tb: 5, sb: 0 }), sv({ ip: '6.1', h: 5, r: 2, er: 2, k: 7, bb: 1, hr: 1, 'p-st': '98-64' })],
+      nba: [sv({ min: '36:00', pts: 30, reb: 9, ast: 7, stl: 2, blk: 1, fg: '11/22', '3fg': '4/9', fts: '4/5', to: 3, oreb: 2, dreb: 7, pf: 3 })],
+      ncaam: [sv({ min: 30, pts: 20, reb: 9, ast: 7, stl: 2, blk: 1, fg: '7/14', '3fg': '2/5', fts: '4/5', to: 3, oreb: 2, dreb: 7, pf: 3 })],
+      nhl: [sv({ pts: 2, goal: 1, ast: 1, '+/-': -2, pim: 2, sog: 4, hits: 3, blks: 2, gva: 1, tka: 1, fo: '9/15', toi: '19:40' }), sv({ 'sv/s': '27/29', toi: '60:00' })],
+      nfl: [sv({ 'c/att': '22/33', pyds: 250, ptd: 2, int: 1, car: 4, ruyds: 15, rutd: 0 }), sv({ car: 18, ruyds: 90, rutd: 1, rec: 4, reyds: 30, retd: 0, tgt: 5 }),
+        [['car', 18], ['ruyds', 90], ['rutd', 1], ['lng', 22], ['rec', 4], ['reyds', 30], ['retd', 0], ['lng', 14], ['tgt', 5]], sv({ 'fg%': '2/3', 'xp%': '4/4', lng: 47 }), sv({ solo: 5, ast: 3, tfl: 1, int: 1, sack: 1, qbh: 2, pd: 1, ff: 0 }), sv({ punt: 5, puyds: 220 })],
+      soccer: [sv({ min: 90, goal: 1, ast: 0, pass: '30/38', chance: 4, sot: 2, tkl: 2, yellow: 1, red: 0, touch: 41 }), sv({ save: 4, ga: 1 })],
+      mlb: [sv({ 'h/ab': '2/4', rbi: 1, r: 1, so: 1, bb: 1, hr: 1, xbh: 1, tb: 5, sb: 0 }), sv({ ip: '6.1', h: 5, r: 2, er: 2, k: 7, bb: 1, hr: 1, 'p-st': '98-64' })],
       tennis: [sv({ aces: 6, df: 2 })], golf: [sv({ '+/-': '-5', bird: 6, bog: 1 })],
     };
     const G = svv => ({ sv: svv, wl: 'W', sets: [[6, 4], [3, 6], [6, 2]], fin: 'T7', rds: 3 });
@@ -215,7 +218,7 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     const G = [g(10), g(12, { home: false, oppTid: '3' }), g(8), g(10, { oppTid: '3' }), g(null), g(15, { sea: 2026 })];
     let c = S.sxCalc(G, 9.5, 'o', 'n', '2');
     check('2a over 9.5: last 5 → 3 hits, 1 miss of 4 (a game with no number left out); H2H vs 2 → 2 hits of 3; the season (2027) leaves 2026 out; average, median, low / high',
-      JSON.stringify(c.w.l5) === '{"h":3,"p":0,"m":1,"n":4}' && c.w.h2h.n === 3 && c.w.h2h.h === 2 && c.w.szn.n === 4 && c.w.l10.n === 5 && c.avg === 11 && c.med === 10 && c.lo === 8 && c.hi === 15 && c.diff === 1.5, c);
+      JSON.stringify(c.w.l5) === '{"h":3,"p":0,"m":1,"n":4,"avg":10}' /* (1.71.3: each window with its own average — 10, 12, 8, 10) */ && c.w.h2h.n === 3 && c.w.h2h.h === 2 && c.w.szn.n === 4 && c.w.l10.n === 5 && c.avg === 11 && c.med === 10 && c.lo === 8 && c.hi === 15 && c.diff === 1.5, c);
     check('2b the streak: 10, 12 over 9.5 then 8 → 2 straight over; home / away split; the last 5 / 10 average', c.strk && c.strk.n === 2 && c.strk.side === 'o' && c.away.n === 1 && c.away.avg === 12 && c.home.n === 4 && c.l5a === 10, { strk: c.strk, home: c.home, away: c.away, l5a: c.l5a });
     c = S.sxCalc(G, 10, 'o', 'n', null);
     check('2c a line it can land on (10): a push is neither a hit nor a miss, and a push first ends the streak before it starts; no opponent: no H2H', c.w.l5.p === 2 && c.w.l5.h === 1 && c.w.l5.m === 1 && c.strk === null && c.w.h2h.n === 0, c.w);
