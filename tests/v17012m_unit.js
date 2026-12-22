@@ -268,6 +268,7 @@ const B = (S, k) => S.sldOf ? S.sldOf(`nba:5|${k}`) : null;
 }
 
 // ── m6. the version ──
-// (1.70.13: 1.70.12 or later — the version moved on; 1.70.12's own release pinned it exactly)
-T('m6. @version 1.70.12 or later (the three parts, one release)', () => { const v = (/@version\s+(\d+)\.(\d+)\.(\d+)\s*\n/.exec(SRC) || []).slice(1).map(Number); return [v.length === 3 && (v[0] > 1 || v[1] > 70 || v[2] >= 12), v.join('.')]; });
+// (1.71.0: 1.70.12 or later — a later version carries the three parts on; the pin was 1.70.12 exactly)
+const vOf = v => String(v || '').split('.').map(Number), vGe = (a, b) => { for (let i = 0; i < 3; i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); } return true; };
+T('m6. @version 1.70.12 or later (the three parts, one release)', () => { const v = (/\/\/ @version\s+(\S+)\s*\n/.exec(SRC) || [])[1]; return [!!v && vGe(vOf(v), [1, 70, 12]), v]; });
 done();
