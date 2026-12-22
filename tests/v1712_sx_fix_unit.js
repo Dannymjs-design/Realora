@@ -1,0 +1,224 @@
+// 1.71.2 — the stat explorer's second critique (54 findings on 1.71.1; the owner, Dec 21 2026: "Fix all 54"). One check or more a finding,
+// each wrong on 1.71.1 (`git show b36bdbb:real-predictor.user.js > /tmp/b.js`, then RP_FILE=/tmp/b.js), but those marked (guard). What only a
+// browser shows — the answer kept on screen, the sideways scroll, the log's edge, a narrow phone — is tests/v1712_sx.js's.
+const fs = require('fs'), path = require('path');
+const { load, check, done } = require('./_script');
+const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js');
+const SRC = fs.readFileSync(FILE, 'utf8');
+const T = (what, f) => { let r; try { r = f(); } catch (e) { r = [false, 'threw: ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e)]; } check(what, !!r[0], r[1]); };
+const has = n => /\(/.test(n) || new RegExp(`(?:const|let|var|function)\\s+${n.replace(/^~/, '')}\\b`).test(SRC);
+const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&#39;|&apos;/g, "'").replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const LOOK = /\bundefined\b|\bNaN\b|\[object Object\]|\bnull%/;
+const a0 = SRC.indexOf('const CSS = `'), CSS = a0 > 0 ? SRC.slice(a0, SRC.indexOf('\n  `;', a0)) : '';
+const rules = []; { const re = /([^{}]+)\{([^{}]*)\}/g; let m; while ((m = re.exec(CSS))) rules.push([m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim().replace(/\s+/g, ' '), m[2]]); }
+const rule = sel => rules.filter(([s]) => s === sel).map(([, b]) => b).join(';');
+
+function box(html) { return { querySelector: () => null, querySelectorAll: () => [], contains: () => false, innerHTML: html }; }
+function mkBody() {
+  const b = { _h: '', scrollTop: 0, style: {} };
+  Object.defineProperty(b, 'innerHTML', { get() { return this._h; }, set(v) { this._h = String(v); } });
+  b.querySelector = sel => { const m = /\[data-view="([^"]+)"\]/.exec(sel); return m && b._h.startsWith(`<div data-view="${m[1]}"`) ? box(b._h) : null; };
+  b.querySelectorAll = () => []; return b;
+}
+const st0 = () => ({ display: 'none' });
+const mkUi = () => ({ head: { innerHTML: '', querySelector: () => null }, body: mkBody(), gl: { style: st0() }, wbar: { style: st0() }, sxBar: { style: st0() }, sxIn: { value: '' }, find: null });
+const ENGN = ['sxResolve', 'sxStatOf', 'sxStats', 'sxQuick', 'sxSearch', 'sxEnt', 'sxSeries', 'sxCalc', 'sxSnaps', 'sxTeammates', 'sxMatch', 'sxRecentAdd', 'sxTonight'].filter(n => new RegExp(`function ${n}\\b`).test(SRC));
+const NAMES = ['view', 'cur', 'render', 'sxBarsSvg', 'sxKpiHtml', '~sxAvgHtml', '~sxAnsHtml', '~sxReadHtml', '~sxBase', '~sxPct', '~sxTally', '~sxNmS', '~sxMarW', '~sxOther', '~sxLogCue', '~confClass', '~sxRankDir', 'sxSearchHtml', 'sxDetailHtml', 'sxHeadHtml', 'sxModel', 'sxSnapHtml', 'sxLineHtml', 'sxFiltHtml', 'sxSplitHtml',
+  'sxMatchHtml', 'sxChartHtml', 'sxStripHtml', 'sxLogHtml', 'sxSig', 'sxAct', 'sxStart', 'sxGo', 'sxBlank', 'sxLineType', '~SX_LOG_N', '~chipKeyHtml', 'setUi(v) { ui = v; }', 'setPh(v) { phoneIs = v; }', 'setRoot(v) { root = v; }', 'errSet(p, t) { sxErr.set(p, t); sxVer++; }', 'errClear() { sxErr.clear(); sxVer++; }',
+  ...ENGN.map(n => `real_${n}() { return ${n}; }`), `setEng(o) { ${ENGN.map(n => `if (o.${n}) ${n} = o.${n};`).join(' ')} }`];
+const timers = [];
+const S = load(NAMES.filter(has), {}, { file: FILE, win: { innerWidth: 1280 }, setTimeout: (f, ms) => { timers.push([f, ms]); return timers.length; } });
+const REAL = Object.fromEntries(ENGN.map(n => [n, S[`real_${n}`]()]));
+
+const GAME = { id: 77, sport: 'nba', status: 'live', awayTeamId: 901, homeTeamId: 902, awayTeam: { key: 'RIV', name: 'Comets' }, homeTeam: { key: 'LKP', name: 'Owls' }, awayTeamScore: 81, homeTeamScore: 77 };
+const G = (i, v, o = {}) => ({ gid: 100 + i, t: 1e12 - i * 864e5, d: `12/${20 - i}`, at: i % 2 ? '@' : 'vs', opp: ['BEL', 'RIV', 'SNC'][i % 3], oppTid: [903, 901, 904][i % 3], home: !(i % 2), sc: '110-104', wl: 'W', min: `${30 + i}m`, v, ax: false, vol: [['FGA', 25], ['3PA', 10]], box: [['MIN', 30 + i], ['PTS', v], ['REB', 7], ['FG', '12/25'], ['3FG', '4/10']], sea: 2026, post: false, ...o });
+const PTS = { key: 'pts', label: 'Points', short: 'PTS', mk: 'Points', step: 1, kind: 'n', parts: ['q1', 'h1'] }, PA = { key: 'pa', label: 'Pts + Ast', short: 'P+A', mk: 'Pts + Ast', step: 1, kind: 'n', parts: ['q1'] }, DD = { key: 'dd', label: 'Double-double', short: 'DD', mk: 'Double Double', step: 1, kind: 'bin', parts: [] };
+const TOT = { key: 'tot', label: 'Total points', short: 'TOTAL', mk: 'Total Points', step: 1, kind: 'n', parts: ['q1'], src: 'sc' }, MAR = { key: 'mar', label: 'Margin', short: 'MARGIN', mk: 'Spread', step: 0.5, kind: 'spread', parts: ['q1'], src: 'sc' };
+const TP = { key: 'pts', label: 'Points', short: 'PTS', mk: 'Points', step: 1, kind: 'n', parts: [], src: 'sc' };
+const REC = { sport: 'nba', id: 77, label: 'RIV @ LKP', names: { a: ['RIV', 'Comets'], h: ['LKP', 'Owls'] }, pred: { player_props: [], team_picks: [] } };
+let GS = [];
+const BASE = {
+  sxStats: (sp, k, lens) => (k === 't' ? (lens === 'game' ? [TOT, MAR] : [TP]) : [PTS, PA, DD]),
+  sxStatOf: (sp, k, mk) => { const s = String(mk).toLowerCase(), part = /1st quarter/.test(s) ? 'q1' : 'full'; return /spread/.test(s) ? { stat: 'mar', part, lens: 'game' } : k === 't' && /total/.test(s) ? { stat: 'tot', part, lens: 'game' } : /ast/.test(s) ? { stat: 'pa', part } : /point/.test(s) ? { stat: 'pts', part } : null; },
+  sxResolve: (t, rec, kind) => (kind === 'p' ? { k: 'p', sp: 'nba', id: 101, n: t.player, key: 'LKP', tid: 902 } : /LKP|Owls/.test(t.team) ? { k: 't', sp: 'nba', id: 902, n: 'Owls', key: 'LKP' } : /RIV|Comets/.test(t.team) ? { k: 't', sp: 'nba', id: 901, n: 'Comets', key: 'RIV' } : null),
+  sxEnt: sel => ({ st: 'ok', card: { n: sel.n, key: sel.key, team: { id: sel.tid || sel.id, key: sel.key, name: sel.n }, pos: '', status: '', rec: '', rank: '', next: { txt: 'LKP vs RIV · Mon 10:52 PM', gid: 77, oppTid: String(sel.id) === '901' ? 902 : 901 } } }),
+  sxSeries: () => ({ st: 'ok', games: GS, have: GS.length, want: GS.length, busy: 0, cap: 0, note: '', unit: 'PTS', side: 'o', kind: 'n' }),
+  sxCalc: REAL.sxCalc, sxSnaps: () => [], sxQuick: () => ({ game: null, recent: [] }), sxSearch: () => ({ busy: false, items: [], note: '', remote: true }), sxTeammates: () => ({ st: 'ok', list: [] }), sxMatch: () => ({ st: 'ok', rows: [], src: '' }), sxRecentAdd: () => {}, sxTonight: () => null,
+};
+const SEL = { k: 'p', sp: 'nba', id: 101, n: 'Isaac Jansen', key: 'LKP', tid: 902 }, OWLS = { k: 't', sp: 'nba', id: 902, n: 'Owls', key: 'LKP' };
+Object.assign(S.cur, { game: GAME, sport: 'nba', key: 'nba:77', data: REC, phase: 'done', preds: { pre: REC } });
+Object.assign(S.view, { open: true, tab: 'props', which: 'pre', sx: null });
+S.setUi(mkUi());
+/** The page on made-up games: q over the blank state, eng over the stand-ins → { m, h: the page, t: its words, r: one region's html }. */
+function page(q = {}, games, eng = {}) {
+  if (games) GS = games; S.setEng({ ...BASE, ...eng });
+  S.view.sx = { ...S.sxBlank(), mode: (q.sel || SEL).k, sel: SEL, stat: 'pts', back: {}, ...q };
+  const m = S.sxModel(), h = S.sxDetailHtml(m);
+  return { m, h, t: txt(h), r: k => (h.split(/<div data-sxp="/).find(x => x.startsWith(`${k}">`)) || '').slice(k.length + 2) };
+}
+const tile = (h, v) => { const m = new RegExp(`<button[^>]*data-v="${v}"[^>]*><i>([^<]*)</i><b(?: class="([^"]*)")?>([^<]*)</b><small>([^<]*)</small>`).exec(h); return m ? { lab: m[1], cls: m[2] || '', big: m[3], small: m[4] } : null; };
+const cellOf = (h, l) => { const m = new RegExp(`<i>${l}</i><b[^>]*>([^<]*)</b>(?:<small>([^<]*)</small>)?`).exec(h); return m ? `${m[1]}${m[2] != null ? ` ${m[2]}` : ''}` : null; };
+const seq = (n, f, o) => Array.from({ length: n }, (_, i) => G(i, f(i), typeof o === 'function' ? o(i) : o));
+
+// ======== the wrong numbers
+{
+  const L = seq(20, i => (i < 10 ? 30 : 20)), P = page({ stat: 'pts', line: 24.5 }, L), sp = P.r('sp');
+  T('F1. Splits\' whole-sample cell is every game\'s average (25), not the chosen window\'s (the last 10\'s 30), named SEASON', () => [cellOf(sp, 'SEASON') === '25 10/20' && !/<i>ALL</.test(sp), txt(sp)]);
+}
+{
+  // 15 games: 4 double-doubles, two of them in the last 10
+  const L = seq(15, i => ([1, 3, 11, 13].includes(i) ? 1 : 0)), n = page({ stat: 'dd', side: 'u' }, L), y = page({ stat: 'dd', side: 'o' }, L);
+  T('F2. a yes / no stat with No picked: the tile, RATE and Splits all count No (80% of the last 10; 73% of 15)', () => [tile(n.h, 'l10').big === '80%' && cellOf(n.h, 'RATE') === '80%' && cellOf(n.r('sp'), 'SEASON') === '73% 11/15' && cellOf(n.r('sp'), 'LAST 10') === '80% 8/10', txt(n.r('kp') + n.r('av') + n.r('sp'))]);
+  T('F3. …each percent worked out from its counts, rounded once: 4 of 15 is 27% in every place (it was 30% in RATE)', () => [tile(y.h, 'szn').big === '27%' && cellOf(y.r('sp'), 'SEASON') === '27% 4/15', txt(y.r('sp'))]);
+}
+{
+  const P = page({ line: 24.5, opp: 'h2h', venue: 'home', wo: { id: 7, n: 'Kofi Duarte', on: 'with' } }, [G(1, 30, { home: true })]);
+  T('F4. the filters on are removable chips over the tiles', () => { const an = P.r('an'); return [['vs RIV', 'At home', 'With K. Duarte'].every(x => an.includes(`>${x} ×</button>`)) && /data-act="sxOpp" data-v="all"/.test(an) && /data-act="sxVenue" data-v="all"/.test(an) && /data-act="sxWo" data-v="x"/.test(an), txt(an)]; });
+  const V = page({ line: 24.5, venue: 'home' }, seq(8, i => 20 + i * 2, { home: true })), k = V.r('kp');
+  T('F4b. a window longer than the sample is off (L10 of 8 home games), and the whole sample says what it is: ALL 8, not SZN', () => [/<button disabled[^>]*><i>L10<\/i><b class="na">—<\/b><small>of 8<\/small>/.test(k) && tile(k, 'szn').lab === 'ALL 8' && tile(k, 'l5').big === '40%', txt(k)]);
+  const H = page({ line: 24.5, opp: 'h2h' }, null, { sxSeries: (s, q) => ({ st: 'ok', games: q.opp === 'h2h' ? [G(1, 30), G(4, 20)] : seq(20, i => 20 + i % 10), busy: 0, cap: 0, note: '' }) });
+  T('F4c. H2H on: the other windows still say every opponent\'s record — what a tap brings back — and are never a dead end', () => { const x = tile(H.r('kp'), 'l10'); return [x && x.big === '50%' && x.small === '5/10' && !/<button disabled/.test(H.r('kp')) && tile(H.r('kp'), 'h2h').big === '1/2', txt(H.r('kp'))]; });
+}
+{
+  const L = seq(34, i => (i < 22 ? (i % 2 ? 20 : 30) : i < 25 ? 30 : 20), i => ({ sea: i < 22 ? 2026 : 2025, d: `1/${1 + i % 28}` })), P = page({ line: 24.5, sea: 'both', win: 'szn' }, L);
+  T('F5. both seasons, the whole sample picked: the tile counts what the chart draws — ALL 34, 14 of 34 = 41%', () => { const x = tile(P.r('kp'), 'szn'); return [x.lab === 'ALL 34' && x.big === '41%' && x.small === '14/34' && P.m.cg.length === 34, JSON.stringify(x)]; });
+}
+{
+  const go = (t, pk) => { S.setEng(BASE); S.view.sx = null; S.sxGo({ t, rec: REC, kind: 't', pk }); return S.view.sx; };
+  T('F6. a safer spread on the other side opens the side its words name: "RIV +10.5" on an LKP pick is the Comets\' page at +10.5, the projection turned round', () => { const q = go({ market: 'Spread', team: 'LKP', pick: 'LKP -3.5', projection: 5.2, confidence: 66, alt_pick: 'RIV +10.5', alt_confidence: 90 }, 'RIV +10.5'); return [q.sel.id === 901 && q.line === 10.5 && q.from.proj === -5.2 && q.from.opp === 902, JSON.stringify({ sel: q.sel, line: q.line, from: q.from })]; });
+  T('F7. a game\'s total opens the home side\'s Game page on that stat, line and side — never an empty search', () => { const q = go({ market: 'Total Points', team: 'game', pick: 'Over 199.5', projection: 227.8, confidence: 92 }, 'Over 199.5'); return [q.mode === 't' && q.sel.id === 902 && q.lens === 'game' && q.stat === 'tot' && q.line === 199.5 && q.side === 'o' && q.from.conf === 92, JSON.stringify({ mode: q.mode, sel: q.sel, stat: q.stat, line: q.line })]; });
+  T('F7b. …a quarter\'s total its part too', () => { const q = go({ market: '1st Quarter Total Points', team: 'game', pick: 'Under 67.5' }, 'Under 67.5'); return [q.sel && q.sel.id === 902 && q.part === 'q1' && q.line === 67.5 && q.side === 'u', JSON.stringify({ part: q.part, line: q.line })]; });
+}
+{
+  const vals = [34, 39, 34, 28, 33, 38, 29, 22, 39, 33], L = seq(22, i => (i < 10 ? vals[i] : i % 3 ? 30 : 35)), P = page({ stat: 'pa', line: 32.5, side: 'u' }, L);
+  T('F8. the answer in one sentence over the tiles: "Under 32.5 P+A: 3 of last 10", then the whole season\'s', () => [/<b>Under 32\.5 P\+A: 3 of last 10<\/b>/.test(P.r('an')) && /11 of 22 this season/.test(P.r('an')) && P.h.indexOf('data-sxp="an"') < P.h.indexOf('data-sxp="kp"'), txt(P.r('an'))]);
+  T('F8b. …the page\'s largest type (19 px, the tiles 15–16)', () => [/font-size:19px/.test(rule('.sxan b')), rule('.sxan b')]);
+}
+// ======== the tiles
+{
+  const P = page({ line: 24.5 }, [G(0, 30)]), k = P.r('kp');
+  T('F9. under 5 games decided the count leads, uncoloured: "1/1", never a green 100%', () => { const x = tile(k, 'szn'); return [x.big === '1/1' && x.small === '100%' && x.cls === 'few', JSON.stringify(x)]; });
+  const W = page({ line: 33, side: 'u' }, [33, 30, 40, 33, 29, 31, 35, 36, 20, 21].map((v, i) => G(i, v))), w = W.r('kp');
+  T('F10. a push neither won nor lost: Under 33 over 33, 30, 40, 33, 29 is 2–1–2 (67% of the 3 decided), and the answer says so', () => { const x = tile(w, 'l5'), z = tile(w, 'l10'); return [x.big === '2–1–2' && x.small === '67%' && z.big === '63%' && z.small === '5–3–2' && /5–3–2 in the last 10/.test(txt(W.r('an'))) && /won–lost–pushed/.test(txt(W.r('an'))), JSON.stringify([x, z, txt(W.r('an'))])]; });
+  const cc = v => S.confClass(v), C = page({ line: 24.5 }, seq(22, i => (i % 11 < 8 ? 30 : 20)));
+  T('F14. the rates in the pick cards\' own colours (73% is the card\'s 73%)', () => { const x = tile(C.r('kp'), 'szn'); return [x.big === '73%' && x.cls === cc(73) && tile(C.r('kp'), 'l5').cls === cc(100), JSON.stringify(x)]; });
+}
+{
+  const L = seq(22, i => (i < 10 ? (i % 2 ? 9 : 4) : null)), E = { sxSeries: () => ({ st: 'ok', games: L, have: 10, want: 10, busy: 0, cap: 10, note: '1Q from Real\'s play-by-play of the last 10 games' }) }, P = page({ part: 'q1', line: 6.5, win: 'l15' }, L, E);
+  T('F11. a period read for the newest 10 of 22: the whole sample is "10 READ", L15 and L20 off, the chart and the log of those 10 alone', () => { const k = P.r('kp'); return [tile(k, 'szn').lab === '10 READ' && /disabled[^>]*><i>L15</.test(k) && P.m.cg.length === 10 && (P.h.match(/<rect class="hit"/g) || []).length === 10 && /the 10 games read/i.test(txt(P.r('lg'))) && (P.h.match(/<tr [^>]*data-act="sxBar"/g) || []).length === 10, txt(k)]; });
+  const B = page({ part: 'q1', line: 6.5 }, L, { sxSeries: () => ({ st: 'ok', games: L.map((g, i) => (i < 4 ? g : { ...g, v: null })), have: 4, want: 10, busy: 6, cap: 10, note: '' }) });
+  T('F11b. while they are read: no rate coloured, the answer says how far, the ones to come grey bars', () => [!/class="g-/.test(B.r('kp')) && /reading 4 of 10 games/.test(txt(B.r('an'))) && (B.h.match(/<rect class="bk"/g) || []).length === 6 && !/>–<\/text>/.test(B.h), txt(B.r('an'))]);
+}
+// ======== the line and its chips
+{
+  let blurred = 0; const fld = { dataset: { sxl: '' }, blur() { blurred++; } };
+  T('F12. another stat tapped with the cursor in the line\'s field: the field is left first', () => { page({}, seq(12, i => 20 + i)); S.setRoot({ activeElement: fld, querySelector: () => null }); S.sxAct('sxStat', { dataset: { v: 'dd' } }); const a = blurred; S.sxAct('sxSide', { dataset: { v: 'u' } }); S.setRoot(null); return [a === 1 && blurred === 1, `${a} ${blurred}`]; });
+  S.setEng(BASE);
+  const sn = REAL.sxSnaps(SEL, { stat: 'pts', part: 'full', from: { mk: 'Points', st: 'pts', line: 32.5, proj: 24.8 } }, seq(22, i => (i < 10 ? [34, 39, 34, 28, 33, 38, 29, 22, 39, 33][i] : 32)));
+  T('F13. the chips: the last 10\'s average as it is ("Avg L10 32.9", not its median 33.5), and none that sets a line another sets', () => { const l = sn.find(x => x.k === 'l10'); return [(!l || (l.label === 'Avg L10' && Math.abs(l.x - 32.9) < 1e-9)) && new Set(sn.map(x => x.v)).size === sn.length, JSON.stringify(sn)]; });
+  T('F13b. …the average\'s chip says its own number, a tap its half step', () => { const s2 = REAL.sxSnaps(SEL, { stat: 'pts', part: 'full' }, seq(22, i => (i < 10 ? [34, 39, 34, 28, 33, 38, 29, 22, 39, 33][i] : 26))), h = S.sxSnapHtml({ kind: 'n', snaps: s2, line: 20, have: 22, q: {} }); return [/data-v="32\.5"[^>]*>Avg L10 32\.9</.test(h) && /Avg SZN/.test(h), txt(h)]; });
+  T('F17. the card\'s own line is "Card", never "Posted"', () => { const p = sn.find(x => x.k === 'posted'); return [p && p.label === 'Card' && p.v === 32.5, JSON.stringify(p)]; });
+}
+{
+  const c = { avg: 21.1, med: 21, diff: 0.2, sd: 6, strk: { n: 1, side: 'o' }, w: {} }, o = { kind: 'n', side: 'u', rec: { h: 5, m: 5, p: 0, n: 10 } };
+  T('F15. a gap of +0.2 and a run of 1 are not coloured; a gap of half the spread and a run of 3 are', () => { if (!S.sxAvgHtml) return [false, 'no strip of its own']; const a = S.sxAvgHtml(c, o), b = S.sxAvgHtml({ ...c, diff: 3.4, strk: { n: 3, side: 'u' } }, o); return [!/class="(hi|lo)"/.test(a) && /<b class="lo">\+3\.4</.test(b) && /<b class="hi">3 under</.test(b), txt(a)]; });
+  const mg = [23, -18, 2, -35, 19, 7, -14, 28, -3, 8].map((v, i) => G(i, v)), M = page({ sel: OWLS, lens: 'game', stat: 'mar', line: -2 }, mg, { sxSnaps: () => [{ k: 'l10', label: 'Avg L10', v: -1.5, x: 1.7 }, { k: 'szn', label: 'Avg SZN', v: 2, x: -2.1 }] });
+  T('F16. a margin: the field, the chips and the pill are the one spread (−2 · −1.7 · +2.1), the rest in words', () => { const pill = (/<text class="tpt"[^>]*>([^<]*)</.exec(M.h) || [])[1]; return [/data-sxl value="−2"/.test(M.h) && pill === '−2' && />Avg L10 −1\.7</.test(M.h) && />Avg SZN \+2\.1</.test(M.h) && /AVG won by 1\.7/.test(M.t) && /won by 23/.test(txt(M.r('lg'))) && /LKP −2: covered 5–4–1 in the last 10/.test(M.t), `${pill} · ${txt(M.r('an'))} · ${txt(M.r('sn'))}`]; });
+}
+{
+  const L = seq(12, i => [34, 39, 34, 28, 33, 38, 29, 22, 39, 33, 30, 30][i]), f = { line: 32.5, side: 'u', part: 'full', mk: 'Pts + Ast', st: 'pa', proj: 24.8, conf: 81, opp: 901, gid: 77 }, P = page({ stat: 'pa', line: 32.5, side: 'u', from: f }, L), O = page({ stat: 'pa', line: 32.5, side: 'o', from: f }, L);
+  T('F18. from a pick card: the reading\'s chance, its projection and how far that is from the last 10', () => [/The reading: 81%, projects 24\.8, 8\.1 under the last-10 average/.test(P.t), txt(P.r('rd'))]);
+  T('F18b. …the chance only for the card\'s own side and line (the Over is not 81%)', () => [/The reading projects 24\.8/.test(O.t) && !/81%/.test(O.t), txt(O.r('rd'))]);
+  const N = page({ stat: 'pa', line: 32.5 }, L, { sxTonight: () => ({ v: 16, home: true, opp: 'RIV' }) });
+  T('F19. a game in play: "Tonight: 16 so far" and a hollow bar with its number, in no count', () => [/Tonight: 16 so far/.test(N.t) && /<rect class="bw"/.test(N.h) && />16<\/text>/.test(N.h) && />now<\/text>/.test(N.h) && tile(N.h, 'l10').small === '7/10' && /not counted/.test(N.t), txt(N.r('rd'))]);
+  T('F19b. …from the box the panel already holds: his line there, nothing read', () => { if (!REAL.sxTonight) return [false, 'no sxTonight']; S.setEng({ sxStats: REAL.sxStats, sxEnt: () => ({ st: 'ok', card: null }) }); const was = S.cur.liveBox; S.cur.liveBox = [{ playerId: 101, teamId: 902, statValues: [{ label: 'PTS', value: '16' }] }]; const r = REAL.sxTonight(SEL, { stat: 'pts', part: 'full' }), q1 = REAL.sxTonight(SEL, { stat: 'pts', part: 'q1' }); S.cur.liveBox = was; return [(r === null || r.v === 16) && q1 === null, JSON.stringify(r)]; });
+}
+// ======== the search
+{
+  const sr = (q, eng, o = {}) => { S.setEng({ ...BASE, ...eng }); S.view.sx = { ...S.sxBlank(), mode: 'search', q, back: {}, ...o }; return S.sxSearchHtml(); };
+  S.setEng({ ...BASE, sxQuick: () => ({ game: { teams: [{ k: 't', sp: 'nba', id: '902', n: 'Owls', sub: 'LKP', key: 'LKP', tid: '902' }], players: [{ k: 'p', sp: 'nba', id: '101', n: 'Isaac Jansen', sub: 'F · LKP', key: 'LKP', tid: '902' }] }, recent: [] }) });
+  T('F20. "owls" with Players preferred finds the Owls of this very game', () => { const r = REAL.sxSearch('owls', 'nba', 'p'); return [r.items.some(x => x.k === 't' && x.n === 'Owls'), JSON.stringify(r.items.map(x => x.n))]; });
+  T('F21. Real failing is said, with Try again — never "No player matches"', () => { const h = sr('zzz', { sxSearch: () => ({ busy: false, items: [], note: '', remote: false, err: true }) }); return [/Real didn't answer\./.test(txt(h)) && /data-act="sxAgain"/.test(h) && !/matches/.test(txt(h)), txt(h).slice(-60)]; });
+  T('F22. nothing typed: no sport chips, no Players | Teams (they changed nothing); with two letters, both', () => { const a = sr('', {}), b = sr('ow', {}); return [!/data-act="sx(Sp|Ent)"/.test(a) && /data-act="sxSp"/.test(b) && /data-act="sxEnt"/.test(b), '']; });
+  T('F23. a ‹ beside the search field', () => [/<div class="sxbar" style="display:none"><button class="sxbk" data-act="sxClose"[^>]*>‹<\/button><input/.test(SRC), '']);
+  T('F38. a result says its team once: "RIV · G"', () => { const h = sr('mer', { sxSearch: () => ({ busy: false, items: [{ k: 'p', sp: 'nba', id: '5', n: 'Elias Mercer', sub: 'G · RIV', key: 'RIV', tid: '901' }], note: '', remote: true }) }); return [/<span class="dim">RIV · G<\/span>/.test(h), txt(h).slice(-40)]; });
+}
+// ======== the chart's surroundings, the filters
+{
+  T('F24. "Try again" only for a read of this page: another lookup\'s failure a moment ago shows none', () => { S.errSet('/players/999/sport/nba/seasonfeed?season=2025', Date.now()); const P = page({ line: 24.5 }, seq(12, i => 20 + i), { sxSeries: () => ({ st: 'ok', games: GS, have: 12, want: 12, busy: 0, cap: 0, note: '', use: new Set(['/players/101/sport/nba/seasonfeed']) }) }); S.errClear(); return [!/sxAgain/.test(P.r('ch')), txt(P.r('ch')).slice(-120)]; });
+  const P = page({ line: 24.5 }, seq(22, i => 20 + (i * 7) % 13)), f = P.r('fl');
+  T('F26. one place for the window: the tiles; no Window row in the filters', () => [!/Window/.test(txt(f)) && ['Venue', 'Opponent', 'Season', 'Teammate'].every(x => txt(f).includes(x)), txt(f)]);
+  T('F27. the head\'s next game is words, no tap that turns H2H on', () => [/LKP vs RIV · Mon 10:52 PM/.test(P.t) && !/data-act="sxOpp"/.test(P.r('hd')), txt(P.r('hd'))]);
+  T('F28. the periods behind one button on the line\'s row, the averages under the chart — the bars two rows higher', () => [/data-sxl[\s\S]*data-act="sxPart" data-v="open"[^>]*>Full ▾</.test(P.r('ln')) && !/data-act="sxPart"/.test(P.r('pt')) && P.h.indexOf('data-sxp="av"') > P.h.indexOf('data-sxp="ch"') && /<i>MEDIAN</.test(P.r('av')), '']);
+  T('F28b. a chosen setting is a tint and a ring, not a solid blue', () => { const r = rules.filter(([s]) => /^\.sxv :is\(\.fc button\.on/.test(s)).map(x => x[1]).join(); return [/background:rgba\(91,157,255,\.17\)/.test(r) && /border-color:var\(--acc\)/.test(r), r]; });
+  const L = seq(22, i => 20 + (i * 7) % 13), svg = S.sxBarsSvg(L, 24.5, { w: 366, key: 'k' }), W = +(/<svg class="sxc" width="(\d+)"/.exec(svg) || [])[1];
+  T('F29. a season\'s 22 bars fit the column (no scroll), fewer labels, the newest one\'s among them; the line\'s number in a column of its own', () => { const d = (svg.match(/>12\/\d+<\/text>/g) || []).length; return [W <= 366 && (svg.match(/<rect class="hit"/g) || []).length === 22 && d < 12 && />12\/20<\/text>/.test(svg) && !/class="sxcw sxs"/.test(svg) && /<svg class="sxc sxax"[\s\S]*class="tpt"/.test(svg), `${W} px, ${d} dates`]; });
+  T('F29b. …no date cut off at either edge: the whole of each label inside the drawing', () => { const bad = [...svg.matchAll(/<text class="" x="([\d.]+)"[^>]*>([^<]+)</g)].filter(m => +m[1] - m[2].length * 3 < 0 || +m[1] + m[2].length * 3 > W); return [!!svg.match(/class="sxc sxax"/) && !bad.length, bad.map(m => m[2]).join()]; });
+  T('F34. a teammate by his initial: "with K. Duarte" (two Duartes play)', () => { const x = page({ line: 24.5, wo: { id: 7, n: 'Kofi Duarte', on: 'with' } }, seq(8, i => 20 + i)); return [/with K\. Duarte/.test(x.t) && !/with Duarte/.test(x.t), txt(x.r('an'))]; });
+  T('F43. one line under the chart: which games, which way they run, what green is — and no "The games listed"', () => { const c = page({ line: 24.5, win: 'szn' }, L), x = (c.r('ch').match(/<div class="sxcap[^>]*>[^<]*/g) || []); return [x.length === 1 && /This season, 22 games · newest on the right · green: over 24\.5/.test(x[0]) && !/games listed/.test(c.t), x.join()]; });
+  T('F52. what green means follows the side picked: "green: under 24.5"', () => { const c = page({ line: 24.5, side: 'u' }, L); return [/green: under 24\.5/.test(c.t), '']; });
+}
+{
+  const none = page({ line: 24.5, opp: 'h2h' }, []), h = none.h;
+  T('F33. nothing to show: no line, no −/+, no tiles; what is missing, in words, and the taps that would find it', () => [/No game vs RIV this season\./.test(none.t) && /data-act="sxSea" data-v="both">Look at both seasons</.test(h) && /data-act="sxClr"/.test(h) && !/data-sxl/.test(h) && !/data-act="sxLine"/.test(h) && !/data-act="sxWin"/.test(h) && !/0\/0/.test(none.t), none.t.slice(0, 300)]);
+  const e = page({ line: 24.5 }, [], { sxSeries: () => ({ st: 'err', games: [], note: 'Real didn\'t answer' }), sxEnt: s => ({ st: 'err', why: 'Real didn\'t answer for Isaac Jansen', card: { n: s.n, key: s.key } }) });
+  T('F33b. a failure: said once, with one Try again, and no dead controls', () => [(e.t.match(/didn't answer/g) || []).length === 1 && (e.h.match(/data-act="sxAgain"/g) || []).length === 1 && !/data-sxl|data-act="sxWin"/.test(e.h) && !txt(e.r('fl')), e.t]);
+  S.errSet('/games/1/sport/nba/feed', Date.now());
+  const p = page({ part: 'q1', line: 5.5 }, seq(10, () => null), { sxSeries: () => ({ st: 'ok', games: GS, have: 0, want: 10, busy: 0, cap: 0, note: '', use: new Set(['/games/1/sport/nba/feed']) }) }); S.errClear();
+  T('F33c. every game\'s read failed: said as that — never "Real gives no 1Q points"', () => [/Real didn't answer for Isaac Jansen\./.test(p.t) && !/gives no/.test(p.t), txt(p.r('ch'))]);
+}
+{
+  const TM = [{ id: 7, n: 'Kofi Duarte', status: '', out: false, miss: 0, of: 22 }, { id: 8, n: 'Ruben Jansen', status: '', out: false, miss: 3, of: 22 }], P = page({ line: 24.5, wq: true }, seq(22, i => 20 + i % 9), { sxTeammates: () => ({ st: 'ok', list: TM }) }), f = P.r('fl');
+  T('F35. the teammate list says how many each missed; one who missed none is off', () => [/disabled[^>]*>Kofi Duarte <span class="dim">missed 0</.test(f) && /data-i="1">Ruben Jansen <span class="dim">missed 3</.test(f), txt(f)]);
+  const W = page({ line: 24.5, wo: { id: 8, n: 'Ruben Jansen', on: 'with' } }, seq(19, i => 20 + i % 9), { sxSeries: () => ({ st: 'ok', games: GS, busy: 0, cap: 0, note: 'With Ruben Jansen: 19 games', wo: { w: 19, o: 3 } }) });
+  T('F35b. picked: each of With and Without says its count, a tap from the other', () => [/With R\. Jansen \(19\)/.test(txt(W.r('fl'))) && /Without \(3\)/.test(txt(W.r('fl'))), txt(W.r('fl'))]);
+  T('F35c. the count of games he missed comes from what the tab holds: his own season log, no read', () => { const fn = SRC.slice(SRC.indexOf('  function sxMissed('), SRC.indexOf('  function sxTeammates(')); return [fn.length > 40 && !/sxGet\(|realGet|bgGet/.test(fn), `${fn.length}`]; });
+}
+{
+  const P = page({ line: 24.5 }, seq(12, i => 20 + i)), btn = [...P.h.matchAll(/<button[^>]*data-act="(sxStat|sxSide|sxWin|sxVenue|sxOpp|sxSea)"[^>]*>/g)].filter(m => !/disabled/.test(m[0]));
+  T('F36. every setting says whether it is the one picked (aria-pressed)', () => [btn.length > 12 && btn.every(m => /aria-pressed="(true|false)"/.test(m[0])), `${btn.filter(m => /aria-pressed/.test(m[0])).length} of ${btn.length}`]);
+  T('F36b. the chart\'s own label has the result and the newest game', () => { const a = (/<svg class="sxc"[^>]*aria-label="([^"]*)"/.exec(P.h) || [])[1] || ''; return [/7 of last 10|\d+ of last 10/.test(a) && /Newest: 20 on 12\/20 vs BEL/.test(a), a]; });
+  T('F36c. a game of the log is a button: reached by keyboard, as the bar\'s tap', () => [(P.r('lg').match(/<td><button data-act="sxBar" data-g="\d+"/g) || []).length === 12, '']);
+  T('F37. MEDIAN, VS LINE, STREAK in words; an explainer that folds itself away (exFold), the page drawn again as it does', () => [/<i>MEDIAN</.test(P.h) && /<i>VS LINE</.test(P.h) && /<i>STREAK</.test(P.h) && !/<i>(MED|DIFF|STRK)</.test(P.h) && /data-act="exFold" data-k="sx"/.test(P.h) && /What these mean/.test(P.t) && /exOn\('sx'\)/.test(SRC), '']);
+  const all = lens => S.real_sxStats ? REAL.sxStats('nba', 't', lens).concat(REAL.sxStats('soccer', 't', lens)).map(s => s.short) : [];
+  T('F37b. the pills in plain words: MARGIN, CLEAN SHEET, BOTH SCORE — never MAR, CS, BTTS', () => { const L = all('game').concat(all('for')); return [L.includes('MARGIN') && L.includes('CLEAN SHEET') && L.includes('BOTH SCORE') && !L.some(x => /^(MAR|CS|BTTS|TOT|S\+B|COR|CRD)$/.test(x)), L.join()]; });
+}
+{
+  const type = (v, now = true) => { page({ line: 32.5 }, seq(12, i => 25 + i)); const el = { value: v }; const u = mkUi(); u.body.querySelector = s => (s === '[data-sxl]' ? el : null); S.setUi(u); S.sxLineType(v, now); S.setUi(mkUi()); return [S.view.sx.line, el.value]; };
+  T('F39. the field left on "abc", on nothing or on −5: the last good line back in it; 32.25 is 32.5 (the half-point grid)', () => { const a = type('abc'), b = type(''), c = type('-5'), d = type('32.25'); return [a.join() === '32.5,32.5' && b.join() === '32.5,32.5' && c.join() === '32.5,32.5' && d[0] === 32.5 && d[1] === '32.5', JSON.stringify([a, b, c, d])]; });
+  T('F41. the cards\' key says a name can be tapped', () => [/tap an underlined name for its game log/.test(SRC), '']);
+  const ld = page({ line: null }, [], { sxSeries: () => ({ st: 'load', games: [], note: 'Reading the season…' }) });
+  T('F42. while the season is read: grey tiles and bars, no "0/0"', () => [/class="sxk sxsk"/.test(ld.h) && /class="sxgb"/.test(ld.h) && !/0\/0/.test(ld.t) && !/—/.test(ld.t), ld.t.slice(0, 200)]);
+}
+{
+  const svg = S.sxBarsSvg(seq(10, i => 20 + i), 24.5, { w: 390, proj: 24.8, key: 'k' });
+  T('F44. the projection\'s number beside its dots, a dark edge under them, never on the line\'s own number', () => { const y = c => +((new RegExp(`class="${c}"[^>]* y="([\\d.]+)"`).exec(svg) || [])[1]); return [/<text class="pjt"[^>]*>24\.8</.test(svg) && /<line class="pjb"/.test(svg) && Math.abs(y('pjt') - y('tpt')) >= 14 && /stroke-width:4/.test(rule('.sxc .pjb')), `${y('pjt')} ${y('tpt')}`]; });
+  const P = page({ line: 24.5, stat: 'pts', bar: 100 }, seq(12, i => 20 + i)), s = P.r('ch').slice(P.r('ch').indexOf('class="sxst"'));
+  T('F45. a tapped game says its line once: FG 12/25, no FGA 25 before it', () => [/FG 12\/25/.test(txt(s)) && !/FGA/.test(txt(s)) && (txt(s).match(/3PT|3PA/g) || []).length === 1, txt(s)]);
+  const sp = page({ line: 24.5 }, seq(22, i => 20 + i % 9)).r('sp');
+  T('F46. Splits: a record beside every average, and the median', () => [/\d+\/22$/.test(cellOf(sp, 'SEASON')) && /\d+\/5$/.test(cellOf(sp, 'LAST 5')) && /\d+\/10$/.test(cellOf(sp, 'LAST 10')) && !!cellOf(sp, 'MEDIAN'), txt(sp)]);
+  const hi = S.sxBarsSvg([133, 105, 101, 145, 118, 107, 110, 130, 126, 99].map((v, i) => G(i, v)), 117.5, { w: 390, key: 'k' }), lo = S.sxBarsSvg([34, 39, 34, 28, 33].map((v, i) => G(i, v)), 32.5, { w: 390, key: 'k' });
+  T('F47. a team\'s 99–145: the bars start above 0, cut and marked with the number they start at; a player\'s 28–39 from 0', () => [/class="brk"/.test(hi) && /<text class="bt"[^>]*>(\d+)</.test(hi) && !/class="brk"/.test(lo), (/<text class="bt"[^>]*>(\d+)</.exec(hi) || [])[1]]);
+  T('F47b. …and the caption says so', () => { const c = page({ sel: OWLS, lens: 'for', line: 117.5 }, [133, 105, 101, 145, 118, 107, 110, 130, 126, 99].map((v, i) => G(i, v))); return [/bars start at 80/.test(c.t), txt(c.r('ch'))]; });
+  T('F48. a tile that is off keeps its words readable: the box fades, not the text', () => [!/opacity/.test(rule('.sxk button:disabled')) && /border-style:dashed/.test(rule('.sxk button:disabled')), rule('.sxk button:disabled')]);
+  T('F49. the desktop\'s pills 24 px high', () => [/min-height:24px/.test(rule('.sxv .fc button,.sxv .sw button')), '']);
+}
+{
+  T('F50. the same spread from the other side in one tap: LKP −3.5 ⇄ RIV +3.5, the reading\'s margin with it', () => { const P = page({ sel: OWLS, lens: 'game', stat: 'mar', line: -3.5, from: { line: -3.5, side: 'o', part: 'full', st: 'mar', proj: 5.2, conf: 66, opp: 901 } }, seq(10, i => i - 4)); const b = /data-act="sxFlip"[^>]*>See RIV</.test(P.h); S.sxAct('sxFlip', { dataset: {} }); const q = S.view.sx; return [b && q.sel.id === '901' && q.line === 3.5 && q.from.line === 3.5 && q.from.proj === -5.2 && q.from.conf === null, JSON.stringify({ sel: q.sel, line: q.line, from: q.from })]; });
+  T('F50b. a game\'s total keeps its line on the other side', () => { page({ sel: OWLS, lens: 'game', stat: 'tot', line: 226.5 }, seq(10, i => 220 + i)); S.sxAct('sxFlip', { dataset: {} }); const q = S.view.sx; return [String(q.sel.id) === '901' && q.line === 226.5 && q.stat === 'tot', JSON.stringify(q.sel)]; });
+  T('F51. a phone\'s ‹ at the page\'s left edge, a result\'s words centred in its row', () => [/padding-left:0/.test(rule('.wrap.ph .sxbk')) && /align-items:center/.test(rule('.wrap.ph .sxi')), '']);
+  T('F53. no tap laid over its neighbour: the filters\' link its own box, not padding pulled out by a negative margin', () => [!rules.some(([s, b]) => /sxfl \.lnk/.test(s) && /margin:-12px/.test(b)) && /min-height:40px/.test(rule('.wrap.ph .sxfl .lnk:not(.sxx)')), '']);
+  T('F54. the sideways rows leave 2 px for the focus ring', () => [/padding:2px/.test(rule('.sxr')), rule('.sxr')]);
+}
+// ======== the matchup
+{
+  const R = [['Points', '114.7', '116.6', 13, 10], ['Assists', '22.5', '23.5', 25, 22], ['Rebounds', '42.0', '43.2', 20, 16], ['Def · Opponent points', '116.8', '111.3', 22, 13], ['Def · Steals', '7.1', '5.3', 9, 16]].map(([label, us, them, usRank, themRank]) => ({ label, us, them, usRank, themRank })), MT = { sxMatch: () => ({ st: 'ok', rows: R, src: 'feed' }) };
+  const P = page({ stat: 'pa', line: 24.5 }, seq(12, i => 20 + i), MT).r('sp'), tb = (P.match(/<table>[\s\S]*?<\/table>/g) || []).map(txt);
+  T('F32. the stat\'s own rows first (points allowed and assists for P+A), the rest folded under them', () => [tb.length === 2 && /Opponent points/.test(tb[0]) && /Assists/.test(tb[0]) && !/Steals|Rebounds/.test(tb[0]) && /Steals/.test(tb[1]) && /3 more of Real's season numbers/.test(txt(P)) && /data-k="z:sxm|data-k="sxm|sxm/.test(P), tb.join(' || ')]);
+  T('F32b. which way a rank runs, only where the two sides\' own numbers show it: 111.3 #13 under 116.8 #22 → "#1 is the fewest"; #13 against #10 — nothing', () => [/Opponent points #1 is the fewest/.test(tb[0]) && !/Assists #1/.test(tb[0]) && S.sxRankDir({ label: 'Points', us: '114.7', them: '116.6', usRank: 2, themRank: 24 }) === '', tb[0]]);
+}
+// ======== (guard) what must not have moved
+T('g1. (guard) no page has an undefined, a NaN or an object in its words', () => { const L = [page({ line: 24.5 }, seq(22, i => 20 + i % 9)), page({ line: null }, []), page({ sel: OWLS, lens: 'game', stat: 'mar', line: -3.5 }, seq(10, i => i - 5)), page({ stat: 'dd' }, seq(12, i => i % 2))].map(x => x.t); return [!L.some(t => LOOK.test(t)), (L.join(' ').match(LOOK) || [''])[0]]; });
+T('g2. (guard) no reading, prompt, learner or tracker function names the explorer (v171_sx_guard_unit compares their output)', () => [['collect', 'brief', 'askClaude', 'calibrate', 'trackPick0', 'liveBase', 'learnBlock', 'updateLearn', 'gradeOne0'].every(n => { const i = SRC.indexOf(`\n  function ${n}(`) >= 0 ? SRC.indexOf(`\n  function ${n}(`) : SRC.indexOf(`\n  async function ${n}(`); if (i < 0) return true; return !/\b(sx[A-Z]\w*|SX_\w+)\b/.test(SRC.slice(i, SRC.indexOf('\n  }\n', i))); }), '']);
+T('v. @version 1.71.2 or later', () => { const v = ((/@version\s+([\d.]+)/.exec(SRC) || [])[1] || '').split('.').map(Number); return [v[0] > 1 || v[1] > 71 || (v[1] === 71 && v[2] >= 2), v.join('.')]; });
+done();
