@@ -16,7 +16,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), { spawn } = require('child_process');
 const A = Object.fromEntries(process.argv.slice(2).map(a => { const m = /^--([^=]+)=?(.*)$/.exec(a); return m ? [m[1], m[2]] : [a, '']; }));
-const WORK = require('./work').work(), BF = path.join(WORK, 'bf');
+const WORK = require('./work').work(), BF = require('./work').bf();
 const t0 = Date.now();
 const SET = A.set || 'tune', TODAY = 'today' in A;
 const SPORTS = ['nba', 'ncaam', 'ncaaw', 'nhl', 'nfl', 'ncaaf', 'soccer'];
