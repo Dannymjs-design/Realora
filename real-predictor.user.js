@@ -40304,7 +40304,7 @@ Answer with the JSON object described by the response format.`;
     if (!home && !away) return null;
     const me = ten ? (home ? g.homePlayer : g.awayPlayer) : home ? g.homeTeam : g.awayTeam, oo = ten ? (home ? g.awayPlayer : g.homePlayer) : home ? g.awayTeam : g.homeTeam, t = Date.parse(g.dateTime || '') || 0;
     const nm = o => String((ten ? o?.lastName : o?.key) || o?.name || ''), when = isLive(g) ? 'live now' : t ? sxWhen(t) : '';
-    return { txt: `${nm(me) || key || ''} ${home ? 'vs' : '@'} ${nm(oo)}${when ? ` · ${when}` : ''}`.replace(/\s+/g, ' ').trim(), gid: String(cur.gameId ?? g.id ?? ''), oppTid: String((ten ? (home ? g.awayPlayerId : g.homePlayerId) : home ? g.awayTeamId : g.homeTeamId) ?? ''), opp: nm(oo) };
+    return { txt: `${nm(me) || key || ''} ${home ? 'vs' : '@'} ${nm(oo)}${when ? ` · ${when}` : ''}`.replace(/\s+/g, ' ').trim(), gid: String(cur.gameId ?? g.id ?? ''), oppTid: String((ten ? (home ? g.awayPlayerId : g.homePlayerId) : home ? g.awayTeamId : g.homeTeamId) ?? ''), opp: nm(oo), cur: 1 }; // (cur: the game on screen — its words change as it starts)
   }
   /** Why nothing is being read now (said on the page while a lookup waits) — '' when it can read. */
   const sxWhy = () => (!view.sx || !view.open ? '' : typeof document !== 'undefined' && document.hidden ? 'Paused while this tab is in the background' : !canRead() ? 'Waiting for Real to sign in on this tab' : '');
@@ -42046,7 +42046,7 @@ Answer with the JSON object described by the response format.`;
   /** (1.71.2, F33) Nothing to count: why, by the filters on, and the taps that would find something. */
   function sxNoneHtml(m) {
     const ser = m.ser || {}, q = m.q, ft = sxFltTxt(m), act = (a, v, t) => `<button class="btn" data-act="${a}" data-v="${v}">${t}</button>`;
-    if (ser.st === 'err' || (m.games.length && sxFailing(ser.use))) return `<div class="sxcr sxld"><span class="err">${esc(String(ser.st === 'err' && ser.note && ser.note !== 'Real didn\'t answer' ? ser.note : `Real didn't answer for ${(m.card && m.card.n) || m.sel.n || 'this one'}`).replace(/\.?$/, '.'))}</span><div class="sxac"><button class="btn sxag" data-act="sxAgain">Try again</button></div></div>`;
+    if (ser.st === 'err' || (m.games.length && (m.fail ?? sxFailing(ser.use)))) return `<div class="sxcr sxld"><span class="err">${esc(String(ser.st === 'err' && ser.note && ser.note !== 'Real didn\'t answer' ? ser.note : `Real didn't answer for ${(m.card && m.card.n) || m.sel.n || 'this one'}`).replace(/\.?$/, '.'))}</span><div class="sxac"><button class="btn sxag" data-act="sxAgain">Try again</button></div></div>`;
     const lb = m.st ? String(m.st.label || '').toLowerCase() : 'this';
     const t = m.games.length ? `Real gives no ${m.part !== 'full' ? `${sxPartLab(m.sp, m.part)} ` : ''}${lb} for ${m.pool.length === 1 ? 'this game' : `these ${m.pool.length} games`}.` : m.flt ? `No game ${ft} ${q.sea === 'both' ? 'in either season' : sxSeaTxt(m)}.` : `${String(ser.note || 'No game to show yet').replace(/\.$/, '')}.`;
     const L = [!m.games.length && m.flt && q.sea !== 'both' ? act('sxSea', 'both', 'Look at both seasons') : '', !m.games.length && !m.flt && q.sea === 'cur' ? act('sxSea', 'last', 'Look at last season') : '', m.flt ? act('sxClr', '', 'Every game') : '', m.games.length && m.part !== 'full' ? act('sxPart', 'full', 'The whole game') : ''].filter(Boolean);
@@ -42056,7 +42056,7 @@ Answer with the JSON object described by the response format.`;
    *  the tapped game's strip. While the season is read: grey bars. */
   function sxChartHtml(m) {
     if (!m.st) return ''; if (m.none) return sxNoneHtml(m);
-    const ser = m.ser || {}, want = +ser.want > 0 ? ` — ${+ser.have || 0} of ${+ser.want}` : '', part = !(m.ent && m.ent.st === 'err') && sxFailing(ser.use);
+    const ser = m.ser || {}, want = +ser.want > 0 ? ` — ${+ser.have || 0} of ${+ser.want}` : '', part = !(m.ent && m.ent.st === 'err') && (m.fail ?? sxFailing(ser.use));
     if (!m.cg.length || (!m.have && !(+ser.busy > 0))) return `<div class="sxcr sxld"><div class="sxgb" aria-hidden="true">${[52, 78, 40, 66, 90, 58, 72, 46, 84, 62].map(h => `<i style="height:${h}%"></i>`).join('')}</div><span class="dim small">${esc(ser.note || `Reading the games on Real${want}…`)}</span></div>`;
     const unit = m.st.short || m.st.label || '', lt = sxLnTxt(m), ft = sxFltTxt(m), n = m.cg.length, a = sxAns(m), nw = m.cg.find(g => sxOk(g.v)), T = !m.flt && m.q.sea !== 'last' ? m.tonight : null, th = m.kind === 'spread' ? -m.line : m.line;
     const what = `${m.W[2] && m.q.opp !== 'h2h' ? `Last ${n}` : m.cap ? `The ${n} games read` : `${m.q.sea === 'last' ? 'Last season' : m.q.sea === 'both' ? 'Both seasons' : 'This season'}, ${n} game${n === 1 ? '' : 's'}`}${ft ? ` ${ft}` : ''}`;
@@ -42235,7 +42235,8 @@ Answer with the JSON object described by the response format.`;
     if (box && sxUi.m && view.sx.mode !== 'search' && cut(sig) === cut(sxDrawn)) {
       let t = null; try { t = sxTonight(sxUi.m.sel, sxUi.m.qe); } catch { t = null; }
       const c0 = box.querySelector('[data-sxc]'), at = c0 ? (c0.scrollWidth - c0.clientWidth - c0.scrollLeft < 6 ? 1e6 : c0.scrollLeft) : 1e6;
-      sxUi.m = { ...sxUi.m, tonight: t }; sxPatch(box, sxUi.m, ['rd', 'ch', 'ex']); sxDrawn = sig;
+      const m0 = sxUi.m, c = m0.card, nx = c && c.next && c.next.cur ? sxNextCur(m0.sp, m0.k === 't' ? m0.sel.id : c.team && c.team.id, c.key, m0.k === 'p' ? m0.sel.id : null) : null; // (…and the game on screen as the head says it: "live now" from its start; once it is over, no next game until a read)
+      sxUi.m = { ...m0, tonight: t, ...(c && c.next && c.next.cur ? { card: { ...c, next: nx } } : {}) }; sxPatch(box, sxUi.m, ['hd', 'rd', 'ch', 'ex']); sxDrawn = sig;
       const c1 = box.querySelector('[data-sxc]'); if (c1 && c1 !== c0) { c1.scrollLeft = at; if (c1.clientWidth > 0) c1.classList.toggle('sxs', c1.scrollWidth - c1.clientWidth > 8); }
       return;
     }
@@ -42244,7 +42245,7 @@ Answer with the JSON object described by the response format.`;
     const m = view.sx.mode === 'search' ? null : sxModel(), lk = sxLineKey(m), typing = same && sxUi.lk === lk && !!(ae && ae.dataset && ae.dataset.sxl != null && box.contains(ae));
     if (typing && m) sxPatch(box, m);
     else { ui.body.innerHTML = m ? sxDetailHtml(m) : sxSearchHtml(); ui.body.scrollTop = same && sxUi.scr == null ? scroll : +sxUi.scr || 0; }
-    sxUi.scr = null; sxUi.lnSet = false; sxUi.pk = pk; sxUi.lk = lk; sxUi.m = m; sxDrawn = sig;
+    sxUi.scr = null; sxUi.lnSet = false; sxUi.pk = pk; sxUi.lk = lk; sxUi.m = m && { ...m, fail: sxFailing(m.ser && m.ser.use) }; sxDrawn = sig; // (fail: a part still missing stays said while the page stands — sxFailing forgets a failure after a minute)
     try {
       for (const el of ui.body.querySelectorAll('[data-sxc]')) { const k = `c:${el.dataset.sxc}`; el.scrollLeft = hx.has(k) ? hx.get(k) : 1e6; if (el.clientWidth > 0) el.classList.toggle('sxs', el.scrollWidth - el.clientWidth > 8); } // (the newest end — the browser stops it at the edge; 1.71.1: the fade only on a chart that really scrolls — a scrollbar's few pixels are none)
       for (const el of ui.body.querySelectorAll('[data-sxr]')) { const k = `r:${el.dataset.sxr}`; if (hx.has(k)) el.scrollLeft = hx.get(k); cueRow(el, !hx.has(k)); }
