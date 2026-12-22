@@ -191,6 +191,16 @@ const M0 = o => ({ ser: { st: 'ok' }, games: GAMES, cg: GAMES, st: { key: 'pts',
   T('r8d. a count\'s stay as they were: "MED 2", "RANGE 22–47"', () => { const k = txt(S.sxKpiHtml(c, { kind: 'n' })), p = txt(S.sxSplitHtml(M0({ calc: { ...c, lo: 22, hi: 47 } }))); return [/MED 2 /.test(k) && /RANGE 22–47/.test(p), p]; });
   T('r8e. a phone\'s AVG / MED / DIFF the same width, STRK what it needs', () => [/flex:1 1 0/.test(rule('.wrap.ph .sxk.k4>div')) && /flex:0 1 auto/.test(rule('.wrap.ph .sxk.k4>div:last-child')), rule('.wrap.ph .sxk.k4>div')]);
 }
+// ======== the second review (of e2bfb4d): a period's strip and log, a margin's log
+{
+  const L = Array.from({ length: 3 }, (_, i) => G(i, 4 + i, { min: '', vol: [], box: [['MIN', 34], ['PTS', 31], ['REB', 6]] })), q1 = { part: 'q1', st: { key: 'pts', label: 'Points', short: 'PTS', kind: 'n' }, games: L, cg: L }, h = S.sxLogHtml(M0(q1));
+  T('s1. a period\'s log: "1Q PTS", and the whole game\'s PTS (another number) still beside it', () => [/<th>1Q\u00a0PTS<\/th>/.test(h) && /<th>PTS<\/th>/.test(h) && />31<\/td>/.test(h), txt(h).slice(0, 80)]);
+  T('s1b. …the whole game\'s own column still once', () => { const f = S.sxLogHtml(M0({ ...q1, part: 'full' })); return [(f.match(/<th>PTS<\/th>/g) || []).length === 1 && !/1Q/.test(f), txt(f).slice(0, 80)]; });
+  const sg = G(0, 2, { min: '', vol: [], box: [['GOAL', 1], ['CHANCE', 4]] }), so = { sel: { k: 'p', sp: 'soccer', id: 5, n: 'Ana Ruiz' }, part: 'h1', st: { key: 'sh', label: 'Shots', short: 'SH', kind: 'n' }, games: [sg], cg: [sg] };
+  T('s2. soccer\'s 1st-half shots: the match\'s SHOTS stays in the log and the strip, each said for what it is', () => { const l = txt(S.sxLogHtml(M0(so))), t = txt(S.sxStripHtml(M0({ ...so, q: { ...M0({}).q, bar: 100 } }))); return [/1H\sSH/.test(l) && /SHOTS/.test(l) && /2 1H SH/.test(t) && /Whole game: GOAL 1/.test(t) && /SHOTS 4/.test(t), `${l.slice(0, 80)} / ${t}`]; });
+  const mg = [G(0, 23), G(1, -18), G(2, 0)], mm = { kind: 'spread', line: -2, k: 't', lens: 'game', part: 'full', st: { key: 'mar', label: 'Margin', short: 'MAR', kind: 'spread' }, games: mg, cg: mg };
+  T('s3. a margin\'s log and strip signed: +23, −18, 0', () => { const l = S.sxLogHtml(M0(mm)), t = txt(S.sxStripHtml(M0({ ...mm, q: { ...M0({}).q, bar: 100 } }))); return [/>\+23<\/td>/.test(l) && />−18<\/td>/.test(l) && />0<\/td>/.test(l) && /\+23 MAR/.test(t), t]; });
+}
 // ======== the version
 T('v. @version 1.71.1 or later', () => { const v = (/@version\s+([\d.]+)/.exec(SRC) || [])[1] || ''; const [a, b, c] = v.split('.').map(Number); return [a > 1 || (a === 1 && (b > 71 || (b === 71 && c >= 1))), v]; });
 done();
