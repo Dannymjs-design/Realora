@@ -22375,33 +22375,51 @@ Answer with the JSON object described by the response format.`;
     const bl = r <= REG / 2 + 1e-9 ? Math.max(0, Math.min(1, (blowAtP(M, r) - 0.4) / 0.6)) : 0, f = 1 - bl * (1 - 0.35); // (blowRest's starter's cut as the cards price it — blowAtP: the note and the cards' own words begin at one lead —, at the league's keep — 0.35 — and nothing at the reading's moment)
     return f < 0.95 ? { M, f, r, per, lead: h > a ? 'h' : 'a', brk: (+g.timeRemainingMinutes || 0) + (+g.timeRemainingSeconds || 0) <= 0 } : null;
   }
-  /** Whether the blowout comes off a card of the leading side's starters now (oppBlowOn's own cut, BLOW_SIT's four in ten or more, as his card says "the starters sit"): any of them the reading
-   *  projects; with none of them in it, as the lead says (blowNoteOf). A look only — nothing of it is kept. */
-  function blowCuts(rec, g, sport, tid) {
+  /** How much the blowout leaves each side's players of their minutes now (oppBlowOn, the very cut of their cards) → { a, h }: the least of it
+   *  over the players of the side the reading projects or has a prop of, a starter's apart (as, hs — 1: none cut; as / hs null: none of its starters
+   *  in the reading). Read once a drawing of the game's state: the LIVE line and every card of a rout ask it (blowSays). A look only — nothing of it is kept. */
+  const blowMemo = new WeakMap(); // the box → { k, v }
+  function blowLeft(rec, g, sport) {
+    const box = cur.liveBox, out = { a: 1, h: 1, as: null, hs: null }; if (!rec?.pred || !Array.isArray(box) || !box.length) return out;
+    const k = `${rec.at}|${g.id}|${g.period}|${g.timeRemainingMinutes}|${g.timeRemainingSeconds}|${g.awayTeamScore}-${g.homeTeamScore}`, m = blowMemo.get(box); if (m && m.k === k && m.r === rec) return m.v;
     try {
-      const box = cur.liveBox, side = Array.isArray(box) ? box.filter(b => b && String(b.teamId) === String(tid)) : [], st = side.some(isStarter) ? side.filter(isStarter) : startersOf(side); if (!rec?.pred || !st.length) return true;
-      const B = liveBase(rec, g), who = b => `${bxFirst(b)} ${bxLast(b)}`.trim(), P = [...(rec.pred.player_projections || []), ...(rec.pred.player_props || [])];
-      let any = false; for (const b of st) { const nm = who(b); if (!nm || !P.some(x => x?.player && samePl(x.player, nm))) continue; any = true; if (oppBlowOn(blowRest(rec, g, box, b, sport), plOpp(rec, g, box, b, sport, B, nm, { quiet: true })) < BLOW_SIT) return true; }
-      return !any;
-    } catch { return true; }
+      const B = liveBase(rec, g), seen = new Set();
+      for (const x of [...(rec.pred.player_props || []), ...(rec.gen?.props || []), ...(rec.pred.player_projections || [])]) {
+        const b = x?.player && !seen.has(x.player) ? findBox(box, x.player) : null; if (x?.player) seen.add(x.player); if (!b || ruledOut(b) || b.didNotPlay) continue;
+        const s2 = String(b.teamId) === String(g.homeTeamId) ? 'h' : String(b.teamId) === String(g.awayTeamId) ? 'a' : ''; if (!s2) continue;
+        const side = box.filter(y => y && y.teamId === b.teamId), st = side.some(isStarter) ? isStarter(b) : startersOf(side).includes(b), o = plOpp(rec, g, box, b, sport, B, x.player, { quiet: true }), f = oppBlowOn(o?.bw ?? blowRest(rec, g, box, b, sport), o);
+        if (f < out[s2]) out[s2] = f; if (st) out[`${s2}s`] = Math.min(out[`${s2}s`] ?? 1, f);
+      }
+    } catch { /* what was read of it */ }
+    blowMemo.set(box, { k, r: rec, v: out }); return out;
   }
+  /** Whether the blowout comes off a card of this side's starters now, four in ten of his minutes or more (BLOW_SIT, as his card says "the
+   *  starters sit"): any of them the reading projects; with none of them in it, as the lead says (blowNoteOf). */
+  const blowCuts = (rec, g, sport, s2) => { try { const v = blowLeft(rec, g, sport)[`${s2}s`]; return v == null || v < BLOW_SIT; } catch { return true; } };
+  /** Whether the LIVE line's blowout note is where this side's cut minutes are explained (C2-4): the note is up and a card of the side is cut in the
+   *  newest reading — "minutes trimmed" in it, or "likely sit" —, so that card's own "a blowout: his minutes trimmed" comes off it. Else the card
+   *  says it: before the half, or a card of an older reading the newest one doesn't cut. Said once, never twice. */
+  const blowRec = rec => (cur.preds && latestRec(cur.preds)) || cur.data || rec; // (one reading for the note and the cards: the newest)
+  const blowSays = (g, sport, tid) => !!blowNoteOf(g, sport) && blowLeft(blowRec(null), g, sport)[String(tid) === String(g.homeTeamId) ? 'h' : 'a'] < 0.95;
   function blowHeadHtml(g, rec) {
     try {
       const sport = cur.sport || rec?.sport, B = blowNoteOf(g, sport); if (!B) return '';
       const nm = namesOf(rec), key = s2 => String((s2 === 'h' ? g.homeTeam?.key : g.awayTeam?.key) || tkOf(nm, s2) || (s2 === 'h' ? 'Home' : 'Away')), lk = key(B.lead);
-      const F = B.brk ? null : floorNow(g), parts = [`<b>${esc(lk)}</b> up ${B.M}`];
+      const F = B.brk ? null : floorNow(g), parts = [`<b>${esc(lk)}</b> up ${B.M}`], r1 = blowRec(rec), left = blowLeft(r1, g, sport), sit = B.f < 0.8 && blowCuts(r1, g, sport, B.lead);
+      const said = new Set(), trim = s2 => { if (!(left[s2] < 0.95)) return ''; said.add(s2); return ', minutes trimmed'; }; // (its second review, C2-4: a starter on the floor with 4 of 11:48 to come, and nothing on screen said why — beside his side's own words, once)
       let floor = false;
       if (F) for (const [s2, tid] of [[B.lead, B.lead === 'h' ? g.homeTeamId : g.awayTeamId], [B.lead === 'h' ? 'a' : 'h', B.lead === 'h' ? g.awayTeamId : g.homeTeamId]]) {
         const tk2 = [...F.sides.keys()].find(t => String(t) === String(tid)); if (tk2 === undefined) continue;
         const st = floorStarters(F, tk2); if (!st || st.size !== 5) continue;
         const ps = [...st].map(id => F.pl.get(id)); if (ps.some(p => !p)) continue;
         const off = ps.filter(p => !p.on), k2 = key(s2);
-        if (!off.length) parts.push(`${esc(k2)}'s starters still on`);
-        else if (off.length === 5) { const e = ps.every(p => Number.isFinite(p.S)) ? floorAt(F, Math.max(...ps.map(p => p.S))) : null, w = e != null ? floorWhen(e, sport) : ''; parts.push(`${esc(k2)}'s starters on the bench${w ? ` since ${esc(w)}` : ''}`); }
-        else parts.push(`${esc(k2)}: ${off.length} of 5 starters on the bench`);
+        if (!off.length) parts.push(`${esc(k2)}'s starters still on${trim(s2)}`);
+        else if (off.length === 5) { const e = ps.every(p => Number.isFinite(p.S)) ? floorAt(F, Math.max(...ps.map(p => p.S))) : null, w = e != null ? floorWhen(e, sport) : ''; parts.push(`${esc(k2)}'s starters on the bench${w ? ` since ${esc(w)}` : ''}${trim(s2)}`); }
+        else parts.push(`${esc(k2)}: ${off.length} of 5 starters on the bench${trim(s2)}`);
         floor = true;
       }
-      if (!floor) parts.push(`a blowout: ${esc(lk)}'s starters ${B.f < 0.8 && blowCuts(rec, g, sport, B.lead === 'h' ? g.homeTeamId : g.awayTeamId) ? 'likely sit' : 'may rest early'}`); // (the floor not known, or a break: what a coach does — 1.72.0, the merge: never "minutes likely trimmed", for oppBlowOn leaves a starter who plays on his next ten minutes whole; its review, C-3: "likely sit" only where a starter's card is priced so — at "End 3rd", up 25, the line said it over a card at 44 % on all his minutes)
+      if (!floor) parts.push(`a blowout: ${esc(lk)}'s starters ${sit ? (said.add(B.lead), 'likely sit') : `may rest early${trim(B.lead)}`}`); // (the floor not known, or a break: what a coach does — 1.72.0, the merge: never "minutes likely trimmed", for oppBlowOn leaves a starter who plays on his next ten minutes whole; its review, C-3: "likely sit" only where a starter's card is priced so — at "End 3rd", up 25, the line said it over a card at 44 % on all his minutes)
+      for (const s2 of ['a', 'h']) if (left[s2] < 0.95 && !said.has(s2)) parts.push(`${esc(key(s2))}'s starters' minutes trimmed`);
       return `<div class="warn note" title="The lead against the time left — and Real's floor where its box says who is on. A starter's prop numbers come down as he sits, and for what is left past his next ten minutes while he is on: each card says its own player's state.">${parts.join(' · ')}</div>`;
     } catch { return ''; }
   }
@@ -23913,17 +23931,19 @@ Answer with the JSON object described by the response format.`;
   /** (M1) What the floor says of his rest (floorRest's answer over the blowout's bw), his minutes known: "likely done" is his bench clock's to
    *  say (plHoops' bn: gradually), and a lift — a bench player in garbage time, a starter back — comes in as that clock runs down. */
   const oppFloor = (fl, bw, opp) => { if (!fl) return oppMost(bw, opp); if (!opp || opp.by !== 'min' || opp.bn == null) return oppMost(fl.f, opp); return oppMost(fl.sat ? bw : fl.f > bw ? bw + (fl.f - bw) * (1 - opp.bn) * (1 - (opp.sw || 0)) : fl.f, opp); };
+  const OT_SAY = 0.5; // (minutes of a player's rest that are an overtime's chance, from which his card says so: nums.mo)
   /** (M1) The prop card's opportunity numbers for the readout (nums): ml — his expected minutes left (a pitcher's outs; the game clock's
    *  minutes) after the evidence's cuts; mlBy — 'min' | 'outs' | 'clock' (nothing of his to go by: say so); nr — the rate a unit it is priced
    *  at, the reading's; np — the pre-game reading's rate a unit where another reading prices the card; rc 1 — no projection above what he had:
    *  priced from the confidence; aw — tonight's weight in the rate (ANCH.prop; none listed: absent); mw — why his minutes are cut or moved:
-   *  'foul', 'rot' (sat past a routine rest), 'blow', 'sat' (likely done), 'sub' (a substitute on), 'bench', 'ot'; mo 1 — half a minute or
-   *  more of them is the chance of an overtime (oppOtMix); mp — the minutes (outs) he has played, in the whole game. */
+   *  'foul', 'rot' (sat past a routine rest), 'blow', 'sat' (likely done), 'sub' (a substitute on), 'bench', 'ot'; mt — how much of them is the
+   *  chance of an overtime (oppOtMix), mo 1 — half a minute or more of it (held on a card: otSaid); mp — the minutes (outs) he has played, in the
+   *  whole game. */
   function oppNums(opp, oU, cut, rc, oR, pre, mw) {
     const o = { mlBy: opp ? opp.by : 'clock' };
     if (oU && Number.isFinite(+oU.m)) o.ml = opp4(Math.max(0, +oU.m * (opp && Number.isFinite(cut) ? cut : 1)));
     if (oR && Number.isFinite(oR.pr)) o.nr = opp4(oR.pr); if (Number.isFinite(pre)) o.np = opp4(pre); if (rc) o.rc = 1; if (oR && oR.w > 0) o.aw = opp4(oR.w);
-    if (opp && opp.pL > 0 && (opp.k - opp.kN) * opp.m0 * (Number.isFinite(cut) ? cut : 1) >= 0.5) o.mo = 1; if (opp && +opp.played > 0) o.mp = opp4(+opp.played);
+    if (opp && opp.pL > 0) { const q = (opp.k - opp.kN) * opp.m0 * (Number.isFinite(cut) ? cut : 1); if (q > 0) o.mt = opp4(q); if (q >= OT_SAY) o.mo = 1; } if (opp && +opp.played > 0) o.mp = opp4(+opp.played);
     const w = mw || (opp && opp.why.find(x => x !== 'otc')); if (w) o.mw = w; return o;
   }
   /** (M1) The game's pre-game reading's rate a unit for a prop's market (its projection of him over its own minutes for him — a pitcher's outs,
@@ -26023,7 +26043,7 @@ Answer with the JSON object described by the response format.`;
       let st = anchorLive(trackPick(tt, isProp, rr, cur.game, cur.liveBox), tt);
       if (!st && pn) { pn = false; nb = !!src.own.nb; [tt, rr] = [src.own.t, src.own.rec]; st = anchorLive(trackPick(tt, isProp, rr, cur.game, cur.liveBox), tt); } // (the newest's projection can't be priced here: as before)
       if (!st && nb) { nb = false; [tt, rr] = [t, r0]; st = anchorLive(trackPick(t, isProp, r0, cur.game, cur.liveBox), t); } // (the newer reading's row can't be priced: this one's own)
-      if (st && st.nums && !st.nums.bk) try { st.nums.bk = bandKey(t, isProp, r0); st.nums.wk = bandWide(t, isProp, r0) || st.nums.bk; st.nums.ek = bandEnds(t, isProp, r0) || st.nums.bk; } catch { /* no memory of its band */ } // (1.35: the line's likely range is held to what it showed — bandHold)
+      if (st && st.nums && !st.nums.bk) try { st.nums.bk = bandKey(t, isProp, r0); st.nums.wk = bandWide(t, isProp, r0) || st.nums.bk; st.nums.ek = bandEnds(t, isProp, r0) || st.nums.bk; otSaid(st.nums); } catch { /* no memory of its band */ } // (1.35: the line's likely range is held to what it showed — bandHold; 1.72.0: "OT counted" to what it said — otSaid)
       if (st && st.nums && !st.done) { const lr = cur.preds ? latestRec(cur.preds) : null; if (!lr || !rr || (+rr.at || 0) >= (+lr.at || 0)) { st.nums.pj = 1; pjSee(st.nums); } } // (1.63: where it has been on track for — its high, low and average; review: by the newest reading only — an earlier reading's projection of the same number is another number)
       if (st && !st.done && rr?.sport === 'soccer' && st.p > GOAL_CAP && needsGoal(tt, isProp, rr, cur.game, cur.liveBox)) st = { ...st, p: GOAL_CAP, capped: true };
       if (st && !st.done && Number.isFinite(st.p) && (st.p > LIVE_P_MAX || st.p < 1 - LIVE_P_MAX)) st = { ...st, p: Math.min(LIVE_P_MAX, Math.max(1 - LIVE_P_MAX, st.p)) }; // (1.63.1: an open line is never "100%" nor "0%" — 99.5% and up rounded to 100 beside a line still to be won)
@@ -26348,10 +26368,11 @@ Answer with the JSON object described by the response format.`;
       if (!t || !t.player || !g0 || !isLive(g0) || !Array.isArray(box) || !box.length || !(HOOPS.has(sport) || sport === 'nhl')) return null;
       let g = g0; if (st && st.boxThen) { let th = null; try { th = boxThen(g0, box); } catch { th = null; } if (th && th.g) g = th.g; }
       let M = PM_BY.get(box); if (!M) { M = { rows: new Map(), out: new Map() }; PM_BY.set(box, M); }
-      const name = String(t.player), key = `${sport}|${name}|${rec?.at ?? ''}|${g.period}|${g.timeRemainingMinutes}|${g.timeRemainingSeconds}|${g.awayTeamScore}-${g.homeTeamScore}${sport === 'nhl' ? `|${t.market || ''}` : ''}`; // (1.67.0 (f): the NHL's chip says what the market counts — hkChip)
+      const name = String(t.player); let bx = M.rows.get(name); if (bx === undefined) { bx = findBox(box, name) || null; M.rows.set(name, bx); }
+      const said = !!bx && HOOPS.has(sport) && blowSays(g0, sport, bx.teamId); // (the LIVE line says why his side's minutes are trimmed: his card doesn't again)
+      const key = `${said ? 'b' : ''}${sport}|${name}|${rec?.at ?? ''}|${g.period}|${g.timeRemainingMinutes}|${g.timeRemainingSeconds}|${g.awayTeamScore}-${g.homeTeamScore}${sport === 'nhl' ? `|${t.market || ''}` : ''}`; // (1.67.0 (f): the NHL's chip says what the market counts — hkChip)
       if (M.out.has(key)) return M.out.get(key);
       if (M.out.size > 400) M.out.clear();
-      let bx = M.rows.get(name); if (bx === undefined) { bx = findBox(box, name) || null; M.rows.set(name, bx); }
       let out = null;
       if (bx && !ruledOut(bx) && !bx.didNotPlay && bx.played !== false && (bx.statValues || []).length) {
         const v = pmRow(bx);
@@ -26362,17 +26383,14 @@ Answer with the JSON object described by the response format.`;
           let b = null;
           if (pf != null && pf >= lim) b = { k: 'out', txt: 'fouled out' }; // (as the card's own line says it: "fouled out — ends with N")
           else if (pf != null && pf === lim - 1) b = { k: 'one', txt: `${pf} fouls — one from out` };
-          const hurt = injRow(cur.liveInjuries, name, bx), hurtF = !hurt ? 1 : /returned|back/i.test(hurt.status || '') ? 1 : 0; // (the tracker's own test: hurt tonight, its line says so — no blowout badge over it)
-          if (!b && hurtF === 1) { // the blowout's cut, as the tracker makes it (blowRest): a starter's, deep enough to cut his rest
-            const f = blowRest(rec, g, box, bx, sport); // (review of 1.65.0 (a): the cut the tracker makes — now against the reading's own moment: a reading made in the rout took it in, nothing till the lead outgrows it)
-            // (1.69.0 (k), item 5: no badge of its own — the LIVE line's one note says the lead and both sides' starters, blowHeadHtml; the `blow`
-            //  kind, txt empty, takes the blowout's words off the card's line — pmTxtHtml, liveNumsHtml — and the card keeps its player's own state)
-            if (f < 0.95 && blowNoteOf(g0, sport)) b = { k: 'blow', txt: '' };
-          }
+          // (1.69.0 (k), item 5: no badge of the blowout's own — the LIVE line's one note says the lead and both sides' starters, blowHeadHtml; the
+          //  `blow` kind, txt empty, and `bs`, whatever his badge, take its words off the card's line — pmTxtHtml, liveNumsHtml — and the card keeps
+          //  its player's own state; 1.72.0: only where that note says his side's minutes are trimmed — blowSays, C2-4)
+          if (said && !b) b = { k: 'blow', txt: '' };
           if ((!b || b.k === 'blow') && pf != null) { const ft = foulTroubleTxt(sport, per, pf, r); if (ft) b = b ? { k: 'blow', txt: ft, ft: 1 } : { k: 'ft', txt: ft }; } // (1.69.0 (k): foul trouble's badge stays in a blowout)
           const fouls = !b || (b.k === 'blow' && !b.ft); // (a foul badge says his fouls: the chip doesn't again)
           const parts = [mins != null && (mins > 0 || pf > 0) ? `${mins} min` : '', fouls && pf != null && (pf > 0 || mins > 0) ? (pf ? `${pf} foul${pf === 1 ? '' : 's'}` : 'no fouls') : ''].filter(Boolean);
-          out = parts.length || b ? { chip: parts.join(' · '), b } : null;
+          out = parts.length || b ? { chip: parts.join(' · '), b, ...(said ? { bs: 1 } : {}) } : null;
         }
       }
       M.out.set(key, out); return out;
@@ -26392,7 +26410,7 @@ Answer with the JSON object described by the response format.`;
   const pmBlowCut = s => String(s || '').replace(new RegExp(`^${PM_BLOW_RE}(?: · |$)`), '').replace(new RegExp(` · ${PM_BLOW_RE}(?= ·|$)`, 'g'), '');
   function pmTxtHtml(txt, pm) {
     let s = pmPlayedCut(String(txt || ''), pm); if (!pm) return esc(s);
-    if (pm.b && pm.b.k === 'out') s = s.replace(/ · fouled out(?= ·|$)/, ''); else if (pm.b && pm.b.k === 'blow') s = pmBlowCut(s);
+    if (pm.b && pm.b.k === 'out') s = s.replace(/ · fouled out(?= ·|$)/, ''); else if (pm.bs || (pm.b && pm.b.k === 'blow')) s = pmBlowCut(s);
     const m = /^has -?\d+(?:\.\d+)?/.exec(s);
     return m ? `${esc(m[0])}${pmChipHtml(pm)}${esc(s.slice(m[0].length))}` : `${esc(s)}${pmChipHtml(pm)}`;
   }
@@ -26468,6 +26486,11 @@ Answer with the JSON object described by the response format.`;
     return many ? `it takes ${many} the usual pace${x >= 4.995 ? ' or more' : ''}` : X > 100 ? 'it takes a faster pace than usual' : X === 100 ? 'it takes the usual pace' : X > 50 ? 'a slower pace than usual is enough' : 'half the usual pace is enough';
   };
   const nvMemo = new WeakMap(); // nums → { k, v }: the readout once per drawing of a line
+  /** (C-17's rest, C2-3) The lines whose ratio is out, by the bet (tab memory, the newest 400): at an even chance one whole point turned it off and
+   *  on again, up to 18 times a game a card, the card's words wrapping anew each time. Once out it is out until the chance shown is 3 points off
+   *  an even one and the ratio 0.05 off 1; once in, in until it argues. (Over 24 made-up NBA games: gone and back within 30 s 1.59 times a card
+   *  a game before, 0.57 now; with either of the two alone 1.41.) */
+  const nvOut = new Set();
   let nvPl = null; // { g, k, v }: the game's minutes played, once for all the lines of a draw
   const nvPlayed = (g, sport) => { const k = `${sport}|${g?.period}|${g?.periodName}|${g?.timeRemainingMinutes}|${g?.timeRemainingSeconds}|${cur.gameAt}`; if (!nvPl || nvPl.g !== g || nvPl.k !== k) nvPl = { g, k, v: ptPlayed(g, sport) }; return nvPl.v; };
   const cutMemo = new WeakMap(); // nums → its lvlCut's answer: worked out once for a line as drawn, for its gauge and its readout alike
@@ -26480,7 +26503,11 @@ Answer with the JSON object described by the response format.`;
     if (!n || typeof n !== 'object' || !t) return null;
     const P = Number.isFinite(+p) && p !== null ? Math.round(+p * 100) : '', k = `${rec?.at}|${isProp ? 1 : 0}|${t.player || ''}|${t.market || ''}|${t.team || ''}|${P}`, m = nvMemo.get(n); if (m && m.k === k) return m.v;
     let v = null; try { v = nvOf0(n, t, isProp, rec); } catch { v = null; }
-    if (v && P !== '') { v.no = nvArgues(P / 100, v.x, v.under); v.cap = !v.no && P !== 50 && nvArgues(P / 100, 2, v.under); }
+    if (v && P !== '') {
+      const arg = nvArgues(P / 100, v.x, v.under), kb = `${cur.key}|${isProp ? 1 : 0}|${t.player || ''}|${t.market || ''}|${t.team || ''}|${n.dir}|${n.line}`, was = nvOut.has(kb);
+      v.near = !arg && was && (Math.abs(P - 50) < 3 || Math.abs(Math.round(v.x * 100) - 100) < 5); v.no = arg || v.near; v.cap = !v.no && P !== 50 && nvArgues(P / 100, 2, v.under);
+      if (v.no !== was) { if (was) nvOut.delete(kb); else { nvOut.add(kb); if (nvOut.size > 400) nvOut.delete(nvOut.values().next().value); } }
+    }
     nvMemo.set(n, { k, v }); return v;
   }
   function nvOf0(n, t, isProp, rec) {
@@ -26488,7 +26515,7 @@ Answer with the JSON object described by the response format.`;
     if (n.kind !== 'count' || (n.dir !== 'over' && n.dir !== 'under') || !num(n.line) || !num(n.have) || !(+n.more > 0)) return null; // (nothing left to come: gone, out hurt, the game played out)
     let lab = null; try { lab = isProp ? pnLab(String(t.market || '')) : null; } catch { lab = null; }
     if (lab && /^(?:min|(?:pp )?toi#min|ip#outs)$/.test(lab)) return null; // (C-10: his minutes, his ice time, a pitcher's outs)
-    const u = lab === 'sack' ? 0.5 : 1; // (C-13: Real's box counts a player's sacks by halves)
+    const u = lab === 'sack' || Math.abs(+n.have % 1) === 0.5 ? 0.5 : 1; // (C-13: Real's box counts a player's sacks by halves — and whatever else stands on a half)
     const L = +n.line, have = +n.have, under = n.dir === 'under', need = under ? u * (Math.ceil((L - have) / u - 1e-9) - 1) : u * (Math.floor((L - have) / u + 1e-9) + 1); if (!(need >= u)) return null;
     if (/ still to start$/.test(String(n.leftTxt || ''))) return null; // (C-9)
     if (n.src !== 'box' && n.spread === null) return null; // (C-1: a score line whose likely range is hidden for a level end — lvlNoBand)
@@ -26522,7 +26549,7 @@ Answer with the JSON object described by the response format.`;
     // tonight's own rate so far, for the gauge's card (C-8): the whole game's count over his minutes (a pitcher's outs) played, a side's or the game's over the game's
     let sf = null; if (!g && have > 0 && !n.bt) { const pl = by === 'min' || by === 'outs' ? +n.mp : by === 'clock' && !isProp ? nvPlayed(cur.game, sport) : NaN; if (pl >= 3) sf = have / pl; }
     const lc = by === 'clock' && !box ? lvlCutOf(n) : null;
-    return { need, under, left, by, unit: nvUnit((lab && NV_UNIT[lab]) || '', need), rate, x, W, per, src, R, isProp: !!isProp, part: w ? w.what : '', sport, mw: n.mw || '', ot: by === 'min' && !!n.mo, fb: nvFbOf(n), sf, cut: lc && lc.lvc > 0 ? lc.lvc * +n.secs : 0 };
+    return { need, u, under, left, by, unit: nvUnit((lab && NV_UNIT[lab]) || '', need), rate, x, W, per, src, R, isProp: !!isProp, part: w ? w.what : '', sport, mw: n.mw || '', ot: by === 'min' && !!n.mo, fb: nvFbOf(n), sf, cut: lc && lc.lvc > 0 ? lc.lvc * +n.secs : 0 };
   }
   /** The game clock's time left as the readout says it: whole minutes, to the nearest, from 5:00 up ("24m"); under 5:00 the clock itself
    *  ("4:59", "0:45.2"). No "~": that is a player's expected minutes. */
@@ -26532,14 +26559,15 @@ Answer with the JSON object described by the response format.`;
     const f1 = z => String(+(+z).toFixed(1)), U = { min: 'min', clock: 'min', inn: 'innings', outs: 'outs' }[v.by];
     const whose = v.src === 'typ' ? `the league's usual, ${f1(v.W)}` : v.src === 'conf' ? `the rate the pick's own confidence gives, ${v.W.toFixed(2)}` : v.per === 1 ? `the reading's own rate, ${v.W.toFixed(2)}` : `the ${v.src === 'pre' ? 'pre-game' : pnName(v.R)} reading's ${f1(v.W)}`;
     const left = v.by === 'min' ? nvMins(v) : v.by === 'outs' ? 'the outs he is expected to have left' : v.by === 'inn' ? 'the innings left' : `the time left on the game clock${v.sport === 'soccer' ? ', added time included' : ''}${v.isProp ? ' (no minutes of his to go by)' : ''}`;
-    return herWords(`${v.under ? 'What it can still add and stay under' : 'What is left to hit the line'}, over ${left}, against normal: ${whose} ${v.per === 1 ? `a ${v.by === 'outs' ? 'out' : 'minute'}` : `over ${v.by === 'min' ? 'his projected ' : ''}${f1(v.per)} ${U}`}${v.src === 'new' ? ' (no pre-game number of it)' : ''}. ${v.no ? 'The ratio is left out: here it would point the other way from the chance, which counts whole ones and more than the pace.' : v.under ? 'Under 1×: slower than normal is needed.' : 'Over 1×: faster than normal is needed.'}`, v.sport);
+    return herWords(`${v.under ? 'What it can still add and stay under' : 'What is left to hit the line'}, over ${left}, against normal: ${whose} ${v.per === 1 ? `a ${v.by === 'outs' ? 'out' : 'minute'}` : `over ${v.by === 'min' ? 'his projected ' : ''}${f1(v.per)} ${U}`}${v.src === 'new' ? ' (no pre-game number of it)' : ''}. ${v.near ? 'The ratio is left out: the chance is too near an even one for it to say which way.' : v.no ? 'The ratio is left out: here it would point the other way from the chance, which counts whole ones and more than the pace.' : v.under ? 'Under 1×: slower than normal is needed.' : 'Over 1×: faster than normal is needed.'}`, v.sport);
   }
   /** His minutes left in words, with why they are what they are: cut, an overtime's chance in them. */
   const nvMins = v => { const y = [NV_MW[v.mw], v.ot ? 'the chance of an overtime counted in them' : ''].filter(Boolean).join('; '); return `his expected minutes left${y ? ` (${y})` : ''}`; };
   /** (the merge) The same for the gauge's card, where a phone can read it too (popHtml's "Normal" row; its "Pace" by his own minutes): b the
    *  opportunity ('min', 'outs', 'inn', 'clock'), l what is left of it, r normal for one of it, w whose number that is, y what the time is, s
-   *  tonight's rate so far, h 1: the card left the ratio out. */
-  const nvPop = v => ({ b: v.by, l: +v.left.toFixed(2), r: +v.rate.toFixed(6), w: v.src === 'typ' ? "the league's usual" : v.src === 'conf' ? "from the pick's own confidence" : `the ${v.src === 'pre' ? 'pre-game' : pnName(v.R)} reading's`, ...(v.sf ? { s: +v.sf.toFixed(4) } : {}), ...(v.no ? { h: 1 } : {}),
+   *  tonight's rate so far, h 1: the card left the ratio out (2: too near an even chance to say), u: the step it is counted in, where it isn't 1
+   *  (a sack by halves: the card's need and the gauge's card's are one number, C2-2). */
+  const nvPop = v => ({ b: v.by, l: +v.left.toFixed(2), r: +v.rate.toFixed(6), ...(v.u !== 1 ? { u: v.u } : {}), w: v.src === 'typ' ? "the league's usual" : v.src === 'conf' ? "from the pick's own confidence" : `the ${v.src === 'pre' ? 'pre-game' : pnName(v.R)} reading's`, ...(v.sf ? { s: +v.sf.toFixed(4) } : {}), ...(v.no ? { h: v.near ? 2 : 1 } : {}),
     y: herWords(v.by === 'min' ? nvMins(v) : v.by === 'outs' ? 'the outs he is expected to have left' : v.by === 'inn' ? '' : `the time left on the game clock${v.sport === 'soccer' ? ', added time included' : ''}${v.isProp ? ' — no minutes of his to go by' : ''}`, v.sport) });
   /** The readout as drawn: "Needs 14 in ~22m · 1.15× normal", "Room for 9 in ~22m · 1.20× normal"; by the game clock "Needs 108 in 24m ·
    *  0.96× normal" (nvClk), its clock and its figure running (tickLiveNow) — lc: the clock element of a card's own ticking line; else, with n's
@@ -26592,9 +26620,10 @@ Answer with the JSON object described by the response format.`;
     if (n.src === 'box' && n.bk && cur.boxAt > 0 && n.ticks && Number.isFinite(+n.secs) && +n.secs > 0 && Number.isFinite(+n.have) && Number.isFinite(+n.more)) {
       let h = holdMem.get(n.bk);
       // (held only while the box is the same and nothing but the clock has moved: what is still to come shrinking with the time left — a
-      //  player hurt or gone, a blowout's cut, a new reading's numbers, a clock put back: drawn afresh, and glided to)
-      const ratio = h && h.s > 0 ? +n.secs / h.s : NaN, want = h ? h.more * ratio : NaN, same = h && Number.isFinite(want) && Math.abs(+n.more - want) <= Math.max(0.05, 0.12 * h.more) && (!h.spread === !n.spread) && (!h.spread || h.spread.d === n.spread.d);
-      if (!h || h.box !== cur.boxAt || h.have !== +n.have || +n.secs > h.s + 1 || !same) { h = { box: cur.boxAt, have: +n.have, more: +n.more, spread: n.spread || null, s: +n.secs }; holdMem.delete(n.bk); holdMem.set(n.bk, h); if (holdMem.size > HOLD_MAX) holdMem.delete(holdMem.keys().next().value); }
+      //  player hurt or gone, a blowout's cut, a new reading's numbers, a clock put back: drawn afresh, and glided to; 1.72.0: an overtime come
+      //  into his minutes or gone from them too — a range out for a level game never comes back at the number and the spread it had then, C2-1)
+      const ratio = h && h.s > 0 ? +n.secs / h.s : NaN, want = h ? h.more * ratio : NaN, same = h && Number.isFinite(want) && Math.abs(+n.more - want) <= Math.max(0.05, 0.12 * h.more) && (!h.spread === !n.spread) && (!h.spread || h.spread.d === n.spread.d) && h.mo === !!n.mo;
+      if (!h || h.box !== cur.boxAt || h.have !== +n.have || +n.secs > h.s + 1 || !same) { h = { box: cur.boxAt, have: +n.have, more: +n.more, spread: n.spread || null, s: +n.secs, mo: !!n.mo }; holdMem.delete(n.bk); holdMem.set(n.bk, h); if (holdMem.size > HOLD_MAX) holdMem.delete(holdMem.keys().next().value); }
       out = { ...n, more: h.more, spread: h.spread, hold: 1, hs: h.s };
     }
     heldMemo.set(n, out); return out;
@@ -26636,7 +26665,7 @@ Answer with the JSON object described by the response format.`;
     const n = heldN(n0), gk = n.ticks && Number.isFinite(n.secs) && n.bk ? n.bk : '', P0 = n.have + n.more, Pg = gk ? glideStart(gk, P0) : P0, P = n.kind !== 'margin' && Number.isFinite(+n.have) ? Math.max(+n.have, Pg) : Pg; // (1.38: a count from the box held between box reads; the number shown glides — heldN, glideStart — never under what it has)
     const go = gk && Math.abs(P - P0) >= 5e-4 ? ` data-go="${(P - P0).toFixed(4)}"` : ''; // (what is left of the glide: the ticker keeps it — tests read it)
     const proj = n.kind === 'margin' ? marWords(P, n.who, n.oth) : P.toFixed(1); // (1.63.5: to one decimal — the user's "on track for 0.334") (1.69.0 (k): a margin in words — "WIS by 31.5", marWords)
-    const note = pmPlayedCut(!n.note || !(pm && pm.b) ? n.note : (pm.b.k === 'blow' ? pmBlowCut(n.note) : String(n.note).replace(pm.b.k === 'out' ? /^fouled out(?: · |$)/ : /^$/, '')), pm); // (1.65.0 (a): the badge says it — the rest of the note stays: "as Real's box had it 5 min ago")
+    const note = pmPlayedCut(!n.note || !(pm && pm.b) ? n.note : (pm.bs || pm.b.k === 'blow' ? pmBlowCut(n.note) : String(n.note).replace(pm.b.k === 'out' ? /^fouled out(?: · |$)/ : /^$/, '')), pm); // (1.65.0 (a): the badge says it — the rest of the note stays: "as Real's box had it 5 min ago")
     const head = nv ? `${esc(n.haveTxt)}${pmChipHtml(pm)}${note ? ` · ${esc(note)}` : ''} · ` : `${esc(n.haveTxt)}${pmChipHtml(pm)}, ${esc(n.needTxt)}${note ? ` · ${esc(note)}` : ''} · `; // (1.72.0 (R): with the readout — nvOf — its "Needs N in …" says the need, in place of "needs N more · 17:10 left")
     const fb = nvFbHtml(n); // (1.72.0 (R): a number priced from a fallback, said — nums.fb)
     // (1.35, ask 15: the projection coloured by how it stands against the pick's line — its margin over the room still normal from here — and
@@ -26691,6 +26720,15 @@ Answer with the JSON object described by the response format.`;
    *  tracker numbers with the keys of its range's memory, as liveOf gives the cards — so a range judged anywhere else (the scalp, its plan,
    *  a reading's own check) is the one its card draws. Only for the game on screen. */
   const bandKeyed = (st, t, isProp, rec) => { if (st && st.nums && !st.nums.bk && cur.key) try { st.nums.bk = bandKey(t, isProp, rec); st.nums.wk = bandWide(t, isProp, rec) || st.nums.bk; st.nums.ek = bandEnds(t, isProp, rec) || st.nums.bk; } catch { /* no memory of its band */ } return st; };
+  /** (1.72.0, its second review) "OT counted" once said of a player's number is said until the overtime's share of his minutes is under half of what
+   *  first says it (C2-6: three points down it came at 1:40, went at 0:45 and came again at 0:15, with nothing happening) — the words, and with
+   *  them the likely range left out (C2-1, calmOf); the minutes and the chance are the tracker's as they are. By the number's key (bandWide: his
+   *  every line of it says one thing); tab memory, the newest 400. */
+  const otMem = new Map();
+  function otSaid(n) {
+    const k = n.wk || n.bk, was = otMem.get(k); if (!n.mo && !(was && +n.mt >= OT_SAY / 2)) { if (was) otMem.delete(k); return; }
+    n.mo = 1; otMem.delete(k); otMem.set(k, 1); if (otMem.size > 400) otMem.delete(otMem.keys().next().value);
+  }
   /* 1.29 — the calm band (the user: "live projections can jump up and down during games, scaring pre-game/live-game projected numbers … if
    * there's another feature in mind for that alone that would be an extra add-on if it doesn't clash with anything else"). A projection
    * crossing its line for a minute is mostly noise; what tells is how much room is normal from here. So each live line also says where its
@@ -26806,9 +26844,11 @@ Answer with the JSON object described by the response format.`;
   const bandData = n => { const c = lvlCutOf(n) || {};
     return `${n.bk ? ` data-bk="${esc(n.bk)}"` : ''}${n.wk ? ` data-wk="${esc(n.wk)}"` : ''}${n.ek ? ` data-ek="${esc(n.ek)}"` : ''}${n.bt ? ' data-bt="1"' : ''} data-s="${n.secs}" data-h="${n.have}" data-m="${n.more}"${kpOf0(n) ? ` data-kp="${r4(kpOf0(n))}"` : ''} data-k="${n.kind}" data-w="${esc(n.who || '')}" data-q="${esc(JSON.stringify(n.spread))}" data-t="${n.ticks && Number.isFinite(n.secs) ? 1 : 0}"${n.hold ? ` data-hd="1" data-hs="${n.hs}"` : ''}${c.lvc > 0 ? ` data-c="${c.lvc}"` : ''}${c.lvf > 0 ? ` data-f="${c.lvf}"` : ''}`; }; // (1.29 final review, round 3: a level line's lvc / lvf — trackPick0's lvlTick)
   /** A line's numbers as the band and gauge use them, and its band at the read — worked out once for the line's text and its gauge (a
-   *  football score's band convolves every scoring play to come: a few milliseconds). */
+   *  football score's band convolves every scoring play to come: a few milliseconds). None on a player's line while an overtime's chance is
+   *  counted in his minutes (nums.mo), as a total near level has none (lvlNoBand): his number ends in two places, with it or without, and one
+   *  bell between them was drawn where he hardly ends — 22 points, level, 0:10 left, "likely 23–25" held a third of it (C2-1). */
   const calmMemo = new WeakMap();
-  const calmOf = n0 => { if (!n0 || !n0.spread) return null; let m = calmMemo.get(n0); if (!m) { const n = calmN(n0); m = { n, b: bandHold(n0.wk || n0.bk, n, bandOf(n, 1), +n.have + (+n.more || 0), n0.bt ? NaN : +n.secs + (+n0.ahead || 0), !n0.bt, 1, n0.ek || n0.bk) }; calmMemo.set(n0, m); } return m.b ? m : null; };
+  const calmOf = n0 => { if (!n0 || !n0.spread || n0.mo) return null; let m = calmMemo.get(n0); if (!m) { const n = calmN(n0); m = { n, b: bandHold(n0.wk || n0.bk, n, bandOf(n, 1), +n.have + (+n.more || 0), n0.bt ? NaN : +n.secs + (+n0.ahead || 0), !n0.bt, 1, n0.ek || n0.bk) }; calmMemo.set(n0, m); } return m.b ? m : null; };
   /* 1.35 — the likely range only narrows (the user: "for the likely numbers have that live but dont make the range get wide all of a sudden it
    * should already be well ranged just shrinking"). Each live line's range is the 10th to the 90th of its final number at the read; between
    * reads it narrows with the time left (tickCalm), and at the next read it was worked out afresh from Real's new numbers — a score, a new
@@ -27057,10 +27097,10 @@ Answer with the JSON object described by the response format.`;
   const gapTxt = a => String(Math.round(Math.abs(a) * 100) / 100);
   /** What an Under at line X leaves room for at `have` — and still wins (an Under 22.5 at 14: 8 more). On a whole line the line itself is a
    *  push: an Under 3 at 2 has room for none, one more is a push; at 3 it sits on the line (review: it read "already over it"). */
-  const popRoom = (X, have, withHas = true) => {
+  const popRoom = (X, have, withHas = true, u = 1) => { // (u: the step it is counted in — half a sack)
     if (have > X + 1e-9) return `already over it${withHas ? ` (has ${bandNum(have)})` : ''}`;
     if (Number.isInteger(X) && Math.abs(have - X) < 1e-9) return 'on the line — a push if no more';
-    const m = Math.ceil(X - have - 1e-9) - 1; return Number.isInteger(X) ? `room for ${m} more · ${m + 1} more is a push` : `room for ${m} more`;
+    const m = u * (Math.ceil((X - have) / u - 1e-9) - 1); return Number.isInteger(X) ? `room for ${m} more · ${m + u} more is a push` : `room for ${m} more`;
   };
   /** The card's words for a gauge: its line's numbers now (k.x — this frame's clock and projection; k.band — this frame's likely range),
    *  or at the render for a gauge that doesn't tick (baseball); with alt (popAlt: the alt line under the pointer) that alt line. */
@@ -27086,7 +27126,7 @@ Answer with the JSON object described by the response format.`;
     const credit = tick && k.x.rest != null ? Math.max(0, proj - n.have - k.x.rest) : 0; // (1.38 review: a held count's credit since the box — the need is counted from now, as Projected and To come are)
     // (1.72.0, the merge: a player's rate over his own minutes where the card counts them — the readout's, data-nv: "needs 0.63 a minute of his" —,
     //  never the game's beside them; and under it whose number "normal" is and what the time is, the readout's title in words — a phone has no hover)
-    const nv = (() => { try { return JSON.parse(d.nv || 'null'); } catch { return null; } })(), his = !!nv && (nv.b === 'min' || nv.b === 'outs'), per = his ? +nv.l : mins, hw = herWords('his', cur.sport);
+    const nv = (() => { try { return JSON.parse(d.nv || 'null'); } catch { return null; } })(), his = !!nv && (nv.b === 'min' || nv.b === 'outs'), per = his ? +nv.l : mins, hw = herWords('his', cur.sport), u = nv && +nv.u > 0 ? +nv.u : 1, more = X => u * (Math.floor((X - n.have) / u + 1e-9) + 1); // (more: what an Over at X still needs, in the readout's own step)
     const uTxt = (v, ten) => `${((ten ? 10 * v : v)).toFixed(2)} ${nv && nv.b === 'outs' ? 'an out' : nv && nv.b === 'inn' ? 'an inning' : ten ? 'per 10 min' : 'a minute'}`, slow = m => !(nv && (nv.b === 'outs' || nv.b === 'inn')) && Math.max(m, come) / per < 0.5; // (one unit for all of them: a minute, or per 10 minutes for the slower counts)
     // (its review: C-8 — "going at 0.92" was what is still expected of him, under a night of 0.70 a minute: "expected" is what the price expects
     //  from here, said only where it is another number than normal; "so far" is tonight's own — never one number under two names. C-16 — which
@@ -27094,7 +27134,7 @@ Answer with the JSON object described by the response format.`;
     const v2 = (v, ten) => (ten ? 10 * v : v).toFixed(2);
     const paceRow = (m0, verb) => { const m = Math.max(0, m0 - credit); if (!(m > 0 && come > 0 && per > 0.5)) return null; const ten = slow(m), ex = v2(come / per, ten); return ['Pace', `${verb} ${uTxt(m / per, ten)}${nv && nv.b === 'min' ? ` of ${hw}` : ''}${nv && ex === v2(+nv.r, ten) ? '' : ` · expected ${ex}`}${nv && +nv.s > 0 ? ` · so far ${v2(+nv.s, ten)}` : ''}`]; };
     const normRow = m0 => { if (!nv || !(+nv.r > 0) || !(come > 0)) return null; const m = Math.max(0, m0 - credit), l = nv.b === 'clock' && left != null ? left / 60 : +nv.l, tm = nv.b === 'min' ? (l < 1 ? '&lt;1m' : `~${Math.round(l)}m`) : nv.b === 'outs' ? `~${Math.max(1, Math.round(l))} outs` : nv.b === 'inn' ? `~${+l.toFixed(1)} innings left` : nvClk(l * 60); return ['Normal', `${uTxt(+nv.r, per > 0.5 && m > 0 && slow(m))}, ${esc(nv.w)} · ${tm}${nv.y ? `: ${esc(nv.y)}` : ''}`]; };
-    const goodRow = (m0, un, own1) => { const m = Math.max(0, m0 - credit); if (!nv || !(+nv.r > 0) || !(come > 0) || !(m > 0)) return null; const l = nv.b === 'clock' && left != null ? left / 60 : +nv.l, x = m / l / +nv.r; return x > 0 && Number.isFinite(x) ? [nvX(x), `normal — ${nvGood(x, un)}${own1 && nv.h ? ' (not on the card: the chance counts more than the pace, and points the other way)' : ''}`] : null; };
+    const goodRow = (m0, un, own1) => { const m = Math.max(0, m0 - credit); if (!nv || !(+nv.r > 0) || !(come > 0) || !(m > 0)) return null; const l = nv.b === 'clock' && left != null ? left / 60 : +nv.l, x = m / l / +nv.r; return x > 0 && Number.isFinite(x) ? [nvX(x), `normal — ${nvGood(x, un)}${own1 && nv.h ? ` (not on the card: ${+nv.h === 2 ? 'too near an even chance to say' : 'the chance counts more than the pace, and points the other way'})` : ''}`] : null; };
     const fbR = NV_FB[d.fb] ? [`(${NV_FB[d.fb][0]})`, esc(NV_FB[d.fb][1])] : null;
     if (alt && Number.isFinite(alt.v)) { // ── the alt line under the pointer
       const X = alt.v, rows = [], Lc = popLine(d).Lc, rung = !mar && over && /\+$/.test(d.ln || '');
@@ -27105,11 +27145,11 @@ Answer with the JSON object described by the response format.`;
       const top = `${alt.own ? "Your pick's line" : 'This line' /* (1.70.7 F36: never "Alt line" — and not "Safer line": the line under the finger can be the harder one) */} <b>${esc(altTxt)}</b>`;
       let need;
       if (mar) { const m = Math.floor(X) + 1; need = m > 0 ? `${who}must win by ${m}+` : m === 0 ? `${who}must not lose` : `${who}can lose by up to ${-m}`; const fr = Math.floor(X - n.have) + 1; need += fr > 0 ? ` — must outscore the other side by ${fr}+ from here` : fr === 0 ? ' — must not be outscored from here' : ` — can be outscored by up to ${-fr} from here`; }
-      else if (over) { const m = Math.floor(X - n.have) + 1; need = m > 0 ? `needs ${m} more` : `already past it (has ${bandNum(n.have)})`; }
-      else need = popRoom(X, n.have); // (review: a whole-number Under counts its room as the tracker does — a push on the line)
+      else if (over) { const m = more(X); need = m > 0 ? `needs ${m} more` : `already past it (has ${bandNum(n.have)})`; }
+      else need = popRoom(X, n.have, true, u); // (review: a whole-number Under counts its room as the tracker does — a push on the line)
       if (leftTxt) need += left != null ? ` · ${clockTxt(left)} left` : ` · ${leftTxt}`;
       rows.push(['From now', esc(need)]);
-      if (!mar && over) { const m = Math.floor(X - n.have) + 1; for (const pr of [paceRow(m, 'needs'), m > 0 ? normRow(m) : null, m > 0 ? goodRow(m, false, alt.own) : null]) if (pr) rows.push(pr); } // (one unit for both: a minute, or per 10 minutes for the slower counts — threes, rebounds a side, goals)
+      if (!mar && over) { const m = more(X); for (const pr of [paceRow(m, 'needs'), m > 0 ? normRow(m) : null, m > 0 ? goodRow(m, false, alt.own) : null]) if (pr) rows.push(pr); } // (one unit for both: a minute, or per 10 minutes for the slower counts — threes, rebounds a side, goals)
       if (fbR) rows.push(fbR);
       { const dp = proj - X, a = Math.abs(dp) < 0.05 ? 0 : Math.abs(dp), won = mar || over ? dp > 0 : dp < 0;
         rows.push(['On track for', `${esc(vTxt(proj))} — ${!a ? 'right on it' : `${f1(a)} ${won ? (mar ? 'clear of it' : over ? 'past it' : 'under it') : (mar ? 'short of it' : over ? 'short of it' : 'over it')}`}`]); }
@@ -27130,9 +27170,9 @@ Answer with the JSON object described by the response format.`;
     if (L != null) rows.push([mar ? 'Needs' : 'Line', `${esc(mar ? d.tw || d.ln : d.ln || bandNum(L))} — ${rangeWhere(Lc)}`]);
     const sw = (band[1] - band[0]) / 2; if (sw > 0) rows.push(['Swing', `about ±${f1(sw)} is normal from here`]);
     if (L != null) {
-      const need = mar || over ? Math.floor(Lc - n.have) + 1 : Math.ceil(L - n.have - 1e-9) - 1; // (whole numbers: an Over 22.5 at 14 needs 9; an Under 22.5 has room for 8; a margin must end past its line)
+      const need = mar ? Math.floor(Lc - n.have) + 1 : over ? more(Lc) : u * (Math.ceil((L - n.have) / u - 1e-9) - 1); // (whole numbers: an Over 22.5 at 14 needs 9; an Under 22.5 has room for 8; a margin must end past its line)
       const toCome = proj - n.have, comeTxt = mar ? `on track to ${toCome < -0.05 ? 'give up' : 'gain'} ${f1(Math.abs(toCome))}` : `on track for ${f1(Math.max(0, toCome))} more`; // (1.38 review: what the projection holds beyond what he has — a held count's credit since the box included, so Now + To come = Projected; the Pace row's rate is the time-proportional rest)
-      const needTxt = mar ? (need > 0 ? `must gain ${need}` : `can give up ${-need}`) : over ? (need > 0 ? `needs ${need} more` : 'already past it') : popRoom(L, n.have, false);
+      const needTxt = mar ? (need > 0 ? `must gain ${need}` : `can give up ${-need}`) : over ? (need > 0 ? `needs ${need} more` : 'already past it') : popRoom(L, n.have, false, u);
       rows.push(['To come', `${needTxt} · ${comeTxt}`]);
       if (!mar) for (const pr of [paceRow(need, over ? 'needs' : 'room for'), need > 0 ? normRow(need) : null, need > 0 ? goodRow(need, !over, true) : null]) if (pr) rows.push(pr);
       if (fbR) rows.push(fbR);
@@ -34520,7 +34560,7 @@ Answer with the JSON object described by the response format.`;
       if (n && Number.isFinite(+n.have) && Number.isFinite(+n.more)) {
         const nvD = nvOf(n, t, false, x.rec, x.pct / 100); // (1.72.0 (R): the owner's ruling — 1.64.3's pace-so-far figure is gone, its place the line's need against the pre-game rate — nvOf)
         const tdx = trdTxt(n); // (1.66.0 (b): a total whose number has been moving one way says so)
-        path = `On track for ${scalpNum(+n.have + +n.more)} ${GL_SAY[x.st.gl] || (x.st.gl ? GL_SAY.learn : 'at the reading\'s rate')} from here${nvD ? ` — ${nvHtml(nvD, n)}` : ''} · ${tdx ? `<span class="trd t-mid">${esc(tdx)}</span> · ` : ''}`;
+        path = `On track for ${scalpNum(+n.have + +n.more)} ${GL_SAY[x.st.gl] || (x.st.gl ? GL_SAY.learn : 'at the reading\'s rate')} from here${nvD ? ` — ${nvHtml(nvD, n)}` : n.needTxt ? ` — ${esc(n.needTxt)}${/ still to start$/.test(String(n.leftTxt || '')) ? `, ${esc(n.leftTxt)}` : ''}` : ''} · ${tdx ? `<span class="trd t-mid">${esc(tdx)}</span> · ` : ''}`;
       }
       const side = tg ? (tg.over ? 'Over' : 'Under') : '', aim = atBar && x.midOf ? `<b>a pick now too</b> — ${TB}%+ and past its likely range; the card above is the other side (${esc(ky(pickShown(x.midOf.t.market, x.midOf.t.promoted ? x.midOf.t.alt_pick : x.midOf.t.pick, names), x.rec))}), and both can win` : atBar ? `<b>${TB}%+ now on its own line</b> — nothing to wait for` /* (1.58.2: it has reached the bar where it stands) */ : !tg ? 'the reading\'s numbers can\'t price another line of it' : tg.won ? (tg.sure ? `the nearest line at ${TB}%+ (${side} ${tg.L}) can't lose now by the reading's numbers — nothing to wait for` /* (1.70.1 (n): open, but at 100% by them — never "no line still open reaches") */ : `no line still open reaches ${TB}% by the reading's numbers now — the nearest that does (${side} ${tg.L}) is already won`) : tg.none && !tg.K ? `it has no ${tg.over ? 'lower' : 'higher'} line to wait for` : tg.none && tg.low ? `no lower line of it reaches ${TB}% by the reading's numbers${inPlay ? ' now' : ''} — nothing to wait for` : tg.none ? `no line within ${tg.K} of it reaches ${TB}% by the reading's numbers${inPlay ? ' now' : ''}` : `<b class="wto">${TB}%+ at ${side} ${tg.L} or ${tg.over ? 'lower' : 'higher'}</b>${tg.c != null ? ` (${tg.c}%)` : ''} — wait for the ${inPlay ? 'live ' : ''}line to ${tg.over ? 'drop' : 'rise'} there`;
       let dl = { html: '', book: null, drop: false };

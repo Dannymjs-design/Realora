@@ -129,17 +129,19 @@ const H1 = 3600e3;
   const bB = mkBox({ secs: s2, on: [6, 7, 8, 9, 10, 21, 22, 23, 24, 25], off: { 1: atA - 60e3, 2: atA - 60e3, 3: atA - 60e3, 4: atA - 60e3, 5: atA, 26: atA - 600e3, 27: atA - 600e3, 28: atA - 600e3 }, at: atB });
   on(gm(3, 2, 10, 31, 85), bA); live(); // (this tab's first box: the moment the last of WIS's starters sat is one it saw)
   on(gm(3, 1, 40, 31, 85), bB); const L1 = live(), n1 = txt(L1.notes);
-  T('5. a rout: one note on the LIVE line — "WIS up 54 · WIS\'s starters on the bench since … · DSU\'s starters still on"', () => [/^WIS up 54 · WIS's starters on the bench(?: since [^·]+)? · DSU's starters still on$/.test(n1), n1 || L1.h.slice(0, 300)]);
+  // (moved by 1.72.0, C2-4: the note says too whose minutes are trimmed — the cards leave the blowout's words to it, and nothing said why a man's
+  //  minutes were short; both sides' players are cut at 54 up, as they were in 1.71.2)
+  T('5. a rout: one note on the LIVE line — "WIS up 54 · WIS\'s starters on the bench since …, minutes trimmed · DSU\'s starters still on, minutes trimmed"', () => [/^WIS up 54 · WIS's starters on the bench(?: since [^·,]+)?, minutes trimmed · DSU's starters still on, minutes trimmed$/.test(n1), n1 || L1.h.slice(0, 300)]);
   T('…and floorHeadHtml\'s own line isn\'t said beside it ("all five starters on the bench" once, in the note\'s words)', () => [!/all five starters/.test(n1) && (n1.match(/WIS up 54/g) || []).length === 1, n1]);
   const c1 = (() => { try { return String(S.trackHtml(t1, true, pre)); } catch (e) { return `ERR ${e && e.message}`; } })(), tr1 = (() => { try { return S.trackPick(t1, true, pre, S.cur.game, S.cur.liveBox); } catch { return null; } })();
   T('…her card draws no blowout badge and says no blowout words — her own state: on the bench', () => [!badgeOf(c1) && !/up 54|a blowout|starters sit/i.test(txt(c1)) && /on the bench/.test(txt(c1)), [badgeOf(c1), txt(c1).slice(0, 220)]]);
   T('(guard) the price is the tracker\'s as before: its own line still takes the blowout in', () => [!!tr1 && /a blowout|garbage time|likely done/.test(String(tr1.txt || '')), tr1 && tr1.txt]);
   // at the break between the 3rd and the 4th: the lead and the blowout's own words — no floor read at a break
   on(gm(3, 0, 0, 31, 85), bB); const n2 = txt(live().notes);
-  T('…at the break: "WIS up 54 · a blowout: WIS\'s starters likely sit" (blowRest\'s own rule)', () => [n2 === 'WIS up 54 · a blowout: WIS\'s starters likely sit', n2]);
+  T('…at the break: "WIS up 54 · a blowout: WIS\'s starters likely sit" (blowRest\'s own rule), and DSU\'s "minutes trimmed" (1.72.0, C2-4)', () => [n2 === 'WIS up 54 · a blowout: WIS\'s starters likely sit · DSU\'s starters\' minutes trimmed', n2]);
   // a box with no floor stamps: the same words
   on(gm(4, 6, 0, 31, 85), bB.map(b => ({ ...b, onCourtAt: null }))); const n3 = txt(live().notes);
-  T('…Real\'s floor not read (no stamps): "WIS up 54 · a blowout: WIS\'s starters likely sit"', () => [n3 === 'WIS up 54 · a blowout: WIS\'s starters likely sit', n3]);
+  T('…Real\'s floor not read (no stamps): "WIS up 54 · a blowout: WIS\'s starters likely sit", the same', () => [n3 === 'WIS up 54 · a blowout: WIS\'s starters likely sit · DSU\'s starters\' minutes trimmed', n3]);
   // a lead short of a rout's cut: no note
   on(gm(3, 6, 0, 50, 64), bB); const n4 = txt(live().notes);
   T('(guard) up 14 with 16 minutes left: no blowout note', () => [!/up 14/.test(n4), n4]);

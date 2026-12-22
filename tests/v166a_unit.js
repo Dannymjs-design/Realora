@@ -76,7 +76,10 @@ const frames = list => ({ stats: { differential: { scrubFrames: list.map(([m, a,
   const S = live(['propMinsOf', 'floorRest', 'blowRest']);
   const g = game(4, 6, 0, 31, 82); // (34:00 played, 6:00 left — the last FLOOR_DONE minutes)
   const bx = BOX_NOW.map(r => (r.playerId === 21 ? { ...r, minutes: 29, seconds: 0, statValues: r.statValues.map(v => (v.label === 'min' ? { ...v, value: 29 } : v)) } : r));
-  onScreen(S, g, bx, rec0());
+  // (1.72.0, C2-4: the card's words come off only where the LIVE line's note has them — a card of the side cut in the newest reading —, so the
+  //  reading on screen holds the line the card is of, as it always does on the panel; it had none)
+  const recP = () => { const r = rec0(); r.pred.player_props = [PP('Kay Starr', 'Points', 'under', 14.5)]; return r; };
+  onScreen(S, g, bx, recP());
   let pm = null; try { pm = S.propMinsOf(PP('Kay Starr', 'Points', 'under', 14.5), rec0(), null); } catch (e) { pm = { err: e.message }; }
   const fr = (() => { try { const b = bx.find(r => r.playerId === 21); return S.floorRest(rec0(), g, bx, b, 'ncaaw', S.blowRest(rec0(), g, bx, b, 'ncaaw', {})); } catch { return null; } })();
   T('(guard) the card calls her likely done: "on the bench in garbage time: HOM up 51, likely done"', () => [!!fr && fr.sat === true && /likely done/.test(fr.txt), fr && fr.txt]);
@@ -86,7 +89,7 @@ const frames = list => ({ stats: { differential: { scrubFrames: list.map(([m, a,
   //  "likely done" (the guard above) and the blowout's kind, which takes the blowout's words off its line.)
   T('2. no blowout badge on her card ("HOM up 51 · Starr about 32 min" is gone) — the blowout kind kept, its words empty', () => [!m && !!pm?.b && pm.b.k === 'blow' && !pm.b.txt, pm]);
   const g2 = game(4, 9, 0, 40, 70), bx2 = BOX_NOW.map(r => ({ ...r, onCourtAt: new Date(STAMP0 + 600000).toISOString() })); // (up 30 with 9:00 left, every starter on: no "likely done")
-  onScreen(S, g2, bx2.slice(0, 5).concat(bx2.slice(10, 15)).concat(bx2.slice(5, 10).map(r => ({ ...r, onCourtAt: new Date(STAMP0).toISOString() }))).concat(bx2.slice(15)), rec0());
+  onScreen(S, g2, bx2.slice(0, 5).concat(bx2.slice(10, 15)).concat(bx2.slice(5, 10).map(r => ({ ...r, onCourtAt: new Date(STAMP0).toISOString() }))).concat(bx2.slice(15)), recP());
   let pm2 = null; try { pm2 = S.propMinsOf(PP('Kay Starr', 'Points', 'under', 14.5), rec0(), null); } catch (e) { pm2 = { err: e.message }; }
   T('…a starter on the floor in a rout: no blowout badge either (1.69.0 (k): it kept the badge\'s "about N min")', () => [!pm2?.b || pm2.b.k !== 'blow' || !pm2.b.txt || !!pm2.b.ft, pm2]);
 }
