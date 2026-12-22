@@ -97,7 +97,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     //  clock is seen sooner than on 1.70.11)
     const s0 = ((await grab()) || [])[2];
     Object.assign(clock, { running: true, at: Date.now(), left: game.timeRemainingMinutes * 60 + game.timeRemainingSeconds });
-    for (let i = 0; i < 30; i++) { await sleep(500); const g = await grab(); if (g && g[2] !== s0) break; }
+    // (1.71.2: …and for a sighting of it RUNNING — 2+ s gone since the stopped clock. A read landing 0.5 s after the clock starts says 1 s gone in the 4 since
+    //  the last one: a clock mostly stopped, which the panel holds until its next read — rightly; this test then watched it for 1.3 s and called it stuck,
+    //  2 runs in 3 on 1.71.1 too)
+    for (let i = 0; i < 40; i++) { await sleep(500); const g = await grab(); if (g && +s0 - +g[2] >= 2) break; }
     let a = null, b2 = null;
     for (let i = 0; i < 8; i++) { a = await grab(); await sleep(1300); /* (1.70.0: the clock in Real's form — whole seconds since 1.69.0 (h1) —, so 1.3 s apart as combos.js: 0.7 s can fall inside one second shown) */ b2 = await grab(); if (a && b2 && a[2] === b2[2]) break; }
     check('…their live lines\' clock and projection move on their own while Real\'s clock runs, as Claude\'s do (1.38: a count held from Real\'s box — data-hd — keeps its projection until the next box — only its clock is checked)', !!a && !!b2 && a[2] === b2[2] && a[0] !== b2[0] && (!!a[3] || a[1] !== b2[1]), { before: a, after: b2 });

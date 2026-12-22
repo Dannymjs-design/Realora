@@ -303,7 +303,7 @@ async function sxScenario(B, device) {
   /** the explorer's page as it settles: its text unchanged for 2.5 s (45 s at most) */
   const steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
   const sxGo = async sel => { const ok = await H.click(S.page, sel); if (!ok) console.log(`   (the stat explorer: ${sel} not found)`); await H.sleep(300); await steady(); return ok; };
-  const team = async (re) => { await sxGo('[data-act="sxEnt"][data-v="t"]'); const ok = await H.clickText(S.page, '[data-act="sxPick"]', re); if (!ok) console.log(`   (the stat explorer: no team ${re.source} to pick)`); await H.sleep(300); await steady(); };
+  const team = async (re) => { const ok = await H.clickText(S.page, '[data-act="sxPick"]', re); if (!ok) console.log(`   (the stat explorer: no team ${re.source} to pick)`); await H.sleep(300); await steady(); };
   const opened = async (g) => { await S.open(g, 0); await H.until(async () => !!S.store[`pred:${g.sport}:${g.id}`], 90000); await waitIdle(S); await H.sleep(1200); await unfold(S); };
   try {
     S.latency = 300;
@@ -318,7 +318,7 @@ async function sxScenario(B, device) {
       await H.sleep(500); await steady(); await capture(S, 'sx-player-bar', { wait: 800 });
       await H.click(S.page, '[data-act="sxBar"][data-g=""]'); await H.sleep(300);
     }
-    await sxGo('[data-act="sxPart"][data-v="q1"]'); await steady(60000);
+    await sxGo('[data-act="sxPart"][data-v="open"]'); await sxGo('[data-act="sxPart"][data-v="q1"]'); await steady(60000); // (1.71.2: the periods behind "Full ▾")
     await capture(S, 'sx-player-1q', { wait: 1200 });
     // ---- back to the panel, then 🔍: the search page
     await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(600);

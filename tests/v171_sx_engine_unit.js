@@ -231,8 +231,10 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     check('2h nothing to count: no number anywhere, nothing NaN', !BAD.test(JSON.stringify(S.sxCalc([g(null)], 3.5, 'o', 'n', null))) && S.sxCalc([], 3.5).avg === null);
     const sel = { k: 'p', sp: 'nba', id: '101', n: 'Avery Stone' };
     const sn = S.sxSnaps(sel, { stat: 'pts', part: 'full', from: { mk: 'Points', line: 26.5, proj: 27.3 } }, [g(30), g(24), g(11)]);
-    check('2i the lines to snap to: the deep link\'s own (26.5) and the projection (27.3 → 27.5) for the same stat; L10 median 24 → 24.5 (a whole number goes up the half); the season average 21.7 → 21.5',
-      JSON.stringify(sn) === JSON.stringify([{ k: 'posted', label: 'Posted', v: 26.5 }, { k: 'proj', label: 'Proj', v: 27.5, x: 27.3 }, { k: 'l10', label: 'L10', v: 24.5 }, { k: 'szn', label: 'SZN', v: 21.5 }]), sn); // (1.71.1: the projection's own number kept as x — its chip says "Proj 27.3", a tap sets 27.5)
+    // (1.71.2, F13: the averages say so and say their own number — "Avg last 3 21.7", a tap sets 21.5 —, the last 10's the mean the owner asked
+    //  for, not a median under a bare "L10"; F17: the card's own line is "Card"; the season's left out where its games are the same ones)
+    check('2i the lines to snap to: the card\'s own (26.5) and the projection (27.3 → 27.5) for the same stat; the average of the last 3 (21.7 → 21.5), and no season\'s chip for the same three games',
+      JSON.stringify(sn.map(x => ({ ...x, ...(x.x != null ? { x: Math.round(x.x * 10) / 10 } : {}) }))) === JSON.stringify([{ k: 'posted', label: 'Card', v: 26.5 }, { k: 'proj', label: 'Proj', v: 27.5, x: 27.3 }, { k: 'l10', label: 'Avg last 3', v: 21.5, x: 21.7 }]), sn);
     check('2j …not the deep link\'s own for another stat or part (rebounds; points 1Q); a margin snaps to the line that pushes at it (a median of +2 → −2); a yes / no has none',
       !S.sxSnaps(sel, { stat: 'reb', part: 'full', from: { mk: 'Points', line: 26.5 } }, [g(9)]).some(x => x.k === 'posted') && !S.sxSnaps(sel, { stat: 'pts', part: 'q1', from: { mk: 'Points', line: 26.5 } }, [g(9)]).some(x => x.k === 'posted')
       && S.sxSnaps({ k: 't', sp: 'nba', id: '1' }, { stat: 'mar', lens: 'game' }, [g(6), g(-2)])[0].v === -2 && !S.sxSnaps(sel, { stat: 'dd' }, [g(1)]).length);
@@ -316,7 +318,7 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     let b = S.sxSeries(sel, { stat: 'pts', part: 'full', sea: 'both' });
     check('4g Season "both": last season\'s log is read only now (one GET) — this season\'s games at once, the page says it is reading last season', b.st === 'load' && /Reading last season…/.test(b.note) && b.games.length === 3 && !BAD.test(b.note), b.note);
     await wait(400); b = S.sxSeries(sel, { stat: 'pts', part: 'full', sea: 'both' });
-    check('4h …then 4 games, this season\'s and last (9), and the note says so', b.st === 'ok' && b.games.map(g => g.v).join() === '11,24,30,9' && /This season and last/.test(b.note) && n(/season=2026&limit=200$/) === 1, { v: b.games.map(g => g.v), note: b.note });
+    check('4h …then 4 games, this season\'s and last (9) (1.71.2: the page\'s own words say which season — the answer line, the filter, the caption — so the note says it no more)', b.st === 'ok' && b.games.map(g => g.v).join() === '11,24,30,9' && !b.note && n(/season=2026&limit=200$/) === 1, { v: b.games.map(g => g.v), note: b.note });
     let w = S.sxSeries(sel, { stat: 'pts', part: 'full', wo: { id: '103', n: 'Casey Reed', on: 'with' } });
     check('4i With a teammate: his log read only once chosen (the page waits)', w.st === 'load' && /Casey Reed/.test(w.note), w.note);
     await wait(400); w = S.sxSeries(sel, { stat: 'pts', part: 'full', wo: { id: '103', n: 'Casey Reed', on: 'with' } });
@@ -340,7 +342,7 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     const bt = calls.length;
     let te = S.sxEnt(tsel); await wait(500); te = S.sxEnt(tsel);
     check('4o opening a team: its season feed and its schedule (2 GETs); its record 2-1, its rank (the game on screen\'s), its next game from the schedule',
-      calls.length - bt === 2 && te.st === 'ok' && te.card.rec === '2-1' && te.card.rank === 4 && /AAA vs DDD/.test(te.card.next.txt), { reads: calls.slice(bt).map(c => c.p), card: te.card });
+      calls.length - bt === 2 && te.st === 'ok' && te.card.rec === '2-1' && te.card.rank === 4 && /AAA vs DDD/.test(te.card.next.txt) && te.card.next.opp === 'DDD' /* (1.71.2's review: the page names him where no game of the sample is against him) */, { reads: calls.slice(bt).map(c => c.p), card: te.card });
     const T1 = (stat, lens, part = 'full', x = {}) => S.sxSeries(tsel, { stat, lens, part, ...x }), vs = r2 => r2.games.map(g => g.v).join();
     check('4p For / Against / Game from the schedule\'s scores (no read): points 110, 98, 120; allowed 100, 104, 118; totals 210, 202, 238; margins 10, −6, 2',
       vs(T1('pts', 'for')) === '110,98,120' && vs(T1('pts', 'against')) === '100,104,118' && vs(T1('tot', 'game')) === '210,202,238' && vs(T1('mar', 'game')) === '10,-6,2' && calls.length - bt === 2,
@@ -350,7 +352,7 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     check('4q rebounds For: the season\'s team box game by game — one read for the season: 45, 38, 41', vs(rf) === '45,38,41' && calls.length - bt2 === 1 && /^\/teamstretch\/1\//.test(calls[bt2].p), { v: vs(rf), reads: calls.slice(bt2).map(c => c.p) });
     const bt3 = calls.length;
     let ra = T1('reb', 'against'); await wait(900); ra = T1('reb', 'against');
-    check('4r rebounds Against: each game\'s box (3 reads, the newest 20 at most): 40, 50, 44; the note counts them', vs(ra) === '40,50,44' && calls.length - bt3 === 3 && /Against: 3 of 3 games' box scores read/.test(ra.note), { v: vs(ra), note: ra.note });
+    check('4r rebounds Against: each game\'s box (3 reads, the newest 20 at most): 40, 50, 44; every one read, nothing to say (1.71.2, F43: the note counts them only while some are missing)', vs(ra) === '40,50,44' && calls.length - bt3 === 3 && ra.have === 3 && ra.want === 3 && !ra.note, { v: vs(ra), note: ra.note });
     const bt4 = calls.length;
     const q1f = T1('pts', 'for', 'q1'), q1a = T1('pts', 'against', 'q1'), h1t = T1('tot', 'game', 'h1'), q1m = T1('mar', 'game', 'q1'), trb = T1('treb', 'game');
     check('4s the 1Q from the boxes already read (no read): For 30, 20, 28; Against 25, 26, 30; the 1H total 105, 102, 116; the 1Q margin 5, −6, −2; both sides\' rebounds 85, 88, 85',
@@ -384,11 +386,11 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     let sr = S.sxSearch('av', 'nba', 'p');
     check('4aa a search: the players the panel already knows answer at once (Avery Stone, from his card)', sr.items.some(x => x.id === '101' && x.n === 'Avery Stone'), sr.items);
     await wait(400); sr = S.sxSearch('av', 'nba', 'p');
-    check('4ab Real refuses the search (401): search on Real off for the tab, said once — the known players still listed', S.sxSearchOff === true && /isn't available on this tab/.test(sr.note) && sr.items.some(x => x.id === '101') && calls.slice(bs).length === 1 && /\/players\/sport\/nba\/search\?query=av$/.test(calls[bs].p), { off: S.sxSearchOff, note: sr.note, reads: calls.slice(bs).map(c => c.p) });
+    check('4ab Real refuses the search (401): search on Real off for the tab, said once — the known players still listed', S.sxSearchOff === true && /isn't available on this tab/.test(sr.note) && sr.items.some(x => x.id === '101') && calls.slice(bs).length === 2 && /\/players\/sport\/nba\/search\?query=av$/.test(calls[bs].p) && /\/teams\/sport\/nba\/search\?query=av$/.test(calls[bs + 1].p) /* (1.71.2, F20: players and teams asked together, in one sport) */, { off: S.sxSearchOff, note: sr.note, reads: calls.slice(bs).map(c => c.p) });
     check('4ac …never taken for the sign-in expiring: no note in the problem log, Real still readable', JSON.stringify(Object.keys((S.diag && S.diag.items) || {})) === ds && S.canRead() === true, { diag: Object.keys((S.diag && S.diag.items) || {}) });
     S.sxSearch('ave', 'nba', 'p'); S.sxSearch('stone', 'nba', 'p'); await wait(300);
     const b4 = calls.length; S.sxEnt({ k: 'p', sp: 'nba', id: '150', n: 'Quiet Bench' }); S.sxTeammates(sel); await wait(200);
-    check('4ad …and no search read after (more typing): one read in all; the other reads go on', calls.slice(bs).filter(c => /search/.test(c.p)).length === 1);
+    check('4ad …and no search read after (more typing): the first two in all; the other reads go on', calls.slice(bs).filter(c => /search/.test(c.p)).length === 2);
     check('4ae one letter: "Type 2 letters or more"', /2 letters/.test(S.sxSearch('a', 'nba', 'p').note));
     check('4af only ever GET', calls.every(c => c.m === 'GET'), [...new Set(calls.map(c => c.m))]);
   }
@@ -396,21 +398,21 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     const calls2 = [];
     const S2 = load(['sxSearch', 'view', 'cur', 'wrappedFetch', '~sxSearchOff'], {}, { file: process.env.RP_FILE || undefined,
       win: { Response: class { json() { return Promise.resolve({}); } }, location: { reload() {} }, addEventListener() {} },
-      fetch: async url => { url = String(url); if (/livefeed/.test(url)) return RJ(200, {}); const p = url.replace('https://web.realapp.com', ''); calls2.push(p); await wait(5); return RJ(200, { players: [{ id: 777, firstName: 'Tara', lastName: 'Quinn', position: 'F', team: 'BBB', teamId: 2 }] }); },
+      fetch: async url => { url = String(url); if (/livefeed/.test(url)) return RJ(200, {}); const p = url.replace('https://web.realapp.com', ''); calls2.push(p); await wait(5); return RJ(200, /\/teams\//.test(p) ? { teams: [{ id: 55, key: 'TAR', name: 'Tarantulas' }] } : { players: [{ id: 777, firstName: 'Tara', lastName: 'Quinn', position: 'F', team: 'BBB', teamId: 2 }] }); },
       doc: { hidden: false, readyState: 'interactive', addEventListener() {} }, setTimeout: ST });
     await S2.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok' } });
     S2.view.open = true; S2.view.sx = { mode: 'p' };
     let r = S2.sxSearch('ta', 'nba', 'p'); await wait(300); r = S2.sxSearch('ta', 'nba', 'p');
-    check('4ag a search Real answers: its players listed (name, position · team)', r.remote && r.items.some(x => x.id === '777' && x.n === 'Tara Quinn' && x.sub === 'F · BBB') && calls2.length === 1, r);
+    check('4ag a search Real answers: its players listed (name, position · team), then its teams (1.71.2, F20)', r.remote && !r.err && r.items.some(x => x.id === '777' && x.n === 'Tara Quinn' && x.sub === 'F · BBB') && r.items.findIndex(x => x.id === '55' && x.k === 't') > r.items.findIndex(x => x.id === '777') && calls2.length === 2, r);
     r = S2.sxSearch('tar', 'nba', 'p'); await wait(200); r = S2.sxSearch('tara q', 'nba', 'p');
-    check('4ah typing on: the kept shorter answer (under 20 names) filtered — no new read', calls2.length === 1 && r.items.some(x => x.id === '777'), calls2);
+    check('4ah typing on: the kept shorter answer (under 20 names) filtered — no new read', calls2.length === 2 && r.items.some(x => x.id === '777'), calls2);
   }
 
   /* ======== 5. empty data, and nothing odd drawn */
   {
     const q = { k: 'p', sp: 'nba', id: '150', n: 'Quiet Bench' };
     const e = S.sxSeries(q, { stat: 'pts' });
-    check('5a a season with no games: said, with the way out', e.st === 'ok' && !e.games.length && e.note === 'No games played this season — try Season: Last', e);
+    check('5a a season with no games: said, with the way out', e.st === 'ok' && !e.games.length && e.note === 'No games played this season' /* (1.71.2, F33: the page's own button is the way out) */, e);
     const t = S.sxSeries({ k: 't', sp: 'tennis', id: '9' }, { stat: 'gw' });
     check('5b a tennis or golf "team": none — "look up a player"', /Tennis has no team numbers — look up a player/.test(t.note), t.note);
     const m = S.sxSeries(sel, { stat: 'min', part: 'q1' });
@@ -505,6 +507,24 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     check('8g F6: With a teammate — only the game they played on the same side (11), never the meeting before the trade (22); Without — his games for his team now without him (22), never his old team\'s (33)',
       w6.games.map(g => g.v).join() === '11' && o6.games.map(g => g.v).join() === '22', [w6.games.map(g => g.v), o6.games.map(g => g.v), w6.st, w6.note, calls6]);
   }
+  { // 1.71.2's review: a feed that failed is failed, never "still being read"; tonight's number reads nothing
+    const D7 = i => `2027-01-${String(20 - i).padStart(2, '0')}`, L7 = { statsInfo: { season: 2027 }, playerBoxScores: Array.from({ length: 4 }, (_, i) => logRow(9600 + i, D7(i), { home: !!(i % 2), opp: 2, ok: 'BBB', on: 'Bees', us: 100, them: 90, sv: { min: '30:00', pts: 10 + i, reb: 3, fg: '4/8', '3fg': '1/2', fts: '1/1' } })) };
+    for (const bad of [1, 4]) {
+      const c7 = [], S7 = load(['sxSeries', 'sxEnt', '~sxTonight', 'sxMem', 'view', 'cur', 'wrappedFetch'], {}, { file: process.env.RP_FILE || undefined, win: { Response: class { json() { return Promise.resolve({}); } }, location: { reload() {} }, addEventListener() {} },
+        fetch: async url => { url = String(url); if (/livefeed/.test(url)) return RJ(200, {}); const p = url.replace('https://web.realapp.com', ''); c7.push(p); await wait(5); const m = /^\/games\/(\d+)\/sport\/nba\/feed/.exec(p);
+          return p === '/players/101/sport/nba' ? RJ(200, CARD) : /\/players\/101\/sport\/nba\/seasonfeed/.test(p) ? RJ(200, L7) : m ? (+m[1] - 9600 < bad ? RJ(500, {}) : RJ(200, hoopsFeed())) : RJ(404, {}); }, doc: { hidden: false, readyState: 'interactive', addEventListener() {} }, setTimeout: ST });
+      await S7.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok' } });
+      S7.view.open = true; S7.view.sx = { mode: 'p' }; S7.cur.sport = 'nba';
+      const s7 = { k: 'p', sp: 'nba', id: '101', n: 'Avery Stone', pos: 'G' }; S7.sxEnt(s7); await wait(300); S7.sxEnt(s7);
+      let r7 = S7.sxSeries(s7, { stat: 'pts', part: 'q1' }); for (let i = 0; i < 40 && c7.filter(p => /\/feed/.test(p)).length < 4; i++) { await wait(250); r7 = S7.sxSeries(s7, { stat: 'pts', part: 'q1' }); } await wait(400); r7 = S7.sxSeries(s7, { stat: 'pts', part: 'q1' });
+      check(`9a 1.71.2's review: ${bad} of 4 play feeds refused — the page is done with them (nothing "still being read"), the ${4 - bad} read stand`, r7.busy === 0 && r7.have === 4 - bad && r7.want === 4, { busy: r7.busy, have: r7.have, want: r7.want });
+      if (bad === 1 && S7.sxTonight) { // the held answers gone, the tab on a live game: asked at every draw, it asks Real nothing
+        Object.assign(S7.cur, { game: { id: 1, sport: 'nba', status: 'inprogress', awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'AAA' }, homeTeam: { key: 'BBB' }, period: 2, timeRemainingMinutes: 5, timeRemainingSeconds: 0, awayTeamScore: 40, homeTeamScore: 41 }, liveBox: [{ playerId: 101, teamId: 1, statValues: SV({ min: '15:00', pts: 12 }) }] });
+        S7.sxMem.clear(); const n7 = c7.length; let t7 = null; for (let i = 0; i < 5; i++) t7 = S7.sxTonight(s7, { stat: 'pts', part: 'full' }); await wait(500);
+        check('9b …tonight\'s number, from the box the panel holds (12), with every kept answer run out: not one read', c7.length === n7 && t7 && t7.v === 12, { reads: c7.slice(n7), t7 });
+      }
+    }
+  }
   { // F1: an old sign-in's 401 on search is the sign-in run out — read again with a fresh one, search not turned off
     const calls1 = []; let good = 'tok1'; const t0 = Date.now, D = { off: 0 };
     const S1 = load(['sxSearch', 'view', 'cur', 'wrappedFetch', '~sxSearchOff'], {}, { file: process.env.RP_FILE || undefined,
@@ -520,7 +540,7 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
       setTimeout(() => S1.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok2' } }), 600);
       await wait(2500);
       const r1 = S1.sxSearch('tara', 'nba', 'p');
-      check('8h F1: a search refused with a sign-in old enough to have run out is asked again with the fresh one — Tara Quinn found, search still on', S1.sxSearchOff === false && r1.items.some(x => x.id === '777') && calls1.filter(c => /search/.test(c)).join(' ; ') === '/players/sport/nba/search?query=tara tok1 ; /players/sport/nba/search?query=tara tok2', { off: S1.sxSearchOff, calls1 });
+      check('8h F1: a search refused with a sign-in old enough to have run out is asked again with the fresh one — Tara Quinn found, search still on', S1.sxSearchOff === false && r1.items.some(x => x.id === '777') && calls1.filter(c => /search/.test(c)).join(' ; ') === ['players', 'teams'].map(x => `/${x}/sport/nba/search?query=tara tok1`).concat(['players', 'teams'].map(x => `/${x}/sport/nba/search?query=tara tok2`)).join(' ; '), { off: S1.sxSearchOff, calls1 });
     } finally { Date.now = t0; }
   }
   done();

@@ -16,7 +16,7 @@ const { makeStandIn } = require('../watch/standin.js');
 const FX = require('./fixtures.js');
 
 const ROOT = path.join(__dirname, '..', '..');
-const SCRIPT_FILE = path.join(ROOT, 'real-predictor.user.js');
+const SCRIPT_FILE = process.env.RP_FILE ? path.resolve(process.env.RP_FILE) : path.join(ROOT, 'real-predictor.user.js'); // (RP_FILE: another copy of the script, as the tests take it)
 
 /** The browser: Playwright's Chromium when it resolves (a cloud container has it), else puppeteer's (the CI's browser tests install
  *  puppeteer) — PUPPETEER_EXECUTABLE_PATH, else a Playwright Chromium under /opt/pw-browsers, else puppeteer's own. Never installs one.

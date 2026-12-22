@@ -40,7 +40,7 @@ function mkUi() { const st = () => ({ display: 'none' }); return { head: { inner
 const timers = [];
 const NAMES = ['CSS', 'view', 'cur', 'render', 'onClick', 'glDraw', 'watchBarShow', 'headHtml', 'setUi(v) { ui = v; }', 'setPh(v) { phoneIs = v; }', 'bumpV() { sxVer++; }',
   'setEng(o) { try { for (const [k, f] of Object.entries(o)) { if (k === "sxResolve") sxResolve = f; else if (k === "sxStatOf") sxStatOf = f; else if (k === "sxStats") sxStats = f; else if (k === "sxQuick") sxQuick = f; else if (k === "sxSearch") sxSearch = f; else if (k === "sxEnt") sxEnt = f; else if (k === "sxSeries") sxSeries = f; else if (k === "sxCalc") sxCalc = f; else if (k === "sxSnaps") sxSnaps = f; else if (k === "sxTeammates") sxTeammates = f; else if (k === "sxMatch") sxMatch = f; else if (k === "sxRecentAdd") sxRecentAdd = f; } return true; } catch { return false; } }',
-  'sxBarsSvg', 'sxKpiHtml', 'sxSearchHtml', 'sxDetailHtml', 'sxHeadHtml', 'sxModel', 'sxSig', 'sxAct', 'sxStart', 'sxGo', 'sxFromEl', 'sxDeco', 'sxHeadDeco', 'sxPlLink', 'sxBlank', 'sxNumIn', 'sxLineType', 'sxInput', 'sxBarShow', 'sxPin', 'sxFmt', 'setRead(v) { appHeaders = v ? { x: 1 } : null; }', 'errSet(p, t) { sxErr.set(p, t); }', 'errClear() { sxErr.clear(); }', 'sxFailing', 'setNoKey(v) { settings.noKeyShort = !v; }'];
+  'sxBarsSvg', 'sxKpiHtml', '~sxAvgHtml', '~confClass', 'sxSearchHtml', 'sxDetailHtml', 'sxHeadHtml', 'sxModel', 'sxSig', 'sxAct', 'sxStart', 'sxGo', 'sxFromEl', 'sxDeco', 'sxHeadDeco', 'sxPlLink', 'sxBlank', 'sxNumIn', 'sxLineType', 'sxInput', 'sxBarShow', 'sxPin', 'sxFmt', 'setRead(v) { appHeaders = v ? { x: 1 } : null; }', 'errSet(p, t) { sxErr.set(p, t); }', 'errClear() { sxErr.clear(); }', 'sxFailing', 'setNoKey(v) { settings.noKeyShort = !v; }'];
 const docX = { createElement: tag => El(tag), createTextNode: d => ({ nodeType: 3, data: d }) };
 const L = () => load(NAMES.filter(has), {}, { file: FILE, setTimeout: (f, ms) => { timers.push([f, ms]); return timers.length; }, doc: docX, win: { innerWidth: 1280 } });
 const fire = () => { while (timers.length) timers.shift()[0](); };
@@ -77,7 +77,7 @@ function fresh(o = {}) {
 {
   const { S, eng } = fresh();
   T('0. (guard) the page loads, its engine stand-ins taken', () => [!!S.sxBarsSvg && eng, `${!!S.sxBarsSvg} ${eng}`]);
-  const svg = S.sxBarsSvg(GAMES.slice(0, 10), 19.5, { w: 366, key: 'k', proj: 21.8 });
+  const svg = S.sxBarsSvg(GAMES.slice(0, 10), 19.5, { w: 390, key: 'k', proj: 21.8 }); // (1.71.2: a phone's full width — the line's pill has its own column at the right now)
   const bars = svg.match(/<rect class="b[oupn]( ax)?" /g) || [], hits = svg.match(/<rect class="hit" data-act="sxBar" data-g="\d+"/g) || [];
   T('c1. one bar a game with a number (the game with none has none), one tap column for every game', () => [bars.length === 9 && hits.length === 10, `${bars.length} bars, ${hits.length} taps`]);
   // (a bar's colour by its value: the bars and their value labels are drawn in the same order, a game with a number each)
@@ -86,21 +86,24 @@ function fresh(o = {}) {
   T('c2. an Over: green over the line, red under it, grey a push (24, 18, 19.5 against 19.5)', () => [cls(24) === 'bo' && cls(18) === 'bu' && cls(19.5) === 'bp', `${cls(24)} ${cls(18)} ${cls(19.5)}`]);
   // (1.71.0, the lead's merge: the bars agree with the hit rates over them — green where the side picked wins. An Under at 100% used to draw every bar red)
   T('c3. an Under: green under the line, red over it, a push grey — the bars agree with the hit rates', () => { const u = S.sxBarsSvg(GAMES.slice(0, 10), 19.5, { w: 366, key: 'k', proj: 21.8, side: 'u' }), M = byV(u); return [M.get('24') === 'bu' && M.get('18') === 'bo' && M.get('19.5') === 'bp', `${M.get('24')} ${M.get('18')} ${M.get('19.5')}`]; });
-  T('c4. the dashed threshold sits at the line (top 18 + (30 − 19.5) / 30 × 128 = 62.8) with its pill on the right', () => { const m = /<line class="th" x1="[\d.]+" x2="([\d.]+)" y1="([\d.]+)"/.exec(svg), p = /<rect class="tpb" x="([\d.]+)"[^>]*\/><text class="tpt"[^>]*>19\.5</.exec(svg); return [m && +m[2] === 62.8 && p && +p[1] > +m[1], `${m && m[2]} pill at ${p && p[1]}`]; });
-  T('c5. the projection is a faint dotted line of its own', () => [/<line class="pj" [^>]*y1="([\d.]+)"/.test(svg) && /\.sxc \.pj\{[^}]*stroke-dasharray:1 4/.test(CSS), '']);
+  T('c4. the dashed threshold sits at the line (top 18 + (30 − 19.5) / 30 × 128 = 62.8) with its pill on the right', () => { const m = /<line class="th" x1="[\d.]+" x2="([\d.]+)" y1="([\d.]+)"/.exec(svg), p = /<svg class="sxc sxax"[\s\S]*<rect class="tpb" x="[\d.]+" y="([\d.]+)"[^>]*\/><text class="tpt"[^>]*>19\.5</.exec(svg); return [m && +m[2] === 62.8 && p && Math.abs(+p[1] + 9 - 62.8) < 0.11, `${m && m[2]} pill centred at ${p && +p[1] + 9}`]; }); // (1.71.2, F29: the pill in a column of its own at the right, at the line's height — a long chart scrolls under it no more)
+  T('c5. the projection is a faint dotted line of its own', () => [/<line class="pj" [^>]*y1="([\d.]+)"/.test(svg) && /stroke-dasharray:1 5/.test(rule('.sxc .pj')) && /<line class="pjb"/.test(svg), '']); // (1.71.2, F44: 2 px dots over a dark edge — on a red bar the old ones all but vanished)
   T('c6. under each bar its date and opponent ("12/19 vs BOS" says BOS; an away game "@MIN"), and its minutes', () => [/>12\/20<\/text>/.test(svg) && />BOS<\/text>/.test(svg) && />@MIN<\/text>/.test(svg) && />31m<\/text>/.test(svg) && !/>vs /.test(svg), '']);
   T('c7. oldest on the left, newest on the right', () => { const x = g => +new RegExp(`data-g="${g}" x="([\\d.]+)"`).exec(svg)[1]; return [x(100) > x(105) && x(105) > x(109), `${x(100)} ${x(109)}`]; });
   T('c8. a game with no number: a "–", no bar, still its tap column', () => [/<text class="nv"[^>]*>–<\/text>/.test(svg) && /data-g="106"/.test(svg), '']);
   T('c9. ten games in a desktop panel\'s 380 px column: no scroll box', () => { const s = S.sxBarsSvg(GAMES.slice(0, 10), 19.5, { w: 380, key: 'k' }), w = +/<svg class="sxc" width="(\d+)"/.exec(s)[1]; return [!/class="sxcw sxs"/.test(s) && w <= 380, `${w} px`]; });
   T('c9b. the labels never touch: each column at least as wide as its widest label ("@MIN", "12/20")', () => { const xs = [...svg.matchAll(/<rect class="hit"[^>]* x="([\d.]+)" y="0" width="(\d+)"/g)].map(m => +m[2]); return [xs.length === 10 && xs.every(w => w >= 32), xs.join(',')]; });
   const many = Array.from({ length: 30 }, (_, i) => G(i, 10 + (i % 9))), sv2 = S.sxBarsSvg(many, 14.5, { w: 366, key: 'm' }), W2 = +/<svg class="sxc" width="(\d+)"/.exec(sv2)[1];
-  T('c10. thirty games: a scroll box (wider than the column), each bar 22–44 px, drawn at 1:1 (its viewBox its own size)', () => { const ws = (sv2.match(/<rect class="b[oupn][^"]*" x="[\d.]+" y="[\d.]+" width="(\d+)"/g) || []).map(s => +/width="(\d+)"/.exec(s)[1]); return [/class="sxcw sxs"/.test(sv2) && W2 > 366 && ws.every(w => w >= 22 && w <= 44) && new RegExp(`viewBox="0 0 ${W2} \\d+"`).test(sv2), `${W2} px, bars ${Math.min(...ws)}–${Math.max(...ws)}`]; });
+  // (1.71.2, F29: a season's thirty games fit the column as thin bars, every k-th labelled from the newest; only past 8 px a game does the chart scroll)
+  const barW = s => [...s.matchAll(/<rect class="b[oupn][^"]*" x="[\d.]+" y="[\d.]+" width="([\d.]+)"/g)].map(m => +m[1]);
+  T('c10. thirty games: thin bars that fit the column, no scroll box, drawn at 1:1 (its viewBox its own size)', () => { const ws = barW(sv2); return [!/class="sxcw sxs"/.test(sv2) && W2 <= 366 && ws.length === 30 && ws.every(w => w >= 5) && new RegExp(`viewBox="0 0 ${W2} \\d+"`).test(sv2), `${W2} px, bars ${Math.min(...ws)}–${Math.max(...ws)}`]; });
+  T('c10b. sixty games: a scroll box, 8 px a game', () => { const s = S.sxBarsSvg(Array.from({ length: 60 }, (_, i) => G(i, 10 + (i % 9))), 14.5, { w: 366, key: 'm' }), w = +/<svg class="sxc" width="(\d+)"/.exec(s)[1]; return [/class="sxcw sxs"/.test(s) && w >= 480 && w < 520, `${w} px`]; });
   T('c11. three games: bars as wide as 44 px at most', () => { const s3 = S.sxBarsSvg(GAMES.slice(0, 3), 19.5, { w: 366 }); const ws = (s3.match(/<rect class="b[oupn][^"]*" x="[\d.]+" y="[\d.]+" width="(\d+)"/g) || []).map(s => +/width="(\d+)"/.exec(s)[1]); return [ws.length === 3 && ws.every(w => w <= 44 && w >= 22), ws.join(',')]; });
   T('c12. no text under 11 px: the chart\'s text is 11 px by the stylesheet, and nothing in it sets a size', () => [/font-size:11px/.test(rule('.sxc text')) && !/font-size|style=/.test(svg + sv2), rule('.sxc text')]);
-  T('c13. the tapped game outlined', () => { const s = S.sxBarsSvg(GAMES.slice(0, 10), 19.5, { w: 366, sel: 103 }); return [/<rect class="sel"/.test(s) && (s.match(/<rect class="sel"/g) || []).length === 1 && /<text class="on"[^>]*>12\/17</.test(s), '']; });
+  T('c13. the tapped game outlined', () => { const s = S.sxBarsSvg(GAMES.slice(0, 10), 19.5, { w: 390, sel: 103 }); return [/<rect class="sel"/.test(s) && (s.match(/<rect class="sel"/g) || []).length === 1 && /<text class="on"[^>]*>12\/17</.test(s), '']; });
   const sp = S.sxBarsSvg([G(0, 4), G(1, 3), G(2, 3.5), G(3, -6)], -3.5, { w: 366, kind: 'spread' });
-  // (1.71.1, the owner: the margin's pill says which way it covers — ">+3.5" for a −3.5 spread, never a bare "3.5" beside the caption's "−3.5")
-  T('c14. a spread of −3.5: the threshold at a margin of 3.5 — 4 covers, 3 falls short, 3.5 a push; a loss drawn below the zero line', () => { const M = byV(sp), c = v => M.get(String(v).replace('-', '−')); return [c(4) === 'bo' && c(3) === 'bu' && c(3.5) === 'bp' && c(-6) === 'bu' && /<text class="tpt"[^>]*>&gt;\+3\.5</.test(sp), `${c(4)} ${c(3)} ${c(3.5)} ${c(-6)}`]; });
+  // (1.71.1's ">+3.5" for a −3.5 spread is 1.71.2's "−3.5", F16: the pill, the field and the chips one spread, the words the margin's)
+  T('c14. a spread of −3.5: the threshold at a margin of 3.5 — 4 covers, 3 falls short, 3.5 a push; a loss drawn below the zero line', () => { const M = byV(sp), c = v => M.get(`${v > 0 ? '+' : ''}${v}`.replace('-', '−')); /* (1.71.2: a margin's bars signed, as its log) */ return [c(4) === 'bo' && c(3) === 'bu' && c(3.5) === 'bp' && c(-6) === 'bu' && /<text class="tpt"[^>]*>−3\.5</.test(sp), `${c(4)} ${c(3)} ${c(3.5)} ${c(-6)}`]; });
   const bn = S.sxBarsSvg([G(0, 1), G(1, 0), G(2, 1)], 0.5, { w: 366, kind: 'bin' });
   T('c15. a yes / no stat: Yes and No under no threshold line', () => [/>Yes</.test(bn) && />No</.test(bn) && !/class="th"/.test(bn) && (bn.match(/class="bo"/g) || []).length === 2 && (bn.match(/class="bu"/g) || []).length === 1, '']);
   T('c16. no games, no chart', () => [S.sxBarsSvg([], 10, {}) === '', '']);
@@ -111,15 +114,21 @@ function fresh(o = {}) {
 {
   const { S } = fresh();
   const k = S.sxKpiHtml(ENG.sxCalc(), { win: 'l10', opp: 'all', h2h: 'MIN', kind: 'n', side: 'o', lnTxt: '19.5' });
-  const cell = w => (new RegExp(`data-v="${w}"[^>]*>(?:<i>[^<]*</i>)<b class="([a-z]+)">([^<]*)</b><small>([^<]*)</small>`).exec(k) || []).slice(1).join(' ');
-  T('k1. L5 80% green, L10 56% amber, L15 27% red — each over its hits of the games', () => [cell('l5') === 'hi 80% 4/5' && cell('l10') === 'md 56% 5/9' && cell('l15') === 'lo 27% 3/11', `${cell('l5')} | ${cell('l10')} | ${cell('l15')}`]);
-  T('k2. a window with no games says "—" and 0/0 in the muted colour', () => [cell('l20') === 'na — 0/0', cell('l20')]);
+  const cell = w => (new RegExp(`data-v="${w}"[^>]*>(?:<i>[^<]*</i>)<b class="([a-z-]+)">([^<]*)</b><small>([^<]*)</small>`).exec(k) || []).slice(1).join(' ');
+  // (1.71.2, F14: the pick cards' own colour steps, so 56% is no amber here and red there; F10: a rate is of the games won or lost, a push
+  //  neither — 3 won, 7 lost, 1 pushed is 30%, written 3–7–1)
+  const cc = v => (S.confClass ? S.confClass(v) : '');
+  T('k1. L5 80%, L10 56%, L15 30% — in the pick cards\' own colours, each over its record', () => [cell('l5') === `${cc(80)} 80% 4–1–0` && cell('l10') === `${cc(56)} 56% 5–4–0` && /* (1.71.2's review: one way of writing a record on a page with a push on it) */ cell('l15') === `${cc(30)} 30% 3–7–1`, `${cell('l5')} | ${cell('l10')} | ${cell('l15')}`]);
+  T('k2. a window with no games says "—" and "none" in the muted colour (1.71.2, F42: "0/0" read as a result)', () => [cell('l20') === 'na — none', cell('l20')]);
   T('k3. the window shown lit (L10), H2H against MIN', () => [/class="on" data-act="sxWin" data-v="l10"/.test(k) && /Against MIN/.test(k) && !/data-v="h2h"[^>]*disabled/.test(k), '']);
-  T('k4. AVG MED DIFF STRK: +1.6 green on an Over, red on an Under; "2 over" green on an Over', () => { const u = S.sxKpiHtml(ENG.sxCalc(), { win: 'l10', opp: 'all', kind: 'n', side: 'u' }); return [/<i>DIFF<\/i><b class="hi">\+1\.6</.test(k) && /<i>DIFF<\/i><b class="lo">\+1\.6</.test(u) && /<i>STRK<\/i><b class="hi">2 over</.test(k) && /<i>STRK<\/i><b class="lo">2 over</.test(u) && /<i>AVG<\/i><b>21\.1</.test(k) && /<i>MED<\/i><b>21</.test(k), '']; });
+  // (1.71.2, F15 / F28 / F37: the averages are their own strip under the chart, in plain words; a colour only for a gap of half the games' own
+  //  spread or a run of 3 — "+1.6" over a spread of 5 and "2 over" say nothing yet)
+  const avg = (c, o) => (S.sxAvgHtml ? S.sxAvgHtml({ ...ENG.sxCalc(), ...c }, { kind: 'n', side: 'o', rec: { h: 5, m: 4, p: 0, n: 9 }, ...o }) : '');
+  T('k4. AVG, MEDIAN, VS LINE, STREAK: a gap past half the games\' spread and a run of 3 coloured — green on an Over, red on an Under —, smaller ones not', () => { const a = avg({ sd: 5 }), b = avg({ sd: 2, strk: { n: 3, side: 'o' } }), u = avg({ sd: 2, strk: { n: 3, side: 'o' } }, { side: 'u' }); return [/<i>AVG<\/i><b>21\.1</.test(a) && /<i>MEDIAN<\/i><b>21</.test(a) && /<i>VS LINE<\/i><b>\+1\.6</.test(a) && /<i>STREAK<\/i><b>2 over</.test(a) && /<i>VS LINE<\/i><b class="hi">\+1\.6</.test(b) && /<i>STREAK<\/i><b class="hi">3 over</.test(b) && /<i>VS LINE<\/i><b class="lo">\+1\.6</.test(u) && /<i>STREAK<\/i><b class="lo">3 over</.test(u), txt(a)]; });
   T('k5. no opponent: H2H can\'t be chosen; H2H chosen: it is lit and no window is', () => { const n = S.sxKpiHtml(ENG.sxCalc(), { win: 'l10', opp: 'all', kind: 'n' }), h = S.sxKpiHtml(ENG.sxCalc(), { win: 'l10', opp: 'h2h', h2h: 'MIN', kind: 'n' }); return [/data-v="h2h"[^>]*disabled/.test(n) && /class="on" data-act="sxWin" data-v="h2h"/.test(h) && !/class="on" data-act="sxWin" data-v="l10"/.test(h), '']; });
-  T('k6. a yes / no stat: its rate and run only', () => { const b = S.sxKpiHtml({ ...ENG.sxCalc(), avg: 0.42, strk: { n: 1, side: 'u' } }, { win: 'l10', kind: 'bin', side: 'o' }); return [/class="sxk k2"/.test(b) && /<i>RATE<\/i><b>42%</.test(b) && /1 no</.test(b) && !/AVG/.test(b), '']; });
-  T('k7. no sums at all (Real not read yet): every cell "—", the words clean', () => { const e = S.sxKpiHtml(null, { win: 'l10', opp: 'all', kind: 'n' }); return [!LOOK.test(e) && (e.match(/>—</g) || []).length >= 7, txt(e)]; });
-  T('k8. the colours: 60%+ --ok, 40–60 --mid, under 40 --bad', () => [/color:var\(--ok\)/.test(rule('.sxk .hi')) && /color:var\(--mid\)/.test(rule('.sxk .md')) && /color:var\(--bad\)/.test(rule('.sxk .lo')), '']);
+  T('k6. a yes / no stat: its rate and run only', () => { const b = avg({ strk: { n: 1, side: 'u' } }, { kind: 'bin', rec: { h: 5, m: 7, p: 0, n: 12 } }); return [/class="sxk k2"/.test(b) && /<i>RATE<\/i><b>42%</.test(b) && /<i>STREAK<\/i><b>–</.test(b) /* (1.71.2's review: one game is no streak) */ && !/AVG/.test(b), txt(b)]; });
+  T('k7. no sums at all (Real not read yet): every hit-rate cell "—", the words clean', () => { const e = S.sxKpiHtml(null, { win: 'l10', opp: 'all', kind: 'n' }); return [!LOOK.test(e) && (e.match(/>—</g) || []).length === 6, txt(e)]; });
+  T('k8. the colours: the averages\' --ok and --bad; no in-between shade of their own (1.71.2: the hit rates take the cards\')', () => [/color:var\(--ok\)/.test(rule('.sxk .hi')) && /color:var\(--bad\)/.test(rule('.sxk .lo')) && !rule('.sxk .md'), '']);
 }
 
 // ======== the search page, the detail page
@@ -128,7 +137,8 @@ function fresh(o = {}) {
   S.view.sx = { ...S.sxBlank(), back: {} };
   const h = S.sxSearchHtml();
   T('s1. nothing typed: "This game" — both teams, then its players by team — and the recent lookups', () => [/<div class="sec">This game · SAC @ MIN<\/div>/.test(h) && />Kings<\/button>/.test(h) && />Timberwolves<\/button>/.test(h) && /sxqh[^>]*>SAC</.test(h) && />Anthony Edwards</.test(h) && /<div class="sec">Recent<\/div>/.test(h) && /<b>Connor McDavid<\/b><span class="dim">EDM · C · NHL<\/span>/.test(h), txt(h).slice(0, 300)]);
-  T('s2. the sports: this game\'s first, then all, as a row that scrolls; Players | Teams', () => [/data-sxr="sp"><button class="on" data-act="sxSp" data-v="cur"[^>]*>NBA · this game<\/button><button class="" data-act="sxSp" data-v="all"/.test(h) && /data-act="sxEnt" data-v="p">Players</.test(h), '']);
+  // (1.71.2, F22: with nothing typed the sports and the preference changed nothing — they come with the first two letters)
+  T('s2. a search typed: this game\'s sport first, then all, as a row that scrolls; players or teams first — none of it with nothing typed', () => { S.view.sx.q = 'sa'; const t = S.sxSearchHtml(); S.view.sx.q = ''; return [/data-sxr="sp"><button class="on" data-act="sxSp" data-v="cur"[^>]*>NBA · this game<\/button><button class="" data-act="sxSp" data-v="all"/.test(t) && /data-act="sxEnt" data-v="p"[^>]*>Players first</.test(t) && !/data-act="sx(Sp|Ent)"/.test(h), '']; });
   S.view.sx.q = 'sa';
   const r = S.sxSearchHtml();
   T('s3. a search: one row a result, each one tap (sxPick), another sport named', () => [(r.match(/class="sxi" data-act="sxPick" data-i="\d"/g) || []).length === 2 && /<b>Connor McDavid<\/b><span class="dim">EDM · C · NHL</.test(r) && !/Domantas Sabonis<\/b><span class="dim">[^<]*NBA/.test(r), '']);
@@ -136,17 +146,20 @@ function fresh(o = {}) {
   // the detail
   S.view.sx = { ...S.sxBlank(), mode: 'p', sel: { k: 'p', sp: 'nba', id: 101, n: 'Domantas Sabonis', key: 'SAC', tid: 901, pos: 'C' }, stat: 'pts', line: 19.5, back: {} };
   const m = S.sxModel(), d = S.sxDetailHtml(m);
-  T('d1. the head: ‹, the name, the team key, the position and sport, the next game — a tap on it keeps only that opponent', () => [/<button class="sxbk" data-act="sxClose"[^>]*>‹<\/button><b>Domantas Sabonis<\/b><span class="badge2">SAC<\/span><\/div><div class="sxsub dim small">C · NBA · <button class="lnk sxmu" data-act="sxOpp" data-v="h2h"[^>]*>SAC vs MIN · Thu 10:00 PM<\/button>/.test(d), (/<div class="sxh">.*?<\/div><div class="sxsub[^]*?<\/div>/.exec(d) || [''])[0]]);
+  // (1.71.2, F27: the next game is words — the link quietly turned H2H on; the H2H tile and the Opponent filter do that)
+  T('d1. the head: ‹, the name, the team key, the position and sport, the next game', () => [/<button class="sxbk" data-act="sxClose"[^>]*>‹<\/button><b>Domantas Sabonis<\/b><span class="badge2">SAC<\/span><\/div><div class="sxsub dim small">C · NBA · SAC vs MIN · Thu 10:00 PM<\/div>/.test(d), (/<div class="sxh">.*?<\/div><div class="sxsub[^]*?<\/div>/.exec(d) || [''])[0]]);
   T('d2. a status that isn\'t "active" is said, amber', () => { const h2 = S.sxHeadHtml({ ...m, card: { ...m.card, status: 'Questionable' } }), h3 = S.sxHeadHtml({ ...m, card: { ...m.card, status: 'Active' } }); return [/<span class="badge2 newsb hard">Questionable<\/span>/.test(h2) && !/newsb/.test(h3), '']; });
-  T('d3. the stats as pills, the periods this stat has, the line − 19.5 + with Over | Under, the lines to snap to', () => [/data-sxr="st"><button class="on" data-act="sxStat" data-v="pts"/.test(d) && /data-act="sxPart" data-v="q1">1Q</.test(d) && /data-act="sxLine" data-v="-1"[^>]*>−<\/button><input type="text" inputmode="decimal" data-sxl value="19\.5"/.test(d) && /class="on" data-act="sxSide" data-v="o">Over</.test(d) && /data-act="sxSnap" data-v="21\.5"[^>]*>L10 21\.5</.test(d) && !/Posted/.test(d), '']);
+  // (1.71.2, F28: the periods fold behind "Full ▾" on the line's row; tapped, they open as before)
+  const dP = (() => { S.view.sx.pw = true; const x = S.sxDetailHtml(S.sxModel()); S.view.sx.pw = false; return x; })();
+  T('d3. the stats as pills, the periods behind one button, the line − 19.5 + with Over | Under, the lines to snap to', () => [/data-sxr="st"><button class="on" data-act="sxStat" data-v="pts"/.test(d) && /data-act="sxPart" data-v="open" aria-expanded="false"[^>]*>Full ▾</.test(d) && !/data-v="q1"/.test(d) && /data-act="sxPart" data-v="q1"[^>]*>1Q</.test(dP) && /data-act="sxLine" data-v="-1"[^>]*>−<\/button><input type="text" inputmode="decimal" data-sxl value="19\.5"/.test(d) && /class="on" data-act="sxSide" data-v="o"[^>]*>Over</.test(d) && /data-act="sxSnap" data-v="21\.5"[^>]*>L10 21\.5</.test(d) && !/Posted/.test(d), '']);
   // (1.71.0, the lead's merge: the engine's parts are the ones besides the whole game — Full is the page's own, first and on by default. Before
   //  the fix a full-game deep link ("Pts + Ast Under 32.5") opened on 1Q with no Full pill at all)
-  T('d3b. the parts: Full first and on by default, then the stat\'s own (1Q 1H) — none of them "full" twice', () => [/data-act="sxPart" data-v="full">Full<\/button><button class="" data-act="sxPart" data-v="q1">1Q</.test(d) && /<button class="on" data-act="sxPart" data-v="full">/.test(d) && (d.match(/data-v="full"/g) || []).length === 1 && m.part === 'full', `part ${m.part}`]);
-  T('d4. the parts in one column, each its own region: head, stats, line, snaps, hit rates, chart, filters, splits, log', () => [['hd', 'st', 'ln', 'sn', 'kp', 'ch', 'fl', 'sp', 'lg'].every(k => d.includes(`<div data-sxp="${k}">`)) && /<div class="tbl sxlog">/.test(d), '']);
+  T('d3b. the parts: Full first and on by default, then the stat\'s own (1Q 1H) — none of them "full" twice', () => [/data-act="sxPart" data-v="full"[^>]*>Full<\/button><button class="" data-act="sxPart" data-v="q1"[^>]*>1Q</.test(dP) && /<button class="on" data-act="sxPart" data-v="full"/.test(dP) && (dP.match(/data-v="full"/g) || []).length === 1 && m.part === 'full', `part ${m.part}`]);
+  T('d4. the parts in one column, each its own region: head, stats, line, snaps, the answer, hit rates, chart, averages, filters, splits, log', () => [['hd', 'st', 'ln', 'sn', 'an', 'kp', 'ch', 'av', 'fl', 'sp', 'lg'].every(k => d.includes(`<div data-sxp="${k}">`)) && /<div class="tbl sxlog">/.test(d), '']);
   T('d5. the game log: every game, the stat coloured by the line, each row a tap as its bar', () => [(d.match(/<tr class="[^"]*" data-act="sxBar" data-g="\d+"/g) || []).length === 12 && /<td class="sxv o">24</.test(d) && /<td class="sxv u">18</.test(d) && /<td class="sxv p">19\.5</.test(d), '']);
   T('d5b. an Under: the log\'s numbers coloured as its bars — green under the line, red over it', () => { const u = S.sxDetailHtml({ ...m, side: 'u' }); return [/<td class="sxv u">24</.test(u) && /<td class="sxv o">18</.test(u) && /<td class="sxv p">19\.5</.test(u), '']; });
   T('d5c. a bar tapped: the strip\'s number coloured as its bar — red on an Under for 24 over 19.5, green on an Over', () => { const g = m.games.find(x => +x.v === 24), q2 = { ...m.q, bar: g && g.gid }, u = S.sxDetailHtml({ ...m, side: 'u', q: q2 }), o = S.sxDetailHtml({ ...m, side: 'o', q: q2 }); return [!!g && /<b class="under">24 /.test(u) && /<b class="over">24 /.test(o), '']; });
-  T('d6. the filters: window, venue, opponent, season, a teammate', () => [/<span>Window<\/span>/.test(d) && /<span>Venue<\/span>/.test(d) && /<span>Opponent<\/span>[^]*vs MIN/.test(d) && /<span>Season<\/span>/.test(d) && /<span>Teammate<\/span>[^]*Choose a teammate/.test(d), '']);
+  T('d6. the filters: venue, opponent, season, a teammate — the window is the hit rates\' own row (1.71.2, F26)', () => [!/<span>Window<\/span>/.test(d) && /<span>Venue<\/span>/.test(d) && /<span>Opponent<\/span>[^]*vs MIN/.test(d) && /<span>Season<\/span>/.test(d) && /<span>Teammate<\/span>[^]*Choose a teammate/.test(d), '']);
   T('d7. the detail\'s words are clean', () => [!LOOK.test(txt(d)), (txt(d).match(LOOK) || [''])[0]]);
   // a team's page, the lens, a margin
   S.view.sx = { ...S.sxBlank(), mode: 't', sel: { k: 't', sp: 'nba', id: 902, n: 'Minnesota Timberwolves', key: 'MIN' }, lens: 'game', stat: 'mar', line: -3.5, back: {} };
@@ -231,7 +244,7 @@ function fresh(o = {}) {
   T('l3. a spread pick opens the team on Game · the margin at −3.5', () => { const q = S.view.sx; return [q.mode === 't' && q.sel.id === 902 && q.lens === 'game' && q.stat === 'mar' && q.line === -3.5, JSON.stringify({ lens: q.lens, stat: q.stat, line: q.line })]; });
   S.sxAct('sxClose', { dataset: {} });
   S.sxGo({ t: REC.pred.team_picks[0], rec: REC, kind: 't', pk: 'Over 226.5' });
-  T('l4. a game\'s total (no one side): the search, on teams — this game\'s two first', () => [S.view.sx.mode === 'search' && S.view.sx.ent === 't', JSON.stringify({ mode: S.view.sx.mode, ent: S.view.sx.ent })]);
+  T('l4. a game\'s total (no one side): the home side\'s Game page on that very line, never an empty search (1.71.2, F7)', () => { const q = S.view.sx; return [q.mode === 't' && q.sel && q.sel.id === 902 && q.lens === 'game' && q.stat === 'tot' && q.line === 226.5 && q.side === 'o', JSON.stringify({ mode: q.mode, lens: q.lens, stat: q.stat, line: q.line })]; });
   S.sxAct('sxClose', { dataset: {} });
   // the decoration: a card's name and a market's words become the tap; nothing in .nolog
   const nm = El('b', '', 'Domantas Sabonis'), mk = El('span', 'dim', 'Points'), ln = El('span', 'over', 'Over 19.5'), lb = El('span', 'lbl', '', [nm, mk, ln]); El('div', 'row', '', [lb]);
@@ -265,7 +278,7 @@ T('n2. no keyboard anywhere in it — the line is read on input and change only'
 T('n3. it reads nothing of Real, keeps nothing, tells no one: no realGet, bgGet, fetch, GM_*, gs(, askClaude, edgeSend, note(', () => [!/\brealGet|\bbgGet|\bfetch\(|GM_[a-z]+\(|\bgs\(|\bgsOk\(|askClaude|claudeJson|edgeSend|\bnote\(|noteOnce\(/i.test(PAGE), (PAGE.match(/\brealGet|\bbgGet|\bfetch\(|GM_[a-z]+\(|\bgs\(|askClaude|edgeSend|\bnote\(/i) || [''])[0]]);
 T('n4. no price words: no odds, price, value or edge on the page', () => [!/\b(odds|price|edge|value bet|\+EV)\b/i.test(txt(PAGE.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').replace(/`/g, ' '))), '']);
 T('n5. the head\'s 🔍 on the phone\'s folded home too (beside 🎯)', () => [/data-act="pickHead" title="Pick games to read">🎯<\/button>\$\{sxPin\(\)\}/.test(SRC) && /⧉<\/button>\$\{sxPin\(\)\}/.test(SRC), '']);
-T('n6. the search bar drawn once in mount (like the find box), routed with the composition guard, fitted, flex:none on a phone', () => [/<div class="sxbar" style="display:none"><input type="search" data-sx /.test(SRC) && /el\.dataset\.sx != null && !e\.isComposing\) sxInput/.test(SRC) && /\[ui\.find, ui\.gl, ui\.wbar, ui\.sxBar\]/.test(SRC) && /ui\.sxBar\.offsetHeight/.test(SRC) && /flex:none/.test(rule('.wrap.ph .sxbar')), '']);
+T('n6. the search bar drawn once in mount (like the find box), routed with the composition guard, fitted, flex:none on a phone', () => [/<div class="sxbar" style="display:none"><button class="sxbk" data-act="sxClose"[^>]*>‹<\/button><input type="search" data-sx /.test(SRC) && /el\.dataset\.sx != null && !e\.isComposing\) sxInput/.test(SRC) && /\[ui\.find, ui\.gl, ui\.wbar, ui\.sxBar\]/.test(SRC) && /ui\.sxBar\.offsetHeight/.test(SRC) && /flex:none/.test(rule('.wrap.ph .sxbar')), '']);
 T('n7. no text under 11 px in its rules', () => { const bad = rules.filter(([s, b]) => /\.sx/.test(s) && /font-size:\s*([\d.]+)px/.test(b) && +/font-size:\s*([\d.]+)px/.exec(b)[1] < 11); return [!bad.length, bad.map(x => x[0]).join(' | ')]; });
 // (1.71.1, the owner: "Compact vertical margins/padding across the control stack on narrow viewports … without hurting touch targets (>= 36–40px
 //  tap height on interactive controls)" — every control 40 px (the search's result rows 44), the AVG / MED / DIFF / STRK tiles no buttons; was 44 px)
@@ -295,9 +308,9 @@ T('n8. a phone\'s taps 40 px: the pills, the switches, the hit-rate cells, the l
   // F4: the player's position goes to the stat list
   T('rv5. F4: the stats asked by his position (the card\'s, else the row\'s) — a receiver, a goalie, a pitcher opens on his own', () => {
     const seen = []; S.setEng({ sxStats: (sp, k, lens, pos) => { seen.push(pos); return ENG.sxStats(sp, k, lens); } });
-    S.view.sx = { ...P, sel: { ...P.sel, pos: 'C' } }; S.sxModel();
+    S.view.sx = { ...P, sel: { ...P.sel, pos: 'C' } }; S.sxModel(); const k1 = seen.length;
     S.setEng({ sxEnt: sel => ({ st: 'ok', card: { n: sel.n, key: sel.key, team: { id: 901, key: 'SAC', name: 'Kings' }, pos: 'G' } }) }); S.sxModel(); S.setEng(ENG);
-    return [seen[0] === 'C' && seen[seen.length - 1] === 'G', seen.join()];
+    return [seen[0] === 'C' && seen[k1] === 'G', seen.join()]; // (1.71.2: tonight's number asks by the card the tab holds, never through sxEnt — it would read)
   });
   // F7: search 350 ms after the last letter
   T('rv6. F7: the search reads 350 ms after the last letter (the spec\'s), not 200', () => { S.view.sx = { ...S.sxBlank(), mode: 'search', back: {} }; timers.length = 0; S.sxInput('Sab'); const t = timers.find(([, ms]) => ms === 350); timers.length = 0; return [!!t, '']; });
@@ -326,8 +339,8 @@ T('n8. a phone\'s taps 40 px: the pills, the switches, the hit-rate cells, the l
   const { S } = fresh({ data: REC });
   const lg = line => { S.view.sx = { ...S.sxBlank(), mode: 't', sel: { k: 't', sp: 'nba', id: 902, n: 'Minnesota Timberwolves', key: 'MIN' }, lens: 'game', stat: 'mar', line, back: {} }; return txt(S.sxDetailHtml(S.sxModel())); };
   const a = lg(-2), b = lg(-3.5);
-  // (1.71.1, the owner: the margin said with its sign, "matching the caption (a margin over +2 covers)")
-  T('rv11. the margin\'s legend: −2 — a margin over +2 covers, +2 pushes; −3.5 — a margin over +3.5 covers', () => [/dashed: −2 — a margin over \+2 covers, \+2 pushes/.test(a) && /dashed: −3\.5 — a margin over \+3\.5 covers(?!,)/.test(b) && !/margin covers/.test(a + b), [a.match(/dashed:[^·]*/), b.match(/dashed:[^·]*/)].join(' | ')]);
+  // (1.71.2, F16: one spread everywhere on the controls, the margin in words)
+  T('rv11. the margin\'s caption: −2 — a win by more than 2, exactly 2 pushes; −3.5 — a win by more than 3.5', () => [/green: covers −2 \(a win by more than 2; exactly 2 pushes\)/.test(a) && /green: covers −3\.5 \(a win by more than 3\.5\)/.test(b), [a.match(/green:[^·]*/), b.match(/green:[^·]*/)].join(' | ')]);
 }
 // N5: a name whose card market isn't one of his props opens his page on its default stat — never another prop's line
 {
