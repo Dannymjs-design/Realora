@@ -38,7 +38,7 @@
 // Round 7 (fails on round 6's script, 6804cd5): a rest-of-the-game line drawn while the game shows a moment before the reading's keeps
 //  its own tickCalm cut — never the whole game's line's, or the whole game's its (the window's share in lvlTickMemo's key).
 //   node tests/v129_final_unit.js        (V129_FILE=<an older copy of the script> runs the same checks on it)
-const { load, check, done } = require('./_script');
+const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n17013'), load = nrLoad(load17); // (1.70.13 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n17013.js)
 const FX = require('./_extclock_fixtures.json');
 const FILE = process.env.V129_FILE ? { file: process.env.V129_FILE } : {};
 const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();

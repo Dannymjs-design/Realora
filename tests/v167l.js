@@ -68,7 +68,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       else if (/\/games\/77\/sport\/nba\/stats$/.test(p)) body = stats;
       return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
     return r.continue(); });
-  await pg.evaluateOnNewDocument(stand + '\n' + script);
+  await pg.evaluateOnNewDocument(require('./_n17013').nLeftSrc); await pg.evaluateOnNewDocument(stand + '\n' + script); // (1.70.13 (R): the readout's clock is whole minutes from 5:00 up — read back to the second by nLeft, tests/_n17013.js)
   await pg.goto('https://www.realapp.com/IndCleGame1');
   await sleep(5000);
   await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; r.querySelector('[data-tab="team"]')?.click(); });
@@ -78,7 +78,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const r = document.getElementById('real-predictor')?.shadowRoot; if (!r) return null;
     const secs = s => { const m = /^(\d+):(\d+)(?:\.(\d))?$/.exec(String(s || '').trim()); return m ? +m[1] * 60 + +m[2] + (m[3] ? +m[3] / 10 : 0) : NaN; };
     // each ticking line: what it shows against what its own numbers make of the time it shows (h + m × left / s; a held count h + m)
-    const lines = [...r.querySelectorAll('.lt[data-t="1"]')].map(lt => { const d = lt.dataset, lc = lt.querySelector('.lc'), lp = lt.querySelector('.lp'); const left = lc ? secs(lc.textContent) : NaN, shown = lp ? parseFloat(String(lp.textContent).replace('−', '-')) : NaN;
+    const lines = [...r.querySelectorAll('.lt[data-t="1"]')].map(lt => { const d = lt.dataset, lc = lt.querySelector('.lc'), lp = lt.querySelector('.lp'); const left = lc ? window.__nLeft(lt).left : NaN, shown = lp ? parseFloat(String(lp.textContent).replace('−', '-')) : NaN;
       const want = d.hd === '1' ? +d.h + +d.m : +d.h + +d.m * Math.max(0, Math.min(1, left / Math.max(1, +d.s)));
       return { k: d.k || '', left, shown, want, txt: (lc ? lc.textContent : '') + ' ' + (lp ? lp.textContent : '') }; });
     return { lines, bad: /\bNaN\b|\bundefined\b|\bnull%/.test(r.textContent), clock: lines.find(l => Number.isFinite(l.left))?.left };

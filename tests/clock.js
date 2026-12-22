@@ -65,13 +65,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         else if (/\/games\/77\/sport\/nba\/stats$/.test(path)) body = stats;
         return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
       return r.continue(); });
+    await pg.evaluateOnNewDocument(require('./_n17013').nLeftSrc); // (1.70.13 (R): the readout's clock is whole minutes from 5:00 up — read back to the second by nLeft, tests/_n17013.js)
     if (where === 'in the page') await pg.evaluateOnNewDocument(stand + '\n' + script);
     else { const cdp = await pg.target().createCDPSession(); await cdp.send('Page.enable'); await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: stand + '\n' + script, worldName: 'tampermonkey' }); }
     await pg.goto('https://www.realapp.com/IndCleGame' + (where === 'in the page' ? '1' : '2'));
     await sleep(6000);
     // (1.63.5: a tile's clock ticks too and carries no projection — the line looked at is a card's, one not held to the box (data-hd), with the most still to come)
-    const grab = () => pg.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; if (!r) return null; const el = [...r.querySelectorAll('.lt[data-t="1"]')].filter(x => x.querySelector('.lp') && !x.dataset.hd).sort((x, y) => Math.abs(+y.dataset.m) - Math.abs(+x.dataset.m))[0], hc = r.querySelector('.gclk'), sc = r.querySelector('.live .sc');
-      return { at: Date.now(), clock: el ? el.querySelector('.lc').textContent : null, proj: el ? el.querySelector('.lp').textContent : null, dot: el ? el.closest('.trk, .rk2')?.querySelector('.lgd')?.style.getPropertyValue('--x') || null : null, head: hc ? hc.textContent : null, score: sc ? sc.textContent.trim() : null }; });
+    const grab = () => pg.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; if (!r) return null; const el = [...r.querySelectorAll('.lt[data-t="1"]')].filter(x => x.querySelector('.lp') && x.querySelector('.lc') /* (1.70.13 (R): a player's line by his own minutes has no clock) */ && !x.dataset.hd).sort((x, y) => Math.abs(+y.dataset.m) - Math.abs(+x.dataset.m))[0], hc = r.querySelector('.gclk'), sc = r.querySelector('.live .sc');
+      return { at: Date.now(), clock: el ? window.__nLeft(el).lc : null, proj: el ? el.querySelector('.lp').textContent : null, dot: el ? el.closest('.trk, .rk2')?.querySelector('.lgd')?.style.getPropertyValue('--x') || null : null, head: hc ? hc.textContent : null, score: sc ? sc.textContent.trim() : null }; });
     const first = await grab();
     check(`${where}: the live lines are up with their clocks (Real's clock not seen running yet: still)`, !!first && !!first.clock && !!first.head, first);
     // Real's clock runs (pushed every second)
@@ -101,7 +102,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       // (1.69.0 (L2): what each of the panel's own turns leaves on screen — a MutationObserver's look at the LIVE line's clock once a turn is
       // done: a re-draw wrote Real's last number, up to 7 s over the clock shown, until the next frame's tick — a look in between read the
       // clock gone back up; now the clocks are set as the panel is drawn)
-      await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; window.__hd = []; window.__mo = new MutationObserver(() => { const h = r.querySelector('.gclk'), l = [...r.querySelectorAll('.lt[data-t="1"]')].find(x => x.querySelector('.lp') && !x.dataset.hd); if (h) window.__hd.push(h.textContent); if (l) (window.__lc ||= []).push(l.querySelector('.lc').textContent); }); window.__mo.observe(r, { subtree: true, childList: true, characterData: true }); });
+      await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; window.__hd = []; window.__mo = new MutationObserver(() => { const h = r.querySelector('.gclk'), l = [...r.querySelectorAll('.lt[data-t="1"]')].find(x => x.querySelector('.lp') && !x.dataset.hd); if (h) window.__hd.push(h.textContent); if (l) (window.__lc ||= []).push(window.__nLeft(l).lc); }); window.__mo.observe(r, { subtree: true, childList: true, characterData: true }); });
       const seen = [], tms = [], t00 = Date.now(); for (let k = 0; k < 40; k++) { const r = await grab(); seen.push(secs(r.head)); tms.push(Date.now() - t00); await sleep(500); }
       const hd = (await pg.evaluate(() => { window.__mo.disconnect(); return window.__hd; })).map(secs).filter(Number.isFinite).filter((x, k, a) => !k || x !== a[k - 1]);
       const lcs = (await pg.evaluate(() => window.__lc || [])).map(secs).filter(Number.isFinite).filter((x, k, a) => !k || x !== a[k - 1]);

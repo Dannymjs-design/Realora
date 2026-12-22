@@ -6,7 +6,7 @@ const V152 = /function dataRisk\(/.test(require('fs').readFileSync(require('path
 // stays light (plain CSS, no images or fonts to fetch). 1.22 took away the meter, the "~X% now" and the slipped box on purpose.
 // 1.23: an open pick's live line is in numbers — what it has, what it needs, the time left of its own stretch and where it's projected
 // to end, the clock and projection in a span a frame loop runs between reads (nothing ticks here: no requestAnimationFrame) — still no %.
-const { load, check, done } = require('./_script');
+const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n17013'), load = nrLoad(load17); // (1.70.13 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n17013.js)
 const { n135 } = require('./_n135'); // (1.35's colours left out — see tests/_n135.js)
 const S = load(['predHtml', 'recordHtml', 'diagHtml', 'settingsHtml', 'headHtml', 'CSS', 'cur', 'view', 'liveTone', 'confClass', 'gradeOf', 'slippedOf', 'liveOf', 'sorted'], { settings: { totalsHigh: false, minConf: 60, auto: true, learn: true, dailyBudget: 3 } });
 const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };

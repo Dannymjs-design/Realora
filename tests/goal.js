@@ -63,21 +63,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     window.GM_getValue=k=>window.__store[k]; window.GM_setValue=(k,v)=>{window.__store[k]=v;sessionStorage.setItem('gm',JSON.stringify(window.__store))};
     window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.__calls=0; window.__delay=300;
     window.GM_xmlhttpRequest=o=>{if(['api-web.nhle.com','site.api.espn.com','cdn.nba.com'].some(h=>String(o.url).startsWith('https://'+h+'/'))){setTimeout(()=>o.onerror&&o.onerror({status:0}),5);return {abort(){}};} /* 1.29: the outside scoreboards (the live clock) answer nothing here */ window.__calls++; setTimeout(()=>o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:20000,output_tokens:5000},content:[{type:'text',text:JSON.stringify(READ_J)}]})}),window.__delay)};`.replace('STORE_J', JSON.stringify(store)).replace('READ_J', JSON.stringify(reading)));
-  await p.evaluateOnNewDocument(code); return p; };
+  await p.evaluateOnNewDocument(require('./_n17013').nLeftSrc); await p.evaluateOnNewDocument(code); return p; }; // (1.70.13 (R): the readout's clock is whole minutes from 5:00 up — read back to the second by nLeft, tests/_n17013.js)
   const p = await open(script);
   const calls = () => p.evaluate(() => window.__calls);
   const waitCalls = async n => { const t0 = Date.now(); while ((await calls()) < n && Date.now() - t0 < 60000) await sleep(300); await sleep(2500); };
-  const ui = (pg = p) => pg.evaluate(() => { const sr = document.getElementById('real-predictor')?.shadowRoot; if (!sr) return null; const q = s => sr.querySelector(s), all = s => [...sr.querySelectorAll(s)].map(x => x.textContent.replace(/\s+/g, ' ').trim());
-    return { refresh: !!q('[data-act="refresh"]'), live: q('.live')?.textContent.replace(/\s+/g, ' ').trim() || '', trk: all('.trk'), warn: all('.warn'), best: q('.best')?.textContent.replace(/\s+/g, ' ').trim() || '', rows: all('.body > .row, .body .catb > .row'), working: q('.working')?.textContent.replace(/\s+/g, ' ').trim() || '', body: q('.body')?.textContent.replace(/\s+/g, ' ').trim() || '', foot: q('.foot')?.textContent.replace(/\s+/g, ' ').trim() || '' }; });
+  const { nT } = require('./_n17013'); // (1.70.13 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n17013.js)
+  const ui = async (pg = p) => { const s0 = await ui0(pg); if (s0) s0.trk = s0.trk.map((t, i) => nT(t, s0.clk[i])); return s0; };
+  const ui0 = pg => pg.evaluate(() => { const sr = document.getElementById('real-predictor')?.shadowRoot; if (!sr) return null; const q = s => sr.querySelector(s), all = s => [...sr.querySelectorAll(s)].map(x => x.textContent.replace(/\s+/g, ' ').trim());
+    return { refresh: !!q('[data-act="refresh"]'), live: q('.live')?.textContent.replace(/\s+/g, ' ').trim() || '', trk: all('.trk'), clk: [...sr.querySelectorAll('.trk')].map(x => window.__nLeft(x.querySelector('.lt')).lc), warn: all('.warn'), best: q('.best')?.textContent.replace(/\s+/g, ' ').trim() || '', rows: all('.body > .row, .body .catb > .row'), working: q('.working')?.textContent.replace(/\s+/g, ' ').trim() || '', body: q('.body')?.textContent.replace(/\s+/g, ' ').trim() || '', foot: q('.foot')?.textContent.replace(/\s+/g, ' ').trim() || '' }; });
   const tab = name => p.evaluate(n => document.getElementById('real-predictor').shadowRoot.querySelector(`[data-tab="${n}"]`).click(), name);
   /** (1.23) Each live line on the open tab with its pick, and its numbers: Real's last read under the line (s: seconds left of the
    *  pick's own stretch, h: what it has, m: what's expected still to come, k: count / margin, t: whether it ticks) and the clock and
    *  the projection as the panel shows them right now (left: the clock in seconds). */
-  const nums = (pg = p) => pg.evaluate(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.body .row')].filter(r => r.querySelector('.trk')).map(r => {
-    const lt = r.querySelector('.trk .lt'), d = lt ? lt.dataset : {}, lc = lt?.querySelector('.lc')?.textContent || '', m = /^(\d+):(\d\d(?:\.\d)?)$/.exec(lc);
+  const nums = async (pg = p) => (await nums0(pg)).map(x => ({ ...x, txt: nT(x.txt, x.lc) }));
+  const nums0 = pg => pg.evaluate(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.body .row')].filter(r => r.querySelector('.trk')).map(r => {
+    const lt = r.querySelector('.trk .lt'), d = lt ? lt.dataset : {}, { lc, left } = window.__nLeft(lt);
     return { market: r.querySelector('.pick .lbl .dim')?.textContent.trim() || '', pick: r.querySelector('.pick .lbl b')?.textContent.trim() || '', txt: (() => { const c = r.querySelector('.trk').cloneNode(true); c.querySelectorAll('.trdw').forEach(e => e.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); })(), tw: r.querySelector('.trk .trdw')?.textContent.replace(/\s+/g, ' ').trim() || '', // (1.66.0 (b): the trend warning read on its own — the numbers line as before)
       
-      lt: !!lt, s: +d.s, h: +d.h, m: +d.m, k: d.k, t: d.t, hd: d.hd === '1', go: +(d.go || 0), lc, left: m ? +m[1] * 60 + +m[2] : NaN, lp: lt?.querySelector('.lp')?.textContent || '' }; }));
+      lt: !!lt, s: +d.s, h: +d.h, m: +d.m, k: d.k, t: d.t, hd: d.hd === '1', go: +(d.go || 0), lc, left, lp: lt?.querySelector('.lp')?.textContent || '' }; }));
   const NUM_LINE = /^Live: .+ · \d+:\d\d(?:\.\d)? left · on track for \d+\.\d · likely \d+(–\d+)?$/; // "Live: 2 so far, room for 1 more · 83:58.7 left · on track for 4.1 · likely 2–6" (1.29: then where it is likely to end)
   /** The projection the panel shows agrees with its clock: what it has + what was expected to come, shrunk with the time left (to the
    *  projection's three decimals, and the clock's tenth of a second — the clock shows the tenths it has run down to). */
@@ -135,9 +138,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       `${seen.length} looks · ${below.length} below Real's read · corners took ${cProj.size} projections: ${seen.filter(x => x.corners).slice(-3).map(x => `${x.lc} → ${x.lp}`).join(', ')} · Under 3.5: ${seen.filter(x => !x.corners).slice(-2).map(x => `${x.lc} → ${x.lp}`).join(', ')}${bad.length ? ` · off: ${JSON.stringify(bad[0])}` : ''}`);
   }
   await tab('props'); s = await ui();
-  check('4. props follow the live box score too (De Ketelaere "has 1")', s.trk.some(x => /has 1, must stay under 2\.5/.test(x)), s.trk[0]);
+  check('4. props follow the live box score too (De Ketelaere "has 1")', s.trk.some(x => /has 1, room for 1 more/.test(x)) /* (1.70.13 (R): a player's Under says its room, "Room for 1 in 84:00" — "must stay under 2.5" before) */, s.trk[0]);
   { const dk = (await nums()).find(x => /De Ketelaere/.test(x.txt) || /Shots on Target/.test(x.market));
-    check('6. (1.23) the prop line shows what he has, the time left and a projection of at least what he has — no %', !!dk && NUM_LINE.test(dk.txt) && /^Live: has 1, must stay under 2\.5 · /.test(dk.txt) && !/%/.test(dk.txt) && dk.h === 1 && dk.s === 84 * 60 && +dk.lp >= 1 && projFits(dk), dk && dk.txt); }
+    check('6. (1.23) the prop line shows what he has, the time left and a projection of at least what he has — no %', !!dk && NUM_LINE.test(dk.txt) && /^Live: has 1, room for 1 more · /.test(dk.txt) && !/%/.test(dk.txt) && dk.h === 1 && dk.s === 84 * 60 && +dk.lp >= 1 && projFits(dk), dk && dk.txt); }
   await tab('team');
 
   // ---- a goal while a fresh read is being made: the reading stays up and keeps following the game

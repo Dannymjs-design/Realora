@@ -10,7 +10,7 @@
 //     shown);  5. one row per bet across the sections;  6. the card text.
 // Fixtures are shaped like Real's responses (box columns by Real's labels, periods '1st' / '2nd', periodName 'End 2nd').
 // (1.69.0 h1, the watch of DSU @ WIS: the cards said "19:25.0 left" where the tiles said "19:25 left" — the old tenths on every card clock were the defect; every clock is now Real's form: whole seconds, tenths in the last minute)
-const { load, check, done } = require('./_script');
+const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n17013'), load = nrLoad(load17); // (1.70.13 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n17013.js)
 const { n135 } = require('./_n135'); // (1.35's colours left out — see tests/_n135.js)
 const seen = []; // what the stand-in Real was asked: path, method, whether it carried a sign-in — never a header value
 let realAnswer = () => ({});
