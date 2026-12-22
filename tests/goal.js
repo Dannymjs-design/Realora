@@ -138,9 +138,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       `${seen.length} looks · ${below.length} below Real's read · corners took ${cProj.size} projections: ${seen.filter(x => x.corners).slice(-3).map(x => `${x.lc} → ${x.lp}`).join(', ')} · Under 3.5: ${seen.filter(x => !x.corners).slice(-2).map(x => `${x.lc} → ${x.lp}`).join(', ')}${bad.length ? ` · off: ${JSON.stringify(bad[0])}` : ''}`);
   }
   await tab('props'); s = await ui();
-  check('4. props follow the live box score too (De Ketelaere "has 1")', s.trk.some(x => /has 1, room for 1 more/.test(x)) /* (1.70.13 (R): a player's Under says its room, "Room for 1 in 84:00" — "must stay under 2.5" before) */, s.trk[0]);
+  check('4. props follow the live box score too (De Ketelaere "has 1")', s.trk.some(x => /has 1(?:, room for 1 more| · Room for 1 SOT in ~\d+m · )/.test(x)) /* (1.70.13 (R): a player's Under says its room, "Room for 1 in 84:00" — "must stay under 2.5" before; (M1): the time is his own minutes left, "in ~75m", no clock) */, s.trk[0]);
   { const dk = (await nums()).find(x => /De Ketelaere/.test(x.txt) || /Shots on Target/.test(x.market));
-    check('6. (1.23) the prop line shows what he has, the time left and a projection of at least what he has — no %', !!dk && NUM_LINE.test(dk.txt) && /^Live: has 1, room for 1 more · /.test(dk.txt) && !/%/.test(dk.txt) && dk.h === 1 && dk.s === 84 * 60 && +dk.lp >= 1 && projFits(dk), dk && dk.txt); }
+    check('6. (1.23) the prop line shows what he has, the time left and a projection of at least what he has — no %', !!dk && (/ in ~\d+m · /.test(dk.txt) ? /^Live: has 1 · Room for 1 SOT in ~\d+m · \d\.\d\d× normal · on track for \d+\.\d · likely \d+(–\d+)?$/.test(dk.txt) && +dk.txt.match(/ in ~(\d+)m/)[1] > 60 && +dk.txt.match(/ in ~(\d+)m/)[1] <= 84 : NUM_LINE.test(dk.txt) && /^Live: has 1, room for 1 more · /.test(dk.txt)) /* (1.70.13 (M1): a starter's time left is his own minutes — his projected share of the 84 left — and no clock) */ && !/%/.test(dk.txt) && dk.h === 1 && dk.s === 84 * 60 && +dk.lp >= 1 && projFits(dk), dk && dk.txt); }
   await tab('team');
 
   // ---- a goal while a fresh read is being made: the reading stays up and keeps following the game
