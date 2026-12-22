@@ -299,6 +299,29 @@ const one = (sport, X, Y, tally, pre = false) => {
     }
     T('d4. …and those requests are the case: held and moved lines, the blowout said both ways by 1.70.12, his minutes priced (lines whose numbers moved)', () => [Object.values(seen).every(n => n > 0), seen]);
   }
+  // ================= d5. a close game late (the second review, D2-1 / D2-6): the earlier picks' lines keep 1.70.12's words —
+  // but for college football's overtime, which has no clock (Real sends 0:00): 1.70.12 said "with 0:01 left", 1.72.0 says no time at all —
+  // "needs 6 more (expected ~13.3 more)" —, so that phrase is taken out of 1.70.12's lines there, and nothing put in
+  // (" · overtime if it ends level" went from "AWY +5.5 — ~72% now (down 1 with ~11 min left …)" while an overtime was still coming in, and came
+  //  to "HOM -3.5" up 8 with 8:45 left on the margin's measured spread; college football's overtime, no clock given, "with ~15 min left")
+  {
+    const P6 = { confidence: 88, counts: 'score', reason: 'r', against: 'a', risk: 'x', risk_clear: 70 }, NOTE = ' · overtime if it ends level', seen = { lines: 0, note: 0, moved: 0, one: 0 }, TIME = / with 0:01 left(?= \(expected| ·|\))/g, noTime = b => { const o = JSON.parse(b), m = o.messages[0], u = userOf(o).split('\n').map(l => (/% (?:pre-game|when made) → ~\d+% now \(/.test(l) ? l.replace(TIME, () => { seen.one++; return ''; }) : l)).join('\n'); if (typeof m.content !== 'string') throw new Error('the user content is no string'); m.content = u; return o; };
+    const box = r => ({ playerBoxScores: [], gameBoxScore: { teamBoxScores: [], periods: r.map(([a, h], i) => ({ sequence: i + 1, label: ['1st', '2nd', '3rd', '4th', 'OT'][i], awayTeamScore: a, homeTeamScore: h })) } }), at = (period, periodName, m, s, awayTeamScore, homeTeamScore) => ({ period, periodName, timeRemainingMinutes: m, timeRemainingSeconds: s, awayTeamScore, homeTeamScore });
+    for (const [sport, g, rows, tot, home, away] of [
+      ['nba', at(4, '4th', 11, 0, 85, 86), [[28, 28], [28, 28], [27, 28], [2, 2]], 'Over 225.5', 'HOM -3.5', 'AWY +5.5'],
+      ['nba', at(4, '4th', 8, 45, 85, 93), [[26, 28], [26, 28], [25, 28], [8, 9]], 'Over 225.5', 'HOM -3.5', 'AWY +9.5'],
+      ['nba', at(3, 'End 3rd', 0, 0, 83, 81), [[28, 27], [28, 27], [27, 27]], 'Over 225.5', 'HOM -3.5', 'AWY +5.5'],
+      ['ncaam', at(2, '2nd', 9, 15, 57, 56), [[36, 35], [21, 21]], 'Over 145.5', 'HOM -3.5', 'AWY +5.5'],
+      ['ncaaf', at(5, 'OT', 0, 0, 31, 31), [[7, 7], [7, 7], [7, 7], [10, 10], [0, 0]], 'Over 67.5', 'HOM -3.5', 'AWY +5.5']]) for (const drift of [false, true]) {
+      const o = { g, stats: box(rows), picks: { team_picks: [{ ...P6, market: 'Total Points', pick: tot, team: 'game' }, { ...P6, market: 'Spread', pick: home, team: 'HOM' }, { ...P6, market: 'Alternate Spread', pick: away, team: 'AWY' }], player_props: [] }, ...(drift ? { drift: true } : {}) }, nm = `d5. ${sport} ${g.periodName} ${g.timeRemainingMinutes}:${String(g.timeRemainingSeconds).padStart(2, '0')}, ${g.awayTeamScore}-${g.homeTeamScore}${drift ? ', a drift update' : ''}`;
+      const cfOt = sport === 'ncaaf' && g.period === 5, r = await cmp(sport, nm, async src => { const R = await stepsRun(src, sport, o); if (cfOt && src === BASE_SRC) for (const x of R.sink) x.body = noTime(JSON.stringify(x.body)); return R; }); if (!r) continue;
+      const L = R => userOf(R.sink.filter(x => x.k === 'picks').pop().body).split('\n').filter(l => /→/.test(l) && /% now/.test(l)), x = L(r.X), y = L(r.Y);
+      seen.lines += x.length; seen.note += x.filter(l => l.includes(NOTE)).length; seen.moved += x.filter((l, i) => l !== y[i]).length;
+      if (cfOt) T(`${nm}: a held line says no time — it has no clock`, () => [x.length > 0 && x.every(l => !/\bleft\b|clock|\d:\d\d|\bmin\b| {2}|\bwith\b/.test(l)) && x.some(l => /needs \d+ more \(expected ~[\d.]+ more\)/.test(l)), x]);
+      T(`${nm}: every held line in 1.70.12's words, its numbers alone moved`, () => [x.length > 0 && x.length === y.length && x.every((l, i) => maskLine(l).t === maskLine(y[i]).t), x.map((l, i) => [l, y[i]]).filter(([p, q]) => maskLine(p).t !== maskLine(q).t).slice(0, 2)]);
+    }
+    T('d5. …and those requests are the case: lines with the overtime said, lines whose numbers moved, 1.70.12\'s "with 0:01 left" in college football\'s overtime', () => [Object.values(seen).every(n => n > 0), seen]);
+  }
   // ================= e. the system prompts and the schemas themselves
   {
     const N = ['READING_SYSTEM', 'PICKS_SYSTEM', 'GRADE_SYSTEM', 'READING_SCHEMA', 'PICKS_SCHEMA', 'GRADE_SCHEMA'], a = load0(N, {}, { src: SRC }), b = load0(N, {}, { src: BASE_SRC });
