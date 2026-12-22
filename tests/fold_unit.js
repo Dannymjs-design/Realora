@@ -26,7 +26,9 @@ const reading = () => ({ projected_points: { away: 108.5, home: 104.4 }, team_pi
     P('Kyrie Irving', 'Points', 'under', 21.5, 55, { at0: 8, projection: 19, range_low: 12, range_high: 27, alt_line: 'Under 25.5', alt_confidence: 88 }),
     P('Kyrie Irving', 'Assists', 'over', 4.5, 52, { at0: 2, projection: 4.6, range_low: 2, range_high: 8, alt_line: 'Over 2.5', alt_confidence: 88 })] });
 const f0 = (24 + 3.6) / 48; // 3:36 left in the 2nd quarter
-const recOf = pred => ({ sport: 'nba', pred, frac: f0, fracRaw: f0, names, live: { away: 45, home: 43, period: '2nd' }, label: 'BOS @ DAL' });
+// (1.70.13 (M1): the reading was made by 1.19 — a counted prop of such a reading keeps the rate its confidence gave it; a new one goes by its
+//  projection, one "on track for" on the card and the Projections tab: tests/v17013m1_unit.js 7a, 7d)
+const recOf = pred => ({ sport: 'nba', ver: '1.19.0', pred, frac: f0, fracRaw: f0, names, live: { away: 45, home: 43, period: '2nd' }, label: 'BOS @ DAL' });
 const text = rows => rows.map(([t, isProp]) => S.shownText(t, isProp));
 
 // ---- what bet each pick is

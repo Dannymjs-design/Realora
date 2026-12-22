@@ -249,14 +249,18 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
     // (1.69.0: 1.28's line with the clock in Real's form — h1 — and a margin in words — k1; the other side named from the reading's own names)
     const othOf = rec => who => { const A = rec?.names?.a?.[0], H = rec?.names?.h?.[0]; return who === A ? H : who === H ? A : ''; };
     const old169 = (h, rec) => mar169(clk169(d1(String(h))), othOf(rec));
+    // (1.70.13 (M1): a counted prop goes by its projection since — one "on track for" on the card and the Projections tab —, and a prop's nums
+    //  carry his minutes for the readout: tests/v17013m1_unit.js. A reading made before keeps the rate its confidence gave it, so the set is
+    //  priced here as such a reading's — ver —, and the new names are left out)
+    const as128 = a => { a.rec.ver = '1.28.0'; return a; };
     for (const [sport, set] of SETS) {
-      const a = set(S), b = set(O);
+      const a = as128(set(S)), b = set(O);
       for (let i = 0; i < a.picks.length; i++) {
         const [ta, isProp, label] = a.picks[i], tb = b.picks[i][0];
         // (1.70.1 (n)'s first build: an NHL margin's price from the walk's own end, at every point — by design (tests/v170n_unit.js): compared as the drift
         //  trigger prices it, without the walk; its card's words as before)
         const sa = S.trackPick(ta, isProp, a.rec, S.cur.game, S.cur.liveBox, sport === 'nhl' ? { noEn: true } : undefined), sb = O.trackPick(tb, isProp, b.rec, O.cur.game, O.cur.liveBox);
-        const nA = sa && sa.nums ? (({ spread, line, dir, tick, tickWhat, tot, bk, src, oth, ...r }) => r)(sa.nums) : null, nB = sb && sb.nums ? sb.nums : null; // (1.69.0 (k1): oth — a margin's other side, for its words; no price)
+        const nA = sa && sa.nums ? (({ spread, line, dir, tick, tickWhat, tot, bk, src, oth, ml, mlBy, nr, np, rc, aw, mw, ...r }) => r)(sa.nums) : null, nB = sb && sb.nums ? sb.nums : null; // (1.69.0 (k1): oth — a margin's other side, for its words; no price)
         // (1.70.1 (n): the NHL's noEn leaves out only the pull's walk and Real's notice — the 3rd by the game's state, the season's shape and
         //  the overtime a level end brings are the card's own and the drift trigger's both (by design: tests/v170n_unit.js) —, so an NHL line
         //  is compared by its kind of words and its numbers' names (nums.lvlCut, a function, left out as JSON leaves it), never its price: "(expected ~N more)" and " · overtime if it ends level"
@@ -271,12 +275,12 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
     }
     // (the two variants of the NBA set as well: a player fouled out, a settled line, the final)
     for (const o of [{ box: nbaBox(14, { pf: 6 }), gone: true }, { box: [pl(1, 'Pascal', 'Siakam', { min: 20, pts: 30, reb: 3, '3fg': '3/5' }), pl(2, 'Jarrett', 'Allen', { min: 18, pts: 10, reb: 7 })] }, { game: Gm(60, 70, 3, 2, 0) }]) {
-      const a = setNba(S, o), b = setNba(O, o);
+      const a = as128(setNba(S, o)), b = setNba(O, o);
       for (let i = 0; i < a.picks.length; i++) { const [ta, isProp, label] = a.picks[i]; if (o.gone && isProp) continue; /* (1.64.5: a player fouled out is settled in play on purpose — tests/v1645_den_unit.js) */ const sa = S.trackPick(ta, isProp, a.rec, S.cur.game, S.cur.liveBox), sb = O.trackPick(b.picks[i][0], isProp, b.rec, O.cur.game, O.cur.liveBox);
         if (Math.abs((sa?.p ?? 0) - (sb?.p ?? 0)) > 1e-12 || sa?.txt !== sb?.txt || strip(S.trackHtml(ta, isProp, a.rec)) !== old169(O.trackHtml(b.picks[i][0], isProp, b.rec), b.rec)) diff.push(['nba variant', label]); }
     }
     { // (the review's cases too: a player out hurt, baseball level in the 9th and the 10th)
-      for (const status of ['Out', 'Questionable']) { const a = setNba(S), b = setNba(O); const inj = [{ player: { firstName: 'Pascal', lastName: 'Siakam' }, status }]; S.cur.liveInjuries = inj; O.cur.liveInjuries = inj;
+      for (const status of ['Out', 'Questionable']) { const a = as128(setNba(S)), b = setNba(O); const inj = [{ player: { firstName: 'Pascal', lastName: 'Siakam' }, status }]; S.cur.liveInjuries = inj; O.cur.liveInjuries = inj;
         for (let i = 0; i < a.picks.length; i++) { const [ta, isProp, label] = a.picks[i], sa = S.trackPick(ta, isProp, a.rec, S.cur.game, S.cur.liveBox), sb = O.trackPick(b.picks[i][0], isProp, b.rec, O.cur.game, O.cur.liveBox);
           if (Math.abs((sa?.p ?? 0) - (sb?.p ?? 0)) > 1e-12 || sa?.txt !== sb?.txt || strip(S.trackHtml(ta, isProp, a.rec)) !== old169(O.trackHtml(b.picks[i][0], isProp, b.rec), b.rec)) diff.push([`nba ${status}`, label]); }
         S.cur.liveInjuries = null; O.cur.liveInjuries = null; }
