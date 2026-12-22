@@ -15814,7 +15814,22 @@ Answer with the JSON object described by the response format.`;
       try { moved = fixBuilt(L, sport); } catch (e) { note('Moving the built readings in the record failed', errLine(e)); }
       if (moved.length || v0 < FIX_BUILT_V || b0 < FIX_BUILT_V || m0 < FIX_BUILT_V) { L.fix.v = L.fix.built = FIX_BUILT_V; L.fix.mk = Math.max(m0, FIX_BUILT_V); learnSave(sport, L); }
     }
+    try { if (fgErrDrop(L, sport)) learnSave(sport, L); } catch (e) { note('Letting go of the record\'s field goals failed', errLine(e)); }
     return L;
+  }
+  /** 1.70.13 (M3) — football's field goals were read as 0 for every side from 1.69.0 to 1.70.12 (footballFgs), and the record of the readings' team
+   *  numbers (L.teamErr) was taught it: "your field goals run 1.8 high", said to the next reading. That entry — under whatever name the
+   *  readings gave the number — is let go, once: `fgV`, kept in the record, so what is learnt from here on stays. With it what the same
+   *  zeros taught under field goals' own keys: the panel's own lines' record (L.gen.cal's "team:field goals", "…|over", "…|under";
+   *  L.gen.byKind's) and the combos' links (L.sgp.link's "t:field goals~own" / "~opp"). Nothing else is touched: the pools those lines are
+   *  counted in with every other (gen's bands, its w / l, cal's '*') can't be told apart, and a kicker's own numbers were always read. */
+  function fgErrDrop(L, sport) {
+    if (!/^(nfl|ncaaf)$/.test(sport || '') || +L.fgV >= 1) return false;
+    let n = 0;
+    for (const by of Object.values(L.teamErr || {})) for (const k of Object.keys(by || {})) if (teamStatAlts(k, sport) === FG_ALTS) { delete by[k]; n++; }
+    for (const by of [...Object.values(L.gen?.cal || {}), L.gen?.byKind]) for (const k of Object.keys(by || {})) if (/^team:field goals(?:\||$)/.test(k)) { delete by[k]; n++; }
+    for (const k of Object.keys(L.sgp?.link || {})) if (/^t:(?:.*\+)?field goals(?:\+.*)?~/.test(k)) { delete L.sgp.link[k]; n++; }
+    L.fgV = 1; return n > 0; // (nothing to let go: the mark goes with the record's next write)
   }
   const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
   /** Record categories saved as "halftime …" cover every in-game reading (live, halftime, 2nd half), so that's what they're called. */
@@ -16316,7 +16331,7 @@ Answer with the JSON object described by the response format.`;
   /** All three tables of one saved reading against the finished game → { live, parts, team, reads }, or null when none could be checked. */
   function gradeTables(saved, sport, game, stats, tn, reviewed, inGame) {
     const names = namesOf(saved), F = finalFacts(sport, game, stats, names, tn);
-    const T = { live: !!inGame, parts: gradeParts(saved.pred, sport, F.played, game, inGame, saved.fracRaw ?? saved.frac), team: gradeTeamNums(saved.pred, sport, names, game, stats, tn), reads: gradeReads(saved.pred, sport, F, reviewed, inGame ? readMoment(saved, sport) : null) };
+    const T = { live: !!inGame, parts: gradeParts(saved.pred, sport, F.played, game, inGame, saved.fracRaw ?? saved.frac), team: gradeTeamNums(saved.pred, sport, names, game, stats, tn), reads: gradeReads(saved.pred, sport, F, reviewed, inGame ? readMoment(saved, sport) : null), ...(/^(nfl|ncaaf)$/.test(sport) ? { fg: 1 } : {}) }; // (fg, 1.70.13: football's field goals read from Real's kickers — updateLearn)
     // a table that was there but couldn't be checked at all goes into the problem log, with what Real listed — so it can be looked into
     const pp = (saved.pred?.period_points || []).filter(x => x && x.period), ts = (saved.pred?.team_stats || []).filter(x => x && x.stat);
     if (pp.length && !inGame && !T.parts.length && (REG_PERIODS[sport] || sport === 'tennis')) note('Score by part could not be checked', `${sport}: the reading's parts ${clip(pp.map(x => x.period).join(' '), 60)} against Real's rows ${clip((stats?.gameBoxScore?.periods || []).map(p => `${p.label}:${p.awayTeamScore}-${p.homeTeamScore}`).join(' '), 140) || '(none)'}, final ${game?.awayTeamScore}-${game?.homeTeamScore}`);
@@ -16862,6 +16877,7 @@ Answer with the JSON object described by the response format.`;
       const lv = T.live ? 'live' : 'pre';
       for (const x of T.parts || []) { const e = (((L.partErr ||= {})[lv] ||= {})[x.part] ||= { n: 0, tot: 0, totA: 0, mar: 0, marA: 0 }), dt = x.pa + x.ph - x.aa - x.ah, dm = x.ph - x.pa - (x.ah - x.aa); e.n++; e.tot += dt; e.totA += Math.abs(dt); e.mar += dm; e.marA += Math.abs(dm); }
       for (const x of T.team || []) {
+        if (!T.fg && /^(nfl|ncaaf)$/.test(sport) && teamStatAlts(x.stat, sport) === FG_ALTS) continue; // (1.70.13: a review made while football's field goals read 0, counted late — fgErrDrop)
         const e = (((L.teamErr ||= {})[lv] ||= {})[x.stat] ||= { n: 0, sum: 0, abs: 0, rn: 0, in: 0, below: 0, above: 0 }), dd = x.projected - x.actual;
         e.n++; e.sum += dd; e.abs += Math.abs(dd);
         if (x.low != null && x.high != null && x.high > x.low) { e.rn++; if (x.actual < x.low) e.below++; else if (x.actual > x.high) e.above++; else e.in++; }
@@ -18921,7 +18937,7 @@ Answer with the JSON object described by the response format.`;
    *  ("ends with 7:22", never "7.366666666666666"); anything else as it is. */
   const endTxt = (v, market) => { const e = PROP_STATS.find(([re]) => re.test(String(market || ''))); if (!e || !e[1].some(a => a.some(c => /#min$/.test(c))) || !Number.isFinite(+v)) return String(v); const x = Math.round(+v * 60); return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; };
   /** (1.62.2) Whether a box line has every column a prop market is counted from (blank or not) — Real's row for him at the opening seconds. */
-  const propCols = (b, market) => { const m = statMap(b?.statValues), mk = String(market || ''); if (TWO_PT.test(mk)) return 'fg' in m && '3fg' in m; /* (1.69.0 (c)) */ const e = PROP_STATS.find(([re]) => re.test(mk)); return !!e && e[1].some(ls => ls.every(l => l.split('#')[0] in m)); }; // (review: the entry propValue reads first)
+  const propCols = (b, market) => { const m = kickMap(statMap(b?.statValues)), mk = String(market || ''); if (TWO_PT.test(mk)) return 'fg' in m && '3fg' in m; /* (1.69.0 (c)) */ const e = PROP_STATS.find(([re]) => re.test(mk)); return !!e && e[1].some(ls => ls.every(l => l.split('#')[0] in m)); }; // (review: the entry propValue reads first)
   /** 1.63.4 (the NBA watch: Wembanyama's and Tatum's "Double-Double" Over / Under 0.5 — "as read" all game, "box doesn't settle" at the
    *  final, 🔧 "Prop the live tracker can't read" ×4): a double-double / triple-double is a derived 0 / 1 — two (three) of points, rebounds,
    *  assists, steals and blocks at 10 or more. DD_NEED: how many the market asks for (null: not one); ddCounts: his five numbers from a box
@@ -18933,9 +18949,14 @@ Answer with the JSON object described by the response format.`;
   /** 1.69.0 (e) — a player's count Real's box has no column for: shots or goals from outside / inside the box, headers, from a free kick.
    *  "Shots Outside the Box" was read as every shot he took. Never read (the review's). */
   const PROP_NO_COL = /\b(?:outside|inside)\s+(?:of\s+)?(?:the\s+)?(?:penalty\s+)?(?:box|area)\b|\bheade[dr]s?\b|\bfrom\s+(?:a\s+)?free[\s-]?kicks?\b/i; // ("from distance" / "from range" left alone: a basketball three can be worded so)
+  /** 1.70.13 (M3) — a football kicker's columns as Real writes them (every kicker's line of 474 finals, and three games read live): `fg%` "2/3" and
+   *  `xp%` "3/3", made / tried, beside `lng` — never an `fg`, an `xp` or a `pts`, so 1.69.0's readers of those counted none for every side.
+   *  → the line with `fg` / `xp` named from them, only where they are written made / tried: a bare percentage ("66.7") is no count. A line
+   *  that has the column itself (basketball's `fg` beside its FG%) is as it was. */
+  const kickMap = m => { for (const k of ['fg', 'xp']) if (!(k in m) && /^\s*\d+\s*\/\s*\d+\s*$/.test(String(m[`${k}%`] ?? ''))) m[k] = m[`${k}%`]; return m; };
   function propValue(b, market) {
     if (!b) return null;
-    const m = statMap(b.statValues), mk = String(market || '');
+    const m = kickMap(statMap(b.statValues)), mk = String(market || '');
     if (PROP_NO_COL.test(mk) && !/touch/i.test(mk)) return null; // ("Touches in the Box" is Real's toppbox)
     if (/longest|\blng\b/i.test(mk)) { // a line can hold LNG twice (a running back's: rushing, then receiving) — each belongs to the yards column before it
       const want = /rush|carry|carries|\brun\b/i.test(mk) ? 'ru' : /rec|catch/i.test(mk) ? 're' : /pass|complet/i.test(mk) ? 'p' : null, got = {};
@@ -18954,8 +18975,8 @@ Answer with the JSON object described by the response format.`;
     // as goalieRows reads it: an empty-net goal is none. Here only — the combos and ownProj read PROP_STATS' labels as projections.)
     { const dd = DD_NEED(mk); if (dd) { const v = ddCounts(m); return v ? (v.filter(x => x >= 10).length >= dd ? 1 : 0) : null; } } // (1.63.4) a double- / triple-double: 1 once he has one
     // (1.69.0 (f)) a kicker's extra points: his `xp` (made / tried), else `xp%` only when it is made / tried — a bare percentage ("100") is no
-    // count (it was read as 100 extra points); kicking points: his `pts`, else 3 × field goals made + extra points made. Real's kicker labels are
-    // not confirmed on a live box: what isn't there stays unread.
+    // count (it was read as 100 extra points); kicking points: his `pts`, else 3 × field goals made + extra points made. (1.70.13: Real's own line
+    // is `fg%` "2/3" and `xp%` "3/3" — kickMap names them.) What isn't there stays unread.
     if (/kick(?:ing|er)\s*points?/i.test(mk) || /extra points?|\bpats?\b(?=\s*(?:made|kicked|attempt\w*|converted|$|[·:(]))/i.test(mk)) { // ((r), R2: "Pat Freiermuth Receiving Yards" is Pat's yards)
       const xpOf = () => { const raw = 'xp' in m ? m.xp : 'xp%' in m && /\//.test(String(m['xp%'])) ? m['xp%'] : null; const v = raw == null ? null : parseStat(raw); return v ? +v[0] || 0 : null; };
       if (!/kick(?:ing|er)\s*points?/i.test(mk)) return xpOf();
@@ -18977,7 +18998,7 @@ Answer with the JSON object described by the response format.`;
         for (const l of labels) {
           const [lab, idx] = l.split('#');
           if (lab in m && blank(m[lab]) && count && any && idx !== 'outs') continue;
-          if (!(lab in m) || m[lab] === '' || m[lab] == null) { ok = false; break; }
+          if (!(lab in m) || m[lab] === '' || m[lab] == null || (/%$/.test(lab) && !/\//.test(m[lab]))) { ok = false; break; } // (1.70.13: a bare percentage is never a count)
           if (idx === 'outs') { const ip = String(m[lab]).split('.'); sum += (+ip[0] || 0) * 3 + (+ip[1] || 0); continue; }
           if (idx === 'min') { const v = toMin(m[lab]); if (!Number.isFinite(v)) { ok = false; break; } sum += v; continue; } // (1.69.0 (d): ice time "14:12" is 14.2 minutes)
           const v = parseStat(m[lab]);
@@ -19955,6 +19976,14 @@ Answer with the JSON object described by the response format.`;
     }
     return out;
   }
+  /** (1.70.13 (M3)) The reading's own pick on a side's whole-game count of `alts` with a projection — an over / under or a rung, the
+   *  tracker's kind (fitTeamPicks' rule: never a part, the rest of it, a percentage, a handicap, a race) — or undefined: the card the
+   *  Projections tab's row says the same number as. */
+  const teamPickOf = (pred, names, sport, alts, side) => (pred?.team_picks || []).find(t => {
+    if (!t || !(+t.projection > 0) || countsOf(t, sport) !== alts) return false;
+    const both = `${t.market || ''} ${t.pick || ''}`.toLowerCase(), tm = teamOf(t, names);
+    return (tm !== undefined ? tm : sideIn(String(t.market || ''), names) || null) === side && !/%|percent|\bpct\b|handicap|spread|margin|\bmost\b|\brace\b/.test(both) && /\bover\b|\bunder\b|^\s*[ou]\s?\d|(?:^|\s)\d+\s*\+(?=\s|$)/i.test(String(t.pick || '')) && tsWhole(both, sport);
+  });
   /** Team-stat picks (corners, cards, shots, hits, sacks…) priced from their own projection, counted one at a time: a confidence far above
    *  what the projection supports comes down to it, and a coin flip gets a safer line worked out from the projection (as totals do). */
   function checkTeamStats(pred, T) {
@@ -20040,20 +20069,22 @@ Answer with the JSON object described by the response format.`;
     for (const r of rows) { const m = statMap(r.statValues); if (!('pp%' in m) || !('ppo' in m)) return null; const p = parseStat(m['pp%']), o = parseStat(m.ppo); const pc = p ? (p[0] <= 1 ? p[0] * 100 : p[0]) : 0; n += Math.round((pc * (o ? o[0] : 0)) / 100); }
     return n;
   }
-  /** 1.69.0 (f) — a football side's made field goals (both sides' with teamId null): its kickers' lines — a row with Real's `fg` (made / tried),
-   *  or an extra-point column (a kicker who tried none: 0). null for a box that isn't football's (basketball's `fg` is its baskets: never read
-   *  here), and for a side with no kicker's line (nothing to tell 0 from unread). Real's kicker labels are not confirmed on a live box. */
+  /** 1.69.0 (f) — a football side's made field goals (both sides' with teamId null): its kickers' lines added — Real's `fg%`, written made / tried
+   *  ("2/3"; "0/0" for one who tried none: 0), by kickMap. null for a box that isn't football's (basketball's `fg` is its baskets: never read
+   *  here), for a side with no kicker's line, and for one with a kicker's line whose field goals can't be read (1.70.13: it was 0 — an
+   *  extra-point column beside no `fg` was taken for a kicker who tried none, and that is every line Real sends). */
   function footballFgs(pb, tb, teamId) {
     const sides = new Set(), kick = new Set(); let n = 0;
     for (const b of pb || []) {
       if (teamId != null && b.teamId !== teamId) continue;
-      const m = statMap(b.statValues);
+      const m = kickMap(statMap(b.statValues));
       if ('rutd' in m || 'retd' in m || 'pyds' in m || 'c/att' in m || 'ruyds' in m || 'reyds' in m) sides.add(b.teamId);
-      const fg = 'fg' in m ? m.fg : 'fgm' in m ? m.fgm : null;
-      if (fg != null && String(fg).trim() !== '') { const v = parseStat(fg); if (!v) continue; n += +v[0] || 0; kick.add(b.teamId); } else if ('xp' in m || 'xp%' in m) kick.add(b.teamId);
+      if (!['fg', 'fgm', 'fg%', 'xp', 'xp%'].some(l => l in m)) continue;
+      const v = parseStat('fg' in m ? m.fg : m.fgm); if (!v) return null; // (a kicker's line it can't read: the side's count isn't known, never the rest of it)
+      n += +v[0] || 0; kick.add(b.teamId);
     }
     if (!sides.size || !kick.size) return null;
-    if (teamId == null && [...sides].some(t => !kick.has(t))) return null;
+    if (teamId == null && [...sides, ...(tb || []).map(t => t && t.teamId).filter(t => t != null)].some(t => !kick.has(t))) return null; // (1.70.13: a side Real lists next to no one of is in the team box all the same)
     return n;
   }
   /** (1.69.0 (g)) Baseball's hits + runs + errors for a side (teamId null: both): its hits (Real's hits, else h/ab's made), its errors (an
@@ -21062,22 +21093,130 @@ Answer with the JSON object described by the response format.`;
       return `<div class="warn note" title="College basketball's own, from Real's data as the reading read it (its rank, record and conference, its season feed's results, schedule, timelines and game logs) — display only: no chance reads it.">${[...out.map(esc), ...warn.map(x => `<b>${esc(x)}</b>`)].join('<br>')}</div>`;
     } catch { return ''; }
   }
-  /** 1.28 — what is still to come of a team number (corners, cards, shots, sacks…): from its projection, else the sport's typical count,
-   *  else this game's own pace — null when none of them can say. Shared by the picks' tracker and the Projections tab's live numbers.
+  /* 1.70.13 (M3) — team stats in the owner's anchored form (the user, Dec 21 2026: "Projected Final = Actual Banked + (Shrunk Remaining
+   *  Rate × Remaining Opportunity)"). A side plays the whole clock, so its remaining opportunity is the game's time left (shares of
+   *  regulation here; ANCH.team's weights are written in game minutes — an efficiency's in tries — and turned into shares by the sport's
+   *  regulation). The prior rate is what the reading's own number leaves to come over the time it had then; tonight's rate is what Real's
+   *  box banked since the reading's moment; anchRate weighs the two. Every weight is absent (Infinity) as shipped, so wherever the reading
+   *  has a number the price is 1.70.12's to the last digit.
+   *  - ANCH.team.<sport>.<key> (teamKey's: 'sog', '3fg', 'cor'…): a number, the single rate's weight; or { v, e, s }: a made count as
+   *    volume × conversion (TEAM_VOL) — v the volume's in minutes, e the conversion's in tries, s the single rate's where no prior for the
+   *    volume can be read (teamVolOf: the reading's own row of the tries, `sh` kept on a basketball reading, else the sport's usual tries;
+   *    the NHL's power plays, Real's ppo of -1 unread, for its power-play goals; soccer's shots for its shots on target).
+   *  - A finite weight widens the chance with it, from the same number: the rate a gamma of that weight, so the count to come is a negative
+   *    binomial — phi, its variance over its mean, 1 + T / (n + k); the conversion's uncertainty with it for a pair. phi 1 is today's
+   *    Poisson exactly. { ph } (alone, or beside a weight): the count's own measured spread in place of that 1 — it moves no projection.
+   *  With no number in the reading (the audit's C3 and C4: men's college points in the paint read 32.0 → 46.7 at 99.9 % → 37.3 after one
+   *  6-point burst, this game's pace) the fallback is said to be one — teamFb: the sport's usual count (TEAM_USUAL, else TEAM_TYPICAL)
+   *  over the time left, tonight's play weighed in at TEAM_FB_K — Infinity as shipped: none of it — (`fb: 'typ'`); only where nothing of the
+   *  league's is known — no column of Real's boxes today — this game's own rate, a side's pulled toward the two sides' together at
+   *  TEAM_OWN_K, priced as widely as so little says (`fb: 'own'`). The tracker's nums carry fb, ph (phi) and aw (tonight's weight) for
+   *  whoever draws them. */
+  const TEAM_FB_K = Infinity; // (the usual count's weight, in regulations. Measured on finished games from before Dec 20 2026, 30 counts in 6 leagues priced from no number through this tracker: 3, 6 and no weight on tonight's play at all are equally accurate, and none at all moves the number least — so none, by the owner's rule: a weight on tonight only where it is proven more accurate and no less steady)
+  const TEAM_OWN_K = 6; // (a side's own rate toward the two sides' together, where the league's usual isn't known)
+  /** The league's usual count, both sides together, and its spread a side (variance over mean) — measured on Real's own finals from before
+   *  Dec 20 2026 (regulation only), listed where TEAM_TYPICAL is 10 % or more off them, has none, or the count spreads well past a
+   *  Poisson's. The fallback's alone: a reading's own number never meets them (its cap stays TEAM_TYPICAL's). [count, spread, 1]: not
+   *  measured there — Real's college boxes carry no paint, fast-break, second-chance or turnover points on any final read, nor starters
+   *  enough for the men's bench —: the NBA's and WNBA's share of points at that league's points, used only once the count is a real one. */
+  const TEAM_USUAL = {
+    nba: { pot: [36, 2.3], pip: [93, 2.1], fbp: [28, 2.8], scp: [31, 2.3], bench: [72, 4.5], 'fts#2': [48, 2.4], fts: [37, 2.1], pf: [42, 1] },
+    wnba: { pot: [32, 2.4], pip: [77, 2.2], fbp: [19, 2.9], scp: [22, 2.3], bench: [46, 4.7], '3fg#2': [52, 1.3], '3fg': [18, 1.3], 'fts#2': [41, 2.2], fts: [32, 2.1] }, // (no rebounds here: Real's WNBA team box counted team rebounds until Aug 9 2026 and has been the players' added since — on the games after it 68 a game, a Poisson's spread: TEAM_TYPICAL's 70 is right)
+    ncaam: { 'fts#2': [42, 3.5], fts: [30, 3], '3fg#2': [50, 2.1], '3fg': [17, 1.6], fg: [54, 1.6], '2pm': [37, 1.9], '2pm#2': [70, 1.5], oreb: [24, 1.7], dreb: [48, 1.6], reb: [72, 2], ast: [30, 2.2], to: [26, 1.5], stl: [15, 1.4], blk: [8, 1.7], pip: [66, 2.1, 1], pot: [26, 2.4, 1], fbp: [18, 2.8, 1], scp: [20, 2.3, 1], bench: [50, 4.6, 1] },
+    ncaaw: { 'fts#2': [33, 3.2], fts: [23, 2.8], '3fg#2': [42, 2.4], '3fg': [13, 1.8], 'fg#2': [122, 1.5], fg: [52, 3.1], '2pm': [38, 3.1], '2pm#2': [80, 1.9], oreb: [25, 2.2], dreb: [49, 1.7], reb: [74, 2.6], ast: [29, 3.1], to: [34, 2.5], stl: [18, 2.4], blk: [8, 1.9], bench: [45, 7.1], pip: [60, 2.1, 1], pot: [24, 2.4, 1], fbp: [16, 2.8, 1], scp: [18, 2.3, 1] },
+    nhl: { tka: [8, 1], gva: [31, 1.1], pim: [16, 1.6], hits: [44, 2.1], blks: [27, 1.6], sog: [54, 1.4] }, // (pim: its middle, in minors' spread — counted two minutes at a time —: a game's misconducts, ten each, are a tail its mean of 19 is made of)
+    soccer: { cor: [10, 1.7], sot: [9.5, 1.4], chance: [26.5, 2.4], tkl: [28, 2.3] },
+    nfl: { qbh: [11.6, 1.5], pty: [13.7, 1.2] }, ncaaf: { qbh: [5.6, 2.2], tfl: [9.4, 1.3], sack: [3.9, 1.4], to: [2.5, 1.1], td: [6.5, 1.5], fd: [39, 2] },
+  };
+  /** A team number's key — the label TEAM_TYPICAL, TEAM_USUAL and ANCH.team know it by: "Shots on Goal" is the NHL's sog, soccer's sot. */
+  const teamKey = (alts, sport) => { let k0 = ''; for (const a of alts || []) { const x = a.join('+'); k0 ||= x; if (TEAM_TYPICAL[sport]?.[x] != null || TEAM_USUAL[sport]?.[x]) return x; } return k0; };
+  /** The usual count of `alts` for a side, or both (team null) → { m, ph, est } or null (est: no figure of that league's own). */
+  const teamUsual = (alts, sport, team) => { const k = teamKey(alts, sport), u = TEAM_USUAL[sport]?.[k], m = u ? u[0] : TEAM_TYPICAL[sport]?.[k]; return m > 0 ? { m: m * (team ? 0.5 : 1), ph: u ? u[1] : 1, est: !!(u && u[2]) } : null; };
+  /** The made counts that are volume × conversion: the made key → the volume's. */
+  const TEAM_VOL = { hoops: { '3fg': '3fg#2', fg: 'fg#2', fts: 'fts#2' }, nhl: { ppg: 'ppo' }, soccer: { sot: 'chance' } };
+  const teamVolKey = (sport, key) => (HOOPS.has(sport) ? TEAM_VOL.hoops : TEAM_VOL[sport])?.[key] || null;
+  const teamAltsOf = key => TEAM_STATS.find(([, a]) => a[0].join('+') === key)?.[1] || null;
+  const TEAM_SH_IX = { 'fg#2': 1, '3fg#2': 3, 'fts#2': 5 }; // (shKeep's own order: FG made, tried, 3P made, tried, FT made, tried, games)
+  /** A stat's weights: { s: the single rate's, v: the volume's, e: the conversion's, ve: a pair is asked for, ph: its own spread } or null
+   *  where ANCH.team has none — Infinity each, and 1, where a part is absent. */
+  const teamKs = (sport, key) => { const raw = ANCH.team[sport]?.[key]; if (raw == null) return null; const o = typeof raw === 'object', of = p => anchK('team', sport, key, p), s = of(o ? 's' : undefined), v = o ? of('v') : Infinity, e = o ? of('e') : Infinity, ph = o ? of('ph') : 1; return { s, v, e, ve: v < Infinity || e < Infinity, ph: ph < Infinity ? ph : 1 }; };
+  /** The reading's own whole-game team_stats number of `alts` for a side ('a' / 'h'), or the two sides' added (null) → { value, at0 } or
+   *  null. An in-game reading's row counts only above what the count stood at then (its at0; `a0`: the pick's own, for a row with none) —
+   *  skcRead's rule: a row at or under it is no projection of the game. */
+  function teamRowOf(rec, sport, alts, team, a0 = null) {
+    const rows = rec?.pred?.team_stats, names = Array.isArray(rows) && rows.length ? namesOf(rec) : null; if (!names || !alts) return null;
+    const z = x => (x === '' || x == null || !Number.isFinite(+x) ? null : +x);
+    const one = (sd, a1) => {
+      const r = rows.find(x => x && z(x.value) != null && teamStatAlts(String(x.stat || '').toLowerCase(), sport) === alts && sideIn(String(x.team || ''), names) === sd && tsWhole(x.stat, sport)); if (!r) return null;
+      const v = +r.value, at = rec.live ? z(r.at0) ?? a1 : null; return v > 0 && (!rec.live || (at != null && v > at)) ? { value: v, at0: at } : null;
+    };
+    if (team === 'a' || team === 'h') return one(team, z(a0));
+    const A = one('a', null), H = one('h', null); return A && H ? { value: A.value + H.value, at0: rec.live ? A.at0 + H.at0 : null } : null;
+  }
+  /** A made count's volume (C8) → { V: its whole-game prior, Va0: what it stood at when an in-game reading was made, nv: the box's count
+   *  now } or null. The usual and `sh` are whole-game numbers with no such moment, so an in-game reading needs its own row of the tries.
+   *  Asked only where the stat's weights are a pair. */
+  function teamVolOf(rec, sport, alts, team, game, box) {
+    const vk = teamVolKey(sport, teamKey(alts, sport)), va = vk && teamAltsOf(vk); if (!va || !game) return null;
+    const ids = team === 'a' ? [game.awayTeamId] : team === 'h' ? [game.homeTeamId] : [game.awayTeamId, game.homeTeamId];
+    let nv = 0; for (const id of ids) { const c = teamCount(cur.liveTeamBox, box, id, va); if (c == null || !(+c >= 0)) { nv = null; break; } nv += +c; }
+    if (nv == null && (game.kickoff || game.fracKnown === 1)) nv = 0;
+    if (nv == null) return null;
+    const rw = teamRowOf(rec, sport, va, team || null); if (rw) return { V: rw.value, Va0: rw.at0, nv };
+    if (rec?.live) return null;
+    if (TEAM_SH_IX[vk] != null && rec?.sh) { let V = 0; for (const id of ids) { const x = rec.sh[String(id)], q = Array.isArray(x) && +x[6] >= 3 ? +x[TEAM_SH_IX[vk]] / +x[6] : NaN; V += q; } if (V > 0) return { V, Va0: null, nv }; }
+    const u = teamUsual(va, sport, team || null); return u ? { V: u.m, Va0: null, nv } : null;
+  }
+  /** The no-number fallback (see above) → { rest, fb, phi } or null. v: the count now; e: the share of regulation played (1 in overtime);
+   *  T: the time left of its stretch; vo: the other side's count. 1.26.2's own gate — a fifth of regulation played and a count of 5, the
+   *  whole game, never in overtime — stands where the league's own usual isn't known. */
+  function teamFb({ alts, sport, team, v, e, T, win = null, ot = false, vo = null }) {
+    const u = teamUsual(alts, sport, team), n = e > 0 && Number.isFinite(+v) && +v >= 0 ? e : 0, real = !win && !ot && n >= 0.2 && +v >= 5;
+    if (u && (!u.est || real)) return { rest: anchRate(u.m, +v, n, TEAM_FB_K) * T, fb: 'typ', phi: 1 + T / (n + Math.min(TEAM_FB_K, u.ph > 1 ? 1 / (u.ph - 1) : Infinity)) };
+    if (!real) return null;
+    const both = team && Number.isFinite(+vo) && vo != null && +vo >= 0 ? (+v + +vo) / 2 / n : +v / n; // (nothing of the league's to pull it toward: a side's rate toward the two sides' together, so one side's burst is not its rate; the game's own has nothing beside it)
+    return { rest: anchRate(both, +v, n, TEAM_OWN_K) * T, fb: 'own', phi: 1 + T / n };
+  }
+  /** A count still to come of mean m and variance m × ph: poisChance's own chance at ph 1, a negative binomial's past it. */
+  const nbCdf = (m, ph, x) => { if (x < 0) return 0; if (m > 400) return phi((x + 0.5 - m) / Math.sqrt(m * ph)); const r = m / (ph - 1), q = m / (r + m); let t = Math.exp(r * Math.log1p(-q)), c = t; for (let i = 1; i <= x; i++) { t *= ((i - 1 + r) / i) * q; c += t; } return Math.min(1, c); };
+  const nbChance = (m, ph, base, L, over, lump = 1) => { if (!(ph > 1 + 1e-9) || !(m > 0)) return poisChance(m, base, L, over, lump); const q = lump > 1 ? lump : 1; m /= q; base /= q; L /= q; return over ? 1 - nbCdf(m, ph, Math.floor(L - base)) : nbCdf(m, ph, Math.ceil(L - base) - 1); };
+  /** 1.28 — what is still to come of a team number (corners, cards, shots, sacks…): from its projection, else the fallback (teamFb) — null
+   *  when neither can say. Shared by the picks' tracker and the Projections tab's live numbers.
    *  row: a team_stats row of the reading, always a whole-game number (the prompt says so) — a projection at or below what was there at the
-   *  reading is never read as a rest-of-game number: what's left is then the typical count, else the pace, else nothing more. */
-  function teamRest({ pj, a0, v, typ, team, win, wNow, wAt, k, e, e0, sport, game, row = false }) {
-    const typRest = () => (typ ? typ * (team ? 0.5 : 1) * wNow : null);
-    const pace = () => (!win && e >= 0.2 && v >= 5 && !(+game.period > (REG_PERIODS[sport] || 99)) ? (v / e) * wNow : null); // (1.26.2: no projection and no typical number for it — this game's own pace so far: once a fifth of regulation is played and the count is a real rate, never in overtime)
+   *  reading is never read as a rest-of-game number: what's left is then the fallback, else nothing more.
+   *  (1.70.13 (M3)) alts: the count; ot: overtime, or level at the end of regulation — the whole of it is played; vol: teamVolOf's answer,
+   *  where the weights are a pair; vo: the other side's count, or a function giving it; out: told how it was priced — fb, phi, w. */
+  function teamRest({ pj, a0, v, typ, team, win, wNow, wAt, k, e, e0, sport, row = false, alts = null, ot = false, vol = null, vo = null, out = null }) {
+    const eN = ot ? 1 : e, fb = () => { const f = teamFb({ alts, sport, team, v, e: eN, T: wNow, win, ot, vo: typeof vo === 'function' ? vo() : vo }); if (f && out) { out.fb = f.fb; out.phi = f.phi; } return f ? f.rest : null; };
+    const s0 = win ? win.s0 : 0, s1 = win ? win.s1 : 1;
     let rest;
     if (Number.isFinite(pj) && pj > 0) {
-      const ws0 = win ? win.s0 : 0, ws1 = win ? win.s1 : 1;
-      if (!row && (win?.what === 'rest of the game' || (a0 != null && pj <= a0 && !win))) rest = pj * k; // a rest-of-game number
-      else { const had = e0 > ws0 ? (a0 != null ? a0 : (pj * (Math.min(e0, ws1) - ws0)) / (ws1 - ws0)) : 0; rest = row && pj <= had ? typRest() ?? pace() ?? 0 : Math.max(0, pj - had) * Math.min(1, wNow / wAt); } // what was still to come of it, scaled to the time left
-    } else rest = typRest() ?? pace();
+      let base = e0 > s0 ? a0 : 0, mine = true;
+      if (!row && (win?.what === 'rest of the game' || (a0 != null && pj <= a0 && !win))) { rest = pj * k; base = a0; } // a rest-of-game number
+      else { const had = e0 > s0 ? (a0 != null ? a0 : (pj * (Math.min(e0, s1) - s0)) / (s1 - s0)) : 0; mine = !(row && pj <= had); rest = mine ? Math.max(0, pj - had) * Math.min(1, wNow / wAt) : fb() ?? 0; } // what was still to come of it, scaled to the time left
+      const K = mine && wNow > 0 ? teamKs(sport, teamKey(alts, sport)) : null;
+      if (K && out) out.phi = K.ph;
+      if (K && base != null) rest = teamAnch(K, { rest, sum: +v - base, n: Math.max(0, Math.min(eN, s1) - Math.max(e0, s0)), T: wNow, wAt, vol, vb: e0 > s0 ? vol?.Va0 : 0, reg: (REG_PERIODS[sport] || 0) * (PERIOD_MIN[sport] || 0) }, out); // (only where a weight is finite: Infinity leaves the rest as it is)
+    } else rest = fb();
     if (rest == null) return null;
     if (typ) rest = Math.min(rest, typ * (team ? 0.5 : 1) * wNow * 2.5 + 1); // a projection can't make 40 rushing yards happen in a minute
     return rest;
+  }
+  /** The reading's rest (`rest` over T) with tonight's play weighed in at K (teamKs): sum banked over n since the reading's moment; a pair
+   *  by its volume (vol.nv less vb over n) and its conversion, else the single rate. Nothing played since: the rest as it is, as uncertain
+   *  as the weight says; a box behind the reading: as it is. */
+  function teamAnch(K, { rest, sum, n, T, wAt, vol, vb, reg }, out) {
+    if (!(n >= 0) || !(sum >= 0) || !(reg > 0) || !(rest >= 0)) return rest;
+    const pr = rest / T, done = (r, ph, w) => { if (out) { out.phi = Math.max(1, ph + K.ph - 1); out.w = w; } return r; };
+    if (vol && vb != null && (K.v < Infinity || K.e < Infinity)) {
+      const Vr = Math.max(0, vol.V - vb) / wAt, sv = vol.nv - vb, c = pr / Vr;
+      if (Vr > 0 && sv >= 0 && c <= 1) {
+        const kv = K.v / reg, mv = anchRate(Vr, sv, n, kv) * T, varV = mv * (kv < Infinity ? 1 + T / (n + kv) : 1), q = Math.min(1, anchRate(c, sum, sv, K.e)), q2 = q * q + (K.e < Infinity ? (q * (1 - q)) / (sv + K.e + 1) : 0), m = mv * q;
+        return done(m, m > 0 ? (mv * (q - q2) + (varV + mv * mv) * q2 - m * m) / m : 1, anchW(n, kv)); // (q2: the conversion's mean square — a beta of its weight; the variance of what a random volume converts)
+      }
+    }
+    if (!(K.s < Infinity)) return rest;
+    const ks = K.s / reg; return done(anchRate(pr, sum, n, ks) * T, 1 + T / (n + ks), anchW(n, ks));
   }
   /** (1.39, from the report after 1.38: "Game Margin" / "Decided by 5 or fewer - No" — the answer written after the question, which the
    *  margin question only read before it.) A pick that ends in its Yes / No — after a dash, a colon, a comma or in brackets — with a
@@ -23901,16 +24040,17 @@ Answer with the JSON object described by the response format.`;
       const c = Math.min(0.99, Math.max(0.01, shownConf(t) / 100)), lam = -Math.log(yes ? 1 - c : c) * k; // (the chance of none over the stretch it was made for, run down with the time left)
       return res(yes ? 1 - Math.exp(-lam) : Math.exp(-lam), `${tag}no ${who}red card so far, with ${left}`);
     }
-    // (1.69.0 (f)) football's longest field goal, a side's or the game's: its kickers' LNG in Real's box (a kicker's line: `fg` beside it) — past the
-    // line it is won (an Over) or lost; at the final the longest made settles it (none made: left to the review); in play the props' longest rule
+    // (1.69.0 (f)) football's longest field goal, a side's or the game's: its kickers' LNG in Real's box (a kicker's line: his field goals beside it —
+    // 1.70.13: Real's `fg%`, kickMap; it was never found) — past the line it is won (an Over) or lost; at the final the longest made settles it (none
+    // made, or a side whose kicks can't be read: left to the review); in play the props' longest rule
     if (/^(nfl|ncaaf)$/.test(sport) && (isOver || isUnder) && /\blongest\b/i.test(mk) && /\bfield goals?\b|\bfgs?\b/i.test(`${mk} ${shown}`) && !win) {
       const team = tTeam !== undefined ? tTeam : side(mk), tid = team ? (team === 'a' ? game.awayTeamId : game.homeTeamId) : null;
-      const ks = (box || []).filter(b => (tid == null || b.teamId === tid) && 'fg' in statMap(b.statValues) && 'lng' in statMap(b.statValues));
+      const ks = (box || []).filter(b => tid == null || b.teamId === tid).map(b => kickMap(statMap(b.statValues))).filter(m => 'fg' in m && 'lng' in m);
       const L = Math.abs(rungLine(shown) ?? pickLine(shown));
       if (!ks.length || !Number.isFinite(L)) return null;
-      const made = ks.reduce((a, b) => a + ((parseStat(statMap(b.statValues).fg) || [0])[0] || 0), 0), best = Math.max(0, ...ks.map(b => (parseStat(statMap(b.statValues).lng) || [0])[0] || 0));
+      const made = ks.reduce((a, m) => a + ((parseStat(m.fg) || [0])[0] || 0), 0), best = Math.max(0, ...ks.map(m => (parseStat(m.lng) || [0])[0] || 0));
       if (best > L) return { p: isOver ? 1 : 0, txt: `${tag}longest field goal ${best}, past ${L}`, done: isOver ? 'won' : 'lost' };
-      if (settled) { if (!made) return null; return { p: isOver ? 0 : 1, txt: `${tag}finished with a longest field goal of ${best}`, done: isOver ? 'lost' : 'won' }; }
+      if (settled) { if (!made || footballFgs(box, cur.liveTeamBox, tid) == null) return null; return { p: isOver ? 0 : 1, txt: `${tag}finished with a longest field goal of ${best}`, done: isOver ? 'lost' : 'won' }; }
       const c = Math.min(0.99, Math.max(0.01, shownConf(t) / 100));
       return res(isOver ? 1 - Math.pow(1 - c, k) : Math.pow(c, k), `${tag}${made ? `longest field goal so far ${best}` : 'no field goal made yet'}, ${isOver ? `needs one past ${L}` : `none may pass ${L}`} with ${left}`);
     }
@@ -23928,9 +24068,12 @@ Answer with the JSON object described by the response format.`;
       if (!Number.isFinite(L)) return null;
       const base = win?.what === 'rest of the game' ? (Number.isFinite(+t.at0) ? +t.at0 : v) : 0, sofar = v - base, typ = tsAlts.map(a => TEAM_TYPICAL[sport]?.[a.join('+')]).find(x => x != null); // (1.26.2: under any of its labels — NHL's sog and gva were never found)
       // the projection is in the same terms as the line: for the rest of the game, for the half, or for the whole game
-      const pj = +t.projection, a0 = Number.isFinite(+t.at0) ? +t.at0 : null, e0 = 1 - f0;
-      const wNow = win && win.what !== 'rest of the game' ? Math.max(0, win.s1 - Math.max(e, win.s0)) : fNow, wAt = win && win.what !== 'rest of the game' ? Math.max(1e-6, win.s1 - Math.max(e0, win.s0)) : f0;
-      let rest = teamRest({ pj, a0, v, typ, team, win, wNow, wAt, k, e, e0, sport, game }); // (1.28: shared with the Projections tab's live numbers)
+      // (1.70.13 (M3): a pick with no projection of its own takes the reading's own whole-game row of the number — the reading's number before
+      //  any fallback; its rate over a part or the rest of the game too, never the whole game's count for a part's —, then teamFb)
+      const pA0 = Number.isFinite(+t.at0) ? +t.at0 : null, tRow = +t.projection > 0 ? null : teamRowOf(rec, sport, tsAlts, team || null, pA0), part = win && win.what !== 'rest of the game';
+      const pj = tRow ? tRow.value : +t.projection, a0 = tRow ? tRow.at0 : pA0, e0 = 1 - f0;
+      const wNow = part ? Math.max(0, win.s1 - Math.max(e, win.s0)) : fNow, wAt = part && !tRow ? Math.max(1e-6, win.s1 - Math.max(e0, win.s0)) : f0, tOut = {};
+      let rest = teamRest({ pj, a0, v, typ, team, win: tRow ? null : win, wNow, wAt, k, e, e0, sport, alts: tsAlts, ot: B.inOT || B.otNext, vol: teamKs(sport, teamKey(tsAlts, sport))?.ve ? teamVolOf(rec, sport, tsAlts, team || null, game, box) : null, vo: () => (team ? teamCount(cur.liveTeamBox, box, team === 'a' ? game.homeTeamId : game.awayTeamId, tsAlts) : null), out: tOut }); // (1.28: shared with the Projections tab's live numbers)
       if (rest == null) return null;
       if (B.cs && B.cs.kn) rest *= B.cs.kn.f; // (1.67.0 (e) review: the side ahead kneeling it out — only kneels are left, so no more touchdowns, field goals, first downs or yards either: a team number cut as the score's rest is, never "Over 44.5" under 1% beside a touchdowns Over at 15%)
       const tsHit = TEAM_STATS.find(([re]) => re.test(mk) || re.test(shown)), label0 = tsAlts.length === 1 && tsAlts[0].length === 1 && tsAlts[0][0] === 'red' ? 'red cards' : tsAlts.length === 1 && tsAlts[0].length === 1 && tsAlts[0][0] === '3fg' ? 'threes' /* (the 1.69.0 review: "3-Point Field Goals Made" — "10 threes", never "10 3-point") */ : tsHit ? (mk.match(tsHit[0]) || shown.match(tsHit[0]) || [cnt || 'it'])[0].toLowerCase() : (cnt && cnt !== 'other' ? cnt : 'it'), /* (1.30: "sent off", "dismissals" — named as what is counted) */ /* (1.26.2: a pick that came in by its counts — "NYY Ks" — matches no market word: named by what it counts, never a crash) */ label = sofar === 1 && /^(corners|cards|hits|sacks|turnovers|rebounds|assists|steals|blocks|fouls|threes|interceptions|first downs)$/.test(label0) ? label0.replace(/s$/, '') : label0;
@@ -23938,13 +24081,14 @@ Answer with the JSON object described by the response format.`;
       if (sofar > L) return { p: isOver ? 1 : 0, txt: `${tag}${ended ? `finished with ${sofar} ${lab1(sofar)}` : `${sofar} ${lab1(sofar)} so far`}, past ${L}`, done: isOver ? 'won' : 'lost' };
       if ((settled || so) && (!win || win.what === 'rest of the game')) { const won = isOver ? sofar > L : sofar < L; return { p: sofar === L ? 0.5 : won ? 1 : 0, txt: `finished with ${sofar} ${lab1(sofar)}${so ? ' — a shoot-out decides the game' : ''}`, done: sofar === L ? 'push' : won ? 'won' : 'lost' }; } // (1.29 review: in the shoot-out a team's numbers are final too)
       let p;
-      if (!yardsStat(tsAlts)) p = poisChance(rest, sofar, L, isOver, lumpOf(tsAlts)); // counted one at a time (penalty minutes: a minor at a time), as checkTeamStats prices it
-      else { const sd = Math.max(1.2 * Math.sqrt(rest), 0.3 * rest); p = isOver ? phi((sofar + rest - L) / sd) : phi((L - sofar - rest) / sd); }
-      const lumpT = lumpOf(tsAlts), spreadT = yardsStat(tsAlts) ? { d: 'y' } : { d: 'p', l: Math.max(0, rest) / lumpT, q: lumpT }; // (1.29: the calm band — the same counting as the price: in lumps of 2 for penalty minutes, yards' wide spread)
+      const tPh = tOut.phi > 1 ? tOut.phi : 1; // (1.70.13 (M3): the rate's own uncertainty — the fallback's, or a finite weight's; 1: a plain Poisson, as before)
+      if (!yardsStat(tsAlts)) p = nbChance(rest, tPh, sofar, L, isOver, lumpOf(tsAlts)); // counted one at a time (penalty minutes: a minor at a time), as checkTeamStats prices it
+      else { const sd = Math.max(1.2 * Math.sqrt(rest), 0.3 * rest) * Math.sqrt(tPh); p = isOver ? phi((sofar + rest - L) / sd) : phi((L - sofar - rest) / sd); }
+      const lumpT = lumpOf(tsAlts), spreadT = { ...(yardsStat(tsAlts) ? { d: 'y' } : { d: 'p', l: Math.max(0, rest) / lumpT, q: lumpT }), ...(tPh > 1 ? { ph: tPh } : {}) }; // (1.29: the calm band — the same counting as the price: in lumps of 2 for penalty minutes, yards' wide spread)
       share = Math.min(1, wNow / (win && win.what !== 'rest of the game' ? Math.max(1e-6, win.s1 - Math.max(1 - fS, win.s0)) : fS)); // how much of its own stretch is still to play
       const need = Math.floor(L - sofar) + 1;
       return res(p, isOver ? `${tag}${sofar} ${lab1(sofar)} so far, needs ${need} more with ${wLeft} (expected ~${rest.toFixed(1)} more)` : `${tag}${sofar} ${lab1(sofar)} so far, room for ${need - 1} more with ${wLeft} (expected ~${rest.toFixed(1)} more)`,
-        { kind: 'count', src: 'box', have: sofar, more: Math.max(0, rest), secs: win ? wSecs : secs, tot: regMin ? Math.round((win ? Math.max(0, s1 - s0) : 1) * regMin * 60) : null, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${sofar} ${lab1(sofar)} so far`, needTxt: isOver ? `needs ${need} more` : `room for ${need - 1} more`, spread: spreadT, line: L, dir: isOver ? 'over' : 'under', tick: tickTxt(L, rungLine(shown) != null ? String(rungLine(shown) + 0.5) : null) });
+        { kind: 'count', src: 'box', have: sofar, more: Math.max(0, rest), secs: win ? wSecs : secs, tot: regMin ? Math.round((win ? Math.max(0, s1 - s0) : 1) * regMin * 60) : null, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${sofar} ${lab1(sofar)} so far`, needTxt: isOver ? `needs ${need} more` : `room for ${need - 1} more`, spread: spreadT, line: L, dir: isOver ? 'over' : 'under', tick: tickTxt(L, rungLine(shown) != null ? String(rungLine(shown) + 0.5) : null), ...(tOut.fb ? { fb: tOut.fb } : {}), ...(tPh > 1 ? { ph: +tPh.toFixed(4) } : {}), ...(tOut.w > 0 ? { aw: +tOut.w.toFixed(4) } : {}) }); // (1.70.13 (M3): fb — no number in the reading: 'typ' the league's usual count, 'own' this game's own rate —, ph the count's spread over a Poisson's, aw tonight's weight: for the readout to say)
     }
     // 1.69.0 (e) — soccer: a handicap, "most …" or a match bet on a team count ("Corner Handicap" · TOT −1.5, "Most Corners" · TOT, "Most
     // Cards") is the two sides' counts in Real's live box and what each still has to come — it was priced as the goals' spread ("level with
@@ -23964,8 +24108,11 @@ Answer with the JSON object described by the response format.`;
         if ((vA == null || vH == null) && (game.kickoff || game.fracKnown === 1)) { vA = 0; vH = 0; }
         if (vA == null || vH == null) return null;
         const x = hcm ? +hcm[1] : 0, typ = dAlts.map(q => TEAM_TYPICAL[sport]?.[q.join('+')]).find(q => q != null), e0 = 1 - f0;
-        const rowPj = sd => { for (const r of rec?.pred?.team_stats || []) { if (sideIn(String(r?.team || ''), names) !== sd || teamStatAlts(String(r?.stat || '')) !== dAlts || !tsWhole(r?.stat, sport)) continue; const v = +r.value; if (Number.isFinite(v)) return v; } return NaN; }; // (1.70.3 (C) second review: the whole match's row — never a part's, a window's or what a side conceded listed first: tsWhole)
-        const restOf = sd => teamRest({ pj: rowPj(sd), a0: null, v: sd === 'a' ? vA : vH, typ, team: sd, win: null, wNow: fNow, wAt: f0, k, e, e0, sport, game, row: true });
+        const rowOf = sd => { for (const r of rec?.pred?.team_stats || []) { if (sideIn(String(r?.team || ''), names) !== sd || teamStatAlts(String(r?.stat || '')) !== dAlts || !tsWhole(r?.stat, sport)) continue; const v = +r.value; if (Number.isFinite(v)) return r; } return null; }; // (1.70.3 (C) second review: the whole match's row — never a part's, a window's or what a side conceded listed first: tsWhole)
+        // (1.70.13 (M3), the audit's defect 7: an in-game reading's row is priced from what its count stood at when the reading was made — the
+        //  row's own at0, stampRowsAt0's —, as every other team line is; a row with none keeps its share "had by then", as before)
+        const rowA0 = r => (r && r.at0 !== '' && r.at0 != null && Number.isFinite(+r.at0) ? +r.at0 : null), dOut = { a: {}, h: {} };
+        const restOf = sd => { const r = rowOf(sd); return teamRest({ pj: r ? +r.value : NaN, a0: rowA0(r), v: sd === 'a' ? vA : vH, typ, team: sd, win: null, wNow: fNow, wAt: f0, k, e, e0, sport, row: true, alts: dAlts, ot: B.inOT || B.otNext, vol: teamKs(sport, teamKey(dAlts, sport))?.ve ? teamVolOf(rec, sport, dAlts, sd, game, box) : null, vo: sd === 'a' ? vH : vA, out: dOut[sd] }); };
         const rA = settled ? 0 : restOf('a'), rH = settled ? 0 : restOf('h');
         if (rA == null || rH == null) return null;
         const mine = drawP ? vA : s3 === 'a' ? vA : vH, theirs = drawP ? vH : s3 === 'a' ? vH : vA, rM = drawP ? rA : s3 === 'a' ? rA : rH, rT = drawP ? rH : s3 === 'a' ? rH : rA;
@@ -23973,8 +24120,8 @@ Answer with the JSON object described by the response format.`;
         const okAt = m => (drawP ? (m === 0 ? 1 : 0) : m + x > 0 ? 1 : m + x === 0 && !threeWay && Number.isInteger(x) ? 0.5 : 0);
         const say = `${tkOf(names, 'a')} ${vA} – ${tkOf(names, 'h')} ${vH} ${lab}`;
         if (settled) { const o1 = okAt(mine - theirs); return { p: o1, txt: `finished ${say}`, done: o1 === 0.5 ? 'push' : o1 ? 'won' : 'lost' }; }
-        const pm = m => { const out = []; let q = Math.exp(-Math.max(0, m)), cum = q; out.push(q); for (let i = 1; i < 80 && cum < 1 - 1e-7; i++) { q *= Math.max(0, m) / i; out.push(q); cum += q; } return out; };
-        const PA = pm(rM), PB = pm(rT); let p = 0;
+        const pm = (m, ph) => { const out = [], r = ph > 1 && m > 0 ? m / (ph - 1) : 0, w = r ? m / (r + m) : 0; let q = r ? Math.exp(r * Math.log1p(-w)) : Math.exp(-Math.max(0, m)), cum = q; out.push(q); for (let i = 1; i < 80 && cum < 1 - 1e-7; i++) { q *= r ? ((i - 1 + r) / i) * w : Math.max(0, m) / i; out.push(q); cum += q; } return out; }; // (1.70.13 (M3): as widely as its rest is known — ph, a side with no row or a finite weight; 1, the plain Poisson)
+        const sM = drawP || s3 === 'a' ? 'a' : 'h', PA = pm(rM, dOut[sM].phi), PB = pm(rT, dOut[sM === 'a' ? 'h' : 'a'].phi); let p = 0;
         for (let i = 0; i < PA.length; i++) for (let j = 0; j < PB.length; j++) p += PA[i] * PB[j] * okAt(mine + i - theirs - j);
         return res(p, `${say} so far, with ${left} (expected ~${rM.toFixed(1)} more to ~${rT.toFixed(1)})`);
       }
@@ -25707,6 +25854,14 @@ Answer with the JSON object described by the response format.`;
     while (sum < p - 1e-12 && k < 5000) { k++; term *= lam / k; sum += term; }
     return k;
   }
+  /** (1.70.13 (M3)) The same of a count spread v times a Poisson's (nbChance's own): poisQ at v 1. */
+  function nbQ(lam, v, p) {
+    if (!(v > 1 + 1e-9) || !(lam > 0)) return poisQ(lam, p);
+    if (lam > 400) return Math.max(0, Math.round(lam + (p < 0.5 ? -BAND_Z : BAND_Z) * Math.sqrt(lam * v)));
+    const r = lam / (v - 1), w = lam / (r + lam); let k = 0, term = Math.exp(r * Math.log1p(-w)), sum = term;
+    while (sum < p - 1e-12 && k < 5000) { k++; term *= ((k - 1 + r) / k) * w; sum += term; }
+    return k;
+  }
   /** Where a live line's number is likely to end, r of the time left at the read still to go (1 at the read, 0 at the end of its stretch):
    *  [low, high] — the 10th and the 90th of what it has + what is still to come; null without a spread. A count never ends below what it has. */
   function bandOf(n, r = 1, pl = 0.1, ph = 0.9) { // (pl, ph: other percentiles — read for a count only, bandHold's inner range)
@@ -25714,9 +25869,10 @@ Answer with the JSON object described by the response format.`;
     if (!sp || !Number.isFinite(have)) return null;
     const rr = Math.max(0, Number.isFinite(+r) ? +r : 1), margin = n.kind === 'margin', whole = Number.isInteger(have), R = v => (whole ? Math.round(v) : Math.round(v * 10) / 10);
     let lo, hi;
-    if (sp.d === 'p') { const q = sp.q > 1 ? sp.q : 1, lam = Math.max(0, +sp.l || 0) * rr; lo = have + q * poisQ(lam, pl); hi = have + q * poisQ(lam, ph); }
+    const pv = +sp.ph > 1 ? 1 + (+sp.ph - 1) * Math.min(1, rr) : 1; // (1.70.13 (M3): a rate not known for sure — the count's spread over a Poisson's, less of it as the time left runs down)
+    if (sp.d === 'p') { const q = sp.q > 1 ? sp.q : 1, lam = Math.max(0, +sp.l || 0) * rr; lo = have + q * nbQ(lam, pv, pl); hi = have + q * nbQ(lam, pv, ph); }
     else if (sp.d === 'n' || sp.d === 'y') {
-      const kp = Number.isFinite(+n.kp) ? +n.kp : 0, mean = have + kp + (more - kp) * rr, rest = Math.max(0, more * rr), sd = sp.d === 'y' ? Math.max(1.2 * Math.sqrt(rest), 0.3 * rest) : Math.max(+sp.f || 0, (+sp.s || 0) * Math.sqrt(rr)); // (kp — review of 1.70.0 (a): the foul game's points the clock doesn't run down, held — the ticker's own split, kpH / kpM)
+      const kp = Number.isFinite(+n.kp) ? +n.kp : 0, mean = have + kp + (more - kp) * rr, rest = Math.max(0, more * rr), sd = sp.d === 'y' ? Math.max(1.2 * Math.sqrt(rest), 0.3 * rest) * Math.sqrt(pv) : Math.max(+sp.f || 0, (+sp.s || 0) * Math.sqrt(rr)); // (kp — review of 1.70.0 (a): the foul game's points the clock doesn't run down, held — the ticker's own split, kpH / kpM)
       lo = R(mean - BAND_Z * sd); hi = R(mean + BAND_Z * sd);
     } else if (sp.d === 'b' && Array.isArray(sp.v) && sp.v.length) { // (1.29: a fixed distribution of what is still to come — the NHL's one goal in overtime, a level baseball game played on: never scaled with the time left)
       const dist = new Map(sp.v.filter(e => Array.isArray(e) && Number.isFinite(+e[0]) && +e[1] > 0).map(e => [+e[0], +e[1]]));
@@ -29232,11 +29388,12 @@ Answer with the JSON object described by the response format.`;
             // of its number "had by then" is a pre-game reading's guess, and even at the reading's own moment it isn't the reading's number
             let a0 = num(row.at0);
             if (a0 == null && B.f0 < 0.97) for (const t of p.team_picks || []) { if (countsOf(t) !== alts || num(t.at0) == null) continue; const tm = teamOf(t, names), sd2 = tm !== undefined ? tm : sideIn(String(t.market || ''), names); if (sd2 === side) { a0 = num(t.at0); break; } }
-            if (a0 == null && B.f0 < 0.97) out = { none: 'moment' };
-            else {
-              const more = teamRest({ pj: +row.value, a0, v, typ, team: side, win: null, wNow: B.fNow, wAt: B.f0, k: B.k, e: 1 - B.fNow, e0: 1 - B.f0, sport, game: g, row: true }) * knF; // (a whole-game number: never read as a rest-of-game one; 1.67.0 (e) review: a kneel-out's cut, as the tracker's)
-              out = { have: v, more: Number.isFinite(more) ? Math.max(0, more) : 0, secs: B.secs };
-            }
+            // (1.70.13 (M3): one number for a team stat — where the reading holds a card on this side's whole-game number with a projection
+            //  of its own, the row is priced as that card is (teamPickOf: its projection, its at0, read as the tracker reads a pick's), so the
+            //  tab and the card say one "on track for"; else from the row, as before. The card's own chance is untouched.)
+            const pk = teamPickOf(p, names, sport, teamStatAlts(stat, sport) || alts /* (football's field goals: its own entry, as the card reads it) */, side), to = {}, un = !pk && a0 == null && B.f0 < 0.97;
+            const more = un ? null : teamRest({ ...(pk ? { pj: +pk.projection, a0: num(pk.at0) } : { pj: +row.value, a0, row: true }), v, typ, team: side, win: null, wNow: B.fNow, wAt: B.f0, k: B.k, e: 1 - B.fNow, e0: 1 - B.f0, sport, alts, ot: B.inOT || B.otNext, vol: teamKs(sport, teamKey(alts, sport))?.ve ? teamVolOf(rec, sport, alts, side, g, cur.liveBox) : null, vo: () => teamCount(cur.liveTeamBox, cur.liveBox, side === 'a' ? g.homeTeamId : g.awayTeamId, alts), out: to }) * knF; // (row: a whole-game number, never read as a rest-of-game one; 1.67.0 (e) review: a kneel-out's cut, as the tracker's)
+            out = un ? { none: 'moment' } : { have: v, more: Number.isFinite(more) ? Math.max(0, more) : 0, secs: B.secs, ...(to.fb ? { fb: to.fb } : {}) };
           }
         }
       }
@@ -30406,11 +30563,19 @@ Answer with the JSON object described by the response format.`;
   }
   const winSeen = new Map(); // (this tab: where Real's clock was last seen inside each running window, and its count then — game|kind|start → { secs, val })
   const WIN_BOX_LAG = 45000; // (review: a card is read from Real's box, which lags the clock — a window waits for a box read this long after its end)
+  /** (1.70.13 (M3), the audit's defect 6: "a card in the next 10 minutes" was priced from the league's 4.2 a match whether the reading had
+   *  2.5 or 7.5) The reading's own card on the match's total cards — Claude's pick, else the panel's own line of it (skcCard's rule, on this
+   *  reading alone) — → { projection, at0 } for the window's made-up line; {} with none: the tracker then takes the two sides' team_stats
+   *  rows (teamRowOf), and only with neither the league's usual count (teamFb). */
+  function winCardsOf(rec) {
+    const alts = teamStatAlts('cards'), nm = namesOf(rec), t = nm && [...(rec.pred?.team_picks || []), ...(rec.gen?.team || [])].find(q => q && +q.projection > 0 && countsOf(q, 'soccer') === alts && teamOf(q, nm) === null && /\b(?:over|under)\b/i.test(String(q.pick || '')) && !SKC_NOT.test(String(q.market || '')) && tsWhole(`${q.market || ''} ${q.pick || ''}`, 'soccer'));
+    return t ? { projection: +t.projection, ...(t.at0 != null && t.at0 !== '' ? { at0: t.at0 } : {}) } : {};
+  }
   /** What the tracker expects still to come of the game's score (or its cards) and the seconds of regulation left → { have, more, secs } or null. */
   function winRest(rec, game, sport, kind) {
     const S = WIN_SPEC[sport]; if (!S || !rec?.pred || !game) return null;
     const tot = (+game.awayTeamScore || 0) + (+game.homeTeamScore || 0);
-    const t = kind === 'cards' ? { market: 'Total Cards', team: 'game', counts: 'cards', pick: 'Over 49.5' } : { market: S.mk, team: 'game', counts: 'score', pick: `Over ${tot + 0.5}` }; // (a line nothing settles early: the tracker then says what it still expects)
+    const t = kind === 'cards' ? { market: 'Total Cards', team: 'game', counts: 'cards', pick: 'Over 49.5', ...winCardsOf(rec) } : { market: S.mk, team: 'game', counts: 'score', pick: `Over ${tot + 0.5}` }; // (a line nothing settles early: the tracker then says what it still expects; 1.70.13: the cards from the reading's own number — winCardsOf)
     let st = null; try { st = trackPick(t, false, rec, game, cur.liveBox, { boxNow: true }); } catch { st = null; } // (boxNow, review of 1.63.15: a window's time is the clock now's — never an old box's moment)
     const n = st && st.nums; if (!n || !(n.secs > 0) || !Number.isFinite(+n.more)) return null;
     let hs = false, pf = 0; // (1.70.0 (a), B — the review of ffad282: where liveBase spread the rest by the late game's shape, a stretch's share of it is the shape's — hoopsWin —, the foul game's own points (pf) only in a stretch that runs to the end)
@@ -32022,8 +32187,8 @@ Answer with the JSON object described by the response format.`;
     const pb = cur.liveBox, tb = cur.liveTeamBox; if (!Array.isArray(pb) || !pb.length || !g) return '';
     const one = (tid, pts) => {
       const td = footballTds(pb, tb, tid); if (td == null) return null;
-      let fg = 0; for (const b of pb) { if (b.teamId !== tid) continue; const m = statMap(b.statValues); if (!('fg' in m)) continue; const f = parseStat(m.fg); if (f) fg += Math.max(0, f[0] || 0); }
-      const sf = teamStatValue(tb, tid, [['sfty']]) || 0, left = pts - (6 * td + 3 * fg + 2 * sf);
+      const sf = teamStatValue(tb, tid, [['sfty']]) || 0, fg = footballFgs(pb, tb, tid) ?? (pts - 6 * td - 2 * sf < 3 ? 0 : null); if (fg == null) return null; // (1.70.13: Real's own kicker line; a side with none read has made none only where its other points leave no room for one)
+      const left = pts - (6 * td + 3 * fg + 2 * sf);
       return left >= 0 && left <= 2 * td ? { td, fg, sf } : null;
     };
     const a = +g.awayTeamScore || 0, h = +g.homeTeamScore || 0; if (a + h === 0) return '';
@@ -36327,9 +36492,9 @@ Answer with the JSON object described by the response format.`;
   }
   const sgpCorr = (x, y) => { const N = x.length; let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0; for (let i = 0; i < N; i++) { const a = x[i], b = y[i]; sx += a; sy += b; sxx += a * a; syy += b * b; sxy += a * b; } const vx = sxx - (sx * sx) / N, vy = syy - (sy * sy) / N; return vx > 0 && vy > 0 ? (sxy - (sx * sy) / N) / Math.sqrt(vx * vy) : 0; };
   /** A Poisson(mu)'s cut points on the latent normal: the count is the first x whose cut is above u. */
-  function sgpPoisZ(mu) {
-    const zs = []; let p = Math.exp(-mu), F = p, x = 0;
-    while (x < 5000) { if (1 - F < 1e-12) break; zs.push(normInv(F)); x++; p *= mu / x; F += p; }
+  function sgpPoisZ(mu, ph = 1) { // (1.70.13 (M3): ph past 1 — a count whose rate isn't known, a negative binomial's cuts, as nbCdf's)
+    const zs = [], r = ph > 1 ? mu / (ph - 1) : 0, w = r ? mu / (r + mu) : 0; let p = r ? Math.exp(r * Math.log1p(-w)) : Math.exp(-mu), F = p, x = 0;
+    while (x < 5000) { if (1 - F < 1e-12) break; zs.push(normInv(F)); x++; p *= r ? ((x - 1 + r) / x) * w : mu / x; F += p; }
     zs.push(Infinity);
     return Float64Array.from(zs);
   }
@@ -36337,9 +36502,9 @@ Answer with the JSON object described by the response format.`;
   /** A Poisson(mu)'s cut table: its cuts (sgpPoisZ) and, for each bucket of the latent, the first cut above the bucket's lower edge — a
    *  count is then a step or two from its bucket (sgpPoisAt): the first cut above u, as a search of the cuts gives it. Past 400: the
    *  normal it tends to. */
-  function sgpPoisT(mu) {
-    if (mu > 400) return { big: true, mu, s: Math.sqrt(mu), zs: null, ix: null };
-    const zs = sgpPoisZ(mu), ix = new Int32Array(SGP_PB + 1); let m = 0;
+  function sgpPoisT(mu, ph = 1) {
+    if (mu > 400) return { big: true, mu, s: Math.sqrt(mu * (ph > 1 ? ph : 1)), zs: null, ix: null };
+    const zs = sgpPoisZ(mu, ph), ix = new Int32Array(SGP_PB + 1); let m = 0;
     for (let b = 0; b <= SGP_PB; b++) { const e = SGP_PLO + b / SGP_PSC - 1e-9; while (zs[m] <= e) m++; ix[b] = m; }
     return { big: false, mu, s: 0, zs, ix };
   }
@@ -36875,10 +37040,10 @@ Answer with the JSON object described by the response format.`;
     }
     return sgpLatentPl(sim, canon, l, l, src, kap);
   }
-  /** (1.63.4) What is still to come of a side's team number its reading put at or under the count already there, as the tracker has it
-   *  (teamRest with a whole-game row): half the sport's typical count over the time left, else this game's own pace once a fifth is played,
-   *  else nothing more. */
-  const sgpTeamPast = (alts, sport, at0, fNow) => { const typ = alts.map(a => TEAM_TYPICAL[sport]?.[a.join('+')]).find(x => x != null), e = 1 - fNow; return typ != null ? typ * 0.5 * fNow : e >= 0.2 && at0 >= 5 ? (at0 / e) * fNow : 0; };
+  /** (1.63.4) What is still to come of a side's team number its reading put at or under the count already there, or has no number for —
+   *  { rest, phi } as the tracker has it (1.70.13 (M3): teamFb, the usual count shrunk with the game so far, not this game's pace), so a
+   *  combo's leg and its card agree — or null where there is nothing to go by. */
+  const sgpTeamPast = (alts, sport, at0, B, vo = null) => { const ot = !!(B.inOT || B.otNext), fNow = +B.fNow || 0; return teamFb({ alts, sport, team: 'a', v: +at0, e: ot ? 1 : 1 - fNow, T: fNow, ot, vo }); };
   const sgpAltsOf = key => TEAM_STATS.find(([, alts]) => alts[0].join('+') === key)?.[1] || null;
   /** A team number `ts:<a|h|tot>:<key>` from the moment's count (prep.tat): football touchdowns are its side's touchdown plays; shots on
    *  target / goal = its goals + the other goalie's saves; else Poisson (yards: normal) on the latent, its rest from the reading's
@@ -36904,8 +37069,8 @@ Answer with the JSON object described by the response format.`;
     if (!alts || at0 == null || !Number.isFinite(+at0)) return null;
     const sport = sim.sport, L = sim.L, B = sim.prep.base, rec = sim.rec, names = sim.names;
     if (alts === TD_ALTS && L.td) { const v = new Float32Array(N), tb = new Float32Array(N); for (let i = 0; i < N; i++) { v[i] = at0 + L.td[si][i]; tb[i] = L.near[si][i]; } return { v, tb, int: true, kd: false, at0 }; }
-    let mu = null;
-    for (const row of rec.pred?.team_stats || []) { if (teamStatAlts(String(row?.stat || '').toLowerCase()) !== alts || sideIn(String(row?.team || ''), names) !== s || !tsWhole(row?.stat, sport)) continue; /* (1.70.3 (C) second review: the whole game's row — tsWhole) */ const v = sgpNum(row.value); if (v == null) continue; mu = v > at0 ? v - at0 : sgpTeamPast(alts, sport, at0, +B.fNow || 0); break; } // (1.63.4: a whole-game number at or under the count so far is no rest-of-game number — "Total Rebounds Under 93.5 simulated 0.0%, the tracker 91.4%")
+    const K = teamKs(sport, teamKey(alts, sport)); let mu = null, ph = K ? K.ph + (K.s < Infinity ? ((+B.fNow || 0) * (REG_PERIODS[sport] || 0) * (PERIOD_MIN[sport] || 0)) / K.s : 0) : 1; const past = () => { const f = sgpTeamPast(alts, sport, at0, B, sim.prep.tat?.[`${s === 'a' ? 'h' : 'a'}|${key}`]); if (f) ph = f.phi; return f ? f.rest : null; };
+    for (const row of rec.pred?.team_stats || []) { if (teamStatAlts(String(row?.stat || '').toLowerCase()) !== alts || sideIn(String(row?.team || ''), names) !== s || !tsWhole(row?.stat, sport)) continue; /* (1.70.3 (C) second review: the whole game's row — tsWhole) */ const v = sgpNum(row.value); if (v == null) continue; mu = v > at0 ? v - at0 : past() ?? 0; break; } // (1.63.4: a whole-game number at or under the count so far is no rest-of-game number — "Total Rebounds Under 93.5 simulated 0.0%, the tracker 91.4%")
     const sideOf = t => { const tm = teamOf(t, names); return tm !== undefined ? tm : sideIn(String(t.market || ''), names) || null; };
     const picks = [...(rec.pred?.team_picks || []), ...(rec.gen?.team || [])].filter(t => countsOf(t) === alts && sgpNum(t.projection) > 0);
     if (mu == null) for (const t of picks) if (sideOf(t) === s) { const pj = +t.projection, a0 = sgpNum(t.at0) ?? at0; mu = pj > a0 ? pj - a0 : pj; break; }
@@ -36933,14 +37098,14 @@ Answer with the JSON object described by the response format.`;
         }
       }
     }
-    if (mu == null) { const typ = alts.map(a => TEAM_TYPICAL[sport]?.[a.join('+')]).find(x => x != null); if (typ != null) mu = typ * 0.5 * (+B.fNow || 0); }
+    if (mu == null) mu = past(); // (1.70.13 (M3): the tracker's own fallback)
     if (mu == null || !Number.isFinite(mu)) return null;
     const word = COUNTS.find(w => teamStatAlts(w) === alts) || '', pri = SGP_PRIOR[OWN_FAMILY[sport]]?.t?.[word] || [0, 0];
     const ro = sim.prep.links?.[`t:${word}~own`] ?? pri[0], rp = sim.prep.links?.[`t:${word}~opp`] ?? pri[1];
     const cards = sport === 'soccer' && alts.some(a => a.includes('yellow')), u = sgpLatent(sim, s, ro, rp, kap, sgpNormals(sim, `ts:${s}:${key}`), true, cards ? { r: SGP_REF, z: sgpNormals(sim, 'ref') } : null);
     const v = new Float32Array(N), tb = new Float32Array(N);
-    if (yardsStat(alts)) { const m = Math.max(0, mu), sd = Math.max(1.2 * Math.sqrt(m), 0.3 * m); for (let i = 0; i < N; i++) { v[i] = at0 + m + sd * u[i]; tb[i] = sgpTb(u[i]); } return { v, tb, int: false, kd: true, at0 }; }
-    const lump = lumpOf(alts), F = sgpPoisT(Math.max(0.05, mu) / lump);
+    if (yardsStat(alts)) { const m = Math.max(0, mu), sd = Math.max(1.2 * Math.sqrt(m), 0.3 * m) * Math.sqrt(ph); for (let i = 0; i < N; i++) { v[i] = at0 + m + sd * u[i]; tb[i] = sgpTb(u[i]); } return { v, tb, int: false, kd: true, at0 }; }
+    const lump = lumpOf(alts), F = sgpPoisT(Math.max(0.05, mu) / lump, ph);
     for (let i = 0; i < N; i++) { v[i] = at0 + lump * sgpPoisAt(F, u[i]); tb[i] = sgpTb(u[i]); }
     return { v, tb, int: true, kd: true, at0, mu };
   }

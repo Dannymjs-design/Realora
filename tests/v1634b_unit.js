@@ -54,12 +54,12 @@ check('NCAAW 8: an open combo is never 100% — capped at LIVE_P_MAX, as an open
   check('(guard) …five games\' record of it does correct it (said 85, came in 67%: brought down)', typeof s2 === 'number' && s2 < -3, s2);
 }
 // 12) a team-stat combo leg: a whole-game number at or under the count so far was added again as "still to come" (simulated 0.0%, the tracker 91.4%)
-check('NCAAW 12: a team number the reading put at or under the count so far has the tracker\'s rest (typical × time left, else the pace) — never the whole-game number again',
-  /mu = v > at0 \? v - at0 : sgpTeamPast\(alts, sport, at0, \+B\.fNow \|\| 0\)/.test(SRC) && !/mu = v > at0 \? v - at0 : v; break;/.test(SRC));
+check('NCAAW 12: a team number the reading put at or under the count so far has the tracker\'s rest (its fallback) — never the whole-game number again', // (1.70.13 (M3): the fallback is teamFb's — the usual count shrunk with the game, not its pace —, asked through past())
+  /mu = v > at0 \? v - at0 : past\(\) \?\? 0; break;/.test(SRC) && /past = \(\) => \{ const f = sgpTeamPast\(alts, sport, at0, B, /.test(SRC) && !/mu = v > at0 \? v - at0 : v; break;/.test(SRC));
 {
   const S = L0(['sgpTeamPast', 'TEAM_STATS']);
   const reb = S.err ? null : (S.TEAM_STATS.find(([w]) => /rebound/.test(String(w))) || [])[1];
-  const v = S.err || !reb ? S.err || 'no rebounds row' : S.sgpTeamPast(reb, 'ncaaw', 44, 0.15);
+  const v = S.err || !reb ? S.err || 'no rebounds row' : S.sgpTeamPast(reb, 'ncaaw', 44, { fNow: 0.15 })?.rest; // (1.70.13 (M3): given the base, it answers { rest, phi } — teamFb)
   check('…its rest at 15% of the game left is small and positive (it was the whole game\'s 47 more)', typeof v === 'number' && v >= 0 && v < 15, v);
 }
 
