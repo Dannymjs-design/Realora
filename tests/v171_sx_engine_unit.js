@@ -507,6 +507,24 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     check('8g F6: With a teammate — only the game they played on the same side (11), never the meeting before the trade (22); Without — his games for his team now without him (22), never his old team\'s (33)',
       w6.games.map(g => g.v).join() === '11' && o6.games.map(g => g.v).join() === '22', [w6.games.map(g => g.v), o6.games.map(g => g.v), w6.st, w6.note, calls6]);
   }
+  { // 1.71.2's review: a feed that failed is failed, never "still being read"; tonight's number reads nothing
+    const D7 = i => `2027-01-${String(20 - i).padStart(2, '0')}`, L7 = { statsInfo: { season: 2027 }, playerBoxScores: Array.from({ length: 4 }, (_, i) => logRow(9600 + i, D7(i), { home: !!(i % 2), opp: 2, ok: 'BBB', on: 'Bees', us: 100, them: 90, sv: { min: '30:00', pts: 10 + i, reb: 3, fg: '4/8', '3fg': '1/2', fts: '1/1' } })) };
+    for (const bad of [1, 4]) {
+      const c7 = [], S7 = load(['sxSeries', 'sxEnt', '~sxTonight', 'sxMem', 'view', 'cur', 'wrappedFetch'], {}, { file: process.env.RP_FILE || undefined, win: { Response: class { json() { return Promise.resolve({}); } }, location: { reload() {} }, addEventListener() {} },
+        fetch: async url => { url = String(url); if (/livefeed/.test(url)) return RJ(200, {}); const p = url.replace('https://web.realapp.com', ''); c7.push(p); await wait(5); const m = /^\/games\/(\d+)\/sport\/nba\/feed/.exec(p);
+          return p === '/players/101/sport/nba' ? RJ(200, CARD) : /\/players\/101\/sport\/nba\/seasonfeed/.test(p) ? RJ(200, L7) : m ? (+m[1] - 9600 < bad ? RJ(500, {}) : RJ(200, hoopsFeed())) : RJ(404, {}); }, doc: { hidden: false, readyState: 'interactive', addEventListener() {} }, setTimeout: ST });
+      await S7.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok' } });
+      S7.view.open = true; S7.view.sx = { mode: 'p' }; S7.cur.sport = 'nba';
+      const s7 = { k: 'p', sp: 'nba', id: '101', n: 'Avery Stone', pos: 'G' }; S7.sxEnt(s7); await wait(300); S7.sxEnt(s7);
+      let r7 = S7.sxSeries(s7, { stat: 'pts', part: 'q1' }); for (let i = 0; i < 40 && c7.filter(p => /\/feed/.test(p)).length < 4; i++) { await wait(250); r7 = S7.sxSeries(s7, { stat: 'pts', part: 'q1' }); } await wait(400); r7 = S7.sxSeries(s7, { stat: 'pts', part: 'q1' });
+      check(`9a 1.71.2's review: ${bad} of 4 play feeds refused — the page is done with them (nothing "still being read"), the ${4 - bad} read stand`, r7.busy === 0 && r7.have === 4 - bad && r7.want === 4, { busy: r7.busy, have: r7.have, want: r7.want });
+      if (bad === 1 && S7.sxTonight) { // the held answers gone, the tab on a live game: asked at every draw, it asks Real nothing
+        Object.assign(S7.cur, { game: { id: 1, sport: 'nba', status: 'inprogress', awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'AAA' }, homeTeam: { key: 'BBB' }, period: 2, timeRemainingMinutes: 5, timeRemainingSeconds: 0, awayTeamScore: 40, homeTeamScore: 41 }, liveBox: [{ playerId: 101, teamId: 1, statValues: SV({ min: '15:00', pts: 12 }) }] });
+        S7.sxMem.clear(); const n7 = c7.length; let t7 = null; for (let i = 0; i < 5; i++) t7 = S7.sxTonight(s7, { stat: 'pts', part: 'full' }); await wait(500);
+        check('9b …tonight\'s number, from the box the panel holds (12), with every kept answer run out: not one read', c7.length === n7 && t7 && t7.v === 12, { reads: c7.slice(n7), t7 });
+      }
+    }
+  }
   { // F1: an old sign-in's 401 on search is the sign-in run out — read again with a fresh one, search not turned off
     const calls1 = []; let good = 'tok1'; const t0 = Date.now, D = { off: 0 };
     const S1 = load(['sxSearch', 'view', 'cur', 'wrappedFetch', '~sxSearchOff'], {}, { file: process.env.RP_FILE || undefined,

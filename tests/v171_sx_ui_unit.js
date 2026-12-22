@@ -118,7 +118,7 @@ function fresh(o = {}) {
   // (1.71.2, F14: the pick cards' own colour steps, so 56% is no amber here and red there; F10: a rate is of the games won or lost, a push
   //  neither — 3 won, 7 lost, 1 pushed is 30%, written 3–7–1)
   const cc = v => (S.confClass ? S.confClass(v) : '');
-  T('k1. L5 80%, L10 56%, L15 30% — in the pick cards\' own colours, each over its record', () => [cell('l5') === `${cc(80)} 80% 4/5` && cell('l10') === `${cc(56)} 56% 5/9` && cell('l15') === `${cc(30)} 30% 3–7–1`, `${cell('l5')} | ${cell('l10')} | ${cell('l15')}`]);
+  T('k1. L5 80%, L10 56%, L15 30% — in the pick cards\' own colours, each over its record', () => [cell('l5') === `${cc(80)} 80% 4–1–0` && cell('l10') === `${cc(56)} 56% 5–4–0` && /* (1.71.2's review: one way of writing a record on a page with a push on it) */ cell('l15') === `${cc(30)} 30% 3–7–1`, `${cell('l5')} | ${cell('l10')} | ${cell('l15')}`]);
   T('k2. a window with no games says "—" and "none" in the muted colour (1.71.2, F42: "0/0" read as a result)', () => [cell('l20') === 'na — none', cell('l20')]);
   T('k3. the window shown lit (L10), H2H against MIN', () => [/class="on" data-act="sxWin" data-v="l10"/.test(k) && /Against MIN/.test(k) && !/data-v="h2h"[^>]*disabled/.test(k), '']);
   // (1.71.2, F15 / F28 / F37: the averages are their own strip under the chart, in plain words; a colour only for a gap of half the games' own
@@ -126,7 +126,7 @@ function fresh(o = {}) {
   const avg = (c, o) => (S.sxAvgHtml ? S.sxAvgHtml({ ...ENG.sxCalc(), ...c }, { kind: 'n', side: 'o', rec: { h: 5, m: 4, p: 0, n: 9 }, ...o }) : '');
   T('k4. AVG, MEDIAN, VS LINE, STREAK: a gap past half the games\' spread and a run of 3 coloured — green on an Over, red on an Under —, smaller ones not', () => { const a = avg({ sd: 5 }), b = avg({ sd: 2, strk: { n: 3, side: 'o' } }), u = avg({ sd: 2, strk: { n: 3, side: 'o' } }, { side: 'u' }); return [/<i>AVG<\/i><b>21\.1</.test(a) && /<i>MEDIAN<\/i><b>21</.test(a) && /<i>VS LINE<\/i><b>\+1\.6</.test(a) && /<i>STREAK<\/i><b>2 over</.test(a) && /<i>VS LINE<\/i><b class="hi">\+1\.6</.test(b) && /<i>STREAK<\/i><b class="hi">3 over</.test(b) && /<i>VS LINE<\/i><b class="lo">\+1\.6</.test(u) && /<i>STREAK<\/i><b class="lo">3 over</.test(u), txt(a)]; });
   T('k5. no opponent: H2H can\'t be chosen; H2H chosen: it is lit and no window is', () => { const n = S.sxKpiHtml(ENG.sxCalc(), { win: 'l10', opp: 'all', kind: 'n' }), h = S.sxKpiHtml(ENG.sxCalc(), { win: 'l10', opp: 'h2h', h2h: 'MIN', kind: 'n' }); return [/data-v="h2h"[^>]*disabled/.test(n) && /class="on" data-act="sxWin" data-v="h2h"/.test(h) && !/class="on" data-act="sxWin" data-v="l10"/.test(h), '']; });
-  T('k6. a yes / no stat: its rate and run only', () => { const b = avg({ strk: { n: 1, side: 'u' } }, { kind: 'bin', rec: { h: 5, m: 7, p: 0, n: 12 } }); return [/class="sxk k2"/.test(b) && /<i>RATE<\/i><b>42%</.test(b) && /1 no</.test(b) && !/AVG/.test(b), txt(b)]; });
+  T('k6. a yes / no stat: its rate and run only', () => { const b = avg({ strk: { n: 1, side: 'u' } }, { kind: 'bin', rec: { h: 5, m: 7, p: 0, n: 12 } }); return [/class="sxk k2"/.test(b) && /<i>RATE<\/i><b>42%</.test(b) && /<i>STREAK<\/i><b>–</.test(b) /* (1.71.2's review: one game is no streak) */ && !/AVG/.test(b), txt(b)]; });
   T('k7. no sums at all (Real not read yet): every hit-rate cell "—", the words clean', () => { const e = S.sxKpiHtml(null, { win: 'l10', opp: 'all', kind: 'n' }); return [!LOOK.test(e) && (e.match(/>—</g) || []).length === 6, txt(e)]; });
   T('k8. the colours: the averages\' --ok and --bad; no in-between shade of their own (1.71.2: the hit rates take the cards\')', () => [/color:var\(--ok\)/.test(rule('.sxk .hi')) && /color:var\(--bad\)/.test(rule('.sxk .lo')) && !rule('.sxk .md'), '']);
 }
@@ -308,9 +308,9 @@ T('n8. a phone\'s taps 40 px: the pills, the switches, the hit-rate cells, the l
   // F4: the player's position goes to the stat list
   T('rv5. F4: the stats asked by his position (the card\'s, else the row\'s) — a receiver, a goalie, a pitcher opens on his own', () => {
     const seen = []; S.setEng({ sxStats: (sp, k, lens, pos) => { seen.push(pos); return ENG.sxStats(sp, k, lens); } });
-    S.view.sx = { ...P, sel: { ...P.sel, pos: 'C' } }; S.sxModel();
+    S.view.sx = { ...P, sel: { ...P.sel, pos: 'C' } }; S.sxModel(); const k1 = seen.length;
     S.setEng({ sxEnt: sel => ({ st: 'ok', card: { n: sel.n, key: sel.key, team: { id: 901, key: 'SAC', name: 'Kings' }, pos: 'G' } }) }); S.sxModel(); S.setEng(ENG);
-    return [seen[0] === 'C' && seen[seen.length - 1] === 'G' && !/G.*C/.test(seen.join('')), seen.join()]; // (1.71.2: tonight's number asks by the same position)
+    return [seen[0] === 'C' && seen[k1] === 'G', seen.join()]; // (1.71.2: tonight's number asks by the card the tab holds, never through sxEnt — it would read)
   });
   // F7: search 350 ms after the last letter
   T('rv6. F7: the search reads 350 ms after the last letter (the spec\'s), not 200', () => { S.view.sx = { ...S.sxBlank(), mode: 'search', back: {} }; timers.length = 0; S.sxInput('Sab'); const t = timers.find(([, ms]) => ms === 350); timers.length = 0; return [!!t, '']; });
