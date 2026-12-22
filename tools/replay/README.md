@@ -151,4 +151,5 @@ leagues judged together are pooled, each number in its own league's σ. "Regress
 gate score the moments both arms priced, print how many one arm priced alone, and fail a family where that is over 0.5 % — a build that prices nothing
 where it is worst isn't better. **Late:** over 1.70.12's moves that hold, how many seconds of the game's clock later the new number gets where it is
 going; one that moves less, or leaves out the jumps that come back, is not late. A sport with nothing priced is said, and never exits 0.
+A kind of number with no spread in the results' own sigma (soccer's corners and shots on target: the tuning games have none) is left out of both arms and said.
 The sizes are chosen by `gate_sim.js` on TUNE and frozen with the text of the holdout, before a fresh game is scored; they are not moved afterwards.
