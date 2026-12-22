@@ -43713,14 +43713,17 @@ Answer with the JSON object described by the response format.`;
       const now = data.game || game;
       const liveNow = isLive(now) ? `${data.label || 'score'} ${now.awayTeamScore ?? 0}-${now.homeTeamScore ?? 0} (away-home${target.sport === 'tennis' ? ', sets' : ''}), ${now.periodName ? partName(now.periodName, target.sport) : 'period ' + (now.period || '?')}${target.sport === 'tennis' && tnLiveTxt(now) ? `, ${tnLiveTxt(now)}` : ''}` : false;
       const T = minConf(), prePred = kind === 'half' ? (predsThen.pre || predsThen.live)?.pred : null, preRec = predsThen.pre || predsThen.live, preWhen = preRec?.live ? `at ${preRec.live.away}-${preRec.live.home}` : 'pre-game';
-      // (1.30: this game's own box, rows and players out lent to the tracker for every line Claude is told of — never the game on screen's.
-      //  1.72.0: the moved lines and # PICKS FROM EARLIER READINGS too: once you had moved on while the reading was made they were priced
-      //  beside the other game's team box — its corners settled this game's total, a player taken off here was still on)
+      // (1.30: this game's own box, rows and players out lent to the tracker for the lines to keep — never the game on screen's)
       const sameG = !bg && cur.key === myKey, lendNow = fn => { const keep = { liveBox: cur.liveBox, livePeriods: cur.livePeriods, liveTeamBox: cur.liveTeamBox, liveInjuries: cur.liveInjuries, preds: cur.preds };
         Object.assign(cur, { liveBox: data.stats?.playerBoxScores || null, livePeriods: data.stats?.gameBoxScore?.periods || null, liveTeamBox: data.stats?.gameBoxScore?.teamBoxScores || null, liveInjuries: data.stats?.stats?.injuries || null, preds: sameG ? cur.preds : predsThen });
         try { return fn(); } finally { Object.assign(cur, keep); } };
+      // (1.72.0: the moved lines and # PICKS FROM EARLIER READINGS too, once you had moved on while the reading was made: they were priced beside
+      //  the OTHER game's team box — its corners settled this game's total, a player taken off here was still on. Only what the panel holds of
+      //  another game gives way to this game's own: what it holds none of stays out — a team number's line with no team box on the panel yet has
+      //  no "now", as before —, and with this game itself on screen nothing is lent: Claude is told what 1.70.12 told it)
+      const lendHeld = fn => { if (sameG) return fn(); const none = {}; for (const k of ['liveBox', 'livePeriods', 'liveTeamBox']) if (!(cur[k] || []).length) none[k] = cur[k]; if (cur.liveInjuries == null) none.liveInjuries = cur.liveInjuries; return lendNow(() => { Object.assign(cur, none); return fn(); }); };
       const lastRec = opts.reason === 'drift' || opts.reason === 'score' ? latestRec(predsThen) : null;
-      const moved = lastRec ? shownOf(lastRec.pred).map(([t, isProp]) => { const st = lendNow(() => anchorLive(trackPick(t, isProp, lastRec, now, data.stats?.playerBoxScores, { noNote: true }), t)); return st ? `${shownText(t, isProp)} — ${shownConf(t)}% when made → ~${Math.round(st.p * 100)}% now (${st.txt})${st.done ? ` [${st.done}]` : ''}` : null; }).filter(Boolean) : [];
+      const moved = lastRec ? shownOf(lastRec.pred).map(([t, isProp]) => { const st = lendHeld(() => anchorLive(trackPick(t, isProp, lastRec, now, data.stats?.playerBoxScores, { noNote: true }), t)); return st ? `${shownText(t, isProp)} — ${shownConf(t)}% when made → ~${Math.round(st.p * 100)}% now (${st.txt})${st.done ? ` [${st.done}]` : ''}` : null; }).filter(Boolean) : [];
       // (1.30) the earlier picks to keep on their own lines (# KEEP THE EARLIER LINES): every shown pick of an earlier reading still open — and
       // those already won, for their next line — read with this game's own box lent (never the game on screen's); team sports only
       const carryIn = [], keepTxt = [];
@@ -43741,7 +43744,7 @@ Answer with the JSON object described by the response format.`;
       // every pick the earlier readings showed, with where it stands now — so the picks step doesn't chase the score
       const heldRecs = !liveNow ? [] : heldReadings(predsThen, kind), heldSeen = new Map(); // one line per bet, the newest reading's
       for (const { rec: r } of heldRecs) for (const [t, isProp] of shownOf(r.pred)) { const k = sameBetKey(t, isProp, !!t.promoted, namesOf(r), target.sport, r.at) || `${isProp}|${shownText(t, isProp)}`; heldSeen.set(k, { t, isProp, r }); }
-      const held = [...heldSeen.values()].map(({ t, isProp, r }) => { let st = null; try { st = lendNow(() => anchorLive(trackPick(t, isProp, r, now, data.stats?.playerBoxScores, { noNote: true }), t)); } catch { /* listed without its live status */ }
+      const held = [...heldSeen.values()].map(({ t, isProp, r }) => { let st = null; try { st = lendHeld(() => anchorLive(trackPick(t, isProp, r, now, data.stats?.playerBoxScores, { noNote: true }), t)); } catch { /* listed without its live status */ }
         return `${shownText(t, isProp)} — ${shownConf(t)}% ${r.live ? `when it was ${r.live.away}-${r.live.home}` : 'pre-game'}${st ? ` → ${st.done ? st.done : `~${Math.round(st.p * 100)}% now`} (${st.txt})` : ''}`; }).slice(0, 40);
       return { briefing, now, liveNow, T, recheck, held, lines: linesBrief(data), logs: logsTable(data), carryIn, keepTxt: keepTxt.slice(0, 40) };
     });

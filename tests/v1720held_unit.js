@@ -1,13 +1,18 @@
-// 1.72.0 — the lines of earlier readings Claude is told of in play ("# PICKS FROM EARLIER READINGS": each with where it stands now) are priced
-// with the box of the game READ, as "# KEEP THE EARLIER LINES" beside them is (1.30): its team box, its players out, its period rows. They were
-// priced beside whatever the panel had on screen — another game's team box and injuries once you had moved on while the reading was made, or
-// a box a live check older or newer than the reading's: a player taken off was "~47% now", a side's corners had no number at all. A games
-// list's readings are pre-game ones: they hold no earlier line in play (5). Made-up games in Real's shapes, a stand-in Claude.
-//   node tests/v1720held_unit.js   (RP_FILE=<another copy> runs it against that copy — the build before: 1a, 1b, 2a, 2b, 3b and 4a are wrong)
+// 1.72.0 — the lines of earlier readings Claude is told of in play ("# PICKS FROM EARLIER READINGS", each with where it stands now, and a drift
+// update's moved lines), when the reading finishes after you moved to another game. Two cases, and only the first is changed:
+//   ANOTHER GAME'S BOX (1, 2, 4a — the fix): the panel held the other game's team box, period rows and injury list, and 1.70.12 priced this
+//     game's lines beside them: its corners settled this game's total, a player taken off here was still on. They are priced with the game
+//     read's own now, as "# KEEP THE EARLIER LINES" has been since 1.30.
+//   NO BOX YET, OR THIS GAME'S OWN (3, 4b — left as 1.70.12 has it, a team number's line byte for byte, the owner having frozen what Claude gets): with no team box on the
+//     panel a team number's line has no "now" at all, and it goes on having none, though the reading holds one; with the game read itself on
+//     screen the line is priced with the box on screen, a live check older or not.
+// A games list's readings are pre-game ones: they hold no earlier line in play (5). Made-up games in Real's shapes, a stand-in Claude.
+//   node tests/v1720held_unit.js   (RP_FILE=<another copy> runs it against that copy — on 1.70.12: 1a, 1b, 2a, 2b and 4a are wrong)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load, check, done } = require('./_script');
+const { gitShow, noHistory } = require('./_git');
 const SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const A = 11, H = 22, sv = o => Object.entries(o).map(([label, value]) => ({ label, value: String(value) }));
 const pl = (id, teamId, first, last, box) => ({ playerId: id, teamId, player: { id, firstName: first, lastName: last }, statValues: sv(box) });
@@ -28,7 +33,7 @@ async function steps(sport, st, scr, o = {}) {
   const sink = [], pr = o.pr || PRE[sport], reading = { summary: 's', winner: { team: 'Homes', win_probability: 55, projected_score: 'x' }, projected_points: { away: pr.pts[0], home: pr.pts[1] }, team_picks: [], player_props: [], player_projections: [], key_factors: [], risks: [], poll_picks: [], period_points: [], team_stats: [], market_reads: [] };
   const claude = body => { const t = JSON.stringify(body), k = t.includes('# THE READING (fixed)') ? 'picks' : 'reading'; sink.push({ k, t: body.messages.map(m => (typeof m.content === 'string' ? m.content : m.content.map(c => c.text || '').join('\n'))).join('\n') }); return k === 'picks' ? { team_picks: [], player_props: [] } : JSON.parse(JSON.stringify(reading)); };
   const store = { settings: { apiKey: 'sk-ant-test', minConf: 60, saver: false, learn: false, dailyBudget: 50, model: 'claude-sonnet-5-5', totalsHigh: false } };
-  const S = load(['cur', 'readingSteps', 'wrappedFetch', 'heldReadings'], store, { src: SRC, claude, fetch: async () => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({}) }), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))) });
+  const S = load(['cur', 'readingSteps', 'wrappedFetch', 'heldReadings'], store, { src: o.src || SRC, claude, fetch: async () => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({}) }), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))) });
   await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
   const names = { a: ['AWY', 'Aways'], h: ['HOM', 'Homes'] }, at0 = Date.now() - 4 * 3600e3;
   const pre = { at: at0, ver: '1.72.0', start: NOW, kind: 'pre', sport, label: 'AWY @ HOM', names, bar: 60, frac: 1, fracRaw: 1, live: null, pred: { ...reading, team_picks: pr.team, player_props: pr.props } };
@@ -60,10 +65,23 @@ const line = (L, re) => (L || []).find(l => re.test(l)) || '';
   // the game on screen is the one read, its box on screen from before the substitution
   const own = { ...scr, key: 'soccer:1', watch: { id: 1, sport: 'soccer' }, game: game(1, 'soccer', A, H), liveBox: here.playerBoxScores, liveTeamBox: tbox(A, H, 5, 2, off), livePeriods: here.gameBoxScore.periods };
   const O = await steps('soccer', here, own); check('3a (guard) the game read on screen with the same box: the same words as with another game there', O.held.length === 2 && O.held.join('|') === M.held.join('|') || O.held.length === 2 && /subbed off 55/.test(line(O.held, /Starr/)), [O.held, M.held]);
-  const Old = await steps('soccer', here, { ...own, liveTeamBox: tbox(A, H, 4, 2) }); check('3b … and with a box on screen from before the substitution: the reading\'s own', Old.held.join('|') === O.held.join('|') && O.held.length === 2, [Old.held, O.held]);
+  // left as 1.70.12 has it: the same requests' lines from 1.70.12 itself — a team number's byte for byte; a player's but for the two digits
+  // 1.72.0's own minutes move in it on purpose (his chance now, what he is expected to add — tests/v1720_payload_unit.js's mask)
+  const OLD = gitShow('83a2b52'), dig = l => l.replace(/~\d+% now/, '~#% now').replace(/expected ~\d+\.\d more/, 'expected ~# more'), asOld = (x, y) => x.length === y.length && x.every((l, i) => (/Starr/.test(l) ? dig(l) === dig(y[i]) : l === y[i])), held2 = async (what, scr2, re) => { const [x, y] = [await steps('soccer', here, scr2), await steps('soccer', here, scr2, { src: OLD })]; check(what, x.held.length === 2 && asOld(x.held, y.held) && re.test(line(x.held, /Corners/)), { here: x.held, there: y.held }); }, mv = x => (x.all.match(/[^\n]*Starr[^\n]*when made →[^\n]*/) || [''])[0];
+  if (!OLD) noHistory(check, '83a2b52', '3b–3g and 4b against 1.70.12');
+  else {
+    const bare = /Over 7\.5 — 88% pre-game$/;
+    await held2('3b the game read on screen, no team box on the panel yet: the corners line has no "now", byte for byte 1.70.12\'s — though the reading\'s own box has 7', { ...own, liveTeamBox: null }, bare);
+    await held2('3c … nor with an empty one', { ...own, liveTeamBox: [] }, bare);
+    await held2('3d … nor with nothing on the panel at all (a game just opened)', { key: 'soccer:1', sport: 'soccer', watch: own.watch, game: own.game }, bare);
+    await held2('3e another game on screen, its team box not in yet: none either, byte for byte', { ...scr, liveTeamBox: null }, bare);
+    await held2('3f … nor with nothing of the other game on the panel', { key: 'soccer:2', sport: 'soccer', watch: scr.watch, game: scr.game }, bare);
+    await held2('3g the game read on screen with a box from before the substitution: the box on screen, byte for byte', { ...own, liveTeamBox: tbox(A, H, 4, 2) }, /6 corners so far/);
+  }
   // a drift update: the lines that moved (sent when no earlier line is left to keep)
   const D = await steps('soccer', here, scr, { drift: true, pr: { ...PRE.soccer, team: [] } }), dm = (D.all.match(/[^\n]*Starr[^\n]*when made →[^\n]*/) || [''])[0];
-  check('4a a drift update\'s moved lines are priced the same way', /subbed off 55/.test(dm), dm);
+  check('4a a drift update\'s moved lines are priced the same way beside another game\'s box', /subbed off 55/.test(dm), dm);
+  if (OLD) for (const [w, s2] of [['the game read on screen with no box yet', { ...own, liveTeamBox: null }], ['another game on screen with none', { ...scr, liveTeamBox: null }]]) { const [x, y] = [await steps('soccer', here, s2, { drift: true, pr: { ...PRE.soccer, team: [] } }), await steps('soccer', here, s2, { drift: true, pr: { ...PRE.soccer, team: [] }, src: OLD })]; check(`4b a drift update's moved lines, ${w}: as 1.70.12 words them`, x.held.length === 1 && asOld(x.held, y.held) && !!mv(x) && asOld([mv(x)], [mv(y)]), [x.held, y.held, mv(x), mv(y)]); }
   // a games list's reading
   const B = await steps('soccer', here, scr, { kind: 'pre', bg: true });
   check('5 (guard) a games list\'s reading is a pre-game one, even were its game to start under it: no earlier line held, none kept', !B.held.length && !B.keep.length && B.S.heldReadings({ pre: { at: 1, pred: {} } }, 'pre').length === 0, [B.held, B.keep]);
