@@ -139,7 +139,7 @@ const wantOf = (sport, k, y) => {
   const hoop = HOOPS4.includes(sport), sm = hoop && y.includes('# SCORING MODEL (the script') ? 1 : 0, hr = hoop && y.includes('# HOME & ROAD SCORING (basketball') ? 1 : 0;
   return { i1: sm && sport !== 'ncaam' ? 1 : 0, i2: hr && !sm ? 1 : 0, i3pts: sm && sport === 'ncaam' ? 1 : 0, i3no: sm && sport !== 'ncaam' ? 1 : 0, i4: k === 'review' ? 1 : 0 };
 };
-const totals = { n: 0, lines: 0, moved: 0, masked: {}, differed: {} }, movedBy = {}; // (movedBy: the lines that differ, by sport)
+const totals = { n: 0, lines: 0, moved: 0, masked: {}, differed: {} }, movedBy = {}, movedPl = {}; // (movedBy: the lines that differ, by sport; movedPl: those of them that are an earlier player's line, held)
 const one = (sport, X, Y, tally, pre = false) => {
   const k = X.k, xu = userOf(X.body), yu = userOf(Y.body), xr = restOf(X.body), yr = restOf(Y.body), c = items13(xu), cr = items13(xr), want = wantOf(sport, k, yu);
   c.i4 += cr.i4;
@@ -149,6 +149,7 @@ const one = (sport, X, Y, tally, pre = false) => {
   if (want.i1 && !xu.includes(` — this margin holds the league's home edge, HOM ${EDGE[sport]}, which the Before tip points leave out)`)) return [false, { kind: k, why: `item 1 without the league's own edge, HOM ${EDGE[sport]}` }];
   if (V17013S(xr) !== yr) return [false, { kind: k, field: 'system / schema / settings', ...at(V17013S(xr), yr) }];
   const R = sameText(V17013U(xu, sport), yu); totals.n++; totals.lines += R.lines; totals.moved += R.moved; movedBy[sport] = (movedBy[sport] || 0) + R.moved;
+  if (R.moved) { const a = V17013U(xu, sport).split('\n'), b = yu.split('\n'); a.forEach((l, i) => { if (l !== b[i] && /^- Jo Starr /.test(l) && /^- Jo Starr /.test(b[i] || '')) movedPl[sport] = (movedPl[sport] || 0) + 1; }); }
   for (const f of ['masked', 'differed']) for (const [nm, n] of Object.entries(R[f])) totals[f][nm] = (totals[f][nm] || 0) + n;
   if (!R.ok) return [false, { kind: k, field: 'the user content', why: R.why, here: R.here, there: R.there }];
   if (pre && R.moved) return [false, { kind: k, field: 'the user content', why: 'a number of a pre-game request moved — the mask is for readings made in play', differed: R.differed }];
@@ -196,11 +197,14 @@ const one = (sport, X, Y, tally, pre = false) => {
   // ================= d. the mask: what it masked, what moved
   console.log(`  compared in all: ${totals.n} requests; the number mask touched ${totals.lines} lines, ${totals.moved} of them differ from 1.70.12's`);
   for (const [nm] of MASK) console.log(`    ${nm}: ${totals.masked[nm] || 0} masked, ${totals.differed[nm] || 0} differed`);
-  T('d. …and only basketball\'s requests hold one of them (the other sports\' masked lines are 1.70.12\'s to the last digit)', () => [Object.entries(movedBy).every(([sp, k]) => HOOPS4.includes(sp) ? k > 0 : k === 0), movedBy]);
+  // (the merge, stage 2: with a player's props priced on his own projection and minutes — part M1 —, a player's held line may differ in soccer and
+  //  the NHL too: "Jo Starr Shots Over 1.5 — 78% pre-game → ~33% now (… (expected ~0.4 more))", ~38% and ~0.5 before; no other line of theirs)
+  T('d. …and only basketball\'s requests hold one of them, but for a player\'s own held line in soccer and the NHL (every other masked line of the other sports is 1.70.12\'s to the last digit)', () => [Object.entries(movedBy).every(([sp, k]) => HOOPS4.includes(sp) ? k > 0 : k === (movedPl[sp] || 0)) && movedPl.soccer === 1 && movedPl.nhl === 1 && !movedPl.nfl && !movedPl.mlb, [movedBy, movedPl]]);
   T('d. every listed line was met in the requests compared (a pattern that matches nothing guards nothing)', () => [MASK.every(([nm]) => totals.masked[nm] > 0), totals.masked]);
   // (0 on part AP alone; the joined build: 147 — every one in a basketball reading made in play, its check, its picks and its review (M2's
-  // in-play model through the blend, its and XS's prices in the held lines and the review's picks); soccer, the NHL, football and baseball 0)
-  const EXPECT_MOVED = 147;
+  // in-play model through the blend, its and XS's prices in the held lines and the review's picks); football and baseball 0; 149 with M1: a player's held line in soccer
+  // and one in the NHL)
+  const EXPECT_MOVED = 149;
   T(`d. ${EXPECT_MOVED == null ? 'the lines that differ are the mask\'s alone (above)' : `the lines that differ from 1.70.12's: ${EXPECT_MOVED}`}`, () => [EXPECT_MOVED == null || totals.moved === EXPECT_MOVED, totals.differed]);
   // ================= d2. the mask masks numbers in their listed places, nothing else — on a real in-play request of each kind
   {

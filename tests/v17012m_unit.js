@@ -268,5 +268,6 @@ const B = (S, k) => S.sldOf ? S.sldOf(`nba:5|${k}`) : null;
 }
 
 // ── m6. the version ──
-T('m6. @version 1.70.12 (the three parts, one release)', () => [/\/\/ @version\s+1\.70\.12\s*\n/.test(SRC), (/@version\s+(\S+)/.exec(SRC) || [])[1]]);
+// (1.70.13: 1.70.12 or later — the version moved on; 1.70.12's own release pinned it exactly)
+T('m6. @version 1.70.12 or later (the three parts, one release)', () => { const v = (/@version\s+(\d+)\.(\d+)\.(\d+)\s*\n/.exec(SRC) || []).slice(1).map(Number); return [v.length === 3 && (v[0] > 1 || v[1] > 70 || v[2] >= 12), v.join('.')]; });
 done();
