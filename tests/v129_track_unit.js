@@ -12,7 +12,7 @@ const { clk169 } = require('./_n169'); // (1.69.0 (h1): 1.28's clocks in Real's 
 const NAMES = ['trackPick', 'liveBase', 'fracLeftRaw', 'scoreDecided', 'pickState', 'projLive', 'cur', 'bandOf', 'bandTxt', 'xiLeft', 'xiPlayOn', 'xiRuns', 'extBase',
   'PULL_SECS', 'PULL_SHARE', 'PULL_RAMP', 'EN_RATE', 'X_RATE', 'XI_RUNS_MLB', 'endState', 'liveNumsHtml', 'woHalf', 'sideDist', 'xiGame', 'xiView', 'fmtSigned'];
 // (1.63.13: soccer's rest learns from what the game shows after the reading — gameOpen, checked in v16313_unit.js; this comparison with an older version is made with it switched off, so it still shows nothing ELSE changed)
-const SRC_NO_OPEN = (() => { const s0 = require('fs').readFileSync(process.env.RP_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), /* (1.70.3 (A): RP_FILE runs it against another copy) */ k = 'function gameOpen(expSince, goals, xgSince) {'; if (!s0.includes(k)) throw new Error('gameOpen not found'); return s0.replace(k, `${k} return 1;`); })();
+const SRC_NO_OPEN = (() => { const s0 = require('fs').readFileSync(process.env.RP_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), /* (1.70.3 (A): RP_FILE runs it against another copy) */ k = 'function gameOpen(expSince, goals, xgSince) {'; if (!s0.includes(k)) throw new Error('gameOpen not found'); return require('./_xs').noMarK(s0).replace(k, `${k} return 1;`); })(); // (1.70.13 XS: the whole game's margin at its measured spread in play off — tests/v17013xs_unit.js checks it; everything else is held here as before)
 const S = load(NAMES, {}, { src: SRC_NO_OPEN });
 let OLD = null, why = '';
 try { // the script this unit started from (1.28 + wave 1) — the grid's "before"

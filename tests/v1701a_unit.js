@@ -191,6 +191,7 @@ T('§6 the table is written down as constants with its counts, and asks no one: 
   const opt = { settings: { minConf: 60, totalsHigh: true, learn: true, open: true } }, CAPL = 'const LVL_ML_OT = 0.5;';
   const NOCAP = SRC.includes(CAPL) ? load0(['cur', 'trackPick', 'bpMem'], opt, { src: SRC.replace(CAPL, 'const LVL_ML_OT = 0;') }) : null;
   const { gitShow, noHistory } = require('./_git'), OLDSRC = gitShow('161a0de'), OLD = OLDSRC ? load0(['cur', 'trackPick', 'bpMem'], opt, { src: OLDSRC }) : null;
+  const NOXS = load0(['cur', 'trackPick', 'bpMem'], opt, { src: require('./_xs').noMarK(SRC) }); // (1.70.13 XS: its in-play margin spread off)
   // a game anywhere in regulation: left — the regulation's seconds left; pa / ph — the reading's projected points
   const atR = (sp, left, a, h, pa, ph, X) => { const [NP, PM] = LG[sp], P = Math.min(NP, Math.floor((NP * PM * 60 - left) / (PM * 60)) + 1), secs = left - (NP - P) * PM * 60;
     const r = at(sp, 60, a, h, 0, X); Object.assign(r.g, { period: P, periodName: String(P), timeRemainingMinutes: Math.floor(secs / 60), timeRemainingSeconds: secs % 60 }); r.rec.pred.projected_points = { away: pa, home: ph };
@@ -207,8 +208,9 @@ T('§6 the table is written down as constants with its counts, and asks no one: 
   for (const [sp, left, pa, ph, sc, what] of EARLY) T(`§8 ${what}: HOM's chance 1.70.0's at each score, rising with each HOM point, and no "overtime if it ends level"`, () => {
     if (!OLD) return [true, 'no 161a0de'];
     // (1.70.13: college's rest between readings is learnt in the anchored form — pace and points a possession, glLearn: the owner's ruling 4 —,
-    //  so college's price itself is no longer 1.70.0's; the cap this check is about is compared with nothing learnt in either build)
-    const nl = sp.startsWith('ncaa') ? { noLearn: true } : undefined, now = sc.map(([a, h]) => stR(sp, left, a, h, pa, ph, ML('HOM'))), was = nl ? sc.map(([a, h]) => stR(sp, left, a, h, pa, ph, ML('HOM'), S, nl)) : now, old = sc.map(([a, h]) => stR(sp, left, a, h, pa, ph, ML('HOM'), OLD, nl));
+    //  so college is compared with nothing learnt in either build; and the whole game's margin is priced at its measured spread in play —
+    //  marSpreadK —, so every league's with that one factor off (NOXS). As it ships the prices still rise, and never say overtime)
+    const nl = sp.startsWith('ncaa') ? { noLearn: true } : undefined, now = sc.map(([a, h]) => stR(sp, left, a, h, pa, ph, ML('HOM'))), was = sc.map(([a, h]) => stR(sp, left, a, h, pa, ph, ML('HOM'), NOXS, nl)), old = sc.map(([a, h]) => stR(sp, left, a, h, pa, ph, ML('HOM'), OLD, nl));
     const ok = now.every((x, i) => x && old[i] && was[i] && Math.abs(was[i].p - old[i].p) < 1e-9 && !said(x) && (i === 0 || x.p >= now[i - 1].p - 1e-9));
     return [ok, { now: now.map(x => x && r3(100 * x.p)), old: old.map(x => x && r3(100 * x.p)), said: now.map(said) }]; });
   T('§8 from tip-off to 2:00 the moneyline is the price without the cap, to its last digit, with no "overtime if it ends level" — every league, leads 1–3 either side, the readings to ±28 (college) / ±16 (the pros)', () => {
@@ -226,7 +228,7 @@ T('§6 the table is written down as constants with its counts, and asks no one: 
         for (const t of tl) for (let m = -5; m <= 5; m++) { const [a, h] = onPace(sp, t, m), p0 = stR(sp, t, a, h, pa, ph, ML(fav)); if (!p0) continue;
           for (const d of [1, 2, 3]) { const q = fav === 'HOM' ? stR(sp, t, a, h + d, pa, ph, ML(fav)) : stR(sp, t, a + d, h, pa, ph, ML(fav)); n++; if (!q || q.p < p0.p - 1e-9) bad.push([sp, lean, t, `${a}-${h}`, `+${d}`, r3(100 * p0.p), q && r3(100 * q.p)]); } } } }
     return [!bad.length && n > 30000, { n, bad: bad.slice(0, 5) }]; });
-  T('(guard) §8 §5\'s clock guard over the whole of regulation: each 5 minutes from tip-off at its own score, the leader\'s chance never falls as the clock runs from 4:00 — and before 4:00 none but the moneyline\'s own without the cap at the same looks (the reading\'s lean and pace fading: under 0.1 point a look), §5\'s readings, leads 1–5, every league', () => {
+  T('(guard) §8 §5\'s clock guard over the whole of regulation: each 5 minutes from tip-off at its own score, the leader\'s chance never falls as the clock runs from 4:00 — and before 4:00 none but the moneyline\'s own without the cap at the same looks (the reading\'s lean and pace fading: under 0.12 point a look), §5\'s readings, leads 1–5, every league', () => {
     const bad = []; let n = 0, oldFalls = 0, worst = 0;
     for (const sp of Object.keys(LG)) { const [NP, PM, pts] = LG[sp], reg = NP * PM * 60;
       for (const [lean, hl] of [[0, 1], [2, 1], [-6, 1], [2, 0]]) for (const M of [1, 2, 3, 4, 5]) for (let t0 = reg; t0 > 0; t0 -= 300) { const [a0, h0] = onPace(sp, Math.max(t0, 1), M), a = hl ? a0 : h0, h = hl ? h0 : a0, L = hl ? lean : -lean, side = hl ? 'HOM' : 'AWY';
@@ -235,7 +237,7 @@ T('§6 the table is written down as constants with its counts, and asks no one: 
             if (t >= 240) { const RF = NOCAP || S, o1 = stR(sp, prev.t, a, h, pts - L / 2, pts + L / 2, ML(side), RF), o2 = stR(sp, t, a, h, pts - L / 2, pts + L / 2, ML(side), RF); ok = !!o1 && !!o2 && Math.abs(f - (o1.p - o2.p)) < 1e-12; if (ok) oldFalls++; } // (a copy with no cap: its own price is the price without it)
             if (!ok) bad.push([sp, lean, side, M, `${a}-${h}`, prev.t, t, r3(100 * prev.p), r3(100 * x.p)]); }
           prev = { p: x.p, t }; } } }
-    return [!bad.length && n > 20000 && worst < 0.001, { n, falls: oldFalls, worst: r3(100 * worst), bad: bad.slice(0, 5) }]; });
+    return [!bad.length && n > 20000 && worst < 0.0012 /* (1.70.13 XS: under 0.1 point a look before — the margin's spread now stands at the tip's until the measured one falls under it, so a reading's own lean runs off a little faster: 0.111 at most) */, { n, falls: oldFalls, worst: r3(100 * worst), bad: bad.slice(0, 5) }]; });
   T('(guard) §8 §5\'s basket guard over the whole of regulation: 1, 2 or 3 points by either side never lower the scorer\'s chance, leads 0–5, the reading even and the leader −6, tip-off to 0:01 at the game\'s own score — every league', () => {
     const bad = []; let n = 0;
     for (const sp of Object.keys(LG)) { const [NP, PM, pts] = LG[sp], reg = NP * PM * 60, tl = []; for (let t = reg - 30; t > 150; t -= 60) tl.push(t); for (let t = 150; t >= 1; t -= t > 12 ? 3 : 1) tl.push(t);

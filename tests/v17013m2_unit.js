@@ -7,6 +7,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const { load, check, done } = require('./_script'), { gitShow, noHistory } = require('./_git');
+const { noMarK } = require('./_xs'); // (1.70.13 XS: the whole game's margin at its measured spread in play — its own checks are tests/v17013xs_unit.js)
 const FILE = process.env.RP_FILE || undefined, SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const has = (n, src = SRC) => new RegExp(`(?:function\\s+${n}\\s*\\(|(?:const|let)\\s+(?:[\\w$]+\\s*=[^\\n]*,\\s*)?${n}\\s*=)`).test(src);
 const NAMES = ['cur', 'liveBase', 'trackPick', 'mdlHoops', 'mdlNow', 'mdlKeep', 'hoopsModel', 'hoopsRest', 'hoopsSeen', 'hoopsPace0', 'glLearn', 'gameOpen', 'ANCH', 'GRID_LATE', 'gridLate', 'gridBallAt', 'csRowsNow', 'fracLeftRaw', 'brief', 'nhlQ', 'flModel'];
@@ -94,7 +95,8 @@ const CASES = [
 ];
 if (!OLD) noHistory(check, '83a2b52', '§5 the untouched sports against 1.70.12');
 else {
-  const same = (sp, rec, g, tb) => { const go = X => { const B = base(sp, { ...g }, tb, rec, {}, X), t = [{ market: 'Total', pick: `Over ${g.awayTeamScore + g.homeTeamScore + 1.5}`, team: 'game', counts: 'score', confidence: 50, reason: '' }, { market: 'Moneyline', pick: 'AWY', team: 'AWY', counts: 'score', confidence: 50, reason: '' }].map(p => X.trackPick(p, false, rec, g, [], {})); return JSON.stringify([B && { ...B, nhw: undefined, J: undefined }, t]); }; return [go(S), go(OLD)]; };
+  const S0 = mk(noMarK(SRC)); // (basketball held to 1.70.12 with the one factor another part of 1.70.13 put on every margin — marSpreadK — off)
+  const same = (sp, rec, g, tb) => { const go = X => { const B = base(sp, { ...g }, tb, rec, {}, X), t = [{ market: 'Total', pick: `Over ${g.awayTeamScore + g.homeTeamScore + 1.5}`, team: 'game', counts: 'score', confidence: 50, reason: '' }, { market: 'Moneyline', pick: 'AWY', team: 'AWY', counts: 'score', confidence: 50, reason: '' }].map(p => X.trackPick(p, false, rec, g, [], {})); return JSON.stringify([B && { ...B, nhw: undefined, J: undefined }, t]); }; return [go(S0), go(OLD)]; };
   for (const [sp, rec, g, tb] of CASES) T(`(guard) 5a ${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore}: liveBase, the total and the moneyline the same as 1.70.12`, () => { const [a, b] = same(sp, rec, g, tb); return [a === b && a.length > 60, a === b ? 'same' : [a.slice(0, 200), b.slice(0, 200)]]; });
   for (const sp of ['nba', 'wnba']) for (const [el, a, h] of [[10, 17, 25], [REG(sp) / 2, 40, 58], [REG(sp) - 1.5, 90, 92]]) T(`(guard) 5b ${sp} at ${f1(el)} min, ${a}-${h}: the tracker the same as 1.70.12, whatever the box`, () => { const [x, y] = same(sp, recOf(sp), game(sp, el, a, h), box(0.8 * poss(sp, el), a, h)); return [x === y, x === y ? 'same' : [x.slice(0, 200), y.slice(0, 200)]]; });
 }

@@ -38,7 +38,7 @@ const rec0 = (x = {}, pp = { away: 112, home: 116 }) => ({ at: Date.now() - 2 * 
     team_picks: [{ market: 'Total Points', pick: 'Over 220.5', team: 'game', counts: 'score', confidence: 62, reason: 'r', against: 'a' }],
     player_props: [PP('Kai Starr', 'Points', 'over', 21.5)], player_projections: [MINP('Kai Starr', 34), MINP('Dex Vale', 14)], poll_picks: [], period_points: [], team_stats: [], market_reads: [], key_factors: ['k'], risks: ['r'] }, ...x });
 const NAMES = ['cur', 'view', 'settings', 'winHtml', 'winLoad', 'winPastRows', 'winRecTxt', 'winTally', 'winSideRow', 'winSideTxt', 'liveBase', 'learnedSd', 'lgsSee', 'partSnapNote', 'hcSee', 'llSee', 'woSee', 'hbKeep', 'hbRec', 'hbHcHtml', 'hbWoHtml',
-  'hbBlowHtml', 'hbSoFarHtml', 'hbSpotHtml', 'hbHeldHtml', 'hbOtHtml', 'hbPropHtml', 'hbSpreadHtml', 'hbTotHtml', 'ladSpread', 'ladTot', 'propRow', 'frSee', 'liveFr', 'ndRows', 'slimOld', 'store'];
+  'hbBlowHtml', 'marSpreadK', 'hbSoFarHtml', 'hbSpotHtml', 'hbHeldHtml', 'hbOtHtml', 'hbPropHtml', 'hbSpreadHtml', 'hbTotHtml', 'ladSpread', 'ladTot', 'propRow', 'frSee', 'liveFr', 'ndRows', 'slimOld', 'store'];
 const timers = [];
 const mk = (store = {}) => load(NAMES, { settings: { minConf: 60, totalsHigh: true, learn: true, open: true }, ...store }, { setTimeout: f => { timers.push(f); return timers.length; } });
 const flush = () => { for (let i = 0; i < 2000 && timers.length; i++) { const f = timers.shift(); try { f(); } catch { /* a slice's own guard */ } } };
@@ -277,7 +277,7 @@ const put = (S, rec, slot = 'pre') => { S.cur.preds = { pre: null, live: null, h
   const recC = rec0({}, { away: 112, home: 114 }); put(S, recC);
   T('…nothing for a game read as close (under 25%)', () => { const s = say(PP('Kai Starr', 'Points', 'over', 21.5), recC); return [s === '', s]; });
   put(S, recB); setGame(S, game(2, 6, 0, 44, 56));
-  const pLive = (SS, R) => { const L = (() => { try { return SS.liveBase(R, SS.cur.game); } catch { return null; } })(); const m = L ? L.h - L.a + (L.rh - L.ra) * ((L.fNow - 0.25) / L.fNow) : NaN, s = L ? (s5 / Math.SQRT1_2) * Math.sqrt(L.fNow - 0.25) : NaN; return b => 1 - phi((b - 0.5 - m) / s) + phi((-b + 0.5 - m) / s); };
+  const pLive = (SS, R) => { const L = (() => { try { return SS.liveBase(R, SS.cur.game); } catch { return null; } })(); const m = L ? L.h - L.a + (L.rh - L.ra) * ((L.fNow - 0.25) / L.fNow) : NaN, s = L ? (s5 / Math.SQRT1_2) * Math.sqrt(L.fNow - 0.25) * (typeof SS.marSpreadK === 'function' ? SS.marSpreadK('nba', L.fNow) : 1) /* (1.70.13 XS: in play the margin at its measured spread, as the cards price it) */ : NaN; return b => 1 - phi((b - 0.5 - m) / s) + phi((-b + 0.5 - m) / s); };
   const pL = pLive(S, recB);
   T('…in play from here, liveBase\'s rests: "From here: N% that a side leads by 15+ after the 3rd (20+: M%) — …"', () => { const s = say(PP('Kai Starr', 'Points', 'over', 21.5)); return [s === `From here: ${Math.round(100 * pL(15))}% that a side leads by 15+ after the 3rd (20+: ${Math.round(100 * pL(20))}%) — in a rout the starters sit` && pL(15) < 0.97, `${s} | expected ${Math.round(100 * pL(15))}`]; });
   T('…in play only for a starter (Real\'s box)', () => { const s = say(PP('Dex Vale', 'Points', 'over', 6.5)); return [s === '', s]; });

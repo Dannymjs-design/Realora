@@ -180,7 +180,7 @@ T('3d. an event takes the raw number at once, inside the deadband; so does the f
   if (!OLDSRC) noHistory(check, 'dce1821', '8. prices and the head\'s data-* compared with 1.70.10');
   else {
     const O = load0(['cur', 'settings', 'view', 'ladTot', 'ladSpread', 'trackPick', 'liveBase'], { settings: { minConf: 60, totalsHigh: true } }, { src: OLDSRC });
-    const N = load0(['cur', 'settings', 'view', 'ladTot', 'ladSpread', 'trackPick', 'liveBase', ...(has('sldMem') ? ['sldMem'] : [])], { settings: { minConf: 60, totalsHigh: true } }, FILE ? { file: FILE } : {});
+    const N = load0(['cur', 'settings', 'view', 'ladTot', 'ladSpread', 'trackPick', 'liveBase', ...(has('sldMem') ? ['sldMem'] : [])], { settings: { minConf: 60, totalsHigh: true } }, { src: require('./_xs').noMarK(SRC) }); // (1.70.13 XS: the whole game's margin is priced at its measured spread in play — that one factor off here: the Settled layer still moves no digit)
     const rows = [{ market: 'Total', pick: 'Under 226.5', team: 'game', counts: 'score', confidence: 50, reason: '' }, { market: 'Spread', pick: 'OKC -2.5', team: 'OKC', counts: 'score', confidence: 50, reason: '' }, { market: 'Moneyline', pick: 'SAC', team: 'SAC', counts: 'score', confidence: 50, reason: '' }];
     const grid = []; for (const per of [1, 2, 3, 4, 5]) for (const m of [11, 6, 1, 0]) for (const sc of [[20, 24], [70, 72], [101, 99], [108, 108]]) grid.push(game({ period: per, periodName: String(per), timeRemainingMinutes: per === 5 ? Math.min(m, 4) : m, timeRemainingSeconds: 30, awayTeamScore: sc[0], homeTeamScore: sc[1] }));
     let diff = 0, n = 0; const ds = [];

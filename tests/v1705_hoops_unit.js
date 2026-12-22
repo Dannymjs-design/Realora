@@ -70,7 +70,7 @@ for (const sp of ['ncaam', 'ncaaw']) {
 // ── §3 the NBA as 1.70.4 ──
 if (!O) noHistory(check, '0833cce', '§3 the NBA against 1.70.4');
 else {
-  const rec = rec0('nba', 110, 112);
+  const rec = rec0('nba', 110, 112), S = load(NAMES, SET, { src: require('./_xs').noMarK(SRC) }); // (1.70.13 XS: the margin's measured spread in play off — the one thing that moved the NBA's spreads since; the total's price is the same with it on: tests/v17013xs_unit.js)
   for (const [nm, g] of [['a 30-point rout, 6:00 left', game('nba', 4, 6, 0, 82, 112)], ['a close game, 3rd quarter', game('nba', 3, 6, 0, 80, 84)], ['a 25-point lead, 2:00 left', game('nba', 4, 2, 0, 90, 115)]]) {
     T(`(guard) §3 the NBA, ${nm}: liveBase the same as 1.70.4`, () => { const a = base(S, 'nba', g, rec), b = base(O, 'nba', g, rec); return [JSON.stringify(a) === JSON.stringify(b) && !a.gl, [rest(a), rest(b)]]; });
     for (const pk of [pick, { ...pick, pick: 'Over 190.5' }, { market: 'Point Spread', pick: 'HOM -20.5', team: 'HOM', counts: 'score', confidence: 70, reason: '' }]) {
