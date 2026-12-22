@@ -1,12 +1,12 @@
 // 1.70.12, fix round 2 — a whole-script world on a virtual clock, for v17012r_unit.js: the script (tests/_script.js) against a stand-in
 // Real (made-up answers in Real's shapes — nothing captured), its timers run by a virtual clock, every read it sends recorded.
 // Run as a child process: node tests/_vt_world.js '<scenario JSON>'   (RP_FILE=<another copy> runs that copy) → one JSON line.
-// Scenario: sport, seconds, open (false: folded), openAt (s), scoreEvery (ms, 0: none), pts, storm [from, to] (s: 429s), only429 (a path
+// Scenario: sport, seconds, open (false: folded), openAt (s), scoreEvery (ms, 0: none; a list: over and over), pts, storm [from, to] (s: 429s), only429 (a path
 // pattern), leaseOther (another tab holds the game's lease, renewing it), events [[ms, kind, arg]] — kind 'score' ([away, home]: the
 // store's score now), 'ws' ([away, home]: a GameStatsUpdated frame of this game whose box is of that score), 'wsr' (a frame of one player's
-// row alone), 'fold' / 'open' (the panel), 'gather' (a /stats of the
+// row alone), 'page' (Real's own page reads its box: heard, no read of ours), 'fold' / 'open' (the panel), 'gather' (a /stats of the
 // game asked as a reading's gathering asks it — realGetRaw), 'hide' (the tab hidden: true / false), 'prd' (a period: { period, periodName }), 'phase' (cur.phase: 'busy' — a
-// reading being made — or 'done').
+// reading being made — or 'done'), 'skew' / 'stamps' / 'store' / 'leaseOther' (that option from then on).
 // (1.72.0, L2) steps: Real's box refreshed in steps, their lengths in ms, over and over ([10000, 10000, 15000]); a list of [from (s), lengths]
 // changes them on the way. Each step stamps the players on the floor (onCourtAt — unless stamps: false) by Real's clock, skew ms off this
 // one's; pub: how long after its stamp a step is served (ms, over and over). store: 'now' (the score and the clock pushed as they happen),
@@ -68,16 +68,16 @@ const recOf = () => ({ at: T - 600000, kind: 'pre', sport: SP, label: 'X @ Y', n
 const lsStore = { settings: { minConf: 60, apiKey: 'sk-ant-test', auto: false, learn: false, open: true, ...(SC.settings || {}) } };
 const HAS = x => fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8').includes(x);
 (async () => {
-  const S = load(['cur', 'view', 'wrappedFetch', 'realGetRaw', 'wsHeard', '~liveSt', '~lp', ...(HAS('function rhSee(') ? ['~rh'] : [])], lsStore, { file: process.env.RP_FILE, fetch, win, doc, setTimeout: (fn, ms) => vSet(fn, ms, false), setInterval: (fn, ms) => vSet(fn, ms, true) });
+  const S = load(['cur', 'view', 'wrappedFetch', 'realGetRaw', 'wsHeard', '~boxFromPage', '~liveSt', '~lp', ...(HAS('function rhSee(') ? ['~rh'] : [])], lsStore, { file: process.env.RP_FILE, fetch, win, doc, setTimeout: (fn, ms) => vSet(fn, ms, false), setInterval: (fn, ms) => vSet(fn, ms, true) });
   await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
   reads.length = 0; t0 = T; t0On = true;
   Object.assign(S.cur, { key: `${SP}:${ID}`, gameId: ID, sport: SP, watch: { id: ID, sport: SP }, game: G(), gameAt: T, data: recOf(), preds: { pre: recOf(), live: null, half: null, live2: null }, liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: T - 30000, phase: 'done' });
   S.view.open = SC.open !== false;
   const lease = () => { lsStore.livePollLease = { [`${SP}:${ID}`]: { t: 'another-tab', at: T } }; };
   if (SC.leaseOther) lease();
-  const END = (SC.seconds || 240) * 1000, every = SC.scoreEvery == null ? 7000 : SC.scoreEvery;
+  const END = (SC.seconds || 240) * 1000, EV = SC.scoreEvery == null ? 7000 : SC.scoreEvery; let evI = 0; const evN = () => (Array.isArray(EV) ? EV[evI++ % EV.length] : EV);
   const evs = (SC.events || []).map(e => ({ at: e[0], k: e[1], v: e[2] })).sort((a, b) => a.at - b.at);
-  let nextScore = every ? every : Infinity, side = 0, nextSec = 1000, ei = 0; const leaseW = []; const gathers = [], seen = [], batches = [], boxSeen = []; let bWait = null; let chg = null; const STEP = SC.sample || 1000; // (sample: ms between looks at the panel's score — seen: [changed at, shown at])
+  let nextScore = evN() || Infinity, side = 0, nextSec = 1000, ei = 0; const leaseW = []; const gathers = [], seen = [], batches = [], boxSeen = []; let bWait = null; let chg = null; const STEP = SC.sample || 1000; // (sample: ms between looks at the panel's score — seen: [changed at, shown at])
   while (T - t0 < END) {
     const due = Math.min(nextSec, nextScore, nextStep, ei < evs.length ? evs[ei].at : Infinity);
     await advance(t0 + due);
@@ -88,18 +88,20 @@ const HAS = x => fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..
     const dead = SC.dead && now >= SC.dead[0] * 1000 && now < SC.dead[1] * 1000;
     if (now >= nextStep) { while (stepSet + 1 < STEPS.length && now >= STEPS[stepSet + 1][0] * 1000) { stepSet++; stepI = 0; } const L = STEPS[stepSet][1], n = stepLog.length; stepLog.push({ n, at: now, pub: now + (SC.pub ? SC.pub[n % SC.pub.length] : 0), sc: score.slice(), read: null }); held = { score: score.slice(), clk }; nextStep = now + L[++stepI % L.length]; }
     if (now >= nextSec) { nextSec += STEP; if (!dead) clk = Math.max(1, clk - STEP / 1000); if (STEPS && typeof SC.store === 'number') { hist.push({ at: now, score: score.slice(), clk }); if (hist.length > 90) hist.shift(); } if (SC.batch && now % SC.batch === 0) { vis.score = score.slice(); vis.clk = clk; batches.push({ at: now, sc: score.slice() }); } if (SC.leaseOther && now % 20000 === 0) lease(); mode429 = !!SC.storm && now >= SC.storm[0] * 1000 && now < SC.storm[1] * 1000; if (SC.openAt != null && now >= SC.openAt * 1000) S.view.open = true; }
-    if (now >= nextScore && dead) nextScore += every; // (no score in a dead ball: the next one's turn)
-    else if (now >= nextScore) { score[side] += SC.pts || 2; side = 1 - side; nextScore += every; if (SC.sample) chg = { at: now, a: score[0], h: score[1] }; }
+    if (now >= nextScore && dead) nextScore += evN(); // (no score in a dead ball: the next one's turn)
+    else if (now >= nextScore) { score[side] += SC.pts || 2; side = 1 - side; nextScore += evN(); if (SC.sample) chg = { at: now, a: score[0], h: score[1] }; }
     while (ei < evs.length && evs[ei].at <= now) {
       const e = evs[ei++];
       if (e.k === 'score') score = e.v.slice();
       else if (e.k === 'ws') S.wsHeard({ playerBoxScores: [row(1, A, 4 + Math.max(0, e.v[0] - 40))], gameBoxScore: { periods: periods(e.v), teamBoxScores: [{ teamId: A, statValues: [] }, { teamId: H, statValues: [] }] } }, T);
       else if (e.k === 'wsr') S.wsHeard({ playerBoxScores: [row(1, A, 4 + Math.max(0, score[0] - 40))] }, T); // (fix round 4: a frame of one player's row alone — no game box)
+      else if (e.k === 'page') { const b = boxStep(), x = BOX(b ? b.sc : score); if (b && SC.stamps !== false) for (const r of x.playerBoxScores) r.onCourtAt = new Date(t0 + b.at + (SC.skew || 0)).toISOString(); if (b) x.playerBoxScores[0].seconds = b.n % 60; S.boxFromPage(ID, SP, x, T); }
       else if (e.k === 'fold') S.view.open = false;
       else if (e.k === 'ctx') ctx = e.v; else if (e.k === 'eph') eph = e.v;
       else if (e.k === 'open') S.view.open = true;
       else if (e.k === 'hide') { doc.hidden = !!e.v; doc.visibilityState = e.v ? 'hidden' : 'visible'; for (const f of visF) { try { f({ isTrusted: true }); } catch { /* the page's own */ } } }
       else if (e.k === 'prd') Object.assign(PRD, e.v);
+      else if (e.k === 'skew') SC.skew = e.v; else if (e.k === 'stamps') SC.stamps = e.v; else if (e.k === 'store') SC.store = e.v; else if (e.k === 'leaseOther') SC.leaseOther = e.v;
       else if (e.k === 'phase') S.cur.phase = e.v;
       else if (e.k === 'gather') { gathers.push(now); S.realGetRaw(`/games/${ID}/sport/${SP}/stats`).catch(() => {}); }
     }
