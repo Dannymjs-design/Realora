@@ -13859,6 +13859,7 @@ Answer with the JSON object described by the response format.`;
     const one = (t, isProp, alt) => {
       const key = alt ? 'alt_confidence' : 'confidence', c = +t[key];
       if (!Number.isFinite(c) || c <= 0 || (alt && !(isProp ? t.alt_line : t.alt_pick))) return;
+      if (t.own === 'carry' && t[alt ? 'alt_cap0' : 'cap0'] != null) return; // (1.72.0, A3-1: a line kept at the earlier card's own number — held to its projection there)
       const nl = nearLine(t, isProp, alt, sport, pred, names, live);
       if (!nl) return;
       let sup = support(t, isProp, alt);
@@ -14202,6 +14203,35 @@ Answer with the JSON object described by the response format.`;
   /** (1.63.1, Nuggets @ Warriors watched live: a kept prop whose newer reading named no number for him lost its own — "Projects  ·" on the
    *  card, and the problem log called it a pick against its own reading) — a newer reading's projection only where it has one. */
   const projKept = x => { if (!x || typeof x !== 'object') return {}; if (x.projection != null && x.projection !== '' && Number.isFinite(+x.projection)) return x; const { projection, range_low, range_high, ...rest } = x; return rest; };
+  const noNum = x => !!x && typeof x === 'object' && 'projection' in x && !(x.projection != null && x.projection !== '' && Number.isFinite(+x.projection)); // (a reading asked for its number of a kept line, and it has none)
+  /** (1.72.0, review A3-1 — a pick kept by a reading with no number of his jumped at the save with nothing happening, 24 points on half of the
+   *  Dec 19 recordings' picks: his row kept the earlier reading's whole-game projection beside `at0` = what he has now, so only projection −
+   *  has was left to come.) A kept line this reading has no number for takes what the earlier reading's card is on track for at this moment:
+   *  its have + more and that much's spread, as this reading's tracker reads them back (whatever it cuts again — a Questionable man, a rout —
+   *  is already in the earlier card's number), and his minutes with it (ctx.on.mins — oppLend). A part prop keeps its own part's number, moved
+   *  only by what the minutes make of it; a count priced by the league's own usual (nums.fb) has no number to hand on: every reading's is the
+   *  same. e: { t, isProp, r } — the line and its reading; ctx.on: { src(e) — where its card's numbers come from now, as liveSrc has them (a newer
+   *  reading's projection of him) —, now(t, isProp, r), here(row, isProp), mins(player, r) } — none: the row as it is. */
+  function carryOn(row, isProp, e, ctx) {
+    const F = ctx.on; if (!F) return;
+    const nums = st => { const n = st && !st.done ? st.nums : null; return n && n.kind === 'count' && Number.isFinite(+n.have) && +n.more >= 0 ? n : null; }, sdOf = n => (n.spread?.d === 'n' && n.spread.s > 0 ? +n.spread.s : null);
+    const z = F.src(e), n0 = nums(F.now(z.t, isProp, z.r)); if (isProp) F.mins(row.player, z.r);
+    if (!n0 || n0.fb) return;
+    const part = isProp && PART_MARKET.test(String(row.market || '').toLowerCase()), more = Math.max(0.05, +n0.more), b = part ? 0 : +n0.have;
+    let m = part ? +row.projection : more, w = part ? (+row.range_high - +row.range_low) / 2.563 : sdOf(n0) ?? Math.sqrt(more); if (!(m > 0)) return;
+    const q = v => +v.toFixed(2), put = () => { row.projection = q(b + m); if (isProp && w > 0) Object.assign(row, { range_low: q(b + m - 1.2816 * w), range_high: q(b + m + 1.2816 * w) }); };
+    if (!part) row.at0 = b;
+    put(); if (n0.ga) return; // (a goalie's goals against: the game's own walk prices them, whatever the row says)
+    const n1 = nums(F.here({ ...row, own: 'carry', cap0: 50 }, isProp)); if (!n1 || !(+n1.more > 0)) return;
+    m = ((row.projection - b) * more) / +n1.more; if (sdOf(n0) && sdOf(n1)) w *= sdOf(n0) / sdOf(n1);
+    put();
+  }
+  /** (1.72.0, A3-1) The number a kept line's live chance goes on from (cap0 — anchorLive), before the cap and the rounding: its card's chance now,
+   *  p in points; in a part of the game under way, whose gap from the tracker's own price is already part spent (st.share), the gap whole again. */
+  function carryCap(p, st) {
+    const w = Math.sqrt(Math.min(1, Math.max(0, st?.share ?? 1))), e = x => Math.min(0.9995, Math.max(0.0005, x)); if (!(w > 0.05 && w < 0.999) || !st || st.done || !Number.isFinite(st.p)) return +p.toFixed(3);
+    const z = zOf(e(st.p)); return +(100 * phi(z + (zOf(e(p / 100)) - z) / w)).toFixed(3);
+  }
   function carryEarlier(pred, list, ctx) {
     const out = { kept: [], next: [], won: [], slipping: [] };
     if (!pred || !list?.length || INDIVIDUAL.has(ctx.sport)) return out;
@@ -14237,6 +14267,7 @@ Answer with the JSON object described by the response format.`;
           if (has) { out.next.push(b.k); continue; }
           if (d > 1 || depthOf(b.k, Infinity) > d) continue; // (1.40: a market steps up once a game — no panel line after a won next line, nor from a lower won line when a higher one of it has won too)
           Object.assign(row, projKept(ctx.proj(row, isProp)));
+          if (noNum(ctx.proj(row, isProp))) { const far = carryAt({ ...row, own: 'carry', cap0: 50, at0: t.at0 }, isProp, +b.l + 1000); if (far && +far.projection > 0) { carryOn(far, isProp, { t: { ...far }, isProp, r }, ctx); for (const q of ['projection', 'range_low', 'range_high']) if (q in far) row[q] = far[q]; } } // (1.72.0, A3-1: from what he is on track for, read on a line nobody reaches — the won one has no "still to come")
           const aim = Math.max(CARRY_AIM(T), Math.min(93, TT + 3)), seen = [];
           for (let i = 1; i <= 160; i++) {
             const c = carryAt(row, isProp, +b.l + i); if (!c) break;
@@ -14262,10 +14293,10 @@ Answer with the JSON object described by the response format.`;
         // (1.63.5, Leeds v Liverpool watched: "Mac Allister Shots Over 0.5 — said 81%, the score and clock say ~48%" at 55' — the newer reading
         //  had no number for him, so the kept row kept the earlier reading's whole-game projection and was priced as if all of it were still to
         //  come; the tracker scales it by the time left. With no projection of this reading's own, its price is the tracker's now — anchored)
-        const noOwn = !!pj && typeof pj === 'object' && 'projection' in pj && !(pj.projection != null && pj.projection !== '' && Number.isFinite(+pj.projection));
+        const noOwn = noNum(pj);
         Object.assign(row, projKept(pj));
         const a0 = ctx.at0(row, isProp); if (a0 != null) row.at0 = a0; else delete row.at0;
-        let p = noOwn ? ctx.anchored(e) : ctx.price(row, isProp); if (p == null && !noOwn) p = ctx.anchored(e);
+        let p = noOwn ? null : ctx.price(row, isProp); if (p == null) { p = ctx.anchored(e); if (ctx.on && Number.isFinite(p)) { if (noOwn) carryOn(row, isProp, e, ctx); row.cap0 = carryCap(p, ctx.on.here({ ...row, own: 'carry', cap0: 50 }, isProp)); } } // (1.72.0, A3-1: the earlier card's own number now, and what it is on track for)
         const b = betObj(row, isProp, false, names, sport, null, null), bar = b && /^moneyline\|/.test(String(b.k || '')) ? winBar(T) : T;
         if (p == null || !Number.isFinite(p) || p < bar) { out.slipping.push({ txt, conf, from }); continue; }
         lists[isProp ? 1 : 0].push({ ...row, confidence: Math.min(cap, Math.round(p)), rechecked: true, own: 'carry', carry: mark, reason: (rz => `Kept from the ${from} reading (${conf}% then)${rz ? ` — ${rz}` : ''}`)(String(row.reason || '').replace(/^(?:Kept from the [^(]*\(\d+% then\)(?: — )?)+/, '')) }); // (1.63.1: a row kept twice said "Kept from … — Kept from …")
@@ -14327,13 +14358,15 @@ Answer with the JSON object described by the response format.`;
         Object.assign(row, { gen: 1, team: t.team, ...(t.part ? { part: t.part } : {}) });
         if (aS) Object.assign(row, { alt_line: mS ? String(t.alt_line) : `${row.pick === 'under' ? 'Under' : 'Over'} ${row.line}`, alt_auto: true });
         const own = mine(String(t.market || '').trim().toLowerCase(), t.player), pj = own ? { projection: +own.projection, range_low: own.range_low, range_high: own.range_high } : ctx.proj(row, true);
-        const noOwn = !!pj && typeof pj === 'object' && 'projection' in pj && !(pj.projection != null && pj.projection !== '' && Number.isFinite(+pj.projection));
+        const noOwn = noNum(pj);
         Object.assign(row, projKept(pj));
         const a0 = ctx.at0(row, true); if (a0 != null) row.at0 = a0; else delete row.at0;
+        const was = alt => ({ t: alt ? { ...t, promoted: true } : t, isProp: true, r: prev });
+        if (noOwn) carryOn(row, true, was(!mS), ctx); // (1.72.0, A3-1: as carryEarlier's)
         const priceAt = alt => { const st = ctx.state(alt ? { ...row, promoted: true } : row, alt); if (st && st.done) return null;
-          let p = noOwn ? ctx.anchored({ t: alt ? { ...t, promoted: true } : t, isProp: true, r: prev }) : ctx.price(row, alt); if (p == null && !noOwn) p = ctx.anchored({ t: alt ? { ...t, promoted: true } : t, isProp: true, r: prev });
+          let p = noOwn ? null : ctx.price(row, alt); if (p == null) { p = ctx.anchored(was(alt || !mS)); if (ctx.on && Number.isFinite(p)) row[alt ? 'alt_cap0' : 'cap0'] = carryCap(p, st); }
           return p != null && Number.isFinite(+p) ? Math.min(cap, Math.round(+p)) : null; };
-        const pm = priceAt(false), pa = !aS ? null : mS ? priceAt(true) : pm;
+        const pm = priceAt(false), pa = !aS ? null : mS ? priceAt(true) : pm; if (aS && !mS && row.cap0 != null) row.alt_cap0 = row.cap0;
         if (!((mS && pm != null && pm >= T) || (aS && pa != null && pa >= T))) continue;
         const conf = mS ? Math.round(+t.confidence) : Math.round(+t.alt_confidence), mark = { from, conf, at: prev.at || null };
         Object.assign(row, { confidence: pm ?? 0, ...(aS ? { alt_confidence: pa ?? 0, alt_carry: { from, conf: Math.round(+t.alt_confidence), at: prev.at || null } } : {}), rechecked: true, own: 'carry', carry: mark,
@@ -17300,7 +17333,7 @@ Answer with the JSON object described by the response format.`;
   let slimLeft = SLIM_STEP;
   function slimOld(k, r, now = Date.now(), o = null) { // (1.70.4: o.force — for room, storeTrimGen: neither SLIM_DAYS nor the turn's count, never in slimStat; o.deep — also the copies of earlier picks and the full projection tables; o.freed: the bytes as sent it let go)
     const G = r && r.graded, force = !!(o && o.force), deep = !!(o && o.deep);
-    const lite = !!r && !r.slim && !(!r.gen && !r.sgp && !r.hk && !r.sk && !r.pls && !r.tns && !r.fe && !r.rz && !r.fp && !r.uf?.sr && !r.hb && !r.hs && !r.ct && !r.mg && !r.sh && !r.sv && !r.rn && !r.bbk);
+    const lite = !!r && !r.slim && !(!r.gen && !r.sgp && !r.hk && !r.sk && !r.pls && !r.tns && !r.fe && !r.rz && !r.fp && !r.uf?.sr && !r.hb && !r.hs && !r.ct && !r.mg && !r.sh && !r.sv && !r.rn && !r.bbk && !r.om?.at && !r.om?.km);
     const dp = deep && !!r && !(r.slim && r.slim.d) && !!((Array.isArray(r.earlier) && r.earlier.length) || r.sections || (r.pred && (r.pred.player_projections || r.pred.risks || r.pred.key_factors)));
     if (!G || (!lite && !dp) || (slimLeft <= 0 && !force)) return false; // (review of 1.67.0 (f): an NHL reading's `hk` alone is reason enough; review of 1.68.0 (g): a tennis reading's `tns` — tennis has no panel's own lines —, football's and a fight's kept rates the same; 1.68.0's final review: every kept field the body lets go, so one held alone is let go too)
     if (!force && setNow('slim') === false) return false; // (review of 1.70.4: ⚙'s setting is 1.58's 30-day housekeeping — a slim for room goes on, else whole readings would go first)
@@ -17314,6 +17347,7 @@ Answer with the JSON object described by the response format.`;
     delete v.sk; // (1.68.0 (f): soccer's kept taker, classes, referee and ten men — nothing shows them after the final)
     delete v.hs; delete v.ct; delete v.mg; delete v.sh; delete v.sv; delete v.rn; // (1.68.0 (a): a basketball reading's shooting, clutch shots and missed games — the cards' notes, nothing after the final; and 1.67.0 (c)'s sh / sv / rn, saved since its review)
     delete v.fe; delete v.rz; delete v.fp; delete v.tns; // (1.68.0 (g): football's efficiency, red-zone shares and plays, tennis's serve — read in play and before it only)
+    if (isRec(v.om)) { delete v.om.at; delete v.om.km; } // (1.72.0, the merge: each player's minutes at an in-game reading's moment and a kept man's — his live line is priced by them, nothing after the final; the mark, om.v, stays)
     if (v.uf && typeof v.uf === 'object') delete v.uf.sr; // (review of 1.68.0 (g): the strike rates are the fight from here's, in play only — the fight lines' own line, uf, stays as 1.67.0 (j) kept it)
     if (deep) { // (1.70.4, the user's "Slim deeper, then oldest go": what only the game's own screens showed — the learner, the review and the records read none of it)
       delete v.earlier; delete v.sections;
@@ -23725,7 +23759,7 @@ Answer with the JSON object described by the response format.`;
    *  moment, all of it as regulation runs out level. */
   function oppLevel(rec, B, sport) {
     if (!B || !HOOPS.has(sport) || B.settled || B.inOT || B.otNext) return 0;
-    const p1 = oppLvl(sport, B.a - B.h, B.fNow, B.a - B.h + B.ra - B.rh, Math.max(0, +(B.vx && B.vx.mar) || 0)), L = rec.live, f0 = L ? +B.f0 : 1; if (!(p1 > 0) || !(f0 < OTC_LATE)) return p1;
+    const p1 = oppLvl(sport, B.a - B.h, B.fNow, B.a - B.h + B.ra - B.rh, Math.max(0, +(B.vx && B.vx.mar) || 0)), L = rec.live, f0 = L && !B.lk ? +B.f0 : 1; if (!(p1 > 0) || !(f0 < OTC_LATE)) return p1;
     let p0 = oppLv0.get(rec); if (p0 === undefined) { const d = (+L.away || 0) - (+L.home || 0), pp = rec.pred?.projected_points || {}, mu = +pp.away - +pp.home; p0 = oppLvl(sport, d, f0, Number.isFinite(mu) ? mu : d, 0); oppLv0.set(rec, p0); }
     return p0 < 1 ? Math.max(0, (p1 - p0) / (1 - p0)) : 0;
   }
@@ -23833,7 +23867,7 @@ Answer with the JSON object described by the response format.`;
    *  game (shares of regulation), his minutes inside it; ot: it counts overtime (partOtCounts — a 2nd half): the chance of one before the horn and
    *  his share of it once there, as his whole game's; a 4th quarter never. o.quiet: a reading's own moment — nothing kept. */
   function plHoops(rec, game, box, bx, sport, B, pj, o = {}) {
-    const REG = B.regMin, u = REG / 48, live0 = !!rec.live, f0 = live0 ? Math.max(0, Math.min(1, +B.f0 || 0)) : 1, left0 = f0 * REG, pl0 = live0 ? pj.at : 0, P0 = B.P0, per = +game.period || 0, A = OPP_BAND * u;
+    const lk = o.lk, REG = B.regMin, u = REG / 48, live0 = lk ? lk.f0 != null : !!rec.live, f0 = live0 ? Math.max(0, Math.min(1, +B.f0 || 0)) : 1, left0 = f0 * REG, pl0 = live0 ? pj.at : 0, P0 = B.P0, per = +game.period || 0, A = OPP_BAND * u;
     const played = oppMin(bx), Eb = oppBoxE(box, bx.teamId); if (!Number.isFinite(played) || Eb == null) return null;
     const inOt = B.otNow || B.otNext || B.inOT, left = inOt ? 0 : Math.max(0, B.fNow * REG), OTM = OT_MIN[sport] || 5;
     const Ec = inOt ? REG + Math.max(0, per - P0 - (B.otNext ? 0 : 1)) * OTM + (B.otNext ? 0 : OTM - (B.secs || 0) / 60) : REG - left;
@@ -23845,10 +23879,10 @@ Answer with the JSON object described by the response format.`;
     // his minutes left and his share of the clock as the reading had them at its moment (its foul trouble then taken in: its MIN already is), and
     // where he stood in his rotation then — a reading made as he goes to the bench knows he is ahead of his share
     const m0 = Math.max(OPP_FLOOR * Math.min(1, pj.mn / REG) * left0, Math.min(cap * left0, pj.mn - pl0)); if (!(m0 > 0.05)) return null;
-    const R0 = live0 ? oppFouls(sport, +rec.live?.pnum || 0, pj.pf, left0, null) : [];
+    const R0 = live0 ? oppFouls(sport, +(lk ? lk.pn : rec.live?.pnum) || 0, pj.pf, left0, null) : [];
     let ph0 = live0 && !R0.length ? Math.max(-A, Math.min(A, pl0 - (pj.mn / REG) * (REG - left0))) : 0, s = Math.min(cap, R0.length ? oppShare0(m0, left0, R0, A, REG) : (m0 + ph0) / Math.max(0.05, left0));
     if (ph0) { s = Math.max(OPP_FLOOR * m0 / left0, s); ph0 = s * left0 - m0; }
-    const key = `${sport}:${game.id ?? ''}|${pid}|${rec.at ?? ''}|${rec.kind ?? ''}|${Math.round(s * 1000)}`, quiet = !!o.quiet || !!game.madeUp || !!game.kickoff || game.id == null, el = Eb - (REG - left0);
+    const key = `${sport}:${game.id ?? ''}|${pid}|${lk ? lk.ky : `${rec.at ?? ''}|${rec.kind ?? ''}`}|${Math.round(s * 1000)}`, quiet = !!o.quiet || !!game.madeUp || !!game.kickoff || game.id == null, el = Eb - (REG - left0);
     const k1 = oppMem.get(key), kw = oppWas(k1, el), k0 = kw && (quiet || kw !== k1 || el < k1.E - 0.02) ? { ...kw } : kw; let R = inOt ? [] : oppFouls(sport, per, pf, leftB, k0); const fr = Math.min(1, ...R.filter(x => leftB > x[0]).map(x => x[1]));
     const M = oppPhase(key, { pl: played - pl0, E: el, s, A, u, left: leftB, on, fr, ph0, per, pe: PERIOD_MIN[sport] - (pT || 0) / 60, sat0: on === false || (brk && me && !me.on) ? oppSat0(F, me, Eb, REG) : 0, fs0: R0.length ? OPP_FOUL[1] * u : 0 }, quiet);
     if (inOt) { // (overtime: a starter's share of it — never 5/48 of his night)
@@ -23924,10 +23958,11 @@ Answer with the JSON object described by the response format.`;
   function plOpp(rec, game, box, bx, sport, B, player, o = {}) {
     try {
       if (!B || B.settled || !player || !rec || INDIVIDUAL.has(sport)) return null;
-      if (BB_SPORTS.test(sport || '')) return o.part || !bx || bbBats(o.mk) ? null : pitOpp(rec, box, bx, sport, player); // (a pitcher's first five: their own innings, as before)
+      const lk = o.lk || null, z = lk ? null : oppKept(rec, player); if (z) { const f0 = z.f0 ?? 1, x = plOpp(rec, game, box, bx, sport, { ...B, f0, k: B.fNow / Math.max(1e-6, f0), lk: 1 }, player, { ...o, lk: z }); return !x || o.part ? x : { ...x, k: x.k / z.k, m0: x.m0 * z.k, ...(x.pL > 0 ? { kO: x.kO / z.k, kN: x.kN / z.k } : {}) }; } // (1.72.0, A3-1: kept by a reading with no minutes of his — oppLend)
+      if (BB_SPORTS.test(sport || '')) return o.part || !bx || bbBats(o.mk) ? null : pitOpp(rec, box, bx, sport, player, lk); // (a pitcher's first five: their own innings, as before)
       const lab = OPP_UNIT[sport], REG = B.regMin; if (!lab || !(REG > 0)) return null;
-      const pj = oppProjOf(rec, player, sport), live0 = !!rec.live; if (!pj || !(pj.mn > 0)) return null;
-      if (live0 && +rec.live?.pnum > B.P0) return null; // (a reading made in overtime)
+      const pj = lk || oppProjOf(rec, player, sport), live0 = lk ? lk.f0 != null : !!rec.live; if (!pj || !(pj.mn > 0)) return null;
+      if (live0 && +(lk ? lk.pn : rec.live?.pnum) > B.P0) return null; // (a reading made in overtime)
       if (sport === 'soccer' && o.bench && !o.part) { // (a substitute not on yet: projected as one — a starter's projection is benchShare's)
         if (!(pj.mn < 45) || B.otNow || B.otNext) return null;
         const k0 = live0 ? oppSubK((1 - B.f0) * REG) : 1; if (!(k0 > 0.02)) return null;
@@ -23960,16 +23995,16 @@ Answer with the JSON object described by the response format.`;
   /** A baseball starting pitcher's outs to come against the reading's: bbPitHtml's own way to his usual exit (the kept leash: its pitches an
    *  inning shrunk toward the leash's by 6 outs), else the reading's IP; at least one out while short of it, half of one past it, never past
    *  nine innings. → plOpp's answer with by 'outs', or null (no row of his, no pitch count, no leash and no IP). */
-  function pitOpp(rec, box, bx, sport, player) {
+  function pitOpp(rec, box, bx, sport, player, lk = null) {
     const mm = statMap(bx.statValues || []); if (mm.ip == null) return null;
     const now = startOf(bx); if (now.pc == null || now.outs == null) return null;
-    const L = (() => { try { return bbLkFind(bbRec(rec), player, pidOf(bx)); } catch { return null; } })(), pj = oppProjOf(rec, player, sport);
+    const L = (() => { try { return bbLkFind(bbRec(rec), player, pidOf(bx)); } catch { return null; } })(), pj = lk || oppProjOf(rec, player, sport);
     const rest = (pc, outs) => {
       if (L && +L.ppi > 0) { const cap = Number.isFinite(+L.cap) ? +L.cap : null, ex = cap != null ? Math.min(+L.ex, cap) : +L.ex; if (pc >= ex) return 0.5; const ppiL = (3 * (pc + 2 * +L.ppi)) / (outs + 6); return ppiL > 0 ? Math.max(1, ((ex - pc) / ppiL) * 3) : null; }
       if (pj && pj.ip > 0) return outs < pj.ip ? Math.max(1, pj.ip - outs) : 0.5;
       return null;
     };
-    const live0 = !!rec.live; let m0;
+    const live0 = lk ? lk.f0 != null : !!rec.live; let m0;
     if (live0) { if (!(pj && Number.isFinite(pj.aIp) && (Number.isFinite(pj.aPc) || !(L && +L.ppi > 0)))) return null; m0 = rest(pj.aPc || 0, pj.aIp); }
     else m0 = rest(0, 0);
     let m = rest(now.pc, now.outs); if (m == null || !(m0 > 0.05)) return null;
@@ -24030,6 +24065,18 @@ Answer with the JSON object described by the response format.`;
     const om = { v: 1 }; if (!live || !HOOPS.has(sport)) return om;
     try { const at = {}; let n = 0; for (const pl of pred?.player_projections || []) { const b = pl?.player && isRec(pl.at) ? findBox(box, pl.player) : null, m = b ? oppMin(b) : null; if (Number.isFinite(m) && n < 60) { at[pl.player] = +m.toFixed(3); n++; } } if (n) om.at = at; } catch { /* Real's rounded minutes */ }
     return om;
+  }
+  /** (1.72.0, A3-1) A player this reading gives no minutes, kept from an earlier one (from): that reading's own go with the pick, as it had them at its
+   *  own moment, in `om.km` on this one (outside pred) — name → his minutes there (oppProjOf's), f0 — its share of the clock left, null before the
+   *  game —, pn — its period —, ky — its key in oppMem —, k — how much of them its card still had at this moment, the unit from here on. plOpp prices
+   *  him by them, so his minutes run on as his card's did: his foul trouble, his rests, his night. */
+  const oppKept = (rec, player) => { const M = rec?.om?.km; if (!M) return null; const k = Object.keys(M).find(x => samePl(x, player)); return k ? M[k] : null; };
+  function oppLend(rec, player, from, sport, game, box) {
+    try {
+      if (!rec?.om || !player || !from || rec === from || oppKept(rec, player)) return; const own = oppProjOf(rec, player, sport); if (own && (own.mn > 0 || own.ip > 0)) return;
+      const z = oppKept(from, player), p = z || oppProjOf(from, player, sport), B = p ? liveBase(from, game) : null, o = B ? plOpp(from, game, box, findBox(box, player), sport, B, player, { quiet: true, bench: squadOf(player, sport, cur.liveTeamBox, box) === 'bench' }) : null; if (!o || !(o.k > 0)) return;
+      const { all, ...q } = p; (rec.om.km ||= {})[player] = { ...q, ...(z ? {} : { f0: from.live ? B.f0 : null, pn: +from.live?.pnum || 0, ky: `${from.at ?? ''}|${from.kind ?? ''}` }), k: (z ? z.k : 1) * o.k };
+    } catch { /* the game's clock */ }
   }
   /** (M1) A lift (a bench player in garbage time, a starter back from "likely done") never past what he can still play (plOpp's mx). */
   const oppMost = (f, opp) => (f > 1 && opp && opp.mx > 0 && opp.m > 0 ? Math.max(1, Math.min(f, opp.mx / opp.m)) : f);
@@ -24259,7 +24306,7 @@ Answer with the JSON object described by the response format.`;
       // (1.72.0 (M1): his own opportunity — plOpp: his minutes, a pitcher's outs —, else the game clock as before (kp = k))
       const opp = upDown ? null : plOpp(rec, game, box, bx, sport, B, t.player, { quiet: oQ, bench: sq === 'bench', mk: t.market }), kp = opp ? opp.k : k, fNp = opp ? kp * f0 : fNow;
       // yards, points…: what's left of his projection (never quite nothing — a projection that includes what he already has can undershoot)
-      let restExp = isCount ? Math.max(0, proj - c0) * kp : Math.max(Math.max(0, proj - c0) * kp, Number.isFinite(proj) && proj > Math.max(0, c0) ? 0.5 * (proj - Math.max(0, c0 * (1 - f0))) * fNp : 0);
+      let restExp = isCount ? Math.max(0, proj - c0) * kp : Math.max(Math.max(0, proj - c0) * kp, Number.isFinite(proj) && proj > Math.max(0, c0) && !(t.own === 'carry' && (t.cap0 ?? t.alt_cap0) != null) /* (1.72.0, A3-1: a kept line's number is what he was on track for — it undershoots nothing) */ ? 0.5 * (proj - Math.max(0, c0 * (1 - f0))) * fNp : 0);
       let rConf = false; // (1.72.0 (M1), defect 3: a count with a projection above what he had is priced from it — the card's "on track for" is the Projections tab's; the confidence only where there is none — said: nums.rc)
       if (isCount && !restOf && (Number.isFinite(+t.at0) || f0 >= 0.97) && (oppOld(rec) || !(t.projection != null && t.projection !== '' && Number.isFinite(+t.projection) && proj > Math.max(0, c0)))) { // goals, assists, shots, threes…: how many more to expect comes from Claude's own confidence when the reading was made
         // (its projection is a single "most likely" number — "0 threes", or "1.1 goals" for a man who already has one — while the confidence prices the line)
@@ -25751,11 +25798,11 @@ Answer with the JSON object described by the response format.`;
    *  Readings saved before 1.21 have no live0: they show the tracker's price as before. */
   function anchorLive(st, t) {
     if (!st || st.done || !t) return st;
-    if (t.own === 'carry') return st; // (1.63.3 — Sevilla v Elche: a kept line's number IS the tracker's price when it was kept, capped at 95 — the gap to live0 was the cap, never the reading's view: four unders at 99% went to 96% after each in-game reading, 0-0, nothing happening)
+    const kept = t.own === 'carry'; if (kept && !(+(t.promoted ? t.alt_cap0 : t.cap0) > 0)) return st; // (1.72.0, A3-1: a line kept at the earlier card's own number — cap0, before the cap — goes on from it; one priced by this reading, or saved before, as below) (1.63.3 — Sevilla v Elche: a kept line's number IS the tracker's price when it was kept, capped at 95 — the gap to live0 was the cap, never the reading's view: four unders at 99% went to 96% after each in-game reading, 0-0, nothing happening)
     const p0 = +(t.promoted ? t.alt_live0 : t.live0) / 100, raw = +(t.promoted ? t.alt_cap0 : t.cap0), c0 = shownConf(t); // (1.63.4 review: the cap's own number — raw_confidence is the number before the learner: anchored on it, its correction was undone; a reading without cap0 keeps the number shown)
     // (1.63.4, an NHL game watched: at 4-0 the Moneyline card went 97% → 95% on a goal for it — the read-time cap of 95 taken for the reading's view
     //  against the tracker's 99.7: where the cap cut the number, the number it cut is the view)
-    const c = (c0 === 95 && raw > 95 ? Math.min(99.5, raw) : c0) / 100;
+    const c = (kept && !(t.promoted ? t.alt_cut : t.cut) ? raw : c0 === 95 && raw > 95 ? Math.min(99.5, raw) : c0) / 100;
     if (!Number.isFinite(p0) || !Number.isFinite(c) || (t.promoted ? t.alt_live0 : t.live0) == null) return st;
     const e = x => Math.min(0.9995, Math.max(0.0005, x)), w = Math.sqrt(Math.min(1, Math.max(0, st.share ?? 1))), band = w * Math.abs(c - p0);
     const p = phi(zOf(e(st.p)) + w * (zOf(e(c)) - zOf(e(p0))));
@@ -30882,7 +30929,7 @@ Answer with the JSON object described by the response format.`;
     const shr = p0 != null && p1 != null && Math.round(p0) !== Math.round(p1) ? ` · pre-game picks run high → ${Math.round(p1)}%` : '';
     // (1.63.6, a games list watched: "Claude said 97% · track record → 95%" with nothing graded — the 95 was run()'s cap, no line is said
     //  above 95%: cap0 is the number the cap cut, what the track record left; the cap said as the cap)
-    const cp = t.promoted ? t.alt_cap0 : t.cap0, lrn = cp != null && +cp > 95 ? +cp : mid, cap = lrn !== mid ? ' · held to 95% (no line is said above 95%)' : '';
+    const cp = t.own === 'carry' ? null : t.promoted ? t.alt_cap0 : t.cap0, lrn = cp != null && +cp > 95 ? +cp : mid, cap = lrn !== mid ? ' · held to 95% (no line is said above 95%)' : '';
     const tr = raw != null && Math.round(raw) !== Math.round(lrn) ? ` · track record → ${Math.round(lrn)}%${held != null && lrn > raw ? ' (no further: that\'s what its own projection supports)' : ''}` : '';
     if (tr || cap || shr || osh) return `<span class="caltag"${shr ? ' title="Pre-game picks, every sport together, have hit less often than they said — a pre-game reading\'s picks are said nearer 50% by that record (📈)."' : osh ? ' title="In this sport the lines that lean on one game script have hit less often than they said — so such a line is said lower, by that record (📈)."' : ''}>${who} ${Math.round(raw != null ? raw : lrn)}%${tr}${cap}${shr}${osh}</span> · `;
     return held != null ? `<span class="caltag" title="Picks rated like this have won more often than rated, so the track record would raise it — but a correction never lifts a pick past what its own projection supports.">Kept at ${Math.round(c)}% · the track record would raise it, its own projection supports ~${Math.round(held)}%</span> · ` : '';
@@ -31013,7 +31060,7 @@ Answer with the JSON object described by the response format.`;
   function cdnOf(t) {
     if (!t) return null;
     const a = !!t.promoted, num = v => (v == null || v === '' || !Number.isFinite(+v) ? null : +v), g = k => num(t[a ? `alt_${k}` : k]);
-    const c = shownConf(t), own = g('against_own'), rw = num(t[a ? 'raw_alt_confidence' : 'raw_confidence']), cap = g('cap0'), ps0 = g('ps0'), ps1 = g('ps1'), os0 = g('os0'), os1 = g('os1');
+    const c = shownConf(t), own = g('against_own'), rw = num(t[a ? 'raw_alt_confidence' : 'raw_confidence']), cap = t.own === 'carry' ? null : g('cap0'), ps0 = g('ps0'), ps1 = g('ps1'), os0 = g('os0'), os1 = g('os1');
     const cut = a ? t.alt_cut : t.cut, cf = cut && typeof cut === 'object' ? num(cut.from) : null, first = (...v) => v.find(x => x != null);
     const liveOwn = !!cut && cut.why === 'live' && own != null && cf != null && Math.round(own) === Math.round(cf); // (liveProps keeps the number it held as against_own — the cut says it)
     // (review of 1.68.0 (i): liveProps and outProps keep against_own only when checkProps left none — then it is the number just before
@@ -44407,11 +44454,14 @@ Answer with the JSON object described by the response format.`;
           if (isProp) { const pa = partAt0(row, now, sport, box, fracRaw); return pa !== undefined ? pa : propValue(findBox(box, row.player), row.market) ?? null; } // (1.64.5: a part prop, inside its part)
           const al = countsOf(row); if (!al) return null; const sd = teamOf(row, names);
           return teamCount(tb, box, sd ? (sd === 'a' ? now.awayTeamId : now.homeTeamId) : null, al) ?? null; } catch { return null; } };
-        carryFx = { proj, at0, anchored: e => { try { const st = lend(() => anchorLive(trackPick(e.t, e.isProp, e.r, now, box), e.t)); return st && !st.done && Number.isFinite(st.p) ? st.p * 100 : null; } catch { return null; } } };
+        const nowOf = (t, isProp, r, g) => { try { return lend(() => trackPick(t, isProp, r, g, box)); } catch { return null; } };
+        const srcOf = e => { try { const s = lend(() => liveSrc(e.t, e.isProp, e.r)); return { t: s.t, r: s.rec }; } catch { return e; } }; // (1.72.0, A3-1: the card before the save — 1.70.0 (b)'s one projection a player: the newest reading's of him, where it has one)
+        const anchored = e => { try { const z = srcOf(e), st = lend(() => anchorLive(trackPick(z.t, e.isProp, z.r, now, box), z.t)); return st && !st.done && Number.isFinite(st.p) ? st.p * 100 : null; } catch { return null; } };
+        carryFx = { proj, at0, on: { src: srcOf, now: (t, isProp, r) => nowOf(t, isProp, r, now), here: (row, isProp) => nowOf(row, isProp, recNow, gameNow), mins: (player, r) => lend(() => oppLend(recNow, player, r, sport, now, box)) }, anchored };
         if (carryIn && carryIn.length) try {
-          carried = hgA(() => carryEarlier(res.pred, carryIn, { T, sport, names, cap: fracRaw > 0.1 ? 95 : 99, proj, at0,
+          carried = hgA(() => carryEarlier(res.pred, carryIn, { T, sport, names, cap: fracRaw > 0.1 ? 95 : 99, proj, at0, on: carryFx.on,
             out: row => playerOut(row.player, sport, data.stats, gameNow, true), price: (row, isProp) => support(row, isProp, false), priceOf: (t, isProp, alt) => support(t, isProp, alt), state: (row, isProp) => lend(() => trackPick(row, isProp, recNow, gameNow, box)),
-            anchored: e => { try { const st = lend(() => anchorLive(trackPick(e.t, e.isProp, e.r, now, box), e.t)); return st && !st.done && Number.isFinite(st.p) ? st.p * 100 : null; } catch { return null; } },
+            anchored,
             note: err => noteOnce('An earlier pick could not be carried to the new reading', errLine(err)) }));
         } catch (e) { carried = null; noteOnce('An earlier pick could not be carried to the new reading', errLine(e)); }
       }
@@ -44444,7 +44494,7 @@ Answer with the JSON object described by the response format.`;
         try { const gl = genLinesGen(res.pred, { sport, names, live: liveAt, T, fracRaw, book: bookLineOf(data), sideWas: genSideWas(predsThen), out: name => playerOut(name, sport, data.stats, gameNow, true), h1: name => { if (!h1m || !h1m.size) return null; if (h1m.has(name)) return h1m.get(name); for (const [k, v] of h1m) if (samePl(k, name)) return v; return null; }, squad: name => squadOf(name, sport, data.stats?.gameBoxScore?.teamBoxScores, data.stats?.playerBoxScores), support: (t, isProp, alt) => supportOf(t, isProp, alt, recNow, gameNow, box), track: (t, isProp) => trackPick(t, isProp, recNow, gameNow, box),
             at: pts => { const r2 = { ...recNow, pred: { ...recNow.pred, projected_points: pts } }; return { support: t => supportOf(t, false, false, r2, gameNow, box), track: t => trackPick(t, false, r2, gameNow, box) }; } }); // (1.28 final: another projected score — the 1st half's own lines)
           const hg = gameHold(); for (;;) { const r = hg(() => lendMoment(() => gl.next())); if (r.done) { gen = r.value; break; } yield; } // (1.63.16: in slices — the moment lent to each)
-          if (gen && carryFx && kind !== 'pre' && predsThen[kind]) { yield; try { hg(() => genCarry(gen, predsThen[kind], { T, sport, cap: fracRaw > 0.1 ? 95 : 99, pred: res.pred, proj: carryFx.proj, at0: carryFx.at0, anchored: carryFx.anchored, out: row => playerOut(row.player, sport, data.stats, gameNow, true), price: (row, alt) => support(row, true, alt), state: (row, alt) => lend(() => trackPick(alt ? { ...row, promoted: true } : row, true, recNow, gameNow, box)), note: err => noteOnce('An earlier pick could not be carried to the new reading', errLine(err)) })); } catch (e) { noteOnce('An earlier pick could not be carried to the new reading', errLine(e)); } } // (1.69.0 (h2): the panel's own lines shown on the reading this one replaces — genCarry; never sent to Claude)
+          if (gen && carryFx && kind !== 'pre' && predsThen[kind]) { yield; try { hg(() => genCarry(gen, predsThen[kind], { T, sport, cap: fracRaw > 0.1 ? 95 : 99, pred: res.pred, proj: carryFx.proj, at0: carryFx.at0, on: carryFx.on, anchored: carryFx.anchored, out: row => playerOut(row.player, sport, data.stats, gameNow, true), price: (row, alt) => support(row, true, alt), state: (row, alt) => lend(() => trackPick(alt ? { ...row, promoted: true } : row, true, recNow, gameNow, box)), note: err => noteOnce('An earlier pick could not be carried to the new reading', errLine(err)) })); } catch (e) { noteOnce('An earlier pick could not be carried to the new reading', errLine(e)); } } // (1.69.0 (h2): the panel's own lines shown on the reading this one replaces — genCarry; never sent to Claude)
           lendMoment(() => { if (gen) { try { rangeCheck({ team_picks: gen.team || [] }, T, (t, alt) => numsBand(trackPick({ ...t, promoted: !!alt }, false, recNow, gameNow, box))); } catch { /* unmarked */ } const gp = genPred(gen); tagBets(gp, names, sport); ownHitRates(gp, data); if (liveG) markClosing(gp, sport, recNow, fracRaw); stampLive0(gp, recNow, liveG ? gameNow : { ...gameNow, fracKnown: startFrac(sport) }, box); }
         }); } catch (e) { gen = null; noteOnce('The panel\'s own lines could not be made', errLine(e)); } }
       yield;
