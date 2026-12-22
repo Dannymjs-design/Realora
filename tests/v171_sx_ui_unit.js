@@ -99,7 +99,8 @@ function fresh(o = {}) {
   T('c12. no text under 11 px: the chart\'s text is 11 px by the stylesheet, and nothing in it sets a size', () => [/font-size:11px/.test(rule('.sxc text')) && !/font-size|style=/.test(svg + sv2), rule('.sxc text')]);
   T('c13. the tapped game outlined', () => { const s = S.sxBarsSvg(GAMES.slice(0, 10), 19.5, { w: 366, sel: 103 }); return [/<rect class="sel"/.test(s) && (s.match(/<rect class="sel"/g) || []).length === 1 && /<text class="on"[^>]*>12\/17</.test(s), '']; });
   const sp = S.sxBarsSvg([G(0, 4), G(1, 3), G(2, 3.5), G(3, -6)], -3.5, { w: 366, kind: 'spread' });
-  T('c14. a spread of −3.5: the threshold at a margin of 3.5 — 4 covers, 3 falls short, 3.5 a push; a loss drawn below the zero line', () => { const M = byV(sp), c = v => M.get(String(v).replace('-', '−')); return [c(4) === 'bo' && c(3) === 'bu' && c(3.5) === 'bp' && c(-6) === 'bu' && /<text class="tpt"[^>]*>3\.5</.test(sp), `${c(4)} ${c(3)} ${c(3.5)} ${c(-6)}`]; });
+  // (1.71.1, the owner: the margin's pill says which way it covers — ">+3.5" for a −3.5 spread, never a bare "3.5" beside the caption's "−3.5")
+  T('c14. a spread of −3.5: the threshold at a margin of 3.5 — 4 covers, 3 falls short, 3.5 a push; a loss drawn below the zero line', () => { const M = byV(sp), c = v => M.get(String(v).replace('-', '−')); return [c(4) === 'bo' && c(3) === 'bu' && c(3.5) === 'bp' && c(-6) === 'bu' && /<text class="tpt"[^>]*>&gt;\+3\.5</.test(sp), `${c(4)} ${c(3)} ${c(3.5)} ${c(-6)}`]; });
   const bn = S.sxBarsSvg([G(0, 1), G(1, 0), G(2, 1)], 0.5, { w: 366, kind: 'bin' });
   T('c15. a yes / no stat: Yes and No under no threshold line', () => [/>Yes</.test(bn) && />No</.test(bn) && !/class="th"/.test(bn) && (bn.match(/class="bo"/g) || []).length === 2 && (bn.match(/class="bu"/g) || []).length === 1, '']);
   T('c16. no games, no chart', () => [S.sxBarsSvg([], 10, {}) === '', '']);
@@ -266,7 +267,9 @@ T('n4. no price words: no odds, price, value or edge on the page', () => [!/\b(o
 T('n5. the head\'s 🔍 on the phone\'s folded home too (beside 🎯)', () => [/data-act="pickHead" title="Pick games to read">🎯<\/button>\$\{sxPin\(\)\}/.test(SRC) && /⧉<\/button>\$\{sxPin\(\)\}/.test(SRC), '']);
 T('n6. the search bar drawn once in mount (like the find box), routed with the composition guard, fitted, flex:none on a phone', () => [/<div class="sxbar" style="display:none"><input type="search" data-sx /.test(SRC) && /el\.dataset\.sx != null && !e\.isComposing\) sxInput/.test(SRC) && /\[ui\.find, ui\.gl, ui\.wbar, ui\.sxBar\]/.test(SRC) && /ui\.sxBar\.offsetHeight/.test(SRC) && /flex:none/.test(rule('.wrap.ph .sxbar')), '']);
 T('n7. no text under 11 px in its rules', () => { const bad = rules.filter(([s, b]) => /\.sx/.test(s) && /font-size:\s*([\d.]+)px/.test(b) && +/font-size:\s*([\d.]+)px/.exec(b)[1] < 11); return [!bad.length, bad.map(x => x[0]).join(' | ')]; });
-T('n8. a phone\'s taps 44 px: the rows, the hit-rate cells, the line\'s − + and field, ‹, Try again', () => [/min-height:44px/.test(rule('.wrap.ph :is(.sxi,.sxk>*,.sxln .btn,.sxln input,.sxbk,.sxpl .lnk,.sxag)')), '']);
+// (1.71.1, the owner: "Compact vertical margins/padding across the control stack on narrow viewports … without hurting touch targets (>= 36–40px
+//  tap height on interactive controls)" — every control 40 px (the search's result rows 44), the AVG / MED / DIFF / STRK tiles no buttons; was 44 px)
+T('n8. a phone\'s taps 40 px: the pills, the switches, the hit-rate cells, the line\'s − + and field, ‹, Try again; the result rows 44', () => [/min-height:40px/.test(rule('.wrap.ph :is(.sxbar input,.sxv .fc button,.sxv .sw button,.sxv .btn,.sxk button,.sxln input,.sxbk,.sxpl .lnk,.sxag)')) && /min-height:44px/.test(rule('.wrap.ph .sxi')), '']);
 // ---- its review (Fable, adversarial, on the merged build): each check fails on the build before the fix
 {
   const { S, ui } = fresh({ data: REC }); void ui;
@@ -323,7 +326,8 @@ T('n8. a phone\'s taps 44 px: the rows, the hit-rate cells, the line\'s − + an
   const { S } = fresh({ data: REC });
   const lg = line => { S.view.sx = { ...S.sxBlank(), mode: 't', sel: { k: 't', sp: 'nba', id: 902, n: 'Minnesota Timberwolves', key: 'MIN' }, lens: 'game', stat: 'mar', line, back: {} }; return txt(S.sxDetailHtml(S.sxModel())); };
   const a = lg(-2), b = lg(-3.5);
-  T('rv11. the margin\'s legend: −2 — a margin over 2 covers, 2 pushes; −3.5 — a margin over 3.5 covers', () => [/dashed: −2 — a margin over 2 covers, 2 pushes/.test(a) && /dashed: −3\.5 — a margin over 3\.5 covers(?!,)/.test(b) && !/margin covers/.test(a + b), [a.match(/dashed:[^·]*/), b.match(/dashed:[^·]*/)].join(' | ')]);
+  // (1.71.1, the owner: the margin said with its sign, "matching the caption (a margin over +2 covers)")
+  T('rv11. the margin\'s legend: −2 — a margin over +2 covers, +2 pushes; −3.5 — a margin over +3.5 covers', () => [/dashed: −2 — a margin over \+2 covers, \+2 pushes/.test(a) && /dashed: −3\.5 — a margin over \+3\.5 covers(?!,)/.test(b) && !/margin covers/.test(a + b), [a.match(/dashed:[^·]*/), b.match(/dashed:[^·]*/)].join(' | ')]);
 }
 // N5: a name whose card market isn't one of his props opens his page on its default stat — never another prop's line
 {
