@@ -195,7 +195,7 @@ T('§6 the table is written down as constants with its counts, and asks no one: 
   const atR = (sp, left, a, h, pa, ph, X) => { const [NP, PM] = LG[sp], P = Math.min(NP, Math.floor((NP * PM * 60 - left) / (PM * 60)) + 1), secs = left - (NP - P) * PM * 60;
     const r = at(sp, 60, a, h, 0, X); Object.assign(r.g, { period: P, periodName: String(P), timeRemainingMinutes: Math.floor(secs / 60), timeRemainingSeconds: secs % 60 }); r.rec.pred.projected_points = { away: pa, home: ph };
     X.cur.game = r.g; return r; };
-  const stR = (sp, left, a, h, pa, ph, t, X = S) => { const { g, rec } = atR(sp, left, a, h, pa, ph, X); const st = X.trackPick(t, false, rec, g, []); return st && Number.isFinite(st.p) ? st : null; };
+  const stR = (sp, left, a, h, pa, ph, t, X = S, o = undefined) => { const { g, rec } = atR(sp, left, a, h, pa, ph, X); const st = X.trackPick(t, false, rec, g, [], ...(o ? [o] : [])); return st && Number.isFinite(st.p) ? st : null; };
   const said = st => !!st && (!!st.xo || /overtime if it ends level/.test(JSON.stringify(st)));
   const onPace = (sp, left, M) => { const [NP, PM, pts] = LG[sp], reg = NP * PM * 60, tot = Math.max(Math.abs(M), Math.round((2 * pts * (reg - left)) / reg)), a = Math.floor((tot - M) / 2); return [a, a + M]; }; // (the score on the league's pace, never under 0)
   const LEANS = sp => (sp.startsWith('ncaa') ? [-28, -20, -12, -4, 4, 12, 20, 28] : [-16, -12, -8, -4, 4, 8, 12, 16]);
@@ -206,8 +206,10 @@ T('§6 the table is written down as constants with its counts, and asks no one: 
   if (!OLD) noHistory(check, '161a0de', '§8 the early games against 1.70.0\'s moneyline');
   for (const [sp, left, pa, ph, sc, what] of EARLY) T(`§8 ${what}: HOM's chance 1.70.0's at each score, rising with each HOM point, and no "overtime if it ends level"`, () => {
     if (!OLD) return [true, 'no 161a0de'];
-    const now = sc.map(([a, h]) => stR(sp, left, a, h, pa, ph, ML('HOM'))), old = sc.map(([a, h]) => stR(sp, left, a, h, pa, ph, ML('HOM'), OLD));
-    const ok = now.every((x, i) => x && old[i] && Math.abs(x.p - old[i].p) < 1e-9 && !said(x) && (i === 0 || x.p >= now[i - 1].p - 1e-9));
+    // (1.70.13: college's rest between readings is learnt in the anchored form — pace and points a possession, glLearn: the owner's ruling 4 —,
+    //  so college's price itself is no longer 1.70.0's; the cap this check is about is compared with nothing learnt in either build)
+    const nl = sp.startsWith('ncaa') ? { noLearn: true } : undefined, now = sc.map(([a, h]) => stR(sp, left, a, h, pa, ph, ML('HOM'))), was = nl ? sc.map(([a, h]) => stR(sp, left, a, h, pa, ph, ML('HOM'), S, nl)) : now, old = sc.map(([a, h]) => stR(sp, left, a, h, pa, ph, ML('HOM'), OLD, nl));
+    const ok = now.every((x, i) => x && old[i] && was[i] && Math.abs(was[i].p - old[i].p) < 1e-9 && !said(x) && (i === 0 || x.p >= now[i - 1].p - 1e-9));
     return [ok, { now: now.map(x => x && r3(100 * x.p)), old: old.map(x => x && r3(100 * x.p)), said: now.map(said) }]; });
   T('§8 from tip-off to 2:00 the moneyline is the price without the cap, to its last digit, with no "overtime if it ends level" — every league, leads 1–3 either side, the readings to ±28 (college) / ±16 (the pros)', () => {
     if (!NOCAP) return [false, 'no LVL_ML_OT'];

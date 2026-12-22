@@ -74,7 +74,7 @@ T('2. the words: a four-quarter league\'s section and line name its quarters; no
 // ---------- 3. the measured spread
 const live = (sport, o) => ({ id: 1, sport, status: 'inprogress', period: 1, timeRemainingMinutes: { nba: 12, wnba: 10, ncaaw: 10, ncaam: 20, nfl: 15, ncaaf: 15, nhl: 20 }[sport] || 45, timeRemainingSeconds: 0, awayTeamScore: 0, homeTeamScore: 0, awayTeamId: 1, homeTeamId: 2, ...o });
 const recOf = (sport, pa, ph) => ({ sport, label: 'BOS @ DET', names, kind: 'pre', frac: 1, fracRaw: 1, pred: { projected_points: { away: pa, home: ph } } });
-const price = (X, t, sport, g, pts = [108, 118]) => { Object.assign(X.cur, { sport, game: g, livePeriods: g.rows || [], liveBox: [], liveTeamBox: [], preds: {} }); const r = X.trackPick({ team: 'game', counts: 'score', confidence: 50, reason: '', ...t }, false, recOf(sport, pts[0], pts[1]), g, []); return r && Number.isFinite(r.p) ? r.p : null; };
+const price = (X, t, sport, g, pts = [108, 118], o) => { Object.assign(X.cur, { sport, game: g, livePeriods: g.rows || [], liveBox: [], liveTeamBox: [], preds: {} }); const r = X.trackPick({ team: 'game', counts: 'score', confidence: 50, reason: '', ...t }, false, recOf(sport, pts[0], pts[1]), g, [], ...(o ? [o] : [])); return r && Number.isFinite(r.p) ? r.p : null; };
 const zq = p => { let lo = -9, hi = 9; for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2, c = 0.5 * (1 + erf(m / Math.SQRT2)); if (c < p) lo = m; else hi = m; } return (lo + hi) / 2; };
 function erf(x) { const t = 1 / (1 + 0.3275911 * Math.abs(x)), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; }
 const sdOf = (X, sport, part, g, side) => { const a = price(X, { market: `${part} Spread`, pick: `${side} -0.5`, team: side }, sport, g), b = price(X, { market: `${part} Spread`, pick: `${side} -5.5`, team: side }, sport, g); return a != null && b != null ? 5 / (zq(a) - zq(b)) : null; };
@@ -92,7 +92,8 @@ if (B) {
     if (sp === 'ncaam' && per > 2) continue; if (sp !== 'nba' && m > 10) continue;
     const g = live(sp, { period: per, timeRemainingMinutes: m, awayTeamScore: a, homeTeamScore: h });
     for (const t of [{ market: 'Total Points', pick: 'Under 199.5' }, { market: 'Total Points', pick: 'Over 155.5' }, { market: 'Spread', pick: 'DET -3.5', team: 'DET' }, { market: 'Moneyline', pick: 'BOS', team: 'BOS' }, { market: 'DET Team Total', pick: 'Over 80.5', team: 'DET' }, { market: 'Spread', pick: 'BOS +7.5', team: 'BOS' }]) {
-      const p1 = price(S, t, sp, g), p0 = price(B, t, sp, g); grid.push(1); if (p1 !== p0) bad.push([sp, per, m, t.market, t.pick, p1, p0]);
+      // (1.70.13: college's rest is learnt from the game in another form — glLearn, tests/v17013m2_unit.js —, so college is compared with nothing learnt in either build: the parts' spread still never touches the whole game)
+      const nl = sp.startsWith('ncaa') ? { noLearn: true } : undefined, p1 = price(S, t, sp, g, undefined, nl), p0 = price(B, t, sp, g, undefined, nl); grid.push(1); if (p1 !== p0) bad.push([sp, per, m, t.market, t.pick, p1, p0]);
     }
   }
   T(`3. (guard) the whole game — totals, spreads, the moneyline, a team's total — on ${grid.length} basketball states: 1.70.10's to the last digit`, () => [!bad.length && grid.length > 100, bad.slice(0, 5)]);

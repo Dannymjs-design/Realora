@@ -3866,15 +3866,7 @@
      NBA, men's and women's college games: before tip it matched the sportsbook total's accuracy (each side's season scoring
      averaged with what the opponent allows); in-game, the rest of the game follows the pre-game rate far more than tonight's
      pace ("on pace for" missed by 12–18 at halftime vs 8–13 for this), and men's college second halves score more than first. */
-  const HOOPS_MODEL = { nba: { K: 40, ot: 22, reg: 48, home: 2.5 }, wnba: { K: 50, ot: 18, reg: 40, home: 2.5 }, ncaam: { K: 60, ot: 18, reg: 40, home: 3 }, ncaaw: { K: 60, ot: 16, reg: 40, home: 3 } };
-  /* 1.67.0 (m2) — the rest of a basketball game from the score so far (the LAL @ MIN watch: at 11-0 with 10:03 left in the 1st the Spread
-   * tile's "scoring model now" read MIN −21.6 against MIN −9.4 for the score plus the pre-game rest; 0-11 the other way +24.6). Each side's
-   * own pace (its points over the share played) took w = el / (el + K) of its rest — set for the total, where the two sides' noise cancels
-   * in part —, so a 2-minute run moved each side's rest ±15 points the opposite way. Now the level is the two sides' pace at w, as before
-   * (the same total to the point), and each side's share of it is the pre-game split moved by its share of the points so far at a tenth of
-   * that weight (HOOPS_SPLIT × K): a side's own early points say almost nothing of the rest's margin. hoopsModel's in-game step (SCORING
-   * MODEL) and the tiles' model between readings (mdlHoops) both. → { ra, rh, w, wS }. */
-  const HOOPS_SPLIT = 10;
+  const HOOPS_MODEL = { nba: { ot: 22, reg: 48, home: 2.5 }, wnba: { ot: 18, reg: 40, home: 2.5 }, ncaam: { ot: 18, reg: 40, home: 3 }, ncaaw: { ot: 16, reg: 40, home: 3 } };
   /* 1.70.5 (hoops) — the pre-game margin, measured offline, once, on each league's tuning set of this season's finals (the oldest 70%; forward
    * folds by date): the margin as (the two sides' net ratings' difference) / 2 × bM, × n / (n + kM) with n the fewer games either side has this
    * season, + home. The total is the model's own (regressing it to the league's level made every fold worse). Men's college: bM 1.25 —
@@ -3895,10 +3887,73 @@
    * .1150, nothing worse in play. Men's college only: the NBA's home edge in the points was worse there, and women's college's margin late
    * in the game. The total is the model's own (T) either way. */
   const HOOPS_PRE = { ncaam: { bM: 1.25, pts: 1 }, nba: { bM: 1, home: 1.5 } };
-  function hoopsRest(sc, expA, expH, share, el, M) {
-    const tot = sc[0] + sc[1], w = el / (el + M.K), wS = el / (el + HOOPS_SPLIT * M.K), R = (1 - share) * (w * (tot / share) + (1 - w) * (expA + expH));
-    const p0 = expA / (expA + expH), pA = tot > 0 ? p0 + wS * (sc[0] / tot - p0) : p0;
-    return { ra: R * pA, rh: R * (1 - pA), w, wS };
+  /* 1.70.13 — the rest of a basketball game as the script's own model has it: what is left of the pre-game rate × shrunk pace × shrunk points
+   * per possession (the owner, Dec 21 2026: "replacing it with an anchored **Actual + Shrunk Remaining Opportunity** model"). Before, the
+   * level was tonight's raw points a minute (score ÷ the share played) at 40 / 50 / 60 minutes of the pre-game rate — 23% of the rest after
+   * one NBA quarter —, so a cold 1st quarter (17-17 in a 226 game) read 188.8 beside the tracker's 203.5 and climbed back 13 points, and a
+   * burst read 6 too many; 1.67.0 (m2) had already taken the same raw pace out of the split. Now the two halves of a scoring rate are learnt
+   * apart, each through anchRate against the model's own pre-game figure (hoopsFac):
+   *  · volume — possessions a side a minute (hoopsPoss on Real's live team box: field goals tried + 0.44 × free throws tried − offensive
+   *    rebounds + turnovers, the two sides' average), against the pre-game pace (hoopsPace0: both sides' boxes read in full, few games
+   *    pulled to the league's), ANCH.tot's mdl.v game minutes of it;
+   *  · efficiency — both sides' points a possession, against the model's points by now (the scoring shape's share) over that pace, mdl.e
+   *    possessions of it; and each side's own points a possession against its pre-game ones, mdl.s possessions of them, for its share of
+   *    the rest (absent: the pre-game split as it is — the NBA, the WNBA: tonight's says nothing of the rest's margin there).
+   * No possessions — no team box, a column Real doesn't send or sends as 0, a box far from the score, or a reading saved before 1.70.13 (no
+   * pace kept) — is the pre-game rate alone, never raw pace: how 'prior' (else 'poss'), w 0.
+   * Tuned on every final before Dec 20 2026 on file (398 NBA, 264 men's, 208 women's college; the WNBA's on its own 2026 season, 232 —
+   * not checked on fresh games), each game rebuilt every minute from Real's plays, the same pre-game prior before and after: the model's
+   * final over the first third of the game missed by 13.6 points (NBA; 14.2 before), 12.7 (men's; 13.0), 12.2 (women's; 12.4) and 14.3 (the
+   * WNBA; 14.3), no phase worse; the games whose number fell half a typical pre-game miss under where it started and was back over it
+   * within an eighth of the game (or the mirror) 63% → 29%, 35% → 22%, 25% → 12%, 24% → 18%. → { ra, rh, w (the weight tonight's pace
+   * gets), how }. */
+  const HOOPS_COLS = ['fg', '3fg', 'fts', 'oreb', 'to'], HOOPS_BOX_OFF = 10; // (the columns possessions and points are counted from; the points the box may be off the score by)
+  /** Tonight's possessions a side from Real's live team box, and the box's own points → { p, pts } or null (see hoopsRest). Worked out once
+   *  a box: every line of a draw asks. */
+  const hoopsSeenMemo = new WeakMap();
+  function hoopsSeen(tb, game) {
+    if (!Array.isArray(tb) || !game) return null;
+    const k = `${game.awayTeamId}|${game.homeTeamId}`, m = hoopsSeenMemo.get(tb); if (m && m.k === k) return m.v;
+    const v = hoopsSeen0(tb, game); hoopsSeenMemo.set(tb, { k, v }); return v;
+  }
+  function hoopsSeen0(tb, game) {
+    const row = id => (Array.isArray(tb) && id != null ? tb.find(t => t && String(t.teamId) === String(id)) : null), T = game ? [row(game.awayTeamId), row(game.homeTeamId)] : [];
+    if (!T[0] || !T[1] || T.some(t => { const m = statMap(t.statValues); return HOOPS_COLS.some(c => m[c] == null || m[c] === ''); })) return null;
+    const [a, h] = T.map(hoopsBox); if (!(a.fga > 0) || !(h.fga > 0)) return null;
+    if (a.fga + h.fga >= 40 && (a.oreb + h.oreb === 0 || a.to + h.to === 0)) return null; // (a column sent as 0: forty shots with no turnover, or no offensive rebound, by either side is no count)
+    const p = (hoopsPoss(a) + hoopsPoss(h)) / 2, pts = 2 * (a.fgm + h.fgm) + a.tpm + h.tpm + a.ftm + h.ftm; return p > 0 ? { p, pts } : null;
+  }
+  /** The pace the two sides are expected at — possessions a side in regulation — from the boxes read in full (d.deep: each game's own
+   *  possessions, an overtime's minutes taken out), each side's pulled toward the league's by HOOPS_PACE_K games, the two met over the
+   *  league's as MATCHUP's; the league's alone with no box on hand (the free look). */
+  const HOOPS_PACE_K = 6;
+  function hoopsPace0(d, sport) {
+    const lg = LG_HOOPS[sport] && LG_HOOPS[sport].pace, M = HOOPS_MODEL[sport]; if (!lg || !M) return null;
+    const one = tid => {
+      let n = 0, P = 0;
+      for (const [id, full] of Object.entries((d && d.deep) || {})) {
+        const g = full && full.gameBoxScore, tb = (g && g.teamBoxScores) || []; if (String(id) === String(d.game && d.game.id) || tb.length !== 2 || !tb.some(t => t && String(t.teamId) === String(tid))) continue;
+        const [x, y] = tb.map(hoopsBox); if (!x.fga || !y.fga) continue;
+        const ot = Math.max(0, (g.periods || []).filter(q => q && q.awayTeamScore != null).length - REG_PERIODS[sport]); n++; P += ((hoopsPoss(x) + hoopsPoss(y)) / 2) * (M.reg / (M.reg + ot * OT_MIN[sport]));
+      }
+      return (P + HOOPS_PACE_K * lg) / (n + HOOPS_PACE_K);
+    };
+    const [a, h] = ((d && d.teamIds) || []).map(one), v = (a * h) / lg; return v > 0 ? v : lg;
+  }
+  /** Tonight against what was expected by now, each half of a scoring rate through anchRate → { m (the rest's level: pace × points a
+   *  possession), sa, sh (each side's own points a possession) }, factors on the pre-game (or the reading's) rate. r0 possessions a side a
+   *  minute expected, mins played, P possessions a side seen, [ea, eh] each side's points expected by now and E both sides', [oa, oh] scored;
+   *  kv in minutes, ke / ks in possessions a side. */
+  function hoopsFac(r0, mins, P, ea, eh, E, oa, oh, kv, ke, ks) {
+    const pw = r0 * mins, e0 = E / (2 * pw), one = (x, o) => (x > 0 ? anchRate(x / pw, o, P, ks) / (x / pw) : 1);
+    return { m: (anchRate(r0, P, mins, kv) / r0) * (anchRate(e0, (oa + oh) / 2, P, ke) / e0), sa: one(ea, oa), sh: one(eh, oh) };
+  }
+  function hoopsRest(sc, expA, expH, share, el, M, sport, pace0 = null, seen = null) {
+    const T0 = expA + expH, tot = sc[0] + sc[1], left = 1 - share, k = part => anchK('tot', sport, 'mdl', part), prior = { ra: left * expA, rh: left * expH, w: 0, how: 'prior' };
+    if (!(pace0 > 0) || !(T0 > 0) || !(el > 0) || !(share > 0) || !seen || !(seen.p > 0) || Math.abs(tot - seen.pts) > HOOPS_BOX_OFF || (k('v') === Infinity && k('e') === Infinity && k('s') === Infinity)) return prior;
+    const r0 = pace0 / M.reg, E = T0 * share, P = Math.max(0.5, seen.p + ((tot - seen.pts) * r0 * el) / E); // (the box a basket or two behind — or ahead of — the score: the difference at the points a possession expected)
+    const x = hoopsFac(r0, el, P, expA * share, expH * share, E, sc[0], sc[1], k('v'), k('e'), k('s')), R = left * T0 * x.m, na = expA * x.sa, nh = expH * x.sh;
+    return na + nh > 0 && Number.isFinite(R) ? { ra: (R * na) / (na + nh), rh: (R * nh) / (na + nh), w: anchW(el, k('v')), how: 'poss' } : prior;
   }
   const schedScore = it => { const m = /^(\d+)-(\d+)$/.exec(String(it.sc || '')); if (!m) return null; const x = +m[1], y = +m[2], us = it.o === 'W' ? Math.max(x, y) : it.o === 'L' ? Math.min(x, y) : x; return { us, them: x + y - us }; };
   /** Share of regulation scoring done by each 1/16 of the game, averaged over every game of this sport on file. */
@@ -3958,6 +4013,7 @@
     const expA = HP && HP.pts ? (T - m0) / 2 : eA, expH = HP && HP.pts ? (T + m0) / 2 : eH; // (1.70.8: the points carry the margin where HOOPS_PRE says `pts` — men's college; the total T as before)
     const out = { sides: [sa, sh], reg: M.reg, pre: { a: expA, h: expH, T, otPts: levelOdds(m0, msd) * M.ot, margin: m0, sd: learnedSd(sport, 'tot', 1) } };
     out.pre.final = T + out.pre.otPts;
+    out.pre.pace = hoopsPace0(d, sport); // (1.70.13: the possessions a side the two are expected at — hoopsRest's prior in play, kept by mdlKeep)
     // (1.65.0 d) the scoring shape kept on the model, pre-game too — a reading keeps it (mdlKeep) for the tiles' model between readings
     try { const sh0 = d.flow.shape || (d.flow.noShape ? null : scoringShape(sport, d.flow.sums)); out.shape = sh0 ? { g: sh0.g, n: sh0.n } : null; } catch { out.shape = null; } // (merge: the free look's own shape when it has one, and no pool read in a draw before it is made — 1.65.0 h)
     if (d.live) {
@@ -3972,9 +4028,9 @@
         const f = Math.max(0.02, Math.min(0.999, fNow)), shape = out.shape || d.flow.shape || scoringShape(sport, d.flow.sums); // (1.65.0 h: the free look hands in the shape it keeps — flShape)
         const k = f * 16, lo = Math.floor(k), gPool = shape.g[lo] + (shape.g[Math.min(16, lo + 1)] - shape.g[lo]) * (k - lo);
         const share = Math.max(0.02, Math.min(0.999, (shape.n * gPool + 40 * f) / (shape.n + 40))); // shrunk toward an even spread while the pool is small
-        const el = f * M.reg, { ra, rh, w } = hoopsRest(sc, expA, expH, share, el, M); // (1.67.0 m2: the level from tonight's pace, the split barely moved — hoopsRest)
+        const el = f * M.reg, { ra, rh, w, how } = hoopsRest(sc, expA, expH, share, el, M, sport, out.pre.pace, hoopsSeen(d.stats?.gameBoxScore?.teamBoxScores, game)); // (1.70.13: pace and points a possession, each shrunk toward the model's own — hoopsRest)
         const mNow = sc[1] + rh - (sc[0] + ra);
-        out.live = { f, share, w, shapeN: shape.n, sc, a: sc[0] + ra, h: sc[1] + rh, T: tot + ra + rh, otPts: levelOdds(mNow, msd * Math.sqrt(1 - f)) * M.ot, sd: learnedSd(sport, 'tot', 1 - f), ppmNow: tot / Math.max(0.5, el) };
+        out.live = { f, share, w, how, shapeN: shape.n, sc, a: sc[0] + ra, h: sc[1] + rh, T: tot + ra + rh, otPts: levelOdds(mNow, msd * Math.sqrt(1 - f)) * M.ot, sd: learnedSd(sport, 'tot', 1 - f), ppmNow: tot / Math.max(0.5, el) };
       }
       out.live.final = out.live.T + out.live.otPts;
     }
@@ -4269,7 +4325,9 @@
    * has a model of the script's own. Display only — no chance anywhere reads it ("lean on it" was not asked for); no request, no Claude
    * call; never sent to Claude, the review, the learners or Edge. A reading made before 1.65.0 has no `mk`: nothing is shown. */
   const MDL_V = 1;
-  /** The model's inputs a reading keeps: { v, s ('h' basketball / 's' soccer), a, h (each side's pre-game rate), g, n (the shape) } or null. */
+  /** The model's inputs a reading keeps: { v, s ('h' basketball / 's' soccer), a, h (each side's pre-game rate), p (1.70.13, basketball: the
+   *  possessions a side the two were expected at — absent on a reading saved before: hoopsRest then has the pre-game rate alone), g, n (the
+   *  shape) } or null. */
   function mdlKeep(model, sport) {
     const P = model?.pre; if (!P || !(+P.a > 0) || !(+P.h > 0)) return null;
     const r3 = x => Math.round(+x * 1000) / 1000;
@@ -4278,12 +4336,12 @@
     if (GRID_MODEL[sport] && model.grid) return { v: MDL_V, s: 'f', a: r3(P.a), h: r3(P.h) }; // (1.70.5 football: each side's pre-game rate — gridLive)
     if (!HOOPS_MODEL[sport]) return null;
     const g = model.shape && Array.isArray(model.shape.g) && model.shape.g.length === 17 && model.shape.g.every(x => Number.isFinite(+x)) ? model.shape.g.map(r3) : null;
-    return { v: MDL_V, s: 'h', a: r3(P.a), h: r3(P.h), ...(g ? { g, n: Math.max(0, Math.round(+model.shape.n || 0)) } : {}) };
+    return { v: MDL_V, s: 'h', a: r3(P.a), h: r3(P.h), ...(+P.pace > 0 ? { p: r3(P.pace) } : {}), ...(g ? { g, n: Math.max(0, Math.round(+model.shape.n || 0)) } : {}) };
   }
   /** Basketball: hoopsModel's in-game step from the kept inputs → { a, h, final, ot } (final: the total with the chance of overtime — ot, its
    *  part). The share played by the clock to the second (fracLeftRaw — review: fracLeft's 3% floor is the last 1:12 of a college game, and
    *  the model went on scoring for time the clock no longer had); only the overtime chance's spread keeps that floor, as hoopsModel's. */
-  function mdlHoops(mk, game, sport) {
+  function mdlHoops(mk, game, sport, tb = null) {
     const M = HOOPS_MODEL[sport], expA = +mk.a, expH = +mk.h; if (!M || !(expA > 0) || !(expH > 0)) return null;
     const sc = [+game.awayTeamScore || 0, +game.homeTeamScore || 0], tot = sc[0] + sc[1];
     if (+game.period > REG_PERIODS[sport]) { // (overtime: what is left of it at the pre-game rate, as hoopsModel)
@@ -4292,9 +4350,9 @@
     }
     const f = Math.max(0.02, Math.min(1, 1 - fracLeftRaw(game, sport))), g = Array.isArray(mk.g) && mk.g.length === 17 ? mk.g : null, n = g ? Math.max(0, +mk.n || 0) : 0;
     const k = f * 16, lo = Math.floor(k), gPool = g ? +g[lo] + (+g[Math.min(16, lo + 1)] - +g[lo]) * (k - lo) : f;
-    const share = Math.max(0.02, Math.min(0.999, (n * gPool + 40 * f) / (n + 40))), el = f * M.reg, { ra, rh } = hoopsRest(sc, expA, expH, share, el, M); // (1.67.0 m2: as hoopsModel's in-game step)
+    const share = Math.max(0.02, Math.min(0.999, (n * gPool + 40 * f) / (n + 40))), el = f * M.reg, { ra, rh, w, how } = hoopsRest(sc, expA, expH, share, el, M, sport, +mk.p || null, hoopsSeen(tb, game)); // (1.70.13: as hoopsModel's in-game step — tb: the team box on screen)
     const otPts = levelOdds(sc[1] + rh - (sc[0] + ra), MARGIN_SD[sport] * Math.sqrt(Math.max(0.03, 1 - f))) * M.ot;
-    return { a: sc[0] + ra, h: sc[1] + rh, final: tot + ra + rh + otPts, ot: otPts };
+    return { a: sc[0] + ra, h: sc[1] + rh, final: tot + ra + rh + otPts, ot: otPts, w, how };
   }
   /** Soccer: goalsModel's in-game step from the kept rates, the box on screen (xG, red cards) and the clock → { a, h, final }; none past 90'. */
   function mdlSoccer(mk, game, tb) {
@@ -4316,7 +4374,7 @@
       const mk = rec?.mk; if (!mk || +mk.v !== MDL_V || !game || !isLive(game) || playedOut(game) || endState(game, sport)) return null;
       const sig = [cur.key, rec.at, sport, game.id, game.period, game.periodName, game.timeRemainingMinutes, game.timeRemainingSeconds, game.awayTeamScore, game.homeTeamScore, cur.boxAt || 0].join('|');
       if (mdlMemo.sig === sig) return mdlMemo.v;
-      const v = mk.s === 'h' && HOOPS.has(sport) ? mdlHoops(mk, game, sport) : mk.s === 's' && sport === 'soccer' ? mdlSoccer(mk, game, cur.liveTeamBox) : mk.s === 'k' && sport === 'nhl' ? mdlHockey(mk, game) : mk.s === 'f' && GRID_MODEL[sport] ? gridLive(mk, game, sport) : null; // (1.70.5 nhl: mdlHockey; 1.70.5 football: gridLive)
+      const v = mk.s === 'h' && HOOPS.has(sport) ? mdlHoops(mk, game, sport, cur.liveTeamBox) : mk.s === 's' && sport === 'soccer' ? mdlSoccer(mk, game, cur.liveTeamBox) : mk.s === 'k' && sport === 'nhl' ? mdlHockey(mk, game) : mk.s === 'f' && GRID_MODEL[sport] ? gridLive(mk, game, sport) : null; // (1.70.5 nhl: mdlHockey; 1.70.5 football: gridLive)
       const ok = v && Number.isFinite(v.a) && Number.isFinite(v.h) && Number.isFinite(v.final) ? v : null;
       mdlMemo.sig = sig; mdlMemo.v = ok; return ok;
     } catch { return null; }
@@ -10880,7 +10938,7 @@
 
     // (1.70.5 football) the script's own football model: d.model for the blend after Claude answers — no briefing text of its own
     if (!solo && GRID_MODEL[sport]) { let mdl = null; try { mdl = gridModel(d, sport); } catch { mdl = null; } d.model = mdl ? { ...mdl, quiet: true, keys: [tk(game.awayTeamId), tk(game.homeTeamId)] } : null; }
-    if (!solo && GRID_MODEL[sport] && d.model && d.model.live) { try { const L0 = d.model.live, bw = gridBallAt(game, sport); if (bw) d.model.live = { ...L0, a: L0.a + bw[0], h: L0.h + bw[1], T: L0.T + bw[0] + bw[1], final: L0.final + bw[0] + bw[1], ball: bw }; } catch { /* the model as it was */ } } // (1.70.5 review, live 5: the blend's model half holds the ball's worth at the reading's moment — gridBallAt —, as the tracker takes it out of an in-game reading afterwards)
+    if (!solo && GRID_MODEL[sport] && d.model && d.model.live) { try { const L0 = d.model.live, bw = gridBallAt(game, sport, [L0.a - L0.sc[0], L0.h - L0.sc[1]]); if (bw) d.model.live = { ...L0, a: L0.a + bw[0], h: L0.h + bw[1], T: L0.T + bw[0] + bw[1], final: L0.final + bw[0] + bw[1], ball: bw }; } catch { /* the model as it was */ } } // (1.70.5 review, live 5: the blend's model half holds the ball's worth at the reading's moment — gridBallAt —, as the tracker takes it out of an in-game reading afterwards)
     // ---------- the script's own goals model (soccer): the anchor for projected_points, pre-game and in-game
     if (sport === 'soccer') {
       const mdl = goalsModel(d);
@@ -19393,8 +19451,9 @@ Answer with the JSON object described by the response format.`;
   const SR_K = 10, SR_GOAL = 1 / 3, SR_LO = 0.75, SR_HI = 1.5; // SR_K: the prior's weight, in goals of a side's own play — before the game says more, a side's rate is believed to within about a third
   function gameOpen(expSince, goals, xgSince) {
     if (!(expSince > 0) || !Number.isFinite(goals)) return 1; // (review of 1.63.13: nothing played since the reading — nothing learnt; a box read later says nothing of that moment)
-    const g = Math.max(0, goals), o = SR_GOAL * g + (1 - SR_GOAL) * (Number.isFinite(xgSince) && xgSince >= 0 ? xgSince : expSince); // (with no xG the chances are taken as expected: the goals still count their third, never more)
-    return Math.max(SR_LO, Math.min(SR_HI, (SR_K + o) / (SR_K + expSince)));
+    const g = Math.max(0, goals), x = Number.isFinite(xgSince) && xgSince >= 0 ? xgSince : expSince, o = SR_GOAL * g + (1 - SR_GOAL) * x; // (with no xG the chances are taken as expected: the goals still count their third, never more)
+    const kv = anchK('tot', 'soccer', 'rest', 'v'), ke = anchK('tot', 'soccer', 'rest', 'e'); // (1.70.13: the same in two — chances created against expected, v expected goals of the prior; goals a chance, e of them —; neither listed: SR_K's one weight, as before)
+    return Math.max(SR_LO, Math.min(SR_HI, kv === Infinity && ke === Infinity ? (SR_K + o) / (SR_K + expSince) : anchRate(1, x, expSince, kv) * anchRate(1, g, x, ke)));
   }
   function soccerRest(baseA, baseH, a0, h0, a, h, f0, fNow, o = {}) {
     const left = x => 1 - goalCurve(1 - x), tk = left(f0) > 1e-6 ? Math.min(1, left(fNow) / left(f0)) : 0;
@@ -20517,7 +20576,14 @@ Answer with the JSON object described by the response format.`;
   /* The priors' weights, by family, then sport, then the stat's own key: a number, or { v, e } where the rate is volume × efficiency.
    * Nothing listed = Infinity = as 1.70.12. A finite weight is listed only once it has passed the fresh holdout (docs/HISTORY.md, 1.70.13). */
   const ANCH = {
-    tot: {}, // game totals and margins
+    // game totals and margins — basketball: mdl, the scoring model in play (hoopsRest: it replaces the finite weight raw pace had, so it is
+    // listed for all four leagues — the WNBA's tuned on its own 2026 season, not checked on fresh games); rest, the reading's own rest
+    // between readings (glLearn; college alone). v: game minutes of pace; e, s: possessions a side of points a possession — both sides', each
+    // side's own. Soccer (gameOpen), the NHL and football (restLearn) read a `rest` too: none listed — as 1.70.12
+    tot: {
+      nba: { mdl: { v: 60, e: 1000 } }, wnba: { mdl: { v: 100, e: 150 } },
+      ncaam: { mdl: { v: 60, e: 500, s: 800 }, rest: { v: 60, e: 500, s: 200 } }, ncaaw: { mdl: { v: 60, e: 500, s: 800 }, rest: { v: 60, e: 500, s: 200 } },
+    },
     team: {}, // team stats
     prop: {}, // player props
   };
@@ -20580,7 +20646,8 @@ Answer with the JSON object described by the response format.`;
       }
     }
     let gl = null; // (1.66.0 (b): men's and women's college basketball — each side's rest learnt from what the game has shown since the reading: glLearn)
-    if (GL_LEARN[sport] && !late && !otNow && !otNext && !settled && !o.noMore && !o.noLearn) { try { gl = glLearn(sport, ra, rh, kS, a - a0, h - h0); if (gl && dS) { const g1 = glLearn(sport, ra - dS, rh - dS, k, a - a0, h - h0) || { ra: ra - dS, rh: rh - dS }, d2 = (gl.ra + gl.rh - g1.ra - g1.rh) / 2; gl = { ...gl, ra: Math.max(0, g1.ra + d2), rh: Math.max(0, g1.rh + d2) }; } } catch { gl = null; } if (gl) { ra = gl.ra; rh = gl.rh; } } // (B: the level learnt by the shaped clock — kS —, the margin as the clock alone learns it — k, commit 1's —, the difference a half each: the shape moves the total, never the margin)
+    if (ANCH.tot[sport]?.rest && HOOPS.has(sport) && !late && !otNow && !otNext && !settled && !o.noMore && !o.noLearn) { try { gl = glLearn(sport, Math.max(0, ra - dS), Math.max(0, rh - dS), k, a - a0, h - h0, { rec, game, f0, kS, dS }); } catch { gl = null; } if (gl) { ra = gl.ra; rh = gl.rh; } } // (B: the level learnt by the shaped clock — kS —, the split by the clock alone — k —, the shape's part a half each: it moves the total, never the margin) (1.70.13: pace and points a possession — glLearn)
+    let rl = null; if (ANCH.tot[sport]?.rest && !HOOPS.has(sport) && sport !== 'soccer' && !late && !otNow && !otNext && !settled && !o.noMore && !o.noLearn && k < 1) { try { rl = restLearn(rec, game, sport, (ra * (1 - k)) / k, (rh * (1 - k)) / k, a - a0, h - h0, (f0 - fNow) * (regMin || 60)); } catch { rl = null; } if (rl) { ra *= rl[0]; rh *= rl[1]; gl = { why: 'learn' }; } } // (1.70.13: the NHL's and football's — off: no weight listed)
     let gt = null; // (1.70.5 hoops: garbage time — gtHoops: a rout's rest slower, and the side behind closing part of it)
     if (GT_HOOPS[sport] && !late && !otNow && !otNext && !settled && !o.noMore && !o.noLearn) { try { gt = gtHoops(sport, h - a, fNow, h0 - a0, f0); } catch { gt = null; } if (gt) { const R = (ra + rh) * gt.f, d = R * gt.dm, lead = h - a; ra *= gt.f; rh *= gt.f; if (lead > 0) { rh = Math.max(0, rh - d / 2); ra += d / 2; } else if (lead < 0) { ra = Math.max(0, ra - d / 2); rh += d / 2; } } }
     let fgx = null, fgT = false; // (1.70.0 (a): the foul game — basketball's last minutes: the extra points the clock alone doesn't give, as measured; a live game at its own score and clock — foulGCut: on screen, lent as of its read, or a stop point's checkpoint / the path chart's moment (spAt) —, never a reading made late at this very score: its rest is its own end game. fgT: the table applies — fgx null then is a lead past its last knot, nothing to add)
@@ -20623,7 +20690,7 @@ Answer with the JSON object described by the response format.`;
       // (each side's whole-game rate: the reading's rest at its own moment walked from there — nhlQ —, or the league's when the reading's
       //  end-game script has played out — a reading made in the last minutes with a goal since, liveBase's plain rate above)
       const usual0 = ((TYPICAL_TOTAL[sport] || 0) * f0) / 2, rest0 = (proj, had) => (had > 0 && proj <= had ? 0.5 * usual0 : Math.max(0, proj - had));
-      const typ = (TYPICAL_TOTAL[sport] || 0) / 2 / 3600, q = late && moved ? [typ, typ] : nhlQ(a0, h0, f0 * 3600, rest0(+pp.away, a0), rest0(+pp.home, h0), post);
+      const typ = (TYPICAL_TOTAL[sport] || 0) / 2 / 3600, q1 = late && moved ? [typ, typ] : nhlQ(a0, h0, f0 * 3600, rest0(+pp.away, a0), rest0(+pp.home, h0), post), q = rl && q1 ? [q1[0] * rl[0], q1[1] * rl[1]] : q1;
       let L = null; if (!nq) { try { L = ppLift(rec, game, sx, a, h, ra, rh); } catch { L = null; } }
       const enC = !L?.st?.en && cs && cs.en && cs.en === trail && m <= 3 && +game.period === 3 && sx <= ENW_FROM ? cs.en : null; // (1.66.0 (d): the chat's "goalie pulled" where Real's notice says nothing)
       const enS = L?.st?.en || enC || null, ppw = L?.pp ? { rem: L.pp.rem, r: L.pp.r } : null;
@@ -20663,6 +20730,7 @@ Answer with the JSON object described by the response format.`;
         if (w && w.d[0] + w.d[1] > 1e-9) { const was = [ra, rh]; ra = ra + Math.max(0, w.d[0]) * wt; rh = rh + Math.max(0, w.d[1]) * wt; en = true; enD = [ra - was[0], rh - was[1]]; nhw.wt = wt; enE = [Math.max(0, +w.en[0] || 0) * wt, Math.max(0, +w.en[1] || 0) * wt]; } // (enE: of what the walk added, the goals into an empty net — none of them a goalie's goals against, as the combos read his)
       }
     }
+    if (cs && cs.gx) cs = gridBallCap(cs, ra, rh, game, sport); // (1.70.13: in the 4th quarter what the ball takes from a side's rest runs down with the clock — GRID_LATE; a fixed −1.3 had left the side without the ball nothing late: 0.0%)
     let rNB = null; /* (1.70.5 football: the rests without the ball's worth — the kneel's) */ if (cs && (cs.da > 0 || cs.dh > 0 || cs.da < 0 || cs.dh < 0)) { if (cs.gx) rNB = [Math.max(0, ra + cs.da - cs.gx.a), Math.max(0, rh + cs.dh - cs.gx.h)]; ra = Math.max(0, ra + cs.da); rh = Math.max(0, rh + cs.dh); /* (1.70.5 football: the ball's worth can take from a side's rest — GRID_BALL) */ if (md) { try { md = convDist(convDist(md, sideDist(sport, cs.da), 1), sideDist(sport, cs.dh), -1); } catch { md = null; } } if (J) { try { J = jAdd(J, sideDist(sport, cs.da), sideDist(sport, cs.dh)); } catch { J = null; md = null; } } if (wE) { const w0 = wE, e = 1 - fNow, c = [cs.da, cs.dh]; wE = (s0, s1) => w0(s0, s1).map((v, i) => v + (s0 <= e + 1e-9 && s1 > e ? c[i] : 0)); } } else if (!(cs && cs.en)) cs = null; // (1.66.0 (d): the chat's moves — short-lived, bounded) (1.70.1 (n)'s first build: the walk's margin with them) (1.70.1 (n): its goals too, in the part being played)
     if (!o.noEn && !o.noNote && !(nhlMute > 0) && !settled && !end && !otNext && !inOT) { let kn = null; try { kn = CS_AVG_DRIVE[sport] ? fdKneelCut(game, sport) : null; } catch { kn = null; } if (kn) { if (rNB) { ra = rNB[0]; rh = rNB[1]; } /* (1.70.5 football: a kneel is the drive's end — the ball's worth, GRID_BALL, gives way to it) */ ra *= kn.f; rh *= kn.f; cs = { ...(cs || { da: 0, dh: 0, rows: [] }), kn }; } } // (1.67.0 (e): the side ahead can kneel it out — both rests cut, the game on screen now only; `cs` marks the line for the drift trigger)
     if (!o.noEn && !o.noNote && !o.noCs && !(nhlMute > 0) && !settled && !end && !otNext) { let bp = null; try { bp = BP_LG[sport] ? bpCut(game, sport) : null; if (bp && fgx) bp = foulGBp(bp, sport); } catch { bp = null; } let B = null; try { B = bp ? bpApply(bp, ra, rh, sport, fNow, fgx && fgx.vx) : null; } catch { B = null; } if (B) { ra = B.ra; rh = B.rh; cs = { ...(cs || { da: 0, dh: 0, rows: [] }), bp: B.bp, ch: true }; } } // (1.68.0 (a): the NBA's last two minutes by who has the ball — the game on screen now only (bpCut), bounded (bpApply); `cs` marks the line for the drift trigger, `ch` for the live-chance check — each priced without it) (1.70.0 (a): with the foul game on, bp's free throws are its — foulGBp —, and the bound is the spread with its variance)
@@ -20698,10 +20766,20 @@ Answer with the JSON object described by the response format.`;
    * predictable from the ones before (their lag-1 correlation about 0 in college and the NHL, below 0 in the NBA) — it does not trail in
    * general, and in the NBA and the NHL learning the rest from the game only made it worse. In college basketball each side's share of
    * what is to come kept moving the way the game went (the margin's error halved by learning it; the total's a little), so there, and only
-   * there: the pace since the reading's moment moves the rest's level (GL_KT points of the reading's view against it) and each side's
-   * points since against what was expected of it move the split (GL_KS a side) — a gamma posterior as soccer's gameOpen, bounded GL_LO–GL_HI.
-   * The reading's own number is never rewritten: only its rest between readings, the tracker's (every line priced from the rest moves with it). */
-  const GL_LEARN = { ncaam: { kt: 400, ks: 60 }, ncaaw: { kt: 400, ks: 60 } }, GL_LO = 0.6, GL_HI = 1.6, GL_MOVED = 2; // (1.69.0 h1 GL_MOVED: the points the game must have moved by since the reading — expected or scored — before anything is learnt)
+   * there: what the game has shown since the reading's moment moves the rest's level and each side's share of it, bounded GL_LO–GL_HI.
+   * The reading's own number is never rewritten: only its rest between readings, the tracker's (every line priced from the rest moves with it).
+   * 1.70.13 — refitted in the anchored form (anchRate; the owner's ruling: "it is not removed unless the replacement is at least as
+   * accurate"). 1.66.0 learnt in points — 400 of the reading's view against the level, 60 a side against the split —, so one 11-0 run in
+   * two minutes added 5–6 points to the margin beyond the run itself. Now the level is learnt as pace (possessions a side a minute, from
+   * Real's team box) and points a possession apart, and each side's share by its points a possession — weights ANCH.tot's rest.v (game
+   * minutes), rest.e and rest.s (possessions a side). On every men's (264) and women's (208) final before Dec 20 2026 on file, the game
+   * rebuilt each minute, against 1.66.0's: the total's miss a third in 12.90 → 12.73 and 12.38 → 12.25, later the same; the winner's Brier
+   * better in men's in every phase (.1297 → .1192 early, .0806 → .0762, .0418 → .0404), women's as good; the margin's miss the same to its
+   * noise in every phase but the women's last third, better (4.38 → 4.26); its swing in the 1st half 1.34 → 1.00 and 1.27 → 1.00 typical
+   * misses, its boomerangs 42% → 18% and 38% → 18% of games. With nothing learnt at all men's totals from the second third on and the
+   * margin at mid-game are worse (9.56 and 5.38 points; 9.18 against 8.80). The NBA's and the WNBA's rest learn nothing (no `rest` listed):
+   * there it was no more accurate, or swung more. */
+  const GL_LO = 0.6, GL_HI = 1.6, GL_MOVED = 2; // (1.69.0 h1 GL_MOVED: the points the game must have moved by since the reading — expected or scored — before anything is learnt)
   /** (1.70.5 hoops) What moved a rest between readings, as the tracker's st.gl says it — liveBase's gl.why — in "Wait for the drop"'s words
    *  and the model line's title: learnt from the game (glLearn), slowed for garbage time alone (gtHoops), or both. */
   const GL_SAY = { learn: 'at the reading\'s rate, learnt from the game so far,', gt: 'at the reading\'s rate, slowed for garbage time,', both: 'at the reading\'s rate, learnt from the game so far and slowed for garbage time,' };
@@ -20725,15 +20803,47 @@ Answer with the JSON object described by the response format.`;
     const f = Math.max(0.5, (1 - G.t * x) / (1 - G.t * x0)), dm = G.m * Math.max(0, x - (Math.sign(lead) === Math.sign(lead0) ? x0 : 0));
     return f !== 1 || dm > 0 ? { f, dm, x } : null;
   }
-  /** Each side's rest learnt from the game since the reading: ra / rh the reading's rest from here (its rest then × k), oa / oh each side's
-   *  points since → { ra, rh, m, sa, sh } (m the level's factor, sa / sh each side's own before the split is kept to the level), or null. */
-  function glLearn(sport, ra, rh, k, oa, oh) {
-    const L = GL_LEARN[sport]; if (!L || !(k > 0 && k < 1) || !(ra >= 0 && rh >= 0 && ra + rh > 0)) return null;
-    const ea = (ra * (1 - k)) / k, eh = (rh * (1 - k)) / k, o1 = Math.max(0, +oa || 0), o2 = Math.max(0, +oh || 0); // (what the reading's rest had to come by now, each side)
-    if (ea + eh < GL_MOVED && o1 + o2 < GL_MOVED) return null; // (1.69.0 h1, the watch of EIU @ DEP: "the reading, learnt from the game" said at the reading's own moment — k 0.99994, its rest 44.397 for 44.4; nothing is learnt until the game has moved past the reading by a basket, expected or scored)
-    const cl = v => Math.max(GL_LO, Math.min(GL_HI, v)), m = cl((L.kt + o1 + o2) / (L.kt + ea + eh)), sa = cl((L.ks + o1) / (L.ks + ea)), sh = cl((L.ks + o2) / (L.ks + eh));
-    const na = ra * sa, nh = rh * sh, T = (ra + rh) * m; if (!(na + nh > 0) || !Number.isFinite(T)) return null;
-    return { ra: (T * na) / (na + nh), rh: (T * nh) / (na + nh), m, sa, sh };
+  /** (1.70.13) Possessions a side by a game's moment — mins minutes of regulation played, tot points on the board —: Real's live team box of
+   *  the game on screen (or lent), brought to the score at e0 points a possession (hoopsSeen, HOOPS_BOX_OFF); a moment made up from that
+   *  game (a stop point's, Wait for the drop's): the count now, carried there at the pace shrunk so far; no count: null (the pace then
+   *  taken as expected, r0 a minute). */
+  function hoopsPossAt(game, sport, tot, mins, r0, e0, kv) {
+    const b = game && r0 > 0 && e0 > 0 ? hoopsSeen(cur.liveTeamBox, game) : null; if (!b) return null;
+    const at = t => (Math.abs(t - b.pts) <= HOOPS_BOX_OFF ? Math.max(0, b.p + (t - b.pts) / (2 * e0)) : null);
+    if (!game.madeUp && !game.spAt) return at(tot);
+    const g = cur.game; if (!g || String(g.id) !== String(game.id) || !isLive(g)) return null;
+    const m1 = (1 - fracLeftRaw(g, sport)) * HOOPS_MODEL[sport].reg, p1 = m1 > 0 ? at((+g.awayTeamScore || 0) + (+g.homeTeamScore || 0)) : null;
+    return p1 == null ? null : Math.max(0, p1 + anchRate(r0, p1, m1, kv) * (mins - m1));
+  }
+  /** Each side's rest learnt from the game since the reading: ra / rh the reading's rest from here by the clock (its rest then × k), oa / oh
+   *  each side's points since → { ra, rh, m, sa, sh } (m the level's factor, sa / sh each side's own before the split is kept to the level),
+   *  or null. x: rec (the reading: its kept pace mk.p — else the league's —, the possessions at its moment px0), game, f0 (the share of
+   *  regulation left then), and the late shape's kS (the share of its rest left by it) and dS (each side's part above the clock's): the
+   *  possessions run by the clock; the level is learnt against the points expected by the shape, the split by the clock alone, and what
+   *  the shape adds goes a half to each side — it moves the total, never the margin (1.70.1 (a)). */
+  function glLearn(sport, ra, rh, k, oa, oh, x = {}) {
+    const kv = anchK('tot', sport, 'rest', 'v'), ke = anchK('tot', sport, 'rest', 'e'), ks = anchK('tot', sport, 'rest', 's'); if (kv === Infinity && ke === Infinity && ks === Infinity) return null;
+    const kS = x.kS > 0 && x.kS < 1 ? x.kS : k, dS = +x.dS || 0, f0 = x.f0 > 0 ? Math.min(1, x.f0) : 1, M = HOOPS_MODEL[sport]; if (!M || !(k > 0 && k < 1) || !(ra >= 0 && rh >= 0 && ra + rh > 0)) return null;
+    const ea = (ra * (1 - k)) / k, eh = (rh * (1 - k)) / k, E = ((ra + rh) / k) * (1 - kS), o1 = Math.max(0, +oa || 0), o2 = Math.max(0, +oh || 0); // (what the reading's rest had to come by now: each side by the clock, both by the shape)
+    if (E < GL_MOVED && o1 + o2 < GL_MOVED) return null; // (1.69.0 h1, the watch of EIU @ DEP: "the reading, learnt from the game" said at the reading's own moment — k 0.99994, its rest 44.397 for 44.4; nothing is learnt until the game has moved past the reading by a basket, expected or scored)
+    const rec = x.rec, p0 = rec && rec.live ? (Number.isFinite(+rec.px0) && rec.px0 != null ? +rec.px0 : null) : 0, r00 = (+rec?.mk?.p || LG_HOOPS[sport].pace) / M.reg, r0 = p0 > 0 ? anchRate(r00, p0, (1 - f0) * M.reg, kv) : r00; // (an in-game reading's own pace: the kept one, moved by what the game had shown at its moment)
+    const mins = f0 * M.reg * (1 - k), e0 = E / (2 * r0 * mins), by = x.game ? hoopsPossAt(x.game, sport, (+x.game.awayTeamScore || 0) + (+x.game.homeTeamScore || 0), (1 - f0) * M.reg + mins, r0, e0, kv) : null;
+    const P = Math.max(0.5, by != null && p0 != null ? by - p0 : r0 * mins), cl = v => Math.max(GL_LO, Math.min(GL_HI, v)), y = hoopsFac(r0, mins, P, ea, eh, E, o1, o2, kv, ke, ks), m = cl(y.m), sa = cl(y.sa), sh = cl(y.sh), m1 = kS === k ? m : cl(hoopsFac(r0, mins, P, ea, eh, ea + eh, o1, o2, kv, ke, ks).m);
+    const na = ra * sa, nh = rh * sh, T = (ra + rh) * m1, up = ((ra + rh + 2 * dS) * m - T) / 2; if (!(na + nh > 0) || !Number.isFinite(T + up)) return null; // (T: the clock's part, its level learnt by the clock; up: what the shape adds to it, a half to each side)
+    return { ra: Math.max(0, (T * na) / (na + nh) + up), rh: Math.max(0, (T * nh) / (na + nh) + up), m, sa, sh };
+  }
+  /** (1.70.13) The NHL's and football's rests learnt from the game since the reading in the same form — off while ANCH.tot has no `rest` for the
+   *  sport (as it ships: every weight tried on the tuning games left the projection no more accurate and swinging more). The NHL: shots on
+   *  goal a minute (v, minutes) against what the reading's goals mean at the league's finishing (NHL_GPS, measured on 523 finals), and goals
+   *  a shot (e, shots) — Real's live team box; football: points a drive (e, drives), GRID_DRIVES a side a game by the clock (Real's box
+   *  counts none). ea / eh the points the reading had for each side by now, mins the minutes since it. A pre-game reading only (an in-game
+   *  one's own shots aren't kept). → [away, home] factors on the rest, or null. */
+  const GRID_DRIVES = 11, NHL_GPS = 0.113;
+  function restLearn(rec, game, sport, ea, eh, oa, oh, mins) {
+    if (!ANCH.tot[sport]?.rest || rec.live || game.madeUp || !(mins > 0) || !(ea > 0 && eh > 0)) return null;
+    const kv = anchK('tot', sport, 'rest', 'v'), ke = anchK('tot', sport, 'rest', 'e'), cl = v => Math.max(GL_LO, Math.min(GL_HI, v)), nhl = sport === 'nhl'; if (kv === Infinity && ke === Infinity) return null;
+    const seen = nhl ? hkBoth(cur.liveTeamBox, game, 'sog') : [1, 1].map(() => (GRID_DRIVES * mins) / 60); if (!seen || seen.some(v => !Number.isFinite(+v))) return null;
+    return [[ea, oa], [eh, oh]].map(([e, o], i) => { const n0 = nhl ? e / NHL_GPS : seen[i]; return cl((nhl ? anchRate(n0 / mins, +seen[i], mins, kv) / (n0 / mins) : 1) * (anchRate(e / n0, Math.max(0, o), +seen[i], ke) / (e / n0))); });
   }
   /* 1.67.0 (d) — COLLEGE BASKETBALL'S OWN (the user, Dec 17 2026: "have agents go through each sport and add features that benefit the
    * user"; tonight's MORE @ TENN, MEM @ TEX and the women's DUKE @ UCLA and MIA @ USC followed through Real's own answers before, in and
@@ -31518,11 +31628,44 @@ Answer with the JSON object described by the response format.`;
     let at = ''; try { at = fdSpot({ yte, side }, game); } catch { at = ''; }
     return { known: true, side, x, xo, grid: true, w: `${['', '1st', '2nd', '3rd', '4th'][dn]} down at ${at || `${yte} yards out`}` }; // (1.70.5 review, live 3: the yard line as fdLiveHtml names it — "the DEN 32", "the KC 40", "midfield")
   }
+  /* 1.70.13 (defect 1 of the Phase 0 audit) — what having the ball takes from a side's rest, late. GRID_BALL is a fixed residual, measured over
+   * the whole game: the side without the ball (and the side with it on a 4th down deep in its own half) loses 1–2 points of its rest
+   * whatever the time left. Late in the game the clock's rest is that small, so it took the whole of it — NFL, down 17–24 with 3:00 left
+   * and the leader's ball: the trailing side 0.0%, "+6.5" 0.0% (5.0% / 13.8% with no ball known); college the same from 3:00. Measured on
+   * the tuning games (467 NFL and college football finals before Dec 20 2026, rebuilt every minute: a side's points from there to the end of
+   * regulation against its own pre-game rate over the time left): in a one-score game a side WITHOUT the ball still scored all of its rest
+   * and more — down 1–8 1.7 × it from 6:00 to 2:00 left, 1.3 × from 8:00 to 6:00 and from 2:00 to 1:00; up 1–8 1.0–1.1 ×; level 0.9 × —;
+   * with 9 or more between them 0.6–0.9 × for the side behind and 0.3–0.6 × for the side ahead. So in the 4th quarter a loss runs down with
+   * the clock, straight from the whole of it at the quarter's start to GRID_LATE's share of it at 6:00 left — nothing in a one-score game,
+   * half with more between them, and then never more than half of that side's rest —: slower than the rest itself runs down, so a chance
+   * never climbs as the time runs out. On those games, one score behind with the leader's ball: 0.7 / 4.2 / 7.5% said at 1–2 / 2–4 / 4–6
+   * minutes left against 10 / 20 / 26% that came true; now 5.8 / 10.2 / 12.7% (its Brier 0.183 → 0.167 at 2–4), and no moment with over
+   * a minute to play left at 0.0% (75 before); the whole 4th quarter within 16 points, 348 games: the total's miss 4.73 → 4.65 points, its
+   * over / under's Brier 0.1018 → 0.0990, the margin's miss 4.63 → 4.61, the winner's Brier the same. (What is still missing there is not
+   * the ball's: a side a score down hurries, ball or no ball, and nothing in the tracker prices it.) What the ball adds is as it was (faded over a half's last minute); before the
+   * 4th quarter all of it is 1.70.12's to the last digit. The kneel-out (fdKneelCut) prices the rests without the ball when it applies.
+   * → cs with gx, da / dh and the ball's row (add / ao) as moved, gc: 1 where it held a loss. */
+  const GRID_LATE = { from: 900, to: 360, one: 8, near: 0, far: 0.5 }; // (seconds of regulation left; a one-score lead; the share of a loss left at `to` in a one-score game, and with more between them — there also the most of its rest a side loses)
+  /** The ball's worth [a, h] in the 4th quarter, each side's loss held by GRID_LATE at its rest (ra, rh) — as it came before the 4th. */
+  function gridLate(gx, ra, rh, game, sport) {
+    const G = GRID_LATE; if (!(gx[0] < 0 || gx[1] < 0)) return gx;
+    let pl = null; try { pl = periodLeft(game, sport); } catch { pl = null; } if (!Number.isFinite(pl) || +game.period !== (REG_PERIODS[sport] || 4)) return gx;
+    const r = Math.max(0, Math.min(1, (pl - G.to) / (G.from - G.to))); if (!(r < 1)) return gx;
+    const near = Math.abs((+game.homeTeamScore || 0) - (+game.awayTeamScore || 0)) <= G.one, k = near ? G.near * (1 - r) + r : G.far * (1 - r) + r;
+    return [ra, rh].map((rest, i) => (gx[i] < 0 ? (near ? gx[i] * k : Math.max(gx[i] * k, -k * Math.max(0, +rest || 0))) + 0 : gx[i]));
+  }
+  function gridBallCap(cs, ra, rh, game, sport) {
+    const gx = cs.gx, [ga, gh] = gridLate([gx.a, gx.h], ra, rh, game, sport);
+    if (ga === gx.a && gh === gx.h) return cs;
+    const rows = cs.rows.map(q => (q.src === 'real' && q.grid ? { ...q, add: q.side === 'a' ? ga : gh, ao: q.side === 'a' ? gh : ga } : q)).filter(q => !(q.src === 'real' && q.grid) || Math.abs(q.add) >= 0.05 || Math.abs(+q.ao || 0) >= 0.05);
+    return { ...cs, da: cs.da - gx.a + ga, dh: cs.dh - gx.h + gh, gx: { a: ga, h: gh }, rows, gc: 1 };
+  }
   /** 1.70.5 review (live 5): the ball's worth at a reading's moment, each side's [a, h] — exactly what gridBallRow takes out of an in-game
    *  reading's rest afterwards for the ball it saved (csBallOf: the side, the yard line, the down; faded over the half's last minute), so
    *  the blend's model half (gridModel's live, which has no ball) holds it as Claude's reading does. Regulation only, a down 1–4 on a known
-   *  yard line, never at 0:00 of the 2nd or the 4th or a break; null otherwise. */
-  function gridBallAt(game, sport) {
+   *  yard line, never at 0:00 of the 2nd or the 4th or a break; null otherwise. rests (1.70.13): the model's own rests, [a, h] — a loss
+   *  late is held as the tracker holds it (gridLate). */
+  function gridBallAt(game, sport, rests = null) {
     if (!GRID_BALL[sport] || !game || +game.period > (REG_PERIODS[sport] || 4)) return null;
     const b = csBallOf(game).ball; if (!b || !(b.d >= 1 && b.d <= 4)) return null;
     let pl = null; try { pl = periodLeft(game, sport); } catch { pl = null; }
@@ -31530,7 +31673,7 @@ Answer with the JSON object described by the response format.`;
     const B = gridBall(sport, b.y, b.d); if (!B) return null;
     const halfLeft = Number.isFinite(pl) ? pl + (+game.period === 1 || +game.period === 3 ? 900 : 0) : 900, fh = Math.max(0, Math.min(1, halfLeft / 60));
     const x = ((B.t + B.m) / 2) * fh, xo = ((B.t - B.m) / 2) * fh;
-    return b.s === 'a' ? [x, xo] : [xo, x];
+    const w = b.s === 'a' ? [x, xo] : [xo, x]; return rests ? gridLate(w, rests[0], rests[1], game, sport) : w;
   }
   /** Football's ball at a reading's moment (Real's own: the side, yards to the end zone, the down and distance, the period) → { ball },
    *  ball 0 when Real said none then. */
@@ -31595,6 +31738,7 @@ Answer with the JSON object described by the response format.`;
   }
   function csRowsNow(rec) {
     const g = cur.game; if (!g || !rec || !isLive(g)) return []; let L = null; try { L = csLift(rec, g); } catch { L = null; } if (!L) return [];
+    if (L.gx && GRID_BALL[rec.sport]) { try { const B = liveBase(rec, g); if (B) L = B.cs && B.cs.gx ? B.cs : { ...L, rows: L.rows.filter(r => !(r.src === 'real' && r.grid)) }; } catch { /* the ball's row as csLift has it */ } } // (1.70.13: the ball's row says the move liveBase made — gridBallCap, in the 4th quarter)
     let kn = null; try { kn = CS_AVG_DRIVE[rec.sport] ? fdKneelCut(g, rec.sport) : null; } catch { kn = null; }
     return kn ? L.rows.filter(r => r.src !== 'real') : L.rows; // (1.70.5 review, live 3: the kneel-out prices the rest — liveBase's rNB — so the ball's row says nothing)
   }
@@ -39775,11 +39919,14 @@ Answer with the JSON object described by the response format.`;
     // (1.70.5 review, models 3: college football's tiers — the game's own conferences, else the kept ones — in the memo's key and the model)
     const cf = sport === 'ncaaf' ? [0, 1].map(i => String(((i ? game.homeTeam : game.awayTeam) || {}).conference || (Array.isArray(x.c) ? x.c[i] : '') || '')) : null;
     if (cf) game = { ...game, awayTeam: { ...(game.awayTeam || {}), conference: cf[0] || null }, homeTeam: { ...(game.homeTeam || {}), conference: cf[1] || null } };
-    const k = `${sport}|${game.id}|${+e.ok || 0}|${cf ? `${cf.join('/')}|` : ''}${liveOk ? `${game.status}|${game.period}|${+game.awayTeamScore || 0}-${+game.homeTeamScore || 0}|${q}|${shape ? shape.n : ''}` : 'pre'}`;
+    // (1.70.13: basketball in play — the team box of the game on screen, where something has read or heard one, for the possessions so far
+    //  (hoopsRest); none, the usual case with no reading: the pre-game rate alone. No read of its own)
+    const tb = liveOk && HOOPS.has(sport) && cur.game && String(cur.game.id) === String(game.id) && Array.isArray(cur.liveTeamBox) ? cur.liveTeamBox : null;
+    const k = `${sport}|${game.id}|${+e.ok || 0}|${cf ? `${cf.join('/')}|` : ''}${liveOk ? `${game.status}|${game.period}|${+game.awayTeamScore || 0}-${+game.homeTeamScore || 0}|${q}|${shape ? shape.n : ''}${tb ? `|b${+cur.boxAt || 0}` : ''}` : 'pre'}`;
     if (flMemo.has(k)) return flMemo.get(k);
     const sched = {}; for (const tid of x.t) sched[tid] = (Array.isArray(x.sch && x.sch[tid]) ? x.sch[tid] : []).map(r => ({ s: r[0], sc: r[1], o: r[2], v: r[3], ...(r[4] ? { oc: r[4] } : {}) })); // (1.70.5 football: r[4] the opponent's conference)
     const feeds = (Array.isArray(x.fd) ? x.fd : []).map(f => (Array.isArray(f) ? { statsInfo: { games: f[0], season: x.s, stats: [{ label: 'ppg', value: f[1] }, { label: 'oppg', value: f[2] }] } } : null));
-    const d = { game: { ...game, season: game.season ?? x.s }, live: liveOk, teamIds: x.t, flow: { sched, sums: {}, now, ...(shape ? { shape } : { noShape: 1 }) }, teamFeeds: feeds, deep: {}, extra: Array.isArray(x.tb) ? { standings: { tables: { fl: { rows: x.tb } } } } : {}, stats: null };
+    const d = { game: { ...game, season: game.season ?? x.s }, live: liveOk, teamIds: x.t, flow: { sched, sums: {}, now, ...(shape ? { shape } : { noShape: 1 }) }, teamFeeds: feeds, deep: {}, extra: Array.isArray(x.tb) ? { standings: { tables: { fl: { rows: x.tb } } } } : {}, stats: tb ? { gameBoxScore: { teamBoxScores: tb } } : null };
     let m = null; try { m = sport === 'soccer' ? goalsModel(d) : sport === 'nhl' ? nhlModel(d) : GRID_MODEL[sport] ? gridModel(d, sport) : hoopsModel(d, sport); } catch { m = null; } // (1.70.5 nhl, 1.70.5 football)
     if (flMemo.size > 30) flMemo.clear();
     flMemo.set(k, m); return m;
@@ -41015,6 +41162,7 @@ Answer with the JSON object described by the response format.`;
       try { const sh = shKeep(data, sport), sv = svKeep(data, sport), rn = rstKeep(data); if (sh) recNow.sh = sh; if (sv) recNow.sv = sv; if (rn) recNow.rn = rn; } catch { /* the tiles and cards show none of them */ } // (1.67.0 (c): each side's usual shooting, each key player's shots a minute, the rest nights — shlHtml, shvHtml, rstTagHtml)
       if (liveG && data.floorFb && typeof data.floorFb === 'object') recNow.fb = { ...data.floorFb }; // (1.65.0 b: who MINUTES FROM HERE cut as likely done, as its own lines did — floorRest never cuts them again)
       if (liveG && sport === 'soccer') { const xgOf = id => teamStatValue(data.stats?.gameBoxScore?.teamBoxScores, id, [['xG']]), x0a = xgOf(now.awayTeamId), x0h = xgOf(now.homeTeamId); if (x0a != null && x0h != null && (+x0a + +x0h > 0 || (+now.awayTeamScore || 0) + (+now.homeTeamScore || 0) === 0)) recNow.xg0 = [+x0a, +x0h]; } /* (review of 1.63.13: a box with goals and no xG yet has none to count from) */ // (1.63.13: the chances created when it was made — what the game shows after is counted from here)
+      if (liveG && ANCH.tot[sport]?.rest && HOOPS.has(sport)) { try { const b = hoopsSeen(data.stats?.gameBoxScore?.teamBoxScores, now), t = (+now.awayTeamScore || 0) + (+now.homeTeamScore || 0); if (b && b.pts > 0 && Math.abs(t - b.pts) <= HOOPS_BOX_OFF) recNow.px0 = +(b.p * (t / b.pts)).toFixed(1); } catch { /* the pace since taken as expected */ } } // (1.70.13: college's possessions a side when it was made — glLearn counts the pace since from here; a number beside xg0, never in pred)
       // the tracker reads the live box, periods and injuries from `cur`: this game's own, as read for this reading's moment, are lent to it
       // (1.29: for the game on screen too — a box the live check read while Claude was reading is after the moment: a red card shown then
       //  was counted twice, once by Claude and once by the price checks; its readings are the tab's own then, as stampLive0's block has them)
@@ -41193,7 +41341,7 @@ Answer with the JSON object described by the response format.`;
       // spend as each Claude call returned — claudeJson — and is kept with it.)
       const out = { at: savedAt, ver: VER, start: game.dateTime, kind, pred: res.pred, atHalf, ...(data.gt && Array.isArray(data.gt.b) ? { gt: { b: data.gt.b.slice(0, 6), n: +data.gt.n || 0 } } : {}), /* (1.63.12: the sides' goal minutes — the drop's due minute) */ ...(() => { try { return { l2near: nearStamp(sport) }; } catch { return {}; } })(), // (1.54 review: the rarely-miss correction this reading keeps for its life)
          frac: +frac.toFixed(3), fracRaw, bar: T, tb: totBar(T), trigger: opts.reason || null, from: opts.from || null,
-        autoUpdates: kind !== 'pre' ? (prevLast?.autoUpdates || 0) + (opts.reason === 'score' ? 1 : 0) : 0, driftUpdates: kind !== 'pre' ? (prevLast?.driftUpdates || 0) + (opts.reason === 'drift' ? 1 : 0) : 0, names, halfScore, reds: reds0, ...(recNow.xg0 ? { xg0: recNow.xg0 } : {}), /* (review of 1.63.13: the saved reading carries it) */ against,
+        autoUpdates: kind !== 'pre' ? (prevLast?.autoUpdates || 0) + (opts.reason === 'score' ? 1 : 0) : 0, driftUpdates: kind !== 'pre' ? (prevLast?.driftUpdates || 0) + (opts.reason === 'drift' ? 1 : 0) : 0, names, halfScore, reds: reds0, ...(recNow.xg0 ? { xg0: recNow.xg0 } : {}), /* (review of 1.63.13: the saved reading carries it) */ ...(recNow.px0 ? { px0: recNow.px0 } : {}), against,
         earlier: kind !== 'pre' && prevIn ? [snapEarlier(prevIn), ...(prevIn.earlier || [])].filter(Boolean).slice(0, 3) : [], usedRecord: getLearn(sport).games, cost: res.cost, model: res.model, truncated: res.truncated, lines: { spread: game.pointSpread, total: game.overUnder },
         briefChars: briefing.length, label: data.label, sport, live: liveAt, facts0: liveG ? (() => { try { const F0 = finalFacts(sport, now, data.stats, names, null); return { ppg: F0.ppg || null, hr: F0.hr || null, reds: F0.reds || null }; } catch { return null; } })() : null, sections: briefSections(briefing, sideWords(names, [data.game?.awayTeam?.key, data.game?.homeTeam?.key, data.game?.awayTeam?.name, data.game?.homeTeam?.name]), INDIVIDUAL.has(sport) ? 'PLAYER' : 'TEAM') };
       if (carried && (carried.kept.length || carried.next.length || carried.won.length || carried.slipping.length)) out.carried = carried; // (1.30: carryEarlier's tally — outside the picks)

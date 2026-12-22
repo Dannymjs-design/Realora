@@ -62,7 +62,8 @@ T('§1 HOOPS_PRE: the NBA { bM 1, home 1.5 }, men\'s college { bM 1.25, pts 1 } 
     const b = d => { const m = S.hoopsModel(d, 'nba'); return S.blowChance(d, 'nba', m); }, bo = d => { const m = O.hoopsModel(d, 'nba'); return O.blowChance(d, 'nba', m); };
     T('§2f the NBA\'s one-sided-game chance reads the new margin (the model\'s figure moved)', () => { const x = b(ds[0]), y = bo(ds[0]); return [x && y && Math.abs(x.blow.model - y.blow.model) > 1e-6, [x && x.blow.model, y && y.blow.model]]; });
     const dl = mkD('nba', 30, 12, { pa: [4, 1], ph: [-2, 3], live: true, game: LIVE.nba }), a = S.hoopsModel(dl, 'nba'), z = O.hoopsModel(dl, 'nba');
-    T('(guard) §2g the NBA in play: the projected score (live.a, live.h, live.T) is 1.70.5\'s — only its overtime points read the margin', () => [a.live.a === z.live.a && a.live.h === z.live.h && a.live.T === z.live.T, [a.live, z.live]]);
+    // (1.70.13: the projected score in play is anchored — hoopsRest; no team box here: what is banked plus the pre-game points over what is left)
+    T('§2g the NBA in play: the projected score is the score plus each side\'s own pre-game points over the share left — only its overtime points read the margin', () => { const l = 1 - a.live.share; return [near(a.live.a, 70 + l * a.pre.a, 1e-9) && near(a.live.h, 66 + l * a.pre.h, 1e-9) && a.live.otPts !== z.live.otPts, [a.live, z.live]]; });
   }
 }
 
@@ -79,9 +80,9 @@ T('§1 HOOPS_PRE: the NBA { bM 1, home 1.5 }, men\'s college { bM 1.25, pts 1 } 
   T(`§3d the free look prices the reading's points and says the margin: "HOM by ${by}"`, () => [f && near(f.pre.a, ms[0].pre.a, 1e-9) && near(f.pre.h, ms[0].pre.h, 1e-9) && w && w.pre.includes(by > 0 ? `HOM by ${by}` : `AWY by ${-by}`), w && w.pre]);
   const dl = mkD('ncaam', 30, 12, { pa: [6, 2], ph: [-2, 8], live: true, game: LIVE.ncaam }), ml = S.hoopsModel(dl, 'ncaam');
   const mh = S.mdlHoops(S.mdlKeep(ml, 'ncaam'), dl.game, 'ncaam');
-  T('§3e in play the rest is split from those points (hoopsRest): the away side\'s share (T − margin) / 2T, moved toward the score\'s at HOOPS_SPLIT\'s weight', () => {
+  T('§3e in play the rest is split from those points (hoopsRest): the away side\'s share (T − margin) / 2T (1.70.13: moved only by each side\'s own points a possession — no team box here: not at all)', () => {
     const dz = mkD('ncaam', 30, 12, { pa: [6, 2], ph: [-2, 8], live: true, game: { ...LIVE.ncaam, awayTeamScore: 40, homeTeamScore: 40 } }), mz = S.hoopsModel(dz, 'ncaam'), rA = mz.live.a - 40, rH = mz.live.h - 40;
-    const el = mz.live.f * 40, wS = el / (el + 10 * 60), p0 = (mz.pre.T - mz.pre.margin) / (2 * mz.pre.T), want = p0 + wS * (0.5 - p0);
+    const want = (mz.pre.T - mz.pre.margin) / (2 * mz.pre.T);
     return [near(rA / (rA + rH), want, 1e-9), { got: rA / (rA + rH), want, margin: mz.pre.margin }];
   });
   T('(guard) §3f the tiles\' model between readings (mdlHoops on mdlKeep\'s rates) agrees with hoopsModel in play', () => [mh && Math.abs(mh.a - ml.live.a) < 0.01 && Math.abs(mh.h - ml.live.h) < 0.01, [mh, ml.live]]);
@@ -91,7 +92,7 @@ T('§1 HOOPS_PRE: the NBA { bM 1, home 1.5 }, men\'s college { bM 1.25, pts 1 } 
     T('(guard) §3g men\'s total, margin, overtime points and sides are 1.70.5\'s to the last digit', () => [ms.every((m, i) => m.pre.T === os[i].pre.T && m.pre.margin === os[i].pre.margin && m.pre.otPts === os[i].pre.otPts && m.pre.final === os[i].pre.final && JSON.stringify(m.sides) === JSON.stringify(os[i].sides)), ms.map((m, i) => [m.pre.T, os[i].pre.T, m.pre.margin, os[i].pre.margin])]);
     T('§3h …while the points moved: 1.70.5\'s h − a was not the margin', () => [ms.some((m, i) => Math.abs((os[i].pre.h - os[i].pre.a) - m.pre.margin) > 1) && ms.some((m, i) => Math.abs(m.pre.a - os[i].pre.a) > 0.5), ms.map((m, i) => [m.pre.a, os[i].pre.a, m.pre.h, os[i].pre.h])]);
     const ol = O.hoopsModel(dl, 'ncaam');
-    T('§3i in play the projected margin moved toward the model\'s, the total from here as 1.70.5\'s (1e-9)', () => [near(ml.live.T, ol.live.T, 1e-9) && Math.abs((ml.live.h - ml.live.a) - (ol.live.h - ol.live.a)) > 0.1, [ml.live, ol.live]]);
+    T('§3i in play the projected margin moved toward the model\'s, the total from here the pre-game one over the share left (1.70.13; 1.70.5\'s had raw pace in it)', () => [near(ml.live.T, 85 + (1 - ml.live.share) * ml.pre.T, 1e-9) && Math.abs((ml.live.h - ml.live.a) - (ol.live.h - ol.live.a)) > 0.1, [ml.live, ol.live]]);
   }
 }
 
@@ -100,7 +101,9 @@ if (!O) noHistory(check, BASE_REF, '§4 against 1.70.5');
 else {
   for (const sp of ['wnba', 'ncaaw']) {
     const ds = [mkD(sp, 30, 2, { pa: [4, 1], ph: [-2, 3] }), mkD(sp, 30, 12, { pa: [1, 6], ph: [2, -4] }), mkD(sp, 30, 12, { live: true, game: { period: 2, periodName: '2nd', timeRemainingMinutes: 4, timeRemainingSeconds: 0, awayTeamScore: 30, homeTeamScore: 41 } })];
-    T(`(guard) §4 ${sp}: hoopsModel as 1.70.5's to the last digit (before the tip and in play)`, () => { const a = ds.map(d => JSON.stringify(S.hoopsModel(d, sp))), b = ds.map(d => JSON.stringify(O.hoopsModel(d, sp))); return [a.every((v, i) => v === b[i]), a.map((v, i) => v === b[i])]; });
+    // (1.70.13: `pace` kept beside the points, and the rest in play anchored — hoopsRest —: before the tip to the last digit, in play the score, the share and the expected rate)
+    const slim = m => { const x = JSON.parse(JSON.stringify(m)); delete x.pre.pace; if (x.live) x.live = { f: x.live.f, share: x.live.share, sc: x.live.sc, sd: x.live.sd, ppmNow: x.live.ppmNow }; return JSON.stringify(x); };
+    T(`(guard) §4 ${sp}: hoopsModel as 1.70.5's to the last digit (before the tip; in play all but the anchored rest)`, () => { const a = ds.map(d => slim(S.hoopsModel(d, sp))), b = ds.map(d => slim(O.hoopsModel(d, sp))); return [a.every((v, i) => v === b[i]), a.map((v, i) => v === b[i])]; });
   }
 }
 
