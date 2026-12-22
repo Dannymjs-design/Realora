@@ -95,6 +95,9 @@ through a game, and what it has to show is not only that they land nearer but th
 |---|---|
 | `run3.js` | run2's totals to the last digit (`--check2=<run2 result>` proves it), and beside them every team-stat and player-prop row priced moment by moment through the script's own `trackPick` and `projLive`, from a stand-in reading made of as-of priors; the scoring model in play too. From the backfill, or — `--rec=<snapsDir>` — from a recorded live slate at its own rounds, the only games with real minutes, ice time and every team column. Its header says how a row is made and priced. |
 | `score3.js` | accuracy by sport × family × phase (score2's phases, averaging and bootstrap; its T and M rows are score2's own numbers), stability (early-to-mid swing, boomerang rate, direction flips, turns, the displayed number's flips), a candidate paired against the base, and the verdict of the two pre-registered rules. Its header defines every number. |
+| `measure.js` | the definitions the two below share: a moment's numbers, the errors, the paths, the bootstrap, which moments both arms priced, and whether an arm answers late. |
+| `gate.js` | the release's verdict over a whole folder of results, by part, and the scoreboard beside it (below). |
+| `gate_sim.js` | how `gate.js` behaves before it is used: how often it passes a build that is no worse, one a known size worse, one that answers late. |
 | `settled.js` | 1.70.12's Settled headline replayed over a game's raw head in real time with the script's own rule (`sldStep`): the flips the owner sees. A module of score3's, and a command (`--series` results). |
 
 ```
@@ -134,3 +137,16 @@ ONCE, its file's md5 logged first; a defect fixed afterwards is one re-run, said
 whipsaws today must whipsaw less, and be no less accurate; `--rule=stint` is its form for a basketball player's props) and `improve` (any
 other number ships only on better accuracy, its path no worse). Choose the rule before the holdout is run, never after.
 Under 40 paired games a verdict is indicative: reported, never gated on alone.
+
+**The gate.** score3 has a cell for every sport, family, metric and phase; on a few days of games about half of the harmless builds are "worse by an
+interval" in one of them. So a release is judged by `gate.js` on few cells named beforehand, by part (what whipsaws must fall, accuracy must not regress):
+```
+node tools/replay/gate.js $B --cand=<name>      # $B/A_<sport>_base.json, A_<sport>_<name>.json, B_base.json, B_<name>.json
+node tools/replay/gate_sim.js $B_TUNE --cand=<name> --n=nba:34,ncaam:25,…   # on tuning games only: what it would do with that many games
+```
+Its header holds the parts, the sizes and the exit codes (0 no part fails, 1 one does, 2 it can't be judged). A game counts Early, Mid and Late alike;
+leagues judged together are pooled, each number in its own league's σ. "Regresses" takes both the interval and a size. **One arm only:** score3 and the
+gate score the moments both arms priced, print how many one arm priced alone, and fail a family where that is over 0.5 % — a build that prices nothing
+where it is worst isn't better. **Late:** over 1.70.12's moves that hold, how many seconds of the game's clock later the new number gets where it is
+going; one that moves less, or leaves out the jumps that come back, is not late. A sport with nothing priced is said, and never exits 0.
+The sizes are chosen by `gate_sim.js` on TUNE and frozen with the text of the holdout, before a fresh game is scored; they are not moved afterwards.
