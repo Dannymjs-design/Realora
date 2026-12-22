@@ -107,9 +107,11 @@ projections, games list — `areaOf`) and device, lists the worst five of each, 
 - `fixtures.js` — the made-up games, in Real's shapes (REAL-DATA.md): fictional teams and invented players, scores and box lines, past
   finals and schedules, one poll a game, the day's list. **Nothing captured from Real is kept** (CLAUDE.md: captured answers stay out of the
   repository), no personal data, no key, nothing of Kalshi's.
+  A basketball side's minutes add up to the clock, five a side, to the second (1.70.13): the script sets a box aside whose minutes don't, and
+  its prop cards then go by the game clock ("in 17m") where a real game's go by the player's own ("in ~11m").
 - `harness.js` — the page: the script loaded as the browser tests load it; Real answered from the fixtures (GET only — anything else is
   answered 405 and listed); Tampermonkey's `GM_*` stood in for, its storage kept in Node so a page for the next phase of the game starts
-  where the last one left off; Claude answered by `tools/watch/standin.js` (the watch harness's stand-in), the cost saver's review batches
+  where the last one left off; Claude answered by `tools/watch/standin.js` (the watch harness's stand-in, `boxAware`: an in-play reading's players from what each has in the box), the cost saver's review batches
   included. **Nothing leaves the machine**: every other request of the page is stopped and listed, and the build fails if there was one;
   Tampermonkey's own requests to anything but Claude (the outside clocks) fail inside the page and are only counted.
 - `build.js` — the scenarios (a game before the start, in play — the page's clock moved, never the game's start — and finished; no key;

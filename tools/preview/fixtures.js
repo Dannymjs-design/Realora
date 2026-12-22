@@ -125,9 +125,12 @@ function boxRow(fx, p, f, sideScore) {
   const sp = fx.sport, mine = fx.players.filter(x => x.teamId === p.teamId), i = mine.indexOf(p);
   const base = { playerId: p.id, teamId: p.teamId, position: p.position, player: { id: p.id, firstName: p.firstName, lastName: p.lastName, position: p.position } };
   if (HOOP(sp)) {
-    const w = mine.map(x => x._line[0]), W = w.reduce((s, v) => s + v, 0), pts = Math.round(sideScore * w[i] / W), mins = Math.round(Math.max(10, 36 - i * 3) * f);
+    const w = mine.map(x => x._line[0]), W = w.reduce((s, v) => s + v, 0), pts = Math.round(sideScore * w[i] / W), share = j => Math.max(10, 36 - j * 3);
+    // (his minutes to the second, five a side at every moment as Real's are: a side's minutes that don't add up to the clock are set aside by the
+    //  script — plHoops —, and every prop card then goes by the game clock, never "in ~17m")
+    const played = (share(i) / mine.reduce((t, _, j) => t + share(j), 0)) * 5 * fx.S.parts * fx.S.len * f, mins = Math.floor(played), secs = Math.min(59, Math.round((played - mins) * 60));
     const fga = Math.max(pts ? 1 : 0, Math.round(pts / 1.15)), fgm = Math.round(pts / 2.4), t3 = Math.round(pts / 9);
-    return { ...base, minutes: mins, seconds: 0, starter: i < 5, onCourtAt: i < 5 ? '2026-12-19T00:00:00Z' : null, statValues: [{ label: 'min', value: mins }, { label: 'pts', value: pts }, { label: 'reb', value: Math.round(p._line[1] * f) }, { label: 'ast', value: Math.round(p._line[2] * f) },
+    return { ...base, minutes: mins, seconds: secs, starter: i < 5, onCourtAt: i < 5 ? '2026-12-19T00:00:00Z' : null, statValues: [{ label: 'min', value: Math.round(played) }, { label: 'pts', value: pts }, { label: 'reb', value: Math.round(p._line[1] * f) }, { label: 'ast', value: Math.round(p._line[2] * f) },
       { label: 'fg', value: `${fgm}/${fga}` }, { label: '3fg', value: `${t3}/${t3 * 2 + 1}` }, { label: 'fts', value: `${Math.max(0, pts - fgm * 2 - t3)}/${Math.max(0, pts - fgm * 2 - t3) + 1}` }, { label: 'stl', value: Math.round(f * 1.2) }, { label: 'blk', value: Math.round(f * (i === 2 ? 2 : 0.4)) }, { label: 'to', value: Math.round(f * 2) }, { label: 'pf', value: Math.round(f * (i === 2 ? 4 : 2)) }] };
   }
   if (sp === 'soccer') {
