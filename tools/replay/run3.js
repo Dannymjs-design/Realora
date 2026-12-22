@@ -167,7 +167,7 @@ function main() {
   const atOf = s => msOf(s.at);
   const mkRec = (row, ctx, mdl) => {
     const { sport, startMs, names, kA, kH } = ctx, prior = row.prior;
-    const rec = { sport, label: row.label, kind: 'pre', at: startMs - 3600000, ver: VER, names, tb: 85, frac: 1, fracRaw: 1, pred: { projected_points: { away: +prior.a.toFixed(2), home: +prior.h.toFixed(2) }, winner: { team: prior.h >= prior.a ? kH : kA, win_probability: 60 }, team_picks: [], player_props: [] } };
+    const rec = { sport, label: row.label, kind: 'pre', at: startMs - 3600000, ver: VER, om: { v: 1 } /* (as run() marks its own: props priced on minutes; an older copy knows no such mark) */, names, tb: 85, frac: 1, fracRaw: 1, pred: { projected_points: { away: +prior.a.toFixed(2), home: +prior.h.toFixed(2) }, winner: { team: prior.h >= prior.a ? kH : kA, win_probability: 60 }, team_picks: [], player_props: [] } };
     const mk = mdl ? tryIt('mdlKeep', () => S.mdlKeep(mdl, sport)) : null; if (mk) rec.mk = mk;
     return rec;
   };

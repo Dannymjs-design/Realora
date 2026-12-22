@@ -144,7 +144,9 @@ interval" in one of them. So a release is judged by `gate.js` on few cells named
 node tools/replay/gate.js $B --cand=<name>      # $B/A_<sport>_base.json, A_<sport>_<name>.json, B_base.json, B_<name>.json
 node tools/replay/gate_sim.js $B_TUNE --cand=<name> --n=nba:34,ncaam:25,…   # on tuning games only: what it would do with that many games
 ```
-Its header holds the parts, the sizes and the exit codes (0 no part fails, 1 one does, 2 it can't be judged). A game counts Early, Mid and Late alike;
+Its header holds the parts, the sizes and the exit codes (0 no part fails, 1 one does, 2 it can't be judged, 3 no part fails but one that must show a
+fall had too few games: it isn't shipped on this run, it waits). It names first, before the verdict, every judged cell that leans worse without failing
+(its interval wholly above zero, or 2 % or more): those are said to the owner before a release. A game counts Early, Mid and Late alike;
 leagues judged together are pooled, each number in its own league's σ. "Regresses" takes both the interval and a size. **One arm only:** score3 and the
 gate score the moments both arms priced, print how many one arm priced alone, and fail a family where that is over 0.5 % — a build that prices nothing
 where it is worst isn't better. **Late:** over 1.70.12's moves that hold, how many seconds of the game's clock later the new number gets where it is

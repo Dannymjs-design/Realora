@@ -105,7 +105,7 @@ function main() {
   function priceGame(row, ctx) {
     const { sport, id, first, startMs, states, kA, kH, names, mdl } = ctx, prior = row.prior;
     const Lline = linesFrom && linesFrom.has(row.key) ? linesFrom.get(row.key) : Math.floor(prior.a + prior.h) + 0.5; row.L = Lline;
-    const rec = { sport, label: row.label, kind: 'pre', at: startMs - 3600000, ver: '1.70.4', names, tb: 85, frac: 1, fracRaw: 1, pred: { projected_points: { away: +prior.a.toFixed(2), home: +prior.h.toFixed(2) }, winner: { team: prior.h >= prior.a ? kH : kA, win_probability: 60 }, team_picks: [], player_props: [] } };
+    const rec = { sport, label: row.label, kind: 'pre', at: startMs - 3600000, ver: '1.70.4', om: { v: 1 } /* (run3.js's: as this copy marks its own readings; an older one knows no such mark) */, names, tb: 85, frac: 1, fracRaw: 1, pred: { projected_points: { away: +prior.a.toFixed(2), home: +prior.h.toFixed(2) }, winner: { team: prior.h >= prior.a ? kH : kA, win_probability: 60 }, team_picks: [], player_props: [] } };
     try { const mk = mdl ? S.mdlKeep(mdl, sport) : null; if (mk) rec.mk = mk; } catch (e) { exc(e, 'mdlKeep'); }
     const winRow = k => ({ market: 'Moneyline', pick: k, team: k, counts: 'score', confidence: 50, reason: '' });
     const totRow = { market: 'Total', pick: `Under ${Lline}`, team: 'game', counts: 'score', confidence: 50, reason: '' };

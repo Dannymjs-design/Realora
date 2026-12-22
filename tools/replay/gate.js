@@ -17,13 +17,15 @@
 //   late      the number answers later than 1.70.12's: the whole interval of measure.js's lagOf past LATE seconds of the game's clock.
 // Under 40 paired games a cell is shown and decides nothing. A part with a FAIL comes out of the release (its `out` says what); one whose cells are
 // all under 40 is NOT JUDGED here. Over 0.5 % of a cell's moments priced in one arm only is a FAIL: a build that prices nothing where it
-// is worst isn't better. A single phase worse by its interval blocks nothing and is named first.
-// Exit: 0 every part passes (or isn't judged) · 1 a part fails · 2 it can't be judged (a file missing, two copies of the script in one arm, other
-// lines or priors, nothing priced).
+// is worst isn't better. A judged cell that LEANS worse — its interval wholly above zero, or LEAN (2 %) of 1.70.12's number or more, and no
+// regression — blocks nothing and is named first, before the verdict; then every single phase worse by its interval.
+// Exit: 0 no part fails, and every part that must show a fall (or its range) was judged · 1 a part fails · 2 it can't be judged (a file missing,
+// two copies of the script in one arm, other lines or priors, nothing priced) · 3 no part fails, but one that must show a fall was NOT JUDGED: it
+// doesn't ship on this run, it waits for the confirmation (the last line names it; with a FAIL too the exit is 1 and the line says both).
 'use strict';
 const fs = require('fs'), path = require('path');
 const { GATE, PHASES, HOOPS, REG_S, mean, read, itemsOf, sigmas, accuracy, stability, pathOf, rng, SEED, EPS_K, bothOf, lagSums, lagPaired, LATE, ALONE } = require('./measure');
-const TAIL = 0.02, REGRESS = { ae: 0.02, b: 0.05 }, RISE = 0.05, COVER = 0.08, DRAWS = 2000, INPLAY = ['Early', 'Mid', 'Late'], Z80 = 1.2816;
+const TAIL = 0.02, REGRESS = { ae: 0.02, b: 0.05 }, RISE = 0.05, COVER = 0.08, LEAN = 0.02, DRAWS = 2000, INPLAY = ['Early', 'Mid', 'Late'], Z80 = 1.2816;
 const SPORTS = ['nba', 'wnba', 'ncaam', 'ncaaw', 'nhl', 'nfl', 'ncaaf', 'soccer'], PROS = ['nba', 'ncaam', 'ncaaw'], COLLEGE = ['ncaam', 'ncaaw'], OTHER = ['nhl', 'nfl', 'ncaaf', 'soccer'];
 const NAME = { T: 'game total', M: 'margin', mT: 'scoring model\'s total', mM: 'scoring model\'s margin', 't:all': 'team stats', 'p:all': 'player props' }, WHAT = { ae: 'MAE', b: 'Brier', swing: 'swing', boom50: 'boomerang', turns: 'turns', stintP: 'a bench stint\'s move' };
 /** The parts: tier, the leagues pooled, the cells, what comes out on a FAIL. falls: [families, measures] — one of the measures of one of the
@@ -101,13 +103,21 @@ function judgePart(part, V, { draws = DRAWS, sizes = {} } = {}) {
   for (const f of part.late || []) { const p = lagPaired(gamesOf(V, sp(f), f).map(q => q.x.lag), 60, Math.min(draws, 400)); if (p) { const bad = p.lo > LT; add(`${NAME[f]}: answers no later`, { ...p, d: p.s, late: true }, !bad); if (bad && !small(p)) why.push(`${NAME[f]} answers ${p.s} s late`); } }
   for (const f of new Set([...(part.falls ? part.falls[0] : []), ...(part.holds || []).map(x => x[0])])) { let both = 0, alone = 0; for (const s of part.sports) { const v = V.get(`${s}|${f}`); if (v) { both += v.both; alone += v.alone; } } if (alone > ALONE * (both + alone)) why.push(`${alone} of ${both + alone} of ${NAME[f]}'s moments priced in one arm only`); }
   const judged = cells.filter(c => !c.small), whole = !(part.falls && !judged.some(c => c.say === 'one of these')) && !(part.range && !judged.some(c => c.what.includes('80 %'))), moved = cells.some(c => (c.p.late ? c.p.s : c.p.d) !== 0);
-  return { id: part.id, name: part.name, tier: part.tier, out: part.out, cells, why, verdict: !cells.length ? 'NOTHING PRICED' : why.length ? 'FAIL' : !judged.length || !whole ? 'NOT JUDGED' : !moved ? 'UNCHANGED' : 'PASS' };
+  return { id: part.id, name: part.name, tier: part.tier, out: part.out, must: !!(part.falls || part.range) /* (it ships only on what it shows: one not judged waits) */, cells, why, verdict: !cells.length ? 'NOTHING PRICED' : why.length ? 'FAIL' : !judged.length || !whole ? 'NOT JUDGED' : !moved ? 'UNCHANGED' : 'PASS' };
 }
 const judge = (T, o) => PARTS.map(p => judgePart(p, T[p.tier] || new Map(), o));
-module.exports = { PARTS, SPORTS, PROS, COLLEGE, OTHER, NAME, WHAT, REGRESS, RISE, COVER, valuesOf, gameOf, pairs, cell, gamesOf, regress, falls, judgePart, judge };
+/** The judged cells that lean worse without being a regression → [{ part, id, what, p, by }]: the 90 % interval wholly above zero, or LEAN of
+ *  1.70.12's own number or more; an answer that comes later, by its interval alone; the 80 % range, LEAN or more farther from 80 % than it was. */
+const leansOf = V => V.flatMap(P => P.cells.filter(c => c.p && !c.small && c.ok !== false).map(c => {
+  const p = c.p, what = c.what.replace(/ (?:no worse|no higher|falls|holds)$|: answers no later$/, ''), range = c.what.includes('80 %'), off = x => Math.abs(x - 0.8), rel = p.late ? 0 : range ? (off(p.cand) - off(p.base)) / p.base : p.base > 0 ? p.d / p.base : p.d > 0 ? Infinity : 0;
+  return !(rel >= LEAN - 1e-12 || (!range && p.lo > 0)) ? null : { part: P.name, id: P.id, what, p, by: p.late ? 'late' : range ? 'range' : 'cell', rel };
+}).filter(Boolean));
+/** The parts that must show a fall (or a range) and weren't judged here: they wait for the confirmation. */
+const waitsOf = V => V.filter(p => p.must && /^NOT/.test(p.verdict));
+module.exports = { LEAN, leansOf, waitsOf, PARTS, SPORTS, PROS, COLLEGE, OTHER, NAME, WHAT, REGRESS, RISE, COVER, valuesOf, gameOf, pairs, cell, gamesOf, regress, falls, judgePart, judge };
 
 // ---------------------------------------------------------------- the command
-if (require.main === module) main(process.argv.slice(2));
+if (require.main === module) try { main(process.argv.slice(2)); } catch (e) { console.error(`gate: stopped before a verdict — ${e && e.stack || e}`); process.exitCode = 2; } // (a crash, a half-written result: never read as "a part fails")
 function main(argv) {
   const A = Object.fromEntries(argv.filter(a => a.startsWith('--')).map(a => { const m = /^--([^=]+)=?([\s\S]*)$/.exec(a); return [m[1], m[2]]; })), dir = argv.find(a => !a.startsWith('--')), stop = m => { console.error(`gate: ${m}`); process.exit(2); };
   if (!dir || !fs.existsSync(dir)) stop('usage: node tools/replay/gate.js <dir> [--cand=<name>] [--json=<file>]   (the dir with A_<sport>_base.json, A_<sport>_<name>.json, B_base.json, B_<name>.json)');
@@ -132,6 +142,8 @@ function main(argv) {
     for (const ph of INPLAY) { const c = Object.fromEntries(['ae', 'b'].map(k => [k, cell(m, [sp], fam, `${ph} ${k}`)])); if (!c.ae && !c.b) continue; board.push({ tier, sp, fam, ph, sg: v.sg, ...c }); for (const k of ['ae', 'b']) if (c[k] && c[k].lo > 0) named.push(`${sp} ${NAME[fam]}${tier === 'B' ? ' (recorded)' : ''}, ${ph}: ${WHAT[k]} ${num(c[k].base * (k === 'ae' ? v.sg : 1), v.sg)} → ${num(c[k].cand * (k === 'ae' ? v.sg : 1), v.sg)} (${pc(c[k].d / c[k].base)}, ${c[k].n} games${c[k].n < GATE ? ', indicative' : ''})`); }
     board.push({ tier, sp, fam, path: Object.fromEntries(['boom50', 'swing', 'turns', 'stintP'].map(k => [k, cell(m, [sp], fam, k)])) }); }
   named.sort((a, b) => /indicative/.test(a) - /indicative/.test(b)); // (the ones of 40 games or more first)
+  const leans = leansOf(V), side = v => `${(100 * Math.abs(v)).toFixed(1)} % ${v > 0 ? 'worse' : 'better'}`, leanTxt = ({ part, what, p, by, rel }) => `${what} (${part}): ${by === 'late' ? `answers ${p.s} s of game clock later (90 % interval ${p.lo} … ${p.hi} s; it fails once the whole interval is past ${LATE} s)` : by === 'range' ? `holds ${(100 * p.cand).toFixed(0)} % where 1.70.12's held ${(100 * p.base).toFixed(0)} %, farther from 80 %` : `${num(p.base)} → ${num(p.cand)}, ${Number.isFinite(rel) ? side(rel) : 'worse, from nothing'}${p.base > 0 ? ` (90 % interval ${side(p.lo / p.base)} … ${side(p.hi / p.base)})` : ''}${p.lo > 0 ? '' : ', could be chance'}`}, ${p.n} games`;
+  console.log(`\n## Leaning worse: name these to the owner before the release (judged cells, none a regression; a pass doesn't say nothing got worse)\n${leans.length ? leans.map(x => `- ${leanTxt(x)}`).join('\n') : '- none'}`);
   console.log(`\n## Worse by its interval in one phase (blocks nothing by itself)\n${named.length ? named.map(x => `- ${x}`).join('\n') : '- none'}`);
   console.log('\n## The verdict, by part\n'); head(['part', 'verdict', 'why', 'a FAIL takes out']); for (const p of V) row([p.name, `**${p.verdict}**`, p.why.join('; ') || '—', p.out]);
   console.log('\n## Its cells (phases pooled; 90 % interval of Δ, in % of 1.70.12\'s)\n'); head(['part', 'cell', 'games', '1.70.12 → new', 'Δ', 'interval', '']);
@@ -140,6 +152,8 @@ function main(argv) {
   console.log('\n## The scoreboard, 1.70.12 → new (* the 90 % interval excludes zero; under 40 games: indicative; props and team stats in their own spreads)\n'); head(['sport', 'number', 'phase', 'games', 'MAE', 'Brier', 'boomerang', 'swing, σ']);
   const cl = (p, sg = 1) => (p ? `${num(p.base * sg, sg)} → ${num(p.cand * sg, sg)} (${pc(p.base ? p.d / p.base : 0)})${p.lo > 0 || p.hi < 0 ? ' *' : ''}` : '—'), key = x => `${x.tier}|${x.sp}|${x.fam}`, shares = p => (p ? `${(100 * p.base).toFixed(0)} → ${(100 * p.cand).toFixed(0)} %${p.lo > 0 || p.hi < 0 ? ' *' : ''}` : '—');
   for (const x of board.filter(x => x.ph)) { const p = board.find(y => y.path && key(y) === key(x)).path, first = board.find(y => y.ph && key(y) === key(x)) === x; row([x.sp + (x.tier === 'B' ? ' (recorded)' : ''), NAME[x.fam], x.ph, (x.ae || x.b).n, cl(x.ae, x.sg), cl(x.b), first ? shares(p.boom50) : '', first ? cl(p.swing) : '']); }
-  if (A.json) fs.writeFileSync(A.json, JSON.stringify({ cand, md5: { base: md('base'), cand: md(cand) }, sizes: { TAIL, REGRESS, RISE, COVER, LATE, ALONE, GATE }, count, empty, named, parts: V, board }, null, 1));
-  const fail = V.filter(p => p.verdict === 'FAIL'); console.log(`\n${fail.length ? `FAIL: ${fail.map(p => p.name).join('; ')}.` : 'No part fails.'}${V.some(p => p.verdict === 'NOT JUDGED') ? ` Not judged here (under ${GATE} games): ${V.filter(p => p.verdict === 'NOT JUDGED').map(p => p.name).join('; ')}.` : ''}`); if (empty.length) console.error(`gate: ${empty.join('; ')}`); process.exitCode = fail.length ? 1 : empty.length ? 2 : 0; // (a sport asked for and not priced is never a clean pass)
+  if (A.json) fs.writeFileSync(A.json, JSON.stringify({ cand, md5: { base: md('base'), cand: md(cand) }, sizes: { TAIL, REGRESS, RISE, COVER, LATE, ALONE, GATE }, count, empty, leans, named, waits: waitsOf(V).map(p => p.id), parts: V, board }, null, 1));
+  const fail = V.filter(p => p.verdict === 'FAIL'), waits = waitsOf(V), rest = V.filter(p => /^NOT/.test(p.verdict) && !waits.includes(p)), names = L => L.map(p => p.name).join('; ');
+  console.log(`\n${fail.length ? `FAIL: ${names(fail)}.` : 'No part fails.'}${rest.length ? ` Not judged here (under ${GATE} games): ${names(rest)}.` : ''}${waits.length ? ` NOT JUDGED here, and must show a fall — so not shipped on this run, it waits for the confirmation: ${names(waits)}.` : ''}`);
+  if (empty.length) console.error(`gate: ${empty.join('; ')}`); process.exitCode = fail.length ? 1 : empty.length ? 2 : waits.length ? 3 : 0; // (a sport asked for and not priced is never a clean pass; nor is a part that had to show something and couldn't)
 }
