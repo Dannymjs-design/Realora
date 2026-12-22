@@ -15823,12 +15823,13 @@ Answer with the JSON object described by the response format.`;
    *  zeros taught under field goals' own keys: the panel's own lines' record (L.gen.cal's "team:field goals", "…|over", "…|under";
    *  L.gen.byKind's) and the combos' links (L.sgp.link's "t:field goals~own" / "~opp"). Nothing else is touched: the pools those lines are
    *  counted in with every other (gen's bands, its w / l, cal's '*') can't be told apart, and a kicker's own numbers were always read. */
+  const FG_GEN = /^team:field goals(?:\||$)/, FG_LINK = /^t:(?:.*\+)?field goals(?:\+.*)?~/; // (their keys in the panel's own lines' record and the combos' links — fgErrDrop, and updateLearn for a review of then put back after it)
   function fgErrDrop(L, sport) {
     if (!/^(nfl|ncaaf)$/.test(sport || '') || +L.fgV >= 1) return false;
     let n = 0;
     for (const by of Object.values(L.teamErr || {})) for (const k of Object.keys(by || {})) if (teamStatAlts(k, sport) === FG_ALTS) { delete by[k]; n++; }
-    for (const by of [...Object.values(L.gen?.cal || {}), L.gen?.byKind]) for (const k of Object.keys(by || {})) if (/^team:field goals(?:\||$)/.test(k)) { delete by[k]; n++; }
-    for (const k of Object.keys(L.sgp?.link || {})) if (/^t:(?:.*\+)?field goals(?:\+.*)?~/.test(k)) { delete L.sgp.link[k]; n++; }
+    for (const by of [...Object.values(L.gen?.cal || {}), L.gen?.byKind]) for (const k of Object.keys(by || {})) if (FG_GEN.test(k)) { delete by[k]; n++; }
+    for (const k of Object.keys(L.sgp?.link || {})) if (FG_LINK.test(k)) { delete L.sgp.link[k]; n++; }
     L.fgV = 1; return n > 0; // (nothing to let go: the mark goes with the record's next write)
   }
   const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
@@ -16756,6 +16757,10 @@ Answer with the JSON object described by the response format.`;
     const items = refMap(saved?.pred), bar = +saved?.bar || minConf(), shown = { bar, wins: 0, losses: 0 };
     const onPanel = new Set(); // what the panel showed at that bar: one row per bet, nothing held back as chasing or as nearly over
     for (const list of [saved?.pred?.team_picks, saved?.pred?.player_props]) { const S = asShown(saved, () => sorted(list, bar)); for (const row of S.show) { const src = S.from.get(row); if (src) onPanel.add(row.promoted ? `alt:${(list || []).indexOf(src)}:${list === saved.pred.team_picks ? 'T' : 'P'}` : `main:${(list || []).indexOf(src)}:${list === saved.pred.team_picks ? 'T' : 'P'}`); } }
+    // (1.70.13, the merge) A football review made on 1.69.0–1.70.12 — every side's field goals read 0 — and counted only now (one the learner had
+    // missed, or a backup of before put back: learnReconcile), after the record let go of what those zeros taught (fgErrDrop): its field-goal
+    // numbers teach nothing — the reading's own (T.team), the panel's own lines of them, the combos' links. A review made since says so (fg)
+    const fgOld = /^(nfl|ncaaf)$/.test(sport) && !(g.fg || g.tables?.fg);
     const nearNotes = []; // (1.54 review: the second learner's 'near' notes — written once, with the review's key)
     const rowKey = (it, isAlt, kind) => { const list = kind === 'team' ? saved?.pred?.team_picks : saved?.pred?.player_props; return `${isAlt ? 'alt' : 'main'}:${(list || []).indexOf(it)}:${kind === 'team' ? 'T' : 'P'}`; };
     calibFade(L);
@@ -16842,6 +16847,7 @@ Answer with the JSON object described by the response format.`;
     if (GG && Array.isArray(GG.rows) && GG.rows.length) {
       const lv = GG.live ? 'live' : 'pre', R = (L.gen ||= {}), e = (R[lv] ||= { w: 0, l: 0, p: 0, bands: {} }), by = (R.byKind ||= {});
       for (const x of GG.rows) {
+        if (fgOld && FG_GEN.test(String(x.kind || ''))) continue;
         if (x.shown) { if (x.done === 'won') e.w++; else if (x.done === 'lost') e.l++; else if (x.done === 'push') e.p = (+e.p || 0) + 1; }
         if (x.done !== 'won' && x.done !== 'lost') continue;
         genCalAdd(R, lv, x); // (1.46: by kind and way — genCalShift; before the line joins 1.28's bands, which '*' starts from)
@@ -16852,7 +16858,7 @@ Answer with the JSON object described by the response format.`;
       (R.games ||= {})[lv] = (+R.games[lv] || 0) + 1;
       const ks = Object.entries(by); if (ks.length > 60) R.byKind = Object.fromEntries(ks.sort((a, b) => b[1].w + b[1].l - (a[1].w + a[1].l)).slice(0, 60)); // (the kinds most graded)
     }
-    if ((g.sgp && Array.isArray(g.sgp.rows) && g.sgp.rows.length) || g.sgpLinks) { try { sgpLearn(L, g.sgp, g.sgp?.live ? 'live' : kd, g.sgpLinks); } catch (e) { note('Learning how combo legs move together failed', errLine(e)); } } // 1.32: the combos' own record — never fed to the readings
+    if ((g.sgp && Array.isArray(g.sgp.rows) && g.sgp.rows.length) || g.sgpLinks) { try { sgpLearn(L, g.sgp, g.sgp?.live ? 'live' : kd, fgOld && g.sgpLinks ? Object.fromEntries(Object.entries(g.sgpLinks).filter(([k]) => !FG_LINK.test(k))) : g.sgpLinks); } catch (e) { note('Learning how combo legs move together failed', errLine(e)); } } // 1.32: the combos' own record — never fed to the readings
     const fixSeen = new Set(); // (what would have helped: the misses of picks the panel showed — the main line or its safer line — once per bet)
     for (const m of g.misses || []) {
       const rf = String(m.ref || '').toUpperCase().trim();
@@ -16877,7 +16883,7 @@ Answer with the JSON object described by the response format.`;
       const lv = T.live ? 'live' : 'pre';
       for (const x of T.parts || []) { const e = (((L.partErr ||= {})[lv] ||= {})[x.part] ||= { n: 0, tot: 0, totA: 0, mar: 0, marA: 0 }), dt = x.pa + x.ph - x.aa - x.ah, dm = x.ph - x.pa - (x.ah - x.aa); e.n++; e.tot += dt; e.totA += Math.abs(dt); e.mar += dm; e.marA += Math.abs(dm); }
       for (const x of T.team || []) {
-        if (!T.fg && /^(nfl|ncaaf)$/.test(sport) && teamStatAlts(x.stat, sport) === FG_ALTS) continue; // (1.70.13: a review made while football's field goals read 0, counted late — fgErrDrop)
+        if (fgOld && teamStatAlts(x.stat, sport) === FG_ALTS) continue; // (1.70.13: a review made while football's field goals read 0, counted late — fgErrDrop)
         const e = (((L.teamErr ||= {})[lv] ||= {})[x.stat] ||= { n: 0, sum: 0, abs: 0, rn: 0, in: 0, below: 0, above: 0 }), dd = x.projected - x.actual;
         e.n++; e.sum += dd; e.abs += Math.abs(dd);
         if (x.low != null && x.high != null && x.high > x.low) { e.rn++; if (x.actual < x.low) e.below++; else if (x.actual > x.high) e.above++; else e.in++; }
@@ -17771,8 +17777,8 @@ Answer with the JSON object described by the response format.`;
   const learnInputs = (g, kind) => ({ kind, scoreErr: g.scoreErr || null, mixErr: g.mixErr || null, ...(g.mixQ ? { mq: g.mixQ } : {}), rangeHits: g.rangeHits || null, playbook: Array.isArray(g.playbook) ? g.playbook : [],
     pb: g.projBox && Array.isArray(g.projBox.rows) ? { live: !!g.projBox.live, rows: g.projBox.rows.map(x => [x.player, x.stat, x.projected, x.actual, x.low ?? null, x.high ?? null]) } : null,
     gn: g.gen && Array.isArray(g.gen.rows) ? { live: !!g.gen.live, rows: g.gen.rows.map(x => [x.k, x.kind, x.c, x.shown ? 1 : 0, x.done, ...(x.d ? [x.d, ...(x.c0 > 0 ? [x.c0] : [])] : [])]) } : null, // (the panel's own lines too — L.gen; 1.46: which way each went)
-    cn: +g.chatN || 0, sg: g.sgp && Array.isArray(g.sgp.rows) ? g.sgp.rows.map(x => [x.w, g.sgp.live ? 1 : 0, x.n, x.c ?? null, x.ind ?? null, x.done, x.kg || null, ...(x.dm ? [x.dm] : [])]) /* (1.40: a combo of yours holding a demon line keeps its mark — the walk never counts its miss) */ : null, sr: g.sgpLinks || null, sv: 1, ...(g.autopsy ? { au: g.autopsy } : {}) }); // (1.32: the combos and their links — L.sgp; 1.52: the props' autopsy tags)
-  const learnInputsBack = I => ({ autopsy: I?.au || null, chatN: +I?.cn || 0, scoreErr: I?.scoreErr || null, mixErr: I?.mixErr || null, mixQ: I?.mq || null, rangeHits: I?.rangeHits || null, playbook: Array.isArray(I?.playbook) ? I.playbook : [],
+    cn: +g.chatN || 0, sg: g.sgp && Array.isArray(g.sgp.rows) ? g.sgp.rows.map(x => [x.w, g.sgp.live ? 1 : 0, x.n, x.c ?? null, x.ind ?? null, x.done, x.kg || null, ...(x.dm ? [x.dm] : [])]) /* (1.40: a combo of yours holding a demon line keeps its mark — the walk never counts its miss) */ : null, sr: g.sgpLinks || null, sv: 1, ...(g.fg ? { fg: 1 } : {}), ...(g.autopsy ? { au: g.autopsy } : {}) }); // (1.32: the combos and their links — L.sgp; 1.52: the props' autopsy tags)
+  const learnInputsBack = I => ({ ...(I?.fg ? { fg: 1 } : {}), autopsy: I?.au || null, chatN: +I?.cn || 0, scoreErr: I?.scoreErr || null, mixErr: I?.mixErr || null, mixQ: I?.mq || null, rangeHits: I?.rangeHits || null, playbook: Array.isArray(I?.playbook) ? I.playbook : [],
     projBox: I?.pb && Array.isArray(I.pb.rows) ? { live: !!I.pb.live, rows: I.pb.rows.map(([player, stat, projected, actual, low, high]) => ({ player, stat, projected, actual, low, high })) } : null,
     gen: I?.gn && Array.isArray(I.gn.rows) ? { live: !!I.gn.live, rows: I.gn.rows.map(([k, kind, c, shown, done, d, c0]) => ({ k, kind, c, shown, done, ...(d ? { d } : {}), ...(c0 > 0 ? { c0 } : {}) })) } : null,
     sgp: Array.isArray(I?.sg) && I.sg.length ? { live: !!I.sg[0][1], rows: I.sg.map(([w, , n, c, ind, done, kg, dm]) => ({ w, n, c, ind, done, kg, ...(dm ? { dm: +dm === 2 ? 2 : 1 } : {}) })) } : null, sgpLinks: I?.sr || null });
@@ -18138,6 +18144,7 @@ Answer with the JSON object described by the response format.`;
     // 1.32 — the same-game combos, by the script on this box (a Claude leg the box can't settle takes the review's result), and — a
     // reading made before the game — how its players' and team numbers moved with their side's score (the combos' links)
     g.sgp = null; try { g.sgp = gradeSgp(saved, sport, game, stats, inGame, g.picks.filter(p => !p.disputed), `${sport}:${id}`); } catch (e) { note('Grading the same-game combos against the final box failed', errLine(e)); }
+    if (/^(nfl|ncaaf)$/.test(sport)) g.fg = 1; // (1.70.13: its field goals read from Real's kickers — kept with the learner's inputs too, for a review whose tables couldn't be checked: updateLearn's fgOld)
     g.sgpLinks = null; if (!inGame) { try { g.sgpLinks = sgpLinks(saved, sport, { away: game.awayTeamScore, home: game.homeTeamScore }, g.projBox?.rows, g.tables?.team); } catch (e) { note('Learning how combo legs move together failed', errLine(e)); } }
     } finally { diagAs = dk0; cur.partPq = null; } // (review: lent for this review only)
     // (1.28) the learner is written first, then the reading is marked reviewed; what updateLearn reads beyond graded's own fields is kept
@@ -24339,6 +24346,19 @@ Answer with the JSON object described by the response format.`;
         //  and none from 2:00 up — without it the most over every knot held a lead of 1–3 at 89% / 93% all through regulation, and a point
         //  by the favourite in the 1st half lowered its own chance)
         const k9 = LVL_END_K[LVL_END_K.length - 1], uE = sL <= k9 ? 0 : sL >= LVL_END_TO ? 1 : (sL - k9) / (LVL_END_TO - k9), cp = 1 - LVL_ML_OT * mxs * (1 - uE); if (sL > 0 && uE < 1 && (mNow > 0 ? p0 : 1 - p0) > cp) { const e = v => Math.min(0.9995, Math.max(0.0005, v)), q0 = mNow > 0 ? cp : 1 - cp, q = bd ? phi(zOf(e(q0)) + bd) : q0; if (Math.abs(q - p) >= 0.005) { xo = true; otNote = ' · overtime if it ends level'; } p = q; } // (only where it binds — elsewhere the price to its last digit; the drift trigger never starts a reading on a price only this moved — xo, as otMix's)
+      }
+      // (1.70.13, the merge — the lead's decision) A line that stops at regulation can end level: no overtime is in its price, so otMix (which
+      //  brought the measured level end to a 4th quarter while its line counted overtime) never sees it, and the normal's own level chance was
+      //  left — the NBA level at 0:20, 18 % where such games ended level 60 % of the time. Where the line's margin IS the game's — a 4th quarter
+      //  that began level (and only then: with anything between the sides after three a level quarter is no level game), a "Regulation" line —
+      //  basketball's last 2:00 takes lvlEnd's chance for the lead, as one mixture, otMix's: the level end pM at what the line pays on it, the
+      //  rest at what the normal holds of them — every handicap of the ladder alike, so none crosses another (±0.5 is what turns on it: on the
+      //  tuning games, leads 0–3, its log-loss 0.521 → 0.508 [−0.022, −0.002], the level end's own 0.472 → 0.435; ±1.5 to ±5.5 within ±0.003).
+      //  A 3-way's level end is a loss, not the half a two-way line's stake back is: its half taken off at any time, so nothing steps at 2:00.
+      //  The two-way winner, and "+0" with it, gives the stake back on a level end: as it was. Eased into the normal by 2:00, as lvlEnd is.
+      if (HOOPS.has(sport) && regOnly && toEnd && !dbl && (hc ? x !== 0 : threeWay)) {
+        const mu = mNow + mRest, pN = phi((0.5 - mu) / sdM) - phi((-0.5 - mu) / sdM), sL = !before && !inOT && !otNow && !otNext && regMin && mNow === (s2 === 'a' ? a - h : h - a) ? fNow * regMin * 60 : null, pM = sL != null ? lvlEnd(sport, mNow, sL, pN) : pN, H = hc ? cov1(0) : 0.5, Z = hc ? H : 0;
+        if (pM !== pN || H !== Z) { const q = pM * Z + (1 - pM) * Math.max(0, Math.min(1, (p - pN * H) / Math.max(1e-9, 1 - pN))); if (pM !== pN && Math.abs(q - p) >= 0.005) xo = true; p = Math.max(0, Math.min(1, q)); } // (xo: the drift trigger never starts a reading on a price only the measured level end moved)
       }
     }
     if (hc && !dbl && !threeWay && !nhlLvl) p = otMix(p, (u, v) => cov1(s2 === 'a' ? (u - +st0[0]) - (v - +st0[1]) : (v - +st0[1]) - (u - +st0[0])), true); // (1.63.1: a level end goes on to overtime — a written line's price there, never its cover at 0)

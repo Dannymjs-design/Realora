@@ -13,8 +13,8 @@
 //       3. the last sentence of SCORING MODEL's first line — basketball only: men's college "already hold", the other three "do not hold";
 //       4. GRADE_SYSTEM's overtime sentences — every sport's review (one system prompt), no other request;
 //   (b) THE NUMBER MASK below: the lines whose NUMBERS 1.70.13's maths may move. Everything in such a line that is not a number in a listed
-//       place is still compared byte for byte, a line not listed is compared whole, and the test prints how many lines it masked and how many
-//       really differed.
+//       place is still compared byte for byte, a line not listed is compared whole, no number of a pre-game reading, its check, its picks or
+//       its review may move at all, and the test prints how many lines it masked and how many really differed.
 // And, apart from the mask, the one thing the 4th-quarter rule itself moves in a request (d3.): an earlier 4th-quarter pick held late in the
 // game, whose chance now — and the tracker's own words beside it, " · overtime if it ends level" — follow the rule; a 2nd-half pick's line
 // beside it is 1.70.12's byte for byte.
@@ -24,77 +24,15 @@ process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
-const { V17013S, V17013U, items13 } = require('./_v17013');
+const { V17013S, V17013U, items13, MASK, maskLine, sameText, LIVE_RE } = require('./_v17013');
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const BASE_REF = '83a2b52', BASE_SRC = gitShow(BASE_REF); // (1.70.12 on main)
 const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, false, `threw: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`); } check(what, !!r[0], r[1]); };
 const count = (t, s) => String(t).split(s).length - 1;
 
-/* ---------- THE NUMBER MASK ----------------------------------------------------------------------------------------------------------------
- * [name, regex]. A regex is tried on each LINE of the user
- * content (never the system prompt, the schema or a setting); ONLY the digits inside its capture groups may differ — every other character
- * of the line, the signs, the words and the numbers outside the groups included, stays byte for byte. A line no regex matches is compared
- * whole. To list a line another part of 1.70.13 moves: add an entry, its groups around the moved numbers alone, with the part and the reason. */
-const NUM = String.raw`\d+(?:\.\d+)?`;
-const MASK = [
-  // the earlier picks' chance now — run()'s `held` ("… — 70% pre-game → ~63% now (74 so far, needs 82 more with ~21 min left (expected
-  // ~88.7 more))"), `moved` / `recheck` ("… — 70% when made → ~63% now (…)"): the chance and the rest the tracker expects (parts M1–M3, XS).
-  // The pick's line, what it was read at and what the side or player has so far are not in a group.
-  ['held: the chance now', new RegExp(`% (?:pre-game|when made|when it was \\d+-\\d+) → ~(\\d+)% now `, 'g')],
-  ['held: the rest expected', new RegExp(`% (?:pre-game|when made|when it was \\d+-\\d+) → .*?\\(expected ~(${NUM})( more to ~${NUM})?`, 'g')],
-  // SCORING MODEL in play, basketball — brief(), "Right now (55% of regulation played, AWY 70-66 HOM): projected final …": the projected
-  // final from here, its total, its overtime points, its typical miss and middle half (part M2); never the share played or the score
-  ['SCORING MODEL now (basketball)', new RegExp(`^Right now \\([^)]*\\): projected final [^ ]+ (${NUM}) – [^ ]+ (${NUM}), total (${NUM})(?: \\(\\+(${NUM}) for the chance of overtime → (${NUM})\\))? · typical miss ±(${NUM}) → middle half (${NUM}–${NUM})$`, 'g')],
-  // …its "how:" line: "tonight's pace gets 38% weight" (part M2); the share still to come, the games on file and the points a minute are not
-  ['SCORING MODEL how: the pace\'s weight', /^ {2}how: the score so far, plus the rest of the game mostly at the pre-game rate — tonight's pace gets (\d+)% weight, /g],
-  // the one-sided-game line's "from here" (blowChance, in play): its chances and the margin it is heading for (parts M2, XS); never the
-  // margin now
-  ['one-sided game from here', new RegExp(`^ {2}from here: (${NUM})% \\([^ ]+ (${NUM})%, [^ ]+ (${NUM})%\\) — the margin now [^,]+, heading for [^ ]+ [+](${NUM}) .*\\(±(${NUM})\\)$`, 'g')],
-  // SCORING MODEL in play, soccer — "Right now (60' played, AWY 1-0 HOM): expected from here AWY +0.52, HOM +0.61 (1.13 more goals) →
-  // projected final …": everything after the score (part M2)
-  ['SCORING MODEL now (soccer)', new RegExp(`^Right now \\(\\d+' played, [^)]*\\): expected from here (.*)$`, 'g')],
-];
-/* Ready for the merge, NOT applied (the test compares these lines whole): where else a request says the in-play model's numbers — found by
- * moving basketball's in-play step in a copy of the script and listing every line of the requests that moved outside MASK. A build whose
- * model step moves them moves these entries into MASK. */
-const MASK_NEXT = [
-  // the picks step's "projected_points blend the reading (110-114) with the script's own scoring model (111.9-106.5, total 219.4) — …"
-  ['picks: the blend sentence\'s model', new RegExp(`^projected_points blend the reading \\([^)]*\\) with the script's own scoring model \\((${NUM})-(${NUM}), total (${NUM})\\)`, 'g')],
-  // the reading as the picks step, the check step and the review are handed it (its JSON): the blended score, the model's half
-  ['the reading\'s JSON: projected_points', new RegExp(`"projected_points":\\{"away":(${NUM}),"home":(${NUM})\\}`, 'g')],
-  ['the reading\'s JSON: projected_score', /"projected_score":"[^"]*? (\d+) - [^"]*? (\d+)"/g],
-  ['the review\'s JSON: model_points', new RegExp(`"model_points":\\{"away":(${NUM}),"home":(${NUM}),"total":(${NUM})`, 'g')],
-  // the check step's own lines about the blended score
-  ['check: the score as fixed', new RegExp(`^projected_points are fixed at [^ ]+ (${NUM}) - [^ ]+ (${NUM}) `, 'g')],
-  ['check: the parts against the score', new RegExp(`^- period_points \\([^)]*\\) add up to .*, projected_points say [^ ]+ (${NUM}) - [^ ]+ (${NUM})`, 'g')],
-];
-const digits = t => t.replace(/\d+(?:\.\d+)?/g, '#');
-/** One line with the digits of the listed places masked → { t, by: [the entries that matched] }. */
-const maskLine = (l, list = MASK) => {
-  const cut = [], by = [];
-  for (const [nm, re] of list) { let hit = false; for (const m of l.matchAll(new RegExp(re.source, 'dg'))) { hit = true; for (const p of m.indices.slice(1)) if (p) cut.push(p); } if (hit) by.push(nm); }
-  if (!cut.length) return { t: l, by };
-  let out = '', i = 0;
-  for (const [a, b] of cut.sort((p, q) => p[0] - q[0] || q[1] - p[1])) { if (a < i) continue; out += l.slice(i, a) + digits(l.slice(a, b)); i = b; }
-  return { t: out + l.slice(i), by };
-};
-/** Two user contents: byte for byte but for the listed numbers → { ok, masked: {name: n}, differed: {name: n}, … }. */
-const sameText = (u, v, list = MASK) => {
-  const R = { ok: true, masked: {}, differed: {}, lines: 0, moved: 0 };
-  if (u === v && !u.split('\n').some(l => maskLine(l, list).by.length)) return R;
-  const a = u.split('\n'), b = v.split('\n');
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    if (a[i] == null || b[i] == null) return { ...R, ok: false, why: 'a line more or less', here: String(a[i]).slice(0, 200), there: String(b[i]).slice(0, 200) };
-    const p = maskLine(a[i], list), q = maskLine(b[i], list);
-    if (p.t !== q.t || p.by.join('|') !== q.by.join('|')) { let j = 0; while (j < p.t.length && p.t[j] === q.t[j]) j++; return { ...R, ok: false, why: p.by.length ? `the words, or a number not listed, of a masked line (${p.by.join(', ')})` : 'a line not listed', here: a[i].slice(Math.max(0, j - 80), j + 160), there: b[i].slice(Math.max(0, j - 80), j + 160) }; }
-    if (!p.by.length) continue;
-    R.lines++; if (a[i] !== b[i]) R.moved++;
-    for (const nm of p.by) { R.masked[nm] = (R.masked[nm] || 0) + 1; if (a[i] !== b[i]) R.differed[nm] = (R.differed[nm] || 0) + 1; }
-  }
-  return R;
-};
-
+/* THE NUMBER MASK — MASK, maskLine, sameText — is tests/_v17013.js's, the one place: the older payload tests compare a request of a reading made
+ * in play on the same listed places (eq13), and no other. */
 // ---------- the clock held still
 const RealDate = Date, T0 = RealDate.parse('2026-12-02T20:00:00Z');
 class StillDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(T0); } static now() { return T0; } }
@@ -201,8 +139,8 @@ const wantOf = (sport, k, y) => {
   const hoop = HOOPS4.includes(sport), sm = hoop && y.includes('# SCORING MODEL (the script') ? 1 : 0, hr = hoop && y.includes('# HOME & ROAD SCORING (basketball') ? 1 : 0;
   return { i1: sm && sport !== 'ncaam' ? 1 : 0, i2: hr && !sm ? 1 : 0, i3pts: sm && sport === 'ncaam' ? 1 : 0, i3no: sm && sport !== 'ncaam' ? 1 : 0, i4: k === 'review' ? 1 : 0 };
 };
-const totals = { n: 0, lines: 0, moved: 0, masked: {}, differed: {} };
-const one = (sport, X, Y, tally) => {
+const totals = { n: 0, lines: 0, moved: 0, masked: {}, differed: {} }, movedBy = {}; // (movedBy: the lines that differ, by sport)
+const one = (sport, X, Y, tally, pre = false) => {
   const k = X.k, xu = userOf(X.body), yu = userOf(Y.body), xr = restOf(X.body), yr = restOf(Y.body), c = items13(xu), cr = items13(xr), want = wantOf(sport, k, yu);
   c.i4 += cr.i4;
   const tk = (tally[k] ||= { n: 0, i1: 0, i2: 0, i3pts: 0, i3no: 0, i4: 0 }); tk.n++; for (const f of F4) tk[f] += c[f];
@@ -210,9 +148,10 @@ const one = (sport, X, Y, tally) => {
   if (cr.i1 + cr.i2 + cr.i3pts + cr.i3no || (c.i4 && items13(xu).i4)) return [false, { kind: k, why: 'an item outside its place (a briefing sentence in the system prompt, or the review\'s sentence in the user content)' }];
   if (want.i1 && !xu.includes(` — this margin holds the league's home edge, HOM ${EDGE[sport]}, which the Before tip points leave out)`)) return [false, { kind: k, why: `item 1 without the league's own edge, HOM ${EDGE[sport]}` }];
   if (V17013S(xr) !== yr) return [false, { kind: k, field: 'system / schema / settings', ...at(V17013S(xr), yr) }];
-  const R = sameText(V17013U(xu, sport), yu); totals.n++; totals.lines += R.lines; totals.moved += R.moved;
+  const R = sameText(V17013U(xu, sport), yu); totals.n++; totals.lines += R.lines; totals.moved += R.moved; movedBy[sport] = (movedBy[sport] || 0) + R.moved;
   for (const f of ['masked', 'differed']) for (const [nm, n] of Object.entries(R[f])) totals[f][nm] = (totals[f][nm] || 0) + n;
   if (!R.ok) return [false, { kind: k, field: 'the user content', why: R.why, here: R.here, there: R.there }];
+  if (pre && R.moved) return [false, { kind: k, field: 'the user content', why: 'a number of a pre-game request moved — the mask is for readings made in play', differed: R.differed }];
   return [true, k];
 };
 
@@ -225,7 +164,10 @@ const one = (sport, X, Y, tally) => {
     if (X.sink.length !== Y.sink.length || X.sink.some((x, i) => x.k !== Y.sink[i].k)) { check(`${nm}: the same requests in the same order as 1.70.12`, false, [X.sink.map(x => x.k), Y.sink.map(x => x.k)]); return null; }
     const t = (tallies[sport] ||= {}); (sent[sport] ||= []).push(...X.sink);
     T(`${nm}: ${X.sink.length} requests (${X.sink.map(x => x.k).join(', ')}) — each 1.70.12's byte for byte once the approved items that belong there are put back, but for the mask's numbers`, () => {
-      for (let i = 0; i < X.sink.length; i++) { const r = one(sport, X.sink[i], Y.sink[i], t); if (!r[0]) return r; }
+      for (let i = 0, live = false; i < X.sink.length; i++) { // (until the reading made in play is asked for, no number may move: the pre-game reading, its check, its picks, its review)
+        if (X.sink[i].k === 'reading' && LIVE_RE.test(userOf(X.sink[i].body))) live = true;
+        const r = one(sport, X.sink[i], Y.sink[i], t, !live); if (!r[0]) return r;
+      }
       return [X.sink.length > 0, X.sink.map(x => x.k).join(', ')];
     });
     return { X, Y };
@@ -254,14 +196,16 @@ const one = (sport, X, Y, tally) => {
   // ================= d. the mask: what it masked, what moved
   console.log(`  compared in all: ${totals.n} requests; the number mask touched ${totals.lines} lines, ${totals.moved} of them differ from 1.70.12's`);
   for (const [nm] of MASK) console.log(`    ${nm}: ${totals.masked[nm] || 0} masked, ${totals.differed[nm] || 0} differed`);
+  T('d. …and only basketball\'s requests hold one of them (the other sports\' masked lines are 1.70.12\'s to the last digit)', () => [Object.entries(movedBy).every(([sp, k]) => HOOPS4.includes(sp) ? k > 0 : k === 0), movedBy]);
   T('d. every listed line was met in the requests compared (a pattern that matches nothing guards nothing)', () => [MASK.every(([nm]) => totals.masked[nm] > 0), totals.masked]);
-  // (part AP alone, before the parts were joined: 0 — no maths of these lines moved; the merge says here what it expects of the joined build)
-  const EXPECT_MOVED = 0;
+  // (0 on part AP alone; the joined build: 147 — every one in a basketball reading made in play, its check, its picks and its review (M2's
+  // in-play model through the blend, its and XS's prices in the held lines and the review's picks); soccer, the NHL, football and baseball 0)
+  const EXPECT_MOVED = 147;
   T(`d. ${EXPECT_MOVED == null ? 'the lines that differ are the mask\'s alone (above)' : `the lines that differ from 1.70.12's: ${EXPECT_MOVED}`}`, () => [EXPECT_MOVED == null || totals.moved === EXPECT_MOVED, totals.differed]);
-  T('d. every entry of MASK_NEXT (ready, not applied) finds its line in the requests as they are', () => { const us = Object.values(sent).flat().map(x => userOf(x.body)); const none = MASK_NEXT.filter(([, re]) => !us.some(u => u.split('\n').some(l => maskLine(l, [['', re]]).by.length))).map(([nm]) => nm); return [!none.length, none]; });
   // ================= d2. the mask masks numbers in their listed places, nothing else — on a real in-play request of each kind
   {
     const nba = (sent.nba || []).map(x => userOf(x.body)).filter(u => /^Right now \(/m.test(u) && /^ {2}from here: /m.test(u))[0] || '', soc = (sent.soccer || []).map(x => userOf(x.body)).filter(u => /^Right now \(/m.test(u))[0] || '', pk = (sent.nba || []).map(x => userOf(x.body)).filter(u => /pre-game → ~\d+% now .*\(expected ~/.test(u))[0] || ''; // (pk: a picks request with a held total and a held player's line)
+    const rv = (sent.nba || []).filter(x => x.k === 'review').map(x => userOf(x.body)).filter(u => /"in_range":\[\d/.test(u) && /"model_points":\{/.test(u))[0] || '', ck = (sent.nba || []).filter(x => x.k === 'check').map(x => userOf(x.body)).filter(u => /^projected_points are fixed at /m.test(u))[0] || ''; // (a review of a reading with a total inside its range; a deep reading's check)
     const swap = (u, re, f) => { const v = u.replace(re, f); return v === u ? null : v; }, res = (u, v) => (v == null ? { ok: null } : sameText(v, u));
     const bump = n => String(+(+n + 1.3).toFixed(1));
     const ok = [ // [what, the text, the change, passes?]
@@ -271,6 +215,23 @@ const one = (sport, X, Y, tally) => {
       ['soccer\'s goals from here', soc, u => swap(u, /^(Right now .*expected from here [^ ]+ \+)([\d.]+)/m, (m, a, b) => a + (+b + 0.11).toFixed(2)), true],
       ['a held pick\'s chance now', pk, u => swap(u, /(pre-game → ~)(\d+)(% now)/, (m, a, b, c) => `${a}${+b - 4}${c}`), true],
       ['a held pick\'s rest', pk, u => swap(u, /(pre-game → [^\n]*\(expected ~)([\d.]+)/, (m, a, b) => a + bump(b)), true],
+      ['the blend sentence\'s model', pk, u => swap(u, /(the script's own scoring model \()([\d.]+)-/, (m, a, b) => `${a}${bump(b)}-`), true],
+      ['the reading\'s blended score', pk, u => swap(u, /("projected_points":\{"away":)([\d.]+)/, (m, a, b) => a + bump(b)), true],
+      ['a part still to come', pk, u => swap(u, /(\{"period":"Q4","away":)([\d.]+)/, (m, a, b) => a + bump(b)), true],
+      ['the check\'s fixed score', ck, u => swap(u, /^(projected_points are fixed at [^ ]+ )([\d.]+)/m, (m, a, b) => a + bump(b)), true],
+      ['the review\'s pick at another confidence', rv, u => swap(u, /("confidence":)(\d+),/, (m, a, b) => `${a}${+b + 2},`), true],
+      ['the review\'s safer total at another line', rv, u => swap(u, /("alt_pick":"(?:Over|Under) )(\d+)\.5"/, (m, a, b) => `${a}${+b + 2}.5"`), true],
+      ['the review\'s likely range', rv, u => swap(u, /("in_range":\[)(\d+),/, (m, a, b) => `${a}${+b + 1},`), true],
+      ['what the reading itself said, in the blend sentence', pk, u => swap(u, /(projected_points blend the reading \()([\d.]+)-/, (m, a, b) => `${a}${bump(b)}-`), false],
+      ['a part already played', pk, u => swap(u, /(\{"period":"Q1","away":)([\d.]+)/, (m, a, b) => a + bump(b)), false],
+      ['the winner\'s chance in the reading', pk, u => swap(u, /("win_probability":)(\d+)/, (m, a, b) => `${a}${+b + 1}`), false],
+      ['a side in the blended score', pk, u => swap(u, /"projected_points":\{"away":/, () => '"projected_points":{"road":'), false],
+      ['a confidence in any JSON but the review\'s own (picks with no refs)', rv.replace(/"ref":"[^"]*",?/g, ''), u => swap(u, /("confidence":)(\d+),/, (m, a, b) => `${a}${+b + 2},`), false],
+      ['the review\'s pick on another side of its safer total', rv, u => swap(u, /"alt_pick":"Over /, () => '"alt_pick":"Under '), false],
+      ['the review\'s pick on another line of its own', rv, u => swap(u, /("pick":"Over )(\d+)\.5"/, (m, a, b) => `${a}${+b + 1}.5"`), false],
+      ['a safer line\'s confidence', rv, u => swap(u, /("alt_confidence":)(\d+)/, (m, a, b) => `${a}${+b + 1}`), false],
+      ['a risk\'s number', rv, u => swap(u, /("risk_clear":)(\d+)/, (m, a, b) => `${a}${+b + 1}`), false],
+      ['a field of a reviewed pick taken out', rv, u => swap(u, /,"in_range":\[[^\]]*\]/, () => ''), false],
       ['the score in the same line', nba, u => swap(u, /^(Right now \([^)]*?)(\d+)-(\d+)/m, (m, a, b, c) => `${a}${+b + 1}-${c}`), false],
       ['the share played in the same line', nba, u => swap(u, /^Right now \((\d+)%/m, (m, a) => `Right now (${+a + 1}%`), false],
       ['the points a minute in the how: line', nba, u => swap(u, /(points per minute tonight )([\d.]+)/, (m, a, b) => a + (+b + 0.1).toFixed(2)), false],
@@ -300,7 +261,7 @@ const one = (sport, X, Y, tally) => {
         return [a.every((l, i) => b[i].includes(OT) && !l.includes(OT) && l !== b[i] && maskLine(l).t === maskLine(b[i].replace(OT, '')).t), { now: a[0], was: b[0] }];
       });
       T(`d3. ${sport}: …the held 2nd-half line beside it is 1.70.12's byte for byte, its overtime note there`, () => { const a = L(x, h2), b = L(y, h2); return [a.length > 0 && a.join('\n') === b.join('\n') && a[0].includes(OT), { now: a[0], was: b[0] }]; });
-      T(`d3. ${sport}: …and the rest of that request, every other line, is 1.70.12's`, () => { const cut = u => u.split('\n').filter(l => !q4.test(l)).join('\n'); return [V17013U(cut(x), sport) === cut(y) && x.split('\n').length === y.split('\n').length, at(V17013U(cut(x), sport), cut(y))]; });
+      T(`d3. ${sport}: …and the rest of that request, every other line, is 1.70.12's${sport === 'nba' ? ' but for the mask\'s numbers (basketball\'s blend in play)' : ''}`, () => { const cut = u => u.split('\n').filter(l => !q4.test(l)).join('\n'), u = V17013U(cut(x), sport), v = cut(y), S = sport === 'nba' ? sameText(u, v) : { ok: u === v }; return [S.ok && x.split('\n').length === y.split('\n').length, { ...S, ...at(u, v) }]; });
     }
   }
   // ================= e. the system prompts and the schemas themselves

@@ -24,7 +24,7 @@ process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
-const { V17013 } = require('./_v17013'); // (1.70.13: the owner's four approved wording items put back — tests/v17013_payload_unit.js asserts each)
+const { V17013, eq13, liveGate } = require('./_v17013'); // (1.70.13: eq13 — a reading made in play and what follows it compared on the listed places' numbers, tests/_v17013.js's one mask, everything else and every pre-game request byte for byte; the owner's four approved wording items put back — tests/v17013_payload_unit.js asserts each)
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const BASE_REF = 'dce1821', BASE_SRC = gitShow(BASE_REF); // (1.70.10 on main)
@@ -132,18 +132,19 @@ const at = (x, y) => { let i = 0; while (i < x.length && x[i] === y[i]) i++; ret
    has the old clause). b: those that carry it, byte for byte once the stretch is put back; c: the rest, byte for byte as they are */
 const pair = (X, Y, tally) => {
   if (X.length !== Y.length || X.some((x, i) => x.k !== Y[i].k)) return null;
-  return X.map((x, i) => { const y = body(Y[i].body), c = count(y, OLD_B) > 0, t = (tally[x.k] ||= { carrying: 0, other: 0 }); if (c) t.carrying++; else t.other++; return { k: x.k, x: body(x.body), y, c }; });
+  const gate = liveGate();
+  return X.map((x, i) => { const y = body(Y[i].body), live = gate(x.k, y), c = count(y, OLD_B) > 0, t = (tally[x.k] ||= { carrying: 0, other: 0 }); if (c) t.carrying++; else t.other++; return { k: x.k, x: body(x.body), y, c, live }; });
 };
 const sameB = P => {
   for (const p of P.filter(q => q.c)) {
     const oy = count(p.y, OLD_B), ox = count(p.x, OLD_B), nx = count(p.x, NEW_B);
     if (ox) return [false, { kind: p.k, why: 'this build still sends the old clause', ox }];
     if (nx !== oy) return [false, { kind: p.k, why: 'the new clause not once where the old one was', new: nx, old: oy }];
-    const x = p.x.split(NEW_B).join(OLD_B); if (x !== p.y) return [false, { kind: p.k, ...at(x, p.y) }];
+    const x = p.x.split(NEW_B).join(OLD_B); if (!eq13(x, p.y, p.live)) return [false, { kind: p.k, ...at(x, p.y) }];
   }
   return [P.some(q => q.c), P.filter(q => q.c).map(q => q.k).join(', ')];
 };
-const sameC = P => { for (const p of P.filter(q => !q.c)) if (p.x !== p.y) return [false, { kind: p.k, ...at(p.x, p.y) }]; return [true, P.filter(q => !q.c).map(q => q.k).join(', ') || '(none)']; };
+const sameC = P => { for (const p of P.filter(q => !q.c)) if (!eq13(p.x, p.y, p.live)) return [false, { kind: p.k, ...at(p.x, p.y) }]; return [true, P.filter(q => !q.c).map(q => q.k).join(', ') || '(none)']; };
 const tallyTxt = t => Object.entries(t).map(([k, v]) => `${k} ${v.carrying + v.other} (${v.carrying} with READING_SYSTEM)`).join(' · ');
 
 (async () => {

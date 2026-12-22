@@ -141,11 +141,14 @@ const restOf = b => V17013S(V17011(JSON.stringify({ ...b, messages: (b.messages 
 /** where two texts first part, for a check's message */
 const at = (x, y) => { let i = 0; while (i < x.length && x[i] === y[i]) i++; return { here: x.slice(Math.max(0, i - 80), i + 120), there: y.slice(Math.max(0, i - 80), i + 120) }; };
 /** compare two runs' requests: kinds, every field but the user content byte for byte, the user content masked (or not) */
-const same = (X, Y, raw, fix = t => t) => {
+// (1.70.13: `gone` — { k, text, n } — a field 1.70.5 sent in that kind of request that may be missing here: taken out of 1.70.5's text at one
+// place, and only where that alone makes the two the same; counted in gone.n, so the caller asserts it happened, and once)
+const same = (X, Y, raw, fix = t => t, gone = null) => {
   if (X.length !== Y.length || X.some((x, i) => x.k !== Y[i].k)) return [false, { kinds: [X.map(x => x.k), Y.map(x => x.k)] }];
   for (let i = 0; i < X.length; i++) {
     if (restOf(X[i].body) !== restOf(Y[i].body)) return [false, { kind: X[i].k, field: 'system / schema / settings', ...at(restOf(X[i].body), restOf(Y[i].body)) }];
     const u = fix(userOf(X[i].body)), v = fix(userOf(Y[i].body)), a = raw ? u : mask(u), b = raw ? v : mask(v);
+    if (a !== b && gone && gone.k === X[i].k) { const p = b.split(gone.text); if (p.some((_, j) => j && p.slice(0, j).join(gone.text) + p.slice(j).join(gone.text) === a)) { gone.n++; continue; } }
     if (a !== b) return [false, { kind: X[i].k, ...at(a, b) }];
   }
   return [true, X.map(x => x.k)];
@@ -225,7 +228,11 @@ const same = (X, Y, raw, fix = t => t) => {
   for (const [sport, o] of [['ncaaf', { review: true }], ['ncaaf', { drift: true, lost: true }], ['ncaam', { review: true }], ['nba', { review: true }], ['ncaaw', { review: true }], ['soccer', { review: true }], ['nba', { seed: 4 }], ['ncaam', { seed: 4 }], ['ncaaw', { seed: 4 }], ['soccer', { seed: 4 }], ['ncaaf', { seed: 4 }]]) {
     const nm = `${sport} ${o.seed ? `learner seeded by ${o.seed} graded readings` : `in-game update${o.drift ? ' (drift)' : ''} after a pre-game reading${o.lost ? ' whose pick is lost' : ''}${o.review ? ', and its review' : ''}`}`;
     let X = null, Y = null; try { X = await stepsRun(SRC_NOW, sport, o); Y = await stepsRun(BASE_SRC, sport, o); } catch (e) { check(`${nm}: could be made`, false, String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); continue; }
-    T(`${nm}: ${X.sink.length} requests (${X.sink.map(x => x.k).join(', ')}) — the words with numbers masked as 1.70.5's`, () => same(X.sink, Y.sink, false));
+    // (1.70.13, M2: women's college's learning step reads this made-up game's total a point higher (likely range 124–146, was 123–145), so the
+    // Over's safer line, 123.5 at 91 %, clears the range by itself; on 1.70.5 none did and rangeCheck made one, stamped with the range it was made
+    // past — `alt_range`, 1.58.3's own field, there only on a line rangeCheck makes. The one field of a review that goes, by name)
+    const gone = sport === 'ncaaw' && o.review ? { k: 'review', text: ',"alt_range":[#,#]', n: 0 } : null;
+    T(`${nm}: ${X.sink.length} requests (${X.sink.map(x => x.k).join(', ')}) — the words with numbers masked as 1.70.5's${gone ? ', but for one "alt_range" the review no longer carries' : ''}`, () => { const S = same(X.sink, Y.sink, false, t => t, gone); return [S[0] && (!gone || gone.n === 1), gone ? { gone: gone.n, r: S[1] } : S[1]]; });
     const rd = X.sink.map(x => userOf(x.body)).join('\n'); // (the held lines go to the picks step — # PICKS FROM EARLIER READINGS; the track record to both)
     if (o.seed) { // (round 2: enough graded readings that learnBlock prints the lines the changed models feed — the blend's mix line, the score projections, the score by part — before comparing; a quiet model — college football's — has no mix line, by 1.70.5's rule)
       const want = [/# YOUR TRACK RECORD ON/, /Pre-game score projections \(n=/, /Score by part/, ...(sport === 'ncaaf' ? [] : [/Totals, your reading vs the script's scoring model/])];

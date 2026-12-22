@@ -21,7 +21,7 @@ process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
-const { V17013 } = require('./_v17013'); // (1.70.13: the owner's four approved wording items put back — tests/v17013_payload_unit.js asserts each)
+const { V17013, eq13, liveGate } = require('./_v17013'); // (1.70.13: eq13 — a reading made in play and what follows it compared on the listed places' numbers, tests/_v17013.js's one mask, everything else and every pre-game request byte for byte; the owner's four approved wording items put back — tests/v17013_payload_unit.js asserts each)
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const BASE_REF = '2f93fb5', BASE_SRC = gitShow(BASE_REF); // (1.70.8 on main)
@@ -130,14 +130,15 @@ const at = (x, y) => { let i = 0; while (i < x.length && x[i] === y[i]) i++; ret
 const same = (X, Y, back, tally) => {
   if (tally) for (const y of Y) { const t = (tally[y.k] ||= { carrying: 0, other: 0 }); if (count(body(y.body), OLD)) t.carrying++; else t.other++; } // (what was compared, counted from 1.70.8's requests)
   if (X.length !== Y.length || X.some((x, i) => x.k !== Y[i].k)) return [false, { kinds: [X.map(x => x.k), Y.map(x => x.k)] }];
+  const gate = liveGate();
   for (let i = 0; i < X.length; i++) {
-    let x = V17012(body(X[i].body)); const y = body(Y[i].body), nx = count(x, NEW), ox = count(x, OLD), oy = count(y, OLD); // (1.70.12 (p): PERIOD SHARES / PERIOD SPREADS taken out first — tests/v17012p_payload_unit.js holds them)
+    let x = V17012(body(X[i].body)); const y = body(Y[i].body), live = gate(X[i].k, y), nx = count(x, NEW), ox = count(x, OLD), oy = count(y, OLD); // (1.70.12 (p): PERIOD SHARES / PERIOD SPREADS taken out first — tests/v17012p_payload_unit.js holds them)
     if (back) {
       if (ox !== 0) return [false, { kind: X[i].k, why: 'this build still sends the old clause', ox }];
       if (nx !== oy) return [false, { kind: X[i].k, why: 'the new clause not once where the old one was', new: nx, old: oy }];
       x = x.split(NEW).join(OLD);
     } else if (nx) return [false, { kind: X[i].k, why: 'the new clause in a league whose model points carry the margin', nx }];
-    if (x !== y) return [false, { kind: X[i].k, ...at(x, y) }];
+    if (!eq13(x, y, live)) return [false, { kind: X[i].k, ...at(x, y) }];
   }
   return [true, X.map(x => x.k).join(', ')];
 };
