@@ -18955,7 +18955,7 @@ Answer with the JSON object described by the response format.`;
       const t = x.teamId ?? x.player?.teamId; if (tid != null && t != null && String(t) !== String(tid)) return false;
       const w = words(`${bxFirst(x)} ${bxLast(x)}`), p = first(n), q = first(w); if (!n[n.length - 1] || !(tag ? twinTagOk(tag, x) : id != null || !twinOf(x))) return false;
       return (w[w.length - 1] === n[n.length - 1] && sameFirst(p, q) && (!p || !q || p[0] === q[0])) || [...w].sort().join(' ') === [...n].sort().join(' '); });
-    return hit.length && new Set(hit.map(x => String(pidOf(x) ?? ''))).size === 1 ? hit[0] : null;
+    return hit.length && new Set(hit.map(x => String(pidOf(x) ?? normName(`${bxFirst(x)} ${bxLast(x)}`)))).size === 1 ? hit[0] : null;
   }
   // Prop market → the box-score labels Real uses (checked on real NFL, college football, NBA, NHL, soccer and MLB box scores).
   // Each market lists alternatives, tried in order, so the same words work for every position: a QB's "Touchdowns" are his
@@ -23673,7 +23673,7 @@ Answer with the JSON object described by the response format.`;
     if (quiet) return dE >= -OPP_BACK && dE <= OPP_BACK ? step(oppWas(m, E)) : first(); // (a moment this tab's memory reaches: from where he stood — the earlier picks' lines as their cards say them)
     if (!m || dE < -OPP_BACK) { const v = first(); oppPut(key, v); omTouch(key); return v; } // (the first look, or a game begun again)
     if (dE < -0.02) return step(oppWas(m, E)); // (an older box than the last: its own moment, nothing kept)
-    if (dE > 0.02 || Math.abs(pl - m.pl) > 0.02) { const W = m.was || [], i = W.findIndex(w => w.E <= m.E - OPP_BACK); if (!W.length || m.E - W[0].E >= u - 0.02) { const z = { ...m }; delete z.was; m.was = [z, ...(i < 0 ? W : W.slice(0, i + 1))]; } Object.assign(m, step(m)); oppPut(key, m); omTouch(key); } else if (x.on != null) m.on = x.on;
+    if (dE > 0.02 || Math.abs(pl - m.pl) > 0.02) { const { was: W = [], ...z } = m, i = W.findIndex(w => w.E <= m.E - OPP_BACK); if (!W.length || m.E - W[0].E >= u - 0.02) { m.was = [z, ...(i < 0 ? W : W.slice(0, i + 1))]; } Object.assign(m, step(m)); oppPut(key, m); omTouch(key); } else if (x.on != null) m.on = x.on;
     return m;
   }
   /** The foul rules he sits under now (foulRulesOf, the briefing's), as the price takes them: the one that sat him holds until he is back in his
