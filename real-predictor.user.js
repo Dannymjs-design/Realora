@@ -40254,6 +40254,7 @@ Answer with the JSON object described by the response format.`;
     return { row: { statValues: Object.entries(acc).map(([label, a]) => ({ label, value: a.length > 1 ? `${a[0]}/${a[1]}` : a[0] })) }, ax };
   }
   /* ---- the reads of a lookup (each through sxGet: kept, or kicked when the gates allow) */
+  const sxPosOf = new Map(); // ('nba:101' → his position, by his card — sxTonight)
   const sxPathCard = (sp, id) => `/players/${id}/sport/${sp}`;
   const sxPathLog = (sp, id, s) => `/players/${id}/sport/${sp}/seasonfeed?${s ? `season=${s}&` : ''}limit=200`; // (s 0: Real's own default season — a card Real didn't give)
   const sxPathSch = (sp, id, s) => `/teams/${id}/sport/${sp}/schedule?season=${s}`;
@@ -40303,7 +40304,7 @@ Answer with the JSON object described by the response format.`;
     if (!home && !away) return null;
     const me = ten ? (home ? g.homePlayer : g.awayPlayer) : home ? g.homeTeam : g.awayTeam, oo = ten ? (home ? g.awayPlayer : g.homePlayer) : home ? g.awayTeam : g.homeTeam, t = Date.parse(g.dateTime || '') || 0;
     const nm = o => String((ten ? o?.lastName : o?.key) || o?.name || ''), when = isLive(g) ? 'live now' : t ? sxWhen(t) : '';
-    return { txt: `${nm(me) || key || ''} ${home ? 'vs' : '@'} ${nm(oo)}${when ? ` · ${when}` : ''}`.replace(/\s+/g, ' ').trim(), gid: String(cur.gameId ?? g.id ?? ''), oppTid: String((ten ? (home ? g.awayPlayerId : g.homePlayerId) : home ? g.awayTeamId : g.homeTeamId) ?? '') };
+    return { txt: `${nm(me) || key || ''} ${home ? 'vs' : '@'} ${nm(oo)}${when ? ` · ${when}` : ''}`.replace(/\s+/g, ' ').trim(), gid: String(cur.gameId ?? g.id ?? ''), oppTid: String((ten ? (home ? g.awayPlayerId : g.homePlayerId) : home ? g.awayTeamId : g.homeTeamId) ?? ''), opp: nm(oo) };
   }
   /** Why nothing is being read now (said on the page while a lookup waits) — '' when it can read. */
   const sxWhy = () => (!view.sx || !view.open ? '' : typeof document !== 'undefined' && document.hidden ? 'Paused while this tab is in the background' : !canRead() ? 'Waiting for Real to sign in on this tab' : '');
@@ -40326,7 +40327,7 @@ Answer with the JSON object described by the response format.`;
       if (!cs && !c && sxState(pc) === 'err') cs = 0; // (no card from Real: the log of Real's own default season)
       const log = sxLogOf(sp, id, cs), pl = cs != null ? sxPathLog(sp, id, cs) : null;
       if (cs === 0 && log && log.sea) { cs = log.sea; ls = cs - 1; }
-      const tm = c ? c.tm : { id: sel.tid != null ? String(sel.tid) : null, key: sel.key || '', name: '' };
+      const tm = c ? c.tm : { id: sel.tid != null ? String(sel.tid) : null, key: sel.key || '', name: '' }; if (c && c.pos) sxPosOf.set(`${sp}:${id}`, c.pos);
       const card = { n: (c && c.n) || sel.n || '', key: tm.key || sel.key || '', team: tm, pos: (c && c.pos) || sel.pos || '', status: (c && c.st) || '', rec: null, rank: (c && c.rank) || null, next: sxNextCur(sp, tm.id, tm.key, id) };
       const st = log ? 'ok' : (pl && sxState(pl) === 'err') || (cs == null && sxState(pc) === 'err') ? 'err' : 'load';
       return out(st, card, cs, ls, log ? [log] : null);
@@ -40334,7 +40335,7 @@ Answer with the JSON object described by the response format.`;
     const t2 = sxT2(sp, id, sel.season || sxSeaOf(sp)), cs = sel.season || sxSeaOf(sp) || (t2 && t2.sea), ls = cs ? cs - 1 : null;
     const sch = sxSchOf(sp, id, cs), ps = cs ? sxPathSch(sp, id, cs) : null, tm = { id, key: sel.key || (t2 && t2.team && t2.team.key) || '', name: (t2 && t2.team && t2.team.name) || sel.n || '' };
     const g = cur.game, own = g && cur.sport === sp ? (String(g.awayTeamId) === id ? g.awayTeam : String(g.homeTeamId) === id ? g.homeTeam : null) : null;
-    const nx = sch && sch.next ? { txt: `${tm.key ? `${tm.key} ` : ''}${sch.next.txt}`, gid: sch.next.gid, oppTid: sch.next.oppTid } : sxNextCur(sp, id, tm.key);
+    const nx = sch && sch.next ? { txt: `${tm.key ? `${tm.key} ` : ''}${sch.next.txt}`, gid: sch.next.gid, oppTid: sch.next.oppTid, opp: sch.next.opp || '' } : sxNextCur(sp, id, tm.key);
     const card = { n: sel.n || tm.name || tm.key, key: tm.key, team: tm, pos: '', status: '', rec: (sch && sch.rec && sch.rec.all) || null, rank: (own && +own.overallRank) || null, next: nx };
     const st = sch ? 'ok' : (ps && sxState(ps) === 'err') || (!cs && sxState(sxPathTFd(sp, id, null)) === 'err') ? 'err' : 'load';
     return out(st, card, cs, ls, sch ? [sch] : null);
@@ -40674,10 +40675,10 @@ Answer with the JSON object described by the response format.`;
     return { st: 'ok', list: list.map((x, i) => [x, i]).sort((a, b) => (b[0].out ? 1 : 0) - (a[0].out ? 1 : 0) || (b[0].miss || 0) - (a[0].miss || 0) || a[1] - b[1]).map(([x]) => x) };
   }
   /** (1.71.2, F19) The number so far in the game on screen, from the box and the score the panel already holds → { v, home, opp } | null:
-   *  the player's or the team's, for the whole game only (a period's number needs the plays), never a yes / no's, never a read (its review: his card as held — it is asked at every draw of the panel, and sxEnt would read again what has run out). */
+   *  the player's or the team's, for the whole game only (a period's number needs the plays), never a yes / no's, never a read (its review: his position as his card last said it — this is asked at every draw of the panel, and sxEnt would read again what has run out). */
   function sxTonight(sel, q) {
     const g = cur.game, sp = sel && sel.sp; if (!sel || sel.id == null || !g || cur.sport !== sp || !isLive(g) || sp === 'ufc' || sp === 'golf' || sp === 'tennis' || (q && q.part && q.part !== 'full')) return null;
-    const team = sxTeamSel(sel), id = String(sel.id), lens = team ? (q && q.lens) || 'for' : null, pos = team ? '' : (sxPeek(sxPathCard(sp, id)) || {}).pos || sel.pos || '', s = sxStatBy(sp, team ? 't' : 'p', lens, q && q.stat, pos); if (!s || s.kind === 'bin') return null;
+    const team = sxTeamSel(sel), id = String(sel.id), lens = team ? (q && q.lens) || 'for' : null, pos = team ? '' : sxPosOf.get(`${sp}:${id}`) || sel.pos || '', s = sxStatBy(sp, team ? 't' : 'p', lens, q && q.stat, pos); if (!s || s.kind === 'bin') return null;
     const A = String(g.awayTeamId), H = String(g.homeTeamId); let v = null, home = false;
     if (!team) {
       const r = (Array.isArray(cur.liveBox) ? cur.liveBox : []).find(b => b && String(pidOf(b)) === id); if (!r || r.didNotPlay) return null;
@@ -41625,7 +41626,7 @@ Answer with the JSON object described by the response format.`;
   const SX_WINS = [['l5', 'L5', 5], ['l10', 'L10', 10], ['l15', 'L15', 15], ['l20', 'L20', 20], ['h2h', 'H2H', 0], ['szn', 'SZN', 0]];
   /** Tab memory of the page itself: the scroll to put the body at on the next draw (scr), a line set by a tap while the field kept the
    *  focus (lnSet), the rows drawn (items: search results and quick picks; tm: teammates), the page last drawn (pk) and what its line's field was for (lk). */
-  const sxUi = { scr: null, lnSet: false, items: [], tm: [], pk: '', lk: '' };
+  const sxUi = { scr: null, lnSet: false, items: [], tm: [], pk: '', lk: '', m: null }; // (m: the page's model as last drawn — sxDraw)
   let sxDrawn = '', sxT = 0, sxLnT = 0;
   const sxBlank = () => ({ mode: 'search', q: '', sp: 'cur', ent: 'p', sel: null, from: null, stat: null, part: 'full', lens: 'for', line: null, side: 'o', win: 'l10', venue: 'all', opp: 'all', sea: 'cur', wo: null, bar: null, wq: false, pw: false, lg: false, ret: null, back: null });
   const sxOk = v => v != null && v !== '' && typeof v !== 'object' && Number.isFinite(+v);
@@ -41701,7 +41702,7 @@ Answer with the JSON object described by the response format.`;
     if (same && ui && ui.body) ui.body.scrollTop = b.scroll || 0;
   }
   /** 🔍 let go with nothing put back (🎯, a list or the slip opened from the head); what the engine waits on is dropped. */
-  function sxQuit() { view.sx = null; clearTimeout(sxT); clearTimeout(sxLnT); sxT = sxLnT = 0; sxDrawn = ''; try { sxAbort(); } catch { /* nothing waiting */ } }
+  function sxQuit() { view.sx = null; clearTimeout(sxT); clearTimeout(sxLnT); sxT = sxLnT = 0; sxDrawn = ''; sxUi.m = null; try { sxAbort(); } catch { /* nothing waiting */ } }
   /** The search box typed in (the static .sxbar — never drawn again, so the caret and a phone's keyboard stay): the list follows 200 ms on. */
   function sxInput(v) {
     if (!view.sx) return;
@@ -41808,6 +41809,8 @@ Answer with the JSON object described by the response format.`;
   const sxSeaTxt = m => (m.q.sea === 'last' ? 'last season' : m.q.sea === 'both' ? 'over both seasons' : 'this season');
 
   /* ---- the builders */
+  /** A push somewhere among the page's records (every opponent's too, with H2H on): then each is written won–lost–pushed. */
+  const sxPu = m => [m.calc && m.calc.w, m.wide && m.wide.w].some(x => x && +((x.all || x.szn || {}).p) > 0);
   const sxPr = on => ` aria-pressed="${!!on}"`; // (1.71.2, F36: which one is picked, said to a screen reader too)
   /** (1.71.2, F47) Where the bars begin: 0, but for counts all far above it (a team's 95–133), whose bars would be near-equal blocks — then a
    *  round number under the lowest, marked on the chart by a cut and its number. */
@@ -41844,13 +41847,14 @@ Answer with the JSON object described by the response format.`;
     const y = v => top + (hi - v) / (hi - lo) * ph, y0 = sxR1(y(Math.max(lo, 0))), base = top + ph + (lo < 0 ? 14 : 0), hasMin = full && G.some(g => g.min), H = base + (hasMin ? 46 : 32), xR = width;
     const bars = [], pills = [], labs = [], hits = [], sels = [], lbl = new Set();
     const vt = v => (bin ? (v >= 0.5 ? 'Yes' : 'No') : sxFmt(v, kind === 'spread')), xAt = i => padL + i * step + step / 2, clampX = (cx, w, r = 1) => sxR1(Math.max(w / 2 + 1, Math.min(width - w / 2 - r, cx)));
+    const at = i => clampX(xAt(i), i < n ? lw[i] : tw('now')), selI = o.sel == null ? -1 : G.findIndex(g => String(g.gid) === String(o.sel)), byOn = i => !full && selI >= 0 && i !== selI && Math.abs(at(i) - at(selI)) < need; // (a date's middle, moved in from the edge; one the tapped game's date would run into)
     // (the dates: all of them side by side, else every k-th from the newest — whose own is moved in from the edge, so the one before it waits until it is clear)
-    if (full) G.forEach((g, i) => lbl.add(i)); else { const wd = i => (i < n ? lw[i] : tw('now')), at = i => clampX(xAt(i), wd(i)); let p = at(N - 1); if (N - 1 < n) lbl.add(N - 1); for (let i = N - 1 - every; i >= 0;) { const a = at(i); if (p - a < need) { i--; continue; } lbl.add(i); p = a; i -= every; } }
+    if (full) G.forEach((g, i) => lbl.add(i)); else { let p = at(N - 1); if (N - 1 < n) lbl.add(N - 1); for (let i = N - 1 - every; i >= 0;) { const a = at(i); if (p - a < need) { i--; continue; } lbl.add(i); p = a; i -= every; } }
     // (every value over its bar where they fit side by side; else the tapped game's, the newest's, the highest's and the lowest's, none over another)
-    const wv = G.map((g, i) => (vals[i] == null ? 0 : tw(`${g.ax ? '≈' : ''}${vt(vals[i])}`))), show = new Set(), put = i => { if (i < 0 || i >= n || vals[i] == null || show.has(i) || [...show].some(j => Math.abs(j - i) * step < (wv[i] + wv[j]) / 2 + 4)) return; show.add(i); };
+    const wv = G.map((g, i) => (vals[i] == null ? 0 : tw(`${g.ax ? '≈' : ''}${vt(vals[i])}`))), show = new Set(), vAt = i => clampX(xAt(i), wv[i], aw && !full ? 6 : 1), put = i => { if (i < 0 || i >= n || vals[i] == null || show.has(i) || [...show].some(j => Math.abs(vAt(j) - vAt(i)) < (wv[i] + wv[j]) / 2 + 4)) return; show.add(i); };
     if (Math.max(0, ...wv) + 3 <= step) vals.forEach((v, i) => { if (v != null) show.add(i); });
-    else { put(G.findIndex(g => o.sel != null && String(o.sel) === String(g.gid))); put(vals.reduce((a, v, i) => (v != null ? i : a), -1)); if (!bin) { put(vals.indexOf(Math.max(...live))); put(vals.indexOf(Math.min(...live))); } }
-    if (now != null && show.has(n - 1) && (wv[n - 1] + tw(vt(now))) / 2 + 3 > step) show.delete(n - 1); // (tonight's own number always said — the newest game's gives way)
+    else { put(selI); put(vals.reduce((a, v, i) => (v != null ? i : a), -1)); if (!bin) { put(vals.indexOf(Math.max(...live))); put(vals.indexOf(Math.min(...live))); } }
+    if (now != null && show.has(n - 1) && (wv[n - 1] + tw(vt(now))) / 2 + 3 > clampX(xAt(n), tw(vt(now))) - vAt(n - 1)) show.delete(n - 1); // (tonight's own number always said — the newest game's gives way)
     const vpill = (cx, ty, t) => { const w = Math.ceil(Math.max(tw(t) + 2, Math.min(tw(t) + 10, 2 * step - bw - 2))); pills.push(`<rect class="vb" x="${sxR1(cx - w / 2)}" y="${sxR1(ty - 10)}" width="${w}" height="13" rx="3"/>`); }; // (1.71.1: the value's own pill, from 10 px over its baseline to 3 under. Every pill before every value, so none covers the number beside it)
     G.forEach((g, i) => {
       const x0 = sxR1(padL + i * step), x = sxR1(x0 + gap / 2), cx = xAt(i), v = vals[i], on = o.sel != null && String(o.sel) === String(g.gid);
@@ -41859,13 +41863,13 @@ Answer with the JSON object described by the response format.`;
         const yv = bin ? (v >= 0.5 ? y(1) : y0 - 6) : y(v), yt = sxR1(Math.min(yv, y0)), h = sxR1(Math.max(2, Math.abs(yv - y0))); // (1.71.1: a No a 6 px stub, so a yes / no run reads as one row of green and red)
         const c = thr == null ? 'bn' : v > thr + 1e-9 ? (un ? 'bu' : 'bo') : v < thr - 1e-9 ? (un ? 'bo' : 'bu') : 'bp'; // (green: the side picked wins — an Over above the line, an Under below it — so the bars agree with the hit rates above them)
         bars.push(`<rect class="${c}${g.ax ? ' ax' : ''}" x="${x}" y="${yt}" width="${bw}" height="${h}" rx="${full ? 3 : 2}"/>`);
-        if (show.has(i)) { const t = `${g.ax ? '≈' : ''}${vt(v)}`, ty = sxR1(v < 0 ? yt + h + 12 : yt - 4), vx = clampX(cx, wv[i], aw && !full ? 6 : 1); vpill(vx, ty, t); labs.push(`<text class="v" x="${vx}" y="${ty}" text-anchor="middle">${esc(t)}</text>`); }
+        if (show.has(i)) { const t = `${g.ax ? '≈' : ''}${vt(v)}`, ty = sxR1(v < 0 ? yt + h + 12 : yt - 4), vx = vAt(i); vpill(vx, ty, t); labs.push(`<text class="v" x="${vx}" y="${ty}" text-anchor="middle">${esc(t)}</text>`); }
         if (on) sels.push(`<rect class="sel" x="${sxR1(x - 2.5)}" y="${sxR1(yt - 2.5)}" width="${sxR1(bw + 5)}" height="${sxR1(h + 5)}" rx="4"/>`); // (over the pills: its top edge never under one)
       } else if (o.busy) bars.push(`<rect class="bk" x="${x}" y="${sxR1(y0 - 40)}" width="${bw}" height="40" rx="3"/>`); // (1.71.2, F42: still being read — a grey stub, never a dash)
       else if (full) { vpill(cx, y0 - 4, '–'); labs.push(`<text class="nv" x="${sxR1(cx)}" y="${y0 - 4}" text-anchor="middle">–</text>`); }
       const ot = `${g.at === '@' ? '@' : ''}${g.opp || ''}`;
-      if (lbl.has(i) || (on && !full)) { const lx = clampX(cx, Math.max(tw(g.d), tw(ot))), near = !on && !full && o.sel != null && G.some((q, j) => String(q.gid) === String(o.sel) && Math.abs(j - i) * step < need);
-        if (!near) labs.push(`<text class="${on ? 'on' : g.post ? 'po' : ''}" x="${lx}" y="${base + 14}" text-anchor="middle">${esc(g.d || '')}</text><text class="${on ? 'on' : ''}" x="${lx}" y="${base + 28}" text-anchor="middle">${esc(ot)}</text>${hasMin && g.min ? `<text class="mn" x="${lx}" y="${base + 42}" text-anchor="middle">${esc(g.min)}</text>` : ''}`); }
+      if (on && !full ? true : lbl.has(i) && !byOn(i)) { const lx = clampX(cx, Math.max(tw(g.d), tw(ot)));
+        labs.push(`<text class="${on ? 'on' : g.post ? 'po' : ''}" x="${lx}" y="${base + 14}" text-anchor="middle">${esc(g.d || '')}</text><text class="${on ? 'on' : ''}" x="${lx}" y="${base + 28}" text-anchor="middle">${esc(ot)}</text>${hasMin && g.min ? `<text class="mn" x="${lx}" y="${base + 42}" text-anchor="middle">${esc(g.min)}</text>` : ''}`); }
       const tt = [g.d, ot, [g.wl, g.sc].filter(Boolean).join(' '), v != null ? `${bin ? (v >= 0.5 ? 'yes' : 'no') : kind === 'spread' ? sxMarW(v) : sxFmt(v)}${o.unit && kind !== 'spread' ? ` ${o.unit}` : ''}` : 'no number', g.min, g.post ? 'play-offs' : ''].filter(Boolean).join(' · ');
       hits.push(`<rect class="hit" data-act="sxBar" data-g="${esc(g.gid)}" x="${x0}" y="0" width="${step}" height="${H}"><title>${esc(tt)}</title></rect>`);
     });
@@ -41873,7 +41877,7 @@ Answer with the JSON object described by the response format.`;
       const x = sxR1(padL + n * step + gap / 2), yv = y(now), yt = sxR1(Math.min(yv, y0)), h = sxR1(Math.max(2, Math.abs(yv - y0))), t = vt(now), vx = clampX(xAt(n), tw(t)), ty = sxR1(now < 0 ? yt + h + 12 : yt - 4);
       bars.push(`<rect class="bw" x="${x}" y="${yt}" width="${bw}" height="${h}" rx="3"><title>${esc(`so far tonight: ${kind === 'spread' ? sxMarW(now).replace('won by', 'up').replace('lost by', 'down') : t}`)}</title></rect>`);
       vpill(vx, ty, t); labs.push(`<text class="v" x="${vx}" y="${ty}" text-anchor="middle">${esc(t)}</text>`);
-      labs.push(`<text class="on" x="${clampX(xAt(n), tw('now'))}" y="${base + 14}" text-anchor="middle">now</text>`);
+      if (!byOn(n)) labs.push(`<text class="on" x="${at(n)}" y="${base + 14}" text-anchor="middle">now</text>`);
     }
     const mk = [`<line class="z" x1="0" x2="${xR}" y1="${y0}" y2="${y0}"/>`], yT = thr != null && !bin ? sxR1(y(thr)) : null, yP = pj != null ? sxR1(y(pj)) : null;
     if (b0) { let z = `M0 ${y0 - 7}`; for (let x = 0; x < width; x += 8) z += `l4 -4l4 4`; mk.push(`<path class="brk" d="${z}"/>`); } // (F47: the cut — the bars don't start at 0)
@@ -42064,7 +42068,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** (1.71.2, F37 / F43) What the page's short words mean and what can be tapped: the panel's own explainer, folded after its first minutes. */
   function sxExHtml(m) {
-    if (m.none || !m.st) return ''; const w = (m.calc && m.calc.w) || {}, pu = [w, m.wide && m.wide.w].some(x => x && +((x.all || x.szn || {}).p) > 0);
+    if (m.none || !m.st) return ''; const pu = sxPu(m);
     return exFold('sx', 'dim small sxex', ['Tap a bar, or a game in the log, for that game. L5 to L20: the last 5 to 20 games. H2H: the games against this opponent.', pu ? '2–1–2 is won, lost, pushed; a rate leaves the pushes out.' : '', m.kind === 'n' ? 'Vs line: the average less your line.' : '', `Streak: games in a row on one side.`].filter(Boolean).join(' '), 'What these mean');
   }
   /** Pairs on a line that wraps between them (1.71.1): each with the dot before it, a line's first dot clipped off at the edge (.sxps) — so
@@ -42113,9 +42117,9 @@ Answer with the JSON object described by the response format.`;
   function sxSplitHtml(m) {
     const c = m.calc, N = m.pool.length; if (!c || m.none || m.have < 2 || m.busy) return '';
     const bin = m.kind === 'bin', f = v => (m.kind === 'spread' ? sxMarW(v) : sxFmt(v)), w = c.w || {}, all = w.all || w.szn || null, A = c.all || { avg: c.avg, med: c.med }, allLab = m.cap ? `${m.cap} READ` : m.flt || m.q.sea === 'both' ? 'ALL' : 'SEASON';
-    const cell = (l, avg, r, t) => { const pc = bin ? sxPct(r) : null, a = bin ? (pc == null ? null : `${Math.round(pc)}%`) : sxOk(avg) ? f(+avg) : null; return a == null ? '' : `<div${t ? ` title="${esc(t)}"` : ''}><i>${l}</i><b>${esc(a)}</b>${r && +r.n ? `<small>${sxTally(r, all && +all.p > 0)}</small>` : ''}</div>`; };
+    const cell = (l, avg, r, t) => { const pc = bin ? sxPct(r) : null, a = bin ? (pc == null ? null : `${Math.round(pc)}%`) : sxOk(avg) ? f(+avg) : null; return a == null ? '' : `<div${t ? ` title="${esc(t)}"` : ''}><i>${l}</i><b>${esc(a)}</b>${r && +r.n ? `<small>${sxTally(r, sxPu(m))}</small>` : ''}</div>`; };
     const o = x => (x && typeof x === 'object' ? x : { avg: x }), on = k => m.W[2] && m.W[0] === k && m.q.opp !== 'h2h'; // (the window on the chart: its average is right above)
-    const cs = [cell(allLab, A.avg, all, 'Every game here'), ...(m.q.venue !== 'all' ? [] : [cell('HOME', o(c.home).avg, c.home && c.home.n != null ? c.home : null), cell('AWAY', o(c.away).avg, c.away && c.away.n != null ? c.away : null)]), bin ? '' : sxOk(A.med) ? `<div title="The middle game of all of them"><i>MEDIAN</i><b>${esc(f(+A.med))}</b><small>of ${N}</small></div>` : '',
+    const cs = [cell(allLab, A.avg, all, 'Every game here'), ...(m.q.venue !== 'all' ? [] : [cell('HOME', o(c.home).avg, c.home && c.home.n != null ? c.home : null), cell('AWAY', o(c.away).avg, c.away && c.away.n != null ? c.away : null)]), bin ? '' : sxOk(A.med) ? `<div title="The middle game of all of them"><i>MEDIAN</i><b>${esc(f(+A.med))}</b><small>of ${m.have}</small></div>` : '',
       N > 5 && !on('l5') ? cell('LAST 5', c.l5a, w.l5) : '', N > 10 && !on('l10') ? cell('LAST 10', c.l10a, w.l10) : '', !bin && sxOk(c.lo) && sxOk(c.hi) ? `<div class="sx2"><i>RANGE</i><b>${esc(m.kind === 'spread' ? `${f(c.lo)} to ${f(c.hi)}` : c.lo < 0 ? `${f(c.lo)} to ${f(c.hi)}` : `${f(c.lo)}–${f(c.hi)}`)}</b></div>` : ''].filter(Boolean);
     return cs.length ? `<div class="sec">Splits · ${bin ? 'how often' : 'averages'}</div><div class="sxk sxs4${bin ? ' k5' : ''}">${cs.join('')}</div>` : '';
   }
@@ -42196,10 +42200,12 @@ Answer with the JSON object described by the response format.`;
   }
   /** The page's parts, each its own box — so a line typed redraws everything but its own field (sxPatch). 'an', the answer and the filters
    *  on, stays in view while the page scrolls (1.71.2, F25: the filters are far under the numbers they change). */
-  function sxRegions(m) { return { hd: sxHeadHtml(m), st: sxStatsHtml(m), ln: m.st ? sxLineHtml(m) : '', pt: sxPartsHtml(m), sn: sxSnapHtml(m), an: sxAnsHtml(m), rd: sxReadHtml(m), kp: sxKpiFor(m), ch: sxChartHtml(m), av: m.none || !m.have ? '' : sxAvgHtml(m.calc, { kind: m.kind, side: m.side, busy: m.busy, rec: sxRecOf(m) }), ex: sxExHtml(m), fl: sxFiltHtml(m), sp: sxSplitHtml(m) + sxMatchHtml(m), lg: sxLogHtml(m) }; }
+  const SX_RG = { hd: m => sxHeadHtml(m), st: m => sxStatsHtml(m), ln: m => (m.st ? sxLineHtml(m) : ''), pt: m => sxPartsHtml(m), sn: m => sxSnapHtml(m), an: m => sxAnsHtml(m), rd: m => sxReadHtml(m), kp: m => sxKpiFor(m), ch: m => sxChartHtml(m),
+    av: m => (m.none || !m.have ? '' : sxAvgHtml(m.calc, { kind: m.kind, side: m.side, busy: m.busy, rec: sxRecOf(m) })), ex: m => sxExHtml(m), fl: m => sxFiltHtml(m), sp: m => sxSplitHtml(m) + sxMatchHtml(m), lg: m => sxLogHtml(m) };
+  const sxRegions = (m, only) => Object.fromEntries((only || Object.keys(SX_RG)).map(k => [k, SX_RG[k](m)]));
   function sxDetailHtml(m) { const R = sxRegions(m); return `<div data-view="sx" class="sxv">${Object.entries(R).map(([k, h]) => `<div data-sxp="${k}">${h}</div>`).join('')}</div>`; }
-  function sxPatch(box, m) {
-    const R = sxRegions(m);
+  function sxPatch(box, m, only) {
+    const R = sxRegions(m, only);
     for (const el of box.querySelectorAll('[data-sxp]')) {
       const k = el.dataset.sxp; if (!(k in R)) continue;
       if (k !== 'ln') { if (el.innerHTML !== R[k]) el.innerHTML = R[k]; continue; }
@@ -42223,12 +42229,22 @@ Answer with the JSON object described by the response format.`;
   function sxDraw(scroll) {
     const sig = sxSig(), box = typeof ui.body.querySelector === 'function' ? ui.body.querySelector(':scope > [data-view="sx"]') : null;
     if (box && sig === sxDrawn) return;
+    // (1.71.2's second review: only tonight's number moved, or the explainer folded — nobody tapped. The parts that show them are drawn from the
+    //  page as it stands; the whole page asks the engine, which reads again whatever has run out: a live game would have read Real on its own.)
+    const cut = x => x.slice(0, x.lastIndexOf('|'));
+    if (box && sxUi.m && view.sx.mode !== 'search' && cut(sig) === cut(sxDrawn)) {
+      let t = null; try { t = sxTonight(sxUi.m.sel, sxUi.m.qe); } catch { t = null; }
+      const c0 = box.querySelector('[data-sxc]'), at = c0 ? (c0.scrollWidth - c0.clientWidth - c0.scrollLeft < 6 ? 1e6 : c0.scrollLeft) : 1e6;
+      sxUi.m = { ...sxUi.m, tonight: t }; sxPatch(box, sxUi.m, ['rd', 'ch', 'ex']); sxDrawn = sig;
+      const c1 = box.querySelector('[data-sxc]'); if (c1 && c1 !== c0) { c1.scrollLeft = at; if (c1.clientWidth > 0) c1.classList.toggle('sxs', c1.scrollWidth - c1.clientWidth > 8); }
+      return;
+    }
     const pk = sxPageKey(), same = !!box && sxUi.pk === pk, ae = root && root.activeElement;
     const hx = new Map(); if (same) { try { for (const el of box.querySelectorAll('[data-sxr],[data-sxc]')) hx.set(el.dataset.sxr ? `r:${el.dataset.sxr}` : `c:${el.dataset.sxc}`, el.dataset.sxc != null && el.scrollWidth - el.clientWidth - el.scrollLeft < 6 ? 1e6 : el.scrollLeft); } catch { /* as drawn */ } }
     const m = view.sx.mode === 'search' ? null : sxModel(), lk = sxLineKey(m), typing = same && sxUi.lk === lk && !!(ae && ae.dataset && ae.dataset.sxl != null && box.contains(ae));
     if (typing && m) sxPatch(box, m);
     else { ui.body.innerHTML = m ? sxDetailHtml(m) : sxSearchHtml(); ui.body.scrollTop = same && sxUi.scr == null ? scroll : +sxUi.scr || 0; }
-    sxUi.scr = null; sxUi.lnSet = false; sxUi.pk = pk; sxUi.lk = lk; sxDrawn = sig;
+    sxUi.scr = null; sxUi.lnSet = false; sxUi.pk = pk; sxUi.lk = lk; sxUi.m = m; sxDrawn = sig;
     try {
       for (const el of ui.body.querySelectorAll('[data-sxc]')) { const k = `c:${el.dataset.sxc}`; el.scrollLeft = hx.has(k) ? hx.get(k) : 1e6; if (el.clientWidth > 0) el.classList.toggle('sxs', el.scrollWidth - el.clientWidth > 8); } // (the newest end — the browser stops it at the edge; 1.71.1: the fade only on a chart that really scrolls — a scrollbar's few pixels are none)
       for (const el of ui.body.querySelectorAll('[data-sxr]')) { const k = `r:${el.dataset.sxr}`; if (hx.has(k)) el.scrollLeft = hx.get(k); cueRow(el, !hx.has(k)); }

@@ -82,8 +82,33 @@ async function run(B, device) {
   } catch (e) { errs.push(`${device}: ${String((e && e.stack) || e).split('\n').slice(0, 2).join(' ')}`); }
   errs.push(...(S.errs || []).map(x => `${device}: ${x}`)); await S.close();
 }
+/** A player's page open on a game in play, nobody tapping, every kept answer run out (10 minutes made 6 s): his points move, his row and the hollow bar follow,
+ *  and not one of the page's own reads (his card, his log, the opponent's season) is asked of Real. */
+async function live(B) {
+  const g = FX.makeGame({ sport: 'nba', id: 880503, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0, deep: true }), D = '(live, phone)';
+  const S = await H.session(B, { device: 'phone', games: [g], speed: [['SX_TTL = 10 * 60e3', 'SX_TTL = 6000']], store: { settings: { apiKey: 'sk-ant-test-stand-in', auto: true, dailyBudget: 30, open: true, deep: false, together: false, learnAuto: false }, exSeen: { agree: Date.now() - 2 * HOUR } } });
+  const q = (f, a) => H.inRoot(S.page, f, a), own = [], OWN = /^\/players\/\d+\/sport\/nba($|\/seasonfeed)|^\/teams\/\d+\/sport\/nba\/(seasonfeed|schedule|players)|^\/teamstretch\//;
+  try {
+    await S.open(g, 0); await H.until(async () => !!S.store[`pred:nba:${g.id}`], 90000); await H.sleep(1500);
+    g.phase = 'live'; S.stall = true; await S.open(g, 3 * HOUR + 70 * MIN); await H.until(async () => /LIVE/.test(await H.text(S.page)), 40000); await H.sleep(3000);
+    await q(r => { const w = r.querySelector('.wrap'); if (w && w.classList.contains('shut')) r.querySelector('.head').click(); });
+    await H.click(S.page, '[data-tab="props"]'); await H.until(() => H.has(S.page, '.sxn'), 20000); await H.click(S.page, '.sxn');
+    const now = () => q(r => { const t = (r.querySelector('.sxrd') || {}).innerText || '', b = [...r.querySelectorAll('.sxcw .v')].pop(); return { t: (/Tonight: ([\d.]+) so far/.exec(t.replace(/\s+/g, ' ')) || [])[1] || null, bar: b ? b.textContent : null, bw: !!r.querySelector('.bw'), len: ((r.querySelector('[data-view="sx"]') || {}).innerText || '').length }; });
+    await H.until(async () => { const x = await now(); return x && x.t != null && x.bw; }, 40000); const a = await now();
+    check(`${D} F19: his number tonight, in words and as the hollow bar`, !!a.t && a.bar === a.t && a.bw, a);
+    await H.sleep(9000); // (every answer the page kept has run out)
+    S.page.on('request', r => { const p = r.url().replace('https://web.realapp.com', ''); if (r.method() === 'GET' && OWN.test(p)) own.push(p); });
+    const el0 = await q(r => { const e = r.querySelector('[data-sxp="lg"]'); if (!e) return false; e.__same = 1; r.querySelector('.body').scrollTop = 120; return true; });
+    g.live.a += 24; g.live.h += 27; await H.until(async () => { const x = await now(); return x && x.t !== a.t; }, 60000); await H.sleep(2500); const b = await now();
+    check(`${D} R2: his points moved with nobody tapping: the row and the bar follow`, b.t !== a.t && b.bar === b.t && b.len > a.len * 0.9, { a, b });
+    check(`${D} R2: …and the page asked Real nothing, stood where it was, its log the very same one`, own.length === 0 && el0 && await q(r => r.querySelector('[data-sxp="lg"]').__same === 1 && r.querySelector('.body').scrollTop === 120), own.slice(0, 5));
+    await H.click(S.page, '[data-act="sxVenue"][data-v="home"]'); await H.until(async () => own.length > 0, 8000);
+    check(`${D} …a tap reads again what has run out`, own.length > 0, own.length);
+  } catch (e) { errs.push(`live: ${String((e && e.stack) || e).split('\n').slice(0, 2).join(' ')}`); }
+  errs.push(...(S.errs || []).map(x => `live: ${x}`)); await S.close();
+}
 (async () => {
   let B = null; try { B = await H.launch(); } catch (e) { console.log(e.message); console.log('0 checks, 1 wrong'); console.log('errors ["no browser"]'); process.exitCode = 1; return; }
-  await Promise.all([run(B, 'phone'), run(B, 'desktop')]); await B.browser.close();
+  await Promise.all([run(B, 'phone'), run(B, 'desktop'), live(B)]); await B.browser.close();
   console.log(`${checks} checks, ${wrong} wrong`); console.log('errors ' + JSON.stringify(errs)); if (wrong || errs.length) process.exitCode = 1;
 })();

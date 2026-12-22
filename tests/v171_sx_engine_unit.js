@@ -342,7 +342,7 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     const bt = calls.length;
     let te = S.sxEnt(tsel); await wait(500); te = S.sxEnt(tsel);
     check('4o opening a team: its season feed and its schedule (2 GETs); its record 2-1, its rank (the game on screen\'s), its next game from the schedule',
-      calls.length - bt === 2 && te.st === 'ok' && te.card.rec === '2-1' && te.card.rank === 4 && /AAA vs DDD/.test(te.card.next.txt), { reads: calls.slice(bt).map(c => c.p), card: te.card });
+      calls.length - bt === 2 && te.st === 'ok' && te.card.rec === '2-1' && te.card.rank === 4 && /AAA vs DDD/.test(te.card.next.txt) && te.card.next.opp === 'DDD' /* (1.71.2's review: the page names him where no game of the sample is against him) */, { reads: calls.slice(bt).map(c => c.p), card: te.card });
     const T1 = (stat, lens, part = 'full', x = {}) => S.sxSeries(tsel, { stat, lens, part, ...x }), vs = r2 => r2.games.map(g => g.v).join();
     check('4p For / Against / Game from the schedule\'s scores (no read): points 110, 98, 120; allowed 100, 104, 118; totals 210, 202, 238; margins 10, −6, 2',
       vs(T1('pts', 'for')) === '110,98,120' && vs(T1('pts', 'against')) === '100,104,118' && vs(T1('tot', 'game')) === '210,202,238' && vs(T1('mar', 'game')) === '10,-6,2' && calls.length - bt === 2,
