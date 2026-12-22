@@ -6,9 +6,10 @@
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load, check, done } = require('./_script');
+const { gitShow, noHistory } = require('./_git');
 const SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const has = n => new RegExp(`(?:function\\*?|const|let|var)\\s+${n}\\b`).test(SRC);
-const WANT = ['cur', 'view', 'trackPick', 'projLive', 'propValue', 'propCols', 'footballFgs', 'fgEither', 'teamCount', 'teamStatAlts', 'FG_ALTS', 'FG_HOOPS', 'gradeTeamNums', 'gradeTables', 'fdMakeTxt', 'getLearn', 'updateLearn', 'learnBlock', 'genCalShift', 'fgErrDrop'].filter(has);
+const WANT = ['cur', 'view', 'trackPick', 'projLive', 'propValue', 'propCols', 'footballFgs', 'fgEither', 'teamCount', 'teamStatAlts', 'FG_ALTS', 'FG_HOOPS', 'gradeTeamNums', 'gradeTables', 'fdMakeTxt', 'getLearn', 'updateLearn', 'learnBlock', 'genCalShift', 'fgErrDrop', 'learnSave', 'learnerRestore', 'learnerCopyTxt'].filter(has);
 const store = { settings: { minConf: 60, totalsHigh: false, learn: true } };
 const S = load(WANT, store, { src: SRC });
 const near = (a, b, d = 1e-6) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < d;
@@ -100,7 +101,7 @@ const say = r => (r ? `${r.done || (Number.isFinite(r.p) ? Math.round(100 * r.p)
   for (const sp of ['nfl', 'ncaaf']) {
     store[`learn:${sp}`] = rec0(sp); const L = S.getLearn(sp), st = store[`learn:${sp}`], ks = x => Object.keys(x || {}).sort().join();
     check(`5c ${sp}: the record's false field-goal entries (0 for every side, 1.69.0–1.70.12) are let go, pre-game and in-game, under every name they had — nothing else of it`, ks(L.teamErr.pre) === 'penalty yards,sacks' && ks(L.teamErr.live) === 'turnovers' && ks(st.teamErr.pre) === 'penalty yards,sacks' && L.teamErr.pre.sacks.n === 6 && L.games === 6, [L.teamErr, st.teamErr]);
-    L.teamErr.pre['field goals'] = E(4, 1); store[`learn:${sp}`] = JSON.parse(JSON.stringify(L)); const L2 = S.getLearn(sp);
+    L.teamErr.pre['field goals'] = E(4, 1); S.learnSave(sp, L); const L2 = S.getLearn(sp); // (written by the panel's own learnSave: a record written past it is an older tab's — 5n)
     check(`5d ${sp}: once — by its mark, kept in the record: what is learnt after stays`, st.fgV === 1 && L2.teamErr.pre['field goals'] && L2.teamErr.pre['field goals'].n === 4, [st.fgV, L2.teamErr.pre]);
   }
   store['learn:nba'] = { ...rec0('nba'), teamErr: { pre: { 'field goals': E(6, 11) }, live: {} } }; const N = S.getLearn('nba');
@@ -114,14 +115,15 @@ const say = r => (r ? `${r.done || (Number.isFinite(r.p) ? Math.round(100 * r.p)
       byKind: { 'team:field goals': { w: 6, l: 6 }, 'team:sacks': { w: 4, l: 1 }, 'team:touchdowns': { w: 2, l: 2 }, 'prop:field goals made': { w: 3, l: 1 }, 'score:total': { w: 5, l: 3 } },
       cal: { pre: { '*': bnd(40, 30, 3280), 'team:field goals': bnd(18, 9, 1476), 'team:field goals|over': bnd(9, 0, 738), 'team:field goals|under': bnd(9, 9, 738), 'team:sacks': bnd(5, 4, 410), 'team:sacks|over': bnd(5, 4, 410), 'prop:field goals made|over': bnd(4, 3, 328) }, live: { '*': bnd(9, 6, 738), 'team:field goals|under': bnd(3, 3, 246), 'team:field goals': bnd(3, 3, 246), 'score:total|under': bnd(2, 1, 164) } } },
     sgp: { v: 1, seeded: 1, pre: { w: 1, l: 1, r: 0, o: 0, bands: {} }, kappa: { pre: 0.9 }, link: { 't:field goals~own': lk(6), 't:sacks~own': lk(6), 't:field goals~opp': lk(6), 't:sacks~opp': lk(6), 'p:FG%~own': lk(5), 'p:FG%+XP%~same': lk(5), 'p:PYDS~own': lk(6) } } });
-  const strip = (r, keep) => { const c = JSON.parse(JSON.stringify(r)); delete c.fgV; delete c.updatedAt; if (keep) return JSON.stringify(c); // (what the record is without field goals' own keys, written out here)
+  const strip = (r, keep) => { const c = JSON.parse(JSON.stringify(r)); delete c.fgV; delete c.fgK; delete c.updatedAt; if (keep) return JSON.stringify(c); // (what the record is without field goals' own keys, written out here)
     for (const lv of ['pre', 'live']) { for (const k of ['field goals', 'field goals made']) delete c.teamErr[lv][k]; for (const k of ['', '|over', '|under']) delete c.gen.cal[lv][`team:field goals${k}`]; } delete c.gen.byKind['team:field goals']; for (const k of ['own', 'opp']) delete c.sgp.link[`t:field goals~${k}`]; return JSON.stringify(c); };
   const after = (sp, r) => { delete store[`learnbak:${sp}`]; store[`learn:${sp}`] = r; const L = S.getLearn(sp); return [JSON.parse(JSON.stringify(L)), store[`learn:${sp}`]]; };
+  const wrote = (sp, r) => { delete store[`learnbak:${sp}`]; delete store[`learn:${sp}`]; S.learnSave(sp, r); const L = S.getLearn(sp); return [JSON.parse(JSON.stringify(L)), store[`learn:${sp}`]]; }; // (a record this build itself wrote: its field goals are its own)
   for (const sp of ['nfl', 'ncaaf']) {
-    const [was] = after(sp, { ...full(), fgV: 1 }), [L, st] = after(sp, full()), fgOf = r => [...Object.keys(r.gen.cal.pre), ...Object.keys(r.gen.cal.live), ...Object.keys(r.gen.byKind), ...Object.keys(r.sgp.link)].filter(k => /^t(?:eam)?:.*field goals/.test(k));
+    const [was] = wrote(sp, { ...full(), fgV: 1 }), [L, st] = after(sp, full()), fgOf = r => [...Object.keys(r.gen.cal.pre), ...Object.keys(r.gen.cal.live), ...Object.keys(r.gen.byKind), ...Object.keys(r.sgp.link)].filter(k => /^t(?:eam)?:.*field goals/.test(k));
     check(`5j ${sp}: the panel's own field-goal lines' record (gen.cal by way and alone, gen.byKind) and the combos' links go with them`, !fgOf(L).length && !fgOf(st).length && L.gen.cal.pre['*'], [fgOf(L), fgOf(st)]);
     check(`5k ${sp}: … and every other key is byte for byte what it was — the pools ('*', the bands, w / l), sacks, a kicker's own numbers —, in the record and as stored`, strip(L, true) === strip(was) && strip(st, true) === strip(was) && fgOf(was).length === 8, [strip(L, true) === strip(was), strip(st, true) === strip(was), fgOf(was).length]);
-    const again = JSON.parse(JSON.stringify(st)); again.gen.cal.pre['team:field goals|over'] = bnd(2, 1, 164); again.gen.byKind['team:field goals'] = { w: 1, l: 1 }; again.sgp.link['t:field goals~own'] = lk(1); const [L2] = after(sp, again);
+    const again = JSON.parse(JSON.stringify(st)); again.gen.cal.pre['team:field goals|over'] = bnd(2, 1, 164); again.gen.byKind['team:field goals'] = { w: 1, l: 1 }; again.sgp.link['t:field goals~own'] = lk(1); const [L2] = wrote(sp, again);
     check(`5l ${sp}: once: what the panel learns of them after stays`, st.fgV === 1 && strip(L2, true) === strip(again, true) && fgOf(L2).length === 3, fgOf(L2));
   }
   { const [was] = after('nba', { ...full(), fgV: 1 }), [L] = after('nba', full()); check('5m (guard) basketball\'s record: nothing of it moves', strip(L, true) === strip(was, true) && !!L.gen.byKind['team:field goals'] && !!L.sgp.link['t:field goals~own'], null); }
@@ -131,6 +133,33 @@ const say = r => (r ? `${r.done || (Number.isFinite(r.p) ? Math.round(100 * r.p)
   const L3 = tryV(() => { S.updateLearn('nfl', 'pre', T({}), sv0); return S.getLearn('nfl').teamErr.pre; }), L4 = tryV(() => { S.updateLearn('nfl', 'pre', T({ fg: 1 }), sv0); return S.getLearn('nfl').teamErr.pre; });
   check('5g a review made while they read 0, counted late, teaches its other numbers only', L3 && !L3['field goals'] && L3.sacks && L3.sacks.n === 1, L3);
   check('5h … one made now teaches its field goals too (gradeTables marks it)', L4 && L4['field goals'] && L4['field goals'].n === 1 && L4.sacks.n === 2, L4);
+  // a tab still on 1.70.12 beside this one, on one storage: it reads 0 again, writes it back and leaves the mark (`fgV`) standing — the
+  // record's own copy of what this build learnt (`fgK`) tells, and puts it back
+  const OLD = gitShow('83a2b52');
+  if (!OLD) noHistory(check, '83a2b52', '5n beside a 1.70.12 tab');
+  else for (const sp of ['nfl', 'ncaaf']) {
+    const O = load(['getLearn', 'updateLearn', 'learnSave', 'learnerCopyTxt'], store, { src: OLD }), ks = o => Object.keys(o || {}).sort().join(), J = x => JSON.stringify(x);
+    const FGK = r => [...Object.entries(r.teamErr.pre), ...Object.entries(r.teamErr.live || {}), ...Object.entries(r.gen.cal.pre), ...Object.entries(r.gen.byKind), ...Object.entries(r.sgp.link)].filter(([k]) => /^(?:t(?:eam)?:)?field goals/.test(k));
+    // one football game's review as each build files it: the reading said 2.2 field goals; the box had 2, 1.70.12 read 0
+    const rev = (n, actual, fg) => ({ picks: [], misses: [], ...(fg ? { fg: 1 } : {}), tables: { live: false, parts: [], reads: [], ...(fg ? { fg: 1 } : {}), team: [{ team: 'AWY', stat: 'field goals', projected: 2.2, actual }, { team: 'AWY', stat: 'sacks', projected: 2, actual: 3 }] },
+      gen: { live: false, rows: [{ k: `a${n}`, kind: 'team:field goals', c: 82, shown: true, done: fg ? 'won' : 'lost', d: 'over' }, { k: `b${n}`, kind: 'team:sacks', c: 80, shown: true, done: 'won', d: 'over' }] }, sgpLinks: { 't:field goals~own': [2, 0.1, fg ? 0.1 : -1.5, 1, 2, 0.3], 't:sacks~own': [2, 0.1, 0.4, 1, 2, 0.3] } });
+    const start = () => { delete store[`learnbak:${sp}`]; store[`learn:${sp}`] = { ...full(), calibV: 99 }; }, up = (X, n, a, fg) => X.updateLearn(sp, 'pre', rev(n, a, fg), sv0), stored = () => JSON.parse(J(store[`learn:${sp}`]));
+    const sv0 = { sport: sp, names, sections: ['GAME'], pred: {} };
+    start(); up(S, 1, 2, true); const mine = stored(); up(O, 2, 0, false); const dirty = stored(), L1 = S.getLearn(sp), clean = stored(), L1b = S.getLearn(sp);
+    check(`5n ${sp}: an old tab after a new one — it did write its zeros over the record (field goals 1 → 2 games, the mark still there)`, dirty.fgV === 1 && dirty.teamErr.pre['field goals'].n === 2 && dirty.teamErr.pre['field goals'].sum > 2 && mine.teamErr.pre['field goals'].n === 1, [mine.teamErr.pre['field goals'], dirty.teamErr.pre['field goals']]);
+    check(`5o ${sp}: … and at the next look they are gone, under all their keys, what this build had learnt of them back to the digit — in the record and as stored`, J(FGK(L1).sort()) === J(FGK(mine).sort()) && J(FGK(clean).sort()) === J(FGK(mine).sort()) && FGK(mine).length === 5, [FGK(mine).map(x => x[0]), FGK(clean)]);
+    check(`5p ${sp}: … nothing else of the old tab's game is lost: its sacks, its lines, its game counted`, clean.teamErr.pre.sacks.n === dirty.teamErr.pre.sacks.n && dirty.teamErr.pre.sacks.n === 8 && J(clean.gen.pre) === J(dirty.gen.pre) && J(clean.gen.byKind['team:sacks']) === J(dirty.gen.byKind['team:sacks']) && J(clean.gen.cal.pre['*']) === J(dirty.gen.cal.pre['*']) && J(clean.sgp.link['t:sacks~own']) === J(dirty.sgp.link['t:sacks~own']) && clean.games === dirty.games && dirty.games === mine.games + 1, [clean.teamErr.pre, clean.games, dirty.games]);
+    { let n = 0; const w0 = store[`learn:${sp}`]; S.getLearn(sp); n = store[`learn:${sp}`] === w0 ? 0 : 1; check(`5q ${sp}: … once a write of its: a second look finds nothing to do and writes nothing`, n === 0 && J(L1b) === J(L1), n); }
+    up(S, 3, 1, true); up(O, 4, 0, false); up(O, 5, 0, false); up(S, 6, 3, true); const two = stored();
+    check(`5r ${sp}: new, old, old, new: the three games this build read stay (3 games, 0.6 over in all), the old tab's three go; sacks count all six`, two.teamErr.pre['field goals'].n === 3 && near(two.teamErr.pre['field goals'].sum, 0.6) && two.teamErr.pre.sacks.n === 12 && two.gen.byKind['team:field goals'].w === 3 && !two.gen.byKind['team:field goals'].l, [two.teamErr.pre, two.gen.byKind['team:field goals']]);
+    // the other order: the old tab first (its record has no mark), then this build
+    start(); up(O, 1, 0, false); const o1 = stored(); up(S, 2, 2, true); const o2 = stored();
+    check(`5s ${sp}: a new tab after an old one: the false ones let go before its own game is filed — 1 game, not ${o1.teamErr.pre['field goals'].n + 1}`, !o1.fgV && o1.teamErr.pre['field goals'].n === 7 && o2.fgV === 1 && o2.teamErr.pre['field goals'].n === 1 && near(o2.teamErr.pre['field goals'].sum, 0.2) && !o2.teamErr.pre['field goals made'], [o1.teamErr.pre, o2.teamErr.pre]);
+    // a copy of the learner made on the old tab, after both wrote: put back here
+    start(); up(S, 1, 2, true); up(O, 2, 0, false); const txt = tryV(() => O.learnerCopyTxt()), bk = tryV(() => JSON.parse(txt)); if (bk && bk.learn && bk.learn[sp]) { bk.learn[sp].rec = { total: { w: 9, l: 6, p: 0 } }; } delete store[`learn:${sp}`]; delete store[`learnbak:${sp}`];
+    const rr = tryV(() => S.learnerRestore(JSON.stringify(bk))), b1 = stored(); check(`5t ${sp}: a copy of the learner made there and put back here: its zeros go, the game this build read stays`, rr && rr.rows && rr.rows.some(x => x[0] === sp && x[1] === 'back') && b1.teamErr.pre['field goals'].n === 1 && near(b1.teamErr.pre['field goals'].sum, 0.2) && b1.teamErr.pre.sacks.n === 8, [rr && rr.msg || rr, b1 && b1.teamErr && b1.teamErr.pre]);
+  }
+  { const OB = OLD && load(['updateLearn'], store, { src: OLD }); if (OB) { delete store['learnbak:nba']; store['learn:nba'] = full(); S.getLearn('nba'); const r = { picks: [], misses: [], tables: { live: false, parts: [], reads: [], team: [{ team: 'AWY', stat: 'field goals', projected: 41, actual: 39 }] } }; S.updateLearn('nba', 'pre', r, { sport: 'nba', names, sections: ['GAME'], pred: {} }); OB.updateLearn('nba', 'pre', r, { sport: 'nba', names, sections: ['GAME'], pred: {} }); const L = S.getLearn('nba'); check('5u (guard) basketball: both tabs\' games stay counted, no mark and no copy in its record', L.teamErr.pre['field goals'].n === 8 && !('fgV' in L) && !('fgK' in L), [L.teamErr.pre, L.fgV]); } }
   const gt = tryV(() => S.gradeTables({ sport: 'nfl', names, pred: { ...recOf().pred, ...pred }, fracRaw: 1 }, 'nfl', game(60, [20, 7], FINAL), fin(base)));
   check('5i … gradeTables\' own mark on football\'s tables', gt && (gt.err ? false : gt.fg === 1), gt && (gt.err || Object.keys(gt)));
 }

@@ -15799,6 +15799,7 @@ Answer with the JSON object described by the response format.`;
     if (st && (+st.games || 0) > (+L.games || 0)) { noteOnce('The learner kept its stored record', `${sport.toUpperCase()}: a copy with fewer graded readings (${+L.games || 0}, against ${+st.games || 0} stored) was not written over it`); return false; }
     if (st && +st.games > 0) { const b = gvTry(learnBakKey(sport)); if (b.ok && (!isRec(b.v) || (b.v.day !== today() && !(isRec(b.v.L) && +b.v.L.games > +st.games)))) gsOk(learnBakKey(sport), { at: Date.now(), day: today(), ver: VER, L: st }); } // (the day's first change: yesterday's record kept — never a smaller record over a bigger backup)
     const out = { ...L }; delete out.unread;
+    if (FG_FB.test(sport) && +L.fgV >= 1) out.fgK = fgPart(L, sport); // (1.72.0: what this build has learnt of football's field goals — fgErrDrop)
     return gsOk(learnKey(sport), out);
   }
   function getLearn(sport) {
@@ -15827,15 +15828,28 @@ Answer with the JSON object described by the response format.`;
    *  readings gave the number — is let go, once: `fgV`, kept in the record, so what is learnt from here on stays. With it what the same
    *  zeros taught under field goals' own keys: the panel's own lines' record (L.gen.cal's "team:field goals", "…|over", "…|under";
    *  L.gen.byKind's) and the combos' links (L.sgp.link's "t:field goals~own" / "~opp"). Nothing else is touched: the pools those lines are
-   *  counted in with every other (gen's bands, its w / l, cal's '*') can't be told apart, and a kicker's own numbers were always read. */
-  const FG_GEN = /^team:field goals(?:\||$)/, FG_LINK = /^t:(?:.*\+)?field goals(?:\+.*)?~/; // (their keys in the panel's own lines' record and the combos' links — fgErrDrop, and updateLearn for a review of then put back after it)
+   *  counted in with every other (gen's bands, its w / l, cal's '*') can't be told apart, and a kicker's own numbers were always read.
+   *  A tab still on an older version reads 0 again and writes it back, the mark left standing: so this build writes the record with its own
+   *  field-goal entries copied beside them (`fgK`, learnSave), which an older tab carries along and never moves — where the two differ, an
+   *  older tab has counted a game since, and they go back to the copy: that game's zeros gone, what was learnt before them kept. */
+  const FG_FB = /^(nfl|ncaaf)$/, FG_GEN = /^team:field goals(?:\||$)/, FG_LINK = /^t:(?:.*\+)?field goals(?:\+.*)?~/; // (their keys in the panel's own lines' record and the combos' links — fgErrDrop, and updateLearn for a review of then put back after it)
+  const fgIs = (tag, k, sport) => (tag[0] === 't' ? teamStatAlts(k, sport) === FG_ALTS : tag[0] === 'l' ? FG_LINK.test(k) : FG_GEN.test(k));
+  /** Where a record keeps them: 't|pre' / 't|live' (teamErr), 'c|pre' / 'c|live' (gen.cal), 'k|' (gen.byKind), 'l|' (sgp.link). */
+  const fgHold = (L, tag, mk) => { const lv = tag.slice(2), at = (o, k) => (o ? (mk && !isRec(o[k]) ? (o[k] = {}) : o[k]) : undefined); return tag[0] === 't' ? at(at(L, 'teamErr'), lv) : tag[0] === 'c' ? at(at(at(L, 'gen'), 'cal'), lv) : tag[0] === 'k' ? at(at(L, 'gen'), 'byKind') : at(at(L, 'sgp'), 'link'); };
+  const FG_TAGS = ['t|pre', 't|live', 'c|pre', 'c|live', 'k|', 'l|'];
+  /** The record's field-goal entries as they stand, a copy in one order → { tag: { key: entry } }. */
+  function fgPart(L, sport) {
+    const o = {};
+    for (const tag of FG_TAGS) { const by = fgHold(L, tag), ks = isRec(by) ? Object.keys(by).filter(k => fgIs(tag, k, sport)).sort() : []; if (ks.length) o[tag] = Object.fromEntries(ks.map(k => [k, by[k]])); }
+    return JSON.parse(JSON.stringify(o));
+  }
   function fgErrDrop(L, sport) {
-    if (!/^(nfl|ncaaf)$/.test(sport || '') || +L.fgV >= 1) return false;
-    let n = 0;
-    for (const by of Object.values(L.teamErr || {})) for (const k of Object.keys(by || {})) if (teamStatAlts(k, sport) === FG_ALTS) { delete by[k]; n++; }
-    for (const by of [...Object.values(L.gen?.cal || {}), L.gen?.byKind]) for (const k of Object.keys(by || {})) if (FG_GEN.test(k)) { delete by[k]; n++; }
-    for (const k of Object.keys(L.sgp?.link || {})) if (FG_LINK.test(k)) { delete L.sgp.link[k]; n++; }
-    L.fgV = 1; return n > 0; // (nothing to let go: the mark goes with the record's next write)
+    if (!FG_FB.test(sport || '')) return false;
+    const now = fgPart(L, sport), keep = +L.fgV >= 1 && isRec(L.fgK) ? L.fgK : {}, moved = JSON.stringify(now) !== JSON.stringify(keep);
+    L.fgV = 1; if (!moved) return false; // (nothing to let go: the mark goes with the record's next write)
+    for (const [tag, by] of Object.entries(now)) for (const k of Object.keys(by)) delete fgHold(L, tag)[k];
+    for (const tag of FG_TAGS) for (const [k, e] of Object.entries(isRec(keep[tag]) ? keep[tag] : {})) if (isRec(e) && fgIs(tag, k, sport)) fgHold(L, tag, true)[k] = JSON.parse(JSON.stringify(e));
+    L.fgK = fgPart(L, sport); return true;
   }
   const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
   /** Record categories saved as "halftime …" cover every in-game reading (live, halftime, 2nd half), so that's what they're called. */
@@ -41994,7 +42008,7 @@ Answer with the JSON object described by the response format.`;
       const st = learnStored(sport), mine = st.ok ? +st.L.games || 0 : 0;
       if (!st.ok) { rows.push([sport, 'unread', nIn, 0]); continue; }
       if (mine >= nIn) { rows.push([sport, 'kept', nIn, mine]); continue; }
-      delete L.unread;
+      delete L.unread; fgErrDrop(L, sport); // (1.72.0: a copy an older version made or wrote to since: football's false field-goal zeros go before it is put back)
       if (!learnSave(sport, L)) { rows.push([sport, 'unread', nIn, mine]); continue; }
       rows.push([sport, 'back', nIn, mine]);
       const L2 = isRec(j.learn2) ? lrClean(j.learn2[sport]) : null; // its second learner's notes: only with the record, and only over fewer
