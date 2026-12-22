@@ -106,7 +106,7 @@ factor above. "ABSENT": not in `tb` (the plays don't carry it). "not rebuildable
 | soccer | goal, scorers, red cards (+ minute), yellow, ast | exact (goals by the side the SCORE moved — an own goal is the other side's; a VAR-overturned goal is off the path and not counted; cards by tag 9220 red / 9230 yellow) |
 | soccer | xG | Real's per-shot xG as it comes (+ 0.01 × proxy), see above |
 | soccer | sot, chance (shots) | from Goal / ShotOnGoal / ShotOffTarget plays, factor 1 |
-| soccer | subMinutes | exact from Substitution plays (primary off, secondary on) |
+| soccer | subMinutes | `{ pb: true }`: from the Substitution plays — the one on the pitch then goes off, whichever the play names first — at the play's own clock in the box's words ("46'", "90+1'"). The version-11 states read the play's first player as the one going off, and Real names the one coming ON first in ~91 % of TUNE's plays (3,471 of 3,806 against the final boxes), with a `detail` that can say "End of H2": there on and off are mostly the wrong way round — not to be read for who is on (left as they were: every result priced on them stands) |
 | soccer | pos, pass, tkl, cor, xA | ABSENT |
 | soccer | lineup / bench / formation, added-time board `context` "+N" | not rebuilt |
 | football | possession, down, distance, yard line, drive (`g.additionalInfo`, `x.ball`) | exact from the last snap's `additionalInfo` (≤ 10 game minutes back; null after a kickoff / score / punt until the next snap) — the runner prices each moment as the game on screen (csNow) |

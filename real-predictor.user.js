@@ -23365,10 +23365,11 @@ Answer with the JSON object described by the response format.`;
    *    leaves — a side has five: (1 − 0.88) × 5 over the four or so of a rotation who sit, 0.15 of it (oppEnd).
    *    Before the horn his line carries the chance regulation ends level (the tracker's own margin, as otcOf takes it) × a starter's share
    *    of an overtime (OPP_OT — minutesFromHere's 0.9 / 0.2); in overtime his minutes are that share of the overtime's clock.
-   *  · Soccer: a starter on the pitch, his projected share of what is left of the match (measured on 3,616 starts in 587 matches: "projected
-   *    less played" missed by 6.4 minutes at 70', the share by 5.0 — a man projected for 72 who is still on at 70' plays 15 of the last 20)
+   *  · Soccer: a starter on the pitch, his projected share of what is left of the match (measured on 1,549 starts in the tuning matches:
+   *    "projected less played" missed by 6.3 minutes at 70', the share by 4.9 — a man projected for 72 who is still on at 70' plays 16 of the last 20)
    *    — the clock's arithmetic, in his minutes. A substitute once on: all that is left of the match, at his own rate; not on yet, his
-   *    projected minutes × what substitutes still on the bench at that minute went on to play (OPP_SUB, the same matches). His minutes are
+   *    projected minutes × what substitutes still on the bench at that minute went on to play (OPP_SUB, the same matches), never more than such a man plays once
+   *    on (OPP_SUB_ON) but where the clock's share of his projection still is. His minutes are
    *    the match clock's since he came on (oppOnAt: Real's line-ups and substitution minutes), never his row's.
    *  · The NHL: his projected ice time's share of the clock left (the same finding on five recorded games: 2.2 minutes against 1.5) — the
    *    clock's arithmetic, in his ice time.
@@ -23383,7 +23384,8 @@ Answer with the JSON object described by the response format.`;
    * The live chance and the panel's numbers only: the briefing's MINUTES FROM HERE is its own and unchanged; nothing new to Claude (the
    * numbers inside the earlier picks' lines move). Nothing stored; no request. */
   const OPP_CAP = 0.95, OPP_FLOOR = 0.5, OPP_BAND = 2, OPP_LAG = 2.5, OPP_LATE = [7, 3, 0.88, 0.15], OPP_ON = 10, OPP_SIT = 6, OPP_IN = 4, OPP_THRU = 2, OPP_OT = [0.9, 0.2], OPP_BACK = 3, OPP_MAX = 1500; // (OPP_BAND, OPP_LATE, OPP_ON, OPP_SIT, OPP_IN and OPP_THRU on the 48-minute scale)
-  const OPP_SUB = [[0, 1], [45, 0.94], [50, 0.83], [55, 0.8], [60, 0.7], [65, 0.54], [70, 0.4], [75, 0.25], [80, 0.12], [85, 0.03], [90, 0]], OPP_SUB_MIN = 10;
+  const OPP_SUB = [[0, 1], [45, 0.96], [50, 0.87], [55, 0.85], [60, 0.75], [65, 0.6], [70, 0.42], [75, 0.28], [80, 0.11], [85, 0.04], [90, 0]], OPP_SUB_MIN = 10;
+  const OPP_SUB_ON = [[0, 19.8], [45, 18.7], [50, 16.6], [55, 16.1], [60, 14.5], [65, 12], [70, 9.6], [75, 7.2], [80, 4.4], [85, 1.8], [90, 0]]; // (minutes played by the men who still came on after that minute — 3,723 of them, the tuning matches —, whatever had been projected for them)
   const OPP_UNIT = { nba: 'min', wnba: 'min', ncaam: 'min', ncaaw: 'min', soccer: 'min', nhl: 'toi' };
   const oppPjMemo = new WeakMap(), oppSumMemo = new WeakMap(), oppMemo = new WeakMap(), oppMem = new Map(); // (reading → player → oppProjOf's; box → team id → its minutes over five; box → plHoops' answers; game|player|reading → where he stands in his rotation)
   const opp4 = v => Math.round(v * 1e4) / 1e4;
@@ -23521,8 +23523,13 @@ Answer with the JSON object described by the response format.`;
     if (f0 > OTC_LATE) { const pL = oppLevel(B, sport); if (pL > 0) return oppOtMix({ m, m0, mx: cap * left, by: 'min', u, hd, in2, played, on, why }, pL, oppOtSh(box, bx, pj.mn, REG) * (OT_MIN[sport] || 5), OT_MIN[sport] || 5); } // (before the horn: the chance of an overtime at his share of it)
     return { k: m / m0, m, m0, mx: cap * left, by: 'min', u, hd, in2, played, on, why };
   }
-  /** What a substitute not on yet at minute t still plays, of what was expected of him at the start (OPP_SUB, straight between its points). */
-  const oppSubK = t => { const T = OPP_SUB; let i = 1; while (i < T.length - 1 && t > T[i][0]) i++; const [a, x] = T[i - 1], [b, y] = T[i]; return Math.max(0, Math.min(1, x + ((y - x) * (Math.max(a, Math.min(b, t)) - a)) / (b - a))); };
+  /** A curve by the minute, straight between its points. What a substitute not on yet at minute t still plays, of what was expected of him at
+   *  the start (OPP_SUB). His minutes to come from there (t: now, f: the share of the match left; f0: the reading's): his projection × OPP_SUB,
+   *  and never more than a man who comes on later plays (OPP_SUB_ON) but where the clock's own share of his projection still is — a man projected
+   *  for 37 minutes and left out of the eleven falls with the clock to a substitute's match, he doesn't hold 35 of them at the break; right at
+   *  the reading's own moment. */
+  const oppAt = (T, t) => { let i = 1; while (i < T.length - 1 && t > T[i][0]) i++; const [a, x] = T[i - 1], [b, y] = T[i]; return x + ((y - x) * (Math.max(a, Math.min(b, t)) - a)) / (b - a); };
+  const oppSubK = t => Math.max(0, Math.min(1, oppAt(OPP_SUB, t)));
   /** When a soccer player came on, in the match's minutes: 0 — in the XI —, a substitute's minute, or null (not known). Real's LIVE rows say
    *  `minutes: 1` for every player all match long in the Bundesliga, the Premier League and LaLiga (8 of 14 games of Dec 19 2026, no "min"
    *  column either), so a row's minutes are never read: Real's team boxes — the line-up, the bench's subOnMinute, subMinutes (the whole game's,
@@ -23546,7 +23553,7 @@ Answer with the JSON object described by the response format.`;
       if (sport === 'soccer' && o.bench && !o.part) { // (a substitute not on yet: projected as one — a starter's projection is benchShare's)
         if (!(pj.mn < 45) || B.otNow || B.otNext) return null;
         const k0 = live0 ? oppSubK((1 - B.f0) * REG) : 1; if (!(k0 > 0.02)) return null;
-        const k = oppSubK((1 - B.fNow) * REG) / k0; return { k, m: pj.mn * k, m0: pj.mn, by: 'min', played: 0, on: false, why: ['bench'] };
+        const tn = (1 - B.fNow) * REG, c0 = live0 ? B.f0 : 1, k = Math.min(oppSubK(tn) / k0, Math.max(oppAt(OPP_SUB_ON, tn) / pj.mn, c0 > 0 ? B.fNow / c0 : 0)); return { k, m: pj.mn * k, m0: pj.mn, by: 'min', played: 0, on: false, why: ['bench'] };
       }
       if (!bx) return null;
       if (HOOPS.has(sport)) {

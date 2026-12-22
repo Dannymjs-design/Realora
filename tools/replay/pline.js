@@ -60,7 +60,7 @@ function plineOf(sport, finalStats, opts = {}) {
   const fam = famOf(sport), M = MAP[fam]; if (!M) return null;
   const { id: ID, lineup } = identityOf(finalStats, sport);
   const SUB1 = sport === 'soccer' && String(opts.id != null ? opts.id : '').length >= 9 ? 1 : 0; // (measured on TUNE: games Real numbers from 100000000 on — EFL, Liga MX — count a player coming on from the minute before: on at 59' plays 32 (the rest 90 − 59 = 31); off at 46' plays 46 in both)
-  const L = new Map(), seen = new Set(), fta = new Map(), fot = new Map(), cards = new Map(), on = new Map(), off = new Map(), gaP = new Map(), inNet = new Map(), rutd = new Map(), retd = new Map(), lost = new Map(); // (football: touchdowns by play, a college quarterback's yards lost on sacks)
+  const L = new Map(), seen = new Set(), fta = new Map(), fot = new Map(), cards = new Map(), on = new Map(), off = new Map(), gaP = new Map(), inNet = new Map(), rutd = new Map(), retd = new Map(), lost = new Map(), subM = new Map(); // (football: touchdowns by play, a college quarterback's yards lost on sacks)
   const add = (m, k, n) => m.set(k, (m.get(k) || 0) + n);
   const appear = pid => { if (pid != null) seen.add(String(pid)); };
   if (sport === 'nba' || sport === 'wnba') for (const [k, x] of ID) if (x.started === 1) seen.add(k);
@@ -92,6 +92,7 @@ function plineOf(sport, finalStats, opts = {}) {
       if (t === 'Substitution') { // (Real names the player coming on first in most feeds and the one going off first in others: the one on the pitch now is the one going off)
         const m = socMin(p), a = p.primaryPlayerId != null ? String(p.primaryPlayerId) : null, b = p.secondaryPlayerId != null ? String(p.secondaryPlayerId) : null, isOn = k => k != null && on.has(k) && !off.has(k);
         const [kOn, kOff] = isOn(b) && !isOn(a) ? [a, b] : isOn(a) && !isOn(b) ? [b, a] : [a, b];
+        const at = `${+p.timeRemainingMinutes}${+p.timeRemainingSeconds > 0 ? `+${+p.timeRemainingSeconds}` : ''}'`; if (m != null) { if (kOff != null) subM.set(kOff, { ...subM.get(kOff), subOffMinute: at }); if (kOn != null) subM.set(kOn, { ...subM.get(kOn), subOnMinute: at }); }
         if (kOff != null) off.set(kOff, m); if (kOn != null && !on.has(kOn)) { on.set(kOn, m != null ? m - SUB1 : null); seen.add(kOn); }
       }
       if (md) for (const k of Object.keys(md)) if (/^\d+$/.test(k) && !on.has(k) && !lineup.has(k)) seen.delete(k); // (a running line of a player not on — a bench player Real lists — is no appearance)
@@ -134,7 +135,10 @@ function plineOf(sport, finalStats, opts = {}) {
   }
   /** A side's count summed over its players' lines (basketball's reb / ast / pf): the rows given, by label. */
   const sum = (rws, teamId, label) => rws.filter(r => String(r.teamId) === String(teamId)).reduce((a, r) => { const v = (r.statValues || []).find(x => x.label === label); return a + (v ? +v.value || 0 : 0); }, 0);
-  return { see, rows, sum, fam, ids: () => [...seen] };
+  /** Real's `subMinutes` at this moment (the whole game's map): who came on and who went off by the rule above, the minute in the box's own
+   *  words ("46'", "90+1'") from the play's clock — the words of 3,767 of 3,805 substitutions in TUNE's final boxes. */
+  const subs = () => Object.fromEntries([...subM].map(([k, v]) => [k, { ...v }]));
+  return { see, rows, sum, subs, fam, ids: () => [...seen] };
 }
-const PLINE_V = 7; // (bumped with any change of the rebuild: recon's pb cache is keyed by it)
+const PLINE_V = 8; // (bumped with any change of the rebuild: recon's pb cache is keyed by it)
 module.exports = { PLINE_V, plineOf, MAP, famOf, identityOf, isThree, ftOf };
