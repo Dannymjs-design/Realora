@@ -20489,6 +20489,28 @@ Answer with the JSON object described by the response format.`;
     const left = fracLeftRaw(game, sport) * P * pm * 60; // (in the last period: what's left of it, in seconds)
     return Number.isFinite(left) && left < LATE_SECS;
   }
+  /* 1.70.13 — one anchored rate for every live remainder. The owner, Dec 21 2026: "eliminating raw pace extrapolation (`current /
+   *  fraction_elapsed`, game-clock division for players, and over-weighting short hot/cold streaks) and replacing it with an anchored
+   *  **Actual + Shrunk Remaining Opportunity** model" —
+   *      projected final = banked + shrunk rate × remaining opportunity
+   *      shrunk rate     = (n × live rate + k × prior rate) / (n + k)
+   *  n: the opportunity already seen, in the family's own unit (possessions, a player's minutes, shots, drives…); sum: what was banked
+   *  over it (the live rate is sum / n); prior: the pre-game rate a unit; k: the prior's weight, in the same unit. With k = Infinity —
+   *  or a k that is no positive number, or nothing seen yet, or no prior to anchor on — the answer is the prior itself: 1.70.12's number to the last digit, so "no live
+   *  weight" is a constant and never another path. Where the box gives tries and makes a rate is volume × efficiency, each shrunk by its
+   *  own k (a small one for volume, a large one for efficiency). */
+  const anchRate = (prior, sum, n, k) => (!(k > 0 && k < Infinity) || !(n > 0) || !(typeof prior === 'number' && prior >= 0) || !Number.isFinite(sum) ? prior : (sum + k * prior) / (n + k));
+  /** The weight tonight's play gets in anchRate: n / (n + k); 0 with k = Infinity or nothing seen. */
+  const anchW = (n, k) => (!(k > 0 && k < Infinity) || !(n > 0) ? 0 : n / (n + k));
+  /* The priors' weights, by family, then sport, then the stat's own key: a number, or { v, e } where the rate is volume × efficiency.
+   * Nothing listed = Infinity = as 1.70.12. A finite weight is listed only once it has passed the fresh holdout (docs/HISTORY.md, 1.70.13). */
+  const ANCH = {
+    tot: {}, // game totals and margins
+    team: {}, // team stats
+    prop: {}, // player props
+  };
+  /** A family's weight: anchK('prop', 'nba', 'pts') or, of a volume × efficiency pair, anchK('team', 'nhl', 'sog', 'v'). Infinity when absent. */
+  const anchK = (fam, sport, key, part) => { const v = ANCH[fam]?.[sport]?.[key], k = v && typeof v === 'object' ? v[part] : v; return k > 0 && k < Infinity ? +k : Infinity; };
   /** 1.28 — what every live line starts from: where the game is against the reading's moment, the time left, and what each side is
    *  still expected to score (ra / rh). The picks' tracker (trackPick0) and the Projections tab's live numbers (projLive) share it, so the
    *  two never drift apart. null when there is nothing to follow: not live or final, a one-on-one sport, no projected score, a bare 0:00,
