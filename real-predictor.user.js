@@ -24347,18 +24347,21 @@ Answer with the JSON object described by the response format.`;
         //  by the favourite in the 1st half lowered its own chance)
         const k9 = LVL_END_K[LVL_END_K.length - 1], uE = sL <= k9 ? 0 : sL >= LVL_END_TO ? 1 : (sL - k9) / (LVL_END_TO - k9), cp = 1 - LVL_ML_OT * mxs * (1 - uE); if (sL > 0 && uE < 1 && (mNow > 0 ? p0 : 1 - p0) > cp) { const e = v => Math.min(0.9995, Math.max(0.0005, v)), q0 = mNow > 0 ? cp : 1 - cp, q = bd ? phi(zOf(e(q0)) + bd) : q0; if (Math.abs(q - p) >= 0.005) { xo = true; otNote = ' · overtime if it ends level'; } p = q; } // (only where it binds — elsewhere the price to its last digit; the drift trigger never starts a reading on a price only this moved — xo, as otMix's)
       }
-      // (1.70.13, the merge — the lead's decision) A line that stops at regulation can end level: no overtime is in its price, so otMix (which
-      //  brought the measured level end to a 4th quarter while its line counted overtime) never sees it, and the normal's own level chance was
-      //  left — the NBA level at 0:20, 18 % where such games ended level 60 % of the time. Where the line's margin IS the game's — a 4th quarter
-      //  that began level (and only then: with anything between the sides after three a level quarter is no level game), a "Regulation" line —
-      //  basketball's last 2:00 takes lvlEnd's chance for the lead, as one mixture, otMix's: the level end pM at what the line pays on it, the
-      //  rest at what the normal holds of them — every handicap of the ladder alike, so none crosses another (±0.5 is what turns on it: on the
-      //  tuning games, leads 0–3, its log-loss 0.521 → 0.508 [−0.022, −0.002], the level end's own 0.472 → 0.435; ±1.5 to ±5.5 within ±0.003).
-      //  A 3-way's level end is a loss, not the half a two-way line's stake back is: its half taken off at any time, so nothing steps at 2:00.
-      //  The two-way winner, and "+0" with it, gives the stake back on a level end: as it was. Eased into the normal by 2:00, as lvlEnd is.
-      if (HOOPS.has(sport) && regOnly && toEnd && !dbl && (hc ? x !== 0 : threeWay)) {
-        const mu = mNow + mRest, pN = phi((0.5 - mu) / sdM) - phi((-0.5 - mu) / sdM), sL = !before && !inOT && !otNow && !otNext && regMin && mNow === (s2 === 'a' ? a - h : h - a) ? fNow * regMin * 60 : null, pM = sL != null ? lvlEnd(sport, mNow, sL, pN) : pN, H = hc ? cov1(0) : 0.5, Z = hc ? H : 0;
-        if (pM !== pN || H !== Z) { const q = pM * Z + (1 - pM) * Math.max(0, Math.min(1, (p - pN * H) / Math.max(1e-9, 1 - pN))); if (pM !== pN && Math.abs(q - p) >= 0.005) xo = true; p = Math.max(0, Math.min(1, q)); } // (xo: the drift trigger never starts a reading on a price only the measured level end moved)
+      // (1.70.13, the merge — the lead's decision) A line that stops at regulation can end with the GAME level: no overtime is in its price, so
+      //  otMix (which brought the measured level end to a 4th quarter while its line counted overtime) never sees it, and the normal's own
+      //  level chance was left — the NBA level at 0:20, 18 % where such games ended level 60 % of the time. The game ends level at one margin
+      //  of the line's stretch: q0, 0 for a "Regulation" line and a 4th that began level, −(the lead after three) for one that didn't.
+      //  Basketball's last 2:00 takes lvlEnd's chance for the game's lead now, there, as one mixture, otMix's: the level end pM at what the
+      //  line pays on it, the rest at what the normal holds of them — every line of the ladder alike, so none crosses another (the lines that
+      //  turn on it — half a point to either side of q0 —, on the tuning games at leads 0–3: log-loss 0.521 → 0.508 [−0.022, −0.002], a 4th
+      //  with a lead after three alone −0.019 [−0.033, −0.007]; lines 1.5 to 5.5 from it within ±0.003). A line whose stake comes back on
+      //  that very end (+0 and the two-way winner of a 4th that began level) wins as often of the times it is settled: as it was.
+      //  A 3-way's level quarter is a loss, not the half a two-way line's stake back is: its half taken off at any time, so nothing steps at
+      //  2:00. Eased into the normal by 2:00, as lvlEnd is.
+      if (HOOPS.has(sport) && regOnly && toEnd && !dbl) {
+        const mu = mNow + mRest, at = m => phi((m + 0.5 - mu) / sdM) - phi((m - 0.5 - mu) / sdM), tw = !hc && threeWay; if (tw) p = Math.max(0, p - at(0) / 2);
+        const mG = s2 === 'a' ? a - h : h - a, q0 = mNow - mG, H = tw ? (q0 > 0 ? 1 : 0) : cov1(q0);
+        if (!before && !inOT && !otNow && !otNext && regMin && H !== 0.5) { const pN = at(q0), pM = lvlEnd(sport, mG, fNow * regMin * 60, pN); if (pM !== pN) { const q = Math.max(0, Math.min(1, pM * H + (1 - pM) * Math.max(0, Math.min(1, (p - pN * H) / Math.max(1e-9, 1 - pN))))); if (Math.abs(q - p) >= 0.005) xo = true; p = q; } } // (xo: the drift trigger never starts a reading on a price only the measured level end moved)
       }
     }
     if (hc && !dbl && !threeWay && !nhlLvl) p = otMix(p, (u, v) => cov1(s2 === 'a' ? (u - +st0[0]) - (v - +st0[1]) : (v - +st0[1]) - (u - +st0[0])), true); // (1.63.1: a level end goes on to overtime — a written line's price there, never its cover at 0)
