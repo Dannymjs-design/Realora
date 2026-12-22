@@ -130,12 +130,18 @@ const H1 = 3600e3;
   on(gm(3, 2, 10, 31, 85), bA); live(); // (this tab's first box: the moment the last of WIS's starters sat is one it saw)
   on(gm(3, 1, 40, 31, 85), bB); const L1 = live(), n1 = txt(L1.notes);
   // (moved by 1.72.0, C2-4: the note says too whose minutes are trimmed — the cards leave the blowout's words to it, and nothing said why a man's
-  //  minutes were short; both sides' players are cut at 54 up, as they were in 1.71.2)
-  T('5. a rout: one note on the LIVE line — "WIS up 54 · WIS\'s starters on the bench since …, minutes trimmed · DSU\'s starters still on, minutes trimmed"', () => [/^WIS up 54 · WIS's starters on the bench(?: since [^·,]+)?, minutes trimmed · DSU's starters still on, minutes trimmed$/.test(n1), n1 || L1.h.slice(0, 300)]);
+  //  minutes were short; both sides' players are cut at 54 up, as they were in 1.71.2. C3-5: both sides' are said once for the two, by the lead)
+  T('5. a rout: one note on the LIVE line — "WIS up 54, minutes trimmed · WIS\'s starters on the bench since … · DSU\'s starters still on"', () => [/^WIS up 54, minutes trimmed · WIS's starters on the bench(?: since [^·,]+)? · DSU's starters still on$/.test(n1), n1 || L1.h.slice(0, 300)]);
   T('…and floorHeadHtml\'s own line isn\'t said beside it ("all five starters on the bench" once, in the note\'s words)', () => [!/all five starters/.test(n1) && (n1.match(/WIS up 54/g) || []).length === 1, n1]);
   const c1 = (() => { try { return String(S.trackHtml(t1, true, pre)); } catch (e) { return `ERR ${e && e.message}`; } })(), tr1 = (() => { try { return S.trackPick(t1, true, pre, S.cur.game, S.cur.liveBox); } catch { return null; } })();
   T('…her card draws no blowout badge and says no blowout words — her own state: on the bench', () => [!badgeOf(c1) && !/up 54|a blowout|starters sit/i.test(txt(c1)) && /on the bench/.test(txt(c1)), [badgeOf(c1), txt(c1).slice(0, 220)]]);
   T('(guard) the price is the tracker\'s as before: its own line still takes the blowout in', () => [!!tr1 && /a blowout|garbage time|likely done/.test(String(tr1.txt || '')), tr1 && tr1.txt]);
+  // both sides trimmed, whatever the floor: said once, and short enough for two lines on a phone (C3-5: "…, minutes trimmed · …, minutes trimmed" took three)
+  {
+    const all = { 1: atA - 60e3, 2: atA - 60e3, 3: atA - 60e3, 4: atA - 60e3, 5: atA, 26: atA - 600e3, 27: atA - 600e3, 28: atA - 600e3 }, some = (onIds, off) => { on(gm(3, 1, 40, 31, 85), mkBox({ secs: s2, on: onIds, off, at: atB })); return txt(live().notes); };
+    const N = [some([1, 2, 3, 4, 5, 21, 22, 23, 24, 25], { 6: atA - 60e3, 7: atA - 60e3, 8: atA - 60e3, 9: atA - 60e3, 10: atA - 60e3, 26: atA - 600e3, 27: atA - 600e3, 28: atA - 600e3 }), some([6, 7, 8, 9, 10, 24, 25, 26, 27, 28], { ...all, 21: atA - 60e3, 22: atA - 60e3, 23: atA - 60e3 }), some([4, 5, 8, 9, 10, 21, 22, 26, 27, 28], { 1: atA - 60e3, 2: atA - 60e3, 3: atA - 60e3, 6: atA - 600e3, 7: atA - 600e3, 23: atA - 60e3, 24: atA - 60e3, 25: atA - 60e3 })];
+    T('5b. C3-5: both sides trimmed is said once — both fives on: "WIS up 54 · both sides\' starters still on, minutes trimmed"; else "WIS up 54, minutes trimmed · …", at most 116 characters (two lines at 390 px)', () => [N[0] === "WIS up 54 · both sides' starters still on, minutes trimmed" && /^WIS up 54, minutes trimmed · WIS's starters on the bench(?: since [^·,]+)? · DSU: 3 of 5 on the bench$/.test(N[1]) && N[2] === 'WIS up 54, minutes trimmed · WIS: 3 of 5 starters on the bench · DSU: 3 of 5 on the bench' && N.every(x => (x.match(/minutes trimmed/g) || []).length === 1 && x.length <= 116), N]);
+  }
   // at the break between the 3rd and the 4th: the lead and the blowout's own words — no floor read at a break
   on(gm(3, 0, 0, 31, 85), bB); const n2 = txt(live().notes);
   T('…at the break: "WIS up 54 · a blowout: WIS\'s starters likely sit" (blowRest\'s own rule), and DSU\'s "minutes trimmed" (1.72.0, C2-4)', () => [n2 === 'WIS up 54 · a blowout: WIS\'s starters likely sit · DSU\'s starters\' minutes trimmed', n2]);

@@ -6,11 +6,11 @@
 // clock as before), a marker where that line sits; higher lines need more; the pick's own tick reads its own line; never a %; its clock
 // runs with Real's; leaving hides it; the "likely …" words show the line as a whole; a click pins it on its line through a live re-draw,
 // a click elsewhere lets it go; a finger drags along it; no native titles doubling it; only GETs to Real.
-//   node tests/hover.js   (SHOT=<file.png> saves a screenshot of the card)
+//   node tests/hover.js   (SHOT=<file.png> saves a screenshot of the card; RP_FILE=<another copy of the script>)
 // (1.69.0 h1, the watch of DSU @ WIS: the cards said "19:25.0 left" where the tiles said "19:25 left" — the old tenths on every card clock were the defect; every clock is now Real's form: whole seconds, tenths in the last minute)
 const puppeteer = require('puppeteer');
 const fs = require('fs');
-const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
+const script = fs.readFileSync(process.env.RP_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
   .replace('}, 36000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })").replace('const CLOCK_READ_MS = 9000;', 'const CLOCK_READ_MS = 1500;');
 const clock = { running: false, at: 0, left: 0 };
 const players = [['Pascal', 'Siakam', 1, 24, 7, 3.9, 1.6], ['Tyrese', 'Haliburton', 1, 19, 4, 9.1, 2.9], ['Myles', 'Turner', 1, 15, 7.2, 1.5, 1.8], ['Andrew', 'Nembhard', 1, 11, 3.1, 4.6, 1.1], ['Obi', 'Toppin', 1, 9.5, 4.1, 1.2, 0.9],
@@ -25,7 +25,8 @@ const read = { summary: 'CLE by 6.', winner: { team: 'Cleveland Cavaliers', win_
 const T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' } };
 const game = { id: 77, sport: 'nba', season: 2026, status: 'inprogress', awayTeamId: 1, homeTeamId: 2, awayTeam: T[1], homeTeam: T[2], dateTime: new Date(Date.now() - 50 * 60000).toISOString(), period: 2, periodName: '2nd', timeRemainingMinutes: 10, timeRemainingSeconds: 32, awayTeamScore: 22, homeTeamScore: 33, isClosed: false, gameEndDateTime: null };
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
-const stats = () => ({ playerBoxScores: players.map(([f, l, tm, pts, reb, ast], i) => ({ teamId: tm, playerId: 10 + i, player: { firstName: f, lastName: l }, statValues: sv({ min: 13, pts: Math.round(pts / 3), reb: Math.round(reb / 3), ast: Math.round(ast / 3), '3fg': '1/3', stl: 0, blk: 0 }) })),
+let late = false; // (1.72.0: the last seconds of a level game — each player two short of his number)
+const stats = () => ({ playerBoxScores: players.map(([f, l, tm, pts, reb, ast], i) => ({ teamId: tm, playerId: 10 + i, player: { firstName: f, lastName: l }, statValues: sv({ min: late ? 48 : 13, pts: late ? Math.max(0, Math.round(pts) - 2) : Math.round(pts / 3), reb: Math.round(reb / 3), ast: Math.round(ast / 3), '3fg': '1/3', stl: 0, blk: 0 }) })),
   gameBoxScore: { periods: [{ label: '1st', awayTeamScore: 20, homeTeamScore: 31 }], teamBoxScores: [{ teamId: 1, statValues: sv({ '3fg': '3/11', reb: 13, ast: 6, to: 4, fts: '3/4' }) }, { teamId: 2, statValues: sv({ '3fg': '5/12', reb: 17, ast: 9, to: 3, fts: '4/5' }) }] } });
 const page = `<!doctype html><html><head><title>Pacers vs Cavaliers | Real Sports App</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
 const appFetch=window.fetch; setTimeout(()=>appFetch('https://web.realapp.com/games/77/sport/nba/feed',{headers:{'real-request-token':'t'+Date.now()}}),300); setInterval(()=>appFetch('https://web.realapp.com/livefeed/all/feed',{headers:{'real-request-token':'t'+Date.now()}}),2000);</script></body></html>`;
@@ -251,6 +252,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('a finger on the bar reads that point, dragging it along reads further, and the card stays once the finger lifts', v1 != null && v2 != null && +v2 > +v1 && !!c7 && c7.shown && head(c7.txt) === v2 && /tap elsewhere to close/.test(c7.txt), { v1, v2, after: c7 && c7.shown && head(c7.txt) });
   await p.mouse.click(30, 1250); await sleep(300);
   clock.running = false;
+  // 1.72.0 (its third review, C3-2): the last seconds of a level game on a phone — an overtime counted in a player's minutes, so no range and no
+  // gauge: his readout's own words are the tap that opens the card (a phone has no hover, and "OT counted" was explained nowhere)
+  { await p.evaluate(() => { const b = [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('[data-act="hold"]')].find(x => /Hold/.test(x.textContent)); if (b) b.click(); }); await sleep(500); // (Hold: the reading of the 2nd quarter stays the one on screen)
+    late = true; Object.assign(game, { period: 4, periodName: '4th', timeRemainingMinutes: 0, timeRemainingSeconds: 10, awayTeamScore: 108, homeTeamScore: 108 }); await tab('props');
+    const nvAt = () => p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, el = [...r.querySelectorAll('.nv[data-act="gz"]')].find(e => e.getClientRects().length); if (!el) return null; el.scrollIntoView({ block: 'center' }); const q = el.getClientRects()[0], hit = (x, y) => { const e = r.elementFromPoint(x, y); return !!(e && e.closest('.nv') === el); }; return { t: el.innerText, x: q.left + q.width / 2, y: q.top + q.height / 2, h: q.height, hit: hit(q.left + q.width / 2, q.top + q.height / 2), title: el.hasAttribute('title'), gauge: !!el.parentElement.querySelector('.lg') }; });
+    // (the merge) on a desktop the same words answer the mouse, as the gauge's do: the native title is gone from them, so the hover is all there is
+    let m = null; for (const t0 = Date.now(); Date.now() - t0 < 60000 && !(m && /OT counted/.test(m.t)); await sleep(700)) { if (await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, w = r.querySelector('.wrap'); if (w && w.classList.contains('shut')) r.querySelector('.head').click(); return true; })) m = await nvAt(); }
+    if (m) { await p.mouse.move(m.x, m.y, { steps: 3 }); await sleep(400); const c = await card(); check('on a desktop hovering the readout of a line with no gauge opens its card, with no range and nothing about a bar', !!c && c.shown && /On track for/.test(c.txt) && /an overtime is counted in/.test(c.txt) && !/8 times in 10|move along the bar|undefined|NaN|%/.test(c.txt), c && c.txt);
+      await p.mouse.move(m.x, m.y + 260, { steps: 3 }); await sleep(400); const c1 = await card(); check('…and off it the card goes', !!c1 && !c1.shown, c1 && c1.shown); } else check('on a desktop hovering the readout of a line with no gauge opens its card', false, m);
+    await p.setViewport({ width: 390, height: 844, hasTouch: true }); await sleep(800); await tab('props');
+    let n = null; for (const t0 = Date.now(); Date.now() - t0 < 60000 && !(n && /OT counted/.test(n.t)); await sleep(700)) { if (await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, w = r.querySelector('.wrap'); if (w && w.classList.contains('shut')) r.querySelector('.head').click(); return true; })) n = await nvAt(); }
+    check('a level game\'s last seconds: a readout with "OT counted" and no gauge under it can be tapped itself, 40 px tall on a phone, no native title doubling the card', !!n && /OT counted/.test(n.t) && !n.gauge && n.hit && n.h >= 40 && !n.title, n);
+    if (n) { await p.touchscreen.tap(n.x, n.y); await sleep(500); const c = await card(); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace(/\.png$/, '-ot.png') });
+      check('…a tap on it opens the card: what he has, what he is on track for, and that an overtime is counted in — no range, nothing about a bar', !!c && c.shown && /On track for/.test(c.txt) && /an overtime is counted in/.test(c.txt) && /the chance of an overtime counted in them/.test(c.txt) && /tap elsewhere to close/.test(c.txt) && !/8 times in 10|move along the bar|undefined|NaN|%/.test(c.txt), c && c.txt);
+      await sleep(4500); const c1 = await card(); check('…it stays through the live re-draws', !!c1 && c1.shown && /an overtime is counted in/.test(c1.txt), c1 && c1.shown);
+      await p.touchscreen.tap(8, 8); await sleep(500); check('…and a tap elsewhere closes it', (await card())?.shown === false); } }
   console.log(`Claude calls: ${await p.evaluate(() => window.__calls)} · Real methods: ${[...methods].join(',')} · non-GET: ${[...methods].filter(m => m !== 'GET').length}`);
   check('only GETs went to Real', [...methods].every(m => m === 'GET'), [...methods]);
   console.log('errors ' + JSON.stringify(errs));
