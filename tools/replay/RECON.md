@@ -126,7 +126,7 @@ see README.md § "Parse table".
 ## Self-check 2 (rebuilt vs what Real showed live)
 `WORK=… node tools/replay/check_recon.js` — see README.md.
 
-## Players' lines — `{ pb: true }` (RECON v12, `pline.js`, 1.70.13)
+## Players' lines — `{ pb: true }` (RECON v12, `pline.js`, 1.72.0)
 `statesOf(sport, id, { step: 60, pb: true })` (CLI `--pb`, `--jobs=N`) → the strict states above, unchanged, each also with `pb`: player rows in
 the shape of Real's `/stats` → `playerBoxScores` as far as the script reads them ({ playerId, teamId, position, started, statValues [{ type,
 label, value }], player { id, teamId, firstName, lastName, displayName, jersey } }, `src: 'plays'`). `R.pbEnd` the lines after the last play (for the
@@ -180,9 +180,9 @@ women's 0.656 — `recon.js fitpb`: least squares on 370 / 386 TUNE sides) goes 
 none: Real's WNBA team box counted team rebounds (8.7 a side) until Aug 9 2026 and is its players' sum since.
 The other strict columns stay as version 11 has them (its team `fts` tries leave out missed and-1s, which the players' lines count).
 
-The WNBA is rebuilt too since 1.70.13 (four quarters of 10:00; its factors fitted on its whole 2026 season, which is tuning data).
+The WNBA is rebuilt too since 1.72.0 (four quarters of 10:00; its factors fitted on its whole 2026 season, which is tuning data).
 
-## The as-of priors (`asofp.js`, 1.70.13)
+## The as-of priors (`asofp.js`, 1.72.0)
 `priorFor(sport, game, { bf, boxes })`: what each player and side did a game before this one, from the final boxes of the sides' earlier games this season
 (`asof.js`'s leak rule), the league's numbers from games that began 6 h or more before. `per` keys: Real's label, the tries of a made / tried column
 under the script's own `label#2`; ice time in minutes; no percentage, average, rating or +/-. Fitted on every game of the first backfill (all tuning data),

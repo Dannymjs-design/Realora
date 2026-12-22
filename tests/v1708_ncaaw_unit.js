@@ -81,7 +81,7 @@ const S = load(NAMES, { settings: { minConf: 60, learn: true } }), S0 = S;
       [homeRows, [row(SEASON, 60, 70)], [feed(5, 79.6, 63.6), feed(2, 60, 70)]],
     ]) {
       const a = S.hoopsModel(dOf(sport, ...cases), sport), b = O.hoopsModel(dOf(sport, ...cases), sport); n++;
-      if (a && a.pre) delete a.pre.pace; // (1.70.13: the possessions a side the two are expected at, kept beside the points for the model in play — tests/v17013m2_unit.js)
+      if (a && a.pre) delete a.pre.pace; // (1.72.0: the possessions a side the two are expected at, kept beside the points for the model in play — tests/v1720m2_unit.js)
       if (JSON.stringify(a) !== JSON.stringify(b)) { bad++; ex = [sport, a && a.pre, b && b.pre]; }
     }
     T(`(guard) §4 hoopsModel the same as 1.70.5 wherever 1.70.5 had a model (${n} cases, NBA, men's and women's college)`, () => [bad === 0, ex]);

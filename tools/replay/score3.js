@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// score3 (1.70.13) — the scoreboard of run3.js results: accuracy AND stability, sport × family × phase, one result or a candidate paired
+// score3 (1.72.0) — the scoreboard of run3.js results: accuracy AND stability, sport × family × phase, one result or a candidate paired
 // against the base. usage:
 //   node tools/replay/score3.js <base> [<candidate> …] [--md] [--json=<file>] [--sigma=<file>] [--thin[=all]] [--rule=whipsaw|improve|stint]
 //        [--pool] [--fam=T,M,p:pts,…] [--sport=nba,…] [--series-c=5] [--file=<script copy for the Settled rule>] [--mixed]
@@ -34,7 +34,7 @@
 //           layer shows a genuine run in the last 5:00 and overtime (p95, seconds) — only where the results hold --series.
 //   stint   a basketball player's bench stint in a recording (his minutes still for STINT = 3 game minutes or more while the clock runs, then
 //           running again; his count the same, his line open): how far the main line's chance and the projection moved while he sat — the
-//           whipsaw the 1.70.13 audit measured on the card, read off the game itself;
+//           whipsaw the 1.72.0 audit measured on the card, read off the game itself;
 //   (own)   for a player's row the swing and the boomerang also in his own spread (the row's σ), beside the family's.
 // PAIRED. On the games (and rows) both arms priced: Δ = candidate − base, a 90 % interval from 2,000 bootstrap draws over games, fixed seed
 // (score2.js's own). Lower is better for every number here. * marks an interval that excludes zero.

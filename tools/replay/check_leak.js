@@ -3,7 +3,7 @@
 // ids (mechanical only — no model is run):
 //   rows    — every row of each side's as-of history (asof.js) has a real start before the game's start, or — a dated-only row — an ET day
 //             at least one day before the game's ET day;
-//   priors  — (1.70.13) the player / team priors (asofp.js) use only such games' boxes, and the league's numbers only games that began 6 h or
+//   priors  — (1.72.0) the player / team priors (asofp.js) use only such games' boxes, and the league's numbers only games that began 6 h or
 //             more before the start; and, as a black box: with every box from the start on — the game's own first — replaced by nonsense the
 //             priors come out the same to the last digit, while nonsense in one earlier box moves them (the check would see a leak).
 // usage: WORK=… node tools/replay/check_leak.js [N=20] [--sport=nba,…] [--boxes=<bf>,<bf>]   (BF=<folder>: another backfill; --boxes: the

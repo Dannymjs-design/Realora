@@ -1,4 +1,4 @@
-// 1.70.13 (M2) — the live projection anchored: basketball's own scoring model in play as shrunk pace × shrunk points a possession (hoopsRest,
+// 1.72.0 (M2) — the live projection anchored: basketball's own scoring model in play as shrunk pace × shrunk points a possession (hoopsRest,
 // hoopsSeen, hoopsPace0), college's learning step in the same form (glLearn), the same form wired for soccer, the NHL and football and
 // switched off (ANCH.tot, no weight listed: 1.70.12's numbers to the last digit), and football's ball late (GRID_LATE, gridLate,
 // gridBallCap): never 0.0% while the game can still turn.
@@ -7,7 +7,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const { load, check, done } = require('./_script'), { gitShow, noHistory } = require('./_git');
-const { noMarK } = require('./_xs'); // (1.70.13 XS: the whole game's margin at its measured spread in play — its own checks are tests/v17013xs_unit.js)
+const { noMarK } = require('./_xs'); // (1.72.0 XS: the whole game's margin at its measured spread in play — its own checks are tests/v1720xs_unit.js)
 const FILE = process.env.RP_FILE || undefined, SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const has = (n, src = SRC) => new RegExp(`(?:function\\s+${n}\\s*\\(|(?:const|let)\\s+(?:[\\w$]+\\s*=[^\\n]*,\\s*)?${n}\\s*=)`).test(src);
 const NAMES = ['cur', 'liveBase', 'trackPick', 'mdlHoops', 'mdlNow', 'mdlKeep', 'hoopsModel', 'hoopsRest', 'hoopsSeen', 'hoopsPace0', 'glLearn', 'gameOpen', 'ANCH', 'GRID_LATE', 'gridLate', 'gridBallAt', 'csRowsNow', 'fracLeftRaw', 'brief', 'nhlQ', 'flModel'];
@@ -51,7 +51,7 @@ console.log('\n— 2. hoopsRest: the form, its weight, and the pre-game rate alo
   T('2c the NBA\'s split is the pre-game one; college\'s moves toward each side\'s own points a possession', () => { const r = run('nba', { p, pts: 110 }), c = run('ncaam', { p, pts: 110 }), s = 112 / 226; return [near(r.ra / (r.ra + r.rh), s, 1e-12) && c.ra / (c.ra + c.rh) < s - 0.002 && c.ra / (c.ra + c.rh) > s - 0.02, [r.ra / (r.ra + r.rh), c.ra / (c.ra + c.rh)]]; });
   const prior = r => near(r.ra, 56, 1e-9) && near(r.rh, 57, 1e-9) && r.w === 0 && r.how === 'prior';
   T('2d no box: the pre-game rate alone — never raw pace (how \'prior\', weight 0)', () => { const r = run('nba', null); return [prior(r), r]; });
-  T('2e a reading saved before 1.70.13 (no pace kept): the same', () => { const r = run('nba', { p, pts: 110 }, null); return [prior(r), r]; });
+  T('2e a reading saved before 1.72.0 (no pace kept): the same', () => { const r = run('nba', { p, pts: 110 }, null); return [prior(r), r]; });
   T('2f a box more than 10 points off the score: the same; one basket behind: counted, brought up to the score', () => { const far = run('nba', { p, pts: 98 }), near2 = run('nba', { p: p - 1, pts: 108 }), at = run('nba', { p, pts: 110 }); return [prior(far) && near2.how === 'poss' && near(near2.ra + near2.rh, at.ra + at.rh, 0.3), [far, near2]]; });
   const tb = box(p, 50, 60), cut = (lab, v) => tb.map(t => ({ ...t, statValues: v === undefined ? t.statValues.filter(q => q.label !== lab) : t.statValues.map(q => (q.label === lab ? { ...q, value: v } : q)) }));
   T('2g hoopsSeen: possessions a side = tries + 0.44 × free throws − offensive rebounds + turnovers, and the box\'s own points', () => { const b = S.hoopsSeen(tb, g); return [b && near(b.p, 46, 0.6) && b.pts === 110, b]; });
@@ -95,7 +95,7 @@ const CASES = [
 ];
 if (!OLD) noHistory(check, '83a2b52', '§5 the untouched sports against 1.70.12');
 else {
-  const S0 = mk(noMarK(SRC)); // (basketball held to 1.70.12 with the one factor another part of 1.70.13 put on every margin — marSpreadK — off)
+  const S0 = mk(noMarK(SRC)); // (basketball held to 1.70.12 with the one factor another part of 1.72.0 put on every margin — marSpreadK — off)
   const same = (sp, rec, g, tb) => { const go = X => { const B = base(sp, { ...g }, tb, rec, {}, X), t = [{ market: 'Total', pick: `Over ${g.awayTeamScore + g.homeTeamScore + 1.5}`, team: 'game', counts: 'score', confidence: 50, reason: '' }, { market: 'Moneyline', pick: 'AWY', team: 'AWY', counts: 'score', confidence: 50, reason: '' }].map(p => X.trackPick(p, false, rec, g, [], {})); return JSON.stringify([B && { ...B, nhw: undefined, J: undefined }, t]); }; return [go(S0), go(OLD)]; };
   for (const [sp, rec, g, tb] of CASES) T(`(guard) 5a ${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore}: liveBase, the total and the moneyline the same as 1.70.12`, () => { const [a, b] = same(sp, rec, g, tb); return [a === b && a.length > 60, a === b ? 'same' : [a.slice(0, 200), b.slice(0, 200)]]; });
   for (const sp of ['nba', 'wnba']) for (const [el, a, h] of [[10, 17, 25], [REG(sp) / 2, 40, 58], [REG(sp) - 1.5, 90, 92]]) T(`(guard) 5b ${sp} at ${f1(el)} min, ${a}-${h}: the tracker the same as 1.70.12, whatever the box`, () => { const [x, y] = same(sp, recOf(sp), game(sp, el, a, h), box(0.8 * poss(sp, el), a, h)); return [x === y, x === y ? 'same' : [x.slice(0, 200), y.slice(0, 200)]]; });

@@ -1,4 +1,4 @@
-// 1.70.13 (R) — "Needs vs. Normal" beside every live count, and the pace / luck tag. The owner (Dec 21 2026): "show what is actually left to
+// 1.72.0 (R) — "Needs vs. Normal" beside every live count, and the pace / luck tag. The owner (Dec 21 2026): "show what is actually left to
 // hit and how hard it is relative to the pre-game rate — e.g. `Needs 14 in ~22m · 1.15× normal`"; "a tiny status cue when volume and results
 // diverge sharply (e.g. `Fast · Cold` or `High vol · Cold` vs. `Slow · Hot`)"; his rulings: normal is the pre-game rate, a player's "~Xm" his
 // expected minutes left, on a prop card it replaces " · 17:10 left", and "the pace so far points to N" is removed.
@@ -17,7 +17,7 @@
 //   12 display only: the tracker's words and numbers are 1.70.12's byte for byte, and no request to Claude carries the readout; the ★ rows
 //      (.nolog) hold none; the watch log's text carries it as shown
 // The games and readings are made up. RP_FILE=<another copy> runs it on that copy (a name it lacks makes a check wrong, never the file stop).
-//   node tests/v17013r_unit.js
+//   node tests/v1720r_unit.js
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -226,7 +226,7 @@ const BASE = gitShow(BASE_REF);
 
 // ── 12. display only ──
 (async () => {
-  // (the merge: the other parts of 1.70.13 move the tracker's own numbers, so 1.70.12 is no base for this any more: the script itself with the
+  // (the merge: the other parts of 1.72.0 move the tracker's own numbers, so 1.70.12 is no base for this any more: the script itself with the
   //  readout cut out of it — nvOf giving none — is, and proves the same thing for good)
   const cut = SRC.replace('  function nvOf(n, t, isProp, rec) {', '  function nvOf(n, t, isProp, rec) { return null;'), isCut = cut !== SRC;
   {
@@ -260,7 +260,7 @@ const BASE = gitShow(BASE_REF);
       try { a = await run(SRC, sp); b = await run(cut, sp); if (BASE) c = await run(BASE, sp); } catch (e) { err = String(e && e.message).slice(0, 200); } finally { global.Date = RD; }
       const lines = a.join('\n').match(/~\d+% now[^"]{0,120}/g) || [];
       T(`12b. ${sp}, an in-game update: its ${a.length} requests carry the earlier picks' live lines ("~N% now …") and not one word of the readout — byte for byte what they are with nvOf cut out of the script`, () => [!err && isCut && a.length >= 2 && lines.length > 0 && a.join('\u0000') === b.join('\u0000') && !/× normal|Room for \d+ in|Needs \d+ in/.test(a.join('')), err || [a.length, b.length, lines.slice(0, 2)]]);
-      if (c) console.log(`  (${sp}: the ${a.length} in-game requests ${a.join('\u0000') === c.join('\u0000') ? 'are' : 'are not'} 1.70.12's byte for byte — a report, not a check: other parts of 1.70.13 move numbers in them)`);
+      if (c) console.log(`  (${sp}: the ${a.length} in-game requests ${a.join('\u0000') === c.join('\u0000') ? 'are' : 'are not'} 1.70.12's byte for byte — a report, not a check: other parts of 1.72.0 move numbers in them)`);
     }
   }
   // the ★ rows and the watch log

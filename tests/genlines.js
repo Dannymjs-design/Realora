@@ -48,7 +48,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     window.GM_getValue=k=>window.__store[k]===undefined?undefined:JSON.parse(JSON.stringify(window.__store[k])); window.GM_setValue=(k,v)=>{window.__store[k]=JSON.parse(JSON.stringify(v))}; window.GM_deleteValue=k=>{delete window.__store[k]};
     window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.GM_setClipboard=()=>{}; window.GM_info={script:{version:'1.28.0'}}; window.__calls=0;
     window.GM_xmlhttpRequest=o=>{if(['api-web.nhle.com','site.api.espn.com','cdn.nba.com'].some(h=>String(o.url).startsWith('https://'+h+'/'))){setTimeout(()=>o.onerror&&o.onerror({status:0}),5);return {abort(){}};} /* 1.29: the outside scoreboards (the live clock) answer nothing here */ window.__calls++; setTimeout(()=>o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:20000,output_tokens:5000},content:[{type:'text',text:JSON.stringify(READ)}]})}),800)};`.replace('READ', JSON.stringify(read)));
-  await p.evaluateOnNewDocument(require('./_n17013').nLeftSrc); await p.evaluateOnNewDocument(script); // (1.70.13 (R): the readout's clock is whole minutes from 5:00 up — read back to the second by nLeft, tests/_n17013.js)
+  await p.evaluateOnNewDocument(require('./_n1720').nLeftSrc); await p.evaluateOnNewDocument(script); // (1.72.0 (R): the readout's clock is whole minutes from 5:00 up — read back to the second by nLeft, tests/_n1720.js)
   const root = 'document.getElementById("real-predictor").shadowRoot';
   const html = () => p.evaluate(() => document.getElementById('real-predictor')?.shadowRoot?.innerHTML || '');
   const tab = k => p.evaluate(k => { const x = document.getElementById('real-predictor').shadowRoot.querySelector(`button[data-tab="${k}"]`); if (x) x.click(); return !!x; }, k);
@@ -88,7 +88,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     else check('…its fold opens with a click: where the line comes from (the projection, its range never under 0), no "that it doesn\'t happen" chance', fold === null && /From the projection/.test(txt) && !/panel's/.test(txt) && !/range -/.test(txt) && !/that it doesn't happen/.test(txt), txt.slice(0, 140));
   }
   { // the live lines tick with Real's clock between reads
-    // (1.70.13 (M1): a player's line goes by his own minutes, from Real's box — "in ~26m", no clock of its own —, so what ticks is read on Team
+    // (1.72.0 (M1): a player's line goes by his own minutes, from Real's box — "in ~26m", no clock of its own —, so what ticks is read on Team
     //  picks, and the player's lines are read after it: they hold between box reads while the clock runs)
     const byMin = /const plHoops = |function plHoops\(/.test(script); if (byMin) { await tab('team'); await sleep(400); }
     const grab = () => p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, rows = [...r.querySelectorAll('.row[data-gen="1"]')]; const el = rows.map(x => x.querySelector('.lt[data-t="1"]')).filter(Boolean).sort((x, y) => +y.dataset.m - +x.dataset.m)[0]; return el ? [window.__nLeft(el).lc, el.querySelector('.lp')?.textContent, el.dataset.s, el.dataset.hd || ''] : null; });
@@ -105,13 +105,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     //  2 runs in 3 on 1.71.1 too)
     for (let i = 0; i < 40; i++) { await sleep(500); const g = await grab(); if (g && +s0 - +g[2] >= 2) break; }
     let a = null, b2 = null;
-    for (let i = 0; i < 8; i++) { a = await grab(); await sleep(1300); /* (1.70.0: the clock in Real's form — whole seconds since 1.69.0 (h1) —, so 1.3 s apart as combos.js: 0.7 s can fall inside one second shown) */ b2 = await grab(); if (a && b2 && a[2] === b2[2] && a[0] !== b2[0]) break; /* (1.70.13: until a pair of one read has the clock moved — the panel's clock may wait a second or two under Real's number, 1.69.0 (L2) —; one that stands still fails all eight) */ }
+    for (let i = 0; i < 8; i++) { a = await grab(); await sleep(1300); /* (1.70.0: the clock in Real's form — whole seconds since 1.69.0 (h1) —, so 1.3 s apart as combos.js: 0.7 s can fall inside one second shown) */ b2 = await grab(); if (a && b2 && a[2] === b2[2] && a[0] !== b2[0]) break; /* (1.72.0: until a pair of one read has the clock moved — the panel's clock may wait a second or two under Real's number, 1.69.0 (L2) —; one that stands still fails all eight) */ }
     check('…their live lines\' clock and projection move on their own while Real\'s clock runs, as Claude\'s do (1.38: a count held from Real\'s box — data-hd — keeps its projection until the next box — only its clock is checked)', !!a && !!b2 && a[2] === b2[2] && a[0] !== b2[0] && (!!a[3] || a[1] !== b2[1]), { before: a, after: b2 });
     if (byMin) {
       await tab('props'); await sleep(400);
       const his = () => p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; return { box: [...r.querySelectorAll('.row[data-gen="1"] .lt')].map(x => x.dataset.s).join(), clk: (r.querySelector('.gclk, .hgclk') || {}).textContent || '', rows: [...r.querySelectorAll('.row[data-gen="1"] .trk')].filter(x => x.querySelector('.lt')).map(x => ((x.textContent.match(/ in ~\d+m/) || ['no minutes: ' + x.textContent.slice(0, 60)])[0]) + '|' + (x.querySelector('.lt .lp') || {}).textContent) }; });
       let u = null, v = null; for (let i = 0; i < 8; i++) { u = await his(); await sleep(1300); v = await his(); if (u.box === v.box && u.clk !== v.clk) break; }
-      check('…and a player\'s own lines hold between box reads while the game clock runs: his minutes left ("in ~26m") and his projection (1.70.13)', u.box === v.box && u.clk !== v.clk && u.rows.length >= 1 && u.rows.filter(x => / in ~\d+m\|/.test(x)).length >= 3 && u.rows.every(x => / in ~\d+m\||must stay under/.test(x)) /* (an Under with no room left asks for nothing in his minutes: it says so with the game's clock) */ && u.rows.map(x => x.replace(/\d+:\d\d left/, '')).join() === v.rows.map(x => x.replace(/\d+:\d\d left/, '')).join(), { before: u, after: v });
+      check('…and a player\'s own lines hold between box reads while the game clock runs: his minutes left ("in ~26m") and his projection (1.72.0)', u.box === v.box && u.clk !== v.clk && u.rows.length >= 1 && u.rows.filter(x => / in ~\d+m\|/.test(x)).length >= 3 && u.rows.every(x => / in ~\d+m\||must stay under/.test(x)) /* (an Under with no room left asks for nothing in his minutes: it says so with the game's clock) */ && u.rows.map(x => x.replace(/\d+:\d\d left/, '')).join() === v.rows.map(x => x.replace(/\d+:\d\d left/, '')).join(), { before: u, after: v });
     }
     clock.running = false;
   }

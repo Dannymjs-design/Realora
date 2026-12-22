@@ -1,4 +1,4 @@
-// 1.70.13 (AP) — the four wording items the owner approved, and 4th-quarter lines without overtime. The owner (Dec 21 2026): "Four wording
+// 1.72.0 (AP) — the four wording items the owner approved, and 4th-quarter lines without overtime. The owner (Dec 21 2026): "Four wording
 // items: Approved—use your proposed replacements"; "4th-quarter OT rule: Exclude OT for 4Q lines (keep OT included for 2H) to match standard
 // sportsbook grading, and update the label accordingly"; "Yes, apply the no-overtime 4th-quarter rule to football as well as basketball (and
 // keep 2H / rest-of-game including OT for both)". Checks (each fails on 1.70.12 — RP_FILE=<that copy> — but those marked (guard)):
@@ -14,7 +14,7 @@
 //   7. the combos: a 4th-quarter leg stops at regulation, a half carries the overtime;
 //   8. prdSplit (the mean overtime points on the 2nd half only) and the Periods box's labels;
 //   9. the wording items, through the real briefing path, by league, with and without a model; the review's rules.
-//   node tests/v17013ap_unit.js   (RP_FILE=<another copy> runs it against that copy)
+//   node tests/v1720ap_unit.js   (RP_FILE=<another copy> runs it against that copy)
 'use strict';
 const fs = require('fs'), path = require('path');
 const { load, check, done } = require('./_script');
@@ -28,9 +28,9 @@ const L1 = s => load(NAMES.filter(n => has(s, n)), { settings: { minConf: 75, to
 const S = L1(SRC), B = BASE_SRC ? L1(BASE_SRC) : null;
 for (const n of NAMES) if (!(n in S)) S[n] = () => null; // (a copy without a piece: its checks wrong, never the file stopped)
 /* The rule itself changes no maths, so every price it leaves alone is held to 1.70.12's last digit (sections 3 and 4). Three other parts of
- * 1.70.13 do move prices, so for that comparison alone each is taken out where it is (the merge): basketball's margin spread in play — S0, the
- * script with that one factor off (tests/_xs.js; its checks are tests/v17013xs_unit.js) —, college's learning step between readings — noLearn in
- * both builds (tests/v17013m2_unit.js) —, and a level 4th's measured level end in its last 2:00 — those spreads left out here, tests/v17013mg_unit.js. */
+ * 1.72.0 do move prices, so for that comparison alone each is taken out where it is (the merge): basketball's margin spread in play — S0, the
+ * script with that one factor off (tests/_xs.js; its checks are tests/v1720xs_unit.js) —, college's learning step between readings — noLearn in
+ * both builds (tests/v1720m2_unit.js) —, and a level 4th's measured level end in its last 2:00 — those spreads left out here, tests/v1720mg_unit.js. */
 const { noMarK } = require('./_xs');
 const S0 = L1(noMarK(SRC)), NL = sp => (/^ncaa[mw]$/.test(sp) ? { noLearn: true } : undefined);
 for (const n of NAMES) if (!(n in S0)) S0[n] = () => null;
@@ -107,7 +107,7 @@ for (const X of [S, B]) if (X && X.pboxSave) { try { for (const [n, v] of [[2, 1
       A.forEach((t, i) => { const x = track(S, sp, g, r, t, false, [], rec), o = track(S, sp, g, r, R[i], false, [], rec), x0 = track(S0, sp, g, r, t, false, [], rec, NL(sp)), y = track(B, sp, g, r, R[i], false, [], rec, NL(sp)), z = track(B, sp, g, r, t, false, [], rec), z0 = NL(sp) ? track(B, sp, g, r, t, false, [], rec, NL(sp)) : z; n++; if (/Winner/.test(t.market)) { nW++; if (x0.p !== z0.p || x0.txt !== z0.txt) badW.push(`${sp} ${m}:${s} ${a}-${h}: ${say(x0)} ≠ ${say(z0)}`); return; } /* (a two-way winner: 1.70.12 priced a level end as the stake back whichever way — below) */ if (JSON.stringify(x) !== JSON.stringify(o)) badO.push(`${sp} ${m}:${s} ${a}-${h} ${t.market} ${t.pick}: ${say(x)} ≠ ${say(o)}`); const lvl4 = !/^n(fl|caaf)$/.test(sp) && /Spread/.test(t.market) && m < 2 && sumTo(xs, 3)[0] === sumTo(xs, 3)[1]; if (lvl4) nL++; else if (JSON.stringify(x0) !== JSON.stringify(y)) bad.push(`${sp} ${m}:${s} ${a}-${h} ${t.market} ${t.pick}: ${say(x0)} ≠ ${say(y)}`); if (z && x && Math.abs(z.p - x.p) > 0.005) nMoved++; if (x && /overtime/.test(x.txt)) bad2.push(say(x)); });
     }
     T(`3. every 4th-quarter total, spread and team total on a grid (${n - nW}: five leagues, the 4th from its start to 0:03, a pre-game and an in-game reading) is the same line's with "Regulation" in its market, to the letter, and none says "overtime"; ${nMoved} of them moved from 1.70.12's by half a point or more`, () => [n - nW > 500 && !badO.length && nMoved > 20 && !bad2.length, badO.slice(0, 3).concat(bad2.slice(0, 2))]);
-    T(`3. …and that is 1.70.12's own price of a regulation-only 4th quarter ("4th Quarter Regulation Total"), ${n - nW - nL} of them: the rule, and no new maths (${nL} spreads of a basketball 4th that began level, in its last 2:00, take the measured level end — tests/v17013mg_unit.js)`, () => [n - nW - nL > 450 && nL < 80 && !bad.length && nMoved > 20, bad.slice(0, 3)]);
+    T(`3. …and that is 1.70.12's own price of a regulation-only 4th quarter ("4th Quarter Regulation Total"), ${n - nW - nL} of them: the rule, and no new maths (${nL} spreads of a basketball 4th that began level, in its last 2:00, take the measured level end — tests/v1720mg_unit.js)`, () => [n - nW - nL > 450 && nL < 80 && !bad.length && nMoved > 20, bad.slice(0, 3)]);
     T(`3. (guard) a 4th quarter's two-way winner on the same grid (${nW}): 1.70.12's chance and words while the quarter runs — a level end was an even chance there, the stake back here (its likely range now stays in the last seconds level: the end is fixed)`, () => [nW > 100 && !badW.length, badW.slice(0, 5)]);
     // 4. everything but a 4th quarter: 1.70.12's to the letter
     const OTH = { nba: ['1st Half', '2nd Half', '1st Quarter', '2nd Quarter', '3rd Quarter', ''], wnba: ['1st Half', '2nd Half', '3rd Quarter', ''], ncaaw: ['1st Half', '2nd Half', '3rd Quarter', ''], ncaam: ['1st Half', '2nd Half', ''], nfl: ['1st Half', '2nd Half', '1st Quarter', '3rd Quarter', ''], ncaaf: ['2nd Half', '3rd Quarter', ''], nhl: ['1st Period', '3rd Period', ''], soccer: ['1st Half', '2nd Half', ''], mlb: ['1st Inning', 'First 5 Innings', ''] };

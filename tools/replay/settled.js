@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// settled (1.70.13) — 1.70.12 (s)'s Settled headline replayed offline over a game's raw head series: the ticker's slide between renders,
+// settled (1.72.0) — 1.70.12 (s)'s Settled headline replayed offline over a game's raw head series: the ticker's slide between renders,
 // Real's reads every c seconds (plus every score and period start), and the SCRIPT'S OWN rule (sldStep / sldSig / sldOt / sldRule, loaded
 // from a script copy by tests/_script.js) decided once a second on the value drawn — the "displayed" number the owner sees. Ported from the
 // scratch replay that made 1.70.12's published table (its seriesC / settleBuilt and anal.js's flips / runsOf, word for word).

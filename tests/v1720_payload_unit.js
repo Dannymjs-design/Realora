@@ -1,37 +1,37 @@
-// 1.70.13 — the release's payload test. The owner (Dec 21 2026): "Do not alter any outgoing Claude prompt wording or fields in 1.70.13 (run
+// 1.72.0 — the release's payload test. The owner (Dec 21 2026): "Do not alter any outgoing Claude prompt wording or fields in 1.72.0 (run
 // the full payload comparison test against 1.70.12)", and of four wording items "Approved—use your proposed replacements". Every request a
 // stand-in Claude is sent — the reading, the check (a deep reading), the picks and the review, before the start and in play, standard and
 // deep, run()'s in-game path (readingSteps: an earlier reading's held and keep lines, a drift update's moved lines, the halftime second
 // look), a seeded learner, a game with no SCORING MODEL — by this build and by 1.70.12 on main (83a2b52), for made-up games in Real's
 // shapes, the eight leagues of tests/v17012_payload_unit.js and baseball. Each is 1.70.12's byte for byte (the whole JSON body: the system
 // prompt, the schema, every field) but for
-//   (a) the four items, each asserted where it belongs, as often as it belongs, and nowhere else, and undone (tests/_v17013.js) before the
+//   (a) the four items, each asserted where it belongs, as often as it belongs, and nowhere else, and undone (tests/_v1720.js) before the
 //       comparison:
 //       1. SCORING MODEL's one-sided-game line — the NBA, the WNBA, women's college, wherever the briefing goes; never men's college (its
 //          points carry the edge), never another sport;
 //       2. HOME & ROAD SCORING's heading for a basketball game with no SCORING MODEL — only there; with a model the heading is 1.70.9's;
 //       3. the last sentence of SCORING MODEL's first line — basketball only: men's college "already hold", the other three "do not hold";
 //       4. GRADE_SYSTEM's overtime sentences — every sport's review (one system prompt), no other request;
-//   (b) THE NUMBER MASK below: the lines whose NUMBERS 1.70.13's maths may move. Everything in such a line that is not a number in a listed
+//   (b) THE NUMBER MASK below: the lines whose NUMBERS 1.72.0's maths may move. Everything in such a line that is not a number in a listed
 //       place is still compared byte for byte, a line not listed is compared whole, no number of a pre-game reading, its check, its picks or
 //       its review may move at all, and the test prints how many lines it masked and how many really differed.
 // And, apart from the mask, the one thing the 4th-quarter rule itself moves in a request (d3.): an earlier 4th-quarter pick held late in the
 // game, whose chance now — and the tracker's own words beside it, " · overtime if it ends level" — follow the rule; a 2nd-half pick's line
 // beside it is 1.70.12's byte for byte.
-//   node tests/v17013_payload_unit.js   (RP_FILE=<another copy> compares that copy with 1.70.12)
+//   node tests/v1720_payload_unit.js   (RP_FILE=<another copy> compares that copy with 1.70.12)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
-const { V17013S, V17013U, items13, MASK, maskLine, sameText, LIVE_RE } = require('./_v17013');
+const { V1720S, V1720U, items13, MASK, maskLine, sameText, LIVE_RE } = require('./_v1720');
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const BASE_REF = '83a2b52', BASE_SRC = gitShow(BASE_REF); // (1.70.12 on main)
 const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, false, `threw: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`); } check(what, !!r[0], r[1]); };
 const count = (t, s) => String(t).split(s).length - 1;
 
-/* THE NUMBER MASK — MASK, maskLine, sameText — is tests/_v17013.js's, the one place: the older payload tests compare a request of a reading made
+/* THE NUMBER MASK — MASK, maskLine, sameText — is tests/_v1720.js's, the one place: the older payload tests compare a request of a reading made
  * in play on the same listed places (eq13), and no other. */
 // ---------- the clock held still
 const RealDate = Date, T0 = RealDate.parse('2026-12-02T20:00:00Z');
@@ -56,7 +56,7 @@ const finalsOf = (sport, tid, gen) => Array.from({ length: 12 }, (_, i) => { con
 const mkD = (sport, o = {}) => {
   const s = SEASON(sport), n0 = sport === 'nfl' || sport === 'ncaaf' ? [17, 10] : [30, 15];
   const sched = { [A]: [...rows(sport, n0[0], s - 1, GEN[sport][0]), ...rows(sport, n0[1], s, GEN[sport][0])], [H]: [...rows(sport, n0[0], s - 1, GEN[sport][1]), ...rows(sport, n0[1], s, GEN[sport][1])] };
-  if (o.noModel) sched[A] = []; // (1.70.13: a side with no listed game and no season feed — hoopsModel gives none, HOME & ROAD SCORING still stands)
+  if (o.noModel) sched[A] = []; // (1.72.0: a side with no listed game and no season feed — hoopsModel gives none, HOME & ROAD SCORING still stands)
   const game = { id: 1, sport, season: s, seasonType: 'regularseason', status: o.live ? 'inprogress' : 'scheduled', dateTime: NOW.toISOString(), awayTeamId: A, homeTeamId: H, awayTeam: TM[A], homeTeam: TM[H], ...(o.game || {}) };
   return { game, live: !!o.live, stats: o.stats || null, teamIds: [A, H], deep: {}, key: [], feeds: [], players: { players: [] }, extra: { pastTalk: {}, tags: {}, pbp: {} },
     teamData: [{ team: TM[A] }, { games: finalsOf(sport, A, GEN[sport][0]) }, TM[A], { team: TM[H] }, { games: finalsOf(sport, H, GEN[sport][1]) }, TM[H]], teamFeeds: [{ games: [] }, { games: [] }], flow: { sched, perTeam: {}, sums: {} }, posts: { posts: [] }, postComments: [], polls: [] };
@@ -107,7 +107,7 @@ async function requests(src, sport, o) {
   return { sink, br };
 }
 /** run()'s in-game path (readingSteps) after a pre-game reading with shown picks, and that reading's review; or a learner seeded first */
-async function stepsRun(src, sport, o = {}) { // (1.70.13: o.picks — the pre-game reading's picks; o.g / o.stats — the game in play; o.drift — a drift update, its moved lines; o.kind 'half' — the halftime second look)
+async function stepsRun(src, sport, o = {}) { // (1.72.0: o.picks — the pre-game reading's picks; o.g / o.stats — the game in play; o.drift — a drift update, its moved lines; o.kind 'half' — the halftime second look)
   const sink = [], store = { settings: { ...settings } }, S = mkS(sport, sink, src, store, false, o.picks || PICKS_OF(sport));
   await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
   const save = (i, d, res, live) => { const g = d.game, rec = { at: T0 - (6 - i) * 3600e3, ver: 'x', start: g.dateTime, kind: live ? 'live' : 'pre', sport, label: 'AWY @ HOM', names: { a: ['AWY', 'Aways'], h: ['HOM', 'Homes'] }, bar: 60, pred: res.pred }; store[`pred:${sport}:${100 + i}`] = rec; return rec; };
@@ -147,9 +147,9 @@ const one = (sport, X, Y, tally, pre = false) => {
   for (const f of F4) if (c[f] !== want[f]) return [false, { kind: k, why: `item ${f}: ${c[f]} where ${want[f]} belongs` }];
   if (cr.i1 + cr.i2 + cr.i3pts + cr.i3no || (c.i4 && items13(xu).i4)) return [false, { kind: k, why: 'an item outside its place (a briefing sentence in the system prompt, or the review\'s sentence in the user content)' }];
   if (want.i1 && !xu.includes(` — this margin holds the league's home edge, HOM ${EDGE[sport]}, which the Before tip points leave out)`)) return [false, { kind: k, why: `item 1 without the league's own edge, HOM ${EDGE[sport]}` }];
-  if (V17013S(xr) !== yr) return [false, { kind: k, field: 'system / schema / settings', ...at(V17013S(xr), yr) }];
-  const R = sameText(V17013U(xu, sport), yu); totals.n++; totals.lines += R.lines; totals.moved += R.moved; movedBy[sport] = (movedBy[sport] || 0) + R.moved;
-  if (R.moved) { const a = V17013U(xu, sport).split('\n'), b = yu.split('\n'); a.forEach((l, i) => { if (l !== b[i] && /^- Jo Starr /.test(l) && /^- Jo Starr /.test(b[i] || '')) movedPl[sport] = (movedPl[sport] || 0) + 1; }); }
+  if (V1720S(xr) !== yr) return [false, { kind: k, field: 'system / schema / settings', ...at(V1720S(xr), yr) }];
+  const R = sameText(V1720U(xu, sport), yu); totals.n++; totals.lines += R.lines; totals.moved += R.moved; movedBy[sport] = (movedBy[sport] || 0) + R.moved;
+  if (R.moved) { const a = V1720U(xu, sport).split('\n'), b = yu.split('\n'); a.forEach((l, i) => { if (l !== b[i] && /^- Jo Starr /.test(l) && /^- Jo Starr /.test(b[i] || '')) movedPl[sport] = (movedPl[sport] || 0) + 1; }); }
   for (const f of ['masked', 'differed']) for (const [nm, n] of Object.entries(R[f])) totals[f][nm] = (totals[f][nm] || 0) + n;
   if (!R.ok) return [false, { kind: k, field: 'the user content', why: R.why, here: R.here, there: R.there }];
   if (pre && R.moved) return [false, { kind: k, field: 'the user content', why: 'a number of a pre-game request moved — the mask is for readings made in play', differed: R.differed }];
@@ -265,14 +265,14 @@ const one = (sport, X, Y, tally, pre = false) => {
         return [a.every((l, i) => b[i].includes(OT) && !l.includes(OT) && l !== b[i] && maskLine(l).t === maskLine(b[i].replace(OT, '')).t), { now: a[0], was: b[0] }];
       });
       T(`d3. ${sport}: …the held 2nd-half line beside it is 1.70.12's byte for byte, its overtime note there`, () => { const a = L(x, h2), b = L(y, h2); return [a.length > 0 && a.join('\n') === b.join('\n') && a[0].includes(OT), { now: a[0], was: b[0] }]; });
-      T(`d3. ${sport}: …and the rest of that request, every other line, is 1.70.12's${sport === 'nba' ? ' but for the mask\'s numbers (basketball\'s blend in play)' : ''}`, () => { const cut = u => u.split('\n').filter(l => !q4.test(l)).join('\n'), u = V17013U(cut(x), sport), v = cut(y), S = sport === 'nba' ? sameText(u, v) : { ok: u === v }; return [S.ok && x.split('\n').length === y.split('\n').length, { ...S, ...at(u, v) }]; });
+      T(`d3. ${sport}: …and the rest of that request, every other line, is 1.70.12's${sport === 'nba' ? ' but for the mask\'s numbers (basketball\'s blend in play)' : ''}`, () => { const cut = u => u.split('\n').filter(l => !q4.test(l)).join('\n'), u = V1720U(cut(x), sport), v = cut(y), S = sport === 'nba' ? sameText(u, v) : { ok: u === v }; return [S.ok && x.split('\n').length === y.split('\n').length, { ...S, ...at(u, v) }]; });
     }
   }
   // ================= e. the system prompts and the schemas themselves
   {
     const N = ['READING_SYSTEM', 'PICKS_SYSTEM', 'GRADE_SYSTEM', 'READING_SCHEMA', 'PICKS_SCHEMA', 'GRADE_SCHEMA'], a = load0(N, {}, { src: SRC }), b = load0(N, {}, { src: BASE_SRC });
     for (const n of N.filter(x => x !== 'GRADE_SYSTEM')) T(`e. ${n} byte for byte 1.70.12's`, () => { const x = typeof a[n] === 'string' ? a[n] : JSON.stringify(a[n]), y = typeof b[n] === 'string' ? b[n] : JSON.stringify(b[n]); return [x.length > 500 && x === y, at(x, y)]; });
-    T('e. GRADE_SYSTEM (one prompt, every sport\'s review — tennis, UFC and golf too): 1.70.12\'s byte for byte once item 4\'s two sentences are put back at their one place', () => [items13(a.GRADE_SYSTEM).i4 === 1 && a.GRADE_SYSTEM !== b.GRADE_SYSTEM && V17013S(a.GRADE_SYSTEM) === b.GRADE_SYSTEM, at(V17013S(a.GRADE_SYSTEM || ''), b.GRADE_SYSTEM || '')]);
+    T('e. GRADE_SYSTEM (one prompt, every sport\'s review — tennis, UFC and golf too): 1.70.12\'s byte for byte once item 4\'s two sentences are put back at their one place', () => [items13(a.GRADE_SYSTEM).i4 === 1 && a.GRADE_SYSTEM !== b.GRADE_SYSTEM && V1720S(a.GRADE_SYSTEM) === b.GRADE_SYSTEM, at(V1720S(a.GRADE_SYSTEM || ''), b.GRADE_SYSTEM || '')]);
     T('e. …which grade a 4th quarter in basketball and football without overtime (a player\'s too), a 2nd half and the rest of the game with it', () => [/In basketball and football a 2nd-half or rest-of-the-game market counts it too\./.test(a.GRADE_SYSTEM) && /a 4th-quarter market in basketball and football \(a player's too\), and in hockey and baseball a market on one period or on some innings — is graded without it\./.test(a.GRADE_SYSTEM) && !/2nd-half, 4th-quarter/.test(a.GRADE_SYSTEM), null]);
     const g = require('./_prd_golden').PRD_GOLDEN; let n = 0, bad = [];
     for (const sp of HOOPS4) { const S = load0(['prdBrief', 'prdPicksLine'], {}, { src: SRC }), B = load0(['prdBrief', 'prdPicksLine'], {}, { src: BASE_SRC }), t = { A: 'AWY', H: 'HOM', a: 70, h: 76 }; for (const [x, y] of [[S.prdBrief(sp, null), B.prdBrief(sp, null)], [S.prdBrief(sp, t), B.prdBrief(sp, t)], [S.prdPicksLine(sp), B.prdPicksLine(sp)]]) { n++; if (x !== y || !x) bad.push(`${sp}: ${x.slice(0, 80)}`); } if (S.prdPicksLine(sp) !== g[sp].picks) bad.push(`${sp}: not the golden line`); }

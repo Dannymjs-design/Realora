@@ -106,7 +106,7 @@ const B = (S, k) => S.sldOf ? S.sldOf(`nba:5|${k}`) : null;
   if (!BASE) noHistory(check, 'dce1821', 'the prices against 1.70.10');
   else {
     const mk = src => load0(['cur', 'settings', 'trackPick'], { settings: { minConf: 60, totalsHigh: true } }, { src });
-    const X = mk(require('./_xs').noMarK(SRC)), Y = mk(BASE); // (1.70.13 XS: the whole game's margin at its measured spread in play off — its own checks are tests/v17013xs_unit.js)
+    const X = mk(require('./_xs').noMarK(SRC)), Y = mk(BASE); // (1.72.0 XS: the whole game's margin at its measured spread in play off — its own checks are tests/v1720xs_unit.js)
     const NMx = sp => ({ a: ['AWY', 'Aways'], h: ['HOM', 'Homes'] });
     const G = (sp, x) => ({ id: 7, sport: sp, season: 2027, seasonType: 'regularseason', status: 'inprogress', isClosed: false, homeTeamId: 2, awayTeamId: 1, awayTeam: { id: 1, sport: sp, key: 'AWY', name: 'Aways' }, homeTeam: { id: 2, sport: sp, key: 'HOM', name: 'Homes' }, ...x });
     const R = (sp, pts, picks) => ({ at: Date.now() - 3 * 3600e3, ver: 'test', kind: 'pre', sport: sp, label: 'AWY @ HOM', names: NMx(sp), frac: 1, fracRaw: 1, bar: 60, live: null,

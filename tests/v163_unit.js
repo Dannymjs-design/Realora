@@ -8,7 +8,7 @@
 //       on track for (pjhist), shown beside its "on track for"
 // The fixtures are made up.   Run: node tests/v163_unit.js   (V163_FILE = an older copy runs it on one)
 'use strict';
-const { load: load17 } = require('./_script'), { nrLoad } = require('./_n17013'), load0 = nrLoad(load17); // (1.70.13 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n17013.js)
+const { load: load17 } = require('./_script'), { nrLoad } = require('./_n1720'), load0 = nrLoad(load17); // (1.72.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1720.js)
 const FILE = process.env.V163_FILE || undefined;
 const L = (names, store = {}, o = {}) => load0(names, store, { file: FILE, ...o });
 const SRC = require('fs').readFileSync(FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
@@ -78,7 +78,7 @@ part('[4] the live projection\'s high, low and average', () => {
   // (1.69.0 (k): the high / low / avg leave the card's text for the hover of its "on track for" number, in the same words — the user's "Yes go with the recommendation"; it was " · high 230.0 · low 210.0 · avg 220.0" after the number)
   check('[4] in the hover of the card\'s "on track for" (never in its text)', /on track for 210\.0/.test(html) && !/high 230/.test(html) && /<b class="lp[^"]*" title="[^"]*high 230\.0 · low 210\.0 · avg 220\.0/.test(raw), raw);
   // (1.65.0 (a): liveNumsHtml takes a second argument, a prop's minutes and fouls — tests/v165a_unit.js)
-  check('[4] …and never on a tile (1.63.5: the Spread / Total tiles list their lines and chances now — the high / low / avg stay on the cards)', /function liveNumsHtml\(n0(?:, pm = null)?(?:, warn = '')?(?:, nv = null)?\) \{/.test(SRC) && !/if \(tile\) return/.test(SRC)); // (1.70.13 (R): a fourth argument, the readout — nvOf)
+  check('[4] …and never on a tile (1.63.5: the Spread / Total tiles list their lines and chances now — the high / low / avg stay on the cards)', /function liveNumsHtml\(n0(?:, pm = null)?(?:, warn = '')?(?:, nv = null)?\) \{/.test(SRC) && !/if \(tile\) return/.test(SRC)); // (1.72.0 (R): a fourth argument, the readout — nvOf)
   check('[4] kept in storage so a reload keeps it (the game\'s numbers only — no team, no price)', !!(store.pjhist && store.pjhist['nba:9']) && !/odds|price/i.test(JSON.stringify(store.pjhist)), store.pjhist);
   const M = (have, more, who, secs = 1500) => ({ wk: 'nba:9|w|T|spread|score|game', pj: 1, have, more, kind: 'margin', who, oth: who === 'BOS' ? 'NYK' : 'BOS', secs });
   X.pjSee(M(2, 4, 'BOS'), t0); X.pjSee(M(1, 1, 'BOS', 1479), t0 + 21000); X.pjSee(M(5, 3, 'BOS', 1458), t0 + 42000); X.pjSee(M(-2, -4, 'NYK', 1437), t0 + 63000);

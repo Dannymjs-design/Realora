@@ -60,11 +60,11 @@ const onScreen = (S, rec, g, x = {}) => Object.assign(S.cur, { data: rec, preds:
   T('D1. …0-11 the other way: MIN about 13 up, not 24.6', () => { const r = at(1, 10, 3, 0, 11); return [Math.abs(r.mg - r.base) < 2.5, r]; });
   T('D1. …37-19 with 3:58 left in the 1st (the watch\'s s25): about 18, not 31.8', () => { const r = at(1, 3, 58, 37, 19); return [Math.abs(r.mg - r.base) < 2.5, r]; });
   T('D1. …60-50 at the half: about 9.8, not 13.2', () => { const r = at(3, 12, 0, 60, 50); return [Math.abs(r.mg - r.base) < 1.5, r]; });
-  // (1.70.13: the level is anchored — Actual + shrunk pace × shrunk points a possession, hoopsRest — and with no team box on hand, as here, the
+  // (1.72.0: the level is anchored — Actual + shrunk pace × shrunk points a possession, hoopsRest — and with no team box on hand, as here, the
   //  pre-game rate alone: 228.4 at 11-0, 244.4 at 37-19, 223.6 at 60-50, where raw pace at 40 minutes of prior had 230.0, 259.3 and 222.2)
   T('D1. the total is what is banked plus the pre-game rate over the time left (228.4 at 11-0, 244.4 at 37-19, 223.6 at 60-50 — within half a point; raw pace had 259.3 at 37-19)', () => { const t = [at(1, 10, 3, 11, 0).tot, at(1, 3, 58, 37, 19).tot, at(3, 12, 0, 60, 50).tot]; return [Math.abs(t[0] - 228.4) < 0.5 && Math.abs(t[1] - 244.4) < 0.5 && Math.abs(t[2] - 223.6) < 0.5, t]; });
   T('(guard) D1. late and close the margin is the score\'s (100-98 with 2:00 left: LAL by 2)', () => { const r = at(4, 2, 0, 100, 98); return [Math.abs(r.mg + 2) < 0.3, r]; });
-  // (1.70.13: HOOPS_SPLIT — the split on a tenth of raw pace's weight — is gone with it: each side's own points a possession at ANCH.tot's mdl.s,
+  // (1.72.0: HOOPS_SPLIT — the split on a tenth of raw pace's weight — is gone with it: each side's own points a possession at ANCH.tot's mdl.s,
   //  none listed for the NBA and the WNBA — the pre-game split as it is; both steps call the one hoopsRest)
   T('D1. hoopsModel\'s in-game step and the tile\'s share one step (hoopsRest), its split never moved by the NBA\'s and the WNBA\'s score', () => [typeof S.hoopsRest === 'function' && !!S.ANCH && S.ANCH.tot.nba.mdl.s === undefined && S.ANCH.tot.wnba.mdl.s === undefined && (SRC.match(/\{ ra, rh, w, how \} = hoopsRest\(sc, expA, expH, share, el, M, sport, /g) || []).length === 2, 'source']);
 }

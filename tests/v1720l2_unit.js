@@ -1,4 +1,4 @@
-// 1.70.13 (L2) — the live box reads timed to Real's own box's steps (rh*, beside boxFastTick). Real refreshes a basketball game's box every 10
+// 1.72.0 (L2) — the live box reads timed to Real's own box's steps (rh*, beside boxFastTick). Real refreshes a basketball game's box every 10
 // or 15 s (the NBA) or 30 s (a women's college game) and stamps the players on the floor at each refresh; the steps are learnt from this
 // tab's own answers and a read waits for the next one. It only ever holds a read back.
 //   A  the steps learnt — 10, 15, 30 s and the NBA's uneven 10 / 15 — and read as they come, whatever Real's clock says against this one's;
@@ -12,7 +12,7 @@
 //   G  the live check reads no box a step hasn't changed; the 🔧 line; what an answer costs.
 // The worlds are tests/_vt_world.js: the whole script on a virtual clock against a stand-in Real (made-up answers in Real's shapes). They
 // are compared with 1.70.12 as released (83a2b52, tests/_git.js).
-// Run: node tests/v17013l2_unit.js   (ends "N checks, 0 wrong"; RP_FILE=<1.70.12's copy>: the behaviour checks are wrong there)
+// Run: node tests/v1720l2_unit.js   (ends "N checks, 0 wrong"; RP_FILE=<1.70.12's copy>: the behaviour checks are wrong there)
 const fs = require('fs'), os = require('os'), path = require('path'), { execFile } = require('child_process');
 const { load } = require('./_script');
 const { gitShow, noHistory } = require('./_git');

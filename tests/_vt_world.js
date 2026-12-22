@@ -7,7 +7,7 @@
 // row alone), 'fold' / 'open' (the panel), 'gather' (a /stats of the
 // game asked as a reading's gathering asks it — realGetRaw), 'hide' (the tab hidden: true / false), 'prd' (a period: { period, periodName }), 'phase' (cur.phase: 'busy' — a
 // reading being made — or 'done').
-// (1.70.13, L2) steps: Real's box refreshed in steps, their lengths in ms, over and over ([10000, 10000, 15000]); a list of [from (s), lengths]
+// (1.72.0, L2) steps: Real's box refreshed in steps, their lengths in ms, over and over ([10000, 10000, 15000]); a list of [from (s), lengths]
 // changes them on the way. Each step stamps the players on the floor (onCourtAt — unless stamps: false) by Real's clock, skew ms off this
 // one's; pub: how long after its stamp a step is served (ms, over and over). store: 'now' (the score and the clock pushed as they happen),
 // 'with' (as at the last step), a number (that many ms behind). first: the first step's time (ms). quiet: true — the clock is only pushed with a score. lat: an answer's ms. settings: more of ⚙'s.
