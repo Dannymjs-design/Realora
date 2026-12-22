@@ -45226,7 +45226,7 @@ Answer with the JSON object described by the response format.`;
   async function readLiveBox(watch, still = () => true, how = 'check') {
     // (1.70.12 (l): at most one /stats start in BOX_SCORE_GAP (3 s) for the game on screen, whatever asks — the poll, a score, the end, the
     //  live check: a read asked sooner waits for that mark, counted as under way from it — boxFlying, so nothing starts beside it)
-    const now0 = Date.now(), m0 = boxMark(), from = Math.max(now0, m0 ? m0 + BOX_SCORE_GAP : 0); /* (fix round 2 — R-F4: from the last one actually sent too) */ boxFlying.add(from); boxStart = { key: cur.key, at: from }; if (r12.lk !== cur.key) Object.assign(r12, { lk: cur.key, vt: [], rt: [] }); r12.rt.push(from); if (!r12.on) r12.vt.push(from); if (r12.lost === cur.key && view.open) { r12In(from); r12.at = from; r12.tok = Math.max(0, r12.tok - 1); } // (1.66 (c): the box reads under way, by when each began — boxScoreFire: never two at once; boxStart: the game's last read began then — at most one a score's every BOX_SCORE_GAP)
+    const now0 = Date.now(), m0 = boxMark(), from = Math.max(now0, m0 ? m0 + BOX_SCORE_GAP : 0); /* (fix round 2 — R-F4: from the last one actually sent too) */ boxFlying.add(from); boxStart = { key: cur.key, at: from }; // (1.66 (c): the box reads under way, by when each began — boxScoreFire: never two at once; boxStart: the game's last read began then — at most one a score's every BOX_SCORE_GAP)
     try { if (from > now0) { await sleep(from - now0); if (!still() || !cur.watch || cur.watch.id !== watch.id || document.hidden) return null; if (boxSent.key === cur.key && boxSent.at > now0 && Date.now() - boxSent.at < BOX_SCORE_GAP) return null; if (how !== 'check' && !view.open) return null; } return await readLiveBox0(watch, still, how); } // (a tab hidden while it waited: nothing read) (fix round 4 — R-N2: its gates looked at again once its turn comes — a /stats of the game sent meanwhile by anyone, a reading's gathering too, or the panel folded meanwhile (the live check's own read aside): the turn given up)
     finally { boxFlying.delete(from); if (!boxFlying.size && boxAfter) { const a = boxAfter; boxAfter = null; setTimeout(() => boxScoreFire(a.key, a.at, a.floor), 0); } } // (a score that came while it was under way: its own game's read as soon as it lands — keyed by the score's game, never the read's)
   }
@@ -45267,7 +45267,7 @@ Answer with the JSON object described by the response format.`;
     if (st?.playerBoxScores && CB_SPORTS.has(watch.sport)) { try { cbfRead(st.playerBoxScores, cur.game); } catch { /* the fouls' memory only */ } } // (1.67.0 d: each college box noted as it lands — the first of a half / quarter is what its team fouls count from, cbfNow)
     if (st) rsReopen(); // (1.29 final review, round 3: within a take-back's minutes, the box that follows it reopens a prop the goal had settled)
     let moved = false;
-    if (st) { boxLast = { key, at: boxAt, st }; const sig = boxSigOf(st); moved = sig !== boxSigNow; boxSigNow = sig; if (heard && (!heard.part || heard.part.gb)) boxHeard = { key, at: boxAt }; if (heard) boxHeardAny = { key, at: boxAt }; liveStTook(how); if (!heard && HOOPS.has(watch.sport)) { try { rhSee(key, st.playerBoxScores, boxSent.key === key && boxSent.at >= boxAt ? boxSent.at : boxAt, moved); } catch { rhReset(); } } } // (1.70.12 (l): the box held, for Real's socket's updates to be added to; what it shows — boxDraw, the poll's levels)
+    if (st) { boxLast = { key, at: boxAt, st }; const sig = boxSigOf(st); moved = sig !== boxSigNow; boxSigNow = sig; if (heard && (!heard.part || heard.part.gb)) boxHeard = { key, at: boxAt }; if (heard) boxHeardAny = { key, at: boxAt }; liveStTook(how); } // (1.70.12 (l): the box held, for Real's socket's updates to be added to; what it shows — boxDraw, the poll's levels)
     return { at: st ? boxAt : 0, moved, sc: st ? pushBoxSc(st) : null };
   }
   /* 1.29 — the box after a pushed score. Real's live store shows a goal the moment it is scored, but the lines that read the box (the
@@ -45381,19 +45381,13 @@ Answer with the JSON object described by the response format.`;
     try {
       const watch = cur.watch, now = Date.now();
       if (!boxScoreOk(watch, key)) return;
-      if (floor && lp.key === key && rhMode(now)) { // (1.72.0 (L2): Real's steps known — 1.70.12's rules below by its own last read, r12; the read itself is the step's: rhAsk)
-        lpSign(cur.game, now); r12Got(now);
-        const due = r12.at + (lp.lvl > 0 ? LIVE_LEVELS[lp.lvl] : BOX_SCORE_GAP), ask = r12.at < at && now >= boxFastRest;
-        if (ask && now >= due) rhAsk(watch, now, 'score'); else { if (ask) boxGapSet(key, at, due); boxFastTick(); }
-        return;
-      }
       if ([...boxFlying].some(f => f >= at) || (+cur.boxAt >= at && !(boxHeardAny.key === key && boxHeardAny.at === +cur.boxAt && !boxOfScore(key)))) return; // (a box read after the score: it has it) (fix round 2 — R-F6: a box heard from Real after the score has it only when it is of the score now)
       if (now < boxFastRest) return; // (Real didn't answer the last: a minute's rest)
       if (now < lp.backUntil && !(lp.back < Infinity)) return; // (1.70.12 (l): Real's rate limit twice in 5 minutes — the live check's 36 s alone)
       if (boxFlying.size) { const was = boxAfter && boxAfter.key === key ? boxAfter : null; boxAfter = { key, at: Math.max(was ? was.at : 0, at), floor: !!floor && (!was || was.floor) }; return; } // (never two at once)
       const last = boxStart.key === key || boxSent.key === key ? boxMark() : 0, lease = lpLeaseOk(now), gap = now < lp.backUntil ? Math.max(BOX_SCORE_GAP, lp.back) : lease ? BOX_SCORE_GAP : BOX_SCORE_GAP_OLD; // (1.70.12 (l): stepped down after Real's rate limit — a score waits the step's 12 s too) (fix round 2 — R-F4: from the last read actually sent; R-F5: a tab without the game's lease keeps 1.70.10's one score read in 6 s)
       if (floor && now - last < gap) { boxGapSet(key, at, last + gap); return; } // (at most one in 3 s — 6 s before 1.70.12: set for that mark after the last)
-      if (floor && lease && lp.key === key && lpWait() > LIVE_LEVELS[0]) { const turn = Math.max(last, +cur.boxAt || 0) + lpWait(); if (now < turn) { boxGapSet(key, at, turn); return; } } // (1.70.12 (l), the lead's 2b: at a slower level — Real's box known to lag the score — a score waits for the level's own turn from the last box: an early read would bring the box already held)
+      if (floor && lease && lp.key === key && lp.lvl > 0) { const turn = Math.max(last, +cur.boxAt || 0) + LIVE_LEVELS[lp.lvl]; if (now < turn) { boxGapSet(key, at, turn); return; } } // (1.70.12 (l), the lead's 2b: at a slower level — Real's box known to lag the score — a score waits for the level's own turn from the last box: an early read would bring the box already held)
       if (floor && lp.wsKey === key && now - lp.wsAt < WS_ALIVE_MS) { // (1.70.12 (l): Real's socket brings this game's box — its update for the score is its own)
         if (boxOfScore(key)) return; // (fix round 2 — R-F6: the box held is already of the score now — Real's socket brought it)
         if (at > (+boxSoonWs || 0)) { boxSoonWs = at; boxGapSet(key, at, Math.max(last + gap, at + WS_WAIT_MS)); return; } // (else a frame that makes it so is waited for, WS_WAIT_MS from the score; none by then: read — a frame before the score that doesn't carry it never cancels the read)
@@ -45457,8 +45451,8 @@ Answer with the JSON object described by the response format.`;
   const LIVE_LEVELS = [4000, 6000, 9000, 12000], LIVE_BUSY_MS = 12000, LIVE_BACK1 = 12000, LIVE_BACK1_MS = 5 * 60000, LIVE_BACK2_MS = 10 * 60000, LIVE_STEP_SAME = 30000;
   const LP_LEASE = 'livePollLease', LP_LEASE_MS = 45000, LP_RENEW_MS = 20000; // (the lease renewed every 20 s, free after 45 s — bglLease's cadence)
   const WS_ALIVE_MS = 60000, WS_WAIT_MS = 2000; let boxSoonWs = 0;
-  const lp = { wsKey: '', wsAt: 0, lvl: 0, lag: 0, fresh: 0, slow: false, ok: 0, key: '', back: 0, backUntil: 0, stepAt: 0, h429: null, u429: 0, t: 0, leaseAt: 0, leaseKey: '' };
-  function lpReset() { lp.lvl = 0; lp.ok = 0; lp.lag = 0; lp.fresh = 0; lp.ws = ''; lp.signAt = 0; lp.signBox = null; lp.stepAt0 = 0; lp.slow = false; rhReset(); r12.ask = null; r12Off(Date.now(), ''); r12.lost = ''; } // (1.72.0 (L2): Real's rhythm forgotten too — a break, another game, the tab back)
+  const lp = { wsKey: '', wsAt: 0, lvl: 0, lag: 0, fresh: 0, key: '', back: 0, backUntil: 0, stepAt: 0, h429: null, u429: 0, t: 0, leaseAt: 0, leaseKey: '' };
+  function lpReset() { lp.lvl = 0; lp.lag = 0; lp.fresh = 0; lp.ws = ''; lp.signAt = 0; lp.signBox = null; }
   const LP_SIGN_MS = 12000; // (fix round 7: after a sign, the fast levels for 12 s at most — until a box that differs lands)
   /** (fix round 7) The game's watched fields as one string — what a sign is a change of: the board (boardSig — the score, the clock, the period, the status), a new stoppage notice of Real's (the stop sign it put up), timeouts, bonus, possession. */
   const lpWatchSig = g => { try { return JSON.stringify([boardSig(g), stopSign && stopSign.key === cur.key ? stopSign.at : 0, ...STOP_FIELDS.map(k => g[k] ?? null), g.possessionTeamId ?? null]); } catch { return ''; } }; // (fix round 8 — F3: the notice by the stop sign it put up — stopSee's, one for one stoppage whichever channel told it, its `at` the same while a countdown notice runs; cur.game itself never holds the notice's words: storeGame and the clock read take liveNote off it)
@@ -45468,7 +45462,7 @@ Answer with the JSON object described by the response format.`;
     if (cur.phase === 'busy') return { ms: LIVE_BUSY_MS, tag: 'busy' };
     if (lp.wsKey === cur.key && now - lp.wsAt < WS_ALIVE_MS) return { ms: BOX_FAST_MS, tag: 'ws' }; // (Real's socket brings this game's box: the poll only at 1.70.10's 12 s — nothing more than before; the box comes as Real sends it)
     if (!lpLeaseOk(now)) return { ms: BOX_FAST_MS, tag: 'lease' };
-    return { ms: lpWait(), tag: String(LIVE_LEVELS[lp.lvl] / 1000), lv: 1 }; // (1.72.0: lv — the poll's own level, where Real's rhythm counts)
+    return { ms: LIVE_LEVELS[lp.lvl], tag: String(LIVE_LEVELS[lp.lvl] / 1000) };
   }
   /** Whether this tab may poll the game on screen at the fast levels: no other tab polled it in the last LP_LEASE_MS. */
   function lpLeaseOk(now = Date.now()) { try { const L = gv(LP_LEASE, null), e = L && L[cur.key]; return !e || e.t === TAB_ID || now - (+e.at || 0) > LP_LEASE_MS; } catch { return true; } }
@@ -45480,12 +45474,12 @@ Answer with the JSON object described by the response format.`;
    *  knows now (`g`) and when that score was first known (scoreMark). Behind at two answers in a row: one level slower; the box carrying a
    *  score first known less than the level's time ago — Real's box as fresh as the level can tell — at two answers in a row: one faster
    *  (the lead's 2c); anything else: as it was. */
-  function lpAdapt(bsc, g, at = Date.now(), mk = scoreMark) { // (1.72.0 (L2): mk — the score's first moment as it was at an answer worked out later, r12Got)
+  function lpAdapt(bsc, g, at = Date.now()) {
     if (!bsc || !g) return;
     const ka = +g.awayTeamScore || 0, kh = +g.homeTeamScore || 0, behind = bsc[0] <= ka && bsc[1] <= kh && bsc[0] + bsc[1] < ka + kh;
-    if (behind) { lp.fresh = 0; lp.ok = 0; if (++lp.lag >= 2) { rh.ahead = lp.slow = true; /* (1.72.0 (L2): the score is known ahead of the box) */ lp.lvl = Math.min(LIVE_LEVELS.length - 1, lp.lvl + 1); lp.lag = 0; } return; }
-    lp.lag = 0; if (lp.lvl > 0) lp.ok = 0; else if (lp.slow && ++lp.ok >= 6) { lp.slow = false; lp.ok = 0; } // (1.72.0 (L2): six answers in a row at 4 s with the score known: the store isn't ahead of the box after all)
-    if (lp.lvl > 0 && bsc[0] === ka && bsc[1] === kh && mk.key === cur.key && mk.sc === `${ka}-${kh}` && at - mk.at < LIVE_LEVELS[lp.lvl] && ka + kh > 0) { if (++lp.fresh >= 2) { lp.lvl--; lp.fresh = 0; } } // (2c: two such answers in a row — one let a box Real refreshes every 10 s back to 4 s after every step)
+    if (behind) { lp.fresh = 0; if (++lp.lag >= 2) { lp.lvl = Math.min(LIVE_LEVELS.length - 1, lp.lvl + 1); lp.lag = 0; } return; }
+    lp.lag = 0;
+    if (lp.lvl > 0 && bsc[0] === ka && bsc[1] === kh && scoreMark.key === cur.key && scoreMark.sc === `${ka}-${kh}` && at - scoreMark.at < LIVE_LEVELS[lp.lvl] && ka + kh > 0) { if (++lp.fresh >= 2) { lp.lvl--; lp.fresh = 0; } } // (2c: two such answers in a row — one let a box Real refreshes every 10 s back to 4 s after every step)
     else lp.fresh = 0;
   }
   /** Real's rate limit on the box, seen as its kind's hold growing (realGetRaw0 / realGetApp's 429 — patRetry): the step down. */
@@ -45499,155 +45493,6 @@ Answer with the JSON object described by the response format.`;
   }
   /** The poll's time at each interval (the 🔧 line), counted on the 300 ms turn while it is on. */
   function lpTime(tag, now) { if (lp.t && now - lp.t < 2000) liveSt.lvl[tag] = (liveSt.lvl[tag] || 0) + (now - lp.t); lp.t = now; }
-  /* 1.72.0 (L2) — the poll timed to Real's own box. Real refreshes a basketball game's box in steps — every 10 or 15 s in the NBA, every 30 s
-   * in a women's college game (the lead's probes, Dec 21 2026) — and stamps the players on the floor at each one (onCourtAt, by Real's clock; in
-   * a timeout too). Between two steps a read only brings the box already held; when the score was known ahead of the box, the lag rule
-   * (lpAdapt) took such reads for a slow box and slowed the poll until it asked at the wrong moments. So the steps are learnt from this
-   * tab's own answers — each box's newest stamp: no read of its own —, and the poll and a score's read wait for the next one (rh.next).
-   * The rhythm only ever moves a read of 1.70.12's to the moment it is worth making, or leaves it out: what may be spent is what its poll would
-   * have read (the allowance, r12 below), under all its rules — the 3-s mark, one at a time, the lease, the pool, a kind held. Nothing learnt → 1.70.12's poll exactly: a sport whose box has no stamps, no two steps
-   * alike yet (RH_N), uneven steps (rhStep), RH_MISS reads past the step that brought nothing, a box that moved between its stamps, a break,
-   * another game, the tab back in front. Nor where 1.70.12 reads every 12 s for its own reasons: another tab's lease, a reading being made,
-   * Real's socket, a rate limit. The ceiling: one read a step, and one that came too soon is followed at the next length this game has shown,
-   * or 4 s on; never more than RH_CAP box reads in a minute by the steps (1.70.12's 4-s poll: 15).
-   * rh — tab memory, the game on screen's: s the box's newest stamp; lo when the last answer still without it was asked (after it: with it); d
-   * the last steps' lengths by the stamps (ms); P the shortest one usual; dl / dh what lies between a stamp and the moment a read finds it (this
-   * computer's clock against Real's and Real's own delay — a read asked dl after a stamp was too soon, one asked dh after it had it), up
-   * what is added while reads at that moment come too soon; next when a read is worth making (0: any time); miss the reads past it that
-   * brought nothing; ahead the box was seen behind the score known; lean how much later than its pace the next step is waited for; t the last
-   * reads' times; okAt when a read past the middle of a step last had the old box still; stepAt / stepOn / stepN the reads let through for a sign after a quiet stretch (rhHeld). */
-  const RH_N = 2, RH_KEEP = 8, RH_LO = 9000, RH_HI = 32000, RH_NEAR = 1500, RH_RATIO = 1.6, RH_MISS = 3, RH_LATE = 250, RH_CAP = 10, RH_QUIET = 6000, RH_CHECK = 120000;
-  const rh = {}; rhReset();
-  function rhReset() { Object.assign(rh, { key: '', s: 0, lo: 0, d: [], P: 0, dl: -Infinity, dh: Infinity, up: 0, next: 0, far: 0, back: 0, miss: 0, ahead: false, lean: 0, t: [], okAt: 0, stepAt: 0, stepOn: false, stepN: 0 }); }
-  /** The shortest usual step of these: the shortest length seen twice (RH_NEAR apart at most), when they are even enough — 10 and 15 s are,
-   *  10 and 30 aren't — and no more than one is a length of its own; 0: no rhythm. */
-  function rhStep(d) {
-    if (d.length < RH_N) return 0;
-    const x = d.slice().sort((a, b) => a - b), near = k => k >= 0 && k + 1 < x.length && x[k + 1] - x[k] <= RH_NEAR, i = x.findIndex((v, k) => near(k));
-    return i >= 0 && x[i] >= RH_LO && x[i] <= RH_HI && x[x.length - 1] <= x[i] * RH_RATIO + 1000 && x.filter((v, k) => !near(k) && !near(k - 1)).length < 2 ? x[i] : 0;
-  }
-  /** The next step's length by the pace of the last ones: Real's refreshes keep a pace of their own (about 11 or 12 s in the NBA) on a 5-s grid,
-   *  so the lengths come as 10, 10, 15… A straight line through them (least squares) says where the next is due; the length seen that is
-   *  nearest to that, `lean` later, is waited for. */
-  function rhPace(d, P, lean) {
-    const n = d.length, m = n / 2; let c = 0, sy = 0, sxy = 0; for (let i = 1; i <= n; i++) { c += d[i - 1]; sy += c; sxy += (i - m) * c; }
-    const at = sy / (n + 1) + ((12 * sxy) / (n * (n + 1) * (n + 2))) * (n + 1 - m) - c + lean;
-    return d.reduce((b, x) => (x >= P && Math.abs(x - at) < Math.abs(b - at) ? x : b), P);
-  }
-  /** One answer to a read of the panel's own of the game on screen: its rows, when it was sent, whether what the box shows moved. */
-  function rhSee(key, rows, a, moved) {
-    let s = 0; for (const r of rows || []) { const t = r && r.onCourtAt ? Date.parse(r.onCourtAt) : NaN; if (t > s) s = t; }
-    if (rh.key !== key || !s) { rhReset(); if (!s) return; rh.key = key; }
-    rh.t.push(a); if (rh.t.length > RH_CAP) rh.t.shift();
-    if (s <= rh.s) { // (the box held, again)
-      if (s === rh.s && moved) { rh.d = []; rh.P = 0; rh.next = 0; } // (it moved between its stamps: they don't tell its steps)
-      rh.lo = Math.max(rh.lo, a);
-      if (!rh.next) return;
-      if (a < rh.next) { if (a - rh.s - rh.dh > rh.P / 2) rh.okAt = a; if (rh.stepOn) { rh.stepOn = false; rh.stepN++; } return; } // (inside the step, nothing new: as it should be)
-      if (++rh.miss >= RH_MISS) { rh.next = 0; return; } // (1.70.12's poll until the box moves)
-      const c = [rh.P, ...rh.d].map(x => rh.s + x + rh.dh + rh.up + RH_LATE).filter(t => t > a + 500).sort((p, q) => p - q)[0]; // (the next length this game has shown — 15 s after 10 —, when it is near)
-      rh.back = 0; rh.next = c <= a + 6000 ? Math.max(a + BOX_SCORE_GAP, c) : a + LIVE_LEVELS[0]; return;
-    }
-    const x = s - rh.s, lo = rh.s ? rh.lo - s : -Infinity, hi = a - s, was = rh.next, late = lo >= rh.dh; // (late: a read at the usual moment after its stamp was too soon for this one)
-    if (rh.s && (rh.lo - rh.s - (rh.dh < Infinity ? rh.dh : hi) >= x / 2 || (rh.P && (x < rh.P || rh.d.some(y => Math.abs(x - y) <= RH_NEAR))))) { // (one step for sure: a read past its middle still had the old box — or a length seen before, or shorter than all of them)
-      if (rh.d.length && (Math.max(x, ...rh.d) > Math.min(x, ...rh.d) * RH_RATIO + 1000 || (rh.P >= 2 * RH_LO && x < rh.P - RH_NEAR))) rh.d = []; // (it doesn't fit the ones before it: learnt afresh)
-      rh.d.push(x); if (rh.d.length > RH_KEEP) rh.d.shift(); { const k = Math.round(x / 1000); liveSt.step[k] = (liveSt.step[k] || 0) + 1; }
-    }
-    if ((late && rh.up >= 2000) || hi <= rh.dl) { rh.dl = -Infinity; rh.dh = hi; rh.up = 0; } // (later than all that, or sooner than ever: a clock was set — the newest answer is right)
-    else if (late) rh.up = Math.min(2000, rh.up + 600); // (up on a read too soon, down a twentieth of that on one in time: about one in twenty is too soon)
-    else { rh.dl = Math.max(rh.dl, lo); rh.dh = Math.min(rh.dh, hi); if (was) rh.up = Math.max(0, rh.up - 30); }
-    if (was && !late) rh.lean = rh.miss ? Math.min(5000, rh.lean + 2000) : Math.max(0, rh.lean - 500); // (a longer step than waited for: the next ones are waited for longer; a read in time takes a quarter of that back — about one read in five is a wasted one, no more reads than the poll that didn't know the steps)
-    if (rh.stepOn) { rh.stepOn = false; if (a < was) rh.stepN = 0; }
-    const p0 = rh.P, from = Math.max(s + rh.dh + rh.up, rh.lo); rh.s = s; rh.lo = a; rh.miss = 0; rh.P = rhStep(rh.d); if (!p0 && rh.P) { rh.t = [a]; rh.okAt = a; }
-    const told = lp.stepAt0 === lp.signAt && a - lp.signAt < 1000, back = rh.dh - rh.dl > 1000 && !told ? Math.min(4000, (rh.dh - rh.dl) / 2) : 0; // (over a second of doubt about that moment: its middle is tried — halved each time —, but where Real's own sign told the step)
-    rh.back = back; rh.far = rh.P ? from + Math.max(...rh.d) + RH_LATE : 0; rh.next = rh.P ? from + (rh.ahead ? rhPace(rh.d, rh.P, rh.lean) : rh.P) + RH_LATE : 0; // (the box never seen behind the score: a read too soon costs less than one too late — the shortest)
-  }
-  /** Real's steps are known (the game on screen's). */
-  const rhKnown = () => rh.key === cur.key && rh.next > 0;
-  /** … and the poll goes by them: the panel open, the poll at its own level (not at 12 s for one of 1.70.12's reasons). */
-  const rhOn = now => rhKnown() && !!view.open && !!lpEvery(now).lv;
-  /** Whether a box read asked now comes before Real's next step → when that is due, else 0. Not held: the first read after a sign that ends a
-   *  quiet stretch (Real's store may move with the box) — until two such reads have brought nothing: then the store runs ahead of the box. */
-  function rhHeld(now, by) {
-    const at = r12.tok >= 1.5 || !lp.slow ? rh.next - (r12.tok >= 2 || !lp.slow ? rh.back : 0) : Math.max(rh.next, rh.far), due = rh.t.length >= RH_CAP ? Math.max(at, rh.t[0] + 60000) : at; if (now >= due) return 0;
-    if (rh.P >= 2 * RH_LO && now - rh.okAt > RH_CHECK && now - rh.s - rh.dh > 0.6 * rh.P) { rh.okAt = now; return 0; } // (a long step could hide shorter ones — 30 s, three of 10 —: one read past its middle in RH_CHECK says it doesn't)
-    if (rh.stepN < 2 && by === 'score' && !lp.slow) { rh.stepOn = true; return 0; } // (a score, the box never seen behind it: Real's store may move with the box)
-    if (rh.stepN < 2 && lp.stepAt0 === lp.signAt && now - lp.signAt < LP_SIGN_MS && rh.stepAt < lp.signAt) { rh.stepAt = now; rh.stepOn = true; return 0; }
-    return due;
-  }
-  /** A sign: something new of Real's for the game (lpWatchSig), with the box held then. */
-  function lpSign(g, now) {
-    const ws = lpWatchSig(g); if (ws === lp.ws) return;
-    if (now - lp.signAt > RH_QUIET) lp.stepAt0 = now; // (1.72.0: a sign after a quiet stretch)
-    if (r12.on) r12Kn(g, now);
-    lp.ws = ws; lp.signAt = now; lp.signBox = r12.on ? r12.sig : boxSigNow; r12.our = boxSigNow; if (r12.ask) r12.ask.sign = true;
-  }
-  /* The allowance (the review of the joined build; the user: "Add zero extra Real GETs per live update"). Whatever the steps say, in no ten
-   * minutes more box reads than 1.70.12's poll would have made. While the steps are known 1.70.12's own poll is carried on beside them, reading
-   * nothing: r12 — when it last read, what for, the score on the board and the box it saw; its level, lag and sign are lp's own —, by its own
-   * rules: the sign, the levels, the rest, a score's read and its wait (boxGapSet), the live check's; its answers are worked out from the box
-   * held and the step's moment (r12Got). Each read it would make puts something in the bank (r12In: r12.tok, RH_BANK at most), each read made
-   * takes one out, and a step due with nothing there waits for the next. Until the lag rule has moved, that is a whole read: its count is
-   * then known. Once it has (lp.slow: Real's store ahead of the box), its count hangs on a tenth of a second — the same made-up game answered in 120
-   * or 200 ms: 193 reads or 141 in 25 minutes —, so only what it never falls under is counted on: one read in RH_FLOOR. And the last ten
-   * minutes are counted beside it, read by read (r12Room). The steps lost, 1.70.12's code goes on from where r12 has it (r12Off, lpWait). Tab memory. */
-  const RH_BANK = 3, RH_SOON = 2500, RH_FLOOR = 12300, RH_WIN = 600000; // (RH_SOON: how long after it came due a step is worth its read when there is but one; RH_FLOOR: the slowest level and a 300 ms turn)
-  const r12 = { on: false, lost: '', key: '', at: 0, how: '', sc: '', where: '', sig: null, our: null, ask: null, lat: 150, kn: [], tok: 0, lk: '', vt: [], rt: [] };
-  /** Whether the poll goes by Real's steps now — and, as that changes, r12 taken from the poll as it stands, or the poll put where r12 is. */
-  function rhMode(now) {
-    const on = rhOn(now) && lp.key === cur.key;
-    if (on && !(r12.on && r12.key === cur.key)) Object.assign(r12, { on, lost: '', tok: r12.key === cur.key ? r12.tok : 0, key: cur.key, at: Math.max(Math.min(+cur.boxAt || 0, boxWholeAt()), boxFastAt), how: +cur.boxAt === boxSoonGot ? 'score' : +cur.boxAt === boxFastGot ? 'poll' : 'check', sc: boxSeen.sc, where: boxSeen.where, sig: boxSigNow, our: lp.signBox, ask: null, kn: [[scoreMark.key === cur.key ? scoreMark.at : 0, +cur.game.awayTeamScore || 0, +cur.game.homeTeamScore || 0]] });
-    else if (!on) r12Off(now, cur.key);
-    return on;
-  }
-  /** The poll goes on as 1.70.12's, its last read where r12 has it (lost: the game whose steps were known and aren't — lpWait; '': play begins afresh). */
-  function r12Off(now, lost) {
-    if (!r12.on) return; r12Got(now, true); r12.on = false; if (r12.key !== cur.key) return;
-    r12.lost = lost; boxFastAt = Math.max(boxFastAt, r12.at); boxStart = { key: cur.key, at: Math.max(boxMark(), r12.at) };
-  }
-  /** The score on the board, each with when it was first seen: what an answer of 1.70.12's would have been weighed against as it landed. */
-  const r12Kn = (g, now) => { const k = r12.kn, p = k[k.length - 1], a = +g.awayTeamScore || 0, h = +g.homeTeamScore || 0; if (!p || p[1] !== a || p[2] !== h) { k.push([now, a, h]); if (k.length > 20) k.shift(); } };
-  /** One 300 ms turn with the steps known: whether 1.70.12's poll would read now, and rhAsk. */
-  function rhTick(watch, now) {
-    const sign = now - lp.signAt < LP_SIGN_MS;
-    const hw = boxHeard.key === cur.key && boxHeard.at > r12.at && boxHeard.at === Math.min(+cur.boxAt || 0, boxWholeAt()) ? boxHeard.at : 0;
-    if (hw) { r12Got(now, true); Object.assign(r12, { at: hw, how: '', sc: boxSeen.sc, where: boxSeen.where, sig: boxSigNow }); } // (a whole box Real's own page read: 1.70.12's next turn is from it)
-    lpTime(sign && boxSigNow === r12.our ? 'beat' : 'rest', now);
-    if (now < boxFastRest || liveChecking || boxReadP || boxFlying.size || !canRead() || now - clientOff < 60000 || pausedFor() > 0 || staleFor() > 0 || patBusy(`/games/#/sport/${watch.sport}/stats`, now)) return;
-    r12Got(now);
-    rhAsk(watch, now, now - lastLiveCheck >= 3000 && now - r12.at >= (sign && r12.sig === lp.signBox ? LIVE_LEVELS[lp.lvl] : BOX_FAST_MS) ? 'poll' : '');
-  }
-  /** A read 1.70.12 would make now (by: 'poll', 'score', 'check'; '': none) and the step's: the read made (its promise), or null. */
-  function rhAsk(watch, now, by) {
-    const fast = now - lp.signAt < LP_SIGN_MS && boxSigNow === r12.our, key = cur.key, off = now - (r12.tok < 1.5 && lp.slow ? Math.max(rh.next, rh.far) : rh.next), soon = off < 0 || off % rh.P < RH_SOON, box = now - (+cur.boxAt || 0); if (by) { r12In(now); r12.vt.push(now); }
-    const real = !boxReadP && !boxFlying.size && box >= (fast || storeSeen.key !== key || !storeSeen.n ? BOX_SCORE_GAP : BOX_FAST_MS) && r12.tok >= ((lp.slow ? soon : by) ? 0.9 : 1.9) && r12Room(now) && !rhHeld(now, by); // (Real's store ahead of the box: long after the step came due, only with one more for the next)
-    if (by) { r12Got(now, true); Object.assign(r12, { at: by === 'check' ? Math.max(now, r12.at + BOX_SCORE_GAP) : now, how: by, sc: scoreSig(cur.game), where: boardSig(cur.game) }); if (!real) r12.ask = { t: r12.at, s: rh.s, sig: boxSigNow, b: boxLast && boxLast.key === key ? pushBoxSc(boxLast.st) : null, by, sign: false }; }
-    if (!real) return null;
-    r12.tok--; boxFastAt = now; if (fast || (lp.leaseKey === key && now - lp.leaseAt < LP_LEASE_MS)) lpLeaseTake(now); // (the lease as the poll's: boxFastTick)
-    return (boxReadP = readLiveBox(watch, () => cur.key === key, by || 'poll').then(r => {
-      if (r && !r.at) boxFastRest = Date.now() + 60000;
-      else if (r) { if (by === 'score') boxSoonGot = r.at; else boxFastGot = r.at; r12.lat = Math.min(2000, Date.now() - r.at); if (cur.key === key && r12.on) { r12Got(Date.now(), true); if (r12.sig === 'due') { if (lp.signBox === 'due') lp.signBox = boxSigNow; r12.sig = boxSigNow; } if (by && !r.drop) { r12.sig = boxSigNow; if (by !== 'check') lpAdapt(r.sc, cur.game, Date.now()); } } boxDraw(); }
-    }).catch(() => { boxFastRest = Date.now() + 60000; }).finally(() => { boxReadP = null; }));
-  }
-  /** The answer 1.70.12's last read would have had, told once a read of the steps' has landed since, or just before its next could come: the box held then, or — had the
-   *  step come by then: by its stamp where it has been read since, by when it was due where it hasn't (its score: the one known then) — the next. */
-  function r12Got(now, all = false) {
-    const q = r12.ask; if (!q || (!all && now - q.t < BOX_SCORE_GAP - 300)) return; r12.ask = null;
-    let b = q.b, sig = q.sig; const T = q.t + r12.lat, kn = t => r12.kn.filter(x => x[0] <= t).pop() || r12.kn[0], k = kn(T);
-    if (rh.s > q.s) { if (q.t - rh.s >= rh.dh) { sig = boxSigNow; b = boxLast ? pushBoxSc(boxLast.st) : null; } }
-    else if (rh.next && q.t >= rh.next && k) { sig = 'due'; b = kn(rh.next - RH_LATE).slice(1); }
-    if (q.sign && !lp.slow) sig = q.sig; // (Real's store moves with the box: a sign since, so the step hadn't come yet)
-    r12.sig = sig; if (q.sign) lp.signBox = sig;
-    if (q.by !== 'check' && k) lpAdapt(b, { awayTeamScore: k[1], homeTeamScore: k[2] }, T, { key: cur.key, sc: `${k[1]}-${k[2]}`, at: k[0] }); // (the live check's own answers never moved the level)
-  }
-  /** The level's wait: LIVE_LEVELS' — but BOX_FAST_MS where the steps were known and are lost, the lag rule has moved and nothing is left in the bank: 1.70.12's code
-   *  goes on from where r12 had it, which was an estimate, so its floor is what may be spent until the steps are known again or play begins afresh (lpReset). */
-  const lpWait = () => (r12.lost === cur.key && lp.slow && r12.tok < 1 ? BOX_FAST_MS : LIVE_LEVELS[lp.lvl]);
-  /** Room for one more read now: in no ten minutes that end between now and 12 s on more of them (r12.rt) than 1.70.12's (r12.vt) — one fewer once
-   *  the lag rule has moved: its count is an estimate then. */
-  const r12Room = now => { const f = t => t > now - RH_WIN, R = r12.rt = r12.rt.filter(f), V = r12.vt = r12.vt.filter(f), n = (a, c) => a.filter(t => t > c).length; return [0, ...V.filter(t => t <= now - RH_WIN + BOX_FAST_MS)].every(c => n(R, c) + (lp.slow ? 1 : 0) < n(V, c)); };
-  /** What a read of 1.70.12's at now puts in the bank. */
-  function r12In(now) { r12.tok = Math.min(RH_BANK, r12.tok + (lp.slow ? Math.min(1, (now - r12.at) / RH_FLOOR) : 1)); }
   function boxFastTick() {
     try {
       const watch = cur.watch, g = cur.game, now = Date.now();
@@ -45661,7 +45506,7 @@ Answer with the JSON object described by the response format.`;
       //  possession), by the store look or a /light answer. After a sign the poll runs at its level until a box lands that differs from the
       //  one held, LP_SIGN_MS at most; then it rests at BOX_FAST_MS (1.70.10's 12 s) until the next sign. No read of its own: cur.game, as
       //  the store look and the /light reads leave it)
-      lpSign(g, now); if (rhMode(now)) { rhTick(watch, now); return; } // (1.72.0 (L2): Real's steps known)
+      const ws = lpWatchSig(g); if (ws !== lp.ws) { lp.ws = ws; lp.signAt = now; lp.signBox = boxSigNow; }
       let ev = lpEvery(now);
       if (ev.ms < BOX_FAST_MS && !(now - lp.signAt < LP_SIGN_MS && boxSigNow === lp.signBox)) ev = { ms: BOX_FAST_MS, tag: 'rest' };
       lpTime(ev.tag, now);
@@ -45716,7 +45561,7 @@ Answer with the JSON object described by the response format.`;
   /* 1.70.12 (l) — the box heard from Real's own page, at no read of the panel's: its own /stats answer (boxFromPage — the Response.json tap,
    * or the page agent beside the page) and its socket's GameStatsUpdated (boxFromWs — wsTapInstall), each taken only for the game on screen,
    * live, the tab in front, and through the one writer (readLiveBox0's `heard`). Counts only, in tab memory (liveSt — the 🔧 line). */
-  const liveSt = { rd: {}, page: 0, ws: { seen: 0, took: 0, off: 0 }, store: 0, drop: 0, lvl: {}, e429: 0, steps: 0, step: {} }; // (1.72.0: step — the lengths of Real's box's own steps seen, seconds → count)
+  const liveSt = { rd: {}, page: 0, ws: { seen: 0, took: 0, off: 0 }, store: 0, drop: 0, lvl: {}, e429: 0, steps: 0 };
   function liveStTook(how) { if (how === 'page') liveSt.page++; else if (how === 'ws') liveSt.ws.took++; else liveSt.rd[how] = (liveSt.rd[how] || 0) + 1; }
   /** A box heard for the game on screen → readLiveBox0 with it (sync: no read). */
   function boxHeardTake(st, at, how, part = null) { readLiveBox0(cur.watch, () => true, how, { st, at, part }).catch(() => {}); } // (fix round 4 — M-N1: part, what a socket frame carried — { pl, gb }: the rest of the box keeps the moment it was read at)
@@ -45756,9 +45601,9 @@ Answer with the JSON object described by the response format.`;
   function liveStReport() {
     const s = liveSt, rd = s.rd, nRd = Object.values(rd).reduce((a, b) => a + b, 0);
     if (!nRd && !s.page && !s.ws.seen && !s.store && !s.e429) return '';
-    const T = { ws: '12 s while Real\'s socket brought the box', 4: '4 s', 6: '6 s (Real\'s box lagging)', 9: '9 s (Real\'s box lagging)', 12: '12 s (Real\'s box lagging)', busy: '12 s while a reading was made', lease: '12 s (another tab polled it)', back12: '12 s after Real\'s rate limit', back36: 'the live check alone after Real\'s rate limit twice', rest: '12 s resting — nothing new from Real since its box', beat: 'timed to Real\'s own box' }, st = Object.entries(s.step).sort((p, q) => q[1] - p[1]).slice(0, 5).map(([k, n]) => `${k} s ×${n}`).join(', '); // (1.72.0 (L2): beat; st) // (fix round 7: rest)
+    const T = { ws: '12 s while Real\'s socket brought the box', 4: '4 s', 6: '6 s (Real\'s box lagging)', 9: '9 s (Real\'s box lagging)', 12: '12 s (Real\'s box lagging)', busy: '12 s while a reading was made', lease: '12 s (another tab polled it)', back12: '12 s after Real\'s rate limit', back36: 'the live check alone after Real\'s rate limit twice', rest: '12 s resting — nothing new from Real since its box' }; // (fix round 7: rest)
     const lv = Object.keys(T).filter(k => (s.lvl[k] || 0) >= 1000).map(k => `${T[k]} ${Math.round(s.lvl[k] / 1000)} s`).join(' · ');
-    return `Live stats of the game on screen (1.70.12 (l) — this page since it opened, counts only): boxes read by the panel ${nRd} (the poll ${rd.poll || 0}, after a score ${rd.score || 0}, the live check ${rd.check || 0}, the end ${rd.end || 0}); heard from Real's page's own box ${s.page}; Real's socket: ${s.ws.seen} box update${s.ws.seen === 1 ? '' : 's'} seen, ${s.ws.took} taken, ${s.ws.off} set aside; reads set aside for a newer heard box ${s.drop}; Real's store: ${s.store} sighting${s.store === 1 ? '' : 's'}; the poll's time: ${lv || 'none'}${st ? ` (Real's box refreshed in steps of ${st})` : ''}; Real's rate limit on the box ${s.e429}× (stepped down ${s.steps}×)`;
+    return `Live stats of the game on screen (1.70.12 (l) — this page since it opened, counts only): boxes read by the panel ${nRd} (the poll ${rd.poll || 0}, after a score ${rd.score || 0}, the live check ${rd.check || 0}, the end ${rd.end || 0}); heard from Real's page's own box ${s.page}; Real's socket: ${s.ws.seen} box update${s.ws.seen === 1 ? '' : 's'} seen, ${s.ws.took} taken, ${s.ws.off} set aside; reads set aside for a newer heard box ${s.drop}; Real's store: ${s.store} sighting${s.store === 1 ? '' : 's'}; the poll's time: ${lv || 'none'}; Real's rate limit on the box ${s.e429}× (stepped down ${s.steps}×)`;
   }
   async function liveCheck() {
     if (liveChecking && (Date.now() - liveCheckFrom < 180000 || document.hidden)) return;
@@ -45819,21 +45664,19 @@ Answer with the JSON object described by the response format.`;
         // (1.28: the Projections tab's live numbers come from the same box — the one read a minute; for the tab alone never sooner than 45 s
         // after the last, so opening the tab — projWake — adds no second read within the minute. 1.29: the box a score Real's store pushed
         // brought forward, under PROJ_GAP (45 s) old, is this minute's — the score moved the minute's read, it didn't add one)
-        const M = rhMode(Date.now()) ? (r12Got(Date.now(), true), r12) : null; // (1.72.0 (L2): Real's steps known — whether 1.70.12 would read the box in this round is asked of its own poll, r12; the read is the step's, rhAsk)
-        const fresh = Date.now() - (M ? M.at : Math.max(Math.min(+cur.boxAt || 0, boxWholeAt()), r12.key === cur.key ? r12.at : 0)) < PROJ_GAP, tabOnly = !boxReaders(watch, false); // (fix round 4 — M-N1: the whole box's time — a rows-only frame never skips the read that brings the period rows)
+        const fresh = Date.now() - Math.min(+cur.boxAt || 0, boxWholeAt()) < PROJ_GAP, tabOnly = !boxReaders(watch, false); // (fix round 4 — M-N1: the whole box's time — a rows-only frame never skips the read that brings the period rows)
         // (1.29 review: …while the board still shows the score that box was read at — a score since (the store's, or this /light's) is read
         // in this round, as 1.28 did, and owed; one owed is paid back by a round whose box nothing on the scoreboard has moved since — boxOwe)
-        const brought = M ? M.how === 'score' : !!boxSoonGot && cur.boxAt === boxSoonGot && boxSeen.at === cur.boxAt && boxSeen.key === cur.key, seenSc = M ? M.sc : boxSeen.sc;
-        const scoredSince = brought && (seenSc !== scoreSig(was) || seenSc !== scoreSig(game));
+        const brought = !!boxSoonGot && cur.boxAt === boxSoonGot && boxSeen.at === cur.boxAt && boxSeen.key === cur.key;
+        const scoredSince = brought && (boxSeen.sc !== scoreSig(was) || boxSeen.sc !== scoreSig(game));
         let skip = fresh && (tabOnly || (brought && (!scoredSince || boxOwe >= BOX_OWE_MAX)));
         // (1.48 review) a box boxFastTick read under 20 s ago, at the score the board shows now, is this round's — never read again at once
-        if (!skip && (M ? M.how === 'poll' && Date.now() - M.at < BOX_FAST_MS : boxFastGot && cur.boxAt === boxFastGot && Date.now() - cur.boxAt < BOX_FAST_MS && boxSeen.at === cur.boxAt && boxSeen.key === cur.key) && seenSc === scoreSig(game) && seenSc === scoreSig(was)) skip = true;
+        if (!skip && boxFastGot && cur.boxAt === boxFastGot && Date.now() - cur.boxAt < BOX_FAST_MS && boxSeen.at === cur.boxAt && boxSeen.key === cur.key && boxSeen.sc === scoreSig(game) && boxSeen.sc === scoreSig(was)) skip = true;
         const owe = !skip && fresh && brought && scoredSince;
-        if (!skip && !owe && boxOwe > 0 && (M ? M.where === boardSig(was) && M.where === boardSig(game) : boxStill(watch.sport, was, game))) { skip = true; boxOwe--; } // (paid back: the clock hasn't moved since this box)
+        if (!skip && !owe && boxOwe > 0 && boxStill(watch.sport, was, game)) { skip = true; boxOwe--; } // (paid back: the clock hasn't moved since this box)
         if (!skip) {
           const from = Date.now(); if (owe) boxOwe++;
-          if (M) { const p = rhAsk(watch, from, 'check'); if (p) { await p; if (!mine() || !cur.watch || cur.watch.id !== watch.id) return; } }
-          else if (!(await readLiveBox(watch, mine))) return;
+          if (!(await readLiveBox(watch, mine))) return;
           if (boxSoonT && boxSoonKey === cur.key && boxSoonFor <= from - BOX_SOON_MS) { clearTimeout(boxSoonT); boxSoonT = null; } // (the score a read still waits for has had its seconds before this one: nothing left for it to bring)
         }
       }

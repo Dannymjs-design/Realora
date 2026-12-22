@@ -1,4 +1,4 @@
-// 1.72.0 (the merge, stage 2) — a player's own opportunity (M1), the readout (R) and the box's rhythm (L2) joined to the rest. Each join with a
+// 1.72.0 (the merge, stage 2) — a player's own opportunity (M1) and the readout (R) joined to the rest. Each join with a
 // check that fails without it (on a part's own build: RP_FILE=<copy>), the guards marked:
 //   a. M1 × AP: a 2nd-half prop counts overtime by the same rule as every part (partOtCounts) — its chance in his minutes before the horn, his
 //      share of it once there, priced as the mixture his whole game's lines are; a 4th quarter's and a 1st half's carry none
