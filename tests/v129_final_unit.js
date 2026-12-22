@@ -512,7 +512,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       const out = {}; rec.pred.team_picks.forEach((t, i) => { const m = /data-c="([^"]*)"/.exec(S.trackHtml(t, false, rec, S.trackPick(t, false, rec, g, null))); out[kinds[i]] = m ? m[1] : '-'; });
       return out;
     };
-    const S0 = G(100, 100, 1, 30), g = G(100, 100, 2, 20), bad = []; // (read at 100-100 with 1:30 left; the game shown is a read behind it: 2:20, still level)
+    const S0 = G(100, 100, 3, 20), g = G(100, 100, 4, 0), bad = []; // (read at 100-100 with 3:20 left; the game shown is a read behind it: 4:00, still level; 1:30 and 2:20 before 1.72.0's fix round, B-7: a total's range goes earlier now, and each still has its own cut here)
     for (const [w, r] of [['whole', 'rest'], ['wholeT', 'restT']]) {
       const alone = { ...draw([w], S0, g), ...draw([r], S0, g) }, wf = draw([w, r], S0, g), rf = draw([r, w], S0, g);
       if (alone[w] === '-' || alone[r] === '-' || alone[w] === alone[r] || wf[w] !== alone[w] || wf[r] !== alone[r] || rf[w] !== alone[w] || rf[r] !== alone[r]) bad.push({ alone, wf, rf });

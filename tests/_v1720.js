@@ -20,9 +20,12 @@ const I3_RE = /\. These team totals (?:already hold|do not hold) the league's ho
 const I3_PTS = ". These team totals already hold the league's home edge.", I3_NOPTS = ". These team totals do not hold the league's home edge.";
 /** The system prompt's put-back (item 4). */
 const V1720S = t => String(t).split(G_NEW).join(G_OLD);
+/** (the review's fix round, B-2) The review is handed the reading's JSON whole, the picks' own stamp in it: BETS_V, 9 since "4th Qtr" is the
+ *  quarter's own bet. The digit put back, that stamp alone and only from 9 to 8 (escaped or not: a request's text, or a user content). */
+const BETS_RE = /(\\*"betsV\\*":)9(?=[,}])/g;
 /** The user content's put-back (items 1–3); sport: the request's league, for item 2's clause (null: 1.70.12's NBA / WNBA / women's college
  *  clause — say the league wherever a men's college request can lack its model). */
-const V1720U = (t, sport = null) => String(t).replace(I1_RE, '').replace(I3_RE, '').split(HR2_NEW).join(HR_OLD(sport));
+const V1720U = (t, sport = null) => String(t).replace(BETS_RE, '$18').replace(I1_RE, '').replace(I3_RE, '').split(HR2_NEW).join(HR_OLD(sport));
 /** Both, for a whole request's JSON text. */
 const V1720 = (t, sport = null) => V1720U(V1720S(t), sport);
 /** How many times each item stands in a text: { i1, i2, i3pts, i3no, i4 }. */
@@ -108,4 +111,4 @@ const eq13 = (x, y, live) => {
 /** Is this request (its kind, 1.70.12-or-older's JSON text) of a reading made in play? Asked in the order they were sent: from the first in-play
  *  reading on, its check, its picks and its review with it. → a function to call once a request. */
 const liveGate = () => { let live = false; return (k, y) => { if (k === 'reading' && /(?:^|\\n|")# LIVE NOW — /.test(y)) live = true; return live; }; };
-module.exports = { NUM, MASK, digits, maskLine, sameText, LIVE_RE, eq13, liveGate, V1720, V1720S, V1720U, items13, G_NEW, G_OLD, HR2_NEW, HR_PTS, HR_NOPTS, I1_RE, I3_PTS, I3_NOPTS };
+module.exports = { BETS_RE, NUM, MASK, digits, maskLine, sameText, LIVE_RE, eq13, liveGate, V1720, V1720S, V1720U, items13, G_NEW, G_OLD, HR2_NEW, HR_PTS, HR_NOPTS, I1_RE, I3_PTS, I3_NOPTS };

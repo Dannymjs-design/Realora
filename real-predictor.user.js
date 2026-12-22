@@ -3912,14 +3912,20 @@
    * WNBA; 14.3), no phase worse; the games whose number fell half a typical pre-game miss under where it started and was back over it
    * within an eighth of the game (or the mirror) 63% → 29%, 35% → 22%, 25% → 12%, 24% → 18%. → { ra, rh, w (the weight tonight's pace
    * gets), how }. */
-  const HOOPS_COLS = ['fg', '3fg', 'fts', 'oreb', 'to'], HOOPS_BOX_OFF = 10; // (the columns possessions and points are counted from; the points the box may be off the score by)
+  const HOOPS_COLS = ['fg', '3fg', 'fts', 'oreb', 'to'], HOOPS_BOX_OFF = [10, 20]; // (the columns possessions and points are counted from; how far off the score the box may be, in points: its count whole to the first, none past the second — hoopsBoxW)
+  /** (1.72.0, review B-5) How much a box's count of possessions says at a score `off` points from its own: all of it to 10 points, less and
+   *  less to 20, nothing past that — the pace is then taken as expected. (It was all to 10 and nothing past it: women's 40–45 at 1.15 × the
+   *  scoring expected, on track for 150.6 with a box 10 points behind, 148.8 at the next basket, 150.4 again as the box landed.) */
+  const hoopsBoxW = off => Math.max(0, Math.min(1, (HOOPS_BOX_OFF[1] - Math.abs(off)) / (HOOPS_BOX_OFF[1] - HOOPS_BOX_OFF[0])));
   /** Tonight's possessions a side from Real's live team box, and the box's own points → { p, pts } or null (see hoopsRest). Worked out once
    *  a box: every line of a draw asks. */
-  const hoopsSeenMemo = new WeakMap();
+  const hoopsSeenMemo = new WeakMap(), hoopsLast = new Map(); // (hoopsLast: a game → its last box's count, tab memory)
   function hoopsSeen(tb, game) {
-    if (!Array.isArray(tb) || !game) return null;
-    const k = `${game.awayTeamId}|${game.homeTeamId}`, m = hoopsSeenMemo.get(tb); if (m && m.k === k) return m.v;
-    const v = hoopsSeen0(tb, game); hoopsSeenMemo.set(tb, { k, v }); return v;
+    if (!game) return null;
+    const k = `${game.awayTeamId}|${game.homeTeamId}`, gk = game.id != null ? `${game.id}|${k}` : null, m = Array.isArray(tb) ? hoopsSeenMemo.get(tb) : null; let v = m && m.k === k ? m.v : undefined;
+    if (v === undefined) { v = Array.isArray(tb) ? hoopsSeen0(tb, game) : null; if (Array.isArray(tb)) hoopsSeenMemo.set(tb, { k, v }); }
+    if (v && gk && hoopsLast.get(gk) !== v && isLive(game) && !(hoopsLast.get(gk)?.pts > v.pts)) { hoopsLast.delete(gk); hoopsLast.set(gk, v); if (hoopsLast.size > 40) hoopsLast.delete(hoopsLast.keys().next().value); } // (never an older box's in a newer one's place: a reading's own, lent)
+    return v || (gk && isLive(game) && hoopsLast.get(gk)) || null; // (review B-5: a read whose box is missing, or has a column Real left out, keeps the last one's count — brought to the score, and fading, as any box behind it: hoopsBoxW)
   }
   function hoopsSeen0(tb, game) {
     const row = id => (Array.isArray(tb) && id != null ? tb.find(t => t && String(t.teamId) === String(id)) : null), T = game ? [row(game.awayTeamId), row(game.homeTeamId)] : [];
@@ -3955,10 +3961,11 @@
   }
   function hoopsRest(sc, expA, expH, share, el, M, sport, pace0 = null, seen = null) {
     const T0 = expA + expH, tot = sc[0] + sc[1], left = 1 - share, k = part => anchK('tot', sport, 'mdl', part), prior = { ra: left * expA, rh: left * expH, w: 0, how: 'prior' };
-    if (!(pace0 > 0) || !(T0 > 0) || !(el > 0) || !(share > 0) || !seen || !(seen.p > 0) || Math.abs(tot - seen.pts) > HOOPS_BOX_OFF || (k('v') === Infinity && k('e') === Infinity && k('s') === Infinity)) return prior;
+    if (!(pace0 > 0) || !(T0 > 0) || !(el > 0) || !(share > 0) || !seen || !(seen.p > 0) || !(hoopsBoxW(tot - seen.pts) > 0) || (k('v') === Infinity && k('e') === Infinity && k('s') === Infinity)) return prior;
     const r0 = pace0 / M.reg, E = T0 * share, P = Math.max(0.5, seen.p + ((tot - seen.pts) * r0 * el) / E); // (the box a basket or two behind — or ahead of — the score: the difference at the points a possession expected)
     const x = hoopsFac(r0, el, P, expA * share, expH * share, E, sc[0], sc[1], k('v'), k('e'), k('s')), R = left * T0 * x.m, na = expA * x.sa, nh = expH * x.sh;
-    return na + nh > 0 && Number.isFinite(R) ? { ra: (R * na) / (na + nh), rh: (R * nh) / (na + nh), w: anchW(el, k('v')), how: 'poss' } : prior;
+    if (!(na + nh > 0) || !Number.isFinite(R)) return prior;
+    const wb = hoopsBoxW(tot - seen.pts), mix = (v, p) => (wb < 1 ? wb * v + (1 - wb) * p : v); return { ra: mix((R * na) / (na + nh), prior.ra), rh: mix((R * nh) / (na + nh), prior.rh), w: wb * anchW(el, k('v')), how: 'poss' }; // (review B-5: a box far behind the score fades into the pre-game rate — never a step)
   }
   const schedScore = it => { const m = /^(\d+)-(\d+)$/.exec(String(it.sc || '')); if (!m) return null; const x = +m[1], y = +m[2], us = it.o === 'W' ? Math.max(x, y) : it.o === 'L' ? Math.min(x, y) : x; return { us, them: x + y - us }; };
   /** Share of regulation scoring done by each 1/16 of the game, averaged over every game of this sport on file. */
@@ -12501,7 +12508,7 @@ Answer with the JSON object described by the response format.`;
    *  First 5 Minutes" won on the first basket) A question about the first N minutes that carries a line or a count of its own is no "a score
    *  in them": left to the tracker's other routes, else the review. */
   const FIRST_N_COUNT = x => /\b(?:over|under|or more|or fewer|at least)\b|\d/i.test(String(x || ''));
-  const PART_MARKET = /half|period|quarter|\binnings?\b|\b(1st|2nd|3rd|4th)\b|\bq[1-4]\b|\b[1-4]q\b|\bh[12]\b|\b[12]h\b|rest[\s-]+of|remaining|from now|\bnext\b|race to|first to/;
+  const PART_MARKET = /half|period|quarter|\binnings?\b|\b(1st|2nd|3rd|4th)\b|\bq[1-4]\b|\b[1-4]q\b|\bh[12]\b|\b[12]h\b|rest[\s-]+of|remaining|from now|\bnext\b|race to|first to|\bqtrs?\b|\bq[\s-]+[1-4]\b/; // (1.72.0, review B-2: "Qtr", "Q-4")
   /** (1.63.3) What a tennis match's set score has already settled (Real's scores and set rows — tnState): a set's winner and its total games
    *  once the set is over, a player to win a set once he has one (or once the match is over without one), the total sets and the match's
    *  total games once either can't end on the other side, a tiebreak in the match once one is played or under way (tbAt-all). → 'won' /
@@ -12589,6 +12596,7 @@ Answer with the JSON object described by the response format.`;
   function scoreDecided(t, pick, game, names, sport = game?.sport) {
     if (sport === 'tennis') { const v = tnDecided(t, pick, game, names); if (v) return v; if (/\bgames?\b|tie[- ]?break/.test(String(t.market || '').toLowerCase())) return null; } // (1.63.3: sets, games and tiebreaks by the set score; a match's games never by its sets — Real's score)
     const a = +game.awayTeamScore || 0, h = +game.homeTeamScore || 0;
+    pick = partSay(pick || '', sport); t = partRow(t, sport); // (1.72.0, review B-2)
     const m = String(t.market || '').toLowerCase(), pk = String(pick || '').toLowerCase(), both = m + ' ' + pk;
     // (review of 1.63.6: "Both teams to score again" · Yes, read at 1-1, was won by the score at once — the tracker counts after the reading;
     //  the score as it stands can't tell what came after a reading, so a question about what comes after it is the tracker's and the review's)
@@ -12804,6 +12812,14 @@ Answer with the JSON object described by the response format.`;
    * Real's break (its periodName) or the 2nd half: its markets settle then, with the score then. Minutes of a 90-minute game: the share
    * of the game left is this over 90, as before. */
   const OT_LATE = 0.25; // (1.63.1: otMix — the last quarter of regulation)
+  /** (1.72.0, review B-3) The overtime a level end brings comes into a price by a ramp of the game left — 0 at the first number, whole from the
+   *  second on —, never all at once as the 4th quarter begins (17-17 at "End 3rd": Over 35.5 87.8 → 96.9%, HOM -3.5 32.5 → 37.4%; NBA 85-86:
+   *  Over 233.5 30.3 → 34.4%). Its ends measured on the tuning games (each line of a ladder priced without and with it, Brier in play): football,
+   *  the WNBA and women's college better from half-time on, or level (the NFL's totals −0.0011 in the 3rd quarter, college football's −0.0008,
+   *  the WNBA's −0.0006); the NBA's totals, which run 3–4 points of chance high there already, and men's college's, whose tuning games hold
+   *  fewer overtimes than are played (6 in 264), no worse only when it comes in later. */
+  const OT_IN = { nba: [0.35, 0.15], ncaam: [0.35, 0.15] }, OT_IN0 = [0.5, OT_LATE];
+  const otRamp = (f, sport) => { const [x, y] = OT_IN[sport] || OT_IN0; return f <= y ? 1 : f >= x ? 0 : (x - f) / (x - y); };
   const SOC_ADD = [2, 4], SOC_FADE = [5, 10], SOC_LAST = 0.25, BREAK_NAME = /half ?time|^half$|^ht$|^end\b|intermission|break/i, BREAK_NOT = /hydration|cooling|drinks?|water|injury|var\b|review/i;
   /** Real's half-time break (1.63.1): the 1st half's period named as a break — a half-time name, or "End …" / a break by another name from the
    *  45th minute on; never a pause inside the half (the review: "Hydration Break" at 22' ended the 1st half — drinks and cooling breaks). */
@@ -13168,7 +13184,7 @@ Answer with the JSON object described by the response format.`;
   const plainOU = (pk, names) => { const m = /^(.*?)(?:\b(?:over|under)\b\s*|(?:^|\s)[ou]\s?)\d/i.exec(String(pk || '').trim()); if (!m) return false; const pre = m[1].trim(); return !pre || (!!names && [...(names.a || []), ...(names.h || [])].some(n => normName(n) === normName(pre))); };
   /** Text with the two sides' names and keys taken out (so "&" or "and" in a team's name isn't read as a combination). */
   const noTeams = (x, names) => { let y = ` ${String(x || '').toLowerCase()} `; for (const n of [...(names?.a || []), ...(names?.h || [])].map(z => String(z || '').toLowerCase()).filter(z => z.length >= 2).sort((a, b) => b.length - a.length)) y = y.split(n).join(' '); return y; };
-  const PART_TOKENS = /half|quarter|period|\binnings?\b|1st|2nd|3rd|4th|first|race to|\b[12]h\b|\bh[12]\b|\bq[1-4]\b|\b[1-4]q\b|\bp[1-3]\b|\bf[357]\b/;
+  const PART_TOKENS = /half|quarter|period|\binnings?\b|1st|2nd|3rd|4th|first|race to|\b[12]h\b|\bh[12]\b|\bq[1-4]\b|\b[1-4]q\b|\bp[1-3]\b|\bf[357]\b|\bqtrs?\b|\bq[\s-]+[1-4]\b/;
   /** (1.63.5) A counted prop's safer line (goals, shots, saves… — COUNT_STAT, as propChance and the tracker price it): the first whole line
    *  past the main one whose Poisson chance reaches fillAlts' aim, at the mean the projection gives or the one the main line's confidence
    *  backs out — whichever is less sure for the pick. → { L, c } | null (none) | undefined (not a count: the range's normal, as before). */
@@ -13581,7 +13597,7 @@ Answer with the JSON object described by the response format.`;
   /** (1.63.4) ynTotal, or the same question about a part of the game ("1st Half MICH 40+ Points" · Yes → Over 39.5 — the market keeps its
    *  part, so the tracker reads the half from it): the part's words taken out first, as ynTile declines a second number. */
   const YN_PART_RE = /\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\s+(?:half|quarter|period)\b|\b[12]h\b|\bh[12]\b|\bq[1-4]\b|\b[1-4]q\b/gi;
-  const ynTotalPart = (market, pk, kn) => ynTotal(market, pk, kn) || (new RegExp(YN_PART_RE.source, 'i').test(String(market || '')) ? ynTotal(String(market || '').replace(YN_PART_RE, ' ').replace(/\s+/g, ' ').trim(), pk, kn) : null);
+  const ynTotalPart = (mk0, pk, kn, market = partSay(mk0, '', false)) => ynTotal(market, pk, kn) || (new RegExp(YN_PART_RE.source, 'i').test(String(market || '')) ? ynTotal(String(market || '').replace(YN_PART_RE, ' ').replace(/\s+/g, ' ').trim(), pk, kn) : null);
   /** A yes / no pick whose question is an over / under on one number — the game's, a side's or a part's ("PIT over 2.5 goals?", "Over 1.5
    *  goals in the 1st period?" — ynTile declines a second number) — and nothing else (YN_NOT_TOTAL: a combination, a win, a margin). */
   function ynAsksTotal(market, pk, kn) {
@@ -13863,6 +13879,7 @@ Answer with the JSON object described by the response format.`;
    *  "Who wins?") keeps its side, so no chasing and the Winner tile still read it when betOf can't place it. */
   const PS_NOT_WHO = /\b(?:series|qualif\w*|advanc\w*|half[\s-]?time|ht|method)\b/i;
   function pickSide(t, isProp, alt, names, sport) {
+    t = partRow(t, sport); // (1.72.0, review B-2)
     if (isProp) {
       const txt = String((alt ? t.alt_line : t.line) || ''), over = alt ? (/under/i.test(txt) ? false : /over|\+/i.test(txt) ? true : t.pick !== 'under') : t.pick !== 'under', L = lineIn(txt);
       const mk = String(t.market || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/\b(alt|live|own|line)\b/g, ' ').replace(/[^a-z0-9+ ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -13919,6 +13936,7 @@ Answer with the JSON object described by the response format.`;
     return m.replace(BET_FLUFF, ' ').replace(/\./g, ' ').replace(/\s+/g, ' ').trim();
   }
   function betOf(t, isProp, alt, names, sport) {
+    t = partRow(t, sport, isProp); // (1.72.0, review B-2: "4th Qtr Total" is the 4th quarter's total — it was the game's)
     if (isProp) {
       const txt = String((alt ? t.alt_line : t.line) || ''), over = alt ? (/under/i.test(txt) ? false : /over|\+/i.test(txt) ? true : t.pick !== 'under') : t.pick !== 'under', L = lineIn(txt);
       const rest = /rest[\s-]+of[\s-]+(the[\s-]+)?(game|match)|remaining|from[\s-]+now/i.test(String(t.market || '')); // what he adds from the reading on, not his total
@@ -13930,7 +13948,7 @@ Answer with the JSON object described by the response format.`;
       return { k: `prop|${nm[nm.length - 1]}${tw.tag ? ` (${tw.tag.toLowerCase()})` : ''}|${mk}${rest ? ' (rest of the game)' : ''}`, d: over ? 'over' : 'under', l: L, who: nm.length > 1 ? nm[0] : '' }; // (tagBets adds the first name to k; 1.64.1: a twin's tag goes with his family name)
     }
     if (!alt && names) { const la = leadAt(t.promoted ? { ...t, promoted: false } : t, names); if (la) return betOf(la, false, false, names, sport); const wn = winNo(t, names, sport); if (wn) return betOf(wn, false, false, names, sport); if (!t.promoted && /^no\.?$/i.test(String(t.pick || '').trim()) && WIN_Q.test(String(t.market || '')) && ![...(names.a || []), ...(names.h || [])].some(n => String(n || '').trim() === String(t.pick || '').trim())) return null; } // (1.58.1, the review of 1.57: "WCU to lead at half-time" is the 1st half's WCU −0.5 for one-row-a-bet and no-chasing too)
-    const pick = String((alt ? t.alt_pick : t.pick) || '').replace(/\((?:live|own line|alt|safer)[^)]*\)/gi, '').trim(), mk = String(t.market || ''), both = `${mk} ${pick}`.toLowerCase();
+    t = partRow(t, sport); const pick = String((alt ? t.alt_pick : t.pick) || '').replace(/\((?:live|own line|alt|safer)[^)]*\)/gi, '').trim(), mk = String(t.market || ''), both = `${mk} ${pick}`.toLowerCase();
     { const bareJ = namesOut(`${mk} ${pick}`, names); if (/\b(?:over|under)\b/i.test(pick) && (/&|\band\b|\bplus\b/i.test(bareJ) || /\/\s*(?:over|under)\b/i.test(namesOut(pick, names))) && /\bwin|winner|result|money ?line|\bml\b|double chance|1x2|3-?way|\bdraw\b|btts|both teams|margin/i.test(bareJ)) return null; } // (1.63.1 review: a winner, result, draw or BTTS joined to a total is no total — never folded with one, never counted against one)
     if (WIN_COMBO(`${mk} ${pick}`, names)) return null; // (1.63.4: "DET to Win & Over 5.5 Goals" · Yes was DET's moneyline bet — folded, priced and graded as one)
     if (!alt && (ynAsksTotal(mk, pick) || (/^\s*(yes|no)\b/i.test(pick) && ynOther(mk, null) && /\d/.test(mk)))) return null; // (1.58.2 review: a total asked as a yes / no has no bet — the game's had none; a side's, "PIT over 2.5 goals?" · No, was read as a who-wins line: never folded, as every question betOf can't be sure of)
@@ -13991,7 +14009,7 @@ Answer with the JSON object described by the response format.`;
   const comboRung = b => { const m = /^combo\|([ah])\|(over|under)\|(\d+(?:\.\d+)?)$/.exec(String(b?.k || '')); return m && (b.d === 'yes' || b.d === 'no') && Number.isFinite(+m[3]) ? { q: `combo|${m[1]}|${m[2]}`, dir: m[2], l: +m[3], d: b.d } : null; };
   /** (1.65.0 g) The rung in a card's words: "Under 5.5" (a No: "Under 5.5 · No"). */
   const comboRungTxt = r => (r ? `${r.dir === 'over' ? 'Over' : 'Under'} ${r.l}${r.d === 'no' ? ' · No' : ''}` : '');
-  const BETS_V = 8; // 8 (1.69.0): the markets (c)–(g) read right get their own keys — basketball's columns inside a counts word ("Offensive Rebounds" → stat oreb), football's tackles for loss (stat tfl) and field goals, baseball's hits + runs + errors (stat h+r+e), the NHL's power plays and faceoffs —, so a saved reading's rows are tagged again; 7 (1.67.0 m2): "Winner After 3 Quarters" · LAL is the lead after them (leadAt's winSoFar), so a saved reading's gets its bet; 6 (1.64.5): a winner joined to the total folded by its yn_bet (winComboBet); 5 (1.63.5): a yes / no total's yn_bet, a rung prop's key without its rung; 4 (1.63.4): a player's yes / no "N+" stamped yn_np, so a saved reading is tagged again; 3 (1.21): a player's rest-of-the-game number has its own key
+  const BETS_V = 9; // 9 (1.72.0, review B-2): "4th Qtr", "Final Quarter", "Quarter 4" are the quarter's own bet — partSay —, no more the game's. 8 (1.69.0): the markets (c)–(g) read right get their own keys — basketball's columns inside a counts word ("Offensive Rebounds" → stat oreb), football's tackles for loss (stat tfl) and field goals, baseball's hits + runs + errors (stat h+r+e), the NHL's power plays and faceoffs —, so a saved reading's rows are tagged again; 7 (1.67.0 m2): "Winner After 3 Quarters" · LAL is the lead after them (leadAt's winSoFar), so a saved reading's gets its bet; 6 (1.64.5): a winner joined to the total folded by its yn_bet (winComboBet); 5 (1.63.5): a yes / no total's yn_bet, a rung prop's key without its rung; 4 (1.63.4): a player's yes / no "N+" stamped yn_np, so a saved reading is tagged again; 3 (1.21): a player's rest-of-the-game number has its own key
   function tagBets(pred, names, sport) {
     if (!pred) return pred;
     const kn = { a: names?.a || [], h: names?.h || [], players: INDIVIDUAL.has(sport) ? [] : [...new Set([...(pred.player_projections || []), ...(pred.player_props || [])].map(x => String(x?.player || '').trim()).filter(Boolean))] }; // (tennis, UFC, golf: the sides are the players)
@@ -15860,7 +15878,7 @@ Answer with the JSON object described by the response format.`;
   const catName = c => String(c).replace(/^halftime /, 'in-game ');
 
   /** A single quarter, period or inning (not a half, nor the first five innings). */
-  const SHORT_PART = /\b(\d{1,2}(st|nd|rd|th)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)\s+(quarter|qtr|period|inning)\b|\b(quarter|period|inning)\s+[1-9]\b|\b[qi][1-9]\b|\bp[1-3]\b|\b[1-4]q\b/;
+  const SHORT_PART = /\b(\d{1,2}(st|nd|rd|th)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)[\s-]+(quarter|qtr|period|inning)\b|\b(quarter|period|inning)\s+[1-9]\b|\b[qi][1-9]\b|\bp[1-3]\b|\b[1-4]q\b|\b(final|last|closing)[\s-]+(quarter|qtr|period)\b|\bqtr\.?\s*[1-4]\b|\bq[\s-]+[1-4]\b/; // (1.72.0, review B-2: every form partSay reads — "Final Quarter Winner" was filed with the moneylines)
   function marketCat(type, market, pick) {
     const m = `${market || ''} ${pick || ''}`.toLowerCase();
     if (type === 'prop') return /\bunder\b/.test(m) ? 'props under' : 'props over';
@@ -15995,7 +16013,7 @@ Answer with the JSON object described by the response format.`;
   /** What the reading's name for a part of the game points at: H1, Q3, P2, I1 (one inning), F5 (the first five), L4 (the last
    *  four of nine), S2 (a set) — also "1st half", "3Q", "set 2" → { kind, k }, or null. */
   function partOf(label) {
-    const t = String(label ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), ORD = { '1st': 1, first: 1, '2nd': 2, second: 2, '3rd': 3, third: 3, '4th': 4, fourth: 4, '5th': 5, fifth: 5 }, KIND = { half: 'h', quarter: 'q', period: 'p', inning: 'i', set: 's' };
+    const t = partSay(label, '', false).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), ORD = { '1st': 1, first: 1, '2nd': 2, second: 2, '3rd': 3, third: 3, '4th': 4, fourth: 4, '5th': 5, fifth: 5 }, KIND = { half: 'h', quarter: 'q', period: 'p', inning: 'i', set: 's' };
     let m;
     if ((m = /^([hqpisfl]) ?(\d{1,2})$/.exec(t))) return { kind: m[1], k: +m[2] };
     if ((m = /^(\d) ?([hqp])$/.exec(t))) return { kind: m[2], k: +m[1] };
@@ -16092,7 +16110,7 @@ Answer with the JSON object described by the response format.`;
     ['close game', /\bor (fewer|less)\b|\bwithin \d|one[- ](score|possession)/], ['red card', /red card|sent off|sending[- ]off/], ['penalty', /penalt/], ['empty-net goal', /empty[- ]net/],
     ['power-play goal', /power[- ]?play/], ['defensive or special-teams touchdown', /defensive|special[- ]teams|pick[- ]six|return (td|touchdown)/], ['home run', /home runs?|homers?\b/], ['the draw', /\bdraw\b|\btie\b/],
   ];
-  const readText = market => String(market || '').toLowerCase().replace(/[’']/g, '').replace(/\s+/g, ' ').trim();
+  const readText = market => partSay(market || '', '', false).toLowerCase().replace(/[’']/g, '').replace(/\s+/g, ' ').trim();
   // (1.26 review) UFC's "goes the distance" is its own kind (READ_KINDS' /goes? the distance/ is tennis's deciding set): every wording of it —
   // goes / go / going the distance, to the judges / scorecards / a decision — one row, graded by the review, never thrown away live
   const UFC_DISTANCE = /\bgo(?:es|ing)? (?:the )?(?:full )?distance\b|\bto (?:the )?(?:judges|scorecards|a decision)\b/;
@@ -20214,7 +20232,36 @@ Answer with the JSON object described by the response format.`;
   const AFTER_WHOLE = /\b(?:90|60)\s*(?:mins?|minutes?)\b|\bregulation(?:\s+time)?\b|\bregular\s+time\b|\bfull[\s-]?time\b/g;
   /** (1.63.6) Does a question count only what comes after the reading (AFTER_READ, with no part of the game in its words)? */
   const afterRead = both => { const x = String(both || '').toLowerCase(); return AFTER_READ.test(x) && !AFTER_PART.test(x.replace(AFTER_WHOLE, ' ')); };
+  /* 1.72.0 (review B-2) — one reader of the words that name a part of the game. "4th Quarter" was read everywhere and "4th Qtr" nowhere but in
+   * the men's-college gate and the learner's kinds: "4th Qtr Total · Over 50.5", "Final Quarter Total", "Quarter 4 Total" were the whole
+   * game's total — ✓ won at 78–80 before the 4th had begun, and settled, graded and learnt so. partSay writes every such form as the one the
+   * readers know ("4th quarter", "q4"; the last period is the NHL's 3rd), and reg: "after 4 quarters" (the NHL's 3 periods) as regulation.
+   * Read by gameWindow, partOf, ynTotalPart, readText (the yes / no reads' words) and leadPart from the text, and through partRow — the row
+   * with its words so — by the tracker, scoreDecided, betOf and pickSide. The market itself is kept, shown and sent as written. */
+  const PART_ODD = /qtr|quarter|period|\bq[\s-]+[1-4]\b|\b(?:after|thru|through|of)\s+(?:the\s+)?(?:q[1-4]|[1-4]q|p[1-3])\b|-half\b/i, PART_N = { 1: '1st', 2: '2nd', 3: '3rd', 4: '4th' }, partSaid = new Map();
+  function partSay(text, sport = '', reg = true) {
+    const x = String(text ?? ''); if (!PART_ODD.test(x)) return x;
+    const nhl = sport === 'nhl', q4 = REG_PERIODS[sport] === 4, k = `${nhl ? 'n' : q4 ? 'q' : ''}${reg ? 1 : 0}|${x}`; let y = partSaid.get(k); if (y !== undefined) return y;
+    y = x.replace(/(\b|\d(?:st|nd|rd|th))qtr(s?)\b\.?/gi, (m, b, p) => `${b ? `${b} ` : ''}quarter${p}`) // "4th Qtr", "Qtr.", "4thQtr"
+      .replace(/\bq[\s-]+([1-4])\b(?![.+%\d])/gi, 'q$1') // "Q-4", "Q 4"
+      .replace(/\b(1st|2nd|3rd|4th|first|second|third|fourth|final|last|closing)-(half|quarter|period)\b/gi, '$1 $2') // "4th-quarter"
+      .replace(/(\b(?:1st|2nd|3rd|4th|first|second|third|fourth|final|last|closing|\d)\s+)?\b(quarter|period)[\s-]+([1-4])\b(?!\s*(?:[.+%:\d]|-?\s*way\b|or\s+more\b|(?:points?|pts|goals?)\b))/gi, (m, o, w, n) => (o ? m : `${PART_N[n]} ${w}`)) // "Quarter 4"
+      .replace(/\b(?:final|last|closing)\s+(quarter|period)\b/gi, (m, w) => (/^q/i.test(w) ? '4th quarter' : nhl ? '3rd period' : q4 ? '4th quarter' : m))
+      .replace(/\b(after|through|thru|end\s+of)\s+(the\s+)?(?:q([1-4])|([1-4])q|p([1-3]))\b/gi, (m, a, th, q, r, p) => `${a} ${PART_N[q || r || p]} ${p ? 'period' : 'quarter'}`); // "after Q3": the parts so far
+    if (reg) y = y.replace(nhl ? /\b(?:(?:at\s+)?(?:the\s+)?end\s+of|after|through|thru)\s+(?:the\s+)?(?:(?:all\s+)?(?:3|three)\s+periods|(?:3rd|third)\s+period)\b/gi : /\b(?:(?:at\s+)?(?:the\s+)?end\s+of|after|through|thru)\s+(?:the\s+)?(?:(?:all\s+)?(?:4|four)\s+quarters|(?:4th|fourth)\s+quarter)\b/gi, 'regulation');
+    if (partSaid.size > 2000) partSaid.clear(); partSaid.set(k, y); return y;
+  }
+  /** A row with its market and picks in partSay's words — the row itself where they say so already. */
+  const partRowMemo = new WeakMap();
+  function partRow(t, sport, reg = true) {
+    if (!t || typeof t !== 'object' || !(PART_ODD.test(t.market || '') || PART_ODD.test(t.pick || '') || PART_ODD.test(t.alt_pick || ''))) return t;
+    const w = partRowMemo.get(t); if (w && w.sp === sport && w.reg === reg && w.m === t.market && w.p === t.pick && w.a === t.alt_pick) return w.r;
+    const f = v => (typeof v === 'string' ? partSay(v, sport, reg) : v), n = { market: f(t.market), pick: f(t.pick), alt_pick: f(t.alt_pick) }, same = n.market === t.market && n.pick === t.pick && n.alt_pick === t.alt_pick;
+    const r = same ? t : { ...t, market: n.market, ...(t.pick !== undefined ? { pick: n.pick } : {}), ...(t.alt_pick !== undefined ? { alt_pick: n.alt_pick } : {}) };
+    partRowMemo.set(t, { sp: sport, reg, m: t.market, p: t.pick, a: t.alt_pick, r }); return r;
+  }
   function gameWindow(both, sport, rec, f0) {
+    both = partSay(both, sport);
     if (/rest[\s-]+of[\s-]+(the[\s-]+)?(game|match)|remaining|from[\s-]+now/.test(both) || afterRead(both)) return { s0: 1 - f0, s1: 1, start: [+rec.live?.away || 0, +rec.live?.home || 0], what: 'rest of the game' };
     if (HOOPS.has(sport) && HOOP_MINS.test(both)) return false; // (1.69.0 (c): "Total Points 1st 5 Minutes" was the whole game's total — no part of a basketball game but its halves, quarters and the rest of it is followed)
     const ord = { '1st': 1, first: 1, '2nd': 2, second: 2, '3rd': 3, third: 3, '4th': 4, fourth: 4 };
@@ -20499,6 +20546,7 @@ Answer with the JSON object described by the response format.`;
     let r0 = trackPick0(t, isProp, rec, then ? then.g : game, box, false, false, o || {}); // (o.noEn, 1.29 review: the price without the pulled goalie's empty net — the live check's drift trigger)
     if (then && !r0) { then = null; r0 = trackPick0(t, isProp, rec, game, box, false, false, o || {}); } // (review of 1.63.15: a reading newer than the box can't be priced from before its own moment — the clock now, as before)
     const r = then && r0 && !r0.done ? { ...r0, txt: `${r0.txt} · as Real's box had it ${then.mins} min ago`, boxThen: then.mins, ...(r0.nums ? { nums: { ...r0.nums, ticks: false, bt: then.mins, note: [r0.nums.note, `as Real's box had it ${then.mins} min ago`].filter(Boolean).join(' · ') } } : {}) } : r0; // (bt: its range is held, never re-kept from the box's moment — bandHold)
+    if (r && r.nums && !r.done && rec?.sport === 'ncaaf' && cfOtBare(then ? then.g : game, 'ncaaf')) r.nums = { ...r.nums, secs: null, ticks: false, leftTxt: 'overtime, no clock' }; // (1.72.0: college football's overtime has none — the tiles and cards said "7:30 left"; the line's own words, which a request may carry, as they were)
     if (!r || r.done || rec?.sport !== 'soccer' || !(r.p > GOAL_CAP)) return r;
     if (needsGoal(t, isProp, rec, game, box)) { r.p = GOAL_CAP; r.capped = true; }
     return r;
@@ -20626,7 +20674,7 @@ Answer with the JSON object described by the response format.`;
   /** A finished game whose picks can be settled (not one that was called off). */
   const playedOut = g => isEnded(g) && !/cancel|postpon|abandon|suspend|forfeit/i.test(g?.status || '');
   /** Where the clock stands at the end of a game: 'final' (Real says it's over); with regulation's (or an overtime's) clock run out
-   *  and Real saying the period has ended ("End 2nd"): 'regulation' when there's a winner, 'level' when an overtime is next; 'zero'
+   *  and Real saying the period has ended ("End 2nd"): 'regulation' when that is the end of it (a winner, or the NFL's tie), 'level' when an overtime is next; 'zero'
    *  for a 0:00 Real hasn't called the end of (a free throw at the buzzer, football's untimed down) — a second is left; null while
    *  time is left. Real keeps a game "in progress" with periodName "End 2nd" for a minute or so before it says final. */
   function endState(game, sport) {
@@ -20637,8 +20685,17 @@ Answer with the JSON object described by the response format.`;
     const clk = (+game.timeRemainingMinutes || 0) * 60 + (+game.timeRemainingSeconds || 0);
     if (countsUp(sport) ? clk < (+game.period > P ? OT_MIN[sport] || pm : pm) * 60 : clk > 0) return null;
     if (!/^end\b/i.test(String(game.periodName || ''))) return 'zero';
-    return (+game.awayTeamScore || 0) === (+game.homeTeamScore || 0) ? 'level' : 'regulation';
+    return (+game.awayTeamScore || 0) === (+game.homeTeamScore || 0) && !nflTie(game, sport) ? 'level' : 'regulation';
   }
+  /** (1.72.0) An NFL game level when its overtime ends is a tie, and over — outside the play-offs there is one overtime (brkOf says the same):
+   *  27-27 at "End OT" had its cards price another (Over 57.5 61%) for the minute before Real's final. Only where Real says which season it is. */
+  const nflTie = (game, sport) => sport === 'nfl' && +game.period > REG_PERIODS.nfl && /^(?:reg|pre)/i.test(String(game.seasonType || ''));
+  /** (1.72.0, review B-4) College football's overtime has no clock: Real sends its plays with none, so a bare 0:00 (or no clock) in a period
+   *  past the 4th is its normal state, not its last second — 27-27 there was priced as a second left (Over 57.5 0.2%, HOM -3.5 0.1%). */
+  const cfOtBare = (game, sport) => sport === 'ncaaf' && !!game && isLive(game) && +game.period > REG_PERIODS.ncaaf && !((+game.timeRemainingMinutes || 0) * 60 + (+game.timeRemainingSeconds || 0) > 0);
+  /** Where the clock stands, for a price: endState's answer, but for that overtime — level it can't end so, and is priced as "End 4th" level
+   *  is, with an overtime to come; with a side ahead it is still being played (liveBase: half an overtime to come). */
+  const priceEnd = (game, sport) => { const e = endState(game, sport); if (!cfOtBare(game, sport) || e === 'final') return e; if ((+game.awayTeamScore || 0) === (+game.homeTeamScore || 0)) return 'level'; return /^end\b/i.test(String(game.periodName || '')) ? e : null; };
   /** 1.29 — no automatic reading now (the user's NHL game: a tying goal with 0:40 left started one that landed in overtime; a game opened
    *  in overtime got a "halftime" look there): past regulation (overtime, a shoot-out, extra innings, soccer's extra time), at any endState,
    *  or in the last regulation period with too little left for a reading to land in time — under LATE_SECS of game clock (hockey,
@@ -20695,7 +20752,7 @@ Answer with the JSON object described by the response format.`;
    *  o.noMore: "if nothing more is scored". */
   function liveBase(rec, game, o = {}) {
     if ((o.noNote || o.noEn) && !(saMute > 0) && rec?.sport === 'soccer') return saQuiet(() => liveBase(rec, game, o)); // (1.70.1 (w2) review: a reading's own moment and the drift trigger's price never read Real's added-time board — as Real's NHL notices)
-    const sport = rec?.sport, pp = rec?.pred?.projected_points, end = endState(game, sport);
+    const sport = rec?.sport, pp = rec?.pred?.projected_points, end = priceEnd(game, sport);
     if (!rec || !pp || !game || !(isLive(game) || end === 'final') || !sport || INDIVIDUAL.has(sport)) return null;
     const regMin = (REG_PERIODS[sport] || 0) * (PERIOD_MIN[sport] || 0) || null, P0 = REG_PERIODS[sport] || 0, inOT = !!P0 && +game.period > P0;
     const et = sport === 'soccer' && +game.period > 2, reg90 = et ? scoreAt(1, sport, rec, game) : null; // soccer extra time: its markets settle on the 90 minutes
@@ -20706,9 +20763,10 @@ Answer with the JSON object described by the response format.`;
     // the game — baseball's 1st inning reads as half played (Real gives no outs), so the first pitch is that reading's own moment
     // overtime (or level at "End", overtime next) is time a regulation reading never planned for: its own view adds nothing there — the
     // plain price, as the tracker's rate is plain. A reading made in this same overtime keeps its view of it.
+    const cfOt = !end && cfOtBare(game, sport); // (1.72.0, review B-4)
     const viewOver = (otNow || otNext) && +rec.live?.pnum !== +game.period + (otNext ? 1 : 0); // (a reading made for this overtime — in it, or level just before it — keeps its view of it)
     if (end === 'zero' && !inOT) return null; // 0:00 Real hasn't called the end of: a free throw or the try after a touchdown may still come — no line for those seconds, as before
-    let fNow = settled ? 0 : otNext ? (OT_MIN[sport] || PERIOD_MIN[sport] || 0) / Math.max(1, regMin || 1) : end === 'zero' ? 1 / (60 * Math.max(1, regMin || 1)) : fracLeftRaw(game, sport);
+    let fNow = settled ? 0 : otNext ? (OT_MIN[sport] || PERIOD_MIN[sport] || 0) / Math.max(1, regMin || 1) : end === 'zero' ? 1 / (60 * Math.max(1, regMin || 1)) : cfOt ? OT_MIN.ncaaf / 2 / regMin : fracLeftRaw(game, sport);
     const fWords = fNow; // (1.29 review: the line's words — where the game is, not the hold below)
     if (!settled) fNow = baseClamp(fNow, f0, sport); // (1.29: baseball's outs can put the game a little before a reading made in the same inning without them — that reading's own moment)
     // (1.70.1 (w2) review: Real's board up — the time left is more than the estimate a reading made (quietly) before it; the lines it moves
@@ -20906,12 +20964,12 @@ Answer with the JSON object described by the response format.`;
    *  the game on screen (or lent), brought to the score at e0 points a possession (hoopsSeen, HOOPS_BOX_OFF); a moment made up from that
    *  game (a stop point's, Wait for the drop's): the count now, carried there at the pace shrunk so far; no count: null (the pace then
    *  taken as expected, r0 a minute). */
-  function hoopsPossAt(game, sport, tot, mins, r0, e0, kv) {
+  function hoopsPossAt(game, sport, tot, mins, r0, e0, kv, p0 = 0, m0 = 0) {
     const b = game && r0 > 0 && e0 > 0 ? hoopsSeen(cur.liveTeamBox, game) : null; if (!b) return null;
-    const at = t => (Math.abs(t - b.pts) <= HOOPS_BOX_OFF ? Math.max(0, b.p + (t - b.pts) / (2 * e0)) : null);
-    if (!game.madeUp && !game.spAt) return at(tot);
+    const at = (t, m) => { const w = hoopsBoxW(t - b.pts); return w > 0 ? w * Math.max(0, b.p + (t - b.pts) / (2 * e0)) + (1 - w) * (p0 + r0 * (m - m0)) : null; }; // (m: the minutes played then — review B-5: a box far behind the score fades into the count expected since the reading's own moment: p0 possessions, m0 minutes)
+    if (!game.madeUp && !game.spAt) return at(tot, mins);
     const g = cur.game; if (!g || String(g.id) !== String(game.id) || !isLive(g)) return null;
-    const m1 = (1 - fracLeftRaw(g, sport)) * HOOPS_MODEL[sport].reg, p1 = m1 > 0 ? at((+g.awayTeamScore || 0) + (+g.homeTeamScore || 0)) : null;
+    const m1 = (1 - fracLeftRaw(g, sport)) * HOOPS_MODEL[sport].reg, p1 = m1 > 0 ? at((+g.awayTeamScore || 0) + (+g.homeTeamScore || 0), m1) : null;
     return p1 == null ? null : Math.max(0, p1 + anchRate(r0, p1, m1, kv) * (mins - m1));
   }
   /** Each side's rest learnt from the game since the reading: ra / rh the reading's rest from here by the clock (its rest then × k), oa / oh
@@ -20926,7 +20984,7 @@ Answer with the JSON object described by the response format.`;
     const ea = (ra * (1 - k)) / k, eh = (rh * (1 - k)) / k, E = ((ra + rh) / k) * (1 - kS), o1 = Math.max(0, +oa || 0), o2 = Math.max(0, +oh || 0); // (what the reading's rest had to come by now: each side by the clock, both by the shape)
     if (E < GL_MOVED && o1 + o2 < GL_MOVED) return null; // (1.69.0 h1, the watch of EIU @ DEP: "the reading, learnt from the game" said at the reading's own moment — k 0.99994, its rest 44.397 for 44.4; nothing is learnt until the game has moved past the reading by a basket, expected or scored)
     const rec = x.rec, p0 = rec && rec.live ? (Number.isFinite(+rec.px0) && rec.px0 != null ? +rec.px0 : null) : 0, r00 = (+rec?.mk?.p || LG_HOOPS[sport].pace) / M.reg, r0 = p0 > 0 ? anchRate(r00, p0, (1 - f0) * M.reg, kv) : r00; // (an in-game reading's own pace: the kept one, moved by what the game had shown at its moment)
-    const mins = f0 * M.reg * (1 - k), e0 = E / (2 * r0 * mins), by = x.game ? hoopsPossAt(x.game, sport, (+x.game.awayTeamScore || 0) + (+x.game.homeTeamScore || 0), (1 - f0) * M.reg + mins, r0, e0, kv) : null;
+    const mins = f0 * M.reg * (1 - k), e0 = E / (2 * r0 * mins), by = x.game ? hoopsPossAt(x.game, sport, (+x.game.awayTeamScore || 0) + (+x.game.homeTeamScore || 0), (1 - f0) * M.reg + mins, r0, e0, kv, +p0 || 0, p0 > 0 ? (1 - f0) * M.reg : 0) : null;
     const P = Math.max(0.5, by != null && p0 != null ? by - p0 : r0 * mins), cl = v => Math.max(GL_LO, Math.min(GL_HI, v)), y = hoopsFac(r0, mins, P, ea, eh, E, o1, o2, kv, ke, ks), m = cl(y.m), sa = cl(y.sa), sh = cl(y.sh), m1 = kS === k ? m : cl(hoopsFac(r0, mins, P, ea, eh, ea + eh, o1, o2, kv, ke, ks).m);
     const na = ra * sa, nh = rh * sh, T = (ra + rh) * m1, up = ((ra + rh + 2 * dS) * m - T) / 2; if (!(na + nh > 0) || !Number.isFinite(T + up)) return null; // (T: the clock's part, its level learnt by the clock; up: what the shape adds to it, a half to each side)
     return { ra: Math.max(0, (T * na) / (na + nh) + up), rh: Math.max(0, (T * nh) / (na + nh) + up), m, sa, sh };
@@ -21392,7 +21450,8 @@ Answer with the JSON object described by the response format.`;
   const LEAD_WORD = /\blead(?:s|ing)?\b|\bleader\b|\bahead\b/i, LEAD_NOT = /\b(largest|biggest|max(?:imum)?|wire[\s-]+to[\s-]+wire|any (?:point|time|stage)|first to lead|lead (?:by|of)\b|leads? (?:by|of)\b|lead changes?|times? (?:tied|lead))|\b(?:leading|ahead|up|in front) by\b|\bby\s+(?:at least\s+)?\d|\d\s*\+|\bor more\b|\bat least\b|\bexactly\b|\bmargin\b|\b(?:take|takes|taken|took|taking|retake|regain)s?\s+(?:the\s+)?lead\b|\blead\s+(?:in|during)\b|\band\b|&|\/|\bfull[\s-]?time\b|\bwin(?:s|ner|ning)?\b|\bboth\b|\bdouble\b/i;
   // (1.58.1, the review of 1.57: a lead by N, a lead and the win, half-time / full-time, "to take the lead in the 1st half" are other questions — LEAD_NOT is asked of the words without the teams' names: "Texas A&M", "William & Mary")
   function leadPart(x) {
-    const s0 = String(x || '').toLowerCase();
+    const s0 = partSay(x || '', '', false).toLowerCase();
+    if (/\b(?:after|through|thru|end of)\s+(?:the\s+)?(?:(?:4th|fourth)\s+quarter|(?:all\s+)?(?:4|four)\s+quarters|(?:3rd|third)\s+period|(?:all\s+)?(?:3|three)\s+periods)\b/.test(s0)) return 'Regulation'; // (1.72.0, review B-2: "Winner After 4 Quarters" was the whole game's, open in overtime)
     if (/\b(?:1st|first)\s+(?:5|five)\s+innings?\b|\bf5\b|after\s+(?:5|five)\s+innings?/.test(s0)) return 'First 5 Innings';
     // (1.63.1, Nuggets @ Warriors watched live: "DEN to Lead After 3rd Quarter" was never followed) — the parts so far, not the part alone
     if (/\b(?:after|through|thru|end of)\s+(?:the\s+)?(?:3rd|third)\s+quarter\b|\b(?:after|through|thru|first|1st)\s+(?:3|three)\s+quarters\b|\b(?:after|through|thru|end of)\s+q3\b/.test(s0)) return 'First 3 Quarters'; // (1.63.4: "after Q3" too)
@@ -21409,13 +21468,13 @@ Answer with the JSON object described by the response format.`;
    * after 2 periods — is the side ahead then: leadAt's own question, read as it reads "X to lead after …" (that part's spread at −0.5: a level
    * part is no win). Only the market's words alone, without the teams' names: winner words and that window, nothing else — a single quarter's
    * or a half's winner keeps its own moneyline bet (1.19.2), a margin, a race, a 3-way's "Tie" pick or any other word is another question. */
-  const WIN_SO_FAR = new Set(['First 3 Quarters', 'First 2 Periods']);
+  const WIN_SO_FAR = new Set(['First 3 Quarters', 'First 2 Periods', 'Regulation']);
   // (its review: "3-Way Winner After 2 Periods" · NYR and "Winner After 3 Quarters (3-Way)" · LAL — the bare digit went first and left "way";
   //  "Result After 2 Periods" never passed WIN_Q — a 3-way's side is the lead at −0.5 all the same; its Tie / Draw pick stays another question)
   const winSoFar = (mk, mine) => {
     const m0 = String(mk || ''); if (!(WIN_Q.test(m0) || /\bresult\b/i.test(m0)) || ML_NOT.test(m0) || !WIN_SO_FAR.has(leadPart(m0))) return false;
     const m = mine.reduce((x, n) => x.replace(new RegExp(`(^|[^A-Za-z0-9])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`, 'gi'), '$1 '), m0).toLowerCase();
-    return !m.replace(/\b[23][- ]?way\b/g, ' ').replace(/\b(?:after|through|thru|end of|at the end of|the|first|1st|3rd|third|2nd|second|3|three|2|two|quarters?|periods?|q3|to|wins?|winner|winning team|money ?line|ml|result)\b|[·:?()\-–,]/g, ' ').trim();
+    return !partSay(m, '', false).replace(/\b[23][- ]?way\b/g, ' ').replace(/\b(?:after|through|thru|end of|at the end of|the|all|first|1st|4th|fourth|3rd|third|2nd|second|4|four|3|three|2|two|quarters?|periods?|q3|to|wins?|winner|winning team|money ?line|ml|result)\b|[·:?()\-–,]/g, ' ').trim();
   };
   function leadAt(t, names) {
     if (!t || !names || t.promoted) return null; // (1.58.1, the review of 1.57: a promoted safer line is the spread it says — "WCU +4.5 (1st half)" — never the pick's −0.5)
@@ -21982,7 +22041,7 @@ Answer with the JSON object described by the response format.`;
     try { const nm = namesOf(rl); return hbOtHtml(rl, g, sp, tkOf(nm, 'a'), tkOf(nm, 'h')) || ''; } catch { return ''; }
   }
   /** A points prop card from the break to the end of the 3rd: his 1st half tonight against his cold / hot halves before (hc). */
-  const HB_PTS_MK = /\bpoints?\b|\bpts\b/i, HB_PTS_NOT = /rebound|assist|steal|block|turnover|\+|&|\bpra\b|three|3-?p|\b3pm\b|\b1st\b|\bfirst\b|quarter|\bq[1-4]\b|allowed/i;
+  const HB_PTS_MK = /\bpoints?\b|\bpts\b/i, HB_PTS_NOT = /rebound|assist|steal|block|turnover|\+|&|\bpra\b|three|3-?p|\b3pm\b|\b1st\b|\bfirst\b|quarter|\bqtr|\bq[1-4]\b|allowed/i;
   /* (review of 1.68.0 (b): pboxLoad reads every game's kept break boxes again on a miss — for every points card, every draw, when the panel
    * joined after the break. Now the player must have a row kept (hc, by his id in Real's box) before anything is read, and a miss is held
    * HB_PB_MISS: the break's box a tab keeps lands in partBoxes as it is kept — pboxLoad finds it there at once —, another tab's after that.) */
@@ -22031,7 +22090,7 @@ Answer with the JSON object described by the response format.`;
     return `${best.snm} (${best.st}) — in ${x[7]} games without him: ${hbF1(best.mO)} min (with him ${hbF1(best.mW)})${rt}`;
   }
   /** A starter's Over prop card before the 3rd's end: the chance of a one-sided game — a side up 15+ (and 20+) after the 3rd. */
-  const HB_BLOW_MK = /point|rebound|assist|three|3-?p|steal|block|\bpra\b|\+|minutes|made|\bpts\b|\breb\b|\bast\b/i, HB_BLOW_NOT = /\b(?:1st|first)\b|\bq[1-3]\b|(?:2nd|3rd|second|third) quarter|turnover|foul|double|triple|allowed/i, HB_BLOW_ON = 0.25, HB_BLOW_NOW = 15, HB_BLOW_SURE = 0.97;
+  const HB_BLOW_MK = /point|rebound|assist|three|3-?p|steal|block|\bpra\b|\+|minutes|made|\bpts\b|\breb\b|\bast\b/i, HB_BLOW_NOT = /\b(?:1st|first)\b|\bq[1-3]\b|(?:2nd|3rd|second|third) (?:quarter|qtr)|turnover|foul|double|triple|allowed/i, HB_BLOW_ON = 0.25, HB_BLOW_NOW = 15, HB_BLOW_SURE = 0.97;
   function hbBlowHtml(t, rec, g, sp) {
     const mk = String(t.market || ''); if (!t.player || !HB_BLOW_MK.test(mk) || HB_BLOW_NOT.test(mk) || !g) return '';
     const ws = /^\s*(over|under)\b/i.exec(String((t.promoted && t.alt_line) || '')), dir = ws ? ws[1].toLowerCase() : String(t.pick || '').toLowerCase(); if (dir !== 'over') return '';
@@ -23857,12 +23916,14 @@ Answer with the JSON object described by the response format.`;
   function trackPick0(t, isProp, rec, game, box, noMore, plain, o = {}) {
     if ((o.noNote || o.noEn) && !(saMute > 0) && (rec?.sport || cur.sport) === 'soccer') return saQuiet(() => trackPick0(t, isProp, rec, game, box, noMore, plain, o)); // (1.70.1 (w2) review: no added-time board of Real's at a reading's own moment or in the drift trigger's price)
     rec = rowRec(t, isProp, rec);
+    t = partRow(t, rec?.sport || cur.sport, false); // (1.72.0, review B-2: "4th Qtr", "Final Quarter" — the part's one name from here on)
     if (!isProp && !t.promoted && !o.yaDone) { let ya = null; try { ya = ynAnyGoal(t, namesOf(rec), rec?.sport); } catch { ya = null; } // (1.63.14: "Goal in 3rd Period" · Yes — Over 0.5 of the 3rd — only where nothing else reads the question: "FUL to Score", YRFI keep their own words)
       if (ya) { const o2 = { ...o, yaDone: true }; if (ya.counts === 'other') return trackPick0(ya, isProp, rec, game, box, noMore, plain, o2); return trackPick0(t, isProp, rec, game, box, noMore, plain, o2) || trackPick0(ya, isProp, rec, game, box, noMore, plain, o2) || (ya.counts === 'touchdowns' ? tdPartOver(ya, rec, game) : ya.counts === 'field goals' ? fgPartOver(ya, rec, game) : null); } } // (1.64.3, PIT @ JAX: a touchdown in a quarter or a half, once the part is over — tdPartOver) // (review of 1.63.14: a power-play goal is Real's power-play count first — "CAR to Score a Power Play Goal" was won on CAR's goals)
     if (!isProp && rec?.sport === 'soccer') { let dr = null; try { dr = drawRoute(t, namesOf(rec)); } catch { dr = null; }
       if (dr) { const z = trackPick0(dr.t, false, rec, game, box, noMore, plain, o); if (!z || !dr.flip) return z;
         return { ...z, p: 1 - z.p, done: z.done === 'won' ? 'lost' : z.done === 'lost' ? 'won' : z.done, txt: `${z.txt}${z.done ? '' : ' · no draw'}` }; } }
     if (!isProp) { const la = leadAt(t, namesOf(rec)); if (la) t = la; } // (1.57: a side to lead after a part — that part's −0.5)
+    t = partRow(t, rec?.sport || cur.sport); // (review B-2: and "after 4 quarters" — a lead or a winner then read above — as regulation's)
     if (!isProp) { const wn = winNo(t, namesOf(rec), rec?.sport); if (wn) t = wn; } // (1.63.1: "DEN to Win" · No — the other side)
     if (!isProp && !t.promoted) { let yt = null; try { const ha = /\bhome\b/i.test(t.market || '') ? 'h' : /\baway\b/i.test(t.market || '') ? 'a' : null; /* (1.63.4 review: "Home Team 120+ Points" with team 'game' was the game's 195 — home / away count as filler only when the pick's team is that side) */ yt = (!ha || teamOf(t, namesOf(rec)) === ha) && ynSubjOk(t.market, namesOf(rec)) ? ynTotalPart(t.market, t.pick, kNames(rec)) : null; } catch { yt = null; } if (yt) t = { ...t, pick: yt, ynWas: t.pick }; } // (1.63.4, the NCAAW / NCAAM watch: "MICH to Score 80+ Points" · Yes is MICH's Over 79.5 — the tiles read it so, the tracker never did: "95% as read" at 93 points)
     const noAns = !isProp && !t.promoted && /^no\.?$/i.test(String(t.pick || '').trim()) && ![...(namesOf(rec)?.a || []), ...(namesOf(rec)?.h || [])].some(n => String(n || '').trim() === String(t.pick || '').trim()); // (1.63.1 review: a No winNo didn't take — "to Win in Regulation" · No — was followed as its Yes)
@@ -23947,7 +24008,7 @@ Answer with the JSON object described by the response format.`;
         // (review) a quarter or period that runs to regulation's end stops there: in overtime, or level at "End 4th" / "End 3rd" with overtime
         // next, it is over — its number is his box at regulation's end (kept at that break, or tonight's play by play at the review), never now
         const toEnd = nAt(pw.s1) >= P, otIn = partOtCounts(pw.what, sport);
-        let lvlE = false; try { lvlE = endState(game, sport) === 'level'; } catch { lvlE = false; }
+        let lvlE = false; try { lvlE = priceEnd(game, sport) === 'level'; } catch { lvlE = false; }
         const regOver = toEnd && !otIn && ((+game.period || 0) > P || lvlE);
         const ended = settled || so || regOver || e >= pw.s1 - 1e-6, before = !ended && e < pw.s0 - 1e-6, wNm = pw.what;
         if (ended) {
@@ -24441,8 +24502,9 @@ Answer with the JSON object described by the response format.`;
     const otMix = (p, hitAt, hcE) => {
       const oxE = sport === 'nhl' && !!B.ox && fNow > OT_LATE; // (1.70.1 (n) R2: the NHL's overtime at every point of regulation — liveBase's ox: never a made-up game's but the stop point's and the path chart's)
       const otB = !!otX && (otNow || otNext); // (1.70.3 (A): basketball in an overtime, or level at "End 4th" with one next — its level end goes on to another overtime, priced as one there; its review: an overtime's bare 0:00 — before Real says "End OT" — with a lead is priced as regulation's is, no level end: only a level one goes on)
+      const wOt = oxE ? 1 : otRamp(fNow, sport); // (1.72.0, review B-3: it comes in by a ramp — otRamp)
       const lite = o.noOtMix === 'lite' && otB && !!end; // (1.70.3 (A): the price at a level end that goes on to another overtime, asked by a price before it — its own overtime's level end in it, as the panel shows it there, but lighter: see zAt)
-      if ((o.noOtMix && !lite) || (win && (!toEnd || before)) || regOnly || settled || (!otB && (otNow || otNext)) || (end && !(otB && (end === 'level' || (end === 'zero' && a === h)))) || !P0 || P0 === 9 || sport === 'soccer' || !(fNow > 0 && (fNow <= OT_LATE || oxE)) || !Number.isFinite(p)) return p;
+      if ((o.noOtMix && !lite) || (win && (!toEnd || before)) || regOnly || settled || (!otB && (otNow || otNext)) || (end && !(otB && (end === 'level' || (end === 'zero' && a === h)))) || !P0 || P0 === 9 || sport === 'soccer' || !(fNow > 0 && wOt > 0) || !Number.isFinite(p)) return p;
       const lv = []; // [level score, chance]
       let cm = null; // (1.70.1: basketball's level end measured — lvlEnd —, and the price made of it as one mixture: { pN, pM })
       if (disc && JW) { const M = new Map(); for (const [x, y, q] of JW) if (a + x === h + y) xiAdd(M, a + x, q); for (const [v, q] of M) if (q > 1e-5) lv.push([v, q]); } // (1.70.1 (n): the NHL's level ends from the state walk's own joint)
@@ -24477,8 +24539,10 @@ Answer with the JSON object described by the response format.`;
       // (Z), the rest at what the regulation price holds of them (p less the normal's level part, H, over 1 − pN): pM Z + (1 − pM)(p − pN H)
       // / (1 − pN). The same as before where pM is pN; a level moneyline stays an even chance either way.
       if (cm && n && wW > 0) { const Z = zW / wW, H = hW / wW, R = Math.max(0, Math.min(1, (p - cm.pN * H) / Math.max(1e-9, 1 - cm.pN))), q = cm.pM * Z + (1 - cm.pM) * R; d = cm.mW >= 1 ? q - p : cm.mW * (q - p) + (1 - cm.mW) * dO; } // (round 5: between 0:30 and 0:40 — 0:35 before round 6 — a handicap's price is the mixture's and the normal's own sum, weighed — no jump at either end)
+      if (wOt < 1) d *= wOt;
       if (!n || Math.abs(d) < 1e-6) return p;
-      if (Math.abs(d) >= 0.005) { if (!oxE) xo = true; otNote = ' · overtime if it ends level'; } // (1.70.3 (A), its review: 1.70.1's words in an overtime too — still true there; no new wording reaches Claude (run()'s moved / held lines) or the problem log) // (1.70.1 (n): earlier than the last quarter the NHL's overtime is the card's own price — the drift trigger reads it as the card does) // (the live check's drift trigger never starts a reading on a price this maths moved — and only where it moved it: the review, every 4th-quarter total and spread had lost the trigger)
+      if (Math.abs(d) >= 0.005 && (oxE || fNow <= OT_LATE)) { if (!oxE) xo = true; otNote = ' · overtime if it ends level'; } // (1.72.0, review B-3: before the last quarter, while the overtime comes in, it is the card's own price, as the NHL's: the drift trigger reads it as the card does, and the words wait for the last quarter, as before)
+      // (1.70.3 (A), its review: 1.70.1's words in an overtime too — still true there; no new wording reaches Claude (run()'s moved / held lines) or the problem log) // (1.70.1 (n): earlier than the last quarter the NHL's overtime is the card's own price — the drift trigger reads it as the card does) // (the live check's drift trigger never starts a reading on a price this maths moved — and only where it moved it: the review, every 4th-quarter total and spread had lost the trigger)
       return Math.max(0, Math.min(1, p + d));
     };
     share = before ? 1 : win?.what === 'rest of the game' ? kS : Math.min(1, Math.max(0, s1 - Math.max(e, s0)) / Math.max(1e-6, s1 - Math.max(1 - fS, s0))); // a window not started yet keeps all of it
@@ -24508,21 +24572,28 @@ Answer with the JSON object described by the response format.`;
     // (round 3: r — the band tickCalm narrows between redraws is the render's own with the rests scaled by r, the time left against the
     //  render's (λ×r, sd×√r, as bandOf): the same test at r says where a redraw's test would drop the band it shows — lvlTick)
     const LVL_SPORTS = /^(nhl|nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/, LVL_COV = 0.65;
-    const lvlCand = () => !((win && !(toEnd && !before)) || regOnly || settled || otNow || otNext || a !== h || !LVL_SPORTS.test(sport)); // (1.29 final review, round 6: a started window that runs to the end with overtime in it — a 2nd half in basketball / football (1.72.0: never a 4th quarter, regulation's alone), any sport's rest of the game — is the whole game's rest from here: the same test)
+    // (1.72.0, review B-7) … and near level too, by one end alone: a range says 1 in 10 past each end, and one or two behind with a minute left
+    // the overtime takes the total past its top far more often — NBA 112-113 at 0:43 "likely 227–234" beside Over 234.5 27.9%, NFL 22-22 at
+    // 1:48 "44–51" beside Over 51.5 30.3%. No range where the final number is past an end more than LVL_TAIL of the time, the overtime in as
+    // the price has it (otRamp); a lead of LVL_NEAR or less, where a level end can be that likely. Never hockey: its overtime is one goal, and
+    // late its range holds it — the level end's own rule stands alone there.
+    const LVL_TAIL = 0.2, LVL_NEAR = sport === 'nhl' ? 0 : HOOPS.has(sport) ? 6 : 8;
+    const lvlCand = () => !((win && !(toEnd && !before)) || regOnly || settled || otNow || otNext || (a !== h && !(fNow > 0 && otRamp(fNow, sport) > 0 && Math.abs(a - h) <= LVL_NEAR)) || !LVL_SPORTS.test(sport)); // (1.29 final review, round 6: a started window that runs to the end with overtime in it — a 2nd half in basketball / football (1.72.0: never a 4th quarter, regulation's alone), any sport's rest of the game — is the whole game's rest from here: the same test)
     const lvlS = HOOPS.has(sport) && regMin && !inOT ? fNow * regMin * 60 : null; // (1.70.1: regulation's seconds left, for lvlEnd)
     const lvlNoBand = (what, r0 = 1) => {
       if (!lvlCand()) return false;
       const r = Math.max(1e-3, Math.min(1, +r0 || 0)), RA = r < 1 && B.rAt ? B.rAt(r) : null, ra1 = RA && ra > 0 ? (wra * RA[0]) / ra : wra * r, rh1 = RA && rh > 0 ? (wrh * RA[1]) / rh : wrh * r; // (1.70.1 (n): the NHL's walk — its lift isn't the clock's share: liveBase's own rest at r, rAt)
       const otF = (OT_MIN[sport] || PERIOD_MIN[sport] || 0) / Math.max(1, regMin || 1), tieOk = sport === 'nfl' && !/post/i.test(String(game.seasonType || ''));
-      const key = `${sport}|${tieOk ? 1 : 0}|${pev ? 1 : 0}|${(+wra).toFixed(6)}|${(+wrh).toFixed(6)}|${szA}|${szH}|${otF.toFixed(6)}|${what.margin || ''}|${what.team || ''}|${disc ? '' : `${wsd('mar', null, !what.margin)}|${wsd('tot')}|${wsd('team')}`}|${r}${RA ? `|${Math.round(B.nhw.sx)}|${a}|${RA.map(v => v.toFixed(6)).join(',')}` : ''}${lvlS != null ? `|s${lvlS.toFixed(3)}` : ''}`;
+      const near = a - h, wO = sport === 'nhl' ? 0 : otRamp(fNow * r, sport); // (the lead now; the overtime's share in the price at that moment)
+      const key = `${sport}|${near}|${wO.toFixed(6)}|${tieOk ? 1 : 0}|${pev ? 1 : 0}|${(+wra).toFixed(6)}|${(+wrh).toFixed(6)}|${szA}|${szH}|${otF.toFixed(6)}|${what.margin || ''}|${what.team || ''}|${disc ? '' : `${wsd('mar', null, !what.margin)}|${wsd('tot')}|${wsd('team')}`}|${r}${RA ? `|${Math.round(B.nhw.sx)}|${a}|${RA.map(v => v.toFixed(6)).join(',')}` : ''}${lvlS != null ? `|s${lvlS.toFixed(3)}` : ''}`;
       if (lvlMemo.has(key)) return lvlMemo.get(key);
       const put = v => { if (lvlMemo.size >= 400) lvlMemo.clear(); lvlMemo.set(key, v); return v; };
       if (disc) {
         const JP = JW ? (r === 1 ? JW : B.jAt ? B.jAt(r) : null) : null; // (1.70.1 (n): the NHL's pairs from the state walk's joint, at r too)
         const mA = JP ? null : r === 1 ? wda() : sideDist(sport, ra1, szA, pev), mH = JP ? null : r === 1 ? wdh() : sideDist(sport, rh1, szH, pev), DA = JP ? [] : [...mA], DH = JP ? [] : [...mH];
         const PR = JP ? JP.map(([x, y, q]) => [x, y, q]) : DA.flatMap(([x, px]) => DH.map(([y, py]) => [x, y, px * py]));
-        let pL = 0; for (const [x, y, q] of PR) if (x === y) pL += q;
-        if (pL <= 0.8 - LVL_COV) return put(false); // (the band holds 8 in 10 of regulation's rest or more: a level end can take no more than its own share off)
+        let pL = 0; for (const [x, y, q] of PR) if (x + near === y) pL += q;
+        if (pL * wO <= LVL_TAIL / 2 && (near || pL <= 0.8 - LVL_COV)) return put(false); // (the band holds 8 in 10 of regulation's rest or more: a level end can take no more than its own share off)
         const val = (x, y) => (what.margin ? (what.margin === 'a' ? x - y : y - x) : what.team === 'a' ? x : what.team === 'h' ? y : x + y);
         // (football's overtime: what it adds to the line's number from a level end — val(x + u, x + w) = val(x, x) + dOf(u, w) — as one
         //  distribution of that step, kept by its state (lvlOtMemo: it doesn't move with the clock); round 4 — the pairs of points, ~700 for
@@ -24545,28 +24616,34 @@ Answer with the JSON object described by the response format.`;
         for (const [x, y, q] of PR) {
           if (q < 1e-12) continue;
           const v = val(x, y); xiAdd(R, v, q);
-          if (x !== y) xiAdd(F, v, q);
+          if (x + near !== y) xiAdd(F, v, q);
           else if (OTd) for (const [d, qo] of OTd) xiAdd(F, v + d, q * qo);
           else { xiAdd(F, val(x + 1, y), q / 2); xiAdd(F, val(x, y + 1), q / 2); }
         }
         const lo = distQ(R, 0.1), hi = distQ(R, 0.9); let cov = 0, tot = 0; for (const [v, q] of F) { tot += q; if (v >= lo && v <= hi) cov += q; }
-        return put(tot > 0 && cov / tot < LVL_COV);
+        // (an end is a whole number: the share of it that makes exactly 1 in 10 past it by regulation's rest counts as past it, so the test is
+        //  smooth as the clock runs — by whole ends a level football game's range went, came back and went again)
+        if (!wO) return put(tot > 0 && !near && cov / tot < LVL_COV);
+        const past = (e, up) => { const sum = (M, f) => { let t = 0; for (const [v, q] of M) if (f(v)) t += q; return t; }, out = up ? v => v > e : v => v < e, on = v => v === e, th = Math.max(0, Math.min(1, (0.1 - sum(R, out)) / Math.max(1e-9, sum(R, on)))); return (sum(F, out) + th * sum(F, on)) / tot; };
+        return put(tot > 0 && ((!near && cov / tot < LVL_COV) || 0.1 + wO * (Math.max(past(hi, true), past(lo, false)) - 0.1) > LVL_TAIL));
       }
       const BZ = 1.2815516, Pn = (m, sd, l, u) => (u > l ? phi((u - m) / sd) - phi((l - m) / sd) : 0); // (BAND_Z: the band's 10th and 90th, as bandOf draws it)
       const sdM0 = wsd('mar', null, !what.margin), s5m = learnedSd(sport, 'mar', 0.5); if (!sdM0 || !s5m) return put(false); // (1.72.0 XS: a total's level end from the clock's own spread, as otMix prices it — sdAt's lvl)
       // (1.70.1: the foul game's variance at the time left the test is for — level's own, foulGOf at that second; it doesn't run down with
       //  the clock's √r, so a band tickCalm kept between redraws held where a redraw at that clock dropped it: NBA level, the ML at 0:30)
-      const vR = r < 1 && B.vx && lvlS != null && toEnd && !before && !ended ? foulGOf(sport, 0, lvlS * r) : null, kR = what.margin && r < 1 ? marSpreadK(sport, fNow * r) / mK() : 1, sdR = (sd0, which) => { const sd1 = which === 'mar' && kR !== 1 ? (x => Math.sqrt(Math.max(0, sd0 * sd0 - x) * kR * kR + x))(vxOf('mar')) : sd0; /* (1.72.0 XS: the margin's factor at the time left the test is for — as a redraw there would take it) */ if (!(r < 1) || !B.vx || !(lvlS != null && toEnd && !before && !ended)) return sd1 * Math.sqrt(r); const x0 = vxOf(which, what.team), x1 = !vR ? 0 : which === 'mar' ? vR.vx.mar : which === 'tot' ? vR.vx.tot : (vR.vx.lead + vR.vx.trail) / 2; return Math.sqrt(Math.max(0, sd1 * sd1 - x0) * r + Math.max(0, +x1 || 0)); };
-      const sdM = sdR(sdM0, 'mar'), muM = ra1 - rh1, pN = Pn(muM, sdM, -0.5, 0.5), pL = lvlS != null ? lvlEnd(sport, 0, lvlS * r, pN) : pN; // (1.70.1: basketball's level end inside 2:00 measured, at the time left the test is for — otMix's own)
+      const vR = r < 1 && B.vx && lvlS != null && toEnd && !before && !ended ? foulGOf(sport, Math.abs(near), lvlS * r) : null, kR = what.margin && r < 1 ? marSpreadK(sport, fNow * r) / mK() : 1, sdR = (sd0, which) => { const sd1 = which === 'mar' && kR !== 1 ? (x => Math.sqrt(Math.max(0, sd0 * sd0 - x) * kR * kR + x))(vxOf('mar')) : sd0; /* (1.72.0 XS: the margin's factor at the time left the test is for — as a redraw there would take it) */ if (!(r < 1) || !B.vx || !(lvlS != null && toEnd && !before && !ended)) return sd1 * Math.sqrt(r); const x0 = vxOf(which, what.team), x1 = !vR ? 0 : which === 'mar' ? vR.vx.mar : which === 'tot' ? vR.vx.tot : (vR.vx.lead + vR.vx.trail) / 2; return Math.sqrt(Math.max(0, sd1 * sd1 - x0) * r + Math.max(0, +x1 || 0)); };
+      const sdM = sdR(sdM0, 'mar'), muM = ra1 - rh1, pN = Pn(muM, sdM, -near - 0.5, 0.5 - near), pL = lvlS != null ? lvlEnd(sport, near, lvlS * r, pN) : pN; // (1.70.1: basketball's level end inside 2:00 measured, at the time left the test is for — otMix's own)
       if (what.margin) { // (a level end — within half a point — never stays level: the overtime's own margin, until it isn't level)
-        const mu = what.margin === 'a' ? muM : -muM, lo = mu - BZ * sdM, hi = mu + BZ * sdM, l0 = Math.max(lo, -0.5), h0 = Math.min(hi, 0.5);
+        const mu = what.margin === 'a' ? muM : -muM, lo = mu - BZ * sdM, hi = mu + BZ * sdM, dd = what.margin === 'a' ? near : -near, BIG = 1e6; // (the rest's margin: level where it takes the lead back)
         const sO = otSd(sport, 'mar') || (s5m / Math.SQRT1_2) * Math.sqrt(otF), lO = Pn(0, sO, -0.5, 0.5), kN = pL === pN ? 1 : (1 - pL) / Math.max(1e-9, 1 - pN); // (the ends that aren't level, as many as the measured level end leaves — the mixture otMix prices)
-        return put(kN * (Pn(mu, sdM, lo, hi) - Pn(mu, sdM, l0, h0)) + (pL * (Pn(0, sO, lo, hi) - Pn(0, sO, l0, h0))) / Math.max(1e-9, 1 - lO) < LVL_COV);
+        const fin = (l, u) => { const lx = Math.max(l, -dd - 0.5), ux = Math.min(u, 0.5 - dd); return kN * (Pn(mu, sdM, l, u) - Pn(mu, sdM, lx, ux)) + (pL * (Pn(-dd, sO, l, u) - Pn(-dd, sO, lx, ux))) / Math.max(1e-9, 1 - lO); }; // (the final margin's chance between two numbers, a level end played on)
+        return put((!near && fin(lo, hi) < LVL_COV) || 0.1 + wO * (Math.max(fin(hi, BIG), fin(-BIG, lo)) - 0.1) > LVL_TAIL);
       }
       const which = what.team ? 'team' : 'tot', sd0 = wsd(which), s5 = learnedSd(sport, which, 0.5); if (!sd0 || !s5) return put(false);
       const sd = sdR(sd0, which), rest = what.team === 'a' ? ra1 : what.team === 'h' ? rh1 : ra1 + rh1, lo = rest - BZ * sd, hi = rest + BZ * sd;
       const otM = (TYPICAL_TOTAL[sport] || 0) * otF * (what.team ? 0.5 : 1) * (otHoops(sport) ? otHoops(sport).r : 1), sdO = otSd(sport, which) || (s5 / Math.SQRT1_2) * Math.sqrt(otF); // (a level end adds an overtime's points) (1.70.3 (A): basketball's at its measured rate and spread — OT_HOOPS, otSd)
-      return put((1 - pL) * Pn(rest, sd, lo, hi) + pL * Pn(rest + otM, Math.hypot(sd, sdO), lo, hi) < LVL_COV);
+      const up = (1 - pL) * 0.1 + pL * Pn(rest + otM, Math.hypot(sd, sdO), hi, 1e6);
+      return put((!near && (1 - pL) * Pn(rest, sd, lo, hi) + pL * Pn(rest + otM, Math.hypot(sd, sdO), lo, hi) < LVL_COV) || 0.1 + wO * (up - 0.1) > LVL_TAIL);
     };
     // 1.29 final review, round 3 — lvlNoBand decided only at a redraw, and tickCalm narrowed the band it let through between redraws (up to
     // the live check's minute) to the very range it drops: "likely BOS 0" at 2-2, "likely 4" at 2-2, NBA "likely CLE 0". For a level line
@@ -24594,8 +24671,9 @@ Answer with the JSON object described by the response format.`;
       }
       const keep = v => { if (lvlTickMemo.size >= 400) lvlTickMemo.clear(); lvlTickMemo.set(tk, v); };
       const rLo = Math.max(0, (secs - LVL_AHEAD) / secs);
-      if (!lvlNoBand(what, rLo)) { keep({ s0: secs, f: rLo * secs }); return rLo > 0 ? { lvf: q4(rLo) } : null; }
       let lo = rLo, hi = 1;
+      if (a !== h) { let q = null; for (let i = 7; i >= 0; i--) { const m = rLo + ((1 - rLo) * i) / 8; if (lvlNoBand(what, m)) { q = m; break; } hi = m; } if (q == null) { keep({ s0: secs, f: rLo * secs }); return rLo > 0 ? { lvf: q4(rLo) } : null; } lo = q; } // (1.72.0, review B-7: with a side ahead a level end is likelier as the clock runs, then less so: looked for on the way down, not at the far end alone)
+      else if (!lvlNoBand(what, rLo)) { keep({ s0: secs, f: rLo * secs }); return rLo > 0 ? { lvf: q4(rLo) } : null; }
       for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (lvlNoBand(what, m)) lo = m; else hi = m; }
       keep({ s0: secs, c: hi * secs });
       return { lvc: q4(hi) };
@@ -24934,7 +25012,8 @@ Answer with the JSON object described by the response format.`;
         if (!before && !inOT && !otNow && !otNext && regMin && H !== 0.5) { const pN = at(q0), pM = lvlEnd(sport, mG, fNow * regMin * 60, pN); if (pM !== pN) { const q = Math.max(0, Math.min(1, pM * H + (1 - pM) * Math.max(0, Math.min(1, (p - pN * H) / Math.max(1e-9, 1 - pN))))); if (Math.abs(q - p) >= 0.005) xo = true; p = q; } } // (xo: the drift trigger never starts a reading on a price only the measured level end moved)
       }
     }
-    if (hc && !dbl && !threeWay && !nhlLvl) p = otMix(p, (u, v) => cov1(s2 === 'a' ? (u - +st0[0]) - (v - +st0[1]) : (v - +st0[1]) - (u - +st0[0])), true); // (1.63.1: a level end goes on to overtime — a written line's price there, never its cover at 0)
+    const note0 = otNote; if ((hc || win) && !dbl && !threeWay && !nhlLvl) p = otMix(p, (u, v) => cov1(s2 === 'a' ? (u - +st0[0]) - (v - +st0[1]) : (v - +st0[1]) - (u - +st0[0])), true); // (1.63.1: a level end goes on to overtime — a written line's price there, never its cover at 0; 1.72.0, review: a 2nd half's winner too — down 1 in the half and 3 in the game, a level end is a half won only if the overtime isn't lost by more: football's 38.1% stood outside its own ±0.5, 34.7 and 35.2%)
+    if (!hc) otNote = note0; // (…in its price alone: its words are 1.70.12's, a held line's to Claude with them)
     const needM = dbl ? 'a win or a draw' : x > 0 ? (Math.ceil(x) - 1 > 0 ? `can lose by up to ${Math.ceil(x) - 1}` : 'must not lose') : x < 0 ? `must win by ${Math.floor(-x) + 1}+` : 'must win';
     return res(p, `${tag}${nhlLvl && so ? `${lvlTxt}` : `${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'} with ${wLeft}`}${dbl ? ' · a win or a draw' : x > 0 ? (Math.ceil(x) - 1 > 0 ? ` · can lose by up to ${Math.ceil(x) - 1}` : ' · must not lose') : x < 0 ? ` · must win by ${Math.floor(-x) + 1}+` : ''}`,
       { kind: 'margin', who: tkOf(names, s2), oth: tkOf(names, s2 === 'a' ? 'h' : 'a'), have: mNow, more: moreM, ...(moreM === mRest && (kpOf('a') > 0 || kpOf('h') > 0) ? { kp: r4(kpOf(s2) - kpOf(s2 === 'a' ? 'h' : 'a')) } : {}), secs: win ? wSecs : secs, tot: regMin ? Math.round((win ? Math.max(0, s1 - s0) : 1) * regMin * 60) : null, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${tkOf(names, s2)} ${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'}`, needTxt: needM, spread: !nhlLvl && !threeWay && !dbl && lvlNoBand({ margin: s2 }) ? null : spreadM, ...(!nhlLvl && !threeWay && !dbl && spreadM && lvlCand() && !lvlNoBand({ margin: s2 }) ? { lvlCut: () => lvlTick({ margin: s2 }) } : null), line: dbl ? -0.5 : -x, dir: 'over', tick: dbl ? 'win or draw' : x < 0 ? (Math.floor(-x) + 1 > 1 ? `win by ${Math.floor(-x) + 1}+` : 'win') : x > 0 ? (Math.ceil(x) - 1 > 0 ? `lose by up to ${Math.ceil(x) - 1}` : 'not lose') : 'win', tickWhat: `${tkOf(names, s2) || 'it'}${hc ? ` ${hc[1].replace('-', '−')} — ${needM}` : dbl ? ' — a win or a draw' : ' to win'}`, ...(!!win && tiePays && !dbl && !hc && x === 0 ? { tp: 1 } : null) }); // (1.29.1 review: a moneyline on part of the game whose level end gives the stake back — the alt-line card keeps its line at 0, never "−0.5") // (1.29: the margin the end must beat — a win or a draw: above −0.5; the gauge reads the picked side's margin, so its tick says what that margin must be, "win by 2+" for a −1.5 — never the line's number with its sign turned, nor a quarter line rounded — and its title the pick's own line as written: "BOS −1.5 — must win by 2+")
@@ -26330,7 +26409,7 @@ Answer with the JSON object described by the response format.`;
   const NV_MW = { foul: 'cut for foul trouble', rot: 'cut: he has sat past a routine rest', blow: 'cut for the blowout', sat: 'cut: likely done', ot: 'his share of the overtime', sub: 'on as a substitute: what is left of the match', bench: 'not on yet: what a substitute still on the bench goes on to play' };
   const nvPos = v => v !== null && v !== '' && v !== undefined && Number.isFinite(+v) && +v > 0;
   /** The words of a part of the game, or of the rest of it, in a prop's market — taken out to find his whole game's number. */
-  const NV_PART = /\b(?:rest|remainder)[\s-]+of[\s-]+(?:the[\s-]+)?(?:game|match)\b|\bremaining\b|\bfrom[\s-]+now(?:[\s-]+on)?\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)[\s-]+(?:half|quarter|period)\b|\b[12]h\b|\bh[12]\b|\bq[1-4]\b|\b[1-4]q\b|\bp[1-3]\b/gi;
+  const NV_PART = /\b(?:rest|remainder)[\s-]+of[\s-]+(?:the[\s-]+)?(?:game|match)\b|\bremaining\b|\bfrom[\s-]+now(?:[\s-]+on)?\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)[\s-]+(?:half|quarter|period)\b|\b[12]h\b|\bh[12]\b|\bq[1-4]\b|\b[1-4]q\b|\bp[1-3]\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth|final|last)[\s-]+qtr\b\.?|\b(?:final|last)[\s-]+(?:quarter|period)\b|\bq[\s-]+[1-4]\b/gi; // (review B-2: every form partSay reads)
   /** The pre-game reading of the game a card's reading belongs to (the slot `pre`, never one made in play), else null. */
   const nvPre = rec => { const pre = (cur.preds || {}).pre; if (!pre || !pre.pred || pre.live) return null; if (!rec || pre === rec) return pre; const s1 = Date.parse(pre.start || ''), s0 = Date.parse(rec.start || ''); return (pre.sport && rec.sport && pre.sport !== rec.sport) || (Number.isFinite(s1) && Number.isFinite(s0) && Math.abs(s1 - s0) > PN_START) ? null : pre; };
   /** What a reading says never changes: each number looked up in it once (the cards are drawn at every box). */
@@ -30081,7 +30160,7 @@ Answer with the JSON object described by the response format.`;
       const otLen = (B.inOT || B.otNext) && otLenOf(sport, g) ? (B.et ? 2 : 1) * otLenOf(sport, g) * 60 : 0;
       const sx = B.otNext && otLen && Number.isFinite(B.secs) && sport === 'nhl' ? otLen : B.secs; // (1.41 review: the NHL with overtime next — a whole one to come, the play-offs' 20 minutes: level in overtime it projects one goal, no time in it; elsewhere the overtime the numbers are projected over) // (1.41: in overtime — or with it next, level at "End …" (review) — by overtime's own length: soccer's extra time two halves, the play-offs' own)
       const tot = otLen ? Math.max(otLen, Number.isFinite(sx) ? sx : 0) : B.regMin ? Math.max(B.regMin * 60, Number.isFinite(sx) ? sx : 0) : null, tc = tot && Number.isFinite(sx) ? tlCls(sx, tot) : ''; // (1.35: the time left coloured by the game's share still to play)
-      const when = B.settled ? esc(String(g.periodName || 'regulation over')) : !Number.isFinite(sx) ? esc(B.left) : brk ? `${esc(String(g.periodName || 'a break'))} · ${tc ? `<span class="${tc}">${clockTxt(sx)}</span>` : clockTxt(sx)} left` : `<span class="lt" data-s="${sx}" data-h="0" data-m="0" data-t="1"${tot ? ` data-o="${tot}"` : ''}><span class="lc${tc ? ` ${tc}` : ''}">${clockTxt(sx)}</span> left</span>`;
+      const when = B.settled ? esc(String(g.periodName || 'regulation over')) : cfOtBare(g, sport) ? esc(String(g.periodName || 'overtime')) /* (1.72.0, review B-4: it has no clock) */ : !Number.isFinite(sx) ? esc(B.left) : brk ? `${esc(String(g.periodName || 'a break'))} · ${tc ? `<span class="${tc}">${clockTxt(sx)}</span>` : clockTxt(sx)} left` : `<span class="lt" data-s="${sx}" data-h="0" data-m="0" data-t="1"${tot ? ` data-o="${tot}"` : ''}><span class="lc${tc ? ` ${tc}` : ''}">${clockTxt(sx)}</span> left</span>`;
       let tg = ''; try { const gN = trdGameNums(), tt = gN && gN.tot ? trdOf(gN.tot) : null; if (tt) tg = ` · <span class="trd t-mid" title="${esc(TRD_TITLE)}">${tt.up ? '↗' : '↘'} the total ${esc(trdTxt(gN.tot, tt))}</span>`; } catch { tg = ''; } // (1.66.0 (b): which way the game's total has been going)
       legend = `<div class="dim small msg">Live — now › on track for · ${when}${fresh ? '' : ' · the box numbers wait for Real\'s next box'}${tg} · <span class="g-a">green</span> above the reading, <span class="g-f">red</span> below</div>`; // (1.70.10 c: the numbers' colours said — refCls: against the reading's own number, not good or bad)
     }
@@ -30097,6 +30176,28 @@ Answer with the JSON object described by the response format.`;
       if (s1 >= 1 - 1e-6) { const pre = lo > eNow + 1e-9 ? B.wE(eNow, lo) : [0, 0]; return [B.ra, B.rh].map((v, i) => Math.max(0, (+v || 0) - (+pre[i] || 0)) + (flS ? flS[i] : 0)); }
       return B.wE(lo, s1).map(v => Math.max(0, +v || 0));
     };
+    // (1.72.0, review B-6) Where the game has moved the rest (liveBase's gl — college basketball's learning, garbage time), the reading's own
+    // rows for what is left are scaled to it, each side, so the parts add up to the Final beside them and say what their cards say: at 46-53,
+    // 18:00 left in a game running 1.2 times as fast, the 2nd half's card said 84.8 and its row here 77.3. A kind of part (halves, quarters)
+    // whose rows don't cover the rest of regulation takes its share of the rest by the clock, as soccer's do.
+    const glOn = !final && !!(B && B.gl) && !nwOn && sport !== 'soccer' && !B.settled && !B.inOT && !B.otNext, glMemo = new Map();
+    const fgE = B && B.cs && B.cs.fg && !B.inOT ? (B.hs ? [+B.cs.fg.pa || 0, +B.cs.fg.ph || 0] : [+B.cs.fg.ea || 0, +B.cs.fg.eh || 0]) : [0, 0]; // (the foul game's points — of the part that ends regulation)
+    const rowRest = (x, w, i) => { // (a row's own points still to come on side i, as the reading split them; null: no number)
+      const v = num(i ? x.home : x.away), [s0, s1] = w; if (v == null) return null; if (eNow < s0 + 1e-6) return Math.max(0, v);
+      const Z = scoreAt(s0, sport, rec), inside = eAt > s0 + 1e-6 && eAt < s1 - 1e-6; if (inside && !Z) return null;
+      const den = C(s1) - C(Math.max(eAt, s0)), sh = den > 1e-6 ? Math.min(1, Math.max(0, C(s1) - C(eNow)) / den) : 0;
+      return Math.max(0, v - (inside ? ((i ? +rec.live?.home : +rec.live?.away) || 0) - Z[i] : 0)) * sh;
+    };
+    const glRest = (x, w) => { // → each side's points of this part still to come (the foul game's left out)
+      const len = Math.round((w[1] - w[0]) * 1e4); let K = glMemo.get(len);
+      if (!K) {
+        const L = (Array.isArray(p.period_points) ? p.period_points : []).map(y => [y, partWin(partOf(y?.period), sport)]).filter(([, v]) => v && Math.round((v[1] - v[0]) * 1e4) === len && v[1] > eNow + 1e-6);
+        const cov = L.reduce((t, [, v]) => t + v[1] - Math.max(eNow, v[0]), 0), sum = [0, 1].map(i => { let t = 0; for (const [y, v] of L) { const r = rowRest(y, v, i); if (r == null) return null; t += r; } return t; });
+        K = { f: Math.abs(cov - (1 - eNow)) < 1e-4 ? sum.map((t, i) => (t > 0 ? Math.max(0, (i ? B.rh : B.ra) - fgE[i]) / t : null)) : [null, null] }; glMemo.set(len, K);
+      }
+      const wSh = Math.max(0, C(w[1]) - C(Math.max(eNow, w[0]))) / Math.max(1e-6, 1 - C(eNow));
+      return [0, 1].map(i => { const r = K.f[i] == null ? null : rowRest(x, w, i); return r == null ? Math.max(0, (i ? B.rh : B.ra) - fgE[i]) * wSh : r * K.f[i]; });
+    };
     const part = x => {
       if (parts.has(x)) return parts.get(x);
       let out = null;
@@ -30104,7 +30205,7 @@ Answer with the JSON object described by the response format.`;
       if (w) {
         const [s0, s1] = w;
         if (eNow >= s1 - 1e-6) { const A = fresh && scoreAt(s1, sport, rec), Z = fresh && scoreAt(s0, sport, rec); if (A && Z) out = { state: 'done', got: [A[0] - Z[0], A[1] - Z[1]] }; } // (an old box's period rows are no "what it came to")
-        else if (eNow < s0 - 1e-6 || (brk && eNow < s0 + 1e-6)) { out = { state: 'next' }; if (nwOn) { try { const v = nwPart(s0, s1); out.proj = [x.away, x.home].map((r, i) => (num(r) == null ? null : v[i])); } catch { /* the reading's own number, as before */ } } }
+        else if (eNow < s0 - 1e-6 || (brk && eNow < s0 + 1e-6)) { out = { state: 'next' }; if (nwOn) { try { const v = nwPart(s0, s1); out.proj = [x.away, x.home].map((r, i) => (num(r) == null ? null : v[i])); } catch { /* the reading's own number, as before */ } } else if (glOn) { try { const v = glRest(x, w); out.proj = [x.away, x.home].map((r, i) => (num(r) == null ? null : v[i] + (s1 >= 1 - 1e-6 ? fgE[i] : 0))); } catch { /* the same */ } } }
         else if (!fresh) out = { state: 'live', more: [null, null] }; // (being played, its numbers as read until the next box)
         else {
           const Z = scoreAt(s0, sport, rec);
@@ -30116,8 +30217,9 @@ Answer with the JSON object described by the response format.`;
             //  exactly; elsewhere the reading's own split of the part as before, plus — the NHL's last minutes — what the pulled goalie's
             //  empty net adds to the Final (liveBase's enD), by the same share)
             const wSh = Math.max(0, C(s1) - C(Math.max(eNow, s0))) / Math.max(1e-6, 1 - C(eNow)), rr = [B.ra, B.rh];
+            let gv = null; if (glOn) { try { gv = glRest(x, w); } catch { gv = null; } } // (1.72.0, review B-6)
             let nv = null; if (nwOn) { try { nv = nwPart(s0, s1); } catch { nv = null; } } // (1.70.1 (n), N2: the walk's own goals in the part from now — the power play and the pull in them already)
-            const more = [x.away, x.home].map((v, i) => (num(v) == null ? null : nv ? nv[i] : sport === 'soccer' ? rr[i] * wSh : Math.max(0, Math.max(0, +v - had[i]) * sh + (B.enD ? B.enD[i] * wSh : 0) + (B.ppD ? B.ppD[i] * (ppIn(B, eNow, s0, s1) ?? 0) : 0)))); // (1.65.0 (e): a power play's minutes in the part they fall in)
+            const more = [x.away, x.home].map((v, i) => (num(v) == null ? null : nv ? nv[i] : gv ? gv[i] : sport === 'soccer' ? rr[i] * wSh : Math.max(0, Math.max(0, +v - had[i]) * sh + (B.enD ? B.enD[i] * wSh : 0) + (B.ppD ? B.ppD[i] * (ppIn(B, eNow, s0, s1) ?? 0) : 0)))); // (1.65.0 (e): a power play's minutes in the part they fall in)
             const fg = B.cs && B.cs.fg && s1 >= 1 - 1e-6 && !B.inOT ? (B.hs ? [+B.cs.fg.pa || 0, +B.cs.fg.ph || 0] : [+B.cs.fg.ea || 0, +B.cs.fg.eh || 0]) : null; // (review of 1.70.0 (a): the foul game's points fall in the part that ends regulation — as the empty net's, so the parts add up to the Final) (B: the part's own rest by the shape — C —, and B's move beyond it)
             if (fg) for (let i = 0; i < 2; i++) if (more[i] != null) more[i] = Math.max(0, more[i] + fg[i]);
             out = { state: 'live', have: [B.a - Z[0], B.h - Z[1]], more, secs: B.regMin ? Math.round(Math.max(0, s1 - eNow) * B.regMin * 60) : null, ...(fg && B.fgk ? { kp: [B.fgk.a, B.fgk.h] } : flS && nv && s1 >= 1 - 1e-6 ? { kp: more.map(v => +v || 0) } : {}) }; // (1.70.5 review: the floor's goal held, as the Final's)
@@ -30326,10 +30428,11 @@ Answer with the JSON object described by the response format.`;
       return { label, state: 'done', got: [B.a - reg[0], B.h - reg[1]], title: `what ${doneWhat} came to${tie ? ' — level after it: a tie' : ''}` };
     }
     if (!B || B.settled || !(B.inOT || B.otNext) || !Array.isArray(fin?.more)) return null;
-    const reg = otRegScore(rec, g, sport, B, fresh), n = B.otNext ? per + 1 - P0 : per - P0;
+    const nx = B.otNext && !(per > P0 && cfOtBare(g, sport)); // (1.72.0, review B-4: college football level in its overtime — it is the one being played, whatever comes after it)
+    const reg = otRegScore(rec, g, sport, B, fresh), n = nx ? per + 1 - P0 : per - P0;
     const what = P0 === 9 ? 'the extra innings' : sport === 'soccer' ? 'extra time' : B.so ? 'the shoot-out' : n > 1 && !soSeason ? `every overtime (now the ${ordN(n)})` : 'overtime';
-    return { label, state: B.otNext ? 'next' : 'live', have: reg ? [B.a - reg[0], B.h - reg[1]] : null, more: pens ? [0, 0] : fin.more.slice(), secs: fin.secs, ...(fin.kp && !pens ? { kp: fin.kp.slice() } : {}), // (kp — review of 1.70.0 (a): the Final's held foul-game points, so the column slides as the Final does and the two still add up between reads)
-      title: B.so ? `${what}${B.otNext ? ', next' : ': now › on track for'} — the one goal Real adds to its winner's score` : B.otNext ? `${what}, next — projected from the score as it stands, at overtime's own rate` : `${what}: now › on track for — ${pens ? 'penalties decide it now; they don\'t count in the score' : 'what is still to come of the game, all of it in overtime now'}` };
+    return { label, state: nx ? 'next' : 'live', have: reg ? [B.a - reg[0], B.h - reg[1]] : null, more: pens ? [0, 0] : fin.more.slice(), secs: fin.secs, ...(fin.kp && !pens ? { kp: fin.kp.slice() } : {}), // (kp — review of 1.70.0 (a): the Final's held foul-game points, so the column slides as the Final does and the two still add up between reads)
+      title: B.so ? `${what}${B.otNext ? ', next' : ': now › on track for'} — the one goal Real adds to its winner's score` : nx ? `${what}, next — projected from the score as it stands, at overtime's own rate` : `${what}: now › on track for — ${pens ? 'penalties decide it now; they don\'t count in the score' : 'what is still to come of the game, all of it in overtime now'}` };
   }
   /** 1.41 review — soccer's extra time left, in minutes, from Real's minute (counting up — 97' → 23 left — or counted within its half). */
   const socEtLeft = g => { const p = +g?.period, m = (+g?.timeRemainingMinutes || 0) + (+g?.timeRemainingSeconds || 0) / 60; return m >= 90 ? Math.max(0, 120 - m) : p === 3 ? 30 - Math.min(15, m) : Math.max(0, 15 - Math.min(15, m)); };
@@ -31068,7 +31171,7 @@ Answer with the JSON object described by the response format.`;
   /** A card's group (ask 10). Team picks by what they are about; props by their stat. → { k, name } */
   const CAT_UNIT = { hoops: 'Points', football: 'Points', soccer: 'Goals', nhl: 'Goals', baseball: 'Runs' };
   const CAT_PART = { nba: 'Halves & quarters', wnba: 'Halves & quarters', ncaaw: 'Halves & quarters', ncaam: 'Halves', nfl: 'Halves & quarters', ncaaf: 'Halves & quarters', soccer: 'Halves', nhl: 'Periods', mlb: 'Innings', ncaabb: 'Innings', tennis: 'Sets' };
-  const CAT_PART_RE = /half|period|quarter|\binnings?\b|\b(1st|2nd|3rd|4th|5th)\b|\bq[1-4]\b|\b[1-4]q\b|\bh[12]\b|\b[12]h\b|\bset\s*[1-5]\b|first five|\bf5\b/i;
+  const CAT_PART_RE = /half|period|quarter|\binnings?\b|\b(1st|2nd|3rd|4th|5th)\b|\bq[1-4]\b|\b[1-4]q\b|\bh[12]\b|\b[12]h\b|\bset\s*[1-5]\b|first five|\bf5\b|\bqtrs?\b|\bq[\s-]+[1-4]\b/i; // (1.72.0, review B-2: "Qtr")
   const CAT_WIN = /moneyline|\bml\b|spread|handicap|run ?line|puck ?line|to win|winner|match result|\b1x2\b|3[- ]?way|draw no bet|double chance|\bdnb\b|\bresult\b/i;
   const CAT_ORDER = ['win', 'spread', 'total', 'part', 'count', 'other'];
   /** 1.70.7 F5 — a spread, handicap, run line or puck line of the whole game has its own group, under the Spread tile's name, never "Who wins" (the critique: "Spread cards also sit under the WHO WINS heading"). */
@@ -32577,6 +32680,17 @@ Answer with the JSON object described by the response format.`;
     if (n >= CS_N0 && wh <= CS_OFF) return 0;
     return Math.round(((n * wh + CS_N0 * CS_W0) / (n + CS_N0)) * 100) / 100;
   }
+  /** (1.72.0, review B-1) Is football's drive still on? → { pl: the seconds left in the period (null: no clock), over }. Over at 0:00 of the 2nd
+   *  and the 4th, at half-time and at the end of regulation: Real keeps its last down there, but no drive is left. "End 1st" and "End 3rd" are
+   *  no end of a drive — the side with the ball has it at the same spot, on the same down, when the next quarter starts —: pl 0 there, as at a
+   *  bare 0:00. (Until 1.70.12 every "End …" ended it: the ball's worth went for the break and came back with the next snap — NFL 17–20, the
+   *  ball at the 12: 78.2% to win at 0:05 of the 3rd, 67.9% at "End 3rd", 78.2% at 15:00 of the 4th.) */
+  function fdDriveLeft(game, sport) {
+    let pl = null; try { pl = periodLeft(game, sport); } catch { pl = null; }
+    const nm = String(game.periodName || '').trim(), q = +game.period;
+    if (pl == null && (q === 1 || q === 3) && /^end\b/i.test(nm) && !/\bhalf\b/i.test(nm)) return { pl: 0, over: false };
+    return { pl, over: pl == null ? /half ?time|^half$|^ht$|^end\b|intermission|break/i.test(nm) || !!endState(game, sport) : pl <= 0 && (q === 2 || q >= 4) };
+  }
   /** Football's own situation from Real's data: the side with the ball inside the 20 (down, yards to go, yards to the end zone) → its
    *  move; { known } when Real says where the ball is (the chat adds nothing then), null when it doesn't. */
   function csRealF(game, sport, rec = null) {
@@ -32585,8 +32699,7 @@ Answer with the JSON object described by the response format.`;
     if (ai.yardsToEndzone == null || ai.yardsToEndzone === '' || !Number.isFinite(yte) || !side) return null;
     if (!fdFresh(game, sport)) return null; // (1.67.0 (e): a score Real's store pushed since this ball was read — the drive it was is over: Real doesn't say where the ball is now)
     // (review of 1.66.0 (d): at 0:00 of the 2nd or the 4th — a break, the end of regulation — Real's last down is kept, but no drive is left)
-    let pl = null; try { pl = periodLeft(game, sport); } catch { pl = null; }
-    if (pl == null ? /half ?time|^half$|^ht$|^end\b|intermission|break/i.test(String(game.periodName || '')) || !!endState(game, sport) : pl <= 0 && (+game.period === 2 || +game.period >= 4)) return { known: true };
+    const D = fdDriveLeft(game, sport); if (D.over) return { known: true }; const pl = D.pl; // (1.72.0, review B-1: "End 1st" / "End 3rd" — the same drive goes on in the next quarter)
     if (GRID_BALL[sport] && +game.period > (REG_PERIODS[sport] || 4)) return { known: true }; // (1.70.5 review, live 1: the table was measured on regulation's states — overtime's rest is its own: no move, the chat as before adds nothing)
     if (GRID_BALL[sport]) return gridBallRow(game, sport, rec, side, yte, pl); // (1.70.5 football: the ball's worth anywhere on the field — GRID_BALL)
     if (!(yte > 0 && yte <= 20) || !(+ai.down >= 1 && +ai.down <= 4)) return { known: true }; // (no down: a kick-off, the try after a touchdown — no drive to price)
@@ -32661,8 +32774,7 @@ Answer with the JSON object described by the response format.`;
   function gridBallAt(game, sport, rests = null) {
     if (!GRID_BALL[sport] || !game || +game.period > (REG_PERIODS[sport] || 4)) return null;
     const b = csBallOf(game).ball; if (!b || !(b.d >= 1 && b.d <= 4)) return null;
-    let pl = null; try { pl = periodLeft(game, sport); } catch { pl = null; }
-    if (pl == null ? /half ?time|^half$|^ht$|^end\b|intermission|break/i.test(String(game.periodName || '')) || !!endState(game, sport) : pl <= 0 && (+game.period === 2 || +game.period >= 4)) return null;
+    const D = fdDriveLeft(game, sport); if (D.over) return null; const pl = D.pl; // (1.72.0, review B-1)
     const B = gridBall(sport, b.y, b.d); if (!B) return null;
     const halfLeft = Number.isFinite(pl) ? pl + (+game.period === 1 || +game.period === 3 ? 900 : 0) : 900, fh = Math.max(0, Math.min(1, halfLeft / 60));
     const x = ((B.t + B.m) / 2) * fh, xo = ((B.t - B.m) / 2) * fh;
@@ -37630,8 +37742,9 @@ Answer with the JSON object described by the response format.`;
   function sgpScoreVar(sim, who, win) {
     const L = sim.L, B = sim.prep.base, parts = sim.prep.parts, N = SGP_N, sport = sim.sport;
     let A, H, gA, gH;
-    const lateOt = B.mode === 'reg' && B.P0 !== 9 && sport !== 'soccer' && +B.fNow > 0 && (+B.fNow <= OT_LATE || (sport === 'nhl' && !!B.ox)); // (1.70.1 (n) R2: the NHL's at every point, as its tracker's otMix) (1.63.1: the tracker prices the overtime a level end brings in the last OT_LATE of regulation — otMix)
-    if (win === 'game') { A = L.fin[0]; H = L.fin[1]; const gFin = B.mode === 'xi' || (B.mode === 'ot' && sport === 'nhl') || lateOt; gA = gFin ? A : L.reg[0]; gH = gFin ? H : L.reg[1]; }
+    // (1.72.0, review B-3: while the overtime comes in — otRamp — it is in that share of the draws, the same ones for every line: by their place)
+    const wOt = B.mode === 'reg' && B.P0 !== 9 && sport !== 'soccer' && +B.fNow > 0 ? (sport === 'nhl' && !!B.ox ? 1 : otRamp(+B.fNow, sport)) : 0, lateOt = wOt > 0, otIn = (F, R) => { if (wOt >= 1) return F; const o = new Float32Array(N); for (let i = 0; i < N; i++) o[i] = (i * 0.6180339887498949) % 1 < wOt ? F[i] : R[i]; return o; }; // (1.70.1 (n) R2: the NHL's at every point, as its tracker's otMix) (1.63.1: the tracker prices the overtime a level end brings in the last OT_LATE of regulation — otMix)
+    if (win === 'game') { A = L.fin[0]; H = L.fin[1]; const gFin = B.mode === 'xi' || (B.mode === 'ot' && sport === 'nhl') || lateOt; gA = gFin ? (lateOt ? otIn(A, L.reg[0]) : A) : L.reg[0]; gH = gFin ? (lateOt ? otIn(H, L.reg[1]) : H) : L.reg[1]; }
     else if (win === 'reg') { A = gA = L.reg[0]; H = gH = L.reg[1]; }
     else {
       const m = /^(\d+)-(\d+)$/.exec(String(win)); if (!m || B.mode !== 'reg' || !parts) return null;
@@ -37645,7 +37758,7 @@ Answer with the JSON object described by the response format.`;
       gA = A; gH = H;
       if (j1 === parts.Pp && 2 * (j1 - j0) === parts.Pp && /^(nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(sport)) { // (a half to the end: its overtime counts here, as the tracker settles it — 1.72.0: a 4th quarter stops at regulation, partOtCounts)
         const vA = new Float32Array(A), vH = new Float32Array(H); for (let i = 0; i < N; i++) { vA[i] += L.fin[0][i] - L.reg[0][i]; vH[i] += L.fin[1][i] - L.reg[1][i]; } A = vA; H = vH;
-        if (lateOt) { gA = A; gH = H; }
+        if (lateOt) { gA = otIn(A, gA); gH = otIn(H, gH); }
       }
     }
     const nA = L.near[0], nH = L.near[1], v = new Float32Array(N), g = gA === A && gH === H ? v : new Float32Array(N), tb = new Float32Array(N);
@@ -43995,7 +44108,7 @@ Answer with the JSON object described by the response format.`;
       try { const sh = shKeep(data, sport), sv = svKeep(data, sport), rn = rstKeep(data); if (sh) recNow.sh = sh; if (sv) recNow.sv = sv; if (rn) recNow.rn = rn; } catch { /* the tiles and cards show none of them */ } // (1.67.0 (c): each side's usual shooting, each key player's shots a minute, the rest nights — shlHtml, shvHtml, rstTagHtml)
       if (liveG && data.floorFb && typeof data.floorFb === 'object') recNow.fb = { ...data.floorFb }; // (1.65.0 b: who MINUTES FROM HERE cut as likely done, as its own lines did — floorRest never cuts them again)
       if (liveG && sport === 'soccer') { const xgOf = id => teamStatValue(data.stats?.gameBoxScore?.teamBoxScores, id, [['xG']]), x0a = xgOf(now.awayTeamId), x0h = xgOf(now.homeTeamId); if (x0a != null && x0h != null && (+x0a + +x0h > 0 || (+now.awayTeamScore || 0) + (+now.homeTeamScore || 0) === 0)) recNow.xg0 = [+x0a, +x0h]; } /* (review of 1.63.13: a box with goals and no xG yet has none to count from) */ // (1.63.13: the chances created when it was made — what the game shows after is counted from here)
-      if (liveG && ANCH.tot[sport]?.rest && HOOPS.has(sport)) { try { const b = hoopsSeen(data.stats?.gameBoxScore?.teamBoxScores, now), t = (+now.awayTeamScore || 0) + (+now.homeTeamScore || 0); if (b && b.pts > 0 && Math.abs(t - b.pts) <= HOOPS_BOX_OFF) recNow.px0 = +(b.p * (t / b.pts)).toFixed(1); } catch { /* the pace since taken as expected */ } } // (1.72.0: college's possessions a side when it was made — glLearn counts the pace since from here; a number beside xg0, never in pred)
+      if (liveG && ANCH.tot[sport]?.rest && HOOPS.has(sport)) { try { const b = hoopsSeen(data.stats?.gameBoxScore?.teamBoxScores, now), t = (+now.awayTeamScore || 0) + (+now.homeTeamScore || 0); if (b && b.pts > 0 && Math.abs(t - b.pts) <= HOOPS_BOX_OFF[0]) recNow.px0 = +(b.p * (t / b.pts)).toFixed(1); } catch { /* the pace since taken as expected */ } } // (1.72.0: college's possessions a side when it was made — glLearn counts the pace since from here; a number beside xg0, never in pred)
       // the tracker reads the live box, periods and injuries from `cur`: this game's own, as read for this reading's moment, are lent to it
       // (1.29: for the game on screen too — a box the live check read while Claude was reading is after the moment: a red card shown then
       //  was counted twice, once by Claude and once by the price checks; its readings are the tab's own then, as stampLive0's block has them)

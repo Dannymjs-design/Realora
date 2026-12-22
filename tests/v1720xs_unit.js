@@ -21,7 +21,7 @@ process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
-const { XS_LINE, XS_PART, XS_OWN, noMarK } = require('./_xs');
+const { XS_LINE, XS_PART, XS_OWN, noMarK, noOtRamp } = require('./_xs');
 const SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const has = (src, n) => new RegExp(`(?:function\\*?|const|let|var)\\s+${n}\\b`).test(src);
 const NAMES = ['cur', 'marSpreadK', 'MAR_FADE', 'PRD', 'trackPick', 'liveBase', 'supportOf', 'marginChance', 'fillAlts', 'tableCheck', 'sgpPrep', 'sgpScoreLayer', 'otcOf', 'learnedSd', 'bandOf', 'bandHold', 'bandMem', 'hbBlowHtml', 'bpMem', 'MARGIN_SD', 'momentGame'];
@@ -108,10 +108,10 @@ T('(guard) §4 a part not begun, and one that ends before the game does, keep th
   //  readings (glLearn, tests/v1720m2_unit.js): both builds with nothing learnt; a 4th quarter that stops at regulation (tests/v1720ap_unit.js):
   //  against 1.70.12's own regulation-only 4th quarter; its spread in the last 2:00, where a level 4th takes the measured level end
   //  — tests/v1720mg_unit.js —, left out)
-  else T('(guard) §5 with the factor off every price — margins, totals, parts, tip to 0:01, every league — is 1.70.12\'s to its last digit (college with nothing learnt from the game in either; a 4th quarter against 1.70.12\'s regulation-only one): the factor is all that moved', () => { const bad = []; let n = 0;
-    for (const sp of Object.keys(LG)) { const reg = LG[sp][0] * LG[sp][1] * 60; for (const f of [0.95, 0.7, 0.5, 0.35, 0.2, 300 / reg, 150 / reg, 100 / reg, 60 / reg, 20 / reg, 1 / reg]) for (const M of [0, 2, 8]) { const s = Math.max(1, Math.round(reg * f)), [a, h] = pace(sp, s, M), g = game(sp, s, a, h), rec = recOf(sp, LG[sp][2] - 1, LG[sp][2] + 2);
+  else T('(guard) §5 with the factor off (and the review\'s fix round\'s two rules of the overtime, checked in v1720m2_unit 7d and 7h) every price — margins, totals, parts, tip to 0:01, every league — is 1.70.12\'s to its last digit (college with nothing learnt from the game in either; a 4th quarter against 1.70.12\'s regulation-only one): the factor is all that moved', () => { const bad = []; let n = 0;
+    const O5 = L1(noOtRamp(noMarK(SRC))); for (const sp of Object.keys(LG)) { const reg = LG[sp][0] * LG[sp][1] * 60; for (const f of [0.95, 0.7, 0.5, 0.35, 0.2, 300 / reg, 150 / reg, 100 / reg, 60 / reg, 20 / reg, 1 / reg]) for (const M of [0, 2, 8]) { const s = Math.max(1, Math.round(reg * f)), [a, h] = pace(sp, s, M), g = game(sp, s, a, h), rec = recOf(sp, LG[sp][2] - 1, LG[sp][2] + 2);
       const nl = sp.startsWith('ncaa') ? { noLearn: true } : undefined, reg4 = t => (sp !== 'ncaam' && t.market.startsWith('4th Quarter ') ? { ...t, market: t.market.replace('4th Quarter ', '4th Quarter Regulation ') } : t);
-      for (const t of [...MAR, ...TOT]) { if (sp !== 'ncaam' && s < 120 && t.market === '4th Quarter Spread') continue; const x = st(O, sp, g, t, rec, nl), y = st(V, sp, g, reg4(t), rec, nl); n++; if (JSON.stringify(x) !== JSON.stringify(y)) bad.push([sp, s, M, t.market, t.pick, x && x.p, y && y.p]); } } }
+      for (const t of [...MAR, ...TOT]) { if (sp !== 'ncaam' && s < 120 && t.market === '4th Quarter Spread') continue; const x = st(O5, sp, g, t, rec, nl), y = st(V, sp, g, reg4(t), rec, nl); n++; if (JSON.stringify(x) !== JSON.stringify(y)) bad.push([sp, s, M, t.market, t.pick, x && x.p, y && y.p]); } } }
     return [!bad.length && n > 1500, { n, bad: bad.slice(0, 5) }]; });
   T('(guard) §5 every total, team total, part total, the Overtime question and the Spread tile\'s overtime chance: the same with it off, to the last digit, tip to 0:01, close and lopsided, every league', () => { const bad = []; let n = 0;
     for (const sp of Object.keys(LG)) { const reg = LG[sp][0] * LG[sp][1] * 60; for (const f of [1, 0.95, 0.7, 0.5, 0.35, 0.25, 0.2, 300 / reg, 200 / reg, 130 / reg, 100 / reg, 60 / reg, 35 / reg, 10 / reg, 1 / reg]) for (const M of [0, 1, 3, 8]) { const s = Math.max(1, Math.round(reg * f)), [a, h] = pace(sp, s, M), g = game(sp, s, a, h), rec = recOf(sp, LG[sp][2] - 1, LG[sp][2] + 2);

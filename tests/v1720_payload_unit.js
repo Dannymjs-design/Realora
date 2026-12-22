@@ -140,6 +140,7 @@ const wantOf = (sport, k, y) => {
   return { i1: sm && sport !== 'ncaam' ? 1 : 0, i2: hr && !sm ? 1 : 0, i3pts: sm && sport === 'ncaam' ? 1 : 0, i3no: sm && sport !== 'ncaam' ? 1 : 0, i4: k === 'review' ? 1 : 0 };
 };
 const totals = { n: 0, lines: 0, moved: 0, masked: {}, differed: {} }, movedBy = {}, movedPl = {}; // (movedBy: the lines that differ, by sport; movedPl: those of them that are an earlier player's line, held)
+const GRID = new Set(['nfl', 'ncaaf']), movedFb = new Set(); // (the review's fix round, B-3: football's lines whose numbers moved, by name)
 const one = (sport, X, Y, tally, pre = false) => {
   const k = X.k, xu = userOf(X.body), yu = userOf(Y.body), xr = restOf(X.body), yr = restOf(Y.body), c = items13(xu), cr = items13(xr), want = wantOf(sport, k, yu);
   c.i4 += cr.i4;
@@ -151,6 +152,7 @@ const one = (sport, X, Y, tally, pre = false) => {
   const R = sameText(V1720U(xu, sport), yu); totals.n++; totals.lines += R.lines; totals.moved += R.moved; movedBy[sport] = (movedBy[sport] || 0) + R.moved;
   if (R.moved) { const a = V1720U(xu, sport).split('\n'), b = yu.split('\n'); a.forEach((l, i) => { if (l !== b[i] && /^- Jo Starr /.test(l) && /^- Jo Starr /.test(b[i] || '')) movedPl[sport] = (movedPl[sport] || 0) + 1; }); }
   for (const f of ['masked', 'differed']) for (const [nm, n] of Object.entries(R[f])) totals[f][nm] = (totals[f][nm] || 0) + n;
+  if (R.moved && GRID.has(sport)) for (const nm of Object.keys(R.differed)) movedFb.add(nm);
   if (!R.ok) return [false, { kind: k, field: 'the user content', why: R.why, here: R.here, there: R.there }];
   if (pre && R.moved) return [false, { kind: k, field: 'the user content', why: 'a number of a pre-game request moved — the mask is for readings made in play', differed: R.differed }];
   return [true, k];
@@ -194,17 +196,20 @@ const one = (sport, X, Y, tally, pre = false) => {
     const none = SPORTS.every(sp => (HOOPS4.includes(sp) ? ['picks', 'review'] : kinds).every(k => ['i1', 'i2', 'i3pts', 'i3no'].every(f => tallies[sp][k][f] === 0)));
     return [all && rev && three && men && none, { all, rev, three, men, none }];
   });
+  // (the review's fix round, B-2: BETS_V 8 → 9, the one digit of the reading's own stamp in its review's JSON; put back in tests/_v1720.js)
+  T('c2. the picks\' stamp (betsV) is 9 once in the review of every reading the panel tagged, and in no reading, check or picks request', () => { const n = Object.values(sent).flat().map(x => [x.k, (userOf(x.body).match(/"betsV":9(?=[,}])/g) || []).length, (userOf(x.body).match(/"betsV":/g) || []).length]), rv = n.filter(x => x[0] === 'review' && x[2]); return [rv.length >= SPORTS.length && n.every(x => x[1] === x[2] && x[2] <= (x[0] === 'review' ? 1 : 0)), [rv.length, n.filter(x => x[1] !== x[2] || x[2] > (x[0] === 'review' ? 1 : 0)).slice(0, 3)]]; });
   // ================= d. the mask: what it masked, what moved
   console.log(`  compared in all: ${totals.n} requests; the number mask touched ${totals.lines} lines, ${totals.moved} of them differ from 1.70.12's`);
   for (const [nm] of MASK) console.log(`    ${nm}: ${totals.masked[nm] || 0} masked, ${totals.differed[nm] || 0} differed`);
   // (the merge, stage 2: with a player's props priced on his own projection and minutes — part M1 —, a player's held line may differ in soccer and
   //  the NHL too: "Jo Starr Shots Over 1.5 — 78% pre-game → ~33% now (… (expected ~0.4 more))", ~38% and ~0.5 before; no other line of theirs)
-  T('d. …and only basketball\'s requests hold one of them, but for a player\'s own held line in soccer and the NHL (every other masked line of the other sports is 1.70.12\'s to the last digit)', () => [Object.entries(movedBy).every(([sp, k]) => HOOPS4.includes(sp) ? k > 0 : k === (movedPl[sp] || 0)) && movedPl.soccer === 1 && movedPl.nhl === 1 && !movedPl.nfl && !movedPl.mlb, [movedBy, movedPl]]);
+  T('d. …and only basketball\'s requests hold one of them, but for a player\'s own held line in soccer and the NHL, and football\'s prices in the 3rd quarter (6 lines: the overtime a level end brings comes in from half-time on — the review\'s fix round, B-3) (every other masked line of the other sports is 1.70.12\'s to the last digit)', () => [Object.entries(movedBy).every(([sp, k]) => HOOPS4.includes(sp) ? k > 0 : k === (movedPl[sp] || 0) + ({ nfl: 4, ncaaf: 2 }[sp] || 0)) && movedPl.soccer === 1 && movedPl.nhl === 1 && !movedPl.nfl && !movedPl.mlb && [...movedFb].every(x => /^(?:held: |the review's JSON: |the reading's JSON: )/.test(x)), [movedBy, movedPl, [...movedFb]]]);
   T('d. every listed line was met in the requests compared (a pattern that matches nothing guards nothing)', () => [MASK.every(([nm]) => totals.masked[nm] > 0), totals.masked]);
   // (0 on part AP alone; the joined build: 147 — every one in a basketball reading made in play, its check, its picks and its review (M2's
   // in-play model through the blend, its and XS's prices in the held lines and the review's picks); football and baseball 0; 149 with M1: a player's held line in soccer
   // and one in the NHL)
-  const EXPECT_MOVED = 149;
+  // (the review's fix round: 155 — football's 6, above; basketball's 147 as they were)
+  const EXPECT_MOVED = 155;
   T(`d. ${EXPECT_MOVED == null ? 'the lines that differ are the mask\'s alone (above)' : `the lines that differ from 1.70.12's: ${EXPECT_MOVED}`}`, () => [EXPECT_MOVED == null || totals.moved === EXPECT_MOVED, totals.differed]);
   // ================= d2. the mask masks numbers in their listed places, nothing else — on a real in-play request of each kind
   {

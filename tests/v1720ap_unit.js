@@ -31,8 +31,8 @@ for (const n of NAMES) if (!(n in S)) S[n] = () => null; // (a copy without a pi
  * 1.72.0 do move prices, so for that comparison alone each is taken out where it is (the merge): basketball's margin spread in play — S0, the
  * script with that one factor off (tests/_xs.js; its checks are tests/v1720xs_unit.js) —, college's learning step between readings — noLearn in
  * both builds (tests/v1720m2_unit.js) —, and a level 4th's measured level end in its last 2:00 — those spreads left out here, tests/v1720mg_unit.js. */
-const { noMarK } = require('./_xs');
-const S0 = L1(noMarK(SRC)), NL = sp => (/^ncaa[mw]$/.test(sp) ? { noLearn: true } : undefined);
+const { noMarK, noOtRamp } = require('./_xs'); // (noOtRamp: the review's fix round, B-3 and B-7, off — tests/v1720m2_unit.js 7d, 7h)
+const S0 = L1(noOtRamp(noMarK(SRC))), NL = sp => (/^ncaa[mw]$/.test(sp) ? { noLearn: true } : undefined);
 for (const n of NAMES) if (!(n in S0)) S0[n] = () => null;
 
 // ---------- fixtures
@@ -121,7 +121,7 @@ for (const X of [S, B]) if (X && X.pboxSave) { try { for (const [n, v] of [[2, 1
       const [a, h] = sumTo(xs, xs.length), g = fin ? { ...finOf(sp, xs), period: per, periodName: 'Final/OT' } : gameOf(sp, { period: per, periodName: pn, timeRemainingMinutes: m, timeRemainingSeconds: s, awayTeamScore: a, homeTeamScore: h }), rs2 = rowsOf(xs);
       for (const part of [...OTH[sp], 'Rest of the Game']) { const w = part && !/Rest/.test(part) ? part.trim().toLowerCase() : '', L = TOT[sp][/half/.test(w) ? 'h' : /quarter/.test(w) ? 'q' : /period/.test(w) ? 'p' : /inning/.test(w) ? 'i' : ''], px = part ? `${part} ` : '';
         for (const t of [{ market: `${px}Total`, pick: `Over ${L}` }, { market: `${px}Total`, pick: `Under ${L}` }, { market: `${px}Spread`, pick: 'DET -2.5', team: 'DET' }, { market: `${px}Winner`, pick: 'BOS', team: 'BOS' }, { market: `${px}BOS Team Total`, pick: `Over ${Math.floor(L / 2) + 0.5}`, team: 'BOS' }]) for (const rec of [recOf(sp), recOf(sp, { kind: 'live', live: { away: 0, home: 0 }, frac: 0.6, fracRaw: 0.6 })]) {
-          const same = q => JSON.stringify(q), x = same(track(S0, sp, g, rs2, t, false, [], rec, NL(sp))) || 'null', y = same(track(B, sp, g, rs2, t, false, [], rec, NL(sp))) || 'null'; k++; if (y !== 'null' && !/"done"/.test(y)) open++; if (x !== y) off.push(`${sp} ${pn} ${t.market} ${t.pick}: ${x} ≠ ${y}`); } }
+          const hw = /^(?:2nd Half|Rest of the Game) Winner$/.test(t.market), same = q => JSON.stringify(q && hw && !q.done ? { ...q, p: 'p', xo: null } : q) /* (a half's winner takes the overtime of a level game as its half-point lines do — the review's fix round, tests/v1720m2_unit.js 7j —: its price alone, never its words) */, x = same(track(S0, sp, g, rs2, t, false, [], rec, NL(sp))) || 'null', y = same(track(B, sp, g, rs2, t, false, [], rec, NL(sp))) || 'null'; k++; if (y !== 'null' && !/"done"/.test(y)) open++; if (x !== y) off.push(`${sp} ${pn} ${t.market} ${t.pick}: ${x} ≠ ${y}`); } }
     }
     T(`4. (guard) a 2nd half (its overtime in it), the rest of the game, the whole game, the 1st–3rd quarters, the NHL's 3rd period, soccer's halves, baseball's innings — ${k} answers (${open} still open), in play, at the breaks, in overtime and at the final: 1.70.12's to the letter (basketball with its margin spread off, college with nothing learnt)`, () => [k > 900 && open > 200 && !off.length, off.slice(0, 4)]);
   } else noHistory(check, BASE_REF, 'the 4th quarter against 1.70.12\'s regulation-only one, and every other line against 1.70.12');

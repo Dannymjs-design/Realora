@@ -10,4 +10,13 @@ const noMarK = src => {
   for (const l of [XS_LINE, XS_PART, XS_OWN]) if (src.split(l).length !== 2) throw new Error(`not written the way tests/_xs.js reads it: ${l.trim()}`);
   return src.replace(XS_LINE, `${XS_LINE} return 1;`).replace(XS_PART, "const marW = !win || win.what === 'rest of the game';").replace(XS_OWN, `${XS_OWN} return r;`);
 };
-module.exports = { noMarK, XS_LINE, XS_PART, XS_OWN };
+/** …and with the review's fix round off as well: the overtime's way in (B-3: otRamp, from half-time on) back to 1.63.1's switch as the last
+ *  quarter begins, and the likely range near level (B-7: LVL_NEAR, LVL_TAIL) back to the level end's own rule. What the two do is
+ *  tests/v1720m2_unit.js's section 7 (7d, 7h). */
+const RAMP_LINE = '  const otRamp = (f, sport) => {', TAIL_LINE = "    const LVL_TAIL = 0.2, LVL_NEAR = sport === 'nhl' ? 0 : HOOPS.has(sport) ? 6 : 8;";
+const noOtRamp = src => {
+  if (!src.includes(RAMP_LINE)) return src;
+  for (const l of [RAMP_LINE, TAIL_LINE]) if (src.split(l).length !== 2) throw new Error(`not written the way tests/_xs.js reads it: ${l.trim()}`);
+  return src.replace(RAMP_LINE, `${RAMP_LINE} return f <= OT_LATE ? 1 : 0;`).replace(TAIL_LINE, '    const LVL_TAIL = 9, LVL_NEAR = 0;');
+};
+module.exports = { noOtRamp, noMarK, XS_LINE, XS_PART, XS_OWN };
