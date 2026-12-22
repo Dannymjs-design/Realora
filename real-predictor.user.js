@@ -20687,9 +20687,9 @@ Answer with the JSON object described by the response format.`;
     if (!/^end\b/i.test(String(game.periodName || ''))) return 'zero';
     return (+game.awayTeamScore || 0) === (+game.homeTeamScore || 0) && !nflTie(game, sport) ? 'level' : 'regulation';
   }
-  /** (1.72.0) An NFL game level when its overtime ends is a tie, and over — outside the play-offs there is one overtime (brkOf says the same):
-   *  27-27 at "End OT" had its cards price another (Over 57.5 61%) for the minute before Real's final. Only where Real says which season it is. */
-  const nflTie = (game, sport) => sport === 'nfl' && +game.period > REG_PERIODS.nfl && /^(?:reg|pre)/i.test(String(game.seasonType || ''));
+  /** (1.72.0) An NFL game level when its overtime ends is a tie, and over — outside the play-offs there is one overtime (brkOf and otPart say the same):
+   *  27-27 at "End OT" had its cards price another (Over 57.5 61%) for the minute before Real's final. */
+  const nflTie = (game, sport) => sport === 'nfl' && +game.period > REG_PERIODS.nfl && !/post/i.test(String(game.seasonType || ''));
   /** (1.72.0, review B-4) College football's overtime has no clock: Real sends its plays with none, so a bare 0:00 (or no clock) in a period
    *  past the 4th is its normal state, not its last second — 27-27 there was priced as a second left (Over 57.5 0.2%, HOM -3.5 0.1%). */
   const cfOtBare = (game, sport) => sport === 'ncaaf' && !!game && isLive(game) && +game.period > REG_PERIODS.ncaaf && !((+game.timeRemainingMinutes || 0) * 60 + (+game.timeRemainingSeconds || 0) > 0);
@@ -30422,7 +30422,7 @@ Answer with the JSON object described by the response format.`;
     }
     // (1.41 review) over before Real says final: "End OT" with a winner (Real keeps the game in progress for a minute), and an NFL
     // regular-season game level after its one overtime — a tie (tieOk) — show what overtime came to, never a column gone or "next"
-    const tie = !!B?.tie || (sport === 'nfl' && !post && !!B && B.otNext && per > P0 && B.a === B.h);
+    const tie = !!B?.tie || (sport === 'nfl' && !post && !!B && (B.otNext || B.settled) && per > P0 && B.a === B.h); // (1.72.0: settled — endState's nflTie)
     if (B && per > P0 && (B.settled || tie)) {
       const reg = otRegScore(rec, g, sport, B, fresh); if (!reg) return null;
       return { label, state: 'done', got: [B.a - reg[0], B.h - reg[1]], title: `what ${doneWhat} came to${tie ? ' — level after it: a tie' : ''}` };
