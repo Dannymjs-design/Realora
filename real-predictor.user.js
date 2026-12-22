@@ -23481,7 +23481,7 @@ Answer with the JSON object described by the response format.`;
    * chance's spread widens with the rate's own uncertainty. A prop's nums gain ml, mlBy, nr, np, rc, aw and mw (oppNums) for the readout.
    * The live chance and the panel's numbers only: the briefing's MINUTES FROM HERE is its own and unchanged; nothing new to Claude (the
    * numbers inside the earlier picks' lines move; a blowout's words there stay blowRest's own rule's — o.told). No request. */
-  const OPP_CAP = 0.95, OPP_FLOOR = 0.5, OPP_BAND = 2, OPP_LAG = [1.5, 3], OPP_OUT = 0.2, OPP_DONE = [8, 4, 3, 0.03], OPP_LATE = [8, 3, 0.8], OPP_ON = [4, 2, 12], OPP_IN = 4, OPP_FOUL = [1, 6, 0.35], OPP_OT = [0.9, 0.2], OPP_REG = [0.5, 0.7], OPP_BACK = 3, OPP_REAL = [2.6, 17], OPP_MAX = 1500; // (minutes on the 48-minute scale)
+  const OPP_CAP = 0.95, OPP_FLOOR = 0.5, OPP_BAND = 2, OPP_LAG = [1.5, 3], OPP_OUT = 0.2, OPP_DONE = [8, 4, 3, 0.03], OPP_LATE = [8, 3, 0.8], OPP_ON = [4, 2, 12], OPP_IN = 4, OPP_FOUL = [1, 6, 0.35], OPP_OT = [0.9, 0.2], OPP_REG = [0.5, 0.7], OPP_BACK = 3, OPP_REAL = [2.6, 17], OPP_MAX = 3000; // (minutes on the 48-minute scale)
   const OPP_S0 = [[3, 0.3], [9, 7], [20, 8]], OPP_S1 = [[3, 4], [9, 12], [20, 26]]; // (by the minutes left: how long a rest is still a routine one, and how long a sit is a benching — oppOut)
   const OPP_SUB = [[0, 1], [45, 0.96], [50, 0.87], [55, 0.85], [60, 0.75], [65, 0.6], [70, 0.42], [75, 0.28], [80, 0.11], [85, 0.04], [90, 0]], OPP_SUB_MIN = 10;
   const OPP_SUB_ON = [[0, 19.8], [45, 18.7], [50, 16.6], [55, 16.1], [60, 14.5], [65, 12], [70, 9.6], [75, 7.2], [80, 4.4], [85, 1.8], [90, 0]]; // (minutes played by the men who still came on after that minute — 3,723 of them, the tuning matches —, whatever had been projected for them)
@@ -23535,32 +23535,44 @@ Answer with the JSON object described by the response format.`;
   }
   /* (M1) Where a player stands in his rotation, kept across a reload: one box says what he has played, never how he came to it — the same box
    * priced a man's line 20 points apart in a tab that had followed the game and in one just reloaded. Per game in storage (`oppmem`): the
-   * bench clocks' own numbers and nothing else, the last OM_GAMES games, OM_LIFE, OM_PER players and readings a game; written at most every
-   * OM_SAVE and as the page goes. The panel's own: nothing of it is sent, learnt or logged. */
-  const OM_KEY = 'oppmem', OM_GAMES = 6, OM_LIFE = 864e5 / 2, OM_SAVE = 20000, OM_PER = 160, OM_F = ['E', 'pl', 'phi', 'n', 'sum', 'sat', 'idle', 'run', 'per'];
-  const omLoaded = new Set(), omDirty = new Set(), omGame = k => String(k || '').split('|')[0]; let omSaved = 0;
-  /** A game's stored players into this tab's memory, once a tab (one this tab holds is its own, newer). */
-  function omLoad(key) {
-    const g = omGame(key); if (!g || omLoaded.has(g)) return; omLoaded.add(g); if (omLoaded.size > 200) omLoaded.delete(omLoaded.values().next().value);
-    let S = null; try { S = gv(OM_KEY, null); } catch { S = null; } const G = isRec(S) && isRec(S[g]) && isRec(S[g].p) && Date.now() - (+S[g].at || 0) < OM_LIFE ? S[g].p : null; if (!G) return;
-    for (const [k, v] of Object.entries(G)) if (!oppMem.has(`${g}|${k}`) && Array.isArray(v) && v.length === OM_F.length + 3 && v.slice(0, OM_F.length).every(Number.isFinite)) { const [on, sig, R] = v.slice(OM_F.length); oppMem.set(`${g}|${k}`, { ...Object.fromEntries(OM_F.map((f, i) => [f, v[i]])), on: on === 1 ? true : on === 0 ? false : null, sig: typeof sig === 'string' ? sig : undefined, R: Array.isArray(R) && R.every(x => Array.isArray(x) && x.slice(0, 2).every(Number.isFinite)) ? R : null }); }
+   * bench clocks' own numbers under Real's player ids and nothing else; the last OM_GAMES games moved, OM_PER players and readings a game,
+   * OM_ALL in all, OM_LIFE. Written off the draw, only when a clock has moved: as the page goes or its tab is hidden, and at most every
+   * OM_SAVE for a page that never says it goes (on the recordings a copy 2 minutes old says what the tab that followed says: 0.0 points
+   * apart at the 95th of 4,772 prices, 0.9 at the 99th; none kept, 9.6 and 14.9). Two tabs on one game each run their own clocks and write
+   * into one record, a player's later box standing; a tab that comes back to a game after missing more than OM_GAP of it takes what the
+   * other one kept meanwhile. The panel's own: nothing of it is sent, learnt or logged. */
+  const OM_KEY = 'oppmem', OM_GAMES = 30, OM_LIFE = 864e5 / 2, OM_SAVE = 120000, OM_PER = 160, OM_ALL = 2400, OM_GAP = 2, OM_F = ['E', 'pl', 'phi', 'n', 'sum', 'sat', 'idle', 'run', 'per'];
+  const omLoaded = new Map(), omDirty = new Map(), omGame = k => String(k || '').split('|')[0]; let omSaved = Date.now(); // (game → when its record was last looked at; game → when a clock of it last moved)
+  /** A game's stored players into this tab's memory, looked at once and then every OM_SAVE at most: those it doesn't hold, and — E, the box's
+   *  minutes: a tab that missed some of the game — those another tab has followed further, up to this box. */
+  function omLoad(key, E = null, now = Date.now()) {
+    const g = omGame(key); if (!g || now - (omLoaded.get(g) ?? -Infinity) < OM_SAVE) return; omLoaded.delete(g); omLoaded.set(g, now); if (omLoaded.size > 200) omLoaded.delete(omLoaded.keys().next().value);
+    let S = null; try { S = gv(OM_KEY, null); } catch { S = null; } const G = isRec(S) && isRec(S[g]) && isRec(S[g].p) && now - (+S[g].at || 0) < OM_LIFE ? S[g].p : null; if (!G) return;
+    for (const [k, v] of Object.entries(G)) {
+      if (!(Array.isArray(v) && v.length === OM_F.length + 3 && v.slice(0, OM_F.length).every(Number.isFinite))) continue;
+      const q = oppMem.get(`${g}|${k}`); if (q && !(E != null && v[0] > q.E + 0.02 && v[0] <= E + 0.02)) continue;
+      const [on, sig, R] = v.slice(OM_F.length); oppPut(`${g}|${k}`, { ...Object.fromEntries(OM_F.map((f, i) => [f, v[i]])), on: on === 1 ? true : on === 0 ? false : null, sig: typeof sig === 'string' ? sig : undefined, R: Array.isArray(R) && R.every(x => Array.isArray(x) && x.slice(0, 2).every(Number.isFinite)) ? R : null });
+    }
   }
-  const omTouch = key => { omDirty.add(omGame(key)); if (Date.now() - omSaved >= OM_SAVE) omPersist(); };
+  /** A player's clocks into the memory, the last moved last: what goes past OPP_MAX is the longest unmoved, never the game being watched. */
+  const oppPut = (key, m) => { oppMem.delete(key); if (oppMem.size >= OPP_MAX) oppMem.delete(oppMem.keys().next().value); oppMem.set(key, m); };
+  const omTouch = key => { const now = Date.now(); omDirty.set(omGame(key), now); if (now - omSaved >= OM_SAVE) { omSaved = now; setTimeout(() => { try { omPersist(); } catch { /* kept in this tab */ } }, 0); } };
   function omPersist(now = Date.now()) {
     omSaved = now; if (!omDirty.size) return;
-    let S = null; try { S = gv(OM_KEY, null); } catch { S = null; } const M = isRec(S) ? { ...S } : {}, r3 = v => (Number.isFinite(v) ? Math.round(v * 1e3) / 1e3 : null);
-    for (const g of omDirty) {
-      const old = isRec(M[g]) && isRec(M[g].p) ? M[g].p : {}, p = {}; let n = 0;
-      for (const [key, m] of [...oppMem].reverse()) { if (omGame(key) !== g) continue; if (n++ >= OM_PER) break; const k = key.slice(g.length + 1), o = old[k]; p[k] = Array.isArray(o) && +o[0] > m.E + 0.02 ? o : [...OM_F.map(f => r3(m[f])), m.on == null ? null : m.on ? 1 : 0, m.sig ?? null, m.R || null]; } // (another tab's from a later box stays)
+    let S = null; try { S = gv(OM_KEY, null); } catch { S = null; } const M = {}, r3 = v => (Number.isFinite(v) ? Math.round(v * 1e3) / 1e3 : null), by = new Map([...omDirty.keys()].map(g => [g, []]));
+    if (isRec(S)) for (const [g, x] of Object.entries(S)) if (isRec(x) && isRec(x.p) && now - (+x.at || 0) < OM_LIFE) M[g] = x;
+    for (const e of [...oppMem].reverse()) { const L = by.get(omGame(e[0])); if (L && L.length < OM_PER) L.push(e); }
+    for (const [g, L] of by) {
+      const old = M[g] ? M[g].p : {}, p = {}; let n = L.length;
+      for (const [key, m] of L) { const k = key.slice(g.length + 1), o = old[k]; p[k] = Array.isArray(o) && +o[0] > m.E + 0.02 ? o : [...OM_F.map(f => r3(m[f])), m.on == null ? null : m.on ? 1 : 0, m.sig ?? null, m.R || null]; } // (another tab's from a later box stays)
       for (const [k, o] of Object.entries(old)) { if (n >= OM_PER) break; if (!(k in p)) { p[k] = o; n++; } }
-      M[g] = { at: now, p };
+      M[g] = { at: Math.max(omDirty.get(g), M[g] ? +M[g].at || 0 : 0), p };
     }
-    omDirty.clear();
-    for (const g of Object.keys(M)) if (!(isRec(M[g]) && now - (+M[g].at || 0) < OM_LIFE)) delete M[g];
-    for (const g of Object.keys(M).sort((a, b) => (+M[b].at || 0) - (+M[a].at || 0)).slice(OM_GAMES)) delete M[g];
+    omDirty.clear(); let all = 0;
+    Object.keys(M).sort((a, b) => (+M[b].at || 0) - (+M[a].at || 0)).forEach((g, i) => { all += Object.keys(M[g].p).length; if (i >= OM_GAMES || all > OM_ALL) delete M[g]; });
     try { gs(OM_KEY, M); } catch { /* kept in this tab */ }
   }
-  try { window.addEventListener('pagehide', () => { try { omPersist(); } catch { /* kept in this tab */ } }); } catch { /* written every OM_SAVE */ }
+  try { const go = () => { try { omPersist(); } catch { /* kept in this tab */ } }; window.addEventListener('pagehide', go); document.addEventListener('visibilitychange', () => { if (document.hidden) go(); }); } catch { /* written every OM_SAVE */ }
   /** Where he stands in his rotation and how long he has sat, kept per player and reading (oppMem) and moved with each box — x: { pl — his minutes
    *  since the reading —, E — the box's game minutes since it —, s — his share —, A — the band —, u, left, on — Real's stamps: on the floor, on
    *  the bench, null not known —, fr — the share of the clock a foul rule leaves him now (1: none) —, ph0 — where he stood at the reading —,
@@ -23579,11 +23591,11 @@ Answer with the JSON object described by the response format.`;
     const step = m => { const dE = Math.max(0, E - m.E), dp = pl - m.pl, off = Math.max(0, dE - Math.max(0, dp)), p = Math.max(0, dp), on = x.on ?? (dE > 0.3 * u ? (dp > dE / 2 ? true : dp < 0.05 ? false : m.on) : m.on);
       const mv = (v, d, c) => Math.min(c, on === false ? Math.max(0, v - p) + d : Math.max(0, v + d - p)); // (on the floor now: he sat, then came on; else he went off)
       return { ...m, E, pl, phi: cl(m.phi + dp - s * dE), n: m.n + dE * fr, sum: m.sum + dp, sat: mv(m.sat, off, OPP_FOUL[1] * u), idle: mv(m.idle, off * fr, top), run: Math.max(0, Math.min(OR * u, (x.per === m.per ? m.run - off : 0) + Math.min(Math.max(0, dp), x.pe))), per: x.per, on }; };
-    let m = oppMem.get(key); if (!m) { omLoad(key); m = oppMem.get(key); } const dE = m ? E - m.E : NaN;
+    let m = oppMem.get(key); if (!m || E - m.E > OM_GAP) { omLoad(key, m ? E : null); m = oppMem.get(key); } const dE = m ? E - m.E : NaN;
     if (quiet) return dE > -0.05 && dE <= OPP_BACK ? step(m) : first(); // (a moment this tab's memory reaches: from where he stood — the earlier picks' lines as their cards say them)
-    if (!m || dE < -OPP_BACK) { const v = first(); if (!m && oppMem.size >= OPP_MAX) oppMem.delete(oppMem.keys().next().value); oppMem.set(key, v); omTouch(key); return v; } // (the first look, or a game begun again)
+    if (!m || dE < -OPP_BACK) { const v = first(); oppPut(key, v); omTouch(key); return v; } // (the first look, or a game begun again)
     if (dE < -0.02) return first(); // (an older box than the last: its own moment, nothing kept)
-    if (dE > 0.02 || Math.abs(pl - m.pl) > 0.02) { Object.assign(m, step(m)); omTouch(key); } else if (x.on != null) m.on = x.on;
+    if (dE > 0.02 || Math.abs(pl - m.pl) > 0.02) { Object.assign(m, step(m)); oppPut(key, m); omTouch(key); } else if (x.on != null) m.on = x.on;
     return m;
   }
   /** The foul rules he sits under now (foulRulesOf, the briefing's), as the price takes them: the one that sat him holds until he is back in his
