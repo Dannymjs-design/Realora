@@ -340,6 +340,25 @@ function deepPeriods(fx, pg) {
   return A.map((a, i) => ({ label: fx.sport === 'soccer' ? `H${i + 1}` : S.pname(i), sequence: i + 1, awayTeamScore: a, homeTeamScore: H[i] }));
 }
 const svOf = sv => sv.map(([label, value]) => ({ type: label, label, value }));
+/** (1.72.0) a deep past NBA game's score frames, one a minute, as Real's /stats carries them (stats.differential): each side's points of a quarter
+ *  spread over it — early in some games, late in others —, exact at the quarters' ends */
+function deepFrames(fx, pg) {
+  const S = fx.S, per = deepPeriods(fx, pg), r = rng(+pg.id * 5 + 7), M = S.parts * S.len, fr = [{ x: '0.000', awayScore: 0, homeScore: 0 }], c = [0, 0];
+  per.forEach((p, q) => { const P = [p.awayTeamScore, p.homeTeamScore], k = P.map(() => 0.75 + 0.7 * r()); for (let m = 1; m <= S.len; m++) { const [a, h] = P.map((n, i) => c[i] + Math.round(n * (m / S.len) ** k[i])); fr.push({ x: ((q * S.len + m) / M).toFixed(3), awayScore: a, homeScore: h }); } c[0] += P[0]; c[1] += P[1]; });
+  return { scrubFrames: fr, momentumAxis: per.map((_, q) => ({ period: String(q + 1), label: S.pname(q), timeMax: S.len, x: 100 * q / S.parts })) };
+}
+/** …of an NHL or NFL game (stats.momentum: a frame a minute), and a soccer game's scorers with their minutes: each goal, and a football side's points of a
+ *  quarter as one score, at a minute of its own. Football's 7:30 is between two frames: a game that scored in that minute has no score for it, as on Real. */
+function deepScores(fx, pg) {
+  const S = fx.S, per = deepPeriods(fx, pg), r = rng(+pg.id * 11 + 5), ev = [];
+  per.forEach((p, q) => [p.awayTeamScore, p.homeTeamScore].forEach((n, i) => { if (fx.sport === 'nfl') { if (n) ev.push({ q, i, n, m: 1 + Math.floor(r() * S.len) }); } else for (let k = 0; k < n; k++) ev.push({ q, i, n: 1, m: 1 + Math.floor(r() * S.len) }); }));
+  return ev;
+}
+function deepMinutes(fx, pg) {
+  const S = fx.S, ev = deepScores(fx, pg), M = S.parts * S.len, at = (i, t) => ev.filter(e => e.i === i && e.q * S.len + e.m <= t).reduce((a, e) => a + e.n, 0);
+  return { scrubFrames: Array.from({ length: M + 1 }, (_, t) => ({ x: (t / M).toFixed(3), awayScore: at(0, t), homeScore: at(1, t) })), momentumAxis: Array.from({ length: S.parts }, (_, q) => ({ period: String(q + 1), label: S.pname(q), timeMax: S.len, x: 100 * q / S.parts })), momentumEvents: [] };
+}
+const deepScorers = (fx, pg) => { const L = deepScores(fx, pg), of = i => L.filter(e => e.i === i).map(e => ({ name: 'A. Scorer', minutes: [`${e.q * 45 + e.m}'`] })); return { goals: { away: of(0), home: of(1) } }; };
 /** a deep past game's /stats */
 function deepStats(fx, pg) {
   const rows = [];
@@ -347,7 +366,7 @@ function deepStats(fx, pg) {
     const p = x.p; rows.push({ playerId: p.id, teamId: p.teamId, position: p.position, started: x.started, didNotPlay: x.dnp || undefined, minutes: x.min, seconds: 0,
       player: { id: p.id, firstName: p.firstName, lastName: p.lastName, position: p.position }, statValues: svOf(x.sv) });
   }
-  return { gameBoxScore: { periods: deepPeriods(fx, pg), teamBoxScores: [pg.awayTeamId, pg.homeTeamId].map(id => ({ teamId: id, statValues: svOf(deepTeamBox(fx, pg, id)) })) }, playerBoxScores: rows, stats: {}, metadata: {} };
+  return { gameBoxScore: { periods: deepPeriods(fx, pg), teamBoxScores: [pg.awayTeamId, pg.homeTeamId].map(id => ({ teamId: id, statValues: svOf(deepTeamBox(fx, pg, id)) })) }, playerBoxScores: rows, stats: fx.sport === 'nba' ? { differential: deepFrames(fx, pg) } : /^(nhl|nfl)$/.test(fx.sport) ? { momentum: deepMinutes(fx, pg) } : {}, metadata: fx.sport === 'soccer' ? { scorers: deepScorers(fx, pg) } : {} };
 }
 /** a deep past game's play feed (basketball): each made basket and free-throw trip of tonight's side(s), quarter by quarter, the running
  *  score never going down, and each player's points by quarter so far on his plays (Real's periodPoints) with his assists so far ('2') */
@@ -378,7 +397,8 @@ function deepFeed(fx, pg) {
     const meta = { [pid]: { periodPoints: { ...m }, 2: as[pid] || 0 } }; let b = null;
     if (e.by) { b = e.by; { as[b.id] = (as[b.id] || 0) + 1; meta[b.id] = { 2: as[b.id], ...(pp[b.id] ? { periodPoints: { ...pp[b.id] } } : {}) }; } }
     if (e.kind === 'ft') meta.fts = `${e.m}/${e.a}`;
-    plays.push({ id: +pg.id * 1000 + i + 1, sequence: i + 1, period: q, type: e.kind === 'ft' ? 'FreeThrows' : 'FieldGoalMade', teamId: tid, primaryPlayerId: pid, secondaryPlayerId: b ? b.id : null,
+    const left = Math.floor((1 - e.t) * S.len * 60), clk = { timeRemainingMinutes: Math.floor(left / 60), timeRemainingSeconds: left % 60, display: { clock: { period: `Q${q}`, time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` } } }; // (1.72.0: Real's clock on the play)
+    plays.push({ id: +pg.id * 1000 + i + 1, sequence: i + 1, period: q, ...clk, type: e.kind === 'ft' ? 'FreeThrows' : 'FieldGoalMade', teamId: tid, primaryPlayerId: pid, secondaryPlayerId: b ? b.id : null,
       label: e.kind === 'three' ? `${24 + (i % 4)}' three` : e.kind === 'two' ? ['layup', 'jumper', 'dunk', 'floater'][i % 4] : `free throws ${e.m}/${e.a}`, distance: e.kind === 'three' ? 24 + (i % 4) : e.kind === 'two' ? 3 + (i % 12) : 15,
       awayTeamScore: sc[pg.awayTeamId], homeTeamScore: sc[pg.homeTeamId], additionalInfo: { nbaGameEventId: i + 1 }, metadata: meta });
   });

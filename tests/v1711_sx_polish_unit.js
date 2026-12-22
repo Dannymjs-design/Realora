@@ -127,7 +127,7 @@ const M1 = o => ({ ser: { st: 'ok' }, games: GAMES, cg: GAMES, st: { key: 'pts',
   T('6e. the strip\'s ‹ › × 40 × 40 on a phone, the log\'s rows 40 px', () => [/width:40px;height:40px/.test(rule('.wrap.ph :is(.sxsb .lnk,.sxx)')) && /height:40px/.test(rule('.wrap.ph .sxlog tr')), '']);
   T('6f. (guard) no text under 11 px in the page\'s rules', () => { const bad = rules.filter(([s, b]) => /\.sx/.test(s) && /font-size:\s*([\d.]+)px/.test(b) && +/font-size:\s*([\d.]+)px/.exec(b)[1] < 11); return [!bad.length, bad.map(x => x[0]).join(' | ')]; });
   // (1.71.3: the desktop's controls 28–36 px — still under the phone's 40, but the 36 px fields of a form)
-  T('6g. (guard) the desktop: no control of the explorer over 36 px outside .wrap.ph (.sxsk: the grey cells while a season is read, no control)', () => { const L = rules.filter(([s, b]) => /\.sx/.test(s) && !/\.wrap\.ph|\.sxsk/.test(s) && +(/min-height:(\d+)px/.exec(b) || [])[1] > 36); return [!L.length && /min-height:28px/.test(rule('.sxv .fc button,.sxv .sw button')), L.map(x => x[0]).join(' | ')]; });
+  T('6g. (guard) the desktop: no control of the explorer over 36 px outside .wrap.ph (.sxsk: the grey cells while a season is read, no control; 1.72.0, moved: .sxrt.n, the reading\'s tile, no control either)', () => { const L = rules.filter(([s, b]) => /\.sx/.test(s) && !/\.wrap\.ph|\.sxsk|\.sxrt\.n/.test(s) && +(/min-height:(\d+)px/.exec(b) || [])[1] > 36); return [!L.length && /min-height:28px/.test(rule('.sxv .fc button,.sxv .sw button')), L.map(x => x[0]).join(' | ')]; });
 }
 
 // ======== 7. the matchup and the opponent's rank badge

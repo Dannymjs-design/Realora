@@ -4,6 +4,8 @@
 // (1.71.3: the filters and the periods are lists now — picked here as a person's tap leaves them, by their change —; and what only a browser
 // shows of the new page: no two labels of a chart touching in the font really used, every chart as wide as its card, the page redrawn to a
 // phone turned, and the list or the button last used still holding the focus.)
+// (1.72.0: a period split by the clock — its row on one line of a 360 px phone, a tap on it that asks Real nothing and keeps the focus —, and in play
+// the number a player is on track for, moving by itself. 1.71.3's page gets those wrong.)
 'use strict';
 const H = require('../tools/preview/harness.js'), FX = require('../tools/preview/fixtures.js');
 const MIN = 60e3, HOUR = 3600e3, T0 = Math.round((Date.now() + 3 * HOUR) / MIN) * MIN;
@@ -88,6 +90,16 @@ async function run(B, device) {
     // F36: a game of the log by keyboard
     const key = await q(r => { const b = r.querySelector('.sxlog tbody button'); if (!b) return null; b.focus(); return r.activeElement === b; }); if (key) { await S.page.keyboard.press('Enter'); await H.sleep(400); }
     check(`${D} F36: a game in the log takes the focus and opens with Enter`, key === true && await q(r => !!r.querySelector('.sxst')));
+    // (1.72.0) the quarter by its clock: the row under the filters, a tap on it answered from the plays already read
+    { await S.page.evaluate(() => 1); const asked = [], on = r => { if (/^https:\/\/web\.realapp\.com\//.test(r.url())) asked.push(r.url().replace('https://web.realapp.com', '')); };
+      const full = await q(r => ({ row: [...r.querySelectorAll('.sxck button')].map(b => b.innerText.trim()).join(' | '), an: (r.querySelector('.sxan') || {}).innerText, ln: (r.querySelector('[data-sxl]') || {}).value, pc: ((r.querySelector('.sxpa') || {}).innerText || '').replace(/\s+/g, ' ') }));
+      S.page.on('request', on); const did = await q(r => { const b = r.querySelector('.sxck [data-v="l"]'); if (!b) return false; b.focus(); b.click(); return true; }); await H.sleep(300); await steady();
+      const l = await q(r => { const a = r.activeElement, z = r.querySelector('.sxan'); return { an: z && z.innerText.replace(/\s+/g, ' '), f: a && a.dataset.act === 'sxCw' ? a.dataset.v : a && a.outerHTML.slice(0, 80), ln: (r.querySelector('[data-sxl]') || {}).value, bars: r.querySelectorAll('[data-sxp="ch"] .sxcw .hit').length }; });
+      check(`${D} (1.72.0) "Full 1Q | First 6m | Last 6m | Last 2m" under the filters, the averages by the clock under the chart`, full.row === 'Full 1Q | First 6m | Last 6m | Last 2m' && /First 6m [\d.]+ Last 6m [\d.]+ Last 2m [\d.]+/.test(full.pc), full);
+      check(`${D} (1.72.0) Last 6m tapped: the answer says it, ten games on the chart, the button keeps the focus`, did && /last 6m of 1Q: \d+ of last 10/.test(l.an || '') && l.f === 'l' && l.bars === 10, l);
+      await q(r => r.querySelector('.sxck [data-v="full"]')?.click()); await H.sleep(300); await steady(); S.page.off('request', on);
+      check(`${D} (1.72.0) …and Full brings the quarter's own line back; Real was asked nothing for any of it`, did && !asked.length && await q((r, v) => r.querySelector('[data-sxl]').value === v, full.ln), { asked: asked.slice(0, 5), ln: full.ln });
+      if (device === 'phone') await q(r => r.querySelector('.sxck [data-v="c"]')?.click()); await H.sleep(200); await steady(); }
     if (device === 'phone') {
       // F40 / F28: a narrow phone, nothing past the panel's edge
       for (const w of [390, 360, 320]) {
@@ -95,6 +107,8 @@ async function run(B, device) {
         const o = await q(r => { const b = r.querySelector('.body'), W = b.clientWidth, L = [...r.querySelectorAll('.sxv .sxk > *, .sxv .sxln > *, .sxv .sxan, .sxv .sxst, .sxv .sxsl, .sxv .sxrd, .sxv .sxft > *, .sxv .sxmt table')].filter(e => e.getBoundingClientRect().right > b.getBoundingClientRect().left + W + 0.5).map(e => e.innerText.slice(0, 20)); const T = [...r.querySelectorAll('.sxv .sxk b, .sxv .sxk em, .sxv .sxk i, .sxv .sxsl > b, .sxv .sxsl > span')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.innerText); return { sw: b.scrollWidth, W, L, T }; });
         check(`${D} F40: at ${w} px nothing runs past the panel's edge and no number is cut`, o.sw <= o.W && !o.L.length && !o.T.length, o);
         const bad = await touch(); check(`${D} (1.71.3, F41) at ${w} px, the charts redrawn to it: no two labels touch`, !bad.length, bad.slice(0, 6));
+        const ck = await q(r => { const W = r.querySelector('.body').getBoundingClientRect(), one = s => { const e = r.querySelector(s); if (!e) return { no: s }; const L = [...e.querySelectorAll('button')].map(b => { const x = b.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(b); const t = g.getBoundingClientRect(); return { t: b.innerText, top: Math.round(x.top), h: x.height, cut: t.width > x.width || x.right > W.right || x.left < W.left, lines: g.getClientRects().length }; }); return { n: L.length, sc: e.scrollWidth - e.clientWidth, row: new Set(L.map(x => x.top)).size, h: Math.min(...L.map(x => x.h)), cut: L.filter(x => x.cut).map(x => x.t) }; }; return [one('.sxck'), one('.sxpg')]; });
+        check(`${D} (1.72.0) at ${w} px the quarter's row and its averages: one line each, 40 px tall, no word cut, no scroll`, ck.length === 2 && ck.every((x, i) => x.n === [4, 3][i] && x.sc <= 0 && x.row === 1 && x.h >= 39.5 && !x.cut.length), ck);
       }
       const small = await q(r => [...r.querySelectorAll('.sxv button, .sxv input, .sxv select')].filter(e => { const b = e.getBoundingClientRect(); return b.width && !e.closest('.sxlog,.sxmf,.sxex,.exb') && !e.matches('.exb,[data-act="exFold"]') && b.height < 39.5; }).map(e => `${e.innerText || e.value} ${Math.round(e.getBoundingClientRect().height)}`));
       check(`${D} every control still 40 px or taller`, small.length === 0, small.slice(0, 8));
@@ -130,7 +144,7 @@ async function live(B) {
     g.phase = 'live'; S.stall = true; await S.open(g, 3 * HOUR + 70 * MIN); await H.until(async () => /LIVE/.test(await H.text(S.page)), 40000); await H.sleep(3000);
     await q(r => { const w = r.querySelector('.wrap'); if (w && w.classList.contains('shut')) r.querySelector('.head').click(); });
     await H.click(S.page, '[data-tab="props"]'); await H.until(() => H.has(S.page, '.sxn'), 20000); await H.click(S.page, '.sxn');
-    const now = () => q(r => { const t = (r.querySelector('.sxrd') || {}).innerText || '', b = [...r.querySelectorAll('[data-sxp="ch"] .sxcw .v')].pop(); /* (1.71.3: the supporting stats' chart stands under it) */ return { t: (/Tonight: ([\d.]+) PTS so far/.exec(t.replace(/\s+/g, ' ')) || [])[1] || null, bar: b ? b.textContent : null, bw: !!r.querySelector('.bw'), len: ((r.querySelector('[data-view="sx"]') || {}).innerText || '').length }; });
+    const now = () => q(r => { const t = (r.querySelector('.sxrd') || {}).innerText || '', b = [...r.querySelectorAll('[data-sxp="ch"] .sxcw .v')].pop(); /* (1.71.3: the supporting stats' chart stands under it) */ return { t: (/Tonight: ([\d.]+) PTS so far/.exec(t.replace(/\s+/g, ' ')) || [])[1] || null, bar: b ? b.textContent : null, bw: !!r.querySelector('.bw'), tr: (/[Oo]n track for ([\d.]+)/.exec(t) || [])[1] || null, pj: (r.querySelector('.sxax .pjt') || {}).textContent || null, len: ((r.querySelector('[data-view="sx"]') || {}).innerText || '').length }; });
     await H.until(async () => { const x = await now(); return x && x.t != null && x.bw; }, 40000); const a = await now();
     check(`${D} F19: his number tonight, in words and as the hollow bar`, !!a.t && a.bar === a.t && a.bw, a);
     { const o = await q(async r => { const X = s => [...r.querySelectorAll(`[data-sxp="${s}"] .sxcw .hit`)].map(e => { const b = e.getBoundingClientRect(); return [e.dataset.g, Math.round(b.left), Math.round(b.width)].join(); }), one = () => { const a = X('ch'), b = X('su'); return { n: a.length, same: a.length > 0 && a.join() === b.join(), a: a.slice(-1)[0], b: b.slice(-1)[0] }; }, L = [one()]; r.querySelector('[data-act="sxWin"][data-v="szn"]').click(); await new Promise(z => setTimeout(z, 900)); L.push(one()); r.querySelector('[data-act="sxWin"][data-v="l10"]').click(); await new Promise(z => setTimeout(z, 600)); return L; });
@@ -140,6 +154,7 @@ async function live(B) {
     const el0 = await q(r => { const e = r.querySelector('[data-sxp="lg"]'); if (!e) return false; e.__same = 1; r.querySelector('.body').scrollTop = 120; return true; });
     g.live.a += 24; g.live.h += 27; await H.until(async () => { const x = await now(); return x && x.t !== a.t; }, 60000); await H.sleep(2500); const b = await now();
     check(`${D} R2: his points moved with nobody tapping: the row and the bar follow`, b.t !== a.t && b.bar === b.t && b.len > a.len * 0.9, { a, b });
+    check(`${D} (1.72.0) in play the dotted line stands where he is on track to end, said in the reading's tile, and moved with him`, !!a.tr && a.pj === a.tr && !!b.tr && b.pj === b.tr && b.tr !== a.tr, { a, b });
     check(`${D} R2: …and the page asked Real nothing, stood where it was, its log the very same one`, own.length === 0 && el0 && await q(r => r.querySelector('[data-sxp="lg"]').__same === 1 && r.querySelector('.body').scrollTop === 120), { own: own.slice(0, 5), all: all.slice(0, 20) });
     await q(r => { const e = r.querySelector('select[data-sxf="venue"]'); e.value = 'home'; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); }); await H.until(async () => own.length > 0, 8000);
     check(`${D} …a tap reads again what has run out`, own.length > 0, own.length);
