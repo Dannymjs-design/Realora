@@ -44520,14 +44520,14 @@ Answer with the JSON object described by the response format.`;
       if (k === 'Spread' || k === 'Total') for (const e of el.querySelectorAll('.lr > .ll')) { const s = String(e.textContent || '').trim(); if (isLn(s) && !e.closest(off)) line(e, s); }
       for (const v of el.querySelectorAll('.v, .v > .ts, .lhd > b')) {
         if (v.closest(off)) continue;
-        for (const n of [...v.childNodes]) { if (n.nodeType !== 3) continue; const s = n.data, w = s.trim(); if (!w) continue; if (isLn(w)) line(sxWrap(n, s.indexOf(w), w.length), w); else if (keys.includes(w)) mark(sxWrap(n, s.indexOf(w), w.length), 'sxn', { t: { team: w, market: mk === 'Moneyline' ? mk : '' }, rec, kind: 't', pk: '' }, tip); }
+        for (const n of [...v.childNodes]) { if (n.nodeType !== 3) continue; const s = n.data, w = s.trim(); if (!w) continue; if (isLn(w)) line(sxWrap(n, s.indexOf(w), w.length), w); else if (keys.includes(w)) mark(sxWrap(n, s.indexOf(w), w.length), 'sxhk', { t: { team: w, market: mk === 'Moneyline' ? mk : '' }, rec, kind: 't', pk: '' }, tip); }
       }
     }
     // the sides' keys in the short lines that name them: the game's own row, the LIVE line's score, a period's projected score, a tile's small print, a poll's question
-    for (const e of B.querySelectorAll('.gamerow > .game, .live > .sc, .prr > .dim, .tile .ts, .tile .tpush b, .tile > .v, .tile > .v > .dim, .rp .lbl > b, .lbhit > .hc')) { if (e.closest(off)) continue; for (const x of keys) for (const n of [...e.childNodes]) { const i = n.nodeType === 3 ? sxKeyAt(n.data, x) : -1; if (i >= 0) { mark(sxWrap(n, i, x.length), 'sxn', { t: { team: x, market: '' }, rec, kind: 't', pk: '' }, tip); break; } } }
+    for (const e of B.querySelectorAll('.gamerow > .game, .live > .sc, .prr > .dim, .tile .ts, .tile .tpush b, .tile > .v, .tile > .v > .dim, .rp .lbl > b, .lbhit > .hc')) { if (e.closest(off)) continue; for (const x of keys) for (const n of [...e.childNodes]) { const i = n.nodeType === 3 ? sxKeyAt(n.data, x) : -1; if (i >= 0) { mark(sxWrap(n, i, x.length), 'sxhk', { t: { team: x, market: '' }, rec, kind: 't', pk: '' }, tip); break; } } }
     for (const e of B.querySelectorAll('.lbhit > .hc')) for (const n of [...e.childNodes]) { const x = n.nodeType === 3 ? [...L.keys()].find(y => n.data.includes(y)) : null; if (x) { mark(sxWrap(n, n.data.indexOf(x), x.length), 'sxn', { ...L.get(x), kind: 'p', pk: '' }, tip); break; } } // (the lines that came, in one row)
     // names standing by themselves: a poll's options and picks, the names in bold
-    for (const e of B.querySelectorAll('.rpo > span:first-child, b')) { const s = e.textContent; if (!s || s.length > 60) continue; const c = nameOf(s); if (c && !e.closest(off) && !e.querySelector('[data-act]') && !e.closest('.tbl')) mark(e, 'sxn', c, tip); }
+    for (const e of B.querySelectorAll('.rpo > span:first-child, b')) { const s = e.textContent; if (!s || s.length > 60) continue; const c = nameOf(s); if (c && !e.closest(off) && !e.querySelector('[data-act]') && !e.closest('.tbl')) mark(e, c.kind === 't' ? 'sxhk' : 'sxn', c, tip); } // (.sxn is a player's name, .sxhk a side's)
     // the Projections tables
     for (const e of B.querySelectorAll('.tbl')) { const h = e.querySelector('thead th'); if (h && /^(?:Player|Score by part|Team numbers)$/.test(String(h.textContent || '').trim())) { e.classList.add('sxtc'); e.dataset.act = 'sxFrom'; e.dataset.sxtb = ''; } }
   }
@@ -44673,11 +44673,12 @@ Answer with the JSON object described by the response format.`;
     if (so && !miss && sel.k === kind && !swap) { const w = kind === 'p' ? (/\b(?:over|under)\b/i.test(String(t.alt_line || '')) || !t.alt_line ? '' : `${t.pick === 'under' ? 'Under ' : 'Over '}`) + String(t.alt_line || '') : String(t.alt_pick || ''), s2 = w ? (() => { try { return (sxAsk(sel, t, w) || {}).so || null; } catch { return null; } })() : null; if (s2 && s2.stat === so.stat && (s2.part || 'full') === part && (s2.lens || lens) === lens && `${s2.cw || ''}${s2.mn || ''}` === `${so.cw || ''}${so.mn || ''}`) { const y = sxCarry(s2, sxRowLine(w, sk), w); if (y && sxOk(y.line) && +y.line !== from.line) from.safer = +y.line; } }
     return { mode: sel.k, sel: s0, from, stat: so ? so.stat ?? null : c.st ?? null, part: c.st ? c.part || 'full' : part, ...(so && so.cw ? { cw: so.cw, [sxMnK(part)]: so.mn } : {}), lens: sel.k === 't' ? c.lens || lens : 'for', line: from.line, side: from.side }; // (c.st: a number of a table, its own stat — #73; cw — "First 5 Minutes Total" opens on those minutes)
   }
-  /** (1.74.0, #73) A box column of the Projections tables ("REB", "3FG") → the stat it is: the first of the sport's made of that column alone; null: none here is ("MIN"). */
+  /** (1.74.0, #73) A box column of the Projections tables ("REB", "3FG") → the stat it is: the first of the sport's made of that column alone, a skater's before a goalie's ("SV"), or a count by its letter
+   *  ("G", "A"); null: none here is ("CC"). */
   const sxColStM = new Map();
   function sxColStat(sp, lab) {
     const l = String(lab || '').trim().toLowerCase(), k = `${sp}|${l}`; if (sxColStM.has(k)) return sxColStM.get(k); let r = null;
-    for (const s of l ? sxStats(sp, 'p', null) : []) { if (s.kind === 'bin') continue; const fl = SX_PJL[`${sxFam(sp)}:${s.key}`], e = fl || TWO_PT.test(s.mk) || sxFn(sp, s.key) ? null : PROP_STATS.find(([re]) => re.test(s.mk)); if ((fl ? [fl] : e ? e[1] : []).some(a => a.length === 1 && a[0].replace(/!|#min$/, '') === l)) { r = s.key; break; } }
+    for (const s of l ? [undefined, 'G', 'GK', 'P', 'K', 'LB'].flatMap(p => sxStats(sp, 'p', null, p)) : []) { if (s.kind === 'bin') continue; if (/^(?:g|a|sv)$/.test(l) && s.key === l) { r = l; break; } const fl = SX_PJL[`${sxFam(sp)}:${s.key}`], e = fl || TWO_PT.test(s.mk) || sxFn(sp, s.key) ? null : PROP_STATS.find(([re]) => re.test(s.mk)); if ((fl ? [fl] : e ? e[1] : []).some(a => a.length === 1 && a[0].replace(/!|#min$/, '') === l)) { r = s.key; break; } }
     sxColStM.set(k, r); return r;
   }
   /** (1.74.0, #73) A tap in one of the Projections tables → whose number it is and which: a player's row by its column, an opened player's numbers by their own word, a side's score by its part, a team number by
