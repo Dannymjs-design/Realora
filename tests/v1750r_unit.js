@@ -1,4 +1,4 @@
-// 1.73.0 (R) — "Needs vs. Normal" beside every live count, and the pace / luck tag. The owner (Dec 21 2026): "show what is actually left to
+// 1.75.0 (R) — "Needs vs. Normal" beside every live count, and the pace / luck tag. The owner (Dec 21 2026): "show what is actually left to
 // hit and how hard it is relative to the pre-game rate — e.g. `Needs 14 in ~22m · 1.15× normal`"; "a tiny status cue when volume and results
 // diverge sharply (e.g. `Fast · Cold` or `High vol · Cold` vs. `Slow · Hot`)"; his rulings: normal is the pre-game rate, a player's "~Xm" his
 // expected minutes left, on a prop card it replaces " · 17:10 left", and "the pace so far points to N" is removed.
@@ -17,13 +17,13 @@
 //   12 display only: the tracker's words and numbers are 1.70.12's byte for byte, and no request to Claude carries the readout; the ★ rows
 //      (.nolog) hold none; the watch log's text carries it as shown
 // The games and readings are made up. RP_FILE=<another copy> runs it on that copy (a name it lacks makes a check wrong, never the file stop).
-//   node tests/v1730r_unit.js
+//   node tests/v1750r_unit.js
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
-const { NV } = require('./_n1730');
+const { NV } = require('./_n1750');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js');
 const SRC = fs.readFileSync(FILE, 'utf8'), BASE_REF = '83a2b52'; // (1.70.12 on main)
 const hasIn = (src, n) => new RegExp(`(?:(?:function\\*?|const|let|var)\\s+${n}\\b|,\\s*${n}\\s*=)`).test(src);
@@ -234,7 +234,7 @@ const hBox = (sp, e, me) => { const rows = [], add = (id, tid, first, last, m, o
   const { m, on = true, off, ...o } = me; add(11, 2, 'Sam', 'Star', m, on, true, { pts: 0, reb: 0, ast: 0, '3fg': '0/0', fg: '0/0', fts: '0/0', pf: 0, to: 0, stl: 0, blk: 0, ...o }, off);
   for (const id of [12, 13, 14, 15]) add(id, 2, 'Mate', `Hb${id}`, e, true, true, { pts: 9, reb: 2, ast: 1, pf: 1 }); add(16, 2, 'Bo', 'Bench', Math.max(0, e - m), !on, false, { pts: 3, reb: 1, ast: 0, pf: 1 }, on ? e - 1 : null);
   for (const id of [21, 22, 23, 24, 25]) add(id, 1, 'Opp', `Ab${id}`, e, true, true, { pts: 9, reb: 2, ast: 1, pf: 1 }); return rows; };
-const hRec = (sp, props, stats, more = {}) => { const u = HLG[sp][0] * HLG[sp][1] / 48; return recOf(sp, { projected_points: { away: 110 * u, home: 114 * u }, player_props: props, player_projections: [{ player: 'Sam Star', team: 'HHH', stats: stats || [['MIN', Math.round(34 * u)], ['PTS', 24], ['REB', 9], ['AST', 5], ['3FG', 2.6], ['STL', 1.2], ['BLK', 0.8]].map(([stat, value]) => ({ stat, value })) }] }, { ver: '1.73.0', start: new Date(H0).toISOString(), ...more }); };
+const hRec = (sp, props, stats, more = {}) => { const u = HLG[sp][0] * HLG[sp][1] / 48; return recOf(sp, { projected_points: { away: 110 * u, home: 114 * u }, player_props: props, player_projections: [{ player: 'Sam Star', team: 'HHH', stats: stats || [['MIN', Math.round(34 * u)], ['PTS', 24], ['REB', 9], ['AST', 5], ['3FG', 2.6], ['STL', 1.2], ['BLK', 0.8]].map(([stat, value]) => ({ stat, value })) }] }, { ver: '1.75.0', start: new Date(H0).toISOString(), ...more }); };
 const HP = (market, line, pick, projection, lo, hi) => PR(market, line, pick, projection, lo, hi, 'Sam Star');
 const Z = load([...NAMES, '~oppMem', '~otMem', '~nvOut', '~bandMem', '~holdMem', 'heldN', 'nvPop', 'gaugeOf', 'popHtml', 'gaugeHtml', 'blowHeadHtml', 'ptPlayed', 'nvGood', 'nvArgues', 'propValue', 'propCols', 'teamUsual', 'countsOf', 'TEAM_USUAL', 'ladSpread', 'lbRowHtml', 'topPicks', 'popAlt']);
 /** One card of his: the priced line, its text, the readout alone, the gauge's card (as a tap opens it). */
@@ -280,7 +280,7 @@ const pct = c => (c.st && !c.st.done ? `${Math.round(c.st.p * 100)}%` : String(c
   // C-6, C-7, C-8
   const half = (t, me, stats, more) => hoop('nba', t, 24, { m: 17, ...me }, 56, 57, {}, stats, more);
   T('13. C-6: a reading saved before this version, its projection in it: no "(est.)" — "No projection in the reading for this number" was false', () => { const c = half(HP('Rebounds', 7.5, 'over', 9, 4, 14), { reb: 4 }, undefined, { ver: '1.70.12', om: undefined }); return [/on track for \d/.test(c.line) && !/\(est\.\)/.test(c.line), c.line]; });
-  T('13. C-6: (guard) a line with no projection of it in the reading keeps the tag, in either version', () => { const C = [{ ver: '1.70.12', om: undefined }, { ver: '1.73.0' }].map(m => half(HP('Turnovers', 3.5, 'over', '', null, null), { to: 1 }, undefined, m)); return [C.every(c => /on track for \d+\.\d \(est\.\)/.test(c.line)), C.map(c => c.line)]; });
+  T('13. C-6: (guard) a line with no projection of it in the reading keeps the tag, in either version', () => { const C = [{ ver: '1.70.12', om: undefined }, { ver: '1.75.0' }].map(m => half(HP('Turnovers', 3.5, 'over', '', null, null), { to: 1 }, undefined, m)); return [C.every(c => /on track for \d+\.\d \(est\.\)/.test(c.line)), C.map(c => c.line)]; });
   T('13. C-7: the gauge\'s card says the tag\'s reason (a phone shows no title), and never calls a rate backed out of the confidence "the pre-game reading\'s"', () => { const c = half(HP('Turnovers', 3.5, 'over', '', null, null), { to: 1 }), p = c.pop(), l = tw[1][2].pop(); return [/\(est\.\) No projection of its own for this pick in the reading: its rate is backed out of the pick's own confidence/.test(p) && /Normal [\d.]+ per 10 min, from the pick's own confidence/.test(p) && !/Normal[^|]*the pre-game reading's/.test(p) && /\(league\) No number in the reading for this: the league's usual count over the time left/.test(l), [p, l]]; });
   T('13. C-8: the gauge\'s card: "expected" is what is still to come, "so far" tonight\'s own rate, and never one number under two names (it read "going at 0.71" over "Normal 0.71", on a night of 0.65)', () => { const c = half(HP('Points', 24.5, 'over', 24, 16, 32), { pts: 11 }), p = c.pop(), d = half(HP('Steals + Blocks', 1.5, 'over', '', null, null), { stl: 1 }).pop(); return [!/going at/.test(p) && /Pace needs 0\.82 a minute of his · so far 0\.65 \| Normal 0\.71 a minute, the pre-game reading's · ~17m/.test(p) && !/expected 0\.71/.test(p) && /· expected 0\.\d\d · so far 0\.59 \| Normal 0\.\d\d per 10 min/.test(d), [p, d]]; });
 
@@ -393,7 +393,7 @@ const pct = c => (c.st && !c.st.done ? `${Math.round(c.st.p * 100)}%` : String(c
 
 // ── 12. display only ──
 (async () => {
-  // (the merge: the other parts of 1.73.0 move the tracker's own numbers, so 1.70.12 is no base for this any more: the script itself with the
+  // (the merge: the other parts of 1.75.0 move the tracker's own numbers, so 1.70.12 is no base for this any more: the script itself with the
   //  readout cut out of it — nvOf giving none — is, and proves the same thing for good)
   const cut = SRC.replace(/  function nvOf\(n, t, isProp, rec(?:, p = null)?\) \{/, m => `${m} return null;`), isCut = cut !== SRC;
   {
@@ -427,7 +427,7 @@ const pct = c => (c.st && !c.st.done ? `${Math.round(c.st.p * 100)}%` : String(c
       try { a = await run(SRC, sp); b = await run(cut, sp); if (BASE) c = await run(BASE, sp); } catch (e) { err = String(e && e.message).slice(0, 200); } finally { global.Date = RD; }
       const lines = a.join('\n').match(/~\d+% now[^"]{0,120}/g) || [];
       T(`12b. ${sp}, an in-game update: its ${a.length} requests carry the earlier picks' live lines ("~N% now …") and not one word of the readout — byte for byte what they are with nvOf cut out of the script`, () => [!err && isCut && a.length >= 2 && lines.length > 0 && a.join('\u0000') === b.join('\u0000') && !/× normal|Room for \d+ in|Needs \d+ in/.test(a.join('')), err || [a.length, b.length, lines.slice(0, 2)]]);
-      if (c) console.log(`  (${sp}: the ${a.length} in-game requests ${a.join('\u0000') === c.join('\u0000') ? 'are' : 'are not'} 1.70.12's byte for byte — a report, not a check: other parts of 1.73.0 move numbers in them)`);
+      if (c) console.log(`  (${sp}: the ${a.length} in-game requests ${a.join('\u0000') === c.join('\u0000') ? 'are' : 'are not'} 1.70.12's byte for byte — a report, not a check: other parts of 1.75.0 move numbers in them)`);
     }
   }
   // the ★ rows and the watch log

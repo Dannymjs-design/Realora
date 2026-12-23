@@ -25,7 +25,7 @@ const read = { summary: 'CLE by 6.', winner: { team: 'Cleveland Cavaliers', win_
 const T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' } };
 const game = { id: 77, sport: 'nba', season: 2026, status: 'inprogress', awayTeamId: 1, homeTeamId: 2, awayTeam: T[1], homeTeam: T[2], dateTime: new Date(Date.now() - 50 * 60000).toISOString(), period: 2, periodName: '2nd', timeRemainingMinutes: 10, timeRemainingSeconds: 32, awayTeamScore: 22, homeTeamScore: 33, isClosed: false, gameEndDateTime: null };
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
-let late = false; // (1.73.0: the last seconds of a level game — each player two short of his number)
+let late = false; // (1.75.0: the last seconds of a level game — each player two short of his number)
 const stats = () => ({ playerBoxScores: players.map(([f, l, tm, pts, reb, ast], i) => ({ teamId: tm, playerId: 10 + i, player: { firstName: f, lastName: l }, statValues: sv({ min: late ? 48 : 13, pts: late ? Math.max(0, Math.round(pts) - 2) : Math.round(pts / 3), reb: Math.round(reb / 3), ast: Math.round(ast / 3), '3fg': '1/3', stl: 0, blk: 0 }) })),
   gameBoxScore: { periods: [{ label: '1st', awayTeamScore: 20, homeTeamScore: 31 }], teamBoxScores: [{ teamId: 1, statValues: sv({ '3fg': '3/11', reb: 13, ast: 6, to: 4, fts: '3/4' }) }, { teamId: 2, statValues: sv({ '3fg': '5/12', reb: 17, ast: 9, to: 3, fts: '4/5' }) }] } });
 const page = `<!doctype html><html><head><title>Pacers vs Cavaliers | Real Sports App</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
@@ -252,7 +252,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('a finger on the bar reads that point, dragging it along reads further, and the card stays once the finger lifts', v1 != null && v2 != null && +v2 > +v1 && !!c7 && c7.shown && head(c7.txt) === v2 && /tap elsewhere to close/.test(c7.txt), { v1, v2, after: c7 && c7.shown && head(c7.txt) });
   await p.mouse.click(30, 1250); await sleep(300);
   clock.running = false;
-  // 1.73.0 (its third review, C3-2): the last seconds of a level game on a phone — an overtime counted in a player's minutes, so no range and no
+  // 1.75.0 (its third review, C3-2): the last seconds of a level game on a phone — an overtime counted in a player's minutes, so no range and no
   // gauge: his readout's own words are the tap that opens the card (a phone has no hover, and "OT counted" was explained nowhere)
   { await p.evaluate(() => { const b = [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('[data-act="hold"]')].find(x => /Hold/.test(x.textContent)); if (b) b.click(); }); await sleep(500); // (Hold: the reading of the 2nd quarter stays the one on screen)
     late = true; Object.assign(game, { period: 4, periodName: '4th', timeRemainingMinutes: 0, timeRemainingSeconds: 10, awayTeamScore: 108, homeTeamScore: 108 }); await tab('props');

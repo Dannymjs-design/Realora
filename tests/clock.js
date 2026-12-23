@@ -65,13 +65,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         else if (/\/games\/77\/sport\/nba\/stats$/.test(path)) body = stats;
         return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
       return r.continue(); });
-    await pg.evaluateOnNewDocument(require('./_n1730').nLeftSrc); // (1.73.0 (R): the readout's clock is whole minutes from 5:00 up — read back to the second by nLeft, tests/_n1730.js)
+    await pg.evaluateOnNewDocument(require('./_n1750').nLeftSrc); // (1.75.0 (R): the readout's clock is whole minutes from 5:00 up — read back to the second by nLeft, tests/_n1750.js)
     if (where === 'in the page') await pg.evaluateOnNewDocument(stand + '\n' + script);
     else { const cdp = await pg.target().createCDPSession(); await cdp.send('Page.enable'); await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: stand + '\n' + script, worldName: 'tampermonkey' }); }
     await pg.goto('https://www.realapp.com/IndCleGame' + (where === 'in the page' ? '1' : '2'));
     await sleep(6000);
     // (1.63.5: a tile's clock ticks too and carries no projection — the line looked at is a card's, one not held to the box (data-hd), with the most still to come)
-    const grab = () => pg.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; if (!r) return null; const el = [...r.querySelectorAll('.lt[data-t="1"]')].filter(x => x.querySelector('.lp') && x.querySelector('.lc') /* (1.73.0 (R): a player's line by his own minutes has no clock) */ && !x.dataset.hd).sort((x, y) => Math.abs(+y.dataset.m) - Math.abs(+x.dataset.m))[0], hc = r.querySelector('.gclk'), sc = r.querySelector('.live .sc');
+    const grab = () => pg.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; if (!r) return null; const el = [...r.querySelectorAll('.lt[data-t="1"]')].filter(x => x.querySelector('.lp') && x.querySelector('.lc') /* (1.75.0 (R): a player's line by his own minutes has no clock) */ && !x.dataset.hd).sort((x, y) => Math.abs(+y.dataset.m) - Math.abs(+x.dataset.m))[0], hc = r.querySelector('.gclk'), sc = r.querySelector('.live .sc');
       return { at: Date.now(), clock: el ? window.__nLeft(el).lc : null, proj: el ? el.querySelector('.lp').textContent : null, dot: el ? el.closest('.trk, .rk2')?.querySelector('.lgd')?.style.getPropertyValue('--x') || null : null, head: hc ? hc.textContent : null, score: sc ? sc.textContent.trim() : null }; });
     const first = await grab();
     check(`${where}: the live lines are up with their clocks (Real's clock not seen running yet: still)`, !!first && !!first.clock && !!first.head, first);

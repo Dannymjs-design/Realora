@@ -14,7 +14,7 @@
 //      the bar or lost leaves its tile for the Live card of that question, else "nothing at your bar now"; the Pre-game view's tiles and a
 //      reading's own cards as 1.46 drew them (git show 6f8f9fd).
 //   node tests/v147_unit.js
-const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n1730'), load = nrLoad(load17); // (1.73.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1730.js)
+const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n1750'), load = nrLoad(load17); // (1.75.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1750.js)
 const { gitShow, noHistory } = require('./_git'); // (1.70.0: a commit this checkout lacks fails in a shallow clone — tests/_git.js)
 const path = require('path'), fs = require('fs');
 

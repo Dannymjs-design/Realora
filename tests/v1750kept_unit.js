@@ -1,4 +1,4 @@
-// 1.73.0 (review A3-1) — a pick kept by an in-game reading that has no number for it: its card goes on from the save as the earlier reading's own
+// 1.75.0 (review A3-1) — a pick kept by an in-game reading that has no number for it: its card goes on from the save as the earlier reading's own
 // card would have. It kept that reading's whole-game projection beside `at0` = what he has now, so only projection − has was left to come: a card
 // moved 24 points at the save, with nothing happening, on half of the picks kept through the Dec 19 recordings; and with no minutes of his in the
 // new reading his line ran on the game's clock. The save is run()'s own block (its carryFx lines, lifted from the script), carryEarlier / genCarry
@@ -6,7 +6,7 @@
 //   1 a player's whole-game line, four leagues   2 a rest, foul trouble   3 a part, a double-double   4 capped, and near its line   5 kept twice
 //   6 a won count's next line   7 the panel's own lines (genCarry), the safer line   8 a team's count   9 soccer, the NHL, football, a pitcher
 //   10 an old save, what goes to the review, what the next reading is told
-//   node tests/v1730kept_unit.js   (RP_FILE=<another copy> runs it against that copy)
+//   node tests/v1750kept_unit.js   (RP_FILE=<another copy> runs it against that copy)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -24,11 +24,11 @@ let stamp = T0 - 3 * 3600e3;
 /** A moment put on screen: s = { sport, g, box, tb, inj, per }. */
 const put = (s, more = {}) => Object.assign(X.cur, { game: s.g, sport: s.sport, key: `${s.sport}:${s.g.id}`, gameId: s.g.id, watch: { sport: s.sport, id: s.g.id }, livePeriods: s.per || null, liveBox: s.box, liveTeamBox: s.tb || [], liveInjuries: s.inj || [], boxAt: Date.now(), boxMom: null, finalBox: null, ...more });
 const lendTo = s => fn => { const k = [X.cur.game, X.cur.liveBox, X.cur.liveTeamBox, X.cur.liveInjuries]; Object.assign(X.cur, { game: s.g, liveBox: s.box, liveTeamBox: s.tb || [], liveInjuries: s.inj || [] }); try { return X.nhlQuiet(fn); } finally { [X.cur.game, X.cur.liveBox, X.cur.liveTeamBox, X.cur.liveInjuries] = k; } };
-const pre = (sport, o = {}) => ({ ver: '1.73.0', om: { v: 1 }, sport, label: 'AWY @ HOM', kind: 'pre', at: ++stamp, frac: 1, fracRaw: 1, names: NM, live: null, ...o, pred: { projected_points: { away: 110, home: 114 }, team_picks: [], player_props: [], player_projections: [], team_stats: [], ...(o.pred || {}) } });
+const pre = (sport, o = {}) => ({ ver: '1.75.0', om: { v: 1 }, sport, label: 'AWY @ HOM', kind: 'pre', at: ++stamp, frac: 1, fracRaw: 1, names: NM, live: null, ...o, pred: { projected_points: { away: 110, home: 114 }, team_picks: [], player_props: [], player_projections: [], team_stats: [], ...(o.pred || {}) } });
 /** An in-game reading saved at s with no number for the lines of `list` ([{ t, isProp, r }]), as run() saves it, stored and read back. num: a line this reading does have a number for → its projection. */
 function save(s, list, o = {}) {
   const box = s.box, lend = lendTo(s), pred = { projected_points: o.pp || { away: 110, home: 114 }, team_picks: [], player_props: [], player_projections: [], team_stats: [], ...(o.pred || {}) };
-  const r2 = { ver: '1.73.0', sport: s.sport, label: 'AWY @ HOM', kind: o.kind || 'live', names: NM, at: ++stamp, om: { v: 1 }, live: { away: s.g.awayTeamScore, home: s.g.homeTeamScore, period: String(s.g.period), pnum: s.g.period }, frac: s.f, fracRaw: s.f, pred };
+  const r2 = { ver: '1.75.0', sport: s.sport, label: 'AWY @ HOM', kind: o.kind || 'live', names: NM, at: ++stamp, om: { v: 1 }, live: { away: s.g.awayTeamScore, home: s.g.homeTeamScore, period: String(s.g.period), pnum: s.g.period }, frac: s.f, fracRaw: s.f, pred };
   const F = FX(X, (t, p) => (o.num ? o.num(t, p) : null) || { projection: null }, o.at0 || (t => s.has(t)), s.g, s.g, box, r2, s.sport, lend), ctx = { T: 60, sport: s.sport, names: NM, cap: 95, ...F, out: () => null, state: (t, p) => lend(() => X.trackPick(t, p, r2, s.g, box)), note: e => { throw e; } };
   let kept; if (o.gen) { const gen = { props: o.genProps || [], team: [] }; kept = X.genCarry(gen, o.gen, { ...ctx, pred, price: (t, alt) => lend(() => X.supportOf(t, true, alt, r2, s.g, box)) }); r2.gen = gen; }
   else kept = X.carryEarlier(pred, list.map(e => ({ done: null, ...e })), { ...ctx, price: (t, p) => lend(() => X.supportOf(t, p, false, r2, s.g, box)), priceOf: (t, p, alt) => lend(() => X.supportOf(t, p, alt, r2, s.g, box)) });

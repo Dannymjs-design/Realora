@@ -23,7 +23,7 @@ process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
-const { V1730, eq13, liveGate } = require('./_v1730'); // (1.73.0: eq13 — a reading made in play and what follows it compared on the listed places' numbers, tests/_v1730.js's one mask, everything else and every pre-game request byte for byte; the owner's four approved wording items put back — tests/v1730_payload_unit.js asserts each)
+const { V1750, eq13, liveGate } = require('./_v1750'); // (1.75.0: eq13 — a reading made in play and what follows it compared on the listed places' numbers, tests/_v1750.js's one mask, everything else and every pre-game request byte for byte; the owner's four approved wording items put back — tests/v1750_payload_unit.js asserts each)
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const BASE_REF = 'dce1821', BASE_SRC = gitShow(BASE_REF); // (1.70.10 on main)
@@ -113,7 +113,7 @@ async function stepsRun(src, sport, o = {}) {
   if (o.review && out) { const k = Object.keys(store).find(x => /^pred:/.test(x) && store[x] && store[x].kind === 'live' && store[x].at >= T0 - 60e3) || null; const live = k ? store[k] : null; if (live) { live.at = T0 - 5 * 3600e3; await S.gradeOne(k, live); } }
   return { sink: [...all, ...sink] };
 }
-const body = b => V1730(JSON.stringify(b));
+const body = b => V1750(JSON.stringify(b));
 const at = (x, y) => { let i = 0; while (i < x.length && x[i] === y[i]) i++; return { here: x.slice(Math.max(0, i - 80), i + 160), there: y.slice(Math.max(0, i - 80), i + 160) }; };
 /* the four pieces, as they sit in a request's JSON body */
 const OLD_B = "HOME & ROAD SCORING (a nudge on SCORING MODEL's team totals, which already hold the league's home edge — never their start)"; // (1.70.10's)

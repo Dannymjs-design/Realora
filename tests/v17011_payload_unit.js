@@ -24,7 +24,7 @@ process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
-const { V1730, eq13, liveGate } = require('./_v1730'); // (1.73.0: eq13 — a reading made in play and what follows it compared on the listed places' numbers, tests/_v1730.js's one mask, everything else and every pre-game request byte for byte; the owner's four approved wording items put back — tests/v1730_payload_unit.js asserts each)
+const { V1750, eq13, liveGate } = require('./_v1750'); // (1.75.0: eq13 — a reading made in play and what follows it compared on the listed places' numbers, tests/_v1750.js's one mask, everything else and every pre-game request byte for byte; the owner's four approved wording items put back — tests/v1750_payload_unit.js asserts each)
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const BASE_REF = 'dce1821', BASE_SRC = gitShow(BASE_REF); // (1.70.10 on main)
@@ -126,7 +126,7 @@ async function stepsRun(src, sport, o = {}) {
  * requests here, the one place, before anything is compared, so this test keeps meaning what it means: the stretch against 1.70.10, nothing else.
  * (tests/v17012_payload_unit.js holds the two together.) */
 const V17012 = x => x.replace(/\\n\\n# PERIOD SHARES \(basketball[\s\S]*?(?=\\n\\n# |\\n# |"|$)/g, '').replace(/\\n\\n# PERIOD SPREADS \(basketball[\s\S]*?(?=\\n\\n|")/g, '').split(' · PERIOD SHARES').join('');
-const body = b => V1730(V17012(JSON.stringify(b)));
+const body = b => V1750(V17012(JSON.stringify(b)));
 const at = (x, y) => { let i = 0; while (i < x.length && x[i] === y[i]) i++; return { here: x.slice(Math.max(0, i - 80), i + 160), there: y.slice(Math.max(0, i - 80), i + 160) }; };
 /* every request against 1.70.10's, paired in order and tallied (counted from 1.70.10's requests: one carries READING_SYSTEM when 1.70.10's
    has the old clause). b: those that carry it, byte for byte once the stretch is put back; c: the rest, byte for byte as they are */

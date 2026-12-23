@@ -1,4 +1,4 @@
-// 1.73.0 (the merge) — where two of its parts meet, each join with a check that fails without it (on a part's own build: RP_FILE=<copy>):
+// 1.75.0 (the merge) — where two of its parts meet, each join with a check that fails without it (on a part's own build: RP_FILE=<copy>):
 //   c. the 4th quarter × the margin spread: since it stops at regulation (AP) a begun 4th quarter's margin line is still "the rest of the
 //      game" for its spread (XS) — the whole game's for the same time left —, the same line's with "Regulation" in its market, no overtime in it;
 //   d. a 4th quarter late: the game's level end is the measured one (LVL_END), not the normal's (the lead's decision) — at a quarter margin of
@@ -6,8 +6,8 @@
 //      loss; a line whose stake comes back on that end as it was; eased into the normal by 2:00; the combos' leg beside its card;
 //   e. a football review made while Real's field goals read 0 (1.69.0–1.70.12), put back after the record let go of what they taught,
 //      teaches nothing of them again: not the panel's own lines' record, not the combos' links.
-// The payload's join is tests/v1730_payload_unit.js's (its mask, its count), the parts' guards tests/v1730ap_unit.js's and v1730xs_unit.js's.
-//   node tests/v1730mg_unit.js   (made-up games in Real's shapes; no answer of Real's is kept here)
+// The payload's join is tests/v1750_payload_unit.js's (its mask, its count), the parts' guards tests/v1750ap_unit.js's and v1750xs_unit.js's.
+//   node tests/v1750mg_unit.js   (made-up games in Real's shapes; no answer of Real's is kept here)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');

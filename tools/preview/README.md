@@ -128,7 +128,7 @@ projections, games list — `areaOf`) and device, lists the worst five of each, 
 - `fixtures.js` — the made-up games, in Real's shapes (REAL-DATA.md): fictional teams and invented players, scores and box lines, past
   finals and schedules, one poll a game, the day's list. **Nothing captured from Real is kept** (CLAUDE.md: captured answers stay out of the
   repository), no personal data, no key, nothing of Kalshi's.
-  A basketball side's minutes add up to the clock, five a side, to the second (1.73.0): the script sets a box aside whose minutes don't, and
+  A basketball side's minutes add up to the clock, five a side, to the second (1.75.0): the script sets a box aside whose minutes don't, and
   its prop cards then go by the game clock ("in 17m") where a real game's go by the player's own ("in ~11m").
 - `harness.js` — the page: the script loaded as the browser tests load it; Real answered from the fixtures (GET only — anything else is
   answered 405 and listed); Tampermonkey's `GM_*` stood in for, its storage kept in Node so a page for the next phase of the game starts

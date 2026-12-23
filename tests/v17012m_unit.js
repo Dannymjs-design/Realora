@@ -106,7 +106,7 @@ const B = (S, k) => S.sldOf ? S.sldOf(`nba:5|${k}`) : null;
   if (!BASE) noHistory(check, 'dce1821', 'the prices against 1.70.10');
   else {
     const mk = src => load0(['cur', 'settings', 'trackPick'], { settings: { minConf: 60, totalsHigh: true } }, { src });
-    const X = mk(require('./_xs').noOtRamp(require('./_xs').noMarK(SRC)) /* (the review's fix round, B-3 and B-7: the overtime's way in and the range near level off too — tests/v1730m2_unit.js 7d, 7h) */), Y = mk(BASE); // (1.73.0 XS: the whole game's margin at its measured spread in play off — its own checks are tests/v1730xs_unit.js)
+    const X = mk(require('./_xs').noOtRamp(require('./_xs').noMarK(SRC)) /* (the review's fix round, B-3 and B-7: the overtime's way in and the range near level off too — tests/v1750m2_unit.js 7d, 7h) */), Y = mk(BASE); // (1.75.0 XS: the whole game's margin at its measured spread in play off — its own checks are tests/v1750xs_unit.js)
     const NMx = sp => ({ a: ['AWY', 'Aways'], h: ['HOM', 'Homes'] });
     const G = (sp, x) => ({ id: 7, sport: sp, season: 2027, seasonType: 'regularseason', status: 'inprogress', isClosed: false, homeTeamId: 2, awayTeamId: 1, awayTeam: { id: 1, sport: sp, key: 'AWY', name: 'Aways' }, homeTeam: { id: 2, sport: sp, key: 'HOM', name: 'Homes' }, ...x });
     const R = (sp, pts, picks) => ({ at: Date.now() - 3 * 3600e3, ver: 'test', kind: 'pre', sport: sp, label: 'AWY @ HOM', names: NMx(sp), frac: 1, fracRaw: 1, bar: 60, live: null,

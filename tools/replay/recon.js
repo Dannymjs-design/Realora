@@ -9,11 +9,11 @@
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const { bf, outside } = require('./work'); // (WORK/bf — the data stays outside the repository)
-const { plineOf } = require('./pline'); // (1.73.0 TA: players' running lines — read only with { pb: true })
+const { plineOf } = require('./pline'); // (1.75.0 TA: players' running lines — read only with { pb: true })
 const RECON_V = 11;
 const rdGz = f => { try { return JSON.parse(zlib.gunzipSync(fs.readFileSync(f)).toString('utf8')); } catch { return null; } };
 // periods: P regulation periods of `min` minutes; ot: an overtime's minutes (0: untimed — college football); up: the clock counts up
-const SP = { nba: { P: 4, min: 12, ot: 5 }, wnba: { P: 4, min: 10, ot: 5 } /* (1.73.0 TA) */, ncaaw: { P: 4, min: 10, ot: 5 }, ncaam: { P: 2, min: 20, ot: 5 }, nhl: { P: 3, min: 20, ot: 5 }, nfl: { P: 4, min: 15, ot: 10 }, ncaaf: { P: 4, min: 15, ot: 0 }, soccer: { P: 2, min: 45, ot: 15, up: true } };
+const SP = { nba: { P: 4, min: 12, ot: 5 }, wnba: { P: 4, min: 10, ot: 5 } /* (1.75.0 TA) */, ncaaw: { P: 4, min: 10, ot: 5 }, ncaam: { P: 2, min: 20, ot: 5 }, nhl: { P: 3, min: 20, ot: 5 }, nfl: { P: 4, min: 15, ot: 10 }, ncaaf: { P: 4, min: 15, ot: 0 }, soccer: { P: 2, min: 45, ot: 15, up: true } };
 const HOOPS = new Set(['nba', 'wnba', 'ncaam', 'ncaaw']), FOOT = new Set(['nfl', 'ncaaf']);
 const ORD = ['', '1st', '2nd', '3rd', '4th'];
 const periodName = (sport, p) => (sport === 'soccer' ? (p <= 2 ? `H${p}` : p <= 4 ? `ET${p - 2}` : 'PEN') : p <= SP[sport].P ? ORD[p] : sport === 'nhl' && p === SP.nhl.P + 2 ? 'SO' : p === SP[sport].P + 1 ? 'OT' : `${p - SP[sport].P}OT`);
@@ -196,7 +196,7 @@ function build(sport, id, step, given, pbOn = false) {
   const states = []; let pi = 0, lastAt = null;
   // the side a soccer goal counted for, from the score it moved (an own goal is the other side's; Real's teamId is the scorer's)
   let scPrev = [0, 0]; const scSide = p => { const v = p._sc; if (!v) return null; const r = v[0] > scPrev[0] ? 'a' : v[1] > scPrev[1] ? 'h' : null; return r; };
-  const PL = pbOn ? plineOf(sport, ST, { id }) : null; // (1.73.0 TA: the players' running lines — only with { pb: true }, RECON_V_PB)
+  const PL = pbOn ? plineOf(sport, ST, { id }) : null; // (1.75.0 TA: the players' running lines — only with { pb: true }, RECON_V_PB)
   const apply = p => {
     if (PL) PL.see(p);
     const s = side(p.teamId), o = s === 'a' ? 'h' : s === 'h' ? 'a' : null, c = s ? C[s] : null, t = p.type;
@@ -250,7 +250,7 @@ function build(sport, id, step, given, pbOn = false) {
     if (nhl) { const m = nhlMan(nhl, mo.e), adv = m.n.a !== m.n.h ? (m.n.a > m.n.h ? 'a' : 'h') : null; x.sk = [m.n.a, m.n.h]; x.pp = adv && mo.per <= S.P ? { side: adv, n: `${Math.max(m.n.a, m.n.h)}${Math.min(m.n.a, m.n.h)}`, secs: Math.round(m.left) } : null; x.pens = nhl.pens.filter(q => q.end > mo.e && q.start <= mo.e).length; }
     if (foot && foot.ball && foot.ball.e >= mo.e - 600 && +live[pi - 1]?.period === mo.per) { const b = foot.ball; g.possessionTeamId = b.poss; g.additionalInfo = { down: b.down, distanceToGo: b.togo, yardsToEndzone: b.yte, yardline: b.yl, yardlineTerritory: b.terr, possessionTeamId: b.poss }; x.ball = { poss: side(b.poss), down: b.down, togo: b.togo, yte: b.yte, drive: b.drive, since: mo.e - b.e }; }
     if (hoop) { x.poss = [C.a.poss + 0.44 * C.a.fta, C.h.poss + 0.44 * C.h.fta].map(v => Math.round(v * 10) / 10); x.run = hoop.run.s ? { side: hoop.run.s, pts: [hoop.run.a, hoop.run.h] } : null; }
-    const tb = teamBox(sport, fam, A, H, C, finTb, f, nhl, soc && PL ? { ...soc, subs: PL.subs() } : soc); // (1.73.0, the merge: a Substitution play names the player coming on first in ~91 % of TUNE's plays, and its `detail` can say "End of H2": with { pb: true } who came on is read off who was on the pitch, the minute off the play's clock — pline's subs(). The version-11 states keep 1.70.5's reading of it, byte for byte)
+    const tb = teamBox(sport, fam, A, H, C, finTb, f, nhl, soc && PL ? { ...soc, subs: PL.subs() } : soc); // (1.75.0, the merge: a Substitution play names the player coming on first in ~91 % of TUNE's plays, and its `detail` can say "End of H2": with { pb: true } who came on is read off who was on the pitch, the minute off the play's clock — pline's subs(). The version-11 states keep 1.70.5's reading of it, byte for byte)
     const per = []; { let prev = [0, 0]; const nP = Math.max(S.P, mo.per); for (let k = 1; k <= nP; k++) { const lab = (finPer[k - 1] && finPer[k - 1].label) || (sport === 'soccer' ? `H${k}` : k <= S.P ? ORD[k] : 'OT'); if (k > mo.per) { per.push({ sequence: k, homeTeamScore: null, awayTeamScore: null, label: lab }); continue; } const e = k === mo.per ? sc : (perEnd[k] || prev); per.push({ sequence: k, homeTeamScore: e[1] - prev[1], awayTeamScore: e[0] - prev[0], label: lab }); prev = e; } }
     // real time
     let at, atSrc; if (realOk) { const nx = live.slice(pi).find(p => p._t); const lt = lastAt || start; at = mo.kind === 'score' ? lt : nx && nx._t >= lt ? lt + (nx._t - lt) * 0.5 : lt; atSrc = 'plays'; } else { const pause = S.up ? (mo.per >= 2 ? 15 * 60000 : 0) : (mo.per - 1) * 3 * 60000; at = start + mo.e * 1000 * (S.up ? 1 : 2.2) + pause; atSrc = 'scaled'; }
@@ -260,7 +260,7 @@ function build(sport, id, step, given, pbOn = false) {
   // ---- the rebuilt box at the end against Real's final box, label by label
   const endTb = teamBox(sport, fam, A, H, C, finTb, 1, nhl, soc), labels = {}, xgParts = soc ? [[C.a.xg, C.a.xgp], [C.h.xg, C.h.xgp]] : undefined;
   for (const [lab] of BOXDEF[fam]) for (const [s, tid] of [['a', A], ['h', H]]) { const got = finalVal(endTb, tid, lab), want = finalVal(finTb, tid, lab); (labels[lab] = labels[lab] || []).push([got, want]); }
-  // (1.73.0 TA) soccer's matchday squads — known before kick-off: each side's starting line-up and its bench as Real's team box carries them,
+  // (1.75.0 TA) soccer's matchday squads — known before kick-off: each side's starting line-up and its bench as Real's team box carries them,
   // without the bench's `subOnMinute` (the game's own, the subs of a state are its team rows' subMinutes). In no team row: a runner that
   // wants the panel's squadOf to read them hangs them on (`{ ...row, ...R.squad[row.teamId] }`).
   const squad = PL && soc ? Object.fromEntries((finTb || []).map(t => [String(t.teamId), { lineup: Object.fromEntries(Object.entries(t.lineup || {}).map(([k, v]) => [k, v && { id: v.id, firstName: v.firstName, lastName: v.lastName, displayName: v.displayName }])), bench: (t.bench || []).filter(Boolean).map(v => ({ id: v.id, firstName: v.firstName, lastName: v.lastName, displayName: v.displayName })), formationUsed: t.formationUsed ?? null }])) : null;
@@ -376,7 +376,7 @@ const _build = build;
 // eslint-disable-next-line no-func-assign
 function buildScaled(sport, id, step, given) { const R = endScale(socScale(_build(sport, id, step, given), sport), sport); if (R.ok) R.mode = 'scaled'; return R; }
 function buildMode(sport, id, step, given, mode) { return mode === 'scaled' ? buildScaled(sport, id, step, given) : mode === 'raw' ? _build(sport, id, step, given) : strict(_build(sport, id, step, given), sport); }
-// ---------- 1.73.0 (TA): the players' lines in every state, and basketball's team columns summed from them — RECON_V_PB (12), its own
+// ---------- 1.75.0 (TA): the players' lines in every state, and basketball's team columns summed from them — RECON_V_PB (12), its own
 // cache (WORK/bf/states12/…), so the version-11 states and every result priced on them stay byte for byte as they were. statesOf(…, { pb: true }):
 // each state also has `pb` (the player rows, Real's /stats → playerBoxScores shape — pline.js), and in basketball the team rows carry reb,
 // ast and pf as the sum of the side's players' lines (each such value marked `src: 'sum'`; R.bySum names them; R.absent no longer lists
@@ -420,7 +420,7 @@ const PB_V = 3; // (bumped with any change of what is put on a pb state here)
 const pbKey = sport => JSON.stringify([PB_V, fKey(sport), BY_SUM[famOf(sport)] || [], REB_TEAM[sport] || 0, require('./pline').MAP[famOf(sport)] || {}, require('./pline').PLINE_V]); // (the pb cache is rebuilt when any of it changes)
 function buildPb(sport, id, step, given) { const R0 = _build(sport, id, step, given, true), want = R0.ok ? Object.fromEntries((BY_SUM[famOf(sport)] || []).map(l => [l, (R0.labels[l] || []).map(x => x[1])])) : null; const R = strict(R0, sport); if (want) R._want = want; if (!R.ok) { R.v = RECON_V_PB; return R; } addSums(R, sport); R.v = RECON_V_PB; R.pbk = pbKey(sport); R.mode = 'strict+pb'; return R; }
 const statesV11 = (sport, id, opts = {}) => { const step = +opts.step || 60, mode = opts.scaled ? 'scaled' : opts.raw ? 'raw' : 'strict', cf = path.join(bf(), 'states', sport, `${id}${mode === 'strict' ? '' : `.${mode}`}.json.gz`); if (!opts.force && !opts.noCache && fs.existsSync(cf)) { const c = rdGz(cf); if (c && c.v === RECON_V && (c.step === step || !c.ok) && (mode !== 'strict' || !c.ok || c.fk === fKey(sport))) return c; } const R = buildMode(sport, id, step, null, mode); if (!opts.noCache) { fs.mkdirSync(path.dirname(cf), { recursive: true }); fs.writeFileSync(cf, zlib.gzipSync(JSON.stringify(R))); } return R; };
-// (1.73.0 TA) { pb: true } — strict only; its own cache folder (WORK/bf/states12/<sport>/<id>.json.gz), never the version-11 files
+// (1.75.0 TA) { pb: true } — strict only; its own cache folder (WORK/bf/states12/<sport>/<id>.json.gz), never the version-11 files
 const statesPb = (sport, id, opts = {}) => { if (opts.scaled || opts.raw) throw new Error('recon: { pb: true } is strict only'); const step = +opts.step || 60, cf = path.join(process.env.RECON_CACHE ? outside('RECON_CACHE', process.env.RECON_CACHE) : bf(), 'states12', sport, `${id}.json.gz`); /* (RECON_CACHE: the pb states cached somewhere else than the backfill) */ if (!opts.force && !opts.noCache && fs.existsSync(cf)) { const c = rdGz(cf); if (c && c.v === RECON_V_PB && (c.step === step || !c.ok) && (!c.ok || c.pbk === pbKey(sport))) return c; } const R = buildPb(sport, id, step, null); if (!opts.noCache) { fs.mkdirSync(path.dirname(cf), { recursive: true }); const tmp = `${cf}.${process.pid}.tmp`; fs.writeFileSync(tmp, zlib.gzipSync(JSON.stringify(R))); fs.renameSync(tmp, cf); /* (whole or not at all: another process may read the cache now) */ } return R; };
 module.exports = { RECON_V, RECON_V_PB, REB_TEAM, BY_SUM, teamReb, fromFiles: (sport, id, feed, stats, step = 60, opts = {}) => (opts.pb ? buildPb(sport, id, step, { feed, stats }) : buildMode(sport, id, step, { feed, stats }, opts.scaled ? 'scaled' : opts.raw ? 'raw' : 'strict')), statesOf: (sport, id, opts = {}) => (opts.pb ? statesPb(sport, id, opts) : statesV11(sport, id, opts)), PROXY, FACT, XG_PROXY_K, SP, elapsedOf, clockAt, periodName, BOXDEF };
 const FIT_LABELS = { hoops: ['to', 'stl', 'blk', 'oreb'], nhl: ['sog', 'hits', 'blks', 'tka', 'gva', 'pim'], soccer: ['sot', 'chance', 'ast'], foot: ['yds', 'ruyds', 'pyds', 'pty', 'ptyyds', 'sack', 'int', 'to'] };
