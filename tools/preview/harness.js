@@ -113,7 +113,7 @@ function initJs({ off, store, version }) {
 
 /**
  * A preview session: one browser context (desktop or phone) and the made-up games.
- *   device: 'desktop' (1440×900) | 'phone' (390×844, touch — the script's own phone layout comes on by itself)
+ *   device: 'desktop' (1440×900) | 'phone' (390×844, touch — the script's own phone layout comes on by itself; PV_W=430 PV_H=932 for another size)
  */
 const ALL = []; // (every session made: build.js reads their network records, a failed scenario's too)
 async function session(B, { device, games, store = {}, speed = [] }) {
@@ -123,7 +123,7 @@ async function session(B, { device, games, store = {}, speed = [] }) {
   const gameAt = (sport, id) => { const fx = games.find(g => g.sport === sport && +g.id === +id); if (!fx) return null; const G = FX.gameOf(fx); return { G, feed: { game: G, players: FX.answer(games, `/games/${id}/sport/${sport}/players`).players, plays: [], posts: [] }, stats: FX.statsOf(fx), fin: fx.phase === 'final' }; };
   const si = makeStandIn({ gameAt, planGames: plan() });
   S.si = si; ALL.push(S);
-  const VIEW = device === 'phone' ? { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { width: 1440, height: 900, deviceScaleFactor: 2, isMobile: false, hasTouch: false };
+  const VIEW = device === 'phone' ? { width: +process.env.PV_W || 390, height: +process.env.PV_H || 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { width: 1440, height: 900, deviceScaleFactor: 2, isMobile: false, hasTouch: false };
   const fns = {}, expose = (name, f) => { fns[name] = f; };
   expose('__gmSet', (k, v) => { S.store[k] = v == null ? null : JSON.parse(v); });
   expose('__gmDel', k => { delete S.store[k]; });

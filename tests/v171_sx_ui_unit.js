@@ -176,7 +176,7 @@ function fresh(o = {}) {
   // a team's page, the lens, a margin
   S.view.sx = { ...S.sxBlank(), mode: 't', sel: { k: 't', sp: 'nba', id: 902, n: 'Minnesota Timberwolves', key: 'MIN' }, lens: 'game', stat: 'mar', line: -3.5, back: {} };
   const t = S.sxDetailHtml(S.sxModel());
-  T('d8. a team: For · Against · Game, the margin against a spread — its number signed, no Over | Under', () => [/class="on" data-act="sxLens" data-v="game"/.test(t) && /data-sxl value="−3\.5"/.test(t) && !/data-act="sxSide"/.test(t) && />Teammate</.test(t) === false, '']);
+  T('d8. a team: whose numbers (1.78.0: LKP, Allowed, LKP + RIV — For · Against · Game before; its margin is its own), the margin against a spread — its number signed, no Over | Under', () => [/class="on" data-act="sxScope" data-v="own"/.test(t) && /data-sxl value="−3\.5"/.test(t) && !/data-act="sxSide"/.test(t) && />Teammate</.test(t) === false, '']);
   // nothing from the engine at all: the page still draws, honestly
   // (1.71.0, the lead's merge: AVG MED DIFF were the whole season's beside the chart's ten bars — the margin view said AVG −2.1 over bars that averaged −1.8)
   T('d8b. AVG MED DIFF are the window\'s (L10\'s under L10): the page asks the sums again for the games the chart shows', () => { const seen = []; S.setEng({ sxCalc: (gs, ...a) => { seen.push(gs.length); return { ...ENG.sxCalc(), avg: gs.length, med: gs.length, diff: gs.length }; } }); const mm = S.sxModel(); S.setEng(ENG); return [mm.cg.length === 10 && seen.includes(mm.games.length) && seen.includes(10) && mm.calc.avg === 10 && mm.calc.med === 10 && mm.calc.diff === 10 && mm.calc.w, `${seen} → ${mm.calc.avg}`]; });
