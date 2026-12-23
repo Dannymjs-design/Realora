@@ -82,6 +82,10 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `sx-saved`, `sx-saved-page` (1.77.0) | 🔍's first page with five pages kept by the star, tonight's first; one of them opened again, its star "Saved" |
 | `sx-role-nba`, `sx-role-nhl`, `sx-role-soccer`, `sx-role-mlb`, `sx-role-nfl`, `sx-role-tennis` (1.77.0) | what changed for a player, marked under his bars: became a starter (tapped), put on the power play, came into the eleven, moved up the order, back after three games missed, another surface |
 | `sx-clash-nba`, `sx-clash-nhl`, `sx-clash-nfl`, `sx-clash-soccer`, `sx-clash-college`, `sx-clash-stats` (1.77.0) | the clash card on a side's page (and an NHL side's Stats page): where the next game's two sides meet at the ends of Real's season ranks |
+| `sx-when`, `sx-when-under`, `sx-when-side`, `sx-when-nhl`, `sx-when-nfl`, `sx-when-soccer`, `sx-when-mlb`, `sx-when-tennis` (1.78.0) | "When it came in" under the bars, read by its tap: an NBA player's last 20 at the moment each passed the line, game by game, and the lines around it; the line's Under (when it was lost); a side's margin against a spread; a skater's shots, a receiver's yards, a forward's shots, a batter by innings, a tennis match by sets |
+| `sx-part-nba`, `sx-part-ot`, `sx-part-side`, `sx-part-nhl`, `sx-part-nfl`, `sx-part-soccer` (1.78.0) | a part in front of its whole game: an NBA 1st quarter with a game tapped and the quarter's own supporting numbers; overtime over every game; a side's 1st-quarter margin; a skater's 1st period, a receiver's and a forward's 1st half |
+| `sx-split-nba`, `sx-split-nhl`, `sx-split-soccer`, `sx-split-part`, `sx-split-reb`, `sx-split-yds`, `sx-split-pts`, `sx-split-tb`, `sx-split-tennis` (1.78.0) | a sum drawn in its parts: a game's total by side in three sports, a 1st quarter's; a side's rebounds and yards, a scorer's points (twos, threes, free throws), a batter's total bases, a match's games |
+| `sx-hover` (1.78.0, desktop alone) | a bar under the mouse: the line over the chart says that game |
 
 How the games list's own states are reached — each one the script can really be in, none drawn by hand:
 - `list-queue`: the stand-in reads the list's first games, then its calls are held (`S.stall`, let go by `S.release`) so four stay in flight
@@ -120,6 +124,9 @@ How the games list's own states are reached — each one the script can really b
 - `sx-lines-*`, `sx-saved*`, `sx-role-*`, `sx-clash-*` (1.77.0) come from a session of their own (`sxmScenario`): five deep games made with `clash: true` (880411–880415: the rows of their sides'
   season ranks that meet are `CLASH`'s in `fixtures.js`), six sides and six players in the recent lookups. The deep games' newest 20 carry a total and, in basketball and football, a spread (`lineOf`), and a few
   players a change in their season (`ROLE_N` / `roleNew`, the batter's place in the order, the tight end's missed games, the tennis player's surfaces); none of their numbers is another for it.
+- `sx-when*`, `sx-part-*`, `sx-hover` (`sxaScenario`) and `sx-split-*` (`sxsumScenario`, 1.78.0) come from sessions of their own. The players' and sides' pictures are
+  `fixtures.js`' (`faces`: made-up codes on every answer, one player in eight without; `FACE`: a grey face or a shield): the page's requests for Real's image host are
+  answered from there, so no picture of Real's is ever fetched or kept
 
 **Not covered yet**: tennis, golf, UFC (but for the explorer's), baseball and the other leagues' own views (the stand-in Claude has no reading for golf or UFC, and
 baseball's watch was never built); the waiting-for-sign-in state (with no sign-in the panel doesn't draw yet); the

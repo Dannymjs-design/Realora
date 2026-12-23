@@ -572,7 +572,7 @@ async function sxaScenario(B, device) {
 }
 
 /** (1.78.0) The stat explorer's sums in their parts: each opened from the recent lookups, its stat picked, a bar tapped. Nothing read by Claude. */
-async function sxsScenario(B, device) {
+async function sxsumScenario(B, device) {
   const T = FX.TEAMS, mk = (sport, id) => FX.makeGame({ sport, id, away: T[sport][0], home: T[sport][1], T0, deep: true }), G = { nba: mk('nba', 880421), nhl: mk('nhl', 880422), soccer: mk('soccer', 880423), nfl: mk('nfl', 880424) }, at = Date.now() - 3600e3, X = FX.SOLO;
   const side = g => ({ k: 't', sp: g.sport, id: String(g.a.id), n: g.a.name, key: g.a.key, tid: String(g.a.id), at }), own = sp => ({ k: 'p', sp, id: String(X[sp].id), n: X[sp].n, ...(X[sp].tid ? { key: X[sp].key, tid: String(X[sp].tid) } : {}), at }), p = G.nba.players.filter(x => x.teamId === G.nba.a.id && x.position === 'F')[0];
   const who = { nba: side(G.nba), nhl: side(G.nhl), soccer: side(G.soccer), nfl: side(G.nfl), pts: { k: 'p', sp: 'nba', id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: G.nba.a.key, tid: String(G.nba.a.id), at }, mlb: own('mlb'), tennis: own('tennis') };
@@ -825,7 +825,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('sx', device)) jobs.push([`the stat explorer (${device})`, () => sxScenario(B, device)]);
     if (scenWanted('sxs', device)) jobs.push([`the stat explorer, other sports (${device})`, () => sxsScenario(B, device)]); // (1.71.3)
     if (scenWanted('sxp', device)) jobs.push([`the stat explorer's Stats page (${device})`, () => sxpScenario(B, device)]); // (1.75.0)
-    if (scenWanted('sxsum', device)) jobs.push([`the stat explorer's sums in their parts (${device})`, () => sxsScenario(B, device)]); // (1.78.0)
+    if (scenWanted('sxsum', device)) jobs.push([`the stat explorer's sums in their parts (${device})`, () => sxsumScenario(B, device)]); // (1.78.0)
     if (scenWanted('sxa', device)) jobs.push([`the stat explorer's moments, whole games, mouse and pictures (${device})`, () => sxaScenario(B, device)]); // (1.78.0)
     if (scenWanted('sxm', device)) jobs.push([`the stat explorer's old lines, star, changes and clash (${device})`, () => sxmScenario(B, device)]); // (1.77.0)
   }
