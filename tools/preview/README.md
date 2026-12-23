@@ -61,9 +61,17 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `sx-team-for`, `sx-team-against`, `sx-team-margin` | a team: an NHL side's own numbers (For), an NBA side's opponents' (Against), its margin (Game) |
 | `sx-soccer-team` | a soccer team, both teams to score (Game) |
 | `sx-player-1q-late`, `sx-team-1q-early` (1.72.0) | a period split by the clock: the player's last 6 minutes of the 1st quarter (the made-up plays carry Real's clock), a team's first 6 (the made-up `/stats` carry a score frame a minute) |
+| `sx-player-1q-3m`, `sx-player-last5`, `sx-player-ot`, `sx-team-first5` (1.74.0) | the Period filter's own minutes and overtime: the player's 1st quarter with 3 minutes at each end (its middle 6 between, each stretch's average and share in the row), his last 5 minutes of the game, his overtime (three of a side's 22 games went to it); a side's games by the clock, both sides' total in the first 5 |
+| `sx-player-wo` (1.74.0) | his games without a teammate, picked from the list the filter opens |
+| `sx-team-marks` (1.74.0) | an NBA side's margins over its last 15 games, OT under those that went to it, one tapped: how it ended, and the tap to overtime |
+| `sx-team-goals-nhl`, `sx-team-so`, `sx-player-so`, `sx-team-win-nhl` (1.74.0) | an NHL side's goals with OT and SO marked under the opponents (four of its 22 made-up games went to a shoot-out, three more to overtime) and the line under the chart that jumps to them; its shoot-outs by that tap: the record, goals and tries both ways, round by round, who takes them, its goalie, with no line; a skater's, opened by his name in that table; the side's wins with its record past regulation under the chart |
 | `sx-nhl-3p-late`, `sx-soccer-2h-late`, `sx-nfl-4q-late` (1.72.0) | a side's period by the clock in the other sports: an NHL 3rd period's last 10 minutes, a soccer 2nd half's last 15 and added time (from the scorers' minutes), an NFL 4th quarter's last 7:30 with the games Real gives no score at that moment for |
 | `sx-search-proj` (1.72.0) | a player opened from the search before his game: the reading's projection of the stat on screen, with no card and so no chance |
 | `sx-player-live` (1.72.0) | the player opened while his game is on: the reading's projection beside where the panel has him on track for |
+| `sx-player-1q-szn`, `sx-player-opp` (1.73.0) | his 1st quarter after a tap on the greyed season tile (every game read; `sx-player-1q` has the tiles greyed, each with how many games it needs); an opponent picked from the filters' own list |
+| `sx-player-foul`, `sx-player-final` (1.73.0) | the player's page with him fouled out, and at the final: his number, the line won or lost |
+| `sx-cbb-1h-live` (1.73.0) | men's college basketball, a side's page: the game's total points in the 1st half while that half is on (the owner's own case) |
+| `sx-team-players` (1.73.0) | a team's players, opened under its head |
 | `sx-team-win` (1.71.3) | an NBA team through the Game lens: its wins, Yes / No, game by game |
 | `sx-nfl-wr`, `sx-nfl-k` (1.71.3) | a receiver opened from his receiving-yards card, with a receiver's own stats (yards, catches, any touchdown, longest catch); a kicker (field goals, extra points, kicking points, his longest) |
 | `sx-golf`, `sx-ufc`, `sx-tennis` (1.71.3) | a golfer's finishing places against a line, two missed cuts among them; a fighter's rounds by the fight's clock over his whole career; a tennis player's total games a match |
@@ -88,7 +96,7 @@ How the games list's own states are reached — each one the script can really b
   follows the pre-game reading's own lines; the scenario replaces `const SLD_READ = 30000` (the badge's read, 1.5 s here).
 - `list-picker-freelook`: three games picked with automatic readings off; the free look reads a picked game with no reading by itself
   (`flListNext`); a draft in storage (`multiDraft`) is offered on top.
-- the `sx-*` views (1.71.0): three made-up games marked `deep` in `fixtures.js` (NBA 880401, NHL 880402, soccer 880403) whose sides have a
+- the `sx-*` views (1.71.0): four made-up games marked `deep` in `fixtures.js` (NBA 880401, NHL 880402, soccer 880403, men's college 880405) whose sides have a
   whole made-up season — 22 games, 2 of them against each other, each with its box, period rows, a play feed whose players' parts add up to
   their box lines, the players' season logs (only when asked with `limit=`, as the explorer asks), schedules, season feeds with ranks and
   rosters. The scenario reads the NBA game, opens Props, taps the first player's name (the deep link), waits for the explorer's text to

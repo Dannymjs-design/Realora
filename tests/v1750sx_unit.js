@@ -1,4 +1,4 @@
-// 1.75.0 (the merge) — where this version's projections meet the stat explorer (🔍, 1.71.0–1.72.0): one number for one stat on both.
+// 1.75.0 (the merge) — where this version's projections meet the stat explorer (🔍, 1.71.0–1.74.0): one number for one stat on both.
 //   a. counts: a kicker's and a side's field goals (Real's `fg%` "2/3") counted once, on the box the explorer reads and on the card; a bare
 //      percentage is no count on either; a kicker's market opens no other stat's bars;
 //   b. "tonight so far" on the explorer's page is the card's own "has N", for every number both follow, a player's and a side's, by sport;
@@ -6,12 +6,13 @@
 //      in a game that went to overtime — and the same number the panel settles the line on;
 //   d. the deep links: a card's label (the player, the market, the line — what the explorer reads) stands word for word beside the new
 //      "Needs N in ~Xm" readout, and its words open that very stat, part, line and side.
-//   e. (joined with main's 1.72.0: the projection wherever the panel has one) the explorer's "on track for" is the card's own, and with no card
+//   e. (joined with main's 1.72.0–1.74.0: the projection wherever the panel has one) the explorer's "on track for" is the card's own, and with no card
 //      the Projections tab's: a man in foul trouble, in a rout, sat; a 4th quarter late and with an overtime on; a side's counts, a kicker,
-//      soccer's substitutes; a pick kept from an earlier reading, and one an in-game reading prices;
+//      soccer's substitutes; a pick kept from an earlier reading, and one an in-game reading prices; a 2nd half with its overtime, a 4th quarter
+//      without; and with no reading at all (main's 1.73.0: the panel's own scoring model) what this version's tracker says of that very record;
 //   f. an ask of it leaves this version's own memories as they were (the bench clocks above all), and never puts them in storage.
 //   node tests/v1750sx_unit.js   (RP_FILE=<another copy>: 1.71.2 — the explorer without this version's parts — fails a's kicker and c's settling;
-//   main's 1.72.0, the explorer with its projection and without this version: 14 of the 29 wrong; this version's maths with none of its memories
+//   main's 1.74.0, the explorer with its projection and without this version: 15 of the 31 wrong; this version's maths with none of its memories
 //   lent: f1 and f2)
 'use strict';
 process.env.TZ = 'UTC';
@@ -20,7 +21,7 @@ const { load, check, done } = require('./_script');
 const SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const T = (what, f) => { let r; try { r = f(); } catch (e) { r = [false, `threw: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`]; } check(what, !!r[0], r[1]); };
 const has = n => new RegExp(`(?:function\\*?|const|let|var)\\s+${n}\\b`).test(SRC);
-const NAMES = ['cur', 'view', 'propValue', 'teamCount', 'teamStatAlts', 'sxStats', 'sxStatOf', 'sxTeamBoxVal', 'sxValP', 'sxValPart', 'sxPartSc', 'sxFeedParse', 'sxTonight', 'sxResolve', 'sxRowLine', 'sxGo', 'liveOf', 'trackPick', 'trackHtml', 'propRow', 'nvOf', 'tagBets', 'projLive', 'sxProjOf', 'sxCardRef', 'oppMem', 'partSeen'];
+const NAMES = ['cur', 'view', 'propValue', 'teamCount', 'teamStatAlts', 'sxStats', 'sxStatOf', 'sxTeamBoxVal', 'sxValP', 'sxValPart', 'sxPartSc', 'sxFeedParse', 'sxTonight', 'sxResolve', 'sxRowLine', 'sxGo', 'liveOf', 'trackPick', 'trackHtml', 'propRow', 'nvOf', 'tagBets', 'projLive', 'sxProjOf', 'sxCardRef', 'oppMem', 'partSeen', 'sxMdPut', 'sxMdRec'];
 const S = load(NAMES.filter(has), { settings: { minConf: 60, totalsHigh: true } }, { src: SRC });
 for (const n of NAMES) if (!(n in S)) S[n] = () => null; // (a copy without a piece: its checks wrong, never the file stopped)
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value })), flat = h => String(h ?? '').replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
@@ -73,7 +74,8 @@ const recOf = (sport, pred = {}) => ({ at: Date.now() - 3 * 3600e3, ver: 'test',
     }
     T(`b. ${sport}: every number of tonight on the explorer's page is the card's "has N" (a player's and a side's, for and both sides)`, () => [!bad.length && seen[sport] && seen[sport].size >= 8, { stats: seen[sport] && [...seen[sport]].join(' '), bad, unread: [...new Set(none)].join(', '), at: g.periodName }]);
   }
-  T('b. …a 4th quarter\'s, a yes / no\'s: none there (the box holds the whole game)', () => { put('nba'); const f = q => S.sxTonight({ k: 'p', sp: 'nba', id: 1, pos: 'G' }, q); return [f({ stat: 'pts', part: 'q4' }) === null && f({ stat: 'dd', part: 'full' }) === null && f({ stat: 'pts', part: 'full' }).v === 14, n]; });
+  // (moved with main's 1.73.0 / 1.74.0, whose page says where a part stands and how a yes / no does — until then it said nothing of either: still never a number the box can't give)
+  T('b. …a 4th quarter not begun, a 3rd whose start no box here holds: no number, and said so; a double-double by its count: 14 points and 5 rebounds, needs 5 more', () => { put('nba'); const f = q => S.sxTonight({ k: 'p', sp: 'nba', id: 1, pos: 'G' }, q) || {}, a = f({ stat: 'pts', part: 'q4' }), b = f({ stat: 'pts', part: 'q3' }), c = f({ stat: 'dd', part: 'full' }); return [a.v === null && a.s === 'next' && b.v === null && b.un === 1 && c.v === 0 && c.say === 'needs 5 more rebounds' && f({ stat: 'pts', part: 'full' }).v === 14, [a, b, c, n]]; });
 }
 
 // ================= c. a 4th quarter: regulation's
@@ -119,7 +121,7 @@ const recOf = (sport, pred = {}) => ({ at: Date.now() - 3 * 3600e3, ver: 'test',
     const prop = (player, team, market, line, projection, x = {}) => ({ player, team, market, pick: 'over', line: String(line), confidence: 64, projection, range_low: projection * 0.5, range_high: projection * 1.6, hit_rate: '', reason: 'r', against: 'a', ...x });
     const rc = (sp, pred, x = {}) => ({ ...recOf(sp, pred), om: { v: 1 }, gen: { props: [], team: [] }, ...x }), mn = m => `${Math.floor(m)}:${String(Math.round((m % 1) * 60)).padStart(2, '0')}`;
     const at = (sp, g, box, tb, preds, per) => Object.assign(S.cur, { sport: sp, key: `${sp}:77`, gameId: 77, watch: { id: 77, sport: sp }, game: G(sp, g), data: preds.live || preds.pre, preds, phase: 'done', liveTeamBox: tb, liveBox: box, livePeriods: per.map((x, i) => ({ sequence: i + 1, label: ['1st', '2nd', '3rd', '4th', 'OT'][i], awayTeamScore: x[0], homeTeamScore: x[1] })), liveInjuries: [], finalBox: undefined, boxAt: Date.now(), gameAt: Date.now(), boxMom: null });
-    const f1 = x => (x == null || !Number.isFinite(+x) ? null : Math.round(x * 100) / 100), near = (a, b) => a != null && b != null && Math.abs(a - b) < 0.011;
+    const HP = sp => /^(?:nba|wnba|ncaam|ncaaw)$/.test(sp), f1 = x => (x == null || !Number.isFinite(+x) ? null : Math.round(x * 100) / 100), near = (a, b) => a != null && b != null && Math.abs(a - b) < 0.011;
     /** One pick at this moment → { card: "on track for" on its card, or its mark (won, lost), mw, sx: the explorer's with the card, bare: with none, tab: the Projections tab's, over, txt } — the page asks first. */
     const see = (t, r, sel, lab) => {
       const p = !!t.player, m = S.sxStatOf(sel.sp, p ? 'p' : 't', t.market, p ? { pos: sel.pos, names: [t.player] } : { team: t.team }); if (!m) return { none: t.market };
@@ -169,6 +171,45 @@ const recOf = (sport, pred = {}) => ({ at: Date.now() - 3 * 3600e3, ver: 'test',
       follow([[2, 0.1, 55, 55, { m: 18, pts: 12, reb: 3, pf: 1 }, rw([27, 27], [28, 28])]]); at('nba', { period: 3, periodName: '3rd', timeRemainingMinutes: 4, awayTeamScore: 78, homeTeamScore: 76 }, hoop(32, { m: 24, pts: 16, reb: 4, pf: 2 }), HTB(), { pre: HR, live: LV }, rw([27, 27], [28, 28], [23, 21]));
       const k = see(LV.pred.player_props[0], LV, bea), p = see(PTS, HR, bea, 'PTS'), t = see(LV.pred.team_picks[0], LV, aces);
       return [near(k.card, k.sx) && p.by === 'live' && !!p.sxBy && one(p) && one(t), { k, p, t }];
+    });
+
+    // e7: overtime — the 2nd half's line counts it and the 4th quarter's doesn't, for a side as for the game, in basketball and football: the bars, tonight's bar, the projection
+    T('e7. overtime, six leagues: a 2nd half\'s page has it — tonight\'s bar the card\'s "has N", on track for the card\'s number — and a 4th quarter\'s has not: over at regulation\'s, on the bar as on the card, for a side and for both', () => {
+      const out = [], bad = [], L = { nba: [[27, 28, 26, 28], [27, 29, 25, 28], 12, 5], wnba: [[20, 21, 19, 20], [22, 18, 20, 20], 10, 5], ncaaw: [[17, 18, 16, 14], [15, 18, 18, 14], 10, 5], ncaam: [[33, 35], [30, 38], 20, 5], nfl: [[7, 3, 7, 3], [3, 7, 0, 10], 15, 10], ncaaf: [[7, 7, 7, 3], [10, 7, 0, 7], 15, 0] };
+      for (const [sp, [A, H]] of Object.entries(L)) {
+        const n = A.length, tA = A.reduce((x, y) => x + y, 0), HP = sp !== 'nfl' && sp !== 'ncaaf', pts = HP ? [6, 5] : [3, 0], r0 = rc(sp, { projected_points: { away: tA + 1, home: tA + 2 }, period_points: A.map((a, i) => ({ period: `${n === 2 ? 'H' : 'Q'}${i + 1}`, away: a, home: H[i] })) });
+        at(sp, { period: n + 1, periodName: 'OT', timeRemainingMinutes: sp === 'ncaaf' ? 0 : 3, awayTeamScore: tA + pts[0], homeTeamScore: tA + pts[1] }, [], [], { pre: r0 }, [...A.map((a, i) => [a, H[i]]), pts]);
+        for (const part of n === 4 ? ['h2', 'q4'] : ['h2']) for (const [stat, lens, tm] of [['tot', 'game', 'game'], ['pts', 'for', 'AAA']]) {
+          const w = part === 'h2' ? '2nd Half' : '4th Quarter', reg = (part === 'q4' ? [A[3], H[3]] : n === 2 ? [A[1], H[1]] : [A[2] + A[3], H[2] + H[3]]), add = part === 'h2' ? pts : [0, 0], want = tm === 'game' ? reg[0] + reg[1] + add[0] + add[1] : reg[0] + add[0];
+          const sel = { ...aces, sp }, q = { stat, lens, part }, t = { market: tm === 'game' ? `${w} Total` : `AAA ${w} Team Total`, pick: tm === 'game' ? 'Over 200.5' : 'AAA Over 200.5', team: tm, counts: 'score', confidence: 60 }, z = S.liveOf(t, false, r0) || {}, tn = S.sxTonight(sel, q) || {}, f = S.sxProjOf(sel, q) || {}, bar = S.sxPartSc(sp, { per: S.cur.livePeriods }, { us: tA + pts[0], them: tA + pts[1], home: false }, part), ok = part === 'h2' ? z.nums && z.nums.have === want && tn.v === want && tn.ot === 1 && tn.s === 'on' && !f.over && Math.abs(f.live - (z.nums.have + z.nums.more)) < 0.011 : z.done === 'lost' && new RegExp(`finished on ${want}\\b`).test(z.txt) && tn.v === want && tn.s === 'done' && !tn.ot && f.over === 1 && f.live === want;
+          const e = [sp, part, stat, want, tn.v, z.nums ? z.nums.have : z.txt, f.live, bar && bar.join('-')]; out.push(e.slice(0, 5)); if (!ok || !bar || (tm === 'game' ? bar[0] + bar[1] : bar[0]) !== want) bad.push([...e, tn, f.txt]);
+        }
+      }
+      return [!bad.length && out.length === 22, bad.length ? bad : out];
+    });
+
+    // e8: no reading — main's stand-in (sxMdRec: the panel's own scoring model), priced by this version's tracker
+    T('e8. a game with no reading, eight leagues, before the start and in play to an overtime: the model\'s number on the page is the one a saved reading of those very numbers has there, and for the whole game what the tracker says of a card — the total, a side\'s, the margin, a half, a quarter —, with the box and with none; said as the model\'s, never as a reading\'s', () => {
+      const RS = { nba: [112, 108], wnba: [82, 80], ncaam: [77, 71], ncaaw: [70, 62], nfl: [24, 21], ncaaf: [31, 24], nhl: [3, 2], soccer: [2, 1] }, MM = { q: [[1, 6], [3, 5], [4, 0.5], [4, 0, 'End 4th'], [5, 2, 'OT']], h: [[1, 9], [2, 12], [2, 0.5], [2, 0, 'End 2nd'], [3, 2, 'OT']], p: [[1, 9], [3, 4], [3, 0, 'End 3rd'], [4, 3, 'OT']], s: [[1, 30], [2, 60], [2, 85]] }, bad = []; let n = 0, lv = 0;
+      for (const [sp, [u, v]] of Object.entries(RS)) {
+        const rows = (a, b) => [2026, 2027].flatMap(y => Array.from({ length: 12 }, (_, i) => { const x = a + (i % 5) - 2, w = Math.max(0, b + (i % 3) - 1), m = sp === 'nhl' || sp === 'soccer' ? [Math.max(0, x), w === Math.max(0, x) ? w + 1 : w] : [x, w === x ? w + 1 : w]; return [y, m.join('-'), m[0] > m[1] ? 'W' : 'L', i % 2 ? 'home' : 'away', ...(sp === 'nfl' || sp === 'ncaaf' ? ['SEC'] : [])]; }));
+        S.sxMdPut(`${sp}:77`, sp, { v: 1, s: 2027, t: [1, 2], k: ['AAA', 'HHH'], sch: { 1: rows(u, v), 2: rows(v + 1, u - 1) }, fd: HP(sp) ? [[12, u, v], [12, v + 1, u - 1]] : null }, 1);
+        const M = MM[sp === 'ncaam' ? 'h' : sp === 'nhl' ? 'p' : sp === 'soccer' ? 's' : 'q'], P0 = sp === 'nhl' ? 3 : sp === 'ncaam' || sp === 'soccer' ? 2 : 4;
+        for (const [per, left, pn] of M) for (const withBox of [true, false]) {
+          const lvl = pn || left === 0.5, k = Math.min(per, P0), row1 = [Math.round(u / P0), Math.round(v / P0)], pr = Array.from({ length: k }, (_, i) => (lvl && i === k - 1 ? null : row1)), s0 = pr.filter(Boolean).reduce((z, x) => [z[0] + x[0], z[1] + x[1]], [0, 0]), last = lvl ? [Math.max(0, s0[1] - s0[0]) + row1[0], Math.max(0, s0[0] - s0[1]) + row1[0]] : null, per1 = pr.map(x => x || last), S1 = per1.reduce((z, x) => [z[0] + x[0], z[1] + x[1]], [0, 0]), rowsAll = per > P0 ? [...per1, HP(sp) ? [2, 0] : [0, 0]] : per1, sc = rowsAll.reduce((z, x) => [z[0] + x[0], z[1] + x[1]], [0, 0]); void S1;
+          at(sp, { period: per, periodName: pn || (sp === 'soccer' ? `${per === 1 ? '1st' : '2nd'} Half` : ['1st', '2nd', '3rd', '4th'][per - 1]), timeRemainingMinutes: Math.floor(left), timeRemainingSeconds: Math.round((left % 1) * 60), awayTeamScore: sc[0], homeTeamScore: sc[1] }, withBox ? GAMES[HP(sp) ? 'nba' : sp === 'ncaaf' ? 'nfl' : sp].box : null, withBox && HP(sp) ? HTB() : null, {}, rowsAll);
+          const rl = S.sxMdRec(sp); if (!rl) { bad.push([sp, per, 'no stand-in']); continue; } const asks = [], { sxm, ...saved } = JSON.parse(JSON.stringify(rl)), lvl3 = sp === 'nhl' && per >= 3 && sc[0] === sc[1]; void sxm;
+          for (const part of ['full', ...(P0 === 4 && HP(sp) ? ['h2', 'q4'] : sp === 'ncaam' || sp === 'soccer' ? ['h2'] : sp === 'nhl' ? ['p3'] : [])]) for (const [stat, lens] of [['tot', 'game'], [sp === 'nhl' || sp === 'soccer' ? 'g' : 'pts', 'for'], ['mar', 'game']]) {
+            const f = S.sxProjOf({ ...aces, sp }, { stat, lens, part }), w = { full: '', h2: '2nd Half ', q4: '4th Quarter ', p3: '3rd Period ' }[part], t = stat === 'tot' ? { market: `${w}Total`, pick: 'Over 400.5', team: 'game', counts: 'score', confidence: 60 } : stat === 'mar' ? { market: `${w}Spread`, pick: 'AAA -90.5', team: 'AAA', counts: 'score', confidence: 60 } : { market: `AAA ${w}Team Total`, pick: 'AAA Over 400.5', team: 'AAA', counts: 'score', confidence: 60 }, z = S.trackPick(t, false, rl, S.cur.game, S.cur.liveBox); n++;
+            if (!f || f.src !== 'model' || f.rd !== 'Panel\'s model' || /reading/i.test(f.txt)) { bad.push([sp, per, part, stat, f]); continue; }
+            asks.push([{ stat, lens, part }, f]); if (part !== 'full' || lvl3) continue; // (a period's, and hockey's level 3rd with its goal to come, or its overtime, where a card gives no number: the Projections tab's own number, below)
+            const x = z && z.nums && !z.done ? z.nums.have + z.nums.more : null, y = stat === 'mar' && x != null && z.nums.who === 'HHH' ? -x : x; if (f.live == null || y == null || Math.abs(f.live - y) > 0.011) bad.push([sp, `${per} ${left} ${pn || ''}`, withBox, part, stat, f.txt, y]); else lv++;
+          }
+          S.cur.preds = { pre: { ...saved, om: { v: 1 } } }; // (the same numbers as a saved reading's: the page then has the Projections tab's)
+          for (const [q, f] of asks) { const g2 = S.sxProjOf({ ...aces, sp }, q); if (!g2 || g2.src !== 'reading' || g2.live !== f.live || g2.v !== f.v || !!g2.over !== !!f.over) bad.push([sp, `${per} ${left} ${pn || ''}`, withBox, q.part, q.stat, f.txt, g2 && g2.txt]); else if (f.live != null) lv++; }
+        }
+      }
+      return [!bad.length && lv > 150, bad.length ? bad.slice(0, 12) : `${n} asked, ${lv} in play`];
     });
   }
 

@@ -48,7 +48,7 @@ Rules the script keeps: **GET only**, two requests at a time with gaps, back-off
 
 Read only on a tap with 🔍 open, the panel open, the tab in front and Real readable (`sxOn`), GET only, through `realGetRaw` (the pool of
 2, its 120 ms gaps, the per-kind back-off), behind the game on screen's own reads, one lookup at a time (`sxCtl`), never prefetched and never
-on a timer. What it reads is kept in tab memory only (`sxMem`: 80 answers / 8 MB, least recently used first; 10 minutes, or 6 hours for a
+on a timer. What it reads is kept in tab memory only (`sxMem`: 400 answers / 16 MB since 1.73.0, least recently used first; 10 minutes, or 6 hours for a
 finished game's box, its play summary and an older season); a read that failed is held a minute (`sxErr`) and asked again only at a draw after it or on the page's Try again (a tap — never a timer). Storage holds
 the recent lookups alone (`sxRecent`: 12 at most, ids and names). Nothing of it goes to Claude, the review, the learners, Edge or the problem
 log, and it moves no projection.
@@ -68,6 +68,22 @@ log, and it moves no projection.
 
 Never read by the explorer: `/intellisearch` (Real's AI answers — it records the search on Real's side, answers in its own words and is 401
 signed out), `/odds/…`, any moneyline, spread or over / under field, `/playerboxscorebreakouts`, `recentgames`, `compare`, `momentum`.
+
+1.73.0 (seen signed out, GET only):
+- `/players/{id}/sport/{s}/plays/recent?season=&limit=` (also `beforeDay`): a player's own plays of a season, newest first, 1,000 at most — 29 NBA games about 180 KB. It leaves out runs and catches for a loss and most faceoffs, hits and blocks.
+- Football's `totalYardsGained` holds a loss twice (−4 for a loss of 2); the play's `distance` is right. College feeds don't double it.
+- Soccer's `additionalInfo.eventId` is counted a side: two plays of the two sides can share one.
+- A schedule nests play-off games in `{ type: 'series', items }`. `seasonType` is `preseason`, `regularseason`, `postseason`, `offseason` (Summer League — and the Cup final) or `allstar`.
+- `/teamstretch/{id}/feed` stops at 100 games. A UFC fight carries each fighter's `homeWins` / `homeLosses` / `homeTies`.
+- `/games/{id}/sport/{s}/players` and a player's side's `/schedule` are read by 🔍 too (a tapped name; his next game).
+
+1.74.0 (seen signed out, GET only):
+- A schedule item's `qualifierLabel`: basketball and the NFL "OT", "2OT", "3OT"; the NHL "OT", "2OT", "SO"; MLB "F/10" and up for extra innings ("F/6", "F/8": cut short); soccer null — there the side's season feed has `display.primary` "Final/PK" and the penalties in `homeTeamSecondaryScore` / `awayTeamSecondaryScore` (one real cup tie). A player's log never says a game went past regulation. `competitionLabel` names soccer's competition.
+- A play's `metadata[playerId]` holds his running totals (football: 60 rushing yards, 61 carries, 90 receiving yards, 91 targets, 92 catches, 31 passing yards, 33 attempts, 34 completions, 30 passing touchdowns; soccer: 10 shots, 11 on target). They can come a play late, and Real can lower one later (a stat taken back).
+- NHL shoot-out plays: period 5, types `ShootoutGoal`, `ShootoutShotOnGoal`, `ShootoutMissedShot`, clock ":00", `shootoutIndex`, `awayTeamShootoutResults` / `homeTeamShootoutResults`. A feed can repeat a try: the last try's lists decide. NBA overtime is period 5, clock period "OT", `periodPoints` "5".
+- The NFL team box's `yds` is gross (rushing + gross passing); `ruyds` + `pyds` is the official net total. College football's `yds` is net.
+- Tennis: `additionalInfo.bestOf`, a tiebreak's points in `setScores`. Soccer leaves `cc` out when it is 0. A rank of what a side allows: 1 is the fewest. The NBA Cup final is listed under "offseason".
+- `/games/{id}/sport/{s}/stats` answered 401 to a plain signed-out GET; `/feed` answered. `/light` of another game, on a tap: ids, keys and names only — never its spread or moneyline.
 
 ## 2. Endpoints the app uses that the script does not read — and why
 
