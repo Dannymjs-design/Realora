@@ -39779,7 +39779,7 @@ Answer with the JSON object described by the response format.`;
    * no timer that reads (sxKick only redraws). Kept in tab memory only (sxMem: compact parsed forms, never a raw feed — 10 minutes for this
    * season's answers, the card and the roster, 6 hours for a finished game's box or feed summary and last season; past that an answer is asked again at the
    * next draw after a tap and stands until the new one is in, 1.73.0; 400 entries, 16 MB, least recently used first, never one the page on screen is drawn
-   * from; a failed answer never kept; two asks of one path share one read). Storage: `sxRecent` alone (12 at
+   * from; a failed answer never kept; two asks of one path share one read). Storage: `sxSaved` (1.77.0: the pages kept by the star, 60 at most) and `sxRecent` (12 at
    * most — ids and names). Nothing to Claude, Edge, the review, the learners or the problem log; never an odds, price or "value" — a hit
    * rate is history. Player periods are this block's own count of Real's plays (never pbpSummary's pq / ph, which read an and-1 layup as
    * a three and keep a basket Real took back); what can't be told exactly is marked ≈ (ax), never drawn as exact. */
