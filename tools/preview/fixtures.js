@@ -749,10 +749,11 @@ function answer(games, full, unknown) {
   return {};
 }
 
-/** (1.78.0) The codes Real names a picture by (`avatar`), made up, on every player and side of an answer — a player in eight has none, as a few of Real's don't — and the picture itself: a grey face or a shield drawn here, never one of Real's.
+/** (1.78.0) The codes Real names a picture by (`avatar`), made up, on every player and side of an answer — a player in eight and a few small schools' sides have none (1.79.0: `avatar: null`, as Real writes it — NO_LOGO, one of them with Real's colour for it) — and the picture itself: a grey face or a shield drawn here, never one of Real's.
  *  who: the path asked — a fighter, a tennis player and a golfer are named as a side is, and are faces all the same (a code that begins "face": faceOf). */
+const NO_LOGO = new Map([[9502, '#7a1f3d44'], ...(DEEP_TEAMS.ncaam || []).slice(0, 2).map(t => [t.id, ''])]);
 function faces(o, who) {
-  const solo = /\/sport\/(?:ufc|tennis|golf)\b/.test(who || ''), f = x => { if (!x || typeof x !== 'object') return; if (Array.isArray(x)) { x.forEach(f); return; } if (x.id != null && x.avatar === undefined && (x.lastName || (x.key && x.name))) { const h = [...String(x.id)].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7); if (!x.lastName || h % 8) x.avatar = `made-up-${solo && !x.lastName ? 'face' : ''}${h.toString(16)}`; } for (const k in x) f(x[k]); };
+  const solo = /\/sport\/(?:ufc|tennis|golf)\b/.test(who || ''), f = x => { if (!x || typeof x !== 'object') return; if (Array.isArray(x)) { x.forEach(f); return; } if (x.id != null && x.avatar === undefined && (x.lastName || (x.key && x.name))) { const h = [...String(x.id)].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7), no = x.lastName ? !(h % 8) : NO_LOGO.has(+x.id); x.avatar = no ? null : `made-up-${solo && !x.lastName ? 'face' : ''}${h.toString(16)}`; if (no && !x.lastName && NO_LOGO.get(+x.id)) x.primaryColorReal = NO_LOGO.get(+x.id); } for (const k in x) f(x[k]); };
   f(o); return o;
 }
 const FACE = { players: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40"><rect width="40" height="40" fill="#2c323d"/><circle cx="20" cy="15" r="7" fill="#8a93a5"/><path d="M6 40c0-10 6-15 14-15s14 5 14 15z" fill="#8a93a5"/></svg>', teams: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40"><path d="M20 3l14 5v12c0 9-7 14-14 17C13 34 6 29 6 20V8z" fill="#8a93a5"/></svg>' };
@@ -760,4 +761,4 @@ const FACE_RE = /https:\/\/media\.realapp\.com\/assets\/(players|teams)\/default
 /** The picture an address of FACE_RE's asks for. */
 const faceOf = u => FACE[/made-up-face/.test(u) ? 'players' : FACE_RE.exec(u)[1]];
 
-module.exports = { SPORTS, TEAMS, MORE, MLS, SOLO, makeGame, gameOf, statsOf, answer, playedShare, faces, faceOf, FACE, FACE_RE };
+module.exports = { SPORTS, TEAMS, MORE, MLS, SOLO, makeGame, gameOf, statsOf, answer, playedShare, faces, faceOf, FACE, FACE_RE, NO_LOGO };
