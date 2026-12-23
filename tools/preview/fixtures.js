@@ -568,7 +568,8 @@ function deepAnswer(games, full, pth) {
   if ((m = /^\/players\/(\d+)\/sport\/(\w+)\/seasonfeed$/.exec(pth)) && q.has('limit')) { const x = pl(m[2], m[1]); return x ? deepLog(x.fx, x.p, sea) : undefined; }
   if ((m = /^\/players\/(\d+)\/sport\/(\w+)\/plays\/recent$/.exec(pth))) { const x = pl(m[2], m[1]); return x ? deepOwn(x.fx, x.p, q) : undefined; } // (1.73.0)
   if ((m = /^\/teams\/(\d+)\/sport\/(\w+)\/(schedule|seasonfeed|players)$/.exec(pth))) {
-    const x = side(m[2], m[1]); if (!x) return undefined;
+    const x = side(m[2], m[1]); if (!x) { // (1.73.0: a side they have met — its season's numbers, for the matchup card of an opponent picked from the list)
+      if (m[3] !== 'seasonfeed') return undefined; for (const g of D) { const t = g.sport === m[2] ? deepOpps(g).find(o => o.id === +m[1]) : null; if (t) return deepTeamFeed(g, t, sea); } return undefined; }
     if (m[3] === 'schedule') return deepSchedule(x.fx, x.t, sea);
     if (m[3] === 'seasonfeed') return deepTeamFeed(x.fx, x.t, sea);
     return { players: x.fx.players.filter(p => p.teamId === x.t.id).map(clean) };
