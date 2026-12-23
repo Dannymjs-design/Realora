@@ -126,6 +126,7 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     if (/^\/teams\/(1|2)\/sport\/nba\/seasonfeed\?season=2027$/.test(p)) return RJ(200, TFEED(+p.split('/')[2]));
     if (p.startsWith('/teamstretch/1/feed?sport=nba&')) return RJ(200, STRETCH);
     if (p === '/teams/1/sport/nba/players?season=2027') return RJ(200, ROSTER);
+    if (p === '/games/9500/sport/nba/players') return RJ(200, { players: [] }); // (1.73.0, #17: the game's own list — nobody on it, so nobody more is known here)
     const bm = /^\/games\/(\d+)\/sport\/nba\/stats$/.exec(p); if (bm && BOXES[bm[1]]) return RJ(200, BOXES[bm[1]]);
     if (/\/search\?query=/.test(p)) return searchStatus === 200 ? RJ(200, { players: [{ id: 777, firstName: 'Tara', lastName: 'Quinn', position: 'F', team: 'BBB', teamId: 2 }] }) : RJ(searchStatus, { message: 'Invalid request.' });
     return RJ(404, {});
@@ -389,7 +390,7 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     let sr = S.sxSearch('av', 'nba', 'p');
     check('4aa a search: the players the panel already knows answer at once (Avery Stone, from his card)', sr.items.some(x => x.id === '101' && x.n === 'Avery Stone'), sr.items);
     await wait(400); sr = S.sxSearch('av', 'nba', 'p');
-    check('4ab Real refuses the search (401): search on Real off for the tab, said once — the known players still listed', S.sxSearchOff === true && /isn't available on this tab/.test(sr.note) && sr.items.some(x => x.id === '101') && calls.slice(bs).length === 2 && /\/players\/sport\/nba\/search\?query=av$/.test(calls[bs].p) && /\/teams\/sport\/nba\/search\?query=av$/.test(calls[bs + 1].p) /* (1.71.2, F20: players and teams asked together, in one sport) */, { off: S.sxSearchOff, note: sr.note, reads: calls.slice(bs).map(c => c.p) });
+    check('4ab Real refuses the search (401): search on Real off for the tab, said once — the known players still listed', S.sxSearchOff === true && /isn't available on this tab/.test(sr.note) && sr.items.some(x => x.id === '101') && calls.slice(bs).map(c => c.p).filter(p => !/\/games\/9500\/sport\/nba\/players$/.test(p) /* (1.73.0, #17: with nobody of the game held, its own player list is read too, once) */).map(p => p.replace(/^.*?(\/(?:players|teams)\/)/, '$1')).join() === '/players/sport/nba/search?query=av,/teams/sport/nba/search?query=av' /* (1.71.2, F20: players and teams asked together, in one sport) */, { off: S.sxSearchOff, note: sr.note, reads: calls.slice(bs).map(c => c.p) });
     check('4ac …never taken for the sign-in expiring: no note in the problem log, Real still readable', JSON.stringify(Object.keys((S.diag && S.diag.items) || {})) === ds && S.canRead() === true, { diag: Object.keys((S.diag && S.diag.items) || {}) });
     S.sxSearch('ave', 'nba', 'p'); S.sxSearch('stone', 'nba', 'p'); await wait(300);
     const b4 = calls.length; S.sxEnt({ k: 'p', sp: 'nba', id: '150', n: 'Quiet Bench' }); S.sxTeammates(sel); await wait(200);
