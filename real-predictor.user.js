@@ -41291,12 +41291,12 @@ Answer with the JSON object described by the response format.`;
     return out(st, card, cs, ls, sch ? [sch] : null);
   }
   /* ---- a player's or team's games, valued for one stat and part */
-  /** (1.74.0, #113) A batter who never came to the plate — a pinch runner, a fielder for the last inning: no time at bat, no walk, nobody driven in. His noughts are no misses: the game has no number. */
-  const sxNoBat = g => { const m = sxMap(g.sv); return 'h/ab' in m && !('ip' in m) && sxNum(m, 'h/ab#2') === 0 && !sxNum(m, 'bb') && !sxNum(m, 'rbi'); };
+  /** (1.74.0, #113) A batter who took no part at the plate or on the bases — a fielder for the last inning: no time at bat, and nothing else of a batter's above 0. His noughts are no misses: the game has no number, in any batting stat alike. With a walk, a run, a steal… he took part, and the game counts in every one of them: two walks are 0 for hits, a pinch runner's run is a 1 for runs. (1.80.0: before it a run or a steal alone counted for itself only. A fielding error says nothing of his bat.) */
+  const SX_BATTED = ['bb', 'ibb', 'hbp', 'sac', 'sh', 'sf', 'r', 'rbi', 'sb', 'cs', 'so', 'tb', 'xbh', 'hr', 'lob'], sxNoBat = g => { const m = sxMap(g.sv); return 'h/ab' in m && !('ip' in m) && sxNum(m, 'h/ab#2') === 0 && !SX_BATTED.some(l => sxNum(m, l) > 0); };
   /** A whole game's number of a player's stat (propValue's — its words are the panel's; the special few their own) → number | null. */
   function sxValP(s, sp, g) {
     const fn = sxFn(sp, s.key), v = fn ? fn(g, null) : propValue(sxRow(g.sv), s.mk); if (v == null || !Number.isFinite(+v)) return null;
-    if (BB_SPORTS.test(sp) && s.pos !== 'P' && sxNoBat(g)) return null; // (#113; a game they didn't bat in — on to run for someone — is in no batting count: the same for a run or a steal as for the hits)
+    if (BB_SPORTS.test(sp) && s.pos !== 'P' && sxNoBat(g)) return null; // (#113)
     if (fn) return +v;
     return s.kind === 'bin' ? (+v >= 1 ? 1 : 0) : +v;
   }
@@ -43205,7 +43205,7 @@ Answer with the JSON object described by the response format.`;
     else if (alone) sxPfAlone({ ...two, flt, table, forms, mons, title, streakN });
     else {
       const has = l => G.some(g => l in sxPfM(g)), key = fam === 'grid' ? sxGridPos(pos) || (has('c/att') ? 'QB' : has('solo') ? 'D' : has('fg%') ? 'K' : has('punt') ? 'P' : has('car') && !has('tgt') ? 'RB' : 'WR') : fam === 'nhl' ? (has('sv/s') ? 'nhlG' : 'nhl') : fam === 'soccer' ? (has('save') || /^G/.test(pos) ? 'soccerG' : /^M/.test(pos) ? 'soccerM' : /^D/.test(pos) ? 'soccerD' : 'soccer') : fam === 'bb' ? (has('ip') && (/^(?:P|SP|RP|CP)$/.test(pos) || !has('h/ab')) ? 'bbP' : 'bb') : 'hoops', L = SX_PFL[key];
-      const G1 = key === 'bb' ? G.filter(g => !sxNoBat(g) && 'h/ab' in sxPfM(g)) : key === 'bbP' ? G.filter(g => 'ip' in sxPfM(g)) : G; // (a batter's games are those he batted in)
+      const G1 = key === 'bb' ? G.filter(g => !sxNoBat(g) && 'h/ab' in sxPfM(g)) : key === 'bbP' ? G.filter(g => 'ip' in sxPfM(g)) : G; // (a batter's games are those he took part in with the bat or on the bases)
       const part = s => { const [a, b] = s.split('|').map(x => x.trim().split(/\s+/).filter(Boolean)); return [...a.map(k => sxPfRow(D[k], X, 0)), ...(b || []).map(k => sxPfRow(D[k], X, 1))]; };
       if (X.si && X.si.aw && X.si.aw.length) base.aw = X.si.aw.join(', '); // (the season's awards: words, for the head — never one of the numbers)
       put('sum', title, part(L.sum)); for (const [i, t, s] of L.x || []) put(i, t, part(s));
@@ -43215,7 +43215,7 @@ Answer with the JSON object described by the response format.`;
       const run = (l, f, go) => { const r = sxPfRun(G1, f); return r.best > 1 ? { l, v: many(r.best), sub: r.now ? (r.now === r.best ? 'and still going' : `${r.now} now`) : 'none now', ...(go ? { go } : {}) } : null; };
       if (L.mk) { const d = D[L.mk[0]], V = G1.map(g => dv(d, g)).filter(v => v != null), M = sxPfMk(V, L.mk[1]), go = m => ({ st: d[4].st, line: m - 0.5 }); top = M.find(m => V.filter(v => v >= m).length * 2 <= V.length) || M[M.length - 1] || null; for (const m of [...M].reverse()) H.push({ l: `${m}+ ${noun(d)}`, v: String(V.filter(v => v >= m).length), sub: `of ${many(V.length)}`, go: go(m) }); if (M.length && !L.run) H.push(run(`${M[0]}+ in a row`, g => { const v = dv(d, g); return v == null ? null : v >= M[0]; }, go(M[0]))); }
       if (L.in) { const d = D[L.in[0]], V = G1.map(g => dv(d, g)).filter(v => v != null); if (V.length && V.some(v => v > 0)) H.push({ l: L.in[1], v: `${V.filter(v => v > 0).length} of ${V.length}`, sub: un[1], go: { st: d[4].st, line: 0.5 } }); }
-      for (const [k, m, w] of L.run || []) H.push(run(w, g => { const v = dv(D[k], g); return v == null ? null : v >= m; }, { st: D[k][4].st, line: m - 0.5 }));
+      for (const [k, m, w] of L.run || []) H.push(run(w, g => { const v = dv(D[k], g); return v == null || (k === 'h' && sxNum(sxPfM(g), 'h/ab#2') === 0) ? null /* (a hitting streak passes over a night with no time at bat, as baseball's own does) */ : v >= m; }, { st: D[k][4].st, line: m - 0.5 }));
       if (fam === 'hoops') for (const [w, s, l] of [['Double-Double', 'dd', 'Double-doubles'], ['Triple-Double', 'td', 'Triple-doubles']]) { const n = G.filter(g => +propValue(sxRow(g.sv), w) >= 1).length; if (n) H.push({ l, v: String(n), sub: `of ${many(G.length)}`, go: { st: s } }); }
       if (G1.length > 2) put('hi', 'Highs & streaks', [...H, ...(h1 || []).map(k => hi(k, 1))], streakN ? { note: streakN } : {}); // (of two games there is no high)
       // his side's record with him, without him, and on his big nights
