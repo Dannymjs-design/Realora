@@ -6,13 +6,14 @@
 //      in a game that went to overtime — and the same number the panel settles the line on;
 //   d. the deep links: a card's label (the player, the market, the line — what the explorer reads) stands word for word beside the new
 //      "Needs N in ~Xm" readout, and its words open that very stat, part, line and side.
-//   e. (joined with main's 1.72.0–1.74.0: the projection wherever the panel has one) the explorer's "on track for" is the card's own, and with no card
+//   e. (joined with main's 1.72.0–1.75.0: the projection wherever the panel has one) the explorer's "on track for" is the card's own, and with no card
 //      the Projections tab's: a man in foul trouble, in a rout, sat; a 4th quarter late and with an overtime on; a side's counts, a kicker,
 //      soccer's substitutes; a pick kept from an earlier reading, and one an in-game reading prices; a 2nd half with its overtime, a 4th quarter
-//      without; and with no reading at all (main's 1.73.0: the panel's own scoring model) what this version's tracker says of that very record;
+//      without; with no reading at all (main's 1.73.0: the panel's own scoring model) what this version's tracker says of that very record; and
+//      on the chart a tap on 1.75.0's Stats page opens;
 //   f. an ask of it leaves this version's own memories as they were (the bench clocks above all), and never puts them in storage.
 //   node tests/v1760sx_unit.js   (RP_FILE=<another copy>: 1.71.2 — the explorer without this version's parts — fails a's kicker and c's settling;
-//   main's 1.74.0, the explorer with its projection and without this version: 15 of the 31 wrong; this version's maths with none of its memories
+//   main's 1.75.0, the explorer with its projection and without this version: 16 of the 32 wrong; this version's maths with none of its memories
 //   lent: f1 and f2)
 'use strict';
 process.env.TZ = 'UTC';
@@ -21,7 +22,7 @@ const { load, check, done } = require('./_script');
 const SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const T = (what, f) => { let r; try { r = f(); } catch (e) { r = [false, `threw: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`]; } check(what, !!r[0], r[1]); };
 const has = n => new RegExp(`(?:function\\*?|const|let|var)\\s+${n}\\b`).test(SRC);
-const NAMES = ['cur', 'view', 'propValue', 'teamCount', 'teamStatAlts', 'sxStats', 'sxStatOf', 'sxTeamBoxVal', 'sxValP', 'sxValPart', 'sxPartSc', 'sxFeedParse', 'sxTonight', 'sxResolve', 'sxRowLine', 'sxGo', 'liveOf', 'trackPick', 'trackHtml', 'propRow', 'nvOf', 'tagBets', 'projLive', 'sxProjOf', 'sxCardRef', 'oppMem', 'partSeen', 'sxProjWhy', 'sxMdPut', 'sxMdRec'];
+const NAMES = ['cur', 'view', 'propValue', 'teamCount', 'teamStatAlts', 'sxStats', 'sxStatOf', 'sxTeamBoxVal', 'sxValP', 'sxValPart', 'sxPartSc', 'sxFeedParse', 'sxTonight', 'sxResolve', 'sxRowLine', 'sxGo', 'liveOf', 'trackPick', 'trackHtml', 'propRow', 'nvOf', 'tagBets', 'projLive', 'sxProjOf', 'sxCardRef', 'oppMem', 'partSeen', 'sxProjWhy', 'sxMdPut', 'sxMdRec', 'sxAct', 'sxBlank'];
 const S = load(NAMES.filter(has), { settings: { minConf: 60, totalsHigh: true } }, { src: SRC });
 for (const n of NAMES) if (!(n in S)) S[n] = () => null; // (a copy without a piece: its checks wrong, never the file stopped)
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value })), flat = h => String(h ?? '').replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
@@ -144,6 +145,12 @@ const recOf = (sport, pred = {}) => ({ at: Date.now() - 3 * 3600e3, ver: 'test',
       const F = follow([[1, 3, 20, 21, { m: 9, pts: 8, reb: 2, pf: 1 }, rw([20, 21])], [2, 8, 34, 35, { m: 12, pts: 9, reb: 2, pf: 3 }, rw([27, 27], [7, 8])], [2, 3, 46, 45, { m: 12, pts: 9, reb: 2, pf: 3 }, rw([27, 27], [19, 18])]]);
       const R = follow([[3, 2, 95, 62, { m: 28, pts: 23, reb: 5, pf: 2 }, rw([33, 20], [32, 20], [30, 22])], [4, 9, 104, 70, { m: 28, pts: 23, reb: 5, pf: 2 }, rw([33, 20], [32, 20], [35, 24], [4, 6])], [4, 5, 110, 79, { m: 28, pts: 23, reb: 5, pf: 2 }, rw([33, 20], [32, 20], [35, 24], [10, 15])]]), A = [...F, ...R].flatMap(x => [x.p, x.r]);
       return [A.every(one) && F[2].p.mw === 'foul' && R[0].p.mw === 'blow' && !!R[2].p.mw && R[2].p.card < 24.6, A.map(o => [o.card, o.mw, o.sx, o.bare, o.tab])];
+    });
+    // e9: 1.75.0's Stats page has season numbers only; a tap on one opens the chart, on that stat, over whole games
+    T('e9. from the Stats page (1.75.0) into the chart: a tap on his points, on how often he had 25, on his rebounds, on the side\'s threes and on the total opens it on the whole game, and its number is the card\'s and the tab\'s — a man in foul trouble, his minutes cut', () => {
+      const x = follow([[1, 3, 20, 21, { m: 9, pts: 8, reb: 2, pf: 1 }, rw([20, 21])], [2, 8, 34, 35, { m: 12, pts: 9, reb: 2, pf: 3 }, rw([27, 27], [7, 8])], [2, 3, 46, 45, { m: 12, pts: 9, reb: 2, pf: 3 }, rw([27, 27], [19, 18])]])[2], tap = (sel, d) => { S.view.sx = { ...S.sxBlank(), mode: sel.k, sel, stat: null, back: {}, pg: 's', part: 'h1', cw: 'l3' }; S.sxAct('sxPgSt', { dataset: d, getAttribute: () => null }); const q = S.view.sx, f = S.sxProjOf(q.sel, q); return { q: [q.pg, q.stat, q.part, q.cw, q.line, q.lens], live: f && f1(f.live) }; };
+      const A = [[x.p, tap(bea, { v: 'pts' })], [x.p, tap(bea, { v: 'pts', l: '24.5', s: 'o' })], [x.r, tap(bea, { v: 'reb' })], [x.th, tap(aces, { v: '3pm', i: 'for' })], [x.t, tap(aces, { v: 'tot', i: 'game' })]]; S.view.sx = null;
+      return [x.p.mw === 'foul' && A.every(([c, t]) => near(c.card, t.live) && !t.q[0] && t.q[2] === 'full' && t.q[3] === 'full') && A[1][1].q[4] === 24.5, A.map(([c, t]) => [c.card, t.live, ...t.q])];
     });
     const C = follow([[3, 0, 83, 84, { m: 26, pts: 17, reb: 4, pf: 2 }, rw([27, 27], [28, 28], [28, 29]), 'End 3rd'], [4, 6, 97, 97, { m: 31, pts: 19, reb: 5, pf: 2 }, rw([27, 27], [28, 28], [28, 29], [14, 13])], [4, 0.5, 109, 109, { m: 36.5, pts: 22, reb: 5, pf: 3 }, rw([27, 27], [28, 28], [28, 29], [26, 25])], [4, 0, 109, 109, { m: 37, pts: 22, reb: 5, pf: 3 }, rw([27, 27], [28, 28], [28, 29], [26, 25]), 'End 4th'], [5, 3, 113, 112, { m: 39, pts: 23, reb: 5, pf: 3 }, [[27, 27], [28, 28], [28, 29], [26, 25], [4, 3]]]]);
     T('e2. a level game to its overtime: his points, his rebounds, the total, a side\'s threes — the card, the page and the tab one number at 6:00, 0:30, "End 4th" and in overtime (near level a line has no range: the page gives a number, never one)', () => { const A = C.flatMap(x => [x.p, x.r, x.t, x.th]).filter(o => typeof o.card === 'number'); return [A.length >= 16 && A.every(one) && C.every(x => !/likely|–\d|range/.test(x.p.txt)), A.map(o => [o.card, o.sx, o.bare, o.tab])]; });
