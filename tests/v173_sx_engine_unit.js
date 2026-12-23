@@ -4,18 +4,19 @@
 //  1. #1 sxOpps — every opponent;  2. #2 / #4 a player's periods over a whole season from one read, and what falls back to the feeds;
 //  3. #3 / #7 / #77 / #78 how deep, the noughts, the meetings, the 100-game team box;  4. #8 / #9 / #75 football's yards and tries, soccer's goals;
 //  5. #10 / #11 / #13 / #14 / #76 / #81 which games count;  6. #12 / #80 overtime and the 90 minutes, as the tracker settles them;
-//  7. #65 / #66 / #79 / #82 a feed that is none, an old answer kept, the memory, an empty box;  8. the preview's fixtures add up.
+//  7. #65 / #66 / #79 / #82 a feed that is none, an old answer kept, the memory, an empty box;  8. the preview's fixtures add up;
+//  10. its review (on 1.73.0's joined build, 432a16b, every check of it is wrong): a few reads at a time, a handful left read unasked, no read with nobody there.
 const { load, check, done } = require('./_script');
 const fs = require('fs'), path = require('path'), FX = require('../tools/preview/fixtures.js');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8');
 const RJ = (status, body = {}) => ({ status, ok: status >= 200 && status < 300, headers: { get: k => (k === 'content-type' ? 'application/json' : null) }, json: async () => JSON.parse(JSON.stringify(body)) });
 Object.defineProperty(globalThis, 'performance', { configurable: true, writable: true, value: { now: () => Number(process.hrtime.bigint() / 1000n) / 1000, timeOrigin: Date.now(), getEntriesByType: t => (t === 'navigation' ? [{ type: 'navigation' }] : []) } });
 const wait = ms => new Promise(r => setTimeout(r, ms)), J = x => JSON.stringify(x);
-const ST = (f, ms, ...a) => { const t = setTimeout(f, Math.min(+ms || 0, +ms >= 3000 ? +ms : +ms / 12), ...a); if (+ms >= 3000 && t && t.unref) t.unref(); return t; }; // (the pool's gaps, a twelfth: no test here is about them)
+const ST = (f, ms, ...a) => { const t = setTimeout(f, Math.min(+ms || 0, +ms >= 3000 ? +ms : +ms / FAST), ...a); if (+ms >= 3000 && t && t.unref) t.unref(); return t; }; // (the pool's gaps, a twelfth)
 const has = n => new RegExp(`(?:function\\*?|const|let) ${n}\\b`).test(SRC); // (a copy of the script without a name: its checks are wrong, never a crash)
 const T = async (name, f) => { let ok = false, d; try { [ok, d] = await f(); } catch (e) { d = String(e && e.stack || e).slice(0, 300); } check(name, !!ok, d); };
 const SV = o => (Array.isArray(o) ? o : Object.entries(o)).map(([label, value]) => ({ label, value }));
-const realNow = Date.now; let skew = 0; Date.now = () => realNow() + skew;
+const realNow = Date.now, FAST = 12, t00 = realNow(); let skew = 0; Date.now = () => Math.round(t00 + (realNow() - t00) * FAST) + skew; // (the clock runs with the timers, twelve times as fast: a pool asked a few at a time books its turns by it)
 
 /* ---- the made-up seasons: tools/preview/fixtures.js' deep games, one a sport */
 const T0 = Date.parse('2026-12-20T00:00:00Z'), DEEP = Object.fromEntries([['nba', 880501], ['nhl', 880601], ['nfl', 880701], ['soccer', 880801]].map(([sp, id]) => [sp, FX.makeGame({ sport: sp, id, away: FX.TEAMS[sp][0], home: FX.TEAMS[sp][1], T0, deep: true })])), GAMES = Object.values(DEEP);
@@ -42,14 +43,15 @@ const count = (sel, gid, k, pers, lo = -1, hi = 1e9) => {
 (async () => {
   const calls = []; let tamper = null; // (tamper(path, body) → another answer: { st, body } | undefined)
   const ANS = new Map(), NAMES = ['sxEnt', 'sxSeries', 'sxPace', 'sxCalc', 'sxStatBy', 'sxValPart', 'sxFeedParse', 'sxPlaysOf', 'sxBoxParse', 'sxPartSc', 'sxSchedParse', 'sxLogParse', 'sxUfcParse', 'sxStretchParse', 'sxCells', 'sxMap', 'sxSv', 'sxPut', 'sxPeek', 'sxState', 'sxFailing', 'sxMem', 'sxErr', 'sxFly', 'sxSerMemo', 'sxAbort', 'sxQuick',
-    'view', 'cur', 'wrappedFetch', 'canRead', 'trackPick', 'partOtCounts', 'gameWindow', '~fixMem', '~sxOpps', '~sxHand', '~sxOtIn', '~sxHeld', '~sxOwnOff'];
+    'view', 'cur', 'wrappedFetch', 'canRead', 'trackPick', 'partOtCounts', 'gameWindow', 'onClick', 'realGetRaw', '~sxStart', '~sxAct', '~sxModel', '~fixMem', '~sxOpps', '~sxHand', '~sxOtIn', '~sxHeld', '~sxOwnOff'];
   const mk = async () => { const S = load(NAMES, {}, { file: process.env.RP_FILE || undefined, win: { Response: class { json() { return Promise.resolve({}); } }, location: { reload() {} }, addEventListener() {} }, doc: { hidden: false, readyState: 'interactive', addEventListener() {} }, setTimeout: ST,
       fetch: async url => { url = String(url); if (/livefeed/.test(url)) return RJ(200, {}); const p = url.replace('https://web.realapp.com', ''); calls.push(p); await wait(1); const b = ANS.has(p) ? ANS.get(p) : fx(p), t = tamper && tamper(p, b); if (t) return RJ(t.st || 200, t.body); return ANS.has(p) || Object.keys(b).length ? RJ(200, b) : RJ(404, {}); } });
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok' } }); S.view.open = true; S.view.sx = { q: {} }; return S; };
   let S = await mk();
   const fresh = () => { S.sxAbort(); S.sxMem.clear(); S.sxErr.clear(); S.sxFly.clear(); S.sxSerMemo.clear(); if (has('fixMem')) S.fixMem.clear(); if (has('sxHand')) S.sxHand.clear(); /* (the merge: a side's results handed between the page and the model's look, two minutes) */ calls.length = 0; tamper = null; };
+  const tap = () => { try { S.onClick({ target: { closest: () => null } }); } catch { /* only the time of it matters: what has run out is read again after a tap alone (its review) */ } };
   /** the page's own way: drawn again as answers land, until nothing is being read */
-  const run = async (sel, q, ms = 6000) => { S.view.sx = { sel, q }; const t0 = realNow(); let r; for (;;) { r = S.sxSeries(sel, q); if ((r.st !== 'load' && !r.busy && !r.meetBusy && !/Reading|so far/.test(r.note || '')) || realNow() - t0 > ms) return r; await wait(8); } };
+  const run = async (sel, q, ms = 6000) => { S.view.sx = { sel, q }; tap(); const t0 = realNow(); let r; for (;;) { r = S.sxSeries(sel, q); if ((r.st !== 'load' && !r.busy && !r.meetBusy && !/Reading|so far/.test(r.note || '')) || realNow() - t0 > ms) return r; await wait(8); } };
   /** (The merge with the finder's part: a player's coming opponent is known from his side's schedule now, so the meetings with it — the newest 4 — are read beside the newest
    *  games.) How many of them lie past the newest k and cost a read (stat: only games he had one in). */
   const meets = (sel, L, k, stat) => { let o = null; try { o = (S.sxOpps(sel, {}) || []).find(x => x.next); } catch { o = null; } return o ? L.map((x, i) => [x, i]).filter(([x]) => String(x.opponentTeamId) === String(o.tid)).slice(0, 4).filter(([x, i]) => i >= k && (!stat || cell(x, stat))).length : 0; };
@@ -81,10 +83,10 @@ const count = (sel, gid, k, pers, lo = -1, hi = 1e9) => {
     fresh(); const sel = who('nba', 'F'), L = [...logOf(sel), ...logOf(sel, 2025)], r = await run(sel, { stat: 'pts', part: 'q1', sea: 'both' }), want = L.map(x => count(sel, x.gameId, 'pts', [1])), p = calls.filter(x => /plays\/recent/.test(x) && /season=2025/.test(x));
     return [J(V(r)) === J(want) && r.want === L.length && !r.cap && r.one === true && owns() === 2 && !feeds() && p.length === 1 && /&beforeDay=\d{4}-\d\d-\d\d$/.test(p[0]) && r.games.filter(g => g.post).length === logOf(sel, 2025).filter(x => x.seasonType === 'postseason').length, { n: [r.have, r.want, L.length], p, post: r.games.filter(g => g.post).length }];
   });
-  await T('2d a game whose own plays don\'t come to his box number: among the newest 10 by its own feed (one read); further back no number, counted in the note, `more` says how many reads would have them, and "all" reads them', async () => {
-    fresh(); const sel = who('nba', 'F'), L = logOf(sel), want = L.map(x => count(sel, x.gameId, 'pts', [1])), cut = new Set([L[2].gameId, L[15].gameId]), off = new Set(cut); tamper = (p, b) => (/plays\/recent/.test(p) ? { body: { plays: b.plays.filter(x => !(off.has(x.gameId) && off.delete(x.gameId))) } } : undefined);
-    const r = await run(sel, { stat: 'pts', part: 'q1' }), f1 = feeds(), w = want.map((v, i) => (i === 15 ? null : v)), r2 = await run(sel, { stat: 'pts', part: 'q1', pn: 'all' });
-    return [J(V(r)) === J(w) && f1 === 1 && r.more === 1 && /1 didn't add up/.test(r.note) && J(V(r2)) === J(want) && feeds() === 2 && r2.more === 0, { v: V(r), f: [f1, feeds()], more: [r.more, r2.more], note: r.note }];
+  await T('2d a game whose own plays don\'t come to his box number: among the newest 10 by its own feed (one read); further back no number, counted in the note, `more` says how many reads would have them, and "all" reads them (4 of them: 3 or fewer are read unasked — its review, 10b)', async () => {
+    fresh(); const sel = who('nba', 'F'), L = [...logOf(sel), ...logOf(sel, 2025)], want = L.map(x => count(sel, x.gameId, 'pts', [1])), deepX = L.map((x, i) => (i > 9 && want[i] > 0 ? i : -1)).filter(i => i > 0).slice(-4), cut = new Set([2, ...deepX].map(i => L[i].gameId)), off = new Set(cut), Q = { stat: 'pts', part: 'q1', sea: 'both', from: { opp: '99999' } }; tamper = (p, b) => (/plays\/recent/.test(p) ? { body: { plays: b.plays.filter(x => !(off.has(x.gameId) && off.delete(x.gameId))) } } : undefined);
+    const r = await run(sel, Q), f1 = feeds(), w = want.map((v, i) => (deepX.includes(i) ? null : v)), r2 = await run(sel, { ...Q, pn: 'all' });
+    return [deepX.length === 4 && J(V(r)) === J(w) && f1 === 1 && r.more === 4 && /4 didn't add up/.test(r.note) && J(V(r2)) === J(want) && feeds() === 5 && r2.more === 0, { v: V(r), f: [f1, feeds()], more: [r.more, r2.more], note: r.note }];
   });
   await T('2e …and where fewer than four in five of the games he had any come to the box, the read is not trusted: the feeds, as 1.72.0 (the noughts alone would pull the average down)', async () => {
     fresh(); const sel = who('nba', 'F'), L = logOf(sel), off = new Set(L.filter((_, i) => i % 3 === 0).map(x => x.gameId)); tamper = (p, b) => (/plays\/recent/.test(p) ? { body: { plays: b.plays.filter(x => !(off.has(x.gameId) && off.delete(x.gameId))) } } : undefined);
@@ -96,7 +98,7 @@ const count = (sel, gid, k, pers, lo = -1, hi = 1e9) => {
     S.sxAbort(); S = keep; return [out.every(x => x[1] === 'ok' && x[2] === 10 && x[3] === 10 && x[4] === logOf(sel).length - 10 - x[10] && x[5] === false && x[6] === 1 && x[7] === 1 && x[8] === true && x[9] === 10), out];
   });
   await T('2g a runner\'s carries and yards never go by it — Real leaves the runs for a loss out of it —: the feeds, whose losses are counted', async () => {
-    fresh(); const sel = who('nfl', 'RB'), L = logOf(sel), r = await run(sel, { stat: 'ruyds', part: 'h1' }), w = L.slice(0, 10).map(x => count(sel, x.gameId, 'ruyds', [1, 2])); return [owns() === 0 && feeds() === 10 + meets(sel, L, 10, 'ruyds') && J(V(r).slice(0, 10)) === J(w), { own: owns(), feeds: feeds(), v: V(r).slice(0, 10), w }];
+    fresh(); const sel = who('nfl', 'RB'), L = logOf(sel), r = await run(sel, { stat: 'ruyds', part: 'h1' }), w = L.map(x => count(sel, x.gameId, 'ruyds', [1, 2])); return [owns() === 0 && feeds() === L.length /* (14 games, one a meeting further back: the 3 left past the newest 10 are read with them — its review, 10b) */ && J(V(r)) === J(w), { own: owns(), feeds: feeds(), v: V(r), w }];
   });
   await T('2i a filter reads nothing more once that read is in — one opponent\'s only game, the road games —, and never changes which numbers are trusted', async () => {
     fresh(); const sel = who('nba', 'F'), L = logOf(sel), all = await run(sel, { stat: 'pts', part: 'q1' }), n = calls.length, m = {}; for (const x of L) m[x.opponentTeamId] = (m[x.opponentTeamId] || 0) + 1; const one = Object.keys(m).find(k => m[k] === 1 && L.findIndex(x => String(x.opponentTeamId) === k) > 9) || Object.keys(m).find(k => m[k] === 1);
@@ -111,7 +113,7 @@ const count = (sel, gid, k, pers, lo = -1, hi = 1e9) => {
   /* ======== 3. how deep (#3, #7, #77, #78) */
   await T('3a a stat with no such read (assists): the newest 10 by their feeds; q.pn 20, then "all" — each number the feed\'s own; what is already held is never read again', async () => {
     fresh(); const sel = who('nba', 'F'), L = logOf(sel), n = L.length, w = L.map(x => count(sel, x.gameId, 'ast', [1])), r = await run(sel, { stat: 'ast', part: 'q1' }), f1 = feeds(), mt = meets(sel, L, r.want, 'ast'), r2 = await run(sel, { stat: 'ast', part: 'q1', pn: 20 }), f2 = feeds(), r3 = await run(sel, { stat: 'ast', part: 'q1', pn: 'all' }), f3 = feeds(), r4 = await run(sel, { stat: 'ast', part: 'q1' }), nz = k => L.slice(0, k).filter(x => cell(x, 'ast')).length;
-    return [r.want >= 10 && r.total === n && r.more === L.slice(r.want).filter(x => cell(x, 'ast')).length - mt && r2.want >= 20 && f2 === nz(20) + meets(sel, L, 20, 'ast') && r3.want === n && !r3.cap && !r3.more && f3 === nz(n) && J(V(r3)) === J(w) && r4.want === n && feeds() === f3 && !owns(), { n: [r.want, r.more, r2.want, r3.want, r4.want, n], f: [f1, f2, f3, feeds()], v: V(r3), w }];
+    return [r.want >= 10 && r.total === n && r.more === L.slice(r.want).filter(x => cell(x, 'ast')).length - mt && r2.want >= 20 && f2 === nz(n) /* (20 asked for: the 2 left are read with them — its review, 10b) */ && r2.want === n && r3.want === n && !r3.cap && !r3.more && f3 === nz(n) && J(V(r3)) === J(w) && r4.want === n && feeds() === f3 && !owns(), { n: [r.want, r.more, r2.want, r3.want, r4.want, n], f: [f1, f2, f3, feeds()], v: V(r3), w }];
   });
   await T('3b #78 a game he had none in is 0 in every part with nothing read', async () => {
     fresh(); const sel = who('nba', 'C', 1), L = logOf(sel), z = L.filter(x => cell(x, 'ast') === 0).length, r = await run(sel, { stat: 'ast', part: 'q2', pn: 'all' }); return [z > 2 && feeds() === L.length - z && r.have === L.length && r.games.every((g, i) => cell(L[i], 'ast') !== 0 || g.v === 0), { z, feeds: feeds(), n: L.length }];
@@ -124,10 +126,10 @@ const count = (sel, gid, k, pers, lo = -1, hi = 1e9) => {
     tamper = p => (p.includes(`/games/${L[at[1]].gameId}/`) ? { st: 500, body: {} } : undefined); const bad = await run(sel, { stat: 'reb', part: 'q1', from: { opp: nx } });
     return [at.length === 2 && at[1] >= 10 && Array.isArray(r.meet) && J(r.meet.map(g => [g.gid, g.v])) === J(at.map(i => [String(L[i].gameId), count(sel, L[i].gameId, 'ast', [1])])) && r.meetN === 2 && J(none.meet) === '[]' && bad.meet === null && bad.meetN === 2, { at, meet: r.meet && r.meet.map(g => [g.gid, g.v]), none: none.meet, bad: bad.meet }];
   });
-  await T('3d #3 a side\'s parts, box by box: the newest 20 (the meetings among them), "all" the season — each the box\'s own period row', async () => {
+  await T('3d #3 a side\'s parts, box by box: the newest 20 with the meetings, "all" the season — each the box\'s own period row (both seasons, 36 games: this one\'s 22 alone are read whole unasked — its review, 10b)', async () => {
     fresh(); const sel = team('nba'), it = fx(`/teams/${sel.id}/sport/nba/schedule?season=2026`).schedule.sections.flatMap(x => x.items).filter(i => i.outcome), own = id => { const b = fx(`/games/${id}/sport/nba/stats`).gameBoxScore, a = b.teamBoxScores[0].teamId === +sel.id; return b.periods[0][a ? 'awayTeamScore' : 'homeTeamScore']; };
-    const r = await run(sel, { stat: 'pts', lens: 'for', part: 'q1' }), n1 = calls.filter(p => /\/stats$/.test(p)).length, r2 = await run(sel, { stat: 'pts', lens: 'for', part: 'q1', pn: 'all' });
-    return [r.want === 20 && r.cap === 20 && r.total === 22 && r.more === 2 && n1 === 20 && r2.want === 22 && r2.have === 22 && !r2.cap && !r2.more && r2.games.every(g => g.v === own(g.gid)) && r2.games.length === it.length && calls.filter(p => /\/stats$/.test(p)).length === 22, { n: [r.want, r.cap, r.more, n1, r2.want], v: V(r2) }];
+    const boxes = () => calls.filter(p => /\/stats$/.test(p)).length, r = await run(sel, { stat: 'pts', lens: 'for', part: 'q1', sea: 'both' }), n1 = boxes(), r2 = await run(sel, { stat: 'pts', lens: 'for', part: 'q1', sea: 'both', pn: 'all' }), n = r.total;
+    return [n === 36 && it.length === 22 && r.want === 20 && r.cap === 20 && n1 >= 20 && n1 <= 22 && r.more === n - n1 && r2.want === n && r2.have === n && !r2.cap && !r2.more && r2.games.every(g => g.v === own(g.gid)) && boxes() === n, { n: [r.want, r.cap, r.more, n1, r2.want], v: V(r2) }];
   });
 
   /* ---- small games of its own, in Real's shapes */
@@ -210,10 +212,10 @@ const count = (sel, gid, k, pers, lo = -1, hi = 1e9) => {
     const r = await run(sel, { stat: 'ast', part: 'q1' }, 2500), n = calls.length, r2 = await run(sel, { stat: 'ast', part: 'q1', side: 'u' }, 800), p = `/games/${L[1].gameId}/sport/nba/feed?version=2&view=scoring&viewFrame=default`;
     return [r.busy === 0 && r.have === r.want && r.noFeed === 2 && /no play-by-play for 2 of these games/.test(r.note) && S.sxFailing(r.use) === false && S.sxState(p) === 'none' && calls.length === n && r2.noFeed === 2, { n: [r.have, r.want, r.busy, r.noFeed], fail: S.sxFailing(r.use), st: S.sxState(p), note: r.note }];
   });
-  await T('7b #66 a page left open past ten minutes keeps its numbers while Real is asked again, and keeps them when Real doesn\'t answer (`asOf`: from when they are); then the new ones', async () => {
+  await T('7b #66 a page left open past ten minutes keeps its numbers while Real is asked again after his tap, and keeps them when Real doesn\'t answer (`asOf`: from when they are); then the new ones', async () => {
     fresh(); const sel = team('nba'), q = { stat: 'pts', lens: 'for', part: 'full' }, r = await run(sel, q), v = J(V(r)), t = Date.now(); skew += 11 * 60e3; await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok2' } }); /* (Real's own page keeps the sign-in fresh) */ const n = calls.length; tamper = () => ({ st: 500, body: {} });
-    const a = S.sxSeries(sel, q); await wait(250); const b = S.sxSeries(sel, q), asked = calls.length > n, f = S.sxFailing(b.use); tamper = null; skew += 61e3; S.sxSeries(sel, q); await wait(250); const c = S.sxSeries(sel, q); /* (the clock stays on: the pool's next turn is booked by it) */
-    return [a.st === 'ok' && J(V(a)) === v && b.st === 'ok' && J(V(b)) === v && asked && b.asOf > 0 && Math.abs(b.asOf - t) < 5000 && f === false && c.st === 'ok' && J(V(c)) === v && c.asOf == null, { a: [a.st, a.games.length], b: [b.st, b.games.length, b.asOf && b.asOf - t], f, c: [c.st, c.asOf] }];
+    tap(); const a = S.sxSeries(sel, q); await wait(250); const b = S.sxSeries(sel, q), asked = calls.length > n, f = S.sxFailing(b.use); tamper = null; skew += 61e3; tap(); S.sxSeries(sel, q); await wait(250); const c = S.sxSeries(sel, q); /* (the clock stays on: the pool's next turn is booked by it) */
+    return [a.st === 'ok' && J(V(a)) === v && b.st === 'ok' && J(V(b)) === v && asked && b.asOf > 0 && Math.abs(b.asOf - t) < 20000 && f === false && c.st === 'ok' && J(V(c)) === v && c.asOf == null, { a: [a.st, a.games.length], b: [b.st, b.games.length, b.asOf && b.asOf - t], f, c: [c.st, c.asOf] }];
   });
   await T('7c #79 the memory holds a whole season\'s page: 300 answers are 300, 401 are 400 — and what the page on screen was drawn from is never the one let go', async () => {
     fresh(); const sel = team('nba'), r = await run(sel, { stat: 'pts', lens: 'for', part: 'q1', pn: 'all' }), used = [...r.use]; for (let i = 0; i < 300; i++) S.sxPut(`x${i}`, { i }, 6e7); const n1 = S.sxMem.size, held = used.filter(p => S.sxMem.has(p)).length; for (let i = 300; i < 900; i++) S.sxPut(`x${i}`, { i }, 6e7);
@@ -228,6 +230,39 @@ const count = (sel, gid, k, pers, lo = -1, hi = 1e9) => {
       fresh(); const r = await run(sel1('mlb'), { stat: 'h', lens: 'for', part: 'full' }), n1 = calls.filter(p => /\/stats$/.test(p)).length, r2 = await run(sel1('mlb'), { stat: 'h', lens: 'for', part: 'full', pn: 'all' }), w = Array.from({ length: N }, (_, k) => own(N - 1 - k));
       return [r.want === 100 && r.cap === 100 && r.total === N && r.more === 30 && n1 === 0 && J(V(r)) === J(w.map((v, i) => (i < 100 ? v : null))) && /stops at 100/.test(r.note) && /no team numbers for 1 of these games/.test(r.note) && r2.want === N && r2.have === N && !r2.cap && !r2.more && J(V(r2)) === J(w) && calls.filter(p => /\/stats$/.test(p)).length === 30, { n: [r.want, r.cap, r.more, n1, r2.want, r2.have], note: r.note, bad: V(r2).findIndex((v, i) => v !== w[i]) }];
     }); }
+
+  /* ======== 10. its review: a few reads at a time, a handful left read unasked, nothing read again with nobody there, an empty row beside a real one */
+  const G1 = () => [...S.sxFly.keys()].filter(p => /^\/games\/[^/]+\/sport\/\w+\/(stats|feed)/.test(p)).length;
+  await T('10a a page asks for its games a few at a time — boxes and play-by-plays alike: never more than 4 of them waiting, newest first, all of them in the end —, and one he has left asks no more', async () => {
+    const sel = team('nba'), ff = who('nba', 'F'), out = []; for (const [s, q, n, re] of [[sel, { stat: 'pts', lens: 'for', part: 'q1', sea: 'both', pn: 'all' }, 36, /\/stats$/], [ff, { stat: 'ast', part: 'q1', pn: 'all' }, 0, /\/feed\?/]]) {
+      fresh(); S.view.sx = { sel: s, q }; tap(); let top = 0, r, first = null; for (let i = 0; i < 700; i++) { r = S.sxSeries(s, q); const k = G1(); top = Math.max(top, k); if (k && !first && r.st === 'ok') first = calls.length; if (r.st !== 'load' && !r.busy && r.want) break; await wait(6); }
+      const at = calls.filter(p => re.test(p)).map(p => r.games.findIndex(g => p.includes(`/games/${g.gid}/`))), late = at.filter((x, i) => i && x < Math.max(...at.slice(0, i)) - 4).length; out.push([top, r.have, r.want, n || r.want, late]); }
+    fresh(); S.view.sx = { sel, q: {} }; tap(); const q = { stat: 'pts', lens: 'for', part: 'q1', sea: 'both', pn: 'all' }; for (let i = 0; i < 60 && G1() < 2; i++) { S.sxSeries(sel, q); await wait(6); } S.view.sx = null; S.sxAbort(); const n0 = calls.filter(p => /\/stats$/.test(p)).length; await wait(300); const left = calls.filter(p => /\/stats$/.test(p)).length - n0;
+    return [out.every(([t, h, w, n]) => t >= 2 && t <= 4 && h === n && w === n) && out[0][4] === 0 && left <= 2, { out, left }];
+  });
+  await T('10a2 a reading made off screen meanwhile: the games past the page\'s newest 20 go one at a time, so its reads are not behind a season of boxes', async () => {
+    fresh(); const sel = team('nba'), q = { stat: 'pts', lens: 'for', part: 'q1', sea: 'both', pn: 'all' }; S.view.sx = { sel, q }; tap(); let on = true, n = 0, r, deep = 0; const other = (async () => { while (on) { n++; try { await S.realGetRaw(`/games/${880501}/sport/nba/stats?x=${n}`); } catch { /* 404 */ } } }), two = [other(), other()], ord = () => new Map(r.games.map((g, i) => [g.gid, i]));
+    for (let i = 0; i < 900; i++) { r = S.sxSeries(sel, q); const o = ord(), L = [...S.sxFly.keys()].map(p => (/^\/games\/([^/]+)\/sport\/\w+\/stats$/.exec(p) || [])[1]).filter(Boolean).map(g => o.get(g)); if (L.length && L.every(x => x >= 20)) deep = Math.max(deep, L.length); if (r.st !== 'load' && !r.busy && r.want) break; await wait(6); }
+    on = false; await Promise.all(two); return [r.have === 36 && deep === 1 && n > 10, { have: r.have, deep, other: n }];
+  });
+  await T('10b a handful left is read unasked: 22 games by their boxes are 22, not 20 and a tap; a player\'s 13 by their feeds 13 (3 or fewer past the newest 10), his 14 stay 10; `more` and `cap` 0 then', async () => {
+    fresh(); const a = await run(team('nba'), { stat: 'pts', lens: 'for', part: 'q1' }), ag = await run(team('nhl'), { stat: 'sog', lens: 'against', part: 'full' }), out = []; const sel = who('nba', 'F'), p = `/players/${sel.id}/sport/nba/seasonfeed?season=2026&limit=200`, B = fx(p), nz = B.playerBoxScores.filter(x => !x.didNotPlay && cell(x, 'ast') > 0);
+    for (const k of [13, 14]) { fresh(); ANS.set(p, { ...B, playerBoxScores: nz.slice(0, k) }); const r = await run(sel, { stat: 'ast', part: 'q1', from: { opp: '99999' } }); out.push([r.total, r.want, r.have, r.cap, r.more]); } ANS.delete(p);
+    return [J([a.want, a.have, a.cap, a.more]) === '[22,22,0,0]' && J([ag.want, ag.have, ag.cap, ag.more]) === '[22,22,0,0]' && J(out) === '[[13,13,13,0,0],[14,10,10,10,4]]', { a: [a.want, a.have, a.cap, a.more], ag: [ag.want, ag.have, ag.cap, ag.more], out }];
+  });
+  await T('10c a page left open: past their ten minutes the card and the log are not read again by a draw nobody asked for — the numbers stand, and nothing is said of them —; his next tap reads them', async () => {
+    fresh(); const sel = who('nba', 'F'), q = { stat: 'pts', part: 'full' }, r = await run(sel, q), v = J(V(r)); await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok3' } }); for (let i = 0; i < 40; i++) { S.sxEnt(sel); await wait(5); } skew += 11 * 60e3; const n = calls.length;
+    let b; for (let i = 0; i < 6; i++) { S.sxSerMemo.clear(); S.sxEnt(sel); b = S.sxSeries(sel, q); await wait(40); } const idle = calls.length - n; tap(); S.sxEnt(sel); const c = S.sxSeries(sel, q); await wait(300); const again = calls.slice(n); return [idle === 0 && b.st === 'ok' && !b.busy && b.asOf == null && J(V(b)) === v && J(V(c)) === v && again.some(p => p.startsWith(`/players/${sel.id}/sport/nba?`) || p === `/players/${sel.id}/sport/nba`) && again.some(p => /seasonfeed\?season=2026/.test(p)), { idle, asOf: b.asOf, again }];
+  });
+  await T('10e SZN tapped right after "Both", last season\'s games not in yet: the tap stands — every game of both by its box, no second tap', async () => {
+    fresh(); const sel = team('nba'); S.sxStart({ mode: 't', sel, stat: 'pts', lens: 'for', part: 'q1' }); tap(); let m; const poll = async f => { for (let i = 0; i < 500; i++) { m = S.sxModel(); if (m && m.ser && f(m.ser)) break; await wait(6); } }; await poll(r => r.st === 'ok' && !r.busy && r.want > 0); const w1 = m.ser.want;
+    S.sxAct('sxSea', { dataset: { v: 'both' } }); S.sxAct('sxWin', { dataset: { v: 'szn' } }); await poll(r => r.st === 'ok' && !r.busy && r.total > 22 && !r.more); const w2 = [m.ser.want, m.ser.have, m.ser.more]; S.view.sx = { q: {} }; return [w1 === 22 && J(w2) === '[36,36,0]', { w1, w2 }];
+  });
+  await T('10d #82 a game Real has numbers of one side for: the side with nothing but noughts has no number — not "0 rebounds allowed" —, nor has the game; left out of the average, and in the season\'s own team box too', async () => {
+    const f = [[601, { reb: 40, ast: 20 }, { reb: 44, ast: 25 }], [602, { reb: 0, ast: 0 }, { reb: 41, ast: 22 }], [603, { reb: 38, ast: 18 }, { reb: 0, ast: 0 }]]; sched('nba', [{ id: '2026-03-1', title: 'March', items: f.map(([id], i) => item(id, `2026-03-0${5 - i}`, 2, 100, 90)) }]); for (const [id, o, me] of f) ANS.set(`/games/${id}/sport/nba/stats`, box([[20, 25], [22, 25], [24, 25], [24, 25]], { tb: [o, me] }));
+    ANS.set('/teamstretch/1/feed?sport=nba&numGames=1000&currNumGames=0&location=allLocations&season=2026', { teamBoxScores: f.map(([id, , me]) => ({ gameId: id, seasonType: 'regularseason', statValues: SV(me) })) }); fresh();
+    const g = async lens => { const r = await run(sel1('nba'), { stat: lens === 'game' ? 'treb' : 'reb', lens, part: 'full' }); return [V(r), S.sxCalc(r.games, 30.5, 'o', 'n', null).avg]; }, a = await g('against'), b = await g('game'), c = await g('for'); return [J(a) === '[[40,null,38],39]' && J(b[0]) === '[84,null,null]' && J(c) === '[[44,41,null],42.5]', { a, b, c }];
+  });
 
   /* ======== 8. the preview's own seasons */
   await T('8a tools/preview/fixtures.js: every past NHL, football and soccer game\'s feed adds up to its box — each player\'s line in full, a side\'s goals period by period —, and last season\'s playoffs are a series', async () => {

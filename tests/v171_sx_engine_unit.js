@@ -487,12 +487,12 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     check('8e N1: an answer too big to keep is not kept and is held a minute as failed — never read again at the next draw', nm('return false; // (its review, N1') && /if \(x == null \|\| !sxPut\(path, x,/.test(SRC));
     // the newest N read where more games are listed
     // (1.73.0, #14: ids of their own — 9500 is this test's game on screen, not begun, and a row of it with no word of its state is never a finished game)
-    const LOG12 = { statsInfo: { season: 2027 }, playerBoxScores: Array.from({ length: 12 }, (_, i) => ({ ...logRow(9600 + i, `2027-01-${String(20 - i).padStart(2, '0')}`, { home: !!(i % 2), opp: 2, ok: 'BBB', on: 'Bees', us: 100, them: 90, sv: { min: '30:00', pts: 10 + i, reb: 3, fg: '4/8', '3fg': '1/2', fts: '1/1' } }), playerId: 105 })) };
+    const LOG12 = { statsInfo: { season: 2027 }, playerBoxScores: Array.from({ length: 14 }, (_, i) => ({ ...logRow(9600 + i, `2027-01-${String(20 - i).padStart(2, '0')}`, { home: !!(i % 2), opp: 2, ok: 'BBB', on: 'Bees', us: 100, them: 90, sv: { min: '30:00', pts: 10 + i, reb: 3, fg: '4/8', '3fg': '1/2', fts: '1/1' } }), playerId: 105 })) };
     const old = answer0; answerX.f = p => (p === '/players/105/sport/nba' ? RJ(200, { ...CARD, player: { ...CARD.player, id: 105 } }) : p === '/players/105/sport/nba/seasonfeed?season=2027&limit=200' ? RJ(200, LOG12) : old(p));
     const s105 = { k: 'p', sp: 'nba', id: '105', n: 'Twelve Games' }; S.sxEnt(s105); await wait(400); S.sxEnt(s105);
     S.sxSeries(s105, { stat: 'pts', part: 'q1' }); await wait(300); // (1.73.0: his season's own plays asked first, 404 here)
     const c12 = S.sxSeries(s105, { stat: 'pts', part: 'q1' }), f12 = S.sxSeries(s105, { stat: 'pts', part: 'full' });
-    check('8f N8: a part read for the newest 10 of 12 games says so (cap 10); the whole game has no cap', c12.cap === 10 && f12.cap === 0 && f12.games.length === 12, { cap: c12.cap, full: f12.cap, n: f12.games.length });
+    check('8f N8: a part read for the newest 10 of 14 games says so (cap 10); the whole game has no cap', c12.cap === 10 && f12.cap === 0 && f12.games.length === 14, /* (1.73.0's review: 12 games before — the 3 or fewer left past the newest 10 are read with them) */ { cap: c12.cap, full: f12.cap, n: f12.games.length });
   }
   { // F6: With / Without by the side he played for in that game
     const calls6 = [];
