@@ -1,9 +1,9 @@
-// 1.72.0 (M3) — team stats in the anchored form: a side's banked count + a shrunk rate × the time left, every weight absent as shipped
+// 1.73.0 (M3) — team stats in the anchored form: a side's banked count + a shrunk rate × the time left, every weight absent as shipped
 // (1.70.12 to the last digit wherever the reading has a number); the labelled no-number fallback in place of this game's pace; an injected
 // weight's formula, its wider spread and a made count as volume × conversion; soccer's card window from the reading's own cards (the audit's
 // defect 6); soccer's count duel from its row's at0 (defect 7); one number for a team stat on the card and the Projections tab; the combos'
 // fallback the card's.
-//   node tests/v1720m3_unit.js   (RP_FILE=<another copy> runs it against that copy — on 1.70.12 the new behaviours' checks are wrong)
+//   node tests/v1730m3_unit.js   (RP_FILE=<another copy> runs it against that copy — on 1.70.12 the new behaviours' checks are wrong)
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load, check, done } = require('./_script');
@@ -18,7 +18,7 @@ const build = (src, team) => { if (team) { if (src.split(ANCH_LINE).length !== 2
 /** The build with tonight's play weighed into the usual count at k regulations (the shipped weight is Infinity: none); null where the copy has no such line. */
 const FBK = 'const TEAM_FB_K = Infinity;', withK = k => (SRC.split(FBK).length === 2 ? build(SRC.replace(FBK, `const TEAM_FB_K = ${k};`)) : null);
 const S = build(SRC), S6 = withK(6), BASE = '83a2b52', bsrc = gitShow(BASE), O = bsrc ? build(bsrc) : null;
-if (!bsrc) noHistory(check, BASE, '1.72.0 (M3) against 1.70.12');
+if (!bsrc) noHistory(check, BASE, '1.73.0 (M3) against 1.70.12');
 const near = (a, b, d = 1e-9) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < d;
 const tryV = f => { try { return f(); } catch (e) { return { err: String(e && e.message || e) }; } };
 

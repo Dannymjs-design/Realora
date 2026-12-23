@@ -68,7 +68,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       else if (/\/games\/77\/sport\/nba\/stats$/.test(p)) body = stats;
       return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
     return r.continue(); });
-  await pg.evaluateOnNewDocument(require('./_n1720').nLeftSrc); await pg.evaluateOnNewDocument(stand + '\n' + script); // (1.72.0 (R): the readout's clock is whole minutes from 5:00 up — read back to the second by nLeft, tests/_n1720.js)
+  await pg.evaluateOnNewDocument(require('./_n1730').nLeftSrc); await pg.evaluateOnNewDocument(stand + '\n' + script); // (1.73.0 (R): the readout's clock is whole minutes from 5:00 up — read back to the second by nLeft, tests/_n1730.js)
   await pg.goto('https://www.realapp.com/IndCleGame1');
   await sleep(5000);
   await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; r.querySelector('[data-tab="team"]')?.click(); });

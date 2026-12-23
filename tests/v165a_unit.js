@@ -5,7 +5,7 @@
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs');
-const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n1720'), load0 = nrLoad(load17); // (1.72.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1720.js)
+const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n1730'), load0 = nrLoad(load17); // (1.73.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1730.js)
 const FILE = process.env.RP_FILE || undefined;
 const load = (names, store = {}, opts = {}) => load0(names, store, { ...opts, ...(FILE ? { file: FILE } : {}) });
 const SRC = fs.readFileSync(FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');

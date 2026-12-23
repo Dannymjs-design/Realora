@@ -191,10 +191,10 @@ const tp = (t, rec, g, box = [], prop = false) => { if (T.err) return { err: T.e
   const kept = { player: 'Jayson Tatum', market: 'Rebounds', line: '4.5', pick: 'over', projection: 8.6, range_low: 5, range_high: 12, confidence: 95, at0: 3, own: 'carry', carry: { from: 'pre-game', conf: 72 } };
   const r = tp(kept, rL, gB('inprogress', 60, 66, 3, 12), box, true), ex = r && r.nums ? r.nums.have + r.nums.more : null;
   check('NBA 5: a kept "Rebounds Over 4.5" (95%, the cap) is on track for his projection 8.6 (it read ~7.7: a rate backed out of the capped 95%)', ex != null && Math.abs(ex - 8.6) < 0.3, [ex, tx(r)]);
-  // (1.72.0 (M1), the ruling "one 'on track for' per stat": a reading's own counted row goes by its projection too, its confidence kept in the
-  //  chance alone — anchorLive; only a reading made before 1.72.0 keeps the rate its confidence gave it)
+  // (1.73.0 (M1), the ruling "one 'on track for' per stat": a reading's own counted row goes by its projection too, its confidence kept in the
+  //  chance alone — anchorLive; only a reading made before 1.73.0 keeps the rate its confidence gave it)
   const neu = tp({ ...kept, own: undefined, carry: undefined, confidence: 80 }, rL, gB('inprogress', 60, 66, 3, 12), box, true), ex3 = neu && neu.nums ? neu.nums.have + neu.nums.more : null;
-  check('…a row of the reading’s own under the cap goes by its projection since 1.72.0 (8.6, as the Projections tab)', ex3 != null && Math.abs(ex3 - 8.6) < 0.05, [ex3, tx(neu)]);
+  check('…a row of the reading’s own under the cap goes by its projection since 1.73.0 (8.6, as the Projections tab)', ex3 != null && Math.abs(ex3 - 8.6) < 0.05, [ex3, tx(neu)]);
   const own = tp({ ...kept, own: undefined, carry: undefined, confidence: 80 }, { ...rL, ver: '1.70.12' }, gB('inprogress', 60, 66, 3, 12), box, true), ex2 = own && own.nums ? own.nums.have + own.nums.more : null;
   check('…a row of an older reading’s own under the cap still goes by its confidence (a guard)', ex2 != null && Math.abs(ex2 - 8.6) > 0.3, [ex2, tx(own)]);
 }

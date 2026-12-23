@@ -1,8 +1,8 @@
-// 1.72.0 (M3) — football's field goals from Real's own kicker line: `fg%` "2/3" and `xp%` "3/3" (made / tried) beside `lng` and the counts
+// 1.73.0 (M3) — football's field goals from Real's own kicker line: `fg%` "2/3" and `xp%` "3/3" (made / tried) beside `lng` and the counts
 // by distance — never an `fg`, an `xp` or a `pts`. 1.69.0 looked for those, so every side had 0: a side's and the game's field goals, the
 // longest one, "Field Goal Scored", kicking points, field goals tried, "scored so far: 2 TD · 1 FG", the review's grade of the reading's
 // number — and the record it taught ("your field goals run 1.8 high"), let go once. Made-up numbers in Real's labels.
-//   node tests/v1720m3fg_unit.js   (RP_FILE=<another copy> runs it against that copy — on 1.70.12 the new behaviours' checks are wrong)
+//   node tests/v1730m3fg_unit.js   (RP_FILE=<another copy> runs it against that copy — on 1.70.12 the new behaviours' checks are wrong)
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load, check, done } = require('./_script');

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A fresh backfill's folder started from an older one (1.72.0 — a holdout of its own beside WORK/bf): what never changes is copied, so Real
+// A fresh backfill's folder started from an older one (1.73.0 — a holdout of its own beside WORK/bf): what never changes is copied, so Real
 // isn't asked for it again and the priors have the season so far. No request.
 //   days/<sport>/*          the older backfill's day lists (which game was when; soccer's league table is worked out from them)
 //   sched/<sport>/<team>_<season>   LAST season's schedules only — this season's are read afresh by fetch.js (they have grown since)

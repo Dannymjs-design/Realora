@@ -57,7 +57,7 @@ async function run(B, device) {
     if (device === 'phone') {
       // F40 / F28: a narrow phone, nothing past the panel's edge
       for (const w of [390, 360, 320]) {
-        await (S.page.setViewportSize ? S.page.setViewportSize({ width: w, height: 800 }) : S.page.setViewport({ width: w, height: 800, deviceScaleFactor: 2, isMobile: true, hasTouch: true })); /* (1.72.0: puppeteer's name for it too — the harness takes either browser, and the CI has puppeteer) */ await H.sleep(700); await go('[data-act="sxWin"][data-v="l5"]'); await go('[data-act="sxWin"][data-v="l10"]');
+        await (S.page.setViewportSize ? S.page.setViewportSize({ width: w, height: 800 }) : S.page.setViewport({ width: w, height: 800, deviceScaleFactor: 2, isMobile: true, hasTouch: true })); /* (1.73.0: puppeteer's name for it too — the harness takes either browser, and the CI has puppeteer) */ await H.sleep(700); await go('[data-act="sxWin"][data-v="l5"]'); await go('[data-act="sxWin"][data-v="l10"]');
         const o = await q(r => { const b = r.querySelector('.body'), W = b.clientWidth, L = [...r.querySelectorAll('.sxv .sxk > *, .sxv .sxln > *, .sxv .sxan, .sxv .sxst')].filter(e => e.getBoundingClientRect().right > b.getBoundingClientRect().left + W + 0.5).map(e => e.innerText.slice(0, 20)); const T = [...r.querySelectorAll('.sxv .sxk b')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.innerText); return { sw: b.scrollWidth, W, L, T }; });
         check(`${D} F40: at ${w} px nothing runs past the panel's edge and no number is cut`, o.sw <= o.W && !o.L.length && !o.T.length, o);
       }

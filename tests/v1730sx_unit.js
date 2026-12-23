@@ -1,4 +1,4 @@
-// 1.72.0 (the merge) — where this version's projections meet the stat explorer (🔍, 1.71.0–1.71.2): one number for one stat on both.
+// 1.73.0 (the merge) — where this version's projections meet the stat explorer (🔍, 1.71.0–1.71.2): one number for one stat on both.
 //   a. counts: a kicker's and a side's field goals (Real's `fg%` "2/3") counted once, on the box the explorer reads and on the card; a bare
 //      percentage is no count on either; a kicker's market opens no other stat's bars;
 //   b. "tonight so far" on the explorer's page is the card's own "has N", for every number both follow, a player's and a side's, by sport;
@@ -6,7 +6,7 @@
 //      in a game that went to overtime — and the same number the panel settles the line on;
 //   d. the deep links: a card's label (the player, the market, the line — what the explorer reads) stands word for word beside the new
 //      "Needs N in ~Xm" readout, and its words open that very stat, part, line and side.
-//   node tests/v1720sx_unit.js   (RP_FILE=<another copy>: 1.71.2 — the explorer without this version's parts — fails a's kicker and c's settling)
+//   node tests/v1730sx_unit.js   (RP_FILE=<another copy>: 1.71.2 — the explorer without this version's parts — fails a's kicker and c's settling)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');

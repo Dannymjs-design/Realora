@@ -38,7 +38,7 @@
 // Round 7 (fails on round 6's script, 6804cd5): a rest-of-the-game line drawn while the game shows a moment before the reading's keeps
 //  its own tickCalm cut — never the whole game's line's, or the whole game's its (the window's share in lvlTickMemo's key).
 //   node tests/v129_final_unit.js        (V129_FILE=<an older copy of the script> runs the same checks on it)
-const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n1720'), load = nrLoad(load17); // (1.72.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1720.js)
+const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n1730'), load = nrLoad(load17); // (1.73.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1730.js)
 const FX = require('./_extclock_fixtures.json');
 const FILE = process.env.V129_FILE ? { file: process.env.V129_FILE } : {};
 const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -491,7 +491,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
     const nf = run('nfl', NF, G('nfl', 10, 10, 2, '2nd', 5, 0), { away: 24, home: 25 }, [T('2nd Half Total Points', 'Over 20.5', 64), T('2nd Half Spread', 'BUF -1.5', 61, 'BUF'), T('Rest of the Game Total Points', 'Over 3.5', 60)], G('nfl', 17, 17, 4, '4th', 0, 30), perF);
     const nh = run('nhl', NH, G('nhl', 2, 2, 2, '2nd', 5, 0), { away: 3, home: 3 }, [T('Rest of the Game Spread', 'BOS -0.5', 60, 'BOS')], G('nhl', 2, 2, 3, '3rd', 0, 40), perN);
     const all = [...nb, ...nf, ...nh];
-    check('…round 6: level in the last seconds with overtime next (NBA 110-110 at 0:05, NFL 17-17 at 0:30, NHL 2-2 at 0:40): a 2nd half and the rest of the game show no band ("likely BOS 0", "likely BUF 0" gone), as the whole game\'s lines; a 4th quarter keeps its band (1.72.0 moved this pin: it stops at regulation — the owner, "Exclude OT for 4Q lines (keep OT included for 2H)" —, so its end is fixed and its band holds it)',
+    check('…round 6: level in the last seconds with overtime next (NBA 110-110 at 0:05, NFL 17-17 at 0:30, NHL 2-2 at 0:40): a 2nd half and the rest of the game show no band ("likely BOS 0", "likely BUF 0" gone), as the whole game\'s lines; a 4th quarter keeps its band (1.73.0 moved this pin: it stops at regulation — the owner, "Exclude OT for 4Q lines (keep OT included for 2H)" —, so its end is fixed and its band holds it)',
       all.every(x => (/4th Quarter/.test(x.pick) ? x.band && /likely/.test(x.card) : !x.band && !/likely/.test(x.card))), all.map(x => `${x.pick}: ${x.card}`));
     const far = run('nba', NB, G('nba', 55, 55, 3, '3rd', 6, 0), { away: 112, home: 114 }, [T('2nd Half Total Points', 'Over 112.5', 64), T('2nd Half Spread', 'CLE -1.5', 61, 'CLE')], G('nba', 100, 100, 4, '4th', 4, 0), perB);
     check('…a 2nd-half line level with 4:00 left keeps its band (as the whole game\'s does)', far.every(x => x.band && /likely/.test(x.card)), far.map(x => `${x.pick}: ${x.card}`));
@@ -512,7 +512,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       const out = {}; rec.pred.team_picks.forEach((t, i) => { const m = /data-c="([^"]*)"/.exec(S.trackHtml(t, false, rec, S.trackPick(t, false, rec, g, null))); out[kinds[i]] = m ? m[1] : '-'; });
       return out;
     };
-    const S0 = G(100, 100, 3, 20), g = G(100, 100, 4, 0), bad = []; // (read at 100-100 with 3:20 left; the game shown is a read behind it: 4:00, still level; 1:30 and 2:20 before 1.72.0's fix round, B-7: a total's range goes earlier now, and each still has its own cut here)
+    const S0 = G(100, 100, 3, 20), g = G(100, 100, 4, 0), bad = []; // (read at 100-100 with 3:20 left; the game shown is a read behind it: 4:00, still level; 1:30 and 2:20 before 1.73.0's fix round, B-7: a total's range goes earlier now, and each still has its own cut here)
     for (const [w, r] of [['whole', 'rest'], ['wholeT', 'restT']]) {
       const alone = { ...draw([w], S0, g), ...draw([r], S0, g) }, wf = draw([w, r], S0, g), rf = draw([r, w], S0, g);
       if (alone[w] === '-' || alone[r] === '-' || alone[w] === alone[r] || wf[w] !== alone[w] || wf[r] !== alone[r] || rf[w] !== alone[w] || rf[r] !== alone[r]) bad.push({ alone, wf, rf });

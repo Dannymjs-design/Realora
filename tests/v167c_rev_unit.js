@@ -55,7 +55,7 @@ const preds = (pre, half = null) => { S.cur.preds = { pre, live: null, half, liv
   setGame(game(2, 3, 0, 40, 47), { liveTeamBox: TEAMBOX({ fg: '8/20', '3fg': '2/8', fts: '6/8' }, { fg: '9/20', '3fg': '3/8', fts: '6/8' }) });
   T('c1. a side shooting its exact usual at 20 FG / 8 3P tries (FG 8/20 against 46%, 3P 2/8 against 36% — inside one standard error): no line', () => { const h = S.shlHtml(rec, S.cur.game, 'nba', NM); return [h === '', txt(h)]; });
   setGame(game(2, 3, 0, 40, 47), { liveTeamBox: TEAMBOX({ fg: '22/66', '3fg': '2/20', fts: '6/8' }, { fg: '30/66', '3fg': '7/20', fts: '6/8' }) });
-  // (1.72.0 (R): the side's pace / luck tag stands before its figures — 66 tries in 21 minutes, 22 made —; none on an older copy: tests/v1720r_unit.js)
+  // (1.73.0 (R): the side's pace / luck tag stands before its figures — 66 tries in 21 minutes, 22 made —; none on an older copy: tests/v1730r_unit.js)
   T('(guard) …a miss of 2 standard errors and more is said: "AWY FG 22/66 (33%) usual 46% ▼ · 3P 2/20 (10%) usual 36% ▼", HOM (inside) not', () => { const h = txt(S.shlHtml(rec, S.cur.game, 'nba', NM)); return [/^Shooting against its usual: AWY (?:Fast · Cold )?FG 22\/66 \(33%\) usual 46% ▼ · 3P 2\/20 \(10%\) usual 36% ▼$/.test(h), h]; });
   setGame(game(2, 3, 0, 40, 47), { liveTeamBox: TEAMBOX({ fg: '9/20', '3fg': '2/7', fts: '6/8' }, { fg: '9/20', '3fg': '3/8', fts: '6/8' }) });
   T('(guard) …the fewest tries kept: 7 threes say nothing', () => { const h = S.shlHtml(rec, S.cur.game, 'nba', NM); return [h === '', txt(h)]; });

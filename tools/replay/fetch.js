@@ -7,7 +7,7 @@
 // 300 ms between starts, a 429 holds everything (10 s doubling to 5 min). Resumable: a file already kept is never asked again.
 // usage: WORK=<your data folder> node tools/replay/fetch.js [days|games|sched|all|boxes] [sport,…] [--from=YYYY-MM-DD] [--to=YYYY-MM-DD] [--target=N] [--dry]
 // It writes only under WORK/bf (gzipped answers, as Real sent them) — never into the repository. GET only: a non-GET from the page is aborted.
-// ANOTHER FOLDER (1.72.0 — a fresh holdout): BF=<folder> writes there and only there (its own `_chosen.json`, schedules, log). Then --from and
+// ANOTHER FOLDER (1.73.0 — a fresh holdout): BF=<folder> writes there and only there (its own `_chosen.json`, schedules, log). Then --from and
 //   --to must be given, and the finals chosen are the ones of those (Eastern) days, whatever other day lists the folder holds (seed.js puts the
 //   older backfill's there, with its earlier boxes and last season's schedules, so they aren't read again).
 //   A backfill already split (split/*.json) takes no new day: its chosen games, so its TUNE and HOLD, would change — refused unless --into.

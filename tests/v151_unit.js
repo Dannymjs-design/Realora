@@ -32,7 +32,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
     check('1. a live line\'s number says "on track for" — never "projected" (item 5: it is where the line is on track to end, not the reading\'s projection)', /on track for <b class="lp/.test(h) && !/projected/.test(h), strip(h));
     // (1.63.5: the Spread / Total tiles no longer carry a small "on track for" line — they list their lines and each one's chance now: tests/v1635_tile_unit.js)
     // (1.65.0 (a): liveNumsHtml takes a second argument, a prop's minutes and fouls — tests/v165a_unit.js)
-    // (1.72.0 (R): and a fourth, the card's "Needs vs. Normal" — tests/v1720r_unit.js)
+    // (1.73.0 (R): and a fourth, the card's "Needs vs. Normal" — tests/v1730r_unit.js)
     check('…the Spread / Total tiles\' small line is gone (1.63.5): liveNumsHtml draws the cards\' line only', /function liveNumsHtml\(n0(?:, pm = null)?(?:, warn = '')?(?:, nv = null)?\) \{/.test(SRC) && !/if \(tile\) return/.test(SRC));
     check('…the gauge\'s card (Pace, the line as a whole, the dot) and the Projections tab\'s live legend and cells say it the same way', /\['On track for', `<b>\$\{esc\(vTxt\(proj\)\)\}<\/b>/.test(SRC) && /the dot: where it is on track to end/.test(SRC) && /Live — now › on track for/.test(SRC) && !/Live — now › projected/.test(SRC));
   }

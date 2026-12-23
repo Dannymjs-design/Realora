@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A recorded live game as states (1.72.0, part TA): what Real showed at each round of the recorder (tools/watch/collect.js: a round every
+// A recorded live game as states (1.73.0, part TA): what Real showed at each round of the recorder (tools/watch/collect.js: a round every
 // 75 s — the game's whole feed, then its /stats a moment later; a file only when the answer changed, and index.jsonl of { r, at, n, f }).
 //   const { recStates, recGames } = require('./rec');
 //   recGames(snapsDir) → [{ sport, id, start, a, h, s, ak, hk, final }] — final: null (never seen final) or { a, h, at, g, tb, rows, pb }: the

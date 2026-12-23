@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// run3 (1.72.0) — prices every moment of a game through the SCRIPT'S OWN pricing (tests/_script.js: liveBase, trackPick, projLive,
+// run3 (1.73.0) — prices every moment of a game through the SCRIPT'S OWN pricing (tests/_script.js: liveBase, trackPick, projLive,
 // propChance, teamStatChance …), never a re-implementation: the game total and margin exactly as run2.js prices them (the same prior, the
 // same line — a run3 result's `states` hold run2's numbers: `--check2=<run2 result>` proves it), and besides them, from a stand-in reading
 // built from as-of priors (asofp.js: earlier final boxes only), TEAM-STAT rows and PLAYER-PROP rows, each priced moment by moment.

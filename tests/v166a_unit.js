@@ -76,7 +76,7 @@ const frames = list => ({ stats: { differential: { scrubFrames: list.map(([m, a,
   const S = live(['propMinsOf', 'floorRest', 'blowRest']);
   const g = game(4, 6, 0, 31, 82); // (34:00 played, 6:00 left — the last FLOOR_DONE minutes)
   const bx = BOX_NOW.map(r => (r.playerId === 21 ? { ...r, minutes: 29, seconds: 0, statValues: r.statValues.map(v => (v.label === 'min' ? { ...v, value: 29 } : v)) } : r));
-  // (1.72.0, C2-4: the card's words come off only where the LIVE line's note has them — a card of the side cut in the newest reading —, so the
+  // (1.73.0, C2-4: the card's words come off only where the LIVE line's note has them — a card of the side cut in the newest reading —, so the
   //  reading on screen holds the line the card is of, as it always does on the panel; it had none)
   const recP = () => { const r = rec0(); r.pred.player_props = [PP('Kay Starr', 'Points', 'under', 14.5)]; return r; };
   onScreen(S, g, bx, recP());

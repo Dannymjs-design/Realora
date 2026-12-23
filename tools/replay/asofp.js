@@ -1,4 +1,4 @@
-// Priors without a reading (1.72.0, part TA): what a player and a side do in a game on average, from Real's final boxes of EARLIER games only.
+// Priors without a reading (1.73.0, part TA): what a player and a side do in a game on average, from Real's final boxes of EARLIER games only.
 //   const { priorFor } = require('./asofp'); const P = priorFor('nba', gameId | { id, at, a, h, s }, { bf, boxes });
 //   P = { players: { [playerId]: { n, of, teamId, name, pos, min, st?, per: { <Real's column label>: a game }, sd: { … }, thin } },
 //         teams: { [teamId]: { n, per, sd, thin } }, src: { games: { [teamId]: [game ids] }, league, newest } }

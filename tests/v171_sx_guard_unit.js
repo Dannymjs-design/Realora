@@ -2,14 +2,14 @@
 // changes to projections. Do NOT modify any projection math, READING_SYSTEM, PICKS_SYSTEM, READING_SCHEMA, PICKS_SCHEMA, collect()/brief()
 // model inputs, calibrate() learner, psApply(), fillAlts(), soccerAlts(), priceCheck(), flipCheck(), or track-record grading. Existing
 // unit/replay/backtest outputs must remain byte-for-byte identical."
-// This guard runs the same readings through this build, through this very build with the explorer cut out (tests/_sx.js — 1.72.0: its own
+// This guard runs the same readings through this build, through this very build with the explorer cut out (tests/_sx.js — 1.73.0: its own
 // pricing changed the numbers on purpose, so "the explorer changes nothing" is read against the script without it, the tightest base there
 // is) and through 1.70.12 on main (83a2b52), the clock held still, a stand-in Claude answering all the same, and checks:
 //   a. READING_SYSTEM, PICKS_SYSTEM, READING_SCHEMA and PICKS_SCHEMA byte for byte 1.70.12's;
 //   b. every request a stand-in Claude is sent — the reading, the check (deep), the picks and the review, before the start and in play,
 //      standard and deep, run()'s in-game path (readingSteps) after a pre-game reading, and a seeded learner, for eight leagues — byte for
-//      byte what the script without the explorer sends; and 1.70.12's, but for 1.72.0's four approved wordings and, in play, the numbers of
-//      its one mask (tests/_v1720.js, eq13: a pre-game request's numbers may not move at all);
+//      byte what the script without the explorer sends; and 1.70.12's, but for 1.73.0's four approved wordings and, in play, the numbers of
+//      its one mask (tests/_v1730.js, eq13: a pre-game request's numbers may not move at all);
 //   c. the reading each path returns (askClaude's pred; readingSteps' saved record, its version field set aside) and every reading and
 //      learner record it stored, byte for byte those of the script without the explorer.
 // The machinery is tests/v17011_payload_unit.js's (copied).
@@ -19,7 +19,7 @@ process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
-const { noSx } = require('./_sx'), { eq13, liveGate, V1720 } = require('./_v1720');
+const { noSx } = require('./_sx'), { eq13, liveGate, V1730 } = require('./_v1730');
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const BASE_REF = '83a2b52', BASE_SRC = gitShow(BASE_REF); // (1.70.12 on main — 1.70.11's 1a1a0cd before 1.71.0 was merged with 1.70.12)
@@ -136,10 +136,10 @@ const storeOf = st => Object.keys(st || {}).filter(k => /^(pred:|learn|r1:|scard
       for (let i = 0; i < X.sink.length; i++) { const x = body(X.sink[i].body), y = body(Z.sink[i].body); if (x !== y) return [false, { kind: X.sink[i].k, ...at(x, y) }]; }
       nReq += X.sink.length; return [X.sink.length > 0, X.sink.map(x => x.k).join(', ')];
     });
-    T(`b. ${nm}: …and 1.70.12's, but for 1.72.0's approved wordings and, in play, the numbers its maths moves`, () => {
+    T(`b. ${nm}: …and 1.70.12's, but for 1.73.0's approved wordings and, in play, the numbers its maths moves`, () => {
       if (X.sink.length !== Y.sink.length || X.sink.some((x, i) => x.k !== Y.sink[i].k)) return [false, [X.sink.map(x => x.k), Y.sink.map(x => x.k)]];
       const gate = liveGate();
-      for (let i = 0; i < X.sink.length; i++) { const x = V1720(body(X.sink[i].body), sport), y = body(Y.sink[i].body), live = gate(X.sink[i].k, y); if (!eq13(x, y, live)) return [false, { kind: X.sink[i].k, live, ...at(x, y) }]; }
+      for (let i = 0; i < X.sink.length; i++) { const x = V1730(body(X.sink[i].body), sport), y = body(Y.sink[i].body), live = gate(X.sink[i].k, y); if (!eq13(x, y, live)) return [false, { kind: X.sink[i].k, live, ...at(x, y) }]; }
       return [X.sink.length > 0, X.sink.length];
     });
     T(`c. ${nm}: the reading it returns and every record it stored byte for byte those with the explorer cut out`, () => {

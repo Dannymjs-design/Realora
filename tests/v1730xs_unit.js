@@ -1,4 +1,4 @@
-// 1.72.0 (XS) — basketball's in-play margin spread, folded into whole-game pricing. The owner (Dec 21 2026): "In-play margin spread: Yes,
+// 1.73.0 (XS) — basketball's in-play margin spread, folded into whole-game pricing. The owner (Dec 21 2026): "In-play margin spread: Yes,
 // fold the measured spread into whole-game pricing so the halftime confidence intervals aren't overconfident." The tracker's 80 % range for the
 // FINAL margin held 60–69 % at the half and 59–70 % after three; the period picks (1.70.12) already carried the measured spread of the same
 // stretch. marSpreadK is that one factor for the whole game: PRD's 2nd-half ratio at the half → its 4th-quarter ratio from three quarters on,
@@ -15,7 +15,7 @@
 //   §7 the other readers: a reading's own moment (supportOf, tableCheck's marginChance, fillAlts' safer spreads), the combos' draws, a
 //      starter's one-sided game;
 //   §8 the source: constants only — no request, nothing stored.
-//   node tests/v1720xs_unit.js   (RP_FILE=<another copy> runs it against that copy: every check not marked "(guard)" fails on 1.70.12)
+//   node tests/v1730xs_unit.js   (RP_FILE=<another copy> runs it against that copy: every check not marked "(guard)" fails on 1.70.12)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -28,7 +28,7 @@ const NAMES = ['cur', 'marSpreadK', 'MAR_FADE', 'PRD', 'trackPick', 'liveBase', 
 const OPT = { settings: { minConf: 60, totalsHigh: true, learn: true, open: true } };
 const L1 = (src, store = {}) => { const X = load0(NAMES.filter(n => has(src, n)), JSON.parse(JSON.stringify({ ...OPT, ...store })), { src }); for (const n of NAMES) if (!(n in X)) X[n] = /^[A-Z_]+$/.test(n) ? undefined : () => null; return X; }; // (a name a copy lacks: its checks wrong, never the file stopped)
 const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, false, `threw: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`); } check(what, !!r[0], r[1]); };
-const S = L1(SRC), O = L1(noMarK(SRC)); // (O: this very script with the factor off — what every price here is held against, so other parts of 1.72.0 may move a mean without touching these checks; that O is 1.70.12 itself is §5's first guard)
+const S = L1(SRC), O = L1(noMarK(SRC)); // (O: this very script with the factor off — what every price here is held against, so other parts of 1.73.0 may move a mean without touching these checks; that O is 1.70.12 itself is §5's first guard)
 const BASE = '83a2b52', OLDSRC = gitShow(BASE), V = OLDSRC ? L1(OLDSRC) : null; // (1.70.12 on main)
 const near = (x, y, e = 1e-9) => Number.isFinite(x) && Number.isFinite(y) && Math.abs(x - y) <= e, r3 = x => (Number.isFinite(x) ? +x.toFixed(3) : x);
 
@@ -104,11 +104,11 @@ T('(guard) §4 a part not begun, and one that ends before the game does, keep th
   const TOT = [{ market: 'Total Points', pick: 'Under 199.5' }, { market: 'Total Points', pick: 'Over 150.5' }, { market: 'Total Points', pick: 'Over 223.5' }, { market: 'HOM Team Total', pick: 'Over 78.5', team: 'HOM' }, { market: 'HOM Team Total', pick: 'Under 111.5', team: 'HOM' }, { market: 'Will the game go to overtime?', pick: 'Yes' }, { market: '2nd Half Total', pick: 'Over 90.5' }, { market: '4th Quarter Total', pick: 'Under 52.5' }, { market: 'Highest Scoring Half', pick: '2nd Half' }];
   const MAR = [ML, SPR(-3.5), SPR(6.5, 'AWY'), { market: 'HOM Winning Margin 6-10', pick: 'Yes', team: 'HOM' }, PART('2nd Half', -1.5), PART('4th Quarter', -1.5)];
   if (!V) noHistory(check, BASE, '§5 the script with the factor off against 1.70.12');
-  // (1.72.0, the merge: two more parts move a price here, so each is held out where it is, never the check dropped — college's learning step between
-  //  readings (glLearn, tests/v1720m2_unit.js): both builds with nothing learnt; a 4th quarter that stops at regulation (tests/v1720ap_unit.js):
+  // (1.73.0, the merge: two more parts move a price here, so each is held out where it is, never the check dropped — college's learning step between
+  //  readings (glLearn, tests/v1730m2_unit.js): both builds with nothing learnt; a 4th quarter that stops at regulation (tests/v1730ap_unit.js):
   //  against 1.70.12's own regulation-only 4th quarter; its spread in the last 2:00, where a level 4th takes the measured level end
-  //  — tests/v1720mg_unit.js —, left out)
-  else T('(guard) §5 with the factor off (and the review\'s fix round\'s two rules of the overtime, checked in v1720m2_unit 7d and 7h) every price — margins, totals, parts, tip to 0:01, every league — is 1.70.12\'s to its last digit (college with nothing learnt from the game in either; a 4th quarter against 1.70.12\'s regulation-only one): the factor is all that moved', () => { const bad = []; let n = 0;
+  //  — tests/v1730mg_unit.js —, left out)
+  else T('(guard) §5 with the factor off (and the review\'s fix round\'s two rules of the overtime, checked in v1730m2_unit 7d and 7h) every price — margins, totals, parts, tip to 0:01, every league — is 1.70.12\'s to its last digit (college with nothing learnt from the game in either; a 4th quarter against 1.70.12\'s regulation-only one): the factor is all that moved', () => { const bad = []; let n = 0;
     const O5 = L1(noOtRamp(noMarK(SRC))); for (const sp of Object.keys(LG)) { const reg = LG[sp][0] * LG[sp][1] * 60; for (const f of [0.95, 0.7, 0.5, 0.35, 0.2, 300 / reg, 150 / reg, 100 / reg, 60 / reg, 20 / reg, 1 / reg]) for (const M of [0, 2, 8]) { const s = Math.max(1, Math.round(reg * f)), [a, h] = pace(sp, s, M), g = game(sp, s, a, h), rec = recOf(sp, LG[sp][2] - 1, LG[sp][2] + 2);
       const nl = sp.startsWith('ncaa') ? { noLearn: true } : undefined, reg4 = t => (sp !== 'ncaam' && t.market.startsWith('4th Quarter ') ? { ...t, market: t.market.replace('4th Quarter ', '4th Quarter Regulation ') } : t);
       for (const t of [...MAR, ...TOT]) { if (sp !== 'ncaam' && s < 120 && t.market === '4th Quarter Spread') continue; const x = st(O5, sp, g, t, rec, nl), y = st(V, sp, g, reg4(t), rec, nl); n++; if (JSON.stringify(x) !== JSON.stringify(y)) bad.push([sp, s, M, t.market, t.pick, x && x.p, y && y.p]); } } }
@@ -149,5 +149,5 @@ T('§6 a tab that followed the game from the tip shows the measured range at the
 }
 
 // ── §8 the source ──
-T('§8 constants only: the block writes where it was measured, asks nobody for anything and stores nothing; its three lines are written the way tests/_xs.js reads them', () => { const i = SRC.indexOf('/* 1.72.0 (XS) — the whole game\'s margin in play'), j = SRC.indexOf('\n  }\n', SRC.indexOf('function marSpreadK(')) /* (marOwn in it too) */, b = i > 0 && j > i ? SRC.slice(i, j) : ''; return [/Measured offline, once/.test(b) && SRC.split(XS_LINE).length === 2 && SRC.split(XS_PART).length === 2 && SRC.split(XS_OWN).length === 2 && !/realGet|bgGet|GM_\w+\(|askClaude|claudeJson|edgeSend|\bnote\(|noteOnce\(|\bgs\(|gsOk\(|fetch\(/.test(b), b.length]; });
+T('§8 constants only: the block writes where it was measured, asks nobody for anything and stores nothing; its three lines are written the way tests/_xs.js reads them', () => { const i = SRC.indexOf('/* 1.73.0 (XS) — the whole game\'s margin in play'), j = SRC.indexOf('\n  }\n', SRC.indexOf('function marSpreadK(')) /* (marOwn in it too) */, b = i > 0 && j > i ? SRC.slice(i, j) : ''; return [/Measured offline, once/.test(b) && SRC.split(XS_LINE).length === 2 && SRC.split(XS_PART).length === 2 && SRC.split(XS_OWN).length === 2 && !/realGet|bgGet|GM_\w+\(|askClaude|claudeJson|edgeSend|\bnote\(|noteOnce\(|\bgs\(|gsOk\(|fetch\(/.test(b), b.length]; });
 done();

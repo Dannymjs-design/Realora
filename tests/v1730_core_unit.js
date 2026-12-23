@@ -1,6 +1,6 @@
-// 1.72.0 — the one anchored rate every live remainder goes through (anchRate / anchW / anchK / ANCH): the owner's shrink formula,
+// 1.73.0 — the one anchored rate every live remainder goes through (anchRate / anchW / anchK / ANCH): the owner's shrink formula,
 // (n × live + k × prior) / (n + k), and k = Infinity as 1.70.12 to the last digit.
-//   node tests/v1720_core_unit.js   (RP_FILE=<another copy> runs it against that copy — 1.70.12 has none of these names: every check wrong)
+//   node tests/v1730_core_unit.js   (RP_FILE=<another copy> runs it against that copy — 1.70.12 has none of these names: every check wrong)
 const fs = require('fs'), path = require('path');
 const { load, check, done } = require('./_script');
 const SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');

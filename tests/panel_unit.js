@@ -9,7 +9,7 @@
 //  • the Total / Spread tiles show the whole game's line in goals / points — not corners, a half, or one team's total — with its
 //    chance in its grade's colour;
 //  • while a fresh read is made, the reading on screen stays up (with a line saying what's happening) instead of going blank.
-const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n1720'), load = nrLoad(load17); // (1.72.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1720.js)
+const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n1730'), load = nrLoad(load17); // (1.73.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1730.js)
 const { n135 } = require('./_n135'); // (1.35's colours left out — see tests/_n135.js)
 const S = load(['predHtml', 'andMore', 'cur', 'view', 'settings', 'trackPick', 'liveOf', 'slippedOf', 'gradeOf', 'confClass'], { settings: { totalsHigh: false, minConf: 60, auto: true } });
 const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };

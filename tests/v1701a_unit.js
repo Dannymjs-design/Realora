@@ -191,7 +191,7 @@ T('§6 the table is written down as constants with its counts, and asks no one: 
   const opt = { settings: { minConf: 60, totalsHigh: true, learn: true, open: true } }, CAPL = 'const LVL_ML_OT = 0.5;';
   const NOCAP = SRC.includes(CAPL) ? load0(['cur', 'trackPick', 'bpMem'], opt, { src: SRC.replace(CAPL, 'const LVL_ML_OT = 0;') }) : null;
   const { gitShow, noHistory } = require('./_git'), OLDSRC = gitShow('161a0de'), OLD = OLDSRC ? load0(['cur', 'trackPick', 'bpMem'], opt, { src: OLDSRC }) : null;
-  const NOXS = load0(['cur', 'trackPick', 'bpMem'], opt, { src: require('./_xs').noMarK(SRC) }); // (1.72.0 XS: its in-play margin spread off)
+  const NOXS = load0(['cur', 'trackPick', 'bpMem'], opt, { src: require('./_xs').noMarK(SRC) }); // (1.73.0 XS: its in-play margin spread off)
   // a game anywhere in regulation: left — the regulation's seconds left; pa / ph — the reading's projected points
   const atR = (sp, left, a, h, pa, ph, X) => { const [NP, PM] = LG[sp], P = Math.min(NP, Math.floor((NP * PM * 60 - left) / (PM * 60)) + 1), secs = left - (NP - P) * PM * 60;
     const r = at(sp, 60, a, h, 0, X); Object.assign(r.g, { period: P, periodName: String(P), timeRemainingMinutes: Math.floor(secs / 60), timeRemainingSeconds: secs % 60 }); r.rec.pred.projected_points = { away: pa, home: ph };
@@ -207,7 +207,7 @@ T('§6 the table is written down as constants with its counts, and asks no one: 
   if (!OLD) noHistory(check, '161a0de', '§8 the early games against 1.70.0\'s moneyline');
   for (const [sp, left, pa, ph, sc, what] of EARLY) T(`§8 ${what}: HOM's chance 1.70.0's at each score, rising with each HOM point, and no "overtime if it ends level"`, () => {
     if (!OLD) return [true, 'no 161a0de'];
-    // (1.72.0: college's rest between readings is learnt in the anchored form — pace and points a possession, glLearn: the owner's ruling 4 —,
+    // (1.73.0: college's rest between readings is learnt in the anchored form — pace and points a possession, glLearn: the owner's ruling 4 —,
     //  so college is compared with nothing learnt in either build; and the whole game's margin is priced at its measured spread in play —
     //  marSpreadK —, so every league's with that one factor off (NOXS). As it ships the prices still rise, and never say overtime)
     const nl = sp.startsWith('ncaa') ? { noLearn: true } : undefined, now = sc.map(([a, h]) => stR(sp, left, a, h, pa, ph, ML('HOM'))), was = sc.map(([a, h]) => stR(sp, left, a, h, pa, ph, ML('HOM'), NOXS, nl)), old = sc.map(([a, h]) => stR(sp, left, a, h, pa, ph, ML('HOM'), OLD, nl));
@@ -237,7 +237,7 @@ T('§6 the table is written down as constants with its counts, and asks no one: 
             if (t >= 240) { const RF = NOCAP || S, o1 = stR(sp, prev.t, a, h, pts - L / 2, pts + L / 2, ML(side), RF), o2 = stR(sp, t, a, h, pts - L / 2, pts + L / 2, ML(side), RF); ok = !!o1 && !!o2 && Math.abs(f - (o1.p - o2.p)) < 1e-12; if (ok) oldFalls++; } // (a copy with no cap: its own price is the price without it)
             if (!ok) bad.push([sp, lean, side, M, `${a}-${h}`, prev.t, t, r3(100 * prev.p), r3(100 * x.p)]); }
           prev = { p: x.p, t }; } } }
-    return [!bad.length && n > 20000 && worst < 0.0012 /* (1.72.0 XS: under 0.1 point a look before — the margin's spread now stands at the tip's until the measured one falls under it, so a reading's own lean runs off a little faster: 0.111 at most) */, { n, falls: oldFalls, worst: r3(100 * worst), bad: bad.slice(0, 5) }]; });
+    return [!bad.length && n > 20000 && worst < 0.0012 /* (1.73.0 XS: under 0.1 point a look before — the margin's spread now stands at the tip's until the measured one falls under it, so a reading's own lean runs off a little faster: 0.111 at most) */, { n, falls: oldFalls, worst: r3(100 * worst), bad: bad.slice(0, 5) }]; });
   T('(guard) §8 §5\'s basket guard over the whole of regulation: 1, 2 or 3 points by either side never lower the scorer\'s chance, leads 0–5, the reading even and the leader −6, tip-off to 0:01 at the game\'s own score — every league', () => {
     const bad = []; let n = 0;
     for (const sp of Object.keys(LG)) { const [NP, PM, pts] = LG[sp], reg = NP * PM * 60, tl = []; for (let t = reg - 30; t > 150; t -= 60) tl.push(t); for (let t = 150; t >= 1; t -= t > 12 ? 3 : 1) tl.push(t);

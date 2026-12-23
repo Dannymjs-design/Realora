@@ -2,7 +2,7 @@
 // (then id): the oldest 70% (ceil) TUNE, the newest 30% HOLD. A pure function of _chosen.json — files still arriving change nothing; a game
 // whose feed / stats file is missing, or a 0-0 with no plays, is dropped at run time (run2.js counts it), never here.
 // Also bf/split/today.json: today's recorded games (WORK/ev/games) — the watch log's two (ev/watchlog.json) TUNE, the rest HOLD.
-// A holdout's own folder (1.72.0): BF=<folder> node split.js --all-hold [--from=YYYY-MM-DD] [--to=YYYY-MM-DD] → { tune: [], hold: every chosen final },
+// A holdout's own folder (1.73.0): BF=<folder> node split.js --all-hold [--from=YYYY-MM-DD] [--to=YYYY-MM-DD] → { tune: [], hold: every chosen final },
 // with --from / --to only those of these Eastern days (the rest under `left`: in no set — a day fetched for the priors alone), today.json
 // neither read nor written.
 // usage: node split.js [sport,…] [--all-hold] [--from=] [--to=]

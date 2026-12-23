@@ -1,4 +1,4 @@
-// Players' lines at any moment of a finished game, rebuilt STRICT from the feed's own plays (1.72.0, part TA).
+// Players' lines at any moment of a finished game, rebuilt STRICT from the feed's own plays (1.73.0, part TA).
 //   const { plineOf } = require('./pline'); const P = plineOf(sport, finalStats, { game });
 //   for (const p of playsInGameOrder) P.see(p);  …  P.rows({ per, e }) → rows in Real's /stats → playerBoxScores shape at that moment.
 // WHERE THE NUMBERS COME FROM. Each play's `metadata[playerId]` is that player's running line at that moment, in Real's stat-type ids (the
