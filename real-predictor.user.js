@@ -40983,7 +40983,7 @@ Answer with the JSON object described by the response format.`;
     return out.slice(0, 3);
   }
   /** A box's columns for the log and the strip (1.74.0, #114: never one that says nothing — golf's "NaN"). */
-  const sxBoxLine = sv => (sv || []).filter(([, v]) => v != null && !/^(?:NaN|null|undefined)%?$/.test(String(v))).slice(0, 24).map(([l, v]) => [String(l).toUpperCase(), v]);
+  const sxBoxLine = sv => (sv || []).filter(([, v]) => v != null && !/^(?:NaN|null|undefined|)%?$/.test(String(v).trim())).slice(0, 24).map(([l, v]) => [String(l).toUpperCase(), v]);
   /** (1.71.3) The parts a sum is made of in one game → [[short, v], …] | null: whole numbers of his own line, none below 0 (a stack has no
    *  place for a lost yard), adding up to the number drawn exactly. */
   const sxSegOf = (sp, key, g, v) => { const L = v == null ? null : sxX(sp, key).seg; if (!L) return null; const out = L.map(([n, f]) => [n, f(g)]); return out.every(([, x]) => x != null && Number.isFinite(x) && x >= 0) && Math.abs(out.reduce((a, [, x]) => a + x, 0) - v) < 1e-9 ? out : null; };
@@ -41912,7 +41912,7 @@ Answer with the JSON object described by the response format.`;
   /** (1.74.0, #47) How a yes / no stands while it is played, in words, from his box row or the side's score (us, them): "needs 3 more rebounds" of a double-double, "up 5", "no goal yet" — '' where there is nothing to add. */
   function sxTnSay(s, sp, row, sc) {
     if (s.src === 'sc') { if (!sc) return ''; const [a, b] = sc; return s.key === 'win' ? (a > b ? `up ${a - b}` : a < b ? `down ${b - a}` : 'level') : s.key === 'btts' ? (a && b ? 'both have scored' : a || b ? 'one side has scored' : 'neither has scored') : s.key === 'cs' ? (b ? `${b} let in` : 'none let in yet') : ''; }
-    const N = DD_NEED(s.mk); if (N) { const c = ddCounts(sxRow(sxSv(row && row.statValues))); if (!c) return ''; const W = ['point', 'rebound', 'assist', 'steal', 'block'], L = c.map((v, i) => [Math.max(0, 10 - v), W[i]]).sort((a, b) => a[0] - b[0]).slice(0, N).filter(x => x[0] > 0); return L.length ? `needs ${L.map(([n, w]) => `${n} more ${w}${n === 1 ? '' : 's'}`).join(' and ')}` : 'has it'; }
+    const N = DD_NEED(s.mk); if (N) { const c = ddCounts(statMap((row && row.statValues) || [])); if (!c) return ''; const W = ['point', 'rebound', 'assist', 'steal', 'block'], L = c.map((v, i) => [Math.max(0, 10 - v), W[i]]).sort((a, b) => a[0] - b[0]).slice(0, N).filter(x => x[0] > 0); return L.length ? `needs ${L.map(([n, w]) => `${n} more ${w}${n === 1 ? '' : 's'}`).join(' and ')}` : 'has it'; }
     const v = sxValP(s, sp, { sv: sxSv(row && row.statValues) }); return v == null ? '' : s.key === 'cs' ? (v ? 'none let in yet' : 'has let one in') : s.key === 'ags' ? (v ? 'has scored' : 'no goal yet') : s.key === 'atd' ? (v ? 'has scored' : 'no touchdown yet') : '';
   }
   /** (1.71.2, F19) The number in the game on screen, from the box and the score the panel already holds → { v, home, opp, clk, gid, s, … } | null:
@@ -44155,7 +44155,7 @@ Answer with the JSON object described by the response format.`;
     if (was === 'full') q.lnF = q.line; q.line = c === 'full' ? q.lnF ?? null : null; if (c === 'full') q.lnF = null; q.cw = c; return true;
   }
   /** …and another stat, lens or part: its own line; the stretch stays where the engine has it there too, else the whole period. */
-  function sxCwKeep(q) { q.line = null; q.lnF = null; q.pn = undefined; if ((q.cw || 'full') !== 'full') { const m = sxModel(); if (!m || m.cw !== q.cw) q.cw = 'full'; } }
+  function sxCwKeep(q) { q.line = null; q.lnF = null; q.sideX = false; q.pn = undefined; if ((q.cw || 'full') !== 'full') { const m = sxModel(); if (!m || m.cw !== q.cw) q.cw = 'full'; } }
   function sxAct(a, t) {
     const d = (t && t.dataset) || {}, v = d.v;
     if (!/^sx(Line|Snap|Side)$/.test(a)) sxBlur(); sxLnEnd(a);
