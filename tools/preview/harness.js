@@ -159,7 +159,7 @@ async function session(B, { device, games, store = {}, speed = [] }) {
       if (method === 'OPTIONS') return { fulfill: { status: 204, headers: cors, body: '' } };
       const full = u.replace('https://web.realapp.com', '');
       if (method !== 'GET') { S.realNonGet.push(`${method} ${full}`); return { fulfill: { status: 405, headers: cors, body: '{}' } }; }
-      S.realGets++;
+      S.realGets++; if (S.fail && S.fail.test(full)) return { fulfill: { status: 500, contentType: 'application/json', headers: cors, body: '{}' } }; // (S.fail: the paths Real doesn't answer)
       let body = {}; try { body = FX.faces(FX.answer(games, full, S.unknown), full); } catch (e) { S.errs.push(`fixture ${full}: ${e.message}`); }
       return { fulfill: { status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(body) } };
     }

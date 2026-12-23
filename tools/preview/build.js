@@ -226,10 +226,16 @@ V('find-team', 'fnd', '(1.79.0) A side, a side of the line and the line: the gam
 V('find-part', 'fnd', '(1.79.0) A typing slip, a line, a half and a venue at once; a word nothing fits underlined.', true);
 V('find-none', 'fnd', '(1.79.0) Nobody by that name: what was looked through, the button that asks Real, the closest names.', true);
 V('find-real', 'fnd', '(1.79.0) The same after that button: Real\'s rows under their own line.', true);
-V('find-own', 'fnd', '(1.79.0) A word of his own for a player, kept after he picked them for it.', true);
+V('find-own', 'fnd', '(1.79.0) A word of his own for a player, kept after he picked them for it on the screen that asked.', true);
+V('find-ask', 'fnd', '(1.79.0) Nobody by that name anywhere: the screen that asks whose word it is.', true);
+V('find-game', 'fnd', '(1.79.0) Two sides and a line: tonight\'s total, their meetings under it.', true);
+V('find-left', 'fnd', '(1.79.0) Words that can\'t be had: each named with why.', true);
 V('find-wide', 'fnd', '(1.79.0) The same search on a panel 780 px wide: the chart of the row under the pointer at the right.', false);
 V('sched-played', 'sch', '(1.79.0) The schedule over a player\'s page: every game played against the line in hand, what rest and home did to it, tonight\'s game on top.', true);
 V('sched-coming', 'sch', '(1.79.0) A side\'s schedule, what is to come: each opponent with what the earlier meetings came to.', true);
+V('sched-err', 'sch', '(1.79.0) The schedule where Real didn\'t give the side\'s list: Played.', true);
+V('sched-err-coming', 'sch', '(1.79.0) The same on Coming: no number on the tab, the one game known.', true);
+V('sched-years', 'sch', '(1.79.0) A list over two years, last season\'s games under this one\'s: each month with its year.', true);
 V('sched-head', 'sch', '(1.79.0) A side\'s head with the calendar and the star beside the name and the switch under them, three wide keys.', true);
 V('sched-wide', 'sch', '(1.79.0) The schedule on a panel 780 px wide: the button with its word, the sheet at the right.', false);
 V('icon-idle', 'icn', '(1.79.0) The panel folded, nothing to say: on a computer one more item in Real\'s side bar, on a phone a round button.', true);
@@ -387,9 +393,10 @@ async function fndScenario(B, device) {
     await toSearch(S); await steady(); await go('[data-act="sxTn"]');
     for (const [s, star] of [[`${last(a)} 3s`, 1], [`${last(b)} pts`, 1], [`${last(P[2])} reb`, 1], ['lakeport under 224.5', 1], [`${last(P[3])} ast`, 0]]) { await type(s); await go('[data-act="sxPick"][data-i="0"]'); if (star) await go('[data-act="sxSvT"]'); await go('[data-act="sxClose"]'); await go('[data-act="sxFx"]'); }
     await H.inRoot(S.page, r => { const e = r.querySelector('[data-sx]'); e.blur(); return true; }); await capture(S, 'find-empty', { wait: 800 });
-    for (const [n, s] of [['find-typing', `${last(a)} 3s vs riv`], ['find-team', 'lakeport under 224.5'], ['find-part', `${last(b).slice(0, -2)}${last(b).slice(-1)} o24.5 1h home qqq`], ['find-none', 'zorvath reb']]) { await type(s); if (wanted(n, device)) await capture(S, n, { wait: 500 }); }
+    for (const [n, s] of [['find-typing', `${last(a)} 3s vs riv`], ['find-team', 'lakeport under 224.5'], ['find-part', `${last(b).slice(0, -2)}${last(b).slice(-1)} o24.5 1h home qqq`], ['find-game', 'riv vs lkp u220.5'], ['find-left', `${last(b)} double double 24.5 vs lkp`], ['find-none', 'zorvath reb']]) { await type(s); if (wanted(n, device)) await capture(S, n, { wait: 500 }); }
     if (wanted('find-real', device)) { await type('barlow reb'); await go('[data-act="sxAll"]'); await capture(S, 'find-real', { wait: 500 }); }
-    if (wanted('find-own', device)) { await type('the mayor'); await H.sleep(900); await type(last(b)); await go('[data-act="sxPick"][data-i="0"]'); await go('[data-act="sxClose"]'); await type('the mayor'); await capture(S, 'find-own', { wait: 500 }); }
+    if (wanted('find-ask', device)) { await type('the mayor'); await steady(); await capture(S, 'find-ask', { wait: 500 }); }
+    if (wanted('find-own', device)) { await type('the mayor'); await steady(); await go('[data-act="sxPick"][data-i="0"]'); await go('[data-act="sxClose"]'); await type('the mayor'); await capture(S, 'find-own', { wait: 500 }); }
     if (device === 'desktop' && wanted('find-wide', device)) { await H.inRoot(S.page, r => { r.querySelector('.wrap').style.width = '780px'; r.querySelector('.card').style.width = '780px'; return true; }); await type(`${last(a)}`); await H.sleep(500); await type(`${last(a)} 3s`); await capture(S, 'find-wide', { wait: 600 }); }
   } finally { await S.close(); }
 }
@@ -405,6 +412,8 @@ async function schScenario(B, device) {
     if (['sched-played', 'sched-wide'].some(v => wanted(v, device))) { await find(`${p.lastName.toLowerCase()} pts`); await go('[data-act="sxCal"]'); await capture(S, 'sched-played', { wait: 800 }); }
     if (device === 'desktop' && wanted('sched-wide', device)) { await go('[data-act="sxCalX"].sdq'); await H.inRoot(S.page, r => { r.querySelector('.wrap').style.width = '780px'; r.querySelector('.card').style.width = '780px'; return true; }); await go('[data-act="sxCal"]'); await capture(S, 'sched-wide', { wait: 800 }); await H.inRoot(S.page, r => { r.querySelector('.wrap').style.width = ''; r.querySelector('.card').style.width = ''; return true; }); }
     if (wanted('sched-coming', device)) { if (await H.has(S.page, '[data-act="sxCalX"].sdq')) await go('[data-act="sxCalX"].sdq'); await find('lakeport under 224.5'); await go('[data-act="sxCal"]'); await go('[data-act="sxCalP"][data-v="c"]'); await capture(S, 'sched-coming', { wait: 800 }); }
+    if (wanted('sched-years', device)) { if (await H.has(S.page, '[data-act="sxCalX"].sdq')) await go('[data-act="sxCalX"].sdq'); await find('lakeport pts'); await go('[data-act="sxCal"]'); await go('[data-act="sxCalL"]'); await H.inRoot(S.page, r => { const y = r.querySelector('.sdy'); y.scrollTop = y.scrollHeight * 0.48; return true; }); await capture(S, 'sched-years', { wait: 800 }); }
+    if (['sched-err', 'sched-err-coming'].some(v => wanted(v, device))) { S.fail = /^\/teams\/\d+\/sport\/nba\/schedule/; await S.open(nba, 0); await waitIdle(S); await H.sleep(1200); await find(`${p.lastName.toLowerCase()} pts`); await go('[data-act="sxCal"]'); await capture(S, 'sched-err', { wait: 800 }); await go('[data-act="sxCalP"][data-v="c"]'); await capture(S, 'sched-err-coming', { wait: 800 }); S.fail = null; }
     if (wanted('sched-head', device)) { if (await H.has(S.page, '[data-act="sxCalX"].sdq')) await go('[data-act="sxCalX"].sdq'); await S.open(nhl, 0); await H.until(async () => !!S.store['pred:nhl:880442'], 90000); await waitIdle(S); await H.sleep(1200); await find('glaciers'); await capture(S, 'sched-head', { wait: 800 }); }
   } finally { await S.close(); }
 }
