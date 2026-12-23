@@ -197,7 +197,7 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
       tv('nba', 'reb', 'for') === 45 && tv('nba', 'reb', 'against') === 40 && tv('nba', 'treb', 'game') === 85 && tv('nfl', 'td', 'for') === 3 && tv('nhl', 'ppg', 'for') === 2
       && tv('soccer', 'crd', 'for') === 2 && tv('soccer', 'tcrd', 'game') === 4, { reb: tv('nba', 'reb', 'for'), td: tv('nfl', 'td', 'for'), ppg: tv('nhl', 'ppg', 'for'), crd: tv('soccer', 'tcrd', 'game') });
     check('1g each sport\'s parts: NBA / football quarters and halves, men\'s college halves, the NHL\'s periods, those with overtime, soccer\'s halves, baseball\'s 1st inning and F5, tennis\'s 1st set; a baseball player has none',
-      S.SX_PARTS.nba.map(x => x.key).join() === 'full,q1,h1,q2,q3,q4,h2,ot,g' && S.SX_PARTS.ncaam.map(x => x.key).join() === 'full,h1,h2,ot,g' && S.SX_PARTS.nhl.map(x => x.label).join() === 'Full,1P,2P,3P,OT,the game'
+      S.SX_PARTS.nba.map(x => x.key).join() === 'full,q1,h1,q2,q3,q4,h2,ot,g' && S.SX_PARTS.ncaam.map(x => x.key).join() === 'full,h1,h2,ot,g' && S.SX_PARTS.nhl.map(x => x.label).join() === 'Full,1P,2P,3P,OT,SO,the game' /* (1.74.0: hockey's shoot-out beside overtime) */
       && S.SX_PARTS.soccer.map(x => x.key).join() === 'full,h1,h2,g' /* (1.74.0: overtime where the sport has it, and 'g' — the game by the clock, a part only with a stretch on —: never a list's own option) */ && S.SX_PARTS.mlb.map(x => x.key).join() === 'full,i1,f5' && S.SX_PARTS.tennis[1].key === 's1'
       && S.sxStats('mlb', 'p').every(s => !s.parts.length) && S.sxStats('mlb', 't', 'game').find(s => s.key === 'tot').parts.join() === 'i1,f5');
     const so = (sp, k, mk) => JSON.stringify(S.sxStatOf(sp, k, mk));
@@ -333,7 +333,7 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     // a part
     const before = calls.length;
     let p1 = S.sxSeries(sel, { stat: 'pts', part: 'q1' });
-    check('4k points 1Q: each of his last 10 games\' play feeds asked (3 here), the scoring-only view — it carries every point', p1.st === 'ok' && p1.want === 3 && /1Q from Real's play-by-play of the last 3 games/.test(p1.note), p1.note);
+    check('4k points 1Q: each of his last 10 games\' play feeds asked (3 here), the scoring-only view — it carries every point', p1.st === 'ok' && p1.want === 3 && /^1Q from Real's play-by-play \(0 of 3 games read so far\)/.test(p1.note) /* (1.73.0's review, moved: the source with no count of its own — "of the last 3 games" stood under a chart of others) */, p1.note);
     await wait(300); S.sxSeries(sel, { stat: 'pts', part: 'q1' }); await wait(900); p1 = S.sxSeries(sel, { stat: 'pts', part: 'q1' }); // (the page draws again as an answer lands: 1.73.0's own-plays read refused, the feeds are asked at that draw)
     // (1.73.0, #2: his season's own plays are asked first, one read — 404 in this stand-in Real, so the page goes on by each game's feed as before)
     const OWN = /\/plays\/recent\?/, feeds = calls.slice(before).map(c => c.p).filter(p => !OWN.test(p));
