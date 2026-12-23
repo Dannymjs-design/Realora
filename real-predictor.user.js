@@ -44685,7 +44685,6 @@ Answer with the JSON object described by the response format.`;
     return true;
   }
   /** Games he scrolls to: their lines are asked for as they come into view. */
-  try { window.addEventListener('resize', () => { try { hmKick(); } catch { /* at the next draw */ } }, { passive: true }); } catch { /* no page */ }
   let hmScT = 0;
   function hmScroll() { if (hmScT || !hmShown()) return; hmScT = setTimeout(() => { hmScT = 0; try { if (!hmOn()) return; const B = ui.body.getBoundingClientRect(); let n = 0; for (const el of ui.body.querySelectorAll('[data-hmg]')) { const r = el.getBoundingClientRect(); if (r.bottom < B.top || r.top > B.bottom + 200) continue; const g = hmG(el.dataset.hmg); if (g && !hmBegun(g) && !HM_NOPL.test(g.sp) && !hmByTap(g.sp) && !HM.want.has(g.id) && !hmLines(g)) { HM.want.add(g.id); n++; } } if (n) { hmPump(); hmKick(); } } catch { /* at the next scroll */ } }, 250); }
   /** What of this screen stands outside its page: the Filter button in the search bar, the wide panel, the field's own first page. Asked after every draw. */
@@ -51796,7 +51795,8 @@ Answer with the JSON object described by the response format.`;
     } catch { /* the next second */ }
   }
   setInterval(() => { icTick(); }, 1000);
-  try { window.addEventListener('resize', () => { if (host) icLook(); }, { passive: true }); } catch { /* the next second */ }
+  /** The window's size changed: both panels in their place, the button and the main screen drawn for it — one listener for the lot. */
+  try { window.addEventListener('resize', () => { if (!host && !d2Root) return; try { if (host && root) { panelPlace(root.querySelector('.wrap'), settings.panelPos); fitBody(); } if (d2Root) { panelPlace(d2Root.querySelector('.wrap'), settings.d2Pos); d2Fit(); } } catch { /* none */ } try { if (host) icLook(); } catch { /* the next second */ } try { hmKick(); } catch { /* at the next draw */ } }, { passive: true }); } catch { /* no window */ }
   const winWH = () => [(typeof window !== 'undefined' && +window.innerWidth) || 1280, (typeof window !== 'undefined' && +window.innerHeight) || 800];
   /** A panel's size as the barrier reads it: w its width, fixed its height without its list (the head, the bars above the list), minB
    *  the least of its list kept in view when open. Without a laid-out panel (or a test's stand-in): 420 wide, a 44 px head. */
@@ -51866,7 +51866,6 @@ Answer with the JSON object described by the response format.`;
     };
     document.addEventListener('pointerup', up, true);
     document.addEventListener('pointercancel', up, true);
-    try { window.addEventListener('resize', () => { try { if (host && root) { panelPlace(root.querySelector('.wrap'), settings.panelPos); fitBody(); } if (d2Root) { panelPlace(d2Root.querySelector('.wrap'), settings.d2Pos); d2Fit(); } } catch { /* none */ } }, { passive: true }); } catch { /* no window */ }
   }
   const dragTap = () => Date.now() - dragEnd < 450; // (the click a drag ends with is no tap)
   function panelBack() { settings.panelPos = null; saveSettings(); if (root) panelPlace(root.querySelector('.wrap'), null); fitBody(); }
