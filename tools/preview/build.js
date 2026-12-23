@@ -96,6 +96,9 @@ V('sx-player-1q-3m', 'sx', '🔍 (1.74.0) His 1st quarter with 3 minutes at each
 V('sx-player-last5', 'sx', '🔍 (1.74.0) The last 5 minutes of the game, picked from the Period list.', true);
 V('sx-player-ot', 'sx', '🔍 (1.74.0) Overtime, picked from the Period list: only the games that went to it.', true);
 V('sx-team-first5', 'sx', '🔍 (1.74.0) An NBA side\'s games by the clock: both sides\' total points in the first 5 minutes.', true);
+V('sx-team-so', 'sx', '🔍 (1.74.0) An NHL side\'s shoot-outs, picked from the Period list: its record, goals and tries both ways, who takes them, the goalie — plain numbers, no line.', true);
+V('sx-team-win-nhl', 'sx', '🔍 (1.74.0) An NHL side\'s wins, its record past regulation under the chart.', true);
+V('sx-player-so', 'sx', '🔍 (1.74.0) A skater\'s shoot-outs, opened by his name in his side\'s table.', true);
 V('sx-team-1q-early', 'sx', '🔍 (1.72.0) A team\'s 1st quarter by the clock: its first 6 minutes only, from Real\'s score minute by minute.', true);
 V('sx-player-live', 'sx', '🔍 (1.72.0) A player while his game is on: the reading\'s projection and where the panel has him on track for now.', true);
 V('sx-player-foul', 'sx', '🔍 (1.73.0) The same game later: he has fouled out — what he ended with, and what that makes of the line.', true);
@@ -396,8 +399,10 @@ async function sxScenario(B, device) {
       await toSearch(S); await steady(); await team(new RegExp(T.ncaam[1].name)); await sxGo('[data-act="sxLens"][data-v="game"]'); await sxGo('[data-act="sxStat"][data-v="tot"]'); await quarter('h1'); await capture(S, 'sx-cbb-1h-live', { wait: 1000 }); cbb.phase = 'pre';
     }
     // ---- an NHL side's own numbers
-    if (wanted('sx-team-for', device) || wanted('sx-nhl-3p-late', device)) { await opened(nhl); await toSearch(S); await steady(); await team(new RegExp(T.nhl[0].name)); await capture(S, 'sx-team-for', { wait: 1000 });
-      if (wanted('sx-nhl-3p-late', device)) { await quarter('p3'); await sxGo('[data-act="sxCw"][data-v="l"]'); await capture(S, 'sx-nhl-3p-late', { wait: 1000 }); } }
+    if (['sx-team-for', 'sx-nhl-3p-late', 'sx-team-so', 'sx-team-win-nhl', 'sx-player-so'].some(v => wanted(v, device))) { await opened(nhl); await toSearch(S); await steady(); await team(new RegExp(T.nhl[0].name)); await capture(S, 'sx-team-for', { wait: 1000 });
+      if (wanted('sx-nhl-3p-late', device)) { await quarter('p3'); await sxGo('[data-act="sxCw"][data-v="l"]'); await capture(S, 'sx-nhl-3p-late', { wait: 1000 }); await quarter('full'); }
+      if (wanted('sx-team-win-nhl', device)) { await sxGo('[data-act="sxLens"][data-v="game"]'); await sxGo('[data-act="sxStat"][data-v="win"]'); await capture(S, 'sx-team-win-nhl', { wait: 1000 }); await sxGo('[data-act="sxLens"][data-v="for"]'); }
+      if (wanted('sx-team-so', device) || wanted('sx-player-so', device)) { await quarter('so'); await capture(S, 'sx-team-so', { wait: 1500 }); if (wanted('sx-player-so', device)) { await sxGo('[data-act="sxLk"][data-so="g"]'); await capture(S, 'sx-player-so', { wait: 1500 }); } } } // (1.74.0)
     // ---- a soccer side: both teams to score
     if (wanted('sx-soccer-team', device) || wanted('sx-soccer-2h-late', device)) { await opened(soc); await toSearch(S); await steady(); await team(new RegExp(T.soccer[1].name)); await sxGo('[data-act="sxLens"][data-v="game"]'); await sxGo('[data-act="sxStat"][data-v="btts"]'); await capture(S, 'sx-soccer-team', { wait: 1000 });
       if (wanted('sx-soccer-2h-late', device)) { await sxGo('[data-act="sxLens"][data-v="for"]'); await quarter('h2'); await sxGo('[data-act="sxCw"][data-v="l"]'); await capture(S, 'sx-soccer-2h-late', { wait: 1000 }); } } // (1.72.0)

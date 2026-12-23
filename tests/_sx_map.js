@@ -665,9 +665,27 @@ mlb t NYY | F3 Moneyline | NYY | miss
 mlb t NYY | F7 Moneyline | NYY | miss
 mlb t NYY | F5 Moneyline | NYY | NYY win f5@0.5 o
 nhl t VGK | 1P Moneyline | VGK | VGK win p1@0.5 o
-nhl t VGK | Regular Time Moneyline | VGK | miss
-nhl t VGK | 60 Min Moneyline | VGK | miss
-nhl t VGK | Moneyline (Reg. Time) | VGK | miss
+nhl t VGK | Regular Time Moneyline | VGK | VGK wrg@0.5 o
+nhl t VGK | 60 Min Moneyline | VGK | VGK wrg@0.5 o
+nhl t VGK | Moneyline (Reg. Time) | VGK | VGK wrg@0.5 o
+nhl t VGK | 60 Minute Line | VGK - No | VGK wrg@0.5 u
+nhl t game | 3-Way Moneyline | Draw | gto@0.5 o
+nhl t game | Regulation Winner | Tie | gto@0.5 o
+nhl t game | Will the game go to overtime? | Yes | gto@0.5 o
+nhl t game | Overtime | Yes | gto@0.5 o
+nhl t game | Overtime | No | gto@0.5 u
+nhl t game | Overtime Yes/No | No Overtime | gto@0.5 u
+nhl t game | Overtime | Over 0.5 | gto@0.5 o
+nhl t game | Overtime | Under 0.5 | gto@0.5 u
+nhl t game | Shootout | Yes | gso@0.5 o
+nhl t game | Will there be a shootout? | No | gso@0.5 u
+nhl t game | No Overtime | Yes | gto@0.5 u
+nhl t game | No Overtime | No | gto@0.5 o
+nhl t game | Overtime | VGK | miss
+nhl t VGK | To Win in Overtime | VGK | miss
+nhl t VGK | Shootout Winner | VGK | miss
+nba t game | Will there be overtime? | No | gto@0.5 u
+nba t game | Overtime | Yes | gto@0.5 o
 # 6 a period said short
 nhl t game | 1P Total | Over 1.5 | tot p1@1.5 o
 nhl t game | Total Goals P1 | Under 1.5 | tot p1@1.5 u
@@ -922,5 +940,11 @@ const NEW174 = [
 for (const [q, want, L] of NEW174) for (const mk of L.split(' | ')) { const [sp, k, o] = q.split('|');
   if (want !== 'miss') for (const key of new Set([q, `${sp}|${k}|*`])) { const D = MAP[key]; if (D && D.miss) D.miss = D.miss.split(' | ').filter(x => x !== mk).join(' | '); }
   const D = (MAP[q] ||= {}); D[want] = D[want] ? `${D[want]} | ${mk}` : mk; }
+/* 1.74.0, the shoot-outs (the owner, Dec 23 2026: "Lets also add shootout stats for teams"): how a game ends is a number of a side's games now — whether it goes to overtime, whether a shoot-out settles it, hockey's 60-minute win —, so these
+ * open it. Who wins there, who scores in it, a total of regulation alone, a shutout: still no stat here is that. */
+for (const [q, want, L] of [['nba|t|*', 'gto game', 'Overtime | Will there be overtime? | Go to Overtime | Overtime Yes/No | Game goes to OT'], ['nfl|t|*', 'gto game', 'Will There Be Overtime'], ['nhl|t|*', 'gto game', 'Overtime | Game to Go to Overtime | OT Yes/No | Will the game go to overtime? | Overtime or Shootout | OT/SO'],
+  ['nhl|t|*', 'gso game', 'Shootout | Shoot-Out Yes / No | Will there be a shootout? | Game decided by a Shootout'], ['nhl|t|*', 'wrg game', 'Moneyline (Regulation) | To Win in Regulation | 60 Minute Line | 60-Minute Winner | 60 Min ML | Regulation Winner | Regulation Line | 3-Way Moneyline | Regular Time Moneyline | Moneyline (Reg. Time)'],
+  ['nhl|t|*', 'miss', 'Shootout Winner | Win in a Shootout | Win in Overtime or Shootout | Overtime Winner | First Goal in Overtime | Regulation Total | Regulation Tie | 2nd Overtime | Penalty Shootout'], ['nba|t|*', 'miss', 'Shootout | Overtime Winner | Double Overtime | Highest Scoring Overtime'], ['soccer|t|*', 'miss', 'Shootout | Overtime']]) for (const mk of L.split(' | ')) {
+  const D = (MAP[q] ||= {}); if (want !== 'miss' && D.miss) D.miss = D.miss.split(' | ').filter(x => x !== mk).join(' | '); D[want] = D[want] ? `${D[want]} | ${mk}` : mk; }
 for (const D of Object.values(MAP)) if (D.miss === '') delete D.miss;
 module.exports = { TEAMS, MAP, CARDS };
