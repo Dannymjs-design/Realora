@@ -228,6 +228,10 @@ V('find-none', 'fnd', '(1.79.0) Nobody by that name: what was looked through, th
 V('find-real', 'fnd', '(1.79.0) The same after that button: Real\'s rows under their own line.', true);
 V('find-own', 'fnd', '(1.79.0) A word of his own for a player, kept after he picked them for it.', true);
 V('find-wide', 'fnd', '(1.79.0) The same search on a panel 780 px wide: the chart of the row under the pointer at the right.', false);
+V('sched-played', 'sch', '(1.79.0) The schedule over a player\'s page: every game played against the line in hand, what rest and home did to it, tonight\'s game on top.', true);
+V('sched-coming', 'sch', '(1.79.0) A side\'s schedule, what is to come: each opponent with what the earlier meetings came to.', true);
+V('sched-head', 'sch', '(1.79.0) A side\'s head with the calendar and the star beside the name and the switch under them, three wide keys.', true);
+V('sched-wide', 'sch', '(1.79.0) The schedule on a panel 780 px wide: the button with its word, the sheet at the right.', false);
 V('icon-idle', 'icn', '(1.79.0) The panel folded, nothing to say: on a computer one more item in Real\'s side bar, on a phone a round button.', true);
 V('icon-reading', 'icn', '(1.79.0) The same while a reading is made: a ring filled by its step.', true);
 V('icon-ready', 'icn', '(1.79.0) A reading is in: a blue dot until the panel is opened.', true);
@@ -387,6 +391,21 @@ async function fndScenario(B, device) {
     if (wanted('find-real', device)) { await type('barlow reb'); await go('[data-act="sxAll"]'); await capture(S, 'find-real', { wait: 500 }); }
     if (wanted('find-own', device)) { await type('the mayor'); await H.sleep(900); await type(last(b)); await go('[data-act="sxPick"][data-i="0"]'); await go('[data-act="sxClose"]'); await type('the mayor'); await capture(S, 'find-own', { wait: 500 }); }
     if (device === 'desktop' && wanted('find-wide', device)) { await H.inRoot(S.page, r => { r.querySelector('.wrap').style.width = '780px'; r.querySelector('.card').style.width = '780px'; return true; }); await type(`${last(a)}`); await H.sleep(500); await type(`${last(a)} 3s`); await capture(S, 'find-wide', { wait: 600 }); }
+  } finally { await S.close(); }
+}
+/** (1.79.0) The schedule: a guard of tonight's NBA game with the search's words, his side's total, an NHL side with the widest letters for keys. */
+async function schScenario(B, device) {
+  const T = FX.TEAMS, W = t => ({ ...t, key: 'WMH' }), V2 = t => ({ ...t, key: 'CBW' }), nba = FX.makeGame({ sport: 'nba', id: 880441, away: T.nba[0], home: T.nba[1], T0, deep: true }), nhl = FX.makeGame({ sport: 'nhl', id: 880442, away: V2(T.nhl[0]), home: W(T.nhl[1]), T0, deep: true });
+  const S = await H.session(B, { device, games: [nba, nhl], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } } });
+  const sxText = () => H.inRoot(S.page, r => (r.querySelector('.card') || {}).innerText || ''), steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
+  const go = async sel => { if (!(await H.click(S.page, sel))) console.log(`   (the schedule: ${sel} not found)`); await H.sleep(400); await steady(); };
+  const find = async s => { await toSearch(S); await steady(); await H.inRoot(S.page, (r, s) => { const e = r.querySelector('[data-sx]'); e.focus(); e.value = s; e.dispatchEvent(new Event('input', { bubbles: true, composed: true })); return true; }, s); await H.sleep(700); await go('[data-act="sxPick"][data-i="0"]'); };
+  try {
+    S.latency = 200; await S.open(nba, 0); await H.until(async () => !!S.store['pred:nba:880441'], 90000); await waitIdle(S); await H.sleep(1200); const p = nba.players.find(x => x.teamId === T.nba[1].id);
+    if (['sched-played', 'sched-wide'].some(v => wanted(v, device))) { await find(`${p.lastName.toLowerCase()} pts`); await go('[data-act="sxCal"]'); await capture(S, 'sched-played', { wait: 800 }); }
+    if (device === 'desktop' && wanted('sched-wide', device)) { await go('[data-act="sxCalX"].sdq'); await H.inRoot(S.page, r => { r.querySelector('.wrap').style.width = '780px'; r.querySelector('.card').style.width = '780px'; return true; }); await go('[data-act="sxCal"]'); await capture(S, 'sched-wide', { wait: 800 }); await H.inRoot(S.page, r => { r.querySelector('.wrap').style.width = ''; r.querySelector('.card').style.width = ''; return true; }); }
+    if (wanted('sched-coming', device)) { if (await H.has(S.page, '[data-act="sxCalX"].sdq')) await go('[data-act="sxCalX"].sdq'); await find('lakeport under 224.5'); await go('[data-act="sxCal"]'); await go('[data-act="sxCalP"][data-v="c"]'); await capture(S, 'sched-coming', { wait: 800 }); }
+    if (wanted('sched-head', device)) { if (await H.has(S.page, '[data-act="sxCalX"].sdq')) await go('[data-act="sxCalX"].sdq'); await S.open(nhl, 0); await H.until(async () => !!S.store['pred:nhl:880442'], 90000); await waitIdle(S); await H.sleep(1200); await find('glaciers'); await capture(S, 'sched-head', { wait: 800 }); }
   } finally { await S.close(); }
 }
 async function gameScenario(B, device, sport, id) {
@@ -952,6 +971,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('mlist', device)) jobs.push([`a 13-game list (${device})`, () => mlistScenario(B, device)]);
     if (scenWanted('mhome', device)) jobs.push([`many lists kept (${device})`, () => mhomeScenario(B, device)]);
     if (scenWanted('fnd', device)) jobs.push([`the search (${device})`, () => fndScenario(B, device)]); // (1.79.0)
+    if (scenWanted('sch', device)) jobs.push([`the schedule (${device})`, () => schScenario(B, device)]); // (1.79.0)
     if (scenWanted('icn', device)) jobs.push([`the folded panel's button (${device})`, () => icnScenario(B, device)]); // (1.79.0)
     if (scenWanted('mpick', device)) jobs.push([`the picker's free look (${device})`, () => mpickScenario(B, device)]);
     if (scenWanted('sx', device)) jobs.push([`the stat explorer (${device})`, () => sxScenario(B, device)]);

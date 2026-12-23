@@ -554,6 +554,8 @@ function deepSchedule(fx, team, season) {
     const other = team.id === fx.a.id ? fx.h : fx.a, home = team.id === fx.h.id, opp = deepOpps(fx)[team.id % 3];
     put(fx.T0, { type: 'game', gameId: fx.id, status: 'scheduled', opponent: T3(other), venueLabel: home ? 'vs' : '@', dateTime: new Date(fx.T0).toISOString(), dateLabel: lab(fx.T0) });
     put(fx.T0 + 2.5 * 864e5, { type: 'game', gameId: fx.id + 7, status: 'scheduled', opponent: T3(opp), venueLabel: '@', dateTime: new Date(fx.T0 + 2.5 * 864e5).toISOString(), dateLabel: lab(fx.T0 + 2.5 * 864e5) });
+    const O = deepOpps(fx), D = fx.sport === 'soccer' ? [7, 10, 14] : /^(?:nfl|ncaaf)$/.test(fx.sport) ? [9.5, 16.5, 23.5] : [3.5, 6, 7, 10]; // (1.79.0: what the schedule's sheet lists as coming, a back-to-back among them)
+    D.forEach((x, i) => { const t = fx.T0 + x * 864e5, o = O[(team.id + i + 1) % O.length]; put(t, { type: 'game', gameId: fx.id + 8 + i, status: 'scheduled', opponent: T3(o), venueLabel: i % 2 ? '@' : 'vs', dateTime: new Date(t).toISOString(), dateLabel: lab(t) }); });
   }
   const recTxt = a => (fx.sport === 'soccer' ? `${a[0]}-${a[2]}-${a[1]}` : `${a[0]}-${a[1]}${fx.sport === 'nhl' ? `-${a[3]}` : ''}`); // (1.75.0: hockey's three, as Real writes them)
   return { schedule: { season: last ? 2025 : 2026, summary: { stats: [{ id: 'overall', value: recTxt(rec.all) }, { id: 'home', value: recTxt(rec.home) }, { id: 'away', value: recTxt(rec.away) }] },
