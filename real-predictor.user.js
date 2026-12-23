@@ -45557,9 +45557,9 @@ Answer with the JSON object described by the response format.`;
   const sxWhArg = (m, line) => (!m || m.pf || m.none || m.plain || m.fill || !m.st || m.kind === 'bin' || !m.cg.length || line == null ? null : { s: m.st, part: m.part, cw: m.cw !== 'full' ? m.cw : null, mn: m.mn, lens: m.lens, line, games: m.cg, raw: m.sp === 'tennis' ? gid => sxWhRaw(m, gid) : null });
   const sxWhRaw = (m, gid) => { for (const l of sxWhLists(m.sel, m.cg).L) { const g = l.g.find(x => String(x.gid) === String(gid)); if (g) return g; } return null; };
   /** …and its answer, kept a line at a time while the games on the page and what this tab holds stand: − and + read nothing and count again. */
-  const sxWhMs = new WeakMap(), sxWhLn = m => (m.lh ? 'own' : m.line);
+  const sxWhMs = { k: '', M: new Map() }, sxWhLn = m => (m.lh ? 'own' : m.line), sxCgK = new WeakMap(), sxCgOf = m => { if (!sxCgK.has(m.cg)) sxCgK.set(m.cg, `${m.k}|${m.sp}|${m.sel.id}|${sxVer}|${m.cg.map(g => `${g.gid}:${g.v}:${g.ln ?? ''}`).join()}`); return sxCgK.get(m.cg); }; // (the page's games by what they are: a draw makes them again)
   function sxWhR(m, line = sxWhLn(m)) {
-    const o = sxWhArg(m, line); if (!o) return null; let M = sxWhMs.get(m.cg); if (!M) sxWhMs.set(m.cg, (M = new Map())); const k = [m.st.key, m.lens, m.part, m.cwk, line, sxVer].join('|');
+    const o = sxWhArg(m, line); if (!o) return null; const c = sxCgOf(m); if (sxWhMs.k !== c) { sxWhMs.k = c; sxWhMs.M = new Map(); } const M = sxWhMs.M, k = [m.st.key, m.lens, m.part, m.cwk, line].join('|');
     if (!M.has(k)) { let r = null; try { r = sxWhRd(m.sel, o); } catch { r = null; } M.set(k, r && r.rows.length ? r : null); } return M.get(k);
   }
   /** The reads its moments need, once he has asked for them (q.wh: of which kind — another kind waits for its own tap), and every game of the window after the second one (q.wha). */
@@ -45665,9 +45665,9 @@ Answer with the JSON object described by the response format.`;
   const sxOaOn = m => m.part === 'ot' && !!m.q.oa && !!m.fu && m.fu.size > m.pool.length;
   function sxChG(m) { if (!sxOaOn(m)) return m.cg; const by = new Map(m.pool.map(g => [String(g.gid), g])); return [...m.fu.values()].map(g => by.get(String(g.gid)) || { ...g, v: null, ax: false, seg: undefined, cut: null, nt: 1 }); }
   /** One game's box line by the part on screen (sxPtLine), kept while the page's games and what this tab holds stand. */
-  const sxPtMs = new WeakMap();
+  const sxPtMs = { k: '', by: new Map(), X: null, A: null };
   function sxPtFor(m, g) {
-    let M = sxPtMs.get(m.cg); const k = `${m.part}|${m.cwk}|${sxVer}`; if (!M || M.k !== k) { let X = null, A = null; try { X = sxWhLists(m.sel, m.pool); A = sxWhAx(m.sp, m.part, m.cw !== 'full' ? m.cw : null, m.mn, m.sp === 'tennis' ? 3 : 0, m.k === 't'); } catch { X = null; } sxPtMs.set(m.cg, (M = { k, X, A, by: new Map() })); }
+    const M = sxPtMs, k = `${m.k}|${m.sp}|${m.sel.id}|${m.qe.sea}|${m.part}|${m.cwk}|${sxVer}`; if (M.k !== k) { let X = null, A = null; try { X = sxWhLists(m.sel, m.pool); A = sxWhAx(m.sp, m.part, m.cw !== 'full' ? m.cw : null, m.mn, m.sp === 'tennis' ? 3 : 0, m.k === 't'); } catch { X = null; } Object.assign(M, { k, X, A, by: new Map() }); }
     const id = String(g.gid); if (!M.by.has(id)) { let r = { in: [], out: g.box || [] }; try { if (M.X) r = sxPtLine(m.sel, g, M.A, M.X); } catch { /* the whole game's */ } M.by.set(id, r); } return M.by.get(id);
   }
   /** The words under a period's bars: its share of the game on the nights it came in, and overtime's own — how many games had one, what there was in them, and the other way to look at it. */
