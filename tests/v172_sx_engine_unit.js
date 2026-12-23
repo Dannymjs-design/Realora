@@ -10,6 +10,8 @@
 //  4. sxSeries / sxPace through a stand-in Real: the shapes, the words, a trade, no read the period view doesn't make, what the tab keeps;
 //  5. sxProjOf: the numbers the Projections tab shows, before the game and in play; none where there is none; nothing written; sxSnaps' "Proj";
 //  6. a card's tapped words that name another stat than its market's (its re-check): none opened, whichever yes / no it is.
+// Moved by 1.74.0 (the owner, Dec 23 2026: "also first xm last xm"): a stretch's length is his own, X whole minutes at both ends with the middle between them, so "Last 2m" is the last
+// stretch with X = 2 — said here as before, 'c', and asked as that (W2) —; football's 7:30, no whole minute, became 5 with the middle 5 left; a side's marks are a flat list by the minute.
 // Its two reviews' checks (2i–2l, 3e–3h, 4m–4p, 5t–5ab, 6d) fail on b20df4e, 1.72.0 as they read it, unless their name says "guard"; 5c and 5p moved with them (see there).
 const { load, check, done } = require('./_script');
 const fs = require('fs'), path = require('path');
@@ -23,6 +25,7 @@ const T = async (name, f) => { let ok = false, d; try { [ok, d] = await f(); } c
 const rng = seed => () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
 
 /* ---- made-up games: the plays, the final box and the score frames of one game, and — counted here, never by the script — who had what in which stretch */
+const X0 = { nba: 6, wnba: 5, ncaaw: 5, ncaam: 10, nhl: 10, nfl: 5, ncaaf: 5 }; // (1.74.0: X to start with, in minutes)
 const LEN = { nba: 720, wnba: 600, ncaaw: 600, ncaam: 1200, nhl: 1200, nfl: 900, ncaaf: 900 }, REG = { nba: 4, wnba: 4, ncaaw: 4, ncaam: 2, nhl: 3, nfl: 4, ncaaf: 4 };
 const HOOP = /^(nba|wnba|ncaam|ncaaw)$/, mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const AWAY = 1, HOME = 2, PL = { 101: 1, 102: 1, 103: 1, 201: 2, 202: 2, 203: 2 };
@@ -33,7 +36,7 @@ function mk(sp, seed, o = {}) {
   for (const x of o.at || []) ev.push(x);
   ev.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
   let id = 1000, a = 0, h = 0; const rl = {}, pp = {}, frames = [], done = {};
-  const half = (p, c) => `${p}${p > N ? 'x' : c >= L / 2 ? 'f' : 'l'}`, cnt = (pid, p, c, k, n = 1) => { for (const w of [`${p}`, half(p, c), ...(p <= N && c < 120 ? [`${p}c`] : [])]) ((truth[pid] ||= {})[w] ||= {})[k] = (truth[pid][w][k] || 0) + n; (tot[pid] ||= {})[k] = (tot[pid][k] || 0) + n; };
+  const half = (p, c) => `${p}${p > N ? 'x' : c >= L - 60 * X0[sp] ? 'f' : c < 60 * X0[sp] ? 'l' : 'm'}`, cnt = (pid, p, c, k, n = 1) => { for (const w of [`${p}`, half(p, c), ...(p <= N && c < 120 ? [`${p}c`] : [])]) ((truth[pid] ||= {})[w] ||= {})[k] = (truth[pid][w][k] || 0) + n; (tot[pid] ||= {})[k] = (tot[pid][k] || 0) + n; };
   const score = (tid, p, c, n) => { if (tid === AWAY) a += n; else h += n; const x = (truth[`t${tid}`] ||= {}); for (const w of [`${p}`, half(p, c), ...(p <= N && c < 120 ? [`${p}c`] : [])]) x[w] = (x[w] || 0) + n; (per[p - 1] ||= [0, 0])[tid - 1] += n; };
   for (const [p, c, k, pid] of ev) {
     const tid = PL[pid], mate = +pick(Object.keys(PL).filter(x => PL[x] === tid && +x !== pid)), foe = +pick(Object.keys(PL).filter(x => PL[x] !== tid));
@@ -72,21 +75,22 @@ const TB = [1, 2].map(t => ({ teamId: t, statValues: SV({ yds: 300, sot: 4 }) })
 const PARTS = { q: ['q1', 'q2', 'q3', 'q4'], h: ['h1', 'h2'], p: ['p1', 'p2', 'p3'] }, partsOf = sp => (sp === 'ncaam' ? PARTS.h : sp === 'nhl' ? PARTS.p : PARTS.q);
 
 /* ---- what the tests ask of the script (a copy without 1.72.0's names answers "none", it doesn't crash) */
-const has = n => SRC.includes(`  function ${n}(`);
+const has = n => SRC.includes(`  function ${n}(`), W2 = x => (x === 'c' ? ['l', 2] : [x]); // (1.74.0: the last 2 minutes are the last stretch with X = 2)
 const NAMES = ['sxFeedParse', 'sxBoxParse', 'sxValPart', 'sxStatBy', 'sxStats', 'propValue', 'sxFn', 'sxSeries', 'sxPace', 'sxCwin', 'sxWinSc', 'sxPartSc', 'sxProjOf', 'sxSnaps', 'sxCarry', 'sxResolve', 'sxAsk', 'sxPickN', 'sxMem', 'sxSize', 'sxEnt', 'sxTeammates', 'sxSv', 'projLive', 'predHtml', 'cur', 'view', 'wrappedFetch',
   'pjMem', 'trdMem', 'trdPMem', 'bandMem', 'holdMem', 'glideMem', 'sldMem', 'ppMem', 'ladHoldMem', 'lbSeen', 'floorMem', 'benchMem', 'gtMem', 'pushMem', 'csMem', 'trackPick', 'tickAt', 'sxCardRef', 'sxCardOf', 'sxProjWhy', 'sxMarks'].map(n => (new RegExp(`(?:function|const|let) ${n}\\b|, ${n} = `).test(SRC) ? n : `~${n}`));
 
 (async () => {
   const S = load(NAMES, {}, { file: process.env.RP_FILE || undefined, setTimeout: ST });
+  const WS = (sp, b, g, p, x) => S.sxWinSc(sp, b, g, p, ...W2(x));
   const cwin = (...a) => (has('sxCwin') ? S.sxCwin(...a) : null), keys = (sp, p, k) => { const r = cwin(sp, p, k); return r ? r.map(w => w.lab).join(' | ') : 'none'; };
 
   /* ======== 1. the stretches */
-  await T('1a sxCwin: the NBA 6m, the WNBA and women\'s college 5m, men\'s college halves and the NHL 10m, football 7:30, each with the last 2 minutes; soccer 15\' with none', () => {
+  await T('1a sxCwin: the NBA 6m, the WNBA and women\'s college 5m, men\'s college halves and the NHL 10m, football 5m with the middle 5 between; soccer 15\' and the middle 15 (1.74.0)', () => {
     const got = [['nba', 'q1'], ['wnba', 'q4'], ['ncaaw', 'q2'], ['ncaam', 'h2'], ['nhl', 'p3'], ['nfl', 'q4'], ['ncaaf', 'q1'], ['soccer', 'h2']].map(([sp, p]) => keys(sp, p, 'p'));
-    return [J(got) === J(['Full 1Q | First 6m | Last 6m | Last 2m', 'Full 4Q | First 5m | Last 5m | Last 2m', 'Full 2Q | First 5m | Last 5m | Last 2m', 'Full 2H | First 10m | Last 10m | Last 2m', 'Full 3P | First 10m | Last 10m | Last 2m', 'Full 4Q | First 7:30 | Last 7:30 | Last 2m', 'Full 1Q | First 7:30 | Last 7:30 | Last 2m', "Full 2H | First 15' | Last 15'"]), got];
+    return [J(got) === J(['Full 1Q | First 6m | Last 6m', 'Full 4Q | First 5m | Last 5m', 'Full 2Q | First 5m | Last 5m', 'Full 2H | First 10m | Last 10m', 'Full 3P | First 10m | Last 10m', 'Full 4Q | First 5m | Middle 5m | Last 5m', 'Full 1Q | First 5m | Middle 5m | Last 5m', "Full 2H | First 15' | Middle 15' | Last 15'"]), got];
   });
   await T('1b …a half made of quarters keeps the quarters\' length: the 1st half\'s first 6m is the 1st quarter\'s, its last 6m the 2nd quarter\'s', () => {
-    const g = mk('nba', 71), sum = 0; return [keys('nba', 'h1', 'p') === 'Full 1H | First 6m | Last 6m | Last 2m' && keys('wnba', 'h2', 't') === 'Full 2H | First 5m | Last 5m | Last 2m' && keys('nfl', 'h1', 'p') === 'Full 1H | First 7:30 | Last 7:30 | Last 2m' && !!g && !sum, keys('nba', 'h1', 'p')];
+    const g = mk('nba', 71), sum = 0; return [keys('nba', 'h1', 'p') === 'Full 1H | First 6m | Middle 12m | Last 6m' && keys('wnba', 'h2', 't') === 'Full 2H | First 5m | Middle 10m | Last 5m' && keys('nfl', 'h1', 'p') === 'Full 1H | First 5m | Middle 20m | Last 5m' && !!g && !sum, keys('nba', 'h1', 'p')];
   });
   await T('1c …none for the whole game, an inning, the first five innings, a set, a round; none for a college football team (Real\'s box has no score by the clock there), while its players have them', () => {
     const none = [['nba', 'full'], ['mlb', 'i1'], ['mlb', 'f5'], ['tennis', 's1'], ['ufc', 'full'], ['golf', 'full'], ['nba', undefined]].map(([sp, p]) => cwin(sp, p, 'p'));
@@ -95,15 +99,15 @@ const NAMES = ['sxFeedParse', 'sxBoxParse', 'sxValPart', 'sxStatBy', 'sxStats', 
 
   /* ======== 2. players */
   const KEYS = { hoops: ['pts', 'reb', 'ast', '3pm', 'fgm', 'ftm', 'fga', 'to', 'pra', 'pa'], nhl: ['pts', 'g', 'a', 'sog', 'hits'], grid: ['rec', 'reyds', 'ruyds', 'car', 'tgt'] }, sumK = { pra: ['pts', 'reb', 'ast'], pa: ['pts', 'ast'] };
-  const LG = ['nba', 'wnba', 'ncaam', 'ncaaw', 'nhl', 'nfl', 'ncaaf'], V = (s, sp, g, sum, pid, p, cw) => S.sxValPart(s, sp, { sv: S.sxSv ? S.sxSv(SV(g.line[pid])) : [] }, sum, String(pid), p, cw);
+  const LG = ['nba', 'wnba', 'ncaam', 'ncaaw', 'nhl', 'nfl', 'ncaaf'], V = (s, sp, g, sum, pid, p, cw) => S.sxValPart(s, sp, { sv: S.sxSv ? S.sxSv(SV(g.line[pid])) : [] }, sum, String(pid), p, ...W2(cw));
   for (const sp of LG) {
-    await T(`2a ${sp}: in 6 made-up games (2 with overtime), every player's number in the first, the last and the last-2m stretch of every period is the count made apart from the script, and first + last is the period`, async () => {
+    await T(`2a ${sp}: in 6 made-up games (2 with overtime), every player's number in the first, the last and the last-2m stretch of every period is the count made apart from the script, and first (+ middle, football's) + last is the period`, async () => {
       let n = 0; const bad = [], fam = HOOP.test(sp) ? 'hoops' : sp === 'nhl' ? 'nhl' : 'grid';
       for (let i = 0; i < 6; i++) {
         const g = mk(sp, 900 + 37 * i + sp.length, { ot: i > 3 }), sum = await S.sxFeedParse(g.feed, sp, 'all'); if (!sum) { bad.push('no summary'); continue; }
         for (const k of KEYS[fam]) { const s = S.sxStatBy(sp, 'p', null, k); if (!s) { bad.push(`no stat ${k}`); continue; }
-          for (const pid of Object.keys(PL)) for (const p of partsOf(sp)) { const per = p[1], w = x => (sumK[k] || [k]).reduce((t, y) => t + ((((g.truth[pid] || {})[`${per}${x}`] || {})[y]) || 0), 0), [all, f, l, c] = [undefined, 'f', 'l', 'c'].map(x => V(s, sp, g, sum, pid, p, x));
-            const xt = all.ot || 0; /* (1.73.0, #12: men's college's 2nd half carries the overtime, as the panel's tracker settles it — said apart, `ot`; no stretch does) */ n++; if (all.v - xt !== w('') || (xt && !(i > 3 && p === 'h2')) || f.v !== w('f') || l.v !== w('l') || c.v !== w('c') || f.v + l.v !== all.v - xt || [all, f, l, c].some(x => (x.ax && sp !== 'ncaaf') || x.far)) /* (college football's are ≈ by the period too: Real's plays there miss some) */ bad.push([i, k, pid, p, [all, f, l, c].map(x => x.v), [w(''), w('f'), w('l'), w('c')]]); } }
+          for (const pid of Object.keys(PL)) for (const p of partsOf(sp)) { const per = p[1], w = x => (sumK[k] || [k]).reduce((t, y) => t + ((((g.truth[pid] || {})[`${per}${x}`] || {})[y]) || 0), 0), [all, f, l, c] = [undefined, 'f', 'l', 'c'].map(x => V(s, sp, g, sum, pid, p, x)), mid = fam === 'grid' ? V(s, sp, g, sum, pid, p, 'm').v : 0;
+            const xt = all.ot || 0; /* (1.73.0, #12: men's college's 2nd half carries the overtime, as the panel's tracker settles it — said apart, `ot`; no stretch does) */ n++; if (all.v - xt !== w('') || (xt && !(i > 3 && p === 'h2')) || f.v !== w('f') || l.v !== w('l') || c.v !== w('c') || f.v + mid + l.v !== all.v - xt || (fam === 'grid' && mid !== w('m')) || [all, f, l, c].some(x => (x.ax && sp !== 'ncaaf') || x.far)) /* (college football's are ≈ by the period too: Real's plays there miss some) */ bad.push([i, k, pid, p, [all, f, l, c].map(x => x.v), [w(''), w('f'), w('l'), w('c')]]); } }
       }
       return [n > 500 && !bad.length, { n, bad: bad.slice(0, 3), wrong: bad.length }];
     });
@@ -127,10 +131,10 @@ const NAMES = ['sxFeedParse', 'sxBoxParse', 'sxValPart', 'sxStatBy', 'sxStats', 
     const f = V(s, 'nba', g, sum, who, 'q2', 'f'), l = V(s, 'nba', g, sum, who, 'q2', 'l'), all = V(s, 'nba', g, sum, who, 'q2'), q1 = V(s, 'nba', g, sum, who, 'q1', 'f'), o2 = V(s, 'nba', g, sum, oth, 'q2', 'f');
     return [f.v === null && f.nc === true && l.v === null && l.nc === true && all.v === g.truth[who]['2'].pts && q1.v === ((g.truth[who]['1f'] || {}).pts || 0) && o2.v === ((g.truth[oth]['2f'] || {}).pts || 0), { f, l, all, q1, o2 }];
   });
-  await T('2f college football: Real leaves the minutes at 0 and writes the clock in the play\'s own words ("7:30") — that one is read; a play with 0 and no words has no clock', async () => {
-    const g = mk('ncaaf', 61, { at: [[1, 450, 'pass', 101], [1, 449, 'pass', 101]] }), sum = await S.sxFeedParse(g.feed, 'ncaaf', 'all'), s = S.sxStatBy('ncaaf', 'p', null, 'rec'), a = V(s, 'ncaaf', g, sum, 101, 'q1', 'f'), b = V(s, 'ncaaf', g, sum, 101, 'q1', 'l');
+  await T('2f college football: Real leaves the minutes at 0 and writes the clock in the play\'s own words ("10:00") — that one is read; a play with 0 and no words has no clock', async () => {
+    const g = mk('ncaaf', 61, { at: [[1, 600, 'pass', 101], [1, 599, 'pass', 101], [1, 300, 'pass', 101], [1, 299, 'pass', 101]] }), sum = await S.sxFeedParse(g.feed, 'ncaaf', 'all'), s = S.sxStatBy('ncaaf', 'p', null, 'rec'), a = V(s, 'ncaaf', g, sum, 101, 'q1', 'f'), b = V(s, 'ncaaf', g, sum, 101, 'q1', 'l');
     const bare = { plays: g.feed.plays.map(({ display, ...p }) => p) }, s2 = await S.sxFeedParse(bare, 'ncaaf', 'all'), c = V(s, 'ncaaf', g, s2, 101, 'q1', 'f'), t = g.truth[101];
-    return [a.v === t['1f'].rec && b.v === t['1l'].rec && c.v === null && c.nc === true && V(s, 'ncaaf', g, s2, 101, 'q1').v === t['1'].rec, { a, b, c }];
+    return [t['1f'].rec >= 1 && t['1m'].rec >= 2 && a.v === t['1f'].rec && b.v === t['1l'].rec && c.v === null && c.nc === true && V(s, 'ncaaf', g, s2, 101, 'q1').v === t['1'].rec, { a, b, c }];
   });
   // soccer: Real's clock counts up; a half's added time is in its last stretch
   const socFeed = L => { let id = 0; return { plays: L.map(([per, m, type, pid, x]) => ({ id: ++id, sequence: id, period: per, type, teamId: PL[pid] || 1, primaryPlayerId: pid, timeRemainingMinutes: m, timeRemainingSeconds: 0, label: '', ...x })) }; };
@@ -161,7 +165,7 @@ const NAMES = ['sxFeedParse', 'sxBoxParse', 'sxValPart', 'sxStatBy', 'sxStats', 
     for (let i = 0; i < 110; i++) add(719 - i * 3, 50, 0); add(300, 7, 0); add(280, 7, 0, true); add(60, 7, 1); // (his rebound came between the last two)
     const g = { line: { 7: { min: 30, pts: 0, reb: 1, ast: 0 } } }, s = S.sxStatBy('nba', 'p', null, 'reb'), sum = await S.sxFeedParse({ plays: P }, 'nba', 'all'), c = V(s, 'nba', g, sum, 7, 'q1', 'c'), per = V(s, 'nba', g, sum, 7, 'q1'); P[111].display = { clock: { time: '4:40' } }; P[111].timeRemainingMinutes = 4; P[111].timeRemainingSeconds = 40; const c2 = V(s, 'nba', g, await S.sxFeedParse({ plays: P }, 'nba', 'all'), 7, 'q1', 'c');
     return [c.ax === true && c2.ax === true && per.v === 1 && per.ax === false, { c, c2, per }]; });
-  await T('2l soccer: a goal in extra time ("105\'+1") is in no half\'s last 15 minutes', () => { const m = has('sxMarks') ? S.sxMarks({ metadata: { scorers: { goals: { home: [{ minutes: ["105'+1"] }, { minutes: ["90'+4"] }], away: [{ minutes: ["118'"] }] } } } }, 'soccer') : null; return [J(m) === J({ g: { a: {}, h: { '2c': 1 } } }), m]; });
+  await T('2l soccer: a goal in extra time ("105\'+1") is in no half\'s last 15 minutes', () => { const m = has('sxMarks') ? S.sxMarks({ metadata: { scorers: { goals: { home: [{ minutes: ["105'+1"] }, { minutes: ["90'+4"] }], away: [{ minutes: ["118'"] }] } } } }, 'soccer') : null; return [J(m) === J({ g: { a: [], h: [245] } }) /* (1.74.0: each goal's period and minute — the 2nd half's last, its added time) */, m]; });
 
   /* ======== 3. teams */
   const LT = ['nba', 'wnba', 'ncaam', 'ncaaw', 'nhl', 'nfl'];
@@ -169,11 +173,11 @@ const NAMES = ['sxFeedParse', 'sxBoxParse', 'sxValPart', 'sxStatBy', 'sxStats', 
     const bad = []; let n = 0, nul = 0;
     for (let i = 0; i < 6; i++) {
       const g = mk(sp, 500 + 41 * i + sp.length, { ot: i > 3 && sp !== 'nfl' }), box = S.sxBoxParse(g.box, sp), sum = await S.sxFeedParse(g.feed, sp, 'all'), s = S.sxStatBy(sp, 'p', null, sp === 'nhl' ? 'g' : 'pts');
-      for (const home of [false, true]) for (const p of partsOf(sp)) for (const cw of ['f', 'l', 'c']) {
-        const gm = { home, us: home ? g.h : g.a, them: home ? g.a : g.h }, r = S.sxWinSc(sp, box, gm, p, cw), t = k => ((g.truth[`t${k}`] || {})[`${p[1]}${cw}`]) || 0, w = home ? [t(2), t(1)] : [t(1), t(2)];
+      for (const home of [false, true]) for (const p of partsOf(sp)) for (const cw of ['f', 'l', 'c', ...(sp === 'nfl' ? ['m'] : [])]) {
+        const gm = { home, us: home ? g.h : g.a, them: home ? g.a : g.h }, r = WS(sp, box, gm, p, cw), t = k => ((g.truth[`t${k}`] || {})[`${p[1]}${cw}`]) || 0, w = home ? [t(2), t(1)] : [t(1), t(2)];
         if (r == null) { nul++; if (sp !== 'nfl') bad.push([i, home, p, cw, 'none', w]); continue; } n++;
         if (J(r) !== J(w)) bad.push([i, home, p, cw, r, w]);
-        if (cw === 'l') { const f = S.sxWinSc(sp, box, gm, p, 'f'), all = S.sxPartSc(sp, box, gm, p, true); /* (1.73.0, #12: regulation's own; the part as shown has the overtime) */ if (f && (f[0] + r[0] !== all[0] || f[1] + r[1] !== all[1])) bad.push([i, p, 'sum', f, r, all]); }
+        if (cw === 'l') { const f0 = WS(sp, box, gm, p, 'f'), md = sp === 'nfl' ? WS(sp, box, gm, p, 'm') : [0, 0], f = f0 && md && [f0[0] + md[0], f0[1] + md[1]], all = S.sxPartSc(sp, box, gm, p, true); /* (1.73.0, #12: regulation's own; the part as shown has the overtime) */ if (f && (f[0] + r[0] !== all[0] || f[1] + r[1] !== all[1])) bad.push([i, p, 'sum', f, r, all]); }
         if (!/^n(fl)$/.test(sp)) { const m = Object.keys(PL).filter(q => PL[q] === (home ? 2 : 1)).reduce((a, q) => a + V(s, sp, g, sum, q, p, cw).v, 0); if (m !== r[0]) bad.push([i, p, cw, 'players', m, r]); }
       }
     }
@@ -181,33 +185,33 @@ const NAMES = ['sxFeedParse', 'sxBoxParse', 'sxValPart', 'sxStatBy', 'sxStats', 
   });
   await T('3b soccer: a side\'s goals by stretch from its scorers\' minutes — "45\'+2" in the 1st half\'s last 15\', "90\'+4" in the 2nd\'s; a goal in extra time in none', () => {
     const mkS = (hm, am, per) => ({ gameBoxScore: { periods: per.map((x, i) => ({ label: ['H1', 'H2', 'ET'][i], sequence: i + 1, awayTeamScore: x[0], homeTeamScore: x[1] })), teamBoxScores: TB }, playerBoxScores: [], metadata: { scorers: { goals: { home: hm.map(m => ({ minutes: m })), away: am.map(m => ({ minutes: m })) } } } });
-    const b = S.sxBoxParse(mkS([["45'+2"], ["12'", "90'+4"]], [["50'"]], [[0, 2], [1, 1]]), 'soccer'), g = { home: true, us: 3, them: 1 }, w = (p, c) => S.sxWinSc('soccer', b, g, p, c), got = [w('h1', 'f'), w('h1', 'l'), w('h2', 'f'), w('h2', 'l')];
+    const b = S.sxBoxParse(mkS([["45'+2"], ["12'", "90'+4"]], [["50'"]], [[0, 2], [1, 1]]), 'soccer'), g = { home: true, us: 3, them: 1 }, w = (p, c) => WS('soccer', b, g, p, c), got = [w('h1', 'f'), w('h1', 'l'), w('h2', 'f'), w('h2', 'l')];
     const bad = S.sxBoxParse(mkS([["45'+2"]], [], [[0, 2], [0, 0]]), 'soccer'); // (Real's scorers name one of two goals: none said)
-    return [J(got) === J([[1, 0], [1, 0], [0, 1], [1, 0]]) && S.sxWinSc('soccer', bad, { home: true, us: 2, them: 0 }, 'h1', 'l') === null, got];
+    return [J(got) === J([[1, 0], [1, 0], [0, 1], [1, 0]]) && WS('soccer', bad, { home: true, us: 2, them: 0 }, 'h1', 'l') === null, got];
   });
-  await T('3c never worked out from between two frames: the NFL\'s 7:30 is between two of Real\'s minutes — a score in that minute with no time of its own gives no number, one Real times gives it, none in that minute gives it', () => {
+  await T('3c on Real\'s own frames alone, one a minute, and a stretch ends on a whole minute (1.74.0: it was the 7:30 between two of them, known only where Real timed the score): a touchdown in the 8th minute is in the middle 5 and in no end, timed or not, and in the first 8, not the first 7', () => {
     const at = ev => { const F = Array.from({ length: 61 }, (_, m) => ({ x: (m / 60).toFixed(3), awayScore: m >= 8 ? 7 : 0, homeScore: 0 })); return S.sxBoxParse({ stats: { momentum: { scrubFrames: F, momentumAxis: [1, 2, 3, 4].map((p, i) => ({ period: String(p), timeMax: 15, x: String(25 * i) })), momentumEvents: ev } }, gameBoxScore: { periods: [1, 2, 3, 4].map(i => ({ label: ['1st', '2nd', '3rd', '4th'][i - 1], sequence: i, awayTeamScore: i === 1 ? 7 : 0, homeTeamScore: 0 })), teamBoxScores: TB }, playerBoxScores: [] }, 'nfl'); };
-    const g = { home: false, us: 7, them: 0 }, w = (b, c) => S.sxWinSc('nfl', b, g, 'q1', c), no = at([]), e1 = at([{ type: 'Touchdown', x: (7 * 60 + 10) / 3600 }]), e2 = at([{ type: 'Touchdown', x: (7 * 60 + 50) / 3600 }]);
-    return [w(no, 'f') === null && w(no, 'l') === null && J(w(no, 'c')) === '[0,0]' && J([w(e1, 'f'), w(e1, 'l')]) === '[[7,0],[0,0]]' && J([w(e2, 'f'), w(e2, 'l')]) === '[[0,0],[7,0]]', [w(no, 'f'), w(e1, 'f'), w(e2, 'f'), w(e2, 'l')]];
+    const g = { home: false, us: 7, them: 0 }, w = (b, c) => WS('nfl', b, g, 'q1', c), no = at([]), e1 = at([{ type: 'Touchdown', x: (7 * 60 + 10) / 3600 }]), e2 = at([{ type: 'Touchdown', x: (7 * 60 + 50) / 3600 }]);
+    return [[no, e1, e2].every(b => J(['f', 'm', 'l'].map(c => w(b, c))) === '[[0,0],[7,0],[0,0]]') && J([7, 8].map(x => S.sxWinSc('nfl', no, g, 'q1', 'f', x))) === '[[0,0],[7,0]]', [w(no, 'f'), w(no, 'm'), w(e1, 'l')]];
   });
   await T('3d frames that don\'t say the period rows\' own score at the period\'s ends give no number; a box with none (college football) neither', () => {
     const g = mk('nba', 77), b2 = JSON.parse(J(g.box)); b2.stats.differential.scrubFrames.forEach(f => { if (+f.x >= 0.249) f.awayScore += 2; });
-    const gm = { home: true, us: g.h, them: g.a }, a = S.sxWinSc('nba', S.sxBoxParse(g.box, 'nba'), gm, 'q1', 'f'), b = S.sxWinSc('nba', S.sxBoxParse(b2, 'nba'), gm, 'q1', 'f'), c = mk('ncaaf', 78), d = S.sxWinSc('ncaaf', S.sxBoxParse(c.box, 'ncaaf'), { home: true, us: c.h, them: c.a }, 'q1', 'f');
+    const gm = { home: true, us: g.h, them: g.a }, a = WS('nba', S.sxBoxParse(g.box, 'nba'), gm, 'q1', 'f'), b = WS('nba', S.sxBoxParse(b2, 'nba'), gm, 'q1', 'f'), c = mk('ncaaf', 78), d = WS('ncaaf', S.sxBoxParse(c.box, 'ncaaf'), { home: true, us: c.h, them: c.a }, 'q1', 'f');
     return [Array.isArray(a) && b === null && d === null, { a, b, d }];
   });
 
   await T('3e (D4) a mark whose score is above a later frame\'s, or below an earlier one\'s (a goal taken back, a frame gone wrong), isn\'t known; a quarter before the wrong frame stands', () => {
-    const g = mk('nba', 77), gm = { home: true, us: g.h, them: g.a }, w = (b, c, p = 'q1') => S.sxWinSc('nba', S.sxBoxParse(b, 'nba'), gm, p, c), put = f => { const b = JSON.parse(J(g.box)); f(b.stats.differential.scrubFrames); return b; }, at = (F, m) => F.find(x => Math.abs(+x.x - m / 48) < 1e-3);
+    const g = mk('nba', 77), gm = { home: true, us: g.h, them: g.a }, w = (b, c, p = 'q1') => WS('nba', S.sxBoxParse(b, 'nba'), gm, p, c), put = f => { const b = JSON.parse(J(g.box)); f(b.stats.differential.scrubFrames); return b; }, at = (F, m) => F.find(x => Math.abs(+x.x - m / 48) < 1e-3);
     const up = put(F => { at(F, 6).homeScore += 30; }), dn = put(F => { at(F, 5).homeScore += 30; }), q3 = put(F => { at(F, 30).homeScore += 30; }), ok = w(g.box, 'f');
     return [Array.isArray(ok) && w(up, 'f') === null && w(up, 'l') === null && w(dn, 'f') === null && w(q3, 'f', 'q3') === null && J(w(q3, 'f')) === J(ok), { ok, up: w(up, 'f'), dn: w(dn, 'f'), q3: [w(q3, 'f', 'q3'), w(q3, 'f')] }]; });
   const SOCB = (h1, h2, sc) => ({ gameBoxScore: { periods: [h1, h2].map((x, i) => ({ label: ['H1', 'H2'][i], sequence: i + 1, awayTeamScore: x[1], homeTeamScore: x[0] })), teamBoxScores: TB }, playerBoxScores: [], ...(sc ? { metadata: { scorers: { goals: { home: sc[0].map(m => ({ minutes: [m] })), away: sc[1].map(m => ({ minutes: [m] })) } } } } : {}) });
   await T('3f (D1) soccer: a 0-0 half in a game with goals and no scorers list isn\'t split (it was 0-0 in both stretches: only noughts were left); a 0-0 game is, and one whose scorers add up', () => {
-    const w = (b, us, them, p, c) => S.sxWinSc('soccer', S.sxBoxParse(b, 'soccer'), { home: true, us, them }, p, c), no = SOCB([0, 0], [1, 0]), got = [w(no, 1, 0, 'h1', 'f'), w(no, 1, 0, 'h1', 'l'), w(no, 1, 0, 'h2', 'f'), w(SOCB([0, 0], [0, 0]), 0, 0, 'h1', 'l'), w(SOCB([0, 0], [1, 0], [["50'"], []]), 1, 0, 'h1', 'l'), w(SOCB([0, 0], [1, 0], [["50'"], []]), 1, 0, 'h2', 'f')];
+    const w = (b, us, them, p, c) => WS('soccer', S.sxBoxParse(b, 'soccer'), { home: true, us, them }, p, c), no = SOCB([0, 0], [1, 0]), got = [w(no, 1, 0, 'h1', 'f'), w(no, 1, 0, 'h1', 'l'), w(no, 1, 0, 'h2', 'f'), w(SOCB([0, 0], [0, 0]), 0, 0, 'h1', 'l'), w(SOCB([0, 0], [1, 0], [["50'"], []]), 1, 0, 'h1', 'l'), w(SOCB([0, 0], [1, 0], [["50'"], []]), 1, 0, 'h2', 'f')];
     return [J(got) === J([null, null, null, [0, 0], [0, 0], [1, 0]]), got]; });
-  await T('3g …nor one whose scorers don\'t make the other half\'s own goals (one of them is told at another time than Real\'s row has it)', () => { const b = S.sxBoxParse(SOCB([0, 0], [2, 0], [["50'"], []]), 'soccer'), w = (p, c) => S.sxWinSc('soccer', b, { home: true, us: 2, them: 0 }, p, c); return [w('h1', 'f') === null && w('h2', 'f') === null, [w('h1', 'f'), w('h2', 'f')]]; });
+  await T('3g …nor one whose scorers don\'t make the other half\'s own goals (one of them is told at another time than Real\'s row has it)', () => { const b = S.sxBoxParse(SOCB([0, 0], [2, 0], [["50'"], []]), 'soccer'), w = (p, c) => WS('soccer', b, { home: true, us: 2, them: 0 }, p, c); return [w('h1', 'f') === null && w('h2', 'f') === null, [w('h1', 'f'), w('h2', 'f')]]; });
   const NFLB = (fr, ev, rows) => ({ stats: { momentum: { scrubFrames: Array.from({ length: 61 }, (_, m) => ({ x: (m / 60).toFixed(3), awayScore: fr(m), homeScore: 0 })), momentumAxis: [1, 2, 3, 4].map((p, i) => ({ period: String(p), timeMax: 15, x: String(25 * i) })), momentumEvents: ev.map(([type, m]) => ({ type, x: (m / 60).toFixed(4) })) } }, gameBoxScore: { periods: rows.map((n, i) => ({ label: ['1st', '2nd', '3rd', '4th'][i], sequence: i + 1, awayTeamScore: n, homeTeamScore: 0 })), teamBoxScores: TB }, playerBoxScores: [] });
   await T('3h (D1) the NFL: a touchdown in the quarter\'s last seconds whose own frame already has its 7: the extra point is in it, the quarter is known, whatever comes a minute later (it was left out: always a quarter with points); a frame with 6 and a field goal after stays not known', () => {
-    const w = (b, us, p, c) => S.sxWinSc('nfl', S.sxBoxParse(b, 'nfl'), { home: false, us, them: 0 }, p, c), a = NFLB(m => (m >= 16 ? 10 : m >= 15 ? 7 : 0), [['Touchdown', 14.85], ['FieldGoal', 15.5]], [7, 3, 0, 0]), b = NFLB(m => (m >= 16 ? 10 : m >= 15 ? 6 : 0), [['Touchdown', 14.85], ['FieldGoal', 15.5]], [7, 3, 0, 0]);
+    const w = (b, us, p, c) => WS('nfl', S.sxBoxParse(b, 'nfl'), { home: false, us, them: 0 }, p, c), a = NFLB(m => (m >= 16 ? 10 : m >= 15 ? 7 : 0), [['Touchdown', 14.85], ['FieldGoal', 15.5]], [7, 3, 0, 0]), b = NFLB(m => (m >= 16 ? 10 : m >= 15 ? 6 : 0), [['Touchdown', 14.85], ['FieldGoal', 15.5]], [7, 3, 0, 0]);
     const got = [w(a, 10, 'q1', 'l'), w(a, 10, 'q1', 'c'), w(a, 10, 'q2', 'f'), w(b, 10, 'q1', 'l')]; return [J(got) === J([[7, 0], [7, 0], [3, 0], null]), got]; });
 
   /* ======== 4. through a stand-in Real */
@@ -230,20 +234,20 @@ const NAMES = ['sxFeedParse', 'sxBoxParse', 'sxValPart', 'sxStatBy', 'sxStats', 
     const sel = { k: 'p', sp: 'nba', id: String(PID), n: 'Avery Stone' }, tsel = { k: 't', sp: 'nba', id: '2', n: 'Bees', key: 'BBB' };
     const settle = async (s, q) => { let r = S4.sxSeries(s, q); for (let i = 0; i < 120 && (r.st === 'load' || r.busy || (!r.games.length && r.st !== 'err')); i++) { await wait(50); r = S4.sxSeries(s, q); } return r; };
     S4.sxEnt(sel); let early = null; { const e = S4.sxSeries(sel, { stat: 'pts', part: 'q1' }); early = [e.st, has('sxPace') ? S4.sxPace(sel, { stat: 'pts', part: 'q1' }) : 'none']; }
-    const full = await settle(sel, { stat: 'pts', part: 'q1' }), n0 = calls.length, w = x => S4.sxSeries(sel, { stat: 'pts', part: 'q1', cw: x });
+    const full = await settle(sel, { stat: 'pts', part: 'q1' }), n0 = calls.length, w = x => S4.sxSeries(sel, { stat: 'pts', part: 'q1', cw: W2(x)[0], mn: W2(x)[1] });
     const t1 = (i, x) => ((G[i].truth[PID] || {})[`1${x}`] || {}).pts || 0, f = w('f'), l = w('l'), c = w('c');
     await T('4a a player\'s 1Q split: after the period is read, "First 6m", "Last 6m" and "Last 2m" ask for nothing (paths counted), and each game\'s number is the count made apart — first + last the period in every game that has both', async () => { await wait(300);
       const g = i => [0, 1, 3, 4].includes(i); return [n0 >= 7 && calls.length === n0 && f.games.length === 5 && [0, 1, 2, 3, 4].every(i => (g(i) ? f.games[i].v === t1(i, 'f') && l.games[i].v === t1(i, 'l') && c.games[i].v === t1(i, 'c') && f.games[i].v + l.games[i].v === full.games[i].v : f.games[i].v === null && l.games[i].v === null && full.games[i].v === t1(i, ''))), { reads: calls.length - n0, full: full.games.map(x => x.v), f: f.games.map(x => x.v), l: l.games.map(x => x.v) }]; });
     await T('4b …the shapes: cw and its words ("First 6m of 1Q", "Last 2m of 1Q"), the rest as the period\'s (st, part, stat, kind, have, want); the whole period says cw "full" and no words', () => [f.cw === 'f' && f.cwl === 'First 6m of 1Q' && l.cwl === 'Last 6m of 1Q' && c.cwl === 'Last 2m of 1Q' && full.cw === 'full' && !full.cwl && ['st', 'part', 'kind', 'have', 'want', 'unit'].every(k => J(f[k]) === J(full[k])) && J(f.stat) === J(full.stat), [f.cw, f.stat, f.cwl, full.cw, full.cwl]]);
     await T('4c …the note says what is shown and that one game\'s plays have no clock', () => [/^First 6m of 1Q from Real's play-by-play · /.test(f.note) /* (1.73.0's review, moved: no count that isn't the chart's) */ && /1 game's plays have no clock/.test(f.note) && !/clock/.test(full.note), f.note]);
     await T('4d a trade: the two games he played for his old team are in it, with their own numbers', () => [[3, 4].every(i => f.games[i].v === t1(i, 'f') && l.games[i].v === t1(i, 'l') && String(f.games[i].tid) === '9') && String(f.games[0].tid) === String(my), f.games.map(x => [x.gid, x.tid, x.v])]);
-    await T('4e sxPace: null while the period is being read; then the averages of the first, last and last-2m stretches over the games that have all of them (the one with no clock left out), n, and each one\'s share of the period', () => {
+    await T('4e sxPace: null while the period is being read; then the averages of the first and the last stretch — X = 2: the last 2 minutes, and the middle 8 — over the games that have all of them (the one with no clock left out), n, and each one\'s share of the period', () => {
       const p = S4.sxPace(sel, { stat: 'pts', part: 'q1' }), ix = [0, 1, 3, 4], av = x => +(ix.reduce((a, i) => a + t1(i, x), 0) / 4).toFixed(2), sh = x => +(ix.reduce((a, i) => a + t1(i, x), 0) / ix.reduce((a, i) => a + t1(i, ''), 0)).toFixed(3);
-      return [early[1] === null && p.f.avg === av('f') && p.l.avg === av('l') && p.c.avg === av('c') && p.f.n === 4 && p.f.share === sh('f') && p.l.share === sh('l') && Math.abs(p.f.share + p.l.share - 1) < 0.0011, { early, p }]; });
+      return [early[1] === null && p.f.avg === av('f') && p.l.avg === av('l') && S4.sxPace(sel, { stat: 'pts', part: 'q1', mn: 2 }).l.avg === av('c') && S4.sxPace(sel, { stat: 'pts', part: 'q1', mn: 2 }).m.n === 4 && p.m === null && p.f.n === 4 && p.f.share === sh('f') && p.l.share === sh('l') && Math.abs(p.f.share + p.l.share - 1) < 0.0011, { early, p }]; });
     await T('4f …over the window on screen (the last 5 here all; "l5" the newest 5), and null for the whole game', () => [S4.sxPace(sel, { stat: 'pts', part: 'full' }) === null && J(S4.sxPace(sel, { stat: 'pts', part: 'q1', win: 'l5' })) === J(S4.sxPace(sel, { stat: 'pts', part: 'q1' })), S4.sxPace(sel, { stat: 'pts', part: 'full' })]);
     await T('4g a stretch a part doesn\'t have (the whole game; a made-up one): the part itself, and the note says so', () => { const a = w('zz'), b = S4.sxSeries(sel, { stat: 'pts', part: 'full', cw: 'f' }); return [a.cw === 'full' && J(a.games.map(x => x.v)) === J(full.games.map(x => x.v)) && /isn't split by the clock here/.test(a.note) && b.cw !== 'f' && b.games[0].v === G[0].line[PID].pts, [a.note, b.note]]; });
     // a team
-    S4.sxEnt(tsel); const tf = await settle(tsel, { stat: 'pts', lens: 'for', part: 'q1' }), n1 = calls.length, tw = (st, lens, x, p = 'q1') => S4.sxSeries(tsel, { stat: st, lens, part: p, cw: x }), tt = (i, t, x) => ((G[i].truth[`t${t}`] || {})[`1${x}`]) || 0;
+    S4.sxEnt(tsel); const tf = await settle(tsel, { stat: 'pts', lens: 'for', part: 'q1' }), n1 = calls.length, tw = (st, lens, x, p = 'q1') => S4.sxSeries(tsel, { stat: st, lens, part: p, cw: W2(x)[0], mn: W2(x)[1] }), tt = (i, t, x) => ((G[i].truth[`t${t}`] || {})[`1${x}`]) || 0;
     await T('4h a team\'s 1Q split, For, Against, the total and the margin: from the same /stats answers (no read more), the counts made apart; first + last = the period', async () => {
       const F = tw('pts', 'for', 'f'), La = tw('pts', 'for', 'l'), A = tw('pts', 'against', 'f'), To = tw('tot', 'game', 'c'), Ma = tw('mar', 'game', 'l'); await wait(300);
       return [n1 > 0 && calls.length === n1 && G.every((_, i) => F.games[i].v === tt(i, 2, 'f') && La.games[i].v === tt(i, 2, 'l') && F.games[i].v + La.games[i].v === tf.games[i].v && A.games[i].v === tt(i, 1, 'f') && To.games[i].v === tt(i, 1, 'c') + tt(i, 2, 'c') && Ma.games[i].v === tt(i, 2, 'l') - tt(i, 1, 'l')) && F.cwl === 'First 6m of 1Q', { F: F.games.map(x => x.v), full: tf.games.map(x => x.v), more: calls.length - n1 }]; });
@@ -263,7 +267,7 @@ const NAMES = ['sxFeedParse', 'sxBoxParse', 'sxValPart', 'sxStatBy', 'sxStats', 
       const a = await soc([SB(0, 0, [0, 0]), SB(1, 0, [1, 0]), SB(2, 1, [1, 0]), SB(0, 0, [0, 0]), SB(1, 0, [1, 0], [["5'"], []])]), b = await soc([SB(0, 0, [0, 0]), SB(1, 0, [1, 0]), SB(2, 1, [1, 0], [["9'", "70'"], ["80'"]]), SB(0, 0, [0, 0]), SB(1, 0, [1, 0], [["5'"], []])]);
       return [J(a.games.map(g => g.v)) === J([null, null, null, null, 1]) && /4 without Real's score at that moment/.test(a.note) && J(b.games.map(g => g.v)) === J([0, null, 1, 0, 1]) && /1 without Real's score/.test(b.note), { a: a.games.map(g => g.v), an: a.note, b: b.games.map(g => g.v), bn: b.note }]; });
     await T('4o (D1) the NFL: the note says plainly that the games left out are mostly quarters with points, so the average leans a little low', async () => {
-      const mid = NFLB(m => (m >= 8 ? 7 : 0), [], [7, 0, 0, 0]), ok = NFLB(m => (m >= 4 ? 7 : 0), [], [7, 0, 0, 0]), nil = NFLB(m => (m >= 20 ? 7 : 0), [], [0, 7, 0, 0]), flip = b => { const x = JSON.parse(J(b)); for (const f of x.stats.momentum.scrubFrames) [f.awayScore, f.homeScore] = [f.homeScore, f.awayScore]; for (const p of x.gameBoxScore.periods) [p.awayTeamScore, p.homeTeamScore] = [p.homeTeamScore, p.awayTeamScore]; return x; }, B = [mid, ok, nil].map(b => ({ home: 1, us: 7, them: 0, box: flip(b) })), W = await page('nfl', 60, side('nfl', B)), T2 = { k: 't', sp: 'nfl', id: '2', n: 'Bees', key: 'BBB' }, r = await W.go(T2, { stat: 'pts', lens: 'for', part: 'q1', cw: 'f' }, x => x.games.length === 3 && !x.busy && x.have === 3);
+      const mid = NFLB(m => (m === 5 ? 14 : m >= 8 ? 7 : 0), [], [7, 0, 0, 0]) /* (1.74.0: minute 5's frame gone wrong — 7:30 lay between two) */, ok = NFLB(m => (m >= 4 ? 7 : 0), [], [7, 0, 0, 0]), nil = NFLB(m => (m >= 20 ? 7 : 0), [], [0, 7, 0, 0]), flip = b => { const x = JSON.parse(J(b)); for (const f of x.stats.momentum.scrubFrames) [f.awayScore, f.homeScore] = [f.homeScore, f.awayScore]; for (const p of x.gameBoxScore.periods) [p.awayTeamScore, p.homeTeamScore] = [p.homeTeamScore, p.awayTeamScore]; return x; }, B = [mid, ok, nil].map(b => ({ home: 1, us: 7, them: 0, box: flip(b) })), W = await page('nfl', 60, side('nfl', B)), T2 = { k: 't', sp: 'nfl', id: '2', n: 'Bees', key: 'BBB' }, r = await W.go(T2, { stat: 'pts', lens: 'for', part: 'q1', cw: 'f' }, x => x.games.length === 3 && !x.busy && x.have === 3);
       return [r.games[0].v === null && r.games[1].v === 7 && r.games[2].v === 0 && /1 without Real's score at that moment — mostly quarters with points in them, so the average leans a little low/.test(r.note), [r.note, r.games.map(g => g.v)]]; });
     await T('4p (D1) a receiver\'s season with half its feeds clockless: those games have no number, his noughts in them neither, and the note counts them', async () => {
       const n0 = (() => { for (let x = 74; ; x++) { const g = mk('ncaaf', x); if (!((g.truth[101] || {})['1'] || {}).reyds && !((g.truth[101] || {})['1'] || {}).rec) return g; } })(), C = [mk('ncaaf', 71), mk('ncaaf', 72), mk('ncaaf', 73), n0], blank = i => i % 2 === 1, d3 = i => `2026-11-${String(28 - 7 * i).padStart(2, '0')}`, row = i => ({ gameId: 7000 + i, playerId: 101, teamId: 1, awayTeamId: 1, homeTeamId: 2, opponentTeamId: 2, awayTeam: TM[1], homeTeam: TM[2], awayTeamScore: C[i].a, homeTeamScore: C[i].h, season: 2026, seasonType: 'Regular Season', day: d3(i), dateTime: `${d3(i)}T20:00:00Z`, statValues: SV(C[i].line[101]) });
