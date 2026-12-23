@@ -24,8 +24,8 @@ async function run(B, device) {
   try {
     await S.open(g, 0); await H.until(async () => !!S.store[`pred:nba:${g.id}`], 90000); await H.sleep(2500);
     await q(r => { const w = r.querySelector('.wrap'); if (w && w.classList.contains('shut')) r.querySelector('.head').click(); });
-    await H.click(S.page, '[data-tab="props"]'); await H.until(() => H.has(S.page, '.row .sxn'), 20000);
-    await go('.row .sxn'); // (1.74.0: a card's name — the head's and the tiles' two sides are taps too since)
+    await H.click(S.page, '[data-tab="props"]'); await H.until(() => H.has(S.page, '.sxn'), 20000);
+    await go('.sxn');
     check(`${D} a card's name opens his page, its answer said`, await q(r => !!r.querySelector('[data-view="sx"] .sxc') && (!r.querySelector('.sxan') || /of\slast\s10/.test(r.querySelector('.sxan').innerText))));
     // (1.71.3's second review, 30) a phone's first screen, 844 px tall: every bar of the card's page whole on it (its foot was under 800, beside a 49 px strip)
     if (device === 'phone') { await S.page.setViewportSize({ width: 390, height: 844 }); await H.sleep(700); await steady(); const f = await q(r => { r.querySelector('.body').scrollTop = 0; const b = [...r.querySelectorAll('[data-sxp="ch"] .sxcw rect')].filter(x => /^b[oupng]\b/.test(x.getAttribute('class'))).map(x => x.getBoundingClientRect()), l = r.querySelector('[data-sxp="ch"] .sxcw').getBoundingClientRect(); return { n: b.length, top: Math.round(Math.min(...b.map(x => x.top))), foot: Math.round(Math.max(...b.map(x => x.bottom))), end: Math.round(l.bottom) }; });
@@ -151,7 +151,7 @@ async function live(B) {
     await S.open(g, 0); await H.until(async () => !!S.store[`pred:nba:${g.id}`], 90000); await H.sleep(1500);
     g.phase = 'live'; S.stall = true; await S.open(g, 3 * HOUR + 70 * MIN); await H.until(async () => /LIVE/.test(await H.text(S.page)), 40000); await H.sleep(3000);
     await q(r => { const w = r.querySelector('.wrap'); if (w && w.classList.contains('shut')) r.querySelector('.head').click(); });
-    await H.click(S.page, '[data-tab="props"]'); await H.until(() => H.has(S.page, '.row .sxn'), 20000); await H.click(S.page, '.row .sxn');
+    await H.click(S.page, '[data-tab="props"]'); await H.until(() => H.has(S.page, '.sxn'), 20000); await H.click(S.page, '.sxn');
     const now = () => q(r => { const t = (r.querySelector('.sxrd') || {}).innerText || '', b = [...r.querySelectorAll('[data-sxp="ch"] .sxcw .v')].pop(); /* (1.71.3: the supporting stats' chart stands under it) */ return { t: (/Tonight: ([\d.]+) PTS so far/.exec(t.replace(/\s+/g, ' ')) || [])[1] || null, bar: b ? b.textContent : null, bw: !!r.querySelector('.bw'), tr: (/[Oo]n track for ([\d.]+)/.exec(t) || [])[1] || null, pj: (r.querySelector('.sxax .pjt') || {}).textContent || null, len: ((r.querySelector('[data-view="sx"]') || {}).innerText || '').length }; });
     await H.until(async () => { const x = await now(); return x && x.t != null && x.bw; }, 40000); const a = await now();
     check(`${D} F19: his number tonight, in words and as the hollow bar`, !!a.t && a.bar === a.t && a.bw, a);
