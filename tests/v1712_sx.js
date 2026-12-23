@@ -127,8 +127,9 @@ async function run(B, device) {
     check(`${D} F7: "${src}" opens the home side's Game page at that line`, !!src && tot.v === ln[2] && tot.l === 'Game' && !!tot.h, tot);
     const flip = await go('[data-act="sxFlip"]'); const other = await q(r => ({ v: (r.querySelector('[data-sxl]') || {}).value, h: (r.querySelector('.sxh b') || {}).innerText }));
     check(`${D} F50: one tap to the other side, the line kept`, flip === true && other.v === tot.v && !!other.h && other.h !== tot.h, other);
-    // F23: out of the search by its own ‹
-    await go('[data-act="sxClose"]'); await go('[data-act="sxOpen"]');
+    // F23: out of the search by its own ‹ (1.73.0, #42: after "See …" one ‹ is the first side again, the next the panel)
+    await go('[data-act="sxClose"]'); const one = await q(r => (r.querySelector('.sxh b') || {}).innerText); check(`${D} #42: ‹ after the other side is the first side, as it was`, one === tot.h, one);
+    await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(400); await go('[data-act="sxOpen"]');
     const bk = await q(r => { const b = r.querySelector('.sxbar [data-act="sxClose"]'); if (!b) return false; b.click(); return true; }); await H.sleep(400);
     check(`${D} F23: the search has its own ‹, back to the panel`, bk && await q(r => !r.querySelector('[data-view="sx"]')));
   } catch (e) { errs.push(`${device}: ${String((e && e.stack) || e).split('\n').slice(0, 2).join(' ')}`); }
