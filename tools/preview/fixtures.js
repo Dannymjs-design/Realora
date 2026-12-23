@@ -539,6 +539,13 @@ function deepSchedule(fx, team, season) {
       .concat(post.length ? [{ id: `postseason-${post[0].gameId}`, title: 'Playoffs', items: [{ type: 'series', id: `series-${post[0].gameId}`, sport: fx.sport, venueLabel: post[0].venueLabel, opponent: post[0].opponent, resultLabel: `${post.filter(x => x.outcome === 'W').length > post.length / 2 ? 'Won' : 'Lost'} ${post.filter(x => x.outcome === 'W').length}-${post.filter(x => x.outcome === 'L').length}`, items: post }] }] : []) } };
 }
 /** a deep side's season feed: its games and its season's numbers with ranks (never a line or a price) */
+/** a past game's own total and the home side's spread, as Real's season feed keeps them of a finished game (numbers only, made up; soccer, hockey and baseball have no spread; none in the play-offs): near what such a game comes to, now and then the very number it came to */
+const LINE_AT = { nba: [226, 12, 0.3], wnba: [171, 10, 0.3], ncaam: [153, 12, 0.3], ncaaw: [138, 14, 0.3], nfl: [48, 6, 0.3], ncaaf: [52, 9, 0.3], nhl: [6, 0.8, 0.1], soccer: [2.7, 0.7, 0.1], mlb: [8.4, 1.2, 0.1] };
+function lineOf(sport, g) {
+  const L = LINE_AT[sport]; if (!L || g.post) return { overUnder: null, pointSpread: null };
+  const r = rng(+g.id * 31 + 7), tot = g.homeTeamScore + g.awayTeamScore, mar = g.homeTeamScore - g.awayTeamScore, h = x => Math.round(x * 2) / 2, push = +g.id % 13 === 4, T = push ? tot : h(L[0] + (tot - L[0]) * L[2] + (r() - 0.5) * L[1]);
+  return { overUnder: Math.max(sport === 'soccer' ? 1.5 : 1, T), pointSpread: /^(?:nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(sport) ? -h(mar * 0.3 + (r() - 0.35) * (sport === 'nfl' ? 9 : 12)) || 0 : null };
+}
 function deepTeamFeed(fx, team, season) {
   const games = deepPast(fx, team, +season === 2025), n = games.length || 1, sum = (f) => games.reduce((s, pg) => s + f(pg), 0) / n;
   const own = pg => (pg.homeTeamId === team.id ? pg.homeTeamScore : pg.awayTeamScore), opp = pg => (pg.homeTeamId === team.id ? pg.awayTeamScore : pg.homeTeamScore);
@@ -554,7 +561,7 @@ function deepTeamFeed(fx, team, season) {
     : fx.sport === 'nhl' ? { Offense: [['Goals', f1(sum(own))], ['Shots on goal', f1(sum(pg => box(pg, team.id, 'sog')))], ['Power play %', '21.4']], Defense: [['Goals against', f1(sum(opp))], ['Penalty kill %', '79.8'], ['Hits', f1(sum(pg => box(pg, team.id, 'hits')))]] }
       : { Offense: [['Goals', f1(sum(own))], ['Shots on target', f1(sum(pg => box(pg, team.id, 'sot')))], ['Corners', f1(sum(pg => box(pg, team.id, 'cor')))]], Defense: [['Goals conceded', f1(sum(opp))], ['Clean sheets', String(games.filter(pg => opp(pg) === 0).length)]] };
   const stats = Object.fromEntries(Object.entries(S).map(([c, L]) => [c, L.map(([label, value]) => ({ label, displayLabel: label, value, rank: rk(label, value) }))]));
-  return { games, statsInfo: { season: +season === 2025 ? 2025 : 2026, stats } };
+  return { games: games.map((g, i) => (i < 20 ? { ...g, seasonType: g.post ? 'postseason' : 'regularseason', ...lineOf(fx.sport, g) } : g)), statsInfo: { season: +season === 2025 ? 2025 : 2026, stats } }; // (the newest twenty with the lines they had, as Real sends them)
 }
 /** a deep side's team box game by game (Real's /teamstretch feed) */
 function deepStretch(fx, team, season) {
@@ -599,7 +606,7 @@ function mlbAnswer(T0, pth, sea) {
   if (pth === `/players/${y.id}/sport/mlb/seasonfeed`) return { statsInfo: { season: +sea }, playerBoxScores: mlbStarts(G).map(g => ({ gameId: g.gid, playerId: y.id, teamId: y.tid, day: g.d, dateTime: `${g.d}T23:00:00Z`, season: 2026, seasonType: 'regularseason', gameStatus: 'final', gameResultLabel: g.us > g.them ? 'W' : 'L', position: 'SP', ...(g.lb ? { label: g.lb } : {}), detail: 'SP', homeTeamId: g.home ? y.tid : g.o.id, awayTeamId: g.home ? g.o.id : y.tid, opponentTeamId: g.o.id, homeTeam: g.home ? BB_ME : g.o, awayTeam: g.home ? g.o : BB_ME, homeTeamScore: g.home ? g.us : g.them, awayTeamScore: g.home ? g.them : g.us, statValues: svOf(g.sv) })) };
   if (pth === `/teamstretch/${x.tid}/feed`) return { teamBoxScores: G.map(g => ({ gameId: g.gid, seasonType: 'regular', teamId: x.tid, statValues: svOf(mlbBox(g)) })) };
   if (pth === `/teams/${x.tid}/sport/mlb/seasonfeed`) { const n = G.length || 1, av = f => (G.reduce((a, g) => a + f(g), 0) / n), st = (label, value, rank) => ({ label, displayLabel: label, value, rank }), col = (l, i = 0) => g => +String(mlbBox(g).find(z => z[0] === l)[1]).split('/')[i];
-    return { games: G.slice(0, 20).map(g => ({ id: g.gid, sport: 'mlb', season: 2026, status: 'final', isClosed: true, dateTime: `${g.d}T23:00:00Z`, homeTeamId: g.home ? x.tid : g.o.id, awayTeamId: g.home ? g.o.id : x.tid, homeTeam: g.home ? BB_ME : g.o, awayTeam: g.home ? g.o : BB_ME, homeTeamScore: g.home ? g.us : g.them, awayTeamScore: g.home ? g.them : g.us })),
+    return { games: G.slice(0, 20).map(g => ({ id: g.gid, sport: 'mlb', season: 2026, status: 'final', isClosed: true, dateTime: `${g.d}T23:00:00Z`, homeTeamId: g.home ? x.tid : g.o.id, awayTeamId: g.home ? g.o.id : x.tid, homeTeam: g.home ? BB_ME : g.o, awayTeam: g.home ? g.o : BB_ME, homeTeamScore: g.home ? g.us : g.them, awayTeamScore: g.home ? g.them : g.us })).map(g => ({ ...g, ...lineOf('mlb', g) })),
       statsInfo: { season: +sea, stats: G.length ? { Batting: [st('Batting average', (av(col('h/ab')) / av(col('h/ab', 1))).toFixed(3).replace(/^0/, ''), 9), st('Runs per game', av(g => g.us).toFixed(1), 14), st('Home runs', String(Math.round(av(col('hr')) * n)), 11), st('On-base plus slugging', '.742', 13)], Pitching: [st('Runs allowed per game', av(g => g.them).toFixed(1), 12)], Fielding: [st('Errors', '31', 8)] } : {} } }; }
   if (pth !== `/teams/${x.tid}/sport/mlb/schedule`) return undefined;
   const by = new Map(); for (const g of G.slice().reverse()) { const k = g.d.slice(0, 7); if (!by.has(k)) by.set(k, []); by.get(k).push({ type: 'game', gameId: g.gid, status: 'final', outcome: g.us > g.them ? 'W' : 'L', scoreLabel: `${g.us}-${g.them}`, opponent: g.o, venueLabel: g.home ? 'vs' : '@', dateLabel: new Date(`${g.d}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }), ...(g.xt ? { qualifierLabel: g.xt } : {}) }); }
