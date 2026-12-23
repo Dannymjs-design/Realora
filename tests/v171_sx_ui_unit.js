@@ -104,7 +104,8 @@ function fresh(o = {}) {
   T('c10. thirty games: thin bars that fit the column, no scroll box, drawn at 1:1 (its viewBox its own size)', () => { const ws = barW(sv2); return [!/class="sxcw sxs"/.test(sv2) && W2 <= 366 && ws.length === 30 && ws.every(w => w >= 5) && new RegExp(`viewBox="0 0 ${W2} \\d+"`).test(sv2), `${W2} px, bars ${Math.min(...ws)}–${Math.max(...ws)}`]; });
   T('c10b. sixty games: a scroll box, 8 px a game', () => { const s = S.sxBarsSvg(Array.from({ length: 60 }, (_, i) => G(i, 10 + (i % 9))), 14.5, { w: 366, key: 'm' }), w = +/<svg class="sxc[^"]*" width="(\d+)"/.exec(s)[1]; return [/class="sxcw sxs"/.test(s) && w >= 480 && w < 520, `${w} px`]; });
   T('c11. three games: bars as wide as 44 px at most', () => { const s3 = S.sxBarsSvg(GAMES.slice(0, 3), 19.5, { w: 366 }); const ws = (s3.match(/<rect class="b[oupn][^"]*" x="[\d.]+" y="[\d.]+" width="(\d+)"/g) || []).map(s => +/width="(\d+)"/.exec(s)[1]); return [ws.length === 3 && ws.every(w => w <= 44 && w >= 22), ws.join(',')]; });
-  T('c12. no text under 11 px: the chart\'s text is 11 px by the stylesheet, and nothing in it sets a size', () => [/font-size:11px/.test(rule('.sxc text')) && !/font-size|style=/.test(svg + sv2), rule('.sxc text')]);
+  // (1.73.0: 12 px, 11 before)
+  T('c12. no text under 12 px: the chart\'s text is 12 px by the stylesheet, and nothing in it sets a size', () => [/font-size:12px/.test(rule('.sxc text')) && !/font-size|style=/.test(svg + sv2), rule('.sxc text')]);
   T('c13. the tapped game outlined', () => { const s = S.sxBarsSvg(GAMES.slice(0, 10), 19.5, { w: 390, sel: 103 }); return [/<rect class="sel"/.test(s) && (s.match(/<rect class="sel"/g) || []).length === 1 && /<text class="on"[^>]*>12\/17</.test(s), '']; });
   const sp = S.sxBarsSvg([G(0, 4), G(1, 3), G(2, 3.5), G(3, -6)], -3.5, { w: 366, kind: 'spread' });
   // (1.71.1's ">+3.5" for a −3.5 spread was 1.71.2's "−3.5"; 1.71.3, F17: the bars are margins, so the mark on them says the margin it takes — "wins by 3.5"; the spread is the field's)
@@ -156,7 +157,7 @@ function fresh(o = {}) {
   const m = S.sxModel(), d = S.sxDetailHtml(m);
   // (1.71.2, F27: the next game is words — the link quietly turned H2H on; the H2H tile and the Opponent filter do that)
   // (1.71.3: ‹ is a drawn arrow, his initials on a disc, the position by the name, the league on a pill)
-  T('d1. the head: ‹, his disc, the name, the position, the team key, the next game, the league', () => { const H = d.slice(0, d.indexOf('data-sxp="rd"')); return [/<button class="sxbk" data-act="sxClose" aria-label="Back"[^>]*><svg/.test(H) && /<i class="sxav" aria-hidden="true">DS<\/i>/.test(H) && /<b role="heading" aria-level="2">Domantas Sabonis<\/b><span class="dim">C<\/span><span class="badge2">SAC<\/span>/.test(H) && /SAC vs MIN · Thu 10:00 PM/.test(txt(H)) && /<em class="sxlg">NBA<\/em>/.test(H), txt(H)]; });
+  T('d1. the head: ‹, his disc, the name, the position, the team key, the next game, the league', () => { const H = d.slice(0, d.indexOf('data-sxp="rd"')); return [/<button class="sxbk" data-act="sxClose" aria-label="Back"[^>]*><svg/.test(H) && /<i class="sxav" aria-hidden="true">DS<\/i>/.test(H) && /<b role="heading" aria-level="2">Domantas Sabonis<\/b><span class="dim">C<\/span>(?:<span class="badge2">|<button class="lnk sxlk"[^>]*>)SAC</.test(H) /* (1.73.0, #24: the team's key opens its page) */ && /SAC vs MIN · Thu 10:00 PM/.test(txt(H)) && /<em class="sxlg">NBA<\/em>/.test(H), txt(H)]; });
   T('d2. a status that isn\'t "active" is said, amber', () => { const h2 = S.sxHeadHtml({ ...m, card: { ...m.card, status: 'Questionable' } }), h3 = S.sxHeadHtml({ ...m, card: { ...m.card, status: 'Active' } }); return [/<span class="badge2 newsb hard">Questionable<\/span>/.test(h2) && !/newsb/.test(h3), '']; });
   // (1.71.2, F28: the periods fold behind "Full ▾"; 1.71.3: they are the Period list among the filters, a native one)
   const per = (/<select data-sxf="part"[^>]*>([\s\S]*?)<\/select>/.exec(d) || ['', ''])[1];
@@ -290,7 +291,7 @@ T('n3. it reads nothing of Real, keeps nothing, tells no one: no realGet, bgGet,
 T('n4. no price words: no odds, price, value or edge on the page', () => [!/\b(odds|price|edge|value bet|\+EV)\b/i.test(txt(PAGE.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').replace(/`/g, ' '))), '']);
 T('n5. the head\'s 🔍 on the phone\'s folded home too (beside 🎯)', () => [/data-act="pickHead" title="Pick games to read">🎯<\/button>\$\{sxPin\(\)\}/.test(SRC) && /⧉<\/button>\$\{sxPin\(\)\}/.test(SRC), '']);
 T('n6. the search bar drawn once in mount (like the find box), routed with the composition guard, fitted, flex:none on a phone', () => [/<div class="sxbar" style="display:none"><button class="sxbk" data-act="sxClose"[^>]*><svg class="sxic"[^>]*><path[^>]*\/><\/svg><\/button><input type="search" data-sx /.test(SRC) && /el\.dataset\.sx != null && !e\.isComposing\) sxInput/.test(SRC) && /\[ui\.find, ui\.gl, ui\.wbar, ui\.sxBar\]/.test(SRC) && /ui\.sxBar\.offsetHeight/.test(SRC) && /flex:none/.test(rule('.wrap.ph .sxbar')), '']);
-T('n7. no text under 11 px in its rules', () => { const bad = rules.filter(([s, b]) => /\.sx/.test(s) && /font-size:\s*([\d.]+)px/.test(b) && +/font-size:\s*([\d.]+)px/.exec(b)[1] < 11); return [!bad.length, bad.map(x => x[0]).join(' | ')]; });
+T('n7. no text under 12 px in its rules (1.73.0; 11 before)', () => { const bad = rules.filter(([s, b]) => /\.sx/.test(s) && /font-size:\s*([\d.]+)px/.test(b) && +/font-size:\s*([\d.]+)px/.exec(b)[1] < 12); return [!bad.length, bad.map(x => x[0]).join(' | ')]; });
 // (1.71.1, the owner: "Compact vertical margins/padding across the control stack on narrow viewports … without hurting touch targets (>= 36–40px
 //  tap height on interactive controls)" — every control 40 px (the search's result rows 44), the AVG / MED / DIFF / STRK tiles no buttons; was 44 px)
 T('n8. a phone\'s taps 40 px: the pills, the switches, the hit-rate cells, the line\'s − + and field, ‹, Try again; the result rows 44', () => { const t = rules.find(([s, b]) => /^\.wrap\.ph :is\(\.sxbar input,/.test(s) && /min-height:40px/.test(b)); return [!!t && ['.sxbar input', '.sxv .fc button', '.sxv .sw button', '.sxv .btn', '.sxk button', '.sxln input', '.sxbk', '.sxpl .lnk', '.sxag', '.sxsl>b', '.sxmb', '.sxex .exb', '.sxmr'].every(x => t[0].includes(x)) && +(/min-height:(\d+)px/.exec(rule('.wrap.ph .sxi')) || [])[1] >= 44, t && t[0]]; }); // (1.71.3: the filters' lists, the explainer's and the log's own taps with them)
@@ -326,11 +327,11 @@ T('n8. a phone\'s taps 40 px: the pills, the switches, the hit-rate cells, the l
   // F7: search 350 ms after the last letter
   T('rv6. F7: the search reads 350 ms after the last letter (the spec\'s), not 200', () => { S.view.sx = { ...S.sxBlank(), mode: 'search', back: {} }; timers.length = 0; S.sxInput('Sab'); const t = timers.find(([, ms]) => ms === 350); timers.length = 0; return [!!t, '']; });
   // N8: a window past the games read
-  // (1.71.3's second review, 26: L15 and L20 are left out there — they were drawn dead, "10 read" —; what is read is the last tile's name)
-  T('rv7. N8: a part read for the newest 10 of more games — no L15 or L20, never a rate over 10 under L15', () => {
-    const k = S.sxKpiHtml(ENG.sxCalc(), { win: 'l10', kind: 'n', side: 'o', lnTxt: '5.5', cap: 10, allLab: '10 READ' });
+  // (1.71.3's second review, 26: L15 and L20 were left out there; 1.73.0, #2 / #3: they say how many more games they need, and a tap reads them)
+  T('rv7. N8: a part read for the newest 10 of more games — L15, L20 and the season say how many more they need, never a rate over 10 under L15', () => {
+    const k = S.sxKpiHtml(ENG.sxCalc(), { win: 'l10', kind: 'n', side: 'o', lnTxt: '5.5', tot: 22, got: 10, allLab: 'SZN' });
     const cell = lab => (k.match(new RegExp(`<button[^>]*><i>${lab}</i>[\\s\\S]*?</button>`)) || [''])[0];
-    return [!cell('L15') && !cell('L20') && !!cell('10 READ') && /%/.test(cell('L10')) && !/disabled/.test(k), cell('L15')];
+    return [/<b>＋5<\/b><small>games/.test(cell('L15')) && /<b>＋10<\/b><small>games/.test(cell('L20')) && /<b>＋12<\/b><small>games/.test(cell('SZN')) /* (1.73.0: words that say a tap adds them; "read 5 more" in grey looked switched off) */ && !/%/.test(cell('L15') + cell('L20') + cell('SZN')) && /%/.test(cell('L10')) && !/disabled/.test(k), cell('L15')];
   });
   // N10: one snap lit
   T('rv8. N10: two snaps of the same number — only the first lit', () => {
