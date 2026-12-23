@@ -25,4 +25,21 @@ async function world(o = {}) {
   const act = async (a, d = {}) => { S.sxAct(a, { dataset: d, getAttribute: () => null }); return S.view.sx && S.view.sx.mode !== 'search' ? settle() : null; };
   return { S, calls, look, settle, open, act };
 }
-module.exports = { FX, SRC, J, T, wait, has, words, G, X, ALL, man, side, solo, world, done, check, LOOK: /\bundefined\b|\bNaN\b|\[object Object\]|\bnull\b|Infinity/ };
+/* ---- the search's own tab (v179_sx_search_unit, v179_sx_use_unit) */
+const NM = ['CSS', 'sxHear', 'sxHrAsk', 'sxSee', 'sxInput', 'sxGoTop', 'sxOwAll', 'sxOwPut', 'sxRecent', 'sxSaved', 'sxSvPut', 'sxTnList', 'sxHrHov', 'sxSearch', 'sxStats', 'setCard(w) { ui.card = { clientWidth: w }; }', 'uiOf() { return ui; }', 'noSign() { appHeaders = null; }'];
+/** A tab on tonight's NBA game (RIV @ LKP) with a reading, and the other sports' sides and players looked at before. o.game: false — no game on screen. */
+async function tab(o = {}) {
+  const w = await world({ ...o, names: [...NM, ...(o.names || [])] }), S = w.S, g = G.nba, gm = FX.gameOf(g), nm = p => `${p.firstName} ${p.lastName}`, H = g.players.filter(p => p.teamId === g.h.id), A = g.players.filter(p => p.teamId === g.a.id);
+  gm.dateTime = new Date(Date.now() + 36e5).toISOString(); gm.status = 'scheduled'; delete gm.isLive; const prop = (p, market, line, pick = 'over', confidence = 75) => ({ player: nm(p), team: 'LKP', market, pick, line, confidence, why: 'x' });
+  const rec = { sport: 'nba', id: String(g.id), at: Date.now() - 6e4, kind: 'pre', start: gm.dateTime, names: { a: [g.a.name, g.a.city, `${g.a.city} ${g.a.name}`], h: [g.h.name, g.h.city, `${g.h.city} ${g.h.name}`] }, pred: { winner: { team: 'LKP', win_probability: 60 }, player_props: [prop(H[0], 'Points', 24.5), prop(H[0], 'Assists', 7.5, 'under'), prop(H[1], '3-Point Field Goals Made', 2.5)], team_picks: [{ market: 'Total Points', pick: 'Under 221.5', line: 221.5, confidence: 74, team: 'game', counts: 'score', why: 'x' }] } };
+  if (o.game !== false) Object.assign(S.cur, { sport: 'nba', gameId: String(g.id), key: `nba:${g.id}`, game: gm, watch: { sport: 'nba', id: String(g.id) }, data: rec, preds: { pre: rec }, phase: 'done' });
+  if (S.sxSee) { if (o.game !== false) for (const p of g.players) S.sxSee('p', 'nba', p.id, nm(p), p.teamId === g.a.id ? 'RIV' : 'LKP', p.teamId, p.position);
+    for (const [sp, x] of Object.entries(G).filter(([k]) => k !== 'nba')) { for (const t of [x.a, x.h]) S.sxSee('t', sp, t.id, t.name, t.key, t.id); for (const p of x.players) S.sxSee('p', sp, p.id, nm(p), p.teamId === x.a.id ? x.a.key : x.h.key, p.teamId, p.position); }
+    for (const [sp, id, n, key, pos] of [['mlb', '71', 'Cole Barrett', 'HBR', 'P'], ['mlb', '72', 'Dario Pell', 'HBR', 'OF'], ['tennis', '73', 'Lena Holub', '', ''], ['golf', '74', 'Britt Lindahl', '', ''], ['wnba', '76', 'Imani Okafor', 'SEH', 'G'], ['ncaaw', '77', 'Tess Marlowe', 'UCN', 'G'], ['ncaaf', '78', 'Wes Tarrant', 'BAM', 'RB'], ['ncaabb', '79', 'Ty Voss', 'LST', 'P']]) S.sxSee('p', sp, id, n, key, '', pos);
+    S.sxSee('t', 'ufc', '75', 'Dario Fenwick', 'FEN', '75'); S.sxSee('t', 'mlb', '710', 'Gulls', 'HBR', '710'); }
+  const show = (q, more = {}) => { S.view.sx = { ...S.sxBlank(), mode: 'search', q, ask: q, back: {}, ...more }; S.uiOf().sxIn.value = q; const h = S.sxSearchHtml(), chips = [...h.matchAll(/<span class="sxuc">(?:<i>([^<]*)<\/i>)?<b>([\s\S]*?)<\/b>/g)].map(m => `${m[1] ? `${m[1]}: ` : ''}${words(m[2])}`); return { h, t: words(h), chips, items: S.sxUi.items, card: words((/<button class="sxh1"[\s\S]*?<\/button>/.exec(h) || [''])[0]) }; };
+  const pick = async i => { S.sxAct('sxPick', { dataset: { i: String(i) }, getAttribute: () => null }); try { return await w.settle(); } catch { return { m: { st: {} }, part: () => '', h: '', t: '' }; } }, tap = (a, d = {}) => S.sxAct(a, { dataset: d, getAttribute: () => null });
+  return { ...w, H, A, nm, show, pick, tap, q: () => S.view.sx };
+}
+const last = p => p.lastName.toLowerCase();
+module.exports = { tab, last, FX, SRC, J, T, wait, has, words, G, X, ALL, man, side, solo, world, done, check, LOOK: /\bundefined\b|\bNaN\b|\[object Object\]|\bnull\b|Infinity/ };
