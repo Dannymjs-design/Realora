@@ -135,6 +135,11 @@ V('sx-stats-nfl-team', 'sxp', '🔍 (1.76.0) An NFL side\'s.', true);
 V('sx-stats-soccer', 'sxp', '🔍 (1.76.0) A forward\'s (soccer).', true);
 V('sx-stats-soccer-team', 'sxp', '🔍 (1.76.0) A soccer side\'s.', true);
 V('sx-stats-mlb', 'sxp', '🔍 (1.76.0) A batter\'s (MLB).', true);
+V('sx-stats-mlb-team', 'sxp', '🔍 (1.76.0) An MLB side\'s.', true);
+V('sx-stats-pitcher', 'sxp', '🔍 (1.76.0) A pitcher\'s (MLB).', true);
+V('sx-stats-college', 'sxp', '🔍 (1.76.0) A men\'s college player\'s.', true);
+V('sx-stats-wnba', 'sxp', '🔍 (1.76.0) A WNBA player\'s.', true);
+V('sx-stats-mls-team', 'sxp', '🔍 (1.76.0) An MLS side\'s: the league and a cup.', true);
 V('sx-stats-tennis', 'sxp', '🔍 (1.76.0) A tennis player\'s.', true);
 V('sx-stats-golf', 'sxp', '🔍 (1.76.0) A golfer\'s, his last tournaments under the numbers.', true);
 V('sx-stats-ufc', 'sxp', '🔍 (1.76.0) A fighter\'s, his whole career.', true);
@@ -467,10 +472,13 @@ async function sxsScenario(B, device) {
 
 /** (1.76.0) The stat explorer's Stats page: four deep games open to the search page's recent lookups (nothing read by Claude), each player or side picked from them, Stats tapped once — the
  *  next ones open on it by themselves. */
-async function sxpScenario(B, device) {
-  const T = FX.TEAMS, mk = (sport, id) => FX.makeGame({ sport, id, away: T[sport][0], home: T[sport][1], T0, deep: true }), G = { nba: mk('nba', 880401), nhl: mk('nhl', 880402), soccer: mk('soccer', 880403), nfl: mk('nfl', 880404) }, at = Date.now() - 3600e3;
+const SX_ST = n => (n === 'sx-stats-player' ? [n, 'sx-stats-player-open', 'sx-stats-player-vs'] : [n]);
+async function sxpScenario(B, device, part) { // (part: the panel keeps twelve lookups, so the views come in two sessions)
+  const T = FX.TEAMS, mk = (sport, id) => FX.makeGame({ sport, id, away: T[sport][0], home: T[sport][1], T0, deep: true }), G = { nba: mk('nba', 880401), nhl: mk('nhl', 880402), soccer: mk('soccer', 880403), nfl: mk('nfl', 880404), ncaam: mk('ncaam', 880405), wnba: mk('wnba', 880406), mls: FX.makeGame({ sport: 'soccer', id: 880407, away: FX.MLS[1], home: FX.MLS[0], T0, deep: true, mls: true }) }, at = Date.now() - 3600e3;
   const P = (g, pos, i = 0) => { const p = g.players.filter(x => x.teamId === g.h.id && x.position === pos)[i]; return { k: 'p', sp: g.sport, id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: g.h.key, tid: String(g.h.id), at }; }, side = g => ({ k: 't', sp: g.sport, id: String(g.h.id), n: g.h.name, key: g.h.key, tid: String(g.h.id), at }), X = FX.SOLO, solo = (sp, k) => ({ k, sp, id: String(X[sp].id), n: X[sp].n, ...(k === 't' || X[sp].tid ? { key: X[sp].key } : {}), ...(X[sp].tid ? { tid: String(X[sp].tid) } : {}), at });
-  const L = [['sx-stats-player', P(G.nba, 'F')], ['sx-stats-team', side(G.nba)], ['sx-stats-nhl-team', side(G.nhl)], ['sx-stats-goalie', P(G.nhl, 'G')], ['sx-stats-qb', P(G.nfl, 'QB')], ['sx-stats-nfl-team', side(G.nfl)], ['sx-stats-soccer', P(G.soccer, 'F')], ['sx-stats-soccer-team', side(G.soccer)], ['sx-stats-mlb', solo('mlb', 'p')], ['sx-stats-tennis', solo('tennis', 'p')], ['sx-stats-golf', solo('golf', 'p')], ['sx-stats-ufc', solo('ufc', 't')]];
+  const L = [['sx-stats-player', P(G.nba, 'F')], ['sx-stats-team', side(G.nba)], ['sx-stats-nhl-team', side(G.nhl)], ['sx-stats-goalie', P(G.nhl, 'G')], ['sx-stats-qb', P(G.nfl, 'QB')], ['sx-stats-nfl-team', side(G.nfl)], ['sx-stats-soccer', P(G.soccer, 'F')], ['sx-stats-soccer-team', side(G.soccer)], ['sx-stats-mlb', solo('mlb', 'p')], ['sx-stats-mlb-team', { ...solo('mlbT', 't'), sp: 'mlb' }], ['sx-stats-pitcher', { ...solo('mlbP', 'p'), sp: 'mlb' }], ['sx-stats-college', P(G.ncaam, 'F')], ['sx-stats-wnba', P(G.wnba, 'F')], ['sx-stats-mls-team', side(G.mls)], ['sx-stats-tennis', solo('tennis', 'p')], ['sx-stats-golf', solo('golf', 'p')], ['sx-stats-ufc', solo('ufc', 't')]];
+  if (part == null) { let S = null; for (let k = 0; k < L.length; k += 12) if (L.slice(k, k + 12).some(([n]) => SX_ST(n).some(v => wanted(v, device)))) S = await sxpScenario(B, device, k); return S; }
+  L.splice(0, part); L.splice(12);
   const S = await H.session(B, { device, games: Object.values(G), store: { settings: { ...SETTINGS, auto: false }, sxRecent: L.map(x => x[1]), exSeen: { agree: Date.now() - 2 * 3600e3 } } });
   const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || '');
   const steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 1500; }, ms, 300); };
@@ -479,7 +487,7 @@ async function sxpScenario(B, device) {
   try {
     await S.open(G.nba, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S); let on = false;
     for (const [name, x] of L) {
-      const own = name === 'sx-stats-player' ? [name, 'sx-stats-player-open', 'sx-stats-player-vs'] : [name]; if (!own.some(n => wanted(n, device))) continue;
+      const own = SX_ST(name); if (!own.some(n => wanted(n, device))) continue;
       await toSearch(S); await steady(); const ok = await H.clickText(S.page, '[data-act="sxPick"]', new RegExp(x.n)); if (!ok) console.log(`   (the Stats page: no recent lookup ${x.n})`); await H.sleep(300); await steady();
       if (!on) { await go('[data-act="sxPgV"][data-v="s"]'); on = true; } await top(); await capture(S, name, { wait: 900 });
       if (name !== 'sx-stats-player') continue;
