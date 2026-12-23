@@ -54,7 +54,7 @@
     return /^learn:/.test(k) ? 'learner' : /^learnbak:/.test(k) ? 'learner backup' : PRED_KEY_RE.test(k) ? 'saved readings'
       : /^(flow2|flow1|pbp2|pbp1|top1|cmt2|cmt1|h2hbox|tn2|tn1|gfeed|scorebook|shotchart):|^flowidx2?$/.test(k) ? 'Real summaries cache'
       : /^(stand|standinfo|rank|tags):/.test(k) ? 'standings, ratings & tags' : /^(diag|netx?|netk|netn|slow)$/.test(k) ? 'problem log'
-      : /^ra:/.test(k) ? 'Real\'s answers' : /^sgp:/.test(k) ? 'combos' : /^r1:|^r1keep$/.test(k) ? 'kept first steps' : /^wl:/.test(k) ? 'watch log' : /^mine:|^mybets$/.test(k) ? 'your bets' : /^(livec|ev):|^(scard|lnSt|offscript)$/.test(k) ? 'the checks\' own records' : /^(slate|bgGroup):|^(bgRead|bgLease|bgLearn|bgStopped|bgBackoff|bgRest|bgQueued|readBusy)$/.test(k) ? 'background reader' : 'settings & small';
+      : /^ra:/.test(k) ? 'Real\'s answers' : /^sgp:/.test(k) ? 'combos' : /^r1:|^r1keep$/.test(k) ? 'kept first steps' : /^wl:/.test(k) ? 'watch log' : /^hm:/.test(k) ? 'main screen' : /^mine:|^mybets$/.test(k) ? 'your bets' : /^(livec|ev):|^(scard|lnSt|offscript)$/.test(k) ? 'the checks\' own records' : /^(slate|bgGroup):|^(bgRead|bgLease|bgLearn|bgStopped|bgBackoff|bgRest|bgQueued|readBusy)$/.test(k) ? 'background reader' : 'settings & small';
   } catch { return 'settings & small'; } };
   /** (1.28) Writes; false when Tampermonkey throws (storage full, unavailable) — the old value is kept, and the problem log says so once a
    *  family per tab (the family and the error's name, never the value). Tampermonkey's GM_setValue returns nothing, so only a throw in the
@@ -412,7 +412,7 @@
   const spendWeek = (tag = null) => spendSince(weekStart(), tag);
   const spendToday = (tag = null) => (tag ? +((gv('spendBy', null) || {})[today()] || {})[tag] || 0 : spend());
   /** (1.64) where the money went — each kind of Claude call, as addSpend counts it (`k:` tags): [key, words] */
-  const SPEND_KINDS = [['pre', 'games you opened, before the start'], ['live', 'in-game readings'], ['news', 'read again after late news'], ['bg', 'games starting together'], ['list', 'your games lists'], ['learn', 'learning mode'], ['review', 'reviews of finished games'], ['second', 'second opinions']];
+  const SPEND_KINDS = [['pre', 'games you opened, before the start'], ['live', 'in-game readings'], ['news', 'read again after late news'], ['bg', 'games starting together'], ['list', 'your games lists'], ['learn', 'learning mode'], ['review', 'reviews of finished games'], ['second', 'second opinions'], ['home', 'the main screen\'s combo']];
   /** (1.64) "This week $9.20 — games you opened $4.10 · in-game readings $2.30 · … · the batch saved $0.80" ('' before anything is counted) */
   function spendKindTxt(week = true) {
     const f = t => (week ? spendWeek(t) : spendToday(t)), parts = SPEND_KINDS.map(([k, w]) => [w, f(`k:${k}`)]).filter(x => x[1] >= 0.005).sort((a, b) => b[1] - a[1]);
@@ -1261,6 +1261,7 @@
     const b = await realGetRaw0(path, o);
     if (fx) fixSet(path, o.fixed, b);
     else fixSeen(path, b); // (review of the reads, F2: a read of a kept path without `fixed` — the review, settleGame, a final read, the screen's box — replaces the kept copy when whole, else drops it)
+    try { hmHear(path, b); } catch { /* only listening (1.80.0: a reading's lines of a game, a day list — the main screen doesn't ask for them again) */ }
     if (!o || o.noKeep !== true) raSee(path, b); try { ejSee(path, b); } catch { /* only listening (1.70.0 (d) D1) */ } return b;
   }
   /* 1.70.8 (multi) — the answers that can't change, read once a tab (the user, Dec 20 2026: "Add request deduplication and in-memory/session
@@ -39082,7 +39083,7 @@ Answer with the JSON object described by the response format.`;
    * (reviewed, counted by the learner, DROP_DAYS old at least, never the game on screen), and only then the cache below its minimum. Nothing
    * the learner holds is taken out of it, and no setting, key or ★ mark is ever let go. Between measures the cache's flush and Real's answers'
    * sweep keep to the room the budget leaves them (storeRoom). 1.70.3 and before let the cache alone keep 60 MB and Real's answers 48 MB. */
-  const STORE_LIMIT = 64 * 1048576, STORE_CODE = 9e6, STORE_CAP = 48e6, STORE_TO = 42e6, STORE_WARN = 54e6, STORE_AUTO = 6 * 3600e3, STORE_NEAR = 30e6, STORE_AUTO_NEAR = 3600e3, STORE_FLOOR = 2e6, CACHE_KEEP = 10e6, DROP_DAYS = 14, STORE_HOT = 42e6, STORE_AUTO_HOT = 15 * 60000, STORE_LEASE = 'storeLease', STORE_LEASE_MS = 120000, STORE_SETTLE = 45000, STORE_MS = 12, STORE_TRIM = 'Saved data was near Tampermonkey\'s limit';
+  const STORE_LIMIT = 64 * 1048576, STORE_CODE = 10e6, STORE_CAP = 48e6, STORE_TO = 42e6, STORE_WARN = 54e6, STORE_AUTO = 6 * 3600e3, STORE_NEAR = 30e6, STORE_AUTO_NEAR = 3600e3, STORE_FLOOR = 2e6, CACHE_KEEP = 10e6, DROP_DAYS = 14, STORE_HOT = 42e6, STORE_AUTO_HOT = 15 * 60000, STORE_LEASE = 'storeLease', STORE_LEASE_MS = 120000, STORE_SETTLE = 45000, STORE_MS = 12, STORE_TRIM = 'Saved data was near Tampermonkey\'s limit';
   const STORE_T0 = Date.now();
   /** What one value costs in Tampermonkey's message, in bytes: its key and the kept string ('o' + JSON, or the string) written as a JSON
    *  string — a quote or a backslash one byte more, a control letter its escape, a letter past ASCII its UTF-8 bytes. `s`: the kept body. */
@@ -39173,6 +39174,7 @@ Answer with the JSON object described by the response format.`;
       let L = Lm.get(sp); if (L === undefined) { try { L = getLearn(sp); } catch { L = null; } if (L && L.unread) L = null; Lm.set(sp, L); }
       return !!L && (L.counted?.[countedKey(k, v)] != null || +G.at <= (+L.countedBefore || 0));
     };
+    { const x = hmTrim(need); if (x > 0) { out.hm = 0; take('hm', x); } yield; } // (1.80.0: the main screen's box rows first of all — Real gives them again)
     { const cut = []; try { take('cache', cacheTrimTo(need, CACHE_KEEP, sz.cache, cut)); } catch { /* the next part */ } yield* del(cut); yield; }
     for (const c of reads.filter(x => !x.s).sort((p, q) => p.g - q.g)) { // the reviewed readings' own lines and combos, the oldest review first
       if (need <= 0) break;
@@ -39203,8 +39205,8 @@ Answer with the JSON object described by the response format.`;
     if (left.size) { const ix = glRead(); for (const gid of left) { if (!ix || !ix.g[gid]) continue; const i = gid.indexOf(':'); try { glUpdate(gid.slice(0, i), gid.slice(i + 1)); } catch { /* only the games list */ } yield; } } // (the games index: made again from what is left — only a game it still lists)
     if (gk) out.games = [...gk.values()].filter(n => n > 0).length;
     if (need > 0) { const cut = []; try { take('low', cacheTrimTo(need, STORE_FLOOR, sz.cache, cut)); } catch { /* nothing more is let go */ } yield* del(cut); } // (only when nothing else may go)
-    out.gone = out.cache + out.slim + out.wl + out.ra + out.deep + out.drop + out.low;
-    const parts = [['cache', 'Real summaries cache'], ['slim', `the own lines and combos of ${out.n.slim} reviewed reading${out.n.slim === 1 ? '' : 's'}`], ['wl', 'watch log'], ['ra', 'Real\'s answers'], ['deep', `the earlier picks' copies and projection tables of ${out.n.deep} reviewed reading${out.n.deep === 1 ? '' : 's'}`], ['drop', `${out.dn.n} oldest reading${out.dn.n === 1 ? '' : 's'}`], ['low', 'Real summaries cache below its minimum']].filter(([f]) => out[f] > 0).map(([f, w]) => `${w} ${mb(out[f])}`);
+    out.gone = (out.hm || 0) + out.cache + out.slim + out.wl + out.ra + out.deep + out.drop + out.low;
+    const parts = [['hm', 'the main screen\'s box rows'], ['cache', 'Real summaries cache'], ['slim', `the own lines and combos of ${out.n.slim} reviewed reading${out.n.slim === 1 ? '' : 's'}`], ['wl', 'watch log'], ['ra', 'Real\'s answers'], ['deep', `the earlier picks' copies and projection tables of ${out.n.deep} reviewed reading${out.n.deep === 1 ? '' : 's'}`], ['drop', `${out.dn.n} oldest reading${out.dn.n === 1 ? '' : 's'}`], ['low', 'Real summaries cache below its minimum']].filter(([f]) => out[f] > 0).map(([f, w]) => `${w} ${mb(out[f])}`);
     if (out.gone > 0) noteOnce(STORE_TRIM, `${mb(out.from)} as Tampermonkey hands it over, over the panel's ${mb(STORE_CAP)} — let go: ${parts.join(', ')}`);
     if (S - out.gone > STORE_CAP) noteOnce(STORE_TRIM, `still ${mb(S - out.gone)} as sent after letting go of all it may — the readings of the last ${DROP_DAYS} days, those waiting for their review and the learner are the rest (Tampermonkey can't start the panel past about ${mb(STORE_LIMIT - STORE_CODE)})`);
     return out;
@@ -43602,6 +43604,486 @@ Answer with the JSON object described by the response format.`;
   }
   /* ---- 1.77.0 — the Pictures page's numbers (end) */
   /* ---- 1.71.0 — the stat explorer: engine (end) */
+  /* 1.80.0 — the main screen ("Tonight"): engine.
+   * The owner, Dec 23 2026: a main screen "that shows everything", and of its first drawing: "I usually dont look at lines that have high streaks cause i feel like they are bait … Anything in general like that unless i filter it like that … The rest
+   * is good to go". So a run is never a reason to show a line here: hmLong is the one place that says what a long run is, and everything below asks it.
+   * What it reads (GET only, through realGetRaw and the same pool, behind the game on screen's own reads): each sport's day list (1 read a sport), the box rows of every game of a few days at once (HM_BULK: Real's explore list by date window), each game's
+   * player lines (1 read a game, signed in, numbers only — a price is dropped before anything is kept: hmStrip copies the fields it names and no other) and a sport's injury notes (1 read). Only while this screen shows, the panel is open and the tab in front
+   * (hmOn); two at a time, one bulk list at a time (hmPump); nothing on a timer, nothing before he opens it; a hidden tab drops what waits; one refusal for asking too fast stops it all until he taps (hmStop).
+   * What it keeps: the finished games' box rows, packed small, so the next night reads only yesterday (hm:d — at most HM_CAP as Tampermonkey hands it over, the oldest days of the sport used longest ago let go first, and all of it first when the panel's whole
+   * storage runs over: storeTrimGen), names (hm:n), the lines of the last nights as they stood before the start (hm:l), the picked combos (hm:c) and a tally of whether long runs hold (hm:t, counts only).
+   * What it never does: no projection, reading, prompt, learner, grading or tracker reads any of it (tests/v180_home_guard_unit.js, v171_sx_guard_unit.js), and only his tap on "Ask Claude" sends anything (hmAsk: names, lines and the counted facts). */
+  const HM_BULK = { nba: [4, 45, 8], wnba: [6, 60, 8], nhl: [2, 45, 14], soccer: [2, 60, 14], nfl: [6, 84, 14], mlb: [2, 24, 10] }; // sport → [the first window's days, how many days back at most, how many windows an evening reads unasked]
+  const HM_CAP = 1.3e6, HM_CAP_SP = 480e3, HM_LIM = 1000, HM_LIST_MS = 10 * 60e3, HM_LIVE_MS = 3 * 60e3, HM_LINE_MS = 45 * 60e3, HM_NOTE_MS = 30 * 60e3, HM_SOON = 6, HM_NIGHTS = 10, HM_RETRY = 60e3; // (HM_SOON: the games whose lines are read unasked, soonest first; the rest as he scrolls to them or taps)
+  const HM_NOPL = /^(?:wnba|ncaaw|ncaabb|tennis|golf|ufc)$/, HM_TAPPL = /^(?:ncaam|ncaaf)$/; // (Real lists no player lines for the first; for college nobody has seen them yet: asked only for a game he taps)
+  const HM = { L: new Map(), B: new Map(), O: new Map(), N: new Map(), X: new Map(), W: new Map(), C: new Map(), fly: new Map(), err: new Map(), want: new Set(), ctl: null, stop: '', open: false, ver: 0, at: 0, lnBad: 0, lnOk: false, deep: false, set: new Set() }; // tab memory: day lists, box rows by sport, lines, notes, live boxes, windows, college games, what is on its way, what failed, what he asked for
+  const hmEach = (a, f) => { for (const x of Array.isArray(a) ? a : []) if (x && typeof x === 'object') f(x); };
+  /** The night a clock belongs to, as Real names its days (Eastern): it turns at 5 in the morning here, so a late game's night is still tonight. */
+  const hmDayC = new Map(), hmDay = (o = 0, now = Date.now()) => { const q = Math.floor(now / 9e5); let d = hmDayC.get(q); if (!d) { if (hmDayC.size > 400) hmDayC.clear(); hmDayC.set(q, (d = easternDay(new Date(now - 5 * 3600e3).setHours(12, 0, 0, 0)))); } return hmAdd(d, o); }; // (kept by the quarter of an hour: asked a thousand times a draw)
+  const hmAdd = (d, n) => (n ? new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10) : d), hmDow = d => new Date(`${d}T12:00:00Z`).getUTCDay();
+  const hmStM = new Map(), hmStat = (sp, key, k = 'p') => { const q = `${sp}|${k}|${key}`; if (!hmStM.has(q)) hmStM.set(q, sxStats(sp, k, k === 't' ? 'game' : null).find(s => s.key === key) || null); return hmStM.get(q); }; // (a stat of the explorer's by its key, null where the sport has none)
+  const hmId = x => (x == null || x === '' ? '' : String(x)), hmN = x => (numOk(x) ? +x : null), hmAvg = a => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
+  const hmMid = a => { const b = a.slice().sort((x, y) => x - y), n = b.length; return n ? (n % 2 ? b[n >> 1] : (b[n / 2 - 1] + b[n / 2]) / 2) : null; };
+
+  /* ---- the day's games */
+  const hmListPath = (sp, day) => `/home/${sp}/day/next?cohort=${HM_COL.test(sp) ? 777777777 : 0}&day=${day}`, HM_COL = /^ncaa/; // (college: every game of the day, not the Top 25)
+  /** One game of Real's day list, only the fields named here: who, when, the score and clock, the total's number and the home side's spread number (sxLhSg's rule for whose it is). Never a price: nothing else of the row is copied. */
+  function hmGame(g, sp) {
+    if (!g || g.id == null) return null; const solo = SX_SOLO.has(sp), sd = s => {
+      const x = (solo ? g[`${s}Player`] : null) || g[`${s}Team`] || {}, id = (solo && sp !== 'ufc' ? g[`${s}PlayerId`] : null) ?? g[`${s}TeamId`] ?? x.id, w = hmN(g[`${s}Wins`]), l = hmN(g[`${s}Losses`]), t = hmN(g[`${s}Ties`]);
+      return { id: hmId(id), k: String(x.key || x.lastName || g[`${s}TeamKey`] || '').slice(0, 14), n: String(sxNm(x) || x.name || x.displayName || '').slice(0, 40), av: typeof x.avatar === 'string' && /^[\w-]{4,64}$/.test(x.avatar) ? x.avatar : '', c: /^#?[0-9a-f]{6}$/i.test(String(x.primaryColorReal || '')) ? String(x.primaryColorReal).replace('#', '') : '', rk: hmN(g[`${s}TeamRank`]), rec: w != null && l != null ? `${w}-${l}${t ? `-${t}` : ''}` : '', sc: hmN(g[`${s}TeamScore`]) };
+    };
+    const st = String(g.status || ''), off = /postpon|cancel|abandon|forfeit/i.test(st), tot = hmN(g.overUnder);
+    return { id: String(g.id), sp, t: Date.parse(g.dateTime || '') || 0, day: String(g.day || '').slice(0, 10), st: off ? 3 : isEnded(g) ? 2 : isLive(g) ? 1 : 0, per: String(g.periodName ?? g.period ?? '').slice(0, 14), pn: hmN(g.period), mi: hmN(g.timeRemainingMinutes), se: hmN(g.timeRemainingSeconds), a: sd('away'), h: sd('home'), tot: tot > 0 ? tot : null, spr: sxLhSg(g, sp, true), lg: sp === 'soccer' ? String(g.conference || '').slice(0, 24) : '' };
+  }
+  /** A day list → { at, day, g: its games by their start (none called off), nt: Map of the injury notes it carries }. */
+  function hmListOf(j, sp, day, now = Date.now()) {
+    const c = j && j.content; if (!c || !Array.isArray(c.games)) return null; const g = c.games.map(x => hmGame(x, sp)).filter(x => x && x.st !== 3 && x.a.id && x.h.id).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1)), nt = new Map();
+    hmEach(c.items, x => { if (/injur/i.test(String(x.header || x.title || x.type || ''))) hmNoteAdd(nt, x.news); }); return { at: now, day: String(c.day || day).slice(0, 10), g, nt };
+  }
+  const hmStamp = s => { const t = Date.parse(String(s || '').trim().replace(' ', 'T').replace(/\.\d+/, '').replace(/([+-]\d\d)$/, '$1:00')); return Number.isFinite(t) ? t : 0; }; // ("2026-12-23 17:22:22+00": not every browser reads it so)
+  const hmSt = s => { const t = String(s || ''); return /^\s*(?:out|inactive|suspend|injured reserve|ir\b)/i.test(t) ? 'out' : /doubt/i.test(t) ? 'doubtful' : /quest|day.to.day|gtd|game.time/i.test(t) ? 'questionable' : /prob/i.test(t) ? 'probable' : /activ|avail|clear|healthy/i.test(t) ? 'active' : ''; };
+  /** Real's injury notes, the newest a player: Map of player → { pid, tid, nm, av, st, body, at }. */
+  function hmNoteAdd(M, news) {
+    hmEach(news, x => { const pid = hmId(x.playerId ?? x.player?.id); if (!pid) return; const c = x.content || {}, at = hmStamp(x.createdAt), old = M.get(pid); if (old && old.at >= at) return; const st = hmSt(c.injuryStatus ?? x.player?.injuryStatus); if (!st) return;
+      const b = String(c.injuryBodyPart || '').replace(/[<>]/g, '').trim(); M.set(pid, { pid, tid: hmId(x.teamId ?? x.team?.id), nm: String(sxNm(x.player) || '').slice(0, 40), av: typeof x.player?.avatar === 'string' && /^[\w-]{4,64}$/.test(x.player.avatar) ? x.player.avatar : '', st, body: b.slice(0, 24).toLowerCase(), at }); });
+    return M;
+  }
+  /** The sports whose season it is, his own first (sxSpOrder). */
+  const hmSports = () => { const m = new Date().getMonth() + 1; return sxSpOrder().filter(sp => SX_SPN[sp] && pickInSeason(sp, m)); };
+  /** Tonight's lists and injury notes kept as last read (hm:g: this night's alone), so a page loaded again, or a second tab, opens full and asks for nothing that is still fresh. */
+  function hmKeep() {
+    const day = hmDay(), v0 = gv('hm:g', null), v = isRec(v0) && v0.day === day && isRec(v0.s) ? v0 : { v: 1, day, s: {} }, ids = new Set(); for (const [k, L] of HM.L) { const [sp, d] = k.split('|'); if (d !== day) continue; if (!v.s[sp] || v.s[sp].at < L.at) v.s[sp] = { at: L.at, g: L.g, n: [...L.nt.values()] }; for (const g of L.g) { ids.add(`${sp}|${g.a.id}`); ids.add(`${sp}|${g.h.id}`); } }
+    for (const [sp, N] of HM.N) if (!v.n || !v.n[sp] || v.n[sp][0] < N.at) (v.n || (v.n = {}))[sp] = [N.at, [...N.m.values()].filter(n => ids.has(`${sp}|${n.tid}`))]; try { gs('hm:g', v); } catch { /* read again */ }
+  }
+  function hmKept() {
+    const v = gv('hm:g', null), day = hmDay(); if (!isRec(v) || v.day !== day || !isRec(v.s)) return; const M = L => new Map((Array.isArray(L) ? L : []).filter(n => isRec(n) && n.pid).map(n => [String(n.pid), n]));
+    for (const [sp, e] of Object.entries(v.s)) if (SX_SPN[sp] && isRec(e) && Array.isArray(e.g) && !((HM.L.get(`${sp}|${day}`) || {}).at >= e.at)) HM.L.set(`${sp}|${day}`, { at: +e.at || 0, day, g: e.g.filter(g => isRec(g) && g.id && g.a && g.h), nt: M(e.n) });
+    for (const [sp, e] of Object.entries(isRec(v.n) ? v.n : {})) if (Array.isArray(e) && !((HM.N.get(sp) || {}).at >= e[0])) HM.N.set(sp, { at: +e[0] || 0, m: M(e[1]) });
+  }
+  const hmList = (sp, o = 0) => HM.L.get(`${sp}|${hmDay(o)}`) || null, hmGames = (sp, o = 0) => { const L = hmList(sp, o); return L ? L.g : []; };
+  /** A game by its id, tonight's or tomorrow's → its row as the game on screen has it now, where it is that one (its score and clock cost no read). */
+  function hmG(gid) { for (const o of [0, 1]) for (const sp of hmSports()) { const g = hmGames(sp, o).find(x => x.id === String(gid)); if (g) return hmNow(g); } return null; }
+  const hmNow = g => { const c = cur.game && cur.sport === g.sp && String(cur.game.id) === g.id ? hmGame(cur.game, g.sp) : null; return c ? { ...g, st: Math.max(g.st, c.st === 3 ? g.st : c.st), per: c.per, pn: c.pn, mi: c.mi, se: c.se, a: { ...g.a, sc: c.a.sc }, h: { ...g.h, sc: c.h.sc } } : g; };
+  /** Begun, by Real's word or by its start. */
+  const hmBegun = (g, now = Date.now()) => g.st > 0 || (g.t > 0 && now >= g.t);
+
+  /* ---- everyone's box rows: a few days of a sport in one read */
+  const HM_DROP = /^(?:\+\/-|.*%|gva|xgot|bcc|bcm|disp|duel|toppbox|sh toi|dives|xgota)$/i, HM_DROP_FB = /^(?:pavg|pyac|rtg|ruavg|reavg|yac|fl|fr|lng|avg|p20|ptb|fgyds|\d.*|sfty|osnap|osp%)$/i, hmDrop = (sp, l) => (sp === 'nfl' ? HM_DROP_FB : HM_DROP).test(l); // (columns no line here is about: left out of what is kept — football's kickers have their tries under "fg%")
+  const hmBulkPath = (sp, from, to) => `/explore/sport/${sp}/playerboxscores/top?viewFrame=custom&viewFrameInfo=${encodeURIComponent(JSON.stringify({ beforeDate: to, afterDate: from }))}&limit=${HM_LIM}`;
+  const hmPid = id => (/^\d+$/.test(id) && +id < 9e15 ? (+id).toString(36) : `.${id}`), hmPidBack = s => (s[0] === '.' ? s.slice(1) : String(parseInt(s, 36))), hmCell = v => String(v ?? '~').replace(/[|;]/g, ' ').slice(0, 12);
+  /** Box rows (Real's, every game of a few days) → { n: rows, d: { day: { s: [label sets], g: [[game, start in minutes, home id, away id, home score, away score, season, play-offs, the home side's rows, the away side's]] } }, P: player → [name, position, picture, side], T: side → [key, name, picture, colour], bad: games not whole }.
+   *  A row is one short string: "*player|label set|value|value…" (* he started); a nought is left empty. Players who didn't play are not in Real's rows, nor kept here. A game with too few rows on a side (BOX_WHOLE_MIN) is not whole and is left out: a cut list loses the quiet
+   *  players first, and every average would lean high. */
+  function hmPack(rows, sp) {
+    const G = new Map(), P = {}, T = {}, sets = {}; let n = 0;
+    hmEach(rows, r => {
+      const gid = hmId(r.gameId), pid = hmId(r.playerId ?? r.player?.id), tid = hmId(r.teamId ?? r.team?.id), hid = hmId(r.homeTeamId), aid = hmId(r.awayTeamId), t = Date.parse(r.dateTime || '') || 0; if (!gid || !pid || !tid || !hid || !aid || (tid !== hid && tid !== aid) || !t) return; n++;
+      if (r.didNotPlay === true || r.played === false || sxNoSea(sp, r.seasonType, new Date(t).getMonth()) || (r.gameStatus && !sxFinal(r.gameStatus))) return;
+      const day = /^\d{4}-\d{2}-\d{2}/.test(String(r.day || '')) ? String(r.day).slice(0, 10) : easternDay(t), S = sets[day] || (sets[day] = []), sv = sxSv(r.statValues).filter(([l]) => !hmDrop(sp, l)); if (!sv.length) return;
+      const lk = sv.map(x => x[0].replace(/[|;,]/g, ' ')).join(','); let i = S.indexOf(lk); if (i < 0) i = S.push(lk) - 1;
+      let g = G.get(gid); if (!g) G.set(gid, (g = { day, v: [gid, Math.round(t / 6e4), hid, aid, hmN(r.homeTeamScore), hmN(r.awayTeamScore), +r.season || 0, /post|playoff/i.test(String(r.seasonType || '')) ? 1 : 0], h: [], a: [], seen: new Set() })); if (g.seen.has(pid)) return; g.seen.add(pid);
+      (tid === hid ? g.h : g.a).push([`${+r.started === 1 ? '*' : ''}${hmPid(pid)}`, i, ...sv.map(x => (x[1] === '' ? '~' : String(x[1]) === '0' ? '' : hmCell(x[1])))].join('|').replace(/\|+$/, ''));
+      const p = r.player || {}, av = x => (x && typeof x.avatar === 'string' && /^[\w-]{4,64}$/.test(x.avatar) ? x.avatar : ''), nm = sxNm(p); if (nm && !P[pid]) P[pid] = [nm.slice(0, 40), String(r.position || p.position || '').slice(0, 6), av(p), tid, t];
+      for (const [id, x] of [[hid, r.homeTeam], [aid, r.awayTeam]]) if (x && x.key && !T[id]) T[id] = [String(x.key).slice(0, 14), String(x.name || x.displayName || '').slice(0, 40), av(x), /^#?[0-9a-f]{6}$/i.test(String(x.primaryColorReal || '')) ? String(x.primaryColorReal).replace('#', '') : ''];
+    });
+    const d = {}, need = BOX_WHOLE_MIN[sp] || 1; let bad = 0; for (const g of G.values()) { if (g.h.length < need || g.a.length < need) { bad++; continue; } (d[g.day] || (d[g.day] = { s: sets[g.day], g: [] })).g.push([...g.v, g.h.join(';'), g.a.join(';')]); }
+    return { n, d, P, T, bad, all: G.size };
+  }
+  const hmB0 = () => ({ G: new Map(), byT: new Map(), byP: new Map(), P: new Map(), T: new Map(), days: new Set(), gs: new Map(), va: new Map(), ver: 0 });
+  /** A day's packed games put in the tab's memory: by game, by side and by player, newest first. */
+  function hmTake(B, day, D) {
+    if (!D || !Array.isArray(D.g)) return; B.days.add(day); const S = (Array.isArray(D.s) ? D.s : []).map(x => String(x).split(','));
+    for (const v of D.g) {
+      if (!Array.isArray(v) || v.length < 10) continue; const [gid, tm, hid, aid, hs, as, sea, post, hr, ar] = v, old = B.G.get(gid); if (old) { for (const M of [B.byT, B.byP]) for (const [k, L] of M) { const i = L.indexOf(old); if (i >= 0) L.splice(i, 1); if (!L.length) M.delete(k); } }
+      const g = { gid, t: tm * 6e4, dy: day, hid, aid, hs, as, sea, post, p: new Map(), S }; B.G.set(gid, g);
+      for (const [side, str] of [[hid, hr], [aid, ar]]) { for (const r of String(str || '').split(';')) { if (!r) continue; const i = r.indexOf('|'), a = i < 0 ? r : r.slice(0, i), sta = a[0] === '*', pid = hmPidBack(sta ? a.slice(1) : a); g.p.set(pid, [side, sta, r]); hmIn(B.byP, pid, g); } hmIn(B.byT, side, g); }
+    }
+    B.gs.clear(); B.va.clear(); B.ver++;
+  }
+  const hmIn = (M, k, g) => { let L = M.get(k); if (!L) M.set(k, (L = [])); let i = 0; while (i < L.length && L[i].t > g.t) i++; L.splice(i, 0, g); };
+  const hmKey = { d: (sp, day) => `hm:d:${sp}:${day}`, n: sp => `hm:n:${sp}`, l: sp => `hm:l:${sp}` };
+  const hmIx = () => { const v = gv('hm:i', null); return isRec(v) && isRec(v.s) ? v : { v: 1, s: {} }; }, hmIxS = (ix, sp) => { const e = isRec(ix.s[sp]) ? ix.s[sp] : (ix.s[sp] = { u: 0, d: {} }); if (!isRec(e.d)) e.d = {}; return e; };
+  /** A sport's kept rows → its memory (read from storage once a tab, and again when another tab has added to them). */
+  function hmLoad(sp) {
+    let B = HM.B.get(sp); if (B && B.sig && Date.now() - B.chk < 5000) return B; const e = hmIxS(hmIx(), sp), sig = Object.entries(e.d).map(([k, v]) => `${k}${v[0]}`).join(); if (B && B.sig === sig) { B.chk = Date.now(); return B; } // (looked at again every few seconds: another tab may have added days)
+    B = hmB0(); B.sig = sig; B.chk = Date.now(); for (const [day, v] of Object.entries(e.d)) if (+v[1] > 0) hmTake(B, day, gv(hmKey.d(sp, day), null)); const N = gv(hmKey.n(sp), null); hmNames(B, isRec(N) ? N.p : null, isRec(N) ? N.t : null); HM.B.set(sp, B); return B;
+  }
+  function hmNames(B, P, T) { for (const [id, x] of Object.entries(P || {})) if (Array.isArray(x)) { const o = B.P.get(id); if (!o || (+x[4] || 0) >= (+o[4] || 0)) { B.P.set(id, x); } } for (const [id, x] of Object.entries(T || {})) if (Array.isArray(x)) B.T.set(id, x); }
+  /** The next window of days to read of a sport, or null: yesterday (with the days before it that were read too early to hold Real's corrections), then further back until every side of tonight has ten games. An answer that came back cut is asked again at half the length (hmLand: s.cut). */
+  function hmWin(sp, goal = 10) {
+    const C = HM_BULK[sp]; if (!C) return null; const T = hmDay(), E = hmIxS(hmIx(), sp), D = E.d, s = HM.W.get(sp) || { w: C[0], n: Array.isArray(E.w) && E.w[0] === T ? +E.w[1] || 0 : 0, none: 0, cut: null, tap: false, cap: C[2] }; HM.W.set(sp, s); if (s.tap || s.n >= s.cap || (goal > 10 && s.n < 3)) return null; if (s.cut) return s.cut; // (goal > 10: deeper than ten games only on an evening that has been reading backwards anyway — the next one reads yesterday alone)
+    const on = d => (D[d] ? hmDay(0, +D[d][0]) : ''), held = d => !!D[d] && on(d) > d, firm = d => !!D[d] && on(d) >= hmAdd(d, 2), lo = hmAdd(T, -C[1]), y = hmAdd(T, -1), two = d => ({ from: d === lo ? d : hmAdd(d, -1), to: d });
+    if (!held(y)) { let f = y, n = 1; while (n < s.w && f > lo && !firm(hmAdd(f, -1))) { f = hmAdd(f, -1); n++; } return hmSpan(sp, f, y, two); }
+    let to = y; while (to >= lo && held(to)) to = hmAdd(to, -1); if (to < lo || (s.floor && to <= s.floor)) return null; const gap = Object.keys(D).some(d => d < to && +D[d][1] > 0); if (!gap && (s.none >= 2 || hmEnough(sp, goal))) return null; // (a gap — evenings he didn't open it — is read whether or not the sides have ten: the newest games are the ones that count)
+    let f = to, n = 1; while (n < s.w && f > lo && !held(hmAdd(f, -1))) { f = hmAdd(f, -1); n++; } return hmSpan(sp, f, to, two);
+  }
+  /** Never one day alone (Real answers ten rows for one day in basketball); football by its week, whose Sunday alone comes near the limit: that Sunday, then Monday to Saturday. */
+  const hmSpan = (sp, f, to, two) => { if (sp === 'nfl') { const w = hmDow(to); return { from: w ? hmAdd(to, 1 - w) : to, to }; } return f === to ? two(to) : { from: f, to }; };
+  /** Every side playing tonight has this many games in memory. */
+  function hmEnough(sp, goal) { const B = hmLoad(sp), G = hmGames(sp).length ? hmGames(sp) : hmGames(sp, 1); return !G.length || G.every(g => [g.a.id, g.h.id].every(t => (B.byT.get(t) || []).length >= goal)); }
+  /** A window's answer: kept by day, or thrown away — cut at the limit (halved and asked again), or not everybody's rows. */
+  function hmLand(sp, w, j, now = Date.now()) {
+    const s = HM.W.get(sp), rows = j && Array.isArray(j.playerBoxScores) ? j.playerBoxScores : null; if (!rows) return false; const len = Math.round((Date.parse(w.to) - Date.parse(w.from)) / 864e5) + 1, hoops = HOOPS.has(sp); s.n++; s.cut = null;
+    if (rows.length >= HM_LIM) { // (cut: the newest half of it next, the rest of its days are simply not held yet)
+      if (len > (hoops ? 2 : 1)) { s.w = Math.max(hoops ? 2 : 1, len >> 1); s.cut = { from: hmAdd(w.to, 1 - s.w), to: w.to }; } else { s.bad = (s.bad || 0) + 1; if (s.bad > 1) s.tap = true; hmMark(sp, [w.to], {}, now, -1); } return true;
+    }
+    const K = hmPack(rows, sp); if ((len === 1 && hoops && rows.length <= 10) || K.bad > K.all / 3) { s.bad = (s.bad || 0) + 1; if (s.bad > 1) s.tap = true; hmMark(sp, hmSpanDays(w), {}, now, -1); return true; } // (a list of the best few, not of everybody)
+    s.none = rows.length ? 0 : s.none + 1; if (sp !== 'nfl' && rows.length) s.w = Math.max(2, Math.min(7, Math.floor(780 * len / rows.length)));
+    hmMark(sp, hmSpanDays(w), K.d, now, 0); const B = HM.B.get(sp) || hmLoad(sp); for (const day of hmSpanDays(w)) if (K.d[day]) hmTake(B, day, K.d[day]); hmNames(B, K.P, K.T); hmNamePut(sp, B); B.sig = Object.entries(hmIxS(hmIx(), sp).d).map(([k, v]) => `${k}${v[0]}`).join(); hmSettle(sp); return true;
+  }
+  const hmSpanDays = w => { const L = []; for (let d = w.from; d <= w.to && L.length < 32; d = hmAdd(d, 1)) L.push(d); return L; };
+  /** The days of a window written: a day's games under its own key, the index last (a day without games is one short line of the index). The index is read again right before: another tab may have added days. */
+  function hmMark(sp, days, d, now, bad) {
+    const size = {}; for (const day of days) { const D = d[day]; if (!D) { size[day] = 0; continue; } const k = hmKey.d(sp, day); try { gs(k, D); size[day] = sendLen(k, `o${JSON.stringify(D)}`); } catch { size[day] = -1; } }
+    const ix = hmIx(), e = hmIxS(ix, sp); e.u = now; e.w = [hmDay(), (HM.W.get(sp) || {}).n || 1]; for (const day of days) if (size[day] >= 0) { if (e.d[day] && !d[day] && +e.d[day][1] > 0) { if (bad < 0) continue; try { GM_deleteValue(hmKey.d(sp, day)); } catch { /* gone */ } } e.d[day] = [now, bad < 0 ? -1 : d[day] ? d[day].g.length : 0, size[day]]; }
+    hmSweep(ix, sp); try { gs('hm:i', ix); } catch { /* the next look */ }
+  }
+  /** Names kept beside the rows, only of players in a kept game. */
+  function hmNamePut(sp, B) { const p = {}, t = {}; for (const id of B.byP.keys()) { const x = B.P.get(id); if (x) p[id] = x; } for (const id of B.byT.keys()) { const x = B.T.get(id); if (x) t[id] = x; } try { const k = hmKey.n(sp), v = { p, t }; gs(k, v); const ix = hmIx(); hmIxS(ix, sp).nb = sendLen(k, `o${JSON.stringify(v)}`); gs('hm:i', ix); } catch { /* names come again */ } }
+  const hmBytes = (ix, sp) => { let n = 0; for (const [k, e] of Object.entries(ix.s)) if ((!sp || k === sp) && isRec(e)) { n += +e.nb || 0; for (const v of Object.values(e.d || {})) n += Math.max(0, +v[2] || 0); } return n; };
+  /** Over a sport's room, or the whole room: the oldest days go first, of the sport opened longest ago. A day let go for room is not read again tonight (floor). → bytes let go. */
+  function hmSweep(ix, sp, cap = HM_CAP, all = false) {
+    let out = 0; const cut = s => { const e = ix.s[s], ds = Object.keys(e.d).filter(d => +e.d[d][1] > 0).sort(); if (!ds.length || (!all && ds.length < 3)) return false; const d = ds[0]; out += +e.d[d][2] || 0; try { GM_deleteValue(hmKey.d(s, d)); } catch { /* gone */ } for (const x of Object.keys(e.d)) if (x <= d) delete e.d[x]; const w = HM.W.get(s); if (w) w.floor = d; const B = HM.B.get(s); if (B) B.sig = ''; return true; };
+    for (const [s, C] of Object.entries(HM_BULK)) if (ix.s[s]) { const lo = hmAdd(hmDay(), -C[1] - 2); for (const d of Object.keys(ix.s[s].d)) if (d < lo) { out += Math.max(0, +ix.s[s].d[d][2] || 0); try { GM_deleteValue(hmKey.d(s, d)); } catch { /* gone */ } delete ix.s[s].d[d]; } }
+    if (sp) while (hmBytes(ix, sp) > HM_CAP_SP && cut(sp)) { /* the next oldest */ }
+    for (const s of Object.keys(ix.s).sort((a, b) => (+ix.s[a].u || 0) - (+ix.s[b].u || 0))) while (hmBytes(ix) > cap && cut(s)) { /* the next oldest */ }
+    return out;
+  }
+  /** For storeTrimGen (the panel over its room): the box rows and names, every sport's, go before anything else of the panel's — they are read again from Real the next time this screen is opened. → bytes as sent. */
+  function hmTrim(need) { try { const ix = hmIx(), b0 = hmBytes(ix); if (!(b0 > 0)) return 0; hmSweep(ix, null, Math.max(0, b0 - need), true); for (const [s, e] of Object.entries(ix.s)) if (!Object.values(e.d).some(v => +v[1] > 0) && e.nb) { try { GM_deleteValue(hmKey.n(s)); } catch { /* gone */ } e.nb = 0; } gs('hm:i', ix); return Math.max(0, b0 - hmBytes(ix)); } catch { return 0; } }
+
+  /* ---- a player's and a side's numbers */
+  const hmB = sp => { if (HM_BULK[sp]) return hmLoad(sp); let B = HM.C.get(sp); if (!B) HM.C.set(sp, (B = hmB0())); return B; }; // (college: this tab's memory alone)
+  /** A player's games in memory, newest first, in the explorer's own form (sxValP reads them). */
+  function hmPlays(sp, pid) {
+    const B = hmB(sp); let L = B.gs.get(pid); if (L) return L; L = []; const nhl = sp === 'nhl';
+    for (const g of B.byP.get(pid) || []) { const [tid, sta, raw] = g.p.get(pid) || []; if (!raw) continue; const c = raw.split('|'), S = g.S[+c[1]] || [], sv = S.map((l, i) => [l, c[i + 2] === '~' ? '' : c[i + 2] || '0']), m = sxMap(sv), home = tid === g.hid, mins = nhl ? sxNum(m, 'toi#min') : 'min' in m ? sxNum(m, 'min#min') : null;
+      L.push({ gid: g.gid, t: g.t, dy: g.dy, d: sxDay(g.dy, g.t), sea: g.sea, post: !!g.post, home, tid, oppTid: home ? g.aid : g.hid, us: home ? g.hs : g.as, them: home ? g.as : g.hs, sv, mins, sta }); }
+    B.gs.set(pid, L); return L;
+  }
+  /** His numbers of one stat, newest first → [{ g, v }] (a game with no such column is none of them). */
+  function hmVals(sp, pid, key) { const B = hmB(sp), k = `${pid}|${key}`; let L = B.va.get(k); if (L) return L; const S = hmStat(sp, key); L = S ? hmPlays(sp, pid).map(g => ({ g, v: sxValP(S, sp, g) })).filter(x => x.v != null) : []; B.va.set(k, L); return L; }
+  /** A side's games: the total ('tot'), or its own margin ('mar'). */
+  const hmTVals = (sp, tid, key) => (hmB(sp).byT.get(tid) || []).filter(g => g.hs != null && g.as != null).map(g => { const home = g.hid === tid; return { g: { gid: g.gid, t: g.t, dy: g.dy, d: sxDay(g.dy, g.t), home, oppTid: home ? g.aid : g.hid, us: home ? g.hs : g.as, them: home ? g.as : g.hs, post: !!g.post }, v: key === 'tot' ? g.hs + g.as : home ? g.hs - g.as : g.as - g.hs }; });
+  /** How a line did over the newest n of these numbers → { n, o, u, p } (a number on the line is a push: neither). */
+  const hmRec = (V, line, n = 10) => { const r = { n: 0, o: 0, u: 0, p: 0 }; for (const x of V.slice(0, n)) { r.n++; if (x.v > line) r.o++; else if (x.v < line) r.u++; else r.p++; } return r; };
+  /** THE rule of what a long run is, the only place that says it: 8 or more of the last 10 the same way, or 5 or more in a row the same way, over or under alike → { w: 'o' | 'u', n, of, row } | null. A push is neither, and ends a row. */
+  function hmLong(V, line) {
+    if (line == null) return null; const r = hmRec(V, line), sd = x => (x.v > line ? 'o' : x.v < line ? 'u' : ''); let row = 0; const w0 = V.length ? sd(V[0]) : ''; if (w0) while (row < V.length && sd(V[row]) === w0) row++;
+    const w = r.n >= 10 && r.o >= 8 ? 'o' : r.n >= 10 && r.u >= 8 ? 'u' : row >= 5 ? w0 : ''; return w ? { w, n: w === 'o' ? r.o : r.u, of: r.n, row: w === w0 ? row : 0 } : null;
+  }
+
+  /* ---- tonight's lines: numbers only */
+  const hmLinePath = (sp, gid) => `/odds/markets?sport=${sp}&gameId=${gid}`;
+  /** Real's answer cut to the fields named here — ids, titles, the outcomes' words, numbers and status — before anything is kept: a price, whatever its name, is never copied. */
+  function hmStrip(j) {
+    const s = (x, n = 80) => (typeof x === 'string' ? x.slice(0, n) : typeof x === 'number' ? String(x) : ''), G = new Map(); hmEach(j && j.groups, g => { if (g.id != null) G.set(String(g.id), [s(g.title), hmId(g.playerId)]); });
+    const M = []; hmEach(j && j.markets, m => { if (M.length >= 4000 || /removed|closed|suspend|settled/i.test(s(m.status))) return; const g = G.get(String(m.oddsGroupId)) || ['', ''], O = []; hmEach(m.outcomes, o => { if (O.length < 40 && !/removed|suspend/i.test(s(o.status))) O.push([`${s(o.label)} ${s(o.prefix)}`.trim(), s(o.formattedLine, 24), o.line === '' || o.line == null || !Number.isFinite(+o.line) ? null : +o.line]); }); M.push([hmId(m.playerId) || g[1], g[0], s(m.displayName), s(m.marketType).replace(/_/g, ' '), O]); });
+    return M;
+  }
+  const HM_ALT = /\balt(?:ernate|s)?\b|ladder|\d\s?\+|\bor more\b|\bmilestone/i, HM_NOT = /\brace\b|\bexact\b|\bodd\b|\beven\b|\bband\b|\brange\b|\bfirst\b|\blast\b|3[\s-]?way|\bh2h\b|\bhead\b|\bversus\b|\bvs\b|\bmost\b|\bcombined\b|\bboth\b/i;
+  /** The stripped markets → { p: [[player, stat, [lines with both sides], [rungs with one]]], tot, spr } — only what the explorer has the stat of, whole games only (a quarter's line has no ten games here). */
+  function hmLinesOf(M, sp, g) {
+    const B = hmB(sp), nm = new Map(), memo = new Map(), rx = new Map(), out = new Map(); let tot = null, spr = null;
+    for (const [pid] of B.byP) { const p = B.P.get(pid); if (p && (p[3] === g.a.id || p[3] === g.h.id)) nm.set(normName(p[0]), nm.has(normName(p[0])) ? '' : pid); } // (two of one name: neither by name alone)
+    const side = w => (/\bover\b|(?:^|\s)o\s?\d/i.test(w) ? 'o' : /\bunder\b|(?:^|\s)u\s?\d/i.test(w) ? 'u' : /\byes\b/i.test(w) ? 'y' : /(?:^|\s)no(?:\s|$)/i.test(w) ? 'n' : ''), num = o => { if (o[2] != null) return Math.abs(o[2]); const m = /(\d+(?:\.\d+)?)\s*(\+)?/.exec(`${/^[+-]?\d{3,}$/.test(o[1].trim()) ? '' : o[1]} ${o[0].replace(/.*\b(?:over|under)\b/i, '')}`); return m ? (m[2] ? +m[1] - 0.5 : +m[1]) : null; }; // (a bare "-110" in the line's words is no line)
+    for (const [id0, title, disp, type, O] of M) {
+      const words = [title, disp, type].filter(Boolean); if (!words.length || !O.length) continue; const all = ` ${normName(`${words.join(' ')} ${O[0][0]}`)} `; let pid = id0; if (!pid) for (const [n, id] of nm) if (n && id && all.includes(` ${n} `)) { pid = id; break; }
+      if (!pid) { if (tot == null || spr == null) { const S = O.map(o => [side(`${o[0]} ${o[1]}`), num(o), o]), t = /^(?:game |match )?totals?(?: (?:points|goals|runs))?$/i.test((title || disp).trim()) && S.length === 2 && S[0][0] === 'o' && S[1][0] === 'u' && S[0][1] === S[1][1] ? S[0][1] : null; if (t != null && tot == null) tot = t; if (spr == null && O.length === 2 && /^(?:point spread|spread|puck line|run line|handicap)$/i.test((title || disp).trim())) { const h = O.find(o => o[2] != null && ` ${normName(o[0])} `.includes(` ${normName(g.h.k)} `)); if (h) spr = h[2]; } } continue; }
+      if (HM_NOT.test(words.join(' '))) continue; const alt0 = HM_ALT.test(words.join(' ')), P0 = B.P.get(pid) || ['', '']; if (!rx.has(pid)) { const w = P0[0].split(/\s+/).map(x => x.replace(/[^\p{L}'’-]/gu, '')).filter(x => x.length > 1); rx.set(pid, w.length ? new RegExp(`(?<![\\p{L}])(?:${w.join('|')})(?![\\p{L}])\\.?`, 'giu') : null); } const R = rx.get(pid); let st = null, bad = false;
+      for (const w of [title, disp, type]) { // (every one of its words has to be about the whole game — "1st Quarter Threes" under a "Threes" title is no line of ours —, and its title and its name about one stat)
+        if (!w) continue; const c = (R ? w.replace(R, ' ') : w).replace(/\balt(?:ernate|s)?\b|\bplayer\b|\bto (?:score|record|have)\b(?= \d)|\btotal\b|\bprops?\b|[-–—:]/gi, ' ').replace(/\s+/g, ' ').trim(); if (!c) continue; const mk = `${c.toLowerCase()}|${P0[1]}`;
+        if (!memo.has(mk)) { let v = null; try { const q = sxCutPart(c, sp); v = q.cw || (q.p !== 'full' && q.p !== '') ? { part: 'x' } : sxStatOf(sp, 'p', c, { pos: P0[1] }); } catch { v = null; } memo.set(mk, v); } const v = memo.get(mk); if (!v) continue; if (v.part && v.part !== 'full') { st = null; bad = true; break; } if (!st) st = v; else if (w !== type && v.stat !== st.stat) { st = null; bad = true; break; }
+      }
+      if (bad || !st || st.cw) continue; const S = hmStat(sp, st.stat); if (!S) continue; const k = `${pid}|${st.stat}`, e = out.get(k) || [new Set(), new Set()], ov = new Set(), un = new Set();
+      for (const o of O) { const w = `${o[0]} ${o[1]}`, s = side(w), L = S.kind === 'bin' ? 0.5 : num(o) ?? (st.line != null ? st.line : null); if (L == null || !(L >= 0) || L > 2000) continue; if (s === 'u' || s === 'n') un.add(L); else ov.add(/\d\s?\+/.test(w) && Number.isInteger(L) ? L - 0.5 : L); }
+      for (const L of ov) (un.has(L) && !alt0 ? e[0] : e[1]).add(L); out.set(k, e);
+    }
+    return { p: [...out].map(([k, [m, a]]) => { const i = k.lastIndexOf('|'); return [k.slice(0, i), k.slice(i + 1), [...m].sort((x, y) => x - y), [...a].sort((x, y) => x - y)]; }).filter(x => x[2].length || x[3].length), tot, spr };
+  }
+  /** A stat's one line out of what Real lists: the one with both sides; of several, or of rungs alone ("2+"), the one nearest his own middle number. */
+  const hmLineAt = (x, V) => { const L = x[2].length ? x[2] : x[3]; if (L.length < 2) return L.length ? L[0] : null; const m = hmMid(V.slice(0, 20).map(y => y.v)) ?? L[L.length >> 1]; return L.reduce((b, y) => (Math.abs(y - m) < Math.abs(b - m) ? y : b), L[0]); };
+  /** Tonight's player lines of a game, as read before its start → { at, p: [[player, stat, line]], tot, spr } | null (not read). One read in play is none: Real's line in play is not for this screen. */
+  function hmLines(g) {
+    const e = HM.O.get(g.id); if (!e) { const s = hmLineKept(g); return s; } if (e.at >= g.t && g.t) return hmLineKept(g); const B = hmB(g.sp); if (e.r && e.bv === B.ver) return e.r;
+    const x = hmLinesOf(e.m, g.sp, g); e.r = { at: e.at, tot: x.tot, spr: x.spr, p: x.p.map(y => [y[0], y[1], hmLineAt(y, hmVals(g.sp, y[0], y[1]))]).filter(y => y[2] != null) }; e.bv = B.ver; if (B.G.size && Date.now() < g.t) hmLinePut(g, e.r); return e.r;
+  }
+  /** The lines kept from the last look before the start (hm:l), for a game that has begun or a tab opened again. */
+  const hmLineRow = s => String(s || '').split(';').filter(Boolean).map(x => { const m = /^([^:]+):([^=]+)=(.+)$/.exec(x); return m ? [hmPidBack(m[1]), m[2], +m[3]] : null; }).filter(x => x && Number.isFinite(x[2]));
+  function hmLineKept(g) { const v = gv(hmKey.l(g.sp), null), e = isRec(v) && isRec(v[g.day || hmDay()]) ? v[g.day || hmDay()][g.id] : null; return Array.isArray(e) && e[2] ? { at: +e[1], p: hmLineRow(e[2]), tot: e[3], spr: e[4], kept: true } : null; }
+  /** A game's lines written as they stand before its start: the next look writes over them, and after the start nothing does — what the tally and "Last night" are settled on. The newest HM_NIGHTS nights are kept. */
+  function hmLinePut(g, r) {
+    if (!(g.t > Date.now()) || !HM_BULK[g.sp]) return; const k = hmKey.l(g.sp), v0 = gv(k, null), v = isRec(v0) ? v0 : {}, day = g.day || hmDay(), D = isRec(v[day]) ? v[day] : (v[day] = {}), o = Array.isArray(D[g.id]) ? D[g.id] : null, p = r ? r.p.map(x => `${hmPid(x[0])}:${x[1]}=${x[2]}`).join(';') : o ? o[2] : '', n = [Math.round(g.t / 6e4), r ? r.at : o ? o[1] : 0, p, (r && r.tot) ?? g.tot, (r && r.spr) ?? g.spr, g.h.id, g.a.id];
+    if (o && JSON.stringify(o) === JSON.stringify(n)) return; D[g.id] = n; for (const d of Object.keys(v).sort().slice(0, -HM_NIGHTS)) delete v[d]; try { gs(k, v); } catch { /* the next look */ }
+  }
+
+  /* ---- what goes to Real, and when */
+  const hmShown = () => !!(view.sx && view.sx.mode === 'search' && view.sx.hm !== false && !String(view.sx.q || '').trim() && !view.sx.from0);
+  /** This screen may read now: it shows, the panel is open and unfolded, the tab in front, Real readable. */
+  const hmOn = () => !!(HM.open && hmShown() && view.open && !view.settings && !(typeof document !== 'undefined' && document.hidden) && canRead());
+  const hmFail = k => Date.now() - (HM.err.get(k) || 0) < HM_RETRY;
+  /** Lines may be asked for: signed in (Real answers none to a signed-out page), and Real hasn't just refused them twice. */
+  const hmLineOk = () => realSigned() !== false && HM.lnBad < 2;
+  /** The next thing to read, in this order → { k: its key, path, land } | null: tonight's day lists (his sports first); a game he asked for; the box rows, the soonest game's sport first; the lines of the soonest games, then of the games he has scrolled to; the live games' boxes; the injury notes; and, once
+   *  all that is in, the NBA's box rows back to twenty games. lane 0 may take a bulk list, lane 1 anything else, so the lines of the first games don't wait for the box rows. */
+  function hmNext(bulk) {
+    const free = k => !HM.fly.has(k) && !hmFail(k), now = Date.now(), sps = hmSports(), tap = sxTapped(), day = hmDay();
+    for (const sp of sps) { const k = `L|${sp}|${day}`, L = hmList(sp); if (free(k) && (!L || (HM.stale && now - L.at > (L.g.some(g => g.st === 1 || (g.st === 0 && now >= g.t)) ? HM_LIVE_MS : HM_LIST_MS)))) return hmListJob(sp, day, k); }
+    if (sps.some(sp => HM.fly.has(`L|${sp}|${day}`)) && !sps.some(sp => hmGames(sp).length)) return null; // (what is on tonight decides the rest)
+    const all = sps.flatMap(sp => hmGames(sp)).map(hmNow), up = all.filter(g => !hmBegun(g, now)), rest = all.filter(g => g.st < 2), idle = !rest.length;
+    if (idle) for (const sp of sps) { const k = `L|${sp}|${hmDay(1)}`; if (!hmList(sp, 1) && free(k)) return hmListJob(sp, hmDay(1), k); } // (nothing on and nothing to come tonight: tomorrow's games)
+    const first = (idle ? sps.flatMap(sp => hmGames(sp, 1)) : rest).slice().sort((a, b) => (HM.want.has(b.id) - HM.want.has(a.id)) || (a.st === 1 ? 1 : 0) - (b.st === 1 ? 1 : 0) || a.t - b.t), order = [...new Set([...(HM.sp ? [HM.sp] : []), ...first.map(g => g.sp)])].filter(sp => first.some(g => g.sp === sp)), busy = [...HM.fly.keys()].some(k => k[0] === 'B');
+    const kept = idle ? hmIx().s : null, boxes = goal => { if (!bulk || busy) return null; for (const sp of order) { if (idle && !(kept[sp] && Object.keys(kept[sp].d || {}).length)) continue; /* (a quiet day: only what last night's own lines are settled on) */ const w = hmWin(sp, idle ? 0 : goal); if (w && free(`B|${sp}|${w.from}`)) return { k: `B|${sp}|${w.from}`, path: hmBulkPath(sp, w.from, w.to), land: j => hmLand(sp, w, j) }; } return null; };
+    for (const id of HM.want) { const g = all.find(x => x.id === id); if (g && (HM_COL.test(g.sp) || (HM.W.get(g.sp) || {}).tap)) { const c = hmColJob(g, free); if (c) return c; } }
+    { const b = boxes(10); if (b) return b; }
+    if (hmLineOk() && (HM.lnOk || ![...HM.fly.keys()].some(k => k[0] === 'O'))) { // (until Real has answered one: one at a time)
+      const cand = up.filter(g => !HM_NOPL.test(g.sp) && (!HM_TAPPL.test(g.sp) || HM.want.has(g.id))), un = cand.slice(0, HM_SOON).map(g => g.id), L = [...cand.filter(g => HM.want.has(g.id)), ...cand.filter(g => un.includes(g.id) && !HM.want.has(g.id))];
+      for (const g of L) { const k = `O|${g.id}`, e = HM.O.get(g.id) || hmLineKept(g); if (free(k) && (!e || (HM.stale && now - e.at > HM_LINE_MS))) return { k, path: hmLinePath(g.sp, g.id), land: j => { if (!j || typeof j !== 'object') return false; HM.O.set(g.id, { at: Date.now(), m: hmStrip(j) }); HM.lnOk = true; HM.lnBad = 0; hmLines(g); return true; }, fail: () => { HM.lnBad++; } }; }
+    }
+    const live = rest.filter(g => g.st === 1 && !SX_SOLO.has(g.sp) && !(HM_COL.test(g.sp) && !HM.want.has(g.id))); for (const g of live.filter((x, i) => i < HM_SOON || HM.want.has(x.id))) { const k = `X|${g.id}`, e = HM.X.get(g.id); if (free(k) && (!e || (HM.stale && now - e.at > HM_LIVE_MS))) return { k, path: `/games/${g.id}/sport/${g.sp}/stats`, land: j => hmLiveLand(g, j) }; }
+    for (const sp of order) if (HM_BULK[sp] && up.some(g => g.sp === sp)) { const k = `N|${sp}`, e = HM.N.get(sp); if (free(k) && (!e || (HM.stale && now - e.at > HM_NOTE_MS))) return { k, path: `/explore/sport/${sp}/news/recent?type=injury&limit=100&viewFrame=default`, land: j => { if (!j || !Array.isArray(j.news)) return false; HM.N.set(sp, { at: Date.now(), m: hmNoteAdd(new Map(), j.news) }); hmKeep(); return true; } }; }
+    if (!HM.fly.size && order.includes('nba')) return boxes(20); return null;
+  }
+  const hmListJob = (sp, day, k) => ({ k, path: hmListPath(sp, day), land: j => hmListLand(sp, day, j) });
+  function hmListLand(sp, day, j) { const L = hmListOf(j, sp, day); if (!L) return false; HM.L.set(`${sp}|${day}`, L); while (HM.L.size > 40) HM.L.delete(HM.L.keys().next().value); if (day === hmDay()) hmKeep(); if (HM_BULK[sp]) for (const g of L.g) if (g.tot != null || g.spr != null) hmLinePut(g, null); return true; }
+  /** The box of a game in play → each player's numbers so far (tab memory; never counted among the ten). */
+  function hmLiveLand(g, j) { const rows = j && Array.isArray(j.playerBoxScores) ? j.playerBoxScores : null; if (!rows) return false; const m = new Map(), nhl = g.sp === 'nhl'; hmEach(rows, r => { const pid = hmId(r.playerId ?? r.player?.id); if (!pid || r.didNotPlay === true) return; const sv = sxSv(r.statValues), x = sxMap(sv); m.set(pid, { tid: hmId(r.teamId), sv, mins: nhl ? sxNum(x, 'toi#min') : 'min' in x ? sxNum(x, 'min#min') : null }); }); HM.X.set(g.id, { at: Date.now(), m }); return true; }
+  /** College, by the game he taps: both sides' schedules, then each side's last ten boxes one by one (its other sides play other nights, so no list of days serves it) — in this tab's memory only. → the next read | null. hmColLeft says how many are still to come. */
+  function hmColJob(g, free) {
+    for (const t of [g.a.id, g.h.id]) { const k = `S|${g.sp}|${t}`; if (!HM.set.has(k) && free(k)) return { k, path: `/teams/${t}/sport/${g.sp}/schedule`, land: j => { const s = sxSchedParse(j, g.sp, t); if (!s) return false; HM.set.add(k); HM.C.set(`${g.sp}|${t}`, s.g.filter(x => x.t < Date.now()).slice(0, 10).map(x => ({ id: x.gid, t: x.t, h: x.home ? t : x.oppTid, a: x.home ? x.oppTid : t, hs: x.home ? x.us : x.them, as: x.home ? x.them : x.us, sea: x.sea, post: x.post }))); return true; } }; }
+    const B = hmB(g.sp); for (const x of hmColNeed(g)) { const k = `G|${x.id}`; if (!B.G.has(x.id) && !HM.set.has(k) && free(k)) return { k, path: sxPathBox(g.sp, x.id), fixed: 'box', land: j => hmColLand(g.sp, x, j) }; } return null;
+  }
+  const hmColNeed = g => [...new Map([g.a.id, g.h.id].flatMap(t => HM.C.get(`${g.sp}|${t}`) || []).map(x => [x.id, x])).values()], hmColLeft = g => { const S = [g.a.id, g.h.id].filter(t => !HM.C.has(`${g.sp}|${t}`)).length, B = hmB(g.sp); return S * 11 + hmColNeed(g).filter(x => !B.G.has(x.id) && !HM.set.has(`G|${x.id}`)).length; };
+  /** One finished game's box, which names neither side's home nor the score: the schedule it was found on does. */
+  function hmColLand(sp, x, j) {
+    const rows = j && Array.isArray(j.playerBoxScores) ? j.playerBoxScores : null; if (!rows) return false; HM.set.add(`G|${x.id}`);
+    const t = Date.parse((rows.find(r => r && r.dateTime) || {}).dateTime || '') || x.t, K = hmPack(rows.map(r => ({ ...r, gameId: x.id, homeTeamId: x.h, awayTeamId: x.a, homeTeamScore: x.hs, awayTeamScore: x.as, season: x.sea, seasonType: x.post ? 'postseason' : '', gameStatus: '', dateTime: new Date(t).toISOString(), day: easternDay(t) })), sp), B = hmB(sp); for (const [day, D] of Object.entries(K.d)) hmTake(B, day, D); hmNames(B, K.P, K.T); return true;
+  }
+  /** Reads what is next, two at a time, while the screen shows. Asked at every draw and after every answer: never by a clock. */
+  function hmPump() {
+    if (!hmOn() || HM.stop) return; const n0 = HM.fly.size; if (!HM.ctl || HM.ctl.signal.aborted) { HM.ctl = new AbortController(); RUN_GATES.set(HM.ctl.signal, { onScreen: () => false }); }
+    while (HM.fly.size < 2) { let x = null; try { x = hmNext(HM.fly.size === 0 || ![...HM.fly.keys()].some(k => k[0] === 'B')); } catch (e) { note('The main screen could not choose its next read', errLine(e)); } if (!x) break; if (patBusy(x.path.split('?')[0].replace(/\d+/g, '#'), Date.now())) { hmStop('slow'); break; } hmRead(x); if (HM.stop) break; }
+    if (!HM.fly.size && !n0) HM.stale = false;
+  }
+  function hmRead(x) {
+    const sig = HM.ctl.signal, pat = x.path.split('?')[0].replace(/\d+/g, '#'); // (tries 3: asked once — asked too fast, it stops here and says so, never three tries more)
+    const pr = realGetRaw(x.path, { signal: sig, noKeep: true, tries: 3, ...(x.fixed ? { fixed: x.fixed } : {}) }).then(j => { if (sig.aborted) return; let ok = false; if (j != null) { try { ok = x.land(j) === true; if (ok) sxAvSee(j, x.path); } catch (e) { note('The main screen could not read an answer', `${pat} · ${errLine(e)}`); } } if (ok) HM.err.delete(x.k); else { HM.err.set(x.k, Date.now()); if (x.fail) x.fail(); if (j == null && patBusy(pat, Date.now())) hmStop('slow'); } },
+      e => { if (isCancel(e) || sig.aborted) return; HM.err.set(x.k, Date.now()); if (x.fail) x.fail(); if (/no-headers/.test(String(e && e.message))) hmStop('sign'); }).finally(() => { if (HM.fly.get(x.k) === pr) HM.fly.delete(x.k); if (sig.aborted) return; HM.ver++; hmKick(); hmPump(); });
+    HM.fly.set(x.k, pr);
+  }
+  /** Stopped, with the word for it: 'slow' — Real asked to slow down —, 'sign' — no sign-in to read with. Only his tap goes on (hmGo). */
+  function hmStop(w) { HM.stop = w; HM.ver++; hmKick(); }
+  function hmGo() { HM.stop = ''; HM.err.clear(); HM.lnBad = 0; HM.stale = true; for (const s of HM.W.values()) if (s.n >= s.cap) s.cap = s.n + 6; HM.ver++; hmPump(); }
+  /** What waits is dropped (a read on its way finishes unread): the tab hidden. */
+  function hmAbort() { try { HM.ctl?.abort(); } catch { /* gone */ } HM.ctl = null; HM.fly.clear(); }
+  try { document.addEventListener('visibilitychange', () => { try { if (document.hidden) hmAbort(); else if (hmShown() && HM.open) hmKick(); } catch { /* next time */ } }); } catch { /* no page */ }
+  let hmT = 0, hmDrawAt = 0;
+  function hmKick() { if (!hmShown() || !view.open) return; const w = hmDrawAt + 400 - Date.now(); if (w > 0) { if (!hmT) hmT = setTimeout(() => { hmT = 0; hmKick(); }, w); return; } hmDrawAt = Date.now(); try { if (ui && host && document.documentElement.contains(host)) render(); } catch { /* the next draw */ } }
+  /** He opened the screen (or came back to it): what is old may be read again — once, not while it stands open. */
+  function hmOpen() { const d = hmDay(); if (HM.day !== d) { HM.day = d; HM.W.clear(); HM.want.clear(); HM.sp = ''; } if (!HM.open) { HM.open = true; HM.stale = true; HM.at = Date.now(); hmKept(); for (const sp of Object.keys(HM_BULK)) try { hmSettle(sp); } catch { /* the next opening */ } } }
+  const hmClose = () => { HM.open = false; };
+  /** Another reader's answer that this screen would ask for too — a reading's lines of a game, a day list —: kept here, so it isn't asked twice. One way only: a reading always asks Real for itself. Lines of a game under way are left alone. */
+  function hmHear(path, b) {
+    if (!b || typeof b !== 'object') return; let m = /^\/odds\/markets\?sport=(\w+)&gameId=(\d+)$/.exec(path); if (m) { if (!Array.isArray(b.markets) || (HM.O.get(m[2]) || {}).at > Date.now() - 1000) return; if (cur.game && String(cur.game.id) === m[2] && hmBegun({ st: isLive(cur.game) ? 1 : isEnded(cur.game) ? 2 : 0, t: Date.parse(cur.game.dateTime || '') || 0 })) return; HM.O.set(m[2], { at: Date.now(), m: hmStrip(b) }); while (HM.O.size > 60) HM.O.delete(HM.O.keys().next().value); return; }
+    m = /^\/home\/(\w+)\/day\/next\?cohort=(\d+)&day=(\d{4}-\d\d-\d\d)$/.exec(path); if (m && SX_SPN[m[1]] && path === hmListPath(m[1], m[3])) { const L = hmListOf(b, m[1], m[3]); if (L) HM.L.set(`${m[1]}|${m[3]}`, L); }
+  }
+
+  /* ---- what is behind a number: the facts, counted */
+  const HM_MAIN = { hoops: ['pts', 'reb', 'ast', '3pm', 'pra', 'pr', 'pa', 'ra', 'stl', 'blk', 'sb', 'to', 'dd', 'td', 'fgm', 'ftm', '3pa', 'fga', 'fta'], nhl: ['sog', 'pts', 'sv', 'a', 'g', 'blks', 'hits', 'ags', 'fow', 'toi', 'ga'], grid: ['pyds', 'ruyds', 'reyds', 'rec', 'atd', 'ptd', 'car', 'cmp', 'patt', 'rry', 'tgt', 'int', 'tds', 'pry', 'kpts', 'fgm', 'tkl', 'sack'], soccer: ['sh', 'sot', 'g', 'ags', 'a', 'gpa', 'tkl', 'pass', 'sv', 'yc', 'crd'], bb: ['k', 'h', 'tb', 'hrr', 'hr', 'rbi', 'r', 'outs', 'sb', 'bb', 'er'] };
+  /** What a player's part in a side is counted by: his minutes, and the tries he takes (baseball and football have no minutes on Real: tries alone). lo: the least minutes that make a regular; d: how many more or fewer is a new role. */
+  const HM_ROLE = { hoops: { t: ['fga'], lo: 14, d: 4, big: 24, sd: 3 }, nhl: { t: ['sog'], lo: 11, d: 3.5, big: 16, sd: 3 }, soccer: { t: ['sh', 'pass'], lo: 30, d: 15, big: 60, sd: 12 }, grid: { t: ['patt', 'car', 'tgt'], tl: 4, td: 4, tb: 7 }, bb: { t: ['k', 'h'], tl: 0 } };
+  const hmFamR = sp => HM_ROLE[sxFam(sp)] || {}, hmAv = (V, a = 0, b = 10) => hmAvg(V.slice(a, b).map(x => x.v));
+  /** A player's minutes (or his tries, where the sport has none) a game over his last n → number | null. */
+  const hmPart = (sp, pid, n = 5) => { const m = hmPlays(sp, pid).slice(0, n).map(g => g.mins).filter(x => x != null); return m.length ? hmAvg(m) : null; };
+  const hmTries = (sp, pid) => { for (const k of hmFamR(sp).t || []) { const V = hmVals(sp, pid, k); if (V.length && V.slice(0, 10).some(x => x.v > 0)) return { k, V }; } return null; };
+  /** How big a part he has, for the order inside a game: minutes first, tries where there are none. */
+  const hmSize = (sp, pid) => { const m = hmPart(sp, pid, 10); if (m != null) return m; const T = hmTries(sp, pid); return T ? hmAv(T.V) : 0; };
+  const hmBig = (sp, pid) => { const R = hmFamR(sp), m = hmPart(sp, pid, 10); if (m != null && R.big) return m >= R.big; const T = hmTries(sp, pid); return !!T && R.tb > 0 && hmAv(T.V) >= R.tb; };
+  /** The side a player is on: by Real's newest box row of his, or the note of his injury. */
+  const hmSide = (sp, pid) => { const p = hmB(sp).P.get(pid), n = hmNote(sp, pid); return (n && n.at > ((p && p[4]) || 0) && n.tid) || (p ? p[3] : n ? n.tid : ''); };
+  /** Real's newest injury note of a player, from the sport's notes or the day list's → note | null. Out and doubtful are "out" here (hmOutN); a note older than his last game says nothing of tonight. */
+  function hmNote(sp, pid) { const a = (HM.N.get(sp) || {}).m, L = hmList(sp), x = a && a.get(pid), y = L && L.nt.get(pid), n = x && y ? (x.at >= y.at ? x : y) : x || y || null; if (!n) return null; const g = hmB(sp).byP.get(pid); return g && g[0] && g[0].t > n.at ? null : n; }
+  const hmOutN = n => !!n && (n.st === 'out' || n.st === 'doubtful');
+  /** The players of a side Real says are out tonight, the biggest part first. */
+  function hmOuts(sp, tid) { const ids = new Set(); for (const M of [(HM.N.get(sp) || {}).m, (hmList(sp) || {}).nt]) if (M) for (const [pid, n] of M) if (n.tid === tid) ids.add(pid); return [...ids].map(pid => hmNote(sp, pid)).filter(n => hmOutN(n) && hmSide(sp, n.pid) === tid).sort((a, b) => hmSize(sp, b.pid) - hmSize(sp, a.pid)); }
+  /** The side's games he wasn't in, and those he was, from his first for it on (its last n, newest first) → { miss, with }. */
+  function hmMissed(sp, tid, pid, n = 25) { const G = (hmB(sp).byT.get(tid) || []).slice(0, n), first = G.reduce((k, g, i) => (g.p.has(pid) ? i : k), -1); return { miss: G.slice(0, first + 1).filter(g => !g.p.has(pid)), with: G.filter(g => g.p.has(pid)), since: first < 0 ? 0 : G.findIndex(g => g.p.has(pid)) }; }
+  const hmIn2 = (V, G) => { const s = new Set(G.map(g => g.gid)); return [V.filter(x => s.has(x.g.gid)), V.filter(x => !s.has(x.g.gid))]; };
+  /** The teammate whose own number moved most in the games one player missed → { pid, k, W: his numbers in those games, usual, z, mv: his minutes in them and otherwise } | null. Three such games or more, and three others. */
+  function hmTook(sp, tid, out) {
+    const M = hmMissed(sp, tid, out); if (M.miss.length < 3 || M.with.length < 3) return null; const B = hmB(sp), ids = new Map(); for (const g of M.miss) for (const [pid, x] of g.p) if (x[0] === tid) ids.set(pid, (ids.get(pid) || 0) + 1); let best = null; const keys = (HM_MAIN[sxFam(sp)] || []).slice(0, 4);
+    for (const [pid, c] of ids) {
+      if (pid === out || c < 3 || hmSide(sp, pid) !== tid || hmOutN(hmNote(sp, pid)) || !(hmPart(sp, pid, 5) == null || hmPart(sp, pid, 5) >= (hmFamR(sp).lo || 0))) continue;
+      for (const k of keys) { const [W, U] = hmIn2(hmVals(sp, pid, k).slice(0, 25), M.miss); if (W.length < 3 || U.length < 3) continue; const w = hmAvg(W.map(x => x.v)), u = hmAvg(U.map(x => x.v)), sd = Math.sqrt(hmAvg(U.map(x => (x.v - u) ** 2))) || 1, z = (w - u) / Math.max(sd, 0.12 * u, 0.6); if (!(z >= 0.6) || w - u < Math.max(1, 0.12 * u)) continue; const s = z * Math.sqrt(W.length) * (1 - 0.06 * keys.indexOf(k)); if (!best || s > best.z) best = { pid, k, W, usual: u, now: w, z: s, U }; }
+    }
+    if (best) { const [a, b] = hmIn2(hmPlays(sp, best.pid).filter(g => g.mins != null).map(g => ({ g, v: g.mins })), M.miss), T = hmTries(sp, best.pid), [c, d] = T ? hmIn2(T.V, M.miss) : [[], []]; best.mv = a.length >= 3 && b.length >= 3 ? [hmAvg(a.map(x => x.v)), hmAvg(b.slice(0, 20).map(x => x.v))] : null; best.tr = T && c.length >= 3 && d.length >= 3 ? [hmAvg(c.map(x => x.v)), hmAvg(d.map(x => x.v)), T.k] : null; best.n = M.miss.length; best.B = B.ver; } return best;
+  }
+  /** Back tonight after three or more of his side's games → { g: how many he missed, last: his newest game, usual } | null. Real has to say so: a line of his tonight, or its note that he plays. */
+  function hmBack(sp, tid, pid, lined) { const n = hmNote(sp, pid); if (hmOutN(n) || hmSide(sp, pid) !== tid) return null; const M = hmMissed(sp, tid, pid); if (M.since < 3 || M.with.length < 3) return null; if (!lined && !(n && (n.st === 'active' || n.st === 'probable'))) return null; const P = hmPlays(sp, pid); return P.length && hmBig(sp, pid) ? { miss: M.since, last: P[0] } : null; }
+  /** A part that grew or shrank: his last five against the five before — four minutes or a quarter; tries, which jump about far more from night to night, by both → { a, b, up, by: 'min' | a stat's key, L: the ten, newest first } | null. */
+  function hmGrown(sp, pid) {
+    const R = hmFamR(sp), P = hmPlays(sp, pid).slice(0, 10), at = (L, d, lo, both) => { if (L.length < 10) return null; const a = hmAvg(L.slice(0, 5)), b = hmAvg(L.slice(5, 10)); return Math.max(a, b) >= lo && (both ? Math.abs(a - b) >= d && b > 0 && Math.abs(a - b) / b >= 0.25 : Math.abs(a - b) >= d || (b > 0 && Math.abs(a - b) / b >= 0.25 && Math.abs(a - b) >= d * 0.7)) ? { a, b, up: a > b, L } : null; };
+    if (R.d) { const m = P.map(g => g.mins); const x = m.every(v => v != null) ? at(m, R.d, R.lo) : null; if (x) return { ...x, by: 'min' }; } const T = R.d && sxFam(sp) !== 'hoops' ? null : hmTries(sp, pid); if (!T) return null; const x = at(T.V.slice(0, 10).map(v => v.v), sxFam(sp) === 'hoops' ? 4 : R.td || 99, sxFam(sp) === 'hoops' ? 6 : R.tl || 0, true); return x ? { ...x, by: T.k } : null;
+  }
+  /** Much the same every night: ten games, eight of them close together → { lo, hi } (those eight) | null. */
+  function hmSteady(V) { if (V.length < 10) return null; const a = V.slice(0, 10).map(x => x.v).sort((x, y) => x - y), m = hmAvg(a); let b = null; for (let i = 0; i < 3; i++) if (!b || a[i + 7] - a[i] < b[1] - b[0]) b = [a[i], a[i + 7]]; return b[1] - b[0] <= Math.max(m < 4 ? 2 : 3, 0.32 * m) && m >= 2 ? { lo: b[0], hi: b[1] } : null; }
+  /** His games against tonight's other side among those held. */
+  const hmMet = (sp, pid, opp) => hmPlays(sp, pid).filter(g => g.oppTid === opp);
+  /** Steady minutes: eight of his last ten within a few of their average. */
+  const hmSteadyMin = (sp, pid) => { const R = hmFamR(sp), P = hmPlays(sp, pid).slice(0, 10); if (P.length < 10) return false; if (R.sd && P.every(g => g.mins != null)) { const m = P.map(g => g.mins), a = hmMid(m); return a >= R.lo && m.filter(x => Math.abs(x - a) <= R.sd).length >= 8; } const T = hmTries(sp, pid); if (!T || T.V.length < 10) return false; const v = T.V.slice(0, 10).map(x => x.v), a = hmMid(v); return a > 0 && v.filter(x => Math.abs(x - a) <= Math.max(2, 0.3 * a)).length >= 8; };
+
+  /* ---- the rows of a game */
+  /** One row: a player's stat (or a side's total or spread) with his newest twenty numbers of it, the line where Real gave one, and what the ten say. ref: what the bars are drawn against — the line, else his own average ("usual"). */
+  function hmRow(g, pid, key, line, k = 'p') {
+    const sp = g.sp, S = k === 't' ? { key, short: key === 'tot' ? 'TOTAL' : 'SPREAD', label: key === 'tot' ? 'Total' : 'Spread', kind: 'n' } : hmStat(sp, key); if (!S) return null; const V = (k === 't' ? hmTVals(sp, pid, key) : hmVals(sp, pid, key)).slice(0, 20); if (!V.length) return null;
+    const tid = k === 't' ? pid : hmSide(sp, pid), usual = hmAv(V), P = k === 't' ? null : hmB(sp).P.get(pid), rl = line == null ? null : key === 'mar' && k === 't' ? -line : line; // (a side at −4.5 covers with a margin over 4.5)
+    return { k, sp, gid: g.id, pid, tid, key, S, line, rl, ref: rl ?? usual, usual, V, r: rl == null ? null : hmRec(V, rl), long: hmLong(V, rl), nm: k === 't' ? (g.h.id === pid ? g.h : g.a).n : P ? P[0] : '', av: k === 't' ? (g.h.id === pid ? g.h : g.a).av : P ? P[2] : '', pos: P ? P[1] : '', tk: g.h.id === tid ? g.h.k : g.a.k, m: k === 't' ? null : hmPart(sp, pid, 10), note: k === 't' ? null : hmNote(sp, pid) };
+  }
+  /** Everything of one game: its players' rows (one each: `rows`; the rest of his lines under `more`), the long runs folded apart, the two sides' total and spread. lined: Real's lines are in. With none, the regulars of both sides with their usual number. */
+  function hmBoard(g) {
+    const sp = g.sp, B = hmB(sp), L = hmLines(g), sig = `${B.ver}|${L ? L.at : 0}|${(HM.N.get(sp) || {}).at || 0}|${(hmList(sp) || {}).at || 0}`, was = hmBoardM.get(g.id); if (was && was.sig === sig) return was.b;
+    const out = new Set([...hmOuts(sp, g.a.id), ...hmOuts(sp, g.h.id)].map(n => n.pid)), main = HM_MAIN[sxFam(sp)] || [], by = new Map(); const add = r => { if (!r || out.has(r.pid)) return; const e = by.get(r.pid) || []; if (!e.some(x => x.key === r.key)) e.push(r); by.set(r.pid, e); };
+    const lined = !!(L && L.p.length); if (lined) for (const [pid, key, line] of L.p) add(hmRow(g, pid, key, line)); else if (B.G.size) for (const t of [g.a.id, g.h.id]) { const ids = new Set(); for (const x of (B.byT.get(t) || []).slice(0, 5)) for (const [pid, y] of x.p) if (y[0] === t && hmSide(sp, pid) === t) ids.add(pid); for (const pid of [...ids].filter(p => hmPlays(sp, p).length >= 3).sort((x, y) => hmSize(sp, y) - hmSize(sp, x)).slice(0, 8)) for (const key of main.slice(0, 3)) add(hmRow(g, pid, key, null)); }
+    const rank = new Map(); for (const e of by.values()) for (const r of e) { const a = rank.get(r.key) || []; a.push(r); rank.set(r.key, a); } for (const a of rank.values()) a.sort((x, y) => y.usual - x.usual); const ix = k => (main.indexOf(k) + 1 || 40), at = r => rank.get(r.key).findIndex(x => x.usual === r.usual) + ix(r.key) / 100; // (his row is the stat he stands highest in tonight, points first where two are level — never one on a long run)
+    const rows = [], more = new Map(), long = []; for (const [pid, e] of by) { const open = e.filter(r => !r.long).sort((x, y) => at(x) - at(y)); for (const r of e) if (r.long) long.push(r); if (open.length) { rows.push(open[0]); if (open.length > 1) more.set(pid, open.slice(1)); } }
+    const size = (x, y) => (y.m ?? hmSize(sp, y.pid)) - (x.m ?? hmSize(sp, x.pid)) || (x.nm < y.nm ? -1 : 1); rows.sort(size); long.sort(size);
+    const tot = (L && L.tot) ?? g.tot, spr = (L && L.spr) ?? g.spr, teams = []; for (const s of [g.a, g.h]) for (const r of [spr != null ? hmRow(g, s.id, 'mar', s.id === g.h.id ? spr : -spr, 't') : null, tot != null ? hmRow(g, s.id, 'tot', tot, 't') : null]) if (r) teams.push(r);
+    const b = { rows, more, long, teams, tlong: teams.filter(r => r.long).length, lined, at: L ? L.at : 0, tot, spr, outs: [...hmOuts(sp, g.a.id), ...hmOuts(sp, g.h.id)] }; hmBoardM.set(g.id, { sig, b }); while (hmBoardM.size > 80) hmBoardM.delete(hmBoardM.keys().next().value); return b;
+  }
+  const hmBoardM = new Map();
+  /** What tonight's games say together → { games, up, live, over, hero, shelves, combo, busy }: the facts are worked out off the draw, a game at a time (hmFacts), once the box rows are in, and stand until the next ones are ready. */
+  let hmDayM = null, hmFx = null;
+  const hmSplit = (G, now) => ({ games: G, up: G.filter(g => !hmBegun(g, now)), live: G.filter(g => g.st === 1 || (g.st === 0 && hmBegun(g, now))), over: G.filter(g => g.st === 2) });
+  const hmFilling = () => [...HM.fly.keys()].some(k => k[0] === 'B' || k[0] === 'L') || (hmOn() && !HM.stop && hmSports().some(sp => HM_BULK[sp] && hmGames(sp).some(g => g.st < 2) && !hmEnough(sp, 10) && hmWin(sp, 10)));
+  function hmNight(now = Date.now(), whole = false) {
+    const N = hmSplit(hmSports().flatMap(sp => hmGames(sp)).map(hmNow).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1)), now), day = hmDay(), sig = `${day}|${[...new Set(N.up.map(g => g.sp))].map(sp => `${sp}${hmB(sp).ver}.${(HM.N.get(sp) || {}).at || 0}`).join()}|${N.up.map(g => `${g.id}.${(hmLines(g) || {}).at || 0}`).join()}`;
+    if (!hmDayM || hmDayM.sig !== sig) { if (whole) hmDayM = { sig, day, n: genWhole(hmFacts(N.up, now)) }; else if (!(hmFx && hmFx.sig === sig) && (!hmFilling() || !N.up.length)) { hmFx = { sig, day, it: hmFacts(N.up, now) }; setTimeout(hmFxStep, 0); } }
+    const n = hmDayM && hmDayM.day === day ? hmDayM.n : null; return { ...N, hero: null, shelves: [], combo: null, ...(n || {}), busy: !n };
+  }
+  function hmFxStep() { const f = hmFx; if (!f) return; const t = Date.now(); try { for (;;) { const r = f.it.next(); if (r.done) { hmDayM = { sig: f.sig, day: f.day, n: r.value }; hmFx = null; HM.ver++; hmKick(); return; } if (Date.now() - t >= SLICE_MS) break; } } catch (e) { hmFx = null; hmDayM = { sig: f.sig, day: f.day, n: { hero: null, shelves: [], combo: null } }; note('The main screen could not count its facts', errLine(e)); return; } setTimeout(hmFxStep, 0); }
+  function* hmFacts(up, now) { const rows = []; for (const g of up) { const b = hmBoard(g); rows.push(...b.rows, ...[...b.more.values()].flat()); yield; } const hero = yield* hmHero(up); yield; const shelves = yield* hmShelves(up, rows, hero); yield; return { hero, shelves, combo: hmCombo(up, rows, now) }; }
+  /** What is different tonight, one thing: someone out who has a big part, and the teammate whose numbers moved in the games without them; else someone back; else a part that grew or shrank; else the soonest game → { kind, … } | null. It names no line. */
+  function* hmHero(up) {
+    const A = []; for (const g of up) for (const s of [g.a, g.h]) for (const n of hmOuts(g.sp, s.id).slice(0, 4)) { if (!hmBig(g.sp, n.pid)) continue; const t = hmTook(g.sp, s.id, n.pid); if (t) A.push({ kind: 'out', g, s, out: n, t, w: t.z * Math.min(1.5, hmSize(g.sp, n.pid) / 24) }); yield; }
+    if (A.length) { const h = A.sort((x, y) => y.w - x.w)[0], M = hmMissed(h.g.sp, h.s.id, h.out.pid); h.also = hmAlso(h, M); return h; }
+    const L = (x, y) => (y.w || 0) - (x.w || 0), K = []; for (const g of up) { const b = hmBoard(g), ln = new Set(((hmLines(g) || {}).p || []).map(x => x[0])); for (const s of [g.a, g.h]) for (const pid of new Set([...ln, ...((HM.N.get(g.sp) || {}).m || new Map()).keys()])) { if (hmSide(g.sp, pid) !== s.id) continue; const x = hmBack(g.sp, s.id, pid, ln.has(pid)); if (x) K.push({ kind: 'back', g, s, pid, x, w: hmSize(g.sp, pid) }); } if (!K.length) for (const r of b.rows) { const x = hmGrown(g.sp, r.pid); if (x && hmBig(g.sp, r.pid)) K.push({ kind: 'role', g, s: r.tid === g.h.id ? g.h : g.a, pid: r.pid, x, w: -100 + Math.abs(x.a - x.b) / Math.max(4, x.b) }); } yield; }
+    return K.sort(L)[0] || (up.length && [g => g.tot != null, () => true].map(f => up.find(f)).filter(Boolean).map(g => ({ kind: 'game', g, outs: [...hmOuts(g.sp, g.a.id), ...hmOuts(g.sp, g.h.id)] }))[0]) || null;
+  }
+  /** The hero's second line: another teammate's number in the same games, and what the side scored in them and otherwise. */
+  function hmAlso(h, M) {
+    const sp = h.g.sp, tid = h.s.id, V = hmTVals(sp, tid, 'mar').slice(0, 25).map(x => ({ g: x.g, v: x.g.us })), [W, U] = hmIn2(V, M.miss), pts = W.length >= 3 && U.length >= 3 ? [hmAvg(W.map(x => x.v)), hmAvg(U.map(x => x.v))] : null; let b = null; const ids = new Set(M.miss.flatMap(g => [...g.p].filter(x => x[1][0] === tid).map(x => x[0])));
+    for (const pid of ids) { if (pid === h.t.pid || pid === h.out.pid || hmSide(sp, pid) !== tid || hmOutN(hmNote(sp, pid)) || !hmBig(sp, pid)) continue; for (const k of (HM_MAIN[sxFam(sp)] || []).slice(0, 3)) { const [w, u] = hmIn2(hmVals(sp, pid, k).slice(0, 25), M.miss); if (w.length < 3 || u.length < 3) continue; const a = hmAvg(w.map(x => x.v)), c = hmAvg(u.map(x => x.v)), z = Math.abs(a - c) / Math.max(1, 0.15 * c); if (z > 1 && (!b || z > b.z)) b = { pid, k, a, c, z }; } } return { pl: b, pts };
+  }
+  /** The shelves, by reason: a part that changed, back tonight, much the same every night, met before. Nothing on a long run is on one, for any reason (a run in the very games the reason rests on is one too). */
+  function* hmShelves(up, rows, hero) {
+    const seen = new Set(hero ? [hero.pid, hero.t && hero.t.pid, hero.out && hero.out.pid].filter(Boolean) : []), out = [], one = (id, t, L) => { const a = [], had = new Set(); for (const x of L) { if (had.has(x.pid)) continue; had.add(x.pid); a.push(x); if (a.length >= 6) break; } if (a.length) out.push({ id, t, L: a }); }, G = new Map(up.map(g => [g.id, g])), own = rows.filter(r => !r.long && !seen.has(r.pid)), pl = [...new Map(own.map(r => [r.pid, r])).values()], gr = []; for (const r of pl) { const x = hmGrown(r.sp, r.pid); if (x) gr.push({ r, pid: r.pid, x }); if (gr.length % 8 === 7) yield; }
+    one('role', 'Role changed', gr.sort((a, b) => Math.abs(b.x.a - b.x.b) / Math.max(3, b.x.b) - Math.abs(a.x.a - a.x.b) / Math.max(3, a.x.b)));
+    const bk = []; for (const g of up) { const ln = new Set(((hmLines(g) || {}).p || []).map(x => x[0])); for (const pid of new Set([...ln, ...((HM.N.get(g.sp) || {}).m || new Map()).keys()])) { const tid = hmSide(g.sp, pid); if (seen.has(pid) || (tid !== g.a.id && tid !== g.h.id)) continue; const x = hmBack(g.sp, tid, pid, ln.has(pid)); if (x) { const r = own.find(y => y.pid === pid) || hmRow(g, pid, (HM_MAIN[sxFam(g.sp)] || [])[0], null); if (r) bk.push({ r, pid, x }); } } yield; } one('back', 'Back tonight', bk.sort((a, b) => hmSize(b.r.sp, b.pid) - hmSize(a.r.sp, a.pid)));
+    one('steady', 'Steady', own.filter(r => r.line != null && r.k === 'p' && (r.S.kind === 'n')).map(r => ({ r, pid: r.pid, x: hmSteady(r.V) })).filter(y => y.x && y.r.line >= y.x.lo && y.r.line <= y.x.hi).sort((a, b) => (a.x.hi - a.x.lo) / a.r.usual - (b.x.hi - b.x.lo) / b.r.usual || hmSize(b.r.sp, b.pid) - hmSize(a.r.sp, a.pid)));
+    one('met', 'Meet again', own.filter(r => r.k === 'p').map(r => { const g = G.get(r.gid), opp = r.tid === g.h.id ? g.a : g.h, M = r.V.filter(x => x.g.oppTid === opp.id); return { r, pid: r.pid, x: M, opp }; }).filter(y => y.x.length >= 2 && !hmLong(y.x, y.r.rl)).sort((a, b) => b.x.length - a.x.length || hmSize(b.r.sp, b.pid) - hmSize(a.r.sp, a.pid))); return out;
+  }
+  /** What stands behind a line on a long run, counted from the very games of the run → [[label, words]] (Real's own numbers; nothing says it goes on or ends). */
+  function hmBehind(r) {
+    if (!r || !r.long) return []; const over = r.long.w === 'o', T = r.V.slice(0, 10), W = T.filter(x => (over ? x.v > r.rl : x.v < r.rl)), out = [], n = W.length, one = Math.max(1, 0.15 * Math.abs(r.rl)), near = W.filter(x => Math.abs(x.v - r.rl) <= (Math.abs(r.rl) < 8 ? 1 : one)).length, sp = r.sp;
+    out.push(['close', `${near === 0 ? 'none' : near} of the ${n} by ${Math.abs(r.rl) < 8 ? '1 or less' : `${Math.round(one * 2) / 2} or less`}`, near, n]);
+    if (r.k === 'p') { const m = W.map(x => x.g.mins).filter(x => x != null), o = r.V.slice(10).map(x => x.g.mins).filter(x => x != null); if (m.length >= 3) out.push(['minutes', `${Math.round(hmAvg(m))} a game in them${o.length >= 3 ? `, ${Math.round(hmAvg(o))} in the ten before` : ''}`]); }
+    const A = hmOpp(sp, r), g = W.map(x => A.get(x.g.oppTid)).filter(x => x != null); if (g.length >= 5 && A.size >= 16) { const soft = g.filter(x => x > A.size * 2 / 3).length, hard = g.filter(x => x <= A.size / 3).length; out.push(['against', `${soft} of ${g.length} against the third of the league that gives up most, ${hard} against the third that gives up least`]); }
+    if (r.k === 'p') { const miss = new Map(); for (const x of W) { const G = hmB(sp).G.get(x.g.gid); if (!G) continue; for (const g0 of hmReg(sp, r.tid)) if (g0 !== r.pid && !G.p.has(g0)) miss.set(g0, (miss.get(g0) || 0) + 1); } const top = [...miss].filter(([, c]) => c >= 3).sort((a, b) => b[1] - a[1])[0]; if (top) out.push(['missing', `${(hmB(sp).P.get(top[0]) || [''])[0]} missed ${top[1]} of the ${n}`]); const x = hmGrown(sp, r.pid); if (x) out.push(['role', `${x.by === 'min' ? 'minutes' : (hmStat(sp, x.by) || {}).label || ''} ${hmFmt(x.b)} → ${hmFmt(x.a)}, last five against the five before`]); }
+    return out;
+  }
+  const hmFmt = v => (v == null ? '' : Math.abs(v) >= 10 || Number.isInteger(v) ? String(Math.round(v)) : v.toFixed(1));
+  /** The regulars of a side: a big part in five or more of the games held. */
+  const hmReg = (sp, tid) => { const B = hmB(sp), k = `reg|${tid}`; if (B.va.has(k)) return B.va.get(k); const c = new Map(); for (const g of (B.byT.get(tid) || []).slice(0, 25)) for (const [pid, x] of g.p) if (x[0] === tid) c.set(pid, (c.get(pid) || 0) + 1); const L = [...c].filter(([pid, n]) => n >= 5 && hmBig(sp, pid)).map(x => x[0]); B.va.set(k, L); return L; };
+  /** How much each side gives up of what this row counts, from the games held → Map of side → its place (1 gives up least). For the total and the spread, by what it lets the other side score. */
+  function hmOpp(sp, r) {
+    const B = hmB(sp), key = r.k === 't' ? 'sc' : r.key, k = `opp|${key}`; if (B.va.has(k)) return B.va.get(k); const S = r.k === 't' ? null : hmStat(sp, key), sum = new Map(), M = new Map();
+    if (S && S.kind === 'n' && !/^(?:toi|min|ga)$/.test(key)) { for (const [pid] of B.byP) for (const x of hmVals(sp, pid, key)) { const e = sum.get(x.g.oppTid) || [0, new Set()]; e[0] += x.v; e[1].add(x.g.gid); sum.set(x.g.oppTid, e); } } else if (r.k === 't') for (const [tid, G] of B.byT) for (const g of G) { const v = g.hid === tid ? g.as : g.hs; if (v == null) continue; const e = sum.get(tid) || [0, new Set()]; e[0] += v; e[1].add(g.gid); sum.set(tid, e); }
+    [...sum].filter(([, e]) => e[1].size >= 5).map(([t, e]) => [t, e[0] / e[1].size]).sort((a, b) => a[1] - b[1]).forEach(([t], i) => M.set(t, i + 1)); B.va.set(k, M); return M;
+  }
+
+  /* ---- today's combo */
+  const HM_CB = 'hm:c', hmCbs = () => { const v = gv(HM_CB, null); return isRec(v) ? v : {}; };
+  /** Why a line can or can't be a leg → { ok, side, why, score } | { ok: false, no: the one word for what it lacks }. Not on a long run; more of the ten on one side, but only 6 or 7; steady minutes; a number that stays near the line; nobody big out or back on his side tonight, and no note on him. */
+  function hmLeg(r, g) {
+    const no = (w, k) => ({ ok: false, no: w, k }); if (r.k !== 'p' || r.line == null || !r.r || r.r.n < 10 || r.S.kind !== 'n' || r.r.p > 1) return no('no ten games', 0); if (r.long) return no('on a long run', 0); const side = r.r.o > r.r.u ? 'o' : 'u', n = Math.max(r.r.o, r.r.u); if (n < 6 || n > 7) return no('five and five', 0);
+    if (r.note && r.note.st && r.note.st !== 'active') return no('a note on their health', 1); const reg = hmReg(r.sp, r.tid), out = hmOuts(r.sp, r.tid).find(x => reg.includes(x.pid) && hmMissed(r.sp, r.tid, x.pid).since < 8); if (out) return no(`${out.nm} is out`, 1); const ln = new Set(((hmLines(g) || {}).p || []).map(x => x[0])); if (reg.some(p => p !== r.pid && hmBack(r.sp, r.tid, p, ln.has(p)))) return no('a teammate is back tonight', 1);
+    if (!hmSteadyMin(r.sp, r.pid)) return no('minutes go up and down', 2); if (hmGrown(r.sp, r.pid)) return no('a new role', 2); const T = r.V.slice(0, 10).map(x => x.v), a = T.slice().sort((x, y) => x - y), w = a[7 + 1] - a[1], band = w / Math.max(3, r.line); if (band > 0.85) return no('the number jumps about', 2); const mid = hmMid(T); if (Math.abs(mid - r.line) > Math.max(1.5, 0.25 * r.line)) return no('the line is far from their middle', 2);
+    const m = hmPlays(r.sp, r.pid).slice(0, 10).map(x => x.mins).filter(x => x != null), ml = m.slice().sort((x, y) => x - y), near = T.filter(x => Math.abs(x - r.line) <= Math.max(2, 0.3 * r.line)).length; return { ok: true, side, n, mins: ml.length >= 10 ? [Math.round(ml[1]), Math.round(ml[8])] : null, rng: [a[1], a[8]], near, score: band + (n === 7 ? 0 : 0.05) - 0.02 * near };
+  }
+  /** Tonight's plain pick → { legs: [{ r, g, x }], none: [the nearest that missed, and why], cands, saved } — two or three legs from different games, the narrowest first. Once its first game begins it stands as it was last shown. */
+  function hmCombo(up, rows, now = Date.now()) {
+    const G = new Map(up.map(g => [g.id, g])), day = hmDay(), S = hmCbs()[day] || null; const A = rows.map(r => ({ r, g: G.get(r.gid), x: hmLeg(r, G.get(r.gid)) })), ok = A.filter(a => a.x.ok).sort((a, b) => a.x.score - b.x.score), legs = [], had = new Set(); for (const a of ok) { if (had.has(a.g.id)) continue; had.add(a.g.id); legs.push(a); if (legs.length === 3) break; }
+    const none = A.filter(a => !a.x.ok && a.x.k === 2).concat(A.filter(a => !a.x.ok && a.x.k === 1)).slice(0, 1); return { legs: legs.length >= 2 ? legs : [], one: legs.length === 1 ? legs[0] : null, none, cands: ok, saved: S && Array.isArray(S.l) && S.l.length ? S : null, begun: !!(S && S.t && now >= S.t) };
+  }
+  const hmLegPack = a => [a.r.sp, a.g.id, a.r.pid, a.r.key, a.r.line, a.x.side, a.r.nm, a.r.S.short, a.r.tk, a.g.t];
+  /** The combo as shown, kept for its record: written over until its first game begins (the page calls it when it has drawn it); w: 'c' for Claude's choice. */
+  function hmComboPut(legs, w = '', o = {}) { if (!legs || legs.length < 2) return; const t = Math.min(...legs.map(a => a.g.t)); if (!(t > Date.now())) return; const C = hmCbs(), day = hmDay(), e = isRec(C[day]) ? C[day] : (C[day] = {}); if (e[`t${w}`] && Date.now() >= e[`t${w}`]) return; const l = legs.map(hmLegPack); if (JSON.stringify(e[`l${w}`]) === JSON.stringify(l) && !o.why) return; e[`l${w}`] = l; e[`t${w}`] = t; delete e[`r${w}`]; if (o.why) { e.y = o.why; e.$ = o.usd; } for (const d of Object.keys(C).sort().slice(0, -90)) delete C[d]; try { gs(HM_CB, C); } catch { /* shown all the same */ } }
+  /** This screen's own record → { n: counted, in: all legs came in, c: { n, in } }. A leg whose player didn't play is taken out; under two left, the combo is not counted. */
+  function hmComboRec() { const R = { n: 0, in: 0, c: { n: 0, in: 0 } }; for (const e of Object.values(hmCbs())) for (const [w, o] of [['', R], ['c', R.c]]) { const r = e && e[`r${w}`]; if (!Array.isArray(r)) continue; const x = r.filter(y => y === 0 || y === 1); if (x.length < 2 || r.some(y => y === 'p')) continue; o.n++; if (x.every(y => y === 1)) o.in++; } return R; }
+
+  /* ---- last night: what the lines came to, and the tally of the long runs */
+  const HM_T = 'hm:t', hmTallyRaw = () => { const v = gv(HM_T, null); return isRec(v) && isRec(v.n) ? v : { v: 1, n: {}, b: {} }; };
+  /** Which count a line goes to: on a long run ('l', its side), 6 or 7 of the ten the same way ('m', that side), or neither ('r'). As it stood before that game: only the games before it. */
+  const hmBucket = (V, line) => { const L = hmLong(V, line); if (L) return `l${L.w}`; const r = hmRec(V, line); if (r.n < 10) return null; return r.o >= 6 ? 'mo' : r.u >= 6 ? 'mu' : 'ro'; };
+  /** The nights whose lines this screen kept, settled on Real's final box rows. A night's count is worked out whole from its lines and its boxes and written in place of what stood for it — so a reload, or a second tab, never counts a night twice. A game not in the rows is left out, never
+   *  guessed; a player who didn't play is a void; a line with fewer than ten games behind it is not counted. */
+  function hmSettle(sp) {
+    const v = gv(hmKey.l(sp), null), T0 = hmDay(); if (isRec(v)) {
+      const B = hmB(sp), D = hmIxS(hmIx(), sp).d, R = hmTallyRaw(), N = isRec(R.n[sp]) ? R.n[sp] : (R.n[sp] = {}); let ch = false;
+      for (const day of Object.keys(v)) {
+        if (day >= T0 || !D[day] || !(+D[day][1] >= 0) || !(hmDay(0, +D[day][0]) > day) || (N[day] && N[day].f) || (R.b[sp] && day <= R.b[sp].to)) continue; const c = {}; let open = 0, n = 0; const put = (b, k, i) => { const q = `${b}${k}`, e = c[q] || (c[q] = [0, 0, 0, 0]); e[i]++; n++; };
+        for (const [gid, e] of Object.entries(v[day])) {
+          const g = B.G.get(gid); if (!g) { open++; continue; } const one = (V, line, k, gone) => { const i = V.findIndex(x => x.g.gid === gid), P = i < 0 ? V.filter(x => x.g.t < g.t) : V.slice(i + 1), b = hmBucket(P, line); if (!b) return; if (i < 0) { if (gone) put(b, k, 3); return; } const y = V[i].v, w = y > line ? 'o' : y < line ? 'u' : ''; put(b, k, !w ? 2 : w === b[1] ? 0 : 1); };
+          for (const [pid, key, line] of hmLineRow(e[2])) one(hmVals(sp, pid, key), line, 'p', !g.p.has(pid)); const [tot, spr, hid, aid] = [e[3], e[4], e[5], e[6]]; for (const t of [hid, aid]) { if (tot != null) one(hmTVals(sp, t, 'tot'), +tot, 't'); if (spr != null) one(hmTVals(sp, t, 'mar'), t === hid ? -spr : +spr, 't'); }
+        }
+        const old = N[day], f = !open || hmAdd(day, 4) <= T0 ? 1 : 0; if (old && old.n > n) continue; if (!old || JSON.stringify(old.c) !== JSON.stringify(c) || +old.f !== f) { N[day] = { f, n, c }; ch = true; }
+      }
+      const ds = Object.keys(N).sort(); while (ds.length > 120 && N[ds[0]].f) { const d = ds.shift(), b = R.b[sp] || (R.b[sp] = { to: '', c: {} }); for (const [q, x] of Object.entries(N[d].c)) { const e = b.c[q] || (b.c[q] = [0, 0, 0, 0]); x.forEach((y, i) => { e[i] += y; }); } b.to = d; delete N[d]; ch = true; }
+      if (ch) try { gs(HM_T, R); hmTallyM = null; } catch { /* the next look */ }
+    }
+    hmComboSettle(sp);
+  }
+  /** The kept combos' legs of this sport settled on the same rows: 1 came in, 0 didn't, 'p' on the number, 'v' didn't play. */
+  function hmComboSettle(sp) {
+    const C = hmCbs(), T0 = hmDay(), D = hmIxS(hmIx(), sp).d, B = HM_BULK[sp] ? hmB(sp) : null; let ch = false; if (!B) return;
+    for (const [day, e] of Object.entries(C)) for (const w of ['', 'c']) { const l = e && e[`l${w}`]; if (!Array.isArray(l) || day >= T0 || !D[day] || !(hmDay(0, +D[day][0]) > day)) continue; const r = Array.isArray(e[`r${w}`]) ? e[`r${w}`] : l.map(() => null); l.forEach((x, i) => { if (x[0] !== sp || r[i] != null) return; const g = B.G.get(x[1]); if (!g) return; const y = hmVals(sp, x[2], x[3]).find(z => z.g.gid === x[1]); r[i] = !y ? (g.p.has(x[2]) ? null : 'v') : y.v === x[4] ? 'p' : (y.v > x[4]) === (x[5] === 'o') ? 1 : 0; ch = true; }); e[`r${w}`] = r; }
+    if (ch) try { gs(HM_CB, C); } catch { /* the next look */ }
+  }
+  let hmTallyM = null;
+  /** The tally → { bucket + kind ('lop', 'lup', 'mop'…): [came in the same way, the other way, on the number, void] }, of one sport or of all. */
+  function hmTally(sp = '') { const R = hmTallyRaw(), o = {}, add = c => { for (const [q, x] of Object.entries(c || {})) { const e = o[q] || (o[q] = [0, 0, 0, 0]); x.forEach((y, i) => { e[i] += +y || 0; }); } }; for (const s of new Set([...Object.keys(R.n), ...Object.keys(R.b || {})])) { if (sp && s !== sp) continue; if (R.b && R.b[s]) add(R.b[s].c); for (const x of Object.values(R.n[s] || {})) add(x.c); } return o; }
+  /** What a saved chart's line came to on a night (the owner's own saved lines): players' whole games and a side's total, spread or own score → { v, in: true | false | null (on the number) } | null not known here. */
+  function hmSavedAt(e, day) {
+    const q = e.q || {}; if (q.line == null || q.pg || (q.part && q.part !== 'full') || (q.cw && q.cw !== 'full') || !HM_BULK[e.sp]) return null; let V = []; if (e.k === 'p') V = hmVals(e.sp, String(e.id), q.stat || ''); else { const T = hmTVals(e.sp, String(e.id), q.stat === 'tot' ? 'tot' : 'mar'), sc = ((sxStats(e.sp, 't', 'for') || []).find(s => s.src === 'sc') || {}).key; V = q.stat === 'tot' || q.stat === 'mar' ? T : q.stat === sc && q.lens !== 'game' ? T.map(x => ({ g: x.g, v: q.lens === 'against' ? x.g.them : x.g.us })) : []; }
+    const x = V.find(y => y.g.dy === day); if (!x) return null; return { v: x.v, g: x.g, in: x.v === +q.line ? null : (x.v > +q.line) === (q.side !== 'u') };
+  }
+  /** Last night on one line each: his saved lines, the combo. → { day, saved: [{ e, x }], combo: { l, r } | null } */
+  function hmLast() { const day = hmDay(-1), C = hmCbs()[day] || {}; let saved = []; try { saved = sxSaved().filter(e => HM_BULK[e.sp] && +e.at < Date.parse(`${hmDay()}T09:00:00Z`)).map(e => ({ e, x: hmSavedAt(e, day) })).filter(y => y.x); } catch { saved = []; } return { day, saved, combo: Array.isArray(C.l) && Array.isArray(C.r) && C.r.every(x => x != null) ? { l: C.l, r: C.r } : null, claude: Array.isArray(C.lc) && Array.isArray(C.rc) && C.rc.every(x => x != null) ? { l: C.lc, r: C.rc } : null }; }
+
+  /* ---- "Ask Claude to choose": one call, only on his tap */
+  const HM_ASK_SYS = 'You help a sports fan choose two or three player lines for one evening. You are given the only lines you may choose from, each with facts counted from Real\'s own box scores: how many of the last ten games were over the line, the numbers themselves, minutes, and what is known of the side tonight. Choose two or three from different games, the ones whose numbers and minutes are steadiest around the line, and say for each in one short plain sentence which of the given facts made you choose it. Use only the facts given: no other knowledge, no number that is not there. Never give a chance, a percentage, a price or advice, never say a line is likely, safe or good, and say "they" for a player. If fewer than two are steady, choose none and say so in the note.';
+  const HM_ASK_SCHEMA = { type: 'object', additionalProperties: false, required: ['legs', 'note'], properties: { legs: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['ref', 'why'], properties: { ref: { type: 'string', description: 'the line\'s ref, as given' }, why: { type: 'string', description: 'one short sentence from the given facts' } } } }, note: { type: 'string', description: 'empty, or one short sentence when fewer than two are chosen' } } };
+  const HM_ASK_HINT = 'Answer with JSON only: {"legs":[{"ref":"A1","why":"…"}],"note":""}';
+  /** What is sent: a line a candidate, names, lines and counted facts as numbers. Nothing else of the panel's, no odds or price. */
+  function hmAskText(cands) { return cands.map((a, i) => { const r = a.r, x = a.x, V = r.V.slice(0, 10).map(y => hmFmt2(y.v)).join(' '); return `A${i + 1} · ${r.nm} (${r.tk}, ${SX_SPN[r.sp]}, game ${a.g.a.k} at ${a.g.h.k}) · ${x.side === 'o' ? 'over' : 'under'} ${r.line} ${r.S.label.toLowerCase()} · last 10: ${r.r.o} over, ${r.r.u} under${r.r.p ? `, ${r.r.p} on it` : ''}; newest first ${V}${x.mins ? `; minutes ${x.mins[0]} to ${x.mins[1]} in eight of them` : ''}`; }).join('\n'); }
+  const hmFmt2 = v => (Number.isInteger(v) ? String(v) : String(+(+v).toFixed(1)));
+  const hmAskCands = c => { const n = new Map(); return (c && c.cands ? c.cands : []).filter(a => { const k = n.get(a.g.id) || 0; n.set(a.g.id, k + 1); return k < 3; }).slice(0, 20); };
+  /** What the call would cost at most, from the model's price and the text's length → $. */
+  const hmAskUsd = c => { const t = hmAskText(hmAskCands(c)).length + HM_ASK_SYS.length + 900; return usageCost({ input_tokens: Math.ceil(t / 3), output_tokens: 700 }, PICKS_CHEAP); };
+  const HM_BAD = /\b(?:bait|trap|due|safe|lock|locks|odds|edge|value|guarantee\w*|likely|sure|chance|percent)\b|%/i;
+  /** Claude's answer read as data: refs it was given, one a game, two or three; a sentence with a number that isn't in that line's facts, or a word this screen doesn't use, is replaced by the plain reason. → { legs, note } | null */
+  function hmAskRead(j, cands) {
+    if (!j || !Array.isArray(j.legs)) return null; const T = hmAskText(cands).split('\n'), out = [], had = new Set(); for (const l of j.legs) { const i = +(/^A(\d+)$/.exec(String((l && l.ref) || '').trim()) || [])[1] - 1, a = cands[i]; if (!a || had.has(a.g.id)) continue; had.add(a.g.id); const why = clip(String(l.why || '').replace(/[<>]/g, ''), 150), ns = why.match(/\d+(?:\.\d+)?/g) || [], F = new Set(T[i].match(/\d+(?:\.\d+)?/g) || []); out.push({ ...a, why: why && !HM_BAD.test(why) && ns.every(n => F.has(n)) ? why : '' }); if (out.length === 3) break; }
+    const note = clip(String(j.note || '').replace(/[<>]/g, ''), 150); return { legs: out.length >= 2 ? out : [], note: HM_BAD.test(note) ? '' : note };
+  }
+  /** His tap: asks once (Haiku, inside the day's budget, its own line in the spending) → HM.ask = { st: 'busy' | 'ok' | 'none' | 'no' | 'err', … }. */
+  async function hmAsk(c) {
+    const cands = hmAskCands(c); if ((HM.ask && HM.ask.st === 'busy') || cands.length < 2) return; const say = (st, o = {}) => { HM.ask = { st, day: hmDay(), ...o }; HM.ver++; hmKick(); }; if (!keyAny()) return say('no', { t: 'It needs your API key (⚙).' }); const usd = hmAskUsd(c), id = `${TAB_ID}:home`; if (spend() + heldElse(id) + usd > (+setNow('dailyBudget') || 0)) return say('no', { t: 'Today\'s budget is used up (⚙).' });
+    say('busy'); spendHold(id, usd); try { const r = await claudeJson(HM_ASK_SYS, `Tonight's lines you may choose from (${cands.length}):\n${hmAskText(cands)}`, HM_ASK_SCHEMA, HM_ASK_HINT, 1500, null, { model: PICKS_CHEAP, what: 'home', kind: 'home' }), x = hmAskRead(r && r.json, cands); if (!x) say('err', { t: 'Claude\'s answer could not be read.' }); else if (!x.legs.length) say('none', { t: x.note }); else { hmComboPut(x.legs, 'c', { why: x.legs.map(a => a.why), usd: +(+r.cost || usd).toFixed(5) }); say('ok', { legs: x.legs }); } }
+    catch (e) { say('err', { t: clip(errLine(e), 120) }); } finally { spendHold(id, 0); }
+  }
+  /* ---- 1.80.0 — the main screen: engine (end) */
   /** The free look's reads (→ { game, x } | { game, ended } | { fail }): the game's light, each side's schedule this season and last (the
    *  same answers and rows as collect's GAME FLOW read) and, in basketball, each side's season feed — GET only, through the read pool. */
   async function flLite(sport, id, o = {}) { // (1.73.0: o — the stat explorer's look at the game on screen, sxMdKick: { game: held already, so no /light; get: its reader; on(x): the inputs as soon as the model's number is whole })
