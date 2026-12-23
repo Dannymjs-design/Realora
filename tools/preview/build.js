@@ -98,6 +98,7 @@ V('sx-player-last5', 'sx', '🔍 (1.74.0) The last 5 minutes of the game, picked
 V('sx-player-ot', 'sx', '🔍 (1.74.0) Overtime, picked from the Period list: only the games that went to it.', true);
 V('sx-team-first5', 'sx', '🔍 (1.74.0) An NBA side\'s games by the clock: both sides\' total points in the first 5 minutes.', true);
 V('sx-team-so', 'sx', '🔍 (1.74.0) An NHL side\'s shoot-outs, by the tap under its goals chart: its record, goals and tries both ways, round by round, who takes them, the goalie — plain numbers, no line.', true);
+V('sx-team-marks', 'sx', '🔍 (1.74.0) An NBA side\'s margins over its last 15: OT under the games that went to it, one of them tapped — how it ended and the tap to its overtime.', true);
 V('sx-team-goals-nhl', 'sx', '🔍 (1.74.0) An NHL side\'s goals: OT and SO under the opponents of the games that went past regulation, and the line that jumps to them.', true);
 V('sx-team-win-nhl', 'sx', '🔍 (1.74.0) An NHL side\'s wins, its record past regulation under the chart.', true);
 V('sx-player-so', 'sx', '🔍 (1.74.0) A skater\'s shoot-outs, opened by his name in his side\'s table.', true);
@@ -385,6 +386,7 @@ async function sxScenario(B, device) {
     if (wanted('sx-team-players', device)) { if (await H.has(S.page, '[data-act="sxPl"]')) { await sxGo('[data-act="sxPl"]'); await capture(S, 'sx-team-players', { wait: 1000 }); await sxGo('[data-act="sxPl"]'); } } // (1.73.0)
     await sxGo('[data-act="sxLens"][data-v="against"]'); await capture(S, 'sx-team-against', { wait: 1000 });
     await sxGo('[data-act="sxLens"][data-v="game"]'); await sxGo('[data-act="sxStat"][data-v="mar"]'); await capture(S, 'sx-team-margin', { wait: 1000 });
+    if (wanted('sx-team-marks', device)) { await sxGo('[data-act="sxWin"][data-v="l15"]'); await H.inRoot(S.page, r => { const e = [...r.querySelectorAll('.sxlog tr')].find(x => x.querySelector('.sxmk')); const b = e && e.querySelector('button'); if (b) b.click(); }); await H.sleep(300); await steady(); await capture(S, 'sx-team-marks', { wait: 1000 }); await sxGo('[data-act="sxWin"][data-v="l10"]'); } // (1.74.0)
     if (wanted('sx-team-win', device)) { await sxGo('[data-act="sxStat"][data-v="win"]'); await capture(S, 'sx-team-win', { wait: 1000 }); } // (1.71.3)
     if (wanted('sx-team-first5', device)) { await sxGo('[data-act="sxStat"][data-v="tot"]'); await quarter('g:f'); await capture(S, 'sx-team-first5', { wait: 1000 }); await quarter('full'); } // (1.74.0)
     if (wanted('sx-team-1q-early', device)) { // (1.72.0)
