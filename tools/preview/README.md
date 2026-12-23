@@ -23,7 +23,7 @@ Without either it stops with a message (exit 3). It never installs a browser.
   wrapper standing for the panel's host element (`all: initial`, as `:host` has it); nothing else in the stylesheet changes. Each page says
   so in a comment at its top.
 - `<view>@phone.html` — the same in the phone layout (the script's own `.wrap.ph`, full screen), for the views built on a phone too.
-- `<view>@desktop.png` (1440×900) and `<view>@phone.png` (390×844, touch), both at 2× — the live page as the browser drew it.
+- `<view>@desktop.png` (1440×900) and `<view>@phone.png` (390×844, touch), both at 2× — the live page as the browser drew it. `PV_W=430 PV_H=932` before the command builds the phone views at another size (1.78.0).
 - `index.html` — the gallery; `preview.json` — what was built, the version, the network record and any page error.
 - with `--audit`: `audit.json` and `audit.md` — every view measured (below).
 
@@ -58,7 +58,7 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `nba-live-settled` (1.70.12 (s)) | in play: the Total and Spread heads' Settled figure with "raw …" beside it and their HOLDING badges against the reading's own lines (VOLATILE, a ★ row's badge and the drop row's badge are checked in `tests/v17012s_unit.js`: the made-up game doesn't reach them) |
 | `sx-search` | 🔍 the stat explorer's search, empty: the game on screen's players and teams, then recent lookups |
 | `sx-player`, `sx-player-bar`, `sx-player-1q` | a player opened from his prop card (Pts + Ast Under, the reading's line and projection preloaded): the line bar, the hit-rate strip, the bar chart, filters, splits, matchup and log; a bar tapped; the 1Q pill — each quarter rebuilt from the made-up plays |
-| `sx-team-for`, `sx-team-against`, `sx-team-margin` | a team: an NHL side's own numbers (For), an NBA side's opponents' (Against), its margin (Game) |
+| `sx-team-for`, `sx-team-against`, `sx-team-margin` | a team, by the switch in its head (1.78.0; For, Against and Game before): an NHL side's own numbers, what an NBA side allows, its margin |
 | `sx-soccer-team` | a soccer team, both teams to score (Game) |
 | `sx-player-1q-late`, `sx-team-1q-early` (1.72.0) | a period split by the clock: the player's last 6 minutes of the 1st quarter (the made-up plays carry Real's clock), a team's first 6 (the made-up `/stats` carry a score frame a minute) |
 | `sx-player-1q-3m`, `sx-player-last5`, `sx-player-ot`, `sx-team-first5` (1.74.0) | the Period filter's own minutes and overtime: the player's 1st quarter with 3 minutes at each end (its middle 6 between, each stretch's average and share in the row), his last 5 minutes of the game, his overtime (three of a side's 22 games went to it); a side's games by the clock, both sides' total in the first 5 |
@@ -72,7 +72,7 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `sx-player-foul`, `sx-player-final` (1.73.0) | the player's page with him fouled out, and at the final: his number, the line won or lost |
 | `sx-cbb-1h-live` (1.73.0) | men's college basketball, a side's page: the game's total points in the 1st half while that half is on (the owner's own case) |
 | `sx-team-players` (1.73.0) | a team's players, opened under its head |
-| `sx-team-win` (1.71.3) | an NBA team through the Game lens: its wins, Yes / No, game by game |
+| `sx-team-win` (1.71.3) | an NBA team's wins, Yes / No, game by game |
 | `sx-nfl-wr`, `sx-nfl-k` (1.71.3) | a receiver opened from his receiving-yards card, with a receiver's own stats (yards, catches, any touchdown, longest catch); a kicker (field goals, extra points, kicking points, his longest) |
 | `sx-golf`, `sx-ufc`, `sx-tennis` (1.71.3) | a golfer's finishing places against a line, two missed cuts among them; a fighter's rounds by the fight's clock over his whole career; a tennis player's total games a match |
 | `sx-stats-player`, `sx-stats-player-open`, `sx-stats-player-vs` (1.75.0) | the Stats page beside the chart, an NBA player's: his season's numbers with their place in the league, his last 5 and 10, the last meetings with the side he plays next; further down with two of its buttons tapped (his share of his side's, how he scores) and a game opened under its row; his games against one side only |

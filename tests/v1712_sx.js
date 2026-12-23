@@ -132,8 +132,8 @@ async function run(B, device) {
     await go('[data-act="sxClose"]'); await H.click(S.page, '[data-tab="team"]'); await H.until(() => H.has(S.page, '.sxm'), 20000);
     const src = await q(r => { const e = [...r.querySelectorAll('.sxm')].find(x => /^Total Points/.test(x.innerText.trim())) || null; if (!e) return null; const t = e.closest('.lbl').innerText.replace(/\s+/g, ' '); e.click(); return t; }); await H.sleep(300); await steady();
     const ln = (/(Over|Under) ([\d.]+)/.exec(src || '') || []);
-    const tot = await q(r => ({ v: (r.querySelector('[data-sxl]') || {}).value, h: (r.querySelector('.sxh b') || {}).innerText, l: (r.querySelector('[data-act="sxLens"].on') || {}).innerText }));
-    check(`${D} F7: "${src}" opens the home side's Game page at that line`, !!src && tot.v === ln[2] && tot.l === 'Game' && !!tot.h, tot);
+    const tot = await q(r => ({ v: (r.querySelector('[data-sxl]') || {}).value, h: (r.querySelector('.sxh b') || {}).innerText, l: (r.querySelector('[data-act="sxScope"].on') || { dataset: {} }).dataset.v }));
+    check(`${D} F7: "${src}" opens the home side's Game page at that line`, !!src && tot.v === ln[2] && tot.l === 'both' /* (1.78.0: the switch's third part, "Game" before) */ && !!tot.h, tot);
     const flip = await go('[data-act="sxFlip"]'); const other = await q(r => ({ v: (r.querySelector('[data-sxl]') || {}).value, h: (r.querySelector('.sxh b') || {}).innerText }));
     check(`${D} F50: one tap to the other side, the line kept`, flip === true && other.v === tot.v && !!other.h && other.h !== tot.h, other);
     // F23: out of the search by its own ‹ (1.73.0, #42: after "See …" one ‹ is the first side again, the next the panel)
