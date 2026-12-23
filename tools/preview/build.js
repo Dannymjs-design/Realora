@@ -438,10 +438,12 @@ async function hmScenario(B, device) {
 }
 /** (1.81) The ★ lines told on the phone: the owner's own server stood in for (harness.js, S.edgeCant: which lines it says it can't count) and never asked for real. */
 async function edgScenario(B, device) {
-  const g = FX.makeGame({ sport: 'nba', id: 880461, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0 }), S = await H.session(B, { device, games: [g], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 }, edge: { key: `rk_${'made_up_'.repeat(4)}` } } }); let n = 0; S.edgeCant = () => n++ === 0;
+  const g = FX.makeGame({ sport: 'nba', id: 880461, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0 }), S = await H.session(B, { device, games: [g], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 }, edge: { key: `rk_${'made_up_'.repeat(4)}` } } }); S.edgeCant = l => l.part !== 'game';
   try {
     S.latency = 300; await S.open(g, 0); await H.until(async () => !!S.store['pred:nba:880461'], 90000); await waitIdle(S); await H.sleep(1500);
-    await tab(S, 'props'); await H.sleep(500); for (const i of [0, 1, 2]) { await H.inRoot(S.page, (r, k) => { const b = [...r.querySelectorAll('[data-act="mbTog"]:not(.on)')][k]; if (b) b.click(); return !!b; }, i); await H.sleep(500); }
+    const star = re => H.inRoot(S.page, (r, re) => { const b = [...r.querySelectorAll('[data-act="mbTog"]:not(.on)')].find(x => { const c = x.closest('.row'); return !!c && new RegExp(re).test(c.textContent); }); if (b) b.click(); return !!b; }, re);
+    await tab(S, 'props'); await H.sleep(500); for (const re of ['Assists', 'Points']) { if (!(await star(re))) console.log(`   (the ★ lines: no ${re} card)`); await H.sleep(500); }
+    await tab(S, 'team'); await H.sleep(500); if (!(await star('Quarter|Half|half'))) console.log('   (the ★ lines: no line of a part of the game)'); await H.sleep(500);
     await H.until(async () => !!(S.edgeSent && S.edgeSent.games.length && S.edgeSent.games[0].lines.length > 2), 12000); await H.sleep(1200); await tab(S, 'team'); await capture(S, 'edge-stars', { scroll: /Your bets on this game/ });
     if (wanted('edge-settings', device)) { await H.click(S.page, '[data-act="settings"]'); await H.sleep(500); await capture(S, 'edge-settings', { scroll: /Send my ★ lines to Edge/ }); }
   } finally { await S.close(); }

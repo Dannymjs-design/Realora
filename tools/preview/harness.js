@@ -100,6 +100,7 @@ function initJs({ off, store, version }) {
         window.__batch(String(o.method || 'GET'), sub, String(o.data || '')).then(r => setTimeout(() => { if (!ab) o.onload({ status: r.status, responseText: r.text }); }, 30));
         return { abort() { ab = true; o.onabort && o.onabort(); } };
       }
+      if (/^https:\\/\\/edgehq\\.up\\.railway\\.app\\/api\\/realora\\/readings$/.test(url)) { setTimeout(() => o.onload({ status: 200, responseText: '{"ok":true}' }), 30); return { abort() {} }; }
       if (/^https:\\/\\/edgehq\\.up\\.railway\\.app\\/api\\/realora\\/lines$/.test(url) && window.__edge) { window.__edge(String(o.data || '')).then(t => setTimeout(() => o.onload({ status: 200, responseText: t }), 30)); return { abort() {} }; } // (1.80.0, S.edge: the owner's own server stood in for — every line taken but those named)
       if (!/^https:\\/\\/api\\.anthropic\\.com\\/v1\\/messages$/.test(url)) { try { window.__offHost(url); } catch (e) {} setTimeout(() => o.onerror && o.onerror({ status: 0, error: 'offline in the preview' }), 20); return { abort() {} }; }
       let body = {}; try { body = JSON.parse(o.data); } catch (e) {}
@@ -138,7 +139,7 @@ async function session(B, { device, games, store = {}, speed = [] }) {
     const o = a.o || (a.what === 'picks' ? { team_picks: [], player_props: [] } : { picks: [], projections: [], misses: [], reads: [], summary: 'Stand-in review.', playbook: [] });
     return { txt: JSON.stringify(o), ms: S.stall ? 30 * 60000 : S.latency }; // (S.stall: the call waits until S.release — readings held in flight)
   });
-  expose('__edge', d => { const b = JSON.parse(d); S.edgeSent = b; const L = b.games.flatMap(g => g.lines.map(l => [g, l])); return JSON.stringify({ ok: true, v: 1, rev: b.rev, stale: false, lines: L.length, phone: 'on', cant: L.filter(([, l]) => S.edgeCant && S.edgeCant(l)).map(([g, l]) => ({ game: `${g.sport}:${g.gameId}`, id: l.id, why: 'stat' })) }); });
+  expose('__edge', d => { const b = JSON.parse(d); S.edgeSent = b; const L = b.games.flatMap(g => g.lines.map(l => [g, l])); return JSON.stringify({ ok: true, v: 1, rev: b.rev, stale: false, lines: L.length, phone: 'on', cant: L.filter(([, l]) => S.edgeCant && S.edgeCant(l)).map(([g, l]) => ({ game: `${g.sport}:${g.gameId}`, id: l.id, why: 'part' })) }); });
   const batches = new Map(); let bN = 0;
   expose('__batch', (method, sub, data) => {
     if (method === 'POST' && !sub) {
