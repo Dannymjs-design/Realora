@@ -21,7 +21,7 @@ const { load, check, done } = require('./_script');
 const SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const T = (what, f) => { let r; try { r = f(); } catch (e) { r = [false, `threw: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`]; } check(what, !!r[0], r[1]); };
 const has = n => new RegExp(`(?:function\\*?|const|let|var)\\s+${n}\\b`).test(SRC);
-const NAMES = ['cur', 'view', 'propValue', 'teamCount', 'teamStatAlts', 'sxStats', 'sxStatOf', 'sxTeamBoxVal', 'sxValP', 'sxValPart', 'sxPartSc', 'sxFeedParse', 'sxTonight', 'sxResolve', 'sxRowLine', 'sxGo', 'liveOf', 'trackPick', 'trackHtml', 'propRow', 'nvOf', 'tagBets', 'projLive', 'sxProjOf', 'sxCardRef', 'oppMem', 'partSeen', 'sxMdPut', 'sxMdRec'];
+const NAMES = ['cur', 'view', 'propValue', 'teamCount', 'teamStatAlts', 'sxStats', 'sxStatOf', 'sxTeamBoxVal', 'sxValP', 'sxValPart', 'sxPartSc', 'sxFeedParse', 'sxTonight', 'sxResolve', 'sxRowLine', 'sxGo', 'liveOf', 'trackPick', 'trackHtml', 'propRow', 'nvOf', 'tagBets', 'projLive', 'sxProjOf', 'sxCardRef', 'oppMem', 'partSeen', 'sxProjWhy', 'sxMdPut', 'sxMdRec'];
 const S = load(NAMES.filter(has), { settings: { minConf: 60, totalsHigh: true } }, { src: SRC });
 for (const n of NAMES) if (!(n in S)) S[n] = () => null; // (a copy without a piece: its checks wrong, never the file stopped)
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value })), flat = h => String(h ?? '').replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
@@ -174,7 +174,7 @@ const recOf = (sport, pred = {}) => ({ at: Date.now() - 3 * 3600e3, ver: 'test',
     });
 
     // e7: overtime — the 2nd half's line counts it and the 4th quarter's doesn't, for a side as for the game, in basketball and football: the bars, tonight's bar, the projection
-    T('e7. overtime, six leagues: a 2nd half\'s page has it — tonight\'s bar the card\'s "has N", on track for the card\'s number — and a 4th quarter\'s has not: over at regulation\'s, on the bar as on the card, for a side and for both', () => {
+    T('e7. overtime, six leagues: a 2nd half\'s page has it — tonight\'s bar the card\'s "has N", on track for the card\'s number — and a 4th quarter\'s has not: over at regulation\'s, on the bar as on the card, for a side and for both; the overtime alone and a period\'s last 3 minutes have no projection', () => {
       const out = [], bad = [], L = { nba: [[27, 28, 26, 28], [27, 29, 25, 28], 12, 5], wnba: [[20, 21, 19, 20], [22, 18, 20, 20], 10, 5], ncaaw: [[17, 18, 16, 14], [15, 18, 18, 14], 10, 5], ncaam: [[33, 35], [30, 38], 20, 5], nfl: [[7, 3, 7, 3], [3, 7, 0, 10], 15, 10], ncaaf: [[7, 7, 7, 3], [10, 7, 0, 7], 15, 0] };
       for (const [sp, [A, H]] of Object.entries(L)) {
         const n = A.length, tA = A.reduce((x, y) => x + y, 0), HP = sp !== 'nfl' && sp !== 'ncaaf', pts = HP ? [6, 5] : [3, 0], r0 = rc(sp, { projected_points: { away: tA + 1, home: tA + 2 }, period_points: A.map((a, i) => ({ period: `${n === 2 ? 'H' : 'Q'}${i + 1}`, away: a, home: H[i] })) });
@@ -184,6 +184,8 @@ const recOf = (sport, pred = {}) => ({ at: Date.now() - 3 * 3600e3, ver: 'test',
           const sel = { ...aces, sp }, q = { stat, lens, part }, t = { market: tm === 'game' ? `${w} Total` : `AAA ${w} Team Total`, pick: tm === 'game' ? 'Over 200.5' : 'AAA Over 200.5', team: tm, counts: 'score', confidence: 60 }, z = S.liveOf(t, false, r0) || {}, tn = S.sxTonight(sel, q) || {}, f = S.sxProjOf(sel, q) || {}, bar = S.sxPartSc(sp, { per: S.cur.livePeriods }, { us: tA + pts[0], them: tA + pts[1], home: false }, part), ok = part === 'h2' ? z.nums && z.nums.have === want && tn.v === want && tn.ot === 1 && tn.s === 'on' && !f.over && Math.abs(f.live - (z.nums.have + z.nums.more)) < 0.011 : z.done === 'lost' && new RegExp(`finished on ${want}\\b`).test(z.txt) && tn.v === want && tn.s === 'done' && !tn.ot && f.over === 1 && f.live === want;
           const e = [sp, part, stat, want, tn.v, z.nums ? z.nums.have : z.txt, f.live, bar && bar.join('-')]; out.push(e.slice(0, 5)); if (!ok || !bar || (tm === 'game' ? bar[0] + bar[1] : bar[0]) !== want) bad.push([...e, tn, f.txt]);
         }
+        // the page's own overtime, and a stretch of a period: tonight's points of it, and no number called the reading's
+        const sel = { ...aces, sp }, qo = { stat: 'pts', lens: 'for', part: 'ot' }, to = S.sxTonight(sel, qo) || {}, cw = { stat: 'pts', lens: 'for', part: n === 2 ? 'h2' : 'q4', cw: 'l3' }; if (to.v !== pts[0] || to.s !== 'on' || S.sxProjOf(sel, qo) !== null || S.sxProjWhy(sel, qo) !== 'ot' || S.sxProjOf(sel, cw) !== null) bad.push([sp, 'ot', to, S.sxProjOf(sel, qo), S.sxProjWhy(sel, qo), S.sxProjOf(sel, cw)]);
       }
       return [!bad.length && out.length === 22, bad.length ? bad : out];
     });
