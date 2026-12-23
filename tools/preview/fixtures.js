@@ -240,23 +240,26 @@ const spreadOver = (n, k, r, w) => { const out = new Array(k).fill(0); const W =
 /** a side's past games, this season (DEEP_N) or last (DEEP_LAST): Real's game objects, newest first */
 const deepN = (fx, last) => (fx.sport === 'nfl' ? (last ? 10 : 14) : last ? DEEP_LAST : DEEP_N), deepGap = fx => (fx.sport === 'nfl' ? 7 : 2.6); // (1.71.3: football plays once a week)
 const deepPost = (fx, k) => k < DEEP_POST && (fx.sport === 'nba' || fx.sport === 'nhl'); // (1.73.0: last season's newest four are the playoffs, one side)
+/** (1.74.0) which of a deep NBA side's games this season went to overtime (never a meeting of tonight's two sides): three of 22, the score close, five minutes more, with Real's "OT" row, axis and word on the schedule */
+const deepOT = (fx, k, last) => fx.sport === 'nba' && !last && k % 8 === 5 && !(k in DEEP_MEET);
 function deepPast(fx, team, last = false) {
   const other = team.id === fx.a.id ? fx.h : fx.a, opps = deepOpps(fx), [m, sd] = DEEP_SC[fx.sport] || [3, 1.5], S = fx.S, out = [];
   const sc = r => Math.max(0, Math.round(m + sd * (r() + r() + r() - 1.5) * 2));
   for (let k = 0; k < deepN(fx, last); k++) {
     const dt = new Date(fx.T0 - (k + 1) * deepGap(fx) * 864e5 - (k % 3) * 3600e3 - (last ? 300 * 864e5 : 0));
-    let id, home, us, them, opp;
+    let id, home, us, them, opp; const ot = deepOT(fx, k, last);
     if (!last && k in DEEP_MEET) { // tonight's two sides met: one game, in both lists
       const j = DEEP_MEET[k], r = rng(fx.id * 7 + j * 13 + 1); let hs = sc(r), as = sc(r); if (hs === as && fx.sport !== 'soccer') hs += 1;
       const hm = j === 0 ? fx.a : fx.h; home = hm.id === team.id; us = home ? hs : as; them = home ? as : hs; opp = other; id = fx.id * 1000 + 900 + j;
     } else {
       const r = rng(team.id * 97 + k * 7 + fx.seed + (last ? 5000 : 0)); opp = opps[((last && deepPost(fx, k) ? 0 : k * 3) + team.id) % opps.length]; home = (k + team.id) % 2 === 0; us = sc(r); them = sc(r);
       if (us === them && fx.sport !== 'soccer') us += r() < 0.5 ? 1 : -1, us = Math.max(0, us), them = us === them ? them + 1 : them;
+      if (ot) them = Math.max(80, us + (r() < 0.5 ? -1 : 1) * (1 + Math.floor(r() * 7)));
       id = fx.id * 1000 + (team.id % 100) * 40 + (last ? 24 : 0) + k; // (1.73.0: 20 before — last season's first two games had the ids of this season's last two)
     }
     out.push({ id, sport: fx.sport, season: last ? 2025 : 2026, status: 'final', isClosed: true, dateTime: dt.toISOString(), gameEndDateTime: new Date(+dt + 150 * 60000).toISOString(),
       day: dt.toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), awayTeamId: home ? opp.id : team.id, homeTeamId: home ? team.id : opp.id, awayTeam: T3(home ? opp : team), homeTeam: T3(home ? team : opp),
-      awayTeamScore: home ? them : us, homeTeamScore: home ? us : them, period: S.parts, periodName: 'Final', ...(last && deepPost(fx, k) ? { post: 1 } : {}) });
+      awayTeamScore: home ? them : us, homeTeamScore: home ? us : them, period: S.parts + (ot ? 1 : 0), periodName: ot ? 'Final/OT' : 'Final', ...(ot ? { ot: 1 } : {}), ...(last && deepPost(fx, k) ? { post: 1 } : {}) });
   }
   return out;
 }
@@ -352,16 +355,17 @@ function deepTeamBox(fx, pg, teamId) {
 /** a past game's score by part (Real's period rows, adding up to the final) */
 function deepPeriods(fx, pg) {
   const S = fx.S, r = rng(+pg.id * 3 + 1), w = Array.from({ length: S.parts }, () => 0.75 + 0.5 * r());
-  const A = spreadOver(pg.awayTeamScore, S.parts, r, w), H = spreadOver(pg.homeTeamScore, S.parts, r, w);
-  return A.map((a, i) => ({ label: fx.sport === 'soccer' ? `H${i + 1}` : S.pname(i), sequence: i + 1, awayTeamScore: a, homeTeamScore: H[i] }));
+  const reg = pg.ot ? Math.min(pg.awayTeamScore, pg.homeTeamScore) - 5 - Math.floor(r() * 5) : 0; // (1.74.0: level after regulation, the rest in overtime)
+  const A = spreadOver(reg || pg.awayTeamScore, S.parts, r, w), H = spreadOver(reg || pg.homeTeamScore, S.parts, r, w); if (reg) { A.push(pg.awayTeamScore - reg); H.push(pg.homeTeamScore - reg); }
+  return A.map((a, i) => ({ label: fx.sport === 'soccer' ? `H${i + 1}` : i >= S.parts ? 'OT' : S.pname(i), sequence: i + 1, awayTeamScore: a, homeTeamScore: H[i] }));
 }
 const svOf = sv => sv.map(([label, value]) => ({ type: label, label, value }));
 /** (1.72.0) a deep past NBA game's score frames, one a minute, as Real's /stats carries them (stats.differential): each side's points of a quarter
  *  spread over it — early in some games, late in others —, exact at the quarters' ends */
 function deepFrames(fx, pg) {
-  const S = fx.S, per = deepPeriods(fx, pg), r = rng(+pg.id * 5 + 7), M = S.parts * S.len, fr = [{ x: '0.000', awayScore: 0, homeScore: 0 }], c = [0, 0];
-  per.forEach((p, q) => { const P = [p.awayTeamScore, p.homeTeamScore], k = P.map(() => 0.75 + 0.7 * r()); for (let m = 1; m <= S.len; m++) { const [a, h] = P.map((n, i) => c[i] + Math.round(n * (m / S.len) ** k[i])); fr.push({ x: ((q * S.len + m) / M).toFixed(3), awayScore: a, homeScore: h }); } c[0] += P[0]; c[1] += P[1]; });
-  return { scrubFrames: fr, momentumAxis: per.map((_, q) => ({ period: String(q + 1), label: S.pname(q), timeMax: S.len, x: 100 * q / S.parts })) };
+  const S = fx.S, per = deepPeriods(fx, pg), r = rng(+pg.id * 5 + 7), M = S.parts * S.len + (pg.ot ? 5 : 0), fr = [{ x: '0.000', awayScore: 0, homeScore: 0 }], c = [0, 0];
+  per.forEach((p, q) => { const P = [p.awayTeamScore, p.homeTeamScore], k = P.map(() => 0.75 + 0.7 * r()); const len = q >= S.parts ? 5 : S.len; for (let m = 1; m <= len; m++) { const [a, h] = P.map((n, i) => c[i] + Math.round(n * (m / len) ** k[i])); fr.push({ x: ((q * S.len + m) / M).toFixed(3), awayScore: a, homeScore: h }); } c[0] += P[0]; c[1] += P[1]; });
+  return { scrubFrames: fr, momentumAxis: per.map((_, q) => ({ period: q >= S.parts ? 'OT' : String(q + 1), label: q >= S.parts ? 'OT' : S.pname(q), timeMax: q >= S.parts ? 5 : S.len, x: 100 * q * S.len / M })) };
 }
 /** …of an NHL or NFL game (stats.momentum: a frame a minute), and a soccer game's scorers with their minutes: each goal, and a football side's points of a
  *  quarter as one score, at a minute of its own. Football's 7:30 is between two frames: a game that scored in that minute has no score for it, as on Real. */
@@ -388,19 +392,19 @@ function deepStats(fx, pg) {
  *  score never going down, and each player's points by quarter so far on his plays (Real's periodPoints) with his assists so far ('2') */
 function deepFeed(fx, pg) {
   if (fx.sport !== 'nba') return deepFeedOf(fx, pg);
-  const S = fx.S, per = deepPeriods(fx, pg), ev = [], r = rng(+pg.id * 17 + 3), tok = {}; // (tok: each side's assists by quarter — a passer a token, given to a teammate's basket of that quarter, so his running line adds up to his box line)
+  const S = fx.S, PN = S.parts + (pg.ot ? 1 : 0), per = deepPeriods(fx, pg), ev = [], r = rng(+pg.id * 17 + 3), tok = {}; // (tok: each side's assists by quarter — a passer a token, given to a teammate's basket of that quarter, so his running line adds up to his box line)
   for (const t of [fx.a, fx.h]) {
     if (pg.awayTeamId !== t.id && pg.homeTeamId !== t.id) continue;
     for (const x of deepLines(fx, pg, t)) {
       if (x.dnp || !x.x) continue;
-      const w = [0, 1, 2, 3].map(() => 0.7 + 0.6 * r()), two = spreadOver(x.x.fgm - x.x.t3, S.parts, r, w), thr = spreadOver(x.x.t3, S.parts, r, w), trips = Math.ceil(x.x.ftm / 2), ftq = spreadOver(trips, S.parts, r, w), ast = spreadOver(x.x.ast, S.parts, r, w);
+      const w = [0, 1, 2, 3].map(() => 0.7 + 0.6 * r()); if (pg.ot) w.push(0.5); const two = spreadOver(x.x.fgm - x.x.t3, PN, r, w), thr = spreadOver(x.x.t3, PN, r, w), trips = Math.ceil(x.x.ftm / 2), ftq = spreadOver(trips, PN, r, w), ast = spreadOver(x.x.ast, PN, r, w);
       let ftLeft = x.x.ftm, ftaLeft = x.x.fta;
-      for (let q = 0; q < S.parts; q++) {
+      for (let q = 0; q < PN; q++) {
         for (let n = 0; n < two[q]; n++) ev.push({ q, t: r(), p: x.p, kind: 'two' });
         for (let n = 0; n < thr[q]; n++) ev.push({ q, t: r(), p: x.p, kind: 'three' });
         for (let n = 0; n < ast[q]; n++) ((tok[t.id] ||= {})[q] ||= []).push(x.p);
-        for (let n = 0; n < ftq[q]; n++) { const m = n === ftq[q] - 1 && q === S.parts - 1 ? ftLeft : Math.min(ftLeft, 2); if (m <= 0) continue; const a = Math.min(ftaLeft, m + (ftaLeft > ftLeft && r() < 0.5 ? 1 : 0)); ftLeft -= m; ftaLeft -= a; ev.push({ q, t: r(), p: x.p, kind: 'ft', m, a }); }
-        if (q === S.parts - 1 && ftLeft > 0) { ev.push({ q, t: r(), p: x.p, kind: 'ft', m: ftLeft, a: Math.max(ftLeft, ftaLeft) }); ftLeft = 0; }
+        for (let n = 0; n < ftq[q]; n++) { const m = n === ftq[q] - 1 && q === PN - 1 ? ftLeft : Math.min(ftLeft, 2); if (m <= 0) continue; const a = Math.min(ftaLeft, m + (ftaLeft > ftLeft && r() < 0.5 ? 1 : 0)); ftLeft -= m; ftaLeft -= a; ev.push({ q, t: r(), p: x.p, kind: 'ft', m, a }); }
+        if (q === PN - 1 && ftLeft > 0) { ev.push({ q, t: r(), p: x.p, kind: 'ft', m: ftLeft, a: Math.max(ftLeft, ftaLeft) }); ftLeft = 0; }
       }
     }
   }
@@ -413,12 +417,12 @@ function deepFeed(fx, pg) {
     const meta = { [pid]: { periodPoints: { ...m }, 2: as[pid] || 0 } }; let b = null;
     if (e.by) { b = e.by; { as[b.id] = (as[b.id] || 0) + 1; meta[b.id] = { 2: as[b.id], ...(pp[b.id] ? { periodPoints: { ...pp[b.id] } } : {}) }; } }
     if (e.kind === 'ft') meta.fts = `${e.m}/${e.a}`;
-    const left = Math.floor((1 - e.t) * S.len * 60), clk = { timeRemainingMinutes: Math.floor(left / 60), timeRemainingSeconds: left % 60, display: { clock: { period: `Q${q}`, time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` } } }; // (1.72.0: Real's clock on the play)
+    const left = Math.floor((1 - e.t) * (e.q >= S.parts ? 5 : S.len) * 60), clk = { timeRemainingMinutes: Math.floor(left / 60), timeRemainingSeconds: left % 60, display: { clock: { period: q > S.parts ? 'OT' : `Q${q}`, time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` } } }; // (1.72.0: Real's clock on the play)
     plays.push({ id: +pg.id * 1000 + i + 1, sequence: i + 1, period: q, ...clk, type: e.kind === 'ft' ? 'FreeThrows' : 'FieldGoalMade', teamId: tid, primaryPlayerId: pid, secondaryPlayerId: b ? b.id : null,
       label: e.kind === 'three' ? `${24 + (i % 4)}' three` : e.kind === 'two' ? ['layup', 'jumper', 'dunk', 'floater'][i % 4] : `free throws ${e.m}/${e.a}`, distance: e.kind === 'three' ? 24 + (i % 4) : e.kind === 'two' ? 3 + (i % 12) : 15,
       awayTeamScore: sc[pg.awayTeamId], homeTeamScore: sc[pg.homeTeamId], additionalInfo: { nbaGameEventId: i + 1 }, metadata: meta });
   });
-  return { game: { ...pg, period: S.parts }, plays: plays.reverse() };
+  return { game: { ...pg, period: PN }, plays: plays.reverse() };
 }
 /** (1.73.0) an NHL, football or soccer game's feed: every play the box counts, in Real's own shapes (type, who did what by place, the clock, the ids
  *  the script tells a re-sent play by) — a goal in the period and the minute the box's rows and frames have it, the rest anywhere in the game. The side
@@ -491,7 +495,7 @@ function deepSchedule(fx, team, season) {
   for (const pg of list) {
     const home = pg.homeTeamId === team.id, us = home ? pg.homeTeamScore : pg.awayTeamScore, them = home ? pg.awayTeamScore : pg.homeTeamScore, oc = us > them ? 'W' : us < them ? 'L' : 'D';
     for (const k of ['all', home ? 'home' : 'away']) rec[k][oc === 'W' ? 0 : oc === 'L' ? 1 : 2]++;
-    put(Date.parse(pg.dateTime), { type: 'game', gameId: pg.id, status: 'final', outcome: oc, scoreLabel: `${us}-${them}`, opponent: T3(home ? pg.awayTeam : pg.homeTeam), venueLabel: home ? 'vs' : '@', dateLabel: lab(Date.parse(pg.dateTime)), ...(pg.post ? { seriesGameLabel: `G${post.length + 1}` } : {}) }, pg.post);
+    put(Date.parse(pg.dateTime), { type: 'game', gameId: pg.id, status: 'final', outcome: oc, scoreLabel: `${us}-${them}`, opponent: T3(home ? pg.awayTeam : pg.homeTeam), venueLabel: home ? 'vs' : '@', dateLabel: lab(Date.parse(pg.dateTime)), ...(pg.ot ? { qualifierLabel: 'OT' } : {}), ...(pg.post ? { seriesGameLabel: `G${post.length + 1}` } : {}) }, pg.post);
   }
   if (!last) {
     const other = team.id === fx.a.id ? fx.h : fx.a, home = team.id === fx.h.id, opp = deepOpps(fx)[team.id % 3];

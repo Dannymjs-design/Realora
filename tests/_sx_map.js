@@ -563,8 +563,8 @@ const MAP = {
   },
 };
 /* 1.74.0 (the owner, Dec 23 2026: "can we add ot if the sport has it and also first xm last xm"): what read as `miss` and opens overtime or the game's first or last minutes now (the stretch itself: tests/v174_sx_time_unit.js). Taken out of its
- * key's `miss` and put under the stat; a side's and the game's are two answers, each under its own key. What asks whether there is an overtime, who scores in it or when a goal comes stays a miss. */
-for (const [q, want, L] of [['nba|p|G', 'pts g', 'Points in 1st 5 Minutes'], ['nba|p|G', 'pts ot', 'Points OT'], ['nfl|t|NO', 'pts g', 'Points in 1st 5 Minutes'], ['nfl|t|game', 'tot g game', 'Points in 1st 5 Minutes'],
+ * key's `miss` and put under the stat; a side's and the game's are two answers, each under its own key. (And a tennis match's 2nd set.) What asks whether there is an overtime, who scores in it or when a goal comes stays a miss. */
+for (const [q, want, L] of [['tennis|p|-', 'win s2', '2nd Set Winner'], ['nba|p|G', 'pts g', 'Points in 1st 5 Minutes'], ['nba|p|G', 'pts ot', 'Points OT'], ['nfl|t|NO', 'pts g', 'Points in 1st 5 Minutes'], ['nfl|t|game', 'tot g game', 'Points in 1st 5 Minutes'],
   ['soccer|t|ARS', 'g g @0.5', 'Goal in First 15 Minutes | Goal in the First 10 Minutes'], ['soccer|t|game', 'tot g game @0.5', 'Goal in First 15 Minutes | Goal in the First 10 Minutes']]) for (const mk of L.split(' | ')) { const [sp, k] = q.split('|');
   for (const key of new Set([q, `${sp}|${k}|*`])) { const D = MAP[key]; if (D && D.miss) D.miss = D.miss.split(' | ').filter(x => x !== mk).join(' | '); }
   const D = (MAP[q] ||= {}); D[want] = D[want] ? `${D[want]} | ${mk}` : mk; }
@@ -609,7 +609,7 @@ soccer t ARS | Draw No Bet | ARS +0.5 | ARS mar@0.5 o
 soccer t ARS | Double Chance | ARS or Draw | miss
 ufc t PER | Moneyline | PER | PER win@0.5 o
 ufc t PER | Moneyline | Not PER | PER win@0.5 u
-ufc t PER | Moneyline | PER by KO/TKO | miss
+ufc t PER | Moneyline | PER by KO/TKO | PER ko@0.5 o
 ufc t game | Over 2.5 Rounds | Over 1.5 | PER rds@1.5 o
 # 2 the 1st inning's runs
 mlb t game | Runs in 1st Inning | Over 1.5 | tot i1@1.5 o
@@ -904,4 +904,23 @@ nba t BOS | Over/Under | Over 220.5 | BOS pts@220.5 o
 soccer t ARS | Total Goals in the Match | Over 2.5 | tot@2.5 o
 nba t game | Total Points | Over 220.5 | tot@220.5 o
 `;
+/* 1.74.0 (#58–#64: the offensive rebounds, paint points, first downs, chances created, a goalie's save % … that had no stat here): what read as `miss` and opens a stat now, by whom it is asked of. A wording is taken out of its key's `miss` and
+ * put under the stat; where a side's and the game's are two answers, each stands under its own key. */
+const NEW174 = [
+  ['nhl|p|G', 'svp', 'Save %'], ['nhl|p|G', 'sa', 'Shots Faced'], ['mlb|p|SP', 'hra', 'Home Runs Allowed | HR Allowed'], ['soccer|p|M', 'cc', 'Chances Created'], ['soccer|p|G', 'cs', 'Clean Sheet | To Keep a Clean Sheet'],
+  ['tennis|p|-', 'gmar', 'Game Spread | Games Handicap | Handicap Games'], ['tennis|p|-', 'tb', 'Tie Break in Match'], ['golf|p|-', 'st', 'Strokes'], ['ufc|p|-', 'ko', 'To Win by KO/TKO'], ['ufc|p|-', 'sub', 'To Win by Submission'], ['ufc|p|-', 'dec', 'Win by Decision'],
+  ['nba|t|BOS', 'pip', 'Points in the Paint'], ['nba|t|BOS', 'fbp', 'Fast Break Points'], ['nba|t|BOS', 'pf', 'Total Fouls'], ['nba|t|BOS', 'oreb', 'Offensive Rebounds'], ['nba|t|game', 'miss', 'Points in the Paint | Fast Break Points | Total Fouls | Offensive Rebounds'],
+  ['nba|t|game', 'tast game', 'Total Assists'], ['nba|t|game', 'tstl game', 'Total Steals'], ['nba|t|game', 'tblk game', 'Total Blocks'],
+  ['soccer|t|ARS', 'sh', 'Team Shots | Shots | Total Shots'], ['soccer|t|game', 'miss', 'Team Shots'], ['soccer|t|game', 'tsh game', 'Shots | Total Shots'], ['soccer|t|*', 'tsh game', 'Total Match Shots'], ['soccer|t|*', 'tsot game', 'Match Shots on Target'], ['soccer|t|*', 'sh', 'Arsenal Shots'],
+  ['soccer|t|game', 'tsot game', 'Shots on Target | Total Shots on Target'], ['soccer|t|-', 'tsot game @8.5', 'Total Shots on Target Over 8.5'],
+  ['nfl|t|NO', 'intd', 'Interceptions | Total Interceptions'], ['nfl|t|NO', 'fd', 'First Downs'], ['nfl|t|NO', 'pty', 'Penalties'], ['nfl|t|game', 'miss', 'Interceptions | Total Interceptions | First Downs | Penalties'],
+  ['nfl|t|*', 'tsack game', 'Total Sacks (both teams)'], ['nfl|t|game', 'tsack game', 'Total Sacks | Sacks'], ['nfl|t|game', 'tto game', 'Total Turnovers | Turnovers'],
+  ['nhl|t|game', 'thits game', 'Hits | Total Hits'], ['nhl|t|game', 'tblks game', 'Blocked Shots | Total Blocked Shots'], ['nhl|t|game', 'tpim game', 'Penalty Minutes | Total Penalty Minutes'],
+  ['mlb|t|NYY', 'hr', 'Home Runs | Total Home Runs | HRs | Team Home Runs'], ['mlb|t|game', 'thr game', 'Home Runs | Total Home Runs | HRs'], ['mlb|t|NYY', 'sb', 'Stolen Bases'], ['mlb|t|NYY', 'bb', 'Walks'], ['mlb|t|game', 'miss', 'Team Home Runs | Stolen Bases | Walks'],
+  ['mlb|t|game', 'th game', 'Hits | Total Hits'], ['mlb|t|game', 'tk game', 'Strikeouts | Total Strikeouts'],
+];
+for (const [q, want, L] of NEW174) for (const mk of L.split(' | ')) { const [sp, k, o] = q.split('|');
+  if (want !== 'miss') for (const key of new Set([q, `${sp}|${k}|*`])) { const D = MAP[key]; if (D && D.miss) D.miss = D.miss.split(' | ').filter(x => x !== mk).join(' | '); }
+  const D = (MAP[q] ||= {}); D[want] = D[want] ? `${D[want]} | ${mk}` : mk; }
+for (const D of Object.values(MAP)) if (D.miss === '') delete D.miss;
 module.exports = { TEAMS, MAP, CARDS };
