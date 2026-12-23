@@ -341,8 +341,8 @@ async function sxScenario(B, device) {
     S.latency = 300;
     // ---- the NBA game: a player from his prop card
     await opened(nba);
-    await tab(S, 'props'); await H.until(() => H.has(S.page, '.sxn'), 20000);
-    if (!(await H.click(S.page, '.sxn'))) console.log('   (the stat explorer: no prop card name to tap)');
+    await tab(S, 'props'); await H.until(() => H.has(S.page, '.row .sxn'), 20000); // (1.74.0: a card's name — the head's and the tiles' two sides are taps too since)
+    if (!(await H.click(S.page, '.row .sxn'))) console.log('   (the stat explorer: no prop card name to tap)');
     await H.sleep(300); await steady();
     await capture(S, 'sx-player', { wait: 1200 });
     if (wanted('sx-player-bar', device)) {
@@ -381,7 +381,7 @@ async function sxScenario(B, device) {
     }
     if (['sx-player-live', 'sx-player-foul', 'sx-player-final'].some(v => wanted(v, device))) { // (1.72.0: the same game in play, read before its start — the page's clock 70 minutes past it)
       nba.phase = 'live'; await S.open(nba, T0 - Date.now() + 70 * MIN); await H.sleep(4000); await waitIdle(S); await unfold(S);
-      await tab(S, 'props'); await H.until(() => H.has(S.page, '.sxn'), 30000); await H.click(S.page, '.sxn'); await H.sleep(300); await steady(); if (wanted('sx-player-live', device)) await capture(S, 'sx-player-live', { wait: 1200 });
+      await tab(S, 'props'); await H.until(() => H.has(S.page, '.row .sxn'), 30000); await H.click(S.page, '.row .sxn'); await H.sleep(300); await steady(); if (wanted('sx-player-live', device)) await capture(S, 'sx-player-live', { wait: 1200 });
       if (wanted('sx-player-foul', device)) { // (1.73.0: six fouls on him, late in the 4th)
         const n1 = await H.inRoot(S.page, r => (r.querySelector('.sxn1 b') || {}).innerText || ''), P = nba.players.find(p => n1.includes(p.firstName) && n1.includes(p.lastName)), l0 = nba.live; if (P) P._pf = 6; nba.live = { period: 4, min: 3, sec: 30, a: 88, h: 93 };
         await H.until(async () => /Fouled out/.test(await sxText()), 40000); await capture(S, 'sx-player-foul', { wait: 800 }); if (P) delete P._pf; nba.live = l0;
@@ -417,8 +417,8 @@ async function sxsScenario(B, device) {
   try {
     S.latency = 300;
     await S.open(nfl, 0); await H.until(async () => !!S.store['pred:nfl:880404'], 90000); await waitIdle(S); await H.sleep(1200); await unfold(S);
-    await tab(S, 'props'); await H.until(() => H.has(S.page, '.sxn'), 20000);
-    const ok = await H.inRoot(S.page, r => { const L = [...r.querySelectorAll('.sxn')], b = L.find(x => { let e = x; for (let i = 0; e && i < 5; i++, e = e.parentElement) if (/Receiving Yards/.test(e.innerText || '')) return (e.innerText || '').length < 900; return false; }); if (b) b.click(); return !!b; });
+    await tab(S, 'props'); await H.until(() => H.has(S.page, '.row .sxn'), 20000);
+    const ok = await H.inRoot(S.page, r => { const L = [...r.querySelectorAll('.row .sxn')], b = L.find(x => { let e = x; for (let i = 0; e && i < 5; i++, e = e.parentElement) if (/Receiving Yards/.test(e.innerText || '')) return (e.innerText || '').length < 900; return false; }); if (b) b.click(); return !!b; });
     if (!ok) console.log('   (the stat explorer: no receiving-yards card to tap)');
     await H.sleep(300); await steady(); await capture(S, 'sx-nfl-wr', { wait: 1200 });
     if (wanted('sx-nfl-k', device)) { await recent(`${K.firstName} ${K.lastName}`); await capture(S, 'sx-nfl-k', { wait: 1000 }); }

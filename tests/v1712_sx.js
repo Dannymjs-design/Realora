@@ -24,8 +24,8 @@ async function run(B, device) {
   try {
     await S.open(g, 0); await H.until(async () => !!S.store[`pred:nba:${g.id}`], 90000); await H.sleep(2500);
     await q(r => { const w = r.querySelector('.wrap'); if (w && w.classList.contains('shut')) r.querySelector('.head').click(); });
-    await H.click(S.page, '[data-tab="props"]'); await H.until(() => H.has(S.page, '.sxn'), 20000);
-    await go('.sxn');
+    await H.click(S.page, '[data-tab="props"]'); await H.until(() => H.has(S.page, '.row .sxn'), 20000);
+    await go('.row .sxn'); // (1.74.0: a card's name — the head's and the tiles' two sides are taps too since)
     check(`${D} a card's name opens his page, its answer said`, await q(r => !!r.querySelector('[data-view="sx"] .sxc') && (!r.querySelector('.sxan') || /of\slast\s10/.test(r.querySelector('.sxan').innerText))));
     // (1.71.3's second review, 30) a phone's first screen, 844 px tall: every bar of the card's page whole on it (its foot was under 800, beside a 49 px strip)
     if (device === 'phone') { await S.page.setViewportSize({ width: 390, height: 844 }); await H.sleep(700); await steady(); const f = await q(r => { r.querySelector('.body').scrollTop = 0; const b = [...r.querySelectorAll('[data-sxp="ch"] .sxcw rect')].filter(x => /^b[oupng]\b/.test(x.getAttribute('class'))).map(x => x.getBoundingClientRect()), l = r.querySelector('[data-sxp="ch"] .sxcw').getBoundingClientRect(); return { n: b.length, top: Math.round(Math.min(...b.map(x => x.top))), foot: Math.round(Math.max(...b.map(x => x.bottom))), end: Math.round(l.bottom) }; });
@@ -135,9 +135,9 @@ async function run(B, device) {
     check(`${D} F50: one tap to the other side, the line kept`, flip === true && other.v === tot.v && !!other.h && other.h !== tot.h, other);
     // F23: out of the search by its own ‹ (1.73.0, #42: after "See …" one ‹ is the first side again, the next the panel)
     await go('[data-act="sxClose"]'); const one = await q(r => (r.querySelector('.sxh b') || {}).innerText); check(`${D} #42: ‹ after the other side is the first side, as it was`, one === tot.h, one);
-    await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(400); await go('[data-act="sxOpen"]');
+    await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(400); await go('[data-act="sxOpen"]'); const again = await q(r => (r.querySelector('.sxh b') || {}).innerText); await go('.sxh [data-act="sxClose"]'); // (1.74.0, #30: 🔍 again is the page as it was left, ‹ from it the search)
     const bk = await q(r => { const b = r.querySelector('.sxbar [data-act="sxClose"]'); if (!b) return false; b.click(); return true; }); await H.sleep(400);
-    check(`${D} F23: the search has its own ‹, back to the panel`, bk && await q(r => !r.querySelector('[data-view="sx"]')));
+    check(`${D} F23: the search has its own ‹, back to the panel; #30: 🔍 opened the page he left first`, again === tot.h && bk && await q(r => !r.querySelector('[data-view="sx"]')), { again, bk });
   } catch (e) { errs.push(`${device}: ${String((e && e.stack) || e).split('\n').slice(0, 2).join(' ')}`); }
   errs.push(...(S.errs || []).map(x => `${device}: ${x}`)); await S.close();
 }
@@ -151,7 +151,7 @@ async function live(B) {
     await S.open(g, 0); await H.until(async () => !!S.store[`pred:nba:${g.id}`], 90000); await H.sleep(1500);
     g.phase = 'live'; S.stall = true; await S.open(g, 3 * HOUR + 70 * MIN); await H.until(async () => /LIVE/.test(await H.text(S.page)), 40000); await H.sleep(3000);
     await q(r => { const w = r.querySelector('.wrap'); if (w && w.classList.contains('shut')) r.querySelector('.head').click(); });
-    await H.click(S.page, '[data-tab="props"]'); await H.until(() => H.has(S.page, '.sxn'), 20000); await H.click(S.page, '.sxn');
+    await H.click(S.page, '[data-tab="props"]'); await H.until(() => H.has(S.page, '.row .sxn'), 20000); await H.click(S.page, '.row .sxn');
     const now = () => q(r => { const t = (r.querySelector('.sxrd') || {}).innerText || '', b = [...r.querySelectorAll('[data-sxp="ch"] .sxcw .v')].pop(); /* (1.71.3: the supporting stats' chart stands under it) */ return { t: (/Tonight: ([\d.]+) PTS so far/.exec(t.replace(/\s+/g, ' ')) || [])[1] || null, bar: b ? b.textContent : null, bw: !!r.querySelector('.bw'), tr: (/[Oo]n track for ([\d.]+)/.exec(t) || [])[1] || null, pj: (r.querySelector('.sxax .pjt') || {}).textContent || null, len: ((r.querySelector('[data-view="sx"]') || {}).innerText || '').length }; });
     await H.until(async () => { const x = await now(); return x && x.t != null && x.bw; }, 40000); const a = await now();
     check(`${D} F19: his number tonight, in words and as the hollow bar`, !!a.t && a.bar === a.t && a.bw, a);
