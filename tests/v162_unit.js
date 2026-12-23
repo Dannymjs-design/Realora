@@ -59,7 +59,7 @@ try {
   check('[3] …folded: a button in the bottom corner, its head only', /\.wrap\.ph\.shut \{ left: auto !important; top: auto !important; right: 12px !important; bottom: calc\(14px/.test(ph) && /\.wrap\.ph\.shut \.card > :not\(\.head\) \{ display: none !important; \}/.test(ph));
   const fit = src.slice(src.indexOf('  function fitBody() {'), src.indexOf('  function renderInner() {'));
   check('[3] fitBody leaves the list\'s height to the phone block', /if \(phoneIs\) \{ if \(ui\.body\.style\.maxHeight\) ui\.body\.style\.maxHeight = ''; return; \}/.test(fit) && fit.indexOf('phoneIs') < fit.indexOf('panelPlace'));
-  check('[3] the layout is set before every fit (renderInner) and when the panel is made (mount)', /phoneApply\(\); fitBody\(\); \}\n  \}\n  function renderInner0/.test(src) && /phoneApply\(\); phoneWatch\(\); \/\/ \(1\.62/.test(src));
+  check('[3] the layout is set before every fit (renderInner) and when the panel is made (mount)', /phoneApply\(\); (?:sxHeadFit\(\); )?fitBody\(\); \}\n  \}\n  function renderInner0/ /* (1.74.0, #120, moved: the head's call measured between the two — on the phone's own layout) */.test(src) && /phoneApply\(\); phoneWatch\(\); \/\/ \(1\.62/.test(src));
   const drag = src.slice(src.indexOf('  function panelDrag('), src.indexOf('  function panelDrag(') + 900);
   check('[3] the head never drags the phone layout', /if \(wrap && wrap\.classList && wrap\.classList\.contains\('ph'\)\) return;/.test(drag));
   const apply = src.slice(src.indexOf('  function phoneApply() {'), src.indexOf('  function phoneWatch() {'));

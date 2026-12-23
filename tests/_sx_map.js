@@ -481,7 +481,7 @@ const MAP = {
     "r": "NYY Team Total Runs | Yankees Runs",
     "yrfi game": "Run in the 1st Inning (YRFI) | YRFI/NRFI | NRFI/YRFI",
     "miss": "1st Inning 3-Way | Scoreless 1st Inning | First 5 Innings (3-way) | First 3 Innings Total | First 7 Innings Total | Runs in 5th Inning | Hits + Runs + Errors | Total Hits, Runs & Errors | Home Runs | Total Home Runs | "
-      + "Team Home Runs | Total Bases | Extra Innings | Will there be extra innings? | First to Score | First to Score Wins | Race to 3 Runs | Highest Scoring Inning | Winning Margin | Bottom of the 9th Needed | Stolen Bases | Errors | "
+      + "Team Home Runs | Total Bases | First to Score | First to Score Wins | Race to 3 Runs | Highest Scoring Inning | Winning Margin | Bottom of the 9th Needed | Stolen Bases | Errors | "
       + "Walks | Grand Slam | Both Teams to Score 3+ | To Win Series | Lead After 5 Innings | Lead After 3 Innings | Shutout | First Half Total | First Half Moneyline | 1st Half (5 Innings) Total | F3 Total | F3 Moneyline | F7 Total | "
       + "F1 Total | 1st Inning Score | Score in 1st Inning | Team to Score a Run in 1st Inning | Both Teams to Score in 1st Inning | 2nd Inning Run | Run in 2nd Inning | Runs in 9th Inning | Total Runs 7 Innings | Runs in Innings 1-3 | "
       + "Total RBIs | Strikeouts Thrown | Pitcher Strikeouts | Batters Struck Out | Total Hits + Runs | HRs | Left on Base | Winner (9 innings) | 9 Inning Line",
@@ -562,6 +562,12 @@ const MAP = {
     "lre": "Longest Reception Yards | Longest Reception (Yards)",
   },
 };
+/* 1.74.0 (the owner, Dec 23 2026: "can we add ot if the sport has it and also first xm last xm"): what read as `miss` and opens overtime or the game's first or last minutes now (the stretch itself: tests/v174_sx_time_unit.js). Taken out of its
+ * key's `miss` and put under the stat; a side's and the game's are two answers, each under its own key. (And a tennis match's 2nd set.) What asks whether there is an overtime, who scores in it or when a goal comes stays a miss. */
+for (const [q, want, L] of [['tennis|p|-', 'win s2', '2nd Set Winner'], ['nba|p|G', 'pts g', 'Points in 1st 5 Minutes'], ['nba|p|G', 'pts ot', 'Points OT'], ['nfl|t|NO', 'pts g', 'Points in 1st 5 Minutes'], ['nfl|t|game', 'tot g game', 'Points in 1st 5 Minutes'],
+  ['soccer|t|ARS', 'g g @0.5', 'Goal in First 15 Minutes | Goal in the First 10 Minutes'], ['soccer|t|game', 'tot g game @0.5', 'Goal in First 15 Minutes | Goal in the First 10 Minutes']]) for (const mk of L.split(' | ')) { const [sp, k] = q.split('|');
+  for (const key of new Set([q, `${sp}|${k}|*`])) { const D = MAP[key]; if (D && D.miss) D.miss = D.miss.split(' | ').filter(x => x !== mk).join(' | '); }
+  const D = (MAP[q] ||= {}); D[want] = D[want] ? `${D[want]} | ${mk}` : mk; }
 /** What a card asks, its words as tapped: [who (sport, p / t, position or team), market, the words → what opens: the side whose page it is (a team's own
  *  number, a win or a spread), stat, part, against, @line, o / u, np (the card's projection is no number of this stat); or miss]. "Over 1.5 → Over 0.5": the
  *  row's own line, then its safer one, which is the one tapped (the re-check: a safer line of 0.5 is 0.5, never the Yes of "2+ Hits"). "Total Points" filed under one
@@ -603,7 +609,7 @@ soccer t ARS | Draw No Bet | ARS +0.5 | ARS mar@0.5 o
 soccer t ARS | Double Chance | ARS or Draw | miss
 ufc t PER | Moneyline | PER | PER win@0.5 o
 ufc t PER | Moneyline | Not PER | PER win@0.5 u
-ufc t PER | Moneyline | PER by KO/TKO | miss
+ufc t PER | Moneyline | PER by KO/TKO | PER ko@0.5 o
 ufc t game | Over 2.5 Rounds | Over 1.5 | PER rds@1.5 o
 # 2 the 1st inning's runs
 mlb t game | Runs in 1st Inning | Over 1.5 | tot i1@1.5 o
@@ -659,9 +665,27 @@ mlb t NYY | F3 Moneyline | NYY | miss
 mlb t NYY | F7 Moneyline | NYY | miss
 mlb t NYY | F5 Moneyline | NYY | NYY win f5@0.5 o
 nhl t VGK | 1P Moneyline | VGK | VGK win p1@0.5 o
-nhl t VGK | Regular Time Moneyline | VGK | miss
-nhl t VGK | 60 Min Moneyline | VGK | miss
-nhl t VGK | Moneyline (Reg. Time) | VGK | miss
+nhl t VGK | Regular Time Moneyline | VGK | VGK wrg@0.5 o
+nhl t VGK | 60 Min Moneyline | VGK | VGK wrg@0.5 o
+nhl t VGK | Moneyline (Reg. Time) | VGK | VGK wrg@0.5 o
+nhl t VGK | 60 Minute Line | VGK - No | VGK wrg@0.5 u
+nhl t game | 3-Way Moneyline | Draw | gto@0.5 o
+nhl t game | Regulation Winner | Tie | gto@0.5 o
+nhl t game | Will the game go to overtime? | Yes | gto@0.5 o
+nhl t game | Overtime | Yes | gto@0.5 o
+nhl t game | Overtime | No | gto@0.5 u
+nhl t game | Overtime Yes/No | No Overtime | gto@0.5 u
+nhl t game | Overtime | Over 0.5 | gto@0.5 o
+nhl t game | Overtime | Under 0.5 | gto@0.5 u
+nhl t game | Shootout | Yes | gso@0.5 o
+nhl t game | Will there be a shootout? | No | gso@0.5 u
+nhl t game | No Overtime | Yes | gto@0.5 u
+nhl t game | No Overtime | No | gto@0.5 o
+nhl t game | Overtime | VGK | miss
+nhl t VGK | To Win in Overtime | VGK | miss
+nhl t VGK | Shootout Winner | VGK | miss
+nba t game | Will there be overtime? | No | gto@0.5 u
+nba t game | Overtime | Yes | gto@0.5 o
 # 6 a period said short
 nhl t game | 1P Total | Over 1.5 | tot p1@1.5 o
 nhl t game | Total Goals P1 | Under 1.5 | tot p1@1.5 u
@@ -898,4 +922,29 @@ nba t BOS | Over/Under | Over 220.5 | BOS pts@220.5 o
 soccer t ARS | Total Goals in the Match | Over 2.5 | tot@2.5 o
 nba t game | Total Points | Over 220.5 | tot@220.5 o
 `;
+/* 1.74.0 (#58–#64: the offensive rebounds, paint points, first downs, chances created, a goalie's save % … that had no stat here): what read as `miss` and opens a stat now, by whom it is asked of. A wording is taken out of its key's `miss` and
+ * put under the stat; where a side's and the game's are two answers, each stands under its own key. */
+const NEW174 = [
+  ['nhl|p|G', 'svp', 'Save %'], ['nhl|p|G', 'sa', 'Shots Faced'], ['mlb|p|SP', 'hra', 'Home Runs Allowed | HR Allowed'], ['soccer|p|M', 'cc', 'Chances Created'], ['soccer|p|G', 'cs', 'Clean Sheet | To Keep a Clean Sheet'],
+  ['tennis|p|-', 'gmar', 'Game Spread | Games Handicap | Handicap Games'], ['tennis|p|-', 'tb', 'Tie Break in Match'], ['golf|p|-', 'st', 'Strokes'], ['ufc|p|-', 'ko', 'To Win by KO/TKO'], ['ufc|p|-', 'sub', 'To Win by Submission'], ['ufc|p|-', 'dec', 'Win by Decision'],
+  ['nba|t|BOS', 'pip', 'Points in the Paint'], ['nba|t|BOS', 'fbp', 'Fast Break Points'], ['nba|t|BOS', 'pf', 'Total Fouls'], ['nba|t|BOS', 'oreb', 'Offensive Rebounds'], ['nba|t|game', 'miss', 'Points in the Paint | Fast Break Points | Total Fouls | Offensive Rebounds'],
+  ['nba|t|game', 'tast game', 'Total Assists'], ['nba|t|game', 'tstl game', 'Total Steals'], ['nba|t|game', 'tblk game', 'Total Blocks'],
+  ['soccer|t|ARS', 'sh', 'Team Shots | Shots | Total Shots'], ['soccer|t|game', 'miss', 'Team Shots'], ['soccer|t|game', 'tsh game', 'Shots | Total Shots'], ['soccer|t|*', 'tsh game', 'Total Match Shots'], ['soccer|t|*', 'tsot game', 'Match Shots on Target'], ['soccer|t|*', 'sh', 'Arsenal Shots'],
+  ['soccer|t|game', 'tsot game', 'Shots on Target | Total Shots on Target'], ['soccer|t|-', 'tsot game @8.5', 'Total Shots on Target Over 8.5'],
+  ['nfl|t|NO', 'intd', 'Interceptions | Total Interceptions'], ['nfl|t|NO', 'fd', 'First Downs'], ['nfl|t|NO', 'pty', 'Penalties'], ['nfl|t|game', 'miss', 'Interceptions | Total Interceptions | First Downs | Penalties'],
+  ['nfl|t|*', 'tsack game', 'Total Sacks (both teams)'], ['nfl|t|game', 'tsack game', 'Total Sacks | Sacks'], ['nfl|t|game', 'tto game', 'Total Turnovers | Turnovers'],
+  ['nhl|t|game', 'thits game', 'Hits | Total Hits'], ['nhl|t|game', 'tblks game', 'Blocked Shots | Total Blocked Shots'], ['nhl|t|game', 'tpim game', 'Penalty Minutes | Total Penalty Minutes'],
+  ['mlb|t|NYY', 'hr', 'Home Runs | Total Home Runs | HRs | Team Home Runs'], ['mlb|t|game', 'thr game', 'Home Runs | Total Home Runs | HRs'], ['mlb|t|NYY', 'sb', 'Stolen Bases'], ['mlb|t|NYY', 'bb', 'Walks'], ['mlb|t|game', 'miss', 'Team Home Runs | Stolen Bases | Walks'],
+  ['mlb|t|game', 'th game', 'Hits | Total Hits'], ['mlb|t|game', 'tk game', 'Strikeouts | Total Strikeouts'],
+];
+for (const [q, want, L] of NEW174) for (const mk of L.split(' | ')) { const [sp, k, o] = q.split('|');
+  if (want !== 'miss') for (const key of new Set([q, `${sp}|${k}|*`])) { const D = MAP[key]; if (D && D.miss) D.miss = D.miss.split(' | ').filter(x => x !== mk).join(' | '); }
+  const D = (MAP[q] ||= {}); D[want] = D[want] ? `${D[want]} | ${mk}` : mk; }
+/* 1.74.0, the shoot-outs (the owner, Dec 23 2026: "Lets also add shootout stats for teams"): how a game ends is a number of a side's games now — whether it goes to overtime, whether a shoot-out settles it, hockey's 60-minute win —, so these
+ * open it. Who wins there, who scores in it, a total of regulation alone, a shutout: still no stat here is that. */
+for (const [q, want, L] of [['mlb|t|*', 'gto game', 'Extra Innings | Will there be extra innings? | Will the game go to extra innings?'], ['nba|t|*', 'gto game', 'Overtime | Will there be overtime? | Go to Overtime | Overtime Yes/No | Game goes to OT'], ['nfl|t|*', 'gto game', 'Will There Be Overtime'], ['nhl|t|*', 'gto game', 'Overtime | Game to Go to Overtime | OT Yes/No | Will the game go to overtime? | Overtime or Shootout | OT/SO'],
+  ['nhl|t|*', 'gso game', 'Shootout | Shoot-Out Yes / No | Will there be a shootout? | Game decided by a Shootout'], ['nhl|t|*', 'wrg game', 'Moneyline (Regulation) | To Win in Regulation | 60 Minute Line | 60-Minute Winner | 60 Min ML | Regulation Winner | Regulation Line | 3-Way Moneyline | Regular Time Moneyline | Moneyline (Reg. Time)'],
+  ['nhl|t|*', 'miss', 'Shootout Winner | Win in a Shootout | Win in Overtime or Shootout | Overtime Winner | First Goal in Overtime | Regulation Total | Regulation Tie | 2nd Overtime | Penalty Shootout'], ['nba|t|*', 'miss', 'Shootout | Overtime Winner | Double Overtime | Highest Scoring Overtime'], ['soccer|t|*', 'miss', 'Shootout | Overtime']]) for (const mk of L.split(' | ')) {
+  const D = (MAP[q] ||= {}); if (want !== 'miss' && D.miss) D.miss = D.miss.split(' | ').filter(x => x !== mk).join(' | '); D[want] = D[want] ? `${D[want]} | ${mk}` : mk; }
+for (const D of Object.values(MAP)) if (D.miss === '') delete D.miss;
 module.exports = { TEAMS, MAP, CARDS };

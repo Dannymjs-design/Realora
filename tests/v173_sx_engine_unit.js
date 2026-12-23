@@ -51,7 +51,7 @@ const count = (sel, gid, k, pers, lo = -1, hi = 1e9) => {
   const fresh = () => { S.sxAbort(); S.sxMem.clear(); S.sxErr.clear(); S.sxFly.clear(); S.sxSerMemo.clear(); if (has('fixMem')) S.fixMem.clear(); if (has('sxHand')) S.sxHand.clear(); /* (the merge: a side's results handed between the page and the model's look, two minutes) */ calls.length = 0; tamper = null; };
   const tap = () => { try { S.onClick({ target: { closest: () => null } }); } catch { /* only the time of it matters: what has run out is read again after a tap alone (its review) */ } };
   /** the page's own way: drawn again as answers land, until nothing is being read */
-  const run = async (sel, q, ms = 6000) => { S.view.sx = { sel, q }; tap(); const t0 = realNow(); let r; for (;;) { r = S.sxSeries(sel, q); if ((r.st !== 'load' && !r.busy && !r.meetBusy && !/Reading|so far/.test(r.note || '')) || realNow() - t0 > ms) return r; await wait(8); } };
+  const run = async (sel, q, ms = 25000 /* (a limit, not a wait: 6 s ran out on a busy machine — 1.74.0) */) => { S.view.sx = { sel, q }; tap(); const t0 = realNow(); let r; for (;;) { r = S.sxSeries(sel, q); if ((r.st !== 'load' && !r.busy && !r.meetBusy && !/Reading|so far/.test(r.note || '')) || realNow() - t0 > ms) return r; await wait(8); } };
   /** (The merge with the finder's part: a player's coming opponent is known from his side's schedule now, so the meetings with it — the newest 4 — are read beside the newest
    *  games.) How many of them lie past the newest k and cost a read (stat: only games he had one in). */
   const meets = (sel, L, k, stat) => { let o = null; try { o = (S.sxOpps(sel, {}) || []).find(x => x.next); } catch { o = null; } return o ? L.map((x, i) => [x, i]).filter(([x]) => String(x.opponentTeamId) === String(o.tid)).slice(0, 4).filter(([x, i]) => i >= k && (!stat || cell(x, stat))).length : 0; };
@@ -69,13 +69,13 @@ const count = (sel, gid, k, pers, lo = -1, hi = 1e9) => {
     await T('1e …a coming opponent not met yet is listed, with no games', () => { const x = opps(sel, { sea: 'cur', from: { opp: '9106' } }); return [!!x && x[0].tid === '9106' && x[0].next && x[0].n === (c1[9106] || 0) && !!x[0].key, x && x[0]]; }); }
 
   /* ======== 2. a player's periods from the read of his season's own plays (#2, #4) */
-  const LAST = [['nba', who('nba', 'F'), 'pts', 'q1', [1]], ['nba', who('nba', 'G'), '3pm', 'h2', [3, 4]], ['nhl', who('nhl', 'C'), 'sog', 'p1', [1]], ['nfl', who('nfl', 'WR'), 'reyds', 'h1', [1, 2]], ['soccer', who('soccer', 'F'), 'sh', 'h1', [1]]];
+  const LAST = [['nba', who('nba', 'F'), 'pts', 'q1', [1]], ['nba', who('nba', 'G'), '3pm', 'h2', [3, 4, 5] /* (1.74.0: the preview's NBA sides have overtime games now, and a basketball 2nd half counts overtime) */], ['nhl', who('nhl', 'C'), 'sog', 'p1', [1]], ['nfl', who('nfl', 'WR'), 'reyds', 'h1', [1, 2]], ['soccer', who('soccer', 'F'), 'sh', 'h1', [1]]];
   for (const [sp, sel, stat, part, pers] of LAST) await T(`2a #2 ${sp} ${stat} ${part}: every game of the season by the read of his own plays — no play feed of a game read —, each number this test's own count of the whole feed`, async () => {
     fresh(); const L = logOf(sel), want = L.map(r => count(sel, r.gameId, stat, pers)), r = await run(sel, { stat, part });
     return [J(V(r)) === J(want) && r.want === L.length && r.have === L.length && r.total === L.length && r.cap === 0 && r.more === 0 && r.one === true && owns() === 1 && feeds() === 0 && !r.games.some(g => g.ax), { v: V(r), want, own: owns(), feeds: feeds(), n: [r.have, r.want, r.total, r.more, r.one] }];
   });
   await T('2b …the stretches of the period by the clock from the same read, nothing more asked: the first, the last and the last 2 minutes are the whole feed\'s own', async () => {
-    fresh(); const sel = who('nba', 'F'), L = logOf(sel), bad = []; for (const [cw, lo, hi] of [['f', 360, 720], ['l', 0, 359], ['c', 0, 119]]) { const r = await run(sel, { stat: 'pts', part: 'q1', cw }), w = L.map(x => count(sel, x.gameId, 'pts', [1], lo, hi)); if (J(V(r)) !== J(w)) bad.push([cw, V(r), w]); }
+    fresh(); const sel = who('nba', 'F'), L = logOf(sel), bad = []; for (const [cw, lo, hi] of [['f', 360, 720], ['l', 0, 359], ['c', 0, 119]]) { const r = await run(sel, { stat: 'pts', part: 'q1', cw: cw === 'c' ? 'l' : cw, ...(cw === 'c' ? { mn: 2 } : {}) }) /* (1.74.0: the last 2 minutes are the last stretch with X = 2) */, w = L.map(x => count(sel, x.gameId, 'pts', [1], lo, hi)); if (J(V(r)) !== J(w)) bad.push([cw, V(r), w]); }
     const h = who('nhl', 'C'), r2 = await run(h, { stat: 'sog', part: 'p3', cw: 'l' }), w2 = logOf(h).map(x => count(h, x.gameId, 'sog', [3], 0, 599)); if (J(V(r2)) !== J(w2)) bad.push(['nhl', V(r2), w2]);
     return [!bad.length && owns() === 2 && !feeds(), { bad: bad.slice(0, 1), own: owns(), feeds: feeds() }];
   });

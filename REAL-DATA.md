@@ -77,6 +77,14 @@ signed out), `/odds/…`, any moneyline, spread or over / under field, `/playerb
 - `/teamstretch/{id}/feed` stops at 100 games. A UFC fight carries each fighter's `homeWins` / `homeLosses` / `homeTies`.
 - `/games/{id}/sport/{s}/players` and a player's side's `/schedule` are read by 🔍 too (a tapped name; his next game).
 
+1.74.0 (seen signed out, GET only):
+- A schedule item's `qualifierLabel`: basketball and the NFL "OT", "2OT", "3OT"; the NHL "OT", "2OT", "SO"; MLB "F/10" and up for extra innings ("F/6", "F/8": cut short); soccer null — there the side's season feed has `display.primary` "Final/PK" and the penalties in `homeTeamSecondaryScore` / `awayTeamSecondaryScore` (one real cup tie). A player's log never says a game went past regulation. `competitionLabel` names soccer's competition.
+- A play's `metadata[playerId]` holds his running totals (football: 60 rushing yards, 61 carries, 90 receiving yards, 91 targets, 92 catches, 31 passing yards, 33 attempts, 34 completions, 30 passing touchdowns; soccer: 10 shots, 11 on target). They can come a play late, and Real can lower one later (a stat taken back).
+- NHL shoot-out plays: period 5, types `ShootoutGoal`, `ShootoutShotOnGoal`, `ShootoutMissedShot`, clock ":00", `shootoutIndex`, `awayTeamShootoutResults` / `homeTeamShootoutResults`. A feed can repeat a try: the last try's lists decide. NBA overtime is period 5, clock period "OT", `periodPoints` "5".
+- The NFL team box's `yds` is gross (rushing + gross passing); `ruyds` + `pyds` is the official net total. College football's `yds` is net.
+- Tennis: `additionalInfo.bestOf`, a tiebreak's points in `setScores`. Soccer leaves `cc` out when it is 0. A rank of what a side allows: 1 is the fewest. The NBA Cup final is listed under "offseason".
+- `/games/{id}/sport/{s}/stats` answered 401 to a plain signed-out GET; `/feed` answered. `/light` of another game, on a tap: ids, keys and names only — never its spread or moneyline.
+
 ## 2. Endpoints the app uses that the script does not read — and why
 
 | Endpoint | What it holds | Why not |
