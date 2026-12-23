@@ -47,14 +47,14 @@
     'claude-fable-5-2': { label: 'Fable 5.2 (most capable, priciest, slowest)', inUsd: 8, outUsd: 40, crUsd: 0.20 },
     // (1.46) crUsd: a cache read's price per M tokens (a cache write costs 1.25× the input price for 5 minutes, 2× for an hour — usageCost)
   };
-  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true, alerts: false, second: false, totalsHigh: true, phone: 'auto', keepAnswers: false, watchLog: false, noKeyShort: false, rail: true, saver: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
+  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true, alerts: false, second: false, totalsHigh: true, phone: 'auto', keepAnswers: false, watchLog: false, noKeyShort: false, rail: true, edgeLines: true, saver: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
   const gv = (k, d) => { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch { return d; } };
   /** (1.28) The family a key belongs to — for the problem log and 📈's storage line; never a value. */
   const storeFam = k => { try {
     return /^learn:/.test(k) ? 'learner' : /^learnbak:/.test(k) ? 'learner backup' : PRED_KEY_RE.test(k) ? 'saved readings'
       : /^(flow2|flow1|pbp2|pbp1|top1|cmt2|cmt1|h2hbox|tn2|tn1|gfeed|scorebook|shotchart):|^flowidx2?$/.test(k) ? 'Real summaries cache'
       : /^(stand|standinfo|rank|tags):/.test(k) ? 'standings, ratings & tags' : /^(diag|netx?|netk|netn|slow)$/.test(k) ? 'problem log'
-      : /^ra:/.test(k) ? 'Real\'s answers' : /^sgp:/.test(k) ? 'combos' : /^r1:|^r1keep$/.test(k) ? 'kept first steps' : /^wl:/.test(k) ? 'watch log' : /^hm:/.test(k) ? 'main screen' : /^mine:|^mybets$/.test(k) ? 'your bets' : /^(livec|ev):|^(scard|lnSt|offscript)$/.test(k) ? 'the checks\' own records' : /^(slate|bgGroup):|^(bgRead|bgLease|bgLearn|bgStopped|bgBackoff|bgRest|bgQueued|readBusy)$/.test(k) ? 'background reader' : 'settings & small';
+      : /^ra:/.test(k) ? 'Real\'s answers' : /^sgp:/.test(k) ? 'combos' : /^r1:|^r1keep$/.test(k) ? 'kept first steps' : /^wl:/.test(k) ? 'watch log' : /^hm:/.test(k) ? 'main screen' : /^mine:|^(mybets|edgeLines)$/.test(k) ? 'your bets' : /^(livec|ev):|^(scard|lnSt|offscript)$/.test(k) ? 'the checks\' own records' : /^(slate|bgGroup):|^(bgRead|bgLease|bgLearn|bgStopped|bgBackoff|bgRest|bgQueued|readBusy)$/.test(k) ? 'background reader' : 'settings & small';
   } catch { return 'settings & small'; } };
   /** (1.28) Writes; false when Tampermonkey throws (storage full, unavailable) — the old value is kept, and the problem log says so once a
    *  family per tab (the family and the error's name, never the value). Tampermonkey's GM_setValue returns nothing, so only a throw in the
@@ -180,7 +180,7 @@
   /** Every tab's counts (stored) plus this tab's not yet written: { since, by }. */
   const netAll = () => { const t = netStored(), x = netxStored(t), kx = netkStored(t), nx = netnStored(t), by = { ...t.by }; for (const src of [x.by, kx.by, nx.by, net.pending, net.pendingX, net.pendingK, net.pendingN]) for (const [k, n] of Object.entries(src)) by[k] = (by[k] || 0) + n; return { since: t.since, by }; };
   const netLine = tally => { const e = Object.entries(tally || {}).sort((a, b) => b[1] - a[1]); return e.length ? e.map(([k, n]) => `${k} ×${n}`).join(' · ') : 'none yet'; };
-  // (1.26: a POST to his own Edge address is the summary of a reading — `edgeSend` — and is allowed too.)
+  // (1.26: a POST to his own Edge address is the summary of a reading — `edgeSend` — and is allowed too; 1.81: so is the list of his open ★ lines, `elPost`.)
   // (1.29: a GET to an outside scoreboard — the NHL's own feed, ESPN's, the NBA's — is the live clock's (extClock): the address only, no
   // cookies, no headers of the panel's, nothing of yours, Real's or the reading's — and is allowed too.)
   // (1.69.0: NCAA.com's own game feed — sdataprod.ncaa.com, college basketball's clock — too; the user, asked "Should I add NCAA.com's
@@ -250,7 +250,7 @@
     const out = [`REAL PREDICTOR PROBLEM REPORT · v${VER} · ${fresh.length ? `new since ${diag.lastCopy ? 'the last copy (' + new Date(diag.lastCopy).toLocaleString() + ')' : new Date(diag.since).toLocaleString()}` : 'nothing new since the last copy — this is everything again'} · ${items.length} kinds`,
       `Browser: ${navigator.userAgent.replace(/\s*\([^)]*KHTML[^)]*\)/, '').slice(0, 140)} · settings: ${settings.model}, auto ${settings.auto}, bar ${settings.minConf}%, learn ${settings.learn}, budget $${settings.dailyBudget}, together ${settings.together}, learnAuto ${settings.learnAuto}, learnPerDay ${settings.learnPerDay}, deep ${settings.deep !== false}, saver ${settings.saver !== false}`,
       ...((t => (t ? [`Where the money went (1.64): ${t}`] : []))(spendKindTxt())), // (dollars by kind of reading only — never a key, a reading or a pick)
-      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS OR KALSHI\'S LIVE GAME DATA'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return awakeReport(); } catch { return []; } })(), ...(() => { try { return extReport(); } catch { return []; } })(), ...(() => { try { return kalshiReport(); } catch { return []; } })(), ...(() => { try { const t = stopReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = clkWaitReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = csReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = liveStReport(); return t ? [t] : []; } catch { return []; } })(), ...((p => (netKindLine(p.by) ? [`Real's reads by kind since ${new Date(p.since).toLocaleString()} (1.66.1 — the path's words only, no id): ${netKindLine(p.by)} (this page since it opened: ${netKindLine(net.sessionP) || 'none yet'})`] : []))(netpAll())), ''];
+      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS OR KALSHI\'S LIVE GAME DATA'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return awakeReport(); } catch { return []; } })(), ...(() => { try { return extReport(); } catch { return []; } })(), ...(() => { try { return kalshiReport(); } catch { return []; } })(), ...(() => { try { const t = stopReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = clkWaitReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = csReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = liveStReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = edgeLinesReport(); return t ? [t] : []; } catch { return []; } })(), ...((p => (netKindLine(p.by) ? [`Real's reads by kind since ${new Date(p.since).toLocaleString()} (1.66.1 — the path's words only, no id): ${netKindLine(p.by)} (this page since it opened: ${netKindLine(net.sessionP) || 'none yet'})`] : []))(netpAll())), ''];
     try { // 1.22: what the reviews of missed picks asked for, per sport — readings to build or take deeper
       const learned = (GM_listValues() || []).filter(k => /^learn:/.test(k)).map(k => [k.slice(6), fixTop(getLearn(k.slice(6)), 8)]).filter(([, fx]) => fx);
       if (learned.length) out.push('READINGS THE MISSES ASKED FOR (from the reviews of missed picks, per sport)', ...learned.flatMap(([sp, fx]) => [
@@ -14522,7 +14522,8 @@ Answer with the JSON object described by the response format.`;
 
   /* ================================================================== */
   /*  Edge: each sports reading's summary goes to the user's own Edge     */
-  /*  server (1.26), and nothing else does.                               */
+  /*  server (1.26), and — since 1.81 — the open ★ lines (below, after     */
+  /*  edgeStatusTxt); nothing else does.                                  */
   /* ================================================================== */
   // The user, Dec 2 2026: "this is a advanced request , i was seeing if on autoexit if i have a line that my other repo realora has info
   // on state the projected outcome , if this isn't possible let me know , this will only be for sports of course and will help me set
@@ -14580,8 +14581,7 @@ Answer with the JSON object described by the response format.`;
     if (!m || !rec || !rec.pred || !EDGE_SPORTS.has(m[1])) return null;
     const sport = m[1], names = rec.names;
     if (!names || !Array.isArray(names.a) || !Array.isArray(names.h)) return null;
-    const list = arr => [...new Set(arr.map(edgeName).filter(n => n && !/^team \d+$/i.test(n)))].slice(0, 8); // ("team 12" is the briefing's stand-in for a team it has no name for: no name)
-    const away = list(names.a), home = list(names.h);
+    const away = edgeNames(names.a), home = edgeNames(names.h); // ("team 12" is the briefing's stand-in for a team it has no name for: no name)
     if (!away.length || !home.length || !Number.isFinite(+rec.at)) return null;
     const pp = rec.pred.projected_points || {}, a = edgeNum(pp.away, 0, 1000), h = edgeNum(pp.home, 0, 1000);
     const w = rec.pred.winner || {}, side = edgeWinnerSide(w.team, names), chance = edgeNum(w.win_probability, 0, 100);
@@ -14666,6 +14666,292 @@ Answer with the JSON object described by the response format.`;
     if (!st || !st.at) return 'Edge: key saved — the next reading of a football, basketball, hockey, baseball or soccer game is sent.';
     return st.ok ? `Edge: sent ${t(st.at)}` : `Edge: not sent ${t(st.at)} — ${st.why || 'no reason given'}`;
   }
+
+  /* ---- 1.81 — your ★ lines told on your phone: the lines go to Edge (the panel's side) ----------------------------------------------
+   * The owner: "i would like for it to send notifications even if my desktop isnt open". The panel lives in a tab: with the computer off it
+   * can tell nobody anything. Edge runs on a server and already alerts the phone, so — asked "Can Realora send your starred lines to Edge, so
+   * Edge can alert your phone?", "Yes" (Dec 23 2026) — each open ★ line is sent to the owner's own Edge address, and Edge follows it on ESPN.
+   * What goes: the player (or the side, or the game), the stat, the line, over or under, the part of the game, and the game it is in — its
+   * number on Real, both sides' names, its start. "I took Real's Under 5.5" is a ★ like any other and goes as "Under 5.5": never that it was
+   * Real's. What never does: a price, a stake, a chance, a result, a reading's number or words, Real's sign-in, the API key. edgeLineOf
+   * builds a line field by field from the row's words alone, and Edge refuses a message with any other field in it.
+   * The bridge's own rules (edgeSend's): only with an Edge key in ⚙, https only, anonymous, redirect 'error', 20 s, never waited on, the key
+   * never logged or shown. One thing is not as the readings' summaries are: a list Edge didn't answer is sent again (elFail's times), since a
+   * star missed is an alert missed. ⚙ "Send my ★ lines to Edge" (`edgeLines`, on with a key) turns it off: one last empty list.
+   * EVERY MESSAGE IS THE WHOLE LIST of open ★ lines (contract version 1, fixed with Edge's side): a new star, a line changed, a star taken off
+   * and a list sent again are one message with other contents, so nothing can be missed or come in the wrong order. `rev` only grows; Edge
+   * keeps the newest. A line leaves the list for two reasons only: its ★ came off, or its game began over 12 hours ago — never for a result
+   * (the panel often settles a game before ESPN says final, and the final's alert would be lost).
+   * The marks (`mine:`) are what is true: the list is built from them again right before each send (elAll), so two tabs that starred at the
+   * same moment lose nothing. Storage `edgeLines` holds: from (this browser, 12 random letters), rev, the list as last built (g), the ids Edge
+   * took last (ids), its answer (ans), the last failure (err), when to try again (next) and one tab's 30-second turn (lease).
+   * Nothing of it to Claude, the review, the learners or Real; the problem log takes one line when Edge refuses the list's shape (a status and
+   * a word), the 🔧 report counts. */
+  const EL_KEY = 'edgeLines', EL_PATH = '/api/realora/lines', EL_WAIT = 2000, EL_LEASE = 30e3, EL_DAY = 12 * 3600e3, EL_RARE = 6 * 3600e3, EL_BACK = [1, 2, 5, 15, 30], EL_GAMES = 40, EL_LINES = 40, EL_ALL = 200, EL_BYTES = 64000;
+  /** A side's names as Edge takes them (edgeSummary's own cleaning — "team 12" is the briefing's stand-in for a team it has no name for). */
+  const edgeNames = arr => [...new Set((Array.isArray(arr) ? arr : []).map(edgeName).filter(n => n && !/^team \d+$/i.test(n)))].slice(0, 8);
+  /** SHA-256 of a text, in hex: a line's id is the start of it, on both ends and in the contract's fixtures (the browser's own is asynchronous, and a ★ row asks for an id while it is drawn). */
+  const elSha = (() => {
+    const P = n => { for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; }, fr = x => ((x - Math.floor(x)) * 4294967296) | 0, K = [], H0 = [];
+    for (let n = 2; K.length < 64; n++) if (P(n)) { if (H0.length < 8) H0.push(fr(Math.sqrt(n))); K.push(fr(Math.cbrt(n))); }
+    return txt => {
+      const b = [...new TextEncoder().encode(String(txt))], n = b.length, H = [...H0], r = (x, k) => (x >>> k) | (x << (32 - k)), w = new Array(64); b.push(128); while (b.length % 64 !== 56) b.push(0);
+      for (const x of [Math.floor(n / 536870912), (n << 3) >>> 0]) b.push(x >>> 24, (x >>> 16) & 255, (x >>> 8) & 255, x & 255);
+      for (let p = 0; p < b.length; p += 64) {
+        for (let i = 0; i < 64; i++) w[i] = i < 16 ? (b[p + 4 * i] << 24) | (b[p + 4 * i + 1] << 16) | (b[p + 4 * i + 2] << 8) | b[p + 4 * i + 3] : (w[i - 16] + (r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ (w[i - 15] >>> 3)) + w[i - 7] + (r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ (w[i - 2] >>> 10))) | 0;
+        let [A, B, C, D, E, F, G, Z] = H;
+        for (let i = 0; i < 64; i++) { const t1 = (Z + (r(E, 6) ^ r(E, 11) ^ r(E, 25)) + ((E & F) ^ (~E & G)) + K[i] + w[i]) | 0, t2 = ((r(A, 2) ^ r(A, 13) ^ r(A, 22)) + ((A & B) ^ (A & C) ^ (B & C))) | 0; Z = G; G = F; F = E; E = (D + t1) | 0; D = C; C = B; B = A; A = (t1 + t2) | 0; }
+        [A, B, C, D, E, F, G, Z].forEach((x, i) => { H[i] = (H[i] + x) | 0; });
+      }
+      return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+    };
+  })();
+  /* A mark into a line. The words are read by the explorer's own reader (sxAsk, then sxCarry): it takes a market whole, from its first word to
+   * its last, against a table of phrases, and answers nothing where a word is left over — a count read wrong would have Edge tell the wrong
+   * number on the phone, which is worse than a line it can't follow. Its stats → the contract's keys (Real's own column labels): a stat with no
+   * key here isn't sent; one Edge has no count for is, and Edge says so ("stat"). */
+  const EL_P = {
+    hoops: { pts: 'pts', reb: 'reb', ast: 'ast', pra: 'pts+reb+ast', pr: 'pts+reb', pa: 'pts+ast', ra: 'reb+ast', sb: 'stl+blk', '3pm': '3fg', '3pa': '3fga', fgm: 'fg', fga: 'fga', ftm: 'fts', fta: 'fta', '2pm': '2pm', stl: 'stl', blk: 'blk', to: 'to', oreb: 'oreb', dreb: 'dreb', pf: 'pf' },
+    grid: { pyds: 'pyds', ptd: 'ptd', cmp: 'cmp', patt: 'patt', int: 'pint', intd: 'dint', car: 'car', ruyds: 'ruyds', rutd: 'rutd', rec: 'rec', reyds: 'reyds', retd: 'retd', tgt: 'tgt', rry: 'ruyds+reyds', pry: 'pyds+ruyds', prtd: 'ptd+rutd', rrtd: 'rutd+retd', tds: 'td', atd: 'td', fgm: 'fgm', fga: 'fga', xpm: 'xpm', kpts: 'kpts', tkl: 'tkl', solo: 'solo', tast: 'ast', sack: 'sack', tfl: 'tfl', pd: 'pd', qbh: 'qbh', ff: 'ff', punt: 'punt' },
+    nhl: { pts: 'pts', g: 'goal', ags: 'goal', a: 'ast', sog: 'sog', hits: 'hits', blks: 'blks', fow: 'fo', pim: 'pim', tka: 'tka', gva: 'gva', sv: 'save', ga: 'ga' },
+    soccer: { sh: 'chance', sot: 'sot', g: 'goal', ags: 'goal', a: 'ast', gpa: 'goal+ast', pass: 'pass', tkl: 'tkl', crd: 'yellow+red', yc: 'yellow', touch: 'touch', cc: 'cc', sv: 'save', gc: 'ga' },
+    bb: { h: 'hits', tb: 'tb', hrr: 'hits+runs+rbi', r: 'runs', rbi: 'rbi', hr: 'hr', sb: 'sb', bb: 'bb', k: 'so', outs: 'outs', er: 'er', ha: 'ha', pc: 'pc' },
+  };
+  const EL_T = {
+    hoops: { pts: 'score', tot: 'score', reb: 'reb', treb: 'reb', ast: 'ast', tast: 'ast', '3pm': '3fg', t3pm: '3fg', fgm: 'fg', ftm: 'fts', stl: 'stl', tstl: 'stl', blk: 'blk', tblk: 'blk', to: 'to', pip: 'pip', fbp: 'fbp', scp: 'scp', pot: 'pot', oreb: 'oreb', pf: 'pf' },
+    grid: { pts: 'score', tot: 'score', yds: 'yds', ruyds: 'ruyds', pyds: 'pyds', td: 'td', ttd: 'td', sack: 'sack', tsack: 'sack', to: 'to', tto: 'to', fd: 'fd', pty: 'pty', intd: 'int' },
+    nhl: { g: 'score', tot: 'score', sog: 'sog', tsog: 'sog', hits: 'hits', thits: 'hits', blks: 'blks', tblks: 'blks', ppg: 'ppg', pim: 'pim', tpim: 'pim' },
+    soccer: { g: 'score', tot: 'score', sot: 'sot', tsot: 'sot', sh: 'chance', tsh: 'chance', cor: 'cor', tcor: 'cor', crd: 'yellow+red', tcrd: 'yellow+red', tkl: 'tkl' },
+    bb: { r: 'score', tot: 'score', h: 'hits', th: 'hits', k: 'so', tk: 'so', hr: 'hr', thr: 'hr', bb: 'bb', sb: 'sb' },
+  };
+  /** A side's or a game's counts the explorer has no page for, whole phrases again (elCount): [words, key]. */
+  const EL_W = {
+    hoops: [[/^(?:offensive|off\.?) (?:rebounds?|rebs?|boards)$/, 'oreb'], [/^(?:defensive|def\.?) (?:rebounds?|rebs?|boards)$/, 'dreb'], [/^(?:attempted threes?|threes? (?:attempts?|attempted|taken|tried))$/, '3fga'], [/^turnovers?(?: committed)?$/, 'to'], [/^(?:personal )?fouls?(?: committed)?$/, 'pf'], [/^(?:made )?(?:free throws?|fts?)(?: made)?$/, 'fts'], [/^(?:made )?(?:field goals?|fgs?)(?: made)?$/, 'fg'], [/^(?:points? in (?:the )?paint|paint points?)$/, 'pip'], [/^fast[\s-]?break points?$/, 'fbp'], [/^points? off (?:of )?turnovers?$/, 'pot']],
+    grid: [[/^(?:yards?|yds)(?: gained)?$/, 'yds'], [/^rush(?:ing)? (?:yards?|yds)$/, 'ruyds'], [/^(?:net )?pass(?:ing)? (?:yards?|yds)$/, 'pyds'], [/^(?:first|1st) downs?$/, 'fd'], [/^(?:accepted )?penalties$/, 'pty'], [/^penalty (?:yards?|yds)$/, 'ptyyds'], [/^(?:made )?(?:field goals?|fgs?)(?: made| kicked)?$/, 'fg']],
+    nhl: [[/^(?:pp|power[\s-]?play) goals?(?: scored)?$/, 'ppg'], [/^power[\s-]?plays?(?: opportunities)?$/, 'ppo'], [/^face[\s-]?offs?(?: won| wins?)$/, 'fo'], [/^takeaways?$/, 'tka'], [/^giveaways?$/, 'gva']],
+    soccer: [[/^yellow cards?$/, 'yellow'], [/^red cards?$/, 'red'], [/^(?:goalkeeper |keeper )?saves?$/, 'save'], [/^offsides?$/, 'off'], [/^tackles?$/, 'tkl']],
+  };
+  const EL_PART = { full: 'game', h1: 'h1', h2: 'h2', q1: 'q1', q2: 'q2', q3: 'q3', q4: 'q4', p1: 'p1', p2: 'p2', p3: 'p3', f5: 'f5', i1: 'i1' };
+  const EL_REG = /\(?\b(?:in |after )?(?:regulation(?: time)?|reg(?:ular)?[\s-]time|60[\s-]?min(?:ute)?s?)\b(?: only)?\)?/gi; // (hockey's sixty minutes: the contract's 'reg')
+  /** The contract's own rule for a line (without its id): what doesn't fit is never sent — one bad line would have the whole list refused. */
+  function elFits(l) {
+    if (!/^(?:win|spread|[a-z0-9]{2,8}(?:\+[a-z0-9]{2,8}){0,4})$/.test(l.stat) || !Object.values(EL_PART).concat('reg').includes(l.part)) return false;
+    if (!(l.tag === null || /^[A-Z]{1,3}$/.test(l.tag))) return false;
+    if (l.line !== null && !(Number.isFinite(l.line) && Math.abs(l.line) <= 2000 && Math.abs(l.line * 4 - Math.round(l.line * 4)) < 1e-9)) return false;
+    if (l.who === 'player' ? !l.player || l.stat === 'win' || l.stat === 'spread' : l.player !== null || l.tag !== null || (l.who === 'side') !== (l.side !== null)) return false;
+    if (l.stat === 'win') return l.who === 'side' && l.dir === null && l.line === null;
+    if (l.stat === 'spread') return l.who === 'side' && l.dir === null && l.line !== null;
+    return (l.dir === 'over' || l.dir === 'under') && l.line !== null && l.line >= 0;
+  }
+  const elMemo = new Map();
+  /** One ★ mark (e: { p, a, t, b } — its row as kept with it) of a reading (rec: its sport, its sides' names, its projections' sides) →
+   *  { line } as the message has it, or { why: 'sport' (Edge follows none of it) | 'what' (no number over or under, spread or winner it could
+   *  follow) }. By the words alone: the same mark is the same line whatever game is on screen. */
+  function edgeLineOf(e, rec) {
+    const t = e && e.t, sp = rec && rec.sport; if (!t || !sp) return { why: 'what' }; if (!EDGE_SPORTS.has(sp)) return { why: 'sport' };
+    const N = namesOf(rec); if (!N || !Array.isArray(N.a) || !Array.isArray(N.h)) return { why: 'what' };
+    const k = JSON.stringify([sp, N.a, N.h, rec.at, e.p, e.a, t.player, t.market, t.pick, t.line, t.alt_pick, t.alt_line, t.team, t.counts, e.b]); if (elMemo.has(k)) return elMemo.get(k);
+    const keep = { sport: cur.sport, game: cur.game, data: cur.data }, T = x => ({ key: String(x[0] || ''), name: String(x[1] || x[0] || ''), displayName: String(x[x.length - 1] || '') }); let l = null;
+    Object.assign(cur, { sport: sp, game: { awayTeamId: 'ELa', homeTeamId: 'ELh', awayTeam: T(N.a), homeTeam: T(N.h) }, data: { sport: sp, names: N } }); // (the reader asks the game on screen for the sides' names: this mark's own, for the reading of it)
+    try { l = e.p ? elPlayer(e, t, rec, sp, N) : elTeam(e, t, sp, N); } catch { l = null; } finally { Object.assign(cur, keep); }
+    if (l) { l = { who: l.who, player: l.player ?? null, tag: l.tag ?? null, side: l.side ?? null, stat: l.stat, dir: l.dir ?? null, line: l.line == null ? null : +l.line || 0, part: l.part }; if (!l.stat || !l.part || !elFits(l)) l = null; }
+    const out = l ? { line: l } : { why: 'what' }; if (elMemo.size > 600) elMemo.clear(); elMemo.set(k, out);
+    return out;
+  }
+  /** The same line always has the same id, any other line another: the contract's hash of the game and the line's own fields. */
+  const elId = (key, l) => elSha([key, l.who, l.player, l.tag, l.side, l.stat, l.dir, l.line, l.part].join('|')).slice(0, 12);
+  const elTwoNums = w => /\d\s*[,/]\s*[+−–-]?\d/.test(w); // ("Over 2.5, 3.0": two lines at once)
+  /** A player's row: his name (his tag where two share one), the stat, the line as shown. */
+  function elPlayer(e, t, rec, sp, N) {
+    const tw = twinSplit(t.player), nm = edgeName(tw.base), base = normName(tw.base), fam = sxFam(sp), alt = String(t.alt_line || ''), under = String(t.pick || '') === 'under'; if (!nm) return null;
+    const words = (e.a ? (/\b(?:over|under)\b/i.test(alt) ? alt : `${under ? 'Under' : 'Over'} ${alt}`) : `${under ? 'Under' : 'Over'} ${t.line ?? ''}`).trim(); if (elTwoNums(words) || !/\d|yes|no/i.test(words)) return null;
+    // his side and, in football, what he plays (an interception is thrown or made): from the reading's projection of him
+    const mine = ((rec.pred && rec.pred.player_projections) || []).filter(p => { if (!p) return false; const q = twinSplit(p.player); return normName(q.base) === base && (!tw.tag || !q.tag || q.tag === tw.tag); });
+    const sides = new Set(mine.map(p => sideIn(String(p.team || ''), N)).filter(Boolean)), side = (t.team && sideIn(String(t.team), N)) || (sides.size === 1 ? [...sides][0] : null);
+    const cols = new Set(mine.flatMap(p => (Array.isArray(p.stats) ? p.stats : []).map(q => String((q && q.stat) || '').toUpperCase()))), has = re => [...cols].some(c => re.test(c)), pos = fam !== 'grid' ? '' : has(/^(?:PYDS|PTD|C\/ATT)$/) ? 'QB' : has(/^(?:SOLO|TKL|TFL|PD|QBH)$/) ? 'LB' : has(/^(?:FG%?|XP%?)$/) ? 'K' : '';
+    if (fam === 'grid' && !pos && /^\W*(?:interceptions?|ints?)\W*$/i.test(String(t.market || '').replace(/\((?:own line|live|alt)[^)]*\)/gi, ''))) return null; // (thrown or made: it can't be told)
+    const sel = { sp, k: 'p', id: 'EL', n: tw.base, pos }, row = { player: t.player, market: t.market, pick: t.pick, line: t.line }; let so = (sxAsk(sel, row, words) || {}).so;
+    if (!so && pos) so = (sxAsk({ ...sel, pos: '' }, row, words) || {}).so; // (a passer's receptions: his position's page has no such stat, his line has)
+    const st = so && !so.cw ? sxStats(sp, 'p').find(s => s.key === so.stat) : null, stat = st ? (EL_P[fam] || {})[so.stat] : null; if (!stat) return null;
+    const x = sxCarry(so, sxRowLine(words, st.kind), words), line = st.kind === 'bin' ? 0.5 : x.line; if (line == null || (st.kind === 'bin' && x.line != null && x.line !== 0.5) || (!e.a && so.line != null && so.line !== line)) return null; // ("20+ Points" at a line of 1.5: two numbers, and no telling which)
+    if (!so.flip && (x.side === 'u') !== /\b(?:under|no)\b/i.test(words)) return null;
+    return { who: 'player', player: nm, tag: tw.tag, side, stat, dir: x.side === 'u' ? 'under' : 'over', line, part: EL_PART[so.part || 'full'] };
+  }
+  /** A team pick: who wins, a spread, a total or a count — a side's own or both sides' —, of the game or a part of it. */
+  function elTeam(e, t, sp, N) {
+    const words = String((e.a ? t.alt_pick : t.pick) || '').trim(), mk = String(t.market || '').trim(), fam = sxFam(sp), both = `${mk} ${words}`; if (!words || !mk || elTwoNums(words)) return null;
+    if (/draw no bet|\bdnb\b|double[\s-]*chance|\bcombo\b/i.test(both)) return null;
+    const tm = teamOf(t, N), named = sxSideIn(words, N) || sxNoNames(sp, mk).side, side = named || (tm === 'a' || tm === 'h' ? tm : null);
+    const read = (m, w) => {
+      const so = (sxAsk({ sp, k: 't', id: side === 'a' ? 'ELa' : 'ELh', n: N[side || 'h'][0] }, { market: m, pick: w, team: t.team }, w) || {}).so; if (!so || so.cw) return null;
+      const part = so.stat === 'wrg' ? 'reg' : EL_PART[so.part || 'full']; if (!part) return null; const st = sxStats(sp, 't', so.lens || 'for').find(s => s.key === so.stat), x = sxCarry(so, sxRowLine(w, st && st.kind), w), other = side === 'a' ? 'h' : 'a';
+      if (so.stat === 'win' || so.stat === 'wrg') return !side ? null : x.side === 'o' ? { who: 'side', side, stat: 'win', part } : so.stat === 'win' && part === 'game' && sp !== 'soccer' && sp !== 'nfl' ? { who: 'side', side: other, stat: 'win', part } : null; // ("LAL to win · No" is the other side's win where no game ends level)
+      if (so.stat === 'mar') return side && x.side === 'o' && x.line != null ? { who: 'side', side, stat: 'spread', line: x.line, part } : null;
+      if (so.stat === 'yrfi') return { who: 'game', stat: 'score', dir: x.side === 'u' ? 'under' : 'over', line: 0.5, part: 'i1' };
+      const stat = (EL_T[fam] || {})[so.stat]; if (!stat || x.line == null || (so.lens !== 'game' && !side)) return null;
+      return { who: so.lens === 'game' ? 'game' : 'side', side: so.lens === 'game' ? null : so.lens === 'against' ? other : side, stat, dir: x.side === 'u' ? 'under' : 'over', line: x.line, part };
+    };
+    let l = read(mk, words) || elCount(sp, fam, mk, words, tm);
+    if (!l && sp === 'nhl' && both.search(EL_REG) >= 0) { const cut = s => s.replace(EL_REG, ' ').replace(/\s+/g, ' ').trim(); l = read(cut(mk), cut(words)); if (l) l = l.part === 'game' ? { ...l, part: 'reg' } : null; } // ("Regulation Total", "NOR −0.5 (60 min)")
+    if (!l || (l.part !== 'reg' && sp !== 'soccer' && REG_WORDS.test(both))) return null; // (regulation's, or a draw's, said where it isn't what was read)
+    const c = String(t.counts || '').toLowerCase().trim(); if (c && c !== 'score' && c !== 'other' && /^(?:score|win|spread)$/.test(l.stat)) return null; // (the row says it counts something else: "Total · Over 9.5" of corners)
+    const b = Array.isArray(e.b) ? e.b : null; if (b && numOk(b[2]) && l.line != null && Math.abs(Math.abs(+b[2]) - Math.abs(l.line)) > 1e-9) return null; // (the panel's own reading of the bet names another line)
+    return b && l.dir && /^(?:over|under)$/.test(b[1]) && b[1] !== l.dir ? null : l;
+  }
+  /** A count the explorer has no page for ("Total Turnovers", "Yellow Cards", a side's power plays), read as strictly. tm: the pick's own side, null for both sides', undefined where it says none. */
+  function elCount(sp, fam, mk, words, tm) {
+    const X = s => { const n = sxNoNames(sp, s), C = sxCutPart(n.t, sp); return C.p === null || C.cw || C.p === 'ot' || n.n > 1 ? null : { side: n.side, p: C.p, t: C.t }; }, m = X(mk), w = X(words); if (!m || !w || (m.p && w.p && m.p !== w.p) || (m.side && w.side && m.side !== w.side)) return null;
+    const W = sxWords(m.t, sp), n = sxPickN(w.t), bare = x => x.replace(/\b(?:both teams|teams?|totals?|match|game|combined|number of)\b/g, ' ').replace(/\s+/g, ' ').trim(), find = x => (EL_W[fam] || []).find(q => q[0].test(bare(x))), hit = find(W.w);
+    if (!hit || !n || !n.side || W.n != null || W.ln != null || W.no || W.one || W.v) return null;
+    const left = sxWords(w.t.replace(SX_NUMW, ' '), sp).w; if (bare(left) && find(left) !== hit) return null;
+    const all = W.both || /\b(?:both teams|match|game|combined)\b/.test(W.w), own = /\bteams?\b/.test(W.w.replace(/\bboth teams\b/, ' ')), side = m.side || w.side || (tm === 'a' || tm === 'h' ? tm : null);
+    if (side ? all : own || !(tm === null || all || /\btotals?\b/.test(W.w))) return null; // (a side's name on both sides' count, or a team's with no word whose)
+    return { who: side ? 'side' : 'game', side, stat: hit[1], dir: n.side === 'u' ? 'under' : 'over', line: n.line, part: EL_PART[m.p || w.p || 'full'] };
+  }
+  /** A game's open marks (mine:'s M) → the message's entry for it, or null: no line Edge could follow, or a game with no known start or sides. */
+  function elGame(key, M) {
+    const m = /^([a-z]+):([0-9A-Za-z_-]{1,24})$/.exec(String(key || '')); if (!m || !EDGE_SPORTS.has(m[1]) || !M || !Array.isArray(M.l) || !M.l.length || !M.rs) return null;
+    let a = [], h = [], start = null; for (const r of Object.values(M.rs).filter(Boolean).sort((x, y) => (+y.at || 0) - (+x.at || 0))) { const n = namesOf(r), s = typeof r.start === 'number' ? r.start : Date.parse(r.start || ''); if (n && !(a.length && h.length)) { a = edgeNames(n.a); h = edgeNames(n.h); } if (start === null && Number.isFinite(s) && s > 0) start = Math.round(s); }
+    if (!a.length || !h.length || start === null) return null;
+    const lines = [], ids = new Set(); for (const e of M.l) { const r = M.rs[e.r], l = r ? edgeLineOf(e, { ...r, sport: m[1] }).line : null; if (!l) continue; const id = elId(key, l); if (ids.has(id)) continue; ids.add(id); lines.push({ id, who: l.who, player: l.player, tag: l.tag, side: l.side, stat: l.stat, dir: l.dir, line: l.line, part: l.part }); } // (two marks on one line are one line)
+    return lines.length ? { sport: m[1], gameId: m[2], start, away: { names: a }, home: { names: h }, lines: lines.slice(-EL_LINES) } : null;
+  }
+  const elOpen = (start, now = Date.now()) => now < +start + EL_DAY; // (in the list until 12 hours past its start)
+  /** What storage holds, or null when Tampermonkey refused the read (never a new `from`, or a smaller rev, on a failed one). */
+  function elState() {
+    const r = gvTry(EL_KEY); if (!r.ok) return null; const s = isRec(r.v) && r.v.v === 1 ? r.v : { v: 1 };
+    if (!/^[0-9a-z]{12}$/.test(s.from || '')) { let b = null; try { b = crypto.getRandomValues(new Uint32Array(12)); } catch { b = Array.from({ length: 12 }, () => Math.floor(Math.random() * 4294967296)); } s.from = Array.from(b, x => (x % 36).toString(36)).join(''); }
+    for (const k of ['g', 's', 'ids', 'n']) if (!isRec(s[k])) s[k] = {}; for (const k of ['rev', 'took', 'star', 'done', 'tried', 'next', 'at', 'end']) s[k] = +s[k] || 0;
+    return s;
+  }
+  const elPut = s => gsOk(EL_KEY, s), elStar = s => { s.star = Math.max(Date.now(), s.star + 1); };
+  const edgeLinesOn = () => !!edgeConf().key && setNow('edgeLines') !== false;
+  let elTimer = 0; const elSoon = ms => { try { clearTimeout(elTimer); } catch { /* none */ } elTimer = setTimeout(() => { edgeLinesTick(); }, ms); };
+  /** Every save of a game's marks (mbSave): a line starred, changed or taken off is sent 2 seconds after the last tap — ten at once are one message. A result kept with a mark changes nothing here. */
+  function edgeLinesSee(key, M) {
+    if (!edgeLinesOn()) return false; const st = elState(); if (!st) return false;
+    const x = elGame(key, M), now = x && elOpen(x.start) ? x : null, was = st.g[key] || null; if (JSON.stringify(now) === JSON.stringify(was)) return false;
+    if (now) { st.g[key] = now; st.s[key] = now.start; } else delete st.g[key];
+    if (!now && !elOpen(was.start)) { elPut(st); return false; } // (its 12 hours are over: it only leaves the list)
+    elStar(st); if (st.err && st.err.k === 'shape') st.err = null; elPut(st); elSoon(EL_WAIT); return true;
+  }
+  const elBytes = x => encodeURIComponent(JSON.stringify(x)).replace(/%[0-9A-F]{2}/g, '-').length; // (as sent: UTF-8)
+  /** The whole list from the marks themselves, the game first starred first: every `mine:` of a game begun under 12 hours ago or to come (`s`: each one's start, so an old game's marks aren't read again). */
+  function elAll(st) {
+    let keys; try { keys = GM_listValues() || []; } catch { return st.g; } const out = [], S = {};
+    for (const k of keys) { const m = /^mine:(.+)$/.exec(k); if (!m) continue; const key = m[1]; if (st.s[key] && !elOpen(st.s[key])) { S[key] = st.s[key]; continue; }
+      const r = gvTry(k); if (!r.ok) { if (st.g[key]) out.push([0, key, st.g[key]]); continue; } const x = r.v && Array.isArray(r.v.l) ? elGame(key, r.v) : null; if (!x) continue;
+      S[key] = x.start; if (elOpen(x.start)) out.push([Math.min(...r.v.l.map(e => +e.at || 0)), key, x]); }
+    st.s = S; let L = out.sort((p, q) => p[0] - q[0]), n = L.reduce((q, x) => q + x[2].lines.length, 0); while (L.length && (L.length > EL_GAMES || n > EL_ALL || elBytes(L.map(x => x[2])) > EL_BYTES)) { n -= L[0][2].lines.length; L = L.slice(1); } // (past the message's own limits: the oldest stars go first)
+    return Object.fromEntries(L.map(x => [x[1], x[2]]));
+  }
+  /** Looks whether the list is due, and sends it: a star changed; Edge never answered the newest list (elFail's times, and at a page's load); the key,
+   *  the address or the panel's version changed; 12 hours since its last answer with a line still open; ⚙'s switch turned off (one empty list). load: a page just opened. */
+  function edgeLinesTick(load = false) {
+    try {
+      const conf = edgeConf(); if (!conf.key) return false; // no key: nothing is sent
+      const on = setNow('edgeLines') !== false, st = elState(), now = Date.now(); if (!st || (!on && !st.open)) return false;
+      const kp = keyPrint(`${conf.url}|${conf.key}`), moved = st.kp !== kp || st.pv !== VER, old = on && st.at > 0 && now - st.at >= EL_DAY && Object.values(st.g).some(x => elOpen(x.start)); // (kp: a print of the address and key, never the key)
+      if (on && st.init && !moved && !old && !(st.star > st.done)) return false;
+      if (!moved) { const er = st.err; if (er && (er.k === 'key' || er.k === 'shape')) return false; if (now < st.next && ((er && er.hold) || !(load || st.star > st.tried))) return false; }
+      const wait = st.star + EL_WAIT - now; if (st.star > st.done && wait > 100 && wait <= EL_WAIT + 1000) { elSoon(wait); return false; } // (2 seconds after the last tap, whichever look comes first, in whichever tab)
+      if (st.lease && st.lease.u > now && st.lease.u <= now + EL_LEASE) { elSoon(st.lease.u - now + 500); return false; } // (a list is on its way, this tab's or another's: one at a time)
+      st.g = on ? elAll(st) : {}; const games = Object.values(st.g), sig = elSha(JSON.stringify(games)).slice(0, 16), idle = () => { st.done = st.star; st.init = 1; st.kp = kp; st.pv = VER; st.err = null; st.next = 0; elPut(st); return false; };
+      if (!games.length && (!st.open || (st.end && now > st.end))) { st.open = 0; return idle(); } // (nothing starred, and nothing at Edge to take off)
+      if (on && !moved && !old && st.open && sig === st.sigOk) return idle(); // (a star on and off again: Edge has this very list)
+      if (moved || old || !st.init || !on) { if (!(st.star > st.done)) elStar(st); } if (moved || old) { st.sigOk = ''; st.err = null; if (st.kp !== kp) { st.ids = {}; st.ans = null; st.at = 0; } } // (another key or address: what the last Edge answered is not this one's)
+      if (sig !== st.sig || st.took >= st.rev) st.rev = Math.max(now, st.rev + 1, st.took + 1);
+      const body = { v: 1, from: st.from, rev: st.rev, ver: /^[0-9A-Za-z.+-]{1,16}$/.test(VER) ? VER : 'unknown', games }, star = st.star, ids = Object.fromEntries(Object.entries(st.g).map(([k, x]) => [k, x.lines.map(l => l.id)]));
+      Object.assign(st, { sig, init: 1, kp, pv: VER, tried: star, next: now + 60e3, lease: { t: TAB_ID, u: now + EL_LEASE } }); if (games.length) { st.open = 1; st.end = Math.max(...games.map(x => x.start)) + EL_DAY; } st.n.sent = (+st.n.sent || 0) + 1;
+      if (!elPut(st)) return false; // (storage refused it: a list whose number isn't kept is never sent)
+      return elPost(conf, body, (s, a) => elAnswer({ rev: body.rev, star, ids, sig, empty: !games.length }, s, a));
+    } catch (e) { noteOnce('Your ★ lines could not be sent to Edge', errLine(e)); return false; }
+  }
+  /** One POST to Edge, as edgeSend makes it. done(status, answer): the status (0: none came) and its JSON (null: none). */
+  function elPost(conf, body, done) {
+    const url = conf.url + EL_PATH; netTally('POST', new URL(conf.url).host);
+    try {
+      GM_xmlhttpRequest({ method: 'POST', url, anonymous: true, timeout: 20000, redirect: 'error', headers: { 'content-type': 'application/json', 'x-realora-key': conf.key }, data: JSON.stringify(body),
+        onload: r => { if (r.finalUrl && String(r.finalUrl) !== url) return done(0, null); let a = null; try { a = JSON.parse(r.responseText); } catch { a = null; } return done(+r.status || 0, isRec(a) ? a : null); }, onerror: () => done(0, null), ontimeout: () => done(0, null) });
+    } catch { done(0, null); }
+    return true;
+  }
+  /** Edge's answer to the list `q` (its rev, the star it was sent for, its ids). */
+  function elAnswer(q, status, a) {
+    const st = elState(); if (!st) return; const now = Date.now(); if (st.lease && st.lease.t === TAB_ID) st.lease = null;
+    if (status === 200 && a && a.ok === true && a.v === 1 && Number.isSafeInteger(a.rev) && Array.isArray(a.cant)) {
+      if (a.stale === true) { // (Edge holds a newer list from this browser)
+        if (a.rev > st.rev) { st.rev = st.took = a.rev; elStar(st); st.err = null; st.next = 0; elPut(st); elSoon(EL_WAIT); } else elPut(st); // (newer than any this storage knows — an older copy of it put back: this list again, with a number past it. Else another tab's, whose own answer tells)
+        return;
+      }
+      if (q.rev >= st.took) {
+        const cant = {}; for (const c of a.cant) if (c && q.ids[c.game] && q.ids[c.game].includes(c.id)) cant[`${c.game}|${c.id}`] = String(c.why || '').slice(0, 12);
+        Object.assign(st, { took: q.rev, ids: q.ids, sigOk: q.sig, at: now, ans: { lines: Math.max(0, Math.round(+a.lines || 0)), phone: ['on', 'off', 'none'].includes(a.phone) ? a.phone : 'none', cant }, err: null, next: 0, done: Math.max(st.done, q.star), open: q.empty ? 0 : 1 }); st.n.ok = (+st.n.ok || 0) + 1;
+      }
+    } else if (q.rev === st.rev) elFail(st, q, status, a, now); // (a newer list went out meanwhile: its own answer tells)
+    elPut(st); if (st.star > st.tried) elSoon(EL_WAIT); elDraw(); // (a star tapped while it was on its way)
+  }
+  /** No list taken: what Edge said, and when to ask again — a refused key waits for a new one, a refused shape for a star to change, an Edge that can't follow lines yet (no such address, or
+   *  a page instead of an answer) or needs its update is asked every 6 hours, anything else after 1, 2, 5, 15 and then every 30 minutes. hold: a star tapped meanwhile waits too. */
+  function elFail(st, q, status, a, now) {
+    const code = a && typeof a.error === 'string' ? a.error.slice(0, 20) : '', n = (st.err && +st.err.n) || 0, rare = k => { st.err = { k, s: status, at: now, hold: 1 }; st.next = now + EL_RARE; };
+    if (status === 401) st.err = { k: 'key', s: status, at: now };
+    else if (status === 404 || status === 405 || status === 200) rare('route');
+    else if (status === 400 && code === 'version') rare('version');
+    else if (status === 400 || status === 413) { noteOnce('Edge refused the list of ★ lines', `${status}${/^[a-z]+$/.test(code) ? ` ${code}` : ''} — nothing more is sent until a star changes`); st.err = q.star === st.star ? { k: 'shape', s: status, at: now } : null; st.next = 0; }
+    else { st.err = { k: status === 429 ? 'rate' : 'down', s: status, n: n + 1, at: now, ...(status === 429 ? { hold: 1 } : {}) }; st.next = now + EL_BACK[Math.min(n, EL_BACK.length - 1)] * 60e3; }
+    st.n.fail = (+st.n.fail || 0) + 1;
+  }
+  const elDraw = () => { try { const st = view.settings ? null : elState(); if (view.settings || (st && cur.key && (st.g[cur.key] || st.ids[cur.key]))) render(); } catch { /* at the next draw */ } };
+  /** ⚙'s switch turned (on: the marks read afresh; off: one last empty list), or a key or an address saved. */
+  function edgeLinesTurn() { const st = elState(); if (!st) return; st.init = 0; if (!(st.err && st.err.k === 'key' && st.kp === keyPrint(`${edgeConf().url}|${edgeConf().key}`))) st.err = null; st.next = 0; elStar(st); elPut(st); elSoon(EL_WAIT); }
+  /** The key taken off, or another address typed: the Edge that held the lines (conf: as it was) is told once that there are none, or it would go on alerting for them. */
+  function edgeLinesBye(conf) {
+    try { const st = elState(); if (!conf || !conf.key || !st || !st.open) return false; st.rev = Math.max(Date.now(), st.rev + 1, st.took + 1); Object.assign(st, { open: 0, init: 0, kp: '', ids: {}, ans: null, at: 0, err: null, next: 0, sig: '', sigOk: '' }); if (!elPut(st)) return false;
+      return elPost(conf, { v: 1, from: st.from, rev: st.rev, ver: /^[0-9A-Za-z.+-]{1,16}$/.test(VER) ? VER : 'unknown', games: [] }, () => { /* nothing waits on it */ }); } catch { return false; }
+  }
+  /** Whether Edge tells this very line on the phone (in the last list it took, one it can count, its phone alerts on): the browser's own notice of its end is then left out — never the same thing told twice. */
+  function edgeTells(key, e, rec) {
+    try { if (!e || !rec || !edgeLinesOn()) return false; const st = elState(), c = edgeConf(); if (!st || !st.ans || st.ans.phone !== 'on' || st.kp !== keyPrint(`${c.url}|${c.key}`)) return false;
+      const l = edgeLineOf(e, { ...rec, sport: rec.sport || String(key).split(':')[0] }).line, id = l ? elId(key, l) : ''; return !!id && Array.isArray(st.ids[key]) && st.ids[key].includes(id) && !st.ans.cant[`${key}|${id}`]; } catch { return false; }
+  }
+  const elTime = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), elPhone = p => (p === 'off' ? 'its phone alerts are off (Edge → Alerts)' : p === 'none' ? 'Edge has no phone signed up (Edge → Alerts)' : '');
+  /** ⚙'s line under the switch. */
+  function edgeLinesTxt() {
+    const conf = edgeConf(); if (!conf.key) return ''; const on = setNow('edgeLines') !== false, st = elState(), H = '★ lines: '; if (!st) return '';
+    const er = st.err, again = st.next > Date.now() ? ` — asked again ${elTime(st.next)}` : '', bad = !er ? '' : er.k === 'key' ? EDGE_WHY[401] : er.k === 'route' ? `This Edge can't follow lines yet${again}` : er.k === 'version' ? `Edge needs its update${again}` : er.k === 'shape' ? "Edge refused the list's shape (🔧) — sent again when you change a star" : `${er.k === 'rate' ? 'Edge asked to slow down' : er.s ? `Edge couldn't take them (${er.s})` : 'Edge could not be reached'}${again}`;
+    if (!on) return `${H}${st.open ? bad ? `off here, but not told to Edge yet: ${bad}` : 'off — telling Edge' : 'off — none are sent.'}`; if (bad) return H + bad;
+    const n = Object.values(st.g).reduce((q, x) => q + (elOpen(x.start) ? x.lines.length : 0), 0); if (st.star > st.done || !st.init) return n || st.open ? `${H}sending…` : `${H}none starred yet for a game that is on or to come`;
+    if (!st.open || !st.ans) return `${H}none starred for a game that is on or to come`;
+    const c = Object.keys(st.ans.cant).length, m = st.ans.lines; return `${H}${m} at Edge${c ? ` (${c} it can't count)` : ''} · ${elPhone(st.ans.phone) || 'phone alerts on'} · ${elTime(st.at)}`;
+  }
+  const EL_SP = { wnba: 'the WNBA', mlb: 'baseball', ncaabb: 'college baseball' };
+  /** What "Your bets on this game" says of Edge, once it has answered → { row(e): under a line it can't follow, foot: under them all } ('' where there is nothing to say: no key, the switch off, no answer yet, over 12 hours past the start). */
+  function edgeLinesSay(key, M) {
+    const none = { row: () => '', foot: '' };
+    try {
+      if (!edgeLinesOn() || !M || !M.l.length) return none; const st = elState(); if (!st || (!st.at && !st.err)) return none;
+      const g = st.g[key], start = g ? g.start : Math.max(0, ...Object.values(M.rs || {}).map(r => (r && (typeof r.start === 'number' ? r.start : Date.parse(r.start || ''))) || 0)); if (!start || !elOpen(start)) return none;
+      const D = s => `<div class="mbsp">${esc(s)}</div>`, F = s => `<div class="mbh dim">${esc(s)}</div>`, er = st.err && st.err.k, no = er === 'route' ? "not yet — this Edge can't follow lines" : er === 'version' ? 'not yet — Edge needs its update' : er === 'key' ? 'no — Edge refused the key (⚙)' : er === 'shape' ? 'no — Edge refused the list (🔧)' : '';
+      if (no) return { row: () => '', foot: F(`On your phone: ${no}`) }; if (!st.at || !st.ans) return none;
+      const ids = st.ids[key] || [], why = new Map(); let ok = 0, wait = 0;
+      for (const e of M.l) {
+        const rec = M.rs && M.rs[e.r], sp = String(key).split(':')[0], r = rec ? edgeLineOf(e, { ...rec, sport: sp }) : { why: 'what' }, l = r.line, id = l ? elId(key, l) : '', c = l ? st.ans.cant[`${key}|${id}`] : r.why;
+        if (l && !ids.includes(id)) { wait++; continue; } if (!c) { ok++; continue; }
+        why.set(e, `${c === 'sport' && EL_SP[sp] ? `Edge doesn't follow ${EL_SP[sp]} yet` : `Edge can't count this one${c === 'part' ? ` — ESPN has ${l.who === 'player' ? "players' numbers" : 'this number'} by the whole game only` : c === 'stat' ? ' — ESPN has no such number' : c === 'line' ? ' — a quarter line' : c === 'what' ? ' — it follows a number over or under, a spread or a winner' : ''}`}`);
+      }
+      const n = M.l.length, ph = elPhone(st.ans.phone), cnt = ok === n ? (n === 1 ? 'this line' : `all ${n}`) : ok ? `${ok} of these ${n}` : n === 1 ? 'not this line' : 'none of these';
+      return { row: e => (why.has(e) ? D(why.get(e)) : ''), foot: wait === n ? '' : F(ph && ok ? `Edge follows ${cnt}, but ${ph}` : `On your phone: ${cnt}${wait ? ` · ${wait} not at Edge yet` : ''}`) };
+    } catch { return none; }
+  }
+  /** Where a ★ goes, for the words on its buttons. */
+  const mbWhere = () => { try { return edgeLinesOn() ? 'kept in this browser, the line alone sent to your Edge for alerts on your phone' : 'a note in this browser'; } catch { return 'a note in this browser'; } };
+  /** 🔧: counts only — never a line, a name or a game. */
+  function edgeLinesReport() {
+    const conf = edgeConf(), st = conf.key ? elState() : null; if (!st || (!st.n.sent && !Object.keys(st.g).length)) return ''; const g = Object.values(st.g).filter(x => elOpen(x.start)), a = st.ans;
+    return `★ lines to your Edge (1.81): ${setNow('edgeLines') === false ? 'off' : 'on'} · ${g.reduce((q, x) => q + x.lines.length, 0)} open in ${g.length} game${g.length === 1 ? '' : 's'}${a ? ` · ${a.lines} at Edge, ${Object.keys(a.cant).length} it can't count, its phone alerts ${a.phone}` : ''} · ${+st.n.sent || 0} lists sent, ${+st.n.ok || 0} taken, ${+st.n.fail || 0} not${st.err ? ` · now: ${st.err.k}${st.err.s ? ` ${st.err.s}` : ''}` : ''}`;
+  }
+  setTimeout(() => { edgeLinesTick(true); }, 4000); setInterval(() => { edgeLinesTick(); }, 15000 + 7);
 
   /** (1.28) What a Claude call cut off in flight may still be billed: its input, at ~3.5 characters a token (BRIEF_MAX's "600000 chars
    *  ≈ 170k tokens"), at the model's rate for a prompt that size. Nothing for its answer, which never came. */
@@ -33511,7 +33797,7 @@ Answer with the JSON object described by the response format.`;
    * play the line to wait for follows the game (1.61 keeps the first one named and reads Real's line), and the panel never knew whether
    * you had taken one — so it went on naming a further line as if you hadn't. Each waiting total in play now has "☆ I took …" for the line
    * it names (the totals-bar line now, and the line first named — the panel's own lines; since 1.63.2 Real's line now too, kept only as your note — the user's "Yes", Dec 11 2026): a tap keeps that line as one of your bets (1.58's `mine:` — no stake, no
-   * price, nothing sent anywhere), and while you hold a line of that total its row stops naming another line to wait for: it says the line
+   * price; since 1.81 its line goes to your Edge as any ★'s), and while you hold a line of that total its row stops naming another line to wait for: it says the line
    * you took, its chance then and the score, and its chance now by the same tracker — so a game running further says how YOUR line
    * stands, not that a better one is out there. Another tap takes it off; a ★ on a card of the same total and side counts as holding it. */
   const dropWait = new Map(); // `${rec.at}|${qk}` → { t, rec, qk }: the waiting rows on screen, for the tap (tab memory)
@@ -33532,7 +33818,8 @@ Answer with the JSON object described by the response format.`;
   /** "☆ I took Under 5.5" for the row's lines — the totals-bar line now, the line first named here, and (1.63.2) Real's line now. Real's
    *  line in play is never stored but as this: the user, Dec 11 2026, asked whether "I took" should let him note Real's own line, kept only
    *  as his note in this browser — "Yes". So the mark (1.58's `mine:`) keeps the line HE took, Real's or the panel's: the line and side
-   *  only, never a price; like every mark, never sent to Claude, the review, the learners, Edge or the problem log. */
+   *  only, never a price; like every mark, never sent to Claude, the review, the learners or the problem log — and, since 1.81, to Edge as
+   *  every ★ line is (the owner was told and said yes): the line and side, never that it was Real's. */
   function dropTakeHtml(t, rec, qk, tg, fm, bk = null) {
     try {
       const id = `${rec?.at}|${qk}`, lines = [], side = tg ? (tg.over ? 'Over' : 'Under') : fm ? (fm.over ? 'Over' : 'Under') : '';
@@ -33541,7 +33828,7 @@ Answer with the JSON object described by the response format.`;
       if (side && bk && !bk.failed && !bk.none && Number.isFinite(+bk.L) && !tg?.pd?.[+bk.L]) { const L = `${side} ${+bk.L}`, i = lines.findIndex(x => x[0] === L); if (i >= 0) lines[i][1] = 'real'; else lines.push([L, 'real']); } // (1.63.2: Real's line now — the user's "Yes")
       if (!lines.length) return '';
       dropWait.set(id, { t, rec, qk }); if (dropWait.size > 40) dropWait.delete(dropWait.keys().next().value);
-      return `<div class="why small nolog">${lines.map(([L, src]) => `<button class="lnk" data-act="dropTake" data-id="${esc(id)}" data-l="${esc(L)}"${src ? ' data-src="real"' : ''} title="${src ? "Keep Real's line now as one of your bets — a note in this browser only" : 'Keep this line as one of your bets'}: the row then says how it stands and names no other line to wait for">☆ I took ${src ? "Real's " : ''}${esc(L)}</button>`).join(' ')}</div>`;
+      return `<div class="why small nolog">${lines.map(([L, src]) => `<button class="lnk" data-act="dropTake" data-id="${esc(id)}" data-l="${esc(L)}"${src ? ' data-src="real"' : ''} title="${src ? `Keep Real's line now as one of your bets — ${mbWhere()}` : 'Keep this line as one of your bets'}: the row then says how it stands and names no other line to wait for">☆ I took ${src ? "Real's " : ''}${esc(L)}</button>`).join(' ')}</div>`;
     } catch { return ''; }
   }
   /** The tap: keep the line (one of your bets, `W:` ref) or, given the held one's ref, take it off. → whether anything changed. */
@@ -45375,7 +45662,7 @@ Answer with the JSON object described by the response format.`;
       <label class="chk"><input type="checkbox" data-set="sgpYes" ${settings.sgpYes !== false ? 'checked' : ''}> Combo legs as Kalshi's combos list them: a side to win or win by over N, an Over, a player's N+ (Unders and + spreads left out)</label>
       <label class="chk"><input type="checkbox" data-set="second" ${settings.second === true ? 'checked' : ''}> Second opinion — ask Claude for each deep pre-game reading a second time (the same briefing, nothing of the first answer shown), and say where the two differ: who wins, the total, and which picks the second reading's numbers make less likely. About doubles what a deep reading costs, inside the same daily budget; the first reading is on screen meanwhile</label>
       <div class="sec sg">Alerts &amp; saved files</div>
-      <label class="chk"><input type="checkbox" data-set="alerts" ${settings.alerts === true ? 'checked' : ''}> Desktop alerts — while you are not looking at Real's tab (it is behind another tab, or its window is not the one you are in), a browser notification when a reading is ready or its second opinion differs on who wins, and when one of your bets (★) settles. While Real's tab is still the one showing in its window (nothing is read from a hidden tab): also when a bet of yours falls under an even chance, and when late news rules out a player a reading counted on — and when a line you watch (◎) crosses your bar either way, or its main risk jumps. Each once; nothing is sent anywhere</label>
+      <label class="chk"><input type="checkbox" data-set="alerts" ${settings.alerts === true ? 'checked' : ''}> Desktop alerts — while you are not looking at Real's tab (it is behind another tab, or its window is not the one you are in), a browser notification when a reading is ready or its second opinion differs on who wins, and when one of your bets (★) settles. While Real's tab is still the one showing in its window (nothing is read from a hidden tab): also when a bet of yours falls under an even chance, and when late news rules out a player a reading counted on — and when a line you watch (◎) crosses your bar either way, or its main risk jumps. Each once (how a ★ line ended is left to your phone when Edge tells it there); nothing is sent anywhere</label>
       <label class="chk"><input type="checkbox" data-set="watchLog" ${settings.watchLog === true ? 'checked' : ''}> Watch log — the panel keeps what it shows you here (each tab you look at, about every ${Math.round(WL_EVERY / 60000)} minutes, the game's score with it — never ⚙), for ${WL_DAYS} days in this browser; 🔧 <b>Save the watch log</b> puts it in a file with the problem report, for Claude to read through your own view. Nothing is sent anywhere</label>
       <label class="chk"><input type="checkbox" data-set="keepAnswers" ${settings.keepAnswers === true ? 'checked' : ''}> Keep Real's answers — for a replay of the games you open: what Real answers the panel's reads of them (game data only — never its chat, an account page, a price or anything of your sign-in), kept ${RA_DAYS} days in this browser, the newest ${Math.round(RA_MAX / 1e6)} MB at most (less when the panel's other saved data leaves less room — the oldest go first, so save them after a night's games); 🔧 <b>Save Real's answers</b> puts them in a file for Claude Code to replay with agents in Claude's place. With no API key above, the game on screen is gathered as a reading would and followed in play — no reading, nothing spent</label>
       <div class="small dim" data-ra>${raLineHtml()}</div>
@@ -45420,7 +45707,7 @@ Answer with the JSON object described by the response format.`;
     put('[data-spkind]', spendKindTxt(), false);
     put('[data-keyst]', keyStatusTxt(), false);
     put('[data-store]', storeTotalTxt(), false);
-    put('[data-edgest]', edgeStatusTxt(), false);
+    put('[data-edgest]', edgeStatusTxt(), false); put('[data-edgels]', edgeLinesTxt(), false);
     put('[data-ra]', raLineHtml(), true); // (1.64.2: what is kept, and its button — ⚙ is all a panel with no key shows)
     put('[data-fl]', flHtml('set'), true); // (1.65.0 h: the free look above ⚙ with no key — in play, drawn again with the score)
   }
@@ -45428,13 +45715,15 @@ Answer with the JSON object described by the response format.`;
   function edgeSettingsHtml() {
     const conf = edgeConf(), hint = conf.key ? conf.key.slice(-4) : '';
     return `<div class="sec">Edge</div>
-      <div class="small dim">Sends each football, basketball, hockey, baseball and soccer reading's summary — the teams, the projected score, who wins and how likely, when it was read, and this panel's own record for winners, totals and spreads — to your Edge app, which shows it on Auto exits beside a matching Kalshi position. Nothing else goes there: not Real's sign-in, not your API key. Nothing is sent without a key.</div>
+      <div class="small dim">Sends each football, basketball, hockey, baseball and soccer reading's summary — the teams, the projected score, who wins and how likely, when it was read, and this panel's own record for winners, totals and spreads — to your Edge app, which shows it on Auto exits beside a matching Kalshi position. Real's sign-in and your API key never go there, and nothing is sent without a key.</div>
       <div class="small dim">Edge address</div>
       <input type="url" data-edge="url" placeholder="${esc(EDGE_DEFAULT)}" value="${esc(conf.custom ? conf.url : '')}" autocomplete="off">
       <div class="small dim">Edge key — from Edge: Settings → Realora → Create key</div>
       <input type="password" data-edge="key" placeholder="${conf.key ? `saved (…${esc(hint)}) — paste a new one to replace it` : 'rk_…'}" value="" autocomplete="off">
       ${view.edgeBad ? `<div class="small loss">${esc(view.edgeBad)}</div>` : ''}
       <div class="small dim"><span data-edgest>${esc(edgeStatusTxt())}</span>${conf.key ? ' · <button class="btn" data-act="edgeForget">Remove the key</button>' : ''}</div>
+      ${conf.key ? `<label class="chk"><input type="checkbox" data-set="edgeLines" ${settings.edgeLines !== false ? 'checked' : ''}> Send my ★ lines to Edge, for alerts on my phone</label><div class="small dim">Sent: the player or team, the line, over or under, and the game with its start. Never a price, a bet amount or a chance.</div>
+      <div class="small dim" data-edgels>${esc(edgeLinesTxt())}</div>` : '' /* (1.81) */}
       ${conf.key ? `<div class="small dim"><button class="btn" data-act="edgeRecent">Send recent readings now</button> — the newest reading of each game from the last 12 hours and the week ahead (readings saved before the key was set weren't sent)${view.edgeRecent != null ? ` · ${view.edgeRecent ? `sending ${view.edgeRecent}` : 'none to send'}` : ''}</div>` : ''}`;
   }
 
@@ -48563,7 +48852,7 @@ Answer with the JSON object described by the response format.`;
       if (on) try { rkTick(true); } catch { /* the next second */ } // (1.52: an opened fold's every line priced now)
     }
     else if (a === 'edgeRecent') { view.edgeRecent = edgeSendRecent(); view.settingsRedraw = true; render(); }
-    else if (a === 'edgeForget') { const e = gv(EDGE_STORE, null) || {}; gs(EDGE_STORE, { url: e.url || '' }); gs(EDGE_STATUS, null); view.edgeBad = ''; view.settingsRedraw = true; render(); }
+    else if (a === 'edgeForget') { const e = gv(EDGE_STORE, null) || {}; edgeLinesBye(edgeConf()); /* (1.81: Edge is told there are no ★ lines, before its key goes) */ gs(EDGE_STORE, { url: e.url || '' }); gs(EDGE_STATUS, null); view.edgeBad = ''; view.settingsRedraw = true; render(); }
     else if (a === 'closeRecord') { view.record = false; view.lrOpen = false; render(); }
     else if (a === 'learnFile') { if (learnerFile()) { view.learnFiled = Date.now(); render(); setTimeout(render, 4200); } else copyTxt(learnerCopyTxt(), () => { view.learnCopied = Date.now(); render(); setTimeout(render, 4200); }); } // (1.58: the learner as a file; a browser that won't download gets the copy)
     else if (a === 'learnBack') { view.lrOpen = !view.lrOpen; view.lrMsg = null; render(); } // (1.58: put the learner back from a copy)
@@ -48598,6 +48887,7 @@ Answer with the JSON object described by the response format.`;
     saveSettings();
     if (k === 'cheap') { bglKick(); d2Draw(true); } // (1.56)
     if (k === 'rail') { icOff = false; icLost = []; icLook(); }
+    if (k === 'edgeLines') { edgeLinesTurn(); render(); } // (1.81: on — the open ★ lines go; off — one last empty list)
     if (k === 'phone') { phoneApply(); fitBody(); } // (1.62: the phone layout, at once — 1.62.1: the button alone goes with it at the page's next look, once ⚙ is shut)
     if (k === 'kalshiClock' && settings.kalshiClock !== true) kalshiStop(); // (1.29.2: off — nothing more asked, nothing of Kalshi's kept, at once)
     if (/^(auto|together|learn|learnAuto|learnPerDay|dailyBudget|deep|saver)$/.test(k)) bgKick(); // (1.28: the background reader looks again — on, or stops what it no longer may do)
@@ -48609,11 +48899,11 @@ Answer with the JSON object described by the response format.`;
     view.edgeBad = '';
     if (el.dataset.edge === 'url') {
       if (v && !edgeOrigin(v)) view.edgeBad = 'The Edge address has to start with https://';
-      else gs(EDGE_STORE, { ...e, url: v ? edgeOrigin(v) : '' });
+      else { const was = edgeConf(); if ((edgeOrigin(v) || EDGE_DEFAULT) !== was.url) edgeLinesBye(was); /* (1.81: the Edge left behind is told there are no ★ lines) */ gs(EDGE_STORE, { ...e, url: v ? edgeOrigin(v) : '' }); edgeLinesTurn(); }
     } else if (el.dataset.edge === 'key') {
       el.value = '';
       if (v && !EDGE_KEY_RE.test(v)) view.edgeBad = "That isn't an Edge key (it starts with rk_) — copy it again from Edge's Settings → Realora.";
-      else if (v) { gs(EDGE_STORE, { ...e, key: v }); gs(EDGE_STATUS, null); }
+      else if (v) { gs(EDGE_STORE, { ...e, key: v }); gs(EDGE_STATUS, null); edgeLinesTurn(); }
     }
     view.settingsRedraw = true; // (⚙'s own change: drawn again)
     render();
@@ -52619,14 +52909,14 @@ Answer with the JSON object described by the response format.`;
   /** Not looking at Real's tab: it is behind another tab, or its window is not the one in use (review: "hidden" alone left the two
    *  alerts that are found only while the tab is showing — late news, a bet slipping — with no way to be sent). */
   const alertAway = () => { try { return !!document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus()); } catch { return false; } };
-  function alertSend(id, title, text) {
+  function alertSend(id, title, text, hush = false) { // (1.81) hush: told, but not shown here — Edge tells this very line on the phone (edgeTells)
     icHear(id, title, text); // (1.79.0: the folded panel's button says it too — whatever ⚙ says of the browser's notices)
     try {
       if (setNow('alerts') !== true || typeof GM_notification !== 'function' || !id) return false;
       const A = gv(AL_KEY, null) || {}, now = Date.now(); if (A[id]) return false;
       for (const k of Object.keys(A)) if (!(now - +A[k] < AL_LIFE)) delete A[k];
       A[id] = now; gs(AL_KEY, A); // (marked whether shown or not: what the panel said on screen is never repeated as an alert later)
-      if (!alertAway()) return false;
+      if (hush || !alertAway()) return false;
       GM_notification({ title: `Real Predictor — ${title}`, text: String(text || '').replace(/\s+/g, ' ').slice(0, 220), timeout: 20000, onclick: () => { try { window.focus(); } catch { /* the browser decides */ } } });
       return true;
     } catch { return false; }
@@ -52641,8 +52931,9 @@ Answer with the JSON object described by the response format.`;
    *  • have their own record (`mybets`: won / lost / push, what they said, by sport, the last 60) — 📈 says how the lines you chose did
    *    beside everything the panel showed;
    *  • mark the other side: a card on the opposite side of a bet you hold says "against your bet".
-   * A mark is a note of yours in this browser: no stake, no price, no odds — and nothing is sent anywhere, to Real least of all
-   * (GET only stands: the panel never places, reads or touches a bet). Results come from the same settlement as every pick
+   * A mark is a note of yours in this browser: no stake, no price, no odds — and nothing of it goes to Real (GET only stands: the panel
+   * never places, reads or touches a bet), nor anywhere else but, since 1.81, its line to your own Edge for alerts on your phone
+   * (edgeLineOf: the player or side, the line, over or under and the game, never the mark's chance; ⚙ turns it off). Results come from the same settlement as every pick
    * (settled.firm / the review, by ref), else from the tracker once the game is over. */
   const MB_DAYS = 5, MB_REC = 'mybets', MB_LAST = 60;
   const mbKeyOf = key => `mine:${key}`;
@@ -52653,7 +52944,7 @@ Answer with the JSON object described by the response format.`;
     const v = gv(mbKeyOf(key), null), M = v && Array.isArray(v.l) ? v : { l: [], rs: {} }; M.rs ||= {};
     mbMemo = { key, at: Date.now(), v: M }; return M;
   }
-  function mbSave(key, M) { mbMemo = { key: '', at: 0, v: null }; try { if (M.l.length) { M.at = Date.now(); gs(mbKeyOf(key), M); } else GM_deleteValue(mbKeyOf(key)); } catch { /* the mark is lost with the tab */ } }
+  function mbSave(key, M) { mbMemo = { key: '', at: 0, v: null }; try { if (M.l.length) { M.at = Date.now(); gs(mbKeyOf(key), M); } else GM_deleteValue(mbKeyOf(key)); } catch { /* the mark is lost with the tab */ } try { edgeLinesSee(key, M); } catch { /* (1.81) the list is made from the marks again before each send */ } }
   const mbIdx = (M, recAt, ref) => M.l.findIndex(e => +e.r === +recAt && e.ref === ref);
   /** A reading this tab holds, by its time — the slots' readings, the ones they replaced (the Live board lists their lines too) and the one on screen. */
   const mbRecOf = recAt => [...Object.values(cur.preds || {}).flatMap(r => (r ? [r, ...(r.earlier || [])] : [])), cur.data, ...biWasRecs()].find(x => x && +x.at === +recAt) || null; // (1.65.0 (c): and the lines kept for a player back — biWas)
@@ -52764,13 +53055,13 @@ Answer with the JSON object described by the response format.`;
   function mbHtml() {
     try {
       const M = mbLoad(); if (!M.l.length) return '';
-      const on = !!cur.game && (isLive(cur.game) || playedOut(cur.game));
+      const on = !!cur.game && (isLive(cur.game) || playedOut(cur.game)), el = edgeLinesSay(cur.key, M); // (1.81: whether Edge follows each on your phone)
       const rows = M.l.map(e => {
         const x = mbRow(M, e); let st = null; if (x && on) { try { st = liveOf(x[0], x[1], x[2]); } catch { st = null; } }
         if (st && !st.done && isLive(cur.game)) st = trdOwnSt(st, x[2]); // (1.68.0 (h): a ★ kept on an older reading — a player's prop, a team's count — read its way by its own record in this tab: trdOwn)
         const res = e.res || mbDone(st && st.done), pctNow = !res && st && Number.isFinite(st.p) && isLive(cur.game) ? lcAdj(Math.round(st.p * 100)) : null;
-        return `<div class="mbr${res ? ` ${res}` : ''}"><span class="mbs">★</span><span class="mbt">${x ? sxWayLeg(e.x, x[0], x[1], x[2], !!x[0].promoted) : esc(e.x)}</span><span class="dim small">${mbmTook(e) /* (1.67.0 (k): the moment you took it — mbmTook) */}</span><span class="sp"></span>${res ? `<span class="${res === 'won' ? 'over' : res === 'lost' ? 'loss' /* (1.70.7 F7: lost in red, not the orange of under your bar) */ : 'dim'}">${res === 'won' ? '✓ won' : res === 'lost' ? '✗ lost' : 'push'}</span>` : pctNow != null ? `<span class="conf ${confClass(pctNow)}" title="Its chance now, as the Live board prices it">${pctNow}%</span>` : ''}${e.f ? '' : `<button class="mbx" data-act="mbTog" data-r="${esc(e.ref)}" data-at="${esc(e.r)}" title="Take the mark off">×</button>`}</div>${!res && st && st.nums && pctNow != null ? trdWarnHtml(st.nums, e.x, true, pctNow) : ''}${!res && st && pctNow != null ? mbmPath(e, st, pctNow) : ''}${res ? '' : `${ndHtml(e, x, st)}${spHtml(e, M, pctNow)}`}`; }); // (1.67.0 (k): its chance since you took it — mbmPath) // (1.66.0 (b): the number running against your line — trdWarnHtml, inside the ★ box) // (1.65.0 (c): the stop point under the row — spHtml) // (1.66.1 (b): what it needs — ndHtml, beside the stop point) // (1.66.1, CLE @ ORL watched: a line marked in play said the reading's "74% when you took it" beside the tile's "you took ORL +6.5 at 66%" — its chance as you took it, e.cn, and where the game was: mbmTook says it)
-      return `<div class="mbbox nolog"><div class="mbh"><b>Your bets on this game</b> <span class="dim">(${M.l.length})</span></div>${rows.join('')}</div>`;
+        return `<div class="mbr${res ? ` ${res}` : ''}"><span class="mbs">★</span><span class="mbt">${x ? sxWayLeg(e.x, x[0], x[1], x[2], !!x[0].promoted) : esc(e.x)}</span><span class="dim small">${mbmTook(e) /* (1.67.0 (k): the moment you took it — mbmTook) */}</span><span class="sp"></span>${res ? `<span class="${res === 'won' ? 'over' : res === 'lost' ? 'loss' /* (1.70.7 F7: lost in red, not the orange of under your bar) */ : 'dim'}">${res === 'won' ? '✓ won' : res === 'lost' ? '✗ lost' : 'push'}</span>` : pctNow != null ? `<span class="conf ${confClass(pctNow)}" title="Its chance now, as the Live board prices it">${pctNow}%</span>` : ''}${e.f ? '' : `<button class="mbx" data-act="mbTog" data-r="${esc(e.ref)}" data-at="${esc(e.r)}" title="Take the mark off">×</button>`}</div>${!res && st && st.nums && pctNow != null ? trdWarnHtml(st.nums, e.x, true, pctNow) : ''}${!res && st && pctNow != null ? mbmPath(e, st, pctNow) : ''}${res ? '' : `${ndHtml(e, x, st)}${spHtml(e, M, pctNow)}${el.row(e)}`}`; }); // (1.67.0 (k): its chance since you took it — mbmPath) // (1.66.0 (b): the number running against your line — trdWarnHtml, inside the ★ box) // (1.65.0 (c): the stop point under the row — spHtml) // (1.66.1 (b): what it needs — ndHtml, beside the stop point) // (1.66.1, CLE @ ORL watched: a line marked in play said the reading's "74% when you took it" beside the tile's "you took ORL +6.5 at 66%" — its chance as you took it, e.cn, and where the game was: mbmTook says it)
+      return `<div class="mbbox nolog"><div class="mbh"><b>Your bets on this game</b> <span class="dim">(${M.l.length})</span></div>${rows.join('')}${M.l.every(e => e.res) ? '' : el.foot}</div>`;
     } catch (e) { noteOnce('Your bets could not be drawn', errLine(e)); return ''; }
   }
   /* 1.65.0 (c) — the stop point on your ★ lines (an agent that replayed STO @ LSU, Dec 15: at halftime the Spread tile offered "STO +48.5
@@ -53276,7 +53567,7 @@ Answer with the JSON object described by the response format.`;
       R.last.push([Date.now(), sport, String(e.x || '').slice(0, 140), e.c ?? null, e.res]); }
     R.last = R.last.slice(-MB_LAST);
     if (!gsOk(MB_REC, R)) return false;
-    for (const e of todo) { if (e.res !== 'push') alertSend(`mb|${key}|${e.r}|${e.ref}`, e.res === 'won' ? 'your bet won' : 'your bet lost', `${e.res === 'won' ? '✓' : '✗'} ${e.x}${F.lab ? ` · ${F.lab}` : ''}`); }
+    for (const e of todo) { if (e.res !== 'push') alertSend(`mb|${key}|${e.r}|${e.ref}`, e.res === 'won' ? 'your bet won' : 'your bet lost', `${e.res === 'won' ? '✓' : '✗'} ${e.x}${F.lab ? ` · ${F.lab}` : ''}`, edgeTells(key, e, F.rs && F.rs[e.r])); }
     return true;
   }
   /** Every half minute: the game on screen is over → its held lines the tracker has settled are marked (and filed); old marks are let go once a tab. */
@@ -53289,7 +53580,7 @@ Answer with the JSON object described by the response format.`;
       if (isLive(g) && setNow('alerts') === true) { const Ml = mbLoad(key); let ch = false; // (1.58: one of your bets under an even chance — one alert a line)
         for (const e of Ml.l) { if (e.res || e.sl || !(+e.c >= 60)) continue; const x = mbRow(Ml, e); if (!x) continue; let st = null; try { st = liveOf(x[0], x[1], x[2]); } catch { st = null; }
           if (st && !st.done && Number.isFinite(st.p) && Math.round(st.p * 100) < AL_SLIP) { e.sl = 1; ch = true; alertSend(`sl|${key}|${e.r}|${e.ref}`, 'one of your bets is slipping', `${e.x} — ${Math.round(st.p * 100)}% now (${e.cn ?? e.c}% when you took it)${Ml.lab ? ` · ${Ml.lab}` : ''}`); }
-          else if (st && st.done === 'lost') { e.sl = 1; ch = true; alertSend(`sl|${key}|${e.r}|${e.ref}`, 'one of your bets is lost', `${e.x} — lost now${st.txt ? ` (${String(st.txt).replace(/^Live:\s*/, '')})` : ''} (${e.cn ?? e.c}% when you took it)${Ml.lab ? ` · ${Ml.lab}` : ''}`); } } // (second review of 1.64.5: a player gone — fouled out, subbed off — settles his line at once, with no slipping in between)
+          else if (st && st.done === 'lost') { e.sl = 1; ch = true; alertSend(`sl|${key}|${e.r}|${e.ref}`, 'one of your bets is lost', `${e.x} — lost now${st.txt ? ` (${String(st.txt).replace(/^Live:\s*/, '')})` : ''} (${e.cn ?? e.c}% when you took it)${Ml.lab ? ` · ${Ml.lab}` : ''}`, edgeTells(key, e, Ml.rs[e.r])); } } // (second review of 1.64.5: a player gone — fouled out, subbed off — settles his line at once, with no slipping in between)
         if (ch) mbSave(key, Ml); }
       if (!playedOut(g)) return;
       mbMemo = { key: '', at: 0, v: null }; // (review: fresh from storage — another tab may have settled it this second)
@@ -54717,6 +55008,8 @@ Answer with the JSON object described by the response format.`;
     return L.join('\n');
   }
   /* — desktop alerts (⚙ "Desktop alerts", off by default; alertSend: only while you are away from Real's tab, each once) — */
+  /** (1.81) A list's leg that is one of your ★ lines at Edge, wherever its ★ was tapped: its end is told on the phone. */
+  const mxEdgeTells = (g, ref) => { try { const row = sgpRow(g.rec, ref); return !!row && edgeTells(g.key, { p: row[1] ? 1 : 0, a: row[0].promoted ? 1 : 0, t: row[2] }, { ...g.rec, sport: g.rec.sport || g.sport }); } catch { return false; } };
   /** (F8) From a drawing of the list: a leg lost (in play, or settled in the last 6 hours), a combo one leg from winning. */
   function mxAlerts(s, games, legs, combos, now = Date.now()) {
     if (setNow('alerts') !== true) return 0;
@@ -54724,7 +55017,7 @@ Answer with the JSON object described by the response format.`;
     for (const l of legs) {
       const g = games[l.gi], { v, lv } = mxLegSt(l, games); if (v !== 'lost' || !g || !g.rec) continue;
       const at = +(g.rec.settled && g.rec.settled.at) || +(g.rec.graded && g.rec.graded.at) || 0; if (!(lv && lv.done) && !(at && now - at < MX_LOST)) continue;
-      if (alertSend(`ml|x|${g.key}|${g.rec.at}|${l.ref}`, 'a leg lost', `${g.label}: ${mxLegWords(l, games)} — lost (${name})`)) n++;
+      if (alertSend(`ml|x|${g.key}|${g.rec.at}|${l.ref}`, 'a leg lost', `${g.label}: ${mxLegWords(l, games)} — lost (${name})`, mxEdgeTells(g, l.ref))) n++;
     }
     for (const x of combos) {
       let won = 0, lost = false; const open = [];
@@ -55065,7 +55358,7 @@ Answer with the JSON object described by the response format.`;
     const L = (legs || []).filter(l => mxStarOk(l, games)); if (!L.length) return '';
     const all = L.every(l => { try { return mxMine(l, games[l.gi]); } catch { return false; } });
     if (all && !L.some(l => mxTapMade(l, games[l.gi]))) return `<span class="nolog"><span class="dim small" title="Each one marked on its own card — its ★ there takes it off">★ ${esc(lab)} — your bets</span></span>`; // (marked by hand, each on its card: nothing here to take off)
-    return `<span class="nolog"><button class="${cls}" data-act="${act}"${sig ? ` data-k="${esc(sig)}"` : ''} aria-pressed="${all}" title="${all ? 'Your bets (★) — tap to take off the marks this button made (one you marked on its card, or one already counted in your record, stays)' : 'Mark them as your bets (★) — a note in this browser: each game\'s own strip, its stop point and its trend warning follow them'}">${all ? `★ ${esc(lab)} marked` : `☆ Mark ${esc(lab)}`}</button></span>`;
+    return `<span class="nolog"><button class="${cls}" data-act="${act}"${sig ? ` data-k="${esc(sig)}"` : ''} aria-pressed="${all}" title="${all ? 'Your bets (★) — tap to take off the marks this button made (one you marked on its card, or one already counted in your record, stays)' : `Mark them as your bets (★) — ${mbWhere()}: each game's own strip, its stop point and its trend warning follow them`}">${all ? `★ ${esc(lab)} marked` : `☆ Mark ${esc(lab)}`}</button></span>`;
   }
   /** One mark as a card's ☆ makes it (mbToggle's), for a list game's own reading: its row, its words, its chance — in play, its chance now
    *  as the list shows it, the score and the moment — and `o` (made by the one tap). Review of 1.68.0 (c): the chance, the score and the
