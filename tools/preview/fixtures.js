@@ -311,7 +311,7 @@ function deepLines(fx, pg, team, one = false) {
       if (dnp(i)) { out.push({ p, sv: [], min: 0, started: false, dnp: true }); return; }
       const j = live.indexOf(p), P = pts[j], x = hoopShoot(P, r), min = Math.max(8, Math.round(36 - i * 3 + (r() - 0.5) * 8));
       const reb = Math.round(p._line[1] * (0.45 + 1.1 * r())), ast = Math.round(p._line[2] * (0.45 + 1.1 * r())), stl = r() < 0.4 ? 0 : r() < 0.8 ? 1 : 2, blk = p.position === 'C' ? Math.floor(r() * 3) : r() < 0.75 ? 0 : 1, to = Math.round(r() * (i < 4 ? 3.4 : 1.6));
-      out.push({ p, x: { ...x, pts: P, ast }, min, started: roleNew(fx, pg, team) ? i < 4 || i === 5 : i < 5, dnp: false, sv: [['min', min], ['pts', P], ['reb', reb], ['ast', ast], ['fg', `${x.fgm}/${x.fga}`], ['3fg', `${x.t3}/${x.tpa}`], ['fts', `${x.ftm}/${x.fta}`], ['stl', stl], ['blk', blk], ['to', to], ['pf', Math.floor(r() * 4)]] });
+      out.push({ p, x: { ...x, pts: P, ast }, min, started: roleNew(fx, pg, team) ? i < 4 || i === 5 : i < 5, dnp: false, sv: [['min', min], ['pts', P], ['reb', reb], ['ast', ast], ['fg', `${x.fgm}/${x.fga}`], ['3fg', `${x.t3}/${x.tpa}`], ['fts', `${x.ftm}/${x.fta}`], ['stl', stl], ['blk', blk], ['to', to], ['pf', Math.floor(r() * 4)], ['oreb', Math.round(reb * 0.22)], ['dreb', reb - Math.round(reb * 0.22)]] });
     });
   } else if (sp === 'nhl') {
     const sk = mine.filter(p => p.position !== 'G'), gl = mine.filter(p => p.position === 'G'), gs = spreadOver(us, sk.length, r, sk.map(p => 0.4 + p._line[0])), as = sk.map(() => 0);
@@ -349,8 +349,8 @@ function deepTeamBox(fx, pg, teamId) {
   const L = team ? deepLines(fx, pg, team).filter(x => !x.dnp) : null, sum = lab => L.reduce((s, x) => s + (+(x.sv.find(v => v[0] === lab) || [])[1] || 0), 0);
   const pair = lab => L.reduce((s, x) => { const v = String((x.sv.find(q => q[0] === lab) || [])[1] || '0/0').split('/'); return [s[0] + +v[0], s[1] + +v[1]]; }, [0, 0]).join('/');
   if (HOOP(sp)) {
-    if (L) return [['fg', pair('fg')], ['3fg', pair('3fg')], ['fts', pair('fts')], ['reb', sum('reb')], ['ast', sum('ast')], ['stl', sum('stl')], ['blk', sum('blk')], ['to', sum('to')], ['pf', sum('pf')]];
-    const x = hoopShoot(us, r); return [['fg', `${x.fgm}/${x.fga}`], ['3fg', `${x.t3}/${x.tpa}`], ['fts', `${x.ftm}/${x.fta}`], ['reb', Math.round(40 + r() * 10)], ['ast', Math.round(22 + r() * 8)], ['stl', Math.round(5 + r() * 5)], ['blk', Math.round(3 + r() * 4)], ['to', Math.round(10 + r() * 6)], ['pf', Math.round(17 + r() * 6)]];
+    if (L) return [['fg', pair('fg')], ['3fg', pair('3fg')], ['fts', pair('fts')], ['reb', sum('reb')], ['ast', sum('ast')], ['stl', sum('stl')], ['blk', sum('blk')], ['to', sum('to')], ['pf', sum('pf')], ['oreb', sum('oreb')], ['dreb', sum('dreb')]];
+    const x = hoopShoot(us, r), rb = Math.round(40 + r() * 10); return [['fg', `${x.fgm}/${x.fga}`], ['3fg', `${x.t3}/${x.tpa}`], ['fts', `${x.ftm}/${x.fta}`], ['reb', rb], ['ast', Math.round(22 + r() * 8)], ['stl', Math.round(5 + r() * 5)], ['blk', Math.round(3 + r() * 4)], ['to', Math.round(10 + r() * 6)], ['pf', Math.round(17 + r() * 6)], ['oreb', Math.round(rb * 0.24)], ['dreb', rb - Math.round(rb * 0.24)]]; // (1.78.0: the two that add up to it)
   }
   if (sp === 'nhl') {
     const ppo = Math.floor(1 + r() * 4), ppg = Math.min(us, ppo, Math.floor(r() * 2.2));

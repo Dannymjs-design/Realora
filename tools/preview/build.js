@@ -163,6 +163,15 @@ V('sx-part-side', 'sxa', '🔍 (1.78.0) A side\'s 1st-quarter margin, the whole 
 V('sx-part-nhl', 'sxa', '🔍 (1.78.0) A skater\'s 1st period in front of his whole game.', true);
 V('sx-part-nfl', 'sxa', '🔍 (1.78.0) A receiver\'s 1st half in front of his whole game.', true);
 V('sx-part-soccer', 'sxa', '🔍 (1.78.0) A forward\'s 1st half in front of his whole match.', true);
+V('sx-split-nba', 'sxsum', '🔍 (1.78.0) A game total as the sum it is: this side\'s points at the foot of each bar, the other\'s on top; a game tapped.', true);
+V('sx-split-nhl', 'sxsum', '🔍 (1.78.0) The same for hockey goals, 20 games.', true);
+V('sx-split-soccer', 'sxsum', '🔍 (1.78.0) The same for soccer goals.', true);
+V('sx-split-part', 'sxsum', '🔍 (1.78.0) A 1st quarter\'s total split the same, the whole game behind.', true);
+V('sx-split-reb', 'sxsum', '🔍 (1.78.0) A side\'s rebounds, defensive and offensive, over its tries, made and missed.', true);
+V('sx-split-yds', 'sxsum', '🔍 (1.78.0) A side\'s yards: passing and rushing.', true);
+V('sx-split-pts', 'sxsum', '🔍 (1.78.0) A scorer\'s points: twos, threes, free throws.', true);
+V('sx-split-tb', 'sxsum', '🔍 (1.78.0) A batter\'s total bases by the hit they came off.', true);
+V('sx-split-tennis', 'sxsum', '🔍 (1.78.0) A match\'s total games: his and the other player\'s.', true);
 V('sx-hover', 'sxa', '🔍 (1.78.0) A bar under the mouse: the line over the chart says that game.', false);
 V('sx-saved', 'sxm', '🔍 (1.77.0) The first page with pages saved by the star: tonight\'s first.', true);
 V('sx-saved-page', 'sxm', '🔍 (1.77.0) A saved page opened again: the star says Saved.', true);
@@ -562,6 +571,27 @@ async function sxaScenario(B, device) {
   return S;
 }
 
+/** (1.78.0) The stat explorer's sums in their parts: each opened from the recent lookups, its stat picked, a bar tapped. Nothing read by Claude. */
+async function sxsScenario(B, device) {
+  const T = FX.TEAMS, mk = (sport, id) => FX.makeGame({ sport, id, away: T[sport][0], home: T[sport][1], T0, deep: true }), G = { nba: mk('nba', 880421), nhl: mk('nhl', 880422), soccer: mk('soccer', 880423), nfl: mk('nfl', 880424) }, at = Date.now() - 3600e3, X = FX.SOLO;
+  const side = g => ({ k: 't', sp: g.sport, id: String(g.a.id), n: g.a.name, key: g.a.key, tid: String(g.a.id), at }), own = sp => ({ k: 'p', sp, id: String(X[sp].id), n: X[sp].n, ...(X[sp].tid ? { key: X[sp].key, tid: String(X[sp].tid) } : {}), at }), p = G.nba.players.filter(x => x.teamId === G.nba.a.id && x.position === 'F')[0];
+  const who = { nba: side(G.nba), nhl: side(G.nhl), soccer: side(G.soccer), nfl: side(G.nfl), pts: { k: 'p', sp: 'nba', id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: G.nba.a.key, tid: String(G.nba.a.id), at }, mlb: own('mlb'), tennis: own('tennis') };
+  const S = await H.session(B, { device, games: Object.values(G), store: { settings: { ...SETTINGS, auto: false }, sxRecent: Object.values(who), exSeen: { agree: Date.now() - 2 * 3600e3, sx: Date.now() - 2 * 3600e3 } } });
+  const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || ''), steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 1500; }, ms, 300); };
+  const go = async sel => { const ok = await H.click(S.page, sel); if (!ok) console.log(`   (the sums: ${sel} not found)`); await H.sleep(250); await steady(); return ok; }, bar = async n => { await H.inRoot(S.page, (r, n) => { const L = [...r.querySelectorAll('[data-sxp="ch"] rect.hit')], b = L[L.length - n]; if (b) b.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); }, n); await H.sleep(300); await steady(); };
+  const top = async sel => { await H.inRoot(S.page, (r, sel) => { const b = r.querySelector('.body'), e = sel && r.querySelector(sel); b.scrollTop = e ? e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop - 60 : 0; }, sel || ''); await H.sleep(300); };
+  try {
+    await S.open(G.nba, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S);
+    for (const [v, k, lens, st, win, pt] of [['nba', 'nba', 'game', 'tot', 'l10'], ['part', 'nba', 'game', 'tot', 'l10', 'q1'], ['reb', 'nba', 'for', 'reb', 'l10'], ['nhl', 'nhl', 'game', 'tot', 'l20'], ['soccer', 'soccer', 'game', 'tot', 'l20'], ['yds', 'nfl', 'for', 'yds', 'l10'], ['pts', 'pts', '', 'pts', 'l20'], ['tb', 'mlb', '', 'tb', 'l20'], ['tennis', 'tennis', '', 'tg', '']]) {
+      if (!wanted(`sx-split-${v}`, device)) continue; await toSearch(S); await steady(); if (!(await H.clickText(S.page, '[data-act="sxPick"]', new RegExp(who[k].n)))) console.log(`   (the sums: no recent lookup ${who[k].n})`); await H.sleep(300); await steady();
+      if (lens) await go(`[data-act="sxLens"][data-v="${lens}"]`); if (!(await H.has(S.page, `[data-act="sxStat"][data-v="${st}"]`))) await go('[data-act="sxStat"][data-v="more"],[data-act="sxTabs"]'); await go(`[data-act="sxStat"][data-v="${st}"]`); if (win) await go(`[data-act="sxWin"][data-v="${win}"]`);
+      if (pt) { await H.inRoot(S.page, (r, k) => { const e = r.querySelector('select[data-sxf="part"]'); if (e) { e.value = k; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } }, pt); await H.sleep(300); await steady(); }
+      await bar(3); await top('[data-sxp="kp"]'); await capture(S, `sx-split-${v}`, { wait: 700 }); await top();
+    }
+  } finally { await S.close(); }
+  return S;
+}
+
 /** (1.77.0) The stat explorer's four: six sides and six players in the recent lookups, the sides' games made with `clash: true` (fixtures.js), a page or two of each. Nothing read by Claude. */
 async function sxmScenario(B, device) {
   const T = FX.TEAMS, mk = (sport, id) => FX.makeGame({ sport, id, away: T[sport][0], home: T[sport][1], T0, deep: true, clash: true }), G = { nba: mk('nba', 880411), nhl: mk('nhl', 880412), soccer: mk('soccer', 880413), nfl: mk('nfl', 880414), ncaam: mk('ncaam', 880415) }, at = Date.now() - 3600e3, X = FX.SOLO;
@@ -795,6 +825,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('sx', device)) jobs.push([`the stat explorer (${device})`, () => sxScenario(B, device)]);
     if (scenWanted('sxs', device)) jobs.push([`the stat explorer, other sports (${device})`, () => sxsScenario(B, device)]); // (1.71.3)
     if (scenWanted('sxp', device)) jobs.push([`the stat explorer's Stats page (${device})`, () => sxpScenario(B, device)]); // (1.75.0)
+    if (scenWanted('sxsum', device)) jobs.push([`the stat explorer's sums in their parts (${device})`, () => sxsScenario(B, device)]); // (1.78.0)
     if (scenWanted('sxa', device)) jobs.push([`the stat explorer's moments, whole games, mouse and pictures (${device})`, () => sxaScenario(B, device)]); // (1.78.0)
     if (scenWanted('sxm', device)) jobs.push([`the stat explorer's old lines, star, changes and clash (${device})`, () => sxmScenario(B, device)]); // (1.77.0)
   }
