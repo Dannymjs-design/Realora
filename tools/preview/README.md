@@ -78,6 +78,10 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `sx-stats-player`, `sx-stats-player-open`, `sx-stats-player-vs` (1.75.0) | the Stats page beside the chart, an NBA player's: his season's numbers with their place in the league, his last 5 and 10, the last meetings with the side he plays next; further down with two of its buttons tapped (his share of his side's, how he scores) and a game opened under its row; his games against one side only |
 | `sx-stats-team`, `sx-stats-nhl-team`, `sx-stats-nfl-team`, `sx-stats-soccer-team`, `sx-stats-mls-team`, `sx-stats-mlb-team` (1.75.0) | a side's Stats page in five sports (soccer's twice: MLS plays a cup beside its league): its record, home and away, what it scores and lets in, the NHL's shoot-outs and overtimes among the first |
 | `sx-stats-goalie`, `sx-stats-qb`, `sx-stats-soccer`, `sx-stats-mlb`, `sx-stats-pitcher`, `sx-stats-college`, `sx-stats-wnba`, `sx-stats-tennis`, `sx-stats-golf`, `sx-stats-ufc` (1.75.0) | the Stats page of a goalie, a quarterback, a forward (soccer), a batter, a pitcher, a men's college player, a WNBA player, a tennis player, a golfer (his last tournaments) and a fighter (his whole career) |
+| `sx-lines-nba`, `sx-lines-nfl`, `sx-lines-nhl`, `sx-lines-soccer`, `sx-lines-mlb` (1.77.0) | a side's page with "Each game's own line" on: every past game against the total (the NFL's: the spread) Real had for that game, the white tick across its bar; but for the MLB's, one game tapped that says why it went over or under |
+| `sx-saved`, `sx-saved-page` (1.77.0) | 🔍's first page with five pages kept by the star, tonight's first; one of them opened again, its star "Saved" |
+| `sx-role-nba`, `sx-role-nhl`, `sx-role-soccer`, `sx-role-mlb`, `sx-role-nfl`, `sx-role-tennis` (1.77.0) | what changed for a player, marked under his bars: became a starter (tapped), put on the power play, came into the eleven, moved up the order, back after three games missed, another surface |
+| `sx-clash-nba`, `sx-clash-nhl`, `sx-clash-nfl`, `sx-clash-soccer`, `sx-clash-college`, `sx-clash-stats` (1.77.0) | the clash card on a side's page (and an NHL side's Stats page): where the next game's two sides meet at the ends of Real's season ranks |
 
 How the games list's own states are reached — each one the script can really be in, none drawn by hand:
 - `list-queue`: the stand-in reads the list's first games, then its calls are held (`S.stall`, let go by `S.release`) so four stay in flight
@@ -112,6 +116,10 @@ How the games list's own states are reached — each one the script can really b
 - `sx-stats-*` (1.75.0) come from a session of their own too (`sxpScenario`): every one of them is in the recent lookups it starts with (`sxRecent`), is
   opened from there and turned to Stats by its own switch, which then stays for the next one. The batter is `SOLO.mlb`; the NBA players' season averages, places
   in the league and one award are `deepRanks`' (made up). `-open` taps two of the page's buttons (one made-up read each) and the day of his most points.
+
+- `sx-lines-*`, `sx-saved*`, `sx-role-*`, `sx-clash-*` (1.77.0) come from a session of their own (`sxmScenario`): five deep games made with `clash: true` (880411–880415: the rows of their sides'
+  season ranks that meet are `CLASH`'s in `fixtures.js`), six sides and six players in the recent lookups. The deep games' newest 20 carry a total and, in basketball and football, a spread (`lineOf`), and a few
+  players a change in their season (`ROLE_N` / `roleNew`, the batter's place in the order, the tight end's missed games, the tennis player's surfaces); none of their numbers is another for it.
 
 **Not covered yet**: tennis, golf, UFC (but for the explorer's), baseball and the other leagues' own views (the stand-in Claude has no reading for golf or UFC, and
 baseball's watch was never built); the waiting-for-sign-in state (with no sign-in the panel doesn't draw yet); the
