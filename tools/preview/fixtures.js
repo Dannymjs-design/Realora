@@ -78,7 +78,7 @@ function makePlayers(sport, team, side, rand) {
 /** One made-up game. o: { sport, id, away, home (team objects), T0 (its start, ms), seed } */
 function makeGame(o) {
   const S = SPORTS[o.sport], rand = rng(o.seed || o.id);
-  const fx = { sport: o.sport, id: o.id, a: o.away, h: o.home, T0: o.T0, S, phase: 'pre', seed: o.seed || o.id, deep: !!o.deep, ...(o.mls ? { mls: 1 } : {}) }; // (deep, 1.71.0: its sides' whole season — the stat explorer's preview)
+  const fx = { sport: o.sport, id: o.id, a: o.away, h: o.home, T0: o.T0, S, phase: 'pre', seed: o.seed || o.id, deep: !!o.deep, ...(o.mls ? { mls: 1 } : {}), ...(o.clash ? { clash: 1 } : {}) }; // (deep, 1.71.0: its sides' whole season — the stat explorer's preview)
   fx.players = [...makePlayers(o.sport, o.away, 'a', rand), ...makePlayers(o.sport, o.home, 'h', rand)];
   fx.label = `${o.away.key} @ ${o.home.key}`;
   fx.live = o.live || S.live; fx.fin = o.fin || S.fin;
@@ -549,6 +549,13 @@ function lineOf(sport, g) {
   const r = rng(+g.id * 31 + 7), tot = g.homeTeamScore + g.awayTeamScore, mar = g.homeTeamScore - g.awayTeamScore, h = x => Math.round(x * 2) / 2, push = +g.id % 13 === 4, T = push ? tot : h(L[0] + (tot - L[0]) * L[2] + (r() - 0.5) * L[1]);
   return { overUnder: Math.max(sport === 'soccer' ? 1.5 : 1, T), pointSpread: /^(?:nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(sport) ? -h(mar * 0.3 + (r() - 0.35) * (sport === 'nfl' ? 9 : 12)) || 0 : null };
 }
+/** (1.77.0) a game made with `clash: true`: the rows of its two sides that meet at the ends of the league's ranks, in place of their own (made up, like every number here), and what Real says beside them: the league's size, the games, soccer's league */
+const CLASH = { nba: [{ 'Points per game': ['121.4', 2], '3-pointer %': ['35.9', 16], 'Points allowed per game': ['113.2', 14], '3-pointer % allowed': ['36.6', 19], 'Rebounds per game': ['47.3', 1] }, { 'Points per game': ['112.0', 21], '3-pointer %': ['36.1', 15], 'Points allowed per game': ['121.9', 30], '3-pointer % allowed': ['37.0', 22], 'Rebounds per game': ['40.2', 28] }],
+  nhl: [{ 'Goals per game': ['3.2', 14], 'Power play %': ['29.6', 2], 'Penalty kill %': ['80.1', 15], 'Goals allowed per game': ['2.3', 1] }, { 'Goals per game': ['3.8', 2], 'Power play %': ['20.2', 18], 'Penalty kill %': ['71.3', 31], 'Goals allowed per game': ['3.1', 19] }],
+  nfl: [{ 'Points per game': ['24.4', 11], 'Passing yards per game': ['221.0', 17], 'Rushing yards per game': ['152.6', 2], 'Points allowed per game': ['21.0', 12], 'Passing yards allowed per game': ['215.5', 14], 'Rushing yards allowed per game': ['112.0', 13] }, { 'Points per game': ['20.1', 24], 'Passing yards per game': ['240.8', 8], 'Rushing yards per game': ['101.4', 25], 'Points allowed per game': ['24.9', 23], 'Passing yards allowed per game': ['228.1', 19], 'Rushing yards allowed per game': ['148.3', 32] }],
+  soccer: [{ Goals: ['38', 2], 'Expected goals': ['36.10', 1], Corners: ['88', 7], 'Goals conceded': ['19', 6], 'Expected goals allowed': ['20.41', 7] }, { Goals: ['17', 16], 'Expected goals': ['18.02', 15], Corners: ['61', 13], 'Goals conceded': ['41', 20], 'Expected goals allowed': ['35.80', 18] }],
+  ncaam: [{ 'Points per game': ['88.2', 9], 'Rebounds per game': ['38.8', 60], 'Points allowed per game': ['69.9', 122] }, { 'Points per game': ['71.4', 251], 'Rebounds per game': ['33.0', 214], 'Points allowed per game': ['81.6', 347] }] };
+const clashStats = (fx, team, games) => { const R = CLASH[fx.sport][team.id === fx.a.id ? 0 : 1], L = Object.entries(R).map(([label, [value, rank]]) => ({ label, displayLabel: label, value, rank })), def = x => /allowed|conceded/.test(x.label); return { total: { nba: 30, nhl: 32, nfl: 32, soccer: 20 }[fx.sport] || 100, games: games.length, ...(fx.sport === 'soccer' ? { conference: 'EPL' } : {}), stats: { Offense: L.filter(x => !def(x)), Defense: L.filter(def) } }; };
 function deepTeamFeed(fx, team, season) {
   const games = deepPast(fx, team, +season === 2025), n = games.length || 1, sum = (f) => games.reduce((s, pg) => s + f(pg), 0) / n;
   const own = pg => (pg.homeTeamId === team.id ? pg.homeTeamScore : pg.awayTeamScore), opp = pg => (pg.homeTeamId === team.id ? pg.awayTeamScore : pg.homeTeamScore);
@@ -564,7 +571,7 @@ function deepTeamFeed(fx, team, season) {
     : fx.sport === 'nhl' ? { Offense: [['Goals', f1(sum(own))], ['Shots on goal', f1(sum(pg => box(pg, team.id, 'sog')))], ['Power play %', '21.4']], Defense: [['Goals against', f1(sum(opp))], ['Penalty kill %', '79.8'], ['Hits', f1(sum(pg => box(pg, team.id, 'hits')))]] }
       : { Offense: [['Goals', f1(sum(own))], ['Shots on target', f1(sum(pg => box(pg, team.id, 'sot')))], ['Corners', f1(sum(pg => box(pg, team.id, 'cor')))]], Defense: [['Goals conceded', f1(sum(opp))], ['Clean sheets', String(games.filter(pg => opp(pg) === 0).length)]] };
   const stats = Object.fromEntries(Object.entries(S).map(([c, L]) => [c, L.map(([label, value]) => ({ label, displayLabel: label, value, rank: rk(label, value) }))]));
-  return { games: games.map((g, i) => (i < 20 ? { ...g, seasonType: g.post ? 'postseason' : 'regularseason', ...lineOf(fx.sport, g) } : g)), statsInfo: { season: +season === 2025 ? 2025 : 2026, stats } }; // (the newest twenty with the lines they had, as Real sends them)
+  return { games: games.map((g, i) => (i < 20 ? { ...g, seasonType: g.post ? 'postseason' : 'regularseason', ...lineOf(fx.sport, g) } : g)), statsInfo: { season: +season === 2025 ? 2025 : 2026, stats, ...(fx.clash && CLASH[fx.sport] && +season !== 2025 ? clashStats(fx, team, games) : {}) } }; // (the newest twenty with the lines they had, as Real sends them)
 }
 /** a deep side's team box game by game (Real's /teamstretch feed) */
 function deepStretch(fx, team, season) {
