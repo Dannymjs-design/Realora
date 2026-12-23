@@ -219,6 +219,33 @@ V('sx-clash-nfl', 'sxm', '🔍 (1.77.0) The same for an NFL side.', true);
 V('sx-clash-soccer', 'sxm', '🔍 (1.77.0) The same for a soccer side.', true);
 V('sx-clash-college', 'sxm', '🔍 (1.77.0) The same for a men\'s college side: Real ranks over three hundred.', true);
 V('sx-clash-stats', 'sxm', '🔍 (1.77.0) The clash on a side\'s Stats page.', true);
+// (1.79.0) the folded panel's button: in a stand-in for Real's side bar on a computer (harness.js, S.rail), round on a phone
+V('find-empty', 'fnd', '(1.79.0) 🔍 with nothing typed: examples from this tab\'s names, tonight\'s games, the saved faces, the last looked at.', true);
+V('find-typing', 'fnd', '(1.79.0) A name, a stat and an opponent typed: the chips, the first name as a card with its last ten, the other rows.', true);
+V('find-team', 'fnd', '(1.79.0) A side, a side of the line and the line: the game\'s total.', true);
+V('find-part', 'fnd', '(1.79.0) A typing slip, a line, a half and a venue at once; a word nothing fits underlined.', true);
+V('find-none', 'fnd', '(1.79.0) Nobody by that name: what was looked through, the button that asks Real, the closest names.', true);
+V('find-real', 'fnd', '(1.79.0) The same after that button: Real\'s rows under their own line.', true);
+V('find-own', 'fnd', '(1.79.0) A word of his own for a player, kept after he picked them for it on the screen that asked.', true);
+V('find-ask', 'fnd', '(1.79.0) Nobody by that name anywhere: the screen that asks whose word it is.', true);
+V('find-game', 'fnd', '(1.79.0) Two sides and a line: tonight\'s total, their meetings under it.', true);
+V('find-left', 'fnd', '(1.79.0) Words that can\'t be had: each named with why.', true);
+V('find-wide', 'fnd', '(1.79.0) The same search on a panel 780 px wide: the chart of the row under the pointer at the right.', false);
+V('sched-played', 'sch', '(1.79.0) The schedule over a player\'s page: every game played against the line in hand, what rest and home did to it, tonight\'s game on top.', true);
+V('sched-coming', 'sch', '(1.79.0) A side\'s schedule, what is to come: each opponent with what the earlier meetings came to.', true);
+V('sched-err', 'sch', '(1.79.0) The schedule where Real didn\'t give the side\'s list: Played.', true);
+V('sched-err-coming', 'sch', '(1.79.0) The same on Coming: no number on the tab, the one game known.', true);
+V('sched-years', 'sch', '(1.79.0) A list over two years, last season\'s games under this one\'s: each month with its year.', true);
+V('sched-head', 'sch', '(1.79.0) A side\'s head with the calendar and the star beside the name and the switch under them, three wide keys.', true);
+V('sched-wide', 'sch', '(1.79.0) The schedule on a panel 780 px wide: the button with its word, the sheet at the right.', false);
+V('icon-idle', 'icn', '(1.79.0) The panel folded, nothing to say: on a computer one more item in Real\'s side bar, on a phone a round button.', true);
+V('icon-reading', 'icn', '(1.79.0) The same while a reading is made: a ring filled by its step.', true);
+V('icon-ready', 'icn', '(1.79.0) A reading is in: a blue dot until the panel is opened.', true);
+V('icon-open', 'icn', '(1.79.0) The panel open: the button in Real\'s main colour.', false);
+V('icon-live', 'icn', '(1.79.0) The game in play: a green dot; under the mouse the score and the top line, on a phone the top line\'s chance now.', true);
+V('icon-alert', 'icn', '(1.79.0) An alert while folded: an amber dot and its words under the mouse, on a phone a count.', true);
+V('icon-light', 'icn', '(1.79.0) The same in Real\'s light theme: every colour read from Real\'s page.', false);
+V('icon-noroom', 'icn', '(1.79.0) A window too low for one more item: the folded head on the page, as before.', false);
 
 if (opt('list') && opt('json')) { console.log(JSON.stringify(VIEWS)); process.exit(0); }
 if (opt('list')) { for (const v of VIEWS) console.log(`${v.name.padEnd(22)} ${v.phone ? 'desktop + phone' : 'desktop        '}  ${v.desc}`); process.exit(0); }
@@ -243,7 +270,10 @@ const serialize = page => page.evaluate(() => {
   const wrap = r.querySelector('.wrap');
   // (the second panel, ⧉, is its own host with the same stylesheet: written beside the first when it is open)
   const h2 = document.getElementById('real-predictor-2'), r2 = h2 && h2.shadowRoot, html2 = r2 ? [...r2.childNodes].filter(n => n.nodeName !== 'STYLE').map(n => n.outerHTML || '').join('') : '';
-  return { css, html, html2, wrapClass: wrap ? wrap.className : '', text: (wrap ? wrap.innerText : '').replace(/\s+/g, ' ').trim() };
+  // (1.79.0: the panel's button in the side bar — its own host too: the bar as drawn, the button's own markup and stylesheet in its place)
+  const hb = document.getElementById('real-predictor-button'), rb = hb && hb.shadowRoot, bar = document.getElementById('bd-rail'); let rail = '', railCss = '';
+  if (bar) { const c = bar.cloneNode(true), k = c.querySelector('#real-predictor-button'); if (k && rb) { k.innerHTML = [...rb.childNodes].filter(n => n.nodeName !== 'STYLE').map(n => n.outerHTML || '').join(''); railCss = [...rb.querySelectorAll('style')].map(s => s.textContent).join('\n'); } rail = `<style>html,body{background:${getComputedStyle(document.body).backgroundColor}!important}#bd-rail{position:absolute!important;left:${bar.getBoundingClientRect().left}px;top:0;height:${bar.getBoundingClientRect().height}px}</style>${c.outerHTML}`; }
+  return { css, html, html2, rail, railCss, wrapClass: wrap ? wrap.className : '', text: (wrap ? wrap.innerText : '').replace(/\s+/g, ' ').trim() };
 });
 function standalone(view, device, ser, fx) {
   const css = ser.css.replace(/:host\b/g, '.rp-host'), pic = h => h.replace(new RegExp(FX.FACE_RE.source, 'g'), u => `data:image/svg+xml,${encodeURIComponent(FX.faceOf(u))}`); // (1.78.0: a snapshot asks nobody for a picture)
@@ -262,8 +292,8 @@ function standalone(view, device, ser, fx) {
 -->
 <style>${H.BACKDROP_CSS}</style>
 <style>/* real-predictor.user.js — the CSS constant (:host → .rp-host) */
-${css}</style>
-</head><body>
+${css}</style>${ser.railCss ? `\n<style>/* the button's own stylesheet (:host → its element) */\n#real-predictor-button{${ser.railCss.replace(/:host\b/g, '&')}}</style>` : ''}
+</head><body>${ser.rail || ''}
 ${H.backdropHtml(H.esc(fx ? fx.a.key : 'AWAY'), H.esc(fx ? fx.h.key : 'HOME'))}
 <div class="rp-host" id="real-predictor">${pic(ser.html)}</div>${ser.html2 ? `\n<div class="rp-host" id="real-predictor-2">${pic(ser.html2)}</div>` : ''}
 </body></html>
@@ -327,6 +357,64 @@ async function stabScenario(B, device) {
     await H.until(async () => /LIVE/.test(await H.text(S.page)), 30000); await H.sleep(4000);
     await tab(S, 'team'); await H.until(() => H.has(S.page, '.sldb[data-sldb$="|T"]:not(:empty)'), 30000);
     await capture(S, 'nba-live-settled', { wait: 800 });
+  } finally { await S.close(); }
+}
+/** (1.79.0) The folded panel's button, state by state. The script's own alerts need a line lost or late news: one is handed to the button here by the one name let out (__icHear). */
+async function icnScenario(B, device) {
+  const [a, h] = FX.TEAMS.nba, g = FX.makeGame({ sport: 'nba', id: 880110, away: a, home: h, T0 }), desk = device === 'desktop';
+  const S = await H.session(B, { device, games: [g], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } }, speed: [['  function icSaid(title, text) {', '  window.__icHear = (...x) => icHear(...x);\n  function icSaid(title, text) {']] });
+  const fold = async want => { const is = () => H.inRoot(S.page, r => getComputedStyle(r.querySelector('.body')).display !== 'none' && !r.querySelector('.wrap').classList.contains('icf')); if ((await is()) === want) return; await H.inRoot(S.page, r => { (r.querySelector('.head b') || r.querySelector('.head')).click(); return true; }); await H.sleep(500); }; // (want: open)
+  const over = on => (desk ? S.page.mouse.move(...(on ? [168, 478] : [900, 500])) : Promise.resolve()), box = () => S.page.evaluate(() => { const e = document.getElementById('real-predictor-button'); const b = e && e.getBoundingClientRect(); return b ? [b.x, b.y, b.width, b.height] : null; });
+  try {
+    if (desk) S.rail = 'dark';
+    S.stall = true; await S.open(g, 0); await H.until(() => H.inRoot(S.page, r => /Claude/.test((r.querySelector('.working') || {}).textContent || '')), 30000); await fold(false); if (desk) console.log(`   (the button's box: ${JSON.stringify(await box())})`);
+    await H.sleep(1500); await capture(S, 'icon-reading'); S.latency = 300; await S.release(); await H.until(async () => !!S.store['pred:nba:880110'], 90000); await H.sleep(2500); await capture(S, 'icon-ready');
+    await fold(true); await capture(S, 'icon-open'); await fold(false); await H.sleep(1200); await capture(S, 'icon-idle');
+    if (desk && wanted('icon-noroom', device)) { await S.page.setViewportSize({ width: 1440, height: 520 }); await H.sleep(1500); await capture(S, 'icon-noroom'); await S.page.setViewportSize({ width: 1440, height: 900 }); }
+    g.phase = 'live'; S.stall = true;
+    for (const [rail, live, alert] of desk ? [['dark', 'icon-live', 'icon-alert'], ['light', 'icon-light', '']] : [['', 'icon-live', 'icon-alert']]) {
+      if (!wanted(live, device) && !(alert && wanted(alert, device))) continue; if (desk) S.rail = rail;
+      await S.open(g, T0 - Date.now() + 70 * MIN); await H.until(async () => /\d/.test(await H.text(S.page)), 30000); await H.sleep(4000); await fold(false); await H.sleep(3500);
+      const b = desk ? await box() : null; if (b) await S.page.mouse.move(b[0] + 20, b[1] + 22); await capture(S, live, { wait: 600 });
+      if (alert) { await S.page.evaluate(() => { window.__icHear('wx|a', 'a line you watch fell under your bar', 'Isaac Jansen Total Points Over 24.5 — 57% now (your bar 60%)'); window.__icHear('ln|b', 'late news', 'LKP @ RIV: Dario Venn is now Out'); }); await capture(S, alert, { wait: 1200 }); }
+      await over(false);
+    }
+  } finally { S.stall = false; await S.close(); }
+}
+/** (1.79.0) The search: an NBA game with a reading, six more tonight, a player and a side looked at, one of them saved. */
+async function fndScenario(B, device) {
+  const T = FX.TEAMS, M = FX.MORE.nba, nba = FX.makeGame({ sport: 'nba', id: 880421, away: T.nba[0], home: T.nba[1], T0, deep: true }), more = [0, 2, 4, 6, 8, 10].map((k, i) => FX.makeGame({ sport: 'nba', id: 880430 + i, away: M[k], home: M[k + 1], T0: T0 + (i + 1) * 30 * MIN })), nhl = FX.makeGame({ sport: 'nhl', id: 880422, away: T.nhl[0], home: T.nhl[1], T0, deep: true });
+  const S = await H.session(B, { device, games: [nba, ...more, nhl], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } } });
+  const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || ''), steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
+  const type = async s => { await H.inRoot(S.page, (r, s) => { const e = r.querySelector('[data-sx]'); e.focus(); e.value = s; e.dispatchEvent(new Event('input', { bubbles: true, composed: true })); return true; }, s); await H.sleep(600); }, go = async sel => { if (!(await H.click(S.page, sel))) console.log(`   (the search: ${sel} not found)`); await H.sleep(400); await steady(); };
+  try {
+    S.latency = 200; await S.open(nba, 0); await H.until(async () => !!S.store['pred:nba:880421'], 90000); await waitIdle(S); await H.sleep(1200);
+    const P = nba.players.filter(p => p.teamId === T.nba[1].id), last = p => p.lastName.toLowerCase(), a = P[1], b = P[0];
+    await toSearch(S); await steady(); await go('[data-act="sxTn"]');
+    for (const [s, star] of [[`${last(a)} 3s`, 1], [`${last(b)} pts`, 1], [`${last(P[2])} reb`, 1], ['lakeport under 224.5', 1], [`${last(P[3])} ast`, 0]]) { await type(s); await go('[data-act="sxPick"][data-i="0"]'); if (star) await go('[data-act="sxSvT"]'); await go('[data-act="sxClose"]'); await go('[data-act="sxFx"]'); }
+    await H.inRoot(S.page, r => { const e = r.querySelector('[data-sx]'); e.blur(); return true; }); await capture(S, 'find-empty', { wait: 800 });
+    for (const [n, s] of [['find-typing', `${last(a)} 3s vs riv`], ['find-team', 'lakeport under 224.5'], ['find-part', `${last(b).slice(0, -2)}${last(b).slice(-1)} o24.5 1h home qqq`], ['find-game', 'riv vs lkp u220.5'], ['find-left', `${last(b)} double double 24.5 vs lkp`], ['find-none', 'zorvath reb']]) { await type(s); if (wanted(n, device)) await capture(S, n, { wait: 500 }); }
+    if (wanted('find-real', device)) { await type('barlow reb'); await go('[data-act="sxAll"]'); await capture(S, 'find-real', { wait: 500 }); }
+    if (wanted('find-ask', device)) { await type('the mayor'); await steady(); await capture(S, 'find-ask', { wait: 500 }); }
+    if (wanted('find-own', device)) { await type('the mayor'); await steady(); await go('[data-act="sxPick"][data-i="0"]'); await go('[data-act="sxClose"]'); await type('the mayor'); await capture(S, 'find-own', { wait: 500 }); }
+    if (device === 'desktop' && wanted('find-wide', device)) { await H.inRoot(S.page, r => { r.querySelector('.wrap').style.width = '780px'; r.querySelector('.card').style.width = '780px'; return true; }); await type(`${last(a)}`); await H.sleep(500); await type(`${last(a)} 3s`); await capture(S, 'find-wide', { wait: 600 }); }
+  } finally { await S.close(); }
+}
+/** (1.79.0) The schedule: a guard of tonight's NBA game with the search's words, his side's total, an NHL side with the widest letters for keys. */
+async function schScenario(B, device) {
+  const T = FX.TEAMS, W = t => ({ ...t, key: 'WMH' }), V2 = t => ({ ...t, key: 'CBW' }), nba = FX.makeGame({ sport: 'nba', id: 880441, away: T.nba[0], home: T.nba[1], T0, deep: true }), nhl = FX.makeGame({ sport: 'nhl', id: 880442, away: V2(T.nhl[0]), home: W(T.nhl[1]), T0, deep: true });
+  const S = await H.session(B, { device, games: [nba, nhl], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } } });
+  const sxText = () => H.inRoot(S.page, r => (r.querySelector('.card') || {}).innerText || ''), steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
+  const go = async sel => { if (!(await H.click(S.page, sel))) console.log(`   (the schedule: ${sel} not found)`); await H.sleep(400); await steady(); };
+  const find = async s => { await toSearch(S); await steady(); await H.inRoot(S.page, (r, s) => { const e = r.querySelector('[data-sx]'); e.focus(); e.value = s; e.dispatchEvent(new Event('input', { bubbles: true, composed: true })); return true; }, s); await H.sleep(700); await go('[data-act="sxPick"][data-i="0"]'); };
+  try {
+    S.latency = 200; await S.open(nba, 0); await H.until(async () => !!S.store['pred:nba:880441'], 90000); await waitIdle(S); await H.sleep(1200); const p = nba.players.find(x => x.teamId === T.nba[1].id);
+    if (['sched-played', 'sched-wide'].some(v => wanted(v, device))) { await find(`${p.lastName.toLowerCase()} pts`); await go('[data-act="sxCal"]'); await capture(S, 'sched-played', { wait: 800 }); }
+    if (device === 'desktop' && wanted('sched-wide', device)) { await go('[data-act="sxCalX"].sdq'); await H.inRoot(S.page, r => { r.querySelector('.wrap').style.width = '780px'; r.querySelector('.card').style.width = '780px'; return true; }); await go('[data-act="sxCal"]'); await capture(S, 'sched-wide', { wait: 800 }); await H.inRoot(S.page, r => { r.querySelector('.wrap').style.width = ''; r.querySelector('.card').style.width = ''; return true; }); }
+    if (wanted('sched-coming', device)) { if (await H.has(S.page, '[data-act="sxCalX"].sdq')) await go('[data-act="sxCalX"].sdq'); await find('lakeport under 224.5'); await go('[data-act="sxCal"]'); await go('[data-act="sxCalP"][data-v="c"]'); await capture(S, 'sched-coming', { wait: 800 }); }
+    if (wanted('sched-years', device)) { if (await H.has(S.page, '[data-act="sxCalX"].sdq')) await go('[data-act="sxCalX"].sdq'); await find('lakeport pts'); await go('[data-act="sxCal"]'); await go('[data-act="sxCalL"]'); await H.inRoot(S.page, r => { const y = r.querySelector('.sdy'); y.scrollTop = y.scrollHeight * 0.48; return true; }); await capture(S, 'sched-years', { wait: 800 }); }
+    if (['sched-err', 'sched-err-coming'].some(v => wanted(v, device))) { S.fail = /^\/teams\/\d+\/sport\/nba\/schedule/; await S.open(nba, 0); await waitIdle(S); await H.sleep(1200); await find(`${p.lastName.toLowerCase()} pts`); await go('[data-act="sxCal"]'); await capture(S, 'sched-err', { wait: 800 }); await go('[data-act="sxCalP"][data-v="c"]'); await capture(S, 'sched-err-coming', { wait: 800 }); S.fail = null; }
+    if (wanted('sched-head', device)) { if (await H.has(S.page, '[data-act="sxCalX"].sdq')) await go('[data-act="sxCalX"].sdq'); await S.open(nhl, 0); await H.until(async () => !!S.store['pred:nhl:880442'], 90000); await waitIdle(S); await H.sleep(1200); await find('glaciers'); await capture(S, 'sched-head', { wait: 800 }); }
   } finally { await S.close(); }
 }
 async function gameScenario(B, device, sport, id) {
@@ -891,6 +979,9 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('multi', device)) jobs.push([`games list (${device})`, () => multiScenario(B, device)]);
     if (scenWanted('mlist', device)) jobs.push([`a 13-game list (${device})`, () => mlistScenario(B, device)]);
     if (scenWanted('mhome', device)) jobs.push([`many lists kept (${device})`, () => mhomeScenario(B, device)]);
+    if (scenWanted('fnd', device)) jobs.push([`the search (${device})`, () => fndScenario(B, device)]); // (1.79.0)
+    if (scenWanted('sch', device)) jobs.push([`the schedule (${device})`, () => schScenario(B, device)]); // (1.79.0)
+    if (scenWanted('icn', device)) jobs.push([`the folded panel's button (${device})`, () => icnScenario(B, device)]); // (1.79.0)
     if (scenWanted('mpick', device)) jobs.push([`the picker's free look (${device})`, () => mpickScenario(B, device)]);
     if (scenWanted('sx', device)) jobs.push([`the stat explorer (${device})`, () => sxScenario(B, device)]);
     if (scenWanted('sxs', device)) jobs.push([`the stat explorer, other sports (${device})`, () => sxsScenario(B, device)]); // (1.71.3)
