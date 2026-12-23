@@ -85,7 +85,7 @@ signed out), `/odds/…`, any moneyline, spread or over / under field, `/playerb
 - Tennis: `additionalInfo.bestOf`, a tiebreak's points in `setScores`. Soccer leaves `cc` out when it is 0. A rank of what a side allows: 1 is the fewest. The NBA Cup final is listed under "offseason".
 - `/games/{id}/sport/{s}/stats` answered 401 to a plain signed-out GET; `/feed` answered. `/light` of another game, on a tap: ids, keys and names only — never its spread or moneyline.
 
-1.76.0 (seen signed out, GET only), read by 🔍's Stats page:
+1.75.0 (seen signed out, GET only), read by 🔍's Stats page:
 - A player's season feed: `statsInfo` (totals, averages, ranks, awards), `advancedStatValues`, `fantasyPointsFanduel` — FanDuel's own number in the NBA only: baseball's is Real's default (`fantasyStats.fanduel` is FanDuel's), football's rows never carry FanDuel's. `seasonfeed?season=career` answers `careerStatsInfo.buckets[].seasons[]` in one read (NBA, NHL, NFL, MLB, golf; 500 in soccer and tennis).
 - A side's season feed holds `largestLead` (each side's, with its clock) and `leadChanges` of its newest 20 or so games, every sport, college too. `/teamstretch/{id}/feed` has the side's own box a game (`formationUsed`; football's `3d%` / `rz%` with `displayValue` "6/14").
 - `opponentRank` is a poll's rank in college, a play-off seed in the NBA.

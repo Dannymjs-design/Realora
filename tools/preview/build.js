@@ -123,26 +123,26 @@ V('sx-nfl-k', 'sxs', '🔍 A kicker (NFL): field goals, extra points, kicking po
 V('sx-golf', 'sxs', '🔍 A golfer\'s finishing places against a line, two missed cuts among them (worse than any place), the tournaments\' short names.', true);
 V('sx-ufc', 'sxs', '🔍 A fighter\'s rounds by the fight\'s clock, his whole career, dates with the year.', true);
 V('sx-tennis', 'sxs', '🔍 A tennis player\'s total games a match.', true);
-// (1.76.0) the Stats page beside the chart: a session of its own, one player or side after another from the recent lookups
-V('sx-stats-player', 'sxp', '🔍 (1.76.0) The Stats page of an NBA player: his season\'s numbers with their place in the league, the last 5 and 10, the last meetings.', true);
-V('sx-stats-player-open', 'sxp', '🔍 (1.76.0) The same further down: what a tap brings (his share of his side\'s, how he scores) shown, a game opened under its row.', true);
-V('sx-stats-player-vs', 'sxp', '🔍 (1.76.0) The same with a filter on: his games against one side only, out of how many.', true);
-V('sx-stats-team', 'sxp', '🔍 (1.76.0) The Stats page of an NBA side: its record, home and away, what it scores and lets in.', true);
-V('sx-stats-nhl-team', 'sxp', '🔍 (1.76.0) An NHL side\'s, its overtimes and shoot-outs among the first numbers.', true);
-V('sx-stats-goalie', 'sxp', '🔍 (1.76.0) A goalie\'s.', true);
-V('sx-stats-qb', 'sxp', '🔍 (1.76.0) A quarterback\'s.', true);
-V('sx-stats-nfl-team', 'sxp', '🔍 (1.76.0) An NFL side\'s.', true);
-V('sx-stats-soccer', 'sxp', '🔍 (1.76.0) A forward\'s (soccer).', true);
-V('sx-stats-soccer-team', 'sxp', '🔍 (1.76.0) A soccer side\'s.', true);
-V('sx-stats-mlb', 'sxp', '🔍 (1.76.0) A batter\'s (MLB).', true);
-V('sx-stats-mlb-team', 'sxp', '🔍 (1.76.0) An MLB side\'s.', true);
-V('sx-stats-pitcher', 'sxp', '🔍 (1.76.0) A pitcher\'s (MLB).', true);
-V('sx-stats-college', 'sxp', '🔍 (1.76.0) A men\'s college player\'s.', true);
-V('sx-stats-wnba', 'sxp', '🔍 (1.76.0) A WNBA player\'s.', true);
-V('sx-stats-mls-team', 'sxp', '🔍 (1.76.0) An MLS side\'s: the league and a cup.', true);
-V('sx-stats-tennis', 'sxp', '🔍 (1.76.0) A tennis player\'s.', true);
-V('sx-stats-golf', 'sxp', '🔍 (1.76.0) A golfer\'s, his last tournaments under the numbers.', true);
-V('sx-stats-ufc', 'sxp', '🔍 (1.76.0) A fighter\'s, his whole career.', true);
+// (1.75.0) the Stats page beside the chart: a session of its own, one player or side after another from the recent lookups
+V('sx-stats-player', 'sxp', '🔍 (1.75.0) The Stats page of an NBA player: his season\'s numbers with their place in the league, the last 5 and 10, the last meetings.', true);
+V('sx-stats-player-open', 'sxp', '🔍 (1.75.0) The same further down: what a tap brings (his share of his side\'s, how he scores) shown, a game opened under its row.', true);
+V('sx-stats-player-vs', 'sxp', '🔍 (1.75.0) The same with a filter on: his games against one side only, out of how many.', true);
+V('sx-stats-team', 'sxp', '🔍 (1.75.0) The Stats page of an NBA side: its record, home and away, what it scores and lets in.', true);
+V('sx-stats-nhl-team', 'sxp', '🔍 (1.75.0) An NHL side\'s, its overtimes and shoot-outs among the first numbers.', true);
+V('sx-stats-goalie', 'sxp', '🔍 (1.75.0) A goalie\'s.', true);
+V('sx-stats-qb', 'sxp', '🔍 (1.75.0) A quarterback\'s.', true);
+V('sx-stats-nfl-team', 'sxp', '🔍 (1.75.0) An NFL side\'s.', true);
+V('sx-stats-soccer', 'sxp', '🔍 (1.75.0) A forward\'s (soccer).', true);
+V('sx-stats-soccer-team', 'sxp', '🔍 (1.75.0) A soccer side\'s.', true);
+V('sx-stats-mlb', 'sxp', '🔍 (1.75.0) A batter\'s (MLB).', true);
+V('sx-stats-mlb-team', 'sxp', '🔍 (1.75.0) An MLB side\'s.', true);
+V('sx-stats-pitcher', 'sxp', '🔍 (1.75.0) A pitcher\'s (MLB).', true);
+V('sx-stats-college', 'sxp', '🔍 (1.75.0) A men\'s college player\'s.', true);
+V('sx-stats-wnba', 'sxp', '🔍 (1.75.0) A WNBA player\'s.', true);
+V('sx-stats-mls-team', 'sxp', '🔍 (1.75.0) An MLS side\'s: the league and a cup.', true);
+V('sx-stats-tennis', 'sxp', '🔍 (1.75.0) A tennis player\'s.', true);
+V('sx-stats-golf', 'sxp', '🔍 (1.75.0) A golfer\'s, his last tournaments under the numbers.', true);
+V('sx-stats-ufc', 'sxp', '🔍 (1.75.0) A fighter\'s, his whole career.', true);
 
 if (opt('list') && opt('json')) { console.log(JSON.stringify(VIEWS)); process.exit(0); }
 if (opt('list')) { for (const v of VIEWS) console.log(`${v.name.padEnd(22)} ${v.phone ? 'desktop + phone' : 'desktop        '}  ${v.desc}`); process.exit(0); }
@@ -470,7 +470,7 @@ async function sxsScenario(B, device) {
   return S;
 }
 
-/** (1.76.0) The stat explorer's Stats page: four deep games open to the search page's recent lookups (nothing read by Claude), each player or side picked from them, Stats tapped once — the
+/** (1.75.0) The stat explorer's Stats page: four deep games open to the search page's recent lookups (nothing read by Claude), each player or side picked from them, Stats tapped once — the
  *  next ones open on it by themselves. */
 const SX_ST = n => (n === 'sx-stats-player' ? [n, 'sx-stats-player-open', 'sx-stats-player-vs'] : [n]);
 async function sxpScenario(B, device, part) { // (part: the panel keeps twelve lookups, so the views come in two sessions)
@@ -702,7 +702,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('mpick', device)) jobs.push([`the picker's free look (${device})`, () => mpickScenario(B, device)]);
     if (scenWanted('sx', device)) jobs.push([`the stat explorer (${device})`, () => sxScenario(B, device)]);
     if (scenWanted('sxs', device)) jobs.push([`the stat explorer, other sports (${device})`, () => sxsScenario(B, device)]); // (1.71.3)
-    if (scenWanted('sxp', device)) jobs.push([`the stat explorer's Stats page (${device})`, () => sxpScenario(B, device)]); // (1.76.0)
+    if (scenWanted('sxp', device)) jobs.push([`the stat explorer's Stats page (${device})`, () => sxpScenario(B, device)]); // (1.75.0)
   }
   try { // (each scenario its own browser context, store and stand-in: JOBS of them side by side)
     let next = 0;
