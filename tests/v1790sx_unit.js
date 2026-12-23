@@ -3,7 +3,7 @@
 //      percentage is no count on either; a kicker's market opens no other stat's bars;
 //   b. "tonight so far" on the explorer's page is the card's own "has N", for every number both follow, a player's and a side's, by sport;
 //   c. a 4th quarter there is regulation's, as 4th-quarter lines are settled now: a side's by Real's period rows and a player's by the plays,
-//      in a game that went to overtime — and the same number the panel settles the line on;
+//      in a game that went to overtime — and the same number the panel settles the line on; so does 1.78.0's "When it came in";
 //   d. the deep links: a card's label (the player, the market, the line — what the explorer reads) stands word for word beside the new
 //      "Needs N in ~Xm" readout, and its words open that very stat, part, line and side.
 //   e. (joined with main's 1.72.0–1.75.0: the projection wherever the panel has one) the explorer's "on track for" is the card's own, and with no card
@@ -13,7 +13,7 @@
 //      on the chart a tap on 1.75.0's Stats page opens;
 //   f. an ask of it leaves this version's own memories as they were (the bench clocks above all), and never puts them in storage.
 //   node tests/v1790sx_unit.js   (RP_FILE=<another copy>: 1.71.2 — the explorer without this version's parts — fails a's kicker and c's settling;
-//   main's 1.75.0, the explorer with its projection and without this version: 16 of the 32 wrong; this version's maths with none of its memories
+//   main's 1.78.0, the explorer with its projection and without this version: 17 of the 33 wrong; this version's maths with none of its memories
 //   lent: f1 and f2)
 'use strict';
 process.env.TZ = 'UTC';
@@ -22,7 +22,7 @@ const { load, check, done } = require('./_script');
 const SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const T = (what, f) => { let r; try { r = f(); } catch (e) { r = [false, `threw: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`]; } check(what, !!r[0], r[1]); };
 const has = n => new RegExp(`(?:function\\*?|const|let|var)\\s+${n}\\b`).test(SRC);
-const NAMES = ['cur', 'view', 'propValue', 'teamCount', 'teamStatAlts', 'sxStats', 'sxStatOf', 'sxTeamBoxVal', 'sxValP', 'sxValPart', 'sxPartSc', 'sxFeedParse', 'sxTonight', 'sxResolve', 'sxRowLine', 'sxGo', 'liveOf', 'trackPick', 'trackHtml', 'propRow', 'nvOf', 'tagBets', 'projLive', 'sxProjOf', 'sxCardRef', 'oppMem', 'partSeen', 'sxProjWhy', 'sxMdPut', 'sxMdRec', 'sxAct', 'sxBlank'];
+const NAMES = ['cur', 'view', 'propValue', 'teamCount', 'teamStatAlts', 'sxStats', 'sxStatOf', 'sxTeamBoxVal', 'sxValP', 'sxValPart', 'sxPartSc', 'sxFeedParse', 'sxTonight', 'sxResolve', 'sxRowLine', 'sxGo', 'liveOf', 'trackPick', 'trackHtml', 'propRow', 'nvOf', 'tagBets', 'projLive', 'sxProjOf', 'sxCardRef', 'oppMem', 'partSeen', 'sxProjWhy', 'sxMdPut', 'sxMdRec', 'sxAct', 'sxBlank', 'sxPut', 'sxHeld', 'sxPathBox', 'sxBoxParse', 'sxWhRd', 'sxWhT'];
 const S = load(NAMES.filter(has), { settings: { minConf: 60, totalsHigh: true } }, { src: SRC });
 for (const n of NAMES) if (!(n in S)) S[n] = () => null; // (a copy without a piece: its checks wrong, never the file stopped)
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value })), flat = h => String(h ?? '').replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
@@ -100,6 +100,11 @@ const recOf = (sport, pred = {}) => ({ at: Date.now() - 3 * 3600e3, ver: 'test',
   const F = [[4, 12], [4, 9], [5, 20]].map(([per, y], i) => ({ id: i + 1, sequence: i + 1, type: 'PassCompleted', period: per, teamId: 1, primaryPlayerId: 23, secondaryPlayerId: 21, label: 'pass', distance: y, additionalInfo: { possessionTeamId: 1, totalYardsGained: y } }));
   const sumF = await S.sxFeedParse({ plays: F }, 'nfl', 'all');
   T('c3. …and a receiver\'s 4Q yards: 21, the 20 of overtime out', () => { const s = S.sxStats('nfl', 'p', null, 'WR').find(x => x.key === 'reyds'), r = S.sxValPart(s, 'nfl', { gid: 2, sv: [['rec', '3'], ['tgt', '3'], ['reyds', '41']] }, sumF, '23', 'q4'); return [r.v === 21 && !r.ax, r]; });
+  T('c4. (1.78.0\'s "When it came in") a side\'s 4Q against its line: passed in the 4th or not at all, its overtime never in it — a 2nd half\'s has it', () => {
+    const per = [[28, 24], [24, 26], [24, 26], [20, 20], [8, 14]], P = per.map((x, i) => ({ label: ['1st', '2nd', '3rd', '4th', 'OT'][i], sequence: i + 1, awayTeamScore: x[0], homeTeamScore: x[1] })), g = { gid: '88001', sc: '110-104', home: true, mk: 'OT', xt: 'OT', us: 110, them: 104 };
+    S.sxPut(S.sxPathBox('nba', g.gid), S.sxBoxParse({ gameBoxScore: { periods: P, teamBoxScores: [{ teamId: 1, statValues: sv({ FG: '40/90', REB: 40 }) }, { teamId: 2, statValues: sv({ FG: '40/90', REB: 40 }) }] }, playerBoxScores: [] }, 'nba'), 1e8);
+    const at = (part, line) => { const v = S.sxPartSc('nba', S.sxHeld(S.sxPathBox('nba', g.gid)), g, part)[0], r = S.sxWhRd({ k: 't', sp: 'nba', id: '2', season: 2027 }, { s: S.sxStats('nba', 't', 'for').find(x => x.key === 'pts'), part, lens: 'for', line, games: [{ ...g, v }] }).rows[0]; return `${v} ${r.hit ? S.sxWhT('nba', r.c ?? r.uc) : 'no'}`; };
+    const got = [at('q4', 19.5), at('q4', 24.5), at('h2', 50.5)]; return [got.join(' | ') === '20 the end of the 4th | 20 no | 60 the end of overtime', got]; });
 
   // ================= d. the deep links beside the new words
   {
