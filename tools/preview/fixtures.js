@@ -740,6 +740,13 @@ function answer(games, full, unknown) {
     return { games: pastOf(fx, t, allTeams(fx.sport)) };
   }
   if ((m = /^\/teams\/(\d+)\/sport\/(\w+)$/.exec(pth))) { const t = [...allTeams(m[2]), ...(MORE[m[2]] || []), ...(DEEP_TEAMS[m[2]] || [])].find(x => x.id === +m[1]); return t ? { team: { ...t, fullName: `${t.city} ${t.name}` } } : {}; }
+  // (1.79.0) Real's own search: the made-up sides and players it holds by a word's beginning, and three more nobody plays tonight
+  if ((m = /^\/(players|teams)\/sport\/(\w+)\/search$/.exec(pth))) {
+    const w = decodeURIComponent((/[?&]query=([^&]*)/.exec(full) || [])[1] || '').toLowerCase(), hit = n => String(n).toLowerCase().split(' ').some(x => x.startsWith(w)), sp = m[2], T = [...allTeams(sp), ...(MORE[sp] || []), ...(DEEP_TEAMS[sp] || [])];
+    if (m[1] === 'teams') return { teams: T.filter(t => hit(`${t.city} ${t.name} ${t.key}`)).map(t => ({ id: t.id, key: t.key, name: t.name, city: t.city })) };
+    const far = sp !== 'nba' ? [] : [['Milo', 'Barlow', 9105, 'G'], ['Anders', 'Barlowe', 9111, 'F'], ['Tariq', 'Zorvat', 9106, 'C']].map(([f, l, t, position], i) => ({ id: 990701 + i, firstName: f, lastName: l, position, teamId: t, team: { id: t, key: (T.find(x => x.id === t) || {}).key || '' } }));
+    return { players: [...games.filter(g => g.sport === sp).flatMap(g => g.players.map(p => ({ ...clean(p), team: { id: p.teamId, key: (p.teamId === g.a.id ? g.a : g.h).key } }))), ...far].filter(p => hit(`${p.firstName} ${p.lastName}`)).slice(0, 40) };
+  }
   if (/^\/players\/\d+\/sport\/\w+\/seasonfeed$/.test(pth)) return { playerBoxScores: [] };
   if (/^\/odds\/markets$/.test(pth)) return { groups: [], markets: [] };
   if (/^\/comments\//.test(pth)) return { comments: [] };
@@ -749,16 +756,22 @@ function answer(games, full, unknown) {
   return {};
 }
 
-/** (1.78.0) The codes Real names a picture by (`avatar`), made up, on every player and side of an answer — a player in eight and a few small schools' sides have none (1.79.0: `avatar: null`, as Real writes it — NO_LOGO, one of them with Real's colour for it) — and the picture itself: a grey face or a shield drawn here, never one of Real's.
+/** (1.78.0) The codes Real names a picture by (`avatar`), made up, on every player and side of an answer — a player in eight and a few small schools' sides have none (1.79.0: `avatar: null`, as Real writes it — NO_LOGO, one of them with Real's colour for it) — and the picture itself: a face or a badge drawn here, never one of Real's.
  *  who: the path asked — a fighter, a tennis player and a golfer are named as a side is, and are faces all the same (a code that begins "face": faceOf). */
 const NO_LOGO = new Map([[9502, '#7a1f3d44'], ...(DEEP_TEAMS.ncaam || []).slice(0, 2).map(t => [t.id, ''])]);
 function faces(o, who) {
-  const solo = /\/sport\/(?:ufc|tennis|golf)\b/.test(who || ''), f = x => { if (!x || typeof x !== 'object') return; if (Array.isArray(x)) { x.forEach(f); return; } if (x.id != null && x.avatar === undefined && (x.lastName || (x.key && x.name))) { const h = [...String(x.id)].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7), no = x.lastName ? !(h % 8) : NO_LOGO.has(+x.id); x.avatar = no ? null : `made-up-${solo && !x.lastName ? 'face' : ''}${h.toString(16)}`; if (no && !x.lastName && NO_LOGO.get(+x.id)) x.primaryColorReal = NO_LOGO.get(+x.id); } for (const k in x) f(x[k]); };
+  const solo = /\/sport\/(?:ufc|tennis|golf)\b/.test(who || ''), f = x => { if (!x || typeof x !== 'object') return; if (Array.isArray(x)) { x.forEach(f); return; } if (x.id != null && x.avatar === undefined && (x.lastName || (x.key && x.name))) { const h = [...String(x.id)].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7), no = x.lastName ? !(h % 8) : NO_LOGO.has(+x.id); x.avatar = no ? null : `made-up-${solo && !x.lastName ? 'face' : x.lastName ? '' : `${String(x.key || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 3)}-`}${h.toString(16)}`; if (no && !x.lastName && NO_LOGO.get(+x.id)) x.primaryColorReal = NO_LOGO.get(+x.id); } for (const k in x) f(x[k]); };
   f(o); return o;
 }
-const FACE = { players: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40"><rect width="40" height="40" fill="#2c323d"/><circle cx="20" cy="15" r="7" fill="#8a93a5"/><path d="M6 40c0-10 6-15 14-15s14 5 14 15z" fill="#8a93a5"/></svg>', teams: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40"><path d="M20 3l14 5v12c0 9-7 14-14 17C13 34 6 29 6 20V8z" fill="#8a93a5"/></svg>' };
-const FACE_RE = /https:\/\/media\.realapp\.com\/assets\/(players|teams)\/default\/(?:small|medium)\/made-up-[0-9a-f]+\.webp/;
+/** (1.79.0) The pictures, drawn here from the code alone — a face (skin, hair, a shirt) and a badge with the side's own letters, in colours by the code's number —, so a made-up picture reads as a picture and never as the panel's own stand-in. */
+const LOGO_C = [['#c8102e', '#ffffff'], ['#0b5fa5', '#ffd23f'], ['#12715b', '#ffffff'], ['#5b2a86', '#f4c044'], ['#d9541e', '#ffffff'], ['#1b2a49', '#8fd3ff'], ['#f2b417', '#1b1b1b'], ['#7a1430', '#f3e2b8']], SKIN = ['#8d5a3b', '#c98f66', '#e3b28a', '#6d432b', '#f0c8a4'], HAIR = ['#1d1512', '#3a2417', '#6b4423', '#111111', '#a77b45'];
+const drawn = (kind, key, h0) => {
+  const h = Math.imul(h0 ^ (h0 >>> 5), 2654435761) >>> 0;
+  const [c, d] = LOGO_C[h % 8]; if (kind === 'teams') return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="18.5" fill="${c}" stroke="${d}" stroke-width="2.5"/><path d="M4 26q16 9 32 0v3q-16 9-32 0z" fill="${d}" opacity=".55"/><text x="20" y="24" text-anchor="middle" font-family="system-ui,sans-serif" font-size="${key.length > 2 ? 12.5 : 15}" font-weight="800" fill="${d}">${key}</text></svg>`;
+  const s = SKIN[(h >>> 3) % 5], r = HAIR[(h >>> 6) % 5], top = (h >>> 9) % 3; return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40"><rect width="40" height="40" fill="#d5dbe3"/><path d="M5 40c0-9 6-12.5 15-12.5s15 3.5 15 12.5z" fill="${c}"/><path d="M15.5 24h9v5q-4.5 4-9 0z" fill="${s}"/><ellipse cx="20" cy="17" rx="7.5" ry="9" fill="${s}"/><path d="${['M12 16q0-9 8-9t8 9q-2-5-8-5t-8 5z', 'M11.5 18q-1-12 8.5-12t8.5 12q-1-6-3-7-5 2-11 0-2 1-3 7z', 'M12.5 13q1-6.5 7.5-6.5t7.5 6.5q-7-3-15 0z'][top]}" fill="${r}"/><path d="M17 21.5q3 2 6 0" stroke="#5a2f22" stroke-width="1" fill="none" stroke-linecap="round"/><circle cx="17" cy="16.5" r=".9" fill="#20150f"/><circle cx="23" cy="16.5" r=".9" fill="#20150f"/></svg>`;
+};
+const FACE_RE = /https:\/\/media\.realapp\.com\/assets\/(players|teams)\/default\/(?:small|medium)\/made-up-(?:face|[A-Za-z0-9]{0,3}-)?[0-9a-f]+\.webp/;
 /** The picture an address of FACE_RE's asks for. */
-const faceOf = u => FACE[/made-up-face/.test(u) ? 'players' : FACE_RE.exec(u)[1]];
+const faceOf = u => { const m = /made-up-(face|[A-Za-z0-9]{0,3}-)?([0-9a-f]+)\.webp/.exec(u), p = m[1] === 'face' || /\/players\//.test(u); return drawn(p ? 'players' : 'teams', p ? '' : String(m[1] || '').replace('-', ''), parseInt(m[2], 16) >>> 0); };
 
-module.exports = { SPORTS, TEAMS, MORE, MLS, SOLO, makeGame, gameOf, statsOf, answer, playedShare, faces, faceOf, FACE, FACE_RE, NO_LOGO };
+module.exports = { SPORTS, TEAMS, MORE, MLS, SOLO, makeGame, gameOf, statsOf, answer, playedShare, faces, faceOf, FACE_RE, NO_LOGO };

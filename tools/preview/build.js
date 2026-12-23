@@ -220,6 +220,14 @@ V('sx-clash-soccer', 'sxm', '🔍 (1.77.0) The same for a soccer side.', true);
 V('sx-clash-college', 'sxm', '🔍 (1.77.0) The same for a men\'s college side: Real ranks over three hundred.', true);
 V('sx-clash-stats', 'sxm', '🔍 (1.77.0) The clash on a side\'s Stats page.', true);
 // (1.79.0) the folded panel's button: in a stand-in for Real's side bar on a computer (harness.js, S.rail), round on a phone
+V('find-empty', 'fnd', '(1.79.0) 🔍 with nothing typed: examples from this tab\'s names, tonight\'s games, the saved faces, the last looked at.', true);
+V('find-typing', 'fnd', '(1.79.0) A name, a stat and an opponent typed: the chips, the first name as a card with its last ten, the other rows.', true);
+V('find-team', 'fnd', '(1.79.0) A side, a side of the line and the line: the game\'s total.', true);
+V('find-part', 'fnd', '(1.79.0) A typing slip, a line, a half and a venue at once; a word nothing fits underlined.', true);
+V('find-none', 'fnd', '(1.79.0) Nobody by that name: what was looked through, the button that asks Real, the closest names.', true);
+V('find-real', 'fnd', '(1.79.0) The same after that button: Real\'s rows under their own line.', true);
+V('find-own', 'fnd', '(1.79.0) A word of his own for a player, kept after he picked them for it.', true);
+V('find-wide', 'fnd', '(1.79.0) The same search on a panel 780 px wide: the chart of the row under the pointer at the right.', false);
 V('icon-idle', 'icn', '(1.79.0) The panel folded, nothing to say: on a computer one more item in Real\'s side bar, on a phone a round button.', true);
 V('icon-reading', 'icn', '(1.79.0) The same while a reading is made: a ring filled by its step.', true);
 V('icon-ready', 'icn', '(1.79.0) A reading is in: a blue dot until the panel is opened.', true);
@@ -362,6 +370,24 @@ async function icnScenario(B, device) {
       await over(false);
     }
   } finally { S.stall = false; await S.close(); }
+}
+/** (1.79.0) The search: an NBA game with a reading, six more tonight, a player and a side looked at, one of them saved. */
+async function fndScenario(B, device) {
+  const T = FX.TEAMS, M = FX.MORE.nba, nba = FX.makeGame({ sport: 'nba', id: 880421, away: T.nba[0], home: T.nba[1], T0, deep: true }), more = [0, 2, 4, 6, 8, 10].map((k, i) => FX.makeGame({ sport: 'nba', id: 880430 + i, away: M[k], home: M[k + 1], T0: T0 + (i + 1) * 30 * MIN })), nhl = FX.makeGame({ sport: 'nhl', id: 880422, away: T.nhl[0], home: T.nhl[1], T0, deep: true });
+  const S = await H.session(B, { device, games: [nba, ...more, nhl], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } } });
+  const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || ''), steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
+  const type = async s => { await H.inRoot(S.page, (r, s) => { const e = r.querySelector('[data-sx]'); e.focus(); e.value = s; e.dispatchEvent(new Event('input', { bubbles: true, composed: true })); return true; }, s); await H.sleep(600); }, go = async sel => { if (!(await H.click(S.page, sel))) console.log(`   (the search: ${sel} not found)`); await H.sleep(400); await steady(); };
+  try {
+    S.latency = 200; await S.open(nba, 0); await H.until(async () => !!S.store['pred:nba:880421'], 90000); await waitIdle(S); await H.sleep(1200);
+    const P = nba.players.filter(p => p.teamId === T.nba[1].id), last = p => p.lastName.toLowerCase(), a = P[1], b = P[0];
+    await toSearch(S); await steady(); await go('[data-act="sxTn"]');
+    for (const [s, star] of [[`${last(a)} 3s`, 1], [`${last(b)} pts`, 1], [`${last(P[2])} reb`, 1], ['lakeport under 224.5', 1], [`${last(P[3])} ast`, 0]]) { await type(s); await go('[data-act="sxPick"][data-i="0"]'); if (star) await go('[data-act="sxSvT"]'); await go('[data-act="sxClose"]'); await go('[data-act="sxFx"]'); }
+    await H.inRoot(S.page, r => { const e = r.querySelector('[data-sx]'); e.blur(); return true; }); await capture(S, 'find-empty', { wait: 800 });
+    for (const [n, s] of [['find-typing', `${last(a)} 3s vs riv`], ['find-team', 'lakeport under 224.5'], ['find-part', `${last(b).slice(0, -2)}${last(b).slice(-1)} o24.5 1h home qqq`], ['find-none', 'zorvath reb']]) { await type(s); if (wanted(n, device)) await capture(S, n, { wait: 500 }); }
+    if (wanted('find-real', device)) { await type('barlow reb'); await go('[data-act="sxAll"]'); await capture(S, 'find-real', { wait: 500 }); }
+    if (wanted('find-own', device)) { await type('the mayor'); await H.sleep(900); await type(last(b)); await go('[data-act="sxPick"][data-i="0"]'); await go('[data-act="sxClose"]'); await type('the mayor'); await capture(S, 'find-own', { wait: 500 }); }
+    if (device === 'desktop' && wanted('find-wide', device)) { await H.inRoot(S.page, r => { r.querySelector('.wrap').style.width = '780px'; r.querySelector('.card').style.width = '780px'; return true; }); await type(`${last(a)}`); await H.sleep(500); await type(`${last(a)} 3s`); await capture(S, 'find-wide', { wait: 600 }); }
+  } finally { await S.close(); }
 }
 async function gameScenario(B, device, sport, id) {
   const [a, h] = FX.TEAMS[sport];
@@ -925,6 +951,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('multi', device)) jobs.push([`games list (${device})`, () => multiScenario(B, device)]);
     if (scenWanted('mlist', device)) jobs.push([`a 13-game list (${device})`, () => mlistScenario(B, device)]);
     if (scenWanted('mhome', device)) jobs.push([`many lists kept (${device})`, () => mhomeScenario(B, device)]);
+    if (scenWanted('fnd', device)) jobs.push([`the search (${device})`, () => fndScenario(B, device)]); // (1.79.0)
     if (scenWanted('icn', device)) jobs.push([`the folded panel's button (${device})`, () => icnScenario(B, device)]); // (1.79.0)
     if (scenWanted('mpick', device)) jobs.push([`the picker's free look (${device})`, () => mpickScenario(B, device)]);
     if (scenWanted('sx', device)) jobs.push([`the stat explorer (${device})`, () => sxScenario(B, device)]);
