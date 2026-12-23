@@ -40687,8 +40687,8 @@ Answer with the JSON object described by the response format.`;
     }
     return P;
   }
-  /** A basket's three: Real's words ("24' three", "3-pt") or 22 ft+ — never its points (an and-1 layup is worth 3 in Real's play). */
-  const sxThree = p => { const t = `${p.label || ''} ${p.detail || ''}`; return !/\btwo\b|layup|dunk|\btip\b|tip-in|hook|floater|alley|putback/i.test(t) && (/\bthree\b|\bbomb\b|3-?pt|3-point|heave/i.test(t) || +p.distance >= 22); };
+  /** A basket's three: one that went in by the play's points less the free throws made with it (1.77.0: a "22' fadeaway" is worth 2, a "25' three floater" 3; the 3 of an and-1 holds its free throw: a two) — never at the rim, where 3 can only be an and-1 whose free throw isn't told —; a miss, or a play with no points, by Real's words ("24' three", "3-pt") or 22 ft+. */
+  const sxThree = p => { const t = `${p.label || ''} ${p.detail || ''}`; if (p.type === 'FieldGoalMade' && p.points != null) { const ft = /^(\d+)\s*\/\s*\d+$/.exec(String(p.metadata?.fts || '')), n = p.points - (ft ? +ft[1] : 0); if (n === 2 || n === 3) return n === 3 && !/layup|dunk|\btip\b|tip-in|alley|putback/i.test(t); } return !/\btwo\b|layup|dunk|\btip\b|tip-in|hook|floater|alley|putback/i.test(t) && (/\bthree\b|\bbomb\b|3-?pt|3-point|heave/i.test(t) || +p.distance >= 22); };
   /** (1.74.0) A running line's counts with the newest n taken off again (his box says fewer than Real's last line did) → { w, s } as they are kept. */
   const sxMnOff = (r, n) => { const w = (r.w || []).slice(), s = (r.s || []).map(x => x.slice()); for (; n > 0 && (w.length || s.length); n--) { const z = s[s.length - 1]; if (z && !(w.length && w[w.length - 2] > z[2])) { if (!--z[3]) s.pop(); } else if (!--w[w.length - 1]) w.length -= 2; } return { w, s }; };
   const sxMnPut = (L, k, n) => { if (L.length && L[L.length - 2] === k) L[L.length - 1] += n; else L.push(k, n); }; // (1.74.0: a count n at the minute k, on a list [minute, count, …])
@@ -42938,13 +42938,13 @@ Answer with the JSON object described by the response format.`;
     if (fam === 'grid') { const y = L => L.reduce((t, x) => t + (x[4] || 0), 0), td = L => L.filter(x => x[0][1] === 'T').length, one = (L, n, yd, t) => L.length <= N(n) && (L.length < N(n) ? y(L) >= N(yd) : y(L) === N(yd)) && td(L) === N(t), ok = one(c(m, 'C'), 'rec', 'reyds', 'retd') && one(c(m, 'R'), 'car', 'ruyds', 'rutd'); return { t: ok, p: ok }; }
     const ok = m.length === N('h/ab') && c(m, '4').length === N('hr'); return { t: ok, p: ok };
   }
-  /** His own plays, a read a season as the page is opened → { F: [{ g, f, m, ok }] the games they answer for, newest first, off: those that don't come to the box, old: those before the oldest day the answer holds — cut at its limit, or simply no further back (1.77.0: a game he played before its oldest day that it has nothing right of) —, busy, bad, no (Real doesn't give them here) }. */
+  /** His own plays, a read a season as the page is opened → { F: [{ g, f, m, ok }] the games they answer for, newest first, off: those that don't come to the box, old: those before the oldest day the answer holds, and that day's where it isn't whole — cut at its limit, or simply no further back (1.77.0: a game he played before its oldest day that it has nothing right of) —, busy, bad, no (Real doesn't give them here) }. */
   function sxPxOwn(o) {
     const { sp, id, fam, lists, cs, G } = o, A = new Map(); let busy = 0, bad = 0, off = 0, old = 0; const F = [], X = [];
     for (const lg of lists) if (lg.sea && lg.g.some(g => !g.dnp)) { const { p, lim } = sxOwnPath(sp, id, lg, cs), a = sxOwnOff ? sxHeld(p) : sxGet(p, j => sxOwnParse(j, sp, id, lim), cs && lg.sea < cs ? SX_OLD : SX_TTL, { onRefused: () => { sxOwnOff = true; } }); if (a) { A.set(lg.sea, a); sxUse.add(p); } else if (!sxOwnOff) { if (sxState(p) === 'err') bad++; else busy++; } }
     for (const g of G) { const a = A.get(g.sea); if (!a) continue; const x = sxOwnOne(a, g) || {}, f = (x.f || []).filter(y => y[0][0] !== 'S'), m = x.m || [], ok = sxPxFits(fam, g, f, m); X.push([a, { g, f, m: ok.one ? m.filter(y => !y[8]) : m, ok }]); }
     const end = new Map([...A.values()].map(a => [a, a.day || (a.od && X.some(([b, x]) => b === a && !x.ok.t && !x.ok.p && x.g.dy && x.g.dy < a.od) ? a.od : '')]));
-    for (const [a, x] of X) { const e = end.get(a); if (e && !(x.g.dy && x.g.dy > e)) old++; else if (!x.ok.t && !x.ok.p) off++; else F.push(x); }
+    for (const [a, x] of X) { const e = end.get(a), d = x.g.dy || '', ok = x.ok.t || x.ok.p; if (e && !(d > e || (d === e && ok))) old++; else if (!ok) off++; else F.push(x); } // (the oldest day's own game stays where its plays come to its box: the list may stop in the middle of it, or just where it began)
     return { F, off, old, busy, bad, no: sxOwnOff && !A.size, by: A };
   }
   /** The game he is in now, from what the panel holds of it and the plays already read → { g: its row (no result yet), at: seconds gone, v: his points now, f } | null. */
