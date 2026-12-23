@@ -51935,8 +51935,8 @@ Answer with the JSON object described by the response format.`;
   /** (1.62.1 review) The button's own head and body only while there is still nothing to show: a reading of the game left that lands
    *  meanwhile (another tab's, the background reader's, the grading's, the results notice's "open"), a reading under way or the "can't tell
    *  which game" notice is drawn as before 1.62.1. */
-  /** Where the button stands with nothing to show: any page on a phone; on a wide one only in Real's own side bar (1.80.0: it opens the main screen from any page; no side bar, or ⚙ off: no game, no panel, as before). */
-  const homeOk = () => { try { return phoneNow() || (settings.rail !== false && !icOff && (phoneHomeOn || !!icFind())); } catch { return false; } };
+  /** Where the button stands with nothing to show: any page on a phone; on a wide one only in Real's own side bar (1.80.0: it opens the main screen from any page; once there, a side bar Real is drawing again keeps it — turned: a phone just turned wide has none to be kept by; no side bar, or ⚙ off: no game, no panel, as before). */
+  const homeOk = turned => { try { return phoneNow() || (settings.rail !== false && !icOff && ((phoneHomeOn && !turned) || !!icFind())); } catch { return false; } };
   const phoneHomeNow = () => phoneHomeOn && !cur.data && cur.phase !== 'busy' && !(cur.unseen && cur.unseen.path === location.pathname);
   function phoneHome() {
     if (typeof document === 'undefined' || !document.body || !homeOk()) { if (phoneHomeOn && view.settings) return true; if (phoneHomeOn) { phoneHomeOn = false; unmount(); } return false; } // (⚙ set to Never here: kept until ⚙ is shut)
@@ -51957,7 +51957,7 @@ Answer with the JSON object described by the response format.`;
     if (phoneWatchOn || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
     phoneWatchOn = true;
     let t = 0;
-    const look = () => { clearTimeout(t); t = setTimeout(() => { try { if (phoneNow() === phoneIs) return; phoneApply(); if (phoneHomeOn && !homeOk() && !view.settings) { phoneHomeOn = false; unmount(); return; } if (host && document.documentElement.contains(host)) render(); } catch { /* at the next draw */ } }, 150); };
+    const look = () => { clearTimeout(t); t = setTimeout(() => { try { if (phoneNow() === phoneIs) return; phoneApply(); if (phoneHomeOn && !homeOk(true) && !view.settings) { phoneHomeOn = false; unmount(); return; } if (host && document.documentElement.contains(host)) render(); } catch { /* at the next draw */ } }, 150); };
     try { window.addEventListener('resize', look, { passive: true }); window.addEventListener('orientationchange', look, { passive: true }); } catch { /* the next draw */ }
   }
   /* 1.79.0 — the folded panel's button (the owner approved it as drawn, Dec 23 2026). On a computer: one more item in Real's left side bar,
