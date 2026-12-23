@@ -44,7 +44,8 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `<sport>-live-projections` (NBA, soccer on the phone too; NHL, NFL desktop) | in play: Projections — the live columns ("Now", the parts to come), running ahead / behind, every player |
 | `<sport>-final-results` | finished: Results |
 | `working`, `paused` | a reading being made (its step, clock and Cancel), and paused part-way (Resume) |
-| `folded` | the panel folded to its head |
+| `folded` | the panel folded to its head (a phone: to its round button) |
+| `icon-idle`, `icon-reading`, `icon-ready`, `icon-open`, `icon-live`, `icon-alert`, `icon-light`, `icon-noroom` (1.79.0) | the folded panel's button, state by state: in a stand-in for Real's side bar on a computer (`harness.js`, `S.rail` — its ids, words and measures, shapes of our own), round on a phone; `icon-noroom`: a window too low for one more item, the folded head as before |
 | `settings`, `record`, `problem-log` | ⚙, 📈, 🔧 |
 | `nokey-freelook`, `nokey-freelook-live` | no API key: the short view with the free look — before the start, and in play ("Model from here") |
 | `list-picker`, `list-reading`, `list-read`, `list-home` | 🎯 the games list: the picker, a list being read, a list read (rows, best picks, combos), "Your lists" |

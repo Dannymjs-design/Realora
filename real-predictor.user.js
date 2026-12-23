@@ -47,7 +47,7 @@
     'claude-fable-5-2': { label: 'Fable 5.2 (most capable, priciest, slowest)', inUsd: 8, outUsd: 40, crUsd: 0.20 },
     // (1.46) crUsd: a cache read's price per M tokens (a cache write costs 1.25× the input price for 5 minutes, 2× for an hour — usageCost)
   };
-  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true, alerts: false, second: false, totalsHigh: true, phone: 'auto', keepAnswers: false, watchLog: false, noKeyShort: false, saver: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
+  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true, alerts: false, second: false, totalsHigh: true, phone: 'auto', keepAnswers: false, watchLog: false, noKeyShort: false, rail: true, saver: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
   const gv = (k, d) => { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch { return d; } };
   /** (1.28) The family a key belongs to — for the problem log and 📈's storage line; never a value. */
   const storeFam = k => { try {
@@ -82,7 +82,7 @@
    * writes its whole copy, without them, when its panel is collapsed or pinned — they'd read as their defaults again (learning mode and
    * "games starting together" back on; "take longer on pre-game readings" (deep) back on). A setting missing from the stored settings is
    * taken from there before its default. */
-  const SET_NEW = ['together', 'learnAuto', 'learnPerDay', 'deep', 'kalshiClock', 'sgp', 'sgpYes', 'liveBoard', 'liveAi', 'lines', 'cheap', 'panelPos', 'd2Pos', 'slim', 'lateNews', 'newsAuto', 'alerts', 'second', 'totalsHigh', 'phone', 'saver']; // (1.29.2: kalshiClock too — a 1.29.1 tab's write never turns it on or off; 1.32: sgp / sgpYes — a 1.31 tab's write never turns combos off)
+  const SET_NEW = ['together', 'learnAuto', 'learnPerDay', 'deep', 'kalshiClock', 'sgp', 'sgpYes', 'liveBoard', 'liveAi', 'lines', 'cheap', 'panelPos', 'd2Pos', 'slim', 'lateNews', 'newsAuto', 'alerts', 'second', 'totalsHigh', 'phone', 'saver', 'rail']; // (1.29.2: kalshiClock too — a 1.29.1 tab's write never turns it on or off; 1.32: sgp / sgpYes — a 1.31 tab's write never turns combos off)
   const setsNew = () => { const m = gv('settingsNew', null); return m && typeof m === 'object' ? m : {}; };
   const settings = Object.assign({}, DEFAULTS, (m => Object.fromEntries(SET_NEW.filter(k => m[k] != null).map(k => [k, m[k]])))(setsNew()), gv('settings', {}));
   /* (1.28: every setting, not only the key) — each one as stored when this tab last read or wrote it. A tab opened before another tab's ⚙
@@ -18398,7 +18398,7 @@ Answer with the JSON object described by the response format.`;
    *  clicks. */
   const NOTE_CSS = `:host{all:initial}.nw{position:fixed;right:14px;bottom:16px;z-index:2147483002;pointer-events:none;font:13px/1.35 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
     .t{pointer-events:auto;position:relative;width:min(340px,calc(100vw - 28px));box-sizing:border-box;background:#10151c;color:#e8edf3;border:1px solid #2b3644;border-radius:12px;padding:10px 30px 12px 12px;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;transform:translateY(10px);transition:opacity .25s ease,transform .25s ease;overflow:hidden}
-    .nw.ph{bottom:calc(64px + env(safe-area-inset-bottom,0px));right:10px}.nw.ph .x{top:0;right:0;padding:10px 12px}.t.on{opacity:1;transform:none}.g{display:block;color:inherit;text-decoration:none;cursor:pointer;margin-top:4px}.g:first-of-type{margin-top:0}.ok{color:#3ecf8e;font-weight:700}.r{margin-top:2px;font-weight:600}.d{color:#93a1b3;font-size:12px;margin-top:2px}
+    .nw.ph{bottom:calc(120px + env(safe-area-inset-bottom,0px));right:10px}.nw.ph .x{top:0;right:0;padding:10px 12px}.t.on{opacity:1;transform:none}.g{display:block;color:inherit;text-decoration:none;cursor:pointer;margin-top:4px}.g:first-of-type{margin-top:0}.ok{color:#3ecf8e;font-weight:700}.r{margin-top:2px;font-weight:600}.d{color:#93a1b3;font-size:12px;margin-top:2px}
     .x{position:absolute;top:6px;right:8px;background:none;border:0;color:#93a1b3;font-size:16px;cursor:pointer;padding:2px 4px}.bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:#1b2430}.bar i{display:block;height:100%;width:100%;background:#3ecf8e;transition:width 8s linear}`;
   /* (1.70.10 c) the live projections view, drawing only: the tables' name column sticky (in view when a table scrolls sideways), its props
    * count its own line and the whole name cell the 36 px tap on a phone, the heads balanced / wrapping; the LIVE line's extras styled by
@@ -18646,10 +18646,15 @@ Answer with the JSON object described by the response format.`;
     .wrap.ph label.chk { margin: 11px 0; } .wrap.ph label.chk input[type=checkbox] { width: 18px; height: 18px; }
     .wrap.ph .gll { max-height: 42vh; }
     .wrap.ph .gnv, .wrap.ph .lnk[data-act^=multi], .wrap.ph [data-act=multiKind] { min-width: 44px; min-height: 44px; padding: 10px 14px; display: inline-flex; align-items: center; }
-    .wrap.ph.shut { left: auto !important; top: auto !important; right: 12px !important; bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important; width: auto !important; max-width: calc(100vw - 24px); height: auto; }
-    .wrap.ph.shut > .card { border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 8px 26px rgba(0,0,0,.55); }
+    /* (1.79.0) folded on a phone: one round button above Real's own bar; on a computer with the button in Real's side bar the folded head isn't shown */
+    .wrap.icf { display: none; }
+    .wrap.ph.shut { left: auto !important; top: auto !important; right: 12px !important; bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important; width: 48px !important; height: 48px; }
+    .wrap.ph.shut > .card { height: 48px; box-sizing: border-box; overflow: visible; border: 1px solid var(--line); border-radius: 50%; box-shadow: 0 4px 14px rgba(0,0,0,.65); }
     .wrap.ph.shut .card > :not(.head) { display: none !important; }
-    .wrap.ph.shut .head { min-height: 46px; padding: 6px 10px 6px 14px; border-bottom: 0; } .wrap.ph.shut .head b { max-width: 52vw; font-size: 14px; }
+    .wrap.ph.shut .head { display: block; min-height: 0; height: 46px; padding: 0; border: 0; background: none; }
+    .wrap.ph .head .icb { all: unset; position: relative; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; cursor: pointer; touch-action: manipulation; --gap: var(--card); } .wrap.ph .head .icb:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+    .wrap.ph.shut .head .icb b { display: block; flex: none; font-size: 17px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--dim); } .wrap.ph.shut .head .icb b.g { color: var(--txt); } .wrap.ph.shut .head .icb b.ok { color: var(--ok); }
+    .icb .icg, .icb b svg { display: block; } .icb .icg { position: absolute; left: -2px; top: -2px; } .icb .icd { position: absolute; top: -4px; right: -4px; box-sizing: border-box; min-width: 12px; height: 12px; border-radius: 8px; background: var(--acc); box-shadow: 0 0 0 2px var(--bg); } .icb .icd.lv { background: var(--ok); } .icb .icd.al { background: #f4c044; color: #06101f; min-width: 16px; height: 16px; padding: 0 4px; font: 800 12px/16px system-ui, -apple-system, sans-serif; text-align: center; }
     /* (1.71.0; 1.71.3: the page laid out anew in the panel's own greys) the stat explorer (🔍) */
     .sxv{font-variant-numeric:tabular-nums}.sxv :where(.small,.badge2),.sxv .exf .exb,.sxv :is(.fc,.sw) button,.wrap .sxv :is(.sec,th){font-size:12px}.sxv button{font-family:inherit}.sxic{display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}.sxlv{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.body:has(>.sxv){scroll-padding:44px 0 12px;position:relative}
     .sxv :is(button,input,select):focus-visible,.sxbar :is(button,input):focus-visible{outline:2px solid var(--acc);outline-offset:-2px}.sxv button:disabled{color:var(--mute);cursor:default}
@@ -33921,7 +33926,7 @@ Answer with the JSON object described by the response format.`;
     .rw{border-top:1px solid #1f2935;margin-top:7px;padding-top:7px}.l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.g{color:#7fb2ff;text-decoration:none;font-weight:650}.g:hover{text-decoration:underline}
     .k,.s{color:#93a1b3}.s{font-size:12px;margin-top:2px;font-variant-numeric:tabular-nums}.ok{color:#3ecf8e;font-weight:700}.failed .s{color:#ff8a80}
     .b{display:flex;gap:6px;margin-top:5px}.b button{background:#1b2430;color:#e8edf3;border:1px solid #2b3644;border-radius:8px;font:inherit;font-size:12px;padding:3px 10px;cursor:pointer}.b button:hover{border-color:#5b9dff}
-    .tw.ph{left:10px;bottom:calc(68px + env(safe-area-inset-bottom,0px))}.tw.phh{display:none}`;
+    .tw.ph{left:10px;bottom:calc(120px + env(safe-area-inset-bottom,0px))}.tw.phh{display:none}`;
   function fieldKeysOn(el) { const fieldKeys = e => { const f = e.target; if (f && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName || '')) e.stopPropagation(); }; el.addEventListener('keydown', fieldKeys); el.addEventListener('keyup', fieldKeys); } /* field keys: stopPropagation only */
   function mount() {
     if (host && document.documentElement.contains(host)) return;
@@ -33943,7 +33948,7 @@ Answer with the JSON object described by the response format.`;
     fieldKeysOn(root); // (1.30: the panel's own fields keep their keys from Real's page — 1.56: the second panel's too)
     phoneApply(); phoneWatch(); // (1.62: the phone layout — before the panel is placed)
     { const w = root.querySelector('.wrap'); panelPlace(w, settings.panelPos); panelDrag(ui.head, w, p => { settings.panelPos = p; saveSettings(); fitBody(); }, () => fitBody()); } // (1.56: the panel moves by its head, and stays where you put it)
-    ui.head.addEventListener('click', e => { if (e.target.closest('[data-act]') || dragTap()) return; view.open = !view.open; settings.open = view.open; saveSettings(); render(); projWake(); });
+    ui.head.addEventListener('click', e => { if (e.target.closest('[data-act]') || dragTap()) return; panelFlip(); });
     root.addEventListener('click', e => { // (1.29.1 review: the card never takes pointer events — the wheel and a swipe scroll the panel under it — so a click in a pinned card's area is caught here, before anything beneath it: it closes the card and nothing else acts)
       if (!popInCard(e.clientX, e.clientY) || popOwnTap(e)) return; // (review 5: only the pinning tap's own click is let through — a quick tap on the card after it closes it like any other)
       e.preventDefault(); e.stopPropagation(); popHide();
@@ -33997,7 +34002,7 @@ Answer with the JSON object described by the response format.`;
     // a risk box opens below its pick, or above it when the pick sits near the bottom of the panel (the box would be cut off there)
     (document.body || document.documentElement).appendChild(host);
   }
-  function unmount() { popHide(); if (pop.el) { pop.el.remove(); pop.el = null; } host?.remove(); host = null; try { phoneTray(); } catch { /* the tray as it was */ } } // (1.62 review: a tray hidden under the phone layout's panel comes back when the panel goes)
+  function unmount() { popHide(); if (pop.el) { pop.el.remove(); pop.el = null; } host?.remove(); host = null; try { phoneTray(); } catch { /* the tray as it was */ } icLook(); } // (1.62 review: a tray hidden under the phone layout's panel comes back when the panel goes)
 
   // state of the game on screen
   const cur = { key: null, gameId: null, sport: null, watch: null, phase: 'idle', step: '', error: '', data: null, game: null, preds: emptyPreds() };
@@ -34160,6 +34165,7 @@ Answer with the JSON object described by the response format.`;
     return { A, H, D, outs, soc, top, pc };
   }
   function headHtml() {
+    if (phoneIs && !view.open) return (icSig = icRoundHtml()); // (1.79.0: folded on a phone — the round button)
     if (phoneHomeNow()) { let slN = 0; try { slN = slipItems().filter(it => !slipOver(it)).reduce((n, it) => n + it.c.legs.length, 0); } catch { slN = 0; } // (1.62.1: the button on a page with no game)
       return `<span class="dot ${canRead() ? 'done' : 'off'}"></span><b>Real Predictor</b><span class="sp"></span>${multiChipHtml()}${slN || view.slip ? `<button class="pin slipc${view.slip ? ' on' : ''}" data-act="slipHead">Slip${slN ? ` ${slN}` : ''}</button>` : ''}<button class="pin${view.pick || view.multi ? ' on' : ''}" data-act="pickHead" title="Pick games to read">🎯</button>${sxPin()}<span class="dim">${view.open ? '▾' : '▸'}</span>`; }
     const dotCls = cur.phase === 'busy' ? (pausedCls() ? 'paused' : 'busy') /* (1.70.7 F2: a paused reading's dot holds still) */ : cur.phase === 'error' ? 'err' : cur.phase === 'done' ? (pausedFor() > 0 || staleFor() > 0 ? 'paused' : 'done') : 'off';
@@ -44293,6 +44299,7 @@ Answer with the JSON object described by the response format.`;
       <div class="sec sg">The panel</div>
       <div class="small dim">Phone layout — the panel fills the screen, Real's page behind it (tap its head to fold it to a button and back)</div>
       <select data-set="phone">${[['auto', 'Automatic — on a phone-sized screen'], ['on', 'Always'], ['off', 'Never']].map(([k, t]) => `<option value="${k}" ${phoneMode() === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <label class="chk"><input type="checkbox" data-set="rail" ${settings.rail !== false ? 'checked' : ''}> Show the panel's button in Real's side bar — on a computer, under Real's Settings; with no room there, or off, the folded panel is a small bar on the page as before</label>
       <div class="small dim">The panel moves by its head — drag it anywhere${settings.panelPos ? ' <button class="btn" data-act="panelBack">Put it back</button>' : ''}. ⧉ in the head opens a second panel for another game; ✕ closes it.</div>
       <div class="sec sg">Learning &amp; the live clock</div>
       <label class="chk"><input type="checkbox" data-set="learn" ${settings.learn ? 'checked' : ''}> Learn from finished games (grades them, feeds the lessons back in, and corrects confidences and safer lines once there's enough data)</label>
@@ -47205,6 +47212,7 @@ Answer with the JSON object described by the response format.`;
     settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? +e.target.value : e.target.value.trim();
     saveSettings();
     if (k === 'cheap') { bglKick(); d2Draw(true); } // (1.56)
+    if (k === 'rail') { icOff = false; icLost = []; icLook(); }
     if (k === 'phone') { phoneApply(); fitBody(); } // (1.62: the phone layout, at once — 1.62.1: the button alone goes with it at the page's next look, once ⚙ is shut)
     if (k === 'kalshiClock' && settings.kalshiClock !== true) kalshiStop(); // (1.29.2: off — nothing more asked, nothing of Kalshi's kept, at once)
     if (/^(auto|together|learn|learnAuto|learnPerDay|dailyBudget|deep|saver)$/.test(k)) bgKick(); // (1.28: the background reader looks again — on, or stops what it no longer may do)
@@ -50236,7 +50244,7 @@ Answer with the JSON object described by the response format.`;
     // (1.70.10, the reviews' U13: the find box's words were cut at the phone's width — "…name, team, market," and nothing —: a shorter
     //  placeholder there, the whole one its title; set when the layout changes, never in a draw)
     try { const f = root && typeof root.querySelector === 'function' ? root.querySelector('input[data-find]') : null; if (f && f.setAttribute) { f.setAttribute('placeholder', phoneIs ? FIND_PH_SHORT : FIND_PH); f.setAttribute('title', FIND_PH); } } catch { /* the words as they were */ }
-    phoneTray();
+    phoneTray(); icLook(true);
   }
   function phoneTray() {
     try { const tw = trayRoot && typeof trayRoot.querySelector === 'function' ? trayRoot.querySelector('.tw') : null; if (!tw || !tw.classList) return;
@@ -50274,6 +50282,133 @@ Answer with the JSON object described by the response format.`;
     const look = () => { clearTimeout(t); t = setTimeout(() => { try { if (phoneNow() === phoneIs) return; phoneApply(); if (phoneHomeOn && !phoneIs && !view.settings) { phoneHomeOn = false; unmount(); return; } if (host && document.documentElement.contains(host)) render(); } catch { /* at the next draw */ } }, 150); };
     try { window.addEventListener('resize', look, { passive: true }); window.addEventListener('orientationchange', look, { passive: true }); } catch { /* the next draw */ }
   }
+  /* 1.79.0 — the folded panel's button (the owner approved it as drawn, Dec 23 2026). On a computer: one more item in Real's left side bar,
+   * under Settings, in a group of its own — our own element with its own closed shadow root, put after the group that holds Settings and
+   * nothing more: none of Real's nodes is changed, moved, wrapped or copied. Found by Real's own ids and its accessibility words, never by its
+   * generated classes; no side bar, or no room under Settings (icFind's room) — the folded head on the page, as before; never both, never
+   * neither. Real's page draws its bar again: put back, at once or within a second; taken out IC_LOST_N times in a minute: the folded head for
+   * the rest of the page's life. Its colours are read from Real's page (icInk), so it follows Real's themes. On a phone: a round button at the
+   * foot, above Real's own bar (.wrap.ph.shut). It says one thing, the first that holds: an alert (amber) · a game in play with a reading
+   * (green) · a reading being made (a ring, filled by its step) · one ready (blue) · nothing; on a computer the words are its label under the
+   * pointer, on a phone the game in play shows one number, the top line's chance now. A tap opens or folds the panel. No request, nothing
+   * stored; the words of a ★ line stay in .nolog elements. */
+  const IC_ROOM = 44, IC_GRACE = 2000, IC_LOST_N = 3, IC_LOST_MS = 60000, IC_TOP_MS = 3000;
+  let icHost = null, icRoot = null, icOn = false, icOff = false, icLost = [], icT0 = 0, icMain = '', icSig = '', icDrawn = '', icReady = '', icList = null, icTop = { k: '', at: 0, v: null }, icWatch = null, icMo = null, icAt = 0, icWas = '';
+  const icAl = new Map(), icTold = new Set();
+  const IC_CSS = `:host{all:initial;display:block;flex:none}.b{all:unset;box-sizing:border-box;position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:44px;border-radius:8px;cursor:pointer;touch-action:manipulation;color:var(--ink);--gap:var(--bg)}.b.on{color:var(--main)}.b:hover{background:var(--line);--gap:var(--line)}.b:focus-visible{outline:2px solid var(--main);outline-offset:-2px}
+    svg{display:block}.r{position:absolute;left:50%;top:5px;margin-left:-17px}.d{position:absolute;top:9px;left:25px;width:8px;height:8px;border-radius:50%;background:var(--main);box-shadow:0 0 0 2px var(--gap)}.d.lv{background:#34d17a}.d.al{background:#f4c044}
+    .l{display:none;position:absolute;left:48px;top:8px;box-sizing:border-box;height:28px;max-width:min(380px,calc(100vw - 130px));padding:0 10px;border-radius:6px;background:var(--ink);color:var(--bg);font:700 12px/28px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;z-index:2;box-shadow:0 2px 5px rgba(0,0,0,.3)}.b:focus-visible .l{display:block}@media(hover:hover){.b:hover .l{display:block}}`;
+  /** Open ⇄ folded: the head's tap and the button's. */
+  function panelFlip() { view.open = !view.open; settings.open = view.open; saveSettings(); render(); projWake(); }
+  /** Three solid bars and the line through them, in one colour; the gap round the line is the ground's (--gap). */
+  const icGlyph = z => `<svg width="${z}" height="${z}" viewBox="0 0 22 22" aria-hidden="true"><g fill="currentColor"><rect x="2" y="9" width="5" height="11" rx="1.3"/><rect x="8.5" y="2.5" width="5" height="17.5" rx="1.3"/><rect x="15" y="6" width="5" height="14" rx="1.3"/></g><rect y="12.6" width="22" height="3.8" style="fill:var(--gap)"/><rect y="13.6" width="22" height="1.8" rx=".9" fill="currentColor"/></svg>`;
+  const icRing = (z, r, w, share, back, front, cls) => { const L = 2 * Math.PI * r; return `<svg class="${cls}" width="${z}" height="${z}" viewBox="0 0 ${z} ${z}" aria-hidden="true"><circle cx="${z / 2}" cy="${z / 2}" r="${r}" fill="none" style="stroke:${back}" stroke-width="${w}"/>${share > 0 ? `<circle cx="${z / 2}" cy="${z / 2}" r="${r}" fill="none" style="stroke:${front}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${(L * Math.min(0.94, share)).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 ${z / 2} ${z / 2})"/>` : ''}</svg>`; }; // (never closed while it is still being made)
+  /** Real's side bar as it stands → { r: the bar, grp: its part that holds Settings, room: the height free under it } or null. (The foot of the bar is the account's own item: its height alone is read — its label is the user's name.) */
+  function icFind() {
+    const m = document.getElementById('realmain'), r = m && m.previousElementSibling; if (!r || typeof r.querySelector !== 'function') return null;
+    const set = r.querySelector('[aria-label="Settings"]'); if (!set || !r.querySelector('[aria-label="Home"]')) return null;
+    const b = r.getBoundingClientRect(); if (!(b.width >= 40 && b.width <= 120)) return null;
+    let grp = set; while (grp.parentElement && grp.parentElement !== r) grp = grp.parentElement; if (grp.parentElement !== r) return null;
+    const sb = set.getBoundingClientRect(), foot = [...r.children].filter(c => c !== icHost && c !== grp && c.getAttribute('tabindex') === '0' && c.querySelector('svg,img') && c.getBoundingClientRect().top >= sb.bottom - 1).pop();
+    return { r, grp, room: Math.min(window.innerHeight, b.bottom) - 8 - (foot ? foot.getBoundingClientRect().height : 0) - sb.bottom - 14 };
+  }
+  /** Its colours as Real's page shows them now: Menu's own (never the active one), the active item's for the main colour (the last one seen where none is), the bar's line, the page's ground. Set on our own element alone. */
+  function icInk(f) {
+    const css = (e, k) => String(getComputedStyle(e)[k] || ''), clear = c => !c || /^(transparent|none)$|^rgba\(.*,\s*0\)$/.test(c), menu = f.r.querySelector('[aria-label="Menu"] svg'), ink = (menu && (menu.getAttribute('fill') || css(menu, 'fill'))) || '#d9d9d9';
+    let bg = ''; for (let x = f.r; x && !bg; x = x.parentElement) { const c = css(x, 'backgroundColor'); if (!clear(c)) bg = c; }
+    for (const s of f.r.querySelectorAll(':scope > * > [tabindex="0"] svg[fill]')) { const c = s.getAttribute('fill'); if (/^(#|rgb)/i.test(c) && c.toLowerCase() !== ink.toLowerCase()) { icMain = c; break; } }
+    const line = css(f.r, 'borderRightColor'); for (const [k, v] of [['--ink', ink], ['--bg', bg || '#000'], ['--line', clear(line) ? '#2f3336' : line], ['--main', icMain || '#0483d7']]) if (icHost.style.getPropertyValue(k) !== v) icHost.style.setProperty(k, v);
+  }
+  /** The button where it belongs, and the folded head shown only where the button isn't. soon: a draw of the panel — the side bar was looked at within the second and nothing about the panel has changed: the button's words alone. */
+  function icLook(soon = false) {
+    try {
+      const is = `${!!view.open}|${!!host}|${phoneIs}|${settings.rail}`; if (soon === true && is === icWas && Date.now() - icAt < 900 && Date.now() >= icAt) return void icPaint(); icWas = is; icAt = Date.now();
+      const w = root && typeof root.querySelector === 'function' ? root.querySelector('.wrap') : null, on = !!(host && document.documentElement.contains(host)), want = on && !phoneIs && settings.rail !== false && !icOff, now = Date.now(), f = want ? icFind() : null;
+      if (want && !icT0) icT0 = now;
+      if (icOn && icHost && !icHost.isConnected) { icOn = false; icLost = [...icLost.filter(t => now - t < IC_LOST_MS), now]; if (icLost.length >= IC_LOST_N) icOff = true; } // (Real's page took it out, or drew its bar afresh)
+      const ok = !!f && !icOff && f.room >= IC_ROOM;
+      if (ok) {
+        if (!icHost) { icHost = document.createElement('div'); icHost.id = 'real-predictor-button'; icRoot = shadowOf(icHost); icRoot.innerHTML = `<style>${IC_CSS}</style><button class="b" type="button" aria-label="Real Predictor"></button>`; icRoot.querySelector('.b').addEventListener('click', () => panelFlip()); icDrawn = ''; }
+        if (icHost.parentNode !== f.r || icHost.previousElementSibling !== f.grp) f.grp.after(icHost);
+        icOn = true; icInk(f);
+      } else if (icHost && icHost.isConnected) icHost.remove();
+      if (!ok) icOn = false;
+      if (w && w.classList) w.classList.toggle('icf', !view.open && !phoneIs && (icOn || (want && !icOff && !f && now - icT0 < IC_GRACE))); // (a page just opened: Real's bar may be a moment away — then the folded head)
+      icPaint();
+    } catch { try { if (icHost) icHost.remove(); icOn = false; root.querySelector('.wrap').classList.remove('icf'); } catch { /* the panel as it was */ } }
+  }
+  /** What an alert says in the button's label: its line, and what happened to it. */
+  function icSaid(title, text) {
+    const T = String(text || ''), h = T.split(' — ')[0].replace(/^[✓✗]\s*/, '').replace(/ · [^·]*$/, m => (/your bet (won|lost)/.test(title) ? '' : m)).trim(), aft = T.replace(/^[^:]{1,40}: /, '').split(' — ')[0].trim();
+    const s = /fell under your bar/.test(title) ? `${h} fell under your bar` : /back at your bar/.test(title) ? `${h} is back at your bar` : /main risk/.test(title) ? `${h}: its main risk jumped` : /is slipping/.test(title) ? `${h} is slipping` : /is lost|a leg lost/.test(title) ? `${/leg/.test(title) ? aft : h} is lost` : /bet won/.test(title) ? `${h} won` : /bet lost/.test(title) ? `${h} lost` : /late news/.test(title) ? aft : /one leg/.test(title) ? 'A combo is one leg from winning' : /leg falling/.test(title) ? `${aft} is falling` : `${title.slice(0, 1).toUpperCase()}${title.slice(1)}`;
+    return clip(s.replace(/\s+/g, ' '), 64);
+  }
+  /** Everything alertSend is asked to say, heard once each while the panel is folded: a reading or a list that is in is "ready", the rest an alert. Open, the panel says it itself. */
+  function icHear(id, title, text) {
+    try {
+      if (!id || icTold.has(id)) return; icTold.add(id); if (icTold.size > 400) icTold.delete(icTold.values().next().value);
+      if (view.open) return;
+      if (/^(rd|ml\|r)\|/.test(id)) icReady = /^rd/.test(id) ? `Ready${/^[^:]+: /.test(text) ? ` · ${String(text).split(': ')[0]}` : ''}` : 'Your list is read'; else icAl.set(id, icSaid(String(title || ''), text));
+      icPaint();
+    } catch { /* the next turn */ }
+  }
+  /** A line in a few words: "Under 224.5", "Jansen Over 24.5 Points". */
+  function icLine(t, isProp, rec) {
+    const nm = namesOf(rec); if (!isProp) return lnMinus(ky(/^(total( points| goals| runs)?|game total|spread|point spread|puck line|run line|handicap|moneyline|match result|match winner)$/i.test(String(t.market || '').trim()) ? teamPickTxt(t, !!t.promoted, nm) : shownText(t, false, nm), rec));
+    const who = String(t.player || '').replace(/\s+(jr|sr|ii|iii|iv)\.?$/i, '').trim().split(/\s+/).pop(); return `${who} ${t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`} ${t.market}`;
+  }
+  /** The top line of the game in play and its chance now, as its card says it: the first ★ line still open, else the first top pick still open. → { c, w } or null */
+  function icTopOf(r) {
+    const k = `${cur.key}|${r.at}|${minConf()}`, now = Date.now(); if (icTop.k === k && now >= icTop.at && now - icTop.at < (view.open ? 5 : 1) * IC_TOP_MS) return icTop.v;
+    let v = null; const one = (t, isP, rec) => { let c = null; try { c = ladPct(liveOf(t, isP, rec)); } catch { c = null; } return c == null ? null : { c, w: icLine(t, isP, rec) }; };
+    try { const M = mbLoad(); for (const e of M.l) { if (v) break; const x = e.res ? null : mbRow(M, e); if (x) v = one(x[0], x[1], x[2]); } } catch { /* the top pick, then */ }
+    if (!v) { try { for (const x of topPicks(r.pred, 5, r, true)) { v = one({ ...x.t, promoted: x.alt }, x.isProp, r); if (v) break; } } catch { v = null; } }
+    icTop = { k, at: now, v }; return v;
+  }
+  /** What the button says now, the first that holds. → { st: 'al' | 'lv' | 'rg' | 'rd' | '', n: alerts, ring, num, ok, words } */
+  function icState() {
+    const g = cur.game, r = cur.data, sp = cur.sport || (r && r.sport), o = { st: '', n: icAl.size, ring: null, num: null, ok: false, words: 'Real Predictor' };
+    let L = null; try { L = multiChipOf(); } catch { L = null; } // (a list being read; one whose last game is in: ready)
+    if (L) icList = L.id; else if (icList) { try { const s = multiGet(icList), ix = (glReadRO() || {}).g || {}; if (s && !view.open && s.games.every(x => { const e = ix[`${x.sport}:${x.id}`]; return !!(e && e.sl && e.sl.pre); })) icReady = 'Your list is read'; } catch { /* not said */ } icList = null; }
+    let live = '';
+    if (g && r && r.pred && isLive(g) && !playedOut(g)) {
+      const T = icTopOf(r), sd = String(r.label || '').split(/ @ | vs /), a = +g.awayTeamScore || 0, h = +g.homeTeamScore || 0; o.st = 'lv'; if (T) { o.num = T.c; o.ok = T.c >= minConf(); }
+      live = [INDIVIDUAL.has(sp) || sp === 'golf' || sd.length !== 2 ? '' : a > h ? `${sd[0]} ${a}–${h}` : h > a ? `${sd[1]} ${h}–${a}` : `${sd[0]} ${a}–${h} ${sd[1]}`, T ? `${T.w} ${T.c}%` : ''].filter(Boolean).join(' · ') || String(r.label || ''); if (live) o.words = live;
+    }
+    if (o.n) { o.st = 'al'; const W = [...icAl.values()]; o.words = `${W[W.length - 1]}${W.length > 1 ? ` · ${W.length - 1} more` : ''}`; return o; }
+    if (o.st) return o;
+    if (cur.phase === 'busy') { const sn = workStepN(); o.st = 'rg'; o.ring = sn ? sn[0] / sn[1] : 0.1; o.words = `${pausedCls() ? 'Paused' : 'Reading'}${sn ? ` · step ${sn[0]} of ${sn[1]}` : ''}`; return o; }
+    if (L && L.n) { o.st = 'rg'; o.ring = L.d / L.n; o.words = `Reading your list · ${L.d} of ${L.n}`; return o; }
+    if (icReady) { o.st = 'rd'; o.words = icReady; }
+    return o;
+  }
+  /** The round button's own markup (the folded head on a phone). */
+  function icRoundHtml() {
+    const s = icState(); try { mcDrawn = mcSig(multiChipOf()) + mxChipSig(); } catch { /* the chip's own word */ }
+    return `<button class="icb" type="button" aria-expanded="false" aria-label="${esc(s.words === 'Real Predictor' ? s.words : `Real Predictor · ${s.words}`)}">${s.ring != null ? icRing(50, 23, 3, s.ring, 'var(--line)', 'var(--acc)', 'icg') : ''}${s.num != null ? `<b class="nolog${s.ok ? ' ok' : ''}">${s.num}</b>` : `<b class="g">${icGlyph(24)}</b>`}${s.st === 'al' ? `<span class="icd al">${s.n > 9 ? '9+' : s.n}</span>` : s.st === 'lv' ? '<span class="icd lv"></span>' : s.st === 'rd' ? '<span class="icd"></span>' : ''}</button>`;
+  }
+  /** Drawn again only when what it says has changed. */
+  function icPaint() {
+    try {
+      if (view.open) { icAl.clear(); icReady = ''; } // (open: the panel says it itself)
+      if (phoneIs) { if (!view.open && ui && ui.head) { const h = icRoundHtml(); if (h !== icSig) { icSig = h; ui.head.innerHTML = h; } } return; }
+      if (!icOn || !icRoot) return;
+      const s = icState(), b = icRoot.querySelector('.b'), h = `${s.ring != null ? icRing(34, 15, 2.4, s.ring, 'var(--line)', 'var(--main)', 'r') : ''}${icGlyph(22)}${s.st === 'al' || s.st === 'lv' || s.st === 'rd' ? `<span class="d ${s.st}"></span>` : ''}<span class="l nolog">${esc(s.words)}</span>`, sig = `${view.open ? 1 : 0}${h}`;
+      if (sig === icDrawn) return; icDrawn = sig; b.classList.toggle('on', !!view.open); b.setAttribute('aria-expanded', String(!!view.open)); b.innerHTML = h;
+    } catch { /* as drawn */ }
+  }
+  /** Once a second, the tab in front: the side bar looked at (its page's own row of columns alone is watched — nothing deeper), the button with it. */
+  function icTick() {
+    try {
+      if (document.hidden) return;
+      if (!host) { if (icOn) icLook(); return; }
+      const m = phoneIs ? null : document.getElementById('realmain'), row = m && m.parentElement;
+      if (row && row !== icWatch && typeof MutationObserver === 'function') { if (icMo) icMo.disconnect(); icMo = new MutationObserver(() => icLook()); icMo.observe(row, { childList: true }); icWatch = row; }
+      icLook();
+    } catch { /* the next second */ }
+  }
+  setInterval(() => { icTick(); }, 1000);
+  try { window.addEventListener('resize', () => { if (host) icLook(); }, { passive: true }); } catch { /* the next second */ }
   const winWH = () => [(typeof window !== 'undefined' && +window.innerWidth) || 1280, (typeof window !== 'undefined' && +window.innerHeight) || 800];
   /** A panel's size as the barrier reads it: w its width, fixed its height without its list (the head, the bars above the list), minB
    *  the least of its list kept in view when open. Without a laid-out panel (or a test's stand-in): 420 wide, a 44 px head. */
@@ -51098,6 +51233,7 @@ Answer with the JSON object described by the response format.`;
    *  alerts that are found only while the tab is showing — late news, a bet slipping — with no way to be sent). */
   const alertAway = () => { try { return !!document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus()); } catch { return false; } };
   function alertSend(id, title, text) {
+    icHear(id, title, text); // (1.79.0: the folded panel's button says it too — whatever ⚙ says of the browser's notices)
     try {
       if (setNow('alerts') !== true || typeof GM_notification !== 'function' || !id) return false;
       const A = gv(AL_KEY, null) || {}, now = Date.now(); if (A[id]) return false;
