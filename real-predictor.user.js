@@ -44325,7 +44325,7 @@ Answer with the JSON object described by the response format.`;
     const n = hmFOn().length, t = `Filter${n ? ` · ${n}` : ''}`; if (f.textContent !== t) f.textContent = t; f.classList.toggle('on', hmV.flt || n > 0); f.style.display = on ? '' : 'none'; f.setAttribute('aria-expanded', String(!!hmV.flt));
   }
   /** ‹ on what was typed, or on the search's own first page: back to the main screen, where it was → true. */
-  function hmUnfind() { const q = view.sx; if (!q || q.mode !== 'search' || q.from0 || (q.hm !== false && !String(q.q || '').trim())) return false; q.q = ''; q.hm = undefined; if (ui && ui.sxIn) { ui.sxIn.value = ''; try { ui.sxIn.blur(); } catch { /* as it is */ } } sxUi.scr = hmV.scr || 0; render(); return true; }
+  function hmUnfind() { const q = view.sx; if (hmShown() && !(q.back2 || []).length) sxLast = null; /* (🔍 left from here opens here again, not on a page looked at before) */ if (!q || q.mode !== 'search' || q.from0 || (q.hm !== false && !String(q.q || '').trim())) return false; q.q = ''; q.hm = undefined; if (ui && ui.sxIn) { ui.sxIn.value = ''; try { ui.sxIn.blur(); } catch { /* as it is */ } } sxUi.scr = hmV.scr || 0; render(); return true; }
   /** The panel opened on a phone with no game on the page: this screen, unless he went back from it to what stood there (or has no key yet: how to begin, with a button here). */
   let hmHomeAt = false; const hmHome = () => { if (view.sx || view.settings || !view.open || hmHomeAt || !phoneHomeNow() || !canRead() || !keyAny()) return; hmHomeAt = true; setTimeout(() => { try { if (phoneHomeNow() && view.open && !view.sx && !view.settings) sxStart(); } catch { /* the page as it is */ } }, 0); };
   /* ---- the taps */
