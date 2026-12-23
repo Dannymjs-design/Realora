@@ -331,7 +331,7 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     // a part
     const before = calls.length;
     let p1 = S.sxSeries(sel, { stat: 'pts', part: 'q1' });
-    check('4k points 1Q: each of his last 10 games\' play feeds asked (3 here), the scoring-only view — it carries every point', p1.st === 'ok' && p1.want === 3 && /1Q from Real's play-by-play of the last 3 games/.test(p1.note), p1.note);
+    check('4k points 1Q: each of his last 10 games\' play feeds asked (3 here), the scoring-only view — it carries every point', p1.st === 'ok' && p1.want === 3 && /^1Q from Real's play-by-play \(0 of 3 games read so far\)/.test(p1.note) /* (1.73.0's review, moved: the source with no count of its own — "of the last 3 games" stood under a chart of others) */, p1.note);
     await wait(300); S.sxSeries(sel, { stat: 'pts', part: 'q1' }); await wait(900); p1 = S.sxSeries(sel, { stat: 'pts', part: 'q1' }); // (the page draws again as an answer lands: 1.73.0's own-plays read refused, the feeds are asked at that draw)
     // (1.73.0, #2: his season's own plays are asked first, one read — 404 in this stand-in Real, so the page goes on by each game's feed as before)
     const OWN = /\/plays\/recent\?/, feeds = calls.slice(before).map(c => c.p).filter(p => !OWN.test(p));
