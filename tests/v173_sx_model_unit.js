@@ -48,6 +48,7 @@ const live = (T, per, min, a, h, x = {}) => T.set({ status: 'inprogress', period
     check('1c men\'s college has halves only: no quarter gets a number (guard)', ['q1', 'q2', 'q3', 'q4'].every(p => !S.sxProjOf(sel, { stat: 'tot', lens: 'game', part: p }))); }
   { const p = page(T); check('1d the page says it: "Panel\'s model: … total points in 1H", the dotted line the panel\'s model\'s, the word "reading" nowhere, no chance and no ring', p.m.pjSrc === 'model' && near(p.m.pv, a.r && a.r.v) && /^Panel's model: [\d.]+ total points in 1H$/.test(p.tile) && /panel's model/i.test(p.dot) && !/reading/i.test(p.tile + p.dot) && !/%/.test(p.tile), [p.tile, p.dot]); }
   await wait(700); { const L = looks(T); check('1e six GETs for it, one each — both sides\' results this season and last, both season feeds, the page\'s own look sharing them —, nothing but GETs to Real, and Claude never asked', L.length === 6 && new Set(L).size === 6 && !T.other.length, [L, T.other]); }
+  { const at = p => T.G.findIndex(x => x.p.startsWith(p)), last = at(`/teams/1/sport/ncaam/schedule?season=${SEA - 1}`), feeds = [1, 2].map(i => at(`/teams/${i}/sport/ncaam/seasonfeed`)); check('1e2 the number\'s own reads go first: last season\'s results — H2H\'s too since 1.77.0 — only once both season feeds are asked for', feeds.every(i => i >= 0 && i < last), T.G.map(x => x.p)); }
   const g0 = T.G.length;
 
   /* ---- 2. in play: with no read of its own */
