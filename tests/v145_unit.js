@@ -10,7 +10,7 @@
 //   §5 motion under "reduce motion": the cards' slide, the flame, the spinners and the results notice run with it on
 //   node tests/v145_unit.js          (V145_FILE=<an older copy of the script> runs the same checks on it)
 const fs = require('fs');
-const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n1750'), load = nrLoad(load17); // (1.75.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1750.js)
+const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n1760'), load = nrLoad(load17); // (1.76.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1760.js)
 
 const T = 60;
 const SRC = fs.readFileSync(process.env.V145_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');

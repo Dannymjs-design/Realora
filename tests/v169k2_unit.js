@@ -129,7 +129,7 @@ const H1 = 3600e3;
   const bB = mkBox({ secs: s2, on: [6, 7, 8, 9, 10, 21, 22, 23, 24, 25], off: { 1: atA - 60e3, 2: atA - 60e3, 3: atA - 60e3, 4: atA - 60e3, 5: atA, 26: atA - 600e3, 27: atA - 600e3, 28: atA - 600e3 }, at: atB });
   on(gm(3, 2, 10, 31, 85), bA); live(); // (this tab's first box: the moment the last of WIS's starters sat is one it saw)
   on(gm(3, 1, 40, 31, 85), bB); const L1 = live(), n1 = txt(L1.notes);
-  // (moved by 1.75.0, C2-4: the note says too whose minutes are trimmed — the cards leave the blowout's words to it, and nothing said why a man's
+  // (moved by 1.76.0, C2-4: the note says too whose minutes are trimmed — the cards leave the blowout's words to it, and nothing said why a man's
   //  minutes were short; both sides' players are cut at 54 up, as they were in 1.71.2. C3-5: both sides' are said once for the two, by the lead)
   T('5. a rout: one note on the LIVE line — "WIS up 54, minutes trimmed · WIS\'s starters on the bench since … · DSU\'s starters still on"', () => [/^WIS up 54, minutes trimmed · WIS's starters on the bench(?: since [^·,]+)? · DSU's starters still on$/.test(n1), n1 || L1.h.slice(0, 300)]);
   T('…and floorHeadHtml\'s own line isn\'t said beside it ("all five starters on the bench" once, in the note\'s words)', () => [!/all five starters/.test(n1) && (n1.match(/WIS up 54/g) || []).length === 1, n1]);
@@ -144,7 +144,7 @@ const H1 = 3600e3;
   }
   // at the break between the 3rd and the 4th: the lead and the blowout's own words — no floor read at a break
   on(gm(3, 0, 0, 31, 85), bB); const n2 = txt(live().notes);
-  T('…at the break: "WIS up 54 · a blowout: WIS\'s starters likely sit" (blowRest\'s own rule), and DSU\'s "minutes trimmed" (1.75.0, C2-4)', () => [n2 === 'WIS up 54 · a blowout: WIS\'s starters likely sit · DSU\'s starters\' minutes trimmed', n2]);
+  T('…at the break: "WIS up 54 · a blowout: WIS\'s starters likely sit" (blowRest\'s own rule), and DSU\'s "minutes trimmed" (1.76.0, C2-4)', () => [n2 === 'WIS up 54 · a blowout: WIS\'s starters likely sit · DSU\'s starters\' minutes trimmed', n2]);
   // a box with no floor stamps: the same words
   on(gm(4, 6, 0, 31, 85), bB.map(b => ({ ...b, onCourtAt: null }))); const n3 = txt(live().notes);
   T('…Real\'s floor not read (no stamps): "WIS up 54 · a blowout: WIS\'s starters likely sit", the same', () => [n3 === 'WIS up 54 · a blowout: WIS\'s starters likely sit · DSU\'s starters\' minutes trimmed', n3]);

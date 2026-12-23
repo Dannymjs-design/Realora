@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// gate_sim (1.75.0) — how gate.js behaves before it is used: on games drawn again and again from results of TUNE games (never the days it will
+// gate_sim (1.76.0) — how gate.js behaves before it is used: on games drawn again and again from results of TUNE games (never the days it will
 // judge), as many a sport as those days have, how often each part passes a build that is no worse, one that is a known size worse, one that
 // only answers late, and the build itself as TUNE has it.
 //   node tools/replay/gate_sim.js <dir>[,<dir>…] [--cand=<name>] [--n=nba:34,ncaam:25,…] [--b=nba:28,ncaam:19,ncaaw:9] [--sims=400] [--draws=400]

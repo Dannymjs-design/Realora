@@ -24,7 +24,7 @@ const over = gaugeFor({ kind: 'count', have: 5, more: 8.1, secs: 2070, leftTxt: 
 check('an Over count draws a gauge whose data the card reads (its line, direction and scale)', !!over && over.d.l === '10.5' && over.d.dr === 'over' && +over.d.z > +over.d.a, over && over.d);
 const k0 = { x: { proj: 13.1, left: 2070 }, band: [10, 17] }; over.d.t = '1';
 { const { alt, t } = at(over, 6.6, k0);
-  // (1.75.0's review, C-8: "going at" was what is still expected from here, read as tonight's own pace — it says "expected")
+  // (1.76.0's review, C-8: "going at" was what is still expected from here, read as tonight's own pace — it says "expected")
   check('a point left of the line reads the half-point alt line nearest it ("Alt line Over 6.5"): needs 2 more with the time left, a pace beside the pace on track (two decimals — review: 0.33 and 0.27 printed alike), the projection past it, the whole range clearing it, 4 lower than the pick — safer', alt.v === 6.5 && !alt.own && /(?:Alt|This) line Over 6\.5/.test(t) && /From now needs 2 more · 34:30 left/.test(t) && /Pace needs 0\.58 per 10 min · expected 2\.35/.test(t) && /On track for 13\.1 — 6\.6 past it/.test(t) && /Likely 10–17 — the whole range clears this line \(8 times in 10\)/.test(t) && /Your pick Over 10\.5 — this line is 4 lower: safer/.test(t) && clean(t), t); }
 { const { t } = at(over, 16.9, k0);
   check('a point right of it: a harder line — needs 12 more, the projection short of it, inside the range, 6 higher', /(?:Alt|This) line Over 16\.5/.test(t) && /needs 12 more/.test(t) && /On track for 13\.1 — 3\.4 short of it/.test(t) && /this line is inside it/.test(t) && /this line is 6 higher: harder/.test(t) && clean(t), t); }

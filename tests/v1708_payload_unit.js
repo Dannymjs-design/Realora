@@ -30,7 +30,7 @@ process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
-const { V1750S, V1750U } = require('./_v1750'); // (1.75.0: the owner's four approved wording items put back — the review's system prompt, SCORING MODEL's two sentences, HOME & ROAD SCORING's no-model heading; tests/v1750_payload_unit.js asserts each)
+const { V1760S, V1760U } = require('./_v1760'); // (1.76.0: the owner's four approved wording items put back — the review's system prompt, SCORING MODEL's two sentences, HOME & ROAD SCORING's no-model heading; tests/v1760_payload_unit.js asserts each)
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const BASE_REF = '9a55bde', BASE_SRC = gitShow(BASE_REF); // (1.70.5 on main)
@@ -81,7 +81,7 @@ const PICKS = { team_picks: [{ market: 'Total', pick: 'Over 5.5', confidence: 66
 const LOST_OF = sp => ({ team_picks: [{ market: 'Total Points', pick: `Under ${sp === 'soccer' ? 0.5 : 20.5}`, confidence: 90, team: 'game', counts: 'score', reason: 'r', against: 'a', risk: 'x', risk_clear: 70 }], player_props: [] });
 /** an earlier reading's picks, as its sport writes them (for run()'s in-game path: held / moved / keep) */
 const TOT_L = { nba: 225.5, ncaam: 145.5, ncaaw: 130.5, soccer: 2.5, ncaaf: 48.5, nfl: 44.5 };
-const PICKS_OF = sp => ({ team_picks: [{ market: 'Moneyline', pick: 'HOM', confidence: 64, team: 'HOM', counts: 'score', reason: 'r', against: 'a', risk: 'x', risk_clear: 70 }, { market: 'Total Points', pick: `Over ${TOT_L[sp]}`, confidence: 70, team: 'game', counts: 'score', reason: 'r', against: 'a', risk: 'x', risk_clear: 70 }, { market: 'Spread', pick: GOALS(sp) ? 'HOM -0.5' : sp === 'ncaaf' ? 'HOM -7.5' /* (−3.5 before 1.75.0's fix round, B-3: with the overtime in a 3rd quarter's price the drives' chance and 1.70.5's round to the same 37% there) */ : 'HOM -3.5', confidence: 61, team: 'HOM', counts: 'score', reason: 'r', against: 'a', risk: 'x', risk_clear: 70 }], player_props: [] });
+const PICKS_OF = sp => ({ team_picks: [{ market: 'Moneyline', pick: 'HOM', confidence: 64, team: 'HOM', counts: 'score', reason: 'r', against: 'a', risk: 'x', risk_clear: 70 }, { market: 'Total Points', pick: `Over ${TOT_L[sp]}`, confidence: 70, team: 'game', counts: 'score', reason: 'r', against: 'a', risk: 'x', risk_clear: 70 }, { market: 'Spread', pick: GOALS(sp) ? 'HOM -0.5' : sp === 'ncaaf' ? 'HOM -7.5' /* (−3.5 before 1.76.0's fix round, B-3: with the overtime in a 3rd quarter's price the drives' chance and 1.70.5's round to the same 37% there) */ : 'HOM -3.5', confidence: 61, team: 'HOM', counts: 'score', reason: 'r', against: 'a', risk: 'x', risk_clear: 70 }], player_props: [] });
 const REVIEW = { picks: [{ ref: 'T1', type: 'team', market: 'Total', pick: 'Over 5.5', confidence: 66, result: 'win', actual: 'x' }], projections: [], misses: [], reads: [], summary: 's', playbook: [] };
 const kindOf = b => { const t = JSON.stringify(b); return t.includes('THE PREDICTION (JSON)') ? 'review' : t.includes('# THE READING (fixed)') ? 'picks' : t.includes('# YOUR READING (to check)') ? 'check' : 'reading'; };
 const stand = (sink, sport, bad, pk) => body => { const k = kindOf(body); sink.push({ k, body }); return k === 'review' ? REVIEW : k === 'picks' ? pk || PICKS : READING(sport, bad && k === 'reading'); };
@@ -131,17 +131,17 @@ const V1709 = t => String(t).split("the SCORING MODEL's team totals do not hold 
 /* (1.70.12 (p) — tests/v17012p_payload_unit.js holds that change) basketball's reading carries PERIOD SHARES, its picks step PERIOD SPREADS,
  * and a review's list of the readings names the section: taken out here, the one place, so this test keeps meaning what it meant. */
 const V17012 = t => String(t).replace(/\n\n# PERIOD SHARES \(basketball[\s\S]*?(?=\n\n# |\n# |$)/g, '').replace(/\\n\\n# PERIOD SHARES \(basketball[\s\S]*?(?=\\n\\n# |\\n# |"|$)/g, '').replace(/\n\n# PERIOD SPREADS \(basketball[^\n]*/g, '').replace(/\\n\\n# PERIOD SPREADS \(basketball[\s\S]*?(?=\\n\\n|")/g, '').split(' · PERIOD SHARES').join('');
-const mask = t => V1709(V1750U(t)).replace(/\d+(?:\.\d+)?/g, '#');
-const userOf = b => { const m = b.messages && b.messages[0]; return V17012(V1709(V1750U(typeof m?.content === 'string' ? m.content : JSON.stringify(b.messages)))); };
+const mask = t => V1709(V1760U(t)).replace(/\d+(?:\.\d+)?/g, '#');
+const userOf = b => { const m = b.messages && b.messages[0]; return V17012(V1709(V1760U(typeof m?.content === 'string' ? m.content : JSON.stringify(b.messages)))); };
 /* (1.70.11 — tests/v17011_payload_unit.js holds that change) READING_SYSTEM's basketball bullet no longer says SCORING MODEL's team totals
  * "already hold the league's home edge" (one system prompt for every sport). Put back here, the one place, before anything is compared — so
  * this test keeps meaning what it meant (1.70.8 against 1.70.5). */
 const V17011 = t => String(t).split("HOME & ROAD SCORING (a nudge on SCORING MODEL's team totals — never their start)").join("HOME & ROAD SCORING (a nudge on SCORING MODEL's team totals, which already hold the league's home edge — never their start)");
-const restOf = b => V1750S(V17011(JSON.stringify({ ...b, messages: (b.messages || []).map((m, i) => (i === 0 ? { ...m, content: '<user>' } : m)) })));
+const restOf = b => V1760S(V17011(JSON.stringify({ ...b, messages: (b.messages || []).map((m, i) => (i === 0 ? { ...m, content: '<user>' } : m)) })));
 /** where two texts first part, for a check's message */
 const at = (x, y) => { let i = 0; while (i < x.length && x[i] === y[i]) i++; return { here: x.slice(Math.max(0, i - 80), i + 120), there: y.slice(Math.max(0, i - 80), i + 120) }; };
 /** compare two runs' requests: kinds, every field but the user content byte for byte, the user content masked (or not) */
-// (1.75.0: `gone` — { k, text, n } — a field 1.70.5 sent in that kind of request that may be missing here: taken out of 1.70.5's text at one
+// (1.76.0: `gone` — { k, text, n } — a field 1.70.5 sent in that kind of request that may be missing here: taken out of 1.70.5's text at one
 // place, and only where that alone makes the two the same; counted in gone.n, so the caller asserts it happened, and once)
 const same = (X, Y, raw, fix = t => t, gone = null) => {
   if (X.length !== Y.length || X.some((x, i) => x.k !== Y[i].k)) return [false, { kinds: [X.map(x => x.k), Y.map(x => x.k)] }];
@@ -228,7 +228,7 @@ const same = (X, Y, raw, fix = t => t, gone = null) => {
   for (const [sport, o] of [['ncaaf', { review: true }], ['ncaaf', { drift: true, lost: true }], ['ncaam', { review: true }], ['nba', { review: true }], ['ncaaw', { review: true }], ['soccer', { review: true }], ['nba', { seed: 4 }], ['ncaam', { seed: 4 }], ['ncaaw', { seed: 4 }], ['soccer', { seed: 4 }], ['ncaaf', { seed: 4 }]]) {
     const nm = `${sport} ${o.seed ? `learner seeded by ${o.seed} graded readings` : `in-game update${o.drift ? ' (drift)' : ''} after a pre-game reading${o.lost ? ' whose pick is lost' : ''}${o.review ? ', and its review' : ''}`}`;
     let X = null, Y = null; try { X = await stepsRun(SRC_NOW, sport, o); Y = await stepsRun(BASE_SRC, sport, o); } catch (e) { check(`${nm}: could be made`, false, String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); continue; }
-    // (1.75.0, M2: women's college's learning step reads this made-up game's total a point higher (likely range 124–146, was 123–145), so the
+    // (1.76.0, M2: women's college's learning step reads this made-up game's total a point higher (likely range 124–146, was 123–145), so the
     // Over's safer line, 123.5 at 91 %, clears the range by itself; on 1.70.5 none did and rangeCheck made one, stamped with the range it was made
     // past — `alt_range`, 1.58.3's own field, there only on a line rangeCheck makes. The one field of a review that goes, by name)
     const gone = sport === 'ncaaw' && o.review ? { k: 'review', text: ',"alt_range":[#,#]', n: 0 } : null;

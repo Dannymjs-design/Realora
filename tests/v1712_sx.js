@@ -15,7 +15,7 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
 async function run(B, device) {
   const g = FX.makeGame({ sport: 'nba', id: device === 'phone' ? 880501 : 880502, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0, deep: true }), D = `(${device})`;
   const S = await H.session(B, { device, games: [g], store: { settings: { apiKey: 'sk-ant-test-stand-in', auto: true, dailyBudget: 30, open: true, deep: false, together: false, learnAuto: false }, exSeen: { agree: Date.now() - 2 * HOUR } } });
-  const size = v => (S.page.setViewportSize ? S.page.setViewportSize(v) : S.page.setViewport({ ...v, deviceScaleFactor: 2, isMobile: true, hasTouch: true })); // (1.75.0: puppeteer's name for it too — the harness takes either browser, and the CI has puppeteer)
+  const size = v => (S.page.setViewportSize ? S.page.setViewportSize(v) : S.page.setViewport({ ...v, deviceScaleFactor: 2, isMobile: true, hasTouch: true })); // (1.76.0: puppeteer's name for it too — the harness takes either browser, and the CI has puppeteer)
   const q = (f, a) => H.inRoot(S.page, f, a), tx = () => q(r => (r.querySelector('[data-view="sx"]') || {}).innerText || '');
   const steady = async (ms = 30000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await tx(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 900; }, ms, 200); };
   const go = async sel => { const ok = await H.click(S.page, sel); await H.sleep(150); await steady(); return ok; };

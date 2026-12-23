@@ -6,7 +6,7 @@
 // the dot moves with the projection. A range, never a chance: no % anywhere. Display only — the tracker prices every pick exactly as 1.28
 // did (checked against efdf6b7). Fixtures are shaped like Real's responses (NBA IND @ CLE as tests/v123_unit.js, NHL COL @ BOS as
 // tests/v122_unit.js, MLB NYY @ BOS, soccer ATA @ LEC as tests/look_unit.js).
-const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n1750'), load = nrLoad(load17); // (1.75.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1750.js)
+const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n1760'), load = nrLoad(load17); // (1.76.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1760.js)
 const { gitShow, noHistory } = require('./_git'); // (1.70.0: a commit this checkout lacks fails in a shallow clone — tests/_git.js)
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -28,7 +28,7 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
 (async () => {
   const BASE = ['trackPick', 'trackHtml', 'tagBets', 'stampLive0', 'fracLeftRaw', 'cur'];
   // (1.63.13: soccer's rest learns from what the game shows after the reading — gameOpen, checked in v16313_unit.js; this comparison with an older version is made with it switched off, so it still shows nothing ELSE changed)
-  const SRC_NO_OPEN = (() => { const s0 = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), k = 'function gameOpen(expSince, goals, xgSince) {'; if (!s0.includes(k)) throw new Error('gameOpen not found'); const kp = '  function prdRatio(sport, what, which, wl, toEnd) {'; return require('./_xs').noOtRamp(require('./_xs').noMarK(s0)) /* (the review's fix round, B-3: the overtime's way in off, tests/v1750m2_unit.js 7d checks it) */.replace(k, `${k} return 1;`).replace(kp, `${kp} return 1;`); /* (1.75.0 XS: the margin's measured spread in play off too — tests/v1750xs_unit.js checks it) */ })(); // (1.70.12 (p): a basketball part's measured spread — prdRatio — taken out here as gameOpen is: tested in tests/v17012p_unit.js; everything else compared with 1.28 as before)
+  const SRC_NO_OPEN = (() => { const s0 = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), k = 'function gameOpen(expSince, goals, xgSince) {'; if (!s0.includes(k)) throw new Error('gameOpen not found'); const kp = '  function prdRatio(sport, what, which, wl, toEnd) {'; return require('./_xs').noOtRamp(require('./_xs').noMarK(s0)) /* (the review's fix round, B-3: the overtime's way in off, tests/v1760m2_unit.js 7d checks it) */.replace(k, `${k} return 1;`).replace(kp, `${kp} return 1;`); /* (1.76.0 XS: the margin's measured spread in play off too — tests/v1760xs_unit.js checks it) */ })(); // (1.70.12 (p): a basketball part's measured spread — prdRatio — taken out here as gameOpen is: tested in tests/v17012p_unit.js; everything else compared with 1.28 as before)
   const S = load([...BASE, 'tickAt', 'bandOf', 'bandTxt', 'bandHtml', 'gaugeHtml', 'gaugeScale', 'gaugeAt', 'tickCalm', 'poisQ', 'liveNumsHtml', 'topHtml', 'projNumHtml', 'CSS', 'popHtml'], { settings: { minConf: 60 } }, { src: SRC_NO_OPEN });
   const OLD = gitShow('efdf6b7');
   const O = OLD ? load(BASE, { settings: { minConf: 60 } }, { src: OLD }) : null;
@@ -249,8 +249,8 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
     // (1.69.0: 1.28's line with the clock in Real's form — h1 — and a margin in words — k1; the other side named from the reading's own names)
     const othOf = rec => who => { const A = rec?.names?.a?.[0], H = rec?.names?.h?.[0]; return who === A ? H : who === H ? A : ''; };
     const old169 = (h, rec) => mar169(clk169(d1(String(h))), othOf(rec));
-    // (1.75.0 (M1): a counted prop goes by its projection since — one "on track for" on the card and the Projections tab —, and a prop's nums
-    //  carry his minutes for the readout: tests/v1750m1_unit.js. A reading made before keeps the rate its confidence gave it, so the set is
+    // (1.76.0 (M1): a counted prop goes by its projection since — one "on track for" on the card and the Projections tab —, and a prop's nums
+    //  carry his minutes for the readout: tests/v1760m1_unit.js. A reading made before keeps the rate its confidence gave it, so the set is
     //  priced here as such a reading's — ver —, and the new names are left out)
     const as128 = a => { a.rec.ver = '1.28.0'; return a; };
     for (const [sport, set] of SETS) {

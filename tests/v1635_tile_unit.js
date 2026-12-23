@@ -7,7 +7,7 @@
 // Plain Node: node tests/v1635_tile_unit.js (V1635T_FILE=<an older script> runs the checks against it — they fail on 1.63.4).
 // The games are made up.
 'use strict';
-const { load: load17 } = require('./_script'), { nrLoad } = require('./_n1750'), load = nrLoad(load17); // (1.75.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1750.js)
+const { load: load17 } = require('./_script'), { nrLoad } = require('./_n1760'), load = nrLoad(load17); // (1.76.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1760.js)
 const fs = require('fs'), path = require('path');
 const FILE = process.env.V1635T_FILE || path.join(__dirname, '..', 'real-predictor.user.js');
 const SRC = fs.readFileSync(FILE, 'utf8');

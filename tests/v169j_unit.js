@@ -7,7 +7,7 @@
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
-const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n1750'), load0 = nrLoad(load17); // (1.75.0 (R): the readout beside a tile's line read back in 1.70.12's words — tests/_n1750.js)
+const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n1760'), load0 = nrLoad(load17); // (1.76.0 (R): the readout beside a tile's line read back in 1.70.12's words — tests/_n1760.js)
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const has = n => new RegExp(`(?:(?:function\\*?|const|let|var)\\s+${n}\\b|,\\s*${n}\\s*=)`).test(SRC);

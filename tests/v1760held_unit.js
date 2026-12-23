@@ -1,4 +1,4 @@
-// 1.75.0 — the lines of earlier readings Claude is told of in play ("# PICKS FROM EARLIER READINGS", each with where it stands now, and a drift
+// 1.76.0 — the lines of earlier readings Claude is told of in play ("# PICKS FROM EARLIER READINGS", each with where it stands now, and a drift
 // update's moved lines), when the reading finishes after you moved to another game. Two cases, and only the first is changed:
 //   ANOTHER GAME'S BOX (1, 2, 4a — the fix): the panel held the other game's team box, period rows and injury list, and 1.70.12 priced this
 //     game's lines beside them: its corners settled this game's total, a player taken off here was still on. They are priced with the game
@@ -7,7 +7,7 @@
 //     panel a team number's line has no "now" at all, and it goes on having none, though the reading holds one; with the game read itself on
 //     screen the line is priced with the box on screen, a live check older or not.
 // A games list's readings are pre-game ones: they hold no earlier line in play (5). Made-up games in Real's shapes, a stand-in Claude.
-//   node tests/v1750held_unit.js   (RP_FILE=<another copy> runs it against that copy — on 1.70.12: 1a, 1b, 2a, 2b and 4a are wrong)
+//   node tests/v1760held_unit.js   (RP_FILE=<another copy> runs it against that copy — on 1.70.12: 1a, 1b, 2a, 2b and 4a are wrong)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -36,7 +36,7 @@ async function steps(sport, st, scr, o = {}) {
   const S = load(['cur', 'readingSteps', 'wrappedFetch', 'heldReadings'], store, { src: o.src || SRC, claude, fetch: async () => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({}) }), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))) });
   await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
   const names = { a: ['AWY', 'Aways'], h: ['HOM', 'Homes'] }, at0 = Date.now() - 4 * 3600e3;
-  const pre = { at: at0, ver: '1.75.0', start: NOW, kind: 'pre', sport, label: 'AWY @ HOM', names, bar: 60, frac: 1, fracRaw: 1, live: null, pred: { ...reading, team_picks: pr.team, player_props: pr.props } };
+  const pre = { at: at0, ver: '1.76.0', start: NOW, kind: 'pre', sport, label: 'AWY @ HOM', names, bar: 60, frac: 1, fracRaw: 1, live: null, pred: { ...reading, team_picks: pr.team, player_props: pr.props } };
   const g = game(1, sport, A, H, o.g), d = { game: g, live: true, stats: st, teamIds: [A, H], deep: {}, key: [], feeds: [], players: { players: [] }, extra: { pastTalk: {}, tags: {}, pbp: {} }, teamData: [{ team: TM[A] }, { games: [] }, TM[A], { team: TM[H] }, { games: [] }, TM[H]], teamFeeds: [{ games: [] }, { games: [] }], flow: { sched: { [A]: [], [H]: [] }, perTeam: {}, sums: {} }, posts: { posts: [] }, postComments: [], polls: [] };
   Object.assign(S.cur, { phase: 'done', preds: { pre: null, live: null, half: null, live2: null }, livePeriods: null, liveTeamBox: null, liveBox: null, liveInjuries: null }, scr || {});
   const was = { tb: S.cur.liveTeamBox, bx: S.cur.liveBox, inj: S.cur.liveInjuries, per: S.cur.livePeriods };
@@ -66,7 +66,7 @@ const line = (L, re) => (L || []).find(l => re.test(l)) || '';
   const own = { ...scr, key: 'soccer:1', watch: { id: 1, sport: 'soccer' }, game: game(1, 'soccer', A, H), liveBox: here.playerBoxScores, liveTeamBox: tbox(A, H, 5, 2, off), livePeriods: here.gameBoxScore.periods };
   const O = await steps('soccer', here, own); check('3a (guard) the game read on screen with the same box: the same words as with another game there', O.held.length === 2 && O.held.join('|') === M.held.join('|') || O.held.length === 2 && /subbed off 55/.test(line(O.held, /Starr/)), [O.held, M.held]);
   // left as 1.70.12 has it: the same requests' lines from 1.70.12 itself — a team number's byte for byte; a player's but for the two digits
-  // 1.75.0's own minutes move in it on purpose (his chance now, what he is expected to add — tests/v1750_payload_unit.js's mask)
+  // 1.76.0's own minutes move in it on purpose (his chance now, what he is expected to add — tests/v1760_payload_unit.js's mask)
   const OLD = gitShow('83a2b52'), dig = l => l.replace(/~\d+% now/, '~#% now').replace(/expected ~\d+\.\d more/, 'expected ~# more'), asOld = (x, y) => x.length === y.length && x.every((l, i) => (/Starr/.test(l) ? dig(l) === dig(y[i]) : l === y[i])), held2 = async (what, scr2, re) => { const [x, y] = [await steps('soccer', here, scr2), await steps('soccer', here, scr2, { src: OLD })]; check(what, x.held.length === 2 && asOld(x.held, y.held) && re.test(line(x.held, /Corners/)), { here: x.held, there: y.held }); }, mv = x => (x.all.match(/[^\n]*Starr[^\n]*when made →[^\n]*/) || [''])[0];
   if (!OLD) noHistory(check, '83a2b52', '3b–3g and 4b against 1.70.12');
   else {

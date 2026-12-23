@@ -1,4 +1,4 @@
-// 1.75.0 (the merge, stage 2) — a player's own opportunity (M1) and the readout (R) joined to the rest. Each join with a
+// 1.76.0 (the merge, stage 2) — a player's own opportunity (M1) and the readout (R) joined to the rest. Each join with a
 // check that fails without it (on a part's own build: RP_FILE=<copy>), the guards marked:
 //   a. M1 × AP: a 2nd-half prop counts overtime by the same rule as every part (partOtCounts) — its chance in his minutes before the horn, his
 //      share of it once there, priced as the mixture his whole game's lines are; a 4th quarter's and a 1st half's carry none
@@ -9,7 +9,7 @@
 //   g. the blowout's words: never "minutes trimmed" where nothing was taken off him
 //   k. an NFL tie at the end of its overtime, and college football's overtime without a clock
 //   j. what reads a chance: the drift trigger, the stop point, a games list's leg, a combo's leg, the live-chance check
-//   node tests/v1750mg2_unit.js   (made-up games in Real's shapes; no answer of Real's is kept here)
+//   node tests/v1760mg2_unit.js   (made-up games in Real's shapes; no answer of Real's is kept here)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');

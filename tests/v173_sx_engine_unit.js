@@ -172,9 +172,9 @@ const count = (sel, gid, k, pers, lo = -1, hi = 1e9) => {
   sched('nba', [{ id: '2026-03-1', title: 'March', items: [item(501, '2026-03-01', 2, 118, 112, { q: 'OT' }), item(502, '2026-03-03', 2, 100, 90)] }]);
   const OTB = box([[25, 20], [25, 30], [25, 25], [25, 25], [12, 18]]), PB = [{ playerId: 5, teamId: 1, player: { id: 5, firstName: 'Ira', lastName: 'Vale' }, statValues: SV({ min: '40:00', pts: 21, reb: 5, ast: 1, fg: '9/15', '3fg': '3/6', fts: '0/0' }) }]; OTB.playerBoxScores = PB;
   ANS.set('/games/501/sport/nba/stats', OTB); ANS.set('/games/502/sport/nba/stats', box([[20, 25], [20, 25], [25, 25], [25, 25]]));
-  await T('6a #12 a side\'s 2nd half carries the overtime, and the page is told (ot; each such game says how much came there); its 4th quarter (1.75.0), 1st half, 3rd quarter and the stretches never do', async () => {
+  await T('6a #12 a side\'s 2nd half carries the overtime, and the page is told (ot; each such game says how much came there); its 4th quarter (1.76.0), 1st half, 3rd quarter and the stretches never do', async () => {
     fresh(); const o = {}; for (const p of ['h2', 'q4', 'h1', 'q3']) { const r = await run(sel1('nba'), { stat: 'pts', lens: 'for', part: p }); o[p] = [V(r), !!r.ot, r.games.map(g => g.ot ?? null)]; } const g = await run(sel1('nba'), { stat: 'tot', lens: 'game', part: 'h2' });
-    // (moved by 1.75.0, the owner: "Exclude OT for 4Q lines (keep OT included for 2H)" — a 4th-quarter line is regulation's on the panel, so its bars are too: 25, where 1.73.0 had 43 with the overtime's 18; 6b asks the tracker itself)
+    // (moved by 1.76.0, the owner: "Exclude OT for 4Q lines (keep OT included for 2H)" — a 4th-quarter line is regulation's on the panel, so its bars are too: 25, where 1.73.0 had 43 with the overtime's 18; 6b asks the tracker itself)
     return [J(o) === J({ h2: [[50, 68], true, [null, 18]], q4: [[25, 25], false, [null, null]], h1: [[50, 50], false, [null, null]], q3: [[25, 25], false, [null, null]] }) && J(V(g)) === J([100, 130]), [o, V(g)]];
   });
   await T('6b …which is how the panel\'s own tracker settles the same bet: at this final, Over half a point under the explorer\'s number wins and Over half a point above it loses — the 2nd half\'s and the 4th quarter\'s totals, a side\'s and both sides\'', async () => {

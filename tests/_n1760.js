@@ -1,8 +1,8 @@
-// 1.75.0 (R) — "Needs vs. Normal" read back in 1.70.12's words, for the tests that pin a live line's sentence or a tile's rows (as _n135 / _n169
+// 1.76.0 (R) — "Needs vs. Normal" read back in 1.70.12's words, for the tests that pin a live line's sentence or a tile's rows (as _n135 / _n169
 // do for their versions). The card's "has 14 (21 min) · Needs 9 in 34m · 1.15× normal · on track for …" was "has 14 (21 min), needs 9 more ·
 // 33:42 left · on track for …"; an Under's "Room for 13 in 12:00 · …" was "room for 13 more · 12:00 left" (a player's: "must stay under 8.5 ·
 // 12:00 left"); a tile's row has the readout beside its line, where it had nothing. The need, the clock and everything after them are the
-// panel's own, unchanged by this — so a pin still checks them; the readout's own words, its figure and its rules are tests/v1750r_unit.js's.
+// panel's own, unchanged by this — so a pin still checks them; the readout's own words, its figure and its rules are tests/v1760r_unit.js's.
 // The clock: the readout says whole minutes from 5:00 up ("34m"), so its m:ss is read from the seconds the line was drawn with (data-s) — and only
 // where the minute shown is those seconds' own: a line saying another minute is left as it is, and the pin fails.
 const clkOf = s => { const x = Math.max(0, +s || 0); return x < 60 ? `0:${(Math.floor(x * 10) / 10).toFixed(1).padStart(4, '0')}` : `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`; };
@@ -10,7 +10,7 @@ const clkBack = (at, s) => { const m = /^(<span class="lc[^"]*">)(\d+)m<\/span>$
 const NV = '<span class="nv(?: lt)?"[^>]*><span class="nwr">(Needs|Room for) (\\d+(?:\\.5)?)(?: (?:[A-Z0-9]+|threes?))?</span> <span class="nwr">in ((?:<span class="lc[^"]*">[^<]*</span>)|[^<]*?)(?: by the clock|, OT counted)?</span>(?:<span class="nvr"[^>]*> · <span class="nwr"><b class="nvx"[^>]*>[^<]*</b> normal</span></span>)?</span>';
 // (its review: the ratio in a piece of its own, left out where it argues with the chance; "by the clock" on a player's, "OT counted", "threes", half a sack)
 const CARD = new RegExp(`(Live: |Leg to watch — )([^<]*)(<span class="dim pfm">[^<]*</span>)?([^<]*) · (<span class="lt"[^>]*>)?${NV} · `, 'g'), ROW = new RegExp(` ?${NV}`, 'g');
-// (the merge: a number priced from a fallback says so after it — "(est.)", "(league)", "(game)", nvFbHtml —: the tag taken out, 1.70.12 had none; tests/v1750r_unit.js checks it)
+// (the merge: a number priced from a fallback says so after it — "(est.)", "(league)", "(game)", nvFbHtml —: the tag taken out, 1.70.12 had none; tests/v1760r_unit.js checks it)
 const FB = / <span class="dim nwr" title="No [^"]*">\((?:est\.|league|game)\)<\/span>/g;
 const nR = html => String(html ?? '').replace(FB, '').replace(CARD, (m0, pre, a, chip, b, lt, verb, n, at0) => {
   const at = clkBack(at0, +(/ data-s="([^"]*)"/.exec(lt || '') || [])[1]);

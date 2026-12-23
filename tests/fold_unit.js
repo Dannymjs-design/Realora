@@ -26,8 +26,8 @@ const reading = () => ({ projected_points: { away: 108.5, home: 104.4 }, team_pi
     P('Kyrie Irving', 'Points', 'under', 21.5, 55, { at0: 8, projection: 19, range_low: 12, range_high: 27, alt_line: 'Under 25.5', alt_confidence: 88 }),
     P('Kyrie Irving', 'Assists', 'over', 4.5, 52, { at0: 2, projection: 4.6, range_low: 2, range_high: 8, alt_line: 'Over 2.5', alt_confidence: 88 })] });
 const f0 = (24 + 3.6) / 48; // 3:36 left in the 2nd quarter
-// (1.75.0 (M1): the reading was made by 1.19 — a counted prop of such a reading keeps the rate its confidence gave it; a new one goes by its
-//  projection, one "on track for" on the card and the Projections tab: tests/v1750m1_unit.js 7a, 7d)
+// (1.76.0 (M1): the reading was made by 1.19 — a counted prop of such a reading keeps the rate its confidence gave it; a new one goes by its
+//  projection, one "on track for" on the card and the Projections tab: tests/v1760m1_unit.js 7a, 7d)
 const recOf = pred => ({ sport: 'nba', ver: '1.19.0', pred, frac: f0, fracRaw: f0, names, live: { away: 45, home: 43, period: '2nd' }, label: 'BOS @ DAL' });
 const text = rows => rows.map(([t, isProp]) => S.shownText(t, isProp));
 
@@ -159,7 +159,7 @@ const text = rows => rows.map(([t, isProp]) => S.shownText(t, isProp));
   check('graded: the folded DAL +8.5 (a loss) is not counted as a shown pick; BOS +6.5 and the safer Over 199.5 are', sh.w - (before.w || 0) === 2 && sh.l - (before.l || 0) === 0, { w: sh.w, l: sh.l });
   store['pred:nba:77'] = { sport: 'nba', names, bar: 60, pred: { team_picks: [T('Spread', 'DAL +8.5', 74, 'DAL'), T('Spread', 'Dallas Mavericks +8.5', 74, 'DAL')], player_props: [] } };
   const loaded = S.loadPreds('pred:nba:77').pre;
-  check('a reading saved by 1.19.0 gets its bets tagged when it is loaded, so its rows fold too (tag version 9 since 1.75.0: "4th Qtr" its own bet; 8 since 1.69.0)', loaded.pred.betsV === 9 && S.sorted(loaded.pred.team_picks).show.length === 1);
+  check('a reading saved by 1.19.0 gets its bets tagged when it is loaded, so its rows fold too (tag version 9 since 1.76.0: "4th Qtr" its own bet; 8 since 1.69.0)', loaded.pred.betsV === 9 && S.sorted(loaded.pred.team_picks).show.length === 1);
   const c = S.withRefs(S.markClosing(S.tagBets(reading(), names, 'nba'), 'nba', recOf(reading()), f0));
   check('the copy sent for grading carries none of this bookkeeping', c.team_picks.every(t => !('bet' in t) && !('alt_bet' in t) && !('closing' in t)));
   check('the picks step is told: one pick per question, team keys, and to skip a part of the game with under a fifth left', /ONE PICK PER QUESTION/.test(S.PICKS_SYSTEM) && /never both sides of the same market/.test(S.PICKS_SYSTEM) && /Name teams by their key/.test(S.PICKS_SYSTEM) && /less than a fifth of its time left/.test(S.PICKS_SYSTEM));

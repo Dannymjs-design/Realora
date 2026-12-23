@@ -63,7 +63,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       window.__asked.push({step:/^You are a sharp/.test(body.system)?'reading':'picks',live,model:(u.match(/# SCORING MODEL[^\\n]*\\n(?:[^#\\n][^\\n]*\\n?)*/)||[''])[0].slice(0,2600),held:(u.match(/# PICKS FROM EARLIER READINGS[^\\n]*\\n(?:- [^\\n]*\\n?)*/)||[''])[0].slice(0,900)}); sessionStorage.setItem('asked',JSON.stringify(window.__asked));
       setTimeout(()=>o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:20000,output_tokens:5000},content:[{type:'text',text:JSON.stringify(live?HOT_J:PRE_J)}]})}),300)};`
     .replace('STORE_J', JSON.stringify(store)).replace('HOT_J', JSON.stringify(hot)).replace('PRE_J', JSON.stringify(pre)));
-  await p.evaluateOnNewDocument(require('./_n1750').nLeftSrc); await p.evaluateOnNewDocument(script); // (1.75.0 (R): the readout's clock is whole minutes from 5:00 up — read back to the second by nLeft, tests/_n1750.js)
+  await p.evaluateOnNewDocument(require('./_n1760').nLeftSrc); await p.evaluateOnNewDocument(script); // (1.76.0 (R): the readout's clock is whole minutes from 5:00 up — read back to the second by nLeft, tests/_n1760.js)
   // 1.23: a live line's projection as a number ("4.074", "ATA +1.234", "ATA −0.500") and its clock in seconds ("83:59.0")
   const projOf = l => { const t = String(l.lp || ''); if (t === 'level') return 0; const w = /^(\S+) by (\d+(?:\.\d)?)$/.exec(t); if (w) return w[1] === l.w ? +w[2] : -w[2]; const v = t.replace(/^\S+ (?=[+−-])/, '').replace('−', '-'); return v ? +v : NaN; }, /* (1.69.0 (k): a margin in words — "ATA by 2.2", "level" — read by its side, data-w; the user's "Yes go with the recommendation") */ clockSecs = c => { const m = String(c || '').match(/^(\d+):(\d\d(?:\.\d)?)$/); return m ? +m[1] * 60 + +m[2] : NaN; };
   // the clock and projection of the first live line matching `src`, frame by frame (the panel redraws at each read, so it's found again each frame)
@@ -73,7 +73,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     return out; }, src, n);
   const asked = () => p.evaluate(() => window.__asked);
   const waitAsked = async n => { const t0 = Date.now(); while ((await asked()).length < n && Date.now() - t0 < 60000) await sleep(300); await sleep(2500); };
-  const { nT } = require('./_n1750'); // (1.75.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1750.js)
+  const { nT } = require('./_n1760'); // (1.76.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1760.js)
   const ui = async () => { const s0 = await ui0(); if (s0) { s0.trk = s0.trk.map((t, i) => nT(t, s0.lines[i].lc)); for (const x of s0.lines) x.txt = nT(x.txt, x.lc); } return s0; };
   const ui0 = () => p.evaluate(() => { const sr = document.getElementById('real-predictor')?.shadowRoot; if (!sr) return null; const q = s => sr.querySelector(s), all = s => [...sr.querySelectorAll(s)].map(x => x.textContent.replace(/\s+/g, ' ').trim());
     // 1.23: each live line's numbers too — data-h (what it has), data-m (what's expected still to come), data-s (seconds left of its own stretch)
