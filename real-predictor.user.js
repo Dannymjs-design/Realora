@@ -44369,11 +44369,12 @@ Answer with the JSON object described by the response format.`;
     if (so && !miss && sel.k === kind && !swap) { const w = kind === 'p' ? (/\b(?:over|under)\b/i.test(String(t.alt_line || '')) || !t.alt_line ? '' : `${t.pick === 'under' ? 'Under ' : 'Over '}`) + String(t.alt_line || '') : String(t.alt_pick || ''), s2 = w ? (() => { try { return (sxAsk(sel, t, w) || {}).so || null; } catch { return null; } })() : null; if (s2 && s2.stat === so.stat && (s2.part || 'full') === part && (s2.lens || lens) === lens) { const y = sxCarry(s2, sxRowLine(w, sk), w); if (y && sxOk(y.line) && +y.line !== from.line) from.safer = +y.line; } }
     return { mode: sel.k, sel: s0, from, stat: so ? so.stat ?? null : c.st ?? null, part: c.st ? c.part || 'full' : part, lens: sel.k === 't' ? c.lens || lens : 'for', line: from.line, side: from.side }; // (c.st: a number of a table, its own stat — #73)
   }
-  /** (1.74.0, #73) A box column of the Projections tables ("REB", "3FG") → the stat it is: the first of the sport's made of that column alone; null: none here is ("MIN"). */
+  /** (1.74.0, #73) A box column of the Projections tables ("REB", "3FG") → the stat it is: the first of the sport's made of that column alone, a skater's before a goalie's ("SV"), or a count by its letter
+   *  ("G", "A"); null: none here is ("CC"). */
   const sxColStM = new Map();
   function sxColStat(sp, lab) {
     const l = String(lab || '').trim().toLowerCase(), k = `${sp}|${l}`; if (sxColStM.has(k)) return sxColStM.get(k); let r = null;
-    for (const s of l ? sxStats(sp, 'p', null) : []) { if (s.kind === 'bin') continue; const fl = SX_PJL[`${sxFam(sp)}:${s.key}`], e = fl || TWO_PT.test(s.mk) || sxFn(sp, s.key) ? null : PROP_STATS.find(([re]) => re.test(s.mk)); if ((fl ? [fl] : e ? e[1] : []).some(a => a.length === 1 && a[0].replace(/!|#min$/, '') === l)) { r = s.key; break; } }
+    for (const s of l ? [undefined, 'G', 'GK', 'P', 'K', 'LB'].flatMap(p => sxStats(sp, 'p', null, p)) : []) { if (s.kind === 'bin') continue; if (/^(?:g|a|sv)$/.test(l) && s.key === l) { r = l; break; } const fl = SX_PJL[`${sxFam(sp)}:${s.key}`], e = fl || TWO_PT.test(s.mk) || sxFn(sp, s.key) ? null : PROP_STATS.find(([re]) => re.test(s.mk)); if ((fl ? [fl] : e ? e[1] : []).some(a => a.length === 1 && a[0].replace(/!|#min$/, '') === l)) { r = s.key; break; } }
     sxColStM.set(k, r); return r;
   }
   /** (1.74.0, #73) A tap in one of the Projections tables → whose number it is and which: a player's row by its column, an opened player's numbers by their own word, a side's score by its part, a team number by
