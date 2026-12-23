@@ -112,6 +112,7 @@ signed out), `/odds/…`, any moneyline or price field, a spread or a total of a
 - `stats.differential` / `stats.momentum`'s `scrubFrames` give the score a minute apart in basketball, closer in the NHL and the NFL, with `momentumEvents` naming the scoring side; some college games have none (period rows only).
 - `avatar` on every player and side object (a few players without): the picture is https://media.realapp.com/assets/{players|teams}/default/{small|medium}/{avatar}.webp (72 px / 160 px, webp), open to anyone; loads in all eleven sports (UFC names its fighters as sides).
 - A skater's line doesn't say a goal's strength; football's team box has no parts of its first downs; WNBA team rebounds hold more than offensive + defensive; college baseball sends `xbh` and `tb` as 0; a receiver's yards after the catch can be more than his yards.
+- A season's box list (`/teamstretch/{id}/feed`) splits a basketball side's points and an NHL side's goals, not football's points (its `td` is the defence's: the parts are in each game's own box), a soccer side's goals or a baseball side's runs. A side's numbers in a period can be added up from its players' running lines: they come to Real's box in most games (never football's first downs), so each is used only where it does. A shoot-out's goal is on no play's running line.
 
 ## 2. Endpoints the app uses that the script does not read — and why
 

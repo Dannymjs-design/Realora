@@ -97,7 +97,7 @@ const seq = (n, f, o) => Array.from({ length: n }, (_, i) => G(i, f(i), typeof o
 }
 {
   const vals = [34, 39, 34, 28, 33, 38, 29, 22, 39, 33], L = seq(22, i => (i < 10 ? vals[i] : i % 3 ? 30 : 35)), P = page({ stat: 'pa', line: 32.5, side: 'u' }, L);
-  T('F8. the answer in one sentence over the tiles: "Under 32.5 P+A: 3 of last 10", then the whole season\'s', () => [(x => /<b>Under 32\.5 P\+A: 3 of last 10<\/b>/.test(x) && /11 of 22 this season/.test(x))(P.r('an').replace(/\u00a0/g, ' ')) /* (1.71.3: a count's words joined, so "3 of last" and "10" never part at a line's end) */ && P.h.indexOf('data-sxp="an"') < P.h.indexOf('data-sxp="kp"'), txt(P.r('an'))]);
+  T('F8. the answer in one sentence over the tiles: "Under 32.5 P+A: 3 of last 10", then when it was lost (1.78.0: the tap that reads it, in the place of the whole season\'s count — that is in the tray)', () => [(x => /<b>Under 32\.5 P\+A: 3 of last 10<\/b>/.test(x) && /When it was lost ▸/.test(x) && !/this season/.test(x) && /11\/22/.test(P.r('kp')))(P.r('an').replace(/\u00a0/g, ' ')) /* (1.71.3: a count's words joined, so "3 of last" and "10" never part at a line's end) */ && P.h.indexOf('data-sxp="an"') < P.h.indexOf('data-sxp="kp"'), txt(P.r('an'))]);
   T('F8b. …the page\'s largest type (19 px, the tiles 15–16)', () => [/font-size:19px/.test(rule('.sxan b')), rule('.sxan b')]);
 }
 // ======== the tiles
@@ -280,7 +280,7 @@ const seq = (n, f, o) => Array.from({ length: n }, (_, i) => G(i, f(i), typeof o
   T('V9. a soccer draw is "D"', () => [/g\.wl === 'T' && sp === 'soccer' \? 'D'/.test(SRC), '']);
   // (1.71.3's second review, 27: said as what it is, in no colour — a dash looked like no answer)
   T('V10. a run of one game is said plainly, uncoloured', () => [/<i>STREAK<\/i><b>1 under</.test(page({ line: 24.5 }, [20, 30, 20, 30, 20, 30].map((v, i) => G(i, v))).r('av')), '']);
-  T('V11. a filter on: the whole sample in words — "4 of 11 at home this season", never "in all"; its chip on the same line', () => { const p = page({ line: 24.5, venue: 'home', win: 'l5' }, seq(11, i => (i < 4 ? 30 : 20), { home: true })), a = p.r('an'); return [/4 of 11 at home this season/.test(txt(a)) && !/in all/.test(txt(a)) && /<div class="sxas"><span class="dim">[^<]*<\/span><div class="fc sxaf"[^>]*>/.test(a), txt(a)]; });
+  T('V11. a filter on: named in the answer, never "in all"; its chip on a line of its own (1.78.0: "When it came in" stands where the whole sample\'s count was — where nothing times the stat it still does)', () => { const p = page({ line: 24.5, venue: 'home', win: 'l5' }, seq(11, i => (i < 4 ? 30 : 20), { home: true })), a = p.r('an'); return [/4 of last 5 at home/.test(txt(a)) && !/in all/.test(txt(a)) && /<div class="sxas"><div class="fc sxaf"[^>]*>/.test(a) && /class="sxwa/.test(a), txt(a)]; });
   T('V14. Against: the log\'s column is the opponent\'s points', () => [/<th>Opp\u00a0PTS<\/th>/.test(page({ sel: OWLS, lens: 'against', stat: 'pts', line: 110.5 }, seq(8, i => 100 + i), SP()).r('lg')), '']);
 }
 // ======== (guard) what must not have moved
