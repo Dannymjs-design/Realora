@@ -1,8 +1,8 @@
-// tests/_sx.js — the script with the stat explorer (🔍, 1.71.0) cut out: its engine and its page, whole, by their own marks, the ten names the
+// tests/_sx.js — the script with the stat explorer (🔍, 1.71.0) cut out: its engine and its page, whole, by their own marks, the eleven names the
 // rest of the script calls put back as nothing. What is left is this very script without the explorer — the base a test compares with to show
 // that the explorer changes nothing but its own page (tests/v171_sx_guard_unit.js), whatever else a later version changes.
 'use strict';
-const OUT = { sxAct: '() => {}', sxBarShow: '() => {}', sxDeco: '() => {}', sxDraw: '() => {}', sxHeadDeco: '() => {}', sxInput: '() => {}', sxLineType: '() => {}', sxPin: "() => ''", sxPlLink: "() => ''", sxQuit: '() => {}' };
+const OUT = { sxAct: '() => {}', sxBarShow: '() => {}', sxDeco: '() => {}', sxDraw: '() => {}', sxHeadDeco: '() => {}', sxInput: '() => {}', sxLineType: '() => {}', sxPin: "() => ''", sxPlLink: "() => ''", sxQuit: '() => {}', sxSel: '() => {}' };
 const A0 = '  /* 1.71.0 — the stat explorer: engine (', A1 = '  /* ---- 1.71.0 — the stat explorer: engine (end) */\n', B0 = '  /* 1.71.0 — the stat explorer: the page (', B1 = '  function renderInner() {\n';
 /** → { src, cut: the lines taken out, left: the explorer's names still called by what is left (none, or the cut is no longer whole) }, or null
  *  for a script with no explorer. */

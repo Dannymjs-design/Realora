@@ -58,8 +58,15 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `nba-live-settled` (1.70.12 (s)) | in play: the Total and Spread heads' Settled figure with "raw …" beside it and their HOLDING badges against the reading's own lines (VOLATILE, a ★ row's badge and the drop row's badge are checked in `tests/v17012s_unit.js`: the made-up game doesn't reach them) |
 | `sx-search` | 🔍 the stat explorer's search, empty: the game on screen's players and teams, then recent lookups |
 | `sx-player`, `sx-player-bar`, `sx-player-1q` | a player opened from his prop card (Pts + Ast Under, the reading's line and projection preloaded): the line bar, the hit-rate strip, the bar chart, filters, splits, matchup and log; a bar tapped; the 1Q pill — each quarter rebuilt from the made-up plays |
-| `sx-team-for`, `sx-team-against`, `sx-team-margin` | an NBA team: its points (For), its opponents' (Against), the game's margin |
+| `sx-team-for`, `sx-team-against`, `sx-team-margin` | a team: an NHL side's own numbers (For), an NBA side's opponents' (Against), its margin (Game) |
 | `sx-soccer-team` | a soccer team, both teams to score (Game) |
+| `sx-player-1q-late`, `sx-team-1q-early` (1.72.0) | a period split by the clock: the player's last 6 minutes of the 1st quarter (the made-up plays carry Real's clock), a team's first 6 (the made-up `/stats` carry a score frame a minute) |
+| `sx-nhl-3p-late`, `sx-soccer-2h-late`, `sx-nfl-4q-late` (1.72.0) | a side's period by the clock in the other sports: an NHL 3rd period's last 10 minutes, a soccer 2nd half's last 15 and added time (from the scorers' minutes), an NFL 4th quarter's last 7:30 with the games Real gives no score at that moment for |
+| `sx-search-proj` (1.72.0) | a player opened from the search before his game: the reading's projection of the stat on screen, with no card and so no chance |
+| `sx-player-live` (1.72.0) | the player opened while his game is on: the reading's projection beside where the panel has him on track for |
+| `sx-team-win` (1.71.3) | an NBA team through the Game lens: its wins, Yes / No, game by game |
+| `sx-nfl-wr`, `sx-nfl-k` (1.71.3) | a receiver opened from his receiving-yards card, with a receiver's own stats (yards, catches, any touchdown, longest catch); a kicker (field goals, extra points, kicking points, his longest) |
+| `sx-golf`, `sx-ufc`, `sx-tennis` (1.71.3) | a golfer's finishing places against a line, two missed cuts among them; a fighter's rounds by the fight's clock over his whole career; a tennis player's total games a match |
 
 How the games list's own states are reached — each one the script can really be in, none drawn by hand:
 - `list-queue`: the stand-in reads the list's first games, then its calls are held (`S.stall`, let go by `S.release`) so four stay in flight
@@ -85,10 +92,14 @@ How the games list's own states are reached — each one the script can really b
   whole made-up season — 22 games, 2 of them against each other, each with its box, period rows, a play feed whose players' parts add up to
   their box lines, the players' season logs (only when asked with `limit=`, as the explorer asks), schedules, season feeds with ranks and
   rosters. The scenario reads the NBA game, opens Props, taps the first player's name (the deep link), waits for the explorer's text to
-  stand 2.5 s, taps a bar, then the 1Q pill; ‹ closes it, 🔍 opens the search; a team is opened from the search and its lens and stat pills
+  stand 2.5 s, taps a bar, then picks the 1st quarter; ‹ closes it, 🔍 opens the search; a team is opened from the search and its lens and stat pills
   tapped as you would.
+- `sx-nfl-*`, `sx-golf`, `sx-ufc`, `sx-tennis` (1.71.3) come from a session of their own (`sxsScenario`): one deep NFL game (880404: 14 games a side, a
+  week apart, each score made of its touchdowns, extra points and field goals), read with the bar at 55% (the stand-in says a receiver's yards at
+  about 58%). The receiver opens from his card; the kicker and the three who play alone (`SOLO` in `fixtures.js`: a season, or a fighter's
+  career, in Real's shapes, all made up) are picked from the recent lookups, which the session starts with (`sxRecent`).
 
-**Not covered yet**: tennis, golf, UFC, baseball and the other leagues' own views (the stand-in Claude has no reading for golf or UFC, and
+**Not covered yet**: tennis, golf, UFC (but for the explorer's), baseball and the other leagues' own views (the stand-in Claude has no reading for golf or UFC, and
 baseball's watch was never built); the waiting-for-sign-in state (with no sign-in the panel doesn't draw yet); the
 desktop alerts (the browser's own notice); Combos and Why tabs as views of their own (they are in the tabs row of every game view).
 
