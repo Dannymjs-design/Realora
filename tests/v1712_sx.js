@@ -149,7 +149,7 @@ async function run(B, device) {
 async function live(B) {
   const g = FX.makeGame({ sport: 'nba', id: 880503, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0, deep: true }), D = '(live, phone)';
   const S = await H.session(B, { device: 'phone', games: [g], speed: [['SX_TTL = 10 * 60e3', 'SX_TTL = 6000']], store: { settings: { apiKey: 'sk-ant-test-stand-in', auto: true, dailyBudget: 30, open: true, deep: false, together: false, learnAuto: false }, exSeen: { agree: Date.now() - 2 * HOUR } } });
-  const q = (f, a) => H.inRoot(S.page, f, a), own = [], all = [], OWN = /^\/players\/\d+\/sport\/nba($|\/seasonfeed\?.*limit=200)|^\/teamstretch\//; // (the explorer's own shapes: a card, a log of 200 — a live update the panel makes meanwhile gathers its players' plain /seasonfeed and the sides' feeds, as every reading does)
+  const q = (f, a) => H.inRoot(S.page, f, a), own = [], all = [], OWN = /^\/players\/\d+\/sport\/nba($|\/seasonfeed\?.*limit=200)|^\/teamstretch\/\d+\/feed/; // (the explorer's own shapes, a side's /teamstretch feed too — its /stats is a reading's (collect), never the explorer's: a card, a log of 200 — a live update the panel makes meanwhile gathers its players' plain /seasonfeed and the sides' feeds, as every reading does)
   try {
     await S.open(g, 0); await H.until(async () => !!S.store[`pred:nba:${g.id}`], 90000); await H.sleep(1500);
     g.phase = 'live'; S.stall = true; await S.open(g, 3 * HOUR + 70 * MIN); await H.until(async () => /LIVE/.test(await H.text(S.page)), 40000); await H.sleep(3000);
