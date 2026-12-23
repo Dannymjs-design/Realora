@@ -189,7 +189,8 @@ function fresh(o = {}) {
   const { S, ui } = fresh();
   ui.body.scrollTop = 345;
   S.sxAct('sxOpen', { dataset: {} });
-  T('r1. 🔍 opens the search, keeping where the panel was (its tab, its reading, its scroll)', () => [S.view.sx && S.view.sx.mode === 'search' && S.view.sx.back.tab === 'props' && S.view.sx.back.which === 'pre' && S.view.sx.back.scroll === 345 && ui.body.innerHTML.startsWith('<div data-view="sx"'), JSON.stringify(S.view.sx && S.view.sx.back)]);
+  T('r1. 🔍 opens the search, keeping where the panel was (its tab, its reading, its scroll)', () => [S.view.sx && S.view.sx.mode === 'search' && S.view.sx.back.tab === 'props' && S.view.sx.back.which === 'pre' && S.view.sx.back.scroll === 345 && ui.body.innerHTML.startsWith('<div data-view="hm"'), JSON.stringify(S.view.sx && S.view.sx.back)]); // (1.80.0: on the main screen; the field tapped brings the search's own first page, which these checks go on with)
+  S.view.sx.hm = false; S.render();
   T('r2. the head\'s 🔍 lit while it is open, its search bar shown', () => [/class="pin on" data-act="sxOpen"[^>]*>🔍<\/button>/.test(S.headHtml()) && ui.sxBar.style.display === '', ui.sxBar.style.display]);
   const n0 = ui.body.sets; S.render(); S.render(); S.cur.game = { ...GAME, homeTeamScore: 80 }; S.render();
   T('r3. the body is not drawn again while nothing it shows changed — a score, the live ticks', () => [ui.body.sets === n0, `${n0} → ${ui.body.sets}`]);
@@ -218,6 +219,7 @@ function fresh(o = {}) {
   S.sxAct('sxClose', { dataset: {} });
   T('r15. ‹ from his page: the search again, its words and its scroll', () => [S.view.sx && S.view.sx.mode === 'search' && S.view.sx.q === 'sa' && ui.body.scrollTop === 120 && ui.sxIn.value === 'sa', `${S.view.sx && S.view.sx.mode} ${ui.body.scrollTop}`]);
   S.view.tab = 'team'; ui.body.scrollTop = 9; // (the explorer's own scroll)
+  S.sxAct('sxClose', { dataset: {} }); T('r15b. ‹ from what was typed: the main screen first, the words gone (1.80.0)', () => [S.view.sx && S.view.sx.q === '' && S.view.sx.hm === undefined && ui.sxIn.value === '' && ui.body.innerHTML.startsWith('<div data-view="hm"'), `${S.view.sx && S.view.sx.q}`]);
   S.sxAct('sxClose', { dataset: {} });
   T('r16. ‹ from the search: the panel as it was — its tab, its reading — and its scroll put back after the draw', () => [S.view.sx === null && S.view.tab === 'props' && S.view.which === 'pre' && ui.body.scrollTop === 345 && !ui.body.innerHTML.startsWith('<div data-view="sx"'), `${S.view.tab} ${ui.body.scrollTop}`]);
   // the game changed meanwhile

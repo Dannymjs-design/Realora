@@ -416,7 +416,7 @@ async function nokeyScenario(B, device) {
   return S;
 }
 /** (1.74.0) 🔍's search page, from wherever the panel is: 🔍 comes back to the page last left in the tab, ‹ from it is the search. */
-const toSearch = async S => { for (let i = 0; i < 8 && !(await H.has(S.page, '[data-view="sx"] [data-act="sxPick"]')); i++) { await H.click(S.page, (await H.has(S.page, '[data-view="sx"]')) ? '[data-act="sxClose"]' : '[data-act="sxOpen"]'); await H.sleep(700); } };
+const toSearch = async S => { for (let i = 0; i < 8 && !(await H.has(S.page, '[data-view="sx"] [data-act="sxPick"]')); i++) { if (await H.has(S.page, '[data-view="hm"]')) { await H.inRoot(S.page, r => { const f = r.querySelector('[data-sx]'); f.blur(); f.focus(); }); await H.sleep(700); continue; } /* (1.80.0: 🔍 opens on the main screen — a tap in the field, the search's own first page) */ await H.click(S.page, (await H.has(S.page, '[data-view="sx"]')) ? '[data-act="sxClose"]' : '[data-act="sxOpen"]'); await H.sleep(700); } };
 /** (1.71.0) The stat explorer (🔍). Three deep games (fixtures.js's deep: true: each side's whole season — game logs, schedules, team boxes
  *  by game, each past game's box and basketball's play feed), every read answered there:
  *  - the NBA game read before its start, a player opened from his prop card (the card's line), a bar tapped, his 1st quarter;

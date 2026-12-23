@@ -7,6 +7,7 @@
 const { load, check, done } = require('./_script');
 const fs = require('fs'), path = require('path');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8');
+const SRC1 = SRC.replace('const hmShown = () => !!(', 'const hmShown = () => false && !!('); // (1.80.0: 🔍 opens on the main screen — tests/v180_home_page_unit.js —; these checks are of the search's own first page, which a tap in the field brings)
 const wait = ms => new Promise(r => setTimeout(r, ms)), J = JSON.stringify, clone = x => JSON.parse(J(x));
 const ST = (f, ms, ...a) => { const t = setTimeout(f, ms, ...a); if (+ms >= 3000 && t && t.unref) t.unref(); return t; };
 Object.defineProperty(globalThis, 'performance', { configurable: true, writable: true, value: { now: () => 0, timeOrigin: Date.now(), getEntriesByType: t => (t === 'navigation' ? [{ type: 'navigation' }] : []) } });
@@ -46,7 +47,7 @@ async function tab(o = {}) {
     return undefined;
   };
   const store = clone(o.store || {});
-  const S = load(NAMES, store, { file: FILE, setTimeout: ST, win: { innerWidth: 390, Response: class { json() { return Promise.resolve({}); } }, location: { reload() {} }, addEventListener() {} }, doc: { hidden: false, readyState: 'interactive', addEventListener() {}, createTextNode: d => ({ data: d }) },
+  const S = load(NAMES, store, { file: FILE, src: SRC1, setTimeout: ST, win: { innerWidth: 390, Response: class { json() { return Promise.resolve({}); } }, location: { reload() {} }, addEventListener() {} }, doc: { hidden: false, readyState: 'interactive', addEventListener() {}, createTextNode: d => ({ data: d }) },
     fetch: async url => { url = String(url); if (/livefeed/.test(url)) return RJ(200, {}); const p = url.replace('https://web.realapp.com', ''); calls.push(decodeURIComponent(p)); let a = ans.f(p); if (a === undefined) a = base(p); fly++; if (a && a.__wait) { await wait(a.__wait); a = a.body; } else await wait(3); fly--; return a === undefined ? RJ(404, {}) : a && a.__status ? RJ(a.__status, {}) : RJ(200, a); } });
   if (!o.out) await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok' } });
   const ui = mkUi(); S.setUi(ui); const rec = 'rec' in o ? o.rec : REC(), sport = o.sport || 'nba', game = 'game' in o ? o.game : clone(GAME);
