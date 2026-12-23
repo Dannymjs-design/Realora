@@ -147,7 +147,7 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     oddsRead.length = 0;
     const g1 = await S.bgSlate('nba', day), g2 = await S.bgSlate('nba', day);
     check('the day list: one GET of Real\'s own list for the sport and day (/home/nba/day/next), then from storage', R.fetched.length === 1 && R.fetched[0] === `/home/nba/day/next?cohort=0&day=${day}` && g1.length === DAY.length && g2.length === DAY.length, R.fetched);
-    check('…kept slim under slate:nba:{day} — no odds field read, none stored', oddsRead.length === 0 && Array.isArray(R.st[`slate:nba:${day}`].games) && !/Spread|overUnder|Moneyline|spreadTeam/.test(JSON.stringify(R.st[`slate:nba:${day}`])), oddsRead);
+    check('…kept slim under slate:nba:{day} — no odds field read (its line numbers by the main screen alone), none stored', oddsRead.every(k => /^(?:overUnder|pointSpread|spreadTeamId)$/.test(k)) /* (1.80.0: the main screen hears the same list and keeps its three line numbers for itself — hmHear —; the background still reads and stores none, and no price is read by anyone) */ && Array.isArray(R.st[`slate:nba:${day}`].games) && !/Spread|overUnder|Moneyline|spreadTeam/.test(JSON.stringify(R.st[`slate:nba:${day}`])), oddsRead);
     skew += 21 * 60000; await S.bgSlate('nba', day);
     check('…read again once 20 minutes old', R.fetched.length === 2, R.fetched.length); }
 
@@ -656,6 +656,6 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
   check('only GETs went to Real, from every tab', [...methods].every(m => m === 'GET'), [...methods]);
   check('…never more than two of Real\'s reads in flight (READ_MAX), background and panel alike', ALL.every(R => R.maxOut <= 2 && R.maxFlight <= 2), ALL.map(R => [R.maxOut, R.maxFlight]));
   check('…POSTs only to Anthropic and the Edge address', posts.every(p => p.method === 'POST' && /^https:\/\/(api\.anthropic\.com|edgehq\.up\.railway\.app)\//.test(p.url)), [...new Set(posts.map(p => p.url))]);
-  check('no odds field of a day list was ever read', oddsRead.length === 0, oddsRead);
+  check('no odds field of a day list was ever read, but its three line numbers by the main screen (1.80.0)', !oddsRead.some(k => !/^(?:overUnder|pointSpread|spreadTeamId)$/.test(k)), oddsRead);
   done();
 })().catch(e => { console.error(e); process.exitCode = 1; });
