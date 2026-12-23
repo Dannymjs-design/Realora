@@ -39,6 +39,9 @@ async function run(B, device) {
     check(`${D} F4: "Away ×" beside the answer, on screen where the filter was picked`, had && !!chip && /Away ×/.test(chip.t) && chip.on, chip);
     check(`${D} (1.71.3) the list just used keeps the focus as the page is drawn again`, await q(r => !!r.activeElement && r.activeElement.matches('select[data-sxf="venue"]') && r.activeElement.value === 'away'), await q(r => (r.activeElement || {}).outerHTML?.slice(0, 80)));
     await go('.sxaf button'); check(`${D} …and a tap takes it off`, await q(r => !r.querySelector('.sxaf')));
+    // (1.77.0, its review 1) the star, tapped in the page: it says "Saved" at once, and "Save" again on a second tap (the page wasn't drawn again: a second tap let go what had just been kept, with the button saying "Save" all along)
+    { const say = () => q(r => { const b = r.querySelector('.sxsv'); return b ? `${b.innerText.trim()} ${b.getAttribute('aria-pressed')}` : ''; }), a = await say(); await H.click(S.page, '.sxsv'); await H.sleep(700); const b = await say(), n = (S.store.sxSaved || []).length; await H.click(S.page, '.sxsv'); await H.sleep(700); const c = await say();
+      check(`${D} (1.77.0, its review) the star says what a tap did: Save, Saved, Save`, a === 'Save false' && b === 'Saved true' && c === 'Save false' && n === 1 && !(S.store.sxSaved || []).length, [a, b, c, n]); }
     { const bad = await touch(); check(`${D} (1.71.3, F41) no two labels of a chart touch, each chart as wide as its card`, !bad.length, bad.slice(0, 6)); }
     // (1.71.3, F43 / F45) a press keeps its place: the focus on the side just pressed, the answer said once to a screen reader
     { const s = await q(r => { const b = r.querySelector('[data-act="sxSide"][data-v="u"]'), o = b && b.getAttribute('aria-pressed') === 'true' ? r.querySelector('[data-act="sxSide"][data-v="o"]') : b; o.focus(); o.click(); return o.dataset.v; }); await H.sleep(250); await steady();
@@ -129,8 +132,8 @@ async function run(B, device) {
     await go('[data-act="sxClose"]'); await H.click(S.page, '[data-tab="team"]'); await H.until(() => H.has(S.page, '.sxm'), 20000);
     const src = await q(r => { const e = [...r.querySelectorAll('.sxm')].find(x => /^Total Points/.test(x.innerText.trim())) || null; if (!e) return null; const t = e.closest('.lbl').innerText.replace(/\s+/g, ' '); e.click(); return t; }); await H.sleep(300); await steady();
     const ln = (/(Over|Under) ([\d.]+)/.exec(src || '') || []);
-    const tot = await q(r => ({ v: (r.querySelector('[data-sxl]') || {}).value, h: (r.querySelector('.sxh b') || {}).innerText, l: (r.querySelector('[data-act="sxLens"].on') || {}).innerText }));
-    check(`${D} F7: "${src}" opens the home side's Game page at that line`, !!src && tot.v === ln[2] && tot.l === 'Game' && !!tot.h, tot);
+    const tot = await q(r => ({ v: (r.querySelector('[data-sxl]') || {}).value, h: (r.querySelector('.sxh b') || {}).innerText, l: (r.querySelector('[data-act="sxScope"].on') || { dataset: {} }).dataset.v }));
+    check(`${D} F7: "${src}" opens the home side's Game page at that line`, !!src && tot.v === ln[2] && tot.l === 'both' /* (1.78.0: the switch's third part, "Game" before) */ && !!tot.h, tot);
     const flip = await go('[data-act="sxFlip"]'); const other = await q(r => ({ v: (r.querySelector('[data-sxl]') || {}).value, h: (r.querySelector('.sxh b') || {}).innerText }));
     check(`${D} F50: one tap to the other side, the line kept`, flip === true && other.v === tot.v && !!other.h && other.h !== tot.h, other);
     // F23: out of the search by its own ‹ (1.73.0, #42: after "See …" one ‹ is the first side again, the next the panel)
@@ -146,7 +149,7 @@ async function run(B, device) {
 async function live(B) {
   const g = FX.makeGame({ sport: 'nba', id: 880503, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0, deep: true }), D = '(live, phone)';
   const S = await H.session(B, { device: 'phone', games: [g], speed: [['SX_TTL = 10 * 60e3', 'SX_TTL = 6000']], store: { settings: { apiKey: 'sk-ant-test-stand-in', auto: true, dailyBudget: 30, open: true, deep: false, together: false, learnAuto: false }, exSeen: { agree: Date.now() - 2 * HOUR } } });
-  const q = (f, a) => H.inRoot(S.page, f, a), own = [], all = [], OWN = /^\/players\/\d+\/sport\/nba($|\/seasonfeed\?.*limit=200)|^\/teamstretch\//; // (the explorer's own shapes: a card, a log of 200 — a live update the panel makes meanwhile gathers its players' plain /seasonfeed and the sides' feeds, as every reading does)
+  const q = (f, a) => H.inRoot(S.page, f, a), own = [], all = [], OWN = /^\/players\/\d+\/sport\/nba($|\/seasonfeed\?.*limit=200)|^\/teamstretch\/\d+\/feed/; // (the explorer's own shapes, a side's /teamstretch feed too — its /stats is a reading's (collect), never the explorer's: a card, a log of 200 — a live update the panel makes meanwhile gathers its players' plain /seasonfeed and the sides' feeds, as every reading does)
   try {
     await S.open(g, 0); await H.until(async () => !!S.store[`pred:nba:${g.id}`], 90000); await H.sleep(1500);
     g.phase = 'live'; S.stall = true; await S.open(g, 3 * HOUR + 70 * MIN); await H.until(async () => /LIVE/.test(await H.text(S.page)), 40000); await H.sleep(3000);
