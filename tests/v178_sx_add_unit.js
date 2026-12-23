@@ -85,7 +85,7 @@ async function world(bad) {
   /* ---- E. when the line was passed */
   { const x = await world(); if (x.S.setPhone) x.S.setPhone(false); const Q = { stat: 'pts', line: 24.5, win: 'szn' }, r0 = await x.open(ME, Q), n0 = x.calls.length, c0 = x.calls.slice();
     await T('E1. "When it came in" is a heading to tap: opening a player reads nothing for it', async () => [/When it came in/.test(plain(r0.part('wh'))) && /data-act="sxWh"/.test(r0.part('wh')) && !c0.some(p => /plays\/recent/.test(p)), c0]);
-    const r = await x.when(r0), wh = plain(r.part('wh')), O = ON.filter(g => val(g, 'pts') > 24.5), nw = x.calls.slice(n0);
+    const r = await x.when(r0), wh = plain(r.part('wh')), O = ON.filter(g => val(g, 'pts') > 24.5), nw = x.calls.slice(n0).filter(p => !/^\/teams\/\d+\/sport\/nba\/seasonfeed/.test(p)) /* (the next opponent's season lands when it likes) */;
     await T('E2. his tap reads his own plays, once for the season, and no game one by one', async () => [nw.length === 1 && /^\/players\/\d+\/sport\/nba\/plays\/recent\?season=2026&limit=\d+$/.test(nw[0]), nw]);
     await T('E3. its count is the chart\'s own: the same games over the line', async () => [wh.includes(`Over 24.5 came in ${O.length} of ${ON.length}`) && plain(r.part('an')).includes(`${O.length} of ${ON.length}`), wh.slice(-420)]);
     const mom = g => { const L = grew(g.gameId, ptsOf), i = L.findIndex(z => z[2] > 24.5); return i < 0 ? null : L[i]; }, wg = plain(r.part('wg'));
