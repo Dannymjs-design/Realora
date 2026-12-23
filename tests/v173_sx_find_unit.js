@@ -94,8 +94,9 @@ const card = (rec, i, o = {}) => { const t = rec.pred.player_props[i]; return { 
     T('16f (guard) another Jansen picked: his own default page, nothing of the card', () => [x.mode === 'p' && String(x.sel.id) === '555' && x.from == null && x.line == null, { sel: x.sel, from: x.from }]);
   }
   {
-    const w = await tab(), far = { ...REC(), sport: 'nhl', id: 8800, names: { a: ['AAA', 'Aces'], h: ['BBB', 'Bears'] } }; w.S.sxGo({ t: prop('Nils Aker', 'Shots', 'over', 2.5), rec: far, kind: 'p', pk: 'Over 2.5' }); const q = { ...w.q() }; await w.go();
-    T('16g another game\'s reading (or the game on screen changed): this game\'s list isn\'t asked, nor said to lack him — the search in his own sport, the bet kept', () => [q.mode === 'search' && q.q === 'Nils Aker' && q.sp === 'nhl' && q.from0 && q.from0.txt === 'Over 2.5 Shots' && !q.from0.why && w.reads(LIST).length === 0 && !/Couldn't match/.test(w.page()), { mode: q.mode, sp: q.sp, f: q.from0, r: w.reads(LIST) }]);
+    // (1.74.0, #71: a row of another game is of that game — the games list's, the slip's, the second panel's names are taps now —, so its OWN list is asked; the game on screen's still never is)
+    const w = await tab({ real: p => (/^\/games\/8800\/sport\/nhl\/players$/.test(p) ? { __status: 500 } : undefined) }), far = { ...REC(), sport: 'nhl', id: 8800, names: { a: ['AAA', 'Aces'], h: ['BBB', 'Bears'] } }; w.S.sxGo({ t: prop('Nils Aker', 'Shots', 'over', 2.5), rec: far, kind: 'p', pk: 'Over 2.5' }); await w.go(); const q = { ...w.q() };
+    T('16g another game\'s reading (or the game on screen changed): this game\'s list isn\'t asked, nor said to lack him — his own game\'s is; with no answer there, the search in his own sport, the bet kept', () => [q.mode === 'search' && q.q === 'Nils Aker' && q.sp === 'nhl' && q.from0 && q.from0.txt === 'Over 2.5 Shots' && w.reads(LIST).length === 0 && !/Couldn't match/.test(w.page()), { mode: q.mode, sp: q.sp, f: q.from0, r: w.reads(LIST) }]);
   }
   /* ======== #17 — 🔍's first page with nothing gathered */
   {
@@ -129,12 +130,12 @@ const card = (rec, i, o = {}) => { const t = rec.pred.player_props[i]; return { 
   {
     const w = await tab({ real: none }); w.act('sxOpen'); w.q().sp = 'all'; await w.type('zzyzx'); await w.go(); const c = w.reads(SEARCH), pl = c.filter(x => kOf(x) === 'players').map(spOf), all13 = ['nba', 'nfl', 'nhl', 'soccer', 'ncaam', 'ncaaf', 'mlb', 'wnba', 'ncaaw', 'ncaabb', 'tennis', 'ufc', 'golf'], got = new Set(c.map(spOf));
     T('19a "All sports" for a name nobody has: all 13 asked — baseball, the WNBA, women\'s college, tennis, golf, UFC too —, the game\'s own first, each once', () => [all13.every(s => got.has(s)) && spOf(c[0]) === 'nba' && new Set(c).size === c.length && c.length === 23, `${c.length}: ${[...got]}`]);
-    T('19b …players everywhere before any team, a fighter asked for as the team Real has him as', () => [pl.length === 12 && c.slice(0, 13).filter(x => kOf(x) === 'teams').map(spOf).join() === 'ufc' && c.slice(13).every(x => kOf(x) === 'teams'), c.map(x => `${kOf(x)[0]}:${spOf(x)}`).join(' ')]);
+    T('19b …the players of the 6 likeliest sports, their teams, then the other sports\' the same way (1.74.0, #92: it was players everywhere before any team), a fighter asked for as the team Real has him as', () => [pl.length === 12 && c.slice(0, 6).every(x => kOf(x) === 'players') && c.slice(6, 12).every(x => kOf(x) === 'teams') && c.slice(6, 12).map(spOf).join() === c.slice(0, 6).map(spOf).join() && c.slice(12).filter(x => spOf(x) === 'ufc').length === 1, c.map(x => `${kOf(x)[0]}:${spOf(x)}`).join(' ')]);
     T('19c …and only then is it said', () => [/No player or team matches “zzyzx” in any of the 13 sports\./.test(w.page()), w.page()]);
   }
   {
     const w = await tab({ real: p => (/^\/players\/sport\/mlb\/search/.test(p) ? { players: [{ id: 70, firstName: 'Shota', lastName: 'Ohara', position: 'DH', team: 'BAY', teamId: 7 }] } : none(p)) }); w.act('sxOpen'); w.q().sp = 'all'; await w.type('ohara'); await w.go(); const c = w.reads(SEARCH);
-    T('19d a baseball player in December, in "All sports": found, in the second round — no team asked for', () => [w.item('Shota Ohara') != null && c.length === 13 && c.filter(x => kOf(x) === 'teams').map(spOf).join() === 'ufc', `${c.length} ${w.page()}`]);
+    T('19d a baseball player in December, in "All sports": found, once the likeliest sports have answered — no team of the other sports asked for (1.74.0, #92: the likeliest sports\' teams come before the other sports\' players)', () => [w.item('Shota Ohara') != null && c.length === 19 && c.slice(12).filter(x => kOf(x) === 'teams').map(spOf).join() === 'ufc', `${c.length} ${w.page()}`]);
   }
   {
     const w = await tab({ real: p => (/^\/players\/sport\/nfl\/search/.test(p) ? { players: [{ id: 71, firstName: 'Cole', lastName: 'Brandt', position: 'QB', team: 'KCY', teamId: 8 }] } : none(p)) }); w.act('sxOpen'); w.q().sp = 'all'; await w.type('brandt'); await w.go(); const c = w.reads(SEARCH), pg = w.page(), h = w.ui.body.innerHTML.split('Look in another sport')[1] || '';

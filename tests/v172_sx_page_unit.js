@@ -21,7 +21,7 @@ const st0 = () => ({ display: 'none' });
 const mkBody = () => ({ innerHTML: '', scrollTop: 0, style: {}, querySelector: () => null, querySelectorAll: () => [] });
 const mkUi = () => ({ head: { innerHTML: '', querySelector: () => null }, body: mkBody(), gl: { style: st0() }, wbar: { style: st0() }, sxBar: { style: st0() }, sxIn: { value: '' }, find: null });
 const ENGN = ['sxResolve', 'sxStatOf', 'sxStats', 'sxQuick', 'sxSearch', 'sxEnt', 'sxSeries', 'sxCalc', 'sxSnaps', 'sxTeammates', 'sxMatch', 'sxRecentAdd', 'sxTonight', 'sxSup', 'sxCwin', 'sxPace', 'sxProjOf', 'sxProjWhy', 'sxPjNow'].filter(n => new RegExp(`function ${n}\\b`).test(SRC));
-const NAMES = ['view', 'cur', 'sxGo', 'sxDetailHtml', 'sxModel', 'sxAct', 'sxSel', 'sxDraw', 'sxSig', 'sxBlank', 'sxLineKey', 'setUi(v) { ui = v; }', 'setRender(f) { render = f; }',
+const NAMES = ['view', 'cur', 'sxTyped', 'sxGo', 'sxDetailHtml', 'sxModel', 'sxAct', 'sxSel', 'sxDraw', 'sxSig', 'sxBlank', 'sxLineKey', 'setUi(v) { ui = v; }', 'setRender(f) { render = f; }',
   ...ENGN.map(n => `real_${n}() { return ${n}; }`), `setEng(o) { ${ENGN.map(n => `if (o.${n}) ${n} = o.${n};`).join(' ')} }`];
 const S = load(NAMES.filter(has), {}, { file: FILE, win: { innerWidth: 390 }, setTimeout: () => 1 });
 const REAL = Object.fromEntries(ENGN.map(n => [n, S[`real_${n}`]()]));
@@ -49,7 +49,7 @@ Object.assign(S.view, { open: true, tab: 'props', which: 'pre', sx: null });
 S.setUi(mkUi()); S.setRender(() => {});
 const read = () => { const m = S.sxModel(), h = S.sxDetailHtml(m), r = k => (h.split(/<div data-sxp="/).find(x => x.startsWith(`${k}">`)) || '').slice(k.length + 2).replace(/<\/div>$/, ''); return { m, h, t: txt(h), q: S.view.sx, r, w: k => txt(r(k)) }; };
 /** The page on q over the blank state, eng over the stand-ins. */
-function page(q = {}, eng = {}) { S.setEng({ ...BASE, ...eng }); ASK = []; S.view.sx = { ...S.sxBlank(), mode: (q.sel || SEL).k, sel: SEL, stat: 'pts', back: {}, ...q }; return read(); }
+function page(q = {}, eng = {}) { if (S.sxTyped) S.sxTyped.clear(); /* (1.74.0, #28: a line typed is kept for the tab — each page here starts with none) */ S.setEng({ ...BASE, ...eng }); ASK = []; S.view.sx = { ...S.sxBlank(), mode: (q.sel || SEL).k, sel: SEL, stat: 'pts', back: {}, ...q }; return read(); }
 const tap = (a, v, o = {}) => { S.sxAct(a, { dataset: { v, ...o } }); return read(); }, pick = (k, v) => { S.sxSel(k, v); return read(); };
 const segs = h => [...h.matchAll(/<button class="(on)?" data-act="sxCw" data-v="(\w+)" aria-pressed="(true|false)">([^<]*)<\/button>/g)].map(m => ({ on: !!m[1] && m[3] === 'true', v: m[2], t: m[4].replace(/&#39;/g, "'") }));
 const row = P => segs(P.r('cw')).map(x => (x.on ? `[${x.t}]` : x.t)).join(' | ');
