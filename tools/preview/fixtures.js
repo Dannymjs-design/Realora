@@ -502,17 +502,23 @@ function deepLog(fx, p, season) {
       homeTeamScore: pg.homeTeamScore, awayTeamScore: pg.awayTeamScore, teamId: t.id, homeTeamId: pg.homeTeamId, awayTeamId: pg.awayTeamId, opponentTeamId: home ? pg.awayTeamId : pg.homeTeamId,
       homeTeam: pg.homeTeam, awayTeam: pg.awayTeam, didNotPlay: x.dnp, minutes: x.min, seconds: 0, started: x.started, position: p.position, statValues: svOf(x.sv) });
   }
-  return { playerBoxScores: rows, statsInfo: { season: last ? 2025 : 2026 } };
+  return { playerBoxScores: rows, statsInfo: { season: last ? 2025 : 2026, ...(fx.sport === 'nba' ? deepRanks(rows, p, last) : {}) } };
+}
+/** (1.75.0) an NBA player's season as Real sums it up under his log: his averages with their place in the league (made up from the average alone: a league's usual best and an average man's), and an award for the best scorers */
+function deepRanks(rows, p, last) {
+  const R = rows.filter(r => !r.didNotPlay && r.seasonType !== 'postseason'), v = (r, k) => { const x = (r.statValues || []).find(y => y && (y.label || y[0]) === k); return parseFloat(x ? (x.value ?? x[1]) : 0) || 0; }, TOP = { pts: [33, 8], reb: [13, 3.5], ast: [11, 2], stl: [2.1, 0.7], blk: [3, 0.4], '3fg': [4.6, 1.1] };
+  const stats = Object.entries(TOP).map(([label, [hi, mid]]) => { const t = R.reduce((a, r) => a + v(r, label), 0), a = t / (R.length || 1); return { label, value: a.toFixed(1), rank: Math.max(1, Math.round(1 + 200 * Math.max(0, (hi - a) / (hi - mid)) ** 2)), totalValue: String(Math.round(t)) }; });
+  return { sport: 'nba', total: 420, buckets: [{ id: 'regularseason', games: R.length, stats }], ...(!last && +stats[0].value >= 27 ? { awardDisplays: [{ key: 'as', label: 'All-Star' }] } : {}), id: p.id };
 }
 /** a deep side's schedule (sections by month, the finals with their score, tonight's game and one after it to come) */
 function deepSchedule(fx, team, season) {
-  const last = +season === 2025, list = deepPast(fx, team, last).slice().reverse(), by = new Map(), rec = { all: [0, 0, 0], home: [0, 0, 0], away: [0, 0, 0] };
+  const last = +season === 2025, list = deepPast(fx, team, last).slice().reverse(), by = new Map(), rec = { all: [0, 0, 0, 0], home: [0, 0, 0, 0], away: [0, 0, 0, 0] };
   const ym = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }).slice(0, 7), lab = t => new Date(t).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' });
   const post = []; // (1.73.0: the playoffs' games, inside their series' item)
   const put = (t, it, po) => { if (po) { post.push(it); return; } const k = ym(t); if (!by.has(k)) by.set(k, []); by.get(k).push(it); };
   for (const pg of list) {
     const home = pg.homeTeamId === team.id, us = home ? pg.homeTeamScore : pg.awayTeamScore, them = home ? pg.awayTeamScore : pg.homeTeamScore, oc = us > them ? 'W' : us < them ? 'L' : 'D';
-    for (const k of ['all', home ? 'home' : 'away']) rec[k][oc === 'W' ? 0 : oc === 'L' ? 1 : 2]++;
+    for (const k of ['all', home ? 'home' : 'away']) rec[k][oc === 'W' ? 0 : oc === 'L' ? (fx.sport === 'nhl' && !pg.post && (pg.ot || pg.so) ? 3 : 1) : 2]++;
     put(Date.parse(pg.dateTime), { type: 'game', gameId: pg.id, status: 'final', outcome: oc, scoreLabel: `${us}-${them}`, opponent: T3(home ? pg.awayTeam : pg.homeTeam), venueLabel: home ? 'vs' : '@', dateLabel: lab(Date.parse(pg.dateTime)), ...(pg.ot || pg.so ? { qualifierLabel: pg.so ? 'SO' : 'OT' } : {}), ...(pg.post ? { seriesGameLabel: `G${post.length + 1}` } : {}) }, pg.post);
   }
   if (!last) {
@@ -520,7 +526,7 @@ function deepSchedule(fx, team, season) {
     put(fx.T0, { type: 'game', gameId: fx.id, status: 'scheduled', opponent: T3(other), venueLabel: home ? 'vs' : '@', dateTime: new Date(fx.T0).toISOString(), dateLabel: lab(fx.T0) });
     put(fx.T0 + 2.5 * 864e5, { type: 'game', gameId: fx.id + 7, status: 'scheduled', opponent: T3(opp), venueLabel: '@', dateTime: new Date(fx.T0 + 2.5 * 864e5).toISOString(), dateLabel: lab(fx.T0 + 2.5 * 864e5) });
   }
-  const recTxt = a => (fx.sport === 'soccer' ? `${a[0]}-${a[2]}-${a[1]}` : `${a[0]}-${a[1]}`);
+  const recTxt = a => (fx.sport === 'soccer' ? `${a[0]}-${a[2]}-${a[1]}` : `${a[0]}-${a[1]}${fx.sport === 'nhl' ? `-${a[3]}` : ''}`); // (1.75.0: hockey's three, as Real writes them)
   return { schedule: { season: last ? 2025 : 2026, summary: { stats: [{ id: 'overall', value: recTxt(rec.all) }, { id: 'home', value: recTxt(rec.home) }, { id: 'away', value: recTxt(rec.away) }] },
     sections: [...by.entries()].map(([k, items]) => ({ id: k, title: new Date(`${k}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }), items }))
       .concat(post.length ? [{ id: `postseason-${post[0].gameId}`, title: 'Playoffs', items: [{ type: 'series', id: `series-${post[0].gameId}`, sport: fx.sport, venueLabel: post[0].venueLabel, opponent: post[0].opponent, resultLabel: `${post.filter(x => x.outcome === 'W').length > post.length / 2 ? 'Won' : 'Lost'} ${post.filter(x => x.outcome === 'W').length}-${post.filter(x => x.outcome === 'L').length}`, items: post }] }] : []) } };
@@ -549,7 +555,7 @@ function deepStretch(fx, team, season) {
 }
 /* ---- (1.71.3) three who play alone — a golfer, a tennis player, a fighter —, opened from the recent lookups: their card and season (a fighter: his
  *  fights, a career's), answered only beside a deep game. The tournaments' names are golf's own (the page shortens them); every result is made up. */
-const SOLO = { golf: { id: 9601, n: 'Anders Lindqvist', key: 'SWE' }, tennis: { id: 9602, n: 'Marek Holub', key: 'CZE' }, ufc: { id: 9603, n: 'Dario Fenwick', key: 'FEN' } };
+const SOLO = { golf: { id: 9601, n: 'Anders Lindqvist', key: 'SWE' }, tennis: { id: 9602, n: 'Marek Holub', key: 'CZE' }, ufc: { id: 9603, n: 'Dario Fenwick', key: 'FEN' }, mlb: { id: 9604, n: 'Cole Barrett', key: 'HBR', tid: 9694 } };
 const soloDay = (T0, days) => new Date(T0 - days * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 function golfRows(T0) {
   const EV = [['The Genesis Invitational', 'T12'], ['WM Phoenix Open', 'T31'], ['THE PLAYERS Championship', 'CUT'], ['Masters Tournament', 'T7'], ['RBC Heritage', 'T18'], ['PGA Championship', '4'], ['the Memorial Tournament presented by Workday', 'T24'], ['U.S. Open', 'CUT'], ['Travelers Championship', 'T9'],
@@ -569,7 +575,22 @@ function ufcRows(T0) {
   return { statsInfo: { season: 'All-time', games: FT.length }, games: FT.map(([n, me, op, context], i) => { const w = me !== 'L', o = { id: 9660 + i, key: n.toUpperCase().slice(0, 3), name: n }, s = { id: SOLO.ufc.id, key: SOLO.ufc.key, name: 'Fenwick' }, home = i % 2 === 0, d = soloDay(T0, 60 + i * 118);
     return { id: 960300 + i, status: 'final', isClosed: true, season: 2026, homeTeamId: home ? s.id : o.id, awayTeamId: home ? o.id : s.id, homeTeam: home ? s : o, awayTeam: home ? o : s, homeTeamScore: home === w ? 1 : 0, awayTeamScore: home === w ? 0 : 1, homeResult: home ? me : op, awayResult: home ? op : me, day: d, dateTime: `${d}T03:00:00Z`, context, display: { homeScoreDisplay: home ? me : op, awayScoreDisplay: home ? op : me } }; }) };
 }
+/** (1.75.0) a batter, his season over (baseball's isn't on in December): 60 games of his side's, his line in Real's columns; and that side's schedule */
+const BB_OPP = [['CBY', 'Cape Bay Terns'], ['MRL', 'Marlow Kings'], ['DNP', 'Denport Rail'], ['SLC', 'Salt Creek Foxes'], ['WHV', 'Westhaven Larks']].map(([key, name], i) => ({ id: 9670 + i, key, name })), BB_ME = { id: SOLO.mlb.tid, key: SOLO.mlb.key, name: 'Harbor Gulls' };
+function mlbGames(T0) {
+  const r = rng(53); return Array.from({ length: 60 }, (_, i) => { const o = BB_OPP[Math.floor(i / 3) % 5], home = Math.floor(i / 6) % 2 === 0, us = Math.floor(r() * 8), them = Math.floor(r() * 8), d = soloDay(T0, 84 + Math.floor(i * 1.1)), w = us === them ? us + 1 : us, ab = 3 + Math.floor(r() * 2.6), h = Array.from({ length: ab }, () => r() < 0.291).filter(Boolean).length, hr = h && r() < 0.24 ? 1 : 0, x2 = h > hr && r() < 0.35 ? 1 : 0, bb = r() < 0.42 ? 1 : 0;
+    return { gid: 960400 + i, o, home, us: w, them, d, xt: us === them ? 'F/10' : '', sv: [['h/ab', `${h}/${ab}`], ['r', hr + (h + bb > 1 && r() < 0.4 ? 1 : 0)], ['rbi', hr + Math.floor(r() * (h ? 2.2 : 1.15))], ['hr', hr], ['bb', bb], ['so', Math.floor(r() * 2.4)], ['sb', h && r() < 0.14 ? 1 : 0], ['xbh', hr + x2], ['tb', h + 3 * hr + x2], ['lob', Math.floor(r() * 3)]] }; });
+}
+function mlbAnswer(T0, pth, sea) {
+  const x = SOLO.mlb, [firstName, lastName] = x.n.split(' '), G = +sea === 2026 ? mlbGames(T0) : [];
+  if (pth === `/players/${x.id}/sport/mlb`) return { player: { id: x.id, firstName, lastName, position: 'RF', teamId: x.tid }, team: BB_ME, seasonInfo: [{ id: 2026 }, { id: 2025 }], currentSeason: 2026 };
+  if (pth === `/players/${x.id}/sport/mlb/seasonfeed`) return { statsInfo: { season: +sea }, playerBoxScores: G.map(g => ({ gameId: g.gid, playerId: x.id, teamId: x.tid, day: g.d, dateTime: `${g.d}T23:00:00Z`, season: 2026, seasonType: 'regularseason', gameStatus: 'final', gameResultLabel: g.us > g.them ? 'W' : 'L', position: 'RF', label: '3', detail: '3', homeTeamId: g.home ? x.tid : g.o.id, awayTeamId: g.home ? g.o.id : x.tid, opponentTeamId: g.o.id, homeTeam: g.home ? BB_ME : g.o, awayTeam: g.home ? g.o : BB_ME, homeTeamScore: g.home ? g.us : g.them, awayTeamScore: g.home ? g.them : g.us, statValues: svOf(g.sv) })) };
+  if (pth !== `/teams/${x.tid}/sport/mlb/schedule`) return undefined;
+  const by = new Map(); for (const g of G.slice().reverse()) { const k = g.d.slice(0, 7); if (!by.has(k)) by.set(k, []); by.get(k).push({ type: 'game', gameId: g.gid, status: 'final', outcome: g.us > g.them ? 'W' : 'L', scoreLabel: `${g.us}-${g.them}`, opponent: g.o, venueLabel: g.home ? 'vs' : '@', dateLabel: new Date(`${g.d}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }), ...(g.xt ? { qualifierLabel: g.xt } : {}) }); }
+  return { schedule: { season: +sea, summary: { stats: [] }, sections: [...by].map(([k, items]) => ({ id: k, title: new Date(`${k}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }), items })) } };
+}
 function soloAnswer(T0, pth, sea) {
+  { const b = mlbAnswer(T0, pth, sea); if (b !== undefined) return b; }
   let m; if ((m = /^\/players\/(\d+)\/sport\/(golf|tennis)(\/seasonfeed)?$/.exec(pth)) && +m[1] === SOLO[m[2]].id) {
     const x = SOLO[m[2]], [firstName, lastName] = x.n.split(' ');
     if (!m[3]) return { player: { id: x.id, firstName, lastName, position: m[2] === 'golf' ? '18' : '26', teamId: m[2] === 'golf' ? 9691 : 9692 }, team: { id: m[2] === 'golf' ? 9691 : 9692, key: x.key, name: x.key }, seasonInfo: [{ id: 2026 }, { id: 2025 }], currentSeason: 2026 };

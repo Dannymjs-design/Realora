@@ -120,6 +120,21 @@ V('sx-nfl-k', 'sxs', '🔍 A kicker (NFL): field goals, extra points, kicking po
 V('sx-golf', 'sxs', '🔍 A golfer\'s finishing places against a line, two missed cuts among them (worse than any place), the tournaments\' short names.', true);
 V('sx-ufc', 'sxs', '🔍 A fighter\'s rounds by the fight\'s clock, his whole career, dates with the year.', true);
 V('sx-tennis', 'sxs', '🔍 A tennis player\'s total games a match.', true);
+// (1.75.0) the Stats page beside the chart: a session of its own, one player or side after another from the recent lookups
+V('sx-stats-player', 'sxp', '🔍 (1.75.0) The Stats page of an NBA player: his season\'s numbers with their place in the league, the last 5 and 10, the last meetings.', true);
+V('sx-stats-player-open', 'sxp', '🔍 (1.75.0) The same further down: what a tap brings (his share of his side\'s, how he scores) shown, a game opened under its row.', true);
+V('sx-stats-player-vs', 'sxp', '🔍 (1.75.0) The same with a filter on: his games against one side only, out of how many.', true);
+V('sx-stats-team', 'sxp', '🔍 (1.75.0) The Stats page of an NBA side: its record, home and away, what it scores and lets in.', true);
+V('sx-stats-nhl-team', 'sxp', '🔍 (1.75.0) An NHL side\'s, its overtimes and shoot-outs among the first numbers.', true);
+V('sx-stats-goalie', 'sxp', '🔍 (1.75.0) A goalie\'s.', true);
+V('sx-stats-qb', 'sxp', '🔍 (1.75.0) A quarterback\'s.', true);
+V('sx-stats-nfl-team', 'sxp', '🔍 (1.75.0) An NFL side\'s.', true);
+V('sx-stats-soccer', 'sxp', '🔍 (1.75.0) A forward\'s (soccer).', true);
+V('sx-stats-soccer-team', 'sxp', '🔍 (1.75.0) A soccer side\'s.', true);
+V('sx-stats-mlb', 'sxp', '🔍 (1.75.0) A batter\'s (MLB).', true);
+V('sx-stats-tennis', 'sxp', '🔍 (1.75.0) A tennis player\'s.', true);
+V('sx-stats-golf', 'sxp', '🔍 (1.75.0) A golfer\'s, his last tournaments under the numbers.', true);
+V('sx-stats-ufc', 'sxp', '🔍 (1.75.0) A fighter\'s, his whole career.', true);
 
 if (opt('list') && opt('json')) { console.log(JSON.stringify(VIEWS)); process.exit(0); }
 if (opt('list')) { for (const v of VIEWS) console.log(`${v.name.padEnd(22)} ${v.phone ? 'desktop + phone' : 'desktop        '}  ${v.desc}`); process.exit(0); }
@@ -441,6 +456,31 @@ async function sxsScenario(B, device) {
   return S;
 }
 
+/** (1.75.0) The stat explorer's Stats page: four deep games open to the search page's recent lookups (nothing read by Claude), each player or side picked from them, Stats tapped once — the
+ *  next ones open on it by themselves. */
+async function sxpScenario(B, device) {
+  const T = FX.TEAMS, mk = (sport, id) => FX.makeGame({ sport, id, away: T[sport][0], home: T[sport][1], T0, deep: true }), G = { nba: mk('nba', 880401), nhl: mk('nhl', 880402), soccer: mk('soccer', 880403), nfl: mk('nfl', 880404) }, at = Date.now() - 3600e3;
+  const P = (g, pos, i = 0) => { const p = g.players.filter(x => x.teamId === g.h.id && x.position === pos)[i]; return { k: 'p', sp: g.sport, id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: g.h.key, tid: String(g.h.id), at }; }, side = g => ({ k: 't', sp: g.sport, id: String(g.h.id), n: g.h.name, key: g.h.key, tid: String(g.h.id), at }), X = FX.SOLO, solo = (sp, k) => ({ k, sp, id: String(X[sp].id), n: X[sp].n, ...(k === 't' || X[sp].tid ? { key: X[sp].key } : {}), ...(X[sp].tid ? { tid: String(X[sp].tid) } : {}), at });
+  const L = [['sx-stats-player', P(G.nba, 'F')], ['sx-stats-team', side(G.nba)], ['sx-stats-nhl-team', side(G.nhl)], ['sx-stats-goalie', P(G.nhl, 'G')], ['sx-stats-qb', P(G.nfl, 'QB')], ['sx-stats-nfl-team', side(G.nfl)], ['sx-stats-soccer', P(G.soccer, 'F')], ['sx-stats-soccer-team', side(G.soccer)], ['sx-stats-mlb', solo('mlb', 'p')], ['sx-stats-tennis', solo('tennis', 'p')], ['sx-stats-golf', solo('golf', 'p')], ['sx-stats-ufc', solo('ufc', 't')]];
+  const S = await H.session(B, { device, games: Object.values(G), store: { settings: { ...SETTINGS, auto: false }, sxRecent: L.map(x => x[1]), exSeen: { agree: Date.now() - 2 * 3600e3 } } });
+  const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || '');
+  const steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 1500; }, ms, 300); };
+  const go = async sel => { const ok = await H.click(S.page, sel); if (!ok) console.log(`   (the Stats page: ${sel} not found)`); await H.sleep(250); await steady(); return ok; };
+  const top = async sel => { await H.inRoot(S.page, (r, sel) => { const b = r.querySelector('.body'), e = sel && r.querySelector(sel); b.scrollTop = e ? e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop - 8 : 0; }, sel || ''); await H.sleep(300); };
+  try {
+    await S.open(G.nba, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S); let on = false;
+    for (const [name, x] of L) {
+      const own = name === 'sx-stats-player' ? [name, 'sx-stats-player-open', 'sx-stats-player-vs'] : [name]; if (!own.some(n => wanted(n, device))) continue;
+      await toSearch(S); await steady(); const ok = await H.clickText(S.page, '[data-act="sxPick"]', new RegExp(x.n)); if (!ok) console.log(`   (the Stats page: no recent lookup ${x.n})`); await H.sleep(300); await steady();
+      if (!on) { await go('[data-act="sxPgV"][data-v="s"]'); on = true; } await top(); await capture(S, name, { wait: 900 });
+      if (name !== 'sx-stats-player') continue;
+      if (wanted('sx-stats-player-open', device)) { await go('[data-act="sxPgAsk"][data-v="share"]'); await go('[data-act="sxPgAsk"][data-v="how"]'); await go('[data-sc="hi"] .sxpr.g'); await top('[data-sc="hi"]'); await capture(S, 'sx-stats-player-open', { wait: 900 }); }
+      if (wanted('sx-stats-player-vs', device)) { await H.inRoot(S.page, r => { const e = r.querySelector('select[data-sxf="opp"]'); if (e && e.options.length > 1) { e.value = e.options[1].value; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } }); await H.sleep(300); await steady(); await top(); await capture(S, 'sx-stats-player-vs', { wait: 900 }); }
+    }
+  } finally { await S.close(); }
+  return S;
+}
+
 async function multiScenario(B, device) {
   const T = FX.TEAMS.nba, games = [FX.makeGame({ sport: 'nba', id: 880101, away: T[0], home: T[1], T0 }), FX.makeGame({ sport: 'nba', id: 880102, away: T[2], home: T[3], T0: T0 + 30 * MIN, seed: 7 }),
     FX.makeGame({ sport: 'nba', id: 880103, away: T[4], home: T[5], T0: T0 + 60 * MIN, seed: 11 })];
@@ -645,6 +685,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('mpick', device)) jobs.push([`the picker's free look (${device})`, () => mpickScenario(B, device)]);
     if (scenWanted('sx', device)) jobs.push([`the stat explorer (${device})`, () => sxScenario(B, device)]);
     if (scenWanted('sxs', device)) jobs.push([`the stat explorer, other sports (${device})`, () => sxsScenario(B, device)]); // (1.71.3)
+    if (scenWanted('sxp', device)) jobs.push([`the stat explorer's Stats page (${device})`, () => sxpScenario(B, device)]); // (1.75.0)
   }
   try { // (each scenario its own browser context, store and stand-in: JOBS of them side by side)
     let next = 0;
