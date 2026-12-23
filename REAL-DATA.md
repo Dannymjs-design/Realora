@@ -48,7 +48,7 @@ Rules the script keeps: **GET only**, two requests at a time with gaps, back-off
 
 Read only on a tap with 🔍 open, the panel open, the tab in front and Real readable (`sxOn`), GET only, through `realGetRaw` (the pool of
 2, its 120 ms gaps, the per-kind back-off), behind the game on screen's own reads, one lookup at a time (`sxCtl`), never prefetched and never
-on a timer. What it reads is kept in tab memory only (`sxMem`: 80 answers / 8 MB, least recently used first; 10 minutes, or 6 hours for a
+on a timer. What it reads is kept in tab memory only (`sxMem`: 400 answers / 16 MB since 1.73.0, least recently used first; 10 minutes, or 6 hours for a
 finished game's box, its play summary and an older season); a read that failed is held a minute (`sxErr`) and asked again only at a draw after it or on the page's Try again (a tap — never a timer). Storage holds
 the recent lookups alone (`sxRecent`: 12 at most, ids and names). Nothing of it goes to Claude, the review, the learners, Edge or the problem
 log, and it moves no projection.
@@ -68,6 +68,14 @@ log, and it moves no projection.
 
 Never read by the explorer: `/intellisearch` (Real's AI answers — it records the search on Real's side, answers in its own words and is 401
 signed out), `/odds/…`, any moneyline, spread or over / under field, `/playerboxscorebreakouts`, `recentgames`, `compare`, `momentum`.
+
+1.73.0 (seen signed out, GET only):
+- `/players/{id}/sport/{s}/plays/recent?season=&limit=` (also `beforeDay`): a player's own plays of a season, newest first, 1,000 at most — 29 NBA games about 180 KB. It leaves out runs and catches for a loss and most faceoffs, hits and blocks.
+- Football's `totalYardsGained` holds a loss twice (−4 for a loss of 2); the play's `distance` is right. College feeds don't double it.
+- Soccer's `additionalInfo.eventId` is counted a side: two plays of the two sides can share one.
+- A schedule nests play-off games in `{ type: 'series', items }`. `seasonType` is `preseason`, `regularseason`, `postseason`, `offseason` (Summer League — and the Cup final) or `allstar`.
+- `/teamstretch/{id}/feed` stops at 100 games. A UFC fight carries each fighter's `homeWins` / `homeLosses` / `homeTies`.
+- `/games/{id}/sport/{s}/players` and a player's side's `/schedule` are read by 🔍 too (a tapped name; his next game).
 
 ## 2. Endpoints the app uses that the script does not read — and why
 
