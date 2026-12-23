@@ -149,6 +149,21 @@ V('sx-lines-nfl', 'sxm', '🔍 (1.77.0) An NFL side\'s margins, each game agains
 V('sx-lines-nhl', 'sxm', '🔍 (1.77.0) An NHL side\'s totals, each game against its own line, one tapped: the goalie in it.', true);
 V('sx-lines-soccer', 'sxm', '🔍 (1.77.0) A soccer side\'s totals, each match against its own line, one tapped.', true);
 V('sx-lines-mlb', 'sxm', '🔍 (1.77.0) An MLB side\'s totals, each game against its own line.', true);
+V('sx-when', 'sxa', '🔍 (1.78.0) "When it came in": each of an NBA player\'s last 20 games at the moment he passed the line, game by game, and the lines around it.', true);
+V('sx-when-under', 'sxa', '🔍 (1.78.0) The same line\'s Under: when it was lost, and how close the ones that held were.', true);
+V('sx-when-side', 'sxa', '🔍 (1.78.0) The same for a side: its margin against a spread, the moment it was past it for good.', true);
+V('sx-when-nhl', 'sxa', '🔍 (1.78.0) The same for a skater\'s shots.', true);
+V('sx-when-nfl', 'sxa', '🔍 (1.78.0) The same for a receiver\'s yards.', true);
+V('sx-when-soccer', 'sxa', '🔍 (1.78.0) The same for a forward\'s shots.', true);
+V('sx-when-mlb', 'sxa', '🔍 (1.78.0) The same for a batter, by innings.', true);
+V('sx-when-tennis', 'sxa', '🔍 (1.78.0) The same for a tennis player\'s total games, by sets.', true);
+V('sx-part-nba', 'sxa', '🔍 (1.78.0) An NBA player\'s 1st quarter in front of his whole game, a game tapped: its numbers in the quarter, the whole game\'s under them, the supporting stats of the quarter.', true);
+V('sx-part-ot', 'sxa', '🔍 (1.78.0) Overtime over every game: the ones without one striped and in no count.', true);
+V('sx-part-side', 'sxa', '🔍 (1.78.0) A side\'s 1st-quarter margin, the whole game\'s a diamond.', true);
+V('sx-part-nhl', 'sxa', '🔍 (1.78.0) A skater\'s 1st period in front of his whole game.', true);
+V('sx-part-nfl', 'sxa', '🔍 (1.78.0) A receiver\'s 1st half in front of his whole game.', true);
+V('sx-part-soccer', 'sxa', '🔍 (1.78.0) A forward\'s 1st half in front of his whole match.', true);
+V('sx-hover', 'sxa', '🔍 (1.78.0) A bar under the mouse: the line over the chart says that game.', false);
 V('sx-saved', 'sxm', '🔍 (1.77.0) The first page with pages saved by the star: tonight\'s first.', true);
 V('sx-saved-page', 'sxm', '🔍 (1.77.0) A saved page opened again: the star says Saved.', true);
 V('sx-role-nba', 'sxm', '🔍 (1.77.0) An NBA player who became a starter: the mark under that game\'s bar, tapped.', true);
@@ -190,7 +205,7 @@ const serialize = page => page.evaluate(() => {
   return { css, html, html2, wrapClass: wrap ? wrap.className : '', text: (wrap ? wrap.innerText : '').replace(/\s+/g, ' ').trim() };
 });
 function standalone(view, device, ser, fx) {
-  const css = ser.css.replace(/:host\b/g, '.rp-host');
+  const css = ser.css.replace(/:host\b/g, '.rp-host'), pic = h => h.replace(new RegExp(FX.FACE_RE.source, 'g'), (_, k) => `data:image/svg+xml,${encodeURIComponent(FX.FACE[k])}`); // (1.78.0: a snapshot asks nobody for a picture)
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Real Predictor preview — ${H.esc(view.name)}${device === 'phone' ? ' (phone)' : ''}</title>
@@ -209,7 +224,7 @@ function standalone(view, device, ser, fx) {
 ${css}</style>
 </head><body>
 ${H.backdropHtml(H.esc(fx ? fx.a.key : 'AWAY'), H.esc(fx ? fx.h.key : 'HOME'))}
-<div class="rp-host" id="real-predictor">${ser.html}</div>${ser.html2 ? `\n<div class="rp-host" id="real-predictor-2">${ser.html2}</div>` : ''}
+<div class="rp-host" id="real-predictor">${pic(ser.html)}</div>${ser.html2 ? `\n<div class="rp-host" id="real-predictor-2">${pic(ser.html2)}</div>` : ''}
 </body></html>
 `;
 }
@@ -518,6 +533,35 @@ async function sxpScenario(B, device, part) { // (part: the panel keeps twelve l
   return S;
 }
 
+/** (1.78.0) The owner's five: when a line came in, a part in front of the whole game, the bars under a mouse, the pictures. */
+async function sxaScenario(B, device) {
+  const T = FX.TEAMS, mk = (sport, id) => FX.makeGame({ sport, id, away: T[sport][0], home: T[sport][1], T0, deep: true }), G = { nba: mk('nba', 880421), nhl: mk('nhl', 880422), soccer: mk('soccer', 880423), nfl: mk('nfl', 880424) }, at = Date.now() - 3600e3, X = FX.SOLO;
+  const P = (g, pos, i = 0) => { const p = g.players.filter(x => x.teamId === g.a.id && x.position === pos)[i]; return { k: 'p', sp: g.sport, id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: g.a.key, tid: String(g.a.id), at }; }, own = sp => ({ k: 'p', sp, id: String(X[sp].id), n: X[sp].n, ...(X[sp].tid ? { key: X[sp].key, tid: String(X[sp].tid) } : {}), at }), who = { nba: P(G.nba, 'F'), side: { k: 't', sp: 'nba', id: String(G.nba.a.id), n: G.nba.a.name, key: G.nba.a.key, tid: String(G.nba.a.id), at }, nhl: P(G.nhl, 'C'), nfl: P(G.nfl, 'WR'), soccer: P(G.soccer, 'F'), mlb: own('mlb'), tennis: own('tennis') };
+  const S = await H.session(B, { device, games: Object.values(G), store: { settings: { ...SETTINGS, auto: false }, sxRecent: Object.values(who), exSeen: { agree: Date.now() - 2 * 3600e3, sx: Date.now() - 2 * 3600e3 } } });
+  const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || ''), steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 1500; }, ms, 300); };
+  const go = async sel => { const ok = await H.click(S.page, sel); if (!ok) console.log(`   (the five: ${sel} not found)`); await H.sleep(250); await steady(); return ok; }, open = async w => { await toSearch(S); await steady(); if (!(await H.clickText(S.page, `[data-act="sxPick"]`, new RegExp(w.n)))) console.log(`   (the five: no recent lookup ${w.n})`); await H.sleep(300); await steady(); };
+  const top = async sel => { await H.inRoot(S.page, (r, sel) => { const b = r.querySelector('.body'), e = sel && r.querySelector(sel); b.scrollTop = e ? e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop - 60 : 0; }, sel || ''); await H.sleep(300); };
+  const part = async k => { await H.inRoot(S.page, (r, k) => { const e = r.querySelector('select[data-sxf="part"]'); if (e) { e.value = k; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } }, k); await H.sleep(300); await steady(); };
+  const cards = async () => { for (const k of ['g', 'l']) if (await H.inRoot(S.page, (r, k) => { const e = r.querySelector(`[data-act="sxWhF"][data-v="${k}"]`); return !!e && e.getAttribute('aria-expanded') !== 'true'; }, k)) await go(`[data-act="sxWhF"][data-v="${k}"]`); };
+  try {
+    await S.open(G.nba, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S);
+    const w = n => wanted(n, device);
+    if (['sx-when', 'sx-when-under', 'sx-part-nba', 'sx-part-ot', 'sx-hover'].some(w)) {
+      await open(who.nba); await go('[data-act="sxWin"][data-v="l20"]'); await go('[data-act="sxWh"]'); await cards();
+      if (w('sx-hover')) { const at = await H.inRoot(S.page, r => { const L = [...r.querySelectorAll('[data-sxp="ch"] rect.hit')], b = L[L.length - 6].getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); await S.page.mouse.move(at[0], at[1]); await capture(S, 'sx-hover', { wait: 700 }); await S.page.mouse.move(5, 5); }
+      if (w('sx-when')) { await top('.sxwh'); await capture(S, 'sx-when', { wait: 700 }); } if (w('sx-when-under')) { await go('[data-act="sxSide"][data-v="u"]'); await top('.sxwh'); await capture(S, 'sx-when-under', { wait: 700 }); await go('[data-act="sxSide"][data-v="o"]'); } await top();
+      if (w('sx-part-nba')) { await part('q1'); await H.inRoot(S.page, r => { const L = [...r.querySelectorAll('[data-sxp="ch"] rect.hit')], b = L[L.length - 2]; if (b) b.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); }); await H.sleep(300); await steady(); await top('[data-sxp="ch"]'); await capture(S, 'sx-part-nba', { wait: 700 }); await top(); }
+      if (w('sx-part-ot')) { await part('ot'); await go('[data-act="sxOa"][data-v="1"]'); await capture(S, 'sx-part-ot', { wait: 700 }); }
+    }
+    if (['sx-when-side', 'sx-part-side'].some(w)) { await open(who.side); await go('[data-act="sxLens"][data-v="game"]'); await go('[data-act="sxStat"][data-v="mar"]'); if (w('sx-when-side')) { await go('[data-act="sxWh"]'); await cards(); await top('.sxwh'); await capture(S, 'sx-when-side', { wait: 700 }); await top(); } if (w('sx-part-side')) { await part('q1'); await capture(S, 'sx-part-side', { wait: 700 }); } }
+    for (const [k, st, pt] of [['nhl', 'sog', 'p1'], ['nfl', '', 'h1'], ['soccer', '', 'h1'], ['mlb', '', ''], ['tennis', '', '']]) {
+      if (!w(`sx-when-${k}`) && !(pt && w(`sx-part-${k}`))) continue; await open(who[k]); if (st) await go(`[data-act="sxStat"][data-v="${st}"]`); if (k !== 'nfl' && k !== 'tennis') await go('[data-act="sxWin"][data-v="l20"]');
+      if (w(`sx-when-${k}`)) { if (await H.has(S.page, '[data-act="sxWh"]')) await go('[data-act="sxWh"]'); await cards(); await top('.sxwh'); await capture(S, `sx-when-${k}`, { wait: 700 }); await top(); } if (pt && w(`sx-part-${k}`)) { await part(pt); await capture(S, `sx-part-${k}`, { wait: 700 }); }
+    }
+  } finally { await S.close(); }
+  return S;
+}
+
 /** (1.77.0) The stat explorer's four: six sides and six players in the recent lookups, the sides' games made with `clash: true` (fixtures.js), a page or two of each. Nothing read by Claude. */
 async function sxmScenario(B, device) {
   const T = FX.TEAMS, mk = (sport, id) => FX.makeGame({ sport, id, away: T[sport][0], home: T[sport][1], T0, deep: true, clash: true }), G = { nba: mk('nba', 880411), nhl: mk('nhl', 880412), soccer: mk('soccer', 880413), nfl: mk('nfl', 880414), ncaam: mk('ncaam', 880415) }, at = Date.now() - 3600e3, X = FX.SOLO;
@@ -751,6 +795,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('sx', device)) jobs.push([`the stat explorer (${device})`, () => sxScenario(B, device)]);
     if (scenWanted('sxs', device)) jobs.push([`the stat explorer, other sports (${device})`, () => sxsScenario(B, device)]); // (1.71.3)
     if (scenWanted('sxp', device)) jobs.push([`the stat explorer's Stats page (${device})`, () => sxpScenario(B, device)]); // (1.75.0)
+    if (scenWanted('sxa', device)) jobs.push([`the stat explorer's moments, whole games, mouse and pictures (${device})`, () => sxaScenario(B, device)]); // (1.78.0)
     if (scenWanted('sxm', device)) jobs.push([`the stat explorer's old lines, star, changes and clash (${device})`, () => sxmScenario(B, device)]); // (1.77.0)
   }
   try { // (each scenario its own browser context, store and stand-in: JOBS of them side by side)

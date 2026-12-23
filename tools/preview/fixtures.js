@@ -698,4 +698,12 @@ function answer(games, full, unknown) {
   return {};
 }
 
-module.exports = { SPORTS, TEAMS, MORE, MLS, SOLO, makeGame, gameOf, statsOf, answer, playedShare };
+/** (1.78.0) The codes Real names a picture by (`avatar`), made up, on every player and side of an answer — a player in eight has none, as a few of Real's don't — and the picture itself: a grey face or a shield drawn here, never one of Real's. */
+function faces(o) {
+  const f = x => { if (!x || typeof x !== 'object') return; if (Array.isArray(x)) { x.forEach(f); return; } if (x.id != null && x.avatar === undefined && (x.lastName || (x.key && x.name))) { const h = [...String(x.id)].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7); if (!x.lastName || h % 8) x.avatar = `made-up-${h.toString(16)}`; } for (const k in x) f(x[k]); };
+  f(o); return o;
+}
+const FACE = { players: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40"><rect width="40" height="40" fill="#2c323d"/><circle cx="20" cy="15" r="7" fill="#8a93a5"/><path d="M6 40c0-10 6-15 14-15s14 5 14 15z" fill="#8a93a5"/></svg>', teams: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40"><path d="M20 3l14 5v12c0 9-7 14-14 17C13 34 6 29 6 20V8z" fill="#8a93a5"/></svg>' };
+const FACE_RE = /https:\/\/media\.realapp\.com\/assets\/(players|teams)\/default\/(?:small|medium)\/made-up-[0-9a-f]+\.webp/;
+
+module.exports = { SPORTS, TEAMS, MORE, MLS, SOLO, makeGame, gameOf, statsOf, answer, playedShare, faces, FACE, FACE_RE };

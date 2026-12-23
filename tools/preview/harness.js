@@ -5,6 +5,7 @@
 //   - www.realapp.com/<code>: a stub page this file writes (a neutral dark backdrop in the shape of a game page, the game's title, and the
 //     app's first read of the game's feed — so the panel hears a read and finds the game — then its /livefeed read every 45 s);
 //   - web.realapp.com: GETs answered from fixtures.js; OPTIONS 204; anything that is not a GET is answered 405 and listed (realNonGet);
+//   - media.realapp.com: a picture asked for by a made-up code is a grey face drawn here (fixtures.js) — any other address there is blocked;
 //   - every other request the page makes is aborted and listed (blocked) — the preview's check fails on any;
 //   - GM_xmlhttpRequest (Tampermonkey's own request): api.anthropic.com/v1/messages → the stand-in Claude, here in Node; anything else (the
 //     outside clocks, Kalshi, Edge, the batches API) fails as offline at once inside the page and is counted by host (offHosts) — it never
@@ -152,9 +153,10 @@ async function session(B, { device, games, store = {}, speed = [] }) {
       const full = u.replace('https://web.realapp.com', '');
       if (method !== 'GET') { S.realNonGet.push(`${method} ${full}`); return { fulfill: { status: 405, headers: cors, body: '{}' } }; }
       S.realGets++;
-      let body = {}; try { body = FX.answer(games, full, S.unknown); } catch (e) { S.errs.push(`fixture ${full}: ${e.message}`); }
+      let body = {}; try { body = FX.faces(FX.answer(games, full, S.unknown)); } catch (e) { S.errs.push(`fixture ${full}: ${e.message}`); }
       return { fulfill: { status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(body) } };
     }
+    { const m = FX.FACE_RE.exec(u); if (m && m[0] === u && method === 'GET') { S.faces = (S.faces || 0) + 1; return { fulfill: { status: 200, contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: FX.FACE[m[1]] } }; } } // (1.78.0: the explorer's pictures — an address with a made-up code only: a grey face drawn here)
     if (u.startsWith('data:') || u.startsWith('blob:')) return { pass: 1 };
     S.blocked.push(u.slice(0, 120)); return { stop: 1 };
   };
