@@ -54,7 +54,7 @@
     return /^learn:/.test(k) ? 'learner' : /^learnbak:/.test(k) ? 'learner backup' : PRED_KEY_RE.test(k) ? 'saved readings'
       : /^(flow2|flow1|pbp2|pbp1|top1|cmt2|cmt1|h2hbox|tn2|tn1|gfeed|scorebook|shotchart):|^flowidx2?$/.test(k) ? 'Real summaries cache'
       : /^(stand|standinfo|rank|tags):/.test(k) ? 'standings, ratings & tags' : /^(diag|netx?|netk|netn|slow)$/.test(k) ? 'problem log'
-      : /^ra:/.test(k) ? 'Real\'s answers' : /^sgp:/.test(k) ? 'combos' : /^r1:|^r1keep$/.test(k) ? 'kept first steps' : /^wl:/.test(k) ? 'watch log' : /^mine:|^mybets$/.test(k) ? 'your bets' : /^(livec|ev):|^(scard|lnSt|offscript)$/.test(k) ? 'the checks\' own records' : /^(slate|bgGroup):|^(bgRead|bgLease|bgLearn|bgStopped|bgBackoff|bgRest|bgQueued|readBusy)$/.test(k) ? 'background reader' : k === 'oppmem' ? 'live minutes' : 'settings & small';
+      : /^ra:/.test(k) ? 'Real\'s answers' : /^sgp:/.test(k) ? 'combos' : /^r1:|^r1keep$/.test(k) ? 'kept first steps' : /^wl:/.test(k) ? 'watch log' : /^mine:|^mybets$/.test(k) ? 'your bets' : /^(livec|ev):|^(scard|lnSt|offscript)$/.test(k) ? 'the checks\' own records' : /^(slate|bgGroup|hpl):|^(bgRead|bgLease|bgLearn|bgStopped|bgBackoff|bgRest|bgQueued|readBusy|hplOff)$/.test(k) ? 'background reader' : k === 'oppmem' ? 'live minutes' : 'settings & small';
   } catch { return 'settings & small'; } };
   /** (1.28) Writes; false when Tampermonkey throws (storage full, unavailable) — the old value is kept, and the problem log says so once a
    *  family per tab (the family and the error's name, never the value). Tampermonkey's GM_setValue returns nothing, so only a throw in the
@@ -193,12 +193,12 @@
   const REAL_GETS = new Set(['GET web.realapp.com', 'GET mobileweb.realapp.com']);
   // (1.29.2: a GET to Kalshi's public live game data — the live clock's, only when ⚙'s "Kalshi's live game clock" is on: no sign-in, no
   // key, no prices, the address only — is allowed too.)
-  // (1.64: a review sent as a batch is looked at with a GET to Anthropic — its state, then its answer (rvbCall: RVB_URL only, the key that
+  // (1.64: a review — v12sav S2: and learning mode's own reading — sent as a batch is looked at with a GET to Anthropic — its state, then its answer (rvbCall: RVB_URL only, the key that
   // sent it) — and is allowed too; it was counted as "something other than…" in the 🔧 report.)
   const ANT_GET = 'GET api.anthropic.com';
   const netOk = tally => Object.keys(tally || {}).every(k => REAL_GETS.has(k) || k === 'POST api.anthropic.com' || k === ANT_GET || k === `POST ${edgeHost()}` || extHostSet.has(k) || k === KALSHI_NET);
   const edgeHost = () => { try { return new URL(edgeConf().url).host; } catch { return ''; } };
-  const netWords = tally => `GET only to Real, ${Object.keys(tally || {}).includes(ANT_GET) ? 'POST and (for a review sent as a batch) GET' : 'POST'} only to Anthropic${Object.keys(tally || {}).some(k => k !== 'POST api.anthropic.com' && k.startsWith('POST ')) ? ' and your Edge' : ''}${Object.keys(tally || {}).some(k => extHostSet.has(k)) ? ', GET to outside scoreboards for the live clock' : ''}${Object.keys(tally || {}).includes(KALSHI_NET) ? ", GET to Kalshi's public live game data: no sign-in, no prices" : ''}`;
+  const netWords = tally => `GET only to Real, ${Object.keys(tally || {}).includes(ANT_GET) ? 'POST and (for a review or a learning-mode reading sent as a batch) GET' : 'POST'} only to Anthropic${Object.keys(tally || {}).some(k => k !== 'POST api.anthropic.com' && k.startsWith('POST ')) ? ' and your Edge' : ''}${Object.keys(tally || {}).some(k => extHostSet.has(k)) ? ', GET to outside scoreboards for the live clock' : ''}${Object.keys(tally || {}).includes(KALSHI_NET) ? ", GET to Kalshi's public live game data: no sign-in, no prices" : ''}`;
   const diagOnce = new Set();
   let diagMute = 0; // (1.46: the briefing built a second time only to tell its steady parts — ccBriefPlan — notes nothing)
   function note(kind, detail, ctx) {
@@ -249,7 +249,7 @@
     const fresh = Object.values(diag.items).filter(diagNew), items = (fresh.length ? fresh : Object.values(diag.items)).sort((a, b) => b.n - a.n || b.last - a.last);
     const out = [`REAL PREDICTOR PROBLEM REPORT · v${VER} · ${fresh.length ? `new since ${diag.lastCopy ? 'the last copy (' + new Date(diag.lastCopy).toLocaleString() + ')' : new Date(diag.since).toLocaleString()}` : 'nothing new since the last copy — this is everything again'} · ${items.length} kinds`,
       `Browser: ${navigator.userAgent.replace(/\s*\([^)]*KHTML[^)]*\)/, '').slice(0, 140)} · settings: ${settings.model}, auto ${settings.auto}, bar ${settings.minConf}%, learn ${settings.learn}, budget $${settings.dailyBudget}, together ${settings.together}, learnAuto ${settings.learnAuto}, learnPerDay ${settings.learnPerDay}, deep ${settings.deep !== false}, saver ${settings.saver !== false}`,
-      ...((t => (t ? [`Where the money went (1.64): ${t}`] : []))(spendKindTxt())), // (dollars by kind of reading only — never a key, a reading or a pick)
+      ...((t => (t ? [`Where the money went (1.64): ${t}`] : []))(spendKindTxt())), ...((t => (t ? [t] : []))(hplReport())), // (dollars by kind of reading only — never a key, a reading or a pick)
       (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS OR KALSHI\'S LIVE GAME DATA'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return awakeReport(); } catch { return []; } })(), ...(() => { try { return extReport(); } catch { return []; } })(), ...(() => { try { return kalshiReport(); } catch { return []; } })(), ...(() => { try { const t = stopReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = clkWaitReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = csReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = liveStReport(); return t ? [t] : []; } catch { return []; } })(), ...((p => (netKindLine(p.by) ? [`Real's reads by kind since ${new Date(p.since).toLocaleString()} (1.66.1 — the path's words only, no id): ${netKindLine(p.by)} (this page since it opened: ${netKindLine(net.sessionP) || 'none yet'})`] : []))(netpAll())), ''];
     try { // 1.22: what the reviews of missed picks asked for, per sport — readings to build or take deeper
       const learned = (GM_listValues() || []).filter(k => /^learn:/.test(k)).map(k => [k.slice(6), fixTop(getLearn(k.slice(6)), 8)]).filter(([, fx]) => fx);
@@ -1511,8 +1511,27 @@
   const spendHeldAll = () => { const m = gv('spendHeld', null); return m && typeof m === 'object' ? m : {}; };
   const holdsHere = new Map(); // this tab's holds: id → usd
   let holdT = 0;
+  /* v12sav S2 — learning mode's readings out as a batch at half price (hplSend, by bgReadOne): one key a game, `hpl:{sport}:{id}` →
+   * { v, key, sport, id, label, start, st, b (the batch's id), cid, kp (the print of the key it went with — never a key), m (the model), at
+   * (when it was sent), est (what it may cost at most — held), typ (what one usually costs), by / hb (the tab that has what it was gathered
+   * from, its heartbeat), nx (the next look), cx (asked to stop), day }. st: 'post' (going out — written before the request, so a tab
+   * closed on the way never sends a second), 'out' (with Anthropic), 'off' (let go: looked at until it ends, only for what it cost), 'use'
+   * (its answer here and counted, the picks being made). Never an answer, never a key. Read at most every HPL_MEMO. */
+  const HPL_PFX = 'hpl:', HPL_MEMO = 3000;
+  let hplMemo = null;
+  const hplGet = key => { const e = key ? gv(HPL_PFX + key, null) : null; return e && typeof e === 'object' && e.key === key ? e : null; };
+  function hplAll(fresh = false) {
+    const now = Date.now(); if (!fresh && hplMemo && now >= hplMemo.at && now - hplMemo.at < HPL_MEMO) return hplMemo.v;
+    let v = []; try { v = (GM_listValues() || []).filter(k => typeof k === 'string' && k.startsWith(HPL_PFX)).map(k => hplGet(k.slice(HPL_PFX.length))).filter(Boolean); } catch { v = []; }
+    hplMemo = { at: now, v }; return v;
+  }
+  function hplPut(e) { hplMemo = null; return gsOk(HPL_PFX + e.key, e); }
+  function hplDel(key) { hplMemo = null; try { GM_deleteValue(HPL_PFX + key); } catch { /* it ages out */ } }
+  /** What the batches out may still cost ($): spent as far as every gate is concerned — it comes back within the hour, not within minutes,
+   *  so nothing waits for it as for a reading with Claude now (bgHeldOnly). */
+  const hplHeld = () => { let s = 0; try { for (const e of hplAll()) s += Math.max(0, +e.est || 0); } catch { /* today's spend alone */ } return s; };
   /** The other readings' holds ($): every fresh one but `except`. */
-  function heldElse(except) { const now = Date.now(), pre = except ? `${except}:` : null; let s = 0; for (const [k, e] of Object.entries(spendHeldAll())) if (k !== except && !(pre && k.startsWith(pre)) && e && now - (+e.at || 0) < HOLD_MS) s += Math.max(0, +e.usd || 0); return s; } // (1.67.0 (a): and the holds under it — `${TAB_ID}:bg:{game}`, each games-list game in flight side by side: the background's own never counted against itself)
+  function heldElse(except) { const now = Date.now(), pre = except ? `${except}:` : null; let s = hplHeld(); for (const [k, e] of Object.entries(spendHeldAll())) if (k !== except && !(pre && k.startsWith(pre)) && e && now - (+e.at || 0) < HOLD_MS) s += Math.max(0, +e.usd || 0); return s; } // (1.67.0 (a): and the holds under it — `${TAB_ID}:bg:{game}`, each games-list game in flight side by side: the background's own never counted against itself)
   /** Writes this tab's holds with the time now, drops `drop` and the holds of tabs gone (`gone`: this tab's own too — the page is going). */
   function holdSync(drop = null, gone = false) {
     try {
@@ -14592,8 +14611,8 @@ Answer with the JSON object described by the response format.`;
   const keyErr = (e, why, e2, w2) => (w2 === 'limit' ? e2 : why === 'limit' || why === 'refused' || why === 'denied' ? e : e2);
   async function callClaudeKey(body, signal, o) {
     const L0 = keyList(), who = k => keyWho(k, L0.includes(k) ? L0 : keyList()); // (1.58.6 review: named by the keys as they were when the call went — one changed in ⚙ meanwhile isn't renamed)
-    const k1 = keyUse();
-    try { const j = await callClaude0(body, signal, { ...o, key: k1 }); keyOk(k1); return j; }
+    const k1 = keyUse(), told = k => { if (o.onkey) { try { o.onkey(keyPrint(k)); } catch { /* the cache's record only */ } } }; // (v12sav S1: the print of the key a call goes with — Anthropic keeps a prompt by account)
+    try { told(k1); const j = await callClaude0(body, signal, { ...o, key: k1 }); keyOk(k1); return j; }
     catch (e) {
       const why = keyWhy(e);
       if (!why || isCancel(e) || (signal && signal.aborted)) throw e;
@@ -14604,7 +14623,7 @@ Answer with the JSON object described by the response format.`;
       if (!k2) { e.keys = other ? [[w1, why, true], [who(other), off ? off.why : null, false]] : [[w1, why, true]]; throw e; }
       const w2 = who(k2);
       noteOnce('Switched API keys', `${w1}: ${KEY_WHY[why]} — the call went with ${w2}`);
-      try { const j = await callClaude0(body, signal, { ...o, key: k2 }); keyOk(k2); return j; }
+      try { told(k2); const j = await callClaude0(body, signal, { ...o, key: k2 }); keyOk(k2); return j; }
       catch (e2) {
         const w = keyWhy(e2); if (w && w !== 'limit' && !isCancel(e2)) keyMark(k2, w);
         if (!w || isCancel(e2)) throw e2;
@@ -14869,6 +14888,70 @@ Answer with the JSON object described by the response format.`;
   /** a user message: a string as before, or blocks [{ text, cache }] — the one with cache gets the marker */
   const ccUser = user => (Array.isArray(user) ? user.map(b => ({ type: 'text', text: String(b.text), ...(b.cache ? { cache_control: { type: 'ephemeral', ttl: CC_TTL } } : {}) })) : user);
 
+  /* v12sav S1 — a games list pays for its instructions once (the owner, Dec 23 2026, asked "Do you approve both savings?" of "Shared
+   * instructions for lists. When several games are read at once, you stop paying more than once for the same long instructions. It saves
+   * about 20¢ a night, and the readings may start a few seconds later": "Yes"). Anthropic can read a kept prompt back only once the answer
+   * of the call that wrote it has BEGUN: up to 4 list games asked at once each carried the marker, found nothing to read, and each paid the
+   * write (twice the price) — six games' instructions cost about 7 plain ones. Now the first of them leads: it goes marked and streamed,
+   * the others of its kind (the same step, model, effort, format and instructions: claudeJson's ccKind) wait until its answer has begun,
+   * then go marked and read it (a twentieth). What Claude is told is the same, to the byte.
+   *   When it pays: a write costs one plain price more than sending them plain, and each that reads it back saves in − read; so
+   * n (in − read) > in: 2 to follow (bstNeed — from the model's own prices). Fewer to come (`more`, the list's own count: multiMore): every
+   * one goes plain, which is cheaper than two writes. Instructions under BST_MIN (Haiku's) are never worth a wait: as before (ccMark).
+   * Only the reading step of a list's games: the picks step goes to Haiku, and its instructions are a cent on any other model.
+   *   What is waited for: the first bytes of the leader's answer (its stream's first event), or the answer itself. Never past BST_WAIT from
+   * the leader's start — about three times what a long briefing's first event should take (an estimate), so a browser whose Tampermonkey tells nothing until the answer is whole
+   * costs a list one short wait; such a browser's others then go marked (the answer has begun by then, all but surely), and one that
+   * does tell goes plain (nothing has begun, and it would say so) — never past the game's own last moment to be read (`until`), and
+   * never at all behind a leader that failed, was cancelled or was told to slow down: the others go at once, plain, and pay the least a call can.
+   *   A try made again looks afresh and never waits. Tab memory (one tab reads the lists — bgLease); what another call wrote or read within
+   * the hour is in storage (`live` in 'cc': the kind, when that call started, the print of its key). */
+  const BST_WAIT = 45000, BST_MIN = 0.01, BST_TXT = "Waiting for another game's answer to begin — the instructions are paid once", READ_TXT = 'Claude is reading the game (no odds)';
+  const bstLead = new Map(), bstRest = new Map(); // kind → the call leading; kind → left alone until (a marker that wrote and read nothing)
+  let bstHeard = null; // this browser tells of an answer's first bytes (found out once, kept in 'cc'): a silent one hasn't begun
+  const bstTells = () => (bstHeard ??= !!ccState().heard);
+  function bstHear() { if (bstTells()) return; bstHeard = true; try { const c = ccState(); c.heard = 1; gs('cc', c); } catch { /* this tab knows */ } }
+  const bstNeed = m => { const p = +m.inUsd, r = +(m.crUsd ?? p * 0.1); return p > r ? Math.floor(p / (p - r) + 1e-9) + 1 : Infinity; };
+  const bstWorth = (text, m) => (String(text || '').length / 3.5) * (+m.inUsd || 0) / 1e6 >= BST_MIN;
+  /** the first bytes of an answer that streams: its first event — never an error's body, nor a progress event with nothing in it */
+  const bstBegun = r => { const st = +(r && r.status) || 0, t = r && typeof r.responseText === 'string' ? r.responseText : ''; if (st && st !== 200) return false; return t ? /^\s*(?:event|data):(?!\s*error)/.test(t) && !/^\s*data:\s*\{\s*"type"\s*:\s*"error"/.test(t) : st === 200 && +(r && r.loaded) > 0; };
+  const bstWake = x => { for (const f of [...x.wake]) f(); };
+  function bstBegin(x) { if (!x.begun) { x.begun = true; bstWake(x); } }
+  /** the leader's call is over (its answer in, or not): whoever waits goes on */
+  function bstEnd(kind, x, ok) { if (!x || x.over) return; x.over = true; if (ok) x.begun = true; if (bstLead.get(kind) === x) bstLead.delete(kind); bstWake(x); }
+  const bstHold = (x, ms, signal) => new Promise((res, rej) => {
+    if (signal && signal.aborted) { rej(cancelErr()); return; }
+    let t = 0; const done = f => () => { try { clearTimeout(t); } catch { /* gone */ } x.wake.delete(go); if (signal) signal.removeEventListener('abort', ab); f(); }, go = done(res), ab = done(() => rej(cancelErr()));
+    x.wake.add(go); t = setTimeout(go, ms); if (signal) signal.addEventListener('abort', ab, { once: true });
+  });
+  /** what a marked call told of the kept prompt — its answer begun, or its usage: there to read until CC_WIN from that call's start, with
+   *  that key (kp null: it kept nothing) */
+  function ccLive(kind, at, kp) { const c = ccState(), L = isRec(c.live) ? c.live : {}, now = Date.now(); for (const k of Object.keys(L)) if (!isRec(L[k]) || !(now - (+L[k].at || 0) < CC_WIN) || (!kp && k === kind)) delete L[k]; if (kp && !(L[kind] && L[kind].kp === kp && +L[kind].at >= at)) L[kind] = { at, kp }; c.live = L; gs('cc', c); }
+  const ccAlive = (kind, kp, now = Date.now()) => { const e = (ccState().live || {})[kind]; return isRec(e) && e.kp === kp && now >= +e.at && now - +e.at < CC_WIN; };
+  /** How a list game's reading call goes now → { mark } or { mark: true, lead: x } (it leads). `first`: its first try — the only one that waits. */
+  async function bstTurn(kind, model, b, signal, first) {
+    let waited = false;
+    const go = (mark, lead = null) => { if (waited) b.say(false); b.sent(); return lead ? { mark: true, lead } : { mark }; }; // (told as sent in the same turn it is decided in: two games never count each other as still to come)
+    for (;;) {
+      const now = Date.now(), kp = keyPrint(keyUse()), st = ccState().stat[kind];
+      if (st && +st.off > now) return go(false); // (the kind rests: it didn't pay — ccAfter)
+      if (ccAlive(kind, kp, now)) return go(true);
+      const x = bstLead.get(kind);
+      if (x && x.kp === kp) {
+        if (x.begun) return go(true);
+        const ms = Math.min(x.at + BST_WAIT, +b.until || Infinity) - now;
+        if (!first || !(ms > 0)) return go(!bstTells() && now >= x.at + BST_WAIT);
+        if (!waited) { waited = true; b.say(true); }
+        await bstHold(x, ms, signal);
+        if (signal && signal.aborted) throw cancelErr();
+        if (x.over && !x.begun) return go(false);
+        continue;
+      }
+      if (!(+bstRest.get(kind) > now) && b.more() >= bstNeed(MODELS[model])) { const l = { at: now, kp, begun: false, over: false, wake: new Set() }; bstLead.set(kind, l); return go(true, l); }
+      return go(false);
+    }
+  }
+
   /** (1.46) a briefing's sections, in order: each from its "# NAME" line to the next one (the first from the start); joined back they are the
    *  briefing exactly. k: its name, with a count for a name that comes again. */
   function briefParts(t) {
@@ -14946,17 +15029,26 @@ Answer with the JSON object described by the response format.`;
    *  timeout or a Cancel; each attempt that may be billed is counted — every pre-game reading's calls take them, a standard one's request
    *  bytes unchanged), `what` ('read' / 'check' / 'picks', for the words), `onRetry`.
    *  A 400 drops only the part it refused: the effort (named in the message), else the format — never both for one refusal. A refusal
-   *  (stop_reason 'refusal') is named ("Claude declined …") and noted with its category, never retried. */
+   *  (stop_reason 'refusal') is named ("Claude declined …") and noted with its category, never retried.
+   *  (v12sav) `o.burst` — a games list's reading step only ({ more, until, say, sent }): whether the instructions go marked is bstTurn's to
+   *  say, at each try. `o.batch(body)` — learning mode's reading step only: the request handed over to go as a batch of one (hplSend) →
+   *  { batched }, or null: it goes straight, as ever. Either way the request's words, fields and room are the same. */
   async function claudeJson(system, user, schema, hint, maxTokens, signal = null, o = {}) {
     const model = o.model && MODELS[o.model] ? o.model : MODELS[settings.model] ? settings.model : 'claude-sonnet-5-5'; // (1.64: o.model — the picks step's own, the saver's Haiku)
     // (1.46) the user message: a string as before, or blocks with the briefing's steady part kept (ccBriefPlan); o.ccKind — the cache's
     // kind for a call whose user message holds a kept part (its record of what caching paid)
     const base = { model, max_tokens: maxTokens, ...(o.stream ? { stream: true } : {}), system, messages: [{ role: 'user', content: ccUser(user) }] };
     const copts = o.timeout || o.onprogress ? { timeout: o.timeout, onprogress: o.onprogress } : undefined;
-    const call = async b => {
+    const burst = o.burst && bstWorth(system, MODELS[model]) ? o.burst : null; // (v12sav S1)
+    let sysOn = false, sentAt = 0, usedKp = null; // (the instructions went marked, when that call went, the print of the key it went with)
+    const call = async (b, turn = null) => {
       for (let t = 0; ; t++) {
-        try { return await callClaude(b, signal, copts); }
+        const w = turn ? await turn(!t) : null, lead = w ? w.lead || null : null; if (w) b = w.body;
+        const c2 = !sysOn ? copts : { ...(copts || {}), onkey: kp => { usedKp = kp; if (lead) lead.kp = kp; }, ...(lead ? { onprogress: r => { if (!lead.begun && bstBegun(r)) { bstHear(); ccLive(ccKind, sentAt, lead.kp); bstBegin(lead); } if (o.onprogress) o.onprogress(r); } } : {}) };
+        sentAt = Date.now();
+        try { const j = await callClaude(b, signal, c2); if (lead) led = lead; return j; }
         catch (e) {
+          if (lead) bstEnd(ccKind, lead, false); // (v12sav S1: the first failed, was cancelled or told to slow down — the others go at once)
           if (e && e.inFlight) addSpend(inputCostEst(b, model), o.tag || null, o.kind || null);
           if (e && (+e.status === 429 || +e.status === 529)) { try { mpSee(); } catch { /* the list's pace only */ } } // (1.67.0 (a): Anthropic says to slow down — the games list reads fewer at once for a while)
           if (t >= (+o.retries || 0) || isCancel(e) || (signal && signal.aborted) || e.timeout || !(CLAUDE_RETRY.has(+e.status) || e.network)) throw e;
@@ -14967,18 +15059,21 @@ Answer with the JSON object described by the response format.`;
         }
       }
     };
-    let useFormat = true, effort = o.effort ? effortFor(model, o.effort) : null, j, ccKind = null, ccOn = false;
+    let useFormat = true, effort = o.effort ? effortFor(model, o.effort) : null, j, ccKind = null, ccOn = false, led = null, half = o.batch || null;
     const userKept = Array.isArray(user) && user.some(b => b && b.cache);
     for (;;) {
       const oc = { ...(useFormat ? { format: { type: 'json_schema', schema } } : {}), ...(effort ? { effort } : {}) };
       const sys = useFormat ? system : system + '\n\n' + hint;
       // (1.46) the system prompt kept by its kind: the step, the model, the effort, the format and the prompt itself
       ccKind = `${o.what || 'call'}|${model}|${effort || ''}|${useFormat ? 'f' : 'p'}|${keyPrint(sys)}`;
-      const sysMark = ccMark(ccKind);
-      ccOn = sysMark || userKept;
-      const body = { ...base, system: ccSys(sys, sysMark), ...(Object.keys(oc).length ? { output_config: oc } : {}) };
-      ccStart(ccKind);
-      try { j = await call(body); break; }
+      const bodyOf = (mark, lead = false) => ({ ...base, ...(lead ? { stream: true } : {}), system: ccSys(sys, mark), ...(Object.keys(oc).length ? { output_config: oc } : {}) });
+      if (half) { const send = half; half = null; const e = await send(bodyOf(false), model); if (e) return { batched: e, model }; } // (v12sav S2: plain — a kept prompt is only sometimes found by a batch, and this one writes none)
+      const sysMark = burst ? false : ccMark(ccKind);
+      sysOn = sysMark; ccOn = sysMark || userKept;
+      const body = bodyOf(sysMark);
+      const turn = burst ? async first => { const w = await bstTurn(ccKind, model, burst, signal, first); sysOn = w.mark; ccOn = w.mark || userKept; if (first) ccStart(ccKind); return { ...w, body: bodyOf(w.mark, !!w.lead) }; } : null; // (v12sav S1)
+      if (!burst) ccStart(ccKind);
+      try { j = await call(body, turn); break; }
       catch (e) {
         const msg = String((e && e.message) || '');
         if (!e || e.status !== 400) throw e;
@@ -14987,8 +15082,11 @@ Answer with the JSON object described by the response format.`;
         throw e;
       }
     }
+    const u = j.usage || {};
+    try { if (sysOn && usedKp) { if ((+u.cache_read_input_tokens || 0) + (+u.cache_creation_input_tokens || 0) > 0) ccLive(ccKind, sentAt, usedKp); else { ccLive(ccKind, 0, null); if (led) bstRest.set(ccKind, Date.now() + CC_WIN); } } } catch { /* only the cache's record */ } // (v12sav S1: kept from this call's start; a marker that kept nothing: no game leads for an hour)
+    if (led) bstEnd(ccKind, led, true);
     const text = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
-    const u = j.usage || {}, cost = usageCost(u, model);
+    const cost = usageCost(u, model);
     addSpend(cost, o.tag || null, o.kind || null);
     try { ccAfter(userKept ? o.ccKind || ccKind : ccKind, u, model, ccOn); } catch { /* only the cache's record */ }
     if (j.stop_reason === 'refusal') { // (1.28) Claude declined: said so, never retried
@@ -15351,7 +15449,8 @@ Answer with the JSON object described by the response format.`;
     const deep = !!(plan && plan.deep), stage = (k, x) => { try { if (plan && plan.onStage) plan.onStage(k, x); } catch { /* only words */ } };
     // (1.46) every step's call: its step's name (the cache's kind) and, for learning mode's readings, its spend tag
     const tg = { ...(plan && plan.tag ? { tag: plan.tag } : {}), ...(plan && plan.spk ? { kind: plan.spk } : {}) }; // (1.64: plan.spk — what kind of reading, for ⚙'s "where the money went")
-    const xo = what => (deep ? { stream: true, timeout: DEEP_TIMEOUT, retries: 2, what, onRetry: (n, ms) => stage(what, { retry: n, wait: ms }), ...(plan.onProgress ? { onprogress: r => plan.onProgress(what, r) } : {}), ...tg } : !live ? { retries: 2, what, onRetry: (n, ms) => stage(what, { retry: n, wait: ms }), ...tg } : { what, ...tg }); // (1.35 review: a standard pre-game reading's retries are told to its stages too — never kept as a usual time; the request is unchanged)
+    const bz = what => (what === 'read' && !live && plan ? { ...(plan.burst ? { burst: plan.burst } : {}), ...(plan.batch && !deep ? { batch: plan.batch } : {}) } : {}); // (v12sav: a games list's reading step — S1; learning mode's — S2)
+    const xo = what => ({ ...xo0(what), ...bz(what) }), xo0 = what => (deep ? { stream: true, timeout: DEEP_TIMEOUT, retries: 2, what, onRetry: (n, ms) => stage(what, { retry: n, wait: ms }), ...(plan.onProgress ? { onprogress: r => plan.onProgress(what, r) } : {}), ...tg } : !live ? { retries: 2, what, onRetry: (n, ms) => stage(what, { retry: n, wait: ms }), ...tg } : { what, ...tg }); // (1.35 review: a standard pre-game reading's retries are told to its stages too — never kept as a usual time; the request is unchanged)
     const record = sport ? learnBlock(sport) : '';
     const liveTxt = live ? ` THIS GAME IS IN PROGRESS — see LIVE NOW${typeof live === 'string' ? ` (right now: ${live})` : ''}. This is an in-game update: predict the FINAL result from here, and keep player_projections to the ~8 most important players per team so the update is quick.` : '';
     const head = `Today is ${new Date().toDateString()}.${liveTxt}${record ? '\n\n' + record + '\n' : ''}`;
@@ -15362,8 +15461,10 @@ Answer with the JSON object described by the response format.`;
       : `${head} Briefing:\n\n${briefing}`;
     stage('read');
     const r1k = !live && plan && plan.r1key ? plan.r1key : null, kept = r1k ? r1Kept(r1k, deep, Date.now(), plan.r1news || '') : null; // (1.63.2: the reading Claude already sent for this game — read with the same news)
+    if (kept && plan.burst) plan.burst.sent(); // (v12sav S1: this game sends no instructions — no other counts on it)
     if (kept) onStep('Claude\'s reading of this game came back before — asking only for what is left');
-    let r1 = kept ? { json: kept.json, cost: 0, model: kept.model, truncated: false, kept: true } : await claudeJson(READING_SYSTEM, readUser, READING_SCHEMA, READING_HINT, deep ? 64000 : 30000, signal, deep ? { ...xo('read'), effort: deepEffort() } : { ...xo('read'), ...(cc ? { ccKind: cc.kind } : {}) });
+    let r1 = kept ? { json: kept.json, cost: 0, model: kept.model, truncated: false, kept: true } : plan && plan.paid ? { json: plan.paid.json, cost: plan.paid.cost, model: plan.paid.model, truncated: false } : await claudeJson(READING_SYSTEM, readUser, READING_SCHEMA, READING_HINT, deep ? 64000 : 30000, signal, deep ? { ...xo('read'), effort: deepEffort() } : { ...xo('read'), ...(cc ? { ccKind: cc.kind } : {}) });
+    if (r1.batched) return { batched: r1.batched }; // (v12sav S2: gone out as a batch — hplTick takes it up again when its answer is back)
     let cost = r1.cost, overBudget = false;
     // (1.28 final) an automatic deep reading's extra calls — the ask with more room, the check step — are made only while the day's budget
     // (its share of it: the background's 85% / 50%) has room for one more call about the size of its reading step, counting today's spend
@@ -17260,7 +17361,7 @@ Answer with the JSON object described by the response format.`;
    * label, step, src: 'together' | 'learn', ctl, startedAt, group, why, collecting }); queue — the games starting with the one on screen,
    * still to read; stopped — the groups whose Stop was pressed here; found — when each game's group was last looked up; restUntil — the
    * pause between two background games. Up here so the review round (gradePending) and run() can see it. */
-  const BGQ = { run: null, queue: [], left: [], stopped: new Set(), found: new Map(), restUntil: 0, lr: new Map() }; // (1.67.0 (a): lr — the games list's games read side by side, key → run)
+  const BGQ = { run: null, queue: [], left: [], stopped: new Set(), found: new Map(), restUntil: 0, lr: new Map(), fin: null }; // (v12sav S2: fin — a learning reading whose half-price answer is back, being finished beside the rest) // (1.67.0 (a): lr — the games list's games read side by side, key → run)
   const leasedElsewhere = r => !!r && !!r.gradingAt && Date.now() - r.gradingAt < GRADE_LEASE && r.gradingBy !== TAB_ID;
   /** Writes a few fields of a saved reading without undoing another tab's work: storage is read again, and nothing is written to a
    *  reading that has been reviewed, or that another tab is reviewing. → the stored reading after the write, or null when skipped. */
@@ -45023,7 +45124,7 @@ Answer with the JSON object described by the response format.`;
       <select data-set="model">${Object.entries(MODELS).map(([k, m]) => `<option value="${k}" ${settings.model === k ? 'selected' : ''} title="${esc(m.label)}">${esc(modelShort(m.label))} · $${m.inUsd}/$${m.outUsd}</option>`).join('')}</select>
       <div class="sec sg">Readings</div>
       <label class="chk"><input type="checkbox" data-set="auto" ${settings.auto ? 'checked' : ''}> Predict automatically when I open a game</label>
-      <label class="chk"><input type="checkbox" data-set="saver" ${settings.saver !== false ? 'checked' : ''}> Cost saver — about half what readings cost: deep pre-game readings of the games you open think one level less and their check isn't sent the whole briefing again; the games read in the background (starting together, your games lists) are read standard; the picks step goes to Haiku 5.5 (your model if Haiku fails); in-game, Claude reads by itself only for the halftime look (Refresh still reads); reviews of finished games go through Anthropic's batch at half price (they come back within the hour, rarely later). 📈 shows how readings did with it and without.</label>
+      <label class="chk"><input type="checkbox" data-set="saver" ${settings.saver !== false ? 'checked' : ''}> Cost saver — about half what readings cost: deep pre-game readings of the games you open think one level less and their check isn't sent the whole briefing again; the games read in the background (starting together, your games lists) are read standard; the picks step goes to Haiku 5.5 (your model if Haiku fails); in-game, Claude reads by itself only for the halftime look (Refresh still reads); reviews of finished games go through Anthropic's batch at half price (they come back within the hour, rarely later), and so do the games learning mode reads on its own (sent 1–2 hours before their start; news after that is not in them). 📈 shows how readings did with it and without.</label>
       <label class="chk"><input type="checkbox" data-set="liveAi" ${settings.liveAi !== false ? 'checked' : ''}> Claude reads again during the game by itself — the halftime look and up to two updates when the game moves a pick (with the cost saver: the halftime look only; off: one reading a game, the first; the live board, chances, projections and combos still move with the game; Refresh still reads)</label>
       <label class="chk"><input type="checkbox" data-set="deep" ${settings.deep !== false ? 'checked' : ''}> Take longer on pre-game readings when the game is 90+ minutes away — reads more of each side's past games and lets Claude think longer</label>
       <label class="chk"><input type="checkbox" data-set="sgp" ${settings.sgp !== false ? 'checked' : ''}> Same-game combos — made from each reading's own picks and lines (no extra Claude call, no request to Real)</label>
@@ -45048,7 +45149,7 @@ Answer with the JSON object described by the response format.`;
       <div class="small dim">The panel moves by its head — drag it anywhere${settings.panelPos ? ' <button class="btn" data-act="panelBack">Put it back</button>' : ''}. ⧉ in the head opens a second panel for another game; ✕ closes it.</div>
       <div class="sec sg">Learning &amp; the live clock</div>
       <label class="chk"><input type="checkbox" data-set="learn" ${settings.learn ? 'checked' : ''}> Learn from finished games (grades them, feeds the lessons back in, and corrects confidences and safer lines once there's enough data)</label>
-      <label class="chk"><input type="checkbox" data-set="learnAuto" ${settings.learnAuto ? 'checked' : ''}> <span>Learning mode · <input type="number" min="0" max="24" step="1" data-set="learnPerDay" value="${esc(settings.learnPerDay)}" style="width:4.2em;display:inline-block;margin:0 3px;padding:2px 5px"> a day at most <span class="dim">(needs Learn on)</span>${((on) => `<span class="cxd"${on ? '' : ' hidden'}> — on its own, read a few games that are about to start (before they start only, never in-game; spread over the day's games, not the first ones) so the learner gets more finished games to grade</span> <button class="lnk exb" data-act="exFold" data-k="z:set:learnAuto" aria-expanded="${on}" title="More about this">${on ? '▾' : '▸'}</button>`)(!!(view.exOpen && view.exOpen['z:set:learnAuto']))}</span></label>
+      <label class="chk"><input type="checkbox" data-set="learnAuto" ${settings.learnAuto ? 'checked' : ''}> <span>Learning mode · <input type="number" min="0" max="24" step="1" data-set="learnPerDay" value="${esc(settings.learnPerDay)}" style="width:4.2em;display:inline-block;margin:0 3px;padding:2px 5px"> a day at most <span class="dim">(needs Learn on)</span>${((on) => `<span class="cxd"${on ? '' : ' hidden'}> — on its own, read a few games that start in the next hour or two (before they start only, never in-game; spread over the day's games, not the first ones) so the learner gets more finished games to grade</span> <button class="lnk exb" data-act="exFold" data-k="z:set:learnAuto" aria-expanded="${on}" title="More about this">${on ? '▾' : '▸'}</button>`)(!!(view.exOpen && view.exOpen['z:set:learnAuto']))}</span></label>
       <div class="small dim" data-learnsp>${esc(learnSpendTxt())}</div>
       <label class="chk"><input type="checkbox" data-set="kalshiClock" ${settings.kalshiClock === true ? 'checked' : ''}> Kalshi's live game clock <span class="dim">(NBA, WNBA, college basketball, NFL, college football, NHL — for the live lines' clock only)</span></label>
       <div class="small dim">${KALSHI_NOTE}${kalshiOffVer || gv('kalshiOff', null) === VER ? ' <b>Off for this version: Kalshi refused the panel\'s request (403) — it won\'t be asked again until the next version.</b>' : ''}</div>
@@ -47214,7 +47315,7 @@ Answer with the JSON object described by the response format.`;
       + `<div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span>${cancelBtn()}<button class="btn" data-act="settings">⚙</button></div>`; // (1.28: Cancel and ⚙ while the first reading is made)
     else if (cur.phase === 'error') ui.body.innerHTML = `<div class="msg err">${esc(cur.error)}</div><div class="foot"><span class="sp"></span><button class="btn primary" data-act="refresh">Try again</button><button class="btn" data-act="settings">⚙</button></div>`;
     else if (cur.phase === 'ended' && !cur.data) ui.body.innerHTML = `<div class="msg dim">This game has finished, so there's nothing to predict.</div>`;
-    else if (cur.phase === 'ready') { const lr = listRun(cur.key); const bh = !lr && cur.step === BG_HERE_TXT && bgHere(cur.key); ui.body.innerHTML = `<div class="msg dim">${esc(lr ? `${LIST_TXT}${lr.claude ? '' : ' Predict reads it here instead.'}` : bh && !BGQ.run.claude ? `${BG_HERE_TXT} Predict reads it here instead.` : cur.step || 'Ready.')}</div>${flHtml('ready')}<div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span>${cur.key && cur.step === HOLD_TXT ? '<button class="btn" data-act="hold">Resume</button>' : ''}${(lr && lr.claude) || (bh && BGQ.run.claude) ? '' : '<button class="btn primary" data-act="refresh">Predict</button>'}<button class="btn" data-act="settings">⚙</button></div>`; }
+    else if (cur.phase === 'ready') { const lr = listRun(cur.key); const bh = !lr && cur.step === BG_HERE_TXT && bgHere(cur.key); ui.body.innerHTML = `<div class="msg dim">${esc(lr ? `${LIST_TXT}${lr.claude ? '' : ' Predict reads it here instead.'}` : bh && !bgHereClaude(cur.key) ? `${BG_HERE_TXT} Predict reads it here instead.` : cur.step || 'Ready.')}</div>${flHtml('ready')}<div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span>${cur.key && cur.step === HOLD_TXT ? '<button class="btn" data-act="hold">Resume</button>' : ''}${(lr && lr.claude) || (bh && bgHereClaude(cur.key)) ? '' : '<button class="btn primary" data-act="refresh">Predict</button>'}<button class="btn" data-act="settings">⚙</button></div>`; }
     else if (cur.data) { ui.body.innerHTML = predHtml(); findDrew = true; }
     else ui.body.innerHTML = cur.unseen && cur.unseen.path === location.pathname ? `<div class="msg dim">${unseenTxt()}</div>` : '<div class="msg dim">Waiting for the game…</div>';
     // (1.69.0 (k): the head was drawn before the body; when the Winner tile just drawn leads with other words than the head took — a card's
@@ -47501,8 +47602,8 @@ Answer with the JSON object described by the response format.`;
     const whereNow = () => { const g = data?.game || game, lv = g && isLive(g) ? ` (live ${g.awayTeamScore ?? 0}-${g.homeTeamScore ?? 0}, P${g.period ?? '?'} ${g.timeRemainingMinutes ?? ''}:${String(g.timeRemainingSeconds ?? '').padStart(2, '0')})` : '';
       return `${target.sport} ${o.label || data?.label || target.id}${lv}${bg ? ' (read in the background)' : cur.key !== myKey ? ' (finished after you moved on)' : ''}`; }; // (o.label: the background's own label of the game — data.label is only made by brief())
     const asBg = fn => withDiag(whereNow(), () => saQuiet(fn)); // (1.70.1 (w2) review: every step of a reading — the briefing, its scoring model, the lines Claude is sent and all that is saved after its answer — is the reading's own moment, made without Real's added-time board: saQuiet, as nhlQuiet)
-    onStep('Claude is reading the game (no odds)');
-    const { briefing, now, liveNow, T, recheck, held, lines, logs, carryIn, keepTxt } = await stepSlices(asBg, function* () { // (1.61: the briefing in slices too)
+    if (!o.paid) onStep('Claude is reading the game (no odds)');
+    const first = o.paid ? { ...o.paid.first, T: minConf() } : /* (v12sav S2: its first step came back from a batch — the briefing it was read from, as sent; your bar as it is now) */ await stepSlices(asBg, function* () { // (1.61: the briefing in slices too)
       const briefing = yield* briefGen(data);
       const now = data.game || game;
       const liveNow = isLive(now) ? `${data.label || 'score'} ${now.awayTeamScore ?? 0}-${now.homeTeamScore ?? 0} (away-home${target.sport === 'tennis' ? ', sets' : ''}), ${now.periodName ? partName(now.periodName, target.sport) : 'period ' + (now.period || '?')}${target.sport === 'tennis' && tnLiveTxt(now) ? `, ${tnLiveTxt(now)}` : ''}` : false;
@@ -47542,6 +47643,7 @@ Answer with the JSON object described by the response format.`;
         return `${shownText(t, isProp)} — ${shownConf(t)}% ${r.live ? `when it was ${r.live.away}-${r.live.home}` : 'pre-game'}${st ? ` → ${st.done ? st.done : `~${Math.round(st.p * 100)}% now`} (${st.txt})` : ''}`; }).slice(0, 40);
       return { briefing, now, liveNow, T, recheck, held, lines: linesBrief(data), logs: logsTable(data), carryIn, keepTxt: keepTxt.slice(0, 40) };
     });
+    const { briefing, now, liveNow, T, recheck, held, lines, logs, carryIn, keepTxt } = first;
     // (1.28) o.plan: readPlan's (a deep pre-game reading: more room, more effort, streamed, its numbers checked); o.onStage / o.onProgress: the stage list
     // (1.46) an in-game reading's briefing in two parts for the prompt cache (ccBriefPlan) — null: sent whole, as before; learning mode's
     // readings carry their spend tag
@@ -47551,7 +47653,8 @@ Answer with the JSON object described by the response format.`;
       if (briefing && myKey && REAL_MIN[target.sport] && !INDIVIDUAL.has(target.sport)) { try { pre0 = await stepSlices(fn => asBg(() => { diagMute++; try { return fn(); } finally { diagMute--; } }), function* () { return yield* briefGen(staticView(data)); }); } catch { pre0 = null; } }
       ccPlan = asBg(() => ccBriefPlan(data, briefing, target.sport, myKey, now, Date.now(), pre0)); } catch (e) { asBg(() => noteOnce('Could not split the briefing for the prompt cache', errLine(e))); ccPlan = null; } }
     const spk = o.extra && o.extra.auto ? SPK_AUTO[o.extra.auto] || 'bg' : liveNow ? 'live' : opts.news ? 'news' : 'pre'; // (1.64: what kind of reading — "where the money went")
-    const res = await askClaude(briefing, lines, logs, liveNow, target.sport, onStep, recheck, data.model || null, held, signal, { ...(o.plan || {}), cc: ccPlan, spk, r1key: kind === 'pre' && !liveNow && myKey && !opts.news ? `${myKey}|pre` : null, r1news: kind === 'pre' && !liveNow ? r1News(data, target.sport) : '', ...(o.extra && o.extra.auto === 'learn' ? { tag: 'learn' } : {}), where: whereNow, keep: keepTxt, game: now, names: data.names || null, cup: cupOf(data, now, target.sport), box: liveNow ? data.stats?.playerBoxScores || null : null, onStage: o.onStage, onProgress: o.onProgress });
+    const res = await askClaude(briefing, lines, logs, liveNow, target.sport, onStep, recheck, data.model || null, held, signal, { ...(o.plan || {}), ...(o.burst ? { burst: o.burst } : {}), ...(o.batch ? { batch: o.batch } : {}), ...(o.paid ? { paid: o.paid } : {}), cc: ccPlan, spk, r1key: kind === 'pre' && !liveNow && myKey && !opts.news ? `${myKey}|pre` : null, ...(o.paid && o.paid.model !== settings.model ? { r1key: null } : {}), r1news: kind === 'pre' && !liveNow ? r1News(data, target.sport) : '', ...(o.extra && o.extra.auto === 'learn' ? { tag: 'learn' } : {}), where: whereNow, keep: keepTxt, game: now, names: data.names || null, cup: cupOf(data, now, target.sport), box: liveNow ? data.stats?.playerBoxScores || null : null, onStage: o.onStage, onProgress: o.onProgress });
+    if (res && res.batched) return { batched: res.batched, first };
     if (signal.aborted) return null; // (1.28: a cancelled reading is never saved — what it spent is counted as each call returned)
     // (1.61 — "also fix the occasional lags": the steps after Claude ran in one go — the combos' simulation and search, the off-script check, the
     //  safer lines — a second or more with the page frozen, at every in-game update and every reading of a game you left. They run in
@@ -47768,7 +47871,7 @@ Answer with the JSON object described by the response format.`;
       // 7b) 1.32 — same-game combos (SGP): the lines the panel shows, combined, priced from this reading's own numbers at its moment
       //     (sgpBuild — one seeded simulation; no request, no Claude call, never in pred). ⚙ "Same-game combos" off, or a one-on-one sport
       //     or golf: none. A combo that can't be made leaves the reading as it is.
-      const savedAt = Date.now();
+      const savedAt = o.madeAt || Date.now(); // (v12sav S2: a batch's — when it was sent)
       let sgp = null;
       if (setNow('sgp') !== false && !INDIVIDUAL.has(sport)) {
         yield;
@@ -47981,12 +48084,12 @@ Answer with the JSON object described by the response format.`;
         if (had) { cur.phase = 'done'; render(); return; }
         cur.phase = 'ready'; cur.step = HOLD_TXT; render(); return;
       }
-      if ((!force && (fgElse(myKey) || bgElse(myKey) || bgHere(myKey))) || (force && bgHere(myKey) && BGQ.run.claude)) { // (1.30: another tab is reading it — never a second reading paid for; this one shows it once saved. 1.43: its background reader too. 1.49: this tab's, opened from the games list)
+      if ((!force && (fgElse(myKey) || bgElse(myKey) || bgHere(myKey))) || (force && bgHere(myKey) && bgHereClaude(myKey))) { // (1.30: another tab is reading it — never a second reading paid for; this one shows it once saved. 1.43: its background reader too. 1.49: this tab's, opened from the games list)
         if (had) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = fgElse(myKey) ? ELSE_TXT : bgHere(myKey) ? BG_HERE_TXT : BG_ELSE_TXT; }
         render(); fgWaitElse(myKey, ck); return;
       }
       if (!keyAny()) { cur.phase = 'nokey'; if (settings.open !== false) view.open = true; render(); return; } // (1.65.2: a fold kept — every look at the game used to open it again)
-      if (!force && (!settings.auto || spend() >= (+settings.dailyBudget || 0))) {
+      if (!force && (!settings.auto || spend() + hplHeld() >= (+settings.dailyBudget || 0))) { // (v12sav S2: and what learning mode's batches may still cost)
         if (had) { cur.phase = 'done'; render(); return; } // keep showing what we have
         cur.phase = 'ready'; cur.step = !settings.auto ? 'Automatic predictions are off.' : "Today's budget is used up.";
         render(); return;
@@ -48017,6 +48120,7 @@ Answer with the JSON object described by the response format.`;
         if (lrun.claude) { if (had) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = ''; } render(); return; }
         bgAbortRun(lrun, 'opened');
       }
+      hplLetGo(myKey, 'opened'); // (v12sav S2: read here now, straight — learning mode's batch of it is stopped)
       fgMark(myKey, my); fgT = setInterval(() => fgMark(myKey, my), BG_LEASE_RENEW); // (1.28 final: the background leaves this game alone while it is read here — renewed every minute; 1.30: paused too)
       // (1.30) from here the reading is the game's, not the screen's: moving to another game leaves it going in the tray (Pause, Cancel)
       Object.assign(meRun, { kind, label: trayLabel(game, target.sport), at: Date.now(), plan }); RUN_GATES.set(signal, meRun); fgRuns.set(myKey, { run: meRun, stages: myStages }); trayEnded.delete(myKey); trayDraw();
@@ -49043,8 +49147,8 @@ Answer with the JSON object described by the response format.`;
    * AbortController, its own 'reading' mark, its own hold (`${TAB_ID}:bg:{game}`) and its own step; Real's reads all still go through the one
    * pool (READ_MAX, the spacing, 429's back-off) — what runs side by side is each game's Claude steps, its gathering interleaved in the pool.
    * These look a run up wherever BGQ.run alone was looked at before. */
-  const bgRuns = () => { const a = BGQ.lr ? [...BGQ.lr.values()] : []; return BGQ.run ? [BGQ.run, ...a.filter(r => r !== BGQ.run)] : a; };
-  const bgRunOf = key => (!key ? null : BGQ.run && BGQ.run.key === key ? BGQ.run : (BGQ.lr && BGQ.lr.get(key)) || null);
+  const bgRuns = () => { const a = [...(BGQ.lr ? BGQ.lr.values() : []), ...(BGQ.fin ? [BGQ.fin] : [])]; return BGQ.run ? [BGQ.run, ...a.filter(r => r !== BGQ.run)] : a; };
+  const bgRunOf = key => (!key ? null : BGQ.run && BGQ.run.key === key ? BGQ.run : (BGQ.lr && BGQ.lr.get(key)) || (BGQ.fin && BGQ.fin.key === key ? BGQ.fin : null));
   const bgRunBySig = sig => (!sig ? null : bgRuns().find(r => r && r.ctl && r.ctl.signal === sig) || null);
   /** A games-list game of this tab gathering Real now (the others that wait for a gathering — the reviews, the settle round, the free look,
    *  Real's answers kept, the list's late news — wait for these as for BGQ.run's). */
@@ -49058,7 +49162,9 @@ Answer with the JSON object described by the response format.`;
   const bgElse = key => { const r = bgReadAll()[key]; if (!r || r.st !== 'reading' || r.by === TAB_ID) return false; if (Date.now() - (+r.at || 0) < BG_LEASE) return true; const l = bgLease(); return !!l && l.by === r.by && leaseHas(l, key) && Date.now() - (+l.at || 0) < BG_LEASE; }; // (1.43 review: or that tab's lease on it, fresh)
   const BG_ELSE_TXT = 'This game is being read in the background in another tab of Real — the reading shows here once it is saved.';
   /** 1.49: this tab's background reader has the game with Claude already (a game opened from the games list is never read twice). */
-  const bgHere = key => !!BGQ.run && BGQ.run.key === key && BGQ.run.src !== 'pick' && !BGQ.run.ctl.signal.aborted && (!!BGQ.run.claude || (!!browse && browse.key === key)); // (1.49 review: shown from the list, waited for while it gathers too)
+  const bgFin = key => !!BGQ.fin && BGQ.fin.key === key && !BGQ.fin.ctl.signal.aborted; // (v12sav S2: seconds from saved, and paid for)
+  const bgHereClaude = key => bgFin(key) || !!(BGQ.run && BGQ.run.claude);
+  const bgHere = key => bgFin(key) || !!BGQ.run && BGQ.run.key === key && BGQ.run.src !== 'pick' && !BGQ.run.ctl.signal.aborted && (!!BGQ.run.claude || (!!browse && browse.key === key)); // (1.49 review: shown from the list, waited for while it gathers too)
   const BG_HERE_TXT = 'This game is being read in the background — the reading shows here once it is saved.';
   /** (1.33 review) This tab's background reading of a game for a list (src 'pick'), or null; LIST_TXT says so on the game's 'ready' panel. */
   const listRun = key => { const r = bgRunOf(key); return r && r.src === 'pick' ? r : null; }; // (1.67.0 (a): any of the list's games side by side)
@@ -49076,9 +49182,9 @@ Answer with the JSON object described by the response format.`;
   // replaces it — a new TAB_ID — would take its own dead mark for another tab's and wait it out. Back from the back-forward cache, its
   // readings still under way are marked again.
   try {
-    window.addEventListener('pagehide', () => { try { const B = bgReadAll(); let nb = 0; for (const k of Object.keys(B)) { const x = B[k]; if (x && x.by === TAB_ID && x.st === 'reading') { if (x.pf && x.pfPrev) B[k] = x.pfPrev; else delete B[k]; nb++; } } if (nb) gs('bgRead', B); bgLeaseFree(); } catch { /* they age out (BG_LEASE) */ } // (1.63: a reload mid-list — the new page waited out the dead one's marks 10 minutes)
+    window.addEventListener('pagehide', () => { try { const B = bgReadAll(); let nb = 0; for (const k of Object.keys(B)) { const x = B[k]; if (x && x.by === TAB_ID && x.st === 'reading') { if (x.pf && x.pfPrev) B[k] = x.pfPrev; else delete B[k]; nb++; } } if (nb) gs('bgRead', B); bgLeaseFree(); hplAway(); } catch { /* they age out (BG_LEASE) */ } // (1.63: a reload mid-list — the new page waited out the dead one's marks 10 minutes)
       try { const m = fgMarks(); let n = 0; for (const k of Object.keys(m)) if (m[k] && m[k].by === TAB_ID) { delete m[k]; n++; } if (n) gs('fgReading', Object.keys(m).length ? m : null); } catch { /* they age out (BG_LEASE) */ } });
-    window.addEventListener('pageshow', e => { try { if (e && e.persisted) for (const [k, x] of fgRuns) if (x.run && !x.run.ctl.signal.aborted) fgMark(k, x.run.my); } catch { /* the minute's renewal marks them */ } });
+    window.addEventListener('pageshow', e => { try { if (e && e.persisted) hplAway(false); if (e && e.persisted) for (const [k, x] of fgRuns) if (x.run && !x.run.ctl.signal.aborted) fgMark(k, x.run.my); } catch { /* the minute's renewal marks them */ } });
   } catch { /* they age out (BG_LEASE) */ }
   /** This tab reads for the game on screen: a reading of it under way (its run in flight, the phase busy) or a live check. (1.28 review: the
    *  phase alone could outlive its run — one given up when its page was left returned with it still 'busy' — and the background then waited
@@ -49148,13 +49254,15 @@ Answer with the JSON object described by the response format.`;
   /** May the background read this game now? Not the game on screen (run() reads it), not one whose automatic reading was cancelled here,
    *  never one with a saved reading; per bgRead: never one saved, skipped or being read (another tab's reading left for 10 minutes is over),
    *  once more after Real failed it once. */
-  function bgMay(sport, id) {
+  function bgMay(sport, id, learn = false) { // (v12sav S2: learn — learning mode asks: never a game whose half-price reading is out, or came to nothing)
     const key = `${sport}:${id}`;
+    if (learn && hplGet(key)) return false;
     if (bgRunOf(key) || cur.key === key || declinedHas(key, 'pre') || hasSlot(cacheKey(sport, id)) || fgMarked(key)) return false; // (1.28 final: nor one the panel is reading — here or in another tab, its Claude steps included)
     const r = bgReadAll()[key];
     if (!r) return true;
     if (r.st === 'failed') return r.why === 'real' && (+r.n || 0) < 2;
     if (r.st === 'reading') return r.by !== TAB_ID && Date.now() - (+r.at || 0) > 10 * 60000;
+    if (r.st === 'batch' || (r.st === 'skipped' && r.why === 'batch')) return !learn; // (the games starting with yours, a deep reading you left: read as ever — the batch is let go, bgReadOne)
     return false;
   }
 
@@ -49174,7 +49282,7 @@ Answer with the JSON object described by the response format.`;
     if (src === 'together' && !setNow('together')) return 'games starting together off';
     if (src === 'learn' && !(setNow('learn') && setNow('learnAuto'))) return 'learning mode off';
     if (src === 'left' && !setNow('together') && !(setNow('learn') && setNow('learnAuto'))) return 'background reading off';
-    if (o.budget !== false && !(spend() + (o.held === false ? 0 : heldElse(BG_HOLD())) < (+setNow('dailyBudget') || 0) * bgShare(src))) return 'budget'; // (1.28 final: and the deep readings still with Claude — the panel's, another tab's)
+    if (o.budget !== false && !(spend() + (o.held === false ? hplHeld() : heldElse(BG_HOLD())) < (+setNow('dailyBudget') || 0) * bgShare(src))) return 'budget'; // (1.28 final: and the deep readings still with Claude — the panel's, another tab's)
     return '';
   }
   /** (1.28 final, round 2) Only the deep readings still with Claude keep src's gate shut: their holds — gone in a few minutes. */
@@ -49456,7 +49564,7 @@ Answer with the JSON object described by the response format.`;
    *  learnPerDay caps t (1.28 review: a Claude that failed every time — no credit, overloaded — had every game gathered and sent, the cap
    *  counting only the ones saved). */
   const bgLearnNow = () => { const b = gv('bgLearn', null) || {}, sp = b.sp && typeof b.sp === 'object' ? { ...b.sp } : {}; return b.day === today() ? { day: b.day, n: +b.n || 0, total: +b.total || 0, t: Math.max(+b.t || 0, +b.n || 0), sp } : { day: today(), n: 0, total: +b.total || 0, t: 0, sp: {} }; };
-  const bgLearnAdd = () => { const b = bgLearnNow(); b.n++; b.total++; b.t = Math.max(b.t, b.n); gs('bgLearn', b); };
+  const bgLearnAdd = (day = null) => { const b = bgLearnNow(); if (day && day !== b.day) { b.total++; gs('bgLearn', b); return; } /* (v12sav S2: sent before midnight, saved after: it took its place yesterday) */ b.n++; b.total++; b.t = Math.max(b.t, b.n); gs('bgLearn', b); };
   /** A game taken to Claude today, read or not — 1.49: counted by its sport too (sp), for the day's plan by sport. */
   const bgLearnTry = sport => { const b = bgLearnNow(); b.t++; if (sport) b.sp[sport] = (+b.sp[sport] || 0) + 1; gs('bgLearn', b); };
   /** Learning mode's sports: the user's own — the ones with saved readings or a learner record, most readings first, 5 at most (tennis only
@@ -49503,13 +49611,15 @@ Answer with the JSON object described by the response format.`;
     }
     return al;
   }
-  /** Learning mode's next game: one starting in 20–75 minutes, not live or over, unread, of a sport the day's plan gives a read (learnPlan),
+  /** Learning mode's next game: one starting in 20–75 minutes (v12sav S2: up to HPL_FAR while its readings go at half price), not live or over, unread, of a sport the day's plan gives a read (learnPlan),
    *  at or after that sport's next mark (learnTarget on its starts) — the sport most in need first, then the soonest start — while
    *  today's count is under learnPerDay. */
   async function bgNextLearn() {
     const lb = bgLearnNow(), per = Math.max(0, Math.floor(+setNow('learnPerDay') || 0)), k = lb.t;
     if (k >= per) return null; // (what it took to Claude today, read or not)
     const now = Date.now(), days = learnDays(now), day0 = localDay(now), sports = [], own = new Set(bgSports()); // (1.63.3: your own day's lists — learnDays)
+    // (v12sav S2) at half price a game is sent HPL_NEAR–HPL_FAR before its start; HPL_MAX of them out: only games nearer than that, straight
+    const half = hplOn(), full = half && hplAll(true).filter(e => e.st !== 'off').length >= HPL_MAX, far = !half ? 75 * 60000 : full ? HPL_NEAR - 1 : HPL_FAR;
     // (1.49 review: a sport you haven't read is asked less often — its list kept LEARN_SLATE_TTL, and one with no game still to come — an
     //  empty one, off-season — for the rest of its day: every sport's list every 20 minutes was ten times 1.48's requests)
     const learnTtl = (g, day, at) => (!Array.isArray(g) ? SLATE_TTL : g.some(x => +x.start - Date.now() >= 20 * 60000 && !isEnded(x)) || day > easternDay(at) ? LEARN_SLATE_TTL : Infinity); // (a list read before its own day — tomorrow's, after 9 PM ET — kept 2 hours, never all of that day: games added later are seen)
@@ -49519,8 +49629,8 @@ Answer with the JSON object described by the response format.`;
         const st = +g.start || 0, gk = `${sport}:${g.id}`;
         if (st && !seen.has(gk) && localDay(st) === day0) { seen.add(gk); x.starts.push(st); }
         const lead = st - now;
-        if (st && localDay(st) === day0 && lead >= 20 * 60000 && !isLive(g) && !isEnded(g) && bgMay(sport, g.id)) x.rem.push(st); // (what is still to come today)
-        if (!(lead >= 20 * 60000 && lead <= 75 * 60000) || isLive(g) || isEnded(g) || !bgMay(sport, g.id)) continue;
+        if (st && localDay(st) === day0 && lead >= 20 * 60000 && !isLive(g) && !isEnded(g) && bgMay(sport, g.id, true)) x.rem.push(st); // (what is still to come today)
+        if (!(lead >= 20 * 60000 && lead <= far) || isLive(g) || isEnded(g) || !bgMay(sport, g.id, true)) continue;
         x.cands.push(g);
       }
       sports.push(x);
@@ -49539,9 +49649,192 @@ Answer with the JSON object described by the response format.`;
       const c = x.cands.filter(g => !(tg != null && +g.start < from)).sort((p, q) => +p.start - +q.start)[0]; // (an earlier game: the sport's reads wait for later ones)
       if (c) best = { sport: x.sport, x: c };
     }
-    bgLearnPlan = { day: day0, k, per, at, n, now: !!best, next, sp: order.map(x => x.sport), due: next != null ? next - 75 * 60000 : null };
-    return best ? { key: `${best.sport}:${best.x.id}`, sport: best.sport, id: +best.x.id, label: slateLabel(best.x, best.sport), start: best.x.start, src: 'learn' } : null;
+    bgLearnPlan = { day: day0, k, per, at, n, now: !!best, next, sp: order.map(x => x.sport), due: next != null ? next - far : null };
+    return best ? { key: `${best.sport}:${best.x.id}`, sport: best.sport, id: +best.x.id, label: slateLabel(best.x, best.sport), start: best.x.start, src: 'learn', ...(half && !full && +best.x.start - now >= HPL_NEAR ? { half: true } : {}) } : null;
   }
+
+  /* ================================================================== */
+  /*  v12sav S2 — learning mode's own readings at half price (the owner, */
+  /*  Dec 23 2026, asked "Do you approve both savings?" of "Half-price   */
+  /*  learning-mode readings. These would go through the batches, for    */
+  /*  learning mode's extra games only. You'd get them later, usually    */
+  /*  within an hour, so late news could be missed. That should be fine  */
+  /*  for games you aren't waiting on": "Yes").                          */
+  /* ================================================================== */
+  /* With ⚙ "Cost saver" on, a game learning mode reads on its own is gathered as ever, and its first step — the reading itself, nearly all
+   * of what a reading costs — goes to Anthropic as a batch of one (1.64's rvbCall: RVB_URL only, half the price), the very request that
+   * would have gone straight. Its answer is looked for every RVB_POLL (hplTick); once back, the picks step goes straight (Haiku: cents) and
+   * the reading is saved, its time (`at`) the moment it was sent — what Claude read is of then. Never for a game on screen, a list, the
+   * games starting with yours, a deep reading you left, a deep or an in-game one: only bgReadOne's src 'learn' hands hplSend over.
+   *   Never paid twice by choice. A batch that isn't back in time (HPL_USE before the start), fails, expires or is let go is not asked again:
+   * the game is skipped for learning mode (bgRead 'skipped' · 'batch') and keeps its place in the day's count, which it took when it was
+   * sent — a place given back would send another, and a day of slow batches would send game after game. The game itself stays yours: opened, on
+   * a list or starting with yours it is read straight as ever, and the batch is stopped (hplLetGo: Anthropic bills a batch only for what it
+   * had answered; that is counted when it says so). Only an answer that was never paid for goes straight instead: a request Anthropic
+   * wouldn't take as a batch (a 4xx).
+   *   What the reading was gathered from waits in the tab that sent it (hplMem, HPL_MAX games). A reload, a closed tab: the batch is let go and the
+   * game skipped — gathering it again is 133–143 reads of Real (166–189 the first time: most of a gathering isn't kept), for an answer worth
+   * about 12¢ that then fits only if no player's status moved. HPL_HB without a heartbeat is a tab gone; a page going away says so.
+   *   The budget: what each batch may cost at most (half its input, half the longest answer it may write) is held from before it is sent
+   * until its answer is counted (hplHeld — in every gate), so nothing else spends it. Its answer at half price goes to 'learn', the other
+   * half to 'batch', as a review's. One that can't be known (the key it went with taken out of ⚙, no word whether it was made) counts at `typ`. */
+  const HPL_FAR = 120 * 60000, HPL_NEAR = 60 * 60000, HPL_MIN = 45 * 60000, HPL_USE = 5 * 60000; // sent at most / at least so long before the start (HPL_MIN: once gathered); an answer is used up to HPL_USE before it
+  const HPL_MAX = 3, HPL_HB = 6 * 60000, HPL_LOST = 5 * 60000, HPL_OUT = 9000, HPL_OFF_MS = 24 * 3600000;
+  const hplMem = new Map(); // key → what a game sent from this tab was gathered from: { data, game, first, readAt, label }
+  /** Learning mode's games go at half price now: the saver on, and Anthropic hasn't refused one as a batch in the last day. */
+  const hplOn = () => saverOn() && !(+(gv('hplOff', null) || {}).until > Date.now());
+  const hplOffFor = why => gs('hplOff', { until: Date.now() + HPL_OFF_MS, why: clip(String(why || ''), 80) });
+  /** The game's record: learning mode never sends it again (sure: whatever the record says — a page gone takes its 'reading' marks along). */
+  const hplSkipped = (key, sure = false) => { try { const m = bgReadAll()[key]; if (m ? m.st === 'batch' : sure) bgMark(key, { st: 'skipped', why: 'batch', src: 'learn' }); } catch { /* learning mode looks at the entry too */ } };
+  /** One learning reading's first step, sent as a batch of one. body: the request claudeJson would have sent → the entry kept, or null: read
+   *  it straight (nothing was made, nothing paid). Thrown: a failure as a straight call's, or a stop. */
+  async function hplSend(body, model, r, start) {
+    const m = MODELS[model], now = Date.now(), inp = inputCostEst(body, model) / 2, big = m.bigAt && JSON.stringify(body).length / 3.5 > m.bigAt, out = n => (n * (big ? m.bigOut : m.outUsd)) / 2e6;
+    const e = { v: 1, key: r.key, sport: r.sport, id: r.id, label: r.label, start, st: 'post', b: null, cid: rvbCid(`${r.key}:${now.toString(36)}`), kp: null, m: model, at: now, est: +(inp + out(body.max_tokens)).toFixed(4), typ: +(inp + out(Math.min(body.max_tokens, HPL_OUT))).toFixed(4), by: TAB_ID, hb: now, nx: 0, day: bgLearnNow().day };
+    if (spend() + heldElse(BG_HOLD()) + e.est > (+setNow('dailyBudget') || 0)) { const x = new Error('no room left in today\'s budget'); x.hpl = 'budget'; throw x; } // (never straight: that is twice the price)
+    if (!hplPut(e)) return null; // (it couldn't be followed)
+    hplMem.set(r.key, {});
+    r.step = 'Sending it to Claude at half price'; bgDraw();
+    const p = hplPost(e, body); p.catch(() => {}); // (stopped meanwhile — opened, taken by a list: hplPost sees to what it made)
+    const j = await Promise.race([p, r.dead.then(() => null)]);
+    if (r.ctl.signal.aborted) { hplLetGo(r.key, r.why || 'off'); throw cancelErr(); }
+    if (!j) { r.step = READ_TXT; bgDraw(); } // (straight after all)
+    return j;
+  }
+  /** The request itself: the key in use, the other one once when Anthropic turns that down; a rate limit waited out twice. No word whether
+   *  it was made (no answer, Anthropic's own error): never sent again, never straight. */
+  async function hplPost(e, body) {
+    let k = keyUse(), other = false, t = 0;
+    const gone = () => { hplDel(e.key); hplMem.delete(e.key); };
+    for (;;) {
+      try {
+        const j = await rvbCall('POST', '', k, { requests: [{ custom_id: e.cid, params: body }] });
+        if (!j || !RVB_ID.test(String(j.id || ''))) { const x = new Error('the batch was not made'); x.timeout = true; throw x; }
+        keyOk(k);
+        const c = hplGet(e.key), off = !c || c.cid !== e.cid || c.st === 'off', now = Date.now();
+        Object.assign(e, { b: j.id, kp: keyPrint(k), hb: now, nx: now + RVB_POLL, st: off ? 'off' : 'out', ...(off ? { why: (c && c.why) || 'off' } : {}) });
+        hplPut(e); if (off) hplCancel(e);
+        return e;
+      } catch (x) {
+        const s = +(x && x.status), w = keyWhy(x);
+        if (w && w !== 'limit') { keyMark(k, w); const k2 = other ? null : keyUse(k); if (k2) { other = true; k = k2; continue; } gone(); throw x; }
+        if (s === 429 || s === 529) { try { mpSee(); } catch { /* the list's pace only */ } if (t < 2 && (hplGet(e.key) || {}).st === 'post') { await sleep(t++ ? 20000 : 5000); continue; } gone(); throw x; }
+        gone();
+        if (s >= 400 && s < 500) { hplOffFor(x.message); note('Learning mode\'s reading could not go at half price', `${e.m}: ${s} ${clip(String(x.message), 160)} — read straight, as its others are for a day`, `${e.sport} ${e.label} (learn)`); return null; }
+        if (x && (x.timeout || x.name === 'SyntaxError')) { addSpend(e.typ, 'learn', 'learn'); note('A half-price reading was sent with no answer whether it was taken', `counted at about $${e.typ.toFixed(2)}, never sent again`, `${e.sport} ${e.label} (learn)`); }
+        throw x;
+      }
+    }
+  }
+  /** Asks Anthropic to stop a batch (what it hasn't answered yet is never billed). */
+  async function hplCancel(e) {
+    const k = rvbKey(e.kp); if (!k || !e.b) return false;
+    try { await rvbCall('POST', `/${e.b}/cancel`, k); } catch { return false; }
+    const c = hplGet(e.key); if (c && c.b === e.b && c.st === 'off') hplPut({ ...c, cx: 1 });
+    return true;
+  }
+  /** Lets a game's batch go — opened, taken by a list, too late, learning mode off, its tab gone: stopped, what it had cost still counted once
+   *  it says so (hplLook), the game never sent by learning mode again. → true when one was out. */
+  function hplLetGo(key, why) {
+    try {
+      const e = hplGet(key); if (!e || e.st === 'use') return false;
+      hplMem.delete(key);
+      if (e.st === 'off') return false;
+      Object.assign(e, { st: 'off', why, nx: Date.now() + 60000 }); hplPut(e); hplSkipped(key);
+      if (e.b) hplCancel(e);
+      bgDraw(); return true;
+    } catch { return false; }
+  }
+  /** A page going away takes with it what its games were gathered from (away): their heartbeat says so at once; back from the
+   *  back-forward cache it has them still. */
+  function hplAway(away = true) { try { for (const key of hplMem.keys()) { const e = hplGet(key); if (e && e.by === TAB_ID && e.st === 'out') hplPut({ ...e, hb: away ? 0 : Date.now() }); } } catch { /* it ages out (HPL_HB) */ } }
+  /** Why a batch still out is let go now ('' — it isn't). */
+  function hplWhyGo(e, now = Date.now()) {
+    if (!setNow('auto') || !setNow('learn') || !setNow('learnAuto')) return 'off'; // (the saver switched off lets nothing go: it is paid for)
+    if (gameHeld(e.key)) return 'held';
+    if (hasSlot(cacheKey(e.sport, e.id))) return 'read';
+    if (fgMarked(e.key)) return 'opened';
+    return now > +e.start - HPL_USE ? 'late' : '';
+  }
+  let hplBusy = false;
+  /** The batches out looked at, one after another, once a minute (each asked about every RVB_POLL): this tab's own, one let go, one whose tab is gone. */
+  async function hplTick() {
+    if (hplBusy) return; hplBusy = true;
+    try { for (const { key } of hplAll(true)) { try { await hplLook(key); } catch (x) { noteOnce('A half-price reading could not be looked at', errLine(x)); } } } finally { hplBusy = false; }
+  }
+  const hplBeat = () => { try { const now = Date.now(); for (const key of hplMem.keys()) { const e = hplGet(key); if (e && e.by === TAB_ID && e.st !== 'use' && now - (+e.hb || 0) >= 45000) hplPut({ ...e, hb: now }); } } catch { /* the next one */ } };
+  async function hplLook(key) {
+    hplBeat();
+    const e = hplGet(key), now = Date.now(); if (!e) return;
+    const say = (kind, t) => note(kind, t, `${e.sport} ${e.label} (learn)`);
+    if (e.st === 'use') { if (now - (+e.hb || 0) > 10 * 60000 && !bgFin(key)) { hplDel(key); hplSkipped(key, true); } return; } // (counted already: its tab went while the picks were made)
+    if (!e.b) { if (now - +e.at > HPL_LOST) { hplDel(key); hplMem.delete(key); addSpend(+e.typ || 0, 'learn', 'learn'); hplSkipped(key, true); say('A half-price reading was lost on its way out', `its tab went as it was sent — counted at about $${(+e.typ || 0).toFixed(2)}`); } return; }
+    if (e.st === 'out') {
+      if (!(e.by === TAB_ID && hplMem.has(key))) { if (e.by === TAB_ID || now - (+e.hb || 0) >= HPL_HB) hplLetGo(key, 'tab'); return; }
+      const why = hplWhyGo(e, now);
+      if (why) { if (why === 'late') say('A half-price reading was not back in time', `sent ${Math.round((now - +e.at) / 60000)} min ago — let go, the game not read by learning mode`); hplLetGo(key, why); return; }
+    } else if (e.by !== TAB_ID && now - (+e.hb || 0) < HPL_HB) return; // (another tab looks at it)
+    if (now < (+e.nx || 0)) return;
+    const last = +e.start - HPL_USE - 90000; // (one more look right before it would be too late)
+    hplPut({ ...e, by: TAB_ID, hb: now, nx: e.st === 'out' && last > now + 45000 ? Math.min(now + RVB_POLL, last) : now + RVB_POLL });
+    let a; try { a = await rvbPoll({ id: e.b, cid: e.cid, kp: e.kp, at: e.at }); }
+    catch (x) {
+      if (rvbBrief(x)) return; // (a moment: looked at again)
+      const c = hplGet(key); if (!c) return; const n = (+c.er || 0) + 1; if (n < 5) { hplPut({ ...c, er: n }); return; } a = { gone: `unreadable (${x.status || 'no answer'})`, blind: true };
+    }
+    const c = hplGet(key); if (!c || c.b !== e.b || c.st === 'use' || c.by !== TAB_ID) return; // (settled meanwhile)
+    if (a.wait) { if (c.st === 'off' && !c.cx) hplCancel(c); return; }
+    if (!a.msg) { // there will be no answer: never paid for — unless nobody can tell
+      const blind = a.blind || /^(key|old|missing|unreadable)$/.test(a.gone); hplDel(key); hplMem.delete(key); hplSkipped(key);
+      if (blind) addSpend(+c.typ || 0, 'learn', 'learn');
+      if (a.gone === 'errored') hplOffFor('errored');
+      if (c.st !== 'off' || blind) say('A half-price reading came to nothing', blind ? `${a.gone === 'key' ? 'the key it went with is no longer in ⚙' : a.gone} — counted at about $${(+c.typ || 0).toFixed(2)}` : `${a.gone} — it cost nothing; the game is not asked again${a.gone === 'errored' ? ', and learning mode reads straight for a day' : ''}`);
+      return;
+    }
+    // its answer: counted first, once — then used, if this tab still has what it was read from
+    hplPut({ ...c, st: 'use', est: 0, hb: Date.now() });
+    const half = usageCost(a.msg.usage, c.m) * 0.5; addSpend(half, 'learn', 'learn'); spendTag('batch', half);
+    const M = c.st === 'out' ? hplMem.get(key) : null; hplMem.delete(key);
+    try { if (M && M.first) await hplFinish(c, M, a.msg, half); } finally { hplDel(key); hplSkipped(key); }
+  }
+  /** A learning reading's answer is back: Real asked once whether the game still hasn't begun, then the picks step (straight) and every step
+   *  after it, as any reading's. Beside whatever else is read (BGQ.fin): a list never waits for it. */
+  async function hplFinish(e, M, msg, cost) {
+    const { key, sport, id } = e, ck = cacheKey(sport, id), ctl = new AbortController(), signal = ctl.signal, lab = `${sport} ${e.label} (learn)`;
+    let st = 'skipped', why = 'batch', beat = 0, bad = false;
+    const text = (msg.content || []).filter(c => c.type === 'text').map(c => c.text).join(''), whole = msg.stop_reason !== 'refusal' && msg.stop_reason !== 'max_tokens';
+    let json = null; try { json = whole ? parseJson(text) : null; } catch { json = null; }
+    const r = { key, sport, id, label: e.label, step: 'Its half-price answer is back', src: 'learn', ctl, startedAt: Date.now(), group: null, why: null, collecting: false, claude: true };
+    r.dead = new Promise(res => signal.addEventListener('abort', res, { once: true }));
+    RUN_GATES.set(signal, { onScreen: () => false });
+    if (!json || !json.winner) { bgMark(key, { st: 'failed', why: 'claude', perm: 1, src: 'learn', n: 1 }); note(msg.stop_reason === 'refusal' ? 'Claude declined' : 'A half-price reading came back unreadable', `${e.m} · read${whole ? '' : ` · ${msg.stop_reason}`} — not asked again`, lab); return; }
+    if (bgRunOf(key) || BGQ.fin) { if (e.m === settings.model) { try { r1Keep(`${key}|pre`, JSON.stringify(json), e.m, false, r1News(M.data, sport)); } catch { /* it reads it itself */ } } return; } // (your list took it up this very second: what is paid for waits for it — r1Kept, with the same news)
+    BGQ.fin = r; bgMark(key, { st: 'reading', why: null, src: 'learn' }); bgDraw(true);
+    beat = setInterval(() => { bgMark(key, { st: 'reading' }); hplBeat(); }, BG_LEASE_RENEW);
+    try {
+      let g = null; try { const l = canRead() ? await realGetRaw(`/games/${id}/sport/${sport}/light`, { signal }) : null; g = l && l.game && String(l.game.id) === String(id) ? l.game : null; } catch { g = null; } // (Real not answering: the start as it was known)
+      const start = (g && Date.parse(g.dateTime || '')) || +e.start;
+      if ((g && (isLive(g) || isEnded(g))) || !(start - Date.now() >= 3 * 60000) || hasSlot(ck)) return;
+      for (const k of BG_SETS) setNow(k);
+      const res = await readingSteps({ target: { id, sport }, kind: 'pre', game: M.game, data: M.data, predsThen: { ...loadPreds(ck) }, opts: {}, signal, myKey: key, readAt: M.readAt, atHalf: false, bg: true, label: e.label, madeAt: +e.at, paid: { json, cost, model: e.m, first: M.first },
+        onStep: s => { r.step = s; bgDraw(); }, extra: { auto: 'learn', hpAt: Date.now() }, beforeSave: () => signal.aborted || hasSlot(ck) || Date.now() >= start }); // (hpAt: when its answer came — `at` is when it was read)
+      if (!res || !res.out) return;
+      st = 'saved'; why = null; if (!(res.out.pred && res.out.pred.picksError)) r1Drop(`${key}|pre`);
+      gs('bgBackoff', null); bgLearnAdd(e.day);
+      if (cur.key === key) { cur.preds = loadPreds(ck); showSaved(); if (cur.phase !== 'busy') cur.phase = 'done'; render(); }
+    } catch (x) {
+      if (!isCancel(x)) { st = 'failed'; why = 'claude'; bad = !retryOk(String((x && x.message) || x), {}, x); note('A background reading failed', errLine(x) + keysTried(x), lab); }
+    } finally {
+      clearInterval(beat); BGQ.fin = null;
+      bgMark(key, { st, why, src: 'learn', n: st === 'failed' ? 1 : 0, rf: 0, perm: st === 'failed' && bad ? 1 : 0, refusal: 0 });
+      bgDraw(true);
+    }
+  }
+  setInterval(() => { hplTick(); }, 60000 + 23); setTimeout(() => { hplTick(); }, 20000 + 23);
+  /** 📈: " · 2 waiting for a half-price answer" */
+  const hplWaitTxt = () => { try { const n = hplAll().filter(e => e.st === 'out' || e.st === 'post').length; return n ? ` · ${n} waiting for a half-price answer (usually within the hour)` : ''; } catch { return ''; } };
+  /** 🔧: how many are out, and why none goes — counts only. */
+  const hplReport = () => { try { const L = hplAll(true), n = s => L.filter(e => e.st === s).length, off = gv('hplOff', null); const p = [n('out') + n('post') ? `${n('out') + n('post')} waiting for an answer` : '', n('off') ? `${n('off')} let go, looked at only for what it cost` : '', n('use') ? `${n('use')} being finished` : '', off && +off.until > Date.now() ? `read straight until ${new Date(off.until).toLocaleString()} (${off.why})` : ''].filter(Boolean); return p.length ? `Learning mode's half-price readings: ${p.join(' · ')}${hplHeld() ? ` — $${hplHeld().toFixed(2)} of the budget held for them` : ''}` : ''; } catch { return ''; } };
 
   /** The settings a reading's steps read (the model, the bar, the learner), as stored now: a tab left in the background reads with what
    *  ⚙ says now, never what it said when the tab opened (1.28 review) — taken by setNow's rule (another tab's change since this one saw it). */
@@ -49561,7 +49854,7 @@ Answer with the JSON object described by the response format.`;
     // (1.67.0 (a): a games list's game is one of the runs side by side — BGQ.lr, the lease naming them all; the others are BGQ.run, as before)
     const lr = src === 'pick', hk = lr ? job.hk || `${BG_HOLD()}:${key}` : BG_HOLD();
     if (!lr && !bgLeaseTake(key, 'Checking the game', true)) return null;
-    const r = { key, sport, id, label: job.label || key, step: 'Checking the game', src, ctl, startedAt: Date.now(), group: job.group || null, why: null, collecting: false, claude: false, ...(lr ? { lr: true } : {}) };
+    const r = { key, sport, id, label: job.label || key, step: 'Checking the game', src, ctl, startedAt: Date.now(), group: job.group || null, why: null, collecting: false, claude: false, ...(lr ? { lr: true, start: +job.start || 0 } : {}) };
     if (lr) { if (BGQ.lr.has(key) || BGQ.run) return null; BGQ.lr.set(key, r); if (!bgLeaseList(true)) { BGQ.lr.delete(key); return null; } } else BGQ.run = r;
     r.dead = new Promise(res => signal.addEventListener('abort', res, { once: true }));
     let st = null, why = null, out = null, renew = 0, again = false, held = false, perm = false, refused = false, realF = false;
@@ -49580,6 +49873,7 @@ Answer with the JSON object described by the response format.`;
       // (1.28: games starting together, and a deep reading you left, read deep 90+ minutes before the start — as run() would; learning mode never)
       const plan = lr ? readPlan(game, { kind: 'pre', share: bgShare(src), hold: hk, bg: true }) : src === 'together' || src === 'left' ? readPlan(game, { kind: 'pre', share: bgShare(src), hold: BG_HOLD(), bg: src !== 'left' }) : null; // (1.67.0 (a): a list game's own hold — the others in flight counted)
       r.deep = !!(plan && plan.deep);
+      if (src !== 'learn') hplLetGo(key, src); // (v12sav S2: read straight now — learning mode's batch of it is stopped)
       if (r.deep) { plan.hold = hk; spendHold(plan.hold, plan.usd); held = true; } // (1.28 final: held until its calls are counted — spendHeld)
       // (1.56: a games-list game gathered while the one before it was with Claude starts from that — gathered again if its plan changed)
       // (1.56 review: its lease and mark renewed while it waits — 20 s at a time)
@@ -49621,7 +49915,13 @@ Answer with the JSON object described by the response format.`;
       // (another tab would take the lease after BG_LEASE, and the game after 10 minutes)
       renew = setInterval(() => { try { if (signal.aborted) return; if (lr) bgLeaseList(true); else bgLeaseTake(key, r.step); bgMark(key, { st: 'reading', why: null, src, group: job.group || null }); } catch { /* the next step renews it */ } }, BG_LEASE_RENEW);
       const res = await readingSteps({ target: { id, sport }, kind: 'pre', game, data, predsThen: { ...loadPreds(ck) }, opts: {}, signal, myKey: key, readAt: Date.now(), atHalf: false, bg: true, label: r.label, ...(r.deep ? { plan } : {}),
+        ...(src === 'learn' && job.half && hplOn() && start2 - Date.now() >= HPL_MIN ? { batch: (body, model) => hplSend(body, model, r, start2) } : {}), // (v12sav S2: learning mode's own game, at half price)
+        ...(lr ? { burst: { more: () => multiMore(r), until: start2 - MULTI_LEAD, say: on => bgStep(r, on ? BST_TXT : READ_TXT), sent: () => { r.sent = true; } } } : {}), // (v12sav S1: its instructions shared with the list's other games)
         onStep: s => bgStep(r, s), extra: { auto: src, ...(job.groupStart ? { autoWith: +job.groupStart } : {}), ...(lr && job.group ? { autoList: String(job.group).replace(/^multi:/, '') } : {}) }, beforeSave: () => signal.aborted || hasSlot(ck) });
+      if (res && res.batched) { // (v12sav S2) gone out: what it was gathered from waits in this tab for the answer (hplTick)
+        if (signal.aborted || !hplMem.has(key)) { hplLetGo(key, r.why || 'off'); if (signal.aborted) throw cancelErr(); st = 'skipped'; why = 'batch'; return null; }
+        hplMem.set(key, { data, game, first: res.first, readAt: Date.now(), label: r.label }); st = 'batch'; return null;
+      }
       if (!res) { if (signal.aborted) throw cancelErr(); st = 'skipped'; why = 'read'; return null; } // (a reading of it was saved meanwhile — by the game on screen or another tab: it stands)
       st = 'saved'; out = res.out;
       if (!(out && out.pred && out.pred.picksError)) r1Drop(`${key}|pre`); // (1.63.2 review: let go once saved)
@@ -49634,6 +49934,7 @@ Answer with the JSON object described by the response format.`;
         const w = r.why;
         if (w === 'opened' || w === 'stopped') { st = 'skipped'; why = w; }
         else { st = null; again = w === 'nosign' || w === 'wait' || w === 'lease' || w === 'taken' || w === 'held'; } // (another tab took over; a setting, the key or the budget said no; Real's sign-in went: not an attempt — it may be read later, its record as it was)
+      } else if (e && e.hpl) { st = 'skipped'; why = 'batch'; // (v12sav S2: no room in the budget for it at half price — never at the whole one)
       } else {
         const m = String(e && e.message || e);
         if (m === 'no-key') { st = null; again = true; }
@@ -49651,6 +49952,7 @@ Answer with the JSON object described by the response format.`;
       r.collecting = false;
       if (renew) clearInterval(renew);
       const was = bgReadAll()[key];
+      if (st === null && src === 'learn' && hplGet(key)) { st = 'skipped'; why = 'batch'; } // (v12sav S2: stopped as it went out — it may be paid for: never sent again)
       if (st === null) {
         bgPut(key, prev);
         // (1.28 final) …and the job goes back where it came from (bgNextLeft / bgNextTogether took it off): Real's sign-in back, the lease
@@ -49924,10 +50226,10 @@ Answer with the JSON object described by the response format.`;
     const b = bgLearnNow(), per = Math.max(0, Math.floor(+settings.learnPerDay || 0)), on = !!(settings.learnAuto && settings.learn && settings.auto);
     if (!on && !b.total) return '';
     // (1.49: the day's reads by sport — the sports it knows least first; when the next one can come: due now, from about when the first
-    // game of a planned sport at or after its mark comes within 75 minutes of its start, or none left today)
+    // game of a planned sport at or after its mark comes within 75 minutes of its start — two hours while they go at half price —, or none left today)
     const pl = bgLearnPlan, sps = pl && pl.sp && pl.sp.length ? ` · today for ${pl.sp.map(x => MULTI_TAG[x] || x.toUpperCase()).join(', ')} (the sports it knows least first)` : '';
     const nx = on && pl && pl.day === localDay(Date.now()) && b.t < per && pl.k === b.t ? (pl.now ? `${sps}: the next one is due now` : pl.due != null ? `${sps}: the next one from about ${bgTime(Math.max(Date.now(), pl.due))}` : ' · none left to read today') : on && b.t >= per ? " · today's are done" : '';
-    return `<div class="small dim" style="margin:0 0 10px">Learning mode: ${b.n} game${b.n === 1 ? '' : 's'} read on its own today (${per} a day at most), ${b.total} in all${on ? '' : ' · off in ⚙'}${nx}<br>${esc(learnSpendTxt())}</div>`;
+    return `<div class="small dim" style="margin:0 0 10px">Learning mode: ${b.n} game${b.n === 1 ? '' : 's'} read on its own today (${per} a day at most), ${b.total} in all${on ? '' : ' · off in ⚙'}${hplWaitTxt()}${nx}<br>${esc(learnSpendTxt())}</div>`;
   }
 
 
@@ -52221,7 +52523,8 @@ Answer with the JSON object described by the response format.`;
     if (r.st === 'failed' && r.why === 'real' && r.rf) return multiRealAgain(r) && Date.now() >= multiRealAt(r); // (1.70.8: Real failing it — again on a back-off, MULTI_REAL_BACK; review of the reads, F4: only a failure that is Real's)
     if (r.st === 'failed') return (r.why === 'real' || (r.why === 'claude' && !r.perm)) && (+r.n || 0) < 2 && Date.now() - (+r.at || 0) >= (r.why === 'claude' ? RETRY_MS : MULTI_REAL_WAIT); // (1.63.2 / 1.70.5's: twice at most) // (1.63.2: Claude failing it — once more, a minute later, from what Claude already sent)
     if (r.st === 'reading') return r.by !== TAB_ID && Date.now() - (+r.at || 0) > BG_LEASE; // (1.63: renewed every minute while it runs — a page gone stops renewing it; the 10 minutes held a reloaded list that long)
-    if (r.st === 'skipped') return /^(opened|stopped|held)$/.test(r.why || '');
+    if (r.st === 'batch') return true; // (v12sav S2: learning mode sent it at half price — your list reads it now, and the batch is let go: bgReadOne)
+    if (r.st === 'skipped') return /^(opened|stopped|held|batch)$/.test(r.why || '');
     return false;
   }
   const multiStopped = s => !!s.stop; // (1.33 review: the stored list — every Stop writes s.stop, every Resume deletes it, in any tab)
@@ -52452,12 +52755,30 @@ Answer with the JSON object described by the response format.`;
       q.forEach((g, i) => {
         run.sort((a, b) => a - b); while (run.length >= par) t = Math.max(t, run.shift());
         const at = i || run.length ? t + MP_NEXT : t, late = at > g.start - MULTI_LEAD;
-        v.set(g.key, { n: i + 1, at, late });
+        v.set(g.key, { n: i + 1, at, late, start: g.start });
         if (!late) run.push(at + (deepOn && g.start - at >= DEEP_LEAD ? perD : per)); // (a game it would pass over is never read: no slot)
       });
     } catch { /* no flags */ }
     mxqMemo = { sig, at: now, v };
     return v;
+  }
+  /** (v12sav S1) How many more of the lists' games will send the same instructions soon enough to read them where this one's call left them:
+   *  the games in flight that haven't sent theirs (not stopped, none whose first step is kept), and those queued whose turn comes before
+   *  their start (mxQueue) within the hour, and fits today's budget with every reading in flight counted. Deep and standard readings ask
+   *  at different efforts: only its own kind counts. */
+  function multiMore(r, now = Date.now()) {
+    let n = 0;
+    try {
+      const deepOn = pickDeep(), kept = k => { const e = gv(r1Sk(`${k}|pre`), null); return isRec(e) && now - (+e.at || 0) < R1_MS && (!r.deep || !!e.deep); };
+      for (const x of BGQ.lr.values()) if (x !== r && !x.sent && !x.ctl.signal.aborted && !!(x.deep ?? (deepOn && x.start - now >= DEEP_LEAD)) === !!r.deep && !kept(x.key)) n++;
+      let room = (+setNow('dailyBudget') || 0) * bgShare('pick') - spend() - heldElse(null);
+      for (const [k, e] of mxQueue({ id: '#more', games: [] }, now)) {
+        if (e.late || !(e.at - now < CC_WIN)) continue;
+        room -= multiEst({ start: e.start }, e.at); if (room < 0) break;
+        if ((deepOn && e.start - e.at >= DEEP_LEAD) === !!r.deep && !kept(k)) n++;
+      }
+    } catch { /* what was counted */ }
+    return n;
   }
   const mxOrd = n => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
   /** A waiting row's words (' · …', or ''). */
