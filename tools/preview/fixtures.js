@@ -81,7 +81,7 @@ function makeGame(o) {
   return fx;
 }
 
-const clean = p => { const { _line, _rand, ...rest } = p; return rest; };
+const clean = p => { const { _line, _rand, _pf, ...rest } = p; return rest; }; // (_pf, 1.73.0: a build's own fouls for a player tonight — the explorer's fouled-out view)
 
 /** The share of regulation played in a phase. */
 function playedShare(fx) {
@@ -128,7 +128,7 @@ function boxRow(fx, p, f, sideScore) {
     const w = mine.map(x => x._line[0]), W = w.reduce((s, v) => s + v, 0), pts = Math.round(sideScore * w[i] / W), mins = Math.round(Math.max(10, 36 - i * 3) * f);
     const fga = Math.max(pts ? 1 : 0, Math.round(pts / 1.15)), fgm = Math.round(pts / 2.4), t3 = Math.round(pts / 9);
     return { ...base, minutes: mins, seconds: 0, starter: i < 5, onCourtAt: i < 5 ? '2026-12-19T00:00:00Z' : null, statValues: [{ label: 'min', value: mins }, { label: 'pts', value: pts }, { label: 'reb', value: Math.round(p._line[1] * f) }, { label: 'ast', value: Math.round(p._line[2] * f) },
-      { label: 'fg', value: `${fgm}/${fga}` }, { label: '3fg', value: `${t3}/${t3 * 2 + 1}` }, { label: 'fts', value: `${Math.max(0, pts - fgm * 2 - t3)}/${Math.max(0, pts - fgm * 2 - t3) + 1}` }, { label: 'stl', value: Math.round(f * 1.2) }, { label: 'blk', value: Math.round(f * (i === 2 ? 2 : 0.4)) }, { label: 'to', value: Math.round(f * 2) }, { label: 'pf', value: Math.round(f * (i === 2 ? 4 : 2)) }] };
+      { label: 'fg', value: `${fgm}/${fga}` }, { label: '3fg', value: `${t3}/${t3 * 2 + 1}` }, { label: 'fts', value: `${Math.max(0, pts - fgm * 2 - t3)}/${Math.max(0, pts - fgm * 2 - t3) + 1}` }, { label: 'stl', value: Math.round(f * 1.2) }, { label: 'blk', value: Math.round(f * (i === 2 ? 2 : 0.4)) }, { label: 'to', value: Math.round(f * 2) }, { label: 'pf', value: p._pf ?? Math.round(f * (i === 2 ? 4 : 2)) }] };
   }
   if (sp === 'soccer') {
     const mins = Math.round(90 * f * (i < 11 ? 1 : 0.2)), goal = p.position === 'F' && i === 8 ? Math.min(1, sideScore) : 0;
@@ -224,10 +224,13 @@ const DEEP_TEAMS = {
   // (1.71.3) football's, for the explorer's receiver and kicker
   nfl: [['CDH', 'Lancers', 'Cedar Hill'], ['DMT', 'Quarrymen', 'Delmont'], ['ESK', 'Chargers', 'Eskridge'], ['FLB', 'Gulls', 'Flatbush Bay'], ['GDN', 'Knights', 'Gladstone'],
     ['HVL', 'Miners', 'Hartsville'], ['KNW', 'Bulls', 'Kenwick'], ['LRD', 'Outlaws', 'Laredo Pass']].map(([key, name, city], i) => ({ id: 9411 + i, key, name, city })),
+  // (1.73.0) men's college basketball's: two halves, for a side's 1st half while it is on
+  ncaam: [['ADN', 'Admirals', 'Adena State'], ['BRX', 'Badgers', 'Brixton'], ['CLV', 'Cardinals', 'Clover Tech'], ['DRF', 'Drifters', 'Dorfield'], ['EST', 'Eagles', 'Eastlake'],
+    ['FRB', 'Foxes', 'Fairburn'], ['GRN', 'Griffins', 'Granger'], ['HDN', 'Hornets', 'Haldane']].map(([key, name, city], i) => ({ id: 9511 + i, key, name, city })),
 };
 const deepOpps = fx => (fx.sport === 'nba' ? [...TEAMS.nba.filter(t => t.id !== fx.a.id && t.id !== fx.h.id), ...MORE.nba.slice(0, 6)] : DEEP_TEAMS[fx.sport] || []);
 const T3 = t => ({ id: t.id, key: t.key, name: t.name });
-const DEEP_SC = { nba: [113, 12], nhl: [3.1, 1.7], soccer: [1.35, 1.15], nfl: [22, 9] };
+const DEEP_SC = { nba: [113, 12], ncaam: [74, 9], nhl: [3.1, 1.7], soccer: [1.35, 1.15], nfl: [22, 9] };
 /** n units spread over k parts (seeded): → counts by part. */
 const spreadOver = (n, k, r, w) => { const out = new Array(k).fill(0); const W = w || out.map(() => 1), T = W.reduce((a, b) => a + b, 0); for (let i = 0; i < n; i++) { let x = r() * T, j = 0; while (j < k - 1 && x >= W[j]) { x -= W[j]; j++; } out[j]++; } return out; };
 /** a side's past games, this season (DEEP_N) or last (DEEP_LAST): Real's game objects, newest first */
@@ -275,7 +278,7 @@ function deepLines(fx, pg, team) {
   const sp = fx.sport, mine = fx.players.filter(p => p.teamId === team.id), r = rng(+pg.id * 11 + team.id), home = pg.homeTeamId === team.id;
   const us = home ? pg.homeTeamScore : pg.awayTeamScore, them = home ? pg.awayTeamScore : pg.homeTeamScore;
   const k = Math.floor((fx.T0 - Date.parse(pg.dateTime)) / (2.6 * 864e5)), out = [];
-  if (sp === 'nba') {
+  if (HOOP(sp)) {
     const dnp = i => i === mine.length - 1 && k % 7 === 3, live = mine.filter((p, i) => !dnp(i)), w = live.map(p => p._line[0] * (0.55 + 0.9 * r())), pts = spreadOver(us, live.length, r, w);
     mine.forEach((p, i) => {
       if (dnp(i)) { out.push({ p, sv: [], min: 0, started: false, dnp: true }); return; }
@@ -313,7 +316,7 @@ function deepTeamBox(fx, pg, teamId) {
   const us = home ? pg.homeTeamScore : pg.awayTeamScore;
   const L = team ? deepLines(fx, pg, team).filter(x => !x.dnp) : null, sum = lab => L.reduce((s, x) => s + (+(x.sv.find(v => v[0] === lab) || [])[1] || 0), 0);
   const pair = lab => L.reduce((s, x) => { const v = String((x.sv.find(q => q[0] === lab) || [])[1] || '0/0').split('/'); return [s[0] + +v[0], s[1] + +v[1]]; }, [0, 0]).join('/');
-  if (sp === 'nba') {
+  if (HOOP(sp)) {
     if (L) return [['fg', pair('fg')], ['3fg', pair('3fg')], ['fts', pair('fts')], ['reb', sum('reb')], ['ast', sum('ast')], ['stl', sum('stl')], ['blk', sum('blk')], ['to', sum('to')], ['pf', sum('pf')]];
     const x = hoopShoot(us, r); return [['fg', `${x.fgm}/${x.fga}`], ['3fg', `${x.t3}/${x.tpa}`], ['fts', `${x.ftm}/${x.fta}`], ['reb', Math.round(40 + r() * 10)], ['ast', Math.round(22 + r() * 8)], ['stl', Math.round(5 + r() * 5)], ['blk', Math.round(3 + r() * 4)], ['to', Math.round(10 + r() * 6)], ['pf', Math.round(17 + r() * 6)]];
   }
@@ -446,10 +449,10 @@ function deepTeamFeed(fx, team, season) {
   const box = (pg, id, lab) => { const v = (deepTeamBox(fx, pg, id).find(x => x[0] === lab) || [])[1]; return String(v ?? 0).includes('/') ? String(v).split('/').map(Number) : +v || 0; };
   const pct = (lab, mine = true) => { let m = 0, a = 0; for (const pg of games) { const v = box(pg, mine ? team.id : (pg.homeTeamId === team.id ? pg.awayTeamId : pg.homeTeamId), lab); if (Array.isArray(v)) { m += v[0]; a += v[1]; } } return a ? (100 * m / a).toFixed(1) : '0.0'; };
   // (a rank that goes with its number — 1.71.2's matchup says which way a rank runs from the two sides' own: a league's usual low and high a row; the defence's and turnovers from the fewest)
-  const f1 = v => v.toFixed(1), LG = { Points: [104, 122], 'Field goal %': [43, 50], '3-point %': [32, 40], Rebounds: [39, 48], Assists: [21, 30], Turnovers: [11, 16, 1], 'Opponent points': fx.sport === 'nfl' ? [15, 30, 1] : [104, 122, 1], 'Opponent FG %': [43, 50, 1], 'Opponent 3-point %': [32, 40, 1], Steals: [6, 10], Blocks: [3.5, 7],
+  const f1 = v => v.toFixed(1), LG = { Points: fx.sport === 'ncaam' ? [66, 84] : [104, 122], 'Field goal %': [43, 50], '3-point %': [32, 40], Rebounds: [39, 48], Assists: [21, 30], Turnovers: [11, 16, 1], 'Opponent points': fx.sport === 'nfl' ? [15, 30, 1] : fx.sport === 'ncaam' ? [64, 82, 1] : [104, 122, 1], 'Opponent FG %': [43, 50, 1], 'Opponent 3-point %': [32, 40, 1], Steals: [6, 10], Blocks: [3.5, 7],
     'Points per game': [15, 30], 'Passing yards per game': [170, 280], 'Rushing yards per game': [85, 150], 'Opponent passing yards': [170, 280, 1], Goals: fx.sport === 'soccer' ? [0.7, 2.3] : [2.4, 3.9], 'Shots on goal': [25, 34], 'Power play %': [14, 28], 'Goals against': [2.4, 3.9, 1], 'Penalty kill %': [72, 87], Hits: [15, 28], 'Shots on target': [3, 6.5], Corners: [3.5, 7], 'Goals conceded': [0.7, 2.3, 1], 'Clean sheets': [2, 14] };
   const rk = (label, value) => { const [lo, hi, low] = LG[label] || [0, 1], f = Math.max(0, Math.min(1, (+value - lo) / (hi - lo))); return 1 + Math.round(29 * (low ? f : 1 - f)); };
-  const S = fx.sport === 'nba' ? { Offense: [['Points', f1(sum(own))], ['Field goal %', pct('fg')], ['3-point %', pct('3fg')], ['Rebounds', f1(sum(pg => box(pg, team.id, 'reb')))], ['Assists', f1(sum(pg => box(pg, team.id, 'ast')))], ['Turnovers', f1(sum(pg => box(pg, team.id, 'to')))]],
+  const S = HOOP(fx.sport) ? { Offense: [['Points', f1(sum(own))], ['Field goal %', pct('fg')], ['3-point %', pct('3fg')], ['Rebounds', f1(sum(pg => box(pg, team.id, 'reb')))], ['Assists', f1(sum(pg => box(pg, team.id, 'ast')))], ['Turnovers', f1(sum(pg => box(pg, team.id, 'to')))]],
     Defense: [['Opponent points', f1(sum(opp))], ['Opponent FG %', pct('fg', false)], ['Opponent 3-point %', pct('3fg', false)], ['Steals', f1(sum(pg => box(pg, team.id, 'stl')))], ['Blocks', f1(sum(pg => box(pg, team.id, 'blk')))]] }
     : fx.sport === 'nfl' ? { Offense: [['Points per game', f1(sum(own))], ['Passing yards per game', f1(sum(pg => box(pg, team.id, 'pyds')))], ['Rushing yards per game', f1(sum(pg => box(pg, team.id, 'ruyds')))]], Defense: [['Opponent points', f1(sum(opp))], ['Opponent passing yards', f1(sum(pg => box(pg, pg.homeTeamId === team.id ? pg.awayTeamId : pg.homeTeamId, 'pyds')))]] } // (1.71.3)
     : fx.sport === 'nhl' ? { Offense: [['Goals', f1(sum(own))], ['Shots on goal', f1(sum(pg => box(pg, team.id, 'sog')))], ['Power play %', '21.4']], Defense: [['Goals against', f1(sum(opp))], ['Penalty kill %', '79.8'], ['Hits', f1(sum(pg => box(pg, team.id, 'hits')))]] }

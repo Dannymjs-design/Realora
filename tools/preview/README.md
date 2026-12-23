@@ -64,6 +64,10 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `sx-nhl-3p-late`, `sx-soccer-2h-late`, `sx-nfl-4q-late` (1.72.0) | a side's period by the clock in the other sports: an NHL 3rd period's last 10 minutes, a soccer 2nd half's last 15 and added time (from the scorers' minutes), an NFL 4th quarter's last 7:30 with the games Real gives no score at that moment for |
 | `sx-search-proj` (1.72.0) | a player opened from the search before his game: the reading's projection of the stat on screen, with no card and so no chance |
 | `sx-player-live` (1.72.0) | the player opened while his game is on: the reading's projection beside where the panel has him on track for |
+| `sx-player-1q-szn`, `sx-player-opp` (1.73.0) | his 1st quarter after a tap on the greyed season tile (every game read; `sx-player-1q` has the tiles greyed, each with how many games it needs); an opponent picked from the filters' own list |
+| `sx-player-foul`, `sx-player-final` (1.73.0) | the player's page with him fouled out late in the 4th, and at the final: his number, the line won or lost |
+| `sx-cbb-1h-live` (1.73.0) | men's college basketball, a side's page: the game's total points in the 1st half while that half is on (the owner's own case) |
+| `sx-team-players` (1.73.0) | a team's players, opened under its head |
 | `sx-team-win` (1.71.3) | an NBA team through the Game lens: its wins, Yes / No, game by game |
 | `sx-nfl-wr`, `sx-nfl-k` (1.71.3) | a receiver opened from his receiving-yards card, with a receiver's own stats (yards, catches, any touchdown, longest catch); a kicker (field goals, extra points, kicking points, his longest) |
 | `sx-golf`, `sx-ufc`, `sx-tennis` (1.71.3) | a golfer's finishing places against a line, two missed cuts among them; a fighter's rounds by the fight's clock over his whole career; a tennis player's total games a match |
@@ -88,7 +92,7 @@ How the games list's own states are reached — each one the script can really b
   follows the pre-game reading's own lines; the scenario replaces `const SLD_READ = 30000` (the badge's read, 1.5 s here).
 - `list-picker-freelook`: three games picked with automatic readings off; the free look reads a picked game with no reading by itself
   (`flListNext`); a draft in storage (`multiDraft`) is offered on top.
-- the `sx-*` views (1.71.0): three made-up games marked `deep` in `fixtures.js` (NBA 880401, NHL 880402, soccer 880403) whose sides have a
+- the `sx-*` views (1.71.0): four made-up games marked `deep` in `fixtures.js` (NBA 880401, NHL 880402, soccer 880403, men's college 880405) whose sides have a
   whole made-up season — 22 games, 2 of them against each other, each with its box, period rows, a play feed whose players' parts add up to
   their box lines, the players' season logs (only when asked with `limit=`, as the explorer asks), schedules, season feeds with ranks and
   rosters. The scenario reads the NBA game, opens Props, taps the first player's name (the deep link), waits for the explorer's text to

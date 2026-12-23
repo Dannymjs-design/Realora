@@ -156,7 +156,7 @@ function fresh(o = {}) {
   const m = S.sxModel(), d = S.sxDetailHtml(m);
   // (1.71.2, F27: the next game is words — the link quietly turned H2H on; the H2H tile and the Opponent filter do that)
   // (1.71.3: ‹ is a drawn arrow, his initials on a disc, the position by the name, the league on a pill)
-  T('d1. the head: ‹, his disc, the name, the position, the team key, the next game, the league', () => { const H = d.slice(0, d.indexOf('data-sxp="rd"')); return [/<button class="sxbk" data-act="sxClose" aria-label="Back"[^>]*><svg/.test(H) && /<i class="sxav" aria-hidden="true">DS<\/i>/.test(H) && /<b role="heading" aria-level="2">Domantas Sabonis<\/b><span class="dim">C<\/span><span class="badge2">SAC<\/span>/.test(H) && /SAC vs MIN · Thu 10:00 PM/.test(txt(H)) && /<em class="sxlg">NBA<\/em>/.test(H), txt(H)]; });
+  T('d1. the head: ‹, his disc, the name, the position, the team key, the next game, the league', () => { const H = d.slice(0, d.indexOf('data-sxp="rd"')); return [/<button class="sxbk" data-act="sxClose" aria-label="Back"[^>]*><svg/.test(H) && /<i class="sxav" aria-hidden="true">DS<\/i>/.test(H) && /<b role="heading" aria-level="2">Domantas Sabonis<\/b><span class="dim">C<\/span>(?:<span class="badge2">|<button class="lnk sxlk"[^>]*>)SAC</.test(H) /* (1.73.0, #24: the team's key opens its page) */ && /SAC vs MIN · Thu 10:00 PM/.test(txt(H)) && /<em class="sxlg">NBA<\/em>/.test(H), txt(H)]; });
   T('d2. a status that isn\'t "active" is said, amber', () => { const h2 = S.sxHeadHtml({ ...m, card: { ...m.card, status: 'Questionable' } }), h3 = S.sxHeadHtml({ ...m, card: { ...m.card, status: 'Active' } }); return [/<span class="badge2 newsb hard">Questionable<\/span>/.test(h2) && !/newsb/.test(h3), '']; });
   // (1.71.2, F28: the periods fold behind "Full ▾"; 1.71.3: they are the Period list among the filters, a native one)
   const per = (/<select data-sxf="part"[^>]*>([\s\S]*?)<\/select>/.exec(d) || ['', ''])[1];
@@ -326,11 +326,11 @@ T('n8. a phone\'s taps 40 px: the pills, the switches, the hit-rate cells, the l
   // F7: search 350 ms after the last letter
   T('rv6. F7: the search reads 350 ms after the last letter (the spec\'s), not 200', () => { S.view.sx = { ...S.sxBlank(), mode: 'search', back: {} }; timers.length = 0; S.sxInput('Sab'); const t = timers.find(([, ms]) => ms === 350); timers.length = 0; return [!!t, '']; });
   // N8: a window past the games read
-  // (1.71.3's second review, 26: L15 and L20 are left out there — they were drawn dead, "10 read" —; what is read is the last tile's name)
-  T('rv7. N8: a part read for the newest 10 of more games — no L15 or L20, never a rate over 10 under L15', () => {
-    const k = S.sxKpiHtml(ENG.sxCalc(), { win: 'l10', kind: 'n', side: 'o', lnTxt: '5.5', cap: 10, allLab: '10 READ' });
+  // (1.71.3's second review, 26: L15 and L20 were left out there; 1.73.0, #2 / #3: they say how many more games they need, and a tap reads them)
+  T('rv7. N8: a part read for the newest 10 of more games — L15, L20 and the season say how many more they need, never a rate over 10 under L15', () => {
+    const k = S.sxKpiHtml(ENG.sxCalc(), { win: 'l10', kind: 'n', side: 'o', lnTxt: '5.5', tot: 22, got: 10, allLab: 'SZN' });
     const cell = lab => (k.match(new RegExp(`<button[^>]*><i>${lab}</i>[\\s\\S]*?</button>`)) || [''])[0];
-    return [!cell('L15') && !cell('L20') && !!cell('10 READ') && /%/.test(cell('L10')) && !/disabled/.test(k), cell('L15')];
+    return [/read<br>5 more/.test(cell('L15')) && /read<br>10 more/.test(cell('L20')) && /read<br>12 more/.test(cell('SZN')) && !/%/.test(cell('L15') + cell('L20') + cell('SZN')) && /%/.test(cell('L10')) && !/disabled/.test(k), cell('L15')];
   });
   // N10: one snap lit
   T('rv8. N10: two snaps of the same number — only the first lit', () => {

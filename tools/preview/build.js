@@ -88,10 +88,16 @@ V('nba-live-settled', 'stab', 'NBA, in play: the Total and Spread heads holding 
 V('sx-search', 'sx', '🔍 The stat explorer: the search page with nothing typed — this game\'s players and teams, and the recent lookups.', true);
 V('sx-player', 'sx', '🔍 A player opened from his prop card (NBA): the card\'s line, hit rates L5…SZN, his games as bars against the line, the filters, splits and his log.', true);
 V('sx-player-bar', 'sx', '🔍 The same with a bar tapped: that game\'s detail strip (date, opponent, score, minutes, his line).', true);
-V('sx-player-1q', 'sx', '🔍 The same player\'s 1st quarter, from Real\'s play-by-play of his last 10 games.', true);
+V('sx-player-1q', 'sx', '🔍 The same player\'s 1st quarter, from Real\'s play-by-play of his last 10 games; the longer windows greyed, each with how many games it still needs (1.73.0).', true);
+V('sx-player-1q-szn', 'sx', '🔍 (1.73.0) The same after a tap on the greyed season tile: every game\'s 1st quarter read.', true);
+V('sx-player-opp', 'sx', '🔍 (1.73.0) An opponent picked from the filters\' own list: his games against that side only, the line where it was.', true);
 V('sx-player-1q-late', 'sx', '🔍 (1.72.0) His 1st quarter by the clock: its last 6 minutes only.', true);
 V('sx-team-1q-early', 'sx', '🔍 (1.72.0) A team\'s 1st quarter by the clock: its first 6 minutes only, from Real\'s score minute by minute.', true);
 V('sx-player-live', 'sx', '🔍 (1.72.0) A player while his game is on: the reading\'s projection and where the panel has him on track for now.', true);
+V('sx-player-foul', 'sx', '🔍 (1.73.0) The same game later: he has fouled out — what he ended with, and what that makes of the line.', true);
+V('sx-player-final', 'sx', '🔍 (1.73.0) The final whistle: his number, the line won or lost, his bar solid.', true);
+V('sx-cbb-1h-live', 'sx', '🔍 (1.73.0; the owner\'s own case) Men\'s college basketball, a side\'s page, the game\'s total points in the 1st half while that half is on.', true);
+V('sx-team-players', 'sx', '🔍 (1.73.0) A team\'s players, opened under its head.', true);
 V('sx-search-proj', 'sx', '🔍 (1.72.0) A player opened from the search before his game: the reading\'s projection of the stat on screen — no card, so no chance.', true);
 V('sx-nhl-3p-late', 'sx', '🔍 (1.72.0) An NHL side\'s 3rd period by the clock: its last 10 minutes.', true);
 V('sx-soccer-2h-late', 'sx', '🔍 (1.72.0) A soccer side\'s 2nd half by the clock: its last 15 minutes and added time.', true);
@@ -311,8 +317,8 @@ async function nokeyScenario(B, device) {
  *  - an NHL side's own numbers; a soccer side's both teams to score. */
 async function sxScenario(B, device) {
   const T = FX.TEAMS, mk = (sport, id, a, h) => FX.makeGame({ sport, id, away: a, home: h, T0, deep: true });
-  const nba = mk('nba', 880401, T.nba[0], T.nba[1]), nhl = mk('nhl', 880402, T.nhl[0], T.nhl[1]), soc = mk('soccer', 880403, T.soccer[0], T.soccer[1]);
-  const S = await H.session(B, { device, games: [nba, nhl, soc], store: FIRST_LIST ? { settings: SETTINGS } : { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } } });
+  const nba = mk('nba', 880401, T.nba[0], T.nba[1]), nhl = mk('nhl', 880402, T.nhl[0], T.nhl[1]), soc = mk('soccer', 880403, T.soccer[0], T.soccer[1]), cbb = mk('ncaam', 880405, T.ncaam[0], T.ncaam[1]);
+  const S = await H.session(B, { device, games: [nba, nhl, soc, cbb], store: FIRST_LIST ? { settings: SETTINGS } : { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } } });
   const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || '');
   /** the explorer's page as it settles: its text unchanged for 2.5 s (45 s at most) */
   const steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
@@ -341,6 +347,10 @@ async function sxScenario(B, device) {
     await quarter();
     await capture(S, 'sx-player-1q', { wait: 1200 });
     if (wanted('sx-player-1q-late', device)) { await sxGo('[data-act="sxCw"][data-v="l"]'); await capture(S, 'sx-player-1q-late', { wait: 1000 }); await sxGo('[data-act="sxCw"][data-v="full"]'); } // (1.72.0: the period by the clock)
+    if (wanted('sx-player-1q-szn', device)) { await sxGo('[data-act="sxWin"][data-v="szn"]'); await capture(S, 'sx-player-1q-szn', { wait: 1000 }); await sxGo('[data-act="sxWin"][data-v="l10"]'); } // (1.73.0)
+    if (wanted('sx-player-opp', device)) { // (1.73.0: the fourth in the list — All, the next game's side, then every side by name)
+      await quarter('full'); await H.inRoot(S.page, r => { const e = r.querySelector('select[data-sxf="opp"]'); if (!e) return; e.value = (e.options[3] || e.options[1]).value; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); }); await H.sleep(300); await steady(); await capture(S, 'sx-player-opp', { wait: 1000 });
+    }
     // ---- back to the panel, then 🔍: the search page
     await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(600);
     await sxGo('[data-act="sxOpen"]');
@@ -351,6 +361,7 @@ async function sxScenario(B, device) {
     }
     // ---- a team: Against, then the Game lens's margin
     await team(new RegExp(T.nba[1].name));
+    if (wanted('sx-team-players', device)) { if (await H.has(S.page, '[data-act="sxPl"]')) { await sxGo('[data-act="sxPl"]'); await capture(S, 'sx-team-players', { wait: 1000 }); await sxGo('[data-act="sxPl"]'); } } // (1.73.0)
     await sxGo('[data-act="sxLens"][data-v="against"]'); await capture(S, 'sx-team-against', { wait: 1000 });
     await sxGo('[data-act="sxLens"][data-v="game"]'); await sxGo('[data-act="sxStat"][data-v="mar"]'); await capture(S, 'sx-team-margin', { wait: 1000 });
     if (wanted('sx-team-win', device)) { await sxGo('[data-act="sxStat"][data-v="win"]'); await capture(S, 'sx-team-win', { wait: 1000 }); } // (1.71.3)
@@ -358,10 +369,19 @@ async function sxScenario(B, device) {
       await sxGo('[data-act="sxLens"][data-v="for"]'); await sxGo('[data-act="sxStat"][data-v="pts"]'); await quarter();
       await sxGo('[data-act="sxCw"][data-v="f"]'); await capture(S, 'sx-team-1q-early', { wait: 1000 });
     }
-    if (wanted('sx-player-live', device)) { // (1.72.0: the same game in play, read before its start — the page's clock 70 minutes past it)
+    if (['sx-player-live', 'sx-player-foul', 'sx-player-final'].some(v => wanted(v, device))) { // (1.72.0: the same game in play, read before its start — the page's clock 70 minutes past it)
       nba.phase = 'live'; await S.open(nba, T0 - Date.now() + 70 * MIN); await H.sleep(4000); await waitIdle(S); await unfold(S);
-      await tab(S, 'props'); await H.until(() => H.has(S.page, '.sxn'), 30000); await H.click(S.page, '.sxn'); await H.sleep(300); await steady(); await capture(S, 'sx-player-live', { wait: 1200 });
+      await tab(S, 'props'); await H.until(() => H.has(S.page, '.sxn'), 30000); await H.click(S.page, '.sxn'); await H.sleep(300); await steady(); if (wanted('sx-player-live', device)) await capture(S, 'sx-player-live', { wait: 1200 });
+      if (wanted('sx-player-foul', device)) { // (1.73.0: six fouls on him, late in the 4th)
+        const n1 = await H.inRoot(S.page, r => (r.querySelector('.sxn1 b') || {}).innerText || ''), P = nba.players.find(p => n1.includes(p.firstName) && n1.includes(p.lastName)), l0 = nba.live; if (P) P._pf = 6; nba.live = { period: 4, min: 3, sec: 30, a: 88, h: 93 };
+        await H.until(async () => /Fouled out/.test(await sxText()), 40000); await capture(S, 'sx-player-foul', { wait: 800 }); if (P) delete P._pf; nba.live = l0;
+      }
+      if (wanted('sx-player-final', device)) { nba.phase = 'final'; await H.until(async () => /Final:/.test(await sxText()) && !/being read/.test(await sxText()), 90000); await capture(S, 'sx-player-final', { wait: 1500 }); } // (1.73.0)
       nba.phase = 'pre';
+    }
+    if (wanted('sx-cbb-1h-live', device)) { // ---- (1.73.0; the owner, Dec 23 2026: "a cbb game on a total points 1h and it doesnt show the now bar")
+      cbb.phase = 'live'; cbb.live = { period: 1, min: 8, sec: 12, a: 24, h: 29 }; await S.open(cbb, T0 - Date.now() + 25 * MIN); await H.sleep(4000); await waitIdle(S); await unfold(S);
+      await sxGo('[data-act="sxOpen"]'); await team(new RegExp(T.ncaam[1].name)); await sxGo('[data-act="sxLens"][data-v="game"]'); await sxGo('[data-act="sxStat"][data-v="tot"]'); await quarter('h1'); await capture(S, 'sx-cbb-1h-live', { wait: 1000 }); cbb.phase = 'pre';
     }
     // ---- an NHL side's own numbers
     if (wanted('sx-team-for', device) || wanted('sx-nhl-3p-late', device)) { await opened(nhl); await sxGo('[data-act="sxOpen"]'); await team(new RegExp(T.nhl[0].name)); await capture(S, 'sx-team-for', { wait: 1000 });
