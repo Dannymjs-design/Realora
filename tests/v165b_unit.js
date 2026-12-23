@@ -227,7 +227,7 @@ const rout = { // Q4 5:30, STO 26 – LSU 70 (34:30 played): LSU's Johnson and F
   const rec = { ...pre, pred: { ...pre.pred, player_projections: pj } };
   const run = (bx, g0 = g, r0 = rec) => { Object.assign(S.cur || {}, { game: g0, sport: 'ncaaw', key: 'ncaaw:401912975', liveBox: bx, liveTeamBox: [], livePeriods: null, liveInjuries: [], boxAt: Date.now(), boxMom: null, finalBox: null, preds: { pre: r0 } }); return call(S.projLive, r0); };
   const minOf = (L, i) => { if (!L || L.err || typeof L.pl !== 'function') return null; const x = L.pl(pj[i], 'MIN', pj[i].stats[0]); return x ? x.have + x.more : null; };
-  // (1.76.0's review: a cut comes in over the minutes he sits, never on one box's say. Off 65 seconds of the wall clock — 25 of the game's —
+  // (1.79.0's review: a cut comes in over the minutes he sits, never on one box's say. Off 65 seconds of the wall clock — 25 of the game's —
   //  Johnson's number comes down a little; still off at 2:40 left she has stopped adding minutes. It was "under 28" in that first box, a step of
   //  2.3 minutes. Each look is read as it is made — the tab remembers him, by the reading —, the box with no stamps by a reading of its own.)
   const lv = run(box), m0 = minOf(lv, 0), at2 = at + 170 * 2.6e3, late = gm(4, 2, 40, 28, 72), on2 = [102, 103, 104, 106, 107, 202, 203, 204, 205, 208], m2 = minOf(run(mkBox({ secs: { ...rout, ...Object.fromEntries(on2.map(id => [id, rout[id] + 170])) }, on: on2, off: { 101: at - 65e3, 105: at - 400e3 }, at: at2 }), late), 0), mB = minOf(run(bare(box), g, { ...rec, at: rec.at + 1 }), 0);

@@ -1,4 +1,4 @@
-// 1.76.0 (the merge) — where this version's projections meet the stat explorer (🔍, 1.71.0–1.75.0): one number for one stat on both.
+// 1.79.0 (the merge) — where this version's projections meet the stat explorer (🔍, 1.71.0–1.78.0): one number for one stat on both.
 //   a. counts: a kicker's and a side's field goals (Real's `fg%` "2/3") counted once, on the box the explorer reads and on the card; a bare
 //      percentage is no count on either; a kicker's market opens no other stat's bars;
 //   b. "tonight so far" on the explorer's page is the card's own "has N", for every number both follow, a player's and a side's, by sport;
@@ -12,7 +12,7 @@
 //      without; with no reading at all (main's 1.73.0: the panel's own scoring model) what this version's tracker says of that very record; and
 //      on the chart a tap on 1.75.0's Stats page opens;
 //   f. an ask of it leaves this version's own memories as they were (the bench clocks above all), and never puts them in storage.
-//   node tests/v1760sx_unit.js   (RP_FILE=<another copy>: 1.71.2 — the explorer without this version's parts — fails a's kicker and c's settling;
+//   node tests/v1790sx_unit.js   (RP_FILE=<another copy>: 1.71.2 — the explorer without this version's parts — fails a's kicker and c's settling;
 //   main's 1.75.0, the explorer with its projection and without this version: 16 of the 32 wrong; this version's maths with none of its memories
 //   lent: f1 and f2)
 'use strict';

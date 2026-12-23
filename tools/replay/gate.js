@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// gate (1.76.0) — the release's verdict on the finished games nobody has scored yet, by part, and the scoreboard beside it. What it judges is
+// gate (1.79.0) — the release's verdict on the finished games nobody has scored yet, by part, and the scoreboard beside it. What it judges is
 // fixed before the run (PARTS below, and the text frozen with it); it reads what run3.js priced and writes nothing but its own answer.
 //   node tools/replay/gate.js <dir> [--cand=<name>] [--json=<file>]
 //     <dir>  A_<sport>_base.json and A_<sport>_<name>.json — every final of the days, rebuilt from its plays (run3.js --set=hold --series);

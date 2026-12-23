@@ -1,4 +1,4 @@
-// tests/_v1760.js — 1.76.0's put-backs for the payload tests: the four wording items the owner approved for 1.76.0 ("Approved—use your
+// tests/_v1790.js — 1.79.0's put-backs for the payload tests: the four wording items the owner approved for 1.79.0 ("Approved—use your
 // proposed replacements"), mapped back to 1.70.12's words, so a test that compares a request with an older build compares everything else
 // byte for byte. Each works on plain text and on a request's JSON text alike (none of these words holds a quote, a backslash or a newline).
 //   item 1 — SCORING MODEL's one-sided-game line: " — this margin holds the league's home edge, HOM +1.5, which the Before tip points leave
@@ -6,7 +6,7 @@
 //   item 2 — HOME & ROAD SCORING's heading with no SCORING MODEL for the game — put back to 1.70.12's clause (by the league: HR_OLD(sport));
 //   item 3 — SCORING MODEL's first line's last sentence ". These team totals already hold / do not hold the league's home edge." — taken out;
 //   item 4 — GRADE_SYSTEM's overtime sentences (every sport's review) — put back.
-// And (the merge) THE NUMBER MASK: the lines of a request made in play whose NUMBERS 1.76.0's maths move — one list for every payload test.
+// And (the merge) THE NUMBER MASK: the lines of a request made in play whose NUMBERS 1.79.0's maths move — one list for every payload test.
 'use strict';
 const G_NEW = "In basketball and football a 2nd-half or rest-of-the-game market counts it too. Only a market that says regulation, 60 minutes, 3-way or 1X2 — a 4th-quarter market in basketball and football (a player's too), and in hockey and baseball a market on one period or on some innings — is graded without it.";
 const G_OLD = 'In basketball and football a 2nd-half, 4th-quarter or rest-of-the-game market counts it too. Only a market that says regulation, 60 minutes, 3-way or 1X2 — and in hockey and baseball a market on one period or on some innings — is graded without it.';
@@ -19,22 +19,22 @@ const I1_RE = / — this margin holds the league's home edge, [^,()]+? (?:[+−-
 const I3_RE = /\. These team totals (?:already hold|do not hold) the league's home edge\./g;
 const I3_PTS = ". These team totals already hold the league's home edge.", I3_NOPTS = ". These team totals do not hold the league's home edge.";
 /** The system prompt's put-back (item 4). */
-const V1760S = t => String(t).split(G_NEW).join(G_OLD);
+const V1790S = t => String(t).split(G_NEW).join(G_OLD);
 /** (the review's fix round, B-2) The review is handed the reading's JSON whole, the picks' own stamp in it: BETS_V, 9 since "4th Qtr" is the
  *  quarter's own bet. The digit put back, that stamp alone and only from 9 to 8 (escaped or not: a request's text, or a user content). */
 const BETS_RE = /(\\*"betsV\\*":)9(?=[,}])/g;
 /** The user content's put-back (items 1–3); sport: the request's league, for item 2's clause (null: 1.70.12's NBA / WNBA / women's college
  *  clause — say the league wherever a men's college request can lack its model). */
-const V1760U = (t, sport = null) => String(t).replace(BETS_RE, '$18').replace(I1_RE, '').replace(I3_RE, '').split(HR2_NEW).join(HR_OLD(sport));
+const V1790U = (t, sport = null) => String(t).replace(BETS_RE, '$18').replace(I1_RE, '').replace(I3_RE, '').split(HR2_NEW).join(HR_OLD(sport));
 /** Both, for a whole request's JSON text. */
-const V1760 = (t, sport = null) => V1760U(V1760S(t), sport);
+const V1790 = (t, sport = null) => V1790U(V1790S(t), sport);
 /** How many times each item stands in a text: { i1, i2, i3pts, i3no, i4 }. */
 const items13 = t => { const s = String(t); return { i1: (s.match(I1_RE) || []).length, i2: s.split(HR2_NEW).length - 1, i3pts: s.split(I3_PTS).length - 1, i3no: s.split(I3_NOPTS).length - 1, i4: s.split(G_NEW).length - 1 }; };
 /* ---------- THE NUMBER MASK ----------------------------------------------------------------------------------------------------------------
  * [name, regex]. A regex is tried on each LINE of the user
  * content (never the system prompt, the schema or a setting); ONLY the digits inside its capture groups may differ — every other character
  * of the line, the signs, the words and the numbers outside the groups included, stays byte for byte. A line no regex matches is compared
- * whole. To list a line another part of 1.76.0 moves: add an entry, its groups around the moved numbers alone, with the part and the reason. */
+ * whole. To list a line another part of 1.79.0 moves: add an entry, its groups around the moved numbers alone, with the part and the reason. */
 const NUM = String.raw`\d+(?:\.\d+)?`;
 const IN_REVIEW = /"ref":"[A-Z]/; // (the review alone hands the picks with their refs: withRefs)
 const MASK = [
@@ -111,4 +111,4 @@ const eq13 = (x, y, live) => {
 /** Is this request (its kind, 1.70.12-or-older's JSON text) of a reading made in play? Asked in the order they were sent: from the first in-play
  *  reading on, its check, its picks and its review with it. → a function to call once a request. */
 const liveGate = () => { let live = false; return (k, y) => { if (k === 'reading' && /(?:^|\\n|")# LIVE NOW — /.test(y)) live = true; return live; }; };
-module.exports = { BETS_RE, NUM, MASK, digits, maskLine, sameText, LIVE_RE, eq13, liveGate, V1760, V1760S, V1760U, items13, G_NEW, G_OLD, HR2_NEW, HR_PTS, HR_NOPTS, I1_RE, I3_PTS, I3_NOPTS };
+module.exports = { BETS_RE, NUM, MASK, digits, maskLine, sameText, LIVE_RE, eq13, liveGate, V1790, V1790S, V1790U, items13, G_NEW, G_OLD, HR2_NEW, HR_PTS, HR_NOPTS, I1_RE, I3_PTS, I3_NOPTS };

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Self-check 5 (1.76.0 TA): the players' lines rebuilt from a finished game's plays (pline.js, through recon.js's { pb: true }) against
+// Self-check 5 (1.79.0 TA): the players' lines rebuilt from a finished game's plays (pline.js, through recon.js's { pb: true }) against
 // what Real's own boxes said.
 //   end  — at the end of N games a sport (evenly spaced over the split's TUNE ids, or --set=hold|all), each rebuilt column of each player
 //          against Real's final box: exact / within 1, per sport and column; and basketball's summed team columns (reb, ast, pf) against
