@@ -194,9 +194,9 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     check('1f teams: rebounds For 45 / Against 40 / Game 85; football touchdowns from the players\' lines (3, the defence\'s none); the NHL\'s power-play goals 50% × 4 = 2; soccer\'s cards yellow + red',
       tv('nba', 'reb', 'for') === 45 && tv('nba', 'reb', 'against') === 40 && tv('nba', 'treb', 'game') === 85 && tv('nfl', 'td', 'for') === 3 && tv('nhl', 'ppg', 'for') === 2
       && tv('soccer', 'crd', 'for') === 2 && tv('soccer', 'tcrd', 'game') === 4, { reb: tv('nba', 'reb', 'for'), td: tv('nfl', 'td', 'for'), ppg: tv('nhl', 'ppg', 'for'), crd: tv('soccer', 'tcrd', 'game') });
-    check('1g each sport\'s parts: NBA / football quarters and halves, men\'s college halves, the NHL\'s periods, soccer\'s halves, baseball\'s 1st inning and F5, tennis\'s 1st set; a baseball player has none',
-      S.SX_PARTS.nba.map(x => x.key).join() === 'full,q1,h1,q2,q3,q4,h2' && S.SX_PARTS.ncaam.map(x => x.key).join() === 'full,h1,h2' && S.SX_PARTS.nhl.map(x => x.label).join() === 'Full,1P,2P,3P'
-      && S.SX_PARTS.soccer.map(x => x.key).join() === 'full,h1,h2' && S.SX_PARTS.mlb.map(x => x.key).join() === 'full,i1,f5' && S.SX_PARTS.tennis[1].key === 's1'
+    check('1g each sport\'s parts: NBA / football quarters and halves, men\'s college halves, the NHL\'s periods, those with overtime, soccer\'s halves, baseball\'s 1st inning and F5, tennis\'s 1st set; a baseball player has none',
+      S.SX_PARTS.nba.map(x => x.key).join() === 'full,q1,h1,q2,q3,q4,h2,ot,g' && S.SX_PARTS.ncaam.map(x => x.key).join() === 'full,h1,h2,ot,g' && S.SX_PARTS.nhl.map(x => x.label).join() === 'Full,1P,2P,3P,OT,the game'
+      && S.SX_PARTS.soccer.map(x => x.key).join() === 'full,h1,h2,g' /* (1.74.0: overtime where the sport has it, and 'g' — the game by the clock, a part only with a stretch on —: never a list's own option) */ && S.SX_PARTS.mlb.map(x => x.key).join() === 'full,i1,f5' && S.SX_PARTS.tennis[1].key === 's1'
       && S.sxStats('mlb', 'p').every(s => !s.parts.length) && S.sxStats('mlb', 't', 'game').find(s => s.key === 'tot').parts.join() === 'i1,f5');
     const so = (sp, k, mk) => JSON.stringify(S.sxStatOf(sp, k, mk));
     check('1h a deep link\'s words: "1st Quarter Points" → points 1Q, "Points 1H" → 1H, "1st Period Shots on Goal" → SOG 1P, "PRA" and "Pts + Reb + Ast" alike, "2nd Half Rebounds"',
@@ -208,8 +208,8 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
       && S.sxStatOf('nba', 't', 'Point Spread').stat === 'mar' && so('soccer', 't', 'Total Corners') === '{"stat":"tcor","part":"full","lens":"game"}' && so('nba', 't', 'Rebounds') === '{"stat":"reb","part":"full"}'
       && S.sxStatOf('nfl', 't', 'Total Yards')?.stat === 'yds' && S.sxStatOf('soccer', 't', 'Both Teams To Score')?.stat === 'btts',
       [so('nba', 't', 'Total Points'), so('nba', 't', '1st Half Total Points'), so('soccer', 't', 'Total Corners'), so('nfl', 't', 'Total Yards')]);
-    check('1j words no pill reads: the rest of the game, a race, overtime, a part a stat isn\'t counted by (minutes 1Q), nonsense → none',
-      S.sxStatOf('nba', 'p', 'Points Rest of Game') === null && S.sxStatOf('nba', 't', 'Race to 20 Points') === null && S.sxStatOf('nba', 'p', 'Overtime Points') === null
+    check('1j words no pill reads: the rest of the game, a race, a part a stat isn\'t counted by (minutes 1Q), nonsense → none',
+      S.sxStatOf('nba', 'p', 'Points Rest of Game') === null && S.sxStatOf('nba', 't', 'Race to 20 Points') === null && S.sxStatOf('nba', 'p', 'Points (excluding OT)') === null /* (1.74.0: "Overtime Points" is one now) */
       && S.sxStatOf('nba', 'p', '1st Quarter Minutes') === null && S.sxStatOf('nba', 'p', 'Banana Splits') === null && S.sxPartIn('Points') === '' && S.sxPartIn('First 5 Innings Runs') === 'f5');
   }
 
@@ -472,7 +472,7 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     const sum8 = { v: 1, vw: 'all', np: 4, P: { 101: { t: '1', x: { 1: { pts: 4, fgm: 2, tpm: 0, ftm: 0, fta: 0 }, 2: { pts: 3, fgm: 1, tpm: 1, ftm: 0, fta: 0 }, 3: { pts: 3, fgm: 1, tpm: 0, ftm: 1, fta: 2 } } } }, N: {}, cov: null };
     const r8 = ['q1', 'q2', 'h1', 'h2'].map(p => S.sxValPart(st, 'nba', g8, sum8, '101', p));
     check('8a F5: 8 rebounds on his line and no running line of his in the feed — no number for any part ("didn\'t add up"), not 8 put in the 1st', r8.every(x => x.v === null && x.far === true), r8);
-    const sum8b = { ...sum8, N: { 101: { reb: { v: { 1: 3, 2: 3 }, a: [], last: 6, lp: 2, tail: [] } } } }, g8b = { sv: sv({ min: '30:00', pts: 10, reb: 7, fg: '4/9', '3fg': '1/3', fts: '1/2' }) };
+    const sum8b = { ...sum8, N: { 101: { reb: { w: [101, 3, 201, 3], l: 6, k: 201 } } } /* (1.74.0: counts by the minute — period 1, minute 1: 3 … —, the last of them and its minute) */ }, g8b = { sv: sv({ min: '30:00', pts: 10, reb: 7, fg: '4/9', '3fg': '1/3', fts: '1/2' }) };
     const r8b = S.sxValPart(st, 'nba', g8b, sum8b, '101', 'q2');
     check('8b …one rebound past his running line (the measured slip across a period\'s end): still placed, ≈ — 4 in the 2nd', r8b.v === 4 && r8b.ax === true && r8b.far === false, r8b);
     // N2: one stale play takes back the basket before it only
@@ -482,7 +482,7 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     const kept = S.sxPlaysOf({ plays: PLx }, 'nba').filter(p => p.type === 'FieldGoalMade').map(p => p.awayTeamScore);
     check('8c N2: a stale lower score drops the basket just before it (49), never every basket above it (47 kept)', kept.join() === '47,51', kept);
     // N4: a window of minutes
-    check('8d N4: "Points in first 3 minutes" is no stat of the explorer\'s (not Minutes)', S.sxStatOf('nba', 'p', 'Points in first 3 minutes') === null && S.sxStatOf('soccer', 't', 'Total Corners (40-60 mins)') === null && !!S.sxStatOf('nba', 'p', 'Points'), S.sxStatOf('nba', 'p', 'Points in first 3 minutes'));
+    check('8d N4: "Points in first 3 minutes" is never the whole game\'s points, nor Minutes (1.74.0: the first 3 minutes\' points); a window from the middle opens none', JSON.stringify(S.sxStatOf('nba', 'p', 'Points in first 3 minutes')) === '{"stat":"pts","part":"g","cw":"f","mn":3}' && S.sxStatOf('soccer', 't', 'Total Corners (40-60 mins)') === null && !!S.sxStatOf('nba', 'p', 'Points'), S.sxStatOf('nba', 'p', 'Points in first 3 minutes'));
     // N1: an answer too big to keep is held as failed
     check('8e N1: an answer too big to keep is not kept and is held a minute as failed — never read again at the next draw', nm('return false; // (its review, N1') && /if \(x == null \|\| !sxPut\(path, x,/.test(SRC));
     // the newest N read where more games are listed

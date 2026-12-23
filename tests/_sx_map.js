@@ -562,6 +562,12 @@ const MAP = {
     "lre": "Longest Reception Yards | Longest Reception (Yards)",
   },
 };
+/* 1.74.0 (the owner, Dec 23 2026: "can we add ot if the sport has it and also first xm last xm"): what read as `miss` and opens overtime or the game's first or last minutes now (the stretch itself: tests/v174_sx_time_unit.js). Taken out of its
+ * key's `miss` and put under the stat; a side's and the game's are two answers, each under its own key. What asks whether there is an overtime, who scores in it or when a goal comes stays a miss. */
+for (const [q, want, L] of [['nba|p|G', 'pts g', 'Points in 1st 5 Minutes'], ['nba|p|G', 'pts ot', 'Points OT'], ['nfl|t|NO', 'pts g', 'Points in 1st 5 Minutes'], ['nfl|t|game', 'tot g game', 'Points in 1st 5 Minutes'],
+  ['soccer|t|ARS', 'g g @0.5', 'Goal in First 15 Minutes | Goal in the First 10 Minutes'], ['soccer|t|game', 'tot g game @0.5', 'Goal in First 15 Minutes | Goal in the First 10 Minutes']]) for (const mk of L.split(' | ')) { const [sp, k] = q.split('|');
+  for (const key of new Set([q, `${sp}|${k}|*`])) { const D = MAP[key]; if (D && D.miss) D.miss = D.miss.split(' | ').filter(x => x !== mk).join(' | '); }
+  const D = (MAP[q] ||= {}); D[want] = D[want] ? `${D[want]} | ${mk}` : mk; }
 /** What a card asks, its words as tapped: [who (sport, p / t, position or team), market, the words → what opens: the side whose page it is (a team's own
  *  number, a win or a spread), stat, part, against, @line, o / u, np (the card's projection is no number of this stat); or miss]. "Over 1.5 → Over 0.5": the
  *  row's own line, then its safer one, which is the one tapped (the re-check: a safer line of 0.5 is 0.5, never the Yes of "2+ Hits"). "Total Points" filed under one
