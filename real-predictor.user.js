@@ -40300,7 +40300,7 @@ Answer with the JSON object described by the response format.`;
     const old = sxHeld(path);
     if (sxFly.has(path) || !sxOn() || Date.now() - (sxErr.get(path) || 0) < SX_RETRY) return old;
     const ctl = o.ctl || sxLook(), sig = ctl.signal; if (sig.aborted) return old;
-    const pr = sxHandGet(path, 'page', () => realGetRaw(path, { signal: sig, noKeep: true, ...(o.fixed ? { fixed: o.fixed } : {}) })) // (1.73.0: a side's results the model's look is reading are this page's too)
+    const pr = sxHandGet(path, () => realGetRaw(path, { signal: sig, noKeep: true, ...(o.fixed ? { fixed: o.fixed } : {}) }), sig) // (1.73.0: a side's results the model's look is reading are this page's too)
       .then(b => (b == null || sig.aborted ? null : parse(b, path)))
       .then(x => { if (sig.aborted) return; if (x == null || !sxPut(path, x, typeof ttl === 'function' ? ttl(x) : ttl)) sxErr.set(path, Date.now()); else sxErr.delete(path); },
         e => { if (isCancel(e) || sig.aborted) return; if (e && e.refused && o.onRefused) o.onRefused(e); sxErr.set(path, Date.now()); })
@@ -41202,18 +41202,22 @@ Answer with the JSON object described by the response format.`;
    * was measured to (tools/replay). No Claude call. It lives in this tab's memory and in sxPjNow's answer alone: never in cur.preds, storage, a tab of the panel, a card, the learner; a
    * reading saved takes its place at the next draw. */
   const SX_HAND_MS = 2 * 60000, SX_HAND_RE = /^\/teams\/\d+\/sport\/\w+\/(?:schedule|seasonfeed)\?season=\d+$/, SX_MD_KEEP = 6;
-  const sxHand = new Map(), sxMdMem = new Map(); // (path → { at, who, p }: an answer both want; a game's key → the model's inputs, slim)
+  const sxHand = new Map(), sxMdMem = new Map(); // (path → { at, sig, ok, p }: an answer both want; a game's key → the model's inputs, slim)
   let sxMdX0 = null, sxMd0 = null, sxPer0 = null, sxMdT = 0;
-  /** One answer of Real's that the model's look (`who` 'sx'), the page on screen ('page') and a reading's own gathering of the same game ('run') all want — a side's results and season —, read once:
-   *  whoever asks first asks for the others too. 🔍's are kept two minutes, a gathering taking one once; a gathering's while they are on their way (then its inputs are here: sxMdPut). One that failed,
-   *  or was dropped with its page, is asked again; and with ⚙ "Keep Real's answers" on, a gathering never takes the page's (not kept in the file, which holds every answer a reading used). */
-  function sxHandGet(p, who, ask) {
+  /** One answer of Real's that the model's look and the page on screen both want — a side's results and season —, read once and kept two minutes for the other. 🔍's own reads alone: a reading always
+   *  asks for itself, is handed nothing and waits for nothing here (what its gathering has landed comes by sxMdPut). A read joined is let go of at once when the page that joined it closes (sig), and
+   *  asked again by the one that joined when the page that asked it closes, or it fails or is given up (READ_LIMIT). */
+  function sxHandGet(p, ask, sig = null) {
     if (!SX_HAND_RE.test(p)) return ask();
     const now = Date.now(); for (const [k, h] of sxHand) if (now - h.at > SX_HAND_MS) sxHand.delete(k);
-    const h = sxHand.get(p); if (h && !(who === 'run' && h.who === 'page' && settings.keepAnswers === true)) { if (who === 'run') sxHand.delete(p); return h.p.then(b => (b == null ? ask() : b), () => ask()); }
-    const e = { at: now, who, p: Promise.resolve(ask()) }, off = () => { if (sxHand.get(p) === e) sxHand.delete(p); };
-    sxHand.set(p, e); e.p.then(b => { if (who === 'run' || b == null) off(); }, off); return e.p;
+    const h = sxHand.get(p); if (h && !(h.sig && h.sig.aborted && !h.ok)) return sxJoin(h, sig).then(b => (b == null ? ask() : b), e => { if (sig && sig.aborted) throw e; return ask(); });
+    const e = { at: now, sig, ok: false, p: Promise.resolve(ask()) }, off = () => { if (sxHand.get(p) === e) sxHand.delete(p); };
+    sxHand.set(p, e); e.p.then(b => { e.ok = b != null; if (b == null) off(); }, off); return e.p;
   }
+  const sxJoin = (h, sig) => new Promise((yes, no) => {
+    const S = [sig, h.ok ? null : h.sig].filter(Boolean), end = f => v => { for (const x of S) x.removeEventListener('abort', shut); f(v); }, shut = () => end(no)(cancelErr());
+    for (const x of S) x.addEventListener('abort', shut); h.p.then(end(yes), end(no));
+  });
   /** What the model needs of a game, kept (from a gathering — d as collect hands it on —, or slim already: `slim`), the fuller of what is kept and what came; the page drawn again. */
   function sxMdPut(key, sp, d, slim) {
     try {
@@ -41282,7 +41286,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** The model's number asked for: 🔍 opened, or a page of one of the game's sides drawn after a tap, on a game with no reading. What the tab holds needs no read; else what storage keeps of an earlier look;
    *  else the free look's own read at once (flRead — its rules, its once-a-game ask kept in storage), never waiting for its nine-second turn: this season's lists first, whose number in basketball is whole
-   *  as soon as they are in, and nothing a reading's gathering reads too is read twice (sxHandGet). With no key and ⚙ "Keep Real's answers" on, the panel's own gathering is the look. */
+   *  as soon as they are in, shared with the page's own reads (sxHandGet), never with a reading's: a gathering under way reads its own, and what it lands is used here (sxMdPut). With no key and ⚙ "Keep Real's answers" on, the panel's own gathering is the look. */
   function sxMdKick(sel, part) {
     try {
       const g = cur.game, sp = cur.sport, key = cur.key; if (!sxOn() || !g || !key || !FL_SPORTS.has(sp) || key !== `${sp}:${g.id}` || cur.offPage || isEnded(g) || (cur.preds && latestRec(cur.preds)) || pausedFor() > 0) return;
@@ -41292,7 +41296,7 @@ Answer with the JSON object described by the response format.`;
       const e = flEntry(key); if (e && e.x) return; // (kept by an earlier look, this tab's or another's: flMem has it now)
       if (!keyAny() && settings.keepAnswers === true) { raSoon(); return; }
       if (flBusy) { if (flBusy !== key && !sxMdT) sxMdT = setTimeout(() => { sxMdT = 0; sxMdKick(); }, 250); return; } // (another game's look under way: this one's as it ends)
-      flRead(key, sp, g.id, Date.now(), { game: g, get: p => sxHandGet(p, 'sx', () => realGetRaw(p)), on: x => sxMdPut(key, sp, x, 1) }).then(() => { if (view.sx && key === cur.key) sxKick(); }, () => { /* asked again by flDue's rule */ });
+      flRead(key, sp, g.id, Date.now(), { game: g, get: p => sxHandGet(p, () => realGetRaw(p)), on: x => sxMdPut(key, sp, x, 1) }).then(() => { if (view.sx && key === cur.key) sxKick(); }, () => { /* asked again by flDue's rule */ });
     } catch { /* the reading's own number, once it is in */ }
   }
   /** The newest reading of the game on screen and where that game stands → { rl, g, live, M (what was asked), H (whom its rows name — sxPjHim), lv() — the Projections tab's live numbers for it, asked only inside sxLend } |
@@ -41436,6 +41440,12 @@ Answer with the JSON object described by the response format.`;
     let x = +n.have + +n.more; if (s.kind === 'spread') { const nm = namesOf(by), w = ['a', 'h'].find(k => tkOf(nm, k) === n.who); if (!w) return null; if ((w === 'h') !== (String(sel.id) === String(N.g.homeTeamId))) x = -x; }
     return { x, by };
   }
+  /** (1.73.0, its review) A 2nd half or a 4th quarter that overtime counts in (sxOtIn), overtime next or on: what it has — the score now less the score it began at — and what the tracker still expects
+   *  of the game, all of it this part's → [away, home, over (overtime done with, and decided)] | null (the score it began at isn't known). */
+  function sxPjOt(part, N) {
+    const sp = N.rl.sport || cur.sport, w = partWin(partOf(part.toUpperCase()), sp), f = N.lv() && N.lv().fin, z = w && scoreAt(w[0], sp, N.rl, N.g); if (!z || !z.every(x => numOk(x)) || !f || !f.have || !f.more || !f.more.every(Number.isFinite)) return null;
+    return [...f.have.map((x, i) => x + f.more[i] - z[i]), /^(?:regulation|level)$/.test(endState(N.g, sp) || '') && !(f.more[0] + f.more[1] > 0)];
+  }
   /** A team's: the score's own (its points, both sides', the margin — a period's from the reading's score by part, else the panel's own period row), or a count of
    *  the reading's team numbers → [the reading's, on track for | null] | null. */
   function sxPjTeam(sel, s, part, lens, N) {
@@ -41446,6 +41456,7 @@ Answer with the JSON object described by the response format.`;
       const at = p => { const m = /^([hqpif])(\d)$/.exec(p), x = m && (P.period_points || []).find(y => { const o = partOf(y && y.period); return o && o.kind === m[1] && o.k === +m[2] && num(y.away) != null && num(y.home) != null; }); return x || null; };
       const prs = /^h/.test(part) && REG_PERIODS[sp] === 4 ? sxPers(sp, part).map(n => at(`q${n}`)) : [], gz = rl.gen && rl.gen.prd && rl.gen.prd[part.toUpperCase()], own = at(part);
       const R = own ? [own] : prs.length && prs.every(Boolean) ? prs : Array.isArray(gz) && num(gz[0]) != null && num(gz[1]) != null ? [{ period: part.toUpperCase(), away: +gz[0], home: +gz[1] }] : null; if (!R) return null;
+      if (N.live && sxOtIn(sp, part, 't') && (+g.period > (REG_PERIODS[sp] || 99) || endState(g, sp) === 'level')) { const z = sxPjOt(part, N), pj = R.reduce((t, x) => [t[0] + +x.away, t[1] + +x.home], [0, 0]); return [val(...pj), z ? val(z[0], z[1]) : null, !!z && z[2]]; }
       const now = x => { const y = N.lv() && N.lv().part(x); return !y ? null : y.state === 'done' ? y.got : y.state === 'live' ? (y.more.every(Number.isFinite) && y.have ? y.have.map((n, i) => n + y.more[i]) : null) : y.state === 'next' ? (y.proj && y.proj.every(Number.isFinite) ? y.proj : [+x.away, +x.home]) : null; }, S = N.lv() ? R.map(x => N.lv().part(x)) : [], idle = S.length && S.every(y => y && y.state === 'next');
       const sum = L => (L.every(Boolean) ? L.reduce((t, x) => [t[0] + x[0], t[1] + x[1]], [0, 0]) : null), L = idle ? null : sum(R.map(now));
       return [val(...sum(R.map(x => [+x.away, +x.home]))), L ? val(L[0], L[1]) : null, S.length > 0 && S.every(y => y && y.state === 'done')];
@@ -42017,12 +42028,12 @@ Answer with the JSON object described by the response format.`;
   /** (1.73.0) The same reads with this season's first: in basketball a side with three games this season is its own list's (hoopsModel), so with both lists and season pages in, the number
    *  is whole before last season's come → flLite's answer. */
   async function flFast(sport, game, tids, s, paths, get, on) {
-    const got = [], now = [1, 3, 4, 5].filter(i => i < paths.length); let said = false;
+    const got = [], now = [1, 3, 4, 5].filter(i => i < paths.length); let said = false, bad = false; // (its review: with a reading under way, one at a time — never both of Real's two places —, and none more once a side's results this season didn't come: there is no number without them)
     await pool([...now, 0, 2].map(i => async () => {
-      got[i] = await get(paths[i]);
+      if (bad) return; got[i] = await get(paths[i]); if ((i === 1 || i === 3) && !(got[i] && got[i].schedule)) bad = true;
       if (said || !HOOPS.has(sport) || !now.every(k => k in got)) return; said = true;
       const r = await flOf(sport, game, tids, s, got); if (r.x && tids.every(t => (r.x.sch[t] || []).filter(q => +q[0] === s).length >= 3)) on(r.x);
-    }), 2);
+    }), fgBusy() ? 1 : 2);
     const r = await flOf(sport, game, tids, s, got); if (r.x) on(r.x); return r;
   }
   /** What flLite's answers come to → { game, x } | { game, fail }. */
@@ -45049,7 +45060,7 @@ Answer with the JSON object described by the response format.`;
       let tag = tagFor(game, kind);
       if (had) { cur.phase = 'busy'; cur.step = tag ? tag + 'reading the game so far' : 'Updating'; render(); }
       let readAt = Date.now();
-      const get = (p, o) => { readBusyMark(); if (st) st.reads++; return sxHandGet(p, 'run', () => realGetRaw(p, o)); }; // (1.73.0: both sides' results the stat explorer's look has just read, or is reading, are this gathering's too — never read twice) // (1.28: readBusy — another tab's background reader waits while this gathers; a deep reading counts its reads)
+      const get = (p, o) => { readBusyMark(); if (st) st.reads++; return realGetRaw(p, o); }; // (1.28: readBusy — another tab's background reader waits while this gathers; a deep reading counts its reads)
       const data = await collect(target.id, target.sport, s => { meRun.step = tag + s; trayDraw(); if (scr()) { cur.step = tag + s; workDraw(); } }, { signal, get, plan, onSched: d0 => sxMdPut(myKey, target.sport, d0) }); // (1.73.0: onSched — the explorer's model number, while this reading is made) (1.63.16: the step's words in place — workDraw)
       if (plan.deep && data.live) { plan = { deep: false, mode: 'standard', why: 'in-game', lead: 0 }; meRun.plan = plan; if (cur.stages === myStages) cur.stages = null; myStages = null; spendHold(holdId, 0); holdId = null; } // (it started while it was gathered: never a deep in-game reading)
       let seeded = false;
