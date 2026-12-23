@@ -69,13 +69,13 @@ const count = (sel, gid, k, pers, lo = -1, hi = 1e9) => {
     await T('1e …a coming opponent not met yet is listed, with no games', () => { const x = opps(sel, { sea: 'cur', from: { opp: '9106' } }); return [!!x && x[0].tid === '9106' && x[0].next && x[0].n === (c1[9106] || 0) && !!x[0].key, x && x[0]]; }); }
 
   /* ======== 2. a player's periods from the read of his season's own plays (#2, #4) */
-  const LAST = [['nba', who('nba', 'F'), 'pts', 'q1', [1]], ['nba', who('nba', 'G'), '3pm', 'h2', [3, 4]], ['nhl', who('nhl', 'C'), 'sog', 'p1', [1]], ['nfl', who('nfl', 'WR'), 'reyds', 'h1', [1, 2]], ['soccer', who('soccer', 'F'), 'sh', 'h1', [1]]];
+  const LAST = [['nba', who('nba', 'F'), 'pts', 'q1', [1]], ['nba', who('nba', 'G'), '3pm', 'h2', [3, 4, 5] /* (1.74.0: the preview's NBA sides have overtime games now, and a basketball 2nd half counts overtime) */], ['nhl', who('nhl', 'C'), 'sog', 'p1', [1]], ['nfl', who('nfl', 'WR'), 'reyds', 'h1', [1, 2]], ['soccer', who('soccer', 'F'), 'sh', 'h1', [1]]];
   for (const [sp, sel, stat, part, pers] of LAST) await T(`2a #2 ${sp} ${stat} ${part}: every game of the season by the read of his own plays — no play feed of a game read —, each number this test's own count of the whole feed`, async () => {
     fresh(); const L = logOf(sel), want = L.map(r => count(sel, r.gameId, stat, pers)), r = await run(sel, { stat, part });
     return [J(V(r)) === J(want) && r.want === L.length && r.have === L.length && r.total === L.length && r.cap === 0 && r.more === 0 && r.one === true && owns() === 1 && feeds() === 0 && !r.games.some(g => g.ax), { v: V(r), want, own: owns(), feeds: feeds(), n: [r.have, r.want, r.total, r.more, r.one] }];
   });
   await T('2b …the stretches of the period by the clock from the same read, nothing more asked: the first, the last and the last 2 minutes are the whole feed\'s own', async () => {
-    fresh(); const sel = who('nba', 'F'), L = logOf(sel), bad = []; for (const [cw, lo, hi] of [['f', 360, 720], ['l', 0, 359], ['c', 0, 119]]) { const r = await run(sel, { stat: 'pts', part: 'q1', cw }), w = L.map(x => count(sel, x.gameId, 'pts', [1], lo, hi)); if (J(V(r)) !== J(w)) bad.push([cw, V(r), w]); }
+    fresh(); const sel = who('nba', 'F'), L = logOf(sel), bad = []; for (const [cw, lo, hi] of [['f', 360, 720], ['l', 0, 359], ['c', 0, 119]]) { const r = await run(sel, { stat: 'pts', part: 'q1', cw: cw === 'c' ? 'l' : cw, ...(cw === 'c' ? { mn: 2 } : {}) }) /* (1.74.0: the last 2 minutes are the last stretch with X = 2) */, w = L.map(x => count(sel, x.gameId, 'pts', [1], lo, hi)); if (J(V(r)) !== J(w)) bad.push([cw, V(r), w]); }
     const h = who('nhl', 'C'), r2 = await run(h, { stat: 'sog', part: 'p3', cw: 'l' }), w2 = logOf(h).map(x => count(h, x.gameId, 'sog', [3], 0, 599)); if (J(V(r2)) !== J(w2)) bad.push(['nhl', V(r2), w2]);
     return [!bad.length && owns() === 2 && !feeds(), { bad: bad.slice(0, 1), own: owns(), feeds: feeds() }];
   });
