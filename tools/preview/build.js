@@ -17,7 +17,7 @@
 //   node tools/preview/build.js [--only=view,view…] [--out=dir] [--phone | --desktop] [--jobs=4] [--audit] [--first-list] [--long-start] [--list [--json]]
 'use strict';
 const fs = require('fs'), path = require('path');
-const H = require('./harness.js'), FX = require('./fixtures.js'), A = require('./audit.js');
+const H = require('./harness.js'), FX = require('./fixtures.js'), A = require('./audit.js'), EV = require('./evening.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const args = process.argv.slice(2), opt = k => { const a = args.find(x => x === `--${k}` || x.startsWith(`--${k}=`)); return a == null ? null : a.includes('=') ? a.slice(a.indexOf('=') + 1) : true; };
@@ -246,6 +246,20 @@ V('icon-live', 'icn', '(1.79.0) The game in play: a green dot; under the mouse t
 V('icon-alert', 'icn', '(1.79.0) An alert while folded: an amber dot and its words under the mouse, on a phone a count.', true);
 V('icon-light', 'icn', '(1.79.0) The same in Real\'s light theme: every colour read from Real\'s page.', false);
 V('icon-noroom', 'icn', '(1.79.0) A window too low for one more item: the folded head on the page, as before.', false);
+// (1.80.0) the main screen (Tonight), on the made-up evening (evening.js): opened by the folded button on a page of Real's with no game
+V('home-tonight', 'hm', '(1.80.0) The main screen an hour before the first game: the day, the sports, the next games, what is different tonight, his saved lines, the lines.', true);
+V('home-lines', 'hm', '(1.80.0) The same, further down: the lines game by game, those on a long run folded to a count.', true);
+V('home-combo', 'hm', '(1.80.0) The same, further down: today\'s combo by plain counting, who is out, the teams.', true);
+V('home-live', 'hm', '(1.80.0) Games on: the scores, his saved lines in play with what each has and needs, the lines in play.', true);
+V('home-filter', 'hm', '(1.80.0) The filter open: who, the order, the stat, long runs.', true);
+V('home-long', 'hm', '(1.80.0) "Long runs" picked: those lines alone, what stands behind each, and the count of whether such runs lasted.', true);
+V('home-game', 'hm', '(1.80.0) One game picked: its two sides and all their lines.', true);
+V('home-quiet', 'hm', '(1.80.0) A day with no game: his saved lines\' next games, last night, when the next games are.', true);
+V('home-search', 'hm', '(1.80.0) The field tapped: tonight\'s games off the same list, the saved pages.', true);
+V('home-behind', 'hm', '(1.80.0) A line on a long run opened: the chart\'s page says it is one, and what was behind it.', true);
+V('home-wide', 'hm', '(1.80.0) The main screen at 780 px, in two columns.', false);
+V('edge-settings', 'edg', '(1.81) ⚙: the ★ lines sent to the owner\'s own server for alerts on their phone — the switch, what is sent, where it stands.', true);
+V('edge-stars', 'edg', '(1.81) "Your bets on this game" with a line that server can\'t count, and how many are on the phone.', true);
 
 if (opt('list') && opt('json')) { console.log(JSON.stringify(VIEWS)); process.exit(0); }
 if (opt('list')) { for (const v of VIEWS) console.log(`${v.name.padEnd(22)} ${v.phone ? 'desktop + phone' : 'desktop        '}  ${v.desc}`); process.exit(0); }
@@ -313,7 +327,7 @@ async function capture(S, name, o = {}) {
   if (!ser) { console.log(`   ✗ ${name} (${device}): the panel was not on the page`); manifest.push({ name, device, missing: true }); return; }
   const png = fileName(name, device, 'png'), html = fileName(name, device, 'html');
   await page.screenshot({ path: path.join(OUT, png) });
-  fs.writeFileSync(path.join(OUT, html), standalone(view, device, ser, S.screen));
+  { const h = standalone(view, device, ser, S.screen); fs.writeFileSync(path.join(OUT, html), S.evening ? S.evening.pics(h, p => `data:image/svg+xml,${encodeURIComponent(p)}`) : h); }
   if (AUDIT) { // (the live page as drawn, right after its capture — measured, nothing changed)
     try { audits.push({ view: name, device, area: view.area, m: await page.evaluate(A.measure, { hostId: o.auditHost || 'real-predictor' }) }); }
     catch (e) { audits.push({ view: name, device, area: view.area, m: { missing: true, error: String(e.message).slice(0, 200) } }); }
@@ -398,6 +412,38 @@ async function fndScenario(B, device) {
     if (wanted('find-ask', device)) { await type('the mayor'); await steady(); await capture(S, 'find-ask', { wait: 500 }); }
     if (wanted('find-own', device)) { await type('the mayor'); await steady(); await go('[data-act="sxPick"][data-i="0"]'); await go('[data-act="sxClose"]'); await type('the mayor'); await capture(S, 'find-own', { wait: 500 }); }
     if (device === 'desktop' && wanted('find-wide', device)) { await H.inRoot(S.page, r => { r.querySelector('.wrap').style.width = '780px'; r.querySelector('.card').style.width = '780px'; return true; }); await type(`${last(a)}`); await H.sleep(500); await type(`${last(a)} 3s`); await capture(S, 'find-wide', { wait: 600 }); }
+  } finally { await S.close(); }
+}
+/** (1.80.0) The main screen: a made-up evening answers for the whole of Real (evening.js), the page is one of Real's with no game on it, and the panel is opened by its folded button — in the side bar on a computer, round on a phone. */
+async function hmScenario(B, device) {
+  const desk = device === 'desktop', NOW = '2026-12-23T23:02:00Z', LIVE = '2026-12-24T00:52:00Z', fx = FX.makeGame({ sport: 'nba', id: 880401, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0: Date.parse(NOW) + HOUR });
+  const at = async (now, o, views) => {
+    if (!views.some(([n]) => wanted(n, device))) return; const W = EV.evening({ ...o, now }), S = await H.session(B, { device, games: [fx], store: { settings: { ...SETTINGS, auto: false }, sxSaved: EV.saved(W, { quiet: !!o.none }), ...EV.kept(o, ['2026-12-22T22:30:00Z', ...(now === LIVE ? ['2026-12-23T22:50:00Z'] : [])]), ...(o.store || {}) } }); S.evening = W; S.home = true; if (desk) S.rail = 'dark';
+    const q = sel => H.has(S.page, sel), tap = async sel => { if (!(await H.click(S.page, sel))) console.log(`   (the main screen: ${sel} not found)`); await H.sleep(700); };
+    try {
+      await S.open(fx, Date.parse(now) - Date.now()); const btn = () => S.page.evaluate(() => { const b = document.getElementById('real-predictor-button'); const e = b && b.shadowRoot && b.shadowRoot.querySelector('.b'); if (e) e.click(); return !!e; });
+      if (!(await H.until(() => (desk ? btn() : H.inRoot(S.page, r => { const h = r.querySelector('.wrap.shut .head'); if (h) h.click(); return !!h; })), 20000))) console.log('   (the main screen: no button to open it by)');
+      if (!(await H.until(() => H.inRoot(S.page, r => !!r.querySelector('[data-view="hm"]') && !r.querySelector('.hmp') && !r.querySelector('.hmr.sk')), 40000))) console.log('   (the main screen: not whole in 40 s)'); await H.sleep(1500);
+      for (const [n, f, scroll] of views) { if (f) await f(tap, S, q); await capture(S, n, { wait: 700, ...(scroll ? { scroll } : {}) }); }
+    } finally { await S.close(); }
+  };
+  await at(NOW, {}, [['home-tonight'], ['home-lines', null, /^Lines tonight/], ['home-combo', null, /^Today's combo/]]);
+  await at(LIVE, {}, [['home-live']]);
+  await at(NOW, {}, [['home-long', tap => tap('[data-act="hmQk"][data-v="long"]'), /what is behind each/]]);
+  await at(NOW, {}, [['home-filter', tap => tap('.hmfb')], ['home-game', async tap => { await tap('.hmfb'); await tap('.hmt'); }]]);
+  await at(NOW, {}, [['home-search', async (tap, S) => { await H.inRoot(S.page, r => { r.querySelector('[data-sx]').focus(); return true; }); await H.sleep(900); }]]);
+  await at(NOW, {}, [['home-behind', async (tap, S, q) => { await tap('[data-act="hmQk"][data-v="long"]'); await tap('.hmr.ln'); await H.until(() => q('.hmbh'), 20000); await H.sleep(800); }, /^Behind the run/]]);
+  await at('2026-12-23T18:05:00Z', { none: 1 }, [['home-quiet']]);
+  if (desk) await at(NOW, { store: { 'hm:o': { wide: true } } }, [['home-wide']]);
+}
+/** (1.81) The ★ lines told on the phone: the owner's own server stood in for (harness.js, S.edgeCant: which lines it says it can't count) and never asked for real. */
+async function edgScenario(B, device) {
+  const g = FX.makeGame({ sport: 'nba', id: 880461, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0 }), S = await H.session(B, { device, games: [g], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 }, edge: { key: `rk_${'made_up_'.repeat(4)}` } } }); let n = 0; S.edgeCant = () => n++ === 0;
+  try {
+    S.latency = 300; await S.open(g, 0); await H.until(async () => !!S.store['pred:nba:880461'], 90000); await waitIdle(S); await H.sleep(1500);
+    await tab(S, 'props'); await H.sleep(500); for (const i of [0, 1, 2]) { await H.inRoot(S.page, (r, k) => { const b = [...r.querySelectorAll('[data-act="mbTog"]:not(.on)')][k]; if (b) b.click(); return !!b; }, i); await H.sleep(500); }
+    await H.until(async () => !!(S.edgeSent && S.edgeSent.games.length && S.edgeSent.games[0].lines.length > 2), 12000); await H.sleep(1200); await tab(S, 'team'); await capture(S, 'edge-stars', { scroll: /Your bets on this game/ });
+    if (wanted('edge-settings', device)) { await H.click(S.page, '[data-act="settings"]'); await H.sleep(500); await capture(S, 'edge-settings', { scroll: /Send my ★ lines to Edge/ }); }
   } finally { await S.close(); }
 }
 /** (1.79.0) The schedule: a guard of tonight's NBA game with the search's words, his side's total, an NHL side with the widest letters for keys. */
@@ -979,6 +1025,8 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('multi', device)) jobs.push([`games list (${device})`, () => multiScenario(B, device)]);
     if (scenWanted('mlist', device)) jobs.push([`a 13-game list (${device})`, () => mlistScenario(B, device)]);
     if (scenWanted('mhome', device)) jobs.push([`many lists kept (${device})`, () => mhomeScenario(B, device)]);
+    if (scenWanted('hm', device)) jobs.push([`the main screen (${device})`, () => hmScenario(B, device)]); // (1.80.0)
+    if (scenWanted('edg', device)) jobs.push([`the ★ lines for the phone (${device})`, () => edgScenario(B, device)]); // (1.81)
     if (scenWanted('fnd', device)) jobs.push([`the search (${device})`, () => fndScenario(B, device)]); // (1.79.0)
     if (scenWanted('sch', device)) jobs.push([`the schedule (${device})`, () => schScenario(B, device)]); // (1.79.0)
     if (scenWanted('icn', device)) jobs.push([`the folded panel's button (${device})`, () => icnScenario(B, device)]); // (1.79.0)
