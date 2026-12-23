@@ -41756,9 +41756,10 @@ Answer with the JSON object described by the response format.`;
     return { s: past >= n1 ? 'done' : past < n0 || (past === n0 && at === n0 && n0 > 0) ? 'next' : 'on', n0, n1, at };
   }
   /** The score [away, home] after the first n regulation periods, as the panel knows it: the score now when the game stands right there, else Real's period rows by the panel's own rule on when
-   *  they can be trusted (scoreAt, rowsBehind) | null. */
+   *  they can be trusted (scoreAt, rowsBehind), else — a game with no reading, whose box the panel doesn't read — the score as this tab saw it at that break (sxPerAt) | null. */
   function sxScAt(g, sp, n, at) {
-    const R = REG_PERIODS[sp] || 0, now = [+g.awayTeamScore || 0, +g.homeTeamScore || 0], rw = () => { const x = scoreAt(n / R, sp, cur.preds ? latestRec(cur.preds) : null, g); return x && x.every(Number.isFinite) ? x.map(Number) : null; }; if (n <= 0) return [0, 0];
+    const R = REG_PERIODS[sp] || 0, now = [+g.awayTeamScore || 0, +g.homeTeamScore || 0], rw = () => { const x = scoreAt(n / R, sp, cur.preds ? latestRec(cur.preds) : null, g); return x && x.every(Number.isFinite) ? x.map(Number) : sxPerAt(sp, n) || (sxPer0 && sxPer0.key === cur.key && sxPer0.cum.get(n)) || null; }; // (…and at the final still)
+    if (n <= 0) return [0, 0];
     if (n === at && !(n === R && playedOut(g))) return now; if (n < R || !playedOut(g)) return rw();
     return cur.finalBox === cur.key ? partsScore(cur.livePeriods, R, sp) || now : at === R ? now : rw(); // (the final: with overtime played Real's rows say regulation's)
   }
@@ -41778,7 +41779,7 @@ Answer with the JSON object described by the response format.`;
     const fin = playedOut(g); if (!fin && !isLive(g)) return null;
     const team = sxTeamSel(sel), id = String(sel.id), lens = team ? q.lens || 'for' : null, pos = team ? '' : sxPosOf.get(`${sp}:${id}`) || sel.pos || '', s = sxStatBy(sp, team ? 't' : 'p', lens, q.stat, pos); if (!s || (s.kind === 'bin' && !fin)) return null;
     const A = String(g.awayTeamId), H = String(g.homeTeamId), R = REG_PERIODS[sp] || 0, per = +g.period || 0, whole = !q.part || q.part === 'full', P = whole ? (sp === 'soccer' && per > R ? { s: 'done', n0: 0, n1: R, at: 0 } : null) : s.parts.includes(q.part) ? sxPartSt(g, sp, q.part) : null; if (!whole && !P) return null; // (soccer's extra time is in no line of the match)
-    const ot = !!P && !whole && P.n1 === R && (per > R || (!fin && endState(g, sp) === 'level')) && typeof sxOtIn === 'function' && sxOtIn(sp, q.part, team ? 't' : 'p'), st = !P ? (fin ? 'done' : 'on') : ot ? (fin ? 'done' : 'on') : P.s, row = team ? null : (Array.isArray(cur.liveBox) ? cur.liveBox : []).find(b => b && String(pidOf(b)) === id);
+    const ot = !!P && !whole && P.n1 === R && (per > R || (!fin && endState(g, sp) === 'level')) && sxOtIn(sp, q.part, team ? 't' : 'p'), st = !P ? (fin ? 'done' : 'on') : ot ? (fin ? 'done' : 'on') : P.s, row = team ? null : (Array.isArray(cur.liveBox) ? cur.liveBox : []).find(b => b && String(pidOf(b)) === id);
     if (team ? id !== A && id !== H : !row || row.didNotPlay) return null; const home = team ? id === H : String(row.teamId ?? row.team?.id) === H; let v = null, box = !team;
     if (st === 'next') v = null;
     else if (!team) { // (a part's: his box less his box at the break it began after)
@@ -43108,7 +43109,7 @@ Answer with the JSON object described by the response format.`;
     const every = { ...qe, opp: 'all' }; let wide = null; if (vs && line != null && have && ((part === 'full' && (k === 'p' || (st && st.src === 'sc'))) || (ser && ser.one) || P0.in.has(sk(every)))) { try { const S = ask(every), L0 = S && S.st === 'ok' && !(+S.busy > 0) && Array.isArray(S.games) ? S.games.filter(g => g && g.gid != null) : [], L = S && +S.cap > 0 ? L0.slice(0, +S.cap) : L0, c = L.length ? sxCalc(L, line, side, kind, nxTid) : null; if (c) wide = { w: c.w, n: Math.max(+S.total || 0, L0.length), got: L.length, h: sxMeetRec(S, L, L0, nxTid, line, side, kind, qe, k) }; } catch { wide = null; } }
     const h2h = calc && nxTid != null ? (vs ? (q.opp === 'h2h' ? { r: calc.w.all } : wide && wide.h) : sxMeetRec(ser, pool, games, nxTid, line, side, kind, qe, k)) : null;
     let pace = null; if (cwin.length && !busy) { try { pace = sxPace(sel, { ...qe, ...(grow ? { pn: cap === 10 ? undefined : cap } : {}), win: W[2] && !vs ? W[0] : 'szn' }) || null; } catch { pace = null; } } // (over the games on the chart)
-    const m = { q, qe, sel, sp, k, lens, ent, card, stats, st, kind, parts, part, cwin, cw, cwl, pace, ser, games, pool, cap, total, grow, prog: wait || ser, have, busy, none, fill, one, can: sxCan(sel), snaps, line, side, oppTid, nxTid, vs, calc, wide, h2h, own, W, cg, flt, opl: (() => { try { const L = typeof sxOpps === 'function' ? sxOpps(sel, qe) : null; return Array.isArray(L) ? L : []; } catch { return []; } })() }; Object.assign(m, sxTnM(m)); // (opl: every opponent of the season, the engine's list)
+    const m = { q, qe, sel, sp, k, lens, ent, card, stats, st, kind, parts, part, cwin, cw, cwl, pace, ser, games, pool, cap, total, grow, prog: wait || ser, have, busy, none, fill, one, can: sxCan(sel), snaps, line, side, oppTid, nxTid, vs, calc, wide, h2h, own, W, cg, flt, opl: (() => { try { const L = sxOpps(sel, qe); return Array.isArray(L) ? L : []; } catch { return []; } })() }; Object.assign(m, sxTnM(m)); // (opl: every opponent of the season, the engine's list)
     if (uses.size) sxKeep = uses; // (1.73.0: every list this draw asked for is the page's, and stays in memory with it — the engine keeps the last one asked)
     return { ...m, ...sxPjM(m) };
   }
@@ -43125,8 +43126,7 @@ Answer with the JSON object described by the response format.`;
    *  the card the page was opened from brought one.) The panel's own projection of the stat on screen → { pv: the reading's number — the
    *  card's own where the page is still on it —, pl: in play, where it is on track to end now, po: what it came to where that part is over,
    *  by: the reading the card is priced by now, where that is another than its own, proj: where the dotted line stands (on track now, else the reading's; none once
-   *  over, none on a stretch of a period; 1.73.0, #23: nor "on track" for a player who is out of the game), src: whose number it is — 'reading', or with none of this game the panel's own scoring 'model', or a 'quick' estimate from
-   *  his games —, pjN: the name to say it by, pjWarn: what to say of it, why: 'none' | 'whole' where the panel has a reading of this very game that surely has no number for this }. */
+   *  over, none on a stretch of a period; 1.73.0, #23: nor "on track" for a player who is out of the game), src: whose number it is — 'reading', or with none of this game the panel's own scoring 'model' —, pjN: the name to say it by, pjWarn: what to say of it, why: 'none' | 'whole' where the panel has a reading of this very game that surely has no number for this }. */
   function sxPjM(m) {
     const f = m.q.from, on = m.cw !== 'full', qp = m.st && m.kind !== 'bin' ? { stat: m.st.key, lens: m.lens, part: m.part, card: m.own ? sxCardOf(f) : null } : null, P = (() => { try { return qp && sxProjOf(m.sel, qp); } catch { return null; } })() || null, s = on ? null : m.snaps.find(x => x.k === 'proj');
     const mine = m.own && !f.miss && sxOk(f.proj); if (!mine && P && P.over && sxOk(P.live) && sxOk(P.v) && Math.abs(P.live - P.v) < 0.05) return { pv: null, pl: null, po: null, pjSrc: 'reading', pjN: '', pjWarn: '', by: '', proj: null, why: '', late: 1 }; // (1.73.0, #46: a reading made once the half was over says what it came to — that is no projection, and tonight's line says it already)
@@ -43447,9 +43447,9 @@ Answer with the JSON object described by the response format.`;
   /** (1.73.0, #24) A team's key as a link to its page. */
   const sxLkHtml = (id, key, n, t) => `<button class="lnk sxlk" data-act="sxLk" data-v="t" data-id="${esc(id)}" data-k="${esc(key)}"${n ? ` data-n="${esc(n)}"` : ''} title="${esc(n || key)}: their numbers">${esc(t || key)}</button>`;
   /** (1.73.0, #25) A team's players: the button in its row, and the list it opens — each a link to his page. */
-  const sxPlHtml = m => (m.k === 't' && m.can.lens && typeof sxRoster === 'function' ? `<button class="btn sxsw" data-act="sxPl" aria-expanded="${!!m.q.pl}">Players ${m.q.pl ? '▾' : '▸'}</button>` : '');
+  const sxPlHtml = m => (m.k === 't' && m.can.lens ? `<button class="btn sxsw" data-act="sxPl" aria-expanded="${!!m.q.pl}">Players ${m.q.pl ? '▾' : '▸'}</button>` : '');
   function sxPlsHtml(m) {
-    if (m.k !== 't' || typeof sxRoster !== 'function') return ''; const tid = String(m.sel.id); let L; try { L = sxRoster(m.sp, tid); } catch { L = null; } const P = (Array.isArray(L) ? L : []).filter(x => x && x.id != null && x.n);
+    if (m.k !== 't') return ''; const tid = String(m.sel.id); let L; try { L = sxRoster(m.sp, tid); } catch { L = null; } const P = (Array.isArray(L) ? L : []).filter(x => x && x.id != null && x.n);
     return P.length ? `<div class="fc sxtm" role="group" aria-label="Players">${P.map(x => `<button data-act="sxLk" data-v="p" data-id="${esc(x.id)}" data-n="${esc(x.n)}" data-t="${esc(tid)}"${m.card && m.card.key ? ` data-k="${esc(m.card.key)}"` : ''}${x.pos ? ` data-p="${esc(x.pos)}"` : ''}>${esc(x.n)}${x.pos ? ` <span class="dim">${esc(x.pos)}</span>` : ''}</button>`).join('')}</div>` : `<div class="dim small sxtm">${L === undefined ? esc(sxWhy() || 'Reading the roster on Real…') : L === null ? `Real didn't answer.${sxAgainHtml(true)}` : 'Real lists no players here.'}</div>`;
   }
   /** The reading's chance as a ring, in the pick cards' own colour for it: the panel's number, nothing else. */
@@ -43493,10 +43493,10 @@ Answer with the JSON object described by the response format.`;
   /** (1.72.0) The reading's number for the stat on screen, whatever the page was opened from — no ring: it is no bet anyone made —, in play where it is
    *  on track to end with the reading's own beside it; a period's is said as the period's. Where the panel has a reading of this very game
    *  and no number for this, one line saying so (as high as the tile: no tab moves under a finger as the stats are looked through). */
-  function sxPjTile(m) { // (1.73.0: with no reading of the game the number is the panel's own model's, or a quick estimate — named as that, never "the reading")
+  function sxPjTile(m) { // (1.73.0: with no reading of the game the number is the panel's own model's — named as that, never "the reading")
     const at = m.part === 'full' ? '' : ` in ${m.cw === 'full' ? '' : 'all of '}${sxPartLab(m.sp, m.part)}`, of = m.kind === 'spread' ? at : ` ${sxStW(m)}${at}`, up = t => t[0].toUpperCase() + t.slice(1);
     if (m.pv == null || m.kind === 'bin') return m.why ? `<div class="sxrt n"><span>${esc(sxWhyW(m))}</span></div>` : '';
-    if (m.pjSrc !== 'reading') { const n = m.pjN || (m.pjSrc === 'model' ? 'Panel\'s model' : 'Quick estimate from his games'), L = [m.po != null ? `it came to ${sxPjW(m, m.po)}` : m.pl != null ? sxOnW(m, m.pl) : m.pjSrc === 'quick' ? '' : sxGapW(m, m.pv), m.pjWarn].filter(Boolean); return `<div class="sxrt n"><div><b>${esc(`${n}: ${sxPjW(m, m.pv)}${of}`)}</b>${L.length ? `<span>${esc(L.join(' · '))}</span>` : ''}</div></div>`; }
+    if (m.pjSrc !== 'reading') { const n = m.pjN || 'Panel\'s model', L = [m.po != null ? `it came to ${sxPjW(m, m.po)}` : m.pl != null ? sxOnW(m, m.pl) : sxGapW(m, m.pv), m.pjWarn].filter(Boolean); return `<div class="sxrt n"><div><b>${esc(`${n}: ${sxPjW(m, m.pv)}${of}`)}</b>${L.length ? `<span>${esc(L.join(' · '))}</span>` : ''}</div></div>`; }
     const [a, b] = m.po != null ? [`The reading projected ${sxPjW(m, m.pv)}${of}`, `it came to ${sxPjW(m, m.po)}`] : m.pl != null ? [up(sxOnW(m, m.pl, of)), `the reading: ${sxPjW(m, m.pv)}`] : [`The reading projects ${sxPjW(m, m.pv)}${of}`, sxGapW(m, m.pv)];
     return `<div class="sxrt n"><div><b>${esc(a)}</b>${b ? `<span>${esc(b)}</span>` : ''}</div></div>`;
   }
@@ -43675,8 +43675,8 @@ Answer with the JSON object described by the response format.`;
     if (pv != null) return m.po != null ? (on ? '' : `${sxPjBy(m)}: ${sxPjW(m, pv)}, it came to ${sxPjW(m, m.po)}`) : m.pl != null ? `dotted: ${sxOnW(m, m.pl)}${on ? '' : ` (${sxPjBy(m)}: ${sxPjW(m, pv)})`}` : `dotted: ${sxPjOf(m)}, ${sxPjW(m, pv)}`;
     return m.why && sxCardOn(m) ? `no dotted line: ${sxWhyW(m).replace(/^./, c => c.toLowerCase())}` : '';
   }
-  /** (1.73.0) Whose projection it is, in a sentence: the reading's, or with none of this game the panel's own scoring model's or a quick estimate from his games. */
-  const sxPjBy = m => (m.pjSrc === 'model' ? 'the panel\'s model' : m.pjSrc === 'quick' ? 'a quick estimate' : 'the reading'), sxPjOf = m => (m.pjSrc === 'quick' ? 'a quick estimate from his games' : `${sxPjBy(m)}'s projection`), sxUp = t => t[0].toUpperCase() + t.slice(1);
+  /** (1.73.0) Whose projection it is, in a sentence: the reading's, or with none of this game the panel's own scoring model's. */
+  const sxPjBy = m => (m.pjSrc === 'model' ? 'the panel\'s model' : 'the reading'), sxPjOf = m => `${sxPjBy(m)}'s projection`, sxUp = t => t[0].toUpperCase() + t.slice(1);
   /** (1.71.2, F37 / F43) What the page's short words mean and what can be tapped: the panel's own explainer, folded after its first minutes.
    *  1.71.3 (F31): the colours, the card's and the reading's chips and a push's grey too — they were on hover only. */
   function sxExHtml(m) {
