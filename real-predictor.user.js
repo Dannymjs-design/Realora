@@ -41082,6 +41082,7 @@ Answer with the JSON object described by the response format.`;
           return val(i);
         });
         mtBusy = mt4.some(i => asked.has(i) && !(asked.get(i) && sxState(asked.get(i)) === 'err'));
+        if (failed && failed === want - have && !games.some((g, i) => i < want && !asked.has(i) && !sxNil(s, sp, g, cw))) { have = 0; for (let i = 0; i < want; i++) out[i] = { ...out[i], v: null }; failed = want; } // (none of the reads came: his noughts alone would be a chart of "never")
         const gone = want - have; busy = gone - failed; one = !!own && !own.wait && A.every((a, i) => a && (own.by.has(games[i].gid) || sxNil(s, sp, games[i], cw))); if (nno) base.noFeed = nno;
         for (let i = N; i < total; i++) if (open(i) && !asked.has(i)) more++;
         notes.unshift(`${WL} from Real's play-by-play of the last ${want} game${want === 1 ? '' : 's'}${gone > 0 ? ` (${have} read${failed && failed === gone ? '' : ' so far'})` : ''}${nax ? ` · ${nax} ≈` : ''}${nfar ? ` · ${nfar} didn't add up` : ''}${nclk ? ` · ${nclk === 1 ? "1 game's plays have" : `${nclk} games' plays have`} no clock` : ''}${nno ? ` · Real has no play-by-play for ${nno} of these games` : ''}`);

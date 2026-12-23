@@ -113,6 +113,9 @@ const count = (sel, gid, k, pers, lo = -1, hi = 1e9) => {
   await T('3b #78 a game he had none in is 0 in every part with nothing read', async () => {
     fresh(); const sel = who('nba', 'C', 1), L = logOf(sel), z = L.filter(x => cell(x, 'ast') === 0).length, r = await run(sel, { stat: 'ast', part: 'q2', pn: 'all' }); return [z > 2 && feeds() === L.length - z && r.have === L.length && r.games.every((g, i) => cell(L[i], 'ast') !== 0 || g.v === 0), { z, feeds: feeds(), n: L.length }];
   });
+  await T('3b2 guard: …but where none of the reads came, his noughts alone are not drawn as a season of nothing: no number, and the page is told the period failed', async () => {
+    fresh(); const sel = who('nba', 'C', 1); tamper = p => (/\/feed\?/.test(p) ? { st: 500, body: {} } : undefined); const r = await run(sel, { stat: 'ast', part: 'q2' }); return [r.have === 0 && r.busy === 0 && r.failPart === true && V(r).every(v => v == null) && r.want >= 10, [r.have, r.want, r.busy, r.failPart, V(r)]];
+  });
   await T('3c #7 the games against the coming opponent are read along with the newest ones: every one of them (2 here, the 5th and the 14th game back), as rows — and [] where there was none yet, null while one is missing', async () => {
     fresh(); const sel = who('nba', 'F'), L = logOf(sel), nx = String(DEEP.nba.h.id), at = L.map((x, i) => (String(x.opponentTeamId) === nx ? i : -1)).filter(i => i >= 0), r = await run(sel, { stat: 'ast', part: 'q1', from: { opp: nx } }), none = await run(sel, { stat: 'ast', part: 'q1', from: { opp: '99999' } });
     tamper = p => (p.includes(`/games/${L[at[1]].gameId}/`) ? { st: 500, body: {} } : undefined); const bad = await run(sel, { stat: 'reb', part: 'q1', from: { opp: nx } });
