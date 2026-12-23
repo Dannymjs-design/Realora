@@ -176,7 +176,7 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     // (1.70.4: 1.28's "every Real tab loads Tampermonkey's copy of all this — it keeps working, tabs just open slower" was wrong past
     //  64 MB — Tampermonkey hands the script its whole storage in one message and Chrome refuses one over 64 MiB, so the panel
     //  never starts. Past STORE_WARN (54 MB as Tampermonkey hands it over) both 📈 and ⚙ now say so.)
-    check('above the warning: 📈 and ⚙ say it is close to what Tampermonkey can start the panel with', /300 MB as Tampermonkey hands it over is close to what it can start the panel with \(about 58\.1 MB, beside the script itself\)/ /* (59.1 before 1.71.2: STORE_CODE 9 MB, the script being 6 MB as sent) */.test(txt(S2.storeHtml())) && !/it keeps working, tabs just open slower/.test(txt(S2.storeHtml())) && /^300 MB \(details in 📈\) — close to what Tampermonkey can start the panel with$/.test(S2.storeTotalTxt()), S2.storeTotalTxt());
+    check('above the warning: 📈 and ⚙ say it is close to what Tampermonkey can start the panel with', /300 MB as Tampermonkey hands it over is close to what it can start the panel with \(about 57\.1 MB, beside the script itself\)/ /* (59.1 before 1.71.2, 58.1 before 1.81: STORE_CODE 10 MB, the script being 7 MB as sent) */.test(txt(S2.storeHtml())) && !/it keeps working, tabs just open slower/.test(txt(S2.storeHtml())) && /^300 MB \(details in 📈\) — close to what Tampermonkey can start the panel with$/.test(S2.storeTotalTxt()), S2.storeTotalTxt());
     S2.cur.phase = 'busy';
     check('never measured while a reading is being made', S2.storeMeasure() === false);
     // slices: 25 keys a slice, on the page's own timer
