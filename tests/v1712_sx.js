@@ -130,6 +130,7 @@ async function run(B, device) {
     // F23: out of the search by its own ‹ (1.73.0, #42: after "See …" one ‹ is the first side again, the next the panel)
     await go('[data-act="sxClose"]'); const one = await q(r => (r.querySelector('.sxh b') || {}).innerText); check(`${D} #42: ‹ after the other side is the first side, as it was`, one === tot.h, one);
     await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(400); await go('[data-act="sxOpen"]');
+    if (await H.has(S.page, '.sxh')) await go('[data-act="sxClose"]'); // (1.74.0, #30, moved: 🔍 tapped again is the page as it was left; ‹ from it the search)
     const bk = await q(r => { const b = r.querySelector('.sxbar [data-act="sxClose"]'); if (!b) return false; b.click(); return true; }); await H.sleep(400);
     check(`${D} F23: the search has its own ‹, back to the panel`, bk && await q(r => !r.querySelector('[data-view="sx"]')));
   } catch (e) { errs.push(`${device}: ${String((e && e.stack) || e).split('\n').slice(0, 2).join(' ')}`); }

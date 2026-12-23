@@ -44216,14 +44216,14 @@ Answer with the JSON object described by the response format.`;
       if (k === 'Spread' || k === 'Total') for (const e of el.querySelectorAll('.lr > .ll')) { const s = String(e.textContent || '').trim(); if (isLn(s) && !e.closest(off)) line(e, s); }
       for (const v of el.querySelectorAll('.v, .v > .ts, .lhd > b')) {
         if (v.closest(off)) continue;
-        for (const n of [...v.childNodes]) { if (n.nodeType !== 3) continue; const s = n.data, w = s.trim(); if (!w) continue; if (isLn(w)) line(sxWrap(n, s.indexOf(w), w.length), w); else if (keys.includes(w)) mark(sxWrap(n, s.indexOf(w), w.length), 'sxn', { t: { team: w, market: mk === 'Moneyline' ? mk : '' }, rec, kind: 't', pk: '' }, tip); }
+        for (const n of [...v.childNodes]) { if (n.nodeType !== 3) continue; const s = n.data, w = s.trim(); if (!w) continue; if (isLn(w)) line(sxWrap(n, s.indexOf(w), w.length), w); else if (keys.includes(w)) mark(sxWrap(n, s.indexOf(w), w.length), 'sxhk', { t: { team: w, market: mk === 'Moneyline' ? mk : '' }, rec, kind: 't', pk: '' }, tip); }
       }
     }
     // the sides' keys in the short lines that name them: the game's own row, the LIVE line's score, a period's projected score, a tile's small print, a poll's question
-    for (const e of B.querySelectorAll('.gamerow > .game, .live > .sc, .prr > .dim, .tile .ts, .tile .tpush b, .tile > .v, .tile > .v > .dim, .rp .lbl > b, .lbhit > .hc')) { if (e.closest(off)) continue; for (const x of keys) for (const n of [...e.childNodes]) { const i = n.nodeType === 3 ? sxKeyAt(n.data, x) : -1; if (i >= 0) { mark(sxWrap(n, i, x.length), 'sxn', { t: { team: x, market: '' }, rec, kind: 't', pk: '' }, tip); break; } } }
+    for (const e of B.querySelectorAll('.gamerow > .game, .live > .sc, .prr > .dim, .tile .ts, .tile .tpush b, .tile > .v, .tile > .v > .dim, .rp .lbl > b, .lbhit > .hc')) { if (e.closest(off)) continue; for (const x of keys) for (const n of [...e.childNodes]) { const i = n.nodeType === 3 ? sxKeyAt(n.data, x) : -1; if (i >= 0) { mark(sxWrap(n, i, x.length), 'sxhk', { t: { team: x, market: '' }, rec, kind: 't', pk: '' }, tip); break; } } }
     for (const e of B.querySelectorAll('.lbhit > .hc')) for (const n of [...e.childNodes]) { const x = n.nodeType === 3 ? [...L.keys()].find(y => n.data.includes(y)) : null; if (x) { mark(sxWrap(n, n.data.indexOf(x), x.length), 'sxn', { ...L.get(x), kind: 'p', pk: '' }, tip); break; } } // (the lines that came, in one row)
     // names standing by themselves: a poll's options and picks, the names in bold
-    for (const e of B.querySelectorAll('.rpo > span:first-child, b')) { const s = e.textContent; if (!s || s.length > 60) continue; const c = nameOf(s); if (c && !e.closest(off) && !e.querySelector('[data-act]') && !e.closest('.tbl')) mark(e, 'sxn', c, tip); }
+    for (const e of B.querySelectorAll('.rpo > span:first-child, b')) { const s = e.textContent; if (!s || s.length > 60) continue; const c = nameOf(s); if (c && !e.closest(off) && !e.querySelector('[data-act]') && !e.closest('.tbl')) mark(e, c.kind === 't' ? 'sxhk' : 'sxn', c, tip); } // (.sxn is a player's name, .sxhk a side's)
     // the Projections tables
     for (const e of B.querySelectorAll('.tbl')) { const h = e.querySelector('thead th'); if (h && /^(?:Player|Score by part|Team numbers)$/.test(String(h.textContent || '').trim())) { e.classList.add('sxtc'); e.dataset.act = 'sxFrom'; e.dataset.sxtb = ''; } }
   }
