@@ -39,6 +39,9 @@ async function run(B, device) {
     check(`${D} F4: "Away ×" beside the answer, on screen where the filter was picked`, had && !!chip && /Away ×/.test(chip.t) && chip.on, chip);
     check(`${D} (1.71.3) the list just used keeps the focus as the page is drawn again`, await q(r => !!r.activeElement && r.activeElement.matches('select[data-sxf="venue"]') && r.activeElement.value === 'away'), await q(r => (r.activeElement || {}).outerHTML?.slice(0, 80)));
     await go('.sxaf button'); check(`${D} …and a tap takes it off`, await q(r => !r.querySelector('.sxaf')));
+    // (1.77.0, its review 1) the star, tapped in the page: it says "Saved" at once, and "Save" again on a second tap (the page wasn't drawn again: a second tap let go what had just been kept, with the button saying "Save" all along)
+    { const say = () => q(r => { const b = r.querySelector('.sxsv'); return b ? `${b.innerText.trim()} ${b.getAttribute('aria-pressed')}` : ''; }), a = await say(); await H.click(S.page, '.sxsv'); await H.sleep(700); const b = await say(), n = (S.store.sxSaved || []).length; await H.click(S.page, '.sxsv'); await H.sleep(700); const c = await say();
+      check(`${D} (1.77.0, its review) the star says what a tap did: Save, Saved, Save`, a === 'Save false' && b === 'Saved true' && c === 'Save false' && n === 1 && !(S.store.sxSaved || []).length, [a, b, c, n]); }
     { const bad = await touch(); check(`${D} (1.71.3, F41) no two labels of a chart touch, each chart as wide as its card`, !bad.length, bad.slice(0, 6)); }
     // (1.71.3, F43 / F45) a press keeps its place: the focus on the side just pressed, the answer said once to a screen reader
     { const s = await q(r => { const b = r.querySelector('[data-act="sxSide"][data-v="u"]'), o = b && b.getAttribute('aria-pressed') === 'true' ? r.querySelector('[data-act="sxSide"][data-v="o"]') : b; o.focus(); o.click(); return o.dataset.v; }); await H.sleep(250); await steady();

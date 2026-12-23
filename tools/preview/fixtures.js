@@ -547,7 +547,8 @@ const LINE_AT = { nba: [226, 12, 0.3], wnba: [171, 10, 0.3], ncaam: [153, 12, 0.
 function lineOf(sport, g) {
   const L = LINE_AT[sport]; if (!L || g.post) return { overUnder: null, pointSpread: null };
   const r = rng(+g.id * 31 + 7), tot = g.homeTeamScore + g.awayTeamScore, mar = g.homeTeamScore - g.awayTeamScore, h = x => Math.round(x * 2) / 2, push = +g.id % 13 === 4, T = push ? tot : h(L[0] + (tot - L[0]) * L[2] + (r() - 0.5) * L[1]);
-  return { overUnder: Math.max(sport === 'soccer' ? 1.5 : 1, T), pointSpread: /^(?:nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(sport) ? -h(mar * 0.3 + (r() - 0.35) * (sport === 'nfl' ? 9 : 12)) || 0 : null };
+  const S = /^(?:nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(sport) ? -h(mar * 0.3 + (r() - 0.35) * (sport === 'nfl' ? 9 : 12)) || 0 : null, col = S && /^ncaa[mw]$/.test(sport); // (college basketball: Real names the side that gives the points, and now and then the row's own sign is the other way round)
+  return { overUnder: Math.max(sport === 'soccer' ? 1.5 : 1, T), pointSpread: col && +g.id % 9 === 2 ? -S : S, ...(col ? { spreadTeamId: S < 0 ? g.homeTeamId : g.awayTeamId } : {}) };
 }
 /** (1.77.0) a game made with `clash: true`: the rows of its two sides that meet at the ends of the league's ranks, in place of their own (made up, like every number here), and what Real says beside them: the league's size, the games, soccer's league */
 const CLASH = { nba: [{ 'Points per game': ['121.4', 2], '3-pointer %': ['35.9', 16], 'Points allowed per game': ['113.2', 14], '3-pointer % allowed': ['36.6', 19], 'Rebounds per game': ['47.3', 1] }, { 'Points per game': ['112.0', 21], '3-pointer %': ['36.1', 15], 'Points allowed per game': ['121.9', 30], '3-pointer % allowed': ['37.0', 22], 'Rebounds per game': ['40.2', 28] }],
