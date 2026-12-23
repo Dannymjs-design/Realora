@@ -53,7 +53,7 @@ const read = () => { const m = S.sxModel(), h = S.sxDetailHtml(m), r = k => (h.s
 /** The page on q over the blank state, eng over the stand-ins. */
 function page(q = {}, eng = {}) { if (S.sxTyped) S.sxTyped.clear(); /* (1.74.0, #28: a line typed is kept for the tab — each page here starts with none) */ S.setEng({ ...BASE, ...eng }); ASK = []; S.view.sx = { ...S.sxBlank(), mode: (q.sel || SEL).k, sel: SEL, stat: 'pts', back: {}, ...q }; return read(); }
 const tap = (a, v, o = {}) => { S.sxAct(a, { dataset: { v, ...o } }); return read(); }, pick = (k, v) => { S.sxSel(k, v); return read(); };
-const segs = h => [...h.matchAll(/<button class="(on)?" data-act="sxCw" data-v="(\w+)" aria-pressed="(true|false)"(?: title="[^"]*")?><span>([^<]*)<\/span><small>([^<]*)<\/small><\/button>/g)].map(m => ({ on: !!m[1] && m[3] === 'true', v: m[2], t: m[4].replace(/&#39;/g, "'"), s: m[5].replace(/\u00a0/g, '') }));
+const segs = h => [...h.matchAll(/<button class="(on)?" data-act="sxCw" data-v="(\w+)" aria-pressed="(true|false)"(?: title="[^"]*")?><span>([^<]*)<\/span>(?:<small>([^<]*)<\/small>)?<\/button>/g)].map(m => ({ on: !!m[1] && m[3] === 'true', v: m[2], t: m[4].replace(/&#39;/g, "'"), s: (m[5] || '').replace(/\u00a0/g, '') })); // (1.74.0: a name alone where no game gives a number: no blank line under it)
 const cells = P => segs(P.r('cw')).map(x => `${x.t} ${x.s}`.trim()).join(' | ');
 const row = P => segs(P.r('cw')).map(x => (x.on ? `[${x.t}]` : x.t)).join(' | ');
 const inGame = (o, f) => { const was = {}; for (const k of Object.keys(o)) was[k] = S.cur[k]; Object.assign(S.cur, o); try { return f(); } finally { Object.assign(S.cur, was); } };
