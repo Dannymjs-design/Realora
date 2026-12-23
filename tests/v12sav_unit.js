@@ -3,6 +3,7 @@
 //        wait until its answer has begun, then read what it kept — and a list too short to earn it back sends them plain.
 //   S2 — learning mode's own readings go through Anthropic's batch at half price: sent, waited for, finished; let go when the game is
 //        opened, taken by a list or too late; never paid twice by choice, never past the day's budget.
+//   R  — what its review found: an answer already there is used, a counted one kept, a game's own hold never in its way, what is held said.
 //   P  — what Claude is told: every request of a list of 6 and of a learning day against the base's, byte for byte.
 //   C  — what a made-up night costs, before and after.
 // Real is a stand-in (made-up games, GET only), Anthropic a stand-in with its cache's own rule and its bill (tests/_anth.js).
@@ -15,13 +16,14 @@ const FX = require('../tools/preview/fixtures');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8');
 const hasName = (src, n) => new RegExp(`\\b(?:const|let|function|async function) (?:[\\w$]+ = [^;\\n]*, )*${n.replace('$', '\\$')}\\b`).test(src) || new RegExp(`[,\\s]${n} = `).test(src);
 const realNow = Date.now; let skew = 0, frozen = 0; Date.now = () => (frozen || realNow()) + skew;
+const noon = () => { frozen = 0; skew = new Date(realNow()).setHours(12, 0, 0, 0) - realNow(); }; // (each part begins at noon: a game two hours on is on the same day's list, whenever the test is run)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (f, ms = 6000) => { const t0 = realNow(); while (realNow() - t0 < ms) { try { if (f()) return true; } catch { /* not yet */ } await sleep(4); } return false; };
 const clone = x => JSON.parse(JSON.stringify(x)), MIN = 60000, SON = 'claude-sonnet-5-5', HAI = 'claude-haiku-5-5';
 const tryA = async f => { try { return await f(); } catch (e) { return { threw: String((e && e.message) || e), e }; } };
 /** each part on its own: one that crashes on another copy of the script is a failed check, never the file's stop */
 const ONLY = process.env.PART ? new RegExp(process.env.PART) : null, T0 = realNow();
-const part = async (name, f) => { if (ONLY && !ONLY.test(name)) return; const t = realNow(); try { await f(); if (process.env.TIMES) console.log(`      (${name}: ${realNow() - t} ms)`); } catch (e) { check(`${name}: ran to its end`, false, String((e && e.stack) || e).slice(0, 400)); } };
+const part = async (name, f) => { if (ONLY && !ONLY.test(name)) return; const t = realNow(); noon(); try { await f(); if (process.env.TIMES) console.log(`      (${name}: ${realNow() - t} ms)`); } catch (e) { check(`${name}: ran to its end`, false, String((e && e.stack) || e).slice(0, 400)); } };
 
 const ids = [501, 502, 503, 504, 505, 506], TM = [...FX.TEAMS.nba, ...FX.MORE.nba];
 const sides = i => [TM[(2 * (i - 501)) % TM.length], TM[(2 * (i - 501) + 1) % TM.length]];
@@ -29,7 +31,8 @@ const PICK = t => ({ team_picks: [{ market: 'Total Points', pick: 'Over 214.5', 
 const READ = (a = 'Away', h = 'Home') => ({ summary: 's', winner: { team: h, win_probability: 61, projected_score: '108-114' }, projected_points: { away: 108, home: 114 }, ...PICK(), player_projections: [], key_factors: ['k'], risks: ['r'], poll_picks: [], period_points: [], team_stats: [], market_reads: [] });
 const NAMES = ['BGQ', 'cur', 'view', 'bgTick', 'bgReadOne', 'bgNextLearn', 'bgGate', 'bgMay', 'multiMay', 'multiPut', 'multiGet', 'multiGames', 'multiProgress', 'multiStop', 'multiResume', 'bgHereClaude', 'multiTake', 'wrappedFetch', 'claudeJson', 'spend', 'heldElse', 'TAB_ID', 'bgReadAll', 'loadPreds', 'diag',
   'settings', 'mpState', 'mpSee', 'multiPar', 'run', 'bgLearnNow', 'learnModeHtml', 'settingsHtml', 'diagReport', 'netWords', 'netOk', 'READING_SYSTEM', 'READING_SCHEMA', 'READING_HINT', 'r1Kept', 'keyPrint', 'usageCost', 'spendToday', 'gameHeld', 'fgMark', 'bgRunOf', 'bgHere', 'storeFam', 'readingSteps',
-  '~bstHeard', 'bstLead', 'bstRest', 'bstNeed', 'bstBegun', 'bstWorth', 'multiMore', 'BST_WAIT', 'BST_TXT', 'ccState', 'hplTick', 'hplLook', 'hplMem', 'hplGet', 'hplAll', 'hplPut', 'hplHeld', 'hplLetGo', 'hplOn', 'hplAway', 'hplReport', 'HPL_FAR', 'HPL_NEAR', 'HPL_USE', 'HPL_MAX', 'HPL_HB', 'hplWaitTxt'];
+  '~bstHeard', 'bstLead', 'bstRest', 'bstNeed', 'bstBegun', 'bstWorth', 'multiMore', 'BST_WAIT', 'BST_TXT', 'ccState', 'hplTick', 'hplLook', 'hplMem', 'hplGet', 'hplAll', 'hplPut', 'hplHeld', 'hplLetGo', 'hplOn', 'hplAway', 'hplReport', 'HPL_FAR', 'HPL_NEAR', 'HPL_USE', 'HPL_MAX', 'HPL_HB', 'hplWaitTxt',
+  'hplTake', 'bgFind', 'bgNextLeft', 'bgLeave', 'boardGames', 'HPL_MIN', 'r1Keep', 'pickHtml', 'pickCost', 'multiHtml', 'multiHomeHtml', 'flWhy', 'bgFin', 'declined', 'HOLD_KEY', 'mxQueue', 'lnSnap', 'hplPosting', 'MULTI_OFF_TXT', 'BG_OFF_TXT'];
 const namesIn = new Map(), namesOf = src => { if (!namesIn.has(src)) namesIn.set(src, NAMES.filter(n => hasName(src, n.replace('~', '')))); return namesIn.get(src); };
 /** A tab: o.games ({ id: minutes before the start }), o.anth (the stand-in's options), o.settings, o.st (a storage shared with another tab), o.src */
 async function tab(o = {}) {
@@ -42,7 +45,7 @@ async function tab(o = {}) {
     const m = /^\/games\/(\d+)\/sport\/nba\/light$/.exec(p); if (m && R.patch[m[1]] && b.game) Object.assign(b.game, R.patch[m[1]]);
     return sleep(1).then(() => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => b })); };
   const timers = (fn, ms) => { const at = new Error().stack || ''; if (/\bbstHold\b/.test(at)) { R.waits.push(ms); const due = Date.now() + ms; return setTimeout(() => { if (Date.now() < due) skew += due - Date.now(); fn(); }, R.holdMs ?? Math.max(1, ms / 100)); } // (S1's wait: 45 s → 450 ms, the clock moved on with it)
-    if (/\bthrottle\b/.test(at)) return setTimeout(fn, 1); if (/\bsleepFor\b|\bhplPost\b/.test(at)) { R.slept = (R.slept || []).concat(ms); return setTimeout(fn, Math.min(ms / 100, 60)); } return ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)); };
+    if (/\bthrottle\b/.test(at)) return setTimeout(fn, 1); if (/\bhplTake\b/.test(at)) return setTimeout(fn, ms / 16); if (/\bsleepFor\b|\bhplPost\b/.test(at)) { R.slept = (R.slept || []).concat(ms); return setTimeout(fn, Math.min(ms / 100, 60)); } return ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)); };
   R.S = load(namesOf(src), st, { src, saver: true, fetch: f, gm: A.gm, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: timers });
   await R.S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
   R.fetched.length = 0; R.methods.clear();
@@ -69,9 +72,9 @@ async function s1() {
     check('…an answer\'s first bytes: its first event — not an error\'s body, an error event, nothing at all, or a refusal\'s status', S.bstBegun({ status: 200, responseText: 'event: message_start\ndata: {}' }) && S.bstBegun({ responseText: 'event: message_start' }) && S.bstBegun({ status: 200, loaded: 40 }) && !S.bstBegun({ status: 200, responseText: '{"type":"error"' }) && !S.bstBegun({ status: 200, responseText: 'event: error\ndata: {}' }) && !S.bstBegun({ status: 529, responseText: 'event: x' }) && !S.bstBegun({ status: 200, loaded: 0 }) && !S.bstBegun({}));
   });
   await part('S1 a list of 6', async () => {
-    const R = await tab({ anth: { begin: 40, end: 90 } }), { S, A } = R; R.list('m1', ids); let seen = null;
+    const R = await tab({ anth: { begin: 700, end: 750 } }), { S, A } = R; R.holdMs = 6000; R.list('m1', ids); let seen = null;
     const t = S.bgTick(); await until(() => A.reads().length >= 1); await sleep(25);
-    seen = { sent: A.reads().length, rows: S.multiGames(S.multiGet('m1')).map(g => g.step).filter(x => /^Waiting for another game's answer to begin/.test(x || '')).length, runs: S.BGQ.lr.size };
+    seen = { sent: A.reads().length, rows: S.multiGames(S.multiGet('m1')).map(g => g.step).filter(x => /^Waiting for another game's answer to begin/.test(x || '')).length, runs: S.BGQ.lr.size }; A.begin = 40; A.end = 90; // (only the first one slow: a busy machine sees the others wait all the same)
     await t; await until(() => R.saved(ids).length === 6); await R.idle();
     const L = A.reads();
     check('S1 a list of 6, four at once: one reading goes to Claude first — the other three wait until its answer has begun', seen.sent === 1 && seen.runs === 4, seen);
@@ -91,7 +94,7 @@ async function s1() {
     check('…a list of 1: plain', one.A.reads().length === 1 && !marked(one.A.reads()[0].body));
   });
   await part('S1 no progress events', async () => {
-    const R = await tab({ anth: { progress: false, begin: 40, end: 1500 } }), { S, A } = R; R.holdMs = 120; R.list('m5', [501, 502, 503]);
+    const R = await tab({ anth: { progress: false, begin: 40, end: 1500 } }), { S, A } = R; R.holdMs = 400; R.list('m5', [501, 502, 503]);
     const t = S.bgTick(); await until(() => A.reads().length >= 1); await sleep(40); const n0 = A.reads().length;
     const go = await until(() => A.reads().length === 3, 1200), during = A.reads().filter(c => !c.over).length;
     check('S1 a browser that tells nothing until the answer is whole: the others wait 45 s at the most from the first\'s start, then go', n0 === 1 && go && during === 3 && R.waits.length === 2 && R.waits.every(ms => ms > 30000 && ms <= 45000) && marked(A.reads()[1].body), { n0, during, waits: R.waits });
@@ -107,7 +110,7 @@ async function s1() {
     const R2 = await tab({ st: R.st }); check('…kept: the next tab knows it too', R2.S.ccState().heard === 1);
   });
   await part('S1 the first fails', async () => {
-    const R = await tab({ anth: { begin: 40, end: 60 } }), { S, A } = R; A.fail.push({ status: 529, only: 'read', message: 'Overloaded', ms: 30 }); R.list('m6', [501, 502, 503, 504]);
+    const R = await tab({ anth: { begin: 40, end: 60 } }), { S, A } = R; A.fail.push({ status: 529, only: 'read', message: 'Overloaded', ms: 400 }); R.list('m6', [501, 502, 503, 504]);
     const t = S.bgTick(); await until(() => A.reads().length >= 1); await sleep(12); const n0 = A.reads().length; await until(() => A.reads().length >= 4);
     const L = A.reads(); check('S1 the first told to slow down (529): the others go at once, plain — the least a call can cost', n0 === 1 && L.length >= 4 && L.slice(1, 4).every(c => !marked(c.body) && !c.body.stream), L.map(c => [marked(c.body), c.failed || 0]));
     check('…the list steps down to 2 at once, as before', S.multiPar() === 2, S.multiPar()); await t; await R.idle(); await until(() => R.saved([501, 502, 503, 504]).length === 4);
@@ -120,22 +123,22 @@ async function s1() {
     A.fail.push({ sse: cut, only: 'read' }); const usd0 = A.usd; const b = await ask(R, { more: 3 }); check('…a stream cut off on the way: asked again, what it may be billed counted (as every streamed call)', !!b.json && R.spent() - spent0 > (A.usd - usd0) + 0.03, [R.spent() - spent0, A.usd - usd0]);
   });
   await part('S1 the first stopped', async () => {
-    const R = await tab({ anth: { begin: 400, end: 420 } }), { S, A } = R; R.list('m7', [501, 502, 503, 504]);
+    const R = await tab({ anth: { begin: 2500, end: 2520 } }), { S, A } = R; R.holdMs = 6000; R.list('m7', [501, 502, 503, 504]);
     const t = S.bgTick(); await until(() => A.reads().length >= 1); await until(() => [...S.BGQ.lr.values()].filter(r => r.step === S.BST_TXT).length === 3); const first = [...S.BGQ.lr.values()].find(r => r.step !== S.BST_TXT);
-    const s = S.multiGet('m7'); s.games = s.games.filter(g => `nba:${g.id}` !== first.key); S.multiPut(s); for (const r of S.BGQ.lr.values()) if (r === first) { r.why = 'stopped'; r.ctl.abort(); }
-    const go = await until(() => A.reads().length === 4, 300); check('S1 the first\'s game taken out of the list while they wait: it stops, the others go at once (plain)', go && A.reads()[0].aborted && A.reads().slice(1).every(c => !marked(c.body)), A.reads().map(c => [!!c.aborted, marked(c.body)])); await t; await R.idle();
+    const s = S.multiGet('m7'); s.games = s.games.filter(g => `nba:${g.id}` !== first.key); S.multiPut(s); A.begin = 10; A.end = 30; for (const r of S.BGQ.lr.values()) if (r === first) { r.why = 'stopped'; r.ctl.abort(); }
+    const go = await until(() => A.reads().length === 4, 1500); check('S1 the first\'s game taken out of the list while they wait: it stops, the others go at once (plain)', go && A.reads()[0].aborted && A.reads().slice(1).every(c => !marked(c.body)), A.reads().map(c => [!!c.aborted, marked(c.body)])); await t; await R.idle();
     check('…and are read', R.saved(s.games.map(g => g.id)).length === 3);
   });
   await part('S1 Stop while they wait', async () => {
-    const R = await tab({ anth: { begin: 500, end: 520 } }), { S, A } = R; R.list('m8', [501, 502, 503, 504]);
+    const R = await tab({ anth: { begin: 2500, end: 2520 } }), { S, A } = R; R.holdMs = 6000; R.list('m8', [501, 502, 503, 504]);
     const t = S.bgTick(); await until(() => [...S.BGQ.lr.values()].filter(r => r.step === S.BST_TXT).length === 3); const t0 = realNow(); S.multiStop('m8'); await t; const B = S.bgReadAll();
-    check('S1 Stop: every game stops at once, the waiting ones too — nothing more sent, no lead left behind', realNow() - t0 < 300 && A.reads().length === 1 && [501, 502, 503, 504].every(i => B[`nba:${i}`].st === 'skipped' && B[`nba:${i}`].why === 'stopped') && S.bstLead.size === 0, { calls: A.reads().length, B: Object.values(B).map(x => x.why) });
+    check('S1 Stop: every game stops at once, the waiting ones too — nothing more sent, no lead left behind', realNow() - t0 < 1500 && A.reads().length === 1 && [501, 502, 503, 504].every(i => B[`nba:${i}`].st === 'skipped' && B[`nba:${i}`].why === 'stopped') && S.bstLead.size === 0, { calls: A.reads().length, B: Object.values(B).map(x => x.why) });
     const est = A.reads()[0].body; check('…only the call that was out is counted (its input, as any call cut off)', R.spent() > 0.03 && near(R.spent(), JSON.stringify(est).length / 3.5 * 2 / 1e6, 1e-4), R.spent()); check('…every hold given back', near(S.heldElse(null), 0));
     A.begin = 10; A.end = 30; S.multiResume('m8'); skew += 60000; await turns(R, [501, 502, 503, 504]); check('…Resume: the four are read, one write', R.saved([501, 502, 503, 504]).length === 4 && writes(A) <= 2, { saved: R.saved([501, 502, 503, 504]).length, w: writes(A) });
   });
   await part('S1 when a game goes', async () => {
-    const R = await tab({ anth: { begin: 300, end: 320 } }), { S, A } = R; const a = ask(R, { more: 3 }); await until(() => A.reads().length === 1);
-    const late = ask(R, { until: Date.now() - 1 }); const g1 = await until(() => A.reads().length === 2, 100); check('S1 a game at its last moment to be read (8 minutes before its start) never waits: it goes at once, plain', g1 && !marked(A.reads()[1].body) && !late.w.said.length);
+    const R = await tab({ anth: { begin: 1500, end: 1520 } }), { S, A } = R; const a = ask(R, { more: 3 }); await until(() => A.reads().length === 1);
+    const late = ask(R, { until: Date.now() - 1 }); const g1 = await until(() => A.reads().length === 2, 1000); check('S1 a game at its last moment to be read (8 minutes before its start) never waits: it goes at once, plain', g1 && !marked(A.reads()[1].body) && !late.w.said.length);
     const soon = ask(R, { until: Date.now() + 2000 }); await sleep(60); check('…one 2 s from it waits 2 s, not 45', R.waits.length === 1 && R.waits[0] <= 2000 && A.reads().length === 3, R.waits);
     const ctl = new AbortController(), w = ask(R, {}, {}, ctl.signal); await until(() => w.w.said.length === 1); const n = A.reads().length; ctl.abort(); const e = await w.catch(x => x); check('…one stopped while it waits: a cancelled reading, nothing sent, nothing counted', e && /cancel/i.test(String(e.message || e)) && A.reads().length === n, String(e && e.message));
     await Promise.all([a, late, soon]);
@@ -213,19 +216,19 @@ async function s2() {
     const Q = await L(); await Q.send(); Q.S.hplLetGo('nba:501', 'opened'); await sleep(5); Q.A.finish(Q.b(0).id, 'canceled'); await Q.tick(5); check('…stopped before it was answered: it costs nothing, and nothing is noted', Q.spent() === 0 && !Q.e() && !/half-price/.test(Q.notes()), Q.notes());
   });
   await part('S2 a list takes it', async () => {
-    const R = await L(), { S, A } = R; await R.send(); check('S2 a game out at half price is still your list\'s to read, and the games starting with yours\' — never learning mode\'s again', S.multiMay('nba', 501) && S.bgMay('nba', 501) && !S.bgMay('nba', 501, true)); R.list('l2', [501, 502, 503]);
+    const R = await L(), { S, A } = R; await R.send(); check('S2 a game out at half price is still your list\'s to read — never the games starting with yours\', nor learning mode\'s again', S.multiMay('nba', 501) && !S.bgMay('nba', 501) && !S.bgMay('nba', 501, 'learn') && S.bgMay('nba', 501, 'left')); R.list('l2', [501, 502, 503]);
     skew += 20000; await S.bgTick(); await R.idle(); check('…the list reads it straight, the batch stopped', A.cancels.length === 1 && R.saved([501, 502, 503]).length === 3 && R.st['pred:nba:501'].auto === 'pick', { c: A.cancels.length, s: R.saved([501, 502, 503]) }); A.finish(R.b(0).id, 'canceled'); await R.tick(5); check('…the batch, once ended, is forgotten; the panel\'s spend is Anthropic\'s bill', !R.e() && near(R.spent(), A.usd));
   });
   await part('S2 too late', async () => {
     const R = await L(), { S, A } = R; await R.send(); const st = R.g(501).start; let looked = 0; while (R.e() && R.e().st === 'out') { const n = A.gets; await R.tick(1); if (A.gets > n) looked = (st - Date.now()) / MIN; }
     const left = (st - Date.now()) / MIN; check('S2 not back 5 minutes before the start: looked at once more just before, then let go — never asked again, straight or not', left < 5 && left > 3.5 && looked > 5 && looked <= 6.6 && A.cancels.length === 1 && A.calls.length === 0 && A.posts === 1, { left, looked, gets: A.gets }); check('…🔧 says so', /was not back in time/.test(R.notes()));
-    check('…the game skipped for learning mode, its place in the day\'s count kept (never another sent in its stead)', R.mark().st === 'skipped' && R.mark().why === 'batch' && !S.bgMay('nba', 501, true) && D(R).t === 1 && D(R).n === 0, { m: R.mark(), d: D(R) });
+    check('…the game skipped for learning mode, its place in the day\'s count kept (never another sent in its stead)', R.mark().st === 'skipped' && R.mark().why === 'batch' && !S.bgMay('nba', 501, 'learn') && D(R).t === 1 && D(R).n === 0, { m: R.mark(), d: D(R) });
   });
   await part('S2 failures', async () => {
     const R = await L(), { S, A } = R; await R.send(); A.finish(R.b(0).id, 'expired'); await R.tick(5); check('S2 a batch that expired: it cost nothing, said once in 🔧, the game not asked again', R.spent() === 0 && !R.e() && near(S.heldElse(null), 0) && /came to nothing/.test(R.notes()) && /expired/.test(R.notes()) && R.mark().why === 'batch' && A.calls.length === 0, R.notes().slice(0, 200)); check('…the next game goes at half price as before', S.hplOn() === true);
     await R.send(502); A.finish(R.b(1).id, 'errored'); await R.tick(5); check('…one Anthropic couldn\'t process: nothing either — and learning mode reads straight for a day', R.spent() === 0 && !S.hplOn() && A.calls.length === 0); skew += 25 * 60 * MIN; check('…a day', S.hplOn());
-    const W = await L(); await W.send(); W.A.finish(W.b(0).id, 'succeeded', { nothing: 1 }); await W.tick(5); check('…an answer that is no reading: paid (half), noted, never asked again', near(W.spent(), W.A.usd) && W.spent() > 0 && W.mark().st === 'failed' && !W.S.bgMay('nba', 501, true) && W.A.calls.length === 0 && /unreadable/.test(W.notes()), W.notes().slice(0, 160));
-    const V = await L(); await V.send(); V.A.finish(V.b(0).id, 'succeeded', READ(), { stop_reason: 'max_tokens' }); await V.tick(5); check('…one that ran out of room: the same', V.mark().st === 'failed' && V.A.calls.length === 0 && V.saved([501]).length === 0);
+    const W = await L(); await W.send(); W.A.finish(W.b(0).id, 'succeeded', { nothing: 1 }); await W.tick(5); check('…an answer that is no reading: paid (half), noted, never asked again', near(W.spent(), W.A.usd) && W.spent() > 0 && W.mark().st === 'skipped' && W.mark().why === 'batch' && !W.S.bgMay('nba', 501, 'learn') && W.A.calls.length === 0 && /unreadable/.test(W.notes()), W.notes().slice(0, 160));
+    const V = await L(); await V.send(); V.A.finish(V.b(0).id, 'succeeded', READ(), { stop_reason: 'max_tokens' }); await V.tick(5); check('…one that ran out of room: the same', V.mark().st === 'skipped' && V.A.calls.length === 0 && V.saved([501]).length === 0);
   });
   await part('S2 on its way out', async () => {
     const F = f => ({ batchFail: f }), go = async (f, o = {}) => { const R = await L(o); let n = 0; R.A.batchFail = (m, sub, key) => (m === 'POST' && !sub ? f(++n, key) : null); await R.send(); R.n = n; return R; };
@@ -233,10 +236,10 @@ async function s2() {
     const b = await go((n, k) => (k === 'sk-ant-first' ? { status: 400, message: 'Your credit balance is too low' } : null), { settings: { apiKey2: 'sk-ant-second' } }); check('…the first key out of credit: the batch goes with the other — and is looked at with that one', b.A.posts === 1 && b.b(0).key === 'sk-ant-second' && b.e().kp === b.S.keyPrint('sk-ant-second'), b.n); b.A.finish(b.b(0).id); await b.tick(5); check('…and its reading saved', b.saved([501]).length === 1);
     const c = await go(n => (n < 3 ? { status: 429, message: 'rate' } : null)); check('…a rate limit: waited out (5 s, 20 s), sent once', c.A.posts === 1 && c.n === 3 && JSON.stringify(c.slept) === '[5000,20000]' && c.e().st === 'out', [c.n, c.slept]);
     const d = await go(() => ({ status: 529, message: 'Overloaded' })); check('…busy three times: as a reading Claude failed — never straight', d.n === 3 && d.A.calls.length === 0 && d.mark().st === 'failed' && !d.e() && d.spent() === 0 && !!d.st.bgBackoff, d.mark());
-    const e = await go(() => ({ timeout: true, made: true })); check('…no answer whether it was made: never sent again, never straight; about what it usually costs is counted, and said', e.n === 1 && e.A.calls.length === 0 && e.spent() > 0.05 && e.spent() < 0.3 && !e.e() && !e.S.bgMay('nba', 501, true) && /no answer whether it was taken/.test(e.notes()), e.spent());
+    const e = await go(() => ({ timeout: true, made: true })); check('…no answer whether it was made: never sent again, never straight; about what it usually costs is counted, and said', e.n === 1 && e.A.calls.length === 0 && e.spent() > 0.05 && e.spent() < 0.3 && !e.e() && !e.S.bgMay('nba', 501, 'learn') && /no answer whether it was taken/.test(e.notes()), e.spent());
     const g = await go(() => ({ network: true })); check('…no connection: nothing sent, nothing counted, never straight', g.A.calls.length === 0 && g.spent() === 0 && g.mark().st === 'failed' && !g.e());
     const h = await go(() => ({ status: 401, message: 'invalid x-api-key' })); check('…the key refused: as a refused key always is', h.A.calls.length === 0 && h.st.gradingOffKey && !h.e(), h.mark());
-    const R = await L(), { S, A } = R; A.postMs = 60; const p = R.send(); await until(() => A.posts === 1); S.hplLetGo('nba:501', 'opened'); S.BGQ.run.why = 'opened'; S.BGQ.run.ctl.abort(); const t0 = realNow(); await p; const quick = realNow() - t0; await until(() => A.cancels.length === 1); check('…the game opened while it is being sent: the reader is free at once, the batch stopped the moment it is made', quick < 40 && A.cancels.length === 1 && R.e().st === 'off' && A.calls.length === 0, { quick, c: A.cancels.length });
+    const R = await L(), { S, A } = R; A.postMs = 600; const p = R.send(); await until(() => A.posts === 1); S.hplLetGo('nba:501', 'opened'); S.BGQ.run.why = 'opened'; S.BGQ.run.ctl.abort(); const t0 = realNow(); await p; const quick = realNow() - t0; await until(() => A.cancels.length === 1); check('…the game opened while it is being sent: the reader is free at once, the batch stopped the moment it is made', quick < 400 && A.cancels.length === 1 && R.e().st === 'off' && A.calls.length === 0, { quick, c: A.cancels.length });
   });
   await part('S2 looks that fail', async () => {
     const R = await L(), { A } = R; await R.send(); let n = 0; const how = [{ status: 429 }, { network: true }, { timeout: true }, { status: 500 }]; A.batchFail = m => (m === 'GET' && n < how.length ? how[n++] : null); for (let i = 0; i < 4; i++) await R.tick(5); check('S2 a look that meets a rate limit, no connection, a slow or a failing Anthropic: the batch is kept, looked at again 4 minutes on', n === 4 && R.e().st === 'out' && !R.notes().includes('nothing'), n); A.finish(R.b(0).id); await R.tick(5); check('…and its answer used', R.saved([501]).length === 1);
@@ -245,8 +248,8 @@ async function s2() {
     const R = await L(), { S, A } = R; await R.send(); const T = R.games, B = await tab({ st: R.st, fx: T, A }); await R.tick(1); await B.S.hplTick(); check('S2 another tab leaves a game whose tab is alive alone', R.e().st === 'out' && R.e().by === S.TAB_ID && A.cancels.length === 0); skew += 5 * MIN; await B.S.hplTick(); check('…never asks about it', A.gets === 0);
     skew += 2 * MIN; await B.S.hplTick(); await sleep(5); check('…its tab silent for 6 minutes (closed, a crash): let go, stopped — nothing gathered again, nothing asked again', R.e().st === 'off' && A.cancels.length === 1 && B.fetched.length === 0 && A.calls.length === 0 && R.mark().why === 'batch', R.e()); const usd = A.finish(R.b(0).id); skew += 2 * MIN; await B.S.hplTick(); check('…what it cost counted by the tab that is left', near(B.spent(), usd) && !R.e()); await R.tick(1); check('…the first tab, back: nothing twice', near(B.spent(), usd) && A.calls.length === 0 && R.saved([501]).length === 0);
     const Q = await L(); await Q.send(); Q.S.hplAway(); const N = await tab({ st: Q.st, fx: Q.games, A: Q.A }); await N.S.hplTick(); check('…a reload says so as the page goes: the new page lets it go at its first look', Q.e().st === 'off' && Q.A.cancels.length === 1);
-    const K = await L(); await K.send(); skew += 14 * 60 * MIN; const usd2 = K.A.finish(K.b(0).id); const M = await tab({ st: K.st, fx: K.games, A: K.A }); await M.S.hplTick(); skew += 2 * MIN; await M.S.hplTick(); check('…the browser closed for the night: the next morning\'s page counts what it cost', near(M.spent(), usd2) && !K.e() && M.saved([501]).length === 0);
-    const X = await L(); await X.send(); X.S.hplMem.delete('nba:501'); X.S.hplPut({ ...X.e(), st: 'post', b: null }); await X.tick(6); check('…a tab closed as it was being sent: about what one costs counted, the game never sent again', near(X.spent(), X.st.spendBy && Object.values(X.st.spendBy)[0].learn) && X.spent() > 0.05 && !X.e() && !X.S.bgMay('nba', 501, true), X.spent());
+    const K = await L(); await K.send(); skew += 14 * 60 * MIN; const usd2 = K.A.finish(K.b(0).id); const M = await tab({ st: K.st, fx: K.games, A: K.A }); await M.S.hplTick(); for (let i = 0; i < 3; i++) { skew += 2 * MIN; await M.S.hplTick(); } check('…the browser closed for the night: the next morning\'s page counts what it cost', near(M.spent(), usd2) && !K.e() && M.saved([501]).length === 0);
+    const X = await L(); await X.send(); X.S.hplMem.delete('nba:501'); X.S.hplPut({ ...X.e(), st: 'post', b: null }); await X.tick(6); check('…a tab closed as it was being sent: about what one costs counted, the game never sent again', near(X.spent(), X.st.spendBy && Object.values(X.st.spendBy)[0].learn) && X.spent() > 0.05 && !X.e() && !X.S.bgMay('nba', 501, 'learn'), X.spent());
   });
   await part('S2 keys and switches', async () => {
     const R = await L(), { S, A } = R; await R.send(); R.st.settings.apiKey = S.settings.apiKey = 'sk-ant-new'; const typ = R.e().typ; await R.tick(5); check('S2 its key taken out of ⚙: nobody can ask any more — counted at about what one costs, said once', near(R.spent(), typ) && !R.e() && /no longer in ⚙/.test(R.notes()) && A.calls.length === 0, R.spent());
@@ -256,8 +259,8 @@ async function s2() {
   });
   await part('S2 the budget', async () => {
     const day = new Date().toLocaleDateString('en-CA'), R = await L({ settings: { dailyBudget: 0.3 } }), { S } = R; await R.send(); const est = R.e().est;
-    check('S2 what is out counts as spent in every gate: with $' + est.toFixed(2) + ' out, learning mode\'s half of a $0.30 day is taken', est > 0.15 && S.bgGate('learn', { sign: false }) === 'budget' && S.bgGate('pick', { sign: false }) === '', est); check('…it never passes for "another reading with Claude now" (nothing waits minutes for it)', S.bgGate('learn', { sign: false, held: false }) === 'budget');
-    const Q = await L({ settings: { dailyBudget: +(2 * est - 0.004).toFixed(4) } }); Q.st.spend = { [day]: +(est - 0.003).toFixed(4) }; await Q.send(); check('…one that could go past the day\'s budget isn\'t sent — nor asked at the whole price', Q.A.posts === 0 && Q.A.calls.length === 0 && Q.mark().why === 'batch' && !Q.e(), { posts: Q.A.posts, calls: Q.A.calls.length, m: Q.mark() });
+    check('S2 what is out counts as spent in every gate: with $' + est.toFixed(2) + ' out, learning mode\'s half of a $0.30 day is taken — held, not spent', est > 0.15 && S.bgGate('learn', { sign: false }) === 'half' && S.bgGate('pick', { sign: false }) === '', est); check('…it never passes for "another reading with Claude now" (nothing waits minutes for it)', S.bgGate('learn', { sign: false, held: false }) === 'half');
+    const Q = await L({ settings: { dailyBudget: +(2 * est - 0.004).toFixed(4) } }); Q.st.spend = { [day]: +(est - 0.003).toFixed(4) }; await Q.send(); check('…one that could go past the day\'s budget isn\'t sent — nor asked at the whole price', Q.A.posts === 0 && Q.A.calls.length === 0 && Q.mark().why === 'nobatch' && !Q.e() && !Q.S.bgMay('nba', 501, 'learn') && Q.S.bgMay('nba', 501) && Q.S.multiMay('nba', 501), { posts: Q.A.posts, calls: Q.A.calls.length, m: Q.mark() });
     const P = await L({ settings: { dailyBudget: 0.8 } }); await P.send(); P.list('lb', [502, 503, 504]); const n = P.S.multiTake().length, held = P.S.heldElse(null); const P0 = await L({ settings: { dailyBudget: 0.8 } }); P0.list('lb', [502, 503, 504]); const n0 = P0.S.multiTake().length; check('…a list beside it takes up its games as far as the day\'s budget goes, the batch counted', n === 2 && n0 === 2 && held <= 0.8 || (n < n0 && held <= 0.8), { n, n0, held });
   });
   await part('S2 at the finish', async () => {
@@ -268,6 +271,127 @@ async function s2() {
   });
   await part('S2 ⚙ and storage', async () => {
     const R = await L(), { S } = R; check('S2 ⚙ "Cost saver" says it: sent 1–2 hours before their start, half price', /games learning mode reads on its own \(sent 1–2 hours before their start; news after that is not in them\)/.test(S.settingsHtml())); check('…📈\'s storage list names its keys', S.storeFam('hpl:nba:501') === 'background reader' && S.storeFam('hplOff') === 'background reader');
+  });
+}
+// ============ R — what the review of the two savings found (Dec 23 2026) ============
+async function rev() {
+  const T = m => { const T0 = Math.round((Date.now() + m * MIN) / MIN) * MIN; return id => { const [a, h] = sides(id); return FX.makeGame({ sport: 'nba', id, away: a, home: h, T0, seed: id }); }; };
+  /** a tab with learning mode's games out: L([501, 502]) — R.b(i) the i-th batch, R.e(id) its entry, R.mark(id), R.round(n): n minutes of rounds */
+  const L = async (send = [501], o = {}) => { const R = await tab({ games: { 501: 110, 502: 112, 503: 114, 504: 116 }, anth: { begin: 2, end: 6 }, ...o, settings: { learnPerDay: send.length, ...(o.settings || {}) } }), { S, A } = R; for (const id of send) await S.bgReadOne({ ...R.g(id), src: 'learn', half: true });
+    return Object.assign(R, { b: i => [...A.batches.values()][i], e: (id = 501) => R.st[`hpl:nba:${id}`], mark: (id = 501) => S.bgReadAll()[`nba:${id}`] || {}, notes: () => Object.values(S.diag.items).map(x => JSON.stringify(x)).join(' | '), round: async (n = 1, X = [R]) => { for (let i = 0; i < n; i++) { skew += MIN; for (const x of X) await x.S.hplTick(); } for (const x of X) await x.idle(); } }); };
+  const open = (R, id, force = false) => { Object.assign(R.S.cur, { key: `nba:${id}`, gameId: id, sport: 'nba', watch: { id, sport: 'nba' }, game: null, preds: { pre: null, live: null, half: null, live2: null }, data: null, phase: 'idle', step: '' }); return R.S.run(force); };
+  const lists = async (R, id, L2) => { R.list(id, L2); for (let i = 0; i < 6; i++) { await R.S.bgTick(); await R.idle(); skew += 20000; } }, day = () => new Date().toLocaleDateString('en-CA'), row = (R, id, k = 0) => (R.S.multiGames(R.S.multiGet(id))[k] || {}).state || '';
+
+  await part('R1 the games starting with yours', async () => {
+    const mk = T(110), fx = [501, 502, 504].map(mk), R = await L([501, 502], { fx, settings: { together: true } }), { S, A } = R; for (const b of [...A.batches.values()]) A.finish(b.id); skew += 3 * MIN; // (answered already, not looked at yet)
+    await open(R, 504); await sleep(20); await S.bgFind(); const q = S.BGQ.queue.map(j => j.key); for (let i = 0; i < 3; i++) { await S.bgTick(); await R.idle(); skew += 20000; } await R.round(5);
+    check('R1 the games starting with yours leave a game alone while its half-price answer is out — both of learning mode\'s are read once, at half price, none let go', !q.length && !A.cancels.length && A.reads().length === 1 && R.saved([501, 502, 504]).length === 3, { q, cancels: A.cancels.length, straight: A.reads().length, saved: R.saved([501, 502, 504]) });
+    check('…and paid: one whole reading, two halves, three picks steps', near(R.spent(), A.usd) && near(S.spendToday('batch'), [...A.batches.values()].reduce((s, b) => s + b.usd, 0)), [R.spent(), A.usd]);
+    const W = await L([501], { fx: [501, 504].map(mk), settings: { together: true } }), G = { k: 'g', keys: ['nba:501'], g: { 'nba:501': { start: W.g(501).start, label: 'x' } } }, w0 = (W.S.boardGames(G)[0] || {}).state; W.A.finish(W.b(0).id, 'expired'); await W.round(5); const w1 = (W.S.boardGames(G)[0] || {}).state;
+    check('…the board says so: its half-price answer is on its way; come to nothing: skipped, said', /^waiting — its half-price answer is on its way$/.test(w0) && /half-price reading came to nothing/.test(w1) && !W.S.bgMay('nba', 501) && !W.e(), [w0, w1]);
+  });
+  await part('R1 a list you made', async () => {
+    const R = await L([501]), { S, A } = R, e = { ...R.e() }, half = A.finish(R.b(0).id); skew += 90000; R.fetched.length = 0; await lists(R, 'a1', [501]);
+    check('R1 your list takes a game whose half-price answer is there already: used — no second reading, no cancel, only the picks', !A.reads().length && !A.cancels.length && A.picks().length === 1 && R.saved([501]).length === 1, { reads: A.reads().length, cancels: A.cancels.length, picks: A.picks().length });
+    const rec = R.st['pred:nba:501']; check('…from what it was read from: nothing gathered again, its time when it was sent, the list\'s own', rec && R.fetched.filter(p => !/\/light$/.test(p)).length === 0 && rec.at === e.at && rec.hpAt > rec.at && rec.auto === 'pick', rec && { f: R.fetched.length, at: rec.at - e.at, auto: rec.auto });
+    check('…counted once: half and the picks', near(R.spent(), A.usd) && near(S.spendToday('batch'), half) && !R.e() && near(S.heldElse(null), 0) && S.hplMem.size === 0 && !R.st['r1:nba:501|pre'], [R.spent(), A.usd]);
+    const Q = await L([501]); Q.A.finish(Q.b(0).id); const N = await tab({ st: Q.st, fx: Q.games, A: Q.A }); skew += 90000; await lists(N, 'a2', [501]); check('…in another tab (what it was read from waits in the first): gathered again there, only the picks paid', !Q.A.reads().length && !Q.A.cancels.length && Q.A.picks().length === 1 && N.saved([501]).length === 1 && near(N.spent(), Q.A.usd), { reads: Q.A.reads().length, picks: Q.A.picks().length });
+    await Q.round(1); check('…and the first tab lets go of what it kept in memory', Q.S.hplMem.size === 0, Q.S.hplMem.size);
+    const K = await L([501]); K.A.finish(K.b(0).id); K.A.getMs = 1500; skew += 90000; await lists(K, 'a3', [501]); check('…a look that takes too long (8 s): as none there — let go, read straight, at once', K.A.reads().length === 1 && K.A.cancels.length === 1 && K.saved([501]).length === 1);
+    const X = await L([501]); X.A.finish(X.b(0).id); skew += 5 * MIN; X.list('a4', [501]); X.A.getMs = 8; const p1 = X.S.hplTick(), p2 = X.S.bgTick(); await Promise.all([p1, p2]); await X.idle(); for (let i = 0; i < 3 && !X.saved([501]).length; i++) { skew += 20000; await X.S.bgTick(); await X.idle(); } check('…taken in the very moment the minute\'s look finds it: counted once, read once', !X.A.reads().length && X.A.picks().length === 1 && X.saved([501]).length === 1 && near(X.spent(), X.A.usd), { r: X.A.reads().length, p: X.A.picks().length, s: [X.spent(), X.A.usd] });
+  });
+  await part('R1 a tap', async () => {
+    const R = await L([501]), { S, A } = R, at = R.e().at; A.finish(R.b(0).id); skew += 90000; R.fetched.length = 0; await open(R, 501, true); await until(() => R.saved([501]).length === 1, 3000); await R.idle();
+    check('R1 the game opened, its answer there already: used, finished in seconds — no second reading, no cancel', !A.reads().length && !A.cancels.length && A.picks().length === 1 && R.saved([501]).length === 1 && R.st['pred:nba:501'].at === at && near(R.spent(), A.usd), { r: A.reads().length, c: A.cancels.length, p: A.picks().length });
+    check('…and on screen', !!(S.cur.preds && S.cur.preds.pre) && S.cur.phase === 'done', [S.cur.phase, S.cur.step]);
+    const Q = await L([501]); Q.A.finish(Q.b(0).id); const N = await tab({ st: Q.st, fx: Q.games, A: Q.A }); skew += 90000; await open(N, 501, true); await until(() => N.saved([501]).length === 1, 3000); const rec = N.st['pred:nba:501'];
+    check('…opened in another tab, 90+ minutes before the start: gathered there, only the picks paid; a standard reading, and it says so', !Q.A.reads().length && Q.A.picks().length === 1 && rec && !rec.deep && near(N.spent(), Q.A.usd), { r: Q.A.reads().length, p: Q.A.picks().length, deep: rec && rec.deep });
+  });
+
+  await part('R2 what is paid is kept', async () => {
+    const R = await L([501]), { A } = R, nw = R.e() && R.e().nw; skew += 15 * MIN; const half = A.finish(R.b(0).id); R.S.hplAway(); const N = Object.assign(await tab({ st: R.st, fx: R.games, A })); for (let i = 0; i < 3; i++) { skew += MIN; await N.S.hplTick(); }
+    check('R2 the page reloaded, the answer paid for: counted, and kept as the game\'s first step (with the news it was read with) — learning mode asks nothing more', near(N.spent(), half) && !R.e() && !!nw && !!N.S.r1Kept('nba:501|pre', false, Date.now(), nw) && !N.S.r1Kept('nba:501|pre', false, Date.now(), 'other news') && !A.calls.length && !N.S.bgMay('nba', 501, 'learn'), { kept: !!N.st['r1:nba:501|pre'], spent: [N.spent(), half] });
+    await lists(N, 'k1', [501]); check('…your list later: gathered again, only the picks paid', !A.reads().length && A.picks().length === 1 && N.saved([501]).length === 1 && near(N.spent(), A.usd), { r: A.reads().length, p: A.picks().length });
+    const D = await L([501]); skew += 5 * MIN; D.A.finish(D.b(0).id); D.S.hplAway(); const E = await tab({ st: D.st, fx: D.games, A: D.A }); for (let i = 0; i < 3; i++) { skew += MIN; await E.S.hplTick(); } await open(E, 501, true); await until(() => E.saved([501]).length === 1, 3000); check('…a tap that would read it deep: the same, a standard reading — no second first step, no check step', !D.A.reads().length && D.A.picks().length === 1 && E.st['pred:nba:501'] && !E.st['pred:nba:501'].deep, D.A.calls.map(c => c.kind));
+    const V = await L([501]); V.A.finish(V.b(0).id); for (let i = 0; i < 6; i++) V.A.fail.push({ status: 500, message: 'x' }); await V.round(5); const s = V.saved([501]).length, k = !!V.st['r1:nba:501|pre']; V.A.fail.length = 0; if (!s) { V.st.bgBackoff = null; skew += 3 * MIN; await lists(V, 'k2', [501]); }
+    check('…its picks step failing: nothing is paid for a second time — the reading as kept, or its first step', !V.A.reads().length && V.A.posts === 1 && V.saved([501]).length === 1 && (s || k), { s, k, calls: V.A.calls.map(c => c.kind) });
+    // (men's college: a quarter Claude writes is dropped from a kept step as from any)
+    const C = await L([501]), e = C.e(); C.S.hplMem.delete('nba:501'); delete C.st['hpl:nba:501']; C.st['hpl:ncaam:9'] = { ...e, key: 'ncaam:9', sport: 'ncaam', id: 9, by: 'gone', hb: 0 }; C.S.hplAll(true); C.A.finish(C.b(0).id, 'succeeded', { ...READ(), period_points: [{ period: 'Q1', away: 20, home: 22 }, { period: 'H1', away: 40, home: 44 }] }); await C.round(3); const kj = C.S.r1Kept('ncaam:9|pre', false, Date.now(), e.nw);
+    check('…men\'s college: kept without the quarters its league hasn\'t', !!kj && kj.json.period_points.map(x => x.period).join() === 'H1', kj && kj.json.period_points);
+  });
+  await part('R2 the machine asleep', async () => {
+    const R = await L([501, 502, 503]), { A } = R, B = await tab({ st: R.st, fx: R.games, A }); await R.round(3, [R, B]); skew += 20 * MIN; for (const b of [...A.batches.values()]) A.finish(b.id);
+    await B.S.hplTick(); await sleep(5); check('R2 two tabs, the machine asleep 20 minutes: the one that wakes first calls no tab gone yet', !A.cancels.length && [501, 502, 503].every(i => (R.e(i) || {}).st === 'out'), { c: A.cancels.length });
+    await R.S.hplTick(); await R.round(4, [B, R]); check('…the other finishes what it sent: three readings, each paid once', R.saved([501, 502, 503]).length === 3 && !A.cancels.length && !A.reads().length && near(R.spent(), A.usd), { s: R.saved([501, 502, 503]), c: A.cancels.length });
+    const Q = await L([501]), M = await tab({ st: Q.st, fx: Q.games, A: Q.A }); for (let i = 0; i < 10; i++) { skew += MIN; await M.S.hplTick(); } check('…a tab really gone is still called gone, by a tab that never slept', Q.e().st === 'off' && Q.A.cancels.length === 1, Q.e().st);
+    const H = await L([501]), O = await tab({ st: H.st, fx: H.games, A: H.A }); for (let i = 0; i < 6; i++) { skew += 2 * MIN; await O.S.hplTick(); } check('…a hidden tab too, its rounds 2 minutes apart', H.e().st === 'off', H.e().st);
+  });
+
+  await part('R3 its own hold', async () => {
+    const R = await L([501, 502, 503], { settings: { dailyBudget: 3 } }), { S, A } = R, held = S.hplHeld(); R.st.spend = { [day()]: 2.99 - held + 0.05 }; const sp = S.spend();
+    await open(R, 501); await until(() => R.saved([501]).length === 1, 3000); check(`R3 $3 a day, $${sp.toFixed(2)} spent, three out: the game you open is read — its own hold is none of its budget`, R.saved([501]).length === 1 && A.reads().length === 1 && !/used up/.test(S.cur.step), { phase: S.cur.phase, step: S.cur.step, reads: A.reads().length });
+    const Q = await L([501, 502, 503], { games: { 501: 110, 502: 112, 503: 114, 504: 116, 505: 118 }, settings: { dailyBudget: 3 } }), H = Q.S.hplHeld(); Q.st.spend = { [day()]: 3 - H + 0.01 }; await open(Q, 504); await sleep(10);
+    check('…another one, the budget full only by what is held: not read by itself, and told why — held, never "used up"', !Q.A.reads().length && !Q.saved([504]).length && Q.S.cur.phase === 'ready' && /held for half-price readings/.test(Q.S.cur.step) && !/used up|raise/.test(Q.S.cur.step), Q.S.cur.step);
+    check('…the free look still shows beside those words, as beside any that wait for you', Q.S.flWhy() === 'wait', Q.S.flWhy());
+    Q.list('h1', [504, 505]); const w = row(Q, 'h1'); check('…your list: held, not spent, nothing to raise', /held for half-price readings/.test(w) && !/raise|is spent/.test(w), w); const html = Q.S.multiHomeHtml(); check('…Your lists too', /held for half-price readings/.test(html.replace(/<[^>]+>/g, ' ')) && !/budget spent/.test(html), html.replace(/<[^>]+>/g, ' ').slice(0, 300));
+    Q.S.view.pick = null; Q.st.spend = { [day()]: 3.01 }; await open(Q, 504); await sleep(10); check('…really spent: "Today\'s budget is used up." and "raise it in ⚙", as ever', Q.S.cur.step === "Today's budget is used up." && /is spent — raise it/.test(row(Q, 'h1')), [Q.S.cur.step, row(Q, 'h1')]);
+    await open(Q, 502); await sleep(10); check('…its own answer still on its way: said — it is paid for, and shows here once it is back', /half-price reading is on its way/.test(Q.S.cur.step) && !Q.A.cancels.length && Q.e(502).st === 'out' && Q.S.flWhy() === 'wait', Q.S.cur.step);
+    Q.A.finish(Q.b(1).id); await Q.round(5); check('…and it does', Q.saved([502]).length === 1 && Q.S.cur.phase === 'done' && !!Q.S.cur.preds.pre, [Q.S.cur.phase, Q.S.cur.step]);
+  });
+  await part('R3 a list and its own hold', async () => {
+    const R = await L([501, 502, 503], { settings: { dailyBudget: 3 } }), { S, A } = R, H = S.hplHeld(); R.st.spend = { [day()]: 3 - H + 0.01 }; R.list('o1', [504, 501]); const st = [row(R, 'o1', 0), row(R, 'o1', 1)]; skew += 20000; await lists(R, 'o1', [504, 501]);
+    check('R3 a list shut by what is held: the game whose own reading is out is read all the same, the other waits and says why', R.saved([501, 504]).join() === '501' && /held for half-price/.test(st[0]) && st[1] === 'waiting', { saved: R.saved([501, 504]), st }); check('…never past the day\'s budget', S.spend() <= 3 + 1e-9, S.spend());
+    const Q = await L([501, 502], { settings: { dailyBudget: 3, together: true } }), h = Q.S.hplHeld(); Q.st.spend = { [day()]: 3 * 0.85 - h + 0.01 }; const G = { k: 'g', keys: ['nba:504'], g: { 'nba:504': { start: Q.g(504).start, label: 'x' } } }, w = (Q.S.boardGames(G)[0] || {}).state; check('…the board of the games starting with yours: held, never "spent"', /held for half-price readings/.test(w) && !/is spent/.test(w), w); Q.S.BGQ.queue = [{ ...Q.g(504), src: 'together', group: 'g' }]; Q.st.settings.learnAuto = Q.S.settings.learnAuto = true; skew += 20000; await Q.S.bgTick(); await Q.idle(); check('…its games wait in their queue meanwhile, none read', Q.S.BGQ.queue.length === 1 && !Q.A.reads().length, [Q.S.BGQ.queue.length, Q.A.reads().length]); Q.S.BGQ.queue = [];
+    const P = Q.S.view; P.pick = { step: 2, sports: ['nba'], sel: [{ sport: 'nba', id: 503, key: 'nba:503', label: 'x', start: Q.g(503).start }] }; const line = tryN(() => Q.S.pickHtml()).replace(/<[^>]+>/g, ' '); check('…the picker\'s cost line: what is held is said', /of it held for half-price readings/.test(line), (line.match(/Read \d.{0,260}/) || [line.slice(0, 200)])[0]);
+    check('…⚙ too', /held for half-price readings/.test(Q.S.settingsHtml()));
+  });
+  await part('R4 cut off, refused', async () => {
+    const R = await L([501]), { S, A } = R; A.finish(R.b(0).id, 'succeeded', null, { stop_reason: 'max_tokens', content: [{ type: 'text', text: '{"summary":"cut' }] }); await R.round(5); const m = { ...R.mark() }, no = A.reads().length; R.st.bgBackoff = null; await lists(R, 'c1', [501]);
+    check('R4 a cut-off half-price answer: learning mode leaves the game, your list reads it', m.st === 'skipped' && !m.perm && !no && A.reads().length === 1 && R.saved([501]).length === 1, { m, row: row(R, 'c1') });
+    const Q = await L([501]); Q.A.finish(Q.b(0).id, 'succeeded', {}, { stop_reason: 'refusal' }); await Q.round(5); const q = Q.mark(); Q.list('c2', [501]); check('…one Claude declined: a failure for good, as for any reading it declines — not asked again, and the list says so', q.st === 'failed' && q.perm === 1 && !Q.S.multiMay('nba', 501) && /the reading failed/.test(row(Q, 'c2')), { q, r: row(Q, 'c2') });
+    const X = await L([501]); X.A.finish(X.b(0).id, 'succeeded', {}, { stop_reason: 'refusal' }); skew += 90000; await lists(X, 'c3', [501]); check('…found declined by the list\'s own look: the same, never asked whole', !X.A.reads().length && X.mark().perm === 1 && !X.e() && near(X.spent(), X.A.usd), [X.A.reads().length, X.mark()]);
+  });
+
+  await part('R5 the smaller ones', async () => {
+    const R = await L([501]), { S, A } = R; A.finish(R.b(0).id, 'errored', null, { err: 'api_error' }); await R.round(5); check('R5a one batch lost to an error of Anthropic\'s own: the next game goes at half price as before', S.hplOn() === true && !R.e() && R.spent() === 0, R.st.hplOff); const q = await L([501]); q.A.finish(q.b(0).id, 'errored'); await q.round(5); check('…a request it can\'t take in a batch: straight for a day', q.S.hplOn() === false && !q.A.calls.length);
+  });
+  await part('R5 lost and found', async () => {
+    const Z = await tab({ games: { 501: 110 }, anth: { begin: 2, end: 6 } }), B = await tab({ st: Z.st, fx: Z.games, A: Z.A }); await B.S.hplTick(); Z.A.postMs = 250; Z.A.extraIn = 80000; const p = Z.S.bgReadOne({ ...Z.g(501), src: 'learn', half: true }); await until(() => Z.A.posts === 1); skew += 6 * MIN; await Z.S.hplTick(); check('R5b still being sent (the machine asleep on the way): this tab never calls it lost', Z.spent() === 0 && !!Z.st['hpl:nba:501'], Z.spent());
+    const v = Z.st['hpl:nba:501'], typ = v.typ; Z.S.hplPut({ ...v, hb: Date.now() - 20 * MIN }); for (let i = 0; i < 3; i++) { skew += MIN; await B.S.hplTick(); } const c1 = B.spent(); await p; await sleep(15); const half = Z.A.finish([...Z.A.batches.keys()][0]); skew += 5 * MIN; await Z.S.hplTick(); await Z.idle();
+    check('…called lost by another tab, then there after all: what was counted is taken off what it cost — never both', near(c1, typ) && half > typ && near(Z.spent(), half) && Z.A.usd === half && !Z.st['hpl:nba:501'] && !!Z.st['r1:nba:501|pre'], { c1, typ, half, spent: Z.spent(), bill: Z.A.usd });
+    const Y = await tab({ games: { 501: 110 }, anth: { begin: 2, end: 6 } }); Y.A.postMs = 250; const y = Y.S.bgReadOne({ ...Y.g(501), src: 'learn', half: true }); await until(() => Y.A.posts === 1); Y.S.hplLetGo('nba:501', 'opened'); skew += 6 * MIN; await Y.S.hplTick(); const y1 = Y.spent(); await y; await until(() => Y.A.cancels.length === 1, 1000); Y.A.finish([...Y.A.batches.keys()][0], 'canceled'); skew += 5 * MIN; await Y.S.hplTick(); check('…let go while it was being sent: not lost either — stopped once it is made, and it cost nothing', y1 === 0 && Y.A.cancels.length === 1 && Y.spent() === 0 && !Y.st['hpl:nba:501'], [y1, Y.A.cancels.length, Y.spent()]);
+  });
+  await part('R5 the news', async () => {
+    const E = await L([501]), at = E.e().at; skew += 30 * MIN; E.A.finish(E.b(0).id); await E.S.hplTick(); await E.idle(); const rec = E.st['pred:nba:501']; check('R5e the news a reading was made with is dated when it was sent, as the reading is — the next look at the news is due by that', rec && rec.news0 && rec.news0.at === at && rec.at === at, rec && [rec.news0 && rec.news0.at - at, rec.at - at]);
+  });
+  await part('R5 a list of 2, more behind it', async () => {
+    const go = async (tog, m = 104) => { const R = await tab({ games: { 501: 100, 502: 101, 503: 102, 504: m }, settings: { together: true }, anth: { begin: 10, end: 20 } }), { S, A } = R; S.BGQ.queue = tog.map(id => ({ ...R.g(id), src: 'together', group: 'g' })); R.list('t1', [501, 502]); await S.bgTick(); await R.idle(); return { R, A, S, W: writes(A), n: A.reads().length }; };
+    const a = await go([503, 504]); check('R5d a list of 2 with games starting with yours queued behind it: its first game leads — one write, read back', a.n === 2 && a.W === 1 && readsBack(a.A) === 1, { n: a.n, w: a.W, r: readsBack(a.A) }); const j = a.S.BGQ.queue.shift(); if (j) await a.S.bgReadOne(j); check('…and the next of those reads them too', a.A.reads().length === 3 && a.W === 1 && writes(a.A) === 1 && readsBack(a.A) === 2, [writes(a.A), readsBack(a.A)]);
+    const b = await go([]); check('…none behind it: both plain, as before', b.n === 2 && b.W === 0); const c = await go([504], 15); check('…one that starts too soon to get its turn is none', c.W === 0, c.W);
+  });
+
+  await part('R6 the guards', async () => {
+    const R = await L([501]), { S, A } = R; let no = 1; A.batchFail = (m, sub) => (m === 'POST' && /cancel$/.test(sub) && no-- > 0 ? { status: 500, message: 'x' } : null); S.hplLetGo('nba:501', 'opened'); await sleep(10); const c0 = A.cancels.length; await R.round(3); check('R6 a cancel Anthropic didn\'t take is asked again at the next look, once it is taken no more', c0 === 0 && A.cancels.length === 1, [c0, A.cancels.length]); await R.round(5); check('…once', A.cancels.length === 1, A.cancels.length);
+    const far = async m => { const Q = await tab({ games: { 501: m }, anth: { begin: 2, end: 6 } }); await Q.S.bgReadOne({ ...Q.g(501), src: 'learn', half: true }); return [Q.A.posts, Q.A.reads().length]; }; const f1 = await far(40), f2 = await far(50); check('…gathered too late to wait for a batch (under 45 minutes to its start): straight, at once', f1.join() === '0,1' && f2.join() === '1,0', [f1, f2]);
+    const M = await L([501]); const t2 = new Date(Date.now() + 7 * MIN).toISOString(); M.patch[501] = { dateTime: t2 }; M.A.finish(M.b(0).id); await M.round(5); check('…Real moved the start up, 2 minutes from now by the finish: no picks, nothing saved as a pre-game reading; the answer counted', !M.A.calls.length && !M.saved([501]).length && near(M.spent(), M.A.usd) && M.S.hplMem.size === 0, { calls: M.A.calls.length, mem: M.S.hplMem.size });
+    const H = await L([501]); H.st[H.S.HOLD_KEY || 'holdGames'] = { 'nba:501': Date.now() }; await H.round(1); check('…the game put on Hold: its batch is let go', H.S.gameHeld('nba:501') && H.e().st === 'off' && H.A.cancels.length === 1, H.e().st);
+    const F = await L([501, 502]); F.A.finish(F.b(0).id); await F.round(5); const n1 = F.S.hplMem.size; F.A.finish(F.b(1).id, 'expired'); await F.round(5); check('…what a game was read from leaves the tab\'s memory once it is finished, or came to nothing', n1 === 1 && F.S.hplMem.size === 0, [n1, F.S.hplMem.size]);
+    const O = await L([501, 502]), N = await tab({ st: O.st, fx: O.games, A: O.A }); for (const b of [...O.A.batches.values()]) O.A.finish(b.id); O.S.hplAway(); for (let i = 0; i < 4; i++) { skew += MIN; await N.S.hplTick(); } O.S.hplPut; for (let i = 0; i < 2; i++) { skew += MIN; await O.S.hplTick(); } check('…and when another tab settled it', !O.e(501) && !O.e(502) && O.S.hplMem.size === 0, O.S.hplMem.size);
+    const U = await L([501]); U.S.hplMem.delete('nba:501'); U.S.hplPut({ ...U.e(), st: 'use', est: 0, by: 'gone' }); const X = await tab({ st: U.st, fx: U.games, A: U.A }); for (let i = 0; i < 5; i++) { skew += MIN; await X.S.hplTick(); } const held = !!U.e(); for (let i = 0; i < 12; i++) { skew += MIN; await X.S.hplTick(); } check('…a tab gone while the picks were made: its entry swept after 10 minutes, the game not learning mode\'s again, nothing counted twice', held && !U.e() && U.mark().st === 'skipped' && U.mark().why === 'batch' && U.spent() === 0, [held, U.e(), U.mark()]);
+  });
+  await part('R6 midnight', async () => {
+    const D0 = Date; class D extends D0 { constructor(...a) { if (a.length) super(...a); else super(D0.now()); } static now() { return D0.now(); } } // (the script's `new Date()` on the test's clock too)
+    global.Date = D; try {
+    const now = new Date(Date.now()), late = new Date(now); late.setHours(23, 50, 0, 0); skew += late - now; const R = await L([501]), { S, A } = R, d0 = S.bgLearnNow(); await R.round(12); A.finish(R.b(0).id); await R.round(5); const d1 = S.bgLearnNow();
+    check('R6 sent at 23:50, saved after midnight: it took its place yesterday — none of today\'s', R.saved([501]).length === 1 && d0.t === 1 && d1.day !== d0.day && d1.n === 0 && d1.t === 0 && d1.total === d0.total + 1, [d0, d1]);
+    } finally { global.Date = D0; }
+  });
+  await part('R6 the instructions', async () => {
+    const ask = (R, more, o = {}) => { const p = R.S.claudeJson(R.S.READING_SYSTEM, 'Briefing', R.S.READING_SCHEMA, R.S.READING_HINT, 30000, null, { what: 'read', retries: 2, burst: { more: () => more, until: Date.now() + 3600e3, say() {}, sent() {} }, ...o }); p.catch(() => {}); return p; };
+    const R = await tab(), { S, A } = R, u0 = A.gm; A.noCache = true; await ask(R, 3); const one = marked(A.reads()[0].body); await ask(R, 3); const two = marked(A.reads()[1].body); check('R6 a marked prompt Anthropic kept nothing of: the kind rests an hour — no lead, no wait, no marker', one && !two, [one, two]); skew += 61 * MIN; await ask(R, 3); check('…an hour', marked(A.reads()[2].body)); void u0; void S;
+    const Q = await tab({ games: { 501: 100, 502: 200, 503: 200, 504: 200, 505: 200, 506: 300 }, settings: { saver: false } }), lead = { key: 'nba:501', deep: false, start: Q.g(501).start }; Q.list('q1', [502, 503, 504, 505, 506]); const deepLead = { ...lead, deep: true };
+    check('R6 a standard reading never counts deep ones as following it, nor a deep one standard ones', Q.S.multiMore(lead) === 0 && Q.S.multiMore(deepLead) >= 2, [Q.S.multiMore(lead), Q.S.multiMore(deepLead)]); const soon = await tab({ games: { 501: 10, 502: 10, 503: 10, 504: 10, 505: 10, 506: 10 } }); soon.S.mpState.lv = 2; soon.S.mpState.at = Date.now(); soon.list('q2', ids); const all = [...soon.S.mxQueue({ id: '#more', games: [] }).values()], late = all.filter(x => x.late).length;
+    check('…nor a game whose turn comes too late', late >= 3 && soon.S.multiMore({ key: 'x', deep: false, start: 0 }) === all.length - late, { all: all.length, late, more: soon.S.multiMore({ key: 'x', deep: false, start: 0 }) });
   });
 }
 // ============ P — what Claude is told; C — what a night costs ============
@@ -299,5 +423,17 @@ async function pc() {
     check('C a made-up night — a list of 6 and 4 learning games, 80,000 more tokens of briefing each: the list pays for its instructions about once (4 prices or more less), learning mode about half', b.saved === 10 && a.saved === 10 && a.list - b.list > 0.15 && b.learn < a.learn * 0.62, { before: [f(a.list), f(a.learn)], now: [f(b.list), f(b.learn)], saves: f(a.list + a.learn - b.list - b.learn) });
     check('C …and the panel counts what Anthropic bills, on both', near(a.spent, a.A.usd, 1e-6) && near(b.spent, b.A.usd, 1e-6), [a.spent, a.A.usd, b.spent, b.A.usd].map(f));
   });
+  // …and a night where a list you make and the games starting with yours meet games whose half-price reading is out: 501–503 learning mode's,
+  // then 501, 502 and 504 on a list, 506 on screen (503 starts with it) — their answers there already (not looked at yet), or not yet
+  await part('C met', async () => {
+    const meet = async (src, there) => { noon(); const T0 = Math.round((Date.now() + 110 * MIN) / MIN) * MIN, fx = [501, 502, 503, 504, 506].map(id => { const [a, h] = sides(id); return FX.makeGame({ sport: 'nba', id, away: a, home: h, T0, seed: id }); });
+      const R = await tab({ src, fx, settings: { together: true, deep: false, learnPerDay: 3, dailyBudget: 90 }, anth: { begin: 2, end: 6 } }), { S, A } = R; A.extraIn = 80000; for (const id of [501, 502, 503]) await S.bgReadOne({ ...R.g(id), src: 'learn', half: true });
+      if (there) for (const b of [...A.batches.values()]) A.finish(b.id); skew += 3 * MIN; Object.assign(S.cur, { key: 'nba:506', gameId: 506, sport: 'nba', watch: { id: 506, sport: 'nba' }, game: null, preds: { pre: null, live: null, half: null, live2: null }, data: null, phase: 'idle', step: '' }); await S.run(false); await sleep(20); await S.bgFind();
+      R.list('c2', [501, 502, 504]); for (let i = 0; i < 6; i++) { await S.bgTick(); await R.idle(); skew += 20000; } for (const b of [...A.batches.values()]) if (b.st !== 'ended') A.finish(b.id, b.st === 'canceling' ? 'canceled' : 'succeeded'); if (S.hplTick) for (let i = 0; i < 8; i++) { skew += MIN; await S.hplTick(); await R.idle(); }
+      return { usd: +A.usd.toFixed(3), straight: A.reads().length, cancels: A.cancels.length, saved: R.saved([501, 502, 503, 504, 506]).length, ok: near(R.spent(), A.usd) }; };
+    const was = await meet(bases[0][1], true), a = await meet(SRC, true), b = await meet(SRC, false);
+    check('C a night where a list and the games starting with yours meet games out at half price, their answers there: every answer used — 3 of 5 games at half price', a.saved === 5 && was.saved === 5 && a.straight === 2 && !a.cancels && a.usd < was.usd * 0.75 && a.ok, { before: was, now: a });
+    check('C …not there yet: the list\'s two are read at once, as before; the other is left to its half price — never dearer than 1.76.0', b.saved === 5 && b.straight === 4 && b.cancels === 2 && b.usd < was.usd && b.ok, b);
+  });
 }
-(async () => { const only = process.argv[2] || ''; if (!only || /1/.test(only)) await s1(); if (!only || /2/.test(only)) await s2(); if (!only || /p/.test(only)) await pc(); Date.now = realNow; done(); })();
+(async () => { const only = process.argv[2] || ''; if (!only || /1/.test(only)) await s1(); if (!only || /2/.test(only)) await s2(); if (!only || /r/.test(only)) await rev(); if (!only || /p/.test(only)) await pc(); Date.now = realNow; done(); })();

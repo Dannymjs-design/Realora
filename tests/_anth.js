@@ -23,6 +23,7 @@ function anth(o = {}) {
     const S = tok(sysText(b)) + tok(JSON.stringify((b.output_config || {}).format || '')), U = tok(userText(b)) + (kindOf(b) === 'read' ? A.extraIn || 0 : 0), id = [key, b.model, sysText(b), JSON.stringify(b.output_config || {})].join('|');
     const u = { input_tokens: U + S, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, output_tokens: A.out[kindOf(b)] };
     if (!marked(b) || !cached) return u;
+    if (A.noCache) return u; // (a marker it took no notice of)
     const e = A.cache.get(id); u.input_tokens = U;
     if (e && e.begun && Date.now() - e.at < 3600e3) { u.cache_read_input_tokens = S; e.at = Date.now(); } else { u.cache_creation_input_tokens = S; u.cache_creation = { ephemeral_1h_input_tokens: S, ephemeral_5m_input_tokens: 0 }; A.cache.set(id, u._e = { at: Date.now(), begun: false }); }
     return u;
@@ -52,12 +53,12 @@ function anth(o = {}) {
     if (q.method === 'POST' && !sub) { A.posts++; const r = JSON.parse(q.data).requests; const id = `msgbatch_${String(A.batches.size + 1).padStart(8, '0')}`; A.batches.set(id, { id, key, cid: r[0].custom_id, params: r[0].params, n: r.length, st: 'in_progress', at: Date.now() }); if (!f) setTimeout(() => say(q, 200, { id, processing_status: 'in_progress' }), A.postMs ?? 2); return { abort() {} }; }
     if ((m = /^\/(\w+)\/cancel$/.exec(sub)) && q.method === 'POST') { const x = A.batches.get(m[1]); A.cancels.push(m[1]); if (x && x.st === 'in_progress') { x.st = 'canceling'; } setTimeout(() => say(q, 200, { id: m[1], processing_status: x.st }), 1); return { abort() {} }; }
     A.gets++;
-    if ((m = /^\/(\w+)$/.exec(sub))) { const x = A.batches.get(m[1]); setTimeout(() => (x && x.key === key ? say(q, 200, { id: x.id, processing_status: x.st }) : say(q, 404, { error: { message: 'not found' } })), 1); return { abort() {} }; }
+    if ((m = /^\/(\w+)$/.exec(sub))) { const x = A.batches.get(m[1]); setTimeout(() => (x && x.key === key ? say(q, 200, { id: x.id, processing_status: x.st }) : say(q, 404, { error: { message: 'not found' } })), A.getMs ?? 1); return { abort() {} }; }
     if ((m = /^\/(\w+)\/results$/.exec(sub))) { const x = A.batches.get(m[1]); setTimeout(() => say(q, 200, JSON.stringify({ custom_id: x.cid, result: x.result }) + '\n'), 1); return { abort() {} }; }
     setTimeout(() => say(q, 404, {}), 1); return { abort() {} };
   }
-  /** Anthropic is done with a batch: 'succeeded' (o.obj: the answer; o.raw: message fields) or 'errored' | 'expired' | 'canceled' */
-  A.finish = (id, type = 'succeeded', obj = null, raw = {}) => { const x = A.batches.get(id); x.st = 'ended'; if (type !== 'succeeded') { x.result = { type, ...(type === 'errored' ? { error: { type: 'invalid_request_error' } } : {}) }; return 0; }
+  /** Anthropic is done with a batch: 'succeeded' (o.obj: the answer; o.raw: message fields) or 'errored' (raw.err: whose fault) | 'expired' | 'canceled' */
+  A.finish = (id, type = 'succeeded', obj = null, raw = {}) => { const x = A.batches.get(id); x.st = 'ended'; if (type !== 'succeeded') { x.result = { type, ...(type === 'errored' ? { error: { type: 'error', error: { type: raw.err || 'invalid_request_error', message: 'made up' } } } : {}) }; return 0; }
     const u = usageOf(x.params, x.key, false); x.usd = billOf(u, x.params.model, 0.5); A.usd += x.usd; x.result = { type, message: { stop_reason: 'end_turn', usage: u, content: [{ type: 'text', text: JSON.stringify(obj || answer('read', x.params)) }], ...raw } }; return x.usd; };
   A.gm = q => { const key = (q.headers || {})['x-api-key']; if (/^https:\/\/api\.anthropic\.com\/v1\/messages\/batches/.test(q.url)) return batch(q, key); if (q.url === 'https://api.anthropic.com/v1/messages') return straight(q, key); return undefined; };
   A.reads = () => A.calls.filter(c => c.kind === 'read'); A.picks = () => A.calls.filter(c => c.kind === 'picks');
