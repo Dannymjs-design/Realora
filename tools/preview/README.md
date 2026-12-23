@@ -62,7 +62,9 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `sx-soccer-team` | a soccer team, both teams to score (Game) |
 | `sx-player-1q-late`, `sx-team-1q-early` (1.72.0) | a period split by the clock: the player's last 6 minutes of the 1st quarter (the made-up plays carry Real's clock), a team's first 6 (the made-up `/stats` carry a score frame a minute) |
 | `sx-player-1q-3m`, `sx-player-last5`, `sx-player-ot`, `sx-team-first5` (1.74.0) | the Period filter's own minutes and overtime: the player's 1st quarter with 3 minutes at each end (its middle 6 between, each stretch's average and share in the row), his last 5 minutes of the game, his overtime (three of a side's 22 games went to it); a side's games by the clock, both sides' total in the first 5 |
-| `sx-team-so`, `sx-player-so`, `sx-team-win-nhl` (1.74.0) | an NHL side's shoot-outs from the Period list (four of its 22 made-up games went to one, three more to overtime): the record, goals and tries both ways, who takes them, its goalie, with no line; a skater's, opened by his name in that table; the side's wins with its record past regulation under the chart |
+| `sx-player-wo` (1.74.0) | his games without a teammate, picked from the list the filter opens |
+| `sx-team-marks` (1.74.0) | an NBA side's margins over its last 15 games, OT under those that went to it, one tapped: how it ended, and the tap to overtime |
+| `sx-team-goals-nhl`, `sx-team-so`, `sx-player-so`, `sx-team-win-nhl` (1.74.0) | an NHL side's goals with OT and SO marked under the opponents (four of its 22 made-up games went to a shoot-out, three more to overtime) and the line under the chart that jumps to them; its shoot-outs by that tap: the record, goals and tries both ways, round by round, who takes them, its goalie, with no line; a skater's, opened by his name in that table; the side's wins with its record past regulation under the chart |
 | `sx-nhl-3p-late`, `sx-soccer-2h-late`, `sx-nfl-4q-late` (1.72.0) | a side's period by the clock in the other sports: an NHL 3rd period's last 10 minutes, a soccer 2nd half's last 15 and added time (from the scorers' minutes), an NFL 4th quarter's last 7:30 with the games Real gives no score at that moment for |
 | `sx-search-proj` (1.72.0) | a player opened from the search before his game: the reading's projection of the stat on screen, with no card and so no chance |
 | `sx-player-live` (1.72.0) | the player opened while his game is on: the reading's projection beside where the panel has him on track for |
@@ -73,9 +75,9 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `sx-team-win` (1.71.3) | an NBA team through the Game lens: its wins, Yes / No, game by game |
 | `sx-nfl-wr`, `sx-nfl-k` (1.71.3) | a receiver opened from his receiving-yards card, with a receiver's own stats (yards, catches, any touchdown, longest catch); a kicker (field goals, extra points, kicking points, his longest) |
 | `sx-golf`, `sx-ufc`, `sx-tennis` (1.71.3) | a golfer's finishing places against a line, two missed cuts among them; a fighter's rounds by the fight's clock over his whole career; a tennis player's total games a match |
-| `sx-stats-player`, `sx-stats-player-open`, `sx-stats-player-vs` (1.75.0) | the Stats page beside the chart, an NBA player's: his season's numbers with their place in the league, his last 5 and 10, the last meetings with the side he plays next; further down with two of its buttons tapped (his share of his side's, how he scores) and a game opened under its row; his games against one side only |
-| `sx-stats-team`, `sx-stats-nhl-team`, `sx-stats-nfl-team`, `sx-stats-soccer-team` (1.75.0) | a side's Stats page in four sports: its record, home and away, what it scores and lets in, the NHL's shoot-outs and overtimes among the first |
-| `sx-stats-goalie`, `sx-stats-qb`, `sx-stats-soccer`, `sx-stats-mlb`, `sx-stats-tennis`, `sx-stats-golf`, `sx-stats-ufc` (1.75.0) | the Stats page of a goalie, a quarterback, a forward (soccer), a batter, a tennis player, a golfer (his last tournaments) and a fighter (his whole career) |
+| `sx-stats-player`, `sx-stats-player-open`, `sx-stats-player-vs` (1.76.0) | the Stats page beside the chart, an NBA player's: his season's numbers with their place in the league, his last 5 and 10, the last meetings with the side he plays next; further down with two of its buttons tapped (his share of his side's, how he scores) and a game opened under its row; his games against one side only |
+| `sx-stats-team`, `sx-stats-nhl-team`, `sx-stats-nfl-team`, `sx-stats-soccer-team` (1.76.0) | a side's Stats page in four sports: its record, home and away, what it scores and lets in, the NHL's shoot-outs and overtimes among the first |
+| `sx-stats-goalie`, `sx-stats-qb`, `sx-stats-soccer`, `sx-stats-mlb`, `sx-stats-tennis`, `sx-stats-golf`, `sx-stats-ufc` (1.76.0) | the Stats page of a goalie, a quarterback, a forward (soccer), a batter, a tennis player, a golfer (his last tournaments) and a fighter (his whole career) |
 
 How the games list's own states are reached — each one the script can really be in, none drawn by hand:
 - `list-queue`: the stand-in reads the list's first games, then its calls are held (`S.stall`, let go by `S.release`) so four stay in flight
@@ -107,7 +109,7 @@ How the games list's own states are reached — each one the script can really b
   week apart, each score made of its touchdowns, extra points and field goals), read with the bar at 55% (the stand-in says a receiver's yards at
   about 58%). The receiver opens from his card; the kicker and the three who play alone (`SOLO` in `fixtures.js`: a season, or a fighter's
   career, in Real's shapes, all made up) are picked from the recent lookups, which the session starts with (`sxRecent`).
-- `sx-stats-*` (1.75.0) come from a session of their own too (`sxpScenario`): every one of them is in the recent lookups it starts with (`sxRecent`), is
+- `sx-stats-*` (1.76.0) come from a session of their own too (`sxpScenario`): every one of them is in the recent lookups it starts with (`sxRecent`), is
   opened from there and turned to Stats by its own switch, which then stays for the next one. The batter is `SOLO.mlb`; the NBA players' season averages, places
   in the league and one award are `deepRanks`' (made up). `-open` taps two of the page's buttons (one made-up read each) and the day of his most points.
 

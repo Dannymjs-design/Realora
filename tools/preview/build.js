@@ -91,12 +91,15 @@ V('sx-player-bar', 'sx', '🔍 The same with a bar tapped: that game\'s detail s
 V('sx-player-1q', 'sx', '🔍 The same player\'s 1st quarter, from Real\'s play-by-play of his last 10 games; the longer windows greyed, each with how many games it still needs (1.73.0).', true);
 V('sx-player-1q-szn', 'sx', '🔍 (1.73.0) The same after a tap on the greyed season tile: every game\'s 1st quarter read.', true);
 V('sx-player-opp', 'sx', '🔍 (1.73.0) An opponent picked from the filters\' own list: his games against that side only, the line where it was.', true);
+V('sx-player-wo', 'sx', '🔍 (1.74.0) His games without a teammate, picked from the list the filter opens: how many each way, the line where it was.', true);
 V('sx-player-1q-late', 'sx', '🔍 (1.72.0) His 1st quarter by the clock: its last 6 minutes only.', true);
 V('sx-player-1q-3m', 'sx', '🔍 (1.74.0) His 1st quarter with 3 minutes at each end, the middle 6 between: each stretch\'s average and its share of the quarter; the first 3 minutes on.', true);
 V('sx-player-last5', 'sx', '🔍 (1.74.0) The last 5 minutes of the game, picked from the Period list.', true);
 V('sx-player-ot', 'sx', '🔍 (1.74.0) Overtime, picked from the Period list: only the games that went to it.', true);
 V('sx-team-first5', 'sx', '🔍 (1.74.0) An NBA side\'s games by the clock: both sides\' total points in the first 5 minutes.', true);
-V('sx-team-so', 'sx', '🔍 (1.74.0) An NHL side\'s shoot-outs, picked from the Period list: its record, goals and tries both ways, who takes them, the goalie — plain numbers, no line.', true);
+V('sx-team-so', 'sx', '🔍 (1.74.0) An NHL side\'s shoot-outs, by the tap under its goals chart: its record, goals and tries both ways, round by round, who takes them, the goalie — plain numbers, no line.', true);
+V('sx-team-marks', 'sx', '🔍 (1.74.0) An NBA side\'s margins over its last 15: OT under the games that went to it, one of them tapped — how it ended and the tap to its overtime.', true);
+V('sx-team-goals-nhl', 'sx', '🔍 (1.74.0) An NHL side\'s goals: OT and SO under the opponents of the games that went past regulation, and the line that jumps to them.', true);
 V('sx-team-win-nhl', 'sx', '🔍 (1.74.0) An NHL side\'s wins, its record past regulation under the chart.', true);
 V('sx-player-so', 'sx', '🔍 (1.74.0) A skater\'s shoot-outs, opened by his name in his side\'s table.', true);
 V('sx-team-1q-early', 'sx', '🔍 (1.72.0) A team\'s 1st quarter by the clock: its first 6 minutes only, from Real\'s score minute by minute.', true);
@@ -120,21 +123,21 @@ V('sx-nfl-k', 'sxs', '🔍 A kicker (NFL): field goals, extra points, kicking po
 V('sx-golf', 'sxs', '🔍 A golfer\'s finishing places against a line, two missed cuts among them (worse than any place), the tournaments\' short names.', true);
 V('sx-ufc', 'sxs', '🔍 A fighter\'s rounds by the fight\'s clock, his whole career, dates with the year.', true);
 V('sx-tennis', 'sxs', '🔍 A tennis player\'s total games a match.', true);
-// (1.75.0) the Stats page beside the chart: a session of its own, one player or side after another from the recent lookups
-V('sx-stats-player', 'sxp', '🔍 (1.75.0) The Stats page of an NBA player: his season\'s numbers with their place in the league, the last 5 and 10, the last meetings.', true);
-V('sx-stats-player-open', 'sxp', '🔍 (1.75.0) The same further down: what a tap brings (his share of his side\'s, how he scores) shown, a game opened under its row.', true);
-V('sx-stats-player-vs', 'sxp', '🔍 (1.75.0) The same with a filter on: his games against one side only, out of how many.', true);
-V('sx-stats-team', 'sxp', '🔍 (1.75.0) The Stats page of an NBA side: its record, home and away, what it scores and lets in.', true);
-V('sx-stats-nhl-team', 'sxp', '🔍 (1.75.0) An NHL side\'s, its overtimes and shoot-outs among the first numbers.', true);
-V('sx-stats-goalie', 'sxp', '🔍 (1.75.0) A goalie\'s.', true);
-V('sx-stats-qb', 'sxp', '🔍 (1.75.0) A quarterback\'s.', true);
-V('sx-stats-nfl-team', 'sxp', '🔍 (1.75.0) An NFL side\'s.', true);
-V('sx-stats-soccer', 'sxp', '🔍 (1.75.0) A forward\'s (soccer).', true);
-V('sx-stats-soccer-team', 'sxp', '🔍 (1.75.0) A soccer side\'s.', true);
-V('sx-stats-mlb', 'sxp', '🔍 (1.75.0) A batter\'s (MLB).', true);
-V('sx-stats-tennis', 'sxp', '🔍 (1.75.0) A tennis player\'s.', true);
-V('sx-stats-golf', 'sxp', '🔍 (1.75.0) A golfer\'s, his last tournaments under the numbers.', true);
-V('sx-stats-ufc', 'sxp', '🔍 (1.75.0) A fighter\'s, his whole career.', true);
+// (1.76.0) the Stats page beside the chart: a session of its own, one player or side after another from the recent lookups
+V('sx-stats-player', 'sxp', '🔍 (1.76.0) The Stats page of an NBA player: his season\'s numbers with their place in the league, the last 5 and 10, the last meetings.', true);
+V('sx-stats-player-open', 'sxp', '🔍 (1.76.0) The same further down: what a tap brings (his share of his side\'s, how he scores) shown, a game opened under its row.', true);
+V('sx-stats-player-vs', 'sxp', '🔍 (1.76.0) The same with a filter on: his games against one side only, out of how many.', true);
+V('sx-stats-team', 'sxp', '🔍 (1.76.0) The Stats page of an NBA side: its record, home and away, what it scores and lets in.', true);
+V('sx-stats-nhl-team', 'sxp', '🔍 (1.76.0) An NHL side\'s, its overtimes and shoot-outs among the first numbers.', true);
+V('sx-stats-goalie', 'sxp', '🔍 (1.76.0) A goalie\'s.', true);
+V('sx-stats-qb', 'sxp', '🔍 (1.76.0) A quarterback\'s.', true);
+V('sx-stats-nfl-team', 'sxp', '🔍 (1.76.0) An NFL side\'s.', true);
+V('sx-stats-soccer', 'sxp', '🔍 (1.76.0) A forward\'s (soccer).', true);
+V('sx-stats-soccer-team', 'sxp', '🔍 (1.76.0) A soccer side\'s.', true);
+V('sx-stats-mlb', 'sxp', '🔍 (1.76.0) A batter\'s (MLB).', true);
+V('sx-stats-tennis', 'sxp', '🔍 (1.76.0) A tennis player\'s.', true);
+V('sx-stats-golf', 'sxp', '🔍 (1.76.0) A golfer\'s, his last tournaments under the numbers.', true);
+V('sx-stats-ufc', 'sxp', '🔍 (1.76.0) A fighter\'s, his whole career.', true);
 
 if (opt('list') && opt('json')) { console.log(JSON.stringify(VIEWS)); process.exit(0); }
 if (opt('list')) { for (const v of VIEWS) console.log(`${v.name.padEnd(22)} ${v.phone ? 'desktop + phone' : 'desktop        '}  ${v.desc}`); process.exit(0); }
@@ -380,6 +383,11 @@ async function sxScenario(B, device) {
     if (wanted('sx-player-opp', device)) { // (1.73.0: the fourth in the list — All, the next game's side, then every side by name)
       await quarter('full'); await H.inRoot(S.page, r => { const e = r.querySelector('select[data-sxf="opp"]'); if (!e) return; e.value = (e.options[3] || e.options[1]).value; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); }); await H.sleep(300); await steady(); await capture(S, 'sx-player-opp', { wait: 1000 });
     }
+    if (wanted('sx-player-wo', device)) { // (1.74.0: every game again, then the first teammate in the list)
+      await quarter('full'); await H.inRoot(S.page, r => { const e = r.querySelector('select[data-sxf="opp"]'); if (e && e.value !== 'all') { e.value = 'all'; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } }); await H.sleep(300); await steady();
+      await sxGo('[data-act="sxWo"][data-v="open"]'); await sxGo('.sxtm [data-act="sxWo"]'); await capture(S, 'sx-player-wo', { wait: 1000 }); await sxGo('.sxaf [data-act="sxWo"]');
+    }
+    await quarter('full'); // (1.74.0: the last period is kept from page to page — the next views are of whole games, whichever were built before them)
     // ---- back to the panel, then 🔍: the search page
     await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(600);
     await toSearch(S); await steady();
@@ -393,6 +401,7 @@ async function sxScenario(B, device) {
     if (wanted('sx-team-players', device)) { if (await H.has(S.page, '[data-act="sxPl"]')) { await sxGo('[data-act="sxPl"]'); await capture(S, 'sx-team-players', { wait: 1000 }); await sxGo('[data-act="sxPl"]'); } } // (1.73.0)
     await sxGo('[data-act="sxLens"][data-v="against"]'); await capture(S, 'sx-team-against', { wait: 1000 });
     await sxGo('[data-act="sxLens"][data-v="game"]'); await sxGo('[data-act="sxStat"][data-v="mar"]'); await capture(S, 'sx-team-margin', { wait: 1000 });
+    if (wanted('sx-team-marks', device)) { await sxGo('[data-act="sxWin"][data-v="l15"]'); await H.inRoot(S.page, r => { const e = [...r.querySelectorAll('.sxlog tr')].find(x => x.querySelector('.sxmk')); const b = e && e.querySelector('button'); if (b) b.click(); }); await H.sleep(300); await steady(); await capture(S, 'sx-team-marks', { wait: 1000 }); await sxGo('[data-act="sxWin"][data-v="l10"]'); } // (1.74.0)
     if (wanted('sx-team-win', device)) { await sxGo('[data-act="sxStat"][data-v="win"]'); await capture(S, 'sx-team-win', { wait: 1000 }); } // (1.71.3)
     if (wanted('sx-team-first5', device)) { await sxGo('[data-act="sxStat"][data-v="tot"]'); await quarter('g:f'); await capture(S, 'sx-team-first5', { wait: 1000 }); await quarter('full'); } // (1.74.0)
     if (wanted('sx-team-1q-early', device)) { // (1.72.0)
@@ -414,10 +423,10 @@ async function sxScenario(B, device) {
       await toSearch(S); await steady(); await team(new RegExp(T.ncaam[1].name)); await sxGo('[data-act="sxLens"][data-v="game"]'); await sxGo('[data-act="sxStat"][data-v="tot"]'); await quarter('h1'); await capture(S, 'sx-cbb-1h-live', { wait: 1000 }); cbb.phase = 'pre';
     }
     // ---- an NHL side's own numbers
-    if (['sx-team-for', 'sx-nhl-3p-late', 'sx-team-so', 'sx-team-win-nhl', 'sx-player-so'].some(v => wanted(v, device))) { await opened(nhl); await toSearch(S); await steady(); await team(new RegExp(T.nhl[0].name)); await capture(S, 'sx-team-for', { wait: 1000 });
+    if (['sx-team-for', 'sx-nhl-3p-late', 'sx-team-goals-nhl', 'sx-team-so', 'sx-team-win-nhl', 'sx-player-so'].some(v => wanted(v, device))) { await opened(nhl); await toSearch(S); await steady(); await team(new RegExp(T.nhl[0].name)); await capture(S, 'sx-team-for', { wait: 1000 });
       if (wanted('sx-nhl-3p-late', device)) { await quarter('p3'); await sxGo('[data-act="sxCw"][data-v="l"]'); await capture(S, 'sx-nhl-3p-late', { wait: 1000 }); await quarter('full'); }
       if (wanted('sx-team-win-nhl', device)) { await sxGo('[data-act="sxLens"][data-v="game"]'); await sxGo('[data-act="sxStat"][data-v="win"]'); await capture(S, 'sx-team-win-nhl', { wait: 1000 }); await sxGo('[data-act="sxLens"][data-v="for"]'); }
-      if (wanted('sx-team-so', device) || wanted('sx-player-so', device)) { await quarter('so'); await capture(S, 'sx-team-so', { wait: 1500 }); if (wanted('sx-player-so', device)) { await sxGo('[data-act="sxLk"][data-so="g"]'); await capture(S, 'sx-player-so', { wait: 1500 }); } } } // (1.74.0)
+      if (['sx-team-goals-nhl', 'sx-team-so', 'sx-player-so'].some(v => wanted(v, device))) { await sxGo('[data-act="sxStat"][data-v="g"]'); await capture(S, 'sx-team-goals-nhl', { wait: 1000 }); await sxGo('.sxjp [data-act="sxSo"][data-v=""]'); await capture(S, 'sx-team-so', { wait: 1500 }); if (wanted('sx-player-so', device)) { await sxGo('[data-act="sxLk"][data-so="g"]'); await capture(S, 'sx-player-so', { wait: 1500 }); } } } // (1.74.0)
     // ---- a soccer side: both teams to score
     if (wanted('sx-soccer-team', device) || wanted('sx-soccer-2h-late', device)) { await opened(soc); await toSearch(S); await steady(); await team(new RegExp(T.soccer[1].name)); await sxGo('[data-act="sxLens"][data-v="game"]'); await sxGo('[data-act="sxStat"][data-v="btts"]'); await capture(S, 'sx-soccer-team', { wait: 1000 });
       if (wanted('sx-soccer-2h-late', device)) { await sxGo('[data-act="sxLens"][data-v="for"]'); await quarter('h2'); await sxGo('[data-act="sxCw"][data-v="l"]'); await capture(S, 'sx-soccer-2h-late', { wait: 1000 }); } } // (1.72.0)
@@ -456,7 +465,7 @@ async function sxsScenario(B, device) {
   return S;
 }
 
-/** (1.75.0) The stat explorer's Stats page: four deep games open to the search page's recent lookups (nothing read by Claude), each player or side picked from them, Stats tapped once — the
+/** (1.76.0) The stat explorer's Stats page: four deep games open to the search page's recent lookups (nothing read by Claude), each player or side picked from them, Stats tapped once — the
  *  next ones open on it by themselves. */
 async function sxpScenario(B, device) {
   const T = FX.TEAMS, mk = (sport, id) => FX.makeGame({ sport, id, away: T[sport][0], home: T[sport][1], T0, deep: true }), G = { nba: mk('nba', 880401), nhl: mk('nhl', 880402), soccer: mk('soccer', 880403), nfl: mk('nfl', 880404) }, at = Date.now() - 3600e3;
@@ -685,7 +694,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('mpick', device)) jobs.push([`the picker's free look (${device})`, () => mpickScenario(B, device)]);
     if (scenWanted('sx', device)) jobs.push([`the stat explorer (${device})`, () => sxScenario(B, device)]);
     if (scenWanted('sxs', device)) jobs.push([`the stat explorer, other sports (${device})`, () => sxsScenario(B, device)]); // (1.71.3)
-    if (scenWanted('sxp', device)) jobs.push([`the stat explorer's Stats page (${device})`, () => sxpScenario(B, device)]); // (1.75.0)
+    if (scenWanted('sxp', device)) jobs.push([`the stat explorer's Stats page (${device})`, () => sxpScenario(B, device)]); // (1.76.0)
   }
   try { // (each scenario its own browser context, store and stand-in: JOBS of them side by side)
     let next = 0;

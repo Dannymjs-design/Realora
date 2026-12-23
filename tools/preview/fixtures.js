@@ -402,7 +402,7 @@ function deepStats(fx, pg) {
     const p = x.p; rows.push({ playerId: p.id, teamId: p.teamId, position: p.position, started: x.started, didNotPlay: x.dnp || undefined, minutes: x.min, seconds: 0,
       player: { id: p.id, firstName: p.firstName, lastName: p.lastName, position: p.position }, statValues: svOf(x.sv) });
   }
-  return { gameBoxScore: { periods: deepPeriods(fx, pg), teamBoxScores: [pg.awayTeamId, pg.homeTeamId].map(id => ({ teamId: id, statValues: svOf(deepTeamBox(fx, pg, id)) })) }, playerBoxScores: rows, stats: fx.sport === 'nba' ? { differential: deepFrames(fx, pg) } : /^(nhl|nfl)$/.test(fx.sport) ? { momentum: deepMinutes(fx, pg) } : {}, metadata: fx.sport === 'soccer' ? { scorers: deepScorers(fx, pg) } : {} };
+  return { gameBoxScore: { periods: deepPeriods(fx, pg), teamBoxScores: [pg.awayTeamId, pg.homeTeamId].map(id => ({ teamId: id, statValues: svOf(deepTeamBox(fx, pg, id)) })) }, playerBoxScores: rows, stats: /^(nba|wnba|ncaam|ncaaw)$/.test(fx.sport) /* (1.74.0: every league's boxes carry the frames) */ ? { differential: deepFrames(fx, pg) } : /^(nhl|nfl)$/.test(fx.sport) ? { momentum: deepMinutes(fx, pg) } : {}, metadata: fx.sport === 'soccer' ? { scorers: deepScorers(fx, pg) } : {} };
 }
 /** a deep past game's play feed (basketball): each made basket and free-throw trip of tonight's side(s), quarter by quarter, the running
  *  score never going down, and each player's points by quarter so far on his plays (Real's periodPoints) with his assists so far ('2') */
@@ -504,7 +504,7 @@ function deepLog(fx, p, season) {
   }
   return { playerBoxScores: rows, statsInfo: { season: last ? 2025 : 2026, ...(fx.sport === 'nba' ? deepRanks(rows, p, last) : {}) } };
 }
-/** (1.75.0) an NBA player's season as Real sums it up under his log: his averages with their place in the league (made up from the average alone: a league's usual best and an average man's), and an award for the best scorers */
+/** (1.76.0) an NBA player's season as Real sums it up under his log: his averages with their place in the league (made up from the average alone: a league's usual best and an average man's), and an award for the best scorers */
 function deepRanks(rows, p, last) {
   const R = rows.filter(r => !r.didNotPlay && r.seasonType !== 'postseason'), v = (r, k) => { const x = (r.statValues || []).find(y => y && (y.label || y[0]) === k); return parseFloat(x ? (x.value ?? x[1]) : 0) || 0; }, TOP = { pts: [33, 8], reb: [13, 3.5], ast: [11, 2], stl: [2.1, 0.7], blk: [3, 0.4], '3fg': [4.6, 1.1] };
   const stats = Object.entries(TOP).map(([label, [hi, mid]]) => { const t = R.reduce((a, r) => a + v(r, label), 0), a = t / (R.length || 1); return { label, value: a.toFixed(1), rank: Math.max(1, Math.round(1 + 200 * Math.max(0, (hi - a) / (hi - mid)) ** 2)), totalValue: String(Math.round(t)) }; });
@@ -526,7 +526,7 @@ function deepSchedule(fx, team, season) {
     put(fx.T0, { type: 'game', gameId: fx.id, status: 'scheduled', opponent: T3(other), venueLabel: home ? 'vs' : '@', dateTime: new Date(fx.T0).toISOString(), dateLabel: lab(fx.T0) });
     put(fx.T0 + 2.5 * 864e5, { type: 'game', gameId: fx.id + 7, status: 'scheduled', opponent: T3(opp), venueLabel: '@', dateTime: new Date(fx.T0 + 2.5 * 864e5).toISOString(), dateLabel: lab(fx.T0 + 2.5 * 864e5) });
   }
-  const recTxt = a => (fx.sport === 'soccer' ? `${a[0]}-${a[2]}-${a[1]}` : `${a[0]}-${a[1]}${fx.sport === 'nhl' ? `-${a[3]}` : ''}`); // (1.75.0: hockey's three, as Real writes them)
+  const recTxt = a => (fx.sport === 'soccer' ? `${a[0]}-${a[2]}-${a[1]}` : `${a[0]}-${a[1]}${fx.sport === 'nhl' ? `-${a[3]}` : ''}`); // (1.76.0: hockey's three, as Real writes them)
   return { schedule: { season: last ? 2025 : 2026, summary: { stats: [{ id: 'overall', value: recTxt(rec.all) }, { id: 'home', value: recTxt(rec.home) }, { id: 'away', value: recTxt(rec.away) }] },
     sections: [...by.entries()].map(([k, items]) => ({ id: k, title: new Date(`${k}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }), items }))
       .concat(post.length ? [{ id: `postseason-${post[0].gameId}`, title: 'Playoffs', items: [{ type: 'series', id: `series-${post[0].gameId}`, sport: fx.sport, venueLabel: post[0].venueLabel, opponent: post[0].opponent, resultLabel: `${post.filter(x => x.outcome === 'W').length > post.length / 2 ? 'Won' : 'Lost'} ${post.filter(x => x.outcome === 'W').length}-${post.filter(x => x.outcome === 'L').length}`, items: post }] }] : []) } };
@@ -575,7 +575,7 @@ function ufcRows(T0) {
   return { statsInfo: { season: 'All-time', games: FT.length }, games: FT.map(([n, me, op, context], i) => { const w = me !== 'L', o = { id: 9660 + i, key: n.toUpperCase().slice(0, 3), name: n }, s = { id: SOLO.ufc.id, key: SOLO.ufc.key, name: 'Fenwick' }, home = i % 2 === 0, d = soloDay(T0, 60 + i * 118);
     return { id: 960300 + i, status: 'final', isClosed: true, season: 2026, homeTeamId: home ? s.id : o.id, awayTeamId: home ? o.id : s.id, homeTeam: home ? s : o, awayTeam: home ? o : s, homeTeamScore: home === w ? 1 : 0, awayTeamScore: home === w ? 0 : 1, homeResult: home ? me : op, awayResult: home ? op : me, day: d, dateTime: `${d}T03:00:00Z`, context, display: { homeScoreDisplay: home ? me : op, awayScoreDisplay: home ? op : me } }; }) };
 }
-/** (1.75.0) a batter, his season over (baseball's isn't on in December): 60 games of his side's, his line in Real's columns; and that side's schedule */
+/** (1.76.0) a batter, his season over (baseball's isn't on in December): 60 games of his side's, his line in Real's columns; and that side's schedule */
 const BB_OPP = [['CBY', 'Cape Bay Terns'], ['MRL', 'Marlow Kings'], ['DNP', 'Denport Rail'], ['SLC', 'Salt Creek Foxes'], ['WHV', 'Westhaven Larks']].map(([key, name], i) => ({ id: 9670 + i, key, name })), BB_ME = { id: SOLO.mlb.tid, key: SOLO.mlb.key, name: 'Harbor Gulls' };
 function mlbGames(T0) {
   const r = rng(53); return Array.from({ length: 60 }, (_, i) => { const o = BB_OPP[Math.floor(i / 3) % 5], home = Math.floor(i / 6) % 2 === 0, us = Math.floor(r() * 8), them = Math.floor(r() * 8), d = soloDay(T0, 84 + Math.floor(i * 1.1)), w = us === them ? us + 1 : us, ab = 3 + Math.floor(r() * 2.6), h = Array.from({ length: ab }, () => r() < 0.291).filter(Boolean).length, hr = h && r() < 0.24 ? 1 : 0, x2 = h > hr && r() < 0.35 ? 1 : 0, bb = r() < 0.42 ? 1 : 0;
