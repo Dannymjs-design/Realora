@@ -78,6 +78,9 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `sx-stats-player`, `sx-stats-player-open`, `sx-stats-player-vs` (1.75.0) | the Stats page beside the chart, an NBA player's: his season's numbers with their place in the league, his last 5 and 10, the last meetings with the side he plays next; further down with two of its buttons tapped (his share of his side's, how he scores) and a game opened under its row; his games against one side only |
 | `sx-stats-team`, `sx-stats-nhl-team`, `sx-stats-nfl-team`, `sx-stats-soccer-team`, `sx-stats-mls-team`, `sx-stats-mlb-team` (1.75.0) | a side's Stats page in five sports (soccer's twice: MLS plays a cup beside its league): its record, home and away, what it scores and lets in, the NHL's shoot-outs and overtimes among the first |
 | `sx-stats-goalie`, `sx-stats-qb`, `sx-stats-soccer`, `sx-stats-mlb`, `sx-stats-pitcher`, `sx-stats-college`, `sx-stats-wnba`, `sx-stats-tennis`, `sx-stats-golf`, `sx-stats-ufc` (1.75.0) | the Stats page of a goalie, a quarterback, a forward (soccer), a batter, a pitcher, a men's college player, a WNBA player, a tennis player, a golfer (his last tournaments) and a fighter (his whole career) |
+| `sx-pics-player`, `sx-pics-player-tap`, `sx-pics-player-map` (1.77.0) | the Pictures page, the third beside the chart and the stats, an NBA player's: when he scores; his fingerprint with a game's row tapped (what he did, that game's line); where his baskets come from, the threes alone by a chip |
+| `sx-pics-team`, `sx-pics-rival`, `sx-pics-nhl-team`, `sx-pics-nfl-team`, `sx-pics-soccer-team`, `sx-pics-mlb-team` (1.77.0) | a side's: its newest games as candles (how far ahead, how far behind, how it ended), when the biggest lead came; its Rivalry book with the next opponent, last season added by a tap |
+| `sx-pics-college`, `sx-pics-wnba`, `sx-pics-nhl`, `sx-pics-wr`, `sx-pics-rb`, `sx-pics-qb`, `sx-pics-soccer`, `sx-pics-mlb`, `sx-pics-pitcher`, `sx-pics-tennis`, `sx-pics-golf`, `sx-pics-ufc` (1.77.0) | every other sport's pictures: a rink, the field's arrows, the goal mouth and the pitch, where hits land and the pitch he hit, a set ladder, a scorecard quilt, a fight clock; a pitcher's page says why it has none |
 
 How the games list's own states are reached — each one the script can really be in, none drawn by hand:
 - `list-queue`: the stand-in reads the list's first games, then its calls are held (`S.stall`, let go by `S.release`) so four stay in flight
@@ -112,6 +115,8 @@ How the games list's own states are reached — each one the script can really b
 - `sx-stats-*` (1.75.0) come from a session of their own too (`sxpScenario`): every one of them is in the recent lookups it starts with (`sxRecent`), is
   opened from there and turned to Stats by its own switch, which then stays for the next one. The batter is `SOLO.mlb`; the NBA players' season averages, places
   in the league and one award are `deepRanks`' (made up). `-open` taps two of the page's buttons (one made-up read each) and the day of his most points.
+- `sx-pics-*` (1.77.0) come the same way (`sxqScenario`), Pictures tapped once: the made-up plays carry a place of their own (`deepWhere`: the end he attacks turning with the periods, as on Real), a side's
+  season page its games' biggest leads (`deepLead`), a golfer his card of holes (`golfCard`), the batter his hits (`mlbHits`).
 
 **Not covered yet**: tennis, golf, UFC (but for the explorer's), baseball and the other leagues' own views (the stand-in Claude has no reading for golf or UFC, and
 baseball's watch was never built); the waiting-for-sign-in state (with no sign-in the panel doesn't draw yet); the
