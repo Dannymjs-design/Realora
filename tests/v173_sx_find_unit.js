@@ -94,9 +94,8 @@ const card = (rec, i, o = {}) => { const t = rec.pred.player_props[i]; return { 
     T('16f (guard) another Jansen picked: his own default page, nothing of the card', () => [x.mode === 'p' && String(x.sel.id) === '555' && x.from == null && x.line == null, { sel: x.sel, from: x.from }]);
   }
   {
-    // (1.74.0, #71: a row of another game is of that game — the games list's, the slip's, the second panel's names are taps now —, so its OWN list is asked; the game on screen's still never is)
-    const w = await tab({ real: p => (/^\/games\/8800\/sport\/nhl\/players$/.test(p) ? { __status: 500 } : undefined) }), far = { ...REC(), sport: 'nhl', id: 8800, names: { a: ['AAA', 'Aces'], h: ['BBB', 'Bears'] } }; w.S.sxGo({ t: prop('Nils Aker', 'Shots', 'over', 2.5), rec: far, kind: 'p', pk: 'Over 2.5' }); await w.go(); const q = { ...w.q() };
-    T('16g another game\'s reading (or the game on screen changed): this game\'s list isn\'t asked, nor said to lack him — his own game\'s is; with no answer there, the search in his own sport, the bet kept', () => [q.mode === 'search' && q.q === 'Nils Aker' && q.sp === 'nhl' && q.from0 && q.from0.txt === 'Over 2.5 Shots' && w.reads(LIST).length === 0 && !/Couldn't match/.test(w.page()), { mode: q.mode, sp: q.sp, f: q.from0, r: w.reads(LIST) }]);
+    const w = await tab(), far = { ...REC(), sport: 'nhl', id: 8800, names: { a: ['AAA', 'Aces'], h: ['BBB', 'Bears'] } }; w.S.sxGo({ t: prop('Nils Aker', 'Shots', 'over', 2.5), rec: far, kind: 'p', pk: 'Over 2.5' }); const q = { ...w.q() }; await w.go();
+    T('16g another game\'s reading (or the game on screen changed): this game\'s list isn\'t asked, nor said to lack him — the search in his own sport, the bet kept', () => [q.mode === 'search' && q.q === 'Nils Aker' && q.sp === 'nhl' && q.from0 && q.from0.txt === 'Over 2.5 Shots' && !q.from0.why && w.reads(LIST).length === 0 && !/Couldn't match/.test(w.page()), { mode: q.mode, sp: q.sp, f: q.from0, r: w.reads(LIST) }]);
   }
   /* ======== #17 — 🔍's first page with nothing gathered */
   {

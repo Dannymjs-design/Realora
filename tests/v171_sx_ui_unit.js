@@ -265,7 +265,7 @@ function fresh(o = {}) {
   const un = El('b', '', 'Nobody Here'), lb4 = El('span', 'lbl', '', [un, El('span', 'dim', 'Points'), El('b', '', '9.5')]); El('div', 'row', '', [lb4]);
   ui.body.lbl = [lb, lb2, lb3, lb4];
   S.sxDeco();
-  T('l5. a prop card\'s name and a team pick\'s market words become the tap (sxFrom) — never inside .nolog, never a name the reading hasn\'t', () => [nm.dataset.act === 'sxFrom' && nm.classList.contains('sxn') && tm.dataset.act === 'sxFrom' && tm.classList.contains('sxm') && !nm2.dataset.act && !un.dataset.act && !mk.dataset.act, `${nm.dataset.act} ${tm.dataset.act} ${nm2.dataset.act} ${un.dataset.act}`]);
+  T('l5. a prop card\'s name and a team pick\'s market words become the tap (sxFrom) — never inside .nolog, never a name the reading hasn\'t', () => [nm.dataset.act === 'sxFrom' && nm.classList.contains('sxn') && tm.dataset.act === 'sxFrom' && tm.classList.contains('sxm') && !nm2.dataset.act && !un.dataset.act && mk.dataset.act === 'sxFrom' /* (1.74.0, #115, moved: a prop card's market words are the tap too) */, `${nm.dataset.act} ${tm.dataset.act} ${nm2.dataset.act} ${un.dataset.act}`]);
   S.sxFromEl(nm);
   T('l6. the name tapped: his page on the card\'s own line', () => [S.view.sx && S.view.sx.mode === 'p' && S.view.sx.line === 19.5 && S.view.sx.side === 'o' && S.view.sx.stat === 'pts' && S.view.sx.part === 'full', JSON.stringify(S.view.sx && { line: S.view.sx.line, stat: S.view.sx.stat })]);
   S.sxAct('sxClose', { dataset: {} });
