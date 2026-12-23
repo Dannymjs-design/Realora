@@ -43,7 +43,7 @@ class El {
 }
 const mkUi = () => { const e = () => new El('div'); return { head: e(), body: e(), gl: e(), wbar: e(), sxBar: e(), sxIn: { value: '' }, find: null }; };
 const has = n => { const b = n.replace(/^~/, '').split('(')[0]; return /[({]/.test(n) || new RegExp(`\\n  (?:const|let|function|async function) (?:[^\\n]*?[ ,])?${b}\\b`).test(SRC); };
-const NAMES = ['view', 'cur', 'render', 'wrappedFetch', 'sxGo', 'sxAct', 'sxSearch', 'sxDeco', 'sxHeadDeco', 'sxHeadFit', 'sxFromEl', 'sxWay', 'sxUnder', 'sxSnaps', 'sxCover', 'sxUncover', 'sxColStat', 'sxSetFor', 'multiLegHtml', 'sgpLegH', 'sgpLegTxt', 'mbHtml', 'mbToggle', 'easternDay', 'setUi(v) { ui = v; }', 'setPh(v) { phoneIs = v; }'];
+const NAMES = ['sxUi', 'view', 'cur', 'render', 'wrappedFetch', 'sxGo', 'sxAct', 'sxSearch', 'sxDeco', 'sxHeadDeco', 'sxHeadFit', 'sxFromEl', 'sxWay', 'sxUnder', 'sxSnaps', 'sxCover', 'sxUncover', 'sxColStat', 'sxSetFor', 'multiLegHtml', 'sgpLegH', 'sgpLegTxt', 'mbHtml', 'mbToggle', 'easternDay', 'setUi(v) { ui = v; }', 'setPh(v) { phoneIs = v; }'];
 /** A tab: the script, signed in (unless o.out), on the game (o.game) with a reading (o.rec) and nothing gathered in it — as after a reload. */
 async function tab(o = {}) {
   const calls = [], ans = { f: o.real || (() => undefined) }; let fly = 0;
@@ -114,6 +114,14 @@ const part = async f => { try { await f(); } catch (e) { check(`a part stopped: 
     w.act('sxClose');
     const w2 = await tab({ store: { sxRecent: [{ k: 'p', sp: 'nba', id: '101', n: 'Isaac Jansen', key: 'LKP' }, { k: 'p', sp: 'nba', id: '102', n: 'Kofi Duarte', key: 'LKP' }] } }); w2.act('sxOpen'); await w2.go();
     T('30d after a reload the first of the recent lookups says "last open", and only it', () => [(w2.page().match(/last open/g) || []).length === 1 && /Isaac Jansen[^|]{0,40}last open/.test(w2.page()), w2.page()]);
+    // the coordinator's ruling, Dec 23 2026: on another game 🔍 is that game's search, never the page he left on the one before
+    { const w5 = await tab({ store: { sxRecent: [{ k: 'p', sp: 'nba', id: '102', n: 'Kofi Duarte', key: 'LKP' }] } }), C = w5.S.cur, A = { key: C.key, gameId: C.gameId, watch: C.watch }, B = { key: 'nba:78', gameId: 78, watch: { id: 78, sport: 'nba' } }; await open(w5, 0); w5.act('sxStat', { v: 'reb' }); w5.act('sxWin', { v: 'l20' }); await w5.go(); w5.act('sxClose');
+      Object.assign(C, B); w5.act('sxOpen'); await w5.go(); const m5 = w5.q().mode, p5 = w5.page(), it = (w5.S.sxUi.items || []).findIndex(x => x.lo);
+      T('30e Real shows another game: 🔍 opens the search, the page he left its first recent row, "last open"', () => [m5 === 'search' && (p5.match(/last open/g) || []).length === 1 && /Recent[^a-z]*Isaac Jansen[^|]{0,40}last open/.test(p5.replace(/Recent IJ/, 'Recent ')), { m5, p5: p5.slice(-200) }]);
+      w5.act('sxClose'); w5.act('sxOpen'); await w5.go(); const again = w5.q().mode, i2 = (w5.S.sxUi.items || []).findIndex(x => x.lo), n5 = w5.calls.length; w5.act('sxPick', { i: String(i2) }); await w5.go(); const q5 = { ...w5.q() };
+      T('30f …one tap back to it, as he left it, nothing read — after the search was closed and opened again too', () => [it >= 0 && again === 'search' && q5.mode === 'p' && String(q5.sel.id) === '101' && q5.stat === 'reb' && q5.win === 'l20' && w5.calls.length === n5, { it, again, mode: q5.mode, stat: q5.stat, win: q5.win, reads: w5.calls.length - n5 }]);
+      w5.act('sxClose'); w5.act('sxClose'); Object.assign(C, A); await open(w5, 0); w5.act('sxStat', { v: 'reb' }); await w5.go(); w5.act('sxClose'); Object.assign(C, B); w5.act('sxOpen'); await w5.go(); w5.act('sxClose'); Object.assign(C, A); w5.act('sxOpen'); await w5.go(); const q6 = { ...w5.q() };
+      T('30g …and back on the game he left it on, 🔍 is the page again', () => [q6.mode === 'p' && q6.stat === 'reb', { mode: q6.mode, stat: q6.stat }]); }
     const w3 = await tab(); await open(w3, 0); w3.act('sxStat', { v: 'reb' }); await w3.go(); w3.S.view.sx.back.pick = null; const cov = w3.S.sxCover('pickHead'); const mid = w3.S.view.sx; w3.S.view.pick = { sel: [] }; w3.S.view.pick = null; w3.S.sxUncover(); const p = w3.S.view.sx;
     T('116a 🎯 tapped over a page and closed: the page again, as it was', () => [cov === false && mid === null && p && p.stat === 'reb' && String(p.sel.id) === '101', { mid, stat: p && p.stat }]);
     const w4 = await tab(); w4.S.view.multi = 'm1'; w4.S.sxGo(card(w4.rec, 0)); await w4.go(); const c4 = w4.S.sxCover('pickHead');
