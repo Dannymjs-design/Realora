@@ -42217,6 +42217,13 @@ Answer with the JSON object described by the response format.`;
   const sxWhNd = (sp, o, team, g) => { if (o.s.kind === 'spread') return true; const T = o.line === 'own' ? +g.ln : +o.line, v = +g.v; return v > T || !!(o.un && v < T && sxWhGap(T, v) <= sxWhU(sp, o.s.key, team)[0]); };
   /** How far under a line a number is, in whole ones: what it took to reach it — past a half line, onto a whole one, where it is a push and in no count (23 at 25 is 2 short, as the readout says "2 under"; at 24.5 it is 2 short too). The other way round: how many it had to spare. */
   const sxWhGap = (T, v) => Math.ceil(+(T - v).toFixed(4));
+  /** How late a moment was (z: sxWhX's) → 'e' early | 'l' late | 'g' last gasp | '' not known. One whose period is over before the late part begins is never late, timed or not ("in the 4th" was said of a 3rd-quarter play with no clock, college football's: it stands at the 3rd's end, where the 4th
+   *  begins). A play with no clock whose period runs into the late part from before it — a quarter's page, a half's; the NHL's, soccer's and men's college's whole game — may have been either: not known; as the play before a "by" it is as early as its period's start. And a "by" whose moment before is
+   *  far back in the game doesn't say whether it was late. */
+  const sxWhLt = (A, z) => {
+    const P = c => c - c % 10000, nc = c => !!c && c % 10000 === SX_NOC && c < 900000; if (!(z.x >= A.late) || (z.c < 900000 && A.pos(P(z.c) + SX_NOC) <= A.late)) return 'e'; const x0 = z.x0 == null ? null : nc(z.by) ? Math.max(0, A.pos(P(z.by))) : z.x0;
+    return (x0 != null && x0 < A.late && (z.dip || z.x >= 2 || z.x - x0 > 0.2501)) || (nc(z.c) && z.x <= 1 && !(x0 != null && x0 >= A.late) && A.pos(P(z.c)) < A.late) ? '' : z.x >= A.gasp ? 'g' : 'l';
+  };
   /** The page's games against its line, each with its moment → { times: what times it ('' nothing does), rows: [{ g, v, T, hit, push, sh (how many more it took to reach the line, or how many it had to spare: sxWhGap), x, c, by, kd: 'e' early | 'l' late | 'g' last gasp, no: 1 its moment isn't known, cx: from where one more score would reach the line, S }],
    *  n, over, push, unk, un (games not read yet whose plays it needs — sxWhNd; nr: of the ones that passed it), busy, U: sxWhU's, A: sxWhAx's, lost: past it at some point and not at the end (r.lost; none of a side given points: it starts past it) } | null: nothing of the kind to say of this stat. o: { s, part, cw, mn, lens, line, un: 1 the under's, games (the page's, newest first) }. It asks for nothing. */
   function sxWhRd(sel, o) {
@@ -42228,7 +42235,7 @@ Answer with the JSON object described by the response format.`;
       r.nd = sxWhNd(sp, o, team, g); if (!W) continue; const D = W.src === 'sets' ? sxWhSet(o.raw && o.raw(g.gid), s) : W.src === 'box' ? sxWhBx(sel, g, s, o.lens, part) : sxWhPl(sel, g, W, X, part === 'full' && !o.cw ? v : null);
       if (typeof D === 'string') { if (D === 'un' && r.nd) R.un++; if (r.hit) { r.no = 1; if (D === 'un') R.nr++; else R.unk++; } continue; } r.S = D.S;
       const pe = sxWhPe(sp, g), z = sxWhX(D.S, A, T, v, pe), one = sprd ? null : sxWhX(D.S, A, Math.ceil(+T.toFixed(4)) - U[0] - 1e-6, v, pe); if (z && z.ever && !r.hit && !r.push && T >= 0) { r.lost = 1; R.lost++; } if (one && one.x != null) r.cx = one.x;
-      if (!r.hit) continue; if (!z || z.x == null || (z.x0 != null && z.x >= A.late && z.x0 < A.late && (z.dip || z.x >= 2 || z.x - z.x0 > 0.2501))) { r.no = 1; R.unk++; if (z && z.x != null) { r.ux = z.x; r.uc = z.c; } /* (the latest it can have been) */ continue; } Object.assign(r, { x: z.x, c: z.c, by: z.by, kd: sp === 'tennis' ? (Math.floor(z.c / 10000) >= D.S.length ? 'l' : 'e') : z.x >= A.gasp ? 'g' : z.x >= A.late ? 'l' : 'e' }); // (a "by" in the last quarter whose moment before is far back in the game doesn't say whether it was late: it isn't timed)
+      if (!r.hit) continue; const kd = z && z.x != null ? sxWhLt(A, z) : ''; if (!kd) { r.no = 1; R.unk++; if (z && z.x != null) { r.ux = z.x; r.uc = z.c; } /* (the latest it can have been) */ continue; } Object.assign(r, { x: z.x, c: z.c, by: z.by, kd: sp === 'tennis' ? (Math.floor(z.c / 10000) >= D.S.length ? 'l' : 'e') : kd });
     }
     return R;
   }
@@ -45435,7 +45442,7 @@ Answer with the JSON object described by the response format.`;
    *  How a game ends is the side's own: from there to the sum of both is the game's total, and nothing needs saying. */
   function sxScTo(m, to) {
     const S = (() => { try { return sxScSt(m.sp, m.k, to, undefined, { cols: m.ent && m.ent.cols }).map(s => s.key); } catch { return []; } })(), k = m.st && m.st.key, res = SX_RES.test(k || ''), P1 = /^(?:pts|g|r)$/;
-    const T = !k ? [] : to === 'both' ? (SX_DUO[m.sp] ? [{ gw: 'tg', sw: 'ts' }[k]] : [P1.test(k) ? 'tot' : `t${k}`]) : m.scp === 'both' ? (SX_DUO[m.sp] ? [{ tg: 'gw', ts: 'sw' }[k]] : k === 'tot' || k === 'btts' || k === 'yrfi' ? ['pts', 'g', 'r'] : [k.slice(1)]) : [k], x = T.find(y => S.includes(y)); return x ? { k: x, same: 1 } : { k: to !== 'both' ? null : S.includes('tot') ? 'tot' : S[0] || null, say: to === 'both' && !res && !/^(?:gmar|ko|sub|dec)$/.test(k || '') };
+    const T = !k ? [] : to === 'both' ? (SX_DUO[m.sp] ? [{ gw: 'tg', sw: 'ts' }[k]] : [P1.test(k) ? 'tot' : `t${k}`]) : m.scp === 'both' ? (SX_DUO[m.sp] ? [{ tg: 'gw', ts: 'sw' }[k]] : k === 'tot' || k === 'btts' || k === 'yrfi' ? ['pts', 'g', 'r'] : [k.slice(1)]) : [k], x = T.find(y => S.includes(y)); return x ? { k: x, same: k === 'btts' || k === 'yrfi' ? 0 : 1 /* (a side's goals are no "both to score": back is that one again) */ } : { k: to !== 'both' ? null : S.includes('tot') ? 'tot' : S[0] || null, say: to === 'both' && !res && !/^(?:gmar|ko|sub|dec)$/.test(k || '') };
   }
   /** Another part of the switch tapped. Each keeps its own line, period and window (and stretch, side, "own line") while the page is open: the number he left there, or the same one as here on that part's own settings; the first time the period and
    *  the window come along, never the line. A stat the part hasn't: its first, and back is the very stat he came from (scf). */
@@ -45444,7 +45451,7 @@ Answer with the JSON object described by the response format.`;
     const m = sxModel(), to = /^(?:own|allow|both)$/.test(v || '') ? v : ''; if (!m || !m.scp || !to || to === m.scp || m.pf) return false; const t = sxScTo(m, to), b = q.scm && q.scm[to], scf = q.scf != null && q.scf === (m.st && m.st.key), back = !!b && (b.stat === t.k || scf), cp = o => { const r = {}; for (const k of SX_SCK) if (o[k] !== undefined) r[k] = o[k]; return r; };
     const now = { ...cp(q), stat: m.st ? m.st.key : q.stat, lens: m.lens }, put = o => { for (const k of SX_SCK) { if (o[k] === undefined) delete q[k]; else q[k] = o[k]; } }; q.ns = null; q.nms = true; q.bar = null; q.pn = undefined;
     if (b) put(b); if (!back) { q.stat = t.k; q.lens = SX_DUO[m.sp] ? m.lens : to === 'allow' ? 'against' : to === 'both' || SX_RES.test(t.k || '') ? 'game' : 'for'; sxCwKeep(q); }
-    const n = sxModel(), st = n && n.st ? n.st.key : null; q.scm = { ...q.scm, [m.scp]: now }; q.scf = t.same && (back || !scf) ? null : st; if (t.say && m.st && !(scf && back)) q.ns = { l: sxStW({ ...m, lens: 'for' }), sc: to, st }; return true;
+    const n = sxModel(), st = n && n.st ? n.st.key : null; q.scm = { ...q.scm, [m.scp]: now }; q.scf = t.same && (!scf || (back && b.stat !== t.k)) ? null : st; /* (on to a third part with the stand-in still on: the way back stays) */ if (t.say && m.st && !(scf && back)) q.ns = { l: sxStW({ ...m, lens: 'for' }), sc: to, st }; return true;
   }
   /** The line: − its number + in one stepper (the number its own field, read as typed), then Over | Under (Yes | No; a spread has no side).
    *  With no game to count there is no line to set (1.71.2, F33); while a part is still being read and no line was given, "…" — never a
