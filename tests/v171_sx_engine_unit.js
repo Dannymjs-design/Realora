@@ -267,7 +267,7 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     check('3g a feed whose plays miss his line by more than a slip (11 of 25): no number for that game, marked "didn\'t add up"', far.v === null && far.far === true, far);
     const notHim = S.sxValPart(s('pts'), 'nba', { sv: sv({ pts: 0 }) }, sum, '555', 'q1');
     check('3h a player the feed never names who scored nothing: 0 in the 1Q, exact', notHim.v === 0 && notHim.ax === false, notHim);
-    check('3i a basketball "all" feed of Real\'s notable plays only (under 100): none — never read as a whole game', (await S.sxFeedParse({ plays: hoopsFeed().plays.slice(0, 40) }, 'nba', 'all')) === null);
+    check('3i a basketball "all" feed of Real\'s notable plays only (under 100): none — never read as a whole game', (x => x === null || (x.none === 1 && !x.P))(await S.sxFeedParse({ plays: hoopsFeed().plays.slice(0, 40) }, 'nba', 'all'))); // (1.73.0, #65: Real answered and has none — `{ none: 1 }`, kept; null before, which was "Real didn't answer")
     // the NHL
     const nh = await S.sxFeedParse(nhlFeed(), 'nhl', 'all'), sh = k => S.sxStatBy('nhl', 'p', null, k);
     const g301 = { sv: sv({ goal: 1, ast: 1, pts: 2, sog: 3, hits: 1, toi: '18:00' }) }, nv = (k, part, g = g301, pid = '301') => S.sxValPart(sh(k), 'nhl', g, nh, pid, part);
@@ -331,11 +331,12 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     const before = calls.length;
     let p1 = S.sxSeries(sel, { stat: 'pts', part: 'q1' });
     check('4k points 1Q: each of his last 10 games\' play feeds asked (3 here), the scoring-only view — it carries every point', p1.st === 'ok' && p1.want === 3 && /1Q from Real's play-by-play of the last 3 games/.test(p1.note), p1.note);
-    await wait(900); p1 = S.sxSeries(sel, { stat: 'pts', part: 'q1' });
-    const feeds = calls.slice(before).map(c => c.p);
+    await wait(300); S.sxSeries(sel, { stat: 'pts', part: 'q1' }); await wait(900); p1 = S.sxSeries(sel, { stat: 'pts', part: 'q1' }); // (the page draws again as an answer lands: 1.73.0's own-plays read refused, the feeds are asked at that draw)
+    // (1.73.0, #2: his season's own plays are asked first, one read — 404 in this stand-in Real, so the page goes on by each game's feed as before)
+    const OWN = /\/plays\/recent\?/, feeds = calls.slice(before).map(c => c.p).filter(p => !OWN.test(p));
     check('4l …3 reads, all view=scoring; the 1Q points: 5 in game 9001; the two whose feeds don\'t name him are no number ("didn\'t add up")',
       feeds.length === 3 && feeds.every(p => /view=scoring/.test(p)) && p1.games[0].v === 5 && p1.games[1].v === null && p1.games[2].v === null && p1.have === 3 && /2 didn't add up/.test(p1.note), { feeds, v: p1.games.map(g => g.v), note: p1.note });
-    const before2 = calls.length;
+    const before2 = calls.length, nOwn = calls.filter(c => OWN.test(c.p)).length; check('4l2 …his own plays asked once, one read, before them (1.73.0, #2)', !SRC.includes('/plays/recent?season=') || nOwn === 1, nOwn);
     let rb = S.sxSeries(sel, { stat: 'reb', part: 'h1' }); await wait(900); rb = S.sxSeries(sel, { stat: 'reb', part: 'h1' });
     check('4m rebounds 1H: the whole feed (view=all) — the scoring view has none — read once a game: 2 in 9001', calls.slice(before2).every(c => /view=all/.test(c.p)) && calls.length - before2 === 3 && rb.games[0].v === 2, { reads: calls.slice(before2).map(c => c.p), v: rb.games.map(g => g.v) });
     const before3 = calls.length; p1 = S.sxSeries(sel, { stat: 'pts', part: 'h1' }); await wait(300);
@@ -458,8 +459,8 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     const bad = ['memoPut(', 'cachePut(', 'fixSet(', 'GM_setValue(', 'GM_xmlhttpRequest(', 'askClaude(', 'claudeJson(', 'edgeSend(', 'note(', 'noteOnce(', 'fetch(', '/intellisearch', 'pbp2:', 'flow2:', 'gfeed:', "'ra:", 'keydown', 'keyup', 'keypress', 'accesskey', 'moneyline', 'overUnder'].filter(w => eng.includes(w));
     const writes = [...eng.matchAll(/\bgs\(\s*'([^']+)'/g)].map(m => m[1]);
     check('7b the engine writes nothing but sxRecent, reads Real only through realGetRaw (noKeep), never AI search, a price word or a key handler', eng.length > 20000 && !bad.length && writes.join() === 'sxRecent' && /realGetRaw\(path, \{ signal: sig, noKeep: true/.test(eng), { bad, writes });
-    check('7c the search refusal\'s own rule sits beside each 401 rule of the reads (realGetRaw0 and realGetApp) and matches only the two search paths',
-      (SRC.match(/&& SX_SOFT\.test\(pat\)(?: && !\(retry && Date\.now\(\) - usedAt >= 270000\))?\) throw Object\.assign\(new Error\('refused'\)/g) || []).length === 2 && /const SX_SOFT = \/\^\\\/\(players\|teams\)\\\/sport\\\/\\w\+\\\/search\$\/;/.test(SRC));
+    check('7c the search refusal\'s own rule sits beside each 401 rule of the reads (realGetRaw0 and realGetApp) and matches only the two search paths and a player\'s own plays (1.73.0, #2)',
+      (SRC.match(/&& SX_SOFT\.test\(pat\)(?: && !\(retry && Date\.now\(\) - usedAt >= 270000\))?\) throw Object\.assign\(new Error\('refused'\)/g) || []).length === 2 && SRC.includes('const SX_SOFT = /^\\/(players|teams)\\/sport\\/\\w+\\/search$|^\\/players\\/#\\/sport\\/\\w+\\/plays\\/recent$/;'));
   }
 
   /* ======== 8. its review (Fable, adversarial, on the merged build): each check fails on the build before the fix */
@@ -484,9 +485,11 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     // N1: an answer too big to keep is held as failed
     check('8e N1: an answer too big to keep is not kept and is held a minute as failed — never read again at the next draw', nm('return false; // (its review, N1') && /if \(x == null \|\| !sxPut\(path, x,/.test(SRC));
     // the newest N read where more games are listed
-    const LOG12 = { statsInfo: { season: 2027 }, playerBoxScores: Array.from({ length: 12 }, (_, i) => ({ ...logRow(9500 + i, `2027-01-${String(20 - i).padStart(2, '0')}`, { home: !!(i % 2), opp: 2, ok: 'BBB', on: 'Bees', us: 100, them: 90, sv: { min: '30:00', pts: 10 + i, reb: 3, fg: '4/8', '3fg': '1/2', fts: '1/1' } }), playerId: 105 })) };
+    // (1.73.0, #14: ids of their own — 9500 is this test's game on screen, not begun, and a row of it with no word of its state is never a finished game)
+    const LOG12 = { statsInfo: { season: 2027 }, playerBoxScores: Array.from({ length: 12 }, (_, i) => ({ ...logRow(9600 + i, `2027-01-${String(20 - i).padStart(2, '0')}`, { home: !!(i % 2), opp: 2, ok: 'BBB', on: 'Bees', us: 100, them: 90, sv: { min: '30:00', pts: 10 + i, reb: 3, fg: '4/8', '3fg': '1/2', fts: '1/1' } }), playerId: 105 })) };
     const old = answer0; answerX.f = p => (p === '/players/105/sport/nba' ? RJ(200, { ...CARD, player: { ...CARD.player, id: 105 } }) : p === '/players/105/sport/nba/seasonfeed?season=2027&limit=200' ? RJ(200, LOG12) : old(p));
     const s105 = { k: 'p', sp: 'nba', id: '105', n: 'Twelve Games' }; S.sxEnt(s105); await wait(400); S.sxEnt(s105);
+    S.sxSeries(s105, { stat: 'pts', part: 'q1' }); await wait(300); // (1.73.0: his season's own plays asked first, 404 here)
     const c12 = S.sxSeries(s105, { stat: 'pts', part: 'q1' }), f12 = S.sxSeries(s105, { stat: 'pts', part: 'full' });
     check('8f N8: a part read for the newest 10 of 12 games says so (cap 10); the whole game has no cap', c12.cap === 10 && f12.cap === 0 && f12.games.length === 12, { cap: c12.cap, full: f12.cap, n: f12.games.length });
   }

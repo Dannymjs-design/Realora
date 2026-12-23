@@ -103,7 +103,7 @@ const NAMES = ['sxFeedParse', 'sxBoxParse', 'sxValPart', 'sxStatBy', 'sxStats', 
         const g = mk(sp, 900 + 37 * i + sp.length, { ot: i > 3 }), sum = await S.sxFeedParse(g.feed, sp, 'all'); if (!sum) { bad.push('no summary'); continue; }
         for (const k of KEYS[fam]) { const s = S.sxStatBy(sp, 'p', null, k); if (!s) { bad.push(`no stat ${k}`); continue; }
           for (const pid of Object.keys(PL)) for (const p of partsOf(sp)) { const per = p[1], w = x => (sumK[k] || [k]).reduce((t, y) => t + ((((g.truth[pid] || {})[`${per}${x}`] || {})[y]) || 0), 0), [all, f, l, c] = [undefined, 'f', 'l', 'c'].map(x => V(s, sp, g, sum, pid, p, x));
-            n++; if (all.v !== w('') || f.v !== w('f') || l.v !== w('l') || c.v !== w('c') || f.v + l.v !== all.v || [all, f, l, c].some(x => (x.ax && sp !== 'ncaaf') || x.far)) /* (college football's are ≈ by the period too: Real's plays there miss some) */ bad.push([i, k, pid, p, [all, f, l, c].map(x => x.v), [w(''), w('f'), w('l'), w('c')]]); } }
+            const xt = all.ot || 0; /* (1.73.0, #12: men's college's 2nd half carries the overtime, as the panel's tracker settles it — said apart, `ot`; no stretch does) */ n++; if (all.v - xt !== w('') || (xt && !(i > 3 && p === 'h2')) || f.v !== w('f') || l.v !== w('l') || c.v !== w('c') || f.v + l.v !== all.v - xt || [all, f, l, c].some(x => (x.ax && sp !== 'ncaaf') || x.far)) /* (college football's are ≈ by the period too: Real's plays there miss some) */ bad.push([i, k, pid, p, [all, f, l, c].map(x => x.v), [w(''), w('f'), w('l'), w('c')]]); } }
       }
       return [n > 500 && !bad.length, { n, bad: bad.slice(0, 3), wrong: bad.length }];
     });
@@ -173,7 +173,7 @@ const NAMES = ['sxFeedParse', 'sxBoxParse', 'sxValPart', 'sxStatBy', 'sxStats', 
         const gm = { home, us: home ? g.h : g.a, them: home ? g.a : g.h }, r = S.sxWinSc(sp, box, gm, p, cw), t = k => ((g.truth[`t${k}`] || {})[`${p[1]}${cw}`]) || 0, w = home ? [t(2), t(1)] : [t(1), t(2)];
         if (r == null) { nul++; if (sp !== 'nfl') bad.push([i, home, p, cw, 'none', w]); continue; } n++;
         if (J(r) !== J(w)) bad.push([i, home, p, cw, r, w]);
-        if (cw === 'l') { const f = S.sxWinSc(sp, box, gm, p, 'f'), all = S.sxPartSc(sp, box, gm, p); if (f && (f[0] + r[0] !== all[0] || f[1] + r[1] !== all[1])) bad.push([i, p, 'sum', f, r, all]); }
+        if (cw === 'l') { const f = S.sxWinSc(sp, box, gm, p, 'f'), all = S.sxPartSc(sp, box, gm, p, true); /* (1.73.0, #12: regulation's own; the part as shown has the overtime) */ if (f && (f[0] + r[0] !== all[0] || f[1] + r[1] !== all[1])) bad.push([i, p, 'sum', f, r, all]); }
         if (!/^n(fl)$/.test(sp)) { const m = Object.keys(PL).filter(q => PL[q] === (home ? 2 : 1)).reduce((a, q) => a + V(s, sp, g, sum, q, p, cw).v, 0); if (m !== r[0]) bad.push([i, p, cw, 'players', m, r]); }
       }
     }
