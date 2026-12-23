@@ -582,7 +582,7 @@ function deepTeamFeed(fx, team, season) {
   const box = (pg, id, lab) => { const v = (deepTeamBox(fx, pg, id).find(x => x[0] === lab) || [])[1]; return String(v ?? 0).includes('/') ? String(v).split('/').map(Number) : +v || 0; };
   const pct = (lab, mine = true) => { let m = 0, a = 0; for (const pg of games) { const v = box(pg, mine ? team.id : (pg.homeTeamId === team.id ? pg.awayTeamId : pg.homeTeamId), lab); if (Array.isArray(v)) { m += v[0]; a += v[1]; } } return a ? (100 * m / a).toFixed(1) : '0.0'; };
   // (a rank that goes with its number — 1.71.2's matchup says which way a rank runs from the two sides' own: a league's usual low and high a row; the defence's and turnovers from the fewest)
-  const f1 = v => v.toFixed(1), LG = { Points: fx.sport === 'ncaam' ? [66, 84] : fx.sport === 'wnba' ? [74, 91] : [104, 122], 'Field goal %': [43, 50], '3-point %': [32, 40], Rebounds: [39, 48], Assists: [21, 30], Turnovers: [11, 16, 1], 'Opponent points': fx.sport === 'nfl' ? [15, 30, 1] : fx.sport === 'ncaam' ? [64, 82, 1] : fx.sport === 'wnba' ? [74, 91, 1] : [104, 122, 1], 'Opponent FG %': [43, 50, 1], 'Opponent 3-point %': [32, 40, 1], Steals: [6, 10], Blocks: [3.5, 7],
+  const f1 = v => v.toFixed(1), LG = { Points: fx.sport === 'ncaam' ? [66, 84] : fx.sport === 'wnba' ? [74, 91] : [104, 122], 'Field goal %': [43, 50], '3-point %': [32, 40], Rebounds: [39, 48], Assists: [21, 30], Turnovers: [5, 17, 1] /* (wide: both sides' stood first) */, 'Opponent points': fx.sport === 'nfl' ? [15, 30, 1] : fx.sport === 'ncaam' ? [64, 82, 1] : fx.sport === 'wnba' ? [74, 91, 1] : [104, 122, 1], 'Opponent FG %': [43, 50, 1], 'Opponent 3-point %': [32, 40, 1], Steals: [6, 10], Blocks: [3.5, 7],
     'Points per game': [15, 30], 'Passing yards per game': [170, 280], 'Rushing yards per game': [85, 150], 'Opponent passing yards': [170, 280, 1], Goals: fx.sport === 'soccer' ? [0.7, 2.3] : [2.4, 3.9], 'Shots on goal': [25, 34], 'Power play %': [14, 28], 'Goals against': [2.4, 3.9, 1], 'Penalty kill %': [72, 87], Hits: [15, 28], 'Shots on target': [3, 6.5], Corners: [3.5, 7], 'Goals conceded': [0.7, 2.3, 1], 'Clean sheets': [2, 14] };
   const rk = (label, value) => { const [lo, hi, low] = LG[label] || [0, 1], f = Math.max(0, Math.min(1, (+value - lo) / (hi - lo))); return 1 + Math.round(29 * (low ? f : 1 - f)); };
   const S = HOOP(fx.sport) ? { Offense: [['Points', f1(sum(own))], ['Field goal %', pct('fg')], ['3-point %', pct('3fg')], ['Rebounds', f1(sum(pg => box(pg, team.id, 'reb')))], ['Assists', f1(sum(pg => box(pg, team.id, 'ast')))], ['Turnovers', f1(sum(pg => box(pg, team.id, 'to')))]],
@@ -749,12 +749,15 @@ function answer(games, full, unknown) {
   return {};
 }
 
-/** (1.78.0) The codes Real names a picture by (`avatar`), made up, on every player and side of an answer — a player in eight has none, as a few of Real's don't — and the picture itself: a grey face or a shield drawn here, never one of Real's. */
-function faces(o) {
-  const f = x => { if (!x || typeof x !== 'object') return; if (Array.isArray(x)) { x.forEach(f); return; } if (x.id != null && x.avatar === undefined && (x.lastName || (x.key && x.name))) { const h = [...String(x.id)].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7); if (!x.lastName || h % 8) x.avatar = `made-up-${h.toString(16)}`; } for (const k in x) f(x[k]); };
+/** (1.78.0) The codes Real names a picture by (`avatar`), made up, on every player and side of an answer — a player in eight has none, as a few of Real's don't — and the picture itself: a grey face or a shield drawn here, never one of Real's.
+ *  who: the path asked — a fighter, a tennis player and a golfer are named as a side is, and are faces all the same (a code that begins "face": faceOf). */
+function faces(o, who) {
+  const solo = /\/sport\/(?:ufc|tennis|golf)\b/.test(who || ''), f = x => { if (!x || typeof x !== 'object') return; if (Array.isArray(x)) { x.forEach(f); return; } if (x.id != null && x.avatar === undefined && (x.lastName || (x.key && x.name))) { const h = [...String(x.id)].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7); if (!x.lastName || h % 8) x.avatar = `made-up-${solo && !x.lastName ? 'face' : ''}${h.toString(16)}`; } for (const k in x) f(x[k]); };
   f(o); return o;
 }
 const FACE = { players: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40"><rect width="40" height="40" fill="#2c323d"/><circle cx="20" cy="15" r="7" fill="#8a93a5"/><path d="M6 40c0-10 6-15 14-15s14 5 14 15z" fill="#8a93a5"/></svg>', teams: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40"><path d="M20 3l14 5v12c0 9-7 14-14 17C13 34 6 29 6 20V8z" fill="#8a93a5"/></svg>' };
 const FACE_RE = /https:\/\/media\.realapp\.com\/assets\/(players|teams)\/default\/(?:small|medium)\/made-up-[0-9a-f]+\.webp/;
+/** The picture an address of FACE_RE's asks for. */
+const faceOf = u => FACE[/made-up-face/.test(u) ? 'players' : FACE_RE.exec(u)[1]];
 
-module.exports = { SPORTS, TEAMS, MORE, MLS, SOLO, makeGame, gameOf, statsOf, answer, playedShare, faces, FACE, FACE_RE };
+module.exports = { SPORTS, TEAMS, MORE, MLS, SOLO, makeGame, gameOf, statsOf, answer, playedShare, faces, faceOf, FACE, FACE_RE };

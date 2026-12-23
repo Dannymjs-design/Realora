@@ -246,7 +246,7 @@ const serialize = page => page.evaluate(() => {
   return { css, html, html2, wrapClass: wrap ? wrap.className : '', text: (wrap ? wrap.innerText : '').replace(/\s+/g, ' ').trim() };
 });
 function standalone(view, device, ser, fx) {
-  const css = ser.css.replace(/:host\b/g, '.rp-host'), pic = h => h.replace(new RegExp(FX.FACE_RE.source, 'g'), (_, k) => `data:image/svg+xml,${encodeURIComponent(FX.FACE[k])}`); // (1.78.0: a snapshot asks nobody for a picture)
+  const css = ser.css.replace(/:host\b/g, '.rp-host'), pic = h => h.replace(new RegExp(FX.FACE_RE.source, 'g'), u => `data:image/svg+xml,${encodeURIComponent(FX.faceOf(u))}`); // (1.78.0: a snapshot asks nobody for a picture)
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Real Predictor preview — ${H.esc(view.name)}${device === 'phone' ? ' (phone)' : ''}</title>
