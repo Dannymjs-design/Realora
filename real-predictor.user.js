@@ -39748,7 +39748,7 @@ Answer with the JSON object described by the response format.`;
    *     a team (`/teams/{id}/sport/ufc/seasonfeed`, one read);
    *   a team — `/teams/{id}/sport/{s}/schedule?season=` (fixed 'sched': a finished season is kept with fixMem) and its season feed
    *     (`/teams/{id}/sport/{s}/seasonfeed?season=`); its team box game by game (`/teamstretch/{id}/feed?…`) only on a box stat in For;
-   *   a part of the game — each game's `/stats` (fixed 'box', shared with the readings' cache) for a team's parts and Against / Game box
+   *   a part of the game (its reads SX_WAIT at a time, 1.73.0) — each game's `/stats` (fixed 'box', shared with the readings' cache) for a team's parts and Against / Game box
    *     stats, the newest 20 — further back only as far as he taps for (`q.pn`), with the 4 newest games against the coming opponent —; a
    *     player's parts (1.73.0) from ONE read of his season's own plays (`/players/{id}/sport/{s}/plays/recent?season=&limit=`, a season he looks
    *     at; SX_OWNP: the stats it holds) wherever a game's plays come to his box number, else from the game's play feed
@@ -39765,12 +39765,12 @@ Answer with the JSON object described by the response format.`;
    * lookup (sxCtl; search its own, sxSCtl) — a new lookup, closing 🔍 (sxAbort) or the tab going hidden drops what waits. No prefetch,
    * no timer that reads (sxKick only redraws). Kept in tab memory only (sxMem: compact parsed forms, never a raw feed — 10 minutes for this
    * season's answers, the card and the roster, 6 hours for a finished game's box or feed summary and last season; past that an answer is asked again at the
-   * next draw and stands until the new one is in, 1.73.0; 400 entries, 16 MB, least recently used first, never one the page on screen is drawn
+   * next draw after a tap and stands until the new one is in, 1.73.0; 400 entries, 16 MB, least recently used first, never one the page on screen is drawn
    * from; a failed answer never kept; two asks of one path share one read). Storage: `sxRecent` alone (12 at
    * most — ids and names). Nothing to Claude, Edge, the review, the learners or the problem log; never an odds, price or "value" — a hit
    * rate is history. Player periods are this block's own count of Real's plays (never pbpSummary's pq / ph, which read an and-1 layup as
    * a three and keep a basket Real took back); what can't be told exactly is marked ≈ (ax), never drawn as exact. */
-  const SX_TTL = 10 * 60e3, SX_OLD = 6 * 3600e3, SX_MAX = 400, SX_BYTES = 16e6, SX_PER_N = 10, SX_BOX_N = 20, SX_MEET = 4, SX_STR_N = 100, SX_RECENT = 12, SX_RETRY = 60e3, SX_SCAP = 20, SX_SEEN_MAX = 3000;
+  const SX_TTL = 10 * 60e3, SX_OLD = 6 * 3600e3, SX_MAX = 400, SX_BYTES = 16e6, SX_PER_N = 10, SX_BOX_N = 20, SX_MEET = 4, SX_STR_N = 100, SX_WAIT = 4, SX_PER_REST = 3, SX_BOX_REST = 5, SX_TAP_MS = 5000, SX_RECENT = 12, SX_RETRY = 60e3, SX_SCAP = 20, SX_SEEN_MAX = 3000;
   const SX_SPN = { nba: 'NBA', wnba: 'WNBA', ncaam: 'NCAAM', ncaaw: 'NCAAW', nfl: 'NFL', ncaaf: 'NCAAF', nhl: 'NHL', mlb: 'MLB', ncaabb: 'NCAA baseball', soccer: 'Soccer', tennis: 'Tennis', ufc: 'UFC', golf: 'Golf' };
   const SX_ALL = ['nba', 'nfl', 'nhl', 'soccer', 'ncaam', 'ncaaf', 'mlb', 'wnba', 'ncaaw', 'ncaabb', 'tennis', 'ufc', 'golf']; // (sxSpOrder puts them in the day's order)
   const SX_PL = { full: 'Full', q1: '1Q', h1: '1H', q2: '2Q', q3: '3Q', q4: '4Q', h2: '2H', p1: '1P', p2: '2P', p3: '3P', i1: '1st inn.', f5: 'F5', s1: 'Set 1' };
@@ -40258,6 +40258,15 @@ Answer with the JSON object described by the response format.`;
   /** (1.73.0, #66: a page left open ten minutes was emptied by the next tap and read again whole — and if Real failed then, all was gone) A kept
    *  answer whatever its age, touched as the newest: the old number stands until the new one lands. */
   const sxHeld = p => { const e = sxMem.get(p); if (!e) return undefined; sxMem.delete(p); sxMem.set(p, e); return e.v; };
+  /** (1.73.0's review: a page left open read the card and the log again every ten minutes, with nobody there) He has just tapped: only a draw in the few
+   *  seconds after a tap asks again for what has run out — the old answer stands until then, and nothing is said of it. */
+  const sxTapped = () => Date.now() - userAt < SX_TAP_MS;
+  /** (1.73.0's review: SZN on a side's quarter over both seasons queued 178 box reads at once, and a reading made off screen waited behind them — Claude asked at
+   *  48 s, at 28 s without 🔍) The reads a page makes one a game of — its box, its plays — wait SX_WAIT at a time: the next are asked at the draw a landed one
+   *  brings, newest first as before, and a page he has left asks no more. Real's reads go 120 ms apart whoever asks, so a queue of 4 still gave the page two turns
+   *  in three: a game past the page's usual depth (deep) goes one at a time while anyone else's reads are in the pool (sxElse: more of them than the page's own). */
+  const SX_1G = /^\/games\/[^/]+\/sport\/\w+\/(?:stats|feed)\b/, sxElse = () => readsOut + readQ.length + readQLow.length > sxFly.size;
+  const sxFull = deep => { let n = 0; for (const p of sxFly.keys()) if (SX_1G.test(p)) n++; return n >= (deep && sxElse() ? 1 : SX_WAIT); };
   /** (1.73.0, #79: 80 answers held, so past about 75 games the page threw out its own and read them again) The paths the page on screen was drawn
    *  from (sxSeries' last answer): never let go while another can be. */
   let sxKeep = new Set();
@@ -40293,12 +40302,13 @@ Answer with the JSON object described by the response format.`;
   }
   /** One of the explorer's reads: its kept form, or undefined while it is read (kicked when the gates allow and it hasn't just failed).
    *  parse(answer) → the compact form to keep (may be a promise: a feed parsed in slices); null / undefined: not kept, the read failed.
-   *  1.73.0 (#66): past its time the kept form is still handed back while it is read again — and stays if that read fails (sxSeries' `asOf`). */
+   *  1.73.0 (#66): past its time the kept form is still handed back while it is read again — after a tap only (sxTapped) — and stays if that read fails
+   *  (sxSeries' `asOf`). A game's box or plays past SX_WAIT of them waiting: undefined too, asked at a later draw (sxState: 'load'). */
   function sxGet(path, parse, ttl, o = {}) {
     sxUse.add(path);
     const v = sxPeek(path); if (v !== undefined) return v;
     const old = sxHeld(path);
-    if (sxFly.has(path) || !sxOn() || Date.now() - (sxErr.get(path) || 0) < SX_RETRY) return old;
+    if (sxFly.has(path) || !sxOn() || Date.now() - (sxErr.get(path) || 0) < SX_RETRY || (old !== undefined && !sxTapped()) || (SX_1G.test(path) && sxFull(o.deep))) return old;
     const ctl = o.ctl || sxLook(), sig = ctl.signal; if (sig.aborted) return old;
     const pr = sxHandGet(path, () => realGetRaw(path, { signal: sig, noKeep: true, ...(o.fixed ? { fixed: o.fixed } : {}) }), sig) // (1.73.0: a side's results the model's look is reading are this page's too)
       .then(b => (b == null || sig.aborted ? null : parse(b, path)))
@@ -40807,13 +40817,13 @@ Answer with the JSON object described by the response format.`;
     return sxGet(cs ? sxPathTFd(sp, tid, cs) : sxPathTFd(sp, tid, null), j => sxTFeedParse(j, sp, tid), SX_TTL);
   }
   /** A past game's box: kept, else the game on screen's gathering's copy (its `deep`), else read (fixed 'box'). → { per, tb, pb, real }. held: only what
-   *  this tab already has — no read (1.73.0). */
-  function sxBoxOf(sp, gid, held) {
+   *  this tab already has — no read (1.73.0). deep: a game past the page's usual depth (sxFull). */
+  function sxBoxOf(sp, gid, held, deep) {
     const p = sxPathBox(sp, gid), v = held ? sxHeld(p) : sxPeek(p); if (v !== undefined) { sxUse.add(p); return v; }
     const m = sxMemo(), raw = m && cur.sport === sp && m.deep ? m.deep[gid] : null;
     if (raw) { const x = sxBoxParse(raw, sp); if (x) { sxPut(p, x, SX_OLD); sxUse.add(p); return x; } }
     if (held) return undefined;
-    return sxGet(p, j => sxBoxParse(j, sp), SX_OLD, { fixed: 'box' });
+    return sxGet(p, j => sxBoxParse(j, sp), SX_OLD, { fixed: 'box', deep });
   }
   const sxWhen = t => { const d = new Date(t); return `${d.toLocaleDateString('en-US', { weekday: 'short' })} ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`; };
   /** The game on screen as a side's next game (its own sport) → { txt, gid, oppTid } | null. (1.73.0, #119) Once it is over it is still the
@@ -40929,7 +40939,7 @@ Answer with the JSON object described by the response format.`;
     if (!box || !box.real) return null;
     const alts = teamStatAlts(s.mk, sp); if (!alts) return null;
     const tb = box.tb.map(t => ({ teamId: t.teamId, statValues: sxRow(t.sv).statValues })), pb = (box.pb || []).map(b => ({ teamId: b.teamId, playerId: b.playerId, position: b.position, started: b.started, statValues: sxRow(b.sv).statValues }));
-    const one = x => { const r = tb.find(q => String(q.teamId) === String(x)); if (!r) return null; const v = teamCount(tb, pb, r.teamId, alts); return v == null || !Number.isFinite(+v) ? null : +v; };
+    const one = x => { const r = tb.find(q => String(q.teamId) === String(x)); if (!r || (!boxReal([r]) && !boxReal(pb.filter(b => String(b.teamId) === String(x))))) return null; /* (#82: a side Real has no numbers for beside one it has — "0 rebounds allowed") */ const v = teamCount(tb, pb, r.teamId, alts); return v == null || !Number.isFinite(+v) ? null : +v; };
     if (lens === 'game') { const a = one(tid), b = one(oid); return a == null || b == null ? null : a + b; }
     return one(lens === 'against' ? oid : tid);
   }
@@ -40969,6 +40979,9 @@ Answer with the JSON object described by the response format.`;
     const c1 = [c0[0] + me[0], c0[1] + me[1]], eq = (p, q) => !!p && p[0] === q[0] && p[1] === q[1], x = cw === 'c' ? M[2] : M[1]; if (!x || !eq(M[0], c0) || !eq(M[3], c1)) return null;
     const r = cw === 'f' ? [x[0] - c0[0], x[1] - c0[1]] : [c1[0] - x[0], c1[1] - x[1]]; return r[0] >= 0 && r[1] >= 0 && r[0] <= me[0] && r[1] <= me[1] ? r : null;
   }
+  /** (1.73.0's review: a season of 22 games stopped at 20 boxes and asked for a tap) How far back to read: n, or all of them where no more than `few` of the games
+   *  past n still cost a read (costs(i)) — a handful is read with the rest, no tap. */
+  const sxRest = (n, total, few, costs) => { let u = 0; for (let i = n; i < total && u <= few; i++) if (costs(i)) u++; return u <= few ? total : n; };
   const sxSerMemo = new Map();
   /** The open player's or team's games for the page's stat, part and filters (newest first, after the filters, before the window) →
    *  { st, games, have, want, cap, busy, note, approx, unit, side, kind, part, stat, wo, use }. Kicks what the query needs: last season's log, a teammate's
@@ -40981,7 +40994,7 @@ Answer with the JSON object described by the response format.`;
    *  1.72.0: q.cw ('f' | 'l' | 'c' — sxCwin; 'full' when absent) — each game's number for that stretch of the period only, the same shapes; cw — the
    *  stretch shown ('full': the whole part) —, cwl — its words ("First 6m of 1Q"). It asks for nothing the period itself doesn't.
    *  1.73.0 (#2–#4, #7): how far back a number that needs a read a game goes. q.pn: how many of the newest games to read (absent: 10 of a player's
-   *  play-by-plays, 20 box scores), or 'all'. Beyond them every game already answered counts — by the read of a season's own plays (sxOwnFor), a nought
+   *  play-by-plays, 20 box scores — and the rest with them where that is 3 play-by-plays or 5 boxes more, sxRest), or 'all'. Beyond them every game already answered counts — by the read of a season's own plays (sxOwnFor), a nought
    *  (sxNil), a feed or a box this tab holds —, as long as the run from the newest is unbroken. total — the games after the filters —, more — the reads the
    *  rest would cost (0: none, or not known yet) —, one — true where one read covered it —, meet — the games against the next opponent, every one of them, or
    *  the newest 4, read along with the newest games; [] none yet; null while any is missing, or no next opponent is known (`meetN`, how many are listed; `meetBusy`, one of them is being read).
@@ -40992,7 +41005,7 @@ Answer with the JSON object described by the response format.`;
     q = q || {};
     const none = (st, note) => ({ st, games: [], have: 0, want: 0, note: note || '', approx: false, unit: '', side: q.side === 'u' ? 'u' : 'o', kind: 'n', part: 'full', stat: null });
     if (!sel || sel.id == null || !sel.sp) return none('err', 'Nothing to look up');
-    const fo = q.from || {}, key = JSON.stringify([sel.k, sel.sp, String(sel.id), sel.season || 0, q.stat, q.part, q.cw && q.cw !== 'full' ? q.cw : 0, q.lens, q.sea, q.venue, q.opp, q.wo ? [q.wo.id, q.wo.on] : 0, fo.opp || '', q.pn || 0, q.side, sel.sp === 'ufc' ? [q.line ?? null, fo.line ?? null] : 0, sxVer, sxOn(), Math.floor(Date.now() / 60e3), cur.gameId || '']);
+    const fo = q.from || {}, key = JSON.stringify([sel.k, sel.sp, String(sel.id), sel.season || 0, q.stat, q.part, q.cw && q.cw !== 'full' ? q.cw : 0, q.lens, q.sea, q.venue, q.opp, q.wo ? [q.wo.id, q.wo.on] : 0, fo.opp || '', q.pn || 0, q.side, sel.sp === 'ufc' ? [q.line ?? null, fo.line ?? null] : 0, sxVer, sxOn(), sxTapped(), Math.floor(Date.now() / 60e3), cur.gameId || '']);
     const hit = sxSerMemo.get(key); if (hit) { sxKeep = hit.use; return hit; }
     const was = sxUse, mine = new Set(); let res; sxUse = mine;
     try { res = sxSeries0(sel, q); } finally { sxUse = was; for (const p of mine) was.add(p); }
@@ -41068,7 +41081,7 @@ Answer with the JSON object described by the response format.`;
       else {
         // (1.73.0, #2: each game by what answers it — his box alone where it is a nought, the one read of his season's own plays where it comes to the box, a
         //  feed this tab holds; the newest N, and the games against the next opponent, are read where none does)
-        const N = deep(SX_PER_N), sc = SX_SCOR[sxFam(sp)], own = sxOwnFor(s, sp, id, part, cw, games, lists, cs);
+        let N = deep(SX_PER_N); const sc = SX_SCOR[sxFam(sp)], own = sxOwnFor(s, sp, id, part, cw, games, lists, cs);
         const vwOf = g => { const labs = sxLabs(s.mk, sxMap(g.sv)); return sc && labs.length && labs.every(l => sc.includes(l)) ? 'scoring' : 'all'; };
         const heldFeed = g => { for (const vw of vwOf(g) === 'scoring' ? ['all', 'scoring'] : ['all']) { const p = sxPathFeed(sp, g.gid, vw), v = sxHeld(p); if (v !== undefined && !(v.none && vw !== vwOf(g))) { sxUse.add(p); return v; } } return undefined; }; // (a whole feed that is none — Real's notable plays only — says nothing of the scoring plays)
         const look = g => { // → { v, ax, far, nc } | { none } no play-by-play | { off } his own plays don't come to his box number: only its feed can say | null not answered
@@ -41078,7 +41091,8 @@ Answer with the JSON object described by the response format.`;
           return o === 0 ? { v: null, off: 1 } : null;
         };
         const A = games.map(look), open = i => !A[i] || !!A[i].off, asked = new Map(); // (asked: the feed a game waits for, null while the season's own plays are under way)
-        const ask = i => { if (!open(i) || asked.has(i)) return; const g = games[i]; if (own && own.wait && own.can(g)) { asked.set(i, null); return; } const vw = vwOf(g), p = sxPathFeed(sp, g.gid, vw); asked.set(i, p); sxGet(p, j => sxFeedParse(j, sp, vw), SX_OLD); };
+        if (!(own && own.wait)) N = sxRest(N, total, SX_PER_REST, i => open(i) && !mt4.includes(i));
+        const ask = i => { if (!open(i) || asked.has(i)) return; const g = games[i]; if (own && own.wait && own.can(g)) { asked.set(i, null); return; } const vw = vwOf(g), p = sxPathFeed(sp, g.gid, vw); asked.set(i, p); sxGet(p, j => sxFeedParse(j, sp, vw), SX_OLD, { deep: i >= SX_PER_N && !mt4.includes(i) }); };
         for (let i = 0; i < N; i++) ask(i); mt4.forEach(ask);
         want = N; while (want < total && (asked.has(want) ? asked.get(want) === null : A[want] || (own && own.wait && own.can(games[want])))) { if (!A[want] && !asked.has(want)) asked.set(want, null); want++; } // (on past N while the run is unbroken — a game the season's own plays are being read for counts as being read)
         if (total > want) cap = want;
@@ -41115,7 +41129,7 @@ Answer with the JSON object described by the response format.`;
         // (1.73.0, #77: Real's answer is a side's newest 100 games at most — a baseball season is 162: "53 of 97 this season" was March to June left out without a
         //  word. The games past it are said to be past it; asked for, each goes by its own box score)
         const lastIn = {}; games.forEach((g, i) => { if (g.gid in by) lastIn[g.sea] = i; });
-        const past = i => full.has(games[i].sea) && i > (lastIn[games[i].sea] ?? -1), N = q.pn == null ? 0 : deep(0), box = i => (past(i) ? sxBoxOf(sp, games[i].gid, i >= N && !mt4.includes(i)) : undefined);
+        const past = i => full.has(games[i].sea) && i > (lastIn[games[i].sea] ?? -1), N = sxRest(q.pn == null ? 0 : deep(0), total, SX_BOX_REST, i => past(i) && !mt4.includes(i) && sxBoxOf(sp, games[i].gid, true) === undefined), box = i => (past(i) ? sxBoxOf(sp, games[i].gid, i >= N && !mt4.includes(i), !mt4.includes(i)) : undefined);
         const B = games.map((g, i) => box(i)), un = i => past(i) && B[i] === undefined && i >= N;
         if (full.size) { want = 0; while (want < total && !un(want)) want++; if (total > want) cap = want; for (let i = 0; i < total; i++) if (un(i)) more++; }
         val = i => { const g = games[i], sv = by[g.gid]; if (past(i)) { if (B[i] === undefined) return null; const tl = B[i].tb.find(t => String(t.teamId) === id); return sxOut(g, sp, sxTeamBoxVal(s, sp, B[i], id, g.oppTid, 'for'), false, true, [], sxBoxLine(tl && tl.sv)); } return w2 && sv === undefined ? null : sxOut(g, sp, sv ? sxTeamBoxVal(s, sp, { tb: [{ teamId: 0, sv }], pb: [], real: true }, 0, null, 'for') : null, false, true, [], sxBoxLine(sv)); };
@@ -41126,7 +41140,7 @@ Answer with the JSON object described by the response format.`;
         if (w2 || f2) notes.unshift(f2 && !w2 ? `Real didn't answer for ${SX_SPN[sp] || ''} team boxes` : `Reading the team's box scores…`);
       } else { // each game's own box, the newest 20 (Against / Game box numbers, numbers counted from the players' lines, the parts, the 1st inning)
         // (1.73.0, #3: as far as q.pn asks, or as this tab already holds them)
-        const N = deep(SX_BOX_N), B = games.map((g, i) => sxBoxOf(sp, g.gid, i >= N && !mt4.includes(i))); want = N; while (want < total && B[want] !== undefined) want++; if (total > want) cap = want; for (let i = N; i < total; i++) if (B[i] === undefined && !mt4.includes(i)) more++;
+        const N = sxRest(deep(SX_BOX_N), total, SX_BOX_REST, i => !mt4.includes(i) && sxBoxOf(sp, games[i].gid, true) === undefined), B = games.map((g, i) => sxBoxOf(sp, g.gid, i >= N && !mt4.includes(i), i >= SX_BOX_N && !mt4.includes(i))); want = N; while (want < total && B[want] !== undefined) want++; if (total > want) cap = want; for (let i = N; i < total; i++) if (B[i] === undefined && !mt4.includes(i)) more++;
         const nil = [], rows = []; let nt = 0, nno = 0; // (split by the clock: the 0-0 games, and how many of the others Real's marks could split)
         for (let i = 0; i < total; i++) {
           const g = games[i], box = i < want || mt.includes(i) ? B[i] : undefined, was = [nfar, nclk, nt, nno]; if (box === undefined) { out.push(sxOut(g, sp, null, false, part === 'full', [], [])); continue; }
@@ -43991,8 +44005,9 @@ Answer with the JSON object described by the response format.`;
   }
   /** (1.73.0, #1) An opponent picked: 'all', the coming one ('h2h') or another's id — with the key he was picked by, for a season with no meeting in it. */
   function sxVsSet(q, v) { const o = v && v !== 'all' ? (sxUi.opps || []).find(x => String(x.v) === String(v)) : null; q.opp = v === 'h2h' ? 'h2h' : o ? o.v : 'all'; if (o && o.v !== 'h2h') q.oppK = o.key; else delete q.oppK; }
-  /** (1.73.0, #2 / #3) A window picked whose games aren't all read: they are, up to its length or every one of them. Nothing is read twice. */
-  function sxMore(q, len) { const m = sxModel(); if (!m || !m.cap || (len && len <= m.pool.length)) return; q.pn = len && len < m.total ? len : 'all'; }
+  /** (1.73.0, #2 / #3) A window picked whose games aren't all read: they are, up to its length or every one of them. Nothing is read twice.
+   *  (Its review: tapped while a season's own games are still on their way — "Both", then SZN —, how many there are isn't known yet: the tap stands.) */
+  function sxMore(q, len) { const m = sxModel(); if (!m || (!m.cap && !(m.ser && m.ser.st === 'load')) || (len && len <= m.pool.length)) return; q.pn = len && len < m.total ? len : 'all'; }
   /** (1.72.0) A stretch of the period picked, or the whole of it again: the line is each one's own, and the whole period's comes back with it. */
   function sxCwSet(q, v) {
     const c = /^[flc]$/.test(v || '') ? v : 'full', was = q.cw || 'full'; if (c === was) return false;
