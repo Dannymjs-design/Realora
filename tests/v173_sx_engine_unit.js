@@ -42,14 +42,17 @@ const count = (sel, gid, k, pers, lo = -1, hi = 1e9) => {
 (async () => {
   const calls = []; let tamper = null; // (tamper(path, body) → another answer: { st, body } | undefined)
   const ANS = new Map(), NAMES = ['sxEnt', 'sxSeries', 'sxPace', 'sxCalc', 'sxStatBy', 'sxValPart', 'sxFeedParse', 'sxPlaysOf', 'sxBoxParse', 'sxPartSc', 'sxSchedParse', 'sxLogParse', 'sxUfcParse', 'sxStretchParse', 'sxCells', 'sxMap', 'sxSv', 'sxPut', 'sxPeek', 'sxState', 'sxFailing', 'sxMem', 'sxErr', 'sxFly', 'sxSerMemo', 'sxAbort', 'sxQuick',
-    'view', 'cur', 'wrappedFetch', 'canRead', 'trackPick', 'partOtCounts', 'gameWindow', '~fixMem', '~sxOpps', '~sxOtIn', '~sxHeld', '~sxOwnOff'];
+    'view', 'cur', 'wrappedFetch', 'canRead', 'trackPick', 'partOtCounts', 'gameWindow', '~fixMem', '~sxOpps', '~sxHand', '~sxOtIn', '~sxHeld', '~sxOwnOff'];
   const mk = async () => { const S = load(NAMES, {}, { file: process.env.RP_FILE || undefined, win: { Response: class { json() { return Promise.resolve({}); } }, location: { reload() {} }, addEventListener() {} }, doc: { hidden: false, readyState: 'interactive', addEventListener() {} }, setTimeout: ST,
       fetch: async url => { url = String(url); if (/livefeed/.test(url)) return RJ(200, {}); const p = url.replace('https://web.realapp.com', ''); calls.push(p); await wait(1); const b = ANS.has(p) ? ANS.get(p) : fx(p), t = tamper && tamper(p, b); if (t) return RJ(t.st || 200, t.body); return ANS.has(p) || Object.keys(b).length ? RJ(200, b) : RJ(404, {}); } });
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok' } }); S.view.open = true; S.view.sx = { q: {} }; return S; };
   let S = await mk();
-  const fresh = () => { S.sxAbort(); S.sxMem.clear(); S.sxErr.clear(); S.sxFly.clear(); S.sxSerMemo.clear(); if (has('fixMem')) S.fixMem.clear(); calls.length = 0; tamper = null; };
+  const fresh = () => { S.sxAbort(); S.sxMem.clear(); S.sxErr.clear(); S.sxFly.clear(); S.sxSerMemo.clear(); if (has('fixMem')) S.fixMem.clear(); if (has('sxHand')) S.sxHand.clear(); /* (the merge: a side's results handed between the page and the model's look, two minutes) */ calls.length = 0; tamper = null; };
   /** the page's own way: drawn again as answers land, until nothing is being read */
   const run = async (sel, q, ms = 6000) => { S.view.sx = { sel, q }; const t0 = realNow(); let r; for (;;) { r = S.sxSeries(sel, q); if ((r.st !== 'load' && !r.busy && !r.meetBusy && !/Reading|so far/.test(r.note || '')) || realNow() - t0 > ms) return r; await wait(8); } };
+  /** (The merge with the finder's part: a player's coming opponent is known from his side's schedule now, so the meetings with it — the newest 4 — are read beside the newest
+   *  games.) How many of them lie past the newest k and cost a read (stat: only games he had one in). */
+  const meets = (sel, L, k, stat) => { let o = null; try { o = (S.sxOpps(sel, {}) || []).find(x => x.next); } catch { o = null; } return o ? L.map((x, i) => [x, i]).filter(([x]) => String(x.opponentTeamId) === String(o.tid)).slice(0, 4).filter(([x, i]) => i >= k && (!stat || cell(x, stat))).length : 0; };
   const feeds = () => calls.filter(p => /\/feed\?/.test(p) && /^\/games/.test(p)).length, owns = () => calls.filter(p => /plays\/recent/.test(p)).length, V = r => r.games.map(g => g.v);
 
   /* ======== 1. sxOpps (#1) */
@@ -85,15 +88,15 @@ const count = (sel, gid, k, pers, lo = -1, hi = 1e9) => {
   });
   await T('2e …and where fewer than four in five of the games he had any come to the box, the read is not trusted: the feeds, as 1.72.0 (the noughts alone would pull the average down)', async () => {
     fresh(); const sel = who('nba', 'F'), L = logOf(sel), off = new Set(L.filter((_, i) => i % 3 === 0).map(x => x.gameId)); tamper = (p, b) => (/plays\/recent/.test(p) ? { body: { plays: b.plays.filter(x => !(off.has(x.gameId) && off.delete(x.gameId))) } } : undefined);
-    const r = await run(sel, { stat: 'pts', part: 'q1' }); return [r.want === 10 && r.cap === 10 && r.total === L.length && r.more === L.length - 10 && feeds() === 10 && owns() === 1 && J(V(r).slice(0, 10)) === J(L.slice(0, 10).map(x => count(sel, x.gameId, 'pts', [1]))), { n: [r.want, r.cap, r.more], feeds: feeds() }];
+    const r = await run(sel, { stat: 'pts', part: 'q1' }); return [r.want === 10 && r.cap === 10 && r.total === L.length && r.more === L.length - 10 - meets(sel, L, 10) && feeds() === 10 + meets(sel, L, 10) && owns() === 1 && J(V(r).slice(0, 10)) === J(L.slice(0, 10).map(x => count(sel, x.gameId, 'pts', [1]))), { n: [r.want, r.cap, r.more], feeds: feeds() }];
   });
   await T('2f that read refused (403) or failed: each game\'s feed, as 1.72.0 — the page never says Real didn\'t answer for it, it isn\'t asked again (three minutes on, another stat), and Real stays readable', async () => {
     const sel = who('nba', 'F'), out = [], keep = S;
-    for (const st of [500, 403]) { S = await mk(); fresh(); tamper = p => (/plays\/recent/.test(p) ? { st, body: {} } : undefined); const r = await run(sel, { stat: 'pts', part: 'q1' }), f = S.sxFailing(r.use), n = owns(), r2 = await run(sel, { stat: '3pm', part: 'q1' }); skew += 3 * 60e3; const r3 = await run(sel, { stat: 'fgm', part: 'q1' }); out.push([st, r.st, r.have, r.want, r.more, f, n, owns(), S.canRead(), Math.min(r2.have, r3.have)]); }
-    S.sxAbort(); S = keep; return [out.every(x => x[1] === 'ok' && x[2] === 10 && x[3] === 10 && x[4] === logOf(sel).length - 10 && x[5] === false && x[6] === 1 && x[7] === 1 && x[8] === true && x[9] === 10), out];
+    for (const st of [500, 403]) { S = await mk(); fresh(); tamper = p => (/plays\/recent/.test(p) ? { st, body: {} } : undefined); const r = await run(sel, { stat: 'pts', part: 'q1' }), f = S.sxFailing(r.use), n = owns(), r2 = await run(sel, { stat: '3pm', part: 'q1' }); skew += 3 * 60e3; const r3 = await run(sel, { stat: 'fgm', part: 'q1' }); out.push([st, r.st, r.have, r.want, r.more, f, n, owns(), S.canRead(), Math.min(r2.have, r3.have), meets(sel, logOf(sel), 10)]); }
+    S.sxAbort(); S = keep; return [out.every(x => x[1] === 'ok' && x[2] === 10 && x[3] === 10 && x[4] === logOf(sel).length - 10 - x[10] && x[5] === false && x[6] === 1 && x[7] === 1 && x[8] === true && x[9] === 10), out];
   });
   await T('2g a runner\'s carries and yards never go by it — Real leaves the runs for a loss out of it —: the feeds, whose losses are counted', async () => {
-    fresh(); const sel = who('nfl', 'RB'), L = logOf(sel), r = await run(sel, { stat: 'ruyds', part: 'h1' }), w = L.slice(0, 10).map(x => count(sel, x.gameId, 'ruyds', [1, 2])); return [owns() === 0 && feeds() === 10 && J(V(r).slice(0, 10)) === J(w), { own: owns(), feeds: feeds(), v: V(r).slice(0, 10), w }];
+    fresh(); const sel = who('nfl', 'RB'), L = logOf(sel), r = await run(sel, { stat: 'ruyds', part: 'h1' }), w = L.slice(0, 10).map(x => count(sel, x.gameId, 'ruyds', [1, 2])); return [owns() === 0 && feeds() === 10 + meets(sel, L, 10, 'ruyds') && J(V(r).slice(0, 10)) === J(w), { own: owns(), feeds: feeds(), v: V(r).slice(0, 10), w }];
   });
   await T('2i a filter reads nothing more once that read is in — one opponent\'s only game, the road games —, and never changes which numbers are trusted', async () => {
     fresh(); const sel = who('nba', 'F'), L = logOf(sel), all = await run(sel, { stat: 'pts', part: 'q1' }), n = calls.length, m = {}; for (const x of L) m[x.opponentTeamId] = (m[x.opponentTeamId] || 0) + 1; const one = Object.keys(m).find(k => m[k] === 1 && L.findIndex(x => String(x.opponentTeamId) === k) > 9) || Object.keys(m).find(k => m[k] === 1);
@@ -102,13 +105,13 @@ const count = (sel, gid, k, pers, lo = -1, hi = 1e9) => {
   await T('2h an answer cut at its limit: the games newer than its oldest day by it, the rest not guessed', async () => {
     fresh(); const sel = who('nba', 'F'), L = logOf(sel), want = L.map(x => count(sel, x.gameId, 'fgm', [1])), at = L.findIndex((x, i) => i > 10 && count(sel, x.gameId, 'fgm', [1, 2, 3, 4]) > 3);
     tamper = (p, b) => { const m = /plays\/recent\?.*limit=(\d+)/.exec(p); if (!m) return undefined; const k = b.plays.findIndex(x => x.gameId === L[at].gameId) + 2, L2 = b.plays.slice(0, k); while (L2.length < +m[1]) L2.push({ ...b.plays[k - 1], id: 9e9 + L2.length, type: 'Period' }); return { body: { plays: L2 } }; };
-    const r = await run(sel, { stat: 'fgm', part: 'q1' }); return [at > 10 && r.want === at && r.cap === at && r.more === L.length - at && J(V(r)) === J(want.map((v, i) => (i < at ? v : null))) && !feeds(), { at, n: [r.want, r.cap, r.more], v: V(r), feeds: feeds() }];
+    const r = await run(sel, { stat: 'fgm', part: 'q1' }); return [at > 10 && r.want === at && r.cap === at && r.more === L.length - at - meets(sel, L, at) && J(V(r).map((v, i) => (i < at ? v : null))) === J(want.map((v, i) => (i < at ? v : null))) && feeds() === meets(sel, L, at), { at, n: [r.want, r.cap, r.more], v: V(r), feeds: feeds() }];
   });
 
   /* ======== 3. how deep (#3, #7, #77, #78) */
   await T('3a a stat with no such read (assists): the newest 10 by their feeds; q.pn 20, then "all" — each number the feed\'s own; what is already held is never read again', async () => {
-    fresh(); const sel = who('nba', 'F'), L = logOf(sel), n = L.length, w = L.map(x => count(sel, x.gameId, 'ast', [1])), r = await run(sel, { stat: 'ast', part: 'q1' }), f1 = feeds(), r2 = await run(sel, { stat: 'ast', part: 'q1', pn: 20 }), f2 = feeds(), r3 = await run(sel, { stat: 'ast', part: 'q1', pn: 'all' }), f3 = feeds(), r4 = await run(sel, { stat: 'ast', part: 'q1' }), nz = k => L.slice(0, k).filter(x => cell(x, 'ast')).length;
-    return [r.want >= 10 && r.total === n && r.more === L.slice(r.want).filter(x => cell(x, 'ast')).length && r2.want >= 20 && f2 === nz(20) && r3.want === n && !r3.cap && !r3.more && f3 === nz(n) && J(V(r3)) === J(w) && r4.want === n && feeds() === f3 && !owns(), { n: [r.want, r.more, r2.want, r3.want, r4.want, n], f: [f1, f2, f3, feeds()], v: V(r3), w }];
+    fresh(); const sel = who('nba', 'F'), L = logOf(sel), n = L.length, w = L.map(x => count(sel, x.gameId, 'ast', [1])), r = await run(sel, { stat: 'ast', part: 'q1' }), f1 = feeds(), mt = meets(sel, L, r.want, 'ast'), r2 = await run(sel, { stat: 'ast', part: 'q1', pn: 20 }), f2 = feeds(), r3 = await run(sel, { stat: 'ast', part: 'q1', pn: 'all' }), f3 = feeds(), r4 = await run(sel, { stat: 'ast', part: 'q1' }), nz = k => L.slice(0, k).filter(x => cell(x, 'ast')).length;
+    return [r.want >= 10 && r.total === n && r.more === L.slice(r.want).filter(x => cell(x, 'ast')).length - mt && r2.want >= 20 && f2 === nz(20) + meets(sel, L, 20, 'ast') && r3.want === n && !r3.cap && !r3.more && f3 === nz(n) && J(V(r3)) === J(w) && r4.want === n && feeds() === f3 && !owns(), { n: [r.want, r.more, r2.want, r3.want, r4.want, n], f: [f1, f2, f3, feeds()], v: V(r3), w }];
   });
   await T('3b #78 a game he had none in is 0 in every part with nothing read', async () => {
     fresh(); const sel = who('nba', 'C', 1), L = logOf(sel), z = L.filter(x => cell(x, 'ast') === 0).length, r = await run(sel, { stat: 'ast', part: 'q2', pn: 'all' }); return [z > 2 && feeds() === L.length - z && r.have === L.length && r.games.every((g, i) => cell(L[i], 'ast') !== 0 || g.v === 0), { z, feeds: feeds(), n: L.length }];
