@@ -369,7 +369,7 @@ function deepTries(fx, pg) {
 }
 function deepPeriods(fx, pg) {
   const S = fx.S, r = rng(+pg.id * 3 + 1), w = Array.from({ length: S.parts }, () => 0.75 + 0.5 * r());
-  if (fx.sport === 'nhl' && (pg.ot || pg.so)) { const g = Math.min(pg.awayTeamScore, pg.homeTeamScore), T = pg.so ? deepTries(fx, pg) : [], w = i => +(pg.ot && (i ? pg.homeTeamScore : pg.awayTeamScore) > g), of = i => T.filter(t => t.i === i && t.g).length, A = spreadOver(g, S.parts, r, w0(S, r)), H = spreadOver(g, S.parts, r, w0(S, r));
+  if (fx.sport === 'nhl' && (pg.ot || pg.so)) { const g = Math.min(pg.awayTeamScore, pg.homeTeamScore), T = pg.so ? deepTries(fx, pg) : [], w = i => +!!(pg.ot && (i ? pg.homeTeamScore : pg.awayTeamScore) > g), of = i => T.filter(t => t.i === i && t.g).length, A = spreadOver(g, S.parts, r, w0(S, r)), H = spreadOver(g, S.parts, r, w0(S, r));
     return [...A.map((a, i) => [S.pname(i), a, H[i]]), ['OT', w(0), w(1)], ...(pg.so ? [['SO', of(0), of(1)]] : [])].map(([label, a, h], i) => ({ label, sequence: i + 1, awayTeamScore: a, homeTeamScore: h })); }
   const reg = pg.ot ? Math.min(pg.awayTeamScore, pg.homeTeamScore) - 5 - Math.floor(r() * 5) : 0; // (1.74.0: level after regulation, the rest in overtime)
   const A = spreadOver(reg || pg.awayTeamScore, S.parts, r, w), H = spreadOver(reg || pg.homeTeamScore, S.parts, r, w); if (reg) { A.push(pg.awayTeamScore - reg); H.push(pg.homeTeamScore - reg); }
