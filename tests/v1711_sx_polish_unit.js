@@ -60,7 +60,7 @@ const VALS = [34, 39, 34, 28, 33, 38, 29, 22, 39, 33], GAMES = VALS.map((v, i) =
   T('2c. which chip is lit still goes by the line: Posted 32.5 lit, "Proj 24.8" not', () => [lit === 1 && /class="on"[^>]*>Posted/.test(h) && /<button(?![^>]*class="on")[^>]*>Proj 24\.8</.test(h), `${lit} lit`]);
   // (1.71.3, F5: a chip that holds a result says it in words — "Proj: win by 5.3" —, the card's own line its spread; the tap is the same)
   const hs = S.sxSnapHtml({ kind: 'spread', snaps: [{ k: 'proj', label: 'Proj', v: -5.5, x: 5.3 }, { k: 'posted', label: 'Card', v: -2, x: null }, { k: 'szn', label: 'Avg SZN', v: 2, x: -2.1 }], line: -5.5 });
-  T('2d. a projected margin of +5.3 is said as the result it is — "Proj: win by 5.3" beside "Card −2 | Avg SZN: lost by 2.1", never "−5.3" — and a tap sets −5.5 (lit at −5.5)', () => [/>Proj: win by 5\.3<[\s\S]*>Card −2<[\s\S]*>Avg SZN: lost by 2\.1</.test(hs) && !/−5\.3/.test(hs) && /data-v="-5\.5"/.test(hs) && /class="on"/.test(hs), txt(hs)]);
+  T('2d. a projected margin of +5.3 is said as the result it is — "Proj: win by 5.3" beside "Card −2" (1.74.0: in a margin\'s words two chips are a phone\'s width — the average is on its tile), never "−5.3" — and a tap sets −5.5 (lit at −5.5)', () => [/>Proj: win by 5\.3<[\s\S]*>Card −2</.test(hs) && !/Avg/.test(hs) && !/−5\.3/.test(hs) && /data-v="-5\.5"/.test(hs) && /class="on"/.test(hs), txt(hs)]);
   // sxModel's own projection, when the chip is where it comes from: the exact number, never the chip's line
   S.view.open = true;
   S.view.sx = { ...S.sxBlank(), mode: 'p', sel, stat: 'pts', part: 'full', line: 32.5, from: { mk: 'Points', st: 'xx', line: 32.5, proj: 24.8, part: 'full' }, back: {} };

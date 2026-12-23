@@ -58,7 +58,7 @@ function page(q = {}, games, eng = {}) {
   const m = S.sxModel(), h = S.sxDetailHtml(m);
   return { m, h, t: txt(h), r: k => (h.split(/<div data-sxp="/).find(x => x.startsWith(`${k}">`)) || '').slice(k.length + 2) };
 }
-const tile = (h, v) => { const m = new RegExp(`<button[^>]*data-v="${v}"[^>]*><i>([^<]*)</i><b(?: class="([^"]*)")?>([^<]*)</b><small>([^<]*)</small>`).exec(h); return m ? { lab: m[1], cls: m[2] || '', big: m[3], small: m[4] } : null; };
+const tile = (h, v) => { const m = new RegExp(`<button[^>]*data-v="${v}"[^>]*><i>([^<]*)</i><b(?: class="([^"]*)")?>([^<]*)</b>(?:<small>([^<]*)</small>)?`).exec(h); return m ? { lab: m[1], cls: m[2] || '', big: m[3], small: m[4] || '' } : null; }; // (1.74.0: under 5 decided the count alone, no per cent under it)
 // (1.71.3: a split's cell is a row — "Season", its average, its record, its rate as a bar —, named in plain case)
 const cellOf = (h, l) => { const m = new RegExp(`<i>${l}</i><b[^>]*>([^<]*)</b>(?:<small>([^<]*)</small>)?`, 'i').exec(h); return m ? `${m[1]}${m[2] != null ? ` ${m[2]}` : ''}` : null; };
 const seq = (n, f, o) => Array.from({ length: n }, (_, i) => G(i, f(i), typeof o === 'function' ? o(i) : o));
@@ -103,9 +103,9 @@ const seq = (n, f, o) => Array.from({ length: n }, (_, i) => G(i, f(i), typeof o
 // ======== the tiles
 {
   const P = page({ line: 24.5 }, [G(0, 30)]), k = P.r('kp');
-  T('F9. under 5 games decided the count leads, uncoloured: "1/1", never a green 100%', () => { const x = tile(k, 'szn'); return [x.big === '1/1' && x.small === '100%' && x.cls === 'few', JSON.stringify(x)]; });
+  T('F9. under 5 games decided the count leads, uncoloured: "1/1", never a green 100%', () => { const x = tile(k, 'szn'); return [x.big === '1/1' && x.small === '' /* (1.74.0: 1 of 1 is no 100%) */ && x.cls === 'few', JSON.stringify(x)]; });
   const W = page({ line: 33, side: 'u' }, [33, 30, 40, 33, 29, 31, 35, 36, 20, 21].map((v, i) => G(i, v))), w = W.r('kp');
-  T('F10. a push neither won nor lost: Under 33 over 33, 30, 40, 33, 29 is 2–1–2 (67% of the 3 decided), and the answer says so', () => { const x = tile(w, 'l5'), z = tile(w, 'l10'); return [x.big === '2–1–2' && x.small === '67%' && z.big === '63%' && z.small === '5–3–2' && /5–3–2 in the last 10/.test(txt(W.r('an'))) && /won–lost–pushed/.test(txt(W.r('an'))), JSON.stringify([x, z, txt(W.r('an'))])]; });
+  T('F10. a push neither won nor lost: Under 33 over 33, 30, 40, 33, 29 is 2–1–2 (67% of the 3 decided), and the answer says so', () => { const x = tile(w, 'l5'), z = tile(w, 'l10'); return [x.big === '2–1–2' && x.small === '' && z.big === '63%' && z.small === '5–3–2' && /5–3–2 in the last 10/.test(txt(W.r('an'))) && /won–lost–pushed/.test(txt(W.r('an'))), JSON.stringify([x, z, txt(W.r('an'))])]; });
   const cc = v => S.confClass(v), C = page({ line: 24.5 }, seq(22, i => (i % 11 < 8 ? 30 : 20)));
   T('F14. the rates in the pick cards\' own colours (73% is the card\'s 73%)', () => { const x = tile(C.r('kp'), 'szn'); return [x.big === '73%' && x.cls === cc(73) && tile(C.r('kp'), 'l5').cls === cc(100), JSON.stringify(x)]; });
 }
@@ -122,7 +122,7 @@ const seq = (n, f, o) => Array.from({ length: n }, (_, i) => G(i, f(i), typeof o
   S.setEng(BASE);
   const sn = REAL.sxSnaps(SEL, { stat: 'pts', part: 'full', from: { mk: 'Points', st: 'pts', line: 32.5, proj: 24.8 } }, seq(22, i => (i < 10 ? [34, 39, 34, 28, 33, 38, 29, 22, 39, 33][i] : 32)));
   T('F13. the chips: the last 10\'s average as it is ("Avg L10 32.9", not its median 33.5), and none that sets a line another sets', () => { const l = sn.find(x => x.k === 'l10'); return [(!l || (l.label === 'Avg L10' && Math.abs(l.x - 32.9) < 1e-9)) && new Set(sn.map(x => x.v)).size === sn.length, JSON.stringify(sn)]; });
-  T('F13b. …the average\'s chip says its own number, a tap its half step', () => { const s2 = REAL.sxSnaps(SEL, { stat: 'pts', part: 'full' }, seq(22, i => (i < 10 ? [34, 39, 34, 28, 33, 38, 29, 22, 39, 33][i] : 26))), h = S.sxSnapHtml({ kind: 'n', snaps: s2, line: 20, have: 22, q: {} }); return [/data-v="32\.5"[^>]*>Avg L10 32\.9</.test(h) && /Avg SZN/.test(h), txt(h)]; });
+  T('F13b. …the average\'s chip says its own number, a tap its half step', () => { const s2 = REAL.sxSnaps(SEL, { stat: 'pts', part: 'full' }, seq(22, i => (i < 10 ? [34, 39, 34, 28, 33, 38, 29, 22, 39, 33][i] : 26))), h = S.sxSnapHtml({ kind: 'n', snaps: [{ k: 'posted', label: 'Card', v: 20 }, ...s2] /* (1.74.0: averages alone are no row) */, line: 20, have: 22, q: {} }); return [/data-v="32\.5"[^>]*>Avg L10 32\.9</.test(h) && /Avg SZN/.test(h), txt(h)]; });
   T('F17. the card\'s own line is "Card", never "Posted"', () => { const p = sn.find(x => x.k === 'posted'); return [p && p.label === 'Card' && p.v === 32.5, JSON.stringify(p)]; });
 }
 {
@@ -130,7 +130,7 @@ const seq = (n, f, o) => Array.from({ length: n }, (_, i) => G(i, f(i), typeof o
   T('F15. a gap of +0.2 and a run of 1 are not coloured; a gap of half the spread and a run of 3 are', () => { if (!S.sxAvgHtml) return [false, 'no strip of its own']; const a = S.sxAvgHtml(c, o), b = S.sxAvgHtml({ ...c, diff: 3.4, strk: { n: 3, side: 'u' } }, o); return [!/class="(hi|lo)"/.test(a) && /<b class="lo">\+3\.4</.test(b) && /<b class="hi">3 under</.test(b), txt(a)]; });
   const mg = [23, -18, 2, -35, 19, 7, -14, 28, -3, 8].map((v, i) => G(i, v)), M = page({ sel: OWLS, lens: 'game', stat: 'mar', line: -2 }, mg, { sxSnaps: () => [{ k: 'l10', label: 'Avg L10', v: -1.5, x: 1.7 }, { k: 'szn', label: 'Avg SZN', v: 2, x: -2.1 }] });
   // (1.71.3, F5 / F17: only what is a spread is written as one — the field, the answer; an average or a mark on the bars' own axis is a result, in words)
-  T('F16. a margin: the field and the answer are the one spread (−2), every average and the mark on the bars in words', () => { const pill = [...M.h.matchAll(/<text class="tpt"[^>]*>([^<]*)</g)].map(m => m[1]).join(' '); return [/data-sxl value="−2"/.test(M.h) && pill === 'wins by 2' && />Avg L10: won by 1\.7</.test(M.h) && />Avg SZN: lost by 2\.1</.test(M.h) && /<b[^>]*>\d+%<\/b><small>[^<]*<\/small><em>\+1\.7<\/em>/.test(M.r('kp')) /* (1.74.0, #50 / #95: the average on the tile, one line) */ && /LKP −2: would have covered/.test(M.t) && /won by 23/.test(txt(M.r('lg'))) && /LKP −2: would have covered 5–4–1 in the last 10/.test(M.t) /* (1.74.0, #54: its line was never offered in those games) */, `${pill} · ${txt(M.r('an'))} · ${txt(M.r('sn'))}`]; });
+  T('F16. a margin: the field and the answer are the one spread (−2), every average and the mark on the bars in words', () => { const pill = [...M.h.matchAll(/<text class="tpt"[^>]*>([^<]*)</g)].map(m => m[1]).join(' '); return [/data-sxl value="−2"/.test(M.h) && pill === 'wins by 2' && !M.r('sn').includes('Avg') /* (1.74.0: averages alone are no row — the tiles below say them) */ && /<b[^>]*>\d+%<\/b><small>[^<]*<\/small><em>\+1\.7<\/em>/.test(M.r('kp')) /* (1.74.0, #50 / #95: the average on the tile, one line) */ && /LKP −2: would have covered/.test(M.t) && /won by 23/.test(txt(M.r('lg'))) && /LKP −2: would have covered 5–4–1 in the last 10/.test(M.t) /* (1.74.0, #54: its line was never offered in those games) */, `${pill} · ${txt(M.r('an'))} · ${txt(M.r('sn'))}`]; });
 }
 {
   const L = seq(12, i => [34, 39, 34, 28, 33, 38, 29, 22, 39, 33, 30, 30][i]), f = { line: 32.5, side: 'u', part: 'full', mk: 'Pts + Ast', st: 'pa', proj: 24.8, conf: 81, opp: 901, gid: 77 }, P = page({ stat: 'pa', line: 32.5, side: 'u', from: f }, L), O = page({ stat: 'pa', line: 32.5, side: 'o', from: f }, L);

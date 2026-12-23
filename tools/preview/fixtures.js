@@ -402,7 +402,7 @@ function deepStats(fx, pg) {
     const p = x.p; rows.push({ playerId: p.id, teamId: p.teamId, position: p.position, started: x.started, didNotPlay: x.dnp || undefined, minutes: x.min, seconds: 0,
       player: { id: p.id, firstName: p.firstName, lastName: p.lastName, position: p.position }, statValues: svOf(x.sv) });
   }
-  return { gameBoxScore: { periods: deepPeriods(fx, pg), teamBoxScores: [pg.awayTeamId, pg.homeTeamId].map(id => ({ teamId: id, statValues: svOf(deepTeamBox(fx, pg, id)) })) }, playerBoxScores: rows, stats: fx.sport === 'nba' ? { differential: deepFrames(fx, pg) } : /^(nhl|nfl)$/.test(fx.sport) ? { momentum: deepMinutes(fx, pg) } : {}, metadata: fx.sport === 'soccer' ? { scorers: deepScorers(fx, pg) } : {} };
+  return { gameBoxScore: { periods: deepPeriods(fx, pg), teamBoxScores: [pg.awayTeamId, pg.homeTeamId].map(id => ({ teamId: id, statValues: svOf(deepTeamBox(fx, pg, id)) })) }, playerBoxScores: rows, stats: /^(nba|wnba|ncaam|ncaaw)$/.test(fx.sport) /* (1.74.0: every league's boxes carry the frames) */ ? { differential: deepFrames(fx, pg) } : /^(nhl|nfl)$/.test(fx.sport) ? { momentum: deepMinutes(fx, pg) } : {}, metadata: fx.sport === 'soccer' ? { scorers: deepScorers(fx, pg) } : {} };
 }
 /** a deep past game's play feed (basketball): each made basket and free-throw trip of tonight's side(s), quarter by quarter, the running
  *  score never going down, and each player's points by quarter so far on his plays (Real's periodPoints) with his assists so far ('2') */

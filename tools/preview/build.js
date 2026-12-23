@@ -91,6 +91,7 @@ V('sx-player-bar', 'sx', '🔍 The same with a bar tapped: that game\'s detail s
 V('sx-player-1q', 'sx', '🔍 The same player\'s 1st quarter, from Real\'s play-by-play of his last 10 games; the longer windows greyed, each with how many games it still needs (1.73.0).', true);
 V('sx-player-1q-szn', 'sx', '🔍 (1.73.0) The same after a tap on the greyed season tile: every game\'s 1st quarter read.', true);
 V('sx-player-opp', 'sx', '🔍 (1.73.0) An opponent picked from the filters\' own list: his games against that side only, the line where it was.', true);
+V('sx-player-wo', 'sx', '🔍 (1.74.0) His games without a teammate, picked from the list the filter opens: how many each way, the line where it was.', true);
 V('sx-player-1q-late', 'sx', '🔍 (1.72.0) His 1st quarter by the clock: its last 6 minutes only.', true);
 V('sx-player-1q-3m', 'sx', '🔍 (1.74.0) His 1st quarter with 3 minutes at each end, the middle 6 between: each stretch\'s average and its share of the quarter; the first 3 minutes on.', true);
 V('sx-player-last5', 'sx', '🔍 (1.74.0) The last 5 minutes of the game, picked from the Period list.', true);
@@ -365,6 +366,11 @@ async function sxScenario(B, device) {
     if (wanted('sx-player-opp', device)) { // (1.73.0: the fourth in the list — All, the next game's side, then every side by name)
       await quarter('full'); await H.inRoot(S.page, r => { const e = r.querySelector('select[data-sxf="opp"]'); if (!e) return; e.value = (e.options[3] || e.options[1]).value; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); }); await H.sleep(300); await steady(); await capture(S, 'sx-player-opp', { wait: 1000 });
     }
+    if (wanted('sx-player-wo', device)) { // (1.74.0: every game again, then the first teammate in the list)
+      await quarter('full'); await H.inRoot(S.page, r => { const e = r.querySelector('select[data-sxf="opp"]'); if (e && e.value !== 'all') { e.value = 'all'; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } }); await H.sleep(300); await steady();
+      await sxGo('[data-act="sxWo"][data-v="open"]'); await sxGo('.sxtm [data-act="sxWo"]'); await capture(S, 'sx-player-wo', { wait: 1000 }); await sxGo('.sxaf [data-act="sxWo"]');
+    }
+    await quarter('full'); // (1.74.0: the last period is kept from page to page — the next views are of whole games, whichever were built before them)
     // ---- back to the panel, then 🔍: the search page
     await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(600);
     await toSearch(S); await steady();
