@@ -35629,7 +35629,7 @@ Answer with the JSON object described by the response format.`;
   // card inside an open fold moves with its head: only its own move within the fold is animated, never its head's move twice over.)
   /** (1.83.3) The Periods box where the look puts it in play, after the first group: [it, its height] — null anywhere else. */
   const flipPrd = () => { const p = ui.body.querySelector('.catg ~ .prd'); return p ? [p, p.getBoundingClientRect().height] : null; };
-  function flipBefore() { flipRects = null; if (!flipOk()) return; const m = new Map(); for (const el of ui.body.querySelectorAll('[data-fl]')) { const r = el.getBoundingClientRect(); if (r.width || r.height) m.set(el.dataset.fl, r); } const tb = ui.body.querySelector('.tabs'), fa = ui.body.querySelector('.flipa'); m.anchor = tb ? tb.getBoundingClientRect().top : null; m.anchorA = fa ? fa.getBoundingClientRect().top : null; m.prd = flipPrd()?.[1]; flipRects = m.size ? m : null; } // (1.47 review: anchor — where the list starts; what changes above it — a note, the working line, a tile's line — moves the whole list, never one card at a time)
+  function flipBefore() { flipRects = null; if (!flipOk() || Date.now() - rdLast < 2000) return; /* (1.85.0: for two seconds after a tap the cards stand in their places at once — a slow slide ran over what the tap had opened) */ const m = new Map(); for (const el of ui.body.querySelectorAll('[data-fl]')) { const r = el.getBoundingClientRect(); if (r.width || r.height) m.set(el.dataset.fl, r); } const tb = ui.body.querySelector('.tabs'), fa = ui.body.querySelector('.flipa'); m.anchor = tb ? tb.getBoundingClientRect().top : null; m.anchorA = fa ? fa.getBoundingClientRect().top : null; m.prd = flipPrd()?.[1]; flipRects = m.size ? m : null; } // (1.47 review: anchor — where the list starts; what changes above it — a note, the working line, a tile's line — moves the whole list, never one card at a time)
   function flipAfter() {
     const m = flipRects; flipRects = null; if (!m || !flipOk()) return;
     // (1.47 — the user: "make sure on live when cards are being moved around its slowly not in batches": one card after another from the
@@ -36704,7 +36704,7 @@ Answer with the JSON object described by the response format.`;
       else if (onBar) popScrub(g, e.clientX); else if (pop.cv != null) { pop.cv = null; popTick(); }
     });
     // (1.70.12, fix round 1 — L-2 / L-3: a press in the panel and the mouse over it, for boxDraw — one pair of listeners on the panel, none per row)
-    root.addEventListener('pointerdown', () => { bdPress = Date.now(); }, true);
+    root.addEventListener('pointerdown', () => { bdPress = Date.now(); }, true); root.addEventListener('pointermove', e => { const p = `${e.clientX},${e.clientY}`; if (e.pointerType === 'mouse' && p !== rdXy) { rdXy = p; rdMv = Date.now(); } }, { capture: true, passive: true }); // (1.85.0: rdHold)
     root.addEventListener('pointerup', () => { rdUp = Date.now(); }, true); // (1.83.7: rdHold)
     root.addEventListener('touchstart', () => { bdTouch = Date.now(); }, { capture: true, passive: true }); root.addEventListener('scroll', () => { if (bdTouch || Date.now() - bdRoll < 150) bdRoll = Date.now(); }, { capture: true, passive: true });
     root.addEventListener('mousedown', e => { if (ui && root.activeElement === ui.sxIn && e.target && e.target.closest && e.target.closest('[data-act="sxUc"]')) e.preventDefault(); }); // (1.81.0: a chip's ✕ takes its words out of the field he is typing in: the caret, and a phone's keyboard, stay)
@@ -49060,14 +49060,14 @@ Answer with the JSON object described by the response format.`;
   function render() { return slowTime('draw', renderNow); } // (1.63.16: timed — slow moments)
   /** (1.83.7) A draw nobody tapped for (a score, a live check, a reading's step, the poll's box) waits while a finger is down on the panel, while the page still rolls under it, and for the tenth of a second in which a lifted finger's tap comes in; and once a tap has drawn, until that has been
    *  seen. So a press never waits behind more than the one draw that had begun. Held BD_BUSY_MAX at most, then drawn all the same; a tap's own draw is never held. */
-  let rdT = 0, rdAt = 0, rdOwn = 0, rdDrew = false, rdShow = 0, rdUp = 0;
+  let rdT = 0, rdAt = 0, rdOwn = 0, rdDrew = false, rdShow = 0, rdUp = 0, rdLast = 0, rdMv = 0, rdXy = '';
   function rdHold() {
-    if (rdOwn) { rdDrew = true; rdAt = 0; return false; } const now = Date.now(); if (now >= rdShow && now - rdUp > 100 && !bdBusy()) { rdAt = 0; return false; }
+    if (rdOwn) { rdDrew = true; rdAt = 0; return false; } const now = Date.now(); if (now >= rdShow && now - rdUp > 100 && !bdBusy() && (now - rdMv > 200 || (rdAt && now - rdAt > 1500))) { rdAt = 0; return false; } // (rdMv: a mouse on its way — a note that went away by itself, "The halftime reading … starts in a few seconds", moved the tabs 87 px from under it right before the press)
     if (!rdAt) rdAt = now; if (now - rdAt >= BD_BUSY_MAX) { rdAt = 0; return false; } if (!rdT) rdT = setTimeout(() => { rdT = 0; if (rdAt) render(); }, 40); return true;
   }
   /** What a tap, a choice in a list or a typed letter does (f): its draws never held; the others wait until what it drew is on the screen (200 ms at most). */
   function rdTapped(f, t) {
-    rdUp = 0; const d = rdDrew, w = rdOwn ? null : mvWas(t); rdDrew = false; rdOwn++;
+    rdUp = 0; rdLast = Date.now(); const d = rdDrew, w = rdOwn ? null : mvWas(t); rdDrew = false; rdOwn++;
     try { return f(); } finally { rdOwn--; const ms = w ? mvPlay(w) : 0; if ((rdDrew || ms) && typeof requestAnimationFrame === 'function') { rdShow = Date.now() + Math.max(200, ms); if (!ms) requestAnimationFrame(() => setTimeout(() => { rdShow = 0; }, 0)); } rdDrew = rdDrew || d; }
   }
   /* ---- 1.84.1 — motion. The owner, Dec 24 2026: "For the main page on star explorer or anything else i want it animated making stuff instant looks weird", "And making it animated when entering/switching".
@@ -49079,8 +49079,23 @@ Answer with the JSON object described by the response format.`;
   let mvL = [], mvEnd = 0;
   /** One arrival: e comes from k (a keyframe) to where it stands. o: the point it grows from; ps: its ::after. */
   function mvGo(e, k, ms, d = 0, ease = MV_OUT, o = '', ps = '') {
-    if (!e || typeof e.animate !== 'function') return; const K = o ? [{ ...k, transformOrigin: o }, { transform: 'none', opacity: 1, transformOrigin: o }] : [{ ...k, offset: 0 }];
-    try { mvL.push(e.animate(K, { duration: ms, delay: d, easing: ease, fill: 'backwards', ...(ps ? { pseudoElement: ps } : {}) })); mvEnd = Math.max(mvEnd, ms + d); } catch { /* it stands there already */ }
+    if (!e || typeof e.animate !== 'function') return null; const K = o ? [{ ...k, transformOrigin: o }, { transform: 'none', opacity: 1, transformOrigin: o }] : [{ ...k, offset: 0 }];
+    try { const a = e.animate(K, { duration: ms, delay: d, easing: ease, fill: 'backwards', ...(ps ? { pseudoElement: ps } : {}) }); mvL.push(a); mvEnd = Math.max(mvEnd, ms + d); return a; } catch { return null; /* it stands there already */ }
+  }
+  /** What a move needed beside the page (a span, a piece of colour), taken away with it. */
+  const mvOff = (a, f) => { if (a) a.onfinish = a.oncancel = f; else f(); };
+  /** The colour of the one that is on goes from o, the one before in the same row, to e: the line under a word by itself, a filled one as a piece of its own colour under the words of the row. */
+  function mvSlide(e, o) {
+    if (Math.abs(o.offsetTop - e.offsetTop) > 4 || !e.offsetWidth || e.offsetHeight > 80 || e.dataset.act === 'tile') return; const g = e.parentElement, ow = o.offsetWidth, dx = o.offsetLeft + ow / 2 - e.offsetLeft - e.offsetWidth / 2, l = getComputedStyle(e, '::after'), c = getComputedStyle(e), k = { transform: `translateX(${dx}px) scaleX(${ow / e.offsetWidth})` }; if (l.content !== 'none' && l.content !== 'normal' && parseFloat(l.height) > 0 && parseFloat(l.height) <= 4) { mvGo(e, k, 180, 0, MV_IO, '', '::after'); return; }
+    if (/^transparent$|, 0\)$/.test(c.backgroundColor)) return; const G = g.style, st = getComputedStyle(g).position === 'static', i = document.createElement('i'), was = e.getAttribute('style'); if (st) G.position = 'relative'; G.isolation = 'isolate'; i.setAttribute('aria-hidden', 'true');
+    i.style.cssText = `all:initial;position:absolute;z-index:-1;box-sizing:border-box;pointer-events:none;left:${e.offsetLeft}px;top:${e.offsetTop}px;width:${e.offsetWidth}px;height:${e.offsetHeight}px;background:${c.backgroundColor};border:${c.borderTopWidth} ${c.borderTopStyle} ${c.borderTopColor};border-radius:${c.borderTopLeftRadius};box-shadow:${c.boxShadow}`;
+    g.append(i); e.style.cssText += ';background:none;border-color:transparent;box-shadow:none;transition:none'; mvOff(mvGo(i, k, 180, 0, MV_IO), () => { i.remove(); if (was == null) e.removeAttribute('style'); else e.setAttribute('style', was); G.removeProperty('isolation'); if (st) G.removeProperty('position'); });
+  }
+  /** ▸ turns into ▾ and back: the arrow of a fold, a letter in its words or drawn beside them (one the sheet turns by itself is left to it). */
+  function mvTurn(e, up) {
+    const k = { transform: `rotate(${up ? -90 : 90}deg)` }; for (const [x, p] of [[e, '::after'], [e, '::before'], [e.querySelector('.cv'), '::before']]) { const c = x && getComputedStyle(x, p); if (c && /[▸▾]/.test(c.content)) { if (!e.getAnimations({ subtree: true }).some(a => a.transitionProperty === 'transform')) mvGo(x, c.transform !== 'none' && !/^matrix\(1, 0, 0, 1,/.test(c.transform) ? { transform: 'none' } : k, 160, 0, MV_IO, '', p); return; } }
+    const f = n => { for (const x of n.childNodes) { if (x.nodeType === 3 ? /[▸▾▶▼]/.test(x.data) : x.nodeType === 1 && f(x)) { if (x.nodeType === 3) at = x; return true; } } return false; }; let at = null; if (!f(e) || !at) return;
+    const t = at.splitText(at.data.search(/[▸▾▶▼]/)); t.splitText(1); const b = document.createElement('span'); b.style.display = 'inline-block'; t.replaceWith(b); b.append(t); mvOff(mvGo(b, k, 160, 0, MV_IO), () => { const p = b.parentNode; if (p) { b.replaceWith(t); p.normalize(); } });
   }
   const mvCh = () => { const c = ui.body.querySelector('[data-sxp="ch"]'), y = q => { const e = c.querySelector(q); return e ? +e.getAttribute('y1') : null; }; return c ? { bars: [...c.querySelectorAll('.sxc rect:is(.bo,.bu,.bg,.ct,.gb)')].map(e => +e.getAttribute('height')), y: y('.th'), z: y('.z') } : null; };
   /** The same games' numbers: as many bars, each as high against the highest (another line may move the scale, and the bars a pixel aside). */
@@ -49091,13 +49106,13 @@ Answer with the JSON object described by the response format.`;
     const p = nvPg(), q = view.sx, one = p === 'sx' && q.sel && (q.mode === 'p' || q.mode === 't'), g = p === 'game', on = g || one ? ui.body.querySelector(g ? '.tabs>.on' : '.sxpv>.on') : null;
     return { open: !!view.open, w: MV_W.indexOf(nvPlace()), k: g ? `game|${cur.key || ''}` : one ? `sx|${q.sel.k}|${q.sel.sp}|${q.sel.id}` : p === 'sx' && q.mode === 'saved' ? 'sx|saved' : p, dep: g || (p === 'sx' && !one && q.mode !== 'saved') || p === `multi|${MULTI_HOME}` ? 0 : p === 'sx' ? Math.max(1, (q.back2 || []).length + (one ? 1 : 0)) : p === 'pick' || /^multi/.test(p) ? 1 : 9, tab: on ? on.textContent : '', hm: p === 'sx' && hmShown(), gm: !!(view.gm || view.slotsOpen), cal: !!(q && q.cal), one: !!one };
   }
-  const mvTog = t => `[data-act="${t.dataset.act}"]${['k', 'v', 'g', 'i'].filter(k => t.dataset[k] != null).map(k => `[data-${k}="${CSS_ESC(t.dataset[k])}"]`).join('')}[aria-expanded="true"]`, CSS_ESC = x => String(x).replace(/["\\]/g, '\\$&');
+  const CSS_ESC = x => String(x).replace(/["\\]/g, '\\$&'), mvSel = t => [...t.attributes].filter(a => /^data-(?:act|tab|which|lm|k|v|g|i|r|at|id)$/.test(a.name)).map(a => `[${a.name}="${CSS_ESC(a.value)}"]`).join(''), mvOne = (q, f) => (q ? [...root.querySelectorAll(q)].find(e => e.offsetWidth > 0 && f(e)) : null);
   const mvTxt = e => String(e.innerText || '').replace(/\s+/g, ''); // (what can be seen of it: the page holds words the look has folded away)
   function mvWas(t) {
     if (!MV_ON || !ui || !ui.body || typeof ui.body.animate !== 'function' || !root) return null;
     try {
-      const w = mvAt(), B = ui.body, u = ui.nv && ui.nv.querySelector('.nvw.on'), o = t && t.parentElement && [...t.parentElement.children].find(e => e !== t && e.dataset.act === t.dataset.act && e.matches('.on,[aria-pressed="true"]')); w.at = Date.now(); if (t && t.dataset.act === 'tile') w.tile = 1; if (u) w.u = [u.offsetLeft + u.offsetWidth / 2, u.offsetWidth - 24];
-      if (o) w.dx = t.getBoundingClientRect().left < o.getBoundingClientRect().left ? -12 : 12; if (t && B.contains(t)) { w.i = [...B.children].findIndex(e => e.contains(t)); const s = t.closest('[data-hmp]'); if (s) w.hs = s.dataset.hmp; if (t.getAttribute('aria-expanded') === 'false') { w.tog = mvTog(t); w.txt = mvTxt(B); } } else w.i = -1;
+      const w = mvAt(), B = ui.body, u = ui.nv && ui.nv.querySelector('.nvw.on'), o = t && t.parentElement && [...t.parentElement.children].find(e => e !== t && e.dataset.act === t.dataset.act && e.matches('.on,[aria-pressed="true"]')); if (t && t.attributes) { w.q = mvSel(t); w.ex = w.q && t.getAttribute('aria-expanded'); w.star = t.dataset.act === 'mbTog' && !t.classList.contains('on'); } w.sv = !!t && !!t.closest('.sxsv,.svb') && !B.querySelector('.sxsv.on'); if (t && t.dataset.act === 'tile') w.tile = 1; if (u) w.u = [u.offsetLeft + u.offsetWidth / 2, u.offsetWidth - 24];
+      if (o) { const x = t.getBoundingClientRect(), y = o.getBoundingClientRect(); w.dx = x.left < y.left ? -12 : 12; w.pr = mvSel(o); } if (t && B.contains(t)) { w.i = [...B.children].findIndex(e => e.contains(t)); const s = t.closest('[data-hmp]'); if (s) w.hs = s.dataset.hmp; if (w.ex === 'false') w.txt = mvTxt(B); } else w.i = -1;
       if (w.hm) w.sec = new Map([...B.querySelectorAll('[data-hmp]')].map(e => [e.dataset.hmp, e.innerHTML.length + (e.textContent || '')])); if (w.one) { w.ch = mvCh(); w.nm = mvNums(); } return w;
     } catch { return null; }
   }
@@ -49113,17 +49128,23 @@ Answer with the JSON object described by the response format.`;
         else mvGo(B, { transform: `translateX(${back ? -20 : 28 * side}px)`, opacity: back ? 0.5 : 0.4 }, back ? 180 : 220); if (ui.head && w.open) mvGo(ui.head, { opacity: 0.4 }, 120);
       } else if (n.gm && !w.gm) { stop(); const m = [ui.gl, ui.lksw && ui.lksw.querySelector('.rds')].find(e => e && e.offsetHeight); mvGo(m, { transform: 'scale(.94)', opacity: 0 }, 140, 0, MV_OUT, m === ui.gl ? '0 0' : '100% 0'); mvGo(ui.gmx, { opacity: 0 }, 140); }
       else if (n.cal && !w.cal && ui.sk) { stop(); mvGo(ui.sk.querySelector('.sdc'), phoneIs ? { transform: 'translateY(100%)' } : { transform: 'translateX(24px)', opacity: 0 }, phoneIs ? 240 : 220); mvGo(ui.sk.querySelector('.sdk'), { opacity: 0 }, 200); }
-      else if (w.tog) { // (a fold: only what wasn't on the page before)
-        let e = B.querySelector(w.tog), L = []; for (; e && e !== B && !L.length; e = e.parentElement) { const S = []; for (let x = e.nextElementSibling; x; x = x.nextElementSibling) S.push(x); L = seen(S, 12).filter(x => { const y = mvTxt(x); return y && !w.txt.includes(y); }); }
+      else if (w.txt != null) { // (a fold: only what wasn't on the page before)
+        let e = B.querySelector(`${w.q}[aria-expanded="true"]`), L = []; for (; e && e !== B && !L.length; e = e.parentElement) { const S = []; for (let x = e.nextElementSibling; x; x = x.nextElementSibling) S.push(x); L = seen(S, 12).filter(x => { const y = mvTxt(x); return y && !w.txt.includes(y); }); }
         for (const x of L) mvGo(x, { transform: 'translateY(-6px)', opacity: 0 }, 160);
       } else if (n.tab !== w.tab) { stop(); if (n.one) for (const e of seen([...B.querySelectorAll('[data-sxp]')].filter(x => x.dataset.sxp !== 'hd' && !x.querySelector('[data-sxp],.sxpv')), 9)) mvGo(e, { transform: `translateX(${w.dx || 12}px)`, opacity: 0.4 }, 160); else if (w.i >= 0) for (const e of seen([...B.children].slice(w.i + 1), 14)) mvGo(e, { transform: `translateX(${w.dx || 12}px)`, opacity: 0.4 }, 160); }
       else if (n.hm && w.hs) { if (w.dx) for (const e of seen([...B.querySelectorAll('[data-hmp]')].filter(x => x.dataset.hmp !== w.hs && w.sec.get(x.dataset.hmp) !== x.innerHTML.length + (x.textContent || '')), 8)) mvGo(e, { transform: `translateX(${w.dx}px)`, opacity: 0.4 }, 160); }
       else if (w.tile) mvGo(B.querySelector('.headline>.tile:not(.lkoff)'), { transform: w.dx ? `translateX(${w.dx}px)` : 'translateY(-6px)', opacity: w.dx ? 0.4 : 0 }, 160);
       else if (w.dx && !n.one && rdDrew) { if (w.i >= 0) for (const e of seen([...B.children].slice(w.i + 1), 14)) mvGo(e, { transform: `translateX(${w.dx}px)`, opacity: 0.4 }, 160); else mvGo(B, { transform: `translateX(${w.dx}px)`, opacity: 0.4 }, 160); } // (Pre-game | Live stands over the page: all of it)
-      if (n.one) mvChart(page ? null : w.ch, mvCh()); if (n.one && w.nm && !page && n.tab === w.tab) { const N = mvNums(); if (N.length === w.nm.length) N.forEach(([e, x], i) => { const y = w.nm[i][1]; if (x !== y) mvGo(e, { transform: `translateY(${parseFloat(x) < parseFloat(y) ? -4 : 4}px)`, opacity: 0.35 }, 120); }); }
+      if (!page && w.pr) { const on = '.on,[aria-pressed="true"]', e = mvOne(w.q, x => x.matches(on)), o = e && [...e.parentElement.children].find(x => x.matches(w.pr) && !x.matches(on)); if (o) mvSlide(e, o); }
+      if (!page && w.ex) { const e = mvOne(`${w.q}[aria-expanded="${w.ex === 'false'}"]`, () => true); if (e) mvTurn(e, w.ex === 'false'); }
+      if (!page && (w.star || w.sv)) mvGo(w.star ? mvOne(w.q, e => e.matches('.on')) : B.querySelector('.sxsv.on svg'), { transform: 'scale(.6)' }, 220, 0, 'cubic-bezier(.3,1.7,.5,1)');
+      const c = n.one ? mvCh() : null; mvWt = c && !c.bars.length ? n.k : view.sx && view.sx.mode === 'find' ? '?' : ''; if (c) mvChart(page ? null : w.ch, c); if (n.one && w.nm && !page && n.tab === w.tab) { const N = mvNums(); if (N.length === w.nm.length) N.forEach(([e, x], i) => { const y = w.nm[i][1]; if (x !== y) mvGo(e, { transform: `translateY(${parseFloat(x) < parseFloat(y) ? -4 : 4}px)`, opacity: 0.35 }, 120); }); }
     } catch { /* drawn, and still */ }
     return mvEnd;
   }
+  /** A page opened before its games were here: the first time they stand in its chart, the bars grow — once, and only while he is still on it (mvWt: that page; his next tap looks again). */
+  let mvWt = '';
+  function mvLand() { try { const n = mvAt(); if (mvWt === '?') { if (n.open && view.sx && view.sx.mode === 'find') return; if (n.one) mvWt = n.k; } if (!n.open || n.k !== mvWt) { mvWt = ''; return; } const c = mvCh(); if (!c || !c.bars.length) return; mvWt = ''; mvEnd = 0; mvChart(null, c); if (mvEnd) rdShow = Date.now() + mvEnd; } catch { mvWt = ''; } }
   /** The explorer's chart: other games or another number, and its bars grow from the foot they stand on, the oldest first; the same bars and another line, and the line goes there. */
   function mvChart(a, b) {
     if (!b || !b.bars.length) return; const c = ui.body.querySelector('[data-sxp="ch"]');
@@ -49133,7 +49154,7 @@ Answer with the JSON object described by the response format.`;
     } else if (a.y != null && b.y != null && a.y !== b.y) for (const e of c.querySelectorAll('.th,.thb,.tpt,.tpb')) mvGo(e, { transform: `translateY(${a.y - b.y}px)` }, 160, 0, MV_IO);
   }
   /** (1.70.2) One render is one frame: the clock shown as it began (lbHeld) holds for every card it draws — lbShownNow. */
-  function renderNow() { if (rdHold()) return; const h = lbHeld; if (!h) lbHeld = lbShownNow(); try { glRoScope(renderNow0); } finally { lbHeld = h; } } // (1.70.5: glRoScope — the games index read once a drawing)
+  function renderNow() { if (rdHold()) return; const h = lbHeld; if (!h) lbHeld = lbShownNow(); try { glRoScope(renderNow0); } finally { lbHeld = h; } if (mvWt && !rdOwn) mvLand(); } // (1.70.5: glRoScope — the games index read once a drawing)
   function renderNow0() {
     try { bdLast = Date.now(); bdSig = boxSigNow; bdForce = false; bdOld = !!cur.boxAt && bdLast - cur.boxAt > BOX_OLD - 15000; } catch { /* (1.70.12 (l): what this draw shows of the box — boxDraw) */ }
     try { const w0 = root && typeof root.querySelector === 'function' ? root.querySelector('.wrap') : null; if (w0 && w0.classList) { w0.classList.toggle('nkb', nkLow()); w0.classList.toggle('inplay', !!(cur.game && isLive(cur.game))); } } catch { /* where it was */ }
