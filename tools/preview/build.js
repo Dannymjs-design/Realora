@@ -251,6 +251,10 @@ V('icon-noroom', 'icn', '(1.81.0) A window too low for one more item: the folded
 V('home-tonight', 'hm', '(1.81.0) The main screen an hour before the first game: the day, the sports, the next games, what is different tonight, his saved lines, the lines.', true);
 V('home-lines', 'hm', '(1.81.0) The same, further down: the lines game by game, those on a long run folded to a count.', true);
 V('home-combo', 'hm', '(1.81.0) The same, further down: today\'s combo by plain counting, who is out, the teams.', true);
+V('home-table', 'hm', '(1.85.0) The lines as a table, by start time: the projection beside the line, averages and rates to the right of it, long runs last.', true);
+V('home-table-sorted', 'hm', '(1.85.0) The table by L10, high to low, dragged sideways: the long runs among the rest, marked and never coloured.', true);
+V('home-table-wide', 'hm', '(1.85.0) The table at 780 px: every column, by Diff.', false);
+V('home-table-live', 'hm', '(1.85.0) The table with games on: what each has, the projection made before the start.', true);
 V('home-live', 'hm', '(1.81.0) Games on: the scores, his saved lines in play with what each has and needs, the lines in play.', true);
 V('home-filter', 'hm', '(1.81.0) The filter open: who, the order, the stat, long runs.', true);
 V('home-long', 'hm', '(1.81.0) "Long runs" picked: those lines alone, what stands behind each, and the count of whether such runs lasted.', true);
@@ -438,6 +442,9 @@ async function hmScenario(B, device) {
   };
   await at(NOW, {}, [['home-tonight'], ['home-lines', null, /^Lines tonight/], ['home-combo', null, /^Today's combo/]]);
   await at(LIVE, {}, [['home-live']]);
+  await at(NOW, { store: { 'hm:o': { tb: 1 } } }, [['home-table', null, /^Lines tonight/], ['home-table-sorted', async (tap, S) => { await tap('[data-act="hmTs"][data-v="l10"]'); await H.inRoot(S.page, r => { r.querySelector('.hmtw').scrollLeft = 999; return true; }); await H.sleep(500); }, /^Lines tonight/]]);
+  if (desk) await at(NOW, { store: { 'hm:o': { wide: true, tb: 1 } } }, [['home-table-wide', tap => tap('[data-act="hmTs"][data-v="df"]'), /^Lines tonight/]]);
+  await at(LIVE, { store: { 'hm:o': { tb: 1 } } }, [['home-table-live', null, /^Lines in play/]]);
   await at(NOW, {}, [['home-long', tap => tap('[data-act="hmQk"][data-v="long"]'), /what is behind each/]]);
   await at(NOW, {}, [['home-filter', tap => tap('.hmfb')], ['home-game', async tap => { await tap('.hmfb'); await tap('.hmt'); }]]);
   await at(NOW, {}, [['home-search', async (tap, S) => { await H.inRoot(S.page, r => { r.querySelector('[data-sx]').focus(); return true; }); await H.sleep(900); }]]);
