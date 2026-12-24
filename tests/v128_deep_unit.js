@@ -11,8 +11,8 @@ const { M56, O56 } = require('./_models');
 const { gitShow, noHistory } = require('./_git'); // (1.70.0: a commit this checkout lacks fails in a shallow clone — tests/_git.js)
 const path = require('path');
 const realNow = Date.now;
-let skew = 0;
-Date.now = () => realNow() + skew;
+let skew = 0, held = 0; // (held: the real part of the clock stood still, so that only the waits move it)
+Date.now = () => (held || realNow()) + skew;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 6000) => { const t0 = realNow(); while (!fn()) { if (realNow() - t0 > ms) return false; await sleep(2); } return true; };
 const today = () => new Date().toLocaleDateString('en-CA');
@@ -396,7 +396,7 @@ const bodyOf = c => JSON.parse(c.req.data);
     check('…every read of a deep gathering spaced 210 ms (DEEP.gap — 350 ms before 1.66\'s 40% cut) and through the run\'s read function; a standard one at Real\'s usual spacing', dp.gets.length > 300 && dp.gets.every(([, o]) => o && o.gap === 210) && sd.gets.every(([, o]) => o && o.gap === undefined), { deep: dp.gets.length, std: sd.gets.length });
     check('…GET only, never more than 2 of Real\'s reads in flight; endpoints and parameters a standard gathering uses already (no new kind of request)', [...dp.R.methods].join() === 'GET' && dp.R.maxFlight <= 2 && dp.R.maxOut <= 2
       && [...new Set(dp.R.fetched.map(x => x.replace(/\d+/g, '#')))].every(k => new Set(sd.R.fetched.map(x => x.replace(/\d+/g, '#'))).has(k)), [...new Set(dp.R.fetched.map(x => x.replace(/\d+/g, '#')))].filter(k => !new Set(sd.R.fetched.map(x => x.replace(/\d+/g, '#'))).has(k)));
-    { const T = await tab(), S = T.S, spaced = async gap => { T.spaced.length = 0; for (const p of ['/games/1/sport/nba/light', '/games/2/sport/nba/light', '/games/3/sport/nba/light']) await S.realGetRaw(p, gap ? { gap } : {}); return T.spaced.slice(); };
+    { const T = await tab(), S = T.S, spaced = async gap => { T.spaced.length = 0; held = realNow(); try { for (const p of ['/games/1/sport/nba/light', '/games/2/sport/nba/light', '/games/3/sport/nba/light']) await S.realGetRaw(p, gap ? { gap } : {}); } finally { held = 0; } return T.spaced.slice(); }; // (1.86.0: with the clock held — a wait is the gap less the time since the last read, and on a busy machine 60 ms had gone by between two)
       await spaced(210); const dw = await spaced(210), sw = await spaced(0);
       check('…the reads spaced: 210 ms between one read and the next (a standard one 120 ms — 350 / 200 ms before 1.66\'s 40% cut)', dw.length === 3 && dw.every(w => w > 195 && w <= 210) && sw.length >= 2 && sw.slice(-2).every(w => w > 105 && w <= 120), { deep: dw, std: sw }); }
     // the in-game fast path: a deep memo cut back to a standard read's depth

@@ -328,7 +328,7 @@ function legsOf(X, m, b) {
     const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')), LIM = V153 ? 400 : 250; // (1.53: four pools — the main lines' and the alt lines', each with its Yes-side one — once a reading is saved)
     check(`speed: a build (both pools, the κ grid and — 1.36 — the demon combo's search) under ${LIM} ms in Node, every fixture (best of three)`, Object.values(times).every(t => t < LIM), times);
     const { b } = built.nba; S.sgpCombo(S.sgpSimFor(b.saved), b.out.list[0].legs); // (the first tap builds the reading's simulation and that combo's draws)
-    const t0 = process.hrtime.bigint(); const sim = S.sgpSimFor(b.saved); const x = S.sgpCombo(sim, b.out.list[0].legs); const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    let x = null; const ms = require('./_cpu').cpuMs(() => { x = S.sgpCombo(S.sgpSimFor(b.saved), b.out.list[0].legs); }); // (1.86.0: by processor time, tests/_cpu.js)
     check('speed: a rebuild that hits the memo (sgpSimFor + a combo on kept draws) under 2 ms', ms < 2 && !!x, ms.toFixed(3));
   }
   done();
