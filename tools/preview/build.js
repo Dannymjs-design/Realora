@@ -259,11 +259,11 @@ V('home-tomorrow', 'hm', '(1.83.4) Tomorrow, opened by its chip: its games, its 
 V('home-ours', 'hm', '(1.83.4) The day after tomorrow: Real has no numbers yet, so every line is the panel\'s own, said so.');
 V('home-soon', 'hm', '(1.83.4) Nine minutes before the first game: its tile counts by the second; the strip moved on to tomorrow\'s games.');
 V('home-quiet', 'hm', '(1.81.0) A day with no game: his saved lines\' next games, last night, when the next games are.', true);
-V('home-search', 'hm', '(1.85.0) The field tapped: the search\'s first page — theirs, Popular, Controversial, Big nights.', true);
-V('search-roles', 'hm', '(1.85.0) …further down: a bigger role lately, out and back, Real\'s ladders, the teams of today.', true);
-V('search-list', 'hm', '(1.85.0) …one section\'s whole list.', true);
-V('search-nhl', 'hm', '(1.85.0) …one sport alone.', true);
-V('search-narrow', 'hm', '(1.85.0) …on a computer in the narrow panel.', false);
+V('home-search', 'hm', '(1.83.6) The field tapped: the search\'s first page — theirs, Popular, Controversial, Big nights.', true);
+V('search-roles', 'hm', '(1.83.6) …further down: a bigger role lately, out and back, Real\'s ladders, the teams of today.', true);
+V('search-list', 'hm', '(1.83.6) …one section\'s whole list.', true);
+V('search-nhl', 'hm', '(1.83.6) …one sport alone.', true);
+V('search-narrow', 'hm', '(1.83.6) …on a computer in the narrow panel.', false);
 V('home-behind', 'hm', '(1.81.0) A line on a long run opened: the chart\'s page says it is one, and what was behind it.', true);
 V('home-wide', 'hm', '(1.81.0) The main screen at 780 px, in two columns.', false);
 V('home-began', 'hm', '(1.81.0) Two games began while it stood open: nothing moved; a line in the head, "2 games on · show", is his to tap.', true);
@@ -271,15 +271,15 @@ V('home-told', 'hm', '(1.81.0) What was told while the panel was folded, a line 
 V('home-results', 'hm', '(1.81.0) The night over: the final tiles, his saved lines with what each came to and the side it fell.', true);
 V('home-results-combo', 'hm', '(1.81.0) The same, further down: the combo\'s legs with their numbers.', true);
 V('home-last', 'hm', '(1.81.0) The next morning: Last night, each saved line and each leg of the combo with its number and side.', true);
-// (1.85.0) the kept pages: the box that asks which side, and the Saved list
-V('save-ask', 'svb', '(1.85.0) A player\'s page, "Save" tapped: the box asks Over or Under at the line on the page.', true);
-V('save-kept', 'svb', '(1.85.0) A side picked: the mark filled with the side under it, and "Saved ✓ · Saved list ›" for a moment.', true);
-V('save-again', 'svb', '(1.85.0) The mark tapped again with another line on the page: the side kept, the other one, "Move it to", Remove.', true);
-V('save-spread', 'svb', '(1.85.0) The box on a side\'s spread: the two sides, each with its own number.', true);
-V('save-three', 'svb', '(1.85.0) The box on a soccer win: three ways.', true);
-V('saved', 'svl', '(1.85.0) The Saved list with games on: on now, tonight, came out tonight, later, one with no game listed.', true);
-V('saved-edit', 'svl', '(1.85.0) The same with "Edit" tapped: a cross a row.', true);
-V('saved-none', 'svl', '(1.85.0) The Saved list with nothing kept.', true);
+// (1.83.6) the kept pages: the box that asks which side, and the Saved list
+V('save-ask', 'svb', '(1.83.6) A player\'s page, "Save" tapped: the box asks Over or Under at the line on the page.', true);
+V('save-kept', 'svb', '(1.83.6) A side picked: the mark filled with the side under it, and "Saved ✓ · Saved list ›" for a moment.', true);
+V('save-again', 'svb', '(1.83.6) The mark tapped again with another line on the page: the side kept, the other one, "Move it to", Remove.', true);
+V('save-spread', 'svb', '(1.83.6) The box on a side\'s spread: the two sides, each with its own number.', true);
+V('save-three', 'svb', '(1.83.6) The box on a soccer win: three ways.', true);
+V('saved', 'svl', '(1.83.6) The Saved list with games on: on now, tonight, came out tonight, later, one with no game listed.', true);
+V('saved-edit', 'svl', '(1.83.6) The same with "Edit" tapped: a cross a row.', true);
+V('saved-none', 'svl', '(1.83.6) The Saved list with nothing kept.', true);
 V('edge-settings', 'edg', '(1.81.0) ⚙: the ★ lines sent to the owner\'s own server for alerts on their phone — the switch, what is sent, where it stands.', true);
 V('edge-stars', 'edg', '(1.81.0) "Your bets on this game" with a line that server can\'t count, and how many are on the phone.', true);
 
@@ -454,7 +454,7 @@ async function hmScenario(B, device) {
   await at(NOW, {}, [['home-long', tap => tap('[data-act="hmQk"][data-v="long"]'), /what is behind each/]]);
   await at(NOW, {}, [['home-filter', tap => tap('.hmfb')], ['home-game', async tap => { await tap('.hmfb'); await tap('.hmt'); }]]);
   const field = async (tap, S) => { await H.inRoot(S.page, r => { r.querySelector('[data-sx]').focus(); return true; }); await H.sleep(900); }, fst = [['home-search', field], ['search-roles', null, /^Bigger role lately/], ['search-list', tap => tap('[data-act="sxFpL"][data-v="pop"]')], ['search-nhl', async tap => { await tap('[data-act="sxFpL"][data-v=""]'); await tap('[data-act="sxFpS"][data-v="nhl"]'); }]];
-  await at(NOW, { search: 1, ...(desk ? { store: { 'hm:o': { wide: true } } } : {}) }, fst); // (1.85.0: the search's first page)
+  await at(NOW, { search: 1, ...(desk ? { store: { 'hm:o': { wide: true } } } : {}) }, fst); // (1.83.6: the search's first page)
   if (desk) await at(NOW, { search: 1 }, [['search-narrow', field]]);
   await at(NOW, {}, [['home-behind', async (tap, S, q) => { await tap('[data-act="hmQk"][data-v="long"]'); await tap('.hmr.ln'); await H.until(() => q('.hmbh'), 20000); await H.sleep(800); }, /^Behind the run/]]);
   await at(NOW, {}, [['home-tomorrow', async (tap, S, q) => { await H.until(() => H.inRoot(S.page, r => /\d/.test((r.querySelector('.hmc.dy [data-v="1"]') || {}).innerText || '')), 40000); await tap('[data-act="hmDay"][data-v="1"]'); await H.until(() => H.inRoot(S.page, r => !r.querySelector('.hmp') && !r.querySelector('.hmr.sk')), 40000); await H.sleep(900); }]]);
@@ -468,7 +468,7 @@ async function hmScenario(B, device) {
   await at('2026-12-24T04:40:00Z', {}, [['home-results', (tap, S) => all(S, 'sv')], ['home-results-combo', (tap, S) => all(S, 'cb'), /^Today's combo/]]);
   await at('2026-12-24T15:05:00Z', {}, [['home-last', null, /^Last night/]]);
 }
-/** (1.85.0) The box a page is kept with, on a made-up game with whole seasons behind it. */
+/** (1.83.6) The box a page is kept with, on a made-up game with whole seasons behind it. */
 async function svbScenario(B, device) {
   const T = FX.TEAMS, mk = (sport, id) => FX.makeGame({ sport, id, away: T[sport][0], home: T[sport][1], T0, deep: true }), G = { nba: mk('nba', 880481), soccer: mk('soccer', 880482) }, at = Date.now() - 3600e3, p = G.nba.players.filter(x => x.teamId === T.nba[1].id)[0], who = { p: { k: 'p', sp: 'nba', id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: T.nba[1].key, tid: String(T.nba[1].id), at }, t: { k: 't', sp: 'nba', id: String(T.nba[1].id), n: T.nba[1].name, key: T.nba[1].key, tid: String(T.nba[1].id), at }, s: { k: 't', sp: 'soccer', id: String(T.soccer[0].id), n: T.soccer[0].name, key: T.soccer[0].key, tid: String(T.soccer[0].id), at } };
   const S = await H.session(B, { device, games: Object.values(G), speed: [['to: Date.now() + 1600 }', 'to: Date.now() + 160000 }']] /* (the word after a save stands long enough for the picture) */, store: { settings: { ...SETTINGS, auto: false }, sxRecent: Object.values(who), exSeen: { agree: at, sx: at } } });
@@ -481,7 +481,7 @@ async function svbScenario(B, device) {
     if (wanted('save-three', device)) { await open(who.s); await go('[data-act="sxStat"][data-v="win"]'); await go('[data-act="sxSvT"]'); await capture(S, 'save-three', { wait: 500 }); }
   } finally { await S.close(); }
 }
-/** (1.85.0) The Saved list, on the made-up evening (evening.js) with one game over early, two on and one to come. */
+/** (1.83.6) The Saved list, on the made-up evening (evening.js) with one game over early, two on and one to come. */
 async function svlScenario(B, device) {
   const desk = device === 'desktop', NOW = '2026-12-24T00:52:00Z', fx = FX.makeGame({ sport: 'nba', id: 880401, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0: Date.parse(NOW) + HOUR });
   const at = async (kept, views) => {
@@ -1102,8 +1102,8 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('mhome', device)) jobs.push([`many lists kept (${device})`, () => mhomeScenario(B, device)]);
     if (scenWanted('hm', device)) jobs.push([`the main screen (${device})`, () => hmScenario(B, device)]); // (1.81.0)
     if (scenWanted('edg', device)) jobs.push([`the ★ lines for the phone (${device})`, () => edgScenario(B, device)]); // (1.81.0)
-    if (scenWanted('svb', device)) jobs.push([`the box a page is kept with (${device})`, () => svbScenario(B, device)]); // (1.85.0)
-    if (scenWanted('svl', device)) jobs.push([`the Saved list (${device})`, () => svlScenario(B, device)]); // (1.85.0)
+    if (scenWanted('svb', device)) jobs.push([`the box a page is kept with (${device})`, () => svbScenario(B, device)]); // (1.83.6)
+    if (scenWanted('svl', device)) jobs.push([`the Saved list (${device})`, () => svlScenario(B, device)]); // (1.83.6)
     if (scenWanted('fnd', device)) jobs.push([`the search (${device})`, () => fndScenario(B, device)]); // (1.81.0)
     if (scenWanted('sch', device)) jobs.push([`the schedule (${device})`, () => schScenario(B, device)]); // (1.81.0)
     if (scenWanted('icn', device)) jobs.push([`the folded panel's button (${device})`, () => icnScenario(B, device)]); // (1.81.0)

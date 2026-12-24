@@ -41,7 +41,7 @@ async function run(B, device) {
     check(`${D} (1.71.3) the list just used keeps the focus as the page is drawn again`, await q(r => !!r.activeElement && r.activeElement.matches('select[data-sxf="venue"]') && r.activeElement.value === 'away'), await q(r => (r.activeElement || {}).outerHTML?.slice(0, 80)));
     await go('.sxaf button'); check(`${D} …and a tap takes it off`, await q(r => !r.querySelector('.sxaf')));
     // (1.77.0, its review 1) the star, tapped in the page: it says "Saved" at once, and "Save" again on a second tap (the page wasn't drawn again: a second tap let go what had just been kept, with the button saying "Save" all along)
-    // (1.85.0, moved: the mark is a bookmark that opens a box first: the page with no side, and "Remove" in the same box)
+    // (1.83.6, moved: the mark is a bookmark that opens a box first: the page with no side, and "Remove" in the same box)
     { const say = () => q(r => { const b = r.querySelector('.sxsv'); return b ? `${b.innerText.trim()} ${b.getAttribute('aria-pressed')}` : ''; }), a = await say(); await H.click(S.page, '.sxsv'); await H.sleep(400); await H.click(S.page, '[data-act="sxSvP"][data-v=""]'); await H.sleep(700); const b = await say(), n = (S.store.sxSaved || []).length; await H.click(S.page, '.sxsv'); await H.sleep(400); await H.click(S.page, '[data-act="sxSvR"]'); await H.sleep(700); const c = await say();
       check(`${D} (1.77.0, its review) the star says what a tap did: Save, Saved, Save`, a === 'Save false' && b === 'Saved true' && c === 'Save false' && n === 1 && !(S.store.sxSaved || []).length, [a, b, c, n]); }
     { const bad = await touch(); check(`${D} (1.71.3, F41) no two labels of a chart touch, each chart as wide as its card`, !bad.length, bad.slice(0, 6)); }

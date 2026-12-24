@@ -141,8 +141,8 @@ const meterCss = (S.CSS.match(/[^{}]*\.meter\b[^{}]*\{[^}]*\}|\/\*[^*]*\bmeter\b
 //  152 600 → 155 700 (155 444 measured): 1.83.1's holiday themes: the ornament, the snow and the bursts, the day's card with its rows and slots, the line today's combo folds to
 //  155 700 → 156 700 (156 263 measured) with 1.83.2's tap answered at once: a press's look, touch-action on every element, each :hover rule a mouse's own, the motion's times
 //  155 700 → 159 500 for 1.83.3's first screen in play (the critique's finding 1): the small tile, the tab row's "⋯" and the row behind it, the drop strip on two lines, the count as one plain line, the list rows' lines by name, the line to wait for
-//  152 600 → 156 700 for 1.85.0's kept pages (156 644 measured): the bookmark, the box that asks which side, the Saved list with its rows and what a row opens, the star's words on a card
-//  156 700 → 160 500 for 1.85.0's first page of the search (160 372 measured): its sections with their rules, the cards with a side's colour behind the photo, the faces with their mark, a whole list's rows, the two columns, the wide panel's grids; the old strip of games' own rules are gone
+//  152 600 → 156 700 for 1.83.6's kept pages (156 644 measured): the bookmark, the box that asks which side, the Saved list with its rows and what a row opens, the star's words on a card
+//  156 700 → 160 500 for 1.83.6's first page of the search (160 372 measured): its sections with their rules, the cards with a side's colour behind the photo, the faces with their mark, a whole list's rows, the two columns, the wide panel's grids; the old strip of games' own rules are gone
 //  160 500 → 163 500 (163 328 measured): the two above and 1.83.1's holiday themes in one file
 //  163 500 → 164 500 (164 147 measured): …and 1.83.2's tap answered at once
 //  164 500 → 167 500 (166 908 measured): …and 1.83.3's first screen in play
