@@ -53,7 +53,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const st = () => pg.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; if (!r) return null; const f = r.querySelector('[data-find]'), body = r.querySelector('.body');
     const cards = [...body.querySelectorAll('.row')].filter(x => x.querySelector('.lbl') && !x.querySelector('.rk')).map(x => x.querySelector('.lbl').textContent.replace(/\s+/g, ' ').trim());
     return { bar: r.querySelector('.find').style.display, val: f.value, focus: r.activeElement === f, caret: f.selectionStart, cards, body: body.textContent.replace(/\s+/g, ' '), chips: [...r.querySelectorAll('.fc button')].map(x => x.textContent), real: window.__realKeys.slice(), docFocus: document.activeElement && document.activeElement.id, live: (body.querySelector('.live') || {}).textContent || '' }; });
-  for (let i = 0; i < 40 && !/Spread/.test((await st())?.body || ''); i++) await sleep(250);
+  for (let i = 0; i < 60 && !(x => x && /Spread/.test(x.body) && x.live && x.bar === 'none')(await st()); i++) await sleep(250); // (1.85.0: …and the score with it: on a busy machine the reading was on the screen a moment before Real said the game is on)
   let s = await st();
   // (1.82.0, the look: in play the box is folded behind its chip "⌕ Find", beside Games — a tap opens it, and it stays open)
   check('in play the find box is behind its chip', s && s.bar === 'none' && await pg.evaluate(() => { const c = document.getElementById('real-predictor').shadowRoot.querySelector('.head [data-act="lkFind"]'); return !!c && getComputedStyle(c).display !== 'none' && /^Find/.test(c.title); }) /* (1.85.0: the glass in the game's own row; a chip under the head until then) */, s && s.bar);
