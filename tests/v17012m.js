@@ -112,9 +112,9 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
     const after = await pg.evaluate(() => { const t = document.getElementById('real-predictor').shadowRoot.querySelector('.body .tabs'); return t ? t.scrollLeft : null; });
     const nd = (await draws(pg)) - d0;
     check('L-1. at 390 px the tab row scrolled to its end stays there across three box-driven draws (the current tab unchanged; before: brought back to it)', !!sx && sx.w > 10 && nd >= 3 && Math.abs(after - sx.x) <= 2, { scrolled: sx, after, draws: nd });
-    const tap = await pg.evaluate(() => { const sr = document.getElementById('real-predictor').shadowRoot, bs = [...sr.querySelectorAll('.body .tabs button')], last = bs[bs.length - 1]; if (!last) return null; const k = last.dataset.tab || last.textContent; last.click(); return k; });
+    const tap = await pg.evaluate(() => { const sr = document.getElementById('real-predictor').shadowRoot, bs = [...sr.querySelectorAll('.body .tabs button[data-tab]')], last = bs[bs.length - 1]; if (!last) return null; const k = last.dataset.tab || last.textContent; last.click(); return k; });
     await sleep(800);
-    const on = await pg.evaluate(() => { const sr = document.getElementById('real-predictor').shadowRoot, o = sr.querySelector('.body .tabs button.on'); return o ? (o.dataset.tab || o.textContent) : null; });
+    const on = await pg.evaluate(() => { const sr = document.getElementById('real-predictor').shadowRoot, o = sr.querySelector('.body .tabs button[data-tab].on'); return o ? (o.dataset.tab || o.textContent) : null; });
     check('L-1. …and a tab that was off screen opens on a tap', !!tap && on === tap, { tap, on });
     await pg.close();
   }
