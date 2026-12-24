@@ -18,7 +18,7 @@ const say = (V, lv) => { const o = V.filter(x => x.v > lv).length, u = V.filter(
 const NIGHT = (o = {}, x = {}) => World({ sports: { nba: { games: 4, sides: 16, per: 6, days: 40, lined: 6, ...o }, ...x } }), avg = V => V.reduce((s, x) => s + x.v, 0) / V.length;
 const num = t => parseFloat(String(t).replace('−', '-').replace('+', ''));
 
-const mine = p => !/^\/players\/\d+\/sport\/\w+\/plays\/recent\?/.test(p); // (1.86.0: the quick starts ask for their players' own plays once all else is in, table or cards alike: not the table's)
+const mine = p => !/^\/players\/\d+\/sport\/\w+\/plays\/recent\?/.test(p); // (1.84.2: the quick starts ask for their players' own plays once all else is in, table or cards alike: not the table's)
 (async () => {
   const W = NIGHT({ games: 2, sides: 16, days: 40 }), S = await tab(W), cards = ln(S), calls = S.calls.length;
   /* ---- 1 */
