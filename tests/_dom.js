@@ -35,6 +35,7 @@ const simple = (e, s, scope) => {
     else if ((m = /^\[([\w-]+)(?:([\^*$]?=)"?([^"\]]*)"?)?\]/.exec(r))) { const v = e.getAttribute(m[1]); if (v == null) return false; if (m[2] === '=' && v !== m[3]) return false; if (m[2] === '^=' && !v.startsWith(m[3])) return false; if (m[2] === '*=' && !v.includes(m[3])) return false; if (m[2] === '$=' && !v.endsWith(m[3])) return false; }
     else if ((m = /^:scope/.exec(r))) { if (e !== scope) return false; }
     else if ((m = /^:(not|is)\(/.exec(r))) { let d = 0, i = m[0].length - 1; for (; i < r.length; i++) { if (r[i] === '(') d++; if (r[i] === ')' && !--d) break; } const hit = cut(r.slice(m[0].length, i), ',').some(x => match(e, x, scope)); if (hit !== (m[1] === 'is')) return false; m = [r.slice(0, i + 1)]; }
+    else if ((m = /^:has\(/.exec(r))) { let d = 0, i = m[0].length - 1; for (; i < r.length; i++) { if (r[i] === '(') d++; if (r[i] === ')' && !--d) break; } const inn = cut(r.slice(m[0].length, i), ',').map(x => x.trim()); if (!inn.some(x => (/^[+~]/.test(x) ? [...(e.parentNode ? e.parentNode.children : [])] : e.querySelectorAll('*')).some(k => match(k, /^[>+~]/.test(x) ? `:scope ${x}` : x, e)))) return false; m = [r.slice(0, i + 1)]; }
     else if ((m = /^:last-child/.exec(r))) { if (e.nextElementSibling) return false; }
     else throw new Error(`a selector this page doesn't know: ${s}`);
     r = r.slice(m[0].length);
