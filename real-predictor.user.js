@@ -47200,10 +47200,10 @@ Answer with the JSON object described by the response format.`;
   const TH_SEEN = 'thSeen';
   /** The theme of a night ('2026-12-25', as hmDay says it; f: what Real's lists say, thFacts) → one of TH, with whose night it is and its name | null. */
   const thOf = (day, f = () => ({ G: [], n: 0, po: 0, rg: 0, al: 0 })) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(day || '')); if (!m) return null; const d = { y: +m[1], m: +m[2], d: +m[3], w: hmDow(day) }; for (const t of TH) { const r = t.on(d, f, day); if (r) return r === true ? t : { ...t, ...r, ...(t.card ? { card: { ...t.card, sp: r.sp } } : {}) }; } return null; };
-  /** Tonight's theme. Told again when a list of tonight is read, and every 20 seconds (the evenings before come in one by one). In a tab that holds no list of tonight — a game's own page, the main screen not opened — the one another look told tonight (thSeen), its ornament alone. */
+  /** Tonight's theme. Told again when a list of tonight is read, when anything else lands (HM.ver: the evenings before, which a season's or the playoffs' first night is told by, come in after the lists), and every 20 seconds. In a tab that holds no list of tonight — a game's own page, the main screen not opened — the one another look told tonight (thSeen), its ornament alone. */
   const thOn = () => settings.themes !== false;
   function thNow() {
-    if (!thOn()) return null; const day = hmDay(), at = Object.keys(SX_SPN).map(sp => (HM.L.get(`${sp}|${day}`) || {}).at || 0), k = `${day}|${at}`, m = HM.thM; if (m && m.k === k && Math.abs(Date.now() - m.at) < 20e3) return m.t; let t = thOf(day, thFacts());
+    if (!thOn()) return null; const day = hmDay(), at = Object.keys(SX_SPN).map(sp => (HM.L.get(`${sp}|${day}`) || {}).at || 0), k = `${day}|${at}|${HM.ver}`, m = HM.thM; if (m && m.k === k && Math.abs(Date.now() - m.at) < 20e3) return m.t; let t = thOf(day, thFacts());
     if (!t && !at.some(x => x)) { const s = gv(TH_SEEN, null), x = isRec(s) && s.night === day ? TH.find(y => y.id === s.id) : null; if (x) t = { id: x.id, o: x.o, d: x.d, c: x.c, fx: x.fx, n: '' }; } HM.thM = { k, at: Date.now(), t }; return t;
   }
   /** An ornament's drawing: its own colours, but July 4's bursts, in that night's tint. */
