@@ -93,7 +93,7 @@ const game = (id, a, h, st, o = {}) => ({ id, dateTime: new Date(st).toISOString
     S.d2Set(null);
     S.glSeed(); await sleep(60);
     const rows = S.glRows(''), r1 = rows.find(r => r.k === 'nba:501'), html = S.glRowHtml(r1);
-    check('…the games list: each game not over has its chip — ⟳ keep / ⏸ paused / · auto — with what it does in its title', /<div class="glw"><button class="glr[^"]*" data-act="glGo"[\s\S]*<\/button><button class="gpri keep" data-act="glPri" data-k="nba:501" title="Keep live cheap[^"]*"[^>]*>⟳<\/button><\/div>/.test(html) && /class="gpri pause"[^>]*>⏸/.test(S.glRowHtml(rows.find(r => r.k === 'nba:504'))), html);
+    check('…the games list: each game not over has its chip — ⟳ keep / ⏸ paused / auto (1.84.0: the word; a boxed dot said nothing) — with what it does in its title', /<div class="glw"><button class="glr[^"]*" data-act="glGo"[\s\S]*<\/button><button class="gpri keep" data-act="glPri" data-k="nba:501" title="Keep live cheap[^"]*"[^>]*>⟳<\/button><\/div>/.test(html) && /class="gpri pause"[^>]*>⏸/.test(S.glRowHtml(rows.find(r => r.k === 'nba:504'))) && !/>·<\/button>/.test(html), html);
     S.glAct('glPri', { dataset: { k: 'nba:501' } });
     check('…a tap changes it (keep → pause)', S.bgPriOf('nba:501') === 'pause');
     const doneRow = { k: 'nba:777', e: { l: 'X @ Y', f: [1, 2] }, sec: 'done', gm: null, rd: null, st: now - 30 * H, lab: 'X @ Y' };
