@@ -41811,7 +41811,7 @@ Answer with the JSON object described by the response format.`;
    * (reviewed, counted by the learner, DROP_DAYS old at least, never the game on screen), and only then the cache below its minimum. Nothing
    * the learner holds is taken out of it, and no setting, key or ★ mark is ever let go. Between measures the cache's flush and Real's answers'
    * sweep keep to the room the budget leaves them (storeRoom). 1.70.3 and before let the cache alone keep 60 MB and Real's answers 48 MB. */
-  const STORE_LIMIT = 64 * 1048576, STORE_CODE = 10e6, STORE_CAP = 48e6, STORE_TO = 42e6, STORE_WARN = 54e6, STORE_AUTO = 6 * 3600e3, STORE_NEAR = 30e6, STORE_AUTO_NEAR = 3600e3, STORE_FLOOR = 2e6, CACHE_KEEP = 10e6, DROP_DAYS = 14, STORE_HOT = 42e6, STORE_AUTO_HOT = 15 * 60000, STORE_LEASE = 'storeLease', STORE_LEASE_MS = 120000, STORE_SETTLE = 45000, STORE_MS = 12, STORE_TRIM = 'Saved data was near Tampermonkey\'s limit';
+  const STORE_LIMIT = 64 * 1048576, STORE_CODE = 11e6, STORE_CAP = 48e6, STORE_TO = 42e6, STORE_WARN = 54e6, STORE_AUTO = 6 * 3600e3, STORE_NEAR = 30e6, STORE_AUTO_NEAR = 3600e3, STORE_FLOOR = 2e6, CACHE_KEEP = 10e6, DROP_DAYS = 14, STORE_HOT = 42e6, STORE_AUTO_HOT = 15 * 60000, STORE_LEASE = 'storeLease', STORE_LEASE_MS = 120000, STORE_SETTLE = 45000, STORE_MS = 12, STORE_TRIM = 'Saved data was near Tampermonkey\'s limit';
   const STORE_T0 = Date.now();
   /** What one value costs in Tampermonkey's message, in bytes: its key and the kept string ('o' + JSON, or the string) written as a JSON
    *  string — a quote or a backslash one byte more, a control letter its escape, a letter past ASCII its UTF-8 bytes. `s`: the kept body. */
