@@ -124,7 +124,7 @@ const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path')
     team_picks: [{ market: 'Total Points', pick: 'Over 214.5', confidence: 67, team: 'game', counts: 'score', reason: 'r', against: 'a', risk: 'PACE & EFFICIENCY: a slow night', risk_clear: 70 }],
     player_props: [], player_projections: [], key_factors: ['k'], risks: ['r'], poll_picks: [], period_points: [], team_stats: [], market_reads: [] };
   const NAMES = ['BGQ', 'mpState', 'cur', 'view', 'bgTick', 'bgGate', 'bgSlate', 'multiNext', 'multiMay', 'multiAll', 'multiGet', 'multiPut', 'multiGames', 'multiHtml', 'pickHtml', 'pickAct', 'pickOpen', 'pickCost', 'multiStop', 'multiResume',
-    'onClick', 'headHtml', 'render', 'wrappedFetch', 'diag', 'settings', 'spend', 'TAB_ID', 'loadPreds', 'bgReadAll', 'MULTI_MAX', 'easternDay',
+    'onClick', 'headHtml', 'nvRowHtml', 'render', 'wrappedFetch', 'diag', 'settings', 'spend', 'TAB_ID', 'loadPreds', 'bgReadAll', 'MULTI_MAX', 'easternDay',
     'run', 'listRun', 'LIST_TXT', 'bgStep', 'bgStop', 'multiRec', 'pickGameState', 'pickDay', 'pickWake', 'multiSig', 'multiCardHtml', 'MULTI_LEAD', 'multiStopped', 'mount', '~ui', 'gradeOne'];
   const tab = async (o = {}) => {
     const st = o.st || {};
@@ -149,7 +149,7 @@ const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path')
   {
     const R = await tab(), S = R.S;
     check('the gate: with automatic readings off, a list may still be read (bgGate pick) — games starting together may not', S.bgGate('pick') === '' && S.bgGate('together') === 'automatic readings off');
-    check('the head has 🎯 (the picker)', /data-act="pickHead"[^>]*>🎯</.test(S.headHtml()));
+    check('the top row has Lists (the picker — 1.83.8: a word, 🎯 until then)', /data-act="pickHead" data-nv="lists">[^]*?<b[^>]*>Lists<\/b>/.test(S.nvRowHtml()) && !/pickHead/.test(S.headHtml()));
     // the picker: Real's day list read once a sport and day, slim — no odds field read
     oddsRead.length = 0;
     click(S, 'pickHead'); await sleep(30);
