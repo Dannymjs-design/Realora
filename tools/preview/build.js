@@ -255,7 +255,11 @@ V('home-filter', 'hm', '(1.81.0) The filter open: who, the order, the stat, long
 V('home-long', 'hm', '(1.81.0) "Long runs" picked: those lines alone, what stands behind each, and the count of whether such runs lasted.', true);
 V('home-game', 'hm', '(1.81.0) One game picked: its two sides and all their lines.', true);
 V('home-quiet', 'hm', '(1.81.0) A day with no game: his saved lines\' next games, last night, when the next games are.', true);
-V('home-search', 'hm', '(1.81.0) The field tapped: tonight\'s games off the same list, the saved pages.', true);
+V('home-search', 'hm', '(1.85.0) The field tapped: the search\'s first page — theirs, Popular, Controversial, Big nights.', true);
+V('search-roles', 'hm', '(1.85.0) …further down: a bigger role lately, out and back, Real\'s ladders, the teams of today.', true);
+V('search-list', 'hm', '(1.85.0) …one section\'s whole list.', true);
+V('search-nhl', 'hm', '(1.85.0) …one sport alone.', true);
+V('search-narrow', 'hm', '(1.85.0) …on a computer in the narrow panel.', false);
 V('home-behind', 'hm', '(1.81.0) A line on a long run opened: the chart\'s page says it is one, and what was behind it.', true);
 V('home-wide', 'hm', '(1.81.0) The main screen at 780 px, in two columns.', false);
 V('home-began', 'hm', '(1.81.0) Two games began while it stood open: nothing moved; a line in the head, "2 games on · show", is his to tap.', true);
@@ -445,7 +449,9 @@ async function hmScenario(B, device) {
   await at(LIVE, {}, [['home-live']]);
   await at(NOW, {}, [['home-long', tap => tap('[data-act="hmQk"][data-v="long"]'), /what is behind each/]]);
   await at(NOW, {}, [['home-filter', tap => tap('.hmfb')], ['home-game', async tap => { await tap('.hmfb'); await tap('.hmt'); }]]);
-  await at(NOW, {}, [['home-search', async (tap, S) => { await H.inRoot(S.page, r => { r.querySelector('[data-sx]').focus(); return true; }); await H.sleep(900); }]]);
+  const field = async (tap, S) => { await H.inRoot(S.page, r => { r.querySelector('[data-sx]').focus(); return true; }); await H.sleep(900); }, fst = [['home-search', field], ['search-roles', null, /^Bigger role lately/], ['search-list', tap => tap('[data-act="sxFpL"][data-v="pop"]')], ['search-nhl', async tap => { await tap('[data-act="sxFpL"][data-v=""]'); await tap('[data-act="sxFpS"][data-v="nhl"]'); }]];
+  await at(NOW, { search: 1, ...(desk ? { store: { 'hm:o': { wide: true } } } : {}) }, fst); // (1.85.0: the search's first page)
+  if (desk) await at(NOW, { search: 1 }, [['search-narrow', field]]);
   await at(NOW, {}, [['home-behind', async (tap, S, q) => { await tap('[data-act="hmQk"][data-v="long"]'); await tap('.hmr.ln'); await H.until(() => q('.hmbh'), 20000); await H.sleep(800); }, /^Behind the run/]]);
   await at('2026-12-23T18:05:00Z', { none: 1 }, [['home-quiet']]);
   if (desk) await at(NOW, { store: { 'hm:o': { wide: true } } }, [['home-wide']]);
@@ -472,11 +478,11 @@ async function svbScenario(B, device) {
 async function svlScenario(B, device) {
   const desk = device === 'desktop', NOW = '2026-12-24T00:52:00Z', fx = FX.makeGame({ sport: 'nba', id: 880401, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0: Date.parse(NOW) + HOUR });
   const at = async (kept, views) => {
-    if (!views.some(([n]) => wanted(n, device))) return; const W = EV.evening({ now: NOW }); { const g = W.gOf('nba', 0); g.t -= 3 * HOUR; W.when(Date.parse(NOW)); } const S = await H.session(B, { device, games: [fx], store: { settings: { ...SETTINGS, auto: false }, sxSaved: kept ? EV.lines(W) : [], ...EV.kept({}, ['2026-12-22T22:30:00Z', '2026-12-23T22:50:00Z']) } }); S.evening = W; S.home = true; if (desk) S.rail = 'dark';
+    if (!views.some(([n]) => wanted(n, device))) return; const W = EV.evening({ now: NOW }); { const g = W.gOf('nba', 0); g.t -= 3 * HOUR; W.when(Date.parse(NOW)); } const S = await H.session(B, { device, games: [fx], store: { settings: { ...SETTINGS, auto: false }, sxSaved: EV.lines(W).slice(0, kept ? 60 : 1), ...EV.kept({}, ['2026-12-22T22:30:00Z', '2026-12-23T22:50:00Z']) } }); S.evening = W; S.home = true; if (desk) S.rail = 'dark';
     try {
       await S.open(fx, Date.parse(NOW) - Date.now()); await H.until(() => (desk ? S.page.evaluate(() => { const b = document.getElementById('real-predictor-button'), e = b && b.shadowRoot && b.shadowRoot.querySelector('.b'); if (e) e.click(); return !!e; }) : H.inRoot(S.page, r => { const h = r.querySelector('.wrap.shut .head'); if (h) h.click(); return !!h; })), 20000);
       if (!(await H.until(() => H.inRoot(S.page, r => !!r.querySelector('[data-view="hm"]') && !r.querySelector('.hmp') && !r.querySelector('.hmr.sk')), 40000))) console.log('   (the Saved list: the main screen is not whole in 40 s)'); await H.sleep(1000);
-      if (kept) { if (!(await H.click(S.page, '[data-act="hmSv"]'))) console.log('   (the Saved list: no way in on the main screen)'); } else { await H.inRoot(S.page, r => { r.querySelector('[data-sx]').focus(); return true; }); await H.sleep(700); if (!(await H.click(S.page, '[data-act="sxSvL"]'))) console.log('   (the Saved list: no way in on the search)'); }
+      if (kept) { if (!(await H.click(S.page, '[data-act="hmSv"]'))) console.log('   (the Saved list: no way in on the main screen)'); } else { await H.inRoot(S.page, r => { r.querySelector('[data-sx]').focus(); return true; }); await H.sleep(700); if (!(await H.click(S.page, '[data-act="sxSvL"]'))) console.log('   (the Saved list: no way in on the search)'); await H.sleep(500); await H.click(S.page, '[data-act="sxSvE"]'); await H.sleep(400); await H.click(S.page, '[data-act="sxSvD"]'); } // (nothing kept: the only one taken off)
       await H.sleep(6000); for (const [n, f] of views) { if (f) { await H.click(S.page, f); await H.sleep(500); } await capture(S, n, { wait: 700 }); }
     } finally { await S.close(); }
   };
