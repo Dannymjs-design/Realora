@@ -19,6 +19,7 @@
 // one place each. The machinery is tests/v17012p_payload_unit.js's (copied). The clock is held still while the requests are made.
 //   node tests/v17012_payload_unit.js   (RP_FILE=<another copy> compares that copy with 1.70.10)
 'use strict';
+const { TO1820 } = require('./_v1820'); // (1.82.0: the older build's prompt with the 13 sentences — tests/_v1820.js)
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
@@ -202,7 +203,7 @@ const one = (sport, X, Y, t, live) => {
   });
   // ================= e. the system prompts themselves
   {
-    const a = load0(['READING_SYSTEM', 'PICKS_SYSTEM'], {}, { src: SRC }), b = load0(['READING_SYSTEM', 'PICKS_SYSTEM'], {}, { src: BASE_SRC });
+    const a = load0(['READING_SYSTEM', 'PICKS_SYSTEM'], {}, { src: SRC }), b = load0(['READING_SYSTEM', 'PICKS_SYSTEM'], {}, { src: BASE_SRC }); for (const k of ['READING_SYSTEM', 'PICKS_SYSTEM']) b[k] = TO1820(b[k]);
     T("e. READING_SYSTEM: 1.70.10's byte for byte once the stretch is put back at its one place (the new wording once, the old nowhere)", () => [typeof a.READING_SYSTEM === 'string' && count(a.READING_SYSTEM, NEW_B) === 1 && count(a.READING_SYSTEM, OLD_B) === 0 && a.READING_SYSTEM.split(NEW_B).join(OLD_B) === b.READING_SYSTEM, at(a.READING_SYSTEM || '', b.READING_SYSTEM || '')]);
     T("e. PICKS_SYSTEM byte for byte 1.70.10's", () => [typeof a.PICKS_SYSTEM === 'string' && a.PICKS_SYSTEM.length > 1000 && a.PICKS_SYSTEM === b.PICKS_SYSTEM, at(a.PICKS_SYSTEM || '', b.PICKS_SYSTEM || '')]);
   }
