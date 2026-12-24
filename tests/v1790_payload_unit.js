@@ -24,7 +24,7 @@ process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
-const { M56 } = require('./_models'); // (v12sav: the newest models — an older build's request with the new model's name, the level it had said, and the review's room; nothing else)
+const { M56 } = require('./_models'); // (1.80.0: the newest models — an older build's request with the new model's name, the level it had said, and the review's room; nothing else)
 const { V1790S, V1790U, items13, MASK, maskLine, sameText, LIVE_RE } = require('./_v1790');
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');

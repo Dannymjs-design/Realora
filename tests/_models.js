@@ -1,11 +1,11 @@
-// tests/_models.js — (v12sav) the switch to the 5.6 models, in one place, for every test that compares a request with an older build's.
+// tests/_models.js — (1.80.0) the switch to the 5.6 models, in one place, for every test that compares a request with an older build's.
 // A request to Sonnet or Opus differs from the build before the switch by three things and no other:
 //   · "model": the newest of the kind (Sonnet 5.6 for 5.5, Opus 5.6 for 5.5);
 //   · "output_config.effort": said where the older one said none — the level those models took by themselves (Sonnet high, Opus medium); a request
 //     that named its level names the same one;
 //   · the review's room: 24000 where it was 12000 (what is thrown away while an answer is held to its schema counts toward it).
 // M56(request body, or its JSON text) puts them into an OLDER build's request; one already on the new models comes back as it is, so a new
-// build's request that lacks its effort — or says another — still differs, and one left on the old model is caught by v12sav_models_unit.js.
+// build's request that lacks its effort — or says another — still differs, and one left on the old model is caught by v1800_models_unit.js.
 'use strict';
 const TO = { 'claude-sonnet-5-5': ['claude-sonnet-5-6', 'high'], 'claude-opus-5-5': ['claude-opus-5-6', 'medium'] };
 const SYS = b => (Array.isArray(b.system) ? b.system.map(x => x.text).join('') : String(b.system || ''));

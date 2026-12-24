@@ -13,7 +13,7 @@
 //   X — the review's: a version that keeps breaking its answers off rests; the JSON read from the last text block; a schema's rate limit; an unknown
 //       version's price; and its ten smaller ones.
 // Real is a stand-in (made-up games, GET only), Anthropic a stand-in with its bill and its list (tests/_anth.js). No key, no request.
-//   node tests/v12sav_models_unit.js      (RP_FILE=<another copy of the script>: its checks fail on the build before; PART=<regex>)
+//   node tests/v1800_models_unit.js      (RP_FILE=<another copy of the script>: its checks fail on the build before; PART=<regex>)
 'use strict';
 process.env.TZ = 'America/New_York';
 const fs = require('fs'), path = require('path');

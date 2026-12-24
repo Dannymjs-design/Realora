@@ -1,8 +1,8 @@
-// v12sav, its third look (browser): a game whose page the owner has left is never read, and paid for, by itself — on a real page, by the
+// 1.80.0, its third look (browser): a game whose page the owner has left is never read, and paid for, by itself — on a real page, by the
 // script's own path check (showPinned, activate). The panel waits for money held by half-price readings, then for another tab's reading;
 // the page is left for Real's feed, what it waited for goes: nothing is asked of Real or Claude for that game; back on its page it is
 // read, once. A game whose page is stayed on is read by itself. The other tab is planted in storage; everything here is made up.
-//   node tests/v12sav.js      (RP_FILE=<another copy of the script>)
+//   node tests/v1800.js      (RP_FILE=<another copy of the script>)
 const puppeteer=require('puppeteer');
 const fs=require('fs');
 const FILE=process.env.RP_FILE||require('path').join(__dirname,'..','real-predictor.user.js');

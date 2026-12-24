@@ -14,7 +14,7 @@
 'use strict';
 process.env.TZ = 'UTC';
 const { load, check, done } = require('./_script');
-const { S56 } = require('./_models'); // (v12sav: ⚙'s "claude-sonnet-5-5" stands for the kind — its calls go to its newest version)
+const { S56 } = require('./_models'); // (1.80.0: ⚙'s "claude-sonnet-5-5" stands for the kind — its calls go to its newest version)
 const fs = require('fs'), path = require('path');
 const FILE = process.env.FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -183,7 +183,7 @@ P.push((async () => {
     const r1 = await R.one(), s1 = R.st[R.key], post = R.batch[0];
     check('§7 a finished game\'s review with the saver: sent as a batch of one — no straight call, nothing graded yet', r1 === false && R.direct === 0 && post && post.method === 'POST' && post.url === 'https://api.anthropic.com/v1/messages/batches' && !s1.graded, { r1, direct: R.direct, batch: R.batch.map(b => b.method + ' ' + b.url) });
     const p = post && post.data.requests[0].params;
-    check('…the same review request: its model, its room (v12sav: 24000 on the versions that think within it, 12000 before), the review\'s instructions and schema — not streamed', !!p && p.model === S56 && p.max_tokens === 24000 && p.system === R.S.GRADE_SYSTEM && JSON.stringify(p.output_config.format.schema) === JSON.stringify(R.S.GRADE_SCHEMA) && !('stream' in p) && /IND|Pacers/.test(p.messages[0].content), p && Object.keys(p));
+    check('…the same review request: its model, its room (1.80.0: 24000 on the versions that think within it, 12000 before), the review\'s instructions and schema — not streamed', !!p && p.model === S56 && p.max_tokens === 24000 && p.system === R.S.GRADE_SYSTEM && JSON.stringify(p.output_config.format.schema) === JSON.stringify(R.S.GRADE_SCHEMA) && !('stream' in p) && /IND|Pacers/.test(p.messages[0].content), p && Object.keys(p));
     check('…the reading keeps the batch to fetch it — its id, its custom id, the key\'s print (never the key) — and looks again in about 4 minutes', !!s1.rvb && s1.rvb.id === 'msgbatch_01abc' && s1.rvb.cid === post.data.requests[0].custom_id && s1.rvb.kp === R.S.keyPrint('sk-ant-test-111') && !/sk-ant/.test(JSON.stringify(s1)) && s1.retryAt - Date.now() > 3 * 60000 && s1.retryAt - Date.now() <= 4 * 60000 + 1000, s1.rvb);
     const nReal = R.real.length;
     const r2 = await R.one(), s2 = R.st[R.key];

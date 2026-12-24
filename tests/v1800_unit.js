@@ -7,11 +7,11 @@
 //   P  — what Claude is told: every request of a list of 6 and of a learning day against the base's, byte for byte.
 //   C  — what a made-up night costs, before and after.
 // Real is a stand-in (made-up games, GET only), Anthropic a stand-in with its cache's own rule and its bill (tests/_anth.js).
-//   node tests/v12sav_unit.js      (RP_FILE=<another copy of the script>: its checks fail on the base — 13438ed)
+//   node tests/v1800_unit.js      (RP_FILE=<another copy of the script>: its checks fail on the base — 13438ed)
 'use strict';
 process.env.TZ = 'America/New_York';
 const fs = require('fs'), path = require('path');
-const { M56 } = require('./_models'); // (v12sav, the models: an older build's request as the newest models are asked)
+const { M56 } = require('./_models'); // (1.80.0, the models: an older build's request as the newest models are asked)
 const { load, check, done } = require('./_script'), { gitShow, noHistory } = require('./_git'), { anth, sse, marked, sysText, userText, billOf } = require('./_anth');
 const FX = require('../tools/preview/fixtures');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8');
@@ -434,7 +434,7 @@ async function rev() {
   const keptBy = async (o = {}, how = () => {}) => { const R = await L([501], { games: { 501: 110, 504: 110 }, ...o }), at = R.e().at; skew += 3 * MIN; R.A.finish(R.b(0).id); how(R); R.leave(); const N = await tab({ st: R.st, fx: R.games, A: R.A }); for (let i = 0; i < 4; i++) { skew += MIN; await N.S.hplTick(); } return Object.assign(N, { at, k: () => R.st['r1:nba:501|pre'], mark: () => N.S.bgReadAll()['nba:501'] || {} }); };
   const minutes = async (R, n = 4) => { for (let i = 0; i < n; i++) { await R.S.bgTick(); await R.idle(); skew += MIN; } };
   await part('R7 its page left', async () => {
-    const src = SRC.replace('    mount(); render(); run(false); trayDraw();', '    render(); run(false); trayDraw();'); // (a game's page opened and left by the script's own activate / showPinned; there is no page here to draw on — tests/v12sav.js has one)
+    const src = SRC.replace('    mount(); render(); run(false); trayDraw();', '    render(); run(false); trayDraw();'); // (a game's page opened and left by the script's own activate / showPinned; there is no page here to draw on — tests/v1800.js has one)
     const go = (R, id) => R.S.activate({ id, sport: 'nba' }, '/game/' + id), off = R => { R.S.showPinned(); R.fetched.length = 0; return R.S.cur.offPage === true; }, asked = (R, id) => R.fetched.filter(x => x.includes(`/games/${id}/`)).length, reads = (R, id) => R.A.reads().length + (R.saved([id]).length ? 100 : 0);
     const R = await held3({ src }); spentAt(R, 2.55); go(R, 504); await until(() => /held for half-price/.test(screen(R))); const s0 = screen(R), o = off(R); for (const b of R.A.batches.values()) R.A.finish(b.id); await R.round(5); await sleep(150); const n0 = reads(R, 504) + asked(R, 504), sp = R.spent();
     check('R7 its page left for Real\'s feed while the money is held: once it is free the game is not read, nor gathered, by itself — nothing paid for it', /^ready: What is left of today's budget is held/.test(s0) && o && n0 === 0 && near(sp - 2.55, R.A.usd) && R.S.cur.key === 'nba:504' && R.S.cur.offPage, { s0: s0.slice(0, 50), o, n0, sp });

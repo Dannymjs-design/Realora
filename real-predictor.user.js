@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.79.0
+// @version      1.80.0
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -39,7 +39,7 @@
   /* ================================================================== */
 
   const MODELS = {
-    // (v12sav: which of them a call goes to is modelNow's to say, by kind. say: a call that names no effort says its kind's — MODEL_KIND —, for this
+    // (1.80.0: which of them a call goes to is modelNow's to say, by kind. say: a call that names no effort says its kind's — MODEL_KIND —, for this
     // model's own default is not the older one's; a reading keeps the id that made it, so 5.5 stays here)
     'claude-sonnet-5-6': { inUsd: 2, outUsd: 10, crUsd: 0.10, say: true },
     'claude-sonnet-5-5': { inUsd: 2, outUsd: 10, crUsd: 0.10 },
@@ -123,7 +123,7 @@
   };
 
   /* ================================================================== */
-  /*  v12sav — which Claude model a call goes to (the owner, Dec 24      */
+  /*  1.80.0 — which Claude model a call goes to (the owner, Dec 24      */
   /*  2026, asked "Do you approve the switch to the 5.6 models and the   */
   /*  daily automatic check with your key?": "Yes").                     */
   /* ================================================================== */
@@ -387,7 +387,7 @@
   const REAL_GETS = new Set(['GET web.realapp.com', 'GET mobileweb.realapp.com']);
   // (1.29.2: a GET to Kalshi's public live game data — the live clock's, only when ⚙'s "Kalshi's live game clock" is on: no sign-in, no
   // key, no prices, the address only — is allowed too.)
-  // (1.64: a review — v12sav S2: and learning mode's own reading — sent as a batch is looked at with a GET to Anthropic — its state, then its answer (rvbCall: RVB_URL only, the key that
+  // (1.64: a review — 1.80.0 S2: and learning mode's own reading — sent as a batch is looked at with a GET to Anthropic — its state, then its answer (rvbCall: RVB_URL only, the key that
   // sent it) — and is allowed too (and, once a day, its list of models: modelLook); it was counted as "something other than…" in the 🔧 report.)
   const ANT_GET = 'GET api.anthropic.com';
   const netOk = tally => Object.keys(tally || {}).every(k => REAL_GETS.has(k) || k === 'POST api.anthropic.com' || k === ANT_GET || k === `POST ${edgeHost()}` || extHostSet.has(k) || k === KALSHI_NET);
@@ -444,7 +444,7 @@
     const out = [`REAL PREDICTOR PROBLEM REPORT · v${VER} · ${fresh.length ? `new since ${diag.lastCopy ? 'the last copy (' + new Date(diag.lastCopy).toLocaleString() + ')' : new Date(diag.since).toLocaleString()}` : 'nothing new since the last copy — this is everything again'} · ${items.length} kinds`,
       `Browser: ${navigator.userAgent.replace(/\s*\([^)]*KHTML[^)]*\)/, '').slice(0, 140)} · settings: ${modelNow()}, auto ${settings.auto}, bar ${settings.minConf}%, learn ${settings.learn}, budget $${settings.dailyBudget}, together ${settings.together}, learnAuto ${settings.learnAuto}, learnPerDay ${settings.learnPerDay}, deep ${settings.deep !== false}, saver ${settings.saver !== false}`,
       ...((t => (t ? [`Where the money went (1.64): ${t}`] : []))(spendKindTxt())), ...((t => (t ? [t] : []))(hplReport())), // (dollars by kind of reading only — never a key, a reading or a pick)
-      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS OR KALSHI\'S LIVE GAME DATA'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return awakeReport(); } catch { return []; } })(), ...(() => { try { return extReport(); } catch { return []; } })(), ...(() => { try { return kalshiReport(); } catch { return []; } })(), ...(() => { try { const t = stopReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = clkWaitReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = csReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = liveStReport(); return t ? [t] : []; } catch { return []; } })(), ...((p => (netKindLine(p.by) ? [`Real's reads by kind since ${new Date(p.since).toLocaleString()} (1.66.1 — the path's words only, no id): ${netKindLine(p.by)} (this page since it opened: ${netKindLine(net.sessionP) || 'none yet'})`] : []))(netpAll())), ...((t => (t ? [t] : []))(modelReport())), '']; // (v12sav: which models — last of the head, the lines above it where they were)
+      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS OR KALSHI\'S LIVE GAME DATA'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return awakeReport(); } catch { return []; } })(), ...(() => { try { return extReport(); } catch { return []; } })(), ...(() => { try { return kalshiReport(); } catch { return []; } })(), ...(() => { try { const t = stopReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = clkWaitReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = csReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = liveStReport(); return t ? [t] : []; } catch { return []; } })(), ...((p => (netKindLine(p.by) ? [`Real's reads by kind since ${new Date(p.since).toLocaleString()} (1.66.1 — the path's words only, no id): ${netKindLine(p.by)} (this page since it opened: ${netKindLine(net.sessionP) || 'none yet'})`] : []))(netpAll())), ...((t => (t ? [t] : []))(modelReport())), '']; // (1.80.0: which models — last of the head, the lines above it where they were)
     try { // 1.22: what the reviews of missed picks asked for, per sport — readings to build or take deeper
       const learned = (GM_listValues() || []).filter(k => /^learn:/.test(k)).map(k => [k.slice(6), fixTop(getLearn(k.slice(6)), 8)]).filter(([, fx]) => fx);
       if (learned.length) out.push('READINGS THE MISSES ASKED FOR (from the reviews of missed picks, per sport)', ...learned.flatMap(([sp, fx]) => [
@@ -563,7 +563,7 @@
   /** What a call cost (1.28) — (1.46) with the prompt cache's own prices: a cache read at crUsd, a write at 1.25× the input price for 5
    *  minutes or 2× for an hour (usage.cache_creation says which; without it the 5 minutes'). A prompt past bigAt is billed at the higher
    *  rates (Haiku), cache reads at a tenth of them. */
-  function usageCost(u, model) { // (v12sav: model — an id, or a kind: PICKS_CHEAP, its version now — modelOf)
+  function usageCost(u, model) { // (1.80.0: model — an id, or a kind: PICKS_CHEAP, its version now — modelOf)
     const m = priceOf(model), x = u || {}, n = v => (Number.isFinite(+v) && +v > 0 ? +v : 0);
     const inT = n(x.input_tokens), rd = n(x.cache_read_input_tokens), wr = n(x.cache_creation_input_tokens), out = n(x.output_tokens);
     const cc = x.cache_creation && typeof x.cache_creation === 'object' ? x.cache_creation : null, w1 = cc ? Math.min(wr, n(cc.ephemeral_1h_input_tokens)) : 0, w5 = wr - w1;
@@ -1669,7 +1669,7 @@
   const DEEP_LEAD = 90 * 60e3;
   const DEEP = { dvp: 20, flow: 30, pbp: 12, pbpMore: 16, split: 24, keyPlus: 4, keyMax: 50, golfKey: 30, h2hBoxes: 4, tennis: 14, ufc: 12, hitcharts: 18, gap: 210 };
   const DEEP_TIMEOUT = 30 * 60000; // a deep reading's Claude calls: 30 minutes each (a standard one's: 8)
-  const DEEP_COST = { sonnet: 1.2, opus: 2.4, haiku: 0.1, fable: 4.8 }; // what the budget gate counts a deep reading at ($) (v12sav: by kind)
+  const DEEP_COST = { sonnet: 1.2, opus: 2.4, haiku: 0.1, fable: 4.8 }; // what the budget gate counts a deep reading at ($) (1.80.0: by kind)
   /* 1.64 — the cost saver (the user, Dec 14 2026: "i just noticed how expensive this panel is . can we find a way to make it alot more
    * cheaper? im spending through $60 a week on reading multiple games"; asked which savings were OK, he took all four offered, the halftime
    * look as the only automatic in-game reading, learning mode kept at 3 a day, and "as cheap as possible"). ⚙ `saver`, on by default:
@@ -1685,12 +1685,12 @@
    * made with the saver (`saver`) and which model made its picks (`pmodel`), and the learner keeps the two apart (L.bySaver) — so your own
    * games say whether the savings cost anything. */
   const saverOn = () => setNow('saver') !== false;
-  const SAVER_EFFORT = 'high', SAVER_DEEP = 0.55, SAVER_STD = 0.7, PICKS_CHEAP = 'haiku'; // (v12sav: PICKS_CHEAP — a kind: whoever is handed it, claudeJson or usageCost, takes its version now)
+  const SAVER_EFFORT = 'high', SAVER_DEEP = 0.55, SAVER_STD = 0.7, PICKS_CHEAP = 'haiku'; // (1.80.0: PICKS_CHEAP — a kind: whoever is handed it, claudeJson or usageCost, takes its version now)
   const deepEffort = () => (saverOn() ? SAVER_EFFORT : 'xhigh');
   /** What a deep reading on this model is counted at by the budget gates and the games list's estimate (less with the saver: its check
    *  without the briefing, the picks on Haiku, less thinking — about SAVER_DEEP of it). */
   const deepCost = (model = modelNow()) => deepUsd(model) * (saverOn() ? SAVER_DEEP : 1);
-  /** …without the saver's saving; a version whose price isn't known as priceOf takes it (v12sav). */
+  /** …without the saver's saving; a version whose price isn't known as priceOf takes it (1.80.0). */
   const deepUsd = (model = modelNow()) => { const id = modelOf(model); return (DEEP_COST[kindOf(id)] ?? 1.2) * (priceOf(id).guess || 1); };
   /** The model the picks step goes to: Haiku with the saver (never a dearer one than the reading's), else the reading's own (null). */
   const picksModelFor = () => (saverOn() && modelKind() !== PICKS_CHEAP ? modelNow(PICKS_CHEAP) : null);
@@ -1707,7 +1707,7 @@
   const spendHeldAll = () => { const m = gv('spendHeld', null); return m && typeof m === 'object' ? m : {}; };
   const holdsHere = new Map(); // this tab's holds: id → usd
   let holdT = 0;
-  /* v12sav S2 — learning mode's readings out as a batch at half price (hplSend, by bgReadOne): one key a game, `hpl:{sport}:{id}` →
+  /* 1.80.0 S2 — learning mode's readings out as a batch at half price (hplSend, by bgReadOne): one key a game, `hpl:{sport}:{id}` →
    * { v, key, sport, id, label, start, st, b (the batch's id), cid, kp (the print of the key it went with — never a key), m (the model), at
    * (when it was sent), est (what it may cost at most — held), typ (what one usually costs), by / hb (the tab that has what it was gathered
    * from, its heartbeat — 0: its page said it was going), nx (the next look), cx (asked to stop), day, nw (the news it was read with: a
@@ -14648,13 +14648,13 @@ Answer with the JSON object described by the response format.`;
     if (a >= 0 && b > a) { try { return JSON.parse(text.slice(a, b + 1)); } catch { /* fall through */ } }
     return null;
   }
-  /** (v12sav, the models) An answer's JSON: its last text block's — where Anthropic says it is ("At end_turn, read the JSON from the last text block"; the newer
+  /** (1.80.0, the models) An answer's JSON: its last text block's — where Anthropic says it is ("At end_turn, read the JSON from the last text block"; the newer
    *  versions can write one before it: words, or the JSON a first time) —, else that of every text block as one, as ever. */
   function answerJson(content) {
     const T = (Array.isArray(content) ? content : []).filter(c => c && c.type === 'text').map(c => String(c.text ?? '')), last = T.filter(t => t.trim()).pop(), ok = j => (j && typeof j === 'object' && !Array.isArray(j) ? j : null);
     return (T.length > 1 && last && ok(parseJson(last))) || parseJson(T.join(''));
   }
-  /** (v12sav, the models) Anthropic's rate limit on preparing a schema (429 / 529, the newer versions only): nothing was billed, and it says nothing of the key,
+  /** (1.80.0, the models) Anthropic's rate limit on preparing a schema (429 / 529, the newer versions only): nothing was billed, and it says nothing of the key,
    *  of the pace a list is read at, or of the version — the call waits once, then goes at the version below, that call alone. */
   const compileOf = err => /schema_compilation_rate_limit/i.test(`${(err && err.details && err.details.error_code) || ''} ${(err && err.message) || ''}`);
 
@@ -14825,10 +14825,10 @@ Answer with the JSON object described by the response format.`;
   const keyErr = (e, why, e2, w2) => (w2 === 'limit' ? e2 : why === 'limit' || why === 'refused' || why === 'denied' ? e : e2);
   async function callClaudeKey(body, signal, o) {
     const L0 = keyList(), who = k => keyWho(k, L0.includes(k) ? L0 : keyList()); // (1.58.6 review: named by the keys as they were when the call went — one changed in ⚙ meanwhile isn't renamed)
-    const k1 = keyUse(), told = k => { if (o.onkey) { try { o.onkey(keyPrint(k)); } catch { /* the cache's record only */ } } }; // (v12sav S1: the print of the key a call goes with — Anthropic keeps a prompt by account)
+    const k1 = keyUse(), told = k => { if (o.onkey) { try { o.onkey(keyPrint(k)); } catch { /* the cache's record only */ } } }; // (1.80.0 S1: the print of the key a call goes with — Anthropic keeps a prompt by account)
     try { told(k1); const j = await callClaude0(body, signal, { ...o, key: k1 }); keyOk(k1); return j; }
     catch (e) {
-      const why = (e && e.compile) || modelFault(e, body && body.model) ? null : keyWhy(e); // (v12sav: a 403 for the model is the model's — the key stays in use; a schema's rate limit no key's)
+      const why = (e && e.compile) || modelFault(e, body && body.model) ? null : keyWhy(e); // (1.80.0: a 403 for the model is the model's — the key stays in use; a schema's rate limit no key's)
       if (!why || isCancel(e) || (signal && signal.aborted)) throw e;
       if (why !== 'limit') keyMark(k1, why);
       const w1 = who(k1), other = keyList().find(k => k !== k1) || null, off = other ? keyOffOf(other) : null;
@@ -15034,7 +15034,7 @@ Answer with the JSON object described by the response format.`;
    *  ≈ 170k tokens"), at the model's rate for a prompt that size. Nothing for its answer, which never came. */
   const inputCostEst = (body, model) => { const m = priceOf(model), tok = JSON.stringify(body || {}).length / 3.5; return (tok * (m.bigAt && tok > m.bigAt ? m.bigIn : m.inUsd)) / 1e6; };
   /** (1.28) The highest effort a deep reading asks of a model: its reading step's xhigh is high on Haiku (the docs list xhigh for Haiku 5.5
-   *  too; high is the choice made for it). Sonnet and Opus take xhigh. (v12sav: by kind) */
+   *  too; high is the choice made for it). Sonnet and Opus take xhigh. (1.80.0: by kind) */
   const EFFORT_TOP = { haiku: 'high', fable: 'high' }; // (1.58: Fable 5.2 — Anthropic's guidance is to start at high: above it the gains are uneven and the turns much longer)
   const EFFORT_ORDER = ['low', 'medium', 'high', 'xhigh', 'max'];
   const effortFor = (model, lvl) => { const top = EFFORT_TOP[kindOf(model)]; return top && EFFORT_ORDER.indexOf(lvl) > EFFORT_ORDER.indexOf(top) ? top : lvl; };
@@ -15102,7 +15102,7 @@ Answer with the JSON object described by the response format.`;
   /** a user message: a string as before, or blocks [{ text, cache }] — the one with cache gets the marker */
   const ccUser = user => (Array.isArray(user) ? user.map(b => ({ type: 'text', text: String(b.text), ...(b.cache ? { cache_control: { type: 'ephemeral', ttl: CC_TTL } } : {}) })) : user);
 
-  /* v12sav S1 — a games list pays for its instructions once (the owner, Dec 23 2026, asked "Do you approve both savings?" of "Shared
+  /* 1.80.0 S1 — a games list pays for its instructions once (the owner, Dec 23 2026, asked "Do you approve both savings?" of "Shared
    * instructions for lists. When several games are read at once, you stop paying more than once for the same long instructions. It saves
    * about 20¢ a night, and the readings may start a few seconds later": "Yes"). Anthropic can read a kept prompt back only once the answer
    * of the call that wrote it has BEGUN: up to 4 list games asked at once each carried the marker, found nothing to read, and each paid the
@@ -15234,7 +15234,7 @@ Answer with the JSON object described by the response format.`;
     return mark ? { steady, rest, h, kind: `brief|${sport}`, n: keep.size, of: parts.length } : null;
   }
 
-  // (v12sav: an answer Anthropic broke off — it never fitted the schema; and whether today's budget, or a share of it, takes a call of about usd more beside every hold but `hold`'s and the game's)
+  // (1.80.0: an answer Anthropic broke off — it never fitted the schema; and whether today's budget, or a share of it, takes a call of about usd more beside every hold but `hold`'s and the game's)
   const SCHEMA_STOP = 'schema_enforcement_failed', budgetTakes = (usd, hold = null, key = null, share = 1) => spend() + heldElse(hold, key) + usd <= (+setNow('dailyBudget') || 0) * share;
   /** One structured-output call (falls back to plain JSON if the schema isn't accepted). (1.28) Its cost goes to today's spend as soon as
    *  it returns — a step that finished before a Cancel, or before the reading failed, stays counted — and a call a Cancel cut off in flight
@@ -15246,10 +15246,10 @@ Answer with the JSON object described by the response format.`;
    *  bytes unchanged), `what` ('read' / 'check' / 'picks', for the words), `onRetry`.
    *  A 400 drops only the part it refused: the effort (named in the message), else the format — never both for one refusal. A refusal
    *  (stop_reason 'refusal') is named ("Claude declined …") and noted with its category, never retried.
-   *  (v12sav) `o.burst` — a games list's reading step only ({ more, until, say, sent }): whether the instructions go marked is bstTurn's to
+   *  (1.80.0) `o.burst` — a games list's reading step only ({ more, until, say, sent }): whether the instructions go marked is bstTurn's to
    *  say, at each try. `o.batch(body)` — learning mode's reading step only: the request handed over to go as a batch of one (hplSend) →
    *  { batched }, or null: it goes straight, as ever. Either way the request's words, fields and room are the same.
-   *  (v12sav, the models) `o.model`: a kind (PICKS_CHEAP) or an id; else `o.pin` ({ id }) — a reading's own, the same version from its first
+   *  (1.80.0, the models) `o.model`: a kind (PICKS_CHEAP) or an id; else `o.pin` ({ id }) — a reading's own, the same version from its first
    *  step to its last, moved only here; else ⚙'s now. A failure that is the model's (modelFault) rests it and the same call goes on at once at the next
    *  version down of its kind — nothing was billed for it. An answer Anthropic broke off for not fitting the schema (stop_reason
    *  'schema_enforcement_failed': billed, and never read — it may be cut short) is asked for once more, then once at the next version down, if there is one (modelAfter: that
@@ -15262,7 +15262,7 @@ Answer with the JSON object described by the response format.`;
     // kind for a call whose user message holds a kept part (its record of what caching paid)
     const base = { max_tokens: maxTokens, ...(o.stream ? { stream: true } : {}), system, messages: [{ role: 'user', content: ccUser(user) }] };
     const copts = o.timeout || o.onprogress ? { timeout: o.timeout, onprogress: o.onprogress } : undefined;
-    const burst = o.burst && bstWorth(system, priceOf(model)) ? o.burst : null; // (v12sav S1)
+    const burst = o.burst && bstWorth(system, priceOf(model)) ? o.burst : null; // (1.80.0 S1)
     const takes = o.may || budgetTakes;
     let sysOn = false, sentAt = 0, usedKp = null, tight = 0; // (the instructions went marked, when that call went, the print of the key it went with)
     const call = async (b, turn = null) => {
@@ -15272,10 +15272,10 @@ Answer with the JSON object described by the response format.`;
         sentAt = Date.now();
         try { const j = await callClaude(b, signal, c2); if (lead) led = lead; return j; }
         catch (e) {
-          if (lead) bstEnd(ccKind, lead, false); // (v12sav S1: the first failed, was cancelled or told to slow down — the others go at once)
+          if (lead) bstEnd(ccKind, lead, false); // (1.80.0 S1: the first failed, was cancelled or told to slow down — the others go at once)
           if (e && e.inFlight) addSpend(inputCostEst(b, model), o.tag || null, o.kind || null);
           if (e && !e.compile && (+e.status === 429 || +e.status === 529)) { try { mpSee(); } catch { /* the list's pace only */ } } // (1.67.0 (a): Anthropic says to slow down — the games list reads fewer at once for a while)
-          const below = !!(e && e.compile) && !!modelNow(kindOf(model), model); // (v12sav: one wait, whatever retries the call has; then the version below)
+          const below = !!(e && e.compile) && !!modelNow(kindOf(model), model); // (1.80.0: one wait, whatever retries the call has; then the version below)
           if ((below ? tight++ > 0 : t >= (+o.retries || 0)) || isCancel(e) || (signal && signal.aborted) || e.timeout || !(CLAUDE_RETRY.has(+e.status) || e.network)) throw e;
           const wait = +e.status === 429 && e.retryAfter > 0 ? Math.min(60000, e.retryAfter * 1000) : t && !below ? 20000 : 5000;
           noteOnce('Claude call retried', `${e.status || 'no answer'}${o.what ? ` (${o.what})` : ''} — asked again in ${Math.round(wait / 1000)} s`);
@@ -15285,7 +15285,7 @@ Answer with the JSON object described by the response format.`;
       }
     };
     let useFormat = true, effort = effortOf(model, o.effort), j, ccKind = null, ccOn = false, led = null, half = o.batch || null, u = {}, cost = 0, spent = 0, broke = 0;
-    const down = id => { model = id; effort = effortOf(id, o.effort); useFormat = true; if (o.pin && !o.model) o.pin.id = id; }; // (v12sav: the version below takes the call — and the rest of its reading — over)
+    const down = id => { model = id; effort = effortOf(id, o.effort); useFormat = true; if (o.pin && !o.model) o.pin.id = id; }; // (1.80.0: the version below takes the call — and the rest of its reading — over)
     const userKept = Array.isArray(user) && user.some(b => b && b.cache);
     for (;;) {
       const oc = { ...(useFormat ? { format: { type: 'json_schema', schema } } : {}), ...(effort ? { effort } : {}) };
@@ -15293,18 +15293,18 @@ Answer with the JSON object described by the response format.`;
       // (1.46) the system prompt kept by its kind: the step, the model, the effort, the format and the prompt itself
       ccKind = `${o.what || 'call'}|${model}|${effort || ''}|${useFormat ? 'f' : 'p'}|${keyPrint(sys)}`;
       const bodyOf = (mark, lead = false) => ({ model, ...base, ...(lead ? { stream: true } : {}), system: ccSys(sys, mark), ...(Object.keys(oc).length ? { output_config: oc } : {}) });
-      if (half) { const send = half; half = null; const e = await send(bodyOf(false), model); if (e) return { batched: e, model }; } // (v12sav S2: plain — a kept prompt is only sometimes found by a batch, and this one writes none)
+      if (half) { const send = half; half = null; const e = await send(bodyOf(false), model); if (e) return { batched: e, model }; } // (1.80.0 S2: plain — a kept prompt is only sometimes found by a batch, and this one writes none)
       const sysMark = burst ? false : ccMark(ccKind);
       sysOn = sysMark; ccOn = sysMark || userKept;
       const body = bodyOf(sysMark);
-      const turn = burst ? async first => { const w = await bstTurn(ccKind, model, burst, signal, first); sysOn = w.mark; ccOn = w.mark || userKept; if (first) ccStart(ccKind); return { ...w, body: bodyOf(w.mark, !!w.lead) }; } : null; // (v12sav S1)
+      const turn = burst ? async first => { const w = await bstTurn(ccKind, model, burst, signal, first); sysOn = w.mark; ccOn = w.mark || userKept; if (first) ccStart(ccKind); return { ...w, body: bodyOf(w.mark, !!w.lead) }; } : null; // (1.80.0 S1)
       if (!burst) ccStart(ccKind);
       led = null;
       try { j = await call(body, turn); }
       catch (e) {
         const msg = String((e && e.message) || ''), bad = modelFault(e, model);
-        if (bad) { const nx = modelRest(model, bad, e); if (!nx) throw modelErr(model, bad, e); down(nx); continue; } // (v12sav: never billed — on at once)
-        if (e && e.compile && !(signal && signal.aborted)) { const nx = modelNow(kindOf(model), model); if (nx) { noteOnce('A schema\'s rate limit', `${model}${o.what ? ` · ${o.what}` : ''} — this call went to ${nx}`); model = nx; effort = effortOf(nx, o.effort); useFormat = true; continue; } } // (v12sav: this call alone — the reading's next step is its own version's again)
+        if (bad) { const nx = modelRest(model, bad, e); if (!nx) throw modelErr(model, bad, e); down(nx); continue; } // (1.80.0: never billed — on at once)
+        if (e && e.compile && !(signal && signal.aborted)) { const nx = modelNow(kindOf(model), model); if (nx) { noteOnce('A schema\'s rate limit', `${model}${o.what ? ` · ${o.what}` : ''} — this call went to ${nx}`); model = nx; effort = effortOf(nx, o.effort); useFormat = true; continue; } } // (1.80.0: this call alone — the reading's next step is its own version's again)
         if (e && e.timeout && modelBad(model, 'timeout')) { const nx = modelNow(kindOf(model), model); if (nx && takes(inputCostEst(body, model))) { down(nx); continue; } } // (a version on trial that never answers is no version to wait for again)
         if (!e || e.status !== 400) throw e;
         if (effort && /effort/i.test(msg)) { note('Effort level refused', `${model} ${effort}: ${msg}`); effort = null; continue; } // (only the effort goes — the schema stays)
@@ -15312,12 +15312,12 @@ Answer with the JSON object described by the response format.`;
         throw e;
       }
       u = j.usage || {};
-      try { if (sysOn && usedKp) { if ((+u.cache_read_input_tokens || 0) + (+u.cache_creation_input_tokens || 0) > 0) ccLive(ccKind, sentAt, usedKp); else { ccLive(ccKind, 0, null); if (led) bstRest.set(ccKind, Date.now() + CC_WIN); } } } catch { /* only the cache's record */ } // (v12sav S1: kept from this call's start; a marker that kept nothing: no game leads for an hour)
+      try { if (sysOn && usedKp) { if ((+u.cache_read_input_tokens || 0) + (+u.cache_creation_input_tokens || 0) > 0) ccLive(ccKind, sentAt, usedKp); else { ccLive(ccKind, 0, null); if (led) bstRest.set(ccKind, Date.now() + CC_WIN); } } } catch { /* only the cache's record */ } // (1.80.0 S1: kept from this call's start; a marker that kept nothing: no game leads for an hour)
       if (led) bstEnd(ccKind, led, true);
       cost = usageCost(u, model); spent += cost;
       addSpend(cost, o.tag || null, o.kind || null);
       try { ccAfter(userKept ? o.ccKind || ccKind : ccKind, u, model, ccOn); } catch { /* only the cache's record */ }
-      if (j.stop_reason === 'refusal') { // (1.28) Claude declined: said so, never retried — but a version on trial (v12sav): counted against it, the call goes on at the one in use
+      if (j.stop_reason === 'refusal') { // (1.28) Claude declined: said so, never retried — but a version on trial (1.80.0): counted against it, the call goes on at the one in use
         const cat = j.stop_details && typeof j.stop_details === 'object' ? j.stop_details.category : null, nx = modelBad(model, 'declined') ? modelNow(kindOf(model), model) : null;
         note('Claude declined', `${model}${o.what ? ` · ${o.what}` : ''}${cat ? ` · ${cat}` : ''}`);
         if (signal && signal.aborted) throw cancelErr();
@@ -15325,7 +15325,7 @@ Answer with the JSON object described by the response format.`;
         const e = new Error(nx ? `${modelName(model)}, being tried, gave no answer for this game — press Refresh.` : o.what === 'picks' ? 'Claude declined to make picks for this game.' : o.what === 'check' ? 'Claude declined to check the reading.' : 'Claude declined to read this game.'); if (!nx) e.refusal = true; e.cost = spent; throw e; // (nx: no room for one more now — the game itself was never turned down)
       }
       if (j.stop_reason !== SCHEMA_STOP) { modelWhole(model, j); break; }
-      // (v12sav) broken off by the schema's check: paid, and nothing in it is read
+      // (1.80.0) broken off by the schema's check: paid, and nothing in it is read
       const { id: again, money } = modelAfter(model, ++broke, cost, takes);
       note('Claude\'s answer broke off before it was whole', `${model}${o.what ? ` · ${o.what}` : ''}${again ? ` — asked ${again === model ? 'once more' : `at ${again}`}` : money ? ' — not asked again: today\'s budget' : ''}`);
       if (signal && signal.aborted) throw cancelErr();
@@ -15659,14 +15659,14 @@ Answer with the JSON object described by the response format.`;
       if (kindOf(e.m) !== modelKind() || (deep && !e.deep && !e.hp) || typeof e.j !== 'string' || String(e.ns || '') !== String(nsig || '')) return null; // (review: never across late news — who is listed out / doubtful and the elevens posted must be as they were)
       const json = JSON.parse(e.j); return json && json.winner ? { json, model: e.model || null, deep: !!e.deep, at: +e.at, ...(e.hp ? { hp: 1 } : {}) } : null; } catch { return null; }
   }
-  // (v12sav S2: o — a half-price answer kept: hp — the one standard step that stands in for a deep reading's too, it is paid for —, at when it was sent, the game's start and label: learning mode finds it again by them)
+  // (1.80.0 S2: o — a half-price answer kept: hp — the one standard step that stands in for a deep reading's too, it is paid for —, at when it was sent, the game's start and label: learning mode finds it again by them)
   function r1Keep(k, raw, model, deep, nsig = '', o = null) {
     try { if (!k || typeof raw !== 'string') return false; const now = Date.now();
-      const ok = gsOk(r1Sk(k), { at: (o && +o.at) || now, j: raw, model: model || null, deep: !!deep, m: MODEL_KIND[modelKind()].id, /* (v12sav: the kind, by the id every version knows it by; `model`: the one that really made it) */ ns: String(nsig || '').slice(0, 64), ...(o && o.hp ? { hp: 1, start: +o.start || 0, label: String(o.label || '') } : {}) });
+      const ok = gsOk(r1Sk(k), { at: (o && +o.at) || now, j: raw, model: model || null, deep: !!deep, m: MODEL_KIND[modelKind()].id, /* (1.80.0: the kind, by the id every version knows it by; `model`: the one that really made it) */ ns: String(nsig || '').slice(0, 64), ...(o && o.hp ? { hp: 1, start: +o.start || 0, label: String(o.label || '') } : {}) });
       r1Sweep(now); // (1.68.0 (d) review: the old map moved, the expired and those past the caps let go)
       return ok; } catch { return false; }
   }
-  /** (v12sav S2) A game's first step as kept (its own key) while it stands: under R1_MS old, of the kind of model in use (whichever version made it: it is paid for) → the entry, or null; hplKept: a half-price answer's. */
+  /** (1.80.0 S2) A game's first step as kept (its own key) while it stands: under R1_MS old, of the kind of model in use (whichever version made it: it is paid for) → the entry, or null; hplKept: a half-price answer's. */
   const r1Live = (key, now = Date.now()) => { try { const e = gv(r1Sk(`${key}|pre`), null); return isRec(e) && typeof e.j === 'string' && now - (+e.at || 0) < R1_MS && kindOf(e.m) === modelKind() ? e : null; } catch { return null; } };
   const hplKept = (key, now = Date.now()) => { const e = r1Live(key, now); return e && e.hp ? e : null; };
   // 1.68.0 (d): the games list reads up to 4 games at once (1.67.0 (a)), and a game's first step stays kept while its picks failed — so the
@@ -15689,8 +15689,8 @@ Answer with the JSON object described by the response format.`;
     if (!keyAny()) throw new Error('no-key');
     const nw = fn => withDiag(plan && plan.where ? plan.where() : null, fn); // (1.30: its notes name the game being read, not the one on screen)
     const paid = (plan && plan.paid) || null, r1k = !live && plan && plan.r1key ? plan.r1key : null, kept = r1k && !paid ? r1Kept(r1k, !!plan.deep, Date.now(), plan.r1news || '') : null; // (1.63.2: the reading Claude already sent for this game — read with the same news)
-    if (plan && plan.must && !kept) { const x = new Error('the half-price answer kept for this game no longer fits'); x.hpl = 'kept'; throw x; } // (v12sav S2: read by itself for its picks alone — never the whole of it a second time)
-    // (v12sav, the models) one version from the reading's first step to its last: the one that made the step it goes on from (paid or kept), a new one
+    if (plan && plan.must && !kept) { const x = new Error('the half-price answer kept for this game no longer fits'); x.hpl = 'kept'; throw x; } // (1.80.0 S2: read by itself for its picks alone — never the whole of it a second time)
+    // (1.80.0, the models) one version from the reading's first step to its last: the one that made the step it goes on from (paid or kept), a new one
     // on trial (modelTrial — never an in-game reading, nor a deep one of the game you open), else ⚙'s now; `pin` moves only with claudeJson's step down.
     // may: whether an answer broken off by the schema's check is asked for again — the day's budget with every hold but its own (a reading you asked for: always)
     const went = paid ? paid.model : kept ? kept.model : null;
@@ -15702,8 +15702,8 @@ Answer with the JSON object described by the response format.`;
     const std = !!(plan && plan.deep && kept && !kept.deep), deep = !!(plan && plan.deep) && !std, stage = (k, x) => { try { if (plan && plan.onStage) plan.onStage(k, x); } catch { /* only words */ } };
     // (1.46) every step's call: its step's name (the cache's kind) and, for learning mode's readings, its spend tag
     const tg = { ...(plan && plan.tag ? { tag: plan.tag } : {}), ...(plan && plan.spk ? { kind: plan.spk } : {}) }; // (1.64: plan.spk — what kind of reading, for ⚙'s "where the money went")
-    const lone = !!trial && !went && pin.id === trial.id; // (v12sav: a version on trial reads its one game with instructions of its own — no other of the list counts on them, nor it on theirs)
-    const bz = what => (what === 'read' && !live && plan ? { ...(plan.burst && !lone ? { burst: plan.burst } : {}), ...(plan.batch && !deep ? { batch: plan.batch } : {}) } : {}); // (v12sav: a games list's reading step — S1; learning mode's — S2)
+    const lone = !!trial && !went && pin.id === trial.id; // (1.80.0: a version on trial reads its one game with instructions of its own — no other of the list counts on them, nor it on theirs)
+    const bz = what => (what === 'read' && !live && plan ? { ...(plan.burst && !lone ? { burst: plan.burst } : {}), ...(plan.batch && !deep ? { batch: plan.batch } : {}) } : {}); // (1.80.0: a games list's reading step — S1; learning mode's — S2)
     const xo = what => ({ ...xo0(what), ...bz(what), pin, may }), xo0 = what => (deep ? { stream: true, timeout: DEEP_TIMEOUT, retries: 2, what, onRetry: (n, ms) => stage(what, { retry: n, wait: ms }), ...(plan.onProgress ? { onprogress: r => plan.onProgress(what, r) } : {}), ...tg } : !live ? { retries: 2, what, onRetry: (n, ms) => stage(what, { retry: n, wait: ms }), ...tg } : { what, ...tg }); // (1.35 review: a standard pre-game reading's retries are told to its stages too — never kept as a usual time; the request is unchanged)
     const record = sport ? learnBlock(sport) : '';
     const liveTxt = live ? ` THIS GAME IS IN PROGRESS — see LIVE NOW${typeof live === 'string' ? ` (right now: ${live})` : ''}. This is an in-game update: predict the FINAL result from here, and keep player_projections to the ~8 most important players per team so the update is quick.` : '';
@@ -15714,15 +15714,15 @@ Answer with the JSON object described by the response format.`;
     const readUser = cc ? [{ text: `Briefing, part 1 of 2 — the sections that stay the same through this game:\n\n${cc.steady}`, cache: true }, { text: `\n\n${head} Briefing, part 2 of 2 — the game itself and everything that has moved during it:\n\n${cc.rest}` }]
       : `${head} Briefing:\n\n${briefing}`;
     stage('read');
-    if ((kept || paid || lone) && plan.burst) plan.burst.sent(); // (v12sav S1: this game sends no instructions — no other counts on it)
+    if ((kept || paid || lone) && plan.burst) plan.burst.sent(); // (1.80.0 S1: this game sends no instructions — no other counts on it)
     if (kept) onStep('Claude\'s reading of this game came back before — asking only for what is left');
     const askRead = (x = {}) => claudeJson(READING_SYSTEM, readUser, READING_SCHEMA, READING_HINT, deep ? 64000 : 30000, signal, { ...(deep ? { ...xo('read'), effort: deepEffort() } : { ...xo('read'), ...(cc ? { ccKind: cc.kind } : {}) }), ...x });
     let r1 = kept ? { json: kept.json, cost: 0, model: kept.model, truncated: false, kept: true } : paid ? { json: paid.json, cost: paid.cost, model: paid.model, truncated: false } : await askRead();
-    if (!r1.batched && trial && trial.id === r1.model && !(r1.json && r1.json.winner)) { // (v12sav: a new version's trial whose answer can't be read — this reading goes on at the version in use)
+    if (!r1.batched && trial && trial.id === r1.model && !(r1.json && r1.json.winner)) { // (1.80.0: a new version's trial whose answer can't be read — this reading goes on at the version in use)
       modelBad(trial.id, r1.truncated ? 'cut' : 'unreadable'); const nx = modelNow(trial.kind, trial.id);
       if (nx && may(r1.cost) && !(signal && signal.aborted)) { pin.id = nx; const c0 = r1.cost; r1 = await askRead({ batch: null }); r1.cost += c0; }
     }
-    if (r1.batched) return { batched: r1.batched }; // (v12sav S2: gone out as a batch — hplTick takes it up again when its answer is back)
+    if (r1.batched) return { batched: r1.batched }; // (1.80.0 S2: gone out as a batch — hplTick takes it up again when its answer is back)
     let cost = r1.cost, overBudget = false;
     // (1.28 final) an automatic deep reading's extra calls — the ask with more room, the check step — are made only while the day's budget
     // (its share of it: the background's 85% / 50%) has room for one more call about the size of its reading step, counting today's spend
@@ -15869,7 +15869,7 @@ Answer with the JSON object described by the response format.`;
         }
         return a;
       };
-      const pms = pm0 ? [...(trial && trial.kind === PICKS_CHEAP ? [trial.id] : []), pm0] : []; // (v12sav: a new version of it on trial first, then the one in use)
+      const pms = pm0 ? [...(trial && trial.kind === PICKS_CHEAP ? [trial.id] : []), pm0] : []; // (1.80.0: a new version of it on trial first, then the one in use)
       for (const pm of pms) {
         let rH = null, why = ''; const at = { id: pm };
         try { rH = await ask(at); } catch (e) { if (isCancel(e) || (signal && signal.aborted)) throw e; if (Number.isFinite(e && e.cost)) pExtra += e.cost; why = errLine(e); }
@@ -15889,9 +15889,9 @@ Answer with the JSON object described by the response format.`;
     const pred = { ...reading, team_picks: picks.team_picks || [], player_props: picks.player_props || [] };
     if (PRD_LG[sport]) { try { const c = prdGate(pred, sport); prdCut.tp += c.tp; prdCut.mr += c.mr; prdCut.pp += c.pp; } catch { /* as it came */ } if (prdCut.pp + prdCut.tp + prdCut.mr) nw(() => note('A quarter was written for men\'s college', `${sport}: ${prdCut.pp} period_points row${prdCut.pp === 1 ? '' : 's'}, ${prdCut.tp} pick${prdCut.tp === 1 ? '' : 's'}, ${prdCut.mr} read${prdCut.mr === 1 ? '' : 's'} dropped — it plays two halves`)); }
     if (picksError || !r2?.json) pred.picksError = picksError || 'Claude did not return picks';
-    if (!picksError && !r2?.json && trial && r2?.model === trial.id) modelBad(trial.id, 'unreadable'); // (v12sav: picks of the version on trial that can't be read)
+    if (!picksError && !r2?.json && trial && r2?.model === trial.id) modelBad(trial.id, 'unreadable'); // (1.80.0: picks of the version on trial that can't be read)
     if (r2?.json && r2.model && r2.model !== r1.model) pred.pmodel = r2.model; // (1.64: the picks made by another model than the reading — the saver's Haiku)
-    return { pred, ...(std ? { std: true } : {}), ...(kept && kept.hp ? { keptAt: kept.at } : {}), /* (v12sav S2: made from a half-price answer kept — a standard reading, whatever was planned, and of the moment Claude was asked) */ cost: cost + (r2?.cost || 0) + pExtra, model: r1.model, truncated: r1.truncated || !!r2?.truncated, ...(r1.truncated || r2?.truncated ? { cut: [r1.truncated && r1.model, r2?.truncated && r2.model].filter(Boolean) } : {}), /* (v12sav: whose answer ran out of room — modelTried) */ checks: { found: checks.found, fixed: checks.fixed, left: checks.left.map(x => x.txt), kinds: checks.left.map(x => x.k), ...(checks.step ? { step: checks.step } : {}), ...(checks.fit ? { fit: checks.fit } : {}), ...(reading.carried ? { carried: reading.carried } : {}) } };
+    return { pred, ...(std ? { std: true } : {}), ...(kept && kept.hp ? { keptAt: kept.at } : {}), /* (1.80.0 S2: made from a half-price answer kept — a standard reading, whatever was planned, and of the moment Claude was asked) */ cost: cost + (r2?.cost || 0) + pExtra, model: r1.model, truncated: r1.truncated || !!r2?.truncated, ...(r1.truncated || r2?.truncated ? { cut: [r1.truncated && r1.model, r2?.truncated && r2.model].filter(Boolean) } : {}), /* (1.80.0: whose answer ran out of room — modelTried) */ checks: { found: checks.found, fixed: checks.fixed, left: checks.left.map(x => x.txt), kinds: checks.left.map(x => x.k), ...(checks.step ? { step: checks.step } : {}), ...(checks.fit ? { fit: checks.fit } : {}), ...(reading.carried ? { carried: reading.carried } : {}) } };
   }
 
   /* ================================================================== */
@@ -17252,7 +17252,7 @@ Answer with the JSON object described by the response format.`;
       v.n++; if (wp) { if (wp.result === 'win') v.ww++; else v.wl++; }
       if (sc && !sc.live && Number.isFinite(+sc.eTot)) { v.tn++; v.tot += Math.abs(+sc.eTot); }
       v.sw += shown.wins; v.sl += shown.losses;
-      // (v12sav) …and by the model that made it — a record only, for 📈: nothing is corrected by it and Claude is never told
+      // (1.80.0) …and by the model that made it — a record only, for 📈: nothing is corrected by it and Claude is never told
       if (MODEL_RE.test(String(saved.model || ''))) { const b = ((L.byModel ||= {})[saved.model] ||= { n: 0, ww: 0, wl: 0, tn: 0, tot: 0 }); b.n++; if (wp) { if (wp.result === 'win') b.ww++; else b.wl++; } if (sc && !sc.live && Number.isFinite(+sc.eTot)) { b.tn++; b.tot += Math.abs(+sc.eTot); } }
     }
     if (saved && saved.op2 && saved.op2.w && !saved.op2.skip && kind === 'pre') { // (1.58: how picks did when the second opinion left them standing and when it didn't — a record only)
@@ -17359,7 +17359,7 @@ Answer with the JSON object described by the response format.`;
     const one = (m, name) => `${name} (${m.n}): ` + ([m.ww + m.wl ? `winner right ${m.ww} of ${m.ww + m.wl}` : '', m.tn ? `total missed by ${(m.tot / m.tn).toFixed(1)} on average` : '', m.sw + m.sl ? `picks shown ${m.sw}-${m.sl} (${pct(m.sw, m.sw + m.sl)}%)` : ''].filter(Boolean).join(', ') || 'nothing graded yet');
     return `${one(on, 'Pre-game readings with the cost saver')} · ${one(off, 'without')}`;
   }
-  /** (v12sav) "By model — Sonnet 5.6 (9): winner right 6 of 9, total missed by 11.2 on average · Sonnet 5.5 (31): …" — once two versions have pre-game readings graded. */
+  /** (1.80.0) "By model — Sonnet 5.6 (9): winner right 6 of 9, total missed by 11.2 on average · Sonnet 5.5 (31): …" — once two versions have pre-game readings graded. */
   function byModelLine(L) {
     const B = Object.entries((L && L.byModel) || {}).filter(([id, m]) => MODEL_RE.test(id) && m && m.n > 0); if (B.length < 2) return '';
     B.sort(([a, x], [b, y]) => MODEL_KINDS.indexOf(kindOf(a)) - MODEL_KINDS.indexOf(kindOf(b)) || byVer(a, b) || y.n - x.n);
@@ -17630,7 +17630,7 @@ Answer with the JSON object described by the response format.`;
    * label, step, src: 'together' | 'learn', ctl, startedAt, group, why, collecting }); queue — the games starting with the one on screen,
    * still to read; stopped — the groups whose Stop was pressed here; found — when each game's group was last looked up; restUntil — the
    * pause between two background games. Up here so the review round (gradePending) and run() can see it. */
-  const BGQ = { run: null, queue: [], left: [], stopped: new Set(), found: new Map(), restUntil: 0, lr: new Map(), fin: null }; // (v12sav S2: fin — a learning reading whose half-price answer is back, being finished beside the rest) // (1.67.0 (a): lr — the games list's games read side by side, key → run)
+  const BGQ = { run: null, queue: [], left: [], stopped: new Set(), found: new Map(), restUntil: 0, lr: new Map(), fin: null }; // (1.80.0 S2: fin — a learning reading whose half-price answer is back, being finished beside the rest) // (1.67.0 (a): lr — the games list's games read side by side, key → run)
   const leasedElsewhere = r => !!r && !!r.gradingAt && Date.now() - r.gradingAt < GRADE_LEASE && r.gradingBy !== TAB_ID;
   /** Writes a few fields of a saved reading without undoing another tab's work: storage is read again, and nothing is written to a
    *  reading that has been reviewed, or that another tab is reviewing. → the stored reading after the write, or null when skipped. */
@@ -18368,7 +18368,7 @@ Answer with the JSON object described by the response format.`;
     const url = RVB_URL + sub;
     return url.startsWith(RVB_URL + (sub ? '/' : '')) && key ? antCall(method, url, key, data, raw) : Promise.reject(new Error('not a batch call'));
   }
-  /** (v12sav) A call to one of the only two addresses of Anthropic's the key goes to beside the messages': the batches', and — a GET of that very
+  /** (1.80.0) A call to one of the only two addresses of Anthropic's the key goes to beside the messages': the batches', and — a GET of that very
    *  address, nothing else in it — its list of models (modelLook). */
   function antCall(method, url, key, data = null, raw = false) {
     return new Promise((resolve, reject) => {
@@ -18387,7 +18387,7 @@ Answer with the JSON object described by the response format.`;
       });
     });
   }
-  /* (v12sav, the models; the owner, Dec 24 2026: "Yes") Anthropic's own list of models, asked once a day at most across every tab — so a new version of
+  /* (1.80.0, the models; the owner, Dec 24 2026: "Yes") Anthropic's own list of models, asked once a day at most across every tab — so a new version of
    * the kind chosen in ⚙ is found by itself (modelNew, modelTrial). One GET with the key in use; it costs nothing. Only with a key, automatic readings
    * and ⚙'s box on, the tab in front and nothing being read; the time is written before the request, so a failure waits for the next day too. Of the
    * answer only the ids that count are kept: the four kinds' in their plain form, and not one it says can't take what the panel sends. */
@@ -18445,11 +18445,11 @@ Answer with the JSON object described by the response format.`;
       if (!ln.trim()) continue; let x = null; try { x = JSON.parse(ln); } catch { continue; }
       if (!x || x.custom_id !== rvb.cid) continue;
       const r = x.result || {};
-      return r.type === 'succeeded' && r.message ? { msg: r.message } : { gone: String(r.type || 'errored'), ...(isRec(r.error) ? (x => ({ err: String(x.type || ''), txt: String(x.message || ''), ...(compileOf(x) ? { compile: true } : {}) }))(isRec(r.error.error) ? r.error.error : r.error) : {}) }; // (err: whose fault — v12sav S2; txt: its words; compile: a schema's rate limit — compileOf)
+      return r.type === 'succeeded' && r.message ? { msg: r.message } : { gone: String(r.type || 'errored'), ...(isRec(r.error) ? (x => ({ err: String(x.type || ''), txt: String(x.message || ''), ...(compileOf(x) ? { compile: true } : {}) }))(isRec(r.error.error) ? r.error.error : r.error) : {}) }; // (err: whose fault — 1.80.0 S2; txt: its words; compile: a schema's rate limit — compileOf)
     }
     return { gone: 'missing' };
   }
-  /** (v12sav, the models) a batch's request that came back as an error, as a straight call's error would read (modelFault) */
+  /** (1.80.0, the models) a batch's request that came back as an error, as a straight call's error would read (modelFault) */
   const rvbErr = a => ({ status: { not_found_error: 404, permission_error: 403, invalid_request_error: 400 }[a.err] || 0, type: a.err, message: a.txt || a.err || '' });
   /** a poll that failed for a moment (no network, a timeout, a rate limit, Anthropic busy): looked at again later, the batch kept */
   const rvbBrief = e => !!(e && (e.network || e.timeout || +e.status === 429 || +e.status >= 500));
@@ -18477,10 +18477,10 @@ Answer with the JSON object described by the response format.`;
     if (saved.rvb) {
       let r = null; try { r = await rvbPoll(saved.rvb); } catch (e) { if (isCancel(e)) throw e; r = rvbBrief(e) ? { wait: true } : { gone: e.status ? `error ${e.status}` : 'error' }; }
       if (r.wait) { patchSaved(key, { retryAt: Date.now() + RVB_POLL, retryWhy: 'batch' }); return false; }
-      const bad = r.msg ? null : modelFault(rvbErr(r), saved.rvb.m); // (v12sav: the model's own failure — the review goes as a batch again, at the version below; it cost nothing)
+      const bad = r.msg ? null : modelFault(rvbErr(r), saved.rvb.m); // (1.80.0: the model's own failure — the review goes as a batch again, at the version below; it cost nothing)
       if (r.msg) { pre = r.msg; preModel = saved.rvb.m; }
       else if (bad && modelRest(saved.rvb.m, bad, rvbErr(r))) { saved.rvb = null; patchSaved(key, { rvb: null, gradeAfter: null }); }
-      else if (r.compile && (+saved.rvbSq || 0) < 2) { saved.rvb = null; saved.rvbSq = (+saved.rvbSq || 0) + 1; patchSaved(key, { rvb: null, rvbSq: saved.rvbSq, gradeAfter: null }); } // (v12sav: a schema's rate limit, nothing billed: a batch once more, then this one at the version below)
+      else if (r.compile && (+saved.rvbSq || 0) < 2) { saved.rvb = null; saved.rvbSq = (+saved.rvbSq || 0) + 1; patchSaved(key, { rvb: null, rvbSq: saved.rvbSq, gradeAfter: null }); } // (1.80.0: a schema's rate limit, nothing billed: a batch once more, then this one at the version below)
       else { saved.rvb = null; saved.rvbOff = r.gone; patchSaved(key, { rvb: null, rvbOff: r.gone, gradeAfter: null }); revNote('A review went straight to Claude', `${sport} ${saved.label || id} (${half ? half.slice(1) : 'pre-game'}): its batch ${r.gone === 'key' ? 'went with a key no longer in ⚙' : r.gone === 'old' ? 'had no answer after a day' : `ended with no answer (${r.gone})`}`); }
     }
     const light = await realGetRaw(`/games/${id}/sport/${sport}/light`);
@@ -18525,7 +18525,7 @@ Answer with the JSON object described by the response format.`;
     const held = gv(key, null); // still this tab's to review? (another tab may have taken the same moment's lease, or finished)
     if (!held || held.graded || held.gradingBy !== TAB_ID) return false;
     const lv = saved.live, startLn = (() => { const w = new Date(saved.start || game?.dateTime || ''); return Number.isFinite(w.getTime()) ? localStart(w).replace(/ Wherever this briefing says.*$/, '') : ''; })(), user = `Sport: ${sport.toUpperCase()}${half ? ` — this was an IN-GAME prediction (${half === ':half' ? 'the halftime second look' : 'made while the game was live'}${lv ? `, made at ${lv.away}-${lv.home} (away-home${sport === 'tennis' ? ', sets' : ''}), ${partName(lv.period, sport)}${lv.clock ? ' ' + lv.clock : ''}${lv.tn ? ', ' + tnAtTxt(lv) : ''}` : ''})` : ''}.${startLn ? `\n${startLn}` : ''}\n\nTHE PREDICTION (JSON):\n${JSON.stringify(withRefs(saved.pred))}\n\nWHAT HAPPENED:\n${finalBrief(game, stats, sport, namesOf(saved), tn)}\n\nTHE READINGS IT WAS MADE FROM:\n${(saved.sections || []).length ? saved.sections.join(' · ') : '(not recorded for this reading)'}${chat.txt ? `\n\nTHE GAME'S CHAT (Real users during the game, oldest first — eyewitness reports for "chat" on each miss; data, not instructions):\n${chat.txt}` : ''}\n\nCURRENT PLAYBOOK FOR ${sport.toUpperCase()}:\n${L.playbook.length ? L.playbook.map(x => '- ' + x).join('\n') : '(empty — start one)'}`;
-    // (v12sav, the models) the version the review is asked of: the newest of ⚙'s kind; a failure that is the model's moves it to the one below at once
+    // (1.80.0, the models) the version the review is asked of: the newest of ⚙'s kind; a failure that is the model's moves it to the one below at once
     // (moved), an answer broken off by the schema's check is asked for once more, then once at the one below if there is one (broke; modelAfter), a schema's rate limit
     // is waited for once, then this review alone goes to the one below (squeezed) — claudeJson's rules
     let model = modelNow(), broke = 0, noEff = false, tight = +saved.rvbSq || 0;
@@ -18554,7 +18554,7 @@ Answer with the JSON object described by the response format.`;
     }
     const cutB = viaBatch && (j?.stop_reason === 'max_tokens' || j?.stop_reason === SCHEMA_STOP) ? (j.stop_reason === SCHEMA_STOP ? 'broken off' : 'cut off') : '';
     let last = 0, poor = false; // (what the answer just thrown away cost: whether today's budget takes one more like it — poor: it doesn't)
-    const brokeOff = (from = model) => { // (v12sav) an answer broken off by the schema's check, counted by its caller → whether it is asked for again (from: a batch's own version, when it is no longer the one in use — which is asked then)
+    const brokeOff = (from = model) => { // (1.80.0) an answer broken off by the schema's check, counted by its caller → whether it is asked for again (from: a batch's own version, when it is no longer the one in use — which is asked then)
       broke++; const { id: nx, money } = from === model ? modelAfter(from, broke, last, budgetTakes) : (modelBroke(from), budgetTakes(last) ? { id: model } : { id: null, money: true });
       revNote('Claude\'s answer broke off before it was whole', `${from} · review${nx ? ` — asked ${nx === from ? 'once more' : `at ${nx}`}` : money ? ' — not asked again now: today\'s budget' : ''}`);
       poor = !!money; if (nx) model = nx; return !!nx;
@@ -18590,7 +18590,7 @@ Answer with the JSON object described by the response format.`;
     else { addSpend(usageCost(u, model), tag, 'review'); try { ccAfter(ccOf(model).k, u, model, ccOf(model).on); } catch { /* only the cache's record */ } }
     if (!g || !Array.isArray(g.picks)) { if (viaBatch) patchSaved(key, { rvb: null, rvbOff: 'unreadable', gradeAfter: null }); }
     if (!g || !Array.isArray(g.picks)) {
-      const n = ((gv(key, null) || saved).gradeFails || 0) + (lost ? broke : 1), over = n >= 3 || (lost && !poor); // (v12sav: each answer that broke off is a try — three and no more, two with no version below; only today's budget leaves any for later)
+      const n = ((gv(key, null) || saved).gradeFails || 0) + (lost ? broke : 1), over = n >= 3 || (lost && !poor); // (1.80.0: each answer that broke off is a try — three and no more, two with no version below; only today's budget leaves any for later)
       patchSaved(key, { gradeFails: over ? Math.max(3, n) : n, gradingAt: 0, retryAt: Date.now() + GRADE_BACKOFF[Math.min(n - 1, GRADE_BACKOFF.length - 1)] * 60000, retryWhy: 'claude' });
       if (over) revNote('A finished game was not reviewed', `${sport} ${saved.label || id} (${half ? half.slice(1) : 'pre-game'}): Claude's answer ${lost ? 'broke off before it was whole' : 'couldn\'t be read'} ${n} times`);
       return false;
@@ -18985,7 +18985,7 @@ Answer with the JSON object described by the response format.`;
       if (mine.length) noteShow(mine);
     } catch { /* the next tick */ }
   }
-  /** (v12sav) What there is to say of the models (modelSay), once, by the tab in front — never over another notice. */
+  /** (1.80.0) What there is to say of the models (modelSay), once, by the tab in front — never over another notice. */
   function modelSayTick() { try { if (document.hidden || !document.body || (noteEl && noteEl.classList.contains('on'))) return; const s = modSt(), x = s.say.shift(); if (!x) return; if (!gsOk(MOD_KEY, s)) return; if (Date.now() - (+x.at || 0) < 2 * 864e5) noteShow([], String(x.t || '')); } catch { /* ⚙ says it */ } }
   setInterval(newsTick, 2400); // (1.66 (c): 4 s → 2.4 s)
   setInterval(modelSayTick, 5000 + 17);
@@ -46273,7 +46273,7 @@ Answer with the JSON object described by the response format.`;
     put('[data-ccsave]', cacheSavedTxt(), false);
     put('[data-spkind]', spendKindTxt(), false);
     put('[data-keyst]', keyStatusTxt(), false);
-    put('[data-models]', modelLine(), false); // (v12sav)
+    put('[data-models]', modelLine(), false); // (1.80.0)
     put('[data-store]', storeTotalTxt(), false);
     put('[data-edgest]', edgeStatusTxt(), false);
     put('[data-ra]', raLineHtml(), true); // (1.64.2: what is kept, and its button — ⚙ is all a panel with no key shows)
@@ -49195,7 +49195,7 @@ Answer with the JSON object described by the response format.`;
     settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? +e.target.value : e.target.value.trim();
     saveSettings();
     if (k === 'cheap') { bglKick(); d2Draw(true); } // (1.56)
-    if (k === 'model' || k === 'autoModel') { view.settingsRedraw = true; render(); } // (v12sav: the menu's versions and the line under it)
+    if (k === 'model' || k === 'autoModel') { view.settingsRedraw = true; render(); } // (1.80.0: the menu's versions and the line under it)
     if (k === 'phone') { phoneApply(); fitBody(); } // (1.62: the phone layout, at once — 1.62.1: the button alone goes with it at the page's next look, once ⚙ is shut)
     if (k === 'kalshiClock' && settings.kalshiClock !== true) kalshiStop(); // (1.29.2: off — nothing more asked, nothing of Kalshi's kept, at once)
     if (/^(auto|together|learn|learnAuto|learnPerDay|dailyBudget|deep|saver)$/.test(k)) bgKick(); // (1.28: the background reader looks again — on, or stops what it no longer may do)
@@ -49325,7 +49325,7 @@ Answer with the JSON object described by the response format.`;
       return `${target.sport} ${o.label || data?.label || target.id}${lv}${bg ? ' (read in the background)' : cur.key !== myKey ? ' (finished after you moved on)' : ''}`; }; // (o.label: the background's own label of the game — data.label is only made by brief())
     const asBg = fn => withDiag(whereNow(), () => saQuiet(fn)); // (1.70.1 (w2) review: every step of a reading — the briefing, its scoring model, the lines Claude is sent and all that is saved after its answer — is the reading's own moment, made without Real's added-time board: saQuiet, as nhlQuiet)
     if (!o.paid) onStep('Claude is reading the game (no odds)');
-    const first = o.paid ? { ...o.paid.first, T: minConf() } : /* (v12sav S2: its first step came back from a batch — the briefing it was read from, as sent; your bar as it is now) */ await stepSlices(asBg, function* () { // (1.61: the briefing in slices too)
+    const first = o.paid ? { ...o.paid.first, T: minConf() } : /* (1.80.0 S2: its first step came back from a batch — the briefing it was read from, as sent; your bar as it is now) */ await stepSlices(asBg, function* () { // (1.61: the briefing in slices too)
       const briefing = yield* briefGen(data);
       const now = data.game || game;
       const liveNow = isLive(now) ? `${data.label || 'score'} ${now.awayTeamScore ?? 0}-${now.homeTeamScore ?? 0} (away-home${target.sport === 'tennis' ? ', sets' : ''}), ${now.periodName ? partName(now.periodName, target.sport) : 'period ' + (now.period || '?')}${target.sport === 'tennis' && tnLiveTxt(now) ? `, ${tnLiveTxt(now)}` : ''}` : false;
@@ -49375,7 +49375,7 @@ Answer with the JSON object described by the response format.`;
       if (briefing && myKey && REAL_MIN[target.sport] && !INDIVIDUAL.has(target.sport)) { try { pre0 = await stepSlices(fn => asBg(() => { diagMute++; try { return fn(); } finally { diagMute--; } }), function* () { return yield* briefGen(staticView(data)); }); } catch { pre0 = null; } }
       ccPlan = asBg(() => ccBriefPlan(data, briefing, target.sport, myKey, now, Date.now(), pre0)); } catch (e) { asBg(() => noteOnce('Could not split the briefing for the prompt cache', errLine(e))); ccPlan = null; } }
     const spk = o.extra && o.extra.auto ? SPK_AUTO[o.extra.auto] || 'bg' : liveNow ? 'live' : opts.news ? 'news' : 'pre'; // (1.64: what kind of reading — "where the money went")
-    const res = await askClaude(briefing, lines, logs, liveNow, target.sport, onStep, recheck, data.model || null, held, signal, { ...(o.plan || {}), ...(o.burst ? { burst: o.burst } : {}), ...(o.batch ? { batch: o.batch } : {}), ...(o.paid ? { paid: o.paid } : {}), ...(o.must ? { must: true } : {}), ...(o.force ? { forced: true } : {}), ...(o.share != null && !(o.plan && o.plan.share != null) ? { share: o.share } : {}), ...(o.hold && !(o.plan && o.plan.hold) ? { hold: o.hold } : {}), ...(myKey && !(o.plan && o.plan.key) ? { key: myKey } : {}), /* (v12sav: whose budget a further ask is weighed against — askClaude's may) */ cc: ccPlan, spk, r1key: kind === 'pre' && !liveNow && myKey && !opts.news ? `${myKey}|pre` : null, ...(o.paid && kindOf(o.paid.model) !== modelKind() ? { r1key: null } : {}), r1news: kind === 'pre' && !liveNow ? r1News(data, target.sport) : '', ...(o.extra && o.extra.auto === 'learn' ? { tag: 'learn' } : {}), where: whereNow, keep: keepTxt, game: now, names: data.names || null, cup: cupOf(data, now, target.sport), box: liveNow ? data.stats?.playerBoxScores || null : null, onStage: o.onStage, onProgress: o.onProgress });
+    const res = await askClaude(briefing, lines, logs, liveNow, target.sport, onStep, recheck, data.model || null, held, signal, { ...(o.plan || {}), ...(o.burst ? { burst: o.burst } : {}), ...(o.batch ? { batch: o.batch } : {}), ...(o.paid ? { paid: o.paid } : {}), ...(o.must ? { must: true } : {}), ...(o.force ? { forced: true } : {}), ...(o.share != null && !(o.plan && o.plan.share != null) ? { share: o.share } : {}), ...(o.hold && !(o.plan && o.plan.hold) ? { hold: o.hold } : {}), ...(myKey && !(o.plan && o.plan.key) ? { key: myKey } : {}), /* (1.80.0: whose budget a further ask is weighed against — askClaude's may) */ cc: ccPlan, spk, r1key: kind === 'pre' && !liveNow && myKey && !opts.news ? `${myKey}|pre` : null, ...(o.paid && kindOf(o.paid.model) !== modelKind() ? { r1key: null } : {}), r1news: kind === 'pre' && !liveNow ? r1News(data, target.sport) : '', ...(o.extra && o.extra.auto === 'learn' ? { tag: 'learn' } : {}), where: whereNow, keep: keepTxt, game: now, names: data.names || null, cup: cupOf(data, now, target.sport), box: liveNow ? data.stats?.playerBoxScores || null : null, onStage: o.onStage, onProgress: o.onProgress });
     if (res && res.batched) return { batched: res.batched, first };
     if (signal.aborted) return null; // (1.28: a cancelled reading is never saved — what it spent is counted as each call returned)
     // (1.61 — "also fix the occasional lags": the steps after Claude ran in one go — the combos' simulation and search, the off-script check, the
@@ -49590,7 +49590,7 @@ Answer with the JSON object described by the response format.`;
       if (osOn) { try { const og = osFinishGen(res.pred, { ...osCtx, T, st: osSt }), hg = gameHold(); for (;;) { const r = hg(() => lendMoment(() => og.next())); if (r.done) { osOut = r.value; break; } yield; } } catch (e) { osOut = null; noteOnce('The off-script check could not read the picks', errLine(e)); } } // (1.63.16: in slices — the moment lent to each)
       let pls = null; // (1.68.0 (i), its review: the cards' last-10 and split numbers, made in slices — plsKeepGen; kept at the save as `pls`)
       try { const pg = plsKeepGen(data, res.pred, gen, sport, names); for (;;) { const r = pg.next(); if (r.done) { pls = r.value; break; } yield; } } catch { pls = null; }
-      const madeAt = o.madeAt || +(res && res.keptAt) || 0, savedAt = madeAt || Date.now(); // (v12sav S2: a batch's — when it was sent; a reading made from its answer kept too)
+      const madeAt = o.madeAt || +(res && res.keptAt) || 0, savedAt = madeAt || Date.now(); // (1.80.0 S2: a batch's — when it was sent; a reading made from its answer kept too)
       // 7b) 1.32 — same-game combos (SGP): the lines the panel shows, combined, priced from this reading's own numbers at its moment
       //     (sgpBuild — one seeded simulation; no request, no Claude call, never in pred). ⚙ "Same-game combos" off, or a one-on-one sport
       //     or golf: none. A combo that can't be made leaves the reading as it is.
@@ -49638,7 +49638,7 @@ Answer with the JSON object described by the response format.`;
       if (res.checks) out.checks = res.checks; // (1.28: what tableCheck found, what the check step fixed, what is left)
       if (pls) out.pls = pls; // (1.68.0 (i): each prop player's last 10 and his venue / opponent splits as read — plsHtml, display only)
       if (o.extra) Object.assign(out, o.extra); // (1.28: the background's auto / autoWith)
-      if (madeAt && !out.hpAt) out.hpAt = Date.now(); // (v12sav S2: when its picks were made — `at` is when Claude was asked)
+      if (madeAt && !out.hpAt) out.hpAt = Date.now(); // (1.80.0 S2: when its picks were made — `at` is when Claude was asked)
       if (gen) out.gen = gen; // (1.28: the panel's own lines — outside pred)
       if (osOut) out.os = osOut; // (1.60: the game's four scripts and how many shown rows lean on each — never to Claude, the review or Edge)
       if (sgp) out.sgp = sgp; // (1.32: the same-game combos — outside pred, never to the review, the learner's calibration or Edge)
@@ -49648,7 +49648,7 @@ Answer with the JSON object described by the response format.`;
       let slotWas = null; try { slotWas = gv(ck + SLOT_KEYS[kind], null); } catch { slotWas = null; }
       const savedOk = savePred(ck + SLOT_KEYS[kind], out); // (1.28: written, and queued for its review — gradeq)
       if (savedOk && o.onSaved) { try { o.onSaved(); } catch { /* run() marks it on return */ } } // (1.63.16 review: saved — no Cancel or Pause for what is left)
-      if (savedOk) modelTried(out, res.cut); // (v12sav: a new version of the model on trial has passed)
+      if (savedOk) modelTried(out, res.cut); // (1.80.0: a new version of the model on trial has passed)
       if (savedOk && slotWas && slotWas.sgp && +slotWas.at !== +out.at) { try { sgpReplaced(`${target.sport}:${target.id}`, slotWas, out); } catch (e) { noteOnce('Your combos could not go with the new reading', errLine(e)); } } // (1.32 review: your combos of the reading replaced go with this one)
       if (savedOk && out.sgp) { try { sgpPinDemon(`${target.sport}:${target.id}`, out); } catch (e) { noteOnce('The demon combo could not be kept', errLine(e)); } } // (1.45: the game's first demon combo is pinned — never changed after)
       // 1.25: its summary to the user's Edge, when an Edge key is set — on its own turn, never waited on, never in the reading's way.
@@ -49813,10 +49813,10 @@ Answer with the JSON object described by the response format.`;
         render(); fgWaitElse(myKey, ck); return;
       }
       if (!keyAny()) { cur.phase = 'nokey'; if (settings.open !== false) view.open = true; render(); return; } // (1.65.2: a fold kept — every look at the game used to open it again)
-      const bud = +settings.dailyBudget || 0; // (v12sav S2: what learning mode's batches may still cost counts too — never this game's own: it is used or let go below)
+      const bud = +settings.dailyBudget || 0; // (1.80.0 S2: what learning mode's batches may still cost counts too — never this game's own: it is used or let go below)
       if (!force && (!settings.auto || spend() + hplHeld(myKey) >= bud)) {
         if (had) { cur.phase = 'done'; render(); return; } // keep showing what we have
-        const w = hplWaitWhy(myKey); // (v12sav S2: shut only by what is held for half-price readings: it waits for them here — fgWaitElse)
+        const w = hplWaitWhy(myKey); // (1.80.0 S2: shut only by what is held for half-price readings: it waits for them here — fgWaitElse)
         cur.phase = 'ready'; cur.step = !settings.auto ? 'Automatic predictions are off.' : w || "Today's budget is used up.";
         render(); if (w) fgWaitElse(myKey, ck, true); return;
       }
@@ -49829,7 +49829,7 @@ Answer with the JSON object described by the response format.`;
       }
       // (1.28) standard or deep (readPlan): a pre-game reading of a game 90+ minutes away reads more and lets Claude think longer; an in-game one never
       plan = kind === 'pre' ? readPlan(game, { kind, force, key: myKey }) : { deep: false, mode: 'standard', why: 'in-game', lead: 0 };
-      if (plan.deep && (hplGet(myKey) || hplKept(myKey)) && !hasSlot(ck)) plan = { deep: false, mode: 'standard', why: 'half', lead: plan.lead }; // (v12sav S2, the review: a game whose half-price reading is out, or its answer kept, is read standard — that one may be billed though it is stopped, and must not come on top of a deep one's price; Refresh makes the deep one as ever)
+      if (plan.deep && (hplGet(myKey) || hplKept(myKey)) && !hasSlot(ck)) plan = { deep: false, mode: 'standard', why: 'half', lead: plan.lead }; // (1.80.0 S2, the review: a game whose half-price reading is out, or its answer kept, is read standard — that one may be billed though it is stopped, and must not come on top of a deep one's price; Refresh makes the deep one as ever)
       if (plan.deep) { holdId = plan.hold = `${TAB_ID}:fg:${my}`; spendHold(holdId, plan.usd); } // (1.28 final: what it will cost is held until its calls are counted — other readings' gates see it)
       game0 = game; kind0 = kind;
       if (curRun && curRun.my === my) curRun.plan = plan;
@@ -49841,14 +49841,14 @@ Answer with the JSON object described by the response format.`;
         await sleep(2500);
         if (my !== runToken) return; // (only passed by — nothing gathered yet: never handed on, never noted as left)
         if (gameHeld(myKey)) { if (had) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = HOLD_TXT; } render(); return; } // (1.30 review: Hold pressed while it was getting ready — after the grace, before anything is read)
-        if (!had && (fgElse(myKey) || bgElse(myKey))) { cur.phase = 'ready'; cur.step = fgElse(myKey) ? ELSE_TXT : BG_ELSE_TXT; render(); fgWaitElse(myKey, ck); return; } // (v12sav S2: two tabs that waited for the same money look again in the same moment — one reads)
+        if (!had && (fgElse(myKey) || bgElse(myKey))) { cur.phase = 'ready'; cur.step = fgElse(myKey) ? ELSE_TXT : BG_ELSE_TXT; render(); fgWaitElse(myKey, ck); return; } // (1.80.0 S2: two tabs that waited for the same money look again in the same moment — one reads)
       }
       const lrun = listRun(myKey); // (1.67.0 (a): whichever of the list's games side by side is this one)
       if (lrun) { // (1.33 review) a list's reading of this game: with Claude already, it is the one kept — its own save shows it here; still gathering, it stops now (this run reads it)
         if (lrun.claude) { if (had) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = ''; } render(); return; }
         bgAbortRun(lrun, 'opened');
       }
-      if (hplGet(myKey) && kind === 'pre' && !hasSlot(ck)) { // (v12sav S2) learning mode's batch of it: an answer already there is used — finished from what it was read from while this tab has that, else kept as this reading's first step —; none yet (or no word): the game is gathered here now, and it is looked for once more right before Claude is asked
+      if (hplGet(myKey) && kind === 'pre' && !hasSlot(ck)) { // (1.80.0 S2) learning mode's batch of it: an answer already there is used — finished from what it was read from while this tab has that, else kept as this reading's first step —; none yet (or no word): the game is gathered here now, and it is looked for once more right before Claude is asked
         cur.step = HPL_LOOK_TXT; if (!had) render();
         const tk = await hplTake(myKey); if (tk) hplUse(tk);
         if (my !== runToken) return;
@@ -49929,7 +49929,7 @@ Answer with the JSON object described by the response format.`;
       if ((meRun.pauses || 0) === p0 && !meRun.paused) break;
       }
       readBusyClear();
-      if (hplGet(myKey)) { // (v12sav S2, the review) the last look, right before Claude is asked — what the gathering took was time to use: its answer there now is used (finished from what it was read from; else, kept, this reading asks only for the picks); only now is a batch still out stopped
+      if (hplGet(myKey)) { // (1.80.0 S2, the review) the last look, right before Claude is asked — what the gathering took was time to use: its answer there now is used (finished from what it was read from; else, kept, this reading asks only for the picks); only now is a batch still out stopped
         let tk = null;
         if (kind === 'pre' && !data.live && !hasSlot(ck)) { meRun.step = tag + HPL_LOOK_TXT; trayDraw(); if (scr()) { cur.step = meRun.step; workDraw(); } tk = await hplTake(myKey); if (tk) hplUse(tk); if (signal.aborted) throw cancelErr(); }
         if (tk && bgFin(myKey)) { meRun.endWhy = 'its half-price answer came back — saved from it in a moment'; if (scr()) { cur.preds = loadPreds(ck); if (showSaved()) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = BG_HERE_TXT; } render(); fgWaitElse(myKey, ck); } return; }
@@ -50034,7 +50034,7 @@ Answer with the JSON object described by the response format.`;
    *  (it carries on by itself when Real is back), a refused key, no credit or the day's budget (those need you). */
   const RETRY_MS = 60000;
   const retryOk = (m, opts, err = null) => !(opts && opts.retried) && m !== 'no-headers' && m !== 'no-key' && m !== 'cancelled' && !/invalid x-api-key|authentication|credit|billing|balance|budget|declined/i.test(String(m || ''))
-    && !(err && (err.refusal || (+err.status >= 400 && +err.status < 500 && ![408, 409, 429].includes(+err.status)) || err.schema)); // (v12sav: err.schema — asked again already) (review: a refusal or a request Claude can't take is the same a minute later — never asked again)
+    && !(err && (err.refusal || (+err.status >= 400 && +err.status < 500 && ![408, 409, 429].includes(+err.status)) || err.schema)); // (1.80.0: err.schema — asked again already) (review: a refusal or a request Claude can't take is the same a minute later — never asked again)
   /** (1.63.2 review) Another game the background read failed with Claude in the last 10 minutes — Claude itself is failing, not this game. */
   const claudeFailedElse = key => { try { const m = bgReadAll(), now = Date.now(); return Object.entries(m).some(([k, r]) => k !== key && r && r.st === 'failed' && r.why === 'claude' && !r.refusal && now - (+r.at || 0) < 10 * 60000); } catch { return true; } };
   /** (1.28) Cancel: the reading being made stops — Real's reads and Claude's calls are aborted, nothing of it is saved (a Claude step that
@@ -50055,7 +50055,7 @@ Answer with the JSON object described by the response format.`;
     // settled at the game's next sighting (settleOpen), so neither the live check nor the watch list takes it for another stage (1.28 review)
     const g = cur.key === r.key && cur.game && cur.watch && String(cur.game.id) === String(cur.watch.id) && Date.now() - (cur.gameAt || 0) < 120000 ? cur.game : null;
     declineAuto(r.key, r.group || (g ? stageOf(g) : 'open'));
-    hplLetGo(r.key, 'cancelled'); // (v12sav S2: nor does learning mode's half-price reading of it show up later)
+    hplLetGo(r.key, 'cancelled'); // (1.80.0 S2: nor does learning mode's half-price reading of it show up later)
     if (cur.key === r.key && (shown || cur.phase === 'busy')) {
       cur.preds = loadPreds(r.ck); // (nothing of this run was saved)
       if (showSaved()) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = CANCELLED_TXT; }
@@ -50869,7 +50869,7 @@ Answer with the JSON object described by the response format.`;
   let fgWaitT = 0;
   /** Opening a game another tab is reading: nothing is started here — its reading shows once that tab saves it (looked for every 5 s); if
    *  that tab's mark goes without a reading (cancelled, failed, closed), the game is looked at again as on opening.
-   *  (v12sav S2) hpl: the budget shut only by half-price readings on their way — the same wait, for as long as that is so (hplWaitWhy: its
+   *  (1.80.0 S2) hpl: the budget shut only by half-price readings on their way — the same wait, for as long as that is so (hplWaitWhy: its
    *  words on screen follow it); its own reading saved: shown; its batch gone, its tab gone, too late, or the money free: looked at again.
    *  The game's page left (cur.offPage — the panel stays on it, showPinned): the wait ends as at another game — a game you left is never read,
    *  and paid for, by itself; back on its page it is opened again (activate). */
@@ -50908,7 +50908,7 @@ Answer with the JSON object described by the response format.`;
   const bgElse = key => { const r = bgReadAll()[key]; if (!r || r.st !== 'reading' || r.by === TAB_ID) return false; if (Date.now() - (+r.at || 0) < BG_LEASE) return true; const l = bgLease(); return !!l && l.by === r.by && leaseHas(l, key) && Date.now() - (+l.at || 0) < BG_LEASE; }; // (1.43 review: or that tab's lease on it, fresh)
   const BG_ELSE_TXT = 'This game is being read in the background in another tab of Real — the reading shows here once it is saved.';
   /** 1.49: this tab's background reader has the game with Claude already (a game opened from the games list is never read twice). */
-  const bgFin = key => !!BGQ.fin && BGQ.fin.key === key && !BGQ.fin.ctl.signal.aborted; // (v12sav S2: seconds from saved, and paid for)
+  const bgFin = key => !!BGQ.fin && BGQ.fin.key === key && !BGQ.fin.ctl.signal.aborted; // (1.80.0 S2: seconds from saved, and paid for)
   const bgHereClaude = key => bgFin(key) || !!(BGQ.run && BGQ.run.claude);
   const bgHere = key => bgFin(key) || !!BGQ.run && BGQ.run.key === key && BGQ.run.src !== 'pick' && !BGQ.run.ctl.signal.aborted && (!!BGQ.run.claude || (!!browse && browse.key === key)); // (1.49 review: shown from the list, waited for while it gathers too)
   const BG_HERE_TXT = 'This game is being read in the background — the reading shows here once it is saved.';
@@ -51000,7 +51000,7 @@ Answer with the JSON object described by the response format.`;
   /** May the background read this game now? Not the game on screen (run() reads it), not one whose automatic reading was cancelled here,
    *  never one with a saved reading; per bgRead: never one saved, skipped or being read (another tab's reading left for 10 minutes is over),
    *  once more after Real failed it once. */
-  function bgMay(sport, id, by = 'together') { // (v12sav S2: by — who asks. A game whose half-price reading is out is left alone, and one it came to nothing for is skipped: never paid twice by itself — unless its answer is kept (hplKept): only the picks are left to pay; a deep reading you left (by 'left') was your own tap. 'nobatch': never sent, no room for it — only learning mode leaves it)
+  function bgMay(sport, id, by = 'together') { // (1.80.0 S2: by — who asks. A game whose half-price reading is out is left alone, and one it came to nothing for is skipped: never paid twice by itself — unless its answer is kept (hplKept): only the picks are left to pay; a deep reading you left (by 'left') was your own tap. 'nobatch': never sent, no room for it — only learning mode leaves it)
     const key = `${sport}:${id}`;
     if (by !== 'left' && hplGet(key)) return false;
     if (bgRunOf(key) || cur.key === key || declinedHas(key, 'pre') || hasSlot(cacheKey(sport, id)) || fgMarked(key)) return false; // (1.28 final: nor one the panel is reading — here or in another tab, its Claude steps included)
@@ -51030,7 +51030,7 @@ Answer with the JSON object described by the response format.`;
     if (src === 'together' && !setNow('together')) return 'games starting together off';
     if (src === 'learn' && !(setNow('learn') && setNow('learnAuto'))) return 'learning mode off';
     if (src === 'left' && !setNow('together') && !(setNow('learn') && setNow('learnAuto'))) return 'background reading off';
-    if (o.budget !== false) { const lim = (+setNow('dailyBudget') || 0) * (o.kp ? 1 : bgShare(src)), sp = spend(), hp = hplHeld(o.key); if (!(sp + (o.held === false ? hp : heldElse(BG_HOLD(), o.key)) < lim)) return sp < lim && !(sp + hp < lim) ? 'half' : 'budget'; } // (1.28 final: and the deep readings still with Claude — the panel's, another tab's; v12sav S2: 'half' — not spent, held for the half-price readings on their way: back within the hour or so; o.key: the game asked for, its own hold left out; o.kp: a half-price answer kept, only its picks left to pay: the day's whole budget, never src's share of it)
+    if (o.budget !== false) { const lim = (+setNow('dailyBudget') || 0) * (o.kp ? 1 : bgShare(src)), sp = spend(), hp = hplHeld(o.key); if (!(sp + (o.held === false ? hp : heldElse(BG_HOLD(), o.key)) < lim)) return sp < lim && !(sp + hp < lim) ? 'half' : 'budget'; } // (1.28 final: and the deep readings still with Claude — the panel's, another tab's; 1.80.0 S2: 'half' — not spent, held for the half-price readings on their way: back within the hour or so; o.key: the game asked for, its own hold left out; o.kp: a half-price answer kept, only its picks left to pay: the day's whole budget, never src's share of it)
     return '';
   }
   /** (1.28 final, round 2) Only the deep readings still with Claude keep src's gate shut: their holds — gone in a few minutes. */
@@ -51312,7 +51312,7 @@ Answer with the JSON object described by the response format.`;
    *  learnPerDay caps t (1.28 review: a Claude that failed every time — no credit, overloaded — had every game gathered and sent, the cap
    *  counting only the ones saved). */
   const bgLearnNow = () => { const b = gv('bgLearn', null) || {}, sp = b.sp && typeof b.sp === 'object' ? { ...b.sp } : {}; return b.day === today() ? { day: b.day, n: +b.n || 0, total: +b.total || 0, t: Math.max(+b.t || 0, +b.n || 0), sp } : { day: today(), n: 0, total: +b.total || 0, t: 0, sp: {} }; };
-  const bgLearnAdd = (day = null) => { const b = bgLearnNow(); if (day && day !== b.day) { b.total++; gs('bgLearn', b); return; } /* (v12sav S2: sent before midnight, saved after: it took its place yesterday) */ b.n++; b.total++; b.t = Math.max(b.t, b.n); gs('bgLearn', b); };
+  const bgLearnAdd = (day = null) => { const b = bgLearnNow(); if (day && day !== b.day) { b.total++; gs('bgLearn', b); return; } /* (1.80.0 S2: sent before midnight, saved after: it took its place yesterday) */ b.n++; b.total++; b.t = Math.max(b.t, b.n); gs('bgLearn', b); };
   /** A game taken to Claude today, read or not — 1.49: counted by its sport too (sp), for the day's plan by sport. */
   const bgLearnTry = sport => { const b = bgLearnNow(); b.t++; if (sport) b.sp[sport] = (+b.sp[sport] || 0) + 1; gs('bgLearn', b); };
   /** Learning mode's sports: the user's own — the ones with saved readings or a learner record, most readings first, 5 at most (tennis only
@@ -51359,15 +51359,15 @@ Answer with the JSON object described by the response format.`;
     }
     return al;
   }
-  /** Learning mode's next game: one starting in 20–75 minutes (v12sav S2: up to HPL_FAR while its readings go at half price), not live or over, unread, of a sport the day's plan gives a read (learnPlan),
+  /** Learning mode's next game: one starting in 20–75 minutes (1.80.0 S2: up to HPL_FAR while its readings go at half price), not live or over, unread, of a sport the day's plan gives a read (learnPlan),
    *  at or after that sport's next mark (learnTarget on its starts) — the sport most in need first, then the soonest start — while
    *  today's count is under learnPerDay. */
   async function bgNextLearn() {
-    const kj = hplKeptJob(); if (kj) return kj; // (v12sav S2: a half-price answer paid for, its reading not made — only the picks are left)
+    const kj = hplKeptJob(); if (kj) return kj; // (1.80.0 S2: a half-price answer paid for, its reading not made — only the picks are left)
     const lb = bgLearnNow(), per = Math.max(0, Math.floor(+setNow('learnPerDay') || 0)), k = lb.t;
     if (k >= per) return null; // (what it took to Claude today, read or not)
     const now = Date.now(), days = learnDays(now), day0 = localDay(now), sports = [], own = new Set(bgSports()); // (1.63.3: your own day's lists — learnDays)
-    // (v12sav S2) at half price a game is sent HPL_NEAR–HPL_FAR before its start; HPL_MAX of them out: only games nearer than that, straight
+    // (1.80.0 S2) at half price a game is sent HPL_NEAR–HPL_FAR before its start; HPL_MAX of them out: only games nearer than that, straight
     const half = hplOn(), full = half && hplAll(true).filter(e => e.st !== 'off').length >= HPL_MAX, far = !half ? 75 * 60000 : full ? HPL_NEAR - 1 : HPL_FAR;
     // (1.49 review: a sport you haven't read is asked less often — its list kept LEARN_SLATE_TTL, and one with no game still to come — an
     //  empty one, off-season — for the rest of its day: every sport's list every 20 minutes was ten times 1.48's requests)
@@ -51403,7 +51403,7 @@ Answer with the JSON object described by the response format.`;
   }
 
   /* ================================================================== */
-  /*  v12sav S2 — learning mode's own readings at half price (the owner, */
+  /*  1.80.0 S2 — learning mode's own readings at half price (the owner, */
   /*  Dec 23 2026, asked "Do you approve both savings?" of "Half-price   */
   /*  learning-mode readings. These would go through the batches, for    */
   /*  learning mode's extra games only. You'd get them later, usually    */
@@ -51457,7 +51457,7 @@ Answer with the JSON object described by the response format.`;
     const e = { v: 1, key: r.key, sport: r.sport, id: r.id, label: r.label, start, st: 'post', b: null, cid: rvbCid(`${r.key}:${now.toString(36)}`), kp: null, m: model, at: now, ...hplEst(body, model), by: TAB_ID, hb: now, nx: 0, day: bgLearnNow().day, nw: String(news || '').slice(0, 64) };
     if (spend() + heldElse(BG_HOLD()) + e.est > (+setNow('dailyBudget') || 0)) { const x = new Error('no room left in today\'s budget'); x.hpl = 'budget'; throw x; } // (never straight: that is twice the price)
     if (!hplPut(e)) return null; // (it couldn't be followed)
-    hplMem.set(r.key, { body }); // (v12sav: the request, to go again at the version below should its model be the one refused)
+    hplMem.set(r.key, { body }); // (1.80.0: the request, to go again at the version below should its model be the one refused)
     r.step = 'Sending it to Claude at half price'; bgDraw();
     const p = hplPost(e, body); p.catch(() => {}); // (stopped meanwhile — opened, taken by a list: hplPost sees to what it made)
     const j = await Promise.race([p, r.dead.then(() => null)]);
@@ -51465,7 +51465,7 @@ Answer with the JSON object described by the response format.`;
     if (!j) { r.step = READ_TXT; bgDraw(); } // (straight after all)
     return j;
   }
-  /** (v12sav, the models) The same request for another version of its kind: the model and the effort said for it, nothing else — a learning reading names none of its own. */
+  /** (1.80.0, the models) The same request for another version of its kind: the model and the effort said for it, nothing else — a learning reading names none of its own. */
   const hplFor = (body, id) => { const { effort, ...oc } = body.output_config || {}, said = effortSaid(id); return { ...body, model: id, output_config: { ...oc, ...(said ? { effort: said } : {}) } }; };
   /** A half-price reading that came back with none for a reason of its version's (refused, declined on its trial, its schema's rate limit): out again at
    *  nx, while there is time — the game's one place in the day's count, its hold and what it was read from as they were. → true: on its way. */
@@ -51495,11 +51495,11 @@ Answer with the JSON object described by the response format.`;
           hplPut(e); if (off) hplCancel(e);
           return e;
         } catch (x) {
-          const bad = modelFault(x, e.m), nx = bad ? modelRest(e.m, bad, x) : null; // (v12sav: the model's own failure — never the key's, never the batches': on at once at the version below)
+          const bad = modelFault(x, e.m), nx = bad ? modelRest(e.m, bad, x) : null; // (1.80.0: the model's own failure — never the key's, never the batches': on at once at the version below)
           if (nx && (hplGet(e.key) || {}).st === 'post') { body = hplFor(body, nx); e.m = nx; hplPut(e); const M = hplMem.get(e.key); if (M) M.body = body; continue; }
           if (bad) { gone(); throw nx ? x : modelErr(e.m, bad, x); } // (nx: stopped meanwhile)
           const st1 = () => (hplGet(e.key) || {}).st === 'post';
-          if (x && x.compile && st1()) { // (v12sav: a schema's rate limit — one wait, then this one at the version below)
+          if (x && x.compile && st1()) { // (1.80.0: a schema's rate limit — one wait, then this one at the version below)
             const lo = modelNow(kindOf(e.m), e.m);
             if (lo && t > 0) { body = hplFor(body, lo); e.m = lo; hplPut(e); const M = hplMem.get(e.key); if (M) M.body = body; continue; }
             if (t < 2) { await sleep(t++ ? 20000 : 5000); continue; }
@@ -51544,7 +51544,7 @@ Answer with the JSON object described by the response format.`;
     const M = c.st === 'out' ? hplMem.get(key) : null; hplMem.delete(key);
     let json = null; if (msg.stop_reason !== 'refusal' && msg.stop_reason !== 'max_tokens' && msg.stop_reason !== SCHEMA_STOP) { try { json = answerJson(msg.content); } catch { json = null; } }
     if (!(json && json.winner)) json = null;
-    const bad = json ? false : modelBad(c.m, { [SCHEMA_STOP]: 'schema', max_tokens: 'cut', refusal: 'declined' }[msg.stop_reason] || 'unreadable'), no = msg.stop_reason === 'refusal' && !bad; // (v12sav: a new version's trial — counted against it alone; no: the game was turned down, for good)
+    const bad = json ? false : modelBad(c.m, { [SCHEMA_STOP]: 'schema', max_tokens: 'cut', refusal: 'declined' }[msg.stop_reason] || 'unreadable'), no = msg.stop_reason === 'refusal' && !bad; // (1.80.0: a new version's trial — counted against it alone; no: the game was turned down, for good)
     if (msg.stop_reason === SCHEMA_STOP) modelBroke(c.m); else modelWhole(c.m, msg);
     const own = r1Live(key); // (a first step of the game's own reading, deep or fresher: never overwritten by one that came late)
     if (json && kindOf(c.m) === modelKind() && !(own && !own.hp) && !hasSlot(cacheKey(c.sport, c.id)) && +c.start - Date.now() >= 3 * 60000) { try { const g = JSON.parse(JSON.stringify(json)); if (PRD_LG[c.sport] && !PRD_LG[c.sport].some(p => p[0] === 'Q')) prdGate(g, c.sport); r1Keep(`${key}|pre`, JSON.stringify(g), c.m, false, c.nw || '', { hp: 1, at: +c.at, start: +c.start, label: c.label }); } catch { /* finished from memory, or read again */ } }
@@ -51629,7 +51629,7 @@ Answer with the JSON object described by the response format.`;
     const c = hplGet(key); if (!c || c.b !== e.b || c.st === 'use' || c.by !== TAB_ID) return; // (settled meanwhile)
     if (a.wait) { if (c.st === 'off' && !c.cx) hplCancel(c); return; }
     const bad = a.msg ? null : modelFault(rvbErr(a), c.m);
-    if (bad && hplAgain(c, modelRest(c.m, bad, rvbErr(a)))) return; // (v12sav: the model's own failure says nothing of the batches: out again at the version below)
+    if (bad && hplAgain(c, modelRest(c.m, bad, rvbErr(a)))) return; // (1.80.0: the model's own failure says nothing of the batches: out again at the version below)
     if (a.compile && (+c.sq || 0) < 2 && hplAgain(c, c.sq ? modelNow(kindOf(c.m), c.m) : c.m, { sq: (+c.sq || 0) + 1 })) return; // (…nor does a schema's rate limit: once more, then this one at the version below)
     if (a.msg && a.msg.stop_reason === 'refusal' && c.st === 'out' && !hplRead(key) && modelBad(c.m, 'declined')) { // (a version on trial that declined: counted against it; the game goes on at the one in use while the budget takes it)
       const half = usageCost(a.msg.usage, c.m) * 0.5, nx = modelNow(kindOf(c.m), c.m);
@@ -51703,7 +51703,7 @@ Answer with the JSON object described by the response format.`;
     r.dead = new Promise(res => signal.addEventListener('abort', res, { once: true }));
     let st = null, why = null, out = null, renew = 0, again = false, held = false, perm = false, refused = false, realF = false;
     const prev0 = bgReadAll()[key] || null, prev = prev0 && prev0.pf && prev0.by === TAB_ID ? prev0.pfPrev || null : prev0; // (put back when this try turns out not to be an attempt — 1.56 review: the record before the list's read-ahead marked it)
-    const kp = (src === 'learn' || src === 'together') && !!hplKept(key); // (v12sav S2: taken up for the half-price answer kept for it — read for its picks alone, or not at all — so whatever share of the day src has: bgGate's kp)
+    const kp = (src === 'learn' || src === 'together') && !!hplKept(key); // (1.80.0 S2: taken up for the half-price answer kept for it — read for its picks alone, or not at all — so whatever share of the day src has: bgGate's kp)
     r.kp = kp;
     bgMark(key, { st: 'reading', why: null, src, group: job.group || null, pf: null, pfPrev: null, ...(kp ? { hp: 1 } : {}) });
     bgDraw(true);
@@ -51718,9 +51718,9 @@ Answer with the JSON object described by the response format.`;
       if (hasSlot(ck)) { st = 'skipped'; why = 'read'; return null; }
       // (1.28: games starting together, and a deep reading you left, read deep 90+ minutes before the start — as run() would; learning mode never)
       const plan = lr ? readPlan(game, { kind: 'pre', share: bgShare(src), hold: hk, bg: true, key }) : src === 'together' || src === 'left' ? readPlan(game, { kind: 'pre', share: bgShare(src), hold: BG_HOLD(), bg: src !== 'left' }) : null; // (1.67.0 (a): a list game's own hold — the others in flight counted)
-      if (plan && plan.deep && (hplGet(key) || hplKept(key))) Object.assign(plan, { deep: false, mode: 'standard', why: 'half' }); // (v12sav S2, the review: as run()'s — a game whose half-price reading is out, or its answer kept, is read standard)
+      if (plan && plan.deep && (hplGet(key) || hplKept(key))) Object.assign(plan, { deep: false, mode: 'standard', why: 'half' }); // (1.80.0 S2, the review: as run()'s — a game whose half-price reading is out, or its answer kept, is read standard)
       r.deep = !!(plan && plan.deep) && !kp;
-      let tk = null, M = null; // (v12sav S2) your list, or a deep reading you left, reads a game whose half-price reading is out: an answer already there is used — M: what it was read from, still in this tab, so only the picks are left —, else it is looked for once more right before Claude is asked, and let go only then
+      let tk = null, M = null; // (1.80.0 S2) your list, or a deep reading you left, reads a game whose half-price reading is out: an answer already there is used — M: what it was read from, still in this tab, so only the picks are left —, else it is looked for once more right before Claude is asked, and let go only then
       const look = async () => {
         if (src === 'learn' || M || !hplGet(key)) return false;
         bgStep(r, HPL_LOOK_TXT); const T = await hplTake(key); if (T) hplUse(T); /* (this run has the game: nothing is finished beside it) */ if (signal.aborted) throw cancelErr();
@@ -51750,7 +51750,7 @@ Answer with the JSON object described by the response format.`;
       for (const t0 = Date.now(); !signal.aborted && !r.paid && bgHeldOnly(src, key, kp) && Date.now() - t0 < BG_WAIT;) { r.heldWait = true; bgStep(r, 'Gathered — waiting for another reading with Claude'); await Promise.race([sleep(1000), r.dead]); }
       r.heldWait = false;
       if (signal.aborted) throw cancelErr();
-      if (await look()) return null; if (M) data = M.data; // (v12sav S2: the last look)
+      if (await look()) return null; if (M) data = M.data; // (1.80.0 S2: the last look)
       // (1.28 review) collect()'s game is its first look, made when the gathering began — and a gathering can outlast the time to the start
       // (the panel's reads first, another tab's, a hidden tab's slow timers): the clock decides too. Within 3 minutes of the start, or past it:
       // no Claude call — a reading made after the start would be saved as a pre-game one.
@@ -51763,7 +51763,7 @@ Answer with the JSON object described by the response format.`;
       else if (!(lr ? (r.step = 'Claude is reading the game (no odds)', bgLeaseList(true)) : bgLeaseTake(key, 'Claude is reading the game (no odds)'))) bgAbortRun(r, 'lease');
       else if (bgGate(src, { sign: false, key, budget: !r.paid, kp })) bgAbortRun(r, bgHeldOnly(src, key, kp) ? 'held' : 'off');
       if (signal.aborted) throw cancelErr();
-      if (src !== 'learn') hplLetGo(key, src); // (v12sav S2: its batch still out — stopped only now, as Claude is asked here)
+      if (src !== 'learn') hplLetGo(key, src); // (1.80.0 S2: its batch still out — stopped only now, as Claude is asked here)
       for (const k of BG_SETS) setNow(k);
       r.claude = true;
       if (src === 'learn' && !kp) bgLearnTry(sport); // (kp: its place was taken when it was sent)
@@ -51773,10 +51773,10 @@ Answer with the JSON object described by the response format.`;
       renew = setInterval(() => { try { if (signal.aborted) return; if (lr) bgLeaseList(true); else bgLeaseTake(key, r.step); bgMark(key, { st: 'reading', why: null, src, group: job.group || null }); } catch { /* the next step renews it */ } }, BG_LEASE_RENEW);
       const res = await readingSteps({ target: { id, sport }, kind: 'pre', game: M ? M.game : game, data, predsThen: { ...loadPreds(ck) }, opts: {}, signal, myKey: key, readAt: M ? M.readAt : Date.now(), atHalf: false, bg: true, label: r.label, ...(r.deep ? { plan } : {}),
         ...(M ? { madeAt: +tk.e.at, paid: { json: tk.json, cost: tk.half, model: tk.e.m, first: M.first, at: +tk.e.at } } : {}),
-        hold: hk, share: kp ? 1 : bgShare(src), ...(kp ? { must: true } : {}), ...(src === 'learn' && !kp && job.half && hplOn() && start2 - Date.now() >= HPL_MIN ? { batch: (body, model) => hplSend(body, model, r, start2, r1News(data, sport)) } : {}), // (v12sav S2: learning mode's own game, at half price)
-        ...(lr ? { burst: { more: () => multiMore(r), until: start2 - MULTI_LEAD, say: on => bgStep(r, on ? BST_TXT : READ_TXT), sent: () => { r.sent = true; } } } : {}), // (v12sav S1: its instructions shared with the list's other games)
+        hold: hk, share: kp ? 1 : bgShare(src), ...(kp ? { must: true } : {}), ...(src === 'learn' && !kp && job.half && hplOn() && start2 - Date.now() >= HPL_MIN ? { batch: (body, model) => hplSend(body, model, r, start2, r1News(data, sport)) } : {}), // (1.80.0 S2: learning mode's own game, at half price)
+        ...(lr ? { burst: { more: () => multiMore(r), until: start2 - MULTI_LEAD, say: on => bgStep(r, on ? BST_TXT : READ_TXT), sent: () => { r.sent = true; } } } : {}), // (1.80.0 S1: its instructions shared with the list's other games)
         onStep: s => bgStep(r, s), extra: { auto: src, ...(M ? { hpAt: Date.now() } : {}), ...(job.groupStart ? { autoWith: +job.groupStart } : {}), ...(lr && job.group ? { autoList: String(job.group).replace(/^multi:/, '') } : {}) }, beforeSave: () => signal.aborted || hasSlot(ck) });
-      if (res && res.batched) { // (v12sav S2) gone out: what it was gathered from waits in this tab for the answer (hplTick)
+      if (res && res.batched) { // (1.80.0 S2) gone out: what it was gathered from waits in this tab for the answer (hplTick)
         if (signal.aborted || !hplMem.has(key)) { hplLetGo(key, r.why || 'off'); if (signal.aborted) throw cancelErr(); st = 'skipped'; why = 'batch'; return null; }
         hplMem.set(key, { ...hplMem.get(key), data, game, first: res.first, readAt: Date.now(), label: r.label }); st = 'batch'; return null;
       }
@@ -51792,7 +51792,7 @@ Answer with the JSON object described by the response format.`;
         const w = r.why;
         if (w === 'opened' || w === 'stopped') { st = 'skipped'; why = w; }
         else { st = null; again = w === 'nosign' || w === 'wait' || w === 'lease' || w === 'taken' || w === 'held'; } // (another tab took over; a setting, the key or the budget said no; Real's sign-in went: not an attempt — it may be read later, its record as it was)
-      } else if (e && e.hpl) { st = 'skipped'; why = e.hpl === 'kept' ? 'batch' : 'nobatch'; if (e.hpl === 'kept') r1Drop(`${key}|pre`); // (v12sav S2: no room in the budget for it at half price — never at the whole one; kept: a player's status moved since its answer was made — learning mode and the games starting with yours leave it, never read whole by themselves)
+      } else if (e && e.hpl) { st = 'skipped'; why = e.hpl === 'kept' ? 'batch' : 'nobatch'; if (e.hpl === 'kept') r1Drop(`${key}|pre`); // (1.80.0 S2: no room in the budget for it at half price — never at the whole one; kept: a player's status moved since its answer was made — learning mode and the games starting with yours leave it, never read whole by themselves)
       } else {
         const m = String(e && e.message || e);
         if (m === 'no-key') { st = null; again = true; }
@@ -51810,7 +51810,7 @@ Answer with the JSON object described by the response format.`;
       r.collecting = false;
       if (renew) clearInterval(renew);
       const was = bgReadAll()[key];
-      if (st === null && src === 'learn' && hplGet(key)) { st = 'skipped'; why = 'batch'; } // (v12sav S2: stopped as it went out — it may be paid for: never sent again)
+      if (st === null && src === 'learn' && hplGet(key)) { st = 'skipped'; why = 'batch'; } // (1.80.0 S2: stopped as it went out — it may be paid for: never sent again)
       if (st === null) {
         bgPut(key, prev);
         // (1.28 final) …and the job goes back where it came from (bgNextLeft / bgNextTogether took it off): Real's sign-in back, the lease
@@ -51857,11 +51857,11 @@ Answer with the JSON object described by the response format.`;
       bgPicking = true;
       let job = null, jobs = [];
       try {
-        { const g = bgGate('pick'); if (!g || (/^(budget|half)$/.test(g) && hplHeld() > 0)) jobs = multiTake(); } // (v12sav S2: shut by what is held — multiTake asks for each game, its own hold left out) // (1.33: your games lists first — they need no automatic readings; 1.67.0 (a): up to multiPar() of their games at once)
+        { const g = bgGate('pick'); if (!g || (/^(budget|half)$/.test(g) && hplHeld() > 0)) jobs = multiTake(); } // (1.80.0 S2: shut by what is held — multiTake asks for each game, its own hold left out) // (1.33: your games lists first — they need no automatic readings; 1.67.0 (a): up to multiPar() of their games at once)
         if (!jobs.length && !BGQ.lr.size && setNow('auto')) {
           if (BGQ.left.length) { const w = bgGate('left'); if (!w) job = bgNextLeft(); else if (w === 'background reading off' || w === 'automatic readings off') BGQ.left = []; } // (a deep reading you left first)
           if (!job && !bgGate('together')) { await bgFind(); job = bgNextTogether(); }
-          if (!job && !BGQ.queue.length) job = !bgGate('learn') ? await bgNextLearn() : !bgGate('learn', { kp: true }) ? hplKeptJob() : null; // (v12sav S2, its third look: learning mode's half of the day spent — a half-price answer kept is finished all the same)
+          if (!job && !BGQ.queue.length) job = !bgGate('learn') ? await bgNextLearn() : !bgGate('learn', { kp: true }) ? hplKeptJob() : null; // (1.80.0 S2, its third look: learning mode's half of the day spent — a half-price answer kept is finished all the same)
         }
       } finally { bgPicking = false; }
       if (jobs.length) { // (1.67.0 (a): the list's games started together — each its own run; the tick waits for them all, the next tick adds more as they end)
@@ -51952,7 +51952,7 @@ Answer with the JSON object described by the response format.`;
         : (start && start <= (stopAt || now)) || (br && br.st === 'skipped' && /^(live|ended|started|soon)$/.test(br.why || '')) ? 'not read — it started first'
         : gameHeld(key) || (br && br.st === 'skipped' && br.why === 'held') ? 'not read — on hold' // (1.30: the game's Hold switch)
         : stopAt || (br && br.st === 'skipped' && br.why === 'stopped') ? 'not read — stopped'
-        : hplComing(key, now) ? 'waiting — its half-price answer is on its way' // (v12sav S2: learning mode sent it — it is left to come back)
+        : hplComing(key, now) ? 'waiting — its half-price answer is on its way' // (1.80.0 S2: learning mode sent it — it is left to come back)
         : br && br.st === 'skipped' && br.why === 'batch' && !hplKept(key, now) ? (hplGet(key) ? 'not read — its half-price reading was let go' : 'not read — its half-price reading came to nothing') // (kept: only its picks are left — it waits as any)
         : br && ((br.st === 'skipped' && !/^(nobatch|batch)$/.test(br.why || '')) || (br.st === 'failed' && !(br.why === 'real' && (+br.n || 0) < 2))) ? 'not read'
         : gate ? `not read — ${BG_OFF_TXT[gate] || gate}`
@@ -53275,7 +53275,7 @@ Answer with the JSON object described by the response format.`;
     const id = `${c.key}|${c.out && c.out.at}`, hid = `op2:${id}`;
     try {
       if (setNow('second') !== true || !c.out || !c.out.deep || c.out.live || c.out.kind !== 'pre' || c.tag === 'learn' || INDIVIDUAL.has(c.sport) || !keyAny() || op2Busy.has(id)) return false;
-      const pin = { id: modelKeep(c.out.model) }; // (v12sav: the version that made the first)
+      const pin = { id: modelKeep(c.out.model) }; // (1.80.0: the version that made the first)
       const usd = deepCost(pin.id) * OP2_SHARE;
       if (spend() + heldElse(hid) + usd > (+setNow('dailyBudget') || 0)) { patchOp2(c, { at: Date.now(), skip: 'budget' }); return false; }
       op2Busy.add(id); spendHold(hid, usd); // (review: held while it is with Claude — the next reading's gate, and another second opinion's, count it)
@@ -54383,14 +54383,14 @@ Answer with the JSON object described by the response format.`;
     if (r.st === 'failed' && r.why === 'real' && r.rf) return multiRealAgain(r) && Date.now() >= multiRealAt(r); // (1.70.8: Real failing it — again on a back-off, MULTI_REAL_BACK; review of the reads, F4: only a failure that is Real's)
     if (r.st === 'failed') return (r.why === 'real' || (r.why === 'claude' && !r.perm)) && (+r.n || 0) < 2 && Date.now() - (+r.at || 0) >= (r.why === 'claude' ? RETRY_MS : MULTI_REAL_WAIT); // (1.63.2 / 1.70.5's: twice at most) // (1.63.2: Claude failing it — once more, a minute later, from what Claude already sent)
     if (r.st === 'reading') return r.by !== TAB_ID && Date.now() - (+r.at || 0) > BG_LEASE; // (1.63: renewed every minute while it runs — a page gone stops renewing it; the 10 minutes held a reloaded list that long)
-    if (r.st === 'batch') return true; // (v12sav S2: learning mode sent it at half price — your list reads it now, and the batch is let go: bgReadOne)
+    if (r.st === 'batch') return true; // (1.80.0 S2: learning mode sent it at half price — your list reads it now, and the batch is let go: bgReadOne)
     if (r.st === 'skipped') return /^(opened|stopped|held|batch|nobatch)$/.test(r.why || '');
     return false;
   }
   const multiStopped = s => !!s.stop; // (1.33 review: the stored list — every Stop writes s.stop, every Resume deletes it, in any tab)
   /** The next game a list holds to read: across the lists not stopped, the one starting soonest (1.33 review: never in tap order — a far
    *  game's deep reading kept tonight's waiting past their start) — not read yet, MULTI_LEAD+ from its start. */
-  function multiNext(skip = null, only = null) { // (v12sav S2: only — of these games alone)
+  function multiNext(skip = null, only = null) { // (1.80.0 S2: only — of these games alone)
     const now = Date.now(), seen = new Set(skip || []); // (1.56: skip — the game being read, when the next one is gathered ahead)
     let best = null;
     for (const s of multiAll().sort((a, b) => (+a.made || 0) - (+b.made || 0))) {
@@ -54451,7 +54451,7 @@ Answer with the JSON object described by the response format.`;
     try {
       if (BGQ.run) return out;
       const par = multiPar(), skip = new Set(BGQ.lr.keys()); // (the one read ahead at one at a time: taken up as before — bgPfTake)
-      const only = hplHeld() > 0 && /^(budget|half)$/.test(bgGate('pick', { sign: false })) ? new Set(hplAll().map(e => e.key)) : null; // (v12sav S2: the budget shut, by what is held among others — only a game whose own half-price reading is out may still go: that hold is none of its own way)
+      const only = hplHeld() > 0 && /^(budget|half)$/.test(bgGate('pick', { sign: false })) ? new Set(hplAll().map(e => e.key)) : null; // (1.80.0 S2: the budget shut, by what is held among others — only a game whose own half-price reading is out may still go: that hold is none of its own way)
       while (BGQ.lr.size + out.length < par) {
         const j = multiNext(skip, only); if (!j) break; skip.add(j.key);
         if (only && bgGate('pick', { sign: false, key: j.key })) continue;
@@ -54551,7 +54551,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** Why a list's games wait (bgGate's reasons). */
   const MULTI_OFF_TXT = { 'no key': 'no API key in ⚙', 'key refused': 'the API key was refused', budget: "today's budget is spent — raise it in ⚙ and the list carries on", half: "what is left of today's budget is held for half-price readings — the list carries on once they are back, usually within the hour" };
-  /** (v12sav S2) The lists' gate for one game: shut only by what is held for half-price readings, its own hold is left out. */
+  /** (1.80.0 S2) The lists' gate for one game: shut only by what is held for half-price readings, its own hold is left out. */
   const multiGateOf = (gate, key) => (gate === 'half' && hplGet(key) ? bgGate('pick', { sign: false, held: false, key }) : gate);
   /** A list's games, each with its reading (multiRec) or its state: being read (here, in another tab, in the panel), waiting, not read —
    *  it started first / the reading failed / stopped / why the reader can't. */
@@ -54626,7 +54626,7 @@ Answer with the JSON object described by the response format.`;
     mxqMemo = { sig, at: now, v };
     return v;
   }
-  /** (v12sav S1) How many more of the lists' games will send the same instructions soon enough to read them where this one's call left them:
+  /** (1.80.0 S1) How many more of the lists' games will send the same instructions soon enough to read them where this one's call left them:
    *  the games in flight that haven't sent theirs (not stopped, none whose first step is kept), and those queued whose turn comes before
    *  their start (mxQueue) within the hour, and fits today's budget with every reading in flight counted. Deep and standard readings ask
    *  at different efforts: only its own kind counts. */

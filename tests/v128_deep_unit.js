@@ -127,7 +127,7 @@ const bodyOf = c => JSON.parse(c.req.data);
       { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5' } }, { src, setTimeout: () => 0,
         claude: (body, req) => { got.push({ data: req.data, timeout: req.timeout, progress: typeof req.onprogress, headers: JSON.stringify(req.headers), url: req.url, method: req.method }); return READ; } });
       return call(S).then(() => { const tok = s => { let t = s; for (const [k, v] of [['READING_SYSTEM', S.READING_SYSTEM], ['PICKS_SYSTEM', S.PICKS_SYSTEM], ['READING_SCHEMA', S.READING_SCHEMA], ['PICKS_SCHEMA', S.PICKS_SCHEMA]]) t = t.split(JSON.stringify(typeof v === 'string' ? v : JSON.stringify(v)).slice(1, -1)).join(`<${k}>`).split(JSON.stringify(v)).join(`<${k}>`); return t; };
-        return got.map(g => ({ ...g, norm: tok(M56(g.data)) })); }); }; // (v12sav: M56 — 610e154's request as the newest models are asked: the model's name and the level it had said)
+        return got.map(g => ({ ...g, norm: tok(M56(g.data)) })); }); }; // (1.80.0: M56 — 610e154's request as the newest models are asked: the model's name and the level it had said)
     const STD = { deep: false, mode: 'standard', why: 'soon', lead: 60 * 60000, game: preGame(1, 60), names: NAMES, onStage: undefined, onProgress: undefined }; // (what readingSteps hands a standard reading's askClaude)
     const LIVE = { deep: false, mode: 'standard', why: 'in-game', lead: 0, game: liveGame(1), names: NAMES, onStage: undefined, onProgress: undefined };
     const MODEL = { pre: { a: 104, h: 113, final: 217 }, keys: ['IND', 'CLE'] }; // (basketball's scoring model: the blend moves the total — its tables have no period_points here)
@@ -138,7 +138,7 @@ const bodyOf = c => JSON.parse(c.req.data);
     const ME = require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
     for (const [what, nowCall, oldCall] of cases) {
       const now = await capture(ME, what.startsWith('a blended') ? S => { return nowCall(S); } : nowCall);
-      check(`${what}: two calls, no stream, the effort Sonnet took by itself (high — said since v12sav: the newest one's own default is lower), max_tokens 30000 / 24000, 8 minutes each, no progress handler`, now.length === 2 && now.every(c => !/"stream"|"thinking"/.test(c.data) && JSON.parse(c.data).output_config.effort === 'high' && c.timeout === 480000 && c.progress === 'undefined') && JSON.parse(now[0].data).max_tokens === 30000 && JSON.parse(now[1].data).max_tokens === 24000
+      check(`${what}: two calls, no stream, the effort Sonnet took by itself (high — said since 1.80.0: the newest one's own default is lower), max_tokens 30000 / 24000, 8 minutes each, no progress handler`, now.length === 2 && now.every(c => !/"stream"|"thinking"/.test(c.data) && JSON.parse(c.data).output_config.effort === 'high' && c.timeout === 480000 && c.progress === 'undefined') && JSON.parse(now[0].data).max_tokens === 30000 && JSON.parse(now[1].data).max_tokens === 24000
         && Object.keys(JSON.parse(now[0].data)).join() === 'model,max_tokens,system,messages,output_config' && Object.keys(JSON.parse(now[0].data).output_config).join() === 'format,effort', now.map(c => Object.keys(JSON.parse(c.data))));
       if (OLD) {
         const old = await capture(OLD, oldCall);
@@ -169,7 +169,7 @@ const bodyOf = c => JSON.parse(c.req.data);
     for (const [model, want, at = model] of [['claude-haiku-5-5', 'high'], ['claude-opus-5-5', 'xhigh', O56]]) {
       const H = await tab({ settings: { model } });
       await H.S.askClaude('BRIEFING', 'LINES', 'LOGS', false, 'nba', () => {}, [], null, [], null, { deep: true, game: preGame(1), names: NAMES });
-      check(`…${model}: the reading at effort ${want}, the picks at high`, bodyOf(H.claude[0]).output_config.effort === want && bodyOf(H.claude[1]).output_config.effort === 'high' && bodyOf(H.claude[0]).model === at, // (v12sav: at — ⚙ keeps the kind, the call its newest version)
+      check(`…${model}: the reading at effort ${want}, the picks at high`, bodyOf(H.claude[0]).output_config.effort === want && bodyOf(H.claude[1]).output_config.effort === 'high' && bodyOf(H.claude[0]).model === at, // (1.80.0: at — ⚙ keeps the kind, the call its newest version)
         bodyOf(H.claude[0]).output_config);
     } }
 
@@ -242,7 +242,7 @@ const bodyOf = c => JSON.parse(c.req.data);
       check('an in-game reading is never asked again (a retried in-game reading would be stale — Refresh is there)', e && e.status === 529 && R.claude.length === 1, R.claude.length); }
     { const R = await tab({ claude: (k, b, R) => (R.claude.length === 1 ? { __status: 529 } : READ) }); R.fast = new Set([5000, 20000]);
       const res = await R.S.askClaude('B', 'L', 'G', false, 'nba', () => {}, [], null, [], null, { deep: false, game: preGame(1, 60), names: NAMES });
-      check('…a standard pre-game reading is (its request unchanged: no stream, the level a standard one has — v12sav: said, high)', !!res.pred && R.claude.length === 3 && R.claude[0].req.data === R.claude[1].req.data && !/"stream"/.test(R.claude[0].req.data) && bodyOf(R.claude[0]).output_config.effort === 'high', R.claude.length); } }
+      check('…a standard pre-game reading is (its request unchanged: no stream, the level a standard one has — 1.80.0: said, high)', !!res.pred && R.claude.length === 3 && R.claude[0].req.data === R.claude[1].req.data && !/"stream"/.test(R.claude[0].req.data) && bodyOf(R.claude[0]).output_config.effort === 'high', R.claude.length); } }
 
   // ---- 5. blendCarry: the repro (map3-time §3) — the blend carried into the tables that hang on the score
   { const R = await tab({ claude: (kind, b) => (kind === 'read' ? { summary: 's', winner: { team: 'RMA', win_probability: 58, projected_score: 'RMA 1.9 - RSO 1.1' }, projected_points: { away: 1.1, home: 1.9 },

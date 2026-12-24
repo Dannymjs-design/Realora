@@ -41,7 +41,7 @@ const tab = async (o = {}) => {
     R.calls++; R.flight++; R.max = Math.max(R.max, R.flight); try { R.seen.push({ flight: R.flight, held: Object.keys(st.spendHeld || {}), lease: st.bgLease ? JSON.parse(JSON.stringify(st.bgLease)) : null }); } catch { /* the record only */ }
     let over = false; const end = () => { if (over) return false; over = true; R.flight--; return true; };
     if (R.status) { const s0 = R.status; R.status = null; setTimeout(() => { if (end()) o2.onload({ status: s0, responseHeaders: '', responseText: JSON.stringify({ error: { message: 'Overloaded' } }) }); }, 5); return { abort() { if (end() && o2.onabort) o2.onabort(); } }; }
-    if (o2.onprogress) setTimeout(() => { if (!over) o2.onprogress({ status: 200, responseText: 'event: message_start\ndata: {"type":"message_start"}\n\n' }); }, 2); // (v12sav S1: an answer that begins says so, as Tampermonkey does for a streamed call — the list's other games wait for that, then go)
+    if (o2.onprogress) setTimeout(() => { if (!over) o2.onprogress({ status: 200, responseText: 'event: message_start\ndata: {"type":"message_start"}\n\n' }); }, 2); // (1.80.0 S1: an answer that begins says so, as Tampermonkey does for a streamed call — the list's other games wait for that, then go)
     if (!R.hold) setTimeout(() => { if (end()) o2.onload({ status: 200, responseText: JSON.stringify({ stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify(READ) }] }) }); }, 40);
     return { abort() { if (end() && o2.onabort) o2.onabort(); } };
   };

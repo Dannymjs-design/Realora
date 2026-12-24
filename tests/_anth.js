@@ -1,4 +1,4 @@
-// A stand-in Anthropic for the two savings' tests (v12sav_unit.js): /v1/messages (answers whole or streamed, its prompt cache, its bill)
+// A stand-in Anthropic for the two savings' tests (v1800_unit.js): /v1/messages (answers whole or streamed, its prompt cache, its bill)
 // and /v1/messages/batches (made, looked at, answered, stopped). Nothing leaves the machine; every figure is made up.
 //   const A = anth({ answer: (kind, body) => object, begin: 5, end: 30, progress: true });  load(…, { gm: A.gm })
 // The cache is Anthropic's rule: a marked prompt can be read back only once the answer of the call that wrote it has begun — two marked
@@ -17,7 +17,7 @@ function sse(text, usage, model, stop = 'end_turn') {
 }
 function anth(o = {}) {
   const A = { calls: [], batches: new Map(), posts: 0, gets: 0, cancels: [], usd: 0, flight: 0, max: 0, begin: o.begin ?? 5, end: o.end ?? 30, progress: o.progress !== false, out: { read: 9000, picks: 3000, review: 2000 }, fail: [], onCall: null, refuse: o.refuse || null, stop: o.stop || null, models: o.models || null, content: o.content || null, lists: [], cache: new Map() };
-  // (v12sav, the models) A.refuse(model, kind, body, how) → { status, message, type }: a request Anthropic turns down for good — not billed (how: 'straight' | 'batch');
+  // (1.80.0, the models) A.refuse(model, kind, body, how) → { status, message, type }: a request Anthropic turns down for good — not billed (how: 'straight' | 'batch');
   // A.stop(kind, body, n) → a stop_reason of its own ('schema_enforcement_failed': billed, its text cut short), n: the calls of that kind before it;
   // …its error may carry details ({ error_code }) and headers; A.content(kind, body, text) → the answer's blocks, when it is more than the one
   // A.models: its list — [{ id, … }] — or a function → { status, message } | { data }; A.lists: when it was asked for, and by which key

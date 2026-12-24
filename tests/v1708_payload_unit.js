@@ -30,7 +30,7 @@ process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
-const { M56 } = require('./_models'); // (v12sav: the newest models — an older build's request with the new model's name, the level it had said, and the review's room; nothing else)
+const { M56 } = require('./_models'); // (1.80.0: the newest models — an older build's request with the new model's name, the level it had said, and the review's room; nothing else)
 const { V1790S, V1790U } = require('./_v1790'); // (1.79.0: the owner's four approved wording items put back — the review's system prompt, SCORING MODEL's two sentences, HOME & ROAD SCORING's no-model heading; tests/v1790_payload_unit.js asserts each)
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');

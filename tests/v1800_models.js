@@ -1,7 +1,7 @@
-// The newest models (v12sav), on a real page: a newer version of the kind in ⚙ from found to used — the panel looks at Anthropic's list by itself
+// The newest models (1.80.0), on a real page: a newer version of the kind in ⚙ from found to used — the panel looks at Anthropic's list by itself
 // (once), the next standard reading tries it, it is used and said once on screen — and ⚙ as you see it, on a desktop and on a 390 px phone:
 // the menu of kinds, the line under it, the box. Real, Anthropic and the clock's lengths are stand-ins (a "day" is 9 s here).
-//   node tests/v12sav_models.js      (RP_FILE=<another copy of the script>; SHOTS=<folder> keeps a picture of each ⚙)
+//   node tests/v1800_models.js      (RP_FILE=<another copy of the script>; SHOTS=<folder> keeps a picture of each ⚙)
 const puppeteer=require('puppeteer'), fs=require('fs'), path=require('path');
 const FILE=process.env.RP_FILE||path.join(__dirname,'..','real-predictor.user.js');
 const script=fs.readFileSync(FILE,'utf8').replace('}, 36000);','}, 2500);').replace('Date.now() - lastLiveCheck < 69000','Date.now() - lastLiveCheck < 2000').split("attachShadow({ mode: 'closed' })").join("attachShadow({ mode: 'open' })")

@@ -1,0 +1,13 @@
+const fs=require('fs'),O=process.env.OUT||__dirname,FAM={nba:['ftm','fta'],wnba:['ftm','fta'],ncaam:['ftm','fta'],ncaaw:['ftm','fta'],nhl:['hits'],soccer:null};
+const rng=(s=>()=>(s=(s*1103515245+12345)&0x7fffffff)/0x7fffffff)(7);
+for(const sp of ['nba','wnba','ncaam','ncaaw','nhl','soccer']){let A,B;try{A=JSON.parse(fs.readFileSync(`${O}/${sp}_main1790.json`));B=JSON.parse(fs.readFileSync(`${O}/${sp}_p2.json`))}catch{continue}
+ const b=new Map(B.games.map(g=>[g.key,g])),F={};let same=0,moved={};
+ for(const g of A.games){const h=b.get(g.key);if(!h||!g.rows||!h.rows)continue;const R=new Map(h.rows.map(r=>[r.id,r]));
+  for(const r of g.rows){const q=R.get(r.id);if(!q)continue;const eq=JSON.stringify(r.v)===JSON.stringify(q.v);if(eq){same++;(moved[r.fam]||(moved[r.fam]=[0,0]))[0]++;continue}(moved[r.fam]||(moved[r.fam]=[0,0]))[1]++;if(r.thin)continue;
+   const f=F[r.fam]||(F[r.fam]={}),P=f[g.key]||(f[g.key]=[]);
+   const W={early:[.001,1/3],mid:[1/3,2/3],late:[2/3,.999]},o={};for(const [n,[x,y]] of Object.entries(W)){let a=[0,0,0],c=[0,0,0],k=0;g.ps.forEach((s,i)=>{if(!(s[0]>x&&s[0]<=y))return;const u=r.v[i],w=q.v[i];if(!u||!w)return;const won=r.fin>r.L[0]?1:0;const pr=z=>z>1?z/100:z;a[0]+=u[1]-r.fin;a[1]+=Math.abs(u[1]-r.fin);a[2]+=(pr(u[3])-won)**2;c[0]+=w[1]-r.fin;c[1]+=Math.abs(w[1]-r.fin);c[2]+=(pr(w[3])-won)**2;k++});if(k)o[n]=[a.map(z=>z/k),c.map(z=>z/k)]}
+   for(const t of [.5,.75,.9]){let i=-1;g.ps.forEach((s,j)=>{if(s[0]<=t+1e-9)i=j});const u=r.v[i],w=q.v[i];if(u&&w)o['@'+t]=[[u[1]-r.fin,Math.abs(u[1]-r.fin),0],[w[1]-r.fin,Math.abs(w[1]-r.fin),0]]}P.push(o)}}
+ console.log(`\n## ${sp} — rows by count [same, moved]: ${JSON.stringify(moved)}`);
+ for(const [fam,G] of Object.entries(F)){const ks=Object.keys(G);for(const ph of ['early','mid','late','@0.5','@0.75','@0.9']){const per=ks.map(k=>{const xs=G[k].map(o=>o[ph]).filter(Boolean);if(!xs.length)return null;const m=(i,j)=>xs.reduce((s,x)=>s+x[i][j],0)/xs.length;return [m(0,0),m(1,0),m(0,1),m(1,1),m(0,2),m(1,2)]}).filter(Boolean);if(per.length<5)continue;const M=j=>per.reduce((s,x)=>s+x[j],0)/per.length;
+   const D=(i,j)=>{const n=per.length,z=[];for(let t=0;t<2000;t++){let a=0,c=0;for(let k=0;k<n;k++){const x=per[(rng()*n)|0];a+=x[i];c+=x[j]}z.push(100*(c/a-1))}z.sort((x,y)=>x-y);return `${(100*(M(j)/M(i)-1)).toFixed(1)} % [${z[100].toFixed(1)}, ${z[1900].toFixed(1)}]`};
+   console.log(`${fam.padEnd(5)} ${ph.padEnd(6)} n ${per.length} bias ${M(0).toFixed(2)} → ${M(1).toFixed(2)} · MAE ${M(2).toFixed(3)} → ${M(3).toFixed(3)} (${D(2,3)})${ph[0]==='@'?'':` · Brier ${M(4).toFixed(4)} → ${M(5).toFixed(4)} (${D(4,5)})`}`)}}}
