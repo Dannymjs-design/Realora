@@ -130,9 +130,9 @@ await blk('D8 autopsy range', () => {
 await blk('D1 carry proj', () => {
   const src = fs.readFileSync(SRC, 'utf8'), a = src.indexOf('        const famOf = mk => PROP_STATS'), b = src.indexOf('        const at0 = (row, isProp) => { try {', a);
   if (a < 0 || b < 0) throw new Error('run()\'s carry block not found');
-  const C = load(['samePl', 'ownProj', 'PROP_STATS', 'countsOf', 'teamOf', 'sideIn', 'teamStatAlts', 'PART_MARKET', 'cur'], { settings: { minConf: 60 } });
+  const C = load(['samePl', 'ownProj', 'PROP_STATS', 'countsOf', 'teamOf', 'sideIn', 'teamStatAlts', ...(/function partMk\(/.test(src) ? ['partMk'] : []), 'PART_MARKET', 'cur'], { settings: { minConf: 60 } });
   const NM = { a: ['AWY', 'Away Hawks'], h: ['HOM', 'Home Tigers'] };
-  const mkP = (P1, recNow) => new Function('S', 'P1', 'sport', 'names', 'recNow', `const { samePl, ownProj, PROP_STATS, countsOf, teamOf, sideIn, teamStatAlts, PART_MARKET } = S; const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);\n${src.slice(a, b)}\n return proj;`)(C, P1, 'ncaaw', NM, recNow);
+  const mkP = (P1, recNow) => new Function('S', 'P1', 'sport', 'names', 'recNow', `const { samePl, ownProj, PROP_STATS, countsOf, teamOf, sideIn, teamStatAlts, PART_MARKET, partMk } = S; /* (1.84.0: partMk) */ const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);\n${src.slice(a, b)}\n return proj;`)(C, P1, 'ncaaw', NM, recNow);
   const live = { away: 30, home: 60, period: '3rd', pnum: 3, clock: '6:00' };
   const P1 = { projected_points: { away: 48, home: 92 }, team_picks: [], player_props: [], player_projections: [{ player: 'Jordan Testa', team: 'HOM', stats: [{ stat: 'MIN', value: 31 }, { stat: 'PTS', value: 17.2, low: 12, high: 22 }] }] };
   const rn = { sport: 'ncaaw', pred: P1, frac: 0.35, fracRaw: 0.35, names: NM, live };

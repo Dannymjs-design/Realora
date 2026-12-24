@@ -339,7 +339,7 @@ async function cli() {
       const vp = phone ? { width: 390, height: 844 } : { width: 1440, height: 900 };
       let p, ctx = null;
       if (B.kind === 'playwright') { ctx = await B.browser.newContext({ viewport: vp, deviceScaleFactor: 1, isMobile: phone, hasTouch: phone }); p = await ctx.newPage(); await p.route('**/*', r => { const u = r.request().url(); if (u.startsWith('file:')) return r.continue(); asked.push(u); return r.abort(); }); }
-      else { p = await B.browser.newPage(); await p.setViewport({ ...vp, isMobile: phone, hasTouch: phone }); await p.setRequestInterception(true); p.on('request', r => { if (r.url().startsWith('file:')) return r.continue(); asked.push(r.url()); return r.abort(); }); }
+      else { p = await B.browser.newPage(); await p.setViewport({ ...vp, isMobile: phone, hasTouch: phone }); await p.setRequestInterception(true); p.on('request', r => { if (/^(?:file|data):/.test(r.url())) return r.continue(); /* (a data: picture is in the page itself: Puppeteer reports it, Playwright doesn't) */ asked.push(r.url()); return r.abort(); }); }
       await p.goto('file://' + path.join(dir, f)); await p.evaluate(() => document.fonts && document.fonts.ready);
       const m = await p.evaluate(measure, {});
       results.push({ view, device: phone ? 'phone' : 'desktop', area: areaOf(view), m });

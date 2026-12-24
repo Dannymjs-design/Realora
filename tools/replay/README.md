@@ -131,6 +131,8 @@ About 1 s a game for the NBA's rows on a free core, 1–3 s with `--series`; res
 - A rebuilt side has no column its plays don't hold (soccer's corners on the backfill): the row is left out and counted, never made up.
 - A row whose rebuilt plays end above Real's final count (a feed Real corrected) is left out and counted; a soccer
   side's shots on target are left out whole on the backfill (Real's final box counts them otherwise than its live one — `RECON.md`).
+- An NFL side's total yards are measured on Real's gross figure (`yds`, before the sacks come off): the tools read Real's files as they are, not
+  through the panel's `nflNet` (1.84.0), which makes them net for every reader in the script.
 - A recording that came in late or stopped part-way (a gap over a fifth of regulation) is scored for accuracy, never for stability.
 
 **The rules.** Tune, choose and stop on TUNE. A fresh holdout is a folder of its own, all HOLD, that nobody opens; each frozen candidate is run on it
