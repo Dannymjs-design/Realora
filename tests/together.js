@@ -85,7 +85,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const best = await q('.best:has([data-act="board"])');
   const bestTxt = (best || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   check('the board under Top picks: the best across the 3 games read, the background\'s progress on NYK @ MIL, Stop, and "All 4 games"', /Best across 3 games at/.test(bestTxt) && /Reading the others: 3 of 3 — NYK @ MIL/.test(bestTxt) && /data-act="bgStop"/.test(best || '') && /All 4 games/.test(bestTxt), bestTxt.slice(0, 220));
-  const shown = [...bestTxt.matchAll(/\d+ ((?:[A-Z]{3}) @ (?:[A-Z]{3})) · (?:Spread|Total Points) ([^%]*?) (\d+)%/g)].map(m => ({ game: m[1], pick: m[2], c: +m[3] }));
+  // (1.82.0, the look: a chance's % is a small sign of its own, beside its ring)
+  const shown = [...bestTxt.matchAll(/\d+ ((?:[A-Z]{3}) @ (?:[A-Z]{3})) · (?:Spread|Total Points) ([^%]*?) (\d+) ?%/g)].map(m => ({ game: m[1], pick: m[2], c: +m[3] }));
   check('…three picks, each in its own reading\'s words (BOS @ DAL\'s spread is DAL\'s, never the game on screen\'s), the best first', shown.length === 3 && shown.every((x, i) => !i || shown[i - 1].c >= x.c)
     && shown.every(x => x.pick.includes(x.game.slice(-3)) || /^(· (?:alt|safer line) )?Over /.test(x.pick) /* (1.70.7 F36) */) /* (1.58.3: a total inside its likely range shows its safer line) */ && !/BOS @ DAL · Spread CLE/.test(bestTxt), shown);
   // (1.69.0: one minus on one screen — the panel writes "CLE −4.5" as the card does, k1 and the review's R4)

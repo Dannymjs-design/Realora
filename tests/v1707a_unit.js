@@ -50,18 +50,20 @@ const bOf = h => { const m = /<b(?: title="([^"]*)")?(?: class="([^"]*)")?>([\s\
 {
   const S = L({ settings: { phone: 'on' } });
   T('1d. on a phone in play: the score alone in the head\'s row, the pick in a one-line strip under it (b.hpk, last)', () => { set(S, rec(), G(LIVE)); const h = S.headHtml(), i = h.indexOf('class="hpk"'); return [i > 0 && i > h.indexOf('data-act="pickHead"') && i > h.indexOf('class="hsc"') && /LKP 62%|Coin flip/.test(h.slice(i)), h]; });
-  T('1e. the stylesheet: the strip its own row (the head wraps only with it), hidden when folded', () => [/flex-wrap:\s*wrap/.test(rule('.wrap.ph .head:has(> .hpk)')) && /flex:\s*1 0 100%/.test(rule('.wrap.ph .head b.hpk')) && /display:\s*none/.test(rule('.wrap.ph.shut .hpk')), rule('.wrap.ph .head b.hpk')]);
+  T('1e. the stylesheet: in play the open head is one row — its pick stays in the page and is not shown there (1.82.0, the look: the band right under it says who wins, 28 px of head less) —, shown on a desktop\'s folded head, hidden on a folded phone', () => [/flex-wrap:nowrap/.test(rule('.head:is(.lks,.lkp,.lkti)')) && /display:none/.test(rule('.head.lks:not(.lkfd)>b')) && !rules.some(([s, b]) => /\.lkfd\b(?!\))[^,]*>b\b/.test(s) && /display:\s*none/.test(b)) && /display:\s*none/.test(rule('.wrap.ph.shut .hpk')), rule('.head.lks:not(.lkfd)>b')]);
   T('1f. (guard) on a phone before the start the words stay in the head\'s row', () => { set(S, rec(), G()); return [!/hpk/.test(S.headHtml()), '']; });
 }
 
 // F2 — a paused first reading holds still
 T('2a. the first reading\'s wait (deepWaitHtml and the render\'s) takes the paused class and says "Paused"', () => [/const deepWaitHtml = st => `<div class="wait\$\{pausedCls\(\)\}"><i><\/i><div><div>\$\{pausedTag\(\)\}/.test(SRC) && /`<div class="wait\$\{pausedCls\(\)\}"><i><\/i><div><div>\$\{pausedTag\(\)\}\$\{esc\(stepTxt\(\)\)\}/.test(SRC), '']);
-T('2b. …its spinner stops and shows ❚❚', () => [/animation:\s*none/.test(rule('.wait.paused i')) && /border:\s*0/.test(rule('.wait.paused i')) && /content:\s*'❚❚'/.test(rule('.wait.paused i::before')), rule('.wait.paused i')]);
+// (1.82.0, the look: one rule for both pages a reading is said on)
+T('2b. …its spinner stops and shows ❚❚', () => [/animation:\s*none/.test(rule(':is(.working,.wait).paused i')) && /border:\s*0/.test(rule(':is(.working,.wait).paused i')) && /content:\s*'❚❚'/.test(rule(':is(.working,.wait).paused i::before')), rule(':is(.working,.wait).paused i')]);
 T('2c. the head\'s dot stops pulsing while paused (dotCls "paused", no animation)', () => [/cur\.phase === 'busy' \? \(pausedCls\(\) \? 'paused' : 'busy'\)/.test(SRC) && !/animation/.test(rule('.dot.paused')), '']);
 
 // F3 / F24 / F25 — the tabs scroll in one row with a fade on a desktop too, pinned; the find chips fade
 T('3a. desktop tabs: one row that scrolls, never cut with an ellipsis', () => { const t = rule('.tabs'); return [/overflow-x:\s*auto/.test(t) && !/flex-wrap:\s*wrap/.test(t) && !rules.some(([s, b]) => /\.tabs/.test(s) && /ellipsis/.test(b)), t]; });
-T('3b. …with the fade while more lie past the edge (.tabs.cr::after, not only the phone\'s)', () => [/position:\s*sticky/.test(rule('.tabs.cr::after')) && /content:/.test(rule('.tabs.cr::after')), rule('.tabs.cr::after')]);
+// (1.82.0, the look: the row fades at its left end too once it is scrolled — the same rule)
+T('3b. …with the fade while more lie past the edge (.tabs.cr::after, not only the phone\'s)', () => [/position:\s*sticky/.test(rule('.tabs.cr::after,.tabs.cl::before')) && /content:/.test(rule('.tabs.cr::after,.tabs.cl::before')), rule('.tabs.cr::after,.tabs.cl::before')]);
 T('24. desktop tabs pinned (sticky) as on a phone', () => [/position:\s*sticky/.test(rule('.tabs')) && /top:\s*0/.test(rule('.tabs')), rule('.tabs')]);
 T('25a. the find box\'s chips fade at the edge while more lie past it', () => [/mask-image/.test(rule('.find .fc.cr')), rule('.find .fc.cr')]);
 {
@@ -98,7 +100,7 @@ T('26. a list\'s head names it without a 🎯 of its own', () => [/return `\$\{e
 }
 
 // F37 / F38 — the phone's chrome
-T('37. on a phone in play the Games bar holds one line and the find box is smaller', () => [/flex-wrap:\s*nowrap/.test(rule('.wrap.ph .glt')) && /padding:\s*5px 12px/.test(rule('.wrap.ph.inplay .find')) && /padding:\s*4px 9px/.test(rule('.wrap.ph.inplay .find input')), rule('.wrap.ph .glt')]);
+T('37. in play the Games bar holds one line and the find box takes none (1.82.0, the look: both are chips of one 36 px row — .lkbar —, the box opened by its chip: lkFindOn)', () => { const g = rules.find(([s]) => /\.lkbar \.glt/.test(s) && /\.lkfi/.test(s)); return [!!g && /flex-wrap:nowrap/.test(g[1]) && /height:36px/.test(g[1]) && /white-space:nowrap/.test(g[1]) && /const lkFindOn = \(\) => \(view\.lkFind != null \? !!view\.lkFind : !phoneIs && !\(cur\.game && \(isLive\(cur\.game\)/.test(SRC), g && g[1]]; });
 {
   const S = L({ settings: { phone: 'on' } });
   const mkBox = () => { const box = { children: [] }; box.insertBefore = (n, ref) => { box.children = box.children.filter(c => c !== n); const i = ref ? box.children.indexOf(ref) : -1; if (i < 0) box.children.push(n); else box.children.splice(i, 0, n); n.box = box; };
@@ -108,6 +110,7 @@ T('37. on a phone in play the Games bar holds one line and the find box is small
     Object.defineProperty(e, 'nextSibling', { get: () => { const b = e.box; const i = b ? b.children.indexOf(e) : -1; return i >= 0 ? b.children[i + 1] || null : null; } }); return e; };
   const lay = g => { const box = mkBox(), hl = el('headline'), tabs = el('tabs'), foot = el('foot'); for (const x of [hl, tabs, foot]) box.insertBefore(x, null); S.cur.game = g; S.footTop(box); return box.children.map(x => x.className.split(' ')[0]).join(','); };
   T('38. on a phone before the start the foot goes under the tiles, as in play', () => { const o = lay(G()); return [o === 'headline,foot,tabs', o]; });
-  T('38b. (guard) in play the same; at a final on top', () => { const a1 = lay(G(LIVE)), f = lay(G({ ...LIVE, status: 'Final', periodName: 'Final' })); return [a1 === 'headline,foot,tabs' && f === 'foot,headline,tabs', `${a1} | ${f}`]; });
+  // (1.82.0, the look: the three cells come first everywhere — the buttons under them at a final too)
+  T('38b. (guard) in play the same; at a final too', () => { const a1 = lay(G(LIVE)), f = lay(G({ ...LIVE, status: 'Final', periodName: 'Final' })); return [a1 === 'headline,foot,tabs' && f === 'headline,foot,tabs', `${a1} | ${f}`]; });
 }
 done();
