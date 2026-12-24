@@ -247,7 +247,7 @@
   function diagReport() {
     diagMergeIn();
     const fresh = Object.values(diag.items).filter(diagNew), items = (fresh.length ? fresh : Object.values(diag.items)).sort((a, b) => b.n - a.n || b.last - a.last);
-    const out = [`REAL PREDICTOR PROBLEM REPORT · v${VER} · ${fresh.length ? `new since ${diag.lastCopy ? 'the last copy (' + new Date(diag.lastCopy).toLocaleString() + ')' : new Date(diag.since).toLocaleString()}` : 'nothing new since the last copy — this is everything again'} · ${items.length} kinds`,
+    const out = [`REALORA PROBLEM REPORT · v${VER} · ${fresh.length ? `new since ${diag.lastCopy ? 'the last copy (' + new Date(diag.lastCopy).toLocaleString() + ')' : new Date(diag.since).toLocaleString()}` : 'nothing new since the last copy — this is everything again'} · ${items.length} kinds`,
       `Browser: ${navigator.userAgent.replace(/\s*\([^)]*KHTML[^)]*\)/, '').slice(0, 140)} · settings: ${settings.model}, auto ${settings.auto}, bar ${settings.minConf}%, learn ${settings.learn}, budget $${settings.dailyBudget}, together ${settings.together}, learnAuto ${settings.learnAuto}, learnPerDay ${settings.learnPerDay}, deep ${settings.deep !== false}, saver ${settings.saver !== false}`,
       ...((t => (t ? [`Where the money went (1.64): ${t}`] : []))(spendKindTxt())), // (dollars by kind of reading only — never a key, a reading or a pick)
       (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS OR KALSHI\'S LIVE GAME DATA'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return awakeReport(); } catch { return []; } })(), ...(() => { try { return extReport(); } catch { return []; } })(), ...(() => { try { return kalshiReport(); } catch { return []; } })(), ...(() => { try { const t = stopReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = clkWaitReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = csReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = liveStReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = edgeLinesReport(); return t ? [t] : []; } catch { return []; } })(), ...((p => (netKindLine(p.by) ? [`Real's reads by kind since ${new Date(p.since).toLocaleString()} (1.66.1 — the path's words only, no id): ${netKindLine(p.by)} (this page since it opened: ${netKindLine(net.sessionP) || 'none yet'})`] : []))(netpAll())), ''];
@@ -34502,9 +34502,9 @@ Answer with the JSON object described by the response format.`;
   function headHtml() {
     if (phoneIs && !view.open) return (icSig = icRoundHtml()); // (1.79.0: folded on a phone — the round button)
     if (phoneHomeNow()) { let slN = 0; try { slN = slipItems().filter(it => !slipOver(it)).reduce((n, it) => n + it.c.legs.length, 0); } catch { slN = 0; } // (1.62.1: the button on a page with no game)
-      return `<span class="dot ${canRead() ? 'done' : 'off'}"></span><b>Real Predictor</b><span class="sp"></span>${multiChipHtml()}${slN || view.slip ? `<button class="pin slipc${view.slip ? ' on' : ''}" data-act="slipHead">Slip${slN ? ` ${slN}` : ''}</button>` : ''}<button class="pin${view.pick || view.multi ? ' on' : ''}" data-act="pickHead" title="Pick games to read">🎯</button>${sxPin()}<span class="dim">${view.open ? '▾' : '▸'}</span>`; }
+      return `<span class="dot ${canRead() ? 'done' : 'off'}"></span><b>Realora</b><span class="sp"></span>${multiChipHtml()}${slN || view.slip ? `<button class="pin slipc${view.slip ? ' on' : ''}" data-act="slipHead">Slip${slN ? ` ${slN}` : ''}</button>` : ''}<button class="pin${view.pick || view.multi ? ' on' : ''}" data-act="pickHead" title="Pick games to read">🎯</button>${sxPin()}<span class="dim">${view.open ? '▾' : '▸'}</span>`; }
     const dotCls = cur.phase === 'busy' ? (pausedCls() ? 'paused' : 'busy') /* (1.70.7 F2: a paused reading's dot holds still) */ : cur.phase === 'error' ? 'err' : cur.phase === 'done' ? (pausedFor() > 0 || staleFor() > 0 ? 'paused' : 'done') : 'off';
-    let title = 'Real Predictor', bTitle = '', short = ''; winHeadDrawn = ''; // (1.70.7 F1: short — the pick as it fits beside the score on a desktop in play)
+    let title = 'Realora', bTitle = '', short = ''; winHeadDrawn = ''; // (1.70.7 F1: short — the pick as it fits beside the score on a desktop in play)
     const g0 = cur.game, fin0 = !!(g0 && playedOut(g0)), spH = cur.sport || cur.data?.sport;
     const p = cur.data?.pred;
     const gd = cur.data?.graded;
@@ -34541,7 +34541,7 @@ Answer with the JSON object described by the response format.`;
       //  state, the game and the step's number — "Reading · RIV @ LKP · step 3 of 3" —, the sentence the working line's and the head's hover)
       if (sn) { const nm = headStartHtml(cur.game, cur.sport || cur.data?.sport) ? '' /* (the start time beside it: the working line names the game) */ : cur.data?.label || [cur.game?.awayTeam?.key, cur.game?.homeTeam?.key].filter(Boolean).join(' @ '); title = `${pausedCls() ? 'Paused' : 'Reading'}${nm ? ` · ${esc(nm)}` : ''} · step ${sn[0]} of ${sn[1]}`; } } // (1.70.7 F1 / F16: beside the score, the step's number — its words in the hover)
     else if (cur.phase === 'ended') title = 'Game is over — no new prediction';
-    else if (cur.phase === 'nokey') title = !view.open && settings.keepAnswers === true ? 'No API key · folded: Real\'s answers aren\'t kept' : noKeyShortOn() ? 'Real Predictor · no API key' : 'Add your Claude API key'; // (1.65.2: raTick keeps nothing while the panel is folded)
+    else if (cur.phase === 'nokey') title = !view.open && settings.keepAnswers === true ? 'No API key · folded: Real\'s answers aren\'t kept' : noKeyShortOn() ? 'Realora · no API key' : 'Add your Claude API key'; // (1.65.2: raTick keeps nothing while the panel is folded)
     else if (cur.phase === 'error') title = 'Prediction failed';
     else if (cur.phase === 'ready') title = 'Prediction ready to run';
     let hs = ''; try { hs = headScoreHtml(cur.game, cur.sport || cur.data?.sport, cur.data || (cur.game ? { label: [cur.game.awayTeam?.key, cur.game.homeTeam?.key].filter(Boolean).join(' @ ') } : null)); } catch { hs = ''; } // (1.70.6: the score and clock, ahead of the words) (1.70.10 a: a2 — with no reading yet — no key, the first reading being made — the sides from Real's game, so a game in play still shows its score and clock)
@@ -39792,7 +39792,7 @@ Answer with the JSON object described by the response format.`;
   function wlDrop(k, x) { const n = isRec(x) ? +x.n || 0 : WL_MAX; for (let c = 0; c * WL_CHUNK < Math.max(n, 1); c++) { try { GM_deleteValue(`wl:${k}:${c}`); } catch { /* gone */ } } }
   /** The file's text: every game kept (oldest first), each kept view with its time and score, then the problem report (→ { txt, n }). */
   function wlText() {
-    const ix = wlIx(), keys = Object.keys(ix).sort((a, b) => (+ix[a].at || 0) - (+ix[b].at || 0)), out = [`REAL PREDICTOR WATCH LOG · v${VER} · saved ${new Date().toLocaleString()}`,
+    const ix = wlIx(), keys = Object.keys(ix).sort((a, b) => (+ix[a].at || 0) - (+ix[b].at || 0)), out = [`REALORA WATCH LOG · v${VER} · saved ${new Date().toLocaleString()}`,
       'What the panel showed on Real\'s tab, game by game: each tab looked at, kept when it changed (at most every ' + Math.round(WL_EVERY / 60000) + ' minutes a tab), with Real\'s score then. Read it like the user: numbers that contradict each other or the game, lines settled wrong or never settled, stale prices, words that don\'t fit. Never a key, never ⚙.', ''];
     let n = 0;
     for (const k of keys) {
@@ -39810,7 +39810,7 @@ Answer with the JSON object described by the response format.`;
   function wlFile() {
     const P = wlText(); if (!P.n) return 0;
     try { const a = document.createElement('a'), url = URL.createObjectURL(new Blob([P.txt], { type: 'text/plain' }));
-      a.href = url; a.download = `real-predictor-watch-${today()}.txt`; a.style.display = 'none'; (document.body || document.documentElement).appendChild(a); a.click();
+      a.href = url; a.download = `realora-watch-${today()}.txt`; a.style.display = 'none'; (document.body || document.documentElement).appendChild(a); a.click();
       setTimeout(() => { try { a.remove(); URL.revokeObjectURL(url); } catch { /* gone with the page */ } }, 4000); return P.n;
     } catch { try { copyTxt(P.txt, () => {}); } catch { /* nothing more to try */ } return -1; }
   }
@@ -39826,7 +39826,7 @@ Answer with the JSON object described by the response format.`;
   function btFile() {
     const P = btPack(); if (!P.n) return 0;
     try { const a = document.createElement('a'), url = URL.createObjectURL(new Blob([P.txt], { type: 'application/json' }));
-      a.href = url; a.download = `real-predictor-backtest-${today()}.json`; a.style.display = 'none'; (document.body || document.documentElement).appendChild(a); a.click();
+      a.href = url; a.download = `realora-backtest-${today()}.json`; a.style.display = 'none'; (document.body || document.documentElement).appendChild(a); a.click();
       setTimeout(() => { try { a.remove(); URL.revokeObjectURL(url); } catch { /* gone with the page */ } }, 4000); return P.n;
     } catch { try { copyTxt(P.txt, () => {}); } catch { /* nothing more to try */ } return -1; }
   }
@@ -40042,7 +40042,7 @@ Answer with the JSON object described by the response format.`;
     if (!n) return 0;
     parts.unshift(`${JSON.stringify({ realPredictorAnswers: 1, ver: VER, at: new Date().toISOString(), from: new Date(at0).toISOString(), n })}\n`);
     try { const a = document.createElement('a'), url = URL.createObjectURL(new Blob(parts, { type: 'application/x-ndjson' }));
-      a.href = url; a.download = `real-predictor-answers-${today()}.jsonl`; a.style.display = 'none'; (document.body || document.documentElement).appendChild(a); a.click();
+      a.href = url; a.download = `realora-answers-${today()}.jsonl`; a.style.display = 'none'; (document.body || document.documentElement).appendChild(a); a.click();
       setTimeout(() => { try { a.remove(); URL.revokeObjectURL(url); } catch { /* gone with the page */ } }, 8000); return n;
     } catch { return -1; }
   }
@@ -45421,7 +45421,7 @@ Answer with the JSON object described by the response format.`;
   function learnerFile() {
     try {
       const txt = learnerCopyTxt(), a = document.createElement('a'), url = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
-      a.href = url; a.download = `real-predictor-learner-${today()}.json`; a.style.display = 'none'; (document.body || document.documentElement).appendChild(a); a.click();
+      a.href = url; a.download = `realora-learner-${today()}.json`; a.style.display = 'none'; (document.body || document.documentElement).appendChild(a); a.click();
       setTimeout(() => { try { a.remove(); URL.revokeObjectURL(url); } catch { /* gone with the page */ } }, 4000);
       gs(LR_FILE, { at: Date.now(), games: lrGames() }); return true;
     } catch { return false; }
@@ -45769,7 +45769,7 @@ Answer with the JSON object described by the response format.`;
       <input type="number" min="0" max="95" step="1" data-set="minConf" value="${esc(settings.minConf)}">
       <div class="small dim">Daily budget for automatic predictions (USD) — when today's spend reaches it, games wait for you to press Predict</div>
       <input type="number" min="0" step="0.5" data-set="dailyBudget" value="${esc(settings.dailyBudget)}">
-      <div class="small dim">Spent today: <span data-spent>${spentTxt()}</span>${VER ? ` · Real Predictor v${esc(VER)}` : ''}</div>
+      <div class="small dim">Spent today: <span data-spent>${spentTxt()}</span>${VER ? ` · Realora v${esc(VER)}` : ''}</div>
       <div class="small dim" data-ccsave>${esc(cacheSavedTxt())}</div>
       <div class="small dim" data-spkind>${esc(spendKindTxt())}</div>
       <div class="small dim">Storage used: <span data-store>${esc(storeTotalTxt())}</span></div>
@@ -52008,7 +52008,7 @@ Answer with the JSON object described by the response format.`;
   }
   /* (1.62.1) The button on every Real page (the user, on 1.62, sent a recording: Real's home page with no panel — "yes add the button"):
    * on a phone, a page with no game to show (no game open, none read before, or one left with no reading) keeps the panel folded to its
-   * head in the corner — "Real Predictor", its dot green once Real's sign-in is heard — instead of nothing; tapped, it says how to get a
+   * head in the corner — "Realora", its dot green once Real's sign-in is heard — instead of nothing; tapped, it says how to get a
    * reading and holds ⚙ (the API key), 📈, 🔧, 🎯 and the games you read. Folded each time it comes on; a game you open takes over. On a
    * wide screen: no game, no panel — but for the button in Real's own side bar, where it stands (1.80.0, homeOk). No request, no reading. */
   let phoneHomeOn = false;
@@ -52086,7 +52086,7 @@ Answer with the JSON object described by the response format.`;
       if (icOn && icHost && !icHost.isConnected) { icOn = false; icLost = [...icLost.filter(t => now - t < IC_LOST_MS), now]; if (icLost.length >= IC_LOST_N) icOff = true; } // (Real's page took it out, or drew its bar afresh)
       const ok = !!f && !icOff && f.room >= IC_ROOM;
       if (ok) {
-        if (!icHost) { icHost = document.createElement('div'); icHost.id = 'real-predictor-button'; icRoot = shadowOf(icHost); icRoot.innerHTML = `<style>${IC_CSS}</style><button class="b" type="button" aria-label="Real Predictor"></button>`; icRoot.querySelector('.b').addEventListener('click', () => panelFlip()); icDrawn = ''; }
+        if (!icHost) { icHost = document.createElement('div'); icHost.id = 'real-predictor-button'; icRoot = shadowOf(icHost); icRoot.innerHTML = `<style>${IC_CSS}</style><button class="b" type="button" aria-label="Realora"></button>`; icRoot.querySelector('.b').addEventListener('click', () => panelFlip()); icDrawn = ''; }
         if (icHost.parentNode !== f.r || icHost.previousElementSibling !== f.grp) f.grp.after(icHost);
         icOn = true; icInk(f);
       } else if (icHost && icHost.isConnected) icHost.remove();
@@ -52126,7 +52126,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** What the button says now, the first that holds. → { st: 'al' | 'lv' | 'rg' | 'rd' | '', n: alerts, ring, num, ok, words } */
   function icState() {
-    const g = cur.game, r = cur.data, sp = cur.sport || (r && r.sport), o = { st: '', n: icAl.size, ring: null, num: null, ok: false, words: 'Real Predictor' };
+    const g = cur.game, r = cur.data, sp = cur.sport || (r && r.sport), o = { st: '', n: icAl.size, ring: null, num: null, ok: false, words: 'Realora' };
     let L = null; try { L = multiChipOf(); } catch { L = null; } // (a list being read; one whose last game is in: ready)
     if (L) icList = L.id; else if (icList) { try { const s = multiGet(icList), ix = (glReadRO() || {}).g || {}; if (s && !view.open && s.games.every(x => { const e = ix[`${x.sport}:${x.id}`]; return !!(e && e.sl && e.sl.pre); })) { icReady = 'Your list is read'; if (![...icNew.keys()].some(k => k.startsWith(`ml|r|${icList}|`))) icNew.set(`ml|r|${icList}|`, { w: icReady, lab: '', al: false }); } } catch { /* not said */ } icList = null; }
     let live = '';
@@ -52144,7 +52144,7 @@ Answer with the JSON object described by the response format.`;
   /** The round button's own markup (the folded head on a phone). */
   function icRoundHtml() {
     const s = icState(); try { mcDrawn = mcSig(multiChipOf()) + mxChipSig(); } catch { /* the chip's own word */ }
-    return `<button class="icb" type="button" aria-expanded="false" aria-label="${esc(s.words === 'Real Predictor' ? s.words : `Real Predictor · ${s.words}`)}">${s.ring != null ? icRing(50, 23, 3, s.ring, 'var(--line)', 'var(--acc)', 'icg') : ''}${s.num != null ? `<b class="nolog${s.ok ? ' ok' : ''}">${s.num}<small>%</small></b>` : `<b class="g">${icGlyph(24)}</b>`}${s.st === 'al' ? `<span class="icd al">${s.n > 9 ? '9+' : s.n}</span>` : s.st === 'lv' ? '<span class="icd lv"></span>' : s.st === 'rd' ? '<span class="icd"></span>' : ''}</button>`;
+    return `<button class="icb" type="button" aria-expanded="false" aria-label="${esc(s.words === 'Realora' ? s.words : `Realora · ${s.words}`)}">${s.ring != null ? icRing(50, 23, 3, s.ring, 'var(--line)', 'var(--acc)', 'icg') : ''}${s.num != null ? `<b class="nolog${s.ok ? ' ok' : ''}">${s.num}<small>%</small></b>` : `<b class="g">${icGlyph(24)}</b>`}${s.st === 'al' ? `<span class="icd al">${s.n > 9 ? '9+' : s.n}</span>` : s.st === 'lv' ? '<span class="icd lv"></span>' : s.st === 'rd' ? '<span class="icd"></span>' : ''}</button>`;
   }
   /** What was told while the panel was folded, at the top of whatever he opens: a line each, the newest first; a tap goes where it is about, × puts it away, and the next opening starts with what is new since. The words of a ★ line: .nolog, as the button's. */
   function icNewsDraw() {
@@ -53016,7 +53016,7 @@ Answer with the JSON object described by the response format.`;
       for (const k of Object.keys(A)) if (!(now - +A[k] < AL_LIFE)) delete A[k];
       A[id] = now; gs(AL_KEY, A); // (marked whether shown or not: what the panel said on screen is never repeated as an alert later)
       if (hush || !alertAway()) return false;
-      GM_notification({ title: `Real Predictor — ${title}`, text: String(text || '').replace(/\s+/g, ' ').slice(0, 220), timeout: 20000, onclick: () => { try { window.focus(); } catch { /* the browser decides */ } } });
+      GM_notification({ title: `Realora — ${title}`, text: String(text || '').replace(/\s+/g, ' ').slice(0, 220), timeout: 20000, onclick: () => { try { window.focus(); } catch { /* the browser decides */ } } });
       return true;
     } catch { return false; }
   }

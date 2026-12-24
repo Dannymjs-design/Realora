@@ -77,7 +77,7 @@ const lastTxt = S => { const r = S.raBuf[S.raBuf.length - 1]; return r ? textOf(
     const blobs = []; const cou = URL.createObjectURL; URL.createObjectURL = b => { blobs.push(b); return 'blob:x'; };
     let n; try { n = S.raFile(); } finally { URL.createObjectURL = cou; }
     const ftxt = blobs.length ? await blobs[0].text() : '', lines = ftxt.trim().split('\n'), head = lines.length ? JSON.parse(lines[0]) : {};
-    check('§3 🔧 "Save Real\'s answers": a file of one answer a line after a line saying what it is', n === 2 && made.length === 1 && /^real-predictor-answers-\d{4}-\d{2}-\d{2}\.jsonl$/.test(made[0]) && head.realPredictorAnswers === 1 && head.n === 2 && lines.length === 3, [n, made, lines.length]);
+    check('§3 🔧 "Save Real\'s answers": a file of one answer a line after a line saying what it is', n === 2 && made.length === 1 && /^realora-answers-\d{4}-\d{2}-\d{2}\.jsonl$/.test(made[0]) && head.realPredictorAnswers === 1 && head.n === 2 && lines.length === 3, [n, made, lines.length]); // (1.80.0: the owner: "change panel name to Realora")
     const l1 = lines[1] ? JSON.parse(lines[1]) : {};
     check('…each line: when, which read, the answer (gzip base64 in z, or as it is in b)', l1.p === '/games/1/sport/nba/light' && +l1.t === t0 && JSON.parse(l1.z ? unzip(l1.z) : JSON.stringify(l1.b)).game.awayTeamScore === 50, lines[1] && lines[1].slice(0, 120));
     check('…nothing of a key or the settings in it', !/apiKey|settings|sk-ant/.test(ftxt));

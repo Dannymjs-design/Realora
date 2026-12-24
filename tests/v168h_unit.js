@@ -94,7 +94,7 @@ const onScreen = (S, r, g, x = {}) => Object.assign(S.cur, { sport: g.sport, key
   tick([90, 88]);
   T('4. (guard) the first look only learns which side of your bar it is on', () => [notes.length === 0, notes.length]);
   tick([86, 84]);
-  T('4. two baskets short of the pace: one alert — "a line you watch fell under your bar · Total Points Over 200.5 — 42% now (your bar 70%) · SAC @ OKC"', () => [notes.length === 1 && notes[0].title === 'Real Predictor — a line you watch fell under your bar' && /^Total Points Over 200\.5 — \d+% now \(your bar 70%\) · SAC @ OKC$/.test(notes[0].text), notes.map(x => `${x.title} | ${x.text}`)]);
+  T('4. two baskets short of the pace: one alert — "a line you watch fell under your bar · Total Points Over 200.5 — 42% now (your bar 70%) · SAC @ OKC"', () => [notes.length === 1 && notes[0].title === 'Realora — a line you watch fell under your bar' && /^Total Points Over 200\.5 — \d+% now \(your bar 70%\) · SAC @ OKC$/.test(notes[0].text), notes.map(x => `${x.title} | ${x.text}`)]); // (1.80.0: the owner: "change panel name to Realora")
   tick([90, 88]);
   T('4. …and back over it: "a line you watch is back at your bar" (each crossing once — its risk measured afresh from it, never a second alert the same turn)', () => [notes.length === 2 && /back at your bar/.test(notes[1].title) && /— \d+% now \(your bar 70%\)/.test(notes[1].text), notes.map(x => x.title)]);
   T('4. (guard) a line just under your bar — within 2 points — is not a crossing', () => { store.settings = { ...store.settings, minConf: 79 }; tick([90, 88]); store.settings = { ...store.settings, minConf: 70 }; return [notes.length === 2, notes.length]; });

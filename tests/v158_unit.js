@@ -419,7 +419,7 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
     try {
       const doc = { hidden: true, title: '' }, store = { settings: { minConf: 60, alerts: true } };
       const S = L0(['alertSend', 'mbResolve', 'settings'], store, { doc });
-      check('with ⚙ Desktop alerts on and Real\'s tab behind another: a browser notification, the panel\'s own words', S.alertSend('a|1', 'your bet won', '✓ Total Goals: Under 3.5 · ATA @ LEC') === true && sent.length === 1 && sent[0].title === 'Real Predictor — your bet won' && /Under 3\.5/.test(sent[0].text) && typeof sent[0].onclick === 'function', sent[0]);
+      check('with ⚙ Desktop alerts on and Real\'s tab behind another: a browser notification, the panel\'s own words', S.alertSend('a|1', 'your bet won', '✓ Total Goals: Under 3.5 · ATA @ LEC') === true && sent.length === 1 && sent[0].title === 'Realora — your bet won' && /Under 3\.5/.test(sent[0].text) && typeof sent[0].onclick === 'function', sent[0]); // (1.80.0: the owner: "change panel name to Realora")
       check('…each alert once (whichever tab sees it first: the id is kept a day)', S.alertSend('a|1', 'your bet won', 'again') === false && sent.length === 1 && Object.keys(store.alerted).join() === 'a|1');
       doc.hidden = false;
       check('…in front the panel says it: no notification — and none later for the same thing', S.alertSend('a|2', 'late news', 'x') === false && sent.length === 1 && !!store.alerted['a|2'] && (doc.hidden = true) && S.alertSend('a|2', 'late news', 'x') === false && sent.length === 1);
@@ -429,7 +429,7 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
       const rec2 = { at: now - 3 * 3600000, sport: 'soccer', kind: 'pre', label: 'ATA @ LEC', pred: { team_picks: [], player_props: [] }, settled: { firm: true, picks: [{ ref: 'T1', done: 'lost' }, { ref: 'T2', done: 'push' }], lines: {} } };
       store['pred:soccer:2'] = rec2; store['mine:soccer:2'] = { at: Date.now(), sp: 'soccer', lab: 'ATA @ LEC', l: [{ r: rec2.at, ref: 'T1', p: 0, a: 0, t: {}, x: 'Total Goals: Over 2.5', c: 74, at: 1 }, { r: rec2.at, ref: 'T2', p: 0, a: 0, t: {}, x: 'Asian Handicap: LEC +1.5', c: 71, at: 1 }], rs: {} };
       S.mbResolve('soccer', 2); S.mbResolve('soccer', 2);
-      check('one of your bets settling is told once (a push is not news)', sent.length === 3 && sent[2].title === 'Real Predictor — your bet lost' && /✗ Total Goals: Over 2\.5 · ATA @ LEC/.test(sent[2].text), sent.slice(2));
+      check('one of your bets settling is told once (a push is not news)', sent.length === 3 && sent[2].title === 'Realora — your bet lost' && /✗ Total Goals: Over 2\.5 · ATA @ LEC/.test(sent[2].text), sent.slice(2)); // (1.80.0: the owner: "change panel name to Realora")
       // off (the default): nothing
       const st2 = { settings: { minConf: 60 } }, S2 = L0(['alertSend'], st2, { doc: { hidden: true, title: '' } });
       check('off by default: nothing is sent and nothing kept', S2.alertSend('b|1', 't', 'x') === false && sent.length === 3 && !st2.alerted && /alerts: false[,} ]/.test(SRC));

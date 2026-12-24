@@ -293,9 +293,9 @@ function standalone(view, device, ser, fx) {
   const css = ser.css.replace(/:host\b/g, '.rp-host'), pic = h => h.replace(new RegExp(FX.FACE_RE.source, 'g'), u => `data:image/svg+xml,${encodeURIComponent(FX.faceOf(u))}`); // (1.78.0: a snapshot asks nobody for a picture)
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Real Predictor preview — ${H.esc(view.name)}${device === 'phone' ? ' (phone)' : ''}</title>
+<title>Realora preview — ${H.esc(view.name)}${device === 'phone' ? ' (phone)' : ''}</title>
 <!--
-  Real Predictor — panel preview: "${H.esc(view.name)}" (${device}). ${H.esc(view.desc)}
+  Realora — panel preview: "${H.esc(view.name)}" (${device}). ${H.esc(view.desc)}
   A SNAPSHOT, built by tools/preview/build.js: the panel's own markup serialized from its shadow root at that moment, with the script's
   CSS constant exactly as the page had it. Made-up games and a stand-in Claude; no JavaScript here — clocks don't tick, nothing reacts to a
   hover or a tap, and a list scrolled in the live page shows from its top here.
@@ -1012,11 +1012,11 @@ function gallery() {
     return `<article><a href="${thumb}"><img src="${thumb}" alt="${H.esc(v.name)}" loading="lazy"></a><h2>${H.esc(v.name)}</h2><p>${H.esc(v.desc)}</p>
 <p class="ln">${d ? `<a href="${d.html}">page</a> · <a href="${d.png}">desktop png</a>` : ''}${d && p ? ' · ' : ''}${p ? `<a href="${p.html}">phone page</a> · <a href="${p.png}">phone png</a>` : ''}</p></article>`;
   });
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Real Predictor — panel preview</title>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Realora — panel preview</title>
 <style>body{margin:0;background:#0b0c0f;color:#dfe3ea;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}header{padding:24px 28px 8px}h1{margin:0 0 4px;font-size:20px}header p{margin:0;color:#9ba2ae;max-width:72ch}
 main{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;padding:18px 28px 40px}article{background:#13151b;border:1px solid #232733;border-radius:12px;padding:10px}
 article img{width:100%;height:190px;object-fit:cover;object-position:right top;border-radius:8px;background:#000;display:block}h2{font-size:14px;margin:10px 0 2px}article p{margin:0;color:#9ba2ae;font-size:12.5px}.ln{margin-top:6px!important}a{color:#7fb2ff}</style></head><body>
-<header><h1>Real Predictor — panel preview</h1><p>Built ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC by <code>node tools/preview/build.js</code> from real-predictor.user.js, on made-up games with a stand-in Claude. Each view: a standalone page (the panel's markup and its own CSS, no JavaScript) and screenshots. Don't edit these files — change the script and build again.</p></header>
+<header><h1>Realora — panel preview</h1><p>Built ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC by <code>node tools/preview/build.js</code> from real-predictor.user.js, on made-up games with a stand-in Claude. Each view: a standalone page (the panel's markup and its own CSS, no JavaScript) and screenshots. Don't edit these files — change the script and build again.</p></header>
 <main>${rows.join('\n')}</main></body></html>`;
 }
 

@@ -119,7 +119,7 @@ T('b1. the head\'s projected score whole on one line (.psc nowrap inside a head 
   T('a11b. (guard) 🔧 keeps every button (look_unit\'s and 1.70.6\'s list)', () => { const acts = [...h.matchAll(/data-act="([^"]+)"/g)].map(m => m[1]).sort().join(','); return [acts === 'btFile,closeDiag,diagClear,diagCopy,exFold', acts]; });
   const base = process.env.RP_BASE || '';
   T('a11c. (guard) the report the owner copies — diagReport — is byte for byte what it was (compared with the copy in RP_BASE when given)', () => {
-    const r = String(S.diagReport()); if (!base) return [/^REAL PREDICTOR PROBLEM REPORT · v/.test(r) && /^Requests the script itself made since /m.test(r) && /OPTIONS line/.test(r) === /OPTIONS line/.test(SRC.slice(SRC.indexOf('function diagReport('), SRC.indexOf('function diagReport(') + 8000)), 'no RP_BASE: its shape'];
+    const r = String(S.diagReport()); if (!base) return [/^REALORA PROBLEM REPORT · v/.test(r) && /^Requests the script itself made since /m.test(r) && /OPTIONS line/.test(r) === /OPTIONS line/.test(SRC.slice(SRC.indexOf('function diagReport('), SRC.indexOf('function diagReport(') + 8000)), 'no RP_BASE: its shape']; // (1.80.0: the owner: "change panel name to Realora")
     const B = L({}, base); B.note('A test kind', 'a detail'); const rb = String(B.diagReport()).replace(/ · v[\d.]+ · /, ' · v · '), rm = r.replace(/ · v[\d.]+ · /, ' · v · ');
     const norm = x => x.replace(/\d{1,2}\/\d{1,2}\/\d{4}/g, 'D').replace(/\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AP]M)?/g, 'T'); // (the clock of each load's own moment)
     return [norm(rb) === norm(rm), norm(rm).split('\n').find((l, i) => l !== norm(rb).split('\n')[i]) || 'same'];

@@ -41,7 +41,7 @@ const act = (S, a) => { const el = { dataset: { act: a } }; S.onClick({ target: 
         /if \(view\.settings \|\| \(cur\.phase === 'nokey' && !noKeyShortOn\(\)\)\)/.test(SRC) && /if \(cur\.phase === 'nokey'\) \{ const nv = [^\n]{0,80}if \(nv\) \{ noKeyPatch\(nv\); return; \} ui\.body\.innerHTML = noKeyHtml\(\);/.test(SRC));
       check('…drawn once, then patched (a draw in the middle of a click would swallow it): the free look and the answers line in place', /function noKeyPatch\(nv\)/.test(SRC) && /<div data-view="nokey"><div data-fl>\$\{fl\}<\/div>/.test(SRC));
       const head = () => (typeof F.headHtml === 'function' ? plain(F.headHtml()) : '');
-      check('§1b the head, open on the short view: "Real Predictor · no API key"', /Real Predictor · no API key/.test(head()), head().slice(0, 120));
+      check('§1b the head, open on the short view: "Realora · no API key"', /Realora · no API key/.test(head()), head().slice(0, 120)); // (1.80.0: the owner: "change panel name to Realora")
       S.view.open = false;
       check('…folded with Keep Real\'s answers on: it says nothing is kept while folded (raTick needs the panel open)', /folded: Real's answers aren't kept/.test(head()), head().slice(0, 120));
       S.settings.keepAnswers = false; S.view.open = true; S.settings.noKeyShort = false;
