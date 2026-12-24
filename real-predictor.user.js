@@ -21092,11 +21092,12 @@ Answer with the JSON object described by the response format.`;
     return seen ? n + (teamStatValue(tb, teamId, TD_ALTS) || 0) : null;
   }
   /** 1.82.0 — the touchdowns a side's points say. A kick, a punt or a fumble run back is in nobody's line and not always in the defence's number
-   *  (38 of 843 finished sides came out short, one too high): known touchdowns `k`, the side's points, its field goals, extra points (made, and
+   *  (42 of 843 finished sides came out short, one too high): known touchdowns `k`, the side's points, its field goals, extra points (made, and
    *  tried) and safeties → the one count n whose touchdowns come out EXACTLY — what is left is nothing, or two-point tries (2 each) it had room
    *  for: at most one for each touchdown no kick was tried after. `k` itself while the points left with it are 0 to 5 (nothing to explain, or a
    *  kick Real's box hasn't); null where no count fits, or more than one does — the caller keeps the count it had. Never by the points alone:
-   *  a kicker's line can be a stand-in of noughts, and six points left over then are his field goals. */
+   *  a kicker's line can be a stand-in of noughts, and six points left over then are his field goals (so a side with no kick tried at all is
+   *  taken as one with no kicker's line: its lines' count stands). */
   function fbTdFit(k, pts, fg, xp, tried, sf = 0) {
     const all = pts - 3 * fg - xp - 2 * sf, left = all - 6 * k; if (left >= 0 && left < 6) return k;
     const fits = n => { const r = all - 6 * n; return r >= 0 && r % 2 === 0 && r / 2 <= Math.max(0, n - tried); };
@@ -21121,7 +21122,7 @@ Answer with the JSON object described by the response format.`;
       ids.forEach((id, i) => {
         const row = tb.find(t => t && t.teamId === id), k = row ? fbTdLines(pb, tb, id) : null; if (k == null) return;
         const fg = footballFgs(pb, tb, id); let xp = 0, tried = 0, kick = false;
-        for (const b of pb) if (b && b.teamId === id) { const v = parseStat(kickMap(statMap(b.statValues)).xp); if (v && v[1] != null) { kick = true; xp += v[0]; tried += v[1]; } }
+        for (const b of pb) if (b && b.teamId === id) { const m = kickMap(statMap(b.statValues)), v = parseStat(m.xp), f = parseStat(m.fg); if (v && v[1] != null) { xp += v[0]; tried += v[1]; } if ((v && v[1] > 0) || (f && f[1] > 0)) kick = true; } // (kick: a kick tried at all — a line of noughts alone may be a stand-in for his real one)
         const w = was.find(t => t && t.teamId === id), e = w && w !== row ? fbTdN.get(w) : null, held = e && P[i] >= e.pts ? fbTdOn(e, k) : k;
         let n = fg == null || !kick ? k : fbTdFit(k, P[i], fg, xp, tried, teamStatValue(tb, id, [['sfty']]) || 0);
         if (n == null) n = held; else if (n < k && !over && !(e && e.k === k && e.pts === P[i])) n = k;
@@ -42506,7 +42507,7 @@ Answer with the JSON object described by the response format.`;
   /** A side's passing or rushing touchdowns, from its players' lines in the box | null; its power-play goals, as the panel counts them. */
   /** The touchdowns behind a football side's points: the ones in its players' lines and its defence's number, and the ones that are in neither (a kick or a fumble run back). Six points and more that those, the field goals and the extra points don't come to are another
    *  one — unless two-point tries could make them, two for each touchdown no kick was tried after (1.82.0: only where they come out exactly — fbTdFit). */
-  const sxTdP = g => { const n = footballTds(sxPbR(g), [{ teamId: 1, statValues: sxRow(g.sv).statValues }], 1), f = sxKck(g, 'fg', 1), x = sxKck(g, 'xp', 1); if (n == null || g.v == null || f == null || x == null) return n; const tr = (g.pb || []).map(b => sxFgk(b, 'xp')).filter(Boolean).reduce((a, y) => a + y[1], 0); return fbTdFit(n, g.v, f, x, tr, sxNum(sxMap(g.sv), 'sfty') || 0) ?? n; }; // (1.82.0: fbTdFit — the panel's own rule)
+  const sxTdP = g => { const n = footballTds(sxPbR(g), [{ teamId: 1, statValues: sxRow(g.sv).statValues }], 1), f = sxKck(g, 'fg', 1), x = sxKck(g, 'xp', 1); if (n == null || g.v == null || f == null || x == null) return n; const T = l => (g.pb || []).map(b => sxFgk(b, l)).filter(Boolean).reduce((a, y) => a + y[1], 0), tr = T('xp'); if (!tr && !T('fg')) return n; /* (no kick tried: his line may be a stand-in) */ return fbTdFit(n, g.v, f, x, tr, sxNum(sxMap(g.sv), 'sfty') || 0) ?? n; }; // (1.82.0: fbTdFit — the panel's own rule)
   const sxTdOf = (g, l) => { const L = (g.pb || []).map(b => sxNum(sxMap(b.sv), l)).filter(x => x != null); return L.length ? L.reduce((a, b) => a + b, 0) : null; }, sxKck = (g, l, k) => { const L = (g.pb || []).map(b => sxFgk(b, l)).filter(Boolean); return L.length ? k * L.reduce((a, x) => a + x[0], 0) : null; } /* (a kicker's made ones, whichever way Real labels them) */, sxPpg = g => { const n = ppGoals([{ statValues: sxRow(g.sv).statValues }], null); return n == null || !Number.isFinite(+n) ? null : +n; };
   /** The stats no market words of propValue's read (a tennis match's games and sets, a golfer's round, a fight): their own reading of a game
    *  → a number or null (part: 's1' — a tennis match's first set; 1.74.0, #63: 's2', 's3' too, and a match that had none of it has no number). */
