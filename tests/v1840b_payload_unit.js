@@ -1,19 +1,19 @@
-// 1.82.0 (b) — the release's payload test for parts 2 and 3: every request a stand-in Claude is sent — the reading, the check of a deep reading, the
+// 1.84.0 (b) — the release's payload test for parts 2 and 3: every request a stand-in Claude is sent — the reading, the check of a deep reading, the
 // picks and the review, before the start and in play, standard and deep, run()'s in-game path with its held lines — by this build and by 1.81.0 on
 // main (881a065: its requests are 1.80.0's), for made-up games in Real's shapes, ten leagues. Each is 1.81.0's byte for byte (the whole JSON body: model, room, schema, system,
 // user text) but for
-//   (a) the 13 places of the three system prompts that now say what to write where there is nothing to say (tests/_v1820.js: the owner said yes to
+//   (a) the 13 places of the three system prompts that now say what to write where there is nothing to say (tests/_v1840.js: the owner said yes to
 //       "a few words at each place", Dec 24 2026; the words are the plan's review's) — each once, in its own prompt, and put back before the comparison;
 //   (c) in a review of a reading the panel tagged, the picks' stamp, betsV: 10 where 1.81.0 has 9 (BETS_V — part 4's: a bet's key changed) — exactly
 //       as often as 1.81.0 sends it, and nowhere but in a review;
 //   (b) in basketball, in a reading made in play, the numbers of two lines (tests/_v1790.js's mask, these two entries alone): SCORING MODEL's
 //       "from here: N%" and MINUTES BY GAME SCRIPT's minutes at that chance. Never a word of theirs, never another line, never before the start.
 // The games and the harness are tests/v1790_payload_unit.js's, read as written up to its own comparison.
-//   node tests/v1820b_payload_unit.js   (RP_FILE=<another copy> compares that copy with 1.81.0)
+//   node tests/v1840b_payload_unit.js   (RP_FILE=<another copy> compares that copy with 1.81.0)
 'use strict';
 const fs = require('fs'), path = require('path'), Module = require('module');
 const { gitShow, noHistory } = require('./_git');
-const { ITEMS, FROM1820 } = require('./_v1820');
+const { ITEMS, FROM1840 } = require('./_v1840');
 const { MASK, maskLine } = require('./_v1790');
 const file = path.join(__dirname, 'v1790_payload_unit.js'), full = fs.readFileSync(file, 'utf8'), end = full.indexOf("// ---------- one request against 1.70.12's");
 const m = new Module(file, module); m.filename = file; m.paths = module.paths;
@@ -29,7 +29,7 @@ const one = (sp, X, Y) => {
   const a = sysTxt(X.body), b = sysTxt(Y.body), its = ITEMS.filter(x => x.sys === KIND[X.k]), n = its.map(x => a.split(x.now).length - 1);
   if (n.some(x => x !== 1)) return [false, { kind: X.k, why: 'a sentence of the 13 missing or twice', n }];
   if (ITEMS.some(x => x.sys !== KIND[X.k] && a.includes(x.now))) return [false, { kind: X.k, why: 'a sentence of another prompt' }];
-  if (FROM1820(a) !== b) { const t = FROM1820(a); let i = 0; while (t[i] === b[i]) i++; return [false, { kind: X.k, why: 'the system prompt', here: t.slice(i - 60, i + 120), there: b.slice(i - 60, i + 120) }]; }
+  if (FROM1840(a) !== b) { const t = FROM1840(a); let i = 0; while (t[i] === b[i]) i++; return [false, { kind: X.k, why: 'the system prompt', here: t.slice(i - 60, i + 120), there: b.slice(i - 60, i + 120) }]; }
   if (restOf(X.body) !== restOf(Y.body)) return [false, { kind: X.k, why: 'model, room, schema or settings' }];
   const xu = userOf(X.body), yu = userOf(Y.body), at = (t, n) => t.split(`"betsV":${n}`).length - 1, old9 = at(yu, 9); // (c)
   if (at(xu, 10) !== old9 || at(xu, 9) || (old9 && X.k !== 'review')) return [false, { kind: X.k, why: 'betsV', n: [at(xu, 10), at(xu, 9), old9] }]; tot.bets += old9;

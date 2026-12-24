@@ -1,4 +1,4 @@
-// 1.82.0, part 4 — the lines priced or settled on the wrong part of the game (review E of 1.79.0, "Older than the join"): each check is wrong on
+// 1.84.0, part 4 — the lines priced or settled on the wrong part of the game (review E of 1.79.0, "Older than the join"): each check is wrong on
 // 1.80.0 or marked (guard).
 //   1 the NHL's "1P / 2P / 3P" (a period there, a three elsewhere)   2 a player's overtime, 4th-quarter and regulation points
 //   3 "(excl. OT)" in every wording   4 a stretch of minutes, in every sport   5 what reads a part's name: hit rates, the Live board, the
@@ -17,7 +17,7 @@
 // 21–25: the review of the football counts (its report's I1, M1–M5) and the second look at part 4 (its S1, S2, S4, S5); wrong on 9bd5778, or marked
 // (guard) — a mutant no check killed —; 24 is right there and wrong on 1.81.0: the four ways a final is read, none of which a check held.
 //   23 the touchdowns box after box, and at a final whose rows don't add up   24 a kick run back at a final   25 the second look at part 4
-//   node tests/v1820a_unit.js   (RP_FILE=<another copy> runs it against that copy)
+//   node tests/v1840a_unit.js   (RP_FILE=<another copy> runs it against that copy)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');

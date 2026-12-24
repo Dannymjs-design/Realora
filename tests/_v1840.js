@@ -1,9 +1,9 @@
-// tests/_v1820.js — (1.82.0) the 13 places where a prompt said nothing about a value its schema can't leave out ("no projection", "no range", "no
+// tests/_v1840.js — (1.84.0) the 13 places where a prompt said nothing about a value its schema can't leave out ("no projection", "no range", "no
 // games", "no polls"…), each now told what to write there. The one place for the sentences and their put-back, for every test that compares a
 // request with an older build's (M56 in tests/_models.js puts them into an OLDER build's request, so the rest of it is still compared byte for byte).
 // Words in the three system prompts only: no schema, no field description, no hint, no user text.
-//   ITEMS: { no, sys ('reading' | 'picks' | 'grade'), was, now } — `was` stands once in the prompt before 1.82.0, `now` once in it since.
-//   TO1820(text) puts them into an older build's text, FROM1820(text) takes them out (a text without them comes back as it is).
+//   ITEMS: { no, sys ('reading' | 'picks' | 'grade'), was, now } — `was` stands once in the prompt before 1.84.0, `now` once in it since.
+//   TO1840(text) puts them into an older build's text, FROM1840(text) takes them out (a text without them comes back as it is).
 'use strict';
 const add = (no, sys, before, words, after = '') => ({ no, sys, was: before + after, now: before + words + after });
 const ITEMS = [
@@ -28,8 +28,8 @@ const ITEMS = [
 const once = (t, a, b) => { const i = t.indexOf(a); return i < 0 ? t : t.slice(0, i) + b + t.slice(i + a.length); };
 /** A prompt that has none of them yet: an older build's. */
 const older = t => !ITEMS.some(x => String(t).includes(x.now));
-const TO1820 = t => (!older(t) ? String(t) : ITEMS.reduce((s, x) => (s.includes(x.now) ? s : once(s, x.was, x.now)), String(t))); // (a build that has some and lacks others keeps its lack: it still differs)
-const FROM1820 = t => ITEMS.reduce((s, x) => (s.includes(x.now) ? once(s, x.now, x.was) : s), String(t));
+const TO1840 = t => (!older(t) ? String(t) : ITEMS.reduce((s, x) => (s.includes(x.now) ? s : once(s, x.was, x.now)), String(t))); // (a build that has some and lacks others keeps its lack: it still differs)
+const FROM1840 = t => ITEMS.reduce((s, x) => (s.includes(x.now) ? once(s, x.now, x.was) : s), String(t));
 /** A request's body with its system text (a string, or its blocks) put through f. */
 const sysOf = (b, f) => (!b || b.system == null ? b : { ...b, system: Array.isArray(b.system) ? b.system.map(x => (x && typeof x.text === 'string' ? { ...x, text: f(x.text) } : x)) : f(b.system) });
-module.exports = { ITEMS, TO1820, FROM1820, sysOf };
+module.exports = { ITEMS, TO1840, FROM1840, sysOf };

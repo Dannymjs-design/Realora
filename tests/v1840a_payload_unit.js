@@ -1,14 +1,14 @@
-// 1.82.0, part 1 — what Claude is told of football's counts: a made-up NFL and a college game in Real's shapes, each side's last three games read in
+// 1.84.0, part 1 — what Claude is told of football's counts: a made-up NFL and a college game in Real's shapes, each side's last three games read in
 // full — whole boxes: every column Real's team row has, passer, runner, receivers, kicker, defenders —, tonight's box in play and the final's. Every
 // request a stand-in Claude is sent (the reading, the picks, the review; before the start, in play, run()'s in-game path with a held
 // "Total Yards" and a held "Touchdowns" line) by this build and by 1.81.0 on main (881a065): the same request, line for line, but that DIGITS move — and
 // only in the lines that say a side's total yards (the NFL's: net of the sacks) or its touchdowns (a kick run back among them). Never a word, never
-// another line; the 13 sentences of parts 2–3 are put back first (tests/_v1820.js), as tests/v1820b_payload_unit.js does.
+// another line; the 13 sentences of parts 2–3 are put back first (tests/_v1840.js), as tests/v1840b_payload_unit.js does.
 // The harness is tests/v1790_payload_unit.js's, read as written up to its own comparison (its games have empty team boxes, so none of this shows there).
-//   node tests/v1820a_payload_unit.js   (RP_FILE=<another copy> compares that copy with 1.81.0)
+//   node tests/v1840a_payload_unit.js   (RP_FILE=<another copy> compares that copy with 1.81.0)
 'use strict';
 const fs = require('fs'), path = require('path'), Module = require('module');
-const { gitShow, noHistory } = require('./_git'), { FROM1820 } = require('./_v1820');
+const { gitShow, noHistory } = require('./_git'), { FROM1840 } = require('./_v1840');
 const A = 11, H = 22, J = JSON.stringify, cp = x => JSON.parse(J(x));
 // ---------- a box in Real's shape
 const num = v => (typeof v === 'number' ? { value: v, displayValue: v, secondaryValue: null, headToHeadValue: v } : { value: v });
@@ -36,11 +36,11 @@ head = put(head, "const NAMES = ['askClaude',", "const NAMES = ['realGetRaw', 'a
 head = put(head, 'const FIN = sport => ({ id: 1,', 'const FIN = sport => ({ ...FIN0(sport), awayTeamScore: 24, homeTeamScore: 10 }), FIN0 = sport => ({ id: 1,');
 head = head.split('br = S.brief(d);').join('br = S.brief(await FB.fill(S, sport, d));').split('S.askClaude(S.brief(d),').join('S.askClaude(S.brief(await FB.fill(S, sport, d)),').split("stats: o.stats });\n  if (o.stats)").join("stats: o.stats }); await FB.fill(S, sport, d);\n  if (o.stats)");
 const m = new Module(file, module); m.filename = file; m.paths = module.paths;
-const FB = global.FB1820A = {
+const FB = global.FB1840A = {
   of: (sp, p) => { const x = /^\/games\/(\d+)\/sport\/\w+\/stats$/.exec(p); return /^\/teamstretch\/\d+\/stats$/.test(p) ? splitOf(sp) : !x ? null : +x[1] === 2 ? box(sp, A, H, L3) : pastOf(sp)[x[1]] || box(sp, A, H, ROWS); },
   fill: async (S, sp, d) => { const P = pastOf(sp); for (const x of d.teamData.flatMap(t => t.games || [])) if (P[x.id]) Object.assign(x, { awayTeamScore: 24, homeTeamScore: 10 }); for (const id of Object.keys(P)) d.deep[id] = await S.realGetRaw(`/games/${id}/sport/${sp}/stats`); const T = (id, w) => S.realGetRaw(`/teamstretch/${id}/stats?sport=${sp}&numGames=1000&location=${w}&season=2026`); d.teamSplits = { awayRoad: await T(A, 'away'), homeHome: await T(H, 'home') }; if (d.live) d.stats = await S.realGetRaw(`/games/2/sport/${sp}/stats`); return d; },
 };
-m._compile(`const FB = global.FB1820A;\n${head}\nmodule.exports = { requests, stepsRun, SRC, check, done, T, LIVE_G };`, file);
+m._compile(`const FB = global.FB1840A;\n${head}\nmodule.exports = { requests, stepsRun, SRC, check, done, T, LIVE_G };`, file);
 const { requests, stepsRun, SRC, check, done, T, LIVE_G } = m.exports; for (const sp of ['nfl', 'ncaaf']) LIVE_G[sp] = LIVE3;
 const BASE = '881a065', OLD = gitShow(BASE);
 const sysTxt = b => (Array.isArray(b.system) ? b.system.map(x => x.text).join('') : String(b.system || '')), userOf = b => { const c = b.messages && b.messages[0] && b.messages[0].content; return typeof c === 'string' ? c : J(b.messages); };
@@ -48,7 +48,7 @@ const restOf = b => J({ ...b, system: Array.isArray(b.system) ? b.system.map(x =
 const dig = t => t.replace(/\d+(?:\.\d+)?/g, '#').replace(/([^\w])-#/g, '$1#'), moved = new Map(), kinds = {};
 const secOf = (L, i) => { for (let k = i; k >= 0; k--) { const x = /^# ([^\n(]+)/.exec(L[k]); if (x) return x[1].trim(); } return ''; };
 const one = (sp, X, Y) => {
-  if (FROM1820(sysTxt(X.body)) !== sysTxt(Y.body) || restOf(X.body) !== restOf(Y.body)) return [false, { kind: X.k, why: 'the system prompt, the schema or a setting' }];
+  if (FROM1840(sysTxt(X.body)) !== sysTxt(Y.body) || restOf(X.body) !== restOf(Y.body)) return [false, { kind: X.k, why: 'the system prompt, the schema or a setting' }];
   const a = userOf(X.body).split('\n'), b = userOf(Y.body).split('\n'); if (a.length !== b.length) return [false, { kind: X.k, why: 'lines of the user text', n: [a.length, b.length] }]; kinds[X.k] = (kinds[X.k] || 0) + 1;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) { if (dig(a[i]) !== dig(b[i])) return [false, { kind: X.k, why: 'a word', section: secOf(a, i), here: a[i].slice(0, 400), there: b[i].slice(0, 400) }]; const k = `${sp} ${X.k}: ${secOf(a, i) || 'the reading\'s JSON'}`; moved.set(k, [...(moved.get(k) || []), [a[i], b[i]]]); }
   return [true, X.k];

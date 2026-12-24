@@ -104,7 +104,7 @@ const text = rows => rows.map(([t, isProp]) => S.shownText(t, isProp));
   const same = (x, y) => !!x && !!y && x.k === y.k, K = b => (b ? b.k : null);
   // hockey
   let b = bets('nhl', [T('Puck Line', 'BOS +1.5', 76, 'BOS'), T('Spread', 'Boston Celtics +2.5', 70, 'BOS'), T('Moneyline', 'BOS', 61, 'BOS'), T('60-Minute Line', 'BOS', 55, 'BOS'), T('Total Goals', 'Over 5.5', 66, 'game'), T('2nd Period Total Goals', 'Over 1.5', 62, 'game'), T('Total Shots on Goal', 'Over 58.5', 63, 'game', { counts: 'shots on goal' }), T('BOS Shots on Goal', 'Over 28.5', 66, 'BOS', { counts: 'shots on goal' }), T('Total Power Play Goals', 'Over 1.5', 60, 'game', { counts: 'other' }), T('Game Goes to Overtime', 'No', 78, 'game')]);
-  // (1.82.0: the 60-minute line had no bet at all; it is the "Regulation Line"'s now — one bet in any wording, still never the moneyline)
+  // (1.84.0: the 60-minute line had no bet at all; it is the "Regulation Line"'s now — one bet in any wording, still never the moneyline)
   check('hockey: the puck line is the spread; the moneyline is its own bet; the 60-minute (3-way) line is not the moneyline but regulation\'s own', same(b[0], b[1]) && !same(b[0], b[2]) && K(b[3]) === 'moneyline|game (regulation)' && !same(b[3], b[2]), b.slice(0, 4).map(K));
   check('hockey: game goals, a period\'s goals, shots on goal (game and one team) and power-play goals are five different bets; "overtime: no" is left alone', new Set(b.slice(4, 9).map(K)).size === 5 && b[9] === null, b.slice(4).map(K));
   // baseball
@@ -160,7 +160,7 @@ const text = rows => rows.map(([t, isProp]) => S.shownText(t, isProp));
   check('graded: the folded DAL +8.5 (a loss) is not counted as a shown pick; BOS +6.5 and the safer Over 199.5 are', sh.w - (before.w || 0) === 2 && sh.l - (before.l || 0) === 0, { w: sh.w, l: sh.l });
   store['pred:nba:77'] = { sport: 'nba', names, bar: 60, pred: { team_picks: [T('Spread', 'DAL +8.5', 74, 'DAL'), T('Spread', 'Dallas Mavericks +8.5', 74, 'DAL')], player_props: [] } };
   const loaded = S.loadPreds('pred:nba:77').pre;
-  check('a reading saved by 1.19.0 gets its bets tagged when it is loaded, so its rows fold too (tag version 10 since 1.82.0: "1P Total" its own bet; 9 since 1.79.0: "4th Qtr" its own; 8 since 1.69.0)', loaded.pred.betsV === 10 && S.sorted(loaded.pred.team_picks).show.length === 1);
+  check('a reading saved by 1.19.0 gets its bets tagged when it is loaded, so its rows fold too (tag version 10 since 1.84.0: "1P Total" its own bet; 9 since 1.79.0: "4th Qtr" its own; 8 since 1.69.0)', loaded.pred.betsV === 10 && S.sorted(loaded.pred.team_picks).show.length === 1);
   const c = S.withRefs(S.markClosing(S.tagBets(reading(), names, 'nba'), 'nba', recOf(reading()), f0));
   check('the copy sent for grading carries none of this bookkeeping', c.team_picks.every(t => !('bet' in t) && !('alt_bet' in t) && !('closing' in t)));
   check('the picks step is told: one pick per question, team keys, and to skip a part of the game with under a fifth left', /ONE PICK PER QUESTION/.test(S.PICKS_SYSTEM) && /never both sides of the same market/.test(S.PICKS_SYSTEM) && /Name teams by their key/.test(S.PICKS_SYSTEM) && /less than a fifth of its time left/.test(S.PICKS_SYSTEM));

@@ -38,7 +38,7 @@ const MAP = {
     "to": "TO",
     "pra h2": "PRA 2H",
     "pra q4": "PRA 4Q",
-    // (1.82.0: a part's words are read in the sport's own — "Points in the 4th" was no stat, "4th Points", "(excl. OT)" the whole game's or none)
+    // (1.84.0: a part's words are read in the sport's own — "Points in the 4th" was no stat, "4th Points", "(excl. OT)" the whole game's or none)
     "pts q4": "4th Q Points | Points Q4 | Points in the 4th | 4th Points | 4th Quarter Points (excl. OT)",
     "3pm q4": "4th Threes | 4th 3-Pointers Made",
     "ast h1": "First-Half Assists",

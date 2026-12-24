@@ -85,7 +85,7 @@ const r1 = v => Math.round(v * 10) / 10, f1 = v => v.toFixed(1);
   const d5 = mkD('nba', [], { flow: { sched: {}, perTeam: { [A]: perA.slice(0, 5), [H]: perH }, sums } });
   check('…4–7 on one side → a quarter on the records', S.blowChance(d5, 'nba', { pre: { margin: 0 } }).blow.w === 0.75);
   // live at half time: ATA 50-44, the model's final ATA 100 – LEC 98 → at the ¾ mark ATA by 4 → 15+ either way ≈ 12%
-  // (1.82.0: ±8.4 — 12 × √¼ × the NBA's measured 1.4 —, a lead of 15 counted, the cut at 14.5: it was ±6.0 and 3%)
+  // (1.84.0: ±8.4 — 12 × √¼ × the NBA's measured 1.4 —, a lead of 15 counted, the cut at 14.5: it was ±6.0 and 3%)
   const BL = S.blowChance(mkD('nba', [], { live: true }), 'nba', { pre: { margin: 0 }, live: { f: 0.5, sc: [50, 44], a: 100, h: 98, ot: false } });
   const exp = S.phi((-14.5 + 4) / 8.4) + 1 - S.phi((14.5 + 4) / 8.4);
   check('live, before the ¾ mark: a "from here" line — the margin now carried toward the projected final (ATA +4.0 after the 3rd, ±8.4) → 12%', Math.abs(BL.blow.live.p - exp) < 1e-9 && /^ {2}from here: 12% \(\{0\} 11%, \{1\} 1%\) — the margin now \{0\} \+6, heading for \{0\} \+4\.0 after the 3rd quarter \(±8\.4\)/.test(BL.lines[1]), BL.lines[1]);

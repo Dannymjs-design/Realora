@@ -456,7 +456,7 @@ const LEN_NOT = [['soccer', 'Corners (45 mins)'], ['soccer', 'Corners after 90 m
 // ── 10. (its second review) a name with the game's own length is the whole game's; every reader of "the whole game's row" by tsWhole ──
 // run()'s inner `proj` (the carry's number for a card carried onto a new reading), lifted from the script's own text: from "const proj = (row,
 // isProp) => {" to "const at0 = (row, isProp) => { try {", both at eight spaces' indent, with the names it reads
-const CARRY = ['countsOf', 'teamOf', 'sideIn', 'teamStatAlts', 'PART_MARKET', ...(SRC.includes('function partMk(') ? ['partMk'] : []), 'tsWhole', 'tsWin', 'tsSameWin']; // (1.82.0: partMk — a part named in any wording, by the sport)
+const CARRY = ['countsOf', 'teamOf', 'sideIn', 'teamStatAlts', 'PART_MARKET', ...(SRC.includes('function partMk(') ? ['partMk'] : []), 'tsWhole', 'tsWin', 'tsSameWin']; // (1.84.0: partMk — a part named in any wording, by the sport)
 const carryProj = (X, names) => {
   const i0 = SRC.indexOf('        const proj = (row, isProp) => {'), i1 = SRC.indexOf('        const at0 = (row, isProp) => { try {', i0);
   if (i0 < 0 || i1 < 0) throw new Error('run()\'s carry `proj` not found');

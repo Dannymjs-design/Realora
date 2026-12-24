@@ -1,4 +1,4 @@
-// 1.82.0 (b) — the live blowout chance in basketball: SCORING MODEL's "from here: N%" line (blowChance, sent to Claude in a reading made in play)
+// 1.84.0 (b) — the live blowout chance in basketball: SCORING MODEL's "from here: N%" line (blowChance, sent to Claude in a reading made in play)
 // and a starter's own card ("From here: N% that a side leads by 15+ after the 3rd", hbBlowHtml). It said too little: 25.7 % where 33.0 % happened
 // (NBA), 19.1 / 26.7 (WNBA), 65.5 / 72.3 (women's college), 45.6 / 56.2 (men's) on finished games. The owner (Dec 24 2026) said yes to correcting
 // it, "checked on finished games before it goes in". Every league: a lead of 15 counts (the cut at 14.5) and the spread runs down to nothing at the
@@ -13,8 +13,8 @@
 //   §7 the source: constants only.
 // …and the 13 places where a prompt said nothing about a value its schema can't leave out (part 3; against 1.81.0, 881a065): §8 a double-double's
 // projection is its chance; §9 a range counts only when high > low; §10 a longest is a length, no "Projects 0", nothing drawn for what isn't there;
-// §11 the words (tests/_v1820.js).
-//   node tests/v1820b_unit.js   (RP_FILE=<another copy> runs it against that copy: every check not marked "(guard)" fails on 1.80.0)
+// §11 the words (tests/_v1840.js).
+//   node tests/v1840b_unit.js   (RP_FILE=<another copy> runs it against that copy: every check not marked "(guard)" fails on 1.80.0)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -116,7 +116,7 @@ if (!V) noHistory(check, BASE, '§6 against 1.80.0'); else {
 T('§6 (guard) nothing "from here" at the mark, after it, in overtime — nor a card', () => { const at = f => lineAt(S, 'nba', 12, 14, f).ln, ot = S.blowChance(dOf('nba'), 'nba', { pre: { margin: 4 }, live: { f: 0.5, sc: [50, 58], a: 100, h: 108, ot: true } }), g = game('nba', 0.8, 80, 90), r = recOf('nba', 112, 118); put(S, 'nba', g, r, 30); return [!at(0.75) && !at(0.8) && !!at(0.7499) && ot.lines.length === 1 && card(S, 'nba', g, r) === '', [at(0.75), at(0.7499)]]; });
 
 // ── §7 the source ──
-T('§7 constants, with what they were measured on, and that nobody is asked at run time; no request, no storage, no log in the block', () => { const i = SRC.indexOf('/* (1.82.0) The chance FROM HERE that a basketball game is one-sided'), j = SRC.indexOf('\n  }\n', SRC.indexOf('function blowFrom(')), b = i > 0 && j > i ? SRC.slice(i, j) : ''; return [/Measured offline, once/.test(b) && /no request at run time/.test(b) && /279 NBA, 161 WNBA, 130 women's and 185 men's/.test(b) && !/realGet|bgGet|GM_\w+\(|askClaude|claudeJson|edgeSend|\bnote\(|noteOnce\(|\bgs\(|gsOk\(|fetch\(/.test(b) && (SRC.match(/\bBLOW_K\b/g) || []).length >= 2, b.length]; });
+T('§7 constants, with what they were measured on, and that nobody is asked at run time; no request, no storage, no log in the block', () => { const i = SRC.indexOf('/* (1.84.0) The chance FROM HERE that a basketball game is one-sided'), j = SRC.indexOf('\n  }\n', SRC.indexOf('function blowFrom(')), b = i > 0 && j > i ? SRC.slice(i, j) : ''; return [/Measured offline, once/.test(b) && /no request at run time/.test(b) && /279 NBA, 161 WNBA, 130 women's and 185 men's/.test(b) && !/realGet|bgGet|GM_\w+\(|askClaude|claudeJson|edgeSend|\bnote\(|noteOnce\(|\bgs\(|gsOk\(|fetch\(/.test(b) && (SRC.match(/\bBLOW_K\b/g) || []).length >= 2, b.length]; });
 // ════════ the 13 places where a prompt said nothing about a value its schema can't leave out: the code that reads each (R12), then the words ════════
 const S3 = (() => { const N = ['cur', 'view', 'settings', 'propChance', 'checkProps', 'fillAlts', 'dataRisk', 'autopsyOf', 'autopsyKeys', 'noteAutopsy', 'teamRow', 'propRow', 'sgpTsWhy', 'hitOf', 'hitTxt', 'predHtml', 'gameProjHtml', 'playerPropsHtml', 'missHtml', 'gradeReads', 'COUNT_STAT', 'scorerAny', 'tidyProps', 'supportOf', 'againstProj', 'toMin', 'crowdSide', 'updateLearn', 'READING_SYSTEM', 'PICKS_SYSTEM', 'READING_SCHEMA', 'PICKS_SCHEMA', 'GRADE_SCHEMA', 'READING_HINT', 'PICKS_HINT']; return (src => { const X = load0(N.filter(n => has(src, n)), JSON.parse(JSON.stringify(OPT)), { src }); return X; }); })();
 const BASE3 = '881a065', OLD3 = gitShow(BASE3); // (1.81.0 on main: what part 3 is held against)
@@ -168,10 +168,10 @@ T('§10 a review: no misses and no projections draw no heading; a miss with noth
 T('§10 (guard) a time as minutes and as a clock read alike (18.5 = 18:30), and a poll with no votes has no crowd', () => [Z.toMin(18.5) === 18.5 && Z.toMin('18:30') === 18.5 && Z.crowdSide('') === null, [Z.toMin(18.5), Z.toMin('18:30')]]);
 
 // ── §11 the words ──
-const { ITEMS, TO1820, FROM1820 } = require('./_v1820');
+const { ITEMS, TO1840, FROM1840 } = require('./_v1840');
 const SYS3 = { reading: 'READING_SYSTEM', picks: 'PICKS_SYSTEM', grade: null }, sysOf3 = (src, k) => { const i = src.indexOf(`const ${{ reading: 'READING', picks: 'PICKS', grade: 'GRADE' }[k]}_SYSTEM = \``), j = src.indexOf('`;', i); return i < 0 ? '' : src.slice(i, j); };
 T('§11 the 13 places are told what to write, each where the review of the plan put it, once', () => { const bad = ITEMS.filter(x => sysOf3(SRC, x.sys).split(x.now).length !== 2 || (x.now.includes(x.was) ? false : sysOf3(SRC, x.sys).includes(x.was))).map(x => [x.no, x.sys]); return [!bad.length && new Set(ITEMS.map(x => x.no)).size === 12, bad]; }); // (3 and 4 stand in one sentence after the other: 12 entries' numbers, 13 places)
-if (!OLD3) noHistory(check, BASE3, '§11 against 1.81.0'); else T('§11 (guard) …and nothing else of the three prompts moved: with them taken out each is 1.81.0\'s byte for byte; no schema, no field description, no hint either', () => { const bad = ['reading', 'picks', 'grade'].filter(k => FROM1820(sysOf3(SRC, k)) !== sysOf3(OLD3, k)), sc = ['READING_SCHEMA', 'PICKS_SCHEMA', 'GRADE_SCHEMA', 'READING_HINT', 'PICKS_HINT'].filter(k => JSON.stringify(Z[k]) !== JSON.stringify(ZV[k])); return [!bad.length && !sc.length && !!Z.PICKS_SCHEMA, [bad, sc]]; });
+if (!OLD3) noHistory(check, BASE3, '§11 against 1.81.0'); else T('§11 (guard) …and nothing else of the three prompts moved: with them taken out each is 1.81.0\'s byte for byte; no schema, no field description, no hint either', () => { const bad = ['reading', 'picks', 'grade'].filter(k => FROM1840(sysOf3(SRC, k)) !== sysOf3(OLD3, k)), sc = ['READING_SCHEMA', 'PICKS_SCHEMA', 'GRADE_SCHEMA', 'READING_HINT', 'PICKS_HINT'].filter(k => JSON.stringify(Z[k]) !== JSON.stringify(ZV[k])); return [!bad.length && !sc.length && !!Z.PICKS_SCHEMA, [bad, sc]]; });
 T('§11 the words and the code agree: "0 and 0" is no range, "0.5" a yes / no line, "" no hit rate, an empty list nothing — each checked above; the schemas still ask for every field', () => { const p = Z.PICKS_SCHEMA.properties.player_props.items, r = Z.READING_SCHEMA; return [/0 and 0 — never a range of your own/.test(Z.PICKS_SYSTEM) && ['range_low', 'range_high', 'hit_rate', 'projection', 'line', 'pick'].every(k => p.required.includes(k)) && ['period_points', 'team_stats', 'poll_picks', 'market_reads'].every(k => r.required.includes(k)), 0]; });
 // ════════ the review of the joined build (against 9bd5778: each of these was wrong there, but the guards) ════════
 // ── §12 a level game shows no warning ──
