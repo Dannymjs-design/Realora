@@ -509,11 +509,6 @@ async function gameScenario(B, device, sport, id) {
     await H.until(async () => /LIVE/.test(await H.text(S.page)), 30000);
     await H.sleep(4000); await waitIdle(S, 90000); await H.sleep(2500);
     await tab(S, 'team'); await capture(S, `${sport}-live-tiles`, { wait: 1500 });
-    if (['full', 'shut', 'more'].some(k => wanted(`${sport}-live-${k}`, device))) { // (1.85.0: the open tile whole, then shut, then the row behind "⋯")
-      const go = async sel => { if (!(await H.click(S.page, sel))) console.log(`   (in play: ${sel} not found)`); await H.sleep(700); };
-      await go('.lksm > .lkms'); await capture(S, `${sport}-live-full`, { wait: 700 }); await go('.lkbd > .on'); await capture(S, `${sport}-live-shut`, { wait: 700 });
-      await go('.tabs > .lkmb'); await capture(S, `${sport}-live-more`, { wait: 700 }); await go('.tabs > .lkmb');
-    }
     await capture(S, `${sport}-live-drop`, { scroll: /Wait for the drop/ });
     await capture(S, `${sport}-live-board`, { scroll: /^✓ \d+ won/ }); // (1.85.0: the list's explainer is behind its "?" — its count is where it begins)
     await tab(S, 'props'); await capture(S, `${sport}-live-props`);
@@ -522,6 +517,12 @@ async function gameScenario(B, device, sport, id) {
       await tab(S, 'team'); await H.sleep(500);
       await H.click(S.page, '[data-act="mbTog"]'); await H.sleep(800);
       await capture(S, `${sport}-live-mybets`, { scroll: /Your bets on this game/ });
+    }
+    if (['full', 'shut', 'more'].some(k => wanted(`${sport}-live-${k}`, device))) { // (1.85.0: the open tile whole, then shut, then the row behind "⋯" — last, a tile stays shut for its game)
+      await tab(S, 'team'); if (await H.has(S.page, '[data-act="mbTog"].on')) await H.click(S.page, '[data-act="mbTog"].on'); await H.sleep(500);
+      const go = async sel => { if (!(await H.click(S.page, sel))) console.log(`   (in play: ${sel} not found)`); await H.sleep(700); };
+      await go('.lksm > .lkms'); await capture(S, `${sport}-live-full`, { wait: 700 }); await go('.lkbd > .on'); await capture(S, `${sport}-live-shut`, { wait: 700 });
+      await go('.tabs > .lkmb'); await capture(S, `${sport}-live-more`, { wait: 700 }); await go('.tabs > .lkmb');
     }
     // ---- finished (3 hours past the start): the review (the saver's batch) answered by the stand-in
     g.phase = 'final';
