@@ -402,7 +402,7 @@ async function stabScenario(B, device) {
 async function icnScenario(B, device) {
   const [a, h] = FX.TEAMS.nba, g = FX.makeGame({ sport: 'nba', id: 880110, away: a, home: h, T0 }), desk = device === 'desktop';
   const S = await H.session(B, { device, games: [g], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } }, speed: [['  function icSaid(title, text) {', '  window.__icHear = (...x) => icHear(...x);\n  function icSaid(title, text) {']] });
-  const fold = async want => { const is = () => H.inRoot(S.page, r => getComputedStyle(r.querySelector('.body')).display !== 'none' && !r.querySelector('.wrap').classList.contains('icf')); if ((await is()) === want) return; await H.inRoot(S.page, r => { (r.querySelector('.head b') || r.querySelector('.head')).click(); return true; }); await H.sleep(500); }; // (want: open)
+  const fold = async want => { const is = () => H.inRoot(S.page, r => getComputedStyle(r.querySelector('.body')).display !== 'none' && !r.querySelector('.wrap').classList.contains('icf')); if ((await is()) === want) return; await H.inRoot(S.page, r => { (r.querySelector('.nvrow:not(.off) .nvf') || r.querySelector('.head b') || r.querySelector('.head')).click(); return true; }); await H.sleep(500); }; // (want: open)
   const over = on => (desk ? S.page.mouse.move(...(on ? [168, 478] : [900, 500])) : Promise.resolve()), box = () => S.page.evaluate(() => { const e = document.getElementById('real-predictor-button'); const b = e && e.getBoundingClientRect(); return b ? [b.x, b.y, b.width, b.height] : null; });
   try {
     if (desk) S.rail = 'dark';
@@ -555,7 +555,7 @@ async function gameScenario(B, device, sport, id) {
       if (wanted('settings', device)) { await H.click(S.page, '[data-act="settings"]'); await capture(S, 'settings'); await H.clickText(S.page, 'button', /^(Done|Back|Close)\b/); await H.sleep(400); }
       if (wanted('record', device)) { await H.click(S.page, '[data-act="record"]'); await capture(S, 'record', { wait: 2500 }); await H.clickText(S.page, 'button', /^(Done|Back|Close)\b/); await H.sleep(400); }
       if (wanted('problem-log', device)) { await H.click(S.page, '[data-act="diag"]'); await capture(S, 'problem-log', { wait: 1500 }); await H.clickText(S.page, 'button', /^(Done|Back|Close)\b/); await H.sleep(400); }
-      if (wanted('folded', device)) { await H.inRoot(S.page, r => { const b = r.querySelector('.head b') || r.querySelector('.head'); b.click(); return true; }); await capture(S, 'folded'); await H.inRoot(S.page, r => { (r.querySelector('.head b') || r.querySelector('.head')).click(); return true; }); }
+      if (wanted('folded', device)) { await H.inRoot(S.page, r => { const b = r.querySelector('.nvrow:not(.off) .nvf') || r.querySelector('.head b') || r.querySelector('.head'); b.click(); return true; }); await capture(S, 'folded'); await H.inRoot(S.page, r => { (r.querySelector('.nvrow:not(.off) .nvf') || r.querySelector('.head b') || r.querySelector('.head')).click(); return true; }); }
     }
     // ---- in play (the page's clock 70 minutes past the start)
     g.phase = 'live';
@@ -937,7 +937,7 @@ async function multiScenario(B, device) {
 /* ---------- the games list's own states (1.70.8's design phase: the queue, Real's retries, a list in play, many lists kept, the free look) ---------- */
 const KEYS = gs => gs.map(g => `${g.sport}:${g.id}`);
 const savedN = (S, gs) => gs.filter(g => !!S.store[`pred:${g.sport}:${g.id}`]).length;
-/** Opens a kept list by its id from wherever the panel is: 🎯 (or the list's "‹ Your lists"), then its card. */
+/** Opens a kept list by its id from wherever the panel is: Lists (or the list's "‹ Your lists"), then its card. */
 async function openList(S, id) {
   if (!(await H.click(S.page, '[data-act="multiHome"]'))) { await unfold(S); await H.click(S.page, '[data-act="pickHead"]'); await H.sleep(1200); if (!/Your lists/.test(await H.text(S.page))) await H.click(S.page, '[data-act="multiHome"]'); }
   await H.until(() => H.has(S.page, `[data-act="multiOpen"][data-id="${id}"]`), 15000);
