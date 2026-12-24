@@ -72,7 +72,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.goto('https://www.realapp.com/IndCleGame1');
   check('the panel is up on IND @ CLE', await until(async () => !!(await q('[data-act="pickHead"]')), 30000));
   await click('[data-act="pickHead"]');
-  check('🎯 opens the picker on Real\'s NBA day list — the head says "Pick games to read" (G3)', await until(async () => !!(await q(`[data-act="pickTog"][data-k="nba:${IDS[0]}"]`)), 20000) && /^Pick games to read/.test(await head()), await head());
+  check('🎯 opens the picker on Real\'s NBA day list — the head says "Pick games to read" (G3)', await until(async () => !!(await q(`[data-act="pickTog"][data-k="nba:${IDS[0]}"]`)), 20000) && /^‹?Pick games to read/.test(await head()) /* (1.82.0, the look: ‹ first in the head of a page) */, await head());
   check('…its start window: All day, Next 3 h, "With IND @ CLE" (the game on screen); "＋ Add all 7"', !!(await q('[data-act="pickWin"][data-k="soon"]')) && /With IND @ CLE/.test(txt(await q('[data-act="pickWin"][data-k="with"]'))) && /＋ Add all 7/.test(txt(await q('[data-act="pickAll"]'))), txt(await q('[data-act="pickAll"]')));
   await click('[data-act="pickWin"][data-k="soon"]'); await sleep(250);
   check('"Next 3 h": IND @ CLE (six hours off) left out — "＋ Add all 6"', !(await q('[data-act="pickTog"][data-k="nba:77"]')) && /＋ Add all 6/.test(txt(await q('[data-act="pickAll"]'))), txt(await q('[data-act="pickAll"]')));

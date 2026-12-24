@@ -9,8 +9,8 @@ const fs = require('fs');
 const src = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }');
 const grab = name => { const i = src.indexOf(`  function ${name}(`); if (i < 0) throw new Error(`no ${name}`); let d = 0, j = src.indexOf('{', i); for (; j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}' && !--d) break; } return src.slice(i, j + 1); };
 const line = name => { const i = src.indexOf(`  const ${name} = `); if (i < 0) throw new Error(`no ${name}`); return src.slice(i, src.indexOf('\n', i)); };
-// (1.82.0, the look: a number counting up draws its ring again at each step — lkCh, taken with it)
-const code = [line('lkE'), grab('lkCh'), line('PLAY_STEP'), line('playNum'), line('playTop'), line('tileWords'), line('GLOW'), grab('playBefore'), grab('playCount'), grab('playAfter')].join('\n');
+// (1.82.0, the look: a number counting up draws its ring again at each step — lkCh, taken with it; a tile's cell counts with it — lkCellOf)
+const code = [line('lkE'), grab('lkCh'), line('lkCellOf'), line('PLAY_STEP'), line('playNum'), line('playTop'), line('tileWords'), line('GLOW'), grab('playBefore'), grab('playCount'), grab('playAfter')].join('\n');
 let checks = 0, wrong = 0;
 const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${got !== undefined ? ` → ${typeof got === 'string' ? got : JSON.stringify(got)}` : ''}`); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));

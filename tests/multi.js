@@ -100,7 +100,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // 2) the NHL's: a finished game can't be picked
   if (!(await q('[data-act="pickSport"][data-s="nhl"]'))) { await click('[data-act="pickMore"]'); await sleep(200); } // (1.70.7 F18: a sport out of season or with no games that day is behind "＋ N more")
   await click('[data-act="pickSport"][data-s="nhl"]');
-  check('NHL: its day list loads; the finished game says so and has no ＋', await until(async () => !!(await q('[data-act="pickTog"][data-k="nhl:701"]')), 20000) && !(await q('[data-act="pickTog"][data-k="nhl:702"]')) && /NYR @ NJD\s*final/.test(await look()), (await look()).match(/NYR @ NJD.{0,30}/)?.[0]);
+  check('NHL: its day list loads; the finished game says so and has no ＋', await until(async () => !!(await q('[data-act="pickTog"][data-k="nhl:701"]')), 20000) && !(await q('[data-act="pickTog"][data-k="nhl:702"]')) && /NYR @ \w?NJD\s*(?:\d{1,2}:\d\d [AP]M\s*)?final/.test(await look()) /* (1.82.0, the look: each side with its badge — the letter in it —, its start over "final") */, (await look()).match(/NYR @ NJD.{0,30}/)?.[0]);
   await click('[data-act="pickTog"][data-k="nhl:701"]'); await sleep(200);
   check('…BOS @ TOR picked: three games across two sports', /Picked · 3/.test(await look()) && /NHL ·[^·]*·?\s*BOS @ TOR/.test(await look()), (await look()).match(/Picked.{0,240}/)?.[0]);
   // 3) Read them
@@ -123,13 +123,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // 4) the list's view
   await until(async () => !(await q('.working')) && /Best team picks across the games/.test(await look()), 20000);
   const list = await look();
-  check('each game with its winner and projected score — basketball\'s in whole points, hockey\'s to a tenth (2.6-3.4, never "3-3")', /BOS @ DAL.*DAL[^@]*74%.*BOS 104[-–]114 DAL/.test(list) && /LAL @ NOP.*NOP[^@]*70%.*LAL 108[-–]116 NOP/.test(list) && /BOS @ TOR.*TOR[^@]*62%.*BOS 2\.6[-–]3\.4 TOR/.test(list) /* (1.70.7 F4: "proj. BOS 104–114 DAL", the projected score never in the live score's form) */, list.slice(0, 400));
+  check('each game with its winner and projected score — basketball\'s in whole points, hockey\'s to a tenth (2.6-3.4, never "3-3")', /BOS @ \w?DAL.*DAL[^@]*74%.*BOS 104[-–]114 DAL/.test(list) && /LAL @ \w?NOP.*NOP[^@]*70%.*LAL 108[-–]116 NOP/.test(list) && /BOS @ \w?TOR.*TOR[^@]*62%.*BOS 2\.6[-–]3\.4 TOR/.test(list) /* (1.70.7 F4: "proj. BOS 104–114 DAL", the projected score never in the live score's form; 1.82.0: \w? — a side's badge has its letter in it) */, list.slice(0, 400));
   const best = txt(await q('.best'));
   check('"Best team picks across the games": team picks from all three games', /BOS @ DAL ·/.test(best) && /LAL @ NOP ·/.test(best) && /BOS @ TOR ·/.test(best), best.slice(0, 400));
   if (/data-act="multiAlt"/.test(await p.evaluate(() => document.getElementById('real-predictor').shadowRoot.innerHTML))) check('…(1.53) player props among the legs where they are at your bar, the alt lines in a fold of their own (▸ Alt lines)', (r78.pred.player_props || []).length === 1 && !/· alt\b/.test(best), (r78.pred.player_props || []).length);
   else check('…never a player prop, though each reading has one (Irving, Williamson, Matthews)', !/Irving|Williamson|Matthews/.test(list) && (r78.pred.player_props || []).length === 1, (r78.pred.player_props || []).length);
   const cards = await qa('.best.sgp');
-  check('"Combos across the games": at least one combo of 2+ legs across 2+ games, its chance in %', /Combos across the games/.test(list) && cards.length >= 1 && cards.every(c => /(\d) legs/.test(txt(c)) && /together \d+%/.test(txt(c)) && /· [23] games/.test(txt(c))), cards.map(c => txt(c).slice(0, 120)));
+  check('"Combos across the games": at least one combo of 2+ legs across 2+ games, its chance in %', /Combos across the games/.test(list) && cards.length >= 1 && cards.every(c => /(\d) legs/.test(txt(c)) && /together /.test(txt(c)) && /<b class="g-[a-f] conf lkc"[^>]*>\d+<small[^>]*>%<\/small><\/b>/.test(c.slice(0, c.indexOf('class="row'))) /* (1.82.0, the look: the chance at the right of the heading, a ring beside it) */ && /· [23] games/.test(txt(c))), cards.map(c => txt(c).slice(0, 120)));
   const legsOk = cards.every(c => { const t = txt(c); return [...t.matchAll(/(BOS @ DAL|LAL @ NOP|BOS @ TOR) ·/g)].length >= 2; });
   check('…each combo\'s legs named by their own games', legsOk);
   check('…no odds, no NaN or undefined anywhere on it', !/NaN|undefined|\[object|Infinity|moneyline odds|\+150|-180/.test(list));
@@ -140,7 +140,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // 6) a reload keeps the list; 🎯 shows it among the lists
   await p.reload(); await until(async () => !!(await q('[data-act="pickHead"]')), 30000); await sleep(500);
   await click('[data-act="pickHead"]');
-  check('after a reload: 🎯 opens on "Your lists" — your list by its name ("… · NBA, NHL · 3 games", 1.67.0 (a); 1.70.7 F28: the space before "·" is a no-break one, so the dot never starts a line)', await until(async () => !!(await q('[data-act="multiOpen"]')), 15000) && /NBA, NHL ?(?:&nbsp;|\u00a0)?\s?· 3 games/.test(txt(await q('[data-act="multiOpen"]'))) && /Your lists/.test(await look()), txt(await q('[data-act="multiOpen"]')));
+  check('after a reload: 🎯 opens on "Your lists" — your list by its name ("… · NBA, NHL · 3 games", 1.67.0 (a); 1.70.7 F28: the space before "·" is a no-break one, so the dot never starts a line)', await until(async () => !!(await q('[data-act="multiOpen"]')), 15000) && /NBA, NHL ?(?:&nbsp;|\u00a0)?\s?3 games ·/.test(txt(await q('.lbl:has(> [data-act="multiOpen"])'))) /* (1.82.0, the look: the count first on the line under the name) */ && /Your lists/.test(await look()), txt(await q('.lbl:has(> [data-act="multiOpen"])')));
   await click('[data-act="multiOpen"]'); await sleep(400);
   await until(async () => (await qa('.best.sgp')).length === cards.length, 15000); // (its rows and best picks first, "Working out the combos…", then the list whole — 1.67.0 (m1))
   check('…opened, its games read and its combos there again, nothing read anew', /Your games · 3 games/.test(await look()) && (await qa('.best.sgp')).length === cards.length && (await p.evaluate(() => window.__gm.length)) === 6, (await qa('.best.sgp')).length);

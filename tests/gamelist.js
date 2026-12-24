@@ -89,11 +89,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('[data-act="glPrev"]').click());
   for (let i = 0; i < 20 && !/LAL/.test((await st()).title); i++) await sleep(200);
   s = await st();
-  check('‹ moves to the game before it in the list (LAL @ DEN)', /LAL/.test(s.title) && /‹ (?:2\/3|game 2 of 3) ›/.test(s.seen), { title: s.title, seen: s.seen });
+  check('‹ moves to the game before it in the list (LAL @ DEN)', /LAL/.test(s.title) && /‹ ?(?:2\/3|game 2 of 3) ?›/.test(s.head), { title: s.title, head: s.head });
   await pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('[data-act="glPrev"]').click());
   for (let i = 0; i < 20 && !/BOS/.test((await st()).title); i++) await sleep(200);
   await sleep(1500); s = await st();
-  check('…and once more: back to BOS @ DAL, the page\'s own game', /BOS/.test(s.title) && /‹ (?:1\/3|game 1 of 3) ›/.test(s.seen) /* (1.70.7 F27: "game 1 of 3") */ && s.path === '/BosDalGame77', { title: s.title, seen: s.seen });
+  check('…and once more: back to BOS @ DAL, the page\'s own game', /BOS/.test(s.title) && /‹ ?(?:1\/3|game 1 of 3) ?›/.test(s.head) /* (1.70.7 F27: "game 1 of 3"; 1.82.0: read from the bar's whole text — the list is folded by now, and its chip shows the count alone) */ && s.path === '/BosDalGame77', { title: s.title, head: s.head });
   // (1.63.9 — the user: "make the abbriviation of the teams clickable and take me to the game on real , not reloading the page if possible")
   // Real's router stand-in: like Real's own (its web bundle), it follows a popstate's state.path and pushes the page there
   await pg.evaluate(() => { window.__mark = 'no reload'; window.__pops = []; window.addEventListener('popstate', e => { const p = (e.state && e.state.path) || location.pathname; window.__pops.push(p); if (p !== location.pathname) history.pushState({ path: p }, '', location.origin + p); }); });
