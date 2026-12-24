@@ -14652,8 +14652,7 @@ Answer with the JSON object described by the response format.`;
    *  versions can write one before it: words, or the JSON a first time) —, else that of every text block as one, as ever. */
   function answerJson(content) {
     const T = (Array.isArray(content) ? content : []).filter(c => c && c.type === 'text').map(c => String(c.text ?? '')), last = T.filter(t => t.trim()).pop(), ok = j => (j && typeof j === 'object' && !Array.isArray(j) ? j : null);
-    let j = null; if (T.length > 1 && last) { try { j = ok(JSON.parse(last)); } catch { /* not by itself */ } }
-    return j || parseJson(T.join('')) || (T.length > 1 && last ? ok(parseJson(last)) : null);
+    return (T.length > 1 && last && ok(parseJson(last))) || parseJson(T.join(''));
   }
   /** (v12sav, the models) Anthropic's rate limit on preparing a schema (429 / 529, the newer versions only): nothing was billed, and it says nothing of the key,
    *  of the pace a list is read at, or of the version — the call waits once, then goes at the version below, that call alone. */
