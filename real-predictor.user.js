@@ -47166,7 +47166,7 @@ Answer with the JSON object described by the response format.`;
   const thOn = () => settings.themes !== false, thNow = () => (thOn() ? thOf(hmDay()) : null);
   const thOrn = (k, cls = '') => `<i class="thorn${cls ? ` ${cls}` : ''}" aria-hidden="true"><svg viewBox="0 0 18 18">${TH_ORN[k] || ''}</svg></i>`;
   /** The headline of the main screen, on a theme's night: the ornament before it and, where it is the date (d), the night's name after it; else the name begins the small line under it (thSub). */
-  const thDay = (h, d) => { const t = thNow(); return t ? `${thOrn(t.d || t.o, 'd')}${h}${d ? ` <em>· ${esc(t.n)}</em>` : ''}` : h; }, thSub = (s, d) => { const t = d ? null : thNow(); return t ? `${t.n} · ${s}` : s; };
+  const thDay = (h, d) => { const t = thNow(); return t ? `${thOrn(t.d || t.o, 'd')}${h}${d ? ` <em>· ${esc(t.n)}</em>` : ''}` : h; }, thSub = (s, d) => { const t = d ? null : thNow(); return t ? `${t.n} · ${s.replace(/ (?=(?:\d+:\d\d )?[AP]M\b)/g, '\u00a0')}` : s; }; // (a longer line now: a time in it never breaks)
 
   /* ---- the ornament in the head, and the night's one motion */
   /** Put beside the fold button each time the head has been laid out (lkHead), and taken out again where the head has no room for it: nothing in the head is cut, wrapped or let go for it. None while the panel is folded. */
