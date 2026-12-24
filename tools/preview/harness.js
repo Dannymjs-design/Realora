@@ -120,7 +120,7 @@ function initJs({ off, store, version }) {
  *   device: 'desktop' (1440×900) | 'phone' (390×844, touch — the script's own phone layout comes on by itself; PV_W=430 PV_H=932 for another size)
  */
 const ALL = []; // (every session made: build.js reads their network records, a failed scenario's too)
-/** (1.86.0) The stand-in's insights on a player's or a side's page: a sentence a row, from that row's own facts as the panel sends them — what Haiku is asked for, made by hand here. */
+/** (1.84.5) The stand-in's insights on a player's or a side's page: a sentence a row, from that row's own facts as the panel sends them — what Haiku is asked for, made by hand here. */
 function insightOf(msg) {
   const num = (re, l) => (re.exec(l) || [])[1], out = [];
   for (const l of String(msg).split('\n').filter(x => /^S\d+:/.test(x))) {

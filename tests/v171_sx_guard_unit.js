@@ -12,7 +12,7 @@
 //      its one mask (tests/_v1790.js, eq13: a pre-game request's numbers may not move at all);
 //   c. the reading each path returns (askClaude's pred; readingSteps' saved record, its version field set aside) and every reading and
 //      learner record it stored, byte for byte those of the script without the explorer.
-//   d. (1.86.0, moved: until then the explorer asked Claude nothing at all. The owner, Dec 24 2026: "Let Haiku read player/team stats when I'm on a player's card longer than usual (e.g., [X seconds] or switching through stats). Have it show
+//   d. (1.84.5, moved: until then the explorer asked Claude nothing at all. The owner, Dec 24 2026: "Let Haiku read player/team stats when I'm on a player's card longer than usual (e.g., [X seconds] or switching through stats). Have it show
 //      insights on whatever stat I'm currently looking at") its two blocks hold one call to Claude, in one function (sxInAsk), and no other road out; and with saved lines, marks, bets, prices, chances and keys planted wherever the page could
 //      reach them, nothing of any of it is in what that call sends.
 // The machinery is tests/v17011_payload_unit.js's (copied).
@@ -165,10 +165,10 @@ const storeOf = st => Object.keys(st || {}).filter(k => /^(pred:|learn|r1:|scard
     for (const o of [{ review: true }, { seed: 3 }]) await cmp(`${sport} ${o.seed ? `learner seeded by ${o.seed} graded readings, then an in-game update` : 'in-game update (readingSteps) after a pre-game reading, and its review'}`, src => stepsRun(src, sport, o), sport);
   }
   console.log(`  compared: ${nReq} requests to Claude, ${nRec} readings and records`);
-  // ================= d. (1.86.0) the one call the explorer makes itself
+  // ================= d. (1.84.5) the one call the explorer makes itself
   {
     const cut = (a, b) => { const i = SRC.indexOf(a), j = i < 0 ? -1 : SRC.indexOf(b, i); return i < 0 || j < 0 ? '' : SRC.slice(i, j).replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|\s)\/\/ [^\n]*/g, ' '); }, n = (t, re) => (t.match(re) || []).length;
-    const eng = cut('/* 1.71.0 — the stat explorer: engine', '/* ---- 1.71.0 — the stat explorer: engine (end) */'), page = cut('/* 1.71.0 — the stat explorer: the page (', '  function renderInner() {\n'), ins = cut('/* 1.86.0 — the stat explorer: insights (', '/* ---- 1.86.0 — the stat explorer: insights (end) */'), rest = page.replace(ins, ' '), out = /\b(?:askClaude|claudeJson|edgeSend|GM_xmlhttpRequest|alertSend)\b/g, ask = (/ {2}async function sxInAsk\(\) \{[\s\S]*?\n {2}\}\n/.exec(ins) || [''])[0];
+    const eng = cut('/* 1.71.0 — the stat explorer: engine', '/* ---- 1.71.0 — the stat explorer: engine (end) */'), page = cut('/* 1.71.0 — the stat explorer: the page (', '  function renderInner() {\n'), ins = cut('/* 1.84.5 — the stat explorer: insights (', '/* ---- 1.84.5 — the stat explorer: insights (end) */'), rest = page.replace(ins, ' '), out = /\b(?:askClaude|claudeJson|edgeSend|GM_xmlhttpRequest|alertSend)\b/g, ask = (/ {2}async function sxInAsk\(\) \{[\s\S]*?\n {2}\}\n/.exec(ins) || [''])[0];
     T('d. everything of the explorer but its insights asks Claude nothing and tells no one anything, as before', () => [eng.length > 1e5 && rest.length > 1e5 && (!ins || rest.length < page.length) && !n(eng, out) && !n(rest, out), [n(eng, out), n(rest, out), ins.length]]);
     T('d. …and the insights hold one call, in the one function, to Haiku alone; no Edge, no note, nothing kept', () => [!ins || (n(ins, /\bclaudeJson\(/g) === 1 && n(ask, /\bclaudeJson\(/g) === 1 && n(ins, out) === 1 && /model: PICKS_CHEAP/.test(ask) && !/\b(?:note|noteOnce|gs|gsOk|gv)\(|\bGM_|sxSaved|sxSv[A-Z]|'mine:|\bmb[A-Z]\w*\(|mybets|apiKey|appHeaders|appCreds|edgeKey|moneyline|\.conf\b|win_probability/.test(ins)), [ins.length, n(ins, out)]]);
     // (the page itself, a stand-in Claude, and planted things no request may carry: a page kept by its star at 91.5, a mark at 93.5 taken at 71.3, Real's prices, a card's chance, both keys)

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.4
+// @version      1.84.5
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -15674,7 +15674,7 @@ Answer with the JSON object described by the response format.`;
     let model = o.model ? modelOf(o.model) : o.pin ? modelOf(o.pin.id) : modelNow(); // (1.64: o.model — the picks step's own, the saver's Haiku)
     // (1.46) the user message: a string as before, or blocks with the briefing's steady part kept (ccBriefPlan); o.ccKind — the cache's
     // kind for a call whose user message holds a kept part (its record of what caching paid)
-    const base = { max_tokens: maxTokens, ...(o.stream ? { stream: true } : {}), ...(o.think === false ? { thinking: { type: 'disabled' } } : {}) /* (1.86.0: the insights' few short sentences alone — thinking counts in the room and in the bill; every other call as it was) */, system, messages: [{ role: 'user', content: ccUser(user) }] };
+    const base = { max_tokens: maxTokens, ...(o.stream ? { stream: true } : {}), ...(o.think === false ? { thinking: { type: 'disabled' } } : {}) /* (1.84.5: the insights' few short sentences alone — thinking counts in the room and in the bill; every other call as it was) */, system, messages: [{ role: 'user', content: ccUser(user) }] };
     const copts = o.timeout || o.onprogress ? { timeout: o.timeout, onprogress: o.onprogress } : undefined;
     const burst = o.burst && bstWorth(system, priceOf(model)) ? o.burst : null; // (1.80.0 S1)
     const takes = o.may || budgetTakes;
@@ -51485,7 +51485,7 @@ Answer with the JSON object described by the response format.`;
   /** The page's parts, each its own box, so only what changed is written again (sxPatch): the head, the reading's tile, then the first card —
    *  its tabs, a notice, the answer (it stays in view while the whole page scrolls — 1.71.2, F25 —, so the card is drawn as pieces that
    *  meet, never one box it would be let go at the end of) and the rest of it —, the supporting stats, the splits and the matchup, the log. */
-  const SX_RG = { hd: m => sxHeadHtml(m), pj: m => sxPjStrip(m), in: m => sxInHtml(m) /* (1.86.0) */, st: m => sxStatsHtml(m), ms: m => sxMissHtml(m), ab: m => sxAbHtml(m), an: m => sxAnsHtml(m) + hmRunLink(m) /* (1.81.0) */, ln: m => (m.st ? sxLineHtml(m) : ''), sn: m => (phoneIs ? '' : sxSnapHtml(m)), fl: m => sxFiltHtml(m), cw: m => sxCwHtml(m), tm: m => sxMatesHtml(m), po: m => (sxPastUp(m) ? sxPastHtml(m) : ''), kp: m => sxKpiFor(m), hv: m => sxHvHtml(m), ch: m => sxChartHtml(m), wh: m => sxWhHtml(m), wg: m => sxWgHtml(m),
+  const SX_RG = { hd: m => sxHeadHtml(m), pj: m => sxPjStrip(m), in: m => sxInHtml(m) /* (1.84.5) */, st: m => sxStatsHtml(m), ms: m => sxMissHtml(m), ab: m => sxAbHtml(m), an: m => sxAnsHtml(m) + hmRunLink(m) /* (1.81.0) */, ln: m => (m.st ? sxLineHtml(m) : ''), sn: m => (phoneIs ? '' : sxSnapHtml(m)), fl: m => sxFiltHtml(m), cw: m => sxCwHtml(m), tm: m => sxMatesHtml(m), po: m => (sxPastUp(m) ? sxPastHtml(m) : ''), kp: m => sxKpiFor(m), hv: m => sxHvHtml(m), ch: m => sxChartHtml(m), wh: m => sxWhHtml(m), wg: m => sxWgHtml(m),
     av: m => (m.none || !m.have || m.fill || m.plain ? '' : sxAvgHtml(m.calc, { kind: m.kind, side: m.side, st: m.st, busy: m.busy, rec: sxRecOf(m), of: m.vs && m.q.opp !== 'h2h' ? '' : sxOfW(m) })), ex: m => sxExHtml(m), su: m => hmBehindHtml(m) /* (1.81.0) */ + sxSoWhoHtml(m) + (sxPastUp(m) || !m.past ? '' : `<div class="sxcd"><h3 class="sxh3">Past regulation</h3><div class="sxpt">${sxPastHtml(m)}</div></div>`) + sxSupHtml(m), sp: m => (h => sxClHtml(m) + sxSplitHtml(m) + h)(sxMatchHtml(m)) /* (the matchup first: the clash is worked out from what it read) */, lg: m => sxLogHtml(m) };
   /** The window's name for "AVG L10" (F18). */
   const sxOfW = m => (m.q.opp === 'h2h' ? 'H2H' : m.vs ? `vs ${sxOppKey(m)}` : m.W[2] ? m.W[1] : m.cap ? `L${m.pool.length}` : sxAllLab(m).split(' ')[0]);
@@ -52345,7 +52345,7 @@ Answer with the JSON object described by the response format.`;
     q.pco = { c: c.id, k: sxPcKey(c, i, D) }; return true;
   }
   /* ---- 1.77.0 — the stat explorer: the Pictures page (end) */
-  /* 1.86.0 — the stat explorer: insights (the owner, Dec 24 2026: "Let Haiku read player/team stats when I'm on a player's card longer than usual (e.g., [X seconds] or switching through stats). Have it show insights on whatever stat I'm currently looking at—for example, "on path to [X]"
+  /* 1.84.5 — the stat explorer: insights (the owner, Dec 24 2026: "Let Haiku read player/team stats when I'm on a player's card longer than usual (e.g., [X seconds] or switching through stats). Have it show insights on whatever stat I'm currently looking at—for example, "on path to [X]"
    * using period and minutes-in-period historical data (a mix of live projection and regular projection)."). One card joined to the foot of the projection strip, on all three pages: a sentence or two of the panel's own, made here from what the page already holds (sxInOwn), so the place is never
    * empty — and, after six seconds on the page or the third stat tapped, Haiku's words in its place, made from those same facts. Code counts, Claude only words: one call a player answers for every stat of the page, so going from stat to stat asks nothing more; in play again after three minutes at
    * the least, only while the page is looked at and only when the numbers moved.
@@ -52583,8 +52583,8 @@ Answer with the JSON object described by the response format.`;
     } finally { I.busy = ''; }
   }
   /** The 🔧 report's line (counts only: no name, no sentence). */
-  function sxInReport() { const n = sxIns.n, e = Object.entries(sxIns.e).map(([k, v]) => `${k} ×${v}`).join(', '); return !n.ask && !n.budget ? '' : `Insights on a player's page (1.86.0 — this page since it opened, counts only): asked ${n.ask}, answered ${n.ok}, failed ${n.fail}${e ? ` (${e})` : ''}; sentences kept ${n.kept}, left out ${n.num + n.word} (a number that wasn't given ${n.num}, a word it doesn't use ${n.word}); not asked: the day's budget ${n.budget}, the same numbers ${n.same}, the page left first ${n.left}`; }
-  /* ---- 1.86.0 — the stat explorer: insights (end) */
+  function sxInReport() { const n = sxIns.n, e = Object.entries(sxIns.e).map(([k, v]) => `${k} ×${v}`).join(', '); return !n.ask && !n.budget ? '' : `Insights on a player's page (1.84.5 — this page since it opened, counts only): asked ${n.ask}, answered ${n.ok}, failed ${n.fail}${e ? ` (${e})` : ''}; sentences kept ${n.kept}, left out ${n.num + n.word} (a number that wasn't given ${n.num}, a word it doesn't use ${n.word}); not asked: the day's budget ${n.budget}, the same numbers ${n.same}, the page left first ${n.left}`; }
+  /* ---- 1.84.5 — the stat explorer: insights (end) */
   function renderInner() {
     findDrew = findKeep = headDone = false;
     try { renderInner0(); } finally { glInRender = true; try { glDraw(); } finally { glInRender = false; } if (!findKeep) findBar(findDrew && !!cur.data && !!view.open && FIND_TABS.test(view.tab)); /* (1.82.0: after the row its chip stands on — before it, the box showed for one draw) */ if (!findKeep) lkBar(); /* (1.82.0: a draw that waits for a slide's end leaves the bar as it was too) */ try { watchBarShow(); } catch { /* the bar stays as it is */ } /* (1.71.0: the head's keys and 🔍's search bar; the deep links: renderInner0) */ if (!headDone) sxHeadDeco(); try { sxBarShow(); } catch { /* as it is */ } try { hmBar(); } catch { /* as it is */ } phoneApply(); sxHeadFit(); fitBody(); nvFit(); }

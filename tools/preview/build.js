@@ -88,10 +88,10 @@ V('nba-live-settled', 'stab', 'NBA, in play: the Total and Spread heads holding 
 // (1.71.0) the stat explorer (🔍): three deep games (fixtures.js's deep: true — each side's whole season, game by game)
 V('sx-search', 'sx', '🔍 The stat explorer: the search page with nothing typed — this game\'s players and teams, and the recent lookups.', true);
 V('sx-player', 'sx', '🔍 A player opened from his prop card (NBA): the card\'s line, hit rates L5…SZN, his games as bars against the line, the filters, splits and his log.', true);
-V('sx-insight', 'sx', '🔍 (1.86.0) Insights: the same page a few seconds on, Haiku\'s sentence in the card under the projection strip (the stand-in\'s words).', true);
-V('sx-insight-stat', 'sx', '🔍 (1.86.0) Another stat tapped: its own line of the same answer, nothing asked again.', true);
-V('sx-insight-live', 'sx', '🔍 (1.86.0) Insights in play: "On path to …" and what there is by Real\'s clock, the panel\'s own; Haiku\'s sentence after it, with the time it was written.', true);
-V('sx-insight-side', 'sx', '🔍 (1.86.0) A side\'s page: the same card.', true);
+V('sx-insight', 'sx', '🔍 (1.84.5) Insights: the same page a few seconds on, Haiku\'s sentence in the card under the projection strip (the stand-in\'s words).', true);
+V('sx-insight-stat', 'sx', '🔍 (1.84.5) Another stat tapped: its own line of the same answer, nothing asked again.', true);
+V('sx-insight-live', 'sx', '🔍 (1.84.5) Insights in play: "On path to …" and what there is by Real\'s clock, the panel\'s own; Haiku\'s sentence after it, with the time it was written.', true);
+V('sx-insight-side', 'sx', '🔍 (1.84.5) A side\'s page: the same card.', true);
 V('sx-player-bar', 'sx', '🔍 The same with a bar tapped: that game\'s detail strip (date, opponent, score, minutes, his line).', true);
 V('sx-player-1q', 'sx', '🔍 The same player\'s 1st quarter, from Real\'s play-by-play of his last 10 games; the longer windows greyed, each with how many games it still needs (1.73.0).', true);
 V('sx-player-1q-szn', 'sx', '🔍 (1.73.0) The same after a tap on the greyed season tile: every game\'s 1st quarter read.', true);
@@ -676,7 +676,7 @@ async function sxScenario(B, device) {
     if (!(await H.click(S.page, '.sxn'))) console.log('   (the stat explorer: no prop card name to tap)');
     await H.sleep(300); await steady();
     await capture(S, 'sx-player', { wait: 1200 });
-    const haiku = async name => { if (!wanted(name, device)) return; if (!(await H.until(async () => /· Haiku/.test(await sxText()), 20000, 300))) console.log(`   (${name}: the stand-in's sentence never came)`); await capture(S, name, { wait: 700 }); }; // (1.86.0)
+    const haiku = async name => { if (!wanted(name, device)) return; if (!(await H.until(async () => /· Haiku/.test(await sxText()), 20000, 300))) console.log(`   (${name}: the stand-in's sentence never came)`); await capture(S, name, { wait: 700 }); }; // (1.84.5)
     await haiku('sx-insight'); if (wanted('sx-insight-stat', device)) { await sxGo('[data-act="sxStat"][data-v="reb"]'); await haiku('sx-insight-stat'); await sxGo('[data-act="sxStat"][data-v="pts"]'); }
     if (wanted('sx-player-bar', device)) {
       await H.inRoot(S.page, r => { const L = [...r.querySelectorAll('rect[data-act="sxBar"]')]; const b = L[L.length - 2] || L[0]; if (b) b.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); return !!b; });
