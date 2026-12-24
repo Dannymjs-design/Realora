@@ -1,4 +1,4 @@
-// 1.85.0 — the holiday themes, what their review asked for (Dec 24 2026). Every check but those marked (guard) fails on the build that was reviewed: `git show 38ead23:real-predictor.user.js > /tmp/b.js`, then RP_FILE=/tmp/b.js.
+// 1.83.1 — the holiday themes, what their review asked for (Dec 24 2026). Every check but those marked (guard) fails on the build that was reviewed: `git show 38ead23:real-predictor.user.js > /tmp/b.js`, then RP_FILE=/tmp/b.js.
 //  1. the order the lines are read in: his sports in order, as before the themes, so today's combo has what it had; on a day with a card, the games it needs first; six unasked, as ever;
 //  2. a card of three stays one of three;  3. the switch off in the morning;  4. the date's line;  5. the head when the phone is turned.
 process.env.TZ = 'America/New_York';
