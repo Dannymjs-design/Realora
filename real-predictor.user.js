@@ -49592,8 +49592,8 @@ Answer with the JSON object described by the response format.`;
       if (o.beforeSave && o.beforeSave(out)) return null; // (1.28: the background's last look — a pre-game reading saved meanwhile stands)
       let slotWas = null; try { slotWas = gv(ck + SLOT_KEYS[kind], null); } catch { slotWas = null; }
       const savedOk = savePred(ck + SLOT_KEYS[kind], out); // (1.28: written, and queued for its review — gradeq)
-      if (savedOk) modelTried(out); // (v12sav: a new version of the model on trial has passed)
       if (savedOk && o.onSaved) { try { o.onSaved(); } catch { /* run() marks it on return */ } } // (1.63.16 review: saved — no Cancel or Pause for what is left)
+      if (savedOk) modelTried(out); // (v12sav: a new version of the model on trial has passed)
       if (savedOk && slotWas && slotWas.sgp && +slotWas.at !== +out.at) { try { sgpReplaced(`${target.sport}:${target.id}`, slotWas, out); } catch (e) { noteOnce('Your combos could not go with the new reading', errLine(e)); } } // (1.32 review: your combos of the reading replaced go with this one)
       if (savedOk && out.sgp) { try { sgpPinDemon(`${target.sport}:${target.id}`, out); } catch (e) { noteOnce('The demon combo could not be kept', errLine(e)); } } // (1.45: the game's first demon combo is pinned — never changed after)
       // 1.25: its summary to the user's Edge, when an Edge key is set — on its own turn, never waited on, never in the reading's way.
