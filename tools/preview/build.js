@@ -255,15 +255,15 @@ V('icon-noroom', 'icn', '(1.81.0) A window too low for one more item: the folded
 // (1.81.0) the main screen (Tonight), on the made-up evening (evening.js): opened by the folded button on a page of Real's with no game
 V('home-tonight', 'hm', '(1.81.0) The main screen an hour before the first game: the day, the sports, the next games, what is different tonight, his saved lines, the lines.', true);
 V('home-lines', 'hm', '(1.81.0) The same, further down: the lines game by game, those on a long run folded to a count.', true);
-V('home-quick', 'hm', '(1.86.0) Quick starts, all of them: who usually has a big part of the line early, against the line and in what else speaks tonight.', true);
-V('home-quick-live', 'hm', '(1.86.0) The same in play: what each has, whether the usual start was reached and what that was worth on finished games.', true);
-V('home-quick-wide', 'hm', '(1.86.0) The same at 780 px.', false);
+V('home-quick', 'hm', '(1.84.2) Quick starts, all of them: who usually has a big part of the line early, against the line and in what else speaks tonight.', true);
+V('home-quick-live', 'hm', '(1.84.2) The same in play: what each has, whether the usual start was reached and what that was worth on finished games.', true);
+V('home-quick-wide', 'hm', '(1.84.2) The same at 780 px.', false);
 V('home-combo', 'hm', '(1.81.0) The same, further down: today\'s combo by plain counting, who is out, the teams.', true);
-V('home-table', 'hm', '(1.85.0) The lines as a table, by start time: the projection beside the line, averages and rates to the right of it, long runs last.', true);
-V('home-table-sorted', 'hm', '(1.85.0) The table by L10, high to low, dragged sideways: the long runs among the rest, marked and never coloured.', true);
-V('home-table-wide', 'hm', '(1.85.0) The table at 780 px: every column, by Diff.', false);
-V('home-table-live', 'hm', '(1.85.0) The table with games on: what each has, the projection made before the start.', true);
-V('home-table-live-l10', 'hm', '(1.85.0) The same by L10, high to low: which line is on a long run or ours stands under it, the quarter in each row.', true);
+V('home-table', 'hm', '(1.84.2) The lines as a table, by start time: the projection beside the line, averages and rates to the right of it, long runs last.', true);
+V('home-table-sorted', 'hm', '(1.84.2) The table by L10, high to low, dragged sideways: the long runs among the rest, marked and never coloured.', true);
+V('home-table-wide', 'hm', '(1.84.2) The table at 780 px: every column, by Diff.', false);
+V('home-table-live', 'hm', '(1.84.2) The table with games on: what each has, the projection made before the start.', true);
+V('home-table-live-l10', 'hm', '(1.84.2) The same by L10, high to low: which line is on a long run or ours stands under it, the quarter in each row.', true);
 V('home-live', 'hm', '(1.81.0) Games on: the scores, his saved lines in play with what each has and needs, the lines in play.', true);
 V('home-filter', 'hm', '(1.81.0) The filter open: who, the order, the stat, long runs.', true);
 V('home-long', 'hm', '(1.81.0) "Long runs" picked: those lines alone, what stands behind each, and the count of whether such runs lasted.', true);
@@ -419,7 +419,7 @@ async function icnScenario(B, device) {
     S.stall = true; await S.open(g, 0); await H.until(() => H.inRoot(S.page, r => /Claude/.test((r.querySelector('.working') || {}).textContent || '')), 30000); await fold(false); if (desk) console.log(`   (the button's box: ${JSON.stringify(await box())})`);
     await H.sleep(1500); await capture(S, 'icon-reading'); S.latency = 300; await S.release(); await H.until(async () => !!S.store['pred:nba:880110'], 90000); await H.sleep(2500); await capture(S, 'icon-ready');
     await fold(true); await capture(S, 'icon-open'); await fold(false); await H.sleep(1200); await capture(S, 'icon-idle');
-    if (desk && wanted('icon-noroom', device)) { await S.page.setViewportSize({ width: 1440, height: 520 }); await H.sleep(1500); await capture(S, 'icon-noroom'); await S.page.setViewportSize({ width: 1440, height: 900 }); }
+    if (desk && wanted('icon-noroom', device)) { const size = height => (S.page.setViewportSize || S.page.setViewport).call(S.page, { width: 1440, height }); /* (Playwright's name, or Puppeteer's) */ await size(520); await H.sleep(1500); await capture(S, 'icon-noroom'); await size(900); }
     g.phase = 'live'; S.stall = true;
     for (const [rail, live, alert] of desk ? [['dark', 'icon-live', 'icon-alert'], ['light', 'icon-light', '']] : [['', 'icon-live', 'icon-alert']]) {
       if (!wanted(live, device) && !(alert && wanted(alert, device))) continue; if (desk) S.rail = rail;
@@ -577,7 +577,7 @@ async function gameScenario(B, device, sport, id) {
     await H.until(async () => /LIVE/.test(await H.text(S.page)), 30000);
     await H.sleep(4000); await waitIdle(S, 90000); await H.sleep(2500);
     await tab(S, 'team'); await capture(S, `${sport}-live-tiles`, { wait: 1500 });
-    if (wanted(`${sport}-live-drop`, device)) { await H.inRoot(S.page, r => { const e = r.querySelector('.watch.scalp .lkwf') || r.querySelector('.watch.scalp'); if (e) e.scrollIntoView({ block: 'center' }); return !!e; }); await capture(S, `${sport}-live-drop`); } // (1.85.0: the list itself, its line to wait for in the middle — the strip on top says the same words)
+    if (wanted(`${sport}-live-drop`, device)) { await H.inRoot(S.page, r => { const e = r.querySelector('.watch.scalp .lkwf') || r.querySelector('.watch.scalp'); if (e) e.scrollIntoView({ block: 'center' }); return !!e; }); await capture(S, `${sport}-live-drop`); } // (1.84.1: the list itself, its line to wait for in the middle — the strip on top says the same words)
     await capture(S, `${sport}-live-board`, { scroll: /^✓ \d+ won/ }); // (1.83.3: the list's explainer is behind its "?" — its count is where it begins)
     await tab(S, 'props'); await capture(S, `${sport}-live-props`);
     if (wanted(`${sport}-live-projections`, device)) { await tab(S, 'players'); await capture(S, `${sport}-live-projections`, { wait: 1500 }); }
@@ -812,7 +812,7 @@ async function sxaScenario(B, device) {
   const go = async sel => { const ok = await H.click(S.page, sel); if (!ok) console.log(`   (the five: ${sel} not found)`); await H.sleep(250); await steady(); return ok; }, open = async w => { await toSearch(S); await steady(); if (!(await H.clickText(S.page, `[data-act="sxPick"]`, w.k === 't' ? new RegExp(`^\\W*${w.key}\\b|${w.n}`) /* (1.83.6's search page names a side by its key) */ : new RegExp(w.n)))) console.log(`   (the five: no recent lookup ${w.n})`); await H.sleep(300); await steady(); };
   const top = async sel => { await H.inRoot(S.page, (r, sel) => { const b = r.querySelector('.body'), e = sel && r.querySelector(sel); b.scrollTop = e ? e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop - 60 : 0; }, sel || ''); await H.sleep(300); };
   const part = async k => { await H.inRoot(S.page, (r, k) => { const e = r.querySelector('select[data-sxf="part"]'); if (e) { e.value = k; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } }, k); await H.sleep(300); await steady(); };
-  const read = async () => { await H.until(() => H.inRoot(S.page, r => { const h = r.querySelector('.sxwh h3'); return !!h && !/reading/i.test(h.textContent); }), 40000); await steady(); }; // (1.85.0: the card reads by itself — no tap)
+  const read = async () => { await H.until(() => H.inRoot(S.page, r => { const h = r.querySelector('.sxwh h3'); return !!h && !/reading/i.test(h.textContent); }), 40000); await steady(); }; // (1.84.2: the card reads by itself — no tap)
   const cards = async () => { for (const k of ['g', 'l']) if (await H.inRoot(S.page, (r, k) => { const e = r.querySelector(`[data-act="sxWhF"][data-v="${k}"]`); return !!e && e.getAttribute('aria-expanded') !== 'true'; }, k)) await go(`[data-act="sxWhF"][data-v="${k}"]`); };
   try {
     await S.open(G.nba, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S);

@@ -15,6 +15,7 @@
 // The machinery is tests/v17011_payload_unit.js's (copied).
 //   node tests/v171_sx_guard_unit.js   (RP_FILE=<another copy> compares that copy with itself without the explorer, and with 1.70.12)
 'use strict';
+const { TO1840 } = require('./_v1840'); // (1.84.0: the older build's prompt with the 13 sentences — tests/_v1840.js)
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
@@ -122,7 +123,7 @@ const storeOf = st => Object.keys(st || {}).filter(k => /^(pred:|learn|r1:|scard
 
   // ================= a. the prompts and schemas
   for (const n of ['READING_SYSTEM', 'PICKS_SYSTEM', 'READING_SCHEMA', 'PICKS_SCHEMA']) {
-    T(`a. ${n} byte for byte 1.70.12's`, () => { const a = load0([n], {}, { src: SRC })[n], b = load0([n], {}, { src: BASE_SRC })[n]; const x = typeof a === 'string' ? a : JSON.stringify(a), y = typeof b === 'string' ? b : JSON.stringify(b); return [!!y && x === y, x === y ? y.length : at(x || '', y || '')]; });
+    T(`a. ${n} byte for byte 1.70.12's`, () => { const a = load0([n], {}, { src: SRC })[n], b = load0([n], {}, { src: BASE_SRC })[n]; const x = typeof a === 'string' ? a : JSON.stringify(a), y = typeof b === 'string' ? TO1840(b) : JSON.stringify(b); return [!!y && x === y, x === y ? y.length : at(x || '', y || '')]; });
   }
 
   // ================= b. / c.

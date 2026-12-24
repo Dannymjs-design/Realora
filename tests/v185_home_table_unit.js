@@ -1,4 +1,4 @@
-// 1.85.0 — the main screen's lines as a table. The owner, Dec 24 2026: "Add a visual similar to PickFinder (see screenshot), adapted with our own twist. Let me sort it from high to low while keeping the overall look we currently have for main."
+// 1.84.2 — the main screen's lines as a table. The owner, Dec 24 2026: "Add a visual similar to PickFinder (see screenshot), adapted with our own twist. Let me sort it from high to low while keeping the overall look we currently have for main."
 //  1. the switch, and the cards as they were;  2. the numbers, each counted again here from the games of the row;  3. the colours;  4. sorting, and where a long run stands;  5. what isn't read yet, and that the table reads nothing;  6. in play, over, sixty rows, the wide panel, its taps.
 // Every check but those marked (guard) fails on the main screen before it: RP_FILE=<that copy>.
 const { check, done } = require('./_script'), { World, run, clock, hash } = require('./_hm_world'), fs = require('fs'), path = require('path');
@@ -18,7 +18,7 @@ const say = (V, lv) => { const o = V.filter(x => x.v > lv).length, u = V.filter(
 const NIGHT = (o = {}, x = {}) => World({ sports: { nba: { games: 4, sides: 16, per: 6, days: 40, lined: 6, ...o }, ...x } }), avg = V => V.reduce((s, x) => s + x.v, 0) / V.length;
 const num = t => parseFloat(String(t).replace('−', '-').replace('+', ''));
 
-const mine = p => !/^\/players\/\d+\/sport\/\w+\/plays\/recent\?/.test(p); // (1.86.0: the quick starts ask for their players' own plays once all else is in, table or cards alike: not the table's)
+const mine = p => !/^\/players\/\d+\/sport\/\w+\/plays\/recent\?/.test(p); // (1.84.2: the quick starts ask for their players' own plays once all else is in, table or cards alike: not the table's)
 (async () => {
   const W = NIGHT({ games: 2, sides: 16, days: 40 }), S = await tab(W), cards = ln(S), calls = S.calls.length;
   /* ---- 1 */

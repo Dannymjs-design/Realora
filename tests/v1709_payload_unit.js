@@ -17,6 +17,7 @@
 // NHL). The clock is held still while the requests are made (both builds at the same moment).
 //   node tests/v1709_payload_unit.js   (RP_FILE=<another copy> compares that copy with 1.70.8)
 'use strict';
+const { TO1840 } = require('./_v1840'); // (1.84.0: the older build's prompt with the 13 sentences — tests/_v1840.js)
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
@@ -194,7 +195,7 @@ const headOf = br => { const i = br.indexOf(HEAD); return i < 0 ? '' : br.slice(
 
   // ================= e. READING_SYSTEM byte for byte
   {
-    const a = V17011(load0(['READING_SYSTEM'], {}, { src: SRC }).READING_SYSTEM), b = load0(['READING_SYSTEM'], {}, { src: BASE_SRC }).READING_SYSTEM;
+    const a = V17011(load0(['READING_SYSTEM'], {}, { src: SRC }).READING_SYSTEM), b = TO1840(load0(['READING_SYSTEM'], {}, { src: BASE_SRC }).READING_SYSTEM);
     T('e. READING_SYSTEM byte for byte 1.70.8\'s (its "which already hold the league\'s home edge" left, one prompt for every sport)', () => [typeof a === 'string' && a.length > 1000 && a === b && a.includes('which already hold the league\'s home edge'), at(a || '', b || '')]);
   }
   done();
