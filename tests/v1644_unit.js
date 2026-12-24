@@ -138,6 +138,6 @@ const names = { a: ['STO', 'Stonehill'], h: ['LSU', 'LSU'] };
 
 // ── D8: the LIVE line wraps rather than clip Real's notice to a sliver (the stylesheet; the browser check is tests/v1644.js) ────────
 {
-  check('the LIVE line may wrap (rows 4px apart — review: a row-gap before the gap shorthand was reset to 8px); the score and the period never wrap inside; the notice is never held to 42%', /\.live \{ display: flex; flex-wrap: wrap;[^}]*gap: 4px 8px;/.test(S.CSS) && /\.live \.sc \{[^}]*white-space: nowrap/.test(S.CSS) && /\.live \.per \{[^}]*white-space: nowrap/.test(S.CSS) && !/\.stpw \{[^}]*max-width: 42%/.test(S.CSS));
+  check('the LIVE line may wrap (rows 4px apart — review: a row-gap before the gap shorthand was reset to 8px); the score and the period never wrap inside; the notice is never held to 42%', /\n    \.live\{(?![^}]*(?:nowrap|flex|overflow))[^}]*\}/.test(S.CSS) /* (1.82.0, the look: one quiet line of text, which wraps by itself — no box, no gaps to set) */ && /\.live \.sc ?\{[^}]*white-space: ?nowrap/.test(S.CSS) && /\.live \.per ?\{[^}]*white-space: ?nowrap/.test(S.CSS) && !/\.stpw \{[^}]*max-width: 42%/.test(S.CSS));
 }
 done();

@@ -60,7 +60,7 @@ T('0. (guard) the stylesheet is read', () => [CSS.length > 20000 && rules.length
   T('b2a. the Total tile\'s head: "70+72 so far · 18:12 left in the game · on track for X" in its words, the number its .lp inside the ticking .lt, in .lon', () => [/^142 so far · 18:12 left in the game · on track for \d+\.\d(?: raw \d+\.\d)?$/.test(txt(hd)) && new RegExp(`<span class="lt"[^>]*data-t="[01]"[^>]*><span class="lc[^"]*">18:12<\\/span> left in the game<span class="lon"><span class="lsep"> · <\\/span>on track for ${SLDF.split('X').join('\\d+\\.\\d')}<\\/span><\\/span>`).test(hd), txt(hd)]);
   // (1.70.12, the merge's fix round 1 (U-S3) moved b2b: the raw margin on the Settled figure's own side is its number alone — "raw 2.8")
   T('b2b. the Spread tile\'s the same, its margin in words ("OKC by …")', () => [new RegExp(`<span class="lon"><span class="lsep"> · <\\/span>on track for ${SLDF.split('X').join('(?:OKC|SAC) by \\d+\\.\\d').replace('<b class="lp">(?:OKC|SAC) by \\d+\\.\\d<\\/b><\\/span>', '<b class="lp">(?:(?:OKC|SAC) by )?\\d+\\.\\d<\\/b><\\/span>')}<\\/span>`).test(spr), (spr.match(/<span class="lon">[^]*?<\/span><\/span>/) || [''])[0]]);
-  T('b2c. on a tile\'s head the number is a line of its own at 20 px, its words beside it, the " · " hidden; anywhere else inline as before', () => [/display:\s*block/.test(rule('.ldr .lhd .lon')) && /display:\s*none/.test(rule('.ldr .lhd .lsep')) && /font-size:\s*20px/.test(rule('.ldr .lhd .lon b')) && !rules.some(([s]) => /^\.lon\b|^\.lsep\b/.test(s)), [rule('.ldr .lhd .lon'), rule('.ldr .lhd .lsep'), rule('.ldr .lhd .lon b')]]);
+  T('b2c. on a tile\'s head the number is a line of its own at 28 px (1.82.0, the look: the open tile\'s answer; 20 before), its words beside it, the " · " hidden; anywhere else inline as before', () => { const n = rules.find(([s]) => /^\.lhd \.lon \.sldv,/.test(s)); return [/clear:both/.test(rule('.lhd .lon')) && /display:\s*none/.test(rule('.lhd .lsep')) && !!n && /font-size:28px/.test(n[1]) && !rules.some(([s]) => /^\.lon(?::[\w-]+(?:\([^)]*\))?)?$|^\.lsep\b/.test(s)), [rule('.lhd .lon'), rule('.lhd .lsep'), n && n[1]]]; });
 }
 {
   const S = load(['ladLeft', 'cur'], {});
@@ -68,12 +68,12 @@ T('0. (guard) the stylesheet is read', () => [CSS.length > 20000 && rules.length
 }
 
 // ── b3 / b5 / b6 / b10: the sizes ──
-T('b3. the Winner tile\'s chance in play (beside the Spread and Total tiles\' lines) at 20 px', () => [/font-size:\s*20px/.test(rule('.headline:has(>.lad)>.tile:not(.lad)>.v')), rule('.headline:has(>.lad)>.tile:not(.lad)>.v')]);
-T('b5. the game\'s total on the Total tile ("Game points: projected 226.2", "230 final") a line of its own at 14 px', () => [/display:\s*block/.test(rule('.tile .gtot b')) && /font-size:\s*14px/.test(rule('.tile .gtot b')), rule('.tile .gtot b')]);
-T('b6. a line\'s name and chance at 14 px', () => [/font-size:\s*14px/.test(rule('.ldr .lr>.ll,.ldr .lr>span[class^="g-"]')), rule('.ldr .lr>.ll,.ldr .lr>span[class^="g-"]')]);
+T('b3. the Winner tile\'s chance in play at 28 px, in its cell at 22 (1.82.0, the look; 20 before)', () => [/font-size:28px/.test(rule('.lkh>:not(.lad)>.v')) && /font-size:22px/.test(rule('.lkbc>.lkbv')), [rule('.lkh>:not(.lad)>.v'), rule('.lkbc>.lkbv')]]);
+T('b5. the game\'s total on the Total tile ("Game points: projected 226.2", "230 final") in white among its dim words (1.82.0, the look: the line and its chance lead the cell, the number under them; a line of its own at 14 px before)', () => [/color:var\(--txt\)/.test(rule('.gtot b')) && /color:var\(--dim\)/.test(rule('.tile :is(.ts,.gtot,.tpj),.pjr')), rule('.gtot b')]);
+T('b6. a line\'s name at 15 px and its chance at 17 beside its ring (1.82.0, the look; 14 both before)', () => [/font-size:15px/.test(rule('.lr>.ll')) && /font-size:17px/.test(rule('.lkc')), [rule('.lr>.ll'), rule('.lkc')]]);
 // (1.70.11 moved b10: the ★ line's shared rule is 12 px now, 1.70.10 (b)'s separate .ldr .lw override folded into it)
-T('b10. the tiles\' rows at 12 px on a desktop (the phone\'s 12.5 px as before); the ★ line at 12 px too since 1.70.11 (10.5 px before)', () => [/font-size:\s*12px/.test(rule('.ldr .lw,.ldr .lmine')) && !/font-size:\s*(?!12px)[\d.]+px/.test(rule('.ldr .lw')) && /font-size:\s*12\.5px/.test(rule('.wrap.ph .tile .tpj, .wrap.ph .tile .ts, .wrap.ph .ldr .lw, .wrap.ph .trk .tl')), rule('.ldr .lw')]);
-T('b1d. a row after the lines stands apart from the last line\'s note', () => [/margin-top:\s*5px/.test(rule('.ldr .lr+.lw')), rule('.ldr .lr+.lw')]);
+T('b10. the tiles\' rows at 12 px on a desktop (the phone\'s 12.5 px as before); the ★ line at 12 px too since 1.70.11 (10.5 px before)', () => [/font-size:\s*12px/.test(rule('.ldr .lw,.ldr .lmine')) && !/font-size:\s*(?!12px)[\d.]+px/.test(rule('.ldr .lw')) && /font-size:\s*12\.5px/.test(rule('.wrap.ph .ldr .lw, .wrap.ph .trk .tl')) /* (1.82.0: a tile's other small lines 12 px on every device) */, rule('.ldr .lw')]);
+T('b1d. a row after the lines stands apart from the last line\'s note (1.82.0, the look: by the lines\' own rule and 9 px)', () => [/padding-top:9px/.test(rule('.ldr>.lr+.lw:not(.sldb)')) && /border-top:1px/.test(rule('.ldr>.lr+.lw:not(.sldb)')), rule('.ldr>.lr+.lw:not(.sldb)')]);
 
 // ── b4: the fold ──
 {
@@ -104,7 +104,7 @@ T('b4g. both tiles end with the fold (ladFoldHtml), the rest of their rows throu
   const h2 = (() => { try { return S.ppSvg(P, { refs: [{ v: 258.5, lab: 'U 258.5', cls: 'pb' }] }); } catch { return ''; } })();
   T('b7b. (guard) with no line near it the low\'s label is under its point, as before', () => { const m = /<circle class="pd" cx="[\d.]+" cy="([\d.]+)" r="2"\/><text class="ph" x="[\d.]+" y="([\d.]+)" text-anchor="middle">226\.2/.exec(h2); return [!!m && +m[2] > +m[1], m && [m[1], m[2]]]; });
 }
-T('b7c. on a phone the chart takes the tile\'s whole width (its labels at ~14 px, not 12)', () => [/max-width:\s*none/.test(rule('.wrap.ph .ppc')), rule('.wrap.ph .ppc')]);
+T('b7c. the chart takes the tile\'s whole width, on every device (1.82.0, the look; the phone alone before)', () => [/width:100%/.test(rule('.ppc')) && !rules.some(([s, b]) => /\.ppc$/.test(s) && /max-width:\s*\d/.test(b)), rule('.ppc')]);
 
 // ── b8: the quarters grid ──
 T('b8. "so far" in the quarters grid kept whole (.bqn, nowrap) — its words as they were', () => [/\$\{on \? ' <span class="bqn">so far<\/span>' : ''\}/.test(SRC) && /white-space:\s*nowrap/.test(rule('.lbq .bqn')), rule('.lbq .bqn')]);
