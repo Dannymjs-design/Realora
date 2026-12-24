@@ -50269,11 +50269,13 @@ Answer with the JSON object described by the response format.`;
   }
   /** …and another stat, lens or part: its own line — the one he set there before (1.74.0, #28) —; the stretch stays where the engine has it there too, else the whole period. */
   function sxCwKeep(q) { q.line = null; q.lnF = null; q.sideX = false; q.pn = undefined; if ((q.cw || 'full') !== 'full') { const m = sxModel(); if (!m || m.cw !== q.cw) q.cw = 'full'; } q.line = sxTyGet(q); }
+  /** (1.85.0) The word Stats: the main screen, its first page; on it already, to its top. */
+  function sxHome() { if (view.sx && !view.settings) { if (hmShown() || hmUnfind()) { nvTop(); return; } } nvLeave(); hmHomeAt = true; sxStart({}, sxLast); }
   function sxAct(a, t, e) {
     const d = (t && t.dataset) || {}, v = d.v; sxUi.act = Date.now(); // (his own tap: the page may move for it)
     if (!/^sx(Line|Snap|Side)$/.test(a)) sxBlur(); sxLnEnd(a);
     const q = view.sx;
-    if (a === 'sxOpen') { nvStats(); return; }
+    if (a === 'sxOpen') { sxHome(); return; }
     if (a === 'sxLk') { if (q && d.id) { const k = d.v === 'p' ? 'p' : 't', sp = q.sel && q.sel.sp; sxTo({ k, sp, id: d.id, n: d.n || d.k || '', ...(d.k ? { key: d.k } : {}), ...(k === 't' ? { tid: d.id } : d.t ? { tid: d.t } : {}), ...(d.p ? { pos: d.p } : {}) }, { ...sxKeep1(k, sp, d.p), ...(d.so ? { stat: d.so, part: 'so', pg: null } : {}) }); } return; } // (so: a name in the shoot-outs' own table)
     if (a === 'sxFrom') { sxFromEl(t, e); return; }
     if (!q) return;
@@ -51382,6 +51384,7 @@ Answer with the JSON object described by the response format.`;
    * (mount) and only patched; the row under it is the page's own: the game, the day, a list's name (‹ inside a place). ⚙, 📈, 🔧 and the
    * slip have no word of their own: none is underlined. With no key and ⚙ not yet left there is no row: there is nowhere to go. Display only. */
   const NV_DN = '<svg class="nvc" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4"/></svg>';
+  const [NV_BK, NV_FD] = ['M15 9H3m5-5L3 9l5 5', 'M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 1 0 0-11m4 9.5l4 4'].map((d, i) => `<svg class="sxic" width="${18 - 2 * i}" height="${18 - 2 * i}" viewBox="0 0 18 18" aria-hidden="true"><path d="${d}"/></svg>`); // (the explorer's own two, written here: it can be cut out whole — tests/_sx.js)
   /** (.nvo: a holiday theme's ornament, left of the switch and the fold button, where there is room for it — nvFit.) */
   const nvRowHtml = () => `<nav class="nvr off" aria-label="Pages">${[['game', 'nvGame', 'Game', '<i class="nvm"></i>', NV_DN], ['stats', 'sxOpen', 'Stats', '', ''], ['lists', 'pickHead', 'Lists', '<i class="nvm"></i>', '<small></small>']].map(([k, a, t, m, x]) => `<button class="nvw" data-act="${a}" data-nv="${k}">${m}<b data-t="${t}">${t}</b>${x}</button>`).join('')}<span class="sp"></span><span class="nvo"></span><span class="lksw"></span><button class="nvf" data-act="nvFold" title="Fold the panel" aria-label="Fold the panel">${NV_DN}</button></nav>`;
   const nvOn = () => !!view.open && !(cur.phase === 'nokey' && !noKeyShortOn());
@@ -51411,10 +51414,10 @@ Answer with the JSON object described by the response format.`;
   /** The page's own row: the game's and the lists' (headHtml), the main screen's day (hmTopPut writes it: kept through a draw, and while something is typed in the search under it); a player's or a side's page has its own. */
   function nvHead() {
     const H = ui.head, st = nvOn() && nvPlace() === 'stats', top = st && view.sx.mode === 'search'; if (H.style) H.style.display = st && !top ? 'none' : '';
-    if (top && typeof H.querySelector === 'function' && H.querySelector(':scope > [data-hmp]')) return; H.innerHTML = top ? `<section data-hmp="${HM_TOP}"></section>` : st ? '' : headHtml();
+    if (top && typeof H.querySelector === 'function' && H.querySelector(':scope > [data-hmp]')) return; H.innerHTML = top ? '<section data-hmp="dy"></section>' : st ? '' : headHtml();
   }
   const nvFindOn = () => nvPlace() === 'game' && !!cur.data && (cur.phase === 'busy' || cur.phase === 'done' || cur.phase === 'ended') && FIND_TABS.test(view.tab);
-  const nvFindHtml = () => (nvFindOn() ? `<button class="pin nvq" data-act="lkFind" aria-expanded="${lkFindOn()}" title="Find a pick, player or team on this page" aria-label="Find a pick, player or team on this page">${SX_I.find}</button>` : '');
+  const nvFindHtml = () => (nvFindOn() ? `<button class="pin nvq" data-act="lkFind" aria-expanded="${lkFindOn()}" title="Find a pick, player or team on this page" aria-label="Find a pick, player or team on this page">${NV_FD}</button>` : '');
   /** Where a page starts: its top; the game where it was left, and Your lists on the way back to it. (The explorer keeps its own.) */
   const nvTops = new Map(); let nvWas = '', nvWasK = '';
   function nvScroll(top) {
@@ -51425,7 +51428,6 @@ Answer with the JSON object described by the response format.`;
   /** Whatever stands over the game, put away — each as its own Done or ‹ does. */
   function nvLeave() { if (view.settings) setShut(); view.record = view.lrOpen = view.slip = view.diag = view.board = false; if (view.sx) sxQuit(); sxAside = null; if (view.pick || view.multi) { view.pick = view.multi = view.mren = null; multiSims.clear(); multiLvOn = null; mhWant.clear(); } }
   const nvTop = () => { if (ui && ui.body) ui.body.scrollTop = 0; };
-  function nvStats() { if (view.sx && !view.settings) { if (hmShown() || hmUnfind()) { nvTop(); return; } } nvLeave(); hmHomeAt = true; sxStart({}, sxLast); }
   /** Lists: the list the page on screen was opened from (a leg's player, #116; a game), else the one being read, else Your lists — with none kept, a new one. */
   function nvLists() {
     const n = multiAll().length, at = nvPlace() === 'lists'; if (at && (view.multi === MULTI_HOME || (view.pick && !n))) { nvTop(); return; }
@@ -51516,7 +51518,7 @@ Answer with the JSON object described by the response format.`;
   function lkTitle(H, P) {
     const b = H.querySelector(':scope > b'), i = lkE('lkx', 'i'), hs = H.querySelector(':scope > .hsc'), sp = H.querySelector(':scope > .sp'); if (!b) return;
     b.className = ''; b.removeAttribute('title'); i.append(...b.childNodes); b.append(i, lkE('lkpt1')); b.lastChild.innerHTML = P[0]; if (P[2]) b.append(lkE('lkpt2', 'span', P[2])); H.prepend(b);
-    if (P[1]) { const bk = lkE('pin lkbk', 'button'); bk.innerHTML = SX_I.back; bk.dataset.act = P[1]; bk.title = P[1] === 'multiHome' ? 'Your lists' : 'Back'; bk.setAttribute('aria-label', bk.title); H.prepend(bk); }
+    if (P[1]) { const bk = lkE('pin lkbk', 'button'); bk.innerHTML = NV_BK; bk.dataset.act = P[1]; bk.title = P[1] === 'multiHome' ? 'Your lists' : 'Back'; bk.setAttribute('aria-label', bk.title); H.prepend(bk); }
     H.classList.remove('lks', 'lkp', 'lkfd'); H.classList.add('lkti'); for (const x of [hs, H.querySelector(':scope > .dot')]) if (x) x.classList.add('lkoff'); if (nvOn() && sp) { const own = P[3] || nvPlace() !== ''; for (const e of H.querySelectorAll(':scope > .pin:not(.lkbk)')) if (!own || e.dataset.act === 'dup') e.remove(); if (P[3]) H.insertAdjacentHTML('beforeend', P[3]); } H.lkb = b;
   }
   function lookPage(k, B = ui && ui.body) {
@@ -51722,7 +51724,7 @@ Answer with the JSON object described by the response format.`;
     const a = t.dataset.act;
     if (a && /^sx/.test(a)) return sxAct(a, t, e); // (1.71.0: the stat explorer's own acts)
     if (a && /^nv[A-Z]/.test(a)) return nvAct(a); if (a === 'pickHead') return nvLists(); // (1.85.0: Game · Stats · Lists)
-    if (a && /^hm[A-Z]/.test(a)) { if (a !== 'hmWide' && !hmShown() && t.closest && t.closest('.head')) nvStats(); /* (the day's row stands over what the search found too: a tap in it is the main screen's) */ return hmAct(a, t); } if (a === 'icGo' || a === 'icX') return icTap(a, t); // (1.81.0: the main screen's; what was told while folded)
+    if (a && /^hm[A-Z]/.test(a)) { if (a !== 'hmWide' && !hmShown() && t.closest && t.closest('.head')) sxAct('sxOpen', t, e); /* (the day's row stands over what the search found too: a tap in it is the main screen's) */ return hmAct(a, t); } if (a === 'icGo' || a === 'icX') return icTap(a, t); // (1.81.0: the main screen's; what was told while folded)
     if (view.sx && a !== 'dup' && a !== 'settings' && t.closest && t.closest('.head')) sxCover(); // (the slip from the head: the explorer's page set aside — 1.74.0, #116)
     if (a && /^gl[A-Z]/.test(a)) { glAct(a, t); return; } // (1.49: the games list)
     if (a === 'tile') { const k = String(t.dataset.k || ''), hl = ui.body.querySelector('.headline.lkh'); if (hl && k) { lkOpenMem.set(cur.key || '', { ...(lkOpenMem.get(cur.key || '') || {}), tap: k }); lkOpenSet(hl, k); } return; } // (1.82.0: one of the three cells — its tile opens, nothing is drawn again; kept for the game, this tab)
