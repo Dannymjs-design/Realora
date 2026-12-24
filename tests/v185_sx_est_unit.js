@@ -54,7 +54,7 @@ const strip = r => words(r.part('pj')), css = X.SRC;
     const r3 = await w.open(me, { stat: 'pts', venue: 'home' }), H = logOf(me).filter(x => String(x.homeTeamId ?? '') ? String(x.homeTeamId) === me.tid : null).map(x => SV(x, 'pts')), h = r3.m.pool.map(g => g.v).filter(v => v != null), z = S.sxEst(me, { stat: 'pts', venue: 'home', line: null }, 1);
     await T('5c. a filter moves it a little toward its own games — n ÷ (n + 40) of the way, as measured —, and line 1 says the filter and how many games it is of', () => { const n = h.length, way = n / (n + 40), mv = way * Math.abs(av(h) - f.v); return [n >= 8 && z.nf === n && Math.abs(z.v - f.v) <= mv + 0.6 && new RegExp(`at home, ${n} games`).test(strip(r3)), [z, f.v, av(h), n, strip(r3)]]; });
     const ot = await w.open(me, { stat: 'pts', part: 'ot' });
-    await T('5d. overtime alone has no projection, and says why', () => [/No projection · Points, overtime/.test(strip(ot)) && /goes this fine/.test(strip(ot)), strip(ot)]); }
+    await T('5d. overtime alone has no projection, and says why', () => [/No projection · Points, overtime/.test(strip(ot)) && /Too few games go to overtime to project it/.test(strip(ot)), strip(ot)]); }
 
   /* ---- 6. the strip */
   { const w = await world({ names: NM }), S = w.S, bad = [], none = []; let n = 0;
@@ -90,6 +90,11 @@ const strip = r => words(r.part('pj')), css = X.SRC;
     await T('8d. before it the reading\'s chance for this very bet is the ring, the arrow its lean, the gap from the number shown', () => [J(ring(d)) === '[81]' && /24\.8 ▼ Under 28\.5 by 3\.7/.test(words(d)), words(d)]);
     const o = A({ ...base, line: 26.5, tonight: null, now: null }, { pv: 24.8, pl: null, pjSrc: 'reading' });
     await T('8e. the line moved off the card\'s: no ring — that chance was the card\'s line\'s —, and a tap back to the card\'s bet', () => [!ring(o).length && /data-act="sxCard"[^>]*>‹ Under 28\.5 · 81%/.test(o), words(o)]); }
+
+  { const w = await world({ names: NM }), S = w.S, c = man('nhl', 'C'), r = await w.open(c, { stat: 'ags' }), me = man('nba', 'F'), A = (m, j) => S.sxPjStrip({ ...m, A: S.sxPjA(m, j || {}) }) || '', on = (x, conf, side, o = {}) => ({ ...x, ...o, own: true, side, q: { ...x.q, from: { st: x.st.key, line: x.line ?? 0.5, side, conf, proj: o.proj ?? null, kd: x.kind, part: 'full' } } }), big = h => words((/<div class="p2[^"]*"><b>([\s\S]*?)<\/b>/.exec(h) || [])[1] || ''), rg = h => words((/<span class="rg"[^>]*>([\s\S]*?)<\/span>/.exec(h) || [])[1] || '');
+    await T('8f. a yes / no with a reading: the big word is what it leans to, and the ring says whose chance it is — never the one pointing the other way unsaid', () => { const L = [[45, 'o'], [71, 'o'], [62, 'u'], [40, 'u'], [50, 'o']].map(([p, d]) => A(on(r.m, p, d))), g = L.map(h => `${big(h)} ${rg(h)}`); return [J(g) === J(['No Yes 45%', 'Yes Yes 71%', 'No No 62%', 'Yes No 40%', 'Yes Yes 50%']) && /about even/.test(words(L[4])) && !/leans/.test(words(L[0])), g]; });
+    const n = await w.open(me, { stat: 'pts', line: 28.5 });
+    await T('8g. …a number that leans the other way of its card\'s side: the ring says "Over 43%"; the same way, the chance alone', () => { const a = A(on(n.m, 43, 'o', { proj: 24.1 }), { pv: 24.1, pl: null, pjSrc: 'reading' }), b = A(on(n.m, 64, 'u', { proj: 24.1 }), { pv: 24.1, pl: null, pjSrc: 'reading' }); return [/▼ Under 28\.5 by 4\.4/.test(words(a)) && rg(a) === 'Over 43%' && rg(b) === '64%', [words(a), words(b)]]; }); }
 
   /* ---- 9. the main screen: Real's own line of tonight, and an estimate from its box rows */
   { const { World, run, clock } = require('./_hm_world'), C = clock(Date.parse('2026-12-23T21:00:00Z')), W = World({ sports: { nba: { games: 4, sides: 16, per: 6, days: 40, lined: 8 } } }), S = await run(W, [...NM.filter(n => has(n.replace(/^~/, ''))), 'sxBlank', 'hmGames', 'hmLines', 'hmVals', 'hmNight', 'setUi(v) { ui = v; }'], { clock: C });
