@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.3
+// @version      1.84.4
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -35629,7 +35629,7 @@ Answer with the JSON object described by the response format.`;
   // card inside an open fold moves with its head: only its own move within the fold is animated, never its head's move twice over.)
   /** (1.83.3) The Periods box where the look puts it in play, after the first group: [it, its height] — null anywhere else. */
   const flipPrd = () => { const p = ui.body.querySelector('.catg ~ .prd'); return p ? [p, p.getBoundingClientRect().height] : null; };
-  function flipBefore() { flipRects = null; if (!flipOk() || Date.now() - rdLast < 2000) return; /* (1.85.0: for two seconds after a tap the cards stand in their places at once — a slow slide ran over what the tap had opened) */ const m = new Map(); for (const el of ui.body.querySelectorAll('[data-fl]')) { const r = el.getBoundingClientRect(); if (r.width || r.height) m.set(el.dataset.fl, r); } const tb = ui.body.querySelector('.tabs'), fa = ui.body.querySelector('.flipa'); m.anchor = tb ? tb.getBoundingClientRect().top : null; m.anchorA = fa ? fa.getBoundingClientRect().top : null; m.prd = flipPrd()?.[1]; flipRects = m.size ? m : null; } // (1.47 review: anchor — where the list starts; what changes above it — a note, the working line, a tile's line — moves the whole list, never one card at a time)
+  function flipBefore() { flipRects = null; if (!flipOk() || Date.now() - rdLast < 2000) return; /* (1.84.4: for two seconds after a tap the cards stand in their places at once — a slow slide ran over what the tap had opened) */ const m = new Map(); for (const el of ui.body.querySelectorAll('[data-fl]')) { const r = el.getBoundingClientRect(); if (r.width || r.height) m.set(el.dataset.fl, r); } const tb = ui.body.querySelector('.tabs'), fa = ui.body.querySelector('.flipa'); m.anchor = tb ? tb.getBoundingClientRect().top : null; m.anchorA = fa ? fa.getBoundingClientRect().top : null; m.prd = flipPrd()?.[1]; flipRects = m.size ? m : null; } // (1.47 review: anchor — where the list starts; what changes above it — a note, the working line, a tile's line — moves the whole list, never one card at a time)
   function flipAfter() {
     const m = flipRects; flipRects = null; if (!m || !flipOk()) return;
     // (1.47 — the user: "make sure on live when cards are being moved around its slowly not in batches": one card after another from the
@@ -36705,7 +36705,7 @@ Answer with the JSON object described by the response format.`;
       else if (onBar) popScrub(g, e.clientX); else if (pop.cv != null) { pop.cv = null; popTick(); }
     });
     // (1.70.12, fix round 1 — L-2 / L-3: a press in the panel and the mouse over it, for boxDraw — one pair of listeners on the panel, none per row)
-    root.addEventListener('pointerdown', () => { bdPress = Date.now(); }, true); root.addEventListener('pointermove', e => { const p = `${e.clientX},${e.clientY}`; if (e.pointerType === 'mouse' && p !== rdXy) { rdXy = p; rdMv = Date.now(); } }, { capture: true, passive: true }); // (1.85.0: rdHold)
+    root.addEventListener('pointerdown', () => { bdPress = Date.now(); }, true); root.addEventListener('pointermove', e => { const p = `${e.clientX},${e.clientY}`; if (e.pointerType === 'mouse' && p !== rdXy) { rdXy = p; rdMv = Date.now(); } }, { capture: true, passive: true }); // (1.84.4: rdHold)
     root.addEventListener('pointerup', () => { rdUp = Date.now(); }, true); // (1.83.7: rdHold)
     root.addEventListener('touchstart', () => { bdTouch = Date.now(); }, { capture: true, passive: true }); root.addEventListener('scroll', () => { if (bdTouch || Date.now() - bdRoll < 150) bdRoll = Date.now(); }, { capture: true, passive: true });
     root.addEventListener('mousedown', e => { if (ui && root.activeElement === ui.sxIn && e.target && e.target.closest && e.target.closest('[data-act="sxUc"]')) e.preventDefault(); }); // (1.81.0: a chip's ✕ takes its words out of the field he is typing in: the caret, and a phone's keyboard, stay)
