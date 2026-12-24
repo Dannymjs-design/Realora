@@ -95,7 +95,8 @@ const stand = (store, mode) => `window.__store = ${JSON.stringify(store)};
     // (1.69.0: k1 and the review's R4 write a line's minus as the card does — "CLE −7.5" — on the board, the tiles and Top picks)
     check('…one spread row (the newest reading\'s side and line), not one a reading', !!spread && B.rows.filter(x => /CLE [-−]\d/.test(x.line || '')).length === 1, B && B.rows.map(x => x.line));
     // (1.70.10 a: a8 — in play on a desktop too the view's buttons go under the game's tiles, as the phone's since 1.70.6; still above the tabs)
-    check('the buttons sit under the game\'s tiles in play (marked ftop, right after the headline)', /\bftop\b/.test(B.ftop) && /<.*\bheadline\b/.test(B.ftop), B.ftop);
+    // (1.84.4, moved: since the look of 1.82 the tabs stand right under the tiles and the buttons under the tabs, behind the row's ⋯)
+    check('the buttons sit under the game\'s tabs in play (marked ftop, right after the row that opens them)', /\bftop\b/.test(B.ftop) && /<.*\btabs\b/.test(B.ftop), B.ftop);
     check('…with Pre-game / Live, Live on', B.sw === 'pre,live*', B.sw);
     await click(pg, '[data-lm="pre"]'); await sleep(400);
     const P = await board(pg);
@@ -103,6 +104,7 @@ const stand = (store, mode) => `window.__store = ${JSON.stringify(store)};
     await click(pg, '[data-lm="live"]'); await sleep(400);
     B = await board(pg);
     check('…Live: the board again', B.head && B.rows.length >= 2 && B.sw === 'pre,live*');
+    await sleep(1900); // (1.84.4: for two seconds after a tap no card takes the slow slide — a live change after that does)
     // Real's store pushes a score: CLE pulls away — the spread's chance rises, its colour with it; the cards slide
     const before = B.rows.find(x => /CLE [-−]\d/.test(x.line || '')), calls0 = await pg.evaluate(() => window.__calls), anim0 = await pg.evaluate(() => window.__anim);
     await pg.evaluate(() => window.__push({ awayTeamScore: 30, homeTeamScore: 55, timeRemainingMinutes: 4, timeRemainingSeconds: 10 })); await sleep(2500);
