@@ -24,6 +24,7 @@ process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
+const { TO1820 } = require('./_v1820');
 const { M56 } = require('./_models'); // (1.80.0: the newest models — an older build's request with the new model's name, the level it had said, and the review's room; nothing else)
 const { V1790S, V1790U, items13, MASK, maskLine, sameText, LIVE_RE } = require('./_v1790');
 const FILE = process.env.RP_FILE || undefined;
@@ -329,6 +330,7 @@ const one = (sport, X, Y, tally, pre = false) => {
   // ================= e. the system prompts and the schemas themselves
   {
     const N = ['READING_SYSTEM', 'PICKS_SYSTEM', 'GRADE_SYSTEM', 'READING_SCHEMA', 'PICKS_SCHEMA', 'GRADE_SCHEMA'], a = load0(N, {}, { src: SRC }), b = load0(N, {}, { src: BASE_SRC });
+    for (const n of N) if (/_SYSTEM$/.test(n)) b[n] = TO1820(b[n]); // (1.82.0: 1.70.12's prompts with the 13 sentences — tests/_v1820.js; tests/v1820b_payload_unit.js holds them)
     for (const n of N.filter(x => x !== 'GRADE_SYSTEM')) T(`e. ${n} byte for byte 1.70.12's`, () => { const x = typeof a[n] === 'string' ? a[n] : JSON.stringify(a[n]), y = typeof b[n] === 'string' ? b[n] : JSON.stringify(b[n]); return [x.length > 500 && x === y, at(x, y)]; });
     T('e. GRADE_SYSTEM (one prompt, every sport\'s review — tennis, UFC and golf too): 1.70.12\'s byte for byte once item 4\'s two sentences are put back at their one place', () => [items13(a.GRADE_SYSTEM).i4 === 1 && a.GRADE_SYSTEM !== b.GRADE_SYSTEM && V1790S(a.GRADE_SYSTEM) === b.GRADE_SYSTEM, at(V1790S(a.GRADE_SYSTEM || ''), b.GRADE_SYSTEM || '')]);
     T('e. …which grade a 4th quarter in basketball and football without overtime (a player\'s too), a 2nd half and the rest of the game with it', () => [/In basketball and football a 2nd-half or rest-of-the-game market counts it too\./.test(a.GRADE_SYSTEM) && /a 4th-quarter market in basketball and football \(a player's too\), and in hockey and baseball a market on one period or on some innings — is graded without it\./.test(a.GRADE_SYSTEM) && !/2nd-half, 4th-quarter/.test(a.GRADE_SYSTEM), null]);
