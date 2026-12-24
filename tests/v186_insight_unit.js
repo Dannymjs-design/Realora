@@ -94,7 +94,7 @@ const F = man('nba', 'F'), txt = w => (w.asks[0] ? w.asks[0].messages[0].content
 
   /* ---- 7. the cost */
   { const w = await on(); await w.go(F, { stat: 'pts' }); await w.rest(); const S = w.S, usd = S.spendToday('k:insight'); await T('7a. its cost is counted under a name of its own in ⚙ and the problem report, and nothing is left held', () => [usd > 0 && Math.abs(usd - S.usageCost({ input_tokens: 1, output_tokens: 1 }, S.modelNow(S.PICKS_CHEAP))) < 1e-12 && S.SPEND_KINDS.some(k => k[0] === 'insight' && /insights on a player/.test(k[1])) && S.heldElse('') === 0, [usd, S.SPEND_KINDS && S.SPEND_KINDS.map(k => k[0]), S.heldElse('')]]);
-    const u = txt(w).length + S.SX_IN_SYS.length + 900, dear = S.usageCost({ input_tokens: u / 2.2, output_tokens: 1200 }, S.PICKS_CHEAP); await T('7b. what it can cost at the most: this text at 2.2 letters a token and its whole room for an answer — about a tenth of a cent', () => [OK && u > 3000 && u < 9000 && dear < 0.0012, [u, dear]]); }
+    const u = txt(w).length + (S.SX_IN_SYS || '').length + 900, dear = S.usageCost({ input_tokens: u / 2.2, output_tokens: 1200 }, S.PICKS_CHEAP); await T('7b. what it can cost at the most: this text at 2.2 letters a token and its whole room for an answer — about a tenth of a cent', () => [OK && u > 3000 && u < 9000 && dear < 0.0012, [u, dear]]); }
   await T('7c. one switch in ⚙, on as delivered, in the plain words asked for', () => { const S = require('./_script').load(['DEFAULTS'], {}, { src: SRC }); return [S.DEFAULTS.insights === true && /data-set="insights"[^>]*>[^<]*Insights by Claude on a player's page/.test(SRC.replace(/\$\{[^}]*\}/g, '')), S.DEFAULTS.insights]; });
 
   /* ---- 8. in play */
