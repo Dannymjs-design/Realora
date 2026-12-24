@@ -19390,7 +19390,7 @@ Answer with the JSON object described by the response format.`;
     .lkend>.tile .bar{display:none}.lkend>[data-k]>.v{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 4px}.lkend>[data-k]>.v::before{content:"";order:1;flex-basis:100%}.lkend .v>:is([class^="g-"],.ts,.small,.lks3){order:2;font-size:12.5px;line-height:18px}.lkend .v>:is(.small,.lks3){font-weight:450;letter-spacing:0;color:var(--dim)}.lkend .v>.ts{flex-basis:100%}.lkend .v:has(>.res)>[class^="g-"]{font-weight:450;color:var(--dim)}.lkend .v:has(>.res)>[class^="g-"]::before{content:"read at "}.lkend .res{width:auto;margin:0}.lkend .v>.lkn{font-size:22px;font-weight:700}.lkend .v>.lkw3{font-size:14px}.lkend>[data-k=bar]>.v,.lkend>[data-k=bar]>.v>:is([class^="g-"],.small,.lks3){display:block}.lkex{grid-column:1/-1;padding:0 2px;font-size:12.5px;line-height:18px;color:var(--dim)}.lkex>*+*{margin-top:4px}
     .ldr{font-size:13px;font-weight:450;line-height:1.4;font-variant-numeric:tabular-nums}.ldr :is(b,.ll){font-weight:650;color:var(--txt)}.ldr .lhd{font-size:12.5px;line-height:20px;text-align:right}.ldr .lhd>b,.lhd .lc{font-weight:inherit;color:inherit}.lhd .lsep{display:none}.lhd .lon{display:flex;flex-wrap:wrap;align-items:baseline;clear:both;gap:0 .3em;text-align:left}.lhd .lon .sldv,.lhd .lon:not(:has(.sldv))>:is(.lp,b){order:-1;margin-right:4px;font-size:28px;line-height:36px;letter-spacing:-.02em}.ldr .lhd .lon .sldr,.ldr .lhd .lon .sldr b{font-size:12px;font-weight:500;color:inherit;white-space:nowrap}.wrap.ph .ldr .lhd .lon .sldr,.wrap.ph .ldr .lhd .lon .sldr b{font-size:12.5px}.sldr::before{content:"· "}
     .sldb{font-size:12px;font-weight:500}.ldr .sldb{color:var(--dim)}.ldr>.sldb{min-height:17px;margin:0 0 6px}.ldr>.sldb:empty:not(.sldk){min-height:0;margin:0 0 8px}.ldr .lw.sldb.t-mid,.sldb.t-mid{color:var(--mid)}.sldbi{display:inline-block}.sldb.sldk:empty{display:block}.sldb.sldk:empty::before{content:" "}.sldh{visibility:hidden}.wrap.ph .ldr .lw.sldb{letter-spacing:0}.ldr .lmine .lw.sldb{font-size:inherit}.nwr{white-space:nowrap}.ldr .lr>.nv{color:var(--dim)}.nvx{color:var(--txt)}.nv .lc.stp{color:var(--dim)}.ldr b.t-mid{color:var(--mid)}
-    .ldr .lr{position:relative;display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:0 8px;min-height:52px;box-sizing:border-box;padding:6px 108px 6px 0;border-top:1px solid var(--line2)}.lr>*{order:2}.lr>.ll{order:1;font-size:15px}.lr>.lkc{position:absolute;right:0;top:calc(50% - 15px)}.ldr .lr>:is(.lw,.nv){flex-basis:100%;color:var(--dim)}.lr>.lw:not(:has(>.lktg))::first-letter{text-transform:uppercase}.ldr .lr>.lw:has(>.lktg){order:1;flex:0 1 auto;font-size:12.5px}.lktg::after{content:attr(data-t);padding:1px 7px 2px;border:1px solid var(--acc);border-radius:7px;font-size:12px;color:var(--acc)}
+    .ldr .lr{position:relative;display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:0 8px;min-height:52px;box-sizing:border-box;padding:6px 108px 6px 0;border-top:1px solid var(--line2)}.lr>*{order:2}.lr>.ll{order:1;font-size:15px}.lr>.lkc{position:absolute;right:0;top:calc(50% - 15px)}.ldr .lr>:is(.lw,.nv){flex-basis:100%;color:var(--dim)}.lr>.lw:not(:has(>.lktg))::first-letter{text-transform:uppercase}.ldr .lr>.lw:has(>.lktg){order:1;flex:0 1 auto;font-size:12.5px}.lktg::after{content:attr(data-t);font-size:12.5px;color:var(--acc)}
     .ldr .lw,.ldr .lmine{font-size:12px;color:var(--mute)}.ldr>.lw:not(.sldb){margin-top:8px;color:var(--dim)}.ldr>.lr+.lw:not(.sldb){margin:0;padding-top:9px;border-top:1px solid var(--line2)}.ldr>.ldrop,.ldr>.lr+.ldrop{margin:8px 0 0;padding:7px 10px;border:1px solid #6b5a1e;border-radius:10px;background:#19160d}.ldr .lmine{margin:8px 0;padding:8px 10px;border:1px solid #4a3f1c;border-radius:10px;background:#1d190e}.ldr .lw.ldrop{color:var(--dim)}.ldr .lfx .exb{position:relative;font-size:12.5px;color:var(--acc)}.ldr .lfx .exb::after{content:"";position:absolute;inset:-10px -12px}
     /* tabs */
     .tabs { display: flex; position: sticky; top: 0; z-index: 4; overflow-x: auto; box-shadow: 0 -12px 0 var(--bg);scrollbar-width:none;gap:6px;margin:12px 0 10px;padding:0 0 8px;background:var(--bg)}
@@ -19407,7 +19407,7 @@ Answer with the JSON object described by the response format.`;
     .pin.slipc { font-size: 12px; font-weight: 700; padding: 2px 7px; }
      .sgp .dimr { opacity: .55; }   .watch.scalp+.sgpteaser{margin-top:6px} .sgpmsg { margin: -4px 0 8px; font-size: 12px; }
     .sgpadd { flex: none; margin-left: 6px; width: 22px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid var(--line); background: var(--card2); color: var(--dim); font: inherit; font-size: 13px; line-height: 1; cursor: pointer; }@media(hover:hover){.sgpadd:hover{color: var(--txt); border-color: var(--acc);}} .sgpadd.on { color: var(--ok); border-color: rgba(52,209,122,.5); }@media(hover:hover){.sgpx:hover{color: var(--bad);}}
-@media(hover:hover){.tabs button:hover{color: var(--txt);}} .tabs button.on { background: #17233a; border-color: var(--acc); color: var(--txt); }
+@media(hover:hover){.tabs button:hover{color: var(--txt);}} .lkbs:empty::before{content:"\\00a0"} .tabs button.on { background: #17233a; border-color: var(--acc); color: var(--txt); }
     /* a pick */
     .row{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 8px}
     
@@ -36988,7 +36988,7 @@ Answer with the JSON object described by the response format.`;
     return { keep: first.join('') + keep.join(''), fold };
   }
   /** The fold at a tile's foot: "▸ 3 more" (k: 'tot' / 'spr' — one tap for every game's tile of that kind, this tab). */
-  const ladFoldHtml = (k, fold) => (fold.length ? exShut(`tile:${k}`, 'lfx', fold.join(''), `${fold.length} more`) : '');
+  const ladFoldHtml = (k, fold) => (fold.length ? exShut(`tile:${k}`, 'lfx', fold.join(''), `${fold.length} more note${fold.length === 1 ? '' : 's'}`) : ''); // (1.85.0, the critique's finding 21: "1 more" of what)
   /** (1.64.3) The game total's lines the readings hold, each with its shift in the Over's terms: { L, dz, dp } (dz: the card's price against
    *  the game's numbers, as z; dp: how far it moved the chance). */
   function ladHeld(rl, sp) {
@@ -51862,7 +51862,7 @@ Answer with the JSON object described by the response format.`;
     el.classList.add('lkc'); el.style.setProperty('--p', m[1]); const s = n.splitText(n.data.length - 1), e = lkE('', 'small'); s.replaceWith(e); e.append(s); return true;
   }
   /** A copy of the page for the watch log, with the look out of its words: none of its pictures' letters, of the cells that repeat a tile or of its own buttons, and a space wherever it set two things apart. */
-  function lkPlain(b) { for (const e of b.querySelectorAll('.lkq')) e.textContent = lkK(e, 'lkx')?.textContent || ''; for (const e of b.querySelectorAll('.lkbd,.lkfk,.lkos,.lkms,.lkmb,.lkwl,.lkln,.lkrx,.lkhw,.lkdv,.lkm,.lkmore,.lksee,.lkn0,.lkd2,.lkwn,.lkn,.lks3:not(.lkpk),.sxav')) e.remove(); for (const e of b.querySelectorAll('[class*="lk"]')) { e.before(' '); e.after(' '); } }
+  function lkPlain(b) { for (const e of b.querySelectorAll('.lkq')) e.textContent = lkK(e, 'lkx')?.textContent || ''; for (const e of b.querySelectorAll('.lkbd,.lkfk,.lkos,.lkms,.lkmb,.lkwl,.lkln,.lkrx,.lkhw,.lkdv,.lksf,.lkm,.lkmore,.lksee,.lkn0,.lkd2,.lkwn,.lkn,.lks3:not(.lkpk),.sxav')) e.remove(); for (const e of b.querySelectorAll('[class*="lk"]')) { e.before(' '); e.after(' '); } }
   /** An element's own child of a class. */
   const lkK = (e, c) => { for (let x = e && e.firstElementChild; x; x = x.nextElementSibling) if (x.classList.contains(c)) return x; return null; };
   const LK_MARK = { won: '✓', lost: '✗', push: '=', void: '–' };
@@ -52020,6 +52020,11 @@ Answer with the JSON object described by the response format.`;
     if (!s.firstChild) s.textContent = l ? `leans ${l[1]}` : r ? (/^a coin flip/.test(r[1]) ? 'was a coin flip' : r[1] === `${nm} ${f.textContent}` ? '' : `was ${r[1]}`) : T; // (1.83.3: "was" only when it moved)
     return b;
   }
+  /** Long dashes out of the fixed texts (1.85.0, the critique's finding 23: up to 44 of them on a game page, 36 in ⚙): a comma where one stood. In a game only the panel's own phrases that come back card after card, never a reason Claude wrote; ⚙ whole. */
+  const LK_DASH = / — (?=(?:(?:more|less) is needed to beat it|(?:it wins or loses|they win or lose) with|a (?:slow, low|fast game|more one|closer game|late run|total's line)|the (?:reading|game as it|nearest that|other side|yes)|(?:needs?|Needs|room|Room for) |about \d+|nothing to bet|no (?:odds|second)|at the \d+|when it is|most games|settled by|scoring model|your own)\b)/g;
+  function lkDash(B, all) {
+    const go = e => { for (const n of e.childNodes) if (n.nodeType === 3) { if (n.data.includes(' — ')) { const t = n.data.replace(all ? / — /g : LK_DASH, ', '); if (t !== n.data) n.data = t; } } else if (n.nodeType === 1 && !n.matches('.cq,.lkx,style')) go(n); }; go(B);
+  }
   /** Is the raw number worth a second look beside the Settled one (1.83.3, the critique's finding 10: "2.8 … raw 2.8" up to five times)? A point or more from it; 0.2 of a goal in hockey and soccer. */
   function lkFar(t, r) {
     const n = x => +(/[\d.]+$/.exec(x) || [0])[0], w = x => (/ by /.test(x) ? x.replace(/^raw /, '').split(' by ')[0] : ''), a = n(t), b = n(r), d = w(r) && w(t) && w(r) !== w(t) ? a + b : a > b ? a - b : b - a;
@@ -52071,6 +52076,7 @@ Answer with the JSON object described by the response format.`;
       if (a) { const e = u(), s = [...h.children].find(x => x.firstChild && x.firstChild.nodeType === 3 && /^· now $/.test(x.firstChild.data)); a.className = 'lkar'; e.append(' ', a); b.after(e); if (s && !/\S/.test(s.textContent.slice(6))) s.classList.add('lkoff'); }
     }
     { const s = [...h.children].find(x => !x.matches('.lkhn,.conf,.badge2,.lkcn,.lkoff')), t = s && s.firstChild; if (t && t.nodeType === 3 && t.data.startsWith('· ')) { t.splitText(2); lkX(t); } }
+    if ([...c.querySelectorAll(':scope > .why')].some(e => /^Ties/.test(e.textContent))) for (const e of h.querySelectorAll('span')) for (const n of [...e.childNodes]) { const i = n.nodeType === 3 ? n.data.search(/(?: —|,) they (?:move together|move about independently|pull apart)/) : -1; if (i >= 0) lkX(n.splitText(i)); } // (1.85.0, the critique's finding 19: its "Ties" line says how the legs move, and which — once)
     for (const r of c.querySelectorAll(':scope > .row')) { if (live) lkK(lkK(r, 'pick'), 'conf')?.classList.add('lkno'); lkRow(r, false); const o = lkK(r, 'pick'), l = lkK(o, 'lbl'), d = lkK(r, 'why'); if (l && l.children.length === 1 && l.firstElementChild.tagName === 'B') l.classList.add('nm'); }
     const f = lkK(c, 'rkf'); if (f) { const x = lkE('lkf', 'div'); f.before(x); x.append(f); }
   }
@@ -52277,7 +52283,7 @@ Answer with the JSON object described by the response format.`;
     if (view.tab === 'results') part('The results', () => { lkRes(B); lkTables(B); }); if (view.tab === 'players') part('The tables', () => { lkTables(B); for (const c of B.querySelectorAll('.wit .conf')) lkCh(c); });
     if (view.tab === 'sgp') part('The combos', () => lkCombos(B)); if (view.tab === 'polls') part('The polls', () => lkPolls(B));
     if (view.tab === 'team' || view.tab === 'props') part('The cards', () => { for (const c of B.querySelectorAll(':scope > .wat > .wcard')) { const h = lkK(c, 'wh'), p = lkK(h, 'conf'), t = lkK(c, 'trk'); c.classList.add('pk'); if (view.tab === 'props') lkK(h, 'lbl').classList.add('nm'); if (p) lkCh(p); if (t) lkTrk(t); } if (view.tab === 'team') lkLead(B); const was = !!cur.game && (isLive(cur.game) || playedOut(cur.game)); for (const r of B.querySelectorAll('.row')) if (!r.closest('.sgp')) { if (was && (!r.classList.contains('lbr') || r.querySelector('.pick > .asr'))) lkAsRead(r); lkRow(r, view.tab === 'props'); } lkGroups(B); lkFirst(B); if (view.tab === 'team') lkWaits(B); }); for (const g of B.querySelectorAll('.lg[data-k="margin"]')) lkNl(g);
-    part('The plain words', () => { lkPaces(B); lkDrives(B); });
+    part('The plain words', () => { lkPaces(B); lkDrives(B); lkDash(B); });
   }
   /** The Polls tab: a card a poll, the crowd's split as neutral bars; a chance the panel itself gives Real's line, with its ring. */
   function lkPolls(B) {
@@ -52327,16 +52333,16 @@ Answer with the JSON object described by the response format.`;
   function lkNm(e) { const t = e.firstChild; if (!t || t.nodeType !== 3) return; const i = chkSplit(t.data), r = i >= 3 ? t.splitText(i) : null, b = lkE('lknm', 'b'); t.replaceWith(b); b.append(t); if (r && /^ — /.test(r.data)) { r.splitText(3); lkX(r); b.className = 'lknm lknb'; } }
   /** ⚙: a card a group; the same checkboxes as switches, the longer words behind each one's own name; a group's first six, the rest a tap away. */
   function lkSet(B) {
-    const v = B.querySelector(':scope > [data-view="settings"]'), f = v && lkFt(v, cur.phase === 'nokey' ? '' : 'closeSettings'); let c = null, n = 0, first = null; if (!v) return; lkFree(v);
+    const v = B.querySelector(':scope > [data-view="settings"]'), f = v && lkFt(v, cur.phase === 'nokey' ? '' : 'closeSettings'); let c = null, n = 0, first = null; if (!v) return; lkFree(v); if (settings.apiKey && cur.phase !== 'nokey') lkSetTop(v);
     for (const e of [...v.children]) {
-      if (e === f || e.matches('[data-fl],[data-busy],.stwarn')) continue;
+      if (e === f || e.matches('[data-fl],[data-busy],.stwarn,.nvnew')) continue;
       if (e.matches('.sec')) { e.classList.add(e.textContent !== 'Settings' ? 'lkrh' : 'lkoff'); c = null; n = 0; continue; }
       if (!c) { c = lkE('lkcd lkst', 'div'); e.before(c); first ||= c; } c.append(e);
       if (e.matches('.kxf')) lkNm(e); if (e.matches('.chk') && ++n > 6) e.dataset.mr = 1;
     }
     for (const s of v.querySelectorAll('.lkst')) { const M = s.querySelectorAll(':scope > [data-mr]'); if (M.length > 1) { const o = exOn('z:set:more') ? 0 : [...M].filter(e => e.querySelector('input')?.checked).length; s.append(lkFb('z:set:more', `${M.length} more${o ? ` · ${o} on` : ''}`, M, 'lkmore lkmr')); } }
     for (const x of v.querySelectorAll('.lkst > :is(input,select)')) { const l = x.previousElementSibling; if (l && l.matches('.small:not(.kxf)')) lkNm(l); }
-    if (f && cur.phase === 'nokey' && first) first.append(f);
+    if (f && cur.phase === 'nokey' && first) first.append(f); lkDash(v, true);
   }
   /** No reading on screen: what the panel says about it and its buttons as one card — red-edged when it failed, amber when today's budget is used up, dashed with no game —, the free look under it. */
   function lkOdd(B) {
@@ -52353,15 +52359,22 @@ Answer with the JSON object described by the response format.`;
     }
   }
   /** 📈: every sport's record as a bar on one card, a tap opening what is behind it; how its chances came true as a table; the rest of its lines as they were. */
+  /** What he changes first (1.85.0, the critique's finding 14: the bar that decides every pick stood three screens down, under two key boxes): his bar, the totals' bar and the day's budget as the first card, which Claude model reads with the readings, the keys last. With no key yet the keys stay first. */
+  function lkSetTop(v) {
+    const K = [...v.children], q = k => K.find(x => x.dataset && x.dataset.set === k), sec = t => K.find(x => x.matches('.sec') && x.textContent === t), top = sec('Settings'), rd = sec('Readings'), bb = sec('Your bar & budget'), ed = sec('Edge'), mc = q('minConf'), db = q('dailyBudget'), md = q('model'), tot = v.querySelector('[data-set="totalsHigh"]')?.closest('.chk'), sp = v.querySelector('[data-spent]')?.parentNode, am = v.querySelector('[data-set="autoModel"]')?.closest('.chk'), ml = K.find(x => x.dataset.models != null); if (!top || !rd || !bb || !ed || !mc || !db || !md || !tot || !sp || !am || !ml) return;
+    const lb = x => x.previousElementSibling, head = t => { const h = lkE('sec sg', 'div'); h.textContent = t; return h; }, B1 = [bb, lb(mc), mc, tot, lb(db), db, sp], M = [lb(md), md, ml, am], keys = K.slice(K.indexOf(top) + 1, K.indexOf(rd)).filter(x => !M.includes(x)), rest = K.slice(K.indexOf(bb), K.indexOf(ed)).filter(x => !B1.includes(x)), f = lkK(v, 'foot');
+    top.after(...B1); rd.after(...M); if (rest.length) rest[0].before(head('Spending & storage')); const h = head('Claude keys'); if (f && !f.nextElementSibling) f.before(h, ...keys); else v.append(h, ...keys); // (its Done stands on top on the phone: the keys go after everything, not after it)
+  }
   function lkRecord(B) {
-    const f = lkFt(B, 'closeRecord'), h = B.querySelector(':scope > .sec'); h?.classList.add('lkoff');
+    const f = lkFt(B, 'closeRecord'), h = B.querySelector(':scope > .sec'); let file = null; h?.classList.add('lkoff');
     { // (the learner's file: one opener at the top, its buttons and boxes under it — the word that it is time to save one, and what came of putting one back, always on show)
       const S = [...B.children].slice(Math.max(0, [...B.children].indexOf(B.querySelector(':scope > .exrec')) + 1)).filter(x => !x.matches('.foot,.exst') && !x.querySelector(':scope > .exb')), i = S.findIndex(x => x.matches('.lrbox') || /^(?:The learner \(|Learner file last saved )/.test(x.textContent)), L = i >= 0 ? S.splice(i) : S.length && view.lrMsg && S[S.length - 1].textContent === view.lrMsg.msg ? S.splice(-1) : [];
       if (S.length) { const c = lkE('lkcd', 'div'); S[0].before(c); c.append(...S); }
-      if (f && h) { const t = lkE('lkcd lkrf', 'div'), w = L.filter(x => x.matches('.dim') && x.querySelector('b')); f.classList.remove('ftop'); h.after(t); t.append(...w, lkFb('z:rec:file', 'Copy, save or put back the learner', [f, ...L.filter(x => x.matches('.dim') && !w.includes(x))], 'lkmore', !!view.lrOpen || exOn('z:rec:file')), ...L.filter(x => !w.includes(x)), f); }
+      if (f && h) { const t = lkE('lkcd lkrf', 'div'), w = L.filter(x => x.matches('.dim') && x.querySelector('b')); f.classList.remove('ftop'); h.after(t); t.append(...w, lkFb('z:rec:file', 'Copy, save or put back the learner', [f, ...L.filter(x => x.matches('.dim') && !w.includes(x))], 'lkmore', !!view.lrOpen || exOn('z:rec:file')), ...L.filter(x => !w.includes(x)), f); file = t; }
     }
     const R = [...B.querySelectorAll(':scope > .row')]; if (!R.length) return;
-    const c = lkE('lkcd lksp', 'div'); R[0].before(c);
+    const c = lkE('lkcd lksp', 'div'); R[0].before(c); if (file) c.after(file); // (1.85.0, the critique's finding 14: the record first, the learner's file after it)
+   
     for (const r of R) {
       const p = lkK(r, 'pick'), cf = lkK(p, 'conf'), nm = p.firstElementChild, k = `z:rec:${nm.textContent}`, m = /^(\d+)-(\d+) \((\d+)%\)/.exec(cf ? cf.textContent : ''), one = R.length === 1, b = one ? lkE('lksr', 'div', nm.textContent) : lkFb(k, nm.textContent, [r], 'lksr'), bar = lkE('lkba');
       if (m) { bar.style.setProperty('--p', m[3]); b.append(bar, lkE('lkwl', 'span', `${m[1]}–${m[2]}`), lkE('dim small', 'span', `${m[3]}%`)); } else if (cf) b.append(lkE('dim small', 'span', cf.textContent)); c.append(b); nm.classList.add('lkoff'); if (cf) cf.classList.add('lkoff'); if (!one) c.append(r);
@@ -52479,8 +52492,14 @@ Answer with the JSON object described by the response format.`;
     }
     for (const o of B.querySelectorAll(':scope > .fc:has([data-act="multiSort"],[data-act="multiLegs"])')) o.classList.add('lkch');
     for (const e of B.querySelectorAll(':scope > .msg')) { const t = e.firstChild; if (t && t.nodeType === 3 && t.data.startsWith('Combos from here — ')) { const r = t.splitText(16), h = lkE('sec', 'div'), n = lkE('dim', 'span'); e.before(h); h.append(t, n); r.splitText(3); n.append(r.nextSibling); e.remove(); } }
+    for (const e of B.querySelectorAll(':scope > .mtly')) lkSoFar(e); { const e = [...B.querySelectorAll(':scope > .msg')].find(x => /^This list's readings: /.test(x.textContent) && !/still to read/.test(x.textContent)); if (e) B.append(e); } // (1.85.0, the critique's finding 20: what it cost at the foot, never over the best picks)
     const w = B.querySelector(':scope > .mxpg'), wb = w && /(\d+) of (\d+) read/.exec(w.textContent); if (wb) { const x = lkE('lkba', 'div'); x.style.setProperty('--p', Math.round((100 * wb[1]) / wb[2])); w.append(x); }
     const dz = [...B.querySelectorAll(':scope > .mtly')].find(e => /^Legs in danger/.test(e.textContent)); if (dz) { dz.classList.add('lkdz'); lkDot(lkK(dz, 'dim')); for (const d of dz.querySelectorAll(':scope > div:not(.dim)')) lkLegD(d); }
+  }
+  /** "Final: legs 3 in, 1 out, 1 push · combos 1 lost" (1.85.0, the critique's finding 20: the zeros said nothing). The words as written stay in the page. */
+  function lkSoFar(e) {
+    const m = /^(Final|So far)( \([^)]*\))? — legs:? (.*?)(?: · combos:? (.*))?$/.exec(e.textContent.trim()); if (!m) return; const L = t => (t || '').split(' · ').filter(x => x && !/^0 /.test(x)).join(', '), a = L(m[3]), b = L(m[4]); if (!a && !b) return;
+    const x = lkE('lkx', 'i'), o = lkE('lksf'); x.append(...e.childNodes); o.append(lkE('', 'b', `${m[1]}${m[2] || ''}`), `: ${[a && `legs ${a}`, b && `combos ${b}`].filter(Boolean).join(' · ')}`); e.append(x, o);
   }
   /** Your lists: a row a list — how much of it is read as a ring, its name over how it stands, its time, and its legs so far as dots. */
   function lkHome(B) {
@@ -52490,6 +52509,7 @@ Answer with the JSON object described by the response format.`;
       const p = lkK(r, 'pick'), b = p && p.querySelector('[data-act="multiOpen"]'), l = b && b.parentNode; if (!l) continue; r.classList.add('lkg', 'lkhl'); const m = /read (\d+) of (\d+)/.exec(l.textContent), W = [...r.querySelectorAll(':scope > .why')], fin = W.some(w => /^Final — /.test(w.textContent)), i = lkE(fin ? 'lkhm fin' : 'lkhm', 'i', fin ? '✓' : ''); if (m) i.style.setProperty('--p', Math.round((100 * m[1]) / Math.max(1, m[2])));
       const d = lkK(l, 'dim'), g = [...b.childNodes].filter(x => x.nodeType === 3); if (d && g.length) { const x = lkE('lkhg'); x.append(...g); x.firstChild.data = `${x.textContent.replace(/^[\s\u00a0·]+/, '')} · `; while (x.childNodes.length > 1) x.lastChild.remove(); d.prepend(x); } p.prepend(i); for (const w of W) l.append(w);
       const z = W.map(w => /legs (\d+) in · (\d+) out.*? · (\d+) open/.exec(w.textContent)).find(Boolean), n = z && +z[1] + +z[2] + +z[3]; if (n && n <= 12) { const q = lkE('lkhd'); q.setAttribute('aria-hidden', 'true'); for (const [c, j] of [['in', 1], ['out', 2], ['', 3]]) for (let y = 0; y < +z[j]; y++) q.append(lkE(c, 'i')); p.lastElementChild.append(q); }
+      for (const w of W) lkSoFar(w);
     }
     lkRun(R); // (each section's rows one card)
   }
