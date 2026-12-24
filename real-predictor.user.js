@@ -36341,7 +36341,9 @@ Answer with the JSON object described by the response format.`;
       e.preventDefault(); e.stopPropagation(); popHide();
     }, true);
     root.addEventListener('click', onTap);
-    root.addEventListener('change', e => { bdPress = 0; /* (a list the browser opens itself may never tell of the lift) */ rdTapped(() => onChange(e), e.target); });
+    root.addEventListener('change', e => { // (1.85.0: a field typed in and left by a press on something else: what was typed is taken at once, the page drawn with that press's own click — drawn before it, the button was gone from under the pointer: a line typed, then L20: the line was taken, the window not)
+      if (e.target && typeof e.target.matches === 'function' && e.target.matches('input:not([type=checkbox],[type=radio]),textarea') && (bdPress || Date.now() - rdUp < 100)) { onChange(e); return; }
+      bdPress = 0; /* (a list the browser opens itself may never tell of the lift) */ rdTapped(() => onChange(e), e.target); });
     if (ui.sxBar) ui.sxBar.addEventListener('submit', e => { e.preventDefault(); try { sxGoTop(); } catch (x) { note('A tap in the panel failed', x?.message || String(x)); } }); if (ui.sxIn) ui.sxIn.addEventListener('scroll', () => { try { ui.sxUl.scrollLeft = ui.sxIn.scrollLeft; } catch { /* as it stands */ } }, { passive: true }); // (1.81.0: the field's own form, sent by the phone keyboard's "go": no key is listened to)
     root.addEventListener('mouseover', sxHvOn, { passive: true }); root.addEventListener('mousemove', sxPvOn, { passive: true }); root.addEventListener('load', sxAvEv, true); root.addEventListener('error', sxAvEv, true); if (typeof host.addEventListener === 'function') host.addEventListener('mouseleave', sxHvOn, { passive: true }); // (1.78.0: the bar under the pointer; a picture that came, or didn't)
     if (!popDocOn && typeof document.addEventListener === 'function') { popDocOn = true;
