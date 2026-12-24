@@ -125,7 +125,7 @@ function insightOf(msg) {
   const num = (re, l) => (re.exec(l) || [])[1], out = [];
   for (const l of String(msg).split('\n').filter(x => /^S\d+:/.test(x))) {
     const ref = /^S\d+/.exec(l)[0], a5 = num(/averages ([\d.]+) over the last 5/, l), a10 = num(/([\d.]+) over the last 10/, l), szn = num(/([\d.]+) over \d+ games this season/, l), more = num(/and ([\d.]+) more from here/, l), band = /between ([\d.]+) and ([\d.]+) in (\d+) of the last (\d+)/.exec(l); if (!a5 || !a10) continue;
-    const up = +a5 > +a10 ? 'up from' : +a5 < +a10 ? 'down from' : 'the same as'; out.push({ ref, text: more ? `Usually adds ${more} more from here, and the last 5 games average ${a5}.` : `Averages ${a5} over the last 5, ${up} ${a10} over the last 10${band ? `, and landed between ${band[1]} and ${band[2]} in ${band[3]} of the last ${band[4]}` : szn ? ` and ${szn} over the season` : ''}.` });
+    const up = +a5 > +a10 ? 'up from' : +a5 < +a10 ? 'down from' : 'the same as'; out.push({ ref, text: more ? `The last 5 games average ${a5}, ${up} ${a10} over the last 10.` /* (in play: the usual from here is the panel's own to say) */ : `Averages ${a5} over the last 5, ${up} ${a10} over the last 10${band ? `, and landed between ${band[1]} and ${band[2]} in ${band[3]} of the last ${band[4]}` : szn ? ` and ${szn} over the season` : ''}.` });
   }
   return { lines: out, say: '' };
 }
