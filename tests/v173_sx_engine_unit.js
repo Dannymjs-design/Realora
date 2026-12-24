@@ -129,7 +129,7 @@ const count = (sel, gid, k, pers, lo = -1, hi = 1e9) => {
   await T('3d #3 a side\'s parts, box by box: the newest 20 with the meetings, "all" the season — each the box\'s own period row (both seasons, 36 games: this one\'s 22 alone are read whole unasked — its review, 10b)', async () => {
     fresh(); const sel = team('nba'), it = fx(`/teams/${sel.id}/sport/nba/schedule?season=2026`).schedule.sections.flatMap(x => x.items).filter(i => i.outcome), own = id => { const b = fx(`/games/${id}/sport/nba/stats`).gameBoxScore, a = b.teamBoxScores[0].teamId === +sel.id; return b.periods[0][a ? 'awayTeamScore' : 'homeTeamScore']; };
     const boxes = () => calls.filter(p => /\/stats$/.test(p)).length, r = await run(sel, { stat: 'pts', lens: 'for', part: 'q1', sea: 'both' }), n1 = boxes(), r2 = await run(sel, { stat: 'pts', lens: 'for', part: 'q1', sea: 'both', pn: 'all' }), n = r.total;
-    return [n === 36 && it.length === 22 && r.want === 20 && r.cap === 20 && n1 >= 20 && n1 <= 22 && r.more === n - n1 && r2.want === n && r2.have === n && !r2.cap && !r2.more && r2.games.every(g => g.v === own(g.gid)) && boxes() === n, { n: [r.want, r.cap, r.more, n1, r2.want], v: V(r2) }];
+    return [n === 36 && it.length === 22 && r.want === 20 && r.cap === 20 && n1 >= 20 && n1 <= 24 /* (22 where this season's list is in first; where last season's is — a busy machine —, the 4 boxes asked at a time are its own, so 20 and 4) */ && r.more === n - n1 && r2.want === n && r2.have === n && !r2.cap && !r2.more && r2.games.every(g => g.v === own(g.gid)) && boxes() === n, { n: [r.want, r.cap, r.more, n1, r2.want], v: V(r2) }];
   });
 
   /* ---- small games of its own, in Real's shapes */
