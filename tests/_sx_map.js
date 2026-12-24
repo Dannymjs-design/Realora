@@ -23,7 +23,7 @@ const MAP = {
     "blk": "Block | BLK | Blocked Shots | Shots Blocked",
     "pts": "Points (inc. OT) | Points inc. OT | Points Line | Points (Total) | Points - Alternate Lines | Total Points | PTS | Point | Points incl. overtime | Points (including overtime)",
     "pts @19.5": "Score 20+ Points | To Score 20+ | 20+ Points | Points 20+ | Points: 20+ | 20 or more points | At least 20 Points",
-    "miss": "Plus Minus | +/- | Goal Line | Kick Points | Make Points | Points (Goalie) | Head to Head | H2H | Any Other | Win and Score 20+ Points | Points Leader | Assists Leader | Points in the 4th | Points by Halftime | Halftime Points | First Basket Method | Half Points | Free Throw Points | Field Goal Points | "
+    "miss": "Plus Minus | +/- | Goal Line | Kick Points | Make Points | Points (Goalie) | Head to Head | H2H | Any Other | Win and Score 20+ Points | Points Leader | Assists Leader | Points by Halftime | Halftime Points | First Basket Method | Half Points | Free Throw Points | Field Goal Points | "
       + "Two Point Field Goals Attempted | 2-Point Attempts | Assist Points | Points + Free Throws | Team Points | Team Rebounds | Total Team Points | Double Digit Points | Points - Double Digits | Double Points | Triple Points | "
       + "To Score Double Digits | Games Played | Minutes per Game | Threes + Assists | Field Goals + Free Throws | Field Goals Total | Three Pointers Total | 3-Pointers Total | Fouls Drawn | Technical Foul | Charges Drawn | Shots Made | "
       + "Shot Attempts | Shots | Time | Minutes in 1st Half | Points in 1st 5 Minutes | Points OT | Points in 2 Halves | Points in regulation | Points (excluding OT) | Points - Regulation Only | 20 Plus Points | 20 Points or More | "
@@ -38,7 +38,9 @@ const MAP = {
     "to": "TO",
     "pra h2": "PRA 2H",
     "pra q4": "PRA 4Q",
-    "pts q4": "4th Q Points | Points Q4",
+    // (1.82.0: a part's words are read in the sport's own — "Points in the 4th" was no stat, "4th Points", "(excl. OT)" the whole game's or none)
+    "pts q4": "4th Q Points | Points Q4 | Points in the 4th | 4th Points | 4th Quarter Points (excl. OT)",
+    "3pm q4": "4th Threes | 4th 3-Pointers Made",
     "ast h1": "First-Half Assists",
     "pts h2": "2nd-Half Points | 2nd Half Points (live)",
     "pts q1": "First-Quarter Points | Points (Q1) | Points: 1st Quarter | Points, 1st Quarter | Points 1st Q | 1stQ Points | Points in First Quarter | Q1 Points | Points in Quarter 1",
