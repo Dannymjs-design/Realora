@@ -175,7 +175,7 @@ answering in Claude's place. The helper spends no credit (it has no key); the re
 - Once the game is final it reads the light and box once more.
 - Every read is a GET through the panel's usual pool. Several games can be open in turn, in one tab or several.
 
-**Then**: ⚙ (or 🔧) → **Save Real's answers** downloads `real-predictor-answers-<date>.jsonl`. Upload it to Claude Code.
+**Then**: ⚙ (or 🔧) → **Save Real's answers** downloads `realora-answers-<date>.jsonl`. Upload it to Claude Code.
 - The file never holds Real's chat, an account page, a price, a viewer's name or marks, a key or anything of the sign-in.
 - It holds the game data the panel read, with Real's lines as names and numbers only.
 - It keeps the last 3 days, up to 48 MB.

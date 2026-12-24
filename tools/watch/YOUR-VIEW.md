@@ -16,7 +16,7 @@ readings and your own panel. There are two ways to do it, and they can be used t
    - your ★ marks, "I took …" and your bets
    - Real's chat quotes
    - with Kalshi's clock on, every clock on the panel
-3. When you're done, open 🔧 and press **Save the watch log**. A file named `real-predictor-watch-<date>.txt` lands in your downloads,
+3. When you're done, open 🔧 and press **Save the watch log**. A file named `realora-watch-<date>.txt` lands in your downloads,
    holding every game watched and then the problem report. It never holds a key or anything of Real's sign-in.
 4. Give the file to Claude: drop it into a Claude Code session (cloud or desktop) with "read this watch log like the user and fix what's
    wrong, as CLAUDE.md says". That session reads it the way the watching agents read `panel2.txt` (tools/watch/README.md, step 4). Each
@@ -45,7 +45,7 @@ watch log.
 ### The prompt to paste
 
 ```
-Watch the Real Predictor panel on my signed-in Real tab, through my own view, and find what's wrong. Read CLAUDE.md in this folder first —
+Watch the Realora panel on my signed-in Real tab, through my own view, and find what's wrong. Read CLAUDE.md in this folder first —
 its hard rules bind you: Real is read-only (never post, vote, comment, predict, bet, or press any of Real's own buttons but navigation),
 never touch or print a key, never open ⚙ except to tick "Watch log" if it is off.
 
@@ -56,7 +56,7 @@ never touch or print a key, never open ⚙ except to tick "Watch log" if it is o
    does, words that don't fit, anything cut off or overlapping. Note each one with the time, the tab, and what you saw. Leave Real's
    line in play and my ★ marks out of your notes and your report — they are mine, not the panel's.
 3. When the game is final and its review has run (the Results tab shows the record), open 🔧, press "Save the watch log", and read the
-   file it saves (in my Downloads folder: real-predictor-watch-<date>.txt) — every view the panel kept, and the problem report.
+   file it saves (in my Downloads folder: realora-watch-<date>.txt) — every view the panel kept, and the problem report.
 4. Write a report into watch-report-<date>.md in this folder: the game, each defect (what I'd see, quoting the panel; the screenshot
    time), each 🔧 entry sorted into a real defect or not, and what held up. Then fix every real defect the way CLAUDE.md says (a check
    in tests/ that fails before the fix, `node tests/run_all.js`, a pull request), or — if you can't run the tests here — stop at the

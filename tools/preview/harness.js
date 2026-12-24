@@ -64,11 +64,20 @@ const BACKDROP_CSS = `html,body{margin:0;height:100%}body{background:#0b0c0f;col
 const backdropHtml = (away, home) => `<div id="bd-top"><span class="bd-logo"></span><span class="bd-nav"></span><span class="bd-nav"></span><span class="bd-nav"></span></div>
 <div id="bd-main"><div class="bd-score"><span>${away}</span><span>vs</span><span>${home}</span></div><div class="bd-tabs"><span></span><span></span><span></span></div><div class="bd-post"></div><div class="bd-post"></div><div class="bd-post"></div><div class="bd-post"></div></div>`;
 const esc = s => String(s).replace(/[<&>"]/g, c => ({ '<': '&lt;', '&': '&amp;', '>': '&gt;', '"': '&quot;' }[c]));
-/** The stub of a game page: the title Real gives one, the backdrop, the app's first read of the game's feed, its /livefeed read every 45 s. */
-function stubHtml(fx, noSign) {
-  const title = `${fx.a.city} ${fx.a.name} vs ${fx.h.city} ${fx.h.name} Predictions, Odds & Preview - ${new Date(fx.T0).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' })} | Real Sports App`;
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>${BACKDROP_CSS}</style></head><body>${backdropHtml(esc(fx.a.key), esc(fx.h.key))}${noSign ? '' : `<script>const appFetch=window.fetch; const H={'Content-Type':'application/json','real-request-token':'tok'}; setTimeout(()=>appFetch('https://web.realapp.com/games/${fx.id}/sport/${fx.sport}/feed?x=1',{headers:H}),300); setInterval(()=>appFetch('https://web.realapp.com/livefeed/all/feed',{headers:H}),45000);</script>`}</body></html>`;
+/** (1.81.0) A stand-in for Real's left side bar in its own shape — its ids, its accessibility words, its measures (S.rail: 'dark' | 'light') —, with shapes drawn here: nothing of Real's page is kept. The panel's button is put into it by the script itself. */
+const RAIL = { dark: { ink: '#d9d9d9', page: '#000', line: '#151515' }, light: { ink: '#252829', page: '#fff', line: '#F0F4F5' } };
+function railHtml(kind, inner) {
+  const t = RAIL[kind], SH = { Home: 'M3 11 11 3l8 8v8H3z', Cards: 'M4 3h14v16H4z', Marketplace: 'M3 6h16l-2 13H5z', Groups: 'M11 3a8 8 0 1 0 .1 0z', Messages: 'M3 4h16v12H9l-5 4z', Activity: 'M11 19 3 11V5l4-2 4 3 4-3 4 2v6z', Menu: 'M2 4h18v3H2zM2 9.5h18v3H2zM2 15h18v3H2z', Settings: 'M8 2h6v5h5v7h-5v6H8v-6H3V7h5z', Profile: 'M11 1a10 10 0 1 0 .1 0z' };
+  const item = (k, on) => `<div aria-label="${k}" tabindex="0" style="height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none${k === 'Profile' ? ';margin-top:auto' : ''}"><svg width="22" height="22" viewBox="0 0 22 22" fill="${on ? '#0483D7' : t.ink}"><path d="${SH[k]}"/></svg></div>`, group = L => `<div style="margin-bottom:14px">${L.map(k => item(k, k === 'Home')).join('')}</div>`;
+  return `<style>html,body{background:${t.page}!important}</style><div id="realweb"><div style="display:flex;justify-content:center;height:100vh;width:100%;background:${t.page}"><div id="bd-rail" style="position:relative;z-index:40;box-sizing:border-box;width:56px;flex:none;display:flex;flex-direction:column;padding:12px 6px 8px;border:solid ${t.line};border-width:0 1px"><div style="height:44px;margin-bottom:6px;display:flex;align-items:center;justify-content:center;flex:none"><svg width="22" height="22" viewBox="0 0 22 22" fill="${t.ink}"><path d="M2 3h18l-7 16-3-7z"/></svg></div>${group(['Home', 'Cards', 'Marketplace'])}${group(['Groups', 'Messages', 'Activity'])}${group(['Menu', 'Settings'])}${item('Profile')}</div><div id="realmain" style="width:1140px;overflow:hidden">${inner}</div></div></div>`;
 }
+/** The stub of a game page: the title Real gives one, the backdrop, the app's first read of the game's feed, its /livefeed read every 45 s. */
+function stubHtml(fx, noSign, rail) {
+  const title = `${fx.a.city} ${fx.a.name} vs ${fx.h.city} ${fx.h.name} Predictions, Odds & Preview - ${new Date(fx.T0).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' })} | Real Sports App`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>${BACKDROP_CSS}</style></head><body>${rail ? railHtml(rail, backdropHtml(esc(fx.a.key), esc(fx.h.key))) : backdropHtml(esc(fx.a.key), esc(fx.h.key))}${noSign ? '' : `<script>const appFetch=window.fetch; const H={'Content-Type':'application/json','real-request-token':'tok'}; setTimeout(()=>appFetch('https://web.realapp.com/games/${fx.id}/sport/${fx.sport}/feed?x=1',{headers:H}),300); setInterval(()=>appFetch('https://web.realapp.com/livefeed/all/feed',{headers:H}),45000);</script>`}</body></html>`;
+}
+/** (1.81.0) A page of Real's with no game on it (S.home): the backdrop, the app's reads that say who is signed in — of no game. */
+function homeHtml(rail) { const b = backdropHtml('', '').replace(/<div class="bd-score">[\s\S]*?<\/div>/, '<div class="bd-post"></div>'); return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Real Sports App</title><style>${BACKDROP_CSS}</style></head><body>${rail ? railHtml(rail, b) : b}<script>const appFetch=window.fetch; const H={'Content-Type':'application/json','real-request-token':'tok'}; const f=()=>appFetch('https://web.realapp.com/livefeed/all/feed',{headers:H}); setTimeout(f,300); setInterval(f,45000);</script></body></html>`; }
 /** A game page's address, 8–16 letters and digits as Real's own short codes are. */
 const pagePath = fx => `/pv${fx.sport}${fx.id}`.replace(/[^A-Za-z0-9/]/g, '').padEnd(9, 'x');
 
@@ -91,6 +100,8 @@ function initJs({ off, store, version }) {
         window.__batch(String(o.method || 'GET'), sub, String(o.data || '')).then(r => setTimeout(() => { if (!ab) o.onload({ status: r.status, responseText: r.text }); }, 30));
         return { abort() { ab = true; o.onabort && o.onabort(); } };
       }
+      if (/^https:\\/\\/edgehq\\.up\\.railway\\.app\\/api\\/realora\\/readings$/.test(url)) { setTimeout(() => o.onload({ status: 200, responseText: '{"ok":true}' }), 30); return { abort() {} }; }
+      if (/^https:\\/\\/edgehq\\.up\\.railway\\.app\\/api\\/realora\\/lines$/.test(url) && window.__edge) { window.__edge(String(o.data || '')).then(t => setTimeout(() => o.onload({ status: 200, responseText: t }), 30)); return { abort() {} }; } // (1.81.0, S.edge: the owner's own server stood in for — every line taken but those named)
       if (!/^https:\\/\\/api\\.anthropic\\.com\\/v1\\/messages$/.test(url)) { try { window.__offHost(url); } catch (e) {} setTimeout(() => o.onerror && o.onerror({ status: 0, error: 'offline in the preview' }), 20); return { abort() {} }; }
       let body = {}; try { body = JSON.parse(o.data); } catch (e) {}
       const sys = String(Array.isArray(body.system) ? body.system.map(x => x.text || '').join(' ') : body.system || ''), msg = (body.messages || []).map(m => typeof m.content === 'string' ? m.content : (m.content || []).map(c => c.text || '').join(' ')).join(' ');
@@ -128,6 +139,7 @@ async function session(B, { device, games, store = {}, speed = [] }) {
     const o = a.o || (a.what === 'picks' ? { team_picks: [], player_props: [] } : { picks: [], projections: [], misses: [], reads: [], summary: 'Stand-in review.', playbook: [] });
     return { txt: JSON.stringify(o), ms: S.stall ? 30 * 60000 : S.latency }; // (S.stall: the call waits until S.release — readings held in flight)
   });
+  expose('__edge', d => { const b = JSON.parse(d); S.edgeSent = b; const L = b.games.flatMap(g => g.lines.map(l => [g, l])); return JSON.stringify({ ok: true, v: 1, rev: b.rev, stale: false, lines: L.length, phone: 'on', cant: L.filter(([, l]) => S.edgeCant && S.edgeCant(l)).map(([g, l]) => ({ game: `${g.sport}:${g.gameId}`, id: l.id, why: 'part' })) }); });
   const batches = new Map(); let bN = 0;
   expose('__batch', (method, sub, data) => {
     if (method === 'POST' && !sub) {
@@ -146,16 +158,17 @@ async function session(B, { device, games, store = {}, speed = [] }) {
   });
   /** What a request of the page gets: { fulfill: { status, headers, contentType, body } } | { pass: 1 } | { stop: 1 } (listed in blocked). */
   const answerReq = (method, u) => {
-    if (u.startsWith('https://www.realapp.com/')) { const fx = games.find(g => u.includes(pagePath(g))) || S.screen; return { fulfill: { status: 200, contentType: 'text/html', body: stubHtml(fx, S.noSign) } }; }
+    if (u.startsWith('https://www.realapp.com/')) { const fx = games.find(g => u.includes(pagePath(g))) || S.screen; return { fulfill: { status: 200, contentType: 'text/html', body: S.home ? homeHtml(S.rail) : stubHtml(fx, S.noSign, S.rail) } }; }
     if (u.startsWith('https://web.realapp.com/')) {
       const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,OPTIONS' };
       if (method === 'OPTIONS') return { fulfill: { status: 204, headers: cors, body: '' } };
       const full = u.replace('https://web.realapp.com', '');
       if (method !== 'GET') { S.realNonGet.push(`${method} ${full}`); return { fulfill: { status: 405, headers: cors, body: '{}' } }; }
-      S.realGets++;
-      let body = {}; try { body = FX.faces(FX.answer(games, full, S.unknown), full); } catch (e) { S.errs.push(`fixture ${full}: ${e.message}`); }
+      S.realGets++; if (S.fail && S.fail.test(full)) return { fulfill: { status: 500, contentType: 'application/json', headers: cors, body: '{}' } }; // (S.fail: the paths Real doesn't answer)
+      let body = {}; try { const ev = S.evening && !/^\/livefeed/.test(full) ? S.evening.answer(full) : null; body = ev && ev.st === 200 ? ev.body : S.evening ? {} : FX.faces(FX.answer(games, full, S.unknown), full); } catch (e) { S.errs.push(`fixture ${full}: ${e.message}`); } // (1.81.0: S.evening — evening.js — answers for the whole of Real)
       return { fulfill: { status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(body) } };
     }
+    { const c = S.evening && method === 'GET' && /\/((?:av|tm)\d+)\.webp$/.exec(u), p = c && u.startsWith('https://media.realapp.com/assets/') ? S.evening.pic(c[1]) : null; if (p) return { fulfill: { status: 200, contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: p } }; }
     { const m = FX.FACE_RE.exec(u); if (m && m[0] === u && method === 'GET') { S.faces = (S.faces || 0) + 1; return { fulfill: { status: 200, contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: FX.faceOf(u) } }; } } // (1.78.0: the explorer's pictures — an address with a made-up code only: a grey face drawn here)
     if (u.startsWith('data:') || u.startsWith('blob:')) return { pass: 1 };
     S.blocked.push(u.slice(0, 120)); return { stop: 1 };
@@ -184,7 +197,7 @@ async function session(B, { device, games, store = {}, speed = [] }) {
       await page.evaluateOnNewDocument(initJs({ off, store: S.store, version }));
       await page.evaluateOnNewDocument(script);
     }
-    await page.goto(`https://www.realapp.com${pagePath(fx)}`);
+    await page.goto(`https://www.realapp.com${S.home ? '/home' : pagePath(fx)}`);
     return page;
   };
   /** Lets every call held by S.stall answer now (the next ones take S.latency). */

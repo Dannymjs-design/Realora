@@ -12,7 +12,7 @@ const ALIAS = { 'Live read': 'Live read & 2nd look', 'Top-N / position': 'Spread
 const NOTES = { golf: "Golf's own columns: Spread here is top-N / position, Total is the score to par, Halves / periods is rounds." };
 
 function build(md, old) {
-  const lines = md.split('\n'), version = (/Real Predictor (\d+\.\d+(?:\.\d+)?)/.exec(lines[0]) || [])[1] || '';
+  const lines = md.split('\n'), version = (/(?:Realora|Real Predictor) (\d+\.\d+(?:\.\d+)?)/.exec(lines[0]) || [])[1] || '';
   const sports = [], names = {}, rows = [];
   let cur = null, head = null;
   for (const line of lines) {
@@ -37,7 +37,7 @@ const m = /^const D = (\{.*\});?$/m.exec(html);
 if (!m) { console.error('READINGS.html has no "const D = …" line'); process.exit(2); }
 const { version, D } = build(md, JSON.parse(m[1]));
 let out = html.replace(m[0], () => 'const D = ' + JSON.stringify(D) + ';');
-out = out.replace(/(class="lede">)[^<]*(<)/, (_, a, b) => `${a}Real Predictor ${version}. Every section of the briefing down the side, every projection across the top. Pick a sport; a reading added since 1.19 carries the version that added it.${b}`);
+out = out.replace(/(class="lede">)[^<]*(<)/, (_, a, b) => `${a}Realora ${version}. Every section of the briefing down the side, every projection across the top. Pick a sport; a reading added since 1.19 carries the version that added it.${b}`);
 // the "New" badge says which version added the reading (older pages had a yes / no flag)
 out = out.replace(`(r[1] ? '<b class="new">New</b>' : '')`, `(r[1] ? '<b class="new">New ' + esc(String(r[1])) + '</b>' : '')`);
 if (process.argv.includes('--check')) { if (out !== html) { console.error('READINGS.html is out of date — run: node tools/readings_html.js'); process.exit(1); } console.log('READINGS.html is up to date'); }

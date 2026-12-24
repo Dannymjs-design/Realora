@@ -56,7 +56,7 @@ try {
   check('[3] …the tabs stay on top while it scrolls', /\.wrap\.ph \.tabs \{ position: sticky; top: 0;/.test(ph) || (/(?:^|\n)\s*\.tabs \{[^}]*position: sticky; top: 0;/.test(css) && !/\.wrap\.ph \.tabs \{[^}]*position:/.test(ph))); // (1.70.7 F25: the tabs are sticky everywhere — the phone block keeps it)
   check('[3] …fields are 16 px', /\.wrap\.ph input, \.wrap\.ph select, \.wrap\.ph textarea \{ font-size: 16px; \}/.test(ph));
   check('[3] …no ⧉ (the second panel) offered', /\.wrap\.ph \[data-act="dup"\] \{ display: none; \}/.test(ph));
-  check('[3] …folded: a button in the bottom corner, its head only', /\.wrap\.ph\.shut \{ left: auto !important; top: auto !important; right: 12px !important; bottom: calc\(14px/.test(ph) && /\.wrap\.ph\.shut \.card > :not\(\.head\) \{ display: none !important; \}/.test(ph));
+  check('[3] …folded: a button in the bottom corner, its head only', /\.wrap\.ph\.shut \{ left: auto !important; top: auto !important; right: 12px !important; bottom: calc\(64px/.test(ph) /* (1.81.0: a round button above Real's own bar, not a pill over it) */ && /\.wrap\.ph\.shut \.card > :not\(\.head\) \{ display: none !important; \}/.test(ph));
   const fit = src.slice(src.indexOf('  function fitBody() {'), src.indexOf('  function renderInner() {'));
   check('[3] fitBody leaves the list\'s height to the phone block', /if \(phoneIs\) \{ if \(ui\.body\.style\.maxHeight\) ui\.body\.style\.maxHeight = ''; return; \}/.test(fit) && fit.indexOf('phoneIs') < fit.indexOf('panelPlace'));
   check('[3] the layout is set before every fit (renderInner) and when the panel is made (mount)', /phoneApply\(\); (?:sxHeadFit\(\); )?fitBody\(\); \}\n  \}\n  function renderInner0/ /* (1.74.0, #120, moved: the head's call measured between the two — on the phone's own layout) */.test(src) && /phoneApply\(\); phoneWatch\(\); \/\/ \(1\.62/.test(src));
@@ -64,7 +64,7 @@ try {
   check('[3] the head never drags the phone layout', /if \(wrap && wrap\.classList && wrap\.classList\.contains\('ph'\)\) return;/.test(drag));
   const apply = src.slice(src.indexOf('  function phoneApply() {'), src.indexOf('  function phoneWatch() {'));
   check('[3] the second panel is hidden on a phone, back on a wide screen', /d2Host\.style\.display = phoneIs \? 'none' : ''/.test(apply) && /function d2Mount\(\)[^]*?phoneApply\(\); \/\/ \(1\.62/.test(src));
-  check('[3] the tray sits above the folded button and is hidden while the phone layout is open', /tw\.classList\.toggle\('ph', phoneIs\); tw\.classList\.toggle\('phh', phoneIs && !!view\.open/.test(apply) && /\.tw\.ph\{left:10px;bottom:calc\(68px/.test(src) && /\.tw\.phh\{display:none\}/.test(src) && /phoneTray\(\); \/\/ \(1\.62\)/.test(src));
+  check('[3] the tray sits above the folded button and is hidden while the phone layout is open', /tw\.classList\.toggle\('ph', phoneIs\); tw\.classList\.toggle\('phh', phoneIs && !!view\.open/.test(apply) && /\.tw\.ph\{left:10px;bottom:calc\(120px/.test(src) /* (1.81.0: above the round button) */ && /\.tw\.phh\{display:none\}/.test(src) && /phoneTray\(\); \/\/ \(1\.62\)/.test(src));
   check('[3] a game you go to opens the panel on a phone', /if \((?:was !== now|\(was !== now \|\| phoneHomeOn\)) && phoneNow\(\)\) \{ view\.open = true;/.test(src));
   check('[3] a turned phone or a resized window: the layout follows (drawn again only when it changes)', /window\.addEventListener\('resize', look/.test(src) && /window\.addEventListener\('orientationchange', look/.test(src) && /if \(phoneNow\(\) === phoneIs\) return;/.test(src));
 } catch (e) { check('[3] ran', false, String(e && e.stack || e)); }
@@ -76,7 +76,7 @@ try {
   check('[4] a second panel hidden by the phone layout is no second panel for the background reads (no read every minute)', /if \(d2Live\(\)\) keys = \[d2S\.key/.test(wanted) && /d2Live\(\) && d2S\.key === key(?: \? BGL_D2_EVERY|, every = ip \? BGL_PRE_EVERY : i2 \? BGL_D2_EVERY)/.test(wanted) /* (1.66 (c) review: bglDue names the second panel's game once, for its cadence and its back-off) */ && !/d2On\(\)/.test(wanted) && /const d2Live = \(\) => d2On\(\) && !phoneIs;/.test(src));
   check('[4] …nor drawn while hidden, and drawn at once when the screen is wide again', /if \(!d2On\(\)\) \{ if \(d2Host\) d2Unmount\(\); return; \}\n      if \(phoneIs\) return;/.test(src) && /if \(was && !phoneIs\) try \{ if \(d2On\(\) && d2Host\) d2Draw\(true\);/.test(src));
   check('[4] the tray comes back when the panel goes (unmount)', /function unmount\(\) \{[^\n]*host = null; try \{ phoneTray\(\); \}/.test(src));
-  check('[4] the results notice on a phone never over the folded button (1.70.5: at the foot 64 px up, clear of it and of the panel\'s head — at the top before)', /wrap\.classList\.toggle\('ph', !!phoneIs\)/.test(src) && /\.nw\.ph\{bottom:calc\(64px/.test(src));
+  check('[4] the results notice on a phone never over the folded button (1.81.0: at the foot 120 px up, above the round button — 64 beside the pill before)', /wrap\.classList\.toggle\('ph', !!phoneIs\)/.test(src) && /\.nw\.ph\{bottom:calc\(120px/.test(src));
 } catch (e) { check('[4] ran', false, String(e && e.stack || e)); }
 
 console.log(`${n} checks, ${bad} wrong`);

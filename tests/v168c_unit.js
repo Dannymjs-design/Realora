@@ -91,7 +91,7 @@ const night3 = (extra = {}) => [gOf('nba', NOW - HR), gOf('nhl', NOW - HR), gOf(
       const s3 = S3.multiGet('mA'), g3 = S3.multiGames(s3), B = S3.multiBuilt(s3, g3, T), L = S3.mxLegsOf(S3.multiTop(B.singles), B.combos, g3);
       const n1 = has(S3, 'mxDangerAlerts') ? S3.mxDangerAlerts(s3, g3, L) : -1, n2 = has(S3, 'mxDangerAlerts') ? S3.mxDangerAlerts(s3, g3, L) : -1;
       const texts = sent.map(o => `${o.title} | ${o.text}`);
-      check('…⚙ Desktop alerts on, Real\'s tab behind: a leg 20+ under its chance as read is an alert — "a leg falling | BOS @ DAL: Moneyline BOS — 68% → 2% now (BOS down 18 …) (Tonight)" —, once a leg', n1 === 2 && n2 === 0 && texts.some(t0 => /^Real Predictor — a leg falling \| BOS @ DAL: Moneyline BOS — 68% → \d+% now \(BOS down 18 with ~\d+ min left\) \(Tonight\)$/.test(t0)) && texts.every(t0 => !/odds|price|\$/.test(t0)), texts);
+      check('…⚙ Desktop alerts on, Real\'s tab behind: a leg 20+ under its chance as read is an alert — "a leg falling | BOS @ DAL: Moneyline BOS — 68% → 2% now (BOS down 18 …) (Tonight)" —, once a leg', n1 === 2 && n2 === 0 && texts.some(t0 => /^Realora — a leg falling \| BOS @ DAL: Moneyline BOS — 68% → \d+% now \(BOS down 18 with ~\d+ min left\) \(Tonight\)$/.test(t0)) && texts.every(t0 => !/odds|price|\$/.test(t0)), texts); // (1.81.0: the owner: "change panel name to Realora")
       const S4 = L0(storeOf(), { fetch: fetchNo, doc: { hidden: true, title: '' } }); mkList(S4, 'mA', night3()); night(S4);
       const s4 = S4.multiGet('mA'), g4 = S4.multiGames(s4), B4 = S4.multiBuilt(s4, g4, T);
       const k0 = sent.length; tryV(() => S4.mxDangerAlerts(s4, g4, S4.mxLegsOf(S4.multiTop(B4.singles), B4.combos, g4)));
