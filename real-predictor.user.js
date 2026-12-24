@@ -49061,10 +49061,12 @@ Answer with the JSON object described by the response format.`;
   function render() { return slowTime('draw', renderNow); } // (1.63.16: timed — slow moments)
   /** (1.83.7) A draw nobody tapped for (a score, a live check, a reading's step, the poll's box) waits while a finger is down on the panel, while the page still rolls under it, and for the tenth of a second in which a lifted finger's tap comes in; and once a tap has drawn, until that has been
    *  seen. So a press never waits behind more than the one draw that had begun. Held BD_BUSY_MAX at most, then drawn all the same; a tap's own draw is never held. */
-  let rdT = 0, rdAt = 0, rdOwn = 0, rdDrew = false, rdShow = 0, rdUp = 0, rdLast = 0, rdMv = 0, rdXy = '';
+  let rdT = 0, rdAt = 0, rdOwn = 0, rdDrew = false, rdShow = 0, rdUp = 0, rdLast = 0, rdMv = 0, rdXy = '', rdSc = '';
+  /** The score, the period and a stop as they stand: news of the game is drawn at once, a mouse on its way or not (1.66.0; the user: "There needs to be zero delay for this"). */
+  const rdNews = () => { const g = cur.game; return g ? `${g.id}|${g.awayTeamScore}|${g.homeTeamScore}|${g.period}|${g.status}|${stopSign ? stopSign.at : ''}` : ''; };
   function rdHold() {
-    if (rdOwn) { rdDrew = true; rdAt = 0; return false; } const now = Date.now(); if (now >= rdShow && now - rdUp > 100 && !bdBusy() && (now - rdMv > 200 || (rdAt && now - rdAt > 1500))) { rdAt = 0; return false; } // (rdMv: a mouse on its way — a note that went away by itself, "The halftime reading … starts in a few seconds", moved the tabs 87 px from under it right before the press)
-    if (!rdAt) rdAt = now; if (now - rdAt >= BD_BUSY_MAX) { rdAt = 0; return false; } if (!rdT) rdT = setTimeout(() => { rdT = 0; if (rdAt) render(); }, 40); return true;
+    const go = () => { rdSc = rdNews(); rdAt = 0; return false; }; if (rdOwn) { rdDrew = true; return go(); } const now = Date.now(); if (now >= rdShow && now - rdUp > 100 && !bdBusy() && (now - rdMv > 200 || (rdAt && now - rdAt > 1500) || rdNews() !== rdSc)) return go(); // (rdMv: a mouse on its way — a note that went away by itself, "The halftime reading … starts in a few seconds", moved the tabs 87 px from under it right before the press)
+    if (!rdAt) rdAt = now; if (now - rdAt >= BD_BUSY_MAX) return go(); if (!rdT) rdT = setTimeout(() => { rdT = 0; if (rdAt) render(); }, 40); return true;
   }
   /** What a tap, a choice in a list or a typed letter does (f): its draws never held; the others wait until what it drew is on the screen (200 ms at most). */
   function rdTapped(f, t) {
