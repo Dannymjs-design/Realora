@@ -1,4 +1,4 @@
-// tools/replay/est/pack.js <sport> — (1.85.0) fetch.js's answers → WORK/est/pack-<sport>.json: every player's finished games, oldest first, with each number
+// tools/replay/est/pack.js <sport> — (1.83.4) fetch.js's answers → WORK/est/pack-<sport>.json: every player's finished games, oldest first, with each number
 // the stat explorer has for him, read by the script's own functions (sxGameOf, sxStatsAll, sxValP). An answer that came back full is left out: it is cut.
 //   WORK=/path/outside node tools/replay/est/pack.js nba
 'use strict';

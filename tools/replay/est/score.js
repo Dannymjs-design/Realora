@@ -1,4 +1,4 @@
-// tools/replay/est/score.js — (1.85.0) the stat explorer's own estimate (the script's sxEBase, sxEMid, sxEOver) on pack.js's games: each game of a player's
+// tools/replay/est/score.js — (1.83.4) the stat explorer's own estimate (the script's sxEBase, sxEMid, sxEOver) on pack.js's games: each game of a player's
 // against the number said from his earlier ones alone. Prints, a sport and a stat: the miss of the number shown (its middle), the season average's and the
 // last ten's; how often our own line was gone over, and the season average's nearest .5; then what a lean is worth, said against what came in, with a
 // 90 % interval over players.
