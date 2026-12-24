@@ -51598,7 +51598,7 @@ Answer with the JSON object described by the response format.`;
       if (nd) { nd.before(ln); ln.append(nd); } else w.append(ln); m.append(sp); ln.append(lkFb(k, 'stop point', [m], 'lnk lkm', on)); ln.after(m);
     }
   }
-  /** "Needs 68 in 18m · easier than usual" (1.83.3, the critique's finding 12: "0.81× normal" took translating): the pace a line needs against the reading's own, in words; the figure stays in the page, in its title, on the bar's own card ("Pace") and, a phone having no titles, behind a tap on the words, for every line at once (1.83.6). Kept in step as the ticker writes the figure. */
+  /** "Needs 68 in 18m · easier than usual" (1.83.3, the critique's finding 12: "0.81× normal" took translating): the pace a line needs against the reading's own, in words; the figure stays in the page, in its title, on the bar's own card ("Pace") and, a phone having no titles, behind a tap on the words, for every line at once (1.83.7). Kept in step as the ticker writes the figure. */
   let lkNvs = [];
   function lkPaces(B) {
     lkNvs = []; const on = exOn('z:pace'); for (const r of B.querySelectorAll('.nvr')) { const x = r.querySelector('.nvx'), v = r.parentNode, w = lkE('nwr lkhw', 'span'); if (!x || !v) continue; const o = lkE('lkx', 'i'); o.append(...r.childNodes); r.append(o, ' · ', w); const tp = !v.closest('[data-act]'); if (tp) { w.dataset.act = 'exFold'; w.dataset.k = 'z:pace'; w.setAttribute('role', 'button'); w.setAttribute('aria-expanded', on); } lkNvs.push({ x, w, v, on: tp && on, u: /^\s*Room for/.test(v.textContent), t: null }); }
@@ -51624,7 +51624,7 @@ Answer with the JSON object described by the response format.`;
     const nm = kids.slice(0, c ? kids.indexOf(c) : kids.findIndex(x => x.nodeType === 1 && x.matches('.ts,.ldr,.gtot')) >>> 0).map(x => x.textContent).join('').trim(), h = t.querySelector('.lhd'); b.title = T || nm;
     if (k === 'win' && c) { p.textContent = `${nm} `; f.textContent = c.textContent.trim(); f.className = c.className.split(' ')[0]; } else { f.className = 'lkw'; f.textContent = nm || (h ? h.textContent.split(' · ')[0] : ''); if (c) s.append(c.cloneNode(true)); }
     if (k !== 'win') b.firstChild.textContent = LK_CELL[k].split(' ')[0];
-    if (!s.firstChild) s.textContent = l ? `leans ${l[1]}` : r ? (/^a coin flip/.test(r[1]) ? 'was a coin flip' : r[1] === `${nm} ${f.textContent}` ? '' : `was ${r[1]}`) : T; // (1.83.3: "was" only when it moved)
+    if (!s.firstChild) s.textContent = l ? `leans ${l[1]}` : r ? (/^a coin flip/.test(r[1]) ? 'was a coin flip' : r[1] === `${nm} ${f.textContent}` || / [+−-]\d/.test(r[1]) ? '' : `was ${r[1]}`) : T; // (1.83.3: "was" only when it moved; 1.83.7: and only of the same bet — a spread it was read as, "was RIV +10.5 92%" under who wins, was another one, and cut off)
     return b;
   }
   /** Is the raw number worth a second look beside the Settled one (1.83.3, the critique's finding 10: "2.8 … raw 2.8" up to five times)? A point or more from it; 0.2 of a goal in hockey and soccer. */
@@ -51707,7 +51707,7 @@ Answer with the JSON object described by the response format.`;
     for (const b of B.querySelectorAll('.tbl:not(.lkwt) .pl')) F(b.parentNode, b.textContent, b.dataset.k.split('|')[0]); const lg = [...B.querySelectorAll(':scope > .small.msg')].find(x => /^(Live — now|Final — actual)/.test(x.textContent)); if (!lg || !one) return;
     const g = lg.querySelector(':scope > .g-a'); one.append(lg); if (g && pl && pl !== one) { const s = lkE('dim small', 'div'), p = g.previousSibling; if (p && p.nodeType === 3 && p.data === ' · ') lkX(p); while (g.nextSibling) s.append(g.nextSibling); s.prepend(g); pl.append(s); }
   }
-  /** "$0.312 ·" and then "✓ numbers agree" (1.83.6): a line of the made row breaks after its "·", never before it. */
+  /** "$0.312 ·" and then "✓ numbers agree" (1.83.7): a line of the made row breaks after its "·", never before it. */
   function lkGlue(e) { const F = x => (x.nodeType === 3 ? [x] : [...x.childNodes].flatMap(F)); for (const t of e ? F(e) : []) if (/ ·/.test(t.data)) t.data = t.data.replace(/ ·/g, '\u00a0·'); }
   /** On a phone the line under the cells leaves out which version made the reading; a tap on it says the whole. */
   function lkMade(B) {
@@ -51722,14 +51722,14 @@ Answer with the JSON object described by the response format.`;
     const on = exOn('z:foot'), b = lkE('lkmb', 'button', '⋯'), bad = f.querySelector('.nck.bad'); b.dataset.act = 'exFold'; b.dataset.k = 'z:foot'; b.setAttribute('aria-expanded', on); b.title = on ? 'Hide this row' : 'When this reading was made, Refresh, Hold, 📈 🔧 ⚙'; b.setAttribute('aria-label', b.title);
     tb.append(b); tb.classList.add('lkmt'); f.classList.add('lkft'); if (!on) f.classList.add('lkoff'); for (const [k, w] of [['record', 'Record'], ['diag', 'Problem report'], ['settings', 'Settings']]) { const e = f.querySelector(`[data-act="${k}"]`), n = e && e.firstChild; if (n && n.nodeType === 3) { const c = /\d+$/.exec(n.data); lkX(n); e.append(c ? `${w} ${c[0]}` : w); } } if (bad) { const w = lkE('lkwl', 'div'); w.append(bad.cloneNode(true)); tb.before(w); }
   }
-  /** This reading against his earlier pick, on one line in play (1.83.6): "Disagrees: BAY +9.5 88% · you had RRK 60% ▸ Why" — three lines of it stood over the picks. The words as written stay in the page, the whole of it behind "Why". */
+  /** This reading against his earlier pick, on one line in play (1.83.7): "Disagrees: BAY +9.5 88% · you had RRK 60% ▸ Why" — three lines of it stood over the picks. The words as written stay in the page, the whole of it behind "Why". */
   function lkDisagree(B) {
     const a = B.querySelector('.warn.agr'), b = a && a.firstElementChild, t = b && b.firstChild, m = t && t.nodeType === 3 && /^Disagrees( with your .+ pick):$/.exec(t.data); if (!m || b.tagName !== 'B') return;
     const h = t.splitText(9); h.splitText(m[1].length); lkX(h); a.title = `This reading against your earlier pick:${m[1].replace(' with your', ' your')}`;
     for (const n of [...a.childNodes]) { if (n.nodeType !== 3) continue; if (/^ this reading has $/.test(n.data)) { n.splitText(1); lkX(n.nextSibling); } else if (/^ — tracked below ↓ ?$/.test(n.data)) { const r = n.splitText(1); lkX(r); } }
     const x = a.querySelector('.exb'), w = x && x.firstChild, i = w && w.nodeType === 3 ? w.data.indexOf(' it doesn\'t switch') : -1; if (i > 0) lkX(w.splitText(i));
   }
-  /** The top of the list in play (1.83.3): "Wait for the drop" as its name and its first line (all of them once a drop is here), the count of the won and lost picks one plain line; the periods still to come after the first cards, a game script after the first cards too (1.83.6: over them it kept football's first card off the first screen), one that has nearly gone under the last. */
+  /** The top of the list in play (1.83.3): "Wait for the drop" as its name and its first line (all of them once a drop is here), the count of the won and lost picks one plain line; the periods still to come after the first cards, a game script after the first cards too (1.83.7: over them it kept football's first card off the first screen), one that has nearly gone under the last. */
   function lkFirst(B) {
     if (!B.querySelector(':scope > .headline.lkh')) return; const G = [...B.children].filter(x => x.classList.contains('catg')), s = lkK(B, 'scalpcall'), tl = lkK(B, 'lbtal'), p = lkK(B, 'prd'), o = lkK(B, 'osnow');
     if (s) { const go = lkK(s, 'go'), T = lkK(s, 'scl'); if (!s.querySelector('.wdrop')) { let n = 0; for (const e of s.children) if (e.tagName !== 'B' && e !== go && !(e.classList.contains('scr') && !n++)) e.classList.add('lkoff'); s.classList.add('lk1'); if (go) s.firstElementChild.after(go); if (T) s.title = `${T.textContent}. ${s.title}`; } }
@@ -51752,7 +51752,7 @@ Answer with the JSON object described by the response format.`;
     const lv = B.querySelector(':scope > .live'); if (!lv) return; const g = cur.game, fd = lv.querySelector(':scope > .fdw'), b = fd && g ? fdNow(g, cur.sport) : null; if (!b) return;
     const o = b.side === 'a' ? 'h' : 'a', x = 100 - b.yte, c = lkE('lkfb', 'div'), s = lkE('lkfs', 'div'), rl = [...lv.querySelectorAll(':scope > .csw')].find(e => !e.closest('.nolog') && /^Real: /.test(e.textContent));
     s.setAttribute('aria-hidden', 'true'); s.style.setProperty('--x', x); s.style.setProperty('--t', b.togo != null ? Math.min(b.yte, b.togo) : 0); if (b.togo == null) s.classList.add('nk');
-    s.dataset.a = fdKey(g, b.side); s.dataset.z = fdKey(g, o); s.innerHTML = '<span></span><b></b>'; // (1.83.6: a line of words and a low strip, the sides at its ends — where the ball is, the words over it say)
+    s.dataset.a = fdKey(g, b.side); s.dataset.z = fdKey(g, o); s.innerHTML = '<span></span><b></b>'; // (1.83.7: a line of words and a low strip, the sides at its ends — where the ball is, the words over it say)
     fd.before(c); c.append(fd, s); if (rl) { c.append(rl); const w = document.createTreeWalker(rl, 4), n = w.nextNode(), i = n ? n.data.indexOf(' — ') : -1; if (i > 0) { n.splitText(i + 3); lkX(n); } } // (the ball and the down are the card's own title: Real's row starts at what they are worth)
   }
   /* The head: the sides' logos and the score, Real's clock over its red dot; before the start the game and the call over the time and the
@@ -51955,7 +51955,7 @@ Answer with the JSON object described by the response format.`;
   function lkLow(q, board) {
     const d = q.dataset, t = board ? q.title : q.textContent, nw = d.n !== '0', o = +d.o, all = +(/(\d+) legs?/.exec(t) || [0, 1])[1], set = [...t.matchAll(/\d+ (?:[✓✗=]|void)/g)].map(m => m[0]), x = lkE('lkx', 'i'), w = lkE('lkln'), num = lkE(nw ? confClass(+d.p) : 'lkwas', 'em', `${d.p}%`);
     x.append(...q.childNodes); q.append(x, w); const nm = lkE('lkl0', 'span', d.leg), bad = /⚠/.test(x.textContent) ? ' ⚠' : '', more = o > 1 ? `${set.length ? `${o} open` : `${all} legs`}` : '';
-    if (board) { // (1.83.6: one short leg, "Over 199.5" over "95% now", stands beside the game; a longer name, one of several, a game left out of the combos or read a while ago has a line of its own under it: beside it the clock broke onto three lines on a phone)
+    if (board) { // (1.83.7: one short leg, "Over 199.5" over "95% now", stands beside the game; a longer name, one of several, a game left out of the combos or read a while ago has a line of its own under it: beside it the clock broke onto three lines on a phone)
       const u = [more ? `lowest of ${more}` : '', ...set].filter(Boolean).join(' · '), k = d.n === '1' ? 'now' : nw ? '' : 'as read', c = q.nextElementSibling, own = d.leg.length > 12 || !!u || !!c || !!q.closest('.row').querySelector('.lkag');
       if (own) { const b = lkE('lnk', 'button'), g = lkE('lkgo'); Object.assign(b.dataset, { act: 'multiLg', k: d.k }); b.setAttribute('aria-expanded', q.getAttribute('aria-expanded')); b.append(nm, u ? ` · ${u}` : ''); g.append(b); if (c) g.append(' ', c); q.parentNode.after(g); } else w.append(nm, ' ');
       w.append(num); if (bad) w.append(lkE('under', 'span', bad)); if (k) q.append(lkE('small dim lkd2', 'span', k)); return;
