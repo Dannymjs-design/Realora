@@ -281,7 +281,7 @@ const holdTest = (async () => {
       if (p === '/games/702/sport/nba/light') body = { game: { ...game } }; else if (/^\/teams\/\d+\/sport\/nba$/.test(p)) body = { team: +p.split('/')[2] === 1 ? IND : CLE };
       return { status: 200, ok: true, headers: { get: () => null }, json: async () => body }; };
     const S = load(['run', 'cur', 'view', 'wrappedFetch', 'predHtml', 'onClick', 'gameHeld', 'bgReadOne', 'diag'], st, { fetch: f, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } },
-      setTimeout: (fn, ms) => (ms === 6000 ? setTimeout(() => { const now = Date.now, g = S.cur.grace; if (g) Date.now = () => g.until - 5000; /* (1.86.0: a second into its six, whatever the machine is busy with) */ try { if (onGrace) onGrace(S); } finally { Date.now = now; } fn(); }, 3) : ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))),
+      setTimeout: (fn, ms) => (ms === 6000 ? setTimeout(() => { const now = Date.now, g = S.cur.grace; if (g) Date.now = () => g.until - 5000; /* (1.83.5: a second into its six, whatever the machine is busy with) */ try { if (onGrace) onGrace(S); } finally { Date.now = now; } fn(); }, 3) : ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))),
       claude: () => { C.claude++; return C.claude % 2 ? READ : PICKS; } });
     return { S, st, C, open: async () => { await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); Object.assign(S.cur, { key: 'nba:702', gameId: 702, sport: 'nba', watch: { id: 702, sport: 'nba' }, preds: { pre: st['pred:nba:702'], live: null, half: null, live2: null } }); } };
   };

@@ -8,7 +8,7 @@
 // and a confidence check per kind of reading. Real is a stand-in (GET only), Claude too; nothing leaves the machine.
 const { load, check, done } = require('./_script');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-/** (1.86.0) A short rest, then as long as it takes (20 s at most) for what the next check is about: on a machine busy with other tests 20 and 40 ms were not enough. */
+/** (1.83.5) A short rest, then as long as it takes (20 s at most) for what the next check is about: on a machine busy with other tests 20 and 40 ms were not enough. */
 const till = async (ms, f) => { await sleep(ms); for (const t = performance.now(); performance.now() - t < 20000;) { try { if (f()) return; } catch { /* not there yet */ } await sleep(10); } };
 const today = () => new Date().toLocaleDateString('en-CA');
 const TIMERS = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));

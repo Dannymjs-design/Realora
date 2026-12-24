@@ -1,4 +1,4 @@
-// 1.86.0 — known issues of the versions before it, fixed one by one (the owner, Dec 24 2026: "what ever issues it had it would be sent to one agent to fix those issues 1 by 1 … and the fixes goes in another version later on").
+// 1.83.5 and on — known issues of the versions before it, fixed one by one (the owner, Dec 24 2026: "what ever issues it had it would be sent to one agent to fix those issues 1 by 1 … and the fixes goes in another version later on").
 // Every check but those marked (guard) fails on 1.83.1: `git show 98e3ab8:real-predictor.user.js > /tmp/b.js`, then RP_FILE=/tmp/b.js.
 //  1. a holiday's card, once shown, stands;  2. "Last night" lists a line once;  3. the search field's words on a narrow phone.
 process.env.TZ = 'America/New_York';

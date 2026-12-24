@@ -74,7 +74,7 @@ const phi = z => 0.5 * (1 + Math.sign(z) * Math.sqrt(1 - Math.exp(-2 * z * z / M
     const proj = [];
     for (let i = 0; i < 20; i++) { const tm = i < 10 ? 'BOS' : 'DAL', k = 1 - (i % 10) / 12; proj.push({ player: `Player${String.fromCharCode(65 + i)} Smith${i}`, team: tm, stats: sv({ pts: [24 * k, 16 * k, 32 * k], reb: [7 * k, 4 * k, 10 * k], ast: [5 * k, 2 * k, 8 * k], '3fg': [2.5 * k, 1, 4], stl: [1.2, 0, 3], blk: [0.9, 0, 3], to: [2, 0, 4], min: [32 * k, 26 * k, 38 * k] }) }); }
     const pred = { projected_points: { away: 112, home: 108 }, player_projections: proj, team_picks: [], player_props: [], team_stats: [] };
-    let g = null; const ms = Math.round(require('./_cpu').cpuMs(() => { g = S.genLines(pred, { sport: 'nba', names: { a: ['BOS', 'Boston'], h: ['DAL', 'Dallas'] }, T: 60 }); }, 1)); // (1.86.0: by processor time, tests/_cpu.js)
+    let g = null; const ms = Math.round(require('./_cpu').cpuMs(() => { g = S.genLines(pred, { sport: 'nba', names: { a: ['BOS', 'Boston'], h: ['DAL', 'Dallas'] }, T: 60 }); }, 1)); // (1.83.5: by processor time, tests/_cpu.js)
     const per = {}; for (const p of g.props) per[p.player] = (per[p.player] || 0) + 1;
     const mk = new Set(g.props.map(p => p.market)), own = new Set(S.OWN_MARKETS[S.OWN_FAMILY.nba].map(m => m[0]));
     check('genLines: a full NBA reading (20 players) makes well over a hundred props from its projections', g.props.length >= 120, { props: g.props.length, ms });

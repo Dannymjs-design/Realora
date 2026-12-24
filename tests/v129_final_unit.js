@@ -45,7 +45,7 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').t
 const realNow = Date.now; let skew = 0; Date.now = () => realNow() + skew;
 const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; check(`${name}: ran without an error`, false, String((e && e.stack) || e).split('\n').slice(0, 2).join(' ')); } };
 
-/** (1.86.0) A short rest, then as long as it takes (20 s at most) for what the next check is about: on a machine busy with other tests 30 and 50 ms were not enough. */
+/** (1.83.5) A short rest, then as long as it takes (20 s at most) for what the next check is about: on a machine busy with other tests 30 and 50 ms were not enough. */
 const till = async (ms, f) => { const rest = n => new Promise(r => setTimeout(r, n)); await rest(ms); for (const t = performance.now(); performance.now() - t < 20000 && !f();) await rest(10); await rest(10); };
 (async () => {
   // ── 1. paused / stale: the outside scoreboards rest ───────────────────────────────────────────────────────────────────────────────────

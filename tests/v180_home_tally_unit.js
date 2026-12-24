@@ -52,6 +52,6 @@ const way = (v, line) => (v > line ? 'o' : v < line ? 'u' : '');
 
   /* ---- 7 */
   await T('7a the tally is read by the screen\'s own drawing and nothing else: no reading, prompt, learner, combo rule or page of another part names it', () => { const a = SRC.indexOf('1.81.0 — the main screen ("Tonight"): engine'), b = SRC.indexOf('1.81.0 — the main screen: engine (end)'), rest = SRC.slice(0, a) + SRC.slice(b); const p0 = rest.indexOf('1.81.0 — the main screen: the page'), p1 = rest.indexOf('1.81.0 — the main screen: the page (end)'), out = p0 < 0 ? rest : rest.slice(0, p0) + rest.slice(p1); const eng = SRC.slice(a, b), body = n => { const i = eng.indexOf(`function ${n}(`); return eng.slice(i, eng.indexOf('\n  }\n', i)); }; return [!/hmTally|hm:t\b|hmBucket/.test(out) && !['hmLeg', 'hmCombo', 'hmBoard', 'hmRow', 'hmAskText'].some(n => /hmTally|hmBucket|HM_T\b/.test(body(n))), (out.match(/.{0,40}(?:hmTally|hmBucket).{0,40}/g) || []).slice(0, 3)]; });
-  await T('7b nothing of it leaves the browser: the evenings above asked Real by GET and nobody else', () => [S.calls.concat(S2.calls).every(p => /^\/(home|explore|odds|games|teams)\//.test(p)), 0]);
+  await T('7b nothing of it leaves the browser: the evenings above asked Real by GET and nobody else', () => [S.calls.concat(S2.calls).every(p => /^\/(home|explore|odds|games|teams|teamstandings)\//.test(p)), 0]);
   done(); process.exit(process.exitCode || 0);
 })();

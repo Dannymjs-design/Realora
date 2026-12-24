@@ -17,10 +17,10 @@ const unit = all.filter(f => f.endsWith('_unit.js')), browser = all.filter(f => 
 const only = process.argv.slice(2);
 const want = f => !only.length || only.some(o => (o === 'unit' ? f.endsWith('_unit.js') : o === 'browser' ? !f.endsWith('_unit.js') : f.includes(o)));
 
-/** A file's own time limit, in minutes, where one is named — every other file 30, 12 before 1.86.0 (1.70.12, fix round 6: preview_check.js builds every view
+/** A file's own time limit, in minutes, where one is named — every other file 30, 12 before 1.83.5 (1.70.12, fix round 6: preview_check.js builds every view
  *  of the panel, phone and desktop, and took 9–10 minutes alone on 1.70.11; side by side with others it passed 12 — its views are never cut to fit). */
 const LIMIT_MIN = { 'preview_check.js': 45, 'v1790_payload_unit.js': 40, 'v1800_unit.js': 40, 'v1800_models_unit.js': 40 };
-const limitOf = file => LIMIT_MIN[file] || 30; // (1.86.0: 12 before — with four agents' work on the machine v1292_kalshi_unit.js, two minutes alone, was cut off at 12 with nothing wrong in it)
+const limitOf = file => LIMIT_MIN[file] || 30; // (1.83.5: 12 before — with four agents' work on the machine v1292_kalshi_unit.js, two minutes alone, was cut off at 12 with nothing wrong in it)
 function run(file) {
   return new Promise(resolve => {
     const t0 = Date.now(), c = spawn(process.execPath, [path.join(__dirname, file)], { cwd: ROOT });
@@ -59,7 +59,7 @@ async function runAll(files, n, results) {
   if (units.length || list.length) history();
   if (units.length) console.log(`${units.length} unit test${units.length > 1 ? 's' : ''}, ${Math.min(JOBS, units.length)} at a time (RP_JOBS)`);
   await runAll(units, JOBS, results);
-  // (1.86.0) A unit file that failed beside the others is run once more, alone: wrong again, it is wrong; right alone, the machine was busy — it passes and is named at the end, with what failed,
+  // (1.83.5) A unit file that failed beside the others is run once more, alone: wrong again, it is wrong; right alone, the machine was busy — it passes and is named at the end, with what failed,
   // so that what it waits for or measures by the clock is mended (tests/_cpu.js; a wait for the thing itself, never for so many ms).
   const again = units.length > 1 ? results.filter(r => !r.ok) : [], right = [];
   for (const r of again) { const x = await run(r.file); console.log(`${x.ok ? 'right alone' : 'WRONG ALONE'}  ${r.file} (${x.secs}s)${x.ok ? '' : `  — ${x.why.join('; ')}`}`); if (x.ok) { right.push(`  ${r.file}: ${r.why.join('; ')}`); results[results.indexOf(r)] = x; } }
