@@ -258,6 +258,7 @@ V('home-table', 'hm', '(1.85.0) The lines as a table, by start time: the project
 V('home-table-sorted', 'hm', '(1.85.0) The table by L10, high to low, dragged sideways: the long runs among the rest, marked and never coloured.', true);
 V('home-table-wide', 'hm', '(1.85.0) The table at 780 px: every column, by Diff.', false);
 V('home-table-live', 'hm', '(1.85.0) The table with games on: what each has, the projection made before the start.', true);
+V('home-table-live-l10', 'hm', '(1.85.0) The same by L10, high to low: which line is on a long run or ours stands under it, the quarter in each row.', true);
 V('home-live', 'hm', '(1.81.0) Games on: the scores, his saved lines in play with what each has and needs, the lines in play.', true);
 V('home-filter', 'hm', '(1.81.0) The filter open: who, the order, the stat, long runs.', true);
 V('home-long', 'hm', '(1.81.0) "Long runs" picked: those lines alone, what stands behind each, and the count of whether such runs lasted.', true);
@@ -461,7 +462,7 @@ async function hmScenario(B, device) {
   const early = (tap, S, q) => H.until(() => q('.hmec'), 60000); // (the quick starts over the table are in)
   await at(NOW, { store: { 'hm:o': { tb: 1 } } }, [['home-table', early, /^Lines tonight/], ['home-table-sorted', async (tap, S) => { await H.inRoot(S.page, r => { r.querySelector('.hmtw').scrollLeft = 999; return true; }); await H.sleep(500); await tap('[data-act="hmTs"][data-v="l10"]'); if (!(await H.inRoot(S.page, r => { const a = r.querySelector('.hmtw').scrollLeft, b = r.querySelector('.hmtk').scrollLeft; return a > 100 && a === b; }))) console.log('   (the main screen: the table went back to its left edge when it was sorted)'); }, /^Lines tonight/]]);
   if (desk) await at(NOW, { store: { 'hm:o': { wide: true, tb: 1 } } }, [['home-table-wide', async (tap, S, q) => { await early(tap, S, q); await tap('[data-act="hmTs"][data-v="df"]'); }, /^Lines tonight/]]);
-  await at(LIVE, { store: { 'hm:o': { tb: 1 } } }, [['home-table-live', null, /^Lines in play/]]);
+  await at(LIVE, { store: { 'hm:o': { tb: 1 } } }, [['home-table-live', null, /^Lines in play/], ['home-table-live-l10', tap => tap('[data-act="hmTs"][data-v="l10"]'), /^Lines in play/]]);
   const quick = async (tap, S, q) => { await H.until(() => q('.hmec'), 60000); if (await q('[data-act="hmErA"]')) await tap('[data-act="hmErA"]'); };
   const later = async (tap, S, q, W) => { await quick(tap, S, q); for (const t of ['2026-12-24T00:11:00Z', '2026-12-24T00:22:00Z'].map(x => Date.parse(x))) { W.when(t); await S.open(fx, t - Date.now()); await H.sleep(1500); await S.unfold(); await H.until(() => q('.hmec s.n'), 40000); await H.sleep(2500); } await quick(tap, S, q); }; // (in play: seen five minutes in, and again once the mark has passed)
   await at(NOW, {}, [['home-quick', quick, /^Quick starts/]]); await at(NOW, {}, [['home-quick-live', later, /^Quick starts/]]); if (desk) await at(NOW, { store: { 'hm:o': { wide: true } } }, [['home-quick-wide', quick, /^Quick starts/]]);
