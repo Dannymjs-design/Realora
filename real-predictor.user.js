@@ -49162,13 +49162,15 @@ Answer with the JSON object described by the response format.`;
   /** Opening a game another tab is reading: nothing is started here — its reading shows once that tab saves it (looked for every 5 s); if
    *  that tab's mark goes without a reading (cancelled, failed, closed), the game is looked at again as on opening.
    *  (v12sav S2) hpl: the budget shut only by half-price readings on their way — the same wait, for as long as that is so (hplWaitWhy: its
-   *  words on screen follow it); its own reading saved: shown; its batch gone, its tab gone, too late, or the money free: looked at again. */
+   *  words on screen follow it); its own reading saved: shown; its batch gone, its tab gone, too late, or the money free: looked at again.
+   *  The game's page left (cur.offPage — the panel stays on it, showPinned): the wait ends as at another game — a game you left is never read,
+   *  and paid for, by itself; back on its page it is opened again (activate). */
   function fgWaitElse(key, ck, hpl = false) {
     clearInterval(fgWaitT);
     const since = Date.now(), at0 = Math.max(0, ...Object.values(loadPreds(ck)).map(v => +(v && v.at) || 0));
     fgWaitT = setInterval(() => {
       try {
-        if (cur.key !== key) { clearInterval(fgWaitT); fgWaitT = 0; return; }
+        if (cur.key !== key || cur.offPage) { clearInterval(fgWaitT); fgWaitT = 0; return; }
         const p = loadPreds(ck), at = Math.max(0, ...Object.values(p).map(v => +(v && v.at) || 0));
         if (at > at0) { clearInterval(fgWaitT); fgWaitT = 0; if (cur.phase !== 'busy') { cur.preds = p; if (showSaved()) { cur.phase = 'done'; cur.step = ''; } render(); } return; }
         const w = hpl && cur.phase === 'ready' ? hplWaitWhy(key) : ''; if (w) { if (cur.step !== w) { cur.step = w; render(); } return; }
@@ -49320,11 +49322,11 @@ Answer with the JSON object described by the response format.`;
     if (src === 'together' && !setNow('together')) return 'games starting together off';
     if (src === 'learn' && !(setNow('learn') && setNow('learnAuto'))) return 'learning mode off';
     if (src === 'left' && !setNow('together') && !(setNow('learn') && setNow('learnAuto'))) return 'background reading off';
-    if (o.budget !== false) { const lim = (+setNow('dailyBudget') || 0) * bgShare(src), sp = spend(), hp = hplHeld(o.key); if (!(sp + (o.held === false ? hp : heldElse(BG_HOLD(), o.key)) < lim)) return sp < lim && !(sp + hp < lim) ? 'half' : 'budget'; } // (1.28 final: and the deep readings still with Claude — the panel's, another tab's; v12sav S2: 'half' — not spent, held for the half-price readings on their way: back within the hour or so; o.key: the game asked for, its own hold left out)
+    if (o.budget !== false) { const lim = (+setNow('dailyBudget') || 0) * (o.kp ? 1 : bgShare(src)), sp = spend(), hp = hplHeld(o.key); if (!(sp + (o.held === false ? hp : heldElse(BG_HOLD(), o.key)) < lim)) return sp < lim && !(sp + hp < lim) ? 'half' : 'budget'; } // (1.28 final: and the deep readings still with Claude — the panel's, another tab's; v12sav S2: 'half' — not spent, held for the half-price readings on their way: back within the hour or so; o.key: the game asked for, its own hold left out; o.kp: a half-price answer kept, only its picks left to pay: the day's whole budget, never src's share of it)
     return '';
   }
   /** (1.28 final, round 2) Only the deep readings still with Claude keep src's gate shut: their holds — gone in a few minutes. */
-  const bgHeldOnly = (src, key = null) => bgGate(src, { sign: false, key }) === 'budget' && !bgGate(src, { sign: false, held: false, key });
+  const bgHeldOnly = (src, key = null, kp = false) => bgGate(src, { sign: false, key, kp }) === 'budget' && !bgGate(src, { sign: false, held: false, key, kp });
   /** The share of the daily budget the background may spend for src: 'together' 85%, learning mode 50%, a deep reading you left as
    *  'together' allows (85%) when that is on, else as learning mode (50%). */
   const bgShare = src => (src === 'pick' ? 1 : src === 'learn' || (src === 'left' && !setNow('together')) ? 0.5 : 0.85);
@@ -49347,7 +49349,7 @@ Answer with the JSON object described by the response format.`;
     if (bgStoppedGroup(r.group)) { bgAbortRun(r, 'stopped'); return; }
     if (r.src === 'pick') { const s = multiGet(String(r.group || '').replace(/^multi:/, '')); if (!s || s.stop || !s.games.some(g => g && `${g.sport}:${g.id}` === r.key)) { bgAbortRun(r, 'stopped'); return; } } // (1.33 review: a list stopped, deleted or edited without this game — in any tab)
     if (!r.claude && fgMarked(r.key)) { bgAbortRun(r, 'taken'); return; } // (1.28 final: the panel started reading it — in another tab: its gathering is the one kept)
-    if (bgGate(r.src, { sign: false, budget: !r.claude && !r.paid, held: false, key: r.key })) { bgAbortRun(r, 'off'); return; } // (round 2: never for the holds — bgReadOne waits for them before its Claude steps)
+    if (bgGate(r.src, { sign: false, budget: !r.claude && !r.paid, held: false, key: r.key, kp: r.kp })) { bgAbortRun(r, 'off'); return; } // (round 2: never for the holds — bgReadOne waits for them before its Claude steps)
     if (moved) bgDraw();
   }
   /** A background read (collect()'s o.get): it waits, a second at a time, while this tab reads Real for the game on screen (a reading gathering,
@@ -49959,7 +49961,8 @@ Answer with the JSON object described by the response format.`;
     r.dead = new Promise(res => signal.addEventListener('abort', res, { once: true }));
     let st = null, why = null, out = null, renew = 0, again = false, held = false, perm = false, refused = false, realF = false;
     const prev0 = bgReadAll()[key] || null, prev = prev0 && prev0.pf && prev0.by === TAB_ID ? prev0.pfPrev || null : prev0; // (put back when this try turns out not to be an attempt — 1.56 review: the record before the list's read-ahead marked it)
-    const kp = (src === 'learn' || src === 'together') && !!hplKept(key); // (v12sav S2: taken up for the half-price answer kept for it — read for its picks alone, or not at all)
+    const kp = (src === 'learn' || src === 'together') && !!hplKept(key); // (v12sav S2: taken up for the half-price answer kept for it — read for its picks alone, or not at all — so whatever share of the day src has: bgGate's kp)
+    r.kp = kp;
     bgMark(key, { st: 'reading', why: null, src, group: job.group || null, pf: null, pfPrev: null, ...(kp ? { hp: 1 } : {}) });
     bgDraw(true);
     try {
@@ -50002,7 +50005,7 @@ Answer with the JSON object described by the response format.`;
       // (1.28 final, round 2) only the deep readings still with Claude (their holds) keep the budget shut: the gathering waits for them — a
       // second at a time, BG_WAIT at most, its lease renewed (Stop, the game opened, the panel taking it up still stop it) — never thrown away
       // for a hold gone in a few minutes; still held after that, it goes back on its queue ('held') and is read once they are back
-      for (const t0 = Date.now(); !signal.aborted && !r.paid && bgHeldOnly(src, key) && Date.now() - t0 < BG_WAIT;) { r.heldWait = true; bgStep(r, 'Gathered — waiting for another reading with Claude'); await Promise.race([sleep(1000), r.dead]); }
+      for (const t0 = Date.now(); !signal.aborted && !r.paid && bgHeldOnly(src, key, kp) && Date.now() - t0 < BG_WAIT;) { r.heldWait = true; bgStep(r, 'Gathered — waiting for another reading with Claude'); await Promise.race([sleep(1000), r.dead]); }
       r.heldWait = false;
       if (signal.aborted) throw cancelErr();
       if (await look()) return null; if (M) data = M.data; // (v12sav S2: the last look)
@@ -50016,7 +50019,7 @@ Answer with the JSON object described by the response format.`;
       // right then threw the whole gathering away).
       if (fgMarked(key)) bgAbortRun(r, 'taken'); // (1.28 final: the panel reads it now — here or in another tab)
       else if (!(lr ? (r.step = 'Claude is reading the game (no odds)', bgLeaseList(true)) : bgLeaseTake(key, 'Claude is reading the game (no odds)'))) bgAbortRun(r, 'lease');
-      else if (bgGate(src, { sign: false, key, budget: !r.paid })) bgAbortRun(r, bgHeldOnly(src, key) ? 'held' : 'off');
+      else if (bgGate(src, { sign: false, key, budget: !r.paid, kp })) bgAbortRun(r, bgHeldOnly(src, key, kp) ? 'held' : 'off');
       if (signal.aborted) throw cancelErr();
       if (src !== 'learn') hplLetGo(key, src); // (v12sav S2: its batch still out — stopped only now, as Claude is asked here)
       for (const k of BG_SETS) setNow(k);
@@ -50116,7 +50119,7 @@ Answer with the JSON object described by the response format.`;
         if (!jobs.length && !BGQ.lr.size && setNow('auto')) {
           if (BGQ.left.length) { const w = bgGate('left'); if (!w) job = bgNextLeft(); else if (w === 'background reading off' || w === 'automatic readings off') BGQ.left = []; } // (a deep reading you left first)
           if (!job && !bgGate('together')) { await bgFind(); job = bgNextTogether(); }
-          if (!job && !BGQ.queue.length && !bgGate('learn')) job = await bgNextLearn();
+          if (!job && !BGQ.queue.length) job = !bgGate('learn') ? await bgNextLearn() : !bgGate('learn', { kp: true }) ? hplKeptJob() : null; // (v12sav S2, its third look: learning mode's half of the day spent — a half-price answer kept is finished all the same)
         }
       } finally { bgPicking = false; }
       if (jobs.length) { // (1.67.0 (a): the list's games started together — each its own run; the tick waits for them all, the next tick adds more as they end)
