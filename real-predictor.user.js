@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.2
+// @version      1.84.3
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -36660,6 +36660,7 @@ Answer with the JSON object described by the response format.`;
     root.addEventListener('input', e => rdTapped(() => { const el = e.target; if (el && el.dataset && el.dataset.find != null && !e.isComposing) findInput(el.value); if (el && el.dataset && el.dataset.sx != null && !e.isComposing) sxInput(el.value); if (el && el.dataset && el.dataset.sxl != null && !e.isComposing) sxLineType(el.value); if (el && el.dataset && el.dataset.gl != null && !e.isComposing) glInput(el.value); if (el && el.dataset && el.dataset.mren != null && view.mren && !e.isComposing) view.mren.v = String(el.value || '').slice(0, 40); if (el && el.dataset && el.dataset.lr === 'txt' && !e.isComposing) { const v = String(el.value || '').trim(); if (v.length > 30 && v.startsWith('{') && v.endsWith('}')) lrTake(v); } })); // (1.58: a pasted copy of the learner is read the moment it is whole)
     root.addEventListener('compositionend', e => rdTapped(() => { const el = e.target; if (el && el.dataset && el.dataset.find != null) findInput(el.value); if (el && el.dataset && el.dataset.sx != null) sxInput(el.value); if (el && el.dataset && el.dataset.gl != null) glInput(el.value); if (el && el.dataset && el.dataset.mren != null && view.mren) view.mren.v = String(el.value || '').slice(0, 40); })); // (1.49 review: the games list's search too; review of 1.67.0 (a): a list's name — a word being composed is kept once it is whole)
     // (1.48: the chips sit on one row that scrolls sideways — the mouse wheel over it scrolls it along, only while there is more to see)
+    wheelOn(root.querySelector('.wrap')); // (1.84.3: every other row that runs past its edge; on the panel's own box, since a browser gives a shadow root's listeners no wheel of a real mouse)
     if (ui.fc && ui.fc.addEventListener) ui.fc.addEventListener('wheel', e => { const f = ui.fc, d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? 0 : e.deltaY; if (!d || f.scrollWidth <= f.clientWidth + 1) return; const was = f.scrollLeft; f.scrollLeft += d; if (f.scrollLeft !== was) e.preventDefault(); }, { passive: false });
     // (1.30: the panel's own fields keep their typing to themselves — Real's page hears none of it: "/" would jump to Real's search, Escape close Real's pane. Nothing acts on a key.)
     fieldKeysOn(root); // (1.30: the panel's own fields keep their keys from Real's page — 1.56: the second panel's too)
@@ -48150,8 +48151,8 @@ Answer with the JSON object described by the response format.`;
     else if (a === 'hmEr') { const x = hmRowM.get(d.r); if (!x) return; hmErGo(x); } else if (a === 'hmErA') { hmV.er = !hmV.er; if (!hmV.er) hmV.to = 'er'; } // (1.84.2)
     else if (a === 'hmPl') { const [sp, id, n0, key, gid] = String(v || '').split('|'), own = gid ? hmRowOf(sp, id, key, gid) : null; if (own) { hmRowGo({ ...own, nm: own.nm || n0 }); render(); return; } const P = HM_BULK[sp] ? hmB(sp).P.get(id) : null, tid = P ? hmSide(sp, id) : '', T = sp === 'ufc'; if (!id) return; hmTo({ k: T ? 't' : 'p', sp, id, n: (P && P[0]) || n0 || '', ...(P && P[1] ? { pos: P[1] } : {}), ...(T ? { tid: id } : tid ? { tid } : {}) }); } // (Real names a fighter as a side)
     else if (a === 'hmDay') hmDayGo(v);
-    else if (a === 'hmGame' && !hmSports().some(sp => hmGames(sp, HM.o).some(g => g.id === d.g)) && hmG(d.g)) { hmDayGo([0, ...HM_AHEAD].find(o => hmSports().some(sp => hmGames(sp, o).some(g => g.id === d.g))), d.g); if (!hmByTap(hmG(d.g).sp)) want(d.g); if (HM.sp && HM.sp !== hmG(d.g).sp) HM.sp = ''; } // (1.83.4: a coming day's tile opens its day, on that game)
-    else if (a === 'hmGame') { hmV.sel = hmV.sel === d.g ? '' : d.g; if (hmV.sel) { if (!hmByTap((hmG(d.g) || {}).sp || '')) want(d.g); HM.sp && (hmG(d.g) || {}).sp !== HM.sp && HM.sp !== 'live' && (HM.sp = ''); hmV.to = 'ln'; } }
+    else if (a === 'hmGame' && !hmSports().some(sp => hmGames(sp, HM.o).some(g => g.id === d.g)) && hmG(d.g)) { hmDayGo([0, ...HM_AHEAD].find(o => hmSports().some(sp => hmGames(sp, o).some(g => g.id === d.g))), d.g); want(d.g); /* (1.84.3: a college game reads its players at once too — the owner: "when pressing a team automatically show the 'read these players last tens'") */ if (HM.sp && HM.sp !== hmG(d.g).sp) HM.sp = ''; } // (1.83.4: a coming day's tile opens its day, on that game)
+    else if (a === 'hmGame') { hmV.sel = hmV.sel === d.g ? '' : d.g; if (hmV.sel) { want(d.g); HM.sp && (hmG(d.g) || {}).sp !== HM.sp && HM.sp !== 'live' && (HM.sp = ''); hmV.to = 'ln'; } }
     else if (a === 'hmRead') { want(d.g); HM.stop = HM.stop === 'slow' ? HM.stop : ''; }
     else if (a === 'hmSp') { HM.sp = v || ''; hmV.spOn = true; hmV.sel = ''; hmV.all = false; hmV.lim = 20; if (v === 'live') HM.sp = 'live'; }
     else if (a === 'hmQk') { if (/^(?:time|game|min)$/.test(v)) { f.ord = v; hmV.sel = ''; } else { const was = f.run === 'only' ? '' : f.show; f.run = v === 'long' && f.run !== 'only' ? 'only' : 'out'; f.show = v === 'long' || was === v ? 'both' : v; if (f.show === 't') f.stat = ''; } /* (one of each group: the order, and what is listed; a second tap on what is lit: everything again) */ hmV.more.clear(); hmV.lim = 20; }
@@ -52458,6 +52459,19 @@ Answer with the JSON object described by the response format.`;
     rt.addEventListener('pointermove', v => { if (e && Math.abs(v.clientX - x) + Math.abs(v.clientY - y) > 8) off(true); }, o);
     rt.addEventListener('pointerup', v => { tapUp = v.timeStamp; off(false); }, o); rt.addEventListener('pointercancel', () => off(true), o); rt.addEventListener('scroll', () => off(true), o);
     return rt;
+  }
+  /** (1.84.3; the owner, Dec 24 2026: "next up list should scroll side ways when i hover over it and scroll with my mouse wheel i think i have this issue on the realora top selections too") A row that runs past its edge goes along with the mouse wheel while the mouse is over it: Next up, the days, the sports, the tabs, the chips, the search's shelves. Never the table, the charts or anything tall (the page scrolls there). A wheel already rolling the page goes on rolling it when a row comes under the mouse; a row at its end lets the next turn go to the page. */
+  const WHL_H = 240, WHL_NOT = '.hmtw,.sxcw';
+  const wheelRow = (t, rt) => { for (let e = t; e && e !== rt && e.nodeType === 1; e = e.parentNode) if (e.scrollWidth > e.clientWidth + 1 && e.clientHeight > 0 && e.clientHeight <= WHL_H && e.scrollHeight <= e.clientHeight + 2 && !(ui && e === ui.fc) && !(e.matches && e.matches(WHL_NOT)) && /auto|scroll/.test(getComputedStyle(e).overflowX)) return e; return null; };
+  function wheelOn(rt) {
+    if (!rt || typeof rt.addEventListener !== 'function') return; let at = 0, row = null, to = 0;
+    rt.addEventListener('wheel', v => {
+      if (v.ctrlKey || v.shiftKey || !v.deltaY || Math.abs(v.deltaX) > Math.abs(v.deltaY)) return;
+      const d = v.deltaY * (v.deltaMode === 1 ? 32 : v.deltaMode === 2 ? 320 : 1), on = v.timeStamp - at < (row ? 250 : 400); at = v.timeStamp;
+      if (!on) { const r = wheelRow(v.target, rt), m = r ? r.scrollWidth - r.clientWidth : 0; row = r && (d > 0 ? r.scrollLeft < m - 1 : r.scrollLeft > 1) ? r : null; if (row) to = row.scrollLeft; }
+      else if (row && !row.isConnected) { row = wheelRow(v.target, rt); if (row) to = row.scrollLeft; } // (drawn afresh meanwhile)
+      if (!row) return; v.preventDefault(); to = Math.max(0, Math.min(row.scrollWidth - row.clientWidth, to + d)); if (Math.abs(d) >= 50) row.scrollTo({ left: to, behavior: 'smooth' }); else row.scrollLeft = to;
+    }, { passive: false });
   }
 
   /* ================================================================== */
