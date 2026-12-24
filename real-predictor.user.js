@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.83.2
+// @version      1.83.3
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -19355,7 +19355,7 @@ Answer with the JSON object described by the response format.`;
     .wch { flex: none; margin-left: 6px; width: 22px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid var(--line); background: var(--card2); color: var(--dim); font: inherit; font-size: 13px; line-height: 1; cursor: pointer; }@media(hover:hover){.wch:hover{color: var(--txt); border-color: var(--acc);}}
     .wbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line2); background: var(--bg); } .wbar .wbl { font-weight: 600; } .wbar input { width: 88px; margin: 0; padding: 7px 10px; } .wbar .wmsg { flex-basis: 100%; }
     .wat { margin: 0 0 14px; } .wat>.h { margin: 0 2px 8px; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--txt); } .wat>.h>.dim { display: block; font-size: 12.5px; line-height: 18px; font-weight: 450; } .wcard { margin: 0 0 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); } .wh { display: flex; align-items: center; gap: 10px; } .wh .lbl { flex: 1; font-size: 14px; line-height: 20px; } .wh>.lbl>:is(.dim,.badge2) { font-size: 12.5px; } .wx { flex: none; width: 36px; height: 36px; padding: 0; background: none; border: 1px solid var(--line); border-radius: 10px; color: var(--dim); cursor: pointer; font: inherit; font-size: 18px; }@media(hover:hover){.wx:hover{color: var(--bad);}}
-    .wrk, .wcht { font-size: 12.5px; margin-top: 8px; line-height: 18px; }
+    .wrk>:is([data-wrn],[data-wrt]){color:var(--txt)} .wrk, .wcht { font-size: 12.5px; margin-top: 8px; line-height: 18px; }
     .heat { flex: none; margin-left: 6px; color: var(--warn, #e0a030); font-size: 12px; line-height: 22px; cursor: help; } .heat.h-for { color: var(--ok); } .heat.h-against { color: var(--bad); } .chatv .wrow { margin: 3px 0; } .find .fc button.fch-for.on { border-color: var(--ok); } .find .fc button.fch-against.on { border-color: var(--bad); } .spk { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; color: var(--dim); } .spk svg { color: var(--acc); }
     .rdi { background: none; border: 1px solid var(--line2); color: var(--dim); font: inherit; font-size: 12px; padding: 1px 7px; border-radius: 999px; cursor: pointer; margin-left: 4px; } .rdi.on { color: var(--txt); }@media(hover:hover){.rdi:hover{color: var(--txt);}} .sw.rds { margin-left: 4px; }
     .rstrip{margin:0 0 10px}.rstrip:not(:has(button+button)){display:none}  .sw button.on .dim, .sw button.on .lmn { color: #fff; opacity: 1; } /* (1.70.10 a: a13) */
@@ -19407,7 +19407,7 @@ Answer with the JSON object described by the response format.`;
     .pin.slipc { font-size: 12px; font-weight: 700; padding: 2px 7px; }
      .sgp .dimr { opacity: .55; }   .watch.scalp+.sgpteaser{margin-top:6px} .sgpmsg { margin: -4px 0 8px; font-size: 12px; }
     .sgpadd { flex: none; margin-left: 6px; width: 22px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid var(--line); background: var(--card2); color: var(--dim); font: inherit; font-size: 13px; line-height: 1; cursor: pointer; }@media(hover:hover){.sgpadd:hover{color: var(--txt); border-color: var(--acc);}} .sgpadd.on { color: var(--ok); border-color: rgba(52,209,122,.5); }@media(hover:hover){.sgpx:hover{color: var(--bad);}}
-@media(hover:hover){.tabs button:hover{color: var(--txt);}} .tabs button.on { background: var(--card2); color: var(--txt); }
+@media(hover:hover){.tabs button:hover{color: var(--txt);}} .tabs button.on { background: #17233a; border-color: var(--acc); color: var(--txt); }
     /* a pick */
     .row{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 8px}
     
@@ -19444,7 +19444,7 @@ Answer with the JSON object described by the response format.`;
     .cat{display:flex;align-items:center;gap:8px;min-height:32px;margin:14px 0 8px;font-size:15px;font-weight:650;color:var(--txt);cursor:pointer;user-select:none}.cat>.dim{margin-left:auto} .catg:first-child > .cat { margin-top: 4px; }
     .cat .cv::before { content: '▾'; display: inline-block; width: 1em; margin-right: 2px; transition: transform .15s; } .catg.shut > .cat .cv::before { transform: rotate(-90deg); } .catg.shut > .catb { display: none; } .catg.shut > .cat .ch::after { content: 'tap to show · '; text-transform: none; letter-spacing: 0; font-weight: 450; } .catg.shut > .cat { margin-bottom: 2px; }
     .watch.scalp:not(.done) { border: 1px solid #6b5a1e; background: #19160d; } .watch.scalp .wrow{color:var(--dim);border-top:1px solid var(--line2)}.scalp .wrow>b{font-size:15px}.scalp .wrow>span:first-child{display:block}.scalp .wrow>span[class^="g-"]{margin-left:4px;font-size:14px;font-weight:700}.scalp .wrow:has(.wdrop){margin:8px 0;padding:10px;border:1px solid var(--mid);border-radius:12px;background:#241d0d} .watch.scalp > .h + .wrow { border-top: 0; } .flipa { padding-top: 1px; margin-top: -1px; } .catg.shut > .cat .ch0::after { content: 'tap to show'; } .watch.scalp .wto{color:var(--txt);font-weight:650} .wdrop{color:var(--txt);font-weight:700}
-    .scalpcall{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 8px;margin:0 0 10px;padding:10px 12px;border:1px solid #6b5a1e;border-radius:14px;background:#19160d;font-size:13px;line-height:1.4;color:var(--dim);cursor:pointer}.scalpcall>.scr{font-size:12.5px;letter-spacing:-.005em}.scalpcall>b{font-size:14px;font-weight:600;color:var(--txt)}.scalpcall .scr b{color:var(--txt);font-weight:600}.oscall{display:flex;flex-direction:column;gap:4px;margin:0 0 10px;padding:9px 12px;border:1px solid #6b5a1e;border-radius:14px;background:#19160d;font-size:12.5px;color:var(--dim)}.oscall b{color:var(--txt);font-weight:600}.oscall span[class^="g-"]{color:var(--txt);font-weight:600}.lkos{position:relative;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 4px;letter-spacing:-.02em;width:100%;margin:-3px 0;padding:3px 0;border:0;background:none;font:inherit;text-align:left;color:inherit;cursor:pointer}.lkos::after{content:"";position:absolute;inset:-7px 0}.lkos>span{font-size:12px}.lkos>b::after{content:" ·";font-weight:450;color:var(--dim)}.lkos i{font-style:normal;color:var(--acc)} .oscall>b{font-size:14px}   .scalpcall .scr { flex-basis: 100%; min-width: 0; } .scalpcall .scs { display: none; } .scalpcall .go { margin-left: auto; color: var(--acc); white-space: nowrap; font-weight: 600; }
+    .scalpcall{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 8px;margin:0 0 10px;padding:10px 12px;border:1px solid #6b5a1e;border-radius:14px;background:#19160d;font-size:13px;line-height:1.4;color:var(--dim);cursor:pointer}.scalpcall>.scr{font-size:12.5px;letter-spacing:-.005em}.scalpcall>b{font-size:14px;font-weight:600;color:var(--txt)}.scalpcall .scr b{color:var(--txt);font-weight:600}.oscall{display:flex;flex-direction:column;gap:4px;margin:0 0 10px;padding:9px 12px;border:1px solid #6b5a1e;border-radius:14px;background:#19160d;font-size:12.5px;color:var(--dim)}.oscall b{color:var(--txt);font-weight:600}.oscall span[class^="g-"]{color:var(--txt);font-weight:600}.lkos{position:relative;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 4px;letter-spacing:-.02em;width:100%;margin:-3px 0;padding:3px 0;border:0;background:none;font:inherit;text-align:left;color:inherit;cursor:pointer}.lkos::after{content:"";position:absolute;inset:-7px 0}.lkos>span{color:var(--dim)}.lkos b{font-weight:600;color:var(--txt)}.lkos i{font-style:normal;color:var(--acc)} .oscall>b{font-size:14px}   .scalpcall .scr { flex-basis: 100%; min-width: 0; } .scalpcall .scs { display: none; } .scalpcall .go { margin-left: auto; color: var(--acc); white-space: nowrap; font-weight: 600; }
     
     /* 1.70.7 C: F6 F22 F20 F40 F13 */ .lbl :is(.over,.under){color:var(--txt)} .oscall.calm{border-color:var(--line);background:var(--card)} .wrap.ph .sfd>.rkh{padding-right:24px} .wrap.ph .mbc{position:relative} .wrap.ph .mbc::after{content:"";position:absolute;left:-2px;right:-2px;top:-11px;bottom:-11px} .ckey{margin:0 0 8px} .rkh .rkc{margin-left:-6px} .ckey .exb{margin-left:4px} .spk2 { vertical-align: middle; color: var(--acc); } .ppw { margin: 3px 0 2px; } .ppc{display:block;width:100%;height:auto;color:var(--acc)} .ppc .ppg { stroke: var(--line); stroke-width: 1; } .ppc .pr{stroke:var(--dim);stroke-width:1;stroke-dasharray:3 2;opacity:.85} .ppc .pr.ps { stroke: var(--mid); } .ppc text{font-size:6.6px;fill:var(--dim);font-family:inherit} .ppc .pt.ps { fill: var(--mid); } .ppc .ph { fill: var(--txt); } .ppc .pd { fill: currentColor; } .ppc .pn { fill: currentColor; stroke: var(--card); stroke-width: 1; } .lhout { color: var(--dim); } .tspk { display: inline-flex; vertical-align: middle; margin-left: 4px; } .scdc { color: var(--mid); } .lynp { font-variant-numeric: tabular-nums; }
     .ppc .ppf { stroke-dasharray: 1.6 2.2; opacity: .6; } .ppc .pd.pdf { fill: var(--card); stroke: currentColor; stroke-width: 1; }
@@ -19581,12 +19581,16 @@ Answer with the JSON object described by the response format.`;
     .lkf{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;margin-top:10px;padding-top:9px;border-top:1px solid var(--line2)}.lkf>.rkf{display:contents}.lkf .rkh{flex:1 1 0;width:auto;min-width:0;padding:0;font-size:13px;gap:4px;align-items:baseline}.lkf .rkh .rkc{margin-left:-4px}.lkf .rkh :is(b,span){color:inherit;font-weight:450}.lkf .rkh>[data-rkp],.lkf .rkh b:only-of-type:nth-last-child(2){color:var(--txt);font-weight:650}.lkf .rkh .cv{margin:0}.lkf .risk{order:3;flex:0 0 100%;box-sizing:border-box;font-size:13px}.lkb{margin-left:auto;display:flex;align-items:center;gap:8px}.lkb>button,.wrap.ph .lkb>button{width:40px;height:36px;min-height:0;margin:0;padding:0;border-radius:10px;background:none;font-size:15px;color:var(--dim)}.wrap .lkb>.mbc.on{color:var(--mid);background:#1d190e}.wrap .lkb>.sgpadd.on{color:var(--ok)}
     /* the live page: the three cells, the tile of the one that is open */
     .lkbd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 10px;font-variant-numeric:tabular-nums}.lkbc{min-width:0;padding:9px 10px;text-align:left;font:inherit;color:var(--dim);background:var(--card);border:1px solid var(--line);border-radius:14px;cursor:pointer}@media (max-width:400px){.wrap .lkbc{padding:9px 8px;letter-spacing:-.02em}}.lkbc.on{background:#17233a;border-color:var(--acc)}.lkbc>span{display:block;overflow:hidden;font-size:12px;line-height:17px;white-space:nowrap;text-overflow:ellipsis}.lkbc>.lkbv{font-size:22px;line-height:28px;letter-spacing:-.02em;text-overflow:clip}.lkbv>b{font-weight:700}.lkbv>b:not([class^=g-]){color:var(--txt)}.lkbv>.lkw{font-size:17px}.lkbv>small{font-size:13px;font-weight:600;letter-spacing:0}.lkbv.lkl>b{font-size:18px}.lkbv.lkl>small{font-size:12px}
+    /* 1.83.3: in play the first screen holds picks */ .lkh>.tile.lksm{padding:4px 12px}.lksm>.k,.lksm .lon,.lksm .ldr>:not(.lhd,.sldb,.lksh){display:none}.lksm .ldr .lhd{padding-right:118px;text-align:left;line-height:32px}.lksm .ldr .lr{min-height:44px;padding-block:2px}.lksm .ldr>.sldb{margin:-4px 0 6px}.lksm .ldr>.sldb:empty:not(.sldk){margin:0}.lkms{display:none}.tile:has(.sldr.lkoff) .lkrw,.tile:not(:has(.sldr.lkoff)) .lkrx{display:none}.lkln>em{font-style:normal;font-weight:650}.lkln>.lkwas{color:var(--dim)}.lkwf{font-size:13px;line-height:24px;color:var(--dim)}.lkwf>b{font-size:17px;font-weight:700;color:var(--txt)}.scalp .lkwo{font-size:12.5px;line-height:18px}.scalp .lkwo>b{font-weight:600;color:inherit}.scalp .lkwo>.small{font-size:inherit}.lkln .lkl0{font-weight:600;color:var(--txt)}.lkgg .lkln{display:block;max-width:150px;margin-left:auto}.lkgx .lkln .lkl0{color:inherit}.lksm>.lkms{display:block;position:absolute!important;top:4px;right:12px;font-size:12.5px;line-height:32px}.lkms::after{content:"";position:absolute;inset:-6px -8px 0}
+    .wrap .tabs.lkmt{margin-top:0;margin-bottom:8px;box-shadow:0 -10px 0 var(--bg)}.wrap .tabs.lkmt>.lkmb{position:sticky;right:0;z-index:2;flex:0 0 44px;padding:0 0 0 4px;border:0;border-radius:0;background:var(--bg);font-size:17px;color:var(--txt)}.wrap.ph .tabs.lkmt>.lkmb{right:-12px;flex-basis:56px;margin-right:-12px;padding-right:12px}.wrap .tabs.lkmt>.lkmb::after{content:"";position:absolute;inset:0 0 0 4px;border:1px solid var(--line);border-radius:12px;box-sizing:border-box}.wrap.ph .tabs.lkmt>.lkmb::after{right:12px}.wrap .tabs.lkmt>.lkmb[aria-expanded=true]::after{border-color:var(--acc);background:rgba(91,157,255,.12)}.tabs.lkmt.cr::after{display:none}.tabs.cr>.lkmb::before{content:"";position:absolute;top:0;bottom:0;right:100%;width:28px;pointer-events:none;background:linear-gradient(to right,transparent,var(--bg) 90%)}
+    .foot.ftop.lkft{position:sticky;top:44px;z-index:3;margin:-8px 0 10px;padding:4px 0 10px;border-bottom:1px solid var(--line2);background:var(--bg)}.wrap.ph .foot.ftop.lkft{top:57px;margin:-8px -12px 10px;padding:10px 12px}.lkft>.btn{padding-inline:10px}.lkwl{margin:-2px 2px 10px;font-size:12.5px;line-height:18px;color:#f2d58a}.lkg1>.cat{margin-top:0}
+    .scalpcall.lk1{gap:1px 8px;padding:8px 12px;margin-bottom:8px}.lkh~.lbtal{margin:0 2px 2px;padding:0 20px 0 0;border:0;background:none}.lkh~.lbtal::before{content:"";position:absolute;inset:-9px 0}.lkh~.lbtal::after{top:0!important;right:0!important}
     .headline.lkh{display:block}.lkh>.tile{padding:12px}.lkh .k{float:left;font-size:15px;font-weight:650;line-height:20px;color:var(--txt)}.lkh>:not(.lad)>.v{padding-top:20px;font-size:28px;line-height:36px;letter-spacing:-.02em}.lkh>:not(.lad)>.v>span.dim:first-child{font-size:22px}.lkh>:not(.lad)>.v>.ts{position:absolute;top:12px;right:12px;line-height:20px}.lkh>:not(.lad)>.v>.wrow2{position:static;display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;min-height:44px;margin-top:8px;border-top:1px solid var(--line2)}.lkh .wrow2>b{font-size:15px;font-weight:650;color:var(--txt)}.wrow2>.lkc{margin-left:auto}.lkh .ts{font-size:12.5px}.lkh .bar{position:static;height:8px;margin:6px 0 8px;border-radius:4px;background:var(--line);overflow:hidden}.lkh .bar i{opacity:1}
     .lkh .tspk{display:block;position:relative;margin-top:8px}.lkh .spk2{display:block;width:100%;height:auto}.lkh .spk2 line,.lkh .spk2 polyline,.lkh .spk2 path,.lkh .spk2 circle,.lkh .spk2 text,.ppc line,.ppc polyline,.ppc path,.ppc circle,.ppc text{vector-effect:non-scaling-stroke}.lkh .spk2 circle{r:1px}.mok{position:absolute;top:0;bottom:0;right:0;display:flex;flex-direction:column;justify-content:space-between;font-size:12px;line-height:14px}
     /* the LIVE line: quiet, under the head that says the score; at a break a card; football's ball on its field */
     .live[data-hs]>:is(i,.lv,.sep){display:none}.live>:is(.stpw,.stlg,.lgs,.nhw,.csw,.fdw)~:is(.stlg,.lgs,.nhw,.csw,.fdw)::before{content:" · "}.live[data-hs]:has(>.brkw),.live:has(>.brkw){padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card)}.live>.brkw,.live>.brkp{display:block}.live>.brkw{font-size:15px;font-weight:650;color:var(--txt)}
     .lkfb{margin-top:2px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card)}.lkfb>.fdw{display:block;font-size:15px;font-weight:650;color:var(--txt)}.lkfb>.csw{display:block;font-size:12.5px}.lkfs{position:relative;height:26px;margin:9px 0 26px;border-radius:7px;background:linear-gradient(#1b1e25,#1b1e25) 0 0/5% 100% no-repeat,linear-gradient(#1b1e25,#1b1e25) 100% 0/5% 100% no-repeat,repeating-linear-gradient(90deg,#0000 0 calc(9% - 1px),#34553f calc(9% - 1px) 9%) 5% 0/90.1% 100% no-repeat,#16241b}.lkfs>*{position:absolute;left:calc(5% + var(--x)*.9%)}.lkfs>span{top:0;bottom:0;width:calc(var(--t)*.9%);background:#5b9dff55;border-right:2px solid var(--mid)}.lkfs.nk>span{display:none}.lkfs>b{top:7px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--txt)}.lkfs>b::before{content:"→";position:absolute;left:14px;top:-4px;font-size:13px;line-height:20px}.lkfs>b::after,.lkfs::before,.lkfs::after{position:absolute;top:31px;font-size:12px;font-weight:500;line-height:1;color:var(--dim)}.lkfs>b::after{content:attr(data-t);top:24px;left:6px;transform:translateX(-50%);font-weight:650;color:var(--txt);white-space:nowrap}.lkfs::before{content:attr(data-a);left:2px}.lkfs::after{content:attr(data-z);right:2px}
-    .warn.lkmv{margin:0 0 10px;padding:7px 26px 7px 10px;font-size:12.5px;line-height:17px;color:#f2d58a;background:rgba(244,192,68,.08);border-color:rgba(244,192,68,.24);cursor:pointer}.lkmv{position:relative}.lkmv::after{content:"▸";position:absolute;right:10px;top:7px}.lkmv[aria-expanded=true]::after{content:"▾"}.prc>.row.pk{margin:0;padding:10px 0;border:0;border-top:1px solid var(--line2);border-radius:0;background:none}
+    .warn.lkmv{margin:0 0 10px;padding:7px 26px 7px 10px;font-size:12.5px;line-height:17px;color:#f2d58a;background:rgba(244,192,68,.08);border-color:rgba(244,192,68,.24);cursor:pointer}.lkmv{position:relative}.lkmv::after{content:"▸";position:absolute;right:10px;top:7px}.lkh~.lkmv{margin:-4px 2px 10px;padding:0 14px 0 0;border:0;background:none}.lkh~.lkmv::after{position:static;margin-left:4px}.lkh~.lkmv::before{content:"";position:absolute;inset:-6px 0}.lkmv[aria-expanded=true]::after{content:"▾"}.prc>.row.pk{margin:0;padding:10px 0;border:0;border-top:1px solid var(--line2);border-radius:0;background:none}
     .lkth{position:sticky;left:0;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;padding:6px 0 2px}.lkth>b,.lkth>.sec{margin:0;font-size:14px;line-height:20px;font-weight:600;color:var(--txt)}.lkth>.sec>.dim{font-weight:400}.lkth>.small{margin:0;padding:0;font-size:12px;line-height:18px;text-align:left}
     .pmv{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:10px;margin:0 0 10px;padding:0;text-align:left}.pmv>.lkcd{min-width:0;margin:0}.pmv>.lkcd>.dim:first-child{font-size:12.5px;font-weight:600}.pmv>.lkcd>.dim>.small{display:none}.pmv>.lkcd>div:not(.dim){position:relative;min-height:36px;padding-left:40px;font-size:12.5px;line-height:18px;color:var(--dim)}.pmv .sxav,.tbl td>.sxav{position:absolute;left:0;top:50%;width:32px;height:32px;margin:-16px 0 0;font-size:12px}.pmv>.lkcd>div:not(.dim)>b:first-of-type{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;color:var(--txt)}.pmv .over,.pmv .under{color:var(--txt)}.pmv>.lkcd>div>.dim{display:block;font-size:12px;line-height:16px}:is(.pmv,.tbl) .sxbg{display:none}:is(.pmv,.tbl) .sxav.pf{border:2px solid var(--t,var(--line))}:is(.pmv,.tbl) .sxav.pf.cr{border:0}
     .lkwt td:has(>.pl){min-width:0}.lkwt :is(td,th)+:is(td,th){padding-left:8px}.tbl .lkmk{padding-right:14px}.tbl td :is(.lp,.lt>.lp){position:relative;color:var(--txt)}.tbl .lp[class*=g-]::after{position:absolute;left:calc(100% + 2px);bottom:1px;font-size:12px}.pmv .over::after,.pmv .under::after,.lkth .g-a::after,.lkth .g-f::after{margin-left:3px;font-size:12px;vertical-align:1px}.tbl .lp:is(.g-a,.g-b)::after,.pmv .over::after,.lkth .g-a::after{content:"▲";color:var(--ga)}.tbl .lp:is(.g-d,.g-f)::after,.pmv .under::after,.lkth .g-f::after{content:"▼";color:var(--gf)}
@@ -27350,11 +27354,12 @@ Answer with the JSON object described by the response format.`;
       const by = {}; for (const [list, isP] of [[sorted(R.pred.team_picks || []).show, false], [sorted(R.pred.player_props || []).show, true]]) for (const t of list) { const s = osLean(t); if (s && now[s] != null) (by[s] ||= []).push(isP ? `${t.player} ${t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`}` : ky(pickShown(t.market, t.promoted ? t.alt_pick : t.pick, nm), R)); }
       const word = s => ky(osWords(s, +O.q[s], nm, sp), R), was = s => (O.p && Number.isFinite(+O.p[s]) ? ` (${Math.round(+O.p[s])}% before the game)` : '');
       const say = s => { const v = now[s]; return v === 'came' ? '<b>already here</b>' : v === 'gone' ? '<b>off the table</b>' : `<span class="${confClass(100 - v)}">${v}%</span> now${esc(was(s))}`; };
-      const brief = (s, w, h, tail) => { const k = `z:os:${s}`, on = exOn(k), v = now[s]; if (on) opn = true; return [`<button class="lkos" data-act="exFold" data-k="${k}" aria-expanded="${on}"><b>${w ? '⚠ ' : ''}${h} ${esc(word(s))}</b> <span>${v === 'came' ? 'already here' : v === 'gone' ? 'off the table' : `<b>${v}%</b> now${was(s) ? ` (${Math.round(+O.p[s])}% before)` : ''}`} · ${tail} <i>${on ? '▾' : '▸'}</i></span></button>`, on ? '' : ' class="lkoff"']; }; let opn = false; // (1.82.0: a script on one line — which way the picks lean on it kept —, its whole sentence and the picks' names under it at a tap)
+      const brief = (s, w, h, n) => { const k = `z:os:${s}`, on = exOn(k), v = now[s], W = `<b>${esc(word(s))}</b>`, N = `${n} pick${n === 1 ? '' : 's'}`, L = `${N} likely lose${n === 1 ? 's' : ''}`; if (on) opn = true; // (1.83.3, the critique's finding 12: "If LKP win by 12+ · 6% now (26% before) · 2 picks need it not to" took translating; the chance before the game is in the sentence under it)
+        return [`<button class="lkos" data-act="exFold" data-k="${k}" aria-expanded="${on}">${w ? '⚠ ' : ''}<span>${!n ? `${h} ${W}${Number.isFinite(v) ? ` (<b>${v}%</b> now)` : ', already here'}, no pick is hurt by it` : v === 'came' ? `${W}, already here: ${L}` : v === 'gone' ? `${W}: off the table now, good for ${N}` : `${L} if ${W} (<b>${v}%</b> now)`} <i>${on ? '▾' : '▸'}</i></span></button>`, on ? '' : ' class="lkoff"']; }; let opn = false; const lo = v => v === 'gone' || v < 10; /* (1.83.3: a script that has nearly gone is said under the picks — .lklo, lkFirst) */ // (1.82.0: a script on one line — which way the picks lean on it kept —, its whole sentence and the picks' names under it at a tap)
       const lines = []; let warn = false; // (1.70.7 F22: the alarm frame only when a script the picks lean on has risen — "⚠" —, else a calm one)
-      for (const s of Object.keys(by).sort((x, y) => (by[y].length - by[x].length) || x.localeCompare(y)).slice(0, 2)) { const L = by[s], v = now[s], w = v !== 'gone' && (v === 'came' || v >= 50); if (w) warn = true; const [bt, off] = brief(s, w, 'If', `${L.length} pick${L.length === 1 ? ' needs' : 's need'} it not to`); lines.push(`${bt}<span${off}>${w ? '⚠ ' : ''}If <b>${esc(word(s))}</b>: ${say(s)} — ${L.length} pre-game pick${L.length === 1 ? ' leans' : 's lean'} on it not coming (${esc(L.slice(0, 3).join(', '))}${L.length > 3 ? ` +${L.length - 3} more` : ''})</span>`); }
+      for (const s of Object.keys(by).sort((x, y) => (by[y].length - by[x].length) || x.localeCompare(y)).slice(0, 2)) { const L = by[s], v = now[s], w = v !== 'gone' && (v === 'came' || v >= 50); if (w) warn = true; const [bt, off] = brief(s, w, 'If', L.length); lines.push(`${lo(v) ? '<i class="lklo"></i>' : ''}${bt}<span${off}>${w ? '⚠ ' : ''}If <b>${esc(word(s))}</b>: ${say(s)} — ${L.length} pre-game pick${L.length === 1 ? ' leans' : 's lean'} on it not coming (${esc(L.slice(0, 3).join(', '))}${L.length > 3 ? ` +${L.length - 3} more` : ''})</span>`); }
       const head = Object.keys(now).filter(s => now[s] === 'came' || (Number.isFinite(now[s]) && now[s] >= 50)).sort((x, y) => (now[y] === 'came' ? 101 : now[y]) - (now[x] === 'came' ? 101 : now[x]))[0];
-      if (head && !by[head]) { const [bt, off] = brief(head, false, 'Heading for', 'no pick leans on it'); lines.push(`${bt}<span${off}>Heading for <b>${esc(word(head))}</b>: ${say(head)} — none of the pre-game picks lean on it</span>`); }
+      if (head && !by[head]) { const [bt, off] = brief(head, false, 'Heading for', 0); lines.push(`${bt}<span${off}>Heading for <b>${esc(word(head))}</b>: ${say(head)} — none of the pre-game picks lean on it</span>`); }
       if (!lines.length) return '';
       return `<div class="oscall osnow${warn ? '' : ' calm'}" title="The pre-game reading's four game scripts, each priced now by the newest reading's numbers as the tiles price a line (the score and the time left in) — no price, no request. A pick leans on a script when, in the games that go that way, it wins under ${OS_FRAG}% of the time."><b${opn ? '' : ' class="lkoff"'}>Game scripts now</b>${lines.join('')}</div>`;
     } catch { return ''; }
@@ -33356,7 +33361,7 @@ Answer with the JSON object described by the response format.`;
   /** The main risk's last 15 minutes as a small line: where it started, where it is, and which way. */
   function sparkHtml(hist, now = Date.now()) {
     const pts = (hist || []).filter(h => Array.isArray(h) && now - h[0] <= WATCH_HIST + 1000 && Number.isFinite(+h[2]));
-    if (pts.length < 2) return '<span class="spk dim">its line over the last 15 minutes draws as the game runs</span>';
+    if (pts.length < 2) return '<span class="spk dim" title="its line over the last 15 minutes draws as the game runs"></span>'; // (1.83.3, the critique's finding 11: no help to a decision, so said in its title)
     const W = 96, H = 22, lo0 = Math.min(...pts.map(p => +p[2])), hi0 = Math.max(...pts.map(p => +p[2])), span = Math.max(8, hi0 - lo0), lo = (lo0 + hi0) / 2 - span / 2;
     const t0 = Math.min(pts[0][0], now - WATCH_HIST), x = t => ((t - t0) / Math.max(1, now - t0)) * (W - 4) + 2, y = v => H - 2 - ((v - lo) / span) * (H - 4);
     const line = pts.map(p => `${x(p[0]).toFixed(1)},${y(+p[2]).toFixed(1)}`).join(' '), last = pts[pts.length - 1], d = Math.round(+last[2] - +pts[0][2]), mins = Math.max(1, Math.round((now - pts[0][0]) / 60000));
@@ -34510,7 +34515,7 @@ Answer with the JSON object described by the response format.`;
       const pdone = prov && n && n.done ? n.done : null; // (provisional: how Real's last live box has it)
       const c = !w.done && n && n.c != null ? n.c : null;
       const head = `<div class="wh"><span class="lbl">${isProp ? `<b>${esc(w.row.player)}</b> <span class="dim">${esc(w.row.market)}</span>` : `<span class="dim">${esc(ky(w.row.market, rec))}</span>`} <b>${esc(watchTxt(w, rec))}</b> <span class="badge2">your line</span></span>${w.done ? `<span class="conf">${stateMark(w.done)}${doneWord(w.done)}</span>` : pdone ? `<span class="conf dim" title="From Real's last live box — its final box settles it">${stateMark(pdone)}${doneWord(pdone)} · provisional</span>` : c != null ? `<span class="conf ${confClass(c)}" data-wc>${c}%</span>` : '<span class="conf dim">—</span>'}<button class="wx" data-act="unwatch" data-wid="${esc(w.id)}" aria-label="Stop watching" title="Stop watching">×</button></div>`;
-      const made = `<div class="why dim">${Number.isFinite(+w.c0) ? `${w.c0}% when you added it` : 'added'} · from the ${n && n.st && n.st.pn && n.st.by ? `newest reading's numbers (${esc(pnName(n.st.by))})` : `${esc(readingName(rec))} reading's numbers`}${n && n.l2 ? ` · the second learner moves it ${n.l2 > 0 ? '+' : ''}${n.l2}` : ''}</div>`;
+      const made = `<div class="why dim"${n && n.l2 ? ` title="the second learner moves it ${n.l2 > 0 ? '+' : ''}${n.l2}"` : ''}>${Number.isFinite(+w.c0) ? `${w.c0}% when you added it` : 'added'} · from the ${n && n.st && n.st.pn && n.st.by ? `newest reading's numbers (${esc(pnName(n.st.by))})` : `${esc(readingName(rec))} reading's numbers`}</div>`;
       const trk = n && n.st ? trackHtml(w.row, isProp, rec, n.st) : '';
       const R = c != null ? watchRisk(w, rec, c) : null;
       const rk = R ? `<div class="wrk"><b>Main risk</b>${R.name ? `<span class="rkc">:</span> <span data-wrn class="${confClass(100 - R.happen)}">${esc(rkName(ky(R.name, rec), rec))}</span> —` : ':'} <span data-wrt class="rkt ${confClass(100 - R.happen)}">${esc(ky(R.txt, rec))}</span> — <b data-wr class="${confClass(100 - R.happen)}">${R.happen}%</b> it happens <span data-ws>${sparkHtml(w.hist, now)}</span></div>` : '';
@@ -35271,7 +35276,9 @@ Answer with the JSON object described by the response format.`;
   const flipOk = () => { try { return !!(ui && ui.body && typeof Element !== 'undefined' && Element.prototype.animate); } catch { return false; } };
   // (1.39 review: a line folded shut under another has no box — it never slides in from the window's corner; it fades in like a new one. A
   // card inside an open fold moves with its head: only its own move within the fold is animated, never its head's move twice over.)
-  function flipBefore() { flipRects = null; if (!flipOk()) return; const m = new Map(); for (const el of ui.body.querySelectorAll('[data-fl]')) { const r = el.getBoundingClientRect(); if (r.width || r.height) m.set(el.dataset.fl, r); } const tb = ui.body.querySelector('.tabs'), fa = ui.body.querySelector('.flipa'); m.anchor = tb ? tb.getBoundingClientRect().top : null; m.anchorA = fa ? fa.getBoundingClientRect().top : null; flipRects = m.size ? m : null; } // (1.47 review: anchor — where the list starts; what changes above it — a note, the working line, a tile's line — moves the whole list, never one card at a time)
+  /** (1.83.3) The Periods box where the look puts it in play, after the first group: [it, its height] — null anywhere else. */
+  const flipPrd = () => { const p = ui.body.querySelector('.catg ~ .prd'); return p ? [p, p.getBoundingClientRect().height] : null; };
+  function flipBefore() { flipRects = null; if (!flipOk()) return; const m = new Map(); for (const el of ui.body.querySelectorAll('[data-fl]')) { const r = el.getBoundingClientRect(); if (r.width || r.height) m.set(el.dataset.fl, r); } const tb = ui.body.querySelector('.tabs'), fa = ui.body.querySelector('.flipa'); m.anchor = tb ? tb.getBoundingClientRect().top : null; m.anchorA = fa ? fa.getBoundingClientRect().top : null; m.prd = flipPrd()?.[1]; flipRects = m.size ? m : null; } // (1.47 review: anchor — where the list starts; what changes above it — a note, the working line, a tile's line — moves the whole list, never one card at a time)
   function flipAfter() {
     const m = flipRects; flipRects = null; if (!m || !flipOk()) return;
     // (1.47 — the user: "make sure on live when cards are being moved around its slowly not in batches": one card after another from the
@@ -35283,8 +35290,9 @@ Answer with the JSON object described by the response format.`;
     // (1.58.5 review: the list starts under the "Wait for the drop" strip — its marker, .flipa, drawn in both draws; the strip growing, shrinking, coming or going moves the whole list, never each card)
     const sh = m.anchorA != null && fa ? fa.getBoundingClientRect().top - m.anchorA : m.anchor != null && tb ? tb.getBoundingClientRect().top - m.anchor : 0; // (the list's own shift: never a card's move)
     let step = 0, end = 0;
+    const pr = flipPrd(), ph = pr && m.prd != null ? pr[1] - m.prd : 0, sh0 = sh; // (1.83.3: a period's cards opened in the box move every card under it, never each one)
     for (const el of els) {
-      const a = m.get(el.dataset.fl), b = now.get(el);
+      const a = m.get(el.dataset.fl), b = now.get(el), sh = sh0 + (ph && pr[0].compareDocumentPosition(el) & 4 ? ph : 0);
       if (!b.width && !b.height) continue; // (folded shut: nothing to see)
       const up = el.parentElement?.closest('[data-fl]'), pd = up ? moved.get(up) : null;
       const dx = a ? a.left - b.left - (pd ? pd[0] : 0) : 0, dy = a ? a.top + sh - b.top - (pd ? pd[1] : 0) : 0;
@@ -37096,7 +37104,7 @@ Answer with the JSON object described by the response format.`;
       const tip = `Where the ${o.what || 'total'} has been on track for ${ppSince(P[0][0], sp).replace(/^S/, 's')}, as this browser priced it${ppFillTip(P)} — the reading's numbers, not a price: its high and its low marked, the line this tile names at your bar${star ? ' and your ★ lines' : ''} drawn across. Display only.`;
       // (1.70.7 F11: the caption said again what the chart draws — 4–5 lines in a tile; it says the high and the low alone, the moments, the
       //  number now and what was worked out in its own hover)
-      const short = ih - il >= 0.05 ? `high ${f(ih)} · low ${f(il)}` : `steady at ${f(last[1])}`;
+      const short = ih - il >= 0.05 ? [['high', ih], ['low', il]].filter(x => f(x[1]) !== f(last[1])).map(x => `${x[0]} ${f(x[1])}`).join(' · ') : `steady at ${f(last[1])}`; // (1.83.3, the critique's finding 10: a high or a low that is the number now is the chart's own last point, said already)
       return `<div class="lw ppw${star ? ' nolog' : ''}" title="${esc(tip)}">${svg}<div class="dim" title="${esc(`${ppSince(P[0][0], sp)}${ppFillSaid(P, sp)}: ${words}`)}">${esc(short)}</div></div>`;
     } catch { return ''; }
   }
@@ -48324,12 +48332,13 @@ Answer with the JSON object described by the response format.`;
   /** (1.70.7 F3 / F25) One row's cue: the fade while more lies past its right edge (`.cr`), kept right as it scrolls; `bring`: a row new on
    *  screen brings the tab you're on into view. On a desktop too now — its tabs scroll in one row, as the phone's, never cut to "P…". */
   function cueRow(t, bring) {
+    const w = typeof t.classList.contains === 'function' && t.classList.contains('lkmt') ? 46 : 0; // (1.83.3: the room of its "⋯", which stands over the row's right end)
     const cue = () => { const more = t.scrollWidth - t.clientWidth - t.scrollLeft > 4; t.classList.toggle('cr', more); t.classList.toggle('cl', t.scrollLeft > 4); };
     if (!tabsSeen.has(t)) {
       tabsSeen.add(t);
       if (typeof t.addEventListener === 'function') t.addEventListener('scroll', cue, { passive: true });
       const on = bring && typeof t.querySelector === 'function' ? t.querySelector('button.on') : null;
-      if (on && on.offsetWidth) { const l = on.offsetLeft - (on.offsetParent === t ? 0 : t.offsetLeft), r = l + on.offsetWidth; if (r > t.scrollLeft + t.clientWidth - 30) t.scrollLeft = r - t.clientWidth + 40; else if (l < t.scrollLeft) t.scrollLeft = Math.max(0, l - 12); }
+      if (on && on.offsetWidth) { const l = on.offsetLeft - (on.offsetParent === t ? 0 : t.offsetLeft), r = l + on.offsetWidth; if (r > t.scrollLeft + t.clientWidth - 30 - w) t.scrollLeft = r - t.clientWidth + 40 + w; else if (l < t.scrollLeft) t.scrollLeft = Math.max(0, l - 12); }
     }
     cue();
   }
@@ -51388,7 +51397,8 @@ Answer with the JSON object described by the response format.`;
     //  before the start too — the tiles first there as well)
     // (1.70.10 a: a8 — on a desktop in play too: ~325 px of chrome came before the Winner tile there; before the start a desktop keeps it on top)
     // (1.82.0: and everywhere — the three cells come first at a final and before a game on a desktop too)
-    const hl = [...box.children].find(x => x.classList && x.classList.contains('headline')) || null;
+    // (1.83.3: in play under the tab row, folded behind its "⋯" — lkTop —, so the first card starts on the first screen)
+    const of = c => [...box.children].find(x => x.classList && x.classList.contains(c)) || null, h0 = of('headline'), hl = (h0 && h0.classList.contains('lkh') && of('tabs')) || h0;
     if (hl) { const at = hl.nextSibling; if (at !== f) box.insertBefore(f, at); } else if (box.firstElementChild !== f) box.insertBefore(f, box.firstChild);
     try { storeWarnPut(box, f); } catch { /* the panel as drawn */ }
   }
@@ -51457,7 +51467,7 @@ Answer with the JSON object described by the response format.`;
     el.classList.add('lkc'); el.style.setProperty('--p', m[1]); const s = n.splitText(n.data.length - 1), e = lkE('', 'small'); s.replaceWith(e); e.append(s); return true;
   }
   /** A copy of the page for the watch log, with the look out of its words: none of its pictures' letters, of the cells that repeat a tile or of its own buttons, and a space wherever it set two things apart. */
-  function lkPlain(b) { for (const e of b.querySelectorAll('.lkq')) e.textContent = lkK(e, 'lkx')?.textContent || ''; for (const e of b.querySelectorAll('.lkbd,.lkfk,.lkos,.lkm,.lkmore,.lksee,.lkn0,.lkd2,.lkwn,.lkn,.lks3:not(.lkpk),.sxav')) e.remove(); for (const e of b.querySelectorAll('[class*="lk"]')) { e.before(' '); e.after(' '); } }
+  function lkPlain(b) { for (const e of b.querySelectorAll('.lkq')) e.textContent = lkK(e, 'lkx')?.textContent || ''; for (const e of b.querySelectorAll('.lkbd,.lkfk,.lkos,.lkms,.lkmb,.lkwl,.lkln,.lkrx,.lkhw,.lkdv,.lkm,.lkmore,.lksee,.lkn0,.lkd2,.lkwn,.lkn,.lks3:not(.lkpk),.sxav')) e.remove(); for (const e of b.querySelectorAll('[class*="lk"]')) { e.before(' '); e.after(' '); } }
   /** An element's own child of a class. */
   const lkK = (e, c) => { for (let x = e && e.firstElementChild; x; x = x.nextElementSibling) if (x.classList.contains(c)) return x; return null; };
   const LK_MARK = { won: '✓', lost: '✗', push: '=', void: '–' };
@@ -51475,6 +51485,11 @@ Answer with the JSON object described by the response format.`;
     const rf = lkK(row, 'rkf'), bt = [...pk.children].filter(x => x.matches('.sgpadd,.mbc,.wch,.heat'));
     if (rf || bt.length) { const f = lkE('lkf', 'div'), sm = lkK(row, 'sfd'); if (sm) sm.before(f); else row.append(f); /* (a "Same call" fold stays under the card's own buttons) */ if (rf) f.append(rf); if (bt.length) { const b = lkE('lkb'); b.append(...bt); f.append(b); } }
     const tr = lkK(row, 'trk'); if (tr) lkTrk(tr);
+  }
+  /** A card whose number is not the one now — a reading's own card once its game is on, a line the tracker can't price yet (1.83.3, the critique's finding 3): grey, no ring, "as read" under it. A ring and a bright number are always the chance now. */
+  function lkAsRead(row) {
+    const p = lkK(row, 'pick'), c = lkK(p, 'conf'), l = lkK(p, 'lbl'); if (!c || !l || lkK(l, 'res') || lkK(p, 'chip') || !/^\D{0,2}\d+%$/.test(c.textContent.trim())) return;
+    const w = lkE('lkcw'); c.classList.add('lkno'); c.before(w); w.append(c, lkE('lkcn lkwn', 'span', 'as read')); const b = lkK(row, 'lbm'), t = b && b.firstChild; if (t && t.nodeType === 3 && t.data.startsWith('as read — ')) { t.splitText(10); lkX(t); }
   }
   /** "has 19" at the fill's end, above the bar beside "on track" — under it where it would run into that, nothing where the line's own number is there too: [what, above]. */
   const lkSpan = (x, s) => [x - x * s.length * 0.018, x + (1 - x) * s.length * 0.018], lkHit = (a, b) => a[0] < b[1] + 0.012 && b[0] < a[1] + 0.012; // (a label under the bar: about where it begins and ends, and whether two run into each other)
@@ -51521,14 +51536,26 @@ Answer with the JSON object described by the response format.`;
    * under them. Every tile stays in the page as it was drawn (its clocks, its lines, its notes); the two that are closed are only not shown. */
   const LK_TILE = { Winner: 'win', Spread: 'spr', Total: 'tot' }, LK_CELL = { win: 'Winner', spr: 'Spread · on track', tot: 'Total · on track' };
   const lkOpenMem = new Map(); let lkCells = [], lkWas = '';
-  /** Which tile is open: the one he tapped, kept for the game (this tab); else Total while a ★ of his is on the total or its line is held, else Spread — decided as he comes to the game, and again only when his ★ comes or goes or he comes back to it with the line held, so nothing changes under his eyes. */
+  /** Which tile is open: the one he tapped, kept for the game (this tab), none once he shut it (a second tap on the lit cell: 1.83.3); else Total while a ★ of his is on the total or its line is held, else Spread — decided as he comes to the game, and again only when his ★ comes or goes or he comes back to it with the line held, so nothing changes under his eyes. */
   function lkOpenOf(by) {
     const k = cur.key || '', star = !!(by.tot && by.tot.querySelector('.lmine')), held = () => !!(by.tot && /^HOLDING/.test(by.tot.querySelector('.sldb')?.textContent || ''));
     let M = lkOpenMem.get(k); if (!M) { M = {}; lkOpenMem.set(k, M); if (lkOpenMem.size > 30) lkOpenMem.delete(lkOpenMem.keys().next().value); }
     const back = lkWas !== k && !M.tap && held(); if (M.star !== star || back) { M.star = star; M.k = star || back ? 'tot' : 'spr'; }
-    lkWas = k; return [M.tap, M.k, 'spr', 'tot', 'win'].find(x => x && by[x]);
+    lkWas = k; return M.shut ? '' : [M.tap, M.k, 'spr', 'tot', 'win'].find(x => x && by[x]);
   }
-  function lkOpenSet(hl, k) { for (const t of hl.children) if (t.dataset.k) t.classList.toggle('lkoff', t.dataset.k !== k); for (const b of hl.parentNode.querySelectorAll(':scope > .lkbd > [data-k]')) { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } const ag = hl.parentNode.querySelector('.agr'); if (ag) hl.querySelector(`:scope > [data-k="${k}"]`)?.append(ag); }
+  function lkOpenSet(hl, k) {
+    // (1.83.3: the tile he hasn't asked for is a small one — its line at the bar, its warnings; tapped, all of it; shut, none)
+    const sm = !lkOpenMem.get(cur.key || '')?.tap; hl.classList.toggle('lkoff', !k);
+    for (const t of hl.children) if (t.dataset.k) { t.classList.toggle('lkoff', t.dataset.k !== k); t.classList.toggle('lksm', sm && t.dataset.k === k && !!lkK(t, 'lkms')); }
+    for (const b of hl.parentNode.querySelectorAll(':scope > .lkbd > [data-k]')) { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+    const ag = hl.parentNode.querySelector('.agr'), o = k && hl.querySelector(`:scope > [data-k="${k}"]`); if (ag) { if (o) o.append(ag); else hl.after(ag); }
+  }
+  /** What a Spread or Total tile shows before he taps it (1.83.3): how the game stands on one line, its lines at his bar (the nearest one where there is none), whatever warns; the chart, the other lines and the notes behind its button. Everything stays in the page. */
+  function lkSmall(t, k, bets) {
+    const L = lkK(lkK(t, 'v'), 'ldr'); if (!L) return; const R = [...L.children].filter(x => x.classList.contains('lr')), S = R.filter(x => x.classList.contains('sf'));
+    for (const e of S.length ? S : R.slice(0, 1)) e.classList.add('lksh'); for (const e of L.children) if (/⚠/.test(e.textContent) && !(bets && e.classList.contains('lmine'))) e.classList.add('lksh');
+    const b = lkE('lnk lkms', 'button', `${lkK(L, 'ppw') ? 'Chart and notes' : 'All of it'} ▸`); b.dataset.act = 'tile'; b.dataset.k = k; b.dataset.full = 1; t.append(b);
+  }
   function lkTiles(B) {
     lkCells = []; const hl = B.querySelector(':scope > .headline'); if (!hl) return; const by = {};
     for (const t of hl.children) { const k = LK_TILE[t.querySelector(':scope > .k')?.textContent.trim()]; if (k) { by[k] = t; t.dataset.k = k; } }
@@ -51538,7 +51565,7 @@ Answer with the JSON object described by the response format.`;
     hl.classList.add('lkh'); for (const k of ['spr', 'tot']) if (by[k]) lkLad(by[k]);
     const bd = lkE('lkbd', 'div'); for (const k of ['win', 'spr', 'tot']) if (by[k]) bd.append(lkCell(k, by[k])); hl.before(bd); const mb = B.querySelector(':scope > .mbbox'); if (mb) hl.before(mb);
     if (mb) lkBets(mb); if (mb) for (const e of hl.querySelectorAll('.lmine > .mbsp')) if ([...mb.querySelectorAll('.mbsp')].some(x => (e.dataset.sp ? x.dataset.sp === e.dataset.sp : !x.dataset.sp && x.textContent === e.textContent))) e.classList.add('lkoff'); // (what the bet needs and its stop point: said by its row right above)
-    lkOpenSet(hl, lkOpenOf(by)); lkTick();
+    for (const k of ['spr', 'tot']) if (by[k]) lkSmall(by[k], k, !!mb); lkOpenSet(hl, lkOpenOf(by)); lkTick();
   }
   /** Before the game, at the final and on a reading's own cards: a cell says its answer and one short line, its whole sentence is its title; a tile's longer words (who is in net, the weather, football's plays, a typical miss, in play the game's own total) stand on a line each under the cells. */
   function lkEnd(hl, by) {
@@ -51569,17 +51596,39 @@ Answer with the JSON object described by the response format.`;
       if (nd) { nd.before(ln); ln.append(nd); } else w.append(ln); m.append(sp); ln.append(lkFb(k, 'stop point', [m], 'lnk lkm', on)); ln.after(m);
     }
   }
+  /** "Needs 68 in 18m · easier than usual" (1.83.3, the critique's finding 12: "0.81× normal" took translating): the pace a line needs against the reading's own, in words; the figure stays in the page, in its title, and on the bar's own card ("Pace"). Kept in step as the ticker writes the figure. */
+  let lkNvs = [];
+  function lkPaces(B) {
+    lkNvs = []; for (const r of B.querySelectorAll('.nvr')) { const x = r.querySelector('.nvx'), v = r.parentNode, w = lkE('nwr lkhw', 'span'); if (!x || !v) continue; const o = lkE('lkx', 'i'); o.append(...r.childNodes); r.append(o, ' · ', w); lkNvs.push({ x, w, v, u: /^\s*Room for/.test(v.textContent), t: null }); }
+    lkPace();
+  }
+  function lkPace() {
+    for (const c of lkNvs) { const t = c.x.textContent; if (t === c.t) continue; c.t = t; const n = parseFloat(t), say = n >= 0.95 && n <= 1.05 ? 'about as usual' : (n > 1) === c.u ? 'easier than usual' : 'harder than usual'; if (c.w.textContent !== say) c.w.textContent = say; c.w.title = `${t} normal. ${c.v.title || ''}`.trim(); }
+  }
+  /** Football's ball and the chat's situations in plain words (1.83.3, the same finding): "Real: RRK ball, 1st down at the BAY 38 · this drive: RRK +1.2, BAY −0.8 points", not "RRK's rest +1.2, BAY's −0.81". The words as written stay in the page. */
+  function lkDrives(B) {
+    const f = v => `${v[0]}${(+v.slice(1)).toFixed(1)}`;
+    for (const e of B.querySelectorAll('.csw,.ldr .lw')) for (const n of [...e.childNodes]) {
+      if (n.nodeType !== 3) continue; const m = / — (\S+)'s rest ([+−][\d.]+)(?:, (\S+)'s ([+−][\d.]+))?/.exec(n.data), q = m ? null : / — \+([\d.]+) to (\S+)'s rest/.exec(n.data), z = m || q; if (!z) continue;
+      const b = n.splitText(z.index); b.splitText(z[0].length); lkX(b); b.parentNode.after(lkE('lkdv', 'span', m ? ` · this drive: ${m[1]} ${f(m[2])}${m[3] ? `, ${m[3]} ${f(m[4])}` : ''} points` : ` · ${q[2]} ${f(`+${q[1]}`)} points`));
+    }
+  }
   function lkCell(k, t) {
     const b = lkE('lkbc', 'button'), v = lkE('lkbv'), s = lkE('lkbs'), p = lkE('', 'small'), f = lkE('', 'b'); b.dataset.act = 'tile'; b.dataset.k = k; v.append(p, f); b.append(lkE('lkbk', 'span', LK_CELL[k]), v, s);
     const src = t.querySelector('.lhd .lon .sldv') || t.querySelector('.lhd .lon .lp') || t.querySelector('.lhd .lon > b') /* (no clock running: baseball, a break, college football's overtime) */, raw = t.querySelector('.lhd .lon .sldr');
-    if (src) { if (!raw) s.textContent = t.querySelector('.lhd').textContent.split(' · ')[0]; /* ("6 so far") */ lkCells.push({ src, raw, p, f, s, t: null, r: null }); return b; }
+    if (src) { const hd = t.querySelector('.lhd').textContent.split(' · ')[0]; s.textContent = hd; /* ("6 so far") */ lkCells.push({ src, raw, p, f, s, hd, t: null, r: null }); return b; }
     // (who wins; or a number with no line in play to tick: what its tile says — the name, its chance, what it was read at)
     const q = t.querySelector(':scope > .v'), kids = q ? [...q.childNodes] : [], c = kids.find(x => x.nodeType === 1 && /^g-/.test(x.className)), ts = q && q.querySelector(':scope > .ts:not(.wrow2)'), T = ts ? ts.textContent.trim() : '', r = /(?:read (?:before the game|at [^:]*)): (.*)$/.exec(T), l = /^leans (.+?) now/.exec(T);
     const nm = kids.slice(0, c ? kids.indexOf(c) : kids.findIndex(x => x.nodeType === 1 && x.matches('.ts,.ldr,.gtot')) >>> 0).map(x => x.textContent).join('').trim(), h = t.querySelector('.lhd'); b.title = T || nm;
     if (k === 'win' && c) { p.textContent = `${nm} `; f.textContent = c.textContent.trim(); f.className = c.className.split(' ')[0]; } else { f.className = 'lkw'; f.textContent = nm || (h ? h.textContent.split(' · ')[0] : ''); if (c) s.append(c.cloneNode(true)); }
     if (k !== 'win') b.firstChild.textContent = LK_CELL[k].split(' ')[0];
-    if (!s.firstChild) s.textContent = l ? `leans ${l[1]}` : r ? (/^a coin flip/.test(r[1]) ? 'was a coin flip' : `was ${r[1]}`) : T;
+    if (!s.firstChild) s.textContent = l ? `leans ${l[1]}` : r ? (/^a coin flip/.test(r[1]) ? 'was a coin flip' : r[1] === `${nm} ${f.textContent}` ? '' : `was ${r[1]}`) : T; // (1.83.3: "was" only when it moved)
     return b;
+  }
+  /** Is the raw number worth a second look beside the Settled one (1.83.3, the critique's finding 10: "2.8 … raw 2.8" up to five times)? A point or more from it; 0.2 of a goal in hockey and soccer. */
+  function lkFar(t, r) {
+    const n = x => +(/[\d.]+$/.exec(x) || [0])[0], w = x => (/ by /.test(x) ? x.replace(/^raw /, '').split(' by ')[0] : ''), a = n(t), b = n(r), d = w(r) && w(t) && w(r) !== w(t) ? a + b : a > b ? a - b : b - a;
+    return d >= (/^(nhl|soccer)$/.test(cur.sport) ? 0.2 : 1) - 1e-6;
   }
   /** The cell that shows this very number of a tile (who wins: its chance), or null. */
   const lkCellOf = e => { const t = e.closest && e.closest('.headline > .tile'), c = t && t.dataset.k && ui.body.querySelector(`.lkbd > [data-k="${t.dataset.k}"] b[class^="g-"]`); return c && c.textContent === e.textContent.trim() ? c : null; };
@@ -51587,11 +51636,13 @@ Answer with the JSON object described by the response format.`;
   function lkTick() {
     for (const c of lkCells) { // ("UMBC by 31.5": a size down, never a digit cut)
       const t = c.src.textContent; if (t !== c.t) { c.t = t; const i = t.lastIndexOf(' '); c.p.textContent = i > 0 ? t.slice(0, i + 1) : ''; c.f.textContent = i > 0 ? t.slice(i + 1) : t; c.p.parentNode.classList.toggle('lkl', t.length > 11); }
-      if (c.raw) { const r = c.raw.textContent; if (r !== c.r) { c.r = r; c.s.textContent = r; } }
+      if (c.raw) { const r = c.raw.textContent; if (`${t}|${r}` !== c.r) { c.r = `${t}|${r}`; const far = lkFar(t, r); c.s.textContent = far ? r : c.hd; c.raw.classList.toggle('lkoff', !far); } }
     }
+    lkPace();
   }
   /** A Spread or Total tile: its head's answer large, a line's row with its name, a tag for what the arrow sentence says, and its chance. */
   function lkLad(t) {
+    const z = t.querySelector('.lmdl'), y = z && z.lastChild; if (y && y.nodeType === 3 && / raw$/.test(y.data)) { y.splitText(y.data.length - 3).remove(); z.append(lkE('lkrw', 'span', 'raw'), lkE('lkrx', 'span', 'on track')); } // (the scoring model's gap is named against "raw" only while a raw figure stands above it)
     const on = t.querySelector('.lhd .lon'), f = on && [...on.childNodes].find(x => x.nodeType === 3 && /on track for $/.test(x.data)); if (f) lkX(f.splitText(f.data.length - 5));
     for (const r of t.querySelectorAll('.ldr > .lr')) {
       const c = r.querySelector(':scope > span[class^="g-"]'), w = r.querySelector(':scope > .lw'), n = w && w.firstChild, m = n && n.nodeType === 3 && /^← the (line past the|(?:first |next )?line at your) (\d+)% bar(?: now)?/.exec(n.data); if (c) lkCh(c);
@@ -51658,6 +51709,30 @@ Answer with the JSON object described by the response format.`;
   function lkMade(B) {
     const f = phoneIs && B.querySelector(':scope > .foot > .dim.small'), re = / · made by v[\d.]+/, n = f && [...f.childNodes].find(x => x.nodeType === 3 && re.test(x.data)); if (!n) return; const on = exOn('z:made'), m = re.exec(n.data);
     if (!on) { const a = n.splitText(m.index); a.splitText(m[0].length); lkX(a); } f.dataset.act = 'exFold'; f.dataset.k = 'z:made'; f.setAttribute('role', 'button'); f.setAttribute('aria-expanded', on);
+  }
+  /** In play the picks come first (1.83.3): the tab row stands right under the cells and the open tile; when the reading was made, Hold, Refresh, 📈, 🔧 and ⚙ are behind its "⋯", which stays at the row's right end and with it on top of the page; the notes on the day and on the sides go under the picks. What warns is never folded: a reading whose own numbers don't agree says so here. */
+  function lkTop(B) {
+    const hl = lkK(B, 'headline'), tb = lkK(B, 'tabs'), f = lkK(B, 'foot'); if (!hl || !hl.classList.contains('lkh') || !tb) return;
+    const N = [], G = [...B.children].filter(x => x.classList.contains('catg')); for (let x = hl.nextElementSibling; x && x !== tb; x = x.nextElementSibling) if (!x.matches('.agr,.lkmv')) N.push(x);
+    if (N.length) { if (G.length) G[G.length - 1].after(...N); else B.append(...N); } if (!f) return;
+    const on = exOn('z:foot'), b = lkE('lkmb', 'button', '⋯'), bad = f.querySelector('.nck.bad'); b.dataset.act = 'exFold'; b.dataset.k = 'z:foot'; b.setAttribute('aria-expanded', on); b.title = on ? 'Hide this row' : 'When this reading was made, Refresh, Hold, 📈 🔧 ⚙'; b.setAttribute('aria-label', b.title);
+    tb.append(b); tb.classList.add('lkmt'); f.classList.add('lkft'); if (!on) f.classList.add('lkoff'); for (const [k, w] of [['record', 'Record'], ['diag', 'Problem report'], ['settings', 'Settings']]) { const e = f.querySelector(`[data-act="${k}"]`), n = e && e.firstChild; if (n && n.nodeType === 3) { const c = /\d+$/.exec(n.data); lkX(n); e.append(c ? `${w} ${c[0]}` : w); } } if (bad) { const w = lkE('lkwl', 'div'); w.append(bad.cloneNode(true)); tb.before(w); }
+  }
+  /** The top of the list in play (1.83.3): "Wait for the drop" as its name and its first line (all of them once a drop is here), the count of the won and lost picks one plain line; the periods still to come after the first cards, a game script that has nearly gone under the last. */
+  function lkFirst(B) {
+    if (!B.querySelector(':scope > .headline.lkh')) return; const G = [...B.children].filter(x => x.classList.contains('catg')), s = lkK(B, 'scalpcall'), tl = lkK(B, 'lbtal'), p = lkK(B, 'prd'), o = lkK(B, 'osnow');
+    if (s) { const go = lkK(s, 'go'), T = lkK(s, 'scl'); if (!s.querySelector('.wdrop')) { let n = 0; for (const e of s.children) if (e.tagName !== 'B' && e !== go && !(e.classList.contains('scr') && !n++)) e.classList.add('lkoff'); s.classList.add('lk1'); if (go) s.firstElementChild.after(go); if (T) s.title = `${T.textContent}. ${s.title}`; } }
+    if (tl && s) { const n = tl.lastChild, i = n && n.nodeType === 3 ? n.data.search(/ · \d+ waiting for the drop$/) : -1; if (i >= 0) lkX(n.splitText(i)); } /* (the strip right above says how many) */
+    if (!G.length) return; G[0].classList.add('lkg1'); if (p) G[0].after(p); const L = o ? [...o.children].filter(x => x.classList.contains('lklo')) : []; if (!L.length) return;
+    if (L.length === o.querySelectorAll('.lkos').length) { G[G.length - 1].after(o); return; } const u = lkE('oscall osnow calm', 'div'); u.title = o.title; for (const x of L) { const b = x.nextElementSibling, t = b.nextElementSibling; u.append(x, b, t); } G[G.length - 1].after(u);
+  }
+  /** "Wait for the drop" (1.83.3, the critique's finding 4: at arm's length the row said Under 21.5): the line to wait for is the big one — "Wait for Under 27.5 or higher · 86%" —, the one there is now small under it: "now Under 21.5, 20%". The row's own words for it stay in the page. */
+  function lkWaits(B) {
+    for (const r of B.querySelectorAll('.watch.scalp:not(.done) .wrow')) {
+      const to = r.querySelector('.why .wto'), m = to && /at ((?:Over|Under) [\d.]+) or (higher|lower)$/.exec(to.textContent), b = [...r.children].find(x => x.tagName === 'B'), p = b && b.nextElementSibling, w = to && to.parentNode; if (!m || !p || !/^[cg]-/.test(p.className)) continue;
+      const t = to.nextSibling, c = t && t.nodeType === 3 ? /\((\d+%)\)/.exec(t.data) : null, f = lkE('lkwf', 'div'), o = lkE('lkwo', 'div'), x = lkE('lkx', 'i'), nw = p.nextElementSibling, pv = to.previousSibling; f.append('Wait for ', lkE('', 'b', m[1]), lkE('dim', 'span', ` or ${m[2]}${c ? ` · ${c[1]}` : ''}`));
+      if (pv && pv.nodeType === 3 && / · $/.test(pv.data)) lkX(pv.splitText(pv.data.length - 3)); to.before(x); while (x.nextSibling) x.append(x.nextSibling); b.before(f, o); if (nw && nw.textContent === 'now') o.append(nw, ' '); o.append(b, ', ', p); if (![...w.childNodes].some(n => n !== x && !(n.classList && n.classList.contains('lkx')) && /\S/.test(n.textContent))) w.classList.add('lkoff');
+    }
   }
   /** Team picks: the reading's own sentence and its projected total, one card. */
   function lkLead(B) { const L = B.querySelector(':scope > .lead'), n = L && L.nextElementSibling; if (!L) return; const c = lkE('lkcd', 'div'); L.before(c); c.append(L); if (n && /^Projected total/.test(n.textContent)) c.append(n); }
@@ -51730,10 +51805,12 @@ Answer with the JSON object described by the response format.`;
     const part = (w, f) => { try { f(); } catch (e) { noteOnce(`${w} could not be laid out`, errLine(e)); } }; lkFaces.n = {};
     part('The live line', () => lkLive(B)); part('The tiles', () => { lkTiles(B); lkMade(B); }); for (const c of B.querySelectorAll('.mbbox > .mbr > .conf')) lkCh(c); lkDot(B.querySelector(':scope > .prd > .h > span'));
     { const n = [...B.querySelectorAll(':scope > .warn.note')].find(x => /^The score has moved since/.test(x.textContent)); if (n) { const t = n.firstChild, i = t.data.indexOf(' — '), f = B.querySelector(':scope > .tabs'), on = exOn('z:moved'); n.classList.add('lkmv'); if (i > 0 && !on) lkX(t.splitText(i)); n.dataset.act = 'exFold'; n.dataset.k = 'z:moved'; n.setAttribute('role', 'button'); n.setAttribute('aria-expanded', on); if (f) f.before(n); } } // (one amber line above the tabs; the rest of its sentence a tap away)
+    part('The first screen', () => lkTop(B)); // (1.83.3)
     { const n = [...B.querySelectorAll(':scope > .small.msg')].find(x => /^Each pick below the panel can settle|^Claude|^Reviews are paused|^Real didn't answer for the game|^The game was suspended/.test(x.textContent) && x.nextElementSibling && (x.nextElementSibling.matches('.agr,.headline') || x.previousElementSibling?.matches('.live.fin'))), h = n && B.querySelector(':scope > .headline'); if (h && n.compareDocumentPosition(h) & 4) { const L = view.tab === 'results' && B.querySelector(':scope > .lead'); if (L) L.after(n); else h.after(n); } } // (at a final: what the marks mean and where the review stands, with the result — not above it)
     if (view.tab === 'results') part('The results', () => { lkRes(B); lkTables(B); }); if (view.tab === 'players') part('The tables', () => { lkTables(B); for (const c of B.querySelectorAll('.wit .conf')) lkCh(c); });
     if (view.tab === 'sgp') part('The combos', () => lkCombos(B)); if (view.tab === 'polls') part('The polls', () => lkPolls(B));
-    if (view.tab === 'team' || view.tab === 'props') part('The cards', () => { for (const c of B.querySelectorAll(':scope > .wat > .wcard')) { const h = lkK(c, 'wh'), p = lkK(h, 'conf'), t = lkK(c, 'trk'); c.classList.add('pk'); if (view.tab === 'props') lkK(h, 'lbl').classList.add('nm'); if (p) lkCh(p); if (t) lkTrk(t); } if (view.tab === 'team') lkLead(B); for (const r of B.querySelectorAll('.row')) if (!r.closest('.sgp')) lkRow(r, view.tab === 'props'); lkGroups(B); }); for (const g of B.querySelectorAll('.lg[data-k="margin"]')) lkNl(g);
+    if (view.tab === 'team' || view.tab === 'props') part('The cards', () => { for (const c of B.querySelectorAll(':scope > .wat > .wcard')) { const h = lkK(c, 'wh'), p = lkK(h, 'conf'), t = lkK(c, 'trk'); c.classList.add('pk'); if (view.tab === 'props') lkK(h, 'lbl').classList.add('nm'); if (p) lkCh(p); if (t) lkTrk(t); } if (view.tab === 'team') lkLead(B); const was = !!cur.game && (isLive(cur.game) || playedOut(cur.game)); for (const r of B.querySelectorAll('.row')) if (!r.closest('.sgp')) { if (was && (!r.classList.contains('lbr') || r.querySelector('.pick > .asr'))) lkAsRead(r); lkRow(r, view.tab === 'props'); } lkGroups(B); lkFirst(B); if (view.tab === 'team') lkWaits(B); }); for (const g of B.querySelectorAll('.lg[data-k="margin"]')) lkNl(g);
+    part('The plain words', () => { lkPaces(B); lkDrives(B); });
   }
   /** The Polls tab: a card a poll, the crowd's split as neutral bars; a chance the panel itself gives Real's line, with its ring. */
   function lkPolls(B) {
@@ -51748,8 +51825,9 @@ Answer with the JSON object described by the response format.`;
     for (const b of B.querySelectorAll('.best')) { const rs = b.querySelectorAll(':scope > .row > .rk'); if (!rs.length) continue; b.classList.add('lktp'); for (const k of rs) k.nextElementSibling.prepend(k); }
     const tl = B.querySelector(':scope > .lbtal'), hit = B.querySelector(':scope > .lbhit:not(.lblost)');
     if (tl) { const t0 = tl.firstChild; if (t0 && t0.nodeType === 3 && t0.data.startsWith('So far: ')) { t0.splitText(8); lkX(t0); } if (hit) { const on = exOn('z:won'); tl.dataset.act = 'exFold'; tl.dataset.k = 'z:won'; tl.setAttribute('role', 'button'); tl.setAttribute('aria-expanded', on); tl.title = on ? 'Hide the won picks' : 'The won picks'; tl.classList.add('lkgo'); if (!on) hit.classList.add('lkoff'); tl.after(hit); } }
-    const h = B.querySelector('.lktp > .h') || B.querySelector('.cat'), ex = [B.querySelector(':scope > .ckey'), B.querySelector(':scope > .lbhead')].filter(Boolean);
-    if (h && ex.length) { const on = ex.some(e => e.querySelector('.exb[aria-expanded="true"]')); if (!on) for (const e of ex) e.classList.add('lkoff'); const q = lkE('lkq', 'button', '?'); q.dataset.act = 'lkHelp'; q.dataset.on = on ? 1 : 0; q.setAttribute('aria-expanded', on); q.title = on ? 'Hide what this means' : 'What the list and its buttons mean'; h.append(q); }
+    const h = B.querySelector('.lktp > .h') || B.querySelector('.cat') || B.querySelector(':scope > .lmsw'), ex = [B.querySelector(':scope > .ckey'), B.querySelector(':scope > .lbhead')].filter(Boolean);
+    // (1.83.3: shut until he taps the "?", at the first look too — they stood between him and the first card; a tab with no heading has it beside its switch)
+    if (h && ex.length) { const on = !!(view.exOpen && view.exOpen.lb); if (!on) for (const e of ex) e.classList.add('lkoff'); const q = lkE('lkq', 'button', '?'); q.dataset.act = 'lkHelp'; q.dataset.on = on ? 1 : 0; q.setAttribute('aria-expanded', on); q.title = on ? 'Hide what this means' : 'What the list and its buttons mean'; h.append(q); }
   }
   /* ---- the pages beside the game's: ⚙, 📈, 🔧, no key, your slip, the picker, a list, your lists ---- */
   /** A fold's button: `els` shown only while it is open (this tab's own memory, view.exOpen). */
@@ -51861,16 +51939,23 @@ Answer with the JSON object described by the response format.`;
   /** "1-2 at home": a record never broken across two lines. */
   function lkNw(e) { const F = x => (x.nodeType === 3 ? [x] : [...x.childNodes].flatMap(F)); for (let t of F(e)) for (let m; (m = /[+−-]?\d+-\d+(?:-\d+)?/.exec(t.data));) { const a = m.index ? t.splitText(m.index) : t, z = a.splitText(m[0].length), s = lkE('nwr'); a.replaceWith(s); s.append(a); t = z; } }
   /** A row of the list: its game; on the night board its legs at the right; in the full view the winner now there and the reading's call on a line of its own. */
+  /** A row's leg by its name (1.83.3): "Over 199.5 92%"; of more, the least likely one — "3 legs · lowest Under 8.5 71%" —, what is settled before it. Its colour only while its chance is the one now (or its game hasn't begun): else grey, "as read". The count as written stays in the page. */
+  function lkLow(q, board) {
+    const d = q.dataset, t = board ? q.title : q.textContent, nw = d.n !== '0', o = +d.o, all = +(/(\d+) legs?/.exec(t) || [0, 1])[1], set = [...t.matchAll(/\d+ (?:[✓✗=]|void)/g)].map(m => m[0]), x = lkE('lkx', 'i'), w = lkE('lkln'), num = lkE(nw ? confClass(+d.p) : 'lkwas', 'em', `${d.p}%`);
+    x.append(...q.childNodes); q.append(x, w); const nm = lkE('lkl0', 'span', d.leg), bad = /⚠/.test(x.textContent) ? ' ⚠' : '', more = o > 1 ? `${set.length ? `${o} open` : `${all} legs`}` : '';
+    if (board) { w.append(nm, ' ', num); const u = [more ? `lowest of ${more}` : '', ...set].filter(Boolean).join(' · '), k = d.n === '1' ? 'now' : nw ? '' : 'as read'; if (bad) w.append(lkE('under', 'span', bad)); if (u || k) q.append(lkE('small dim lkd2', 'span', [k, u].filter(Boolean).join(' · '))); return; }
+    w.append(`${x.textContent.trim()[0]} ${[...set, more].filter(Boolean).join(' · ')}${set.length || more ? ' · ' : ''}${more ? 'lowest ' : ''}`, nm, ' ', num); if (!nw) w.append(lkE('dim', 'span', ' as read')); if (bad) w.append(lkE('under', 'span', bad));
+  }
   function lkGrow(r, days, solo) {
     const p = lkK(r, 'pick'), l = p && lkK(p, 'lbl'), b = l && l.firstElementChild, w = l && l.lastElementChild; if (!b || b.tagName !== 'B') return false; const el = b.firstElementChild || b, k = r.querySelector('[data-act="multiRow"]')?.dataset.k || ''; if (!k) return false;
     const i = k.indexOf(':'); r.classList.add('lkg'); r.dataset.l = el.textContent; lkGame(el, k.slice(0, i), k.slice(i + 1), days); if (w !== b) lkWhere(w, solo); const s = l.nextElementSibling; if (!s || s.tagName !== 'SPAN') return true;
-    if (r.classList.contains('mxb')) { s.classList.add('lkgg'); const q = s.querySelector('[data-act="multiLg"]'); if (q) { const n = /^(\d+ legs?)(.*?) — tap/.exec(q.title), o = n && /(\d+ (?:open|to settle))/.exec(n[2]); if (q.querySelector('[data-now]')) q.append(lkE('lkwn dim', 'span', ' now')); if (n) q.append(lkE('small dim lkd2', 'span', o ? o[1] : n[1])); } return true; }
+    if (r.classList.contains('mxb')) { s.classList.add('lkgg'); const q = s.querySelector('[data-act="multiLg"]'); if (q && q.dataset.leg) { lkLow(q, true); return true; } if (q) { const n = /^(\d+ legs?)(.*?) — tap/.exec(q.title), o = n && /(\d+ (?:open|to settle))/.exec(n[2]); if (q.querySelector('[data-now]')) q.append(lkE('lkwn dim', 'span', ' now')); if (n) q.append(lkE('small dim lkd2', 'span', o ? o[1] : n[1])); } return true; }
     if (s.querySelector('.mxst')) { const g = l.querySelector('.lkgi'); s.classList.add(g ? 'lkgq' : 'lkgg'); if (g) g.append(s); for (const e of [...r.children]) if (e !== p) lkNw(e); return true; }
     const x = lkE('lkgx', 'div'), nw = [...s.children].find(e => e.matches('.dim.small') && /^· now /.test(e.textContent)), lg = [...r.children].find(e => e.matches('.why') && e.firstElementChild && e.firstElementChild.dataset.act === 'multiLg');
     if (nw) { const t = nw.firstChild, y = t.splitText(6), f = lkE('small dim'), c = lkE('', 'b'); t.splitText(2); const z = t.nextSibling; lkX(t); z.before(f); f.append(z); y.before(c); c.append(...[...nw.childNodes].filter(n => n === y || (c.compareDocumentPosition(n) & 4))); nw.className = 'lkgg'; l.after(nw); }
     { // (the sides are on the row: the projected score without their names, and "4 legs" out of a count that says more — so the two fit on one line)
       const j = s.querySelector('.psc'), K = j ? [...j.children] : [], t = K.length === 2 ? K[0].nextSibling : null, m = t && t.nodeType === 3 && /^ (\S+)–(\S+) $/.exec(t.data); if (m) { j.title = j.textContent; const a = t.splitText(1), d = a.splitText(m[1].length), z = d.splitText(1), w = z.splitText(m[2].length), q = lkE('lkx', 'i'), u = lkE('lkx', 'i'); q.append(...K[0].childNodes, t); K[0].append(q, a); u.append(w, ...K[1].childNodes); K[1].append(z, u); }
-      const b = lg && lg.querySelector('[data-act="multiLg"]'), v = b && b.firstChild, w = v && /^([▸▾] )(\d+ legs · )(?=.* · )/.exec(v.data || ''); if (w) { const h = v.splitText(w[1].length); h.splitText(w[2].length); lkX(h); } for (let y = b && b.lastChild, m; y && y.nodeType === 3 && (m = /(\d+)%/.exec(y.data));) { const c = lkE(confClass(+m[1])), z = y.splitText(m.index); y = z.splitText(m[0].length); z.replaceWith(c); c.append(z); } // (each chance in its own colour; the rest is the link)
+      const b0 = lg && lg.querySelector('[data-act="multiLg"]'), b = b0 && b0.dataset.leg ? null : b0, v = b && b.firstChild; if (b0 && !b) lkLow(b0, false); const w = v && /^([▸▾] )(\d+ legs · )(?=.* · )/.exec(v.data || ''); if (w) { const h = v.splitText(w[1].length); h.splitText(w[2].length); lkX(h); } for (let y = b && b.lastChild, m; y && y.nodeType === 3 && (m = /(\d+)%/.exec(y.data));) { const c = lkE(confClass(+m[1])), z = y.splitText(m.index); y = z.splitText(m[0].length); z.replaceWith(c); c.append(z); } // (each chance in its own colour; the rest is the link)
     }
     x.append(s); if (lg) x.append(lg); p.after(x); return true;
   }
@@ -51908,7 +51993,7 @@ Answer with the JSON object described by the response format.`;
     while (e.firstChild && e.firstChild.nodeType === 3 && !/\S/.test(e.firstChild.data)) e.firstChild.remove(); c.className = 'lkar'; e.prepend(as, c);
   }
   function lkCards(B, G) {
-    const on = new Set((G || []).filter(g => +g.start > 0 && +g.start <= Date.now()).map(g => g.label)); for (const c of B.querySelectorAll('.best>.row>.pick>.conf')) lkLegC(c, on);
+    const on = new Set((G || []).filter(g => +g.start > 0 && +g.start <= Date.now()).map(g => g.label)); for (const c of B.querySelectorAll(':is(.best,.mxlg)>.row>.pick>.conf')) lkLegC(c, on);
     for (const s of B.querySelectorAll('.best>.row>.pick>.lbl>.small')) if (/^· /.test(s.textContent)) { lkDot(s); s.classList.add('lkcs'); }
     for (const c of B.querySelectorAll('.best.sgp')) lkSgp(c); for (const e of B.querySelectorAll(':scope > .sec > .dim,:scope > .best:not(.sgp) > .h > span')) lkDot(e);
     for (const b of B.querySelectorAll(':scope > .best:not(.sgp,.mxp)')) { b.classList.add('lktp'); for (const r of b.querySelectorAll(':scope > .row')) { lkRow(r, false); const k = lkK(r, 'rk'); if (k) k.nextElementSibling.prepend(k); } }
@@ -51972,7 +52057,7 @@ Answer with the JSON object described by the response format.`;
     if (a && /^hm[A-Z]/.test(a)) return hmAct(a, t); if (a === 'icGo' || a === 'icX') return icTap(a, t); // (1.81.0: the main screen's; what was told while folded)
     if (view.sx && a !== 'dup' && t.closest && t.closest('.head') && sxCover(a)) return; // (🎯, a list or the slip from the head: 🔍 set aside — 1.74.0, #116)
     if (a && /^gl[A-Z]/.test(a)) { glAct(a, t); return; } // (1.49: the games list)
-    if (a === 'tile') { const k = String(t.dataset.k || ''), hl = ui.body.querySelector('.headline.lkh'); if (hl && k) { lkOpenMem.set(cur.key || '', { ...(lkOpenMem.get(cur.key || '') || {}), tap: k }); lkOpenSet(hl, k); } return; } // (1.82.0: one of the three cells — its tile opens, nothing is drawn again; kept for the game, this tab)
+    if (a === 'tile') { const k = String(t.dataset.k || ''), hl = ui.body.querySelector('.headline.lkh'); if (hl && k) { const shut = !t.dataset.full && t.classList.contains('on'); lkOpenMem.set(cur.key || '', { ...(lkOpenMem.get(cur.key || '') || {}), tap: k, shut }); lkOpenSet(hl, shut ? '' : k); } return; } // (1.82.0: one of the three cells — its tile opens, nothing is drawn again; kept for the game, this tab; 1.83.3: the lit one shuts it)
     if (a === 'lkFind') { const on = !lkFindOn(); view.lkFind = on; if (!on && view.find) { view.find = ''; render(); return; } findBar(true); lkBar(); fitBody(); if (on && ui.findIn && ui.findIn.focus) ui.findIn.focus(); return; } // (1.82.0: "Find" — its box opened or put away, his choice kept for the tab)
     if (a === 'lkHelp') { const on = t.dataset.on === '1'; view.exOpen = { ...(view.exOpen || {}), lb: !on }; try { gs(EX_KEEP, { ...(gv(EX_KEEP, {}) || {}), chips: on ? 0 : 1 }); } catch { /* the list's own words still open */ } render(); return; } // (1.82.0: "?" — both explainers, kept as their own buttons keep them)
     if (a === 'prdRow') { const k = String(t.dataset.k || ''); if (k) { const was = typeof t.getAttribute === 'function' && t.getAttribute('aria-expanded') === 'true'; view.prdOpen = { ...(view.prdOpen || {}), [k]: !was }; render(); } return; } // (1.70.12 (p) stage 2c: a Periods box row's cards, tab memory)
@@ -57234,7 +57319,7 @@ Answer with the JSON object described by the response format.`;
         const txt = ky(shownText(x.t, x.isProp, namesOf(x.rec)), x.rec), c = shownConf(x.t), st = x.st;
         const now = st && !st.done ? Math.max(1, Math.min(99, Math.round(st.p * 100))) : null;
         const mark = st && st.done ? `<span class="d2m ${st.done === 'won' ? 's-won' : st.done === 'lost' ? 's-lost' : ''}">${st.done === 'won' ? '✓' : st.done === 'lost' ? '✗' : '='}</span>` : '';
-        const pct = now != null ? `<span class="conf ${confClass(now)}" title="Its chance now (read at ${c}%)">${now}%</span>` : `<span class="conf ${confClass(c)}" title="As read">${c}%</span>`;
+        const pct = now != null ? `<span class="conf ${confClass(now)}" title="Its chance now (read at ${c}%)">${now}%</span>` : `<span class="conf ${confClass(c)}" title="As read"${g && (isLive(g) || playedOut(g)) ? ' data-was' : ''}>${c}%</span>`;
         return `<div class="d2r">${mark}<span class="d2t">${sxWayLeg(txt, x.t, x.isProp, x.rec, !!x.t.promoted, key)}</span>${pct}</div>${st && st.txt ? `<div class="d2l dim small">${esc(clip(st.txt, 120))}</div>` : ''}`;
       }).join('') : `<div class="msg dim">No ${tab === 'props' ? 'prop' : 'team pick'} at your bar in its newest reading.</div>`;
     }
@@ -57267,7 +57352,7 @@ Answer with the JSON object described by the response format.`;
       d2Sig = sig;
       const hd = d2Root.querySelector('.head'), bd = d2Root.querySelector('.body'), x = d2Root.querySelector('.d2x');
       if (hd.innerHTML !== h.head) hd.innerHTML = h.head;
-      const sc = bd.scrollTop; if (x.lkh !== h.body) { x.innerHTML = x.lkh = h.body; for (const c of x.querySelectorAll('.d2r > .conf')) lkCh(c); } bd.scrollTop = sc;
+      const sc = bd.scrollTop; if (x.lkh !== h.body) { x.innerHTML = x.lkh = h.body; for (const c of x.querySelectorAll('.d2r > .conf')) if (c.dataset.was != null) { c.classList.add('lkno'); c.after(lkE('dim small', 'span', 'as read')); } else lkCh(c); } bd.scrollTop = sc;
     } catch (e) { noteOnce('The second panel could not be drawn', errLine(e)); }
   }
 
@@ -58772,13 +58857,24 @@ Answer with the JSON object described by the response format.`;
     const warn = op.some(x => x.lv && !x.lv.done && Number.isFinite(x.lv.pct) && (+x.l.c || 0) - x.lv.pct >= MX_DZ_WARN);
     return [`${L.length} leg${L.length === 1 ? '' : 's'}`, n('won') ? `${n('won')} ✓` : '', op.length ? `${op.length} open${nums.length ? ` ${nums.slice(0, 3).map(v => `${v}%`).join(' · ') /* (1.70.10, the reviews' U14: each chance with its %) */}${nums.length > 3 ? ' …' : ''}` : ''}${warn ? ' ⚠' : ''}` : '', n('lost') ? `${n('lost')} ✗` : '', n('push') ? `${n('push')} =` : '', n('void') ? `${n('void')} void` : ''].filter(Boolean).join(' · ');
   }
+  /** (1.83.3, the critique's finding 2: "1 leg · 1 open 92%" five rows running named none of them) The game's open leg to look at first — the
+   *  least likely one as things stand —, on the row's button for the look (lkLow): its words (a whole game's total or spread by its line alone), its
+   *  chance, whether that is the one now (else as read, once the game has begun) and how many are open. None at a final or with nothing open. */
+  function mxLowAt(L, g, games, fin) {
+    try {
+      if (fin) return ''; const O = L.map(l => ({ l, ...mxLegSt(l, games) })).filter(x => x.v === 'open'), begun = +g.start > 0 && +g.start <= Date.now();
+      const P = O.map(({ l, lv }) => (lv && Number.isFinite(lv.pct) ? { l, p: lv.pct, n: 1 } : lv && (lv.nf || lv.rv || lv.lv) ? null : { l, p: Math.round(l.c), n: begun ? 0 : 2 })).filter(Boolean).sort((a, b) => a.p - b.p || b.n - a.n)[0]; if (!P) return '';
+      const l = P.l, own = !l.isProp && /^(?:(?:game )?total(?: (?:points|goals|runs|games))?|(?:point )?spread|(?:puck|run) line)(?: \((?:alt|alternate|alternative)\))?$/i.test(String(l.t.market || '').trim()), w = own ? ky(teamPickTxt(l.t, l.alt, namesOf(g.rec)), g.rec) : mxLegWords(l, games);
+      return ` data-leg="${esc(lnMinus(w))}" data-p="${P.p}" data-n="${P.n}" data-o="${O.length}"`;
+    } catch { return ''; }
+  }
   /** (review of 1.68.0 (c): the row counted every leg at the bar while Legs in danger, its alert, "On now" and the tally counted the legs the
    *  list shows — one ⚠ in the row was in none of them) shown: the legs the list shows (its best picks and its combos' legs — mxLegsOf), the
    *  one set of them all; a game with none of them has no line. */
   function mxLgHtml(s, g, gi, shown, games, fin = false) {
     const L = g && g.rec ? mxLgOf(shown, gi) : []; if (!L.length) return '';
     const on = mxLgOn(s, g);
-    return `<div class="why small"><button class="lnk" data-act="multiLg" data-k="${esc(g.key)}" aria-expanded="${on}" title="This game's legs in the list's best picks and combos — tap for each one">${on ? '▾' : '▸'} ${esc(mxLgTxt(L, games, fin))}</button></div>${on ? mxLgRows(L, games) : ''}`;
+    return `<div class="why small"><button class="lnk" data-act="multiLg" data-k="${esc(g.key)}" aria-expanded="${on}"${mxLowAt(L, g, games, fin)} title="This game's legs in the list's best picks and combos — tap for each one">${on ? '▾' : '▸'} ${esc(mxLgTxt(L, games, fin))}</button></div>${on ? mxLgRows(L, games) : ''}`;
   }
   /** The legs as dots: ✓ / ✗ / = / –, an open one its chance now (else as read) in its grade's colour. */
   function mxDotsHtml(L, games, fin = false) {
@@ -58802,7 +58898,7 @@ Answer with the JSON object described by the response format.`;
     // (review of 1.68.0 (c): a game not read showed its state alone — no step, no "Try again" for a failed reading, no free look: as its full row)
     const unread = mxStateHtml(g, '', 'dim small'); // (1.70.10 d: the full row's tag)
     let fl = ''; if (!g.rec && !fin) { try { const x = flLine(g, !!nw && (nw.st === 'live' || nw.st === 'started')); fl = x ? `<div class="why small dim">${esc(x)}</div>` : ''; } catch { fl = ''; } }
-    const dots = L.length && !warm ? `<button class="lnk" data-act="multiLg" data-k="${esc(g.key)}" aria-expanded="${on}" title="${esc(mxLgTxt(L, games, fin))} — tap for each leg">${mxDotsHtml(L, games, fin)}</button>` : g.rec ? (warm ? '' : '<span class="dim small" title="no leg of this game is in the list\'s best picks or combos">no legs in the list</span>') : unread;
+    const dots = L.length && !warm ? `<button class="lnk" data-act="multiLg" data-k="${esc(g.key)}" aria-expanded="${on}"${mxLowAt(L, g, games, fin)} title="${esc(mxLgTxt(L, games, fin))} — tap for each leg">${mxDotsHtml(L, games, fin)}</button>` : g.rec ? (warm ? '' : '<span class="dim small" title="no leg of this game is in the list\'s best picks or combos">no legs in the list</span>') : unread;
     return `<div class="row mxb"><div class="pick"><span class="lbl"><b>${mxLbl(g) || esc(g.label)}</b><span class="${mxLvCls(nw)}">${esc(MULTI_TAG[g.sport] || g.sport)}${when ? ` · ${when}` : ''}</span></span><span>${dots}${cut ? ' <span class="dim small">· left out of the combos</span>' : ''}</span><button class="lnk" data-act="multiRow" data-k="${esc(g.key)}" aria-expanded="${rOpen}" title="This game's own actions — open it on Real, leave it out of the combos, remove it" style="margin-left:6px">⋯</button></div>${fl}${on && L.length && !warm ? mxLgRows(L, games) : ''}${rOpen ? mxRowHtml(g, s, cut) : ''}</div>`;
   }
   /** The intro shown in full: always but on the night board, where it is once it has been shown (MX_IV_MS from its first showing — kept on the list), or by your tap. */
