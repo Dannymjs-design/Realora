@@ -258,6 +258,11 @@ V('home-quiet', 'hm', '(1.80.0) A day with no game: his saved lines\' next games
 V('home-search', 'hm', '(1.80.0) The field tapped: tonight\'s games off the same list, the saved pages.', true);
 V('home-behind', 'hm', '(1.80.0) A line on a long run opened: the chart\'s page says it is one, and what was behind it.', true);
 V('home-wide', 'hm', '(1.80.0) The main screen at 780 px, in two columns.', false);
+V('home-began', 'hm', '(1.80.0) Two games began while it stood open: nothing moved; a line in the head, "2 games on · show", is his to tap.', true);
+V('home-told', 'hm', '(1.80.0) What was told while the panel was folded, a line each at its top: a reading that is in, an alert; × puts one away.', true);
+V('home-results', 'hm', '(1.80.0) The night over: the final tiles, his saved lines with what each came to and the side it fell.', true);
+V('home-results-combo', 'hm', '(1.80.0) The same, further down: the combo\'s legs with their numbers.', true);
+V('home-last', 'hm', '(1.80.0) The next morning: Last night, each saved line and each leg of the combo with its number and side.', true);
 V('edge-settings', 'edg', '(1.81) ⚙: the ★ lines sent to the owner\'s own server for alerts on their phone — the switch, what is sent, where it stands.', true);
 V('edge-stars', 'edg', '(1.81) "Your bets on this game" with a line that server can\'t count, and how many are on the phone.', true);
 
@@ -418,13 +423,13 @@ async function fndScenario(B, device) {
 async function hmScenario(B, device) {
   const desk = device === 'desktop', NOW = '2026-12-23T23:02:00Z', LIVE = '2026-12-24T00:52:00Z', fx = FX.makeGame({ sport: 'nba', id: 880401, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0: Date.parse(NOW) + HOUR });
   const at = async (now, o, views) => {
-    if (!views.some(([n]) => wanted(n, device))) return; const W = EV.evening({ ...o, now }), S = await H.session(B, { device, games: [fx], store: { settings: { ...SETTINGS, auto: false }, sxSaved: EV.saved(W, { quiet: !!o.none }), ...EV.kept(o, ['2026-12-22T22:30:00Z', ...(now === LIVE ? ['2026-12-23T22:50:00Z'] : [])]), ...(o.store || {}) } }); S.evening = W; S.home = true; if (desk) S.rail = 'dark';
+    if (!views.some(([n]) => wanted(n, device))) return; const W = EV.evening({ ...o, now }), S = await H.session(B, { device, games: [fx], store: { settings: { ...SETTINGS, auto: false }, sxSaved: EV.saved(W, { quiet: !!o.none }), ...EV.kept(o, ['2026-12-22T22:30:00Z', ...(Date.parse(now) >= Date.parse(LIVE) ? ['2026-12-23T22:50:00Z'] : [])]), ...(o.store || {}) }, ...(o.speed ? { speed: o.speed } : {}) }); S.evening = W; S.home = true; if (desk) S.rail = 'dark';
     const q = sel => H.has(S.page, sel), tap = async sel => { if (!(await H.click(S.page, sel))) console.log(`   (the main screen: ${sel} not found)`); await H.sleep(700); };
     try {
       await S.open(fx, Date.parse(now) - Date.now()); const btn = () => S.page.evaluate(() => { const b = document.getElementById('real-predictor-button'); const e = b && b.shadowRoot && b.shadowRoot.querySelector('.b'); if (e) e.click(); return !!e; });
       if (!(await H.until(() => (desk ? btn() : H.inRoot(S.page, r => { const h = r.querySelector('.wrap.shut .head'); if (h) h.click(); return !!h; })), 20000))) console.log('   (the main screen: no button to open it by)');
       if (!(await H.until(() => H.inRoot(S.page, r => !!r.querySelector('[data-view="hm"]') && !r.querySelector('.hmp') && !r.querySelector('.hmr.sk')), 40000))) console.log('   (the main screen: not whole in 40 s)'); await H.sleep(1500);
-      for (const [n, f, scroll] of views) { if (f) await f(tap, S, q); await capture(S, n, { wait: 700, ...(scroll ? { scroll } : {}) }); }
+      for (const [n, f, scroll] of views) { if (f) await f(tap, S, q, W); await capture(S, n, { wait: 700, ...(scroll ? { scroll } : {}) }); }
     } finally { await S.close(); }
   };
   await at(NOW, {}, [['home-tonight'], ['home-lines', null, /^Lines tonight/], ['home-combo', null, /^Today's combo/]]);
@@ -435,6 +440,11 @@ async function hmScenario(B, device) {
   await at(NOW, {}, [['home-behind', async (tap, S, q) => { await tap('[data-act="hmQk"][data-v="long"]'); await tap('.hmr.ln'); await H.until(() => q('.hmbh'), 20000); await H.sleep(800); }, /^Behind the run/]]);
   await at('2026-12-23T18:05:00Z', { none: 1 }, [['home-quiet']]);
   if (desk) await at(NOW, { store: { 'hm:o': { wide: true } } }, [['home-wide']]);
+  await at('2026-12-23T23:59:45Z', { speed: [['HM_LIST_GO = 60e3', 'HM_LIST_GO = 8e3']] }, [['home-began', async (tap, S, q, W) => { W.when(Date.parse('2026-12-24T00:04:00Z')); if (!(await H.until(() => q('.hmon'), 60000))) console.log('   (the main screen: no word of the games that began)'); await H.sleep(800); }]]);
+  await at(NOW, { speed: [['  function icSaid(title, text) {', '  window.__icHear = (...x) => icHear(...x);\n  function icSaid(title, text) {']] }, [['home-told', async (tap, S) => { const flip = () => (desk ? S.page.evaluate(() => { document.getElementById('real-predictor-button').shadowRoot.querySelector('.b').click(); }) : H.inRoot(S.page, r => { const h = r.querySelector('.wrap.shut .head') || r.querySelector('.head [data-act="toggle"]') || r.querySelector('.head'); h.click(); return true; })); await flip(); await H.sleep(500); await S.page.evaluate(() => { for (const x of [['wx|nba:880401|w1|dn|1', 'a line you watch fell under your bar', 'Isaac Jansen Total Points Over 24.5 — 57% now (your bar 60%) · RIV @ LKP'], ['ln|nba:880401|x', 'late news', 'RIV @ LKP: Mateo Barlow is now out'], ['rd|nba:880401|1', 'a reading is ready', 'RIV @ LKP: LKP 61% · 4 picks at your bar']]) window.__icHear(...x); }); await H.sleep(300); await flip(); await H.sleep(900); }]]);
+  const all = (S, k) => H.until(() => H.inRoot(S.page, (r, k) => { const L = [...r.querySelectorAll(`[data-hmp="${k}"] ${k === 'cb' ? '.l small' : '.hmr'}`)]; return L.length > 0 && L.every(x => /it$|play$/.test(x.innerText.trim())); }, k), 90000);
+  await at('2026-12-24T04:40:00Z', {}, [['home-results', (tap, S) => all(S, 'sv')], ['home-results-combo', (tap, S) => all(S, 'cb'), /^Today's combo/]]);
+  await at('2026-12-24T15:05:00Z', {}, [['home-last', null, /^Last night/]]);
 }
 /** (1.81) The ★ lines told on the phone: the owner's own server stood in for (harness.js, S.edgeCant: which lines it says it can't count) and never asked for real. */
 async function edgScenario(B, device) {
