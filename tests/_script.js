@@ -62,6 +62,6 @@ function check(what, ok, got) {
   console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${got !== undefined ? ` → ${typeof got === 'string' ? got : JSON.stringify(got)}` : ''}`);
 }
 /** Prints the tally and makes the process fail when anything was wrong. */
-function done() { finished = true; console.log(`${checks} checks, ${wrong} wrong`); if (wrong) process.exitCode = 1; }
+function done() { finished = true; console.log(`${checks} checks, ${wrong} wrong`); if (wrong) process.exitCode = 1; const t = setTimeout(() => process.exit(), 3000); if (t.unref) t.unref(); /* (1.83.9: a test that hands the script its own timers was kept alive for five minutes by the script's longest one: 310 s for v17010d_unit, 2 s of them its own) */ }
 
 module.exports = { ccFlat, load, check, done };
