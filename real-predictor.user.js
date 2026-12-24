@@ -1452,12 +1452,35 @@
   async function realGetRaw(path, o = {}) {
     const fx = o && o.fixed ? fixWant(path, o.fixed) : null; // (1.70.8: an answer that can't change, read once a tab — fixMem)
     if (fx) { const h = fixGet(path); if (h !== undefined) return h; } // (a landed whole answer kept — never a read under way: two asks of a path at once are two reads, as 1.70.5's)
-    const b = await realGetRaw0(path, o);
+    const raw = await realGetRaw0(path, o), b = nflNet(path, raw); // (1.82.0: an NFL side's total yards, net of the sacks — for every reader)
     if (fx) fixSet(path, o.fixed, b);
     else fixSeen(path, b); // (review of the reads, F2: a read of a kept path without `fixed` — the review, settleGame, a final read, the screen's box — replaces the kept copy when whole, else drops it)
     try { hmHear(path, b); } catch { /* only listening (1.81.0: a reading's lines of a game, a day list — the main screen doesn't ask for them again) */ }
-    if (!o || o.noKeep !== true) raSee(path, b); try { ejSee(path, b); } catch { /* only listening (1.70.0 (d) D1) */ } return b;
+    if (!o || o.noKeep !== true) raSee(path, raw); try { ejSee(path, b); } catch { /* only listening (1.70.0 (d) D1) */ } return b;
   }
+  /* 1.82.0 — the NFL's total yards. Real's team box gives two yardages of one side that don't agree: `ruyds` and `pyds` are the official, net
+   * ones (a sack's lost yards off the passing), `yds` ("Total yards") is their sum before the sacks come off — above it in 361 of 420 finished
+   * sides, never below, 15.6 yards a side on average and growing with the other side's sacks; in college they agree in 528 of 528. Every
+   * total-yards line, and Real's own season numbers (passing yards a game, yards a play), are net. So the total is made the sum of the two as
+   * a box comes in, at the only doors there are — realGetRaw (a game's `/stats`; a season's `/teamstretch/{id}/feed`, one side's boxes) and
+   * readLiveBox0's heard boxes (Real's page's, its socket's) — and every reader has the one number: the tracker, the settling, the reading's
+   * averages, the review. The answer itself is never written to (a copy of the rows that change), Real's answers kept for a replay stay
+   * Real's own (raSee is handed `raw`), and the rule changes nothing the second time. Never a player's row: none is read here. */
+  const NFL_BOXES = /^\/games\/\d+\/sport\/nfl\/stats(?:\?|$)|^\/teamstretch\/\d+\/feed\?(?:.*&)?sport=nfl(?:&|$)/;
+  function nflNetRow(t) {
+    const L = t && Array.isArray(t.statValues) ? t.statValues : null; if (!L) return t;
+    const v = l => { const q = L.find(x => x && x.label === l), n = q && q.value !== null && q.value !== '' ? +q.value : NaN; return Number.isFinite(n) ? n : null; };
+    const y = v('yds'), r = v('ruyds'), p = v('pyds'); if (y == null || r == null || p == null || y === r + p) return t;
+    return { ...t, statValues: L.map(q => { if (!q || q.label !== 'yds') return q; const o = { ...q }; for (const k of ['value', 'displayValue', 'headToHeadValue']) if (o[k] != null && +o[k] === y) o[k] = r + p; return o; }) };
+  }
+  function nflNetBox(b) {
+    try {
+      const at = b && b.gameBoxScore && Array.isArray(b.gameBoxScore.teamBoxScores) ? b.gameBoxScore : b && Array.isArray(b.teamBoxScores) ? b : null; if (!at) return b;
+      const rows = at.teamBoxScores.map(nflNetRow); if (rows.every((r, i) => r === at.teamBoxScores[i])) return b;
+      return at === b ? { ...b, teamBoxScores: rows } : { ...b, gameBoxScore: { ...at, teamBoxScores: rows } };
+    } catch { return b; }
+  }
+  const nflNet = (path, b) => (b && NFL_BOXES.test(path) ? nflNetBox(b) : b);
   /* 1.70.8 (multi) — the answers that can't change, read once a tab (the user, Dec 20 2026: "Add request deduplication and in-memory/session
    * caching (shared schedules, team boxes, static game metadata, and anything fetched redundantly across games or refresh cycles) while
    * keeping strict 120 ms read spacing and zero increase in rate-limit refusals"). A games list's games, the free look and a game gathered
@@ -5833,6 +5856,7 @@
     const result = { game, live, stats, players, posts, markets, comments, postComments, lineup, plays, teamIds, teamData, polls, history, deep, key: keyPlayers, feeds, whoIs,
       compare, teamFeeds: [awayFeed, homeFeed], teamSplits: { awayRoad, homeHome, awayL10, homeL10 }, predMarkets, splits, flow, extra, today, ...(std ? { std } : {}) };
     result.pollsAt = pollsAt; // (1.65.0 g)
+    fbTdAll(result); // (1.82.0: football's touchdowns by the points)
     stop(); // (1.28: never a cancelled read kept as this game's full read)
     if (!bg) memoPut({ key: `${sport}:${gameId}`, at: Date.now(), data: result });
     return result;
@@ -11057,7 +11081,7 @@
   function brief(d) { const it = briefGen(d); for (;;) { const r = saQuiet(() => it.next()); if (r.done) return r.value; } } // (1.70.1 (w2) re-review: the briefing run whole, as run()'s slices are — asBg —, reads no added-time board of Real's: only Real's own status words, as before)
   /** (1.61) …in slices: each `yield` is a place the reading may give the page back between two groups of sections (stepSlices). */
   function* briefGen(d) {
-    const { game } = d;
+    const { game } = d; fbTdAll(d); // (1.82.0)
     twinsSee([...(d.players?.players || []), ...(d.key || []), ...(d.stats?.playerBoxScores || [])]); // (1.64.1) players who share a name: a tag each
     const sport = game.sport;
     const solo = INDIVIDUAL.has(sport);
@@ -16510,7 +16534,7 @@ Answer with the JSON object described by the response format.`;
     if (st && (+st.games || 0) > (+L.games || 0)) { noteOnce('The learner kept its stored record', `${sport.toUpperCase()}: a copy with fewer graded readings (${+L.games || 0}, against ${+st.games || 0} stored) was not written over it`); return false; }
     if (st && +st.games > 0) { const b = gvTry(learnBakKey(sport)); if (b.ok && (!isRec(b.v) || (b.v.day !== today() && !(isRec(b.v.L) && +b.v.L.games > +st.games)))) gsOk(learnBakKey(sport), { at: Date.now(), day: today(), ver: VER, L: st }); } // (the day's first change: yesterday's record kept — never a smaller record over a bigger backup)
     const out = { ...L }; delete out.unread;
-    if (FG_FB.test(sport) && +L.fgV >= 1) out.fgK = fgPart(L, sport); // (1.79.0: what this build has learnt of football's field goals — fgErrDrop)
+    for (const R of LET_GO) if (R.sp.test(sport) && +L[R.v] >= 1) out[R.keep] = fgPart(L, sport, R); // (1.79.0: what this build has learnt of football's field goals — fgErrDrop; 1.82.0: and of the NFL's total yards)
     return gsOk(learnKey(sport), out);
   }
   function getLearn(sport) {
@@ -16531,7 +16555,7 @@ Answer with the JSON object described by the response format.`;
       try { moved = fixBuilt(L, sport); } catch (e) { note('Moving the built readings in the record failed', errLine(e)); }
       if (moved.length || v0 < FIX_BUILT_V || b0 < FIX_BUILT_V || m0 < FIX_BUILT_V) { L.fix.v = L.fix.built = FIX_BUILT_V; L.fix.mk = Math.max(m0, FIX_BUILT_V); learnSave(sport, L); }
     }
-    try { if (fgErrDrop(L, sport)) learnSave(sport, L); } catch (e) { note('Letting go of the record\'s field goals failed', errLine(e)); }
+    try { if (fgErrDrop(L, sport)) learnSave(sport, L); } catch (e) { note('Letting go of the record\'s football counts failed', errLine(e)); }
     return L;
   }
   /** 1.79.0 (M3) — football's field goals were read as 0 for every side from 1.69.0 to 1.70.12 (footballFgs), and the record of the readings' team
@@ -16544,23 +16568,39 @@ Answer with the JSON object described by the response format.`;
    *  field-goal entries copied beside them (`fgK`, learnSave), which an older tab carries along and never moves — where the two differ, an
    *  older tab has counted a game since, and they go back to the copy: that game's zeros gone, what was learnt before them kept. */
   const FG_FB = /^(nfl|ncaaf)$/, FG_GEN = /^team:field goals(?:\||$)/, FG_LINK = /^t:(?:.*\+)?field goals(?:\+.*)?~/; // (their keys in the panel's own lines' record and the combos' links — fgErrDrop, and updateLearn for a review of then put back after it)
-  const fgIs = (tag, k, sport) => (tag[0] === 't' ? teamStatAlts(k, sport) === FG_ALTS : tag[0] === 'l' ? FG_LINK.test(k) : FG_GEN.test(k));
+  /** 1.82.0 — the counts let go so, a row each: `v` the mark in the record, `keep` its own copy there, `g` the mark a review carries that was made
+   *  since (gradeOne0; kept with its tables and with the learner's inputs), `sp` the sports, `alts` the team number, `gen` / `link` its keys in the
+   *  panel's own lines' record and the combos' links. The second: the NFL's total yards. Readings projected Real's gross figure (their
+   *  averages were gross) and were graded on it until 1.81.0, on the net one since (nflNet): a reading made before and graded now would teach
+   *  "your total yards run 16 high". So the old entries go, once, and only a reading made since teaches (`yd` on the reading, run()'s save).
+   *  Rushing and passing yards were net all along: they stay. */
+  const LET_GO = [
+    { v: 'fgV', keep: 'fgK', g: 'fg', sp: FG_FB, alts: () => FG_ALTS, gen: FG_GEN, link: FG_LINK },
+    { v: 'ydV', keep: 'ydK', g: 'yd', sp: /^nfl$/, alts: () => YD_ALTS, gen: /^team:total yards(?:\||$)/, link: /^t:(?:.*\+)?total yards(?:\+.*)?~/ },
+  ];
+  const fgIs = (tag, k, sport, R = LET_GO[0]) => (tag[0] === 't' ? teamStatAlts(k, sport) === R.alts() : tag[0] === 'l' ? R.link.test(k) : R.gen.test(k));
+  /** (1.82.0) The rows a review teaches nothing of: made before the count was put right, with no mark of it (updateLearn). */
+  const letGoOf = (g, sport) => LET_GO.filter(R => R.sp.test(sport) && !(g[R.g] || g.tables?.[R.g]));
   /** Where a record keeps them: 't|pre' / 't|live' (teamErr), 'c|pre' / 'c|live' (gen.cal), 'k|' (gen.byKind), 'l|' (sgp.link). */
   const fgHold = (L, tag, mk) => { const lv = tag.slice(2), at = (o, k) => (o ? (mk && !isRec(o[k]) ? (o[k] = {}) : o[k]) : undefined); return tag[0] === 't' ? at(at(L, 'teamErr'), lv) : tag[0] === 'c' ? at(at(at(L, 'gen'), 'cal'), lv) : tag[0] === 'k' ? at(at(L, 'gen'), 'byKind') : at(at(L, 'sgp'), 'link'); };
   const FG_TAGS = ['t|pre', 't|live', 'c|pre', 'c|live', 'k|', 'l|'];
-  /** The record's field-goal entries as they stand, a copy in one order → { tag: { key: entry } }. */
-  function fgPart(L, sport) {
+  /** The record's field-goal entries (R: another row's of LET_GO) as they stand, a copy in one order → { tag: { key: entry } }. */
+  function fgPart(L, sport, R = LET_GO[0]) {
     const o = {};
-    for (const tag of FG_TAGS) { const by = fgHold(L, tag), ks = isRec(by) ? Object.keys(by).filter(k => fgIs(tag, k, sport)).sort() : []; if (ks.length) o[tag] = Object.fromEntries(ks.map(k => [k, by[k]])); }
+    for (const tag of FG_TAGS) { const by = fgHold(L, tag), ks = isRec(by) ? Object.keys(by).filter(k => fgIs(tag, k, sport, R)).sort() : []; if (ks.length) o[tag] = Object.fromEntries(ks.map(k => [k, by[k]])); }
     return JSON.parse(JSON.stringify(o));
   }
   function fgErrDrop(L, sport) {
-    if (!FG_FB.test(sport || '')) return false;
-    const now = fgPart(L, sport), keep = +L.fgV >= 1 && isRec(L.fgK) ? L.fgK : {}, moved = JSON.stringify(now) !== JSON.stringify(keep);
-    L.fgV = 1; if (!moved) return false; // (nothing to let go: the mark goes with the record's next write)
-    for (const [tag, by] of Object.entries(now)) for (const k of Object.keys(by)) delete fgHold(L, tag)[k];
-    for (const tag of FG_TAGS) for (const [k, e] of Object.entries(isRec(keep[tag]) ? keep[tag] : {})) if (isRec(e) && fgIs(tag, k, sport)) fgHold(L, tag, true)[k] = JSON.parse(JSON.stringify(e));
-    L.fgK = fgPart(L, sport); return true;
+    let any = false;
+    for (const R of LET_GO) {
+      if (!R.sp.test(sport || '')) continue;
+      const now = fgPart(L, sport, R), keep = +L[R.v] >= 1 && isRec(L[R.keep]) ? L[R.keep] : {}, moved = JSON.stringify(now) !== JSON.stringify(keep);
+      L[R.v] = 1; if (!moved) continue; // (nothing to let go: the mark goes with the record's next write)
+      for (const [tag, by] of Object.entries(now)) for (const k of Object.keys(by)) delete fgHold(L, tag)[k];
+      for (const tag of FG_TAGS) for (const [k, e] of Object.entries(isRec(keep[tag]) ? keep[tag] : {})) if (isRec(e) && fgIs(tag, k, sport, R)) fgHold(L, tag, true)[k] = JSON.parse(JSON.stringify(e));
+      L[R.keep] = fgPart(L, sport, R); any = true;
+    }
+    return any;
   }
   const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
   /** Record categories saved as "halftime …" cover every in-game reading (live, halftime, 2nd half), so that's what they're called. */
@@ -17062,7 +17102,7 @@ Answer with the JSON object described by the response format.`;
   /** All three tables of one saved reading against the finished game → { live, parts, team, reads }, or null when none could be checked. */
   function gradeTables(saved, sport, game, stats, tn, reviewed, inGame) {
     const names = namesOf(saved), F = finalFacts(sport, game, stats, names, tn);
-    const T = { live: !!inGame, parts: gradeParts(saved.pred, sport, F.played, game, inGame, saved.fracRaw ?? saved.frac), team: gradeTeamNums(saved.pred, sport, names, game, stats, tn), reads: gradeReads(saved.pred, sport, F, reviewed, inGame ? readMoment(saved, sport) : null), ...(/^(nfl|ncaaf)$/.test(sport) ? { fg: 1 } : {}) }; // (fg, 1.79.0: football's field goals read from Real's kickers — updateLearn)
+    const T = { live: !!inGame, parts: gradeParts(saved.pred, sport, F.played, game, inGame, saved.fracRaw ?? saved.frac), team: gradeTeamNums(saved.pred, sport, names, game, stats, tn), reads: gradeReads(saved.pred, sport, F, reviewed, inGame ? readMoment(saved, sport) : null), ...(/^(nfl|ncaaf)$/.test(sport) ? { fg: 1 } : {}), ...(sport === 'nfl' && saved.yd ? { yd: 1 } : {}) /* (1.82.0) */ }; // (fg, 1.79.0: football's field goals read from Real's kickers — updateLearn)
     // a table that was there but couldn't be checked at all goes into the problem log, with what Real listed — so it can be looked into
     const pp = (saved.pred?.period_points || []).filter(x => x && x.period), ts = (saved.pred?.team_stats || []).filter(x => x && x.stat);
     if (pp.length && !inGame && !T.parts.length && (REG_PERIODS[sport] || sport === 'tennis')) note('Score by part could not be checked', `${sport}: the reading's parts ${clip(pp.map(x => x.period).join(' '), 60)} against Real's rows ${clip((stats?.gameBoxScore?.periods || []).map(p => `${p.label}:${p.awayTeamScore}-${p.homeTeamScore}`).join(' '), 140) || '(none)'}, final ${game?.awayTeamScore}-${game?.homeTeamScore}`);
@@ -17490,7 +17530,8 @@ Answer with the JSON object described by the response format.`;
     // (1.79.0, the merge) A football review made on 1.69.0–1.70.12 — every side's field goals read 0 — and counted only now (one the learner had
     // missed, or a backup of before put back: learnReconcile), after the record let go of what those zeros taught (fgErrDrop): its field-goal
     // numbers teach nothing — the reading's own (T.team), the panel's own lines of them, the combos' links. A review made since says so (fg)
-    const fgOld = /^(nfl|ncaaf)$/.test(sport) && !(g.fg || g.tables?.fg);
+    // (1.82.0: letGoOf — the same for the NFL's total yards, of a review with no `yd`: made before 1.82.0, or of a reading made before it)
+    const fgOld = letGoOf(g, sport);
     const nearNotes = []; // (1.54 review: the second learner's 'near' notes — written once, with the review's key)
     const rowKey = (it, isAlt, kind) => { const list = kind === 'team' ? saved?.pred?.team_picks : saved?.pred?.player_props; return `${isAlt ? 'alt' : 'main'}:${(list || []).indexOf(it)}:${kind === 'team' ? 'T' : 'P'}`; };
     calibFade(L);
@@ -17579,7 +17620,7 @@ Answer with the JSON object described by the response format.`;
     if (GG && Array.isArray(GG.rows) && GG.rows.length) {
       const lv = GG.live ? 'live' : 'pre', R = (L.gen ||= {}), e = (R[lv] ||= { w: 0, l: 0, p: 0, bands: {} }), by = (R.byKind ||= {});
       for (const x of GG.rows) {
-        if (fgOld && FG_GEN.test(String(x.kind || ''))) continue;
+        if (fgOld.some(R => R.gen.test(String(x.kind || '')))) continue;
         if (x.shown) { if (x.done === 'won') e.w++; else if (x.done === 'lost') e.l++; else if (x.done === 'push') e.p = (+e.p || 0) + 1; }
         if (x.done !== 'won' && x.done !== 'lost') continue;
         genCalAdd(R, lv, x); // (1.46: by kind and way — genCalShift; before the line joins 1.28's bands, which '*' starts from)
@@ -17590,7 +17631,7 @@ Answer with the JSON object described by the response format.`;
       (R.games ||= {})[lv] = (+R.games[lv] || 0) + 1;
       const ks = Object.entries(by); if (ks.length > 60) R.byKind = Object.fromEntries(ks.sort((a, b) => b[1].w + b[1].l - (a[1].w + a[1].l)).slice(0, 60)); // (the kinds most graded)
     }
-    if ((g.sgp && Array.isArray(g.sgp.rows) && g.sgp.rows.length) || g.sgpLinks) { try { sgpLearn(L, g.sgp, g.sgp?.live ? 'live' : kd, fgOld && g.sgpLinks ? Object.fromEntries(Object.entries(g.sgpLinks).filter(([k]) => !FG_LINK.test(k))) : g.sgpLinks); } catch (e) { note('Learning how combo legs move together failed', errLine(e)); } } // 1.32: the combos' own record — never fed to the readings
+    if ((g.sgp && Array.isArray(g.sgp.rows) && g.sgp.rows.length) || g.sgpLinks) { try { sgpLearn(L, g.sgp, g.sgp?.live ? 'live' : kd, fgOld.length && g.sgpLinks ? Object.fromEntries(Object.entries(g.sgpLinks).filter(([k]) => !fgOld.some(R => R.link.test(k)))) : g.sgpLinks); } catch (e) { note('Learning how combo legs move together failed', errLine(e)); } } // 1.32: the combos' own record — never fed to the readings
     const fixSeen = new Set(); // (what would have helped: the misses of picks the panel showed — the main line or its safer line — once per bet)
     for (const m of g.misses || []) {
       const rf = String(m.ref || '').toUpperCase().trim();
@@ -17615,7 +17656,7 @@ Answer with the JSON object described by the response format.`;
       const lv = T.live ? 'live' : 'pre';
       for (const x of T.parts || []) { const e = (((L.partErr ||= {})[lv] ||= {})[x.part] ||= { n: 0, tot: 0, totA: 0, mar: 0, marA: 0 }), dt = x.pa + x.ph - x.aa - x.ah, dm = x.ph - x.pa - (x.ah - x.aa); e.n++; e.tot += dt; e.totA += Math.abs(dt); e.mar += dm; e.marA += Math.abs(dm); }
       for (const x of T.team || []) {
-        if (fgOld && teamStatAlts(x.stat, sport) === FG_ALTS) continue; // (1.79.0: a review made while football's field goals read 0, counted late — fgErrDrop)
+        if (fgOld.some(R => teamStatAlts(x.stat, sport) === R.alts())) continue; // (1.79.0: a review made while football's field goals read 0, counted late — fgErrDrop)
         const e = (((L.teamErr ||= {})[lv] ||= {})[x.stat] ||= { n: 0, sum: 0, abs: 0, rn: 0, in: 0, below: 0, above: 0 }), dd = x.projected - x.actual;
         e.n++; e.sum += dd; e.abs += Math.abs(dd);
         if (x.low != null && x.high != null && x.high > x.low) { e.rn++; if (x.actual < x.low) e.below++; else if (x.actual > x.high) e.above++; else e.in++; }
@@ -18516,8 +18557,8 @@ Answer with the JSON object described by the response format.`;
   const learnInputs = (g, kind) => ({ kind, scoreErr: g.scoreErr || null, mixErr: g.mixErr || null, ...(g.mixQ ? { mq: g.mixQ } : {}), rangeHits: g.rangeHits || null, playbook: Array.isArray(g.playbook) ? g.playbook : [],
     pb: g.projBox && Array.isArray(g.projBox.rows) ? { live: !!g.projBox.live, rows: g.projBox.rows.map(x => [x.player, x.stat, x.projected, x.actual, x.low ?? null, x.high ?? null]) } : null,
     gn: g.gen && Array.isArray(g.gen.rows) ? { live: !!g.gen.live, rows: g.gen.rows.map(x => [x.k, x.kind, x.c, x.shown ? 1 : 0, x.done, ...(x.d ? [x.d, ...(x.c0 > 0 ? [x.c0] : [])] : [])]) } : null, // (the panel's own lines too — L.gen; 1.46: which way each went)
-    cn: +g.chatN || 0, sg: g.sgp && Array.isArray(g.sgp.rows) ? g.sgp.rows.map(x => [x.w, g.sgp.live ? 1 : 0, x.n, x.c ?? null, x.ind ?? null, x.done, x.kg || null, ...(x.dm ? [x.dm] : [])]) /* (1.40: a combo of yours holding a demon line keeps its mark — the walk never counts its miss) */ : null, sr: g.sgpLinks || null, sv: 1, ...(g.fg ? { fg: 1 } : {}), ...(g.autopsy ? { au: g.autopsy } : {}) }); // (1.32: the combos and their links — L.sgp; 1.52: the props' autopsy tags)
-  const learnInputsBack = I => ({ ...(I?.fg ? { fg: 1 } : {}), autopsy: I?.au || null, chatN: +I?.cn || 0, scoreErr: I?.scoreErr || null, mixErr: I?.mixErr || null, mixQ: I?.mq || null, rangeHits: I?.rangeHits || null, playbook: Array.isArray(I?.playbook) ? I.playbook : [],
+    cn: +g.chatN || 0, sg: g.sgp && Array.isArray(g.sgp.rows) ? g.sgp.rows.map(x => [x.w, g.sgp.live ? 1 : 0, x.n, x.c ?? null, x.ind ?? null, x.done, x.kg || null, ...(x.dm ? [x.dm] : [])]) /* (1.40: a combo of yours holding a demon line keeps its mark — the walk never counts its miss) */ : null, sr: g.sgpLinks || null, sv: 1, ...(g.fg ? { fg: 1 } : {}), ...(g.yd ? { yd: 1 } : {}), ...(g.autopsy ? { au: g.autopsy } : {}) }); // (1.32: the combos and their links — L.sgp; 1.52: the props' autopsy tags)
+  const learnInputsBack = I => ({ ...(I?.fg ? { fg: 1 } : {}), ...(I?.yd ? { yd: 1 } : {}), autopsy: I?.au || null, chatN: +I?.cn || 0, scoreErr: I?.scoreErr || null, mixErr: I?.mixErr || null, mixQ: I?.mq || null, rangeHits: I?.rangeHits || null, playbook: Array.isArray(I?.playbook) ? I.playbook : [],
     projBox: I?.pb && Array.isArray(I.pb.rows) ? { live: !!I.pb.live, rows: I.pb.rows.map(([player, stat, projected, actual, low, high]) => ({ player, stat, projected, actual, low, high })) } : null,
     gen: I?.gn && Array.isArray(I.gn.rows) ? { live: !!I.gn.live, rows: I.gn.rows.map(([k, kind, c, shown, done, d, c0]) => ({ k, kind, c, shown, done, ...(d ? { d } : {}), ...(c0 > 0 ? { c0 } : {}) })) } : null,
     sgp: Array.isArray(I?.sg) && I.sg.length ? { live: !!I.sg[0][1], rows: I.sg.map(([w, , n, c, ind, done, kg, dm]) => ({ w, n, c, ind, done, kg, ...(dm ? { dm: +dm === 2 ? 2 : 1 } : {}) })) } : null, sgpLinks: I?.sr || null });
@@ -18794,7 +18835,7 @@ Answer with the JSON object described by the response format.`;
     if (!saved.endSeen) saved.endSeen = Date.now(); // when this game was first seen over — Real doesn't always give an end time
     const settleFrom = endedAt ? Math.min(endedAt, saved.endSeen) : saved.endSeen; // (an end time that reads as later than we first saw the game over — a time zone slip — doesn't hold the review back)
     if (!game.isPostProcessed && Date.now() - settleFrom < 20 * 60000) { saved.gradeAfter = settleFrom + 20 * 60000; patchSaved(key, { checkedAt: saved.checkedAt, endSeen: saved.endSeen, gradeAfter: saved.gradeAfter }); return false; } // let the final stats settle; gradePending looks again then
-    const stats = await realGetRaw(`/games/${id}/sport/${sport}/stats`);
+    const stats = fbTdSee(await realGetRaw(`/games/${id}/sport/${sport}/stats`), game, sport); // (1.82.0: football's touchdowns by the points)
     if (!stats) return realMiss('its box score'); // no box, no review: Claude would be told only the final score
     if (saved.realFails || saved.gradeGaveUp) { saved.realFails = 0; saved.gradeGaveUp = null; patchSaved(key, { realFails: 0, gradeGaveUp: null }); } // Real answers again, game and box: the count starts over
     let tn = null;
@@ -18949,6 +18990,7 @@ Answer with the JSON object described by the response format.`;
     // 1.32 — the same-game combos, by the script on this box (a Claude leg the box can't settle takes the review's result), and — a
     // reading made before the game — how its players' and team numbers moved with their side's score (the combos' links)
     g.sgp = null; try { g.sgp = gradeSgp(saved, sport, game, stats, inGame, g.picks.filter(p => !p.disputed), `${sport}:${id}`); } catch (e) { note('Grading the same-game combos against the final box failed', errLine(e)); }
+    if (sport === 'nfl' && saved.yd) g.yd = 1; // (1.82.0: a reading made on net yards, graded on net yards — LET_GO)
     if (/^(nfl|ncaaf)$/.test(sport)) g.fg = 1; // (1.79.0: its field goals read from Real's kickers — kept with the learner's inputs too, for a review whose tables couldn't be checked: updateLearn's fgOld)
     g.sgpLinks = null; if (!inGame) { try { g.sgpLinks = sgpLinks(saved, sport, { away: game.awayTeamScore, home: game.homeTeamScore }, g.projBox?.rows, g.tables?.team); } catch (e) { note('Learning how combo legs move together failed', errLine(e)); } }
     } finally { diagAs = dk0; cur.partPq = null; } // (review: lent for this review only)
@@ -19108,7 +19150,7 @@ Answer with the JSON object described by the response format.`;
    *  → how many readings were settled. */
   function settleGame(sport, id, game, stats, firm) {
     if (INDIVIDUAL.has(sport)) return 0; // (1.30 review: one-on-one sports' picks are the review's — the box settles none of them, and a "0-0" is no result)
-    const ck = cacheKey(sport, id), now = Date.now();
+    const ck = cacheKey(sport, id), now = Date.now(); fbTdSee(stats, game, sport); // (1.82.0)
     let n = 0;
     for (const sl of Object.keys(SLOT_KEYS)) {
       const key = ck + SLOT_KEYS[sl], saved = gv(key, null);
@@ -20783,6 +20825,7 @@ Answer with the JSON object described by the response format.`;
   const TD_ALTS = TEAM_STATS.find(([re]) => re.test('touchdowns'))[1]; // the entry footballTds stands in for
   const FG_HOOPS = TEAM_STATS.find(([re, , sp]) => sp === 'hoops' && re.test('field goals'))[1]; // (basketball's own made field goals — fgEither)
   const FG_ALTS = TEAM_STATS.find(([re, , sp]) => !sp && re.test('field goals'))[1]; // (1.69.0 (f)) the entry footballFgs stands in for — a side's made field goals, its kickers' lines added (the merge with (c): football's own entry, never basketball's 'hoops' field goals before it)
+  const YD_ALTS = TEAM_STATS.find(([re]) => re.test('total yards'))[1]; // (1.82.0) a side's total yards — net in the NFL (nflNet)
   const tsEntry = w => TEAM_STATS.find(([re]) => re.test(w))[1]; // (1.69.0 (c)) the entries teamCount and teamStatValue stand in for:
   const BENCH_ALTS = tsEntry('bench points'), TWO_ATT = tsEntry('2-point field goals attempted'), TWO_ALTS = tsEntry('2-point field goals made'), NIL_TEAM = new Set(['pot', 'pip', 'fbp', 'scp']);
   const PPG_RE = TEAM_STATS[0][0], PPG_ALTS = TEAM_STATS[0][1]; // (1.63.1: the entry ppGoals stands in for — the NHL's power-play goals, Real's pp% × ppo, as finalFacts reads them)
@@ -21036,7 +21079,7 @@ Answer with the JSON object described by the response format.`;
   const twoPts = (tb, teamId, att) => { const f = teamStatValue(tb, teamId, [[att ? 'fg#2' : 'fg']]), t3 = teamStatValue(tb, teamId, [[att ? '3fg#2' : '3fg']]); return f != null && t3 != null ? Math.max(0, f - t3) : null; };
   /** Football: Real's team box "td" is the defence's touchdowns only (it's labelled "Defensive TDs"). What a team scored is on its
    *  players' lines — runners and receivers carry td (with rutd / retd), quarterbacks only rutd — plus the defence's. null without them. */
-  function footballTds(pb, tb, teamId) {
+  function fbTdLines(pb, tb, teamId) {
     let n = 0, seen = false;
     for (const b of pb || []) {
       if (teamId != null && b.teamId !== teamId) continue;
@@ -21047,6 +21090,65 @@ Answer with the JSON object described by the response format.`;
       n += Math.max(num('rutd') + num('retd'), 'td' in m ? num('td') : 0);
     }
     return seen ? n + (teamStatValue(tb, teamId, TD_ALTS) || 0) : null;
+  }
+  /** 1.82.0 — the touchdowns a side's points say. A kick, a punt or a fumble run back is in nobody's line and not always in the defence's number
+   *  (38 of 843 finished sides came out short, one too high): known touchdowns `k`, the side's points, its field goals, extra points (made, and
+   *  tried) and safeties → the one count n whose touchdowns come out EXACTLY — what is left is nothing, or two-point tries (2 each) it had room
+   *  for: at most one for each touchdown no kick was tried after. `k` itself while the points left with it are 0 to 5 (nothing to explain, or a
+   *  kick Real's box hasn't); null where no count fits, or more than one does — the caller keeps the count it had. Never by the points alone:
+   *  a kicker's line can be a stand-in of noughts, and six points left over then are his field goals. */
+  function fbTdFit(k, pts, fg, xp, tried, sf = 0) {
+    const all = pts - 3 * fg - xp - 2 * sf, left = all - 6 * k; if (left >= 0 && left < 6) return k;
+    const fits = n => { const r = all - 6 * n; return r >= 0 && r % 2 === 0 && r / 2 <= Math.max(0, n - tried); };
+    const L = []; if (left >= 6) { for (let n = k; 6 * n <= all; n++) if (fits(n)) L.push(n); } else for (let n = k - 1; n >= 0; n--) if (fits(n)) L.push(n);
+    return L.length === 1 ? L[0] : null;
+  }
+  /** (1.82.0) The answer a football side's team row came in → { k: the touchdowns its players' lines and its defence gave, n: what its points say, pts }.
+   *  Kept by the row itself (tab memory), so a box lent, or a socket frame of players' rows alone, keeps the count its own answer gave. */
+  const fbTdN = new WeakMap(), fbTdOn = (e, q) => (e.n > e.k ? Math.max(q, e.n) : e.n < e.k ? Math.max(0, e.n + q - e.k) : q); // (…and the count with q in the lines now)
+  /** (1.82.0) Notes what each side's points say of its touchdowns, for a box whose game is known (its /stats answer, whole). The points are the
+   *  box's own — its period rows, of the same answer as the lines (checked on three games recorded live: 400 answers, rows, lines and kicks
+   *  always of one moment, between a touchdown and its kick too) —, never the score Real's store pushed since: with that, a touchdown run back
+   *  showed at +6, went at +7 and came back with the next box. Rows that hold more than the game's score are broken (one final had 64 points
+   *  in a quarter): a finished game goes by its final score then, one in play (more than one score ahead) keeps its count. While a game is in
+   *  play the count never falls on points that stay or grow, but where two answers in a row say the same too-high one. */
+  function fbTdSee(st, game, sport = game && game.sport, over = isEnded(game)) {
+    try {
+      if (!/^(nfl|ncaaf)$/.test(sport || '') || !game || !st || !st.gameBoxScore || !Array.isArray(st.playerBoxScores)) return st;
+      const tb = st.gameBoxScore.teamBoxScores, pb = st.playerBoxScores, R = pushBoxSc({ gameBoxScore: { periods: st.gameBoxScore.periods } }); if (!Array.isArray(tb) || !R) return st;
+      const G = [game.awayTeamScore, game.homeTeamScore].every(numOk) ? [+game.awayTeamScore, +game.homeTeamScore] : null, ids = [game.awayTeamId, game.homeTeamId], ahead = !!G && R.some((x, i) => x > G[i]); if (ahead && !over && R.some((x, i) => x > G[i] + 8)) return st;
+      const P = ahead && over ? G : R, was = !over && cur.game && cur.sport === sport && String(cur.game.id) === String(game.id) && Array.isArray(cur.liveTeamBox) ? cur.liveTeamBox : [];
+      ids.forEach((id, i) => {
+        const row = tb.find(t => t && t.teamId === id), k = row ? fbTdLines(pb, tb, id) : null; if (k == null) return;
+        const fg = footballFgs(pb, tb, id); let xp = 0, tried = 0, kick = false;
+        for (const b of pb) if (b && b.teamId === id) { const v = parseStat(kickMap(statMap(b.statValues)).xp); if (v && v[1] != null) { kick = true; xp += v[0]; tried += v[1]; } }
+        const w = was.find(t => t && t.teamId === id), e = w && w !== row ? fbTdN.get(w) : null, held = e && P[i] >= e.pts ? fbTdOn(e, k) : k;
+        let n = fg == null || !kick ? k : fbTdFit(k, P[i], fg, xp, tried, teamStatValue(tb, id, [['sfty']]) || 0);
+        if (n == null) n = held; else if (n < k && !over && !(e && e.k === k && e.pts === P[i])) n = k;
+        fbTdN.set(row, { k, n, pts: P[i] });
+      });
+    } catch { /* the count from the lines stands */ }
+    return st;
+  }
+  /** (1.82.0) A gathering's boxes: tonight's own, and each finished game read in full. */
+  function fbTdAll(d) {
+    if (!d || !d.game || !/^(nfl|ncaaf)$/.test(d.game.sport || '')) return;
+    fbTdSee(d.stats, d.game); const M = new Map();
+    for (const td of [...(d.teamData || []), ...(d.teamFeeds || [])]) for (const x of td?.games || []) if (x && x.id != null && x.homeTeamId != null && x.awayTeamId != null) M.set(String(x.id), x);
+    for (const [id, st] of Object.entries(d.deep || {})) if (String(id) !== String(d.game.id)) fbTdSee(st, M.get(String(id)), d.game.sport, true);
+  }
+  /** Every touchdown a football side scored (both sides' with teamId null): its lines' and its defence's, and — 1.82.0 — what its points say
+   *  beside them (fbTdSee). Lines newer than that answer (a socket frame) add to it only past what it already counted. */
+  function footballTds(pb, tb, teamId) {
+    const k = fbTdLines(pb, tb, teamId); if (k == null) return k;
+    let d = 0;
+    for (const r of tb || []) {
+      if (!r || (teamId != null && r.teamId !== teamId)) continue;
+      const e = fbTdN.get(r); if (!e || e.n === e.k) continue;
+      const q = teamId != null ? k : fbTdLines(pb, tb, r.teamId); if (q == null) continue;
+      d += fbTdOn(e, q) - q;
+    }
+    return k + d;
   }
   /** A team number for a pick or a projection: Real's team box — except football touchdowns, which come from the players' lines. */
   /** 1.63.1 — the NHL's power-play goals (a whole game watched by an agent: "TOR Power Play Goals Over 0.5" was never followed): Real's team box
@@ -42403,8 +42505,8 @@ Answer with the JSON object described by the response format.`;
   })) SX_X[k] = { ...SX_X[k], seg };
   /** A side's passing or rushing touchdowns, from its players' lines in the box | null; its power-play goals, as the panel counts them. */
   /** The touchdowns behind a football side's points: the ones in its players' lines and its defence's number, and the ones that are in neither (a kick or a fumble run back). Six points and more that those, the field goals and the extra points don't come to are another
-   *  one — unless two-point tries could make them, two for each touchdown no kick was tried after. */
-  const sxTdP = g => { const n = footballTds(sxPbR(g), [{ teamId: 1, statValues: sxRow(g.sv).statValues }], 1), f = sxKck(g, 'fg', 3), x = sxKck(g, 'xp', 1); if (n == null || g.v == null || f == null || x == null) return n; const rest = g.v - 6 * n - f - x, tr = (g.pb || []).map(b => sxFgk(b, 'xp')).filter(Boolean).reduce((a, y) => a + y[1], 0); return rest < 6 || 2 * (n - tr) >= rest ? n : n + Math.floor(rest / 6); };
+   *  one — unless two-point tries could make them, two for each touchdown no kick was tried after (1.82.0: only where they come out exactly — fbTdFit). */
+  const sxTdP = g => { const n = footballTds(sxPbR(g), [{ teamId: 1, statValues: sxRow(g.sv).statValues }], 1), f = sxKck(g, 'fg', 1), x = sxKck(g, 'xp', 1); if (n == null || g.v == null || f == null || x == null) return n; const tr = (g.pb || []).map(b => sxFgk(b, 'xp')).filter(Boolean).reduce((a, y) => a + y[1], 0); return fbTdFit(n, g.v, f, x, tr, sxNum(sxMap(g.sv), 'sfty') || 0) ?? n; }; // (1.82.0: fbTdFit — the panel's own rule)
   const sxTdOf = (g, l) => { const L = (g.pb || []).map(b => sxNum(sxMap(b.sv), l)).filter(x => x != null); return L.length ? L.reduce((a, b) => a + b, 0) : null; }, sxKck = (g, l, k) => { const L = (g.pb || []).map(b => sxFgk(b, l)).filter(Boolean); return L.length ? k * L.reduce((a, x) => a + x[0], 0) : null; } /* (a kicker's made ones, whichever way Real labels them) */, sxPpg = g => { const n = ppGoals([{ statValues: sxRow(g.sv).statValues }], null); return n == null || !Number.isFinite(+n) ? null : +n; };
   /** The stats no market words of propValue's read (a tennis match's games and sets, a golfer's round, a fight): their own reading of a game
    *  → a number or null (part: 's1' — a tennis match's first set; 1.74.0, #63: 's2', 's3' too, and a match that had none of it has no number). */
@@ -42911,7 +43013,7 @@ Answer with the JSON object described by the response format.`;
   const SX_MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
   const sxSv = list => (Array.isArray(list) ? list : []).filter(q => q && q.label != null).map(q => [String(q.label), q.value == null ? '' : typeof q.value === 'number' ? q.value : String(q.value)]);
   /** (1.74.0) An NFL side's box line with its total yards the official ones: Real's `yds` adds the passing before sacks are taken off (six sides of three games: 9 to 35 too many), while its `ruyds` and `pyds` are the
-   *  net ones, as every total is said. College's three add up already. The tracker's own count is Real's, as it was: sxPjTeam takes tonight's difference off. */
+   *  net ones, as every total is said. College's three add up already. (1.82.0: every box is net as it comes in — nflNet —, so this changes nothing any more but a box put on screen past the readers; sxPjTeam's difference is then 0.) */
   const sxNetYd = (sp, sv) => { if (sp !== 'nfl') return sv; const m = sxMap(sv); return 'yds' in m && numOk(m.ruyds) && numOk(m.pyds) ? sv.map(x => (x[0] === 'yds' ? ['yds', +m.ruyds + +m.pyds] : x)) : sv; };
   const sxDay = (day, t) => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(String(day || '')); if (m) return `${+m[1]}/${+m[2]}`; if (t > 1e11) { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; } return ''; };
   /** (1.71.3, F9) The year a game was played in, from its own day ("2026-10-18"), else its time. */
@@ -51514,7 +51616,7 @@ Answer with the JSON object described by the response format.`;
       if (carried && (carried.kept.length || carried.next.length || carried.won.length || carried.slipping.length)) out.carried = carried; // (1.30: carryEarlier's tally — outside the picks)
       try { const mq = mqTake(res.pred); if (mq) out.mq = mq; } catch { /* the blend stays as read */ } // (1.70.5 review, models 1: a quiet model's blend — the NHL's, football's — kept outside pred, so no review of any version sends it: mqTake)
       if (o.plan && o.plan.deep && !res.std) out.deep = true; // (1.28: a deep pre-game reading — readPlan; the learner keeps them apart, L.byMode)
-      out.om = recNow.om;
+      out.om = recNow.om; if (sport === 'nfl') out.yd = 1; // (1.82.0: its averages held net yards — LET_GO)
       if (recNow.bk) out.bk = recNow.bk; // (1.64.5: the tracker's blowout cut reads them — blowRest)
       try { for (const k of ['sh', 'sv', 'rn']) if (recNow[k]) out[k] = recNow[k]; const hs = hsKeep(data, sport), ct = ctKeep(data, sport), mg = mgKeep(data, sport); if (hs) out.hs = hs; if (ct) out.ct = ct; if (mg) out.mg = mg; } catch { /* the cards show none of them */ } // (1.68.0 (a): his shooting, the clutch shots, the games he missed — hsHtml, ctHtml, mgTagHtml; and 1.67.0 (c)'s sh / sv / rn, which were put on recNow alone and never saved — shlHtml, shvHtml and rstTagHtml read the saved reading)
       if (recNow.fb) out.fb = recNow.fb; // (1.65.0 b, review: saved, or the tracker cuts the reading's own cut again — floorRest)
@@ -51648,7 +51750,7 @@ Answer with the JSON object described by the response format.`;
             if (st) try { settleGame(target.sport, target.id, game, st, !!game.isPostProcessed); } catch { /* the settle round tries again */ } // (1.30: every reading of it settled on this box — no other request)
             if (!st) finalMiss(myKey, target.id);
             if (!st || !cur.watch || cur.watch.id !== target.id) return;
-            if (st.playerBoxScores) { cur.liveBox = st.playerBoxScores; if (target.sport === 'nhl') goalieSee(cur.liveBox, target.id); } if (st.gameBoxScore?.periods) cur.livePeriods = st.gameBoxScore.periods; if (st.gameBoxScore?.teamBoxScores) cur.liveTeamBox = st.gameBoxScore.teamBoxScores; frSee(target.id, st);
+            fbTdSee(st, game, target.sport); /* (1.82.0) */ if (st.playerBoxScores) { cur.liveBox = st.playerBoxScores; if (target.sport === 'nhl') goalieSee(cur.liveBox, target.id); } if (st.gameBoxScore?.periods) cur.livePeriods = st.gameBoxScore.periods; if (st.gameBoxScore?.teamBoxScores) cur.liveTeamBox = st.gameBoxScore.teamBoxScores; frSee(target.id, st);
             cur.boxAt = Date.now(); cur.finalBox = `${target.sport}:${target.id}`; render(); // (1.28: the Projections tab shows the actual numbers once this box is in — projLive)
           }).catch(() => { finalMiss(myKey, target.id); /* the cards keep the last live numbers */ }).finally(() => { if (cur.finalBoxWait === myKey) { cur.finalBoxWait = null; if (cur.key === myKey && cur.finalBox !== myKey && host && !view.settings) render(); } });
         }
@@ -52228,13 +52330,13 @@ Answer with the JSON object described by the response format.`;
   async function readLiveBox0(watch, still, how = 'check', heard = null) {
     const boxAt = heard ? +heard.at : Date.now(), key = cur.key, sc = scoreSig(cur.game), where = boardSig(cur.game); // (1.29 review: the score and scoreboard the box was read at — boxSeen)
     markScore(cur.game, boxAt); const settled = scoreMark.key === key && scoreMark.sc === sc && boxAt - scoreMark.at >= BOX_SOON_MS; // (1.29 re-check: the score had had its seconds — Real's box credits a scorer a few seconds after the goal)
-    let st = heard ? heard.st : await realGetRaw(`/games/${watch.id}/sport/${watch.sport}/stats`, { noHold: true } /* (1.70.5 review, F2: the box after a score and the fast box never wait on a kind's hold) */).catch(e => { if (String(e?.message || e) === 'no-headers' && dueLive(cur.game)) signedOutAt ||= Date.now(); return null; });
+    let st = heard ? (watch.sport === 'nfl' ? nflNetBox(heard.st) : heard.st) /* (1.82.0: net yards — nflNet) */ : await realGetRaw(`/games/${watch.id}/sport/${watch.sport}/stats`, { noHold: true } /* (1.70.5 review, F2: the box after a score and the fast box never wait on a kind's hold) */).catch(e => { if (String(e?.message || e) === 'no-headers' && dueLive(cur.game)) signedOutAt ||= Date.now(); return null; });
     if (!still() || !cur.watch || cur.watch.id !== watch.id) return null;
     if (st && !heard && boxHeard.key === key && boxHeard.at > boxAt) { liveSt.drop++; return { at: +cur.boxAt || boxAt, drop: true }; } // (1.70.12 (l): asked before the last box heard from Real's page — set aside; since fix round 5 only a heard box that carried its game box — boxHeard)
     // (1.70.12, fix round 5 — M-N4: a read that lands is weighed part by part, as a frame is. A socket frame of player rows alone, heard after
     //  this read was asked, never throws the read away: the read's game box — period rows, team boxes — is taken, and its player rows but for
     //  the players that frame carried, whose rows are the frame's — the newer, by their own moment, boxHeardRows)
-    let keptRows = null;
+    let keptRows = null; if (st && !(heard && heard.part && !heard.part.gb)) fbTdSee(st, cur.game, watch.sport); // (1.82.0: a whole answer, or a frame with the game's box — one of players' rows alone keeps what its team rows were noted with)
     if (st && !heard && Array.isArray(st.playerBoxScores) && boxHeardRows.key === key && boxHeardRows.m.size) {
       const by = new Map(); for (const [id, e] of boxHeardRows.m) { if (e.at > boxAt) by.set(id, e.r); else boxHeardRows.m.delete(id); }
       if (by.size) { keptRows = new Set(); st = { ...st, playerBoxScores: st.playerBoxScores.map(r => { const h = r && by.get(String(r.id)); if (h) keptRows.add(h); return h || r; }) }; }
@@ -54855,7 +54957,7 @@ Answer with the JSON object described by the response format.`;
     if (cur.key === key) return null; // (shown meanwhile: the panel's own reads have it)
     const live = isLive(game), ended = isEnded(game);
     let stats = null;
-    if (live || ended) { stats = await realGetRaw(`/games/${id}/sport/${sport}/stats`).catch(() => null); if (cur.key === key) return null; }
+    if (live || ended) { stats = await realGetRaw(`/games/${id}/sport/${sport}/stats`).catch(() => null); if (cur.key === key) return null; fbTdSee(stats, game, sport); /* (1.82.0) */ }
     const keepOld = live && !stats && old?.stats; // (in play, a box that didn't come: the last one a minute old; at the final never — the lines wait for Real's final box)
     const now = Date.now(), snap = { at: now, game, stats: stats || (keepOld ? old.stats : null), statsAt: stats ? now : keepOld ? +old.statsAt || 0 : 0, statsWhere: stats ? (() => { try { return boardSig(game); } catch { return ''; } })() : keepOld ? old.statsWhere || '' : '', fail: 0 }; // (statsWhere, review of 1.63.15: the board its box was read beside — boxThen)
     bglSnap.set(key, snap);
