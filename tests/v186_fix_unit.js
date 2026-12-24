@@ -1,8 +1,8 @@
 // 1.86.0 — known issues of the versions before it, fixed one by one (the owner, Dec 24 2026: "what ever issues it had it would be sent to one agent to fix those issues 1 by 1 … and the fixes goes in another version later on").
 // Every check but those marked (guard) fails on 1.83.1: `git show 98e3ab8:real-predictor.user.js > /tmp/b.js`, then RP_FILE=/tmp/b.js.
-//  1. a holiday's card, once shown, stands;  2. "Last night" lists a line once.
+//  1. a holiday's card, once shown, stands;  2. "Last night" lists a line once;  3. the search field's words on a narrow phone.
 process.env.TZ = 'America/New_York';
-const { check, done } = require('./_script'), { World, run, clock, hash } = require('./_hm_world');
+const { check, done, load: load0 } = require('./_script'), { World, run, clock, hash } = require('./_hm_world');
 const J = JSON.stringify, RD = Date;
 const at = (d, h, m = 0) => { const [y, mo, da] = d.split('-').map(Number); return new RD(y, mo - 1, da, h, m).getTime(); }, C = clock(at('2026-12-25', 8, 0));
 const T = async (name, f) => { let ok = false, d; try { [ok, d] = await f(); } catch (e) { d = String(e && e.stack || e).slice(0, 400); } check(name, !!ok, d); };
@@ -34,5 +34,10 @@ const five = (day = DAY) => { const W = World({ T: day, sports: { nba: { games: 
     await T('2b the combo\'s own line still counts all its legs, and says how many of them stand above', () => { const x = R.find(y => /^The combo/.test(y)), n = L.combo.r.filter(y => y === 0 || y === 1).length; return [!!x && new RegExp(`of ${n} legs?\\b`).test(x) && new RegExp(both === L.combo.l.length ? 'all listed above' : `${both} listed above`).test(x), x]; });
     M.settings.themes = false; const lt2 = String(M.hmRegions().lt), R2 = lt2.split(/(?=<(?:button|div) class="hmu)/).slice(1).map(txt); M.settings.themes = true;
     await T('2c with the themes off the combo has all its rows and no such word (guard)', () => [R2.length === L.combo.l.length + 1 && !/above/.test(txt(lt2)), R2]); }
+
+  /* ---- 3 (measured in Chrome, Inter 16 px: the whole words are 198 px, the short ones 109; the field beside Filter 155 px at 320, 195 at 360, 210 at 375, 225 at 390; with a filter on 19 less) */
+  { const at0 = (w, ph) => { const win = { innerWidth: w, innerHeight: 800 }; const S = load0(['view', 'sxBarShow', 'sxBlank', 'cur', 'phoneApply', 'settings', 'setUi(v) { ui = v; }'], { settings: { phone: ph ? 'on' : 'off', apiKey: 'k' } }, { win }), u = mkUi(); S.setUi(u); S.view.open = true; S.phoneApply(); S.view.sx = S.sxBlank(); S.sxBarShow(); return u.sxIn.placeholder || 'Search any player or team'; };
+    await T('3a the field says "Player or team" where the longer words would be cut: a phone under 380 px', () => { const a = [320, 344, 360, 375].map(w => at0(w, true)); return [a.every(x => x === 'Player or team'), a]; });
+    await T('3b from 390 px on, and on a computer, the whole words (guard)', () => { const a = [...[390, 402, 430].map(w => at0(w, true)), at0(360, false), at0(1440, false)]; return [a.every(x => x === 'Search any player or team'), a]; }); }
   done();
 })();

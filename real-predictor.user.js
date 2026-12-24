@@ -48375,11 +48375,13 @@ Answer with the JSON object described by the response format.`;
   }
   /** The static search bar shown only on the search page (⚙ wins over it, as over the page). */
   const sxShown = () => !!view.sx && !!view.open && !view.settings && !(cur.phase === 'nokey' && !noKeyShortOn());
+  const SX_PH = 'Search any player or team', SX_PH_SHORT = 'Player or team', sxPh = () => (phoneIs && winWH()[0] < 380 ? SX_PH_SHORT : SX_PH); // (1.86.0: under 380 px the field, beside Filter and the way back, has 136 to 195 px and the whole words need 198: their last letters were cut)
   function sxBarShow() {
     const b = ui && ui.sxBar; if (!b || !b.style) return;
     const on = sxShown() && view.sx.mode === 'search', d = on ? '' : 'none';
     if (b.style.display !== d) b.style.display = d;
     if (on && ui.sxIn && root && root.activeElement !== ui.sxIn && ui.sxIn.value !== (view.sx.q || '')) ui.sxIn.value = view.sx.q || '';
+    if (on && ui.sxIn && ui.sxIn.placeholder !== sxPh()) ui.sxIn.placeholder = sxPh();
     if (on && b.classList) b.classList.toggle('has', !!(ui.sxIn && ui.sxIn.value)); if (on) sxUlDraw();
   }
 
