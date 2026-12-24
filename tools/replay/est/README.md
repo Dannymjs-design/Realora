@@ -1,4 +1,4 @@
-# tools/replay/est — the stat explorer's own estimate, measured (1.85.0)
+# tools/replay/est — the stat explorer's own estimate, measured (1.83.4)
 
 The explorer shows a number for every stat, and a line of our own where Real gives none (`sxEst`, `sxOwnLine` in the script). These three files say what
 that number is worth: each finished game of a player's, against what the script would have said from his earlier games alone. Like the rest of
