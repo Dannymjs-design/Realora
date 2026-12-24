@@ -54,13 +54,13 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
           { ref: 'T3', type: 'team', market: 'Total Points', pick: 'Under 170.5', confidence: 66, result: 'loss', actual: 'a misread' },
           { ref: 'T4', type: 'team', market: 'Total Points', pick: 'Over 150.5', confidence: 64, result: 'win', actual: '159' },
           { ref: 'T5', type: 'team', market: 'Total Points', pick: 'Over 145.5', confidence: 62, result: 'loss', actual: '140 in regulation' },
-          { ref: 'T6', type: 'team', market: 'Reg. Time Total Points', pick: 'Under 149.5', confidence: 61, result: 'win', actual: '140' }],
+          { ref: 'T6', type: 'team', market: 'Total Points (no extra session)', pick: 'Under 149.5', confidence: 61, result: 'win', actual: '140' }],
           projections: [], misses: [{ ref: 'T5', pick: 'Over 145.5', flagged: 'no', underestimated: 'the slow 2nd half', reading: 'PACE & EFFICIENCY', add: 'FAST STARTS: how each side starts', chat: '' }], reads: [], summary: 's', playbook: [] }; } });
     await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
     fetched.length = 0; methods.clear();
     const key = 'pred:ncaam:79', names = { a: ['GONZ', 'Bulldogs'], h: ['UCLA', 'Bruins'] };
     st[key] = { at: start - 3600e3, kind: 'pre', sport: 'ncaam', label: 'GONZ @ UCLA', names, bar: 60, start: new Date(start).toISOString(), sections: ['GAME'],
-      pred: { projected_points: { away: 60, home: 55 }, winner: { team: 'GONZ', win_probability: 55 }, team_picks: [T('2nd Half Total', 'Under 83.5', 'game', 72), T('Spread', 'UCLA +2.5', 'UCLA', 68), T('Total Points', 'Under 170.5', 'game', 66), T('Total Points', 'Over 150.5', 'game', 64), T('Total Points', 'Over 145.5', 'game', 62), T('Reg. Time Total Points', 'Under 149.5', 'game', 61)], player_props: [] } };
+      pred: { projected_points: { away: 60, home: 55 }, winner: { team: 'GONZ', win_probability: 55 }, team_picks: [T('2nd Half Total', 'Under 83.5', 'game', 72), T('Spread', 'UCLA +2.5', 'UCLA', 68), T('Total Points', 'Under 170.5', 'game', 66), T('Total Points', 'Over 150.5', 'game', 64), T('Total Points', 'Over 145.5', 'game', 62), T('Total Points (no extra session)', 'Under 149.5', 'game', 61)], player_props: [] } };
     const ok = await R.gradeOne(key, st[key]);
     const g2 = st[key].graded, P = ref => g2?.picks?.find(p => p.ref === ref);
     check('the review was told the overtime rule and saw the overtime row ("By period: … OT 11-8")', ok && /- Overtime \(the FINAL line/.test(asked) && /OT 11-8/.test(asked), asked.match(/By period:[^\n]*/)?.[0]);
@@ -70,7 +70,7 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
     check('…a disagreement overtime doesn\'t explain (Under 170.5: 159 is under either way; the review said loss) is still left out of the record', P('T3') && P('T3').disputed && P('T3').disputed.box === 'win', P('T3'));
     check('…a pick both read the same way untouched (Over 150.5 won)', P('T4') && P('T4').result === 'win' && !P('T4').byBox && !P('T4').disputed, P('T4'));
     check('1.43 review: a loss the box makes a win after overtime (Over 145.5: 140 in regulation, 159 with it) — counted as won, and its miss gone (never in the learner\'s misses, never under "Why the misses missed")', P('T5') && P('T5').result === 'win' && P('T5').byBox === 'ot' && !(g2.misses || []).some(m => m.ref === 'T5'), [P('T5'), g2.misses]);
-    check('1.43 review: a market that names regulation in words the tracker doesn\'t read as such ("Reg. Time Total Points Under 149.5") — never the box\'s result over the review\'s: left out as before', P('T6') && P('T6').result === 'win' && !P('T6').byBox && P('T6').disputed, P('T6'));
+    check('1.43 review: a market that names regulation in words the tracker doesn\'t read as such ("Total Points (no extra session) Under 149.5"; "Reg. Time" until 1.82.0, which reads it as regulation: 140, won) — never the box\'s result over the review\'s: left out as before', P('T6') && P('T6').result === 'win' && !P('T6').byBox && P('T6').disputed, P('T6'));
     const items = Object.values(R.diag.items || {});
     check('the problem log says it ("The review graded a pick without its overtime" ×3), and "graded two ways" only for the two left out',
       items.filter(x => x.kind === 'The review graded a pick without its overtime').reduce((n, x) => n + x.n, 0) === 3 && items.filter(x => x.kind === 'A pick was graded two ways').reduce((n, x) => n + x.n, 0) === 2, items.map(x => `${x.kind} ×${x.n}`));
