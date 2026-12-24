@@ -145,7 +145,7 @@ function fresh(o = {}) {
   S.view.sx = { ...S.sxBlank(), back: {} };
   const h = S.sxSearchHtml();
   // (1.71.3: the headings are headings — F45 —, the two sides discs with their names)
-  T('s1. nothing typed: "This game" — both teams, then its players by team — and the recent lookups', () => [/<div class="sec" role="heading"[^>]*>This game · SAC @ MIN<\/div>/.test(h) && /<b>Kings<\/b><\/button>/.test(h) && /<b>Timberwolves<\/b><\/button>/.test(h) && /sxqh[^>]*>SAC</.test(h) && />Anthony Edwards</.test(h) && /<div class="sec" role="heading"[^>]*>Recent<\/div>/.test(h) && /<b>Connor McDavid<\/b><small>EDM · NHL(?: · [^<]*)?<\/small>/.test(h) /* (1.74.0, #30: the first is the one last open; 1.81.0: a row of the new search page) */, txt(h).slice(0, 300)]);
+  T('s1. nothing typed: "This game" — both teams, then its players by team — and the recent lookups', () => [/<div class="sec" role="heading"[^>]*>This game · SAC @ MIN<\/div>/.test(h) && /<b>Kings<\/b><\/button>/.test(h) && /<b>Timberwolves<\/b><\/button>/.test(h) && /sxqh[^>]*>SAC</.test(h) && />Anthony Edwards</.test(h) && /<h3>Yours<\/h3>/.test(h) && /title="Connor McDavid · EDM(?: · [^"]*)?"[\s\S]{0,900}?<small>McDavid<\/small>/.test(h) /* (1.83.6, moved: faces under "Yours", the words on each one's title) */ /* (1.74.0, #30: the first is the one last open; 1.81.0: a row of the new search page) */, txt(h).slice(0, 300)]);
   // (1.71.2, F22: with nothing typed the sports and the preference changed nothing — they come with the first two letters)
   T('s2. a search typed: no row of sport chips and no "Players first / Teams first" switch (1.74.0, #92; 1.81.0: the sport is a word of the field)', () => { S.view.sx.q = 'sa'; const t = S.sxSearchHtml(); S.view.sx.q = ''; return [/Domantas/.test(t) && !/data-sxr="sp"/.test(t) && !/data-act="sxEnt"|Players first|Teams first/.test(t) && !/data-act="sx(Sp|Ent)"/.test(h), '']; });
   S.view.sx.q = 'sa'; S.sxSee('p', 'nhl', 202, 'Sam Bennett', 'FLA', 951);
@@ -194,8 +194,8 @@ function fresh(o = {}) {
   T('r2. the head\'s 🔍 lit while it is open, its search bar shown', () => [/class="pin on" data-act="sxOpen"[^>]*>🔍<\/button>/.test(S.headHtml()) && ui.sxBar.style.display === '', ui.sxBar.style.display]);
   const n0 = ui.body.sets; S.render(); S.render(); S.cur.game = { ...GAME, homeTeamScore: 80 }; S.render();
   T('r3. the body is not drawn again while nothing it shows changed — a score, the live ticks', () => [ui.body.sets === n0, `${n0} → ${ui.body.sets}`]);
-  S.bumpV(); S.render();
-  T('r4. …and is, once the engine has something new (sxVer)', () => [ui.body.sets === n0 + 1, `${ui.body.sets}`]);
+  S.bumpV(); S.render(); const n1 = ui.body.sets; S.view.sx.q = S.view.sx.ask = 'sabonis'; S.render(); const n2 = ui.body.sets; S.bumpV(); S.render();
+  T('r4. …and is, once the engine has something new (sxVer) (1.83.6, moved to a page with a name typed: the first page is its own signature, written again only where a word of it moved)', () => [n1 === n0 && n2 === n0 + 1 && ui.body.sets === n0 + 2, `${n0} ${n1} ${n2} ${ui.body.sets}`]); S.view.sx.q = S.view.sx.ask = '';
   T('r5. the games bar and the watch bar hide while it is open', () => { S.view.wPend = { x: 1 }; S.cur.data = REC; S.glDraw(); S.watchBarShow(); const hid = ui.gl.style.display === 'none' && ui.wbar.style.display === 'none'; S.cur.data = null; S.view.wPend = null; return [hid && /&& !view\.sx, ix = show/.test(SRC), `${ui.gl.style.display} ${ui.wbar.style.display}`]; });
   S.view.settings = true; S.render();
   T('r6. ⚙ still wins over 🔍 — and its bar hides', () => [!ui.body.innerHTML.startsWith('<div data-view="sx"') && ui.sxBar.style.display === 'none', ui.body.innerHTML.slice(0, 60)]);
