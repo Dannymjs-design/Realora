@@ -45,6 +45,8 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').t
 const realNow = Date.now; let skew = 0; Date.now = () => realNow() + skew;
 const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; check(`${name}: ran without an error`, false, String((e && e.stack) || e).split('\n').slice(0, 2).join(' ')); } };
 
+/** (1.86.0) A short rest, then as long as it takes (20 s at most) for what the next check is about: on a machine busy with other tests 30 and 50 ms were not enough. */
+const till = async (ms, f) => { const rest = n => new Promise(r => setTimeout(r, n)); await rest(ms); for (const t = performance.now(); performance.now() - t < 20000 && !f();) await rest(10); await rest(10); };
 (async () => {
   // ── 1. paused / stale: the outside scoreboards rest ───────────────────────────────────────────────────────────────────────────────────
   await sec('1. paused / stale: the outside scoreboards rest', async () => {
@@ -234,7 +236,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       const ints = [], { R, store, rec, pred } = await tab({ setInterval: (fn, ms) => { ints.push([fn, ms]); return ints.length; } });
       R.view.open = true; R.setUi({ body: { querySelector: q => (/\.lt\[data-t="1"\]|\.gclk/.test(q) ? { nodeType: 1 } : null), querySelectorAll: () => [] } }); // (a ticking line on screen: the clock read runs)
       st.game = nhl(3, 1, 3, 13, 40); // (Real takes BOS's goal back)
-      const tick = ints.find(x => x[1] === 300); /* (1.66: the store's look every 300 ms — half a second before) */ skew += 20000; tick[0](); await new Promise(r => setTimeout(r, 50)); skew -= 20000;
+      const tick = ints.find(x => x[1] === 300); /* (1.66: the store's look every 300 ms — half a second before) */ skew += 20000; tick[0](); await till(50, () => R.cur.game.awayTeamScore === 3); skew -= 20000;
       const shown = `${R.cur.game.awayTeamScore}-${R.cur.game.homeTeamScore}`, after = marks(rec), saved = marks(store[KEY]);
       st.game = nhl(3, 1, 3, 13, 0); await R.liveCheck(); st.game = nhl(4, 1, 3, 6, 0); await R.liveCheck(); // (the live check now sees 3-1 → 3-1, then a real BOS goal: 4-1)
       check('…round 4: with no live store, the 15-s clock read sees the take-back first (4-1 → 3-1): the marks are let go there — on screen and saved; a later real goal (4-1) leaves the panel\'s line on the tab and Claude\'s pick in Top picks',
@@ -248,9 +250,9 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       const ints = [], { R, store, rec, pred } = await tab({ fetch: fetchH, setInterval: (fn, ms) => { ints.push([fn, ms]); return ints.length; }, setTimeout: (fn, ms) => (ms >= 20000 ? 0 : setTimeout(fn, 0)) });
       R.view.open = true; R.setUi({ body: { querySelector: q => (/\.lt\[data-t="1"\]|\.gclk/.test(q) ? { nodeType: 1 } : null), querySelectorAll: () => [] } });
       st.game = nhl(3, 1, 3, 15, 10); hold.on = true; // (Real before the goal when the clock read is asked; its answer is slow)
-      const tick = ints.find(x => x[1] === 300); /* (1.66: the store's look every 300 ms — half a second before) */ skew += 20000; tick[0](); await new Promise(r => setTimeout(r, 30));
+      const tick = ints.find(x => x[1] === 300); /* (1.66: the store's look every 300 ms — half a second before) */ skew += 20000; tick[0](); await till(30, () => hold.go);
       hold.on = false; st.game = nhl(4, 1, 3, 13, 30); await R.liveCheck(); // (the goal: a live check reads 4-1 while the clock read is out)
-      const asked = !!hold.go; if (hold.go) hold.go(); await new Promise(r => setTimeout(r, 50)); skew -= 20000;
+      const asked = !!hold.go; if (hold.go) hold.go(); await till(150, () => true); skew -= 20000;
       const shown = `${R.cur.game.awayTeamScore}-${R.cur.game.homeTeamScore} ${R.cur.game.timeRemainingMinutes}:${String(R.cur.game.timeRemainingSeconds).padStart(2, '0')}`;
       check('…round 5: a clock read asked before the goal (3-1) and answered after a live check read 4-1 is left: the score and clock stay 4-1 13:30, no take-back is recorded, the marks stay (on screen and saved)',
         asked && shown === '4-1 13:30' && R.rsBack.key === '' && marks(rec) === 'won/won' && marks(store[KEY]) === 'won/won', { asked, shown, rsBack: R.rsBack, mem: marks(rec), saved: marks(store[KEY]) }); }
@@ -468,7 +470,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
       Object.assign(R.cur, { key: 'nba:9', sport: 'nba', watch: { id: 9, sport: 'nba' }, gameId: 9, game: nba(100, 98, 3, 0), gameAt: Date.now(), phase: 'done', preds: { pre: null, live: null, half: null, live2: null } });
       R.view.open = true; R.setUi({ body: { querySelector: q => (/\.lt\[data-t="1"\]|\.gclk/.test(q) ? { nodeType: 1 } : null), querySelectorAll: () => [] } });
-      const tick = ints.find(x => x[1] === 300)[0], s0 = skew, read = async () => { skew += 15100; tick(); await new Promise(r => setTimeout(r, 30)); };
+      const tick = ints.find(x => x[1] === 300)[0], s0 = skew, read = async () => { skew += 15100; const k = skew; tick(); await till(30, () => skew > k); };
       await read(); R.noteClock(); await read(); st.game = nba(101, 98, 3, 0); await read(); R.noteClock(); // (Real's clock stopped at 3:00 across three reads, the third a made free throw; the panel drawn after the 1st and 3rd)
       const ordered = R.clockObs.every((x, i, a) => !i || x.at > a[i - 1].at); skew += 25000; const e = R.clockNow(); skew += 15000; const e2 = R.clockNow(); skew = s0;
       check('9. round 6: the clock read\'s sighting is noted once, in order, when the panel is drawn after it; Real\'s clock shown stopped at 3:00 three reads running holds 25 s and 40 s later (stopped, never creeping)',

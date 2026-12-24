@@ -77,7 +77,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
     check('3. Props: every line from the reading\'s numbers is a card (30 here) — no "and N more lines from this reading\'s numbers", no "Show fewer" (item 12)', genN === shownN && shownN > 20 && !/data-act="genall"|Show fewer|more lines from this reading/.test(hp) && !odd(hp), { genN, shownN });
     { const L26 = n => { let w = ''; n += 26; while (n > 0) { w = String.fromCharCode(97 + (n % 26)) + w; n = Math.floor(n / 26); } return w[0].toUpperCase() + w.slice(1); }; // (names in letters: digits are stripped when players are matched)
       const big = Array.from({ length: 400 }, (_, i) => ({ ...GP(i, ['Shots', 'Assists', 'Tackles', 'Passes'][i % 4], 61 + (i % 30)), player: `${L26(i)}son ${L26(i + 7)}berg` })), keep = rec.gen.props; rec.gen.props = big;
-      show('props'); const t0 = Date.now(), hb = show('props'), ms = Date.now() - t0; rec.gen.props = keep;
+      show('props'); let hb = ''; const ms = Math.round(require('./_cpu').cpuMs(() => { hb = show('props'); }, 1)); /* (1.86.0: by processor time, tests/_cpu.js) */ rec.gen.props = keep;
       check('…400 of the panel\'s own prop lines (a full slate of markets) are all drawn, in well under a second', (hb.match(/data-gen="1"/g) || []).length === S.sorted(big).show.length && S.sorted(big).show.length >= 300 && ms < 900 && !odd(hb), { n: (hb.match(/data-gen="1"/g) || []).length, shown: S.sorted(big).show.length, ms }); }
     check('…nor on the Live board: no "and N more at your bar"', !/data-act="lball"/.test(SRC.slice(SRC.indexOf('function lbHtml('), SRC.indexOf('function lbHtml(') + 4000)) && !/more at your bar<\/button>/.test(SRC));
   }
