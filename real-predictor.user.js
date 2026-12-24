@@ -50884,7 +50884,7 @@ Answer with the JSON object described by the response format.`;
   const SX_CH0 = 92;
   function sxFold(bx) {
     const m = sxUi.m, c = m && !m.pf ? bx.querySelector('[data-sxp="ch"] .sxcr[data-ph]') : null, b = ui.body, ae = root && root.activeElement; if (!c || !(b.clientHeight > 300) || (ae && ae.tagName === 'INPUT') /* (a phone's keyboard is up) */) return;
-    const at = +c.dataset.ph, room = at + Math.floor(b.clientHeight - (c.getBoundingClientRect().bottom - b.getBoundingClientRect().top + b.scrollTop)) - 2, want = room < SX_CH0 - 30 ? SX_CH : Math.max(SX_CH0, Math.min(SX_CH, room)); if (!(want > 0) || want === at || want === sxUi.cph) return;
+    const at = +c.dataset.ph, room = at + Math.floor(b.clientHeight - (c.getBoundingClientRect().bottom - b.getBoundingClientRect().top + b.scrollTop)) - 2, want = room < SX_CH0 - 30 ? SX_CH : Math.max(SX_CH0, Math.min(SX_CH, Math.max(Math.min(room, 138), room - 54))) /* (1.85.0: a little lower too where the dates would end within 50 px of the edge: the grid's rows stand under the bars now) */; if (!(want > 0) || want === at || want === sxUi.cph) return;
     const X = [...c.querySelectorAll('[data-sxc]')].map(el => (el.scrollWidth - el.clientWidth - el.scrollLeft < 6 ? 1e6 : el.scrollLeft)); sxUi.cph = want; sxPatch(bx, m, ['ch']); [...bx.querySelectorAll('[data-sxp="ch"] [data-sxc]')].forEach((el, i) => { el.scrollLeft = X[i] ?? 1e6; el.classList.toggle('sxs', el.scrollWidth - el.clientWidth > 8); });
   }
   /** The page drawn (renderInner0's branch, after ⚙): only when its signature moved. On the page already there only the parts that changed
