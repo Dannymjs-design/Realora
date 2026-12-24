@@ -689,6 +689,14 @@ function soloAnswer(T0, pth, sea) {
   if (pth === `/teams/${SOLO.ufc.id}/sport/ufc/seasonfeed`) return ufcRows(T0);
   return undefined;
 }
+/** (1.86.0) Tonight's baskets of a deep NBA game in play that is made with nowPlays: each player's own line of the box as it stands, basket by basket over the time played, newest first, in Real's shape of a play (his points by quarter so far on it). Real's own answers carry them; every other scenario's game has none, as before. */
+function nowPlays(fx) {
+  const S = fx.S, r = rng(fx.id * 23 + 5), L = fx.live, gone = (L.period - 1) * S.len * 60 + S.len * 60 - L.min * 60 - L.sec, ev = [], n = (b, k, i = 0) => +String((b.statValues.find(v => v.label === k) || {}).value || 0).split('/')[i];
+  for (const b of statsOf(fx).playerBoxScores) { const t3 = n(b, '3fg'), ft = n(b, 'fts'), two = Math.max(0, n(b, 'fg') - t3), put = (k, m) => ev.push({ t: Math.floor(r() * gone), b, k, m }); for (let i = 0; i < two; i++) put('jumper', 2); for (let i = 0; i < t3; i++) put('25\' three', 3); for (let i = 0; i < ft; i++) put('free throw', 1); }
+  ev.sort((a, b) => a.t - b.t); const pp = {}, sc = [0, 0], day = new Date(fx.T0).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+  return ev.map((e, i) => { const q = Math.floor(e.t / (S.len * 60)), left = S.len * 60 - (e.t - q * S.len * 60), id = e.b.playerId, m = (pp[id] ||= {}); m[q + 1] = (m[q + 1] || 0) + e.m; sc[e.b.teamId === fx.a.id ? 0 : 1] += e.m; const time = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    return { id: fx.id * 1000 + i + 1, gameId: fx.id, sport: fx.sport, day, sequence: i + 1, period: q + 1, timeRemainingMinutes: Math.floor(left / 60), timeRemainingSeconds: left % 60, display: { clock: { period: `Q${q + 1}`, time } }, type: e.k === 'free throw' ? 'FreeThrows' : 'FieldGoalMade', teamId: e.b.teamId, primaryPlayerId: id, secondaryPlayerId: null, label: e.k, distance: e.m === 3 ? 25 : e.m === 2 ? 9 : 15, awayTeamScore: sc[0], homeTeamScore: sc[1], additionalInfo: { nbaGameEventId: i + 1 }, metadata: { [id]: { periodPoints: { ...m } }, ...(e.k === 'free throw' ? { fts: '1/1' } : {}) } }; }).reverse();
+}
 /** the deep answers: → the body, or undefined (not a deep read: the answers below as before) */
 function deepAnswer(games, full, pth) {
   const D = games.filter(g => g.deep); if (!D.length) return undefined;
@@ -696,10 +704,11 @@ function deepAnswer(games, full, pth) {
   { const s = soloAnswer(D[0].T0, pth, sea); if (s !== undefined) return s; } // (1.71.3)
   const side = (sp, id) => { for (const g of D) if (g.sport === sp) for (const t of [g.a, g.h]) if (t.id === +id) return { fx: g, t }; return null; };
   const pl = (sp, id) => { for (const g of D) if (g.sport === sp) { const p = g.players.find(x => x.id === +id); if (p) return { fx: g, p }; } return null; };
+  if ((m = /^\/games\/(\d+)\/sport\/nba\/feed$/.exec(pth))) { const g = D.find(x => x.id === +m[1] && x.nowPlays && x.phase === 'live'); if (g) return { game: gameOf(g), players: [], plays: nowPlays(g) }; } // (1.86.0)
   if ((m = /^\/games\/(\d+)\/sport\/(\w+)\/(stats|feed|light)$/.exec(pth))) { const f = deepFind(D, m[1]); if (!f) return undefined; return m[3] === 'stats' ? deepStats(f.fx, f.pg) : m[3] === 'feed' ? deepFeed(f.fx, f.pg) : { game: f.pg }; }
   if ((m = /^\/players\/(\d+)\/sport\/(\w+)$/.exec(pth))) { const x = pl(m[2], m[1]); return x ? deepCard(x.fx, x.p) : undefined; }
   if ((m = /^\/players\/(\d+)\/sport\/(\w+)\/seasonfeed$/.exec(pth)) && q.has('limit')) { const x = pl(m[2], m[1]); return x ? deepLog(x.fx, x.p, sea) : undefined; }
-  if ((m = /^\/players\/(\d+)\/sport\/(\w+)\/plays\/recent$/.exec(pth))) { const x = pl(m[2], m[1]); return x ? deepOwn(x.fx, x.p, q) : undefined; } // (1.73.0)
+  if ((m = /^\/players\/(\d+)\/sport\/(\w+)\/plays\/recent$/.exec(pth))) { const x = pl(m[2], m[1]); if (x && x.fx.nowPlays && x.fx.phase === 'live') { const mine = nowPlays(x.fx).filter(y => y.primaryPlayerId === x.p.id), lim = +q.get('limit') || 20; return { plays: [...mine, ...deepOwn(x.fx, x.p, q).plays].slice(0, lim) }; } return x ? deepOwn(x.fx, x.p, q) : undefined; } // (1.73.0; 1.86.0: tonight's first)
   if ((m = /^\/teams\/(\d+)\/sport\/(\w+)\/(schedule|seasonfeed|players)$/.exec(pth))) {
     const x = side(m[2], m[1]); if (!x) { // (1.73.0: a side they have met — its season's numbers, for the matchup card of an opponent picked from the list)
       if (m[3] !== 'seasonfeed') return undefined; for (const g of D) { const t = g.sport === m[2] ? deepOpps(g).find(o => o.id === +m[1]) : null; if (t) return deepTeamFeed(g, t, sea); } return undefined; }
