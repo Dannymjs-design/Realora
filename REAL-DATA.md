@@ -1,4 +1,4 @@
-# What Real offers — every endpoint and field found (Real Predictor 1.19)
+# What Real offers — every endpoint and field found (Realora 1.19)
 
 How this list was made:
 
