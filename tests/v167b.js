@@ -1,7 +1,7 @@
 // 1.67.0 (b), in a browser: the games list, much better. IND @ CLE is on screen (automatic readings off). 🎯 opens the picker — the head
 // says "Pick games to read" (G3) — with a start window: "Next 3 h" leaves out IND @ CLE (six hours off), "＋ Add all 6" picks the rest;
 // "Read them": six games read by a stand-in Claude, the head naming the list ("🎯 <name> · D/6 read"). Once read: a row's ⋯ (Leave out of
-// the combos — the row says so —, Open on Real: Real's own router takes the page to the game, the head's "‹ 🎯" brings the list back),
+// the combos — the row says so —, Open on Real: Real's own router takes the page to the game, the word Lists brings that list back),
 // best picks by start and at the list's own 75%, a size's chip ("2 legs"), One leg a game, Copy the list (no odds), Duplicate (the picker
 // with its games, Cancel back to the list), Delete and "↶ Undo delete". Real is asked with GET only; Anthropic with POST only.
 //   node tests/v167b.js
@@ -126,10 +126,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await click(`[data-act="multiGo"][data-k="nba:${IDS[0]}"]`);
   const moved = await until(async () => { const r = await p.evaluate(() => window.__routed || []); return r.length > 0; }, 5000);
   const routed = await p.evaluate(() => ({ r: window.__routed || [], path: location.pathname }));
-  const back = await until(async () => /‹ 🎯/.test(await head()) && /DAL 64%/.test(await head()), 8000); // (the panel follows the page to BOS @ DAL)
-  check('a game\'s label opens it on Real — Real\'s router to its own address, no reload — and the head carries "‹ 🎯"', moved && /^\/[A-Za-z0-9]{8,16}$/.test(routed.path) && back && !/Your games ·/.test(await look()), { routed, head: await head() });
-  await click('[data-act="multiChip"]'); await sleep(400);
-  check('…"‹ 🎯": the list again', /Your games · 6 games · NBA/.test(await look()), (await look()).slice(0, 120));
+  const back = await until(async () => /DAL 64%/.test(await head()), 8000); // (the panel follows the page to BOS @ DAL)
+  check('a game\'s label opens it on Real — Real\'s router to its own address, no reload — and the panel shows that game', moved && /^\/[A-Za-z0-9]{8,16}$/.test(routed.path) && back && !/Your games ·/.test(await look()), { routed, head: await head() });
+  await click('[data-act="pickHead"]'); await sleep(400);
+  check('…Lists: the list it was opened from again (1.83.8; a chip in the head, "‹ 🎯", until then)', /Your games · 6 games · NBA/.test(await look()), (await look()).slice(0, 120));
   // Duplicate, Cancel
   await click('[data-act="multiDup"]'); await sleep(400);
   check('Duplicate: the picker with its six games ("Picked · 6 · 0 to read")', /Picked · 6\s*· 0 to read/.test(await look()) && /^‹?Pick games to read/.test(await head()) /* (1.82.0, the look: ‹ first in the head of a page) */, (await look()).match(/Picked.{0,40}/)?.[0]);
