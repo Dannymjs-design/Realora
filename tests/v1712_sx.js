@@ -66,8 +66,9 @@ async function run(B, device) {
     // F29 / F30: the season's bars all fit; the line's number in view
     await q(r => { r.querySelector('.body').scrollTop = 0; });
     await go('[data-act="sxWin"][data-v="szn"]');
-    const fit = await q(r => { const c = r.querySelector('.sxcw'), p = r.querySelector('.tpt'), B = c.closest('.sxcr') || c, b = B.getBoundingClientRect(), x = p.getBoundingClientRect(); return { sw: c.scrollWidth, cw: c.clientWidth, bars: c.querySelectorAll('.hit').length, pill: x.right <= b.right + 1 && x.left >= b.left }; });
-    check(`${D} F29: the season's ${fit.bars} bars fit the panel, the line's number in view`, fit.bars >= 20 && fit.sw - fit.cw <= 2 && fit.pill, fit);
+    const fit = await q(r => { const c = r.querySelector('.sxcw'), p = r.querySelector('.tpt'), B = c.closest('.sxcr') || c, b = B.getBoundingClientRect(), x = p.getBoundingClientRect(); return { sw: c.scrollWidth, cw: c.clientWidth, sl: Math.round(c.scrollLeft), bars: c.querySelectorAll('.hit').length, nums: [...c.querySelectorAll('text.v')].filter(e => e.getBoundingClientRect().height >= 11).length, pill: x.right <= b.right + 1 && x.left >= b.left }; });
+    // (1.85.0; the owner, Dec 24 2026: "i know on pickfinder they hide the numbers when using l20 but we arent going to do that show all numbers": the season's bars were narrowed to the panel, their numbers left out; now each has its number and room for it, the chart opened at its newest end)
+    check(`${D} F29: the season's ${fit.bars} bars each with its number, the chart at its newest end, the line's number in view`, fit.bars >= 20 && fit.nums === fit.bars && fit.sw - fit.cw - fit.sl <= 2 && fit.pill, fit);
     { const bad = await touch(); check(`${D} (1.71.3, F41) …nor two labels of the season's bars`, !bad.length, bad.slice(0, 6)); }
     const last = await q(r => { const t = [...r.querySelectorAll('.sxcw text')].filter(x => /^\d+\/\d+$/.test(x.textContent)).pop(), c = r.querySelector('.sxcw').getBoundingClientRect(), x = t.getBoundingClientRect(); return { t: t.textContent, over: Math.round((x.right - c.right) * 10) / 10 }; });
     check(`${D} …the newest game's date not cut off by the line's column`, last.over <= 0.5, last);
@@ -96,7 +97,7 @@ async function run(B, device) {
     const key = await q(r => { const b = r.querySelector('.sxlog tbody button'); if (!b) return null; b.focus(); return r.activeElement === b; }); if (key) { await S.page.keyboard.press('Enter'); await H.sleep(400); }
     check(`${D} F36: a game in the log takes the focus and opens with Enter`, key === true && await q(r => !!r.querySelector('.sxst,.sxdt'))); // (1.74.0, #44: on a phone under its own row)
     // (1.72.0) the quarter by its clock: the row under the filters, a tap on it answered from the plays already read
-    { await S.page.evaluate(() => 1); const asked = [], on = r => { if (/^https:\/\/web\.realapp\.com\//.test(r.url())) asked.push(r.url().replace('https://web.realapp.com', '')); };
+    { await S.page.evaluate(() => 1); const asked = [], on = r => { if (/^https:\/\/web\.realapp\.com\/(?!livefeed\/all\/feed$)/.test(r.url())) /* (1.85.0: but the stand-in page's own feed read, every 45 s: never the panel's) */ asked.push(r.url().replace('https://web.realapp.com', '')); };
       const full = await q(r => ({ row: [...r.querySelectorAll('.sxck button')].map(b => b.innerText.trim().replace(/\s+/g, ' ')).join(' | '), an: (r.querySelector('.sxan') || {}).innerText, ln: (r.querySelector('[data-sxl]') || {}).value, }));
       S.page.on('request', on); const did = await q(r => { const b = r.querySelector('.sxck [data-v="l"]'); if (!b) return false; b.focus(); b.click(); return true; }); await H.sleep(300); await steady();
       const l = await q(r => { const a = r.activeElement, z = r.querySelector('.sxan'); return { an: z && z.innerText.replace(/\s+/g, ' '), f: a && a.dataset.act === 'sxCw' ? a.dataset.v : a && a.outerHTML.slice(0, 80), ln: (r.querySelector('[data-sxl]') || {}).value, bars: r.querySelectorAll('[data-sxp="ch"] .sxcw .hit').length }; });
