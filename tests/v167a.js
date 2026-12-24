@@ -71,7 +71,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const until = async (f, ms = 90000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await sleep(150); } return false; };
   const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   void R;
-  const cnt = async () => txt(await q('.nvr [data-nv="lists"] small')).trim(); // (1.85.0: the count beside the word Lists; until then a chip in the head, "🎯 3/6")
+  const cnt = async () => txt(await q('.nvrow [data-nv="lists"] small')).trim(); // (1.85.0: the count beside the word Lists; until then a chip in the head, "🎯 3/6")
 
   await p.goto('https://www.realapp.com/IndCleGame1');
   check('the panel is up on IND @ CLE', await until(async () => !!(await q('[data-act="pickHead"]')), 30000));

@@ -383,7 +383,7 @@ async function stabScenario(B, device) {
 async function icnScenario(B, device) {
   const [a, h] = FX.TEAMS.nba, g = FX.makeGame({ sport: 'nba', id: 880110, away: a, home: h, T0 }), desk = device === 'desktop';
   const S = await H.session(B, { device, games: [g], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } }, speed: [['  function icSaid(title, text) {', '  window.__icHear = (...x) => icHear(...x);\n  function icSaid(title, text) {']] });
-  const fold = async want => { const is = () => H.inRoot(S.page, r => getComputedStyle(r.querySelector('.body')).display !== 'none' && !r.querySelector('.wrap').classList.contains('icf')); if ((await is()) === want) return; await H.inRoot(S.page, r => { (r.querySelector('.nvr:not(.off) .nvf') || r.querySelector('.head b') || r.querySelector('.head')).click(); return true; }); await H.sleep(500); }; // (want: open)
+  const fold = async want => { const is = () => H.inRoot(S.page, r => getComputedStyle(r.querySelector('.body')).display !== 'none' && !r.querySelector('.wrap').classList.contains('icf')); if ((await is()) === want) return; await H.inRoot(S.page, r => { (r.querySelector('.nvrow:not(.off) .nvf') || r.querySelector('.head b') || r.querySelector('.head')).click(); return true; }); await H.sleep(500); }; // (want: open)
   const over = on => (desk ? S.page.mouse.move(...(on ? [168, 478] : [900, 500])) : Promise.resolve()), box = () => S.page.evaluate(() => { const e = document.getElementById('real-predictor-button'); const b = e && e.getBoundingClientRect(); return b ? [b.x, b.y, b.width, b.height] : null; });
   try {
     if (desk) S.rail = 'dark';
@@ -501,7 +501,7 @@ async function gameScenario(B, device, sport, id) {
       if (wanted('settings', device)) { await H.click(S.page, '[data-act="settings"]'); await capture(S, 'settings'); await H.clickText(S.page, 'button', /^(Done|Back|Close)\b/); await H.sleep(400); }
       if (wanted('record', device)) { await H.click(S.page, '[data-act="record"]'); await capture(S, 'record', { wait: 2500 }); await H.clickText(S.page, 'button', /^(Done|Back|Close)\b/); await H.sleep(400); }
       if (wanted('problem-log', device)) { await H.click(S.page, '[data-act="diag"]'); await capture(S, 'problem-log', { wait: 1500 }); await H.clickText(S.page, 'button', /^(Done|Back|Close)\b/); await H.sleep(400); }
-      if (wanted('folded', device)) { await H.inRoot(S.page, r => { const b = r.querySelector('.nvr:not(.off) .nvf') || r.querySelector('.head b') || r.querySelector('.head'); b.click(); return true; }); await capture(S, 'folded'); await H.inRoot(S.page, r => { (r.querySelector('.nvr:not(.off) .nvf') || r.querySelector('.head b') || r.querySelector('.head')).click(); return true; }); }
+      if (wanted('folded', device)) { await H.inRoot(S.page, r => { const b = r.querySelector('.nvrow:not(.off) .nvf') || r.querySelector('.head b') || r.querySelector('.head'); b.click(); return true; }); await capture(S, 'folded'); await H.inRoot(S.page, r => { (r.querySelector('.nvrow:not(.off) .nvf') || r.querySelector('.head b') || r.querySelector('.head')).click(); return true; }); }
     }
     // ---- in play (the page's clock 70 minutes past the start)
     g.phase = 'live';
