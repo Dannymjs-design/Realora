@@ -145,7 +145,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
     const G = load(['glSeed', 'glDraw', 'glAct', 'browseTo', 'cur', 'view', 'mount', 'render', 'onClick', '~ui', '~browse', 'activate'], st, { doc: doc(), location: loc, fetch: async () => { throw new Error('no-headers'); }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))), setInterval: (fn, ms) => { if (ms === 240) loop = fn; return 0; }, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, file: process.env.V151_FILE });
     G.glSeed(); await new Promise(r => setTimeout(r, 120));
     loop(); G.mount(); G.view.open = true; G.render();
-    const menu = 'gm' in G.view || /view\.gm\b/.test(String(G.glDraw)); if (menu) { G.view.gm = true; G.glDraw(); } // (1.85.0: the games are Game's own menu)
+    const menu = 'gm' in G.view || /view\.gm\b/.test(String(G.glDraw)); if (menu) { G.view.gm = true; G.glDraw(); } // (1.83.8: the games are Game's own menu)
     G.onClick({ target: { closest: () => ({ dataset: { act: 'glTog' } }) } });
     const open0 = !!G.view.glOpen && (!menu || G.ui.gl.style.display === '');
     G.glAct('glGo', { dataset: { k: 'nba:502' } }); loop();

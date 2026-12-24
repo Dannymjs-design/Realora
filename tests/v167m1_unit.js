@@ -118,7 +118,7 @@ const listSO = { v: 1, sets: [{ id: 'mG', made: NOW - 5 * H, games: [{ key: 'nba
     check(`…the simulations made off the draw, a slice at a time: ${turns} turns for 12 games (more than one a game — each simulation in pieces), all 12 made`, turns > 12 && S.multiSims.size === 12, { turns, sims: S.multiSims.size });
     const h2 = tryV(() => S.multiHtml(), '');
     check('(guard) …then drawn whole: the same combos, word for word, as the whole draw', !/Working out/.test(h2) && combosOf(h2) && combosOf(h2) === combosOf(W.h), [combosOf(h2).slice(0, 120), combosOf(W.h).slice(0, 120)]);
-    // back from a game (1.85.0: by the word Lists; "‹ 🎯" until then) of the list (multiGo, then activate(): the list closed, mlBack kept) — its simulations kept
+    // back from a game (1.83.8: by the word Lists; "‹ 🎯" until then) of the list (multiGo, then activate(): the list closed, mlBack kept) — its simulations kept
     const one = S.multiSims.values().next().value;
     Object.assign(S.view, { multi: null, mlBack: 'm12' });
     click(S, 'pickHead');

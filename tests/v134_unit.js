@@ -140,7 +140,7 @@ check('11: a view\'s row of buttons (its .foot) goes to the top of the panel, ma
   check('1.42 review: with a reading\'s own cards on screen ≡ is open and knows it (data-open 1, data-onslot 1, Live\'s reading to go back to)', /class="rdi on" data-act="slotsTog" data-open="1" data-onslot="1" data-live="half"/.test(one));
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
   // (second review: the handler run for real — a regex on its text let an undefined name through)
-  // (1.85.0: ≡ is a small list under the switch, open or shut: Live stands beside it as the way back, so shutting the list over a reading's own cards leaves them)
+  // (1.83.8: ≡ is a small list under the switch, open or shut: Live stands beside it as the way back, so shutting the list over a reading's own cards leaves them)
   const press = ds => { const el = { dataset: { act: 'slotsTog', ...ds } }; let err = null; try { S.onClick({ target: { closest: sel => (/data-act/.test(sel) ? el : null), dataset: el.dataset }, clientX: 0 }); } catch (e) { err = e; } return err; };
   S.view.slotsOpen = false; S.view.lmode = null; const e1 = press({ open: '0', onslot: '0', live: 'half' }), o1 = S.view.slotsOpen;
   const e2 = press({ open: '1', onslot: '0', live: 'half' }), o2 = S.view.slotsOpen;

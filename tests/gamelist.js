@@ -62,7 +62,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       val: f.value, focus: r.activeElement === f, nav: r.querySelector('.nvrow').offsetHeight, hd: r.querySelector('.head').offsetHeight, title: r.querySelector('.head').textContent.replace(/\s+/g, ' ').trim(), body: body.textContent.replace(/\s+/g, ' '), mh: body.style.maxHeight, glH: gl.offsetHeight, fH: r.querySelector('.find').style.display === 'none' ? 0 : r.querySelector('.find').offsetHeight, path: location.pathname, real: window.__realKeys.slice() }; });
   const tap = sel => pg.evaluate(q => { const e = document.getElementById('real-predictor').shadowRoot.querySelector(q); if (e) e.click(); return !!e; }, sel);
   for (let i = 0; i < 40 && !/BOS/.test((await st())?.title || ''); i++) await sleep(250); await sleep(600);
-  // (1.85.0: Game · Stats · Lists: the games are a menu under the word Game — tapped on its own page —, over the page, no bar and no chip under the head)
+  // (1.83.8: Game · Stats · Lists: the games are a menu under the word Game — tapped on its own page —, over the page, no bar and no chip under the head)
   let s = await st(); const room = x => `calc(-${150 + x.nav + x.hd - 58 + x.fH}px+100vh)`, mh = x => x.mh.replace(/\s/g, '');
   check('the games\' menu is shut at first: nothing of it on the screen, and the page\'s height leaves it no room', s.bar === 'none' && mh(s) === room(s), { bar: s.bar, mh: s.mh, room: room(s) });
   { // (1.63.4: on GitHub's runner the find bar wrapped onto a second line after the body was fitted — a bar that grows fits the body again)

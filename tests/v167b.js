@@ -129,7 +129,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const back = await until(async () => /DAL 64%/.test(await head()), 8000); // (the panel follows the page to BOS @ DAL)
   check('a game\'s label opens it on Real — Real\'s router to its own address, no reload — and the panel shows that game', moved && /^\/[A-Za-z0-9]{8,16}$/.test(routed.path) && back && !/Your games ·/.test(await look()), { routed, head: await head() });
   await click('[data-act="pickHead"]'); await sleep(400);
-  check('…Lists: the list it was opened from again (1.85.0; a chip in the head, "‹ 🎯", until then)', /Your games · 6 games · NBA/.test(await look()), (await look()).slice(0, 120));
+  check('…Lists: the list it was opened from again (1.83.8; a chip in the head, "‹ 🎯", until then)', /Your games · 6 games · NBA/.test(await look()), (await look()).slice(0, 120));
   // Duplicate, Cancel
   await click('[data-act="multiDup"]'); await sleep(400);
   check('Duplicate: the picker with its six games ("Picked · 6 · 0 to read")', /Picked · 6\s*· 0 to read/.test(await look()) && /^‹?Pick games to read/.test(await head()) /* (1.82.0, the look: ‹ first in the head of a page) */, (await look()).match(/Picked.{0,40}/)?.[0]);

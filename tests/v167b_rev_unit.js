@@ -8,7 +8,7 @@
 //   b7  the alt lines' combos filed by their chance now (G9's rule); "this list's bar" wherever the list's own bar is meant
 //   b8  "its reading $…" and "This list's readings" only for the list's own readings — never another list's, never one read by hand
 //   b9  Delete lets a reading of the list with Claude run while Undo can bring it back — stopped once it can't
-//   b10 the way back to a list (Lists; "‹ 🎯" before 1.85.0) is one, once: let go when the list (or the shelf) opens or the list closes
+//   b10 the way back to a list (Lists; "‹ 🎯" before 1.83.8) is one, once: let go when the list (or the shelf) opens or the list closes
 //   b11 the picker loads each picked game's readings once a drawing (the cost line and the game's note read the same)
 // The readings are the 1.32 fixtures, built as readingSteps builds them; Real is never asked (no fetch in these checks).
 //   node tests/v167b_rev_unit.js      (RP_FILE=<another copy of the script> runs it against that copy — the base fails its checks)
