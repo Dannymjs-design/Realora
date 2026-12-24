@@ -61,7 +61,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.goto('https://www.realapp.com/IndCleGame1');
   // 1) The first reading: the wait screen has Cancel, what was spent today and ⚙
   await until(() => q('.wait'));
-  const foot = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, w = r.querySelector('.wait'), f = w && w.parentElement && w.parentElement.firstElementChild; return f && f.classList.contains('foot') && f.classList.contains('ftop') ? f.outerHTML : ''; }); // (1.34: the buttons on top of the panel)
+  const foot = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, w = r.querySelector('.wait'), f = w && w === w.parentElement.firstElementChild && w.nextElementSibling; return f && f.classList.contains('foot') && f.classList.contains('ftop') ? f.outerHTML : ''; }); // (1.34: the buttons on top of the panel; 1.82.0, the look: what is being done is a card first on the page, the buttons right under it)
   check('the first reading: the wait screen has Cancel, what was spent today, and ⚙ — on top of the panel (1.34)', /data-act="cancelRead"[^>]*>Cancel</.test(foot) && /Spent today \$0\.00 of \$30\.00/.test(foot) && /data-act="settings"/.test(foot), foot.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '));
   // 2) ⚙ opened mid-read: the working line with Cancel; a half-typed number stays through the step renders and the live checks
   await click('.foot.ftop [data-act="settings"]'); await sleep(300);

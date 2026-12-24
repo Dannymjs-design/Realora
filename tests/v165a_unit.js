@@ -294,6 +294,6 @@ const qsOf = h => (String(h).match(/<span class="badge2 newsb hard qsb"[^>]*>([^
     check('the games list\'s late-news check keeps the list it read as well ("Day-To-Day" for Jay Ess) — his cards are tagged when you open the game', nw.qs && JSON.stringify(nw.qs.st) === JSON.stringify({ 11: ['Jay Ess', 'BOS', 'Day-To-Day'] }) && !/token|dummy/.test(JSON.stringify(nw)), nw);
   }
 
-  check('(guard) no rule of their own in the stylesheet: the chip is dim text, the badges and the tag the late news\'s own (grey; amber for fouled out, one from out and a status)', /\.badge2\.newsb \{/.test(SRC) && /\.badge2\.newsb\.hard \{/.test(SRC) && /\.dim \{ color: var\(--dim\); \}/.test(SRC) && !/\.(?:pfm|pfb|qsb)\b[^{}]*\{/.test(SRC));
+  check('(guard) no rule of their own in the stylesheet: the chip is dim text, the badges and the tag the late news\'s own (grey; amber for fouled out, one from out and a status)', /\.badge2\.newsb \{/.test(SRC) && /\.badge2\.newsb\.hard \{/.test(SRC) && /\.dim \{ color: var\(--dim\); \}/.test(SRC) && !/\.(?:pfm|pfb|qsb)\b[^{}]*\{/.test(SRC.slice(SRC.indexOf('  const CSS = `'), SRC.indexOf('`;', SRC.indexOf('  const CSS = `')))) /* (1.82.0: read where it says — the stylesheet; the look's own code names the chip to place it) */);
   done();
 })().catch(e => { console.error(e); process.exitCode = 1; });

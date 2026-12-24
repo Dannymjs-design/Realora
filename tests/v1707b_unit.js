@@ -72,11 +72,11 @@ const vOf = h => { const t = (h.split('<div class="tile">')[1] || '').split(/<di
   T('F11a. the caption under the chart says the high and the low alone: "high 145.0 · low 137.5" (1.70.6: "Since Q1 7:50: high 145.0 (Q3 11:00) · low 137.5 (Q1 7:50) · now 141.8")', () => [cap === 'high 145.0 · low 137.5', cap]);
   T('F11b. …its full words — since when, the moments, the number now — are its hover title', () => [tip === 'Since Q1 7:50: high 145.0 (Q3 11:00) · low 137.5 (Q1 7:50) · now 141.8', tip]);
   T('F11c. (guard) a ★ line still puts the whole chart inside .nolog', () => { const h2 = S.ppHtml(P, { sp: 'nba', refs: [{ v: 144, lab: '★ U 144', cls: 'ps', star: 1 }] }); return [/^<div class="lw ppw nolog"/.test(h2) && !/nolog/.test(h), h2.slice(0, 60)]; });
-  T('F12a. the tiles in play go two-up only at 300 px a tile or more, else one a row (1.70.6: two columns at any width)', () => { const b = rules.find(([s]) => s === '.headline:has(>.lad)'); return [!!b && /grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(min\(300px,\s*100%\),\s*1fr\)\)/.test(b[1]), b && b[1]]; });
-  T('F12b. …so the chart\'s labels draw at 10 px or more: 8 units of its 200-wide box on a tile 300 px wide less its padding', () => {
-    const pad = (/padding:\s*\d+px\s+(\d+)px/.exec(rule('.tile')) || [])[1], mw = +(/max-width:\s*(\d+)px/.exec(rule('.ppc')) || [])[1], fz = +(/font-size:\s*([\d.]+)px/.exec(rule('.ppc text')) || [])[1], W = +(/viewBox="0 0 \$\{W\} \$\{H\}"/.test(SRC) && 200);
-    const tile = +((/minmax\(min\((\d+)px/.exec(rule('.headline:has(>.lad)')) || [])[1]) || 0, drawn = Math.min(mw, tile - 2 * +pad - 2), px = (fz * drawn) / W;
-    return [px >= 10, `${fz} units × ${drawn} / ${W} = ${px.toFixed(1)} px`];
+  T('F12a. a tile in play has the panel\'s whole width (1.82.0, the look: one open at a time — two-up from 300 px a tile before)', () => { const b = rules.find(([s]) => s === '.headline.lkh'); return [!!b && b[1] === 'display:block' && !rules.some(([s, x]) => /\.headline:has\(>\.lad\)/.test(s)), b && b[1]]; });
+  T('F12b. …so the chart\'s labels draw at 12 px or more: their units of its 200-wide box on the open tile of a 420 px panel, less the panel\'s and the tile\'s padding (1.82.0; 10 px on a 300 px tile before)', () => {
+    const pad = (/padding:\s*(\d+)px/.exec(rule('.lkh>.tile')) || [])[1], mw = /max-width/.test(rule('.ppc')) ? 0 : 1e3, fz = +(/font-size:\s*([\d.]+)px/.exec(rule('.ppc text')) || [])[1], W = +(/viewBox="0 0 \$\{W\} \$\{H\}"/.test(SRC) && 200);
+    const at = w => { const drawn = Math.min(mw, w - 2 - 24 - 2 * +pad - 2); return (fz * drawn) / W; }; // (and never under 1.70.7's 10 px on the narrowest phone)
+    return [at(420) >= 12 && at(360) >= 10, `${fz} units: ${at(420).toFixed(1)} px at 420, ${at(360).toFixed(1)} px at 360`];
   });
 }
 

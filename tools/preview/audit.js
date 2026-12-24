@@ -224,14 +224,15 @@ function measure(o) {
   const tileK = k => tiles.find(t => (t.querySelector('.k')?.textContent || '').trim().toLowerCase().startsWith(k));
   const chanceIn = e => e && [...e.querySelectorAll('[class^="g-"], [class*=" g-"]')].find(x => shown(x) && /\d+%|<1%/.test(x.textContent || '') && !x.classList.contains('bar'));
   const P = [], FL_RE = /Free look|Model from here|Before tip|Before puck drop|Before kick-off|model before the start|model:/;
-  const add = (what, e) => { if (!e || !shown(e)) return; const c = cs(e), f = parseFloat(c.fontSize), box = e.closest('.tile, .row, .live, .tbl, .best, .head, .msg, .why, .working') || e.parentElement;
+  const add = (what, e) => { if (!e || !shown(e)) return; const c = cs(e), f = parseFloat(c.fontSize), box = e.closest('.tile, .lkbd, .row, .live, .tbl, .best, .head, .msg, .why, .working') || e.parentElement;
     const around = [...(box ? box.querySelectorAll('*') : [])].filter(x => x !== e && !e.contains(x) && !x.contains(e) && shown(x) && ownText(x)).map(x => parseFloat(cs(x).fontSize)).sort((a, b) => a - b);
     const med = around.length ? around[Math.floor(around.length / 2)] : null, max = around.length ? around[around.length - 1] : null, it = item(e, { what, fs: R(f), weight: parseInt(c.fontWeight, 10) || 400, aroundMedian: med, aroundMax: max });
     it.below = it.y0 + 0 >= VH; it.smaller = med != null && f < med; P.push(it); };
   const win = tileK('winner'), spr = tileK('spread'), tot = tileK('total'), mt = tileK('match');
-  if (win) add('winner chance', chanceIn(win.querySelector('.v')) || win.querySelector('.v'));
-  if (spr) add('margin', spr.querySelector('.sldv') || spr.querySelector('.lp') || spr.querySelector('.v')); // (1.70.12 (s): the big figure is the Settled one, b.sldv; the raw .lp beside it is the small one)
-  if (tot) { add('live total', tot.querySelector('.sldv') || tot.querySelector('.lp') || tot.querySelector('.gtot b') || tot.querySelector('.v')); add('over / under chance', chanceIn(tot.querySelector('.lr')) || chanceIn(tot.querySelector('.v'))); }
+  const cell = k => [...wrap.querySelectorAll(`.lkbd > [data-k="${k}"] .lkbv > b`)].find(shown), cw = cell('win'), cs0 = cell('spr'), ct = cell('tot'); // (1.82.0, the look: in play the three figures stand in the row of cells, and only one tile is open under it)
+  if (cw) add('winner chance', cw); else if (win) add('winner chance', chanceIn(win.querySelector('.v')) || win.querySelector('.v'));
+  if (cs0) add('margin', cs0); else if (spr) add('margin', spr.querySelector('.sldv') || spr.querySelector('.lp') || spr.querySelector('.v')); // (1.70.12 (s): the big figure is the Settled one, b.sldv; the raw .lp beside it is the small one)
+  if (ct || tot) add('live total', ct || tot.querySelector('.sldv') || tot.querySelector('.lp') || tot.querySelector('.gtot b') || tot.querySelector('.v')); if (tot) { add('over / under chance', chanceIn(tot.querySelector('.lr')) || chanceIn(tot.querySelector('.v'))); }
   if (mt) add('match chance', chanceIn(mt) || mt.querySelector('.v'));
   const live = [...wrap.querySelectorAll('.live')].find(shown);
   if (live) { add('state: score', live.querySelector('.sc')); add('state: clock', live.querySelector('.gclk') || live.querySelector('.per')); }

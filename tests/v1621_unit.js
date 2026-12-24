@@ -26,7 +26,7 @@ try {
   check('[2] the head: "Realora", its dot by the sign-in', /if \(phoneHomeNow\(\)\)[^\n]*\n\s*return `<span class="dot \$\{canRead\(\) \? 'done' : 'off'\}"><\/span><b>Realora<\/b>/.test(src)); // (1.81.0: the owner: "change panel name to Realora")
   const hh = fnOf('phoneHomeHtml');
   check('[2] the body: how to get a reading, the key first when none, the sign-in word, ⚙ 📈 🔧', /Open a game on Real/.test(hh) && /keyAny\(\) \? '' : [^\n]*API key/.test(hh) && /canRead\(\) \? ''/.test(hh) && /data-act="record"/.test(hh) && /data-act="diag"/.test(hh) && /data-act="settings"/.test(hh));
-  check('[2] the body is drawn after ⚙, 📈, 🔧, 🎯 and the slip (they open over it)', /if \(view\.diag\) \{[^\n]*\n    if \(phoneHomeNow\(\)\) \{ ui\.body\.innerHTML = phoneHomeHtml\(\); footTop\(\); return; \}/.test(src));
+  check('[2] the body is drawn after ⚙, 📈, 🔧, 🎯 and the slip (they open over it)', /if \(view\.diag\) \{[^\n]*\n    if \(phoneHomeNow\(\)\) \{ ui\.body\.innerHTML = phoneHomeHtml\(\); footTop\(\); lookPage\('odd'\); return; \}/.test(src)); // (1.82.0, the look: laid out right after, as every page)
   check('[2] a game takes over (activate)', /phoneHomeOn = false; \/\/ \(1\.62\.1: a game/.test(fnOf('activate')));
   check('[3] a phone turned to a wide screen drops it', /if \(phoneHomeOn && !(?:phoneIs|homeOk\(true\))(?: && !view\.settings)?\) \{ phoneHomeOn = false; unmount\(\); return; \}/.test(src));
   // [4] the review's findings

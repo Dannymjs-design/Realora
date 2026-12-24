@@ -49,19 +49,19 @@ T('m3b. (guard) inside its first 3 minutes of being seen the explainer stays ope
 });
 
 // ── m4: the phone's Games bar keeps its ▾ ──
-T('m4. on a phone the Games bar\'s ▾ sits at the bar\'s right edge whatever the words\' length (no longer clipped with them), the words fading out before it — a mask, no box behind the ▾', () => [
-  /\.wrap\.ph \.glt \{ position: relative; padding-right: 18px; -webkit-mask-image: linear-gradient\(to right, #000 calc\(100% - 30px\), transparent calc\(100% - 18px\), #000 calc\(100% - 18px\)\);/.test(CSS) /* (1.70.10, the reviews' round: 18 px — at 22 a long bar's last count went 3 px under the fade) */ && /\.wrap\.ph \.glt > \.gar \{ position: absolute; right: 0;/.test(CSS), '']);
+T('m4. the Games bar\'s ▾ is never clipped by its words (1.82.0, the look: the bar is a chip as wide as what it says — its name, one count, ▾ —, no fade and no mask; a phone\'s fading row with the ▾ held at its edge before)', () => [
+  /\.lkbar \.glt,\.lkfi\{[^}]*flex:none;[^}]*white-space:nowrap/.test(CSS) && /\.lkbar \.gc~\.gc:not\(\.gc-today\)\{display:none\}/.test(CSS) && !/\.glt[^{}]*\{[^}]*(?:mask-image|overflow: ?hidden)/.test(CSS) && !/\.gar[^{}]*\{[^}]*(?:display: ?none|position: ?absolute)/.test(CSS) && /<span class="gar">[▾▴$][^<]*<\/span>/.test(SRC) && !/\.lkbar\{[^}]*overflow: ?hidden/.test(CSS) /* (the ▾ is the chip's own last word, always shown) */, '']);
 
 // ── m5: one row size across the areas ──
-T('m5. the LIVE line\'s rows at the tiles\' rows\' size: 12 px on a desktop, 12.5 px on a phone', () => [
-  /\.live>:is\(\.lgs,\.stlg,\.brkw,\.brkp,\.nhw,\.csw,\.fdw\)\{flex-basis:100%;font-size:12px/.test(CSS) && /\.wrap\.ph \.live>:not\(\.brkw,i,\.lv,\.sep,\.sc,\.per,\.stpw\)\{font-size:12\.5px\}/.test(CSS)
+T('m5. the LIVE line at 13 px on every device (1.82.0, the look: the page\'s own body size — it stands alone under the head), the tiles\' rows 12 px on a desktop and 12.5 on a phone as before', () => [
+  /\n    \.live\{[^}]*font-size:13px/.test(CSS)
   && /\.ldr \.lw\b[^{]*\{[^}]*font-size: ?12px/.test(CSS) && /\.wrap\.ph \.ldr \.lw, \.wrap\.ph \.trk \.tl \{ font-size: 12\.5px; \}/.test(CSS), '']);
 
 // ── m7–m9: the merge's look at the audit ──
 T('m7. the head\'s start time at the head\'s own size (13.5 px; the phone\'s .hsc 15 px) — at 12 / 13 px the audit read the game\'s state smaller than the words beside it', () => [
   /\.hsc\.pre \{ font-weight: 600; font-size: 13\.5px; color: var\(--dim\); \}/.test(CSS) && !/\.wrap\.ph \.hsc\.pre \{/.test(CSS) && /\.wrap\.ph \.hsc \{ font-size: 15px; \}/.test(CSS), '']);
-T('m8. a tile\'s "▸ N more" a 44 px tap on a phone (its 32 px button and a 6 px reach above and below), the tile no taller', () => [
-  /\.wrap\.ph \.ldr \.lfx \.exb\{position:relative\}\.wrap\.ph \.ldr \.lfx \.exb::after\{content:"";position:absolute;inset:-6px -12px\}/.test(CSS) && /\.wrap\.ph \.exf \.exb \{ min-height: 32px; \}/.test(CSS), '']);
+T('m8. a tile\'s "▸ N more" a 44 px tap on a phone (1.82.0, the look: every link of the panel\'s pages reaches 13 px above and below its own line of 18; before, a 32 px button and 6 px), the tile no taller', () => [
+  /\.ldr \.lfx \.exb\{position:relative;[^}]*\}\.ldr \.lfx \.exb::after\{content:"";position:absolute;inset:-10px -12px\}/.test(CSS) && /\.wrap\.ph \.lnk:not\(\.sxv \*,\.hm \*,\.hmp \*\)\{position:relative\}\.wrap\.ph \.lnk:not\(\.sxv \*,\.hm \*,\.hmp \*\)::after\{content:"";position:absolute;inset:-13px -6px\}/.test(CSS), '']);
 T('m9. the games list\'s progress sentence at 13 px, its count as before', () => [/\.mxpg\{font-size:13px\}/.test(CSS) && /\.mxpg b\{font-size:13px\}/.test(CSS), '']);
 
 // ── m6: the version ──

@@ -73,7 +73,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.goto('https://www.realapp.com/IndCleGame1');
   check('the panel is up on IND @ CLE', await until(async () => !!(await q('[data-act="pickHead"]')), 30000));
   await click('[data-act="pickHead"]');
-  check('🎯 opens the picker on Real\'s NBA day list — the head says "Pick games to read" (G3)', await until(async () => !!(await q(`[data-act="pickTog"][data-k="nba:${IDS[0]}"]`)), 20000) && /^Pick games to read/.test(await head()), await head());
+  check('🎯 opens the picker on Real\'s NBA day list — the head says "Pick games to read" (G3)', await until(async () => !!(await q(`[data-act="pickTog"][data-k="nba:${IDS[0]}"]`)), 20000) && /^‹?Pick games to read/.test(await head()) /* (1.82.0, the look: ‹ first in the head of a page) */, await head());
   check('…its start window: All day, Next 3 h, "With IND @ CLE" (the game on screen); "＋ Add all 7"', !!(await q('[data-act="pickWin"][data-k="soon"]')) && /With IND @ CLE/.test(txt(await q('[data-act="pickWin"][data-k="with"]'))) && /＋ Add all 7/.test(txt(await q('[data-act="pickAll"]'))), txt(await q('[data-act="pickAll"]')));
   await click('[data-act="pickWin"][data-k="soon"]'); await sleep(250);
   check('"Next 3 h": IND @ CLE (six hours off) left out — "＋ Add all 6"', !(await q('[data-act="pickTog"][data-k="nba:77"]')) && /＋ Add all 6/.test(txt(await q('[data-act="pickAll"]'))), txt(await q('[data-act="pickAll"]')));
@@ -104,7 +104,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const best = txt(await q('.best:not(.sgp)'));
   check('Best picks "By start": the soonest game\'s first', /Best team picks across the games · at your bar \(60%\+\), at most 3 a game · by start/.test(best) && best.indexOf('BOS @ DAL') < best.indexOf('GSW @ SAC'), best.slice(0, 240));
   await click('[data-act="multiMin"][data-k="75"]'); await sleep(400);
-  const best75 = txt(await q('.best:not(.sgp)')), pcts = [...best75.matchAll(/(\d+)%/g)].map(m => +m[1]).filter(x => x !== 75);
+  const best75 = txt(await q('.best:not(.sgp)')), pcts = [...best75.matchAll(/(\d+) ?%/g) /* (1.82.0, the look: a chance's sign in its own tag) */].map(m => +m[1]).filter(x => x !== 75);
   check('"75%+": the list\'s own bar — its best picks all 75%+, kept on the list', /at this list's bar \(75%\+\)/.test(best75) && pcts.length > 0 && pcts.every(x => x >= 75) && (await store('multi')).sets[0].min === 75, pcts);
   await click('[data-act="multiMin"][data-k="0"]'); await sleep(300);
   // combos: a size's chip, one leg a game
@@ -132,7 +132,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('…"‹ 🎯": the list again', /Your games · 6 games · NBA/.test(await look()), (await look()).slice(0, 120));
   // Duplicate, Cancel
   await click('[data-act="multiDup"]'); await sleep(400);
-  check('Duplicate: the picker with its six games ("Picked · 6 · 0 to read")', /Picked · 6\s*· 0 to read/.test(await look()) && /^Pick games to read/.test(await head()), (await look()).match(/Picked.{0,40}/)?.[0]);
+  check('Duplicate: the picker with its six games ("Picked · 6 · 0 to read")', /Picked · 6\s*· 0 to read/.test(await look()) && /^‹?Pick games to read/.test(await head()) /* (1.82.0, the look: ‹ first in the head of a page) */, (await look()).match(/Picked.{0,40}/)?.[0]);
   await click('[data-act="pickClose"]'); await sleep(300);
   check('…Cancel: back to the list', /Your games · 6 games · NBA/.test(await look()));
   // Delete, Undo
