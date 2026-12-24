@@ -37,7 +37,7 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
     const html = path.join(out, device === 'phone' ? `${v.name}@phone.html` : `${v.name}.html`), png = path.join(out, `${v.name}@${device}.png`);
     const page = fs.existsSync(html) ? fs.readFileSync(html, 'utf8') : '';
     const text = page.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    const minText = v.name === 'folded' ? 20 : 150;
+    const minText = v.name === 'folded' ? 20 : v.name.startsWith('icon-') ? 100 : 150; // (the folded button in Real's bar: a pill or two, and the panel's name is seven letters shorter)
     const ok = !!page && fs.existsSync(png) && fs.statSync(png).size > 20000 && /<div class="rp-host" id="real-predictor"><div class="wrap[ "]/.test(page) && text.length > minText && !/<script\b/i.test(page) && /\.rp-host\s*\{\s*all:\s*initial/.test(page) && !/:host\b/.test(page.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, ''))
       && (device === 'phone' ? /<div class="wrap[^"]*\bph\b/.test(page) : !/<div class="wrap[^"]*\bph\b/.test(page)) && gallery.includes(path.basename(html));
     check(`${v.name} (${device}): page + screenshot, the panel's root, ${text.length} characters of text, no script${device === 'phone' ? ', the phone layout (.wrap.ph)' : ''}, in the gallery`, ok, { page: !!page, png: fs.existsSync(png), text: text.length });

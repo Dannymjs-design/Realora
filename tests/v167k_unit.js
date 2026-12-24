@@ -150,7 +150,7 @@ const onScreen = (S, r, g = game(), box = BOX) => Object.assign(S.cur, { sport: 
   const gi = L.findIndex(l => /^AT A GLANCE/.test(l)), k0 = L.findIndex(l => /^\[/.test(l));
   T('10. the kinds open with "AT A GLANCE: 4 kinds · 3 from vtest, 1 from older versions · the most often: [Live tracker crashed] ×6 · [A reading section crashed] ×3 · [Slow box] ×1"', () => [gi > 0 && k0 === gi + 1 && L[gi] === 'AT A GLANCE: 4 kinds · 3 from vtest, 1 from older versions · the most often: [Live tracker crashed] ×6 · [A reading section crashed] ×3 · [Slow box] ×1', { gi, k0, line: L[gi] }]);
   T('10. …this version\'s kinds first; an older version\'s under "FROM OLDER VERSIONS" (each line as before: [kind] ×n (version) — detail)', () => { const i = L.findIndex(l => /^FROM OLDER VERSIONS \(1 kind\)/.test(l)), j = L.findIndex(l => /^\[An old kind\] ×9 \(v1\.65\.2\) — from a tab not reloaded/.test(l)), k = L.findIndex(l => /^\[Slow box\] ×1 \(vtest\)/.test(l)); return [i > 0 && j === i + 1 && k > 0 && k < i, { i, j, k }]; });
-  T('10. (guard) the report\'s first line and its requests line are where they were', () => [/^REAL PREDICTOR PROBLEM REPORT · vtest/.test(L[0]) && L.some(l => /^Requests the script itself made since /.test(l)), L[0]]);
+  T('10. (guard) the report\'s first line and its requests line are where they were', () => [/^REALORA PROBLEM REPORT · vtest/.test(L[0]) && L.some(l => /^Requests the script itself made since /.test(l)), L[0]]); // (1.81.0: the owner: "change panel name to Realora")
 }
 
 done();

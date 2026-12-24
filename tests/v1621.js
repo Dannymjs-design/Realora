@@ -1,6 +1,6 @@
 // 1.62.1, in a browser: the button on every Real page (the user sent a recording of Real's home page on his phone with no panel: "yes add
 // the button"). On a phone (iPhone 13, emulated), nothing read yet in this browser:
-//   - Real's home page: the panel folded to its head in the corner, "Real Predictor" — no game, no request of its own
+//   - Real's home page: the panel folded to its head in the corner, "Realora" — no game, no request of its own // (1.81.0: the owner: "change panel name to Realora")
 //   - tapped: how to get a reading, ⚙ for the API key (no key yet), 📈 🔧; ⚙ opens the settings with the key field
 //   - folded again; then a game page: the game opens on the whole screen
 //   - back on the home page: the button again, folded
@@ -56,14 +56,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const h = document.getElementById('real-predictor'); if (!h || !document.documentElement.contains(h)) return null;
     const r = h.shadowRoot, w = r.querySelector('.wrap'), bd = r.querySelector('.body');
     const R = e => { const x = e.getBoundingClientRect(); return { l: Math.round(x.left), t: Math.round(x.top), w: Math.round(x.width), h: Math.round(x.height), b: Math.round(x.bottom), r: Math.round(x.right) }; };
-    return { W: innerWidth, H: innerHeight, cls: w.className, wrap: R(w), bodyOn: bd.style.display !== 'none', head: r.querySelector('.head').textContent.replace(/\s+/g, ' ') };
+    return { W: innerWidth, H: innerHeight, cls: w.className, wrap: R(w), bodyOn: bd.style.display !== 'none', head: (r.querySelector('.head .icb') ? r.querySelector('.head .icb').getAttribute('aria-label') + ' ' : '') + r.querySelector('.head').textContent.replace(/\s+/g, ' ') } /* (1.81.0: a picture, its name read out) */;
   }).catch(() => null);
   const tapHead = () => pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('.head b').click());
   const waitFor = async (fn, ms = 15000) => { const t = Date.now(); for (;;) { const v = await fn(); if (v || Date.now() - t > ms) return v; await sleep(300); } };
   await pg.goto('https://www.realapp.com/');
   let g = await waitFor(geo, 8000);
-  check('Real\'s home page on a phone, nothing read: the panel is there, folded to its head in the corner', g && /\bph\b/.test(g.cls) && /\bshut\b/.test(g.cls) && !g.bodyOn && g.wrap.b <= g.H - 8 && g.wrap.b >= g.H - 40 && g.wrap.r <= g.W - 8 && g.wrap.h < 70, g);
-  check('…named "Real Predictor"', g && /Real Predictor/.test(g.head), g && g.head);
+  check('Real\'s home page on a phone, nothing read: the panel is there, folded to its head in the corner', g && /\bph\b/.test(g.cls) && /\bshut\b/.test(g.cls) && !g.bodyOn && g.wrap.b === g.H - 64 /* (1.81.0: the round button above Real's own bar) */ && g.wrap.r <= g.W - 8 && g.wrap.h < 70, g);
+  check('…named "Realora"', g && /Realora/.test(g.head), g && g.head); // (1.81.0: the owner: "change panel name to Realora")
   await sleep(2500);
   check('…still there a moment later (it no longer comes and goes)', !!(await geo()));
   await tapHead(); await sleep(500);
@@ -86,7 +86,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // back on the home page, the game left (no reading made: the stand-in Claude never answers)
   await pg.goto('https://www.realapp.com/');
   g = await waitFor(geo, 8000); await sleep(1200); g = await geo();
-  check('back on the home page: the button again, folded', g && /\bshut\b/.test(g.cls) && /Real Predictor/.test(g.head), g);
+  check('back on the home page: the button again, folded', g && /\bshut\b/.test(g.cls) && /Realora/.test(g.head), g); // (1.81.0: the owner: "change panel name to Realora")
   // a desktop
   await pg.setViewport({ width: 1300, height: 900, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
   await sleep(2500);

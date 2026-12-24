@@ -1,0 +1,2976 @@
+{
+ "v": 1,
+ "path": "/api/realora/lines",
+ "header": "x-realora-key",
+ "ok": {
+  "01-a-star": {
+   "body": {
+    "v": 1,
+    "from": "k3v9x2m1q8pz",
+    "rev": 1798049312345,
+    "ver": "1.76.0",
+    "games": [
+     {
+      "sport": "nba",
+      "gameId": "30001",
+      "start": 1798068600000,
+      "away": {
+       "names": [
+        "RIV",
+        "Rivets",
+        "River City Rivets"
+       ]
+      },
+      "home": {
+       "names": [
+        "LKP",
+        "Larks",
+        "Lake Point Larks"
+       ]
+      },
+      "lines": [
+       {
+        "id": "2810b2942a64",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 17.5,
+        "part": "game"
+       }
+      ]
+     }
+    ]
+   },
+   "answer": {
+    "ok": true,
+    "v": 1,
+    "rev": 1798049312345,
+    "stale": false,
+    "lines": 1,
+    "phone": "on",
+    "cant": []
+   }
+  },
+  "02-more-stars-three-games": {
+   "body": {
+    "v": 1,
+    "from": "k3v9x2m1q8pz",
+    "rev": 1798049373345,
+    "ver": "1.76.0",
+    "games": [
+     {
+      "sport": "nba",
+      "gameId": "30001",
+      "start": 1798068600000,
+      "away": {
+       "names": [
+        "RIV",
+        "Rivets",
+        "River City Rivets"
+       ]
+      },
+      "home": {
+       "names": [
+        "LKP",
+        "Larks",
+        "Lake Point Larks"
+       ]
+      },
+      "lines": [
+       {
+        "id": "2810b2942a64",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 17.5,
+        "part": "game"
+       },
+       {
+        "id": "e62a57d803b9",
+        "who": "player",
+        "player": "Emre Åström Jr.",
+        "tag": null,
+        "side": "h",
+        "stat": "pts+reb+ast",
+        "dir": "under",
+        "line": 31.5,
+        "part": "game"
+       },
+       {
+        "id": "e6968cf27280",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "under",
+        "line": 226.5,
+        "part": "game"
+       },
+       {
+        "id": "01512faf99fb",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "h",
+        "stat": "spread",
+        "dir": null,
+        "line": -4.5,
+        "part": "game"
+       },
+       {
+        "id": "1fb747c5798c",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 8.5,
+        "part": "h1"
+       }
+      ]
+     },
+     {
+      "sport": "nhl",
+      "gameId": "2026029001",
+      "start": 1798072200000,
+      "away": {
+       "names": [
+        "NOR",
+        "Northmen"
+       ]
+      },
+      "home": {
+       "names": [
+        "HBR",
+        "Harbour",
+        "Harbour City Harbour"
+       ]
+      },
+      "lines": [
+       {
+        "id": "b359679b4237",
+        "who": "player",
+        "player": "Elias Holm",
+        "tag": "D",
+        "side": "h",
+        "stat": "sog",
+        "dir": "over",
+        "line": 2.5,
+        "part": "game"
+       },
+       {
+        "id": "8d7efece8035",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "a",
+        "stat": "win",
+        "dir": null,
+        "line": null,
+        "part": "game"
+       },
+       {
+        "id": "5f646d70ba07",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 1.5,
+        "part": "p1"
+       }
+      ]
+     },
+     {
+      "sport": "soccer",
+      "gameId": "70001",
+      "start": 1798061400000,
+      "away": {
+       "names": [
+        "WES",
+        "Westmere"
+       ]
+      },
+      "home": {
+       "names": [
+        "OAK",
+        "Oakhurst Town"
+       ]
+      },
+      "lines": [
+       {
+        "id": "48dfeff1d0de",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "cor",
+        "dir": "over",
+        "line": 9.5,
+        "part": "game"
+       },
+       {
+        "id": "3b6d7933f4da",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 2.25,
+        "part": "game"
+       },
+       {
+        "id": "40218f4f97d6",
+        "who": "player",
+        "player": "Tomé Lind",
+        "tag": null,
+        "side": "a",
+        "stat": "tkl",
+        "dir": "over",
+        "line": 1.5,
+        "part": "game"
+       }
+      ]
+     }
+    ]
+   },
+   "answer": {
+    "ok": true,
+    "v": 1,
+    "rev": 1798049373345,
+    "stale": false,
+    "lines": 11,
+    "phone": "on",
+    "cant": [
+     {
+      "game": "nba:30001",
+      "id": "1fb747c5798c",
+      "why": "part"
+     },
+     {
+      "game": "soccer:70001",
+      "id": "3b6d7933f4da",
+      "why": "line"
+     },
+     {
+      "game": "soccer:70001",
+      "id": "40218f4f97d6",
+      "why": "stat"
+     }
+    ]
+   }
+  },
+  "03-the-line-changed-17.5-to-19.5": {
+   "body": {
+    "v": 1,
+    "from": "k3v9x2m1q8pz",
+    "rev": 1798049402345,
+    "ver": "1.76.0",
+    "games": [
+     {
+      "sport": "nba",
+      "gameId": "30001",
+      "start": 1798068600000,
+      "away": {
+       "names": [
+        "RIV",
+        "Rivets",
+        "River City Rivets"
+       ]
+      },
+      "home": {
+       "names": [
+        "LKP",
+        "Larks",
+        "Lake Point Larks"
+       ]
+      },
+      "lines": [
+       {
+        "id": "bd73326a6b69",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 19.5,
+        "part": "game"
+       },
+       {
+        "id": "e62a57d803b9",
+        "who": "player",
+        "player": "Emre Åström Jr.",
+        "tag": null,
+        "side": "h",
+        "stat": "pts+reb+ast",
+        "dir": "under",
+        "line": 31.5,
+        "part": "game"
+       },
+       {
+        "id": "e6968cf27280",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "under",
+        "line": 226.5,
+        "part": "game"
+       },
+       {
+        "id": "01512faf99fb",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "h",
+        "stat": "spread",
+        "dir": null,
+        "line": -4.5,
+        "part": "game"
+       },
+       {
+        "id": "1fb747c5798c",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 8.5,
+        "part": "h1"
+       }
+      ]
+     },
+     {
+      "sport": "nhl",
+      "gameId": "2026029001",
+      "start": 1798072200000,
+      "away": {
+       "names": [
+        "NOR",
+        "Northmen"
+       ]
+      },
+      "home": {
+       "names": [
+        "HBR",
+        "Harbour",
+        "Harbour City Harbour"
+       ]
+      },
+      "lines": [
+       {
+        "id": "b359679b4237",
+        "who": "player",
+        "player": "Elias Holm",
+        "tag": "D",
+        "side": "h",
+        "stat": "sog",
+        "dir": "over",
+        "line": 2.5,
+        "part": "game"
+       },
+       {
+        "id": "8d7efece8035",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "a",
+        "stat": "win",
+        "dir": null,
+        "line": null,
+        "part": "game"
+       },
+       {
+        "id": "5f646d70ba07",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 1.5,
+        "part": "p1"
+       }
+      ]
+     },
+     {
+      "sport": "soccer",
+      "gameId": "70001",
+      "start": 1798061400000,
+      "away": {
+       "names": [
+        "WES",
+        "Westmere"
+       ]
+      },
+      "home": {
+       "names": [
+        "OAK",
+        "Oakhurst Town"
+       ]
+      },
+      "lines": [
+       {
+        "id": "48dfeff1d0de",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "cor",
+        "dir": "over",
+        "line": 9.5,
+        "part": "game"
+       },
+       {
+        "id": "3b6d7933f4da",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 2.25,
+        "part": "game"
+       },
+       {
+        "id": "40218f4f97d6",
+        "who": "player",
+        "player": "Tomé Lind",
+        "tag": null,
+        "side": "a",
+        "stat": "tkl",
+        "dir": "over",
+        "line": 1.5,
+        "part": "game"
+       }
+      ]
+     }
+    ]
+   },
+   "answer": {
+    "ok": true,
+    "v": 1,
+    "rev": 1798049402345,
+    "stale": false,
+    "lines": 11,
+    "phone": "on",
+    "cant": [
+     {
+      "game": "nba:30001",
+      "id": "1fb747c5798c",
+      "why": "part"
+     },
+     {
+      "game": "soccer:70001",
+      "id": "3b6d7933f4da",
+      "why": "line"
+     },
+     {
+      "game": "soccer:70001",
+      "id": "40218f4f97d6",
+      "why": "stat"
+     }
+    ]
+   }
+  },
+  "04-one-star-taken-off": {
+   "body": {
+    "v": 1,
+    "from": "k3v9x2m1q8pz",
+    "rev": 1798049432345,
+    "ver": "1.76.0",
+    "games": [
+     {
+      "sport": "nba",
+      "gameId": "30001",
+      "start": 1798068600000,
+      "away": {
+       "names": [
+        "RIV",
+        "Rivets",
+        "River City Rivets"
+       ]
+      },
+      "home": {
+       "names": [
+        "LKP",
+        "Larks",
+        "Lake Point Larks"
+       ]
+      },
+      "lines": [
+       {
+        "id": "e62a57d803b9",
+        "who": "player",
+        "player": "Emre Åström Jr.",
+        "tag": null,
+        "side": "h",
+        "stat": "pts+reb+ast",
+        "dir": "under",
+        "line": 31.5,
+        "part": "game"
+       },
+       {
+        "id": "e6968cf27280",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "under",
+        "line": 226.5,
+        "part": "game"
+       },
+       {
+        "id": "01512faf99fb",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "h",
+        "stat": "spread",
+        "dir": null,
+        "line": -4.5,
+        "part": "game"
+       },
+       {
+        "id": "1fb747c5798c",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 8.5,
+        "part": "h1"
+       }
+      ]
+     },
+     {
+      "sport": "nhl",
+      "gameId": "2026029001",
+      "start": 1798072200000,
+      "away": {
+       "names": [
+        "NOR",
+        "Northmen"
+       ]
+      },
+      "home": {
+       "names": [
+        "HBR",
+        "Harbour",
+        "Harbour City Harbour"
+       ]
+      },
+      "lines": [
+       {
+        "id": "b359679b4237",
+        "who": "player",
+        "player": "Elias Holm",
+        "tag": "D",
+        "side": "h",
+        "stat": "sog",
+        "dir": "over",
+        "line": 2.5,
+        "part": "game"
+       },
+       {
+        "id": "8d7efece8035",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "a",
+        "stat": "win",
+        "dir": null,
+        "line": null,
+        "part": "game"
+       },
+       {
+        "id": "5f646d70ba07",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 1.5,
+        "part": "p1"
+       }
+      ]
+     },
+     {
+      "sport": "soccer",
+      "gameId": "70001",
+      "start": 1798061400000,
+      "away": {
+       "names": [
+        "WES",
+        "Westmere"
+       ]
+      },
+      "home": {
+       "names": [
+        "OAK",
+        "Oakhurst Town"
+       ]
+      },
+      "lines": [
+       {
+        "id": "48dfeff1d0de",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "cor",
+        "dir": "over",
+        "line": 9.5,
+        "part": "game"
+       },
+       {
+        "id": "3b6d7933f4da",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 2.25,
+        "part": "game"
+       },
+       {
+        "id": "40218f4f97d6",
+        "who": "player",
+        "player": "Tomé Lind",
+        "tag": null,
+        "side": "a",
+        "stat": "tkl",
+        "dir": "over",
+        "line": 1.5,
+        "part": "game"
+       }
+      ]
+     }
+    ]
+   },
+   "answer": {
+    "ok": true,
+    "v": 1,
+    "rev": 1798049432345,
+    "stale": false,
+    "lines": 10,
+    "phone": "on",
+    "cant": [
+     {
+      "game": "nba:30001",
+      "id": "1fb747c5798c",
+      "why": "part"
+     },
+     {
+      "game": "soccer:70001",
+      "id": "3b6d7933f4da",
+      "why": "line"
+     },
+     {
+      "game": "soccer:70001",
+      "id": "40218f4f97d6",
+      "why": "stat"
+     }
+    ]
+   }
+  },
+  "05-every-star-off": {
+   "body": {
+    "v": 1,
+    "from": "k3v9x2m1q8pz",
+    "rev": 1798049462345,
+    "ver": "1.76.0",
+    "games": []
+   },
+   "answer": {
+    "ok": true,
+    "v": 1,
+    "rev": 1798049462345,
+    "stale": false,
+    "lines": 0,
+    "phone": "on",
+    "cant": []
+   }
+  },
+  "06-a-baseball-line": {
+   "body": {
+    "v": 1,
+    "from": "k3v9x2m1q8pz",
+    "rev": 1798049472345,
+    "ver": "1.76.0",
+    "games": [
+     {
+      "sport": "mlb",
+      "gameId": "824001",
+      "start": 1798068600000,
+      "away": {
+       "names": [
+        "PIN"
+       ]
+      },
+      "home": {
+       "names": [
+        "COV"
+       ]
+      },
+      "lines": [
+       {
+        "id": "17c3b9581bef",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 8.5,
+        "part": "game"
+       }
+      ]
+     }
+    ]
+   },
+   "answer": {
+    "ok": true,
+    "v": 1,
+    "rev": 1798049472345,
+    "stale": false,
+    "lines": 1,
+    "phone": "on",
+    "cant": [
+     {
+      "game": "mlb:824001",
+      "id": "17c3b9581bef",
+      "why": "sport"
+     }
+    ]
+   }
+  }
+ },
+ "bad": {
+  "a-chance-on-a-line": {
+   "why": "schema",
+   "body": {
+    "v": 1,
+    "from": "k3v9x2m1q8pz",
+    "rev": 1798049373345,
+    "ver": "1.76.0",
+    "games": [
+     {
+      "sport": "nba",
+      "gameId": "30001",
+      "start": 1798068600000,
+      "away": {
+       "names": [
+        "RIV",
+        "Rivets",
+        "River City Rivets"
+       ]
+      },
+      "home": {
+       "names": [
+        "LKP",
+        "Larks",
+        "Lake Point Larks"
+       ]
+      },
+      "lines": [
+       {
+        "id": "2810b2942a64",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 17.5,
+        "part": "game",
+        "chance": 74
+       },
+       {
+        "id": "e62a57d803b9",
+        "who": "player",
+        "player": "Emre Åström Jr.",
+        "tag": null,
+        "side": "h",
+        "stat": "pts+reb+ast",
+        "dir": "under",
+        "line": 31.5,
+        "part": "game"
+       },
+       {
+        "id": "e6968cf27280",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "under",
+        "line": 226.5,
+        "part": "game"
+       },
+       {
+        "id": "01512faf99fb",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "h",
+        "stat": "spread",
+        "dir": null,
+        "line": -4.5,
+        "part": "game"
+       },
+       {
+        "id": "1fb747c5798c",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 8.5,
+        "part": "h1"
+       }
+      ]
+     },
+     {
+      "sport": "nhl",
+      "gameId": "2026029001",
+      "start": 1798072200000,
+      "away": {
+       "names": [
+        "NOR",
+        "Northmen"
+       ]
+      },
+      "home": {
+       "names": [
+        "HBR",
+        "Harbour",
+        "Harbour City Harbour"
+       ]
+      },
+      "lines": [
+       {
+        "id": "b359679b4237",
+        "who": "player",
+        "player": "Elias Holm",
+        "tag": "D",
+        "side": "h",
+        "stat": "sog",
+        "dir": "over",
+        "line": 2.5,
+        "part": "game"
+       },
+       {
+        "id": "8d7efece8035",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "a",
+        "stat": "win",
+        "dir": null,
+        "line": null,
+        "part": "game"
+       },
+       {
+        "id": "5f646d70ba07",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 1.5,
+        "part": "p1"
+       }
+      ]
+     },
+     {
+      "sport": "soccer",
+      "gameId": "70001",
+      "start": 1798061400000,
+      "away": {
+       "names": [
+        "WES",
+        "Westmere"
+       ]
+      },
+      "home": {
+       "names": [
+        "OAK",
+        "Oakhurst Town"
+       ]
+      },
+      "lines": [
+       {
+        "id": "48dfeff1d0de",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "cor",
+        "dir": "over",
+        "line": 9.5,
+        "part": "game"
+       },
+       {
+        "id": "3b6d7933f4da",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 2.25,
+        "part": "game"
+       },
+       {
+        "id": "40218f4f97d6",
+        "who": "player",
+        "player": "Tomé Lind",
+        "tag": null,
+        "side": "a",
+        "stat": "tkl",
+        "dir": "over",
+        "line": 1.5,
+        "part": "game"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "a-price-on-a-line": {
+   "why": "schema",
+   "body": {
+    "v": 1,
+    "from": "k3v9x2m1q8pz",
+    "rev": 1798049373345,
+    "ver": "1.76.0",
+    "games": [
+     {
+      "sport": "nba",
+      "gameId": "30001",
+      "start": 1798068600000,
+      "away": {
+       "names": [
+        "RIV",
+        "Rivets",
+        "River City Rivets"
+       ]
+      },
+      "home": {
+       "names": [
+        "LKP",
+        "Larks",
+        "Lake Point Larks"
+       ]
+      },
+      "lines": [
+       {
+        "id": "2810b2942a64",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 17.5,
+        "part": "game",
+        "price": -115
+       },
+       {
+        "id": "e62a57d803b9",
+        "who": "player",
+        "player": "Emre Åström Jr.",
+        "tag": null,
+        "side": "h",
+        "stat": "pts+reb+ast",
+        "dir": "under",
+        "line": 31.5,
+        "part": "game"
+       },
+       {
+        "id": "e6968cf27280",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "under",
+        "line": 226.5,
+        "part": "game"
+       },
+       {
+        "id": "01512faf99fb",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "h",
+        "stat": "spread",
+        "dir": null,
+        "line": -4.5,
+        "part": "game"
+       },
+       {
+        "id": "1fb747c5798c",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 8.5,
+        "part": "h1"
+       }
+      ]
+     },
+     {
+      "sport": "nhl",
+      "gameId": "2026029001",
+      "start": 1798072200000,
+      "away": {
+       "names": [
+        "NOR",
+        "Northmen"
+       ]
+      },
+      "home": {
+       "names": [
+        "HBR",
+        "Harbour",
+        "Harbour City Harbour"
+       ]
+      },
+      "lines": [
+       {
+        "id": "b359679b4237",
+        "who": "player",
+        "player": "Elias Holm",
+        "tag": "D",
+        "side": "h",
+        "stat": "sog",
+        "dir": "over",
+        "line": 2.5,
+        "part": "game"
+       },
+       {
+        "id": "8d7efece8035",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "a",
+        "stat": "win",
+        "dir": null,
+        "line": null,
+        "part": "game"
+       },
+       {
+        "id": "5f646d70ba07",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 1.5,
+        "part": "p1"
+       }
+      ]
+     },
+     {
+      "sport": "soccer",
+      "gameId": "70001",
+      "start": 1798061400000,
+      "away": {
+       "names": [
+        "WES",
+        "Westmere"
+       ]
+      },
+      "home": {
+       "names": [
+        "OAK",
+        "Oakhurst Town"
+       ]
+      },
+      "lines": [
+       {
+        "id": "48dfeff1d0de",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "cor",
+        "dir": "over",
+        "line": 9.5,
+        "part": "game"
+       },
+       {
+        "id": "3b6d7933f4da",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 2.25,
+        "part": "game"
+       },
+       {
+        "id": "40218f4f97d6",
+        "who": "player",
+        "player": "Tomé Lind",
+        "tag": null,
+        "side": "a",
+        "stat": "tkl",
+        "dir": "over",
+        "line": 1.5,
+        "part": "game"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "a-stake-on-the-message": {
+   "why": "schema",
+   "body": {
+    "v": 1,
+    "from": "k3v9x2m1q8pz",
+    "rev": 1798049373345,
+    "ver": "1.76.0",
+    "games": [
+     {
+      "sport": "nba",
+      "gameId": "30001",
+      "start": 1798068600000,
+      "away": {
+       "names": [
+        "RIV",
+        "Rivets",
+        "River City Rivets"
+       ]
+      },
+      "home": {
+       "names": [
+        "LKP",
+        "Larks",
+        "Lake Point Larks"
+       ]
+      },
+      "lines": [
+       {
+        "id": "2810b2942a64",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 17.5,
+        "part": "game"
+       },
+       {
+        "id": "e62a57d803b9",
+        "who": "player",
+        "player": "Emre Åström Jr.",
+        "tag": null,
+        "side": "h",
+        "stat": "pts+reb+ast",
+        "dir": "under",
+        "line": 31.5,
+        "part": "game"
+       },
+       {
+        "id": "e6968cf27280",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "under",
+        "line": 226.5,
+        "part": "game"
+       },
+       {
+        "id": "01512faf99fb",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "h",
+        "stat": "spread",
+        "dir": null,
+        "line": -4.5,
+        "part": "game"
+       },
+       {
+        "id": "1fb747c5798c",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 8.5,
+        "part": "h1"
+       }
+      ]
+     },
+     {
+      "sport": "nhl",
+      "gameId": "2026029001",
+      "start": 1798072200000,
+      "away": {
+       "names": [
+        "NOR",
+        "Northmen"
+       ]
+      },
+      "home": {
+       "names": [
+        "HBR",
+        "Harbour",
+        "Harbour City Harbour"
+       ]
+      },
+      "lines": [
+       {
+        "id": "b359679b4237",
+        "who": "player",
+        "player": "Elias Holm",
+        "tag": "D",
+        "side": "h",
+        "stat": "sog",
+        "dir": "over",
+        "line": 2.5,
+        "part": "game"
+       },
+       {
+        "id": "8d7efece8035",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "a",
+        "stat": "win",
+        "dir": null,
+        "line": null,
+        "part": "game"
+       },
+       {
+        "id": "5f646d70ba07",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 1.5,
+        "part": "p1"
+       }
+      ]
+     },
+     {
+      "sport": "soccer",
+      "gameId": "70001",
+      "start": 1798061400000,
+      "away": {
+       "names": [
+        "WES",
+        "Westmere"
+       ]
+      },
+      "home": {
+       "names": [
+        "OAK",
+        "Oakhurst Town"
+       ]
+      },
+      "lines": [
+       {
+        "id": "48dfeff1d0de",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "cor",
+        "dir": "over",
+        "line": 9.5,
+        "part": "game"
+       },
+       {
+        "id": "3b6d7933f4da",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 2.25,
+        "part": "game"
+       },
+       {
+        "id": "40218f4f97d6",
+        "who": "player",
+        "player": "Tomé Lind",
+        "tag": null,
+        "side": "a",
+        "stat": "tkl",
+        "dir": "over",
+        "line": 1.5,
+        "part": "game"
+       }
+      ]
+     }
+    ],
+    "stake": 20
+   }
+  },
+  "version-2": {
+   "why": "version",
+   "body": {
+    "v": 2,
+    "from": "k3v9x2m1q8pz",
+    "rev": 1798049373345,
+    "ver": "1.76.0",
+    "games": [
+     {
+      "sport": "nba",
+      "gameId": "30001",
+      "start": 1798068600000,
+      "away": {
+       "names": [
+        "RIV",
+        "Rivets",
+        "River City Rivets"
+       ]
+      },
+      "home": {
+       "names": [
+        "LKP",
+        "Larks",
+        "Lake Point Larks"
+       ]
+      },
+      "lines": [
+       {
+        "id": "2810b2942a64",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 17.5,
+        "part": "game"
+       },
+       {
+        "id": "e62a57d803b9",
+        "who": "player",
+        "player": "Emre Åström Jr.",
+        "tag": null,
+        "side": "h",
+        "stat": "pts+reb+ast",
+        "dir": "under",
+        "line": 31.5,
+        "part": "game"
+       },
+       {
+        "id": "e6968cf27280",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "under",
+        "line": 226.5,
+        "part": "game"
+       },
+       {
+        "id": "01512faf99fb",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "h",
+        "stat": "spread",
+        "dir": null,
+        "line": -4.5,
+        "part": "game"
+       },
+       {
+        "id": "1fb747c5798c",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 8.5,
+        "part": "h1"
+       }
+      ]
+     },
+     {
+      "sport": "nhl",
+      "gameId": "2026029001",
+      "start": 1798072200000,
+      "away": {
+       "names": [
+        "NOR",
+        "Northmen"
+       ]
+      },
+      "home": {
+       "names": [
+        "HBR",
+        "Harbour",
+        "Harbour City Harbour"
+       ]
+      },
+      "lines": [
+       {
+        "id": "b359679b4237",
+        "who": "player",
+        "player": "Elias Holm",
+        "tag": "D",
+        "side": "h",
+        "stat": "sog",
+        "dir": "over",
+        "line": 2.5,
+        "part": "game"
+       },
+       {
+        "id": "8d7efece8035",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "a",
+        "stat": "win",
+        "dir": null,
+        "line": null,
+        "part": "game"
+       },
+       {
+        "id": "5f646d70ba07",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 1.5,
+        "part": "p1"
+       }
+      ]
+     },
+     {
+      "sport": "soccer",
+      "gameId": "70001",
+      "start": 1798061400000,
+      "away": {
+       "names": [
+        "WES",
+        "Westmere"
+       ]
+      },
+      "home": {
+       "names": [
+        "OAK",
+        "Oakhurst Town"
+       ]
+      },
+      "lines": [
+       {
+        "id": "48dfeff1d0de",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "cor",
+        "dir": "over",
+        "line": 9.5,
+        "part": "game"
+       },
+       {
+        "id": "3b6d7933f4da",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 2.25,
+        "part": "game"
+       },
+       {
+        "id": "40218f4f97d6",
+        "who": "player",
+        "player": "Tomé Lind",
+        "tag": null,
+        "side": "a",
+        "stat": "tkl",
+        "dir": "over",
+        "line": 1.5,
+        "part": "game"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "no-from": {
+   "why": "schema",
+   "body": {
+    "v": 1,
+    "rev": 1798049373345,
+    "ver": "1.76.0",
+    "games": [
+     {
+      "sport": "nba",
+      "gameId": "30001",
+      "start": 1798068600000,
+      "away": {
+       "names": [
+        "RIV",
+        "Rivets",
+        "River City Rivets"
+       ]
+      },
+      "home": {
+       "names": [
+        "LKP",
+        "Larks",
+        "Lake Point Larks"
+       ]
+      },
+      "lines": [
+       {
+        "id": "2810b2942a64",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 17.5,
+        "part": "game"
+       },
+       {
+        "id": "e62a57d803b9",
+        "who": "player",
+        "player": "Emre Åström Jr.",
+        "tag": null,
+        "side": "h",
+        "stat": "pts+reb+ast",
+        "dir": "under",
+        "line": 31.5,
+        "part": "game"
+       },
+       {
+        "id": "e6968cf27280",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "under",
+        "line": 226.5,
+        "part": "game"
+       },
+       {
+        "id": "01512faf99fb",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "h",
+        "stat": "spread",
+        "dir": null,
+        "line": -4.5,
+        "part": "game"
+       },
+       {
+        "id": "1fb747c5798c",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 8.5,
+        "part": "h1"
+       }
+      ]
+     },
+     {
+      "sport": "nhl",
+      "gameId": "2026029001",
+      "start": 1798072200000,
+      "away": {
+       "names": [
+        "NOR",
+        "Northmen"
+       ]
+      },
+      "home": {
+       "names": [
+        "HBR",
+        "Harbour",
+        "Harbour City Harbour"
+       ]
+      },
+      "lines": [
+       {
+        "id": "b359679b4237",
+        "who": "player",
+        "player": "Elias Holm",
+        "tag": "D",
+        "side": "h",
+        "stat": "sog",
+        "dir": "over",
+        "line": 2.5,
+        "part": "game"
+       },
+       {
+        "id": "8d7efece8035",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "a",
+        "stat": "win",
+        "dir": null,
+        "line": null,
+        "part": "game"
+       },
+       {
+        "id": "5f646d70ba07",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 1.5,
+        "part": "p1"
+       }
+      ]
+     },
+     {
+      "sport": "soccer",
+      "gameId": "70001",
+      "start": 1798061400000,
+      "away": {
+       "names": [
+        "WES",
+        "Westmere"
+       ]
+      },
+      "home": {
+       "names": [
+        "OAK",
+        "Oakhurst Town"
+       ]
+      },
+      "lines": [
+       {
+        "id": "48dfeff1d0de",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "cor",
+        "dir": "over",
+        "line": 9.5,
+        "part": "game"
+       },
+       {
+        "id": "3b6d7933f4da",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 2.25,
+        "part": "game"
+       },
+       {
+        "id": "40218f4f97d6",
+        "who": "player",
+        "player": "Tomé Lind",
+        "tag": null,
+        "side": "a",
+        "stat": "tkl",
+        "dir": "over",
+        "line": 1.5,
+        "part": "game"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "a-player-with-no-name": {
+   "why": "schema",
+   "body": {
+    "v": 1,
+    "from": "k3v9x2m1q8pz",
+    "rev": 1798049373345,
+    "ver": "1.76.0",
+    "games": [
+     {
+      "sport": "nba",
+      "gameId": "30001",
+      "start": 1798068600000,
+      "away": {
+       "names": [
+        "RIV",
+        "Rivets",
+        "River City Rivets"
+       ]
+      },
+      "home": {
+       "names": [
+        "LKP",
+        "Larks",
+        "Lake Point Larks"
+       ]
+      },
+      "lines": [
+       {
+        "id": "2810b2942a64",
+        "who": "player",
+        "player": null,
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 17.5,
+        "part": "game"
+       },
+       {
+        "id": "e62a57d803b9",
+        "who": "player",
+        "player": "Emre Åström Jr.",
+        "tag": null,
+        "side": "h",
+        "stat": "pts+reb+ast",
+        "dir": "under",
+        "line": 31.5,
+        "part": "game"
+       },
+       {
+        "id": "e6968cf27280",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "under",
+        "line": 226.5,
+        "part": "game"
+       },
+       {
+        "id": "01512faf99fb",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "h",
+        "stat": "spread",
+        "dir": null,
+        "line": -4.5,
+        "part": "game"
+       },
+       {
+        "id": "1fb747c5798c",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 8.5,
+        "part": "h1"
+       }
+      ]
+     },
+     {
+      "sport": "nhl",
+      "gameId": "2026029001",
+      "start": 1798072200000,
+      "away": {
+       "names": [
+        "NOR",
+        "Northmen"
+       ]
+      },
+      "home": {
+       "names": [
+        "HBR",
+        "Harbour",
+        "Harbour City Harbour"
+       ]
+      },
+      "lines": [
+       {
+        "id": "b359679b4237",
+        "who": "player",
+        "player": "Elias Holm",
+        "tag": "D",
+        "side": "h",
+        "stat": "sog",
+        "dir": "over",
+        "line": 2.5,
+        "part": "game"
+       },
+       {
+        "id": "8d7efece8035",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "a",
+        "stat": "win",
+        "dir": null,
+        "line": null,
+        "part": "game"
+       },
+       {
+        "id": "5f646d70ba07",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 1.5,
+        "part": "p1"
+       }
+      ]
+     },
+     {
+      "sport": "soccer",
+      "gameId": "70001",
+      "start": 1798061400000,
+      "away": {
+       "names": [
+        "WES",
+        "Westmere"
+       ]
+      },
+      "home": {
+       "names": [
+        "OAK",
+        "Oakhurst Town"
+       ]
+      },
+      "lines": [
+       {
+        "id": "48dfeff1d0de",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "cor",
+        "dir": "over",
+        "line": 9.5,
+        "part": "game"
+       },
+       {
+        "id": "3b6d7933f4da",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 2.25,
+        "part": "game"
+       },
+       {
+        "id": "40218f4f97d6",
+        "who": "player",
+        "player": "Tomé Lind",
+        "tag": null,
+        "side": "a",
+        "stat": "tkl",
+        "dir": "over",
+        "line": 1.5,
+        "part": "game"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "two-of-one-game": {
+   "why": "schema",
+   "body": {
+    "v": 1,
+    "from": "k3v9x2m1q8pz",
+    "rev": 1798049373345,
+    "ver": "1.76.0",
+    "games": [
+     {
+      "sport": "nba",
+      "gameId": "30001",
+      "start": 1798068600000,
+      "away": {
+       "names": [
+        "RIV",
+        "Rivets",
+        "River City Rivets"
+       ]
+      },
+      "home": {
+       "names": [
+        "LKP",
+        "Larks",
+        "Lake Point Larks"
+       ]
+      },
+      "lines": [
+       {
+        "id": "2810b2942a64",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 17.5,
+        "part": "game"
+       },
+       {
+        "id": "e62a57d803b9",
+        "who": "player",
+        "player": "Emre Åström Jr.",
+        "tag": null,
+        "side": "h",
+        "stat": "pts+reb+ast",
+        "dir": "under",
+        "line": 31.5,
+        "part": "game"
+       },
+       {
+        "id": "e6968cf27280",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "under",
+        "line": 226.5,
+        "part": "game"
+       },
+       {
+        "id": "01512faf99fb",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "h",
+        "stat": "spread",
+        "dir": null,
+        "line": -4.5,
+        "part": "game"
+       },
+       {
+        "id": "1fb747c5798c",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 8.5,
+        "part": "h1"
+       }
+      ]
+     },
+     {
+      "sport": "nhl",
+      "gameId": "2026029001",
+      "start": 1798072200000,
+      "away": {
+       "names": [
+        "NOR",
+        "Northmen"
+       ]
+      },
+      "home": {
+       "names": [
+        "HBR",
+        "Harbour",
+        "Harbour City Harbour"
+       ]
+      },
+      "lines": [
+       {
+        "id": "b359679b4237",
+        "who": "player",
+        "player": "Elias Holm",
+        "tag": "D",
+        "side": "h",
+        "stat": "sog",
+        "dir": "over",
+        "line": 2.5,
+        "part": "game"
+       },
+       {
+        "id": "8d7efece8035",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "a",
+        "stat": "win",
+        "dir": null,
+        "line": null,
+        "part": "game"
+       },
+       {
+        "id": "5f646d70ba07",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 1.5,
+        "part": "p1"
+       }
+      ]
+     },
+     {
+      "sport": "soccer",
+      "gameId": "70001",
+      "start": 1798061400000,
+      "away": {
+       "names": [
+        "WES",
+        "Westmere"
+       ]
+      },
+      "home": {
+       "names": [
+        "OAK",
+        "Oakhurst Town"
+       ]
+      },
+      "lines": [
+       {
+        "id": "48dfeff1d0de",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "cor",
+        "dir": "over",
+        "line": 9.5,
+        "part": "game"
+       },
+       {
+        "id": "3b6d7933f4da",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 2.25,
+        "part": "game"
+       },
+       {
+        "id": "40218f4f97d6",
+        "who": "player",
+        "player": "Tomé Lind",
+        "tag": null,
+        "side": "a",
+        "stat": "tkl",
+        "dir": "over",
+        "line": 1.5,
+        "part": "game"
+       }
+      ]
+     },
+     {
+      "sport": "nba",
+      "gameId": "30001",
+      "start": 1798068600000,
+      "away": {
+       "names": [
+        "RIV",
+        "Rivets",
+        "River City Rivets"
+       ]
+      },
+      "home": {
+       "names": [
+        "LKP",
+        "Larks",
+        "Lake Point Larks"
+       ]
+      },
+      "lines": [
+       {
+        "id": "2810b2942a64",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 17.5,
+        "part": "game"
+       },
+       {
+        "id": "e62a57d803b9",
+        "who": "player",
+        "player": "Emre Åström Jr.",
+        "tag": null,
+        "side": "h",
+        "stat": "pts+reb+ast",
+        "dir": "under",
+        "line": 31.5,
+        "part": "game"
+       },
+       {
+        "id": "e6968cf27280",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "under",
+        "line": 226.5,
+        "part": "game"
+       },
+       {
+        "id": "01512faf99fb",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "h",
+        "stat": "spread",
+        "dir": null,
+        "line": -4.5,
+        "part": "game"
+       },
+       {
+        "id": "1fb747c5798c",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 8.5,
+        "part": "h1"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "two-lines-of-one-id": {
+   "why": "schema",
+   "body": {
+    "v": 1,
+    "from": "k3v9x2m1q8pz",
+    "rev": 1798049373345,
+    "ver": "1.76.0",
+    "games": [
+     {
+      "sport": "nba",
+      "gameId": "30001",
+      "start": 1798068600000,
+      "away": {
+       "names": [
+        "RIV",
+        "Rivets",
+        "River City Rivets"
+       ]
+      },
+      "home": {
+       "names": [
+        "LKP",
+        "Larks",
+        "Lake Point Larks"
+       ]
+      },
+      "lines": [
+       {
+        "id": "2810b2942a64",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 17.5,
+        "part": "game"
+       },
+       {
+        "id": "2810b2942a64",
+        "who": "player",
+        "player": "Emre Åström Jr.",
+        "tag": null,
+        "side": "h",
+        "stat": "pts+reb+ast",
+        "dir": "under",
+        "line": 31.5,
+        "part": "game"
+       },
+       {
+        "id": "e6968cf27280",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "under",
+        "line": 226.5,
+        "part": "game"
+       },
+       {
+        "id": "01512faf99fb",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "h",
+        "stat": "spread",
+        "dir": null,
+        "line": -4.5,
+        "part": "game"
+       },
+       {
+        "id": "1fb747c5798c",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 8.5,
+        "part": "h1"
+       }
+      ]
+     },
+     {
+      "sport": "nhl",
+      "gameId": "2026029001",
+      "start": 1798072200000,
+      "away": {
+       "names": [
+        "NOR",
+        "Northmen"
+       ]
+      },
+      "home": {
+       "names": [
+        "HBR",
+        "Harbour",
+        "Harbour City Harbour"
+       ]
+      },
+      "lines": [
+       {
+        "id": "b359679b4237",
+        "who": "player",
+        "player": "Elias Holm",
+        "tag": "D",
+        "side": "h",
+        "stat": "sog",
+        "dir": "over",
+        "line": 2.5,
+        "part": "game"
+       },
+       {
+        "id": "8d7efece8035",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "a",
+        "stat": "win",
+        "dir": null,
+        "line": null,
+        "part": "game"
+       },
+       {
+        "id": "5f646d70ba07",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 1.5,
+        "part": "p1"
+       }
+      ]
+     },
+     {
+      "sport": "soccer",
+      "gameId": "70001",
+      "start": 1798061400000,
+      "away": {
+       "names": [
+        "WES",
+        "Westmere"
+       ]
+      },
+      "home": {
+       "names": [
+        "OAK",
+        "Oakhurst Town"
+       ]
+      },
+      "lines": [
+       {
+        "id": "48dfeff1d0de",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "cor",
+        "dir": "over",
+        "line": 9.5,
+        "part": "game"
+       },
+       {
+        "id": "3b6d7933f4da",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 2.25,
+        "part": "game"
+       },
+       {
+        "id": "40218f4f97d6",
+        "who": "player",
+        "player": "Tomé Lind",
+        "tag": null,
+        "side": "a",
+        "stat": "tkl",
+        "dir": "over",
+        "line": 1.5,
+        "part": "game"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "a-game-with-no-lines": {
+   "why": "schema",
+   "body": {
+    "v": 1,
+    "from": "k3v9x2m1q8pz",
+    "rev": 1798049373345,
+    "ver": "1.76.0",
+    "games": [
+     {
+      "sport": "nba",
+      "gameId": "30001",
+      "start": 1798068600000,
+      "away": {
+       "names": [
+        "RIV",
+        "Rivets",
+        "River City Rivets"
+       ]
+      },
+      "home": {
+       "names": [
+        "LKP",
+        "Larks",
+        "Lake Point Larks"
+       ]
+      },
+      "lines": []
+     },
+     {
+      "sport": "nhl",
+      "gameId": "2026029001",
+      "start": 1798072200000,
+      "away": {
+       "names": [
+        "NOR",
+        "Northmen"
+       ]
+      },
+      "home": {
+       "names": [
+        "HBR",
+        "Harbour",
+        "Harbour City Harbour"
+       ]
+      },
+      "lines": [
+       {
+        "id": "b359679b4237",
+        "who": "player",
+        "player": "Elias Holm",
+        "tag": "D",
+        "side": "h",
+        "stat": "sog",
+        "dir": "over",
+        "line": 2.5,
+        "part": "game"
+       },
+       {
+        "id": "8d7efece8035",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "a",
+        "stat": "win",
+        "dir": null,
+        "line": null,
+        "part": "game"
+       },
+       {
+        "id": "5f646d70ba07",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 1.5,
+        "part": "p1"
+       }
+      ]
+     },
+     {
+      "sport": "soccer",
+      "gameId": "70001",
+      "start": 1798061400000,
+      "away": {
+       "names": [
+        "WES",
+        "Westmere"
+       ]
+      },
+      "home": {
+       "names": [
+        "OAK",
+        "Oakhurst Town"
+       ]
+      },
+      "lines": [
+       {
+        "id": "48dfeff1d0de",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "cor",
+        "dir": "over",
+        "line": 9.5,
+        "part": "game"
+       },
+       {
+        "id": "3b6d7933f4da",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 2.25,
+        "part": "game"
+       },
+       {
+        "id": "40218f4f97d6",
+        "who": "player",
+        "player": "Tomé Lind",
+        "tag": null,
+        "side": "a",
+        "stat": "tkl",
+        "dir": "over",
+        "line": 1.5,
+        "part": "game"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "html-in-a-name": {
+   "why": "schema",
+   "body": {
+    "v": 1,
+    "from": "k3v9x2m1q8pz",
+    "rev": 1798049373345,
+    "ver": "1.76.0",
+    "games": [
+     {
+      "sport": "nba",
+      "gameId": "30001",
+      "start": 1798068600000,
+      "away": {
+       "names": [
+        "RIV",
+        "Rivets",
+        "River City Rivets"
+       ]
+      },
+      "home": {
+       "names": [
+        "LKP",
+        "Larks",
+        "Lake Point Larks"
+       ]
+      },
+      "lines": [
+       {
+        "id": "2810b2942a64",
+        "who": "player",
+        "player": "<b>x</b>",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 17.5,
+        "part": "game"
+       },
+       {
+        "id": "e62a57d803b9",
+        "who": "player",
+        "player": "Emre Åström Jr.",
+        "tag": null,
+        "side": "h",
+        "stat": "pts+reb+ast",
+        "dir": "under",
+        "line": 31.5,
+        "part": "game"
+       },
+       {
+        "id": "e6968cf27280",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "under",
+        "line": 226.5,
+        "part": "game"
+       },
+       {
+        "id": "01512faf99fb",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "h",
+        "stat": "spread",
+        "dir": null,
+        "line": -4.5,
+        "part": "game"
+       },
+       {
+        "id": "1fb747c5798c",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 8.5,
+        "part": "h1"
+       }
+      ]
+     },
+     {
+      "sport": "nhl",
+      "gameId": "2026029001",
+      "start": 1798072200000,
+      "away": {
+       "names": [
+        "NOR",
+        "Northmen"
+       ]
+      },
+      "home": {
+       "names": [
+        "HBR",
+        "Harbour",
+        "Harbour City Harbour"
+       ]
+      },
+      "lines": [
+       {
+        "id": "b359679b4237",
+        "who": "player",
+        "player": "Elias Holm",
+        "tag": "D",
+        "side": "h",
+        "stat": "sog",
+        "dir": "over",
+        "line": 2.5,
+        "part": "game"
+       },
+       {
+        "id": "8d7efece8035",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "a",
+        "stat": "win",
+        "dir": null,
+        "line": null,
+        "part": "game"
+       },
+       {
+        "id": "5f646d70ba07",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 1.5,
+        "part": "p1"
+       }
+      ]
+     },
+     {
+      "sport": "soccer",
+      "gameId": "70001",
+      "start": 1798061400000,
+      "away": {
+       "names": [
+        "WES",
+        "Westmere"
+       ]
+      },
+      "home": {
+       "names": [
+        "OAK",
+        "Oakhurst Town"
+       ]
+      },
+      "lines": [
+       {
+        "id": "48dfeff1d0de",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "cor",
+        "dir": "over",
+        "line": 9.5,
+        "part": "game"
+       },
+       {
+        "id": "3b6d7933f4da",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 2.25,
+        "part": "game"
+       },
+       {
+        "id": "40218f4f97d6",
+        "who": "player",
+        "player": "Tomé Lind",
+        "tag": null,
+        "side": "a",
+        "stat": "tkl",
+        "dir": "over",
+        "line": 1.5,
+        "part": "game"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "a-winner-with-a-line": {
+   "why": "schema",
+   "body": {
+    "v": 1,
+    "from": "k3v9x2m1q8pz",
+    "rev": 1798049373345,
+    "ver": "1.76.0",
+    "games": [
+     {
+      "sport": "nba",
+      "gameId": "30001",
+      "start": 1798068600000,
+      "away": {
+       "names": [
+        "RIV",
+        "Rivets",
+        "River City Rivets"
+       ]
+      },
+      "home": {
+       "names": [
+        "LKP",
+        "Larks",
+        "Lake Point Larks"
+       ]
+      },
+      "lines": [
+       {
+        "id": "2810b2942a64",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 17.5,
+        "part": "game"
+       },
+       {
+        "id": "e62a57d803b9",
+        "who": "player",
+        "player": "Emre Åström Jr.",
+        "tag": null,
+        "side": "h",
+        "stat": "pts+reb+ast",
+        "dir": "under",
+        "line": 31.5,
+        "part": "game"
+       },
+       {
+        "id": "e6968cf27280",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "under",
+        "line": 226.5,
+        "part": "game"
+       },
+       {
+        "id": "01512faf99fb",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "h",
+        "stat": "spread",
+        "dir": null,
+        "line": -4.5,
+        "part": "game"
+       },
+       {
+        "id": "1fb747c5798c",
+        "who": "player",
+        "player": "Dorian Vale",
+        "tag": null,
+        "side": "a",
+        "stat": "pts",
+        "dir": "over",
+        "line": 8.5,
+        "part": "h1"
+       }
+      ]
+     },
+     {
+      "sport": "nhl",
+      "gameId": "2026029001",
+      "start": 1798072200000,
+      "away": {
+       "names": [
+        "NOR",
+        "Northmen"
+       ]
+      },
+      "home": {
+       "names": [
+        "HBR",
+        "Harbour",
+        "Harbour City Harbour"
+       ]
+      },
+      "lines": [
+       {
+        "id": "b359679b4237",
+        "who": "player",
+        "player": "Elias Holm",
+        "tag": "D",
+        "side": "h",
+        "stat": "sog",
+        "dir": "over",
+        "line": 2.5,
+        "part": "game"
+       },
+       {
+        "id": "8d7efece8035",
+        "who": "side",
+        "player": null,
+        "tag": null,
+        "side": "a",
+        "stat": "win",
+        "dir": null,
+        "line": 3,
+        "part": "game"
+       },
+       {
+        "id": "5f646d70ba07",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 1.5,
+        "part": "p1"
+       }
+      ]
+     },
+     {
+      "sport": "soccer",
+      "gameId": "70001",
+      "start": 1798061400000,
+      "away": {
+       "names": [
+        "WES",
+        "Westmere"
+       ]
+      },
+      "home": {
+       "names": [
+        "OAK",
+        "Oakhurst Town"
+       ]
+      },
+      "lines": [
+       {
+        "id": "48dfeff1d0de",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "cor",
+        "dir": "over",
+        "line": 9.5,
+        "part": "game"
+       },
+       {
+        "id": "3b6d7933f4da",
+        "who": "game",
+        "player": null,
+        "tag": null,
+        "side": null,
+        "stat": "score",
+        "dir": "over",
+        "line": 2.25,
+        "part": "game"
+       },
+       {
+        "id": "40218f4f97d6",
+        "who": "player",
+        "player": "Tomé Lind",
+        "tag": null,
+        "side": "a",
+        "stat": "tkl",
+        "dir": "over",
+        "line": 1.5,
+        "part": "game"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "not-an-object": {
+   "why": "schema",
+   "body": [
+    1
+   ]
+  }
+ },
+ "stale": {
+  "body": {
+   "v": 1,
+   "from": "k3v9x2m1q8pz",
+   "rev": 1798049312345,
+   "ver": "1.76.0",
+   "games": [
+    {
+     "sport": "nba",
+     "gameId": "30001",
+     "start": 1798068600000,
+     "away": {
+      "names": [
+       "RIV",
+       "Rivets",
+       "River City Rivets"
+      ]
+     },
+     "home": {
+      "names": [
+       "LKP",
+       "Larks",
+       "Lake Point Larks"
+      ]
+     },
+     "lines": [
+      {
+       "id": "2810b2942a64",
+       "who": "player",
+       "player": "Dorian Vale",
+       "tag": null,
+       "side": "a",
+       "stat": "pts",
+       "dir": "over",
+       "line": 17.5,
+       "part": "game"
+      }
+     ]
+    }
+   ]
+  },
+  "after": "02-more-stars-three-games",
+  "answer": {
+   "ok": true,
+   "v": 1,
+   "rev": 1798049373345,
+   "stale": true,
+   "lines": 11,
+   "phone": "on",
+   "cant": [
+    {
+     "game": "nba:30001",
+     "id": "1fb747c5798c",
+     "why": "part"
+    },
+    {
+     "game": "soccer:70001",
+     "id": "3b6d7933f4da",
+     "why": "line"
+    },
+    {
+     "game": "soccer:70001",
+     "id": "40218f4f97d6",
+     "why": "stat"
+    }
+   ]
+  }
+ }
+}

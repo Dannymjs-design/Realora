@@ -154,14 +154,14 @@ const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path')
     oddsRead.length = 0;
     click(S, 'pickHead'); await sleep(30);
     const day = S.easternDay(Date.now());
-    check('🎯 opens the picker on the sport on screen (else the first) and reads its day list: one GET, slim, no odds field read', !!S.view.pick && R.fetched.filter(p => /day\/next/.test(p)).length === 1 && oddsRead.length === 0 && Array.isArray(R.st[`slate:nba:${day}`].games), R.fetched);
+    check('🎯 opens the picker on the sport on screen (else the first) and reads its day list: one GET, slim, no odds field read but its three line numbers by the main screen (1.81.0: hmHear)', !!S.view.pick && R.fetched.filter(p => /day\/next/.test(p)).length === 1 && oddsRead.every(k => /^(?:overUnder|pointSpread|spreadTeamId)$/.test(k)) && Array.isArray(R.st[`slate:nba:${day}`].games), R.fetched);
     let h = S.pickHtml();
     check('…its games: the times, Real\'s keys; a game starting in 2 minutes can\'t be picked (too late to read), the others can', /IND @ CLE/.test(h) && /BOS @ DAL/.test(h) && /LAL @ NOP<\/b><span class="dim">starting — too late to read/.test(h) && (h.match(/data-act="pickTog"/g) || []).length === 2 && !odd(h), h.slice(0, 400));
     click(S, 'pickTog', { k: 'nba:501' }); click(S, 'pickTog', { k: 'nba:503' });
     check('…a tap picks one; a game too close to its start is never picked', S.view.pick.sel.map(g => g.key).join() === 'nba:501');
     click(S, 'pickSport', { s: 'nhl' }); await sleep(30);
     h = S.pickHtml();
-    check('…another sport: its own day list (one more GET); a finished game can\'t be picked', R.fetched.filter(p => /day\/next/.test(p)).length === 2 && /BOS @ TOR/.test(h) && /NYR @ NJD<\/b><span class="dim">final/.test(h) && oddsRead.length === 0);
+    check('…another sport: its own day list (one more GET); a finished game can\'t be picked', R.fetched.filter(p => /day\/next/.test(p)).length === 2 && /BOS @ TOR/.test(h) && /NYR @ NJD<\/b><span class="dim">final/.test(h) && oddsRead.every(k => /^(?:overUnder|pointSpread|spreadTeamId)$/.test(k)));
     click(S, 'pickTog', { k: 'nhl:701' });
     h = S.pickHtml();
     const cost = S.pickCost(S.view.pick.sel);
