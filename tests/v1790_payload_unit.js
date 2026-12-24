@@ -199,7 +199,7 @@ const one = (sport, X, Y, tally, pre = false) => {
     return [all && rev && three && men && none, { all, rev, three, men, none }];
   });
   // (the review's fix round, B-2: BETS_V 8 → 9, the one digit of the reading's own stamp in its review's JSON; put back in tests/_v1790.js)
-  T('c2. the picks\' stamp (betsV) is 9 once in the review of every reading the panel tagged, and in no reading, check or picks request', () => { const n = Object.values(sent).flat().map(x => [x.k, (userOf(x.body).match(/"betsV":9(?=[,}])/g) || []).length, (userOf(x.body).match(/"betsV":/g) || []).length]), rv = n.filter(x => x[0] === 'review' && x[2]); return [rv.length >= SPORTS.length && n.every(x => x[1] === x[2] && x[2] <= (x[0] === 'review' ? 1 : 0)), [rv.length, n.filter(x => x[1] !== x[2] || x[2] > (x[0] === 'review' ? 1 : 0)).slice(0, 3)]]; });
+  T('c2. the picks\' stamp (betsV) is 9 — 10 since 1.82.0 — once in the review of every reading the panel tagged, and in no reading, check or picks request', () => { const n = Object.values(sent).flat().map(x => [x.k, (userOf(x.body).match(/"betsV":(?:9|10)(?=[,}])/g) || []).length, (userOf(x.body).match(/"betsV":/g) || []).length]), rv = n.filter(x => x[0] === 'review' && x[2]); return [rv.length >= SPORTS.length && n.every(x => x[1] === x[2] && x[2] <= (x[0] === 'review' ? 1 : 0)), [rv.length, n.filter(x => x[1] !== x[2] || x[2] > (x[0] === 'review' ? 1 : 0)).slice(0, 3)]]; });
   // ================= d. the mask: what it masked, what moved
   console.log(`  compared in all: ${totals.n} requests; the number mask touched ${totals.lines} lines, ${totals.moved} of them differ from 1.70.12's`);
   for (const [nm] of MASK) console.log(`    ${nm}: ${totals.masked[nm] || 0} masked, ${totals.differed[nm] || 0} differed`);
