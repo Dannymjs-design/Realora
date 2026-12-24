@@ -250,6 +250,9 @@ V('icon-noroom', 'icn', '(1.81.0) A window too low for one more item: the folded
 // (1.81.0) the main screen (Tonight), on the made-up evening (evening.js): opened by the folded button on a page of Real's with no game
 V('home-tonight', 'hm', '(1.81.0) The main screen an hour before the first game: the day, the sports, the next games, what is different tonight, his saved lines, the lines.', true);
 V('home-lines', 'hm', '(1.81.0) The same, further down: the lines game by game, those on a long run folded to a count.', true);
+V('home-quick', 'hm', '(1.86.0) Quick starts, all of them: who usually has a big part of the line early, against the line and in what else speaks tonight.', true);
+V('home-quick-live', 'hm', '(1.86.0) The same in play: what each has, whether the usual start was reached and what that was worth on finished games.', true);
+V('home-quick-wide', 'hm', '(1.86.0) The same at 780 px.', false);
 V('home-combo', 'hm', '(1.81.0) The same, further down: today\'s combo by plain counting, who is out, the teams.', true);
 V('home-table', 'hm', '(1.85.0) The lines as a table, by start time: the projection beside the line, averages and rates to the right of it, long runs last.', true);
 V('home-table-sorted', 'hm', '(1.85.0) The table by L10, high to low, dragged sideways: the long runs among the rest, marked and never coloured.', true);
@@ -448,16 +451,20 @@ async function hmScenario(B, device) {
     const q = sel => H.has(S.page, sel), tap = async sel => { if (!(await H.click(S.page, sel))) console.log(`   (the main screen: ${sel} not found)`); await H.sleep(700); };
     try {
       await S.open(fx, Date.parse(now) - Date.now()); const btn = () => S.page.evaluate(() => { const b = document.getElementById('real-predictor-button'); const e = b && b.shadowRoot && b.shadowRoot.querySelector('.b'); if (e) e.click(); return !!e; });
-      if (!(await H.until(() => (desk ? btn() : H.inRoot(S.page, r => { const h = r.querySelector('.wrap.shut .head'); if (h) h.click(); return !!h; })), 20000))) console.log('   (the main screen: no button to open it by)');
+      S.unfold = () => H.until(() => (desk ? btn() : H.inRoot(S.page, r => { const h = r.querySelector('.wrap.shut .head'); if (h) h.click(); return !!h; })), 20000); if (!(await S.unfold())) console.log('   (the main screen: no button to open it by)');
       if (!(await H.until(() => H.inRoot(S.page, r => !!r.querySelector('[data-view="hm"]') && !r.querySelector('.hmp') && !r.querySelector('.hmr.sk')), 40000))) console.log('   (the main screen: not whole in 40 s)'); await H.sleep(1500);
       for (const [n, f, scroll] of views) { if (f) await f(tap, S, q, W); await capture(S, n, { wait: 700, ...(scroll ? { scroll } : {}) }); }
     } finally { await S.close(); }
   };
   await at(NOW, {}, [['home-tonight'], ['home-lines', null, /^Lines tonight/], ['home-combo', null, /^Today's combo/]]);
   await at(LIVE, {}, [['home-live']]);
-  await at(NOW, { store: { 'hm:o': { tb: 1 } } }, [['home-table', null, /^Lines tonight/], ['home-table-sorted', async (tap, S) => { await H.inRoot(S.page, r => { r.querySelector('.hmtw').scrollLeft = 999; return true; }); await H.sleep(500); await tap('[data-act="hmTs"][data-v="l10"]'); if (!(await H.inRoot(S.page, r => { const a = r.querySelector('.hmtw').scrollLeft, b = r.querySelector('.hmtk').scrollLeft; return a > 100 && a === b; }))) console.log('   (the main screen: the table went back to its left edge when it was sorted)'); }, /^Lines tonight/]]);
-  if (desk) await at(NOW, { store: { 'hm:o': { wide: true, tb: 1 } } }, [['home-table-wide', tap => tap('[data-act="hmTs"][data-v="df"]'), /^Lines tonight/]]);
+  const early = (tap, S, q) => H.until(() => q('.hmec'), 60000); // (the quick starts over the table are in)
+  await at(NOW, { store: { 'hm:o': { tb: 1 } } }, [['home-table', early, /^Lines tonight/], ['home-table-sorted', async (tap, S) => { await H.inRoot(S.page, r => { r.querySelector('.hmtw').scrollLeft = 999; return true; }); await H.sleep(500); await tap('[data-act="hmTs"][data-v="l10"]'); if (!(await H.inRoot(S.page, r => { const a = r.querySelector('.hmtw').scrollLeft, b = r.querySelector('.hmtk').scrollLeft; return a > 100 && a === b; }))) console.log('   (the main screen: the table went back to its left edge when it was sorted)'); }, /^Lines tonight/]]);
+  if (desk) await at(NOW, { store: { 'hm:o': { wide: true, tb: 1 } } }, [['home-table-wide', async (tap, S, q) => { await early(tap, S, q); await tap('[data-act="hmTs"][data-v="df"]'); }, /^Lines tonight/]]);
   await at(LIVE, { store: { 'hm:o': { tb: 1 } } }, [['home-table-live', null, /^Lines in play/]]);
+  const quick = async (tap, S, q) => { await H.until(() => q('.hmec'), 60000); if (await q('[data-act="hmErA"]')) await tap('[data-act="hmErA"]'); };
+  const later = async (tap, S, q, W) => { await quick(tap, S, q); for (const t of ['2026-12-24T00:11:00Z', '2026-12-24T00:22:00Z'].map(x => Date.parse(x))) { W.when(t); await S.open(fx, t - Date.now()); await H.sleep(1500); await S.unfold(); await H.until(() => q('.hmec s.n'), 40000); await H.sleep(2500); } await quick(tap, S, q); }; // (in play: seen five minutes in, and again once the mark has passed)
+  await at(NOW, {}, [['home-quick', quick, /^Quick starts/]]); await at(NOW, {}, [['home-quick-live', later, /^Quick starts/]]); if (desk) await at(NOW, { store: { 'hm:o': { wide: true } } }, [['home-quick-wide', quick, /^Quick starts/]]);
   await at(NOW, {}, [['home-long', tap => tap('[data-act="hmQk"][data-v="long"]'), /what is behind each/]]);
   await at(NOW, {}, [['home-filter', tap => tap('.hmfb')], ['home-game', async tap => { await tap('.hmfb'); await tap('.hmt'); }]]);
   const field = async (tap, S) => { await H.inRoot(S.page, r => { r.querySelector('[data-sx]').focus(); return true; }); await H.sleep(900); }, fst = [['home-search', field], ['search-roles', null, /^Bigger role lately/], ['search-list', tap => tap('[data-act="sxFpL"][data-v="pop"]')], ['search-nhl', async tap => { await tap('[data-act="sxFpL"][data-v=""]'); await tap('[data-act="sxFpS"][data-v="nhl"]'); }]];
