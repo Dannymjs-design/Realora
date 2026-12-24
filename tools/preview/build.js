@@ -47,7 +47,7 @@ for (const [sp, nm] of GAME_SPORTS) {
   V(`${sp}-pre-projections`, sp, `${nm}, before the start: Projections (the reading's tables and every player).`, main);
   if (main) V(`${sp}-pre-polls`, sp, `${nm}, before the start: Polls (Real's poll with the crowd's split).`, false);
   V(`${sp}-live-tiles`, sp, `${nm}, in play: the LIVE line and the Winner / Spread / Total tiles with the path chart.`, true);
-  if (main) for (const [k, w] of [['full', 'the open tile tapped: all of it'], ['shut', 'the lit cell tapped again: no tile open'], ['more', 'the tab row\'s "⋯" open: when the reading was made, Hold, Refresh, 📈 🔧 ⚙']]) V(`${sp}-live-${k}`, sp, `${nm}, in play, ${w} (1.85.0).`, true);
+  if (main) for (const [k, w] of [['full', 'the open tile tapped: all of it'], ['shut', 'the lit cell tapped again: no tile open'], ['more', 'the tab row\'s "⋯" open: when the reading was made, Hold, Refresh, 📈 🔧 ⚙']]) V(`${sp}-live-${k}`, sp, `${nm}, in play, ${w} (1.83.3).`, true);
   V(`${sp}-live-drop`, sp, `${nm}, in play: "Wait for the drop" (scrolled to it).`, main);
   V(`${sp}-live-board`, sp, `${nm}, in play: the Live board — every reading's picks with their chance now (scrolled to it).`, main);
   V(`${sp}-live-props`, sp, `${nm}, in play: Props — each prop card with its live meter.`, main);
@@ -255,6 +255,9 @@ V('home-live', 'hm', '(1.81.0) Games on: the scores, his saved lines in play wit
 V('home-filter', 'hm', '(1.81.0) The filter open: who, the order, the stat, long runs.', true);
 V('home-long', 'hm', '(1.81.0) "Long runs" picked: those lines alone, what stands behind each, and the count of whether such runs lasted.', true);
 V('home-game', 'hm', '(1.81.0) One game picked: its two sides and all their lines.', true);
+V('home-tomorrow', 'hm', '(1.83.4) Tomorrow, opened by its chip: its games, its lines, what is known of who is out.');
+V('home-ours', 'hm', '(1.83.4) The day after tomorrow: Real has no numbers yet, so every line is the panel\'s own, said so.');
+V('home-soon', 'hm', '(1.83.4) Nine minutes before the first game: its tile counts by the second; the strip moved on to tomorrow\'s games.');
 V('home-quiet', 'hm', '(1.81.0) A day with no game: his saved lines\' next games, last night, when the next games are.', true);
 V('home-search', 'hm', '(1.81.0) The field tapped: tonight\'s games off the same list, the saved pages.', true);
 V('home-behind', 'hm', '(1.81.0) A line on a long run opened: the chart\'s page says it is one, and what was behind it.', true);
@@ -439,6 +442,9 @@ async function hmScenario(B, device) {
   await at(NOW, {}, [['home-filter', tap => tap('.hmfb')], ['home-game', async tap => { await tap('.hmfb'); await tap('.hmt'); }]]);
   await at(NOW, {}, [['home-search', async (tap, S) => { await H.inRoot(S.page, r => { r.querySelector('[data-sx]').focus(); return true; }); await H.sleep(900); }]]);
   await at(NOW, {}, [['home-behind', async (tap, S, q) => { await tap('[data-act="hmQk"][data-v="long"]'); await tap('.hmr.ln'); await H.until(() => q('.hmbh'), 20000); await H.sleep(800); }, /^Behind the run/]]);
+  await at(NOW, {}, [['home-tomorrow', async (tap, S, q) => { await H.until(() => H.inRoot(S.page, r => /\d/.test((r.querySelector('.hmc.dy [data-v="1"]') || {}).innerText || '')), 40000); await tap('[data-act="hmDay"][data-v="1"]'); await H.until(() => H.inRoot(S.page, r => !r.querySelector('.hmp') && !r.querySelector('.hmr.sk')), 40000); await H.sleep(900); }]]);
+  await at(NOW, {}, [['home-ours', async (tap, S, q) => { await H.until(() => H.inRoot(S.page, r => /\d/.test((r.querySelector('.hmc.dy [data-v="2"]') || {}).innerText || '')), 40000); await tap('[data-act="hmDay"][data-v="2"]'); await H.until(() => H.inRoot(S.page, r => !r.querySelector('.hmp,.hmpg') && !r.querySelector('.hmr.sk')), 40000); await H.sleep(900); }, /^Lines /]]);
+  await at('2026-12-23T23:50:40Z', {}, [['home-soon', async (tap, S) => { await H.until(() => H.inRoot(S.page, r => !!r.querySelector('.hmdv')), 40000); await H.inRoot(S.page, r => { const e = r.querySelector('.hmdv'), g = e && e.closest('.hmg'); if (g) g.scrollLeft = e.offsetLeft - g.clientWidth * 0.72; return true; }); await H.sleep(500); }]]);
   await at('2026-12-23T18:05:00Z', { none: 1 }, [['home-quiet']]);
   if (desk) await at(NOW, { store: { 'hm:o': { wide: true } } }, [['home-wide']]);
   await at('2026-12-23T23:59:45Z', { speed: [['HM_LIST_GO = 60e3', 'HM_LIST_GO = 8e3']] }, [['home-began', async (tap, S, q, W) => { W.when(Date.parse('2026-12-24T00:04:00Z')); if (!(await H.until(() => q('.hmon'), 60000))) console.log('   (the main screen: no word of the games that began)'); await H.sleep(800); }]]);
@@ -510,7 +516,7 @@ async function gameScenario(B, device, sport, id) {
     await H.sleep(4000); await waitIdle(S, 90000); await H.sleep(2500);
     await tab(S, 'team'); await capture(S, `${sport}-live-tiles`, { wait: 1500 });
     if (wanted(`${sport}-live-drop`, device)) { await H.inRoot(S.page, r => { const e = r.querySelector('.watch.scalp .lkwf') || r.querySelector('.watch.scalp'); if (e) e.scrollIntoView({ block: 'center' }); return !!e; }); await capture(S, `${sport}-live-drop`); } // (1.85.0: the list itself, its line to wait for in the middle — the strip on top says the same words)
-    await capture(S, `${sport}-live-board`, { scroll: /^✓ \d+ won/ }); // (1.85.0: the list's explainer is behind its "?" — its count is where it begins)
+    await capture(S, `${sport}-live-board`, { scroll: /^✓ \d+ won/ }); // (1.83.3: the list's explainer is behind its "?" — its count is where it begins)
     await tab(S, 'props'); await capture(S, `${sport}-live-props`);
     if (wanted(`${sport}-live-projections`, device)) { await tab(S, 'players'); await capture(S, `${sport}-live-projections`, { wait: 1500 }); }
     if (wanted(`${sport}-live-mybets`, device)) {
@@ -518,7 +524,7 @@ async function gameScenario(B, device, sport, id) {
       await H.click(S.page, '[data-act="mbTog"]'); await H.sleep(800);
       await capture(S, `${sport}-live-mybets`, { scroll: /Your bets on this game/ });
     }
-    if (['full', 'shut', 'more'].some(k => wanted(`${sport}-live-${k}`, device))) { // (1.85.0: the open tile whole, then shut, then the row behind "⋯" — last, a tile stays shut for its game)
+    if (['full', 'shut', 'more'].some(k => wanted(`${sport}-live-${k}`, device))) { // (1.83.3: the open tile whole, then shut, then the row behind "⋯" — last, a tile stays shut for its game)
       await tab(S, 'team'); if (await H.has(S.page, '[data-act="mbTog"].on')) await H.click(S.page, '[data-act="mbTog"].on'); await H.sleep(500);
       const go = async sel => { if (!(await H.click(S.page, sel))) console.log(`   (in play: ${sel} not found)`); await H.sleep(700); };
       await H.inRoot(S.page, r => { r.querySelector('.body').scrollTop = 0; return true; }); await go('.lksm > .lkms'); await capture(S, `${sport}-live-full`, { wait: 700 }); await go('.lkbd > .on'); await capture(S, `${sport}-live-shut`, { wait: 700 });

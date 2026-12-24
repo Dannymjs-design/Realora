@@ -1,4 +1,4 @@
-/* 1.85.0 — the game page, the lists, ⚙ and 📈 after the design critique (its findings 1–4, 10–14, 16, 19–21, 23). The owner uses the panel on a phone, one hand, in live games: in play the
+/* 1.83.3 — the game page, the lists, ⚙ and 📈 after the design critique (its findings 1–4, 10–14, 16, 19–21, 23). The owner uses the panel on a phone, one hand, in live games: in play the
  * first screen must hold picks. Display only: no number, chance or order of a pick is another. Each check names its finding (F1…) and fails on 1.83.0's script (`RP_FILE=<a copy>`).
  * The page is made up (tests/_dom.js, as tests/v182_look_unit.js). */
 'use strict';
