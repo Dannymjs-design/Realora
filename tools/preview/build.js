@@ -406,7 +406,7 @@ async function icnScenario(B, device) {
     S.stall = true; await S.open(g, 0); await H.until(() => H.inRoot(S.page, r => /Claude/.test((r.querySelector('.working') || {}).textContent || '')), 30000); await fold(false); if (desk) console.log(`   (the button's box: ${JSON.stringify(await box())})`);
     await H.sleep(1500); await capture(S, 'icon-reading'); S.latency = 300; await S.release(); await H.until(async () => !!S.store['pred:nba:880110'], 90000); await H.sleep(2500); await capture(S, 'icon-ready');
     await fold(true); await capture(S, 'icon-open'); await fold(false); await H.sleep(1200); await capture(S, 'icon-idle');
-    if (desk && wanted('icon-noroom', device)) { await S.page.setViewportSize({ width: 1440, height: 520 }); await H.sleep(1500); await capture(S, 'icon-noroom'); await S.page.setViewportSize({ width: 1440, height: 900 }); }
+    if (desk && wanted('icon-noroom', device)) { const size = height => (S.page.setViewportSize || S.page.setViewport).call(S.page, { width: 1440, height }); /* (Playwright's name, or Puppeteer's) */ await size(520); await H.sleep(1500); await capture(S, 'icon-noroom'); await size(900); }
     g.phase = 'live'; S.stall = true;
     for (const [rail, live, alert] of desk ? [['dark', 'icon-live', 'icon-alert'], ['light', 'icon-light', '']] : [['', 'icon-live', 'icon-alert']]) {
       if (!wanted(live, device) && !(alert && wanted(alert, device))) continue; if (desk) S.rail = rail;

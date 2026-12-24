@@ -8,6 +8,7 @@ process.env.TZ = 'UTC'; // (1.58.3: a reading also reads its own day's list — 
 const seedDay = s => { const m = /\/games\/nba\/day\/(\d{4}-\d{2}-\d{2})/.exec(String(s)); return !!m && m[1] < new Date(Date.now()).toISOString().slice(0, 10); }; // (a day list the seed reads: before today)
 const { load, check, done } = require('./_script');
 const { M56, O56 } = require('./_models');
+const { TO1840 } = require('./_v1840'); // (1.84.0: the older build's prompts with the 13 sentences — tests/_v1840.js)
 const { gitShow, noHistory } = require('./_git'); // (1.70.0: a commit this checkout lacks fails in a shallow clone — tests/_git.js)
 const path = require('path');
 const realNow = Date.now;
@@ -126,7 +127,7 @@ const bodyOf = c => JSON.parse(c.req.data);
   { const capture = (src, call) => { const got = []; const S = load(SCRIPT_NAMES.filter(n => ['askClaude', 'READING_SYSTEM', 'PICKS_SYSTEM', 'READING_SCHEMA', 'PICKS_SCHEMA', 'settings'].includes(n)),
       { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5' } }, { src, setTimeout: () => 0,
         claude: (body, req) => { got.push({ data: req.data, timeout: req.timeout, progress: typeof req.onprogress, headers: JSON.stringify(req.headers), url: req.url, method: req.method }); return READ; } });
-      return call(S).then(() => { const tok = s => { let t = s; for (const [k, v] of [['READING_SYSTEM', S.READING_SYSTEM], ['PICKS_SYSTEM', S.PICKS_SYSTEM], ['READING_SCHEMA', S.READING_SCHEMA], ['PICKS_SCHEMA', S.PICKS_SCHEMA]]) t = t.split(JSON.stringify(typeof v === 'string' ? v : JSON.stringify(v)).slice(1, -1)).join(`<${k}>`).split(JSON.stringify(v)).join(`<${k}>`); return t; };
+      return call(S).then(() => { const tok = s => { let t = s; for (const [k, v] of [['READING_SYSTEM', TO1840(S.READING_SYSTEM)], ['PICKS_SYSTEM', TO1840(S.PICKS_SYSTEM)], ['READING_SCHEMA', S.READING_SCHEMA], ['PICKS_SCHEMA', S.PICKS_SCHEMA]]) t = t.split(JSON.stringify(typeof v === 'string' ? v : JSON.stringify(v)).slice(1, -1)).join(`<${k}>`).split(JSON.stringify(v)).join(`<${k}>`); return t; };
         return got.map(g => ({ ...g, norm: tok(M56(g.data)) })); }); }; // (1.80.0: M56 — 610e154's request as the newest models are asked: the model's name and the level it had said)
     const STD = { deep: false, mode: 'standard', why: 'soon', lead: 60 * 60000, game: preGame(1, 60), names: NAMES, onStage: undefined, onProgress: undefined }; // (what readingSteps hands a standard reading's askClaude)
     const LIVE = { deep: false, mode: 'standard', why: 'in-game', lead: 0, game: liveGame(1), names: NAMES, onStage: undefined, onProgress: undefined };
