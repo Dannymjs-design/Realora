@@ -194,7 +194,8 @@ const card = (rec, i, o = {}) => { const t = rec.pred.player_props[i]; return { 
   {
     const w = await tab({ real: none }); w.act('sxOpen'); await w.go(); const n0 = w.reads(SEARCH).length; await w.type('d'); const pg = w.page();
     T('117a one letter: this game\'s own D\'s, no read (1.79.0: no words about two letters; a name nobody here has is asked of Real once he stops)', () => [w.item('Kofi Duarte') != null && w.item("De'Aaron Foss") != null && w.item('Owen Tolliver') == null && w.reads(SEARCH).length === n0, pg]);
-    for (const [s, who] of [['durte', 'Kofi Duarte'], ['Jasnen', 'Isaac Jansen'], ['toliver', 'Owen Tolliver'], ['isaac janzen', 'Isaac Jansen']]) { await w.type(s); T(`117b "${s}": ${who}, and the slip said (1.79.0: read at once, not asked)`, () => [new RegExp(`Understood player ${who} \\(${s.toLowerCase()}\\)`).test(w.page()) && w.item(who) != null, w.page()]); }
+    for (const [s, who] of [['durte', 'Kofi Duarte'], ['Jasnen', 'Isaac Jansen'], ['toliver', 'Owen Tolliver']]) { await w.type(s); T(`117b "${s}": ${who}, and the slip said (1.79.0: read at once, not asked)`, () => [new RegExp(`Understood player ${who} \\(${s.toLowerCase()}\\)`).test(w.page()) && w.item(who) != null, w.page()]); }
+    await w.type('isaac janzen'); T('117b2 "isaac janzen": a name of two words with a last name nobody has here is nobody; Isaac Jansen is the closest, a row and never the card', () => [/Nobody called “isaac janzen” here/.test(w.page()) && /Closest names/.test(w.page()) && !/Understood player/.test(w.page()) && w.item('Isaac Jansen') != null, w.page()]);
     await w.type('qqqq'); T('117c (guard) nothing near it: no "Did you mean"', () => [!/Did you mean/.test(w.page()) && /Nobody called “qqqq” here/.test(w.page()) && !/Closest names/.test(w.page()), w.page()]);
   }
 
