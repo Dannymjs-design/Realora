@@ -23,7 +23,7 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
     { const p = await at('[data-tab="props"]'), el = () => q(r => { const e = r.querySelector('[data-tab="props"]'); const was = window.__el; window.__el = e; return was === e; });
       await touch('touchStart', p); await H.sleep(60); const t = await now(); await el(); await H.sleep(900); const n = await draws(t), same = await el(), prs = await q(r => r.querySelector('[data-tab="props"]').matches('.prs')); await touch('touchEnd'); const t1 = await now(); await H.sleep(700);
       check('1a a finger held on a tab for a second: nothing is drawn under it (1.83.2: ten draws)', n === 0, n); check('1b …so what it stands on is the same button, still marked as pressed (1.83.2: drawn anew, the mark gone)', same && prs, [same, prs]);
-      check('1c lifted, the tab opens (1.83.2: the tap is lost, its button drawn anew under the finger)', /^Props/.test((await tab()).trim()), await tab()); check('1d …and the draws that waited come after it', await draws(t1) >= 2, await draws(t1)); }
+      check('1c lifted, the tab opens (guard: this browser finds the new button under the finger)', /^Props/.test((await tab()).trim()), await tab()); check('1d …and the draws that waited come after it', await draws(t1) >= 2, await draws(t1)); }
 
     { const p = await at('.body .row') || { x: 200, y: 600 }; p.y = Math.min(700, Math.max(420, p.y)); const s0 = await q(r => r.querySelector('.body').scrollTop); await touch('touchStart', p); for (let i = 1; i <= 6; i++) { await touch('touchMove', { x: p.x, y: p.y - i * 20 }); await H.sleep(16); }
       const t = await now(); for (let i = 7; i <= 26; i++) { await touch('touchMove', { x: p.x, y: p.y - 120 - (i - 6) * 6 }); await H.sleep(40); } const n = await draws(t), s1 = await q(r => r.querySelector('.body').scrollTop); await touch('touchEnd'); const t1 = await now(); await H.sleep(900);
@@ -32,6 +32,10 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
     { const p = await at('.head'); await touch('touchStart', p); await H.sleep(60); const t = await now(); await H.sleep(5900); const n = await draws(t), n4 = await draws(t, t + 4300); await touch('touchCancel'); check('3 a finger left lying: five seconds at most, then the page is drawn all the same', n4 === 0 && n >= 1, [n4, n]); await H.sleep(300); }
 
     { await ask(false); await H.sleep(400); const p = await at('[data-tab="team"]'), t = await now(); await touch('touchStart', p); await S.page.evaluate(() => window.__ask()); await touch('touchEnd'); await H.sleep(500); const n = await draws(t); check('4 a quick tap with a draw asked for as the finger lands: one draw, the tap\'s own, which holds what was asked for (1.83.2: two, the tap behind the other)', n === 1 && /^Team/.test((await tab()).trim()), [n, await tab()]); }
+
+    { const m = (type, p, k = {}) => c.send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, ...k }), L = { button: 'left', clickCount: 1 }; let ok = 0; const N = 6;
+      for (let i = 0; i < N; i++) { const w = /^Team/.test((await tab()).trim()) ? 'props' : 'team', p = await at(`[data-tab="${w}"]`); await m('mouseMoved', p); await m('mousePressed', p, L); await S.page.evaluate(() => window.__ask()); await m('mouseReleased', p, L); await H.sleep(500); if (await q((r, x) => r.querySelector('.tabs .on').dataset.tab === x, w)) ok++; }
+      check(`6 a mouse: a draw asked for between the press and the lift, ${N} times: every one of them opens its tab (1.83.5: the click is lost, its button gone from under the pointer)`, ok === N, `${ok} of ${N}`); }
 
     { await H.sleep(300); const t = await now(); await S.page.evaluate(() => window.__ask()); check('5 nobody touching: a draw asked for is made at once, in the same task (guard)', await draws(t) === 1, await draws(t)); }
     errs.push(...S.errs);
