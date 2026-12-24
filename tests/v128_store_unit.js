@@ -8,6 +8,8 @@
 // and a confidence check per kind of reading. Real is a stand-in (GET only), Claude too; nothing leaves the machine.
 const { load, check, done } = require('./_script');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+/** (1.83.5) A short rest, then as long as it takes (20 s at most) for what the next check is about: on a machine busy with other tests 20 and 40 ms were not enough. */
+const till = async (ms, f) => { await sleep(ms); for (const t = performance.now(); performance.now() - t < 20000;) { try { if (f()) return; } catch { /* not there yet */ } await sleep(10); } };
 const today = () => new Date().toLocaleDateString('en-CA');
 const TIMERS = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
 const XHR = class { open() {} setRequestHeader() {} send() {} };
@@ -322,14 +324,14 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     // the map's repro: a finished NBA game, the pre-game reading reviewed 9-4, the live one 3-7
     const mk = () => ({ settings: SET({ learn: false }), 'pred:nba:77': gradedRec(9, 4), 'pred:nba:77:live': gradedRec(3, 7, { tag: 'LIVE', kind: 'live', at: Date.now() - 3 * 3600e3, live: { away: 55, home: 60, period: 'Half' } }) });
     const st = mk(), dom = stubDom(), A = await reviewTab(st, { doc: dom.doc });
-    A.S.activate({ id: 77, sport: 'nba' }, '/abcd77'); await sleep(40);
+    A.S.activate({ id: 77, sport: 'nba' }, '/abcd77'); await till(40, () => A.S.cur.data);
     const html = () => A.S.predHtml(), head = () => txt(A.S.headHtml());
     check('a game already over when opened starts on its pre-game reading, on the Results tab — "Went 9-4" (1.27: the last reading, 3-7)', A.S.cur.data && A.S.cur.data.graded.summary === 'PRE-GAME REVIEW SUMMARY' && A.S.view.tab === 'results' && /Went 9-4/.test(head()) && /PRE-GAME REVIEW SUMMARY/.test(txt(html())), { head: head(), tab: A.S.view.tab });
     const strip = (html().match(/<div class="sw rstrip">.*?<\/div>/) || [''])[0];
     check('…a strip of every reading, the pre-game one first, each with its record ("Pre-game 9-4 · Live 3-7"), the one shown marked', /data-which="pre" class="on"[^>]*>Pre-game <b>9-4<\/b>.*data-which="live" class=""[^>]*>Live <b>3-7<\/b>/.test(strip) && /Results 9-4/.test(html()), txt(strip));
     click(A.S, { which: 'live' });
     check('a tap on "Live" shows the live reading\'s review ("Went 3-7")', /LIVE REVIEW SUMMARY/.test(txt(html())) && /Went 3-7/.test(head()) && /data-which="live" class="on"/.test(html()));
-    A.S.activate({ id: 77, sport: 'nba' }, '/abcd77'); await sleep(40);
+    A.S.activate({ id: 77, sport: 'nba' }, '/abcd77'); await till(40, () => A.S.cur.data);
     check('…opened again in this tab: the choice is kept (Live)', /LIVE REVIEW SUMMARY/.test(txt(html())), head());
     click(A.S, { which: 'pre' });
     check('…and back to the pre-game one', /PRE-GAME REVIEW SUMMARY/.test(txt(html())) && /Went 9-4/.test(head()));
@@ -346,10 +348,10 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     const st = { settings: SET({ learn: false }), 'pred:nba:79': gradedRec(9, 4), 'pred:nba:79:live': mkRec({ kind: 'live', at: Date.now() - 600000, live: { away: 20, home: 22, period: 1 }, frac: 0.1, fracRaw: 0.1 }) };
     st['pred:nba:79'].ended = false; delete st['pred:nba:79'].graded; // (live: nothing reviewed yet)
     const A = await reviewTab(st, { doc: stubDom().doc, game: id => (over ? finGame(id) : liveGame(id)) });
-    A.S.activate({ id: 79, sport: 'nba' }, '/abcd79'); await sleep(40);
+    A.S.activate({ id: 79, sport: 'nba' }, '/abcd79'); await till(40, () => A.S.cur.data);
     check('watching a live game: the newest reading (live)', A.S.cur.data && A.S.cur.data.kind === 'live' && A.S.view.overAtOpen === false, A.S.cur.data && A.S.cur.data.kind);
     over = true; st['pred:nba:79'] = gradedRec(9, 4); A.S.cur.preds = A.S.loadPreds('pred:nba:79');
-    await A.S.run(false); await sleep(20);
+    await A.S.run(false); await till(20, () => A.S.cur.data.settled);
     const h = A.S.predHtml();
     check('…the game ends while you watch: the live reading stays on screen (no jump)', A.S.cur.data.kind === 'live' && !A.S.cur.data.graded);
     // (1.30: the live reading is settled from Real's final box the moment the game ends — 1.48, the user: "on results page dont show live by
@@ -361,11 +363,11 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     // a void reading doesn't make a Results tab; with no pre-game reading the first reviewed one opens
     const st = { settings: SET({ learn: false }), 'pred:nba:81': mkRec({ ended: true, graded: { at: Date.now(), void: true, summary: 'Game was not played.' } }) };
     const A = await reviewTab(st, { doc: stubDom().doc });
-    A.S.activate({ id: 81, sport: 'nba' }, '/abcd81'); await sleep(40);
+    A.S.activate({ id: 81, sport: 'nba' }, '/abcd81'); await till(40, () => A.S.cur.data);
     check('a void reading alone: no Results tab', A.S.cur.data && !/data-tab="results"/.test(A.S.predHtml()));
     const st2 = { settings: SET({ learn: false }), 'pred:nba:82:live': gradedRec(2, 1, { tag: 'LIVE', kind: 'live', at: Date.now() - 3 * 3600e3, live: { away: 10, home: 12, period: 1 } }), 'pred:nba:82:live2': gradedRec(1, 2, { tag: 'LATE', kind: 'live2', at: Date.now() - 2 * 3600e3, live: { away: 80, home: 82, period: 4 } }) };
     const B = await reviewTab(st2, { doc: stubDom().doc });
-    B.S.activate({ id: 82, sport: 'nba' }, '/abcd82'); await sleep(40);
+    B.S.activate({ id: 82, sport: 'nba' }, '/abcd82'); await till(40, () => B.S.cur.data);
     check('no pre-game reading: the first reviewed one opens', B.S.cur.data && B.S.cur.data.graded.summary === 'LIVE REVIEW SUMMARY');
   }
 
@@ -469,7 +471,7 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     A.S.mount(); A.S.cur.phase = 'busy';
     click(A.S, { act: 'record' }); await sleep(20);
     check('📈 opened during a reading: not measured, and it says when it will be (not "not measured yet"); ⚙ too', !st.storeStat && /Storage: measured once the reading being made is done/.test(txt(A.S.storeHtml())) && A.S.storeTotalTxt() === 'measured in 📈 once the reading being made is done', [txt(A.S.storeHtml()), A.S.storeTotalTxt()]);
-    A.S.cur.phase = 'done'; A.S.render(); await sleep(30);
+    A.S.cur.phase = 'done'; A.S.render(); await till(30, () => st.storeStat);
     check('…the reading done and 📈 drawn again: measured', !!st.storeStat && /Stored: learner/.test(txt(A.S.storeHtml())) && /\(details in 📈\)$/.test(A.S.storeTotalTxt()), A.S.storeTotalTxt());
   }
   // the Results tab: a void reading's words end with one full stop; a missing API key isn't "learning is off"
@@ -477,7 +479,7 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     const st = { settings: SET({ learn: false }), 'pred:nba:90': gradedRec(9, 4),
       'pred:nba:90:live': mkRec({ kind: 'live', ended: true, at: Date.now() - 4.5 * 3600e3, live: { away: 10, home: 12, period: '1st', clock: '3:00' }, graded: { at: Date.now(), void: true, summary: 'Game was not played.' } }) };
     const A = await reviewTab(st, { doc: stubDom().doc });
-    A.S.activate({ id: 90, sport: 'nba' }, '/x90'); await sleep(40);
+    A.S.activate({ id: 90, sport: 'nba' }, '/x90'); await till(40, () => A.S.cur.data);
     click(A.S, { which: 'live' });
     const h = txt(A.S.predHtml());
     check('a void reading on the Results tab: "This reading: Game was not played. The results …" (one full stop)', /This reading: Game was not played\. The results/.test(h) && !/\.\./.test(h), (h.match(/This reading:.{0,60}/) || [''])[0]);
