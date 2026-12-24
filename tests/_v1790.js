@@ -22,7 +22,7 @@ const I3_PTS = ". These team totals already hold the league's home edge.", I3_NO
 const V1790S = t => String(t).split(G_NEW).join(G_OLD);
 /** (the review's fix round, B-2) The review is handed the reading's JSON whole, the picks' own stamp in it: BETS_V, 9 since "4th Qtr" is the
  *  quarter's own bet. The digit put back, that stamp alone and only from 9 to 8 (escaped or not: a request's text, or a user content). */
-const BETS_RE = /(\\*"betsV\\*":)9(?=[,}])/g;
+const BETS_RE = /(\\*"betsV\\*":)(?:9|10)(?=[,}])/g; // (1.82.0: 10 — "1P Total", "2nd Half Total (excl. OT)" are their part's own bet)
 /** The user content's put-back (items 1–3); sport: the request's league, for item 2's clause (null: 1.70.12's NBA / WNBA / women's college
  *  clause — say the league wherever a men's college request can lack its model). */
 const V1790U = (t, sport = null) => String(t).replace(BETS_RE, '$18').replace(I1_RE, '').replace(I3_RE, '').split(HR2_NEW).join(HR_OLD(sport));
