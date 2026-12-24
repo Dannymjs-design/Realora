@@ -63,7 +63,7 @@ const tryV = f => { try { return f(); } catch (e) { return { err: String(e).slic
     return { kept, n: T.n, txt: T.txt };
   });
   check('4: the watch log keeps a tab\'s text when it changed and 2 minutes passed, and at once when you turn to a tab — never the same text twice, never ⚙', !!r && !r.err && JSON.stringify(r.kept) === JSON.stringify([true, false, false, true, true, false, true]), r && r.kept);
-  check('…the file holds the game, each view kept with Real\'s score then, and the problem report', !!r && !r.err && r.n === 1 && /==== BOS @ BKN \(nba:24226\) · 4 views kept/.test(r.txt) && /props · BOS 55 - 48 BKN · 2nd 5:30/.test(r.txt) && /Jayson Tatum Points Over 24\.5/.test(r.txt) && /REAL PREDICTOR PROBLEM REPORT/.test(r.txt), r && (r.txt || r.err || '').slice(0, 600));
+  check('…the file holds the game, each view kept with Real\'s score then, and the problem report', !!r && !r.err && r.n === 1 && /==== BOS @ BKN \(nba:24226\) · 4 views kept/.test(r.txt) && /props · BOS 55 - 48 BKN · 2nd 5:30/.test(r.txt) && /Jayson Tatum Points Over 24\.5/.test(r.txt) && /REALORA PROBLEM REPORT/.test(r.txt), r && (r.txt || r.err || '').slice(0, 600)); // (1.80.0: the owner: "change panel name to Realora")
   check('…and never a key', !!r && !r.err && !/SECRET|sk-ant/.test(r.txt), r && r.err);
   const S2 = L0(['wlSee', 'cur', 'view'], { settings: { watchLog: false } });
   const r2 = S2.err ? S2 : tryV(() => { Object.assign(S2.cur, { key: 'nba:1', game: null }); Object.assign(S2.view, { open: true, tab: 'picks' }); return [S2.wlSee('Team picks · something long enough to keep', 1e12), Object.keys(S2.store).filter(k => /^wl:/.test(k))]; });
