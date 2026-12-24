@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.83.1
+// @version      1.83.2
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -532,7 +532,7 @@
     if (busy || Math.abs(at - slowReadAt) < SLOW_READ) { if (!again) A.read.n++; A.read.max = Math.max(A.read.max, w); }
     if (!slowT) slowT = setTimeout(slowKeep, Math.max(1000, 60000 - (Date.now() - slowKeptAt))) || 0;
   }
-  /** (1.85.0) A tap that took over 100 ms to show, by what was tapped. */
+  /** (1.83.2) A tap that took over 100 ms to show, by what was tapped. */
   function slowTap(k, ms) {
     const T = ((slowAdd ||= { n: {}, ms: {}, max: {}, back: { n: 0, max: 0 }, read: { n: 0, max: 0 } }).tap ||= {}), x = (T[k] ||= [0, 0]); x[0]++; x[1] = Math.max(x[1], Math.round(ms));
     if (!slowT) slowT = setTimeout(slowKeep, Math.max(1000, 60000 - (Date.now() - slowKeptAt))) || 0;
@@ -558,7 +558,7 @@
       const c = x => (+(S && S[x] && S[x].n) || 0) + (+(A && A[x] && A[x].n) || 0), cm = x => Math.max(+(S && S[x] && S[x].max) || 0, +(A && A[x] && A[x].max) || 0);
       const head = `v${VER} since ${S && +S.since ? new Date(+S.since).toLocaleString() : 'this page opened'} — the page held ${SLOW_MS} ms or more`;
       const tp = {}; for (const X of [S, A]) for (const [k, x] of Object.entries((X && X.tap) || {})) if (Array.isArray(x)) tp[k] = [((tp[k] || [])[0] || 0) + (+x[0] || 0), Math.max((tp[k] || [])[1] || 0, +x[1] || 0)];
-      const TP = Object.entries(tp).sort((a, b) => b[1][1] - a[1][1]).slice(0, 8).map(([k, [n, m]]) => `${k} ×${n} (most ${m} ms)`).join(' · '), tail = TP ? ` · TAPS over 100 ms to show: ${TP}` : ''; // (1.85.0)
+      const TP = Object.entries(tp).sort((a, b) => b[1][1] - a[1][1]).slice(0, 8).map(([k, [n, m]]) => `${k} ×${n} (most ${m} ms)`).join(' · '), tail = TP ? ` · TAPS over 100 ms to show: ${TP}` : ''; // (1.83.2)
       if (!ks.length) return `${head}: none${tail}`;
       return `${head}: ${ks.map(k => `${SLOW_NAMES[k] || k} ×${n[k]} (most ${mx[k]} ms, about ${Math.round(ms[k] / n[k])} each)`).join(' · ')}${c('back') ? ` — ${c('back')} of them within ${SLOW_BACK / 1000} s of coming back to the tab (most ${cm('back')} ms)` : ''}${c('read') ? ` — ${c('read')} while a reading was made or had just landed (most ${cm('read')} ms)` : ''}${tail}`;
     } catch { return ''; }
@@ -566,7 +566,7 @@
   try { if (typeof PerformanceObserver === 'function' && Array.isArray(PerformanceObserver.supportedEntryTypes) && PerformanceObserver.supportedEntryTypes.includes('longtask')) new PerformanceObserver(l => { try { for (const e of l.getEntries()) slowTask(e.startTime, e.duration); } catch { /* only a count */ } }).observe({ type: 'longtask' }); } catch { /* the parts' own counts only */ }
   try { document.addEventListener('visibilitychange', () => { const t = slowNow(); if (document.hidden) slowHidAt = t; else if (slowHidAt && t - slowHidAt >= SLOW_AWAY) slowBackAt = t; }); } catch { /* no page */ }
   try { window.addEventListener('pagehide', () => { if (slowAdd) slowKeep(); }); } catch { /* kept at the next minute */ }
-  /** (1.85.0) A date in words, as `toLocaleDateString` / `toLocaleTimeString` write it — by a formatter made once: each of those calls makes its own, and one draw of the main screen made 230 (a quarter of what a tap on a sport waited for). `o` names the parts it wants; the zone of the computer, unless it names one. */
+  /** (1.83.2) A date in words, as `toLocaleDateString` / `toLocaleTimeString` write it — by a formatter made once: each of those calls makes its own, and one draw of the main screen made 230 (a quarter of what a tap on a sport waited for). `o` names the parts it wants; the zone of the computer, unless it names one. */
   const dtMem = new Map();
   function dtTxt(t, o, loc) {
     const d = t instanceof Date ? t : new Date(t); if (Number.isNaN(d.getTime())) return 'Invalid Date';
@@ -19305,7 +19305,7 @@ Answer with the JSON object described by the response format.`;
   /** 1.30 — the one closed shadow root a host of the script's gets (the panel's and the results notice's): one place, so the browser tests' one
    *  replacement opens both. */
   const shadowOf = el => tapOn(el.attachShadow({ mode: 'closed' }));
-  /** (1.85.0) How a press looks, in every host of the script's: a hair smaller and one step lighter, at once; let go over 90 ms. `scale`, never `transform`: some of what is tapped stands where a transform puts it. */
+  /** (1.83.2) How a press looks, in every host of the script's: a hair smaller and one step lighter, at once; let go over 90 ms. `scale`, never `transform`: some of what is tapped stands where a transform puts it. */
   const TAP_CSS = '.prs{scale:.97;box-shadow:inset 0 0 0 200px rgba(255,255,255,.08)}.prs.prw{scale:.985}rect.prs{scale:none;fill:#fff;fill-opacity:.08}.pro{transition:scale 90ms cubic-bezier(.2,.8,.2,1)}';
   /** The results notice's own stylesheet (its own host, any Real page): it fades and slides in by transitions — no animation of its own
    *  (1.45: with the system's "reduce motion" on too — the user asked for the panel's motion with it on); it takes no focus and only its own
@@ -30968,7 +30968,7 @@ Answer with the JSON object described by the response format.`;
    *  the clock as Real's own model has it run since the render (clockNow), so it stops when Real's clock stops. */
   function tickLive() { return slowTime('tick', tickLiveNow); } // (1.63.16: timed — slow moments)
   function tickLiveNow(sync = false) { // (sync — 1.69.0 (L2): the clocks only, right as the panel is drawn — startTick)
-    if (!sync) { tickRaf = 0; if (Date.now() < tapHold && typeof requestAnimationFrame === 'function') { tickRaf = requestAnimationFrame(tickLive); return; } } // (1.85.0: what a tap has just drawn was drawn at the clock shown: seen first, ticked in the frames after)
+    if (!sync) { tickRaf = 0; if (Date.now() < tapHold && typeof requestAnimationFrame === 'function') { tickRaf = requestAnimationFrame(tickLive); return; } } // (1.83.2: what a tap has just drawn was drawn at the clock shown: seen first, ticked in the frames after)
     if (!ui || !ui.body || !view.open || document.hidden || !cur.game || !isLive(cur.game)) return;
     const els = ui.body.querySelectorAll('.lt[data-t="1"]'), hc = [...ui.body.querySelectorAll('.gclk'), ...(ui.head && typeof ui.head.querySelectorAll === 'function' ? ui.head.querySelectorAll('.hgclk') : [])]; // (1.70.6: the head's score clock too — headScoreHtml; its own class, so the LIVE line's .gclk stays the first one in the panel)
     const ss = stopTick(); // (1.57: Real's stoppage words — gone once play is seen on again)
@@ -51065,7 +51065,7 @@ Answer with the JSON object described by the response format.`;
     if (f.nextSibling !== d) box.insertBefore(d, f.nextSibling);
   }
   /* ================================================================== */
-  /*  1.85.0 — a tap answered at once. The owner, Dec 24 2026: "Is there a    */
+  /*  1.83.2 — a tap answered at once. The owner, Dec 24 2026: "Is there a    */
   /*  reason why theres a delay when you press on stuff to react?"            */
   /* ================================================================== */
   /* Four reasons, found on a phone's page slowed four times: Safari held a tap back to see whether a second came (touch-action, on every element:
