@@ -1,4 +1,4 @@
-// 1.85.0 — a tap answered at once. The owner, Dec 24 2026: "Is there a reason why theres a delay when you press on stuff to react? May be cause its on a
+// 1.83.2 — a tap answered at once. The owner, Dec 24 2026: "Is there a reason why theres a delay when you press on stuff to react? May be cause its on a
 // website?" Four reasons (docs/HISTORY.md): Safari held a tap back to see whether a second came; nothing showed that the finger had landed; a page's work
 // ran before anything was drawn; what a mouse lights up stayed lit after a finger. On 1.83.0 every check but those marked (guard) and the round button's 1a (it had its own) is wrong
 // (RP_FILE=<another copy>: a name that copy lacks makes its checks wrong, never the file stop). The browser's half is tests/v185_taps.js.
