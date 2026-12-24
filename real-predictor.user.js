@@ -46243,6 +46243,150 @@ Answer with the JSON object described by the response format.`;
   }
   /* ---- 1.77.0 — the Pictures page's numbers (end) */
   /* ---- 1.71.0 — the stat explorer: engine (end) */
+  /* 1.85.0 — the stat explorer: an estimate for every number it shows, and a line of our own (the owner, Dec 24 2026: "Anything with no line i want it to come up with a line . Since there is no books realora looks at it would have to make a line it thinks they would put it
+   * as." and "wheres the lean/projection for every stat shown?  It should be for every stat filter that is on screen."). A reading's number always stands first, then the panel's own model's; this stands where neither has one. Research view only: no projection, prompt,
+   * learner, grading or tracker reads any of it, it asks nothing of Real and nothing of Claude, and it names no price.
+   * Measured before it was built, on finished games up to Dec 23 2026 (NBA, WNBA, NHL, NFL, soccer, MLB: 9,960 players, 123,500 of their games; chosen on the older ones, scored once on the newest — tools/replay/est):
+   *   the number    a player's season average is hard to beat: the last ten miss by 1 % more, the last five by 3 %, and home or away, rest, the opponent and a hot run weigh next to nothing. What helps: that average pulled to what the position usually does (worth 4 × the
+   *                 spread rule ÷ the usual, 15 games at most) and half of how the minutes moved lately. And the MIDDLE is shown, the number half of such games pass, not the average. The miss against the average: NBA −1.4 %, WNBA −1.6, NFL −3.4, NHL −5.8,
+   *                 soccer and MLB −9.9 over every stat of the sport (NBA points −0.7, a scorer's goals −16)
+   *   our line      the .5 nearest the middle: 48 % of the newest games went over it (41 to 48 over a line at the average). What is usually 0 can't be even: 0.5 is the lowest line there is, and Under it is
+   *   the lean      106,000 of the newest games: said 50 to 55 %, it came in 52 — a coin: "on the line" —; 55 to 60: 57; 60 to 65: 62; 65 to 70: 66; 70 to 80: 70. The lines were the players' own averages: Real keeps no past line of a player's, so what it is worth
+   *                 against a book's line is not known. A side's score, tested against Real's own totals and spreads, was no better than a coin: there is no estimate of one here
+   *   a part        its own average, held (15 games' worth) to the whole game's estimate at the part's share (basketball's points; a stretch by the clock the same way, untested)
+   *   a filter      its games say next to nothing by themselves (home or away nothing; an opponent, a teammate out up to 0.4 %): the number moves n ÷ (n + 40) of the way to them
+   *   last season   worth 6 games at the start of a new one (−10 % before its first game, −2 after three to five)
+   * SX_EK: sport → the positions, then stat:spread/usual a position (a minute; a game in football and baseball). SX_ET: a side's stat:spread/usual a game. No bulk answer of Real's for college, tennis, golf and UFC: college goes by the NBA's, the WNBA's, the
+   * NFL's and MLB's (men's and women's college looked at on 1,290 games: the same), the other three by a player's own games alone, untested. */
+  const SX_EK = {
+    nba: ['G F C', 'pts:2.8/.51/.46/.45 reb:1.2/.13/.19/.31 ast:1.2/.14/.092/.097 pra:2.7/.78/.74/.86 pr:2.7/.64/.65/.76 pa:2.6/.65/.55/.55 ra:1.4/.26/.28/.4 3pm:1.1/.071/.054/.026 stl:1.1/.037/.033/.03 blk:1.1/.012/.02/.044 sb:1.1/.049/.053/.074 to:.99/.064/.054/.062 3pa:.93/.19/.15/.072 fgm:1.1/.18/.17/.17 fga:1.1/.4/.36/.32 ftm:1.9/.087/.073/.081 fta:2.1/.1/.096/.11 min:.84/1/1/1 oreb:1.1/.029/.049/.098 dreb:1.1/.1/.14/.21 2pm:1.1/.11/.11/.15 pf:.8/.082/.084/.1 dd:/.0017/.0031/.0094 td:/.00008/.00015/.00058'],
+    wnba: ['G F C', 'pts:2.7/.46/.44/.48 reb:1.2/.11/.19/.28 ast:1.1/.13/.082/.089 pra:2.5/.7/.7/.85 pr:2.6/.57/.62/.76 pa:2.6/.59/.52/.57 ra:1.3/.24/.27/.36 3pm:1.1/.053/.046/.02 stl:1/.038/.037/.035 blk:1/.011/.022/.038 sb:1/.048/.06/.072 to:.93/.069/.058/.069 3pa:.98/.15/.13/.058 fgm:1.1/.16/.15/.18 fga:1.1/.36/.34/.35 ftm:2/.087/.081/.092 fta:2.1/.1/.1/.13 min:.77/1/1/1 oreb:1.1/.022/.047/.081 dreb:1.1/.087/.14/.19 2pm:1.1/.11/.11/.16 pf:.79/.089/.094/.11 dd:/.0014/.0029/.0088 td:/.00005/.00006/.00027'],
+    nhl: ['W C D G', 'pts:.98/.037/.035/.019 g:1/.016/.014/.0042 a:.97/.021/.021/.015 sog:1.1/.12/.1/.065 hits:1.1/.088/.075/.051 blks:1.1/.028/.035/.069 fow:1.3/.042/.28 toi:.27/1/1/1 pim:3.6/.027/.026/.029 tka:1/.014/.014/.013 gva:.99/.049/.049/.055 sv:2.1////.4 ga:.78////.049 sa:1.9////.45 ags:/.014/.013/.0039'],
+    nfl: ['QB RB WR TE K P DL LB DB', 'pyds:24/200 ptd:.78/1.3 cmp:1.9/18 patt:2.7/28 int:.89/.61 ruyds:18/13/37/1/.12 car:2/3.2/8.9/.17/.063 pry:24/210 tds:.93/.15/.36/.26/.25 rutd:.92/.15/.29/.0061/.0097 prtd:.8/1.4 tkl:1.2///////2.6/3.9/3.5 solo:1///////1.4/2.1/2.2 tast:1.2///////1.2/1.9/1.3 sack:.85///////.29/.17/.03 intd:1///////.0034/.033/.073 tfl:.94///////.45/.36/.13 pd:1.1///////.15/.16/.43 qbh:1///////.64/.36/.064 ff:1///////.047/.065/.041 fgm:.85/////1.8 fga:.78/////2.1 xpm:.86/////2.2 kpts:1.7/////7.5 lfg:8.4/////38 punt:.67//////3.9 puyd:33//////180 reyds:20//13/42/28 rec:1.1//1.8/3.2/2.8 tgt:1.2//2.3/5/3.7 lre:8.4//8/21/15 rry:19//50/43/28 retd:.97//.071/.25/.24 rrtd:.93//.36/.26/.25 lru:7.6//12 atd:/.13/.28/.23/.22'],
+    soccer: ['F M D G', 'sv:1.3////.036 gc:1.1////.016 sh:1.1/.026/.015/.0063 sot:1/.011/.0051/.0018 g:.97/.0041/.0015/.00053 a:1/.0017/.0014/.00057 gpa:.99/.0058/.0029/.0011 pass:5.3/.21/.4/.49 tkl:1.2/.0086/.017/.017 crd:.84/.0015/.002/.0022 yc:.83/.0014/.0019/.0021 pata:5.1/.26/.46/.56 touch:4.5/.45/.67/.78 cc:1.1/.013/.013/.0056 xg:.32/.0036/.0014/.00055 ags:/.0034/.0014/.00051 cs:////.0028'],
+    mlb: ['B SP P', 'k:.85/.81/4.6/1.1 bb:.95/.33/1.8/.47 outs:.71//15/3.4 er:1.6//2.4/.52 ha:1//4.8/1 pc:2.9//85/19 hra:.98//.68/.13 h:.88/.8 tb:2.1/1.3 hrr:2.1/1.6 r:.97/.43 rbi:1.5/.41 hr:.99/.11 sb:1/.063 1b:.91/.53 2b:.98/.15 3b:1/.013 xbh:.96/.27'],
+  };
+  const SX_ET = { // (with no usual beside the spread: too few of the league's sides counted — a side's own games alone. gto…: how often a game does that, a yes / no's)
+    nba: 'reb:.96/43.7 ast:.99/26.4 3pm:1.04/13.4 fgm:.65/40.4 ftm:2.3/18.7 stl:1.03/8.2 blk:1.1/4.9 to:.96/14.4 oreb:1.4/12 pf:.88/21.3 pip:2 fbp:2.2 scp:1.8 pot:2.8 pts:1.4 tot:1.5 gto:/.05',
+    wnba: 'reb:1.06/33.2 ast:1.04/20.7 3pm:1.2/8.7 fgm:.86/31.2 ftm:2.1/16.6 stl:1.1/7.3 blk:1.2/3.95 to:1/13.2 oreb:1.3/8.6 pf:.89/19.9 pip:2 fbp:2.2 scp:1.8 pot:2.8 pts:1.9 tot:2.2 gto:/.05',
+    nhl: 'sog:1.4/27.3 hits:1.7/21.9 blks:1.5/13.8 pim:6.3/9 ppg:1.1 g:1 tot:.85 gto:/.24 gso:/.09',
+    nfl: 'ruyds:23/112 sack:1.6/2.4 intd:1/.72 yds:24 pyds:24 td:.95 to:1.1 fd:1.3 pty:1.3 pts:4.2 tot:4.3 gto:/.06',
+    soccer: 'sot:1.4/4.6 crd:1/1.84 sh:2.4 tkl:2 cor:1.4 g:1.1 tot:1 btts:/.59 cs:/.23',
+    mlb: 'h:1.5/8.2 k:1.05/8.3 hr:1.2/1.1 bb:1.4/3.4 sb:1.5/.64 r:2.5 tot:2.3 gto:/.09 yrfi:/.5',
+  };
+  const SX_EAS = { ncaam: 'nba', ncaaw: 'wnba', ncaaf: 'nfl', ncaabb: 'mlb' }, SX_EMN = /^(?:nba|wnba|ncaam|ncaaw|nhl|soccer)$/, SX_ESD = { nba: 13, wnba: 12.5, ncaam: 11.5, ncaaw: 12.5, nfl: 13, ncaaf: 15, nhl: 2.4, soccer: 1.8, mlb: 4.3, ncaabb: 5.5 }; // (SX_ESD: how far a margin lands from its projection)
+  /** How much of regulation's numbers fall in a quarter or half (PRD's measured shares); elsewhere a part has its share of the clock. */
+  const SX_EQ = { nba: [0.266, 0.247, 0.262, 0.22], wnba: [0.247, 0.252, 0.258, 0.237], ncaaw: [0.247, 0.252, 0.258, 0.237], ncaam: [0.476, 0.517] };
+  const SX_E_MIN = 5, SX_E_MINC = 10, SX_E_LEAN = 0.55, SX_E_CLEAR = 0.65; // (under five games no number, of a stretch by the clock under ten; how sure it has to be for a lean, and for a clear one)
+  const sxEkM = new Map(), sxEk = (sp, team) => { const s0 = SX_EAS[sp] || sp, k = `${sp}|${+!!team}`; let M = sxEkM.get(k); if (!M) { M = new Map(); const T = team ? ['', SX_ET[s0] || ''] : SX_EK[s0] || ['', '']; M.P = T[0].split(' '); for (const x of T[1].split(' ')) { const i = x.indexOf(':'), [a, ...u] = x.slice(i + 1).split('/'); if (i > 0) M.set(x.slice(0, i), { a: +a || 1.2, u: u.map(y => +y || 0) }); } sxEkM.set(k, M); } return M; };
+  const sxEPos = (sp, pos) => { const P = String(pos || '').toUpperCase(), f = sxFam(sp); return !P ? '' : f === 'hoops' ? (/^C/.test(P) ? 'C' : /F/.test(P[0]) ? 'F' : /[GPS]/.test(P[0]) ? 'G' : '') : f === 'grid' ? { QB: 'QB', K: 'K', P: 'P' }[sxGridPos(P)] || (/^(?:RB|FB|HB)$/.test(P) ? 'RB' : P === 'WR' || P === 'TE' ? P : /^(?:DL|DE|DT|NT|EDGE)$/.test(P) ? 'DL' : /LB$/.test(P) ? 'LB' : sxGridPos(P) === 'D' ? 'DB' : '') : f === 'nhl' ? (/W$|^F$/.test(P) ? 'W' : P[0]) : f === 'soccer' ? ({ A: 'F', S: 'F', W: 'F' }[P[0]] || P[0]) : f === 'bb' ? (/^(?:SP|P|RP)$/.test(P) ? 'P' : 'B') : ''; };
+  /** What the position usually has a minute (or a game) → number | 0: not known. A pitcher's by the nearer of a starter's and a reliever's; with no position told, the nearest of them all — the least pull. */
+  function sxEUse(sp, key, pos, S, mb) {
+    const M = sxEk(sp), e = M.get(key); if (!e) return 0; const g = sxEPos(sp, pos), at = x => { const u = e.u[M.P.indexOf(x)] || 0; return mb ? u * mb : u; }, far = u => Math.abs(Math.log(u / Math.max(S, 1e-3))), near = L => L.map(at).filter(u => u > 0).sort((a, b) => far(a) - far(b))[0] || 0;
+    return g === 'P' && sxFam(sp) === 'bb' ? near(['SP', 'P']) : g ? at(g) : near(M.P);
+  }
+  const sxEPhi = z => { const x = Math.abs(z) / Math.SQRT2, t = 1 / (1 + 0.3275911 * x), y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return 0.5 * (1 + (z < 0 ? -y : y)); };
+  /** The chance that a count with this mean (mu) and spread (va) goes over L: a negative binomial, a Poisson where it is as tight as one, a normal where tighter, a gamma for the large ones; cont: a number with decimals (xG). */
+  function sxEOver(mu, va, L, cont) {
+    if (!(mu > 0)) return L < 0 ? 1 : 0; const k = Math.floor(L + 1e-9), x0 = cont ? L : k + 0.5; if (x0 <= 0) return 1;
+    if (cont || (mu > 60 && va > mu * 1.02)) { const c = va / (9 * mu * mu); return 1 - sxEPhi((Math.cbrt(x0 / mu) - (1 - c)) / Math.sqrt(c)); }
+    if (va <= mu * 1.02) { if (mu <= 60 && va > mu * 0.85) { let p = Math.exp(-mu), s = p; for (let i = 1; i <= k; i++) { p *= mu / i; s += p; } return Math.max(0, 1 - s); } return 1 - sxEPhi((x0 - mu) / Math.sqrt(va)); }
+    const r = mu * mu / (va - mu), q = mu / (r + mu); let p = Math.pow(r / (r + mu), r), s = p; for (let i = 1; i <= k; i++) { p *= q * (r + i - 1) / i; s += p; } return Math.max(0, 1 - s);
+  }
+  /** The middle: the number half of such games pass, straight between two lines at .5 — so its nearest .5 is the evenest line there is. */
+  function sxEMid(mu, va, cont) {
+    if (!(mu > 0)) return 0; if (cont) { const c = va / (9 * mu * mu); return Math.max(0, mu * Math.max(0, 1 - c) ** 3); }
+    let L = Math.max(-0.5, Math.floor(mu) - 0.5), p = sxEOver(mu, va, L), n; while (p < 0.5 && L > -0.5) { L--; p = sxEOver(mu, va, L); } n = sxEOver(mu, va, L + 1); while (n >= 0.5) { L++; p = n; n = sxEOver(mu, va, L + 1); } return Math.max(0, L + (p - 0.5) / Math.max(1e-9, p - n));
+  }
+  const sxEAv = a => a.reduce((s, x) => s + x, 0) / a.length, sxEVar = (a, m) => (a.length > 1 ? a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1) : 0);
+  /** The estimate's mean and spread from the numbers of the season (V, newest first; M the minutes, or empty) → { mu, va, n, nl (the games of last season in it) } | null: under five games of it, last season's with them. o: { pos, team, both (the two sides added), last: { V, M } }. */
+  function sxEBase(sp, key, V, M, o = {}) {
+    const n = V.length, ln = o.last ? o.last.V.length : 0, l = ln >= 10 || (n < SX_E_MIN && n + ln >= SX_E_MIN && ln) ? o.last : null; if (n < SX_E_MIN && !l) return null;
+    const e = sxEk(sp, o.team).get(key) || { a: 1.2, u: [] }, mn = !o.team && SX_EMN.test(sp), Mn = mn ? (n ? M : l.M).filter(x => x > 0) : [], mb = Mn.length ? sxEAv(Mn) : 0; let S = n ? sxEAv(V) : 0, w = n;
+    if (l) { const lm = l.M.filter(x => x > 0), k = 6 * Math.min(1, ln / 10), s = sxEAv(l.V) * (mb && lm.length ? mb / sxEAv(lm) : 1); S = (n * S + k * s) / (n + k); w = n + k; }
+    const U = o.team ? (SX_EAS[sp] ? 0 : (e.u[0] || 0) * (o.both ? 2 : 1)) : sxEUse(sp, key, o.pos, S, mb), k = !(U > 0) ? 0 : o.team ? (sp === 'soccer' ? 6 : 12) : Math.min(15, 4 * e.a / U); let mu = (w * S + k * U) / (w + k);
+    if (mb && n >= 3) { let t = 0, s = 0, d = 1; for (const x of M) { s += d * (x || 0); t += d; d *= 0.8705505633; } mu *= (1 + s / t / mb) / 2; } // (the minutes, the newest weighed most: half gone five games back)
+    mu = Math.max(0, mu); return { mu, va: Math.max(1e-6, (n * sxEVar(V, n ? sxEAv(V) : 0) + 20 * e.a * mu) / (n + 20)), n, ...(l ? { nl: ln } : {}) };
+  }
+  /** The share of regulation a part, or a stretch of one, has → number | null (a set, a round). */
+  function sxEShare(sp, part, cw, mn) {
+    const R = REG_PERIODS[sp] || 0, P = sxPers(sp, part), Q = SX_EQ[sp], c = SX_CLEN[sp]; if (!P) { const x = sxPartK(part), w = x && partWin(x, sp); return w ? w[1] - w[0] : null; }
+    const h = P.reduce((s, p) => s + (Q ? Q[p - 1] : sp === 'soccer' ? (p === 1 ? 0.45 : 0.55) : 1 / R), 0); if (!cw) return h; const x = c ? Math.min(1, +mn / (P.length * c / 60)) : 0; return !(x > 0) ? null : h * (cw === 'm' ? Math.max(0, 1 - 2 * x) : x);
+  }
+  /** The numbers as this tab holds them → { all: [{ gid, v, m }] newest first (the season's, the part's), full (the whole game's, for a part), last (last season's whole games), f (the filter's own, or null), wait } | null: none here yet. From the explorer's own lists where they are held, else from the
+   *  main screen's box rows (a whole game's number with no filter). Nothing is read: sxQuiet. */
+  function sxEData(sel, q, s, lens, part, cw) {
+    const sp = sel.sp, id = String(sel.id), team = sxTeamSel(sel), solo = SX_SOLO.has(sp), cs = sel.season || sxSeaOf(sp), one = { ...q, stat: s.key, lens, part, cw: cw || 'full', line: null, side: 'o', cnt: undefined }, bare = { ...sxBare(one), from: undefined, sea: 'cur', pn: q.pn }, rows = S => (S && S.st !== 'load' && Array.isArray(S.games) ? S.games : []).filter(g => g && (g.v != null || g.cut)).map(g => ({ gid: String(g.gid), v: g.v == null ? 1e6 : +g.v, m: 0 }));
+    const flt = q.venue === 'home' || q.venue === 'away' || (q.opp && q.opp !== 'all') || q.wo || q.wo2 || (q.comp && q.comp !== 'all') || q.now, fl = () => { if (!flt) return null; const S = sxSeries(sel, one); return S && S.st === 'ok' ? rows(S) : null; };
+    return sxQuiet(() => {
+      const L = !team && !solo && cs ? [cs, cs - 1].map(y => sxHeld(sxPathLog(sp, id, y))) : [], of = x => (x ? sxGamesOf(sp, [x]).map(g => { let v = null; try { v = sxValP(s, sp, g); } catch { v = null; } return { gid: String(g.gid), v, m: +g.mins || 0 }; }).filter(x => x.v != null && Number.isFinite(+x.v)) : []);
+      if (L[0]) { const full = of(L[0]), S = part === 'full' ? null : sxSeries(sel, bare); return { all: S ? rows(S) : full, full: S ? full : null, last: of(L[1]), f: fl(), wait: !!S && +S.busy > 0 }; }
+      if (!team && !solo && part === 'full' && !flt) { const B = HM_BULK[sp] ? HM.B.get(sp) : HM.C.get(sp); if (B && B.byP && B.byP.has(id)) return { all: hmVals(sp, id, s.key).map(x => ({ gid: String(x.g.gid), v: +x.v, m: +x.g.mins || 0 })), full: null, last: of(L[1]), f: null, pos: (B.P.get(id) || [])[1] || '' }; }
+      if (!sxHeld(team && sp !== 'ufc' ? sxPathSch(sp, id, cs) : sp === 'ufc' ? sxPathUfc(id) : sxPathLog(sp, id, cs))) return null;
+      const S = sxSeries(sel, bare); if (!S || S.st === 'load') return null; const W = part !== 'full' && !solo ? sxSeries(sel, { ...bare, part: 'full', cw: 'full' }) : null; return { all: rows(S), full: W && W.st === 'ok' ? rows(W) : null, last: [], f: fl(), wait: +S.busy > 0 };
+    });
+  }
+  /** The estimate before any line: { v (the middle; a yes / no's: its chance), n, nf (the filter's own games), mu, va | own (the numbers alone: a sport not tested) | yn (+ yes, of) } | { v: null, why, n } | null: the games aren't here. */
+  function sxEst0(sel, q, s, lens, part, cw) {
+    const sp = sel.sp, team = sxTeamSel(sel), no = (why, n = 0) => ({ v: null, why, n }), solo = SX_SOLO.has(sp); if (part === 'ot' || part === 'so') return no('ot'); if (solo && /^(?:win|ko|sub|dec)$/.test(s.key)) return no('opp'); if (solo && s.key === 'fin') return no('fin'); if (team && !solo && ((s.src === 'sc' && !/^(?:btts|cs)$/.test(s.key)) || s.key === 'wrg')) return no('score');
+    const D = sxEData(sel, q, s, lens, part, cw); if (!D) return null; const A = D.all, V = A.map(x => x.v), M = A.map(x => x.m), n = V.length, G = D.full || A, N = G.length, pos = sel.pos || sxPosOf.get(`${sp}:${sel.id}`) || D.pos || '', h = part === 'full' ? 1 : sxEShare(sp, part, cw, q.mn), F = D.f, nf = F ? F.length : 0;
+    const mv = () => (F && nf && n ? nf / (nf + 40) * (sxEAv(F.map(x => x.v)) - sxEAv(V)) : 0), out = o => ({ ...o, ...(F ? { nf } : {}) });
+    if (D.wait && n < 10) return null; if (!N && !D.last.length) return no('none'); // (its games are still landing: no number that moves with each; the last: Real gives nothing of this stat)
+    if (N < SX_E_MIN && N + D.last.length < SX_E_MIN) return no('few', N); if (cw && n < SX_E_MINC) return no('mn', n); if (part !== 'full' && !n) return no('none');
+    if (s.kind === 'bin') { // (a yes / no: the share of the games that had it, held to what is usual with 8 games' weight — a side's how-it-ended ones 20)
+      const e = sxEk(sp, team).get(s.key), T = N >= SX_E_MIN ? G : [...G, ...D.last], tm = T.map(x => x.m).filter(x => x > 0), mb = SX_EMN.test(sp) && !team && tm.length ? sxEAv(tm) : 0, U = !e ? 0.5 : team ? e.u[0] : sxEUse(sp, s.key, pos, 0.1, mb) || 0.1, k = team ? 20 : 8, sh = x => x.reduce((a, y) => a + (y.v >= 1 ? 1 : y.v > 0 ? 0.5 : 0), 0);
+      let p = (sh(T) + k * U) / (T.length + k); if (part !== 'full') { const p1 = 1 - (1 - p) ** (h || 0.5); p = (sh(A) + 8 * p1) / (n + 8); } p = Math.min(0.99, Math.max(0.01, p + mv())); const R = part === 'full' ? T : A; return out({ v: +p.toFixed(3), yn: 1, yes: Math.round(sh(R)), of: R.length, n: R.length, p1: p, ...(N < SX_E_MIN ? { nl: D.last.length } : {}) });
+    }
+    if (solo || s.sgn || s.kind === 'spread' || (V.some(x => x < 0) && sxFam(sp) !== 'grid')) { // (their own games alone: a sport with no bulk answer to test on, a number that can fall under 0)
+      const W = (F && nf >= SX_E_MIN ? F.map(x => x.v) : V).slice().sort((a, b) => a - b), c = W.length; if (c < SX_E_MIN) return no('few', c); const v = c % 2 ? W[c >> 1] : (W[c / 2 - 1] + W[c / 2]) / 2, X = W.filter(x => x < 1e5), m = X.length ? sxEAv(X) : 0; return v >= 1e5 ? no('cut', c) : out({ v, own: W, n: c, sd: Math.sqrt(sxEVar(X, m)) }); }
+    let b = sxEBase(sp, s.key, G.map(x => x.v), G.map(x => x.m), { pos, team, both: lens === 'game', last: D.last.length ? { V: D.last.map(x => x.v), M: D.last.map(x => x.m) } : null });
+    if (part !== 'full') { const by = new Map((D.full || []).map(x => [x.gid, x.v])), H = A.filter(x => by.has(x.gid)), a = H.reduce((t, x) => t + x.v, 0), c = H.reduce((t, x) => t + by.get(x.gid), 0), m1 = b ? b.mu : 0, sh = h == null ? null : c + 10 * m1 > 0 ? (a + 10 * m1 * h) / (c + 10 * m1) : h, ea = (sxEk(sp, team).get(s.key) || { a: 1.2 }).a, m = sxEAv(V), v2 = sxEVar(V, m);
+      if (sh == null || !b || !D.full) { if (n < SX_E_MIN) return no('few', n); b = { mu: m, va: (n * v2 + 20 * ea * m) / (n + 20), n }; } else { const mu = (n * m + 15 * b.mu * sh) / (n + 15); b = { ...b, mu, va: (n * v2 + 20 * ea * mu) / (n + 20), n }; } }
+    if (!b) return no('few', n); const mu = Math.max(0, b.mu + mv()), va = Math.max(1e-6, b.va * (b.mu > 0 && mu > 0 ? mu / b.mu : 1)), ct = s.key === 'xg'; return out({ v: sxEMid(mu, va, ct), mu, va, n: b.n, ...(b.nl ? { nl: b.nl } : {}), ...(ct ? { ct: 1 } : {}) });
+  }
+  let sxE0 = new Map(), sxE0v = '';
+  /** A projection's chance to go over a line, by the same spread rule → 0–1 (a push counted for neither). kind: the stat's. */
+  function sxEChance(e, line, kind) {
+    const L = +line; let o, u; if (e.yn) return e.p1; if (kind === 'spread') return sxEPhi((e.v + L) / (e.sd || 1)); if (e.own) { o = e.own.filter(x => x > L).length + 4; u = e.own.filter(x => x < L).length + 4; } else { o = sxEOver(e.mu, e.va, L, e.ct); u = Number.isInteger(L) && !e.ct ? 1 - sxEOver(e.mu, e.va, L - 0.5) : 1 - o; } return o + u > 0 ? o / (o + u) : 0.5;
+  }
+  /** Whether the game this number is for is on now: the side is in the game on screen, or in one of tonight's that has begun. */
+  function sxEOn(sel, tid) { const id = String(sxTeamSel(sel) || SX_SOLO.has(sel.sp) ? sel.id : tid || ''), g = cur.game; if (!id) return false; if (g && cur.sport === sel.sp && isLive(g) && [g.awayTeamId, g.homeTeamId, g.awayPlayerId, g.homePlayerId].some(x => x != null && String(x) === id)) return true; const L = hmList(sel.sp), t = Date.now(); return !!L && L.g.some(x => x.st < 2 && (x.a.id === id || x.h.id === id) && hmBegun(x, t)); }
+  /** The number for a stat and which way it leans against a line: the reading's first, then the panel's own model's, then the estimate from the games held → { v (a yes / no's: its chance, yn 1, with yes of of games), lean ('o' | 'u' | '': on the line), clear (1: well past it), by ('reading' | 'model' | 'est'),
+   *  s (how far such a number usually swings), n (the games it stands on; null: a reading's, a model's), nl (the games of last season in it), nf (of the filter's own), p (the chance over the line — the page's own use, never shown), live (1: where it is on track to end; v0 what was projected), over (1: that part is
+   *  over, v is what it came to: no lean), on (1: the game is on and this is from before it: no lean) } | { v: null, lean: '', by: 'est', n, why: 'few' (under five games) | 'mn' (under ten of the stretch) | 'score' (a side's score is the reading's or the model's) | 'opp' (who wins a match or a fight) | 'fin' (a finishing place) | 'ot' (overtime, a
+   *  shoot-out) | 'none' (Real gives nothing of it) | 'cut' } | null: nothing is held of them yet. q: the page's own — stat, line, part, cw + mn, lens, venue, opp, wo, wo2, comp, now, sea, card —; { stat, line } is enough for a row of the main screen. est: the estimate alone, whoever else has a number. It reads nothing and changes nothing. */
+  function sxEst(sel, q, est) {
+    q = q || {}; if (!sel || sel.id == null || !sel.sp) return null; const { sp, team, lens, part, s } = sxPjSt(sel, q); if (!s) return null; const cw = part !== 'full' && q.cw && q.cw !== 'full' ? q.cw : null, line = s.kind === 'bin' ? 0.5 : numOk(q.line) ? +q.line : null;
+    if (!est && !cw && part !== 'g') {
+      let R = null, P = null; try { R = sxRdLine(sel, { ...q, lens, stat: s.key }); } catch { R = null; } if (s.kind !== 'bin') try { P = sxProjOf(sel, { stat: s.key, lens, part, card: q.card }); } catch { P = null; }
+      if (P && numOk(P.v)) return sxEOf(sel, s, P, line, R); if (s.kind === 'bin' && R && R.conf != null) { const p = (R.side === 'u' ? 100 - R.conf : +R.conf) / 100; return sxEPub(s, sxELn(s, { v: +p.toFixed(3), yn: 1, by: 'reading', n: null, p1: p }, line)); }
+    }
+    const B = HM_BULK[sp] ? HM.B.get(sp) : HM.C.get(sp), ver = `${sxVer}|${B ? B.ver : 0}|${Math.floor(Date.now() / 6e4)}|${cur.gameId || ''}`, w = x => (x ? [x.id, x.on] : 0), k = JSON.stringify([sel.k, sp, String(sel.id), sel.season || 0, sel.pos || '', s.key, lens || 0, part, cw ? `${cw}${q.mn || ''}` : 0, q.venue || 0, q.opp || 0, q.sea || 0, w(q.wo), w(q.wo2), q.comp || 0, q.now ? 1 : 0, q.bo || 0, q.pn || 0, (q.from && q.from.opp) || 0]);
+    if (sxE0v !== ver) { sxE0 = new Map(); sxE0v = ver; } let e = sxE0.get(k); if (e === undefined) { try { e = sxEst0(sel, q, s, lens, part, cw); } catch { e = null; } sxE0.set(k, e); } if (!e) return null; if (e.v == null) return { v: null, lean: '', by: 'est', n: e.n, why: e.why };
+    const T = B && B.P.get(String(sel.id)); return sxEPub(s, sxELn(s, { ...e, by: 'est', ...(sxEOn(sel, sel.tid || (!team && T ? T[3] : '')) ? { on: 1 } : {}) }, line));
+  }
+  /** The lean of a number against a line, once there is one: none where the part is over, or for a number from before a game that is on. */
+  function sxELn(s, e, line) { if (line == null || e.over || e.on) return { ...e, lean: '' }; const p = sxEChance(e, line, s.kind), c = Math.max(p, 1 - p); return { ...e, p: +p.toFixed(3), lean: c < SX_E_LEAN ? '' : p > 0.5 ? 'o' : 'u', ...(c >= SX_E_CLEAR ? { clear: 1 } : {}) }; }
+  /** …as it is given out: the working left behind, and how far such a number usually swings beside it. */
+  const sxEPub = (s, { mu, va, own, p1, sd, ct, ...o }) => ({ ...o, s: +(o.yn ? Math.sqrt(o.v * (1 - o.v)) : sd != null && (s.kind === 'spread' || own) ? sd : Math.sqrt(Math.max(0, va || 0))).toFixed(2) });
+  /** A reading's or the model's own number (P: sxProjOf's) with its lean. R: the reading's own line for it — there its own chance says how sure it is, and the side is the number's: a chance the other way of its own number is no lean. In play only the rest of the game still swings. */
+  function sxEOf(sel, s, P, line, R) {
+    const sp = sel.sp, lv = P.live != null, v = +(lv ? P.live : P.v), a = (sxEk(sp, sxTeamSel(sel)).get(s.key) || { a: 1.2 }).a; let f = 1; if (lv && !P.over) try { f = Math.min(1, Math.max(0.03, fracLeft(cur.game, sp))); } catch { f = 1; }
+    const e = sxELn(s, { v, by: P.src === 'model' ? 'model' : 'reading', n: null, mu: Math.max(0, v), va: Math.max(0.05, a * Math.abs(v) * f), sd: (SX_ESD[sp] || 1) * Math.sqrt(f), ...(lv ? { live: 1, v0: +P.v } : {}), ...(P.over ? { over: 1 } : {}) }, line);
+    if (R && R.conf != null && !lv && line != null && Math.abs(+R.line - line) < 1e-9) { const sd = s.kind === 'spread' ? 'o' : R.side, gap = s.kind === 'spread' ? v + line : v - line, c = +R.conf / 100; Object.assign(e, { p: +(sd === 'u' ? 1 - c : c).toFixed(3), lean: c >= SX_E_LEAN && (sd === 'o' ? gap > 0 : gap < 0) ? sd : '' }); if (e.lean && c >= SX_E_CLEAR) e.clear = 1; else delete e.clear; }
+    return sxEPub(s, e);
+  }
+  /** A line of our own for that number: the .5 nearest it → { line, own: 1 } | null (no number, a yes / no). A spread as the side's own (−3.5: it has to win by 4). From before the game, whatever is on now. Always said to be ours. */
+  function sxOwnLine(sel, q) {
+    const e = sxEst(sel, { ...q, line: null }); if (!e || e.v == null || e.yn) return null; const v = numOk(e.v0) ? e.v0 : e.v, s = sxPjSt(sel, q || {}).s, x0 = Math.floor(v + 1e-6), at = l => { const z = sxEst(sel, { ...q, line: l }, 1); return z && z.p != null ? Math.abs(z.p - 0.5) : 1; }, x = x0 + (Math.abs(v - x0) < 1e-6 && v >= 1 && s.kind !== 'spread' && at(x0 - 0.5) < at(x0 + 0.5) ? -0.5 : 0.5); /* (a whole number lies as near to one as to the other: the evener) */ return { line: s.kind === 'spread' ? -x : s.sgn || v < 0 ? x : Math.max(0.5, x), own: 1 };
+  }
+  /** Real's own line of tonight for this very number, where the main screen has read it (a whole game's, before the start) → number | null. It reads nothing. */
+  function sxRealLn(sel, q) {
+    const sp = sel && sel.sp; if (!sel || !HM.L.size || (q.part && q.part !== 'full') || (q.cw && q.cw !== 'full') || !hmStat(sp, q.stat, sel.k === 't' ? 't' : 'p')) return null; const id = String(sel.id);
+    for (const g of hmGames(sp)) { const L = hmLines(g); if (sel.k === 't') { if (g.a.id !== id && g.h.id !== id) continue; const t = (L && L.tot) ?? g.tot, x = (L && L.spr) ?? g.spr; return q.lens === 'game' && q.stat === 'tot' ? t ?? null : q.lens === 'game' && q.stat === 'mar' && x != null ? (g.h.id === id ? x : -x || 0) : null; } const r = L && L.p.find(y => y[0] === id && y[1] === q.stat); if (r) return +r[2]; }
+    return null;
+  }
+  /* ---- 1.85.0 — the stat explorer: an estimate for every number (end) */
   /* 1.81.0 — the main screen ("Tonight"): engine.
    * The owner, Dec 23 2026: a main screen "that shows everything", and of its first drawing: "I usually dont look at lines that have high streaks cause i feel like they are bait … Anything in general like that unless i filter it like that … The rest
    * is good to go". So a run is never a reason to show a line here: hmLong is the one place that says what a long run is, and everything below asks it.
