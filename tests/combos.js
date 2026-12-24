@@ -89,7 +89,7 @@ async function openPage(b) {
     if (u.startsWith('https://realsports.io/') || u.startsWith('data:')) return r.continue();
     methods.add(`other host ${new URL(u).host}`); return r.respond({ status: 404, body: '' }); });
   await p.evaluateOnNewDocument(GM);
-  await p.evaluateOnNewDocument(require('./_n1760').nLeftSrc); await p.evaluateOnNewDocument(script); // (1.76.0 (R): the readout's clock is whole minutes from 5:00 up — read back to the second by nLeft, tests/_n1760.js)
+  await p.evaluateOnNewDocument(require('./_n1790').nLeftSrc); await p.evaluateOnNewDocument(script); // (1.79.0 (R): the readout's clock is whole minutes from 5:00 up — read back to the second by nLeft, tests/_n1790.js)
   return p;
 }
 const inRoot = (p, fn, ...a) => p.evaluate((src, ...a) => { const r = document.getElementById('real-predictor')?.shadowRoot; return r ? (0, eval)(`(${src})`)(r, ...a) : null; }, String(fn), ...a);
@@ -193,10 +193,10 @@ const claude = () => net.filter(x => x.u.startsWith('https://api.anthropic.com/'
   check('…Turner\'s leg is the leg to watch: its live line in numbers and its gauge', !!tu && tu.watch && tu.lg && tu.lt && !/\d+% now/.test(tu.txt), tu && tu.txt.slice(0, 160));
   { // the leg to watch ticks with Real's clock between reads
     Object.assign(clock, { running: true, at: Date.now(), left: game.timeRemainingMinutes * 60 + game.timeRemainingSeconds }); await sleep(4500);
-    const grab = () => inRoot(p, r => { const c = [...r.querySelectorAll('.best.sgp')].find(x => /^Your combo/.test(x.querySelector('.h')?.textContent.trim() || '')), el = c && c.querySelector('.lt[data-t="1"]'); return el ? [window.__nLeft(el).lc, el.querySelector('.lp')?.textContent, el.dataset.s, el.dataset.hd === '1', ((el.closest('.trk') || el).textContent.match(/ in ~\d+m/) || [''])[0], (r.querySelector('.gclk, .hgclk') || {}).textContent || ''] : null; }); // (1.76.0 (M1): his own minutes left, "in ~26m", and the game's clock)
+    const grab = () => inRoot(p, r => { const c = [...r.querySelectorAll('.best.sgp')].find(x => /^Your combo/.test(x.querySelector('.h')?.textContent.trim() || '')), el = c && c.querySelector('.lt[data-t="1"]'); return el ? [window.__nLeft(el).lc, el.querySelector('.lp')?.textContent, el.dataset.s, el.dataset.hd === '1', ((el.closest('.trk') || el).textContent.match(/ in ~\d+m/) || [''])[0], (r.querySelector('.gclk, .hgclk') || {}).textContent || ''] : null; }); // (1.79.0 (M1): his own minutes left, "in ~26m", and the game's clock)
     let a = null, z = null;
     for (let i = 0; i < 8; i++) { a = await grab(); await sleep(1300); z = await grab(); /* (1.69.0 (h1): the clock in Real's form — whole seconds —, so 1.3 s apart: 0.7 s can fall inside one second shown) */ if (a && z && a[2] === z[2] && (!z[3] || a[1] === z[1]) && (!z[4] || a[5] !== z[5])) break; } // (1.38: a held line's number can be finishing a glide from a box read for a second or so — then it holds)
-    check('…its clock moves on its own while Real\'s clock runs — and its projection with it, or (a prop from Real\'s box, 1.38) held between box reads', !!a && !!z && a[2] === z[2] && (z[4] ? z[3] && a[4] === z[4] && a[5] !== z[5] /* (1.76.0 (M1): a player's leg goes by his own minutes, from Real's box: they and his projection hold between box reads while the game's clock runs) */ : a[0] !== z[0]) && (z[3] ? a[1] === z[1] : a[1] !== z[1]), { before: a, after: z });
+    check('…its clock moves on its own while Real\'s clock runs — and its projection with it, or (a prop from Real\'s box, 1.38) held between box reads', !!a && !!z && a[2] === z[2] && (z[4] ? z[3] && a[4] === z[4] && a[5] !== z[5] /* (1.79.0 (M1): a player's leg goes by his own minutes, from Real's box: they and his projection hold between box reads while the game's clock runs) */ : a[0] !== z[0]) && (z[3] ? a[1] === z[1] : a[1] !== z[1]), { before: a, after: z });
     clock.running = false;
   }
   { // (1.48 — "have the percentages live for the combos same thing with demon") the combo's chance now: one leg left, it is that leg's

@@ -1,8 +1,8 @@
-// tests/_sx.js — the script with the stat explorer (🔍, 1.71.0) cut out: its engine and its page, whole, by their own marks, the nineteen names the
+// tests/_sx.js — the script with the stat explorer (🔍, 1.71.0) cut out: its engine and its page, whole, by their own marks, the twenty-two names the
 // rest of the script calls put back as nothing. What is left is this very script without the explorer — the base a test compares with to show
 // that the explorer changes nothing but its own page (tests/v171_sx_guard_unit.js), whatever else a later version changes.
 'use strict';
-const OUT = { SX_SPN: '{}', sxAct: '() => {}', sxAside: 'null', sxBarShow: '() => {}', sxCover: '() => {}', sxDeco: '() => {}', sxDraw: '() => {}', sxFromEl: '() => {}', sxHeadDeco: '() => {}', sxHeadFit: '() => {}', sxInput: '() => {}', sxLineType: '() => {}', sxMdPut: '() => {}', sxPin: "() => ''", sxPlLink: "() => ''", sxQuit: '() => {}', sxSel: '() => {}', sxUncover: '() => {}', sxUnder: 't => t' };
+const OUT = { SX_SPN: '{}', sxAct: '() => {}', sxAside: 'null', sxAvEv: '() => {}', sxBarShow: '() => {}', sxCover: '() => {}', sxDeco: '() => {}', sxDraw: '() => {}', sxFromEl: '() => {}', sxHeadDeco: '() => {}', sxHeadFit: '() => {}', sxHvOn: '() => {}', sxInput: '() => {}', sxLineType: '() => {}', sxMdPut: '() => {}', sxPin: "() => ''", sxPlLink: "() => ''", sxPvOn: '() => {}', sxQuit: '() => {}', sxSel: '() => {}', sxUncover: '() => {}', sxUnder: 't => t' };
 const A0 = '  /* 1.71.0 — the stat explorer: engine (', A1 = '  /* ---- 1.71.0 — the stat explorer: engine (end) */\n', B0 = '  /* 1.71.0 — the stat explorer: the page (', B1 = '  function renderInner() {\n';
 /** → { src, cut: the lines taken out, left: the explorer's names still called by what is left (none, or the cut is no longer whole) }, or null
  *  for a script with no explorer. */

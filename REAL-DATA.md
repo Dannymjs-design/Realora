@@ -50,7 +50,7 @@ Read only on a tap with 🔍 open, the panel open, the tab in front and Real rea
 2, its 120 ms gaps, the per-kind back-off), behind the game on screen's own reads, one lookup at a time (`sxCtl`), never prefetched and never
 on a timer. What it reads is kept in tab memory only (`sxMem`: 400 answers / 16 MB since 1.73.0, least recently used first; 10 minutes, or 6 hours for a
 finished game's box, its play summary and an older season); a read that failed is held a minute (`sxErr`) and asked again only at a draw after it or on the page's Try again (a tap — never a timer). Storage holds
-the recent lookups alone (`sxRecent`: 12 at most, ids and names). Nothing of it goes to Claude, the review, the learners, Edge or the problem
+the recent lookups (`sxRecent`: 12 at most, ids and names) and, since 1.77.0, the pages kept by the star (`sxSaved`: 60 at most). Nothing of it goes to Claude, the review, the learners, Edge or the problem
 log, and it moves no projection.
 
 | Endpoint | What the explorer takes from it | When |
@@ -59,7 +59,7 @@ log, and it moves no projection.
 | `/players/{id}/sport/{s}/seasonfeed?season=&limit=200` | his game log, a row a game: `gameId`, `day` / `dateTime`, `seasonType` (preseason left out), `gameResultLabel`, both scores, his team, home and away, the opponent, `didNotPlay`, minutes, `started`, `statValues` (every column); `statsInfo.season`. `limit=` is honoured (Real's default is 10 rows) | opening a player; last season once on "Last" / "Both" |
 | `/teams/{id}/sport/{s}/players?season=` | the roster: ids, names, positions, injury status — for With / Without | opening the teammate filter |
 | `/teams/{id}/sport/{s}/schedule?season=` | every game of the season: `scoreLabel` (the team's score first), `outcome`, `venueLabel`, `opponent`, the month's section; the summary's records; the next game | opening a team (a finished season kept by fixMem, `fixed: 'sched'`) |
-| `/teams/{id}/sport/{s}/seasonfeed?season=` | the team's season numbers with ranks (`statsInfo.stats`, Offense / Defense) for the header and the matchup card — never a line or a price | opening a team; the opponent's for the matchup card |
+| `/teams/{id}/sport/{s}/seasonfeed?season=` | the team's season numbers with ranks (`statsInfo.stats`, Offense / Defense) for the header and the matchup card — never a price; since 1.77.0 its finished games' own total and spread numbers (below) | opening a team; the opponent's for the matchup card |
 | `/teamstretch/{id}/feed?sport=&numGames=1000&currNumGames=0&location=allLocations&season=` (new) | every game of the season with the team's own box (`teamBoxScores[]`, `gameId`, `statValues`) — one read a season for a box stat's For lens. `currNumGames` is required (without it Real answers 400) | a team box stat, For |
 | `/games/{id}/sport/{s}/stats` | a past game's period rows, both team boxes and (football, the NHL) its players' lines — the Against and Game lenses, a part of the game, YRFI; the newest 20 games at most | a team stat that needs them (fixMem's `fixed: 'box'`) |
 | `/games/{id}/sport/{s}/feed?version=2&view=scoring\|all&viewFrame=default` | a player's numbers by period, rebuilt from the plays (basketball's `metadata[pid].periodPoints` and running line, free-throw trips' `metadata.fts`; the NHL's, soccer's and football's plays counted to their players); `view=scoring` when every number asked is a made count it carries. Parsed in slices, the answer let go, the summary kept | a part pill (1Q, 1H, 2P…), his newest 10 games played (20 at most) |
@@ -67,7 +67,7 @@ log, and it moves no projection.
 | `/teams/{id}/sport/ufc/seasonfeed` | a fighter's fights (Real keeps a fighter as a team) | opening a fighter |
 
 Never read by the explorer: `/intellisearch` (Real's AI answers — it records the search on Real's side, answers in its own words and is 401
-signed out), `/odds/…`, any moneyline, spread or over / under field, `/playerboxscorebreakouts`, `recentgames`, `compare`, `momentum`.
+signed out), `/odds/…`, any moneyline or price field, a spread or a total of a game to come (since 1.77.0 a finished game's own two numbers are read, from a side's season feed alone), `/playerboxscorebreakouts`, `recentgames`, `compare`, `momentum`.
 
 1.73.0 (seen signed out, GET only):
 - `/players/{id}/sport/{s}/plays/recent?season=&limit=` (also `beforeDay`): a player's own plays of a season, newest first, 1,000 at most — 29 NBA games about 180 KB. It leaves out runs and catches for a loss and most faceoffs, hits and blocks.
@@ -90,6 +90,29 @@ signed out), `/odds/…`, any moneyline, spread or over / under field, `/playerb
 - A side's season feed holds `largestLead` (each side's, with its clock) and `leadChanges` of its newest 20 or so games, every sport, college too. `/teamstretch/{id}/feed` has the side's own box a game (`formationUsed`; football's `3d%` / `rz%` with `displayValue` "6/14").
 - `opponentRank` is a poll's rank in college, a play-off seed in the NBA.
 - A basketball season log can lack rows for some of a side's games: those count in neither his record nor his side's without him.
+
+1.77.0 (saved answers read signed out, GET only; games whose plays add up to the box / games looked at), read by 🔍's Pictures page and its old lines, clash and role marks:
+- What each play of `/plays/recent` carries besides the count: basketball `additionalInfo.x`, `.y` in hundredths of the whole court from its top left corner (94 × 50 ft), null on free throws — NBA 48/49, WNBA 35/39, men's 22/23, women's 4/14 (Real's list lacks baskets there).
+- NHL `x`, `y` in feet from the centre dot (the net at 89), `distance` to the net shot at — 107/121, a shot sometimes listed twice a second or two apart.
+- Soccer `x`, `y` of 100 toward the goal, `shotY` (45.2–54.8 the posts), `shotZ` (38 the bar), `expectedValues` statType 23 the xG, `buildUp` the passes before — 49/53.
+- Football `yardsToEndzone`, `down`, `distanceToGo`, `fieldLocation` (passes only); runs and catches for a loss are not listed; a passer's own list has his runs only — receivers 30/30, runners 14/14, college 21/22.
+- MLB `hitData` (`x`, `y`: home plate at 125.42, 198.27, 2.5 feet a unit; `exitVelocity`, `angle`, `distance`), `pitches` (the last is the one he hit: feet from the plate's middle, feet up), `strikezone`, `pitchHand` — hits only, 126/126; college baseball the pitch alone, 5/8.
+- A side's season feed `largestLead` { awayLead, homeLead, awayDisplay, homeDisplay } in Real's words ("3:55 Q4", ":01 P3", " 87'", "Bot 4", college football "Q2") for its newest twenty or so games.
+- Golf's season log `scoreCard.firstNine / secondNine.holes[].score`: strokes against par over the whole week ("E" level).
+- A made basket's `points` hold the free throw made with it (`metadata.fts` "1/1"): less it, 2 or 3 on 43,338 of 43,344 saved ones, where the words ("22' fadeaway", "three floater") misname 14.
+- In basketball a later play can carry an older score with the basket before it standing (2 of 86 games of four players: the box decides).
+- A tennis row's `gameResultLabel` goes by `teamId`, the flag: between two of one country it can be the wrong way round (one of 81 saved matches, the only one of its kind) — the sets decide.
+- Real's soccer labels say "corner kick shot" and "set-piece shot"; neither is a free kick.
+- `/teams/{id}/sport/{s}/seasonfeed`: `games[]` (the newest 20; `limit=` is not honoured) carry `overUnder` on finals in every team sport checked (whole numbers too: pushes) and `pointSpread`, the HOME side's number, in the NBA, WNBA, NFL and college football, where `spreadTeamId` is always null (136 rows of 136). In men's and women's college basketball `spreadTeamId` names the side that gives the points on every row (88 of 88), and the row's own sign disagrees with it on 1 of 58 men's and 3 of 30 women's: the side named is minus. `pointSpread` is null in the NBA's and WNBA's play-offs, the NFL's preseason and Summer League, and always in soccer, the NHL, MLB and UFC; college baseball not checked.
+- `statsInfo.total` is how many sides Real ranks (30, 32, a soccer league's 20; 12 in the WNBA though its ranks run to 14; 100 or 88 for colleges, whose ranks run on: men's basketball seen to 611, women's to 362, college football's FCS sides and a small baseball side none), `statsInfo.games` the games counted, `statsInfo.conference` soccer's league.
+- `/teamstretch` in soccer: each game's `lineup` is a map of slot numbers to player ids: who started; the slot numbers follow no order of positions, so no change of position is read from them. Real has no football depth chart, and marks a college start on a few games only.
+
+1.78.0 (saved answers read signed out, GET only), read by 🔍's "When it came in", its periods' box lines, its sums' parts and its pictures:
+- Real's running line on a play (`metadata[player id]`), by sport — basketball 1 pts, 2 ast, 3 reb, 4 stl, 5 blk, 6 to, 7 pf, 19 fga, 20 fgm, 21 3pm, 22 3pa; the NHL 1 pts, 2 goals, 3 ast, 11 sog, 24 saves, 60 hits, 61 blocks, 62 / 63 give / takeaways, 66 / 74 faceoffs won / taken; soccer 1 goals, 2 ast, 10 shots, 11 on target, 17 saves; football 30 / 31 / 33 / 34 pass td / yds / att / cmp, 60 / 61 rush yds / carries, 90 / 91 / 92 rec yds / targets / catches; baseball 2 hr, 3 rbi, 5 r, 9 h, 10 / 11 doubles / triples, 14 so, 16 ab, 21 tb, 35 xbh, 70 k, 78 er, 80 hits allowed, 95 pitches, 106 outs. Held against 21 whole feeds and their boxes on Dec 23 2026: the last play's line is the box's number in 95–100 % of players and stats; not for college baseball's outs, earned runs and pitches.
+- `stats.differential` / `stats.momentum`'s `scrubFrames` give the score a minute apart in basketball, closer in the NHL and the NFL, with `momentumEvents` naming the scoring side; some college games have none (period rows only).
+- `avatar` on every player and side object (a few players without): the picture is https://media.realapp.com/assets/{players|teams}/default/{small|medium}/{avatar}.webp (72 px / 160 px, webp), open to anyone; loads in all eleven sports (UFC names its fighters as sides).
+- A skater's line doesn't say a goal's strength; football's team box has no parts of its first downs; WNBA team rebounds hold more than offensive + defensive; college baseball sends `xbh` and `tb` as 0; a receiver's yards after the catch can be more than his yards.
+- A season's box list (`/teamstretch/{id}/feed`) splits a basketball side's points and an NHL side's goals, not football's points (its `td` is the defence's: the parts are in each game's own box), a soccer side's goals or a baseball side's runs. A side's numbers in a period can be added up from its players' running lines: they come to Real's box in most games (never football's first downs), so each is used only where it does. A shoot-out's goal is on no play's running line.
 
 ## 2. Endpoints the app uses that the script does not read — and why
 
@@ -153,15 +176,15 @@ gave these. What they didn't reach is listed at the end.
 - **Football's team box is in categories**: `td` is *Defensive TDs*, not the team's touchdowns; `sack`, `int`, `tfl`, `pd`, `qbh`, `ff`, `fr`
   are the defence's; `to` is turnovers given away. A team's touchdowns are on its players' lines: runners and receivers have `td`
   (with `rutd` / `retd`), a quarterback `ptd` and `rutd` only.
-- **Football's kicker line** (1.76.0, every one on file): `fg%` "2/3" (made / tried), `xp%` "3/3", `lng`, `fgyds`, and by distance `0-19` … `50+`; no `fg`, `xp` or `pts`. The makes of a side's kickers are its field goals:
+- **Football's kicker line** (1.79.0, every one on file): `fg%` "2/3" (made / tried), `xp%` "3/3", `lng`, `fgyds`, and by distance `0-19` … `50+`; no `fg`, `xp` or `pts`. The makes of a side's kickers are its field goals:
   420 of 420 NFL sides and 509 of 509 college sides with a kicker's line; 19 more college sides had none at the final. In play the line appears once he has kicked.
 - **Baseball's team box** has both `so` (its batters' strikeouts) and `k` (its pitchers'), `h/ab` for hits, plus `hits` / `errors` beside the stat list.
-- **Basketball's team rebounds** (1.76.0): the NBA's team box is the sum of its players'; the WNBA's counted team rebounds too (about 8.7 a side) until Aug 9 2026 and has been the players' sum since; the colleges' counts them
+- **Basketball's team rebounds** (1.79.0): the NBA's team box is the sum of its players'; the WNBA's counted team rebounds too (about 8.7 a side) until Aug 9 2026 and has been the players' sum since; the colleges' counts them
   (men's 35.7 a side against 32.0 from the players, women's 36.9 against 32.6). The colleges' finals carry no points in the paint, fast-break, second-chance or off-turnover points on any game read.
 - **Hockey**: `pp%` and `ppo` together give power-play goals; `blks` is blocked shots, `sog` shots on goal.
 - **`stats.stats.teamBoxScoreDisabled`** (women's college basketball) hides the team box on Real's page; the numbers are there and add up.
 - **Soccer**: `metadata.scorers` lists each scorer's minutes ("45'+2") and the sendings-off — the only place a box says who scored first.
-- **A player's minutes in a live box** (1.76.0): basketball's `minutes` + `seconds` move with the box's steps — a college box can leave them out, or stand still while the clock runs —; soccer's rows say `minutes: 1` for everyone all match in the
+- **A player's minutes in a live box** (1.79.0): basketball's `minutes` + `seconds` move with the box's steps — a college box can leave them out, or stand still while the clock runs —; soccer's rows say `minutes: 1` for everyone all match in the
   Bundesliga, the Premier League and LaLiga (8 of 14 games recorded; the EFL's were right, and finished games' are), so who is on, and since when, is read from the line-ups, the bench's `subOnMinute` and `subMinutes`; football's
   say `minutes: 1` always.
 - **Tennis feed**: as loaded by Real's own page it lists only a match's notable games (a break, a tiebreak, a long hold), each point by
@@ -200,10 +223,10 @@ Read in Real's public web bundle where it was fetched (one GET, by the lead), ne
 - On a phone (`GetIsMobile`) its reads go to `mobileweb.realapp.com`, signed in too.
 - The lead's probe (signed out, 3 GETs 2 s apart, a finished NBA game's `/stats`): 200, 68,962 characters, `content-encoding: gzip`, `via: 1.1 varnish`, `x-cache: MISS` each time, no `cache-control`, `age`, `etag` or rate-limit header, about 120 ms an answer. Not known: how often Real refreshes a live game's box (the poll slows only when Real's box is seen behind the score the panel knows — `lpAdapt`), how often `GameStatsUpdated` is sent, whether its rows always come whole, Real's rate limits.
 - **Its live data's pace, measured** (fix round 7 of 1.70.12): the lead's probe of one live game (Dec 21 2026, women's college, RAD @ VT in the 1st quarter; signed out, GET only): the game's `/stats` read every 5 s for 100 s and again for 60 s — the players' `onCourtAt` stamps moved in one step of 30.02 s, `seconds` 33 → 42, and between steps the body only flipped between two serialisations of the same data (with and without each row's `fantasyPointsFanduel`, `didNotPlayDisplay` absent / null) about 15 s apart; no cache in front (`x-cache: MISS` on every read, gzip, ~29 KB, 120–350 ms). Its feed (`feed?version=2&view=all`) read every 6 s for 70 s: the clock moved 4:12 → 3:42 → 3:12, and the plays came in batches with it (33 → 35 → 38; the newest 4–10 s old right after a batch, then nothing for 24–30 s). A second game (DETM @ MICH) sat in a stoppage the whole minute: nothing learnt from it. So that game's own data — clock, plays and box — arrived in 30-second batches; whether a bigger college game's comes faster is not known. Measured on one game, not a rule of Real's. The panel's box poll follows Real's own signs since (see CLAUDE.md's "Be gentle with Real").
-- **The NBA's pace, measured** (1.76.0: the lead's probe of two live NBA games on Dec 22 2026, 00:25–00:31 UTC; signed out, GET only, `/stats` every 5 s, `/feed` between): the box came in steps of
+- **The NBA's pace, measured** (1.79.0: the lead's probe of two live NBA games on Dec 22 2026, 00:25–00:31 UTC; signed out, GET only, `/stats` every 5 s, `/feed` between): the box came in steps of
   10 s, now and then 15 (10, 10, 15, 15, 10, 10, 15 · 10, 10, 10, 10, 15, 10, 10), each stamped on the players on the floor (`onCourtAt`, on a 5-second grid), the score and the players' minutes moving in those steps;
   through a timeout the stamps went on with nothing else changing. The feed's plays came in batches 10–35 s apart, its score up to about 13 s behind the box's. The panel's box reads are not timed to
-  these steps (built for 1.76.0 and left out: docs/HISTORY.md, 1.76.0 (L2)); other sports' boxes carry no stamp of a refresh.
+  these steps (built for 1.79.0 and left out: docs/HISTORY.md, 1.79.0 (L2)); other sports' boxes carry no stamp of a refresh.
 
 ## 3. Looked for and not found in Real's data
 
@@ -239,7 +262,7 @@ recording, null in college), and each feed play's period, clock and both scores.
 `"1"` his points) — on Real's finished games' `view=all` feeds, read signed out, a player's newest entry matched his final box points for
 1,734 of 1,735 NBA players checked (WNBA 1,538 / 1,543, men's college 1,676 / 1,687, women's college 1,608 / 1,631; 80 feeds a league).
 Only points are given by period. Whether a live feed or `/plays` carries `periodPoints` is not confirmed; the script does not read it.
-(1.76.0: that running line — points, rebounds, assists, tries and makes, steals, blocks, turnovers; fouls a play late — is what `tools/replay/pline.js` rebuilds a finished game's box from at any moment. Minutes and ice time are in no feed.)
+(1.79.0: that running line — points, rebounds, assists, tries and makes, steals, blocks, turnovers; fouls a play late — is what `tools/replay/pline.js` rebuilds a finished game's box from at any moment. Minutes and ice time are in no feed.)
 Period **lines**: `/odds/markets` answers 401 signed out, so none was confirmed; the feed's game object holds the whole game's spread and
 total only, and its `hasOddsMarkets` was false on every women's college and WNBA finished-game feed checked (40 each). Market names the
 owner's reports show for basketball parts ("Winner After 3 Quarters", "to Win Both Halves", "2nd Half Total", "1st Half Spread", "to lead

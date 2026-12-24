@@ -23,7 +23,7 @@ Without either it stops with a message (exit 3). It never installs a browser.
   wrapper standing for the panel's host element (`all: initial`, as `:host` has it); nothing else in the stylesheet changes. Each page says
   so in a comment at its top.
 - `<view>@phone.html` — the same in the phone layout (the script's own `.wrap.ph`, full screen), for the views built on a phone too.
-- `<view>@desktop.png` (1440×900) and `<view>@phone.png` (390×844, touch), both at 2× — the live page as the browser drew it.
+- `<view>@desktop.png` (1440×900) and `<view>@phone.png` (390×844, touch), both at 2× — the live page as the browser drew it. `PV_W=430 PV_H=932` before the command builds the phone views at another size (1.78.0).
 - `index.html` — the gallery; `preview.json` — what was built, the version, the network record and any page error.
 - with `--audit`: `audit.json` and `audit.md` — every view measured (below).
 
@@ -58,7 +58,7 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `nba-live-settled` (1.70.12 (s)) | in play: the Total and Spread heads' Settled figure with "raw …" beside it and their HOLDING badges against the reading's own lines (VOLATILE, a ★ row's badge and the drop row's badge are checked in `tests/v17012s_unit.js`: the made-up game doesn't reach them) |
 | `sx-search` | 🔍 the stat explorer's search, empty: the game on screen's players and teams, then recent lookups |
 | `sx-player`, `sx-player-bar`, `sx-player-1q` | a player opened from his prop card (Pts + Ast Under, the reading's line and projection preloaded): the line bar, the hit-rate strip, the bar chart, filters, splits, matchup and log; a bar tapped; the 1Q pill — each quarter rebuilt from the made-up plays |
-| `sx-team-for`, `sx-team-against`, `sx-team-margin` | a team: an NHL side's own numbers (For), an NBA side's opponents' (Against), its margin (Game) |
+| `sx-team-for`, `sx-team-against`, `sx-team-margin` | a team, by the switch in its head (1.78.0; For, Against and Game before): an NHL side's own numbers, what an NBA side allows, its margin |
 | `sx-soccer-team` | a soccer team, both teams to score (Game) |
 | `sx-player-1q-late`, `sx-team-1q-early` (1.72.0) | a period split by the clock: the player's last 6 minutes of the 1st quarter (the made-up plays carry Real's clock), a team's first 6 (the made-up `/stats` carry a score frame a minute) |
 | `sx-player-1q-3m`, `sx-player-last5`, `sx-player-ot`, `sx-team-first5` (1.74.0) | the Period filter's own minutes and overtime: the player's 1st quarter with 3 minutes at each end (its middle 6 between, each stretch's average and share in the row), his last 5 minutes of the game, his overtime (three of a side's 22 games went to it); a side's games by the clock, both sides' total in the first 5 |
@@ -68,16 +68,29 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `sx-nhl-3p-late`, `sx-soccer-2h-late`, `sx-nfl-4q-late` (1.72.0) | a side's period by the clock in the other sports: an NHL 3rd period's last 10 minutes, a soccer 2nd half's last 15 and added time (from the scorers' minutes), an NFL 4th quarter's last 7:30 with the games Real gives no score at that moment for |
 | `sx-search-proj` (1.72.0) | a player opened from the search before his game: the reading's projection of the stat on screen, with no card and so no chance |
 | `sx-player-live` (1.72.0) | the player opened while his game is on: the reading's projection beside where the panel has him on track for |
-| `sx-player-1q-szn`, `sx-player-opp` (1.73.0) | his 1st quarter after a tap on the greyed season tile (every game read; `sx-player-1q` has the tiles greyed, each with how many games it needs); an opponent picked from the filters' own list |
+| `sx-player-1q-szn`, `sx-player-opp` (1.73.0) | his 1st quarter after a tap on the greyed season tile (every game read; `sx-player-1q` has the tiles greyed, each with how many games it needs); an opponent picked from the filters' own list (1.77.0: this season's games against that side and last's) |
 | `sx-player-foul`, `sx-player-final` (1.73.0) | the player's page with him fouled out, and at the final: his number, the line won or lost |
 | `sx-cbb-1h-live` (1.73.0) | men's college basketball, a side's page: the game's total points in the 1st half while that half is on (the owner's own case) |
 | `sx-team-players` (1.73.0) | a team's players, opened under its head |
-| `sx-team-win` (1.71.3) | an NBA team through the Game lens: its wins, Yes / No, game by game |
+| `sx-team-win` (1.71.3) | an NBA team's wins, Yes / No, game by game |
 | `sx-nfl-wr`, `sx-nfl-k` (1.71.3) | a receiver opened from his receiving-yards card, with a receiver's own stats (yards, catches, any touchdown, longest catch); a kicker (field goals, extra points, kicking points, his longest) |
 | `sx-golf`, `sx-ufc`, `sx-tennis` (1.71.3) | a golfer's finishing places against a line, two missed cuts among them; a fighter's rounds by the fight's clock over his whole career; a tennis player's total games a match |
 | `sx-stats-player`, `sx-stats-player-open`, `sx-stats-player-vs` (1.75.0) | the Stats page beside the chart, an NBA player's: his season's numbers with their place in the league, his last 5 and 10, the last meetings with the side he plays next; further down with two of its buttons tapped (his share of his side's, how he scores) and a game opened under its row; his games against one side only |
 | `sx-stats-team`, `sx-stats-nhl-team`, `sx-stats-nfl-team`, `sx-stats-soccer-team`, `sx-stats-mls-team`, `sx-stats-mlb-team` (1.75.0) | a side's Stats page in five sports (soccer's twice: MLS plays a cup beside its league): its record, home and away, what it scores and lets in, the NHL's shoot-outs and overtimes among the first |
 | `sx-stats-goalie`, `sx-stats-qb`, `sx-stats-soccer`, `sx-stats-mlb`, `sx-stats-pitcher`, `sx-stats-college`, `sx-stats-wnba`, `sx-stats-tennis`, `sx-stats-golf`, `sx-stats-ufc` (1.75.0) | the Stats page of a goalie, a quarterback, a forward (soccer), a batter, a pitcher, a men's college player, a WNBA player, a tennis player, a golfer (his last tournaments) and a fighter (his whole career) |
+| `sx-pics-player`, `sx-pics-player-both`, `sx-pics-player-tap`, `sx-pics-player-map` (1.77.0) | the Pictures page, the third beside the chart and the stats, an NBA player's: when he scores (a bar a quarter; over both seasons a bar every four minutes); his fingerprint with a game's row tapped (what he did, that game's line); where his baskets come from, the threes alone by a chip |
+| `sx-pics-team`, `sx-pics-team-few`, `sx-pics-rival`, `sx-pics-nhl-team`, `sx-pics-nfl-team`, `sx-pics-soccer-team`, `sx-pics-mlb-team` (1.77.0) | a side's: its newest games as candles (how far ahead, how far behind, how it ended), against one opponent the whole run with those games lit; when the biggest lead came; its Rivalry book with the next opponent, a season more by a tap |
+| `sx-pics-college`, `sx-pics-wnba`, `sx-pics-nhl`, `sx-pics-wr`, `sx-pics-rb`, `sx-pics-qb`, `sx-pics-soccer`, `sx-pics-mlb`, `sx-pics-pitcher`, `sx-pics-goalie`, `sx-pics-keeper`, `sx-pics-tennis`, `sx-pics-tennis-serve`, `sx-pics-golf`, `sx-pics-golf-rounds`, `sx-pics-ufc` (1.77.0) | every other sport's pictures: a rink, the field's arrows, the goal mouth and the pitch, where hits land and the pitch he hit, a set ladder and his serve, a scorecard quilt and his rounds, a fight clock; a pitcher's starts, a goalie's nights, a keeper's matches and a quarterback's games as a row each |
+| `sx-lines-nba`, `sx-lines-nfl`, `sx-lines-nhl`, `sx-lines-soccer`, `sx-lines-mlb` (1.77.0) | a side's page with "Each game's own line" on: every past game against the total (the NFL's: the spread) Real had for that game, the white tick across its bar; but for the MLB's, one game tapped that says why it went over or under |
+| `sx-saved`, `sx-saved-page`, `sx-saved-pics` (1.77.0) | 🔍's first page with six pages kept by the star, tonight's first; one of them opened again, its star "Saved"; the Pictures page among them, its chip with it |
+| `sx-role-nba`, `sx-role-nhl`, `sx-role-soccer`, `sx-role-mlb`, `sx-role-nfl`, `sx-role-tennis` (1.77.0) | what changed for a player, marked under his bars: became a starter (tapped), put on the power play, came into the eleven, moved up the order, back after three games missed, another surface |
+| `sx-clash-nba`, `sx-clash-nhl`, `sx-clash-nfl`, `sx-clash-soccer`, `sx-clash-college`, `sx-clash-stats` (1.77.0) | the clash card on a side's page (and an NHL side's Stats page): where the next game's two sides meet at the ends of Real's season ranks |
+| `sx-when`, `sx-when-under`, `sx-when-side`, `sx-when-nhl`, `sx-when-nfl`, `sx-when-soccer`, `sx-when-mlb`, `sx-when-tennis` (1.78.0) | "When it came in" under the bars, read by its tap: an NBA player's last 20 at the moment each passed the line, game by game, and the lines around it; the line's Under (when it was lost); a side's margin against a spread; a skater's shots, a receiver's yards, a forward's shots, a batter by innings, a tennis match by sets |
+| `sx-part-nba`, `sx-part-ot`, `sx-part-side`, `sx-part-nhl`, `sx-part-nfl`, `sx-part-soccer` (1.78.0) | a part in front of its whole game: an NBA 1st quarter with a game tapped and the quarter's own supporting numbers; overtime over every game; a side's 1st-quarter margin; a skater's 1st period, a receiver's and a forward's 1st half |
+| `sx-split-nba`, `sx-split-nhl`, `sx-split-soccer`, `sx-split-part`, `sx-split-reb`, `sx-split-yds`, `sx-split-pts`, `sx-split-tb`, `sx-split-tennis` (1.78.0) | a sum drawn in its parts: a game's total by side in three sports, a 1st quarter's; a side's rebounds and yards, a scorer's points (twos, threes, free throws), a batter's total bases, a match's games |
+| `sx-hover` (1.78.0, desktop alone) | a bar under the mouse: the line over the chart says that game |
+| `sx-when-h2h`, `sx-part-h2h` (1.78.0) | the same two against one opponent: this season's games and last's, each by its day; a 1st quarter in front of its whole games with one of last season's tapped |
+| `sx-pics-hover` (1.78.0, desktop alone) | a candle under the mouse: the line under the card's name says that game |
 
 How the games list's own states are reached — each one the script can really be in, none drawn by hand:
 - `list-queue`: the stand-in reads the list's first games, then its calls are held (`S.stall`, let go by `S.release`) so four stay in flight
@@ -112,6 +125,15 @@ How the games list's own states are reached — each one the script can really b
 - `sx-stats-*` (1.75.0) come from a session of their own too (`sxpScenario`): every one of them is in the recent lookups it starts with (`sxRecent`), is
   opened from there and turned to Stats by its own switch, which then stays for the next one. The batter is `SOLO.mlb`; the NBA players' season averages, places
   in the league and one award are `deepRanks`' (made up). `-open` taps two of the page's buttons (one made-up read each) and the day of his most points.
+- `sx-pics-*` (1.77.0) come the same way (`sxqScenario`), Pictures tapped once: the made-up plays carry a place of their own (`deepWhere`: the end he attacks turning with the periods, as on Real), a side's
+  season page its games' biggest leads (`deepLead`), a golfer his card of holes (`golfCard`), the batter his hits (`mlbHits`).
+
+- `sx-lines-*`, `sx-saved*`, `sx-role-*`, `sx-clash-*` (1.77.0) come from a session of their own (`sxmScenario`): five deep games made with `clash: true` (880411–880415: the rows of their sides'
+  season ranks that meet are `CLASH`'s in `fixtures.js`), six sides and six players in the recent lookups. The deep games' newest 20 carry a total and, in basketball and football, a spread (`lineOf`), and a few
+  players a change in their season (`ROLE_N` / `roleNew`, the batter's place in the order, the tight end's missed games, the tennis player's surfaces); none of their numbers is another for it.
+- `sx-when*`, `sx-part-*`, `sx-hover` (`sxaScenario`) and `sx-split-*` (`sxsumScenario`, 1.78.0) come from sessions of their own. The players' and sides' pictures are
+  `fixtures.js`' (`faces`: made-up codes on every answer, one player in eight without; `FACE`: a grey face or a shield): the page's requests for Real's image host are
+  answered from there, so no picture of Real's is ever fetched or kept
 
 **Not covered yet**: tennis, golf, UFC (but for the explorer's), baseball and the other leagues' own views (the stand-in Claude has no reading for golf or UFC, and
 baseball's watch was never built); the waiting-for-sign-in state (with no sign-in the panel doesn't draw yet); the
@@ -142,7 +164,7 @@ projections, games list — `areaOf`) and device, lists the worst five of each, 
 - `fixtures.js` — the made-up games, in Real's shapes (REAL-DATA.md): fictional teams and invented players, scores and box lines, past
   finals and schedules, one poll a game, the day's list. **Nothing captured from Real is kept** (CLAUDE.md: captured answers stay out of the
   repository), no personal data, no key, nothing of Kalshi's.
-  A basketball side's minutes add up to the clock, five a side, to the second (1.76.0): the script sets a box aside whose minutes don't, and
+  A basketball side's minutes add up to the clock, five a side, to the second (1.79.0): the script sets a box aside whose minutes don't, and
   its prop cards then go by the game clock ("in 17m") where a real game's go by the player's own ("in ~11m").
 - `harness.js` — the page: the script loaded as the browser tests load it; Real answered from the fixtures (GET only — anything else is
   answered 405 and listed); Tampermonkey's `GM_*` stood in for, its storage kept in Node so a page for the next phase of the game starts

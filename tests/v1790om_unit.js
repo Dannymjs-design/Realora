@@ -1,4 +1,4 @@
-// tests/v1760om_unit.js — 1.76.0: the bench clocks kept in this browser (`oppmem`), a night of basketball on one storage key.
+// tests/v1790om_unit.js — 1.79.0: the bench clocks kept in this browser (`oppmem`), a night of basketball on one storage key.
 //   1  how often it is written: a whole game, a box every 4 seconds — every 2 minutes at most, nothing while nothing moves, at once as the page goes or is hidden
 //   2  how large: 30 games of a games list, 20 projected players each, two readings a game; then more games than it keeps
 //   3  two tabs on one game: neither loses what the other wrote, both say the same number, one that comes back after a gap takes the other's

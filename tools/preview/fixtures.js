@@ -78,7 +78,7 @@ function makePlayers(sport, team, side, rand) {
 /** One made-up game. o: { sport, id, away, home (team objects), T0 (its start, ms), seed } */
 function makeGame(o) {
   const S = SPORTS[o.sport], rand = rng(o.seed || o.id);
-  const fx = { sport: o.sport, id: o.id, a: o.away, h: o.home, T0: o.T0, S, phase: 'pre', seed: o.seed || o.id, deep: !!o.deep, ...(o.mls ? { mls: 1 } : {}) }; // (deep, 1.71.0: its sides' whole season — the stat explorer's preview)
+  const fx = { sport: o.sport, id: o.id, a: o.away, h: o.home, T0: o.T0, S, phase: 'pre', seed: o.seed || o.id, deep: !!o.deep, ...(o.mls ? { mls: 1 } : {}), ...(o.clash ? { clash: 1 } : {}) }; // (deep, 1.71.0: its sides' whole season — the stat explorer's preview)
   fx.players = [...makePlayers(o.sport, o.away, 'a', rand), ...makePlayers(o.sport, o.home, 'h', rand)];
   fx.label = `${o.away.key} @ ${o.home.key}`;
   fx.live = o.live || S.live; fx.fin = o.fin || S.fin;
@@ -297,6 +297,9 @@ function gridScores(us, r) {
   if (!L.length) return { td: 0, xp: 0, fg: Math.floor(us / 3) };
   L.sort((a, b) => Math.abs(a.fg - 1.7) + (a.td - a.xp) * 0.8 - Math.abs(b.fg - 1.7) - (b.td - b.xp) * 0.8); return L[Math.floor(r() * Math.min(2, L.length))];
 }
+/** (1.77.0) what changed for a few of them, so the marks under a player's bars have something to say: the NBA side's sixth man in the first five of its newest 8 games (its fifth out of it), a skater put on the power play 8 games ago, a midfielder in the
+ *  eleven of the newest 5 (a forward out of it), a tight end who missed three games, a batter moved up the order. None of their numbers is another for it. */
+const ROLE_N = { nba: 8, nhl: 8, soccer: 5 }, roleNew = (fx, pg, team) => !!ROLE_N[fx.sport] && Date.parse(pg.dateTime) > fx.T0 - 200 * 864e5 && deepPast(fx, team, false).slice(0, ROLE_N[fx.sport]).some(g => g.id === pg.id);
 /** each of a side's players' line in a past game → [{ p, sv: [[label, value]], min, started, dnp, x (basketball: his shooting, for the feed) }] */
 const svN = (x, lab) => +(x.sv.find(v => v[0] === lab) || [])[1] || 0;
 /** (1.73.0) tonight's other side, where a past game was the two of them: its goalie's saves are the other's shots */
@@ -311,7 +314,7 @@ function deepLines(fx, pg, team, one = false) {
       if (dnp(i)) { out.push({ p, sv: [], min: 0, started: false, dnp: true }); return; }
       const j = live.indexOf(p), P = pts[j], x = hoopShoot(P, r), min = Math.max(8, Math.round(36 - i * 3 + (r() - 0.5) * 8));
       const reb = Math.round(p._line[1] * (0.45 + 1.1 * r())), ast = Math.round(p._line[2] * (0.45 + 1.1 * r())), stl = r() < 0.4 ? 0 : r() < 0.8 ? 1 : 2, blk = p.position === 'C' ? Math.floor(r() * 3) : r() < 0.75 ? 0 : 1, to = Math.round(r() * (i < 4 ? 3.4 : 1.6));
-      out.push({ p, x: { ...x, pts: P, ast }, min, started: i < 5, dnp: false, sv: [['min', min], ['pts', P], ['reb', reb], ['ast', ast], ['fg', `${x.fgm}/${x.fga}`], ['3fg', `${x.t3}/${x.tpa}`], ['fts', `${x.ftm}/${x.fta}`], ['stl', stl], ['blk', blk], ['to', to], ['pf', Math.floor(r() * 4)]] });
+      out.push({ p, x: { ...x, pts: P, ast }, min, started: roleNew(fx, pg, team) ? i < 4 || i === 5 : i < 5, dnp: false, sv: [['min', min], ['pts', P], ['reb', reb], ['ast', ast], ['fg', `${x.fgm}/${x.fga}`], ['3fg', `${x.t3}/${x.tpa}`], ['fts', `${x.ftm}/${x.fta}`], ['stl', stl], ['blk', blk], ['to', to], ['pf', Math.floor(r() * 4)], ['oreb', Math.round(reb * 0.22)], ['dreb', reb - Math.round(reb * 0.22)]] });
     });
   } else if (sp === 'nhl') {
     const sk = mine.filter(p => p.position !== 'G'), gl = mine.filter(p => p.position === 'G'), gs = spreadOver(us, sk.length, r, sk.map(p => 0.4 + p._line[0])), as = sk.map(() => 0);
@@ -320,7 +323,7 @@ function deepLines(fx, pg, team, one = false) {
     out.goals = gl0;
     sk.forEach((p, i) => { const sog = gs[i] + Math.round((p.position === 'D' ? 1.2 : 2.2) * (0.3 + 1.4 * r())), toi = p.position === 'D' ? 21 : i < 3 ? 18 : 14;
       out.push({ p, min: toi, started: true, dnp: false, sv: [['goal', gs[i]], ['ast', as[i]], ['pts', gs[i] + as[i]], ['sog', sog], ['hits', Math.round(r() * 4)], ['blks', Math.round(r() * (p.position === 'D' ? 4 : 1.5))], ['pim', r() < 0.2 ? 2 : 0],
-        ['toi', `${toi + Math.floor(r() * 3)}:${String(Math.floor(r() * 60)).padStart(2, '0')}`], ['fo', p.position === 'C' ? (n => `${Math.round(n * (0.4 + 0.2 * r()))}/${n}`)(Math.round(12 + r() * 10)) : '0/0'], ['+/-', Math.round((us - them) * 0.5 + (r() - 0.5) * 2)]] }); });
+        ['toi', `${toi + Math.floor(r() * 3)}:${String(Math.floor(r() * 60)).padStart(2, '0')}`], ['fo', p.position === 'C' ? (n => `${Math.round(n * (0.4 + 0.2 * r()))}/${n}`)(Math.round(12 + r() * 10)) : '0/0'], ['+/-', Math.round((us - them) * 0.5 + (r() - 0.5) * 2)], ['pp toi', (q => `${Math.floor(q / 60)}:${String(q % 60).padStart(2, '0')}`)(Math.round((i < 4 || (i === 5 && roleNew(fx, pg, team)) ? 90 + 120 * rng(+pg.id * 17 + p.id)() : 12 * rng(+pg.id * 17 + p.id)())))]] }); });
     gl.forEach(p => { const oth = one ? null : deepFoe(fx, pg, team), r0 = Math.round(24 + r() * 10), sv = oth ? deepLines(fx, pg, oth, true).reduce((n, x) => n + svN(x, 'sog') - svN(x, 'goal'), 0) : r0; out.push({ p, min: 60, started: true, dnp: false, sv: [['sv/s', `${sv}/${sv + them}`], ['ga', them], ['toi', '60:00']] }); });
   } else if (sp === 'soccer') {
     const fw = mine.filter(p => p.position !== 'G'), gk = mine.filter(p => p.position === 'G'), gs = spreadOver(us, fw.length, r, fw.map(p => 0.15 + p._line[0])), as = fw.map(() => 0);
@@ -349,8 +352,8 @@ function deepTeamBox(fx, pg, teamId) {
   const L = team ? deepLines(fx, pg, team).filter(x => !x.dnp) : null, sum = lab => L.reduce((s, x) => s + (+(x.sv.find(v => v[0] === lab) || [])[1] || 0), 0);
   const pair = lab => L.reduce((s, x) => { const v = String((x.sv.find(q => q[0] === lab) || [])[1] || '0/0').split('/'); return [s[0] + +v[0], s[1] + +v[1]]; }, [0, 0]).join('/');
   if (HOOP(sp)) {
-    if (L) return [['fg', pair('fg')], ['3fg', pair('3fg')], ['fts', pair('fts')], ['reb', sum('reb')], ['ast', sum('ast')], ['stl', sum('stl')], ['blk', sum('blk')], ['to', sum('to')], ['pf', sum('pf')]];
-    const x = hoopShoot(us, r); return [['fg', `${x.fgm}/${x.fga}`], ['3fg', `${x.t3}/${x.tpa}`], ['fts', `${x.ftm}/${x.fta}`], ['reb', Math.round(40 + r() * 10)], ['ast', Math.round(22 + r() * 8)], ['stl', Math.round(5 + r() * 5)], ['blk', Math.round(3 + r() * 4)], ['to', Math.round(10 + r() * 6)], ['pf', Math.round(17 + r() * 6)]];
+    if (L) return [['fg', pair('fg')], ['3fg', pair('3fg')], ['fts', pair('fts')], ['reb', sum('reb')], ['ast', sum('ast')], ['stl', sum('stl')], ['blk', sum('blk')], ['to', sum('to')], ['pf', sum('pf')], ['oreb', sum('oreb')], ['dreb', sum('dreb')]];
+    const x = hoopShoot(us, r), rb = Math.round(40 + r() * 10); return [['fg', `${x.fgm}/${x.fga}`], ['3fg', `${x.t3}/${x.tpa}`], ['fts', `${x.ftm}/${x.fta}`], ['reb', rb], ['ast', Math.round(22 + r() * 8)], ['stl', Math.round(5 + r() * 5)], ['blk', Math.round(3 + r() * 4)], ['to', Math.round(10 + r() * 6)], ['pf', Math.round(17 + r() * 6)], ['oreb', Math.round(rb * 0.24)], ['dreb', rb - Math.round(rb * 0.24)]]; // (1.78.0: the two that add up to it)
   }
   if (sp === 'nhl') {
     const ppo = Math.floor(1 + r() * 4), ppg = Math.min(us, ppo, Math.floor(r() * 2.2));
@@ -416,8 +419,8 @@ function deepStats(fx, pg) {
 }
 /** a deep past game's play feed (basketball): each made basket and free-throw trip of tonight's side(s), quarter by quarter, the running
  *  score never going down, and each player's points by quarter so far on his plays (Real's periodPoints) with his assists so far ('2') */
-function deepFeed(fx, pg) {
-  if (fx.sport !== 'nba') return deepFeedOf(fx, pg);
+function deepFeed(fx, pg, own = false) {
+  if (fx.sport !== 'nba' && !(own && HOOP(fx.sport))) return deepFeedOf(fx, pg); // (own, 1.77.0: a player's own plays in the other leagues too)
   const S = fx.S, PN = S.parts + (pg.ot ? 1 : 0), per = deepPeriods(fx, pg), ev = [], r = rng(+pg.id * 17 + 3), tok = {}; // (tok: each side's assists by quarter — a passer a token, given to a teammate's basket of that quarter, so his running line adds up to his box line)
   for (const t of [fx.a, fx.h]) {
     if (pg.awayTeamId !== t.id && pg.homeTeamId !== t.id) continue;
@@ -443,7 +446,7 @@ function deepFeed(fx, pg) {
     const meta = { [pid]: { periodPoints: { ...m }, 2: as[pid] || 0 } }; let b = null;
     if (e.by) { b = e.by; { as[b.id] = (as[b.id] || 0) + 1; meta[b.id] = { 2: as[b.id], ...(pp[b.id] ? { periodPoints: { ...pp[b.id] } } : {}) }; } }
     if (e.kind === 'ft') meta.fts = `${e.m}/${e.a}`;
-    const left = Math.floor((1 - e.t) * (e.q >= S.parts ? 5 : S.len) * 60), clk = { timeRemainingMinutes: Math.floor(left / 60), timeRemainingSeconds: left % 60, display: { clock: { period: q > S.parts ? 'OT' : `Q${q}`, time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` } } }; // (1.72.0: Real's clock on the play)
+    const left = Math.floor((1 - e.t) * (e.q >= S.parts ? 5 : S.len) * 60), clk = { timeRemainingMinutes: Math.floor(left / 60), timeRemainingSeconds: left % 60, display: { clock: { period: q > S.parts ? 'OT' : `${S.parts === 2 ? 'H' : 'Q'}${q}`, time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` } } }; // (1.72.0: Real's clock on the play)
     plays.push({ id: +pg.id * 1000 + i + 1, sequence: i + 1, period: q, ...clk, type: e.kind === 'ft' ? 'FreeThrows' : 'FieldGoalMade', teamId: tid, primaryPlayerId: pid, secondaryPlayerId: b ? b.id : null,
       label: e.kind === 'three' ? `${24 + (i % 4)}' three` : e.kind === 'two' ? ['layup', 'jumper', 'dunk', 'floater'][i % 4] : `free throws ${e.m}/${e.a}`, distance: e.kind === 'three' ? 24 + (i % 4) : e.kind === 'two' ? 3 + (i % 12) : 15,
       awayTeamScore: sc[pg.awayTeamId], homeTeamScore: sc[pg.homeTeamId], additionalInfo: { nbaGameEventId: i + 1 }, metadata: meta });
@@ -491,11 +494,30 @@ function deepFeedOf(fx, pg) {
     plays.push({ id: +pg.id * 1000 + 900 + n, gameId: pg.id, sport: sp, day: pg.day, sequence: 900 + n, period: S.parts + 2, timeRemainingMinutes: 0, timeRemainingSeconds: 0, display: { clock: { period: 'SO', time: ':00' } }, type: t.g ? 'ShootoutGoal' : t.m ? 'ShootoutMissedShot' : 'ShootoutShotOnGoal', subType: null, teamId: tid, primaryPlayerId: t.p.id, primaryPlayer: P(t.p), secondaryPlayerId: t.k.id, secondaryPlayer: P(t.k), label: t.g ? 'shootout goal' : 'shootout attempt', awayTeamScore: deepGoals(pg, false), homeTeamScore: deepGoals(pg, true), metadata: {}, additionalInfo: { shootoutIndex: n + 1, awayTeamShootoutResults: R[0].map(x => ({ ...x })), homeTeamShootoutResults: R[1].map(x => ({ ...x })) } }); } }
   return { game: { ...pg, period: sp === 'nhl' ? pg.period : S.parts }, plays: plays.reverse() };
 }
+/** (1.77.0) where on the floor, the ice, the pitch or the field a play of his own happened, in Real's fields (the Pictures page): the end he attacks turns
+ *  with the periods, as on Real; every place its own dice, from the play's id, and at the distance the play says */
+function deepWhere(fx, pg, x) {
+  const sp = fx.sport, r = rng(+x.id * 31 + 7), S = fx.S, swap = (x.period + (x.teamId === pg.homeTeamId ? 1 : 0)) % 2 === 0, ids = { homeTeamId: pg.homeTeamId, awayTeamId: pg.awayTeamId }, info = o => ({ ...x, ...ids, additionalInfo: { ...x.additionalInfo, ...o } }), f1 = v => +v.toFixed(1), bell = () => (r() + r() + r()) / 1.5 - 1; for (let i = 0; i < 3; i++) r();
+  if (HOOP(sp)) { if (x.type !== 'FieldGoalMade') return info({ x: null, y: null }); const d = x.distance, th = (d > 20 ? bell() * 1.25 : (r() - 0.5) * 2.6), si = d * Math.sin(th), ac = 25 + (Math.abs(si) > 22 ? Math.sign(si) * 22.2 : si), up = 5.25 + Math.sqrt(Math.max(0, d * d - (ac - 25) ** 2)); // (feet out from the baseline, feet across)
+    return info(swap ? { x: f1((94 - up) / 0.94), y: f1(ac * 2) } : { x: f1(up / 0.94), y: f1((50 - ac) * 2) }); }
+  if (sp === 'nhl') { if (x.type !== 'Goal' && x.type !== 'ShotOnGoal') return info({}); const g = x.type === 'Goal', d = Math.round(g ? 7 + 26 * r() * r() + 6 * r() : 9 + 45 * r() ** 1.4), th = bell() * 0.95, X = 89 - d * Math.cos(th), Y = d * Math.sin(th), pp = r() < 0.24, how = (d < 16 ? ['tip-in', 'backhand', 'wrist shot', 'snap shot', 'wrist shot'] : ['wrist shot', 'snap shot', 'wrist shot', 'slap shot', 'snap shot'])[Math.floor(r() * 5)]; return { ...info({ x: Math.round(swap ? -X : X), y: Math.round(swap ? -Y : Y) }), distance: d, label: `${d}' ${pp ? 'power-play ' : ''}${how}${g ? '' : ' shot on goal'}` }; }
+  if (sp === 'soccer') { if (!/^(?:Goal|ShotOnGoal|ShotOffTarget)$/.test(x.type)) return info({}); const g = x.type === 'Goal', on = g || x.type === 'ShotOnGoal', d = 4 + 24 * r() ** (g ? 2 : 1.2), th = bell() * 0.9, X = 100 - d * Math.cos(th) / 1.05, Y = 50 + d * Math.sin(th) / 0.68, over = r() < 0.45, xg = Math.max(0.02, Math.min(0.78, 0.62 * Math.exp(-d / 11) + 0.05 * r())), by = r() < 0.7 ? { x: f1(X - 6 - 20 * r()), y: f1(Math.max(4, Math.min(96, 50 + (r() - 0.5) * 84))), type: 'Pass', teamId: x.teamId, playerId: x.primaryPlayerId + 1 } : null;
+    return info({ x: f1(X), y: f1(Y), shotY: f1(on ? 45.8 + 8.4 * r() : over ? 44 + 12 * r() : r() < 0.5 ? 39 + 5.5 * r() : 55.5 + 5.5 * r()), shotZ: f1(on ? 2 + 32 * r() : over ? 41 + 25 * r() : 3 + 30 * r()), expectedValues: [{ value: xg.toFixed(4), statType: 23 }], buildUp: [...(by ? [by] : []), { x: f1(X), y: f1(Y), type: x.type, teamId: x.teamId, playerId: x.primaryPlayerId }] }); }
+  if (sp === 'nfl') { if (x.additionalInfo.noPlay) return info({}); const y = Math.max(0, x.distance || 0), td = x.type === 'Touchdown', yte = td ? Math.max(1, y) : Math.min(98, y + 2 + Math.floor((84 - Math.min(80, y)) * r())), down = td && yte < 5 ? 1 + Math.floor(r() * 3) : [1, 1, 1, 2, 2, 2, 3, 3, 4][Math.floor(r() * 9)], tg = Math.min(yte, down === 1 ? 10 : 1 + Math.floor(r() * 11)); return info({ yardsToEndzone: yte, down, distanceToGo: tg, fieldLocation: x.type === 'Rush' || x.subType === 'Rush' ? null : ['left', 'middle', 'right'][Math.floor(r() * 3)] }); }
+  return info({});
+}
+/** (1.77.0) how far ahead each side of a finished game got, the clock then, and the times the lead changed hands, as a side's season page gives its newest twenty */
+function deepLead(fx, pg) {
+  const S = fx.S, L = HOOP(fx.sport) ? deepFrames(fx, pg).scrubFrames.map((f, m) => ({ m, a: f.awayScore, h: f.homeScore })) : (() => { let a = 0, h = 0; return deepScores(fx, pg).sort((x, y) => x.q - y.q || x.m - y.m).map(e => { if (e.i) h += e.n; else a += e.n; return { m: e.q * S.len + e.m, a, h }; }); })();
+  let A = 0, H = 0, am = 0, hm = 0, last = 0, ch = 0; for (const f of L) { const d = f.a - f.h; if (d > A) { A = d; am = f.m; } if (-d > H) { H = -d; hm = f.m; } if (d && last && Math.sign(d) !== last) ch++; if (d) last = Math.sign(d); }
+  const at = m => { if (fx.sport === 'soccer') return ` ${m}'`; const q = Math.min(S.parts, Math.max(0, Math.ceil(m / S.len) - 1)), ot = q >= S.parts, left = (q + 1) * S.len - m - (ot ? S.len - 5 : 0), s = (m * 37) % 60; return `${left > 0 ? left - 1 : 0}:${String(left > 0 ? s : 0).padStart(2, '0')} ${ot ? 'OT' : `${fx.sport === 'nhl' ? 'P' : S.parts === 2 ? 'H' : 'Q'}${q + 1}`}`; };
+  return { largestLead: A || H ? { awayLead: A || null, homeLead: H || null, awayDisplay: A ? at(am) : null, homeDisplay: H ? at(hm) : null } : null, leadChanges: ch };
+}
 /** (1.73.0) a deep player's own plays, newest first, over both seasons, as Real's `/plays/recent` gives them: the plays he is named first in — his
  *  baskets, shots, catches, runs, never another's that he had a part in, nor a run for a loss — from a day back (`beforeDay`), `limit` at most */
 function deepOwn(fx, p, q) {
   const t = [fx.a, fx.h].find(x => x.id === p.teamId), lim = Math.min(1000, +q.get('limit') || 20), day = q.get('beforeDay') || '9999', out = [];
-  for (const pg of [...deepPast(fx, t), ...deepPast(fx, t, true)]) { if (out.length >= lim) break; if (pg.day > day) continue; for (const x of deepFeed(fx, pg).plays) if (x.primaryPlayerId === p.id && !(x.type === 'Rush' && x.distance < 0) && !(x.type === 'Faceoff' && x.sequence % 3) && out.length < lim) out.push({ ...x, gameId: pg.id, day: pg.day, sport: fx.sport }); }
+  for (const pg of [...deepPast(fx, t), ...deepPast(fx, t, true)]) { if (out.length >= lim) break; if (pg.day > day) continue; for (const x of deepFeed(fx, pg, true).plays) if (x.primaryPlayerId === p.id && !/^Pass(?:Incomplete|Intercepted)$/.test(x.type) /* (1.77.0: as Real — its list of a passer holds the plays he made himself) */ && !(x.type === 'Rush' && x.distance < 0) && !(x.type === 'Faceoff' && x.sequence % 3) && out.length < lim) out.push({ ...deepWhere(fx, pg, x), gameId: pg.id, day: pg.day, sport: fx.sport }); }
   return { plays: out };
 }
 /** a deep player's card, and his season's game log (limit= asked: the explorer's read — the briefing's own read stays as it was) */
@@ -506,7 +528,7 @@ function deepCard(fx, p) {
 function deepLog(fx, p, season) {
   const t = [fx.a, fx.h].find(x => x.id === p.teamId), last = +season === 2025, rows = [];
   for (const pg of deepPast(fx, t, last)) {
-    const x = deepLines(fx, pg, t).find(y => y.p.id === p.id); if (!x) continue;
+    const x = deepLines(fx, pg, t).find(y => y.p.id === p.id); if (!x || (fx.sport === 'nfl' && !last && p.position === 'TE' && [3, 4, 5].includes(deepPast(fx, t, false).findIndex(g => g.id === pg.id)))) continue;
     const home = pg.homeTeamId === t.id, us = home ? pg.homeTeamScore : pg.awayTeamScore, them = home ? pg.awayTeamScore : pg.homeTeamScore;
     rows.push({ playerId: p.id, gameId: pg.id, day: pg.day, dateTime: pg.dateTime, season: pg.season, seasonType: pg.post ? 'postseason' : 'regularseason', gameStatus: 'final', gameResultLabel: us > them ? 'W' : us < them ? 'L' : 'D',
       homeTeamScore: pg.homeTeamScore, awayTeamScore: pg.awayTeamScore, teamId: t.id, homeTeamId: pg.homeTeamId, awayTeamId: pg.awayTeamId, opponentTeamId: home ? pg.awayTeamId : pg.homeTeamId,
@@ -542,13 +564,28 @@ function deepSchedule(fx, team, season) {
       .concat(post.length ? [{ id: `postseason-${post[0].gameId}`, title: 'Playoffs', items: [{ type: 'series', id: `series-${post[0].gameId}`, sport: fx.sport, venueLabel: post[0].venueLabel, opponent: post[0].opponent, resultLabel: `${post.filter(x => x.outcome === 'W').length > post.length / 2 ? 'Won' : 'Lost'} ${post.filter(x => x.outcome === 'W').length}-${post.filter(x => x.outcome === 'L').length}`, items: post }] }] : []) } };
 }
 /** a deep side's season feed: its games and its season's numbers with ranks (never a line or a price) */
+/** a past game's own total and the home side's spread, as Real's season feed keeps them of a finished game (numbers only, made up; soccer, hockey and baseball have no spread; none in the play-offs): near what such a game comes to, now and then the very number it came to */
+const LINE_AT = { nba: [226, 12, 0.3], wnba: [171, 10, 0.3], ncaam: [153, 12, 0.3], ncaaw: [138, 14, 0.3], nfl: [48, 6, 0.3], ncaaf: [52, 9, 0.3], nhl: [6, 0.8, 0.1], soccer: [2.7, 0.7, 0.1], mlb: [8.4, 1.2, 0.1] };
+function lineOf(sport, g) {
+  const L = LINE_AT[sport]; if (!L || g.post) return { overUnder: null, pointSpread: null };
+  const r = rng(+g.id * 31 + 7), tot = g.homeTeamScore + g.awayTeamScore, mar = g.homeTeamScore - g.awayTeamScore, h = x => Math.round(x * 2) / 2, push = +g.id % 13 === 4, T = push ? tot : h(L[0] + (tot - L[0]) * L[2] + (r() - 0.5) * L[1]);
+  const S = /^(?:nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(sport) ? -h(mar * 0.3 + (r() - 0.35) * (sport === 'nfl' ? 9 : 12)) || 0 : null, col = S && /^ncaa[mw]$/.test(sport); // (college basketball: Real names the side that gives the points, and now and then the row's own sign is the other way round)
+  return { overUnder: Math.max(sport === 'soccer' ? 1.5 : 1, T), pointSpread: col && +g.id % 9 === 2 ? -S : S, ...(col ? { spreadTeamId: S < 0 ? g.homeTeamId : g.awayTeamId } : {}) };
+}
+/** (1.77.0) a game made with `clash: true`: the rows of its two sides that meet at the ends of the league's ranks, in place of their own (made up, like every number here), and what Real says beside them: the league's size, the games, soccer's league */
+const CLASH = { nba: [{ 'Points per game': ['121.4', 2], '3-pointer %': ['35.9', 16], 'Points allowed per game': ['113.2', 14], '3-pointer % allowed': ['36.6', 19], 'Rebounds per game': ['47.3', 1] }, { 'Points per game': ['112.0', 21], '3-pointer %': ['36.1', 15], 'Points allowed per game': ['121.9', 30], '3-pointer % allowed': ['37.0', 22], 'Rebounds per game': ['40.2', 28] }],
+  nhl: [{ 'Goals per game': ['3.2', 14], 'Power play %': ['29.6', 2], 'Penalty kill %': ['80.1', 15], 'Goals allowed per game': ['2.3', 1] }, { 'Goals per game': ['3.8', 2], 'Power play %': ['20.2', 18], 'Penalty kill %': ['71.3', 31], 'Goals allowed per game': ['3.1', 19] }],
+  nfl: [{ 'Points per game': ['24.4', 11], 'Passing yards per game': ['221.0', 17], 'Rushing yards per game': ['152.6', 2], 'Points allowed per game': ['21.0', 12], 'Passing yards allowed per game': ['215.5', 14], 'Rushing yards allowed per game': ['112.0', 13] }, { 'Points per game': ['20.1', 24], 'Passing yards per game': ['240.8', 8], 'Rushing yards per game': ['101.4', 25], 'Points allowed per game': ['24.9', 23], 'Passing yards allowed per game': ['228.1', 19], 'Rushing yards allowed per game': ['148.3', 32] }],
+  soccer: [{ Goals: ['38', 2], 'Expected goals': ['36.10', 1], Corners: ['88', 7], 'Goals conceded': ['19', 6], 'Expected goals allowed': ['20.41', 7] }, { Goals: ['17', 16], 'Expected goals': ['18.02', 15], Corners: ['61', 13], 'Goals conceded': ['41', 20], 'Expected goals allowed': ['35.80', 18] }],
+  ncaam: [{ 'Points per game': ['88.2', 9], 'Rebounds per game': ['38.8', 60], 'Points allowed per game': ['69.9', 122] }, { 'Points per game': ['71.4', 251], 'Rebounds per game': ['33.0', 214], 'Points allowed per game': ['81.6', 347] }] };
+const clashStats = (fx, team, games) => { const R = CLASH[fx.sport][team.id === fx.a.id ? 0 : 1], L = Object.entries(R).map(([label, [value, rank]]) => ({ label, displayLabel: label, value, rank })), def = x => /allowed|conceded/.test(x.label); return { total: { nba: 30, nhl: 32, nfl: 32, soccer: 20 }[fx.sport] || 100, games: games.length, ...(fx.sport === 'soccer' ? { conference: 'EPL' } : {}), stats: { Offense: L.filter(x => !def(x)), Defense: L.filter(def) } }; };
 function deepTeamFeed(fx, team, season) {
   const games = deepPast(fx, team, +season === 2025), n = games.length || 1, sum = (f) => games.reduce((s, pg) => s + f(pg), 0) / n;
   const own = pg => (pg.homeTeamId === team.id ? pg.homeTeamScore : pg.awayTeamScore), opp = pg => (pg.homeTeamId === team.id ? pg.awayTeamScore : pg.homeTeamScore);
   const box = (pg, id, lab) => { const v = (deepTeamBox(fx, pg, id).find(x => x[0] === lab) || [])[1]; return String(v ?? 0).includes('/') ? String(v).split('/').map(Number) : +v || 0; };
   const pct = (lab, mine = true) => { let m = 0, a = 0; for (const pg of games) { const v = box(pg, mine ? team.id : (pg.homeTeamId === team.id ? pg.awayTeamId : pg.homeTeamId), lab); if (Array.isArray(v)) { m += v[0]; a += v[1]; } } return a ? (100 * m / a).toFixed(1) : '0.0'; };
   // (a rank that goes with its number — 1.71.2's matchup says which way a rank runs from the two sides' own: a league's usual low and high a row; the defence's and turnovers from the fewest)
-  const f1 = v => v.toFixed(1), LG = { Points: fx.sport === 'ncaam' ? [66, 84] : fx.sport === 'wnba' ? [74, 91] : [104, 122], 'Field goal %': [43, 50], '3-point %': [32, 40], Rebounds: [39, 48], Assists: [21, 30], Turnovers: [11, 16, 1], 'Opponent points': fx.sport === 'nfl' ? [15, 30, 1] : fx.sport === 'ncaam' ? [64, 82, 1] : fx.sport === 'wnba' ? [74, 91, 1] : [104, 122, 1], 'Opponent FG %': [43, 50, 1], 'Opponent 3-point %': [32, 40, 1], Steals: [6, 10], Blocks: [3.5, 7],
+  const f1 = v => v.toFixed(1), LG = { Points: fx.sport === 'ncaam' ? [66, 84] : fx.sport === 'wnba' ? [74, 91] : [104, 122], 'Field goal %': [43, 50], '3-point %': [32, 40], Rebounds: [39, 48], Assists: [21, 30], Turnovers: [5, 17, 1] /* (wide: both sides' stood first) */, 'Opponent points': fx.sport === 'nfl' ? [15, 30, 1] : fx.sport === 'ncaam' ? [64, 82, 1] : fx.sport === 'wnba' ? [74, 91, 1] : [104, 122, 1], 'Opponent FG %': [43, 50, 1], 'Opponent 3-point %': [32, 40, 1], Steals: [6, 10], Blocks: [3.5, 7],
     'Points per game': [15, 30], 'Passing yards per game': [170, 280], 'Rushing yards per game': [85, 150], 'Opponent passing yards': [170, 280, 1], Goals: fx.sport === 'soccer' ? [0.7, 2.3] : [2.4, 3.9], 'Shots on goal': [25, 34], 'Power play %': [14, 28], 'Goals against': [2.4, 3.9, 1], 'Penalty kill %': [72, 87], Hits: [15, 28], 'Shots on target': [3, 6.5], Corners: [3.5, 7], 'Goals conceded': [0.7, 2.3, 1], 'Clean sheets': [2, 14] };
   const rk = (label, value) => { const [lo, hi, low] = LG[label] || [0, 1], f = Math.max(0, Math.min(1, (+value - lo) / (hi - lo))); return 1 + Math.round(29 * (low ? f : 1 - f)); };
   const S = HOOP(fx.sport) ? { Offense: [['Points', f1(sum(own))], ['Field goal %', pct('fg')], ['3-point %', pct('3fg')], ['Rebounds', f1(sum(pg => box(pg, team.id, 'reb')))], ['Assists', f1(sum(pg => box(pg, team.id, 'ast')))], ['Turnovers', f1(sum(pg => box(pg, team.id, 'to')))]],
@@ -557,28 +594,37 @@ function deepTeamFeed(fx, team, season) {
     : fx.sport === 'nhl' ? { Offense: [['Goals', f1(sum(own))], ['Shots on goal', f1(sum(pg => box(pg, team.id, 'sog')))], ['Power play %', '21.4']], Defense: [['Goals against', f1(sum(opp))], ['Penalty kill %', '79.8'], ['Hits', f1(sum(pg => box(pg, team.id, 'hits')))]] }
       : { Offense: [['Goals', f1(sum(own))], ['Shots on target', f1(sum(pg => box(pg, team.id, 'sot')))], ['Corners', f1(sum(pg => box(pg, team.id, 'cor')))]], Defense: [['Goals conceded', f1(sum(opp))], ['Clean sheets', String(games.filter(pg => opp(pg) === 0).length)]] };
   const stats = Object.fromEntries(Object.entries(S).map(([c, L]) => [c, L.map(([label, value]) => ({ label, displayLabel: label, value, rank: rk(label, value) }))]));
-  return { games, statsInfo: { season: +season === 2025 ? 2025 : 2026, stats } };
+  const top = new Set([...games].sort((a, b) => Date.parse(b.dateTime) - Date.parse(a.dateTime)).slice(0, 20)); // (1.77.0: Real sums the leads up for the newest twenty)
+  return { games: games.map(g => (top.has(g) ? { ...g, seasonType: g.post ? 'postseason' : 'regularseason', ...lineOf(fx.sport, g), ...deepLead(fx, g) } : g)), statsInfo: { season: +season === 2025 ? 2025 : 2026, stats, ...(fx.clash && CLASH[fx.sport] && +season !== 2025 ? clashStats(fx, team, games) : {}) } }; // (the newest twenty with the lines they had and the leads each side got to, as Real sends them)
 }
 /** a deep side's team box game by game (Real's /teamstretch feed) */
 function deepStretch(fx, team, season) {
-  return { teamBoxScores: deepPast(fx, team, +season === 2025).map(pg => ({ gameId: pg.id, seasonType: 'regular', teamId: team.id, statValues: svOf(deepTeamBox(fx, pg, team.id)) })) };
+  return { teamBoxScores: deepPast(fx, team, +season === 2025).map(pg => ({ gameId: pg.id, seasonType: 'regular', teamId: team.id, statValues: svOf(deepTeamBox(fx, pg, team.id)), ...(fx.sport === 'soccer' ? { lineup: Object.fromEntries(fx.players.filter(p => p.teamId === team.id).filter((p, i) => (roleNew(fx, pg, team) ? i !== 10 && i < 12 : i < 11)).map((p, i) => [i + 1, p.id])), formationUsed: '433' } : {}) })) };
 }
 /* ---- (1.71.3) three who play alone — a golfer, a tennis player, a fighter —, opened from the recent lookups: their card and season (a fighter: his
  *  fights, a career's), answered only beside a deep game. The tournaments' names are golf's own (the page shortens them); every result is made up. */
 const SOLO = { golf: { id: 9601, n: 'Anders Lindqvist', key: 'SWE' }, tennis: { id: 9602, n: 'Marek Holub', key: 'CZE' }, ufc: { id: 9603, n: 'Dario Fenwick', key: 'FEN' }, mlb: { id: 9604, n: 'Cole Barrett', key: 'HBR', tid: 9694 }, mlbP: { id: 9605, n: 'Reid Ansley', key: 'HBR', tid: 9694 }, mlbT: { id: 9694, n: 'Harbor Gulls', key: 'HBR', tid: 9694 } }; // (1.75.0: a batter, a pitcher and their side)
 const soloDay = (T0, days) => new Date(T0 - days * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+/** (1.77.0) a tournament's card as Real gives it: each hole's strokes against par over the whole week, the eighteen of them adding up to his score */
+function golfCard(par, rounds, i) {
+  const r = rng(700 + i * 13), ease = [0, 0.3, -0.4, 0.1, 0.5, 0, 0.6, -0.1, 0.1, 0.2, -0.7, 0, 0.6, -0.2, 0.1, 0.4, -0.3, 0.5], H = ease.map(e => -Math.round((e + (r() - 0.5) * 1.5) * rounds / 2.4)); let d = par - H.reduce((a, b) => a + b, 0);
+  while (d) { const k = Math.floor(r() * 18); if (Math.abs(H[k] + Math.sign(d)) <= rounds) { H[k] += Math.sign(d); d -= Math.sign(d); } }
+  const nine = o => ({ holes: H.slice(o, o + 9).map((v, k) => ({ par: 4 * rounds, isRed: v > 0, isGreen: v < 0, score: v > 0 ? `+${v}` : v === 0 ? 'E' : v, holeNumber: o + k + 1 })) }); return { score: null, firstNine: nine(0), secondNine: nine(9) };
+}
 function golfRows(T0) {
   const EV = [['The Genesis Invitational', 'T12'], ['WM Phoenix Open', 'T31'], ['THE PLAYERS Championship', 'CUT'], ['Masters Tournament', 'T7'], ['RBC Heritage', 'T18'], ['PGA Championship', '4'], ['the Memorial Tournament presented by Workday', 'T24'], ['U.S. Open', 'CUT'], ['Travelers Championship', 'T9'],
     ['The Open Championship', 'T15'], ['FedEx St. Jude Championship', '2'], ['BMW Championship', 'T21'], ['TOUR Championship', 'T11'], ['Butterfield Bermuda Championship', '1']], r = rng(41);
   return EV.map(([tn, f], i) => { const cut = f === 'CUT', base = cut ? 73.5 : 68.2 + Math.min(3, (+f.replace(/\D/g, '') || 40) / 12), rs = Array.from({ length: cut ? 2 : 4 }, () => Math.round(base + r() * 3 - 1.5)), par = rs.reduce((a, x) => a + x - 71, 0), d = soloDay(T0, 20 + i * 17);
-    return { gameId: 960100 + i, playerId: SOLO.golf.id, teamId: 9691, position: f, positionDisplay: f, label: f, tournamentName: tn, roundScores: rs, currentRound: rs.length, thru: 18, gameStatus: 'final', season: 2026, seasonType: 'Regular Season', day: d, dateTime: `${d}T17:00:00Z`, statValues: svOf([['+/-', par > 0 ? `+${par}` : par ? String(par) : 'E'], ['thru', 18], ['bird', Math.round(rs.length * (3 + r() * 2.5))], ['eag', 0], ['par', rs.length * 11], ['bog', Math.round(rs.length * (1.5 + r() * 1.5))], ['dbl', 0]]) }; });
+    return { gameId: 960100 + i, playerId: SOLO.golf.id, teamId: 9691, position: f, positionDisplay: f, label: f, tournamentName: tn, roundScores: rs, currentRound: rs.length, thru: 18, gameStatus: 'final', season: 2026, seasonType: 'Regular Season', day: d, dateTime: `${d}T17:00:00Z`, statValues: svOf([['+/-', par > 0 ? `+${par}` : par ? String(par) : 'E'], ['thru', 18], ['bird', Math.round(rs.length * (3 + r() * 2.5))], ['eag', 0], ['par', rs.length * 11], ['bog', Math.round(rs.length * (1.5 + r() * 1.5))], ['dbl', 0]]), scoreCard: golfCard(par, rs.length, i) }; });
 }
+/** A match's serve as Real writes it: the points on serve won of all, and the shares of the first and the second (whole points behind each). */
+function tennisServe(i, S) { const r = rng(780 + i * 7919), n = S.reduce((a, x) => a + x[0] + x[1], 0) * 3 + 4, a = Math.round(n * (0.55 + r() * 0.18)), w = Math.round(a * (0.62 + r() * 0.18)), b = n - a - 1, v = Math.round(b * (0.4 + r() * 0.2)), pc = (x, y) => `${(100 * x / y).toFixed(1)}%`; return [['1st%', pc(a, n)], ['1st won', pc(w, a)], ['2nd won', pc(v, b)]]; }
 function tennisRows(T0) {
   const OP = [['Jannik', 'Voss'], ['Taro', 'Ishii'], ['Felix', 'Auer'], ['Diego', 'Paz'], ['Luca', 'Ferrand']], r = rng(77);
   return Array.from({ length: 18 }, (_, i) => { const win = r() < 0.62, three = r() < 0.42, S = [], one = w => { const l = Math.floor(r() * 5), hi = l === 4 && r() < 0.5 ? 7 : 6, lo = hi === 7 ? (r() < 0.5 ? 5 : 6) : l; return w ? [hi, lo] : [lo, hi]; }; S.push(one(three ? !win : win), one(win)); if (three) S.push(one(win));
     const me = { id: SOLO.tennis.id, firstName: 'Marek', lastName: 'Holub' }, op = { id: 9650 + (i % 5), firstName: OP[i % 5][0], lastName: OP[i % 5][1] }, home = i % 2 === 0, sw = S.filter(x => x[0] > x[1]).length, st = j => S.map(x => ({ games: x[j], isWinner: x[j] > x[1 - j] })), d = soloDay(T0, 3 + i * 9);
     return { gameId: 960200 + i, playerId: SOLO.tennis.id, teamId: 9692, homePlayerId: home ? me.id : op.id, awayPlayerId: home ? op.id : me.id, homePlayer: home ? me : op, awayPlayer: home ? op : me, homeTeamId: home ? 9692 : 9693, awayTeamId: home ? 9693 : 9692, homeTeamScore: home ? sw : S.length - sw, awayTeamScore: home ? S.length - sw : sw, gameResultLabel: win ? 'W' : 'L',
-      season: 2026, seasonType: 'Regular Season', day: d, dateTime: `${d}T18:00:00Z`, tournamentName: 'Preview Open', additionalInfo: { bestOf: 3, homeScoreInfo: { setScores: st(home ? 0 : 1) }, awayScoreInfo: { setScores: st(home ? 1 : 0) } }, statValues: svOf([['aces', Math.floor(2 + r() * 10)], ['df', Math.floor(r() * 5)]]) }; });
+      season: 2026, seasonType: 'Regular Season', day: d, dateTime: `${d}T18:00:00Z`, tournamentName: 'Preview Open', additionalInfo: { bestOf: 3, roundDisplay: ['F', 'SF', 'QF', 'R16', 'R32'][i % 5], groupSubLabel: i < 6 ? 'Hard' : i < 11 ? 'Clay' : 'Grass', homeScoreInfo: { setScores: st(home ? 0 : 1) }, awayScoreInfo: { setScores: st(home ? 1 : 0) } }, statValues: svOf([['aces', Math.floor(2 + r() * 10)], ['df', Math.floor(r() * 5)], ...tennisServe(i, S)]) }; });
 }
 function ufcRows(T0) {
   const FT = [['Okada', 'KO/TKO', 'L', 'Main · R2, 3:41\nPunches'], ['Marsh', 'UD', 'L', 'Main · R3\n30-27, 29-28, 29-28'], ['Stane', 'L', 'Sub', 'Main · R3, 1:12\nRear naked choke'], ['Whitlock', 'Sub', 'L', 'Prelims · R1, 2:05\nArmbar'], ['Rowe', 'SD', 'L', 'Main · R3\n29-28, 28-29, 29-28'], ['Calder', 'KO/TKO', 'L', 'Prelims · R3, 4:20\nHead kick'], ['Yates', 'L', 'UD', 'Prelims · R3\n30-27, 30-27, 29-28'], ['Vance', 'KO/TKO', 'L', 'Prelims · R1, 0:48\nPunch']];
@@ -594,15 +640,38 @@ function mlbGames(T0) {
 /** (1.75.0) his side's box in a game (the hits hold the batter's own), and a pitcher's line in every fifth: his runs never more than the other side's */
 const mlbBox = g => { const r = rng(g.gid * 7 + 3), n = l => +String((g.sv.find(x => x[0] === l) || [])[1] || 0).split('/')[0], h = Math.max(n('h/ab') + 2, g.us + 1 + Math.floor(r() * 5)), hr = Math.max(n('hr'), Math.min(g.us, Math.floor(r() * 3))); return [['r', g.us], ['h/ab', `${h}/${31 + Math.floor(r() * 6)}`], ['hr', hr], ['bb', n('bb') + 1 + Math.floor(r() * 5)], ['so', n('so') + 4 + Math.floor(r() * 7)], ['sb', n('sb') + (r() < 0.35 ? 1 : 0)], ['lob', 4 + Math.floor(r() * 7)], ['k', 5 + Math.floor(r() * 9)], ['er', Math.max(0, g.them - (r() < 0.2 ? 1 : 0))]]; };
 const mlbStarts = G => G.filter((g, i) => i % 5 === 0).map((g, i) => { const r = rng(g.gid * 13 + 1), ip = 4 + Math.floor(r() * 4), er = Math.min(g.them, Math.floor(r() * 4)), w = g.us > g.them, dc = r() < 0.72; return { ...g, lb: dc ? `${w ? 'W' : 'L'} (${i}-${i})` : undefined, sv: [['ip', `${ip}.${Math.floor(r() * 3)}`], ['h', 3 + Math.floor(r() * 5)], ['r', er], ['er', er], ['bb', Math.floor(r() * 4)], ['k', 3 + Math.floor(r() * 8)], ['hr', er ? Math.floor(r() * 2) : 0], ['p-st', `${78 + Math.floor(r() * 24)}-${50 + Math.floor(r() * 16)}`]] }; });
+/** (1.78.0) his own plays of a game — his hits, his walk, a sacrifice fly for a run with no hit —, spread over the innings, each with where it landed (mlbHits) and his running line after it (Real's own numbers for it: 9 hits, 21 total bases, 3 runs driven in…) */
+function mlbPlays(G) {
+  const id = SOLO.mlb.id; return G.slice().reverse().flatMap(g => { const v = Object.fromEntries(g.sv), h = parseInt(v['h/ab'], 10), ab = +v['h/ab'].split('/')[1], r = rng(g.gid * 11 + 5), T = [...Array(v.hr).fill('HomeRun'), ...Array(v.xbh - v.hr).fill('Double'), ...Array(h - v.xbh).fill('Single')].map(t => [r(), t]).sort((a, b) => a[0] - b[0]).map(x => x[1]), n = ab + v.bb, at = Array.from({ length: n }, (_, i) => 1 + Math.min(8, Math.floor((i * 2.25) + r() * 1.4))), L = [...T, ...Array(v.bb).fill('Walk')].map(t => [Math.floor(r() * n), t]), S = new Set(), l = { 2: 0, 3: 0, 5: 0, 9: 0, 10: 0, 14: 0, 16: 0, 21: 0, 35: 0 }, out = [], H = mlbHits(g);
+    let left = v.rbi - v.hr, first = T.find(t => t !== 'HomeRun') ? 1 : 0; for (const x of L) { while (S.has(x[0])) x[0] = (x[0] + 1) % n; S.add(x[0]); } if (left > 0 && !T.length) L.push([n - 0.5, 'SacrificeFly']);
+    for (const [i, t] of L.sort((a, b) => a[0] - b[0])) { const b = { Single: 1, Double: 2, HomeRun: 4 }[t] || 0; let pt = t === 'HomeRun' ? 1 : 0; if (left > 0 && (t === 'SacrificeFly' || (b && (b < 4 || !first)))) { pt += left; left = 0; } l[3] += pt; if (b) { l[9]++; l[21] += b; if (b > 1) l[35]++; if (b === 2) l[10]++; if (b === 4) { l[2]++; l[5]++; } } l[16] = Math.min(ab, Math.max(l[9], Math.ceil(i + 0.5)));
+      const k = H.findIndex(x => x.type === t), at0 = k < 0 ? {} : H.splice(k, 1)[0]; out.push({ ...at0, id: g.gid * 100 + out.length, gameId: g.gid, sport: 'mlb', season: 2026, day: g.d, type: t, primaryPlayerId: id, secondaryPlayerId: 9699, teamId: SOLO.mlb.tid, points: pt, period: at[Math.min(n - 1, Math.floor(i))], sequence: 5 + 6 * out.length, timeRemainingMinutes: 0, timeRemainingSeconds: 0, metadata: { [id]: Object.fromEntries(Object.entries(l).filter(([, x]) => x || 1)) }, additionalInfo: { ...at0.additionalInfo, isTopInning: !g.home, isComplete: true, runners: [] } }); }
+    return out.reverse(); });
+}
+/** (1.77.0) how far ahead each side got and the half-inning of it, as a side's season page gives it ("Bot 4") */
+function mlbLead(g) {
+  const r = rng(g.gid * 17 + 5), at = [g.them, g.us].map(n => Array.from({ length: n }, () => 1 + Math.floor(r() * 9))), P = [0, 0], top = { 0: null, 1: null }; let ch = 0, last = 0, A = 0, H = 0; // (them, us)
+  for (let k = 0; k < 18; k++) { const away = k % 2 === 0, us = away !== g.home, i = us ? 1 : 0; P[i] += at[i].filter(x => x === (k >> 1) + 1).length; const d = g.home ? P[0] - P[1] : P[1] - P[0]; /* (the away side's lead) */ if (d > A) { A = d; top[0] = `Top ${(k >> 1) + 1}`; } if (-d > H) { H = -d; top[1] = `Bot ${(k >> 1) + 1}`; } if (d && last && Math.sign(d) !== last) ch++; if (d) last = Math.sign(d); }
+  return { largestLead: A || H ? { awayLead: A || null, homeLead: H || null, awayDisplay: top[0], homeDisplay: top[1] } : null, leadChanges: ch };
+}
+/** (1.77.0) his hits: where each landed (Real's field: home plate at 125.42, 198.27, two and a half feet a unit), how it left the bat, the pitch he hit */
+function mlbHits(g) {
+  const r = rng(g.gid * 29 + 11), n = l => +String((g.sv.find(x => x[0] === l) || [])[1] || 0).split('/')[0], h = n('h/ab'), hr = n('hr'), xb = n('xbh') - hr, out = []; let inn = 1;
+  for (let k = 0; k < h; k++) { inn = Math.min(9, inn + 1 + Math.floor(r() * 3)); const t = k < hr ? 3 : k < hr + xb ? 1 : 0, ang = (r() + r() - 1) * 44 + 5, far = t === 3 ? 375 + 70 * r() : t ? 250 + 110 * r() : r() < 0.3 ? 90 + 60 * r() : 190 + 90 * r(), rad = ang * Math.PI / 180, L = r() < 0.32, kind = [['4S Fastball', 95], ['Sinker', 93.6], ['Slider', 86], ['Curveball', 79], ['Changeup', 85.5], ['Cutter', 89]][Math.floor(r() * 6)];
+    out.push({ id: g.gid * 100 + k, gameId: g.gid, sport: 'mlb', day: g.d, sequence: 10 + inn * 9 + k, period: inn, timeRemainingMinutes: 0, timeRemainingSeconds: 0, type: ['Single', 'Double', 'Triple', 'HomeRun'][t], label: ['single', 'double', 'triple', 'home run'][t], primaryPlayerId: SOLO.mlb.id, teamId: SOLO.mlb.tid, homeTeamId: g.home ? SOLO.mlb.tid : g.o.id, awayTeamId: g.home ? g.o.id : SOLO.mlb.tid, homeTeamScore: g.home ? g.us : g.them, awayTeamScore: g.home ? g.them : g.us, distance: Math.round(far), metadata: {},
+      additionalInfo: { isHit: true, isTopInning: !g.home, pitchHand: L ? 'L' : 'R', hitData: { x: +(125.42 + far * Math.sin(rad) / 2.5).toFixed(2), y: +(198.27 - far * Math.cos(rad) / 2.5).toFixed(2), angle: Math.round(t === 3 ? 22 + 14 * r() : t ? 10 + 16 * r() : -14 + 34 * r()), distance: Math.round(far), location: ang < -15 ? 'left' : ang > 15 ? 'right' : 'center', exitVelocity: +(t === 3 ? 99 + 13 * r() : t ? 91 + 17 * r() : 68 + 38 * r()).toFixed(1) }, pitches: [{ x: +((r() + r() - 1) * 1.05).toFixed(3), y: +(1.5 + 2.1 * (r() + r()) / 2).toFixed(3), type: kind[0], speed: +(kind[1] + 3 * (r() - 0.5)).toFixed(1), number: 1 }], strikezone: { top: 3.4, bottom: 1.6 } } }); }
+  return out.reverse();
+}
 function mlbAnswer(T0, pth, sea) {
   const x = SOLO.mlb, [firstName, lastName] = x.n.split(' '), G = +sea === 2026 ? mlbGames(T0) : [];
   if (pth === `/players/${x.id}/sport/mlb`) return { player: { id: x.id, firstName, lastName, position: 'RF', teamId: x.tid }, team: BB_ME, seasonInfo: [{ id: 2026 }, { id: 2025 }], currentSeason: 2026 };
-  if (pth === `/players/${x.id}/sport/mlb/seasonfeed`) return { statsInfo: { season: +sea }, playerBoxScores: G.map(g => ({ gameId: g.gid, playerId: x.id, teamId: x.tid, day: g.d, dateTime: `${g.d}T23:00:00Z`, season: 2026, seasonType: 'regularseason', gameStatus: 'final', gameResultLabel: g.us > g.them ? 'W' : 'L', position: 'RF', label: '3', detail: '3', homeTeamId: g.home ? x.tid : g.o.id, awayTeamId: g.home ? g.o.id : x.tid, opponentTeamId: g.o.id, homeTeam: g.home ? BB_ME : g.o, awayTeam: g.home ? g.o : BB_ME, homeTeamScore: g.home ? g.us : g.them, awayTeamScore: g.home ? g.them : g.us, statValues: svOf(g.sv) })) };
+  if (pth === `/players/${x.id}/sport/mlb/seasonfeed`) return { statsInfo: { season: +sea }, playerBoxScores: G.map(g => ({ gameId: g.gid, playerId: x.id, teamId: x.tid, day: g.d, dateTime: `${g.d}T23:00:00Z`, season: 2026, seasonType: 'regularseason', gameStatus: 'final', gameResultLabel: g.us > g.them ? 'W' : 'L', position: 'RF', label: '3', detail: g.gid < 960425 ? '3' : '6', homeTeamId: g.home ? x.tid : g.o.id, awayTeamId: g.home ? g.o.id : x.tid, opponentTeamId: g.o.id, homeTeam: g.home ? BB_ME : g.o, awayTeam: g.home ? g.o : BB_ME, homeTeamScore: g.home ? g.us : g.them, awayTeamScore: g.home ? g.them : g.us, statValues: svOf(g.sv) })) };
+  if (pth === `/players/${x.id}/sport/mlb/plays/recent`) return { plays: mlbPlays(G) };
   const y = SOLO.mlbP; if (pth === `/players/${y.id}/sport/mlb`) return { player: { id: y.id, firstName: 'Reid', lastName: 'Ansley', position: 'SP', teamId: y.tid }, team: BB_ME, seasonInfo: [{ id: 2026 }, { id: 2025 }], currentSeason: 2026 };
   if (pth === `/players/${y.id}/sport/mlb/seasonfeed`) return { statsInfo: { season: +sea }, playerBoxScores: mlbStarts(G).map(g => ({ gameId: g.gid, playerId: y.id, teamId: y.tid, day: g.d, dateTime: `${g.d}T23:00:00Z`, season: 2026, seasonType: 'regularseason', gameStatus: 'final', gameResultLabel: g.us > g.them ? 'W' : 'L', position: 'SP', ...(g.lb ? { label: g.lb } : {}), detail: 'SP', homeTeamId: g.home ? y.tid : g.o.id, awayTeamId: g.home ? g.o.id : y.tid, opponentTeamId: g.o.id, homeTeam: g.home ? BB_ME : g.o, awayTeam: g.home ? g.o : BB_ME, homeTeamScore: g.home ? g.us : g.them, awayTeamScore: g.home ? g.them : g.us, statValues: svOf(g.sv) })) };
   if (pth === `/teamstretch/${x.tid}/feed`) return { teamBoxScores: G.map(g => ({ gameId: g.gid, seasonType: 'regular', teamId: x.tid, statValues: svOf(mlbBox(g)) })) };
   if (pth === `/teams/${x.tid}/sport/mlb/seasonfeed`) { const n = G.length || 1, av = f => (G.reduce((a, g) => a + f(g), 0) / n), st = (label, value, rank) => ({ label, displayLabel: label, value, rank }), col = (l, i = 0) => g => +String(mlbBox(g).find(z => z[0] === l)[1]).split('/')[i];
-    return { games: G.slice(0, 20).map(g => ({ id: g.gid, sport: 'mlb', season: 2026, status: 'final', isClosed: true, dateTime: `${g.d}T23:00:00Z`, homeTeamId: g.home ? x.tid : g.o.id, awayTeamId: g.home ? g.o.id : x.tid, homeTeam: g.home ? BB_ME : g.o, awayTeam: g.home ? g.o : BB_ME, homeTeamScore: g.home ? g.us : g.them, awayTeamScore: g.home ? g.them : g.us })),
+    return { games: G.slice(0, 20).map(g => ({ id: g.gid, sport: 'mlb', season: 2026, status: 'final', isClosed: true, dateTime: `${g.d}T23:00:00Z`, homeTeamId: g.home ? x.tid : g.o.id, awayTeamId: g.home ? g.o.id : x.tid, homeTeam: g.home ? BB_ME : g.o, awayTeam: g.home ? g.o : BB_ME, homeTeamScore: g.home ? g.us : g.them, awayTeamScore: g.home ? g.them : g.us, ...mlbLead(g) })).map(g => ({ ...g, ...lineOf('mlb', g) })),
       statsInfo: { season: +sea, stats: G.length ? { Batting: [st('Batting average', (av(col('h/ab')) / av(col('h/ab', 1))).toFixed(3).replace(/^0/, ''), 9), st('Runs per game', av(g => g.us).toFixed(1), 14), st('Home runs', String(Math.round(av(col('hr')) * n)), 11), st('On-base plus slugging', '.742', 13)], Pitching: [st('Runs allowed per game', av(g => g.them).toFixed(1), 12)], Fielding: [st('Errors', '31', 8)] } : {} } }; }
   if (pth !== `/teams/${x.tid}/sport/mlb/schedule`) return undefined;
   const by = new Map(); for (const g of G.slice().reverse()) { const k = g.d.slice(0, 7); if (!by.has(k)) by.set(k, []); by.get(k).push({ type: 'game', gameId: g.gid, status: 'final', outcome: g.us > g.them ? 'W' : 'L', scoreLabel: `${g.us}-${g.them}`, opponent: g.o, venueLabel: g.home ? 'vs' : '@', dateLabel: new Date(`${g.d}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }), ...(g.xt ? { qualifierLabel: g.xt } : {}) }); }
@@ -683,4 +752,15 @@ function answer(games, full, unknown) {
   return {};
 }
 
-module.exports = { SPORTS, TEAMS, MORE, MLS, SOLO, makeGame, gameOf, statsOf, answer, playedShare };
+/** (1.78.0) The codes Real names a picture by (`avatar`), made up, on every player and side of an answer — a player in eight has none, as a few of Real's don't — and the picture itself: a grey face or a shield drawn here, never one of Real's.
+ *  who: the path asked — a fighter, a tennis player and a golfer are named as a side is, and are faces all the same (a code that begins "face": faceOf). */
+function faces(o, who) {
+  const solo = /\/sport\/(?:ufc|tennis|golf)\b/.test(who || ''), f = x => { if (!x || typeof x !== 'object') return; if (Array.isArray(x)) { x.forEach(f); return; } if (x.id != null && x.avatar === undefined && (x.lastName || (x.key && x.name))) { const h = [...String(x.id)].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7); if (!x.lastName || h % 8) x.avatar = `made-up-${solo && !x.lastName ? 'face' : ''}${h.toString(16)}`; } for (const k in x) f(x[k]); };
+  f(o); return o;
+}
+const FACE = { players: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40"><rect width="40" height="40" fill="#2c323d"/><circle cx="20" cy="15" r="7" fill="#8a93a5"/><path d="M6 40c0-10 6-15 14-15s14 5 14 15z" fill="#8a93a5"/></svg>', teams: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40"><path d="M20 3l14 5v12c0 9-7 14-14 17C13 34 6 29 6 20V8z" fill="#8a93a5"/></svg>' };
+const FACE_RE = /https:\/\/media\.realapp\.com\/assets\/(players|teams)\/default\/(?:small|medium)\/made-up-[0-9a-f]+\.webp/;
+/** The picture an address of FACE_RE's asks for. */
+const faceOf = u => FACE[/made-up-face/.test(u) ? 'players' : FACE_RE.exec(u)[1]];
+
+module.exports = { SPORTS, TEAMS, MORE, MLS, SOLO, makeGame, gameOf, statsOf, answer, playedShare, faces, faceOf, FACE, FACE_RE };

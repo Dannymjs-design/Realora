@@ -15,18 +15,18 @@ No tool here holds a key, a sign-in, a personal detail or anything of Kalshi's.
 |---|---|
 | `fetch.js` | the backfill, from Real itself: each sport's past day lists (`/home/{sport}/day/next?cohort=0&day=`), the chosen finals' whole feed (`/games/{id}/sport/{s}/feed?version=2&view=all&viewFrame=default`) and final box (`/stats`), each side's schedule this season and last. Signed out, GET only (a non-GET from the page is aborted), headers borrowed from one page load of Real's (as `tools/watch/collect.js` does), two at a time, 300 ms between starts, a 429 holds everything (10 s doubling to 5 min). Resumable. Needs puppeteer. `--dry`: no request and no file — what it would read, counted from what is on disk. Another folder (`BF`) needs `--from` and `--to`; a backfill already split takes no new day (`--into` aside); a day list kept while a game was still on, and a side's schedule older than its newest chosen game, are read again; `boxes` reads the final boxes alone of every listed final (for the priors). |
 | `split.js` | `WORK/bf/split/<sport>.json` = `{ tune, hold }`: the finals by start, the oldest 70 % TUNE, the newest 30 % HOLD. `--all-hold [--from= --to=]`: a holdout's own folder — `{ tune: [], hold: every chosen final of those Eastern days }`. |
-| `seed.js` | (1.76.0) a holdout's folder started from an older backfill, no request: its day lists, last season's schedules and its final boxes copied (named in `_earlier.json`), so Real isn't asked again and the priors have the season so far. |
+| `seed.js` | (1.79.0) a holdout's folder started from an older backfill, no request: its day lists, last season's schedules and its final boxes copied (named in `_earlier.json`), so Real isn't asked again and the priors have the season so far. |
 | `asof.js` | `asOf(sport).rows(teamId, game)` — each side's finished games strictly before the start (the free look's rows), the as-of season averages and soccer's table. |
-| `asofp.js` | (1.76.0) `priorFor(sport, game, { bf, boxes })` — the players' and the sides' priors with no reading: each column's mean and spread a game from their EARLIER final boxes, minutes, a light shrink, `thin` under 5 boxes (`RECON.md`, "The as-of priors"). |
-| `recon.js` | `statesOf(sport, id, { step: 60 })` / `fromFiles(sport, id, feed, stats)` — the game rebuilt from its feed: a state every 60 s of game clock and after every score, each with Real's live game object, the team box and the period rows as the panel would have seen them. `RECON.md` says field by field what is exact, what is scaled, what is ABSENT. (1.76.0) `{ pb: true }` / `--pb`: the same states with `pb`, every player's line at that moment, and basketball's team rebounds, assists and fouls summed from them — version 12, its own cache (`states12`; `RECON_CACHE=<folder>` puts it elsewhere); without it a state is version 11's, byte for byte. |
-| `pline.js` | (1.76.0) the players' lines at any moment, from each play's own running lines — `recon.js` uses it; `RECON.md`, "Players' lines". |
-| `rec.js` | (1.76.0) `recGames(snapsDir)`, `recStates(snapsDir, sport, id)` — a game recorded live by `tools/watch/collect.js` as states, one a round in play: Real's own game object, team, period and player rows as they came (real minutes, `onCourtAt`, ice time, every team column), the final apart. |
+| `asofp.js` | (1.79.0) `priorFor(sport, game, { bf, boxes })` — the players' and the sides' priors with no reading: each column's mean and spread a game from their EARLIER final boxes, minutes, a light shrink, `thin` under 5 boxes (`RECON.md`, "The as-of priors"). |
+| `recon.js` | `statesOf(sport, id, { step: 60 })` / `fromFiles(sport, id, feed, stats)` — the game rebuilt from its feed: a state every 60 s of game clock and after every score, each with Real's live game object, the team box and the period rows as the panel would have seen them. `RECON.md` says field by field what is exact, what is scaled, what is ABSENT. (1.79.0) `{ pb: true }` / `--pb`: the same states with `pb`, every player's line at that moment, and basketball's team rebounds, assists and fouls summed from them — version 12, its own cache (`states12`; `RECON_CACHE=<folder>` puts it elsewhere); without it a state is version 11's, byte for byte. |
+| `pline.js` | (1.79.0) the players' lines at any moment, from each play's own running lines — `recon.js` uses it; `RECON.md`, "Players' lines". |
+| `rec.js` | (1.79.0) `recGames(snapsDir)`, `recStates(snapsDir, sport, id)` — a game recorded live by `tools/watch/collect.js` as states, one a round in play: Real's own game object, team, period and player rows as they came (real minutes, `onCourtAt`, ice time, every team column), the final apart. |
 | `naive.js` | the plain prior when the script has no free look for the sport. |
 | `run2.js` | prices the games through the script's own `liveBase` / `trackPick` / free look; one result file a run. |
 | `score2.js` | the scoreboard: sport × phase (Pre, Early ≤ ⅓, Mid ≤ ⅔, Late < 1 of regulation), Total and Margin MAE / RMSE, Win and O/U Brier / log-loss, ECE; a candidate paired against the base with a 90 % bootstrap interval of Δ over games. |
 | `check_recon.js` | self-check: a rebuilt game against what Real showed live (needs a recorded slate in `WORK/snaps`). |
-| `check_leak.js` | self-check: no as-of row at or after its game's start; (1.76.0) no later box, nor the game's own, in a player's, a side's or the league's prior — proved by filling those boxes with nonsense. |
-| `check_pline.js` | (1.76.0) self-check: the rebuilt player lines and summed columns against Real's final box at the end, and against Real's LIVE box at every recorded round (`WORK/snaps`, or `--snaps=`); exits 2 when a column falls under its floor. |
+| `check_leak.js` | self-check: no as-of row at or after its game's start; (1.79.0) no later box, nor the game's own, in a player's, a side's or the league's prior — proved by filling those boxes with nonsense. |
+| `check_pline.js` | (1.79.0) self-check: the rebuilt player lines and summed columns against Real's final box at the end, and against Real's LIVE box at every recorded round (`WORK/snaps`, or `--snaps=`); exits 2 when a column falls under its floor. |
 | `work.js` | where the data is (`WORK`, `BF`) — neither may be the repository or inside it. |
 
 ## A run, start to end
@@ -48,7 +48,7 @@ scoring and the other's allowing, and never carried the margin's scale or its ho
 margin no screen showed (1.70.8 makes men's college's points carry it). `--margin` keeps the old way. Every other sport — the NHL, the NFL,
 college football, soccer — prices the same either way (their points are the margin's), and men's college's too since 1.70.8.
 
-**Player lines and priors** (1.76.0), on the same backfill:
+**Player lines and priors** (1.79.0), on the same backfill:
 ```
 node tools/replay/recon.js all all --pb --jobs=3    # the states with every player's line (about 2 minutes for 2,700 games, 86 MB)
 node tools/replay/check_pline.js                    # end of game (30 a sport; --n= --set=) and the recorded slate
@@ -57,7 +57,7 @@ node tools/replay/asofp.js nba <gameId>             # one game's priors, printed
 node tools/replay/rec.js $WORK/snaps                # the recorded games, their rounds, and any rule a state breaks
 ```
 
-**A fresh holdout in its own folder** (1.76.0) — never the first backfill's: that one is split, and its games are tuning data once used:
+**A fresh holdout in its own folder** (1.79.0) — never the first backfill's: that one is split, and its games are tuning data once used:
 ```
 export WORK=/path/outside/the/repo BF=/path/outside/the/repo/fresh/bf
 node tools/replay/seed.js --old=$WORK/bf                                          # no request: what never changes, copied
@@ -87,8 +87,8 @@ prices the first N games; `--jobs=N` splits them over processes (results identic
   request every 0.6 s or slower, nothing of the user's in any request. The script itself never asks them for a model. These tools read
   Real's answers on disk only (and `fetch.js` reads Real).
 
-## Totals, team stats and player props, accuracy and stability (1.76.0)
-`run2.js` and `score2.js` price and score the game total, margin and winner. 1.76.0 changes how a player's and a side's numbers are carried
+## Totals, team stats and player props, accuracy and stability (1.79.0)
+`run2.js` and `score2.js` price and score the game total, margin and winner. 1.79.0 changes how a player's and a side's numbers are carried
 through a game, and what it has to show is not only that they land nearer but that they stop dropping and snapping back — so:
 
 | file | what |

@@ -283,7 +283,7 @@ const cl = p => Math.min(0.995, Math.max(0.005, p));
   {
     // (a) in-game the tracker prices a count prop's base line from the pick's own confidence (its share of what's to come) and the demon
     //     row — which carries none — from its projection: one footing now, the numbers alone
-    // (1.76.0 (M1): the tracker leans on the confidence only for a reading made before it — a new one's count goes by its projection, so the
+    // (1.79.0 (M1): the tracker leans on the confidence only for a reading made before it — a new one's count goes by its projection, so the
     //  two footings are one there by themselves: the older reading is the case that needs the rule)
     const m = moment(FX.soccer(), 0.5); m.rec.ver = '1.70.12'; const b = build(S0, m), rows = [];
     for (const [ref, { t: row, p }] of Object.entries(b.out.dl || {})) {

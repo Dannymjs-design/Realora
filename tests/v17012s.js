@@ -49,7 +49,7 @@ const SETTINGS = { apiKey: 'sk-ant-preview-stand-in-not-a-key', auto: true, dail
     check('2a. a basket of 3 (the raw total up 3, past the 2-point deadband) reaches the big figure within a read and a second', ch && Date.now() - t0 <= 8000, { s0, now: await sv(), raw: await rw(), ms: Date.now() - t0 });
     await H.sleep(3000); const s1 = await sv(); g.live.a += 1; const tf = Date.now(); await H.until(async () => Math.abs((await rw()) - +s1) >= 0.5, 10000, 200); await H.sleep(5000); const mid = await sv(), rmid = await rw();
     check('2b. a free throw (the raw total up about 1, under the deadband) does not move the big figure at once', mid === s1 && Math.abs(rmid - +s1) < 2, { s1, mid, raw: rmid });
-    // (1.76.0: held, the raw number was asked for once, at the very end, and had to be under 1 from the figure: its 0.8–1.0 here is on the floor
+    // (1.79.0: held, the raw number was asked for once, at the very end, and had to be under 1 from the figure: its 0.8–1.0 here is on the floor
     //  itself — half the deadband —, and one run in fifteen read 1.0 with the hold as it should be. Now every look of the wait is kept, and the
     //  rule itself asked: held only while no two looks 30 s apart are both past the floor, and none at the deadband)
     let gapAt = null, f0 = 0, f1 = 0, most = 0; const ch2 = await H.until(async () => { const v = await sv(), q = Math.abs((await rw()) - +s1); if (v !== s1) { gapAt = q; return true; } if (Number.isFinite(q)) { most = Math.max(most, q); if (q > 1.051) { f0 = f0 || Date.now(); f1 = Date.now(); } } return false; }, 45000, 250); const tc = Date.now() - tf;

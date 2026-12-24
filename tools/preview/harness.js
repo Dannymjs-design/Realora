@@ -5,6 +5,7 @@
 //   - www.realapp.com/<code>: a stub page this file writes (a neutral dark backdrop in the shape of a game page, the game's title, and the
 //     app's first read of the game's feed — so the panel hears a read and finds the game — then its /livefeed read every 45 s);
 //   - web.realapp.com: GETs answered from fixtures.js; OPTIONS 204; anything that is not a GET is answered 405 and listed (realNonGet);
+//   - media.realapp.com: a picture asked for by a made-up code is a grey face drawn here (fixtures.js) — any other address there is blocked;
 //   - every other request the page makes is aborted and listed (blocked) — the preview's check fails on any;
 //   - GM_xmlhttpRequest (Tampermonkey's own request): api.anthropic.com/v1/messages → the stand-in Claude, here in Node; anything else (the
 //     outside clocks, Kalshi, Edge, the batches API) fails as offline at once inside the page and is counted by host (offHosts) — it never
@@ -105,7 +106,7 @@ function initJs({ off, store, version }) {
 
 /**
  * A preview session: one browser context (desktop or phone) and the made-up games.
- *   device: 'desktop' (1440×900) | 'phone' (390×844, touch — the script's own phone layout comes on by itself)
+ *   device: 'desktop' (1440×900) | 'phone' (390×844, touch — the script's own phone layout comes on by itself; PV_W=430 PV_H=932 for another size)
  */
 const ALL = []; // (every session made: build.js reads their network records, a failed scenario's too)
 async function session(B, { device, games, store = {}, speed = [] }) {
@@ -115,7 +116,7 @@ async function session(B, { device, games, store = {}, speed = [] }) {
   const gameAt = (sport, id) => { const fx = games.find(g => g.sport === sport && +g.id === +id); if (!fx) return null; const G = FX.gameOf(fx); return { G, feed: { game: G, players: FX.answer(games, `/games/${id}/sport/${sport}/players`).players, plays: [], posts: [] }, stats: FX.statsOf(fx), fin: fx.phase === 'final' }; };
   const si = makeStandIn({ gameAt, planGames: plan(), boxAware: true }); // (boxAware: an in-play reading's players from what each has in the box — with "30 minutes in all" for a man who has played 27, the cards' minutes left and "× normal" would be of a reading no one makes)
   S.si = si; ALL.push(S);
-  const VIEW = device === 'phone' ? { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { width: 1440, height: 900, deviceScaleFactor: 2, isMobile: false, hasTouch: false };
+  const VIEW = device === 'phone' ? { width: +process.env.PV_W || 390, height: +process.env.PV_H || 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { width: 1440, height: 900, deviceScaleFactor: 2, isMobile: false, hasTouch: false };
   const fns = {}, expose = (name, f) => { fns[name] = f; };
   expose('__gmSet', (k, v) => { S.store[k] = v == null ? null : JSON.parse(v); });
   expose('__gmDel', k => { delete S.store[k]; });
@@ -152,9 +153,10 @@ async function session(B, { device, games, store = {}, speed = [] }) {
       const full = u.replace('https://web.realapp.com', '');
       if (method !== 'GET') { S.realNonGet.push(`${method} ${full}`); return { fulfill: { status: 405, headers: cors, body: '{}' } }; }
       S.realGets++;
-      let body = {}; try { body = FX.answer(games, full, S.unknown); } catch (e) { S.errs.push(`fixture ${full}: ${e.message}`); }
+      let body = {}; try { body = FX.faces(FX.answer(games, full, S.unknown), full); } catch (e) { S.errs.push(`fixture ${full}: ${e.message}`); }
       return { fulfill: { status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(body) } };
     }
+    { const m = FX.FACE_RE.exec(u); if (m && m[0] === u && method === 'GET') { S.faces = (S.faces || 0) + 1; return { fulfill: { status: 200, contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: FX.faceOf(u) } }; } } // (1.78.0: the explorer's pictures — an address with a made-up code only: a grey face drawn here)
     if (u.startsWith('data:') || u.startsWith('blob:')) return { pass: 1 };
     S.blocked.push(u.slice(0, 120)); return { stop: 1 };
   };

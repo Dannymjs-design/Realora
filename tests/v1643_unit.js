@@ -125,9 +125,9 @@ const phi = z => 0.5 * (1 + Math.tanh(0.7978845608 * (z + 0.044715 * z ** 3)));
   check('…the list below still names them', /1st Period SJS Team Total/.test(String(html)), String(html).slice(0, 160));
   const strip = tryV(() => S.scalpCallHtml(S.scalpSum));
   check('…the strip on top leaves them out (VAN @ SJ: three period team totals at Over 0.5 took the strip)', !/Over 0\.5/.test(String(strip)), String(strip).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 200));
-  // (1.76.0 (R): the owner's ruling — "the pace so far points to N" is removed from Wait for the drop, its place the line's "Needs vs. Normal"
-  //  readout (nvOf); 1.64.3's guard against "points to 0.0" / "-60.0" goes with it: the readout never says a 0 or a negative need — v1760r_unit)
-  check('§4 "the pace so far points to" is gone (1.76.0 (R): the readout in its place — nvOf, nvHtml)', !/the pace so far points to/.test(SRC) && !/PACE_FROM/.test(SRC) && /nvD \? ` — \$\{nvHtml\(nvD, n\)\}`/.test(SRC));
+  // (1.79.0 (R): the owner's ruling — "the pace so far points to N" is removed from Wait for the drop, its place the line's "Needs vs. Normal"
+  //  readout (nvOf); 1.64.3's guard against "points to 0.0" / "-60.0" goes with it: the readout never says a 0 or a negative need — v1790r_unit)
+  check('§4 "the pace so far points to" is gone (1.79.0 (R): the readout in its place — nvOf, nvHtml)', !/the pace so far points to/.test(SRC) && !/PACE_FROM/.test(SRC) && /nvD \? ` — \$\{nvHtml\(nvD, n\)\}`/.test(SRC));
   check('§4 hockey\'s coin flips are settled "before the midgame look", not "by the half"', /settled \$\{\[2, 4\]\.includes\(REG_PERIODS\[sp0\]\) \? 'by the half' : 'before the midgame look'\} or a race/.test(SRC) && !/· settled by the half or a race —/.test(SRC));
 }
 
