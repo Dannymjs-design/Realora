@@ -7,10 +7,11 @@
 //   P  — what Claude is told: every request of a list of 6 and of a learning day against the base's, byte for byte.
 //   C  — what a made-up night costs, before and after.
 // Real is a stand-in (made-up games, GET only), Anthropic a stand-in with its cache's own rule and its bill (tests/_anth.js).
-//   node tests/v12sav_unit.js      (RP_FILE=<another copy of the script>: its checks fail on the base — 2f25913)
+//   node tests/v12sav_unit.js      (RP_FILE=<another copy of the script>: its checks fail on the base — 13438ed)
 'use strict';
 process.env.TZ = 'America/New_York';
 const fs = require('fs'), path = require('path');
+const { M56 } = require('./_models'); // (v12sav, the models: an older build's request as the newest models are asked)
 const { load, check, done } = require('./_script'), { gitShow, noHistory } = require('./_git'), { anth, sse, marked, sysText, userText, billOf } = require('./_anth');
 const FX = require('../tools/preview/fixtures');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8');
@@ -159,7 +160,7 @@ async function s1() {
   });
   await part('S1 the other fallbacks', async () => {
     const R = await tab(), { S, A } = R; A.fail.push({ status: 400, message: 'output_config.format: not supported', only: 'read' }); const r = await ask(R, { more: 2 });
-    check('S1 the answer\'s format refused (400): asked again as plain JSON, as before', !!r.json && A.reads().length === 2 && !A.reads()[1].body.output_config && S.bstLead.size === 0);
+    check('S1 the answer\'s format refused (400): asked again as plain JSON, as before', !!r.json && A.reads().length === 2 && !(A.reads()[1].body.output_config || {}).format && S.bstLead.size === 0);
     const H = await tab(), h = ask(H, { more: 5 }, { model: HAI }); await h; check('S1 Haiku\'s instructions are never waited for (as before: the marker by what went before)', !h.w.said.length && h.w.sent === 0 && !H.A.reads()[0].body.stream);
     const Q = await tab(); Q.A.fail.push({ status: 401, message: 'invalid x-api-key', only: 'read' }); const x = await ask(Q, { more: 3 }).catch(e => e); check('S1 a refused key: thrown as ever, no lead left', x && x.status === 401 && Q.S.bstLead.size === 0);
   });
@@ -524,11 +525,11 @@ async function rev() {
 }
 // ============ P — what Claude is told; C — what a night costs ============
 async function pc() {
-  // the base: 1.76.0 as it stood before the two savings; and — for as long as that commit can be read or not — this very script with both hooks off
-  const off = src => { const cut = [["const burst = o.burst && bstWorth(system, MODELS[model]) ? o.burst : null;", 'const burst = null;'], ["{ batch: plan.batch }", '{}'], ["const half = hplOn(), full", 'const half = false, full']]; for (const [a, b] of cut) { if (src.split(a).length !== 2) return null; src = src.replace(a, b); } return src; };
-  const bases = [['1.76.0', gitShow('2f25913')], ['this script with both savings off', off(SRC)]].filter(x => { if (!x[1] && x[0] === '1.76.0') { noHistory(check, '2f25913', 'every request against 1.76.0\'s'); return false; } if (!x[1]) { check('P the two hooks to switch off for the comparison are in the script', false); return false; } return x; });
+  // the base: 1.79.0, the release before the two savings; and — for as long as that commit can be read or not — this very script with both hooks off
+  const off = src => { const cut = [["const burst = o.burst && bstWorth(system, priceOf(model)) ? o.burst : null;", 'const burst = null;'], ["{ batch: plan.batch }", '{}'], ["const half = hplOn(), full", 'const half = false, full']]; for (const [a, b] of cut) { if (src.split(a).length !== 2) return null; src = src.replace(a, b); } return src; };
+  const bases = [['1.79.0', gitShow('13438ed')], ['this script with both savings off', off(SRC)]].filter(x => { if (!x[1] && x[0] === '1.79.0') { noHistory(check, '13438ed', 'every request against 1.79.0\'s'); return false; } if (!x[1]) { check('P the two hooks to switch off for the comparison are in the script', false); return false; } return x; });
   /** a request as Claude reads it: the instructions' text, the messages, the format, the model, the room — without the three things that may differ */
-  const told = (b, odd) => { const { stream, system, ...rest } = b; if (Array.isArray(system)) { if (system.length !== 1 || Object.keys(system[0]).sort().join() !== 'cache_control,text,type' || JSON.stringify(system[0].cache_control) !== '{"type":"ephemeral","ttl":"1h"}') odd.push('system'); } if (stream !== undefined && stream !== true) odd.push('stream'); return JSON.stringify({ system: sysText(b), ...rest }); };
+  const told = (b, odd) => { const { stream, system, ...rest } = b; if (Array.isArray(system)) { if (system.length !== 1 || Object.keys(system[0]).sort().join() !== 'cache_control,text,type' || JSON.stringify(system[0].cache_control) !== '{"type":"ephemeral","ttl":"1h"}') odd.push('system'); } if (stream !== undefined && stream !== true) odd.push('stream'); return JSON.stringify(M56({ system: sysText(b), ...rest })); }; // (M56: the base's request on the newest models — the name, the level it had said)
   const night = async (src, fx, learnFx, o = {}) => {
     const R = await tab({ src, fx: [...fx, ...learnFx], still: true, anth: { begin: o.begin || 6, end: o.end || 14 }, settings: { learnPerDay: 9, dailyBudget: 90 } }), { S, A } = R; if (o.extra) A.extraIn = o.extra;
     R.list('n1', fx.map(g => g.id)); await turns(R, fx.map(g => g.id)); const list = A.usd, odd = [];

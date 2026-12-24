@@ -7,6 +7,7 @@
 process.env.TZ = 'UTC'; // (1.58.3: a reading also reads its own day's list — TODAY IN THIS COMPETITION; the league pool's seed reads past days)
 const seedDay = s => { const m = /\/games\/nba\/day\/(\d{4}-\d{2}-\d{2})/.exec(String(s)); return !!m && m[1] < new Date(Date.now()).toISOString().slice(0, 10); }; // (a day list the seed reads: before today)
 const { load, check, done } = require('./_script');
+const { M56, O56 } = require('./_models');
 const { gitShow, noHistory } = require('./_git'); // (1.70.0: a commit this checkout lacks fails in a shallow clone — tests/_git.js)
 const path = require('path');
 const realNow = Date.now;
@@ -126,7 +127,7 @@ const bodyOf = c => JSON.parse(c.req.data);
       { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5' } }, { src, setTimeout: () => 0,
         claude: (body, req) => { got.push({ data: req.data, timeout: req.timeout, progress: typeof req.onprogress, headers: JSON.stringify(req.headers), url: req.url, method: req.method }); return READ; } });
       return call(S).then(() => { const tok = s => { let t = s; for (const [k, v] of [['READING_SYSTEM', S.READING_SYSTEM], ['PICKS_SYSTEM', S.PICKS_SYSTEM], ['READING_SCHEMA', S.READING_SCHEMA], ['PICKS_SCHEMA', S.PICKS_SCHEMA]]) t = t.split(JSON.stringify(typeof v === 'string' ? v : JSON.stringify(v)).slice(1, -1)).join(`<${k}>`).split(JSON.stringify(v)).join(`<${k}>`); return t; };
-        return got.map(g => ({ ...g, norm: tok(g.data) })); }); };
+        return got.map(g => ({ ...g, norm: tok(M56(g.data)) })); }); }; // (v12sav: M56 — 610e154's request as the newest models are asked: the model's name and the level it had said)
     const STD = { deep: false, mode: 'standard', why: 'soon', lead: 60 * 60000, game: preGame(1, 60), names: NAMES, onStage: undefined, onProgress: undefined }; // (what readingSteps hands a standard reading's askClaude)
     const LIVE = { deep: false, mode: 'standard', why: 'in-game', lead: 0, game: liveGame(1), names: NAMES, onStage: undefined, onProgress: undefined };
     const MODEL = { pre: { a: 104, h: 113, final: 217 }, keys: ['IND', 'CLE'] }; // (basketball's scoring model: the blend moves the total — its tables have no period_points here)
@@ -137,8 +138,8 @@ const bodyOf = c => JSON.parse(c.req.data);
     const ME = require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
     for (const [what, nowCall, oldCall] of cases) {
       const now = await capture(ME, what.startsWith('a blended') ? S => { return nowCall(S); } : nowCall);
-      check(`${what}: two calls, no stream, no effort, max_tokens 30000 / 24000, 8 minutes each, no progress handler`, now.length === 2 && now.every(c => !/"stream"|"effort"|"thinking"/.test(c.data) && c.timeout === 480000 && c.progress === 'undefined') && JSON.parse(now[0].data).max_tokens === 30000 && JSON.parse(now[1].data).max_tokens === 24000
-        && Object.keys(JSON.parse(now[0].data)).join() === 'model,max_tokens,system,messages,output_config' && Object.keys(JSON.parse(now[0].data).output_config).join() === 'format', now.map(c => Object.keys(JSON.parse(c.data))));
+      check(`${what}: two calls, no stream, the effort Sonnet took by itself (high — said since v12sav: the newest one's own default is lower), max_tokens 30000 / 24000, 8 minutes each, no progress handler`, now.length === 2 && now.every(c => !/"stream"|"thinking"/.test(c.data) && JSON.parse(c.data).output_config.effort === 'high' && c.timeout === 480000 && c.progress === 'undefined') && JSON.parse(now[0].data).max_tokens === 30000 && JSON.parse(now[1].data).max_tokens === 24000
+        && Object.keys(JSON.parse(now[0].data)).join() === 'model,max_tokens,system,messages,output_config' && Object.keys(JSON.parse(now[0].data).output_config).join() === 'format,effort', now.map(c => Object.keys(JSON.parse(c.data))));
       if (OLD) {
         const old = await capture(OLD, oldCall);
         // (a blended reading's picks step gets the blend carried into its period_points — blendCarry on every reading, by design: those
@@ -165,10 +166,11 @@ const bodyOf = c => JSON.parse(c.req.data);
       && Object.keys(b1.output_config).join() === 'format,effort' && b1.output_config.effort === 'xhigh' && b1.output_config.format.type === 'json_schema' && D.claude[0].req.timeout === 30 * 60000 && !('thinking' in b1) && !('temperature' in b1), { keys: Object.keys(b1), oc: b1.output_config && Object.keys(b1.output_config), t: D.claude[0].req.timeout });
     check('…its picks step: streamed, max_tokens 48000, effort high, 30 minutes; the user text exactly the standard one', b2.stream === true && b2.max_tokens === 48000 && b2.output_config.effort === 'high' && D.claude[1].req.timeout === 30 * 60000 && b1.messages[0].content.includes('Briefing:\n\nBRIEFING'), { max: b2.max_tokens, effort: b2.output_config.effort });
     check('…the answer read from the stream (both steps), the stages in order — the numbers agreed, so no check step', !!res.pred && res.pred.winner && stages.join() === 'read,check:skip,picks' && res.checks && res.checks.step === 'none' && res.checks.found.length === 0, { stages, checks: res.checks });
-    for (const [model, want] of [['claude-haiku-5-5', 'high'], ['claude-opus-5-5', 'xhigh']]) {
+    for (const [model, want, at = model] of [['claude-haiku-5-5', 'high'], ['claude-opus-5-5', 'xhigh', O56]]) {
       const H = await tab({ settings: { model } });
       await H.S.askClaude('BRIEFING', 'LINES', 'LOGS', false, 'nba', () => {}, [], null, [], null, { deep: true, game: preGame(1), names: NAMES });
-      check(`…${model}: the reading at effort ${want}, the picks at high`, bodyOf(H.claude[0]).output_config.effort === want && bodyOf(H.claude[1]).output_config.effort === 'high' && bodyOf(H.claude[0]).model === model, bodyOf(H.claude[0]).output_config);
+      check(`…${model}: the reading at effort ${want}, the picks at high`, bodyOf(H.claude[0]).output_config.effort === want && bodyOf(H.claude[1]).output_config.effort === 'high' && bodyOf(H.claude[0]).model === at, // (v12sav: at — ⚙ keeps the kind, the call its newest version)
+        bodyOf(H.claude[0]).output_config);
     } }
 
   // ---- 3. the stream rebuilt from its SSE text (sseMessage)
@@ -240,7 +242,7 @@ const bodyOf = c => JSON.parse(c.req.data);
       check('an in-game reading is never asked again (a retried in-game reading would be stale — Refresh is there)', e && e.status === 529 && R.claude.length === 1, R.claude.length); }
     { const R = await tab({ claude: (k, b, R) => (R.claude.length === 1 ? { __status: 529 } : READ) }); R.fast = new Set([5000, 20000]);
       const res = await R.S.askClaude('B', 'L', 'G', false, 'nba', () => {}, [], null, [], null, { deep: false, game: preGame(1, 60), names: NAMES });
-      check('…a standard pre-game reading is (its request unchanged: no stream, no effort)', !!res.pred && R.claude.length === 3 && R.claude[0].req.data === R.claude[1].req.data && !/"stream"|"effort"/.test(R.claude[0].req.data), R.claude.length); } }
+      check('…a standard pre-game reading is (its request unchanged: no stream, the level a standard one has — v12sav: said, high)', !!res.pred && R.claude.length === 3 && R.claude[0].req.data === R.claude[1].req.data && !/"stream"/.test(R.claude[0].req.data) && bodyOf(R.claude[0]).output_config.effort === 'high', R.claude.length); } }
 
   // ---- 5. blendCarry: the repro (map3-time §3) — the blend carried into the tables that hang on the score
   { const R = await tab({ claude: (kind, b) => (kind === 'read' ? { summary: 's', winner: { team: 'RMA', win_probability: 58, projected_score: 'RMA 1.9 - RSO 1.1' }, projected_points: { away: 1.1, home: 1.9 },
@@ -431,7 +433,7 @@ const bodyOf = c => JSON.parse(c.req.data);
       && T.events.findIndex(e => seedDay(e)) < T.events.findIndex(e => /^claude/.test(e)), { deep: T.st['pred:nba:701'] && T.st['pred:nba:701'].deep, effort: c1[0] && c1[0].output_config });
     T.S.BGQ.restUntil = 0; T.claude.length = 0; T.events.length = 0;
     await T.S.bgReadOne(job(702, 80));
-    check('…one 80 minutes away: standard (no stream, no effort)', T.st['pred:nba:702'] && !T.st['pred:nba:702'].deep && !bodyOf(T.claude[0]).stream && !('effort' in (bodyOf(T.claude[0]).output_config || {})));
+    check('…one 80 minutes away: standard (no stream, no more thinking than a standard one: high, not xhigh)', T.st['pred:nba:702'] && !T.st['pred:nba:702'].deep && !bodyOf(T.claude[0]).stream && bodyOf(T.claude[0]).max_tokens === 30000 && (bodyOf(T.claude[0]).output_config || {}).effort === 'high');
     T.claude.length = 0;
     T.games[704] = preGame(704, 180);
     await T.S.bgReadOne(job(704, 180, 'learn'));

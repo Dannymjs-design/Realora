@@ -71,7 +71,7 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
   }
   { const S = L0(['MODELS', 'DEEP_COST', 'effortFor']);
     const f = S.MODELS['claude-fable-5-2'];
-    check('Fable 5.2 is in the model list at its own prices, its deep readings counted at twice Opus 5.5\'s', !!f && f.inUsd === 8 && f.outUsd === 40 && f.crUsd === 0.2 && S.DEEP_COST['claude-fable-5-2'] === 2 * S.DEEP_COST['claude-opus-5-5'], f);
+    check('Fable 5.2 is in the model list at its own prices, its deep readings counted at twice Opus 5.5\'s', !!f && f.inUsd === 8 && f.outUsd === 40 && f.crUsd === 0.2 && S.DEEP_COST.fable === 2 * S.DEEP_COST.opus, f);
     check('…a deep reading asks it for high effort (never xhigh), Sonnet as before', S.effortFor('claude-fable-5-2', 'xhigh') === 'high' && S.effortFor('claude-sonnet-5-5', 'xhigh') === 'xhigh');
   }
   check('the dead declarations are gone', !['fmtOdds', 'Z75', 'esc0', 'bgCanFinish', 'GEN_SHOW'].some(x => new RegExp(`\\b${x}\\b`).test(SRC)), ['fmtOdds', 'Z75', 'esc0', 'bgCanFinish', 'GEN_SHOW'].filter(x => new RegExp(`\\b${x}\\b`).test(SRC)));
