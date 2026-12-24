@@ -46247,10 +46247,10 @@ Answer with the JSON object described by the response format.`;
    * learner, grading or tracker reads any of it, it asks nothing of Real and nothing of Claude, and it names no price.
    * Measured before it was built, on finished games up to Dec 23 2026 (NBA, WNBA, NHL, NFL, soccer, MLB: 9,960 players, 123,500 of their games; chosen on the older ones, scored once on the newest — tools/replay/est):
    *   the number    a player's season average is hard to beat: the last ten miss by 1 % more, the last five by 3 %, and home or away, rest, the opponent and a hot run weigh next to nothing. What helps: that average pulled to what the position usually does (worth 4 × the
-   *                 spread rule ÷ the usual, 15 games at most) and half of how the minutes moved lately. And the MIDDLE is shown, the number half of such games pass, not the average. The miss against the average: NBA −1.4 %, WNBA −1.6, NFL −3.4, NHL −5.8,
-   *                 soccer and MLB −9.9 over every stat of the sport (NBA points −0.7, a scorer's goals −16)
+   *                 spread rule ÷ the usual, 15 games at most) and half of how the minutes moved lately. And the MIDDLE is shown, the number half of such games pass, not the average. The miss against the average: NBA −1.3 %, WNBA −1.6, NFL −3.8, NHL −5.8,
+   *                 soccer −9.8 and MLB −8.9 over every stat of the sport (NBA points −0.7, a scorer's goals −16)
    *   our line      the .5 nearest the middle: 48 % of the newest games went over it (41 to 48 over a line at the average). What is usually 0 can't be even: 0.5 is the lowest line there is, and Under it is
-   *   the lean      106,000 of the newest games: said 50 to 55 %, it came in 52 — a coin: "on the line" —; 55 to 60: 57; 60 to 65: 62; 65 to 70: 66; 70 to 80: 70. The lines were the players' own averages: Real keeps no past line of a player's, so what it is worth
+   *   the lean      103,000 of the newest games: said 50 to 55 %, it came in 52 — a coin: "on the line" —; 55 to 60: 57; 60 to 65: 62; 65 to 70: 67; 70 to 80: 71. The lines were the players' own averages: Real keeps no past line of a player's, so what it is worth
    *                 against a book's line is not known. A side's score, tested against Real's own totals and spreads, was no better than a coin: there is no estimate of one here
    *   a part        its own average, held (15 games' worth) to the whole game's estimate at the part's share (basketball's points; a stretch by the clock the same way, untested)
    *   a filter      its games say next to nothing by themselves (home or away nothing; an opponent, a teammate out up to 0.4 %): the number moves n ÷ (n + 40) of the way to them
