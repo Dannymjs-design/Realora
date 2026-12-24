@@ -1,7 +1,7 @@
 // 1.67.0 (a), in a browser: the games list reads its games side by side, and every list is kept and easy to find. IND @ CLE is on screen
 // (automatic readings off). 🎯 opens the picker: three NBA games picked, then Cancel — they are kept as a draft and offered when 🎯 opens
 // again ("Your picks from before — 3 games · Continue · Discard"); Continue, three more, "Read them": six games read up to 4 at once by a
-// stand-in Claude that takes 2.5 s a call — the progress line says "Reading N at once — D of 6 read", the head carries "🎯 D/6" while
+// stand-in Claude that takes 2.5 s a call — the progress line says "Reading N at once — D of 6 read", "D/6" stands beside Lists while
 // you back out to the game, and 🎯 then opens on "Your lists" with the list under "Reading now". Once read: Rename (the name kept), Pin
 // (kept past 14 days), Delete. Real is asked with GET only; Anthropic with POST only.
 //   node tests/v167a.js                   the whole test on this version
@@ -71,6 +71,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const until = async (f, ms = 90000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await sleep(150); } return false; };
   const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   void R;
+  const cnt = async () => txt(await q('.nvrow [data-nv="lists"] small')).trim(); // (1.83.8: the count beside the word Lists; until then a chip in the head, "🎯 3/6")
 
   await p.goto('https://www.realapp.com/IndCleGame1');
   check('the panel is up on IND @ CLE', await until(async () => !!(await q('[data-act="pickHead"]')), 30000));
@@ -98,16 +99,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const prog = await until(async () => { const t = await look(), m = /Reading (\d) at once — (\d) of 6 read/.exec(t); if (m) { seen.prog = m[0]; seen.maxAt = Math.max(seen.maxAt, +m[1]); } return seen.maxAt >= 2; }, 30000);
     check('…the progress line: "Reading N at once — D of 6 read · …" (2 to 4 at once)', prog && seen.maxAt >= 2 && seen.maxAt <= 4, seen.prog);
     check('…the list\'s name and its Rename / Pin on top, "‹ Your lists" beside them', !!(await q('[data-act="multiHome"]')) && !!(await q('[data-act="multiRen"]')) && !!(await q('[data-act="multiPin"]')) && /NBA/.test(txt(await q('[data-act="multiRen"]')) + (await look())));
-    // back out while it reads: the head's chip, then 🎯 → "Your lists"
-    await click('[data-act="multiClose"]'); await sleep(500);
-    const chipOk = await until(async () => { const c = txt(await q('[data-act="multiChip"]')); if (/🎯 \d\/6/.test(c)) seen.chip = c.trim(); return !!seen.chip; }, 15000);
-    check('backed out to the game: the head carries "🎯 D/6" while the list is read', chipOk && !/Your games ·/.test(await look()), seen.chip);
-    await click('[data-act="multiChip"]'); await sleep(400);
+    // back out while it reads: the count beside Lists, which leads to that list; from the list, ‹ → "Your lists"
+    await click('[data-act="nvGame"]'); await sleep(500);
+    const chipOk = await until(async () => { const c = await cnt(); if (/^\d\/6$/.test(c)) seen.chip = c; return !!seen.chip; }, 15000);
+    check('backed out to the game: "D/6" beside the word Lists while the list is read', chipOk && !/Your games ·/.test(await look()), seen.chip);
+    await click('[data-act="pickHead"]'); await sleep(400);
     check('…tapped: the list being read opens', /Your games · 6 games · NBA/.test(await look()), (await look()).slice(0, 120));
-    await click('[data-act="multiClose"]'); await sleep(300);
-    await click('[data-act="pickHead"]'); await sleep(500);
+    await click('[data-act="multiHome"]'); await sleep(500);
     const sh = await look(); seen.shelf = sh;
-    check('🎯 with a list kept: "Your lists", the list under "Reading now" with its progress and "read N of 6"', /Your lists/.test(sh) && /Reading now/.test(sh) && /read \d of 6/.test(sh) && !!(await q('[data-act="multiOpen"]')) && !!(await q('[data-act="pick"]')), sh.slice(0, 300));
+    check('‹ from it, a list kept: "Your lists", the list under "Reading now" with its progress and "read N of 6"', /Your lists/.test(sh) && /Reading now/.test(sh) && /read \d of 6/.test(sh) && !!(await q('[data-act="multiOpen"]')) && !!(await q('[data-act="pick"]')), sh.slice(0, 300));
     check('…its card by the list\'s name ("Thu Dec 17 · NBA" — its first game\'s day and sports) · 6 games', /^\s*\S{3} \S{3} \d{1,2} · NBA (?:&nbsp;)?6 games ·/.test(txt(await q('.lbl:has(> [data-act="multiOpen"])'))), txt(await q('.lbl:has(> [data-act="multiOpen"])'))); // (1.82.0, the look: the name in the button, "6 games · " first on the line under it; 1.70.7 F28: a no-break space before the card's "·" — "NBA · 6 games", never "NBA· 6 games")
   }
   const all = await until(async () => { for (const id of IDS) if (!(await rec(id))) return false; return true; }, 240000);
@@ -120,10 +120,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   if (BASE) { await b.close(); console.log('errors ' + JSON.stringify(errs)); console.log(`${checks} checks, ${wrong} wrong`); return; }
   check('…two Claude calls a game, at most 4 at once — and more than one at a time', gm.length === 12 && Object.values(LABEL).every(l => gm.filter(x => x.game === l).length === 2) && mf >= 2 && mf <= 4, { n: gm.length, mf });
   // once read: the shelf says so; Rename, Pin, Delete
-  await until(async () => !(await q('[data-act="multiChip"]')), 15000);
+  await until(async () => !(await cnt()), 15000);
   if (!/Your lists/.test(await look())) { await click('[data-act="pickHead"]'); await sleep(300); if (!/Your lists/.test(await look())) { await click('[data-act="pickHead"]'); await sleep(300); } }
   const sh2 = await until(async () => /read 6 of 6/.test(await look()) && !/Reading now/.test(await look()), 15000);
-  check('read: the card says "read 6 of 6", under Today or Upcoming (no longer "Reading now"), the head\'s chip gone', sh2 && /(Today|Upcoming)/.test(await look()) && !(await q('[data-act="multiChip"]')), (await look()).slice(0, 260));
+  check('read: the card says "read 6 of 6", under Today or Upcoming (no longer "Reading now"), no count beside Lists', sh2 && /(Today|Upcoming)/.test(await look()) && !(await cnt()), (await look()).slice(0, 260));
   await click('[data-act="multiOpen"]'); await sleep(400);
   await click('[data-act="multiRen"]'); await sleep(300);
   const inp = await el('[data-mren]');

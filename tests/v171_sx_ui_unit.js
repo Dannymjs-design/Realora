@@ -42,7 +42,7 @@ function mkUi() { const st = () => ({ display: 'none' }); return { head: { inner
 const timers = [];
 const NAMES = ['CSS', 'view', 'cur', 'render', 'onClick', 'glDraw', 'watchBarShow', 'headHtml', 'setUi(v) { ui = v; }', 'setPh(v) { phoneIs = v; }', 'bumpV() { sxVer++; }',
   'setEng(o) { try { for (const [k, f] of Object.entries(o)) { if (k === "sxResolve") sxResolve = f; else if (k === "sxStatOf") sxStatOf = f; else if (k === "sxStats") sxStats = f; else if (k === "sxQuick") sxQuick = f; else if (k === "sxSearch") sxSearch = f; else if (k === "sxEnt") sxEnt = f; else if (k === "sxSeries") sxSeries = f; else if (k === "sxCalc") sxCalc = f; else if (k === "sxSnaps") sxSnaps = f; else if (k === "sxTeammates") sxTeammates = f; else if (k === "sxMatch") sxMatch = f; else if (k === "sxRecentAdd") sxRecentAdd = f; } return true; } catch { return false; } }',
-  'sxBarsSvg', 'sxKpiHtml', '~sxAvgHtml', '~confClass', 'sxSearchHtml', '~sxSee', 'sxDetailHtml', 'sxHeadHtml', 'sxModel', 'sxSig', 'sxAct', 'sxStart', 'sxGo', 'sxFromEl', 'sxDeco', 'sxHeadDeco', 'sxPlLink', 'sxBlank', 'sxNumIn', 'sxLineType', 'sxInput', 'sxBarShow', 'sxPin', 'sxFmt', 'setRead(v) { appHeaders = v ? { x: 1 } : null; }', 'errSet(p, t) { sxErr.set(p, t); }', 'errClear() { sxErr.clear(); }', 'sxFailing', 'setNoKey(v) { settings.noKeyShort = !v; }'];
+  'sxBarsSvg', 'sxKpiHtml', '~sxAvgHtml', '~confClass', 'sxSearchHtml', '~sxSee', 'sxDetailHtml', 'sxHeadHtml', 'sxModel', 'sxSig', 'sxAct', 'sxStart', 'sxGo', 'sxFromEl', 'sxDeco', 'sxHeadDeco', 'sxPlLink', 'sxBlank', 'sxNumIn', 'sxLineType', 'sxInput', 'sxBarShow', '~nvPlace', '~nvOn', '~nvRowHtml', 'sxFmt', 'setRead(v) { appHeaders = v ? { x: 1 } : null; }', 'errSet(p, t) { sxErr.set(p, t); }', 'errClear() { sxErr.clear(); }', 'sxFailing', 'setNoKey(v) { settings.noKeyShort = !v; }'];
 const docX = { createElement: tag => El(tag), createTextNode: d => ({ nodeType: 3, data: d }) };
 const L = () => load(NAMES.filter(has), {}, { file: FILE, setTimeout: (f, ms) => { timers.push([f, ms]); return timers.length; }, doc: docX, win: { innerWidth: 1280 } });
 const fire = () => { while (timers.length) timers.shift()[0](); };
@@ -191,12 +191,12 @@ function fresh(o = {}) {
   S.sxAct('sxOpen', { dataset: {} });
   T('r1. 🔍 opens the search, keeping where the panel was (its tab, its reading, its scroll)', () => [S.view.sx && S.view.sx.mode === 'search' && S.view.sx.back.tab === 'props' && S.view.sx.back.which === 'pre' && S.view.sx.back.scroll === 345 && ui.body.innerHTML.startsWith('<div data-view="hm"'), JSON.stringify(S.view.sx && S.view.sx.back)]); // (1.81.0: on the main screen; the field tapped brings the search's own first page, which these checks go on with)
   S.view.sx.hm = false; S.render();
-  T('r2. the head\'s 🔍 lit while it is open, its search bar shown', () => [/class="pin on" data-act="sxOpen"[^>]*>🔍<\/button>/.test(S.headHtml()) && ui.sxBar.style.display === '', ui.sxBar.style.display]);
+  T('r2. the word Stats lit while it is open, its search bar shown (1.83.8: 🔍 and 🎯 are the words Stats and Lists, in a row of their own over the head)', () => [S.nvPlace && S.nvPlace() === 'stats' && !/data-act="(?:sxOpen|pickHead)"/.test(S.headHtml()) && ui.sxBar.style.display === '', ui.sxBar.style.display]);
   const n0 = ui.body.sets; S.render(); S.render(); S.cur.game = { ...GAME, homeTeamScore: 80 }; S.render();
   T('r3. the body is not drawn again while nothing it shows changed — a score, the live ticks', () => [ui.body.sets === n0, `${n0} → ${ui.body.sets}`]);
   S.bumpV(); S.render(); const n1 = ui.body.sets; S.view.sx.q = S.view.sx.ask = 'sabonis'; S.render(); const n2 = ui.body.sets; S.bumpV(); S.render();
   T('r4. …and is, once the engine has something new (sxVer) (1.83.6, moved to a page with a name typed: the first page is its own signature, written again only where a word of it moved)', () => [n1 === n0 && n2 === n0 + 1 && ui.body.sets === n0 + 2, `${n0} ${n1} ${n2} ${ui.body.sets}`]); S.view.sx.q = S.view.sx.ask = '';
-  T('r5. the games bar and the watch bar hide while it is open', () => { S.view.wPend = { x: 1 }; S.cur.data = REC; S.glDraw(); S.watchBarShow(); const hid = ui.gl.style.display === 'none' && ui.wbar.style.display === 'none'; S.cur.data = null; S.view.wPend = null; return [hid && /&& !view\.sx, ix = show/.test(SRC), `${ui.gl.style.display} ${ui.wbar.style.display}`]; });
+  T('r5. the games bar and the watch bar hide while it is open', () => { S.view.wPend = { x: 1 }; S.cur.data = REC; S.glDraw(); S.watchBarShow(); const hid = ui.gl.style.display === 'none' && ui.wbar.style.display === 'none'; S.cur.data = null; S.view.wPend = null; return [hid && /at = nvOn\(\) && nvPlace\(\) === 'game', show = at && !!view\.gm, ix = at \?/.test(SRC) /* (1.83.8: the games are a menu under the word Game, on the game's own page alone) */, `${ui.gl.style.display} ${ui.wbar.style.display}`]; });
   S.view.settings = true; S.render();
   T('r6. ⚙ still wins over 🔍 — and its bar hides', () => [!ui.body.innerHTML.startsWith('<div data-view="sx"') && ui.sxBar.style.display === 'none', ui.body.innerHTML.slice(0, 60)]);
   S.view.settings = false; S.render();
@@ -229,11 +229,11 @@ function fresh(o = {}) {
   S.cur.key = 'nba:77';
   const tgt = (act, inHead) => { const t = { dataset: { act }, closest: sel => (sel === '[data-tab],[data-act],[data-which]' ? t : sel === '.head' && inHead ? {} : null) }; return { target: t }; };
   S.onClick(tgt('sxOpen', true));
-  T('r18. a click on 🔍 goes through the panel\'s own click (onClick → sxAct)', () => [!!S.view.sx, '']);
+  T('r18. a click on Stats goes through the panel\'s own click (onClick → sxAct)', () => [!!S.view.sx, '']);
   S.onClick(tgt('sxOpen', true));
-  T('r19. 🔍 tapped while open closes it', () => [S.view.sx === null, '']);
+  T('r19. Stats tapped while open: its first page, still open (1.83.8: it closed it; the word Game is the way out)', () => [!!S.view.sx && S.view.sx.mode === 'search', '']);
   S.onClick(tgt('sxOpen', true)); S.onClick(tgt('pickHead', true));
-  T('r20. 🎯 from the head lets 🔍 go and opens the picker', () => [S.view.sx === null && !!S.view.pick, `${!!S.view.sx} ${!!S.view.pick}`]);
+  T('r20. Lists lets the explorer go and opens the picker, with no list kept yet', () => [S.view.sx === null && !!S.view.pick, `${!!S.view.sx} ${!!S.view.pick}`]);
 }
 
 // ======== the line typed
@@ -294,8 +294,8 @@ T('n2. no keyboard anywhere in it — the line is read on input and change only'
 const INS = (() => { const i = PAGE.indexOf('/* 1.86.0 — the stat explorer: insights ('), j = i < 0 ? -1 : PAGE.indexOf('/* ---- 1.86.0 — the stat explorer: insights (end) */', i); return i < 0 || j < 0 ? '' : PAGE.slice(i, j); })(), PAGE1 = INS ? PAGE.replace(INS, () => INS.replace('await claudeJson(SX_IN_SYS,', 'await (SX_IN_SYS,').replace(/\/\*[\s\S]*?\*\//g, ' ')) : PAGE;
 T('n3. it reads nothing of Real, keeps nothing, tells no one: no realGet, bgGet, fetch, GM_*, gs(, askClaude, edgeSend, note(', () => [!/\brealGet|\bbgGet|\bfetch\(|GM_[a-z]+\(|\bgs\(|\bgsOk\(|askClaude|claudeJson|edgeSend|\bnote\(|noteOnce\(/i.test(PAGE1), (PAGE1.match(/\brealGet|\bbgGet|\bfetch\(|GM_[a-z]+\(|\bgs\(|askClaude|edgeSend|\bnote\(/i) || [''])[0]]);
 T('n4. no price words: no odds, price, value or edge on the page', () => [!/\b(odds|price|edge|value bet|\+EV)\b/i.test(txt(PAGE.replace(/^ {2}const SX_IN_(?:BAD|SYS) = .*$/gm, '') /* (1.86.0: the words Claude is told never to write, and the list its answer is held against) */.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').replace(/`/g, ' '))), '']);
-T('n5. the head\'s 🔍 on the phone\'s folded home too (beside 🎯)', () => [/data-act="pickHead" title="Pick games to read">🎯<\/button>\$\{sxPin\(\)\}/.test(SRC) && /⧉<\/button>\$\{sxPin\(\)\}/.test(SRC), '']);
-T('n6. the search bar drawn once in mount (like the find box; 1.81.0: a search form — the glass, the field, ✕, Cancel), routed with the composition guard, fitted, flex:none on a phone', () => [/<form class="sxbar" style="display:none" role="search"[^>]*>[^`]*?<input type="search" data-sx [^`]*?data-act="sxFx"[^`]*?data-act="sxClose"[^`]*?>Cancel<\/button><\/form>/.test(SRC) && /el\.dataset\.sx != null && !e\.isComposing\) sxInput/.test(SRC) && /\[ui\.find, ui\.gl, ui\.wbar, ui\.sxBar(?:, ui\.news)?\]/.test(SRC) /* (1.81.0: the lines of what was told while folded are fitted with them) */ && /ui\.sxBar\.offsetHeight/.test(SRC) && /flex:none/.test(rule('.wrap.ph .sxbar')), '']);
+T('n5. Game · Stats · Lists: three words, each a button, drawn once in mount over the head — and neither 🔍 nor 🎯 in the head any more (1.83.8; until then the two stood in it)', () => { const h = L().nvRowHtml ? L().nvRowHtml() : ''; return [['game', 'stats', 'lists'].every(k => new RegExp(`<button class="nvw" data-act="\\w+" data-nv="${k}">`).test(h)) && />Game<[\s\S]*>Stats<[\s\S]*>Lists</.test(h) && !/data-act="(?:sxOpen|pickHead)"[^>]*>(?:🔍|🎯)</.test(SRC), h.slice(0, 160)]; });
+T('n6. the search bar drawn once in mount (like the find box; 1.81.0: a search form — the glass, the field, ✕, Cancel), routed with the composition guard, fitted, flex:none on a phone', () => [/<form class="sxbar" style="display:none" role="search"[^>]*>[^`]*?<input type="search" data-sx [^`]*?data-act="sxFx"[^`]*?data-act="sxClose"[^`]*?>Cancel<\/button><\/form>/.test(SRC) && /el\.dataset\.sx != null && !e\.isComposing\) sxInput/.test(SRC) && /\[ui\.find, ui\.wbar, ui\.sxBar(?:, ui\.news)?\]/.test(SRC) /* (1.83.8: the games' menu lies over the page and takes no room in it) */ /* (1.81.0: the lines of what was told while folded are fitted with them) */ && /ui\.sxBar\.offsetHeight/.test(SRC) && /flex:none/.test(rule('.wrap.ph .sxbar')), '']);
 T('n7. no text under 12 px in its rules (1.73.0; 11 before)', () => { const bad = rules.filter(([s, b]) => /\.sx/.test(s) && /font-size:\s*([\d.]+)px/.test(b) && +/font-size:\s*([\d.]+)px/.exec(b)[1] < 12); return [!bad.length, bad.map(x => x[0]).join(' | ')]; });
 // (1.71.1, the owner: "Compact vertical margins/padding across the control stack on narrow viewports … without hurting touch targets (>= 36–40px
 //  tap height on interactive controls)" — every control 40 px (the search's result rows 44), the AVG / MED / DIFF / STRK tiles no buttons; was 44 px)
@@ -346,10 +346,10 @@ T('n8. a phone\'s taps 40 px: the pills, the switches, the hit-rate cells, the l
     return [(sn.match(/class="on"/g) || []).length === 1, sn];
   });
   // N6: no dead 🔍 while the no-key panel is ⚙ alone
-  T('rv9. N6: with no key before ⚙\'s first Done the head has no 🔍; with the short view it has', () => {
+  T('rv9. N6: with no key before ⚙\'s first Done the row Game · Stats · Lists isn\'t there; with the short view it is', () => {
     if (!S.setNoKey) return [false, 'no setter'];
-    S.cur.phase = 'nokey'; S.setNoKey(true); const a = S.sxPin(); S.setNoKey(false); const b = S.sxPin(); S.cur.phase = 'idle';
-    return [a === '' && /🔍/.test(b), JSON.stringify([a, b.slice(0, 40)])];
+    S.cur.phase = 'nokey'; S.view.open = true; S.setNoKey(true); const a = S.nvOn(); S.setNoKey(false); const b = S.nvOn(); S.cur.phase = 'idle';
+    return [a === false && b === true, JSON.stringify([a, b])];
   });
 }
 // (the lead's look at the rebuilt previews) a margin's legend: a whole-number spread pushes at its number — never "a 2 margin covers −2"

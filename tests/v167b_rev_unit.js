@@ -8,7 +8,7 @@
 //   b7  the alt lines' combos filed by their chance now (G9's rule); "this list's bar" wherever the list's own bar is meant
 //   b8  "its reading $…" and "This list's readings" only for the list's own readings — never another list's, never one read by hand
 //   b9  Delete lets a reading of the list with Claude run while Undo can bring it back — stopped once it can't
-//   b10 "‹ 🎯" is a way back once: let go when the list (or the shelf) opens or the list closes
+//   b10 the way back to a list (Lists; "‹ 🎯" before 1.83.8) is one, once: let go when the list (or the shelf) opens or the list closes
 //   b11 the picker loads each picked game's readings once a drawing (the cost line and the game's note read the same)
 // The readings are the 1.32 fixtures, built as readingSteps builds them; Real is never asked (no fetch in these checks).
 //   node tests/v167b_rev_unit.js      (RP_FILE=<another copy of the script> runs it against that copy — the base fails its checks)
@@ -189,16 +189,15 @@ const listOf = (id, games, extra = {}) => ({ id, made: NOW - 1000, games, ...ext
     check('…a list you had stopped: Undo brings it back stopped, as it was', !!S.multiGet('m9s') && !!S.multiGet('m9s').stop);
   }
 
-  // ── b10 "‹ 🎯" let go once the list is back ─────────────────────────────────────────────────────────────────────────────────────
+  // ── b10 the way back let go once the list is back ─────────────────────────────────────────────────────────────────────────────────────
   {
     const st = storeOf(), S = L0(st);
     tryV(() => S.multiPut(listOf('m10', [gOf('nba'), gOf('nhl')], { name: 'Ten' })));
     Object.assign(S.view, { open: true, multi: 'm10' });
     click(S, 'multiGo', { k: 'nba:7' });
-    const h0 = tryV(() => S.headHtml(), '');
-    click(S, 'multiChip', { id: 'm10' }); click(S, 'multiClose');
-    const h1 = tryV(() => S.headHtml(), '');
-    check('b10 Open on Real, "‹ 🎯" back to the list, then Done: the head no longer carries "‹ 🎯" for the rest of the night', /‹ 🎯/.test(h0) && !/‹ 🎯/.test(h1) && !S.view.mlBack, { before: /‹ 🎯/.test(h0), after: /‹ 🎯/.test(h1), back: S.view.mlBack });
+    const h0 = S.view.mlBack; click(S, 'pickHead'); const h1 = S.view.multi;
+    click(S, 'multiClose'); click(S, 'pickHead'); const h2 = S.view.multi;
+    check('b10 Open on Real, Lists back to the list, then Done: Lists no longer leads back to it for the rest of the night — it opens Your lists', h0 === 'm10' && h1 === 'm10' && !S.view.mlBack && h2 === S.MULTI_HOME, { h0, h1, h2, back: S.view.mlBack });
     click(S, 'multiOpen', { id: 'm10' }); click(S, 'multiGo', { k: 'nba:7' }); click(S, 'multiHome');
     check('…and "Your lists" opened lets it go too', !S.view.mlBack);
   }

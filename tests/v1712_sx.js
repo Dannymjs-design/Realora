@@ -140,9 +140,9 @@ async function run(B, device) {
     check(`${D} F50: one tap to the other side, the line kept`, flip === true && other.v === tot.v && !!other.h && other.h !== tot.h, other);
     // F23: out of the search by its own ‹ (1.73.0, #42: after "See …" one ‹ is the first side again, the next the panel)
     await go('[data-act="sxClose"]'); const one = await q(r => (r.querySelector('.sxh b') || {}).innerText); check(`${D} #42: ‹ after the other side is the first side, as it was`, one === tot.h, one);
-    await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(400); await go('[data-act="sxOpen"]'); const again = await q(r => (r.querySelector('.sxh b') || {}).innerText); await go('.sxh [data-act="sxClose"]'); // (1.74.0, #30: 🔍 again is the page as it was left, ‹ from it the search)
+    await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(400); await go('[data-act="sxOpen"]'); await q(r => { const f = r.querySelector('[data-sx]'); f.focus(); f.click(); f.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true })); }); await H.until(() => q(r => /last open/.test((r.querySelector('.sxhr') || {}).textContent || '')), 5000); await go('.sxhr [data-act="sxPick"], .sxhr[data-act="sxPick"]'); const again = await q(r => (r.querySelector('.sxh b') || {}).innerText); await go('.sxh [data-act="sxClose"]'); // (1.74.0, #30: the page as it was left, ‹ from it the search; 1.83.8: Stats lands on its first page, and that page is the search field's first row, "last open")
     const bk = await q(r => { const b = r.querySelector('.sxbar [data-act="sxClose"]'); if (!b) return false; b.click(); return true; }); await H.sleep(400);
-    check(`${D} F23: the search has its own ‹, back to the panel; #30: 🔍 opened the page he left first`, again === tot.h && bk && await q(r => !r.querySelector('[data-view="sx"]')), { again, bk });
+    check(`${D} F23: the search has its own ‹, back to the panel; #30: the page he left is one tap under the field`, again === tot.h && bk && await q(r => !r.querySelector('[data-view="sx"]')), { again, bk });
   } catch (e) { errs.push(`${device}: ${String((e && e.stack) || e).split('\n').slice(0, 2).join(' ')}`); }
   errs.push(...(S.errs || []).map(x => `${device}: ${x}`)); await S.close();
 }
