@@ -36342,7 +36342,7 @@ Answer with the JSON object described by the response format.`;
       e.preventDefault(); e.stopPropagation(); popHide();
     }, true);
     root.addEventListener('click', onTap);
-    root.addEventListener('change', e => { bdPress = 0; /* (a list the browser opens itself may never tell of the lift) */ rdTapped(() => onChange(e)); });
+    root.addEventListener('change', e => { bdPress = 0; /* (a list the browser opens itself may never tell of the lift) */ rdTapped(() => onChange(e), e.target); });
     if (ui.sxBar) ui.sxBar.addEventListener('submit', e => { e.preventDefault(); try { sxGoTop(); } catch (x) { note('A tap in the panel failed', x?.message || String(x)); } }); if (ui.sxIn) ui.sxIn.addEventListener('scroll', () => { try { ui.sxUl.scrollLeft = ui.sxIn.scrollLeft; } catch { /* as it stands */ } }, { passive: true }); // (1.81.0: the field's own form, sent by the phone keyboard's "go": no key is listened to)
     root.addEventListener('mouseover', sxHvOn, { passive: true }); root.addEventListener('mousemove', sxPvOn, { passive: true }); root.addEventListener('load', sxAvEv, true); root.addEventListener('error', sxAvEv, true); if (typeof host.addEventListener === 'function') host.addEventListener('mouseleave', sxHvOn, { passive: true }); // (1.78.0: the bar under the pointer; a picture that came, or didn't)
     if (!popDocOn && typeof document.addEventListener === 'function') { popDocOn = true;
@@ -45015,7 +45015,15 @@ Answer with the JSON object described by the response format.`;
   const sxSaved = () => sxSavedAll().filter(x => !x.x).slice(0, SX_SV_MAX);
   function sxSavedAll() {
     let L = []; try { L = gv(SX_SV_KEY, []); } catch { L = []; }
-    return (Array.isArray(L) ? L : []).filter(x => x && (x.k === 'p' || x.k === 't') && SX_SPN[x.sp] && x.id != null && x.n && x.q && typeof x.q === 'object').slice(0, SX_SV_MAX * 2).map(x => { const q = {}; for (const k of SX_SV_Q) { const v = k === 'wo' || k === 'wo2' ? sxSvWo(x.q[k]) : k === 'pch' ? sxSvCh(x.q[k]) : x.q[k]; if (v != null) q[k] = v; } sxPcIn(x); return { ...x, id: String(x.id), q }; });
+    return (Array.isArray(L) ? L : []).filter(x => x && (x.k === 'p' || x.k === 't') && SX_SPN[x.sp] && x.id != null && x.n && x.q && typeof x.q === 'object').slice(0, SX_SV_MAX * 2).map(x => { const q = {}; for (const k of SX_SV_Q) { const v = k === 'wo' || k === 'wo2' ? sxSvWo(x.q[k]) : k === 'pch' ? sxSvCh(x.q[k]) : x.q[k]; if (v != null) q[k] = v; } sxPcIn(x); return sxSvOld({ ...x, id: String(x.id), q }); });
+  }
+  /** (1.83.9) A page kept before 1.83.6, when no side was asked: its side is the one it was kept on, in its own words then ("Over 26.5 PTS") — the number's Over or Under, yes, that side to cover or to win (the only one such a page had) —, never none. One kept with no side since says so itself (ns). */
+  let sxSvOldN = 0; function sxSvOld(x) {
+    const q = x.q; if (x.sd != null || x.ns || q.pg || q.lh || q.stat == null || !/^[ou]$/.test(q.side)) return x; try {
+      const T = x.k === 't', S = sxStatBy(x.sp, x.k, T ? q.lens || 'for' : null, q.stat, x.pos || ''); if (!S || S.key !== q.stat) return x; const W = String(x.w || '').split(', '), cw = q.cw && q.cw !== 'full' ? 1 : 0, kind = S.kind === 'bin' || S.kind === 'spread' ? S.kind : 'n';
+      const m = { old: 1, k: x.k, sp: x.sp, sel: x, card: {}, q, st: S, kind, line: numOk(q.line) ? +q.line : null, part: q.part || 'full', lens: T ? q.lens || 'for' : 'for', ...(cw && W[1] ? { cwl: W[1] } : {}) }, A = sxSvAsk(m); if (!A.B.length) return x;
+      const e = sxSvWith(x, A, A.k === 'n' ? q.side : A.k === 'fin' ? (q.side === 'u' ? 'y' : 'n') : A.k === 'bin' ? (q.side === 'u' ? 'n' : 'y') : x.id, m), fw = W.slice(1 + cw).filter(y => !/^(?:Yes|No)$/.test(y)).join(', '), g = e.gm; if (fw && !e.fw) e.fw = fw.slice(0, 60); if (g && g.f && g.r === '') e.gm = { ...g, r: g.v != null ? sxSvMark(e, g.v, g.lv) : 'x' }; sxSvOldN++; return e;
+    } catch { return x; }
   }
   /** The saved list in a few characters, for the page's signature: how many, and when each was kept (another tab's too). */
   const sxSvSig = () => sxSaved().map(e => `${e.at || 0}.${e.tid || ''}${e.sd != null ? `.${e.sd}.${e.ln ?? ''}` : ''}`).join();
@@ -45117,7 +45125,7 @@ Answer with the JSON object described by the response format.`;
   /** The kept pages looked over with what this tab holds, and what has had its time let go: a row at 5 in the morning after its game was final; one with no game listed for 14 days. Nothing goes while its game's final isn't known. A cleared line of last night stays in the storage one day more, unseen (x), for the main
    *  screen's "Last night". Asked at the main screen's, the search's and the Saved list's draws; it works only where something it goes by has moved. */
   function sxSvTick(now = Date.now()) {
-    const L = sxSavedAll(); if (!L.length) return; const g = cur.game, sn = [Math.floor(now / 30e3), HM.ver, HM.L.size, sxVer, cur.key || '', g ? [g.status, g.awayTeamScore, g.homeTeamScore, cur.finalBox || ''].join() : '', L.map(e => `${e.at}${e.sd ?? ''}${e.ln ?? ''}`).join()].join('|'); if (sn === sxSvSn) return; sxSvSn = sn; const T = hmDay(0, now); let ch = false;
+    const n0 = sxSvOldN, L = sxSavedAll(); if (!L.length) return; const g = cur.game, sn = [Math.floor(now / 30e3), HM.ver, HM.L.size, sxVer, cur.key || '', g ? [g.status, g.awayTeamScore, g.homeTeamScore, cur.finalBox || ''].join() : '', L.map(e => `${e.at}${e.sd ?? ''}${e.ln ?? ''}`).join()].join('|'); if (sn === sxSvSn) return; sxSvSn = sn; const T = hmDay(0, now); let ch = sxSvOldN > n0; /* (an old one's side is kept with it) */
     const K = L.filter(e => {
       if (e.x) { if (sxSvNight(e.gm) >= hmAdd(T, -1)) return true; ch = true; return false; } if (!(+e.fs > 0)) { e.fs = now; ch = true; } if (!(+e.at > 0)) { e.at = sxSvAt(now, L); ch = true; }
       try { if (sxSvBind(e, now)) ch = true; } catch { /* as it was */ }
@@ -48494,8 +48502,71 @@ Answer with the JSON object described by the response format.`;
     if (!rdAt) rdAt = now; if (now - rdAt >= BD_BUSY_MAX) { rdAt = 0; return false; } if (!rdT) rdT = setTimeout(() => { rdT = 0; if (rdAt) render(); }, 40); return true;
   }
   /** What a tap, a choice in a list or a typed letter does (f): its draws never held; the others wait until what it drew is on the screen (200 ms at most). */
-  function rdTapped(f) {
-    rdUp = 0; const d = rdDrew; rdDrew = false; rdOwn++; try { return f(); } finally { rdOwn--; if (rdDrew && typeof requestAnimationFrame === 'function') { rdShow = Date.now() + 200; requestAnimationFrame(() => setTimeout(() => { rdShow = 0; }, 0)); } rdDrew = rdDrew || d; }
+  function rdTapped(f, t) {
+    rdUp = 0; const d = rdDrew, w = rdOwn ? null : mvWas(t); rdDrew = false; rdOwn++;
+    try { return f(); } finally { rdOwn--; const ms = w ? mvPlay(w) : 0; if ((rdDrew || ms) && typeof requestAnimationFrame === 'function') { rdShow = Date.now() + Math.max(200, ms); if (!ms) requestAnimationFrame(() => setTimeout(() => { rdShow = 0; }, 0)); } rdDrew = rdDrew || d; }
+  }
+  /* ---- 1.85.0 — motion. The owner, Dec 24 2026: "For the main page on star explorer or anything else i want it animated making stuff instant looks weird", "And making it animated when entering/switching".
+   * One place, no handler knows of it: what stands on the screen is looked at right before his tap (mvWas) and right after what the tap drew (mvPlay), and the difference arrives: another place from its word's side, a page
+   * deeper from the right and back from the left, a tab's content by the tab's side, the main screen's parts one after another, a fold's rows, a menu, bars growing from their foot, the line going from where it was, a number his tap changed. The page is
+   * drawn first, whole; nothing waits, and a second tap ends what still moves. A draw that comes by itself never moves anything: it isn't a tap. Transform and opacity alone, by the browser's own animations: no class, no rule, nothing in the markup.
+   * It runs with the device's "reduce motion" on, which the owner has on (1.45: "fix it where it works even with that enabled"). MV_ON is the one line that turns all of it off. */
+  const MV_ON = true, MV_OUT = 'cubic-bezier(.2,.8,.2,1)', MV_IO = 'cubic-bezier(.3,0,.2,1)', MV_W = ['game', 'stats', 'lists'];
+  let mvL = [], mvEnd = 0;
+  /** One arrival: e comes from k (a keyframe) to where it stands. o: the point it grows from; ps: its ::after. */
+  function mvGo(e, k, ms, d = 0, ease = MV_OUT, o = '', ps = '') {
+    if (!e || typeof e.animate !== 'function') return; const K = o ? [{ ...k, transformOrigin: o }, { transform: 'none', opacity: 1, transformOrigin: o }] : [{ ...k, offset: 0 }];
+    try { mvL.push(e.animate(K, { duration: ms, delay: d, easing: ease, fill: 'backwards', ...(ps ? { pseudoElement: ps } : {}) })); mvEnd = Math.max(mvEnd, ms + d); } catch { /* it stands there already */ }
+  }
+  const mvCh = () => { const c = ui.body.querySelector('[data-sxp="ch"]'), y = q => { const e = c.querySelector(q); return e ? +e.getAttribute('y1') : null; }; return c ? { bars: [...c.querySelectorAll('.sxc rect:is(.bo,.bu,.bg,.ct,.gb)')].map(e => +e.getAttribute('height')), y: y('.th'), z: y('.z') } : null; };
+  /** The same games' numbers: as many bars, each as high against the highest (another line may move the scale, and the bars a pixel aside). */
+  const mvSame = (a, b) => { const p = Math.max(1, ...a), q = Math.max(1, ...b); return a.length === b.length && a.every((x, i) => Math.abs(x / p - b[i] / q) < 0.03); };
+  const mvNums = () => [...ui.body.querySelectorAll('[data-sxp="an"] b,[data-sxp="kp"] button :is(b,small,em)')].map(e => [e, e.textContent]);
+  /** The place in view → k, its page; dep, how deep in its word it lies; tab, which of a page's own pages. */
+  function mvAt() {
+    const p = nvPg(), q = view.sx, one = p === 'sx' && q.sel && (q.mode === 'p' || q.mode === 't'), g = p === 'game', on = g || one ? ui.body.querySelector(g ? '.tabs>.on' : '.sxpv>.on') : null;
+    return { open: !!view.open, w: MV_W.indexOf(nvPlace()), k: g ? `game|${cur.key || ''}` : one ? `sx|${q.sel.k}|${q.sel.sp}|${q.sel.id}` : p === 'sx' && q.mode === 'saved' ? 'sx|saved' : p, dep: g || (p === 'sx' && !one && q.mode !== 'saved') || p === `multi|${MULTI_HOME}` ? 0 : p === 'sx' ? Math.max(1, (q.back2 || []).length + (one ? 1 : 0)) : p === 'pick' || /^multi/.test(p) ? 1 : 9, tab: on ? on.textContent : '', hm: p === 'sx' && hmShown(), gm: !!(view.gm || view.slotsOpen), cal: !!(q && q.cal), one: !!one };
+  }
+  const mvTog = t => `[data-act="${t.dataset.act}"]${['k', 'v', 'g', 'i'].filter(k => t.dataset[k] != null).map(k => `[data-${k}="${CSS_ESC(t.dataset[k])}"]`).join('')}[aria-expanded="true"]`, CSS_ESC = x => String(x).replace(/["\\]/g, '\\$&');
+  const mvTxt = e => String(e.innerText || '').replace(/\s+/g, ''); // (what can be seen of it: the page holds words the look has folded away)
+  function mvWas(t) {
+    if (!MV_ON || !ui || !ui.body || typeof ui.body.animate !== 'function' || !root) return null;
+    try {
+      const w = mvAt(), B = ui.body, u = ui.nv && ui.nv.querySelector('.nvw.on'), o = t && t.parentElement && [...t.parentElement.children].find(e => e !== t && e.dataset.act === t.dataset.act && e.matches('.on,[aria-pressed="true"]')); w.at = Date.now(); if (t && t.dataset.act === 'tile') w.tile = 1; if (u) w.u = [u.offsetLeft + u.offsetWidth / 2, u.offsetWidth - 24];
+      if (o) w.dx = t.getBoundingClientRect().left < o.getBoundingClientRect().left ? -12 : 12; if (t && B.contains(t)) { w.i = [...B.children].findIndex(e => e.contains(t)); const s = t.closest('[data-hmp]'); if (s) w.hs = s.dataset.hmp; if (t.getAttribute('aria-expanded') === 'false') { w.tog = mvTog(t); w.txt = mvTxt(B); } } else w.i = -1;
+      if (w.hm) w.sec = new Map([...B.querySelectorAll('[data-hmp]')].map(e => [e.dataset.hmp, e.innerHTML.length + (e.textContent || '')])); if (w.one) { w.ch = mvCh(); w.nm = mvNums(); } return w;
+    } catch { return null; }
+  }
+  /** What his tap changed, played in → how long it runs (a draw nobody tapped for waits that long: rdHold). */
+  function mvPlay(w) {
+    mvEnd = 0; try {
+      const n = mvAt(), B = ui.body, page = n.k !== w.k || (n.open && !w.open); if (!n.open) return 0;
+      const seen = (L, m) => { const b = B.getBoundingClientRect().bottom, out = []; for (const e of L) { const r = e.getBoundingClientRect(); if (r.top > b || out.length >= m) break; if (r.height > 0) out.push(e); } return out; }, stop = () => { for (const a of mvL) try { a.cancel(); } catch { /* over */ } mvL = []; };
+      const u = ui.nv && ui.nv.querySelector('.nvw.on'); if (w.u && u && n.w !== w.w) { stop(); const r = u.offsetWidth - 24; mvGo(u, { transform: `translateX(${w.u[0] - u.offsetLeft - u.offsetWidth / 2}px) scaleX(${w.u[1] / r})` }, 180, 0, MV_IO, '', '::after'); }
+      if (page) {
+        if (n.w === w.w) stop(); const side = n.w >= 0 && w.w >= 0 && n.w !== w.w ? Math.sign(n.w - w.w) : n.dep < w.dep ? -1 : 1, back = side < 0 && !(n.w >= 0 && w.w >= 0 && n.w !== w.w);
+        if (n.hm && n.w !== w.w || !w.open) seen(n.hm ? B.querySelectorAll('[data-hmp]') : B.children, 8).forEach((e, i) => mvGo(e, { transform: 'translateY(8px)', opacity: 0 }, 200, Math.min(160, 40 * i)));
+        else mvGo(B, { transform: `translateX(${back ? -20 : 28 * side}px)`, opacity: back ? 0.5 : 0.4 }, back ? 180 : 220); if (ui.head && w.open) mvGo(ui.head, { opacity: 0.4 }, 120);
+      } else if (n.gm && !w.gm) { stop(); const m = [ui.gl, ui.lksw && ui.lksw.querySelector('.rds')].find(e => e && e.offsetHeight); mvGo(m, { transform: 'scale(.94)', opacity: 0 }, 140, 0, MV_OUT, m === ui.gl ? '0 0' : '100% 0'); mvGo(ui.gmx, { opacity: 0 }, 140); }
+      else if (n.cal && !w.cal && ui.sk) { stop(); mvGo(ui.sk.querySelector('.sdc'), phoneIs ? { transform: 'translateY(100%)' } : { transform: 'translateX(24px)', opacity: 0 }, phoneIs ? 240 : 220); mvGo(ui.sk.querySelector('.sdk'), { opacity: 0 }, 200); }
+      else if (w.tog) { // (a fold: only what wasn't on the page before)
+        let e = B.querySelector(w.tog), L = []; for (; e && e !== B && !L.length; e = e.parentElement) { const S = []; for (let x = e.nextElementSibling; x; x = x.nextElementSibling) S.push(x); L = seen(S, 12).filter(x => { const y = mvTxt(x); return y && !w.txt.includes(y); }); }
+        for (const x of L) mvGo(x, { transform: 'translateY(-6px)', opacity: 0 }, 160);
+      } else if (n.tab !== w.tab) { stop(); if (n.one) for (const e of seen([...B.querySelectorAll('[data-sxp]')].filter(x => x.dataset.sxp !== 'hd' && !x.querySelector('[data-sxp],.sxpv')), 9)) mvGo(e, { transform: `translateX(${w.dx || 12}px)`, opacity: 0.4 }, 160); else if (w.i >= 0) for (const e of seen([...B.children].slice(w.i + 1), 14)) mvGo(e, { transform: `translateX(${w.dx || 12}px)`, opacity: 0.4 }, 160); }
+      else if (n.hm && w.hs) { if (w.dx) for (const e of seen([...B.querySelectorAll('[data-hmp]')].filter(x => x.dataset.hmp !== w.hs && w.sec.get(x.dataset.hmp) !== x.innerHTML.length + (x.textContent || '')), 8)) mvGo(e, { transform: `translateX(${w.dx}px)`, opacity: 0.4 }, 160); }
+      else if (w.tile) mvGo(B.querySelector('.headline>.tile:not(.lkoff)'), { transform: w.dx ? `translateX(${w.dx}px)` : 'translateY(-6px)', opacity: w.dx ? 0.4 : 0 }, 160);
+      else if (w.dx && !n.one && rdDrew) { if (w.i >= 0) for (const e of seen([...B.children].slice(w.i + 1), 14)) mvGo(e, { transform: `translateX(${w.dx}px)`, opacity: 0.4 }, 160); else mvGo(B, { transform: `translateX(${w.dx}px)`, opacity: 0.4 }, 160); } // (Pre-game | Live stands over the page: all of it)
+      if (n.one) mvChart(page ? null : w.ch, mvCh()); if (n.one && w.nm && !page && n.tab === w.tab) { const N = mvNums(); if (N.length === w.nm.length) N.forEach(([e, x], i) => { const y = w.nm[i][1]; if (x !== y) mvGo(e, { transform: `translateY(${parseFloat(x) < parseFloat(y) ? -4 : 4}px)`, opacity: 0.35 }, 120); }); }
+    } catch { /* drawn, and still */ }
+    return mvEnd;
+  }
+  /** The explorer's chart: other games or another number, and its bars grow from the foot they stand on, the oldest first; the same bars and another line, and the line goes there. */
+  function mvChart(a, b) {
+    if (!b || !b.bars.length) return; const c = ui.body.querySelector('[data-sxp="ch"]');
+    if (!a || !mvSame(a.bars, b.bars)) {
+      const E = [...c.querySelectorAll('.sxc :is(rect:is(.bo,.bu,.bg,.ct,.gb),path:is(.sh,.sl))')], x = e => Math.round(parseFloat(e.getAttribute('x') || (e.getAttribute('d') || '').slice(1)) || 0), X = [...new Set(E.map(x))].sort((p, q) => p - q), z = b.z || 0, k = { transform: `translateY(${z * 0.95}px) scaleY(.05)`, opacity: 0.5 };
+      for (const e of E) mvGo(e, k, 200, X.length > 34 ? 0 : Math.min(114, 6 * X.indexOf(x(e)))); for (const e of c.querySelectorAll('.sxc :is(.vb,.v,.sg,.gv)')) mvGo(e, { opacity: 0 }, 120, 160);
+    } else if (a.y != null && b.y != null && a.y !== b.y) for (const e of c.querySelectorAll('.th,.thb,.tpt,.tpb')) mvGo(e, { transform: `translateY(${a.y - b.y}px)` }, 160, 0, MV_IO);
   }
   /** (1.70.2) One render is one frame: the clock shown as it began (lbHeld) holds for every card it draws — lbShownNow. */
   function renderNow() { if (rdHold()) return; const h = lbHeld; if (!h) lbHeld = lbShownNow(); try { glRoScope(renderNow0); } finally { lbHeld = h; } } // (1.70.5: glRoScope — the games index read once a drawing)
@@ -49712,7 +49783,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** What is asked as a page is kept → { k: 'n' over or under | 'fin' a finishing place | 'bin' yes or no | 'spread' | 'win' | 'win3' with a draw | '' nothing to pick, ln: the number, B: [[the side, its words, its number], …], o: the other side }. */
   function sxSvAsk(m) {
-    const st = m.st, key = st && st.key, no = { k: '', B: [], ln: null, o: null }; if (!st || m.pf || m.plain || m.lh) return no; const c = m.card || {}, T = m.k === 't' && !SX_SOLO.has(m.sp), own = String(m.sel.id), me = String(c.key || m.sel.key || clip(c.n || m.sel.n || '', 8)), o = T ? sxRiv(m) : null, ok = o ? String(o.key || clip(o.n, 8)) : '', oid = o ? String(o.id) : 'u';
+    const st = m.st, key = st && st.key, no = { k: '', B: [], ln: null, o: null }; if (!st || m.pf || m.plain || m.lh) return no; const c = m.card || {}, T = m.k === 't' && !SX_SOLO.has(m.sp), own = String(m.sel.id), me = String(c.key || m.sel.key || clip(c.n || m.sel.n || '', 8)), o = T && !m.old /* (whom an old one was against isn't known) */ ? sxRiv(m) : null, ok = o ? String(o.key || clip(o.n, 8)) : '', oid = o ? String(o.id) : 'u';
     if (m.kind === 'bin' && T && /^(?:win|wrg)$/.test(key)) { const w3 = key === 'wrg' || m.sp === 'soccer' || (m.sp === 'nhl' && !/^(?:full|so)$/.test(m.part)); return { k: w3 ? 'win3' : 'win', ln: null, o, B: [[own, me], ...(w3 ? [['d', m.part === 'ot' ? 'Shoot-out' : 'Draw']] : []), [oid, ok || `Not ${me}`]] }; }
     if (m.kind === 'bin') return { k: 'bin', ln: null, o: null, B: [['y', 'Yes'], ['n', 'No']] }; if (!sxOk(m.line)) return no; const ln = +m.line;
     if (m.kind === 'spread') return { k: 'spread', ln, o, B: [[own, `${me} ${sxLnW(st, ln)}`, ln], [oid, `${ok || 'Other side'} ${sxLnW(st, -ln || 0)}`, -ln || 0]] };
@@ -51986,7 +52057,7 @@ Answer with the JSON object described by the response format.`;
   let tapUp = 0, tapHold = 0;
   function onTap(e) {
     const up = tapUp && e.timeStamp - tapUp < 1000 ? tapUp : e.timeStamp, el = tapOf(e.target), d = (el && el.dataset) || {}; tapUp = 0;
-    try { rdTapped(() => onClick(e)); } finally {
+    try { rdTapped(() => onClick(e), el); } finally {
       tapHold = Date.now() + 120;
       if (el && up > 0 && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(() => { const t = slowNow() - up; if (t > 100 && t < 5000) slowTap(d.act || (d.tab ? 'tab' : d.which ? 'reading' : 'other'), t); }, 0));
     }
@@ -56227,7 +56298,7 @@ Answer with the JSON object described by the response format.`;
     svg{display:block}.r{position:absolute;left:50%;top:5px;margin-left:-17px}.d{position:absolute;top:9px;left:25px;width:8px;height:8px;border-radius:50%;background:var(--main);box-shadow:0 0 0 2px var(--gap)}.d.lv{background:#34d17a}.d.al{background:#f4c044}
     .l{display:none;position:absolute;left:48px;top:8px;box-sizing:border-box;height:28px;max-width:min(380px,calc(100vw - 130px));padding:0 10px;border-radius:6px;background:var(--ink);color:var(--bg);font:700 12px/28px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;z-index:2;box-shadow:0 2px 5px rgba(0,0,0,.3)}.b:focus-visible .l{display:block}@media(hover:hover){.b:hover .l{display:block}}`;
   /** Open ⇄ folded: the head's tap and the button's. */
-  function panelFlip() { const on = !view.open, st = on && (cur.offPage || phoneHomeNow()) ? icState().st : '-'; view.open = on; settings.open = view.open; saveSettings(); if (!st && !view.sx && !view.settings && canRead() && keyAny()) { hmHomeAt = true; sxStart(); } else render(); projWake(); } // (1.81.0: no game on the page and nothing the button had to tell — the main screen; else as it was left)
+  function panelFlip() { rdTapped(() => { const on = !view.open, st = on && (cur.offPage || phoneHomeNow()) ? icState().st : '-'; view.open = on; settings.open = view.open; saveSettings(); if (!st && !view.sx && !view.settings && canRead() && keyAny()) { hmHomeAt = true; sxStart(); } else render(); projWake(); }); } // (1.81.0: no game on the page and nothing the button had to tell — the main screen; else as it was left)
   /** Three solid bars and the line through them, in one colour; the gap round the line is the ground's (--gap). */
   const icGlyph = z => `<svg width="${z}" height="${z}" viewBox="0 0 22 22" aria-hidden="true"><g fill="currentColor"><rect x="2" y="9" width="5" height="11" rx="1.3"/><rect x="8.5" y="2.5" width="5" height="17.5" rx="1.3"/><rect x="15" y="6" width="5" height="14" rx="1.3"/></g><rect y="12.6" width="22" height="3.8" style="fill:var(--gap)"/><rect y="13.6" width="22" height="1.8" rx=".9" fill="currentColor"/></svg>`;
   const icRing = (z, r, w, share, back, front, cls) => { const L = 2 * Math.PI * r; return `<svg class="${cls}" width="${z}" height="${z}" viewBox="0 0 ${z} ${z}" aria-hidden="true"><circle cx="${z / 2}" cy="${z / 2}" r="${r}" fill="none" style="stroke:${back}" stroke-width="${w}"/>${share > 0 ? `<circle cx="${z / 2}" cy="${z / 2}" r="${r}" fill="none" style="stroke:${front}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${(L * Math.min(0.94, share)).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 ${z / 2} ${z / 2})"/>` : ''}</svg>`; }; // (never closed while it is still being made)
