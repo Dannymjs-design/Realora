@@ -255,9 +255,9 @@ V('home-live', 'hm', '(1.81.0) Games on: the scores, his saved lines in play wit
 V('home-filter', 'hm', '(1.81.0) The filter open: who, the order, the stat, long runs.', true);
 V('home-long', 'hm', '(1.81.0) "Long runs" picked: those lines alone, what stands behind each, and the count of whether such runs lasted.', true);
 V('home-game', 'hm', '(1.81.0) One game picked: its two sides and all their lines.', true);
-V('home-tomorrow', 'hm', '(1.85.0) Tomorrow, opened by its chip: its games, its lines, what is known of who is out.');
-V('home-ours', 'hm', '(1.85.0) The day after tomorrow: Real has no numbers yet, so every line is the panel\'s own, said so.');
-V('home-soon', 'hm', '(1.85.0) Nine minutes before the first game: its tile counts by the second; the strip moved on to tomorrow\'s games.');
+V('home-tomorrow', 'hm', '(1.83.4) Tomorrow, opened by its chip: its games, its lines, what is known of who is out.');
+V('home-ours', 'hm', '(1.83.4) The day after tomorrow: Real has no numbers yet, so every line is the panel\'s own, said so.');
+V('home-soon', 'hm', '(1.83.4) Nine minutes before the first game: its tile counts by the second; the strip moved on to tomorrow\'s games.');
 V('home-quiet', 'hm', '(1.81.0) A day with no game: his saved lines\' next games, last night, when the next games are.', true);
 V('home-search', 'hm', '(1.81.0) The field tapped: tonight\'s games off the same list, the saved pages.', true);
 V('home-behind', 'hm', '(1.81.0) A line on a long run opened: the chart\'s page says it is one, and what was behind it.', true);

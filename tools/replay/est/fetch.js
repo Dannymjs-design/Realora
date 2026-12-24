@@ -1,4 +1,4 @@
-// tools/replay/est/fetch.js — (1.85.0) every player's box line of a season, from Real's bulk list, kept in WORK/est/data. Signed out, GET only, one read
+// tools/replay/est/fetch.js — (1.83.4) every player's box line of a season, from Real's bulk list, kept in WORK/est/data. Signed out, GET only, one read
 // at a time, 1.8 s after the last one ended; the page's own headers borrowed in memory (never printed, never saved) and its own reads cut off. A 403 or a
 // 429 stops it for good (WORK/est/count.json says so). A read already kept is never asked again.
 //   WORK=/path/outside node tools/replay/est/fetch.js <sport> <from> <to> <days a read> [--max=130] [--dry]

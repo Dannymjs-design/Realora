@@ -1,4 +1,4 @@
-// 1.85.0 — the main screen's rows: the projection and which side of the line it is on, for players and sides, and a line of ours where Real gives none.
+// 1.83.4 — the main screen's rows: the projection and which side of the line it is on, for players and sides, and a line of ours where Real gives none.
 // The owner, Dec 24 2026: "On the main screen when its saying 6 of 10 over is that the lean/projection? I want the projection/lean on the same players card if its not and on the teams if they already show it then make it more noticeable thats it",
 // "Anything with no line i want it to come up with a line . Since there is no books realora looks at it would have to make a line it thinks they would put it as".
 //  1. a player's row;  2. a line of ours, and where it never goes;  3. the sides: whose number, how far off before it says a side, that opening the game never turns one round;  4. the league tables: how many reads, when, one that fails;  5. a game that is on, and one that is over;  6. the foot, the tests' word on it, the screen's parts.
