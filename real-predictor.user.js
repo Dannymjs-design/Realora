@@ -19334,7 +19334,7 @@ Answer with the JSON object described by the response format.`;
     .wch { flex: none; margin-left: 6px; width: 22px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid var(--line); background: var(--card2); color: var(--dim); font: inherit; font-size: 13px; line-height: 1; cursor: pointer; } .wch:hover { color: var(--txt); border-color: var(--acc); }
     .wbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line2); background: var(--bg); } .wbar .wbl { font-weight: 600; } .wbar input { width: 88px; margin: 0; padding: 7px 10px; } .wbar .wmsg { flex-basis: 100%; }
     .wat { margin: 0 0 14px; } .wat>.h { margin: 0 2px 8px; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--txt); } .wat>.h>.dim { display: block; font-size: 12.5px; line-height: 18px; font-weight: 450; } .wcard { margin: 0 0 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); } .wh { display: flex; align-items: center; gap: 10px; } .wh .lbl { flex: 1; font-size: 14px; line-height: 20px; } .wh>.lbl>:is(.dim,.badge2) { font-size: 12.5px; } .wx { flex: none; width: 36px; height: 36px; padding: 0; background: none; border: 1px solid var(--line); border-radius: 10px; color: var(--dim); cursor: pointer; font: inherit; font-size: 18px; } .wx:hover { color: var(--bad); }
-    .wrk, .wcht { font-size: 12.5px; margin-top: 8px; line-height: 18px; }
+    .wrk>:is([data-wrn],[data-wrt]){color:var(--txt)} .wrk, .wcht { font-size: 12.5px; margin-top: 8px; line-height: 18px; }
     .heat { flex: none; margin-left: 6px; color: var(--warn, #e0a030); font-size: 12px; line-height: 22px; cursor: help; } .heat.h-for { color: var(--ok); } .heat.h-against { color: var(--bad); } .chatv .wrow { margin: 3px 0; } .find .fc button.fch-for.on { border-color: var(--ok); } .find .fc button.fch-against.on { border-color: var(--bad); } .spk { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; color: var(--dim); } .spk svg { color: var(--acc); }
     .rdi { background: none; border: 1px solid var(--line2); color: var(--dim); font: inherit; font-size: 12px; padding: 1px 7px; border-radius: 999px; cursor: pointer; margin-left: 4px; } .rdi.on, .rdi:hover { color: var(--txt); } .sw.rds { margin-left: 4px; }
     .rstrip{margin:0 0 10px}.rstrip:not(:has(button+button)){display:none}  .sw button.on .dim, .sw button.on .lmn { color: #fff; opacity: 1; } /* (1.70.10 a: a13) */
@@ -27327,11 +27327,12 @@ Answer with the JSON object described by the response format.`;
       const by = {}; for (const [list, isP] of [[sorted(R.pred.team_picks || []).show, false], [sorted(R.pred.player_props || []).show, true]]) for (const t of list) { const s = osLean(t); if (s && now[s] != null) (by[s] ||= []).push(isP ? `${t.player} ${t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`}` : ky(pickShown(t.market, t.promoted ? t.alt_pick : t.pick, nm), R)); }
       const word = s => ky(osWords(s, +O.q[s], nm, sp), R), was = s => (O.p && Number.isFinite(+O.p[s]) ? ` (${Math.round(+O.p[s])}% before the game)` : '');
       const say = s => { const v = now[s]; return v === 'came' ? '<b>already here</b>' : v === 'gone' ? '<b>off the table</b>' : `<span class="${confClass(100 - v)}">${v}%</span> now${esc(was(s))}`; };
-      const brief = (s, w, h, tail) => { const k = `z:os:${s}`, on = exOn(k), v = now[s]; if (on) opn = true; return [`<button class="lkos" data-act="exFold" data-k="${k}" aria-expanded="${on}"><b>${w ? '⚠ ' : ''}${h} ${esc(word(s))}</b> <span>${v === 'came' ? 'already here' : v === 'gone' ? 'off the table' : `<b>${v}%</b> now${was(s) ? ` (${Math.round(+O.p[s])}% before)` : ''}`} · ${tail} <i>${on ? '▾' : '▸'}</i></span></button>`, on ? '' : ' class="lkoff"']; }; let opn = false; const lo = v => v === 'gone' || v < 10; /* (1.85.0: a script that has nearly gone is said under the picks — .lklo, lkFirst) */ // (1.82.0: a script on one line — which way the picks lean on it kept —, its whole sentence and the picks' names under it at a tap)
+      const brief = (s, w, h, n) => { const k = `z:os:${s}`, on = exOn(k), v = now[s], W = `<b>${esc(word(s))}</b>`, N = `${n} pick${n === 1 ? '' : 's'}`, L = `${N} likely lose${n === 1 ? 's' : ''}`; if (on) opn = true; // (1.85.0, the critique's finding 12: "If LKP win by 12+ · 6% now (26% before) · 2 picks need it not to" took translating; the chance before the game is in the sentence under it)
+        return [`<button class="lkos" data-act="exFold" data-k="${k}" aria-expanded="${on}">${w ? '⚠ ' : ''}<span>${!n ? `${h} ${W}${Number.isFinite(v) ? ` (<b>${v}%</b> now)` : ', already here'}, no pick is hurt by it` : v === 'came' ? `${W}, already here: ${L}` : v === 'gone' ? `${W}: off the table now, good for ${N}` : `${L} if ${W} (<b>${v}%</b> now)`} <i>${on ? '▾' : '▸'}</i></span></button>`, on ? '' : ' class="lkoff"']; }; let opn = false; const lo = v => v === 'gone' || v < 10; /* (1.85.0: a script that has nearly gone is said under the picks — .lklo, lkFirst) */ // (1.82.0: a script on one line — which way the picks lean on it kept —, its whole sentence and the picks' names under it at a tap)
       const lines = []; let warn = false; // (1.70.7 F22: the alarm frame only when a script the picks lean on has risen — "⚠" —, else a calm one)
-      for (const s of Object.keys(by).sort((x, y) => (by[y].length - by[x].length) || x.localeCompare(y)).slice(0, 2)) { const L = by[s], v = now[s], w = v !== 'gone' && (v === 'came' || v >= 50); if (w) warn = true; const [bt, off] = brief(s, w, 'If', `${L.length} pick${L.length === 1 ? ' needs' : 's need'} it not to`); lines.push(`${lo(v) ? '<i class="lklo"></i>' : ''}${bt}<span${off}>${w ? '⚠ ' : ''}If <b>${esc(word(s))}</b>: ${say(s)} — ${L.length} pre-game pick${L.length === 1 ? ' leans' : 's lean'} on it not coming (${esc(L.slice(0, 3).join(', '))}${L.length > 3 ? ` +${L.length - 3} more` : ''})</span>`); }
+      for (const s of Object.keys(by).sort((x, y) => (by[y].length - by[x].length) || x.localeCompare(y)).slice(0, 2)) { const L = by[s], v = now[s], w = v !== 'gone' && (v === 'came' || v >= 50); if (w) warn = true; const [bt, off] = brief(s, w, 'If', L.length); lines.push(`${lo(v) ? '<i class="lklo"></i>' : ''}${bt}<span${off}>${w ? '⚠ ' : ''}If <b>${esc(word(s))}</b>: ${say(s)} — ${L.length} pre-game pick${L.length === 1 ? ' leans' : 's lean'} on it not coming (${esc(L.slice(0, 3).join(', '))}${L.length > 3 ? ` +${L.length - 3} more` : ''})</span>`); }
       const head = Object.keys(now).filter(s => now[s] === 'came' || (Number.isFinite(now[s]) && now[s] >= 50)).sort((x, y) => (now[y] === 'came' ? 101 : now[y]) - (now[x] === 'came' ? 101 : now[x]))[0];
-      if (head && !by[head]) { const [bt, off] = brief(head, false, 'Heading for', 'no pick leans on it'); lines.push(`${bt}<span${off}>Heading for <b>${esc(word(head))}</b>: ${say(head)} — none of the pre-game picks lean on it</span>`); }
+      if (head && !by[head]) { const [bt, off] = brief(head, false, 'Heading for', 0); lines.push(`${bt}<span${off}>Heading for <b>${esc(word(head))}</b>: ${say(head)} — none of the pre-game picks lean on it</span>`); }
       if (!lines.length) return '';
       return `<div class="oscall osnow${warn ? '' : ' calm'}" title="The pre-game reading's four game scripts, each priced now by the newest reading's numbers as the tiles price a line (the score and the time left in) — no price, no request. A pick leans on a script when, in the games that go that way, it wins under ${OS_FRAG}% of the time."><b${opn ? '' : ' class="lkoff"'}>Game scripts now</b>${lines.join('')}</div>`;
     } catch { return ''; }
@@ -33333,7 +33334,7 @@ Answer with the JSON object described by the response format.`;
   /** The main risk's last 15 minutes as a small line: where it started, where it is, and which way. */
   function sparkHtml(hist, now = Date.now()) {
     const pts = (hist || []).filter(h => Array.isArray(h) && now - h[0] <= WATCH_HIST + 1000 && Number.isFinite(+h[2]));
-    if (pts.length < 2) return '<span class="spk dim">its line over the last 15 minutes draws as the game runs</span>';
+    if (pts.length < 2) return '<span class="spk dim" title="its line over the last 15 minutes draws as the game runs"></span>'; // (1.85.0, the critique's finding 11: no help to a decision, so said in its title)
     const W = 96, H = 22, lo0 = Math.min(...pts.map(p => +p[2])), hi0 = Math.max(...pts.map(p => +p[2])), span = Math.max(8, hi0 - lo0), lo = (lo0 + hi0) / 2 - span / 2;
     const t0 = Math.min(pts[0][0], now - WATCH_HIST), x = t => ((t - t0) / Math.max(1, now - t0)) * (W - 4) + 2, y = v => H - 2 - ((v - lo) / span) * (H - 4);
     const line = pts.map(p => `${x(p[0]).toFixed(1)},${y(+p[2]).toFixed(1)}`).join(' '), last = pts[pts.length - 1], d = Math.round(+last[2] - +pts[0][2]), mins = Math.max(1, Math.round((now - pts[0][0]) / 60000));
@@ -34487,7 +34488,7 @@ Answer with the JSON object described by the response format.`;
       const pdone = prov && n && n.done ? n.done : null; // (provisional: how Real's last live box has it)
       const c = !w.done && n && n.c != null ? n.c : null;
       const head = `<div class="wh"><span class="lbl">${isProp ? `<b>${esc(w.row.player)}</b> <span class="dim">${esc(w.row.market)}</span>` : `<span class="dim">${esc(ky(w.row.market, rec))}</span>`} <b>${esc(watchTxt(w, rec))}</b> <span class="badge2">your line</span></span>${w.done ? `<span class="conf">${stateMark(w.done)}${doneWord(w.done)}</span>` : pdone ? `<span class="conf dim" title="From Real's last live box — its final box settles it">${stateMark(pdone)}${doneWord(pdone)} · provisional</span>` : c != null ? `<span class="conf ${confClass(c)}" data-wc>${c}%</span>` : '<span class="conf dim">—</span>'}<button class="wx" data-act="unwatch" data-wid="${esc(w.id)}" aria-label="Stop watching" title="Stop watching">×</button></div>`;
-      const made = `<div class="why dim">${Number.isFinite(+w.c0) ? `${w.c0}% when you added it` : 'added'} · from the ${n && n.st && n.st.pn && n.st.by ? `newest reading's numbers (${esc(pnName(n.st.by))})` : `${esc(readingName(rec))} reading's numbers`}${n && n.l2 ? ` · the second learner moves it ${n.l2 > 0 ? '+' : ''}${n.l2}` : ''}</div>`;
+      const made = `<div class="why dim"${n && n.l2 ? ` title="the second learner moves it ${n.l2 > 0 ? '+' : ''}${n.l2}"` : ''}>${Number.isFinite(+w.c0) ? `${w.c0}% when you added it` : 'added'} · from the ${n && n.st && n.st.pn && n.st.by ? `newest reading's numbers (${esc(pnName(n.st.by))})` : `${esc(readingName(rec))} reading's numbers`}</div>`;
       const trk = n && n.st ? trackHtml(w.row, isProp, rec, n.st) : '';
       const R = c != null ? watchRisk(w, rec, c) : null;
       const rk = R ? `<div class="wrk"><b>Main risk</b>${R.name ? `<span class="rkc">:</span> <span data-wrn class="${confClass(100 - R.happen)}">${esc(rkName(ky(R.name, rec), rec))}</span> —` : ':'} <span data-wrt class="rkt ${confClass(100 - R.happen)}">${esc(ky(R.txt, rec))}</span> — <b data-wr class="${confClass(100 - R.happen)}">${R.happen}%</b> it happens <span data-ws>${sparkHtml(w.hist, now)}</span></div>` : '';
@@ -50951,7 +50952,7 @@ Answer with the JSON object described by the response format.`;
     el.classList.add('lkc'); el.style.setProperty('--p', m[1]); const s = n.splitText(n.data.length - 1), e = lkE('', 'small'); s.replaceWith(e); e.append(s); return true;
   }
   /** A copy of the page for the watch log, with the look out of its words: none of its pictures' letters, of the cells that repeat a tile or of its own buttons, and a space wherever it set two things apart. */
-  function lkPlain(b) { for (const e of b.querySelectorAll('.lkq')) e.textContent = lkK(e, 'lkx')?.textContent || ''; for (const e of b.querySelectorAll('.lkbd,.lkfk,.lkos,.lkms,.lkmb,.lkwl,.lkln,.lkrx,.lkm,.lkmore,.lksee,.lkn0,.lkd2,.lkwn,.lkn,.lks3:not(.lkpk),.sxav')) e.remove(); for (const e of b.querySelectorAll('[class*="lk"]')) { e.before(' '); e.after(' '); } }
+  function lkPlain(b) { for (const e of b.querySelectorAll('.lkq')) e.textContent = lkK(e, 'lkx')?.textContent || ''; for (const e of b.querySelectorAll('.lkbd,.lkfk,.lkos,.lkms,.lkmb,.lkwl,.lkln,.lkrx,.lkhw,.lkdv,.lkm,.lkmore,.lksee,.lkn0,.lkd2,.lkwn,.lkn,.lks3:not(.lkpk),.sxav')) e.remove(); for (const e of b.querySelectorAll('[class*="lk"]')) { e.before(' '); e.after(' '); } }
   /** An element's own child of a class. */
   const lkK = (e, c) => { for (let x = e && e.firstElementChild; x; x = x.nextElementSibling) if (x.classList.contains(c)) return x; return null; };
   const LK_MARK = { won: '✓', lost: '✗', push: '=', void: '–' };
@@ -51092,6 +51093,23 @@ Answer with the JSON object described by the response format.`;
     if (!s.firstChild) s.textContent = l ? `leans ${l[1]}` : r ? (/^a coin flip/.test(r[1]) ? 'was a coin flip' : r[1] === `${nm} ${f.textContent}` ? '' : `was ${r[1]}`) : T; // (1.85.0: "was" only when it moved)
     return b;
   }
+  /** "Needs 68 in 18m · easier than usual" (1.85.0, the critique's finding 12: "0.81× normal" took translating): the pace a line needs against the reading's own, in words; the figure stays in the page, in its title, and on the bar's own card ("Pace"). Kept in step as the ticker writes the figure. */
+  let lkNvs = [];
+  function lkPaces(B) {
+    lkNvs = []; for (const r of B.querySelectorAll('.nvr')) { const x = r.querySelector('.nvx'), v = r.parentNode, w = lkE('nwr lkhw', 'span'); if (!x || !v) continue; const o = lkE('lkx', 'i'); o.append(...r.childNodes); r.append(o, ' · ', w); lkNvs.push({ x, w, v, u: /^\s*Room for/.test(v.textContent), t: null }); }
+    lkPace();
+  }
+  function lkPace() {
+    for (const c of lkNvs) { const t = c.x.textContent; if (t === c.t) continue; c.t = t; const n = parseFloat(t), say = n >= 0.95 && n <= 1.05 ? 'about as usual' : (n > 1) === c.u ? 'easier than usual' : 'harder than usual'; if (c.w.textContent !== say) c.w.textContent = say; c.w.title = `${t} normal. ${c.v.title || ''}`.trim(); }
+  }
+  /** Football's ball and the chat's situations in plain words (1.85.0, the same finding): "Real: RRK ball, 1st down at the BAY 38 · this drive: RRK +1.2, BAY −0.8 points", not "RRK's rest +1.2, BAY's −0.81". The words as written stay in the page. */
+  function lkDrives(B) {
+    const f = v => `${v[0]}${(+v.slice(1)).toFixed(1)}`;
+    for (const e of B.querySelectorAll('.csw,.ldr .lw')) for (const n of [...e.childNodes]) {
+      if (n.nodeType !== 3) continue; const m = / — (\S+)'s rest ([+−][\d.]+)(?:, (\S+)'s ([+−][\d.]+))?/.exec(n.data), q = m ? null : / — \+([\d.]+) to (\S+)'s rest/.exec(n.data), z = m || q; if (!z) continue;
+      const b = n.splitText(z.index); b.splitText(z[0].length); lkX(b); b.parentNode.after(lkE('lkdv', 'span', m ? ` · this drive: ${m[1]} ${f(m[2])}${m[3] ? `, ${m[3]} ${f(m[4])}` : ''} points` : ` · ${q[2]} ${f(`+${q[1]}`)} points`));
+    }
+  }
   /** Is the raw number worth a second look beside the Settled one (1.85.0, the critique's finding 10: "2.8 … raw 2.8" up to five times)? A point or more from it; 0.2 of a goal in hockey and soccer. */
   function lkFar(t, r) {
     const n = x => +(/[\d.]+$/.exec(x) || [0])[0], w = x => (/ by /.test(x) ? x.replace(/^raw /, '').split(' by ')[0] : ''), a = n(t), b = n(r), d = w(r) && w(t) && w(r) !== w(t) ? a + b : a > b ? a - b : b - a;
@@ -51105,6 +51123,7 @@ Answer with the JSON object described by the response format.`;
       const t = c.src.textContent; if (t !== c.t) { c.t = t; const i = t.lastIndexOf(' '); c.p.textContent = i > 0 ? t.slice(0, i + 1) : ''; c.f.textContent = i > 0 ? t.slice(i + 1) : t; c.p.parentNode.classList.toggle('lkl', t.length > 11); }
       if (c.raw) { const r = c.raw.textContent; if (`${t}|${r}` !== c.r) { c.r = `${t}|${r}`; const far = lkFar(t, r); c.s.textContent = far ? r : c.hd; c.raw.classList.toggle('lkoff', !far); } }
     }
+    lkPace();
   }
   /** A Spread or Total tile: its head's answer large, a line's row with its name, a tag for what the arrow sentence says, and its chance. */
   function lkLad(t) {
@@ -51275,6 +51294,7 @@ Answer with the JSON object described by the response format.`;
     if (view.tab === 'results') part('The results', () => { lkRes(B); lkTables(B); }); if (view.tab === 'players') part('The tables', () => { lkTables(B); for (const c of B.querySelectorAll('.wit .conf')) lkCh(c); });
     if (view.tab === 'sgp') part('The combos', () => lkCombos(B)); if (view.tab === 'polls') part('The polls', () => lkPolls(B));
     if (view.tab === 'team' || view.tab === 'props') part('The cards', () => { for (const c of B.querySelectorAll(':scope > .wat > .wcard')) { const h = lkK(c, 'wh'), p = lkK(h, 'conf'), t = lkK(c, 'trk'); c.classList.add('pk'); if (view.tab === 'props') lkK(h, 'lbl').classList.add('nm'); if (p) lkCh(p); if (t) lkTrk(t); } if (view.tab === 'team') lkLead(B); const was = !!cur.game && (isLive(cur.game) || playedOut(cur.game)); for (const r of B.querySelectorAll('.row')) if (!r.closest('.sgp')) { if (was && (!r.classList.contains('lbr') || r.querySelector('.pick > .asr'))) lkAsRead(r); lkRow(r, view.tab === 'props'); } lkGroups(B); lkFirst(B); if (view.tab === 'team') lkWaits(B); }); for (const g of B.querySelectorAll('.lg[data-k="margin"]')) lkNl(g);
+    part('The plain words', () => { lkPaces(B); lkDrives(B); });
   }
   /** The Polls tab: a card a poll, the crowd's split as neutral bars; a chance the panel itself gives Real's line, with its ring. */
   function lkPolls(B) {
