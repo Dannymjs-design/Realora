@@ -50942,7 +50942,7 @@ Answer with the JSON object described by the response format.`;
     el.classList.add('lkc'); el.style.setProperty('--p', m[1]); const s = n.splitText(n.data.length - 1), e = lkE('', 'small'); s.replaceWith(e); e.append(s); return true;
   }
   /** A copy of the page for the watch log, with the look out of its words: none of its pictures' letters, of the cells that repeat a tile or of its own buttons, and a space wherever it set two things apart. */
-  function lkPlain(b) { for (const e of b.querySelectorAll('.lkbd,.lkfk,.lkos,.lkm,.lkmore,.lksee,.lkq,.lkn0,.lkd2,.lkn,.lks3:not(.lkpk),.sxav')) e.remove(); for (const e of b.querySelectorAll('[class*="lk"]')) { e.before(' '); e.after(' '); } }
+  function lkPlain(b) { for (const e of b.querySelectorAll('.lkq')) e.textContent = lkK(e, 'lkx')?.textContent || ''; for (const e of b.querySelectorAll('.lkbd,.lkfk,.lkos,.lkm,.lkmore,.lksee,.lkn0,.lkd2,.lkn,.lks3:not(.lkpk),.sxav')) e.remove(); for (const e of b.querySelectorAll('[class*="lk"]')) { e.before(' '); e.after(' '); } }
   /** An element's own child of a class. */
   const lkK = (e, c) => { for (let x = e && e.firstElementChild; x; x = x.nextElementSibling) if (x.classList.contains(c)) return x; return null; };
   const LK_MARK = { won: '✓', lost: '✗', push: '=', void: '–' };
