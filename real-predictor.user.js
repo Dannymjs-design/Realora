@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.83.6
+// @version      1.83.7
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -36322,8 +36322,8 @@ Answer with the JSON object described by the response format.`;
     try { if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => { if (!glInRender) fitBody(); }); [ui.find, ui.gl, ui.wbar, ui.sxBar, ui.news].forEach(el => { if (el) ro.observe(el); }); } } catch {}
     glSig = ''; glListSig = ''; if (ui.glIn) ui.glIn.value = view.glQ || ''; // (1.49: the games list's field — drawn once, as the find box)
     findChips = null; if (ui.findIn) ui.findIn.value = view.find || ''; // (1.30: the find box — drawn once, never re-drawn: a re-draw of the panel leaves what you type, the caret and the phone's keyboard alone)
-    root.addEventListener('input', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null && !e.isComposing) findInput(el.value); if (el && el.dataset && el.dataset.sx != null && !e.isComposing) sxInput(el.value); if (el && el.dataset && el.dataset.sxl != null && !e.isComposing) sxLineType(el.value); if (el && el.dataset && el.dataset.gl != null && !e.isComposing) glInput(el.value); if (el && el.dataset && el.dataset.mren != null && view.mren && !e.isComposing) view.mren.v = String(el.value || '').slice(0, 40); if (el && el.dataset && el.dataset.lr === 'txt' && !e.isComposing) { const v = String(el.value || '').trim(); if (v.length > 30 && v.startsWith('{') && v.endsWith('}')) lrTake(v); } }); // (1.58: a pasted copy of the learner is read the moment it is whole)
-    root.addEventListener('compositionend', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null) findInput(el.value); if (el && el.dataset && el.dataset.sx != null) sxInput(el.value); if (el && el.dataset && el.dataset.gl != null) glInput(el.value); if (el && el.dataset && el.dataset.mren != null && view.mren) view.mren.v = String(el.value || '').slice(0, 40); }); // (1.49 review: the games list's search too; review of 1.67.0 (a): a list's name — a word being composed is kept once it is whole)
+    root.addEventListener('input', e => rdTapped(() => { const el = e.target; if (el && el.dataset && el.dataset.find != null && !e.isComposing) findInput(el.value); if (el && el.dataset && el.dataset.sx != null && !e.isComposing) sxInput(el.value); if (el && el.dataset && el.dataset.sxl != null && !e.isComposing) sxLineType(el.value); if (el && el.dataset && el.dataset.gl != null && !e.isComposing) glInput(el.value); if (el && el.dataset && el.dataset.mren != null && view.mren && !e.isComposing) view.mren.v = String(el.value || '').slice(0, 40); if (el && el.dataset && el.dataset.lr === 'txt' && !e.isComposing) { const v = String(el.value || '').trim(); if (v.length > 30 && v.startsWith('{') && v.endsWith('}')) lrTake(v); } })); // (1.58: a pasted copy of the learner is read the moment it is whole)
+    root.addEventListener('compositionend', e => rdTapped(() => { const el = e.target; if (el && el.dataset && el.dataset.find != null) findInput(el.value); if (el && el.dataset && el.dataset.sx != null) sxInput(el.value); if (el && el.dataset && el.dataset.gl != null) glInput(el.value); if (el && el.dataset && el.dataset.mren != null && view.mren) view.mren.v = String(el.value || '').slice(0, 40); })); // (1.49 review: the games list's search too; review of 1.67.0 (a): a list's name — a word being composed is kept once it is whole)
     // (1.48: the chips sit on one row that scrolls sideways — the mouse wheel over it scrolls it along, only while there is more to see)
     if (ui.fc && ui.fc.addEventListener) ui.fc.addEventListener('wheel', e => { const f = ui.fc, d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? 0 : e.deltaY; if (!d || f.scrollWidth <= f.clientWidth + 1) return; const was = f.scrollLeft; f.scrollLeft += d; if (f.scrollLeft !== was) e.preventDefault(); }, { passive: false });
     // (1.30: the panel's own fields keep their typing to themselves — Real's page hears none of it: "/" would jump to Real's search, Escape close Real's pane. Nothing acts on a key.)
@@ -36336,7 +36336,7 @@ Answer with the JSON object described by the response format.`;
       e.preventDefault(); e.stopPropagation(); popHide();
     }, true);
     root.addEventListener('click', onTap);
-    root.addEventListener('change', onChange);
+    root.addEventListener('change', e => { bdPress = 0; /* (a list the browser opens itself may never tell of the lift) */ rdTapped(() => onChange(e)); });
     if (ui.sxBar) ui.sxBar.addEventListener('submit', e => { e.preventDefault(); try { sxGoTop(); } catch (x) { note('A tap in the panel failed', x?.message || String(x)); } }); if (ui.sxIn) ui.sxIn.addEventListener('scroll', () => { try { ui.sxUl.scrollLeft = ui.sxIn.scrollLeft; } catch { /* as it stands */ } }, { passive: true }); // (1.81.0: the field's own form, sent by the phone keyboard's "go": no key is listened to)
     root.addEventListener('mouseover', sxHvOn, { passive: true }); root.addEventListener('mousemove', sxPvOn, { passive: true }); root.addEventListener('load', sxAvEv, true); root.addEventListener('error', sxAvEv, true); if (typeof host.addEventListener === 'function') host.addEventListener('mouseleave', sxHvOn, { passive: true }); // (1.78.0: the bar under the pointer; a picture that came, or didn't)
     if (!popDocOn && typeof document.addEventListener === 'function') { popDocOn = true;
@@ -36368,10 +36368,12 @@ Answer with the JSON object described by the response format.`;
     });
     // (1.70.12, fix round 1 — L-2 / L-3: a press in the panel and the mouse over it, for boxDraw — one pair of listeners on the panel, none per row)
     root.addEventListener('pointerdown', () => { bdPress = Date.now(); }, true);
+    root.addEventListener('pointerup', () => { rdUp = Date.now(); }, true); // (1.85.0: rdHold)
+    root.addEventListener('touchstart', () => { bdTouch = Date.now(); }, { capture: true, passive: true }); root.addEventListener('scroll', () => { if (bdTouch || Date.now() - bdRoll < 150) bdRoll = Date.now(); }, { capture: true, passive: true });
     root.addEventListener('mousedown', e => { if (ui && root.activeElement === ui.sxIn && e.target && e.target.closest && e.target.closest('[data-act="sxUc"]')) e.preventDefault(); }); // (1.81.0: a chip's ✕ takes its words out of the field he is typing in: the caret, and a phone's keyboard, stay)
-    if (!bdDocOn && typeof window !== 'undefined' && typeof window.addEventListener === 'function') { bdDocOn = true; const up = () => { bdPress = 0; }; // (fix round 2 — R's cautions: cleared on a lift or a cancel heard on window, on blur and when the tab hides; a selection's wait from its last change)
-      window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true); window.addEventListener('blur', () => { bdPress = 0; bdHover = false; });
-      if (typeof document.addEventListener === 'function') { document.addEventListener('visibilitychange', () => { if (document.hidden) { bdPress = 0; bdHover = false; } }); document.addEventListener('selectionchange', () => { bdSelAt = Date.now(); }); } }
+    if (!bdDocOn && typeof window !== 'undefined' && typeof window.addEventListener === 'function') { bdDocOn = true; const up = () => { bdPress = 0; }, off = e => { if (!e.touches || !e.touches.length) bdTouch = 0; }; window.addEventListener('touchend', off, true); window.addEventListener('touchcancel', off, true); // (fix round 2 — R's cautions: cleared on a lift or a cancel heard on window, on blur and when the tab hides; a selection's wait from its last change)
+      window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true); window.addEventListener('blur', () => { bdPress = bdTouch = 0; bdHover = false; });
+      if (typeof document.addEventListener === 'function') { document.addEventListener('visibilitychange', () => { if (document.hidden) { bdPress = bdTouch = 0; bdHover = false; } }); document.addEventListener('selectionchange', () => { bdSelAt = Date.now(); }); } }
     if (host && typeof host.addEventListener === 'function') { const hov = () => { try { return typeof matchMedia === 'function' && matchMedia('(hover: hover)').matches; } catch { return false; } }; host.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && hov()) bdHover = true; }); host.addEventListener('pointerleave', () => { bdHover = false; }); } // (the hover rule for a mouse only, where the device hovers — a phone never sits at one draw in 4 s)
     root.addEventListener('pointerdown', e => {
       if (!e.pointerType || e.pointerType === 'mouse') return;
@@ -48525,8 +48527,19 @@ Answer with the JSON object described by the response format.`;
   }
 
   function render() { return slowTime('draw', renderNow); } // (1.63.16: timed — slow moments)
+  /** (1.85.0) A draw nobody tapped for (a score, a live check, a reading's step, the poll's box) waits while a finger is down on the panel, while the page still rolls under it, and for the tenth of a second in which a lifted finger's tap comes in; and once a tap has drawn, until that has been
+   *  seen. So a press never waits behind more than the one draw that had begun. Held BD_BUSY_MAX at most, then drawn all the same; a tap's own draw is never held. */
+  let rdT = 0, rdAt = 0, rdOwn = 0, rdDrew = false, rdShow = 0, rdUp = 0;
+  function rdHold() {
+    if (rdOwn) { rdDrew = true; rdAt = 0; return false; } const now = Date.now(); if (now >= rdShow && now - rdUp > 100 && !bdBusy()) { rdAt = 0; return false; }
+    if (!rdAt) rdAt = now; if (now - rdAt >= BD_BUSY_MAX) { rdAt = 0; return false; } if (!rdT) rdT = setTimeout(() => { rdT = 0; if (rdAt) render(); }, 40); return true;
+  }
+  /** What a tap, a choice in a list or a typed letter does (f): its draws never held; the others wait until what it drew is on the screen (200 ms at most). */
+  function rdTapped(f) {
+    rdUp = 0; const d = rdDrew; rdDrew = false; rdOwn++; try { return f(); } finally { rdOwn--; if (rdDrew && typeof requestAnimationFrame === 'function') { rdShow = Date.now() + 200; requestAnimationFrame(() => setTimeout(() => { rdShow = 0; }, 0)); } rdDrew = rdDrew || d; }
+  }
   /** (1.70.2) One render is one frame: the clock shown as it began (lbHeld) holds for every card it draws — lbShownNow. */
-  function renderNow() { const h = lbHeld; if (!h) lbHeld = lbShownNow(); try { glRoScope(renderNow0); } finally { lbHeld = h; } } // (1.70.5: glRoScope — the games index read once a drawing)
+  function renderNow() { if (rdHold()) return; const h = lbHeld; if (!h) lbHeld = lbShownNow(); try { glRoScope(renderNow0); } finally { lbHeld = h; } } // (1.70.5: glRoScope — the games index read once a drawing)
   function renderNow0() {
     try { bdLast = Date.now(); bdSig = boxSigNow; bdForce = false; bdOld = !!cur.boxAt && bdLast - cur.boxAt > BOX_OLD - 15000; } catch { /* (1.70.12 (l): what this draw shows of the box — boxDraw) */ }
     try { const w0 = root && typeof root.querySelector === 'function' ? root.querySelector('.wrap') : null; if (w0 && w0.classList) { w0.classList.toggle('nkb', nkLow()); w0.classList.toggle('inplay', !!(cur.game && isLive(cur.game))); } } catch { /* where it was */ }
@@ -51790,7 +51803,7 @@ Answer with the JSON object described by the response format.`;
   let tapUp = 0, tapHold = 0;
   function onTap(e) {
     const up = tapUp && e.timeStamp - tapUp < 1000 ? tapUp : e.timeStamp, el = tapOf(e.target), d = (el && el.dataset) || {}; tapUp = 0;
-    try { onClick(e); } finally {
+    try { rdTapped(() => onClick(e)); } finally {
       tapHold = Date.now() + 120;
       if (el && up > 0 && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(() => { const t = slowNow() - up; if (t > 100 && t < 5000) slowTap(d.act || (d.tab ? 'tab' : d.which ? 'reading' : 'other'), t); }, 0));
     }
@@ -53935,13 +53948,14 @@ Answer with the JSON object described by the response format.`;
    * lines stay tickLiveNow's. */
   let bdLast = 0, bdT = null, bdSig = null, bdOld = false, boxSigNow = null, boxLast = null, boxHeard = { key: '', at: 0 }, boxHeardAny = { key: '', at: 0 }, boxHeardRows = { key: '', m: new Map() }, boxPartial = { key: '', at: 0, whole: 0 }, bdForce = false; // (fix round 5 — M-N4: boxHeard, a heard box with its game box — what an in-flight read is set aside for; boxHeardAny, any; boxHeardRows, the rows frames carried, by id, with their time; S-1: boxPartial) // (bdForce: the end-of-regulation box drawn whatever its signature — fix round 4, M-N2)
   const boxWholeAt = () => (boxPartial.key === cur.key && boxPartial.at === +cur.boxAt ? +boxPartial.whole || 0 : +cur.boxAt || 0); // (fix round 5 — S-1: the box's time unless a frame without the game box moved it — then the whole box's before it; any other path that puts a box on screen sets cur.boxAt itself and so is whole)
-  let bdPress = 0, bdHover = false, bdBusyAt = 0, bdDocOn = false, bdSelAt = 0; // (1.70.12, fix round 1 — L-2 / L-3: a press in the panel, the mouse over it, since when a box's draw has waited)
+  let bdPress = 0, bdHover = false, bdBusyAt = 0, bdDocOn = false, bdSelAt = 0, bdTouch = 0, bdRoll = 0; // (1.70.12, fix round 1 — L-2 / L-3: a press in the panel, the mouse over it, since when a box's draw has waited)
   const BD_MS = 1000, BD_HOVER_MS = 4000, BD_BUSY_MAX = 5000, BD_BUSY_LOOK = 250;
   /** (1.70.12, fix round 1 — L-2) The owner is in the middle of something in the panel: a pointer down in it (a tap or a drag under way), or
    *  text selected in it. A box's draw waits for that to end, BD_BUSY_MAX at most — stats never freeze. One place, no listener per row. */
   function bdBusy() {
     try {
       if (bdPress && Date.now() - bdPress < BD_BUSY_MAX) return true; // (the 5 s from the gesture's start — a lift never heard counts no longer than the wait itself)
+      if ((bdTouch && Date.now() - bdTouch < BD_BUSY_MAX) || Date.now() - bdRoll < 120) return true; // (1.85.0: a finger that scrolls, whose press the browser has let go, and the page rolling on after it: a draw in the middle would stop it dead)
       if (!bdSelAt || Date.now() - bdSelAt >= BD_BUSY_MAX) return false; // (fix round 2: a selection left standing holds a draw 5 s from its last change, never for good)
       const sel = (root && typeof root.getSelection === 'function' ? root.getSelection() : null) || (typeof document.getSelection === 'function' ? document.getSelection() : null);
       return !!sel && !sel.isCollapsed && sel.rangeCount > 0 && !!sel.anchorNode && (sel.anchorNode === host || (!!root && typeof root.contains === 'function' && root.contains(sel.anchorNode)));
@@ -53955,7 +53969,7 @@ Answer with the JSON object described by the response format.`;
       const now = Date.now(), wait = ms => { if (!bdT) bdT = setTimeout(() => { bdT = null; try { boxDraw(); } catch { /* the next box or draw */ } }, ms); };
       if (bdBusy()) { if (!bdBusyAt) bdBusyAt = now; if (now - bdBusyAt < BD_BUSY_MAX) { wait(BD_BUSY_LOOK); return; } } // (L-2: until the press ends or the selection goes — 5 s at most, then drawn all the same)
       const due = bdLast + (bdHover ? BD_HOVER_MS : BD_MS); // (L-3: with the mouse resting over the panel, a box is drawn every 4 s at most — so a title can be read; away from it, once a second)
-      if (now >= due) { bdBusyAt = 0; render(); return; }
+      if (now >= due) { if (bdBusyAt) rdAt = bdBusyAt; /* (it has waited already: never twice) */ bdBusyAt = 0; render(); return; }
       wait(due - now);
     } catch { /* the next draw shows it */ }
   }
