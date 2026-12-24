@@ -40117,14 +40117,14 @@ Answer with the JSON object described by the response format.`;
     const pre = w && w.what !== 'rest of the game' ? `${w.what[0].toUpperCase()}${w.what.slice(1)}: ` : '';
     const unit = sport === 'soccer' || sport === 'nhl' ? 'goals' : /^(mlb|ncaabb)$/.test(sport || '') ? 'runs' : 'points', K = s => tkOf(names, s);
     if (!b || !b.k) return shownText(row, false, names);
-    const p = String(b.k).split('|');
-    if (p[0] === 'moneyline') return `${pre}${K(b.d)} to win${sport === 'soccer' ? ' (in 90 minutes)' : ''}`;
+    const p = String(b.k).split('|'), rg = / \(regulation\)$/.test(b.k) ? ' in regulation' : ''; // (1.84.0: "60 Minute Line", "3-Way Moneyline" have a key now — said plain, "HOM to win" is another bet)
+    if (p[0] === 'moneyline') return `${pre}${K(b.d)} to win${sport === 'soccer' ? ' (in 90 minutes)' : rg}`;
     if (p[0] === 'double chance') return `${pre}${K(b.d)} or a draw`;
-    if (p[0] === 'spread' && !p[1]) { const l = +b.l, n = Math.ceil(l) - 1; return l < 0 ? `${pre}${K(b.d)} ${mn(l)} (wins by ${Math.floor(-l) + 1}+)` : `${pre}${K(b.d)} +${l} (${n >= 1 ? `wins, or loses by ${n} or fewer` : 'doesn\'t lose'})`; }
+    if (p[0] === 'spread' && !p[1]) { const l = +b.l, n = Math.ceil(l) - 1; return l < 0 ? `${pre}${K(b.d)} ${mn(l)}${rg} (wins by ${Math.floor(-l) + 1}+)` : `${pre}${K(b.d)} +${l}${rg} (${n >= 1 ? `wins, or loses by ${n} or fewer` : 'doesn\'t lose'})`; }
     if (p[0] === 'btts') return `${pre}Both teams to score: ${b.d === 'no' ? 'No' : 'Yes'}`;
     if (p[0] === 'total' && Number.isFinite(+b.l)) {
       const L = Math.abs(+b.l), over = b.d === 'over', tail = over ? `${ceil(L)}+` : `${floor(L)} or fewer`;
-      if (p[1] === 'score') return p[2] === 'a' || p[2] === 'h' ? `${pre}${K(p[2])} ${over ? 'Over' : 'Under'} ${num(L)} ${unit} (${tail})` : `${pre}${over ? 'Over' : 'Under'} ${num(L)} ${unit} (${tail} in all)`;
+      if (p[1] === 'score') return p[2] === 'a' || p[2] === 'h' ? `${pre}${K(p[2])} ${over ? 'Over' : 'Under'} ${num(L)} ${unit}${rg} (${tail})` : `${pre}${over ? 'Over' : 'Under'} ${num(L)} ${unit}${rg} (${tail} in all)`;
       return `${pre}${String(row.market || '').trim()} ${over ? 'Over' : 'Under'} ${num(L)} (${tail}${p[2] === 'a' || p[2] === 'h' ? '' : ' in all'})`;
     }
     return shownText(row, false, names);
