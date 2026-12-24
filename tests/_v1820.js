@@ -10,10 +10,10 @@ const ITEMS = [
   add(1, 'picks', "for a spread or result, the picked side's expected margin.", ' A yes / no question with no number of its own (both teams to score, a clean sheet, win to nil, a run in the 1st inning): 0.'),
   { no: 2, sys: 'picks', was: "the reading's low and high for that stat (copy them).", now: "the reading's low and high for that stat (copy them; a stat the reading gives no range for: 0 and 0 — never a range of your own)." },
   add(3, 'picks', "The projection is in the same terms as the line, and the pick's direction must agree with it.", ' A yes / no prop (anytime TD, a goal scorer, a double-double): pick "over" = yes, "under" = no, and line "0.5".'
-    + ' Its projection: how many you expect, as a decimal (0.45 touchdowns — never rounded to 0 or 1); a double-double: your chance of it from 0 to 1 (0.35). A stat the reading has no number for (a longest catch): his LAST GAMES average.'), // (3 and 4, one after the other)
+    + ' Its projection: how many you expect, as a decimal (0.45 touchdowns — never rounded to 0 or 1); a double-double: your chance of it from 0 to 1 (0.35). A stat the reading has no number for: his LAST GAMES average.'), // (3 and 4, one after the other)
   add(5, 'picks', 'alt_hit_rate: the same count for the alt line.', ' No games of his listed: "" for both.', ' (The panel recounts both'),
   add(6, 'picks', 'at half-point lines near their projection and mark the market "(own line)".', ' A game with no player to make a prop of (Real lists none and the reading has no player number to set a line from): player_props is an empty list.', '\n- hit_rate:'),
-  { no: 6, sys: 'picks', was: 'Give at least 10 team picks and 15–25 props, spread', now: 'Give at least 10 team picks and 15–25 props where the game has them, spread' },
+  { no: 6, sys: 'picks', was: 'Give at least 10 team picks and 15–25 props, spread', now: 'Give at least 10 team picks, and 15–25 props where the game has them, spread' },
   add(7, 'reading', 'tennis one entry per set you expect ("S1", "S2"…: games won by each player)', '; golf and UFC: an empty list', '. Build them from'),
   add(7, 'reading', 'tennis: aces, double faults, breaks of serve, games won', '; golf and UFC: an empty list', '. (For team sports'),
   add(8, 'reading', "If YOUR TRACK RECORD lists how Real's crowd majorities have done, use that.", ' No Real poll in the briefing: an empty list. A poll with no votes yet: crowd "".'),

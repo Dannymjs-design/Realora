@@ -4,6 +4,8 @@
 // user text) but for
 //   (a) the 13 places of the three system prompts that now say what to write where there is nothing to say (tests/_v1820.js: the owner said yes to
 //       "a few words at each place", Dec 24 2026; the words are the plan's review's) — each once, in its own prompt, and put back before the comparison;
+//   (c) in a review of a reading the panel tagged, the picks' stamp, betsV: 10 where 1.81.0 has 9 (BETS_V — part 4's: a bet's key changed) — exactly
+//       as often as 1.81.0 sends it, and nowhere but in a review;
 //   (b) in basketball, in a reading made in play, the numbers of two lines (tests/_v1790.js's mask, these two entries alone): SCORING MODEL's
 //       "from here: N%" and MINUTES BY GAME SCRIPT's minutes at that chance. Never a word of theirs, never another line, never before the start.
 // The games and the harness are tests/v1790_payload_unit.js's, read as written up to its own comparison.
@@ -22,14 +24,16 @@ const TWO = MASK.filter(([nm]) => nm === 'one-sided game from here' || nm === 'm
 const sysTxt = b => (Array.isArray(b.system) ? b.system.map(x => x.text).join('') : String(b.system || '')), KIND = { reading: 'reading', check: 'reading', picks: 'picks', review: 'grade' };
 const restOf = b => JSON.stringify({ ...b, system: Array.isArray(b.system) ? b.system.map(x => ({ ...x, text: '' })) : '', messages: (b.messages || []).map((x, i) => (i ? x : { ...x, content: '' })) });
 const userOf = b => { const c = b.messages && b.messages[0] && b.messages[0].content; return typeof c === 'string' ? c : JSON.stringify(b.messages); };
-const seen = {}, tot = { n: 0, moved: 0 };
+const seen = {}, tot = { n: 0, moved: 0, bets: 0 };
 const one = (sp, X, Y) => {
   const a = sysTxt(X.body), b = sysTxt(Y.body), its = ITEMS.filter(x => x.sys === KIND[X.k]), n = its.map(x => a.split(x.now).length - 1);
   if (n.some(x => x !== 1)) return [false, { kind: X.k, why: 'a sentence of the 13 missing or twice', n }];
   if (ITEMS.some(x => x.sys !== KIND[X.k] && a.includes(x.now))) return [false, { kind: X.k, why: 'a sentence of another prompt' }];
   if (FROM1820(a) !== b) { const t = FROM1820(a); let i = 0; while (t[i] === b[i]) i++; return [false, { kind: X.k, why: 'the system prompt', here: t.slice(i - 60, i + 120), there: b.slice(i - 60, i + 120) }]; }
   if (restOf(X.body) !== restOf(Y.body)) return [false, { kind: X.k, why: 'model, room, schema or settings' }];
-  const ua = userOf(X.body).split('\n'), ub = userOf(Y.body).split('\n'); if (ua.length !== ub.length) return [false, { kind: X.k, why: 'lines of the user text', n: [ua.length, ub.length] }];
+  const xu = userOf(X.body), yu = userOf(Y.body), at = (t, n) => t.split(`"betsV":${n}`).length - 1, old9 = at(yu, 9); // (c)
+  if (at(xu, 10) !== old9 || at(xu, 9) || (old9 && X.k !== 'review')) return [false, { kind: X.k, why: 'betsV', n: [at(xu, 10), at(xu, 9), old9] }]; tot.bets += old9;
+  const ua = xu.split('"betsV":10').join('"betsV":9').split('\n'), ub = yu.split('\n'); if (ua.length !== ub.length) return [false, { kind: X.k, why: 'lines of the user text', n: [ua.length, ub.length] }];
   tot.n++; seen[X.k] = (seen[X.k] || 0) + 1;
   for (let i = 0; i < ua.length; i++) if (ua[i] !== ub[i]) { if (!HOOPS4.includes(sp) || maskLine(ua[i], TWO).t !== maskLine(ub[i], TWO).t) return [false, { kind: X.k, why: 'the user text', here: ua[i].slice(0, 260), there: ub[i].slice(0, 260) }]; tot.moved++; if (!/^\s*from here: /.test(ua[i]) && !/from-here/.test(ua[i])) return [false, { why: 'another line', here: ua[i] }]; }
   return [true, X.k];
@@ -44,6 +48,7 @@ const one = (sp, X, Y) => {
     for (const live of [false, true]) for (const deep of [false, true]) await cmp(sp, `${sp} ${live ? 'in play' : 'pre-game'} ${deep ? 'deep' : 'standard'}${!live && !deep ? ' + review' : ''}`, src => requests(src, sp, { live, deep, review: !live && !deep }));
     if (HELD[sp]) await cmp(sp, `${sp} an in-game update with a total and a player's line held, and its review`, src => stepsRun(src, sp, { ...heldOf(sp), review: true }));
   }
+  T('the picks\' stamp was met: in every in-game update\'s review', () => [tot.bets >= 5, tot.bets]);
   T('all four kinds were compared, and the from-here line did move in basketball in play', () => [['reading', 'check', 'picks', 'review'].every(k => seen[k] >= 10) && tot.moved >= 4, { seen, ...tot }]);
   done();
 })();
