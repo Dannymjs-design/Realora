@@ -25,6 +25,9 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
 
     let o = await tap('[data-tab="props"]'); check('1a a tab: what stands under the tabs comes from its side; the tabs, the tiles and the head stay', o.n && o.n.row >= 2 && !o.n.body && !o.n.head && from(o, 'row') === 'translateX(12px) 0.4', o);
     o = await tap('[data-tab="team"]'); check('1b …and from the other side on the way back', from(o, 'row') === 'translateX(-12px) 0.4', o);
+    o = await tap('.body [data-act="mbTog"]'); check('1c ☆, whatever stands lit beside it: nothing slides (guard)', o.t && !Object.keys(o.n).length, o);
+    o = await tap('.lkbd [data-act="tile"]:not(.on)'); check('1d another of the three cells: its card comes from its side, alone', Object.keys(o.n).length === 1 && Object.values(o.n)[0] === 1 && /^translateX\(-?12px\) 0.4$/.test(from(o, Object.keys(o.n)[0])), o);
+    o = await tap('.body [data-act="risk"][aria-expanded="false"]'); check('1e a fold: only what it opened comes, 6 px from above', o.L.length >= 1 && o.L.length <= 3 && o.L.every(y => y.k.transform === 'translateY(-6px)'), o);
     o = await tap('.nvw[data-nv="lists"]'); check('2a another word: its page from the right, the line under the words goes there, the second row only fades in', from(o, 'body') === 'translateX(28px) 0.4' && o.n.line === 1 && from(o, 'head') === '0.4', o);
     o = await tap('.nvw[data-nv="stats"]', 1500); check('2b …to a word on the left the line goes back; the main screen\'s parts come one after another, over in 360 ms', o.n.line === 1 && !o.n.body && Object.keys(o.n).filter(k => /^hm:/.test(k)).length >= 3 && o.L.filter(x => /^hm:/.test(x.w)).some(x => x.d > 0) && o.end <= 360, o);
     o = await tap('.nvw[data-nv="game"]'); check('2c …and Game from the left', from(o, 'body') === 'translateX(-28px) 0.4' && o.n.line === 1, o);

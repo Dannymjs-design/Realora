@@ -48512,16 +48512,16 @@ Answer with the JSON object described by the response format.`;
   /** The same games' numbers: as many bars, each as high against the highest (another line may move the scale, and the bars a pixel aside). */
   const mvSame = (a, b) => { const p = Math.max(1, ...a), q = Math.max(1, ...b); return a.length === b.length && a.every((x, i) => Math.abs(x / p - b[i] / q) < 0.03); };
   const mvNums = () => [...ui.body.querySelectorAll('[data-sxp="an"] b,[data-sxp="kp"] button :is(b,small,em)')].map(e => [e, e.textContent]);
-  /** The place in view: k, its page; dep, how deep in its word it lies; tab, which of a page's own pages. */
+  /** The place in view → k, its page; dep, how deep in its word it lies; tab, which of a page's own pages. */
   function mvAt() {
     const p = nvPg(), q = view.sx, one = p === 'sx' && q.sel && (q.mode === 'p' || q.mode === 't'), g = p === 'game', on = g || one ? ui.body.querySelector(g ? '.tabs>.on' : '.sxpv>.on') : null;
-    return { open: !!view.open, w: MV_W.indexOf(nvPlace()), k: g ? `game|${cur.key || ''}` : one ? `sx|${q.sel.k}|${q.sel.sp}|${q.sel.id}` : p, dep: g || (p === 'sx' && !one) || p === `multi|${MULTI_HOME}` ? 0 : one ? 1 + (q.back2 || []).length : p === 'pick' || /^multi/.test(p) ? 1 : 9, tab: on ? on.textContent : '', hm: p === 'sx' && hmShown(), gm: !!(view.gm || view.slotsOpen), cal: !!(q && q.cal), one: !!one };
+    return { open: !!view.open, w: MV_W.indexOf(nvPlace()), k: g ? `game|${cur.key || ''}` : one ? `sx|${q.sel.k}|${q.sel.sp}|${q.sel.id}` : p === 'sx' && q.mode === 'saved' ? 'sx|saved' : p, dep: g || (p === 'sx' && !one && q.mode !== 'saved') || p === `multi|${MULTI_HOME}` ? 0 : p === 'sx' ? Math.max(1, (q.back2 || []).length + (one ? 1 : 0)) : p === 'pick' || /^multi/.test(p) ? 1 : 9, tab: on ? on.textContent : '', hm: p === 'sx' && hmShown(), gm: !!(view.gm || view.slotsOpen), cal: !!(q && q.cal), one: !!one };
   }
   const mvTog = t => `[data-act="${t.dataset.act}"]${['k', 'v', 'g', 'i'].filter(k => t.dataset[k] != null).map(k => `[data-${k}="${CSS_ESC(t.dataset[k])}"]`).join('')}[aria-expanded="true"]`, CSS_ESC = x => String(x).replace(/["\\]/g, '\\$&');
   function mvWas(t) {
     if (!MV_ON || !ui || !ui.body || typeof ui.body.animate !== 'function' || !root) return null;
     try {
-      const w = mvAt(), B = ui.body, u = ui.nv && ui.nv.querySelector('.nvw.on'), o = t && t.parentElement && [...t.parentElement.children].find(e => e !== t && e.matches('.on,[aria-pressed="true"],[aria-selected="true"]')); w.at = Date.now(); if (u) w.u = [u.offsetLeft + u.offsetWidth / 2, u.offsetWidth - 24];
+      const w = mvAt(), B = ui.body, u = ui.nv && ui.nv.querySelector('.nvw.on'), o = t && t.parentElement && [...t.parentElement.children].find(e => e !== t && e.dataset.act === t.dataset.act && e.matches('.on,[aria-pressed="true"]')); w.at = Date.now(); if (t && t.dataset.act === 'tile') w.tile = 1; if (u) w.u = [u.offsetLeft + u.offsetWidth / 2, u.offsetWidth - 24];
       if (o) w.dx = t.getBoundingClientRect().left < o.getBoundingClientRect().left ? -12 : 12; if (t && B.contains(t)) { w.i = [...B.children].findIndex(e => e.contains(t)); const s = t.closest('[data-hmp]'); if (s) w.hs = s.dataset.hmp; if (t.getAttribute('aria-expanded') === 'false') { w.tog = mvTog(t); w.txt = B.textContent; } } else w.i = -1;
       if (w.hm) w.sec = new Map([...B.querySelectorAll('[data-hmp]')].map(e => [e.dataset.hmp, e.innerHTML.length + (e.textContent || '')])); if (w.one) { w.ch = mvCh(); w.nm = mvNums(); } return w;
     } catch { return null; }
@@ -48543,6 +48543,7 @@ Answer with the JSON object described by the response format.`;
         for (const x of seen(L, 12)) { const s = (x.textContent || '').trim(); if (s && !w.txt.includes(s)) mvGo(x, { transform: 'translateY(-6px)', opacity: 0 }, 160); }
       } else if (n.tab !== w.tab) { stop(); if (n.one) for (const e of seen([...B.querySelectorAll('[data-sxp]')].filter(x => x.dataset.sxp !== 'hd' && !x.querySelector('[data-sxp],.sxpv')), 9)) mvGo(e, { transform: `translateX(${w.dx || 12}px)`, opacity: 0.4 }, 160); else if (w.i >= 0) for (const e of seen([...B.children].slice(w.i + 1), 14)) mvGo(e, { transform: `translateX(${w.dx || 12}px)`, opacity: 0.4 }, 160); }
       else if (n.hm && w.hs) { if (w.dx) for (const e of seen([...B.querySelectorAll('[data-hmp]')].filter(x => x.dataset.hmp !== w.hs && w.sec.get(x.dataset.hmp) !== x.innerHTML.length + (x.textContent || '')), 8)) mvGo(e, { transform: `translateX(${w.dx}px)`, opacity: 0.4 }, 160); }
+      else if (w.tile) mvGo(B.querySelector('.headline>.tile:not(.lkoff)'), { transform: w.dx ? `translateX(${w.dx}px)` : 'translateY(-6px)', opacity: w.dx ? 0.4 : 0 }, 160);
       else if (w.dx && !n.one && rdDrew) { if (w.i >= 0) for (const e of seen([...B.children].slice(w.i + 1), 14)) mvGo(e, { transform: `translateX(${w.dx}px)`, opacity: 0.4 }, 160); else mvGo(B, { transform: `translateX(${w.dx}px)`, opacity: 0.4 }, 160); } // (Pre-game | Live stands over the page: all of it)
       if (n.one) mvChart(page ? null : w.ch, mvCh()); if (n.one && w.nm && !page && n.tab === w.tab) { const N = mvNums(); if (N.length === w.nm.length) N.forEach(([e, x], i) => { const y = w.nm[i][1]; if (x !== y) mvGo(e, { transform: `translateY(${parseFloat(x) < parseFloat(y) ? -4 : 4}px)`, opacity: 0.35 }, 120); }); }
     } catch { /* drawn, and still */ }
