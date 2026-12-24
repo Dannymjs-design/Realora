@@ -16,9 +16,10 @@ function sse(text, usage, model, stop = 'end_turn') {
     + ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text } }) + ev('content_block_stop', { index: 0 }) + ev('message_delta', { delta: { stop_reason: stop }, usage: { output_tokens: usage.output_tokens } }) + ev('message_stop', {});
 }
 function anth(o = {}) {
-  const A = { calls: [], batches: new Map(), posts: 0, gets: 0, cancels: [], usd: 0, flight: 0, max: 0, begin: o.begin ?? 5, end: o.end ?? 30, progress: o.progress !== false, out: { read: 9000, picks: 3000, review: 2000 }, fail: [], onCall: null, refuse: o.refuse || null, stop: o.stop || null, models: o.models || null, lists: [], cache: new Map() };
+  const A = { calls: [], batches: new Map(), posts: 0, gets: 0, cancels: [], usd: 0, flight: 0, max: 0, begin: o.begin ?? 5, end: o.end ?? 30, progress: o.progress !== false, out: { read: 9000, picks: 3000, review: 2000 }, fail: [], onCall: null, refuse: o.refuse || null, stop: o.stop || null, models: o.models || null, content: o.content || null, lists: [], cache: new Map() };
   // (v12sav, the models) A.refuse(model, kind, body, how) → { status, message, type }: a request Anthropic turns down for good — not billed (how: 'straight' | 'batch');
   // A.stop(kind, body, n) → a stop_reason of its own ('schema_enforcement_failed': billed, its text cut short), n: the calls of that kind before it;
+  // …its error may carry details ({ error_code }) and headers; A.content(kind, body, text) → the answer's blocks, when it is more than the one
   // A.models: its list — [{ id, … }] — or a function → { status, message } | { data }; A.lists: when it was asked for, and by which key
   // A.fail: what the next straight calls answer instead ({ status, message, network, timeout, sse }) — shifted one a call; { only: 'read' } waits for its kind
   const answer = o.answer || (() => ({}));
@@ -38,8 +39,8 @@ function anth(o = {}) {
     const h = { abort() { if (end()) { c.aborted = true; if (q.onabort) q.onabort(); } } };
     if (A.onCall) A.onCall(c, q);
     const fi = A.fail.findIndex(f => !f.only || f.only === kind), f = fi < 0 ? null : A.fail.splice(fi, 1)[0];
-    if (f && !f.sse) { setTimeout(() => { if (!end()) return; c.failed = true; if (f.network) q.onerror({}); else if (f.timeout) q.ontimeout(); else say(q, f.status, { error: { message: f.message || 'error', ...(f.type ? { type: f.type } : {}) } }, f.headers); }, f.ms ?? 5); return h; }
-    const no = A.refuse && A.refuse(b.model, kind, b, 'straight'); if (no) { setTimeout(() => { if (end()) { c.failed = true; say(q, no.status, { type: 'error', error: { type: no.type || 'invalid_request_error', message: no.message } }); } }, 2); return h; }
+    if (f && !f.sse) { setTimeout(() => { if (!end()) return; c.failed = true; if (f.network) q.onerror({}); else if (f.timeout) q.ontimeout(); else say(q, f.status, { error: { message: f.message || 'error', ...(f.type ? { type: f.type } : {}), ...(f.details ? { details: f.details } : {}) } }, f.headers); }, f.ms ?? 5); return h; }
+    const no = A.refuse && A.refuse(b.model, kind, b, 'straight'); if (no) { setTimeout(() => { if (end()) { c.failed = true; say(q, no.status, { type: 'error', error: { type: no.type || 'invalid_request_error', message: no.message, ...(no.details ? { details: no.details } : {}) } }, no.headers); } }, 2); return h; }
     const stop = (A.stop && A.stop(kind, b, A.calls.filter(x => x.kind === kind && !x.failed).length - 1)) || 'end_turn'; c.stop = stop;
     const u = usageOf(b, key, true), e = u._e; delete u._e; c.usage = u;
     if (A.hold && A.hold(c)) return h; // (an answer that never begins)
@@ -48,14 +49,14 @@ function anth(o = {}) {
       if (!end()) return; const whole = JSON.stringify(answer(kind, b)), text = stop === 'schema_enforcement_failed' ? whole.slice(0, Math.floor(whole.length / 3)) : whole;
       if (f && f.sse) { say(q, 200, f.sse); return; }
       c.usd = billOf(u, b.model); A.usd += c.usd;
-      say(q, 200, b.stream ? sse(text, u, b.model, stop) : { stop_reason: stop, usage: u, content: [{ type: 'text', text }] });
+      say(q, 200, b.stream ? sse(text, u, b.model, stop) : { stop_reason: stop, usage: u, content: (A.content && A.content(kind, b, text)) || [{ type: 'text', text }] });
     }, A.end);
     return h;
   }
   function batch(q, key) {
     const sub = q.url.slice('https://api.anthropic.com/v1/messages/batches'.length); let m;
     const f = A.batchFail && A.batchFail(q.method, sub, key); if (f) { setTimeout(() => (f.network ? q.onerror({}) : f.timeout ? q.ontimeout() : say(q, f.status, { error: { message: f.message || 'error' } })), 2); if (!f.made) return { abort() {} }; }
-    if (q.method === 'POST' && !sub && A.refuse) { const p = JSON.parse(q.data).requests[0].params, no = A.refuse(p.model, kindOf(p), p, 'batch'); if (no) { setTimeout(() => say(q, no.status, { type: 'error', error: { type: no.type || 'invalid_request_error', message: no.message } }), 2); return { abort() {} }; } }
+    if (q.method === 'POST' && !sub && A.refuse) { const p = JSON.parse(q.data).requests[0].params, no = A.refuse(p.model, kindOf(p), p, 'batch'); if (no) { setTimeout(() => say(q, no.status, { type: 'error', error: { type: no.type || 'invalid_request_error', message: no.message, ...(no.details ? { details: no.details } : {}) } }), 2); return { abort() {} }; } }
     if (q.method === 'POST' && !sub) { A.posts++; const r = JSON.parse(q.data).requests; const id = `msgbatch_${String(A.batches.size + 1).padStart(8, '0')}`; A.batches.set(id, { id, key, cid: r[0].custom_id, params: r[0].params, n: r.length, st: 'in_progress', at: Date.now() }); if (!f) setTimeout(() => say(q, 200, { id, processing_status: 'in_progress' }), A.postMs ?? 2); return { abort() {} }; }
     if ((m = /^\/(\w+)\/cancel$/.exec(sub)) && q.method === 'POST') { const x = A.batches.get(m[1]); A.cancels.push(m[1]); if (x && x.st === 'in_progress') { x.st = 'canceling'; } setTimeout(() => say(q, 200, { id: m[1], processing_status: x.st }), 1); return { abort() {} }; }
     A.gets++;
@@ -64,7 +65,7 @@ function anth(o = {}) {
     setTimeout(() => say(q, 404, {}), 1); return { abort() {} };
   }
   /** Anthropic is done with a batch: 'succeeded' (o.obj: the answer; o.raw: message fields) or 'errored' (raw.err: whose fault) | 'expired' | 'canceled' */
-  A.finish = (id, type = 'succeeded', obj = null, raw = {}) => { const x = A.batches.get(id); x.st = 'ended'; if (type !== 'succeeded') { x.result = { type, ...(type === 'errored' ? { error: { type: 'error', error: { type: raw.err || 'invalid_request_error', message: raw.msg || 'made up' } } } : {}) }; return 0; }
+  A.finish = (id, type = 'succeeded', obj = null, raw = {}) => { const x = A.batches.get(id); x.st = 'ended'; if (type !== 'succeeded') { x.result = { type, ...(type === 'errored' ? { error: { type: 'error', error: { type: raw.err || 'invalid_request_error', message: raw.msg || 'made up', ...(raw.details ? { details: raw.details } : {}) } } } : {}) }; return 0; }
     const u = usageOf(x.params, x.key, false); x.usd = billOf(u, x.params.model, 0.5); A.usd += x.usd; x.result = { type, message: { stop_reason: 'end_turn', usage: u, content: [{ type: 'text', text: JSON.stringify(obj || answer('read', x.params)) }], ...raw } }; return x.usd; };
   A.gm = q => { const key = (q.headers || {})['x-api-key']; if (/^https:\/\/api\.anthropic\.com\/v1\/messages\/batches/.test(q.url)) return batch(q, key); if (q.url === 'https://api.anthropic.com/v1/messages') return straight(q, key);
     if (/^https:\/\/api\.anthropic\.com\//.test(q.url)) { A.lists.push({ url: q.url, method: q.method, key, at: Date.now(), data: q.data ?? null, headers: q.headers }); const m = typeof A.models === 'function' ? A.models() : A.models, a = Array.isArray(m) ? { data: m } : m; setTimeout(() => (!a ? q.onerror({}) : say(q, a.status || 200, a.status ? { type: 'error', error: { type: 'api_error', message: a.message || 'no' } } : { data: a.data, has_more: false })), 2); return { abort() {} }; }

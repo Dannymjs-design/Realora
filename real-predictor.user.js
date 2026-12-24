@@ -137,7 +137,7 @@
    * what the panel sends. It is tried on ONE reading first (modelTrial — learning mode's, else a list's or one of the games starting together,
    * after a day the next standard pre-game one): that reading saved in the ordinary way passes it, a failure that is the model's sends the reading on
    * at the version in use, and it is tried again a day later, MOD_TRIES times. Its price isn't known until a new version of the script says it:
-   * counted at MOD_GUESS × the last known price of its kind, in every gate and in the spend. */
+   * priceOf's guess, in every gate and in the spend. */
   const MODEL_KIND = {
     // say: the level of thinking a call that names none is made at (the level it had: a newer model's own default can be lower) — effortSaid
     sonnet: { id: 'claude-sonnet-5-5', say: 'high', words: 'recommended' },
@@ -159,9 +159,10 @@
   const modelKind = () => kindOf(settings.model) || 'sonnet';
   const modAuto = () => setNow('autoModel') !== false;
   /** What the panel remembers of the models: look (when, by which tab, how it went), at / ids (Anthropic's last list: its ids that count), rest
-   *  (id → { until, why }), pass (id → when it passed), trial (kind → { id, found, n, at, st, why, ver }), told, say (a notice to show once). */
-  const modSt = () => { const s = gv(MOD_KEY, null), rec = v => !!v && typeof v === 'object' && !Array.isArray(v), o = rec(s) ? s : {}; for (const k of ['look', 'rest', 'pass', 'trial', 'told']) if (!rec(o[k])) o[k] = {}; for (const k of ['ids', 'say']) if (!Array.isArray(o[k])) o[k] = []; return o; };
-  const modResting = (s, id, now = Date.now()) => +((s.rest[id] || {}).until) > now;
+   *  (id → { until, why }), pass (id → when it passed), trial (id → { id, found, n, at, st, why, ver }), brk (id → its answers broken off: row, in a row; at, when, the last
+   *  24 hours'; n, its rests for them; r, when the last began), told, say (a notice to show once). */
+  const modSt = () => { const s = gv(MOD_KEY, null), rec = v => !!v && typeof v === 'object' && !Array.isArray(v), o = rec(s) ? s : {}; for (const k of ['look', 'rest', 'pass', 'trial', 'told', 'brk']) if (!rec(o[k])) o[k] = {}; for (const k of ['ids', 'say']) if (!Array.isArray(o[k])) o[k] = []; return o; };
+  const modResting = (s, id, now = Date.now()) => { const e = s.rest[id] || {}; return +e.until > now && +e.at <= now + 60000; }; // (one written by a clock that ran ahead is none)
   /** The version of a kind to use now. `under`: the next one down from that id (null when there is none). `any` (with it): nothing of the
    *  script's own left — the newest of the kind Anthropic lists, tried or not, but never one older than the script's oldest (its price
    *  and what it takes are not known here). */
@@ -177,11 +178,12 @@
   const modelOf = x => (MODELS[x] || MODEL_RE.test(String(x ?? '')) ? String(x) : modelNow(kindOf(x) || modelKind()));
   /** An id a reading was begun with, while it may still be used and is of the kind in ⚙; else that kind's now. */
   const modelKeep = id => (MODEL_RE.test(String(id ?? '')) && kindOf(id) === modelKind() && !modResting(modSt(), id) ? id : modelNow());
-  /** An id's prices: this script's own, or — one it doesn't know yet — MOD_GUESS × its kind's newest known (guess: true). */
+  /** An id's prices: this script's own, or — one it doesn't know yet — its kind's newest known: as they are for a version of the same major number
+   *  (they have not risen inside one), × MOD_GUESS for a new one (guess: what they were multiplied by). */
   function priceOf(x) {
     const id = modelOf(x); if (MODELS[id]) return MODELS[id];
-    const p = MODELS[modelOwn(kindOf(id))[0]], o = { guess: true, ...(p.bigAt ? { bigAt: p.bigAt } : {}) };
-    for (const k of ['inUsd', 'outUsd', 'crUsd', 'bigIn', 'bigOut']) if (p[k] != null) o[k] = p[k] * MOD_GUESS;
+    const own = modelOwn(kindOf(id))[0], p = MODELS[own], major = v => Math.floor(modelVer(v) / 100), x3 = major(id) === major(own) ? 1 : MOD_GUESS, o = { guess: x3, ...(p.bigAt ? { bigAt: p.bigAt } : {}) };
+    for (const k of ['inUsd', 'outUsd', 'crUsd', 'bigIn', 'bigOut']) if (p[k] != null) o[k] = p[k] * x3;
     return o;
   }
   /** The effort a call is made at: the one it names (effortFor), else the one that has to be said for this model (null: say nothing — as today). */
@@ -193,7 +195,7 @@
    *  won't take of a request the version in use takes is the model's. */
   function modelFault(e, id) {
     const st = +(e && e.status), m = String((e && e.message) || ''); if (!MODEL_RE.test(String(id ?? '')) || ![400, 403, 404].includes(st)) return null;
-    if (st === 400 && /credit|billing|balance/i.test(m)) return null;
+    if (st === 400 && /credit|billing|balance|usage limit|spend/i.test(m)) return null; // (nor a spending limit set on the account)
     const named = m.includes(id), says = named || /\bmodel\b/i.test(m);
     if (st === 404) return says || e.type === 'not_found_error' ? 'gone' : null;
     if (st === 403) return says ? 'denied' : null;
@@ -202,69 +204,99 @@
     if (/effort|output_config|format|schema|json/i.test(m)) return null;
     return named || /\bmodel\b.{0,80}\b(?:not|access|available|exist|support(?:ed)?|invalid|unknown|retired|deprecated)\b/i.test(m) ? 'refused' : null;
   }
-  const MODEL_WHY = { gone: 'isn\'t offered to your Anthropic account', retention: 'needs 30-day data retention on your Anthropic account', denied: 'isn\'t allowed for your API key', refused: 'didn\'t take the panel\'s request' };
+  const MODEL_WHY = { gone: 'isn\'t offered to your Anthropic account', retention: 'needs 30-day data retention on your Anthropic account', denied: 'isn\'t allowed for your API key', refused: 'didn\'t take the panel\'s request', schema: 'kept breaking its answers off' };
   /** A model that can't be used rests for a day (every tab's calls then go to the version below) → that one's id, or null: none. Said once
-   *  on screen, and in ⚙ while it rests; a version on trial is said in ⚙ alone. */
-  function modelRest(id, why, e = null) {
+   *  on screen, and in ⚙ while it rests; a version on trial is said in ⚙ alone. ms: longer than a day (modelBroke). */
+  function modelRest(id, why, e = null, ms = MOD_DAY) {
     const now = Date.now(), tried = modelBad(id, why), s = modSt();
-    for (const [k, r] of Object.entries(s.rest)) if (!(+(r || {}).until > now)) delete s.rest[k];
-    s.rest[id] = { at: now, until: now + MOD_DAY, why }; gs(MOD_KEY, s);
+    for (const k of Object.keys(s.rest)) if (!modResting(s, k, now)) delete s.rest[k];
+    s.rest[id] = { at: now, until: now + ms, why }; gs(MOD_KEY, s);
     const nx = modelNow(kindOf(id), id, true), t = `${modelName(id)} ${MODEL_WHY[why]}${nx ? ` — using ${modelName(nx)}` : ''}`;
     if (!tried) modelSay(`${id}|${why}`, t);
-    note('A Claude model could not be used', `${id} (${why}${e && e.status ? `, ${e.status}` : ''})${nx ? ` — ${nx} for a day` : ' — no other version of it'}${e && e.message ? `: ${e.message}` : ''}`);
+    note('A Claude model could not be used', `${id} (${why}${e && e.status ? `, ${e.status}` : ''})${nx ? ` — ${nx} for ${ms > MOD_DAY ? `${Math.round(ms / MOD_DAY)} days` : 'a day'}` : ' — no other version of it'}${e && e.message ? `: ${e.message}` : ''}`);
     return nx;
+  }
+  /* An answer broken off by the schema's check is paid for and good for nothing, so a version that keeps doing it would cost every game of a list one or two of
+   * them, day after day (its review, F1: a list of 6 at 2.6 times its price, none read at a small budget). Counted by version wherever one is seen — a call, a
+   * review, a batch, a trial —: two in a row (a whole answer in between clears it), or three within 24 hours, and the version rests as after a refusal,
+   * while there is one below it: a day, the next time two, then four, seven at most (a month without one: from a day again). */
+  function modelBroke(id) {
+    try {
+      const s = modSt(), now = Date.now(), b = s.brk[id] || {}, below = modelNow(kindOf(id), id), was = modResting(s, id, now); // (was: another call's, on its way beside this one, had it rest already)
+      const at = [...(Array.isArray(b.at) ? b.at : []).filter(t => Math.abs(now - t) < MOD_DAY), now].slice(-9), row = (+b.row || 0) + 1, due = !!below && !was && (row >= 2 || at.length >= 3);
+      const n = now - (+b.r || 0) < 30 * MOD_DAY ? +b.n || 0 : 0; s.brk[id] = { ...b, row, at, ...(due ? { n: n + 1, r: now } : {}) }; gs(MOD_KEY, s);
+      if (due) modelRest(id, 'schema', null, Math.min(7, 2 ** n) * MOD_DAY);
+      return { below, rests: !!below && (due || was) };
+    } catch { return { below: null, rests: false }; }
+  }
+  /** A whole answer of a version: its row of broken ones ends. */
+  const modelWhole = (id, msg) => { try { if (!msg || ['max_tokens', 'refusal', SCHEMA_STOP].includes(msg.stop_reason)) return; const s = modSt(); if (s.brk[id] && +s.brk[id].row) { s.brk[id].row = 0; gs(MOD_KEY, s); } } catch { /* counted on */ } };
+  /** After a call's `broke`-th broken answer, which cost `usd` → { id: the version asked next, null: none — money: for today's budget alone }. The same one once more; the one below
+   *  at once when this one now rests, at the third ask, or when the budget takes one more ask only (the last money never goes on the one that just broke
+   *  off); with none below, the same again. Three asks in all. */
+  function modelAfter(id, broke, usd, takes) {
+    const b = modelBroke(id); if (broke === 2) modelBad(id, 'schema'); if (broke >= 3) return { id: null };
+    return takes(usd) ? { id: b.rests || (b.below && (broke === 2 || !takes(2 * usd))) ? b.below : id } : { id: null, money: true };
   }
   const modelErr = (id, why, e) => Object.assign(new Error(`${modelName(id)} ${MODEL_WHY[why]} — choose another model in ⚙.`), { status: e && e.status, model: id });
   /** A line for the notice on screen, once a `tag`. */
   function modelSay(tag, t) { try { const s = modSt(); if (s.told[tag]) return; s.told[tag] = Date.now(); s.say = [...s.say, { t, at: Date.now() }].slice(-4); gs(MOD_KEY, s); } catch { /* ⚙ says it */ } }
 
-  /** The version of a kind Anthropic lists that is newer than the one in use, and not left alone → its trial's record, or null. */
+  /** The versions of a kind Anthropic lists that are newer than the one in use: the newest that still has tries left (else the newest, left alone) → its
+   *  trial's record, or null. */
   function modelNew(s, kind) {
     if (!modAuto()) return null;
-    const id = s.ids.filter(x => kindOf(x) === kind).sort(byVer)[0]; if (!id || s.pass[id] || MODELS[id] || !(modelVer(id) > modelVer(modelNow(kind)))) return null;
-    const t = s.trial[kind]; return t && t.id === id ? (t.ver === VER ? t : { ...t, n: 0, ver: VER }) : { id, found: +s.at || Date.now(), n: 0, at: 0, st: '', ver: VER };
+    const top = modelVer(modelNow(kind)), L = s.ids.filter(x => kindOf(x) === kind && !s.pass[x] && !MODELS[x] && modelVer(x) > top).sort(byVer)
+      .map(id => { const t = s.trial[id]; return t && t.ver === VER ? t : { found: +s.at || Date.now(), at: 0, st: '', ...(t || {}), id, n: 0, ver: VER }; });
+    return L.find(t => !(t.n >= MOD_TRIES)) || L[0] || null;
   }
   /** The reading of this kind (askClaude's plan.spk) takes a new version's trial → { id, kind }, and it is taken: one a day, whatever comes of it.
-   *  first: whether its reading step is still to be asked — else only the picks' own model can be tried on it. */
-  function modelTrial(spk, first = true) {
+   *  first: whether its reading step is still to be asked — else only the picks' own model can be tried on it. fits(id): whether today's budget takes
+   *  the reading at that version's price (else it waits for another). */
+  function modelTrial(spk, first = true, fits = null) {
     try {
       if (!['learn', 'list', 'bg', 'pre'].includes(spk) || !modAuto()) return null;
       const s = modSt(), now = Date.now(), learns = !!(setNow('auto') && setNow('learn') && setNow('learnAuto') && +setNow('learnPerDay') > 0);
       for (const kind of [...(first ? [modelKind()] : []), ...(picksModelFor() ? [PICKS_CHEAP] : [])]) {
-        const t = modelNew(s, kind); if (!t || t.n >= MOD_TRIES || now - (+t.at || 0) < MOD_DAY || modResting(s, t.id, now)) continue;
-        const age = now - (+t.found || 0); if (spk === 'pre' ? age < MOD_DAY : spk !== 'learn' && learns && age < MOD_DAY / 2) continue; // (learning mode's reading first; a list's or the games starting together once it is off, or half a day has gone by)
-        s.trial[kind] = { ...t, at: now, st: 'out', why: '' }; if (!gsOk(MOD_KEY, s)) return null;
+        const t = modelNew(s, kind); if (!t || t.n >= MOD_TRIES || modResting(s, t.id, now) || Object.values(s.trial).some(x => x && kindOf(x.id) === kind && Math.abs(now - (+x.at || 0)) < MOD_DAY)) continue; // (Math.abs, here and below: a clock that ran ahead when it was written)
+        const age = Math.abs(now - (+t.found || 0)); if (spk === 'pre' ? age < MOD_DAY : spk !== 'learn' && learns && age < MOD_DAY / 2) continue; // (learning mode's reading first; a list's or the games starting together once it is off, or half a day has gone by)
+        if (fits && !fits(t.id, kind)) continue;
+        s.trial[t.id] = { ...t, at: now, st: 'out', why: '' }; if (!gsOk(MOD_KEY, s)) return null;
         return { id: t.id, kind };
       }
     } catch { /* read with the version in use */ }
     return null;
   }
   /** A failure that is the model's (or an answer that can't be read, or none in its time): counted against its trial → true when this id is on one. */
-  function modelBad(id, why) { try { const s = modSt(), k = kindOf(id), t = s.trial[k]; if (!t || t.id !== id || t.st !== 'out') return !!(t && t.id === id && !s.pass[id] && !MODELS[id]); s.trial[k] = { ...t, st: 'no', n: (+t.n || 0) + 1, why: String(why || '') }; gs(MOD_KEY, s); return true; } catch { return false; } }
-  /** A reading was saved: the version on trial that made it — or its picks — has passed, and is used from the next call on. */
-  function modelTried(out) {
+  function modelBad(id, why) { try { const s = modSt(), t = s.trial[id]; if (!t || t.st !== 'out') return !!t && !s.pass[id] && !MODELS[id]; s.trial[id] = { ...t, st: 'no', n: (+t.n || 0) + 1, why: String(why || '') }; gs(MOD_KEY, s); return true; } catch { return false; } }
+  /** A reading was saved: the version on trial that made it — or, the picks' own kind, its picks — has passed, and is used from the next call on. cut: the versions
+   *  whose answer in it ran out of room: a try that failed. */
+  function modelTried(out, cut = null) {
     try {
-      const s = modSt(), P = (out && out.pred) || {}; if (!out || out.truncated || P.picksError) return;
-      for (const [k, t] of Object.entries(s.trial)) {
-        if (!t || t.st !== 'out' || (out.model !== t.id && P.pmodel !== t.id)) continue;
-        delete s.trial[k]; s.pass[t.id] = Date.now(); gs(MOD_KEY, s);
+      const P = (out && out.pred) || {}; if (!out || P.picksError) return;
+      cut ||= out.truncated ? [out.model, P.pmodel] : [];
+      for (const id of Object.keys(modSt().trial)) {
+        const s = modSt(), t = s.trial[id]; if (!t || t.st !== 'out' || (kindOf(out.model) === kindOf(id) ? out.model : P.pmodel) !== id) continue;
+        if (cut.includes(id)) { modelBad(id, 'cut'); continue; }
+        delete s.trial[id]; s.pass[t.id] = Date.now(); gs(MOD_KEY, s);
         modelSay(`pass|${t.id}`, `${modelName(t.id)} is out: its first reading went through, so the panel uses it from now on${MODELS[t.id] ? '' : ` (${modelGuess(t.id)})`}`);
         note('A new Claude model is in use', `${t.id}: its trial reading was saved`);
       }
     } catch { /* tried again another day */ }
   }
   const modWhen = at => { const d = new Date(at), day = x => new Date(x).toDateString(), t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); return day(at) === day(Date.now()) ? `today ${t}` : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${t}`; };
-  const TRIAL_WHY = { gone: 'not offered to your account', retention: 'needs 30-day data retention', denied: 'not allowed for your key', refused: 'didn\'t take the request', schema: 'its answer broke off', timeout: 'no answer in time' };
+  const TRIAL_WHY = { gone: 'not offered to your account', retention: 'needs 30-day data retention', denied: 'not allowed for your key', refused: 'didn\'t take the request', schema: 'its answer broke off', timeout: 'no answer in time', cut: 'its answer was cut short', declined: 'it declined' };
+  const MOD_SOON = 15 * 60000; // (what is said to be under way is said so this long)
   /** ⚙'s line under the model: when Anthropic's list was last looked at and what it had, a new version's trial, a version resting and why, a price not known. */
   function modelLine() {
     try {
       const s = modSt(), now = Date.now(), out = [], k = modelKind(), kinds = [k, ...(picksModelFor() ? [PICKS_CHEAP] : [])], L = s.look;
-      for (const kd of kinds) for (const id of new Set([...modelOwn(kd), ...Object.keys(s.rest).filter(x => kindOf(x) === kd)])) if (modResting(s, id, now) && MODEL_WHY[s.rest[id].why] && (MODELS[id] || s.pass[id])) out.push(`${modelName(id)} ${MODEL_WHY[s.rest[id].why]} — using ${modelName(modelNow(kd))} until ${modWhen(s.rest[id].until)}`);
+      for (const kd of kinds) for (const id of new Set([...modelOwn(kd), ...Object.keys(s.rest).filter(x => kindOf(x) === kd)])) if (modResting(s, id, now) && MODEL_WHY[s.rest[id].why] && (MODELS[id] || s.pass[id])) out.push(`${modelName(id)} ${MODEL_WHY[s.rest[id].why]} — ${modResting(s, modelNow(kd), now) ? 'choose another model' : `using ${modelName(modelNow(kd))} until ${modWhen(s.rest[id].until)}`}`);
       for (const kd of kinds) { const top = modelOwn(kd)[0], id = modelNow(kd); if (modelVer(id) < modelVer(top) && !modResting(s, top, now)) out.push(`${modelName(top)} isn't on the list of your Anthropic account — using ${modelName(id)}`); }
       const news = kinds.map(kd => modelNew(s, kd)).filter(Boolean);
-      for (const t of news) out.push(`${modelName(t.id)} is out: ${t.n >= MOD_TRIES ? `it didn't work ${t.n} times (${TRIAL_WHY[t.why] || t.why || 'no reading'}) — left alone until a newer one` : t.st === 'out' && now - t.at < MOD_DAY ? 'being tried on one reading' : `tried on one reading first${t.n ? ` — it didn't work ${t.n === 1 ? 'once' : 'twice'} (${TRIAL_WHY[t.why] || t.why}), again tomorrow` : ''}`}`);
+      for (const t of news) out.push(`${modelName(t.id)} is out: ${t.n >= MOD_TRIES ? `it didn't work ${t.n} times (${TRIAL_WHY[t.why] || t.why || 'no reading'}) — left alone until a newer one` : t.st === 'out' && now - t.at < MOD_DAY ? (now - t.at < MOD_SOON ? 'being tried on one reading' : 'tried on one reading today — used once that one is saved, else tried again tomorrow') : `tried on one reading first${t.n ? ` — it didn't work ${t.n === 1 ? 'once' : 'twice'} (${TRIAL_WHY[t.why] || t.why}), again ${modResting(s, t.id, now) && s.rest[t.id].until - now > MOD_DAY + MOD_SOON ? modWhen(s.rest[t.id].until) : 'tomorrow'}` : ''}`}`);
       for (const kd of kinds) { const id = modelNow(kd); if (priceOf(id).guess) out.push(`${modelName(id)}: ${modelGuess(id)}`); }
-      out.push(!modAuto() ? 'The versions this script knows' : !(+L.at > 0) ? 'Anthropic\'s list of models not looked at yet — once a day' : `Anthropic's list of models looked at ${modWhen(L.at)}: ${L.st === 'failed' ? `no answer (${L.why}) — again in a day` : L.st !== 'ok' ? 'waiting for its answer' : news.length ? 'something newer' : 'nothing newer'}`);
+      out.push(!modAuto() ? 'The versions this script knows' : !(+L.at > 0) ? 'Anthropic\'s list of models not looked at yet — once a day' : `Anthropic's list of models looked at ${modWhen(L.at)}: ${L.st === 'failed' ? `no answer (${L.why}) — again in a day` : L.st !== 'ok' ? (now - L.at < MOD_SOON ? 'waiting for its answer' : 'no answer — again in a day') : news.length ? 'something newer' : 'nothing newer'}`);
       return `${out.join(' · ')}.`;
     } catch { return ''; }
   }
@@ -278,7 +310,7 @@
       return `Claude models: ${p.filter(Boolean).join(' · ')}`;
     } catch { return ''; }
   }
-  const modelGuess = id => `price not confirmed — counted at ${MOD_GUESS}× ${modelName(modelOwn(kindOf(id))[0])}'s`;
+  const modelGuess = id => (priceOf(id).guess === 1 ? `price taken as ${modelName(modelOwn(kindOf(id))[0])}'s, not confirmed` : `price not confirmed — counted at ${MOD_GUESS}×, so the day's budget reads about a third fewer games until the panel is updated`);
 
   /* ================================================================== */
   /*  Problem log: anything that looks wrong while you use the panel —   */
@@ -1658,8 +1690,8 @@
   /** What a deep reading on this model is counted at by the budget gates and the games list's estimate (less with the saver: its check
    *  without the briefing, the picks on Haiku, less thinking — about SAVER_DEEP of it). */
   const deepCost = (model = modelNow()) => deepUsd(model) * (saverOn() ? SAVER_DEEP : 1);
-  /** …without the saver's saving; a version whose price isn't known at MOD_GUESS × its kind's (v12sav). */
-  const deepUsd = (model = modelNow()) => { const id = modelOf(model); return (DEEP_COST[kindOf(id)] ?? 1.2) * (priceOf(id).guess ? MOD_GUESS : 1); };
+  /** …without the saver's saving; a version whose price isn't known as priceOf takes it (v12sav). */
+  const deepUsd = (model = modelNow()) => { const id = modelOf(model); return (DEEP_COST[kindOf(id)] ?? 1.2) * (priceOf(id).guess || 1); };
   /** The model the picks step goes to: Haiku with the saver (never a dearer one than the reading's), else the reading's own (null). */
   const picksModelFor = () => (saverOn() && modelKind() !== PICKS_CHEAP ? modelNow(PICKS_CHEAP) : null);
   /* (1.28 final) Spend held: a deep reading admitted whose Claude calls are still out — spendHeld { id: { usd, at } }, shared by the tabs
@@ -14616,6 +14648,16 @@ Answer with the JSON object described by the response format.`;
     if (a >= 0 && b > a) { try { return JSON.parse(text.slice(a, b + 1)); } catch { /* fall through */ } }
     return null;
   }
+  /** (v12sav, the models) An answer's JSON: its last text block's — where Anthropic says it is ("At end_turn, read the JSON from the last text block"; the newer
+   *  versions can write one before it: words, or the JSON a first time) —, else that of every text block as one, as ever. */
+  function answerJson(content) {
+    const T = (Array.isArray(content) ? content : []).filter(c => c && c.type === 'text').map(c => String(c.text ?? '')), last = T.filter(t => t.trim()).pop(), ok = j => (j && typeof j === 'object' && !Array.isArray(j) ? j : null);
+    let j = null; if (T.length > 1 && last) { try { j = ok(JSON.parse(last)); } catch { /* not by itself */ } }
+    return j || parseJson(T.join('')) || (T.length > 1 && last ? ok(parseJson(last)) : null);
+  }
+  /** (v12sav, the models) Anthropic's rate limit on preparing a schema (429 / 529, the newer versions only): nothing was billed, and it says nothing of the key,
+   *  of the pace a list is read at, or of the version — the call waits once, then goes at the version below, that call alone. */
+  const compileOf = err => /schema_compilation_rate_limit/i.test(`${(err && err.details && err.details.error_code) || ''} ${(err && err.message) || ''}`);
 
   /** Claude sometimes writes the direction into a prop's line or market ("Under 1.5", "Shots on target Under"); keep one of each. */
   /** (1.62.2, the v1.62.1 report: nhl "Anytime Goal Scorer" / "Under Anytime Goal Scorer", "no line") A to-score prop with no number in its
@@ -14735,7 +14777,7 @@ Answer with the JSON object described by the response format.`;
       if (!ev || typeof ev !== 'object') continue;
       if (ev.type === 'error') {
         const t = ev.error && ev.error.type, e = new Error((ev.error && ev.error.message) || 'Claude API error (stream)');
-        e.status = t === 'overloaded_error' ? 529 : t === 'rate_limit_error' ? 429 : 500; e.stream = true; throw e;
+        e.status = t === 'overloaded_error' ? 529 : t === 'rate_limit_error' ? 429 : 500; e.stream = true; if (e.status !== 500 && compileOf(ev.error)) e.compile = true; throw e;
       }
       if (ev.type === 'message_start') msg = { ...(ev.message || {}), content: [] };
       else if (ev.type === 'content_block_start') blocks[ev.index] = { ...(ev.content_block || {}) };
@@ -14787,7 +14829,7 @@ Answer with the JSON object described by the response format.`;
     const k1 = keyUse(), told = k => { if (o.onkey) { try { o.onkey(keyPrint(k)); } catch { /* the cache's record only */ } } }; // (v12sav S1: the print of the key a call goes with — Anthropic keeps a prompt by account)
     try { told(k1); const j = await callClaude0(body, signal, { ...o, key: k1 }); keyOk(k1); return j; }
     catch (e) {
-      const why = modelFault(e, body && body.model) ? null : keyWhy(e); // (v12sav: a 403 for the model is the model's — the key stays in use)
+      const why = (e && e.compile) || modelFault(e, body && body.model) ? null : keyWhy(e); // (v12sav: a 403 for the model is the model's — the key stays in use; a schema's rate limit no key's)
       if (!why || isCancel(e) || (signal && signal.aborted)) throw e;
       if (why !== 'limit') keyMark(k1, why);
       const w1 = who(k1), other = keyList().find(k => k !== k1) || null, off = other ? keyOffOf(other) : null;
@@ -14798,7 +14840,7 @@ Answer with the JSON object described by the response format.`;
       noteOnce('Switched API keys', `${w1}: ${KEY_WHY[why]} — the call went with ${w2}`);
       try { told(k2); const j = await callClaude0(body, signal, { ...o, key: k2 }); keyOk(k2); return j; }
       catch (e2) {
-        const w = modelFault(e2, body && body.model) ? null : keyWhy(e2); if (w && w !== 'limit' && !isCancel(e2)) keyMark(k2, w);
+        const w = (e2 && e2.compile) || modelFault(e2, body && body.model) ? null : keyWhy(e2); if (w && w !== 'limit' && !isCancel(e2)) keyMark(k2, w);
         if (!w || isCancel(e2)) throw e2;
         const x = keyErr(e, why, e2, w); x.keys = [[w1, why, true], [w2, w, true]]; throw x;
       }
@@ -14830,7 +14872,7 @@ Answer with the JSON object described by the response format.`;
           let j = null;
           if (body && body.stream && r.status === 200) { try { j = sseMessage(r.responseText); } catch (e) { return reject(e); } } // (an error event in the stream)
           if (!j) try { j = JSON.parse(r.responseText); } catch { /* below */ }
-          if (r.status !== 200 || !j) { const e = new Error((j && j.error && j.error.message) || `Claude API error ${r.status}`); e.status = r.status; e.retryAfter = retryAfterOf(r); if (j && j.error && j.error.type) e.type = String(j.error.type); if (!r.status) e.network = true; return reject(e); }
+          if (r.status !== 200 || !j) { const e = new Error((j && j.error && j.error.message) || `Claude API error ${r.status}`); e.status = r.status; e.retryAfter = retryAfterOf(r); if (j && j.error && j.error.type) e.type = String(j.error.type); if ((r.status === 429 || r.status === 529) && compileOf(j && j.error)) e.compile = true; if (!r.status) e.network = true; return reject(e); }
           if (body && body.stream && !j.stop_reason) { const e = new Error('Claude\'s answer was cut off on the way'); e.network = true; e.inFlight = true; return reject(e); } // (billed as far as it came)
           try { if (gradingOff || gv('gradingOffKey', '')) { gradingOff = null; gs('gradingOffKey', ''); } } catch { /* reviews resume at the next round */ } // the key works: reviews aren't paused any more
           resolve(j);
@@ -15211,9 +15253,10 @@ Answer with the JSON object described by the response format.`;
    *  (v12sav, the models) `o.model`: a kind (PICKS_CHEAP) or an id; else `o.pin` ({ id }) — a reading's own, the same version from its first
    *  step to its last, moved only here; else ⚙'s now. A failure that is the model's (modelFault) rests it and the same call goes on at once at the next
    *  version down of its kind — nothing was billed for it. An answer Anthropic broke off for not fitting the schema (stop_reason
-   *  'schema_enforcement_failed': billed, and never read — it may be cut short) is asked for once more, then once at the next version down, each only while
-   *  `o.may(usd)` says the budget takes one more like it (left out: the day's budget with every hold); then it fails in plain words, and no
-   *  minute's retry asks a fourth time (e.schema — retryOk). */
+   *  'schema_enforcement_failed': billed, and never read — it may be cut short) is asked for once more, then once at the next version down (modelAfter: that
+   *  one at once when it keeps happening), each only while `o.may(usd)` says the budget takes one more like it (left out: the day's budget with every
+   *  hold); then it fails in plain words, and no minute's retry asks a fourth time (e.schema — retryOk). A schema's rate limit (compileOf): one wait,
+   *  then this call alone at the version below. A version on trial that declines (modelBad): on at the one in use. */
   async function claudeJson(system, user, schema, hint, maxTokens, signal = null, o = {}) {
     let model = o.model ? modelOf(o.model) : o.pin ? modelOf(o.pin.id) : modelNow(); // (1.64: o.model — the picks step's own, the saver's Haiku)
     // (1.46) the user message: a string as before, or blocks with the briefing's steady part kept (ccBriefPlan); o.ccKind — the cache's
@@ -15222,7 +15265,7 @@ Answer with the JSON object described by the response format.`;
     const copts = o.timeout || o.onprogress ? { timeout: o.timeout, onprogress: o.onprogress } : undefined;
     const burst = o.burst && bstWorth(system, priceOf(model)) ? o.burst : null; // (v12sav S1)
     const takes = o.may || budgetTakes;
-    let sysOn = false, sentAt = 0, usedKp = null; // (the instructions went marked, when that call went, the print of the key it went with)
+    let sysOn = false, sentAt = 0, usedKp = null, tight = 0; // (the instructions went marked, when that call went, the print of the key it went with)
     const call = async (b, turn = null) => {
       for (let t = 0; ; t++) {
         const w = turn ? await turn(!t) : null, lead = w ? w.lead || null : null; if (w) b = w.body;
@@ -15232,9 +15275,10 @@ Answer with the JSON object described by the response format.`;
         catch (e) {
           if (lead) bstEnd(ccKind, lead, false); // (v12sav S1: the first failed, was cancelled or told to slow down — the others go at once)
           if (e && e.inFlight) addSpend(inputCostEst(b, model), o.tag || null, o.kind || null);
-          if (e && (+e.status === 429 || +e.status === 529)) { try { mpSee(); } catch { /* the list's pace only */ } } // (1.67.0 (a): Anthropic says to slow down — the games list reads fewer at once for a while)
-          if (t >= (+o.retries || 0) || isCancel(e) || (signal && signal.aborted) || e.timeout || !(CLAUDE_RETRY.has(+e.status) || e.network)) throw e;
-          const wait = +e.status === 429 && e.retryAfter > 0 ? Math.min(60000, e.retryAfter * 1000) : t ? 20000 : 5000;
+          if (e && !e.compile && (+e.status === 429 || +e.status === 529)) { try { mpSee(); } catch { /* the list's pace only */ } } // (1.67.0 (a): Anthropic says to slow down — the games list reads fewer at once for a while)
+          const below = !!(e && e.compile) && !!modelNow(kindOf(model), model); // (v12sav: one wait, whatever retries the call has; then the version below)
+          if ((below ? tight++ > 0 : t >= (+o.retries || 0)) || isCancel(e) || (signal && signal.aborted) || e.timeout || !(CLAUDE_RETRY.has(+e.status) || e.network)) throw e;
+          const wait = +e.status === 429 && e.retryAfter > 0 ? Math.min(60000, e.retryAfter * 1000) : t && !below ? 20000 : 5000;
           noteOnce('Claude call retried', `${e.status || 'no answer'}${o.what ? ` (${o.what})` : ''} — asked again in ${Math.round(wait / 1000)} s`);
           if (o.onRetry) { try { o.onRetry(t + 1, wait); } catch { /* only words */ } }
           await sleepFor(wait, signal);
@@ -15261,6 +15305,7 @@ Answer with the JSON object described by the response format.`;
       catch (e) {
         const msg = String((e && e.message) || ''), bad = modelFault(e, model);
         if (bad) { const nx = modelRest(model, bad, e); if (!nx) throw modelErr(model, bad, e); down(nx); continue; } // (v12sav: never billed — on at once)
+        if (e && e.compile && !(signal && signal.aborted)) { const nx = modelNow(kindOf(model), model); if (nx) { noteOnce('A schema\'s rate limit', `${model}${o.what ? ` · ${o.what}` : ''} — this call went to ${nx}`); model = nx; effort = effortOf(nx, o.effort); useFormat = true; continue; } } // (v12sav: this call alone — the reading's next step is its own version's again)
         if (e && e.timeout && modelBad(model, 'timeout')) { const nx = modelNow(kindOf(model), model); if (nx && takes(inputCostEst(body, model))) { down(nx); continue; } } // (a version on trial that never answers is no version to wait for again)
         if (!e || e.status !== 400) throw e;
         if (effort && /effort/i.test(msg)) { note('Effort level refused', `${model} ${effort}: ${msg}`); effort = null; continue; } // (only the effort goes — the schema stays)
@@ -15273,22 +15318,22 @@ Answer with the JSON object described by the response format.`;
       cost = usageCost(u, model); spent += cost;
       addSpend(cost, o.tag || null, o.kind || null);
       try { ccAfter(userKept ? o.ccKind || ccKind : ccKind, u, model, ccOn); } catch { /* only the cache's record */ }
-      if (j.stop_reason !== SCHEMA_STOP) break;
+      if (j.stop_reason === 'refusal') { // (1.28) Claude declined: said so, never retried — but a version on trial (v12sav): counted against it, the call goes on at the one in use
+        const cat = j.stop_details && typeof j.stop_details === 'object' ? j.stop_details.category : null, nx = modelBad(model, 'declined') ? modelNow(kindOf(model), model) : null;
+        note('Claude declined', `${model}${o.what ? ` · ${o.what}` : ''}${cat ? ` · ${cat}` : ''}`);
+        if (signal && signal.aborted) throw cancelErr();
+        if (nx && takes(cost)) { down(nx); continue; }
+        const e = new Error(nx ? `${modelName(model)}, being tried, gave no answer for this game — press Refresh.` : o.what === 'picks' ? 'Claude declined to make picks for this game.' : o.what === 'check' ? 'Claude declined to check the reading.' : 'Claude declined to read this game.'); if (!nx) e.refusal = true; e.cost = spent; throw e; // (nx: no room for one more now — the game itself was never turned down)
+      }
+      if (j.stop_reason !== SCHEMA_STOP) { modelWhole(model, j); break; }
       // (v12sav) broken off by the schema's check: paid, and nothing in it is read
-      broke++;
-      const again = broke === 1 ? model : broke === 2 ? (modelBad(model, 'schema'), modelNow(kindOf(model), model)) : null, room = !!again && takes(cost);
-      note('Claude\'s answer broke off before it was whole', `${model}${o.what ? ` · ${o.what}` : ''}${room ? ` — asked ${again === model ? 'once more' : `at ${again}`}` : again ? ' — not asked again: today\'s budget' : ''}`);
+      const { id: again, money } = modelAfter(model, ++broke, cost, takes);
+      note('Claude\'s answer broke off before it was whole', `${model}${o.what ? ` · ${o.what}` : ''}${again ? ` — asked ${again === model ? 'once more' : `at ${again}`}` : money ? ' — not asked again: today\'s budget' : ''}`);
       if (signal && signal.aborted) throw cancelErr();
-      if (!room) throw Object.assign(new Error(again ? 'Claude\'s answer broke off before it was whole, and asking again would go past today\'s budget — press Refresh.' : 'Claude\'s answer kept breaking off before it was whole — press Refresh.'), { schema: true, cost: spent });
+      if (!again) throw Object.assign(new Error(money ? 'Claude\'s answer broke off before it was whole, and asking again would go past today\'s budget — press Refresh.' : 'Claude\'s answer kept breaking off before it was whole — press Refresh.'), { schema: true, cost: spent });
       if (again !== model) down(again);
     }
-    const text = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
-    if (j.stop_reason === 'refusal') { // (1.28) Claude declined: said so, never retried
-      const cat = j.stop_details && typeof j.stop_details === 'object' ? j.stop_details.category : null;
-      note('Claude declined', `${model}${o.what ? ` · ${o.what}` : ''}${cat ? ` · ${cat}` : ''}`);
-      const e = new Error(o.what === 'picks' ? 'Claude declined to make picks for this game.' : o.what === 'check' ? 'Claude declined to check the reading.' : 'Claude declined to read this game.'); e.refusal = true; e.cost = spent; throw e;
-    }
-    return { json: parseJson(text), cost: spent, model, truncated: j.stop_reason === 'max_tokens', ...(effort ? { effort } : {}) };
+    return { json: answerJson(j.content), cost: spent, model, truncated: j.stop_reason === 'max_tokens', ...(effort ? { effort } : {}) };
   }
 
   /* ---------- (1.28) The reading agrees with itself: blendCarry and tableCheck — the reading's own numbers only, no odds, no request, no
@@ -15649,7 +15694,11 @@ Answer with the JSON object described by the response format.`;
     // (v12sav, the models) one version from the reading's first step to its last: the one that made the step it goes on from (paid or kept), a new one
     // on trial (modelTrial — never an in-game reading, nor a deep one of the game you open), else ⚙'s now; `pin` moves only with claudeJson's step down.
     // may: whether an answer broken off by the schema's check is asked for again — the day's budget with every hold but its own (a reading you asked for: always)
-    const went = paid ? paid.model : kept ? kept.model : null, trial = plan && !live && !(plan.spk === 'pre' && plan.deep && !(kept && !kept.deep)) ? modelTrial(plan.spk, !went) : null;
+    const went = paid ? paid.model : kept ? kept.model : null;
+    // (a trial's reading is weighed at the trial version's own price, whatever the gate before it counted — and held at it: no room for that, no trial today)
+    const halfWay = !!(plan && plan.batch && !plan.deep), dear = id => priceOf(id).guess || 1, trialUsd = id => (halfWay && !went ? 1.1 * hplEst({ max_tokens: 30000, system: READING_SYSTEM, messages: briefing, format: READING_SCHEMA }, id).est : (plan.deep ? +plan.usd || deepCost() : stdEst()) * dear(id));
+    const trial = plan && !live && !(plan.spk === 'pre' && plan.deep && !(kept && !kept.deep)) ? modelTrial(plan.spk, !went, id => !!plan.forced || budgetTakes(trialUsd(id), plan.hold, plan.key, halfWay ? 1 : plan.share ?? 1)) : null;
+    if (trial && dear(trial.id) > 1) { if (+plan.usd > 0) plan.usd *= dear(trial.id); const h = holdsHere.get(plan.hold); if (h > 0) spendHold(plan.hold, h * dear(trial.id)); }
     const pin = { id: went ? modelKeep(went) : trial && trial.kind === modelKind() ? trial.id : modelNow() }, may = usd => !!(plan && plan.forced) || budgetTakes(usd, plan && plan.hold, plan && plan.key, (plan && plan.share) ?? 1);
     const std = !!(plan && plan.deep && kept && !kept.deep), deep = !!(plan && plan.deep) && !std, stage = (k, x) => { try { if (plan && plan.onStage) plan.onStage(k, x); } catch { /* only words */ } };
     // (1.46) every step's call: its step's name (the cache's kind) and, for learning mode's readings, its spend tag
@@ -15671,7 +15720,7 @@ Answer with the JSON object described by the response format.`;
     const askRead = (x = {}) => claudeJson(READING_SYSTEM, readUser, READING_SCHEMA, READING_HINT, deep ? 64000 : 30000, signal, { ...(deep ? { ...xo('read'), effort: deepEffort() } : { ...xo('read'), ...(cc ? { ccKind: cc.kind } : {}) }), ...x });
     let r1 = kept ? { json: kept.json, cost: 0, model: kept.model, truncated: false, kept: true } : paid ? { json: paid.json, cost: paid.cost, model: paid.model, truncated: false } : await askRead();
     if (!r1.batched && trial && trial.id === r1.model && !(r1.json && r1.json.winner)) { // (v12sav: a new version's trial whose answer can't be read — this reading goes on at the version in use)
-      modelBad(trial.id, r1.truncated ? 'cut short' : 'unreadable'); const nx = modelNow(trial.kind, trial.id);
+      modelBad(trial.id, r1.truncated ? 'cut' : 'unreadable'); const nx = modelNow(trial.kind, trial.id);
       if (nx && may(r1.cost) && !(signal && signal.aborted)) { pin.id = nx; const c0 = r1.cost; r1 = await askRead({ batch: null }); r1.cost += c0; }
     }
     if (r1.batched) return { batched: r1.batched }; // (v12sav S2: gone out as a batch — hplTick takes it up again when its answer is back)
@@ -15843,7 +15892,7 @@ Answer with the JSON object described by the response format.`;
     if (picksError || !r2?.json) pred.picksError = picksError || 'Claude did not return picks';
     if (!picksError && !r2?.json && trial && r2?.model === trial.id) modelBad(trial.id, 'unreadable'); // (v12sav: picks of the version on trial that can't be read)
     if (r2?.json && r2.model && r2.model !== r1.model) pred.pmodel = r2.model; // (1.64: the picks made by another model than the reading — the saver's Haiku)
-    return { pred, ...(std ? { std: true } : {}), ...(kept && kept.hp ? { keptAt: kept.at } : {}), /* (v12sav S2: made from a half-price answer kept — a standard reading, whatever was planned, and of the moment Claude was asked) */ cost: cost + (r2?.cost || 0) + pExtra, model: r1.model, truncated: r1.truncated || !!r2?.truncated, checks: { found: checks.found, fixed: checks.fixed, left: checks.left.map(x => x.txt), kinds: checks.left.map(x => x.k), ...(checks.step ? { step: checks.step } : {}), ...(checks.fit ? { fit: checks.fit } : {}), ...(reading.carried ? { carried: reading.carried } : {}) } };
+    return { pred, ...(std ? { std: true } : {}), ...(kept && kept.hp ? { keptAt: kept.at } : {}), /* (v12sav S2: made from a half-price answer kept — a standard reading, whatever was planned, and of the moment Claude was asked) */ cost: cost + (r2?.cost || 0) + pExtra, model: r1.model, truncated: r1.truncated || !!r2?.truncated, ...(r1.truncated || r2?.truncated ? { cut: [r1.truncated && r1.model, r2?.truncated && r2.model].filter(Boolean) } : {}), /* (v12sav: whose answer ran out of room — modelTried) */ checks: { found: checks.found, fixed: checks.fixed, left: checks.left.map(x => x.txt), kinds: checks.left.map(x => x.k), ...(checks.step ? { step: checks.step } : {}), ...(checks.fit ? { fit: checks.fit } : {}), ...(reading.carried ? { carried: reading.carried } : {}) } };
   }
 
   /* ================================================================== */
@@ -18330,7 +18379,7 @@ Answer with the JSON object described by the response format.`;
         method, url, headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
         ...(data ? { data: JSON.stringify(data) } : {}), timeout: 90000,
         onload: r => {
-          if (r.status !== 200) { let j = null; try { j = JSON.parse(r.responseText); } catch { /* below */ } const e = new Error((j && j.error && j.error.message) || `Claude API error ${r.status}`); e.status = r.status; if (!r.status) e.network = true; reject(e); return; }
+          if (r.status !== 200) { let j = null; try { j = JSON.parse(r.responseText); } catch { /* below */ } const e = new Error((j && j.error && j.error.message) || `Claude API error ${r.status}`); e.status = r.status; if ((r.status === 429 || r.status === 529) && compileOf(j && j.error)) e.compile = true; if (!r.status) e.network = true; reject(e); return; }
           if (raw) { resolve(String(r.responseText || '')); return; }
           try { resolve(JSON.parse(r.responseText)); } catch (e) { reject(e); }
         },
@@ -18355,7 +18404,7 @@ Answer with the JSON object described by the response format.`;
   let modLooking = false;
   async function modelLook() {
     if (modLooking || document.hidden || !modAuto() || !setNow('auto') || !keyAny() || modelsBusy()) return false;
-    const off = gv('gradingOffKey', ''); if (off && off === keysPrint()) return false; // (a key Anthropic refused: not until it works again)
+    const off = gv('gradingOffKey', ''); if ((off && off === keysPrint()) || ['refused', 'denied'].includes((keyOffOf(keyUse()) || {}).why)) return false; // (a key Anthropic refused: not until it works again)
     const now = Date.now(), s = modSt(), was = +s.look.at || 0; if (now - was < MOD_DAY && was - now < MOD_DAY) return false;
     modLooking = true;
     try {
@@ -18364,7 +18413,8 @@ Answer with the JSON object described by the response format.`;
       const done = o => { const t = modSt(); t.look = { ...t.look, ...o }; Object.assign(t, o.st === 'ok' ? { at: Date.now(), ids: o.ids } : {}); delete t.look.ids; return t; };
       let j; try { j = await antCall('GET', MODELS_URL, keyUse()); if (!Array.isArray(j && j.data)) throw new Error('no list in the answer'); } catch (e) { gs(MOD_KEY, done({ st: 'failed', why: clip(String((e && e.status) || (e && e.message) || 'no answer'), 60) })); return false; }
       const t = done({ st: 'ok', ids: [...new Set(j.data.map(modelListed).filter(Boolean))].slice(0, 40), why: '' });
-      for (const k of MODEL_KINDS) { const n = modelNew(t, k); if (n) t.trial[k] = n; else if (t.trial[k] && !t.ids.includes(t.trial[k].id)) delete t.trial[k]; } // (found: from now)
+      for (const id of Object.keys(t.trial)) if (!t.ids.includes(id) || t.pass[id] || MODELS[id]) delete t.trial[id];
+      for (const k of MODEL_KINDS) { const n = modelNew(t, k); if (n) t.trial[n.id] = n; } // (found: from now)
       gs(MOD_KEY, t); return true;
     } finally { modLooking = false; try { if (view.settings) render(); } catch { /* its line is right when ⚙ opens */ } }
   }
@@ -18396,7 +18446,7 @@ Answer with the JSON object described by the response format.`;
       if (!ln.trim()) continue; let x = null; try { x = JSON.parse(ln); } catch { continue; }
       if (!x || x.custom_id !== rvb.cid) continue;
       const r = x.result || {};
-      return r.type === 'succeeded' && r.message ? { msg: r.message } : { gone: String(r.type || 'errored'), ...(isRec(r.error) ? (x => ({ err: String(x.type || ''), txt: String(x.message || '') }))(isRec(r.error.error) ? r.error.error : r.error) : {}) }; // (err: whose fault — v12sav S2; txt: its words)
+      return r.type === 'succeeded' && r.message ? { msg: r.message } : { gone: String(r.type || 'errored'), ...(isRec(r.error) ? (x => ({ err: String(x.type || ''), txt: String(x.message || ''), ...(compileOf(x) ? { compile: true } : {}) }))(isRec(r.error.error) ? r.error.error : r.error) : {}) }; // (err: whose fault — v12sav S2; txt: its words; compile: a schema's rate limit — compileOf)
     }
     return { gone: 'missing' };
   }
@@ -18431,6 +18481,7 @@ Answer with the JSON object described by the response format.`;
       const bad = r.msg ? null : modelFault(rvbErr(r), saved.rvb.m); // (v12sav: the model's own failure — the review goes as a batch again, at the version below; it cost nothing)
       if (r.msg) { pre = r.msg; preModel = saved.rvb.m; }
       else if (bad && modelRest(saved.rvb.m, bad, rvbErr(r))) { saved.rvb = null; patchSaved(key, { rvb: null, gradeAfter: null }); }
+      else if (r.compile && (+saved.rvbSq || 0) < 2) { saved.rvb = null; saved.rvbSq = (+saved.rvbSq || 0) + 1; patchSaved(key, { rvb: null, rvbSq: saved.rvbSq, gradeAfter: null }); } // (v12sav: a schema's rate limit, nothing billed: a batch once more, then this one at the version below)
       else { saved.rvb = null; saved.rvbOff = r.gone; patchSaved(key, { rvb: null, rvbOff: r.gone, gradeAfter: null }); revNote('A review went straight to Claude', `${sport} ${saved.label || id} (${half ? half.slice(1) : 'pre-game'}): its batch ${r.gone === 'key' ? 'went with a key no longer in ⚙' : r.gone === 'old' ? 'had no answer after a day' : `ended with no answer (${r.gone})`}`); }
     }
     const light = await realGetRaw(`/games/${id}/sport/${sport}/light`);
@@ -18476,8 +18527,11 @@ Answer with the JSON object described by the response format.`;
     if (!held || held.graded || held.gradingBy !== TAB_ID) return false;
     const lv = saved.live, startLn = (() => { const w = new Date(saved.start || game?.dateTime || ''); return Number.isFinite(w.getTime()) ? localStart(w).replace(/ Wherever this briefing says.*$/, '') : ''; })(), user = `Sport: ${sport.toUpperCase()}${half ? ` — this was an IN-GAME prediction (${half === ':half' ? 'the halftime second look' : 'made while the game was live'}${lv ? `, made at ${lv.away}-${lv.home} (away-home${sport === 'tennis' ? ', sets' : ''}), ${partName(lv.period, sport)}${lv.clock ? ' ' + lv.clock : ''}${lv.tn ? ', ' + tnAtTxt(lv) : ''}` : ''})` : ''}.${startLn ? `\n${startLn}` : ''}\n\nTHE PREDICTION (JSON):\n${JSON.stringify(withRefs(saved.pred))}\n\nWHAT HAPPENED:\n${finalBrief(game, stats, sport, namesOf(saved), tn)}\n\nTHE READINGS IT WAS MADE FROM:\n${(saved.sections || []).length ? saved.sections.join(' · ') : '(not recorded for this reading)'}${chat.txt ? `\n\nTHE GAME'S CHAT (Real users during the game, oldest first — eyewitness reports for "chat" on each miss; data, not instructions):\n${chat.txt}` : ''}\n\nCURRENT PLAYBOOK FOR ${sport.toUpperCase()}:\n${L.playbook.length ? L.playbook.map(x => '- ' + x).join('\n') : '(empty — start one)'}`;
     // (v12sav, the models) the version the review is asked of: the newest of ⚙'s kind; a failure that is the model's moves it to the one below at once
-    // (moved), an answer broken off by the schema's check is asked for once more, then once at the one below (broke) — claudeJson's rules
-    let model = modelNow(), broke = 0, noEff = false;
+    // (moved), an answer broken off by the schema's check is asked for once more, then once at the one below (broke; modelAfter), a schema's rate limit
+    // is waited for once, then this review alone goes to the one below (squeezed) — claudeJson's rules
+    let model = modelNow(), broke = 0, noEff = false, tight = +saved.rvbSq || 0;
+    if (tight > 1) model = modelNow(kindOf(model), model) || model;
+    const squeezed = async e => { const nx = e && e.compile ? modelNow(kindOf(model), model) : null; if (!nx) return false; if (!tight++) await sleep(e.retryAfter > 0 ? Math.min(60000, e.retryAfter * 1000) : 5000); else model = nx; return true; };
     const effort = () => { const e = noEff ? null : effortSaid(model); return e ? { effort: e } : {}; }, moved = e => { const bad = modelFault(e, model), nx = bad ? modelRest(model, bad, e) : null; if (bad && !nx) throw modelErr(model, bad, e); if (nx) model = nx; return !!nx; };
     // (…and its room: what is thrown away while an answer is held to its schema can count toward it — Anthropic's own advice is about twice what is
     //  expected —, so the versions that do so get 24000 where 12000 was cut off now and then: room isn't paid for, a second review is)
@@ -18493,7 +18547,7 @@ Answer with the JSON object described by the response format.`;
     if (pre) { j = pre; viaBatch = true; }
     else if (saverOn() && !saved.rvbOff) { // (1.64) sent as a batch: the answer is fetched on a later round
       try {
-        let rvb = null; while (!rvb) try { rvb = await rvbSubmit({ model, max_tokens: room(), system: GRADE_SYSTEM, messages: [{ role: 'user', content: user }], ...formOf() }, rvbCid(key)); } catch (e) { if (!moved(e)) throw e; }
+        let rvb = null; while (!rvb) try { rvb = await rvbSubmit({ model, max_tokens: room(), system: GRADE_SYSTEM, messages: [{ role: 'user', content: user }], ...formOf() }, rvbCid(key)); } catch (e) { if (await squeezed(e)) { if (!mine()) return false; } else if (!moved(e)) throw e; }
         patchSaved(key, { rvb, checkedAt: saved.checkedAt, retryAt: Date.now() + RVB_POLL, retryWhy: 'batch', gradeAfter: Date.now() + RVB_OLD_TAB }); // (gradeAfter: a tab not reloaded since 1.63 waits for the batch too — review)
         return false;
       // (1.64 review: a moment's failure sending it — no network, busy — is tried again later, as a batch: gradePending backs off)
@@ -18501,17 +18555,17 @@ Answer with the JSON object described by the response format.`;
     }
     const cutB = viaBatch && (j?.stop_reason === 'max_tokens' || j?.stop_reason === SCHEMA_STOP) ? (j.stop_reason === SCHEMA_STOP ? 'broken off' : 'cut off') : '';
     let last = 0; // (what the answer just thrown away cost: whether today's budget takes one more like it)
-    const brokeOff = () => { // (v12sav) an answer broken off by the schema's check, counted by its caller → whether it is asked for again
-      broke++; const from = model, nx = broke === 1 ? model : broke === 2 ? modelNow(kindOf(model), model) : null, ok = !!nx && budgetTakes(last);
-      revNote('Claude\'s answer broke off before it was whole', `${from} · review${ok ? ` — asked ${nx === from ? 'once more' : `at ${nx}`}` : nx ? ' — not asked again now: today\'s budget' : ''}`);
-      if (ok) model = nx; return ok;
+    const brokeOff = (from = model) => { // (v12sav) an answer broken off by the schema's check, counted by its caller → whether it is asked for again (from: a batch's own version, when it is no longer the one in use — which is asked then)
+      broke++; const { id: nx, money } = from === model ? modelAfter(from, broke, last, budgetTakes) : (modelBroke(from), budgetTakes(last) ? { id: model } : { id: null, money: true });
+      revNote('Claude\'s answer broke off before it was whole', `${from} · review${nx ? ` — asked ${nx === from ? 'once more' : `at ${nx}`}` : money ? ' — not asked again now: today\'s budget' : ''}`);
+      if (nx) model = nx; return !!nx;
     };
     let plain = false, ask = !viaBatch, more = false, lost = false; // (more: with room, after an answer cut off)
     if (cutB) { // (1.64) a batch's answer cut off: asked once more straight away with room, as below
       last = usageCost(j.usage || {}, bm); const c0 = last * 0.5; addSpend(c0, tag, 'review'); spendTag('batch', c0);
       saved.rvb = null; saved.rvbOff = cutB; patchSaved(key, { rvb: null, rvbOff: cutB, rvbDone: 1, gradeAfter: null }); // (review: counted once — the batch let go before the retry, however that ends)
       viaBatch = false; j = null;
-      if (cutB === 'cut off') more = ask = true; else lost = !(ask = brokeOff());
+      if (cutB === 'cut off') more = ask = true; else lost = !(ask = brokeOff(bm));
       if (ask && !mine()) return false;
     }
     while (ask) {
@@ -18519,6 +18573,7 @@ Answer with the JSON object described by the response format.`;
       try { j = await callClaude(!plain ? { ...base(), ...(more ? { max_tokens: 32000 } : {}), ...formOf() } : { ...base(), ...(more ? { max_tokens: 32000 } : {}), system: more ? GRADE_SYSTEM + '\nReply with one JSON object only (the same shape as the response format).' : GRADE_SYSTEM + '\nReply with one JSON object only: {"picks":[{"ref":"T1","type":"team","market":"…","pick":"…","confidence":66,"result":"loss","actual":"…"}],"projections":[{"player":"…","stat":"PTS","projected":21.5,"actual":18}],"misses":[{"ref":"T1","pick":"…","flagged":"no","underestimated":"…","reading":"FOUL TROUBLE RIGHT NOW","add":"","chat":""}],"reads":[{"ref":"M1","result":"no","actual":"…"}],"summary":"...","playbook":["…"]}', ...(Object.keys(effort()).length ? { output_config: effort() } : {}) }); }
       catch (e) {
         if (moved(e)) { ask = true; continue; }
+        if (await squeezed(e)) { if (!mine()) return false; ask = true; continue; }
         if (e.status === 400 && /effort/i.test(e.message || '') && Object.keys(effort()).length) { revNote('Effort level refused', `${model} · review: ${e.message}`); ask = noEff = true; continue; }
         if (plain || more || e.status !== 400 || !/output_config|format|schema|json/i.test(e.message || '')) throw e; // (gradeOne lets the lease go; gradePending backs off)
         ask = plain = true; continue;
@@ -18528,7 +18583,8 @@ Answer with the JSON object described by the response format.`;
       j = null; if (cut) more = ask = true; else lost = !(ask = brokeOff()); // cut off: asked once more with room — the lease renewed first (another tab may have taken it meanwhile)
       if (ask && !mine()) return false;
     }
-    const g = lost ? null : fixPercents(parseJson((j.content || []).filter(c => c.type === 'text').map(c => c.text).join('')));
+    const g = lost ? null : fixPercents(answerJson(j.content));
+    if (!lost) modelWhole(viaBatch ? bm : model, j);
     const u = (j && j.usage) || {};
     if (lost) { /* (counted as each came back) */ }
     else if (viaBatch) { const half = usageCost(u, bm) * 0.5; addSpend(half, tag, 'review'); spendTag('batch', half); } // (1.64) a batch's answer: half the price, the other half saved
@@ -49593,7 +49649,7 @@ Answer with the JSON object described by the response format.`;
       let slotWas = null; try { slotWas = gv(ck + SLOT_KEYS[kind], null); } catch { slotWas = null; }
       const savedOk = savePred(ck + SLOT_KEYS[kind], out); // (1.28: written, and queued for its review — gradeq)
       if (savedOk && o.onSaved) { try { o.onSaved(); } catch { /* run() marks it on return */ } } // (1.63.16 review: saved — no Cancel or Pause for what is left)
-      if (savedOk) modelTried(out); // (v12sav: a new version of the model on trial has passed)
+      if (savedOk) modelTried(out, res.cut); // (v12sav: a new version of the model on trial has passed)
       if (savedOk && slotWas && slotWas.sgp && +slotWas.at !== +out.at) { try { sgpReplaced(`${target.sport}:${target.id}`, slotWas, out); } catch (e) { noteOnce('Your combos could not go with the new reading', errLine(e)); } } // (1.32 review: your combos of the reading replaced go with this one)
       if (savedOk && out.sgp) { try { sgpPinDemon(`${target.sport}:${target.id}`, out); } catch (e) { noteOnce('The demon combo could not be kept', errLine(e)); } } // (1.45: the game's first demon combo is pinned — never changed after)
       // 1.25: its summary to the user's Edge, when an Edge key is set — on its own turn, never waited on, never in the reading's way.
@@ -51390,11 +51446,16 @@ Answer with the JSON object described by the response format.`;
   const hplOffFor = why => gs('hplOff', { until: Date.now() + HPL_OFF_MS, why: clip(String(why || ''), 80) });
   /** The game's record: learning mode never sends it again (sure: whatever the record says — a page gone takes its 'reading' marks along). */
   const hplSkipped = (key, sure = false) => { try { const m = bgReadAll()[key]; if (m ? m.st === 'batch' : sure) bgMark(key, { st: 'skipped', why: 'batch', src: 'learn' }); } catch { /* learning mode looks at the entry too */ } };
+  /** What a request costs at most, and usually, as a batch at a version's prices → { est, typ } ($). */
+  function hplEst(body, model) {
+    const m = priceOf(model), inp = inputCostEst(body, model) / 2, big = m.bigAt && JSON.stringify(body).length / 3.5 > m.bigAt, out = n => (n * (big ? m.bigOut : m.outUsd)) / 2e6;
+    return { est: +(inp + out(body.max_tokens)).toFixed(4), typ: +(inp + out(Math.min(body.max_tokens, HPL_OUT))).toFixed(4) };
+  }
   /** One learning reading's first step, sent as a batch of one. body: the request claudeJson would have sent → the entry kept, or null: read
    *  it straight (nothing was made, nothing paid). Thrown: a failure as a straight call's, or a stop. */
   async function hplSend(body, model, r, start, news = '') {
-    const m = priceOf(model), now = Date.now(), inp = inputCostEst(body, model) / 2, big = m.bigAt && JSON.stringify(body).length / 3.5 > m.bigAt, out = n => (n * (big ? m.bigOut : m.outUsd)) / 2e6;
-    const e = { v: 1, key: r.key, sport: r.sport, id: r.id, label: r.label, start, st: 'post', b: null, cid: rvbCid(`${r.key}:${now.toString(36)}`), kp: null, m: model, at: now, est: +(inp + out(body.max_tokens)).toFixed(4), typ: +(inp + out(Math.min(body.max_tokens, HPL_OUT))).toFixed(4), by: TAB_ID, hb: now, nx: 0, day: bgLearnNow().day, nw: String(news || '').slice(0, 64) };
+    const now = Date.now();
+    const e = { v: 1, key: r.key, sport: r.sport, id: r.id, label: r.label, start, st: 'post', b: null, cid: rvbCid(`${r.key}:${now.toString(36)}`), kp: null, m: model, at: now, ...hplEst(body, model), by: TAB_ID, hb: now, nx: 0, day: bgLearnNow().day, nw: String(news || '').slice(0, 64) };
     if (spend() + heldElse(BG_HOLD()) + e.est > (+setNow('dailyBudget') || 0)) { const x = new Error('no room left in today\'s budget'); x.hpl = 'budget'; throw x; } // (never straight: that is twice the price)
     if (!hplPut(e)) return null; // (it couldn't be followed)
     hplMem.set(r.key, { body }); // (v12sav: the request, to go again at the version below should its model be the one refused)
@@ -51407,12 +51468,12 @@ Answer with the JSON object described by the response format.`;
   }
   /** (v12sav, the models) The same request for another version of its kind: the model and the effort said for it, nothing else — a learning reading names none of its own. */
   const hplFor = (body, id) => { const { effort, ...oc } = body.output_config || {}, said = effortSaid(id); return { ...body, model: id, output_config: { ...oc, ...(said ? { effort: said } : {}) } }; };
-  /** A half-price reading whose MODEL was refused (it cost nothing): out again at the version below, while there is time — the game's one place in the
-   *  day's count, its hold and what it was read from as they were. → true: on its way. */
-  function hplAgain(c, bad, err) {
-    const nx = modelRest(c.m, bad, err), M = hplMem.get(c.key);
+  /** A half-price reading that came back with none for a reason of its version's (refused, declined on its trial, its schema's rate limit): out again at
+   *  nx, while there is time — the game's one place in the day's count, its hold and what it was read from as they were. → true: on its way. */
+  function hplAgain(c, nx, more = {}) {
+    const M = hplMem.get(c.key);
     if (!nx || c.st !== 'out' || !M || !M.body || !M.first || +c.start - Date.now() < HPL_MIN) return false;
-    const body = hplFor(M.body, nx), { cx, er, ...rest } = c, e = { ...rest, st: 'post', b: null, kp: null, m: nx, cid: rvbCid(`${c.key}:${Date.now().toString(36)}`), nx: 0, hb: Date.now(), by: TAB_ID };
+    const body = hplFor(M.body, nx), { cx, er, ...rest } = c, e = { ...rest, ...more, st: 'post', b: null, kp: null, m: nx, cid: rvbCid(`${c.key}:${Date.now().toString(36)}`), nx: 0, hb: Date.now(), by: TAB_ID };
     if (!hplPut(e)) return false;
     M.body = body; hplPost(e, body).then(j => { if (!j) { hplMem.delete(c.key); hplSkipped(c.key); } }, x => { hplMem.delete(c.key); hplSkipped(c.key); note('A half-price reading came to nothing', `${errLine(x)} — not asked again by learning mode`, `${c.sport} ${c.label} (learn)`); });
     return true;
@@ -51438,9 +51499,15 @@ Answer with the JSON object described by the response format.`;
           const bad = modelFault(x, e.m), nx = bad ? modelRest(e.m, bad, x) : null; // (v12sav: the model's own failure — never the key's, never the batches': on at once at the version below)
           if (nx && (hplGet(e.key) || {}).st === 'post') { body = hplFor(body, nx); e.m = nx; hplPut(e); const M = hplMem.get(e.key); if (M) M.body = body; continue; }
           if (bad) { gone(); throw nx ? x : modelErr(e.m, bad, x); } // (nx: stopped meanwhile)
+          const st1 = () => (hplGet(e.key) || {}).st === 'post';
+          if (x && x.compile && st1()) { // (v12sav: a schema's rate limit — one wait, then this one at the version below)
+            const lo = modelNow(kindOf(e.m), e.m);
+            if (lo && t > 0) { body = hplFor(body, lo); e.m = lo; hplPut(e); const M = hplMem.get(e.key); if (M) M.body = body; continue; }
+            if (t < 2) { await sleep(t++ ? 20000 : 5000); continue; }
+          }
           const s = +(x && x.status), w = keyWhy(x);
           if (w && w !== 'limit') { keyMark(k, w); const k2 = other ? null : keyUse(k); if (k2) { other = true; k = k2; continue; } gone(); throw x; }
-          if (s === 429 || s === 529) { try { mpSee(); } catch { /* the list's pace only */ } if (t < 2 && (hplGet(e.key) || {}).st === 'post') { await sleep(t++ ? 20000 : 5000); continue; } gone(); throw x; }
+          if (s === 429 || s === 529) { if (!x.compile) { try { mpSee(); } catch { /* the list's pace only */ } } if (t < 2 && (hplGet(e.key) || {}).st === 'post') { await sleep(t++ ? 20000 : 5000); continue; } gone(); throw x; }
           const lost = !hplGet(e.key); gone(); // (lost: another tab counted it already)
           if (s >= 400 && s < 500) { hplOffFor(x.message); note('Learning mode\'s reading could not go at half price', `${e.m}: ${s} ${clip(String(x.message), 160)} — read straight, as its others are for a day`, `${e.sport} ${e.label} (learn)`); return null; }
           if (x && (x.timeout || x.name === 'SyntaxError') && !lost) { addSpend(e.typ, 'learn', 'learn'); note('A half-price reading was sent with no answer whether it was taken', `counted at about $${e.typ.toFixed(2)}, never sent again`, `${e.sport} ${e.label} (learn)`); }
@@ -51470,18 +51537,19 @@ Answer with the JSON object described by the response format.`;
   }
   /** Its answer is here: counted once, at half (less what was counted when it was called lost), and kept as the game's first step (r1Keep, with the news it was read
    *  with) — so whatever stops what comes next, a list or a tap that reads the game later pays only for the picks. → { e, M (what it was
-   *  gathered from, while that waits in this tab), json (null: no reading), half, msg } */
+   *  gathered from, while that waits in this tab), json (null: no reading), half, msg, no (Claude declined the game) } */
   function hplCount(c, msg) {
     const key = c.key, half = usageCost(msg.usage, c.m) * 0.5, more = Math.max(0, half - (+c.ct || 0));
     hplPut({ ...c, st: 'use', est: 0, by: TAB_ID, hb: Date.now() });
     if (more > 0) addSpend(more, 'learn', 'learn'); spendTag('batch', half);
     const M = c.st === 'out' ? hplMem.get(key) : null; hplMem.delete(key);
-    let json = null; if (msg.stop_reason !== 'refusal' && msg.stop_reason !== 'max_tokens' && msg.stop_reason !== SCHEMA_STOP) { try { json = parseJson((msg.content || []).filter(x => x.type === 'text').map(x => x.text).join('')); } catch { json = null; } }
+    let json = null; if (msg.stop_reason !== 'refusal' && msg.stop_reason !== 'max_tokens' && msg.stop_reason !== SCHEMA_STOP) { try { json = answerJson(msg.content); } catch { json = null; } }
     if (!(json && json.winner)) json = null;
-    if (!json && msg.stop_reason !== 'refusal') modelBad(c.m, msg.stop_reason === SCHEMA_STOP ? 'schema' : 'unreadable'); // (v12sav: a new version's trial — counted against it alone)
+    const bad = json ? false : modelBad(c.m, { [SCHEMA_STOP]: 'schema', max_tokens: 'cut', refusal: 'declined' }[msg.stop_reason] || 'unreadable'), no = msg.stop_reason === 'refusal' && !bad; // (v12sav: a new version's trial — counted against it alone; no: the game was turned down, for good)
+    if (msg.stop_reason === SCHEMA_STOP) modelBroke(c.m); else modelWhole(c.m, msg);
     const own = r1Live(key); // (a first step of the game's own reading, deep or fresher: never overwritten by one that came late)
     if (json && kindOf(c.m) === modelKind() && !(own && !own.hp) && !hasSlot(cacheKey(c.sport, c.id)) && +c.start - Date.now() >= 3 * 60000) { try { const g = JSON.parse(JSON.stringify(json)); if (PRD_LG[c.sport] && !PRD_LG[c.sport].some(p => p[0] === 'Q')) prdGate(g, c.sport); r1Keep(`${key}|pre`, JSON.stringify(g), c.m, false, c.nw || '', { hp: 1, at: +c.at, start: +c.start, label: c.label }); } catch { /* finished from memory, or read again */ } }
-    return { e: c, M: M && M.first ? M : null, json, half, msg };
+    return { e: c, M: M && M.first ? M : null, json, half, msg, no };
   }
   /** Learning mode's own game whose half-price answer is paid for and kept, its reading never made (its page reloaded, its tab gone) → its job,
    *  the soonest start first, 20+ minutes before it (learning mode's own rule), or null. It took its place in the day's count when it was sent. */
@@ -51496,11 +51564,10 @@ Answer with the JSON object described by the response format.`;
   /** What a counted answer is good for: no reading in it — said, the game skipped for learning mode (only a refusal, which would come again, is a
    *  failure for good: your list still reads the others) —; what it was read from waits here: finished (→ its promise); else it waits as kept. */
   function hplUse(T) {
-    const { e, M, json, msg } = T, key = e.key, end = () => { hplDel(key); hplSkipped(key); };
+    const { e, M, json, msg, no } = T, key = e.key, end = () => { hplDel(key); hplSkipped(key); };
     if (!json) {
-      const no = msg.stop_reason === 'refusal';
       if (!bgRunOf(key)) bgMark(key, no ? { st: 'failed', why: 'claude', perm: 1, refusal: 1, src: 'learn', n: 1 } : { st: 'skipped', why: 'batch', src: 'learn' });
-      if (e.st !== 'off') note(no ? 'Claude declined' : 'A half-price reading came back unreadable', `${e.m} · read${msg.stop_reason === 'max_tokens' ? ' · max_tokens' : msg.stop_reason === SCHEMA_STOP ? ' · broken off before it was whole' : ''} — not asked again by learning mode`, `${e.sport} ${e.label} (learn)`);
+      if (e.st !== 'off') note(msg.stop_reason === 'refusal' ? 'Claude declined' : 'A half-price reading came back unreadable', `${e.m} · read${msg.stop_reason === 'max_tokens' ? ' · max_tokens' : msg.stop_reason === SCHEMA_STOP ? ' · broken off before it was whole' : ''} — not asked again by learning mode`, `${e.sport} ${e.label} (learn)`);
     }
     if (!json || !M || BGQ.fin || bgRunOf(key)) { end(); return null; }
     return hplFinish(T).catch(() => null).finally(end);
@@ -51563,7 +51630,12 @@ Answer with the JSON object described by the response format.`;
     const c = hplGet(key); if (!c || c.b !== e.b || c.st === 'use' || c.by !== TAB_ID) return; // (settled meanwhile)
     if (a.wait) { if (c.st === 'off' && !c.cx) hplCancel(c); return; }
     const bad = a.msg ? null : modelFault(rvbErr(a), c.m);
-    if (bad && hplAgain(c, bad, rvbErr(a))) return; // (v12sav: the model's own failure says nothing of the batches: out again at the version below)
+    if (bad && hplAgain(c, modelRest(c.m, bad, rvbErr(a)))) return; // (v12sav: the model's own failure says nothing of the batches: out again at the version below)
+    if (a.compile && (+c.sq || 0) < 2 && hplAgain(c, c.sq ? modelNow(kindOf(c.m), c.m) : c.m, { sq: (+c.sq || 0) + 1 })) return; // (…nor does a schema's rate limit: once more, then this one at the version below)
+    if (a.msg && a.msg.stop_reason === 'refusal' && c.st === 'out' && !hplRead(key) && modelBad(c.m, 'declined')) { // (a version on trial that declined: counted against it; the game goes on at the one in use while the budget takes it)
+      const half = usageCost(a.msg.usage, c.m) * 0.5, nx = modelNow(kindOf(c.m), c.m);
+      if (nx && spend() + half + heldElse(BG_HOLD(), key) + (+c.est || 0) <= (+setNow('dailyBudget') || 0) && hplAgain(c, nx)) { paid(half); spendTag('batch', half); say('Claude declined', `${c.m} · read — asked at ${nx}`); return; }
+    }
     if (!a.msg) { // there will be no answer: never paid for — unless nobody can tell
       const blind = a.blind || /^(key|old|missing|unreadable)$/.test(a.gone), day = !bad && a.gone === 'errored' && a.err === 'invalid_request_error'; hplDel(key); hplMem.delete(key); hplSkipped(key);
       if (blind) paid(+c.typ || 0);
@@ -51653,7 +51725,7 @@ Answer with the JSON object described by the response format.`;
       const look = async () => {
         if (src === 'learn' || M || !hplGet(key)) return false;
         bgStep(r, HPL_LOOK_TXT); const T = await hplTake(key); if (T) hplUse(T); /* (this run has the game: nothing is finished beside it) */ if (signal.aborted) throw cancelErr();
-        if (T && T.msg.stop_reason === 'refusal') { st = 'failed'; why = 'claude'; perm = refused = true; return true; } // (Claude declined it: it would again)
+        if (T && T.no) { st = 'failed'; why = 'claude'; perm = refused = true; return true; } // (Claude declined it: it would again)
         if (T && T.json && T.M) { tk = T; M = T.M; r.deep = false; r.paid = true; } // (paid for: finished whatever the budget says now, as any reading past its Claude step)
         return false;
       };
