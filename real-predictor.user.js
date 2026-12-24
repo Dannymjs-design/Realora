@@ -49796,8 +49796,8 @@ Answer with the JSON object described by the response format.`;
     const id = JSON.stringify([m.k, m.sp, m.sel.id, m.st.key, m.lens, m.part, m.cwk, m.W[0], sxWhLn(m), m.side, m.q.opp, m.q.venue, m.q.sea, m.q.wo, m.q.wo2, m.q.comp, m.q.now, m.q.bo, !!m.q.wha]); if (y.k !== id) { y.k = id; y.t = 0; y.on = false; try { clearTimeout(y.T); } catch { /* none */ } y.T = 0; }
     if (!y.on && R && R.un) {
       const own = !m0.busy && !m0.fill && !sxFly.size && sxOn(); if (!own) y.t = 0; else if (!y.t) y.t = Date.now(); const w = own ? y.t + SX_WH_MS - Date.now() : 1;
-      // (the page is drawn only when something of it changed, so the look that starts them is asked for here: once the stay is up, and — reads still on their way, the tab hidden — looked for again until it can be)
-      const again = () => { y.T = 0; if (y.k !== id || y.on || !view.sx) return; if (sxFly.size || !sxOn()) { y.T = setTimeout(again, 600); return; } sxVer++; sxKick(); }; if (w > 0 && !y.T) y.T = setTimeout(again, own ? w + 5 : 600);
+      // (the page is drawn only when something of it changed, so the look that starts them is asked for here, once the stay is up — one timer; a read landing and the tab back in front ask for theirs already, sxVer)
+      if (own && w > 0 && !y.T) y.T = setTimeout(() => { y.T = 0; if (y.k === id && !y.on && view.sx) { sxVer++; sxKick(); } }, w + 5);
       if (w > 0) return { n: 0, busy: R.un, err: 0, more: sxWhAsk(m.sel, sxWhArg(m, sxWhLn(m)), !!m.q.wha, true).more, wait: 1 };
     }
     y.on = true; const a = sxWhAsk(m.sel, sxWhArg(m, sxWhLn(m)), !!m.q.wha); for (const p of a.use || []) uses.add(p); return a;
