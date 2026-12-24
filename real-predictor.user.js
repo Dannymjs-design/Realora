@@ -36705,7 +36705,7 @@ Answer with the JSON object described by the response format.`;
     });
     // (1.70.12, fix round 1 — L-2 / L-3: a press in the panel and the mouse over it, for boxDraw — one pair of listeners on the panel, none per row)
     root.addEventListener('pointerdown', () => { bdPress = Date.now(); }, true);
-    root.addEventListener('pointerup', () => { rdUp = Date.now(); }, true); // (1.85.0: rdHold)
+    root.addEventListener('pointerup', () => { rdUp = Date.now(); }, true); // (1.83.7: rdHold)
     root.addEventListener('touchstart', () => { bdTouch = Date.now(); }, { capture: true, passive: true }); root.addEventListener('scroll', () => { if (bdTouch || Date.now() - bdRoll < 150) bdRoll = Date.now(); }, { capture: true, passive: true });
     root.addEventListener('mousedown', e => { if (ui && root.activeElement === ui.sxIn && e.target && e.target.closest && e.target.closest('[data-act="sxUc"]')) e.preventDefault(); }); // (1.81.0: a chip's ✕ takes its words out of the field he is typing in: the caret, and a phone's keyboard, stay)
     if (!bdDocOn && typeof window !== 'undefined' && typeof window.addEventListener === 'function') { bdDocOn = true; const up = () => { bdPress = 0; }, off = e => { if (!e.touches || !e.touches.length) bdTouch = 0; }; window.addEventListener('touchend', off, true); window.addEventListener('touchcancel', off, true); // (fix round 2 — R's cautions: cleared on a lift or a cancel heard on window, on blur and when the tab hides; a selection's wait from its last change)
@@ -49058,7 +49058,7 @@ Answer with the JSON object described by the response format.`;
   }
 
   function render() { return slowTime('draw', renderNow); } // (1.63.16: timed — slow moments)
-  /** (1.85.0) A draw nobody tapped for (a score, a live check, a reading's step, the poll's box) waits while a finger is down on the panel, while the page still rolls under it, and for the tenth of a second in which a lifted finger's tap comes in; and once a tap has drawn, until that has been
+  /** (1.83.7) A draw nobody tapped for (a score, a live check, a reading's step, the poll's box) waits while a finger is down on the panel, while the page still rolls under it, and for the tenth of a second in which a lifted finger's tap comes in; and once a tap has drawn, until that has been
    *  seen. So a press never waits behind more than the one draw that had begun. Held BD_BUSY_MAX at most, then drawn all the same; a tap's own draw is never held. */
   let rdT = 0, rdAt = 0, rdOwn = 0, rdDrew = false, rdShow = 0, rdUp = 0;
   function rdHold() {
@@ -54689,7 +54689,7 @@ Answer with the JSON object described by the response format.`;
   function bdBusy() {
     try {
       if (bdPress && Date.now() - bdPress < BD_BUSY_MAX) return true; // (the 5 s from the gesture's start — a lift never heard counts no longer than the wait itself)
-      if ((bdTouch && Date.now() - bdTouch < BD_BUSY_MAX) || Date.now() - bdRoll < 120) return true; // (1.85.0: a finger that scrolls, whose press the browser has let go, and the page rolling on after it: a draw in the middle would stop it dead)
+      if ((bdTouch && Date.now() - bdTouch < BD_BUSY_MAX) || Date.now() - bdRoll < 120) return true; // (1.83.7: a finger that scrolls, whose press the browser has let go, and the page rolling on after it: a draw in the middle would stop it dead)
       if (!bdSelAt || Date.now() - bdSelAt >= BD_BUSY_MAX) return false; // (fix round 2: a selection left standing holds a draw 5 s from its last change, never for good)
       const sel = (root && typeof root.getSelection === 'function' ? root.getSelection() : null) || (typeof document.getSelection === 'function' ? document.getSelection() : null);
       return !!sel && !sel.isCollapsed && sel.rangeCount > 0 && !!sel.anchorNode && (sel.anchorNode === host || (!!root && typeof root.contains === 'function' && root.contains(sel.anchorNode)));
