@@ -39,6 +39,13 @@ const strip = r => words(r.part('pj')), css = X.SRC;
     const w3 = await world(cut(me.id, 7, 0)), r3 = await w3.open(me, { stat: 'reb' });
     await T('4c. five to nine games: a number, and that it is a rough one', () => [/from 7 games/.test(strip(r3)) && /few games, so a rough number/.test(strip(r3)), strip(r3)]); }
 
+  /* ---- 4b. Real's word on them tonight */
+  { const me = man('nba', 'F'), st = x => ({ names: NM, f: (p, ask) => { const a = ask(); if (p !== `/players/${me.id}/sport/nba` && !p.startsWith(`/players/${me.id}/sport/nba?`)) return a; const y = a.player || a; y.injuryStatus = x; return a; } }), get = async x => { const w = await world(st(x)), r = await w.open(me, { stat: 'pts', line: 45.5 }); return { w, r, t: strip(r), h: r.part('pj') }; };
+    const o = await get('Out'), q = await get('Day-To-Day'), p = await get('');
+    await T('4d. listed out: that is the first thing beside the number, which is only for if they play — no arrow, no lean', () => [/^Our estimate · Points.* if playing listed out · /.test(o.t) && !/▲|▼|Under|Over/.test(o.t.replace(/last 10.*/, '')), o.t]);
+    await T('4e. questionable: said, the lean stays; no word of it for one who is fine', () => [/▼ Under 45\.5 by [\d.]+ listed questionable · /.test(q.t) && /▼ Under 45\.5/.test(p.t) && !/listed/.test(p.t), [q.t, p.t]]);
+    await T('4f. just back after games missed: said beside the number', () => { const m = { ...p.r.m, rm: new Map([['9', [{ t: 'back', on: 1, a: [], b: ['1', '2'], w: 'Back after 9 games missed' }]]]) }, t = words(p.w.S.sxPjStrip({ ...m, A: p.w.S.sxPjA(m, {}) }) || ''); return [/Back after 9 games missed · /.test(t), t]; }); }
+
   /* ---- 5. parts, stretches, filters */
   { const w = await world({ names: NM }), S = w.S, me = man('nba', 'F'), r = await w.open(me, { stat: 'pts', part: 'q1' }), V = r.m.pool.map(g => g.v).filter(v => v != null), e = S.sxEst(me, { stat: 'pts', part: 'q1', line: null }), f = S.sxEst(me, { stat: 'pts', line: null });
     await T('5a. a quarter: their own quarters held to the whole game\'s number at a quarter\'s share, said with its part — never the whole game\'s number', () => { const wh = f.v * 0.266, lo = Math.min(av(V), wh) - 1, hi = Math.max(av(V), wh) + 1; return [V.length >= 10 && e.v > lo && e.v < hi && e.v < f.v / 2 && /Our estimate · Points, 1st quarter/.test(strip(r)), [e, av(V), wh, strip(r)]]; });
