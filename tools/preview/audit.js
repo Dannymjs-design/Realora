@@ -245,7 +245,7 @@ function measure(o) {
   const tbl = [...wrap.querySelectorAll('.tbl table')].find(shown);
   if (tbl) { const th = [...tbl.querySelectorAll('thead th')], ci = Math.max(th.findIndex(x => /^(Now|Final)$/.test(x.textContent.trim())), -1); if (ci >= 0) { const td = tbl.querySelector(`tbody tr td:nth-child(${ci + 1})`); add(`projections: ${th[ci].textContent.trim()} column`, td && (td.querySelector('b') || td)); } }
   for (const e of ownIs(/^Reading \d+ (of|at once)|\d+ of \d+ read\b/).slice(0, 1)) add('list: progress', e);
-  const chip = [...wrap.querySelectorAll('.head [data-act="multiChip"]')].find(shown); add('list: 🎯 chip', chip);
+  const chip = [...wrap.querySelectorAll('.nvrow [data-nv="lists"] small')].find(e => shown(e) && e.textContent); add('list: its count beside Lists', chip);
   const lrow = [...wrap.querySelectorAll('.row')].find(r => shown(r) && r.querySelector('[data-act="multiGo"]'));
   if (lrow) { add('list: first row', lrow.querySelector('.mxsc') || lrow.querySelector('.pick > span:nth-child(2)')); }
   const conf = [...wrap.querySelectorAll('.best .conf, .row .conf')].find(shown); add('list / picks: first chance', conf);
