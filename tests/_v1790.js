@@ -51,6 +51,11 @@ const MASK = [
   // the one-sided-game line's "from here" (blowChance, in play): its chances and the margin it is heading for (parts M2, XS); never the
   // margin now
   ['one-sided game from here', new RegExp(`^ {2}from here: (${NUM})% \\([^ ]+ (${NUM})%, [^ ]+ (${NUM})%\\) — the margin now [^,]+, heading for [^ ]+ [+](${NUM}) .*\\(±(${NUM})\\)$`, 'g')],
+  // (1.82.0 (b): the same line with a lead of 15 counted, its spread run down to nothing at the mark and, in the NBA and the WNBA, 1.4 times as wide — its
+  // chances and its ± move, blowFrom —, and the one other
+  // line that quotes that chance: MINUTES BY GAME SCRIPT's "→ about 32.9 tonight at the SCORING MODEL's from-here 21% one-sided-game chance" —
+  // the chance, and the minutes worked out with it, in a reading made in play; its split by margin never moves)
+  ['minutes at the from-here chance', new RegExp(`→ about (${NUM}) tonight at the SCORING MODEL's from-here (${NUM})% one-sided-game chance`, 'g')],
   // SCORING MODEL in play, soccer — "Right now (60' played, AWY 1-0 HOM): expected from here AWY +0.52, HOM +0.61 (1.13 more goals) →
   // projected final …": everything after the score (part M2)
   ['SCORING MODEL now (soccer)', new RegExp(`^Right now \\(\\d+' played, [^)]*\\): expected from here (.*)$`, 'g')],

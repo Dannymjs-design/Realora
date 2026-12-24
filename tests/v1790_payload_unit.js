@@ -205,7 +205,10 @@ const one = (sport, X, Y, tally, pre = false) => {
   // (the merge, stage 2: with a player's props priced on his own projection and minutes — part M1 —, a player's held line may differ in soccer and
   //  the NHL too: "Jo Starr Shots Over 1.5 — 78% pre-game → ~33% now (… (expected ~0.4 more))", ~38% and ~0.5 before; no other line of theirs)
   T('d. …and only basketball\'s requests hold one of them, but for a player\'s own held line in soccer and the NHL, and football\'s prices in the 3rd quarter (6 lines: the overtime a level end brings comes in from half-time on — the review\'s fix round, B-3) (every other masked line of the other sports is 1.70.12\'s to the last digit)', () => [Object.entries(movedBy).every(([sp, k]) => HOOPS4.includes(sp) ? k > 0 : k === (movedPl[sp] || 0) + ({ nfl: 4, ncaaf: 2 }[sp] || 0)) && movedPl.soccer === 1 && movedPl.nhl === 1 && !movedPl.nfl && !movedPl.mlb && [...movedFb].every(x => /^(?:held: |the review's JSON: |the reading's JSON: )/.test(x)), [movedBy, movedPl, [...movedFb]]]);
-  T('d. every listed line was met in the requests compared (a pattern that matches nothing guards nothing)', () => [MASK.every(([nm]) => totals.masked[nm] > 0), totals.masked]);
+  // (1.82.0: MINUTES BY GAME SCRIPT quotes the from-here chance only for players whose boxes were read in full — these made-up games have none;
+  //  tests/v1820b_unit.js §4 meets that entry, on a whole briefing of both builds)
+  const ELSEWHERE = new Set(['minutes at the from-here chance']);
+  T('d. every listed line was met in the requests compared (a pattern that matches nothing guards nothing)', () => [MASK.every(([nm]) => totals.masked[nm] > 0 || ELSEWHERE.has(nm)), totals.masked]);
   // (0 on part AP alone; the joined build: 147 — every one in a basketball reading made in play, its check, its picks and its review (M2's
   // in-play model through the blend, its and XS's prices in the held lines and the review's picks); football and baseball 0; 149 with M1: a player's held line in soccer
   // and one in the NHL)

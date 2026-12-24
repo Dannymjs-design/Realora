@@ -4272,11 +4272,44 @@
     }
     return out;
   }
+  /* (1.82.0) The chance FROM HERE that a basketball game is one-sided — a side 15+ ahead after three quarters (men's college: with 10 minutes
+   * left) —, one sum for its readers: SCORING MODEL's "from here: N%" line (blowChance; MINUTES BY GAME SCRIPT and an in-game reading's combos
+   * take their chance from it) and a starter's prop card in play (hbBlowHtml). The two start from different margins on purpose: the line speaks
+   * for the SCORING MODEL's projected margin, the card for the reading's own (liveBase), so in one game they can differ.
+   * The line said too little: 25.7 % where 33.0 % happened (NBA), 19.1 / 26.7 (WNBA), 65.5 / 72.3 (women's college), 45.6 / 56.2 (men's) over
+   * the tuning games, every minute before the mark. Measured offline, once, on Real's own finals before Dec 20 2026, each rebuilt minute by
+   * minute: fitted on the oldest 70 % (279 NBA, 161 WNBA, 130 women's and 185 men's college games), checked once on the newest 30 % (119 / 71 /
+   * 78 / 79). Constants: no request at run time.
+   *  · Every league: a lead of 15 counts (the cut at 14.5: at 15.0 a side up exactly 15 with a second to the mark read 50 %), and the spread
+   *    runs down to nothing at the mark: 1.80.0 kept 3 % of a game, ±2 points, to the last second; with that left in, in the last 15 seconds a
+   *    side up 13–14 reads 37–38 % (it happened in 4 of 30 tuning games) and one up 15–16 63–77 % (20 of 22). The chance ends on the score.
+   *  · BLOW_K, the NBA and the WNBA alone: the margin headed for is right there (its miss averages under a point); what was too small is the
+   *    spread around it: a margin swings 1.4–1.5 × its clock's share of the game's until the last period, at every time left (the halves pull
+   *    against each other — PRD.r.M's own 1st half). The log-loss optimum on the tuning games, rounded down. On the newest 30 %, said → now where
+   *    it happened, and the Brier score's change (90 %, by game): the WNBA 26.7 → 33.3 / 36.6, −.0128 [−.0248, −.0014]; the NBA 23.5 → 30.8 /
+   *    27.7, −.0026 [−.0114, +.0061] — the same way, not proved by its interval (on the tuning games −.0106 [−.0172, −.0043]).
+   *  · THE COLLEGES HAVE NO FACTOR, and none is to be put back: there the margin headed for is itself short of the favourite's (thin pre-game
+   *    priors early in the season), so a factor alone swallows that and pulls the sure games down. Men's at 1.45 was better on the average (43.7 →
+   *    47.9 / 58.2) and WORSE where the line matters: leads of 15+ on the newest 30 % 93.2 → 90.2 % where 99.0 % happened, Brier +.0065 [+.0052,
+   *    +.0077]. Women's at 1.15 showed nothing (−.0004 [−.0036, +.0026]). They wait for a college pre-game margin of their own.
+   *  · BLOW_IN: the factor comes in over the first eighth of the game, so nothing steps at the tip. Weighed as marSpreadK's is (marOwn: never the
+   *    same width twice in a browser whose graded readings hold it already); the whole game's margin keeps marSpreadK. */
+  const BLOW_K = { nba: 1.4, wnba: 1.4 }, BLOW_IN = 0.125;
+  /** mN the margin now (home − away), mF the final margin it is priced to end on, f the share of regulation played, k0 the reader's own factor
+   *  where the league has none here (the colleges' card: marSpreadK, as 1.80.0 had it) → { m (headed for at the mark), s (its spread), pA, pH,
+   *  p (15+ either way), p20 }, or null (at the mark or past it, another sport). */
+  function blowFrom(sport, mN, mF, f, k0 = 1) {
+    const r = 0.75 - f, s0 = HOOPS.has(sport) ? learnedSd(sport, 'mar', 0.5) : 0, k = BLOW_K[sport] ? marOwn(sport, 1 + (BLOW_K[sport] - 1) * Math.min(1, f / BLOW_IN)) : k0;
+    if (!(s0 > 0) || !(k > 0) || !(r > 0) || !(f >= 0) || !Number.isFinite(mN) || !Number.isFinite(mF)) return null;
+    const m = mN + ((mF - mN) * r) / (1 - f), tick = 1 / (REG_PERIODS[sport] * PERIOD_MIN[sport] * 60);
+    const s = (s0 / Math.SQRT1_2) * Math.sqrt(Math.max(tick, r)) * k, up = b => 1 - phi((b - 0.5 - m) / s), dn = b => phi((0.5 - b - m) / s);
+    return { m, s, pA: dn(15), pH: up(15), p: up(15) + dn(15), p20: up(20) + dn(20) };
+  }
   /** (1.26) The chance a basketball game is one-sided — one side 15+ ahead after three quarters (men's college: with 10 minutes left),
    *  when starters usually sit the rest. The model's part: the SCORING MODEL's margin (home − away, from results only — never a line)
    *  scaled to that point, ±learnedSd(…, 0.75); blended with each side's own timelines (the HALVES filter: whole, newest 20; men's college
    *  not coarse) — half and half when both sides have 8+, a quarter when either has 4–7, none below 4. Women's college adds a 20+ figure.
-   *  Live (before the ¾ mark, not in overtime): from here, the score now carried toward the projected final — no records. Returns
+   *  Live (before the ¾ mark, not in overtime): from here, the score now carried toward the projected final (blowFrom) — no records. Returns
    *  { blow: { p, pA, pH, model, emp, nA, nH, w, live? }, lines } — lines use {0} / {1} for the away / home key. */
   function blowChance(d, sport, mdl) {
     const P = mdl?.pre, game = d.game;
@@ -4302,9 +4335,11 @@
     const lines = [`One-sided game: ${pc(p)} chance one side leads by ${B}+ ${when} ({0} ${pc(pA)}, {1} ${pc(pH)}) — the model's ${pc(blow.model)} (projected margin {${fav}} ${sg(Math.abs(P.margin))} → ${sg(Math.abs(mu))} at that point, ±${f1(sd)}${hEdge})${w < 1 ? ` blended with the records' ${pc(blow.emp)} ({1} led by ${B}+ there in ${rh.led}/${rh.n} of its games and trailed by ${B}+ in ${rh.tr}/${rh.n}; {0} led in ${ra.led}/${ra.n}, trailed in ${ra.tr}/${ra.n})` : ` (too few timelines on file for the records: the model alone)`}. In such games the starters usually sit the rest — see MINUTES BY GAME SCRIPT.`];
     if (sport === 'ncaaw') { const m20 = at3(20, mu, sd), e20 = w < 1 ? (rh.led20 / rh.n + ra.tr20 / ra.n + ra.led20 / ra.n + rh.tr20 / rh.n) / 2 : 0; lines.push(`  by 20+ ${when}: ${pc(w * (m20.pH + m20.pA) + (1 - w) * e20)}`); }
     if (mdl.live && !mdl.live.ot && Number.isFinite(mdl.live.f) && mdl.live.f < 0.75) {
-      const Lv = mdl.live, f = Lv.f, mN = Lv.sc[1] - Lv.sc[0], mF = Lv.h - Lv.a, m2 = mN + ((mF - mN) * (0.75 - f)) / (1 - f), s2 = learnedSd(sport, 'mar', 0.75 - f), x = at3(B, m2, s2);
-      blow.live = { p: x.pH + x.pA, pA: x.pA, pH: x.pH };
-      lines.push(`  from here: ${pc(x.pH + x.pA)} ({0} ${pc(x.pA)}, {1} ${pc(x.pH)}) — the margin now ${mN ? `{${mN > 0 ? 1 : 0}} +${Math.abs(mN)}` : 'level'}, heading for {${m2 >= 0 ? 1 : 0}} ${sg(Math.abs(m2))} ${when} (±${f1(s2)})`);
+      const Lv = mdl.live, mN = Lv.sc[1] - Lv.sc[0], x = blowFrom(sport, mN, Lv.h - Lv.a, Lv.f); // (1.82.0: the measured spread, one sum with the starter's card)
+      if (x) {
+        blow.live = { p: x.p, pA: x.pA, pH: x.pH };
+        lines.push(`  from here: ${pc(x.p)} ({0} ${pc(x.pA)}, {1} ${pc(x.pH)}) — the margin now ${mN ? `{${mN > 0 ? 1 : 0}} +${Math.abs(mN)}` : 'level'}, heading for {${x.m >= 0 ? 1 : 0}} ${sg(Math.abs(x.m))} ${when} (±${f1(x.s)})`);
+      }
     }
     return { blow, lines };
   }
@@ -22495,8 +22530,9 @@ Answer with the JSON object described by the response format.`;
    *    largestLead / leadChanges on the /light the live check reads (exact only while the score is that read's — lgsMem's), the score now,
    *    and Real's minute frames (liveFr) only where they cover the game so far (they miss a change inside a minute: "N+").
    *  · hbBlowHtml — a starter's Over prop card before the 3rd's end: "One-sided game: 31% that a side leads by 15+ after the 3rd (20+: 14%)
-   *    — in a rout the starters sit" — the reading's own margin at the tracker's spread (s5 / √½ × √share): before the game its projected
-   *    margin, in play liveBase's rests from here; not while blowRest's cut is in force (the card's badge says it then), nor in play at a
+   *    — in a rout the starters sit" — the reading's own margin: before the game its projected margin at the tracker's spread (s5 / √½ ×
+   *    √share), in play liveBase's rests from here at the measured one (1.82.0: blowFrom, the sum SCORING MODEL's "from here" uses); not while blowRest's
+   *    cut is in force (the card's badge says it then), nor in play at a
    *    lead of 15+ or 97%+ from here (review: it would say what has happened). */
   const HB_V = 1, HB_LL = [0, 1, 5, 10, 15, 20], HB_LL_LAB = ['level', '1–4', '5–9', '10–14', '15–19', '20+'];
   const hbLlBk = m => { const x = Math.abs(m); let i = 0; for (let k = 0; k < HB_LL.length; k++) if (x >= HB_LL[k]) i = k; return i; };
@@ -22748,11 +22784,9 @@ Answer with the JSON object described by the response format.`;
       if (!(mn >= 0.55 * RM)) return '';
     }
     const v = hbMemoGet(['blow', cur.key, rl.at, live ? [g.period, g.timeRemainingMinutes, g.timeRemainingSeconds, g.awayTeamScore, g.homeTeamScore].join(':') : 'pre'].join('|'), () => {
-      const s5 = learnedSd(sp, 'mar', 0.5); if (!s5) return null;
-      let mu, f;
-      if (!live) { const pp = rl.pred.projected_points; mu = 0.75 * ((+pp.home || 0) - (+pp.away || 0)); f = 0.75; }
-      else { const L = liveBase(rl, g); if (!L || L.settled || L.end || !(L.fNow > 0.25)) return null; mu = L.h - L.a + (L.rh - L.ra) * ((L.fNow - 0.25) / L.fNow); f = L.fNow - 0.25; }
-      const sd = (s5 / Math.SQRT1_2) * Math.sqrt(Math.max(0.0008, f)) * (live ? marSpreadK(sp, f + 0.25) : 1); if (!Number.isFinite(mu) || !(sd > 0)) return null; // (1.79.0 XS: in play the margin's measured spread at the clock now; before the game as before)
+      if (live) { const L = liveBase(rl, g), x = !L || L.settled || L.end ? null : blowFrom(sp, L.h - L.a, L.h - L.a + L.rh - L.ra, 1 - L.fNow, marSpreadK(sp, L.fNow)); return x && { p15: x.p, p20: x.p20 }; } // (1.82.0: SCORING MODEL's own "from here" sum; the colleges keep 1.79.0 XS's factor: without it the card said less still)
+      const s5 = learnedSd(sp, 'mar', 0.5), pp = rl.pred.projected_points, mu = 0.75 * ((+pp.home || 0) - (+pp.away || 0)); if (!s5) return null;
+      const sd = (s5 / Math.SQRT1_2) * Math.sqrt(0.75); if (!Number.isFinite(mu) || !(sd > 0)) return null;
       const pB = b => 1 - phi((b - 0.5 - mu) / sd) + phi((-b + 0.5 - mu) / sd);
       return { p15: pB(15), p20: pB(20) };
     });
