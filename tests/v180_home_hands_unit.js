@@ -44,7 +44,7 @@ const tick = async (S, ms, step = 20e3) => { for (let t = 0; t < ms; t += step) 
     fold(S);
   }
   { C.set(T0); const S = await tab(NIGHT()); await S.rest(); S.hmDraw0(0); const G = S.W.sp.nba.G.filter(g => g.day === S.hmDay()); fold(S); for (const g of G) g.st = 'final'; for (const g of S.W.sp.nhl.G.filter(g => g.day === S.hmDay())) g.st = 'final'; C.set(T0 + 5.5 * HOUR); unfold(S); await S.rest(); const R = S.hmRegions();
-    await T('M2g folded at 5:58 PM, opened at 11:30: an opening like any other — the lists are read again, all are final, no "11 games on"', () => { const L = tiles(sec(R.nx, 'Final')); return [!/\d+ games? on/.test(txt(R.hd)) && /all 12 final/.test(txt(R.hd)) /* (1.83.8's words) */ && L.length === 12 && L.every(x => /\bFinal \d/.test(x[1])), [txt(R.hd).slice(0, 90), L[0]]]; });
+    await T('M2g folded at 5:58 PM, opened at 11:30: an opening like any other — the lists are read again, all are final, no "11 games on"', () => { const L = tiles(sec(R.nx, 'Final')); return [!/\d+ games? on/.test(txt(R.hd)) && /all 12 final/.test(txt(R.hd)) /* (1.83.9's words) */ && L.length === 12 && L.every(x => /\bFinal \d/.test(x[1])), [txt(R.hd).slice(0, 90), L[0]]]; });
     fold(S);
   }
   /* ---- M3, M4, S4, S5, S6, S9 */
