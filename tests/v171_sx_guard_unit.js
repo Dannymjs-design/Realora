@@ -12,6 +12,9 @@
 //      its one mask (tests/_v1790.js, eq13: a pre-game request's numbers may not move at all);
 //   c. the reading each path returns (askClaude's pred; readingSteps' saved record, its version field set aside) and every reading and
 //      learner record it stored, byte for byte those of the script without the explorer.
+//   d. (1.84.5, moved: until then the explorer asked Claude nothing at all. The owner, Dec 24 2026: "Let Haiku read player/team stats when I'm on a player's card longer than usual (e.g., [X seconds] or switching through stats). Have it show
+//      insights on whatever stat I'm currently looking at") its two blocks hold one call to Claude, in one function (sxInAsk), and no other road out; and with saved lines, marks, bets, prices, chances and keys planted wherever the page could
+//      reach them, nothing of any of it is in what that call sends.
 // The machinery is tests/v17011_payload_unit.js's (copied).
 //   node tests/v171_sx_guard_unit.js   (RP_FILE=<another copy> compares that copy with itself without the explorer, and with 1.70.12)
 'use strict';
@@ -162,6 +165,20 @@ const storeOf = st => Object.keys(st || {}).filter(k => /^(pred:|learn|r1:|scard
     for (const o of [{ review: true }, { seed: 3 }]) await cmp(`${sport} ${o.seed ? `learner seeded by ${o.seed} graded readings, then an in-game update` : 'in-game update (readingSteps) after a pre-game reading, and its review'}`, src => stepsRun(src, sport, o), sport);
   }
   console.log(`  compared: ${nReq} requests to Claude, ${nRec} readings and records`);
+  // ================= d. (1.84.5) the one call the explorer makes itself
+  {
+    const cut = (a, b) => { const i = SRC.indexOf(a), j = i < 0 ? -1 : SRC.indexOf(b, i); return i < 0 || j < 0 ? '' : SRC.slice(i, j).replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|\s)\/\/ [^\n]*/g, ' '); }, n = (t, re) => (t.match(re) || []).length;
+    const eng = cut('/* 1.71.0 — the stat explorer: engine', '/* ---- 1.71.0 — the stat explorer: engine (end) */'), page = cut('/* 1.71.0 — the stat explorer: the page (', '  function renderInner() {\n'), ins = cut('/* 1.84.5 — the stat explorer: insights (', '/* ---- 1.84.5 — the stat explorer: insights (end) */'), rest = page.replace(ins, ' '), out = /\b(?:askClaude|claudeJson|edgeSend|GM_xmlhttpRequest|alertSend)\b/g, ask = (/ {2}async function sxInAsk\(\) \{[\s\S]*?\n {2}\}\n/.exec(ins) || [''])[0];
+    T('d. everything of the explorer but its insights asks Claude nothing and tells no one anything, as before', () => [eng.length > 1e5 && rest.length > 1e5 && (!ins || rest.length < page.length) && !n(eng, out) && !n(rest, out), [n(eng, out), n(rest, out), ins.length]]);
+    T('d. …and the insights hold one call, in the one function, to Haiku alone; no Edge, no note, nothing kept', () => [!ins || (n(ins, /\bclaudeJson\(/g) === 1 && n(ask, /\bclaudeJson\(/g) === 1 && n(ins, out) === 1 && /model: PICKS_CHEAP/.test(ask) && !/\b(?:note|noteOnce|gs|gsOk|gv)\(|\bGM_|sxSaved|sxSv[A-Z]|'mine:|\bmb[A-Z]\w*\(|mybets|apiKey|appHeaders|appCreds|edgeKey|moneyline|\.conf\b|win_probability/.test(ins)), [ins.length, n(ins, out)]]);
+    // (the page itself, a stand-in Claude, and planted things no request may carry: a page kept by its star at 91.5, a mark at 93.5 taken at 71.3, Real's prices, a card's chance, both keys)
+    if (ins) { global.Date = RealDate; const X = require('./_sx179.js'), F = X.man('nba', 'F'), sent = [], plant = a => JSON.parse(JSON.stringify(a), (k, v) => (v && typeof v === 'object' && !Array.isArray(v) && (v.awayTeamId || v.homeTeamId) ? { ...v, awayMoneyline: -137, homeMoneyline: 4117, overOdds: -1163, pointSpreadOdds: 1.913, payout: 88.13 } : v));
+      const store = { settings: { apiKey: 'sk-ant-PLANTED1', apiKey2: 'sk-ant-PLANTED2', edgeKey: 'PLANTED3', dailyBudget: 5 }, sxSaved: [{ k: 'p', sp: 'nba', id: F.id, n: F.n, key: 'RIV', stat: 'pts', line: 91.5, side: 'o', at: RealDate.now() }], 'mine:nba:880501': { r: [{ ref: 'P1', player: F.n, market: 'Points', line: 93.5, pick: 'Over 93.5', cn: 71.3 }] }, mybets: [{ line: 93.5, cn: 71.3 }] };
+      const w = await X.tab({ names: ['sxInSee'], src: SRC.replace('SX_IN_WAIT = 6000', 'SX_IN_WAIT = 60'), store, f: (p, a) => plant(a()), claude: b => { sent.push(JSON.stringify(b)); return { lines: [], say: '' }; } });
+      for (const [sel, q] of [[F, { stat: 'reb', line: 8.5, from: { st: 'reb', line: 8.5, side: 'o', conf: 83.7, proj: 9.4, part: 'full' } }], [X.side('nba', true), { stat: 'pts' }]]) { await w.open(sel, q); w.look(); w.S.sxInSee(); await X.wait(300); }
+      const bad = sent.map(t => (t.match(/PLANTED|sk-ant|91\.5|93\.5|71\.3|83\.7|137|4117|1163|1\.913|88\.13|oneyline|[Oo]dds [+−-]?\d|saved|starred|880501/) || [''])[0]);
+      T('d. two pages asked for, with all of that planted: neither request carries a saved line, what he took, a price, a chance, an id or a key', () => [sent.length === 2 && bad.every(x => !x), [sent.length, bad]]); global.Date = StillDate; }
+  }
   T('(guard) the comparison compared requests and readings in every league', () => [nReq >= SPORTS.length * 6 && nRec >= SPORTS.length * 6 + 3 * SPORTS.length, [nReq, nRec]]);
   done();
 })();

@@ -103,7 +103,7 @@ const stand = (store, mode) => `window.__store = ${JSON.stringify(store)};
     await click(pg, '[data-lm="live"]'); await sleep(400);
     B = await board(pg);
     check('…Live: the board again', B.head && B.rows.length >= 2 && B.sw === 'pre,live*');
-    await sleep(1900); // (1.85.0: for two seconds after a tap no card takes the slow slide — a live change after that does)
+    await sleep(1900); // (1.84.4: for two seconds after a tap no card takes the slow slide — a live change after that does)
     // Real's store pushes a score: CLE pulls away — the spread's chance rises, its colour with it; the cards slide
     const before = B.rows.find(x => /CLE [-−]\d/.test(x.line || '')), calls0 = await pg.evaluate(() => window.__calls), anim0 = await pg.evaluate(() => window.__anim);
     await pg.evaluate(() => window.__push({ awayTeamScore: 30, homeTeamScore: 55, timeRemainingMinutes: 4, timeRemainingSeconds: 10 })); await sleep(2500);
