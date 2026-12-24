@@ -5,6 +5,7 @@ const { check, done } = require('./_script'), { World, run, clock, add } = requi
 const J = JSON.stringify, C = clock(Date.parse('2026-12-23T21:00:00Z')), evening = (d, h = 21) => C.set(Date.parse(`${d}T${h}:00:00Z`));
 const T = async (name, f) => { let ok = false, d; try { [ok, d] = await f(); } catch (e) { d = String(e && e.stack || e).slice(0, 400); } check(name, !!ok, d); };
 const txt = h => String(h || '').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const dh = R => `${R.dy || ''}${R.hd || ''}`; // (1.85.0: the day's words stand in the panel's own second row, a region of their own — `dy` —; how the reading goes is still the page's first line, `hd`)
 function mkUi() { const st = () => ({ display: 'none' }), b = { _h: '', scrollTop: 0, style: {}, clientHeight: 800 }; Object.defineProperty(b, 'innerHTML', { get() { return this._h; }, set(v) { this._h = String(v); } }); b.querySelector = () => null; b.querySelectorAll = () => []; return { head: { innerHTML: '', querySelector: () => null }, body: b, gl: { style: st() }, wbar: { style: st() }, sxBar: { style: st() }, sxIn: { value: '', blur() {} }, find: null }; }
 const NM = ['hmRegions', 'hmV', 'hmBoard', 'hmGames', 'hmB', 'hmReset', 'hmIx', 'hmWin', 'hmEnough', 'hmLast', 'hmTally', 'hmComboPut', 'hmStat', 'hmVals', 'hmRunLink', 'sxBlank', 'setUi(v) { ui = v; }'];
 const open = S => { S.view.sx = { ...S.sxBlank(), back: { tab: 'team' } }; S.hmReset(S.view.sx.back); S.hmOpen(); S.hmPump(); };
@@ -13,7 +14,7 @@ async function tab(W, o = {}) { const S = await run(W, NM, { clock: C, ...o }); 
 /** …left, and opened again on the same evening. */
 const again = async S => { const n = S.calls.length; S.hmClose(); C.skip(60e3); open(S); await S.rest(); S.hmNight(Date.now(), true); return S.calls.slice(n); };
 const bulk = L => L.map(p => decodeURIComponent(p)).filter(p => /playerboxscores/.test(p)).map(p => [/sport\/(\w+)/.exec(p)[1], ...(f => [f.afterDate, f.beforeDate])(JSON.parse(/viewFrameInfo=(\{.*?\})/.exec(p)[1]))]);
-const top = S => txt(S.hmRegions().hd).replace(/.*⚙/, ''), dow = d => new Date(`${d}T12:00:00Z`).getUTCDay(), len = ([, a, b]) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
+const top = S => txt(dh(S.hmRegions())).replace(/.*⚙/, ''), dow = d => new Date(`${d}T12:00:00Z`).getUTCDay(), len = ([, a, b]) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
 const every = b => [...b.rows, ...b.long, ...[...b.more.values()].flat()], held = (S, sp) => S.hmGames(sp).flatMap(g => S.hmBoard(g).teams.map(r => r.r.n));
 /** Each line's games against the side's own newest games: the most a line has, and how many lines have a game missing in the middle. */
 const holes = (S, W, sp) => { let n = 0, bad = 0; for (const g of S.hmGames(sp)) for (const r of S.hmBoard(g).teams.filter(x => x.key === 'tot')) { n++; const want = W.sp[sp].G.filter(x => x.st === 'final' && [x.a.id, x.h.id].includes(+r.pid)).sort((a, b) => b.t - a.t).slice(0, r.V.length).map(x => String(x.id)); if (J(r.V.map(x => x.g.gid)) !== J(want)) bad++; } return [n, bad]; };

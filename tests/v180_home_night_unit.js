@@ -6,13 +6,14 @@ const { check, done } = require('./_script'), { World, run, clock, add } = requi
 const J = JSON.stringify, RD = Date, C = clock(RD.parse('2026-12-23T21:00:00Z')), at = (d, h, m = 0) => { const [y, mo, da] = d.split('-').map(Number); return new RD(y, mo - 1, da, h, m).getTime(); }, set = (d, h, m) => C.set(at(d, h, m));
 const T = async (name, f) => { let ok = false, d; try { [ok, d] = await f(); } catch (e) { d = String(e && e.stack || e).slice(0, 400); } check(name, !!ok, d); };
 const txt = h => String(h || '').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const dh = R => `${R.dy || ''}${R.hd || ''}`; // (1.85.0: the day's words stand in the panel's own second row, a region of their own — `dy` —; how the reading goes is still the page's first line, `hd`)
 function mkUi() { const st = () => ({ display: 'none' }), b = { _h: '', scrollTop: 0, style: {}, clientHeight: 800 }; Object.defineProperty(b, 'innerHTML', { get() { return this._h; }, set(v) { this._h = String(v); } }); b.querySelector = () => null; b.querySelectorAll = () => []; return { head: { innerHTML: '', querySelector: () => null }, body: b, gl: { style: st() }, wbar: { style: st() }, sxBar: { style: st() }, sxIn: { value: '', blur() {} }, find: null }; }
 const NM = ['hmRegions', 'hmV', 'hmBoard', 'hmGames', 'hmB', 'hmDay', 'hmReset', 'hmIx', 'hmWin', 'hmEnough', 'hmLong', 'hmTally', 'hmLines', 'hmTG', 'sxBlank', 'sxTnList', 'sxNight', 'sxEve', 'sxSvDay', 'sxSvWhen', 'sxTnLoad', 'hmListLand', 'CSS', 'setUi(v) { ui = v; }'];
 const open = S => { S.view.sx = { ...S.sxBlank(), back: { tab: 'team' } }; S.hmReset(S.view.sx.back); S.hmOpen(); S.hmPump(); };
 async function tab(W, o = {}) { const S = await run(W, NM, { clock: C, ...o }); S.W = W; S.setUi(mkUi()); open(S); for (const id of o.want || []) S.HM.want.add(String(id)); await S.rest(); S.hmNight(Date.now(), true); return S; }
 const again = async S => { const n = S.calls.length; S.hmClose(); C.skip(60e3); open(S); await S.rest(); S.hmNight(Date.now(), true); return S.calls.slice(n); };
 const bulk = L => L.map(p => decodeURIComponent(p)).filter(p => /playerboxscores/.test(p)).map(p => [/sport\/(\w+)/.exec(p)[1], ...(f => [f.afterDate, f.beforeDate])(JSON.parse(/viewFrameInfo=(\{.*?\})/.exec(p)[1]))]);
-const top = S => txt(S.hmRegions().hd).replace(/.*⚙/, ''), every = b => [...b.rows, ...b.long, ...[...b.more.values()].flat()], tonight = (W, sp) => W.sp[sp].G.filter(g => g.day === W.T).map(g => g.id);
+const top = S => txt(dh(S.hmRegions())).replace(/.*⚙/, ''), every = b => [...b.rows, ...b.long, ...[...b.more.values()].flat()], tonight = (W, sp) => W.sp[sp].G.filter(g => g.day === W.T).map(g => g.id);
 
 (async () => {
   /* ---- 1, 2: the second evening of a season: two games a side at most */

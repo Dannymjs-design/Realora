@@ -173,12 +173,13 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
     // the bar
     S.cur.key = 'nba:501';
     const head = strip(S.glHeadHtml(rows));
-    check('the bar: "Games", the counts by section, ‹ 1/3 › for the game on screen', /^Games 1 live 1 up next 1 result ▾ ‹ (?:1\/3|game 1 of 3) ›$/.test(head) /* (1.70.7 F27: the pager says "game 1 of 3") */, head);
+    check('the menu\'s last row (1.85.0: the games are Game\'s own menu, a bar under the head until then): all the games, ‹ game 1 of 3 › for the game on screen', /^All games ▾ ‹ game 1 of 3 ›$/.test(head) /* (1.70.7 F27: the pager says "game 1 of 3") */, head);
     // the list drawn in the panel: hidden with no game read, shown with them; its field drawn once
     S.mount(); S.view.open = true; S.render();
-    check('drawn under the panel\'s head: shown (the index has games), folded at first', S.ui.gl.style.display === '' && S.ui.glb.style.display === 'none' && /Games/.test(S.ui.glh.innerHTML), [S.ui.gl.style.display, S.ui.glb.style.display]);
+    const m0 = S.ui.gl.style.display; S.view.gm = true; S.glDraw(); const top = S.ui.gll.innerHTML;
+    check('shut at first; open: what is on, to come and today\'s results — six rows at most, no headings', m0 === 'none' && S.ui.gl.style.display === '' && /All games/.test(S.ui.glh.innerHTML) && /data-act="glGo" data-k="nba:502"/.test(top) && !/class="gsh"/.test(top), [m0, S.ui.gl.style.display, top.slice(0, 300)]);
     S.onClick({ target: { closest: () => ({ dataset: { act: 'glTog' } }) } });
-    check('…a tap opens it: the sections and their rows', S.ui.glb.style.display === '' && /Live/.test(S.ui.gll.innerHTML) && /Up next/.test(S.ui.gll.innerHTML) && /Results/.test(S.ui.gll.innerHTML) && /data-act="glGo" data-k="nba:502"/.test(S.ui.gll.innerHTML), S.ui.gll.innerHTML.slice(0, 300));
+    check('…all the games: the sections and their rows', S.ui.gl.style.display === '' && /Live/.test(S.ui.gll.innerHTML) && /Up next/.test(S.ui.gll.innerHTML) && /Results/.test(S.ui.gll.innerHTML) && /data-act="glGo" data-k="nba:502"/.test(S.ui.gll.innerHTML), S.ui.gll.innerHTML.slice(0, 300));
     const w0 = S.ui.glb.writes || 0, w1 = S.ui.gll.writes || 0;
     S.render(); S.render();
     check('…re-drawn only when something changed, and never its search field (a re-draw leaves what you type alone)', (S.ui.glb.writes || 0) === w0 && (S.ui.gll.writes || 0) === w1, [w0, S.ui.glb.writes, w1, S.ui.gll.writes]);
@@ -333,7 +334,7 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
     { // a phone's keyboard composes each word: the games list's search follows compositionend, as the find box does
       const st = { settings: { minConf: 60, open: true, pinned: true }, 'pred:nba:501': rec('BOS', 'DAL', now + H), 'pred:nhl:503': { ...rec('TOR', 'MTL', now + H), sport: 'nhl' } };
       const S = load(['mount', 'render', 'view', '~ui', 'glSeed'], st, { doc, setTimeout: (f, ms) => setTimeout(f, Math.min(ms, 3)) });
-      S.mount(); S.view.open = true; S.view.glOpen = true; S.glSeed(); await tick(50); S.render();
+      S.mount(); S.view.open = true; S.view.gm = S.view.glOpen = true; /* (1.85.0: the games are Game's own menu) */ S.glSeed(); await tick(50); S.render();
       const fire = (type, ev) => root0.ls.filter(([x]) => x === type).forEach(([, f]) => f(ev));
       S.ui.glIn.dataset.gl = ''; for (const v of ['b', 'bo', 'bos']) { S.ui.glIn.value = v; fire('input', { target: S.ui.glIn, isComposing: true }); } fire('compositionend', { target: S.ui.glIn }); await tick(300);
       check('review: the games list\'s search typed on a composing keyboard ("bos") narrows the list', S.view.glQ === 'bos' && /nba:501/.test(S.ui.gll.innerHTML) && !/nhl:503/.test(S.ui.gll.innerHTML), S.view.glQ);

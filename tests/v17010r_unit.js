@@ -62,7 +62,7 @@ const drawList = (reads, n = 3) => {
 T('R2-5. the spend line\'s done time says "(not counting Real\'s retries)" too while a game waits on Real — the two say the same words', () => [SRC.includes("· done ~${E.done}${pr && pr.rt ? \" (not counting Real's retries)\" : ''}`"), '']);
 T('R2-2. on a phone the head\'s chips at 1.70.9\'s 2 px padding (a12\'s 5 px took the title\'s room: "Sun Dec 20 · / NBA · 4/13 read"); their 44 px from min size', () => [/\.head \.pin \{ flex: none; white-space: nowrap; \} \.wrap\.ph \.head \.pin \{ padding: 0 2px; \}/.test(CSS), '']);
 
-T('R2-8. the phone\'s Games bar 5 px between its counts (7 let "2 up next" go 3 px under the fade on a list in play), and the progress\'s second line wrapping pretty ("retries)" alone)', () => [/\.mxpg \.mxpw \{ text-wrap: pretty; \}/.test(CSS) && /\.lkbar \.gc~\.gc:not\(\.gc-today\)\{display:none\}/.test(CSS) /* (1.82.0, the look: the bar is a chip with one count, so no count can go under a fade) */, '']);
+T('R2-8. no count of the games under a fade (1.85.0: the bar with its counts went; the menu\'s rows say it), and the progress\'s second line wrapping pretty ("retries)" alone)', () => [/\.mxpg \.mxpw \{ text-wrap: pretty; \}/.test(CSS) && !/class="gc gc-(?:live|next|done)"/.test(SRC) && !/\.lkbar/.test(CSS), '']);
 
 // ── Z F3: the "Reading now" card keeps the slow-down notice ──
 T('Z F3. the card\'s "Now: …" keeps "(Claude asked to slow down — 2 at a time until …)" from multiProgress\'s own sentence', () => [SRC.includes("if (pr) pr += (String(p0.txt).match(/ \\(Claude asked to slow down — [^)]*\\)$/) || [''])[0];"), '']);

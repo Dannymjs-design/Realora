@@ -71,7 +71,7 @@ const game = (id, a, h, st, o = {}) => ({ id, dateTime: new Date(st).toISOString
     check('…⚙ says it moves by its head, with Put it back once moved', /moves by its head/.test(SRC) && /data-act="panelBack">Put it back/.test(SRC));
     S.onClick({ target: { closest: () => ({ dataset: { act: 'panelBack' } }) }, preventDefault() {}, stopPropagation() {} });
     check('…Put it back: the place forgotten, the panel back top right', st.settings.panelPos === null && wrap.style.left === '' && wrap.style.right === '', [st.settings.panelPos, wrap.style]);
-    check('…the head has ⧉ for the second panel beside 🎯', /data-act="pickHead"[^>]*>🎯<\/button><button class="pin" data-act="dup"[^>]*>⧉<\/button>/.test(S.headHtml()), S.headHtml());
+    check('…the head has ⧉ for the second panel (1.85.0: in the game\'s own row, Lists — 🎯 — a word above it)', /<span class="sp"><\/span>(?:<button[^]*)?<button class="pin" data-act="dup"[^>]*>⧉<\/button>/.test(S.headHtml()), S.headHtml());
   }
 
   // ============ 2. your say on which games are kept up to date ============

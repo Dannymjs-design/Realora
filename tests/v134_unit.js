@@ -140,11 +140,12 @@ check('11: a view\'s row of buttons (its .foot) goes to the top of the panel, ma
   check('1.42 review: with a reading\'s own cards on screen ≡ is open and knows it (data-open 1, data-onslot 1, Live\'s reading to go back to)', /class="rdi on" data-act="slotsTog" data-open="1" data-onslot="1" data-live="half"/.test(one));
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
   // (second review: the handler run for real — a regex on its text let an undefined name through)
+  // (1.85.0: ≡ is a small list under the switch, open or shut: Live stands beside it as the way back, so shutting the list over a reading's own cards leaves them)
   const press = ds => { const el = { dataset: { act: 'slotsTog', ...ds } }; let err = null; try { S.onClick({ target: { closest: sel => (/data-act/.test(sel) ? el : null), dataset: el.dataset }, clientX: 0 }); } catch (e) { err = e; } return err; };
   S.view.slotsOpen = false; S.view.lmode = null; const e1 = press({ open: '0', onslot: '0', live: 'half' }), o1 = S.view.slotsOpen;
   const e2 = press({ open: '1', onslot: '0', live: 'half' }), o2 = S.view.slotsOpen;
-  S.view.slotsOpen = false; S.view.lmode = 'slot'; S.view.which = 'pre'; const e3 = press({ open: '1', onslot: '1', live: 'half' });
-  check('…its tap folds what is shown: folded → open, open → folded, and off a reading\'s own cards back to Live (pressed for real, no error)', !e1 && !e2 && !e3 && o1 === true && o2 === false && S.view.slotsOpen === false && S.view.lmode === 'live' && S.view.which === 'half', String(e1 || e2 || e3 || ''));
+  S.view.slotsOpen = false; S.view.lmode = 'slot'; S.view.which = 'pre'; const e3 = press({ open: '1', onslot: '1', live: 'half' }), o3 = S.view.slotsOpen, e4 = press({ open: '1', onslot: '1', live: 'half' });
+  check('…its tap opens the list and shuts it, over a reading\'s own cards too — they stay (pressed for real, no error)', !e1 && !e2 && !e3 && !e4 && o1 === true && o2 === false && o3 === true && S.view.slotsOpen === false && S.view.lmode === 'slot' && S.view.which === 'pre', String(e1 || e2 || e3 || e4 || ''));
   S.view.lmode = null; S.view.which = null;
   const solo = show(live, 'team', null, { pre: null, live: null, half: half2, live2: null }, half2);
   check('…a game whose only reading is in-game: no Pre-game, but ≡ 1 reaches its own cards', !/data-lm="pre"/.test(solo) && /data-act="slotsTog"[^>]*>≡ 1 reading</.test(solo) /* (1.70.7 F14) */);

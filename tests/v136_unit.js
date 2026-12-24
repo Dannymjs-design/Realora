@@ -103,7 +103,7 @@ function screen(store = mkStore(), o = {}) {
     const P = X.slipTogether(items);
     check('…together: each game\'s legs counted together by its own reading, the games multiplied', Math.abs(P - (cN.c * cS.c) / 100) < 1e-9, [P, cN.c, cS.c]);
     const hd = String(X.headHtml()), nLegs = cN.legs.length + cS.legs.length;
-    check(`the head has "Slip ${nLegs}" (its open legs across games) beside 🎯`, new RegExp(`data-act="slipHead"[^>]*>Slip ${nLegs}</button><button class="pin[^"]*" data-act="pickHead"`).test(hd), hd.slice(-500));
+    check(`the head has "Slip ${nLegs}" (its open legs across games) — 1.85.0: in the game's own row, Lists (🎯) is a word above it`, new RegExp(`data-act="slipHead"[^>]*>Slip ${nLegs}</button>`).test(hd) && !/pickHead/.test(hd), hd.slice(-500));
     const sh = String(X.slipHtml()), st = strip(sh);
     check('the slip\'s view: "My slip · N legs across 2 games", the whole slip together with its chance, each game a card with its legs, × and "Remove from my slip"',
       st.includes(`My slip · ${nLegs} legs across 2 games`) && /The whole slip · together \d+(\.\d)?%/.test(st) && st.includes('ARS @ CHE') && st.includes('BOS @ DAL') && (sh.match(/data-act="slipDel"/g) || []).length === nLegs && (sh.match(/data-act="slipClr"/g) || []).length === 2 && !odd(sh) && !/odds|value|fair price/i.test(st.replace('No odds, no prices.', '')), st.slice(0, 400));
@@ -130,11 +130,11 @@ function screen(store = mkStore(), o = {}) {
     st2.combos[0].res.at = Date.now() - 25 * 3600e3;
     const X3 = screen(mkStore({ 'pred:soccer:12': recS, 'sgp:soccer:12': st2 }), { rec: recN, key: 'nba:11' });
     check('…a day after it was settled, out of the slip', X3.slipItems().length === 0 && strip(X3.slipHtml()).includes('Nothing in your slip yet'));
-    // the head's chip opens and closes it; 🎯 over it closes it
+    // the head's chip opens and closes it; Lists over it closes it
     const X4 = screen(store, { rec: recN, key: 'nba:11' });
     tap(X4, 'slipHead'); const on = X4.view.slip === true; tap(X4, 'slipHead'); const off = X4.view.slip === false;
     tap(X4, 'slipHead'); try { tap(X4, 'pickHead'); } catch { /* the picker's own set-up */ }
-    check('the head\'s Slip chip opens and closes the slip; 🎯 over it closes it', on && off && X4.view.slip === false);
+    check('the head\'s Slip chip opens and closes the slip; Lists over it closes it', on && off && X4.view.slip === false);
   }
 
   // ── 6. the review's findings ───────────────────────────────────────────────────────────────────────────────────────────────────────

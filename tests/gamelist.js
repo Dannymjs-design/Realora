@@ -58,23 +58,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pg.evaluateOnNewDocument(script);
   await pg.goto('https://www.realapp.com/BosDalGame77');
   const st = () => pg.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; if (!r) return null; const gl = r.querySelector('.gl'), f = r.querySelector('[data-gl]'), body = r.querySelector('.body');
-    return { bar: gl.style.display, open: r.querySelector('.glb').style.display, head: r.querySelector('.glh').textContent.replace(/\s+/g, ' ').trim(), seen: r.querySelector('.glh').innerText.replace(/\s+/g, ' ').trim(), rows: [...r.querySelectorAll('.glr')].map(x => ({ k: x.dataset.k, on: x.classList.contains('on'), t: x.innerText.replace(/\s+/g, ' ').trim() })),
-      val: f.value, focus: r.activeElement === f, title: r.querySelector('.head').textContent.replace(/\s+/g, ' ').trim(), body: body.textContent.replace(/\s+/g, ' '), mh: body.style.maxHeight, glH: gl.offsetHeight, fH: r.querySelector('.find').style.display === 'none' ? 0 : r.querySelector('.find').offsetHeight, path: location.pathname, real: window.__realKeys.slice() }; });
-  for (let i = 0; i < 40 && !/Games/.test((await st())?.head || ''); i++) await sleep(250);
-  let s = await st();
-  check('the bar under the panel\'s head, all its words in the page: "Games", the counts by section (1 live, 1 up next, 1 result — 1.63.6: "1 results" was a defect), ‹ 1/3 ›', s && s.bar === '' && /^Games ?1 live ?1 up next ?1 result ?▾? ?‹ ?(?:1\/3|game 1 of 3) ?›$/.test(s.head), s && s.head);
-  // (1.82.0, the look: it is a chip that shows the first count alone — open, each section's own heading and rows stand under it —, and ‹ game 1 of 3 › once it is open: `head` is the bar's whole text, `seen` what is on the screen)
-  check('…a chip while folded: "Games 1 live ▾"', /^Games 1 live ▾$/.test(s.seen), s.seen);
-  check('…folded at first; the body shortened by its height', s.open === 'none' && s.glH > 0 && s.mh.replace(/\s/g, '') === `calc(-${150 + s.glH + s.fH}px+100vh)`, { open: s.open, glH: s.glH, fH: s.fH, mh: s.mh });
+    return { bar: gl.style.display, open: gl.classList.contains('all') ? '' : 'none', head: r.querySelector('.glh').textContent.replace(/\s+/g, ' ').trim(), seen: r.querySelector('.glh').innerText.replace(/\s+/g, ' ').trim(), rows: [...r.querySelectorAll('.glr')].map(x => ({ k: x.dataset.k, on: x.classList.contains('on'), t: x.innerText.replace(/\s+/g, ' ').trim() })),
+      val: f.value, focus: r.activeElement === f, nav: r.querySelector('.nvr').offsetHeight, hd: r.querySelector('.head').offsetHeight, title: r.querySelector('.head').textContent.replace(/\s+/g, ' ').trim(), body: body.textContent.replace(/\s+/g, ' '), mh: body.style.maxHeight, glH: gl.offsetHeight, fH: r.querySelector('.find').style.display === 'none' ? 0 : r.querySelector('.find').offsetHeight, path: location.pathname, real: window.__realKeys.slice() }; });
+  const tap = sel => pg.evaluate(q => { const e = document.getElementById('real-predictor').shadowRoot.querySelector(q); if (e) e.click(); return !!e; }, sel);
+  for (let i = 0; i < 40 && !/BOS/.test((await st())?.title || ''); i++) await sleep(250); await sleep(600);
+  // (1.85.0: Game · Stats · Lists: the games are a menu under the word Game — tapped on its own page —, over the page, no bar and no chip under the head)
+  let s = await st(); const room = x => `calc(-${150 + x.nav + x.hd - 58 + x.fH}px+100vh)`, mh = x => x.mh.replace(/\s/g, '');
+  check('the games\' menu is shut at first: nothing of it on the screen, and the page\'s height leaves it no room', s.bar === 'none' && mh(s) === room(s), { bar: s.bar, mh: s.mh, room: room(s) });
   { // (1.63.4: on GitHub's runner the find bar wrapped onto a second line after the body was fitted — a bar that grows fits the body again)
-    await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, f = r.querySelector('.find'); r.querySelector('.lkfi').click(); /* (1.82.0: in play it is folded behind its chip) */ const x = document.createElement('div'); x.className = 'rp-grow'; x.style.height = '37px'; f.appendChild(x); });
+    await tap('[data-act="lkFind"]'); await pg.evaluate(() => { const f = document.getElementById('real-predictor').shadowRoot.querySelector('.find'), x = document.createElement('div'); x.className = 'rp-grow'; x.style.height = '37px'; f.appendChild(x); });
     await sleep(400); const s2 = await st();
-    check('…and fitted again when a bar above the list grows (the find bar wrapping onto a second line)', s2.mh.replace(/\s/g, '') === `calc(-${150 + s2.glH + s2.fH}px+100vh)` && s2.mh !== s.mh, { glH: s2.glH, fH: s2.fH, mh: s2.mh });
-    await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; r.querySelector('.rp-grow')?.remove(); r.querySelector('.lkfi').click(); }); await sleep(400);
+    check('the find field open: the page is fitted under it, and again when it grows (wrapping onto a second line)', s2.fH > 37 && mh(s2) === room(s2) && s2.mh !== s.mh, { fH: s2.fH, mh: s2.mh, room: room(s2) });
+    await pg.evaluate(() => { document.getElementById('real-predictor').shadowRoot.querySelector('.rp-grow')?.remove(); }); await tap('[data-act="lkFind"]'); await sleep(400);
   }
-  await pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('[data-act="glTog"]').click()); await sleep(300); s = await st();
-  check('a tap opens it: Live BOS @ DAL (on screen), Up next LAL @ DEN, Results NYK @ MIA "final 104-99 · 2-0"', s.open === '' && s.rows.map(r => r.k).join() === 'nba:77,nba:99,nba:88' && s.rows[0].on && /NYK @ MIA final 104-99 · 2-0/.test(s.rows[2].t), s.rows);
-  check('…and ‹ game 1 of 3 › with it', /‹ (?:1\/3|game 1 of 3) ›$/.test(s.seen), s.seen);
+  await tap('[data-act="nvGame"]'); await sleep(300); s = await st();
+  check('Game tapped on its own page opens it: BOS @ DAL (on screen), LAL @ DEN to come — yesterday\'s NYK @ MIA is behind "All games" —; under them "All games ▾ ‹ game 1 of 3 ›"; the page under it keeps its height', s.bar === '' && s.open === 'none' && s.rows.map(r => r.k).join() === 'nba:77,nba:99' && s.rows[0].on && /All games ▾ ‹ game 1 of 3 ›$/.test(s.seen) && mh(s) === room(s), { bar: s.bar, open: s.open, rows: s.rows, seen: s.seen, mh: s.mh });
+  await tap('[data-act="glTog"]'); await sleep(300); s = await st();
+  check('…"All games": the search and the sections, NYK @ MIA "final 104-99 · 2-0" with them', s.open === '' && s.rows.map(r => r.k).join() === 'nba:77,nba:99,nba:88' && /NYK @ MIA final 104-99 · 2-0/.test(s.rows[2].t) && /^Fewer ▴/.test(s.seen.replace(/^.*?(?=Fewer)/, '')), { open: s.open, rows: s.rows.map(r => r.k), seen: s.seen });
   const box = await pg.evaluateHandle(() => document.getElementById('real-predictor').shadowRoot.querySelector('[data-gl]'));
   await box.click(); await pg.keyboard.type('n', { delay: 50 });
   score = 53; await sleep(3000); // the live check re-draws the panel meanwhile
@@ -84,7 +84,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('.glr[data-k="nba:88"]').click());
   for (let i = 0; i < 20 && !/NYK/.test((await st()).title); i++) await sleep(200);
   await sleep(2500); s = await st();
-  check('a row tapped: the panel shows NYK @ MIA while Real\'s page stays at BOS @ DAL — and still shows it seconds later; the list folds by itself (1.51 — item 13)', /NYK/.test(s.title) && s.path === '/BosDalGame77' && s.open === 'none', { title: s.title, path: s.path, open: s.open, head: s.head });
+  check('a row tapped: the panel shows NYK @ MIA while Real\'s page stays at BOS @ DAL — and still shows it seconds later; the menu goes by itself (1.51 — item 13)', /NYK/.test(s.title) && s.path === '/BosDalGame77' && s.bar === 'none', { title: s.title, path: s.path, bar: s.bar, head: s.head });
+  await tap('[data-act="nvGame"]'); await sleep(300);
   await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, f = r.querySelector('[data-gl]'); f.value = ''; f.dispatchEvent(new Event('input', { bubbles: true })); }); await sleep(300);
   await pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('[data-act="glPrev"]').click());
   for (let i = 0; i < 20 && !/LAL/.test((await st()).title); i++) await sleep(200);
@@ -97,7 +98,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // (1.63.9 — the user: "make the abbriviation of the teams clickable and take me to the game on real , not reloading the page if possible")
   // Real's router stand-in: like Real's own (its web bundle), it follows a popstate's state.path and pushes the page there
   await pg.evaluate(() => { window.__mark = 'no reload'; window.__pops = []; window.addEventListener('popstate', e => { const p = (e.state && e.state.path) || location.pathname; window.__pops.push(p); if (p !== location.pathname) history.pushState({ path: p }, '', location.origin + p); }); });
-  await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; if (r.querySelector('.glb').style.display === 'none') r.querySelector('[data-act="glTog"]').click(); });
+  await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; if (r.querySelector('.gl').style.display === 'none') r.querySelector('[data-act="nvGame"]').click(); });
   await sleep(400);
   const lk = await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; return { own: !!r.querySelector('.glr[data-k="nba:77"] .greal'), lal: r.querySelector('.glr[data-k="nba:99"] .greal')?.textContent || '' }; });
   check('the games list: a game\'s team keys are a link to it on Real (LAL @ DEN) — not on the page\'s own game', lk.lal === 'LAL @ DEN' && !lk.own, lk);

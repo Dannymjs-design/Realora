@@ -23,7 +23,7 @@ const READ = { summary: 's', winner: { team: 'Home', win_probability: 61, projec
   team_picks: [{ market: 'Total Points', pick: 'Over 214.5', confidence: 67, team: 'game', counts: 'score', reason: 'r', against: 'a', risk: 'PACE & EFFICIENCY: a slow night', risk_clear: 70 }],
   player_props: [], player_projections: [], key_factors: ['k'], risks: ['r'], poll_picks: [], period_points: [], team_stats: [], market_reads: [] };
 const g = (id, start = START) => ({ key: `nba:${id}`, sport: 'nba', id, label: `${SIDES[id][0]} @ ${SIDES[id][2]}`, start });
-const NEW = ['mpState', 'mpSee', 'multiPar', 'mpUntil', 'multiTake', 'multiEst', 'multiFits', 'MULTI_PAR', 'MULTI_HOME', 'multiName', 'multiSumKeep', 'multiHomeHtml', 'multiChipHtml', 'pickDraft', 'multiTc', 'multiTcTxt', 'bgRuns', 'leaseHas'];
+const NEW = ['mpState', 'mpSee', 'multiPar', 'mpUntil', 'multiTake', 'multiEst', 'multiFits', 'MULTI_PAR', 'MULTI_HOME', 'multiName', 'multiSumKeep', 'multiHomeHtml', 'multiChipOf', 'pickDraft', 'multiTc', 'multiTcTxt', 'bgRuns', 'leaseHas'];
 const NAMES = ['BGQ', 'cur', 'view', 'bgTick', 'bgGate', 'multiNext', 'multiAll', 'multiGet', 'multiPut', 'multiGames', 'multiProgress', 'multiHtml', 'pickHtml', 'pickAct', 'pickOpen', 'pickCost', 'multiStop',
   'onClick', 'headHtml', 'wrappedFetch', 'diag', 'settings', 'spend', 'TAB_ID', 'bgReadAll', 'MULTI_KEEP', 'MULTI_SETS', 'multiRead', 'multiWrite', 'multiTally', 'claudeJson', 'bgPrefetch', 'bgStep', 'loadPreds', ...NEW.map(n => `~${n}`)];
 const has = (S, n) => { try { return S[n] !== undefined; } catch { return false; } };
@@ -164,11 +164,12 @@ const click = (S, act, data = {}) => S.onClick({ target: { closest: () => ({ dat
     // the head's chip while a list is read
     S.multiPut({ id: 'mRd', made: now, games: [g(502, START), g(501), g(503, START)] });
     const ctl = new AbortController(); if (!S.BGQ.lr) S.BGQ.lr = new Map(); /* (the base has no runs side by side) */ S.BGQ.lr.set('nba:501', { key: 'nba:501', src: 'pick', group: 'multi:mRd', ctl, step: 'Claude is reading the game (no odds)', label: 'IND @ CLE' });
-    const hd = S.headHtml();
-    check('§3 a list being read: the head carries "🎯 2/3" (read 2 of 3) — before the slip and 🎯, the second panel\'s ⧉ still beside 🎯', /data-act="multiChip" data-id="mRd"[^>]*>🎯 2\/3<\/button>/.test(hd) && /data-act="pickHead"[^>]*>🎯<\/button><button class="pin" data-act="dup"/.test(hd), hd.slice(-700));
-    click(S, 'multiChip', { id: 'mRd' });
+    // (1.85.0: the chip in the head is a ring and "2/3" at Lists, in the top row — drawn in tests/v185_nav_unit.js; what it says and where the word leads here)
+    const ch = S.multiChipOf(Date.now() + 3000) /* (looked at once in 2 s) */; S.view.multi = S.view.pick = null;
+    check('§3 a list being read: Lists carries "2/3" (read 2 of 3)', ch && ch.id === 'mRd' && ch.d === 2 && ch.n === 3, ch);
+    click(S, 'pickHead');
     check('…tapped: that list opens', S.view.multi === 'mRd' && /Your games · 3 games/.test(S.multiHtml()));
-    check('…the phone\'s folded head carries it too', /if \(phoneHomeNow\(\)\) \{[^\n]*\n\s*return `[^\n]*\$\{multiChipHtml\(\)\}/.test(require('fs').readFileSync(FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')));
+    check('…a page with no game has the same top row (one row, made once, outside the pages)', /<div class="card">\$\{nvRowHtml\(\)\}/.test(require('fs').readFileSync(FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')));
     S.BGQ.lr.delete('nba:501');
   }
 

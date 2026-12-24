@@ -56,8 +56,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   for (let i = 0; i < 40 && !/Spread/.test((await st())?.body || ''); i++) await sleep(250);
   let s = await st();
   // (1.82.0, the look: in play the box is folded behind its chip "⌕ Find", beside Games — a tap opens it, and it stays open)
-  check('in play the find box is behind its chip', s && s.bar === 'none' && await pg.evaluate(() => { const c = document.getElementById('real-predictor').shadowRoot.querySelector('.lkfi'); return getComputedStyle(c).display !== 'none' && /Find/.test(c.textContent); }), s && s.bar);
-  await pg.evaluate(() => { document.getElementById('real-predictor').shadowRoot.querySelector('.lkfi').click(); }); await sleep(300); s = await st();
+  check('in play the find box is behind its chip', s && s.bar === 'none' && await pg.evaluate(() => { const c = document.getElementById('real-predictor').shadowRoot.querySelector('.head [data-act="lkFind"]'); return !!c && getComputedStyle(c).display !== 'none' && /^Find/.test(c.title); }) /* (1.85.0: the glass in the game's own row; a chip under the head until then) */, s && s.bar);
+  await pg.evaluate(() => { document.getElementById('real-predictor').shadowRoot.querySelector('.head [data-act="lkFind"]').click(); }); await sleep(300); s = await st();
   check('a live game\'s saved reading on screen, the find box above its lists (its chips: each side, 70%+ / 80%+)', s && s.bar === '' && s.cards.length >= 3 && ['BOS', 'DAL', '70%+'].every(c => s.chips.includes(c)), s && { bar: s.bar, cards: s.cards, chips: s.chips });
   await pg.evaluate(() => { document.getElementById('real-predictor').shadowRoot.querySelector('[data-tab="props"]').click(); });
   await sleep(300);

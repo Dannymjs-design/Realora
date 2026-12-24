@@ -25,7 +25,7 @@ const tryV = (f, d = null) => { try { return f(); } catch (e) { return d === 'er
 const NEW = ['multiBar', 'multiCutOf', 'mxTopOf', 'mxBest', 'mxNowC', 'mxLeanTxt', 'mxMine', 'mxNewsHtml', 'mxNextHtml', 'mxSpendHtml', 'mxCopyTxt', 'mxAlerts', 'mxReadDone', 'mxHeadTitle',
   'mxRecord', 'mxRecHtml', 'pickWinOk', 'pickShownOf', 'mxPickNote', 'mxBeingRead', 'mxDupOpen', 'mxToCome', 'MX_UNDO', 'MB_MORE'];
 const NAMES = ['cur', 'view', 'settings', 'BGQ', 'multiHtml', 'multiBuild', 'multiBuilt', 'multiGames', 'multiPut', 'multiGet', 'multiAll', 'multiLegs', 'multiTop', 'multiCardHtml', 'multiLegHtml',
-  'multiHomeHtml', 'multiChipHtml', 'headHtml', 'pickHtml', 'pickOpen', 'pickCost', 'pickSrc', 'onClick', 'multiTally', 'multiSumKeep', 'multiLegLive', 'multiComboLive', 'fracLeftRaw', 'goalCurve', 'bglSnap',
+  'multiHomeHtml', 'headHtml', 'pickHtml', 'pickOpen', 'pickCost', 'pickSrc', 'onClick', 'multiTally', 'multiSumKeep', 'multiLegLive', 'multiComboLive', 'fracLeftRaw', 'goalCurve', 'bglSnap',
   'sgpBuild', 'sgpLines', 'tagBets', 'genLines', 'genPred', 'supportOf', 'trackPick', 'totRow', 'liveOf', 'lcAdj', 'realGamePath', 'MULTI_HOME', ...NEW.map(n => `~${n}`)];
 const L0 = (store = {}, opts = {}) => { // (a name the copy doesn't have is left out — the base loads, and fails the checks that need it)
   let names = NAMES.slice();
@@ -111,9 +111,8 @@ const listOf = (id, games, extra = {}) => ({ id, made: NOW - 1000, games, ...ext
     check('…Remove from this list: the game goes, its reading stays saved', S.multiGet('m3').games.length === 2 && !S.multiGet('m3').games.some(g => g.key === 'nhl:101') && !!st['pred:nhl:101']);
     const p = tryV(() => S.realGamePath('nba:7'));
     click(S, 'multiGo', { k: 'nba:7' });
-    const hd = tryV(() => S.headHtml(), '');
-    check('…Open on Real: the list shuts, Real\'s page goes to the game (its own address) and the head\'s "‹ 🎯" brings the list back', !!p && S.view.multi === null && S.view.mlBack === 'm3' && /data-act="multiChip" data-id="m3"[^>]*>‹ 🎯<\/button>/.test(hd), { p, multi: S.view.multi, back: S.view.mlBack });
-    click(S, 'multiChip', { id: 'm3' });
+    check('…Open on Real: the list shuts, Real\'s page goes to the game (its own address), and the list is kept for the way back (1.85.0: the word Lists, "‹ 🎯" until then)', !!p && S.view.multi === null && S.view.mlBack === 'm3' && !/🎯/.test(tryV(() => S.headHtml(), '🎯')), { p, multi: S.view.multi, back: S.view.mlBack });
+    click(S, 'pickHead');
     check('…tapped: the list again', S.view.multi === 'm3');
   }
 

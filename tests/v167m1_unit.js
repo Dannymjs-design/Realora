@@ -5,7 +5,7 @@
 //       own final /light and /stats from the watch's snapshots; its reading made up)
 //   G7  the first opening of a big list (12 games) draws its rows and best picks at once, "Working out the combos…" in the combos' place,
 //       and makes the simulations off the draw a slice at a time — then the same combos as a whole draw; one simulation to make, or no
-//       timer, whole as before; "‹ 🎯" back from a game keeps the list's simulations
+//       timer, whole as before; Lists, back from a game, keeps the list's simulations
 //   G14 the NHL level in overtime: the row says "sudden death: the next goal wins", never "on track for 3.2-3.2"
 //   the tally names its kind ("So far (props) —") and says "Final —" once the list is over with nothing open
 //   the review of (m1): a regular-season overtime run out level ("OT · 0:00", the shoot-out next — Real's own NHL 2026020550 answer) says
@@ -118,12 +118,12 @@ const listSO = { v: 1, sets: [{ id: 'mG', made: NOW - 5 * H, games: [{ key: 'nba
     check(`…the simulations made off the draw, a slice at a time: ${turns} turns for 12 games (more than one a game — each simulation in pieces), all 12 made`, turns > 12 && S.multiSims.size === 12, { turns, sims: S.multiSims.size });
     const h2 = tryV(() => S.multiHtml(), '');
     check('(guard) …then drawn whole: the same combos, word for word, as the whole draw', !/Working out/.test(h2) && combosOf(h2) && combosOf(h2) === combosOf(W.h), [combosOf(h2).slice(0, 120), combosOf(W.h).slice(0, 120)]);
-    // "‹ 🎯" back from a game of the list (multiGo, then activate(): the list closed, mlBack kept) — its simulations kept
+    // back from a game (1.85.0: by the word Lists; "‹ 🎯" until then) of the list (multiGo, then activate(): the list closed, mlBack kept) — its simulations kept
     const one = S.multiSims.values().next().value;
     Object.assign(S.view, { multi: null, mlBack: 'm12' });
-    click(S, 'multiChip', { id: 'm12' });
+    click(S, 'pickHead');
     const kept = S.multiSims.size, h3 = tryV(() => S.multiHtml(), '');
-    check('G7. "‹ 🎯" back to the list from one of its games keeps its 12 simulations (it let them go and made them all again in the draw)', kept === 12 && S.multiSims.values().next().value === one && !/Working out/.test(h3) && combosOf(h3) === combosOf(W.h), { kept, same: S.multiSims.values().next().value === one });
+    check('G7. back to the list from one of its games keeps its 12 simulations (it let them go and made them all again in the draw)', kept === 12 && S.multiSims.values().next().value === one && !/Working out/.test(h3) && combosOf(h3) === combosOf(W.h), { kept, same: S.multiSims.values().next().value === one });
   }
   {
     const timers = [], { S, st, games } = mk12({ setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } });

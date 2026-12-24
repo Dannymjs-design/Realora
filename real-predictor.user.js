@@ -19515,8 +19515,8 @@ Answer with the JSON object described by the response format.`;
     input, select { width: 100%; box-sizing: border-box; background: var(--card); color: var(--txt); border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; font: inherit; margin: 4px 0 10px; outline: none; }
     input:focus, select:focus { border-color: var(--acc); box-shadow: 0 0 0 3px rgba(91,157,255,.15); }
     .find { padding: 0 12px 8px; } .find input { margin: 0; padding: 6px 9px; }
-    .gl { border-bottom: 1px solid var(--line2); background: var(--head); } .gnv { background: var(--card); border: 1px solid var(--line); color: var(--dim); font: inherit; font-size: 13px; line-height: 1; padding: 2px 8px; border-radius: 6px; cursor: pointer; } .gpos{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;min-width:2.4em;text-align:center}
-    .glb { padding: 0 12px 8px; } .glb input { margin: 0 0 4px; padding: 5px 9px; } .gll { max-height: 34vh; overflow-y: auto; scrollbar-width: none; } .gll::-webkit-scrollbar { display: none; } .gsh{font-size:12px;color:var(--dim);margin:10px 0 5px}.gsh:first-child{margin-top:6px} .gle { padding: 6px 0; } .glr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:1px 10px;width:100%;min-height:52px;padding:7px 8px 7px 12px;background:none;border:0;color:var(--txt);font:inherit;font-size:13px;cursor:pointer;text-align:left}.glr .gs{grid-row:1/3;min-width:3em;font-size:12px;color:var(--dim)} .glr .gn{grid-area:1/2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:650} .glr .gm{grid-area:2/2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim);font-size:12.5px} .glr .gw{grid-area:1/3/3/4;font-size:14px;font-weight:700;white-space:nowrap} .glr .greal{justify-self:start;max-width:100%}.glr .greal::after{content:" ↗";color:var(--acc);font-weight:450}@media(hover:hover){.glr .greal:hover{color:var(--acc)}} 
+    .gnv { background: var(--card); border: 1px solid var(--line); color: var(--dim); font: inherit; font-size: 13px; line-height: 1; padding: 2px 8px; border-radius: 6px; cursor: pointer; } .gpos{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;min-width:2.4em;text-align:center}
+    .glb input { margin: 0 0 4px; padding: 5px 9px; } .gll { min-height: 0; overflow-y: auto; scrollbar-width: none; } .gll::-webkit-scrollbar { display: none; } .gsh{font-size:12px;color:var(--dim);margin:10px 0 5px}.gsh:first-child{margin-top:6px} .gle { padding: 6px 0; } .glr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:1px 10px;width:100%;min-height:52px;padding:7px 8px 7px 12px;background:none;border:0;color:var(--txt);font:inherit;font-size:13px;cursor:pointer;text-align:left}.glr .gs{grid-row:1/3;min-width:3em;font-size:12px;color:var(--dim)} .glr .gn{grid-area:1/2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:650} .glr .gm{grid-area:2/2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim);font-size:12.5px} .glr .gw{grid-area:1/3/3/4;font-size:14px;font-weight:700;white-space:nowrap} .glr .greal{justify-self:start;max-width:100%}.glr .greal::after{content:" ↗";color:var(--acc);font-weight:450}@media(hover:hover){.glr .greal:hover{color:var(--acc)}} 
     .fc { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; } .fc:empty { display: none; } .find .fc { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .find .fc::-webkit-scrollbar { display: none; } .find .fc.cr { mask-image: linear-gradient(to left, transparent, #000 34px); } .find .fc button { flex: none; white-space: nowrap; }
     .fc button { background: var(--card); border: 1px solid var(--line); color: var(--dim); font: inherit; font-size: 12px; padding: 1px 8px; border-radius: 999px; cursor: pointer; } .fc button.on { background: #17233a; border-color: var(--acc); color: var(--txt); }
     .mxmn[hidden] { display: none; } .mxmn .btn { font-size: 12px; font-weight: 450; padding: 1px 8px; border-radius: 999px; } .rfc { color: var(--dim); font-weight: 450; }
@@ -19538,7 +19538,7 @@ Answer with the JSON object described by the response format.`;
     .wrap.ph > .card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; border: 0; border-radius: 0; box-shadow: none; }
     .wrap.ph .head { flex: none; min-height: 50px; box-sizing: border-box; padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px 16px; }
     .wrap.ph .head b { font-size: 15px; } .wrap.ph .head button { min-width: 44px; min-height: 44px; margin: -5px 0; } .wrap.ph [data-act="dup"] { display: none; }
-    .wrap.ph .gl, .wrap.ph .find, .wrap.ph .wbar { flex: none; }
+    .wrap.ph .find, .wrap.ph .wbar { flex: none; }
      /* (1.70.10 a: a8) */ /* (1.70.7 F37: in play the Games bar one line, the find box smaller) */ .wrap:not(.ph) .head { gap: 4px; padding-left: 12px; padding-right: 10px; } .wrap:not(.ph) .head .pin + .pin { margin-left: 4px; } .wrap:not(.ph) .head .pin { padding: 3px 4px; } .hsc.pre { margin-right: 2px; padding-right: 0; border-right: 0; } .tbl td:first-child > .dim.small { white-space: nowrap; } .mxpg .mxpw { text-wrap: pretty; } .head .pin { flex: none; white-space: nowrap; } .wrap.ph .head .pin { padding: 0 2px; } .head b:not(.hpk) { text-wrap: balance; } .ph .mxl~.msg:has(>[data-act=multiIntro]) { padding: 9px 0 12px; } .warn.agr{margin:10px 0 0;padding:9px 0 0;border:0;border-top:1px solid var(--line2);border-radius:0;background:none;font-size:12.5px;color:var(--dim)}.agr b{color:var(--txt)} .wrap.ph .warn.agr .exb { position: relative; } .wrap.ph .warn.agr .exb::after { content: ""; position: absolute; inset: -6px -4px; } .warn.msg { padding: 7px 9px; } .wibox.fl > div:not([class]) { text-wrap: pretty; } .wibox.fl > div.small:first-child + div:not([class]) { font-weight: 600; } .wrap.ph .wibox.fl > div.small:first-child + div:not([class]) { font-size: 15px; } .wibox.fl > div:not([class]) .dim { font-weight: 450; } .mxlv, .mxl~.msg, .ftop > .small, .tile .v .ts { text-wrap: pretty; } .mxst+.lnk[data-act=multiRetry] { margin-left: 2px; } .mxst+.lnk[data-act=multiRetry]::before { content: "· "; color: var(--mute); } /* (1.70.10, the merge: the ▾ kept in view however long the bar's words — they went under it and took it with them) */ .wrap.ph .ftop > .small{font-size:12px;letter-spacing:-.01em} /* (1.70.10 a: a14) */
     .wrap.ph .body { flex: 1 1 auto; min-height: 0; max-height: none !important; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 12px calc(24px + env(safe-area-inset-bottom, 0px)); }
     .wrap.ph .tabs { margin: 12px -12px 10px; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--line2); border-radius: 0; background: var(--bg); }
@@ -19552,7 +19552,7 @@ Answer with the JSON object described by the response format.`;
     .wrap.ph .wch, .wrap.ph .sgpadd { position: relative; } .wrap.ph .wch::after, .wrap.ph .sgpadd::after { content: ""; position: absolute; left: -2px; right: -2px; top: -11px; bottom: -11px; }
     .wrap.ph input, .wrap.ph select, .wrap.ph textarea { font-size: 16px; } /* (under 16 px a phone zooms the page in on a field) */
      
-    .wrap.ph .gll { max-height: 42vh; } .wrap.ph .gpri{width:40px;height:40px}
+    .wrap.ph .gpri{width:40px;height:40px}
     .wrap.ph .gnv, .wrap.ph .lnk[data-act^=multi], .wrap.ph [data-act=multiKind] { min-width: 44px; min-height: 44px; padding: 10px 14px; display: inline-flex; align-items: center; }
     /* (1.81.0) folded on a phone: one round button above Real's own bar; on a computer with the button in Real's side bar the folded head isn't shown */
     .wrap.icf { display: none; }
@@ -19606,10 +19606,10 @@ Answer with the JSON object described by the response format.`;
     .head:is(.lks,.lkp,.lkti)>:is(.pin,.dim.small),.wrap .head:is(.lks,.lkp,.lkti)>.pin+.pin{display:grid;place-items:center;flex:none;box-sizing:border-box;min-width:36px;height:36px;min-height:36px;margin:0;padding:0 6px;border:1px solid var(--line);border-radius:10px;opacity:1;filter:none;font-size:15px}.head:is(.lks,.lkp,.lkti)>.dim.small{font-size:12px}.head:is(.lks,.lkp,.lkti)>.pin.on{border-color:var(--acc);background:#17233a}.wrap.ph .head:is(.lks,.lkp,.lkti)>[data-act=dup]{display:none}
     .head.lkfd{border-bottom:0}.head.lkfd>.pin,.head.lkfd .lkk{display:none!important}.head.lkfd>.dim.small{transform:rotate(-90deg)}.head.lkfd>b{flex:0 1 auto;order:1;font-size:13px;font-weight:600}.head.lkfd>.sp{order:0}.head.lkfd>.dim.small{order:2}
     /* the pages beside the game's: ‹ and the name in the head; ⚙'s switches; 📈's bars; 🔧's cards; the games of a list */
-    .lkti~.gl{display:none!important}.lkti>b{display:block;flex:0 1 auto;order:0;min-width:0;width:auto;margin:0;padding:0;border:0;background:none;text-align:left}.lkpt1,.lkpt2{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.lkpt1{font-size:15px;line-height:20px;font-weight:650}.lkpt2{font-size:12.5px;line-height:17px;font-weight:450;color:var(--dim)}.head.lkti>.lkbk{border:0;background:none;margin-left:-6px;font-size:24px;line-height:1;color:var(--txt)}
+    .lkti>b{display:block;flex:0 1 auto;order:0;min-width:0;width:auto;margin:0;padding:0;border:0;background:none;text-align:left}.lkpt1,.lkpt2{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.lkpt1{font-size:15px;line-height:20px;font-weight:650}.lkpt2{font-size:12.5px;line-height:17px;font-weight:450;color:var(--dim)}.head.lkti>.lkbk{border:0;background:none;margin-left:-6px;font-size:24px;line-height:1;color:var(--txt)}
     .wrap.ph .lkti~.body{padding-top:10px}.wrap.ph .lkti~.body>:first-child{margin-top:0}.lkti~.body>.exf{margin:10px 2px}.lkti~.body .foot>.mxdel{padding:5px 9px;border-radius:9px}.wrap.ph .lkti~.body .foot>.mxdel{padding:0 12px;font-size:13px}.lkst>.foot{padding:0 0 12px;border:0}.lkti~.body .sec.sg{margin:16px 2px 8px;padding:0;border:0}.lkst{padding-block:2px}.lkst>:is(input,select):last-child{margin-bottom:12px}.lkst>.lkmore{width:100%;padding:0;border-top:1px solid var(--line2);text-align:left}.lkst>*+*{margin:0}.lkst>*+.chk{border-top:1px solid var(--line2)}
     .lkst .cxd{font-size:12.5px;line-height:18px;color:var(--dim)}.lkst .chk .exb,.wrap.ph .lkst .chk .exb{position:static;min-width:0;min-height:0;padding:0 2px;color:var(--acc)}.lkst .chk .exb::after,.wrap.ph .lkst .chk .exb::after{inset:0 56px 0 0}.lkst input[type=number]{position:relative;z-index:1}.lkst>.small{padding:0 0 12px;font-size:12.5px;line-height:18px}.lkst>.small:first-child,.lkst>:is(input,select)+.small{padding-top:12px}.lkst>.small:has(+:is(input,select)){padding-bottom:6px}.lkst>:is(input,select){margin:0 0 4px}.lknm{font-size:14px;font-weight:500;color:var(--txt)}.lknb{display:block}.lkst>.small.small:empty{padding:12px 0 0}
-    .lkfl{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr);margin:8px 0}.lkfl .lkbc{cursor:default}.wibox.fl>.small{font-size:12.5px;line-height:18px}.lkfm{display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line2);color:var(--dim)}.lkfm>b{min-width:42px;color:var(--txt)}
+    .lkfl{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(max-content,1fr);margin:8px 0}.lkfl .lkbv{font-size:19px}.lkfl .lkbc{cursor:default}.wibox.fl>.small{font-size:12.5px;line-height:18px}.lkfm{display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line2);color:var(--dim)}.lkfm>b{min-width:42px;color:var(--txt)}
     .lksp{padding-block:4px}.lksp>.row{margin:0;padding:4px 0 12px;border:0;background:none}.lksr{display:grid;grid-template-columns:86px minmax(0,1fr) auto 38px;align-items:center;gap:10px;width:100%;min-height:44px;margin:0;padding:0;border:0;background:none;color:var(--txt);font:inherit;font-size:14px;font-weight:600;text-align:left}button.lksr{cursor:pointer}.lksp>.lksr+*,.lksp>.row+*{margin:0;border-top:1px solid var(--line2)}.lksp>.lksr+.row{border:0}.lkba{height:8px;border-radius:4px;background:linear-gradient(90deg,#b9c0cd calc(var(--p)*1%),var(--line) 0)}.lkwl{font-variant-numeric:tabular-nums}.lksr>.small{text-align:right}.lkct{margin:2px 0 10px}.lkct :is(td,th):not(:first-child){text-align:right}
     .row.lkdg{padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card)}.lkdg .c-hi{font-size:14px;color:var(--txt)}.lkdg>.why{margin:0 0 8px;line-height:18px}.lkdg~.wrow{margin:0 0 8px;padding:11px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card)}.lkdg~.wrow>b{font-size:14px}
     .row.lkg{margin:0;padding:8px 12px;border:1px solid var(--line);border-width:0 1px 1px;border-bottom-color:var(--line2);border-radius:0;background:var(--card)}.row.lkg.lka{margin-top:10px;border-top-width:1px;border-radius:14px 14px 0 0}.row.lkg.lkz{margin-bottom:10px;border-bottom-color:var(--line);border-radius:0 0 14px 14px}.row.lkg.lka.lkz{border-radius:14px}
@@ -19626,13 +19626,18 @@ Answer with the JSON object described by the response format.`;
     .lkpk .btn{grid-area:1/4/2/6;width:36px;height:36px;padding:0;font-size:15px}.wrap.ph .lkpk .btn{width:44px;height:44px}.lkpk .btn.on{background:#2f6fe0;border-color:#2f6fe0;color:#fff}.row.lkpk.sel{box-shadow:none}.lkti~.body>.mxp{position:sticky;bottom:0;z-index:3;margin:10px 0 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 12px 0 var(--bg)}.mxp>.lkmore{padding:0;text-align:left}.mxp>.foot{margin:10px 0 0;padding:0;border:0}.mxp>.h{display:flex;flex-wrap:wrap;gap:0 8px;margin:0 0 4px;font-size:14px}.mxp>.h>span{margin-left:auto}
     .lkti~.body>.sec>.dim{display:block;font-size:12.5px;line-height:18px;font-weight:450;color:var(--dim)}.mxl~.best .sgpb{margin:8px 0 2px}.wrap.ph .sec>.lnk[data-act^=multi],.wrap.ph .sgpb .lnk[data-act^=multi]{display:inline;min-width:0;min-height:0;padding:0}
     /* the row under it */
-    .lkbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 12px 8px}.gl{border:0;background:none}.glh{display:contents}.lkbar>.lksw{order:3;margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;min-width:0}.lkbar .glt,.lkfi{box-sizing:border-box;flex:none;display:flex;flex-wrap:nowrap;align-items:center;gap:6px;height:36px;padding:0 11px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--dim);font:inherit;font-size:13px;white-space:nowrap;cursor:pointer;position:relative}.lkbar .glt::after,.lkfi::after{content:"";position:absolute;inset:-3px 0}.lkbar .glt b{font-weight:450}.lkbar .gc{font-size:13px;font-weight:650;color:var(--txt)}.lkbar .gc~.gc:not(.gc-today){display:none}.lkbar .gc-today{font-weight:450;color:var(--dim)}.lkbar .gc-today::before{content:"· "}.lkbar:has(>.lkfi:not([style*=none])) .gc-today,.lkbar.two .gc-today,[aria-expanded=true]>.gc-today{display:none}.gsh>.gc-today{float:right}.lkbar :is(.glt,.lkfi)[aria-expanded=true]{border-color:var(--acc);background:#17233a;color:var(--txt)}.lkfi{order:2}.two{gap:6px}.two>.lkfi{padding:0 11px}.two>.lkfi span{display:none}.lkbar.two .glt{padding:0 9px}.two .rdi{padding:0 7px}.lkbar>.glh>.gnv,.lkbar>.glh>.gpos{order:5;display:none}.lkbar>.glh>.glt[aria-expanded=true]~.gnv,.lkbar>.glh>.glt[aria-expanded=true]~.gpos{display:block}
-    .sw button.on .led{background:#fff;box-shadow:0 0 6px 1px rgba(255,255,255,.5)}.lksw .sw{box-sizing:border-box;height:36px;border-radius:12px;padding:2px}.lksw .sw button,.wrap.ph .lksw .sw button{min-height:0;height:30px;padding:0 10px;border-radius:9px;font-size:13px}.lksw .rdi{height:36px;margin:0;padding:0 9px;border-color:var(--line);border-radius:12px;font-size:12px}.lksw .sw button,.lksw .rdi{position:relative}.lksw .sw button::after,.lksw .rdi::after{content:"";position:absolute;inset:-5px 0}
-    .gl[style*=none]+.find{padding-top:8px}
-    .lkfb{margin-inline:-2px}.ftop>.small:first-child~.sp{display:none}.ftop>.small:first-child{flex:1 0 100%}.wrap:not(.ph) .gl:not([style*=none])~.body{padding-top:4px}.ftop:has(+.tabs){margin:0 0 12px;padding:0;border:0}.wait+.ftop{margin:0;padding:0;border:0}.wrap .wait+.ftop>.small{flex:1 1 0}
+    /* 1.85.0 — Game · Stats · Lists: the panel's first row, the same on every page; the games' menu under Game; the page's own row under it */
+    .card{position:relative}.nvr{position:relative;z-index:12;display:flex;align-items:stretch;flex:none;height:44px;box-sizing:border-box;padding:0 6px 0 4px;background:var(--head);border-bottom:1px solid var(--line2);user-select:none;touch-action:none}.nvr.off{display:none}.nvw{position:relative;flex:none;display:flex;align-items:center;gap:6px;min-width:56px;padding:0 12px;background:none;border:0;color:var(--dim);font:inherit;font-size:15px;font-weight:600;white-space:nowrap;cursor:pointer}.nvw b{display:inline-grid;font-weight:inherit}.nvw b::after{content:attr(data-t);height:0;overflow:hidden;visibility:hidden;font-weight:700}.nvw.on{color:var(--txt);font-weight:700}.nvw.on::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;border-radius:2px;background:var(--acc)}.nvw small{font-size:12px;font-weight:600;color:var(--dim);font-variant-numeric:tabular-nums}.nvw small:empty,.nvm:not([class*=" "]){display:none}.nvc{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.nvw:not(.on)>.nvc{visibility:hidden}.nvw[aria-expanded=true]>.nvc{transform:scaleY(-1)}
+    .nvm{flex:none;width:7px;height:7px;border-radius:50%}.nvm.lv{background:#ff4d4a}.nvm.ok{background:var(--acc)}.nvm.am{background:var(--mid)}.nvm.lkrg{width:12px;height:12px}.nvo{display:flex;align-items:center}.nvo:not(:empty){margin-right:10px}.nvf{flex:none;display:grid;place-items:center;width:36px;padding:0;background:none;border:0;color:var(--dim);cursor:pointer}.nv1 .nvg{display:none}.nv2 .nvw{min-width:0;padding:0 9px}.nv2 .nvw.on::after{left:9px;right:9px}.nv3 .nvw :is(small,.nvc),.nv3 .nvw>small{display:none}.nvg{font-style:normal}
+    .wrap.ph .nvr{height:calc(44px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);touch-action:manipulation}.wrap.ph .nvr:not(.off)~.head{padding-top:8px}.head:has(>[data-hmp]:empty){display:none}.wrap.ph .body>.gamerow.lkoff+*{margin-top:10px}.body>.sec.mxh+.sec{margin-top:4px}.head>[data-hmp]{flex:1;min-width:0}.head .hmd{align-items:center;margin:0}.head .hmd h2{font-size:17px;line-height:21px}.head .nvq{display:grid;place-items:center}.nvq[aria-expanded=true]{border-color:var(--acc)!important;background:#17233a}.head .nvb{font-size:18px}.head .nvb[data-act=pick]{padding:0 11px!important;font-size:13px!important;font-weight:600;color:var(--txt)}
+    .gmx{position:absolute;inset:0;z-index:11;padding:0;border:0;background:rgba(0,0,0,.45)}.card:has(>.gmx:not([style*=none])){min-height:min(430px,calc(100vh - 28px))}.gl{position:absolute;z-index:13;top:48px;left:8px;display:flex;flex-direction:column;width:min(372px,calc(100% - 16px));max-height:calc(100% - 56px);box-sizing:border-box;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 18px 50px rgba(0,0,0,.6);overflow:hidden}.wrap.ph .gl{top:calc(48px + env(safe-area-inset-top,0px));max-height:calc(100% - 64px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}.glb{display:flex;flex-direction:column;min-height:0;padding:6px}.gl:not(.all) .glb>input{display:none}.gl .glw{margin:0;border:0;border-radius:10px;background:none}.gl .glw:has(.glr.on){background:#17233a}.gl .gsh{margin:8px 6px 2px}.gle{padding:10px 8px}.glh{display:flex;align-items:center;gap:8px;padding:2px 10px 2px 0;border-top:1px solid var(--line)}.gnv{display:grid;place-items:center}.glt{flex:1;display:flex;align-items:center;gap:6px;min-width:0;min-height:40px;padding:0 0 0 14px;background:none;border:0;color:var(--dim);font:inherit;font-size:13px;text-align:left;cursor:pointer}.glt b{font-weight:600;color:var(--txt)}.glt .gc-today::after{content:" ·"}
+    .lksw{display:flex;align-items:center;gap:4px;position:relative}.lksw .rds{position:absolute;right:0;top:calc(100% + 8px);display:flex;flex-direction:column;min-width:150px;height:auto;margin:0;padding:6px;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+    .sw button.on .led{background:#fff;box-shadow:0 0 6px 1px rgba(255,255,255,.5)}.lksw>.sw:not(.rds){box-sizing:border-box;height:32px;border-radius:10px;padding:2px}.lksw .sw button,.wrap.ph .lksw .sw button{min-height:0;height:26px;padding:0 9px;line-height:26px;border-radius:8px;font-size:13px}.lksw .rds button,.wrap.ph .lksw .rds button{height:40px;padding:0 12px;text-align:left}.lksw .rdi{display:flex;align-items:center;justify-content:center;gap:2px;min-width:32px;height:32px;margin:0;padding:0 6px;border-color:var(--line);border-radius:10px;font-size:15px}.lksw .rdi.nm{font-size:13px}.lksw .sw button,.lksw .rdi{position:relative}.lksw .sw:not(.rds) button::after,.lksw .rdi::after{content:"";position:absolute;inset:-9px 0}
+    .head+.icn[style*=none]~.find{padding-top:8px}
+    .lkfb{margin-inline:-2px}.ftop>.small:first-child~.sp{display:none}.ftop>.small:first-child{flex:1 0 100%}.ftop:has(+.tabs){margin:0 0 12px;padding:0;border:0}.wait+.ftop{margin:0;padding:0;border:0}.wrap .wait+.ftop>.small{flex:1 1 0}
     /* 1.81.0 — the main screen: its bar, the sections, the rows (soft green over, soft red under), the tiles, the one different thing, the shelves, the combo */
     .wrap.hmw{width:min(780px,calc(100vw - 28px))}.hm{font-variant-numeric:tabular-nums;padding-bottom:18px}.hm :is(small,button){font-size:12px}.hm small{color:var(--dim);line-height:1.35}.hm button{font-family:inherit;color:inherit;cursor:pointer}.hm button:disabled{color:var(--mute);cursor:default}.hm :is(b,h2,h3,h4){letter-spacing:-.005em}.hm button:focus-visible,.hmfb:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-    .sxbar.hmq .sxfd{border-color:var(--line)}.sxbar.hmq .sxfd>.sxic{color:var(--dim)}.sxbar.hmq .sxcn{display:grid;place-items:center;order:-1;width:32px;margin:0 0 0 -6px;padding:0;color:var(--txt)}.hmfb{flex:none;min-height:36px;margin:0 0 0 4px;padding:0 12px;background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--txt);font:600 13px/1 inherit;font-family:inherit;cursor:pointer;white-space:nowrap}.hmfb.on{border-color:var(--acc);background:rgba(91,157,255,.17)}
+    .sxbar.hmq .sxfd{border-color:var(--line)}.sxbar.hmq .sxfd>.sxic{color:var(--dim)}.sxbar.hmq .sxcn{display:none}.hmfb{flex:none;min-height:36px;margin:0 0 0 4px;padding:0 12px;background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--txt);font:600 13px/1 inherit;font-family:inherit;cursor:pointer;white-space:nowrap}.hmfb.on{border-color:var(--acc);background:rgba(91,157,255,.17)}
     .hmd{display:flex;align-items:flex-start;gap:8px;margin:2px 2px 10px}.hmd>div{flex:1;min-width:0}.hmd h2{margin:0;font-size:21px;font-weight:750;line-height:1.2}.hmd p{margin:2px 0 0;font-size:13px;color:var(--dim)}.hmd>span{display:flex;gap:6px}.hmd button{min-height:32px;padding:0 11px;background:var(--card);border:1px solid var(--line);border-radius:99px;color:var(--dim)}.hmd [data-act="settings"]{font-size:15px}.hmd .hmon{min-height:0;padding:0;background:none;border:0;border-radius:0;color:var(--acc);font-size:13px}.hmp{margin:-2px 2px 10px;font-size:12px;color:var(--dim)}.hmp .lnk{padding:4px 2px}
     .hmc{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -12px 10px;padding:0 12px}.hmc.wr{flex-wrap:wrap;margin:0;padding:0}.hm .hmch{flex:none;min-height:32px;padding:0 12px;background:var(--card);border:1px solid var(--line);border-radius:99px;font-size:13px;color:var(--dim);white-space:nowrap}.hmch u{text-decoration:none;color:var(--mute);margin-left:3px}.hm .hmch.on{background:rgba(91,157,255,.17);border-color:var(--acc);color:var(--txt)}.hmch.on u{color:var(--dim)}.hmc.q>span{display:flex;gap:5px}.hmc.q>i{flex:none;align-self:center;width:1px;height:20px;background:var(--line)}.hm .hmc.q .hmch{padding:0 9px;font-size:12.5px}.hm.nr .hmc.q .hmch{padding:0 7px;font-size:12px}.hm.nr .hmc.q{gap:5px}.hm.nr .hmc.q>span{gap:4px}
     .hmh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 2px 8px}.hmh h3{margin:0;font-size:15px;font-weight:700}.hmh :is(button,span){background:none;border:0;padding:0;font-size:12.5px;color:var(--dim);text-align:right}
@@ -19652,7 +19657,7 @@ Answer with the JSON object described by the response format.`;
     .hmu{display:flex;align-items:center;gap:9px;width:100%;min-height:42px;padding:5px 12px;box-sizing:border-box;background:none;border:0;border-top:1px solid var(--line2);text-align:left}.hmu:first-child{border-top:0}.hmu>b,.hmu>span{font-size:13px;font-weight:600;min-width:0}.hmu>span{font-weight:450}.hmu small{margin-left:auto;text-align:right}.hmu small b{font-size:13px;color:var(--txt)}.hmu.t{min-height:34px;background:var(--head)}.hmu.t>span{font-weight:650}.hmu.ln b{font-weight:600}
     .icn{flex:none;max-height:40vh;overflow-y:auto;background:var(--card2);border-bottom:1px solid var(--line)}.icn>div{display:flex;align-items:center}.icn>div+div{border-top:1px solid var(--line)}.icn button{min-height:36px;padding:0;background:none;border:0;color:var(--txt);font:inherit;font-size:13px;cursor:pointer}.icn .w{display:flex;align-items:center;gap:9px;flex:1;min-width:0;padding:6px 0 6px 13px;text-align:left}.icn i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--acc)}.icn i.al{background:#f4c044}.icn small{font-size:12px;color:var(--dim)}.icn .x{width:40px;color:var(--dim);font-size:16px}
     .hm .cols{display:grid;grid-template-columns:336px minmax(0,1fr);gap:0 16px;align-items:start;margin-top:-8px}.wd .sxav.hx{width:52px;height:52px}.wd .hmhb{width:100%;height:auto}.hmbh>div{padding:8px 12px;border-top:1px solid var(--line2)}.hmbh>h3+div{border-top:0}.hmbh>div b{display:block;font-size:13px;font-weight:650}.wrap.ph .sxan:has(~.hmbl){flex-basis:100%}.hmbl{flex:none;position:relative;font-size:12.5px}.sxwa:has(>.lnk:only-child):has(+.hmbl){flex:none}.hmbh small{display:block;font-size:12px;color:var(--dim)}.hmbh>small{padding:4px 12px 0;color:var(--mute)}
-    .wrap.ph :is(.hmfb,.hmd button,.hmch,.hmh button,.hmgo button,.hmcb .a button,.hmp .lnk){min-height:40px}.hmbl::after{content:"";position:absolute;inset:-13px -8px -8px 0}.wrap.ph .hmh button{margin:-11px 0}.wrap.ph :is(.hmp .lnk,.hmd .hmon){margin:-12px 0}.wrap.ph .hmu{min-height:46px}.wrap.ph .hmu.t{min-height:36px}.wrap.ph :is(.hmh button,.hmd button,.icn button){min-width:40px}.wrap.ph .icn button{min-height:42px}.wrap.ph .sxbar.hmq .sxcn{width:40px;margin-left:-10px}.hm.nr .hmr .w small{white-space:normal}
+    .wrap.ph :is(.hmfb,.hmd button,.hmch,.hmh button,.hmgo button,.hmcb .a button,.hmp .lnk){min-height:40px}.hmbl::after{content:"";position:absolute;inset:-13px -8px -8px 0}.wrap.ph .hmh button{margin:-11px 0}.wrap.ph :is(.hmp .lnk,.hmd .hmon){margin:-12px 0}.wrap.ph .hmu{min-height:46px}.wrap.ph .hmu.t{min-height:36px}.wrap.ph :is(.hmh button,.hmd button,.icn button){min-width:40px}.wrap.ph .icn button{min-height:42px}.hm.nr .hmr .w small{white-space:normal}
     /* (1.81.0: the main screen's end) */
     /* (1.71.0; 1.71.3: the page laid out anew in the panel's own greys) the stat explorer (🔍) */
     .sxv{font-variant-numeric:tabular-nums}.sxv :where(.small,.badge2),.sxv .exf .exb,.sxv :is(.fc,.sw) button,.wrap .sxv :is(.sec,th){font-size:12px}.sxv button{font-family:inherit}.sxic{display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}.sxlv{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.body:has(>.sxv){scroll-padding:44px 0 12px;position:relative}
@@ -36285,11 +36290,11 @@ Answer with the JSON object described by the response format.`;
     host = document.createElement('div');
     host.id = 'real-predictor';
     root = shadowOf(host);
-    root.innerHTML = `<style>${CSS}</style><div class="wrap"><div class="card"><div class="head"></div><div class="icn nolog" role="status" style="display:none"></div><div class="gl" style="display:none"><div class="lkbar"><div class="glh"></div><button class="lkfi" data-act="lkFind" aria-label="Find a pick, player or team" aria-expanded="false" style="display:none">⌕<span>Find</span></button><span class="lksw"></span></div><div class="glb" style="display:none"><input type="search" data-gl placeholder="Find a game — team key or name" aria-label="Find a game you read" autocomplete="off" spellcheck="false" enterkeyhint="search"><div class="gll"></div></div></div><div class="find" style="display:none"><input type="search" data-find placeholder="Find a pick or player — name, team, market, line" aria-label="Find a pick or player" autocomplete="off" spellcheck="false" enterkeyhint="search"><div class="fc"></div></div><div class="wbar" style="display:none"><span class="wbl"></span> <span class="wdir sw"><button data-act="wdir" data-v="over">Over</button><button data-act="wdir" data-v="under">Under</button></span><input type="text" inputmode="decimal" data-wl aria-label="Your line" autocomplete="off" spellcheck="false"><button class="btn primary" data-act="watchAdd">Watch</button><button class="btn" data-act="watchX" aria-label="Close">×</button><div class="wmsg dim small"></div></div><form class="sxbar" style="display:none" role="search"><span class="sxfd"><svg class="sxic" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 1 0 0-11m4 9.5l4 4"/></svg><span class="sxfi"><i class="sxul" aria-hidden="true"></i><input type="search" data-sx placeholder="Search any player or team" aria-label="Search a player or team, then a stat, a line, who against" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"></span><button type="button" class="sxfx" data-act="sxFx" aria-label="Clear the field"><svg class="sxic" width="16" height="16" viewBox="0 0 18 18" aria-hidden="true"><path d="M4.5 4.5l9 9m0-9l-9 9"/></svg></button></span><button type="button" class="sxcn" data-act="sxClose">Cancel</button></form><div class="body"></div></div></div>`;
-    ui = { head: root.querySelector('.head'), body: root.querySelector('.body'), card: root.querySelector('.card'), find: root.querySelector('.find'), findIn: root.querySelector('[data-find]'), fc: root.querySelector('.fc'), gl: root.querySelector('.gl'), glh: root.querySelector('.glh'), glb: root.querySelector('.glb'), glIn: root.querySelector('[data-gl]'), gll: root.querySelector('.gll'), lkfi: root.querySelector('.lkfi'), lksw: root.querySelector('.lksw'), wbar: root.querySelector('.wbar'), wl: root.querySelector('[data-wl]'), wbl: root.querySelector('.wbl'), wdir: root.querySelector('.wdir'), wmsg: root.querySelector('.wmsg'), sxBar: root.querySelector('.sxbar'), sxIn: root.querySelector('[data-sx]'), sxUl: root.querySelector('.sxul'), news: root.querySelector('.icn') }; view.wPend = null; // (1.54: the line watcher's bar — drawn once, never re-drawn)
+    root.innerHTML = `<style>${CSS}</style><div class="wrap"><div class="card">${nvRowHtml()}<div class="head"></div><div class="icn nolog" role="status" style="display:none"></div><button class="gmx" data-act="nvX" tabindex="-1" aria-label="Close the menu" style="display:none"></button><div class="gl" role="group" aria-label="Games" style="display:none"><div class="glb"><input type="search" data-gl placeholder="Find a game — team key or name" aria-label="Find a game you read" autocomplete="off" spellcheck="false" enterkeyhint="search"><div class="gll"></div></div><div class="glh"></div></div><div class="find" style="display:none"><input type="search" data-find placeholder="Find a pick or player — name, team, market, line" aria-label="Find a pick or player" autocomplete="off" spellcheck="false" enterkeyhint="search"><div class="fc"></div></div><div class="wbar" style="display:none"><span class="wbl"></span> <span class="wdir sw"><button data-act="wdir" data-v="over">Over</button><button data-act="wdir" data-v="under">Under</button></span><input type="text" inputmode="decimal" data-wl aria-label="Your line" autocomplete="off" spellcheck="false"><button class="btn primary" data-act="watchAdd">Watch</button><button class="btn" data-act="watchX" aria-label="Close">×</button><div class="wmsg dim small"></div></div><form class="sxbar" style="display:none" role="search"><span class="sxfd"><svg class="sxic" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 1 0 0-11m4 9.5l4 4"/></svg><span class="sxfi"><i class="sxul" aria-hidden="true"></i><input type="search" data-sx placeholder="Search any player or team" aria-label="Search a player or team, then a stat, a line, who against" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"></span><button type="button" class="sxfx" data-act="sxFx" aria-label="Clear the field"><svg class="sxic" width="16" height="16" viewBox="0 0 18 18" aria-hidden="true"><path d="M4.5 4.5l9 9m0-9l-9 9"/></svg></button></span><button type="button" class="sxcn" data-act="sxClose">Cancel</button></form><div class="body"></div></div></div>`;
+    ui = { head: root.querySelector('.head'), body: root.querySelector('.body'), card: root.querySelector('.card'), find: root.querySelector('.find'), findIn: root.querySelector('[data-find]'), fc: root.querySelector('.fc'), gl: root.querySelector('.gl'), glh: root.querySelector('.glh'), glb: root.querySelector('.glb'), glIn: root.querySelector('[data-gl]'), gll: root.querySelector('.gll'), nv: root.querySelector('.nvr'), gmx: root.querySelector('.gmx'), lksw: root.querySelector('.lksw'), wbar: root.querySelector('.wbar'), wl: root.querySelector('[data-wl]'), wbl: root.querySelector('.wbl'), wdir: root.querySelector('.wdir'), wmsg: root.querySelector('.wmsg'), sxBar: root.querySelector('.sxbar'), sxIn: root.querySelector('[data-sx]'), sxUl: root.querySelector('.sxul'), news: root.querySelector('.icn') }; view.wPend = null; // (1.54: the line watcher's bar — drawn once, never re-drawn)
     // (1.63.4: GitHub's runner again — the find bar wrapped onto a second line after the body was fitted, in a wider font: the bars
     //  above the list fit it whenever their own height changes, not only when they are drawn)
-    try { if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => { if (!glInRender) fitBody(); }); [ui.find, ui.gl, ui.wbar, ui.sxBar, ui.news].forEach(el => { if (el) ro.observe(el); }); } } catch {}
+    try { if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => { if (!glInRender) fitBody(); }); [ui.find, ui.wbar, ui.sxBar, ui.news].forEach(el => { if (el) ro.observe(el); }); } } catch {}
     glSig = ''; glListSig = ''; if (ui.glIn) ui.glIn.value = view.glQ || ''; // (1.49: the games list's field — drawn once, as the find box)
     findChips = null; if (ui.findIn) ui.findIn.value = view.find || ''; // (1.30: the find box — drawn once, never re-drawn: a re-draw of the panel leaves what you type, the caret and the phone's keyboard alone)
     root.addEventListener('input', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null && !e.isComposing) findInput(el.value); if (el && el.dataset && el.dataset.sx != null && !e.isComposing) sxInput(el.value); if (el && el.dataset && el.dataset.sxl != null && !e.isComposing) sxLineType(el.value); if (el && el.dataset && el.dataset.gl != null && !e.isComposing) glInput(el.value); if (el && el.dataset && el.dataset.mren != null && view.mren && !e.isComposing) view.mren.v = String(el.value || '').slice(0, 40); if (el && el.dataset && el.dataset.lr === 'txt' && !e.isComposing) { const v = String(el.value || '').trim(); if (v.length > 30 && v.startsWith('{') && v.endsWith('}')) lrTake(v); } }); // (1.58: a pasted copy of the learner is read the moment it is whole)
@@ -36299,7 +36304,7 @@ Answer with the JSON object described by the response format.`;
     // (1.30: the panel's own fields keep their typing to themselves — Real's page hears none of it: "/" would jump to Real's search, Escape close Real's pane. Nothing acts on a key.)
     fieldKeysOn(root); // (1.30: the panel's own fields keep their keys from Real's page — 1.56: the second panel's too)
     phoneApply(); phoneWatch(); // (1.62: the phone layout — before the panel is placed)
-    { const w = root.querySelector('.wrap'); panelPlace(w, settings.panelPos); panelDrag(ui.head, w, p => { settings.panelPos = p; saveSettings(); fitBody(); }, () => fitBody()); } // (1.56: the panel moves by its head, and stays where you put it)
+    { const w = root.querySelector('.wrap'); panelPlace(w, settings.panelPos); for (const h of [ui.head, ui.nv]) panelDrag(h, w, p => { settings.panelPos = p; saveSettings(); fitBody(); }, () => fitBody()); } // (1.56: the panel moves by its head, and stays where you put it)
     ui.head.addEventListener('click', e => { if (e.target.closest('[data-act]') || dragTap()) return; panelFlip(); });
     root.addEventListener('click', e => { // (1.29.1 review: the card never takes pointer events — the wheel and a swipe scroll the panel under it — so a click in a pinned card's area is caught here, before anything beneath it: it closes the card and nothing else acts)
       if (!popInCard(e.clientX, e.clientY) || popOwnTap(e)) return; // (review 5: only the pinning tap's own click is let through — a quick tap on the card after it closes it like any other)
@@ -36524,7 +36529,7 @@ Answer with the JSON object described by the response format.`;
   function headHtml() {
     if (phoneIs && !view.open) return (icSig = icRoundHtml()); // (1.81.0: folded on a phone — the round button)
     if (phoneHomeNow()) { let slN = 0; try { slN = slipItems().filter(it => !slipOver(it)).reduce((n, it) => n + it.c.legs.length, 0); } catch { slN = 0; } // (1.62.1: the button on a page with no game)
-      return `<span class="dot ${canRead() ? 'done' : 'off'}"></span><b>Realora</b><span class="sp"></span>${multiChipHtml()}${slN || view.slip ? `<button class="pin slipc${view.slip ? ' on' : ''}" data-act="slipHead">Slip${slN ? ` ${slN}` : ''}</button>` : ''}<button class="pin${view.pick || view.multi ? ' on' : ''}" data-act="pickHead" title="Pick games to read">🎯</button>${sxPin()}<span class="dim">${view.open ? '▾' : '▸'}</span>`; }
+      return `<span class="dot ${canRead() ? 'done' : 'off'}"></span><b>Realora</b><span class="sp"></span>${mxChipsHtml()}${slN || view.slip ? `<button class="pin slipc${view.slip ? ' on' : ''}" data-act="slipHead">Slip${slN ? ` ${slN}` : ''}</button>` : ''}${nvOn() ? '' : `<span class="dim">${view.open ? '▾' : '▸'}</span>`}`; }
     const dotCls = cur.phase === 'busy' ? (pausedCls() ? 'paused' : 'busy') /* (1.70.7 F2: a paused reading's dot holds still) */ : cur.phase === 'error' ? 'err' : cur.phase === 'done' ? (pausedFor() > 0 || staleFor() > 0 ? 'paused' : 'done') : 'off';
     let title = 'Realora', bTitle = '', short = ''; winHeadDrawn = ''; // (1.70.7 F1: short — the pick as it fits beside the score on a desktop in play)
     const g0 = cur.game, fin0 = !!(g0 && playedOut(g0)), spH = cur.sport || cur.data?.sport;
@@ -36576,15 +36581,15 @@ Answer with the JSON object described by the response format.`;
     //  own row; on a desktop the short pick beside the score, the whole in the hover)
     // (1.70.10, the last look: R3-2 — in play with no API key the head's words go to the strip under the score on a desktop too, as on a
     //  phone: beside the score and clock they were cut, "Add your / Claude AP…")
-    const live = !!hs && !/hsc (fin|pre)/.test(hs), strip = live && (phoneNow() || cur.phase === 'nokey'); /* (1.70.10 a: a5's start time is no live score) */ let dot = `<span class="dot ${dotCls}"></span>`;
+    const live = !!hs && !/hsc (fin|pre)/.test(hs), strip = live && (phoneNow() || cur.phase === 'nokey'); /* (1.70.10 a: a5's start time is no live score) */ const nv = nvOn(); let dot = nv ? '' : `<span class="dot ${dotCls}"></span>`; // (1.85.0: open, what the panel is doing stands before the word Game — nvMark)
     // (1.70.10, the last look: R3-1 — before the start the head stays one line on a desktop whatever the start: the status dot goes when it
     //  says only "done" (the start chip is the state, as the score is in play — 1.70.7 F8's one dot), and with a long pick the chip's day name
     //  goes into its title — "11:51 PM", hover "Tue 11:51 PM"; the time itself stays)
     if (/hsc pre/.test(hs)) { if (dotCls === 'done') dot = ''; try { const tl = String(title).replace(/<[^>]*>/g, '').length; if (tl >= HS_DAY_LEN) hs = hs.replace(/title="When the game starts \(your time\)">([A-Z][a-z]{2}) (\d{1,2}:\d\d [AP]M)</, (m0, d, t) => `title="When the game starts (your time): ${d} ${t}">${t}<`); } catch { /* the chip as it was */ } }
-    if (live) { if (dotCls === 'done') dot = ''; else hs = hs.replace('<i></i>', ''); }
+    if (live && !nv) { if (dotCls === 'done') dot = ''; else hs = hs.replace('<i></i>', ''); }
     if (live && !strip && short) { if (!bTitle) bTitle = title.replace(/<[^>]*>/g, ''); title = short; }
     const tb = `<b${bTitle ? ` title="${bTitle}"` : ''}${strip ? ' class="hpk"' : ''}>${title}</b>`;
-    return `${dot}${hs}${strip ? '' : tb}<span class="sp"></span>${multiChipHtml()}${slip}<button class="pin${view.pick || view.multi ? ' on' : ''}" data-act="pickHead" title="Pick games to read — the best team picks and combos across them">🎯</button><button class="pin${d2On() ? ' on' : ''}" data-act="dup" title="${d2On() ? 'Close the second panel' : 'A second panel for another game — move it by its head'}">⧉</button>${sxPin()}<span class="dim small">${view.open ? '▾' : '▸'}</span>${strip ? tb : ''}`;
+    return `${dot}${hs}${strip ? '' : tb}<span class="sp"></span>${mxChipsHtml()}${slip}<button class="pin${d2On() ? ' on' : ''}" data-act="dup" title="${d2On() ? 'Close the second panel' : 'A second panel for another game — move it by its head'}">⧉</button>${nv ? nvFindHtml() : `<span class="dim small">${view.open ? '▾' : '▸'}</span>`}${strip ? tb : ''}`;
   }
 
   /** 1.63 — the game's whole total on the Total tile, always (the user: "i think there should always be a total points, goals whatever sport
@@ -46955,12 +46960,16 @@ Answer with the JSON object described by the response format.`;
     if ([...HM.fly.keys()].some(k => k[0] === 'L') && !v.N.games.length) return 'Reading tonight\'s games…'; if (sps.length && wait.length && fly) out.push(`Still reading their last ten games: ${wait.map(sxTag).join(', ')}${sps.length > wait.length ? ` (${sps.filter(s => !wait.includes(s)).map(sxTag).join(', ')} in)` : ''}`); if (ok && first.length && got < first.length && fly) out.push(`lines: ${got} of ${first.length} games, soonest first`);
     if (out.length) return esc(out.join(' · ').replace(/^l/, 'L')); if (HM.err.size && [...HM.err].some(([k, t]) => Date.now() - t < HM_RETRY && k[0] !== 'O') && !fly) return `Real didn't answer for part of this.${b('Try again')}`; if (!ok && need.length) return `Real gives its lines on a signed-in page only: each player's usual number stands in their place.${b('Try again')}`; const F = fly ? [] : sps.filter(s => !wait.includes(s)).map(s => [s, hmFew(s)]).filter(x => x[1]); return F.length ? `${esc(F.map(x => `${sxTag(x[0])}: ${x[1]}`).join(' · '))}${F.some(x => hmCapped(x[0])) ? b('Go on') : ''}` : '';
   }
-  const hmGear = () => { try { return !!(ui && ui.head && ui.head.querySelector('[data-act="settings"]')); } catch { return false; } }; // (one gear in view, not two)
-  function hmHdHtml(v) {
+    /** The day, how it stands, and Saved / Wide / ⚙: the panel's second row while this screen is up (1.85.0 — hmTopPut puts it there; it stood under the search). */
+  const HM_TOP = 'dy';
+  function hmDyHtml(v) {
     const N = v.N, day = hmDay(), nx = N.up[0], n = nx ? Math.max(1, Math.round((nx.t - Date.now()) / 60000)) : 0, T1 = v.quiet ? hmSports().flatMap(sp => hmGames(sp, 1)).filter(g => g.st < 2).sort((a, b) => a.t - b.t) : [], nw = N.live.length > 0 && !v.lv, h = N.live.length && !nw ? `${hmPl(N.live.length, 'game')} on` : !v.quiet ? hmDate(day) : 'Nothing on right now', on = (k, a, b) => `<p><button class="lnk hmon" data-act="hmSp" data-v="${k}">${a} · <u>${b}</u></button></p>`; // (games that began while this stood open: one line in the head, which shows them on his tap)
-    const s = v.sp === 'live' && !N.live.length ? '' : N.live.length ? N.up.length ? `${N.up.length} still to come · next at ${hmTm(nx.t)}` : 'the last ones tonight' : nx ? `${hmPl(N.games.length, 'game')} · ${N.over.length ? 'next' : 'first'} ${n <= 90 ? `game in ${n} min` : `game at ${hmTm(nx.t)}`}` : !v.quiet ? N.games.length ? `${hmPl(N.games.length, 'game')}, all final` : '' : T1.length ? `Next: ${hmPl(T1.length, 'game')} tomorrow from ${hmTm(T1[0].t).replace(' ', '\u00a0')}` : hmDate(day), sv = sxSaved().length, p = hmProg(v);
-    return `<div class="hmd"><div><h2>${esc(h)}</h2>${nw ? on('live', `${hmPl(N.live.length, 'game')} on`, 'show') : v.sp === 'live' && !N.live.length ? on('', 'No game is on now', 'show all') : s ? `<p>${esc(s)}</p>` : ''}</div><span>${sv ? `<button data-act="hmSv" title="Your saved pages" aria-label="${sv} saved">★ ${sv}</button>` : ''}${phoneIs || winWH()[0] < 820 ? '' : `<button data-act="hmWide"${sxPr(hmWideOn())} title="A wider panel for this screen">${hmWideOn() ? 'Narrow' : 'Wide'}</button>`}${hmGear() ? '' : '<button data-act="settings" title="Settings" aria-label="Settings">⚙</button>'}</span></div>${p ? `<p class="hmp" role="status">${p}</p>` : ''}`;
+    const s = v.sp === 'live' && !N.live.length ? '' : N.live.length ? N.up.length ? `${N.up.length} still to come · next at ${hmTm(nx.t)}` : 'the last ones tonight' : nx ? `${hmPl(N.games.length, 'game')} · ${N.over.length ? 'next' : 'first'} ${n <= 90 ? `game in ${n} min` : `game at ${hmTm(nx.t)}`}` : !v.quiet ? N.games.length ? `${hmPl(N.games.length, 'game')}, all final` : '' : T1.length ? `Next: ${hmPl(T1.length, 'game')} tomorrow from ${hmTm(T1[0].t).replace(' ', '\u00a0')}` : hmDate(day), sv = sxSaved().length;
+    return `<div class="hmd"><div><h2>${esc(h)}</h2>${nw ? on('live', `${hmPl(N.live.length, 'game')} on`, 'show') : v.sp === 'live' && !N.live.length ? on('', 'No game is on now', 'show all') : s ? `<p>${esc(s)}</p>` : ''}</div><span>${sv ? `<button data-act="hmSv" title="Your saved pages" aria-label="${sv} saved">★ ${sv}</button>` : ''}${phoneIs || winWH()[0] < 820 ? '' : `<button data-act="hmWide"${sxPr(hmWideOn())} title="A wider panel for this screen">${hmWideOn() ? 'Narrow' : 'Wide'}</button>`}<button data-act="settings" title="Settings" aria-label="Settings">⚙</button></span></div>`;
   }
+  function hmHdHtml(v) { const p = hmProg(v); return p ? `<p class="hmp" role="status">${p}</p>` : ''; }
+  /** Its top row, written into the panel's own second row — only what changed. */
+  function hmTopPut(R) { const e = ui && ui.head && typeof ui.head.querySelector === 'function' ? ui.head.querySelector(`:scope > [data-hmp="${HM_TOP}"]`) : null; if (e && hmHt.get(e) !== R[HM_TOP]) { e.innerHTML = R[HM_TOP]; hmHt.set(e, R[HM_TOP]); } }
   function hmSpHtml(v) { const by = new Map(); for (const g of v.on) by.set(g.sp, (by.get(g.sp) || 0) + 1); if (v.quiet || (by.size < 2 && !v.lv)) return ''; const c = (k, t, n) => hmChip(v.sp === k, 'hmSp', k, `${esc(t)} <u>${n}</u>`); return `<div class="hmc" data-hmx="sp" role="group" aria-label="Sport">${v.lv ? c('live', 'Live', v.N.live.length) : ''}${c('', 'All', v.on.length)}${hmSports().filter(s => by.has(s)).map(s => c(s, sxTag(s), by.get(s))).join('')}</div>`; }
   /** A game's tile: both sides, the time — in play the score and Real's clock as the list had it. */
   function hmTile(g, o = {}) { const lv = g.st === 1 || g.st === 2, wait = [`O|${g.id}`, `X|${g.id}`].some(k => HM.fly.has(k)), sd = s => `<span>${hmLogo(g, s)}<b>${esc(SX_SOLO.has(g.sp) ? hmSn(s.n) : s.k || s.n)}</b>${lv && s.sc != null ? `<em>${s.sc}</em>` : ''}</span>`; return `<button class="hmt${hmV.sel === g.id ? ' on' : ''}" data-act="hmGame" data-g="${esc(g.id)}"${sxPr(hmV.sel === g.id)}>${sd(g.a)}${sd(g.h)}<small${g.st === 1 ? ' class="lv"' : ''}>${esc(g.st === 1 ? hmClk(g) : g.st === 2 ? 'Final' : hmBegun(g) ? `began ${hmTm(g.t)}` : `${hmTm(g.t)}${o.day ? '' : wait ? ' · loading' : ''}`)}</small></button>`; }
@@ -47091,16 +47100,16 @@ Answer with the JSON object described by the response format.`;
 
   /* ---- the page put together, and drawn part by part */
   const HM_ORD = ['hd', 'sp', 'fp', 'nx', 'he', 'sv', 'ln', 'wk', 'cb', 'ot', 'tm', 'lt', 'ft'], HM_WL = ['nx', 'he', 'cb', 'ot', 'lt'], HM_WR = ['sv', 'ln', 'wk', 'tm'];
-  const HM_RG = { hd: hmHdHtml, sp: hmSpHtml, fp: hmFpHtml, nx: hmNxHtml, he: hmHeHtml, sv: hmSvHtml, ln: hmLnHtml, wk: hmWkHtml, cb: hmCbHtml, ot: hmOtHtml, tm: hmTmHtml, lt: hmLtHtml, ft: hmFtHtml };
+  const HM_RG = { dy: hmDyHtml, hd: hmHdHtml, sp: hmSpHtml, fp: hmFpHtml, nx: hmNxHtml, he: hmHeHtml, sv: hmSvHtml, ln: hmLnHtml, wk: hmWkHtml, cb: hmCbHtml, ot: hmOtHtml, tm: hmTmHtml, lt: hmLtHtml, ft: hmFtHtml };
   const hmDrew = (id, own) => { if (own || !HM.dr.has(id)) HM.dr.set(id, own ? 1 : 0); };
-  function hmRegions() { HM.dr = new Map(); const v = hmView(), R = {}; try { hmDups(v); } catch { hmDupM = new Map(); } if (hmRowM.size > 1500) hmRowM.clear(); for (const k of HM_ORD) { try { R[k] = HM_RG[k](v); } catch (e) { R[k] = ''; noteOnce('A part of the main screen could not be drawn', `${k} · ${errLine(e)}`); } } return R; }
+  function hmRegions() { HM.dr = new Map(); const v = hmView(), R = {}; try { hmDups(v); } catch { hmDupM = new Map(); } if (hmRowM.size > 1500) hmRowM.clear(); for (const k of [HM_TOP, ...HM_ORD]) { try { R[k] = HM_RG[k](v); } catch (e) { R[k] = ''; noteOnce('A part of the main screen could not be drawn', `${k} · ${errLine(e)}`); } } return R; }
   const hmHtml = R => { const p = k => `<section data-hmp="${k}">${R[k]}</section>`, w = hmWideOn(); return `<div data-view="hm" class="hm${w ? ' wd' : ''}${hmNar() ? ' nr' : ''}">${w ? `${['hd', 'sp', 'fp'].map(p).join('')}<div class="cols"><div>${HM_WL.map(p).join('')}</div><div>${HM_WR.map(p).join('')}</div></div>${p('ft')}` : HM_ORD.map(p).join('')}</div>`; };
   const hmHt = new WeakMap(); let hmTickT = 0;
   /** Draws the main screen where 🔍 stands on its first page with nothing typed → true; false: another of 🔍's pages is up, or this one could not be drawn (sxDraw goes on: the search's own first page). */
   function hmDraw(scroll) { try { return hmDraw0(scroll); } catch (e) { note('The main screen could not be drawn', errLine(e)); if (view.sx) view.sx.hm = false; return false; } }
   function hmDraw0(scroll) {
     if (!hmShown()) { if (HM.open) hmClose(); return false; } if (hmV.bk !== view.sx.back) hmReset(view.sx.back); else if (hmV.fold) hmFrom0(); { const d0 = HM.day; hmOpen(); if (d0 && d0 !== HM.day) { hmV.spOn = false; hmFrom0(); } } hmPump(); hmV.own = Date.now(); sxDrawn = ''; sxUi.m = null; sxUi.pk = '';
-    const R = hmRegions(), B = ui.body, box = typeof B.querySelector === 'function' ? B.querySelector(':scope > [data-view="hm"]') : null, wide = hmWideOn(), same = !!box && !!box.classList && box.classList.contains('wd') === wide && box.classList.contains('nr') === hmNar(), sx = el => el.querySelectorAll('[data-hmx]'), Q = el => [...el.querySelectorAll('[data-hmp]')];
+    const R = hmRegions(); hmTopPut(R); const B = ui.body, box = typeof B.querySelector === 'function' ? B.querySelector(':scope > [data-view="hm"]') : null, wide = hmWideOn(), same = !!box && !!box.classList && box.classList.contains('wd') === wide && box.classList.contains('nr') === hmNar(), sx = el => el.querySelectorAll('[data-hmx]'), Q = el => [...el.querySelectorAll('[data-hmp]')];
     if (!same) { try { sxBarShow(); hmBar(); fitBody(); } catch { /* as it stands */ } /* (the search bar over the list first: without it the list is 65 px taller, and a place near its foot is out of reach for the moment it is put back) */ B.innerHTML = hmHtml(R); for (const el of Q(B)) hmHt.set(el, R[el.dataset.hmp]); for (const y of sx(B)) if (hmV.sx[y.dataset.hmx] > 0) y.scrollLeft = hmV.sx[y.dataset.hmx]; /* (the strips where he left them, sideways too) */ B.scrollTop = sxUi.scr != null ? +sxUi.scr || 0 : box ? scroll : 0; const A = hmV.anc; hmV.anc = null; if (A && sxUi.scr != null && Math.abs(A.scr - sxUi.scr) < 2) { const el = hmSame(B, A.k)[A.n]; if (el && el.getBoundingClientRect) { const d = el.getBoundingClientRect().top - B.getBoundingClientRect().top - A.top; if (Math.abs(d) >= 1) B.scrollTop = Math.max(0, B.scrollTop + d); } } /* (back from a page: the row he tapped stands where it stood, whatever came or went above it meanwhile) */ }
     else {
       if (bdBusy() && Date.now() - hmV.act > 400 && sxUi.scr == null) { hmKick(); return true; } /* (a finger down, or text selected: drawn once it is let go) */ const t0 = B.getBoundingClientRect().top, K = () => [...box.querySelectorAll('.hmr[data-r]')].map(el => [`r${el.closest('[data-hmp]').dataset.hmp}${el.dataset.r}`, el]).concat([...box.querySelectorAll('[data-hmg]')].map(el => [`g${el.dataset.hmg}`, el])).concat(Q(box).map(el => [el.dataset.hmp, el])), at = sxUi.scr == null && !hmV.to && B.scrollTop > 0 ? K().map(([k, el]) => [k, el.getBoundingClientRect()]).find(([, r]) => r.height > 0 && r.top <= t0 + 8 && r.bottom > t0 + 8) : null, foc = root && root.activeElement && box.contains(root.activeElement) ? sxFocOf(root.activeElement) : null, X = new Map(); for (const el of sx(box)) X.set(el.dataset.hmx, el.scrollLeft);
@@ -47761,7 +47770,7 @@ Answer with the JSON object described by the response format.`;
       if (ws.length) { const h = workLineHtml(); if (!h) return false; if (ws[0].rpWork !== h) { ws[0].outerHTML = h; const nw = ui.body.querySelector(':scope > .working'); if (nw) nw.rpWork = h; } }
       else { const t = workLedTitle(); for (const l of leds) if (l.getAttribute('title') !== t) l.setAttribute('title', t); }
       try { endWatch(); } catch { /* only timers, as render's */ }
-      ui.head.innerHTML = headHtml(); sxHeadDeco(); sxHeadFit();
+      ui.head.innerHTML = headHtml(); sxHeadDeco(); sxHeadFit(); nvDraw();
       if (deepNow()) deepTick();
       etaTick();
       drawnLook();
@@ -47796,7 +47805,7 @@ Answer with the JSON object described by the response format.`;
    *  with no checkbox: the words the same, one tap away. */
   const kxFold = (k, head, rest) => { const kk = `z:set:${k}`, on = !!(view.exOpen && view.exOpen[kk]); return `<div class="small dim kxf">${head}<span class="cxd"${on ? '' : ' hidden'}> ${rest}</span> <button class="lnk exb" data-act="exFold" data-k="${kk}" aria-expanded="${on}" title="More about this">${on ? '▾' : '▸'}</button></div>`; };
   function settingsHtml() {
-    return chkFold(`<div data-view="settings"><div data-fl>${flHtml('set')}</div><div data-busy>${settingsBusyHtml()}</div><div class="sec">Settings</div>
+    return chkFold(`<div data-view="settings"><div data-fl>${flHtml('set')}</div><div data-busy>${settingsBusyHtml()}</div>${nvOn() ? '<div class="small dim nvnew">New: 🎯 is now Lists and 🔍 is now Stats, at the top.</div>' : ''}<div class="sec">Settings</div>
       ${kxFold('apiKey', 'Claude API key (from console.anthropic.com).', 'It\'s kept in Tampermonkey\'s storage and only sent to Anthropic — realapp.com can\'t see it.')}
       <input type="password" data-set="apiKey" placeholder="sk-ant-…" value="${esc(settings.apiKey)}">
       ${kxFold('apiKey2', 'Backup API key (optional)', '— used only when Anthropic turns the first one down (refused, its credit run out) or rate-limits it. Kept the same way and sent to Anthropic only. Keys from the same Anthropic account share one credit balance: against running out, the backup must come from another account.')}
@@ -48018,7 +48027,7 @@ Answer with the JSON object described by the response format.`;
   }
   function findBar(on) {
     const f = ui && ui.find; if (!f || !f.style) return;
-    const d = on && (!ui.lkfi || lkFindOn() || (ui.gl && ui.gl.style.display === 'none')) ? '' : 'none'; if (f.style.display !== d) f.style.display = d; // (1.82.0: opened by its chip — lkFindOn —, always there with a word in it)
+    const d = on && (!ui.nv || lkFindOn()) ? '' : 'none'; if (f.style.display !== d) f.style.display = d; // (1.82.0: opened by its chip — lkFindOn —, always there with a word in it)
     if (!on || d) return; // (1.82.0: put away — its chips are made when it opens)
     const ch = findChipsHtml(); if (ui.fc && ch !== findChips) { findChips = ch; ui.fc.innerHTML = ch; try { tabsCue(); } catch { /* as drawn */ } }
     if (ui.findIn && ui.findIn.value !== (view.find || '') && root.activeElement !== ui.findIn) ui.findIn.value = view.find || '';
@@ -48028,7 +48037,7 @@ Answer with the JSON object described by the response format.`;
   function fitBody() {
     if (!ui || !ui.body) return;
     if (phoneIs) { if (ui.body.style.maxHeight) ui.body.style.maxHeight = ''; return; } // (1.62: the phone layout's list fills the screen under its head — the stylesheet's own)
-    const f = ui.find && ui.find.style && ui.find.style.display !== 'none' ? +ui.find.offsetHeight || 40 : 0, g = ui.gl && ui.gl.style && ui.gl.style.display !== 'none' ? +ui.gl.offsetHeight || 0 : 0, wb = (ui.wbar && ui.wbar.style && ui.wbar.style.display !== 'none' ? +ui.wbar.offsetHeight || 40 : 0) + (view.sx && ui.sxBar && ui.sxBar.style && ui.sxBar.style.display !== 'none' ? +ui.sxBar.offsetHeight || 44 : 0) + (icNews.length && ui.news ? +ui.news.offsetHeight || 0 : 0);
+    const f = ui.find && ui.find.style && ui.find.style.display !== 'none' ? +ui.find.offsetHeight || 40 : 0, g = ui.nv && ui.head && +ui.nv.offsetHeight ? +ui.nv.offsetHeight + (+ui.head.offsetHeight || 0) - 58 : 0 /* (1.85.0: the top row, and the head where it isn't the usual 58) */, wb = (ui.wbar && ui.wbar.style && ui.wbar.style.display !== 'none' ? +ui.wbar.offsetHeight || 40 : 0) + (view.sx && ui.sxBar && ui.sxBar.style && ui.sxBar.style.display !== 'none' ? +ui.sxBar.offsetHeight || 44 : 0) + (icNews.length && ui.news ? +ui.news.offsetHeight || 0 : 0);
     // (1.57: a moved panel stays whole on screen — placed again by its own size, its list cut to what fits under its top; while you drag
     //  it, from where it is now — never put back to the place kept before)
     // (1.58.1, the review of 1.57: also during the very first drag — no place is kept yet; and a place another tab took away — "Put it back" —
@@ -48179,22 +48188,18 @@ Answer with the JSON object described by the response format.`;
   let sxLast = null, sxAside = null, sxLp = null; // (sxLp, 1.74.0's review: the page last left, by whatever way — ‹ to the search and out of it too —: a tap on "last open" is that page as it was, its line and side with it)
   const sxPlace = q => ({ q, scr: ui && ui.body ? +ui.body.scrollTop || 0 : 0, key: cur.key || null });
   /** (#30) The page 🔍 was last closed on — under a search with nothing typed, the one below it — → its player or team; null: none. moved: Real shows another game now than it was closed on. */
-  const sxLastSel = () => { const q = sxLast && sxLast.q, p = !q ? null : q.sel ? q : q.mode === 'search' && !String(q.q || '').trim() && !q.from0 && (q.back2 || []).length ? q.back2[q.back2.length - 1].q : null; return p && p.sel && p.sel.id != null ? p.sel : null; }, sxMoved = () => !!(sxLast && cur.key && sxLast.key !== cur.key);
-  /** (#30) 🔍 tapped again on the same game: the page as it was left, ‹ from it the search (it started over on an empty one). A search with nothing typed over a page is the page.
-   *  On another game: that game's own search, the page he left its first recent row, "last open", one tap back to it (sxOpen, sxPick). */
+  const sxLastSel = () => { const q = sxLast && sxLast.q, p = !q ? null : q.sel ? q : q.mode === 'search' && !String(q.q || '').trim() && !q.from0 && (q.back2 || []).length ? q.back2[q.back2.length - 1].q : null; return p && p.sel && p.sel.id != null ? p.sel : null; };
+  /** (#30) The page he left, as it was, from its row "last open" — the first of the recent ones (sxPick) —, ‹ from it the search. A search with nothing typed over a page is the page.
+   *  (1.85.0: Stats always opens on the main screen; until then 🔍 on the same game opened that page by itself.) */
   function sxReopen() {
     let { q, scr } = sxLast; sxLast = null; const L = q.back2 || [], b = q.mode === 'search' && !String(q.q || '').trim() && !q.from0 ? L[L.length - 1] : null;
     let up = L; if (b) { q = b.q; scr = b.scr; up = L.slice(0, -1); }
     const low = up.length ? up[0].q : q, ret = low.mode === 'search' || low.ret ? low.ret : { q: '', sp: 'cur' }; if (low !== q) low.ret = ret;
     sxStart({ ...q, back2: up.length ? up : null, ...(low === q ? { ret } : {}) }, null, sxPg(q).line); /* (its review: with the line and side it stood on — the reading's Over 5.5 came back as Under 6.5 from another game's search, where that reading isn't) */ for (const x of up) x.q.back = view.sx.back; if (ui && ui.body) ui.body.scrollTop = scr;
   }
-  /** (#116) 🎯, a list or the slip tapped in the head over 🔍: its page is set aside, and what 🔍 itself was opened over comes back under 🎯 (true: that is all the tap
-   *  does) — it opened the shelf afresh, and closing it left neither place. */
-  function sxCover(a) {
-    const q = view.sx, b = q.back; if (q.cal) q.cal = null; sxAside = { ...sxPlace(q), key: cur.key || null }; sxQuit(); if (a !== 'pickHead' || !b || b.gid !== (cur.key || null) || !(b.pick || b.multi)) return false;
-    view.pick = b.pick; view.multi = b.multi; render(); if (ui && ui.body) ui.body.scrollTop = b.scroll || 0; return true;
-  }
-  /** …and once 🎯, the list or the slip is closed with nothing else over the panel: the page again, where it was — on the same game only. */
+  /** (#116) The slip opened from the head over the explorer: its page is set aside. (1.85.0: Lists is a place of its own, a word away — it sets nothing aside.) */
+  function sxCover() { const q = view.sx; if (q.cal) q.cal = null; sxAside = { ...sxPlace(q), key: cur.key || null }; sxQuit(); }
+  /** …and once it is closed with nothing else over the panel: the page again, where it was — on the same game only. */
   function sxUncover() {
     const A = sxAside; if (!A || view.sx || view.pick || view.multi || view.slip) return; sxAside = null; if (A.key !== (cur.key || null) || !view.open) return;
     view.sx = A.q; sxLast = null; sxUi.scr = A.scr; sxUi.lnSet = false; if (ui && ui.sxIn) ui.sxIn.value = A.q.q || '';
@@ -48286,7 +48291,6 @@ Answer with the JSON object described by the response format.`;
   }
 
   /** The head's 🔍 — beside 🎯 (after ⧉, which a phone hides), lit while the explorer is open: on a page a tap opens the search, ‹ comes back to the page (1.73.0, #43: it closed everything), on the search it closes it. */
-  function sxPin() { if (cur.phase === 'nokey' && !noKeyShortOn()) return ''; /* (its review, N6: with no key before ⚙'s first Done the panel is ⚙ alone — no dead 🔍) */ return `<button class="pin${view.sx ? ' on' : ''}" data-act="sxOpen" title="${view.sx ? (view.sx.mode === 'search' ? 'Close the stat explorer' : 'Look up another player or team') : 'Stat explorer — any player\'s or team\'s game log and hit rates'}" aria-label="Stat explorer">🔍</button>`; }
   /* ---- the model of a player's or a team's page: the engine asked once a draw, its answers taken as they are (a stat, a part or a line
    *      that isn't there yet is the default — never written back, so the page's signature moves only with what was asked) */
   const SX_FEW = 5; // (1.71.2, F9: under this many decided games a rate is a count, never a colour)
@@ -49072,7 +49076,7 @@ Answer with the JSON object described by the response format.`;
     const s = `${sxDrawn}|${phoneIs}`; if (el && s === sxSkSig) return; let h = ''; try { h = sxSkHtml(); } catch { h = ''; } if (!h) { q.cal = null; if (el) { el.remove(); ui.sk = null; } sxSkSig = ''; return; }
     if (!el) { el = document.createElement('div'); el.className = 'sdw'; el.innerHTML = '<button class="sdk" data-act="sxCalX" aria-label="Close the schedule" tabindex="-1"></button><div class="sdc" role="dialog" aria-label="Schedule"></div>'; if (typeof el.addEventListener === 'function') el.addEventListener('scroll', e => { const y = e.target, P = ui.sk === el && sxSkP.get(ui.skq); if (P && y && y.classList && y.classList.contains('sdy')) P.y[ui.skp] = y.scrollTop; }, { capture: true, passive: true }); card.appendChild(el); ui.sk = el; }
     sxSkSig = s; const P = sxSkP.get(q) || { y: {} }, b = el.querySelector('.sdc'), y0 = b.querySelector('.sdy'), top = y0 && ui.skq === q && ui.skp === q.cal.p ? y0.scrollTop : P.y[q.cal.p] || 0; P.cal = q.cal; sxSkP.set(q, P); ui.skq = q; ui.skp = q.cal.p; b.innerHTML = h; const y = b.querySelector('.sdy'); if (y && top) y.scrollTop = top;
-    try { const C = card.getBoundingClientRect(), h0 = ui.head ? Math.max(0, ui.head.getBoundingClientRect().bottom - C.top) : 0 /* (the panel's own head stays free: a tap on it folds the panel as ever) */, hd = ui.body.querySelector('[data-sxp="hd"]'), t = hd ? hd.getBoundingClientRect().bottom - C.top + (phoneIs ? 6 : 0) : 0; el.style.top = `${Math.round(h0)}px`; b.style.top = `${Math.round(Math.max(56, h0, Math.min(t || 56, C.height * 0.45)) - h0)}px`; } catch { /* where the style puts it */ }
+    try { const C = card.getBoundingClientRect(), h0 = ui.head ? Math.max(0, ui.head.getBoundingClientRect().bottom - C.top, ui.nv ? ui.nv.getBoundingClientRect().bottom - C.top : 0) : 0 /* (the panel's own head stays free: a tap on it folds the panel as ever) */, hd = ui.body.querySelector('[data-sxp="hd"]'), t = hd ? hd.getBoundingClientRect().bottom - C.top + (phoneIs ? 6 : 0) : 0; el.style.top = `${Math.round(h0)}px`; b.style.top = `${Math.round(Math.max(56, h0, Math.min(t || 56, C.height * 0.45)) - h0)}px`; } catch { /* where the style puts it */ }
   }
   /** Its taps → true where the page is to be drawn again. */
   function sxSkAct(a, d, q) {
@@ -49098,7 +49102,7 @@ Answer with the JSON object described by the response format.`;
     return { k: T ? 't' : 'p', sp: m.sp, id: String(sel.id), n: n.slice(0, 60), ...(key ? { key: String(key).slice(0, 12) } : {}), ...(tid != null && tid !== '' ? { tid: String(tid) } : {}), ...(pos ? { pos } : {}), at: Date.now(), w: w.slice(0, 160), ...(nx ? { nx } : {}), ...(z => (z ? { pc: z } : {}))(sxPcOf({ k: T ? 't' : 'p', sp: m.sp, id: String(sel.id), tid })), q: Q };
   }
   /** The star in the head: "Save", or "Saved" where this very page is. */
-  function sxSvHtml(m) { let e = null; try { e = sxSvOf(m); } catch { e = null; } if (!e) return ''; const K = sxSvKey(e), on = sxSaved().some(x => sxSvKey(x) === K); if (on) sxSvRef(e); return `<button class="sxsv${on ? ' on' : ''}" data-act="sxSvT"${sxPr(on)} title="${on ? 'Saved: it is on 🔍\'s first page. Tap to take it off' : `Save this page to 🔍's first page: ${esc(e.w)}`}">${SX_I.star}<span>${on ? 'Saved' : 'Save'}</span></button>`; }
+  function sxSvHtml(m) { let e = null; try { e = sxSvOf(m); } catch { e = null; } if (!e) return ''; const K = sxSvKey(e), on = sxSaved().some(x => sxSvKey(x) === K); if (on) sxSvRef(e); return `<button class="sxsv${on ? ' on' : ''}" data-act="sxSvT"${sxPr(on)} title="${on ? 'Saved: it is on the first page of Stats. Tap to take it off' : `Save this page to the first page of Stats: ${esc(e.w)}`}">${SX_I.star}<span>${on ? 'Saved' : 'Save'}</span></button>`; }
   /** "tonight 7:30 PM", then "vs LKP" on a line of its own | "on now" | "played today". */
   const sxSvWhen = d => { if (!d) return ''; if (d.st === 1) return 'on now'; const o = d.opp ? `\n${d.at} ${d.opp}` : ''; return d.st === 2 ? `played today${o}` : `${d.st === 3 ? 'began' : sxEve(d.t)} ${new Date(d.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}${o}`; };
   /** A saved page opened: exactly as it was saved, nothing of the last page's settings over it. */
@@ -50137,7 +50141,7 @@ Answer with the JSON object described by the response format.`;
     const d = (t && t.dataset) || {}, v = d.v; sxUi.act = Date.now(); // (his own tap: the page may move for it)
     if (!/^sx(Line|Snap|Side)$/.test(a)) sxBlur(); sxLnEnd(a);
     const q = view.sx;
-    if (a === 'sxOpen') { if (!q) { if (sxLast && !sxMoved()) sxReopen(); else sxStart({}, sxLast); } else if (q.mode === 'search') sxLeave(); else sxStart({ win: q.win, back2: sxPush(q) }); return; }
+    if (a === 'sxOpen') { nvStats(); return; }
     if (a === 'sxLk') { if (q && d.id) { const k = d.v === 'p' ? 'p' : 't', sp = q.sel && q.sel.sp; sxTo({ k, sp, id: d.id, n: d.n || d.k || '', ...(d.k ? { key: d.k } : {}), ...(k === 't' ? { tid: d.id } : d.t ? { tid: d.t } : {}), ...(d.p ? { pos: d.p } : {}) }, { ...sxKeep1(k, sp, d.p), ...(d.so ? { stat: d.so, part: 'so', pg: null } : {}) }); } return; } // (so: a name in the shoot-outs' own table)
     if (a === 'sxFrom') { sxFromEl(t, e); return; }
     if (!q) return;
@@ -50841,21 +50845,21 @@ Answer with the JSON object described by the response format.`;
   /* ---- 1.77.0 — the stat explorer: the Pictures page (end) */
   function renderInner() {
     findDrew = findKeep = headDone = false;
-    try { renderInner0(); } finally { glInRender = true; try { glDraw(); } finally { glInRender = false; } if (!findKeep) findBar(findDrew && !!cur.data && !!view.open && FIND_TABS.test(view.tab)); /* (1.82.0: after the row its chip stands on — before it, the box showed for one draw) */ if (!findKeep) lkBar(); /* (1.82.0: a draw that waits for a slide's end leaves the bar as it was too) */ try { watchBarShow(); } catch { /* the bar stays as it is */ } /* (1.71.0: the head's keys and 🔍's search bar; the deep links: renderInner0) */ if (!headDone) sxHeadDeco(); try { sxBarShow(); } catch { /* as it is */ } try { hmBar(); } catch { /* as it is */ } phoneApply(); sxHeadFit(); fitBody(); }
+    try { renderInner0(); } finally { glInRender = true; try { glDraw(); } finally { glInRender = false; } if (!findKeep) findBar(findDrew && !!cur.data && !!view.open && FIND_TABS.test(view.tab)); /* (1.82.0: after the row its chip stands on — before it, the box showed for one draw) */ if (!findKeep) lkBar(); /* (1.82.0: a draw that waits for a slide's end leaves the bar as it was too) */ try { watchBarShow(); } catch { /* the bar stays as it is */ } /* (1.71.0: the head's keys and 🔍's search bar; the deep links: renderInner0) */ if (!headDone) sxHeadDeco(); try { sxBarShow(); } catch { /* as it is */ } try { hmBar(); } catch { /* as it is */ } phoneApply(); sxHeadFit(); fitBody(); nvFit(); }
   }
   function renderInner0() {
     if (!ui) return; sxWays.a.clear();
     const wd0 = workDrawn; workDrawn = ''; // (1.63.16: what this draw puts on screen — workPatch's test)
     sgpLive = []; // (1.48 review: the combos priced live are the ones this draw puts on screen — none on 📈, the slip, 🎯 or ⚙)
     rkLive = new Map(); // (1.52: the risk folds priced live, as this draw lists them)
-    const scroll = ui.body.scrollTop; // keep your place in the panel when it updates
+    const scroll = nvScroll(ui.body.scrollTop); // keep your place in the panel when it updates (1.85.0: another page starts at its top, the game's where it was left)
     const tblK = `${cur.key}|${view.tab}|${view.which || ''}|${+!!view.settings}${+!!view.record}${+!!view.diag}${+!!view.board}${view.sx ? 'x' : ''}|${String(view.find || '').trim()}`, tblX = tblK === tblKey ? [...ui.body.querySelectorAll('.tbl')].map(x => x.scrollLeft) : []; // (1.28: the wide tables' sideways scroll too — the same tab of the same game)
     // (1.70.12, fix round 1 — L-1: the tab row's sideways scroll kept across a draw while the tab you're on stays the same — with (l)'s box a
     //  draw can come every few seconds in play, and snapping the row back to the current tab left a tab off screen at 390 px out of reach;
     //  the tab is brought into view only at the first draw and when it changes — cueRow's bring)
     const tabsX = tblK === tblKey ? (t => (t && Number.isFinite(+t.scrollLeft) ? +t.scrollLeft : null))(typeof ui.body.querySelector === 'function' ? ui.body.querySelector('.tabs') : null) : null;
     tblKey = tblK;
-    ui.head.innerHTML = headHtml();
+    nvDraw(); nvHead();
     ui.body.style.display = view.open ? '' : 'none';
     if (!view.open) return;
     if (view.settings || (cur.phase === 'nokey' && !noKeyShortOn())) { // (1.28: drawn once, then patched — see settingsHtml. 1.65.2: with no key, ⚙ until its first Done — then noKeyHtml)
@@ -51216,6 +51220,7 @@ Answer with the JSON object described by the response format.`;
     const H = ui && ui.head; if (H && H.lkb && H.contains && H.contains(H.lkb)) { lkFit(H); return; } // (laid out already: only its fit, where its room changed)
     if (!H || typeof H.querySelector !== 'function' || typeof document === 'undefined' || typeof document.createElement !== 'function' || !H.classList) return;
     try {
+      if (nvOn() && nvPlace() === 'stats') { H.classList.remove('lkti', 'lks', 'lkp', 'lkfd'); return; } // (1.85.0: a page of Stats has its own row)
       const P = lkPageNow(); H.classList.remove('lkti'); if (P) { lkTitle(H, P); return; }
       const hs = H.querySelector(':scope > .hsc'), g = cur.game, b = H.querySelector(':scope > b'), pre = !!hs && hs.classList.contains('pre'), sn = cur.phase === 'busy' ? workStepN() : null, two = !!(hs && g && b);
       H.classList.toggle('lks', two && !pre); H.classList.toggle('lkp', two && pre); H.classList.toggle('lkfd', !view.open && !phoneIs); H.classList.remove('lkn1', 'lkn2', 'lkn3', 'lkn4'); H.lkw = null;
@@ -51225,13 +51230,79 @@ Answer with the JSON object described by the response format.`;
       const d = H.querySelector(':scope > .dot'), gap = H.querySelector(':scope > .sp');
       if (d && !pre && playedOut(g) && cur.phase === 'done') d.remove(); else if (d && gap) { gap.after(d); if (sn) { d.classList.add('lkrg'); d.style.setProperty('--p', Math.round((100 * (sn[0] - 0.5)) / sn[1])); } if (cur.phase === 'ready' || cur.phase === 'done') d.classList.add('lkok'); }
 
-      if (!pre) lkScore(hs, g, sp, logo); else { lkStart(hs, b, g, logo, sn); if (cur.phase === 'done' || cur.phase === 'ready') { const e = d || lkE('dot lkok'); e.title = cur.phase === 'done' ? 'This game has a reading' : 'Ready to be read'; H.querySelector('.lkl2')?.prepend(e); } } // (before the time, not on its own beside the tools)
+      if (!pre) lkScore(hs, g, sp, logo); else { lkStart(hs, b, g, logo, sn); if (!nvOn() && (cur.phase === 'done' || cur.phase === 'ready')) { const e = d || lkE('dot lkok'); e.title = cur.phase === 'done' ? 'This game has a reading' : 'Ready to be read'; H.querySelector('.lkl2')?.prepend(e); } } // (before the time, not on its own beside the tools)
       H.lkb = b; lkFit(H);
       if (H.classList.contains('lkfd') && !pre) { const n = [...b.childNodes].find(x => x.nodeType === 3 && /\d+%/.test(x.data)), m = n && /(\d+)%/.exec(n.data); if (m) { const c = n.splitText(m.index); c.splitText(m[0].length); const e = lkE(confClass(+m[1])); c.replaceWith(e); e.append(c); } }
     } catch { /* the head as its words have it */ }
   }
   /** A first reading being made: what it is doing first, its buttons and the day's spend under it. */
   function lkWait(B = ui.body) { const w = typeof B.querySelector === 'function' && B.querySelector(':scope > .wait'), f = w && B.querySelector(':scope > .ftop'); if (f && f.before) f.before(w); }
+  /* ================================================================== */
+  /*  1.85.0 — Game · Stats · Lists. The owner, Dec 24 2026: "I think we      */
+  /*  should have naming instead of emojis to get to stat explorer and multi  */
+  /*  game."                                                                  */
+  /* ================================================================== */
+  /* The panel's first row, the same on every page while it is open: Game (the game on Real's page), Stats (the main screen and the explorer —
+   * what 🔍 opened) and Lists (the games lists — what 🎯 opened), the one in view underlined. A word always lands on its place's first page, Game
+   * where it was left; on Game it opens the games you read (a bar under the head until now), on the others the page goes to its top. In front of
+   * a word what the panel is doing there (nvMark); at the right the page's one switch and the button that folds the panel. The row is made once
+   * (mount) and only patched; the row under it is the page's own: the game, the day, a list's name (‹ inside a place). ⚙, 📈, 🔧 and the
+   * slip have no word of their own: none is underlined. With no key and ⚙ not yet left there is no row: there is nowhere to go. Display only. */
+  const NV_DN = '<svg class="nvc" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4"/></svg>';
+  /** (.nvo: the theme's ornament, left of the switch and the fold button — empty here.) */
+  const nvRowHtml = () => `<nav class="nvr off" aria-label="Pages">${[['game', 'nvGame', 'Game', '<i class="nvm"></i>', NV_DN], ['stats', 'sxOpen', 'Stats', '', ''], ['lists', 'pickHead', 'Lists', '<i class="nvm"></i>', '<small></small>']].map(([k, a, t, m, x]) => `<button class="nvw" data-act="${a}" data-nv="${k}">${m}<b data-t="${t}">${t}</b>${x}</button>`).join('')}<span class="sp"></span><span class="nvo"></span><span class="lksw"></span><button class="nvf" data-act="nvFold" title="Fold the panel" aria-label="Fold the panel">${NV_DN}</button></nav>`;
+  const nvOn = () => !!view.open && !(cur.phase === 'nokey' && !noKeyShortOn());
+  /** The page in view, in renderInner0's own order, and the word it stands under. */
+  const nvPg = () => (view.settings ? 'set' : view.sx ? 'sx' : view.record ? 'rec' : view.slip ? 'slip' : view.pick ? 'pick' : view.multi ? `multi|${view.multi}` : view.board ? 'board' : view.diag ? 'diag' : 'game');
+  const nvPlace = () => { const p = nvPg(); return p === 'game' ? 'game' : p === 'sx' ? 'stats' : /^(pick|multi)/.test(p) ? 'lists' : ''; };
+  /** Game's mark → [its class, its words, the ring's share]: being read, paused, on now, read — one at a time; null: nothing read. */
+  function nvMark() {
+    const g = cur.game; if (cur.phase === 'busy') { const n = workStepN(); return pausedCls() ? ['am', 'the reading is paused'] : ['lkrg', n ? `being read, step ${n[0]} of ${n[1]}` : 'being read', n ? (n[0] - 0.5) / n[1] : 0.1]; }
+    if (cur.phase === 'error') return ['am', 'the reading failed']; if (cur.phase === 'done' && (pausedFor() > 0 || staleFor() > 0)) return ['am', 'paused'];
+    return g && isLive(g) ? ['lv', 'on now'] : cur.phase === 'done' && !(g && playedOut(g)) ? ['ok', 'read'] : null;
+  }
+  function nvDraw() {
+    const v = multiChipOf(), N = ui && ui.nv, on = nvOn(), p = nvPlace(); mcDrawn = mcSig(v) + mxChipSig(); if (!on || p !== 'game') view.gm = view.slotsOpen = false; if (!N || !N.classList || typeof N.querySelectorAll !== 'function') return;
+    N.classList.toggle('off', !on); if (!on) return; const M = { game: nvMark(), lists: v ? ['lkrg', `${v.d} of ${v.n} games read`, v.d / v.n] : null };
+    for (const b of N.querySelectorAll('.nvw')) {
+      const k = b.dataset.nv, m = M[k] || null, n = k === 'lists' && v ? `${v.d}/${v.n}` : '', sig = JSON.stringify([k === p, m, n]); if (b.nvs === sig) continue; b.nvs = sig; const w = b.querySelector('b').textContent, i = b.querySelector('.nvm'), c = b.querySelector('small');
+      b.classList.toggle('on', k === p); if (k === p) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); if (i) { i.className = `nvm${m ? ` ${m[0]}` : ''}`; i.style.setProperty('--p', m && m[2] != null ? Math.round(100 * m[2]) : 0); } if (c) c.textContent = n;
+      b.title = m ? `${w}: ${m[1]}` : ''; b.setAttribute('aria-label', m ? `${w}, ${m[1]}` : w);
+    }
+  }
+  /** What the row has no room for: "Pre-game" is "Pre", then the words stand closer, then ▾ and the list's count go. Measured once for what it says, at a draw's end (the page is laid out by then), and again when the window's size changes. */
+  let nvFitK = '';
+  function nvFit() { const N = ui && ui.nv; if (!N || !N.classList || N.classList.contains('off')) return; const k = `${root.querySelector('.wrap').className}|${N.textContent}|${[...N.querySelectorAll('.nvm')].map(e => e.className)}`, C = ['nv1', 'nv2', 'nv3']; if (k === nvFitK) return; nvFitK = k; N.classList.remove(...C); for (const c of C) { if (N.scrollWidth <= N.clientWidth) break; N.classList.add(c); } }
+  /** What stands behind an open menu (the games, a game's readings): a tap there closes it. */
+  function nvMenu() { if (!ui || !ui.gmx || !ui.gmx.style || !ui.nv) return; const at = nvOn() && nvPlace() === 'game', on = at && (view.gm || (view.slotsOpen && !!ui.lksw.querySelector('.rds'))), g = ui.nv.querySelector('[data-nv="game"]'); ui.gmx.style.display = on ? '' : 'none'; if (!g || typeof g.setAttribute !== 'function') return; if (at) g.setAttribute('aria-expanded', !!view.gm); else g.removeAttribute('aria-expanded'); }
+  /** The page's own row: the game's and the lists' (headHtml), the main screen's day (hmTopPut writes it: kept through a draw, and while something is typed in the search under it); a player's or a side's page has its own. */
+  function nvHead() {
+    const H = ui.head, st = nvOn() && nvPlace() === 'stats', top = st && view.sx.mode === 'search'; if (H.style) H.style.display = st && !top ? 'none' : '';
+    if (top && typeof H.querySelector === 'function' && H.querySelector(':scope > [data-hmp]')) return; H.innerHTML = top ? `<section data-hmp="${HM_TOP}"></section>` : st ? '' : headHtml();
+  }
+  const nvFindOn = () => nvPlace() === 'game' && !!cur.data && (cur.phase === 'busy' || cur.phase === 'done' || cur.phase === 'ended') && FIND_TABS.test(view.tab);
+  const nvFindHtml = () => (nvFindOn() ? `<button class="pin nvq" data-act="lkFind" aria-expanded="${lkFindOn()}" title="Find a pick, player or team on this page" aria-label="Find a pick, player or team on this page">${SX_I.find}</button>` : '');
+  /** Where a page starts: its top; the game where it was left, and Your lists on the way back to it. (The explorer keeps its own.) */
+  const nvTops = new Map(); let nvWas = '', nvWasK = '';
+  function nvScroll(top) {
+    if (!view.open) return top; const p = nvPg(), k = p === 'game' ? `game|${cur.key || ''}|${view.tab}` : p; let r = top;
+    if (p !== nvWas) { if (nvWas) nvTops.set(nvWasK, top); r = nvWas ? (p === 'game' || p === `multi|${MULTI_HOME}` ? nvTops.get(k) || 0 : p === 'sx' ? top : 0) : top; if (nvTops.size > 40) nvTops.clear(); }
+    nvWas = p; nvWasK = k; return r;
+  }
+  /** Whatever stands over the game, put away — each as its own Done or ‹ does. */
+  function nvLeave() { if (view.settings) setShut(); view.record = view.lrOpen = view.slip = view.diag = view.board = false; if (view.sx) sxQuit(); sxAside = null; if (view.pick || view.multi) { view.pick = view.multi = view.mren = null; multiSims.clear(); multiLvOn = null; mhWant.clear(); } }
+  const nvTop = () => { if (ui && ui.body) ui.body.scrollTop = 0; };
+  function nvStats() { if (view.sx && !view.settings) { if (hmShown() || hmUnfind()) { nvTop(); return; } } nvLeave(); hmHomeAt = true; sxStart({}, sxLast); }
+  /** Lists: the list the page on screen was opened from (a leg's player, #116; a game), else the one being read, else Your lists — with none kept, a new one. */
+  function nvLists() {
+    const n = multiAll().length, at = nvPlace() === 'lists'; if (at && (view.multi === MULTI_HOME || (view.pick && !n))) { nvTop(); return; }
+    const b = view.sx && view.sx.back, bk = b && b.gid === (cur.key || null) && b.multi && multiGet(b.multi) ? b : null, to = at ? '' : bk ? bk.multi : view.mlBack && multiGet(view.mlBack) ? view.mlBack : (multiChipOf() || {}).id || ''; nvTops.delete(`multi|${MULTI_HOME}`); nvList(to, n); if (bk && ui && ui.body) ui.body.scrollTop = bk.scroll || 0;
+  }
+  function nvList(id, n) { nvLeave(); if (id) mxOpen(id); else if (n) multiHome(); else pickOpen(); view.open = settings.open = true; saveSettings(); render(); }
+  function nvAct(a) {
+    if (a === 'nvFold') { panelFlip(); return; } if (a === 'nvX') { view.gm = view.glOpen = view.slotsOpen = false; render(); return; }
+    if (nvPlace() !== 'game') { nvLeave(); render(); return; } view.gm = !view.gm; view.glOpen = false; if (view.slotsOpen) { view.slotsOpen = false; render(); return; } glDraw(); nvMenu();
+  }
   /** What the head has no room for: before the start the time goes, then the game's name (the logos and the line under it say it), never the pick or its chance; in play a smaller score, then no keys, both, no logos, never the score or the clock. Once a draw, and again only when the head's width changed. */
   function lkFit(H) {
     const w = `${H.clientWidth}|${phoneIs}`, hs = H.querySelector('.hsc'), l2 = H.querySelector('.lkl2'), T = l2 ? H.lkb : hs; if (!view.open || !hs || H.classList.contains('lkti') || H.lkw === w) return; H.lkw = w; const K = ['lkn1', 'lkn2', 'lkn3', 'lkn4']; H.classList.remove(...K);
@@ -51254,13 +51325,18 @@ Answer with the JSON object described by the response format.`;
     else if (cur.phase !== 'done') { const e = lkE('lkst'); e.append(...b.childNodes); l2.append(e); }
     if (lab) b.prepend(lkE('lkg', 'span', b.childNodes.length ? `${lab} · ` : lab));
   }
-  /** The row under the head: Games, Find and the Pre-game / Live switch side by side; the games' bar and the find box open under it. */
   const lkFindOn = () => (view.lkFind != null ? !!view.lkFind : !phoneIs && !(cur.game && (isLive(cur.game) || playedOut(cur.game)))) || !!String(view.find || '').trim();
+  /** The page's one switch — Pre-game | Live, and ≡ for each reading on its own — moved from the page drawn into the top row (1.85.0: it stood on a row of its own under the head); the readings open as a small list under it, and over a reading's own cards ≡ is its name. */
   function lkBar() {
     try {
-      const sw = ui && ui.lksw, on = !!(ui && ui.gl && ui.gl.style.display !== 'none'); if (!sw || typeof sw.replaceChildren !== 'function') return;
-      const gr = findDrew && !view.sx ? ui.body.querySelector(':scope > .gamerow') : null; if (gr && on && !gr.dataset.lk) { gr.dataset.lk = 1; const nm = gr.querySelector('.game'); sw.replaceChildren(...[...gr.children].filter(x => !x.matches('.game,.sp'))); if (nm && nm.textContent === String(cur.data?.label || '')) gr.classList.add('lkoff'); } else if (!gr) sw.replaceChildren();
-      const f = !!(findDrew && cur.data && FIND_TABS.test(view.tab)), o = lkFindOn(); ui.lkfi.style.display = f ? '' : 'none'; ui.lkfi.setAttribute('aria-expanded', f && o); sw.parentNode.classList.toggle('two', !!sw.querySelector('.rdi'));
+      const sw = ui && ui.lksw; if (!sw || typeof sw.replaceChildren !== 'function') return;
+      const gr = findDrew && !view.sx ? ui.body.querySelector(':scope > .gamerow') : null;
+      if (gr && !gr.dataset.lk) {
+        gr.dataset.lk = 1; const nm = gr.querySelector('.game'), L = [...gr.children].filter(x => x.matches('.sw,.rdi')); sw.replaceChildren(...L); if (nm && nm.textContent === String(cur.data?.label || '') && !gr.querySelector('.badge')) gr.classList.add('lkoff');
+        const p = sw.querySelector('[data-lm="pre"],[data-which="pre"]'), t = p && p.firstChild, r = sw.querySelector('.rdi'), l = sw.querySelector('.rds'), on = l && l.querySelector('.on'); if (t && t.data === 'Pre-game') { t.splitText(3); const x = lkE('nvg', 'i'); t.nextSibling.replaceWith(x); x.textContent = '-game'; }
+        if (r) { r.setAttribute('aria-label', r.title); r.innerHTML = on ? `${esc(on.textContent)}${NV_DN}` : '≡'; r.classList.toggle('nm', !!on); r.setAttribute('aria-expanded', !!view.slotsOpen); } if (l && !view.slotsOpen) l.remove();
+      } else if (!gr) sw.replaceChildren();
+      const f = ui.head.querySelector('[data-act="lkFind"]'); if (f) f.setAttribute('aria-expanded', lkFindOn()); nvMenu();
     } catch { /* the row as it was */ }
   }
   /** The page just drawn, laid out (a stand-in page of a test, with no elements in it, is left as it is). */
@@ -51295,19 +51371,20 @@ Answer with the JSON object described by the response format.`;
   function lkFb(k, txt, els, cls = 'lkmore', on = exOn(k)) { const b = lkE(cls, 'button', `${on ? '▾' : '▸'} ${txt}`); b.dataset.act = 'exFold'; b.dataset.k = k; b.setAttribute('aria-expanded', on); if (!on) for (const e of els) e.classList.add('lkoff'); return b; }
   /** Which of them is up → [its name, what ‹ does (its own Done or Cancel; on a list, your lists), one line of how it stands]. */
   function lkPageNow() {
-    if (!view.open || phoneHomeNow()) return null; const say = q => (ui.body.querySelector(q)?.textContent || '').trim(), t = mxHeadTitle(), i = t.lastIndexOf(' · '), money = `spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}`;
+    if (!view.open) return null; const say = q => (ui.body.querySelector(q)?.textContent || '').trim(), t = mxHeadTitle(), i = t.lastIndexOf(' · '), money = `spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}`;
     if (view.settings || (cur.phase === 'nokey' && !noKeyShortOn())) return ['Settings', 'closeSettings', cur.phase === 'nokey' ? 'Add your Claude API key' : money];
     if (view.sx) return null; if (view.record) return ['Track record', 'closeRecord', ''];
     if (view.slip) return ['My slip', 'slipClose', say(':scope > .sec').replace(/^My slip( · )?/, '') || `spent $${spend().toFixed(2)} of $${+(+settings.dailyBudget || 0).toFixed(2)}`];
-    if (view.pick) return [t, 'pickClose', say(':scope > .exf > span').replace(/^Pick games — |\.$/g, '')];
-    if (view.multi) return view.multi === MULTI_HOME ? [t, 'multiClose', say(':scope > .foot > .small,:scope > .lkls').split(' · ')[0]] : t ? [t.slice(0, i), 'multiHome', `${say(':scope > .mxl').replace(/^Your games · /, '').replace(/ · .+$/, m => (t.slice(0, i).endsWith(m) ? '' : m))} · ${t.slice(i + 3)}`] : null;
-    if (view.board) return null; return view.diag ? ['Problem report', 'closeDiag', say(':scope > .row > .pick > .dim')] : null;
+    if (view.pick) return [t, view.pick.set || view.pick.back || view.pick.from === 'home' ? 'pickClose' : '', say(':scope > .exf > span').replace(/^Pick games — |\.$/g, '')]; // (1.85.0: ‹ goes one page back inside Lists; its first page has none — another word leaves)
+    if (view.multi) return view.multi === MULTI_HOME ? [t, '', say(':scope > .foot > .small,:scope > .lkls').split(' · ')[0], '<button class="pin nvb" data-act="pick" title="A new list: pick its games">＋ New</button>'] : t ? [t.slice(0, i), 'multiHome', `${say(':scope > .mxl').replace(/^Your games · /, '').replace(/ · .+$/, m => (t.slice(0, i).endsWith(m) ? '' : m))} · ${t.slice(i + 3)}`, `<button class="pin nvb" data-act="multiMenu" title="Rename, pin, duplicate, delete" aria-label="More for this list" aria-expanded="${view.mlMenu === view.multi}">⋯</button>`] : null;
+    if (view.board) return null; if (view.diag) return ['Problem report', 'closeDiag', say(':scope > .row > .pick > .dim')]; return phoneHomeNow() ? ['No game open', '', 'Open a game on Real, or look at Stats'] : null;
   }
-  /** Its head: ‹, the name over that line, and the same buttons as everywhere. */
+  /** Its head: ‹ where there is a page to go back to, the name over that line, and the page's own button at the right (1.85.0). */
   function lkTitle(H, P) {
-    const b = H.querySelector(':scope > b'), bk = lkE('pin lkbk', 'button', '‹'), i = lkE('lkx', 'i'), d = H.querySelector(':scope > .dot'), hs = H.querySelector(':scope > .hsc'); if (!b) return;
-    bk.dataset.act = P[1]; bk.title = P[1] === 'multiHome' ? 'Your lists' : 'Back'; bk.setAttribute('aria-label', bk.title); b.className = ''; b.removeAttribute('title'); i.append(...b.childNodes); b.append(i, lkE('lkpt1')); b.lastChild.innerHTML = P[0]; if (P[2]) b.append(lkE('lkpt2', 'span', P[2]));
-    H.classList.remove('lks', 'lkp', 'lkfd'); H.classList.add('lkti'); H.prepend(bk, b); if (hs) hs.classList.add('lkoff'); if (d && !d.classList.contains('busy')) d.classList.add('lkoff'); else if (d) H.querySelector(':scope > .sp')?.after(d); H.lkb = b;
+    const b = H.querySelector(':scope > b'), i = lkE('lkx', 'i'), hs = H.querySelector(':scope > .hsc'), sp = H.querySelector(':scope > .sp'); if (!b) return;
+    b.className = ''; b.removeAttribute('title'); i.append(...b.childNodes); b.append(i, lkE('lkpt1')); b.lastChild.innerHTML = P[0]; if (P[2]) b.append(lkE('lkpt2', 'span', P[2])); H.prepend(b);
+    if (P[1]) { const bk = lkE('pin lkbk', 'button'); bk.innerHTML = SX_I.back; bk.dataset.act = P[1]; bk.title = P[1] === 'multiHome' ? 'Your lists' : 'Back'; bk.setAttribute('aria-label', bk.title); H.prepend(bk); }
+    H.classList.remove('lks', 'lkp', 'lkfd'); H.classList.add('lkti'); for (const x of [hs, H.querySelector(':scope > .dot')]) if (x) x.classList.add('lkoff'); if (nvOn() && sp) { const own = P[3] || nvPlace() !== ''; for (const e of H.querySelectorAll(':scope > .pin:not(.lkbk)')) if (!own || e.dataset.act === 'dup') e.remove(); if (P[3]) H.insertAdjacentHTML('beforeend', P[3]); } H.lkb = b;
   }
   function lookPage(k, B = ui && ui.body) {
     if (!B || typeof B.querySelectorAll !== 'function' || typeof document === 'undefined' || typeof document.createElement !== 'function') return; lkFaces.n = {};
@@ -51461,7 +51538,7 @@ Answer with the JSON object described by the response format.`;
     } else lkRun(G);
     { // (Edit games and ⋯ List at the top, where ⋯ List always was: at the right of the first row of chips, what they open right under it; ‹ is Done)
       const C = [...B.querySelectorAll(':scope > .mxkb')], c = C.find(x => x.querySelector('[data-act="multiBoard"]')) || C[0], q = B.querySelector(':scope > .msg > [data-act="multiIntro"]'), m = B.querySelector(':scope > .fc:not([data-mrow]):has(> [data-act="multiHome"])'), at = m || B.querySelector(':scope > [data-mrow]'), r = lkE('lkcr'), e = f && f.querySelector('[data-act="multiEdit"]'), x = m && m.querySelector('.mxmb');
-      if (c) { for (const o of C) o.classList.add('lkch'); for (const b of [e, x]) if (b) { b.classList.add('btn'); r.append(b); } if (q) { const p = q.parentNode; lkHow(q, r); p.remove(); } c.append(r); if (at) at.before(c); if (m) m.classList.add('lkoff'); lkFt(B, 'multiClose'); }
+      if (c) { for (const o of C) o.classList.add('lkch'); if (x) x.classList.add('lkoff'); /* (⋯ stands in the page's own row) */ if (e) { e.classList.add('btn'); r.append(e); } if (q) { const p = q.parentNode; lkHow(q, r); p.remove(); } c.append(r); if (at) at.before(c); if (m) m.classList.add('lkoff'); lkFt(B, 'multiClose'); }
     }
     for (const o of B.querySelectorAll(':scope > .fc:has([data-act="multiSort"],[data-act="multiLegs"])')) o.classList.add('lkch');
     for (const e of B.querySelectorAll(':scope > .msg')) { const t = e.firstChild; if (t && t.nodeType === 3 && t.data.startsWith('Combos from here — ')) { const r = t.splitText(16), h = lkE('sec', 'div'), n = lkE('dim', 'span'); e.before(h); h.append(t, n); r.splitText(3); n.append(r.nextSibling); e.remove(); } }
@@ -51470,7 +51547,8 @@ Answer with the JSON object described by the response format.`;
   }
   /** Your lists: a row a list — how much of it is read as a ring, its name over how it stands, its time, and its legs so far as dots. */
   function lkHome(B) {
-    const f = lkFt(B, 'multiClose'), sm = f && f.querySelector('.small'), rec = B.querySelector(':scope > .mtly'); if (sm) { sm.classList.add('msg', 'lkls'); B.append(sm); const t = sm.firstChild, m = t && t.nodeType === 3 && /^\d+ lists? · (?=kept)/.exec(t.data); if (m) { t.splitText(m[0].length); lkX(t); } } /* (how many: its head) */ { const sp = f && lkK(f, 'sp'); if (sp) sp.remove(); } if (rec) B.append(rec); lkFt(B);
+    const f = lkFt(B, 'multiClose'), nw = f && f.querySelector('[data-act="pick"]'), sm = f && f.querySelector('.small'), rec = B.querySelector(':scope > .mtly'); if (nw) nw.classList.add('lkoff'); /* (＋ New stands in the page's own row) */
+    if (sm) { sm.classList.add('msg', 'lkls'); B.append(sm); const t = sm.firstChild, m = t && t.nodeType === 3 && /^\d+ lists? · (?=kept)/.exec(t.data); if (m) { t.splitText(m[0].length); lkX(t); } } /* (how many: its head) */ { const sp = f && lkK(f, 'sp'); if (sp) sp.remove(); } if (rec) B.append(rec); lkFt(B);
     const R = [...B.querySelectorAll(':scope > .row')]; for (const r of R) {
       const p = lkK(r, 'pick'), b = p && p.querySelector('[data-act="multiOpen"]'), l = b && b.parentNode; if (!l) continue; r.classList.add('lkg', 'lkhl'); const m = /read (\d+) of (\d+)/.exec(l.textContent), W = [...r.querySelectorAll(':scope > .why')], fin = W.some(w => /^Final — /.test(w.textContent)), i = lkE(fin ? 'lkhm fin' : 'lkhm', 'i', fin ? '✓' : ''); if (m) i.style.setProperty('--p', Math.round((100 * m[1]) / Math.max(1, m[2])));
       const d = lkK(l, 'dim'), g = [...b.childNodes].filter(x => x.nodeType === 3); if (d && g.length) { const x = lkE('lkhg'); x.append(...g); x.firstChild.data = `${x.textContent.replace(/^[\s\u00a0·]+/, '')} · `; while (x.childNodes.length > 1) x.lastChild.remove(); d.prepend(x); } p.prepend(i); for (const w of W) l.append(w);
@@ -51481,7 +51559,7 @@ Answer with the JSON object described by the response format.`;
   /** The picker: the days, the sports and the windows as rows of chips that slide, a row a game, and what is picked — with what it costs and its buttons — kept at the foot of the page. */
   function lkPick(B) {
     const f = lkFt(B, 'pickClose'), P = view.pick, days = pickSrc(P.day), m = B.querySelector(':scope > .mxp'), h = B.querySelector(':scope > .exf'), q = h && h.querySelector('.exb'), dy = B.querySelector(':scope > .fc:has([data-act="pickDay"])');
-    for (const c of B.querySelectorAll(':scope > .fc')) c.classList.add('lkch'); if (q && dy) { h.firstElementChild.classList.add('lkoff'); if (!lkHow(q, dy)) h.classList.add('lkoff'); }
+    for (const c of B.querySelectorAll(':scope > .fc')) c.classList.add('lkch', ...(c.firstElementChild && c.firstElementChild.dataset.act === 'multiHome' && c.children.length === 1 ? ['lkoff'] : [])); /* (the way back stands in the page's own row) */ if (q && dy) { h.firstElementChild.classList.add('lkoff'); if (!lkHow(q, dy)) h.classList.add('lkoff'); }
     const R = [...B.querySelectorAll(':scope > .row')]; for (const r of R) {
       const l = r.querySelector('.lbl'), b = l && l.querySelector(':scope > b'), k = r.querySelector('[data-act="pickTog"]')?.dataset.k; if (!b) continue; r.classList.add('lkg', 'lkpk'); const lab = b.textContent, t = b.previousElementSibling, u = b.nextElementSibling, g = lkE('lkgi'); lkGame(b, P.sport, k ? k.slice(k.indexOf(':') + 1) : lab, days); l.append(g); if (t) { t.className = 'lkg1'; g.append(t); } if (u) { u.className = 'lkg2'; g.append(u); }
     }
@@ -51491,6 +51569,8 @@ Answer with the JSON object described by the response format.`;
   }
   /** Your slip: the whole first, then a card a game — each as a combo's. */
   function lkSlip(B) { if (!B.querySelector('.best')) B.querySelector(':scope > .foot > .small')?.classList.add('lkoff'); /* (what was spent: its head) */ const f = lkFt(B, 'slipClose'), h = B.querySelector(':scope > .sec'); if (h) h.classList.add('lkoff'); { const w = B.querySelector(':scope > .why'); if (w) { const L = [lkE('why', 'div')], c = lkE('lkcd', 'div'); for (const x of [...w.childNodes]) if (x.nodeName === 'BR') L.push(lkE('why', 'div')); else L[L.length - 1].append(x); c.append(...L); w.replaceWith(c); } } { const on = slipItems().map(x => (x.start > 0 && x.start <= Date.now()) || (x.key === cur.key && !!cur.game && isLive(cur.game))); [...B.querySelectorAll('.best.sgp')].forEach((c, i) => { lkSgp(c, i ? on[i - 1] : on.some(Boolean)); const x = c.querySelector('.h .lkhn'); if (x) x.classList.add('lkhg1'); }); } /* (a slip's figures are all as read: once a game of it has begun its own, and the whole's, have no ring) */ if (f && B.querySelector('.best')) { f.classList.remove('ftop'); f.classList.add('lkft'); B.querySelector('.best').after(f); } } // (its buttons right under the whole slip, never under its last game)
+  /** ⚙ shut — its own Done, ‹, or another page opened from it. */
+  function setShut() { view.settings = false; if (!keyAny() && settings.noKeyShort !== true) { settings.noKeyShort = true; saveSettings(); } /* (1.65.2: with no key, Done leaves ⚙ for the short view — noKeyHtml) */ if (cur.phase === 'nokey' && keyAny() && !cur.offPage) { cur.phase = 'ready'; run(true); } }
   function onClick(e) {
     userAt = Date.now();
     { const g = gaugeOf(e.target); // (1.29.1: the gauge's card — a click pins it at that point, a second click on it or a click elsewhere lets it go; a finger's tap or drag pinned it already — pointerdown)
@@ -51504,24 +51584,23 @@ Answer with the JSON object described by the response format.`;
     const t = e.target.closest('[data-tab],[data-act],[data-which]');
     if (!t) return;
     if (t.dataset.tab) { view.tab = t.dataset.tab; view.userTab = true; render(); projWake(); return; }
-    if (t.dataset.which) { if (t.dataset.lm) view.lmode = t.dataset.lm; view.which = t.dataset.which; if (cur.key && (view.overAtOpen || readingsOver(cur.preds) || (cur.game && isEnded(cur.game)))) { whichMem.set(cur.key, view.which); if (whichMem.size > 200) whichMem.delete(whichMem.keys().next().value); } showSaved(); render(); return; } // (1.28: a finished game's choice is kept in this tab)
+    if (t.dataset.which) { view.slotsOpen = false; if (t.dataset.lm) view.lmode = t.dataset.lm; view.which = t.dataset.which; if (cur.key && (view.overAtOpen || readingsOver(cur.preds) || (cur.game && isEnded(cur.game)))) { whichMem.set(cur.key, view.which); if (whichMem.size > 200) whichMem.delete(whichMem.keys().next().value); } showSaved(); render(); return; } // (1.28: a finished game's choice is kept in this tab)
     { const o = sxUnder(t, e); if (o !== t) { o.click(); return; } } // (1.74.0, #72)
     const a = t.dataset.act;
     if (a && /^sx/.test(a)) return sxAct(a, t, e); // (1.71.0: the stat explorer's own acts)
-    if (a && /^hm[A-Z]/.test(a)) return hmAct(a, t); if (a === 'icGo' || a === 'icX') return icTap(a, t); // (1.81.0: the main screen's; what was told while folded)
-    if (view.sx && a !== 'dup' && t.closest && t.closest('.head') && sxCover(a)) return; // (🎯, a list or the slip from the head: 🔍 set aside — 1.74.0, #116)
+    if (a && /^nv[A-Z]/.test(a)) return nvAct(a); if (a === 'pickHead') return nvLists(); // (1.85.0: Game · Stats · Lists)
+    if (a && /^hm[A-Z]/.test(a)) { if (a !== 'hmWide' && !hmShown() && t.closest && t.closest('.head')) nvStats(); /* (the day's row stands over what the search found too: a tap in it is the main screen's) */ return hmAct(a, t); } if (a === 'icGo' || a === 'icX') return icTap(a, t); // (1.81.0: the main screen's; what was told while folded)
+    if (view.sx && a !== 'dup' && a !== 'settings' && t.closest && t.closest('.head')) sxCover(); // (the slip from the head: the explorer's page set aside — 1.74.0, #116)
     if (a && /^gl[A-Z]/.test(a)) { glAct(a, t); return; } // (1.49: the games list)
     if (a === 'tile') { const k = String(t.dataset.k || ''), hl = ui.body.querySelector('.headline.lkh'); if (hl && k) { lkOpenMem.set(cur.key || '', { ...(lkOpenMem.get(cur.key || '') || {}), tap: k }); lkOpenSet(hl, k); } return; } // (1.82.0: one of the three cells — its tile opens, nothing is drawn again; kept for the game, this tab)
     if (a === 'lkFind') { const on = !lkFindOn(); view.lkFind = on; if (!on && view.find) { view.find = ''; render(); return; } findBar(true); lkBar(); fitBody(); if (on && ui.findIn && ui.findIn.focus) ui.findIn.focus(); return; } // (1.82.0: "Find" — its box opened or put away, his choice kept for the tab)
     if (a === 'lkHelp') { const on = t.dataset.on === '1'; view.exOpen = { ...(view.exOpen || {}), lb: !on }; try { gs(EX_KEEP, { ...(gv(EX_KEEP, {}) || {}), chips: on ? 0 : 1 }); } catch { /* the list's own words still open */ } render(); return; } // (1.82.0: "?" — both explainers, kept as their own buttons keep them)
     if (a === 'prdRow') { const k = String(t.dataset.k || ''); if (k) { const was = typeof t.getAttribute === 'function' && t.getAttribute('aria-expanded') === 'true'; view.prdOpen = { ...(view.prdOpen || {}), [k]: !was }; render(); } return; } // (1.70.12 (p) stage 2c: a Periods box row's cards, tab memory)
     if (a === 'exFold') { const k = String(t.dataset.k || ''); if (k) { const z = /^z:/.test(k), was = z && typeof t.getAttribute === 'function' && t.getAttribute('aria-expanded') != null ? t.getAttribute('aria-expanded') === 'true' : exOn(k); view.exOpen = { ...(view.exOpen || {}), [k]: !was }; if (EX_PIN.has(k)) { try { gs(EX_KEEP, { ...(gv(EX_KEEP, {}) || {}), [k]: was ? 0 : 1 }); } catch { /* this tab only: view.exOpen */ } } if (z) { try { const lb = t.closest && (t.closest('label.chk') || t.closest('.kxf')) /* (1.70.10 a: a9's lines too) */, fx = t.closest && t.closest('.exf'), w = lb ? lb.querySelector('.cxd') : fx ? fx.querySelector('.exw') : null; if (w) { w.hidden = was; t.setAttribute('aria-expanded', String(!was)); t.textContent = t.textContent.replace(/^[▸▾]/, was ? '▸' : '▾'); } } catch { /* drawn again below */ } } if (view.settings && t.matches && t.matches('.lkmr')) { for (const x of t.parentNode.querySelectorAll('[data-mr]')) x.classList.toggle('lkoff', was); t.setAttribute('aria-expanded', String(!was)); t.textContent = t.textContent.replace(/^[▸▾]/, was ? '▸' : '▾'); } render(); } return; } // (1.70.7: a fold that starts shut opens in place — ⚙ is patched, not drawn again) // (1.70.6: an explainer folded or opened)
-    if (a === 'pickHead') view.slip = false; // (1.36: 🎯 over my slip)
-    if (a === 'pickHead') { if ((view.pick || view.multi) && view.open && !view.settings && !view.record && !view.diag) { view.pick = null; view.multi = null; multiSims.clear(); sxUncover(); } else if (view.pick || view.multi) { view.open = true; view.diag = false; view.record = false; if (keyAny()) view.settings = false; settings.open = true; saveSettings(); } else { if (multiAll().length) multiHome(); else pickOpen(); settings.open = true; saveSettings(); } render(); return; } // (1.67.0 (a): on "Your lists" whenever a list is kept) // (1.33: 🎯 — the picker, or back; review: a picker or list under ⚙ / 📈 / 🔧, or with the panel folded, is shown, not closed)
     if (a && /^slip/.test(a) && slipAct(a, t)) return; // (1.36: my slip)
     if (a && /^(pick|multi)/.test(a) && pickAct(a, t)) return;
     else if (a === 'settings') { view.settings = true; render(); }
-    else if (a === 'closeSettings') { view.settings = false; if (!keyAny() && settings.noKeyShort !== true) { settings.noKeyShort = true; saveSettings(); } /* (1.65.2: with no key, Done leaves ⚙ for the short view — noKeyHtml) */ if (cur.phase === 'nokey' && keyAny() && !cur.offPage) { cur.phase = 'ready'; run(true); } render(); } // (1.62.1 review: never from a page with no game)
+    else if (a === 'closeSettings') { setShut(); render(); } // (1.62.1 review: never from a page with no game)
     else if (a === 'refresh') run(true);
     else if (a === 'cancelRead') cancelRead();
     else if (a === 'workOpen') { if (curRun) view.workOpen = curRun.my; render(); } // (1.34: the quiet update's chip — its whole line, for this run)
@@ -51545,9 +51624,7 @@ Answer with the JSON object described by the response format.`;
       if (view.plOpen.has(k) || (auto && !shutNow)) { view.plOpen.delete(k); if (auto) view.plShut = { q: view.find, k }; } else { view.plOpen.add(k); if (shutNow) view.plShut = null; }
       render(); }
     else if (a === 'lball') { const k = t.dataset.k || ''; if (view.lbAll.has(k)) view.lbAll.delete(k); else view.lbAll.add(k); render(); } // (1.34: the rest of the Live board's lines at your bar)
-    else if (a === 'slotsTog') { // (1.42: the readings one by one, folded behind ≡ — review: it folds what is shown; folding while a reading's own cards are on screen goes back to Live)
-      if (t.dataset.open === '1') { view.slotsOpen = false; if (t.dataset.onslot === '1' && t.dataset.live) { view.lmode = 'live'; view.which = t.dataset.live; } } else view.slotsOpen = true;
-      render(); }
+    else if (a === 'slotsTog') { view.slotsOpen = !view.slotsOpen; view.gm = view.glOpen = false; render(); } // (1.42: the readings one by one, behind ≡ — 1.85.0: a small list under the switch; Live beside it is the way back)
     else if (a === 'watchOpen') watchBarOpen(t.dataset.wk || ''); // (1.54: the line watcher)
     else if (a === 'dup') { if (d2On()) d2Close(); else d2Open(); render(); } // (1.56: a second panel)
     else if (a === 'panelBack') { panelBack(); render(); } // (1.56: the panel back where it was)
@@ -54842,29 +54919,30 @@ Answer with the JSON object described by the response format.`;
     const priB = pr == null ? '' : `<button class="gpri${pr ? ` ${pr}` : ''}" data-act="glPri" data-k="${esc(k)}" title="${esc(BGL_PRI_TXT[pr])} — tap to change" aria-label="Background updates: ${pr || 'auto'}">${pr === 'keep' ? '⟳' : pr === 'pause' ? '⏸' : 'auto'}</button>`;
     return `<div class="glw"><button class="glr${on ? ' on' : ''}" data-act="glGo" data-k="${esc(k)}" title="${on ? 'On screen' : 'Show this game here — Real\'s page stays where it is'}"><span class="gs">${esc(tag)}</span>${(() => { const p = realGamePath(k); return p && !(pageHit && pageHit.path === location.pathname && `${pageHit.hit.sport}:${pageHit.hit.id}` === k) ? `<span class="gn greal" data-act="glReal" data-k="${esc(k)}" title="Open this game on Real">${esc(clip(r.lab, 40))}</span>` : `<span class="gn">${esc(clip(r.lab, 40))}</span>`; })() /* (1.63.9: the team keys open the game on Real — not the page's own game) */}<span class="gm">${esc(st)}</span>${sum}${sec === 'done' ? '' : lean}</button>${priB}</div>`;
   }
-  /** The bar's line: Games · counts by section, ‹ / › through the list (the search's when one is typed), the place of the game on screen. */
+  /** The menu's last row: today's record and all the games (their sections and the search), ‹ / › through them, the place of the game on screen. */
   function glHeadHtml(rows) {
-    const n = s => rows.filter(r => r.sec === s).length, at = rows.findIndex(r => r.k === cur.key);
-    const cnt = [['reading', 'reading'], ['live', 'live'], ['next', 'up next'], ['done', 'result', 'results']].map(([s, w, ws]) => (n(s) ? `<span class="gc gc-${s}">${n(s)} ${n(s) === 1 || !ws ? w : ws}</span>` : '')).filter(Boolean).join(''); // (1.63.6: "1 results")
+    const at = rows.findIndex(r => r.k === cur.key);
     const nav = rows.length > 1 || (rows.length === 1 && at < 0) ? `<button class="gnv" data-act="glPrev" title="The game before in the list" aria-label="The game before">‹</button><span class="gpos" title="${at >= 0 ? `The game on screen is ${at + 1} of the ${rows.length} in the list` : `${rows.length} games in the list — the one on screen isn't one of them`}">${at >= 0 ? `game ${at + 1} of ${rows.length}` : `${rows.length} game${rows.length === 1 ? '' : 's'}`}</span><button class="gnv" data-act="glNext" title="The next game in the list" aria-label="The next game">›</button>` : ''; // (1.70.7 F27: "game 1 of 3", not a bare "1/3")
-    return `<button class="glt" data-act="glTog" aria-expanded="${view.glOpen ? 'true' : 'false'}" title="${view.glOpen ? 'Fold the list' : 'The games you read — tap one to show it here'}"><b>Games</b>${cnt}${glrTodayHtml(rows) /* (1.67.0 (k): today's record — glrTodayHtml) */}<span class="gar">${view.glOpen ? '▴' : '▾'}</span></button>${nav}`;
+    return `<button class="glt" data-act="glTog" aria-expanded="${view.glOpen ? 'true' : 'false'}">${glrTodayHtml(rows) /* (1.67.0 (k): today's record — glrTodayHtml) */}<b>${view.glOpen ? 'Fewer' : 'All games'}</b><span class="gar">${view.glOpen ? '▴' : '▾'}</span></button>${nav}`;
   }
+  /** What the menu opens on: what is being read, on, to come, and today's results — six rows, the game on screen among them. */
+  const GL_TOP = 6;
+  function glTop(rows) { const d = new Date().toDateString(), L = rows.filter(r => r.sec !== 'done' || new Date(+r.st || +(r.e && r.e.st) || 0).toDateString() === d).slice(0, GL_TOP), on = rows.find(r => r.k === cur.key); if (on && !L.includes(on)) { if (L.length === GL_TOP) L.pop(); L.push(on); } return L; }
   let glSig = '', glListSig = '', glT = 0;
-  /** Draws the bar (and the list when open) — only what changed; the search field is drawn once (mount) and never again. */
+  /** Draws the menu while it is open — only what changed; the search field is drawn once (mount) and never again. (1.85.0: it was a bar under the head.) */
   function glDraw() {
     try {
       const b = ui && ui.gl; if (!b) return;
-      const show = !!view.open && !view.settings && !view.record && !view.diag && !view.sx, ix = show ? glReadRO() : null;
+      const at = nvOn() && nvPlace() === 'game', show = at && !!view.gm, ix = at ? glReadRO() : null;
       if (ix && ix.seeded !== GL_V) glSeed(); // (the first time: the games read before 1.49 come in, a few at a time)
-      const rows = show ? glRows(view.glQ || '', ix) : [], any = show && (rows.length || (view.glQ || '').trim() || (ix && Object.keys(ix.g).length));
-      const d = any ? '' : 'none'; if (b.style.display !== d) { b.style.display = d; if (!glInRender) fitBody(); } // (1.63.3 — GitHub's run of gamelist.js: the bar shown between renders left the body its old height until the next one)
-      if (!any) return;
+      const d = show ? '' : 'none'; if (b.style.display !== d) b.style.display = d;
+      if (!show) return;
+      const q = (view.glQ || '').trim(), all = !!view.glOpen, rows = glRows(all ? view.glQ || '' : '', ix); if (b.classList) b.classList.toggle('all', all);
       const h = glHeadHtml(rows); if (h !== glSig) { glSig = h; ui.glh.innerHTML = h; }
-      const bd = view.glOpen ? '' : 'none'; if (ui.glb.style.display !== bd) ui.glb.style.display = bd;
-      if (!view.glOpen) return;
       let html = '';
-      for (const [s, w] of GL_SECS) { const rs = rows.filter(r => r.sec === s); if (rs.length) html += `<div class="gsh">${esc(w)}${s === 'done' && !(view.glQ || '').trim() ? ` <span class="dim">· the last ${GL_RES_DAYS} days</span>${glrTodayHtml(rows)}` : ''}</div>${rs.map(glRowHtml).join('')}`; }
-      if (!html) html = `<div class="dim small gle">${(view.glQ || '').trim() ? 'No game you read matches — try a team\'s key or name.' : 'The games you read show here.'}</div>`;
+      if (!all) html = glTop(rows).map(glRowHtml).join('');
+      else for (const [s, w] of GL_SECS) { const rs = rows.filter(r => r.sec === s); if (rs.length) html += `<div class="gsh">${esc(w)}${s === 'done' && !q ? ` <span class="dim">· the last ${GL_RES_DAYS} days</span>` : ''}</div>${rs.map(glRowHtml).join('')}`; }
+      if (!html) html = `<div class="dim small gle">${all && q ? 'No game you read matches — try a team\'s key or name.' : 'The games you read show here.'}</div>`;
       if (html !== glListSig) { glListSig = html; ui.gll.innerHTML = html; }
       if (ui.glIn && ui.glIn.value !== (view.glQ || '') && root.activeElement !== ui.glIn) ui.glIn.value = view.glQ || '';
     } catch (e) { noteOnce('The games list could not be drawn', errLine(e)); }
@@ -54930,15 +55008,16 @@ Answer with the JSON object described by the response format.`;
     activate({ id, sport }, bgPaths()[key] || null);
   }
   function glAct(a, t) {
-    if (a === 'glTog') { view.glOpen = !view.glOpen; if (view.glOpen) glSeed(); glSig = ''; glDraw(); fitBody(); if (view.glOpen && ui && ui.glIn && !(view.glQ || '')) { /* the field waits for a tap: no keyboard pops up by itself */ } return; }
+    if (a === 'glTog') { view.glOpen = !view.glOpen; if (view.glOpen) glSeed(); glSig = ''; glDraw(); return; } // (its field waits for a tap: no keyboard pops up by itself)
     if (a === 'glClr') { view.glQ = ''; if (ui && ui.glIn) ui.glIn.value = ''; glDraw(); fitBody(); return; }
+    if (a === 'glGo' || a === 'glReal') { view.gm = view.glOpen = false; if (view.glQ) { view.glQ = ''; if (ui && ui.glIn) ui.glIn.value = ''; } } // (one picked: the menu goes)
     if (a === 'glGo') { browseTo(t.dataset.k); return; }
     if (a === 'glReal') { const k = t.dataset.k, p = realGamePath(k); if (!p) { browseTo(k); return; } browse = null; try { const [sp, id] = k.split(':'); remember(p, { id: +id, sport: sp }); } catch { /* the page's feed tells */ } realGo(p); return; } // (1.63.9: the team keys — the game on Real, the panel follows the page)
     if (a === 'glPri') { bgPriNext(t.dataset.k); glSig = ''; glListSig = ''; glDraw(); bglKick(); d2Draw(true); return; } // (1.56: keep live cheap / pause / auto)
     if (a === 'glPrev' || a === 'glNext') {
       const rows = glRows(view.glQ || ''); if (!rows.length) return;
       const at = rows.findIndex(r => r.k === cur.key), j = at < 0 ? (a === 'glNext' ? 0 : rows.length - 1) : (at + (a === 'glNext' ? 1 : -1) + rows.length) % rows.length;
-      browseTo(rows[j].k);
+      const all = view.glOpen; browseTo(rows[j].k); view.gm = true; view.glOpen = all; glDraw(); nvMenu(); // (the menu stays: he steps through them)
     }
   }
 
@@ -55150,7 +55229,7 @@ Answer with the JSON object described by the response format.`;
   /** Where an alert is about: a line he took or a leg of his list — its page —, the list, else the game it names. */
   function icGo(id) {
     const p = String(id).split('|'), key = p[0] === 'ml' ? p[2] : /^drop:/.test(id) ? id.split(':').slice(1, 3).join(':') : p[1] || '', clear = () => { if (view.sx) sxQuit(); view.record = view.diag = view.board = view.slip = false; view.pick = view.multi = null; if (keyAny()) view.settings = false; };
-    if (/^ml\|[r1]\|/.test(id)) { if (multiGet(p[2])) { clear(); pickAct('multiChip', { dataset: { id: p[2] } }); } else render(); return; }
+    if (/^ml\|[r1]\|/.test(id)) { if (multiGet(p[2])) { nvList(p[2]); } else render(); return; }
     if (!/^[a-z]+:\d+$/.test(key || '')) return void render(); let c = null;
     if (/^(?:mb|sl)$/.test(p[0])) { const M = mbLoad(key), e = M.l.find(y => String(y.r) === p[2] && y.ref === p.slice(3).join('|')), x = e ? mbRow(M, e) : null; if (x) c = { t: x[0], rec: x[2], p: x[1] }; }
     else if (/^ml\|[xd]\|/.test(id)) { const [sp, gid] = key.split(':'), rec = Object.values(loadPreds(cacheKey(sp, gid)) || {}).find(r => r && String(r.at) === p[3]), x = rec ? sgpRow(rec, p.slice(4).join('|')) : null; if (x) c = { t: x[0], rec, p: x[1] }; }
@@ -55180,7 +55259,7 @@ Answer with the JSON object described by the response format.`;
   }
   setInterval(() => { icTick(); }, 1000);
   /** The window's size changed: both panels in their place, the button and the main screen drawn for it — one listener for the lot. */
-  try { window.addEventListener('resize', () => { if (!host && !d2Root) return; try { if (host && root) { panelPlace(root.querySelector('.wrap'), settings.panelPos); fitBody(); lkHead(); /* (1.82.0: the head fitted to its new width) */ } if (d2Root) { panelPlace(d2Root.querySelector('.wrap'), settings.d2Pos); d2Fit(); } } catch { /* none */ } try { if (host) icLook(); } catch { /* the next second */ } try { hmKick(); } catch { /* at the next draw */ } }, { passive: true }); } catch { /* no window */ }
+  try { window.addEventListener('resize', () => { if (!host && !d2Root) return; try { if (host && root) { panelPlace(root.querySelector('.wrap'), settings.panelPos); fitBody(); nvFitK = ''; nvFit(); lkHead(); /* (1.82.0: the head fitted to its new width) */ } if (d2Root) { panelPlace(d2Root.querySelector('.wrap'), settings.d2Pos); d2Fit(); } } catch { /* none */ } try { if (host) icLook(); } catch { /* the next second */ } try { hmKick(); } catch { /* at the next draw */ } }, { passive: true }); } catch { /* no window */ }
   const winWH = () => [(typeof window !== 'undefined' && +window.innerWidth) || 1280, (typeof window !== 'undefined' && +window.innerHeight) || 800];
   /** A panel's size as the barrier reads it: w its width, fixed its height without its list (the head, the bars above the list), minB
    *  the least of its list kept in view when open. Without a laid-out panel (or a test's stand-in): 420 wide, a 44 px head. */
@@ -57749,7 +57828,7 @@ Answer with the JSON object described by the response format.`;
    * after its last game (MULTI_KEEP), 30 at most (MULTI_SETS), a pinned one until you unpin it; Rename, Pin and Delete on the list. The
    * picker's half-made selection is kept as a draft (`multiDraft` in storage) and offered when 🎯 opens a new list ("Your picks from before
    * — 5 games · Continue · Discard") until it is read, discarded, or every game in it has started. A list being read shows in the panel's
-   * head as "🎯 3/6" (multiChipHtml). Storage and drawing only: no request of its own, no Claude call, nothing sent anywhere. */
+   * top row as a ring and "3/6" before Lists (nvDraw). Storage and drawing only: no request of its own, no Claude call, nothing sent anywhere. */
   const MULTI_HOME = '#lists', MD_KEY = 'multiDraft', MD_DAYS = 2, MH_TTL = 20000, MS_MARK = { won: 'w', lost: 'l', push: 'p', void: 'v' };
   const multiSports = s => [...new Set((s.games || []).map(g => MULTI_TAG[g.sport] || g.sport))].join(', ');
   const multiFirst = s => { const t = Math.min(...(s.games || []).map(g => +g.start || Infinity)); return Number.isFinite(t) ? t : +s.made || 0; };
@@ -57921,13 +58000,8 @@ Answer with the JSON object described by the response format.`;
     } catch { v = null; }
     mcMemo = { at: now, v }; return v;
   }
-  function multiChipHtml() {
-    const v = multiChipOf(); const h = v ? `<button class="pin${view.multi === v.id ? ' on' : ''}" data-act="multiChip" data-id="${esc(v.id)}" title="${esc(v.name)} — being read: ${v.d} of ${v.n} read. Open it">🎯 ${v.d}/${v.n}</button>` : '';
-    let x = ''; try { x = mxChipsHtml(v); } catch { x = ''; } // (1.67.0 (b): "↶ Undo delete" for 10 s; "‹ 🎯" back to the list a game was opened from)
-    mcDrawn = mcSig(v) + mxChipSig(); return h + x;
-  }
-  /** The head drawn again when its chip changed (a list's game read, the list done) — whatever the panel shows. */
-  function multiChipPatch() { try { if (ui && ui.head && mcSig(multiChipOf()) + mxChipSig() !== mcDrawn) { ui.head.innerHTML = headHtml(); sxHeadDeco(); sxHeadFit(); } } catch { /* the next draw */ } }
+  /** The two top rows drawn again when a list's game was read, the list is done or Undo has gone — whatever the panel shows. */
+  function multiChipPatch() { try { if (ui && ui.head && mcSig(multiChipOf()) + mxChipSig() !== mcDrawn) { nvDraw(); nvHead(); sxHeadDeco(); sxHeadFit(); nvFit(); } } catch { /* the next draw */ } }
   /* the picker's draft — a new list's half-made selection, kept as you pick */
   /** The draft: { at, sel } — null when none, MD_DAYS old, or every game in it has started (then forgotten). */
   function pickDraft(now = Date.now()) {
@@ -58107,7 +58181,7 @@ Answer with the JSON object described by the response format.`;
   }
   /* — a row's own actions (⋯): Open on Real, Leave out of the combos, Remove from this list — */
   /** A game's label: opens the game on Real (realGo — Real's own router, no reload), the head's "‹ 🎯" back; else as text. */
-  const mxLbl = g => { let p = null; try { p = realGamePath(g.key); } catch { p = null; } return p ? `<button class="lnk" data-act="multiGo" data-k="${esc(g.key)}" title="Open this game on Real — ‹ 🎯 in the head brings you back to this list" style="font-weight:inherit">${esc(g.label)}</button>` : esc(g.label); };
+  const mxLbl = g => { let p = null; try { p = realGamePath(g.key); } catch { p = null; } return p ? `<button class="lnk" data-act="multiGo" data-k="${esc(g.key)}" title="Open this game on Real — Lists, at the top, brings you back to this list" style="font-weight:inherit">${esc(g.label)}</button>` : esc(g.label); };
   function mxRowHtml(g, s, cut) {
     const b = bgReadAll()[g.key], ro = mxRecOf(g.rec, s), info = [g.rec && g.rec.auto && b && b.st === 'saved' && +b.ms > 0 ? `read in ${mmss(+b.ms)}` : '', ro === 'own' && +g.rec.cost > 0 ? `its reading $${(+g.rec.cost).toFixed(2)}` : '', { other: 'read for another list', before: 'read before this list', self: 'read on its own' }[ro] || ''].filter(Boolean); // (1.67.0 (b) review: its own reading's cost only — mxRecOf)
     let p = null; try { p = realGamePath(g.key); } catch { p = null; }
@@ -58192,7 +58266,7 @@ Answer with the JSON object described by the response format.`;
   /** The head's title over the picker or a list — '' elsewhere. */
   function mxHeadTitle() {
     try {
-      if (!view.open || view.settings || view.record || view.diag || phoneHomeNow()) return '';
+      if (!view.open || view.settings || view.record || view.diag) return '';
       if (view.pick) { const s = view.pick.set ? multiGet(view.pick.set) : null; return s ? `Editing ${esc(multiName(s))}` : 'Pick games to read'; }
       if (view.multi === MULTI_HOME) return 'Your lists';
       const s = view.multi ? multiGet(view.multi) : null; if (!s) return '';
@@ -58208,13 +58282,8 @@ Answer with the JSON object described by the response format.`;
     mxDelGone.set(id, at);
     setTimeout(() => { try { if (mxDelGone.get(id) !== at) return; mxDelGone.delete(id); if (!multiGet(id)) bgStop(multiGroup(id)); } catch { /* its runs end at their next step */ } }, MX_UNDO + 2100);
   }
-  const mxChipSig = () => `${mxUndoOn() ? 'u' : ''}|${view.mlBack && !view.multi && !view.pick ? view.mlBack : ''}`;
-  function mxChipsHtml(v) {
-    let h = '';
-    if (mxUndoOn()) h += `<button class="pin on" data-act="multiUndo" title="Bring back ${esc(view.mlUndo.name || 'the list')} — as it was">↶ Undo delete</button>`;
-    const b = view.mlBack; if (b && !view.multi && !view.pick && !(v && v.id === b)) { const s = multiGet(b); if (s) h += `<button class="pin on" data-act="multiChip" data-id="${esc(s.id)}" title="Back to ${esc(multiName(s))}">‹ 🎯</button>`; }
-    return h;
-  }
+  const mxChipSig = () => (mxUndoOn() ? 'u' : '');
+  const mxChipsHtml = () => { try { return mxUndoOn() ? `<button class="pin on" data-act="multiUndo" title="Bring back ${esc(view.mlUndo.name || 'the list')} — as it was">↶ Undo delete</button>` : ''; } catch { return ''; } };
   /* — "Your lists": the lists' own record over the last 14 days (their kept summaries — s.sum: the tally, each shown leg's mark) — */
   function mxRecord(now = Date.now()) {
     const R = { lists: 0, legs: [0, 0], tp: [0, 0], pp: [0, 0], sp: {}, c: [0, 0, 0] };
@@ -58261,7 +58330,7 @@ Answer with the JSON object described by the response format.`;
     return { l, lv, pct: lv.pct, fall: (+l.c || 0) - lv.pct };
   }
   const mxDzMark = (l, lv) => (lv && !lv.done && Number.isFinite(lv.pct) && (+l.c || 0) - lv.pct >= MX_DZ_WARN ? ` <span class="under" title="${MX_DZ_WARN}+ points under its chance as read">⚠</span>` : '');
-  const mxGoBtn = g => `<button class="lnk" data-act="multiGo" data-k="${esc(g.key)}" title="Open this game — ‹ 🎯 in the head brings you back to this list" style="font-weight:inherit">${esc(g.label)}</button>`;
+  const mxGoBtn = g => `<button class="lnk" data-act="multiGo" data-k="${esc(g.key)}" title="Open this game — Lists, at the top, brings you back to this list" style="font-weight:inherit">${esc(g.label)}</button>`;
   /** The strip on top of a list in play: its legs in danger (legs: the legs the list shows — mxLegsOf). */
   function mxDangerHtml(games, legs, ord, T) {
     if ((games || []).length < 2) return ''; // (a list of one game: its row, right under, says it all)
@@ -58670,7 +58739,7 @@ Answer with the JSON object described by the response format.`;
   function multiHtml() {
     if (view.multi === MULTI_HOME) return multiHomeHtml(); // (1.67.0 (a): "Your lists")
     const s = multiGet(view.multi);
-    if (!s) return `<div class="msg dim">This list isn't on file any more.</div><div class="foot"><span class="sp"></span><button class="btn" data-act="pick">🎯 Pick games</button><button class="btn primary" data-act="multiClose">Done</button></div>`;
+    if (!s) return `<div class="msg dim">This list isn't on file any more.</div><div class="foot"><span class="sp"></span><button class="btn" data-act="pick">Pick games</button><button class="btn primary" data-act="multiClose">Done</button></div>`;
     const T = multiBar(s), games = multiGames(s), read = games.filter(g => g.rec), pr = multiProgress(s, games), paths = bgPaths(); // (1.67.0 (b): the list's own bar — yours, or 70 / 75 / 80% chosen on it)
     const cutG = multiCutOf(s, games); // (1.67.0 (b): the games left out of the combos)
     // (1.67.0 m1, G7) opened by a tap with two or more of its combos' simulations to make: drawn now without the combos, the simulations made
@@ -58924,13 +58993,14 @@ Answer with the JSON object described by the response format.`;
   }
   /** (1.67.0 (a)) "Your lists" opened. */
   function multiHome() { view.mlBack = null; /* (1.67.0 (b) review: "‹ 🎯" is a way back once — a list or the shelf opened lets it go) */ view.multi = MULTI_HOME; view.pick = null; view.slip = false; view.open = true; view.diag = false; view.record = false; if (keyAny()) view.settings = false; delete view.multiRes; } // (review of 1.67.0 (a): the simulations are kept — the shelf's results are counted from them; Done lets them go)
+  /** A list opened from outside Lists: the one being read, or the one a game was opened from. */
+  function mxOpen(id) { if (view.multi !== id) { if (view.mlBack !== id) multiSims.clear(); delete view.multiRes; } mlWarmOpen(id); view.mlBack = null; view.multi = id; view.pick = null; }
   /** The picker's taps. */
   function pickAct(a, el) {
     const P = view.pick;
     if (/^multi(Lg|Board|Intro|Fold|Star|StarAll)$/.test(a)) return mxcAct(a, el); // (1.68.0 (c): a game's legs, the night board, ★ a combo or every open leg)
     if (a === 'pick') { const home = view.multi === MULTI_HOME; pickOpen(); if (home) view.pick.from = 'home'; render(); return true; } // (1.67.0 (a): ＋ New list — Cancel goes back to "Your lists")
     if (a === 'multiHome') { view.mren = null; view.mpinFull = null; multiHome(); render(); return true; }
-    if (a === 'multiChip') { const id = el.dataset.id; if (multiGet(id)) { if (view.multi !== id) { if (view.mlBack !== id) multiSims.clear(); delete view.multiRes; } mlWarmOpen(id); view.mlBack = null; view.multi = id; view.pick = null; view.slip = false; view.open = true; view.diag = false; view.record = false; if (keyAny()) view.settings = false; settings.open = true; saveSettings(); } render(); return true; } // (1.67.0 (a): the head's "🎯 3/6" opens the list being read; m1, G7: "‹ 🎯" back from a game of it keeps its simulations — they are its own, and opening a game lets none go)
     if (a === 'multiRen') { const s = multiGet(view.multi); if (s) view.mren = { id: s.id, v: typeof s.name === 'string' ? s.name : '' }; render(); setTimeout(() => { try { const fi = ui && ui.body.querySelector('[data-mren]'); if (fi) fi.focus({ preventScroll: true }); } catch { /* as drawn */ } }, 0); return true; }
     if (a === 'multiMenu') { view.mlMenu = view.mlMenu === view.multi ? null : view.multi; render(); return true; } // (1.70.7 F17: the list's rarer controls, folded)
     if (a === 'multiRenNo') { view.mren = null; render(); return true; }
@@ -59022,7 +59092,7 @@ Answer with the JSON object described by the response format.`;
     phoneHomeOn = false; // (1.62.1: a game, no longer the button alone)
     cur.gameAt = 0; cur.key = `${hit.sport}:${hit.id}`; cur.gameId = hit.id; cur.sport = hit.sport; cur.path = path; cur.offPage = false;
     cur.watch = { id: hit.id, sport: hit.sport }; cur.game = null; cur.preds = emptyPreds(); cur.liveBox = cur.livePeriods = cur.liveTeamBox = cur.liveInjuries = null; cur.finalBoxFor = null; cur.boxAt = 0;
-    cur.data = null; cur.phase = 'idle'; view.settings = false; view.record = false; view.diag = false; view.board = false; view.pick = null; view.multi = null; view.slip = false; view.which = whichMem.get(cur.key) || null; view.userTab = false; view.tab = 'team'; view.riskOpen.clear(); view.plOpen.clear(); view.plShut = null; view.plAuto = null; view.genAll.clear(); view.lmode = null; view.lbAll.clear(); view.slotsOpen = false; view.workOpen = null; view.sameOpen.clear(); if (view.glOpen) { view.glOpen = false; glSig = ''; } // (1.51 — the user: the games list folds by itself once another game is chosen)
+    cur.data = null; cur.phase = 'idle'; view.settings = false; view.record = false; view.diag = false; view.board = false; view.pick = null; view.multi = null; view.slip = false; view.which = whichMem.get(cur.key) || null; view.userTab = false; view.tab = 'team'; view.riskOpen.clear(); view.plOpen.clear(); view.plShut = null; view.plAuto = null; view.genAll.clear(); view.lmode = null; view.lbAll.clear(); view.slotsOpen = view.gm = false; view.workOpen = null; view.sameOpen.clear(); if (view.glOpen) { view.glOpen = false; glSig = ''; } // (1.51 — the user: the games list folds by itself once another game is chosen)
     view.sgpMsg = null; view.sgpCopied = null; // (1.32: the combo builder's last message is the game's)
     view.find = ''; view.findDrawn = ''; clearTimeout(findT); if (ui && ui.findIn) ui.findIn.value = ''; // (1.30: the find box is per game)
     try { watchBarClose(); } catch { /* none */ } // (1.54: the watcher's bar is per game)
