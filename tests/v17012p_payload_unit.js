@@ -13,6 +13,7 @@
 // The machinery is tests/v1709_payload_unit.js's (copied). The clock is held still while the requests are made.
 //   node tests/v17012p_payload_unit.js   (RP_FILE=<another copy> compares that copy with 1.70.10)
 'use strict';
+const { TO1840 } = require('./_v1840'); // (1.84.0: the older build's prompt with the 13 sentences — tests/_v1840.js)
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
@@ -177,7 +178,7 @@ const blockOf = br => { const i = br.indexOf('\n# PERIOD SHARES ('); if (i < 0) 
   T('a. every basketball league\'s reviews named the section (" · PERIOD SHARES" once in a review\'s readings list); no other sport\'s did', () => [HOOPS4.every(sp => tallies[sp]?.review?.named > 0) && ['soccer', 'nhl', 'ncaaf', 'nfl'].every(sp => !tallies[sp]?.review?.named), Object.fromEntries(Object.entries(tallies).map(([k, v]) => [k, v.review]))]);
   // ================= e. the system prompts
   for (const n of ['READING_SYSTEM', 'PICKS_SYSTEM']) {
-    const a = V17011(load0([n], {}, { src: SRC })[n]), b = load0([n], {}, { src: BASE_SRC })[n]; // (1.70.12, the merge: 1.70.11's stretch put back — V17011)
+    const a = V17011(load0([n], {}, { src: SRC })[n]), b = TO1840(load0([n], {}, { src: BASE_SRC })[n]); // (1.70.12, the merge: 1.70.11's stretch put back — V17011)
     T(`e. ${n} byte for byte 1.70.10's`, () => [typeof a === 'string' && a.length > 1000 && a === b, at(a || '', b || '')]);
   }
   done();

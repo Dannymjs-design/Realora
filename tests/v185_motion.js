@@ -1,4 +1,4 @@
-// 1.85.0 — motion, in a browser with real touches: the real script on the preview's made-up NBA game, on a phone whose system asks for less motion (the
+// 1.84.1 — motion, in a browser with real touches: the real script on the preview's made-up NBA game, on a phone whose system asks for less motion (the
 // owner's does; 1.45: "fix it where it works even with that enabled"). After each tap what moves is read off the browser itself. Run: node tests/v185_motion.js
 // (RP_FILE=<another copy>: 1.83.2 moves nothing). Ends with "N checks, 0 wrong" and "errors []". Nothing here talks to Real.
 'use strict';
