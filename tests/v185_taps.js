@@ -9,11 +9,11 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
 (async () => {
   const B = await H.launch(); let S;
   try {
-    const g = FX.makeGame({ sport: 'nba', id: 880511, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0 });
-    S = await H.session(B, { device: 'phone', games: [g], store: { settings: { apiKey: 'sk-ant-test-stand-in', auto: true, dailyBudget: 30, open: true, deep: false, together: false, learnAuto: false, liveUpdates: false } }, speed: [
+    const g = FX.makeGame({ sport: 'nba', id: 880511, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0 }), g2 = FX.makeGame({ sport: 'nba', id: 880512, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0, deep: true });
+    S = await H.session(B, { device: 'phone', games: [g, g2], store: { settings: { apiKey: 'sk-ant-test-stand-in', auto: true, dailyBudget: 30, open: true, deep: false, together: false, learnAuto: false, liveUpdates: false } }, speed: [
       ['  function renderNow0() {', '  function renderNow0() { (window.__dr = window.__dr || []).push(Math.round(performance.now())); window.__ask = render;'] ] });
     await S.open(g, 0); await H.until(async () => !!S.store[`pred:nba:${g.id}`], 90000); g.phase = 'live'; await S.open(g, 70 * MIN); await H.until(() => H.has(S.page, '[data-tab="props"]'), 30000); await H.sleep(2500);
-    const c = S.page.context ? await S.page.context().newCDPSession(S.page) : await S.page.createCDPSession(), q = (f, a) => H.inRoot(S.page, f, a);
+    let c = S.page.context ? await S.page.context().newCDPSession(S.page) : await S.page.createCDPSession(); const q = (f, a) => H.inRoot(S.page, f, a);
     const touch = (type, p) => c.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
     const at = sel => q((r, s) => { const e = [...r.querySelectorAll(s)].find(x => x.getBoundingClientRect().height > 2); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }, sel);
     const ask = on => S.page.evaluate(v => { clearInterval(window.__iv); if (v) window.__iv = setInterval(() => window.__ask(), 100); }, on);
@@ -38,6 +38,11 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
       check(`6 a mouse: a draw asked for between the press and the lift, ${N} times: every one of them opens its tab (1.83.5: the click is lost, its button gone from under the pointer)`, ok === N, `${ok} of ${N}`); }
 
     { await H.sleep(300); const t = await now(); await S.page.evaluate(() => window.__ask()); check('5 nobody touching: a draw asked for is made at once, in the same task (guard)', await draws(t) === 1, await draws(t)); }
+
+    // (tests/v1712_sx.js: a line typed in the explorer, then a window pressed at once: the line was taken, the window not — the field's own change drew the page between the press and its click)
+    { const m = (type, p) => c.send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 }), st = () => q(r => [(r.querySelector('[data-sxl]') || {}).value, ((r.querySelector('[data-act="sxWin"].on') || { dataset: {} }).dataset.v)]), press = { mouse: async p => { await m('mousePressed', p); await H.sleep(60); await m('mouseReleased', p); }, finger: async p => { await touch('touchStart', p); await H.sleep(60); await touch('touchEnd'); } };
+      await S.open(g2, 0); await H.until(async () => !!S.store[`pred:nba:${g2.id}`], 90000); await H.sleep(2500); c = S.page.context ? await S.page.context().newCDPSession(S.page) : await S.page.createCDPSession(); await H.click(S.page, '[data-tab="props"]'); await H.until(() => H.has(S.page, '.sxn'), 20000); await H.sleep(400); await H.click(S.page, '.sxn'); await H.until(() => q(r => r.querySelectorAll('[data-sxp="ch"] .sxc rect').length > 9 && !!r.querySelector('[data-act="sxWin"][data-v="l20"]')), 30000); await H.sleep(2500);
+      for (const [by, v, w] of [['mouse', '3.5', 'l20'], ['finger', '6.5', 'l5']]) { const f = await at('[data-sxl]'); await press.mouse(f); await H.sleep(200); await q(r => r.querySelector('[data-sxl]').select()); await S.page.keyboard.type(v); await press[by](await at(`[data-act="sxWin"][data-v="${w}"]`)); await H.sleep(900); const o = await st(); check(`8 ${by}: a line typed (${v}), then ${w.toUpperCase()} pressed at once: both are taken`, o[0] === v && o[1] === w, o); } }
     errs.push(...S.errs);
   } catch (e) { errs.push(e.stack || String(e)); } finally { try { if (S) await S.close(); } catch { /* closed */ } await B.browser.close(); }
   console.log(`\n${checks} checks, ${wrong} wrong`); console.log('errors', JSON.stringify(errs)); process.exit(wrong || errs.length ? 1 : 0);
