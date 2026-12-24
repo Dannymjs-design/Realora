@@ -20,6 +20,7 @@
 // the guards pass there.
 //   node tests/v17011_payload_unit.js   (RP_FILE=<another copy> compares that copy with 1.70.10)
 'use strict';
+const { TO1820 } = require('./_v1820'); // (1.82.0: the older build's prompt with the 13 sentences — tests/_v1820.js)
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
@@ -153,7 +154,7 @@ const tallyTxt = t => Object.entries(t).map(([k, v]) => `${k} ${v.carrying + v.o
 
   // ================= a. READING_SYSTEM: the stretch removed once, nothing else
   {
-    const a = load0(['READING_SYSTEM'], {}, { src: SRC }).READING_SYSTEM, b = load0(['READING_SYSTEM'], {}, { src: BASE_SRC }).READING_SYSTEM;
+    const a = load0(['READING_SYSTEM'], {}, { src: SRC }).READING_SYSTEM, b = TO1820(load0(['READING_SYSTEM'], {}, { src: BASE_SRC }).READING_SYSTEM);
     T('(guard) a. 1.70.10\'s READING_SYSTEM has the old clause once', () => [typeof b === 'string' && count(b, OLD_B) === 1, (b || '').length]);
     T('a. READING_SYSTEM: the new clause once, the old one nowhere; the stretch put back at that one place gives 1.70.10\'s byte for byte', () => [typeof a === 'string' && count(a, NEW_B) === 1 && count(a, OLD_B) === 0 && a.split(NEW_B).join(OLD_B) === b && a.length === b.length - STRETCH.length, at(a || '', b || '')]);
     T(`a. "${PHRASE}" is nowhere in READING_SYSTEM`, () => [typeof a === 'string' && count(a, PHRASE) === 0, count(a, PHRASE)]);
