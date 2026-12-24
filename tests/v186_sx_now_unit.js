@@ -1,7 +1,7 @@
 const fs = require('fs'), path = require('path');
 const { load, check, done } = require('./_script'), FX = require('../tools/preview/fixtures.js');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8');
-/* 1.86.0 — tonight's bar for whichever game is on. The owner, Dec 24 2026: "isnt there supposed to be a current stat bar when game is live? i dont see it . make sure it shows on all filters , stats when a game is currently going on , i seen it in one of the screenshots u sent but i dont see it on the panel".
+/* 1.84.6 — tonight's bar for whichever game is on. The owner, Dec 24 2026: "isnt there supposed to be a current stat bar when game is live? i dont see it . make sure it shows on all filters , stats when a game is currently going on , i seen it in one of the screenshots u sent but i dont see it on the panel".
  * The bar was the game on screen's alone, and only once a reading had the panel read its box. Everything here runs on a clock of its own (no real waiting): the pages are opened, the minutes run, and every GET is counted. Tonight's game is made of a past made-up one, cut at a moment: its plays up to then, the box and the score
  * they add up to; every number is this file's own count from those plays. `RP_FILE=<another copy>` runs it against that copy (the script before it: nearly every check wrong). */
 const J = JSON.stringify, RD = Date, RCT = clearTimeout, T00 = RD.parse('2026-12-20T00:40:00Z'); let NOW = T00;

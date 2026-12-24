@@ -689,7 +689,7 @@ function soloAnswer(T0, pth, sea) {
   if (pth === `/teams/${SOLO.ufc.id}/sport/ufc/seasonfeed`) return ufcRows(T0);
   return undefined;
 }
-/** (1.86.0) Tonight's baskets of a deep NBA game in play that is made with nowPlays: each player's own line of the box as it stands, basket by basket over the time played, newest first, in Real's shape of a play (his points by quarter so far on it). Real's own answers carry them; every other scenario's game has none, as before. */
+/** (1.84.6) Tonight's baskets of a deep NBA game in play that is made with nowPlays: each player's own line of the box as it stands, basket by basket over the time played, newest first, in Real's shape of a play (his points by quarter so far on it). Real's own answers carry them; every other scenario's game has none, as before. */
 function nowPlays(fx) {
   const S = fx.S, r = rng(fx.id * 23 + 5), L = fx.live, gone = (L.period - 1) * S.len * 60 + S.len * 60 - L.min * 60 - L.sec, ev = [], n = (b, k, i = 0) => +String((b.statValues.find(v => v.label === k) || {}).value || 0).split('/')[i];
   for (const b of statsOf(fx).playerBoxScores) { const t3 = n(b, '3fg'), ft = n(b, 'fts'), two = Math.max(0, n(b, 'fg') - t3), put = (k, m) => ev.push({ t: Math.floor(r() * gone), b, k, m }); for (let i = 0; i < two; i++) put('jumper', 2); for (let i = 0; i < t3; i++) put('25\' three', 3); for (let i = 0; i < ft; i++) put('free throw', 1); }
@@ -704,11 +704,11 @@ function deepAnswer(games, full, pth) {
   { const s = soloAnswer(D[0].T0, pth, sea); if (s !== undefined) return s; } // (1.71.3)
   const side = (sp, id) => { for (const g of D) if (g.sport === sp) for (const t of [g.a, g.h]) if (t.id === +id) return { fx: g, t }; return null; };
   const pl = (sp, id) => { for (const g of D) if (g.sport === sp) { const p = g.players.find(x => x.id === +id); if (p) return { fx: g, p }; } return null; };
-  if ((m = /^\/games\/(\d+)\/sport\/nba\/feed$/.exec(pth))) { const g = D.find(x => x.id === +m[1] && x.nowPlays && x.phase === 'live'); if (g) return { game: gameOf(g), players: [], plays: nowPlays(g) }; } // (1.86.0)
+  if ((m = /^\/games\/(\d+)\/sport\/nba\/feed$/.exec(pth))) { const g = D.find(x => x.id === +m[1] && x.nowPlays && x.phase === 'live'); if (g) return { game: gameOf(g), players: [], plays: nowPlays(g) }; } // (1.84.6)
   if ((m = /^\/games\/(\d+)\/sport\/(\w+)\/(stats|feed|light)$/.exec(pth))) { const f = deepFind(D, m[1]); if (!f) return undefined; return m[3] === 'stats' ? deepStats(f.fx, f.pg) : m[3] === 'feed' ? deepFeed(f.fx, f.pg) : { game: f.pg }; }
   if ((m = /^\/players\/(\d+)\/sport\/(\w+)$/.exec(pth))) { const x = pl(m[2], m[1]); return x ? deepCard(x.fx, x.p) : undefined; }
   if ((m = /^\/players\/(\d+)\/sport\/(\w+)\/seasonfeed$/.exec(pth)) && q.has('limit')) { const x = pl(m[2], m[1]); return x ? deepLog(x.fx, x.p, sea) : undefined; }
-  if ((m = /^\/players\/(\d+)\/sport\/(\w+)\/plays\/recent$/.exec(pth))) { const x = pl(m[2], m[1]); if (x && x.fx.nowPlays && x.fx.phase === 'live') { const mine = nowPlays(x.fx).filter(y => y.primaryPlayerId === x.p.id), lim = +q.get('limit') || 20; return { plays: [...mine, ...deepOwn(x.fx, x.p, q).plays].slice(0, lim) }; } return x ? deepOwn(x.fx, x.p, q) : undefined; } // (1.73.0; 1.86.0: tonight's first)
+  if ((m = /^\/players\/(\d+)\/sport\/(\w+)\/plays\/recent$/.exec(pth))) { const x = pl(m[2], m[1]); if (x && x.fx.nowPlays && x.fx.phase === 'live') { const mine = nowPlays(x.fx).filter(y => y.primaryPlayerId === x.p.id), lim = +q.get('limit') || 20; return { plays: [...mine, ...deepOwn(x.fx, x.p, q).plays].slice(0, lim) }; } return x ? deepOwn(x.fx, x.p, q) : undefined; } // (1.73.0; 1.84.6: tonight's first)
   if ((m = /^\/teams\/(\d+)\/sport\/(\w+)\/(schedule|seasonfeed|players)$/.exec(pth))) {
     const x = side(m[2], m[1]); if (!x) { // (1.73.0: a side they have met — its season's numbers, for the matchup card of an opponent picked from the list)
       if (m[3] !== 'seasonfeed') return undefined; for (const g of D) { const t = g.sport === m[2] ? deepOpps(g).find(o => o.id === +m[1]) : null; if (t) return deepTeamFeed(g, t, sea); } return undefined; }

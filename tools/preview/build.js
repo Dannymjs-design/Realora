@@ -209,11 +209,11 @@ V('sx-split-tennis', 'sxsum', '🔍 (1.78.0) A match\'s total games: his and the
 V('sx-when-h2h', 'sxa', '🔍 (1.78.0) The same against one opponent: this season\'s games and last\'s, each named by its day.', true);
 V('sx-part-h2h', 'sxa', '🔍 (1.78.0) A 1st quarter against one opponent, the whole games of two seasons behind it, one of last season\'s tapped.', true);
 V('sx-hover', 'sxa', '🔍 (1.78.0) A bar under the mouse: the line over the chart says that game.', false);
-V('sx-now-home', 'hm', '🔍 (1.86.0) A player opened from the main screen while their game is on: the bar of tonight so far, the game not open on Real.', true);
-V('sx-now-1q', 'sxnow', '🔍 (1.86.0) The same with the 1st quarter picked, in the 3rd: tonight\'s own 1st quarter at the right end.', true);
-V('sx-now-4q', 'sxnow', '🔍 (1.86.0) …and the 4th, not begun: a dotted empty place with "to come" in it.', true);
-V('sx-now-h2h', 'sxnow', '🔍 (1.86.0) …and only the games against tonight\'s opponent: tonight\'s bar beside them.', true);
-V('sx-now-total', 'sxnow', '🔍 (1.86.0) A side\'s game total while it plays, the game not open on Real.', true);
+V('sx-now-home', 'hm', '🔍 (1.84.6) A player opened from the main screen while their game is on: the bar of tonight so far, the game not open on Real.', true);
+V('sx-now-1q', 'sxnow', '🔍 (1.84.6) The same with the 1st quarter picked, in the 3rd: tonight\'s own 1st quarter at the right end.', true);
+V('sx-now-4q', 'sxnow', '🔍 (1.84.6) …and the 4th, not begun: a dotted empty place with "to come" in it.', true);
+V('sx-now-h2h', 'sxnow', '🔍 (1.84.6) …and only the games against tonight\'s opponent: tonight\'s bar beside them.', true);
+V('sx-now-total', 'sxnow', '🔍 (1.84.6) A side\'s game total while it plays, the game not open on Real.', true);
 V('sx-saved', 'sxm', '🔍 (1.77.0) The first page with pages saved by the star: tonight\'s first.', true);
 V('sx-saved-page', 'sxm', '🔍 (1.77.0) A saved page opened again: the star says Saved.', true);
 V('sx-saved-pics', 'sxm', '🔍 (1.77.0) A saved Pictures page opened again, its chip with it: the head of that page, star and all.', true);
@@ -898,7 +898,7 @@ async function sxqScenario(B, device, part) {
   return S;
 }
 
-/** (1.86.0) The game that is on, another open on Real: an NBA game in the 3rd quarter, a hockey game before its start on screen. */
+/** (1.84.6) The game that is on, another open on Real: an NBA game in the 3rd quarter, a hockey game before its start on screen. */
 async function sxnowScenario(B, device) {
   const T = FX.TEAMS, nba = FX.makeGame({ sport: 'nba', id: 880431, away: T.nba[0], home: T.nba[1], T0: Math.round(Date.now() / MIN) * MIN - 85 * MIN, deep: true }), nhl = FX.makeGame({ sport: 'nhl', id: 880432, away: T.nhl[0], home: T.nhl[1], T0, deep: true }), at = Date.now() - 3600e3; nba.phase = 'live'; nba.nowPlays = 1;
   const p = nba.players.find(x => x.teamId === nba.h.id && x.position === 'G'), who = { p: { k: 'p', sp: 'nba', id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: nba.h.key, tid: String(nba.h.id), at }, t: { k: 't', sp: 'nba', id: String(nba.h.id), n: nba.h.name, key: nba.h.key, tid: String(nba.h.id), at } };
@@ -1157,7 +1157,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('sxq', device)) jobs.push([`the stat explorer's Pictures page (${device})`, () => sxqScenario(B, device)]); // (1.77.0)
     if (scenWanted('sxsum', device)) jobs.push([`the stat explorer's sums in their parts (${device})`, () => sxsumScenario(B, device)]); // (1.78.0)
     if (scenWanted('sxa', device)) jobs.push([`the stat explorer's moments, whole games, mouse and pictures (${device})`, () => sxaScenario(B, device)]); // (1.78.0)
-    if (scenWanted('sxnow', device)) jobs.push([`the stat explorer, their game on (${device})`, () => sxnowScenario(B, device)]); // (1.86.0)
+    if (scenWanted('sxnow', device)) jobs.push([`the stat explorer, their game on (${device})`, () => sxnowScenario(B, device)]); // (1.84.6)
     if (scenWanted('sxm', device)) jobs.push([`the stat explorer's old lines, star, changes and clash (${device})`, () => sxmScenario(B, device)]); // (1.77.0)
   }
   try { // (each scenario its own browser context, store and stand-in: JOBS of them side by side)
