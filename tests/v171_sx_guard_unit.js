@@ -2,21 +2,24 @@
 // changes to projections. Do NOT modify any projection math, READING_SYSTEM, PICKS_SYSTEM, READING_SCHEMA, PICKS_SCHEMA, collect()/brief()
 // model inputs, calibrate() learner, psApply(), fillAlts(), soccerAlts(), priceCheck(), flipCheck(), or track-record grading. Existing
 // unit/replay/backtest outputs must remain byte-for-byte identical."
-// This guard runs the same readings through this build and through 1.70.12 on main (83a2b52), the clock held still, a stand-in Claude
-// answering both the same, and checks:
+// This guard runs the same readings through this build, through this very build with the explorer cut out (tests/_sx.js — 1.79.0: its own
+// pricing changed the numbers on purpose, so "the explorer changes nothing" is read against the script without it, the tightest base there
+// is) and through 1.70.12 on main (83a2b52), the clock held still, a stand-in Claude answering all the same, and checks:
 //   a. READING_SYSTEM, PICKS_SYSTEM, READING_SCHEMA and PICKS_SCHEMA byte for byte 1.70.12's;
 //   b. every request a stand-in Claude is sent — the reading, the check (deep), the picks and the review, before the start and in play,
 //      standard and deep, run()'s in-game path (readingSteps) after a pre-game reading, and a seeded learner, for eight leagues — byte for
-//      byte 1.70.12's;
+//      byte what the script without the explorer sends; and 1.70.12's, but for 1.79.0's four approved wordings and, in play, the numbers of
+//      its one mask (tests/_v1790.js, eq13: a pre-game request's numbers may not move at all);
 //   c. the reading each path returns (askClaude's pred; readingSteps' saved record, its version field set aside) and every reading and
-//      learner record it stored, byte for byte 1.70.12's.
+//      learner record it stored, byte for byte those of the script without the explorer.
 // The machinery is tests/v17011_payload_unit.js's (copied).
-//   node tests/v171_sx_guard_unit.js   (RP_FILE=<another copy> compares that copy with 1.70.12)
+//   node tests/v171_sx_guard_unit.js   (RP_FILE=<another copy> compares that copy with itself without the explorer, and with 1.70.12)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
+const { noSx } = require('./_sx'), { eq13, liveGate, V1790 } = require('./_v1790');
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const BASE_REF = '83a2b52', BASE_SRC = gitShow(BASE_REF); // (1.70.12 on main — 1.70.11's 1a1a0cd before 1.71.0 was merged with 1.70.12)
@@ -123,16 +126,24 @@ const storeOf = st => Object.keys(st || {}).filter(k => /^(pred:|learn|r1:|scard
 
   // ================= b. / c.
   let nReq = 0, nRec = 0;
-  const cmp = async (nm, mk) => {
-    let X = null, Y = null;
-    try { X = await mk(SRC); Y = await mk(BASE_SRC); } catch (e) { check(`${nm}: the requests could be made`, false, String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); return; }
-    T(`b. ${nm}: every request to Claude byte for byte 1.70.12's`, () => {
-      if (X.sink.length !== Y.sink.length || X.sink.some((x, i) => x.k !== Y.sink[i].k)) return [false, [X.sink.map(x => x.k), Y.sink.map(x => x.k)]];
-      for (let i = 0; i < X.sink.length; i++) { const x = body(X.sink[i].body), y = body(Y.sink[i].body); if (x !== y) return [false, { kind: X.sink[i].k, ...at(x, y) }]; }
+  const CUT = noSx(SRC); // (null: a script with no explorer — 1.70.12 itself, run by RP_FILE)
+  T('(guard) the explorer is cut out whole: its engine and its page, nothing of it still called by what is left', () => [!CUT || (CUT.cut > 1000 && !CUT.left.length && !/\bsxSeries\b|\bsxDraw0?\(scroll\) \{/.test(CUT.src)), CUT && [CUT.cut, CUT.left]]);
+  const cmp = async (nm, mk, sport) => {
+    let X = null, Y = null, Z = null;
+    try { X = await mk(SRC); Y = await mk(BASE_SRC); Z = CUT ? await mk(CUT.src) : X; } catch (e) { check(`${nm}: the requests could be made`, false, String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); return; }
+    T(`b. ${nm}: every request to Claude byte for byte the one sent with the explorer cut out`, () => {
+      if (X.sink.length !== Z.sink.length || X.sink.some((x, i) => x.k !== Z.sink[i].k)) return [false, [X.sink.map(x => x.k), Z.sink.map(x => x.k)]];
+      for (let i = 0; i < X.sink.length; i++) { const x = body(X.sink[i].body), y = body(Z.sink[i].body); if (x !== y) return [false, { kind: X.sink[i].k, ...at(x, y) }]; }
       nReq += X.sink.length; return [X.sink.length > 0, X.sink.map(x => x.k).join(', ')];
     });
-    T(`c. ${nm}: the reading it returns and every record it stored byte for byte 1.70.12's`, () => {
-      const xr = noVer(X.pred || X.out || null), yr = noVer(Y.pred || Y.out || null);
+    T(`b. ${nm}: …and 1.70.12's, but for 1.79.0's approved wordings and, in play, the numbers its maths moves`, () => {
+      if (X.sink.length !== Y.sink.length || X.sink.some((x, i) => x.k !== Y.sink[i].k)) return [false, [X.sink.map(x => x.k), Y.sink.map(x => x.k)]];
+      const gate = liveGate();
+      for (let i = 0; i < X.sink.length; i++) { const x = V1790(body(X.sink[i].body), sport), y = body(Y.sink[i].body), live = gate(X.sink[i].k, y); if (!eq13(x, y, live)) return [false, { kind: X.sink[i].k, live, ...at(x, y) }]; }
+      return [X.sink.length > 0, X.sink.length];
+    });
+    T(`c. ${nm}: the reading it returns and every record it stored byte for byte those with the explorer cut out`, () => {
+      Y = Z; const xr = noVer(X.pred || X.out || null), yr = noVer(Y.pred || Y.out || null);
       if (xr !== yr) return [false, { what: 'returned', ...at(xr, yr) }];
       const xs = storeOf(X.store), ys = storeOf(Y.store);
       if (xs.length !== ys.length || xs.some((x, i) => x[0] !== ys[i][0])) return [false, [xs.map(x => x[0]), ys.map(x => x[0])]];
@@ -144,9 +155,9 @@ const storeOf = st => Object.keys(st || {}).filter(k => /^(pred:|learn|r1:|scard
   for (const sport of SPORTS) {
     for (const live of [false, true]) for (const deep of [false, true]) {
       const o = { live, deep, review: !live && !deep };
-      await cmp(`${sport} ${live ? 'in play' : 'pre-game'} ${deep ? 'deep' : 'standard'}${o.review ? ' + review' : ''}`, src => requests(src, sport, o));
+      await cmp(`${sport} ${live ? 'in play' : 'pre-game'} ${deep ? 'deep' : 'standard'}${o.review ? ' + review' : ''}`, src => requests(src, sport, o), sport);
     }
-    for (const o of [{ review: true }, { seed: 3 }]) await cmp(`${sport} ${o.seed ? `learner seeded by ${o.seed} graded readings, then an in-game update` : 'in-game update (readingSteps) after a pre-game reading, and its review'}`, src => stepsRun(src, sport, o));
+    for (const o of [{ review: true }, { seed: 3 }]) await cmp(`${sport} ${o.seed ? `learner seeded by ${o.seed} graded readings, then an in-game update` : 'in-game update (readingSteps) after a pre-game reading, and its review'}`, src => stepsRun(src, sport, o), sport);
   }
   console.log(`  compared: ${nReq} requests to Claude, ${nRec} readings and records`);
   T('(guard) the comparison compared requests and readings in every league', () => [nReq >= SPORTS.length * 6 && nRec >= SPORTS.length * 6 + 3 * SPORTS.length, [nReq, nRec]]);

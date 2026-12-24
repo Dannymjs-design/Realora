@@ -6,7 +6,7 @@
 // the dot moves with the projection. A range, never a chance: no % anywhere. Display only — the tracker prices every pick exactly as 1.28
 // did (checked against efdf6b7). Fixtures are shaped like Real's responses (NBA IND @ CLE as tests/v123_unit.js, NHL COL @ BOS as
 // tests/v122_unit.js, MLB NYY @ BOS, soccer ATA @ LEC as tests/look_unit.js).
-const { load, check, done } = require('./_script');
+const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n1790'), load = nrLoad(load17); // (1.79.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1790.js)
 const { gitShow, noHistory } = require('./_git'); // (1.70.0: a commit this checkout lacks fails in a shallow clone — tests/_git.js)
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -28,7 +28,7 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
 (async () => {
   const BASE = ['trackPick', 'trackHtml', 'tagBets', 'stampLive0', 'fracLeftRaw', 'cur'];
   // (1.63.13: soccer's rest learns from what the game shows after the reading — gameOpen, checked in v16313_unit.js; this comparison with an older version is made with it switched off, so it still shows nothing ELSE changed)
-  const SRC_NO_OPEN = (() => { const s0 = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), k = 'function gameOpen(expSince, goals, xgSince) {'; if (!s0.includes(k)) throw new Error('gameOpen not found'); const kp = '  function prdRatio(sport, what, which, wl, toEnd) {'; return s0.replace(k, `${k} return 1;`).replace(kp, `${kp} return 1;`); })(); // (1.70.12 (p): a basketball part's measured spread — prdRatio — taken out here as gameOpen is: tested in tests/v17012p_unit.js; everything else compared with 1.28 as before)
+  const SRC_NO_OPEN = (() => { const s0 = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), k = 'function gameOpen(expSince, goals, xgSince) {'; if (!s0.includes(k)) throw new Error('gameOpen not found'); const kp = '  function prdRatio(sport, what, which, wl, toEnd) {'; return require('./_xs').noOtRamp(require('./_xs').noMarK(s0)) /* (the review's fix round, B-3: the overtime's way in off, tests/v1790m2_unit.js 7d checks it) */.replace(k, `${k} return 1;`).replace(kp, `${kp} return 1;`); /* (1.79.0 XS: the margin's measured spread in play off too — tests/v1790xs_unit.js checks it) */ })(); // (1.70.12 (p): a basketball part's measured spread — prdRatio — taken out here as gameOpen is: tested in tests/v17012p_unit.js; everything else compared with 1.28 as before)
   const S = load([...BASE, 'tickAt', 'bandOf', 'bandTxt', 'bandHtml', 'gaugeHtml', 'gaugeScale', 'gaugeAt', 'tickCalm', 'poisQ', 'liveNumsHtml', 'topHtml', 'projNumHtml', 'CSS', 'popHtml'], { settings: { minConf: 60 } }, { src: SRC_NO_OPEN });
   const OLD = gitShow('efdf6b7');
   const O = OLD ? load(BASE, { settings: { minConf: 60 } }, { src: OLD }) : null;
@@ -249,14 +249,18 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
     // (1.69.0: 1.28's line with the clock in Real's form — h1 — and a margin in words — k1; the other side named from the reading's own names)
     const othOf = rec => who => { const A = rec?.names?.a?.[0], H = rec?.names?.h?.[0]; return who === A ? H : who === H ? A : ''; };
     const old169 = (h, rec) => mar169(clk169(d1(String(h))), othOf(rec));
+    // (1.79.0 (M1): a counted prop goes by its projection since — one "on track for" on the card and the Projections tab —, and a prop's nums
+    //  carry his minutes for the readout: tests/v1790m1_unit.js. A reading made before keeps the rate its confidence gave it, so the set is
+    //  priced here as such a reading's — ver —, and the new names are left out)
+    const as128 = a => { a.rec.ver = '1.28.0'; return a; };
     for (const [sport, set] of SETS) {
-      const a = set(S), b = set(O);
+      const a = as128(set(S)), b = set(O);
       for (let i = 0; i < a.picks.length; i++) {
         const [ta, isProp, label] = a.picks[i], tb = b.picks[i][0];
         // (1.70.1 (n)'s first build: an NHL margin's price from the walk's own end, at every point — by design (tests/v170n_unit.js): compared as the drift
         //  trigger prices it, without the walk; its card's words as before)
         const sa = S.trackPick(ta, isProp, a.rec, S.cur.game, S.cur.liveBox, sport === 'nhl' ? { noEn: true } : undefined), sb = O.trackPick(tb, isProp, b.rec, O.cur.game, O.cur.liveBox);
-        const nA = sa && sa.nums ? (({ spread, line, dir, tick, tickWhat, tot, bk, src, oth, ...r }) => r)(sa.nums) : null, nB = sb && sb.nums ? sb.nums : null; // (1.69.0 (k1): oth — a margin's other side, for its words; no price)
+        const nA = sa && sa.nums ? (({ spread, line, dir, tick, tickWhat, tot, bk, src, oth, ml, mlBy, nr, np, rc, aw, mw, ...r }) => r)(sa.nums) : null, nB = sb && sb.nums ? sb.nums : null; // (1.69.0 (k1): oth — a margin's other side, for its words; no price)
         // (1.70.1 (n): the NHL's noEn leaves out only the pull's walk and Real's notice — the 3rd by the game's state, the season's shape and
         //  the overtime a level end brings are the card's own and the drift trigger's both (by design: tests/v170n_unit.js) —, so an NHL line
         //  is compared by its kind of words and its numbers' names (nums.lvlCut, a function, left out as JSON leaves it), never its price: "(expected ~N more)" and " · overtime if it ends level"
@@ -271,12 +275,12 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
     }
     // (the two variants of the NBA set as well: a player fouled out, a settled line, the final)
     for (const o of [{ box: nbaBox(14, { pf: 6 }), gone: true }, { box: [pl(1, 'Pascal', 'Siakam', { min: 20, pts: 30, reb: 3, '3fg': '3/5' }), pl(2, 'Jarrett', 'Allen', { min: 18, pts: 10, reb: 7 })] }, { game: Gm(60, 70, 3, 2, 0) }]) {
-      const a = setNba(S, o), b = setNba(O, o);
+      const a = as128(setNba(S, o)), b = setNba(O, o);
       for (let i = 0; i < a.picks.length; i++) { const [ta, isProp, label] = a.picks[i]; if (o.gone && isProp) continue; /* (1.64.5: a player fouled out is settled in play on purpose — tests/v1645_den_unit.js) */ const sa = S.trackPick(ta, isProp, a.rec, S.cur.game, S.cur.liveBox), sb = O.trackPick(b.picks[i][0], isProp, b.rec, O.cur.game, O.cur.liveBox);
         if (Math.abs((sa?.p ?? 0) - (sb?.p ?? 0)) > 1e-12 || sa?.txt !== sb?.txt || strip(S.trackHtml(ta, isProp, a.rec)) !== old169(O.trackHtml(b.picks[i][0], isProp, b.rec), b.rec)) diff.push(['nba variant', label]); }
     }
     { // (the review's cases too: a player out hurt, baseball level in the 9th and the 10th)
-      for (const status of ['Out', 'Questionable']) { const a = setNba(S), b = setNba(O); const inj = [{ player: { firstName: 'Pascal', lastName: 'Siakam' }, status }]; S.cur.liveInjuries = inj; O.cur.liveInjuries = inj;
+      for (const status of ['Out', 'Questionable']) { const a = as128(setNba(S)), b = setNba(O); const inj = [{ player: { firstName: 'Pascal', lastName: 'Siakam' }, status }]; S.cur.liveInjuries = inj; O.cur.liveInjuries = inj;
         for (let i = 0; i < a.picks.length; i++) { const [ta, isProp, label] = a.picks[i], sa = S.trackPick(ta, isProp, a.rec, S.cur.game, S.cur.liveBox), sb = O.trackPick(b.picks[i][0], isProp, b.rec, O.cur.game, O.cur.liveBox);
           if (Math.abs((sa?.p ?? 0) - (sb?.p ?? 0)) > 1e-12 || sa?.txt !== sb?.txt || strip(S.trackHtml(ta, isProp, a.rec)) !== old169(O.trackHtml(b.picks[i][0], isProp, b.rec), b.rec)) diff.push([`nba ${status}`, label]); }
         S.cur.liveInjuries = null; O.cur.liveInjuries = null; }

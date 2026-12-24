@@ -28,7 +28,7 @@ const game = (sport, per, mm, ss, a, h, x = {}) => ({ id: 7705, sport, season: 2
 const rec0 = (sport, pa, ph, x = {}) => ({ at: Date.now() - 3 * 3600e3, ver: 'test', kind: 'pre', sport, label: 'AWY @ HOM', names: NM, frac: 1, fracRaw: 1, bar: 60, live: null,
   pred: { summary: 's', winner: { team: 'HOM', win_probability: 55 }, projected_points: { away: pa, home: ph }, team_picks: [], player_props: [], player_projections: [], poll_picks: [],
     period_points: [], team_stats: [], market_reads: [], key_factors: ['k'], risks: ['r'] }, ...x });
-const NAMES = ['cur', 'liveBase', 'hoopsModel', 'GT_HOOPS', 'HOOPS_PRE', 'gtHoops', 'GL_LEARN', 'GL_SAY', 'trackPick', 'scalpHtml', 'tagBets'];
+const NAMES = ['cur', 'liveBase', 'hoopsModel', 'GT_HOOPS', 'HOOPS_PRE', 'gtHoops', 'ANCH', 'GL_SAY', 'trackPick', 'scalpHtml', 'tagBets'];
 const SET = { settings: { minConf: 60, totalsHigh: true, learn: true, open: true } };
 const S = load(NAMES, SET);
 const O = OLD ? load(['cur', 'liveBase', 'hoopsModel', 'trackPick', 'tagBets'], SET, { src: OLD }) : null;
@@ -47,8 +47,11 @@ const recIn = () => rec0('ncaaw', 52, 86, { kind: 'live', frac: 370 / 2400, frac
   if (!OLD) noHistory(check, '0833cce', '§1 glLearn and hoopsModel\'s overtime lines against 1.70.4');
   else {
     const body = (src, from) => { const i = src.indexOf(from); return i < 0 ? null : src.slice(i, src.indexOf('\n  }\n', i)); };
-    T('(guard) §1 GL_LEARN and glLearn word for word 1.70.4\'s', () => { const l = s => (s.match(/\n  const GL_LEARN = [^\n]*/) || [])[0]; return [l(SRC) && l(SRC) === l(OLD) && body(SRC, '  function glLearn(') === body(OLD, '  function glLearn('), l(SRC)]; });
-    T('(guard) §1 hoopsModel\'s overtime lines word for word 1.70.4\'s', () => { const ls = s => s.split('\n').filter(x => /out\.pre\.final = |const ra = \(left \* expA|hoopsRest\(sc, expA, expH, share, el, M\)|pre: \{ a: expA, h: expH, T, otPts/.test(x) && !/\bgrid: true\b/.test(x)); /* (the 1.70.5 merge: football's gridModel writes its own `pre: { a: expA, h: expH, T, otPts, …` beside `grid: true` — not hoopsModel's) */ const a = ls(SRC), b = ls(OLD); return [a.length >= 4 && JSON.stringify(a) === JSON.stringify(b), a.length]; });
+    // (1.79.0, the owner's ruling 4: college's learning step refitted in the anchored form — GL_LEARN's 400 / 60 points are gone, the weights are
+    //  ANCH.tot's `rest`; tests/v1790m2_unit.js holds the form. What stays of this check: only the two college leagues learn)
+    T('§1 college alone learns its rest from the game: ANCH.tot has a `rest` for men\'s and women\'s college, none for the NBA or the WNBA; GL_LEARN is gone', () => { const a = S.ANCH && S.ANCH.tot; return [!!a && !!a.ncaam.rest && !!a.ncaaw.rest && !a.nba.rest && !a.wnba.rest && !/\n  const GL_LEARN = /.test(SRC), a]; });
+    // (1.79.0: the regulation step's own line — hoopsRest( … ) — left out: it reads the box now)
+    T('(guard) §1 hoopsModel\'s overtime lines word for word 1.70.4\'s', () => { const ls = s => s.split('\n').filter(x => /out\.pre\.final = |const ra = \(left \* expA|pre: \{ a: expA, h: expH, T, otPts/.test(x) && !/\bgrid: true\b/.test(x)); /* (the 1.70.5 merge: football's gridModel writes its own `pre: { a: expA, h: expH, T, otPts, …` beside `grid: true` — not hoopsModel's) */ const a = ls(SRC), b = ls(OLD); return [a.length >= 3 && JSON.stringify(a) === JSON.stringify(b), a.length]; });
   }
 }
 
@@ -67,7 +70,7 @@ for (const sp of ['ncaam', 'ncaaw']) {
 // ── §3 the NBA as 1.70.4 ──
 if (!O) noHistory(check, '0833cce', '§3 the NBA against 1.70.4');
 else {
-  const rec = rec0('nba', 110, 112);
+  const rec = rec0('nba', 110, 112), S = load(NAMES, SET, { src: require('./_xs').noMarK(SRC) }); // (1.79.0 XS: the margin's measured spread in play off — the one thing that moved the NBA's spreads since; the total's price is the same with it on: tests/v1790xs_unit.js)
   for (const [nm, g] of [['a 30-point rout, 6:00 left', game('nba', 4, 6, 0, 82, 112)], ['a close game, 3rd quarter', game('nba', 3, 6, 0, 80, 84)], ['a 25-point lead, 2:00 left', game('nba', 4, 2, 0, 90, 115)]]) {
     T(`(guard) §3 the NBA, ${nm}: liveBase the same as 1.70.4`, () => { const a = base(S, 'nba', g, rec), b = base(O, 'nba', g, rec); return [JSON.stringify(a) === JSON.stringify(b) && !a.gl, [rest(a), rest(b)]]; });
     for (const pk of [pick, { ...pick, pick: 'Over 190.5' }, { market: 'Point Spread', pick: 'HOM -20.5', team: 'HOM', counts: 'score', confidence: 70, reason: '' }]) {
@@ -80,8 +83,9 @@ else {
     // (1.70.8: the NBA's home edge is 1.5 where the margin is used — HOOPS_PRE.nba, tests/v1708_hoops_unit.js —, so the margin, the overtime
     //  points and the final they make move on purpose; every other figure — the sides, each side's points, the total, the projected score in
     //  play — stays 1.70.4's to the last digit)
-    const nba6 = /nba: \{ bM: 1, home: 1\.5 \}/.test(SRC), keep = m => { if (!nba6 || !m) return m; const x = JSON.parse(JSON.stringify(m)); for (const k of ['pre', 'live']) if (x[k]) { delete x[k].margin; delete x[k].otPts; delete x[k].final; } return x; };
-    T(`(guard) §3 the NBA's hoopsModel ${nm} the same as 1.70.4${nba6 ? ' (but its margin and overtime points — 1.70.8\'s home edge)' : ''}`, () => { const a = S.hoopsModel(d(), 'nba'), b = O.hoopsModel(d(), 'nba'); return [!!a && JSON.stringify(keep(a)) === JSON.stringify(keep(b)), a && a.pre]; });
+    const nba6 = /nba: \{ bM: 1, home: 1\.5 \}/.test(SRC), keep = m => { if (!nba6 || !m) return m; const x = JSON.parse(JSON.stringify(m)); for (const k of ['pre', 'live']) if (x[k]) { delete x[k].margin; delete x[k].otPts; delete x[k].final; }
+      delete x.pre.pace; if (x.live) for (const k of ['a', 'h', 'T', 'w', 'how']) delete x.live[k]; return x; }; // (1.79.0: `pace` is kept beside the points, and the projected score in play is the anchored one — hoopsRest, tests/v1790m2_unit.js; with no box here the pre-game rate over what is left, checked below)
+    T(`(guard) §3 the NBA's hoopsModel ${nm} the same as 1.70.4${nba6 ? ' (but its margin and overtime points — 1.70.8\'s home edge)' : ''}`, () => { const a = S.hoopsModel(d(), 'nba'), b = O.hoopsModel(d(), 'nba'); return [!!a && JSON.stringify(keep(a)) === JSON.stringify(keep(b)) && (!a.live || near(a.live.T, 106 + (1 - a.live.share) * a.pre.T, 1e-9)), a && a.pre]; });
   }
 }
 
@@ -93,7 +97,7 @@ else {
   // net: HOM (80 + 74)/2 = 77, AWY (70 + 66)/2 = 68 → 9 before the home edge
   T(`§4 men's college: the margin's scale on the sides' net (${mA && mA.pre.margin.toFixed(2)})`, () => [mA && mA.pre.margin > 9 + 3 + 1, mA && mA.pre]);
   T('(guard) §4 men\'s college: the total untouched', () => [mA && near(mA.pre.T, 77 + 68, 1e-9), mA && mA.pre]);
-  if (O) T('(guard) §4 women\'s college\'s hoopsModel the same as 1.70.4', () => { const a = S.hoopsModel(d('ncaaw'), 'ncaaw'), b = O.hoopsModel(d('ncaaw'), 'ncaaw'); return [!!a && JSON.stringify(a) === JSON.stringify(b), a && a.pre]; });
+  if (O) T('(guard) §4 women\'s college\'s hoopsModel the same as 1.70.4', () => { const a = S.hoopsModel(d('ncaaw'), 'ncaaw'), b = O.hoopsModel(d('ncaaw'), 'ncaaw'); if (a && a.pre) delete a.pre.pace; /* (1.79.0: kept beside the points) */ return [!!a && JSON.stringify(a) === JSON.stringify(b), a && a.pre]; });
 }
 
 // ── §5 other sports to the last digit ──

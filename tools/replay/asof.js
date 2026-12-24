@@ -23,7 +23,7 @@
 //   season 2027 —; the NHL, football and soccer's is the start year), and a last season's file is one year before this season's.
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
-const { bf } = require('./work'), SCHED = () => process.env.ASOF_SCHED || path.join(bf(), 'sched'); // (WORK/bf — the data stays outside the repository)
+const { bf: bf0 } = require('./work'); // (WORK/bf — the data stays outside the repository)
 const rdGz = f => { try { return JSON.parse(zlib.gunzipSync(fs.readFileSync(f)).toString('utf8')); } catch { return null; } };
 const MON = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
 const END_YEAR = new Set(['nba', 'wnba', 'ncaam', 'ncaaw']);
@@ -34,8 +34,10 @@ const schedGames = sch => (sch?.schedule?.sections || []).filter(sec => !/pre-?s
   .flatMap(sec => (sec.items || []).map(it => ({ ...it, _sec: sec.title }))).filter(it => it && it.type === 'game' && it.gameId && /final|closed|complete/i.test(it.status || '') && it.outcome);
 const allItems = sch => (sch?.schedule?.sections || []).flatMap(sec => (sec.items || []).map(it => ({ ...it, _sec: sec.title }))).filter(it => it && it.type === 'game');
 const caches = {};
-function asOf(sport) {
-  if (caches[sport]) return caches[sport];
+/** opts.bf: the backfill's folder (default WORK/bf, or BF) — one set of memos a folder and sport. */
+function asOf(sport, opts0 = {}) {
+  const BFD = opts0.bf ? path.resolve(opts0.bf) : bf0(), bf = () => BFD, SCHED = () => process.env.ASOF_SCHED || path.join(BFD, 'sched'), ck = `${BFD}|${sport}`;
+  if (caches[ck]) return caches[ck];
   // ---- the day lists
   const games = new Map(), byTeam = new Map();
   const dd = path.join(bf(), 'days', sport);
@@ -117,7 +119,7 @@ function asOf(sport) {
     return [...T.values()].map(r => ({ id: r.id, w: r.w, l: r.l, t: r.t, gf: r.gf, ga: r.ga, xg: r.nx === r.n ? +r.xg.toFixed(2) : null, xgc: r.nx === r.n ? +r.xgc.toFixed(2) : null })).sort((x, y) => (3 * y.w + y.t) - (3 * x.w + x.t) || (y.gf - y.ga) - (x.gf - x.ga));
   }
   const api = { sport, games, byTeam, game, rows, flRows, seasonAvg, tableOf, dated, schedRaw, boxOf, etDay };
-  caches[sport] = api; return api;
+  caches[ck] = api; return api;
 }
 module.exports = { asOf, schedGames, etDay };
 if (require.main === module) { // node asof.js <sport> <gameId>: both sides' rows

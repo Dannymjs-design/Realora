@@ -17,6 +17,7 @@ process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
+const { V1790, eq13, liveGate } = require('./_v1790'); // (1.79.0: eq13 — a reading made in play and what follows it compared on the listed places' numbers, tests/_v1790.js's one mask, everything else and every pre-game request byte for byte; the owner's four approved wording items put back — tests/v1790_payload_unit.js asserts each)
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const BASE_REF = 'dce1821', BASE_SRC = gitShow(BASE_REF); // (1.70.10 on main)
@@ -110,7 +111,7 @@ async function stepsRun(src, sport, o = {}) {
  * for every sport — tests/v17011_payload_unit.js holds that change). Put back here, the one place, before anything is compared — so this test
  * keeps meaning what it means: the period block, line and name against 1.70.10, nothing else. (tests/v17012_payload_unit.js holds the two together.) */
 const V17011 = t => String(t).split("HOME & ROAD SCORING (a nudge on SCORING MODEL's team totals — never their start)").join("HOME & ROAD SCORING (a nudge on SCORING MODEL's team totals, which already hold the league's home edge — never their start)");
-const body = b => V17011(JSON.stringify(b));
+const body = b => V1790(V17011(JSON.stringify(b)));
 const at = (x, y) => { let i = 0; while (i < x.length && x[i] === y[i]) i++; return { here: x.slice(Math.max(0, i - 80), i + 160), there: y.slice(Math.max(0, i - 80), i + 160) }; };
 /* the two pieces, as they sit in a request's JSON body */
 const BLOCK_RE = /\\n\\n# PERIOD SHARES \(basketball[\s\S]*?(?=\\n\\n# |\\n# |"|$)/g, LINE_RE = /\\n\\n# PERIOD SPREADS \(basketball[\s\S]*?(?=\\n\\n|")/g;
@@ -119,10 +120,11 @@ const strip = x => x.replace(BLOCK_RE, '').replace(LINE_RE, '').split(NAMED).joi
 const HOOPS4 = ['ncaam', 'nba', 'wnba', 'ncaaw'];
 const same = (X, Y, sport, tally) => {
   if (X.length !== Y.length || X.some((x, i) => x.k !== Y[i].k)) return [false, { kinds: [X.map(x => x.k), Y.map(x => x.k)] }];
+  const gate = liveGate();
   for (let i = 0; i < X.length; i++) {
-    const x = body(X[i].body), y = body(Y[i].body), nb = (x.match(BLOCK_RE) || []).length, nl = (x.match(LINE_RE) || []).length, brief = y.includes('# SCORING MODEL') || y.includes('# LIVE NOW') || y.includes('Before tip:');
+    const x = body(X[i].body), y = body(Y[i].body), live = gate(X[i].k, y), nb = (x.match(BLOCK_RE) || []).length, nl = (x.match(LINE_RE) || []).length, brief = y.includes('# SCORING MODEL') || y.includes('# LIVE NOW') || y.includes('Before tip:');
     const t = (tally[X[i].k] ||= { block: 0, line: 0, n: 0 }); t.n++; t.block += nb; t.line += nl;
-    if (!HOOPS4.includes(sport)) { if (nb || nl || x !== y) return [false, { kind: X[i].k, nb, nl, ...at(x, y) }]; continue; }
+    if (!HOOPS4.includes(sport)) { if (nb || nl || !eq13(x, y, live)) return [false, { kind: X[i].k, nb, nl, ...at(x, y) }]; continue; }
     if (X[i].k === 'picks' && nl !== 1) return [false, { kind: X[i].k, why: 'the picks step without its PERIOD SPREADS line once', nl }];
     if (X[i].k !== 'picks' && nl) return [false, { kind: X[i].k, why: 'the picks line in another request', nl }];
     if (y.includes('# SCORING MODEL') && nb !== 1) return [false, { kind: X[i].k, why: 'a request with the briefing without PERIOD SHARES once', nb }];
@@ -130,9 +132,9 @@ const same = (X, Y, sport, tally) => {
     if (X[i].k === 'review') { // (the lead's ruling, item 4: a basketball review differs from 1.70.10's by " · PERIOD SHARES" in its readings list and nothing else)
       const want = y.includes('THE READINGS IT WAS MADE FROM') && /SCORING MODEL ·/.test(y) ? 1 : 0, got = count(x, NAMED);
       t.named = (t.named || 0) + got;
-      if (got !== want || nb || nl || x.split(NAMED).join('') !== y) return [false, { kind: 'review', why: 'a review must differ by " · PERIOD SHARES" once (where it lists the readings) and nothing else', want, got, nb, nl }];
+      if (got !== want || nb || nl || !eq13(x.split(NAMED).join(''), y, live)) return [false, { kind: 'review', why: 'a review must differ by " · PERIOD SHARES" once (where it lists the readings) and nothing else', want, got, nb, nl }];
     }
-    if (strip(x) !== y) return [false, { kind: X[i].k, brief, ...at(strip(x), y) }];
+    if (!eq13(strip(x), y, live)) return [false, { kind: X[i].k, brief, ...at(strip(x), y) }];
   }
   return [true, X.map(x => x.k).join(', ')];
 };

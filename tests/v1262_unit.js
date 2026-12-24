@@ -19,7 +19,8 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
   const nrec = { sport: 'nba', names: { a: ['IND', 'Pacers'], h: ['CLE', 'Cavaliers'] }, frac: 0.5, fracRaw: 0.5, live: { away: 50, home: 55 }, pred: { projected_points: { away: 104, home: 110 } } };
   S.cur.liveTeamBox = [{ teamId: 1, statValues: sv({ fts: '12/16' }) }, { teamId: 2, statValues: sv({ fts: '10/12' }) }];
   const ft = S.trackPick({ market: 'IND Free Throws Made', pick: 'Over 20.5', confidence: 55 }, false, nrec, ng, []);
-  check('NBA team free throws made: priced from the typical count (12 at the half, ~8.8 more for one side)', !!ft && /12 free throws so far/.test(ft.txt) && /expected ~8\.8 more/.test(ft.txt), ft && ft.txt);
+  // (1.79.0 (M3): the no-number fallback — the usual count, measured (37 a game) — 18.5 × ½ = 9.3; it was 35 / 2 × ½ = 8.8)
+  check('NBA team free throws made: priced from the typical count (12 at the half, ~9.3 more for one side), and flagged as one', !!ft && /12 free throws so far/.test(ft.txt) && /expected ~9\.3 more/.test(ft.txt) && ft.nums?.fb === 'typ', ft && [ft.txt, ft.nums?.fb]);
   const pct = S.trackPick({ market: 'IND Free Throw Percentage', pick: 'Over 75.5', confidence: 55 }, false, nrec, ng, []), att = S.trackPick({ market: 'Free Throw Attempts', pick: 'Over 40.5', confidence: 55 }, false, nrec, ng, []);
   check('…free-throw percentage isn\'t the made count Real\'s box gives: not tracked (review of 1.26.2)', pct === null, pct && pct.txt);
   // (1.69.0 (c): the attempts are the second number of Real's made / tried column — 16 + 12 tried — so they are followed now; before,
@@ -35,12 +36,14 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
   const hg = { id: 3, sport: 'nhl', status: 'inprogress', awayTeamId: 5, homeTeamId: 6, awayTeam: { key: 'NYR', name: 'Rangers' }, homeTeam: { key: 'BOS', name: 'Bruins' }, awayTeamScore: 1, homeTeamScore: 0, period: 2, periodName: '2nd', timeRemainingMinutes: 20, timeRemainingSeconds: 0 };
   S.cur.liveTeamBox = [{ teamId: 5, statValues: sv({ sog: 9, gva: 3 }) }, { teamId: 6, statValues: sv({ sog: 6, gva: 1 }) }];
   const sog = S.trackPick({ market: 'BOS Shots on Goal', pick: 'Over 26.5', confidence: 55 }, false, { sport: 'nhl', names: { a: ['NYR', 'Rangers'], h: ['BOS', 'Bruins'] }, frac: 0.67, fracRaw: 0.67, live: { away: 1, home: 0 }, pred: { projected_points: { away: 3, home: 3 } } }, hg, []);
-  check('NHL team shots on goal: the typical 58 a game is found now (BOS 6 after 20 minutes: ~19 more, not the pace\'s 12)', !!sog && /expected ~19\.3 more/.test(sog.txt), sog && sog.txt);
-  // a number with no typical count at all: the pace only from a real count, never in overtime
+  // (1.79.0 (M3): the usual 54 measured: 27 × ⅔ = 18.0; it was 58 / 2 × ⅔ = 19.3)
+  check('NHL team shots on goal: the typical count of a game is found (BOS 6 after 20 minutes: ~18 more, not the pace\'s 12)', !!sog && /expected ~18\.0 more/.test(sog.txt), sog && sog.txt);
+  // a number with no typical count at all: this game's own rate, only from a real count, never in overtime (1.79.0 (M3): never this side's
+  // pace alone — pulled toward the two sides' together: (6 + 6 × 9) / 6.5 × ½ = 4.6 —, flagged, and priced as wide as so little says; it was 6 / ½ × ½ = 6.0)
   const sg = { ...game, period: 2, timeRemainingMinutes: 45 }, srec = rec;
   S.cur.liveTeamBox = [{ teamId: 10, statValues: sv({ blks: 6 }) }, { teamId: 20, statValues: sv({ blks: 3 }) }];
   const b6 = S.trackPick({ market: 'ATM Blocked Shots', pick: 'Over 9.5', confidence: 55 }, false, srec, sg, []), b3 = S.trackPick({ market: 'BAR Blocked Shots', pick: 'Over 4.5', confidence: 55 }, false, srec, sg, []);
-  check('…no typical count at all: this game\'s pace once the count is a real rate (ATM 6 blocked shots at the half: ~6 more); a count of 3 is no rate — not priced, never "nothing more to come" (review of 1.26.2)', !!b6 && /expected ~6\.0 more/.test(b6.txt) && b3 === null, [b6 && b6.txt, b3 && b3.txt]);
+  check('…no typical count at all: this game\'s own rate once the count is a real one (ATM 6 blocked shots at the half, BAR 3: ~4.6 more, flagged "own"); a count of 3 is no rate — not priced, never "nothing more to come" (review of 1.26.2)', !!b6 && /expected ~4\.6 more/.test(b6.txt) && b6.nums?.fb === 'own' && b3 === null, [b6 && b6.txt, b3 && b3.txt]);
   // a team pick that still can't be read: the log says what the live box held
   const S2 = load(['auditPred', 'diag', 'cur'], { settings: { totalsHigh: false, minConf: 60 } });
   const T = (market, pick, confidence) => ({ market, pick, confidence, reason: 'r', against: 'a' });
