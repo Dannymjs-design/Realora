@@ -45345,7 +45345,7 @@ Answer with the JSON object described by the response format.`;
     let L = []; try { L = gv(SX_SV_KEY, []); } catch { L = []; }
     return (Array.isArray(L) ? L : []).filter(x => x && (x.k === 'p' || x.k === 't') && SX_SPN[x.sp] && x.id != null && x.n && x.q && typeof x.q === 'object').slice(0, SX_SV_MAX * 2).map(x => { const q = {}; for (const k of SX_SV_Q) { const v = k === 'wo' || k === 'wo2' ? sxSvWo(x.q[k]) : k === 'pch' ? sxSvCh(x.q[k]) : x.q[k]; if (v != null) q[k] = v; } sxPcIn(x); return sxSvOld({ ...x, id: String(x.id), q }); });
   }
-  /** (1.83.9) A page kept before 1.83.6, when no side was asked: its side is the one it was kept on, in its own words then ("Over 26.5 PTS") — the number's Over or Under, yes, that side to cover or to win (the only one such a page had) —, never none. One kept with no side since says so itself (ns). */
+  /** (1.84.1) A page kept before 1.83.6, when no side was asked: its side is the one it was kept on, in its own words then ("Over 26.5 PTS") — the number's Over or Under, yes, that side to cover or to win (the only one such a page had) —, never none. One kept with no side since says so itself (ns). */
   let sxSvOldN = 0; function sxSvOld(x) {
     const q = x.q; if (x.sd != null || x.ns || q.pg || q.lh || q.stat == null || !/^[ou]$/.test(q.side)) return x; try {
       const T = x.k === 't', S = sxStatBy(x.sp, x.k, T ? q.lens || 'for' : null, q.stat, x.pos || ''); if (!S || S.key !== q.stat) return x; const W = String(x.w || '').split(', '), cw = q.cw && q.cw !== 'full' ? 1 : 0, kind = S.kind === 'bin' || S.kind === 'spread' ? S.kind : 'n';
