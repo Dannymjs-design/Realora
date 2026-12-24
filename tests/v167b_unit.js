@@ -189,7 +189,7 @@ const listOf = (id, games, extra = {}) => ({ id, made: NOW - 1000, games, ...ext
       const doc = { hidden: true, title: '' }, st = storeOf({ settings: { alerts: true } }), S = L0(st, { doc });
       tryV(() => S.multiPut(listOf('m8', [gOf('nba'), gOf('nhl')], { name: 'Late' })));
       const ok = has(S, 'mxReadDone') ? S.mxReadDone('multi:m8') : false;
-      check('§8 the list read (⚙ Desktop alerts on, Real\'s tab behind): "Late: 2 of 2 games read — best pick …", once', ok === true && sent.length === 1 && sent[0].title === 'Real Predictor — games list read' && /^Late: 2 of 2 games read — best pick [^\n]+\(\d+%\)/.test(sent[0].text) && S.mxReadDone('multi:m8') === false && sent.length === 1, sent.map(x => x.text));
+      check('§8 the list read (⚙ Desktop alerts on, Real\'s tab behind): "Late: 2 of 2 games read — best pick …", once', ok === true && sent.length === 1 && sent[0].title === 'Realora — games list read' && /^Late: 2 of 2 games read — best pick [^\n]+\(\d+%\)/.test(sent[0].text) && S.mxReadDone('multi:m8') === false && sent.length === 1, sent.map(x => x.text)); // (1.81.0: the owner: "change panel name to Realora")
       // one leg from winning / a leg lost: the nba game final (settled), the nhl one not
       const s = S.multiGet('m8'), games = S.multiGames(s), legs0 = S.multiLegs(games[0].rec, 0, T), legs1 = S.multiLegs(games[1].rec, 1, T);
       const won = legs0[0], lost = legs0[1], open = legs1[0];

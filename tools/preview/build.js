@@ -17,7 +17,7 @@
 //   node tools/preview/build.js [--only=view,view…] [--out=dir] [--phone | --desktop] [--jobs=4] [--audit] [--first-list] [--long-start] [--list [--json]]
 'use strict';
 const fs = require('fs'), path = require('path');
-const H = require('./harness.js'), FX = require('./fixtures.js'), A = require('./audit.js');
+const H = require('./harness.js'), FX = require('./fixtures.js'), A = require('./audit.js'), EV = require('./evening.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const args = process.argv.slice(2), opt = k => { const a = args.find(x => x === `--${k}` || x.startsWith(`--${k}=`)); return a == null ? null : a.includes('=') ? a.slice(a.indexOf('=') + 1) : true; };
@@ -219,6 +219,52 @@ V('sx-clash-nfl', 'sxm', '🔍 (1.77.0) The same for an NFL side.', true);
 V('sx-clash-soccer', 'sxm', '🔍 (1.77.0) The same for a soccer side.', true);
 V('sx-clash-college', 'sxm', '🔍 (1.77.0) The same for a men\'s college side: Real ranks over three hundred.', true);
 V('sx-clash-stats', 'sxm', '🔍 (1.77.0) The clash on a side\'s Stats page.', true);
+// (1.81.0) the folded panel's button: in a stand-in for Real's side bar on a computer (harness.js, S.rail), round on a phone
+V('find-empty', 'fnd', '(1.81.0) 🔍 with nothing typed: examples from this tab\'s names, tonight\'s games, the saved faces, the last looked at.', true);
+V('find-typing', 'fnd', '(1.81.0) A name, a stat and an opponent typed: the chips, the first name as a card with its last ten, the other rows.', true);
+V('find-team', 'fnd', '(1.81.0) A side, a side of the line and the line: the game\'s total.', true);
+V('find-part', 'fnd', '(1.81.0) A typing slip, a line, a half and a venue at once; a word nothing fits underlined.', true);
+V('find-none', 'fnd', '(1.81.0) Nobody by that name: what was looked through, the button that asks Real, the closest names.', true);
+V('find-real', 'fnd', '(1.81.0) The same after that button: Real\'s rows under their own line.', true);
+V('find-own', 'fnd', '(1.81.0) A word of his own for a player, kept after he picked them for it on the screen that asked.', true);
+V('find-ask', 'fnd', '(1.81.0) Nobody by that name anywhere: the screen that asks whose word it is.', true);
+V('find-game', 'fnd', '(1.81.0) Two sides and a line: tonight\'s total, their meetings under it.', true);
+V('find-left', 'fnd', '(1.81.0) Words that can\'t be had: each named with why.', true);
+V('find-wide', 'fnd', '(1.81.0) The same search on a panel 780 px wide: the chart of the row under the pointer at the right.', false);
+V('sched-played', 'sch', '(1.81.0) The schedule over a player\'s page: every game played against the line in hand, what rest and home did to it, tonight\'s game on top.', true);
+V('sched-coming', 'sch', '(1.81.0) A side\'s schedule, what is to come: each opponent with what the earlier meetings came to.', true);
+V('sched-err', 'sch', '(1.81.0) The schedule where Real didn\'t give the side\'s list: Played.', true);
+V('sched-err-coming', 'sch', '(1.81.0) The same on Coming: no number on the tab, the one game known.', true);
+V('sched-years', 'sch', '(1.81.0) A list over two years, last season\'s games under this one\'s: each month with its year.', true);
+V('sched-head', 'sch', '(1.81.0) A side\'s head with the calendar and the star beside the name and the switch under them, three wide keys.', true);
+V('sched-wide', 'sch', '(1.81.0) The schedule on a panel 780 px wide: the button with its word, the sheet at the right.', false);
+V('icon-idle', 'icn', '(1.81.0) The panel folded, nothing to say: on a computer one more item in Real\'s side bar, on a phone a round button.', true);
+V('icon-reading', 'icn', '(1.81.0) The same while a reading is made: a ring filled by its step.', true);
+V('icon-ready', 'icn', '(1.81.0) A reading is in: a blue dot until the panel is opened.', true);
+V('icon-open', 'icn', '(1.81.0) The panel open: the button in Real\'s main colour.', false);
+V('icon-live', 'icn', '(1.81.0) The game in play: a green dot; under the mouse the score and the top line, on a phone the top line\'s chance now.', true);
+V('icon-alert', 'icn', '(1.81.0) An alert while folded: an amber dot and its words under the mouse, on a phone a count.', true);
+V('icon-light', 'icn', '(1.81.0) The same in Real\'s light theme: every colour read from Real\'s page.', false);
+V('icon-noroom', 'icn', '(1.81.0) A window too low for one more item: the folded head on the page, as before.', false);
+// (1.81.0) the main screen (Tonight), on the made-up evening (evening.js): opened by the folded button on a page of Real's with no game
+V('home-tonight', 'hm', '(1.81.0) The main screen an hour before the first game: the day, the sports, the next games, what is different tonight, his saved lines, the lines.', true);
+V('home-lines', 'hm', '(1.81.0) The same, further down: the lines game by game, those on a long run folded to a count.', true);
+V('home-combo', 'hm', '(1.81.0) The same, further down: today\'s combo by plain counting, who is out, the teams.', true);
+V('home-live', 'hm', '(1.81.0) Games on: the scores, his saved lines in play with what each has and needs, the lines in play.', true);
+V('home-filter', 'hm', '(1.81.0) The filter open: who, the order, the stat, long runs.', true);
+V('home-long', 'hm', '(1.81.0) "Long runs" picked: those lines alone, what stands behind each, and the count of whether such runs lasted.', true);
+V('home-game', 'hm', '(1.81.0) One game picked: its two sides and all their lines.', true);
+V('home-quiet', 'hm', '(1.81.0) A day with no game: his saved lines\' next games, last night, when the next games are.', true);
+V('home-search', 'hm', '(1.81.0) The field tapped: tonight\'s games off the same list, the saved pages.', true);
+V('home-behind', 'hm', '(1.81.0) A line on a long run opened: the chart\'s page says it is one, and what was behind it.', true);
+V('home-wide', 'hm', '(1.81.0) The main screen at 780 px, in two columns.', false);
+V('home-began', 'hm', '(1.81.0) Two games began while it stood open: nothing moved; a line in the head, "2 games on · show", is his to tap.', true);
+V('home-told', 'hm', '(1.81.0) What was told while the panel was folded, a line each at its top: a reading that is in, an alert; × puts one away.', true);
+V('home-results', 'hm', '(1.81.0) The night over: the final tiles, his saved lines with what each came to and the side it fell.', true);
+V('home-results-combo', 'hm', '(1.81.0) The same, further down: the combo\'s legs with their numbers.', true);
+V('home-last', 'hm', '(1.81.0) The next morning: Last night, each saved line and each leg of the combo with its number and side.', true);
+V('edge-settings', 'edg', '(1.81.0) ⚙: the ★ lines sent to the owner\'s own server for alerts on their phone — the switch, what is sent, where it stands.', true);
+V('edge-stars', 'edg', '(1.81.0) "Your bets on this game" with a line that server can\'t count, and how many are on the phone.', true);
 
 if (opt('list') && opt('json')) { console.log(JSON.stringify(VIEWS)); process.exit(0); }
 if (opt('list')) { for (const v of VIEWS) console.log(`${v.name.padEnd(22)} ${v.phone ? 'desktop + phone' : 'desktop        '}  ${v.desc}`); process.exit(0); }
@@ -243,15 +289,18 @@ const serialize = page => page.evaluate(() => {
   const wrap = r.querySelector('.wrap');
   // (the second panel, ⧉, is its own host with the same stylesheet: written beside the first when it is open)
   const h2 = document.getElementById('real-predictor-2'), r2 = h2 && h2.shadowRoot, html2 = r2 ? [...r2.childNodes].filter(n => n.nodeName !== 'STYLE').map(n => n.outerHTML || '').join('') : '';
-  return { css, html, html2, wrapClass: wrap ? wrap.className : '', text: (wrap ? wrap.innerText : '').replace(/\s+/g, ' ').trim() };
+  // (1.81.0: the panel's button in the side bar — its own host too: the bar as drawn, the button's own markup and stylesheet in its place)
+  const hb = document.getElementById('real-predictor-button'), rb = hb && hb.shadowRoot, bar = document.getElementById('bd-rail'); let rail = '', railCss = '';
+  if (bar) { const c = bar.cloneNode(true), k = c.querySelector('#real-predictor-button'); if (k && rb) { k.innerHTML = [...rb.childNodes].filter(n => n.nodeName !== 'STYLE').map(n => n.outerHTML || '').join(''); railCss = [...rb.querySelectorAll('style')].map(s => s.textContent).join('\n'); } rail = `<style>html,body{background:${getComputedStyle(document.body).backgroundColor}!important}#bd-rail{position:absolute!important;left:${bar.getBoundingClientRect().left}px;top:0;height:${bar.getBoundingClientRect().height}px}</style>${c.outerHTML}`; }
+  return { css, html, html2, rail, railCss, wrapClass: wrap ? wrap.className : '', text: (wrap ? wrap.innerText : '').replace(/\s+/g, ' ').trim() };
 });
 function standalone(view, device, ser, fx) {
   const css = ser.css.replace(/:host\b/g, '.rp-host'), pic = h => h.replace(new RegExp(FX.FACE_RE.source, 'g'), u => `data:image/svg+xml,${encodeURIComponent(FX.faceOf(u))}`); // (1.78.0: a snapshot asks nobody for a picture)
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Real Predictor preview — ${H.esc(view.name)}${device === 'phone' ? ' (phone)' : ''}</title>
+<title>Realora preview — ${H.esc(view.name)}${device === 'phone' ? ' (phone)' : ''}</title>
 <!--
-  Real Predictor — panel preview: "${H.esc(view.name)}" (${device}). ${H.esc(view.desc)}
+  Realora — panel preview: "${H.esc(view.name)}" (${device}). ${H.esc(view.desc)}
   A SNAPSHOT, built by tools/preview/build.js: the panel's own markup serialized from its shadow root at that moment, with the script's
   CSS constant exactly as the page had it. Made-up games and a stand-in Claude; no JavaScript here — clocks don't tick, nothing reacts to a
   hover or a tap, and a list scrolled in the live page shows from its top here.
@@ -262,8 +311,8 @@ function standalone(view, device, ser, fx) {
 -->
 <style>${H.BACKDROP_CSS}</style>
 <style>/* real-predictor.user.js — the CSS constant (:host → .rp-host) */
-${css}</style>
-</head><body>
+${css}</style>${ser.railCss ? `\n<style>/* the button's own stylesheet (:host → its element) */\n#real-predictor-button{${ser.railCss.replace(/:host\b/g, '&')}}</style>` : ''}
+</head><body>${ser.rail || ''}
 ${H.backdropHtml(H.esc(fx ? fx.a.key : 'AWAY'), H.esc(fx ? fx.h.key : 'HOME'))}
 <div class="rp-host" id="real-predictor">${pic(ser.html)}</div>${ser.html2 ? `\n<div class="rp-host" id="real-predictor-2">${pic(ser.html2)}</div>` : ''}
 </body></html>
@@ -283,7 +332,7 @@ async function capture(S, name, o = {}) {
   if (!ser) { console.log(`   ✗ ${name} (${device}): the panel was not on the page`); manifest.push({ name, device, missing: true }); return; }
   const png = fileName(name, device, 'png'), html = fileName(name, device, 'html');
   await page.screenshot({ path: path.join(OUT, png) });
-  fs.writeFileSync(path.join(OUT, html), standalone(view, device, ser, S.screen));
+  { const h = standalone(view, device, ser, S.screen); fs.writeFileSync(path.join(OUT, html), S.evening ? S.evening.pics(h, p => `data:image/svg+xml,${encodeURIComponent(p)}`) : h); }
   if (AUDIT) { // (the live page as drawn, right after its capture — measured, nothing changed)
     try { audits.push({ view: name, device, area: view.area, m: await page.evaluate(A.measure, { hostId: o.auditHost || 'real-predictor' }) }); }
     catch (e) { audits.push({ view: name, device, area: view.area, m: { missing: true, error: String(e.message).slice(0, 200) } }); }
@@ -327,6 +376,103 @@ async function stabScenario(B, device) {
     await H.until(async () => /LIVE/.test(await H.text(S.page)), 30000); await H.sleep(4000);
     await tab(S, 'team'); await H.until(() => H.has(S.page, '.sldb[data-sldb$="|T"]:not(:empty)'), 30000);
     await capture(S, 'nba-live-settled', { wait: 800 });
+  } finally { await S.close(); }
+}
+/** (1.81.0) The folded panel's button, state by state. The script's own alerts need a line lost or late news: one is handed to the button here by the one name let out (__icHear). */
+async function icnScenario(B, device) {
+  const [a, h] = FX.TEAMS.nba, g = FX.makeGame({ sport: 'nba', id: 880110, away: a, home: h, T0 }), desk = device === 'desktop';
+  const S = await H.session(B, { device, games: [g], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } }, speed: [['  function icSaid(title, text) {', '  window.__icHear = (...x) => icHear(...x);\n  function icSaid(title, text) {']] });
+  const fold = async want => { const is = () => H.inRoot(S.page, r => getComputedStyle(r.querySelector('.body')).display !== 'none' && !r.querySelector('.wrap').classList.contains('icf')); if ((await is()) === want) return; await H.inRoot(S.page, r => { (r.querySelector('.head b') || r.querySelector('.head')).click(); return true; }); await H.sleep(500); }; // (want: open)
+  const over = on => (desk ? S.page.mouse.move(...(on ? [168, 478] : [900, 500])) : Promise.resolve()), box = () => S.page.evaluate(() => { const e = document.getElementById('real-predictor-button'); const b = e && e.getBoundingClientRect(); return b ? [b.x, b.y, b.width, b.height] : null; });
+  try {
+    if (desk) S.rail = 'dark';
+    S.stall = true; await S.open(g, 0); await H.until(() => H.inRoot(S.page, r => /Claude/.test((r.querySelector('.working') || {}).textContent || '')), 30000); await fold(false); if (desk) console.log(`   (the button's box: ${JSON.stringify(await box())})`);
+    await H.sleep(1500); await capture(S, 'icon-reading'); S.latency = 300; await S.release(); await H.until(async () => !!S.store['pred:nba:880110'], 90000); await H.sleep(2500); await capture(S, 'icon-ready');
+    await fold(true); await capture(S, 'icon-open'); await fold(false); await H.sleep(1200); await capture(S, 'icon-idle');
+    if (desk && wanted('icon-noroom', device)) { await S.page.setViewportSize({ width: 1440, height: 520 }); await H.sleep(1500); await capture(S, 'icon-noroom'); await S.page.setViewportSize({ width: 1440, height: 900 }); }
+    g.phase = 'live'; S.stall = true;
+    for (const [rail, live, alert] of desk ? [['dark', 'icon-live', 'icon-alert'], ['light', 'icon-light', '']] : [['', 'icon-live', 'icon-alert']]) {
+      if (!wanted(live, device) && !(alert && wanted(alert, device))) continue; if (desk) S.rail = rail;
+      await S.open(g, T0 - Date.now() + 70 * MIN); await H.until(async () => /\d/.test(await H.text(S.page)), 30000); await H.sleep(4000); await fold(false); await H.sleep(3500);
+      const b = desk ? await box() : null; if (b) await S.page.mouse.move(b[0] + 20, b[1] + 22); await capture(S, live, { wait: 600 });
+      if (alert) { await S.page.evaluate(() => { window.__icHear('wx|a', 'a line you watch fell under your bar', 'Isaac Jansen Total Points Over 24.5 — 57% now (your bar 60%)'); window.__icHear('ln|b', 'late news', 'LKP @ RIV: Dario Venn is now Out'); }); await capture(S, alert, { wait: 1200 }); }
+      await over(false);
+    }
+  } finally { S.stall = false; await S.close(); }
+}
+/** (1.81.0) The search: an NBA game with a reading, six more tonight, a player and a side looked at, one of them saved. */
+async function fndScenario(B, device) {
+  const T = FX.TEAMS, M = FX.MORE.nba, nba = FX.makeGame({ sport: 'nba', id: 880421, away: T.nba[0], home: T.nba[1], T0, deep: true }), more = [0, 2, 4, 6, 8, 10].map((k, i) => FX.makeGame({ sport: 'nba', id: 880430 + i, away: M[k], home: M[k + 1], T0: T0 + (i + 1) * 30 * MIN })), nhl = FX.makeGame({ sport: 'nhl', id: 880422, away: T.nhl[0], home: T.nhl[1], T0, deep: true });
+  const S = await H.session(B, { device, games: [nba, ...more, nhl], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } } });
+  const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || ''), steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
+  const type = async s => { await H.inRoot(S.page, (r, s) => { const e = r.querySelector('[data-sx]'); e.focus(); e.value = s; e.dispatchEvent(new Event('input', { bubbles: true, composed: true })); return true; }, s); await H.sleep(600); }, go = async sel => { if (!(await H.click(S.page, sel))) console.log(`   (the search: ${sel} not found)`); await H.sleep(400); await steady(); };
+  try {
+    S.latency = 200; await S.open(nba, 0); await H.until(async () => !!S.store['pred:nba:880421'], 90000); await waitIdle(S); await H.sleep(1200);
+    const P = nba.players.filter(p => p.teamId === T.nba[1].id), last = p => p.lastName.toLowerCase(), a = P[1], b = P[0];
+    await toSearch(S); await steady(); await go('[data-act="sxTn"]');
+    for (const [s, star] of [[`${last(a)} 3s`, 1], [`${last(b)} pts`, 1], [`${last(P[2])} reb`, 1], ['lakeport under 224.5', 1], [`${last(P[3])} ast`, 0]]) { await type(s); await go('[data-act="sxPick"][data-i="0"]'); if (star) await go('[data-act="sxSvT"]'); await go('[data-act="sxClose"]'); await go('[data-act="sxFx"]'); }
+    await H.inRoot(S.page, r => { const e = r.querySelector('[data-sx]'); e.blur(); return true; }); await capture(S, 'find-empty', { wait: 800 });
+    for (const [n, s] of [['find-typing', `${last(a)} 3s vs riv`], ['find-team', 'lakeport under 224.5'], ['find-part', `${last(b).slice(0, -2)}${last(b).slice(-1)} o24.5 1h home qqq`], ['find-game', 'riv vs lkp u220.5'], ['find-left', `${last(b)} double double 24.5 vs lkp`], ['find-none', 'zorvath reb']]) { await type(s); if (wanted(n, device)) await capture(S, n, { wait: 500 }); }
+    if (wanted('find-real', device)) { await type('barlow reb'); await go('[data-act="sxAll"]'); await capture(S, 'find-real', { wait: 500 }); }
+    if (wanted('find-ask', device)) { await type('the mayor'); await steady(); await capture(S, 'find-ask', { wait: 500 }); }
+    if (wanted('find-own', device)) { await type('the mayor'); await steady(); await go('[data-act="sxPick"][data-i="0"]'); await go('[data-act="sxClose"]'); await type('the mayor'); await capture(S, 'find-own', { wait: 500 }); }
+    if (device === 'desktop' && wanted('find-wide', device)) { await H.inRoot(S.page, r => { r.querySelector('.wrap').style.width = '780px'; r.querySelector('.card').style.width = '780px'; return true; }); await type(`${last(a)}`); await H.sleep(500); await type(`${last(a)} 3s`); await capture(S, 'find-wide', { wait: 600 }); }
+  } finally { await S.close(); }
+}
+/** (1.81.0) The main screen: a made-up evening answers for the whole of Real (evening.js), the page is one of Real's with no game on it, and the panel is opened by its folded button — in the side bar on a computer, round on a phone. */
+async function hmScenario(B, device) {
+  const desk = device === 'desktop', NOW = '2026-12-23T23:02:00Z', LIVE = '2026-12-24T00:52:00Z', fx = FX.makeGame({ sport: 'nba', id: 880401, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0: Date.parse(NOW) + HOUR });
+  const at = async (now, o, views) => {
+    if (!views.some(([n]) => wanted(n, device))) return; const W = EV.evening({ ...o, now }), S = await H.session(B, { device, games: [fx], store: { settings: { ...SETTINGS, auto: false }, sxSaved: EV.saved(W, { quiet: !!o.none }), ...EV.kept(o, ['2026-12-22T22:30:00Z', ...(Date.parse(now) >= Date.parse(LIVE) ? ['2026-12-23T22:50:00Z'] : [])]), ...(o.store || {}) }, ...(o.speed ? { speed: o.speed } : {}) }); S.evening = W; S.home = true; if (desk) S.rail = 'dark';
+    const q = sel => H.has(S.page, sel), tap = async sel => { if (!(await H.click(S.page, sel))) console.log(`   (the main screen: ${sel} not found)`); await H.sleep(700); };
+    try {
+      await S.open(fx, Date.parse(now) - Date.now()); const btn = () => S.page.evaluate(() => { const b = document.getElementById('real-predictor-button'); const e = b && b.shadowRoot && b.shadowRoot.querySelector('.b'); if (e) e.click(); return !!e; });
+      if (!(await H.until(() => (desk ? btn() : H.inRoot(S.page, r => { const h = r.querySelector('.wrap.shut .head'); if (h) h.click(); return !!h; })), 20000))) console.log('   (the main screen: no button to open it by)');
+      if (!(await H.until(() => H.inRoot(S.page, r => !!r.querySelector('[data-view="hm"]') && !r.querySelector('.hmp') && !r.querySelector('.hmr.sk')), 40000))) console.log('   (the main screen: not whole in 40 s)'); await H.sleep(1500);
+      for (const [n, f, scroll] of views) { if (f) await f(tap, S, q, W); await capture(S, n, { wait: 700, ...(scroll ? { scroll } : {}) }); }
+    } finally { await S.close(); }
+  };
+  await at(NOW, {}, [['home-tonight'], ['home-lines', null, /^Lines tonight/], ['home-combo', null, /^Today's combo/]]);
+  await at(LIVE, {}, [['home-live']]);
+  await at(NOW, {}, [['home-long', tap => tap('[data-act="hmQk"][data-v="long"]'), /what is behind each/]]);
+  await at(NOW, {}, [['home-filter', tap => tap('.hmfb')], ['home-game', async tap => { await tap('.hmfb'); await tap('.hmt'); }]]);
+  await at(NOW, {}, [['home-search', async (tap, S) => { await H.inRoot(S.page, r => { r.querySelector('[data-sx]').focus(); return true; }); await H.sleep(900); }]]);
+  await at(NOW, {}, [['home-behind', async (tap, S, q) => { await tap('[data-act="hmQk"][data-v="long"]'); await tap('.hmr.ln'); await H.until(() => q('.hmbh'), 20000); await H.sleep(800); }, /^Behind the run/]]);
+  await at('2026-12-23T18:05:00Z', { none: 1 }, [['home-quiet']]);
+  if (desk) await at(NOW, { store: { 'hm:o': { wide: true } } }, [['home-wide']]);
+  await at('2026-12-23T23:59:45Z', { speed: [['HM_LIST_GO = 60e3', 'HM_LIST_GO = 8e3']] }, [['home-began', async (tap, S, q, W) => { W.when(Date.parse('2026-12-24T00:04:00Z')); if (!(await H.until(() => q('.hmon'), 60000))) console.log('   (the main screen: no word of the games that began)'); await H.sleep(800); }]]);
+  await at(NOW, { speed: [['  function icSaid(title, text) {', '  window.__icHear = (...x) => icHear(...x);\n  function icSaid(title, text) {']] }, [['home-told', async (tap, S) => { const flip = () => (desk ? S.page.evaluate(() => { document.getElementById('real-predictor-button').shadowRoot.querySelector('.b').click(); }) : H.inRoot(S.page, r => { const h = r.querySelector('.wrap.shut .head') || r.querySelector('.head [data-act="toggle"]') || r.querySelector('.head'); h.click(); return true; })); await flip(); await H.sleep(500); await S.page.evaluate(() => { for (const x of [['wx|nba:880401|w1|dn|1', 'a line you watch fell under your bar', 'Isaac Jansen Total Points Over 24.5 — 57% now (your bar 60%) · RIV @ LKP'], ['ln|nba:880401|x', 'late news', 'RIV @ LKP: Mateo Barlow is now out'], ['rd|nba:880401|1', 'a reading is ready', 'RIV @ LKP: LKP 61% · 4 picks at your bar']]) window.__icHear(...x); }); await H.sleep(300); await flip(); await H.sleep(900); }]]);
+  const all = (S, k) => H.until(() => H.inRoot(S.page, (r, k) => { const L = [...r.querySelectorAll(`[data-hmp="${k}"] ${k === 'cb' ? '.l small' : '.hmr'}`)]; return L.length > 0 && L.every(x => /it$|play$/.test(x.innerText.trim())); }, k), 90000);
+  await at('2026-12-24T04:40:00Z', {}, [['home-results', (tap, S) => all(S, 'sv')], ['home-results-combo', (tap, S) => all(S, 'cb'), /^Today's combo/]]);
+  await at('2026-12-24T15:05:00Z', {}, [['home-last', null, /^Last night/]]);
+}
+/** (1.81.0) The ★ lines told on the phone: the owner's own server stood in for (harness.js, S.edgeCant: which lines it says it can't count) and never asked for real. */
+async function edgScenario(B, device) {
+  const g = FX.makeGame({ sport: 'nba', id: 880461, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0 }), S = await H.session(B, { device, games: [g], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 }, edge: { key: `rk_${'made_up_'.repeat(4)}` } } }); S.edgeCant = l => l.part !== 'game';
+  try {
+    S.latency = 300; await S.open(g, 0); await H.until(async () => !!S.store['pred:nba:880461'], 90000); await waitIdle(S); await H.sleep(1500);
+    const star = re => H.inRoot(S.page, (r, re) => { const b = [...r.querySelectorAll('[data-act="mbTog"]:not(.on)')].find(x => { const c = x.closest('.row'); return !!c && new RegExp(re).test(c.textContent); }); if (b) b.click(); return !!b; }, re);
+    await tab(S, 'props'); await H.sleep(500); for (const re of ['Assists', 'Points']) { if (!(await star(re))) console.log(`   (the ★ lines: no ${re} card)`); await H.sleep(500); }
+    await tab(S, 'team'); await H.sleep(500); if (!(await star('Quarter|Half|half'))) console.log('   (the ★ lines: no line of a part of the game)'); await H.sleep(500);
+    await H.until(async () => !!(S.edgeSent && S.edgeSent.games.length && S.edgeSent.games[0].lines.length > 2), 12000); await H.sleep(1200); await tab(S, 'team'); await capture(S, 'edge-stars', { scroll: /Your bets on this game/ });
+    if (wanted('edge-settings', device)) { await H.click(S.page, '[data-act="settings"]'); await H.sleep(500); await capture(S, 'edge-settings', { scroll: /Send my ★ lines to Edge/ }); }
+  } finally { await S.close(); }
+}
+/** (1.81.0) The schedule: a guard of tonight's NBA game with the search's words, his side's total, an NHL side with the widest letters for keys. */
+async function schScenario(B, device) {
+  const T = FX.TEAMS, W = t => ({ ...t, key: 'WMH' }), V2 = t => ({ ...t, key: 'CBW' }), nba = FX.makeGame({ sport: 'nba', id: 880441, away: T.nba[0], home: T.nba[1], T0, deep: true }), nhl = FX.makeGame({ sport: 'nhl', id: 880442, away: V2(T.nhl[0]), home: W(T.nhl[1]), T0, deep: true });
+  const S = await H.session(B, { device, games: [nba, nhl], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } } });
+  const sxText = () => H.inRoot(S.page, r => (r.querySelector('.card') || {}).innerText || ''), steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
+  const go = async sel => { if (!(await H.click(S.page, sel))) console.log(`   (the schedule: ${sel} not found)`); await H.sleep(400); await steady(); };
+  const find = async s => { await toSearch(S); await steady(); await H.inRoot(S.page, (r, s) => { const e = r.querySelector('[data-sx]'); e.focus(); e.value = s; e.dispatchEvent(new Event('input', { bubbles: true, composed: true })); return true; }, s); await H.sleep(700); await go('[data-act="sxPick"][data-i="0"]'); };
+  try {
+    S.latency = 200; await S.open(nba, 0); await H.until(async () => !!S.store['pred:nba:880441'], 90000); await waitIdle(S); await H.sleep(1200); const p = nba.players.find(x => x.teamId === T.nba[1].id);
+    if (['sched-played', 'sched-wide'].some(v => wanted(v, device))) { await find(`${p.lastName.toLowerCase()} pts`); await go('[data-act="sxCal"]'); await capture(S, 'sched-played', { wait: 800 }); }
+    if (device === 'desktop' && wanted('sched-wide', device)) { await go('[data-act="sxCalX"].sdq'); await H.inRoot(S.page, r => { r.querySelector('.wrap').style.width = '780px'; r.querySelector('.card').style.width = '780px'; return true; }); await go('[data-act="sxCal"]'); await capture(S, 'sched-wide', { wait: 800 }); await H.inRoot(S.page, r => { r.querySelector('.wrap').style.width = ''; r.querySelector('.card').style.width = ''; return true; }); }
+    if (wanted('sched-coming', device)) { if (await H.has(S.page, '[data-act="sxCalX"].sdq')) await go('[data-act="sxCalX"].sdq'); await find('lakeport under 224.5'); await go('[data-act="sxCal"]'); await go('[data-act="sxCalP"][data-v="c"]'); await capture(S, 'sched-coming', { wait: 800 }); }
+    if (wanted('sched-years', device)) { if (await H.has(S.page, '[data-act="sxCalX"].sdq')) await go('[data-act="sxCalX"].sdq'); await find('lakeport pts'); await go('[data-act="sxCal"]'); await go('[data-act="sxCalL"]'); await H.inRoot(S.page, r => { const y = r.querySelector('.sdy'); y.scrollTop = y.scrollHeight * 0.48; return true; }); await capture(S, 'sched-years', { wait: 800 }); }
+    if (['sched-err', 'sched-err-coming'].some(v => wanted(v, device))) { S.fail = /^\/teams\/\d+\/sport\/nba\/schedule/; await S.open(nba, 0); await waitIdle(S); await H.sleep(1200); await find(`${p.lastName.toLowerCase()} pts`); await go('[data-act="sxCal"]'); await capture(S, 'sched-err', { wait: 800 }); await go('[data-act="sxCalP"][data-v="c"]'); await capture(S, 'sched-err-coming', { wait: 800 }); S.fail = null; }
+    if (wanted('sched-head', device)) { if (await H.has(S.page, '[data-act="sxCalX"].sdq')) await go('[data-act="sxCalX"].sdq'); await S.open(nhl, 0); await H.until(async () => !!S.store['pred:nhl:880442'], 90000); await waitIdle(S); await H.sleep(1200); await find('glaciers'); await capture(S, 'sched-head', { wait: 800 }); }
   } finally { await S.close(); }
 }
 async function gameScenario(B, device, sport, id) {
@@ -416,7 +562,14 @@ async function nokeyScenario(B, device) {
   return S;
 }
 /** (1.74.0) 🔍's search page, from wherever the panel is: 🔍 comes back to the page last left in the tab, ‹ from it is the search. */
-const toSearch = async S => { for (let i = 0; i < 8 && !(await H.has(S.page, '[data-view="sx"] [data-act="sxPick"]')); i++) { await H.click(S.page, (await H.has(S.page, '[data-view="sx"]')) ? '[data-act="sxClose"]' : '[data-act="sxOpen"]'); await H.sleep(700); } };
+const toSearch = async S => { for (let i = 0; i < 8 && !(await H.has(S.page, '[data-view="sx"] [data-act="sxPick"]')); i++) { if (await H.has(S.page, '[data-view="hm"]')) { await H.inRoot(S.page, r => { const f = r.querySelector('[data-sx]'); f.blur(); f.focus(); }); await H.sleep(700); continue; } /* (1.81.0: 🔍 opens on the main screen — a tap in the field, the search's own first page) */ await H.click(S.page, (await H.has(S.page, '[data-view="sx"]')) ? '[data-act="sxClose"]' : '[data-act="sxOpen"]'); await H.sleep(700); } };
+/** (1.81.0) Somebody opened from the search's first page: among those looked at last (their "N more" too), else by the name typed — under the main screen's field that page lists tonight's games, the saved and the last alone. */
+const pickName = async (S, re) => {
+  const hit = (sel, re) => H.inRoot(S.page, (r, [sel, re]) => { const x = new RegExp(re), b = [...r.querySelectorAll(sel)].find(b => !b.classList.contains('sxgt') && x.test((b.innerText || b.textContent || '').replace(/\s+/g, ' '))); if (b) b.click(); return !!b; }, [sel, re.source]);
+  if (await hit('[data-act="sxPick"]', re)) return true; if (await H.click(S.page, '[data-act="sxMore"][data-v="rc"]')) { await H.sleep(400); if (await hit('[data-act="sxPick"]', re)) return true; }
+  await H.inRoot(S.page, (r, w) => { const e = r.querySelector('[data-sx]'); e.focus(); e.value = w; e.dispatchEvent(new Event('input', { bubbles: true, composed: true })); }, re.source.replace(/\\/g, ''));
+  await H.sleep(700); return H.until(() => hit('[data-act="sxPick"]', re), 6000, 300);
+};
 /** (1.71.0) The stat explorer (🔍). Three deep games (fixtures.js's deep: true: each side's whole season — game logs, schedules, team boxes
  *  by game, each past game's box and basketball's play feed), every read answered there:
  *  - the NBA game read before its start, a player opened from his prop card (the card's line), a bar tapped, his 1st quarter;
@@ -431,7 +584,7 @@ async function sxScenario(B, device) {
   /** the explorer's page as it settles: its text unchanged for 2.5 s (45 s at most) */
   const steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
   const sxGo = async sel => { const ok = await H.click(S.page, sel); if (!ok) console.log(`   (the stat explorer: ${sel} not found)`); await H.sleep(300); await steady(); return ok; };
-  const team = async (re) => { const ok = await H.clickText(S.page, '[data-act="sxPick"]', re); if (!ok) console.log(`   (the stat explorer: no team ${re.source} to pick)`); await H.sleep(300); await steady(); };
+  const team = async (re) => { const ok = await pickName(S, re); if (!ok) console.log(`   (the stat explorer: no team ${re.source} to pick)`); await H.sleep(300); await steady(); };
   const opened = async (g) => { await S.open(g, 0); await H.until(async () => !!S.store[`pred:${g.sport}:${g.id}`], 90000); await waitIdle(S); await H.sleep(1200); await unfold(S); };
   /** a period picked, the 1st quarter where none is named (1.71.3: in the filters' own list; 1.71.2 kept its periods behind "Full ▾") */
   const quarter = async (k = 'q1') => {
@@ -506,7 +659,7 @@ async function sxScenario(B, device) {
     // ---- an NHL side's own numbers
     if (['sx-team-for', 'sx-nhl-3p-late', 'sx-team-goals-nhl', 'sx-team-so', 'sx-team-win-nhl', 'sx-player-so'].some(v => wanted(v, device))) { await opened(nhl); await toSearch(S); await steady(); await team(new RegExp(T.nhl[0].name)); await capture(S, 'sx-team-for', { wait: 1000 });
       if (wanted('sx-nhl-3p-late', device)) { await quarter('p3'); await sxGo('[data-act="sxCw"][data-v="l"]'); await capture(S, 'sx-nhl-3p-late', { wait: 1000 }); await quarter('full'); }
-      if (wanted('sx-team-win-nhl', device)) { await sxGo('[data-act="sxStat"][data-v="win"]'); await capture(S, 'sx-team-win-nhl', { wait: 1000 }); await sxGo('[data-act="sxScope"][data-v="own"]'); }
+      if (wanted('sx-team-win-nhl', device)) { await sxGo('[data-act="sxScope"][data-v="own"]'); await sxGo('[data-act="sxStat"][data-v="win"]'); await capture(S, 'sx-team-win-nhl', { wait: 1000 }); await sxGo('[data-act="sxScope"][data-v="own"]'); }
       if (['sx-team-goals-nhl', 'sx-team-so', 'sx-player-so'].some(v => wanted(v, device))) { await sxGo('[data-act="sxStat"][data-v="g"]'); await capture(S, 'sx-team-goals-nhl', { wait: 1000 }); await sxGo('.sxjp [data-act="sxSo"][data-v=""]'); await capture(S, 'sx-team-so', { wait: 1500 }); if (wanted('sx-player-so', device)) { await sxGo('[data-act="sxLk"][data-so="g"]'); await capture(S, 'sx-player-so', { wait: 1500 }); } } } // (1.74.0)
     // ---- a soccer side: both teams to score
     if (wanted('sx-soccer-team', device) || wanted('sx-soccer-2h-late', device)) { await opened(soc); await toSearch(S); await steady(); await team(new RegExp(T.soccer[1].name)); await sxGo('[data-act="sxScope"][data-v="both"]'); await sxGo('[data-act="sxStat"][data-v="btts"]'); await capture(S, 'sx-soccer-team', { wait: 1000 });
@@ -525,7 +678,7 @@ async function sxsScenario(B, device) {
   const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || '');
   const steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
   const sxGo = async sel => { const ok = await H.click(S.page, sel); if (!ok) console.log(`   (the stat explorer: ${sel} not found)`); await H.sleep(300); await steady(); return ok; };
-  const recent = async n => { await toSearch(S); await steady(); const ok = await H.clickText(S.page, '[data-act="sxPick"]', new RegExp(n)); if (!ok) console.log(`   (the stat explorer: no recent lookup ${n})`); await H.sleep(300); await steady(); };
+  const recent = async n => { await toSearch(S); await steady(); const ok = await pickName(S, new RegExp(n)); if (!ok) console.log(`   (the stat explorer: no recent lookup ${n})`); await H.sleep(300); await steady(); };
   try {
     S.latency = 300;
     await S.open(nfl, 0); await H.until(async () => !!S.store['pred:nfl:880404'], 90000); await waitIdle(S); await H.sleep(1200); await unfold(S);
@@ -535,13 +688,14 @@ async function sxsScenario(B, device) {
     await H.sleep(300); await steady(); await capture(S, 'sx-nfl-wr', { wait: 1200 });
     if (wanted('sx-nfl-k', device)) { await recent(`${K.firstName} ${K.lastName}`); await capture(S, 'sx-nfl-k', { wait: 1000 }); }
     if (wanted('sx-nfl-4q-late', device)) { // (1.72.0: a side, from the search page's own list of the game on screen)
-      await toSearch(S); await steady(); if (!(await H.clickText(S.page, '[data-act="sxPick"]', new RegExp(T[1].name)))) console.log(`   (the stat explorer: no team ${T[1].name} to pick)`); await H.sleep(300); await steady();
+      await toSearch(S); await steady(); if (!(await pickName(S, new RegExp(T[1].name)))) console.log(`   (the stat explorer: no team ${T[1].name} to pick)`); await H.sleep(300); await steady();
+      await sxGo('[data-act="sxScope"][data-v="own"]'); await sxGo('[data-act="sxStat"]'); /* (its points: the page opens on the first card tonight's reading has of the side) */
       await H.inRoot(S.page, r => { const e = r.querySelector('select[data-sxf="part"]'); if (e) { e.value = 'q4'; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } return !!e; }); await H.sleep(300); await steady(60000);
       await sxGo('[data-act="sxCw"][data-v="l"]'); await capture(S, 'sx-nfl-4q-late', { wait: 1000 });
     }
     if (wanted('sx-golf', device)) { await recent(FX.SOLO.golf.n); await sxGo('[data-act="sxStat"][data-v="fin"]'); await sxGo('[data-act="sxSide"][data-v="u"]'); await capture(S, 'sx-golf', { wait: 1000 }); }
     if (wanted('sx-ufc', device)) { await recent(FX.SOLO.ufc.n); await sxGo('[data-act="sxScope"][data-v="both"]'); await sxGo('[data-act="sxStat"][data-v="rds"]'); await capture(S, 'sx-ufc', { wait: 1000 }); }
-    if (wanted('sx-tennis', device)) { await recent(FX.SOLO.tennis.n); await sxGo('[data-act="sxStat"][data-v="tg"]'); await capture(S, 'sx-tennis', { wait: 1000 }); }
+    if (wanted('sx-tennis', device)) { await recent(FX.SOLO.tennis.n); await sxGo('[data-act="sxScope"][data-v="both"]'); await sxGo('[data-act="sxStat"][data-v="tg"]'); await capture(S, 'sx-tennis', { wait: 1000 }); }
   } finally { await S.close(); }
   return S;
 }
@@ -561,11 +715,11 @@ async function sxpScenario(B, device, part) { // (part: the panel keeps twelve l
   const go = async sel => { const ok = await H.click(S.page, sel); if (!ok) console.log(`   (the Stats page: ${sel} not found)`); await H.sleep(250); await steady(); return ok; };
   const top = async sel => { await H.inRoot(S.page, (r, sel) => { const b = r.querySelector('.body'), e = sel && r.querySelector(sel); b.scrollTop = e ? e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop - 8 : 0; }, sel || ''); await H.sleep(300); };
   try {
-    await S.open(G.nba, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S); let on = false;
+    await S.open(G.nba, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S);
     for (const [name, x] of L) {
       const own = SX_ST(name); if (!own.some(n => wanted(n, device))) continue;
-      await toSearch(S); await steady(); const ok = await H.clickText(S.page, '[data-act="sxPick"]', new RegExp(x.n)); if (!ok) console.log(`   (the Stats page: no recent lookup ${x.n})`); await H.sleep(300); await steady();
-      if (!on) { await go('[data-act="sxPgV"][data-v="s"]'); on = true; } await top(); await capture(S, name, { wait: 900 });
+      await toSearch(S); await steady(); const ok = await pickName(S, new RegExp(x.n)); if (!ok) console.log(`   (the Stats page: no recent lookup ${x.n})`); await H.sleep(300); await steady();
+      if (!(await H.has(S.page, '[data-act="sxPgV"][data-v="s"].on'))) await go('[data-act="sxPgV"][data-v="s"]'); await top(); await capture(S, name, { wait: 900 });
       if (name !== 'sx-stats-player') continue;
       if (wanted('sx-stats-player-open', device)) { await go('[data-act="sxPgAsk"][data-v="share"]'); await go('[data-act="sxPgAsk"][data-v="how"]'); await go('[data-sc="hi"] .sxpr.g'); await top('[data-sc="hi"]'); await capture(S, 'sx-stats-player-open', { wait: 900 }); }
       if (wanted('sx-stats-player-vs', device)) { await H.inRoot(S.page, r => { const e = r.querySelector('select[data-sxf="opp"]'); if (e && e.options.length > 1) { e.value = e.options[1].value; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } }); await H.sleep(300); await steady(); await top(); await capture(S, 'sx-stats-player-vs', { wait: 900 }); }
@@ -615,8 +769,8 @@ async function sxsumScenario(B, device) {
   const top = async sel => { await H.inRoot(S.page, (r, sel) => { const b = r.querySelector('.body'), e = sel && r.querySelector(sel); b.scrollTop = e ? e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop - 60 : 0; }, sel || ''); await H.sleep(300); };
   try {
     await S.open(G.nba, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S);
-    for (const [v, k, lens, st, win, pt] of [['nba', 'nba', 'game', 'tot', 'l10'], ['part', 'nba', 'game', 'tot', 'l10', 'q1'], ['reb', 'nba', 'for', 'reb', 'l10'], ['nhl', 'nhl', 'game', 'tot', 'l20'], ['soccer', 'soccer', 'game', 'tot', 'l20'], ['yds', 'nfl', 'for', 'yds', 'l10'], ['pts', 'pts', '', 'pts', 'l20'], ['tb', 'mlb', '', 'tb', 'l20'], ['tennis', 'tennis', '', 'tg', '']]) {
-      if (!wanted(`sx-split-${v}`, device)) continue; await toSearch(S); await steady(); if (!(await H.clickText(S.page, '[data-act="sxPick"]', new RegExp(who[k].n)))) console.log(`   (the sums: no recent lookup ${who[k].n})`); await H.sleep(300); await steady();
+    for (const [v, k, lens, st, win, pt] of [['nba', 'nba', 'game', 'tot', 'l10'], ['part', 'nba', 'game', 'tot', 'l10', 'q1'], ['reb', 'nba', 'for', 'reb', 'l10'], ['nhl', 'nhl', 'game', 'tot', 'l20'], ['soccer', 'soccer', 'game', 'tot', 'l20'], ['yds', 'nfl', 'for', 'yds', 'l10'], ['pts', 'pts', '', 'pts', 'l20'], ['tb', 'mlb', '', 'tb', 'l20'], ['tennis', 'tennis', 'game', 'tg', '']]) {
+      if (!wanted(`sx-split-${v}`, device)) continue; await toSearch(S); await steady(); if (!(await pickName(S, new RegExp(who[k].n)))) console.log(`   (the sums: no recent lookup ${who[k].n})`); await H.sleep(300); await steady();
       if (lens) await go(`[data-act="sxScope"][data-v="${lens === 'against' ? 'allow' : lens === 'game' && !/^(?:win|mar|wrg|gto|gso|cs)$/.test(st) ? 'both' : 'own'}"]`); if (!(await H.has(S.page, `[data-act="sxStat"][data-v="${st}"]`))) await go('[data-act="sxStat"][data-v="more"],[data-act="sxTabs"]'); await go(`[data-act="sxStat"][data-v="${st}"]`); if (win) await go(`[data-act="sxWin"][data-v="${win}"]`);
       if (pt) { await H.inRoot(S.page, (r, k) => { const e = r.querySelector('select[data-sxf="part"]'); if (e) { e.value = k; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } }, pt); await H.sleep(300); await steady(); }
       await bar(3); await top('[data-sxp="kp"]'); await capture(S, `sx-split-${v}`, { wait: 700 }); await top();
@@ -643,11 +797,11 @@ async function sxqScenario(B, device, part) {
   // (a filter's native list: its nth choice, or the one named)
   const list = async (k, v) => { const ok = await H.inRoot(S.page, (r, [k, v]) => { const e = r.querySelector(`select[data-sxf="${k}"]`), o = e && (typeof v === 'number' ? e.options[v] : [...e.options].find(x => x.value === v)); if (!o) return false; e.value = o.value; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); return true; }, [k, v]); if (!ok) console.log(`   (the Pictures page: no ${k} ${v})`); await H.sleep(250); await steady(); };
   try {
-    await S.open(G.nba, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S); let on = false;
+    await S.open(G.nba, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S);
     for (const [name, x] of L) {
       if (!SX_PC(name).some(n => wanted(n, device))) continue;
-      await toSearch(S); await steady(); const ok = await H.clickText(S.page, '[data-act="sxPick"]', new RegExp(x.n)); if (!ok) console.log(`   (the Pictures page: no recent lookup ${x.n})`); await H.sleep(300); await steady();
-      if (!on) { await go('[data-act="sxPgV"][data-v="p"]'); on = true; } await top();
+      await toSearch(S); await steady(); const ok = await pickName(S, new RegExp(x.n)); if (!ok) console.log(`   (the Pictures page: no recent lookup ${x.n})`); await H.sleep(300); await steady();
+      if (!(await H.has(S.page, '[data-act="sxPgV"][data-v="p"].on'))) await go('[data-act="sxPgV"][data-v="p"]'); /* (1.81.0: from the search a page opens as its own words say, not as the last one was) */ await top();
       if (name === 'sx-pics-team') await mark('cndl', 0.55, 0.5); if (name === 'sx-pics-soccer') await mark('goal', 0.5, 0.6);
       await capture(S, name, { wait: 900 });
       if (wanted('sx-pics-player-tap', device) && name === 'sx-pics-player') { await mark('fp', 0.4, 0.13); await top('[data-sc="fp"]'); await capture(S, 'sx-pics-player-tap', { wait: 900 }); }
@@ -685,7 +839,7 @@ async function sxmScenario(B, device) {
       const a = `sx-role-${k}`, sv = ['nba', 'mlb', 'nfl'].includes(k) && ['sx-saved', 'sx-saved-page', 'sx-saved-pics'].some(n => wanted(n, device)); if (!wanted(a, device) && !sv) continue; await open(k, who[`p${k}`]); if (sv) await go('[data-act="sxSvT"]'); if (sv && k === 'nba') { await go('[data-act="sxPgV"][data-v="p"]'); await go('[data-sc="fp"] [data-act="sxPcC"]:nth-of-type(2)'); await go('[data-act="sxSvT"]'); await go('[data-act="sxPgV"][data-v="c"]'); } if (!wanted(a, device)) continue;
       if (k !== 'nba' && k !== 'soccer') await go('[data-act="sxWin"][data-v="szn"]'); if (k === 'nba') await go('.sxrmn'); await top('[data-sxp="ch"]'); await capture(S, a, { wait: 700 });
     }
-    if (['sx-saved', 'sx-saved-page', 'sx-saved-pics'].some(n => wanted(n, device))) { await toSearch(S); await steady(); await capture(S, 'sx-saved', { wait: 700 }); await go('[data-act="sxSvGo"][data-i="0"]'); await top(); await capture(S, 'sx-saved-page', { wait: 700 }); if (wanted('sx-saved-pics', device)) { await toSearch(S); await steady(); await go('[data-act="sxMore"][data-v="sv"]'); if (!(await H.clickText(S.page, '[data-act="sxSvGo"]', /Pictures/))) console.log('   (the four: no saved Pictures page)'); await H.sleep(300); await steady(); await top(); await capture(S, 'sx-saved-pics', { wait: 900 }); } }
+    if (['sx-saved', 'sx-saved-page', 'sx-saved-pics'].some(n => wanted(n, device))) { await toSearch(S); await steady(); await capture(S, 'sx-saved', { wait: 700 }); await go('[data-act="sxSvGo"][data-i="0"]'); await top(); await capture(S, 'sx-saved-page', { wait: 700 }); if (wanted('sx-saved-pics', device)) { await toSearch(S); await steady(); if (!(await H.clickText(S.page, '[data-act="sxSvGo"]', /Pictures/))) console.log('   (the four: no saved Pictures page)'); await H.sleep(300); await steady(); await top(); await capture(S, 'sx-saved-pics', { wait: 900 }); } }
   } finally { await S.close(); }
   return S;
 }
@@ -868,11 +1022,11 @@ function gallery() {
     return `<article><a href="${thumb}"><img src="${thumb}" alt="${H.esc(v.name)}" loading="lazy"></a><h2>${H.esc(v.name)}</h2><p>${H.esc(v.desc)}</p>
 <p class="ln">${d ? `<a href="${d.html}">page</a> · <a href="${d.png}">desktop png</a>` : ''}${d && p ? ' · ' : ''}${p ? `<a href="${p.html}">phone page</a> · <a href="${p.png}">phone png</a>` : ''}</p></article>`;
   });
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Real Predictor — panel preview</title>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Realora — panel preview</title>
 <style>body{margin:0;background:#0b0c0f;color:#dfe3ea;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}header{padding:24px 28px 8px}h1{margin:0 0 4px;font-size:20px}header p{margin:0;color:#9ba2ae;max-width:72ch}
 main{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;padding:18px 28px 40px}article{background:#13151b;border:1px solid #232733;border-radius:12px;padding:10px}
 article img{width:100%;height:190px;object-fit:cover;object-position:right top;border-radius:8px;background:#000;display:block}h2{font-size:14px;margin:10px 0 2px}article p{margin:0;color:#9ba2ae;font-size:12.5px}.ln{margin-top:6px!important}a{color:#7fb2ff}</style></head><body>
-<header><h1>Real Predictor — panel preview</h1><p>Built ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC by <code>node tools/preview/build.js</code> from real-predictor.user.js, on made-up games with a stand-in Claude. Each view: a standalone page (the panel's markup and its own CSS, no JavaScript) and screenshots. Don't edit these files — change the script and build again.</p></header>
+<header><h1>Realora — panel preview</h1><p>Built ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC by <code>node tools/preview/build.js</code> from real-predictor.user.js, on made-up games with a stand-in Claude. Each view: a standalone page (the panel's markup and its own CSS, no JavaScript) and screenshots. Don't edit these files — change the script and build again.</p></header>
 <main>${rows.join('\n')}</main></body></html>`;
 }
 
@@ -891,6 +1045,11 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('multi', device)) jobs.push([`games list (${device})`, () => multiScenario(B, device)]);
     if (scenWanted('mlist', device)) jobs.push([`a 13-game list (${device})`, () => mlistScenario(B, device)]);
     if (scenWanted('mhome', device)) jobs.push([`many lists kept (${device})`, () => mhomeScenario(B, device)]);
+    if (scenWanted('hm', device)) jobs.push([`the main screen (${device})`, () => hmScenario(B, device)]); // (1.81.0)
+    if (scenWanted('edg', device)) jobs.push([`the ★ lines for the phone (${device})`, () => edgScenario(B, device)]); // (1.81.0)
+    if (scenWanted('fnd', device)) jobs.push([`the search (${device})`, () => fndScenario(B, device)]); // (1.81.0)
+    if (scenWanted('sch', device)) jobs.push([`the schedule (${device})`, () => schScenario(B, device)]); // (1.81.0)
+    if (scenWanted('icn', device)) jobs.push([`the folded panel's button (${device})`, () => icnScenario(B, device)]); // (1.81.0)
     if (scenWanted('mpick', device)) jobs.push([`the picker's free look (${device})`, () => mpickScenario(B, device)]);
     if (scenWanted('sx', device)) jobs.push([`the stat explorer (${device})`, () => sxScenario(B, device)]);
     if (scenWanted('sxs', device)) jobs.push([`the stat explorer, other sports (${device})`, () => sxsScenario(B, device)]); // (1.71.3)

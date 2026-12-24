@@ -42,7 +42,7 @@ function mkUi() { const st = () => ({ display: 'none' }); return { head: { inner
 const timers = [];
 const NAMES = ['CSS', 'view', 'cur', 'render', 'onClick', 'glDraw', 'watchBarShow', 'headHtml', 'setUi(v) { ui = v; }', 'setPh(v) { phoneIs = v; }', 'bumpV() { sxVer++; }',
   'setEng(o) { try { for (const [k, f] of Object.entries(o)) { if (k === "sxResolve") sxResolve = f; else if (k === "sxStatOf") sxStatOf = f; else if (k === "sxStats") sxStats = f; else if (k === "sxQuick") sxQuick = f; else if (k === "sxSearch") sxSearch = f; else if (k === "sxEnt") sxEnt = f; else if (k === "sxSeries") sxSeries = f; else if (k === "sxCalc") sxCalc = f; else if (k === "sxSnaps") sxSnaps = f; else if (k === "sxTeammates") sxTeammates = f; else if (k === "sxMatch") sxMatch = f; else if (k === "sxRecentAdd") sxRecentAdd = f; } return true; } catch { return false; } }',
-  'sxBarsSvg', 'sxKpiHtml', '~sxAvgHtml', '~confClass', 'sxSearchHtml', 'sxDetailHtml', 'sxHeadHtml', 'sxModel', 'sxSig', 'sxAct', 'sxStart', 'sxGo', 'sxFromEl', 'sxDeco', 'sxHeadDeco', 'sxPlLink', 'sxBlank', 'sxNumIn', 'sxLineType', 'sxInput', 'sxBarShow', 'sxPin', 'sxFmt', 'setRead(v) { appHeaders = v ? { x: 1 } : null; }', 'errSet(p, t) { sxErr.set(p, t); }', 'errClear() { sxErr.clear(); }', 'sxFailing', 'setNoKey(v) { settings.noKeyShort = !v; }'];
+  'sxBarsSvg', 'sxKpiHtml', '~sxAvgHtml', '~confClass', 'sxSearchHtml', '~sxSee', 'sxDetailHtml', 'sxHeadHtml', 'sxModel', 'sxSig', 'sxAct', 'sxStart', 'sxGo', 'sxFromEl', 'sxDeco', 'sxHeadDeco', 'sxPlLink', 'sxBlank', 'sxNumIn', 'sxLineType', 'sxInput', 'sxBarShow', 'sxPin', 'sxFmt', 'setRead(v) { appHeaders = v ? { x: 1 } : null; }', 'errSet(p, t) { sxErr.set(p, t); }', 'errClear() { sxErr.clear(); }', 'sxFailing', 'setNoKey(v) { settings.noKeyShort = !v; }'];
 const docX = { createElement: tag => El(tag), createTextNode: d => ({ nodeType: 3, data: d }) };
 const L = () => load(NAMES.filter(has), {}, { file: FILE, setTimeout: (f, ms) => { timers.push([f, ms]); return timers.length; }, doc: docX, win: { innerWidth: 1280 } });
 const fire = () => { while (timers.length) timers.shift()[0](); };
@@ -145,19 +145,19 @@ function fresh(o = {}) {
   S.view.sx = { ...S.sxBlank(), back: {} };
   const h = S.sxSearchHtml();
   // (1.71.3: the headings are headings — F45 —, the two sides discs with their names)
-  T('s1. nothing typed: "This game" — both teams, then its players by team — and the recent lookups', () => [/<div class="sec" role="heading"[^>]*>This game · SAC @ MIN<\/div>/.test(h) && /<b>Kings<\/b><\/button>/.test(h) && /<b>Timberwolves<\/b><\/button>/.test(h) && /sxqh[^>]*>SAC</.test(h) && />Anthony Edwards</.test(h) && /<div class="sec" role="heading"[^>]*>Recent<\/div>/.test(h) && /<b>Connor McDavid<\/b><span class="dim">EDM · C · NHL(?: · last open)?<\/span>/.test(h) /* (1.74.0, #30: the first is the one last open) */, txt(h).slice(0, 300)]);
+  T('s1. nothing typed: "This game" — both teams, then its players by team — and the recent lookups', () => [/<div class="sec" role="heading"[^>]*>This game · SAC @ MIN<\/div>/.test(h) && /<b>Kings<\/b><\/button>/.test(h) && /<b>Timberwolves<\/b><\/button>/.test(h) && /sxqh[^>]*>SAC</.test(h) && />Anthony Edwards</.test(h) && /<div class="sec" role="heading"[^>]*>Recent<\/div>/.test(h) && /<b>Connor McDavid<\/b><small>EDM · NHL(?: · [^<]*)?<\/small>/.test(h) /* (1.74.0, #30: the first is the one last open; 1.81.0: a row of the new search page) */, txt(h).slice(0, 300)]);
   // (1.71.2, F22: with nothing typed the sports and the preference changed nothing — they come with the first two letters)
-  T('s2. a search typed: this game\'s sport first, then all, as a row that scrolls — none of it with nothing typed; no "Players first / Teams first" switch (1.74.0, #92)', () => { S.view.sx.q = 'sa'; const t = S.sxSearchHtml(); S.view.sx.q = ''; return [/data-sxr="sp"><button class="on" data-act="sxSp" data-v="cur"[^>]*>NBA<\/button><button class="" data-act="sxSp" data-v="all"/.test(t) /* (1.71.3, F26: it searched the whole league, never "this game") */ && !/data-act="sxEnt"|Players first|Teams first/.test(t) && !/data-act="sx(Sp|Ent)"/.test(h), '']; });
-  S.view.sx.q = 'sa';
+  T('s2. a search typed: no row of sport chips and no "Players first / Teams first" switch (1.74.0, #92; 1.81.0: the sport is a word of the field)', () => { S.view.sx.q = 'sa'; const t = S.sxSearchHtml(); S.view.sx.q = ''; return [/Domantas/.test(t) && !/data-sxr="sp"/.test(t) && !/data-act="sxEnt"|Players first|Teams first/.test(t) && !/data-act="sx(Sp|Ent)"/.test(h), '']; });
+  S.view.sx.q = 'sa'; S.sxSee('p', 'nhl', 202, 'Sam Bennett', 'FLA', 951);
   const r = S.sxSearchHtml();
-  T('s3. a search: one row a result, each one tap (sxPick), another sport named', () => [(r.match(/class="sxi" data-act="sxPick" data-i="\d"/g) || []).length === 2 && /<b>Connor McDavid<\/b><span class="dim">EDM · C · NHL</.test(r) && !/Domantas Sabonis<\/b><span class="dim">[^<]*NBA/.test(r), '']);
+  T('s3. a search: one row a result, each one tap (sxPick), another sport named', () => [(r.match(/<button class="(?:sxh1|sxhr[^"]*)" data-act="sxPick" data-i="\d"/g) || []).length >= 2 && /<b><mark>Sa<\/mark>m Bennett(?: · [^<]*)?<\/b><small>FLA · NHL</.test(r) && !/Sabonis[^<]*<\/b><small>[^<]*NBA/.test(r), r]);
   T('s4. the search words are clean', () => [!LOOK.test(txt(h) + txt(r)), '']);
   // the detail
   S.view.sx = { ...S.sxBlank(), mode: 'p', sel: { k: 'p', sp: 'nba', id: 101, n: 'Domantas Sabonis', key: 'SAC', tid: 901, pos: 'C' }, stat: 'pts', line: 19.5, back: {} };
   const m = S.sxModel(), d = S.sxDetailHtml(m);
   // (1.71.2, F27: the next game is words — the link quietly turned H2H on; the H2H tile and the Opponent filter do that)
   // (1.71.3: ‹ is a drawn arrow, his initials on a disc, the position by the name, the league on a pill)
-  T('d1. the head: ‹, his disc, the name, the position, the team key, the next game, the league', () => { const H = d.slice(0, d.indexOf('data-sxp="rd"')); return [/<button class="sxbk" data-act="sxClose" aria-label="Back"[^>]*><svg/.test(H) && /<i class="sxav(?: hd)?" aria-hidden="true">DS<\/i>/.test(H) && /<b role="heading" aria-level="2">Domantas Sabonis<\/b><span class="dim">C<\/span>(?:<span class="badge2">|<button class="lnk sxlk"[^>]*>)SAC</.test(H) /* (1.73.0, #24: the team's key opens its page) */ && /SAC vs MIN · Thu 10:00 PM/.test(txt(H)) && /<em class="sxlg">NBA<\/em>/.test(H), txt(H)]; });
+  T('d1. the head: ‹, his disc, the name, the position, the team key, the next game, the league', () => { const H = d.slice(0, d.indexOf('data-sxp="rd"')); return [/<button class="sxbk" data-act="sxClose" aria-label="Back"[^>]*><svg/.test(H) && /<i class="sxav cr hd" aria-hidden="true"><svg(?:(?!<\/i>)[\s\S])*>DS<\/text><\/svg><\/i>/.test(H) /* (1.81.0: a tile, never a grey disc) */ && /<b role="heading" aria-level="2">Domantas Sabonis<\/b><span class="dim">C<\/span>(?:<span class="badge2">|<button class="lnk sxlk"[^>]*>)SAC</.test(H) /* (1.73.0, #24: the team's key opens its page) */ && /SAC vs MIN · Thu 10:00 PM/.test(txt(H)) && /<em class="sxlg">NBA<\/em>/.test(H), txt(H)]; });
   T('d2. a status that isn\'t "active" is said, amber', () => { const h2 = S.sxHeadHtml({ ...m, card: { ...m.card, status: 'Questionable' } }), h3 = S.sxHeadHtml({ ...m, card: { ...m.card, status: 'Active' } }); return [/<span class="badge2 newsb hard">Questionable<\/span>/.test(h2) && !/newsb/.test(h3), '']; });
   // (1.71.2, F28: the periods fold behind "Full ▾"; 1.71.3: they are the Period list among the filters, a native one)
   const per = (/<select data-sxf="part"[^>]*>([\s\S]*?)<\/select>/.exec(d) || ['', ''])[1];
@@ -189,7 +189,8 @@ function fresh(o = {}) {
   const { S, ui } = fresh();
   ui.body.scrollTop = 345;
   S.sxAct('sxOpen', { dataset: {} });
-  T('r1. 🔍 opens the search, keeping where the panel was (its tab, its reading, its scroll)', () => [S.view.sx && S.view.sx.mode === 'search' && S.view.sx.back.tab === 'props' && S.view.sx.back.which === 'pre' && S.view.sx.back.scroll === 345 && ui.body.innerHTML.startsWith('<div data-view="sx"'), JSON.stringify(S.view.sx && S.view.sx.back)]);
+  T('r1. 🔍 opens the search, keeping where the panel was (its tab, its reading, its scroll)', () => [S.view.sx && S.view.sx.mode === 'search' && S.view.sx.back.tab === 'props' && S.view.sx.back.which === 'pre' && S.view.sx.back.scroll === 345 && ui.body.innerHTML.startsWith('<div data-view="hm"'), JSON.stringify(S.view.sx && S.view.sx.back)]); // (1.81.0: on the main screen; the field tapped brings the search's own first page, which these checks go on with)
+  S.view.sx.hm = false; S.render();
   T('r2. the head\'s 🔍 lit while it is open, its search bar shown', () => [/class="pin on" data-act="sxOpen"[^>]*>🔍<\/button>/.test(S.headHtml()) && ui.sxBar.style.display === '', ui.sxBar.style.display]);
   const n0 = ui.body.sets; S.render(); S.render(); S.cur.game = { ...GAME, homeTeamScore: 80 }; S.render();
   T('r3. the body is not drawn again while nothing it shows changed — a score, the live ticks', () => [ui.body.sets === n0, `${n0} → ${ui.body.sets}`]);
@@ -202,10 +203,10 @@ function fresh(o = {}) {
   T('r7. ⚙ closed: back on the explorer', () => [ui.body.innerHTML.startsWith('<div data-view="sx"'), '']);
   // a search, a player from it, back to the search and its scroll
   S.sxInput('sa'); fire();
-  T('r8. the search field\'s words become the search (200 ms on)', () => [S.view.sx.q === 'sa' && /class="sxi" data-act="sxPick"/.test(ui.body.innerHTML), S.view.sx.q]);
+  T('r8. the search field\'s words become the search (at once, 1.81.0)', () => [S.view.sx.q === 'sa' && /class="sxh1" data-act="sxPick"/.test(ui.body.innerHTML), S.view.sx.q]);
   ui.body.scrollTop = 120;
   S.sxAct('sxPick', { dataset: { i: '0' } });
-  T('r9. a result opens his page, its way back the search', () => [S.view.sx.mode === 'p' && S.view.sx.sel.id === 101 && S.view.sx.ret && S.view.sx.ret.q === 'sa' && S.view.sx.ret.scroll === 120 && S.view.sx.back.tab === 'props', JSON.stringify(S.view.sx.ret)]);
+  T('r9. a result opens his page, its way back the search', () => [S.view.sx.mode === 'p' && +S.view.sx.sel.id === 101 && S.view.sx.ret && S.view.sx.ret.q === 'sa' && S.view.sx.ret.scroll === 120 && S.view.sx.back.tab === 'props', JSON.stringify([S.view.sx.sel, S.view.sx.ret, S.view.sx.back])]);
   T('r10. his page drawn from its top; the search bar hidden', () => [ui.body.scrollTop === 0 && ui.sxBar.style.display === 'none' && /data-sxp="kp"/.test(ui.body.innerHTML), `${ui.body.scrollTop}`]);
   S.sxAct('sxStat', { dataset: { v: 'reb' } });
   T('r11. a stat: its own line again (the default), the tapped game let go', () => [S.view.sx.stat === 'reb' && S.view.sx.line === null && S.view.sx.bar === null, '']);
@@ -218,6 +219,7 @@ function fresh(o = {}) {
   S.sxAct('sxClose', { dataset: {} });
   T('r15. ‹ from his page: the search again, its words and its scroll', () => [S.view.sx && S.view.sx.mode === 'search' && S.view.sx.q === 'sa' && ui.body.scrollTop === 120 && ui.sxIn.value === 'sa', `${S.view.sx && S.view.sx.mode} ${ui.body.scrollTop}`]);
   S.view.tab = 'team'; ui.body.scrollTop = 9; // (the explorer's own scroll)
+  S.sxAct('sxClose', { dataset: {} }); T('r15b. ‹ from what was typed: the main screen first, the words gone (1.81.0)', () => [S.view.sx && S.view.sx.q === '' && S.view.sx.hm === undefined && ui.sxIn.value === '' && ui.body.innerHTML.startsWith('<div data-view="hm"'), `${S.view.sx && S.view.sx.q}`]);
   S.sxAct('sxClose', { dataset: {} });
   T('r16. ‹ from the search: the panel as it was — its tab, its reading — and its scroll put back after the draw', () => [S.view.sx === null && S.view.tab === 'props' && S.view.which === 'pre' && ui.body.scrollTop === 345 && !ui.body.innerHTML.startsWith('<div data-view="sx"'), `${S.view.tab} ${ui.body.scrollTop}`]);
   // the game changed meanwhile
@@ -290,11 +292,11 @@ T('n2. no keyboard anywhere in it — the line is read on input and change only'
 T('n3. it reads nothing of Real, keeps nothing, tells no one: no realGet, bgGet, fetch, GM_*, gs(, askClaude, edgeSend, note(', () => [!/\brealGet|\bbgGet|\bfetch\(|GM_[a-z]+\(|\bgs\(|\bgsOk\(|askClaude|claudeJson|edgeSend|\bnote\(|noteOnce\(/i.test(PAGE), (PAGE.match(/\brealGet|\bbgGet|\bfetch\(|GM_[a-z]+\(|\bgs\(|askClaude|edgeSend|\bnote\(/i) || [''])[0]]);
 T('n4. no price words: no odds, price, value or edge on the page', () => [!/\b(odds|price|edge|value bet|\+EV)\b/i.test(txt(PAGE.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').replace(/`/g, ' '))), '']);
 T('n5. the head\'s 🔍 on the phone\'s folded home too (beside 🎯)', () => [/data-act="pickHead" title="Pick games to read">🎯<\/button>\$\{sxPin\(\)\}/.test(SRC) && /⧉<\/button>\$\{sxPin\(\)\}/.test(SRC), '']);
-T('n6. the search bar drawn once in mount (like the find box), routed with the composition guard, fitted, flex:none on a phone', () => [/<div class="sxbar" style="display:none"><button class="sxbk" data-act="sxClose"[^>]*><svg class="sxic"[^>]*><path[^>]*\/><\/svg><\/button><input type="search" data-sx /.test(SRC) && /el\.dataset\.sx != null && !e\.isComposing\) sxInput/.test(SRC) && /\[ui\.find, ui\.gl, ui\.wbar, ui\.sxBar\]/.test(SRC) && /ui\.sxBar\.offsetHeight/.test(SRC) && /flex:none/.test(rule('.wrap.ph .sxbar')), '']);
+T('n6. the search bar drawn once in mount (like the find box; 1.81.0: a search form — the glass, the field, ✕, Cancel), routed with the composition guard, fitted, flex:none on a phone', () => [/<form class="sxbar" style="display:none" role="search"[^>]*>[^`]*?<input type="search" data-sx [^`]*?data-act="sxFx"[^`]*?data-act="sxClose"[^`]*?>Cancel<\/button><\/form>/.test(SRC) && /el\.dataset\.sx != null && !e\.isComposing\) sxInput/.test(SRC) && /\[ui\.find, ui\.gl, ui\.wbar, ui\.sxBar(?:, ui\.news)?\]/.test(SRC) /* (1.81.0: the lines of what was told while folded are fitted with them) */ && /ui\.sxBar\.offsetHeight/.test(SRC) && /flex:none/.test(rule('.wrap.ph .sxbar')), '']);
 T('n7. no text under 12 px in its rules (1.73.0; 11 before)', () => { const bad = rules.filter(([s, b]) => /\.sx/.test(s) && /font-size:\s*([\d.]+)px/.test(b) && +/font-size:\s*([\d.]+)px/.exec(b)[1] < 12); return [!bad.length, bad.map(x => x[0]).join(' | ')]; });
 // (1.71.1, the owner: "Compact vertical margins/padding across the control stack on narrow viewports … without hurting touch targets (>= 36–40px
 //  tap height on interactive controls)" — every control 40 px (the search's result rows 44), the AVG / MED / DIFF / STRK tiles no buttons; was 44 px)
-T('n8. a phone\'s taps 40 px: the pills, the switches, the hit-rate cells, the line\'s − + and field, ‹, Try again; the result rows 44', () => { const t = rules.find(([s, b]) => /^\.wrap\.ph :is\(\.sxbar input,/.test(s) && /min-height:40px/.test(b)); return [!!t && ['.sxbar input', '.sxv .fc button', '.sxv .sw button', '.sxv .btn', '.sxk button', '.sxln input', '.sxbk', '.sxpl .lnk', '.sxag', '.sxsl', '.sxmb', '.sxex .exb', '.sxmr'].every(x => t[0].includes(x)) && +(/min-height:(\d+)px/.exec(rule('.wrap.ph .sxi')) || [])[1] >= 44, t && t[0]]; }); // (1.71.3: the filters' lists, the explainer's and the log's own taps with them)
+T('n8. a phone\'s taps 40 px: the pills, the switches, the hit-rate cells, the line\'s − + and field, ‹, Try again; the search field 44 and the result rows 52 (1.81.0)', () => { const t = rules.find(([s, b]) => /^\.wrap\.ph :is\(\.sxv \.fc button,/.test(s) && /min-height:40px/.test(b)); return [!!t && ['.sxv .fc button', '.sxv .sw button', '.sxv .btn', '.sxk button', '.sxln input', '.sxbk', '.sxpl .lnk', '.sxag', '.sxsl', '.sxmb', '.sxex .exb', '.sxmr'].every(x => t[0].includes(x)) && +(/min-height:(\d+)px/.exec(rule('.sxhr')) || [])[1] >= 52 && /height:44px/.test(rule('.sxfd')) && /width:40px;height:40px/.test(rule('.sxfx')) && /min-height:40px/.test(rule('.sxcn')), t && t[0]]; }); // (1.71.3: the filters' lists, the explainer's and the log's own taps with them)
 // ---- its review (Fable, adversarial, on the merged build): each check fails on the build before the fix
 {
   const { S, ui } = fresh({ data: REC }); void ui;
@@ -307,7 +309,7 @@ T('n8. a phone\'s taps 40 px: the pills, the switches, the hit-rate cells, the l
     S.view.sx = { ...P }; S.errSet('/players/101/sport/nba', Date.now()); S.setEng({ sxEnt: sel => ({ st: 'err', why: 'Real didn\'t answer for Domantas Sabonis', card: { n: sel.n, key: sel.key } }) });
     const h = S.sxDetailHtml(S.sxModel()); S.setEng(ENG);
     const tap = /data-act="sxAgain"/.test(h); S.sxAct('sxAgain', { dataset: {} });
-    return [tap && !/again in a minute/.test(SRC) && S.sxFailing() === false, txt(h).slice(0, 200)];
+    return [tap && !/again in a minute/.test(SRC.replace('Anthropic asked us to slow down. Try again in a minute.', '')) /* (1.81.0: the main screen's own words for Claude's rate limit, not a read of Real's) */ && S.sxFailing() === false, txt(h).slice(0, 200)];
   });
   T('rv3. F2: no failure, no Try again', () => { if (S.errClear) S.errClear(); S.view.sx = { ...P }; const h = S.sxDetailHtml(S.sxModel()); return [!/sxAgain/.test(h), '']; });
   // F3: a spread keeps no hidden Under
@@ -325,7 +327,7 @@ T('n8. a phone\'s taps 40 px: the pills, the switches, the hit-rate cells, the l
     return [seen[0] === 'C' && seen[k1] === 'G', seen.join()]; // (1.71.2: tonight's number asks by the card the tab holds, never through sxEnt — it would read)
   });
   // F7: search 350 ms after the last letter
-  T('rv6. F7: the search reads 350 ms after the last letter (the spec\'s), not 200', () => { S.view.sx = { ...S.sxBlank(), mode: 'search', back: {} }; timers.length = 0; S.sxInput('Sab'); const t = timers.find(([, ms]) => ms === 350); timers.length = 0; return [!!t, '']; });
+  T('rv6. F7: the search reads 350 ms after the last letter (the spec\'s), not 200', () => { S.view.sx = { ...S.sxBlank(), mode: 'search', back: {} }; timers.length = 0; S.sxInput('Zzab'); const t = timers.find(([, ms]) => ms === 350); timers.length = 0; return [!!t, '']; });
   // N8: a window past the games read
   // (1.71.3's second review, 26: L15 and L20 were left out there; 1.73.0, #2 / #3: they say how many more games they need, and a tap reads them)
   T('rv7. N8: a part read for the newest 10 of more games — L15, L20 and the season say how many more they need, never a rate over 10 under L15', () => {

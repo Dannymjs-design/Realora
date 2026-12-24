@@ -58,7 +58,7 @@ const watch = o => new Proxy(o, { get(t, k) { if (typeof k === 'string' && ODDS.
     check('…a mark that falls on a game in the window takes it (the one 60 minutes off), never the one 30 minutes off before it', j2 && j2.key === 'nba:13', { j2, plan: T2.S.bgLearnPlan });
     const T3 = await tab(day, 3);
     check('…none once today\'s three are taken', (await T3.S.bgNextLearn()) === null);
-    check('…the day list read through GET only, and never an odds field of it', [T0, T1, T2].every(T => [...T.methods].every(m => m === 'GET') && T.fetched.every(p => /\/day\/next$/.test(p))) && oddsRead.size === 0, [...oddsRead]);
+    check('…the day list read through GET only, and never an odds field of it but its three line numbers by the main screen (1.81.0: hmHear)', [T0, T1, T2].every(T => [...T.methods].every(m => m === 'GET') && T.fetched.every(p => /\/day\/next$/.test(p))) && [...oddsRead].every(k => /^(?:overUnder|pointSpread|spreadTeamId)$/.test(k)), [...oddsRead]);
   }
 
   // ===================================================================== ask 1: while you're away
