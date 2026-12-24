@@ -1,4 +1,4 @@
-// 1.81 — your ★ lines told on your phone: the panel's side of the message (docs: CLAUDE.md, "Your bets (★ …)", its one exception).
+// 1.81.0 — your ★ lines told on your phone: the panel's side of the message (docs: CLAUDE.md, "Your bets (★ …)", its one exception).
 // The owner: "i would like for it to send notifications even if my desktop isnt open"; asked "Can Realora send your starred lines to Edge, so Edge
 // can alert your phone?", "Yes". Checks: the 19 fixtures of the contract word for word (6 messages and their answers, 12 that are refused, 1 that
 // comes late); what a mark holds beside its line (a price, a stake, a chance, a reading's words) never leaves; nothing without a key; ten stars at
@@ -183,7 +183,7 @@ const save = (T, key, rec, rows, o = {}) => { const M = marks(rec, rows, o); if 
   // ── §12 never the same thing told twice
   {
     const run = async (o = {}) => {
-      const sent = []; global.GM_notification = x => sent.push(x.title.replace('Realora — ', '')); try { // (1.80.0: the owner: "change panel name to Realora")
+      const sent = []; global.GM_notification = x => sent.push(x.title.replace('Realora — ', '')); try { // (1.81.0: the owner: "change panel name to Realora")
         W.setNow(T0 + HOUR); const E = edge(); E.phone = o.phone || 'on'; const store = setOf({ settings: { alerts: true, minConf: 60, ...(o.off ? { edgeLines: false } : {}) } }), T = tab(store, E, { load: { doc: { hidden: true, title: '' } }, names: ['mxAlerts'] }), rec = nba({ props: [NBA[0], NBA[4]], team: [NBA[2]] }); rec.pred.projected_points = { away: 110, home: 112 };
         store['pred:nba:30001'] = rec; const M = save(T, 'nba:30001', rec, [NBA[0], NBA[4], NBA[2]]); await go(2000);
         // won and lost, filed from the final

@@ -1,4 +1,4 @@
-// 1.80.0 — made-up evenings in the shapes of Real's answers, for the main screen's tests (nothing captured from Real is kept: the sides, players and numbers are invented here).
+// 1.81.0 — made-up evenings in the shapes of Real's answers, for the main screen's tests (nothing captured from Real is kept: the sides, players and numbers are invented here).
 // World({ T: the night ('2026-12-23'), sports: { nba: { games, days, … } } }) → { answer(path) → { st, body }, sides, … }; run(names, store, opts) loads the script with it as its Real.
 const { load } = require('./_script');
 const J = x => JSON.parse(JSON.stringify(x)), add = (d, n) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10), hash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };

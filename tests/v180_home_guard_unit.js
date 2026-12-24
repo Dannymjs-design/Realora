@@ -1,4 +1,4 @@
-// 1.80.0 — the main screen (Tonight) stays a page to look at: "Visual & research layer ONLY — zero changes to projections" (the owner of 🔍, whose first page it is).
+// 1.81.0 — the main screen (Tonight) stays a page to look at: "Visual & research layer ONLY — zero changes to projections" (the owner of 🔍, whose first page it is).
 //  1. the source: where the rest of the script names it — drawing, taps, room and the one list of the night the search shares —, and none of the reading's, the pricing's, the learner's or the grading's; what its own block may call;
 //  2. a whole evening opened, filled, drawn, filtered and tapped with a game in play beside it: every memory the script keeps at its top level as it was, but the pool's, the page's and its own; storage: only its own keys;
 //  3. every card's price before and after, and the reading Claude would be asked for: byte for byte the same;
@@ -7,7 +7,7 @@
 const fs = require('fs'), path = require('path'), { check, done, load } = require('./_script'), { World, run, clock, wait, hash } = require('./_hm_world');
 const SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), L = SRC.split('\n'), J = JSON.stringify;
 const T = async (name, f) => { let ok = false, d; try { [ok, d] = await f(); } catch (e) { d = String(e && e.stack || e).slice(0, 500); } check(name, !!ok, d); };
-const i0 = L.findIndex(x => x.startsWith('  /* 1.80.0 — the main screen ("Tonight"): engine.')), i1 = L.findIndex(x => x.includes('1.80.0 — the main screen: the page (end)')), B = L.slice(i0, i1 + 1).join('\n'), code = B.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:'"])\/\/ .*$/gm, '$1');
+const i0 = L.findIndex(x => x.startsWith('  /* 1.81.0 — the main screen ("Tonight"): engine.')), i1 = L.findIndex(x => x.includes('1.81.0 — the main screen: the page (end)')), B = L.slice(i0, i1 + 1).join('\n'), code = B.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:'"])\/\/ .*$/gm, '$1');
 const fnAt = i => { for (let k = i; k >= 0; k--) { const m = /^  (?:async )?function\*? (\w+)/.exec(L[k]) || /^  const (\w+) = (?:async )?(?:\(|\w+ =>)/.exec(L[k]); if (m) return m[1]; } return '(top)'; };
 
 (async () => {

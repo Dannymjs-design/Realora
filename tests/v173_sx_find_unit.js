@@ -7,7 +7,7 @@
 const { load, check, done } = require('./_script');
 const fs = require('fs'), path = require('path');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8');
-const SRC1 = SRC.replace('const hmShown = () => !!(', 'const hmShown = () => false && !!('); // (1.80.0: 🔍 opens on the main screen — tests/v180_home_page_unit.js —; these checks are of the search's own first page, which a tap in the field brings)
+const SRC1 = SRC.replace('const hmShown = () => !!(', 'const hmShown = () => false && !!('); // (1.81.0: 🔍 opens on the main screen — tests/v180_home_page_unit.js —; these checks are of the search's own first page, which a tap in the field brings)
 const wait = ms => new Promise(r => setTimeout(r, ms)), J = JSON.stringify, clone = x => JSON.parse(J(x));
 const ST = (f, ms, ...a) => { const t = setTimeout(f, ms, ...a); if (+ms >= 3000 && t && t.unref) t.unref(); return t; };
 Object.defineProperty(globalThis, 'performance', { configurable: true, writable: true, value: { now: () => 0, timeOrigin: Date.now(), getEntriesByType: t => (t === 'navigation' ? [{ type: 'navigation' }] : []) } });
@@ -55,8 +55,8 @@ async function tab(o = {}) {
   /** Drawn until nothing more is read for 0.3 s — the pool sends a read every 120 ms (the script's own redraw needs a page: here a draw a turn). */
   const go = async () => { let n = -1, t = Date.now(); const t0 = t; while (Date.now() - t < 300 && Date.now() - t0 < 9000) { S.render(); await wait(20); if (calls.length !== n || fly) { n = calls.length; t = Date.now(); } } S.render(); };
   const page = () => txt(ui.body.innerHTML), q = () => S.view.sx || {}, reads = re => calls.filter(c => re.test(c));
-  const act = (a, d = {}) => S.sxAct(a, { dataset: d }), item = nm => { const re = /data-act="sxPick" data-i="(\d+)"[^>]*>([\s\S]*?)<\/button>/g; let m; while ((m = re.exec(ui.body.innerHTML))) { const t = txt(m[2].replace(/<\/?mark>/g, '')), p = nm.split(' '); if (t.includes(nm) || t.includes(`${p.slice(1).join(' ')}, ${p[0]}`)) return m[1]; } return null; }; // (1.79.0: a name found by its last one is written "Jansen, Isaac")
-  const type = async (s, wait) => { q().q = s; q().ask = wait ? '' : s; await go(); }; // (1.79.0: what was there when he stopped typing; wait: still typing)
+  const act = (a, d = {}) => S.sxAct(a, { dataset: d }), item = nm => { const re = /data-act="sxPick" data-i="(\d+)"[^>]*>([\s\S]*?)<\/button>/g; let m; while ((m = re.exec(ui.body.innerHTML))) { const t = txt(m[2].replace(/<\/?mark>/g, '')), p = nm.split(' '); if (t.includes(nm) || t.includes(`${p.slice(1).join(' ')}, ${p[0]}`)) return m[1]; } return null; }; // (1.81.0: a name found by its last one is written "Jansen, Isaac")
+  const type = async (s, wait) => { q().q = s; q().ask = wait ? '' : s; await go(); }; // (1.81.0: what was there when he stopped typing; wait: still typing)
   return { S, ui, calls, ans, rec, go, page, q, reads, act, item, type, store };
 }
 const LIST = /^\/games\/7700\/sport\/\w+\/players$/, SEARCH = /\/search\?query=/;
@@ -111,7 +111,7 @@ const card = (rec, i, o = {}) => { const t = rec.pred.player_props[i]; return { 
   }
   { const w = await tab({ rec: null }); w.act('sxOpen'); const p0 = (w.S.render(), w.page()); await w.go(); const p1 = w.page(); T('17d no reading at all (no key): "Reading this game\'s players…", then both sides\' players', () => [/Reading this game's players/.test(p0) && /Isaac Jansen/.test(p1) && /Elias Mercer/.test(p1), `${p0} ⇒ ${p1}`]); }
   { const w = await tab({ real: p => (LIST.test(p) ? { __status: 500 } : undefined) }); w.act('sxOpen'); await w.go(); const p0 = w.page(); w.ans.f = () => undefined; w.act('sxAgain'); await w.go(); T('17e Real silent: said, with Try again — which brings them', () => [/Real didn't answer for this game's players\. Try again/.test(p0) && /Owen Tolliver/.test(w.page()), p0]); }
-  { const box = SQUAD.map(p => ({ playerId: p.id, teamId: p.teamId, position: p.position, player: { ...p, avatar: null } /* (1.79.0: as Real writes everyone, a picture or none: a box that names no picture at all has the game's list read once) */, statValues: [] })), w = await tab({ box }); w.act('sxOpen'); await w.go(); T('17f (guard) the box is on screen: everyone from it, no read', () => [/Owen Tolliver/.test(w.page()) && w.reads(LIST).length === 0, w.calls]); }
+  { const box = SQUAD.map(p => ({ playerId: p.id, teamId: p.teamId, position: p.position, player: { ...p, avatar: null } /* (1.81.0: as Real writes everyone, a picture or none: a box that names no picture at all has the game's list read once) */, statValues: [] })), w = await tab({ box }); w.act('sxOpen'); await w.go(); T('17f (guard) the box is on screen: everyone from it, no read', () => [/Owen Tolliver/.test(w.page()) && w.reads(LIST).length === 0, w.calls]); }
   { const golf = { id: 7700, season: 2027, status: 'scheduled', dateTime: GAME.dateTime }, w = await tab({ sport: 'golf', game: golf, rec: null, real: p => (/^\/games\/7700\/sport\/golf\/stats$/.test(p) ? { playerBoxScores: [{ id: 1, playerId: 41, position: 'T3', player: { id: 41, firstName: 'Anders', lastName: 'Lindqvist' } }] } : undefined) }); w.act('sxOpen'); await w.go(); T('17g golf: the field, from the tournament\'s box (it has no two squads)', () => [/Anders Lindqvist/.test(w.page()) && w.reads(/\/players$/).length === 0, w.page()]); }
 
   /* ======== #18 — a player who isn't in the game on screen: his next game */
@@ -131,7 +131,7 @@ const card = (rec, i, o = {}) => { const t = rec.pred.player_props[i]; return { 
     const w = await tab({ real: none }); w.act('sxOpen'); await w.type('zzyzx', 1); w.act('sxAll'); await w.go(); const c = w.reads(SEARCH), pl = c.filter(x => kOf(x) === 'players').map(spOf), all13 = ['nba', 'nfl', 'nhl', 'soccer', 'ncaam', 'ncaaf', 'mlb', 'wnba', 'ncaaw', 'ncaabb', 'tennis', 'ufc', 'golf'], got = new Set(c.map(spOf));
     T('19a "All sports" for a name nobody has: all 13 asked — baseball, the WNBA, women\'s college, tennis, golf, UFC too —, the game\'s own first, each once', () => [all13.every(s => got.has(s)) && spOf(c[0]) === 'nba' && new Set(c).size === c.length && c.length === 23, `${c.length}: ${[...got]}`]);
     T('19b …the players of the 6 likeliest sports, their teams, then the other sports\' the same way (1.74.0, #92: it was players everywhere before any team), a fighter asked for as the team Real has him as', () => [pl.length === 12 && c.slice(0, 6).every(x => kOf(x) === 'players') && c.slice(6, 12).every(x => kOf(x) === 'teams') && c.slice(6, 12).map(spOf).join() === c.slice(0, 6).map(spOf).join() && c.slice(12).filter(x => spOf(x) === 'ufc').length === 1, c.map(x => `${kOf(x)[0]}:${spOf(x)}`).join(' ')]);
-    T('19c …and only then is it said', () => [/Nobody called “zzyzx” here .*, and every sport on Real\./.test(w.page()) /* (1.79.0: its card) */, w.page()]);
+    T('19c …and only then is it said', () => [/Nobody called “zzyzx” here .*, and every sport on Real\./.test(w.page()) /* (1.81.0: its card) */, w.page()]);
   }
   {
     const w = await tab({ real: p => (/^\/players\/sport\/mlb\/search/.test(p) ? { players: [{ id: 70, firstName: 'Shota', lastName: 'Ohara', position: 'DH', team: 'BAY', teamId: 7 }] } : none(p)) }); w.act('sxOpen'); await w.type('ohara', 1); w.act('sxAll'); await w.go(); const c = w.reads(SEARCH);
@@ -140,12 +140,12 @@ const card = (rec, i, o = {}) => { const t = rec.pred.player_props[i]; return { 
   {
     const w = await tab({ real: p => (/^\/players\/sport\/nfl\/search/.test(p) ? { players: [{ id: 71, firstName: 'Cole', lastName: 'Brandt', position: 'QB', team: 'KCY', teamId: 8 }] } : none(p)) }); w.act('sxOpen'); await w.type('brandt', 1); w.act('sxAll'); await w.go(); const c = w.reads(SEARCH), pg = w.page(), h = w.ui.body.innerHTML.split('Look in another sport')[1] || '';
     T('19e found in the first six: it stops there (6 reads), says which were asked, and offers each other sport as a tap', () => [c.length === 6 && w.item('Cole Brandt') != null && /Asked so far: NBA, NFL/.test(pg) && (h.match(/data-act="sxSp" data-v="(\w+)"/g) || []).length === 7 && /data-v="golf"/.test(h) && /data-v="mlb"/.test(h), `${c.length} ${pg}`]);
-    w.act('sxSp', { v: 'golf' }); await w.go(); T('19f (guard) …a tap asks that one', () => [w.reads(SEARCH).slice(6).join() === '/players/sport/golf/search?query=brandt' && w.q().q === 'golf brandt' /* (1.79.0: the sport is a word of the field) */ && /Golf/.test(w.page()), [w.reads(SEARCH).slice(6), w.q().q, w.page()]]);
+    w.act('sxSp', { v: 'golf' }); await w.go(); T('19f (guard) …a tap asks that one', () => [w.reads(SEARCH).slice(6).join() === '/players/sport/golf/search?query=brandt' && w.q().q === 'golf brandt' /* (1.81.0: the sport is a word of the field) */ && /Golf/.test(w.page()), [w.reads(SEARCH).slice(6), w.q().q, w.page()]]);
   }
   { const w = await tab({ real: p => (/^\/players\/sport\/nhl\/search/.test(p) ? { __status: 500 } : none(p)) }); w.act('sxOpen'); await w.type('brandt', 1); w.act('sxAll'); await w.go(); T('19g one sport silent: "Real didn\'t answer", naming those that did — and no more asked', () => [/Real didn't answer for every sport \(asked: NBA, NFL, Soccer/.test(w.page()) && !/No player/.test(w.page()) && w.reads(SEARCH).every(c => spOf(c) !== 'golf'), w.page()]); }
   {
     const w = await tab({ real: none }), day = w.S.pickSrc(0)[0]; w.act('sxOpen'); await w.type('ab'); const chips = h => [...h.matchAll(/data-act="sxSp" data-v="(\w+)"/g)].map(m => m[1]), A = w.S.sxSports();
-    T('69a every sport the panel knows is asked by the search of all of Real, the game\'s first (1.79.0: no row of sport chips — "golf brandt" is typed, or the sports not asked yet are tapped)', () => [A.length === 13 && A[0] === 'nba' && !chips(w.ui.body.innerHTML).length && ['mlb', 'wnba', 'ncaabb', 'tennis', 'golf', 'ufc', 'soccer'].every(s => A.includes(s)), A]);
+    T('69a every sport the panel knows is asked by the search of all of Real, the game\'s first (1.81.0: no row of sport chips — "golf brandt" is typed, or the sports not asked yet are tapped)', () => [A.length === 13 && A[0] === 'nba' && !chips(w.ui.body.innerHTML).length && ['mlb', 'wnba', 'ncaabb', 'tennis', 'golf', 'ufc', 'soccer'].every(s => A.includes(s)), A]);
     w.store[`slate:mlb:${day}`] = { games: [{ start: Date.now() }], at: Date.now() }; const O = w.S.sxSports(); T('69b a sport with games today comes ahead of those without', () => [O[0] === 'nba' && O[1] === 'mlb' && O.length === 13, O]);
   }
 
@@ -165,7 +165,7 @@ const card = (rec, i, o = {}) => { const t = rec.pred.player_props[i]; return { 
   /* ======== #67 / #68 / #91 — nobody asked, refused, nobody there, no answer */
   {
     const w = await tab({ out: true }); w.act('sxOpen'); await w.type('brandt'); const pg = w.page();
-    T('67a a tab Real hasn\'t signed in: what to tap, and that nothing was searched — never "No player or team matches" (1.79.0: "Nothing was loaded", and no button that could ask nobody)', () => [/tap Real's Feed or Game tab, or reload the page/.test(pg) && /Nothing was loaded/.test(pg) && !/No player/.test(pg) && !/Search all of Real/.test(pg) && w.calls.length === 0, pg]);
+    T('67a a tab Real hasn\'t signed in: what to tap, and that nothing was searched — never "No player or team matches" (1.81.0: "Nothing was loaded", and no button that could ask nobody)', () => [/tap Real's Feed or Game tab, or reload the page/.test(pg) && /Nothing was loaded/.test(pg) && !/No player/.test(pg) && !/Search all of Real/.test(pg) && w.calls.length === 0, pg]);
     w.S.sxStart({ mode: 'p', sel: { k: 'p', sp: 'nba', id: 101, n: 'Isaac Jansen' }, stat: 'pts', line: 21.5 }); w.S.render(); const m = w.S.sxModel(), a = w.S.sxAns(m);
     T('67b his page there: the answer says "not read yet", not "reading…", with what to tap under it', () => [a && /: not read yet$/.test(a.main) && /tap Real's Feed or Game tab/.test(w.page()) && !/reading…/i.test(w.page()), `${a && a.main} | ${w.page().slice(0, 200)}`]);
     w.act('sxClose'); w.S.sxGo(card(w.rec, 0)); T('67c a card\'s name there: the page being found says the same', () => [w.q().mode === 'find' && /tap Real's Feed or Game tab.*Isaac Jansen's page opens by itself then/.test(w.page()), w.page()]);
@@ -176,7 +176,7 @@ const card = (rec, i, o = {}) => { const t = rec.pred.player_props[i]; return { 
     w.act('sxAgain'); await w.go(); const n1 = w.reads(SEARCH).length;
     T('68b Try again asks Real once; refused again, it is off again', () => [n1 === n0 + 1 && w.S.sxSearchOff === true, `${n0} → ${n1}`]);
     w.ans.f = p => (/^\/players\/sport\/nba\/search/.test(p) ? { players: [{ id: 71, firstName: 'Cole', lastName: 'Brandt', position: 'G', team: 'KCY', teamId: 8 }] } : none(p)); w.act('sxAgain'); await w.go();
-    T('68c answered this time: the search is on again (1.79.0: found, so nothing more is asked)', () => [w.S.sxSearchOff === false && w.item('Cole Brandt') != null && w.reads(SEARCH).length === n1 + 1, { off: w.S.sxSearchOff, r: w.reads(SEARCH).slice(n1) }]);
+    T('68c answered this time: the search is on again (1.81.0: found, so nothing more is asked)', () => [w.S.sxSearchOff === false && w.item('Cole Brandt') != null && w.reads(SEARCH).length === n1 + 1, { off: w.S.sxSearchOff, r: w.reads(SEARCH).slice(n1) }]);
   }
   { const w = await tab({ real: p => (SEARCH.test(p) ? {} : undefined) }); w.act('sxOpen'); await w.go(); await w.type('zzzz'); const a = w.page(); T('91a an answer with no list in it is "no match", not "Real didn\'t answer"', () => [/Nobody called “zzzz” here .*, and Real’s NBA list\./.test(a) && !/didn't answer/.test(a), a]); }
   { const w = await tab({ real: p => (SEARCH.test(p) ? { __status: 500 } : undefined) }); w.act('sxOpen'); await w.go(); await w.type('zzzz'); await w.go(); const a = w.page(); T('91b (guard) no answer stays "Real didn\'t answer. Try again"', () => [/Real didn't answer\. Try again/.test(a) && !/No player/.test(a), a]); }
@@ -193,8 +193,8 @@ const card = (rec, i, o = {}) => { const t = rec.pred.player_props[i]; return { 
   /* ======== #117 — the first letter, one letter off */
   {
     const w = await tab({ real: none }); w.act('sxOpen'); await w.go(); const n0 = w.reads(SEARCH).length; await w.type('d'); const pg = w.page();
-    T('117a one letter: this game\'s own D\'s, no read (1.79.0: no words about two letters; a name nobody here has is asked of Real once he stops)', () => [w.item('Kofi Duarte') != null && w.item("De'Aaron Foss") != null && w.item('Owen Tolliver') == null && w.reads(SEARCH).length === n0, pg]);
-    for (const [s, who] of [['durte', 'Kofi Duarte'], ['Jasnen', 'Isaac Jansen'], ['toliver', 'Owen Tolliver']]) { await w.type(s); T(`117b "${s}": ${who}, and the slip said (1.79.0: read at once, not asked)`, () => [new RegExp(`Understood player ${who} \\(${s.toLowerCase()}\\)`).test(w.page()) && w.item(who) != null, w.page()]); }
+    T('117a one letter: this game\'s own D\'s, no read (1.81.0: no words about two letters; a name nobody here has is asked of Real once he stops)', () => [w.item('Kofi Duarte') != null && w.item("De'Aaron Foss") != null && w.item('Owen Tolliver') == null && w.reads(SEARCH).length === n0, pg]);
+    for (const [s, who] of [['durte', 'Kofi Duarte'], ['Jasnen', 'Isaac Jansen'], ['toliver', 'Owen Tolliver']]) { await w.type(s); T(`117b "${s}": ${who}, and the slip said (1.81.0: read at once, not asked)`, () => [new RegExp(`Understood player ${who} \\(${s.toLowerCase()}\\)`).test(w.page()) && w.item(who) != null, w.page()]); }
     await w.type('isaac janzen'); T('117b2 "isaac janzen": a name of two words with a last name nobody has here is nobody; Isaac Jansen is the closest, a row and never the card', () => [/Nobody called “isaac janzen” here/.test(w.page()) && /Closest names/.test(w.page()) && !/Understood player/.test(w.page()) && w.item('Isaac Jansen') != null, w.page()]);
     await w.type('qqqq'); T('117c (guard) nothing near it: no "Did you mean"', () => [!/Did you mean/.test(w.page()) && /Nobody called “qqqq” here/.test(w.page()) && !/Closest names/.test(w.page()), w.page()]);
   }

@@ -7,7 +7,7 @@
 const { load, check, done } = require('./_script');
 const fs = require('fs'), path = require('path');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8');
-const SRC1 = SRC.replace('const hmShown = () => !!(', 'const hmShown = () => false && !!('); // (1.80.0: 🔍 opens on the main screen — tests/v180_home_page_unit.js —; these checks are of the search's own first page, which a tap in the field brings)
+const SRC1 = SRC.replace('const hmShown = () => !!(', 'const hmShown = () => false && !!('); // (1.81.0: 🔍 opens on the main screen — tests/v180_home_page_unit.js —; these checks are of the search's own first page, which a tap in the field brings)
 const wait = ms => new Promise(r => setTimeout(r, ms)), J = JSON.stringify, clone = x => JSON.parse(J(x));
 const ST = (f, ms, ...a) => { const t = setTimeout(f, ms, ...a); if (+ms >= 3000 && t && t.unref) t.unref(); return t; };
 Object.defineProperty(globalThis, 'performance', { configurable: true, writable: true, value: { now: () => 0, timeOrigin: Date.now(), getEntriesByType: t => (t === 'navigation' ? [{ type: 'navigation' }] : []) } });
@@ -66,7 +66,7 @@ async function tab(o = {}) {
   const go = async () => { let n = -1, t = Date.now(); const t0 = t; while (Date.now() - t < 300 && Date.now() - t0 < 9000) { S.render(); await wait(20); if (calls.length !== n || fly) { n = calls.length; t = Date.now(); } } S.render(); };
   const page = () => txt(ui.body.innerHTML), q = () => S.view.sx || {}, reads = re => calls.filter(c => re.test(c));
   const act = (a, d = {}) => S.sxAct(a, { dataset: d }), item = nm => { const re = /data-act="sxPick" data-i="(\d+)"[^>]*>([\s\S]*?)<\/button>/g; let m; while ((m = re.exec(ui.body.innerHTML))) if (txt(m[2]).includes(nm)) return m[1]; return null; };
-  const type = async s => { q().q = s; q().ask = s; await go(); }; // (1.79.0: ask, what was there when he stopped typing)
+  const type = async s => { q().q = s; q().ask = s; await go(); }; // (1.81.0: ask, what was there when he stopped typing)
   return { S, ui, calls, ans, rec, go, page, q, reads, act, item, type, store };
 }
 const LIST = /^\/games\/7700\/sport\/\w+\/players$/, card = (rec, i, o = {}) => { const t = rec.pred.player_props[i]; return { t, rec, kind: 'p', pk: `${t.pick === 'under' ? 'Under' : 'Over'} ${t.line}`, ...o }; };
@@ -95,12 +95,12 @@ const part = async f => { try { await f(); } catch (e) { check(`a part stopped: 
     T('28c …his alone: another player has none of it, and back on his page it is there', () => [g == null && String(w.q().sel.id) === '101' && w.q().line === 9.5, [g, w.q().line]]);
     w.act('sxClose'); await open(w, 0);
     T('28d (guard) a card tapped opens on the card\'s own line', () => [w.q().line === 32.5, w.q().line]);
-    T('28e (guard) nothing of it is stored', () => [!Object.keys(w.store).some(k => /sx/i.test(k) && k !== 'sxRecent' && k !== 'exSeen') && !/40\.5/.test(J({ ...w.store, sxRecent: 0 })) /* (1.79.0: but for the one number a recent page was left on, on its own row) */, Object.keys(w.store)]);
+    T('28e (guard) nothing of it is stored', () => [!Object.keys(w.store).some(k => /sx/i.test(k) && k !== 'sxRecent' && k !== 'exSeen') && !/40\.5/.test(J({ ...w.store, sxRecent: 0 })) /* (1.81.0: but for the one number a recent page was left on, on its own row) */, Object.keys(w.store)]);
   });
-  /* ======== #29 — the next player keeps the page as it was set up: from a page to a page. From the search nothing is carried (1.79.0, the hands-on check: "p+r 2h home" typed for one name stood on the next one's page) */
+  /* ======== #29 — the next player keeps the page as it was set up: from a page to a page. From the search nothing is carried (1.81.0, the hands-on check: "p+r 2h home" typed for one name stood on the next one's page) */
   await part(async () => {
     const w = await tab(); await open(w, 0); w.act('sxStat', { v: 'ast' }); w.act('sxSide', { v: 'u' }); w.act('sxVenue', { v: 'home' }); w.act('sxWin', { v: 'l5' }); w.act('sxSea', { v: 'both' }); line(w, 6.5); await w.go(); const from = w.q(); w.act('sxLk', { v: 'p', id: '103', n: 'Owen Tolliver', k: 'LKP' }); await w.go(); const q = { ...w.q() }; w.act('sxClose'); w.act('sxOpen'); await w.type('tolliver'); const i = w.item('Owen Tolliver'); w.act('sxPick', { i }); await w.go(); const z = w.q();
-    const TID = String(q.sel && q.sel.id); /* (1.79.0, moved to a player with no card tonight: one with a card opens on what his row says, 29d) */
+    const TID = String(q.sel && q.sel.id); /* (1.81.0, moved to a player with no card tonight: one with a card opens on what his row says, 29d) */
     T('29a0 …opened from the search: his page as it opens by itself — no part, side, venue, season or window of the last one\'s', () => [z.mode === 'p' && z.sel.n === 'Owen Tolliver' && z.stat !== 'ast' && z.side === 'o' && z.venue === 'all' && z.win === 'l10' && z.sea === 'cur' && !!from, { stat: z.stat, side: z.side, venue: z.venue, win: z.win, sea: z.sea }]);
     T('29a the next player opened from the page (a name tapped there): the same stat, side, venue, season and window', () => [q.mode === 'p' && String(q.sel.id) === TID && q.stat === 'ast' && q.side === 'u' && q.venue === 'home' && q.win === 'l5' && q.sea === 'both', { id: q.sel && q.sel.id, stat: q.stat, side: q.side, venue: q.venue, win: q.win, sea: q.sea }]);
     T('29b …never the line, the opponent or a teammate, which were about the other', () => [q.stat === 'ast' && q.line == null && q.opp !== 'h2h' && !q.wo, { line: q.line, opp: q.opp, wo: q.wo }]);
@@ -116,7 +116,7 @@ const part = async f => { try { await f(); } catch (e) { check(`a part stopped: 
     T('30c (guard) a search left with nothing typed: the search again', () => [w.q().mode === 'search', w.q().mode]);
     w.act('sxClose');
     const w2 = await tab({ store: { sxRecent: [{ k: 'p', sp: 'nba', id: '101', n: 'Isaac Jansen', key: 'LKP' }, { k: 'p', sp: 'nba', id: '102', n: 'Kofi Duarte', key: 'LKP' }] } }); w2.act('sxOpen'); await w2.go();
-    T('30d after a reload the last one open is the first of the recent lookups (1.79.0: without the words, each row says what it was left on)', () => [/Recent IJ Isaac Jansen LKP/.test(w2.page()) && w2.page().indexOf('Isaac Jansen') < w2.page().indexOf('Kofi Duarte LKP'), w2.page()]);
+    T('30d after a reload the last one open is the first of the recent lookups (1.81.0: without the words, each row says what it was left on)', () => [/Recent IJ Isaac Jansen LKP/.test(w2.page()) && w2.page().indexOf('Isaac Jansen') < w2.page().indexOf('Kofi Duarte LKP'), w2.page()]);
     // the coordinator's ruling, Dec 23 2026: on another game 🔍 is that game's search, never the page he left on the one before
     { const w5 = await tab({ store: { sxRecent: [{ k: 'p', sp: 'nba', id: '102', n: 'Kofi Duarte', key: 'LKP' }] } }), C = w5.S.cur, A = { key: C.key, gameId: C.gameId, watch: C.watch }, B = { key: 'nba:78', gameId: 78, watch: { id: 78, sport: 'nba' } }; await open(w5, 0); w5.act('sxStat', { v: 'reb' }); w5.act('sxWin', { v: 'l20' }); await w5.go(); w5.act('sxClose');
       Object.assign(C, B); w5.act('sxOpen'); await w5.go(); const m5 = w5.q().mode, p5 = w5.page(), it = (w5.S.sxUi.items || []).findIndex(x => x.lo);
@@ -136,7 +136,7 @@ const part = async f => { try { await f(); } catch (e) { check(`a part stopped: 
     const rows = () => [...w.ui.body.innerHTML.matchAll(/data-act="sxPick"[^>]*>([\s\S]*?)<\/button>/g)].map(m => txt(m[1].replace(/<\/?mark>/g, '')));
     w.act('sxOpen'); await w.go(); w.q().sp = 'nba'; await w.type('lakers'); const o = rows(); await w.type('lake'); const h = w.ui.body.innerHTML, o2 = rows();
     T('92a no "Players first / Teams first" switch over the results', () => [w.q().mode === 'search' && o2.length > 3 && !/Teams first|Players first/.test(h) && !/data-act="sxEnt"/.test(h), txt(h)]);
-    T('92b …what fits the words best is first instead: "lake" the player whose first name it is, the Lakers, a last name, then a team\'s second word — not every player before every team', () => { const at = n => o2.findIndex(x => x.includes(n)); return [/^(?:LKP|OWL) Owls/.test(o2[0] || '') /* (1.79.0: tonight's own side first — Lakeport —, then the ones known from Real's search alone) */ && at('Lake Ortiz') > 0 && at('Lake Ortiz') < at('Lakers') && at('Lakers') < at('Lakeport, Cleo') && at('Lakeport, Cleo') < at('Black Lakes'), o2]; });
+    T('92b …what fits the words best is first instead: "lake" the player whose first name it is, the Lakers, a last name, then a team\'s second word — not every player before every team', () => { const at = n => o2.findIndex(x => x.includes(n)); return [/^(?:LKP|OWL) Owls/.test(o2[0] || '') /* (1.81.0: tonight's own side first — Lakeport —, then the ones known from Real's search alone) */ && at('Lake Ortiz') > 0 && at('Lake Ortiz') < at('Lakers') && at('Lakers') < at('Lakeport, Cleo') && at('Lakeport, Cleo') < at('Black Lakes'), o2]; });
     T('92c (guard) …and "lakers" the Lakers, over every player', () => [/Lakers/.test(o[0] || ''), o]);
     T('93 the two sides on the first page look like buttons (a border)', () => [/\.sxtm1\{[^}]*border:1px solid var\(--line\)/.test(SRC), '']);
   });

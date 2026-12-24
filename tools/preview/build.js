@@ -219,52 +219,52 @@ V('sx-clash-nfl', 'sxm', '🔍 (1.77.0) The same for an NFL side.', true);
 V('sx-clash-soccer', 'sxm', '🔍 (1.77.0) The same for a soccer side.', true);
 V('sx-clash-college', 'sxm', '🔍 (1.77.0) The same for a men\'s college side: Real ranks over three hundred.', true);
 V('sx-clash-stats', 'sxm', '🔍 (1.77.0) The clash on a side\'s Stats page.', true);
-// (1.79.0) the folded panel's button: in a stand-in for Real's side bar on a computer (harness.js, S.rail), round on a phone
-V('find-empty', 'fnd', '(1.79.0) 🔍 with nothing typed: examples from this tab\'s names, tonight\'s games, the saved faces, the last looked at.', true);
-V('find-typing', 'fnd', '(1.79.0) A name, a stat and an opponent typed: the chips, the first name as a card with its last ten, the other rows.', true);
-V('find-team', 'fnd', '(1.79.0) A side, a side of the line and the line: the game\'s total.', true);
-V('find-part', 'fnd', '(1.79.0) A typing slip, a line, a half and a venue at once; a word nothing fits underlined.', true);
-V('find-none', 'fnd', '(1.79.0) Nobody by that name: what was looked through, the button that asks Real, the closest names.', true);
-V('find-real', 'fnd', '(1.79.0) The same after that button: Real\'s rows under their own line.', true);
-V('find-own', 'fnd', '(1.79.0) A word of his own for a player, kept after he picked them for it on the screen that asked.', true);
-V('find-ask', 'fnd', '(1.79.0) Nobody by that name anywhere: the screen that asks whose word it is.', true);
-V('find-game', 'fnd', '(1.79.0) Two sides and a line: tonight\'s total, their meetings under it.', true);
-V('find-left', 'fnd', '(1.79.0) Words that can\'t be had: each named with why.', true);
-V('find-wide', 'fnd', '(1.79.0) The same search on a panel 780 px wide: the chart of the row under the pointer at the right.', false);
-V('sched-played', 'sch', '(1.79.0) The schedule over a player\'s page: every game played against the line in hand, what rest and home did to it, tonight\'s game on top.', true);
-V('sched-coming', 'sch', '(1.79.0) A side\'s schedule, what is to come: each opponent with what the earlier meetings came to.', true);
-V('sched-err', 'sch', '(1.79.0) The schedule where Real didn\'t give the side\'s list: Played.', true);
-V('sched-err-coming', 'sch', '(1.79.0) The same on Coming: no number on the tab, the one game known.', true);
-V('sched-years', 'sch', '(1.79.0) A list over two years, last season\'s games under this one\'s: each month with its year.', true);
-V('sched-head', 'sch', '(1.79.0) A side\'s head with the calendar and the star beside the name and the switch under them, three wide keys.', true);
-V('sched-wide', 'sch', '(1.79.0) The schedule on a panel 780 px wide: the button with its word, the sheet at the right.', false);
-V('icon-idle', 'icn', '(1.79.0) The panel folded, nothing to say: on a computer one more item in Real\'s side bar, on a phone a round button.', true);
-V('icon-reading', 'icn', '(1.79.0) The same while a reading is made: a ring filled by its step.', true);
-V('icon-ready', 'icn', '(1.79.0) A reading is in: a blue dot until the panel is opened.', true);
-V('icon-open', 'icn', '(1.79.0) The panel open: the button in Real\'s main colour.', false);
-V('icon-live', 'icn', '(1.79.0) The game in play: a green dot; under the mouse the score and the top line, on a phone the top line\'s chance now.', true);
-V('icon-alert', 'icn', '(1.79.0) An alert while folded: an amber dot and its words under the mouse, on a phone a count.', true);
-V('icon-light', 'icn', '(1.79.0) The same in Real\'s light theme: every colour read from Real\'s page.', false);
-V('icon-noroom', 'icn', '(1.79.0) A window too low for one more item: the folded head on the page, as before.', false);
-// (1.80.0) the main screen (Tonight), on the made-up evening (evening.js): opened by the folded button on a page of Real's with no game
-V('home-tonight', 'hm', '(1.80.0) The main screen an hour before the first game: the day, the sports, the next games, what is different tonight, his saved lines, the lines.', true);
-V('home-lines', 'hm', '(1.80.0) The same, further down: the lines game by game, those on a long run folded to a count.', true);
-V('home-combo', 'hm', '(1.80.0) The same, further down: today\'s combo by plain counting, who is out, the teams.', true);
-V('home-live', 'hm', '(1.80.0) Games on: the scores, his saved lines in play with what each has and needs, the lines in play.', true);
-V('home-filter', 'hm', '(1.80.0) The filter open: who, the order, the stat, long runs.', true);
-V('home-long', 'hm', '(1.80.0) "Long runs" picked: those lines alone, what stands behind each, and the count of whether such runs lasted.', true);
-V('home-game', 'hm', '(1.80.0) One game picked: its two sides and all their lines.', true);
-V('home-quiet', 'hm', '(1.80.0) A day with no game: his saved lines\' next games, last night, when the next games are.', true);
-V('home-search', 'hm', '(1.80.0) The field tapped: tonight\'s games off the same list, the saved pages.', true);
-V('home-behind', 'hm', '(1.80.0) A line on a long run opened: the chart\'s page says it is one, and what was behind it.', true);
-V('home-wide', 'hm', '(1.80.0) The main screen at 780 px, in two columns.', false);
-V('home-began', 'hm', '(1.80.0) Two games began while it stood open: nothing moved; a line in the head, "2 games on · show", is his to tap.', true);
-V('home-told', 'hm', '(1.80.0) What was told while the panel was folded, a line each at its top: a reading that is in, an alert; × puts one away.', true);
-V('home-results', 'hm', '(1.80.0) The night over: the final tiles, his saved lines with what each came to and the side it fell.', true);
-V('home-results-combo', 'hm', '(1.80.0) The same, further down: the combo\'s legs with their numbers.', true);
-V('home-last', 'hm', '(1.80.0) The next morning: Last night, each saved line and each leg of the combo with its number and side.', true);
-V('edge-settings', 'edg', '(1.81) ⚙: the ★ lines sent to the owner\'s own server for alerts on their phone — the switch, what is sent, where it stands.', true);
-V('edge-stars', 'edg', '(1.81) "Your bets on this game" with a line that server can\'t count, and how many are on the phone.', true);
+// (1.81.0) the folded panel's button: in a stand-in for Real's side bar on a computer (harness.js, S.rail), round on a phone
+V('find-empty', 'fnd', '(1.81.0) 🔍 with nothing typed: examples from this tab\'s names, tonight\'s games, the saved faces, the last looked at.', true);
+V('find-typing', 'fnd', '(1.81.0) A name, a stat and an opponent typed: the chips, the first name as a card with its last ten, the other rows.', true);
+V('find-team', 'fnd', '(1.81.0) A side, a side of the line and the line: the game\'s total.', true);
+V('find-part', 'fnd', '(1.81.0) A typing slip, a line, a half and a venue at once; a word nothing fits underlined.', true);
+V('find-none', 'fnd', '(1.81.0) Nobody by that name: what was looked through, the button that asks Real, the closest names.', true);
+V('find-real', 'fnd', '(1.81.0) The same after that button: Real\'s rows under their own line.', true);
+V('find-own', 'fnd', '(1.81.0) A word of his own for a player, kept after he picked them for it on the screen that asked.', true);
+V('find-ask', 'fnd', '(1.81.0) Nobody by that name anywhere: the screen that asks whose word it is.', true);
+V('find-game', 'fnd', '(1.81.0) Two sides and a line: tonight\'s total, their meetings under it.', true);
+V('find-left', 'fnd', '(1.81.0) Words that can\'t be had: each named with why.', true);
+V('find-wide', 'fnd', '(1.81.0) The same search on a panel 780 px wide: the chart of the row under the pointer at the right.', false);
+V('sched-played', 'sch', '(1.81.0) The schedule over a player\'s page: every game played against the line in hand, what rest and home did to it, tonight\'s game on top.', true);
+V('sched-coming', 'sch', '(1.81.0) A side\'s schedule, what is to come: each opponent with what the earlier meetings came to.', true);
+V('sched-err', 'sch', '(1.81.0) The schedule where Real didn\'t give the side\'s list: Played.', true);
+V('sched-err-coming', 'sch', '(1.81.0) The same on Coming: no number on the tab, the one game known.', true);
+V('sched-years', 'sch', '(1.81.0) A list over two years, last season\'s games under this one\'s: each month with its year.', true);
+V('sched-head', 'sch', '(1.81.0) A side\'s head with the calendar and the star beside the name and the switch under them, three wide keys.', true);
+V('sched-wide', 'sch', '(1.81.0) The schedule on a panel 780 px wide: the button with its word, the sheet at the right.', false);
+V('icon-idle', 'icn', '(1.81.0) The panel folded, nothing to say: on a computer one more item in Real\'s side bar, on a phone a round button.', true);
+V('icon-reading', 'icn', '(1.81.0) The same while a reading is made: a ring filled by its step.', true);
+V('icon-ready', 'icn', '(1.81.0) A reading is in: a blue dot until the panel is opened.', true);
+V('icon-open', 'icn', '(1.81.0) The panel open: the button in Real\'s main colour.', false);
+V('icon-live', 'icn', '(1.81.0) The game in play: a green dot; under the mouse the score and the top line, on a phone the top line\'s chance now.', true);
+V('icon-alert', 'icn', '(1.81.0) An alert while folded: an amber dot and its words under the mouse, on a phone a count.', true);
+V('icon-light', 'icn', '(1.81.0) The same in Real\'s light theme: every colour read from Real\'s page.', false);
+V('icon-noroom', 'icn', '(1.81.0) A window too low for one more item: the folded head on the page, as before.', false);
+// (1.81.0) the main screen (Tonight), on the made-up evening (evening.js): opened by the folded button on a page of Real's with no game
+V('home-tonight', 'hm', '(1.81.0) The main screen an hour before the first game: the day, the sports, the next games, what is different tonight, his saved lines, the lines.', true);
+V('home-lines', 'hm', '(1.81.0) The same, further down: the lines game by game, those on a long run folded to a count.', true);
+V('home-combo', 'hm', '(1.81.0) The same, further down: today\'s combo by plain counting, who is out, the teams.', true);
+V('home-live', 'hm', '(1.81.0) Games on: the scores, his saved lines in play with what each has and needs, the lines in play.', true);
+V('home-filter', 'hm', '(1.81.0) The filter open: who, the order, the stat, long runs.', true);
+V('home-long', 'hm', '(1.81.0) "Long runs" picked: those lines alone, what stands behind each, and the count of whether such runs lasted.', true);
+V('home-game', 'hm', '(1.81.0) One game picked: its two sides and all their lines.', true);
+V('home-quiet', 'hm', '(1.81.0) A day with no game: his saved lines\' next games, last night, when the next games are.', true);
+V('home-search', 'hm', '(1.81.0) The field tapped: tonight\'s games off the same list, the saved pages.', true);
+V('home-behind', 'hm', '(1.81.0) A line on a long run opened: the chart\'s page says it is one, and what was behind it.', true);
+V('home-wide', 'hm', '(1.81.0) The main screen at 780 px, in two columns.', false);
+V('home-began', 'hm', '(1.81.0) Two games began while it stood open: nothing moved; a line in the head, "2 games on · show", is his to tap.', true);
+V('home-told', 'hm', '(1.81.0) What was told while the panel was folded, a line each at its top: a reading that is in, an alert; × puts one away.', true);
+V('home-results', 'hm', '(1.81.0) The night over: the final tiles, his saved lines with what each came to and the side it fell.', true);
+V('home-results-combo', 'hm', '(1.81.0) The same, further down: the combo\'s legs with their numbers.', true);
+V('home-last', 'hm', '(1.81.0) The next morning: Last night, each saved line and each leg of the combo with its number and side.', true);
+V('edge-settings', 'edg', '(1.81.0) ⚙: the ★ lines sent to the owner\'s own server for alerts on their phone — the switch, what is sent, where it stands.', true);
+V('edge-stars', 'edg', '(1.81.0) "Your bets on this game" with a line that server can\'t count, and how many are on the phone.', true);
 
 if (opt('list') && opt('json')) { console.log(JSON.stringify(VIEWS)); process.exit(0); }
 if (opt('list')) { for (const v of VIEWS) console.log(`${v.name.padEnd(22)} ${v.phone ? 'desktop + phone' : 'desktop        '}  ${v.desc}`); process.exit(0); }
@@ -289,7 +289,7 @@ const serialize = page => page.evaluate(() => {
   const wrap = r.querySelector('.wrap');
   // (the second panel, ⧉, is its own host with the same stylesheet: written beside the first when it is open)
   const h2 = document.getElementById('real-predictor-2'), r2 = h2 && h2.shadowRoot, html2 = r2 ? [...r2.childNodes].filter(n => n.nodeName !== 'STYLE').map(n => n.outerHTML || '').join('') : '';
-  // (1.79.0: the panel's button in the side bar — its own host too: the bar as drawn, the button's own markup and stylesheet in its place)
+  // (1.81.0: the panel's button in the side bar — its own host too: the bar as drawn, the button's own markup and stylesheet in its place)
   const hb = document.getElementById('real-predictor-button'), rb = hb && hb.shadowRoot, bar = document.getElementById('bd-rail'); let rail = '', railCss = '';
   if (bar) { const c = bar.cloneNode(true), k = c.querySelector('#real-predictor-button'); if (k && rb) { k.innerHTML = [...rb.childNodes].filter(n => n.nodeName !== 'STYLE').map(n => n.outerHTML || '').join(''); railCss = [...rb.querySelectorAll('style')].map(s => s.textContent).join('\n'); } rail = `<style>html,body{background:${getComputedStyle(document.body).backgroundColor}!important}#bd-rail{position:absolute!important;left:${bar.getBoundingClientRect().left}px;top:0;height:${bar.getBoundingClientRect().height}px}</style>${c.outerHTML}`; }
   return { css, html, html2, rail, railCss, wrapClass: wrap ? wrap.className : '', text: (wrap ? wrap.innerText : '').replace(/\s+/g, ' ').trim() };
@@ -378,7 +378,7 @@ async function stabScenario(B, device) {
     await capture(S, 'nba-live-settled', { wait: 800 });
   } finally { await S.close(); }
 }
-/** (1.79.0) The folded panel's button, state by state. The script's own alerts need a line lost or late news: one is handed to the button here by the one name let out (__icHear). */
+/** (1.81.0) The folded panel's button, state by state. The script's own alerts need a line lost or late news: one is handed to the button here by the one name let out (__icHear). */
 async function icnScenario(B, device) {
   const [a, h] = FX.TEAMS.nba, g = FX.makeGame({ sport: 'nba', id: 880110, away: a, home: h, T0 }), desk = device === 'desktop';
   const S = await H.session(B, { device, games: [g], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } }, speed: [['  function icSaid(title, text) {', '  window.__icHear = (...x) => icHear(...x);\n  function icSaid(title, text) {']] });
@@ -400,7 +400,7 @@ async function icnScenario(B, device) {
     }
   } finally { S.stall = false; await S.close(); }
 }
-/** (1.79.0) The search: an NBA game with a reading, six more tonight, a player and a side looked at, one of them saved. */
+/** (1.81.0) The search: an NBA game with a reading, six more tonight, a player and a side looked at, one of them saved. */
 async function fndScenario(B, device) {
   const T = FX.TEAMS, M = FX.MORE.nba, nba = FX.makeGame({ sport: 'nba', id: 880421, away: T.nba[0], home: T.nba[1], T0, deep: true }), more = [0, 2, 4, 6, 8, 10].map((k, i) => FX.makeGame({ sport: 'nba', id: 880430 + i, away: M[k], home: M[k + 1], T0: T0 + (i + 1) * 30 * MIN })), nhl = FX.makeGame({ sport: 'nhl', id: 880422, away: T.nhl[0], home: T.nhl[1], T0, deep: true });
   const S = await H.session(B, { device, games: [nba, ...more, nhl], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } } });
@@ -419,7 +419,7 @@ async function fndScenario(B, device) {
     if (device === 'desktop' && wanted('find-wide', device)) { await H.inRoot(S.page, r => { r.querySelector('.wrap').style.width = '780px'; r.querySelector('.card').style.width = '780px'; return true; }); await type(`${last(a)}`); await H.sleep(500); await type(`${last(a)} 3s`); await capture(S, 'find-wide', { wait: 600 }); }
   } finally { await S.close(); }
 }
-/** (1.80.0) The main screen: a made-up evening answers for the whole of Real (evening.js), the page is one of Real's with no game on it, and the panel is opened by its folded button — in the side bar on a computer, round on a phone. */
+/** (1.81.0) The main screen: a made-up evening answers for the whole of Real (evening.js), the page is one of Real's with no game on it, and the panel is opened by its folded button — in the side bar on a computer, round on a phone. */
 async function hmScenario(B, device) {
   const desk = device === 'desktop', NOW = '2026-12-23T23:02:00Z', LIVE = '2026-12-24T00:52:00Z', fx = FX.makeGame({ sport: 'nba', id: 880401, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0: Date.parse(NOW) + HOUR });
   const at = async (now, o, views) => {
@@ -446,7 +446,7 @@ async function hmScenario(B, device) {
   await at('2026-12-24T04:40:00Z', {}, [['home-results', (tap, S) => all(S, 'sv')], ['home-results-combo', (tap, S) => all(S, 'cb'), /^Today's combo/]]);
   await at('2026-12-24T15:05:00Z', {}, [['home-last', null, /^Last night/]]);
 }
-/** (1.81) The ★ lines told on the phone: the owner's own server stood in for (harness.js, S.edgeCant: which lines it says it can't count) and never asked for real. */
+/** (1.81.0) The ★ lines told on the phone: the owner's own server stood in for (harness.js, S.edgeCant: which lines it says it can't count) and never asked for real. */
 async function edgScenario(B, device) {
   const g = FX.makeGame({ sport: 'nba', id: 880461, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0 }), S = await H.session(B, { device, games: [g], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 }, edge: { key: `rk_${'made_up_'.repeat(4)}` } } }); S.edgeCant = l => l.part !== 'game';
   try {
@@ -458,7 +458,7 @@ async function edgScenario(B, device) {
     if (wanted('edge-settings', device)) { await H.click(S.page, '[data-act="settings"]'); await H.sleep(500); await capture(S, 'edge-settings', { scroll: /Send my ★ lines to Edge/ }); }
   } finally { await S.close(); }
 }
-/** (1.79.0) The schedule: a guard of tonight's NBA game with the search's words, his side's total, an NHL side with the widest letters for keys. */
+/** (1.81.0) The schedule: a guard of tonight's NBA game with the search's words, his side's total, an NHL side with the widest letters for keys. */
 async function schScenario(B, device) {
   const T = FX.TEAMS, W = t => ({ ...t, key: 'WMH' }), V2 = t => ({ ...t, key: 'CBW' }), nba = FX.makeGame({ sport: 'nba', id: 880441, away: T.nba[0], home: T.nba[1], T0, deep: true }), nhl = FX.makeGame({ sport: 'nhl', id: 880442, away: V2(T.nhl[0]), home: W(T.nhl[1]), T0, deep: true });
   const S = await H.session(B, { device, games: [nba, nhl], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } } });
@@ -562,8 +562,8 @@ async function nokeyScenario(B, device) {
   return S;
 }
 /** (1.74.0) 🔍's search page, from wherever the panel is: 🔍 comes back to the page last left in the tab, ‹ from it is the search. */
-const toSearch = async S => { for (let i = 0; i < 8 && !(await H.has(S.page, '[data-view="sx"] [data-act="sxPick"]')); i++) { if (await H.has(S.page, '[data-view="hm"]')) { await H.inRoot(S.page, r => { const f = r.querySelector('[data-sx]'); f.blur(); f.focus(); }); await H.sleep(700); continue; } /* (1.80.0: 🔍 opens on the main screen — a tap in the field, the search's own first page) */ await H.click(S.page, (await H.has(S.page, '[data-view="sx"]')) ? '[data-act="sxClose"]' : '[data-act="sxOpen"]'); await H.sleep(700); } };
-/** (1.80.0) Somebody opened from the search's first page: among those looked at last (their "N more" too), else by the name typed — under the main screen's field that page lists tonight's games, the saved and the last alone. */
+const toSearch = async S => { for (let i = 0; i < 8 && !(await H.has(S.page, '[data-view="sx"] [data-act="sxPick"]')); i++) { if (await H.has(S.page, '[data-view="hm"]')) { await H.inRoot(S.page, r => { const f = r.querySelector('[data-sx]'); f.blur(); f.focus(); }); await H.sleep(700); continue; } /* (1.81.0: 🔍 opens on the main screen — a tap in the field, the search's own first page) */ await H.click(S.page, (await H.has(S.page, '[data-view="sx"]')) ? '[data-act="sxClose"]' : '[data-act="sxOpen"]'); await H.sleep(700); } };
+/** (1.81.0) Somebody opened from the search's first page: among those looked at last (their "N more" too), else by the name typed — under the main screen's field that page lists tonight's games, the saved and the last alone. */
 const pickName = async (S, re) => {
   const hit = (sel, re) => H.inRoot(S.page, (r, [sel, re]) => { const x = new RegExp(re), b = [...r.querySelectorAll(sel)].find(b => !b.classList.contains('sxgt') && x.test((b.innerText || b.textContent || '').replace(/\s+/g, ' '))); if (b) b.click(); return !!b; }, [sel, re.source]);
   if (await hit('[data-act="sxPick"]', re)) return true; if (await H.click(S.page, '[data-act="sxMore"][data-v="rc"]')) { await H.sleep(400); if (await hit('[data-act="sxPick"]', re)) return true; }
@@ -801,7 +801,7 @@ async function sxqScenario(B, device, part) {
     for (const [name, x] of L) {
       if (!SX_PC(name).some(n => wanted(n, device))) continue;
       await toSearch(S); await steady(); const ok = await pickName(S, new RegExp(x.n)); if (!ok) console.log(`   (the Pictures page: no recent lookup ${x.n})`); await H.sleep(300); await steady();
-      if (!(await H.has(S.page, '[data-act="sxPgV"][data-v="p"].on'))) await go('[data-act="sxPgV"][data-v="p"]'); /* (1.79.0: from the search a page opens as its own words say, not as the last one was) */ await top();
+      if (!(await H.has(S.page, '[data-act="sxPgV"][data-v="p"].on'))) await go('[data-act="sxPgV"][data-v="p"]'); /* (1.81.0: from the search a page opens as its own words say, not as the last one was) */ await top();
       if (name === 'sx-pics-team') await mark('cndl', 0.55, 0.5); if (name === 'sx-pics-soccer') await mark('goal', 0.5, 0.6);
       await capture(S, name, { wait: 900 });
       if (wanted('sx-pics-player-tap', device) && name === 'sx-pics-player') { await mark('fp', 0.4, 0.13); await top('[data-sc="fp"]'); await capture(S, 'sx-pics-player-tap', { wait: 900 }); }
@@ -1045,11 +1045,11 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('multi', device)) jobs.push([`games list (${device})`, () => multiScenario(B, device)]);
     if (scenWanted('mlist', device)) jobs.push([`a 13-game list (${device})`, () => mlistScenario(B, device)]);
     if (scenWanted('mhome', device)) jobs.push([`many lists kept (${device})`, () => mhomeScenario(B, device)]);
-    if (scenWanted('hm', device)) jobs.push([`the main screen (${device})`, () => hmScenario(B, device)]); // (1.80.0)
-    if (scenWanted('edg', device)) jobs.push([`the ★ lines for the phone (${device})`, () => edgScenario(B, device)]); // (1.81)
-    if (scenWanted('fnd', device)) jobs.push([`the search (${device})`, () => fndScenario(B, device)]); // (1.79.0)
-    if (scenWanted('sch', device)) jobs.push([`the schedule (${device})`, () => schScenario(B, device)]); // (1.79.0)
-    if (scenWanted('icn', device)) jobs.push([`the folded panel's button (${device})`, () => icnScenario(B, device)]); // (1.79.0)
+    if (scenWanted('hm', device)) jobs.push([`the main screen (${device})`, () => hmScenario(B, device)]); // (1.81.0)
+    if (scenWanted('edg', device)) jobs.push([`the ★ lines for the phone (${device})`, () => edgScenario(B, device)]); // (1.81.0)
+    if (scenWanted('fnd', device)) jobs.push([`the search (${device})`, () => fndScenario(B, device)]); // (1.81.0)
+    if (scenWanted('sch', device)) jobs.push([`the schedule (${device})`, () => schScenario(B, device)]); // (1.81.0)
+    if (scenWanted('icn', device)) jobs.push([`the folded panel's button (${device})`, () => icnScenario(B, device)]); // (1.81.0)
     if (scenWanted('mpick', device)) jobs.push([`the picker's free look (${device})`, () => mpickScenario(B, device)]);
     if (scenWanted('sx', device)) jobs.push([`the stat explorer (${device})`, () => sxScenario(B, device)]);
     if (scenWanted('sxs', device)) jobs.push([`the stat explorer, other sports (${device})`, () => sxsScenario(B, device)]); // (1.71.3)

@@ -1,4 +1,4 @@
-/* 1.79.0 — what someone found who used the search, the pictures and the schedule as the owner would (Dec 23 2026): the words of one name leaking into the next, a miss remembered as a word of his own, a schedule Real didn't give, the way back to the sheet, words that vanished without a word.
+/* 1.81.0 — what someone found who used the search, the pictures and the schedule as the owner would (Dec 23 2026): the words of one name leaking into the next, a miss remembered as a word of his own, a schedule Real didn't give, the way back to the sheet, words that vanished without a word.
  * `RP_FILE=<another copy>` runs it against that copy (e61523c, the build they had: every check wrong). */
 const B = require('./_sx179'), { FX, SRC, J, T, wait, has, words, G, side, man, solo, done, LOOK, tab, last } = B;
 const NM = ['sxSkHtml', 'sxSkOf', 'sxSkTag', 'sxSkDraw', 'memoPut', 'doc() { return document; }', 'setDrawn(v) { sxDrawn = v; }'];

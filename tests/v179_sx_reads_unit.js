@@ -1,4 +1,4 @@
-// 1.79.0 — a page over both seasons asks for each game's box scores and plays only once this season's list is in, or has failed. "Be gentle with Real" (CLAUDE.md): a side's 1st quarter over both seasons is the newest 20
+// 1.81.0 — a page over both seasons asks for each game's box scores and plays only once this season's list is in, or has failed. "Be gentle with Real" (CLAUDE.md): a side's 1st quarter over both seasons is the newest 20
 // games' box scores. With last season's list in first, it asked for 20 of last season's, none of which the page shows, and then for this season's: 36 reads and more where 20 do. So on every version of the explorer (since 1.71.0).
 // What each page may ask for is said here by the games' own order, from Real's answers (made up: tools/preview/fixtures.js, a last season of 30 games), and by what the same page asks when nothing is late.
 // Every check but those marked (guard) is wrong on the script before it: `git show cfa6506:real-predictor.user.js > /tmp/b.js`, then RP_FILE=/tmp/b.js. The late answers are a second late, and come only once the page has asked for all it means to.

@@ -1,4 +1,4 @@
-/* 1.79.0 — who a typed name is: a name nobody here has is nobody, a name with a stat's word in it is a name, and an exact name comes before a longer one. Whole script, made-up answers in Real's shapes (tests/_sx179.js); the names are made up, the colleges only by name. */
+/* 1.81.0 — who a typed name is: a name nobody here has is nobody, a name with a stat's word in it is a name, and an exact name comes before a longer one. Whole script, made-up answers in Real's shapes (tests/_sx179.js); the names are made up, the colleges only by name. */
 const { J, T, words, G, tab, last, done } = require('./_sx179.js');
 (async () => {
   const w = await tab({ names: ['sxHrAsk'] }), S = w.S, d = w.H[0], D = w.nm(d), first = d.firstName; let id = 600000;

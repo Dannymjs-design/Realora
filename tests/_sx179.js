@@ -1,4 +1,4 @@
-/* 1.79.0 — what its explorer tests share: the whole script (`RP_FILE=<another copy>`: that one) against the made-up answers in Real's shapes, one script a world, and the page as it stands. A name the copy doesn't have is left out, so its checks are wrong there and the file never stops. */
+/* 1.81.0 — what its explorer tests share: the whole script (`RP_FILE=<another copy>`: that one) against the made-up answers in Real's shapes, one script a world, and the page as it stands. A name the copy doesn't have is left out, so its checks are wrong there and the file never stops. */
 const fs = require('fs'), path = require('path');
 // (the clock here is midday whenever this runs: the made-up game of tonight starts in an hour, and between 4 and 5 AM that is past the turn of the night — another night's game to the search)
 if (!process.env.TZ) { const o = 12 - new Date().getUTCHours(); process.env.TZ = o ? `Etc/GMT${o > 0 ? '-' : '+'}${Math.abs(o)}` : 'UTC'; }

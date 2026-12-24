@@ -1,4 +1,4 @@
-// 1.81 — a stand-in Edge for the ★ lines' message (contract version 1), and a tab of the panel on a clock the test holds.
+// 1.81.0 — a stand-in Edge for the ★ lines' message (contract version 1), and a tab of the panel on a clock the test holds.
 // The checker (shape, cant) is the contract's own (its make.js), word for word in what it refuses; the fixtures are tests/_edge_lines.json, made-up games. No network.
 const fs = require('fs'), path = require('path');
 const { load } = require('./_script');

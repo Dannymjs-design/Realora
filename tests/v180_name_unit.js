@@ -1,4 +1,4 @@
-// 1.80.0 — the owner: "One small request is to change panel name to Realora". What he sees says Realora; what the browser and Tampermonkey know it by stays, or his record would be left behind.
+// 1.81.0 — the owner: "One small request is to change panel name to Realora". What he sees says Realora; what the browser and Tampermonkey know it by stays, or his record would be left behind.
 //  1. no place he sees says the old name; 2. each of them, drawn, says the new one; 3. the script's own identity, ids, addresses and the marks inside saved files as they were; 4. a learner's copy the old build saved goes back.
 const { load, check, done } = require('./_script'), { gitShow, noHistory } = require('./_git');
 const fs = require('fs'), path = require('path'), SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');

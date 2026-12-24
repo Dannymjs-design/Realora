@@ -1,4 +1,4 @@
-/* 1.79.0 — the explorer's search (the owner approved it as drawn, Dec 23 2026): one field that reads what he types the way he types it — a name, a stat, a line, a side, a part, a venue, an opponent, in any order —, says what it understood as chips, and opens the page on exactly that. It looks through what this tab already holds; Real's own search is asked only when nobody here fits and he has stopped typing, or by his tap.
+/* 1.81.0 — the explorer's search (the owner approved it as drawn, Dec 23 2026): one field that reads what he types the way he types it — a name, a stat, a line, a side, a part, a venue, an opponent, in any order —, says what it understood as chips, and opens the page on exactly that. It looks through what this tab already holds; Real's own search is asked only when nobody here fits and he has stopped typing, or by his tap.
  * `RP_FILE=<another copy>` runs it against that copy (1.78.0's a33e88e: every check wrong). */
 const B = require('./_sx179'), { FX, SRC, J, T, wait, has, words, G, done, LOOK, tab, last } = B;
 (async () => {

@@ -554,7 +554,7 @@ function deepSchedule(fx, team, season) {
     const other = team.id === fx.a.id ? fx.h : fx.a, home = team.id === fx.h.id, opp = deepOpps(fx)[team.id % 3];
     put(fx.T0, { type: 'game', gameId: fx.id, status: 'scheduled', opponent: T3(other), venueLabel: home ? 'vs' : '@', dateTime: new Date(fx.T0).toISOString(), dateLabel: lab(fx.T0) });
     put(fx.T0 + 2.5 * 864e5, { type: 'game', gameId: fx.id + 7, status: 'scheduled', opponent: T3(opp), venueLabel: '@', dateTime: new Date(fx.T0 + 2.5 * 864e5).toISOString(), dateLabel: lab(fx.T0 + 2.5 * 864e5) });
-    const O = deepOpps(fx), D = fx.sport === 'soccer' ? [7, 10, 14] : /^(?:nfl|ncaaf)$/.test(fx.sport) ? [9.5, 16.5, 23.5] : [3.5, 6, 7, 10]; // (1.79.0: what the schedule's sheet lists as coming, a back-to-back among them)
+    const O = deepOpps(fx), D = fx.sport === 'soccer' ? [7, 10, 14] : /^(?:nfl|ncaaf)$/.test(fx.sport) ? [9.5, 16.5, 23.5] : [3.5, 6, 7, 10]; // (1.81.0: what the schedule's sheet lists as coming, a back-to-back among them)
     D.forEach((x, i) => { const t = fx.T0 + x * 864e5, o = O[(team.id + i + 1) % O.length]; put(t, { type: 'game', gameId: fx.id + 8 + i, status: 'scheduled', opponent: T3(o), venueLabel: i % 2 ? '@' : 'vs', dateTime: new Date(t).toISOString(), dateLabel: lab(t) }); });
   }
   const recTxt = a => (fx.sport === 'soccer' ? `${a[0]}-${a[2]}-${a[1]}` : `${a[0]}-${a[1]}${fx.sport === 'nhl' ? `-${a[3]}` : ''}`); // (1.75.0: hockey's three, as Real writes them)
@@ -742,7 +742,7 @@ function answer(games, full, unknown) {
     return { games: pastOf(fx, t, allTeams(fx.sport)) };
   }
   if ((m = /^\/teams\/(\d+)\/sport\/(\w+)$/.exec(pth))) { const t = [...allTeams(m[2]), ...(MORE[m[2]] || []), ...(DEEP_TEAMS[m[2]] || [])].find(x => x.id === +m[1]); return t ? { team: { ...t, fullName: `${t.city} ${t.name}` } } : {}; }
-  // (1.79.0) Real's own search: the made-up sides and players it holds by a word's beginning, and three more nobody plays tonight
+  // (1.81.0) Real's own search: the made-up sides and players it holds by a word's beginning, and three more nobody plays tonight
   if ((m = /^\/(players|teams)\/sport\/(\w+)\/search$/.exec(pth))) {
     const w = decodeURIComponent((/[?&]query=([^&]*)/.exec(full) || [])[1] || '').toLowerCase(), hit = n => String(n).toLowerCase().split(' ').some(x => x.startsWith(w)), sp = m[2], T = [...allTeams(sp), ...(MORE[sp] || []), ...(DEEP_TEAMS[sp] || [])];
     if (m[1] === 'teams') return { teams: T.filter(t => hit(`${t.city} ${t.name} ${t.key}`)).map(t => ({ id: t.id, key: t.key, name: t.name, city: t.city })) };
@@ -758,14 +758,14 @@ function answer(games, full, unknown) {
   return {};
 }
 
-/** (1.78.0) The codes Real names a picture by (`avatar`), made up, on every player and side of an answer — a player in eight and a few small schools' sides have none (1.79.0: `avatar: null`, as Real writes it — NO_LOGO, one of them with Real's colour for it) — and the picture itself: a face or a badge drawn here, never one of Real's.
+/** (1.78.0) The codes Real names a picture by (`avatar`), made up, on every player and side of an answer — a player in eight and a few small schools' sides have none (1.81.0: `avatar: null`, as Real writes it — NO_LOGO, one of them with Real's colour for it) — and the picture itself: a face or a badge drawn here, never one of Real's.
  *  who: the path asked — a fighter, a tennis player and a golfer are named as a side is, and are faces all the same (a code that begins "face": faceOf). */
 const NO_LOGO = new Map([[9502, '#7a1f3d44'], ...(DEEP_TEAMS.ncaam || []).slice(0, 2).map(t => [t.id, ''])]);
 function faces(o, who) {
   const solo = /\/sport\/(?:ufc|tennis|golf)\b/.test(who || ''), f = x => { if (!x || typeof x !== 'object') return; if (Array.isArray(x)) { x.forEach(f); return; } if (x.id != null && x.avatar === undefined && (x.lastName || (x.key && x.name))) { const h = [...String(x.id)].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7), no = x.lastName ? !(h % 8) : NO_LOGO.has(+x.id); x.avatar = no ? null : `made-up-${solo && !x.lastName ? 'face' : x.lastName ? '' : `${String(x.key || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 3)}-`}${h.toString(16)}`; if (no && !x.lastName && NO_LOGO.get(+x.id)) x.primaryColorReal = NO_LOGO.get(+x.id); } for (const k in x) f(x[k]); };
   f(o); return o;
 }
-/** (1.79.0) The pictures, drawn here from the code alone — a face (skin, hair, a shirt) and a badge with the side's own letters, in colours by the code's number —, so a made-up picture reads as a picture and never as the panel's own stand-in. */
+/** (1.81.0) The pictures, drawn here from the code alone — a face (skin, hair, a shirt) and a badge with the side's own letters, in colours by the code's number —, so a made-up picture reads as a picture and never as the panel's own stand-in. */
 const LOGO_C = [['#c8102e', '#ffffff'], ['#0b5fa5', '#ffd23f'], ['#12715b', '#ffffff'], ['#5b2a86', '#f4c044'], ['#d9541e', '#ffffff'], ['#1b2a49', '#8fd3ff'], ['#f2b417', '#1b1b1b'], ['#7a1430', '#f3e2b8']], SKIN = ['#8d5a3b', '#c98f66', '#e3b28a', '#6d432b', '#f0c8a4'], HAIR = ['#1d1512', '#3a2417', '#6b4423', '#111111', '#a77b45'];
 const drawn = (kind, key, h0) => {
   const h = Math.imul(h0 ^ (h0 >>> 5), 2654435761) >>> 0;

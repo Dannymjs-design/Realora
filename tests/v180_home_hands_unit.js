@@ -1,4 +1,4 @@
-// 1.80.0 — the main screen after somebody used it by hand for an evening (phone and wide page): what moved, froze, opened on the wrong thing or said nothing. Made-up evenings in Real's shapes; every check here is wrong on the build that was used.
+// 1.81.0 — the main screen after somebody used it by hand for an evening (phone and wide page): what moved, froze, opened on the wrong thing or said nothing. Made-up evenings in Real's shapes; every check here is wrong on the build that was used.
 //  M1 a game's start moves nothing: the chip is chosen at the opening, "2 games on · show" is his to tap;  M2 the screen stays fresh by itself while it shows: a list a minute a sport, four boxes a round, a box every two minutes, never away from it;
 //  M3 a name opens on what it talks about;  M4 every opening leaves long runs out;  S1, S2 "Ask Claude" says what went wrong in words;  S3 tonight's results tonight, last night's in the morning;  S4, S5 a combo's legs open on their side, at any time;
 //  S6 after fold and open the first ← leaves;  S7 what was told while folded stands in a line;  S9 the strips keep their place;  S10 what a long run is with fewer than ten games.  (S8, Edge down from the first star: v181_edge_lines_unit.)
@@ -104,7 +104,7 @@ const tick = async (S, ms, step = 20e3) => { for (let t = 0; t < ms; t += step) 
     const need = { 1: 9, 2: 9, 3: 3, 4: 4, 5: 4, 6: 5, 7: 6, 8: 6, 9: 7, 10: 8 }, got = {}; for (let n = 1; n <= 10; n++) { got[n] = 9; for (let o = n; o >= 1; o--) { const s = mix(o, n); if (/ooooo/.test(s) && o < need[n]) continue; if (L(s) === 'o') got[n] = o; } }
     await T('S10a ten games: 8; five to nine: three quarters (4 of 5, 5 of 6, 6 of 7, 6 of 8, 7 of 9); three or four: all of them; one or two: none', () => [J(got) === J(need), got]);
     await T('S10b five in a row as before, over or under, and a game on the number breaks it', () => [L('ooooouuuuu') === 'o' && L('uuuuuooooo') === 'u' && L('oooopouuuu') === '' && L('oooouuuuoo') === '', [L('ooooouuuuu'), L('uuuuuooooo'), L('oooopouuuu'), L('oooouuuuoo')]]);
-    await T('S10c said once in the filter, in short words', () => [(SRC.match(/8\+ of 10, as one-sided with fewer games, or 5\+ in a row/g) || []).length >= 1 && !/two thirds|two in three/i.test(SRC.slice(SRC.indexOf('1.80.0 — the main screen: the page'), SRC.indexOf('1.80.0 — the main screen: the page (end)'))), 0]);
+    await T('S10c said once in the filter, in short words', () => [(SRC.match(/8\+ of 10, as one-sided with fewer games, or 5\+ in a row/g) || []).length >= 1 && !/two thirds|two in three/i.test(SRC.slice(SRC.indexOf('1.81.0 — the main screen: the page'), SRC.indexOf('1.81.0 — the main screen: the page (end)'))), 0]);
   }
   done();
 })();

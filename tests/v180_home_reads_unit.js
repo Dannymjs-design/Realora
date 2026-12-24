@@ -1,4 +1,4 @@
-// 1.80.0 — the main screen's engine: what it reads of Real, how many reads and in what order, and what it keeps (the coordinator's build order for the owner's main screen; "Be gentle with Real").
+// 1.81.0 — the main screen's engine: what it reads of Real, how many reads and in what order, and what it keeps (the coordinator's build order for the owner's main screen; "Be gentle with Real").
 //  1. nothing before he opens it; the first NBA evening, read by read; two at a time, one bulk list at a time;  2. the second evening: only yesterday;  3. a reload, a second tab: nothing that is fresh;  4. a hidden tab, another view, a folded panel;
 //  5. Real asks to slow down: one ask, a stop, his tap goes on;  6. an answer that came back cut, a one-day list, boxes that aren't whole;  7. lines: numbers only, before the start only, signed in only;  8. college by the game he taps;
 //  9. every sport, one game, sixty games;  10. missing fields;  11. storage: its size, its room, first to go;  12. a reading's own answers are heard, and a reading is never handed ours.

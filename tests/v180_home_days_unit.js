@@ -1,4 +1,4 @@
-// 1.80.0 — the main screen's evenings of box rows: which days are asked for together, and what becomes of a day Real gives badly. Found by a second count by somebody else and by three reads of Real's own list (counts only: a football Sunday alone comes as ten rows; its week, Tuesday to Monday, whole: 893 for 16 games).
+// 1.81.0 — the main screen's evenings of box rows: which days are asked for together, and what becomes of a day Real gives badly. Found by a second count by somebody else and by three reads of Real's own list (counts only: a football Sunday alone comes as ten rows; its week, Tuesday to Monday, whole: 893 for 16 games).
 // Every check but those marked (guard) fails on the build it was found on: `git show fb4e18d:real-predictor.user.js > /tmp/b.js`, then RP_FILE=/tmp/b.js. Made-up evenings throughout (tests/_hm_world.js).
 //  1. football's weeks;  2. an evening Real didn't give whole;  3. last night, when its sport is off tonight;  5. an empty answer in mid-season;  6. a side's short box. (4, the runs, is in v180_home_count_unit.)
 const { check, done } = require('./_script'), { World, run, clock, add } = require('./_hm_world');

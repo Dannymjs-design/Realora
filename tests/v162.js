@@ -1,7 +1,7 @@
 // 1.62, in a browser: the phone layout. A soccer game in play (FUL @ TOT, 0-0 at 30'), its pre-game reading saved and held (nothing is
 // asked of Claude), on a phone (iPhone 13, emulated):
 //   - the panel fills the screen, its list scrolls under the head and the tabs stay on top while it scrolls
-//   - a tap on its head folds it to a round 48 px button above Real's own bar (no list; 1.79.0), another opens it again; the head never drags it
+//   - a tap on its head folds it to a round 48 px button above Real's own bar (no list; 1.81.0), another opens it again; the head never drags it
 //   - its fields are 16 px (a phone zooms the page in on a smaller one); the second panel's ⧉ is not offered
 //   - ⚙ "Phone layout": Never → the desktop panel at once; Always → the phone layout again; Automatic on a wide window → the desktop panel,
 //     and narrowing the window → the phone layout
@@ -83,7 +83,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await sleep(500);
   g = await geo();
   if (process.env.SHOTDIR) await pg.screenshot({ path: `${process.env.SHOTDIR}/folded.png` });
-  check('a tap on the head folds it to the round button above Real\'s own bar, no list (1.79.0: 48 px, 12 from the right, 64 from the foot)', /\bshut\b/.test(g.cls) && !g.bodyOn && g.wrap.w === 48 && g.wrap.h === 48 && g.wrap.r === g.W - 12 && g.wrap.b === g.H - 64, g);
+  check('a tap on the head folds it to the round button above Real\'s own bar, no list (1.81.0: 48 px, 12 from the right, 64 from the foot)', /\bshut\b/.test(g.cls) && !g.bodyOn && g.wrap.w === 48 && g.wrap.h === 48 && g.wrap.r === g.W - 12 && g.wrap.b === g.H - 64, g);
   check('…kept folded in the settings', (await pg.evaluate(() => window.__store.settings.open)) === false);
   await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; r.querySelector('.head b').click(); });
   await sleep(500);

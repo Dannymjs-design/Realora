@@ -154,7 +154,7 @@ const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path')
     oddsRead.length = 0;
     click(S, 'pickHead'); await sleep(30);
     const day = S.easternDay(Date.now());
-    check('🎯 opens the picker on the sport on screen (else the first) and reads its day list: one GET, slim, no odds field read but its three line numbers by the main screen (1.80.0: hmHear)', !!S.view.pick && R.fetched.filter(p => /day\/next/.test(p)).length === 1 && oddsRead.every(k => /^(?:overUnder|pointSpread|spreadTeamId)$/.test(k)) && Array.isArray(R.st[`slate:nba:${day}`].games), R.fetched);
+    check('🎯 opens the picker on the sport on screen (else the first) and reads its day list: one GET, slim, no odds field read but its three line numbers by the main screen (1.81.0: hmHear)', !!S.view.pick && R.fetched.filter(p => /day\/next/.test(p)).length === 1 && oddsRead.every(k => /^(?:overUnder|pointSpread|spreadTeamId)$/.test(k)) && Array.isArray(R.st[`slate:nba:${day}`].games), R.fetched);
     let h = S.pickHtml();
     check('…its games: the times, Real\'s keys; a game starting in 2 minutes can\'t be picked (too late to read), the others can', /IND @ CLE/.test(h) && /BOS @ DAL/.test(h) && /LAL @ NOP<\/b><span class="dim">starting — too late to read/.test(h) && (h.match(/data-act="pickTog"/g) || []).length === 2 && !odd(h), h.slice(0, 400));
     click(S, 'pickTog', { k: 'nba:501' }); click(S, 'pickTog', { k: 'nba:503' });
