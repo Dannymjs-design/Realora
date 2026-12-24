@@ -1,4 +1,4 @@
-// 1.85.0 — the main screen's lines as a table. The owner, Dec 24 2026: "Add a visual similar to PickFinder (see screenshot), adapted with our own twist. Let me sort it from high to low while keeping the overall look we currently have for main."
+// 1.84.2 — the main screen's lines as a table. The owner, Dec 24 2026: "Add a visual similar to PickFinder (see screenshot), adapted with our own twist. Let me sort it from high to low while keeping the overall look we currently have for main."
 //  1. the switch, and the cards as they were;  2. the numbers, each counted again here from the games of the row;  3. the colours;  4. sorting, and where a long run stands;  5. what isn't read yet, and that the table reads nothing;  6. in play, over, sixty rows, the wide panel, its taps.
 // Every check but those marked (guard) fails on the main screen before it: RP_FILE=<that copy>.
 const { check, done } = require('./_script'), { World, run, clock, hash } = require('./_hm_world'), fs = require('fs'), path = require('path');

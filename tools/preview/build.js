@@ -254,11 +254,11 @@ V('home-quick', 'hm', '(1.84.2) Quick starts, all of them: who usually has a big
 V('home-quick-live', 'hm', '(1.84.2) The same in play: what each has, whether the usual start was reached and what that was worth on finished games.', true);
 V('home-quick-wide', 'hm', '(1.84.2) The same at 780 px.', false);
 V('home-combo', 'hm', '(1.81.0) The same, further down: today\'s combo by plain counting, who is out, the teams.', true);
-V('home-table', 'hm', '(1.85.0) The lines as a table, by start time: the projection beside the line, averages and rates to the right of it, long runs last.', true);
-V('home-table-sorted', 'hm', '(1.85.0) The table by L10, high to low, dragged sideways: the long runs among the rest, marked and never coloured.', true);
-V('home-table-wide', 'hm', '(1.85.0) The table at 780 px: every column, by Diff.', false);
-V('home-table-live', 'hm', '(1.85.0) The table with games on: what each has, the projection made before the start.', true);
-V('home-table-live-l10', 'hm', '(1.85.0) The same by L10, high to low: which line is on a long run or ours stands under it, the quarter in each row.', true);
+V('home-table', 'hm', '(1.84.2) The lines as a table, by start time: the projection beside the line, averages and rates to the right of it, long runs last.', true);
+V('home-table-sorted', 'hm', '(1.84.2) The table by L10, high to low, dragged sideways: the long runs among the rest, marked and never coloured.', true);
+V('home-table-wide', 'hm', '(1.84.2) The table at 780 px: every column, by Diff.', false);
+V('home-table-live', 'hm', '(1.84.2) The table with games on: what each has, the projection made before the start.', true);
+V('home-table-live-l10', 'hm', '(1.84.2) The same by L10, high to low: which line is on a long run or ours stands under it, the quarter in each row.', true);
 V('home-live', 'hm', '(1.81.0) Games on: the scores, his saved lines in play with what each has and needs, the lines in play.', true);
 V('home-filter', 'hm', '(1.81.0) The filter open: who, the order, the stat, long runs.', true);
 V('home-long', 'hm', '(1.81.0) "Long runs" picked: those lines alone, what stands behind each, and the count of whether such runs lasted.', true);
@@ -807,7 +807,7 @@ async function sxaScenario(B, device) {
   const go = async sel => { const ok = await H.click(S.page, sel); if (!ok) console.log(`   (the five: ${sel} not found)`); await H.sleep(250); await steady(); return ok; }, open = async w => { await toSearch(S); await steady(); if (!(await H.clickText(S.page, `[data-act="sxPick"]`, w.k === 't' ? new RegExp(`^\\W*${w.key}\\b|${w.n}`) /* (1.83.6's search page names a side by its key) */ : new RegExp(w.n)))) console.log(`   (the five: no recent lookup ${w.n})`); await H.sleep(300); await steady(); };
   const top = async sel => { await H.inRoot(S.page, (r, sel) => { const b = r.querySelector('.body'), e = sel && r.querySelector(sel); b.scrollTop = e ? e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop - 60 : 0; }, sel || ''); await H.sleep(300); };
   const part = async k => { await H.inRoot(S.page, (r, k) => { const e = r.querySelector('select[data-sxf="part"]'); if (e) { e.value = k; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } }, k); await H.sleep(300); await steady(); };
-  const read = async () => { await H.until(() => H.inRoot(S.page, r => { const h = r.querySelector('.sxwh h3'); return !!h && !/reading/i.test(h.textContent); }), 40000); await steady(); }; // (1.85.0: the card reads by itself — no tap)
+  const read = async () => { await H.until(() => H.inRoot(S.page, r => { const h = r.querySelector('.sxwh h3'); return !!h && !/reading/i.test(h.textContent); }), 40000); await steady(); }; // (1.84.2: the card reads by itself — no tap)
   const cards = async () => { for (const k of ['g', 'l']) if (await H.inRoot(S.page, (r, k) => { const e = r.querySelector(`[data-act="sxWhF"][data-v="${k}"]`); return !!e && e.getAttribute('aria-expanded') !== 'true'; }, k)) await go(`[data-act="sxWhF"][data-v="${k}"]`); };
   try {
     await S.open(G.nba, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S);
