@@ -149,9 +149,8 @@ function build(X, m, o = {}) {
   let gen = null;
   if (o.gen !== false) { gen = X.genLines(pred, { sport, names, live: rec.live, T, fracRaw: rec.fracRaw, support, track: (t, p) => X.trackPick(t, p, rec, game, m.box) }); if (gen) X.tagBets(X.genPred(gen), names, sport); }
   const at = o.at ?? 1700000000000, data = { label: rec.label, ...(o.data || {}) };
-  const pred0 = JSON.stringify(pred), t0 = process.hrtime.bigint(); // (pred as it stands just before the combos: tagBets adds its bet keys first)
-  const out = X.sgpBuild(pred, gen, { sport, names, T: o.T ?? T, recNow: rec, gameNow: game, data, support, kind: m.liveG ? 'live' : 'pre', liveG: m.liveG, label: rec.label, at, box: m.box, g0: o.g0 || null });
-  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  const pred0 = JSON.stringify(pred); let out = null; // (pred as it stands just before the combos: tagBets adds its bet keys first)
+  const ms = require('./_cpu').cpuMs(() => { out = X.sgpBuild(pred, gen, { sport, names, T: o.T ?? T, recNow: rec, gameNow: game, data, support, kind: m.liveG ? 'live' : 'pre', liveG: m.liveG, label: rec.label, at, box: m.box, g0: o.g0 || null }); }, 1); // (1.83.5: by processor time, tests/_cpu.js)
   const saved = { ...rec, at, label: rec.label, gen, sgp: out };
   return { out, gen, saved, support, ms, pred0 };
 }
