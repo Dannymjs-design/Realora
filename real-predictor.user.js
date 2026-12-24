@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.0
+// @version      1.84.1
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -36660,7 +36660,7 @@ Answer with the JSON object described by the response format.`;
       e.preventDefault(); e.stopPropagation(); popHide();
     }, true);
     root.addEventListener('click', onTap);
-    root.addEventListener('change', e => { // (1.85.0: a field typed in and left by a press on something else: what was typed is taken at once, the page drawn with that press's own click — drawn before it, the button was gone from under the pointer: a line typed, then L20: the line was taken, the window not)
+    root.addEventListener('change', e => { // (1.84.1: a field typed in and left by a press on something else: what was typed is taken at once, the page drawn with that press's own click — drawn before it, the button was gone from under the pointer: a line typed, then L20: the line was taken, the window not)
       if (e.target && typeof e.target.matches === 'function' && e.target.matches('input:not([type=checkbox],[type=radio]),textarea') && (bdPress || Date.now() - rdUp < 100)) { onChange(e); return; }
       bdPress = 0; /* (a list the browser opens itself may never tell of the lift) */ rdTapped(() => onChange(e), e.target); });
     if (ui.sxBar) ui.sxBar.addEventListener('submit', e => { e.preventDefault(); try { sxGoTop(); } catch (x) { note('A tap in the panel failed', x?.message || String(x)); } }); if (ui.sxIn) ui.sxIn.addEventListener('scroll', () => { try { ui.sxUl.scrollLeft = ui.sxIn.scrollLeft; } catch { /* as it stands */ } }, { passive: true }); // (1.81.0: the field's own form, sent by the phone keyboard's "go": no key is listened to)
@@ -37309,7 +37309,7 @@ Answer with the JSON object described by the response format.`;
     return { keep: first.join('') + keep.join(''), fold };
   }
   /** The fold at a tile's foot: "▸ 3 more" (k: 'tot' / 'spr' — one tap for every game's tile of that kind, this tab). */
-  const ladFoldHtml = (k, fold) => (fold.length ? exShut(`tile:${k}`, 'lfx', fold.join(''), `${fold.length} more note${fold.length === 1 ? '' : 's'}`) : ''); // (1.85.0, the critique's finding 21: "1 more" of what)
+  const ladFoldHtml = (k, fold) => (fold.length ? exShut(`tile:${k}`, 'lfx', fold.join(''), `${fold.length} more note${fold.length === 1 ? '' : 's'}`) : ''); // (1.84.1, the critique's finding 21: "1 more" of what)
   /** (1.64.3) The game total's lines the readings hold, each with its shift in the Over's terms: { L, dz, dp } (dz: the card's price against
    *  the game's numbers, as z; dp: how far it moved the chance). */
   function ladHeld(rl, sp) {
@@ -46966,7 +46966,7 @@ Answer with the JSON object described by the response format.`;
       return { id: hmId(id), k: String(x.key || x.lastName || g[`${s}TeamKey`] || '').slice(0, 14), n: String(sxNm(x) || x.name || x.displayName || '').slice(0, 40), av: typeof x.avatar === 'string' && /^[\w-]{4,64}$/.test(x.avatar) ? x.avatar : '', c: /^#?[0-9a-f]{6}$/i.test(String(x.primaryColorReal || '')) ? String(x.primaryColorReal).replace('#', '') : '', rk: hmN(g[`${s}TeamRank`]), rec: w != null && l != null ? `${w}-${l}${t ? `-${t}` : ''}` : '', sc: hmN(g[`${s}TeamScore`]) };
     };
     const st = String(g.status || ''), off = /postpon|cancel|abandon|forfeit/i.test(st), tot = hmN(g.overUnder);
-    return { id: String(g.id), sp, t: Date.parse(g.dateTime || '') || 0, day: String(g.day || '').slice(0, 10), st: off ? 3 : isEnded(g) ? 2 : isLive(g) ? 1 : 0, per: String(g.periodName ?? g.period ?? '').slice(0, 14), pn: hmN(g.period), mi: hmN(g.timeRemainingMinutes), se: hmN(g.timeRemainingSeconds), a: sd('away'), h: sd('home'), tot: tot > 0 ? tot : null, spr: sxLhSg(g, sp, true), lg: sp === 'soccer' ? String(g.conference || '').slice(0, 24) : '', sn: hmN(g.season), ...thMark(g, sp) /* (1.85.0: what kind of game, for the big nights) */ };
+    return { id: String(g.id), sp, t: Date.parse(g.dateTime || '') || 0, day: String(g.day || '').slice(0, 10), st: off ? 3 : isEnded(g) ? 2 : isLive(g) ? 1 : 0, per: String(g.periodName ?? g.period ?? '').slice(0, 14), pn: hmN(g.period), mi: hmN(g.timeRemainingMinutes), se: hmN(g.timeRemainingSeconds), a: sd('away'), h: sd('home'), tot: tot > 0 ? tot : null, spr: sxLhSg(g, sp, true), lg: sp === 'soccer' ? String(g.conference || '').slice(0, 24) : '', sn: hmN(g.season), ...thMark(g, sp) /* (1.84.1: what kind of game, for the big nights) */ };
   }
   /** A day list → { at, day, g: its games by their start (none called off), nt: Map of the injury notes it carries }. */
   function hmListOf(j, sp, day, now = Date.now()) {
@@ -48884,7 +48884,7 @@ Answer with the JSON object described by the response format.`;
     rdUp = 0; const d = rdDrew, w = rdOwn ? null : mvWas(t); rdDrew = false; rdOwn++;
     try { return f(); } finally { rdOwn--; const ms = w ? mvPlay(w) : 0; if ((rdDrew || ms) && typeof requestAnimationFrame === 'function') { rdShow = Date.now() + Math.max(200, ms); if (!ms) requestAnimationFrame(() => setTimeout(() => { rdShow = 0; }, 0)); } rdDrew = rdDrew || d; }
   }
-  /* ---- 1.85.0 — motion. The owner, Dec 24 2026: "For the main page on star explorer or anything else i want it animated making stuff instant looks weird", "And making it animated when entering/switching".
+  /* ---- 1.84.1 — motion. The owner, Dec 24 2026: "For the main page on star explorer or anything else i want it animated making stuff instant looks weird", "And making it animated when entering/switching".
    * One place, no handler knows of it: what stands on the screen is looked at right before his tap (mvWas) and right after what the tap drew (mvPlay), and the difference arrives: another place from its word's side, a page
    * deeper from the right and back from the left, a tab's content by the tab's side, the main screen's parts one after another, a fold's rows, a menu, bars growing from their foot, the line going from where it was, a number his tap changed. The page is
    * drawn first, whole; nothing waits, and a second tap ends what still moves. A draw that comes by itself never moves anything: it isn't a tap. Transform and opacity alone, by the browser's own animations: no class, no rule, nothing in the markup.
@@ -52400,7 +52400,7 @@ Answer with the JSON object described by the response format.`;
     if (!s.firstChild) s.textContent = l ? `leans ${l[1]}` : r ? (/^a coin flip/.test(r[1]) ? 'was a coin flip' : r[1] === `${nm} ${f.textContent}` ? '' : `was ${r[1]}`) : T; // (1.83.3: "was" only when it moved)
     return b;
   }
-  /** Long dashes out of the fixed texts (1.85.0, the critique's finding 23: up to 44 of them on a game page, 36 in ⚙): a comma where one stood. In a game only the panel's own phrases that come back card after card, never a reason Claude wrote; ⚙ whole. */
+  /** Long dashes out of the fixed texts (1.84.1, the critique's finding 23: up to 44 of them on a game page, 36 in ⚙): a comma where one stood. In a game only the panel's own phrases that come back card after card, never a reason Claude wrote; ⚙ whole. */
   const LK_DASH = / — (?=(?:(?:more|less) is needed to beat it|(?:it wins or loses|they win or lose) with|a (?:slow, low|fast game|more one|closer game|late run|total's line)|the (?:reading|game as it|nearest that|other side|yes)|(?:needs?|Needs|room|Room for) |about \d+|nothing to bet|no (?:odds|second)|at the \d+|when it is|most games|settled by|scoring model|your own)\b)/g;
   function lkDash(B, all) {
     const go = e => { for (const n of e.childNodes) if (n.nodeType === 3) { if (n.data.includes(' — ')) { const t = n.data.replace(all ? / — /g : LK_DASH, ', '); if (t !== n.data) n.data = t; } } else if (n.nodeType === 1 && !n.matches('.cq,.lkx,style')) go(n); }; go(B);
@@ -52456,7 +52456,7 @@ Answer with the JSON object described by the response format.`;
       if (a) { const e = u(), s = [...h.children].find(x => x.firstChild && x.firstChild.nodeType === 3 && /^· now $/.test(x.firstChild.data)); a.className = 'lkar'; e.append(' ', a); b.after(e); if (s && !/\S/.test(s.textContent.slice(6))) s.classList.add('lkoff'); }
     }
     { const s = [...h.children].find(x => !x.matches('.lkhn,.conf,.badge2,.lkcn,.lkoff')), t = s && s.firstChild; if (t && t.nodeType === 3 && t.data.startsWith('· ')) { t.splitText(2); lkX(t); } }
-    if ([...c.querySelectorAll(':scope > .why')].some(e => /^Ties/.test(e.textContent))) for (const e of h.querySelectorAll('span')) for (const n of [...e.childNodes]) { const i = n.nodeType === 3 ? n.data.search(/(?: —|,) they (?:move together|move about independently|pull apart)/) : -1; if (i >= 0) lkX(n.splitText(i)); } // (1.85.0, the critique's finding 19: its "Ties" line says how the legs move, and which — once)
+    if ([...c.querySelectorAll(':scope > .why')].some(e => /^Ties/.test(e.textContent))) for (const e of h.querySelectorAll('span')) for (const n of [...e.childNodes]) { const i = n.nodeType === 3 ? n.data.search(/(?: —|,) they (?:move together|move about independently|pull apart)/) : -1; if (i >= 0) lkX(n.splitText(i)); } // (1.84.1, the critique's finding 19: its "Ties" line says how the legs move, and which — once)
     for (const r of c.querySelectorAll(':scope > .row')) { if (live) lkK(lkK(r, 'pick'), 'conf')?.classList.add('lkno'); lkRow(r, false); const o = lkK(r, 'pick'), l = lkK(o, 'lbl'), d = lkK(r, 'why'); if (l && l.children.length === 1 && l.firstElementChild.tagName === 'B') l.classList.add('nm'); }
     const f = lkK(c, 'rkf'); if (f) { const x = lkE('lkf', 'div'); f.before(x); x.append(f); }
   }
@@ -52739,7 +52739,7 @@ Answer with the JSON object described by the response format.`;
     }
   }
   /** 📈: every sport's record as a bar on one card, a tap opening what is behind it; how its chances came true as a table; the rest of its lines as they were. */
-  /** What he changes first (1.85.0, the critique's finding 14: the bar that decides every pick stood three screens down, under two key boxes): his bar, the totals' bar and the day's budget as the first card, which Claude model reads with the readings, the keys last. With no key yet the keys stay first. */
+  /** What he changes first (1.84.1, the critique's finding 14: the bar that decides every pick stood three screens down, under two key boxes): his bar, the totals' bar and the day's budget as the first card, which Claude model reads with the readings, the keys last. With no key yet the keys stay first. */
   function lkSetTop(v) {
     const K = [...v.children], q = k => K.find(x => x.dataset && x.dataset.set === k), sec = t => K.find(x => x.matches('.sec') && x.textContent === t), top = sec('Settings'), rd = sec('Readings'), bb = sec('Your bar & budget'), ed = sec('Edge'), mc = q('minConf'), db = q('dailyBudget'), md = q('model'), tot = v.querySelector('[data-set="totalsHigh"]')?.closest('.chk'), sp = v.querySelector('[data-spent]')?.parentNode, am = v.querySelector('[data-set="autoModel"]')?.closest('.chk'), ml = K.find(x => x.dataset.models != null); if (!top || !rd || !bb || !ed || !mc || !db || !md || !tot || !sp || !am || !ml) return;
     const lb = x => x.previousElementSibling, head = t => { const h = lkE('sec sg', 'div'); h.textContent = t; return h; }, B1 = [bb, lb(mc), mc, tot, lb(db), db, sp], M = [lb(md), md, ml, am], keys = K.slice(K.indexOf(top) + 1, K.indexOf(rd)).filter(x => !M.includes(x)), rest = K.slice(K.indexOf(bb), K.indexOf(ed)).filter(x => !B1.includes(x)), f = lkK(v, 'foot');
@@ -52753,7 +52753,7 @@ Answer with the JSON object described by the response format.`;
       if (f && h) { const t = lkE('lkcd lkrf', 'div'), w = L.filter(x => x.matches('.dim') && x.querySelector('b')); f.classList.remove('ftop'); h.after(t); t.append(...w, lkFb('z:rec:file', 'Copy, save or put back the learner', [f, ...L.filter(x => x.matches('.dim') && !w.includes(x))], 'lkmore', !!view.lrOpen || exOn('z:rec:file')), ...L.filter(x => !w.includes(x)), f); file = t; }
     }
     const R = [...B.querySelectorAll(':scope > .row')]; if (!R.length) return;
-    const c = lkE('lkcd lksp', 'div'); R[0].before(c); if (file) c.after(file); // (1.85.0, the critique's finding 14: the record first, the learner's file after it)
+    const c = lkE('lkcd lksp', 'div'); R[0].before(c); if (file) c.after(file); // (1.84.1, the critique's finding 14: the record first, the learner's file after it)
    
     for (const r of R) {
       const p = lkK(r, 'pick'), cf = lkK(p, 'conf'), nm = p.firstElementChild, k = `z:rec:${nm.textContent}`, m = /^(\d+)-(\d+) \((\d+)%\)/.exec(cf ? cf.textContent : ''), one = R.length === 1, b = one ? lkE('lksr', 'div', nm.textContent) : lkFb(k, nm.textContent, [r], 'lksr'), bar = lkE('lkba');
@@ -52872,11 +52872,11 @@ Answer with the JSON object described by the response format.`;
     }
     for (const o of B.querySelectorAll(':scope > .fc:has([data-act="multiSort"],[data-act="multiLegs"])')) o.classList.add('lkch');
     for (const e of B.querySelectorAll(':scope > .msg')) { const t = e.firstChild; if (t && t.nodeType === 3 && t.data.startsWith('Combos from here — ')) { const r = t.splitText(16), h = lkE('sec', 'div'), n = lkE('dim', 'span'); e.before(h); h.append(t, n); r.splitText(3); n.append(r.nextSibling); e.remove(); } }
-    for (const e of B.querySelectorAll(':scope > .mtly')) lkSoFar(e); { const e = [...B.querySelectorAll(':scope > .msg')].find(x => /^This list's readings: /.test(x.textContent) && !/still to read/.test(x.textContent)); if (e) B.append(e); } // (1.85.0, the critique's finding 20: what it cost at the foot, never over the best picks)
+    for (const e of B.querySelectorAll(':scope > .mtly')) lkSoFar(e); { const e = [...B.querySelectorAll(':scope > .msg')].find(x => /^This list's readings: /.test(x.textContent) && !/still to read/.test(x.textContent)); if (e) B.append(e); } // (1.84.1, the critique's finding 20: what it cost at the foot, never over the best picks)
     const w = B.querySelector(':scope > .mxpg'), wb = w && /(\d+) of (\d+) read/.exec(w.textContent); if (wb) { const x = lkE('lkba', 'div'); x.style.setProperty('--p', Math.round((100 * wb[1]) / wb[2])); w.append(x); }
     const dz = [...B.querySelectorAll(':scope > .mtly')].find(e => /^Legs in danger/.test(e.textContent)); if (dz) { dz.classList.add('lkdz'); lkDot(lkK(dz, 'dim')); for (const d of dz.querySelectorAll(':scope > div:not(.dim)')) lkLegD(d); }
   }
-  /** "Final: legs 3 in, 1 out, 1 push · combos 1 lost" (1.85.0, the critique's finding 20: the zeros said nothing). The words as written stay in the page. */
+  /** "Final: legs 3 in, 1 out, 1 push · combos 1 lost" (1.84.1, the critique's finding 20: the zeros said nothing). The words as written stay in the page. */
   function lkSoFar(e) {
     const m = /^(Final|So far)( \([^)]*\))? — legs:? (.*?)(?: · combos:? (.*))?$/.exec(e.textContent.trim()); if (!m) return; const L = t => (t || '').split(' · ').filter(x => x && !/^0 /.test(x)).join(', '), a = L(m[3]), b = L(m[4]); if (!a && !b) return;
     const x = lkE('lkx', 'i'), o = lkE('lksf'); x.append(...e.childNodes); o.append(lkE('', 'b', `${m[1]}${m[2] || ''}`), `: ${[a && `legs ${a}`, b && `combos ${b}`].filter(Boolean).join(' · ')}`); e.append(x, o);
