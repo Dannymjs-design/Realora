@@ -149,7 +149,7 @@ const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path')
   {
     const R = await tab(), S = R.S;
     check('the gate: with automatic readings off, a list may still be read (bgGate pick) — games starting together may not', S.bgGate('pick') === '' && S.bgGate('together') === 'automatic readings off');
-    check('the top row has Lists (the picker — 1.85.0: a word, 🎯 until then)', /data-act="pickHead" data-nv="lists">[^]*?<b[^>]*>Lists<\/b>/.test(S.nvRowHtml()) && !/pickHead/.test(S.headHtml()));
+    check('the top row has Lists (the picker — 1.83.8: a word, 🎯 until then)', /data-act="pickHead" data-nv="lists">[^]*?<b[^>]*>Lists<\/b>/.test(S.nvRowHtml()) && !/pickHead/.test(S.headHtml()));
     // the picker: Real's day list read once a sport and day, slim — no odds field read
     oddsRead.length = 0;
     click(S, 'pickHead'); await sleep(30);

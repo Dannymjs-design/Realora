@@ -164,7 +164,7 @@ const click = (S, act, data = {}) => S.onClick({ target: { closest: () => ({ dat
     // the head's chip while a list is read
     S.multiPut({ id: 'mRd', made: now, games: [g(502, START), g(501), g(503, START)] });
     const ctl = new AbortController(); if (!S.BGQ.lr) S.BGQ.lr = new Map(); /* (the base has no runs side by side) */ S.BGQ.lr.set('nba:501', { key: 'nba:501', src: 'pick', group: 'multi:mRd', ctl, step: 'Claude is reading the game (no odds)', label: 'IND @ CLE' });
-    // (1.85.0: the chip in the head is a ring and "2/3" at Lists, in the top row — drawn in tests/v185_nav_unit.js; what it says and where the word leads here)
+    // (1.83.8: the chip in the head is a ring and "2/3" at Lists, in the top row — drawn in tests/v185_nav_unit.js; what it says and where the word leads here)
     const ch = S.multiChipOf(Date.now() + 3000) /* (looked at once in 2 s) */; S.view.multi = S.view.pick = null;
     check('§3 a list being read: Lists carries "2/3" (read 2 of 3)', ch && ch.id === 'mRd' && ch.d === 2 && ch.n === 3, ch);
     click(S, 'pickHead');

@@ -49,7 +49,7 @@ T('m3b. (guard) inside its first 3 minutes of being seen the explainer stays ope
 });
 
 // ── m4: the phone's Games bar keeps its ▾ ──
-T('m4. the games\' menu says what a tap on its last row does, ▾ or ▴ the last word there, never clipped; and so does ▾ beside the word Game (1.85.0: the bar under the head is a menu under Game; a chip as wide as its words before)', () => [
+T('m4. the games\' menu says what a tap on its last row does, ▾ or ▴ the last word there, never clipped; and so does ▾ beside the word Game (1.83.8: the bar under the head is a menu under Game; a chip as wide as its words before)', () => [
   /\.glt\{flex:1;[^}]*min-height:40px/.test(CSS) && !/\.glt[^{}]*\{[^}]*(?:mask-image|overflow: ?hidden)/.test(CSS) && !/\.gar[^{}]*\{[^}]*(?:display: ?none|position: ?absolute)/.test(CSS) && /<span class="gar">[▾▴$][^<]*<\/span>/.test(SRC) && !/\.nvrow\{[^}]*overflow: ?hidden/.test(CSS), '']);
 
 // ── m5: one row size across the areas ──

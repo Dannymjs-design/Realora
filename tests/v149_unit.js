@@ -173,7 +173,7 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
     // the bar
     S.cur.key = 'nba:501';
     const head = strip(S.glHeadHtml(rows));
-    check('the menu\'s last row (1.85.0: the games are Game\'s own menu, a bar under the head until then): all the games, ‹ game 1 of 3 › for the game on screen', /^All games ▾ ‹ game 1 of 3 ›$/.test(head) /* (1.70.7 F27: the pager says "game 1 of 3") */, head);
+    check('the menu\'s last row (1.83.8: the games are Game\'s own menu, a bar under the head until then): all the games, ‹ game 1 of 3 › for the game on screen', /^All games ▾ ‹ game 1 of 3 ›$/.test(head) /* (1.70.7 F27: the pager says "game 1 of 3") */, head);
     // the list drawn in the panel: hidden with no game read, shown with them; its field drawn once
     S.mount(); S.view.open = true; S.render();
     const m0 = S.ui.gl.style.display; S.view.gm = true; S.glDraw(); const top = S.ui.gll.innerHTML;
@@ -334,7 +334,7 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
     { // a phone's keyboard composes each word: the games list's search follows compositionend, as the find box does
       const st = { settings: { minConf: 60, open: true, pinned: true }, 'pred:nba:501': rec('BOS', 'DAL', now + H), 'pred:nhl:503': { ...rec('TOR', 'MTL', now + H), sport: 'nhl' } };
       const S = load(['mount', 'render', 'view', '~ui', 'glSeed'], st, { doc, setTimeout: (f, ms) => setTimeout(f, Math.min(ms, 3)) });
-      S.mount(); S.view.open = true; S.view.gm = S.view.glOpen = true; /* (1.85.0: the games are Game's own menu) */ S.glSeed(); await tick(50); S.render();
+      S.mount(); S.view.open = true; S.view.gm = S.view.glOpen = true; /* (1.83.8: the games are Game's own menu) */ S.glSeed(); await tick(50); S.render();
       const fire = (type, ev) => root0.ls.filter(([x]) => x === type).forEach(([, f]) => f(ev));
       S.ui.glIn.dataset.gl = ''; for (const v of ['b', 'bo', 'bos']) { S.ui.glIn.value = v; fire('input', { target: S.ui.glIn, isComposing: true }); } fire('compositionend', { target: S.ui.glIn }); await tick(300);
       check('review: the games list\'s search typed on a composing keyboard ("bos") narrows the list', S.view.glQ === 'bos' && /nba:501/.test(S.ui.gll.innerHTML) && !/nhl:503/.test(S.ui.gll.innerHTML), S.view.glQ);

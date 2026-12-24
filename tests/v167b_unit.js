@@ -111,7 +111,7 @@ const listOf = (id, games, extra = {}) => ({ id, made: NOW - 1000, games, ...ext
     check('…Remove from this list: the game goes, its reading stays saved', S.multiGet('m3').games.length === 2 && !S.multiGet('m3').games.some(g => g.key === 'nhl:101') && !!st['pred:nhl:101']);
     const p = tryV(() => S.realGamePath('nba:7'));
     click(S, 'multiGo', { k: 'nba:7' });
-    check('…Open on Real: the list shuts, Real\'s page goes to the game (its own address), and the list is kept for the way back (1.85.0: the word Lists, "‹ 🎯" until then)', !!p && S.view.multi === null && S.view.mlBack === 'm3' && !/🎯/.test(tryV(() => S.headHtml(), '🎯')), { p, multi: S.view.multi, back: S.view.mlBack });
+    check('…Open on Real: the list shuts, Real\'s page goes to the game (its own address), and the list is kept for the way back (1.83.8: the word Lists, "‹ 🎯" until then)', !!p && S.view.multi === null && S.view.mlBack === 'm3' && !/🎯/.test(tryV(() => S.headHtml(), '🎯')), { p, multi: S.view.multi, back: S.view.mlBack });
     click(S, 'pickHead');
     check('…tapped: the list again', S.view.multi === 'm3');
   }
