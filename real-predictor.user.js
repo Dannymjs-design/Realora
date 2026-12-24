@@ -45014,7 +45014,15 @@ Answer with the JSON object described by the response format.`;
   const sxSaved = () => sxSavedAll().filter(x => !x.x).slice(0, SX_SV_MAX);
   function sxSavedAll() {
     let L = []; try { L = gv(SX_SV_KEY, []); } catch { L = []; }
-    return (Array.isArray(L) ? L : []).filter(x => x && (x.k === 'p' || x.k === 't') && SX_SPN[x.sp] && x.id != null && x.n && x.q && typeof x.q === 'object').slice(0, SX_SV_MAX * 2).map(x => { const q = {}; for (const k of SX_SV_Q) { const v = k === 'wo' || k === 'wo2' ? sxSvWo(x.q[k]) : k === 'pch' ? sxSvCh(x.q[k]) : x.q[k]; if (v != null) q[k] = v; } sxPcIn(x); return { ...x, id: String(x.id), q }; });
+    return (Array.isArray(L) ? L : []).filter(x => x && (x.k === 'p' || x.k === 't') && SX_SPN[x.sp] && x.id != null && x.n && x.q && typeof x.q === 'object').slice(0, SX_SV_MAX * 2).map(x => { const q = {}; for (const k of SX_SV_Q) { const v = k === 'wo' || k === 'wo2' ? sxSvWo(x.q[k]) : k === 'pch' ? sxSvCh(x.q[k]) : x.q[k]; if (v != null) q[k] = v; } sxPcIn(x); return sxSvOld({ ...x, id: String(x.id), q }); });
+  }
+  /** (1.83.9) A page kept before 1.83.6, when no side was asked: its side is the one it was kept on, in its own words then ("Over 26.5 PTS") — the number's Over or Under, yes, that side to cover or to win (the only one such a page had) —, never none. One kept with no side since says so itself (ns). */
+  let sxSvOldN = 0; function sxSvOld(x) {
+    const q = x.q; if (x.sd != null || x.ns || q.pg || q.lh || q.stat == null || !/^[ou]$/.test(q.side)) return x; try {
+      const T = x.k === 't', S = sxStatBy(x.sp, x.k, T ? q.lens || 'for' : null, q.stat, x.pos || ''); if (!S || S.key !== q.stat) return x; const W = String(x.w || '').split(', '), cw = q.cw && q.cw !== 'full' ? 1 : 0, kind = S.kind === 'bin' || S.kind === 'spread' ? S.kind : 'n';
+      const m = { old: 1, k: x.k, sp: x.sp, sel: x, card: {}, q, st: S, kind, line: numOk(q.line) ? +q.line : null, part: q.part || 'full', lens: T ? q.lens || 'for' : 'for', ...(cw && W[1] ? { cwl: W[1] } : {}) }, A = sxSvAsk(m); if (!A.B.length) return x;
+      const e = sxSvWith(x, A, A.k === 'n' ? q.side : A.k === 'fin' ? (q.side === 'u' ? 'y' : 'n') : A.k === 'bin' ? (q.side === 'u' ? 'n' : 'y') : x.id, m), fw = W.slice(1 + cw).filter(y => !/^(?:Yes|No)$/.test(y)).join(', '), g = e.gm; if (fw && !e.fw) e.fw = fw.slice(0, 60); if (g && g.f && g.r === '') e.gm = { ...g, r: g.v != null ? sxSvMark(e, g.v, g.lv) : 'x' }; sxSvOldN++; return e;
+    } catch { return x; }
   }
   /** The saved list in a few characters, for the page's signature: how many, and when each was kept (another tab's too). */
   const sxSvSig = () => sxSaved().map(e => `${e.at || 0}.${e.tid || ''}${e.sd != null ? `.${e.sd}.${e.ln ?? ''}` : ''}`).join();
@@ -45116,7 +45124,7 @@ Answer with the JSON object described by the response format.`;
   /** The kept pages looked over with what this tab holds, and what has had its time let go: a row at 5 in the morning after its game was final; one with no game listed for 14 days. Nothing goes while its game's final isn't known. A cleared line of last night stays in the storage one day more, unseen (x), for the main
    *  screen's "Last night". Asked at the main screen's, the search's and the Saved list's draws; it works only where something it goes by has moved. */
   function sxSvTick(now = Date.now()) {
-    const L = sxSavedAll(); if (!L.length) return; const g = cur.game, sn = [Math.floor(now / 30e3), HM.ver, HM.L.size, sxVer, cur.key || '', g ? [g.status, g.awayTeamScore, g.homeTeamScore, cur.finalBox || ''].join() : '', L.map(e => `${e.at}${e.sd ?? ''}${e.ln ?? ''}`).join()].join('|'); if (sn === sxSvSn) return; sxSvSn = sn; const T = hmDay(0, now); let ch = false;
+    const n0 = sxSvOldN, L = sxSavedAll(); if (!L.length) return; const g = cur.game, sn = [Math.floor(now / 30e3), HM.ver, HM.L.size, sxVer, cur.key || '', g ? [g.status, g.awayTeamScore, g.homeTeamScore, cur.finalBox || ''].join() : '', L.map(e => `${e.at}${e.sd ?? ''}${e.ln ?? ''}`).join()].join('|'); if (sn === sxSvSn) return; sxSvSn = sn; const T = hmDay(0, now); let ch = sxSvOldN > n0; /* (an old one's side is kept with it) */
     const K = L.filter(e => {
       if (e.x) { if (sxSvNight(e.gm) >= hmAdd(T, -1)) return true; ch = true; return false; } if (!(+e.fs > 0)) { e.fs = now; ch = true; } if (!(+e.at > 0)) { e.at = sxSvAt(now, L); ch = true; }
       try { if (sxSvBind(e, now)) ch = true; } catch { /* as it was */ }
@@ -49710,7 +49718,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** What is asked as a page is kept → { k: 'n' over or under | 'fin' a finishing place | 'bin' yes or no | 'spread' | 'win' | 'win3' with a draw | '' nothing to pick, ln: the number, B: [[the side, its words, its number], …], o: the other side }. */
   function sxSvAsk(m) {
-    const st = m.st, key = st && st.key, no = { k: '', B: [], ln: null, o: null }; if (!st || m.pf || m.plain || m.lh) return no; const c = m.card || {}, T = m.k === 't' && !SX_SOLO.has(m.sp), own = String(m.sel.id), me = String(c.key || m.sel.key || clip(c.n || m.sel.n || '', 8)), o = T ? sxRiv(m) : null, ok = o ? String(o.key || clip(o.n, 8)) : '', oid = o ? String(o.id) : 'u';
+    const st = m.st, key = st && st.key, no = { k: '', B: [], ln: null, o: null }; if (!st || m.pf || m.plain || m.lh) return no; const c = m.card || {}, T = m.k === 't' && !SX_SOLO.has(m.sp), own = String(m.sel.id), me = String(c.key || m.sel.key || clip(c.n || m.sel.n || '', 8)), o = T && !m.old /* (whom an old one was against isn't known) */ ? sxRiv(m) : null, ok = o ? String(o.key || clip(o.n, 8)) : '', oid = o ? String(o.id) : 'u';
     if (m.kind === 'bin' && T && /^(?:win|wrg)$/.test(key)) { const w3 = key === 'wrg' || m.sp === 'soccer' || (m.sp === 'nhl' && !/^(?:full|so)$/.test(m.part)); return { k: w3 ? 'win3' : 'win', ln: null, o, B: [[own, me], ...(w3 ? [['d', m.part === 'ot' ? 'Shoot-out' : 'Draw']] : []), [oid, ok || `Not ${me}`]] }; }
     if (m.kind === 'bin') return { k: 'bin', ln: null, o: null, B: [['y', 'Yes'], ['n', 'No']] }; if (!sxOk(m.line)) return no; const ln = +m.line;
     if (m.kind === 'spread') return { k: 'spread', ln, o, B: [[own, `${me} ${sxLnW(st, ln)}`, ln], [oid, `${ok || 'Other side'} ${sxLnW(st, -ln || 0)}`, -ln || 0]] };
