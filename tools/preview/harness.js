@@ -120,6 +120,15 @@ function initJs({ off, store, version }) {
  *   device: 'desktop' (1440×900) | 'phone' (390×844, touch — the script's own phone layout comes on by itself; PV_W=430 PV_H=932 for another size)
  */
 const ALL = []; // (every session made: build.js reads their network records, a failed scenario's too)
+/** (1.86.0) The stand-in's insights on a player's or a side's page: a sentence a row, from that row's own facts as the panel sends them — what Haiku is asked for, made by hand here. */
+function insightOf(msg) {
+  const num = (re, l) => (re.exec(l) || [])[1], out = [];
+  for (const l of String(msg).split('\n').filter(x => /^S\d+:/.test(x))) {
+    const ref = /^S\d+/.exec(l)[0], a5 = num(/averages ([\d.]+) over the last 5/, l), a10 = num(/([\d.]+) over the last 10/, l), szn = num(/([\d.]+) over \d+ games this season/, l), more = num(/and ([\d.]+) more from here/, l), band = /between ([\d.]+) and ([\d.]+) in (\d+) of the last (\d+)/.exec(l); if (!a5 || !a10) continue;
+    const up = +a5 > +a10 ? 'up from' : +a5 < +a10 ? 'down from' : 'the same as'; out.push({ ref, text: more ? `The last 5 games average ${a5}, ${up} ${a10} over the last 10.` /* (in play: the usual from here is the panel's own to say) */ : `Averages ${a5} over the last 5, ${up} ${a10} over the last 10${band ? `, and landed between ${band[1]} and ${band[2]} in ${band[3]} of the last ${band[4]}` : szn ? ` and ${szn} over the season` : ''}.` });
+  }
+  return { lines: out, say: '' };
+}
 async function session(B, { device, games, store = {}, speed = [] }) {
   const { script, version } = loadScript(speed); // (speed: a scenario's own replacements beside SPEED — build.js says which and why)
   const S = { device, games, store: JSON.parse(JSON.stringify(store)), blocked: [], realNonGet: [], realGets: 0, offHosts: {}, unknown: {}, errs: [], claude: [], latency: 300, stall: false, version, page: null, off: 0 };
@@ -134,7 +143,7 @@ async function session(B, { device, games, store = {}, speed = [] }) {
   expose('__offHost', u => { let h = '?'; try { h = new URL(u).host; } catch { /* kept as ? */ } S.offHosts[h] = (S.offHosts[h] || 0) + 1; });
   expose('__claudeAns', (sys, msg) => {
     let a = { what: String(sys).slice(0, 24), o: null };
-    try { a = si.answer(sys, msg, Date.now() + S.off); } catch (e) { S.errs.push(`stand-in: ${e.message}`); }
+    try { a = /^You write the short insight/.test(String(sys)) ? { what: 'insight', o: insightOf(msg) } : si.answer(sys, msg, Date.now() + S.off); } catch (e) { S.errs.push(`stand-in: ${e.message}`); }
     S.claude.push(a.what);
     const o = a.o || (a.what === 'picks' ? { team_picks: [], player_props: [] } : { picks: [], projections: [], misses: [], reads: [], summary: 'Stand-in review.', playbook: [] });
     return { txt: JSON.stringify(o), ms: S.stall ? 30 * 60000 : S.latency }; // (S.stall: the call waits until S.release — readings held in flight)
