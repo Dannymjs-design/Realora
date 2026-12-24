@@ -51050,7 +51050,7 @@ Answer with the JSON object described by the response format.`;
   function lkBets(mb) {
     const rs = [...mb.children].filter(x => x.classList.contains('mbr')), h = lkK(mb, 'mbh'); if (h && rs.length < 2) h.classList.add('lkoff');
     for (const r of rs) {
-      const F = []; for (let x = r.nextElementSibling; x && !x.matches('.mbr,.mbh'); x = x.nextElementSibling) F.push(x); const sp = F.find(x => x.dataset.sp != null), S = F.filter(x => x !== sp && x.firstChild); if (!sp && !S.length) continue;
+      const F = []; for (let x = r.nextElementSibling; x && !x.matches('.mbr,.mbh'); x = x.nextElementSibling) F.push(x); const sp0 = F.find(x => x.dataset.sp != null), sm = sp0 && !sp0.firstChild && spMemo.get(sp0.dataset.sp), sp = sm && !sm.html ? null : sp0 /* (worked out: it has none — no button that opens nothing) */, S = F.filter(x => x !== sp0 && x.firstChild); if (sp0 && !sp) sp0.classList.add('lkoff'); if (!sp && !S.length) continue;
       const w = lkE('lkbm', 'div'); r.after(w); w.append(...S); if (!sp) continue; const x = r.querySelector('.mbx'), k = `z:mb:${x ? `${x.dataset.r}|${x.dataset.at}` : lkK(r, 'mbt').textContent}`, on = exOn(k), nd = S.find(y => y.matches('.mbnd')), ln = lkE('lkbl', 'div'), m = lkE('', 'div');
       if (nd) { nd.before(ln); ln.append(nd); } else w.append(ln); m.append(sp); ln.append(lkFb(k, 'stop point', [m], 'lnk lkm', on)); ln.after(m);
     }
