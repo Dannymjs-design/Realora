@@ -77,6 +77,6 @@ T('2e "Your lists"\' card time on one line', () => [/\.mxh~\.row>\.pick>\.small\
 // ── 5. the picker; the night board ──
 {
   T('5a the picker\'s cost line: its first sentence as before, "Up to 4 at once …" folded one tap away ("▸ how")', () => [/data-k="z:pickc"[^>]*>\$\{[^}]*\} how<\/button><span class="exw"/.test(SRC) && /<div class="best mxp"><div class="h">Picked · /.test(SRC), '']);
-  T('5b the night board: each open leg\'s chance with its unit ("84%"), and "no legs in the list" (the sentence its title)', () => [/<span class="\$\{confClass\(p\)\}"\$\{[^}`]*' data-now' : ''\}>\$\{p\}%<\/span>/.test(SRC) /* (1.84.0: marked where it is the chance now — the board says so) */ && /title="no leg of this game is in the list\\'s best picks or combos">no legs in the list</.test(SRC), '']);
+  T('5b the night board: each open leg\'s chance with its unit ("84%"), and "no legs in the list" (the sentence its title)', () => [/<span class="\$\{confClass\(p\)\}"\$\{[^}`]*' data-now' : ''\}>\$\{p\}%<\/span>/.test(SRC) /* (1.83.0: marked where it is the chance now — the board says so) */ && /title="no leg of this game is in the list\\'s best picks or combos">no legs in the list</.test(SRC), '']);
 }
 done();

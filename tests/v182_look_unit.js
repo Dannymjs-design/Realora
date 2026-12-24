@@ -222,7 +222,7 @@ T('8f. Find: folded behind its chip on a phone and in play, open before a game o
   T('13o. the watch log\'s words of a list\'s row read as before: each side once, a space wherever the look put one, nothing of a ring\'s or a tile\'s letters', () => {
     const w = page('board', `<div class="best"><div class="h">Best picks</div>${leg(` ${N}`)}</div>`); const v = page('', ''); v.S.setUi({ body: w.body, head: D.el('') }); w.S.lkCards(w.body); const t = String(v.S.wlBodyTxt()).replace(/\s+/g, ' '); return [/A @ B/.test(t) && !/AA|BB/.test(t) && (t.match(/Over 199\.5/g) || []).length === 1 && !/B ·?Total/.test(t), t]; });
 }
-/* ---- 14. 1.84.0, the last design check: each was wrong on 1.82.0 */
+/* ---- 14. 1.83.0, the last design check: each was wrong on 1.82.0 */
 {
   // two boxes on a page of a given height: where each stands comes from its bottom, as in the panel (the tray's rows no higher than 46 % of it)
   const floats = (H, tray, note, tl = [12, 352], nl = [78, 418]) => {
