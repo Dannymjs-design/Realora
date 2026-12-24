@@ -70,7 +70,7 @@ T('2e "Your lists"\' card time on one line', () => [/\.mxh~\.row>\.pick>\.small\
   T('4a a gated card says it in short ("not read yet — budget spent", the sentence its title); the reason once above the lists', () => {
     const now = Date.now(), list = { id: 'G1', made: now - MIN, games: [{ sport: 'nba', id: 701, label: 'X @ Y', start: now + 3 * H1 }] };
     const S = load(['multiHomeHtml', 'view'], { settings: { apiKey: 'sk-ant-standin-000', dailyBudget: 0, minConf: 60 }, multi: { v: 1, sets: [list] } }, { setTimeout });
-    const h = S.multiHomeHtml(); return [/<div class="warn small msg">Lists not read yet — today's budget is spent — raise it in ⚙ and the list carries on<\/div>/.test(h) && /title="not read yet — today's budget is spent[^"]*">read 0 of 1 · not read yet — budget spent</.test(h) && (h.match(/today's budget is spent/g) || []).length === 2 && /^<div class="sec mxh">Your lists<\/div>/.test(h), txt(h).slice(0, 300)]; });
+    const h = S.multiHomeHtml(); return [/<div class="warn small msg">Lists not read yet — today's budget is spent\. Raise it in ⚙ and the list carries on<\/div>/.test(h) && /title="not read yet — today's budget is spent[^"]*">read 0 of 1 · not read yet — budget spent</.test(h) && (h.match(/today's budget is spent/g) || []).length === 2 && /^<div class="sec mxh">Your lists<\/div>/.test(h), txt(h).slice(0, 300)]; });
   T('4b (source) a card being read says what is read now — "Now: …" from the progress\'s own parts — never "Reading N of M" beside "read 0 of M"; a decided list "Final —"', () => [/pr = p0 \? `Now: \$\{p0\.cur\}` : ''/.test(SRC) && /\$\{fin \? 'Final' : 'So far'\} — \$\{esc\(res\)\}/.test(SRC), '']);
 }
 
