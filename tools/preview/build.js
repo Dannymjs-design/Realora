@@ -553,6 +553,13 @@ async function nokeyScenario(B, device) {
 }
 /** (1.74.0) 🔍's search page, from wherever the panel is: 🔍 comes back to the page last left in the tab, ‹ from it is the search. */
 const toSearch = async S => { for (let i = 0; i < 8 && !(await H.has(S.page, '[data-view="sx"] [data-act="sxPick"]')); i++) { if (await H.has(S.page, '[data-view="hm"]')) { await H.inRoot(S.page, r => { const f = r.querySelector('[data-sx]'); f.blur(); f.focus(); }); await H.sleep(700); continue; } /* (1.80.0: 🔍 opens on the main screen — a tap in the field, the search's own first page) */ await H.click(S.page, (await H.has(S.page, '[data-view="sx"]')) ? '[data-act="sxClose"]' : '[data-act="sxOpen"]'); await H.sleep(700); } };
+/** (1.80.0) Somebody opened from the search's first page: among those looked at last (their "N more" too), else by the name typed — under the main screen's field that page lists tonight's games, the saved and the last alone. */
+const pickName = async (S, re) => {
+  const hit = (sel, re) => H.inRoot(S.page, (r, [sel, re]) => { const x = new RegExp(re), b = [...r.querySelectorAll(sel)].find(b => !b.classList.contains('sxgt') && x.test((b.innerText || b.textContent || '').replace(/\s+/g, ' '))); if (b) b.click(); return !!b; }, [sel, re.source]);
+  if (await hit('[data-act="sxPick"]', re)) return true; if (await H.click(S.page, '[data-act="sxMore"][data-v="rc"]')) { await H.sleep(400); if (await hit('[data-act="sxPick"]', re)) return true; }
+  await H.inRoot(S.page, (r, w) => { const e = r.querySelector('[data-sx]'); e.focus(); e.value = w; e.dispatchEvent(new Event('input', { bubbles: true, composed: true })); }, re.source.replace(/\\/g, ''));
+  await H.sleep(700); return H.until(() => hit('[data-act="sxPick"]', re), 6000, 300);
+};
 /** (1.71.0) The stat explorer (🔍). Three deep games (fixtures.js's deep: true: each side's whole season — game logs, schedules, team boxes
  *  by game, each past game's box and basketball's play feed), every read answered there:
  *  - the NBA game read before its start, a player opened from his prop card (the card's line), a bar tapped, his 1st quarter;
@@ -567,7 +574,7 @@ async function sxScenario(B, device) {
   /** the explorer's page as it settles: its text unchanged for 2.5 s (45 s at most) */
   const steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
   const sxGo = async sel => { const ok = await H.click(S.page, sel); if (!ok) console.log(`   (the stat explorer: ${sel} not found)`); await H.sleep(300); await steady(); return ok; };
-  const team = async (re) => { const ok = await H.clickText(S.page, '[data-act="sxPick"]', re); if (!ok) console.log(`   (the stat explorer: no team ${re.source} to pick)`); await H.sleep(300); await steady(); };
+  const team = async (re) => { const ok = await pickName(S, re); if (!ok) console.log(`   (the stat explorer: no team ${re.source} to pick)`); await H.sleep(300); await steady(); };
   const opened = async (g) => { await S.open(g, 0); await H.until(async () => !!S.store[`pred:${g.sport}:${g.id}`], 90000); await waitIdle(S); await H.sleep(1200); await unfold(S); };
   /** a period picked, the 1st quarter where none is named (1.71.3: in the filters' own list; 1.71.2 kept its periods behind "Full ▾") */
   const quarter = async (k = 'q1') => {
@@ -642,7 +649,7 @@ async function sxScenario(B, device) {
     // ---- an NHL side's own numbers
     if (['sx-team-for', 'sx-nhl-3p-late', 'sx-team-goals-nhl', 'sx-team-so', 'sx-team-win-nhl', 'sx-player-so'].some(v => wanted(v, device))) { await opened(nhl); await toSearch(S); await steady(); await team(new RegExp(T.nhl[0].name)); await capture(S, 'sx-team-for', { wait: 1000 });
       if (wanted('sx-nhl-3p-late', device)) { await quarter('p3'); await sxGo('[data-act="sxCw"][data-v="l"]'); await capture(S, 'sx-nhl-3p-late', { wait: 1000 }); await quarter('full'); }
-      if (wanted('sx-team-win-nhl', device)) { await sxGo('[data-act="sxStat"][data-v="win"]'); await capture(S, 'sx-team-win-nhl', { wait: 1000 }); await sxGo('[data-act="sxScope"][data-v="own"]'); }
+      if (wanted('sx-team-win-nhl', device)) { await sxGo('[data-act="sxScope"][data-v="own"]'); await sxGo('[data-act="sxStat"][data-v="win"]'); await capture(S, 'sx-team-win-nhl', { wait: 1000 }); await sxGo('[data-act="sxScope"][data-v="own"]'); }
       if (['sx-team-goals-nhl', 'sx-team-so', 'sx-player-so'].some(v => wanted(v, device))) { await sxGo('[data-act="sxStat"][data-v="g"]'); await capture(S, 'sx-team-goals-nhl', { wait: 1000 }); await sxGo('.sxjp [data-act="sxSo"][data-v=""]'); await capture(S, 'sx-team-so', { wait: 1500 }); if (wanted('sx-player-so', device)) { await sxGo('[data-act="sxLk"][data-so="g"]'); await capture(S, 'sx-player-so', { wait: 1500 }); } } } // (1.74.0)
     // ---- a soccer side: both teams to score
     if (wanted('sx-soccer-team', device) || wanted('sx-soccer-2h-late', device)) { await opened(soc); await toSearch(S); await steady(); await team(new RegExp(T.soccer[1].name)); await sxGo('[data-act="sxScope"][data-v="both"]'); await sxGo('[data-act="sxStat"][data-v="btts"]'); await capture(S, 'sx-soccer-team', { wait: 1000 });
@@ -661,7 +668,7 @@ async function sxsScenario(B, device) {
   const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || '');
   const steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
   const sxGo = async sel => { const ok = await H.click(S.page, sel); if (!ok) console.log(`   (the stat explorer: ${sel} not found)`); await H.sleep(300); await steady(); return ok; };
-  const recent = async n => { await toSearch(S); await steady(); const ok = await H.clickText(S.page, '[data-act="sxPick"]', new RegExp(n)); if (!ok) console.log(`   (the stat explorer: no recent lookup ${n})`); await H.sleep(300); await steady(); };
+  const recent = async n => { await toSearch(S); await steady(); const ok = await pickName(S, new RegExp(n)); if (!ok) console.log(`   (the stat explorer: no recent lookup ${n})`); await H.sleep(300); await steady(); };
   try {
     S.latency = 300;
     await S.open(nfl, 0); await H.until(async () => !!S.store['pred:nfl:880404'], 90000); await waitIdle(S); await H.sleep(1200); await unfold(S);
@@ -671,13 +678,14 @@ async function sxsScenario(B, device) {
     await H.sleep(300); await steady(); await capture(S, 'sx-nfl-wr', { wait: 1200 });
     if (wanted('sx-nfl-k', device)) { await recent(`${K.firstName} ${K.lastName}`); await capture(S, 'sx-nfl-k', { wait: 1000 }); }
     if (wanted('sx-nfl-4q-late', device)) { // (1.72.0: a side, from the search page's own list of the game on screen)
-      await toSearch(S); await steady(); if (!(await H.clickText(S.page, '[data-act="sxPick"]', new RegExp(T[1].name)))) console.log(`   (the stat explorer: no team ${T[1].name} to pick)`); await H.sleep(300); await steady();
+      await toSearch(S); await steady(); if (!(await pickName(S, new RegExp(T[1].name)))) console.log(`   (the stat explorer: no team ${T[1].name} to pick)`); await H.sleep(300); await steady();
+      await sxGo('[data-act="sxScope"][data-v="own"]'); await sxGo('[data-act="sxStat"]'); /* (its points: the page opens on the first card tonight's reading has of the side) */
       await H.inRoot(S.page, r => { const e = r.querySelector('select[data-sxf="part"]'); if (e) { e.value = 'q4'; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } return !!e; }); await H.sleep(300); await steady(60000);
       await sxGo('[data-act="sxCw"][data-v="l"]'); await capture(S, 'sx-nfl-4q-late', { wait: 1000 });
     }
     if (wanted('sx-golf', device)) { await recent(FX.SOLO.golf.n); await sxGo('[data-act="sxStat"][data-v="fin"]'); await sxGo('[data-act="sxSide"][data-v="u"]'); await capture(S, 'sx-golf', { wait: 1000 }); }
     if (wanted('sx-ufc', device)) { await recent(FX.SOLO.ufc.n); await sxGo('[data-act="sxScope"][data-v="both"]'); await sxGo('[data-act="sxStat"][data-v="rds"]'); await capture(S, 'sx-ufc', { wait: 1000 }); }
-    if (wanted('sx-tennis', device)) { await recent(FX.SOLO.tennis.n); await sxGo('[data-act="sxStat"][data-v="tg"]'); await capture(S, 'sx-tennis', { wait: 1000 }); }
+    if (wanted('sx-tennis', device)) { await recent(FX.SOLO.tennis.n); await sxGo('[data-act="sxScope"][data-v="both"]'); await sxGo('[data-act="sxStat"][data-v="tg"]'); await capture(S, 'sx-tennis', { wait: 1000 }); }
   } finally { await S.close(); }
   return S;
 }
@@ -697,11 +705,11 @@ async function sxpScenario(B, device, part) { // (part: the panel keeps twelve l
   const go = async sel => { const ok = await H.click(S.page, sel); if (!ok) console.log(`   (the Stats page: ${sel} not found)`); await H.sleep(250); await steady(); return ok; };
   const top = async sel => { await H.inRoot(S.page, (r, sel) => { const b = r.querySelector('.body'), e = sel && r.querySelector(sel); b.scrollTop = e ? e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop - 8 : 0; }, sel || ''); await H.sleep(300); };
   try {
-    await S.open(G.nba, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S); let on = false;
+    await S.open(G.nba, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S);
     for (const [name, x] of L) {
       const own = SX_ST(name); if (!own.some(n => wanted(n, device))) continue;
-      await toSearch(S); await steady(); const ok = await H.clickText(S.page, '[data-act="sxPick"]', new RegExp(x.n)); if (!ok) console.log(`   (the Stats page: no recent lookup ${x.n})`); await H.sleep(300); await steady();
-      if (!on) { await go('[data-act="sxPgV"][data-v="s"]'); on = true; } await top(); await capture(S, name, { wait: 900 });
+      await toSearch(S); await steady(); const ok = await pickName(S, new RegExp(x.n)); if (!ok) console.log(`   (the Stats page: no recent lookup ${x.n})`); await H.sleep(300); await steady();
+      if (!(await H.has(S.page, '[data-act="sxPgV"][data-v="s"].on'))) await go('[data-act="sxPgV"][data-v="s"]'); await top(); await capture(S, name, { wait: 900 });
       if (name !== 'sx-stats-player') continue;
       if (wanted('sx-stats-player-open', device)) { await go('[data-act="sxPgAsk"][data-v="share"]'); await go('[data-act="sxPgAsk"][data-v="how"]'); await go('[data-sc="hi"] .sxpr.g'); await top('[data-sc="hi"]'); await capture(S, 'sx-stats-player-open', { wait: 900 }); }
       if (wanted('sx-stats-player-vs', device)) { await H.inRoot(S.page, r => { const e = r.querySelector('select[data-sxf="opp"]'); if (e && e.options.length > 1) { e.value = e.options[1].value; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } }); await H.sleep(300); await steady(); await top(); await capture(S, 'sx-stats-player-vs', { wait: 900 }); }
@@ -751,8 +759,8 @@ async function sxsumScenario(B, device) {
   const top = async sel => { await H.inRoot(S.page, (r, sel) => { const b = r.querySelector('.body'), e = sel && r.querySelector(sel); b.scrollTop = e ? e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop - 60 : 0; }, sel || ''); await H.sleep(300); };
   try {
     await S.open(G.nba, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S);
-    for (const [v, k, lens, st, win, pt] of [['nba', 'nba', 'game', 'tot', 'l10'], ['part', 'nba', 'game', 'tot', 'l10', 'q1'], ['reb', 'nba', 'for', 'reb', 'l10'], ['nhl', 'nhl', 'game', 'tot', 'l20'], ['soccer', 'soccer', 'game', 'tot', 'l20'], ['yds', 'nfl', 'for', 'yds', 'l10'], ['pts', 'pts', '', 'pts', 'l20'], ['tb', 'mlb', '', 'tb', 'l20'], ['tennis', 'tennis', '', 'tg', '']]) {
-      if (!wanted(`sx-split-${v}`, device)) continue; await toSearch(S); await steady(); if (!(await H.clickText(S.page, '[data-act="sxPick"]', new RegExp(who[k].n)))) console.log(`   (the sums: no recent lookup ${who[k].n})`); await H.sleep(300); await steady();
+    for (const [v, k, lens, st, win, pt] of [['nba', 'nba', 'game', 'tot', 'l10'], ['part', 'nba', 'game', 'tot', 'l10', 'q1'], ['reb', 'nba', 'for', 'reb', 'l10'], ['nhl', 'nhl', 'game', 'tot', 'l20'], ['soccer', 'soccer', 'game', 'tot', 'l20'], ['yds', 'nfl', 'for', 'yds', 'l10'], ['pts', 'pts', '', 'pts', 'l20'], ['tb', 'mlb', '', 'tb', 'l20'], ['tennis', 'tennis', 'game', 'tg', '']]) {
+      if (!wanted(`sx-split-${v}`, device)) continue; await toSearch(S); await steady(); if (!(await pickName(S, new RegExp(who[k].n)))) console.log(`   (the sums: no recent lookup ${who[k].n})`); await H.sleep(300); await steady();
       if (lens) await go(`[data-act="sxScope"][data-v="${lens === 'against' ? 'allow' : lens === 'game' && !/^(?:win|mar|wrg|gto|gso|cs)$/.test(st) ? 'both' : 'own'}"]`); if (!(await H.has(S.page, `[data-act="sxStat"][data-v="${st}"]`))) await go('[data-act="sxStat"][data-v="more"],[data-act="sxTabs"]'); await go(`[data-act="sxStat"][data-v="${st}"]`); if (win) await go(`[data-act="sxWin"][data-v="${win}"]`);
       if (pt) { await H.inRoot(S.page, (r, k) => { const e = r.querySelector('select[data-sxf="part"]'); if (e) { e.value = k; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } }, pt); await H.sleep(300); await steady(); }
       await bar(3); await top('[data-sxp="kp"]'); await capture(S, `sx-split-${v}`, { wait: 700 }); await top();
@@ -779,11 +787,11 @@ async function sxqScenario(B, device, part) {
   // (a filter's native list: its nth choice, or the one named)
   const list = async (k, v) => { const ok = await H.inRoot(S.page, (r, [k, v]) => { const e = r.querySelector(`select[data-sxf="${k}"]`), o = e && (typeof v === 'number' ? e.options[v] : [...e.options].find(x => x.value === v)); if (!o) return false; e.value = o.value; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); return true; }, [k, v]); if (!ok) console.log(`   (the Pictures page: no ${k} ${v})`); await H.sleep(250); await steady(); };
   try {
-    await S.open(G.nba, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S); let on = false;
+    await S.open(G.nba, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S);
     for (const [name, x] of L) {
       if (!SX_PC(name).some(n => wanted(n, device))) continue;
-      await toSearch(S); await steady(); const ok = await H.clickText(S.page, '[data-act="sxPick"]', new RegExp(x.n)); if (!ok) console.log(`   (the Pictures page: no recent lookup ${x.n})`); await H.sleep(300); await steady();
-      if (!on) { await go('[data-act="sxPgV"][data-v="p"]'); on = true; } await top();
+      await toSearch(S); await steady(); const ok = await pickName(S, new RegExp(x.n)); if (!ok) console.log(`   (the Pictures page: no recent lookup ${x.n})`); await H.sleep(300); await steady();
+      if (!(await H.has(S.page, '[data-act="sxPgV"][data-v="p"].on'))) await go('[data-act="sxPgV"][data-v="p"]'); /* (1.79.0: from the search a page opens as its own words say, not as the last one was) */ await top();
       if (name === 'sx-pics-team') await mark('cndl', 0.55, 0.5); if (name === 'sx-pics-soccer') await mark('goal', 0.5, 0.6);
       await capture(S, name, { wait: 900 });
       if (wanted('sx-pics-player-tap', device) && name === 'sx-pics-player') { await mark('fp', 0.4, 0.13); await top('[data-sc="fp"]'); await capture(S, 'sx-pics-player-tap', { wait: 900 }); }
@@ -821,7 +829,7 @@ async function sxmScenario(B, device) {
       const a = `sx-role-${k}`, sv = ['nba', 'mlb', 'nfl'].includes(k) && ['sx-saved', 'sx-saved-page', 'sx-saved-pics'].some(n => wanted(n, device)); if (!wanted(a, device) && !sv) continue; await open(k, who[`p${k}`]); if (sv) await go('[data-act="sxSvT"]'); if (sv && k === 'nba') { await go('[data-act="sxPgV"][data-v="p"]'); await go('[data-sc="fp"] [data-act="sxPcC"]:nth-of-type(2)'); await go('[data-act="sxSvT"]'); await go('[data-act="sxPgV"][data-v="c"]'); } if (!wanted(a, device)) continue;
       if (k !== 'nba' && k !== 'soccer') await go('[data-act="sxWin"][data-v="szn"]'); if (k === 'nba') await go('.sxrmn'); await top('[data-sxp="ch"]'); await capture(S, a, { wait: 700 });
     }
-    if (['sx-saved', 'sx-saved-page', 'sx-saved-pics'].some(n => wanted(n, device))) { await toSearch(S); await steady(); await capture(S, 'sx-saved', { wait: 700 }); await go('[data-act="sxSvGo"][data-i="0"]'); await top(); await capture(S, 'sx-saved-page', { wait: 700 }); if (wanted('sx-saved-pics', device)) { await toSearch(S); await steady(); await go('[data-act="sxMore"][data-v="sv"]'); if (!(await H.clickText(S.page, '[data-act="sxSvGo"]', /Pictures/))) console.log('   (the four: no saved Pictures page)'); await H.sleep(300); await steady(); await top(); await capture(S, 'sx-saved-pics', { wait: 900 }); } }
+    if (['sx-saved', 'sx-saved-page', 'sx-saved-pics'].some(n => wanted(n, device))) { await toSearch(S); await steady(); await capture(S, 'sx-saved', { wait: 700 }); await go('[data-act="sxSvGo"][data-i="0"]'); await top(); await capture(S, 'sx-saved-page', { wait: 700 }); if (wanted('sx-saved-pics', device)) { await toSearch(S); await steady(); if (!(await H.clickText(S.page, '[data-act="sxSvGo"]', /Pictures/))) console.log('   (the four: no saved Pictures page)'); await H.sleep(300); await steady(); await top(); await capture(S, 'sx-saved-pics', { wait: 900 }); } }
   } finally { await S.close(); }
   return S;
 }
