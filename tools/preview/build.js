@@ -47,6 +47,7 @@ for (const [sp, nm] of GAME_SPORTS) {
   V(`${sp}-pre-projections`, sp, `${nm}, before the start: Projections (the reading's tables and every player).`, main);
   if (main) V(`${sp}-pre-polls`, sp, `${nm}, before the start: Polls (Real's poll with the crowd's split).`, false);
   V(`${sp}-live-tiles`, sp, `${nm}, in play: the LIVE line and the Winner / Spread / Total tiles with the path chart.`, true);
+  if (main) for (const [k, w] of [['full', 'the open tile tapped: all of it'], ['shut', 'the lit cell tapped again: no tile open'], ['more', 'the tab row\'s "⋯" open: when the reading was made, Hold, Refresh, 📈 🔧 ⚙']]) V(`${sp}-live-${k}`, sp, `${nm}, in play, ${w} (1.85.0).`, true);
   V(`${sp}-live-drop`, sp, `${nm}, in play: "Wait for the drop" (scrolled to it).`, main);
   V(`${sp}-live-board`, sp, `${nm}, in play: the Live board — every reading's picks with their chance now (scrolled to it).`, main);
   V(`${sp}-live-props`, sp, `${nm}, in play: Props — each prop card with its live meter.`, main);
@@ -509,13 +510,19 @@ async function gameScenario(B, device, sport, id) {
     await H.sleep(4000); await waitIdle(S, 90000); await H.sleep(2500);
     await tab(S, 'team'); await capture(S, `${sport}-live-tiles`, { wait: 1500 });
     await capture(S, `${sport}-live-drop`, { scroll: /Wait for the drop/ });
-    await capture(S, `${sport}-live-board`, { scroll: /^Live · every reading/ });
+    await capture(S, `${sport}-live-board`, { scroll: /^✓ \d+ won/ }); // (1.85.0: the list's explainer is behind its "?" — its count is where it begins)
     await tab(S, 'props'); await capture(S, `${sport}-live-props`);
     if (wanted(`${sport}-live-projections`, device)) { await tab(S, 'players'); await capture(S, `${sport}-live-projections`, { wait: 1500 }); }
     if (wanted(`${sport}-live-mybets`, device)) {
       await tab(S, 'team'); await H.sleep(500);
       await H.click(S.page, '[data-act="mbTog"]'); await H.sleep(800);
       await capture(S, `${sport}-live-mybets`, { scroll: /Your bets on this game/ });
+    }
+    if (['full', 'shut', 'more'].some(k => wanted(`${sport}-live-${k}`, device))) { // (1.85.0: the open tile whole, then shut, then the row behind "⋯" — last, a tile stays shut for its game)
+      await tab(S, 'team'); if (await H.has(S.page, '[data-act="mbTog"].on')) await H.click(S.page, '[data-act="mbTog"].on'); await H.sleep(500);
+      const go = async sel => { if (!(await H.click(S.page, sel))) console.log(`   (in play: ${sel} not found)`); await H.sleep(700); };
+      await go('.lksm > .lkms'); await capture(S, `${sport}-live-full`, { wait: 700 }); await go('.lkbd > .on'); await capture(S, `${sport}-live-shut`, { wait: 700 });
+      await go('.tabs > .lkmb'); await capture(S, `${sport}-live-more`, { wait: 700 }); await go('.tabs > .lkmb');
     }
     // ---- finished (3 hours past the start): the review (the saver's batch) answered by the stand-in
     g.phase = 'final';
