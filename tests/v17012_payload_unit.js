@@ -23,6 +23,8 @@ process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
+const { M56 } = require('./_models'); // (1.80.0: the newest models — an older build's request with the new model's name, the level it had said, and the review's room; nothing else)
+const { V1790, eq13, liveGate } = require('./_v1790'); // (1.79.0: eq13 — a reading made in play and what follows it compared on the listed places' numbers, tests/_v1790.js's one mask, everything else and every pre-game request byte for byte; the owner's four approved wording items put back — tests/v1790_payload_unit.js asserts each)
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const BASE_REF = 'dce1821', BASE_SRC = gitShow(BASE_REF); // (1.70.10 on main)
@@ -76,7 +78,7 @@ const TOT_L = { nba: 225.5, wnba: 165.5, ncaam: 145.5, ncaaw: 130.5, soccer: 2.5
 const PICKS_OF = sp => ({ team_picks: [{ market: 'Moneyline', pick: 'HOM', confidence: 64, team: 'HOM', counts: 'score', reason: 'r', against: 'a', risk: 'x', risk_clear: 70 }, { market: 'Total Points', pick: `Over ${TOT_L[sp]}`, confidence: 70, team: 'game', counts: 'score', reason: 'r', against: 'a', risk: 'x', risk_clear: 70 }, { market: 'Spread', pick: GOALS(sp) ? 'HOM -0.5' : 'HOM -3.5', confidence: 61, team: 'HOM', counts: 'score', reason: 'r', against: 'a', risk: 'x', risk_clear: 70 }], player_props: [] });
 const REVIEW = { picks: [{ ref: 'T1', type: 'team', market: 'Total', pick: 'Over 5.5', confidence: 66, result: 'win', actual: 'x' }], projections: [], misses: [], reads: [], summary: 's', playbook: [] };
 const kindOf = b => { const t = JSON.stringify(b); return t.includes('THE PREDICTION (JSON)') ? 'review' : t.includes('# THE READING (fixed)') ? 'picks' : t.includes('# YOUR READING (to check)') ? 'check' : 'reading'; };
-const stand = (sink, sport, bad, pk) => body => { const k = kindOf(body); sink.push({ k, body }); return k === 'review' ? REVIEW : k === 'picks' ? pk || PICKS : READING(sport, bad && k === 'reading'); };
+const stand = (sink, sport, bad, pk) => body => { const k = kindOf(body); sink.push({ k, body: M56(body) }); return k === 'review' ? REVIEW : k === 'picks' ? pk || PICKS : READING(sport, bad && k === 'reading'); };
 const NAMES = ['askClaude', 'brief', 'gradeOne', 'wrappedFetch', 'cur', 'readingSteps', 'learnBlock'];
 const settings = { apiKey: 'sk-ant-test', minConf: 60, saver: false, learn: true, dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5' };
 const FIN = sport => ({ id: 1, sport, season: SEASON(sport), status: 'closed', isClosed: true, isPostProcessed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: GOALS(sport) ? 1 : 17, homeTeamScore: GOALS(sport) ? 2 : 30, awayTeamId: A, homeTeamId: H, awayTeam: TM[A], homeTeam: TM[H], dateTime: NOW.toISOString(), gameEndDateTime: new RealDate(T0 - 3600e3).toISOString() });
@@ -112,7 +114,7 @@ async function stepsRun(src, sport, o = {}) {
   if (o.review && out) { const k = Object.keys(store).find(x => /^pred:/.test(x) && store[x] && store[x].kind === 'live' && store[x].at >= T0 - 60e3) || null; const live = k ? store[k] : null; if (live) { live.at = T0 - 5 * 3600e3; await S.gradeOne(k, live); } }
   return { sink: [...all, ...sink] };
 }
-const body = b => JSON.stringify(b);
+const body = b => V1790(JSON.stringify(b));
 const at = (x, y) => { let i = 0; while (i < x.length && x[i] === y[i]) i++; return { here: x.slice(Math.max(0, i - 80), i + 160), there: y.slice(Math.max(0, i - 80), i + 160) }; };
 /* the four pieces, as they sit in a request's JSON body */
 const OLD_B = "HOME & ROAD SCORING (a nudge on SCORING MODEL's team totals, which already hold the league's home edge — never their start)"; // (1.70.10's)
@@ -122,7 +124,7 @@ const NAMED = ' · PERIOD SHARES';
 const HOOPS4 = ['ncaam', 'nba', 'wnba', 'ncaaw'];
 const n = (x, re) => (x.match(re) || []).length;
 /** One request against 1.70.10's: what it carries, then each piece undone in turn — the result must be 1.70.10's byte for byte. */
-const one = (sport, X, Y, t) => {
+const one = (sport, X, Y, t, live) => {
   const x = body(X.body), y = body(Y.body), hoop = HOOPS4.includes(sport), k = X.k;
   const c = { stretch: count(x, NEW_B), old: count(x, OLD_B), block: n(x, BLOCK_RE), line: n(x, LINE_RE), named: count(x, NAMED) };
   const want = { stretch: count(y, OLD_B), old: 0, block: hoop && y.includes('# SCORING MODEL') ? 1 : 0, line: hoop && k === 'picks' ? 1 : 0,
@@ -133,10 +135,10 @@ const one = (sport, X, Y, t) => {
   if ((k === 'picks' || k === 'review') && want.stretch) return [false, { kind: k, why: 'READING_SYSTEM in a picks or review request' }];
   if ((c.block && k !== 'reading' && k !== 'check') || (c.named && k !== 'review')) return [false, { kind: k, why: 'a piece in another kind of request' }];
   let u = x.split(NEW_B).join(OLD_B).replace(BLOCK_RE, '').replace(LINE_RE, '').split(NAMED).join('');
-  if (u !== y) return [false, { kind: k, why: 'with every piece undone the body is not 1.70.10\'s', ...at(u, y) }];
+  if (!eq13(u, y, live)) return [false, { kind: k, why: 'with every piece undone the body is not 1.70.10\'s', ...at(u, y) }];
   // each piece is needed: undone alone it leaves the body different where it is there (so it is that piece, and nothing hides behind another)
   const only = [['stretch', z => z.split(NEW_B).join(OLD_B)], ['block', z => z.replace(BLOCK_RE, '')], ['line', z => z.replace(LINE_RE, '')], ['named', z => z.split(NAMED).join('')]];
-  for (const [f] of only) if (c[f]) { u = only.filter(([g]) => g !== f).reduce((z, [, h]) => h(z), x); if (u === y) return [false, { kind: k, why: `${f} undone was not needed` }]; }
+  for (const [f] of only) if (c[f]) { u = only.filter(([g]) => g !== f).reduce((z, [, h]) => h(z), x); if (eq13(u, y, live)) return [false, { kind: k, why: `${f} undone was not needed` }]; }
   return [true, k];
 };
 
@@ -150,7 +152,7 @@ const one = (sport, X, Y, t) => {
     if (X.sink.length !== Y.sink.length || X.sink.some((x, i) => x.k !== Y.sink[i].k)) { check(`${nm}: the same requests in the same order as 1.70.10`, false, [X.sink.map(x => x.k), Y.sink.map(x => x.k)]); return; }
     const sp = (sent[sport] ||= []); for (const x of X.sink) sp.push(x);
     T(`${HOOPS4.includes(sport) ? 'b' : 'a'}. ${nm}: ${X.sink.length} requests (${X.sink.map(x => x.k).join(', ')}) — each 1.70.10's byte for byte once ${HOOPS4.includes(sport) ? "1.70.11's stretch is put back and PERIOD SHARES, PERIOD SPREADS and the section's name in a review's list are taken out, each where it belongs and once" : "1.70.11's stretch is put back where the request carries READING_SYSTEM; the rest as they are"}`, () => {
-      for (let i = 0; i < X.sink.length; i++) { const r = one(sport, X.sink[i], Y.sink[i], t); if (!r[0]) return r; }
+      const gate = liveGate(); for (let i = 0; i < X.sink.length; i++) { const r = one(sport, X.sink[i], Y.sink[i], t, gate(X.sink[i].k, body(Y.sink[i].body))); if (!r[0]) return r; }
       return [X.sink.length > 0, X.sink.map(x => x.k).join(', ')];
     });
   };

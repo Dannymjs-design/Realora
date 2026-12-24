@@ -1,0 +1,114 @@
+// tests/_v1790.js — 1.79.0's put-backs for the payload tests: the four wording items the owner approved for 1.79.0 ("Approved—use your
+// proposed replacements"), mapped back to 1.70.12's words, so a test that compares a request with an older build compares everything else
+// byte for byte. Each works on plain text and on a request's JSON text alike (none of these words holds a quote, a backslash or a newline).
+//   item 1 — SCORING MODEL's one-sided-game line: " — this margin holds the league's home edge, HOM +1.5, which the Before tip points leave
+//            out" (the NBA, the WNBA, women's college) — taken out;
+//   item 2 — HOME & ROAD SCORING's heading with no SCORING MODEL for the game — put back to 1.70.12's clause (by the league: HR_OLD(sport));
+//   item 3 — SCORING MODEL's first line's last sentence ". These team totals already hold / do not hold the league's home edge." — taken out;
+//   item 4 — GRADE_SYSTEM's overtime sentences (every sport's review) — put back.
+// And (the merge) THE NUMBER MASK: the lines of a request made in play whose NUMBERS 1.79.0's maths move — one list for every payload test.
+'use strict';
+const G_NEW = "In basketball and football a 2nd-half or rest-of-the-game market counts it too. Only a market that says regulation, 60 minutes, 3-way or 1X2 — a 4th-quarter market in basketball and football (a player's too), and in hockey and baseball a market on one period or on some innings — is graded without it.";
+const G_OLD = 'In basketball and football a 2nd-half, 4th-quarter or rest-of-the-game market counts it too. Only a market that says regulation, 60 minutes, 3-way or 1X2 — and in hockey and baseball a market on one period or on some innings — is graded without it.';
+const HR2_NEW = "there is no SCORING MODEL for this game, so the league's home edge is still to be counted: beyond it, a side's own home / road gap, over 8+ games each way, is worth a nudge toward tonight's side of it";
+const HR_PTS = "the SCORING MODEL's totals already hold the league's home edge: a side's own home / road gap well beyond it, over 8+ games each way, is worth a nudge toward tonight's side of it";
+const HR_NOPTS = "the SCORING MODEL's team totals do not hold the league's home edge in this league, so that edge is still to be counted: beyond it, a side's own home / road gap, over 8+ games each way, is worth a nudge toward tonight's side of it";
+const HR_OLD = sport => (sport === 'ncaam' ? HR_PTS : HR_NOPTS); // (1.70.12's clause by the league: HOOPS_PRE[sport].pts — men's college)
+// item 1: the number is the league's home edge as the code holds it — under a test's number mask, "#"
+const I1_RE = / — this margin holds the league's home edge, [^,()]+? (?:[+−-]?\d+(?:\.\d+)?|#), which the Before tip points leave out/g;
+const I3_RE = /\. These team totals (?:already hold|do not hold) the league's home edge\./g;
+const I3_PTS = ". These team totals already hold the league's home edge.", I3_NOPTS = ". These team totals do not hold the league's home edge.";
+/** The system prompt's put-back (item 4). */
+const V1790S = t => String(t).split(G_NEW).join(G_OLD);
+/** (the review's fix round, B-2) The review is handed the reading's JSON whole, the picks' own stamp in it: BETS_V, 9 since "4th Qtr" is the
+ *  quarter's own bet. The digit put back, that stamp alone and only from 9 to 8 (escaped or not: a request's text, or a user content). */
+const BETS_RE = /(\\*"betsV\\*":)9(?=[,}])/g;
+/** The user content's put-back (items 1–3); sport: the request's league, for item 2's clause (null: 1.70.12's NBA / WNBA / women's college
+ *  clause — say the league wherever a men's college request can lack its model). */
+const V1790U = (t, sport = null) => String(t).replace(BETS_RE, '$18').replace(I1_RE, '').replace(I3_RE, '').split(HR2_NEW).join(HR_OLD(sport));
+/** Both, for a whole request's JSON text. */
+const V1790 = (t, sport = null) => V1790U(V1790S(t), sport);
+/** How many times each item stands in a text: { i1, i2, i3pts, i3no, i4 }. */
+const items13 = t => { const s = String(t); return { i1: (s.match(I1_RE) || []).length, i2: s.split(HR2_NEW).length - 1, i3pts: s.split(I3_PTS).length - 1, i3no: s.split(I3_NOPTS).length - 1, i4: s.split(G_NEW).length - 1 }; };
+/* ---------- THE NUMBER MASK ----------------------------------------------------------------------------------------------------------------
+ * [name, regex]. A regex is tried on each LINE of the user
+ * content (never the system prompt, the schema or a setting); ONLY the digits inside its capture groups may differ — every other character
+ * of the line, the signs, the words and the numbers outside the groups included, stays byte for byte. A line no regex matches is compared
+ * whole. To list a line another part of 1.79.0 moves: add an entry, its groups around the moved numbers alone, with the part and the reason. */
+const NUM = String.raw`\d+(?:\.\d+)?`;
+const IN_REVIEW = /"ref":"[A-Z]/; // (the review alone hands the picks with their refs: withRefs)
+const MASK = [
+  // the earlier picks' chance now — run()'s `held` ("… — 70% pre-game → ~63% now (74 so far, needs 82 more with ~21 min left (expected
+  // ~88.7 more))"), `moved` / `recheck` ("… — 70% when made → ~63% now (…)"): the chance and the rest the tracker expects (parts M1–M3, XS).
+  // The pick's line, what it was read at and what the side or player has so far are not in a group.
+  ['held: the chance now', new RegExp(`% (?:pre-game|when made|when it was \\d+-\\d+) → ~(\\d+)% now `, 'g')],
+  ['held: the rest expected', new RegExp(`% (?:pre-game|when made|when it was \\d+-\\d+) → .*?\\(expected ~(${NUM})( more to ~${NUM})?`, 'g')],
+  // SCORING MODEL in play, basketball — brief(), "Right now (55% of regulation played, AWY 70-66 HOM): projected final …": the projected
+  // final from here, its total, its overtime points, its typical miss and middle half (part M2); never the share played or the score
+  ['SCORING MODEL now (basketball)', new RegExp(`^Right now \\([^)]*\\): projected final [^ ]+ (${NUM}) – [^ ]+ (${NUM}), total (${NUM})(?: \\(\\+(${NUM}) for the chance of overtime → (${NUM})\\))? · typical miss ±(${NUM}) → middle half (${NUM}–${NUM})$`, 'g')],
+  // …its "how:" line: "tonight's pace gets 38% weight" (part M2); the share still to come, the games on file and the points a minute are not
+  ['SCORING MODEL how: the pace\'s weight', /^ {2}how: the score so far, plus the rest of the game mostly at the pre-game rate — tonight's pace gets (\d+)% weight, /g],
+  // the one-sided-game line's "from here" (blowChance, in play): its chances and the margin it is heading for (parts M2, XS); never the
+  // margin now
+  ['one-sided game from here', new RegExp(`^ {2}from here: (${NUM})% \\([^ ]+ (${NUM})%, [^ ]+ (${NUM})%\\) — the margin now [^,]+, heading for [^ ]+ [+](${NUM}) .*\\(±(${NUM})\\)$`, 'g')],
+  // SCORING MODEL in play, soccer — "Right now (60' played, AWY 1-0 HOM): expected from here AWY +0.52, HOM +0.61 (1.13 more goals) →
+  // projected final …": everything after the score (part M2)
+  ['SCORING MODEL now (soccer)', new RegExp(`^Right now \\(\\d+' played, [^)]*\\): expected from here (.*)$`, 'g')],
+  // (the merge: AP's MASK_NEXT, applied — parts M2 and XS move these, in a reading made in play only: a pre-game request's numbers may not
+  // move at all, see `one`)
+  // the picks step's "projected_points blend the reading (110-114) with the script's own scoring model (111.9-106.5, total 219.4) — …"
+  ['picks: the blend sentence\'s model', new RegExp(`^projected_points blend the reading \\([^)]*\\) with the script's own scoring model \\((${NUM})-(${NUM}), total (${NUM})\\)`, 'g')],
+  // the reading as the picks step, the check step and the review are handed it (its JSON): the blended score, the model's half, and the parts
+  // of the game not over when it was read, fitted to that score (the parts already played are not in a group)
+  ['the reading\'s JSON: projected_points', new RegExp(`"projected_points":\\{"away":(${NUM}),"home":(${NUM})\\}`, 'g')],
+  ['the reading\'s JSON: projected_score', /"projected_score":"[^"]*? (\d+) - [^"]*? (\d+)"/g],
+  ['the reading\'s JSON: the parts to come', new RegExp(`\\{"period":"(?:Q3|Q4|H2)","away":(${NUM}),"home":(${NUM})\\}`, 'g')],
+  ['the review\'s JSON: model_points', new RegExp(`"model_points":\\{"away":(${NUM}),"home":(${NUM}),"total":(${NUM})`, 'g')],
+  // …and, in the review of a reading made in play, what the script's own checks put on its picks by that score: a confidence held or cut to the
+  // price now (carryEarlier, priceCheck; only a line whose picks carry a ref — the review's own JSON), the line a safer total is aimed at (fillAlts, rangeCheck), the likely range it is judged against
+  ['the review\'s JSON: a pick\'s confidence', /"confidence":(\d+)[,}]/g, IN_REVIEW],
+  ['the review\'s JSON: a safer total\'s line', new RegExp(`"alt_pick":"(?:Over|Under) (${NUM})"`, 'g'), IN_REVIEW],
+  ['the review\'s JSON: a total\'s likely range', new RegExp(`"(?:in|alt)_range":\\[(${NUM}),(${NUM})\\]`, 'g'), IN_REVIEW],
+  // the check step's own lines about the blended score
+  ['check: the score as fixed', new RegExp(`^projected_points are fixed at [^ ]+ (${NUM}) - [^ ]+ (${NUM}) `, 'g')],
+  ['check: the parts against the score', new RegExp(`^- period_points \\([^)]*\\) add up to [^ ]+ (${NUM}) - [^ ]+ (${NUM}), projected_points say [^ ]+ (${NUM}) - [^ ]+ (${NUM})`, 'g')],
+];
+const digits = t => t.replace(/\d+(?:\.\d+)?/g, '#');
+/** One line with the digits of the listed places masked → { t, by: [the entries that matched] }. */
+const maskLine = (l, list = MASK) => {
+  const cut = [], by = [];
+  for (const [nm, re, when] of list) { if (when && !when.test(l)) continue; let hit = false; for (const m of l.matchAll(new RegExp(re.source, 'dg'))) { hit = true; for (const p of m.indices.slice(1)) if (p) cut.push(p); } if (hit) by.push(nm); }
+  if (!cut.length) return { t: l, by };
+  let out = '', i = 0;
+  for (const [a, b] of cut.sort((p, q) => p[0] - q[0] || q[1] - p[1])) { if (a < i) continue; out += l.slice(i, a) + digits(l.slice(a, b)); i = b; }
+  return { t: out + l.slice(i), by };
+};
+/** Two user contents: byte for byte but for the listed numbers → { ok, masked: {name: n}, differed: {name: n}, … }. */
+const sameText = (u, v, list = MASK) => {
+  const R = { ok: true, masked: {}, differed: {}, lines: 0, moved: 0 };
+  if (u === v && !u.split('\n').some(l => maskLine(l, list).by.length)) return R;
+  const a = u.split('\n'), b = v.split('\n');
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (a[i] == null || b[i] == null) return { ...R, ok: false, why: 'a line more or less', here: String(a[i]).slice(0, 200), there: String(b[i]).slice(0, 200) };
+    const p = maskLine(a[i], list), q = maskLine(b[i], list);
+    if (p.t !== q.t || p.by.join('|') !== q.by.join('|')) { let j = 0; while (j < p.t.length && p.t[j] === q.t[j]) j++; return { ...R, ok: false, why: p.by.length ? `the words, or a number not listed, of a masked line (${p.by.join(', ')})` : 'a line not listed', here: a[i].slice(Math.max(0, j - 80), j + 160), there: b[i].slice(Math.max(0, j - 80), j + 160) }; }
+    if (!p.by.length) continue;
+    R.lines++; if (a[i] !== b[i]) R.moved++;
+    for (const nm of p.by) { R.masked[nm] = (R.masked[nm] || 0) + 1; if (a[i] !== b[i]) R.differed[nm] = (R.differed[nm] || 0) + 1; }
+  }
+  return R;
+};
+
+const LIVE_RE = /^# LIVE NOW — /m; // (a reading made in play, by its briefing)
+/** Two requests' JSON texts, every wording put back: the same byte for byte — or, for a request that belongs to a reading made in play (live),
+ *  the same but for the mask's numbers in its user content; the system prompt, the schema and every setting byte for byte either way. */
+const eq13 = (x, y, live) => {
+  if (x === y) return true; if (!live) return false;
+  let X, Y; try { X = JSON.parse(x); Y = JSON.parse(y); } catch { return false; }
+  const u = b => { const m = b.messages && b.messages[0]; return typeof m?.content === 'string' ? m.content : JSON.stringify(b.messages); }, rest = b => JSON.stringify({ ...b, messages: (b.messages || []).map((m, i) => (i === 0 ? { ...m, content: '<user>' } : m)) });
+  return rest(X) === rest(Y) && sameText(u(X), u(Y)).ok;
+};
+/** Is this request (its kind, 1.70.12-or-older's JSON text) of a reading made in play? Asked in the order they were sent: from the first in-play
+ *  reading on, its check, its picks and its review with it. → a function to call once a request. */
+const liveGate = () => { let live = false; return (k, y) => { if (k === 'reading' && /(?:^|\\n|")# LIVE NOW — /.test(y)) live = true; return live; }; };
+module.exports = { BETS_RE, NUM, MASK, digits, maskLine, sameText, LIVE_RE, eq13, liveGate, V1790, V1790S, V1790U, items13, G_NEW, G_OLD, HR2_NEW, HR_PTS, HR_NOPTS, I1_RE, I3_PTS, I3_NOPTS };

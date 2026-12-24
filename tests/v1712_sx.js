@@ -15,6 +15,7 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
 async function run(B, device) {
   const g = FX.makeGame({ sport: 'nba', id: device === 'phone' ? 880501 : 880502, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0, deep: true }), D = `(${device})`;
   const S = await H.session(B, { device, games: [g], store: { settings: { apiKey: 'sk-ant-test-stand-in', auto: true, dailyBudget: 30, open: true, deep: false, together: false, learnAuto: false }, exSeen: { agree: Date.now() - 2 * HOUR } } });
+  const size = v => (S.page.setViewportSize ? S.page.setViewportSize(v) : S.page.setViewport({ ...v, deviceScaleFactor: 2, isMobile: true, hasTouch: true })); // (1.79.0: puppeteer's name for it too — the harness takes either browser, and the CI has puppeteer)
   const q = (f, a) => H.inRoot(S.page, f, a), tx = () => q(r => (r.querySelector('[data-view="sx"]') || {}).innerText || '');
   const steady = async (ms = 30000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await tx(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 900; }, ms, 200); };
   const go = async sel => { const ok = await H.click(S.page, sel); await H.sleep(150); await steady(); return ok; };
@@ -28,7 +29,7 @@ async function run(B, device) {
     await go('.sxn');
     check(`${D} a card's name opens his page, its answer said`, await q(r => !!r.querySelector('[data-view="sx"] .sxc') && (!r.querySelector('.sxan') || /of\slast\s10/.test(r.querySelector('.sxan').innerText))));
     // (1.71.3's second review, 30) a phone's first screen, 844 px tall: every bar of the card's page whole on it (its foot was under 800, beside a 49 px strip)
-    if (device === 'phone') { await S.page.setViewportSize({ width: 390, height: 844 }); await H.sleep(700); await steady(); const f = await q(r => { r.querySelector('.body').scrollTop = 0; const b = [...r.querySelectorAll('[data-sxp="ch"] .sxcw rect')].filter(x => /^b[oupng]\b/.test(x.getAttribute('class'))).map(x => x.getBoundingClientRect()), l = r.querySelector('[data-sxp="ch"] .sxcw').getBoundingClientRect(); return { n: b.length, top: Math.round(Math.min(...b.map(x => x.top))), foot: Math.round(Math.max(...b.map(x => x.bottom))), end: Math.round(l.bottom) }; });
+    if (device === 'phone') { await size({ width: 390, height: 844 }); await H.sleep(700); await steady(); const f = await q(r => { r.querySelector('.body').scrollTop = 0; const b = [...r.querySelectorAll('[data-sxp="ch"] .sxcw rect')].filter(x => /^b[oupng]\b/.test(x.getAttribute('class'))).map(x => x.getBoundingClientRect()), l = r.querySelector('[data-sxp="ch"] .sxcw').getBoundingClientRect(); return { n: b.length, top: Math.round(Math.min(...b.map(x => x.top))), foot: Math.round(Math.max(...b.map(x => x.bottom))), end: Math.round(l.bottom) }; });
       check(`${D} (1.71.3, its review 30) all ten bars, their dates and opponents on a phone's first screen, with 50 px to spare`, f.n === 10 && f.foot <= 744 && f.end <= 790, f); }
     // F8 / F25: the answer stays in view as the page scrolls
     const stick = await q(r => { const b = r.querySelector('.body'); b.scrollTop = 620; const a = r.querySelector('[data-sxp="ab"]>div'); if (!a) return null; const x = a.getBoundingClientRect(), y = b.getBoundingClientRect(), el = r.elementFromPoint ? r.elementFromPoint(x.x + 20, x.y + 8) : null; return { top: Math.round(x.top - y.top), seen: !!(el && a.contains(el)), sc: b.scrollTop }; });
@@ -111,7 +112,7 @@ async function run(B, device) {
     if (device === 'phone') {
       // F40 / F28: a narrow phone, nothing past the panel's edge
       for (const w of [390, 360, 320]) {
-        await S.page.setViewportSize({ width: w, height: 800 }); await H.sleep(700); await go('[data-act="sxWin"][data-v="l5"]'); await go('[data-act="sxWin"][data-v="l10"]');
+        await size({ width: w, height: 800 }); await H.sleep(700); await go('[data-act="sxWin"][data-v="l5"]'); await go('[data-act="sxWin"][data-v="l10"]');
         const o = await q(r => { const b = r.querySelector('.body'), W = b.clientWidth, L = [...r.querySelectorAll('.sxv .sxk > *, .sxv .sxln > *, .sxv .sxan, .sxv .sxst, .sxv .sxsl, .sxv .sxrd, .sxv .sxft > *, .sxv .sxmt table')].filter(e => e.getBoundingClientRect().right > b.getBoundingClientRect().left + W + 0.5).map(e => e.innerText.slice(0, 20)); const T = [...r.querySelectorAll('.sxv .sxk b, .sxv .sxk em, .sxv .sxk i, .sxv .sxsl > b, .sxv .sxsl > span')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.innerText); return { sw: b.scrollWidth, W, L, T }; });
         check(`${D} F40: at ${w} px nothing runs past the panel's edge and no number is cut`, o.sw <= o.W && !o.L.length && !o.T.length, o);
         const bad = await touch(); check(`${D} (1.71.3, F41) at ${w} px, the charts redrawn to it: no two labels touch`, !bad.length, bad.slice(0, 6));

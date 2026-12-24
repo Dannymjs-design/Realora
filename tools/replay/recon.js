@@ -8,12 +8,13 @@
 // Cached as bf/states/<sport>/<id>.json.gz (RECON_V in it; a stale cache is rebuilt). usage: node recon.js <sport> [id|all] [--step=60] [--force]
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
-const { bf } = require('./work'); // (WORK/bf — the data stays outside the repository)
+const { bf, outside } = require('./work'); // (WORK/bf — the data stays outside the repository)
+const { plineOf } = require('./pline'); // (1.79.0 TA: players' running lines — read only with { pb: true })
 const RECON_V = 11;
 const rdGz = f => { try { return JSON.parse(zlib.gunzipSync(fs.readFileSync(f)).toString('utf8')); } catch { return null; } };
 // periods: P regulation periods of `min` minutes; ot: an overtime's minutes (0: untimed — college football); up: the clock counts up
-const SP = { nba: { P: 4, min: 12, ot: 5 }, ncaaw: { P: 4, min: 10, ot: 5 }, ncaam: { P: 2, min: 20, ot: 5 }, nhl: { P: 3, min: 20, ot: 5 }, nfl: { P: 4, min: 15, ot: 10 }, ncaaf: { P: 4, min: 15, ot: 0 }, soccer: { P: 2, min: 45, ot: 15, up: true } };
-const HOOPS = new Set(['nba', 'ncaam', 'ncaaw']), FOOT = new Set(['nfl', 'ncaaf']);
+const SP = { nba: { P: 4, min: 12, ot: 5 }, wnba: { P: 4, min: 10, ot: 5 } /* (1.79.0 TA) */, ncaaw: { P: 4, min: 10, ot: 5 }, ncaam: { P: 2, min: 20, ot: 5 }, nhl: { P: 3, min: 20, ot: 5 }, nfl: { P: 4, min: 15, ot: 10 }, ncaaf: { P: 4, min: 15, ot: 0 }, soccer: { P: 2, min: 45, ot: 15, up: true } };
+const HOOPS = new Set(['nba', 'wnba', 'ncaam', 'ncaaw']), FOOT = new Set(['nfl', 'ncaaf']);
 const ORD = ['', '1st', '2nd', '3rd', '4th'];
 const periodName = (sport, p) => (sport === 'soccer' ? (p <= 2 ? `H${p}` : p <= 4 ? `ET${p - 2}` : 'PEN') : p <= SP[sport].P ? ORD[p] : sport === 'nhl' && p === SP.nhl.P + 2 ? 'SO' : p === SP[sport].P + 1 ? 'OT' : `${p - SP[sport].P}OT`);
 const STATIC_G = ['id', 'sport', 'season', 'seasonType', 'dateTime', 'day', 'homeTeamId', 'awayTeamId', 'conference', 'homeTeamKey', 'awayTeamKey', 'isMatchSport', 'onFieldAmount', 'channel', 'week'];
@@ -64,7 +65,7 @@ const xgOf = p => { const ai = p.additionalInfo || {}; const ev = (ai.expectedVa
 /** A simple shot-quality proxy (only for a shot Real gave no xG of its own): by distance in yards. */
 const XG_PROXY_K = 0.01; // (fitted on 346 TUNE sides with proxy shots: least squares of final-box xG − Real's per-shot xG on the proxy's sum)
 // fitted by `node tools/replay/recon.js fit` on TUNE games only (median of final box ÷ plays at the end, n = sides); one global factor per sport and label
-const FACT_FITTED = {"nba":{"to":{"k":0.933,"n":558},"stl":{"k":1,"n":558},"blk":{"k":1,"n":555},"oreb":{"k":1.091,"n":558}},"ncaaw":{"to":{"k":1,"n":386},"stl":{"k":1,"n":386},"blk":{"k":1,"n":349},"oreb":{"k":1.333,"n":385}},"ncaam":{"to":{"k":1,"n":370},"stl":{"k":1,"n":370},"blk":{"k":1,"n":356},"oreb":{"k":1.364,"n":369}},"nhl":{"sog":{"k":1,"n":734},"hits":{"k":1,"n":734},"blks":{"k":0.929,"n":734},"tka":{"k":1,"n":729},"gva":{"k":1,"n":734},"pim":{"k":1,"n":725}},"nfl":{"yds":{"k":1.068,"n":294},"ruyds":{"k":1.043,"n":294},"pyds":{"k":1.005,"n":293},"pty":{"k":1.333,"n":291},"ptyyds":{"k":1.429,"n":291},"sack":{"k":1,"n":249},"int":{"k":1,"n":148},"to":{"k":1,"n":205}},"ncaaf":{"yds":{"k":1,"n":351},"ruyds":{"k":0.93,"n":350},"pyds":{"k":1.039,"n":351},"pty":{"k":1.333,"n":360},"ptyyds":{"k":1.437,"n":360},"sack":{"k":1,"n":274},"int":{"k":1,"n":157},"to":{"k":1,"n":234}},"soccer":{"sot":{"k":0.727,"n":803},"chance":{"k":1,"n":816},"ast":{"k":1,"n":534}}};
+const FACT_FITTED = {"wnba":{"to":{"k":1,"n":466},"stl":{"k":1,"n":466},"blk":{"k":1,"n":460},"oreb":{"k":1.083,"n":465}},"nba":{"to":{"k":0.933,"n":558},"stl":{"k":1,"n":558},"blk":{"k":1,"n":555},"oreb":{"k":1.091,"n":558}},"ncaaw":{"to":{"k":1,"n":386},"stl":{"k":1,"n":386},"blk":{"k":1,"n":349},"oreb":{"k":1.333,"n":385}},"ncaam":{"to":{"k":1,"n":370},"stl":{"k":1,"n":370},"blk":{"k":1,"n":356},"oreb":{"k":1.364,"n":369}},"nhl":{"sog":{"k":1,"n":734},"hits":{"k":1,"n":734},"blks":{"k":0.929,"n":734},"tka":{"k":1,"n":729},"gva":{"k":1,"n":734},"pim":{"k":1,"n":725}},"nfl":{"yds":{"k":1.068,"n":294},"ruyds":{"k":1.043,"n":294},"pyds":{"k":1.005,"n":293},"pty":{"k":1.333,"n":291},"ptyyds":{"k":1.429,"n":291},"sack":{"k":1,"n":249},"int":{"k":1,"n":148},"to":{"k":1,"n":205}},"ncaaf":{"yds":{"k":1,"n":351},"ruyds":{"k":0.93,"n":350},"pyds":{"k":1.039,"n":351},"pty":{"k":1.333,"n":360},"ptyyds":{"k":1.437,"n":360},"sack":{"k":1,"n":274},"int":{"k":1,"n":157},"to":{"k":1,"n":234}},"soccer":{"sot":{"k":0.727,"n":803},"chance":{"k":1,"n":816},"ast":{"k":1,"n":534}}};
 const xgProxy = p => { const d = +p.distance; if (!Number.isFinite(d) || d <= 0) return 0.08; return Math.max(0.02, Math.min(0.6, 0.75 * Math.exp(-d / 7.5))); };
 const NHL_SHOT = new Set(['ShotOnGoal', 'Goal']), NHL_SO = /^Shootout|^PenaltyShot/;
 // ---------- one game
@@ -76,7 +77,7 @@ function statesOf(sport, id, opts = {}) {
   return R;
 }
 function fail(sport, id, reason, extra = {}) { return { v: RECON_V, ok: false, reason, sport, id, ...extra }; }
-function build(sport, id, step, given) {
+function build(sport, id, step, given, pbOn = false) {
   const S = SP[sport]; if (!S) return fail(sport, id, 'sport not handled');
   const F = given ? given.feed : rdGz(path.join(bf(), 'games', sport, `${id}.feed.json.gz`)), ST = given ? given.stats : rdGz(path.join(bf(), 'games', sport, `${id}.stats.json.gz`));
   if (!F) return fail(sport, id, 'missing: no feed file');
@@ -195,7 +196,9 @@ function build(sport, id, step, given) {
   const states = []; let pi = 0, lastAt = null;
   // the side a soccer goal counted for, from the score it moved (an own goal is the other side's; Real's teamId is the scorer's)
   let scPrev = [0, 0]; const scSide = p => { const v = p._sc; if (!v) return null; const r = v[0] > scPrev[0] ? 'a' : v[1] > scPrev[1] ? 'h' : null; return r; };
+  const PL = pbOn ? plineOf(sport, ST, { id }) : null; // (1.79.0 TA: the players' running lines — only with { pb: true }, RECON_V_PB)
   const apply = p => {
+    if (PL) PL.see(p);
     const s = side(p.teamId), o = s === 'a' ? 'h' : s === 'h' ? 'a' : null, c = s ? C[s] : null, t = p.type;
     if (HOOPS.has(sport) && c) {
       if ((t === 'FieldGoalMissed' || t === 'FreeThrows') && p.additionalInfo && p.additionalInfo.isOffensiveBoard === true) c.oreb++; // (Real flags the miss its own side rebounded)
@@ -247,17 +250,22 @@ function build(sport, id, step, given) {
     if (nhl) { const m = nhlMan(nhl, mo.e), adv = m.n.a !== m.n.h ? (m.n.a > m.n.h ? 'a' : 'h') : null; x.sk = [m.n.a, m.n.h]; x.pp = adv && mo.per <= S.P ? { side: adv, n: `${Math.max(m.n.a, m.n.h)}${Math.min(m.n.a, m.n.h)}`, secs: Math.round(m.left) } : null; x.pens = nhl.pens.filter(q => q.end > mo.e && q.start <= mo.e).length; }
     if (foot && foot.ball && foot.ball.e >= mo.e - 600 && +live[pi - 1]?.period === mo.per) { const b = foot.ball; g.possessionTeamId = b.poss; g.additionalInfo = { down: b.down, distanceToGo: b.togo, yardsToEndzone: b.yte, yardline: b.yl, yardlineTerritory: b.terr, possessionTeamId: b.poss }; x.ball = { poss: side(b.poss), down: b.down, togo: b.togo, yte: b.yte, drive: b.drive, since: mo.e - b.e }; }
     if (hoop) { x.poss = [C.a.poss + 0.44 * C.a.fta, C.h.poss + 0.44 * C.h.fta].map(v => Math.round(v * 10) / 10); x.run = hoop.run.s ? { side: hoop.run.s, pts: [hoop.run.a, hoop.run.h] } : null; }
-    const tb = teamBox(sport, fam, A, H, C, finTb, f, nhl, soc);
+    const tb = teamBox(sport, fam, A, H, C, finTb, f, nhl, soc && PL ? { ...soc, subs: PL.subs() } : soc); // (1.79.0, the merge: a Substitution play names the player coming on first in ~91 % of TUNE's plays, and its `detail` can say "End of H2": with { pb: true } who came on is read off who was on the pitch, the minute off the play's clock — pline's subs(). The version-11 states keep 1.70.5's reading of it, byte for byte)
     const per = []; { let prev = [0, 0]; const nP = Math.max(S.P, mo.per); for (let k = 1; k <= nP; k++) { const lab = (finPer[k - 1] && finPer[k - 1].label) || (sport === 'soccer' ? `H${k}` : k <= S.P ? ORD[k] : 'OT'); if (k > mo.per) { per.push({ sequence: k, homeTeamScore: null, awayTeamScore: null, label: lab }); continue; } const e = k === mo.per ? sc : (perEnd[k] || prev); per.push({ sequence: k, homeTeamScore: e[1] - prev[1], awayTeamScore: e[0] - prev[0], label: lab }); prev = e; } }
     // real time
     let at, atSrc; if (realOk) { const nx = live.slice(pi).find(p => p._t); const lt = lastAt || start; at = mo.kind === 'score' ? lt : nx && nx._t >= lt ? lt + (nx._t - lt) * 0.5 : lt; atSrc = 'plays'; } else { const pause = S.up ? (mo.per >= 2 ? 15 * 60000 : 0) : (mo.per - 1) * 3 * 60000; at = start + mo.e * 1000 * (S.up ? 1 : 2.2) + pause; atSrc = 'scaled'; }
     if (states.length && at < states[states.length - 1].at) at = states[states.length - 1].at;
-    states.push({ e: mo.e, f: +f.toFixed(5), at, atSrc, sc: [sc[0], sc[1]], kind: mo.kind, g, tb, per, x });
+    states.push({ e: mo.e, f: +f.toFixed(5), at, atSrc, sc: [sc[0], sc[1]], kind: mo.kind, g, tb, per, x, ...(PL ? { pb: PL.rows({ min: S.up ? clk.m + ((mo.per === 1 && clk.m >= 45) || (mo.per >= 2 && clk.m >= 90) ? clk.s : 0) : null }) } : {}) });
   }
   // ---- the rebuilt box at the end against Real's final box, label by label
   const endTb = teamBox(sport, fam, A, H, C, finTb, 1, nhl, soc), labels = {}, xgParts = soc ? [[C.a.xg, C.a.xgp], [C.h.xg, C.h.xgp]] : undefined;
   for (const [lab] of BOXDEF[fam]) for (const [s, tid] of [['a', A], ['h', H]]) { const got = finalVal(endTb, tid, lab), want = finalVal(finTb, tid, lab); (labels[lab] = labels[lab] || []).push([got, want]); }
-  return { v: RECON_V, step, ok: true, sport, id, clock: clockSrc, static: stat, final: { a: fa, h: fh, reg: { a: reg[0], h: reg[1] }, so: soNote }, ver, realOk, states, labels, nso: so.length, xgParts, conf: G0.conference || null };
+  // (1.79.0 TA) soccer's matchday squads — known before kick-off: each side's starting line-up and its bench as Real's team box carries them,
+  // without the bench's `subOnMinute` (the game's own, the subs of a state are its team rows' subMinutes). In no team row: a runner that
+  // wants the panel's squadOf to read them hangs them on (`{ ...row, ...R.squad[row.teamId] }`).
+  const squad = PL && soc ? Object.fromEntries((finTb || []).map(t => [String(t.teamId), { lineup: Object.fromEntries(Object.entries(t.lineup || {}).map(([k, v]) => [k, v && { id: v.id, firstName: v.firstName, lastName: v.lastName, displayName: v.displayName }])), bench: (t.bench || []).filter(Boolean).map(v => ({ id: v.id, firstName: v.firstName, lastName: v.lastName, displayName: v.displayName })), formationUsed: t.formationUsed ?? null }])) : null;
+  let pbEnd; if (PL) { for (let i = pi; i < live.length; i++) PL.see(live[i]); pbEnd = PL.rows({ min: S.up ? 90 : null }); } // (the plays after the last moment too: the end-of-game check's own — in no state)
+  return { v: RECON_V, step, ok: true, sport, id, clock: clockSrc, static: stat, final: { a: fa, h: fh, reg: { a: reg[0], h: reg[1] }, so: soNote }, ver, realOk, states, labels, nso: so.length, xgParts, conf: G0.conference || null, ...(PL ? { pbEnd } : {}), ...(squad ? { squad } : {}) };
 }
 function newCounts() { return { oreb: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, to: 0, stl: 0, blk: 0, poss: 0, sog: 0, g: 0, hits: 0, blks: 0, tka: 0, gva: 0, fow: 0, fo: 0, pim: 0, sh: 0, sot: 0, xg: 0, xgp: 0, nox: 0, ast: 0, red: 0, yel: 0, ruyds: 0, pyds: 0, rush: 0, patt: 0, sack: 0, int: 0, pty: 0, ptyyds: 0, sfty: 0 }; }
 // ---- NHL manpower from the penalty plays: a minor 2:00 (a double minor 4:00 as two minors back to back), a major 5:00; a misconduct (10)
@@ -368,14 +376,63 @@ const _build = build;
 // eslint-disable-next-line no-func-assign
 function buildScaled(sport, id, step, given) { const R = endScale(socScale(_build(sport, id, step, given), sport), sport); if (R.ok) R.mode = 'scaled'; return R; }
 function buildMode(sport, id, step, given, mode) { return mode === 'scaled' ? buildScaled(sport, id, step, given) : mode === 'raw' ? _build(sport, id, step, given) : strict(_build(sport, id, step, given), sport); }
-module.exports = { RECON_V, fromFiles: (sport, id, feed, stats, step = 60, opts = {}) => buildMode(sport, id, step, { feed, stats }, opts.scaled ? 'scaled' : opts.raw ? 'raw' : 'strict'), statesOf: (sport, id, opts = {}) => { const step = +opts.step || 60, mode = opts.scaled ? 'scaled' : opts.raw ? 'raw' : 'strict', cf = path.join(bf(), 'states', sport, `${id}${mode === 'strict' ? '' : `.${mode}`}.json.gz`); if (!opts.force && !opts.noCache && fs.existsSync(cf)) { const c = rdGz(cf); if (c && c.v === RECON_V && (c.step === step || !c.ok) && (mode !== 'strict' || !c.ok || c.fk === fKey(sport))) return c; } const R = buildMode(sport, id, step, null, mode); if (!opts.noCache) { fs.mkdirSync(path.dirname(cf), { recursive: true }); fs.writeFileSync(cf, zlib.gzipSync(JSON.stringify(R))); } return R; }, PROXY, FACT, XG_PROXY_K, SP, elapsedOf, clockAt, periodName, BOXDEF, RECON_V };
+// ---------- 1.79.0 (TA): the players' lines in every state, and basketball's team columns summed from them — RECON_V_PB (12), its own
+// cache (WORK/bf/states12/…), so the version-11 states and every result priced on them stay byte for byte as they were. statesOf(…, { pb: true }):
+// each state also has `pb` (the player rows, Real's /stats → playerBoxScores shape — pline.js), and in basketball the team rows carry reb,
+// ast and pf as the sum of the side's players' lines (each such value marked `src: 'sum'`; R.bySum names them; R.absent no longer lists
+// them). Every other strict column is as it was.
+// College rebounds: Real's college team box also counts team rebounds, which are no player's (3.9 a side in men's college, 4.5 in women's;
+// the NBA's team box is its players' sum). The plays don't name them, but they leave a trace: the misses so far
+// (field goals and free throws, both sides) less every rebound a player's line has so far are the rebounds nobody has — team rebounds, and
+// balls that were nobody's. Half of that remainder × REB_TEAM is added to each side: one coefficient a league, fitted once on TUNE
+// (`node tools/replay/recon.js fitpb`: least squares of Real's final team reb − the players' sum on half the remainder at the end).
+const RECON_V_PB = 12;
+const BY_SUM = { hoops: ['reb', 'ast', 'pf'] };
+const REB_TEAM = { ncaam: 0.584, ncaaw: 0.656 }; // (fitpb, TUNE sides — |error| a side at the end without the term → with it: ncaam 370, 3.88 → 1.52; ncaaw 386, 4.45 → 1.64. None in the NBA, nor the WNBA: its team box counted team rebounds until Aug 9 2026 — 8.7 a side — and is its players' sum alone since)
+const pairOf = v => { const m = /^(\d+)\/(\d+)$/.exec(String(v)); return m ? [+m[1], +m[2]] : null; };
+const missedIn = get => ['fg', 'fts'].reduce((a, lab) => { const m = pairOf(get(lab)); return a + (m ? m[1] - m[0] : 0); }, 0); // (a side's missed field goals and free throws)
+/** The rebounds no player's line has, half a side: (both sides' misses − both sides' players' rebounds) / 2, never under 0. */
+const rebLeft = (misses, rebs) => Math.max(0, (misses - rebs) / 2);
+const sumOf = (rows, tid, lab) => rows.filter(r => String(r.teamId) === String(tid)).reduce((a, r) => { const v = (r.statValues || []).find(x => x.label === lab); return a + (v ? +v.value || 0 : 0); }, 0);
+const teamReb = (sport, sum, misses, rebs) => sum + (REB_TEAM[sport] ? Math.round(REB_TEAM[sport] * rebLeft(misses, rebs)) : 0);
+function addSums(R, sport) {
+  if (!R.ok) return R;
+  const fam = famOf(sport), labs = BY_SUM[fam] || [], order = (BOXDEF[fam] || []).map(x => x[0]), ids = [R.static.awayTeamId, R.static.homeTeamId];
+  if (labs.length) for (const st of R.states) {
+    const miss = st.tb.reduce((a, row) => a + missedIn(lab => (row.statValues.find(x => x.label === lab) || {}).value), 0), rebs = ids.reduce((a, t) => a + sumOf(st.pb, t, 'reb'), 0);
+    for (const row of st.tb) {
+      for (const lab of labs) {
+        const def = BOXDEF[fam].find(x => x[0] === lab), n = sumOf(st.pb, row.teamId, lab);
+        row.statValues = row.statValues.filter(v => v.label !== lab); row.statValues.push({ ...SV(order.indexOf(lab) + 1, lab, def[1], lab === 'reb' ? teamReb(sport, n, miss, rebs) : n), src: 'sum' });
+      }
+      row.statValues.sort((x, y) => order.indexOf(x.label) - order.indexOf(y.label));
+    }
+  }
+  if (labs.length && R._want) { // (the end of the game, label by label, against Real's final: the summed lines of every play — R.pbEnd)
+    const miss = [0, 1].reduce((a, i) => a + missedIn(lab => R.labels[lab] && R.labels[lab][i] && R.labels[lab][i][0]), 0), rebs = ids.reduce((a, t) => a + sumOf(R.pbEnd, t, 'reb'), 0);
+    for (const lab of labs) R.labels[lab] = ids.map((tid, i) => { const n = sumOf(R.pbEnd, tid, lab); return [lab === 'reb' ? teamReb(sport, n, miss, rebs) : n, (R._want[lab] || [])[i] ?? null]; });
+  }
+  delete R._want;
+  R.bySum = labs; R.absent = (R.absent || []).filter(l => !labs.includes(l)); R.rebTeam = REB_TEAM[sport] || 0;
+  return R;
+}
+const PB_V = 3; // (bumped with any change of what is put on a pb state here)
+const pbKey = sport => JSON.stringify([PB_V, fKey(sport), BY_SUM[famOf(sport)] || [], REB_TEAM[sport] || 0, require('./pline').MAP[famOf(sport)] || {}, require('./pline').PLINE_V]); // (the pb cache is rebuilt when any of it changes)
+function buildPb(sport, id, step, given) { const R0 = _build(sport, id, step, given, true), want = R0.ok ? Object.fromEntries((BY_SUM[famOf(sport)] || []).map(l => [l, (R0.labels[l] || []).map(x => x[1])])) : null; const R = strict(R0, sport); if (want) R._want = want; if (!R.ok) { R.v = RECON_V_PB; return R; } addSums(R, sport); R.v = RECON_V_PB; R.pbk = pbKey(sport); R.mode = 'strict+pb'; return R; }
+const statesV11 = (sport, id, opts = {}) => { const step = +opts.step || 60, mode = opts.scaled ? 'scaled' : opts.raw ? 'raw' : 'strict', cf = path.join(bf(), 'states', sport, `${id}${mode === 'strict' ? '' : `.${mode}`}.json.gz`); if (!opts.force && !opts.noCache && fs.existsSync(cf)) { const c = rdGz(cf); if (c && c.v === RECON_V && (c.step === step || !c.ok) && (mode !== 'strict' || !c.ok || c.fk === fKey(sport))) return c; } const R = buildMode(sport, id, step, null, mode); if (!opts.noCache) { fs.mkdirSync(path.dirname(cf), { recursive: true }); fs.writeFileSync(cf, zlib.gzipSync(JSON.stringify(R))); } return R; };
+// (1.79.0 TA) { pb: true } — strict only; its own cache folder (WORK/bf/states12/<sport>/<id>.json.gz), never the version-11 files
+const statesPb = (sport, id, opts = {}) => { if (opts.scaled || opts.raw) throw new Error('recon: { pb: true } is strict only'); const step = +opts.step || 60, cf = path.join(process.env.RECON_CACHE ? outside('RECON_CACHE', process.env.RECON_CACHE) : bf(), 'states12', sport, `${id}.json.gz`); /* (RECON_CACHE: the pb states cached somewhere else than the backfill) */ if (!opts.force && !opts.noCache && fs.existsSync(cf)) { const c = rdGz(cf); if (c && c.v === RECON_V_PB && (c.step === step || !c.ok) && (!c.ok || c.pbk === pbKey(sport))) return c; } const R = buildPb(sport, id, step, null); if (!opts.noCache) { fs.mkdirSync(path.dirname(cf), { recursive: true }); const tmp = `${cf}.${process.pid}.tmp`; fs.writeFileSync(tmp, zlib.gzipSync(JSON.stringify(R))); fs.renameSync(tmp, cf); /* (whole or not at all: another process may read the cache now) */ } return R; };
+module.exports = { RECON_V, RECON_V_PB, REB_TEAM, BY_SUM, teamReb, fromFiles: (sport, id, feed, stats, step = 60, opts = {}) => (opts.pb ? buildPb(sport, id, step, { feed, stats }) : buildMode(sport, id, step, { feed, stats }, opts.scaled ? 'scaled' : opts.raw ? 'raw' : 'strict')), statesOf: (sport, id, opts = {}) => (opts.pb ? statesPb(sport, id, opts) : statesV11(sport, id, opts)), PROXY, FACT, XG_PROXY_K, SP, elapsedOf, clockAt, periodName, BOXDEF };
 const FIT_LABELS = { hoops: ['to', 'stl', 'blk', 'oreb'], nhl: ['sog', 'hits', 'blks', 'tka', 'gva', 'pim'], soccer: ['sot', 'chance', 'ast'], foot: ['yds', 'ruyds', 'pyds', 'pty', 'ptyyds', 'sack', 'int', 'to'] };
-/** `node tools/replay/recon.js fit`: FACT and XG_PROXY_K from TUNE games only (bf/split/<sport>.json's tune ids), printed to paste in. */
+/** The ids a fit may use: a sport's TUNE; a sport with no split on disk (the WNBA's 2026 season: wholly tuning data) all it has. */
+const fitIds = sp => { const rd = (...p) => JSON.parse(fs.readFileSync(path.join(bf(), ...p), 'utf8')); try { return rd('split', `${sp}.json`).tune; } catch { if (sp !== 'wnba') return []; try { return rd('games', sp, '_chosen.json').map(g => g.id); } catch { return []; } } };
+const fitSports = () => { const o = process.argv.slice(3).filter(a => !a.startsWith('--')); return o.length ? o[0].split(',') : Object.keys(SP); };
+/** `node tools/replay/recon.js fit [sport,…]`: FACT and XG_PROXY_K from TUNE games only (bf/split/<sport>.json's tune ids), printed to paste in. */
 function fit() {
   const med = a => { const b = [...a].sort((x, y) => x - y); return b.length ? (b.length % 2 ? b[(b.length - 1) / 2] : (b[b.length / 2 - 1] + b[b.length / 2]) / 2) : NaN; };
   const out = {}; let xs = { num: 0, den: 0, n: 0 };
-  for (const sp of Object.keys(SP)) {
-    let ids = []; try { ids = JSON.parse(fs.readFileSync(path.join(bf(), 'split', `${sp}.json`), 'utf8')).tune; } catch { continue; }
+  for (const sp of fitSports()) {
+    const ids = fitIds(sp); if (!ids.length) continue;
     const labs = FIT_LABELS[famOf(sp)] || [], r = {}; let games = 0;
     for (const id of ids) {
       let R; try { R = _build(sp, id, 60); } catch { continue; } if (!R.ok) continue; games++;
@@ -388,7 +445,26 @@ function fit() {
   console.log(`const XG_PROXY_K = ${xs.den ? +(Math.max(0, xs.num / xs.den)).toFixed(3) : 1}; // (fitted on ${xs.n} TUNE sides with proxy shots: least squares of final-box xG − Real's per-shot xG on the proxy's sum)`);
   console.log(`const FACT_FITTED = ${JSON.stringify(out)};`);
 }
+/** `node tools/replay/recon.js fitpb [sport,…]`: REB_TEAM from TUNE games only — least squares (through 0) of Real's final team rebounds less the
+ *  side's players' summed lines at the end, on half the rebounds no player's line has at the end (rebLeft). */
+function fitpb() {
+  for (const sp of fitSports().filter(s => HOOPS.has(s))) {
+    let num = 0, den = 0, e0 = 0; const pts = [];
+    for (const id of fitIds(sp)) {
+      let R; try { R = buildPb(sp, id, 60, null); } catch { continue; } if (!R.ok) continue;
+      const ids = [R.static.awayTeamId, R.static.homeTeamId], sums = ids.map(t => sumOf(R.pbEnd, t, 'reb')), x = rebLeft([0, 1].reduce((a, i) => a + missedIn(lab => R.labels[lab][i][0]), 0), sums[0] + sums[1]);
+      for (const i of [0, 1]) { const w = R.labels.reb[i][1]; if (w == null) continue; const d = +w - sums[i]; num += d * x; den += x * x; e0 += Math.abs(d); pts.push([d, x]); }
+    }
+    const k = den ? num / den : 0, n = pts.length || 1, e1 = pts.reduce((a, [d, x]) => a + Math.abs(d - Math.round(k * x)), 0);
+    console.log(`${sp}: REB_TEAM ${k.toFixed(4)} on ${pts.length} TUNE sides — |final − players' sum| ${(e0 / n).toFixed(2)} → ${(e1 / n).toFixed(2)} a side · mean team rebounds ${(pts.reduce((a, [d]) => a + d, 0) / n).toFixed(2)}`);
+  }
+}
 if (require.main === module && process.argv[2] === 'fit') fit();
+else if (require.main === module && process.argv[2] === 'fitpb') fitpb();
+else if (require.main === module && /--jobs=\d+/.test(process.argv.join(' ')) && !process.argv.some(a => a.startsWith('--part='))) { // (--jobs=N: the same command in N processes, each its --part; at most 3 heavy processes on a shared machine)
+  const { spawn } = require('child_process'), N = Math.max(1, +(/--jobs=(\d+)/.exec(process.argv.join(' '))[1])), args = process.argv.slice(2).filter(a => !a.startsWith('--jobs='));
+  let left = N; for (let i = 0; i < N; i++) { const c = spawn(process.execPath, [__filename, ...args, `--part=${i}/${N}`], { stdio: 'inherit' }); c.on('exit', () => { if (--left === 0) process.exit(0); }); }
+}
 else if (require.main === module) {
   const A = Object.fromEntries(process.argv.slice(2).filter(a => a.startsWith('--')).map(a => { const m = /^--([^=]+)=?(.*)$/.exec(a); return [m[1], m[2]]; }));
   const [sport, which = 'all'] = process.argv.slice(2).filter(a => !a.startsWith('--'));
@@ -396,10 +472,11 @@ else if (require.main === module) {
   const tot = {};
   for (const sp of sports) {
     let C = []; try { C = JSON.parse(fs.readFileSync(path.join(bf(), 'games', sp, '_chosen.json'), 'utf8')); } catch { continue; }
-    const ids = which === 'all' ? C.filter(g => g.st !== 'offseason').map(g => g.id) : [which];
+    let ids = which === 'all' ? C.filter(g => g.st !== 'offseason').map(g => g.id) : [which];
+    if (A.part) { const [i, n] = A.part.split('/').map(Number); ids = ids.filter((_, k) => k % n === i); } // (--part=i/n: every n-th game from the i-th — --jobs runs n of these side by side)
     const T = { games: ids.length, ok: 0, reasons: {}, states: 0, lab: {} }, t0 = Date.now();
     for (const id of ids) {
-      let R; try { R = module.exports.statesOf(sp, id, { step: +A.step || 60, force: 'force' in A, scaled: 'scaled' in A }); } catch (e) { R = { ok: false, reason: `CRASH ${String(e && e.message || e).slice(0, 80)}` }; }
+      let R; try { R = module.exports.statesOf(sp, id, { step: +A.step || 60, force: 'force' in A, scaled: 'scaled' in A, ...('pb' in A ? { pb: true } : {}) }); } catch (e) { R = { ok: false, reason: `CRASH ${String(e && e.message || e).slice(0, 80)}` }; }
       if (R.ok) { T.ok++; T.states += R.states.length; T.clk = T.clk || {}; T.clk[R.clock] = (T.clk[R.clock] || 0) + 1; for (const [lab, L] of Object.entries(R.labels || {})) { const t = T.lab[lab] = T.lab[lab] || [0, 0]; for (const [g, w] of L) { if (w == null) continue; t[1]++; if (String(g) === String(w) || Math.abs(parseFloat(g) - parseFloat(w)) < 0.011) t[0]++; } } }
       else { const k = String(R.reason).replace(/\d+-\d+/g, 'N-N'); T.reasons[k] = (T.reasons[k] || 0) + 1; }
       if (which !== 'all') console.log(JSON.stringify({ ...R, states: R.states ? `${R.states.length} states` : undefined }, null, 1).slice(0, 3000));

@@ -5,12 +5,16 @@
 // the backfill itself (else WORK/bf).
 'use strict';
 const path = require('path'), REPO = path.resolve(__dirname, '..', '..');
+/** A folder for the data, resolved — refused (the process stops) when it is the repository or inside it. */
+function outside(name, dir) {
+  const W = path.resolve(dir), rel = path.relative(REPO, W);
+  if (!rel || (!rel.startsWith('..') && !path.isAbsolute(rel))) { console.error(`tools/replay: ${name} (${W}) is the repository or inside it — captured answers never go in the repository; give a folder outside it.`); process.exit(2); }
+  return W;
+}
 function work() {
   const w = process.env.WORK;
   if (!w) { console.error('tools/replay: set WORK to the folder that holds the backfill (WORK/bf …) — e.g. WORK=/path/to/replay-data node tools/replay/run2.js …. Captured answers stay outside the repository.'); process.exit(2); }
-  const W = path.resolve(w), rel = path.relative(REPO, W);
-  if (!rel || (!rel.startsWith('..') && !path.isAbsolute(rel))) { console.error(`tools/replay: WORK (${W}) is the repository or inside it — captured answers never go in the repository; give a folder outside it.`); process.exit(2); }
-  return W;
+  return outside('WORK', w);
 }
-const bf = () => (process.env.BF ? path.resolve(process.env.BF) : path.join(work(), 'bf')); // (BF: the backfill somewhere else)
-module.exports = { work, bf };
+const bf = () => (process.env.BF ? outside('BF', process.env.BF) : path.join(work(), 'bf')); // (BF: the backfill somewhere else — a fresh holdout's own folder)
+module.exports = { work, bf, outside };

@@ -24,6 +24,8 @@ process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
+const { M56 } = require('./_models'); // (1.80.0: the newest models — an older build's request with the new model's name, the level it had said, and the review's room; nothing else)
+const { V1790, eq13, liveGate } = require('./_v1790'); // (1.79.0: eq13 — a reading made in play and what follows it compared on the listed places' numbers, tests/_v1790.js's one mask, everything else and every pre-game request byte for byte; the owner's four approved wording items put back — tests/v1790_payload_unit.js asserts each)
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const BASE_REF = 'dce1821', BASE_SRC = gitShow(BASE_REF); // (1.70.10 on main)
@@ -84,7 +86,7 @@ const TOT_L = { nba: 225.5, wnba: 165.5, ncaam: 145.5, ncaaw: 130.5, soccer: 2.5
 const PICKS_OF = sp => ({ team_picks: [{ market: 'Moneyline', pick: 'HOM', confidence: 64, team: 'HOM', counts: 'score', reason: 'r', against: 'a', risk: 'x', risk_clear: 70 }, { market: 'Total Points', pick: `Over ${TOT_L[sp]}`, confidence: 70, team: 'game', counts: 'score', reason: 'r', against: 'a', risk: 'x', risk_clear: 70 }, { market: 'Spread', pick: GOALS(sp) ? 'HOM -0.5' : 'HOM -3.5', confidence: 61, team: 'HOM', counts: 'score', reason: 'r', against: 'a', risk: 'x', risk_clear: 70 }], player_props: [] });
 const REVIEW = { picks: [{ ref: 'T1', type: 'team', market: 'Total', pick: 'Over 5.5', confidence: 66, result: 'win', actual: 'x' }], projections: [], misses: [], reads: [], summary: 's', playbook: [] };
 const kindOf = b => { const t = JSON.stringify(b); return t.includes('THE PREDICTION (JSON)') ? 'review' : t.includes('# THE READING (fixed)') ? 'picks' : t.includes('# YOUR READING (to check)') ? 'check' : 'reading'; };
-const stand = (sink, sport, bad, pk) => body => { const k = kindOf(body); sink.push({ k, body }); return k === 'review' ? REVIEW : k === 'picks' ? pk || PICKS : READING(sport, bad && k === 'reading'); };
+const stand = (sink, sport, bad, pk) => body => { const k = kindOf(body); sink.push({ k, body: M56(body) }); return k === 'review' ? REVIEW : k === 'picks' ? pk || PICKS : READING(sport, bad && k === 'reading'); };
 const NAMES = ['askClaude', 'brief', 'gradeOne', 'wrappedFetch', 'cur', 'readingSteps', 'learnBlock'];
 const settings = { apiKey: 'sk-ant-test', minConf: 60, saver: false, learn: true, dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5' };
 const FIN = sport => ({ id: 1, sport, season: SEASON(sport), status: 'closed', isClosed: true, isPostProcessed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: GOALS(sport) ? 1 : 17, homeTeamScore: GOALS(sport) ? 2 : 30, awayTeamId: A, homeTeamId: H, awayTeam: TM[A], homeTeam: TM[H], dateTime: NOW.toISOString(), gameEndDateTime: new RealDate(T0 - 3600e3).toISOString() });
@@ -125,24 +127,25 @@ async function stepsRun(src, sport, o = {}) {
  * requests here, the one place, before anything is compared, so this test keeps meaning what it means: the stretch against 1.70.10, nothing else.
  * (tests/v17012_payload_unit.js holds the two together.) */
 const V17012 = x => x.replace(/\\n\\n# PERIOD SHARES \(basketball[\s\S]*?(?=\\n\\n# |\\n# |"|$)/g, '').replace(/\\n\\n# PERIOD SPREADS \(basketball[\s\S]*?(?=\\n\\n|")/g, '').split(' · PERIOD SHARES').join('');
-const body = b => V17012(JSON.stringify(b));
+const body = b => V1790(V17012(JSON.stringify(b)));
 const at = (x, y) => { let i = 0; while (i < x.length && x[i] === y[i]) i++; return { here: x.slice(Math.max(0, i - 80), i + 160), there: y.slice(Math.max(0, i - 80), i + 160) }; };
 /* every request against 1.70.10's, paired in order and tallied (counted from 1.70.10's requests: one carries READING_SYSTEM when 1.70.10's
    has the old clause). b: those that carry it, byte for byte once the stretch is put back; c: the rest, byte for byte as they are */
 const pair = (X, Y, tally) => {
   if (X.length !== Y.length || X.some((x, i) => x.k !== Y[i].k)) return null;
-  return X.map((x, i) => { const y = body(Y[i].body), c = count(y, OLD_B) > 0, t = (tally[x.k] ||= { carrying: 0, other: 0 }); if (c) t.carrying++; else t.other++; return { k: x.k, x: body(x.body), y, c }; });
+  const gate = liveGate();
+  return X.map((x, i) => { const y = body(Y[i].body), live = gate(x.k, y), c = count(y, OLD_B) > 0, t = (tally[x.k] ||= { carrying: 0, other: 0 }); if (c) t.carrying++; else t.other++; return { k: x.k, x: body(x.body), y, c, live }; });
 };
 const sameB = P => {
   for (const p of P.filter(q => q.c)) {
     const oy = count(p.y, OLD_B), ox = count(p.x, OLD_B), nx = count(p.x, NEW_B);
     if (ox) return [false, { kind: p.k, why: 'this build still sends the old clause', ox }];
     if (nx !== oy) return [false, { kind: p.k, why: 'the new clause not once where the old one was', new: nx, old: oy }];
-    const x = p.x.split(NEW_B).join(OLD_B); if (x !== p.y) return [false, { kind: p.k, ...at(x, p.y) }];
+    const x = p.x.split(NEW_B).join(OLD_B); if (!eq13(x, p.y, p.live)) return [false, { kind: p.k, ...at(x, p.y) }];
   }
   return [P.some(q => q.c), P.filter(q => q.c).map(q => q.k).join(', ')];
 };
-const sameC = P => { for (const p of P.filter(q => !q.c)) if (p.x !== p.y) return [false, { kind: p.k, ...at(p.x, p.y) }]; return [true, P.filter(q => !q.c).map(q => q.k).join(', ') || '(none)']; };
+const sameC = P => { for (const p of P.filter(q => !q.c)) if (!eq13(p.x, p.y, p.live)) return [false, { kind: p.k, ...at(p.x, p.y) }]; return [true, P.filter(q => !q.c).map(q => q.k).join(', ') || '(none)']; };
 const tallyTxt = t => Object.entries(t).map(([k, v]) => `${k} ${v.carrying + v.other} (${v.carrying} with READING_SYSTEM)`).join(' · ');
 
 (async () => {

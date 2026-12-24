@@ -125,7 +125,7 @@ async function session(B, { device, games, store = {}, speed = [] }) {
   const S = { device, games, store: JSON.parse(JSON.stringify(store)), blocked: [], realNonGet: [], realGets: 0, offHosts: {}, unknown: {}, errs: [], claude: [], latency: 300, stall: false, version, page: null, off: 0 };
   const plan = () => games.map(g => ({ id: g.id, sport: g.sport, start: new Date(g.T0).toISOString(), label: g.label }));
   const gameAt = (sport, id) => { const fx = games.find(g => g.sport === sport && +g.id === +id); if (!fx) return null; const G = FX.gameOf(fx); return { G, feed: { game: G, players: FX.answer(games, `/games/${id}/sport/${sport}/players`).players, plays: [], posts: [] }, stats: FX.statsOf(fx), fin: fx.phase === 'final' }; };
-  const si = makeStandIn({ gameAt, planGames: plan() });
+  const si = makeStandIn({ gameAt, planGames: plan(), boxAware: true }); // (boxAware: an in-play reading's players from what each has in the box — with "30 minutes in all" for a man who has played 27, the cards' minutes left and "× normal" would be of a reading no one makes)
   S.si = si; ALL.push(S);
   const VIEW = device === 'phone' ? { width: +process.env.PV_W || 390, height: +process.env.PV_H || 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { width: 1440, height: 900, deviceScaleFactor: 2, isMobile: false, hasTouch: false };
   const fns = {}, expose = (name, f) => { fns[name] = f; };
