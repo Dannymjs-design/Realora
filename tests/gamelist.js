@@ -58,20 +58,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pg.evaluateOnNewDocument(script);
   await pg.goto('https://www.realapp.com/BosDalGame77');
   const st = () => pg.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; if (!r) return null; const gl = r.querySelector('.gl'), f = r.querySelector('[data-gl]'), body = r.querySelector('.body');
-    return { bar: gl.style.display, open: r.querySelector('.glb').style.display, head: r.querySelector('.glh').innerText.replace(/\s+/g, ' ').trim(), rows: [...r.querySelectorAll('.glr')].map(x => ({ k: x.dataset.k, on: x.classList.contains('on'), t: x.innerText.replace(/\s+/g, ' ').trim() })),
+    return { bar: gl.style.display, open: r.querySelector('.glb').style.display, head: r.querySelector('.glh').textContent.replace(/\s+/g, ' ').trim(), seen: r.querySelector('.glh').innerText.replace(/\s+/g, ' ').trim(), rows: [...r.querySelectorAll('.glr')].map(x => ({ k: x.dataset.k, on: x.classList.contains('on'), t: x.innerText.replace(/\s+/g, ' ').trim() })),
       val: f.value, focus: r.activeElement === f, title: r.querySelector('.head').textContent.replace(/\s+/g, ' ').trim(), body: body.textContent.replace(/\s+/g, ' '), mh: body.style.maxHeight, glH: gl.offsetHeight, fH: r.querySelector('.find').style.display === 'none' ? 0 : r.querySelector('.find').offsetHeight, path: location.pathname, real: window.__realKeys.slice() }; });
   for (let i = 0; i < 40 && !/Games/.test((await st())?.head || ''); i++) await sleep(250);
   let s = await st();
-  check('the bar under the panel\'s head: "Games", the counts by section (1 live, 1 up next, 1 result — 1.63.6: "1 results" was a defect), ‹ 1/3 ›', s && s.bar === '' && /^Games 1 live 1 up next 1 result ▾ ‹ (?:1\/3|game 1 of 3) ›$/.test(s.head), s && s.head);
+  check('the bar under the panel\'s head, all its words in the page: "Games", the counts by section (1 live, 1 up next, 1 result — 1.63.6: "1 results" was a defect), ‹ 1/3 ›', s && s.bar === '' && /^Games ?1 live ?1 up next ?1 result ?▾? ?‹ ?(?:1\/3|game 1 of 3) ?›$/.test(s.head), s && s.head);
+  // (1.82.0, the look: it is a chip that shows the first count alone — open, each section's own heading and rows stand under it —, and ‹ game 1 of 3 › once it is open: `head` is the bar's whole text, `seen` what is on the screen)
+  check('…a chip while folded: "Games 1 live ▾"', /^Games 1 live ▾$/.test(s.seen), s.seen);
   check('…folded at first; the body shortened by its height', s.open === 'none' && s.glH > 0 && s.mh.replace(/\s/g, '') === `calc(-${150 + s.glH + s.fH}px+100vh)`, { open: s.open, glH: s.glH, fH: s.fH, mh: s.mh });
   { // (1.63.4: on GitHub's runner the find bar wrapped onto a second line after the body was fitted — a bar that grows fits the body again)
-    await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, f = r.querySelector('.find'); const x = document.createElement('div'); x.className = 'rp-grow'; x.style.height = '37px'; f.appendChild(x); });
+    await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, f = r.querySelector('.find'); r.querySelector('.lkfi').click(); /* (1.82.0: in play it is folded behind its chip) */ const x = document.createElement('div'); x.className = 'rp-grow'; x.style.height = '37px'; f.appendChild(x); });
     await sleep(400); const s2 = await st();
     check('…and fitted again when a bar above the list grows (the find bar wrapping onto a second line)', s2.mh.replace(/\s/g, '') === `calc(-${150 + s2.glH + s2.fH}px+100vh)` && s2.mh !== s.mh, { glH: s2.glH, fH: s2.fH, mh: s2.mh });
-    await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; r.querySelector('.rp-grow')?.remove(); }); await sleep(400);
+    await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; r.querySelector('.rp-grow')?.remove(); r.querySelector('.lkfi').click(); }); await sleep(400);
   }
   await pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('[data-act="glTog"]').click()); await sleep(300); s = await st();
   check('a tap opens it: Live BOS @ DAL (on screen), Up next LAL @ DEN, Results NYK @ MIA "final 104-99 · 2-0"', s.open === '' && s.rows.map(r => r.k).join() === 'nba:77,nba:99,nba:88' && s.rows[0].on && /NYK @ MIA final 104-99 · 2-0/.test(s.rows[2].t), s.rows);
+  check('…and ‹ game 1 of 3 › with it', /‹ (?:1\/3|game 1 of 3) ›$/.test(s.seen), s.seen);
   const box = await pg.evaluateHandle(() => document.getElementById('real-predictor').shadowRoot.querySelector('[data-gl]'));
   await box.click(); await pg.keyboard.type('n', { delay: 50 });
   score = 53; await sleep(3000); // the live check re-draws the panel meanwhile
@@ -86,11 +89,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('[data-act="glPrev"]').click());
   for (let i = 0; i < 20 && !/LAL/.test((await st()).title); i++) await sleep(200);
   s = await st();
-  check('‹ moves to the game before it in the list (LAL @ DEN)', /LAL/.test(s.title) && /‹ (?:2\/3|game 2 of 3) ›/.test(s.head), { title: s.title, head: s.head });
+  check('‹ moves to the game before it in the list (LAL @ DEN)', /LAL/.test(s.title) && /‹ ?(?:2\/3|game 2 of 3) ?›/.test(s.head), { title: s.title, head: s.head });
   await pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('[data-act="glPrev"]').click());
   for (let i = 0; i < 20 && !/BOS/.test((await st()).title); i++) await sleep(200);
   await sleep(1500); s = await st();
-  check('…and once more: back to BOS @ DAL, the page\'s own game', /BOS/.test(s.title) && /‹ (?:1\/3|game 1 of 3) ›/.test(s.head) /* (1.70.7 F27: "game 1 of 3") */ && s.path === '/BosDalGame77', { title: s.title, head: s.head });
+  check('…and once more: back to BOS @ DAL, the page\'s own game', /BOS/.test(s.title) && /‹ ?(?:1\/3|game 1 of 3) ?›/.test(s.head) /* (1.70.7 F27: "game 1 of 3"; 1.82.0: read from the bar's whole text — the list is folded by now, and its chip shows the count alone) */ && s.path === '/BosDalGame77', { title: s.title, head: s.head });
   // (1.63.9 — the user: "make the abbriviation of the teams clickable and take me to the game on real , not reloading the page if possible")
   // Real's router stand-in: like Real's own (its web bundle), it follows a popstate's state.path and pushes the page there
   await pg.evaluate(() => { window.__mark = 'no reload'; window.__pops = []; window.addEventListener('popstate', e => { const p = (e.state && e.state.path) || location.pathname; window.__pops.push(p); if (p !== location.pathname) history.pushState({ path: p }, '', location.origin + p); }); });

@@ -134,7 +134,7 @@ const claude = () => net.filter(x => x.u.startsWith('https://api.anthropic.com/'
   await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
   const best = C.filter(c => /^(Best \d|Moves together most)/.test(c.head));
   check('the Combos tab: 1–4 cards at your bar ("Best N" / "Moves together most"), its label counting them', best.length >= 1 && best.length <= 4 && tabsPre.includes(`Combos (${best.length})`), { heads: best.map(c => c.head.slice(0, 60)), tabs: tabsPre });
-  check('…each card\'s together % in its grade\'s colour (60%+), "alone, multiplied" beside it uncoloured', best.every(c => /· together <b class="g-[a-f]">(\d+)%<\/b>/.test(c.html) && +c.html.match(/· together <b class="g-[a-f]">(\d+)%/)[1] >= 60 && /<span class="dim">· alone, multiplied: \d+% — they (move together|move about independently|pull apart)<\/span>/.test(c.html)), best.map(c => c.head));
+  check('…each card\'s together % in its grade\'s colour (60%+), "alone, multiplied" beside it uncoloured', best.every(c => /· (?:<\/i>)?together /.test(c.html) && +(c.html.match(/<b class="g-[a-f] conf lkc"[^>]*>(\d+)<small[^>]*>%<\/small><\/b>/) || [])[1] >= 60 /* (1.82.0, the look: the chance at the right of the heading, a ring beside it) */ && /<span class="dim">· alone, multiplied: \d+% — they (move together|move about independently|pull apart)<\/span>/.test(c.html)), best.map(c => c.head));
   const legBad = best.flatMap(c => c.legs).filter(l => !l.length || !l.every(w => shown.includes(w)));
   check('…every leg is a line the Team picks or Props tab shows (its player, its line)', best.every(c => c.legs.length >= 2) && !legBad.length, legBad.slice(0, 4));
   let tabHtml = await inRoot(p, r => r.innerHTML);
@@ -160,7 +160,7 @@ const claude = () => net.filter(x => x.u.startsWith('https://api.anthropic.com/'
   await sleep(3200); await tab(p, 'team'); await sleep(300); // (the slip reads the stores at most every 3 s)
   const chip = await inRoot(p, r => { const b = r.querySelector('button[data-act="slipHead"]'); return b ? b.textContent : null; });
   await inRoot(p, r => r.querySelector('button[data-act="slipHead"]')?.click()); await sleep(300);
-  const slipV = await inRoot(p, r => { const t = (r.textContent || '').replace(/\s+/g, ' '); return [/My slip · 2 legs across 1 game/.test(t), /The whole slip ?· together \d+%/.test(t), r.querySelectorAll('button[data-act="slipDel"]').length, !!r.querySelector('.foot.ftop button[data-act="slipClose"]')]; });
+  const slipV = await inRoot(p, r => { const t = (r.textContent || '').replace(/\s+/g, ' '); return [/My slip · 2 legs across 1 game/.test(t), /The whole slip ?· together /.test(t) && [...r.querySelectorAll('.best.sgp > .h')].some(h => /^The whole slip/.test(h.textContent.trim()) && /^\d+%$/.test(h.querySelector('.conf.lkc')?.textContent || '')) /* (1.82.0, the look: its chance at the right, a ring beside it) */, r.querySelectorAll('button[data-act="slipDel"]').length, !!r.querySelector('.head > [data-act="slipClose"]') /* (1.82.0: ‹ in the head) */]; });
   await inRoot(p, r => r.querySelector('button[data-act="slipClose"]')?.click()); await sleep(300);
   const back = await inRoot(p, r => !r.textContent.includes('The whole slip') && !!r.querySelector('button[data-tab="sgp"]'));
   check('1.36: the head\'s "Slip 2" chip opens my slip — "My slip · 2 legs across 1 game", the whole slip\'s chance, × on each leg, Done on top — and Done closes it', chip === 'Slip 2' && slipV && slipV.every(x => x === true || x === 2) && back, { chip, slipV, back });
@@ -169,7 +169,7 @@ const claude = () => net.filter(x => x.u.startsWith('https://api.anthropic.com/'
   await p.reload(); await until(() => inRoot(p, r => !!r.querySelector('button[data-tab="sgp"]')), 30000);
   await tab(p, 'sgp'); await sleep(400);
   C = await cards(p);
-  check('a reload: Your combo · 2 legs is still there, its together line with it', C.some(c => /^Your combo · 2 legs/.test(c.head) && /· together <b class="g-[a-f]">\d+%<\/b>/.test(c.html)), C.map(c => c.head.slice(0, 40)));
+  check('a reload: Your combo · 2 legs is still there, its together line with it', C.some(c => /^Your combo · 2 legs/.test(c.head) && /· (?:<\/i>)?together /.test(c.html) && /<b class="g-[a-f] conf lkc"[^>]*>\d+<small[^>]*>%<\/small><\/b>/.test(c.html)), C.map(c => c.head.slice(0, 40)));
   {
     const p2 = await openPage(b); await p2.goto('https://www.realapp.com/IndCleGame1');
     await until(() => inRoot(p2, r => !!r.querySelector('button[data-tab="sgp"]')), 30000);
@@ -203,7 +203,7 @@ const claude = () => net.filter(x => x.u.startsWith('https://api.anthropic.com/'
     //   chance now; Turner closer to his line (Under 17.5) → the leg's and the combo's chances drop with Real's next box, no new reading
     const pct = () => inRoot(p, r => { const c = [...r.querySelectorAll('.best.sgp')].find(x => /^Your combo/.test(x.querySelector('.h')?.textContent.trim() || '')); if (!c) return null; const n = c.querySelector('[data-sgn]'); return { n: n && n.textContent, cls: n && n.className, legs: [...c.querySelectorAll('[data-sgl]')].map(e => e.textContent), head: c.querySelector('.h').textContent.replace(/\s+/g, ' ').trim() }; });
     const a = await until(async () => { const z = await pct(); return z && z.n ? z : null; }, 15000);
-    check('…live, your combo\'s chance now — "together N% now · read at M%", in its grade\'s colour; with one leg left, that leg\'s chance now', !!a && /^\d+%$/.test(a.n) && /\bg-[a-f]\b/.test(a.cls) && a.legs.length === 1 && a.legs[0] === a.n && /together \d+% now ?· read at \d+%/.test(a.head), a);
+    check('…live, your combo\'s chance now — "together N% now · read at M%", in its grade\'s colour; with one leg left, that leg\'s chance now', !!a && /^\d+%$/.test(a.n) && /\bg-[a-f]\b/.test(a.cls) && a.legs.length === 1 && a.legs[0] === a.n && /· together now ?· read at \d+%.*\D\d+%$/.test(a.head) && a.head.endsWith(a.n) /* (1.82.0, the look: the chance now at the end of the heading) */, a);
     const calls0 = claude().length;
     box = { 'Donovan Mitchell': 21, 'Myles Turner': 15 };
     const b2 = await until(async () => { const z = await pct(); return z && z.n && a && parseInt(z.n, 10) < parseInt(a.n, 10) ? z : null; }, 20000);

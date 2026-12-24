@@ -19,7 +19,7 @@ T('0. (guard) the stylesheet is read', () => [CSS.length > 20000 && rules.length
 // F6 — a row's line name and its % never in two colours: the card's Over / Under words in the text colour (the % alone carries the grade),
 // the tile's at-bar line name in its own %'s grade
 T('F6a. a card\'s Over / Under words take the text colour, not green / orange beside a graded %', () => [/color:\s*var\(--txt\)/.test(rule('.lbl :is(.over,.under)')), rule('.lbl :is(.over,.under)')]);
-T('F6b. the tile\'s line at your bar takes its %\'s grade (no fixed green beside an orange %)', () => [!/\.ldr \.sf \.ll\{color:var\(--ga\)\}/.test(CSS) && ['a', 'b', 'c', 'd'].every(k => /color:\s*var\(--g/.test(rule(`.ldr .sf:has(>.g-${k}) .ll`))), rule('.ldr .sf:has(>.g-c) .ll')]);
+T('F6b. the tile\'s line at your bar has no fixed green beside an orange % — its name is white, the grade is its %\'s and its ring\'s alone (1.82.0, the look: a colour of the scale is only ever on a chance; its name took the %\'s grade before)', () => [!/\.ldr \.sf[^{}]*\.ll\{/.test(CSS) && /color:var\(--txt\)/.test(rule('.ldr :is(b,.ll)')) && ['a', 'b', 'c', 'd', 'f'].every(k => new RegExp(`color:\\s*var\\(--g${k}\\)`).test(rule(`.g-${k}`))) && /conic-gradient\(currentColor/.test(rule('.lkc::before')) /* (its % by its grade, the ring by the %'s own colour) */, rule('.ldr :is(b,.ll)')]);
 
 // F7 — "lost" red, never the orange of "below your bar"
 T('F7a. no "lost" drawn in .under (the orange) anywhere', () => [!/'lost' \? 'under'/.test(SRC) && !/=== 'won' \? 'over' : 'under'/.test(SRC), '']);

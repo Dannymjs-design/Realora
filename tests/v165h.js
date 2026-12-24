@@ -53,6 +53,8 @@ async function open(state, settings, sink, phone = false) {
   await p.goto('https://www.realapp.com/AwayHome');
   return p;
 }
+// (1.82.0, the look: the free look's line laid out in cells — "AWY 52 – HOM 88 · total 140 · HOM by 36" is Margin, Score and Total, the same figures)
+const PRE_FL = /Margin HOM by 36 Score 52–88 AWY – HOM Total 140/;
 const panel = p => p.evaluate(() => { const h = document.getElementById('real-predictor'), R = h && h.shadowRoot; const body = R && R.querySelector('.body'); const fl = R && R.querySelector('.wibox.fl');
   return { txt: body ? body.innerText.replace(/\s+/g, ' ').trim() : '', fl: fl ? fl.innerText.replace(/\s+/g, ' ').trim() : '', settings: !!(R && R.querySelector('[data-view="settings"]')), flTop: !!(R && R.querySelector('[data-view="settings"] > [data-fl] .wibox.fl')), gm: window.__gm, st: Object.keys(window.__store.flSt || {}) }; });
 const until = async (p, ok, most = 30000) => { const t0 = Date.now(); let r = await panel(p); while (!ok(r) && Date.now() - t0 < most) { await sleep(500); r = await panel(p); } return r; };
@@ -67,7 +69,7 @@ const ownReads = sink => sink.map(x => x[1]).filter(x => /\/schedule\?|\/seasonf
     const r = await until(p, x => /HOM by 36/.test(x.fl));
     console.log(`step 1: ${r.fl}`);
     check('no key: ⚙ opens with the free look on top — "Free look · the script\'s own scoring model, no Claude call"', r.settings && r.flTop && /^Free look · the script's own scoring model, no Claude call/.test(r.fl), r.fl);
-    check('…the model\'s score, total and margin: AWY 52 – HOM 88 · total 140 · HOM by 36', /AWY 52 – HOM 88 · total 140 · HOM by 36/.test(r.fl), r.fl);
+    check('…the model\'s score, total and margin: AWY 52 – HOM 88 · total 140 · HOM by 36', PRE_FL.test(r.fl), r.fl);
     check('…⚠ AWY: Real lists 3 of its 10 games, so the model uses its season\'s numbers', /⚠ AWY: Real lists 3 of its 10 games, so the model uses its season's numbers/.test(r.fl), r.fl);
     check('…no lines, no picks, no price — and no call to Anthropic', /No lines, no picks/.test(r.fl) && !/\$|odds|price/i.test(r.fl) && r.gm === 0, { gm: r.gm });
     await sleep(6000);
@@ -82,11 +84,11 @@ const ownReads = sink => sink.map(x => x[1]).filter(x => /\/schedule\?|\/seasonf
     const state = { game: live(10, 30, 5) }, sink = [], p = await open(state, { apiKey: '', auto: true, open: true, learn: false }, sink);
     const r1 = await until(p, x => /Model from here/.test(x.fl));
     console.log(`step 2: ${r1.fl}`);
-    check('in play, no key: "Before tip" and "Model from here: AWY … – HOM … · total … (±…)"', /Before tip: AWY 52 – HOM 88/.test(r1.fl) && /Model from here: AWY \d+ – HOM \d+ · total \d+ \(±\d+\)/.test(r1.fl), r1.fl);
-    const m1 = (/Model from here: (AWY \d+ – HOM \d+ · total \d+)/.exec(r1.fl) || [])[1];
+    check('in play, no key: "Before tip" and "Model from here: AWY … – HOM … · total … (±…)"', /Before tip: AWY 52 – HOM 88/.test(r1.fl) && /Model from here Score \d+–\d+ AWY – HOM Total \d+ ±\d+/.test(r1.fl), r1.fl);
+    const m1 = (/Model from here (Score \d+–\d+ AWY – HOM Total \d+)/.exec(r1.fl) || [])[1];
     state.game = live(18, 42, 0); // (the score moves: the live check reads it, ⚙ is patched in place)
-    const r2 = await until(p, x => { const m = (/Model from here: (AWY \d+ – HOM \d+ · total \d+)/.exec(x.fl) || [])[1]; return !!m && m !== m1; }, 40000);
-    const m2 = (/Model from here: (AWY \d+ – HOM \d+ · total \d+)/.exec(r2.fl) || [])[1];
+    const r2 = await until(p, x => { const m = (/Model from here (Score \d+–\d+ AWY – HOM Total \d+)/.exec(x.fl) || [])[1]; return !!m && m !== m1; }, 40000);
+    const m2 = (/Model from here (Score \d+–\d+ AWY – HOM Total \d+)/.exec(r2.fl) || [])[1];
     console.log(`  then: ${r2.fl}`);
     check('…the score moves (18-42 at the half): ⚙\'s free look patched with the model from the new score', !!m1 && !!m2 && m1 !== m2 && r2.flTop, [m1, m2]);
     check('…and still read once (no schedule or season feed read again)', ownReads(sink).length === 6, ownReads(sink));
@@ -97,14 +99,14 @@ const ownReads = sink => sink.map(x => x[1]).filter(x => /\/schedule\?|\/seasonf
     const state = { game: pre() }, sink = [], p = await open(state, { apiKey: '', auto: true, open: true, learn: false }, sink, true);
     const r = await until(p, x => /HOM by 36/.test(x.fl));
     const ph = await p.evaluate(() => { const h = document.getElementById('real-predictor'), R = h && h.shadowRoot; const w = R && R.querySelector('.wrap'); return { ph: !!(w && w.classList.contains('ph')), cls: w && w.className, W: innerWidth, coarse: matchMedia('(pointer: coarse)').matches }; });
-    check('the phone layout (iPhone 13), no key: the free look in ⚙ — AWY 52 – HOM 88 · total 140 · HOM by 36', ph.ph && r.flTop && /AWY 52 – HOM 88 · total 140 · HOM by 36/.test(r.fl), { ph, fl: r.fl });
+    check('the phone layout (iPhone 13), no key: the free look in ⚙ — AWY 52 – HOM 88 · total 140 · HOM by 36', ph.ph && r.flTop && PRE_FL.test(r.fl), { ph, fl: r.fl });
     await p.close();
   }
   // ── 4. a key, Predict automatically off: under the "Automatic predictions are off." line, above Predict ───────────────────────────
   {
     const state = { game: pre() }, sink = [], p = await open(state, { apiKey: 'sk-ant-test', auto: false, open: true, learn: false, dailyBudget: 5 }, sink);
     const r = await until(p, x => /HOM by 36/.test(x.fl));
-    const order = await p.evaluate(() => { const h = document.getElementById('real-predictor'), R = h && h.shadowRoot; const b = R && R.querySelector('.body'); if (!b) return null; const kids = [...b.children]; const i = c => kids.findIndex(e => e.matches(c)); return [i('.msg.dim'), i('.wibox.fl'), i('.foot'), b.querySelector('.foot [data-act="refresh"]') ? 1 : 0]; });
+    const order = await p.evaluate(() => { const h = document.getElementById('real-predictor'), R = h && h.shadowRoot; const b = R && R.querySelector('.body'); if (!b) return null; const kids = [...b.children]; const i = c => kids.findIndex(e => e.matches(c) || (e.matches('.lkod') && e.querySelector(c))); /* (1.82.0: the message and its buttons in one card) */ return [i('.msg.dim'), i('.wibox.fl'), i('.foot'), b.querySelector('.foot [data-act="refresh"]') ? 1 : 0]; });
     check('a key, Predict automatically off: the free look right under its line, Predict beside it — "Predict for picks"', /Automatic predictions are off\./.test(r.txt) && /Predict for picks/.test(r.fl) && order && order[0] >= 0 && order[1] === order[0] + 1 && order[2] >= 0 && order[3] === 1, { order, fl: r.fl }); // (footTop: the buttons' row is drawn on top)
     check('…(guard) no call to Anthropic', r.gm === 0, r.gm);
     await p.close();

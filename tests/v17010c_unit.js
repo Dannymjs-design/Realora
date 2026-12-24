@@ -20,8 +20,8 @@ T('0. (guard) the stylesheet is read', () => [CSS.length > 20000 && rules.length
 // c1 — the player tables: the name column sticky, never crushed; on a phone "· N props" its own line
 T('c1a. a table\'s first column is sticky on the left, on the card\'s ground, its corner above the rows', () => { const r = rule('.tbl td:first-child,.tbl th:first-child'); return [/position:sticky/.test(r) && /left:0/.test(r) && /background:var\(--card\)/.test(r) && /z-index:2/.test(rule('.tbl thead th:first-child')), r]; });
 T('c1b. a player\'s name cell keeps 7.5em (NFL\'s six columns crushed names to three lines)', () => [/min-width:7\.5em/.test(rule('.tbl td:has(>.pl)')), rule('.tbl td:has(>.pl)')]);
-T('c1c. on a phone "· 2 props" is its own small line under the name', () => [/display:block/.test(rule('.wrap.ph .tbl td:first-child>.dim.small')), '']);
-T('c1d. the ▸ stays with the name (a no-break space before it)', () => [/\.tbl \.pl::after\{content:'\u00a0▸'/.test(CSS) && /content:'\u00a0▾'/.test(CSS), '']);
+T('c1c. "· 2 props" is its own small line under the name (1.82.0, the look: on every device — the row has his face beside both)', () => [/display:block/.test(rule('.tbl td:first-child>.dim.small')), '']);
+T('c1d. the ▸ never stands alone on a line: it leads the small line under the name, and with no such line stays with the name (a no-break space before it) — ▾ once open, both ways (1.82.0, the look)', () => [/content:"▸ "/.test(rule('.tbl .pl~.dim.small::before')) && /content:"▾ "/.test(rule('.tbl .pl[aria-expanded=true]~.dim.small::before')) && /\.tbl \.pl:not\(:has\(~\.dim\.small\)\)::after\{content:'\u00a0▸'/.test(CSS) && /content:'\u00a0▾'/.test(CSS), '']);
 
 // c9 — the name cell the 36 px tap on a phone (the button's ::before over the sticky cell), the desktop as it was
 T('c9. on a phone the player row is 36 px and the whole name cell taps his button', () => [/height:36px/.test(rule('.wrap.ph .tbl td:has(>.pl)')) && /position:absolute/.test(rule('.wrap.ph .tbl .pl::before')) && /inset:0/.test(rule('.wrap.ph .tbl .pl::before')), '']);
@@ -68,17 +68,17 @@ T('c14. the combo teasers sit clear of the drop box\'s border', () => [/margin-t
 // c10 / c16 — the LIVE line: its extras by class, at 12 px on a phone; the box tighter with the head's score, the first extra beside LIVE
 T('c10a. no LIVE extra row carries an inline style', () => [!/class="(?:lgs|stlg|brkw|brkp|nhw|fdw)" style=/.test(SRC) && !/csw" style=/.test(SRC), '']);
 // (1.70.10, the merge: the LIVE line's rows at the tiles' row size — 12 px on a desktop (b10), 12.5 on a phone — one size for one kind of row across the areas; 11 / 12 px in c's own build)
-T('c10b. the rows\' style in the stylesheet: a line each, 12 px dim; 12.5 px on a phone; the break words 12 px bold', () => [/flex-basis:100%/.test(rule('.live>:is(.lgs,.stlg,.brkw,.brkp,.nhw,.csw,.fdw)')) && /font-size:12px/.test(rule('.live>:is(.lgs,.stlg,.brkw,.brkp,.nhw,.csw,.fdw)')) && /font-size:12\.5px/.test(rule('.wrap.ph .live>:not(.brkw,i,.lv,.sep,.sc,.per,.stpw)')) && /font-weight:650/.test(rule('.live>.brkw')), '']);
+T('c10b. the rows\' style in the stylesheet (1.82.0, the look: one quiet line, 13 px dim, its rows after one another with a dot between; at a break a card, the break words 15 px bold on a line of their own)', () => [/font-size:13px/.test(rule('.live')) && /color:var\(--dim\)/.test(rule('.live')) && rules.some(([s, b]) => /^\.live>:is\([^)]*\.lgs[^)]*\)~:is\([^)]*\.fdw\)::before$/.test(s) && /content:" · "/.test(b)) && /display:block/.test(rule('.live>:is(.brkw,.brkp)')) && /font-size:15px;font-weight:650/.test(rule('.live>.brkw')), '']);
 T('c10c. the rows\' order as the tests read it (lgs → fd → cs → nhl, then </div>; stl before brk)', () => [/\$\{lgsHtml\([^]*?\$\{fdLiveHtml\([^]*?\$\{csLiveHtml\([^]*?\$\{nhlLiveHtml\([^`]*?\)\}<\/div>/.test(SRC) && /\$\{stlHtml\(g0, sp0\)[^]*?\$\{brkHeadHtml\(/.test(SRC), '']);
-T('c16a. with the head\'s score the box is tighter', () => [/padding:5px 10px/.test(rule('.live[data-hs]')), rule('.live[data-hs]')]);
-T('c16b. …and its first extra sits beside LIVE when it fits (flex 12em), the rest a line each', () => [/flex:1 1 12em/.test(rule('.live[data-hs]>:is(i,.lv,.sep,.sc,.per,.stpw)+:not(i,.lv,.sep,.sc,.per,.stpw)')), '']);
+T('c16a. with the head\'s score its own is not said again, nor LIVE (1.82.0, the look: no box at all; a tighter one before)', () => [/display:none/.test(rule('.live[data-hs]>:is(i,.lv,.sep)')) && !/border|background/.test(rule('.live')), [rule('.live'), rule('.live[data-hs]>:is(i,.lv,.sep)')]]);
+T('c16b. …and its rows run on as one text (1.82.0, the look: a line each before)', () => [!/flex/.test(rule('.live')) && !rules.some(([s, b]) => /^\.live>:is\(/.test(s) && /flex-basis/.test(b)), '']);
 
 // c17 — the final: the boxed score hidden where the head has it ("FINAL RIV 112-118 LKP"), "after overtime" kept
 T('c17a. the final\'s line carries data-hs when the head shows the score', () => [/<div class="live fin"\$\{hsOn \? ' data-hs' : ''\}>/.test(SRC) && SRC.indexOf('const hsOn = ') < SRC.indexOf('const finalNow = '), '']);
-T('c17b. at a final "after overtime" stays, and the box with it', () => [/display:inline/.test(rule('.live.fin[data-hs]>.per')) && /display:flex/.test(rule('.live.fin[data-hs]:has(>.per)')), '']);
+T('c17b. at a final "after overtime" stays, and the box with it', () => [/display:inline/.test(rule('.live.fin[data-hs]>.per')) && /display:block/.test(rule('.live.fin[data-hs]:has(>.per)')) /* (1.82.0: a line of text, no flex box) */, '']);
 
 // c11 / c12 — the ★ row and a card's head on a phone (layout only; .nolog and the marks' data as they were)
-T('c11. on a phone a ★ row\'s "took at …" whole on its own line', () => [/flex-wrap:wrap/.test(rule('.wrap.ph .mbr')) && /flex-basis:100%/.test(rule('.wrap.ph .mbr>.dim.small')), '']);
+T('c11. a ★ row\'s "took at …" whole on its own line, on every device', () => [/display:grid;grid-template-columns:18px minmax\(0,1fr\) auto auto/.test(rule('.mbr')) && /grid-area:2\/2/.test(rule('.mbr>.small')), '']); // (1.82.0, the look: a row a mark — ★, the pick over "took at …", its chance now, ✕ — in a grid: the second line of the pick's own column; a wrapped line on a phone alone before)
 T('c12. on a phone the name leads every card (the kept chip after the line), the line never split', () => [/order:9/.test(rule('.wrap.ph .lbl>.badge2')) && /white-space:nowrap/.test(rule('.wrap.ph .lbl>:is(.over,.under,b:has(>:is(.over,.under)))')), '']);
 
 done();

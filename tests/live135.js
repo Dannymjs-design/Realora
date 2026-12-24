@@ -103,6 +103,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // (1.35 review) Top picks: its live line's projection takes its grade colour too (a rule of its box outranked it)
   await q(r => r.querySelector('[data-lm="pre"]')?.click()); await sleep(1200);
   const tp = await q(r => { const t = r.querySelector('.best .rk2 b.lp'), c = r.querySelector('.trk .lp'); if (!t || !c) return { t: !!t, c: !!c }; const g = e => [...e.classList].find(z => /^g-/.test(z)) || ''; return { tg: g(t), cg: g(c), tc: getComputedStyle(t).color, cc: getComputedStyle(c).color, plain: getComputedStyle(t.parentElement).color }; });
+  // (1.82.0, the look: that colour is one blue in both places, not the grade's — a green to red is a chance's alone; its grade class stays on it)
   check('…Top picks (the Pre-game view): its live line\'s projection is coloured as the card\'s — never left plain', !!tp && /^g-/.test(tp.tg || '') && tp.tg === tp.cg && tp.tc === tp.cc && tp.tc !== tp.plain, tp);
   await q(r => r.querySelector('[data-lm="live"]')?.click()); await sleep(1200);
   await pg.evaluate(() => { window.__sock.running = true; });

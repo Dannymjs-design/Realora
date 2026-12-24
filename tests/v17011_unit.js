@@ -57,6 +57,6 @@ const NEW = 'Reading lines, polls, posts and players';
     const bad = rules.filter(([s, b]) => /\.(mbsp|lmine|mbh|mbr|mbt)\b/.test(s) && [...b.matchAll(/font-size:\s*([\d.]+)px/g)].some(m => +m[1] < 12)).map(([s, b]) => `${s} {${b}}`);
     return [!bad.length, bad];
   });
-  T('2c. (guard) nothing else of them changed: .mbsp keeps its colour and padding, the ★ line its colour, the words wrap, the × its 28 / 44 px target', () => [/color:\s*var\(--dim\)/.test(rule('.mbsp')) && /padding:\s*0 2px 3px 18px/.test(rule('.mbsp')) && /color:\s*var\(--mute\)/.test(rule('.ldr .lw,.ldr .lmine')) && /overflow-wrap:\s*anywhere/.test(rule('.mbr .mbt')) && /min-width:\s*28px/.test(rule('.mbx')) && /min-width:\s*44px/.test(rule('.wrap.ph .mbx')), [rule('.mbsp'), rule('.ldr .lw,.ldr .lmine')]]);
+  T('2c. (guard) nothing else of them changed: .mbsp keeps its colour and padding, the ★ line its colour, the words wrap, the × its target of 28 px or more, 44 on a phone (1.82.0, the look: a 36 px button; a 40 px one there that taps 2 px round it)', () => [/color:\s*var\(--dim\)/.test(rule('.mbsp')) && /padding:\s*0 2px 3px 18px/.test(rule('.mbsp')) && /color:\s*var\(--mute\)/.test(rule('.ldr .lw,.ldr .lmine')) && /overflow-wrap:\s*anywhere/.test(rule('.mbr .mbt')) && /width:\s*36px;height:\s*36px/.test(rule('.mbx')) && /width:\s*40px;height:\s*40px/.test(rule('.wrap.ph .mbx')) && /inset:\s*-2px/.test(rule('.wrap.ph .mbx::after')), [rule('.mbsp'), rule('.ldr .lw,.ldr .lmine')]]);
   done();
 })();

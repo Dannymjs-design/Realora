@@ -86,8 +86,9 @@ T('b1. the head\'s projected score whole on one line (.psc nowrap inside a head 
     Object.defineProperty(e, 'nextSibling', { get: () => { const b = e.box; const i = b ? b.children.indexOf(e) : -1; return i >= 0 ? b.children[i + 1] || null : null; } }); return e; };
   const lay = g => { const box = mkBox(), hl = el('headline'), tabs = el('tabs'), foot = el('foot'); for (const x of [hl, tabs, foot]) box.insertBefore(x, null); S.cur.game = g; S.footTop(box); return box.children.map(x => x.className.split(' ')[0]).join(','); };
   T('a8a. a desktop in play: the foot under the tiles, still above the tabs', () => { const o = lay(G(LIVE)); return [o === 'headline,foot,tabs', o]; });
-  T('a8b. (guard) a desktop before the start and at a final: on top, as before', () => { const a = lay(G()), f = lay(G(FINAL)); return [a === 'foot,headline,tabs' && f === 'foot,headline,tabs', `${a} | ${f}`]; });
-  T('a8c. the find box\'s chips folded in play until the box is used — on either device', () => [/display:\s*none/.test(ruleOf('.wrap.inplay .find:not(:focus-within):not(:hover):not(.has) .fc')), '']);
+  // (1.82.0, the look: the three cells come first everywhere — a desktop before the start and at a final too)
+  T('a8b. (guard) a desktop before the start and at a final: under the tiles too', () => { const a = lay(G()), f = lay(G(FINAL)); return [a === 'headline,foot,tabs' && f === 'headline,foot,tabs', `${a} | ${f}`]; });
+  T('a8c. the find box and its chips folded in play until they are asked for — on either device (1.82.0, the look: behind the "Find" chip, the box too)', () => [/const lkFindOn = \(\) => \(view\.lkFind != null \? !!view\.lkFind : !phoneIs && !\(cur\.game && \(isLive\(cur\.game\) \|\| playedOut\(cur\.game\)\)\)\) \|\| !!String\(view\.find \|\| ''\)\.trim\(\);/.test(SRC), '']);
 }
 
 // a1 / a9 — ⚙: the ▸ a 44 px tap on a phone without growing; the keys' lines lead with their names
@@ -136,7 +137,7 @@ T('b1. the head\'s projected score whole on one line (.psc nowrap inside a head 
   T('a12b. …24 px wide at least, the head no taller (its padding taken back by a margin)', () => [/min-width:\s*24px/.test(pin) && /padding:\s*3px 5px/.test(pin) && /margin:\s*-3px 0/.test(pin), pin]);
   T('a13a. words inside the selected segment of a switch white on its blue (4.6:1), not dimmed (3.1–3.6:1)', () => { const r1 = ruleOf('.sw button.on .dim'), r2 = ruleOf('.sw button.on .lmn'); return [/opacity:\s*1\b/.test(r1) && /opacity:\s*1\b/.test(r2) && ratio('#ffffff', '#2f6fe0') >= 4.5, `${r1} | ${r2}`]; });
   T('a13b. the Props switch\'s count on its own ground at 4.5:1 or more (c\'s NEEDS)', () => { const o = +((/opacity:\s*([\d.]+)/.exec(ruleOf('.lmsw .lmn')) || [])[1] || 0), r = ratio(mix('#9ba2ae', '#15171c', o), '#15171c'); return [r >= 4.5, r.toFixed(2)]; });
-  T('a14. the phone\'s Games bar counts and the foot\'s words 12 px', () => [/font-size:\s*12px/.test(ruleOf('.wrap.ph .glh .gc')) && /font-size:\s*12px/.test(ruleOf('.wrap.ph .ftop > .small')), '']);
+  T('a14. the phone\'s Games bar counts and the foot\'s words 12 px', () => [/font-size:\s*13px/.test(ruleOf('.lkbar .gc')) /* (1.82.0, the look: 13 px, in the chip) */ && /font-size:\s*12px/.test(ruleOf('.wrap.ph .ftop > .small')), '']);
 }
 
 done();
