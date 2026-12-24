@@ -46,7 +46,7 @@ class El {
 }
 const mkUi = () => { const e = () => new El('div'); return { head: e(), body: e(), gl: e(), wbar: e(), sxBar: e(), sxIn: { value: '' }, find: null }; };
 const has = n => { const b = n.replace(/^~/, '').split('(')[0]; return /[({]/.test(n) || new RegExp(`\\n  (?:const|let|function|async function) (?:[^\\n]*?[ ,])?${b}\\b`).test(SRC); };
-const NAMES = ['sxUi', 'view', 'cur', 'render', 'wrappedFetch', 'sxGo', 'sxAct', 'sxSearch', 'sxDeco', 'sxHeadDeco', 'sxHeadFit', 'sxFromEl', 'sxWay', 'sxUnder', 'sxSnaps', 'sxCover', 'sxUncover', 'sxColStat', 'sxSetFor', 'multiLegHtml', 'sgpLegH', 'sgpLegTxt', 'mbHtml', 'mbToggle', 'easternDay', 'setUi(v) { ui = v; }', 'setPh(v) { phoneIs = v; }'];
+const NAMES = ['sxUi', 'view', 'cur', 'render', 'wrappedFetch', 'sxGo', 'sxAct', 'sxSearch', 'sxDeco', 'sxHeadDeco', 'sxHeadFit', 'sxFromEl', 'sxWay', 'sxUnder', 'sxSnaps', 'sxCover', 'nvLists', 'sxUncover', 'sxColStat', 'sxSetFor', 'multiLegHtml', 'sgpLegH', 'sgpLegTxt', 'mbHtml', 'mbToggle', 'easternDay', 'setUi(v) { ui = v; }', 'setPh(v) { phoneIs = v; }'];
 /** A tab: the script, signed in (unless o.out), on the game (o.game) with a reading (o.rec) and nothing gathered in it — as after a reload. */
 async function tab(o = {}) {
   const calls = [], ans = { f: o.real || (() => undefined) }; let fly = 0;
@@ -109,28 +109,29 @@ const part = async f => { try { await f(); } catch (e) { check(`a part stopped: 
     T('29c a stat he can\'t have, or can\'t be known to have, is not carried (a goalie\'s page is his own)', () => { const S0 = { stat: 'sog', side: 'o', part: 'full', venue: 'all', win: 'l10' }; const g = w.S.sxSetFor({ k: 'p', sp: 'nhl', id: '5', pos: 'G' }, S0), c = w.S.sxSetFor({ k: 'p', sp: 'nhl', id: '6', pos: 'C' }, S0), u = w.S.sxSetFor({ k: 'p', sp: 'nhl', id: '7' }, S0); return [!g.stat && c.stat === 'sog' && !u.stat, [g.stat, c.stat, u.stat]]; });
   });
   /* ======== #30, #116 — back where he was */
+  const last = async w => { const i = (w.S.sxUi.items || []).findIndex(x => x.lo); if (i >= 0) w.act('sxPick', { i: String(i) }); await w.go(); }; // (the row "last open")
   await part(async () => {
-    const w = await tab(); await open(w, 0); w.act('sxStat', { v: 'reb' }); w.act('sxWin', { v: 'l20' }); await w.go(); w.act('sxClose'); const out = w.S.view.sx, n = w.calls.length; w.act('sxOpen'); await w.go(); const q = { ...w.q() };
-    T('30a 🔍 closed and tapped again: the page as it was left — no read for it', () => [out === null && q.mode === 'p' && String(q.sel.id) === '101' && q.stat === 'reb' && q.win === 'l20' && w.calls.length === n, { mode: q.mode, stat: q.stat, win: q.win, reads: w.calls.length - n }]);
+    const w = await tab(); await open(w, 0); w.act('sxStat', { v: 'reb' }); w.act('sxWin', { v: 'l20' }); await w.go(); w.act('sxClose'); const out = w.S.view.sx, n = w.calls.length; w.act('sxOpen'); await w.go(); const m0 = w.q().mode; await last(w); const q = { ...w.q() };
+    T('30a closed and Stats tapped again: its first page, the page he left the first recent row there; tapped, as it was left — no read for it (1.83.8: until then 🔍 opened that page by itself; a word always lands on its place\'s first page)', () => [out === null && m0 === 'search' && q.mode === 'p' && String(q.sel.id) === '101' && q.stat === 'reb' && q.win === 'l20' && w.calls.length === n, { mode: q.mode, stat: q.stat, win: q.win, reads: w.calls.length - n }]);
     w.act('sxClose'); const s = { ...w.q() };
     T('30b …‹ from it is the search, and from there out', () => { w.act('sxClose'); return [s.mode === 'search' && w.S.view.sx === null, s.mode]; });
     w.act('sxOpen'); await w.go();
     T('30c (guard) a search left with nothing typed: the search again', () => [w.q().mode === 'search', w.q().mode]);
     w.act('sxClose');
     const w2 = await tab({ store: { sxRecent: [{ k: 'p', sp: 'nba', id: '101', n: 'Isaac Jansen', key: 'LKP' }, { k: 'p', sp: 'nba', id: '102', n: 'Kofi Duarte', key: 'LKP' }] } }); w2.act('sxOpen'); await w2.go();
-    T('30d after a reload the last one open is the first of the recent lookups (1.81.0: without the words, each row says what it was left on)', () => [/Recent IJ Isaac Jansen LKP/.test(w2.page()) && w2.page().indexOf('Isaac Jansen') < w2.page().indexOf('Kofi Duarte LKP'), w2.page()]);
+    T('30d after a reload the last one open is the first of the recent lookups (1.81.0: without the words, each row says what it was left on. 1.83.6, moved: faces under "Yours")', () => [/Yours Saved › Saved, then the last ones you opened IJ Jansen KD Duarte/.test(w2.page()), w2.page()]);
     // the coordinator's ruling, Dec 23 2026: on another game 🔍 is that game's search, never the page he left on the one before
     { const w5 = await tab({ store: { sxRecent: [{ k: 'p', sp: 'nba', id: '102', n: 'Kofi Duarte', key: 'LKP' }] } }), C = w5.S.cur, A = { key: C.key, gameId: C.gameId, watch: C.watch }, B = { key: 'nba:78', gameId: 78, watch: { id: 78, sport: 'nba' } }; await open(w5, 0); w5.act('sxStat', { v: 'reb' }); w5.act('sxWin', { v: 'l20' }); await w5.go(); w5.act('sxClose');
-      Object.assign(C, B); w5.act('sxOpen'); await w5.go(); const m5 = w5.q().mode, p5 = w5.page(), it = (w5.S.sxUi.items || []).findIndex(x => x.lo);
-      T('30e Real shows another game: 🔍 opens the search, the page he left its first recent row, "last open"', () => [m5 === 'search' && (p5.match(/last open/g) || []).length === 1 && /Recent[^a-z]*Isaac Jansen[^|]{0,40}last open/.test(p5.replace(/Recent IJ/, 'Recent ')), { m5, p5: p5.slice(-200) }]);
+      Object.assign(C, B); w5.act('sxOpen'); await w5.go(); const m5 = w5.q().mode, p5 = [...w5.ui.body.innerHTML.matchAll(/<button data-act="sxPick"[^>]*title="([^"]*)"/g)].map(m => m[1]).join(' | '), /* (1.83.6, moved: faces, their words on the title) */ it = (w5.S.sxUi.items || []).findIndex(x => x.lo);
+      T('30e Real shows another game: 🔍 opens the search, the page he left its first recent row, "last open"', () => [m5 === 'search' && (p5.match(/last open/g) || []).length === 1 && /^Isaac Jansen[^|]{0,60}last open \|/.test(p5), { m5, p5: p5.slice(0, 200) }]);
       w5.act('sxClose'); w5.act('sxOpen'); await w5.go(); const again = w5.q().mode, i2 = (w5.S.sxUi.items || []).findIndex(x => x.lo), n5 = w5.calls.length; w5.act('sxPick', { i: String(i2) }); await w5.go(); const q5 = { ...w5.q() };
       T('30f …one tap back to it, as he left it, nothing read — after the search was closed and opened again too', () => [it >= 0 && again === 'search' && q5.mode === 'p' && String(q5.sel.id) === '101' && q5.stat === 'reb' && q5.win === 'l20' && w5.calls.length === n5, { it, again, mode: q5.mode, stat: q5.stat, win: q5.win, reads: w5.calls.length - n5 }]);
-      w5.act('sxClose'); w5.act('sxClose'); Object.assign(C, A); await open(w5, 0); w5.act('sxStat', { v: 'reb' }); await w5.go(); w5.act('sxClose'); Object.assign(C, B); w5.act('sxOpen'); await w5.go(); w5.act('sxClose'); Object.assign(C, A); w5.act('sxOpen'); await w5.go(); const q6 = { ...w5.q() };
-      T('30g …and back on the game he left it on, 🔍 is the page again', () => [q6.mode === 'p' && q6.stat === 'reb', { mode: q6.mode, stat: q6.stat }]); }
-    const w3 = await tab(); await open(w3, 0); w3.act('sxStat', { v: 'reb' }); await w3.go(); w3.S.view.sx.back.pick = null; const cov = w3.S.sxCover('pickHead'); const mid = w3.S.view.sx; w3.S.view.pick = { sel: [] }; w3.S.view.pick = null; w3.S.sxUncover(); const p = w3.S.view.sx;
-    T('116a 🎯 tapped over a page and closed: the page again, as it was', () => [cov === false && mid === null && p && p.stat === 'reb' && String(p.sel.id) === '101', { mid, stat: p && p.stat }]);
-    const w4 = await tab(); w4.S.view.multi = 'm1'; w4.S.sxGo(card(w4.rec, 0)); await w4.go(); const c4 = w4.S.sxCover('pickHead');
-    T('116b …and a page opened over a list: 🎯 shows that list, not the shelf afresh', () => [c4 === true && w4.S.view.multi === 'm1' && w4.S.view.sx === null, { c4, multi: w4.S.view.multi }]);
+      w5.act('sxClose'); w5.act('sxClose'); Object.assign(C, A); await open(w5, 0); w5.act('sxStat', { v: 'reb' }); await w5.go(); w5.act('sxClose'); Object.assign(C, B); w5.act('sxOpen'); await w5.go(); w5.act('sxClose'); Object.assign(C, A); w5.act('sxOpen'); await w5.go(); await last(w5); const q6 = { ...w5.q() };
+      T('30g …and back on the game he left it on, that row is the page again', () => [q6.mode === 'p' && q6.stat === 'reb', { mode: q6.mode, stat: q6.stat }]); }
+    const w3 = await tab(); await open(w3, 0); w3.act('sxStat', { v: 'reb' }); await w3.go(); w3.S.view.sx.back.pick = null; w3.S.sxCover('slipHead'); const mid = w3.S.view.sx; w3.S.view.slip = true; w3.S.view.slip = false; w3.S.sxUncover(); const p = w3.S.view.sx;
+    T('116a the slip opened from the head over a page and closed: the page again, as it was (1.83.8: Lists is a place of its own now, with no Close to come back from)', () => [mid === null && p && p.stat === 'reb' && String(p.sel.id) === '101', { mid, stat: p && p.stat }]);
+    const w4 = await tab({ store: { multi: { v: 1, sets: [{ id: 'm1', made: Date.now() - 36e5, iv: 1, games: [{ sport: 'nba', id: 9101, label: 'AAA @ BBB', start: Date.now() + 36e5 }] }, { id: 'm2', made: Date.now(), iv: 1, games: [{ sport: 'nba', id: 9102, label: 'CCC @ DDD', start: Date.now() + 36e5 }] }] } } }); w4.S.view.multi = 'm1'; w4.S.sxGo(card(w4.rec, 0)); await w4.go(); w4.S.nvLists();
+    T('116b …and a page opened over a list: Lists shows that list, not the shelf afresh', () => [w4.S.view.multi === 'm1' && w4.S.view.sx === null, { multi: w4.S.view.multi }]);
   });
   /* ======== #92, #93 — the search */
   await part(async () => {

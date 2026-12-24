@@ -27,6 +27,7 @@ No tool here holds a key, a sign-in, a personal detail or anything of Kalshi's.
 | `check_recon.js` | self-check: a rebuilt game against what Real showed live (needs a recorded slate in `WORK/snaps`). |
 | `check_leak.js` | self-check: no as-of row at or after its game's start; (1.79.0) no later box, nor the game's own, in a player's, a side's or the league's prior — proved by filling those boxes with nonsense. |
 | `check_pline.js` | (1.79.0) self-check: the rebuilt player lines and summed columns against Real's final box at the end, and against Real's LIVE box at every recorded round (`WORK/snaps`, or `--snaps=`); exits 2 when a column falls under its floor. |
+| `est/` | (1.83.4) the stat explorer's own estimate for every stat and the line of our own, measured on finished games: its own fetch, pack and score, and what came out (`est/README.md`). |
 | `work.js` | where the data is (`WORK`, `BF`) — neither may be the repository or inside it. |
 
 ## A run, start to end

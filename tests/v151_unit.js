@@ -77,7 +77,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
     check('3. Props: every line from the reading\'s numbers is a card (30 here) — no "and N more lines from this reading\'s numbers", no "Show fewer" (item 12)', genN === shownN && shownN > 20 && !/data-act="genall"|Show fewer|more lines from this reading/.test(hp) && !odd(hp), { genN, shownN });
     { const L26 = n => { let w = ''; n += 26; while (n > 0) { w = String.fromCharCode(97 + (n % 26)) + w; n = Math.floor(n / 26); } return w[0].toUpperCase() + w.slice(1); }; // (names in letters: digits are stripped when players are matched)
       const big = Array.from({ length: 400 }, (_, i) => ({ ...GP(i, ['Shots', 'Assists', 'Tackles', 'Passes'][i % 4], 61 + (i % 30)), player: `${L26(i)}son ${L26(i + 7)}berg` })), keep = rec.gen.props; rec.gen.props = big;
-      show('props'); const t0 = Date.now(), hb = show('props'), ms = Date.now() - t0; rec.gen.props = keep;
+      show('props'); let hb = ''; const ms = Math.round(require('./_cpu').cpuMs(() => { hb = show('props'); }, 1)); /* (1.83.5: by processor time, tests/_cpu.js) */ rec.gen.props = keep;
       check('…400 of the panel\'s own prop lines (a full slate of markets) are all drawn, in well under a second', (hb.match(/data-gen="1"/g) || []).length === S.sorted(big).show.length && S.sorted(big).show.length >= 300 && ms < 900 && !odd(hb), { n: (hb.match(/data-gen="1"/g) || []).length, shown: S.sorted(big).show.length, ms }); }
     check('…nor on the Live board: no "and N more at your bar"', !/data-act="lball"/.test(SRC.slice(SRC.indexOf('function lbHtml('), SRC.indexOf('function lbHtml(') + 4000)) && !/more at your bar<\/button>/.test(SRC));
   }
@@ -145,10 +145,11 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
     const G = load(['glSeed', 'glDraw', 'glAct', 'browseTo', 'cur', 'view', 'mount', 'render', 'onClick', '~ui', '~browse', 'activate'], st, { doc: doc(), location: loc, fetch: async () => { throw new Error('no-headers'); }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))), setInterval: (fn, ms) => { if (ms === 240) loop = fn; return 0; }, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, file: process.env.V151_FILE });
     G.glSeed(); await new Promise(r => setTimeout(r, 120));
     loop(); G.mount(); G.view.open = true; G.render();
+    const menu = 'gm' in G.view || /view\.gm\b/.test(String(G.glDraw)); if (menu) { G.view.gm = true; G.glDraw(); } // (1.83.8: the games are Game's own menu)
     G.onClick({ target: { closest: () => ({ dataset: { act: 'glTog' } }) } });
-    const open0 = !!G.view.glOpen;
-    G.browseTo('nba:502'); loop();
-    check('6. the games list open, a game tapped in it (LAL @ DEN): shown, and the list folds by itself (item 13)', open0 && G.cur.key === 'nba:502' && !G.view.glOpen && G.ui.glb.style.display === 'none', [open0, G.cur.key, G.view.glOpen, G.ui.glb.style.display]);
+    const open0 = !!G.view.glOpen && (!menu || G.ui.gl.style.display === '');
+    G.glAct('glGo', { dataset: { k: 'nba:502' } }); loop();
+    check('6. the games list open, a game tapped in it (LAL @ DEN): shown, and the list folds by itself (item 13)', open0 && G.cur.key === 'nba:502' && !G.view.glOpen && (menu ? G.ui.gl : G.ui.glb).style.display === 'none', [open0, G.cur.key, G.view.glOpen, G.ui.gl.style.display]);
     loc.pathname = '/'; loop(); loop();
     check('…Real\'s page moving to a page that is no game, with "pinned: false" stored by an older version: the panel stays, on the last game', !!G.cur.key, G.cur.key);
   }

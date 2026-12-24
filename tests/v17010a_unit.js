@@ -137,7 +137,7 @@ T('b1. the head\'s projected score whole on one line (.psc nowrap inside a head 
   T('a12b. …24 px wide at least, the head no taller (its padding taken back by a margin)', () => [/min-width:\s*24px/.test(pin) && /padding:\s*3px 5px/.test(pin) && /margin:\s*-3px 0/.test(pin), pin]);
   T('a13a. words inside the selected segment of a switch white on its blue (4.6:1), not dimmed (3.1–3.6:1)', () => { const r1 = ruleOf('.sw button.on .dim'), r2 = ruleOf('.sw button.on .lmn'); return [/opacity:\s*1\b/.test(r1) && /opacity:\s*1\b/.test(r2) && ratio('#ffffff', '#2f6fe0') >= 4.5, `${r1} | ${r2}`]; });
   T('a13b. the Props switch\'s count on its own ground at 4.5:1 or more (c\'s NEEDS)', () => { const o = +((/opacity:\s*([\d.]+)/.exec(ruleOf('.lmsw .lmn')) || [])[1] || 0), r = ratio(mix('#9ba2ae', '#15171c', o), '#15171c'); return [r >= 4.5, r.toFixed(2)]; });
-  T('a14. the phone\'s Games bar counts and the foot\'s words 12 px', () => [/font-size:\s*13px/.test(ruleOf('.lkbar .gc')) /* (1.82.0, the look: 13 px, in the chip) */ && /font-size:\s*12px/.test(ruleOf('.wrap.ph .ftop > .small')), '']);
+  T('a14. the games\' menu\'s last row (its record, "All games") 13 px and the foot\'s words 12 px', () => [/font-size:\s*13px/.test(ruleOf('.glt')) /* (1.83.8: the counts went with the bar; what is left of its words is in the menu under Game) */ && /font-size:\s*12px/.test(ruleOf('.wrap.ph .ftop > .small')), '']);
 }
 
 done();

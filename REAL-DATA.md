@@ -281,3 +281,8 @@ Period **lines**: `/odds/markets` answers 401 signed out, so none was confirmed;
 total only, and its `hasOddsMarkets` was false on every women's college and WNBA finished-game feed checked (40 each). Market names the
 owner's reports show for basketball parts ("Winner After 3 Quarters", "to Win Both Halves", "2nd Half Total", "1st Half Spread", "to lead
 at half-time") were read from picks' words, never a captured answer; no player period line of Real's has been seen.
+
+## Learned in 1.83.4 (Dec 24 2026, signed out, GET only)
+
+- `/explore/sport/{s}/playerboxscores/top` takes `limit=3000` signed out (3000 is the most): the NBA season to Dec 23 in 4 reads; windows back to May answer (used by `tools/replay/est` only). Finished games on a day list carry `overUnder` / `pointSpread` (NBA and NFL both, the NHL the total only). No past player lines exist on Real.
+- `/teamstandings/sport/{s}/conference/{c}/division/{d}?season=&expanded=true`: NBA `Eastern` | `Western` / `all` (32 KB, 15 sides: games, pointsPerGameFor, pointsPerGameAgainst); NHL `Eastern/ATL`, `Eastern/Metro`, `Western/CEN`, `Western/PAC` (17 KB, 8 sides: games, goalsFor, goalsAgainst); NFL `AFC` | `NFC` / `East` | `North` | `South` | `West` (16 KB, 4 sides); soccer `{league}/all` (38 KB for 20 sides, some numbers as strings: goals, goalsConceded, expectedGoals, expectedGoalsConceded). `conference/all` and, for the NHL and the NFL, `division/all` answer an empty list.
