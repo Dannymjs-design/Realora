@@ -356,11 +356,11 @@
   // (1.29.2: a GET to Kalshi's public live game data — the live clock's, only when ⚙'s "Kalshi's live game clock" is on: no sign-in, no
   // key, no prices, the address only — is allowed too.)
   // (1.64: a review — v12sav S2: and learning mode's own reading — sent as a batch is looked at with a GET to Anthropic — its state, then its answer (rvbCall: RVB_URL only, the key that
-  // sent it) — and is allowed too; it was counted as "something other than…" in the 🔧 report.)
+  // sent it) — and is allowed too (and, once a day, its list of models: modelLook); it was counted as "something other than…" in the 🔧 report.)
   const ANT_GET = 'GET api.anthropic.com';
   const netOk = tally => Object.keys(tally || {}).every(k => REAL_GETS.has(k) || k === 'POST api.anthropic.com' || k === ANT_GET || k === `POST ${edgeHost()}` || extHostSet.has(k) || k === KALSHI_NET);
   const edgeHost = () => { try { return new URL(edgeConf().url).host; } catch { return ''; } };
-  const netWords = tally => `GET only to Real, ${Object.keys(tally || {}).includes(ANT_GET) ? 'POST and (for a review or a learning-mode reading sent as a batch) GET' : 'POST'} only to Anthropic${Object.keys(tally || {}).some(k => k !== 'POST api.anthropic.com' && k.startsWith('POST ')) ? ' and your Edge' : ''}${Object.keys(tally || {}).some(k => extHostSet.has(k)) ? ', GET to outside scoreboards for the live clock' : ''}${Object.keys(tally || {}).includes(KALSHI_NET) ? ", GET to Kalshi's public live game data: no sign-in, no prices" : ''}`;
+  const netWords = tally => `GET only to Real, ${Object.keys(tally || {}).includes(ANT_GET) ? 'POST and (for a review or a learning-mode reading sent as a batch, and once a day its list of models) GET' : 'POST'} only to Anthropic${Object.keys(tally || {}).some(k => k !== 'POST api.anthropic.com' && k.startsWith('POST ')) ? ' and your Edge' : ''}${Object.keys(tally || {}).some(k => extHostSet.has(k)) ? ', GET to outside scoreboards for the live clock' : ''}${Object.keys(tally || {}).includes(KALSHI_NET) ? ", GET to Kalshi's public live game data: no sign-in, no prices" : ''}`;
   const diagOnce = new Set();
   let diagMute = 0; // (1.46: the briefing built a second time only to tell its steady parts — ccBriefPlan — notes nothing)
   function note(kind, detail, ctx) {
@@ -410,8 +410,8 @@
     diagMergeIn();
     const fresh = Object.values(diag.items).filter(diagNew), items = (fresh.length ? fresh : Object.values(diag.items)).sort((a, b) => b.n - a.n || b.last - a.last);
     const out = [`REAL PREDICTOR PROBLEM REPORT · v${VER} · ${fresh.length ? `new since ${diag.lastCopy ? 'the last copy (' + new Date(diag.lastCopy).toLocaleString() + ')' : new Date(diag.since).toLocaleString()}` : 'nothing new since the last copy — this is everything again'} · ${items.length} kinds`,
-      `Browser: ${navigator.userAgent.replace(/\s*\([^)]*KHTML[^)]*\)/, '').slice(0, 140)} · settings: ${settings.model}, auto ${settings.auto}, bar ${settings.minConf}%, learn ${settings.learn}, budget $${settings.dailyBudget}, together ${settings.together}, learnAuto ${settings.learnAuto}, learnPerDay ${settings.learnPerDay}, deep ${settings.deep !== false}, saver ${settings.saver !== false}`,
-      ...((t => (t ? [`Where the money went (1.64): ${t}`] : []))(spendKindTxt())), ...((t => (t ? [t] : []))(hplReport())), // (dollars by kind of reading only — never a key, a reading or a pick)
+      `Browser: ${navigator.userAgent.replace(/\s*\([^)]*KHTML[^)]*\)/, '').slice(0, 140)} · settings: ${modelNow()}, auto ${settings.auto}, bar ${settings.minConf}%, learn ${settings.learn}, budget $${settings.dailyBudget}, together ${settings.together}, learnAuto ${settings.learnAuto}, learnPerDay ${settings.learnPerDay}, deep ${settings.deep !== false}, saver ${settings.saver !== false}`,
+      ...((t => (t ? [t] : []))(modelReport())), ...((t => (t ? [`Where the money went (1.64): ${t}`] : []))(spendKindTxt())), ...((t => (t ? [t] : []))(hplReport())), // (dollars by kind of reading only — never a key, a reading or a pick)
       (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS OR KALSHI\'S LIVE GAME DATA'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return awakeReport(); } catch { return []; } })(), ...(() => { try { return extReport(); } catch { return []; } })(), ...(() => { try { return kalshiReport(); } catch { return []; } })(), ...(() => { try { const t = stopReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = clkWaitReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = csReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = liveStReport(); return t ? [t] : []; } catch { return []; } })(), ...((p => (netKindLine(p.by) ? [`Real's reads by kind since ${new Date(p.since).toLocaleString()} (1.66.1 — the path's words only, no id): ${netKindLine(p.by)} (this page since it opened: ${netKindLine(net.sessionP) || 'none yet'})`] : []))(netpAll())), ''];
     try { // 1.22: what the reviews of missed picks asked for, per sport — readings to build or take deeper
       const learned = (GM_listValues() || []).filter(k => /^learn:/.test(k)).map(k => [k.slice(6), fixTop(getLearn(k.slice(6)), 8)]).filter(([, fx]) => fx);
@@ -18317,9 +18317,14 @@ Answer with the JSON object described by the response format.`;
   const RVB_URL = 'https://api.anthropic.com/v1/messages/batches', RVB_MAX_MS = 26 * 3600000, RVB_KEEP_MS = 28 * 86400000, RVB_OLD_TAB = 3 * 3600000, RVB_POLL = 4 * 60000, RVB_ID = /^[A-Za-z0-9_-]{6,128}$/;
   /** one call to the batches endpoint, with the given key: POST (make a batch) or GET (its state, its results — `raw`: the text) */
   function rvbCall(method, sub, key, data = null, raw = false) {
+    const url = RVB_URL + sub;
+    return url.startsWith(RVB_URL + (sub ? '/' : '')) && key ? antCall(method, url, key, data, raw) : Promise.reject(new Error('not a batch call'));
+  }
+  /** (v12sav) A call to one of the only two addresses of Anthropic's the key goes to beside the messages': the batches', and — a GET of that very
+   *  address, nothing else in it — its list of models (modelLook). */
+  function antCall(method, url, key, data = null, raw = false) {
     return new Promise((resolve, reject) => {
-      const url = RVB_URL + sub;
-      if (!url.startsWith(RVB_URL + (sub ? '/' : '')) || !key) { reject(new Error('not a batch call')); return; }
+      if (!key || !(url === RVB_URL || url.startsWith(`${RVB_URL}/`) || (url === MODELS_URL && method === 'GET' && !data))) { reject(new Error('not an address of Anthropic\'s the panel asks')); return; }
       netTally(method, 'api.anthropic.com');
       GM_xmlhttpRequest({
         method, url, headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
@@ -18334,6 +18339,37 @@ Answer with the JSON object described by the response format.`;
       });
     });
   }
+  /* (v12sav, the models; the owner, Dec 24 2026: "Yes") Anthropic's own list of models, asked once a day at most across every tab — so a new version of
+   * the kind chosen in ⚙ is found by itself (modelNew, modelTrial). One GET with the key in use; it costs nothing. Only with a key, automatic readings
+   * and ⚙'s box on, the tab in front and nothing being read; the time is written before the request, so a failure waits for the next day too. Of the
+   * answer only the ids that count are kept: the four kinds' in their plain form, and not one it says can't take what the panel sends. */
+  const MODELS_URL = 'https://api.anthropic.com/v1/models?limit=100', MOD_FIRST = 5 * 60000, MOD_TURN = 10 * 60000;
+  /** An entry of the list → the id kept of it, or null. A dated id of one of the script's own says that one is there. */
+  function modelListed(x) {
+    let id = String((x && x.id) || ''); const own = id.replace(/-\d{8}$/, ''); if (own !== id && MODELS[own]) id = own;
+    if (!MODEL_RE.test(id)) return null; if (MODELS[id]) return id;
+    const no = c => isRec(c) && c.supported === false, C = isRec(x.capabilities) ? x.capabilities : {}, ef = isRec(C.effort) ? C.effort : {};
+    return no(C.structured_outputs) || no(ef) || [effortSaid(id), 'high'].some(l => no(ef[l])) ? null : id;
+  }
+  const modelsBusy = () => cur.phase === 'busy' || !!curRun || !!BGQ.run || !!BGQ.fin || BGQ.lr.size > 0 || fgRuns.size > 0 || !!grading || bgGatheringElsewhere();
+  let modLooking = false;
+  async function modelLook() {
+    if (modLooking || document.hidden || !modAuto() || !setNow('auto') || !keyAny() || modelsBusy()) return false;
+    const off = gv('gradingOffKey', ''); if (off && off === keysPrint()) return false; // (a key Anthropic refused: not until it works again)
+    const now = Date.now(), s = modSt(), was = +s.look.at || 0; if (now - was < MOD_DAY && was - now < MOD_DAY) return false;
+    modLooking = true;
+    try {
+      s.look = { at: now, by: TAB_ID, st: 'asked' }; if (!gsOk(MOD_KEY, s)) return false; // (its time can't be kept: not asked at all)
+      await sleep(1500); if (modSt().look.by !== TAB_ID) return false; // (another tab, in the same moment: that one asks)
+      const done = o => { const t = modSt(); t.look = { ...t.look, ...o }; Object.assign(t, o.st === 'ok' ? { at: Date.now(), ids: o.ids } : {}); delete t.look.ids; return t; };
+      let j; try { j = await antCall('GET', MODELS_URL, keyUse()); if (!Array.isArray(j && j.data)) throw new Error('no list in the answer'); } catch (e) { gs(MOD_KEY, done({ st: 'failed', why: clip(String((e && e.status) || (e && e.message) || 'no answer'), 60) })); return false; }
+      const t = done({ st: 'ok', ids: [...new Set(j.data.map(modelListed).filter(Boolean))].slice(0, 40), why: '' });
+      for (const k of MODEL_KINDS) { const n = modelNew(t, k); if (n) t.trial[k] = n; else if (t.trial[k] && !t.ids.includes(t.trial[k].id)) delete t.trial[k]; } // (found: from now)
+      gs(MOD_KEY, t); return true;
+    } finally { modLooking = false; try { if (view.settings) render(); } catch { /* its line is right when ⚙ opens */ } }
+  }
+  setTimeout(() => { modelLook().catch(() => {}); setInterval(() => { modelLook().catch(() => {}); }, MOD_TURN + 29); }, MOD_FIRST);
+
   /** the key a batch went with, by its print — never kept itself */
   const rvbKey = kp => keyList().find(k => keyPrint(k) === kp) || null;
   /** a batch's custom id: the reading's key in the letters Anthropic takes */
@@ -18856,14 +18892,14 @@ Answer with the JSON object described by the response format.`;
     return list.slice(0, 3).map(one);
   }
   function noteHide() { clearTimeout(noteTimer); noteTimer = 0; if (!noteEl) return; const el = noteEl; el.classList.remove('on'); setTimeout(() => { try { if (el.parentNode && !el.classList.contains('on')) el.remove(); } catch { /* gone */ } }, 300); }
-  function noteShow(list) {
+  function noteShow(list, say = '') { // (say: a line of the panel's own — modelSayTick)
     try {
       if (!document.body) return;
       if (!noteRoot || !noteHost || !document.documentElement.contains(noteHost)) { const h = document.createElement('div'); h.id = 'real-predictor-note'; noteRoot = shadowOf(h); noteHost = h; /* (a ShadowRoot's host is read-only: assigning it throws in strict mode) */ noteRoot.innerHTML = `<style>${NOTE_CSS}</style><div class="nw"></div>`; (document.body || document.documentElement).appendChild(h);
         noteRoot.addEventListener('click', e => { const b = e.target.closest('[data-nact]'); if (!b) return; if (b.dataset.nact === 'x') { e.preventDefault(); noteHide(); return; } if (b.dataset.nact === 'open') { const k = b.dataset.k; if (cur.watch && `${cur.watch.sport}:${cur.watch.id}` === k) { e.preventDefault(); view.open = true; settings.open = true; saveSettings(); view.settings = view.record = view.diag = false; view.board = null; view.pick = view.multi = null; view.slip = false; view.tab = 'results'; view.userTab = true; cur.preds = loadPreds(cacheKey(cur.watch.sport, cur.watch.id)); showSaved(); render(); noteHide(); } } }); }
       const T = newsText(list), wrap = noteRoot.querySelector('.nw'), paths = bgPaths();
       try { wrap.classList.toggle('ph', !!phoneIs); } catch { /* where it was */ } // (1.62 review: on a phone at the top — the folded panel's button is in its corner)
-      wrap.innerHTML = `<div class="t" role="status" aria-live="polite"><button class="x" data-nact="x" aria-label="Close">×</button>${T.map((x, i) => { const p = paths[list[i].k], href = p ? siteOrigin() + p : ''; return `<a class="g" data-nact="open" data-k="${esc(list[i].k)}"${href ? ` href="${esc(href)}"` : ''}><span class="ok">✓</span> <b>Results in</b> · ${esc(x.head)}<div class="r">${esc(x.recs)}</div><div class="d">${esc(x.by)}</div></a>`; }).join('')}${list.length > 3 ? `<div class="d">and ${list.length - 3} more games</div>` : ''}<div class="bar"><i></i></div></div>`;
+      wrap.innerHTML = `<div class="t" role="status" aria-live="polite"><button class="x" data-nact="x" aria-label="Close">×</button>${T.map((x, i) => { const p = paths[list[i].k], href = p ? siteOrigin() + p : ''; return `<a class="g" data-nact="open" data-k="${esc(list[i].k)}"${href ? ` href="${esc(href)}"` : ''}><span class="ok">✓</span> <b>Results in</b> · ${esc(x.head)}<div class="r">${esc(x.recs)}</div><div class="d">${esc(x.by)}</div></a>`; }).join('')}${list.length > 3 ? `<div class="d">and ${list.length - 3} more games</div>` : ''}${say ? `<div class="g say"><b>Real Predictor</b> · ${esc(say)}</div>` : ''}<div class="bar"><i></i></div></div>`;
       noteEl = wrap.querySelector('.t');
       const el = noteEl, start = () => { noteFrom = Date.now(); const bar = el.querySelector('.bar i'); if (bar) { bar.style.transition = 'none'; bar.style.width = `${(noteLeft / NEWS_LIFE) * 100}%`; void bar.offsetWidth; bar.style.transition = ''; bar.style.width = '0%'; bar.style.transitionDuration = `${noteLeft}ms`; } clearTimeout(noteTimer); noteTimer = setTimeout(noteHide, noteLeft); };
       el.addEventListener('pointerenter', () => { clearTimeout(noteTimer); noteLeft = Math.max(1500, noteLeft - (Date.now() - noteFrom)); const bar = el.querySelector('.bar i'); if (bar) { const w = getComputedStyle(bar).width; bar.style.transition = 'none'; bar.style.width = w; } });
@@ -18894,7 +18930,10 @@ Answer with the JSON object described by the response format.`;
       if (mine.length) noteShow(mine);
     } catch { /* the next tick */ }
   }
+  /** (v12sav) What there is to say of the models (modelSay), once, by the tab in front — never over another notice. */
+  function modelSayTick() { try { if (document.hidden || !document.body || (noteEl && noteEl.classList.contains('on'))) return; const s = modSt(), x = s.say.shift(); if (!x) return; if (!gsOk(MOD_KEY, s)) return; if (Date.now() - (+x.at || 0) < 2 * 864e5) noteShow([], String(x.t || '')); } catch { /* ⚙ says it */ } }
   setInterval(newsTick, 2400); // (1.66 (c): 4 s → 2.4 s)
+  setInterval(modelSayTick, 5000 + 17);
   document.addEventListener('visibilitychange', e => { if (e.isTrusted && !document.hidden) newsTick(); });
 
 
