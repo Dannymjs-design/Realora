@@ -114,6 +114,20 @@ signed out), `/odds/…`, any moneyline or price field, a spread or a total of a
 - A skater's line doesn't say a goal's strength; football's team box has no parts of its first downs; WNBA team rebounds hold more than offensive + defensive; college baseball sends `xbh` and `tb` as 0; a receiver's yards after the catch can be more than his yards.
 - A season's box list (`/teamstretch/{id}/feed`) splits a basketball side's points and an NHL side's goals, not football's points (its `td` is the defence's: the parts are in each game's own box), a soccer side's goals or a baseball side's runs. A side's numbers in a period can be added up from its players' running lines: they come to Real's box in most games (never football's first downs), so each is used only where it does. A shoot-out's goal is on no play's running line.
 
+1.81.0 (saved answers read signed out, GET only, and the lead's 3 GETs of Dec 23 2026, counts only), read by 🔍's search, schedule and crests:
+- A team object carries `avatar` (null where Real has no logo) and `primaryColorReal`, a player `avatar` and `backgroundColor` (often near-black): the crest's and the tile's colour. Day lists carry them for both sides.
+- `/teams/{id}/sport/{s}/schedule`: games to come are items with a status that is not final, `dateTime` and `dateLabel`; a postponed or cancelled one is left out.
+- Real's page on a computer: the sibling before `#realmain` is the side bar, its items known by `aria-label` ("Home", "Settings"). The account's item at its foot is labelled with the user's name: never read, only its height. A phone's page has no side bar.
+
+### The main screen's reads (1.81.0, 🔍 with nothing typed)
+
+- `/home/{sport}/day/next?cohort=0&day=YYYY-MM-DD` (college 777777777: every game, not the Top 25): the day's games with sides, start, score and clock, and as numbers the total (`overUnder`) and the spread (the home side's); `items` can carry injury notes. One read a sport.
+  - It files a tennis match under the date it starts on in Eastern time, after midnight too (10 of 13 recorded matches from 12:05 to 4:50 AM stand in no list of the evening before). The other sports' lists were not seen to do so.
+- `/explore/sport/{s}/playerboxscores/top?…` by date window: everyone's box rows of every game in it, whole games, 1,000 rows at most; a cut answer loses the quiet players first, so the window is halved. One day by itself comes as Real's ten best rows, not everybody's, in basketball and football alike. The NFL, signed out: Sunday Dec 20 alone 10 rows; Sunday and Monday together 725, whole; Monday Dec 14 to Saturday Dec 19 226, whole: a football week, Tuesday to Monday, is about 893 rows, under the limit. NBA, WNBA, NHL, soccer, NFL, MLB; not used for college.
+- `/explore/sport/{s}/news/recent?type=injury&limit=100`: Real's injury notes (`content.injuryStatus`, `injuryBodyPart`), newest first.
+- `/odds/markets?gameId=…&sport=…`: 401 signed out. Read for names and line numbers only, before the start.
+- A season log can carry a game with `min` 0, `minutes` 0 and `seconds` 1 to 58, `played` true and no `didNotPlay` (basketball: 27 of 13,025 recorded rows; a few seconds at the end of a game, noughts beside it, once in a while a rebound). Hockey's rows of October 2022 can carry `toi` "0:00" beside goals and shots (3 of 1,978).
+
 ## 2. Endpoints the app uses that the script does not read — and why
 
 | Endpoint | What it holds | Why not |
@@ -125,7 +139,7 @@ signed out), `/odds/…`, any moneyline or price field, a spread or a total of a
 | `/tags/{id}/sport/{s}/items/top`, `/items/recent` | the league's top or latest plays / performances carrying a tag | league-wide lists, not about this game; the tag's name and count (read) are what help |
 | `/players/{id}/sport/{s}` | a player card: birth date, height, weight, foot / hand, draft, rankings | the same fields come with the game's player list; one request per player otherwise — read since 1.71.0 by the stat explorer only, on a tap (above) |
 | `/home/{s}/next`, `/livefeed/all/feed`, `/homemenu`, `/groupunseeninfo` | the slate's days, the cross-sport live ticker, menus | not about the game being read |
-| `/home/{s}/day/next?cohort=0&day=YYYY-MM-DD` | that day's games (`content.games`: id, sport, `awayTeam` / `homeTeam` with key and name, tennis `awayPlayer` / `homePlayer`) | read since 1.23.2 only to tell which game a page is when Real opened it from its cache (no feed) and no saved reading names it: the page title's two teams and date, the likeliest sports first, at most 11 reads, once per address (`gameBySlate`) |
+| `/home/{s}/day/next?cohort=0&day=YYYY-MM-DD` | that day's games (`content.games`: id, sport, `awayTeam` / `homeTeam` with key and name, tennis `awayPlayer` / `homePlayer`) | read since 1.23.2 only to tell which game a page is when Real opened it from its cache (no feed) and no saved reading names it: the page title's two teams and date, the likeliest sports first, at most 11 reads, once per address (`gameBySlate`); the games list's picker and, since 1.81.0, the main screen read it too (above) |
 | `/games/{id}/sport/{s}/stadiumsvg` | a drawing of the stadium | no numbers in it |
 | `/games/playerratingcontest/…`, `/predictions/positionembed/{id}`, `/userpasses/…`, `/polls/{s}/userstreak/{id}`, `/intellisearch/…`, `/team/embedinfo/…`, `/players/embedinfo/…` | contests, your predictions, passes, streaks, search | account and game features — the script never touches predictions, contests or anything that posts |
 
