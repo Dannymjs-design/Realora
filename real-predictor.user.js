@@ -47162,6 +47162,7 @@ Answer with the JSON object described by the response format.`;
   }
   function hmRowGo(r, side = '') { const T = r.k === 't', sel = { k: r.k, sp: r.sp, id: r.pid, n: r.nm, key: r.tk, tid: T ? r.pid : r.tid, ...(r.pos ? { pos: r.pos } : {}) }; hmTo(sel, { stat: r.key, nms: true, pg: null, part: 'full', cw: 'full', venue: 'all', opp: 'all', sea: 'cur', win: 'l10', side: side || (r.long && r.long.w === 'u' ? 'u' : 'o'), sideX: true, ...(T ? { lens: 'game' } : {}), ...(r.line != null ? { line: r.line } : { line: null }) }); }
   function hmAct(a, t) {
+    if (a !== 'hmWide' && !hmShown() && t && t.closest && t.closest('.head')) sxHome(); // (1.85.0: the day's row stands over what the search found too: a tap in it is the main screen's)
     if (a === 'hmBh') { const B = ui.body, el = B.querySelector('.hmbh'); if (el) B.scrollTop = Math.max(0, B.scrollTop + el.getBoundingClientRect().top - B.getBoundingClientRect().top - 44); return; } hmV.act = Date.now(); hmV.wait = false;
     const d = (t && t.dataset) || {}, v = d.v, f = hmV.f, tog = (s, k) => { if (s.has(k)) s.delete(k); else s.add(k); }, want = id => { const g = hmG(id); if (g && !HM.want.has(id)) { HM.want.add(id); } };
     if (/^hm(?:Row|Pl)$/.test(a)) hmSpot(t); if (/^hm(?:Sp|Qk|F|Fx|F0|Upd|List|Teams)$/.test(a)) hmSettleOn(); // (his own taps on the list: it is put in order again)
@@ -51796,7 +51797,7 @@ Answer with the JSON object described by the response format.`;
     const a = t.dataset.act;
     if (a && /^sx/.test(a)) return sxAct(a, t, e); // (1.71.0: the stat explorer's own acts)
     if (a && /^nv[A-Z]/.test(a)) return nvAct(a); if (a === 'pickHead') return nvLists(); // (1.85.0: Game · Stats · Lists)
-    if (a && /^hm[A-Z]/.test(a)) { if (a !== 'hmWide' && !hmShown() && t.closest && t.closest('.head')) sxAct('sxOpen', t, e); /* (the day's row stands over what the search found too: a tap in it is the main screen's) */ return hmAct(a, t); } if (a === 'icGo' || a === 'icX') return icTap(a, t); // (1.81.0: the main screen's; what was told while folded)
+    if (a && /^hm[A-Z]/.test(a)) return hmAct(a, t); if (a === 'icGo' || a === 'icX') return icTap(a, t); // (1.81.0: the main screen's; what was told while folded)
     if (view.sx && a !== 'dup' && a !== 'settings' && t.closest && t.closest('.head')) sxCover(); // (the slip from the head: the explorer's page set aside — 1.74.0, #116)
     if (a && /^gl[A-Z]/.test(a)) { glAct(a, t); return; } // (1.49: the games list)
     if (a === 'tile') { const k = String(t.dataset.k || ''), hl = ui.body.querySelector('.headline.lkh'); if (hl && k) { const shut = !t.dataset.full && t.classList.contains('on'); lkOpenMem.set(cur.key || '', { ...(lkOpenMem.get(cur.key || '') || {}), tap: k, shut }); lkOpenSet(hl, shut ? '' : k); } return; } // (1.82.0: one of the three cells — its tile opens, nothing is drawn again; kept for the game, this tab; 1.83.3: the lit one shuts it)
