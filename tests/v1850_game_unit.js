@@ -83,4 +83,12 @@ const seen = e => (e.nodeType === 3 ? e.data : e.classList.contains('lkoff') || 
   T('F3f. the Live list: a line priced now has the ring; one the tracker can\'t price yet ("as read — not priced live yet") is grey, "as read" said once', () => { const w = world(); w.draw(h => h.replace(/<span class="conf lpct (g-\w)"([^>]*)>(\d+%)<\/span>/, '<span class="conf lpct $1 asr"$2>$3</span>').replace(/(<div class="row[^"]*lbr[\s\S]*?<\/span>\s*<\/div>)/, '$1<div class="lbm dim small">as read — not priced live yet</div>')); const R = w.qa('.row.lbr'), a = R[0], b = R.slice(1); return [conf(a).classList.contains('lkno') && !conf(a).classList.contains('lkc') && as(a) && b.length >= 1 && b.every(r => conf(r).classList.contains('lkc') && !as(r)) && (seen(a).match(/as read/g) || []).length === 1, [R.length, a.outerHTML.slice(0, 700)]]; });
 }
 
+/* ---- F4. "Wait for the drop" names the line to wait for big, the present one small */
+{
+  const w = world(); w.draw(); const R = w.qa('.watch.scalp:not(.done) .wrow').filter(r => /or (higher|lower)/.test(r.textContent));
+  T('F4a. the row leads with the line to wait for, "Wait for Under 243.5 or higher · 91%"; the one there is now stands after it, "now Under 226.5, 51%"', () => { const r = R[0], f = r.querySelector('.lkwf'), o = r.querySelector('.lkwo'); return [R.length >= 1 && /^Wait for (Over|Under) [\d.]+ or (higher|lower) · \d+%$/.test(f.textContent) && /^now (Over|Under) [\d.]+, \d+%$/.test(o.textContent) && f.nextElementSibling === o && f.querySelector('b').textContent !== o.querySelector('b').textContent, r.innerHTML.slice(0, 900)]; });
+  T('F4b. the big one is the 17 px white one, the present one 12.5 px and dim', () => { const css = w.S.CSS; return [/\.lkwf>b\{font-size:17px;font-weight:700;color:var\(--txt\)\}/.test(css) && /\.scalp \.lkwo\{font-size:12\.5px/.test(css) && /\.scalp \.lkwo>b\{font-weight:600;color:inherit\}/.test(css), 'css']; });
+  T('F4c. no word dropped: the row\'s own "85%+ at … — wait for the live line to rise there" is in the page, and "☆ I took" stays a button', () => { const r = R[0]; return [/85%\+ at (Over|Under) [\d.]+ or (higher|lower)/.test(r.textContent) && /wait for the live line to/.test(r.textContent) && !/85%\+ at/.test(seen(r)) && !!r.querySelector('[data-act="dropTake"]'), seen(r)]; });
+}
+
 if (require.main === module) done();
