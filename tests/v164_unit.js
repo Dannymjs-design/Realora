@@ -14,6 +14,7 @@
 'use strict';
 process.env.TZ = 'UTC';
 const { load, check, done } = require('./_script');
+const { S56 } = require('./_models'); // (1.80.0: ⚙'s "claude-sonnet-5-5" stands for the kind — its calls go to its newest version)
 const fs = require('fs'), path = require('path');
 const FILE = process.env.FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -87,26 +88,26 @@ P.push((async () => {
   { const A = tab({ saverDefault: true });
     const r = await A.S.askClaude('BRIEFING', 'LINES', 'LOGS', false, 'nba', () => {}, [], null, [], null, deepPlan());
     const rd = A.calls.find(c => c.kind === 'read'), pk = A.calls.find(c => c.kind === 'picks');
-    check('§3 a deep reading with the saver: the reading on Sonnet at effort high (1.63.16: xhigh)', rd && rd.body.model === 'claude-sonnet-5-5' && rd.body.output_config.effort === 'high', rd && rd.body.output_config);
+    check('§3 a deep reading with the saver: the reading on Sonnet at effort high (1.63.16: xhigh)', rd && rd.body.model === S56 && rd.body.output_config.effort === 'high', rd && rd.body.output_config);
     check('…its picks step on Haiku 5.5, effort high — one picks call', pk && pk.body.model === 'claude-haiku-5-5' && pk.body.output_config.effort === 'high' && A.calls.filter(c => c.kind === 'picks').length === 1, pk && { model: pk.body.model, oc: pk.body.output_config });
     check('…the saved reading says which model made its picks (pmodel) and carries them', r.pred && r.pred.pmodel === 'claude-haiku-5-5' && r.pred.team_picks.length === 1 && !r.pred.picksError, r.pred && { pmodel: r.pred.pmodel, n: r.pred.team_picks.length }); }
   { const B = tab({ settings: { saver: false } });
     const r = await B.S.askClaude('BRIEFING', 'LINES', 'LOGS', false, 'nba', () => {}, [], null, [], null, deepPlan());
     const rd = B.calls.find(c => c.kind === 'read'), pk = B.calls.find(c => c.kind === 'picks');
-    check('…the saver off: the reading at xhigh, the picks on Sonnet — no pmodel', rd.body.output_config.effort === 'xhigh' && pk.body.model === 'claude-sonnet-5-5' && !r.pred.pmodel); }
+    check('…the saver off: the reading at xhigh, the picks on Sonnet — no pmodel', rd.body.output_config.effort === 'xhigh' && pk.body.model === S56 && !r.pred.pmodel); }
   { const A = tab({ saverDefault: true, claude: (k, b) => (k === 'picks' && b.model === 'claude-haiku-5-5' ? { __status: 400, __message: 'invalid request' } : k === 'picks' ? PICKS : READ) });
     const r = await A.S.askClaude('BRIEFING', 'LINES', 'LOGS', false, 'nba', () => {}, [], null, [], null, deepPlan());
     const pk = A.calls.filter(c => c.kind === 'picks').map(c => c.body.model);
-    check('…Haiku turned the picks down (a 400): asked once more on the reading\'s own model — the reading keeps its picks', pk.join() === 'claude-haiku-5-5,claude-sonnet-5-5' && r.pred.team_picks.length === 1 && !r.pred.picksError && !r.pred.pmodel, { pk, err: r.pred.picksError });
+    check('…Haiku turned the picks down (a 400): asked once more on the reading\'s own model — the reading keeps its picks', pk.join() === `claude-haiku-5-5,${S56}` && r.pred.team_picks.length === 1 && !r.pred.picksError && !r.pred.pmodel, { pk, err: r.pred.picksError });
     check('…and 🔧 says so ("The picks step went to the reading\'s own model")', kinds(A.S).includes('The picks step went to the reading\'s own model'), kinds(A.S)); }
   { const A = tab({ saverDefault: true, claude: (k, b) => (k === 'picks' && b.model === 'claude-haiku-5-5' ? { __sse: sse('Sorry — no picks here.', b.model) } : k === 'picks' ? PICKS : READ) });
     const r = await A.S.askClaude('BRIEFING', 'LINES', 'LOGS', false, 'nba', () => {}, [], null, [], null, deepPlan());
     const pk = A.calls.filter(c => c.kind === 'picks').map(c => c.body.model);
-    check('…Haiku answered with words, not picks: the same — the reading\'s model makes them', pk[0] === 'claude-haiku-5-5' && pk[pk.length - 1] === 'claude-sonnet-5-5' && r.pred.team_picks.length === 1 && !r.pred.picksError, { pk, err: r.pred.picksError }); }
+    check('…Haiku answered with words, not picks: the same — the reading\'s model makes them', pk[0] === 'claude-haiku-5-5' && pk[pk.length - 1] === S56 && r.pred.team_picks.length === 1 && !r.pred.picksError, { pk, err: r.pred.picksError }); }
   { const A = tab({ saverDefault: true, claude: (k, b) => (k === 'picks' && b.model === 'claude-haiku-5-5' ? { note: 'nothing to pick' } : k === 'picks' ? PICKS : READ) });
     const r = await A.S.askClaude('BRIEFING', 'LINES', 'LOGS', false, 'nba', () => {}, [], null, [], null, deepPlan());
     const pk = A.calls.filter(c => c.kind === 'picks').map(c => c.body.model);
-    check('…Haiku answered an object with no team_picks / player_props: the same', pk[0] === 'claude-haiku-5-5' && pk[pk.length - 1] === 'claude-sonnet-5-5' && r.pred.team_picks.length === 1, { pk }); }
+    check('…Haiku answered an object with no team_picks / player_props: the same', pk[0] === 'claude-haiku-5-5' && pk[pk.length - 1] === S56 && r.pred.team_picks.length === 1, { pk }); }
   { const A = tab({ saverDefault: true, settings: { model: 'claude-haiku-5-5' } });
     await A.S.askClaude('BRIEFING', 'LINES', 'LOGS', false, 'nba', () => {}, [], null, [], null, deepPlan());
     check('…your model is Haiku already: every step on Haiku, one picks call', A.calls.every(c => c.body.model === 'claude-haiku-5-5') && A.calls.filter(c => c.kind === 'picks').length === 1); }
@@ -182,7 +183,7 @@ P.push((async () => {
     const r1 = await R.one(), s1 = R.st[R.key], post = R.batch[0];
     check('§7 a finished game\'s review with the saver: sent as a batch of one — no straight call, nothing graded yet', r1 === false && R.direct === 0 && post && post.method === 'POST' && post.url === 'https://api.anthropic.com/v1/messages/batches' && !s1.graded, { r1, direct: R.direct, batch: R.batch.map(b => b.method + ' ' + b.url) });
     const p = post && post.data.requests[0].params;
-    check('…the same review request: its model, 12000 tokens, the review\'s instructions and schema — not streamed', !!p && p.model === 'claude-sonnet-5-5' && p.max_tokens === 12000 && p.system === R.S.GRADE_SYSTEM && JSON.stringify(p.output_config.format.schema) === JSON.stringify(R.S.GRADE_SCHEMA) && !('stream' in p) && /IND|Pacers/.test(p.messages[0].content), p && Object.keys(p));
+    check('…the same review request: its model, its room (1.80.0: 24000 on the versions that think within it, 12000 before), the review\'s instructions and schema — not streamed', !!p && p.model === S56 && p.max_tokens === 24000 && p.system === R.S.GRADE_SYSTEM && JSON.stringify(p.output_config.format.schema) === JSON.stringify(R.S.GRADE_SCHEMA) && !('stream' in p) && /IND|Pacers/.test(p.messages[0].content), p && Object.keys(p));
     check('…the reading keeps the batch to fetch it — its id, its custom id, the key\'s print (never the key) — and looks again in about 4 minutes', !!s1.rvb && s1.rvb.id === 'msgbatch_01abc' && s1.rvb.cid === post.data.requests[0].custom_id && s1.rvb.kp === R.S.keyPrint('sk-ant-test-111') && !/sk-ant/.test(JSON.stringify(s1)) && s1.retryAt - Date.now() > 3 * 60000 && s1.retryAt - Date.now() <= 4 * 60000 + 1000, s1.rvb);
     const nReal = R.real.length;
     const r2 = await R.one(), s2 = R.st[R.key];
@@ -294,7 +295,7 @@ P.push((async () => {
   { const A = tab({ saverDefault: true, claude: (k, b) => (k === 'picks' && b.model === 'claude-haiku-5-5' ? { team_picks: [], player_props: [] } : k === 'picks' ? PICKS : READ) });
     const r = await A.S.askClaude('BRIEFING', 'LINES', 'LOGS', false, 'nba', () => {}, [], null, [], null, deepPlan());
     const pk = A.calls.filter(c => c.kind === 'picks').map(c => c.body.model);
-    check('§9 (review 9) Haiku sent back empty lists: no picks — the reading\'s model makes them', pk[0] === 'claude-haiku-5-5' && pk[pk.length - 1] === 'claude-sonnet-5-5' && r.pred.team_picks.length === 1, { pk }); }
+    check('§9 (review 9) Haiku sent back empty lists: no picks — the reading\'s model makes them', pk[0] === 'claude-haiku-5-5' && pk[pk.length - 1] === S56 && r.pred.team_picks.length === 1, { pk }); }
   { const run = async cut => { let n = 0; const A = tab({ saverDefault: true, claude: (k, b) => (k === 'picks' && b.model === 'claude-haiku-5-5' ? (n++ === 0 && cut ? { __sse: sseCut('{"team_picks":[', b.model, 1000000) } : { __status: 400, __message: 'invalid request' }) : k === 'picks' ? PICKS : READ) });
       return A.S.askClaude('BRIEFING', 'LINES', 'LOGS', false, 'nba', () => {}, [], null, [], null, deepPlan()); };
     const a = await run(true), b = await run(false);
@@ -308,7 +309,7 @@ P.push((async () => {
 // 2. a batch looked at with a GET to Anthropic: allowed, and said
 { const S = L0(['netOk', 'netWords']);
   const t = { 'GET web.realapp.com': 9, 'POST api.anthropic.com': 3, 'GET api.anthropic.com': 2 };
-  check('§9 (review 2) the 🔧 report and 📈: a GET to Anthropic (a batch looked at) is allowed — not "something other than…"', S.netOk && S.netOk(t) === true && S.netOk({ 'GET evil.example.com': 1 }) === false && /batch\) GET only to Anthropic/.test(S.netWords(t)) && /^GET only to Real, POST only to Anthropic/.test(S.netWords({ 'POST api.anthropic.com': 1 })), S.netWords && [S.netWords(t), S.netWords({ 'POST api.anthropic.com': 1 })]); }
+  check('§9 (review 2) the 🔧 report and 📈: a GET to Anthropic (a batch looked at) is allowed — not "something other than…"', S.netOk && S.netOk(t) === true && S.netOk({ 'GET evil.example.com': 1 }) === false && /batch, and once a day its list of models\) GET only to Anthropic/.test(S.netWords(t)) && /^GET only to Real, POST only to Anthropic/.test(S.netWords({ 'POST api.anthropic.com': 1 })), S.netWords && [S.netWords(t), S.netWords({ 'POST api.anthropic.com': 1 })]); }
 // 11. tests with no settings stored run with the saver off, as the harness says
 { const a = L0(['settings', 'saverOn'], {}), b = L0(['settings', 'saverOn'], {}, { saver: true });
   check('§9 (review 11) the test harness: no settings stored at all → the saver off; opts.saver → on, as the user gets it', a.saverOn && a.saverOn() === false && b.saverOn() === true, [a.saverOn && a.saverOn(), b.saverOn && b.saverOn()]); }
