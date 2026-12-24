@@ -56161,7 +56161,7 @@ Answer with the JSON object described by the response format.`;
    * pointer, on a phone the game in play shows one number, the top line's chance now. A tap opens or folds the panel. No request, nothing
    * stored; the words of a ★ line stay in .nolog elements. */
   const IC_ROOM = 44, IC_GRACE = 2000, IC_LOST_N = 3, IC_LOST_MS = 60000, IC_TOP_MS = 3000;
-  let icHost = null, icRoot = null, icOn = false, icOff = false, icLost = [], icT0 = 0, icMain = '', icSig = '', icDrawn = '', icReady = '', icList = null, icTop = { k: '', at: 0, v: null }, icWatch = null, icMo = null, icAt = 0, icWas = '';
+  let icSgn = null, icHost = null, icRoot = null, icOn = false, icOff = false, icLost = [], icT0 = 0, icMain = '', icSig = '', icDrawn = '', icReady = '', icList = null, icTop = { k: '', at: 0, v: null }, icWatch = null, icMo = null, icAt = 0, icWas = '';
   const icAl = new Map(), icTold = new Set(), icNew = new Map(); let icNews = [], icWasOn = false; // (icNew: what was told while it was folded, id → { w: its words, lab: the game's, al: an alert }; icNews: the same once he has opened the panel, icNewsDraw)
   const IC_CSS = `:host{all:initial;display:block;flex:none}.b{all:unset;box-sizing:border-box;position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:44px;border-radius:8px;cursor:pointer;touch-action:manipulation;color:var(--ink);--gap:var(--bg)}.b.on{color:var(--main)}@media(hover:hover){.b:hover{background:var(--line);--gap:var(--line)}}${TAP_CSS}.b:focus-visible{outline:2px solid var(--main);outline-offset:-2px}
     svg{display:block}.r{position:absolute;left:50%;top:5px;margin-left:-17px}.d{position:absolute;top:9px;left:25px;width:8px;height:8px;border-radius:50%;background:var(--main);box-shadow:0 0 0 2px var(--gap)}.d.lv{background:#34d17a}.d.al{background:#f4c044}
@@ -56288,6 +56288,7 @@ Answer with the JSON object described by the response format.`;
     try {
       if (document.hidden) return;
       if (!host) { if (icOn) icLook(); return; }
+      if (view.open && phoneHomeNow()) { const c = canRead(), w = icSgn; icSgn = c; if (c && w === false) render(); } else icSgn = null; // (1.83.9: the page with no game, opened before Real had signed the tab in: drawn again the moment it has — until then nothing drew it, and "Real hasn't signed this page in yet" stood there till the next tap)
       const m = phoneIs ? null : document.getElementById('realmain'), row = m && m.parentElement;
       if (row && row !== icWatch && typeof MutationObserver === 'function') { if (icMo) icMo.disconnect(); icMo = new MutationObserver(() => icLook()); icMo.observe(row, { childList: true }); icWatch = row; }
       icLook();
