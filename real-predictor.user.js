@@ -48518,11 +48518,12 @@ Answer with the JSON object described by the response format.`;
     return { open: !!view.open, w: MV_W.indexOf(nvPlace()), k: g ? `game|${cur.key || ''}` : one ? `sx|${q.sel.k}|${q.sel.sp}|${q.sel.id}` : p === 'sx' && q.mode === 'saved' ? 'sx|saved' : p, dep: g || (p === 'sx' && !one && q.mode !== 'saved') || p === `multi|${MULTI_HOME}` ? 0 : p === 'sx' ? Math.max(1, (q.back2 || []).length + (one ? 1 : 0)) : p === 'pick' || /^multi/.test(p) ? 1 : 9, tab: on ? on.textContent : '', hm: p === 'sx' && hmShown(), gm: !!(view.gm || view.slotsOpen), cal: !!(q && q.cal), one: !!one };
   }
   const mvTog = t => `[data-act="${t.dataset.act}"]${['k', 'v', 'g', 'i'].filter(k => t.dataset[k] != null).map(k => `[data-${k}="${CSS_ESC(t.dataset[k])}"]`).join('')}[aria-expanded="true"]`, CSS_ESC = x => String(x).replace(/["\\]/g, '\\$&');
+  const mvTxt = e => String(e.innerText || '').replace(/\s+/g, ''); // (what can be seen of it: the page holds words the look has folded away)
   function mvWas(t) {
     if (!MV_ON || !ui || !ui.body || typeof ui.body.animate !== 'function' || !root) return null;
     try {
       const w = mvAt(), B = ui.body, u = ui.nv && ui.nv.querySelector('.nvw.on'), o = t && t.parentElement && [...t.parentElement.children].find(e => e !== t && e.dataset.act === t.dataset.act && e.matches('.on,[aria-pressed="true"]')); w.at = Date.now(); if (t && t.dataset.act === 'tile') w.tile = 1; if (u) w.u = [u.offsetLeft + u.offsetWidth / 2, u.offsetWidth - 24];
-      if (o) w.dx = t.getBoundingClientRect().left < o.getBoundingClientRect().left ? -12 : 12; if (t && B.contains(t)) { w.i = [...B.children].findIndex(e => e.contains(t)); const s = t.closest('[data-hmp]'); if (s) w.hs = s.dataset.hmp; if (t.getAttribute('aria-expanded') === 'false') { w.tog = mvTog(t); w.txt = B.textContent; } } else w.i = -1;
+      if (o) w.dx = t.getBoundingClientRect().left < o.getBoundingClientRect().left ? -12 : 12; if (t && B.contains(t)) { w.i = [...B.children].findIndex(e => e.contains(t)); const s = t.closest('[data-hmp]'); if (s) w.hs = s.dataset.hmp; if (t.getAttribute('aria-expanded') === 'false') { w.tog = mvTog(t); w.txt = mvTxt(B); } } else w.i = -1;
       if (w.hm) w.sec = new Map([...B.querySelectorAll('[data-hmp]')].map(e => [e.dataset.hmp, e.innerHTML.length + (e.textContent || '')])); if (w.one) { w.ch = mvCh(); w.nm = mvNums(); } return w;
     } catch { return null; }
   }
@@ -48539,8 +48540,8 @@ Answer with the JSON object described by the response format.`;
       } else if (n.gm && !w.gm) { stop(); const m = [ui.gl, ui.lksw && ui.lksw.querySelector('.rds')].find(e => e && e.offsetHeight); mvGo(m, { transform: 'scale(.94)', opacity: 0 }, 140, 0, MV_OUT, m === ui.gl ? '0 0' : '100% 0'); mvGo(ui.gmx, { opacity: 0 }, 140); }
       else if (n.cal && !w.cal && ui.sk) { stop(); mvGo(ui.sk.querySelector('.sdc'), phoneIs ? { transform: 'translateY(100%)' } : { transform: 'translateX(24px)', opacity: 0 }, phoneIs ? 240 : 220); mvGo(ui.sk.querySelector('.sdk'), { opacity: 0 }, 200); }
       else if (w.tog) { // (a fold: only what wasn't on the page before)
-        let e = B.querySelector(w.tog); for (let i = 0; e && i < 4 && !e.nextElementSibling && e.parentElement !== B; i++) e = e.parentElement; const L = []; for (e = e && e.nextElementSibling; e; e = e.nextElementSibling) L.push(e);
-        for (const x of seen(L, 12)) { const s = (x.textContent || '').trim(); if (s && !w.txt.includes(s)) mvGo(x, { transform: 'translateY(-6px)', opacity: 0 }, 160); }
+        let e = B.querySelector(w.tog), L = []; for (; e && e !== B && !L.length; e = e.parentElement) { const S = []; for (let x = e.nextElementSibling; x; x = x.nextElementSibling) S.push(x); L = seen(S, 12).filter(x => { const y = mvTxt(x); return y && !w.txt.includes(y); }); }
+        for (const x of L) mvGo(x, { transform: 'translateY(-6px)', opacity: 0 }, 160);
       } else if (n.tab !== w.tab) { stop(); if (n.one) for (const e of seen([...B.querySelectorAll('[data-sxp]')].filter(x => x.dataset.sxp !== 'hd' && !x.querySelector('[data-sxp],.sxpv')), 9)) mvGo(e, { transform: `translateX(${w.dx || 12}px)`, opacity: 0.4 }, 160); else if (w.i >= 0) for (const e of seen([...B.children].slice(w.i + 1), 14)) mvGo(e, { transform: `translateX(${w.dx || 12}px)`, opacity: 0.4 }, 160); }
       else if (n.hm && w.hs) { if (w.dx) for (const e of seen([...B.querySelectorAll('[data-hmp]')].filter(x => x.dataset.hmp !== w.hs && w.sec.get(x.dataset.hmp) !== x.innerHTML.length + (x.textContent || '')), 8)) mvGo(e, { transform: `translateX(${w.dx}px)`, opacity: 0.4 }, 160); }
       else if (w.tile) mvGo(B.querySelector('.headline>.tile:not(.lkoff)'), { transform: w.dx ? `translateX(${w.dx}px)` : 'translateY(-6px)', opacity: w.dx ? 0.4 : 0 }, 160);
