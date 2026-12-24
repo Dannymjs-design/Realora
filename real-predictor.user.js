@@ -17204,6 +17204,8 @@ Answer with the JSON object described by the response format.`;
       v.n++; if (wp) { if (wp.result === 'win') v.ww++; else v.wl++; }
       if (sc && !sc.live && Number.isFinite(+sc.eTot)) { v.tn++; v.tot += Math.abs(+sc.eTot); }
       v.sw += shown.wins; v.sl += shown.losses;
+      // (v12sav) …and by the model that made it — a record only, for 📈: nothing is corrected by it and Claude is never told
+      if (MODEL_RE.test(String(saved.model || ''))) { const b = ((L.byModel ||= {})[saved.model] ||= { n: 0, ww: 0, wl: 0, tn: 0, tot: 0 }); b.n++; if (wp) { if (wp.result === 'win') b.ww++; else b.wl++; } if (sc && !sc.live && Number.isFinite(+sc.eTot)) { b.tn++; b.tot += Math.abs(+sc.eTot); } }
     }
     if (saved && saved.op2 && saved.op2.w && !saved.op2.skip && kind === 'pre') { // (1.58: how picks did when the second opinion left them standing and when it didn't — a record only)
       const O = (L.op2 ||= { n: 0, hold: { w: 0, l: 0 }, weak: { w: 0, l: 0 }, wa: { w: 0, l: 0 }, wd: { w: 0, l: 0 } }); O.n++;
@@ -17308,6 +17310,12 @@ Answer with the JSON object described by the response format.`;
     if (!on || !off || !(on.n >= 5) || !(off.n >= 5)) return '';
     const one = (m, name) => `${name} (${m.n}): ` + ([m.ww + m.wl ? `winner right ${m.ww} of ${m.ww + m.wl}` : '', m.tn ? `total missed by ${(m.tot / m.tn).toFixed(1)} on average` : '', m.sw + m.sl ? `picks shown ${m.sw}-${m.sl} (${pct(m.sw, m.sw + m.sl)}%)` : ''].filter(Boolean).join(', ') || 'nothing graded yet');
     return `${one(on, 'Pre-game readings with the cost saver')} · ${one(off, 'without')}`;
+  }
+  /** (v12sav) "By model — Sonnet 5.6 (9): winner right 6 of 9, total missed by 11.2 on average · Sonnet 5.5 (31): …" — once two versions have pre-game readings graded. */
+  function byModelLine(L) {
+    const B = Object.entries((L && L.byModel) || {}).filter(([id, m]) => MODEL_RE.test(id) && m && m.n > 0); if (B.length < 2) return '';
+    B.sort(([a, x], [b, y]) => MODEL_KINDS.indexOf(kindOf(a)) - MODEL_KINDS.indexOf(kindOf(b)) || byVer(a, b) || y.n - x.n);
+    return `Pre-game readings by model — ${B.map(([id, m]) => `${modelName(id)} (${m.n}): ${[m.ww + m.wl ? `winner right ${m.ww} of ${m.ww + m.wl}` : '', m.tn ? `total missed by ${(m.tot / m.tn).toFixed(1)} on average` : ''].filter(Boolean).join(', ') || 'nothing to count yet'}`).join(' · ')}`;
   }
   function byModeLine(L) {
     const B = L && L.byMode, d = B && B.deep, s = B && B.std;
@@ -45860,6 +45868,7 @@ Answer with the JSON object described by the response format.`;
         sh.w + sh.l ? `<div class="why" style="margin-top:6px"><b>Picks the panel showed: ${sh.w}-${sh.l} (${pct(sh.w, sh.w + sh.l)}%)</b></div>` : '',
         (bm => (bm ? `<div class="why">${esc(bm)}</div>` : ''))(byModeLine(L)),
         (bm => (bm ? `<div class="why">${esc(bm)}</div>` : ''))(bySaverLine(L)),
+        (bm => (bm ? `<div class="why">${esc(bm)}</div>` : ''))(byModelLine(L)),
         (el => (el ? `<div class="why">${esc(el)}</div>` : ''))(evLine(L)),
         (ol => (ol ? `<div class="why">${esc(ol)}</div>` : ''))(op2Line(L)),
         pre?.n ? `<div class="why">Score misses before the game (${pre.n}): total ${signed1(pre.totB / pre.n)} avg, typical ±${Math.sqrt(pre.tot / pre.n).toFixed(1)} · margin typical ±${Math.sqrt(pre.mar / pre.n).toFixed(1)}${sdNow && sdPrior ? ` → safer total lines use ±${sdNow.toFixed(1)} (started at ±${sdPrior})` : ''}</div>` : '',
