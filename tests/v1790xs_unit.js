@@ -145,7 +145,7 @@ T('§6 a tab that followed the game from the tip shows the measured range at the
     return [near(a.sd / (12 * Math.SQRT1_2), 1.27, 0.04) && near(a.sd / b.sd, 1.27, 0.04) && p.sd === p0.sd && p.prep === p0.prep, { now: r3(a.sd), was: r3(b.sd), pre: r3(p.sd) }]; });
   T('§7 a starter\'s card, "from here: N% that a side leads by 15+ after the 3rd": the measured spread at the clock now (NBA, the reading 112–114, HOM up 10 with 6:00 left in the 2nd: 31 % → 35 %)', () => {
     const g = game('nba', 1800, 40, 50), r = recOf('nba', 112, 114), box = Array.from({ length: 10 }, (_, i) => ({ id: 900 + i, sport: 'nba', playerId: i + 1, teamId: i < 5 ? 30 : 18, position: 'G', started: 1, minutes: 17, seconds: 0, gameStatus: 'inprogress', dateTime: DT, didNotPlay: false, player: { id: i + 1, sport: 'nba', teamId: i < 5 ? 30 : 18, firstName: 'Pat', lastName: `Low${'abcdefghij'[i]}` }, statValues: [{ label: 'min', value: '17:00' }, { label: 'pts', value: '9' }, { label: 'fg', value: '4/9' }] })), say = X => { put(X, 'nba', g, r); X.cur.liveBox = box; const m = /(\d+)% that a side leads by 15\+/.exec(String(X.hbBlowHtml({ player: 'Pat Lowh', market: 'Points', pick: 'over', line: 15.5, team: 'HOM' }, r, g, 'nba')).replace(/<[^>]+>/g, '')); return m ? +m[1] : null; };
-    const a = say(S), b = say(O); return [a > 0 && b > 0 && a > b, { now: a, was: b }]; });
+    const a = say(S), b = say(O); return [has(SRC, 'BLOW_K') ? a > 0 && a === b : a > 0 && b > 0 && a > b, { now: a, was: b }]; }); // (1.84.0: that card has a measured spread of its own at the three-quarter mark — BLOW_K, tests/v1840b_unit.js —, not this factor's: with it off the card says the same)
 }
 
 // ── §8 the source ──

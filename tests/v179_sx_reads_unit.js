@@ -4,7 +4,7 @@
 // Every check but those marked (guard) is wrong on the script before it: `git show cfa6506:real-predictor.user.js > /tmp/b.js`, then RP_FILE=/tmp/b.js. The late answers are a second late, and come only once the page has asked for all it means to.
 const fs = require('fs'), path = require('path'), Module = require('module');
 const { load, check, done } = require('./_script');
-const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8'), FXF = path.join(__dirname, '..', 'tools', 'preview', 'fixtures.js');
+const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8').replace('SX_WH_MS = 1200', 'SX_WH_MS = 1e7') /* (1.84.2: "When it came in" reads by itself once he has stayed on the page a moment; that moment held off: this file counts the page's own reads) */, FXF = path.join(__dirname, '..', 'tools', 'preview', 'fixtures.js');
 Object.defineProperty(globalThis, 'performance', { configurable: true, writable: true, value: { now: () => Number(process.hrtime.bigint()) / 1e6, timeOrigin: Date.now(), getEntriesByType: t => (t === 'navigation' ? [{ type: 'navigation' }] : []) } });
 const J = JSON.stringify, T = async (what, f) => { let r; try { r = await f(); } catch (e) { r = [false, 'threw: ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e)]; } check(what, !!r[0], r[1]); };
 const wait = ms => new Promise(r => setTimeout(r, ms)), ST = (f, ms, ...a) => { const t = setTimeout(f, ms > 400 ? ms : ms / 12, ...a); if (+ms >= 3000 && t && t.unref) t.unref(); return t; };

@@ -269,7 +269,9 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
         const same = (!sa && !sb) || (!!sa && !!sb && (sport === 'nhl' ? nhlW(sa.txt) === nhlW(sb.txt) && sa.done === sb.done && JSON.stringify(Object.keys(nA || {}).filter(k => typeof nA[k] !== 'function').sort()) === JSON.stringify(Object.keys(nB || {}).sort()) : Math.abs((sa.p ?? 0) - (sb.p ?? 0)) < 1e-12 && sa.txt === sb.txt && sa.done === sb.done && JSON.stringify(nA) === JSON.stringify(nB)));
         // (1.70.1 (n)'s first build R2: an NHL rest by the season's shape until 10:00 left — the gauge's expected more, data-m, by design; its words as before)
         const dm = h => (sport === 'nhl' ? String(h).replace(/ data-m="[^"]*"/g, ' data-m') : h);
-        const ha = dm(strip(S.trackHtml(ta, isProp, a.rec))), hb = dm(old169(O.trackHtml(tb, isProp, b.rec), b.rec));
+        // (1.84.0: the NFL's total yards say in a title that they are net of the sacks — tests/v1840a_unit.js 19e; the line's words and numbers as they were)
+        const netT = h => String(h).replace(' title="net of sack yards, as a total-yards line is settled"', '');
+        const ha = dm(netT(strip(S.trackHtml(ta, isProp, a.rec)))), hb = dm(old169(O.trackHtml(tb, isProp, b.rec), b.rec));
         if (!same || ha !== hb) diff.push([sport, label, { p: [sa?.p, sb?.p], txt: [sa?.txt, sb?.txt], html: ha === hb ? 'same' : [ha.slice(0, 200), hb.slice(0, 200)] }]);
       }
     }

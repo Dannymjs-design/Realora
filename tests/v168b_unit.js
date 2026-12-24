@@ -277,7 +277,8 @@ const put = (S, rec, slot = 'pre') => { S.cur.preds = { pre: null, live: null, h
   const recC = rec0({}, { away: 112, home: 114 }); put(S, recC);
   T('…nothing for a game read as close (under 25%)', () => { const s = say(PP('Kai Starr', 'Points', 'over', 21.5), recC); return [s === '', s]; });
   put(S, recB); setGame(S, game(2, 6, 0, 44, 56));
-  const pLive = (SS, R) => { const L = (() => { try { return SS.liveBase(R, SS.cur.game); } catch { return null; } })(); const m = L ? L.h - L.a + (L.rh - L.ra) * ((L.fNow - 0.25) / L.fNow) : NaN, s = L ? (s5 / Math.SQRT1_2) * Math.sqrt(L.fNow - 0.25) * (typeof SS.marSpreadK === 'function' ? SS.marSpreadK('nba', L.fNow) : 1) /* (1.79.0 XS: in play the margin at its measured spread, as the cards price it) */ : NaN; return b => 1 - phi((b - 0.5 - m) / s) + phi((-b + 0.5 - m) / s); };
+  const BLOW = /\n {2}const BLOW_K = /.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')); // (1.84.0)
+  const pLive = (SS, R) => { const L = (() => { try { return SS.liveBase(R, SS.cur.game); } catch { return null; } })(); const m = L ? L.h - L.a + (L.rh - L.ra) * ((L.fNow - 0.25) / L.fNow) : NaN, s = L ? (s5 / Math.SQRT1_2) * Math.sqrt(L.fNow - 0.25) * (BLOW ? 1 + 0.4 * Math.min(1, (1 - L.fNow) / 0.125) : typeof SS.marSpreadK === 'function' ? SS.marSpreadK('nba', L.fNow) : 1) /* (1.79.0 XS: in play the margin at its measured spread, as the cards price it; 1.84.0: at the spread measured at the three-quarter mark, SCORING MODEL's own "from here" — 1.4 in the NBA, in over the first eighth) */ : NaN; return b => 1 - phi((b - 0.5 - m) / s) + phi((-b + 0.5 - m) / s); };
   const pL = pLive(S, recB);
   T('…in play from here, liveBase\'s rests: "From here: N% that a side leads by 15+ after the 3rd (20+: M%) — …"', () => { const s = say(PP('Kai Starr', 'Points', 'over', 21.5)); return [s === `From here: ${Math.round(100 * pL(15))}% that a side leads by 15+ after the 3rd (20+: ${Math.round(100 * pL(20))}%) — in a rout the starters sit` && pL(15) < 0.97, `${s} | expected ${Math.round(100 * pL(15))}`]; });
   T('…in play only for a starter (Real\'s box)', () => { const s = say(PP('Dex Vale', 'Points', 'over', 6.5)); return [s === '', s]; });
@@ -290,9 +291,10 @@ const put = (S, rec, slot = 'pre') => { S.cur.preds = { pre: null, live: null, h
   const S2 = mk(), pre = rec0({}, { away: 104, home: 118 }), liv = { ...rec0({}, { away: 88, home: 122 }), at: Date.now() - 600e3, kind: 'live', frac: 20 / 48, fracRaw: 20 / 48, live: { away: 52, home: 82, period: '3', pnum: 3 } };
   setGame(S2, game(3, 6, 0, 54, 86)); S2.cur.preds = { pre, live: liv, half: null, live2: null }; S2.cur.data = pre;
   T('(review) a rout already on the board (HOM up 32, the newest reading made at +30): nothing — the line would say what has happened', () => { const s = say(PP('Kai Starr', 'Points', 'over', 21.5), pre, S2); return [s === '', s]; });
-  const S3 = mk(), rB = rec0({}, { away: 85, home: 140 }); put(S3, rB); setGame(S3, game(2, 3, 0, 36, 50));
+  const S3 = mk(), rB = rec0({}, { away: 80, home: 145 }); // (1.84.0: a wider spread — 85-140 was 97%+, is 96%)
+  put(S3, rB); setGame(S3, game(2, 3, 0, 36, 50));
   const p3 = pLive(S3, rB)(15);
-  T('(review) up 14 with a 55-point game read: 97%+ from here — nothing (all but sure: the lines and the badge say it)', () => { const s = say(PP('Kai Starr', 'Points', 'over', 21.5), rB, S3); return [p3 >= 0.97 && s === '', `${s} | p15 ${p3.toFixed(3)}`]; });
+  T('(review) up 14 with a 65-point game read: 97%+ from here — nothing (all but sure: the lines and the badge say it)', () => { const s = say(PP('Kai Starr', 'Points', 'over', 21.5), rB, S3); return [p3 >= 0.97 && s === '', `${s} | p15 ${p3.toFixed(3)}`]; });
   const SC = mk(), recN = { ...rec0({}, { away: 60, home: 78 }), sport: 'ncaam' }; put(SC, recN); setGame(SC, { ...sched(), sport: 'ncaam' }, { sport: 'ncaam', key: `ncaam:${GID}` });
   T('…men\'s college says "with 10 minutes left"', () => { let s = ''; try { s = txt(SC.hbBlowHtml(PP('Kai Starr', 'Points', 'over', 21.5), recN, SC.cur.game, 'ncaam')); } catch (e) { s = `threw ${e.message}`; } return [/^One-sided game: \d+% that a side leads by 15\+ with 10 minutes left/.test(s), s]; });
 }

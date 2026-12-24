@@ -131,6 +131,7 @@ const watch = o => new Proxy(o, { get(t, k) { if (typeof k === 'string' && ODDS.
     check('…each line placed in the game: "[period 2, 30 min after the start]"', /\[period 2, 30 min after the start\] Allen just limped off/.test(chatPart), chatPart.slice(0, 300));
     const g = st[key].graded, p1 = g?.picks?.find(p => p.ref === 'P1');
     check('ask 19: a pick the review left void that Real\'s final box settles is settled by the box (Siakam 25 → won), counted — not left out', p1 && p1.result === 'win' && p1.byBox === 'void' && !p1.disputed, p1);
+    check('(1.84.0) …and the review\'s reason for its void ("unclear") isn\'t kept as what happened; a pick it could grade keeps its number', p1 && p1.actual === '' && g.picks.find(p => p.ref === 'P2')?.actual === '4', g?.picks?.map(p => [p.ref, p.result, p.actual]));
     const Lr = R.getLearn('nba');
     check('…the miss\'s chat sighting reaches the learner (one miss reviewed with the chat, one seen: INJURY)', Lr.chat?.misses === 1 && Lr.chat?.saw === 1 && Lr.chat?.kinds?.INJURY?.n === 1, Lr.chat);
     for (let i = 0; i < 4; i++) { const L2 = R.getLearn('nba'); L2.chat.misses++; L2.chat.saw++; L2.chat.kinds.INJURY.n++; st['learn:nba'] = L2; }

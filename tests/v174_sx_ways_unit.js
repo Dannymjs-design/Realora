@@ -6,7 +6,7 @@
 // never the file stop).
 const { load, check, done } = require('./_script');
 const fs = require('fs'), path = require('path');
-const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8');
+const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8').replace('SX_WH_MS = 1200', 'SX_WH_MS = 1e7') /* (1.84.2: "When it came in" reads by itself once he has stayed on the page a moment; that moment held off: this file counts the page's own reads) */;
 const SRC1 = SRC.replace('const hmShown = () => !!(', 'const hmShown = () => false && !!('); // (1.81.0: 🔍 opens on the main screen — tests/v180_home_page_unit.js —; these checks are of the search's own first page, which a tap in the field brings)
 const wait = ms => new Promise(r => setTimeout(r, ms)), J = JSON.stringify, clone = x => JSON.parse(J(x));
 const ST = (f, ms, ...a) => { const t = setTimeout(f, ms, ...a); if (+ms >= 3000 && t && t.unref) t.unref(); return t; };

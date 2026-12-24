@@ -1,7 +1,7 @@
 const s=require('fs').readFileSync(require('path').join(__dirname,'..','real-predictor.user.js'),'utf8');
 const line=re=>{const m=s.match(re); if(!m) throw new Error('missing '+re); return m[0];};
 const block=(a,b)=>{const i=s.indexOf(a), j=s.indexOf(b,i); if(i<0||j<0) throw new Error('block '+a); return s.slice(i,j);};
-const code=[line(/  const phi = [^\n]*\n/), block('  const numIn = x => {','  /** How much of the game is still to play'), line(/  const COUNT_STAT = [^\n]*\n/),
+const code=[line(/  const phi = [^\n]*\n/), block('  const numIn = x => {','  /** How much of the game is still to play'), line(/  const COUNT_STAT = [^\n]*\n/), line(/  const DD_NEED = [^\n]*\n/), /* (1.84.0: propChance reads a double-double's projection as its chance) */
   block('  /** The chance a prop wins if its own projection is right','  /** Confidence correction from the track record'), 'return {checkProps,propChance};'].join('\n');
 const {checkProps}=new Function(code)();
 const P=[{player:'Facundo Medina',market:'Passes (live)',line:'55.5',pick:'over',projection:48,at0:40,range_low:42,range_high:55,confidence:89,alt_line:'Over 49.5',alt_confidence:95},

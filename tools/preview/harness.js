@@ -211,7 +211,7 @@ const inRoot = (page, fn, arg) => page.evaluate(([f, a]) => { const r = document
 const text = page => inRoot(page, r => [...r.children].filter(e => e.tagName !== 'STYLE').map(e => e.innerText || '').join('\n'));
 const has = (page, sel) => inRoot(page, (r, s) => !!r.querySelector(s), sel);
 const click = (page, sel, nth = 0) => inRoot(page, (r, a) => { const b = [...r.querySelectorAll(a.sel)].filter(x => x.offsetParent || x.getClientRects().length)[a.nth] || r.querySelectorAll(a.sel)[a.nth]; if (b) { b.click(); return true; } return false; }, { sel, nth });
-const clickText = (page, sel, re) => inRoot(page, (r, a) => { const rx = new RegExp(a.re); const b = [...r.querySelectorAll(a.sel)].find(x => rx.test((x.innerText || x.textContent || '').trim())); if (b) { b.click(); return true; } return false; }, { sel, re: re.source });
+const clickText = (page, sel, re) => inRoot(page, (r, a) => { const rx = new RegExp(a.re); const L = [...r.querySelectorAll(a.sel)], b = L.find(x => rx.test((x.innerText || x.textContent || '').trim())) || L.find(x => x.title && rx.test(x.title)) /* (1.84.2: 1.83.6's search page says a face's last name; the whole name is its title) */; if (b) { b.click(); return true; } return false; }, { sel, re: re.source });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (f, ms = 30000, step = 300) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await f()) return true; } catch { /* the page between draws */ } await sleep(step); } return false; };
 
