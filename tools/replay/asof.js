@@ -18,12 +18,14 @@
 //   (statValues arrays, Real's shape) or null when the backfill doesn't hold its stats.
 // LEAK RULE: a row with a real start is kept only when at < the game's start; a row with a date only when its date is at least one
 //   ET day before the game's ET day (a same-day double-header is dropped rather than risked). The game itself is never a row.
+// SHUT GAMES (held.js): asked about one — game(), rows(), and what stands on them — it throws, unless --rule=<file> names a written rule that covers it. As a
+//   row of a later, open game's past it stays: what was known then.
 // Year of a dateLabel: a schedule's items run in date order; the year steps up where the month falls back; the offset is fixed by any
 //   item whose gameId is in the day lists (its ET day), else by the sport's rule (basketball's season label is the end year — Nov 2026 is
 //   season 2027 —; the NHL, football and soccer's is the start year), and a last season's file is one year before this season's.
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
-const { bf: bf0 } = require('./work'); // (WORK/bf — the data stays outside the repository)
+const { bf: bf0 } = require('./work'), HELD = require('./held').here(); // (WORK/bf — the data stays outside the repository)
 const rdGz = f => { try { return JSON.parse(zlib.gunzipSync(fs.readFileSync(f)).toString('utf8')); } catch { return null; } };
 const MON = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
 const END_YEAR = new Set(['nba', 'wnba', 'ncaam', 'ncaaw']);
@@ -71,10 +73,11 @@ function asOf(sport, opts0 = {}) {
   }
   const boxOf = (gid, tid) => { const st = rdGz(path.join(bf(), 'games', sport, `${gid}.stats.json.gz`)); const tb = st && st.gameBoxScore && st.gameBoxScore.teamBoxScores; if (!Array.isArray(tb)) return null; const us = tb.find(t => String(t.teamId) === String(tid)), them = tb.find(t => String(t.teamId) !== String(tid)); return us ? { us, them: them || null } : null; };
   /** The game (from _chosen.json or the day lists) → { id, at, a, h, s, ak, hk, conf } */
-  function game(id) { const c = chosenBy.get(String(id)); if (c) return { id: c.id, at: Date.parse(c.at), a: c.a, h: c.h, s: c.s, ak: c.ak, hk: c.hk, conf: c.conf, st: c.st, sa: c.sa, sh: c.sh }; const g = games.get(String(id)); return g ? { ...g } : null; }
+  const open = G => { const w = HELD.no(sport, { id: G.id, at: G.at }); if (w) throw new Error(`asof.js: ${sport} ${G.id} is shut — ${w}`); return G; };
+  function game(id) { const c = chosenBy.get(String(id)); if (c) return open({ id: c.id, at: Date.parse(c.at), a: c.a, h: c.h, s: c.s, ak: c.ak, hk: c.hk, conf: c.conf, st: c.st, sa: c.sa, sh: c.sh }); const g = games.get(String(id)); return g ? open({ ...g }) : null; }
   /** Each side's finished games before the game's start, oldest first (see the header for the fields). opts.prev: last season too (true). */
   function rows(tid, G, opts = {}) {
-    const start = typeof G.at === 'number' ? G.at : Date.parse(G.at), startDay = etDay(start), S = +G.s, out = new Map();
+    open(G); const start = typeof G.at === 'number' ? G.at : Date.parse(G.at), startDay = etDay(start), S = +G.s, out = new Map();
     const ok = r => (r.at != null ? r.at < start : r.date != null && dayMs(r.date) <= dayMs(startDay) - 86400000) && String(r.gameId) !== String(G.id);
     for (const season of opts.prev === false ? [S] : [S - 1, S]) {
       const its = dated(tid, season); if (!its) continue;
@@ -106,7 +109,7 @@ function asOf(sport, opts0 = {}) {
    *  game is missing them). */
   const xgMemo = new Map(); // (a game's final team rows, read once — a game whose stats aren't on disk yet is read again next run)
   function tableOf(conf, G) {
-    const start = typeof G.at === 'number' ? G.at : Date.parse(G.at), T = new Map();
+    open(G); const start = typeof G.at === 'number' ? G.at : Date.parse(G.at), T = new Map();
     const row = id => { const k = String(id); if (!T.has(k)) T.set(k, { id, w: 0, l: 0, t: 0, gf: 0, ga: 0, xg: 0, xgc: 0, nx: 0, n: 0 }); return T.get(k); };
     for (const g of games.values()) {
       if (g.conf !== conf || +g.s !== +G.s || !(g.at < start)) continue;

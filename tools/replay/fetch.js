@@ -16,10 +16,12 @@
 // boxes: the final boxes (/stats) alone of every final the folder's day lists name in the range — for the priors where the chosen games are a
 //   sample (soccer: a third of its finals are on disk).
 // --dry: no request and no file: what would be read, counted from what is on disk (the games of a day are known once its list is read).
+// SHUT GAMES (held.js): a shut day's list is not read and a shut final not chosen, unless --rule=<file> names a written rule that covers them. With one, day
+//   lists and boxes up to its last day may be read — what was known before —, and only the games it covers are chosen.
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 if (require.main !== module) throw new Error('tools/replay/fetch.js is a command: node tools/replay/fetch.js … (it reads Real when run)');
-const OUT = require('./work').bf(); // (WORK checked first — before puppeteer is loaded)
+const OUT = require('./work').bf(), HELD = require('./held').here().check(); // (WORK checked first — before puppeteer is loaded; then the rule, where one is given)
 const DRY = process.argv.includes('--dry'), puppeteer = DRY ? null : require('puppeteer');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // The defaults are the 2026-27 season to Dec 18 2026 (each sport's own start); --from=YYYY-MM-DD / --to=YYYY-MM-DD move every sport's range
@@ -64,7 +66,7 @@ async function get(u) {
   }
 }
 const put = (f, t) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, zlib.gzipSync(t)); };
-const has = f => fs.existsSync(f);
+const has = f => fs.existsSync(f), { etDay } = require('./held');
 const readGz = f => JSON.parse(zlib.gunzipSync(fs.readFileSync(f)).toString('utf8'));
 const days = (a, z) => { const out = []; for (let t = Date.parse(a + 'T12:00:00Z'); t <= Date.parse(z + 'T12:00:00Z'); t += 86400000) out.push(new Date(t).toISOString().slice(0, 10)); return out; };
 async function runPool(jobs) { let i = 0; await Promise.all([0, 1].map(async () => { while (i < jobs.length) { const j = jobs[i++]; try { await j(); } catch (e) { log('job: ' + e.message); } } })); }
@@ -79,8 +81,9 @@ function finalsOf(sport) {
   for (const f of fs.readdirSync(dir)) { if (!inRange(sport, f)) continue; let j; try { j = readGz(path.join(dir, f)); } catch { continue; } for (const g of (j.content && j.content.games) || []) if (g && g.sport === sport && fin(g) && g.awayTeamId != null && g.homeTeamId != null) all.set(g.id, g); }
   return [...all.values()].sort((x, y) => Date.parse(x.dateTime) - Date.parse(y.dateTime));
 }
+const heldOf = g => ({ id: g.id, at: g.dateTime }), known = (s, d) => { const z = HELD.upTo(s); return z != null && d <= z; }; // (a rule's last day in a sport: up to it a result may be read as what was known before)
 function choose(sport) {
-  const L = finalsOf(sport), n = TARGET[sport]; if (L.length <= n) return L;
+  const L = HELD.open(sport, finalsOf(sport), { get: heldOf, many: true }), n = TARGET[sport]; if (L.length <= n) return L;
   const out = []; for (let k = 0; k < n; k++) out.push(L[Math.floor((k * L.length) / n)]); return out;
 }
 const chosenRow = g => ({ id: g.id, at: g.dateTime, a: g.awayTeamId, h: g.homeTeamId, ak: g.awayTeam && g.awayTeam.key, hk: g.homeTeam && g.homeTeam.key, s: g.season, sa: g.awayTeamScore, sh: g.homeTeamScore, conf: g.conference || null, st: g.seasonType });
@@ -94,7 +97,9 @@ const schedStale = (f, newest) => fs.statSync(f).mtimeMs < newest; // (this seas
   const tick = DRY ? null : setInterval(() => log(`… ${JSON.stringify(st)}`), 60000);
   const run = async (what, jobs) => { log(`${what}: ${jobs.length} ${what === 'days' ? 'to read' : 'reads'}`); st.plan = (st.plan || 0) + jobs.length; if (!DRY) await runPool(jobs); };
   if (PHASE === 'days' || PHASE === 'all') {
-    const jobs = []; for (const s of SPORTS) for (const d of days(...RANGE[s])) { const f = path.join(OUT, 'days', s, `${d}.json.gz`); if (!has(f) || !dayDone(f, s)) jobs.push(async () => { const t = await get(`/home/${s}/day/next?cohort=0&day=${d}`); if (t) put(f, t); }); }
+    const jobs = [], shut = {}, isOpen = (s, d) => known(s, d) || !HELD.no(s, { day: d }) || ((shut[s] = shut[s] || []).push(d), false), D = SPORTS.map(s => [s, days(...RANGE[s]).filter(d => isOpen(s, d))]);
+    for (const [s, L] of Object.entries(shut)) log(`${s}: ${L.length} shut day${L.length > 1 ? 's' : ''} not read (${L[0]}${L.length > 1 ? ` … ${L[L.length - 1]}` : ''}) — ${HELD.no(s, { day: L[0] })}`); if (Object.keys(shut).length && D.every(([, L]) => !L.length)) stop('every day asked for is shut');
+    for (const [s, L] of D) for (const d of L) { const f = path.join(OUT, 'days', s, `${d}.json.gz`); if (!has(f) || !dayDone(f, s)) jobs.push(async () => { const t = await get(`/home/${s}/day/next?cohort=0&day=${d}`); if (t) put(f, t); }); }
     await run('days', jobs);
     for (const s of SPORTS) log(`${s}: ${finalsOf(s).length} finals listed`);
   }
@@ -107,7 +112,7 @@ const schedStale = (f, newest) => fs.statSync(f).mtimeMs < newest; // (this seas
   }
   if (PHASE === 'boxes') { // (the final boxes of every listed final, for the priors — named in _earlier.json, never chosen)
     const jobs = [];
-    for (const s of SPORTS) { const L = finalsOf(s), fE = path.join(OUT, 'games', s, '_earlier.json'); let E = []; try { E = JSON.parse(fs.readFileSync(fE, 'utf8')); } catch { /* none yet */ } const by = new Map(E.map(g => [String(g.id), g])); for (const g of L) if (!by.has(String(g.id))) by.set(String(g.id), chosenRow(g));
+    for (const s of SPORTS) { const L = finalsOf(s).filter(g => known(s, etDay(g.dateTime)) || !HELD.no(s, heldOf(g))), fE = path.join(OUT, 'games', s, '_earlier.json'); let E = []; try { E = JSON.parse(fs.readFileSync(fE, 'utf8')); } catch { /* none yet */ } const by = new Map(E.map(g => [String(g.id), g])); for (const g of L) if (!by.has(String(g.id))) by.set(String(g.id), chosenRow(g));
       if (!DRY) { fs.mkdirSync(path.dirname(fE), { recursive: true }); fs.writeFileSync(fE, JSON.stringify([...by.values()].sort((x, y) => Date.parse(x.at) - Date.parse(y.at)))); }
       for (const g of L) { const f = path.join(OUT, 'games', s, `${g.id}.stats.json.gz`); if (!has(f)) jobs.push(async () => { const t = await get(`/games/${g.id}/sport/${s}/stats`); if (t) put(f, t); }); } }
     await run('boxes', jobs);

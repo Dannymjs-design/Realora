@@ -7,8 +7,9 @@
 //     fidelity check and for today's games.
 // usage:
 //   node tools/replay/run2.js --sport=<s> [--set=tune|hold|all] [--file=<script copy>] [--patch=a,b] [--prior=<module.js>] [--priorFrom=<result>] [--margin]
-//        [--lines=<result>] [--step=60] [--out=<file>] [--jobs=N] [--only=id,id] [--limit=N] [--noball] [--nonhl]
+//        [--lines=<result>] [--step=60] [--out=<file>] [--jobs=N] [--only=id,id] [--limit=N] [--noball] [--nonhl] [--rule=<file>]
 //   node tools/replay/run2.js --today [--set=tune|hold|all|evtune|evvalidate] [--extra=ev/watchlog.json] [--prior=reading] [--smoke] [--file=…]
+// A shut game (held.js) is left out, or stops the run where --only names it; --rule=<file>: a written rule that covers it and names this script's md5.
 // Output (JSON): { file, patches, sport, set, src, prior, games: [ { key, id, sport, set, how, prior {a,h}, pre, L, final {a,h,T,M},
 //   states: [ { k (kind), f (share of regulation played, recon's; 0 = the kick-off), fs (1 − fracLeftRaw, the script's), per, clk, sc [a,h],
 //   T (projected total: score + liveBase's ra + rh), M (projected margin home − away), pH, pA (trackPick: Moneyline), pU (Under L),
@@ -21,6 +22,7 @@ const t0 = Date.now();
 const SET = A.set || 'tune', TODAY = 'today' in A;
 const SPORTS = ['nba', 'ncaam', 'ncaaw', 'nhl', 'nfl', 'ncaaf', 'soccer'];
 const fileArg = A.file || path.join(__dirname, '..', '..', 'real-predictor.user.js'); // (the script under test: --file, else the repository's own)
+const HELD = require('./held').here().script(fileArg).check(); if (A.rule && A.patch) { console.error('run2.js: --rule names a script by its md5: a patched one is no longer it — write the patched copy to a file'); process.exit(2); }
 const OUTF = A.out || path.join(WORK, 'res', `${TODAY ? 'today' : A.sport}_${SET}_${path.basename(fileArg, '.js')}${A.patch ? `+${A.patch}` : ''}.json`);
 
 // ---------------------------------------------------------------- the game list
@@ -39,6 +41,8 @@ function gameList() {
   let L = SET === 'all' ? [...sp.tune, ...sp.hold] : sp[SET]; if (!L) throw new Error(`--set=tune|hold|all`);
   L = L.map(String);
   if (A.only) L = L.filter(id => A.only.split(',').includes(id));
+  let at = new Map(); try { at = new Map(JSON.parse(fs.readFileSync(path.join(BF, 'games', A.sport, '_chosen.json'), 'utf8')).map(g => [String(g.id), g.at])); } catch { /* (no list: the start is known once the game is read, and asked about then) */ }
+  L = HELD.open(A.sport, L, { get: id => ({ id, at: at.get(id) }), named: !!A.only, quiet: !!A.part });
   if (A.limit) L = L.slice(0, +A.limit);
   return L;
 }
@@ -83,7 +87,7 @@ function main() {
   const linesFrom = A.lines ? new Map(JSON.parse(fs.readFileSync(A.lines, 'utf8')).games.filter(g => g.L != null).map(g => [String(g.key), g.L])) : null;
   const priorMod = A.prior && A.prior !== 'reading' ? require(path.resolve(A.prior)) : null;
   const { naivePrior } = require('./naive');
-  let L = gameList();
+  let L = gameList(); if (HELD.note()) out.held = HELD.note();
   if (A.part) { const [i, n] = A.part.split('/').map(Number); L = L.filter((_, k) => k % n === i); }
 
   // ---- the script's own pre-game model (the free look: flSlim → flModel) from an as-of gathering
@@ -142,7 +146,7 @@ function main() {
     for (const id of L) {
       const key = `${sport}_${id}`;
       let R; try { R = recon.statesOf(sport, id, { step: +A.step || 60, scaled: 'scaled' in A }); } catch (e) { skip(`recon crash: ${String(e.message).slice(0, 60)}`); continue; }
-      if (!R.ok) { skip(R.reason.replace(/\d+-\d+/g, 'N-N')); continue; }
+      if (!R.ok) { skip(R.shut ? 'shut (held.js)' : R.reason.replace(/\d+-\d+/g, 'N-N')); continue; }
       const st = R.static, startMs = Date.parse(st.dateTime), kA = (st.awayTeam && st.awayTeam.key) || st.awayTeamKey || 'AWY', kH = (st.homeTeam && st.homeTeam.key) || st.homeTeamKey || 'HOM';
       const G0 = { ...st, status: 'scheduled', awayTeamScore: 0, homeTeamScore: 0, period: 1 };
       const gm = AS.game(id) || { id: st.id, at: startMs, a: st.awayTeamId, h: st.homeTeamId, s: st.season };
@@ -184,7 +188,7 @@ function main() {
       const sm = scriptModel(sport, G, d); return sm ? { ...sm, how: 'script' } : { prior: null, how: 'none' };
     }
     for (const k of L) {
-      const J = JSON.parse(fs.readFileSync(path.join(GD, `${k}.json`), 'utf8')), sport = J.meta.sport, key = `${sport}_${J.meta.id}`;
+      const J = JSON.parse(fs.readFileSync(path.join(GD, `${k}.json`), 'utf8')), sport = J.meta.sport, key = `${sport}_${J.meta.id}`; if (HELD.no(sport, { id: J.meta.id, at: J.meta.startMs })) { skip('shut (held.js)'); continue; }
       const fG = (J.final && J.final.g) || ('smoke' in A && J.states.length ? J.states[J.states.length - 1].g : null);
       if (!fG || (!fin(fG) && !('smoke' in A))) { out.games.push({ key, sport, set: J.meta.set, label: J.meta.label, pending: true }); skip('not final yet'); continue; }
       const pm = preModel(J, sport), X = extra[key] || {}, prior = (A.prior === 'reading' && X.prior) || (priorFrom && priorFrom.get(key) && priorFrom.get(key).prior) || pm.prior;

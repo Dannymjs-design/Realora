@@ -64,14 +64,14 @@ function stateFaults(S) {
 module.exports = { recStates, recGames, stateFaults, slimG };
 if (require.main === module) {
   const [root, one] = process.argv.slice(2); if (!root) { console.error('usage: node rec.js <snapsDir> [<sport>_<id>]'); process.exit(2); }
-  let bad = 0, nS = 0, nB = 0, lag = 0, lagN = 0;
+  const HELD = require('./held').here().check(); let bad = 0, nS = 0, nB = 0, lag = 0, lagN = 0, shut = 0;
   for (const g of recGames(root)) {
-    if (one && `${g.sport}_${g.id}` !== one) continue;
+    if (one && `${g.sport}_${g.id}` !== one) continue; if (HELD.no(g.sport, { id: g.id, at: g.start })) { shut++; continue; } // (a game kept shut: not a word of it, held.js)
     const S = recStates(root, g.sport, g.id), F = stateFaults(S); bad += F.length; nS += S.length;
     const own = S.filter(s => s.boxRound === s.round).length, withPb = S.filter(s => (s.pb || []).length).length; nB += withPb;
     for (const s of S) { if (!s.rows || !s.rows.length) continue; const sc = s.rows.filter(r => !/^(H|E|SO)$/i.test(String(r.label || ''))).reduce((a, r) => a + (+r.awayTeamScore || 0) + (+r.homeTeamScore || 0), 0); lagN++; if (sc !== +s.game.awayTeamScore + +s.game.homeTeamScore) lag++; }
     console.log(`${`${g.sport}_${g.id}`.padEnd(20)} ${g.ak} @ ${g.hk} · ${S.length} rounds in play (${own} with their own box, ${withPb} with players) · ${g.final ? `final ${g.final.a}-${g.final.h}` : 'no final yet'}${F.length ? ` · ${F.length} FAULTS: ${F.slice(0, 3).join('; ')}` : ''}`);
   }
   console.log(`${nS} states, ${nB} with players · the box's own score differs from the game's in ${lag} of ${lagN} (Real's box lags its feed) · faults ${bad}`);
-  if (bad) process.exit(2);
+  if (shut) console.log(`${shut} recorded game${shut > 1 ? 's are' : ' is'} shut (held.js) and left out`); if (bad) process.exit(2);
 }

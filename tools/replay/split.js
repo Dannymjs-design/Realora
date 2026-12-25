@@ -5,7 +5,8 @@
 // A holdout's own folder (1.79.0): BF=<folder> node split.js --all-hold [--from=YYYY-MM-DD] [--to=YYYY-MM-DD] → { tune: [], hold: every chosen final },
 // with --from / --to only those of these Eastern days (the rest under `left`: in no set — a day fetched for the priors alone), today.json
 // neither read nor written.
-// usage: node split.js [sport,…] [--all-hold] [--from=] [--to=]
+// A shut game (held.js) is in no set, unless --rule=<file> names a written rule that covers it.
+// usage: node split.js [sport,…] [--all-hold] [--from=] [--to=] [--rule=<file>]
 'use strict';
 const fs = require('fs'), path = require('path');
 const W = require('./work'), BF = W.bf(), WORK = process.env.BF && !process.env.WORK ? null : W.work();
@@ -26,20 +27,21 @@ function splitOf(chosen) {
 }
 module.exports = { splitOf, allHold, SPORTS };
 if (require.main === module) {
-  const only = (POS[0] || SPORTS.join(',')).split(','), day = /^\d{4}-\d{2}-\d{2}$/, hold = 'all-hold' in OPT;
+  const HELD = require('./held').here().check(), openOf = (s, f) => HELD.open(s, JSON.parse(fs.readFileSync(f, 'utf8')), { get: g => ({ id: g && g.id, at: g && g.at }), many: true }), only = (POS[0] || SPORTS.join(',')).split(','), day = /^\d{4}-\d{2}-\d{2}$/, hold = 'all-hold' in OPT;
   for (const k of ['from', 'to']) if (k in OPT && (!hold || !day.test(OPT[k]))) { console.error(`split.js: --${k}=YYYY-MM-DD goes with --all-hold`); process.exit(2); }
   if (hold && path.resolve(BF) === path.join(WORK || '', 'bf') && fs.existsSync(path.join(BF, 'split')) && !('force' in OPT)) { console.error(`split.js: --all-hold on ${BF}, which has a TUNE / HOLD split already — a holdout has a folder of its own: BF=<folder> (--force does it anyway)`); process.exit(2); }
   fs.mkdirSync(path.join(BF, 'split'), { recursive: true });
   for (const s of only) {
     const f = path.join(BF, 'games', s, '_chosen.json'); if (!fs.existsSync(f)) { console.log(`${s}: no _chosen.json`); continue; }
     if (hold) {
-      const sp = allHold(JSON.parse(fs.readFileSync(f, 'utf8')), OPT.from, OPT.to); fs.writeFileSync(path.join(BF, 'split', `${s}.json`), JSON.stringify({ tune: [], hold: sp.hold, left: sp.left }));
+      const sp = allHold(openOf(s, f), OPT.from, OPT.to); fs.writeFileSync(path.join(BF, 'split', `${s}.json`), JSON.stringify({ tune: [], hold: sp.hold, left: sp.left }));
       console.log(`${s.padEnd(7)} tune 0 · hold ${String(sp.hold.length).padStart(4)}${sp.left.length ? ` · left out ${sp.left.length} (other days)` : ''} · ${sp.first || '—'} … ${sp.last || '—'}`); continue;
     }
-    const sp = splitOf(JSON.parse(fs.readFileSync(f, 'utf8')));
+    const sp = splitOf(openOf(s, f));
     fs.writeFileSync(path.join(BF, 'split', `${s}.json`), JSON.stringify({ tune: sp.tune, hold: sp.hold }));
     console.log(`${s.padEnd(7)} tune ${String(sp.tune.length).padStart(4)} · hold ${String(sp.hold.length).padStart(4)} · dropped ${sp.dropped} (offseason) · last tune ${sp.lastTune} · first hold ${sp.cut}`);
   }
+  if (HELD.nothing()) { console.error('split.js: every game asked for is shut (held.js)'); process.exit(2); }
   // today's recorded games
   if (hold || !WORK || path.resolve(BF) !== path.join(WORK, 'bf')) process.exit(0); // (today.json is WORK/bf's own)
   const GD = path.join(WORK, 'ev', 'games'); let wl = {}; try { wl = JSON.parse(fs.readFileSync(path.join(WORK, 'ev', 'watchlog.json'), 'utf8')); } catch { /* none */ }

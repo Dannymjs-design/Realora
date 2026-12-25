@@ -13,11 +13,11 @@ const fs = require('fs'), path = require('path'), { asOf } = require('./asof'), 
 const OPT = Object.fromEntries(process.argv.slice(2).filter(a => a.startsWith('--')).map(a => { const m = /^--([^=]+)=?(.*)$/.exec(a); return [m[1], m[2]]; }));
 const N = +process.argv.slice(2).find(a => !a.startsWith('--')) || 20, BF = require('./work').bf(), boxes = OPT.boxes ? OPT.boxes.split(',').filter(Boolean) : [BF];
 let a = 20261219; const R = () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff; };
-const pool = []; for (const sp of (OPT.sport || 'nba,ncaam,ncaaw,nhl,nfl,ncaaf,soccer').split(',')) { let s; try { s = JSON.parse(fs.readFileSync(path.join(BF, 'split', `${sp}.json`), 'utf8')); } catch { continue; } for (const id of [...s.tune, ...s.hold]) pool.push([sp, id]); }
+const pool = []; for (const sp of (OPT.sport || 'nba,ncaam,ncaaw,nhl,nfl,ncaaf,soccer').split(',')) { let s; try { s = JSON.parse(fs.readFileSync(path.join(BF, 'split', `${sp}.json`), 'utf8')); } catch { continue; } for (const id of [...s.tune, ...s.hold]) pool.push([sp, id]); } let shut = 0;
 let rows = 0, bad = 0, n = 0, pUsed = 0, pBad = 0, moved = 0, movable = 0; const out = [];
 const junk = B => (B ? { teams: Object.fromEntries(Object.entries(B.teams).map(([t, v]) => [t, Object.fromEntries(Object.entries(v).map(([l, x]) => [l, x * 7 + 1000]))])), rows: B.rows.map(r => ({ ...r, min: r.min == null ? null : r.min * 3 + 1, v: Object.fromEntries(Object.entries(r.v).map(([l, x]) => [l, x * 7 + 1000])) })) } : B);
 while (n < N && pool.length) {
-  const [sp, id] = pool.splice(Math.floor(R() * pool.length), 1)[0], A = asOf(sp), G = A.game(id); if (!G) continue; n++;
+  const [sp, id] = pool.splice(Math.floor(R() * pool.length), 1)[0], A = asOf(sp); let G; try { G = A.game(id); } catch { shut++; continue; } if (!G) continue; n++; // (a shut game, held.js: asof.js says no)
   const start = G.at, startDay = A.etDay(start), early = r => (r.at != null ? r.at < start : !!r.date && Date.parse(r.date + 'T00:00:00Z') <= Date.parse(startDay + 'T00:00:00Z') - 86400000); let gr = 0, gb = 0, last = null; const byId = new Map();
   for (const t of [G.a, G.h]) for (const r of A.rows(t, G)) { gr++; byId.set(String(r.gameId), r); if (!early(r) || String(r.gameId) === String(id)) gb++; const d = r.at != null ? new Date(r.at).toISOString() : r.date; if (!last || d > last) last = d; }
   rows += gr; bad += gb;
@@ -32,5 +32,5 @@ while (n < N && pool.length) {
   pUsed += used.length; pBad += pb;
   out.push(`${sp}_${id} start ${new Date(start).toISOString()} · ${gr} rows · newest ${last || '—'} · leaks ${gb} · priors: ${used.length} earlier boxes, ${P ? Object.keys(P.players).length : 0} players, the league's ${P ? P.src.league : 0} · leaks ${pb}`);
 }
-console.log(out.join('\n')); console.log(`${n} games · ${rows} as-of rows · rows at or after the start: ${bad} · priors: ${pUsed} earlier boxes, leaks ${pBad}; nonsense in an earlier box moved them in ${moved} of ${movable}`);
+console.log(out.join('\n')); console.log(`${n} games · ${rows} as-of rows · rows at or after the start: ${bad} · priors: ${pUsed} earlier boxes, leaks ${pBad}; nonsense in an earlier box moved them in ${moved} of ${movable}${shut ? ` · ${shut} shut games left out` : ''}`);
 if (bad || pBad || moved !== movable) { console.error('LEAK (or a check that could not see one)'); process.exit(2); }
