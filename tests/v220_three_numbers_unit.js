@@ -15,7 +15,7 @@
 // Every record here is made up.   Run: node tests/v220_three_numbers_unit.js   (RP_FILE = another copy of the script: 1.84.31's is wrong on most)
 'use strict';
 const fs = require('fs'), path = require('path'), { load } = require('./_script'), { gitShow, noHistory } = require('./_git');
-const FILE = process.env.RP_FILE || undefined, SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+const FILE = process.env.RP_FILE || undefined, SRC = require('./_v1790').V18435(fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')); // (1.84.39, the owner's "Fix them": its three put back in the script — tests/_v1790.js; tests/v221_told_now_unit.js holds them)
 let n = 0, bad = 0;
 const check = (what, ok, got) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${ok || got === undefined ? '' : ` → ${typeof got === 'string' ? got : JSON.stringify(got)}`}`.slice(0, 900)); };
 const part = async (name, fn) => { console.log(`\n── ${name}`); try { return await fn(); } catch (e) { check(`${name}: ran`, false, String(e && e.stack || e).slice(0, 500)); return null; } };
