@@ -80,7 +80,7 @@ const stand = (store, mode) => `window.__store = ${JSON.stringify(store)};
   const board = pg => pg.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; if (!r) return null;
     const rows = [...r.querySelectorAll('.row.lbr')].map(x => ({ line: x.querySelector('.lbl')?.textContent.replace(/\s+/g, ' ').trim(), pct: x.querySelector('.lpct')?.textContent, cls: x.querySelector('.lpct')?.className, edge: (x.className.match(/\be-[a-f]\b/) || [''])[0] }));
     const body = r.querySelector('.body'), first = body && body.firstElementChild;
-    return { head: !!r.querySelector('.lbhead'), rows, top: first ? first.className : '', ftop: (f => (f ? `${f.className}<${f.previousElementSibling ? f.previousElementSibling.className : ''}` : ''))(r.querySelector('.body > .foot.ftop')), sw: [...r.querySelectorAll('[data-lm]')].map(x => `${x.dataset.lm}${x.classList.contains('on') ? '*' : ''}`).join(','), drop: (r.querySelector('.lbdrop button')?.textContent || ''), cards: r.querySelectorAll('.row:not(.lbr)').length };
+    return { head: !!r.querySelector('.lbhead'), rows, top: first ? first.className : '', menu: !!r.querySelector('.headline ~ .tabs.lkmt button:not([data-tab])'), ftop: (f => (f ? `${f.className}<${f.previousElementSibling ? f.previousElementSibling.className : ''}` : ''))(r.querySelector('.body > .foot.ftop')), sw: [...r.querySelectorAll('[data-lm]')].map(x => `${x.dataset.lm}${x.classList.contains('on') ? '*' : ''}`).join(','), drop: (r.querySelector('.lbdrop button')?.textContent || ''), cards: r.querySelectorAll('.row:not(.lbr)').length };
   });
   const click = (pg, sel) => pg.evaluate(s => { const el = document.getElementById('real-predictor')?.shadowRoot?.querySelector(s); if (el) el.click(); return !!el; }, sel);
   const grade = p => (p >= 90 ? 'a' : p >= 80 ? 'b' : p >= 70 ? 'c' : p >= 60 ? 'd' : 'f');
@@ -95,8 +95,7 @@ const stand = (store, mode) => `window.__store = ${JSON.stringify(store)};
     // (1.69.0: k1 and the review's R4 write a line's minus as the card does — "CLE −7.5" — on the board, the tiles and Top picks)
     check('…one spread row (the newest reading\'s side and line), not one a reading', !!spread && B.rows.filter(x => /CLE [-−]\d/.test(x.line || '')).length === 1, B && B.rows.map(x => x.line));
     // (1.70.10 a: a8 — in play on a desktop too the view's buttons go under the game's tiles, as the phone's since 1.70.6; still above the tabs)
-    // (1.84.4, moved: since the look of 1.82 the tabs stand right under the tiles and the buttons under the tabs, behind the row's ⋯)
-    check('the buttons sit under the game\'s tabs in play (marked ftop, right after the row that opens them)', /\bftop\b/.test(B.ftop) && /<.*\btabs\b/.test(B.ftop), B.ftop);
+    check('the buttons sit under the game\'s tiles in play (moved by 1.83.3: under the tabs that follow them, put away until the "⋯" at the end of the tabs is tapped)', /\bftop\b/.test(B.ftop) && /\blkoff\b.*<tabs\b.*\blkmt\b/.test(B.ftop) && B.menu, [B.ftop, B.menu]);
     check('…with Pre-game / Live, Live on', B.sw === 'pre,live*', B.sw);
     await click(pg, '[data-lm="pre"]'); await sleep(400);
     const P = await board(pg);

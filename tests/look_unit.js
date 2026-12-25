@@ -147,6 +147,7 @@ const meterCss = (S.CSS.match(/[^{}]*\.meter\b[^{}]*\{[^}]*\}|\/\*[^*]*\bmeter\b
 //  163 500 → 164 500 (164 147 measured): …and 1.83.2's tap answered at once
 //  164 500 → 167 500 (166 908 measured): …and 1.83.3's first screen in play
 // 1.83.4: 159 500 → 162 100 (161 731 measured): the main screen's row in three columns with its projection, the day chips' own row, the thin day divider, the sides' sub-head
+// 173 000 → 173 500 (173 000 measured) with 1.84.10's fixes: a long leg on the night board on a line of its own, the pace figure behind its words, a kept row's line that never starts or ends on a dot, a leg's own number beside it
 // 173 000 → 174 500 (174 045 measured): 1.84.2's quick starts, a card with its bar
 // 170 000 → 173 000 (172 269 measured) with Game · Stats · Lists: the row of three words with its marks and its rings, the games as a menu that lies over the page, the page's own second row, the find field under it; the bar of chips and the two emoji buttons it replaces are gone from the sheet
 // 167 500 → 170 000 (169 530 measured): the kept pages, the search's first page and 1.83.4's main screen in one file

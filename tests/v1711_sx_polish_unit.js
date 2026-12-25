@@ -181,7 +181,7 @@ const M1 = o => ({ ser: { st: 'ok' }, games: GAMES, cg: GAMES, st: { key: 'pts',
 {
   const svg = S.sxBarsSvg(GAMES, 32.5, { w: 366 }), w28 = [...svg.matchAll(/<rect class="vb"[^>]*width="(\d+)"/g)].map(m => +m[1]);
   T('r5. the pills 5 px each side of their digits ("28": 13.4 + 10), so no dash butts against a number', () => [w28.every(w => w >= 20) && Math.max(...w28) >= 24, w28.join(',')]);
-  const many = S.sxBarsSvg(Array.from({ length: 20 }, (_, i) => G(i, 27, { ax: true, d: '1/1', opp: 'A', at: 'vs', min: '' })), 27.5, { w: 366 }), P = [...many.matchAll(/<rect class="vb" x="([\d.-]+)"[^>]*width="(\d+)"/g)].map(m => [+m[1], +m[1] + +m[2]]);
+  const many = S.sxBarsSvg(Array.from({ length: 20 }, (_, i) => G(i, 27, { ax: true, d: '1/1', opp: 'A', at: 'vs', min: '' })), 45, { w: 366 }) /* (1.84.10, moved: at 27.5 the line ran through every one of these upright numbers, and such a number stands inside its bar now, with no pill) */, P = [...many.matchAll(/<rect class="vb" x="([\d.-]+)"[^>]*width="(\d+)"/g)].map(m => [+m[1], +m[1] + +m[2]]);
   // (1.71.2, F29: labels too near for each bar are left out, the pills of the ones said kept apart)
   T('r5b. …never wider than reaches the pill beside it', () => [P.length >= 1 && P.every((p, i) => !i || P[i - 1][1] <= p[0] + 2), P.slice(0, 3).join(' | ')]);
 }

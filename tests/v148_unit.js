@@ -101,7 +101,7 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
       const X = load(NAMES, mkStore()), { rec } = preOf(X, sport), h = screen(X, sport, rec), cs = cards(h).filter(c => /· together/.test(c));
       let n = 0;
       for (const c of cs) {
-        const hd = headOf(c), m = /together (\d+)% now(?: — about 1 in \d+)? · read at (\d+)%/.exec(hd);
+        const hd = headOf(c), m = /together (\d+)% now(?: \(about 1 in \d+\))? · read at (\d+)%/.exec(hd);
         // (no "now" only where a leg can't be priced yet — its numbers as read, as the Live cards' "as read": the fixture's baseball box)
         if (!m) { if (!/Your combo/.test(hd) && !legNums(c).some(l => l.read == null)) bad.push(`${sport}: no "now" — ${hd.slice(0, 90)}`); else unpriced.push(sport); continue; }
         n++; if (Math.abs(+m[1] - +m[2]) > 2) bad.push(`${sport}: together ${m[1]} vs read ${m[2]} — ${hd.slice(0, 60)}`);
@@ -123,7 +123,7 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
       const nowO = X.sgpNow(old, old.sgp.demon[0]);
       check('…a demon from before 1.48 (no p0): its price at the moment worked out from its regular line — close to the stamped one — and its chances at tip-off the chances read', p0s.every(([, a, b]) => a != null && Math.abs(a - b) <= 8) && !!nowO && nowO.c != null && Math.abs(nowO.c - dm.c) <= 3, { p0s, c: nowO && nowO.c, read: dm.c });
       const h = screen(X, 'nba', rec), dc = cards(h).find(c => /class="fire"/.test(c)) || '', hd = headOf(dc);
-      check('…its card: "together N% now — about 1 in K · read at M%", in its grade\'s colour, its legs\' numbers live', /Demon combo · \d legs · together \d+% now — about 1 in \d+ · read at \d+%/.test(hd) && /data-sgn="\d+"/.test(dc) && /data-sgo="\d+"/.test(dc) && legNums(dc).filter(l => l.read != null).length >= 2, hd);
+      check('…its card: "together N% now (about 1 in K) · read at M%", in its grade\'s colour, its legs\' numbers live', /Demon combo · \d legs · together \d+% now \(about 1 in \d+\) · read at \d+%/.test(hd) && /data-sgn="\d+"/.test(dc) && /data-sgo="\d+"/.test(dc) && legNums(dc).filter(l => l.read != null).length >= 2, hd);
     }
     // mid-game: each leg's number is the Live card's (liveOf); a won leg counts as in; together never above the least likely open leg
     {
@@ -139,7 +139,7 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
       const won = cs.find(c => /<span class="res win">✓<\/span>/.test(c)) || '';
       check('…a leg already won shows ✓ (its read number beside it, no "now")', !won || /✓<\/span>[^]*?<span class="conf g-[a-f]">\d+%<\/span>/.test(won), headOf(won));
       const ht = (() => { X.view.tab = 'team'; return String(X.predHtml()); })(), tz = (ht.match(/<div class="sgpteaser">.*?<\/div>/g) || []).map(z => strip(z).replace(/ :/g, ':'));
-      check('…the lines under Top picks: "Best combo: w of n in · together N% now", the demon\'s "… · together N% now — about 1 in K"', tz.some(z => /^Best combo: \d of \d in · together (\d+%|under 1%) now · Combos ›$/.test(z)) && !tz.some(z => /together 0% now|1 in 10000/.test(z)) && tz.some(z => /^Demon combo: \d of \d in · together (\d+%|under 1%) now( — about 1 in \d+)? · See it ›$/.test(z)), tz);
+      check('…the lines under Top picks: "Best combo: w of n in · together N% now", the demon\'s "… · together N% now (about 1 in K)"', tz.some(z => /^Best combo: \d of \d in · together (\d+%|under 1%) now · Combos ›$/.test(z)) && !tz.some(z => /together 0% now|1 in 10000/.test(z)) && tz.some(z => /^Demon combo: \d of \d in · together (\d+%|under 1%) now( \(about 1 in \d+\))? · See it ›$/.test(z)), tz);
       const sx = (() => { X.view.tab = 'sgp'; return strip(X.predHtml()); })();
       check('…and the tab says the chances run live: "During the game each leg shows its chance now — the number its card shows on Live"', /During the game each leg shows its chance now — the number its card shows on Live — and together is counted again from them\./.test(sx), sx.slice(0, 500));
     }
