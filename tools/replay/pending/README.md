@@ -1,6 +1,6 @@
 # Waiting to be scored
 
-Four written rules, each frozen before the first of its games was played, kept here so they outlive the session that wrote them. Nothing in this
+Five written rules, each frozen before the first of its games was played, kept here so they outlive the session that wrote them. Nothing in this
 folder is run by the panel or by the tests. The tools are one folder up (their README); `WORK` is a folder outside the repository.
 
 **Never:** open a game of a window before it is over, score a window twice, change a rule, a size or a candidate after a result is seen, or tune
@@ -12,6 +12,7 @@ anything again on games that were scored. A candidate that fails comes out, and 
 | live team counts by their own clock | `p2_RULE.md` | the same | 1.79.0's script (`git show 13438ed:real-predictor.user.js`) | the owner's yes (numbers in lines Claude is sent in play), then a release |
 | college's pre-game margin by who each side played | `p1_RULE.md` | the same | the same | the owner's yes (SCORING MODEL's numbers and one sentence), then a release |
 | the NBA's pre-game margin by games played | `p3b_RULE.md` | NBA finals of Feb 1–28 2027 | the main of that day with and without it | the same |
+| the remaster's four measured models (soccer, football, basketball, hockey) | `4a_RULE.md` | finals from Jan 5 2027 on, its own table | the same script with the one model taken out | it stays; one that fails comes out |
 
 **The confirmation.** The frozen copy is 1.79.0's own script. Fetch, split, rebuild and check the window into its own folder first (`fetch.js days` / `all` from
 Dec 23, whose games are priors only; `split.js --all-hold`; `recon.js all all --pb`; `check_leak.js`; `check_pline.js`), then once:
