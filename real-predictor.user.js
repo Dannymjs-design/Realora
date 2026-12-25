@@ -19452,7 +19452,7 @@ Answer with the JSON object described by the response format.`;
    *  own padding; U9 the night board: a live game's dots on its name's line; U12 the free look's figures a step up; U15 lone words; U8 a
    *  separator before Try again, drawn — the row's words as they were. U7 the sticky names cover the table's padding — a ::after strip, as a collapsed table paints no cell's box-shadow (the re-review); U11 ⚙'s ▸ taps 11 px.) */
   const CSS = `
-    :host { all: initial; }
+    :host { all: initial; color-scheme: dark; }
     .wrap { --bg: #0c0d10; --head: #111318; --card: #15171c; --card2: #1b1e25; --line: #252932; --line2: #1c1f27; --txt: #eceef2; --dim: #9ba2ae; --mute: #848b98;
       --acc: #5b9dff; --acc2: #2f6fe0; --ok: #34d17a; --mid: #f4c044; --bad: #ff6b5e; --red: #ff4d4f; --cal: #64d2ff; --ga: #2fe07f; --gb: #a8e23a; --gc: #f4c044; --gd: #ff9142; --gf: #ff5e57;
       position: fixed; z-index: 2147483000; right: 14px; top: 64px; width: min(420px, calc(100vw - 28px)); font: 13px/1.42 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--txt); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
@@ -49447,7 +49447,7 @@ Answer with the JSON object described by the response format.`;
       <input type="number" min="0" max="95" step="1" data-set="minConf" value="${esc(settings.minConf)}">
       <div class="small dim">Daily budget for automatic predictions (USD) — when today's spend reaches it, games wait for you to press Predict</div>
       <input type="number" min="0" step="0.5" data-set="dailyBudget" value="${esc(settings.dailyBudget)}">
-      <div class="small dim">Spent today: <span data-spent>${spentTxt()}</span>${VER ? ` · Realora v${esc(VER)}` : ''}</div>
+      <div class="small dim">Spent today: <span data-spent>${spentTxt()}</span>${VER ? `<br>Realora v${esc(VER)}` : ''}</div>
       <div class="small dim" data-ccsave>${esc(cacheSavedTxt())}</div>
       <div class="small dim" data-spkind>${esc(spendKindTxt())}</div>
       <div class="small dim">Storage used: <span data-store>${esc(storeTotalTxt())}</span></div>

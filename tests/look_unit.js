@@ -94,6 +94,7 @@ check('the header has no pin (1.51: the panel always stays on screen)', !/data-a
     !/accesskey|keydown|keyup|keypress/i.test(src.filter(l => !l.includes('/* field keys')).join('\n')) && kept.length === 1 && /stopPropagation\(\)/.test(kept[0]) && !/preventDefault|\.key\b|\.code\b|keyCode|\.which\b|accesskey|keypress/i.test(kept[0]), kept); }
 // ---- light
 check('the stylesheet is plain CSS: nothing to download, nothing that runs', !/url\(|@import|@font-face|https?:|expression\(/i.test(S.CSS));
+check('the browser\'s own controls are dark ones, as the panel is (1.84.13: in WebKit ⚙\'s list of models stood white on white, its number fields had white arrows)', /:host \{[^}]*color-scheme: ?dark/.test(S.CSS));
 // (1.70.12 (p): 55 000 → 55 300 for basketball's Periods box on Team picks — its rows, lit period and chips: 54 995 → 55 223; then 55 300 → 55 500
 //  for its rows' fold (stage 2c: ▸ cards, its 44 px phone target, the opened cards' padding — 55 394); the merge reconciles
 //  the three parts of 1.70.12.)
