@@ -157,7 +157,7 @@ for (const sp of Object.keys(SP)) {
   const Y = load(NAMES, { settings: { minConf: 60, totalsHigh: true, learn: false } }), y0 = recOf('nba', [pick('Total Points', 'Over 219.5', 88)]); Y.tagBets(y0.pred, NM, 'nba'); const yl = () => [Y.nlNow() && Y.nlNow().O, starred(Y.ladTot(y0)?.html), Y.lbBuild(false).show.filter(x => x.nl && x.nl.d == null).map(x => [lineOf(x), x.pct])];
   put(Y, 'nba', { pre: y0 }, at('nba', 60, 2, 2)); const y1 = yl(); put(Y, 'nba', { pre: y0 }, at('nba', 480, 14, 15)); const y2 = yl();
   T('8c2. the reading\'s Over broken, an Under still named: the list has the Under, as the tile does', () => [y1[2].some(x => /^Over 219\.5/.test(x[0])) && y2[0] && !!y2[0].e && y2[1].length === 1 && /^Under/.test(y2[1][0][0]) && JSON.stringify(y2[2]) === JSON.stringify(y2[1]), [y1, y2]]);
-  const Z = load(NAMES, { settings: { minConf: 60, totalsHigh: true, learn: false } }), z0 = recOf('soccer', [pick('Total Goals', 'Under 3.5', 88)]); Z.tagBets(z0.pred, NM, 'soccer'); put(Z, 'soccer', { pre: z0 }, at('soccer', 5160, 1, 0)); const zt = txt(Z.ladTot(z0)?.html), zc = Z.nlNow && Z.nlNow();
+  const Z = load(NAMES, { settings: { minConf: 60, totalsHigh: true, learn: false } }), z0 = recOf('soccer', [pick('Total Goals', 'Under 3.5', 88)]); Z.tagBets(z0.pred, NM, 'soccer'); put(Z, 'soccer', { pre: z0 }, at('soccer', 5370, 1, 0)); const zt = txt(Z.ladTot(z0)?.html), zc = Z.nlNow && Z.nlNow();
   T('8d. the panel opened with everything as good as in: no line is named, the reading\'s own is said to be as good as in', () => [zc && zc.U && zc.U.k === 3.5 && zc.U.e && zc.U.e.w === 2 && /Under 3\.5 is as good as in: 9[789]%/.test(zt), [zc && zc.U, zt.slice(0, 300)]]);
 }
 done();
