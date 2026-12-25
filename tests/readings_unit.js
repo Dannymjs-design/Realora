@@ -359,7 +359,7 @@ const heads = txt => [...txt.matchAll(/\n# ([A-Z][^(\n]*?)(?: \(|\n)/g)].map(m =
   const txt = run(d, 'nhl', game);
   check('nhl: nothing undefined / NaN anywhere', clean(txt));
   const hk = sec(txt, 'SHOTS, FACEOFFS & DISCIPLINE');
-  // (NEXT, told C: goals over chances, all the games together — the made-up 20% of 3 is one goal of three, so 66.7% killed)
+  // (1.84.45, told C: goals over chances, all the games together — the made-up 20% of 3 is one goal of three, so 66.7% killed)
   check('nhl shots: 33 for and 27 against (55% of the shots), faceoffs 54%, the power play and the kill', /ATA \(last 3\): shots on goal 33\.0 for, 27\.0 against \(55% of the shots\)/.test(hk) && /faceoffs 54\.0% · power plays 4\.0 a game at 25\.0%, short-handed 3\.0 times a game, killing 66\.7%/.test(hk), (hk.match(/ATA \(last 3\)[^\n]*/) || [''])[0].slice(0, 300));
   const gr = sec(txt, 'GOALIE REST');
   check('nhl goalie: who started when, with saves; yesterday\'s starter flagged for a back-to-back', /ATA in net lately: A Starter 1d ago \(25\/27\), A Starter 3d ago \(24\/27\), B Backup 5d ago \(26\/27\)/.test(gr) && /A Starter started 2\/3, save rate 91%/.test(gr) && /played yesterday with A Starter in net: on the second night of a back-to-back the other goalie usually starts/.test(gr), gr.trim().split('\n')[1]);

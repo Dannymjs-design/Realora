@@ -101,7 +101,7 @@ const noLines = txt => !/55\.5|987|4321|8765/.test(txt);
   const f3 = { game: { id: 200, awayTeamId: H, homeTeamId: 911, status: 'final', isClosed: true }, plays: [play(911, 'Goal', 10, { xg: 0.2, sc: [0, 1] }), play(H, 'ShotOnGoal', 20, { xg: 0.3, sc: [0, 1] }), play(H, 'ShotOnGoal', 50, { xg: 0.4, sc: [0, 1] }), play(H, 'ShotOffTarget', 80, { xg: 0.1, sc: [0, 1] })] };
   const f4 = { game: { id: 201, awayTeamId: 912, homeTeamId: H, status: 'final', isClosed: true }, plays: [play(H, 'ShotOnGoal', 10, { xg: 0.2, sc: [0, 0] }), play(H, 'Goal', 70, { xg: 0.79, dist: 12, label: 'Penalty', by: 2210, sc: [0, 1] })] };
   const key = [{ ...gk1, teamId: A }, { ...pl(1110, 'Pen Taker', { position: 'F' }), teamId: A }];
-  const feeds = [{ playerBoxScores: [...Array.from({ length: 6 }, (_, k) => ({ played: true, statValues: sv({ save: 4, ga: k % 2, xGOTA: '1.10', dives: 2 }) })), { ls: 1, played: true, statValues: sv({ save: 1, ga: 5, xGOTA: '1.10', dives: 2 }) }] /* (NEXT: ls — a match of last season collect() filled in: not in his season) */ }, { playerBoxScores: [], statsInfo: { stats: [{ label: 'goal', value: 7 }, { label: 'pkg', value: 3 }] } }];
+  const feeds = [{ playerBoxScores: [...Array.from({ length: 6 }, (_, k) => ({ played: true, statValues: sv({ save: 4, ga: k % 2, xGOTA: '1.10', dives: 2 }) })), { ls: 1, played: true, statValues: sv({ save: 1, ga: 5, xGOTA: '1.10', dives: 2 }) }] /* (1.84.45: ls — a match of last season collect() filled in: not in his season) */ }, { playerBoxScores: [], statsInfo: { stats: [{ label: 'goal', value: 7 }, { label: 'pkg', value: 3 }] } }];
   const tonightXI = Object.fromEntries([gk1, ...Array.from({ length: 10 }, (_, k) => pl(1102 + k, `ATA Starter${k + 2}`))].map((p, k) => [String(k + 1), p]));
   const d = { game, live: false, stats: { gameBoxScore: { teamBoxScores: [{ teamId: A, lineup: tonightXI, statValues: [] }, { teamId: H, lineup: {}, statValues: [] }] } },
     players: { players: [{ ...gk1, teamId: A }, { ...pl(1110, 'Pen Taker'), teamId: A }, { ...pl(1104, 'Big Header'), teamId: A }, { ...pl(2210, 'LEC Taker'), teamId: H }] }, teamIds: [A, H], deep, key, feeds,
@@ -286,13 +286,13 @@ for (const sport of ['nba', 'mlb', 'nfl']) {
   const L = []; S.stateReadings({ ...soccerD, game: { ...soccerD.game, sport } }, L, { tk, sport, solo: false, game: soccerD.game, pools: {} });
   check(`${sport}: none of these sections (soccer and hockey only)`, !L.length, L.join('').slice(0, 80));
 }
-check('other sports\' play-by-play summaries carry no score states, no stv; a sport without a version (PBP_V: baseball — basketball has one since NEXT) no pv, so its saved summaries are never read again', (() => { const v = S.pbpSummary({ game: { awayTeamId: A, homeTeamId: H, status: 'final', isClosed: true }, plays: [{ sequence: 1, teamId: A, type: 'Single', period: 1, timeRemainingMinutes: 10, points: 0 }] }, 'mlb'), b = S.pbpSummary({ game: { awayTeamId: A, homeTeamId: H, status: 'final', isClosed: true }, plays: [{ sequence: 1, teamId: A, type: 'FieldGoalMade', period: 1, timeRemainingMinutes: 10, points: 2 }] }, 'nba'); return v && !v.st && !v.stv && v.pv === undefined && b && !b.st && !b.stv && b.pv === 1 && !S.STATE_CK.nba; })());
+check('other sports\' play-by-play summaries carry no score states, no stv; a sport without a version (PBP_V: baseball — basketball has one since 1.84.45) no pv, so its saved summaries are never read again', (() => { const v = S.pbpSummary({ game: { awayTeamId: A, homeTeamId: H, status: 'final', isClosed: true }, plays: [{ sequence: 1, teamId: A, type: 'Single', period: 1, timeRemainingMinutes: 10, points: 0 }] }, 'mlb'), b = S.pbpSummary({ game: { awayTeamId: A, homeTeamId: H, status: 'final', isClosed: true }, plays: [{ sequence: 1, teamId: A, type: 'FieldGoalMade', period: 1, timeRemainingMinutes: 10, points: 2 }] }, 'nba'); return v && !v.st && !v.stv && v.pv === undefined && b && !b.st && !b.stv && b.pv === 1 && !S.STATE_CK.nba; })());
 
 // ===================================================================== the league pool of saved summaries (pbpPool)
 {
   const store = S.store;
   store.flowidx = '[]'; // (Tampermonkey hands back the default for a value never stored; the stand-in store needs it said)
-  const keep = id => ({ a: 1, h: 2, pv: 2 /* (NEXT: soccer's pool takes its summaries of version 2 alone) */, st: { a: {}, h: {} }, sn: [], rf: [0, 0], id });
+  const keep = id => ({ a: 1, h: 2, pv: 2 /* (1.84.45: soccer's pool takes its summaries of version 2 alone) */, st: { a: {}, h: {} }, sn: [], rf: [0, 0], id });
   for (let i = 0; i < 12; i++) S.cachePut(`pbp2:soccer:${5000 + i}`, keep(5000 + i));
   S.cachePut('pbp2:soccer:6000', { a: 1, h: 2, sc: [] }); // (saved before 1.25: no score states)
   S.cachePut('pbp2:nhl:7000', keep(7000));
@@ -344,14 +344,14 @@ Date.now = () => realNow() + skew;
     const R = load(['collect', 'wrappedFetch', 'cacheIndex'], store, { fetch, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 2))) });
     await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
     store[`pbp2:${sport}:101`] = JSON.stringify(old);                                           // saved before 1.25
-    store[`pbp2:${sport}:102`] = JSON.stringify(sport === 'nfl' ? { ...old, pv: 2 } : { ...old, stv: 1, ...(sport === 'soccer' ? { pv: 2 } : {}), st: { a: {}, h: {} }, x: { a: {}, h: {} } }); // saved with the score states and the version now (NEXT: football and soccer 2)
+    store[`pbp2:${sport}:102`] = JSON.stringify(sport === 'nfl' ? { ...old, pv: 2 } : { ...old, stv: 1, ...(sport === 'soccer' ? { pv: 2 } : {}), st: { a: {}, h: {} }, x: { a: {}, h: {} } }); // saved with the score states and the version now (1.84.45: football and soccer 2)
     store[`pbp2:${sport}:201`] = JSON.stringify(old);
     store.flowidx = JSON.stringify([`pbp2:${sport}:101`, `pbp2:${sport}:102`, `pbp2:${sport}:201`]);
     const feeds = () => asked.filter(x => /\/feed\?/.test(x) && /view=all/.test(x)).map(x => +x.split('/')[2]).sort();
     failFeed = true;
     const d0 = await R.collect(1, sport, () => {});
     const n0 = feeds();
-    const keptOld = (sport === 'nhl' ? d0?.extra?.pbp?.[101] && !d0.extra.pbp[101].stv && !d0.extra.pbp[101].pv : d0 && !d0.extra?.pbp?.[101]) /* (NEXT: football's and soccer's old count was wrong: kept, in no reading) */ && JSON.parse(store[`pbp2:${sport}:101`]).stv === undefined && JSON.parse(store[`pbp2:${sport}:101`]).pv === undefined;
+    const keptOld = (sport === 'nhl' ? d0?.extra?.pbp?.[101] && !d0.extra.pbp[101].stv && !d0.extra.pbp[101].pv : d0 && !d0.extra?.pbp?.[101]) /* (1.84.45: football's and soccer's old count was wrong: kept, in no reading) */ && JSON.parse(store[`pbp2:${sport}:101`]).stv === undefined && JSON.parse(store[`pbp2:${sport}:101`]).pv === undefined;
     asked.length = 0; failFeed = false;
     const d1 = await R.collect(1, sport, () => {});
     const n1 = feeds(), saved = JSON.parse(store[`pbp2:${sport}:101`]);
@@ -362,11 +362,11 @@ Date.now = () => realNow() + skew;
       check('mlb: a summary saved before 1.25 is used as it is — never read again', !n0.length && !n1.length && !n2.length && !!d1?.extra?.pbp?.[101], { n0, n1, n2 });
     } else if (sport === 'nfl') {
       check('nfl: the two summaries saved before 1.26 (no pv) are read once more — one feed GET each (101, 201), not 102 (saved with pv 2) — and saved with pv 2', n1.join() === '101,201' && saved.pv === 2 && d1?.extra?.pbp?.[101]?.pv === 2, { n1, pv: saved.pv });
-      check('nfl: Real not answering keeps the old summary, in no reading (NEXT: its yards were counted wrong), and tries again next time', n0.join() === '101,201' && !!keptOld, { n0, keptOld: !!keptOld });
+      check('nfl: Real not answering keeps the old summary, in no reading (1.84.45: its yards were counted wrong), and tries again next time', n0.join() === '101,201' && !!keptOld, { n0, keptOld: !!keptOld });
       check('nfl: the next reading asks for none of them again (saved once, listed once)', !n2.length && idx.filter(k => k === `pbp2:${sport}:101`).length === 1, { n2, idx });
     } else {
       check(`${sport}: the two summaries saved before 1.25 are read once more (games 101, 201 — not 102, saved with them)`, n1.join() === '101,201' && saved.stv === 1 && !!saved.st && !!d1?.extra?.pbp?.[101]?.st, { n1, stv: saved.stv });
-      check(`${sport}: Real not answering keeps the old summary${sport === 'nhl' ? ' for the reading' : ', in no reading (NEXT: its count was wrong),'} and tries again next time`, n0.join() === '101,201' && !!keptOld, { n0, keptOld: !!keptOld });
+      check(`${sport}: Real not answering keeps the old summary${sport === 'nhl' ? ' for the reading' : ', in no reading (1.84.45: its count was wrong),'} and tries again next time`, n0.join() === '101,201' && !!keptOld, { n0, keptOld: !!keptOld });
       check(`${sport}: the next reading asks for none of them again (saved once, listed once)`, !n2.length && idx.filter(k => k === `pbp2:${sport}:101`).length === 1, { n2, idx });
     }
     check(`${sport}: GET only`, methods.size === 1 && methods.has('GET'), [...methods]);
@@ -393,7 +393,7 @@ Date.now = () => realNow() + skew;
     const feeds = () => asked.filter(x => /\/feed\?/.test(x) && /view=all/.test(x) && /\/games\/101\//.test(x)).length;
     const d1 = await R.collect(1, sport, () => {}), n1 = feeds(), kept = JSON.parse(store[`pbp2:${sport}:101`]);
     asked.length = 0; const d2 = await R.collect(1, sport, () => {}); const n2 = feeds();
-    check('nfl: a re-read of a full saved summary (235 plays) that comes back with Real\'s top plays only (4) keeps the saved one in storage — no pv (it lacks the newer fields), marked thin once (1.27) —, in no reading (NEXT)',
+    check('nfl: a re-read of a full saved summary (235 plays) that comes back with Real\'s top plays only (4) keeps the saved one in storage — no pv (it lacks the newer fields), marked thin once (1.27) —, in no reading (1.84.45)',
       n1 === 1 && kept.pv === undefined && kept.thin === 1 && kept.thinAt > 0 && kept.S.a.v.Rush[0] === 70 && d1 && !d1.extra?.pbp?.[101], { n1, pv: kept.pv, thin: kept.thin, used: d1?.extra?.pbp?.[101]?.S?.a?.v });
     check('…(1.27) the next reading the same day asks for none of it again (it did on every reading); the problem log says so once', n2 === 0 && d2 && !d2.extra?.pbp?.[101] && Object.values(R.diag.items || {}).filter(it => /re-read was thinner than the one saved/.test(it.kind) && /nfl game 101: 4 plays against 235/.test(it.detail)).length === 1, { n2, kinds: Object.values(R.diag.items || {}).map(it => it.kind) });
     const dayLater = () => { const c = JSON.parse(store[`pbp2:${sport}:101`]); c.thinAt -= 864e5 + 60000; store[`pbp2:${sport}:101`] = JSON.stringify(c); };

@@ -178,7 +178,7 @@ for (const [i, id] of Object.keys(HQ).map(Number).entries()) {
 for (let j = 0; j < 48; j++) { const a = 3001 + (j % 12), h = 3001 + ((j * 5 + 1 + Math.floor(j / 12)) % 12) === a ? 3001 + ((j + 6) % 12) : 3001 + ((j * 5 + 1 + Math.floor(j / 12)) % 12), M = 2 * ((h - 3001) - (a - 3001)) + 2;
   sums[2001 + j] = tlOf(a, h, [[25, 25 + Math.max(-20, M)], [25, 25], [25, 25], [25, 25]], 20 + j); }
 // play by play (AWY's 501–506): 22 shots a quarter a side, 8 of them threes (5 in the 4th), 5 trips to the line (the 4th: AWY 4, its opponent 10 in 503 and 505)
-const sideS = (tpa, ftt) => ({ fga: [22, 22, 22, 22], tpa, fgm: ftt.map(x => 12 - x), tpm: [2, 2, 2, 2] /* (NEXT: baskets that go with the 25 points and the line's — the section takes the line's as what no basket gave) */, ftt, ftp: ftt.map(x => 2 * x - 1), pts: [25, 25, 25, 25], c: { Turnover: [3, 3, 3, 3] }, v: {} });
+const sideS = (tpa, ftt) => ({ fga: [22, 22, 22, 22], tpa, fgm: ftt.map(x => 12 - x), tpm: [2, 2, 2, 2] /* (1.84.45: baskets that go with the 25 points and the line's — the section takes the line's as what no basket gave) */, ftt, ftp: ftt.map(x => 2 * x - 1), pts: [25, 25, 25, 25], c: { Turnover: [3, 3, 3, 3] }, v: {} });
 for (const id of [501, 502, 503, 504, 505, 506]) { const gap = id === 503 || id === 505; pbp[id] = { a: A, h: oppOf(id), P: 4, ended: true, S: { a: sideS([8, 8, 8, 5], [5, 5, 5, 4]), h: sideS([8, 8, 8, 8], [5, 5, 5, gap ? 10 : 4]) }, x: { a: { cl: [8, 4, 2, 1, 4, 14, 1, 20] }, h: { cl: [7, 3, 3, 1, 3, 11, 0, 16] } } }; }
 
 const PLAYERS = [{ id: 101, teamId: A, firstName: 'Star', lastName: 'Guard', injuryStatus: 'Out' }, { id: 104, teamId: A, firstName: 'Big', lastName: 'Centre', injuryStatus: null }];

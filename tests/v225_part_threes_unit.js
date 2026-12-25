@@ -1,4 +1,4 @@
-// NEXT (B, grading) — a player's threes in a half or a quarter, where the break's box wasn't read: at the review they are counted from Real's play-by-play
+// 1.84.45 (B, grading) — a player's threes in a half or a quarter, where the break's box wasn't read: at the review they are counted from Real's play-by-play
 // (pbpSummary's pq → pqRows → cur.partPq). That count took every basket of 3 points for a three, so a two with its free throw was one, and a four-point
 // three none: "1st Half 3-Pointers Made Over 0.5" was graded won for a man with no three. It counts by threeOf now, the rule of the section beside it.
 // On Real's own finished games before Dec 24, 2026 (139 of them, every player with a try from three, Over 0.5 / 1.5 / 2.5 in a half and the 1st quarter):

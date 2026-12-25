@@ -123,7 +123,7 @@ const OUT_NOW = [{ id: 103, teamId: A, firstName: 'P', lastName: 'Big', injurySt
 
     const rl = sec(pre, 'ROTATION LATELY');
     // Deep: 20 min in g1, 3 in each of the 7 others · that game Fwd (usual 30 in the 6 he played) and Big ((22 + 22 + 30 × 4) / 6 = 27.3) were out ·
-    // (NEXT, "Fix them all": usual = in the games he played. It was over all the games read, a missed one 0 minutes — so Backup, 16, 16, 18 and 18 in the
+    // (1.84.45, "Fix them all": usual = in the games he played. It was over all the games read, a missed one 0 minutes — so Backup, 16, 16, 18 and 18 in the
     // four he played, was "usually 7.1" and his 18 a spike)
     check('ROTATION LATELY (deepened): a deep-bench spike in 1 of the last 5 — Deep 20 min in the last game (usual 3.0) — that game Fwd out (30.0), Big out (27.3) · Backup, 16.7 in the games he played, is none',
       /a deep-bench spike in the last 5 \(a player usually under 10 minutes, then 18\+ — in 1 of them\): P Deep 20 min in the last game \(usual 3\.0\) — that game P Fwd out \(usual 30\.0\), P Big out \(usual 27\.3\)\n/.test(rl) && !/P Backup 18 min/.test(rl), rl);

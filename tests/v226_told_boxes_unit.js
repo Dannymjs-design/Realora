@@ -1,4 +1,4 @@
-// NEXT — what a reading is told from Real's boxes, season lines and splits. The owner, asked "You already told me to fix wrong stats. I'm still asking because
+// 1.84.45 — what a reading is told from Real's boxes, season lines and splits. The owner, asked "You already told me to fix wrong stats. I'm still asking because
 // this changes what Claude reads for your picks: can I fix these, and any others the check finds?", Dec 25 2026: "Fix them all". Made-up games in Real's shapes
 // (invented sides), told by brief(); every number counted again here from the same rows, by hand or by a loop of its own:
 //   3  football's "last ten" is Real's last five; soccer's draws home and away;  4  what a position is allowed: a rate from what it is a rate of, never added up;

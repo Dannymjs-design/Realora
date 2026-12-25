@@ -1,4 +1,4 @@
-// NEXT — which games, days and players the facts told to Claude are counted from. The owner, asked "You already told me to fix wrong stats. I'm still asking because
+// 1.84.45 — which games, days and players the facts told to Claude are counted from. The owner, asked "You already told me to fix wrong stats. I'm still asking because
 // this changes what Claude reads for your picks: can I fix these, and any others the check finds?", Dec 25 2026: "Fix them all". One made-up NBA game in Real's shapes
 // (two invented sides, every read answered here), gathered by collect() and told by brief(), each count done again by hand from the same rows:
 //   1  a game a player missed is no game of 0 minutes: MINUTES & ROLE TREND, ROTATION LATELY, KEY PLAYERS;

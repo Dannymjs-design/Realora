@@ -1,4 +1,4 @@
-// NEXT (B) — what is counted from the play-by-play, each count put right. The owner, Dec 25 2026, asked "You already told me to fix wrong stats. I'm still asking because
+// 1.84.45 (B) — what is counted from the play-by-play, each count put right. The owner, Dec 25 2026, asked "You already told me to fix wrong stats. I'm still asking because
 // this changes what Claude reads for your picks: can I fix these, and any others the check finds?": "Fix them all".
 //   1 basketball: a two with its free throw (3 points on Real) is a two, a long two is a two, a four-point three a three (the explorer's rule, threeOf); the points from
 //     the line hold the and-1's free throw;

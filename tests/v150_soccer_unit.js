@@ -56,7 +56,7 @@ const st5 = (m, g = [0, 0, 0, 0, 0]) => ({ m, s: [0, 0, 0, 0, 0], o: [0, 0, 0, 0
     check('…mx (ATA): minutes [40, 0, 50], shots [1, 0, 3], on target [1, 0, 2], goals [1, 0, 1], cards [1, 0, 0]', sm?.mx && sm.mx.a.m.join() === '40,0,50' && sm.mx.a.s.join() === '1,0,3' && sm.mx.a.o.join() === '1,0,2' && sm.mx.a.g.join() === '1,0,1' && sm.mx.a.c.join() === '1,0,0', sm?.mx?.a);
     check('…mx (LEC): minutes [40, 50, 0], a shot on target a man down, the red itself counted at 11 v 11', sm?.mx && sm.mx.h.m.join() === '40,50,0' && sm.mx.h.s.join() === '0,1,0' && sm.mx.h.o.join() === '0,1,0' && sm.mx.h.c.join() === '1,0,0', sm?.mx?.h);
     const sm0 = S.pbpSummary({ game: { ...g, id: 9 }, plays: [sp(1, 1, 30, A, 'Goal', 'goal', { points: 1, awayTeamScore: 1, homeTeamScore: 0 })] }, 'soccer');
-    check('…a match with no red: rc is [] and no mx (the whole match at 11 v 11 — st\'s sums); pv soccer\'s own (2 since NEXT; the red cards moved it nowhere)', Array.isArray(sm0?.rc) && !sm0.rc.length && !sm0.mx && sm0.pv === 2, { rc: sm0?.rc, mx: sm0?.mx, pv: sm0?.pv });
+    check('…a match with no red: rc is [] and no mx (the whole match at 11 v 11 — st\'s sums); pv soccer\'s own (2 since 1.84.45; the red cards moved it nowhere)', Array.isArray(sm0?.rc) && !sm0.rc.length && !sm0.mx && sm0.pv === 2, { rc: sm0?.rc, mx: sm0?.mx, pv: sm0?.pv });
     const nh = S.pbpSummary({ game: { ...g, id: 10 }, plays: [{ sequence: 1, period: 1, timeRemainingMinutes: 10, timeRemainingSeconds: 0, teamId: A, type: 'Goal', points: 1, awayTeamScore: 1, homeTeamScore: 0 }] }, 'nhl');
     check('…hockey\'s summary gets neither', nh && nh.rc === undefined && nh.mx === undefined, nh && Object.keys(nh));
   }

@@ -106,7 +106,7 @@ const q4 = parts => { const s = parts.flatMap(([f, a]) => [0, 1, 2, 3].map(() =>
     const txt = asked(mkD('nba', { deep, metas, flow: { sched: {}, perTeam: {}, sums } })), ro = sec(txt, 'ROTATION LATELY'), ps = sec(txt, 'POINT SOURCES & SHOT SHARE'), tb = sec(txt, 'TURNOVER BATTLE & SLOW FOES');
     check('ROTATION LATELY: started all of the last 3: P 1, P 2, P 3, P 4, P 6 · new to the five: P 6 (3 of 3, 0 of the 5 before) · out of it: P 5 (5 of the 5 before, 0 of the last 3 — not playing)',
       /ATA \(last 8 read in full; starters as Real marks them\): started all of the last 3: P 1, P 2, P 3, P 4, P 6 · new to the five: P 6 \(3 of 3, 0 of the 5 before\) · out of it: P 5 \(5 of the 5 before, 0 of the last 3 — not playing\)/.test(ro), ro);
-    // (NEXT, "Fix them all": over the games he played — P 5 was in none of the last 3, no "0.0")
+    // (1.84.45, "Fix them all": over the games he played — P 5 was in none of the last 3, no "0.0")
     check('…minutes, the last 3 against the 5 before: P 5 in none (32.0), P 6 30.0 (8.0)', /minutes, the last 3 against the 5 before \(the games he played\): P 5 in none \(32\.0\), P 6 30\.0 \(8\.0\)/.test(ro), ro);
     check('…after a break of 7+ days (1): 9 days off → 1 of the five changed, 6 played 10+ min (6 the game before)', /after a break of 7\+ days \(1\): 9 days off → 1 of the five changed, 6 played 10\+ min \(6 the game before\)/.test(ro), ro);
     // P1: 20 of the side's 65 shots in the newest three, 67 in the five before (P6's 2 off the bench) — 160 of 530 (30%), in its two
