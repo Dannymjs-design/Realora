@@ -228,7 +228,7 @@ function scheduleOf(fx, team, all) {
  * item of the schedule as Real has them. */
 const DEEP_N = 22, DEEP_LAST = 14, DEEP_POST = 4, DEEP_MEET = { 4: 0, 13: 1 };
 /** (1.84.35) short: a season that has only begun, so many games a side (football's stays its 14), and tonight's two sides met three times last season too; sat (a player's id): out of the oldest of those, as Real lists a man who was — a row of his with no minutes, "played" beside "did not play" */
-/** (1.84.NEXT) last is how many seasons back: 0 this one, 1 last, 2 the one before that — a season of its own (before, Real's stand-in gave this season's games again for 2024). old: a player's card lists that season too and tonight's two sides met in it; rise (a player's id): in that season he had a third of the ball he has now */
+/** (1.84.NEXT) last is how many seasons back: 0 this one, 1 last, 2 the one before that — a season of its own (before, Real's stand-in gave this season's games again for 2024). old: a player's card lists that season too and tonight's two sides met in it; rise (a player's id): in that season he had a third of the ball he has now; riseY 2025: last season too */
 const DEEP_MEET_L = { 5: 2, 8: 3, 11: 4 }, DEEP_MEET_O = { 5: 5, 9: 6 }, deepMeet = (fx, last) => (+last === 2 ? (fx.old ? DEEP_MEET_O : {}) : last ? (fx.short ? DEEP_MEET_L : {}) : DEEP_MEET), deepAge = season => (+season === 2025 ? 1 : +season === 2024 ? 2 : 0);
 const DEEP_TEAMS = {
   nhl: [['ICV', 'Icebreakers', 'Ice Valley'], ['NRP', 'Narwhals', 'North Point'], ['SLT', 'Stallions', 'Saltmarsh'], ['TMB', 'Timberwolves', 'Timberline'], ['CPR', 'Coppers', 'Copper Ridge'],
@@ -320,7 +320,7 @@ function deepLines(fx, pg, team, one = false) {
   const us = deepGoals(pg, home), them = deepGoals(pg, !home);
   const k = Math.floor((fx.T0 - Date.parse(pg.dateTime)) / (2.6 * 864e5)), out = [];
   if (HOOP(sp)) {
-    const out1 = i => !!fx.sat && pg.id === fx.id * 1000 + 904 && String(mine[i].id) === String(fx.sat), dnp = i => (i === mine.length - 1 && k % 7 === 3) || out1(i), live = mine.filter((p, i) => !dnp(i)), w = live.map(p => p._line[0] * (0.55 + 0.9 * r()) * (fx.rise && String(p.id) === String(fx.rise) && pg.season === 2024 ? 0.3 : 1)), pts = spreadOver(us, live.length, r, w);
+    const out1 = i => !!fx.sat && pg.id === fx.id * 1000 + 904 && String(mine[i].id) === String(fx.sat), dnp = i => (i === mine.length - 1 && k % 7 === 3) || out1(i), live = mine.filter((p, i) => !dnp(i)), w = live.map(p => p._line[0] * (0.55 + 0.9 * r()) * (fx.rise && String(p.id) === String(fx.rise) && pg.season <= (fx.riseY || 2024) ? 0.3 : 1)), pts = spreadOver(us, live.length, r, w);
     mine.forEach((p, i) => {
       if (dnp(i)) { out.push({ p, sv: [], min: 0, started: false, dnp: true, ...(out1(i) ? { sat: 1 } : {}) }); return; }
       const j = live.indexOf(p), P = pts[j], x = hoopShoot(P, r), min = Math.max(8, Math.round(36 - i * 3 + (r() - 0.5) * 8));
