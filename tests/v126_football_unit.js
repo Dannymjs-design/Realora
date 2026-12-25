@@ -214,7 +214,8 @@ const sfGames = sport => {
   check('…the 1.25 lines are still there, first', /ATA — last 3: yards\/play 6\.00 \(allowed 5\.00\) · plays\/game 55\.0 \(opponents 60\.0\)/.test(pe) && pe.indexOf('ATA — last 3') < pe.indexOf('plays tonight'), line(pe, /ATA — last[^\n]*/));
   // DEFENSE VS POSITION: an opposing quarterback's line keeps its rushing TDs, sacks and lost fumbles (labels 11–13; 9 used to be kept)
   const dv = sec(br, 'DEFENSE VS POSITION');
-  check('DEFENSE VS POSITION (football): 14 labels a position — the QB line now has rutd, sack and fl', /QB: c\/att 22\.0, pyds 240\.0, pavg 6\.9, pyac 100\.0, ptd 1\.0, int 0\.0, rtg 90\.1, car 2\.0, ruyds 8\.0, ruavg 4\.0, rutd 1\.0, sack 2\.0, fl 1\.0/.test(dv), line(dv, /QB: [^\n]*/));
+  // (NEXT, told C: the rating is worked out from the position's own throws — 22 of 35 for 240 and a touchdown: 92.6 —, no longer the rows' ratings added up; the made-up row says 90.1)
+  check('DEFENSE VS POSITION (football): 14 labels a position — the QB line now has rutd, sack and fl', /QB: c\/att 22\.0, pyds 240\.0, pavg 6\.9, pyac 100\.0, ptd 1\.0, int 0\.0, rtg 92\.6, car 2\.0, ruyds 8\.0, ruavg 4\.0, rutd 1\.0, sack 2\.0, fl 1\.0/.test(dv), line(dv, /QB: [^\n]*/));
   check('…nothing undefined / NaN in the briefing, no lines from the season-feed rows', clean(pe + dv) && noLines(br), [clean(pe + dv), noLines(br)]);
 }
 
