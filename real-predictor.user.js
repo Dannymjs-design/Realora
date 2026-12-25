@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.12
+// @version      1.84.13
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -51,7 +51,7 @@
     'claude-fable-5-2': { inUsd: 8, outUsd: 40, crUsd: 0.20 },
     // (1.46) crUsd: a cache read's price per M tokens (a cache write costs 1.25× the input price for 5 minutes, 2× for an hour — usageCost)
   };
-  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true, alerts: false, second: false, totalsHigh: true, phone: 'auto', keepAnswers: false, watchLog: false, noKeyShort: false, autoModel: true, rail: true, edgeLines: true, themes: true, insights: true, saver: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
+  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true, alerts: false, second: false, totalsHigh: true, phone: 'auto', keepAnswers: false, watchLog: false, noKeyShort: false, autoModel: true, rail: true, edgeLines: true, themes: true, insights: true, dayNotes: true, saver: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
   const gv = (k, d) => { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch { return d; } };
   /** (1.28) The family a key belongs to — for the problem log and 📈's storage line; never a value. */
   const storeFam = k => { try {
@@ -86,7 +86,7 @@
    * writes its whole copy, without them, when its panel is collapsed or pinned — they'd read as their defaults again (learning mode and
    * "games starting together" back on; "take longer on pre-game readings" (deep) back on). A setting missing from the stored settings is
    * taken from there before its default. */
-  const SET_NEW = ['together', 'learnAuto', 'learnPerDay', 'deep', 'kalshiClock', 'sgp', 'sgpYes', 'liveBoard', 'liveAi', 'lines', 'cheap', 'panelPos', 'd2Pos', 'slim', 'lateNews', 'newsAuto', 'alerts', 'second', 'totalsHigh', 'phone', 'saver', 'autoModel', 'rail', 'insights']; // (1.29.2: kalshiClock too — a 1.29.1 tab's write never turns it on or off; 1.32: sgp / sgpYes — a 1.31 tab's write never turns combos off)
+  const SET_NEW = ['together', 'learnAuto', 'learnPerDay', 'deep', 'kalshiClock', 'sgp', 'sgpYes', 'liveBoard', 'liveAi', 'lines', 'cheap', 'panelPos', 'd2Pos', 'slim', 'lateNews', 'newsAuto', 'alerts', 'second', 'totalsHigh', 'phone', 'saver', 'autoModel', 'rail', 'insights', 'dayNotes']; // (1.29.2: kalshiClock too — a 1.29.1 tab's write never turns it on or off; 1.32: sgp / sgpYes — a 1.31 tab's write never turns combos off)
   const setsNew = () => { const m = gv('settingsNew', null); return m && typeof m === 'object' ? m : {}; };
   const settings = Object.assign({}, DEFAULTS, (m => Object.fromEntries(SET_NEW.filter(k => m[k] != null).map(k => [k, m[k]])))(setsNew()), gv('settings', {}));
   /* (1.28: every setting, not only the key) — each one as stored when this tab last read or wrote it. A tab opened before another tab's ⚙
@@ -444,7 +444,7 @@
     const out = [`REALORA PROBLEM REPORT · v${VER} · ${fresh.length ? `new since ${diag.lastCopy ? 'the last copy (' + new Date(diag.lastCopy).toLocaleString() + ')' : new Date(diag.since).toLocaleString()}` : 'nothing new since the last copy — this is everything again'} · ${items.length} kinds`,
       `Browser: ${navigator.userAgent.replace(/\s*\([^)]*KHTML[^)]*\)/, '').slice(0, 140)} · settings: ${modelNow()}, auto ${settings.auto}, bar ${settings.minConf}%, learn ${settings.learn}, budget $${settings.dailyBudget}, together ${settings.together}, learnAuto ${settings.learnAuto}, learnPerDay ${settings.learnPerDay}, deep ${settings.deep !== false}, saver ${settings.saver !== false}`,
       ...((t => (t ? [`Where the money went (1.64): ${t}`] : []))(spendKindTxt())), ...((t => (t ? [t] : []))(hplReport())), // (dollars by kind of reading only — never a key, a reading or a pick)
-      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS OR KALSHI\'S LIVE GAME DATA'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return awakeReport(); } catch { return []; } })(), ...(() => { try { return extReport(); } catch { return []; } })(), ...(() => { try { return kalshiReport(); } catch { return []; } })(), ...(() => { try { const t = stopReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = clkWaitReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = csReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = liveStReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = edgeLinesReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = sxInReport(); return t ? [t] : []; } catch { return []; } })(), ...((p => (netKindLine(p.by) ? [`Real's reads by kind since ${new Date(p.since).toLocaleString()} (1.66.1 — the path's words only, no id): ${netKindLine(p.by)} (this page since it opened: ${netKindLine(net.sessionP) || 'none yet'})`] : []))(netpAll())), ...((t => (t ? [t] : []))(modelReport())), '']; // (1.80.0: which models — last of the head, the lines above it where they were)
+      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS OR KALSHI\'S LIVE GAME DATA'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return awakeReport(); } catch { return []; } })(), ...(() => { try { return extReport(); } catch { return []; } })(), ...(() => { try { return kalshiReport(); } catch { return []; } })(), ...(() => { try { const t = stopReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = clkWaitReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = csReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = liveStReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = edgeLinesReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = dnReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = sxInReport(); return t ? [t] : []; } catch { return []; } })(), ...((p => (netKindLine(p.by) ? [`Real's reads by kind since ${new Date(p.since).toLocaleString()} (1.66.1 — the path's words only, no id): ${netKindLine(p.by)} (this page since it opened: ${netKindLine(net.sessionP) || 'none yet'})`] : []))(netpAll())), ...((t => (t ? [t] : []))(modelReport())), '']; // (1.80.0: which models — last of the head, the lines above it where they were)
     try { // 1.22: what the reviews of missed picks asked for, per sport — readings to build or take deeper
       const learned = (GM_listValues() || []).filter(k => /^learn:/.test(k)).map(k => [k.slice(6), fixTop(getLearn(k.slice(6)), 8)]).filter(([, fx]) => fx);
       if (learned.length) out.push('READINGS THE MISSES ASKED FOR (from the reviews of missed picks, per sport)', ...learned.flatMap(([sp, fx]) => [
@@ -15359,8 +15359,8 @@ Answer with the JSON object described by the response format.`;
     } catch (e) { noteOnce('Your ★ lines could not be sent to Edge', errLine(e)); return false; }
   }
   /** One POST to Edge, as edgeSend makes it. done(status, answer): the status (0: none came) and its JSON (null: none). */
-  function elPost(conf, body, done) {
-    const url = conf.url + EL_PATH; netTally('POST', new URL(conf.url).host);
+  function elPost(conf, body, done, path = EL_PATH) {
+    const url = conf.url + path; netTally('POST', new URL(conf.url).host);
     try {
       GM_xmlhttpRequest({ method: 'POST', url, anonymous: true, timeout: 20000, redirect: 'error', headers: { 'content-type': 'application/json', 'x-realora-key': conf.key }, data: JSON.stringify(body),
         onload: r => { if (r.finalUrl && String(r.finalUrl) !== url) return done(0, null); let a = null; try { a = JSON.parse(r.responseText); } catch { a = null; } return done(+r.status || 0, isRec(a) ? a : null); }, onerror: () => done(0, null), ontimeout: () => done(0, null) });
@@ -19807,7 +19807,7 @@ Answer with the JSON object described by the response format.`;
     .hmth{position:relative;margin-top:14px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}.hmth::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,var(--tt),#eceef2 50%,var(--tt))}.hmth .h{display:flex;align-items:center;gap:8px}.hmth .thorn.c{width:20px;height:20px}.hmth .h b{font-size:15px;font-weight:700}.hmth .h span{margin-left:auto;font-size:12px;color:var(--dim)}.hmth .r{display:block;margin:4px 0 8px;font-size:12.5px;text-wrap:balance}
     .hmth .l{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:0 10px;width:100%;min-height:50px;box-sizing:border-box;padding:5px 0;background:none;border:0;border-top:1px solid var(--line2);text-align:left}.hmth .w{min-width:0}.hmth .l :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hmth .l b{font-size:13.5px;font-weight:650}.hmth .l i{font-style:normal;font-weight:400}.hmth .o b{color:var(--dim)}.hmth .s{font-size:12.5px;font-weight:600;color:var(--dim);text-align:right;white-space:nowrap}.hmth .s small{font-weight:400}.hmth .s.w{color:var(--txt)}.hmth .s.y{color:var(--ok)}.hmth .s.n{color:var(--bad)}
     .hmth .sk :is(b,small){height:12px;border-radius:6px;background:var(--card2)}.hmth .sk b{width:58%}.hmth .sk small{width:76%;margin-top:6px}.hmth .z{display:flex;align-items:center;gap:14px;min-height:46px;padding-top:9px;border-top:1px solid var(--line2);font-size:13px}.hmth .z>span{display:flex;flex-wrap:wrap;gap:6px;flex:none;max-width:50%}.hmth .z>span:empty{display:none}.hmth .z small{display:block}
-    .hmtf,.hmtz{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;box-sizing:border-box;margin-top:10px;padding:6px 12px;background:var(--card);border:1px solid var(--line);border-radius:14px;text-align:left}:is(.hmtf,.hmtz) b{font-size:13.5px;font-weight:650}.hmtf>span{font-size:13px;color:var(--dim)}.hmtf small{margin-left:auto}.hmtz b,.hmtz small{display:block}.hmtz{gap:10px}.hmtf+.hmcb{margin-top:8px}.hmtf+.hmcb>.h:first-child{display:none}
+    .hmtf,.hmtz{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;box-sizing:border-box;margin-top:10px;padding:6px 12px;background:var(--card);border:1px solid var(--line);border-radius:14px;text-align:left}:is(.hmtf,.hmtz) b{font-size:13.5px;font-weight:650}.hmtf>span{font-size:13px;color:var(--dim)}.hmtf small{margin-left:auto}.hmtz b,.hmtz small{display:block}.hmtz{gap:10px}.hmtf+.hmcb{margin-top:8px}.hmtf+.hmcb>.l:first-child{border:0;padding-top:0}.hmtf+.hmcb>.h:first-child{display:none}
     /* (1.81.0: the main screen's end) */
     /* (1.71.0; 1.71.3: the page laid out anew in the panel's own greys) the stat explorer (🔍) */
     .sxv{font-variant-numeric:tabular-nums}.sxv :where(.small,.badge2),.sxv .exf .exb,.sxv :is(.fc,.sw) button,.wrap .sxv :is(.sec,th){font-size:12px}.sxv button{font-family:inherit}.sxic{display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}.sxlv{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.body:has(>.sxv){scroll-padding:44px 0 12px;position:relative}
@@ -48523,11 +48523,11 @@ Answer with the JSON object described by the response format.`;
   }
 
   /* ---- the page put together, and drawn part by part */
-  const HM_ORD = ['hd', 'sp', 'fp', 'nx', 'th', 'er', 'he', 'sv', 'ln', 'wk', 'cb', 'ot', 'lt', 'ft'], HM_WL = ['nx', 'th', 'er', 'he', 'cb', 'ot', 'lt'], HM_WR = ['sv', 'ln', 'wk'];
-  const HM_RG = { hd: hmHdHtml, dy: hmDyHtml, sp: hmSpHtml, fp: hmFpHtml, nx: hmNxHtml, th: thHtml /* (1.83.1: a holiday's card) */, er: hmErHtml /* (1.84.2) */, he: hmHeHtml, sv: hmSvHtml, ln: hmLnHtml, wk: hmWkHtml, cb: thCb, ot: hmOtHtml, lt: hmLtHtml, ft: hmFtHtml };
+  const HM_ORD = ['hd', 'sp', 'fp', 'nx', 'th', 'er', 'he', 'sv', 'ln', 'wk', 'dn', 'cb', 'ot', 'lt', 'ft'], HM_WL = ['nx', 'th', 'er', 'he', 'dn', 'cb', 'ot', 'lt'], HM_WR = ['sv', 'ln', 'wk'];
+  const HM_RG = { hd: hmHdHtml, dy: hmDyHtml, sp: hmSpHtml, fp: hmFpHtml, nx: hmNxHtml, th: thHtml /* (1.83.1: a holiday's card) */, er: hmErHtml /* (1.84.2) */, he: hmHeHtml, sv: hmSvHtml, ln: hmLnHtml, wk: hmWkHtml, dn: dnHtml /* (1.84.13: the day's recommended picks) */, cb: thCb, ot: hmOtHtml, lt: hmLtHtml, ft: hmFtHtml };
   const hmDrew = (id, own) => { if (own || !HM.dr.has(id)) HM.dr.set(id, own ? 1 : 0); };
   function hmRegions() { HM.dr = new Map(); const v = hmView(), R = {}; try { hmDups(v); } catch { hmDupM = new Map(); } if (hmRowM.size > 1500) hmRowM.clear(); for (const k of [HM_TOP, ...HM_ORD]) { try { R[k] = HM_RG[k](v); } catch (e) { R[k] = ''; noteOnce('A part of the main screen could not be drawn', `${k} · ${errLine(e)}`); } } return R; }
-  const hmHtml = R => { const p = k => `<section data-hmp="${k}" class="hmsc">${R[k]}</section>`, w = hmWideOn(), tw = w && hmTbOn(), te = tw && !!R.er, cl = (A, B) => `<div class="cols"><div>${A.map(p).join('')}</div><div>${B.map(p).join('')}</div></div>`; return `<div data-view="hm" class="hm${w ? ' wd' : ''}${tw ? te ? ' tw te' : ' tw' : ''}${hmNar() ? ' nr' : ''}">${tw ? `${['hd', 'sp', 'fp'].map(p).join('')}${te ? cl(['nx', 'th', 'er'], ['sv', 'he', 'cb', 'wk']) /* (the two of them about as long) */ : cl(['nx', 'th', 'er', 'he'], ['sv', 'cb', 'wk'])}${p('ln')}${cl(['ot'], ['lt'])}${p('ft')}` /* (the table asks for the whole width) */ : w ? `${['hd', 'sp', 'fp'].map(p).join('')}<div class="cols"><div>${HM_WL.map(p).join('')}</div><div>${HM_WR.map(p).join('')}</div></div>${p('ft')}` : HM_ORD.map(p).join('')}</div>`; };
+  const hmHtml = R => { const p = k => `<section data-hmp="${k}" class="hmsc">${R[k]}</section>`, w = hmWideOn(), tw = w && hmTbOn(), te = tw && !!R.er, cl = (A, B) => `<div class="cols"><div>${A.map(p).join('')}</div><div>${B.map(p).join('')}</div></div>`; return `<div data-view="hm" class="hm${w ? ' wd' : ''}${tw ? te ? ' tw te' : ' tw' : ''}${hmNar() ? ' nr' : ''}">${tw ? `${['hd', 'sp', 'fp'].map(p).join('')}${te ? cl(['nx', 'th', 'er'], ['sv', 'he', 'dn', 'cb', 'wk']) /* (the two of them about as long) */ : cl(['nx', 'th', 'er', 'he'], ['sv', 'dn', 'cb', 'wk'])}${p('ln')}${cl(['ot'], ['lt'])}${p('ft')}` /* (the table asks for the whole width) */ : w ? `${['hd', 'sp', 'fp'].map(p).join('')}<div class="cols"><div>${HM_WL.map(p).join('')}</div><div>${HM_WR.map(p).join('')}</div></div>${p('ft')}` : HM_ORD.map(p).join('')}</div>`; };
   const hmHt = new WeakMap(); let hmTickT = 0;
   /** Draws the main screen where 🔍 stands on its first page with nothing typed → true; false: another of 🔍's pages is up, or this one could not be drawn (sxDraw goes on: the search's own first page). */
   function hmDraw(scroll) { try { return hmDraw0(scroll); } catch (e) { note('The main screen could not be drawn', errLine(e)); if (view.sx) view.sx.hm = false; return false; } }
@@ -48573,7 +48573,7 @@ Answer with the JSON object described by the response format.`;
     if (a === 'hmBh') { const B = ui.body, el = B.querySelector('.hmbh'); if (el) B.scrollTop = Math.max(0, B.scrollTop + el.getBoundingClientRect().top - B.getBoundingClientRect().top - 44); return; } hmV.act = Date.now(); hmV.wait = false;
     const d = (t && t.dataset) || {}, v = d.v, f = hmV.f, tog = (s, k) => { if (s.has(k)) s.delete(k); else s.add(k); }, want = id => { const g = hmG(id); if (g && !HM.want.has(id)) { HM.want.add(id); } };
     if (/^hm(?:Row|Pl|Er)$/.test(a)) hmSpot(t); if (/^hm(?:Sp|Qk|F|Fx|F0|Upd|List)$/.test(a)) hmSettleOn(); // (his own taps on the list: it is put in order again)
-    if (a === 'hmRow') { const r = hmRowM.get(d.r); if (!r) return; hmRowGo(r, d.s); }
+    if (/^hmDn/.test(a)) dnAct(a, d); else if (a === 'hmRow') { const r = hmRowM.get(d.r); if (!r) return; hmRowGo(r, d.s); }
     else if (a === 'hmEr') { const x = hmRowM.get(d.r); if (!x) return; hmErGo(x); } else if (a === 'hmErA') { hmV.er = !hmV.er; if (!hmV.er) hmV.to = 'er'; } // (1.84.2)
     else if (a === 'hmPl') { const [sp, id, n0, key, gid] = String(v || '').split('|'), own = gid ? hmRowOf(sp, id, key, gid) : null; if (own) { hmRowGo({ ...own, nm: own.nm || n0 }); render(); return; } const P = HM_BULK[sp] ? hmB(sp).P.get(id) : null, tid = P ? hmSide(sp, id) : '', T = sp === 'ufc'; if (!id) return; hmTo({ k: T ? 't' : 'p', sp, id, n: (P && P[0]) || n0 || '', ...(P && P[1] ? { pos: P[1] } : {}), ...(T ? { tid: id } : tid ? { tid } : {}) }); } // (Real names a fighter as a side)
     else if (a === 'hmDay') hmDayGo(v);
@@ -49183,7 +49183,7 @@ Answer with the JSON object described by the response format.`;
         ${(fx => fx ? `<div class="why" style="margin-top:6px"><b>What would have helped</b> (from ${fx.misses} reviewed miss${fx.misses > 1 ? 'es' : ''})${fx.warned.length ? `<br>Readings that would have warned — weighed more from now on: ${fx.warned.map(([k, e]) => `${esc(k)} ×${e.n}`).join(' · ')}` : ''}${fx.add.length ? `<br>Readings to add or take deeper: ${fx.add.map(([k, e]) => `<span title="${esc(e.what)}${e.last ? ` — e.g. ${esc(e.last)}` : ''}">${esc(k)} ×${e.n}</span>`).join(' · ')} <span class="dim">(in the 🔧 report too — send it to have them built)</span>` : ''}</div>` : '')(fixTop(L))}
         ${L.playbook.length ? `<div style="margin-top:8px"><div class="sec" style="margin:0 0 2px">Playbook</div><ul>${L.playbook.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></div>` : ''}</div>`;
     }).filter(Boolean);
-    return `<div class="sec">Track record</div>
+    return `<div class="sec">Track record</div>${dnRecHtml() /* (1.84.13: the day's recommended picks) */}
       ${blocks.join('') || '<div class="msg dim">Nothing graded yet — it starts once games you got predictions for are over.</div>'} <!-- (1.70.10 a: a10 — the record, or its empty line, before the explainer) -->
       ${exFold('record', 'small dim exrec', `Every finished game is graded against Real's final numbers. The picks, the winner and the poll picks: by the review. Every player's projection on the Projections tab — each player who played, each count the reading projected that Real's final box has (no % columns, plus-minus, averages or rates; innings pitched counted in outs; golf: the score to par and the finishing place), with a pitcher's and a goalie's numbers, and a passer's interceptions and sacks, kept apart from the others': by the script itself (the review checks a sample of them too). The projected final score and the reading's own tables (score by part, team numbers, yes / no chances): by the script — the yes / no chances by the box where it settles them, else by the review. The record, the confidence check, the projection biases and the playbook go into every new prediction for that sport — and the script itself corrects the picks' and the winner's confidences, leans the shown total on its scoring model (basketball, soccer) and sizes the ranges of the safer lines and the panel's own lines from it.`, 'How games are graded')}
       ${(() => { try { return psLine(); } catch { return ''; } })()}
@@ -49421,6 +49421,7 @@ Answer with the JSON object described by the response format.`;
       <label class="chk"><input type="checkbox" data-set="second" ${settings.second === true ? 'checked' : ''}> Second opinion — ask Claude for each deep pre-game reading a second time (the same briefing, nothing of the first answer shown), and say where the two differ: who wins, the total, and which picks the second reading's numbers make less likely. About doubles what a deep reading costs, inside the same daily budget; the first reading is on screen meanwhile</label>
       <div class="sec sg">Alerts &amp; saved files</div>
       <label class="chk"><input type="checkbox" data-set="alerts" ${settings.alerts === true ? 'checked' : ''}> Desktop alerts — while you are not looking at Real's tab (it is behind another tab, or its window is not the one you are in), a browser notification when a reading is ready or its second opinion differs on who wins, and when one of your bets (★) settles. While Real's tab is still the one showing in its window (nothing is read from a hidden tab): also when a bet of yours falls under an even chance, and when late news rules out a player a reading counted on — and when a line you watch (◎) crosses your bar either way, or its main risk jumps. Each once (how a ★ line ended is left to your phone when Edge tells it there); nothing is sent anywhere</label>
+      <label class="chk"><input type="checkbox" data-set="dayNotes" ${settings.dayNotes !== false ? 'checked' : ''}> Recommended picks through the day — with the alerts above on: up to ${DN_MAX} short notes a day, one in the morning and one before each group of games, ${DN_PER} picks at most in each. They come from the day's readings and the main screen, never from a line on a long run or a player who is out. To have them it reads Real's lists, box scores, injury notes and lines (${DN_READS} pages a day at most), only with the panel open and this tab in front. No call to Claude. How they did is in 📈</label>
       <label class="chk"><input type="checkbox" data-set="watchLog" ${settings.watchLog === true ? 'checked' : ''}> Watch log — the panel keeps what it shows you here (each tab you look at, about every ${Math.round(WL_EVERY / 60000)} minutes, the game's score with it — never ⚙), for ${WL_DAYS} days in this browser; 🔧 <b>Save the watch log</b> puts it in a file with the problem report, for Claude to read through your own view. Nothing is sent anywhere</label>
       <label class="chk"><input type="checkbox" data-set="keepAnswers" ${settings.keepAnswers === true ? 'checked' : ''}> Keep Real's answers — for a replay of the games you open: what Real answers the panel's reads of them (game data only — never its chat, an account page, a price or anything of your sign-in), kept ${RA_DAYS} days in this browser, the newest ${Math.round(RA_MAX / 1e6)} MB at most (less when the panel's other saved data leaves less room — the oldest go first, so save them after a night's games); 🔧 <b>Save Real's answers</b> puts them in a file for Claude Code to replay with agents in Claude's place. With no API key above, the game on screen is gathered as a reading would and followed in play — no reading, nothing spent</label>
       <div class="small dim" data-ra>${raLineHtml()}</div>
@@ -54097,6 +54098,7 @@ Answer with the JSON object described by the response format.`;
     saveSettings();
     if (k === 'cheap') { bglKick(); d2Draw(true); } // (1.56)
     if (k === 'rail') { icOff = false; icLost = []; icLook(); }
+    if (k === 'dayNotes' || k === 'alerts') dnSoon(500); // (1.84.13)
     if (k === 'edgeLines') { edgeLinesTurn(); render(); } // (1.81.0: on — the open ★ lines go; off — one last empty list)
     if (k === 'model' || k === 'autoModel') { view.settingsRedraw = true; render(); } // (1.80.0: the menu's versions and the line under it)
     if (k === 'phone') { phoneApply(); fitBody(); } // (1.62: the phone layout, at once — 1.62.1: the button alone goes with it at the page's next look, once ⚙ is shut)
@@ -58493,7 +58495,7 @@ Answer with the JSON object described by the response format.`;
   /** Not looking at Real's tab: it is behind another tab, or its window is not the one in use (review: "hidden" alone left the two
    *  alerts that are found only while the tab is showing — late news, a bet slipping — with no way to be sent). */
   const alertAway = () => { try { return !!document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus()); } catch { return false; } };
-  function alertSend(id, title, text, hush = false) { // (1.81.0) hush: told, but not shown here — Edge tells this very line on the phone (edgeTells)
+  function alertSend(id, title, text, hush = false, o = {} /* (1.84.13: long — its lines kept, up to 600 letters; click — what a tap opens) */) { // (1.81.0) hush: told, but not shown here — Edge tells this very line on the phone (edgeTells)
     icHear(id, title, text); // (1.81.0: the folded panel's button says it too — whatever ⚙ says of the browser's notices)
     try {
       if (setNow('alerts') !== true || typeof GM_notification !== 'function' || !id) return false;
@@ -58501,10 +58503,232 @@ Answer with the JSON object described by the response format.`;
       for (const k of Object.keys(A)) if (!(now - +A[k] < AL_LIFE)) delete A[k];
       A[id] = now; gs(AL_KEY, A); // (marked whether shown or not: what the panel said on screen is never repeated as an alert later)
       if (hush || !alertAway()) return false;
-      GM_notification({ title: `Realora — ${title}`, text: String(text || '').replace(/\s+/g, ' ').slice(0, 220), timeout: 20000, onclick: () => { try { window.focus(); } catch { /* the browser decides */ } } });
+      GM_notification({ title: `Realora — ${title}`, text: o.long ? String(text || '').slice(0, 600) : String(text || '').replace(/\s+/g, ' ').slice(0, 220), timeout: 20000, onclick: () => { try { window.focus(); } catch { /* the browser decides */ } if (o.click) o.click(); } });
       return true;
     } catch { return false; }
   }
+
+  /* 1.84.13 — the day's recommended picks, told in a few short notes (the owner, Dec 25 2026: "i know we only have notifications for stars but i want it to send reccomended picks throughout the day for anyone who is playing today and looks good").
+   * WHAT IS PICKED (dnCands): only from numbers the panel has already made, and only of the kinds that have come in as said.
+   *  • A game that was read before its start: the reading's own five best lines at your bar (sgpLines' main lines: never a line carried from an earlier reading, never one the panel made itself, never a safer line, never one read at 90 and up).
+   *    A kind of market that has been running high in your own record (tmTable) is left out for as long as it does.
+   *  • A game that wasn't: a player's line on the main screen that passes the combo's own test (ten games, 6 or 7 of them on that side, steady minutes, no note on their health, nobody big out or back beside them), where our own estimate gives that side DN_P or more.
+   *    Never a game's total or spread from there: counted against Real's, the model's side of those came in half the time.
+   * WHAT IS LEFT OUT, whatever its number: a line on a long run (the main screen's rule — "i feel like they are bait"), a player out, doubtful or questionable, a line that has moved past the pick, fewer than ten games behind a player's line (eight in the reading's own count); a second line of a player, a third of a game, a second Over of players of one game (they don't help each other).
+   * WHEN (dnPlan): a morning note with the day's best, then one before each group of games, DN_LEAD minutes before the first of them starts, when the news is in. DN_MAX notes a day, DN_PER picks each, every pick once, a player's before a second line about a side or a game, nothing between 10:30 in the evening and 9 in the morning by this computer's clock.
+   *  A pick whose player is ruled out before the start is taken back in the next note, or in one of its own where none is to come.
+   * WHAT IT READS (dnLook): the main screen's own reads and no other — a sport's day list, its box rows, its injury notes, a game's lines —, through the same pool, behind the game on screen's reads, one at a time, only with ⚙ on, the panel open, the tab in front and nothing being read; none while the main screen is up (it reads them itself). DN_READS a day at the most, DN_LN games' lines.
+   *  No call to Claude, ever.
+   * WHAT IT KEEPS: hm:dn — the day's notes, their picks until they are settled, and after that counts a day by kind. Nothing reads them: no projection, reading, prompt, learner or grading.
+   * WHERE IT GOES: the browser's own notice while you are away (alertSend); a list on the main screen; and, once an Edge says that it takes them, the day's plan to your own Edge (dnSend), so your phone has the notes with this computer off. No price, no odds, no stake, and nobody is told what to do: a name, a line, a game and what stands behind it. */
+  const DN_KEY = 'hm:dn', DN_PATH = '/api/realora/notes', DN_MAX = 5, DN_PER = 3, DN_GAME = 2, DN_ALL = 10, DN_P = 0.6, DN_P_TOP = 0.8, DN_TOP = 5, DN_FROM = 9 * 60, DN_TO = 22 * 60 + 30, DN_AM = 9 * 60 + 30, DN_AM_END = 13 * 60, DN_LEAD = 75, DN_WAVE = 90, DN_NEAR = 60, DN_LAST = 10;
+  const DN_OLD = 3 * 3600e3, DN_LEASE = 3 * 60e3, DN_READS = 45, DN_LN = 16, DN_LN_AM = 8, DN_BOX = 5, DN_KEEP = 90, DN_ASK = 24 * 3600e3, DN_BACK = 30 * 60e3;
+  /** That minute of the night's day by the clock here (the night turns at five, as the main screen's: hmDay). */
+  const dnAt = (min, now = Date.now()) => { const x = new Date(now); if (x.getHours() < 5) x.setDate(x.getDate() - 1); return x.setHours(Math.floor(min / 60), min % 60, 0, 0); };
+  const dnTm = t => hmTm(t).replace(/:00(?=\s?[AP]M)/i, ''), dnOver = p => p.who === 'player' && p.dir === 'o';
+  /** A long run by the count alone, where the games themselves aren't held: hmLong's shares. */
+  const dnRun = h => !!h && ((h.n >= 10 && h.w / h.n >= 0.8) || (h.n >= 5 && h.n < 10 && h.w / h.n >= 0.75) || (h.n >= 3 && h.n < 5 && h.w === h.n));
+  /** Whether the notes are wanted: ⚙'s switch, for whoever has the browser's alerts on or an Edge that takes them. */
+  const dnWant = () => setNow('dayNotes') !== false, dnOn = s => dnWant() && (setNow('alerts') === true || dnPhone(s) === 'on');
+
+  /* ---- what is kept */
+  function dnState(now = Date.now()) {
+    const r = gvTry(DN_KEY); if (!r.ok) return null; const s = isRec(r.v) && r.v.v === 1 ? r.v : { v: 1 }, day = hmDay(0, now); for (const k of ['N', 'P']) if (!Array.isArray(s[k])) s[k] = []; for (const k of ['R', 'E', 'lk']) if (!isRec(s[k])) s[k] = {};
+    if (s.day !== day) { s.day = day; s.N = []; s.lk = { n: 0, o: 0, b: {} }; } return s;
+  }
+  const dnPut = s => gsOk(DN_KEY, s);
+  const dnMine = (s, day = s.day) => s.P.filter(p => p.day === day);
+
+  /* ---- the picks */
+  /** A stat of the main screen's in the words Edge knows it by (EL_P): '' where it has none. */
+  const dnEs = (sp, key) => (EL_P[sxFam(sp)] || {})[key] || '';
+  const dnKeyOf = (sp, es) => { const L = Object.entries(EL_P[sxFam(sp)] || {}).filter(([, v]) => v === es).map(([k]) => k); return L.find(k => (hmStat(sp, k) || {}).kind === 'n') || ''; };
+  const dnGame = g => ({ sp: g.sp, gid: g.id, t: g.t, a: g.a.k, h: g.h.k, an: edgeNames([g.a.n, g.a.k]), hn: edgeNames([g.h.n, g.h.k]) });
+  /** A player's id by his name among the two sides of a game, only where one man there has it. */
+  function dnPid(sp, nm, g) { if (!HM_BULK[sp] || !g) return ''; const w = normName(nm); let id = ''; for (const [pid, x] of hmB(sp).P) if (normName(x[0]) === w && [g.a.id, g.h.id].includes(hmSide(sp, pid))) { if (id) return ''; id = pid; } return id; }
+  /** What Real says of a player's health now: '' where nothing stands against him. A reading's own late news counts beside the main screen's notes. */
+  const dnHurt = (sp, pid) => { const n = pid && HM_BULK[sp] ? hmNote(sp, pid) : null; return n && /^(?:out|doubtful|questionable)$/.test(n.st) ? n.st : ''; };
+  function dnNewsOf(rec) { const M = new Map(); for (const S of [rec.news0 && rec.news0.st, rec.news && rec.news.qs && rec.news.qs.st]) for (const v of Object.values(isRec(S) ? S : {})) if (Array.isArray(v) && v[0]) M.set(normName(v[0]), hmSt(v[2])); for (const n of multiOut(rec)) M.set(normName(n), 'out'); return M; }
+  /** The lines of a game's reading, before its start → picks. */
+  function dnOfRec(rec, sp, gid, g, now) {
+    const out = [], t = g ? g.t : Date.parse(rec.start || '') || 0, nm = namesOf(rec); if (!nm || rec.live || (rec.graded && rec.graded.void) || !(t > now)) return out; const bad = tmTable(sp), H = dnNewsOf(rec), G = g ? dnGame(g) : { sp, gid, t, a: String(nm.a[0] || ''), h: String(nm.h[0] || ''), an: edgeNames(nm.a), hn: edgeNames(nm.h) };
+    const L = multiLegs(rec, 0, minConf(), 'main', 'both').filter(l => /^[TP]\d+$/.test(l.ref) && !/^carry/.test(String(l.t.own || ''))).slice(0, DN_TOP), at = Math.max(+rec.at || 0, +(rec.news && rec.news.at) || 0), r1 = x => (numOk(x) ? Math.round(+x * 10) / 10 : null);
+    for (const l of L) {
+      const T = l.t, cat = tmCat(T, l.isProp, rec); if (T.out_now || (cat && bad[cat] && bad[cat].k === 'bad')) continue; const e = edgeLineOf({ p: l.isProp, a: false, t: T, b: null }, { ...rec, sport: sp }).line || null, hit = hitOf(T, false), p = { k: 'r', ...G, ref: l.ref, rat: +rec.at || 0, at, sc: l.c + 3, ch: l.c, pj: null, c: null };
+      if (l.isProp) {
+        const who = twinSplit(T.player), st = H.get(normName(who.base)) || H.get(normName(T.player)) || '', pid = dnPid(sp, who.base, g), key = e ? dnKeyOf(sp, e.stat) : '', line = e ? e.line : numOk(T.line) ? +T.line : null, dir = e ? (e.dir === 'under' ? 'u' : 'o') : T.pick === 'under' ? 'u' : 'o'; if (line == null || /^(?:out|doubtful|questionable)$/.test(st) || dnHurt(sp, pid)) continue;
+        const V = pid && key ? hmVals(sp, pid, key).slice(0, 20) : [], S = key ? hmStat(sp, key) : null; if (V.length >= 10 ? hmLong(V, line) : dnRun(hit)) continue; if (V.length < 10 && !(hit && hit.n >= 8)) continue; /* (too few games behind it, or none counted) */
+        const now1 = g && pid && key ? ((hmLines(g) || {}).p || []).find(x => x[0] === pid && x[1] === key) : null; if (now1 && (dir === 'o' ? now1[2] - line : line - now1[2]) >= 1) continue; /* (Real's line has gone past it since) */ const R = V.length >= 10 ? hmRec(V, line, 20) : null;
+        out.push({ ...p, who: 'player', nm: who.base, tag: who.tag || null, pid, tid: pid ? hmSide(sp, pid) : '', sd: e ? e.side : null, st: key, es: e ? e.stat : '', part: e ? e.part : '', dir, ln: line, lab: S ? String(S.label).toLowerCase() : String(T.market || '').toLowerCase(), c: R ? [dir === 'o' ? R.o : R.u, R.n] : hit ? [hit.w, hit.n] : null, pj: r1(T.projection) });
+      } else {
+        if (dnRun(hit)) continue; const w = icLine(T, false, rec), s = e && e.side, tid = g && s ? (s === 'a' ? g.a.id : g.h.id) : g ? g.h.id : ''; out.push({ ...p, who: e ? e.who : 'game', nm: '', tag: null, pid: '', tid, sd: s || null, st: e && e.part === 'game' ? (e.stat === 'win' ? 'win' : e.stat === 'spread' ? 'mar' : e.stat === 'score' && e.who === 'game' ? 'tot' : '') : '', es: e ? e.stat : '', part: e ? e.part : '', dir: e && e.dir ? (e.dir === 'under' ? 'u' : 'o') : '', ln: e ? e.line : null, lab: '', w, pj: e && e.stat === 'score' ? r1(T.projection) : null });
+      }
+    }
+    return out;
+  }
+  /** The players' lines of a game nobody read, off the main screen's own board → picks. */
+  function dnOfBoard(g) {
+    const L = hmLines(g); if (!L || !L.p.length) return []; const b = hmBoard(g), out = [], nAt = (HM.N.get(g.sp) || {}).at || (hmList(g.sp) || {}).at || 0; for (const r of [...b.rows, ...[...b.more.values()].flat()]) {
+      if (r.k !== 'p' || r.line == null || r.long || !r.r || r.r.n < 10) continue; const x = hmLeg(r, g); if (!x.ok && x.no !== 'nothing but the count speaks for it') continue; /* (there our own estimate is what speaks for it) */ const dir = r.r.o > r.r.u ? 'o' : 'u', P = hmPj(r, g), e = P && P.by === 'est' && P.lean === dir ? hmEst(g.sp, r.pid, r.key, r.line, g.id) : null, c = e && numOk(e.p) ? (dir === 'o' ? e.p : 1 - e.p) : 0; if (c < DN_P || c > DN_P_TOP || !(e.n >= 10)) continue; /* (past DN_P_TOP: so far off Real's own line that it is more likely something the count hasn't seen) */
+      const R = hmRec(r.V, r.line, 20), n = dir === 'o' ? R.o : R.u; if (n < R.n * 0.55) continue; out.push({ k: 'm', ...dnGame(g), who: 'player', nm: r.nm, tag: null, pid: r.pid, tid: r.tid, sd: r.tid === g.a.id ? 'a' : 'h', st: r.key, es: dnEs(g.sp, r.key), part: 'game', dir, ln: r.line, lab: String(r.S.label).toLowerCase(), c: [n, R.n], pj: P.v, ch: null, at: Math.min(L.at, nAt || L.at), sc: Math.round(c * 1000) / 10 });
+    }
+    return out;
+  }
+  /** Everything of today that could be told, a game at a time → the picks, the best first. */
+  function* dnCands(now = Date.now()) {
+    const out = [], had = new Set(), G = new Map(hmSports().flatMap(sp => hmGames(sp)).map(g => [`${g.sp}:${g.id}`, hmNow(g)])), day = hmDay(0, now), ix = glReadRO();
+    for (const [key, e] of Object.entries((ix && ix.g) || {})) { const g = G.get(key) || null, t = g ? g.t : +e.st || 0; if (!(t > now) || hmDay(0, t) !== day || (g && hmBegun(g, now))) continue; let r = null; try { r = latestRec(loadPreds(cacheKey(e.s, e.id))); } catch { r = null; } if (!r || !r.pred) continue; had.add(key); try { out.push(...dnOfRec(r, e.s, String(e.id), g, now)); } catch (x) { noteOnce('A reading\'s picks could not be looked through for the day\'s notes', errLine(x)); } yield; }
+    for (const [key, g] of G) { if (had.has(key) || !HM_BULK[g.sp] || g.st !== 0 || !(g.t > now) || hmBegun(g, now)) continue; try { out.push(...dnOfBoard(g)); } catch (x) { noteOnce('A game could not be looked through for the day\'s notes', errLine(x)); } yield; }
+    return out.sort((a, b) => b.sc - a.sc || a.t - b.t || (dnPk(a) < dnPk(b) ? -1 : 1));
+  }
+  /** The player, or the question: one pick of it a day. */
+  const dnWho = p => (p.who === 'player' ? `${p.sp}|${p.pid || normName(p.nm)}` : `${p.sp}:${p.gid}|${p.es || p.w}|${p.part}`), dnPk = p => `${p.gid}|${dnWho(p)}|${p.st || p.es}|${p.dir}|${p.ln}`;
+
+  /* ---- the notes: which pick goes when */
+  /** The day's notes out of its picks. N: what is planned so far — one that is out (`out`) stands as it was, the rest are made again —, told: the picks told today, back: those taken back and not yet said so. → the notes by time. */
+  function dnPlan(C, N, told, back, now = Date.now()) {
+    const min = 6e4, lo = dnAt(DN_FROM, now), hi = dnAt(DN_TO, now), out = N.filter(n => n.out), who = new Set(told.map(dnWho)), per = new Map(), ov = new Set(), took = p => { who.add(dnWho(p)); per.set(p.gid, (per.get(p.gid) || 0) + 1); if (dnOver(p)) ov.add(p.gid); }; let left = DN_MAX - out.length, all = DN_ALL - told.length; for (const p of told) took(p);
+    const ok = p => !who.has(dnWho(p)) && (per.get(p.gid) || 0) < DN_GAME && !(dnOver(p) && ov.has(p.gid)), A = C.filter(p => p.t - now > (DN_LAST + 5) * min && ok(p)), W = [];
+    for (const t of [...new Set(A.map(p => p.t))].sort((a, b) => a - b)) { const w = W[W.length - 1]; if (w && t - w.t <= DN_WAVE * min) w.to = t; else W.push({ t, to: t }); }
+    for (const w of W) w.at = Math.min(hi, Math.max(lo, w.t - DN_LEAD * min)); let B = W.filter(w => w.at < w.t - DN_LAST * min); /* (one that starts before the quiet is over isn't told) */
+    const res = [], take = (at, L, k, id, n = DN_PER) => { const P = []; for (const lim of [1, n]) /* (players first: a second line about a side or a game only where no player's is left) */ for (const p of L) { if (P.length >= n || all <= 0) break; if (!ok(p) || p.t < at + (DN_LAST + 5) * min || (p.who !== 'player' && P.filter(x => x.who !== 'player').length >= lim)) continue; P.push(p); took(p); all--; } P.sort((a, b) => b.sc - a.sc); if (P.length) { res.push({ id, k, at, until: Math.max(at + 5 * min, Math.min(...P.map(p => p.t)) - DN_LAST * min), made: Math.min(...P.map(p => p.at || now)), P, back: [], out: 0 }); left--; } return P.length; };
+    if (left > 0 && A.length && !out.some(n => n.k === 'am') && now < dnAt(DN_AM_END, now)) { let at = dnAt(DN_AM, now); const f = B.find(w => Math.abs(w.at - at) < DN_NEAR * min || w.at < at); if (f && f.at < at) at = f.at; take(Math.max(at, now), A, 'am', `${hmDay(0, now)}|am`); }
+    const am = res.concat(out).find(n => n.k === 'am'); B = B.filter(w => !(am && Math.abs(w.at - am.at) < DN_NEAR * min) && A.some(p => p.t >= w.t && p.t <= w.to && ok(p)));
+    if (B.length > left) { const v = w => A.filter(p => p.t >= w.t && p.t <= w.to && ok(p)).slice(0, 2).reduce((s, p) => s + p.sc, 0), keep = new Set(B.slice().sort((x, y) => v(y) - v(x)).slice(0, Math.max(0, left))); B = B.filter(w => keep.has(w)); }
+    for (const w of B) if (w.at >= now - 20 * min || !out.some(n => n.wv === w.t)) { if (take(Math.max(w.at, now), A.filter(p => p.t >= w.t && p.t <= w.to), 'wave', `${hmDay(0, now)}|${Math.round(w.t / 6e5)}`)) res[res.length - 1].wv = w.t; }
+    res.sort((a, b) => a.at - b.at); for (const p of back) { const n = res.find(x => x.at <= p.t - 20 * min); if (n) n.back.push(p); else if (now >= lo && now <= hi) { let b = res.find(x => x.k === 'back'); if (!b) res.unshift(b = { id: `${hmDay(0, now)}|b${Math.round(now / 6e4)}`, k: 'back', at: now, until: p.t, made: now, P: [], back: [], out: 0 }); b.until = Math.max(b.until, p.t); b.back.push(p); } }
+    return out.concat(res.sort((a, b) => a.at - b.at));
+  }
+
+  /* ---- the words */
+  /** "Over 6.5 rebounds"; a side's or a game's as its card says it. */
+  const dnLine = p => (p.who === 'player' ? `${p.dir === 'u' ? 'Under' : 'Over'} ${p.ln} ${p.lab}` : p.w);
+  /** What stands behind it: his own count, what is projected, what the reading said. */
+  const dnWhy = p => [p.c ? `${p.c[0]} of last ${p.c[1]}` : '', p.pj != null ? `projection ${p.pj}` : '', p.ch != null ? `the reading ${p.ch}%` : ''].filter(Boolean).join(', ');
+  const dnPickTxt = p => `${p.nm ? `${p.nm} ` : ''}${dnLine(p)} · ${p.a} @ ${p.h} ${dnTm(p.t)} · ${dnWhy(p)}`;
+  const dnBackTxt = p => `Taken back: ${p.nm} is ${p.gone || 'out'}.`;
+  function dnTitle(n) { const t = n.P.length ? Math.min(...n.P.map(p => p.t)) : 0; return n.k === 'am' ? 'picks for today' : n.k === 'back' ? 'a pick taken back' : `picks from ${dnTm(t)} on`; }
+  const dnText = (n, now = Date.now()) => [...n.P.map(dnPickTxt), ...n.back.map(dnBackTxt), ...(n.P.length && now - n.made > DN_OLD ? [`As of ${dnTm(n.made)}.`] : [])].join('\n');
+
+  /* ---- telling */
+  /** A tap on the browser's notice, or on the list: the panel on that player's own page, at that line. */
+  function dnOpen(p) {
+    try { window.focus(); } catch { /* the browser decides */ } try { if (!p) return; view.settings = false; const g = hmG(p.gid); if (!view.sx || !hmShown()) sxStart(); view.open = true; const T = p.who !== 'player'; if ((T && (!p.st || !p.tid)) || (!T && !p.pid)) { if (g) { HM.o = 0; hmV.sel = p.gid; hmV.to = 'ln'; } render(); return; }
+      const P = !T && HM_BULK[p.sp] ? hmB(p.sp).P.get(p.pid) : null, home = g && g.h.id === p.tid; hmRowGo({ k: T ? 't' : 'p', sp: p.sp, pid: T ? p.tid : p.pid, tid: p.tid, key: p.st, nm: T ? (g ? (home ? g.h.n : g.a.n) : '') : p.nm, tk: p.tid ? (g ? (home ? p.h : p.a) : p.sd === 'h' ? p.h : p.a) : '', pos: P ? P[1] : '', line: p.st === 'win' ? null : p.ln, long: null }, p.dir || 'o'); render(); } catch (e) { noteOnce('A recommended pick could not be opened', errLine(e)); }
+  }
+  /** Those of today's picks still to come whose player is out or doubtful by now: marked, to be taken back in the next note. */
+  function dnGone(s, now) { let ch = false; for (const p of dnMine(s)) { if (p.gone || p.who !== 'player' || !(p.t > now)) continue; let st = dnHurt(p.sp, p.pid); if (!st && p.k === 'r') try { const r = latestRec(loadPreds(cacheKey(p.sp, p.gid))); st = (r && dnNewsOf(r).get(normName(p.nm))) || ''; } catch { st = ''; } if (st === 'out' || st === 'doubtful') { p.gone = st; ch = true; } } return ch; }
+  /** The notes whose time has come: each fixed as it stands (whoever is out by now left off), its picks filed for the record, and told — by the phone where Edge has this very note, else by the browser as soon as you are not looking at Real's tab. */
+  function dnDue(s, now) {
+    let ch = false; for (const n of s.N.slice()) {
+      if (!n.out && n.at <= now) {
+        n.P = n.P.filter(p => p.t > now && !(p.who === 'player' && dnHurt(p.sp, p.pid))); ch = true; if (now > n.until || (!n.P.length && !n.back.length)) { s.N.splice(s.N.indexOf(n), 1); continue; }
+        n.out = now; n.how = dnTells(s, n) ? 'p' : 'b'; n.tell = n.how === 'b' ? 1 : 0; for (const p of n.P) s.P.push({ ...p, day: s.day, by: n.id }); for (const b of n.back) for (const p of s.P) if (p.day === s.day && dnPk(p) === dnPk(b)) p.said = 1; HM.ver++;
+      }
+      if (n.out && n.tell) { const P = n.P[0] || null, id = `dn|${n.id}`, x = [id, dnTitle(n), dnText(n, now)]; if (now > n.until || setNow('alerts') !== true) { n.tell = 0; ch = true; } else if (alertAway()) { n.tell = 0; ch = true; alertSend(...x, false, { long: true, click: () => dnOpen(P) }); } else icHear(...x); }
+    }
+    return ch;
+  }
+
+  /* ---- the record: won or lost once the game is over, counts by kind */
+  const DN_RES = { won: 0, lost: 1, push: 2, void: 3 };
+  /** What a pick came to → 0 won, 1 lost, 2 on the number, 3 no game or no part in it | null: not known yet. A reading's by the panel's own settling of it (its box, then its review); a player's, or a side's, else by the final box the main screen holds. */
+  function dnCame(p, now = Date.now()) {
+    if (!(now > p.t + 3600e3)) return null; if (p.ref) { try { const P = loadPreds(cacheKey(p.sp, p.gid)), r = Object.values(P).find(x => x && +x.at === p.rat), d = r ? multiLegDone(r, p.ref) : null; if (d && d in DN_RES) return DN_RES[d]; } catch { /* by the box */ } }
+    const S = p.who === 'player' && p.st ? hmStat(p.sp, p.st) : null, vs = v => (v == null || p.ln == null ? null : v === p.ln ? 2 : (v > p.ln) === (p.dir !== 'u') ? 0 : 1); if (HM_BULK[p.sp] && (!p.part || p.part === 'game')) {
+      const X = S && p.pid ? hmFin({ id: p.gid }) : null; if (X) { const x = X.m.get(p.pid); return x ? vs(sxValP(S, p.sp, x)) : 3; } const D = hmIxS(hmIx(), p.sp).d[p.day], g = D && hmDay(0, +D[0]) > p.day ? hmB(p.sp).G.get(p.gid) : null;
+      if (g) { if (S && p.pid) { const y = hmPlayOf(p.sp, g, p.pid); return y ? vs(sxValP(S, p.sp, y)) : 3; } if (g.hs != null && g.as != null) { const m = p.sd === 'a' ? g.as - g.hs : g.hs - g.as; if (p.st === 'tot') return vs(g.as + g.hs); if (p.st === 'win' && m) return m > 0 ? 0 : 1; if (p.st === 'mar' && p.ln != null) return m + p.ln === 0 ? 2 : m + p.ln > 0 ? 0 : 1; } }
+    }
+    return now > p.t + 4 * 864e5 ? 3 : null; // (never settled: a game put off, a box Real never gave)
+  }
+  let dnSetAt = 0; function dnSettle(s, now) {
+    if (now - dnSetAt < 5 * 60e3) return false; dnSetAt = now; let ch = false; for (const p of s.P) { if (p.res != null) continue; let r = null; try { r = dnCame(p, now); } catch { r = null; } if (r == null) continue; p.res = r; ch = true; const D = s.R[p.day] || (s.R[p.day] = {}), c = D[p.k] || (D[p.k] = [0, 0, 0, 0]); c[r]++; }
+    const T1 = hmAdd(s.day, -1), n = s.P.length; s.P = s.P.filter(p => p.res == null || p.day >= T1); for (const d of Object.keys(s.R).sort().slice(0, -DN_KEEP)) delete s.R[d]; if (ch) HM.ver++; return ch || s.P.length !== n;
+  }
+  /** Won and lost over the last days (1: today alone), by kind or all → [won, lost]. */
+  const dnCnt = (s, days, k = '') => { const lo = hmAdd(s.day, 1 - days), c = [0, 0]; for (const [d, D] of Object.entries(s.R)) if (d >= lo && d <= s.day) for (const [q, x] of Object.entries(D)) if (!k || q === k) { c[0] += +x[0] || 0; c[1] += +x[1] || 0; } return c; };
+  const dnOf = c => `${c[0]} of ${c[0] + c[1]}`;
+  /** "Recommended today 3 of 4 · last 14 days 31 of 45". */
+  function dnRecTxt(s = dnState()) { if (!s) return ''; const a = dnCnt(s, 1), b = dnCnt(s, 14), n = dnMine(s).length; return [a[0] + a[1] ? `Recommended today ${dnOf(a)}` : n ? `Recommended today: ${n}, none over yet` : '', b[0] + b[1] && (b[0] + b[1] > a[0] + a[1] || !n) ? `${a[0] + a[1] || n ? 'last' : 'Recommended, last'} 14 days ${dnOf(b)}` : ''].filter(Boolean).join(' · '); }
+  const dnKindTxt = s => [['r', 'from readings'], ['m', 'from the main screen']].map(([k, w]) => [dnCnt(s, 14, k), w]).filter(([c]) => c[0] + c[1]).map(([c, w]) => `${w} ${dnOf(c)}`).join(', ');
+  /** 📈's line. */
+  function dnRecHtml() { try { const s = dnState(), t = s ? dnRecTxt(s) : ''; if (!t) return ''; const k = dnKindTxt(s); return `<div class="why" style="margin-top:6px"><b>${esc(t)}</b>${k ? `<br><span class="dim">Last 14 days: ${esc(k)}. A pick counts once its game is over; on the number, or a player who didn't play, counts for neither. Nothing learns from it.</span>` : ''}</div>`; } catch { return ''; } }
+
+  /* ---- on the main screen: one line, its list behind a tap */
+  function dnHtml(v) {
+    if (HM.o || hmV.sel || v.sp || hmV.f.run === 'only') return ''; const s = dnState(); if (!s) return ''; const L = dnMine(s), t = dnRecTxt(s); if (!t) return ''; const on = !!hmV.dn && L.length > 0, now = Date.now();
+    const mark = p => (p.res === 0 ? '✓ ' : p.res === 1 ? '✗ ' : p.res === 2 ? 'on the number · ' : p.res === 3 ? 'didn\'t count · ' : p.gone ? `${p.gone} now, taken back · ` : ''), tie = t => t.replace(/ /g, '\u00a0') /* (never a game's words apart) */, gm = p => `${p.a} @ ${p.h}`, why = p => `${mark(p)}${[dnWhy(p), tie(`${p.nm ? gm(p) : ''}${p.t > now ? `${p.nm ? ' ' : ''}${dnTm(p.t)}` : ''}`)].filter(Boolean).join(' · ')}`;
+    const row = p => { const P = p.who === 'player' && HM_BULK[p.sp] ? hmB(p.sp).P.get(p.pid) : null, g = hmG(p.gid), sd = g && (g.a.id === p.tid ? g.a : g.h); return `<button class="l" data-act="hmDnGo" data-v="${esc(dnPk(p))}">${p.who === 'player' ? hmFace('p', p.sp, p.pid, p.nm, '', P ? P[2] : '', p.tid, 's') : sd ? hmLogo(g, sd, 's') : ''}<span class="w"><b>${esc(p.nm ? hmNm(p.nm, 150) : gm(p))} <i>${esc(dnLine(p))}</i></b><small>${esc(why(p))}</small></span></button>`; };
+    return `<button class="hmtf" data-act="hmDn"${L.length ? ` aria-expanded="${on}"` : ' disabled'}><b>${esc(t)}</b>${L.length ? `<small>${on ? '▾' : '▸'}</small>` : ''}</button>${on ? `<div class="hmcb">${L.map(row).join('')}<small class="m">${esc([dnKindTxt(s) ? `Last 14 days: ${dnKindTxt(s)}.` : '', 'Told in today\'s notes. ⚙ turns them off.'].filter(Boolean).join(' '))}</small></div>` : ''}`;
+  }
+  function dnAct(a, d) { if (a === 'hmDn') hmV.dn = !hmV.dn; else if (a === 'hmDnGo') { const s = dnState(), p = s && s.P.find(x => dnPk(x) === d.v); if (p) dnOpen(p); } }
+
+  /* ---- what it reads, where the main screen hasn't */
+  const dnLk = { busy: false, rest: 0, t: 0 };
+  /** Whether it may read now: the notes wanted, the panel open, the tab in front, Real readable, nothing being gathered, and the main screen not up (there it reads for itself). */
+  const dnMay = now => !dnLk.busy && now >= dnLk.rest && view.open && !view.settings && !document.hidden && canRead() && cur.phase !== 'busy' && !(pausedFor() > 0) && !bgListGathering() && !HM.stop && !HM.fly.size && !hmOn() && now >= dnAt(DN_FROM - 30, now) && now <= dnAt(DN_TO, now);
+  /** The next read → { k, path, land } | null. The morning's: today's lists, the box rows that are missing (DN_BOX windows a sport), the injury notes, the lines of DN_LN_AM games, the sports in turn. Later: before a note the list, the injury notes and the lines of its own picks where they are old, the lines of more games of the hour to come (DN_LN in all), and the injury notes while a pick already told is still to start. */
+  function dnNext(s, now) {
+    const lk = s.lk, day = hmDay(0, now), free = k => !hmFail(k), sps = hmSports().filter(sp => HM_BULK[sp]); if ((lk.n || 0) >= DN_READS) return null; const nx = s.N.find(n => !n.out && n.at - now < 25 * 6e4), need = sp => !!nx && nx.P.some(p => p.sp === sp), told = dnMine(s), old = (at, ms) => !at || now - at > ms;
+    for (const sp of sps) { const L = hmList(sp), k = `L|${sp}|${day}`; if (free(k) && (!L || hmDay(0, L.at) < day || (now - L.at > DN_OLD && need(sp)))) return hmListJob(sp, day, k); }
+    const up = sps.flatMap(sp => hmGames(sp)).filter(g => !hmBegun(g, now)), P = [...new Set(up.map(g => g.sp))];
+    for (const sp of P) { if (hmEnough(sp, 10, 0) || ((lk.b || (lk.b = {}))[sp] || 0) >= DN_BOX) continue; const w = hmWin(sp, 10, 0); if (w && free(`B|${sp}|${w.from}`)) return { ...hmBoxJob(sp, w), bx: sp }; }
+    for (const sp of P) { const k = `N|${sp}`, at = (HM.N.get(sp) || {}).at; if (free(k) && (!at || hmDay(0, at) < day || (need(sp) && old(at, 45 * 6e4)) || (told.some(p => p.sp === sp && p.t > now && !p.gone) && old(at, 90 * 6e4)))) return { k, path: `/explore/sport/${sp}/news/recent?type=injury&limit=100&viewFrame=default`, land: j => { if (!j || !Array.isArray(j.news)) return false; HM.N.set(sp, { at: Date.now(), m: hmNoteAdd(new Map(), j.news) }); hmKeep(); return true; } }; }
+    if (!hmLineOk() || (lk.o || 0) >= DN_LN) return null; const G = up.filter(g => !HM_NOPL.test(g.sp)), has = g => hmLines(g), job = g => ({ k: `O|${g.id}`, ln: 1, path: hmLinePath(g.sp, g.id), land: j => { if (!j || typeof j !== 'object') return false; HM.O.set(g.id, { at: Date.now(), m: hmStrip(j) }); HM.lnOk = true; HM.lnBad = 0; hmLines(g); return true; }, fail: () => { HM.lnBad++; } });
+    const w0 = (DN_LEAD + 25) * 6e4, g1 = (nx && G.find(x => free(`O|${x.id}`) && nx.P.some(p => p.gid === x.id && p.k === 'm') && old((has(x) || {}).at, 90 * 6e4))) || ((lk.w || 0) < DN_LN - DN_LN_AM ? G.find(x => free(`O|${x.id}`) && !has(x) && x.t - now < w0 && x.t - now > 40 * 6e4) : null); if (g1) return { ...job(g1), wv: 1 };
+    if ((lk.o || 0) - (lk.w || 0) >= DN_LN_AM) return null; const n = sp => G.filter(g => g.sp === sp && has(g)).length, sp = P.filter(x => G.some(g => g.sp === x && !has(g) && free(`O|${g.id}`))).sort((a, b) => n(a) - n(b))[0], g = sp && G.filter(x => x.sp === sp && !has(x) && free(`O|${x.id}`)).sort((a, b) => a.t - b.t)[0]; return g ? job(g) : null;
+  }
+  /** One read, and after it the next look. Asked too fast, or refused: half an hour of none. */
+  function dnLook(now = Date.now()) {
+    if (!dnMay(now)) return false; const s = dnState(now); if (!s || !dnOn(s)) return false; if (HM.day !== s.day && dnLk.day !== s.day) HM.W.clear(); dnLk.day = s.day; hmKept(); const x = dnNext(s, now); if (!x) return false; const pat = x.path.split('?')[0].replace(/\d+/g, '#'); if (patBusy(pat, now)) { dnLk.rest = now + DN_BACK; return false; }
+    s.lk.n = (s.lk.n || 0) + 1; if (x.ln) s.lk.o = (s.lk.o || 0) + 1; if (x.wv) s.lk.w = (s.lk.w || 0) + 1; if (x.bx) s.lk.b[x.bx] = (s.lk.b[x.bx] || 0) + 1; if (!dnPut(s)) return false; /* (counted before it is sent) */ const c = new AbortController(); RUN_GATES.set(c.signal, { onScreen: () => false }); dnLk.busy = true;
+    realGetRaw(x.path, { signal: c.signal, noKeep: true, tries: 3 }).then(j => { let ok = false; if (j != null) try { ok = x.land(j) === true; } catch (e) { noteOnce('An answer could not be read for the day\'s notes', `${pat} · ${errLine(e)}`); } if (ok) HM.err.delete(x.k); else { HM.err.set(x.k, Date.now()); if (x.fail) x.fail(); if (j == null) dnLk.rest = Date.now() + (patBusy(pat, Date.now()) ? DN_BACK : 60e3); } }, () => { HM.err.set(x.k, Date.now()); if (x.fail) x.fail(); dnLk.rest = Date.now() + 5 * 60e3; })
+      .finally(() => { dnLk.busy = false; HM.ver++; hmKick(); dnSoon(1500); }); return true;
+  }
+
+  /* ---- your phone: the plan to your own Edge */
+  /* The ★ lines' own bridge and rules (edgeLinesTick): only with an Edge key in ⚙, https, anonymous, no redirect, 20 s, the key never logged. Every message is the whole plan of what is still to be told, so a note changed or dropped is one message with other contents; `rev` only grows.
+   * Until an Edge has answered that it takes these, it is asked once a day and nothing is said of it here. */
+  const dnKp = c => keyPrint(`${c.url}|${c.key}|notes`);
+  /** Whether Edge takes the notes and a phone can have them: 'on' | 'off' (its switch) | 'none' (no phone signed up) | '' (not known, or not this Edge). */
+  function dnPhone(s) { const c = edgeConf(), E = (s && s.E) || {}; return c.key && E.took && E.kp === dnKp(c) && isRec(E.ans) ? E.ans.phone : ''; }
+  const dnSig = n => elSha(JSON.stringify([n.id, n.at, n.P.map(dnPk), n.back.map(dnPk)])).slice(0, 12), dnTells = (s, n) => dnPhone(s) === 'on' && isRec(s.E.ids) && s.E.ids[n.id] === dnSig(n);
+  /** A pick as Edge has it, field by field: who, the number, the game; the count, the projection and the reading's own chance as numbers. null: a line Edge has no words for. */
+  function dnEdgePick(p) {
+    if (!p.es || !p.part || !EDGE_SPORTS.has(p.sp) || !p.an.length || !p.hn.length) return null; const l = { who: p.who, player: p.who === 'player' ? edgeName(p.nm) : null, tag: p.tag || null, side: p.sd || null, stat: p.es, dir: p.dir ? (p.dir === 'u' ? 'under' : 'over') : null, line: p.ln == null ? null : +p.ln, part: p.part }; if (l.who === 'game') l.side = null; if (!elFits(l)) return null; const key = `${p.sp}:${p.gid}`;
+    return { id: elId(key, l), sport: p.sp, gameId: String(p.gid), start: p.t, away: { names: p.an }, home: { names: p.hn }, ...l, won: p.c ? p.c[0] : null, of: p.c ? p.c[1] : null, proj: p.pj == null ? null : +p.pj, chance: p.ch == null ? null : +p.ch };
+  }
+  function dnEdgeNote(n) { const P = n.P.map(dnEdgePick), b = n.back.map(p => ({ player: edgeName(p.nm), why: p.gone === 'doubtful' ? 'doubtful' : 'out' })).filter(x => x.player); if (P.some(p => !p)) return null; /* (one of its picks can't be said there: the browser tells the whole note) */ return P.length || b.length ? { id: elSha(n.id).slice(0, 12), kind: n.k === 'am' ? 'morning' : n.k === 'back' ? 'back' : 'wave', at: Math.round(n.at), until: Math.round(n.until), made: Math.round(n.made), picks: P, back: b } : null; }
+  const dnBody = (s, now = Date.now()) => ({ v: 1, from: s.E.from, rev: s.E.rev, ver: /^[0-9A-Za-z.+-]{1,16}$/.test(VER) ? VER : 'unknown', off: -new Date(now).getTimezoneOffset(), notes: s.N.filter(n => n.until > now && (!n.out || n.how === 'p')).map(dnEdgeNote).filter(Boolean) });
+  function dnSend(s, now = Date.now(), none = false) {
+    const c = edgeConf(), E = s.E; if (!c.key) return false; const kp = dnKp(c); if (E.kp !== kp) { E.kp = kp; E.took = 0; E.ans = null; E.ids = {}; E.err = ''; E.next = 0; E.sig = ''; } if (now < (E.next || 0)) return false; if (!/^[0-9a-z]{12}$/.test(E.from || '')) E.from = elSha(`${Math.random()}|${now}|${TAB_ID}`).slice(0, 12);
+    const N = none || !E.took ? [] /* (the question alone, until it says yes) */ : dnBody(s, now).notes, sig = elSha(JSON.stringify(N)).slice(0, 16); if (E.took && E.sig === sig && now - (E.at || 0) < 6 * 3600e3) return false; if (none && !E.took) return false; E.rev = Math.max(now, (E.rev || 0) + 1); E.next = now + 2 * 60e3; const body = { ...dnBody(s, now), notes: N }, ids = Object.fromEntries(s.N.filter(n => N.some(x => x.id === elSha(n.id).slice(0, 12))).map(n => [n.id, dnSig(n)])); if (!dnPut(s)) return false;
+    return elPost(c, body, (st, a) => dnAnswer({ rev: body.rev, sig, ids, kp }, st, a), DN_PATH);
+  }
+  function dnAnswer(q, st, a, now = Date.now()) {
+    const s = dnState(now); if (!s || s.E.kp !== q.kp || s.E.rev !== q.rev) return; const E = s.E; if (st === 200 && a && a.ok === true && a.v === 1 && Number.isSafeInteger(a.notes)) { const old = a.stale === true, no = Array.isArray(a.cant) ? a.cant : []; if (old && Number.isSafeInteger(a.rev)) E.rev = Math.max(E.rev, a.rev); /* (an older copy of this storage put back: the plan again, past Edge's number) */
+      Object.assign(E, { took: 1, at: now, sig: old ? '' : q.sig, ids: old ? {} : Object.fromEntries(Object.entries(q.ids).filter(([k]) => !no.includes(elSha(k).slice(0, 12)))) /* (a note Edge has no words for is the browser's) */, err: '', next: now + 2 * 60e3, ans: { phone: ['on', 'off', 'none'].includes(a.phone) ? a.phone : 'none' } }); dnPut(s); return; }
+    const k = st === 401 ? 'key' : st === 404 || st === 405 || st === 200 ? 'route' : st === 400 || st === 413 ? 'shape' : 'down'; if (k === 'shape' && E.took) noteOnce('Edge refused the day\'s notes', String(st)); if (k === 'route') { E.took = 0; E.ans = null; E.ids = {}; } E.err = k; E.next = now + (k === 'down' ? DN_BACK : DN_ASK); dnPut(s);
+  }
+
+  /* ---- its turn */
+  let dnT = 0, dnJob = null, dnWas = ''; const dnSoon = ms => { clearTimeout(dnT); dnT = setTimeout(() => { dnT = 0; dnTick(); }, ms); };
+  /** What the plan was made from: nothing is worked out again while it stands, but every ten minutes for the clock's sake. */
+  const dnSigOf = now => { const ix = glReadRO(), day = hmDay(0, now); return [day, Math.floor(now / 6e5), HM.lv, ...hmSports().filter(sp => HM_BULK[sp]).map(sp => `${(HM.N.get(sp) || {}).at || 0}.${hmGames(sp).map(g => (HM.O.get(g.id) || {}).at || '').join('')}`), ...Object.values((ix && ix.g) || {}).filter(e => +e.st > now).map(e => e.at)].join('|'); };
+  function dnStep() { const J = dnJob; if (!J) return; const t = Date.now(); try { for (;;) { const r = J.it.next(); if (r.done) { dnJob = null; dnWas = J.sig; dnMade(r.value); return; } if (Date.now() - t >= SLICE_MS) break; } } catch (e) { dnJob = null; dnWas = J.sig; noteOnce('The day\'s notes could not be worked out', errLine(e)); return; } setTimeout(dnStep, 20); }
+  function dnMade(C, now = Date.now()) { const s = dnState(now); if (!s) return; dnGone(s, now); s.N = dnPlan(C, s.N, dnMine(s), dnMine(s).filter(p => p.gone && !p.said), now); dnDue(s, now); if (dnPut(s)) { hmKick(); dnSend(s, now); } }
+  /** One tab's turn at a time: the one in front takes it from one that is hidden. */
+  function dnLease(s, now) { const L = s.lease, v = document.hidden ? 0 : 1; if (L && L.t !== TAB_ID && L.u > now && L.u <= now + DN_LEASE && !(v && !L.v)) return 0; if (L && L.t === TAB_ID && L.v === v && L.u - now > DN_LEASE / 2) return 1; s.lease = { t: TAB_ID, u: now + DN_LEASE, v }; return 2; }
+  function dnTick(now = Date.now()) {
+    try {
+      const s = dnState(now); if (!s) return false; if (!dnWant()) { if (s.E.took && s.E.sig) dnSend(s, now, true); /* (turned off: Edge is told there are none) */ return false; }
+      if (!dnOn(s)) { dnSend(s, now); return false; } /* (no alerts here, and no Edge known to take them: it is asked once a day) */ const L = dnLease(s, now); if (!L) return false; hmKept(); let ch = L > 1; ch = dnSettle(s, now) || ch; ch = dnGone(s, now) || ch; ch = dnDue(s, now) || ch; if (ch) dnPut(s);
+      const sig = dnSigOf(now); if (sig !== dnWas && !dnJob && !dnLk.busy) { dnJob = { sig, it: dnCands(now) }; setTimeout(dnStep, 0); } else dnSend(s, now); dnLook(now); return true;
+    } catch (e) { noteOnce('The day\'s notes stopped at an error', errLine(e)); return false; }
+  }
+  /** 🔧: counts only. */
+  function dnReport() { try { const s = dnState(); if (!s) return ''; const o = s.N.filter(n => n.out).length; if (!o && !s.N.length && !(s.lk.n > 0)) return ''; return `The day's notes (1.84.13): ${dnWant() ? 'on' : 'off'} · ${o} told, ${s.N.length - o} to come, ${dnMine(s).length} picks · ${s.lk.n || 0} reads today${s.E.took ? ' · Edge takes them' : ''}`; } catch { return ''; } }
+  setTimeout(() => { dnTick(); }, 20000); setInterval(() => { dnTick(); }, 60000 + 23);
 
   /* 1.58 — my bets. The panel knew what it showed, never what you took: its record was of every pick at the bar, a line you had money
    * on scrolled away with the next reading, and "no chasing" guarded Claude's earlier picks, not yours. A ★ on every card marks a line
