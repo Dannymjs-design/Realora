@@ -308,9 +308,9 @@ async function tab(store, o = {}) {
     for (let g = 1; g <= 4; g++) S.l2Batch('nba', [['live:half', 65, true], ['live:half', 65, false]], `lc|nba|${g}`); // four games on the mark at 65%
     S.l2Batch('nba', Array.from({ length: 12 }, () => ['live:half', 85, false]), 'lc|nba|5'); // the fifth: twelve lines at 85%, one blow-out, lost together
     const one = S.l2Shift('nba', 'live:half', 85, true), b = copy(store['learn2:nba'].f['live:half'].b[8]);
-    for (let g = 6; g <= 9; g++) S.l2Batch('nba', [['live:half', 85, false], ['live:half', 85, false]], `lc|nba|${g}`);
+    for (let g = 6; g <= 24; g++) S.l2Batch('nba', [['live:half', 85, false], ['live:half', 85, false]], `lc|nba|${g}`); // (R-066: a band of 20 games; 5 before)
     const five = S.l2Shift('nba', 'live:half', 85, true);
-    check('live chances: twelve lines of ONE game in a band correct nothing, though the checkpoint has its five games — the band itself must come from five', one === 0 && b.g === 1 && five < -5, { one, b, five });
+    check('live chances: twelve lines of ONE game in a band correct nothing, though the checkpoint has its five games — the band itself must come from twenty (R-066: five before), 6 points at most', one === 0 && b.g === 1 && five === -6, { one, b, five });
   });
   await part('live chances: kept until they can be filed', async () => {
     const lc = (at = now) => ({ at, c: { 'live:q1': [[5, 'T1', 70], [5, 'T2', 60]] } }), rd = (more = {}) => ({ at: 5, sport: 'soccer', pred: { team_picks: [], player_props: [] }, settled: { firm: true, picks: [{ ref: 'T1', done: 'won' }], lines: {} }, ...more });

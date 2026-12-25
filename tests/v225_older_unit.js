@@ -2,7 +2,7 @@
 // cause it doesnt really help in my opinion. what do you think? this would be for all stats and sports".
 // Made-up games in Real's shapes (tools/preview/fixtures.js: `old` gives a third season with two meetings in it, `rise` a player who had a third of the ball in it); every count, average and verdict checked is worked out here from those answers, never by the script.
 // Each check is wrong on the script before it but those marked (guard): `git show b42909d:real-predictor.user.js > /tmp/b.js`, then RP_FILE=/tmp/b.js.
-//   node tests/v224_older_unit.js
+//   node tests/v225_older_unit.js
 'use strict';
 const X = require('./_sx179.js'), { FX, J, T, words, world, wait, done, LOOK } = X, S3 = [2026, 2025, 2024], T0 = Date.parse('2026-12-20T00:00:00Z');
 const NM = ['sxEst', 'sxOgT', 'sxSaved', 'sxSvPut', 'sxSvOf', 'sxSvGo', 'sxFactsGen', 'sxInTxt', 'sxStats', 'sxPgM', 'sxVsSet', 'sxOwnOff'].filter(X.has);
