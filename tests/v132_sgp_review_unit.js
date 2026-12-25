@@ -176,7 +176,7 @@ const fstats = { playerBoxScores: fbox, gameBoxScore: { periods: fper, teamBoxSc
     const L = X.sgpLinks(saved, 'mlb', { away: 5, home: 3 }, rows, [], {}), ks = Object.keys(L || {});
     check('the same player\'s two numbers: a pitcher\'s pair and a batter\'s pair are two links (p:BB (pitchers)+K (pitchers)~same, p:BB+K~same), one game each', L && L['p:BB (pitchers)+K (pitchers)~same']?.[0] === 1 && L['p:BB+K~same']?.[0] === 1, ks);
     const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
-    check('…and the build reads them so: sgpPrep and sgpEps key a pair with each label\'s role (sgpRole), the prior still found by the plain labels', /toks\[i\]\.toUpperCase\(\) \+ sgpRole\(sport, toks\[i\], x\.by\)/.test(src) && /U = t => t\.toUpperCase\(\) \+ sgpRole\(sim\.sport, t, by\)/.test(src) && /pri\.same\?\.\[k\] \?\? pri\.same\?\.\[k0\]/.test(src));
+    check('…and the build reads them so: sgpPrep and sgpEps key a pair with each label\'s role (sgpRole), the prior still found by the plain labels', /toks\[i\]\.toUpperCase\(\) \+ sgpRole\(sport, toks\[i\], x\.by\)/.test(src) && (/U = t => t\.toUpperCase\(\) \+ sgpRole\(sim\.sport, t, by\)/.test(src) && /pri\.same\?\.\[k\] \?\? pri\.same\?\.\[k0\]/.test(src) || /U = l\.toUpperCase\(\) \+ sgpRole\(sport, l, by\)/.test(src) && /pri\.same\[k\] \?\? pri\.same\[k0\]/.test(src) /* (the remaster, R-065: the game-wide web of links, sgpWeb) */));
   }
 
   // ── 8. the learner read once a build ──────────────────────────────────────────────────────────────────────────────────────────

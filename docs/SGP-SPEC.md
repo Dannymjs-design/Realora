@@ -265,6 +265,8 @@ The bands and `kll` fade by ×0.99 per graded reading of that kind (`fadeTable`)
 
 ### 4.5 `SGP_PRIOR`: starting latent correlations with own / opponent score (rest)
 
+**Since the remaster (R-065) this table is measured and holds many more links; the figures below are 1.32's estimates, kept for the record.** The script's own comment at `SGP_PRIOR` says what each part is; `docs/HISTORY.md` ("how the numbers of one game hang together, measured") how it was measured and checked. §4.3's residuals are one web over the whole game (`sgpWeb`), scorers of a side share its goals (`sgpKin`), and the links of the learner count against 200 games, not 30 (§8.2).
+
 These are estimates. The learner's links replace them (§8.2) and κ scales them.
 
 **Basketball** (nba, wnba, ncaam, ncaaw)
