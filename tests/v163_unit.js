@@ -28,7 +28,9 @@ const mk = (store = { settings: { minConf: 60, learn: true } }) => {
   let X; try { X = L(NAMES, store); } catch (e) { X = null; }
   if (!X) return null;
   const F = require('./_sgp_fx')(X, 60);
-  const show = (fl, opts = {}) => { const pre = F.moment(F.FX.soccer(), null), m = F.moment(F.FX.soccer(), fl); X.tagBets(pre.pred, pre.rec.names, pre.sport);
+  // (2.0.2: the owner, Dec 25 2026, "Yes to all eight" — the likely range is no gate and a total at 75–84% waits for nothing: the waiting total of these checks is an Under 2.5, a goal under 1.61's Under 3.5, and every line of its row with it)
+  const FX2 = () => { const f = F.FX.soccer(); f.team_picks = f.team_picks.map(t => (t.pick === 'Under 3.5' ? { ...t, pick: 'Under 2.5', confidence: 60 } : t)); return f; };
+  const show = (fl, opts = {}) => { const pre = F.moment(FX2(), null), m = F.moment(FX2(), fl); X.tagBets(pre.pred, pre.rec.names, pre.sport);
     const rec = { ...pre.rec, at: 1700000000000, kind: 'pre' }; F.lend(X, m);
     if (opts.score) Object.assign(m.game, opts.score);
     Object.assign(X.cur, { data: rec, preds: { pre: rec }, game: m.game, sport: m.sport, key: `${m.sport}:7` });
@@ -41,19 +43,19 @@ const btns = h => [...String(h).matchAll(/data-act="dropTake" data-id="([^"]*)" 
 part('[2] ☆ I took … on a waiting total: held, no other line named while you hold it, taken off again', () => {
   const T = mk(); check('[2] the script has dropTake / dropHeld', !!(T && T.X.dropTake && T.X.dropHeld)); if (!T || !T.X.dropTake) return;
   const { X, show, store } = T;
-  const a = show(0.7), ua = row(a.rows, /Total Goals Under 3\.5/), bs = btns(a.html).filter(b => /^Under 4\.5$/.test(b.l));
-  check('[2] at 0-0 with 63 minutes left the row names Under 4.5 — and offers "☆ I took Under 4.5"', /85%\+ at Under 4\.5 or higher/.test(ua) && /I took Under 4\.5/.test(ua) && bs.length === 1, ua);
-  check('[2] the tap keeps it as one of your bets', X.dropTake(bs[0].id, 'Under 4.5', '') === true);
+  const a = show(0.7), ua = row(a.rows, /Total Goals Under 2\.5/), bs = btns(a.html).filter(b => /^Under 3\.5$/.test(b.l));
+  check('[2] at 0-0 with 63 minutes left the row names Under 3.5 — and offers "☆ I took Under 3.5"', /85%\+ at Under 3\.5 or higher/.test(ua) && /I took Under 3\.5/.test(ua) && bs.length === 1, ua);
+  check('[2] the tap keeps it as one of your bets', X.dropTake(bs[0].id, 'Under 3.5', '') === true);
   const M = store['mine:soccer:7'], e = M && M.l && M.l[0];
-  check('[2] …stored with the game\'s bets: the line, its chance then, the score then — no stake, no price', !!e && /^W:/.test(e.ref) && /Under 4\.5/.test(e.x) && Number.isFinite(e.c) && e.sc === '0-0' && !/odds|price|stake/i.test(JSON.stringify(M)), M);
-  const b = show(0.4), ub = row(b.rows, /Total Goals Under 3\.5/);
-  check('[2] later at 1-1 the 85% line has moved to Under 5.5 — but the row names no other line: it says yours, its chance then and now', /Yours: [^—]*Under 4\.5/.test(ub) && /% when you took it at 0-0/.test(ub) && /% now/.test(ub) && !/85%\+ at Under 5\.5/.test(ub) && !/First named here/.test(ub) && !/I took/.test(ub), ub);
-  check('[2] …and "Your bets on this game" lists it with how it stands', /Under 4\.5/.test(strip(X.mbHtml())), strip(X.mbHtml()));
+  check('[2] …stored with the game\'s bets: the line, its chance then, the score then — no stake, no price', !!e && /^W:/.test(e.ref) && /Under 3\.5/.test(e.x) && Number.isFinite(e.c) && e.sc === '0-0' && !/odds|price|stake/i.test(JSON.stringify(M)), M);
+  const b = show(0.4), ub = row(b.rows, /Total Goals Under 2\.5/);
+  check('[2] later at 1-1 the 85% line has moved to Under 4.5 — but the row names no other line: it says yours, its chance then and now', /Yours: [^—]*Under 3\.5/.test(ub) && /% when you took it at 0-0/.test(ub) && /% now/.test(ub) && !/85%\+ at Under 4\.5/.test(ub) && !/First named here/.test(ub) && !/I took/.test(ub), ub);
+  check('[2] …and "Your bets on this game" lists it with how it stands', /Under 3\.5/.test(strip(X.mbHtml())), strip(X.mbHtml()));
   const wref = (String(b.html).match(/data-act="dropTake" data-w="([^"]*)"/) || [])[1];
-  check('[2] "take it off" undoes it — the row names the line to wait for again', !!wref && X.dropTake('', '', wref.replace(/&amp;/g, '&')) === true && /85%\+ at Under 5\.5 or higher/.test(row(show(0.4).rows, /Total Goals Under 3\.5/)), wref);
+  check('[2] "take it off" undoes it — the row names the line to wait for again', !!wref && X.dropTake('', '', wref.replace(/&amp;/g, '&')) === true && /85%\+ at Under 4\.5 or higher/.test(row(show(0.4).rows, /Total Goals Under 2\.5/)), wref);
   check('[2] …and nothing is left in your bets', !store['mine:soccer:7'] || !(store['mine:soccer:7'].l || []).length, store['mine:soccer:7']);
-  const c = show(0.4), bc = btns(c.html).filter(x => /^Under 5\.5$/.test(x.l));
-  X.dropTake(bc[0] && bc[0].id, 'Under 5.5', ''); X.dropTake(bc[0] && bc[0].id, 'Under 5.5', '');
+  const c = show(0.4), bc = btns(c.html).filter(x => /^Under 4\.5$/.test(x.l));
+  X.dropTake(bc[0] && bc[0].id, 'Under 4.5', ''); X.dropTake(bc[0] && bc[0].id, 'Under 4.5', '');
   check('[2] one line held a total: a second tap keeps one', (store['mine:soccer:7'].l || []).length === 1, store['mine:soccer:7']);
   check('[2] a line not offered is never kept', X.dropTake('nope', 'Under 9.5', '') === false && X.dropTake(bc[0].id, 'Over lots', '') === false);
   const pre = mk(); const p0 = pre.F.moment(pre.F.FX.soccer(), null); pre.X.tagBets(p0.pred, p0.rec.names, 'soccer'); const r0 = { ...p0.rec, at: 1700000000000, kind: 'pre' };
@@ -139,7 +141,7 @@ part('[5] the review\'s findings', () => {
   const T = mk(); if (!T || !T.X.dropTake) { check('[5] the script has dropTake', false); return; }
   const { X, show, store } = T;
   // a line taken off "Wait for the drop" settles once the game is over, though its reading is still saved
-  const a = show(0.7), bs = btns(a.html).filter(b => /^Under 4\.5$/.test(b.l)); X.dropTake(bs[0] && bs[0].id, 'Under 4.5', '');
+  const a = show(0.7), bs = btns(a.html).filter(b => /^Under 3\.5$/.test(b.l)); X.dropTake(bs[0] && bs[0].id, 'Under 3.5', '');
   store['pred:soccer:7'] = a.rec; X.cur.preds = { pre: a.rec };
   const fin = { ...a.game, status: 'closed', isClosed: true, period: 2, timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 1 };
   let moved = null; try { moved = X.mbBox('soccer', 7, fin, null); } catch (e) { moved = String(e); }

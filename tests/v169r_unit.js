@@ -232,12 +232,12 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 {
   const S = load(['ladHold']);
   const pc = k => ({ 148: 82, 149: 84, 150: 86, 151: 88, 152: 90, 153: 91, 154: 93 })[k] ?? (k < 148 ? 70 : 95);
-  const mk = B => ({ ok: k => pc(k) >= B, pc, tighter: (a, b) => a < b, cands: (f, h) => { const r = []; for (let k = f; k < h; k++) r.push(k); return r; }, B });
+  const mk = B => ({ pc, B, F: B - 20 }); // (2.0.2: a named line breaks 20 points under the bar — the owner's "Yes to all eight")
   const first = B => { for (let k = 140; k < 170; k++) if (pc(k) >= B) return k; return null; };
   let t = 1e9;
   S.ladHold('g|tU', first(80), mk(80), t); S.ladHold('g|tU', first(80), mk(80), t += 5000);
   T('R4.4 the bar raised from 80 to 85 (the game unchanged): the line at the new bar named, nothing said of a fall', () => { const h = S.ladHold('g|tU', first(85), mk(85), t += 5000); return [h.k === 150 && !h.out, h]; });
-  T('R4.4 (guard) at one bar a held line that falls under it is still said', () => { const pc2 = k => (k === 150 ? 83 : pc(k)); const h = S.ladHold('g|tU', 151, { ...mk(85), ok: k => pc2(k) >= 85, pc: pc2 }, t += 5000); return [h.k === 151 && h.out && h.out.k === 150, h]; });
+  T('R4.4 (guard) at one bar a held line that breaks (2.0.2: 20 points under it) is still said', () => { const pc2 = k => (k === 150 ? 63 : pc(k)); const h = S.ladHold('g|tU', 151, { ...mk(85), pc: pc2 }, t += 5000); return [h.k === 151 && h.out && h.out.k === 150, h]; });
 }
 
 // ── R5.1: the path chart's worked-out NHL point keeps the pull walk, as the head prices it ──

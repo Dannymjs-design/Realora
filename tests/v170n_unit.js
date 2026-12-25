@@ -224,9 +224,9 @@ T('F4 "Wait for the drop" for a line that can\'t lose: the nearest line at the b
   const W = load(['scalpTarget', 'cur', 'trackPick', 'settings'], { settings: { minConf: 60, totalsHigh: true } });
   Object.assign(W.cur, { sport: 'nhl', watch: { sport: 'nhl', id: 70 }, key: 'nhl:70', preds: { pre: rec }, data: rec });
   const tw = (a, h, per, m, up = 3) => { const g = G(a, h, per, m, 0); Object.assign(W.cur, { game: g, livePeriods: [], liveBox: [], liveTeamBox: [], boxAt: Date.now(), finalBox: null }); let x = null; try { x = W.scalpTarget(tp('Total Goals', `Over ${a + h + up + 0.5}`, 'game'), rec, 40, true); } catch (e) { x = { err: e.message }; } return x; };
-  const x1 = tw(1, 1, 2, 13), x2 = tw(1, 1, 3, 4, 2);
+  const x1 = tw(1, 1, 2, 13), x2 = tw(2, 1, 3, 4, 2); // (2.0.2: at 1-1 the nearest Over at 85% is Over 2.5, which can't lose — sure, as x1: the likely range no longer skips it, the owner's "Yes to all eight")
   T('F (guard) "Wait for the drop" names no line that can\'t lose: 1-1 in the 2nd, the next Over is certain (a level end brings overtime\'s goal or the shoot-out\'s) — none, said as such (sure)', () => [x1 && x1.none && x1.won && x1.sure && !(x1.c >= 100), x1]);
-  T('F (guard) … a line the score has already won is still said won (1-1 with 4:00 left: Over 1.5), never sure', () => [x2 && x2.none && x2.won && !x2.sure && x2.L === 1.5, x2]);
+  T('F (guard) … a line the score has already won is still said won (2-1 with 4:00 left: Over 2.5), never sure', () => [x2 && x2.none && x2.won && !x2.sure && x2.L === 2.5, x2]);
 }
 
 // ─────────────────────────────── N4 of its re-review. the band test between redraws ───────────────────────────────
