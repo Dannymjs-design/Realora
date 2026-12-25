@@ -1,6 +1,6 @@
 // 1.84.34 — a player's page counts both seasons by itself where this season's games are few, and a meeting they sat out is said. The owner, Dec 25 2026: "also when players for all sports have only a few stats like only l5 l10 it should automatically enable the both seasons tab also a quick look at ,
 // why does tobias harris show 2/2 h2h games when on real there is 3 games ?", and, asked whether H2H should go back one more season: "i dont think so , players can change how they play wtihin years and i dont want to go off too old data".
-// Made-up games in Real's shapes (tools/preview/fixtures.js), a season cut to its newest few; every count checked is made here from those answers. Each check is wrong on the script before it but those marked (guard): `git show fcd59c9:real-predictor.user.js > /tmp/b.js`, then RP_FILE=/tmp/b.js.
+// Made-up games in Real's shapes (tools/preview/fixtures.js), a season cut to its newest few; every count checked is made here from those answers. Each check is wrong on the script before it but those marked (guard): `git show 5231553:real-predictor.user.js > /tmp/b.js`, then RP_FILE=/tmp/b.js.
 //   node tests/v218_both_unit.js
 'use strict';
 const X = require('./_sx179.js'), { FX, J, T, has, words, G, ALL, man, side, solo, world, wait, done, SRC, LOOK } = X, CUR = 2026, LAST = 2025;
