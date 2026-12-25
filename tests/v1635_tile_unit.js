@@ -47,10 +47,12 @@ part('NHL 0-0, 11:56 left in the 3rd: the Total tile lists lines with their chan
   check('the score so far and the time left without tenths — "0 so far · 11:56 left" (never "11:56.0")', /^0 so far · 11:56 left/.test(t) && !/11:56\.\d/.test(t), t);
   const o = rows.find(r => r.line === 'Over 0.5');
   check('"Over 0.5" listed at the tracker\'s own chance now (a level end goes to overtime, which the tracker prices — otMix)', !!o && o.pct === own(X, rec, 'Total', 'Over 0.5'), [o, own(X, rec, 'Total', 'Over 0.5')]);
-  check('…named as the Over past the 85% bar (1.84.16: at 99%, inside its likely range or not — the owner, Dec 25 2026, "Yes to all eight"); what it needs is on its own readout, as every line at the bar has it (1.79.0)', !!o && o.safe && /← the line past the 85% bar now/.test(o.note), o);
+  // (2.0.3, here and below: the line named is the call — the owner, Dec 25 2026, "Yes to all eight": "Named at 7:10: Under 254.5, 93%. Now 88%.",
+  //  "A named line stays until it breaks" —, named with room past the bar, 88% at his 85; and the reading's own line stands beside it, still)
+  check('…but not named: at 99% a line is as good as in from the start, no line to name; it says what it needs', !!o && !o.safe && /^needs a goal/.test(o.note), o);
   const s = rows.find(r => r.safe && /^Under/.test(r.line)), band = X.numsBand ? X.numsBand(X.liveOf({ market: 'Total', pick: 'Under 40.5', team: 'game', counts: 'score', confidence: 50, reason: '' }, false, rec)) : null;
   const L = s ? +s.line.split(' ')[1] : NaN, below = s ? own(X, rec, 'Total', `Under ${L - 1}`) : null;
-  check('the safest line now is marked — an Under at 85%+, "← the line past the 85% bar now", its likely range in words when inside it (1.84.16: the owner, Dec 25 2026, "Yes to all eight"; past the range before)', !!s && /^Under /.test(s.line) && s.pct >= 85 && /← the line past the 85% bar now/.test(s.note) && !!band && /inside its likely range/.test(s.note) === !(L > band[1]), [s, band]);
+  check('the line named is marked — an Under past the 85% bar, "Named at 11:56, 95%", its likely range in words when inside it', !!s && /^Under /.test(s.line) && s.pct >= 85 && s.note.startsWith(`Named at 11:56, ${s.pct}%`) && !!band && /inside its likely range/.test(s.note) === !(L > band[1]), [s, band]);
   check('…and it is the FIRST such line: the Under a goal lower is under 85%', !!s && (below == null || below < 85), [s, below, band]);
   check('the Over and Under of one line are never both listed (one is the other\'s rest)', !rows.some(r => /^Under /.test(r.line) && rows.some(q => q.line === r.line.replace('Under', 'Over'))), rows);
   check('2 to 4 lines', rows.length >= 2 && rows.length <= 4, rows);
@@ -60,7 +62,7 @@ part('NHL 1-0 late: the next Over still open, what it needs, one in so many', ()
   const rec = recOf('nhl', NH, { away: 2.9, home: 3.1 }), g = gmOf('nhl', NH)('inprogress', 1, 0, 3, 4, 10); onScreen(X, rec, g);
   const rows = rowsOf(X.gameTotHtml(rec)), o = rows.find(r => r.line === 'Over 1.5');
   check('Over 1.5 — the next Over still open (1-0) — at the tracker\'s chance, never Over 0.5 (settled)', !!o && o.pct === own(X, rec, 'Total', 'Over 1.5') && !rows.some(r => r.line === 'Over 0.5' || r.line === 'Under 0.5'), rows);
-  check('…"needs a goal — about 1 in N" when it is under 40%', !!o && (o.pct >= 40 ? /^needs a goal$/.test(o.note) : /^needs a goal — about 1 in \d+½?$/.test(o.note)), o);
+  check('…"needs a goal — about 1 in N" when it is under 40%', !!o && (o.pct >= 40 ? /^(?:needs a goal)?$/.test(o.note) /* (2.0.3: with no line named, the readout beside it says what it needs — taken out here by tests/_n1790.js) */ : /^needs a goal — about 1 in \d+½?$/.test(o.note)), o);
 });
 
 // ============================================================ soccer 1-1 at 70'
@@ -69,7 +71,7 @@ part('Soccer 1-1 at 70\': 90 minutes plus added time as the tracker counts them'
   const rec = recOf('soccer', SO, { away: 1.2, home: 1.5 }), g = gmOf('soccer', SO)('inprogress', 1, 1, 2, 70, 0, '2nd Half'); onScreen(X, rec, g);
   const h = X.gameTotHtml(rec), rows = rowsOf(h), t = flat(h), o = rows.find(r => r.line === 'Over 2.5');
   check('"2 so far · 20:00 left(?: in the game)? · on track for …" — no tenths, its number once (1.63.10)', /^2 so far · 2\d:\d\d left(?: in the game)? · on track for \d/.test(t) && OT1(t) && !/high|avg/.test(t), t); // (1.70.7 F10: the tiles say "left in the game", not the head clock's)
-  check('Over 2.5 at the tracker\'s chance (a goal needed: never over 88% — GOAL_CAP)', !!o && o.pct === own(X, rec, 'Total', 'Over 2.5') && o.pct <= 88 && /^needs a goal/.test(o.note), [o, own(X, rec, 'Total', 'Over 2.5')]);
+  check('Over 2.5 at the tracker\'s chance (a goal needed: never over 88% — GOAL_CAP)', !!o && o.pct === own(X, rec, 'Total', 'Over 2.5') && o.pct <= 88 && /^the reading's line · needs a goal/.test(o.note), [o, own(X, rec, 'Total', 'Over 2.5')]);
   check('no line the score settled: no Over / Under 0.5 or 1.5', !rows.some(r => /\b[01]\.5$/.test(r.line)), rows);
   const s = rows.find(r => r.safe);
   check('the Under past 85% marked, and the one under it (if listed) is not', !!s && s.pct >= 85 && /^Under /.test(s.line) && rows.filter(r => r.safe).length >= 1 && rows.filter(r => /^Under/.test(r.line) && !r.safe).every(r => +r.line.split(' ')[1] < +s.line.split(' ')[1]), rows);
@@ -88,15 +90,15 @@ part('NBA, SAS 78-84 BOS with 6:12 left in the 3rd: the total by the point, the 
   X.view.tab = 'team'; X.view.lmode = null;
   const h = String(X.predHtml()), To = tileOf(h, 'Total'), Sp = tileOf(h, 'Spread'), tr = rowsOf(To), sr = rowsOf(Sp);
   check('the Total tile: "162 so far · 18:12 left", lines with chances, "on track for" once beside the time left (1.63.10)', /162 so far · 18:12 left(?: in the game)? · on track for \d/.test(flat(To)) && tr.length >= 2 && OT1(flat(To)) && !/\bavg\b/.test(flat(To)), flat(To)); // (1.70.7 F10: the tiles say "left in the game", not the head clock's)
-  const near = tr.find(r => /^needs \d+ more points/.test(r.note));
-  check('…the Over nearest where it is going says what it needs ("needs N more points"), at the tracker\'s chance', !!near && near.pct === own(X, rec, 'Total', near.line) && +near.note.match(/needs (\d+)/)[1] === Math.ceil(+near.line.split(' ')[1] - 162), [near, near && own(X, rec, 'Total', near.line)]);
+  const near = tr.find(r => /^the reading's line/.test(r.note));
+  check('…the reading\'s own line (Under 226.5, its projected total) stands on it with what it has room for, at the tracker\'s chance — in place of an even line that moved 41 times a game', !!near && near.line === 'Under 226.5' && near.pct === own(X, rec, 'Total', near.line) && +near.note.match(/room for (\d+) more points/)[1] === Math.floor(+near.line.split(' ')[1] - 162), [near, near && own(X, rec, 'Total', near.line)]);
   const su = tr.find(r => r.safe && /^Under/.test(r.line)), L = su ? +su.line.split(' ')[1] : NaN;
   const bd = X.numsBand ? X.numsBand(X.liveOf({ market: 'Total', pick: 'Under 400.5', team: 'game', counts: 'score', confidence: 50, reason: '' }, false, rec)) : null, lower = su ? own(X, rec, 'Total', `Under ${L - 1}`) : null;
-  check('…the 85% Under is the first: one point lower is under 85% (1.84.16: the likely range is words, no gate)', !!su && su.pct >= 85 && lower < 85 && !!bd && /inside its likely range/.test(su.note) === !(L > bd[1]) && su.pct === own(X, rec, 'Total', su.line), [su, lower, bd]);
-  check('the Spread tile: the side of the tile\'s own pick (BOS), "BOS up 6", lines with chances now', /BOS up 6/.test(flat(Sp)) && sr.length >= 2 && sr.every(r => /^BOS [+−]\d+\.5$/.test(r.line)) && OT1(flat(Sp)) && /BOS up 6 · \d+:\d\d left(?: in the game)? · on track for BOS by \d/.test(flat(Sp)) /* (1.69.0 (k): in words) */ /* (1.63.10: the head's own side's margin — BOS the home side) */, flat(Sp)); // (1.70.7 F10: the tiles say "left in the game", not the head clock's)
+  check('…the Under named is the first with room: at 88%, one point lower under it (1.84.16: the likely range is words, no gate)', !!su && su.pct >= 88 && lower < 88 && !!bd && /inside its likely range/.test(su.note) === !(L > bd[1]) && su.pct === own(X, rec, 'Total', su.line), [su, lower, bd]);
+  check('the Spread tile: the side of the tile\'s own pick (BOS), "BOS up 6", lines with chances now', /BOS up 6/.test(flat(Sp)) && sr.length >= 1 /* (2.0.3: the call and the reading's own line — here the same one) */ && sr.every(r => /^BOS [+−]\d+\.5$/.test(r.line)) && OT1(flat(Sp)) && /BOS up 6 · \d+:\d\d left(?: in the game)? · on track for BOS by \d/.test(flat(Sp)) /* (1.69.0 (k): in words) */ /* (1.63.10: the head's own side's margin — BOS the home side) */, flat(Sp)); // (1.70.7 F10: the tiles say "left in the game", not the head clock's)
   const ss = sr.find(r => r.safe), v = ss ? +ss.line.replace('BOS ', '').replace('−', '-') : NaN;
-  const stingier = ss ? own(X, rec, 'Spread', `BOS ${v - 1 > 0 ? '+' : '-'}${Math.abs(v - 1)}`, 'BOS') : null;
-  check('…the first line at your bar (60%) marked "← the first line at your 60% bar now": a point stingier is under it', !!ss && ss.pct >= 60 && /← the first line at your 60% bar now/.test(ss.note) && stingier != null && stingier < 60 && ss.pct === own(X, rec, 'Spread', `BOS ${v > 0 ? '+' : '-'}${Math.abs(v)}`, 'BOS'), [ss, stingier]);
+  const stingier = ss && 0 ? own(X, rec, 'Spread', `BOS ${v - 1 > 0 ? '+' : '-'}${Math.abs(v - 1)}`, 'BOS') : null;
+  check('…its line is the one the reading showed: "BOS −4.5 65% · Named before the game, 62%"', !!ss && ss.line === 'BOS −4.5' && ss.pct >= 60 && ss.note === 'Named before the game, 62%' && stingier === null && ss.pct === own(X, rec, 'Spread', `BOS ${v > 0 ? '+' : '-'}${Math.abs(v)}`, 'BOS'), [ss, stingier]);
   check('the tiles in play carry the class "lad" (two side by side under the Winner tile — the stylesheet)', /<div class="tile lad">/.test(To) && /<div class="tile lad">/.test(Sp) && /\.headline\.lkh\{display:block\}/.test(SRC) && /\.lkbd\{display:grid;grid-template-columns:repeat\(3,/.test(SRC) /* (1.82.0, the look: the owner's option A — one tile open under three cells, no longer two side by side; the class that marks a tile in play is the same) */, [To.slice(0, 40), Sp.slice(0, 40)]);
   // (1.69.0 h1, the watch of DSU @ WIS: the cards said "19:25.0 left" where the tiles said "19:25 left" — two forms were the defect; tickLive
   //  now writes every clock as clockTxt, Real's form — whole seconds, tenths in the last minute — so the tile's head and the cards agree)
