@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.46
+// @version      1.84.47
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -20595,8 +20595,16 @@ Answer with the JSON object described by the response format.`;
    *  ((r), R3: one named row a side let a 1 + 3 row box void every prop of the players it left out — the very dispute (a) was for.) */
   const BOX_WHOLE_MIN = { nba: 5, wnba: 5, ncaam: 5, ncaaw: 5, nhl: 12, soccer: 11, nfl: 11, ncaaf: 11, mlb: 9, ncaabb: 9 };
   const boxWhole = (box, sport) => { const by = new Map(), need = BOX_WHOLE_MIN[sport] || 5; for (const b of box || []) { if (!b || !(b.statValues || []).length || !normName(bxLast(b))) continue; const t = String(b.teamId ?? b.team?.id ?? ''); by.set(t, (by.get(t) || 0) + 1); } return [...by.values()].filter(n => n >= need).length >= 2; }; // (1.69.0: both sides' rows named, each with a stat line — a box Real sent for one side only never makes an absent player void)
+  /** (1.84.47; the owner, Dec 25 2026, asked of a man who never got in the game, graded with another's numbers: "Fix full-game too") Whether two first names
+   *  can be one man's: one of them missing, an initial and its name, or a name and its short form. Real never writes a man two ways (13,375 men in its
+   *  boxes and rosters, none), and a reading takes its names from Real, so any other pair is two men: Gabe Davis, out, is not Ray Davis. */
+  const NICKS = ['mike michael mick', 'nate nathan nathaniel', 'gabe gabriel', 'jake jacob jakob', 'tony anthony', 'tony antonio', 'ken kenny kenneth', 'bob bobby rob robbie robert', 'bill billy will willie william', 'rick ricky rich richie richard', 'jim jimmy james', 'joe joey joseph', 'jack john johnny jon', 'jon jonny johnny jonathan johnathan', 'chuck charlie charles', 'ted teddy theo theodore', 'ed eddie edward', 'dan danny daniel', 'dave davey david', 'drew andrew andy', 'alex alec alexander', 'alex sasha aleksandar', 'steve steph steven stephen', 'greg gregory', 'moe mo moritz mohamed maurice', 'nick nic nico nicholas nicolas', 'zach zack zac zachary', 'matt matty matthew', 'pat patrick', 'pete peter', 'phil philip phillip', 'ron ronnie ronald', 'tim timmy timothy', 'tom tommy thomas', 'manny manuel', 'manny emmanuel', 'kike enrique', 'fred freddy freddie frederick', 'frank frankie francisco', 'larry lawrence', 'marty martin', 'scott scottie scotty', 'ray raymond', 'tre trey trae', 'jeff geoff jeffrey geoffrey'].map(x => new Set(x.split(' ')));
+  const oneFirst = (p, q) => !p || !q || p === q || ((p.length < 2 || q.length < 2) && p[0] === q[0]) || NICKS.some(x => x.has(p) && x.has(q));
+  /** The first name a written name (or a first name) begins with, as one word: "P.J." is pj, never the P of Paul, "A'ja" aja, "L. O'Nien" l, "JR" jr
+   *  (normName drops it); of a double name the first ("Amon-Ra"). */
+  const firstWd = f => { const t = String(f || '').trim().split(/\s+/)[0].replace(/['’`.]/g, ''); return normName(t).split(' ')[0] || t.toLowerCase().replace(/[^a-z]/g, ''); };
   function findBox(box, name) {
-    const tw = twinSplit(name), tag = tw.tag, n = normName(tw.base).split(' '), last = n[n.length - 1], fi = (n[0] || '')[0];
+    const tw = twinSplit(name), tag = tw.tag, n = normName(tw.base).split(' '), last = n[n.length - 1];
     if (!last) return null;
     const tagOk = b => twinTagOk(tag, b); // (1.64.1) a twin's tag
     const c = (box || []).filter(b => { const bn = normName(`${bxFirst(b)} ${bxLast(b)}`).split(' '); return bn[bn.length - 1] === last; });
@@ -20606,8 +20614,8 @@ Answer with the JSON object described by the response format.`;
       const hit = same.filter(tagOk); return new Set(hit.map(b => String(pidOf(b) ?? ''))).size === 1 ? hit[0] : null;
     }
     const c2 = c.filter(tagOk), first = n.slice(0, -1).join(' ');
-    const f0 = n[0] || '', ini = c2.filter(b => normName(bxFirst(b))[0] === fi), lead = ini.filter(b => { const bf = normName(bxFirst(b)).split(' ')[0]; return bf.startsWith(f0) || f0.startsWith(bf); });
-    const hit = (first.length >= 2 && c2.find(b => normName(bxFirst(b)) === first)) || lead[0] || (ini.length === 1 ? ini[0] : null) || (c2.length === 1 ? c2[0] : null); // (1.64.1: his own first name first — Jalen, not Jaylin, Williams; review: one his written name begins or that begins it — Cam / Cameron, Herb / Herbert —, else the one row with his initial — Mike / Michael)
+    const f0 = first ? firstWd(tw.base) : /^\s*jr\.?\s+\S/i.test(tw.base) ? 'jr' : '', lead = f0 ? c2.filter(b => { const bf = firstWd(bxFirst(b)); return !!bf && (bf.startsWith(f0) || f0.startsWith(bf)); }) : [], one = c2.filter(b => oneFirst(f0, firstWd(bxFirst(b))));
+    const hit = (first.length >= 2 && c2.find(b => normName(bxFirst(b)) === first)) || lead[0] || (one.length === 1 ? one[0] : null); // (1.64.1: his own first name first — Jalen, not Jaylin, Williams; review: one his written name begins or that begins it — Cam / Cameron, Herb / Herbert —, else the one row that can be his — Mike / Michael; 1.84.47: never the only row of his last name when its first name is another man's)
     if (hit) { const hk = twinKey(bxFirst(hit), bxLast(hit)); return c2.some(b => String(pidOf(b) ?? '') !== String(pidOf(hit) ?? '') && twinKey(bxFirst(b), bxLast(b)) === hk) || (!tag && twinOf(hit)) ? null : hit; } // ("E. Pettersson": one of two who share a name — neither)
     const want = [...n].sort().join(' '); // same name, other order (e.g. family name first)
     const so = (box || []).filter(b => tagOk(b) && normName(`${bxFirst(b)} ${bxLast(b)}`).split(' ').sort().join(' ') === want);
