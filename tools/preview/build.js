@@ -272,6 +272,9 @@ V('home-live', 'hm', '(1.81.0) Games on: the scores, his saved lines in play wit
 V('home-filter', 'hm', '(1.81.0) The filter open: who, the order, the stat, long runs.', true);
 V('home-long', 'hm', '(1.81.0) "Long runs" picked: those lines alone, what stands behind each, and the count of whether such runs lasted.', true);
 V('home-game', 'hm', '(1.81.0) One game picked: its two sides and all their lines.', true);
+V('home-why', 'hm', '(1.84.8) A game with a starter doubtful: under a name, why the projection stands well off the average, where it does.', true);
+V('home-why-rows', 'hm', '(1.84.8) The same, further down.', true);
+V('sx-why', 'hm', '(1.84.8) One of those lines opened: the projection\'s strip with its reason.', true);
 V('home-tomorrow', 'hm', '(1.83.4) Tomorrow, opened by its chip: its games, its lines, what is known of who is out.');
 V('home-ours', 'hm', '(1.83.4) The day after tomorrow: Real has no numbers yet, so every line is the panel\'s own, said so.');
 V('home-soon', 'hm', '(1.83.4) Nine minutes before the first game: its tile counts by the second; the strip moved on to tomorrow\'s games.');
@@ -477,6 +480,7 @@ async function hmScenario(B, device) {
   await at(NOW, {}, [['home-quick', quick, /^Quick starts/]]); await at(NOW, {}, [['home-quick-live', later, /^Quick starts/]]); if (desk) await at(NOW, { store: { 'hm:o': { wide: true } } }, [['home-quick-wide', quick, /^Quick starts/]]);
   await at(NOW, {}, [['home-long', tap => tap('[data-act="hmQk"][data-v="long"]'), /what is behind each/]]);
   await at(NOW, {}, [['home-filter', tap => tap('.hmfb')], ['home-game', async tap => { await tap('.hmfb'); await tap('.hmt'); }]]);
+  /* (1.84.8) */ await at(NOW, {}, [['home-why', async (tap, S, q, W) => { const g = W.sp.nba.G.filter(x => x.day === W.T)[4]; await H.inRoot(S.page, (r, id) => { const b = r.querySelector(`.hmt[data-v="${id}"], .hmt[data-g="${id}"]`); if (b) b.click(); return !!b; }, String(g.id)); await H.sleep(900); }], ['home-why-rows', null, /Quentin Darcroft/], ['sx-why', async (tap, S, q) => { await H.inRoot(S.page, r => { const R = [...r.querySelectorAll('.hmr')], e = R.find(x => / out\b/.test(x.innerText)) || R.find(x => / (?:lately|allow (?:more|less))\b/.test(x.innerText)); if (e) e.click(); return !!e; }); await H.until(() => q('[data-sxp="ch"] .bw, [data-sxp="ch"] svg'), 30000); await H.sleep(2500); }]]);
   const field = async (tap, S) => { await H.inRoot(S.page, r => { r.querySelector('[data-sx]').focus(); return true; }); await H.sleep(900); }, fst = [['home-search', field], ['search-roles', null, /^Bigger role lately/], ['search-list', tap => tap('[data-act="sxFpL"][data-v="pop"]')], ['search-nhl', async tap => { await tap('[data-act="sxFpL"][data-v=""]'); await tap('[data-act="sxFpS"][data-v="nhl"]'); }]];
   await at(NOW, { search: 1, ...(desk ? { store: { 'hm:o': { wide: true } } } : {}) }, fst); // (1.83.6: the search's first page)
   if (desk) await at(NOW, { search: 1 }, [['search-narrow', field]]);
