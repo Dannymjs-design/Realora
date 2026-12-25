@@ -196,7 +196,7 @@ const deep = x => JSON.parse(JSON.stringify(x));
   const run = SRC.slice(SRC.indexOf('// 5b) 1.28: the panel\'s own lines'), SRC.indexOf('// 6) the live % starts where each pick was made'));
   T('8b. run()\'s step 5b carries the replaced reading\'s shown panel lines (genCarry) after the new lines are made and before they are tagged and stamped', () => [/genCarry\(gen, predsThen\[kind\]/.test(run) && run.indexOf('genCarry(') < run.indexOf('stampLive0(gp'), run.slice(0, 200)]);
   const keep = SRC.slice(SRC.indexOf('const carryIn = [], keepTxt = [];'), SRC.indexOf('return { briefing, now, liveNow, T, recheck, held'));
-  T('(guard) …and # KEEP THE EARLIER LINES (what Claude is sent) is still Claude\'s shown picks only — no panel line', () => [/shownOf\(r\.pred\)/.test(keep) && !/gen\?\.props|\.gen\.props|genCarry/.test(keep), keep.slice(0, 200)]);
+  T('(guard) …and # KEEP THE EARLIER LINES (what Claude is sent) is still Claude\'s shown picks only — no panel line', () => [/heldOf\(r\.pred\)/.test(keep) /* (1.84.18: heldOf — the shown ones and the carried props standing grey) */ && !/\bgen\b/.test((/\n  const heldOf = pred => [^\n]*/.exec(SRC) || ['gen'])[0]) && !/gen\?\.props|\.gen\.props|genCarry/.test(keep), keep.slice(0, 200)]);
 }
 
 done();
