@@ -1,4 +1,4 @@
-// 1.84.31 — the call on Top picks and in the second panel too. The owner, Dec 25 2026: "one line everywhere". 1.84.24 named the game's own total and
+// 1.84.31 — the call on Top picks and in the second panel too. The plan the owner said yes to, Dec 25 2026: "one line everywhere". 1.84.24 named the game's own total and
 //   spread once and kept the line until it broke, and the tiles, the Live list and "Wait for the drop" say it; Top picks (a reading's own page while
 //   the game is on) and ⧉ the second panel still showed the reading's: "Total Points (alternate): Over 199.5 99%" beside "Under 248.5 93%".
 //   §1 five made-up games walked: Top picks, the second panel, the tiles and the list name the same lines at the same chances · §2 the order and

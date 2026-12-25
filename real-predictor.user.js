@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.30
+// @version      1.84.31
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -35744,7 +35744,7 @@ Answer with the JSON object described by the response format.`;
     const p0 = (st => (st && Number.isFinite(st.p) ? st.p : null))(liveOf(t, false, N.rl)); t.nlz = p0 != null && Number.isFinite(at.st.p) ? zOf(Math.min(0.9995, Math.max(0.0005, at.st.p))) - zOf(Math.min(0.9995, Math.max(0.0005, p0))) : 0; // (the tile's own price of the line: the nearest held card's shift — ladShift — carried to the clock shown)
     return { t, isProp: false, rec: N.rl, gen: true, alt: false, q: Q, k: k || `T|nl|${q}|${C.k}`, d, st: at.st, pct: at.pc, asRead: false, c: C.c, pri: 0, nl: C };
   }
-  /* 1.84.31 — the call on Top picks and in the second panel too (the owner, Dec 25 2026: "one line everywhere"). Both showed the game's own total
+  /* 1.84.31 — the call on Top picks and in the second panel too (the plan the owner said yes to, Dec 25 2026: "one line everywhere"). Both showed the game's own total
    * and spread as a reading had them ("Total Points: Over 199.5 99%") beside a tile and a list that named another line. xs: the rows of one list
    * in its order, { t, isProp, rec, alt, st: its state now where it is known } → for each what stands in its place: undefined (the row itself),
    * null (nothing: its call has closed, or a row above has it) or the call's card (nlCard's, at the tile's own price; src: the row that is
