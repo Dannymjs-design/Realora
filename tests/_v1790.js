@@ -37,6 +37,7 @@ const items13 = t => { const s = String(t); return { i1: (s.match(I1_RE) || []).
  * whole. To list a line another part of 1.79.0 moves: add an entry, its groups around the moved numbers alone, with the part and the reason. */
 const NUM = String.raw`\d+(?:\.\d+)?`;
 const IN_REVIEW = /"ref":"[A-Z]/; // (the review alone hands the picks with their refs: withRefs)
+const SOC_J = /(?=.*"projected_points":\{"away":\d(?:\.\d+)?,"home":\d(?:\.\d+)?\})(?=.*"period":"H1")/; // (a soccer reading's JSON: goals, in two halves)
 const MASK = [
   // the earlier picks' chance now — run()'s `held` ("… — 70% pre-game → ~63% now (74 so far, needs 82 more with ~21 min left (expected
   // ~88.7 more))"), `moved` / `recheck` ("… — 70% when made → ~63% now (…)"): the chance and the rest the tracker expects (parts M1–M3, XS).
@@ -59,6 +60,15 @@ const MASK = [
   // SCORING MODEL in play, soccer — "Right now (60' played, AWY 1-0 HOM): expected from here AWY +0.52, HOM +0.61 (1.13 more goals) →
   // projected final …": everything after the score (part M2)
   ['SCORING MODEL now (soccer)', new RegExp(`^Right now \\(\\d+' played, [^)]*\\): expected from here (.*)$`, 'g')],
+  // (soccer's own clock — SOC_RT, GOAL_STATE by the minutes left, the spread in play: the same model's "how:" line — the share of a match's
+  // goals still to come, the two sides' factors for the score, the factors for the chances so far — and, in a reading made in play, the
+  // winner's chance as blended with that model)
+  ['SCORING MODEL how (soccer): the share left and the score', new RegExp(`^ {2}how: the pre-match rates for what's left \\((\\d+)% of a match's goals are still to come at this point — later minutes carry more\\) × game state \\((?:[^ ]+ ×(${NUM})(?:, [^ ]+ ×(${NUM}))?)?`, 'g')],
+  ['SCORING MODEL how (soccer): the chances so far', new RegExp(`(?:→ | by now \\(no xG in the box: )×(${NUM}) / ×(${NUM})`, 'g')],
+  ['the reading\'s JSON: the winner\'s chance (soccer in play)', /"win_probability":(\d+),"projected_score"/g, SOC_J],
+  ['the panel\'s own who-wins pick: its margin and chances (soccer in play)', /"projection":-?(\d+(?:\.\d+)?),"alt_pick":"[^"]*","alt_confidence":(\d+),"reason":"The reading's winner/g, /"market":"Match Result"/],
+  ['the panel\'s own who-wins pick: the reading\'s chance in its reason (soccer in play)', /The reading's winner(?:: [^"]{1,40} to win|, a draw,) is (?:unlikely|a coin flip) \((\d+)%\) — the panel gives it room/g, /"market":"Match Result"/],
+  ['the reading\'s JSON: a yes / no read\'s chance (blended with the same model)', new RegExp(`"ref":"M\\d+","market":"[^"]*","team":"[^"]*","probability":(${NUM})(?:,"basis":"[^"]*","held_from":(${NUM}))?`, 'g'), SOC_J],
   // (the merge: AP's MASK_NEXT, applied — parts M2 and XS move these, in a reading made in play only: a pre-game request's numbers may not
   // move at all, see `one`)
   // the picks step's "projected_points blend the reading (110-114) with the script's own scoring model (111.9-106.5, total 219.4) — …"

@@ -43,7 +43,7 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
   const sg = { ...game, period: 2, timeRemainingMinutes: 45 }, srec = rec;
   S.cur.liveTeamBox = [{ teamId: 10, statValues: sv({ blks: 6 }) }, { teamId: 20, statValues: sv({ blks: 3 }) }];
   const b6 = S.trackPick({ market: 'ATM Blocked Shots', pick: 'Over 9.5', confidence: 55 }, false, srec, sg, []), b3 = S.trackPick({ market: 'BAR Blocked Shots', pick: 'Over 4.5', confidence: 55 }, false, srec, sg, []);
-  check('…no typical count at all: this game\'s own rate once the count is a real one (ATM 6 blocked shots at the half, BAR 3: ~4.6 more, flagged "own"); a count of 3 is no rate — not priced, never "nothing more to come" (review of 1.26.2)', !!b6 && /expected ~4\.6 more/.test(b6.txt) && b6.nums?.fb === 'own' && b3 === null, [b6 && b6.txt, b3 && b3.txt]);
+  check('…no typical count at all: this game\'s own rate once the count is a real one (ATM 6 blocked shots at the half, BAR 3: ~4.9 more — the 2nd half with its added time —, flagged "own"); a count of 3 is no rate — not priced, never "nothing more to come" (review of 1.26.2)', !!b6 && /expected ~4\.9 more/.test(b6.txt) && b6.nums?.fb === 'own' && b3 === null, [b6 && b6.txt, b3 && b3.txt]);
   // a team pick that still can't be read: the log says what the live box held
   const S2 = load(['auditPred', 'diag', 'cur'], { settings: { totalsHigh: false, minConf: 60 } });
   const T = (market, pick, confidence) => ({ market, pick, confidence, reason: 'r', against: 'a' });

@@ -41,7 +41,7 @@ const one = (sp, X, Y) => {
 (async () => {
   if (!OLD) { noHistory(check, BASE, 'the requests against 1.81.0'); done(); return; }
   const cmp = async (sp, nm, mk) => {
-    let X, Y; try { X = await mk(SRC); Y = await mk(OLD); } catch (e) { check(`${nm}: the requests could be made`, false, String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); return; }
+    let X, Y; try { X = await mk(sp === 'soccer' && !/pre-game/.test(nm) ? require('./_soc').noSoc(SRC) : SRC); /* (a soccer reading made in play holds its own clock's figures: tests/v1790_payload_unit.js lists them; one made before the match is compared with the clock on) */ Y = await mk(OLD); } catch (e) { check(`${nm}: the requests could be made`, false, String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); return; }
     T(`${nm}: ${X.sink.length} requests (${X.sink.map(x => x.k).join(', ')}) — 1.81.0's byte for byte but for the 13 sentences${HOOPS4.includes(sp) ? ' and, in play, the from-here chance' : ''}`, () => { if (X.sink.map(x => x.k).join() !== Y.sink.map(x => x.k).join() || !X.sink.length) return [false, [X.sink.map(x => x.k), Y.sink.map(x => x.k)]]; const m0 = tot.moved; for (let i = 0; i < X.sink.length; i++) { const r = one(sp, X.sink[i], Y.sink[i]); if (!r[0]) return r; } return [!/pre-game/.test(nm) || tot.moved === m0, tot.moved - m0]; });
   };
   for (const sp of ['ncaam', 'nba', 'wnba', 'ncaaw', 'soccer', 'nhl', 'ncaaf', 'nfl', 'mlb', 'ncaabb']) {
