@@ -181,7 +181,12 @@ gave these. What they didn't reach is listed at the end.
   `gameStatus`, `statValues` (`+/-` to par, `thru`, birdies…, strokes gained), and a hole-by-hole `scoreCard`; its `statsInfo` has wins,
   top 10s / 25s, cuts ("11/15"), strokes gained. The golfer's own page (`/players/{id}/sport/golf`) carries the world ranking as
   `position` ("105", `detailDisplay` "105 WGR") and Real's `rankings.primaryRanking`.
-- **Not reached signed out** (left to 1.27): a golf tournament's own page — its leaderboard (`/stats`), the field list and past editions
+- **A golf tournament's page** (NEXT, O; Dec 25 2026, signed out): `/games/{id}/sport/golf/stats` is some 230 KB: `playerBoxScores` holds the first 20 of the field only (`hasMorePlayerBoxScores`), `leaderboard` all of it
+  (`playerId`, `position`, `score`, `thru`, `currentPeriodScore`, `teeTime`), and `cutLine`. `/home/golf/day/next?cohort=0&day=` lists a tournament under its last day alone (12026491 started Dec 10 and is there on Dec 13; the 10th to
+  the 12th list none); `/home/golf/next?cohort=0` gives each tournament's start and last day. `/light` is 401 signed out. A golfer's row of his season log is made as the tournament begins (`realCreatedAt` within ten minutes of
+  the start in 484 of 635 rows of 35 golfers), and `…/seasonfeed?season=&limit=1` is that one row, some 10 KB. A basketball player's log lists the game that is on, `gameStatus` "inprogress", with what he has so far (seen on MIA @ BOS,
+  Dec 25 2026); what a golfer's row holds while a tournament is on is not confirmed: none is played before January.
+- **Not reached signed out** (left to 1.27; the leaderboard since: above): a golf tournament's own page — its leaderboard (`/stats`), the field list and past editions
   (`previousYearGame`, `previousMeetings`) — so ROUND CONDITIONS and COURSE HISTORY wait for a signed-in look; a UFC fight's `/stats` box.
 
 ## What the final box holds, learned while grading against it (1.20)
