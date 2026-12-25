@@ -26,6 +26,10 @@ Without either it stops with a message (exit 3). It never installs a browser.
 - `<view>@desktop.png` (1440×900) and `<view>@phone.png` (390×844, touch), both at 2× — the live page as the browser drew it. `PV_W=430 PV_H=932` before the command builds the phone views at another size (1.78.0).
 - `index.html` — the gallery; `preview.json` — what was built, the version, the network record and any page error.
 - with `--audit`: `audit.json` and `audit.md` — every view measured (below).
+- with `--twice` (1.84.27): `twice.md`. Each view is drawn again in the very same moment (the page's clock held still), then once more with
+  what the panel remembers of its own drawings and prices emptied, as a fresh tab has it. Every text with a figure in it that came out
+  otherwise is listed with its row. Drawn again nothing may move; with nothing remembered only what is a memory on purpose may (the likely
+  range that only shrinks, the badge HOLDING, a named line held).
 
 **Limits**: a snapshot. Clocks don't tick, nothing answers a hover or a tap, the results notice and the background reader's tray (their
 own shadow roots) are in the screenshots but not in the pages, and a list scrolled in the live page (`…-live-drop`, `…-live-board`,
