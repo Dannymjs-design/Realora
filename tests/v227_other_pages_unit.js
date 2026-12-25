@@ -1,4 +1,4 @@
-// NEXT (O) — wrong and missing numbers on the stat pages of baseball, college baseball, tennis, UFC, golf and soccer, found by holding the panel's numbers against Real's own rows. The owner, Dec 25 2026: "Missing stat/ wrong stats are a huge issue so make sure you fix any issues with a addon of ultra code".
+// 1.84.54 — wrong and missing numbers on the stat pages of baseball, college baseball, tennis, UFC, golf and soccer, found by holding the panel's numbers against Real's own rows. The owner, Dec 25 2026: "Missing stat/ wrong stats are a huge issue so make sure you fix any issues with a addon of ultra code".
 // Made-up seasons in Real's shapes (tools/preview/fixtures.js; the rows changed here as Real writes them); every number checked is counted here from those answers. Each check but (guard) is wrong on the build before: `git show <it>:real-predictor.user.js > /tmp/b.js`, then RP_FILE=/tmp/b.js node tests/v227_other_pages_unit.js
 'use strict';
 const load = names => require('./_script.js').load(names, {}, process.env.RP_FILE ? { file: process.env.RP_FILE } : {}), X = require('./_sx179.js'), { FX, J, T, words, ALL, side, solo, world, wait, check, done } = X;
