@@ -8,7 +8,7 @@ process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
-const SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+let SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const has = (src, n) => new RegExp(`(?:function\\*?|const|let|var)\\s+${n}\\b`).test(src);
 const WANT = ['trackPick0', 'trackPick', 'projLive', 'cur', 'view', 'winRest', 'sgpTeamPast', 'TEAM_STATS', 'TEAM_TYPICAL', 'TEAM_USUAL', 'TEAM_FB_K', 'ANCH', 'teamStatAlts', 'teamFb', 'teamUsual', 'nbChance', 'nbQ', 'bandOf', 'poisChance', 'sgpPrep', 'sgpSim', 'sgpVar', 'tagBets', 'fracLeftRaw', 'goalCurve', 'settings', 'supportOf'];
 const STORE = { settings: { minConf: 60, totalsHigh: false, learn: true } };
@@ -17,6 +17,7 @@ const ANCH_LINE = '    team: {}, // team stats\n';
 const build = (src, team) => { if (team) { if (src.split(ANCH_LINE).length !== 2) return null; src = src.replace(ANCH_LINE, `    team: ${JSON.stringify(team)},\n`); } return load(WANT.filter(n => has(src, n)), STORE, { src }); };
 /** The build with tonight's play weighed into the usual count at k regulations (the shipped weight is Infinity: none); null where the copy has no such line. */
 const FBK = 'const TEAM_FB_K = Infinity;', withK = k => (SRC.split(FBK).length === 2 ? build(SRC.replace(FBK, `const TEAM_FB_K = ${k};`)) : null);
+SRC = require('./_soc').noSoc(SRC); // (what is left of a match by the minutes, as when these rules were written: soccer's own clock — the added time, late cards — has its own checks, tests/soccer_clock_unit.js)
 const S = build(SRC), S6 = withK(6), BASE = '83a2b52', bsrc = gitShow(BASE), O = bsrc ? build(bsrc) : null;
 if (!bsrc) noHistory(check, BASE, '1.79.0 (M3) against 1.70.12');
 const near = (a, b, d = 1e-9) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < d;

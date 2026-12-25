@@ -161,12 +161,13 @@ const box = (m, a, h) => [{ teamId: 1, statValues: [...m.tb[0].statValues, ...sv
 {
   const X = load(WANT, { settings: { totalsHigh: false, minConf: 60, learn: true } });
   const r = T(() => {
-    // the reading at 58:30, 1-1 (no xG kept); now 62', FUL 1-2 TOT, FUL 1.90 xG to TOT's 0.40
+    // the reading at 58:30, 1-1 (no xG kept); now 64', FUL 1-2 TOT, FUL 1.90 xG to TOT's 0.40
     const { rec, m, g } = live(X, 0.35);
     X.cur.liveTeamBox = box(m, { xG: '1.90', red: 0, yellow: 1 }, { xG: '0.40', red: 0, yellow: 2 });
-    const g2 = { ...g, timeRemainingMinutes: 62, awayTeamScore: 1, homeTeamScore: 2 }; X.cur.game = g2; X.cur.boxAt = Date.now() + 1;
+    X.cur.game = { ...g, timeRemainingMinutes: 62, awayTeamScore: 1, homeTeamScore: 2 }; X.cur.boxAt = Date.now(); const t0 = tiles(String(X.predHtml())); // (62': a goal is still likelier than not before the end, so the plan has its minute)
+    const g2 = { ...g, timeRemainingMinutes: 64, awayTeamScore: 1, homeTeamScore: 2 }; X.cur.game = g2; X.cur.boxAt = Date.now() + 1; // (64': under a tenth of a goal expected since the reading says nothing yet — SK_TOT_MIN)
     const h = String(X.predHtml()), t = tiles(h), s = X.srOf ? X.srOf(rec, g2) : null, B = X.liveBase(rec, g2);
-    const back = s ? X.soccerRest(Math.max(0, +rec.pred.projected_points.away - B.a0), Math.max(0, +rec.pred.projected_points.home - B.h0), B.a0, B.h0, B.a, B.h, B.f0, B.fNow, { tempoA: s.tA, tempoH: s.tH }) : null;
+    const back = s ? X.soccerRest(Math.max(0, +rec.pred.projected_points.away - B.a0), Math.max(0, +rec.pred.projected_points.home - B.h0), B.a0, B.h0, B.a, B.h, B.f0, B.fNow, { tempoA: s.tA, tempoH: s.tH, ...(B.sq ? { tk: B.sq('goal').k, at: B.sq('goal').at } : {}) }) : null; // (tk / at: soccer's own clock, as liveBase hands it)
     // FUL's xG 2.30 now: behind its chances
     X.cur.liveTeamBox = box(m, { xG: '2.30', red: 0, yellow: 1 }, { xG: '0.40', red: 0, yellow: 2 }); X.cur.boxAt = Date.now() + 2;
     const behind = strip(X.socTotHtml ? X.socTotHtml(rec, g2) : '');
@@ -174,9 +175,9 @@ const box = (m, a, h) => [{ teamId: 1, statValues: [...m.tb[0].statValues, ...sv
     const pre = { ...rec, kind: 'pre', live: null, at: Date.now() - 7200e3, frac: 1, fracRaw: 1 };
     const sp = X.srOf ? X.srOf(pre, g2) : null, preT = strip(X.socTotHtml ? X.socTotHtml(pre, g2) : '');
     const fin = X.srOf ? X.srOf(rec, { ...g2, status: 'final', isClosed: true }) : 'x';
-    return { tot: strip(t.Total), spr: strip(t.Spread), s, B: { ra: B.ra, rh: B.rh }, back: back && { ra: back.ra, rh: back.rh }, behind, sp, preT, fin, oddH: odd(t.Total) || odd(t.Spread) };
+    return { tot: strip(t.Total), tot0: strip(t0.Total), spr: strip(t0.Spread), s, B: { ra: B.ra, rh: B.rh }, back: back && { ra: back.ra, rh: back.rh }, behind, sp, preT, fin, oddH: odd(t.Total) || odd(t.Spread) };
   });
-  const due = (/Wait for the drop · next goal due ([^→]+?) →/.exec(r.tot || '') || [])[1];
+  const due = (/Wait for the drop · next goal due ([^→]+?) →/.exec(r.tot0 || '') || [])[1];
   check('4a: the Spread tile in play says the next goal — the Total tile\'s own held minute ("due around 90\'+2") — and what its line needs of it: "TOT +1.5 holds unless FUL outscore TOT by 3 from here" (TOT up 1)',
     !r.err && !!due && r.spr.includes(`Next goal · due ${due.trim()} at the reading's rate — TOT +1.5 holds unless FUL outscore TOT by 3 from here`) && !r.oddH, r.err || [due, r.spr]);
   check('5a: the Total tile explains the moving rest — "Since the in-game reading: FUL 0 goals — 0.06 expected → its rate ×1.00 · TOT 1 goal — 0.05 expected → its rate ×1.03" and that the reading kept no xG of its moment',

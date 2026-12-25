@@ -32,7 +32,7 @@ for (const n of NAMES) if (!(n in S)) S[n] = () => null; // (a copy without a pi
  * script with that one factor off (tests/_xs.js; its checks are tests/v1790xs_unit.js) —, college's learning step between readings — noLearn in
  * both builds (tests/v1790m2_unit.js) —, and a level 4th's measured level end in its last 2:00 — those spreads left out here, tests/v1790mg_unit.js. */
 const { noMarK, noOtRamp } = require('./_xs'); // (noOtRamp: the review's fix round, B-3 and B-7, off — tests/v1790m2_unit.js 7d, 7h)
-const S0 = L1(noOtRamp(noMarK(SRC))), NL = sp => (/^ncaa[mw]$/.test(sp) ? { noLearn: true } : undefined);
+const S0 = L1(require('./_soc').noSoc(noOtRamp(noMarK(SRC)))) /* (soccer's own clock too) */, NL = sp => (/^ncaa[mw]$/.test(sp) ? { noLearn: true } : undefined);
 for (const n of NAMES) if (!(n in S0)) S0[n] = () => null;
 
 // ---------- fixtures

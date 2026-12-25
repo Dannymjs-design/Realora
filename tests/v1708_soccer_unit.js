@@ -54,7 +54,8 @@ part('SOC_SHRINK_SIDE = SOC_SHRINK is 1.70.5 to the last digit (a guard: holds o
   const V = load(NAMES, { settings: { minConf: 60 } }, { src });
   const g = { status: 'live', period: 2, awayTeamScore: 1, homeTeamScore: 0, clock: { minutes: 60 }, timeRemainingMinutes: 30, timeRemainingSeconds: 0 };
   const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
-  const a = P12.goalsModel(mkD()), b = V.goalsModel(mkD()), al = P12.goalsModel(mkD(true, g)), bl = V.goalsModel(mkD(true, g));
+  const Q12 = load(NAMES, { settings: { minConf: 60 } }, { src: require('./_soc').noSoc(SRC).replace(/const SOC_SHRINK_SIDE = \d+;/, 'const SOC_SHRINK_SIDE = 12;') }); // (in play soccer's own clock is taken out as well: it moves what is left)
+  const a = P12.goalsModel(mkD()), b = V.goalsModel(mkD()), al = Q12.goalsModel(mkD(true, g)), bl = V.goalsModel(mkD(true, g));
   check('3a: with the side pull at 12 the model is 1.70.5\'s, pre-game and in play, to the last digit', same(a.pre, b.pre) && same(al.live, bl.live), [a.pre.a, b.pre.a]);
 });
 part('nothing new to Claude: no new words', () => {
