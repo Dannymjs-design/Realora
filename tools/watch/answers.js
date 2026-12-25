@@ -49,11 +49,13 @@ let clock = FROM, STEPN = 's00';
 // The game's own state never comes from the future: a read of it kept only later is answered 404 (as if Real had not answered); anything
 // else (team pages, past games, standings, players' seasons) is served from its first copy when none is older.
 const LIVE_PART = new RegExp(`^/games/${GID}/sport/${SPORT}/`);
+// (1.84.53) The log of a player who sat out one of his side's last ten games is asked for with ?limit=40: a file kept before has it without a length, one kept since has that one alone, and its first ten rows are the answer without
+const LOG = /^(\/players\/\d+\/sport\/\w+\/seasonfeed)(\?limit=40)?$/;
 const answer = (p, first = false) => {
-  const k = norm(p), list = byPath.get(k); if (!list) return null;
+  const k = norm(p), lg = LOG.exec(k); let list = byPath.get(k), cut = false; if (!list && lg) { list = byPath.get(lg[2] ? lg[1] : `${lg[1]}?limit=40`); cut = !lg[2]; } if (!list) return null;
   let best = null; for (const r of list) { if (r.t <= clock) best = r; else break; }
   if (!best && (first || !LIVE_PART.test(k))) best = list[0]; // (first: the page itself names its game from the earliest copy)
-  return best ? bodyOf(best) : null;
+  const j = best ? bodyOf(best) : null; return cut && j && Array.isArray(j.playerBoxScores) ? { ...j, playerBoxScores: j.playerBoxScores.slice(0, 10) } : j;
 };
 const unknown = {};
 
