@@ -1,5 +1,5 @@
 const fs = require('fs'), path = require('path');
-/* 1.85.2 — tonight is one bar. The owner, Dec 25 2026: "Just seen the new update for the live projection bar and i want it some how combined with the current bar somehow neatly while still knowing the difference".
+/* 1.84.17 — tonight is one bar. The owner, Dec 25 2026: "Just seen the new update for the live projection bar and i want it some how combined with the current bar somehow neatly while still knowing the difference".
  * One bar at the chart's right end: solid to what is there now, in its parts; on it, to the same bar's top, what is still to come, outlined and hatched, in the same shades. Every edge is measured here against the numbers it stands for, on the scale the past games' own bars give; no two texts may touch. The world is tests/v186_sx_now_unit.js's own (a clock of its own, Real's shapes, every GET counted).
  * `RP_FILE=<another copy>` runs it against that copy (1.84.11's two bars: nearly every check wrong). */
 const F0 = fs.readFileSync(path.join(__dirname, 'v186_sx_now_unit.js'), 'utf8').split('\n(async () => {')[0].replace("'sxNwGo',", "'sxNwGo', 'sxPjB', 'sxNowOf', 'sxNowSg', 'sxBarsSvg', 'sxW', 'sxHvHtml', 'sxHv', 'sxTw', 'sxFam', 'mvTn', 'mvTnAt', 'mvGo(f) { mvGo = f; }', 'setOwn(n) { rdOwn = n; }', ");
