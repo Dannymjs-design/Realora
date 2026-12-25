@@ -59604,7 +59604,7 @@ Answer with the JSON object described by the response format.`;
   /* 1.84.13 — the day's recommended picks, told in a few short notes (the owner, Dec 25 2026: "i know we only have notifications for stars but i want it to send reccomended picks throughout the day for anyone who is playing today and looks good").
    * WHAT IS PICKED (dnCands): only from numbers the panel has already made, and only of the kinds that have come in as said.
    *  • A game that was read before its start: the reading's own five best lines at your bar (sgpLines' main lines: never a line carried from an earlier reading, never one the panel made itself, never a safer line, never one read at 90 and up).
-   *    A kind of market that has been running high in your own record (tmTable) is left out for as long as it does.
+   *    A kind of market that has been running high in your own record (tmTable) is left out for as long as it does; so is a reading of a sport with too few games on record before the start (`thin`, 1.90.0).
    *  • A game that wasn't: a player's line on the main screen that passes the combo's own test (ten games, 6 or 7 of them on that side, steady minutes, no note on their health, nobody big out or back beside them), where our own estimate gives that side DN_P or more.
    *    Never a game's total or spread from there: counted against Real's, the model's side of those came in half the time.
    * WHAT IS LEFT OUT, whatever its number: a line on a long run (the main screen's rule — "i feel like they are bait"), a player out, doubtful or questionable, a line that has moved past the pick, fewer than ten games behind a player's line (eight in the reading's own count); a second line of a player, a third of a game, a second Over of players of one game (they don't help each other).
@@ -59644,7 +59644,7 @@ Answer with the JSON object described by the response format.`;
   function dnNewsOf(rec) { const M = new Map(); for (const S of [rec.news0 && rec.news0.st, rec.news && rec.news.qs && rec.news.qs.st]) for (const v of Object.values(isRec(S) ? S : {})) if (Array.isArray(v) && v[0]) M.set(normName(v[0]), hmSt(v[2])); for (const n of multiOut(rec)) M.set(normName(n), 'out'); return M; }
   /** The lines of a game's reading, before its start → picks. */
   function dnOfRec(rec, sp, gid, g, now) {
-    const out = [], t = g ? g.t : Date.parse(rec.start || '') || 0, nm = namesOf(rec); if (!nm || rec.live || (rec.graded && rec.graded.void) || !(t > now)) return out; const bad = tmTable(sp), H = dnNewsOf(rec), G = g ? dnGame(g) : { sp, gid, t, a: String(nm.a[0] || ''), h: String(nm.h[0] || ''), an: edgeNames(nm.a), hn: edgeNames(nm.h) };
+    const out = [], t = g ? g.t : Date.parse(rec.start || '') || 0, nm = namesOf(rec); if (!nm || rec.live || (rec.graded && rec.graded.void) || Array.isArray(rec.thin) /* (1.90.0, R-015: a sport with too few games on record before the start — the NFL's — is not recommended, as the lists leave it out) */ || !(t > now)) return out; const bad = tmTable(sp), H = dnNewsOf(rec), G = g ? dnGame(g) : { sp, gid, t, a: String(nm.a[0] || ''), h: String(nm.h[0] || ''), an: edgeNames(nm.a), hn: edgeNames(nm.h) };
     const L = multiLegs(rec, 0, minConf(), 'main', 'both').filter(l => /^[TP]\d+$/.test(l.ref) && !/^carry/.test(String(l.t.own || ''))).slice(0, DN_TOP), at = Math.max(+rec.at || 0, +(rec.news && rec.news.at) || 0), r1 = x => (numOk(x) ? Math.round(+x * 10) / 10 : null);
     for (const l of L) {
       const T = l.t, cat = tmCat(T, l.isProp, rec); if (T.out_now || (cat && bad[cat] && bad[cat].k === 'bad')) continue; const e = edgeLineOf({ p: l.isProp, a: false, t: T, b: null }, { ...rec, sport: sp }).line || null, hit = hitOf(T, false), p = { k: 'r', ...G, ref: l.ref, rat: +rec.at || 0, at, sc: l.c + 3, ch: l.c, pj: null, c: null };
@@ -59734,18 +59734,20 @@ Answer with the JSON object described by the response format.`;
     }
     return now > p.t + 4 * 864e5 ? 3 : null; // (never settled: a game put off, a box Real never gave)
   }
+  /** The chance a pick was told at: the reading's, or our own estimate for its side | null. (1.90.0, R-083) */
+  const dnSaid = p => (numOk(p.ch) ? +p.ch : p.k === 'm' && numOk(p.sc) ? +p.sc : null);
   let dnSetAt = 0; function dnSettle(s, now) {
-    if (now - dnSetAt < 5 * 60e3) return false; dnSetAt = now; let ch = false; for (const p of s.P) { if (p.res != null) continue; let r = null; try { r = dnCame(p, now); } catch { r = null; } if (r == null) continue; p.res = r; ch = true; const D = s.R[p.day] || (s.R[p.day] = {}), c = D[p.k] || (D[p.k] = [0, 0, 0, 0]); c[r]++; }
+    if (now - dnSetAt < 5 * 60e3) return false; dnSetAt = now; let ch = false; const say = p => { const x = p.res === 0 || p.res === 1 ? dnSaid(p) : null, c = (s.R[p.day] || {})[p.k]; if (p.xp || x == null || !c) return; c[4] = (+c[4] || 0) + Math.round(x * 10) / 10; c[5] = (+c[5] || 0) + 1; p.xp = 1; ch = true; }; /* (after the four counts: what the decided ones were said at, added up, and how many had a number) */ for (const p of s.P) { if (p.res != null) { say(p); continue; } let r = null; try { r = dnCame(p, now); } catch { r = null; } if (r == null) continue; p.res = r; ch = true; const D = s.R[p.day] || (s.R[p.day] = {}), c = D[p.k] || (D[p.k] = [0, 0, 0, 0]); c[r]++; say(p); }
     const T1 = hmAdd(s.day, -1), n = s.P.length; s.P = s.P.filter(p => p.res == null || p.day >= T1); for (const d of Object.keys(s.R).sort().slice(0, -DN_KEEP)) delete s.R[d]; if (ch) HM.ver++; return ch || s.P.length !== n;
   }
-  /** Won and lost over the last days (1: today alone), by kind or all → [won, lost]. */
-  const dnCnt = (s, days, k = '') => { const lo = hmAdd(s.day, 1 - days), c = [0, 0]; for (const [d, D] of Object.entries(s.R)) if (d >= lo && d <= s.day) for (const [q, x] of Object.entries(D)) if (!k || q === k) { c[0] += +x[0] || 0; c[1] += +x[1] || 0; } return c; };
-  const dnOf = c => `${c[0]} of ${c[0] + c[1]}`;
-  /** "Recommended today 3 of 4 · last 14 days 31 of 45". */
-  function dnRecTxt(s = dnState()) { if (!s) return ''; const a = dnCnt(s, 1), b = dnCnt(s, 14), n = dnMine(s).length; return [a[0] + a[1] ? `Recommended today ${dnOf(a)}` : n ? `Recommended today: ${n}, none over yet` : '', b[0] + b[1] && (b[0] + b[1] > a[0] + a[1] || !n) ? `${a[0] + a[1] || n ? 'last' : 'Recommended, last'} 14 days ${dnOf(b)}` : ''].filter(Boolean).join(' · '); }
-  const dnKindTxt = s => [['r', 'from readings'], ['m', 'from the main screen']].map(([k, w]) => [dnCnt(s, 14, k), w]).filter(([c]) => c[0] + c[1]).map(([c, w]) => `${w} ${dnOf(c)}`).join(', ');
+  /** Won and lost over the last days (1: today alone), by kind or all → [won, lost, said, how many of them had a number]. */
+  const dnCnt = (s, days, k = '') => { const lo = hmAdd(s.day, 1 - days), c = [0, 0, 0, 0]; for (const [d, D] of Object.entries(s.R)) if (d >= lo && d <= s.day) for (const [q, x] of Object.entries(D)) if (!k || q === k) { c[0] += +x[0] || 0; c[1] += +x[1] || 0; c[2] += +x[4] || 0; c[3] += +x[5] || 0; } return c; };
+  const dnOf = c => `${c[0]} of ${c[0] + c[1]}`, dnXp = (c, a = ', ', z = '') => { const x = xpTxt(c[0] + c[1], c[2], c[3]); return x ? `${a}${x}${z}` : ''; }; // (1.90.0, R-083: "27 of 41, expected 29")
+  /** "Recommended today 3 of 4 · last 14 days 31 of 45, expected 32" — the expected said of the longer count, of today's where it stands alone. */
+  function dnRecTxt(s = dnState()) { if (!s) return ''; const a = dnCnt(s, 1), b = dnCnt(s, 14), n = dnMine(s).length, long = b[0] + b[1] && (b[0] + b[1] > a[0] + a[1] || !n); return [a[0] + a[1] ? `Recommended today ${dnOf(a)}${long ? '' : dnXp(a)}` : n ? `Recommended today: ${n}, none over yet` : '', long ? `${a[0] + a[1] || n ? 'last' : 'Recommended, last'} 14 days ${dnOf(b)}${dnXp(b)}` : ''].filter(Boolean).join(' · '); }
+  const dnKindTxt = s => [['r', 'from readings'], ['m', 'from the main screen']].map(([k, w]) => [dnCnt(s, 14, k), w]).filter(([c]) => c[0] + c[1]).map(([c, w]) => `${w} ${dnOf(c)}${dnXp(c, ' (', ')')}`).join(', ');
   /** 📈's line. */
-  function dnRecHtml() { try { const s = dnState(), t = s ? dnRecTxt(s) : ''; if (!t) return ''; const k = dnKindTxt(s); return `<div class="why" style="margin-top:6px"><b>${esc(t)}</b>${k ? `<br><span class="dim">Last 14 days: ${esc(k)}. A pick counts once its game is over; on the number, or a player who didn't play, counts for neither. Nothing learns from it.</span>` : ''}</div>`; } catch { return ''; } }
+  function dnRecHtml() { try { const s = dnState(), t = s ? dnRecTxt(s) : ''; if (!t) return ''; const k = dnKindTxt(s); return `<div class="why" style="margin-top:6px"><b>${esc(t)}</b>${k ? `<br><span class="dim">Last 14 days: ${esc(k)}. A pick counts once its game is over; on the number, or a player who didn't play, counts for neither. Expected: what their own chances add up to. Nothing learns from it.</span>` : ''}</div>`; } catch { return ''; } }
 
   /* ---- on the main screen: one line, its list behind a tap */
   function dnHtml(v) {
