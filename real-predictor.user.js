@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.47
+// @version      1.84.48
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -500,7 +500,7 @@
    *  Kept a version at a time (`slow`: this tab's share added at most once a minute), said in the 🔧 report, emptied by its Clear. Labels and
    *  times only — nothing of a game, a key or Real's; nothing of it changes what the panel does. */
   const SLOW_KEY = 'slow', SLOW_MS = 50, SLOW_BACK = 8000, SLOW_AWAY = 30000, SLOW_READ = 5000;
-  const SLOW_NAMES = { draw: 'the panel redrawn', tick: 'the live clocks', board: 'the Live board re-priced', sgp: 'the combos re-priced', step: "a reading's steps", bg: 'the games you left', other: 'outside the parts timed (Real\'s page, Tampermonkey, the panel\'s reads coming in)' };
+  const SLOW_NAMES = { draw: 'the panel redrawn', tick: 'the live clocks', board: 'the Live board re-priced', sgp: 'the combos re-priced', step: "a reading's steps", bg: 'the games you left', walk: 'the saved readings looked through', other: 'outside the parts timed (Real\'s page, Tampermonkey, the panel\'s reads coming in)' };
   const slowNow = () => { try { return performance.now(); } catch { return Date.now(); } };
   const slowEmpty = () => ({ v: VER, since: Date.now(), n: {}, ms: {}, max: {}, back: { n: 0, max: 0 }, read: { n: 0, max: 0 } });
   let slowStack = [], slowSpans = [], slowAdd = null, slowKeptAt = 0, slowT = 0, slowHidAt = 0, slowBackAt = -1e12, slowReadAt = -1e12;
@@ -18340,19 +18340,24 @@ Answer with the JSON object described by the response format.`;
   }
   /** The one save of a reading (readingSteps): written, and queued for its review. → false when Tampermonkey refused it. */
   function savePred(key, out) { if (!gsOk(key, out)) return false; gradeqSet(key, gradeDue(out)); { const m = PRED_KEY_RE.exec(key); if (m) glUpdate(m[1], m[2]); } return true; } // (1.49: the games list follows)
+  const gqId = k => +(PRED_KEY_RE.exec(k) || [])[2] || 0, gqFresh = (keys, seen) => keys.filter(k => !seen.has(k)).sort((a, b) => gqId(b) - gqId(a)).slice(0, GQ_SLICE); // (the newest games first)
+  /** 1.84.48: what gradeqSync has to read, read a few at a time with the page given back between them → Map(reading → when its review is due). With every new version it was 150
+   *  readings in one go, and Tampermonkey copies each of them whole: over half a second with the page held, on his computer. */
+  async function gradeqAhead() {
+    const M = new Map(), st = gradeqRead(); if (!st) return M; let L; try { L = gqFresh((GM_listValues() || []).filter(k => PRED_KEY_RE.test(k)), new Set(st.ver === VER ? st.seen : [])); } catch { return M; }
+    await stepSlices(f => f(), function* () { for (const k of L) { const r = gvTry(k); if (r.ok) M.set(k, gradeDue(r.v ?? null)); yield; } }, 'walk'); return M;
+  }
   /** The queue for this round, newest-due first: readings this tab hasn't seen listed (saved by an older tab, a lost write) are read once
    *  and queued when not reviewed — GQ_SLICE a round; once per version every reading is looked at again, in such slices. → [keys], or
    *  null when the queue can't be read. */
-  function gradeqSync() {
+  function gradeqSync(got = null) { // (got: gradeqAhead's)
     const st = gradeqRead(); if (!st) return null;
     let keys; try { keys = (GM_listValues() || []).filter(k => PRED_KEY_RE.test(k)); } catch { return null; }
     const have = new Set(keys), seen = new Set(st.ver === VER ? st.seen : []);
     let changed = st.ver !== VER;
     for (const k of Object.keys(st.q)) if (!have.has(k)) { delete st.q[k]; changed = true; }
     for (const k of [...seen]) if (!have.has(k)) { seen.delete(k); changed = true; }
-    const idOf = k => +(PRED_KEY_RE.exec(k) || [])[2] || 0;
-    const fresh = keys.filter(k => !seen.has(k)).sort((a, b) => idOf(b) - idOf(a)).slice(0, GQ_SLICE); // (the newest games first)
-    for (const k of fresh) { const r = gvTry(k); if (!r.ok) continue; const d = gradeDue(r.v ?? null); seen.add(k); if (d != null) st.q[k] = d; else delete st.q[k]; changed = true; } // (a read that failed: left as it was — queued if it was — and looked at again next round; a failed read never passes for "not there")
+    for (const k of gqFresh(keys, seen)) { let d; if (got && got.has(k)) d = got.get(k); else { const r = gvTry(k); if (!r.ok) continue; d = gradeDue(r.v ?? null); } seen.add(k); if (d != null) st.q[k] = d; else delete st.q[k]; changed = true; } // (a read that failed: left as it was — queued if it was — and looked at again next round; a failed read never passes for "not there")
     if (changed) gsOk(GQ_KEY, { ver: VER, q: st.q, seen: [...seen] });
     return Object.entries(st.q).sort((a, b) => a[1] - b[1]).map(([k]) => k);
   }
@@ -18861,7 +18866,7 @@ Answer with the JSON object described by the response format.`;
   function mpSeed() {
     if (mpMaking) return mpMaking; if ((mpGet() || {}).at) return null; let keys; try { keys = (GM_listValues() || []).filter(k => PRED_KEY_RE.test(k)); } catch { return null; }
     const M = new Map();
-    mpMaking = stepSlices(f => f(), function* () { for (const k of keys) { try { mpWalk(M, k, gv(k, null)); } catch { /* one reading fewer */ } yield; } mpDone(M); }).catch(() => {}).then(() => { mpMaking = null; try { if (ui && view.open && view.record) render(); } catch { /* the next draw */ } });
+    mpMaking = stepSlices(f => f(), function* () { for (const k of keys) { try { mpWalk(M, k, gv(k, null)); } catch { /* one reading fewer */ } yield; } mpDone(M); }, 'walk').catch(() => {}).then(() => { mpMaking = null; try { if (ui && view.open && view.record) render(); } catch { /* the next draw */ } });
     return mpMaking;
   }
   setTimeout(() => { if (cur.phase !== 'busy') mpSeed(); }, 45000);
@@ -19160,13 +19165,19 @@ Answer with the JSON object described by the response format.`;
       return `<div class="oscall" title="The reading's own numbers, simulated — no price, no request. A row counts when, among the games that go this way, it wins under ${OS_FRAG}% of the time."><b>⚠ One game script · ${list.length} of the reading's ${rows.length} picks</b><span>If <b>${esc(ky(osWords(s, +O.q[s], namesOf(r), r.sport || cur.sport), r))}</b>${O.p && O.p[s] ? ` <span class="dim">(about ${Math.round(O.p[s])}% by this reading)</span>` : ''}, those ${list.length} are each under ${OS_FRAG}% to win.</span>${came == null ? '' : `<span class="${came ? 'loss' : 'win'}">${came ? 'It came.' : 'It did not come.'}</span>`}${out ? `<span class="dim">${out} more left out — listed under the picks${outP ? (outT ? ` (${outP} on Props)` : ' on Props') : ''}</span>` : ''}</div>`;
     } catch { return ''; }
   }
-  function learnWalkStep(max = LW_SLICE) {
+  /** 1.84.48: a turn of the walk (LW_SLICE readings, as before), a reading at a time with the page given back every SLICE_MS: in one go it held the page half a second and more. */
+  let lwOn = false;
+  async function learnWalkTurn() {
+    if (lwOn) return; lwOn = true;
+    try { await stepSlices(f => f(), function* () { for (let n = 0; n < LW_SLICE && cur.phase !== 'busy'; n++) { if (!learnWalkStep(1, n > 0)) return; yield; } }, 'walk'); } finally { lwOn = false; }
+  }
+  function learnWalkStep(max = LW_SLICE, on = false) { // (on: the same turn goes on)
     if (!LW.keys) {
       if (LW.day === today()) return false;
       try { LW.keys = (GM_listValues() || []).filter(k => PRED_KEY_RE.test(k)).sort(); } catch { return false; }
       LW.day = today(); LW.i = 0; LW.items = {}; LW.sd = {}; LW.gs = {}; LW.sc = { w: {}, v: {} }; LW.scSeen = new Set(); LW.ps = psEmpty(); LW.os = osEmpty();
     }
-    slimLeft = SLIM_STEP;
+    if (!on) slimLeft = SLIM_STEP;
     if (LW.i === 0) LW.rx = new Map(); // (1.84.21: 📈's record, a game a line — rxDone)
     if (LW.i === 0) LW.mp = new Map(); // (1.84.33: the three numbers' record — mpDone)
     if (LW.i === 0) LW.rc = rcEmpty(); // (1.68.0 (k): the crowd's record on Real's polls, rebuilt whole — rcRows)
@@ -19680,7 +19691,7 @@ Answer with the JSON object described by the response format.`;
   let grading = false, gradingOff = null; // gradingOff: an API key Anthropic refused — no grading until it changes
   async function gradePending() {
     keyNow();
-    if (!grading && settings.learn && cur.phase !== 'busy') { try { learnWalkStep(); } catch (e) { LW.keys = null; note('Putting reviews back into the learner failed', errLine(e)); } } // (1.28: no Real read, no Claude call)
+    if (!grading && settings.learn && cur.phase !== 'busy') { try { await learnWalkTurn(); } catch (e) { LW.keys = null; note('Putting reviews back into the learner failed', errLine(e)); } } // (1.28: no Real read, no Claude call)
     key2Now();
     if (grading || !settings.learn || !keyAny() || cur.phase === 'busy' || !canRead()) return; // Real hasn't signed this page in yet — try on the next round
     if ((BGQ.run && BGQ.run.collecting) || bgListGathering() || bgGatheringElsewhere()) return; // (1.67.0 (a): a list's games side by side too; 1.28: a background reading is gathering — this tab's or another's, by its lease — Real's reads go to it; the next round reviews)
@@ -19689,7 +19700,7 @@ Answer with the JSON object described by the response format.`;
     grading = true;
     try {
       let list = null;
-      try { list = gradeqSync(); } catch { list = null; } // (1.28: the readings not reviewed yet — a queue that can't be read: every reading, as before)
+      try { list = gradeqSync(await gradeqAhead()); } catch { list = null; } // (1.28: the readings not reviewed yet — a queue that can't be read: every reading, as before)
       if (!list) { try { list = (GM_listValues() || []).filter(k => PRED_KEY_RE.test(k)); } catch { list = []; } }
       let done = 0, tried = 0;
       for (const k of list) {
@@ -19729,18 +19740,17 @@ Answer with the JSON object described by the response format.`;
   }
   /** 1.23.10 — a review given up on (Real didn't answer 8 times, or Claude's answer couldn't be read 3 times) gets another chance once with
    *  each new version, for games of the last 14 days: a night the panel couldn't read Real shouldn't cost a game its review for good. */
-  function reviveReviews() {
+  async function reviveReviews() { // (1.84.48: a few at a time; every saved reading in one go held the page a second and more, 20 s after each new version)
     if (gv('reviveFor', '') === VER) return;
     gs('reviveFor', VER);
     let list = []; try { list = (GM_listValues() || []).filter(k => PRED_KEY_RE.test(k)); } catch { return; }
-    for (const k of list) {
+    await stepSlices(f => f(), function* () { for (const k of list) {
       const p = gv(k, null);
-      if (!p || p.graded || !(p.gradeGaveUp || (p.gradeFails || 0) >= 3 || p.realFails)) continue;
-      if (Date.now() - (Date.parse(p.start || '') || p.at || 0) > 14 * 864e5) continue;
-      patchSaved(k, { gradeGaveUp: null, realFails: 0, gradeFails: 0, retryAt: 0, retryWhy: null });
-    }
+      if (p && !p.graded && (p.gradeGaveUp || (p.gradeFails || 0) >= 3 || p.realFails) && Date.now() - (Date.parse(p.start || '') || p.at || 0) <= 14 * 864e5) patchSaved(k, { gradeGaveUp: null, realFails: 0, gradeFails: 0, retryAt: 0, retryWhy: null });
+      yield;
+    } }, 'walk');
   }
-  setTimeout(() => { try { reviveReviews(); } catch { /* the next version tries again */ } }, 20000);
+  setTimeout(() => { reviveReviews().catch(() => { /* the next version tries again */ }); }, 20000);
   setTimeout(gradePending, 25000); setTimeout(rxSeed, 40000); // (1.84.21: rxSeed — once, while no record is kept)
   setInterval(gradePending, 180000);
 
@@ -57030,10 +57040,10 @@ Answer with the JSON object described by the response format.`;
    *  A slice is never cut short; a slice under SLICE_MS runs on with the next. */
   const SLICE_MS = 12; // (1.63.9: 40 → 24 — the freeze when a reading lands: the page gets its turn about every frame and a half; 1.63.16: → 12 — a slice is run whole, so a moment was this plus the slice that crossed it; the steps' own pieces made smaller with it — the simulation, the off-script check, the panel's own lines)
   const pageTurn = () => new Promise(res => { try { const ch = new MessageChannel(); ch.port1.onmessage = () => { try { ch.port1.close(); } catch { /* done */ } res(); }; ch.port2.postMessage(0); } catch { setTimeout(res, 0); } });
-  async function stepSlices(wrap, gen) {
+  async function stepSlices(wrap, gen, label = 'step') {
     const it = gen(); let t0 = Date.now();
     for (;;) {
-      const r = slowTime('step', () => wrap(() => it.next())); // (1.63.16: timed — slow moments)
+      const r = slowTime(label, () => wrap(() => it.next())); // (1.63.16: timed — slow moments)
       if (r.done) { if (!document.hidden && Date.now() - t0 >= SLICE_MS) await pageTurn(); return r.value; } // (the panel drawn after it on a turn of its own)
       if (!document.hidden && Date.now() - t0 >= SLICE_MS) { await pageTurn(); t0 = Date.now(); }
     }
