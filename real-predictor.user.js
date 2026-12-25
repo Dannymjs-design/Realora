@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.46
+// @version      1.84.48
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -18341,7 +18341,7 @@ Answer with the JSON object described by the response format.`;
   /** The one save of a reading (readingSteps): written, and queued for its review. → false when Tampermonkey refused it. */
   function savePred(key, out) { if (!gsOk(key, out)) return false; gradeqSet(key, gradeDue(out)); { const m = PRED_KEY_RE.exec(key); if (m) glUpdate(m[1], m[2]); } return true; } // (1.49: the games list follows)
   const gqId = k => +(PRED_KEY_RE.exec(k) || [])[2] || 0, gqFresh = (keys, seen) => keys.filter(k => !seen.has(k)).sort((a, b) => gqId(b) - gqId(a)).slice(0, GQ_SLICE); // (the newest games first)
-  /** 1.84.47: what gradeqSync has to read, read a few at a time with the page given back between them → Map(reading → when its review is due). With every new version it was 150
+  /** 1.84.48: what gradeqSync has to read, read a few at a time with the page given back between them → Map(reading → when its review is due). With every new version it was 150
    *  readings in one go, and Tampermonkey copies each of them whole: over half a second with the page held, on his computer. */
   async function gradeqAhead() {
     const M = new Map(), st = gradeqRead(); if (!st) return M; let L; try { L = gqFresh((GM_listValues() || []).filter(k => PRED_KEY_RE.test(k)), new Set(st.ver === VER ? st.seen : [])); } catch { return M; }
@@ -19165,7 +19165,7 @@ Answer with the JSON object described by the response format.`;
       return `<div class="oscall" title="The reading's own numbers, simulated — no price, no request. A row counts when, among the games that go this way, it wins under ${OS_FRAG}% of the time."><b>⚠ One game script · ${list.length} of the reading's ${rows.length} picks</b><span>If <b>${esc(ky(osWords(s, +O.q[s], namesOf(r), r.sport || cur.sport), r))}</b>${O.p && O.p[s] ? ` <span class="dim">(about ${Math.round(O.p[s])}% by this reading)</span>` : ''}, those ${list.length} are each under ${OS_FRAG}% to win.</span>${came == null ? '' : `<span class="${came ? 'loss' : 'win'}">${came ? 'It came.' : 'It did not come.'}</span>`}${out ? `<span class="dim">${out} more left out — listed under the picks${outP ? (outT ? ` (${outP} on Props)` : ' on Props') : ''}</span>` : ''}</div>`;
     } catch { return ''; }
   }
-  /** 1.84.47: a turn of the walk (LW_SLICE readings, as before), a reading at a time with the page given back every SLICE_MS: in one go it held the page half a second and more. */
+  /** 1.84.48: a turn of the walk (LW_SLICE readings, as before), a reading at a time with the page given back every SLICE_MS: in one go it held the page half a second and more. */
   let lwOn = false;
   async function learnWalkTurn() {
     if (lwOn) return; lwOn = true;
@@ -19740,7 +19740,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** 1.23.10 — a review given up on (Real didn't answer 8 times, or Claude's answer couldn't be read 3 times) gets another chance once with
    *  each new version, for games of the last 14 days: a night the panel couldn't read Real shouldn't cost a game its review for good. */
-  async function reviveReviews() { // (1.84.47: a few at a time; every saved reading in one go held the page a second and more, 20 s after each new version)
+  async function reviveReviews() { // (1.84.48: a few at a time; every saved reading in one go held the page a second and more, 20 s after each new version)
     if (gv('reviveFor', '') === VER) return;
     gs('reviveFor', VER);
     let list = []; try { list = (GM_listValues() || []).filter(k => PRED_KEY_RE.test(k)); } catch { return; }

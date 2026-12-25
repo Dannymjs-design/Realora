@@ -1,4 +1,4 @@
-/* 1.84.47 — his saved readings looked through a few at a time. Tampermonkey hands a saved reading over as a copy, made property by property: about 4 ms each.
+/* 1.84.48 — his saved readings looked through a few at a time. Tampermonkey hands a saved reading over as a copy, made property by property: about 4 ms each.
  * Twenty seconds after every new version all of them were read in one go (the reviews given up on), then 150 for the reviews' queue and 120 for the
  * learner's daily walk: the page held for a second and more, "outside the parts timed" in his report (×14, most 1519 ms, about 635 each). The page gets
  * its turn between them now; what is read, and what is kept from it, is the same. RP_FILE=<another copy>: 1, 2, 3 and 6 are wrong on 1.84.46. */
