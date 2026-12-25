@@ -133,6 +133,10 @@ V('sx-team-for', 'sx', '🔍 An NHL side\'s own numbers (the For lens).', true);
 V('sx-soccer-team', 'sx', '🔍 A soccer side through the Game lens: both teams to score, game by game.', true);
 V('sx-team-win', 'sx', '🔍 The Game lens: a side\'s wins (NBA), Yes / No, game by game.', true); // (1.71.3)
 // (1.71.3) the other sports, in a session of their own: a football game read (its receiver and kicker), and three who play alone from the recent lookups
+V('sx-both', 'sxb', '🔍 (1.84.35) A player with 14 games this season: the page counts last season\'s too by itself, and says how many of each beside "Season"; three meetings last season, one of them missed, under the H2H tile.', true);
+V('sx-both-early', 'sxb', '🔍 (1.84.35) The same page while last season\'s list is still on its way: this season\'s bars, every tile in its place.', true);
+V('sx-both-h2h', 'sxb', '🔍 (1.84.35) The H2H tile tapped: the meetings played, the one missed said with its date.', true);
+V('sx-both-few', 'sxb', '🔍 (1.84.35) Four games into a season: L5 and L10 filled from last season.', true);
 V('sx-nfl-wr', 'sxs', '🔍 A receiver opened from his receiving-yards card (NFL): his own position\'s stats, the touchdown among the first.', true);
 V('sx-nfl-4q-late', 'sxs', '🔍 (1.72.0) An NFL side\'s 4th quarter by the clock: its last 7:30, and the games without Real\'s score at that moment.', true);
 V('sx-nfl-k', 'sxs', '🔍 A kicker (NFL): field goals, extra points, kicking points, his longest.', true);
@@ -781,6 +785,22 @@ async function sxScenario(B, device) {
   return S;
 }
 
+/** (1.84.35) Players early in a season, from the recent lookups: a season of 14 games and one of 4 (fixtures.js' short), three meetings with tonight's side last season, out of the oldest. Nothing read by Claude. */
+async function sxbScenario(B, device) {
+  const T = FX.TEAMS.nba, at = Date.now() - 3600e3, mk = (id, short) => { const g = FX.makeGame({ sport: 'nba', id, away: T[short > 9 ? 0 : 2], home: T[short > 9 ? 1 : 3], T0, deep: true, short }); g.sat = g.players.filter(p => p.teamId === g.a.id)[1].id; return g; }, G = [mk(880461, 14), mk(880462, 4)];
+  const who = g => { const p = g.players.find(x => x.id === g.sat); return { k: 'p', sp: 'nba', id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: g.a.key, tid: String(g.a.id), at }; }, S = await H.session(B, { device, games: G, store: { settings: { ...SETTINGS, auto: false }, sxRecent: G.map(who), exSeen: { agree: Date.now() - 2 * 3600e3 } } });
+  const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || ''), steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
+  const open = async g => { await toSearch(S); await steady(); const n = who(g).n; if (!(await pickName(S, new RegExp(n)))) console.log(`   (both seasons: no recent lookup ${n})`); };
+  try {
+    S.latency = 300; await S.open(G[0], 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S);
+    if (['sx-both', 'sx-both-early', 'sx-both-h2h'].some(n => wanted(n, device))) {
+      S.slow = p => (/^\/players\/\d+\/sport\/nba\/seasonfeed\?season=2025/.test(p) ? 9000 : 0); await open(G[0]); if (wanted('sx-both-early', device)) { await H.sleep(4500); await capture(S, 'sx-both-early', { wait: 0 }); } S.slow = null; await H.until(async () => / last\b/.test(await sxText()) && !/… last/.test(await sxText()), 20000); await steady();
+      await capture(S, 'sx-both', { wait: 900 }); if (wanted('sx-both-h2h', device)) { await H.click(S.page, '[data-act="sxWin"][data-v="h2h"]'); await H.sleep(300); await steady(); await capture(S, 'sx-both-h2h', { wait: 900 }); }
+    }
+    if (wanted('sx-both-few', device)) { await open(G[1]); await H.sleep(300); await steady(); await capture(S, 'sx-both-few', { wait: 900 }); }
+  } finally { await S.close(); }
+  return S;
+}
 /** (1.71.3) The stat explorer in the other sports: a made-up NFL game read, its receiver opened from his receiving-yards card, its kicker and three
  *  who play alone (a golfer, a fighter, a tennis player — fixtures.js's SOLO) from the recent lookups, which this session starts with. The bar
  *  is 55% here: the stand-in says a receiver's yards at about 58%. */
@@ -1225,6 +1245,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('icn', device)) jobs.push([`the folded panel's button (${device})`, () => icnScenario(B, device)]); // (1.81.0)
     if (scenWanted('mpick', device)) jobs.push([`the picker's free look (${device})`, () => mpickScenario(B, device)]);
     if (scenWanted('sx', device)) jobs.push([`the stat explorer (${device})`, () => sxScenario(B, device)]);
+    if (scenWanted('sxb', device)) jobs.push([`the stat explorer, both seasons by itself (${device})`, () => sxbScenario(B, device)]); // (1.84.35)
     if (scenWanted('sxs', device)) jobs.push([`the stat explorer, other sports (${device})`, () => sxsScenario(B, device)]); // (1.71.3)
     if (scenWanted('sxp', device)) jobs.push([`the stat explorer's Stats page (${device})`, () => sxpScenario(B, device)]); // (1.75.0)
     if (scenWanted('sxq', device)) jobs.push([`the stat explorer's Pictures page (${device})`, () => sxqScenario(B, device)]); // (1.77.0)
