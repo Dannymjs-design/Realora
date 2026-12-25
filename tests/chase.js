@@ -87,7 +87,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('pre-game: the briefing carries the script\'s own goals model', /goals model/.test(mdl0) && /Before kick-off: ATA 1\.\d\d – LEC [01]\.\d\d goals/.test(mdl0), mdl0.split('\n')[1]?.slice(0, 150));
   check('pre-game: Under 3.5 is the pick (80%, never lifted past what a 2.5-goal game supports)', preRec?.pred.team_picks[0].pick === 'Under 3.5' && preRec.pred.team_picks[0].confidence <= 80, preRec?.pred.team_picks[0].confidence);
 
-  // ---- 1-0 at 5', 2-0 at 6', 2-1 at 9'
+  // ---- 1-0 at 5', 2-0 at 6', 2-1 at 15'
   Object.assign(game, { status: 'inprogress', period: 1, timeRemainingMinutes: 2, periodName: 'H1' }); await sleep(5000);
   Object.assign(game, { awayTeamScore: 1, timeRemainingMinutes: 5 }); xg[0] = 0.31; await sleep(3500);
   Object.assign(game, { awayTeamScore: 2, timeRemainingMinutes: 6 }); xg[0] = 0.55; await sleep(3500);
@@ -96,7 +96,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.waitForFunction(() => { const sr = document.getElementById('real-predictor')?.shadowRoot; const el = sr && [...sr.querySelectorAll('.trk')].find(x => /2 so far · Room for 1 in/.test(x.textContent)); const d = el?.querySelector('.lt')?.dataset; return !!d && !d.go; }, { timeout: 6000, polling: 100 }).catch(() => {});
   let s = await ui(); const u35 = s.lines.find(x => /2 so far, room for 1 more/.test(x.txt)) || {};
   // 1.23: what's expected still to come is the line's data-m (= the projection minus what it has), no longer "(expected ~2.1 more)" in words
-  check('2-0 after 6\': the tracker expects fewer goals from a side two up (under 2.3 more, where the pre-match rate alone says 2.4)', Number.isFinite(u35.m) && Math.round(u35.m * 10) / 10 < 2.3, `${u35.txt} · expected more ${u35.m}`);
+  check('2-0 after 6\': the tracker expects fewer goals from a side two up (2.4 more, where the pre-match rate alone says 2.5 with the added time in)', Number.isFinite(u35.m) && u35.m < 2.42, `${u35.txt} · expected more ${u35.m}`);
   check('2-0 after 6\': the line shows what it has, the minutes left of the game and a projection — no %', /^Live: 2 so far, room for 1 more · \d+:\d\d(?:\.\d)? left(?: · (?:easier than usual|harder than usual|about as usual))? · on track for \d+\.\d · likely 2–\d+$/.test(u35.txt || '') /* (1.69.0 (k): the high / low / avg in the number's hover, never the card's text; 1.83.3: the pace it needs, in words) */ && !/%/.test(u35.txt) && u35.k === 'count' && u35.h === 2 && Math.abs(u35.s - 84 * 60) <= 60 && clockSecs(u35.lc) <= u35.s && u35.s - clockSecs(u35.lc) < 60, `data-s ${u35.s} · clock ${u35.lc}`);
   check('2-0 after 6\': the projection is what it has plus what\'s expected still to come', Math.abs(projOf(u35) - (u35.h + u35.m)) < 0.051 && projOf(u35) <= u35.h + u35.m + 0.0505, `${u35.lp} vs ${u35.h} + ${u35.m}`);
   { // between Real's reads the clock runs down frame by frame and the projection slides down with it (never below what it has)
@@ -105,8 +105,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     // (at one decimal (1.63.5; three before) an 84-minute stretch moves the projection only every couple of seconds: each frame it must be what it has + what's to come × the share of the time still left)
     const follows = f.every(x => Math.abs(+x.lp - x.go - (x.h + x.m * clockSecs(x.lc) / x.s)) <= 0.0515); // (1.63.5: the number to one decimal)
     check('2-0 after 6\': the clock and the projection keep moving between reads', f.length >= 30 && seen.size >= 3 && ran.length >= 2 && slid.length === ran.length && follows && f.every(x => +x.lp >= x.h && clockSecs(x.lc) <= x.s), `${f.length} frames · ${seen.size} clock readings (${f[0]?.lc} → ${f[f.length - 1]?.lc}) · on track for ${f[0]?.lp} → ${f[f.length - 1]?.lp}${follows ? '' : ' · projection off the clock'}`); }
-  Object.assign(game, { homeTeamScore: 1, timeRemainingMinutes: 9 }); xg[1] = 0.12; await sleep(3500);
-  check('2-1 after 9\': no fresh read yet (under ten minutes since the reading)', (await asked()).length === 2);
+  Object.assign(game, { homeTeamScore: 1, timeRemainingMinutes: 15 }); xg[1] = 0.12; await sleep(3500); // (9' on the night: with soccer's own clock the numbers give Over 4.5 a clear margin there — soccer_live_unit)
+  check('2-1 after 15\': no fresh read yet (under ten minutes since the reading)', (await asked()).length === 2);
 
   // ---- the automatic fresh read (the reading is now "eleven minutes old")
   await p.evaluate(() => { const v = window.__store['pred:soccer:61698']; v.at = Date.now() - 11 * 60000; window.GM_setValue('pred:soccer:61698', v); });
@@ -121,7 +121,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('4. the picks step is told what you already hold, and not to chase', /NO CHASING/.test(held) && /Total Goals: Under 3\.5 — 80% pre-game → ~\d+% now/.test(held), held.split('\n')[1]);
   const pp = rec.pred.projected_points, o45 = rec.pred.team_picks.find(t => t.pick === 'Over 4.5'), lec = rec.pred.team_picks.find(t => /LEC/.test(t.market)), sca = rec.pred.player_props[0];
   check('1. the reading\'s 5.7 goals come down to what the model supports (about 5.3)', pp.away + pp.home < 5.45 && pp.away >= 2 && pp.home >= 1, `${rec.pred.claude_points.away + rec.pred.claude_points.home} → ${(pp.away + pp.home).toFixed(2)}`);
-  check('5. Over 4.5: 62% at most (Claude said 66%, the track record wanted +9; 60% before 1.70.5\'s SOC_SHRINK 12 — the goals model behind the price moved, as soccer_live_unit\'s check 1)', !!o45 && o45.confidence <= 62 && o45.confidence >= 50, o45 && `${o45.cut ? o45.cut.from + '→' : ''}${o45.confidence}%`);
+  check('5. Over 4.5: 64% at most (Claude said 66%, the track record wanted +9; 62% before the added time was counted — soccer\'s own clock —, 60% before 1.70.5\'s SOC_SHRINK 12 — the goals model behind the price moved, as soccer_live_unit\'s check 1)', !!o45 && o45.confidence <= 64 && o45.confidence >= 50, o45 && `${o45.cut ? o45.cut.from + '→' : ''}${o45.confidence}%`);
   check('5. "Safer: Over 3.5": 88% at most (it came back at 95%)', !!o45 && o45.alt_confidence <= 88 && o45.alt_confidence >= 70, o45 && o45.alt_confidence);
   check('2. the 2nd look (LEC Over 1.5, 67% + 9 wanted) is not lifted past its own price', !!lec && lec.confidence <= 67, lec && lec.confidence);
   check('3. a player to score: 88% at most (came back at 93%)', sca.confidence <= 88, sca.confidence);
@@ -140,7 +140,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const more = s.lines.filter(x => x.k === 'count' && Number.isFinite(x.m)).map(x => Math.round(x.m * 10) / 10);
   check('1. no live line expects more than about 2.4 more goals in total', more.length > 0 && Math.max(...more) <= 2.45, more.join(' '));
   const open = s.lines.filter(x => !/→ (won|lost|push|void)/.test(x.txt));
-  check('every open live line shows what it has, the minutes left and a projection that is what it has plus what\'s still to come — no %', open.length >= 4 && open.every(x => x.lt && /^Live: [^%]+ · \d+:\d\d(?:\.\d)? left(?: · (?:easier than usual|harder than usual|about as usual))? · on track for (level|(ATA|LEC) by \d+\.\d|\d+\.\d) · likely ((level|(ATA|LEC) by \d+)( to (level|((ATA|LEC) by )?\d+))?|\d+(–\d+)?)( · by the [^%]+ reading)?$/.test(x.txt) /* (1.69.0 (k): a margin in words as Results writes it, the high / low / avg in the hover — the user's "Yes go with the recommendation") */ && Math.abs(x.s - 81 * 60) <= 60 && Math.abs(projOf(x) - (x.h + x.m)) < 0.051),
+  check('every open live line shows what it has, the minutes left and a projection that is what it has plus what\'s still to come — no %', open.length >= 4 && open.every(x => x.lt && /^Live: [^%]+ · \d+:\d\d(?:\.\d)? left(?: · (?:easier than usual|harder than usual|about as usual))? · on track for (level|(ATA|LEC) by \d+\.\d|\d+\.\d) · likely ((level|(ATA|LEC) by \d+)( to (level|((ATA|LEC) by )?\d+))?|\d+(–\d+)?)( · by the [^%]+ reading)?$/.test(x.txt) /* (1.69.0 (k): a margin in words as Results writes it, the high / low / avg in the hover — the user's "Yes go with the recommendation") */ && Math.abs(x.s - 75 * 60) <= 60 && Math.abs(projOf(x) - (x.h + x.m)) < 0.051),
     open.map(x => `${x.txt} [h ${x.h} m ${x.m.toFixed(3)} s ${x.s}]`).join(' | ').slice(0, 900));
   check('nothing odd on the panel, no problem logged about the tracker', !/undefined|NaN|\[object Object\]/.test(s.body) && !Object.values((await p.evaluate(() => window.__store.diag))?.items || {}).some(it => /crashed/i.test(it.kind)));
   console.log(`${checks} checks, ${wrong} wrong`);
