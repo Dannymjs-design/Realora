@@ -40,8 +40,8 @@ const golfProp = o => ({ player: 'Scottie Scheffler', market: 'Round 2 Score to 
   check('golf: an Under -4.5 projected -6 is supported by its own projection (about 70%), and stays as read', pu > 0.6 && pu < 0.8 && u.confidence === 70 && u.against_own == null, [pu, u.confidence]);
   const bad = golfProp({ pick: 'over', projection: -7, range_low: -10, range_high: -4, confidence: 80 });
   S.checkProps({ player_props: [bad] });
-  // (1.85.0, R-011 of the remaster, his "Yes to all eight": the script no longer cuts Claude's number by the pick's own projection — it marks it)
-  check('…and an Over -4.5 its projection (-7) points against is on the other side of it (1.85.0: said on the card, its 80% no longer cut)', S.againstProj(bad, bad.line, true) && bad.confidence === 80 && bad.against_own == null, { conf: bad.confidence, against_own: bad.against_own });
+  // (1.84.18, R-011 of the remaster, his "Yes to all eight": the script no longer cuts Claude's number by the pick's own projection — it marks it)
+  check('…and an Over -4.5 its projection (-7) points against is on the other side of it (1.84.18: said on the card, its 80% no longer cut)', S.againstProj(bad, bad.line, true) && bad.confidence === 80 && bad.against_own == null, { conf: bad.confidence, against_own: bad.against_own });
 }
 
 // ---- fillAlts: a safer line on the right side of a negative line

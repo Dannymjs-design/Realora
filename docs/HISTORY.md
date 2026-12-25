@@ -3543,6 +3543,12 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
   - **Its cases**: before the game the outline alone; a part that is over is solid and says "final"; ruled out, no outline; a margin or a number that can fall has a short blue line where it is heading in place of the hatch; the last 20 and narrow phones show only where each part is heading, now's parts on a tap. Where the projection's parts are missing or don't sum, only the hatch is scaled.
   - It grows as a play lands, on both edges.
   - **Left**: on a period's page tonight stands without the grey whole-game bar; a period with no live number of its own has a grey outline ("from before the game") until it has one.
+- **1.84.18 — a prop the new reading didn't make again is no pick; Claude's number stands** (the remaster, R-010, R-011, R-003; the owner, Dec 25 2026, to the plan's eight decisions: "Yes to all eight")
+  - **Carried props are grey, not picks** (his decision 5). In his record they said 77 and came in 57 (Overs 75 against 44). A prop the newest reading didn't make again stands under the Props cards, "Earlier lines · the new reading didn't keep them", with its chance now, never above what the earlier reading said: in no list, best pick, combo or count, still settled, its ☆ / ★ as before. Carried totals and score lines, which did as said, stay as they were.
+  - **The script no longer cuts Claude's number by the pick's own projection** (17 picks in his record: Claude said 76, the script made it 53, 76.5 % came in). The check marks and moves nothing; a line the projection is plainly on the other side of says so on its card. Soccer's 88 % while a goal is needed stands.
+  - **The backtest pack** says more, numbers only (`fields: 2`): the script's own price of each pick, the line's distance from the projection, which bet by a number, what the earlier readings' lines were priced at when a new one landed.
+  - **Counted differently on purpose**: a carried prop in no tally of a new reading; the learner files Claude's own number for the picks that were cut. Readings saved before are drawn and counted as they were shown.
+  - **Left**: the ★ row of a grey line shows the tracker's own number, uncapped; another line Claude gives of a bet that used to be folded into the carried one now counts as its own pick; the review's request no longer carries `against_own` for such picks.
 
 ## Tests by version
 
@@ -4122,3 +4128,4 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
 - **1.84.15** — `v190_ask_unit.js` (100 checks): what is a question and what a name, the page found, the model chosen, what is sent and never sent, the numbers checked, the budget, no key. `v171_sx_guard` (part d's planted price 7137: a made-up score was 137) and `v180_home_guard` know the block. Previews `sx-ask-*`.
 - **1.84.16** — `v202_line_unit.js` (35 checks, 28 of its then 33 wrong on 1.84.11). Moved, each with a comment naming his decision: v157, v1581_held, v1582, v1583, v1585, v161, v163, v16312, v1635_tile, v166b_rev, v169j, v169r, v1701w1, v1703c, v170n.
 - **1.84.17** — `v211_bar_one_unit.js` (34 checks, 30 wrong on 1.84.11). Brought in line, each with a comment: `v189_sx_proj`, `v186_sx_now`, `v185_sx_bars`, `v173_sx_page`, `v178_sx_add`. Previews `sx-proj-pts`, `-over`, `-szn`, `-h2h`, `-mar`.
+- **1.84.18** — `v200_harm_unit.js` (29 checks, 25 wrong on 1.84.11, 4 guards). Changed for his decision, each with a comment: v1790kept, v128_fix, v145, soccer_live, teamstat.

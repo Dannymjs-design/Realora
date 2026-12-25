@@ -15,8 +15,8 @@
 //   7. (1.60) the losses by reading: do the misses of a reading's shown picks come in bunches?
 //   8. (1.60) the off-script check replayed in review order (osRule / osPut — --set OS_MIN=… tries another rule): the lines leaning on
 //      one game script against the rest, with and without the shift, and the rows shown with and without the cap.
-//   9. (1.85.0, R-003) what a pack of 1.85.0 or later adds — nothing is printed for an older one, whose sections 1–8 are as they always were:
-//      the script's own price of each line beside Claude's number, the lines the projection's check marked (it lowers none since 1.85.0),
+//   9. (1.84.18, R-003) what a pack of 1.84.18 or later adds — nothing is printed for an older one, whose sections 1–8 are as they always were:
+//      the script's own price of each line beside Claude's number, the lines the projection's check marked (it lowers none since 1.84.18),
 //      how far the line is from the reading's own projection (in spreads), the cost saver, the models, the earlier lines kept grey, and what the
 //      tracker said of each earlier reading's line as a new reading of the game landed.
 // Nothing is sent anywhere; the script is loaded the way the unit tests load it (tests/_script.js: timers never fire, any request throws).
@@ -188,7 +188,7 @@ function osReplay(rows, setList) {
   return { sets: done, ...T };
 }
 
-/** (1.85.0) The fields a newer pack adds (rows with `x`): one entry a pick — [key, the script's own price, distance in spreads, marked] — and
+/** (1.84.18) The fields a newer pack adds (rows with `x`): one entry a pick — [key, the script's own price, distance in spreads, marked] — and
  *  `prev`: [key, slot, said, the tracker's price, the number shown] of each earlier line as this reading landed. null when no row has them. */
 const SLOT_OF = ['', ':live', ':half', ':live2'];
 const DISTS = [['the other side of it', -Infinity, 0], ['0 – 0.5', 0, 0.5], ['0.5 – 1', 0.5, 1], ['1 – 1.5', 1, 1.5], ['1.5+', 1.5, Infinity]];
@@ -262,7 +262,7 @@ if (os && os.n) { const wl = t => `${t.w}-${t.l}${t.w + t.l ? ` (${pc(t.w, t.w +
 else if (bu) out.push('8. THE OFF-SCRIPT CHECK: no reading in the pack carries its marks yet (pre-game readings made on 1.60 or later, once reviewed).');
 if (FX) {
   const ord = DISTS.map(d => d[0]);
-  out.push('', `9. WHAT A PACK OF 1.85.0 ADDS (${FX.readings} readings)`,
+  out.push('', `9. WHAT A PACK OF 1.84.18 ADDS (${FX.readings} readings)`,
     `   Claude's own picks, as said    ${line(FX.priced.said)}`, `   the script's own price of them ${line(FX.priced.own)}`,
     `   the projection's check marked  ${line(FX.marked.said)}`, ...(FX.marked.own.n ? [`   · the script's price of those  ${line(FX.marked.own)}`] : []),
     `   earlier props kept grey        ${line(FX.kept)}`,
