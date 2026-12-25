@@ -56,12 +56,12 @@ T('c8. Running ahead / behind: a player a line, "now › on track for (read)" sa
 
 // c4 / c5 — "Wait for the drop": the explanation folds; Real's line said once when it is the same for every row
 T('c4. the explanation under the rows is an exFold ("How this works"), its words as they were', () => { const f = fnSrc('function scalpHtml('); return [/\$\{exFold\('drop', 'dim small msg', `A total is a pick only at/.test(f) && /No price, no odds\.`, 'How this works'\)/.test(f), '']; });
-T('c5a. "None of Real\'s lines …" the same on every row: once under the rows ("any of these totals"), out of each row', () => { const f = fnSrc('function scalpHtml('); return [/nones\.every\(x => x === nones\[0\]\)/.test(f) && /'is any of these totals as one line'/.test(f) && /z\.h = z\.h\.replace\(NONE_RE, ''\)/.test(f) && /\$\{oneNone\}/.test(f), '']; });
-T('c5b. …and only for two rows or more, each row its own otherwise; the sentence still drawn per row by dropLines', () => [/rows\.length > 1 && nones\[0\]/.test(fnSrc('function scalpHtml(')) && /None of Real's lines is this total as one line now \(read \$\{agoTxt\(bk\.at\)\}\)\./.test(fnSrc('function dropLines(')), '']);
+T('c5a. "None of Real\'s lines …" the same on every row: once under the rows ("any of these totals"), out of each row', () => { const f = fnSrc('function scalpHtml('); return [/nones\.every\(x => x === nones\[0\]\)/.test(f) && /'on these totals'/ /* (1.84.27: "Real has no single line on this total right now." — its words, no read time) */.test(f) && /z\.h = z\.h\.replace\(NONE_RE, ''\)/.test(f) && /\$\{oneNone\}/.test(f), '']; });
+T('c5b. …and only for two rows or more, each row its own otherwise; the sentence still drawn per row by dropLines', () => [/rows\.length > 1 && nones\[0\]/.test(fnSrc('function scalpHtml(')) && /Real has no single line on this total right now\./.test(fnSrc('function dropLines(')), '']);
 {
   // the regex scalpHtml uses, against dropLines' own sentence
   const m = /const NONE_RE = (\/.*?\/), nones/.exec(SRC);
-  T('c5c. the rows\' regex finds dropLines\' sentence, read time and all', () => { if (!m) return [false, 'no NONE_RE']; const re = eval(m[1]); return [re.test('<div class="why dim small nolog">None of Real\'s lines is this total as one line now (read just now).</div>') && re.test('<div class="why dim small nolog">None of Real\'s lines is this total as one line now (read 2 min ago).</div>'), m[1]]; });
+  T('c5c. the rows\' regex finds dropLines\' sentence, read time and all', () => { if (!m) return [false, 'no NONE_RE']; const re = eval(m[1]); return [re.test('<div class="why dim small nolog">Real has no single line on this total right now.</div>'), m[1]]; });
 }
 T('c14. the combo teasers sit clear of the drop box\'s border', () => [/margin-top:6px/.test(rule('.watch.scalp+.sgpteaser')), '']);
 

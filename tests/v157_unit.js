@@ -89,7 +89,7 @@ const L = (names, store = {}, o = {}) => load(names, store, { file: FILE, ...o }
     const tg = S.scalpTarget(rec.pred.team_picks[0], rec, 78, false);
     check('…scalpTarget: an Over reaches 85% at a lower line, by the reading\'s own projection', tg && !tg.none && tg.over && tg.L < 215.5 && tg.c >= 85, tg);
     rec.pred.team_picks[0].confidence = 72; const tw = S.scalpTarget(rec.pred.team_picks[0], rec, 72, false), h = S.scalpHtml(rec); // (1.84.16: a total at 75–84% is said as "about 4 in 5" and waits for nothing — v202_line_unit; the list is for one under 75%)
-    check('…"Wait for the drop" lists it with the line that reaches 85%', /Wait for the drop/.test(h) && new RegExp(`85%\\+ at Over ${tw && tw.L}`).test(strip(h)) && !odd(h), strip(h).slice(0, 400));
+    check('…"Wait for the drop" lists it with the line that is at 85% (1.84.27: a number, no order to wait)', /Wait for the drop/.test(h) && new RegExp(`Over ${tw && tw.L} is 8\\d%`).test(strip(h)) && !/wait for the/.test(strip(h).replace(/no order to wait/g, '')) && !odd(h), strip(h).slice(0, 400));
     check('…never a price or odds in its words', !/\bodds\b|\bprice[ds]?\b(?! or odds)|\$/.test(strip(h).replace(/Never a price or odds/i, '').replace(/no price, no odds/i, '')), strip(h).slice(0, 400));
     const ux = { ...rec, pred: { ...rec.pred, team_picks: [tp('Total Points', 'Under 230.5', 79)] } }; S.tagBets(ux.pred, names, 'nba');
     const tu = S.scalpTarget(ux.pred.team_picks[0], ux, 79, false);

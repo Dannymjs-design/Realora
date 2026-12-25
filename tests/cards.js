@@ -105,16 +105,17 @@ const stand = (store, mode) => `window.__store = ${JSON.stringify(store)};
     check('…Live: the board again', B.head && B.rows.length >= 2 && B.sw === 'pre,live*');
     await sleep(1900); // (1.84.4: for two seconds after a tap no card takes the slow slide — a live change after that does)
     // Real's store pushes a score: CLE pulls away — the spread's chance rises, its colour with it; the cards slide
-    const before = B.rows.find(x => /CLE [-−]\d/.test(x.line || '')), calls0 = await pg.evaluate(() => window.__calls), anim0 = await pg.evaluate(() => window.__anim);
+    const before = B.rows.find(x => /CLE [-−]\d/.test(x.line || '')), calls0 = await pg.evaluate(() => window.__calls);
     await pg.evaluate(() => window.__push({ awayTeamScore: 30, homeTeamScore: 55, timeRemainingMinutes: 4, timeRemainingSeconds: 10 })); await sleep(2500);
     B = await board(pg);
     const after = B.rows.find(x => /CLE [-−]\d/.test(x.line || ''));
     check('a score pushed into Real\'s store: the spread\'s chance moves up at once (no new reading), in its new grade\'s colour', !!before && !!after && parseInt(after.pct, 10) > parseInt(before.pct, 10) && after.cls.includes(`g-${grade(parseInt(after.pct, 10))}`), { before, after });
-    check('…the cards slide to their places (Web Animations)', (await pg.evaluate(() => window.__anim)) > anim0, await pg.evaluate(() => window.__anim) - anim0);
-    { const L1 = (await pg.evaluate(() => window.__animL)).slice(anim0).filter(x => !x.glow), ds = L1.map(x => x.d), byD = new Set(ds);
-      check('…slowly, one after another — never a batch: each card its own turn, 200 ms apart (1.47)', L1.length >= 1 && byD.size === ds.length && [...byD].sort((x, y) => x - y).every((d, i, z) => i === 0 || d - z[i - 1] >= 200), ds); }
     // IND runs off 28 straight: the spread falls under the bar — it leaves the board for the dropped list
-    await pg.evaluate(() => window.__push({ awayTeamScore: 58, homeTeamScore: 55, timeRemainingMinutes: 3, timeRemainingSeconds: 0 })); await sleep(6000);
+    const anim1 = await pg.evaluate(() => window.__anim); await pg.evaluate(() => window.__push({ awayTeamScore: 58, homeTeamScore: 55, timeRemainingMinutes: 3, timeRemainingSeconds: 0 })); await sleep(6000);
+    // (1.84.24, the owner's "Yes to all eight": a named line stays on the list until it breaks, so the first score moves no card; the spread's leaving does)
+    check('…the cards slide to their places (Web Animations)', (await pg.evaluate(() => window.__anim)) > anim1, await pg.evaluate(() => window.__anim) - anim1);
+    { const L1 = (await pg.evaluate(() => window.__animL)).slice(anim1).filter(x => !x.glow), ds = L1.map(x => x.d), byD = new Set(ds);
+      check('…slowly, one after another — never a batch: each card its own turn, 200 ms apart (1.47)', L1.length >= 1 && byD.size === ds.length && [...byD].sort((x, y) => x - y).every((d, i, z) => i === 0 || d - z[i - 1] >= 200), ds); }
     B = await board(pg);
     check('a line that falls under your bar leaves the Live list — no "Dropped" section (1.42)', !B.rows.some(x => /CLE [-−]\d/.test(x.line || '')) && !B.drop, { rows: B.rows.map(x => `${x.line} ${x.pct}`), drop: B.drop });
     const dropTxt = await pg.evaluate(() => (document.getElementById('real-predictor').shadowRoot.querySelector('.lbdrop') || {}).textContent || '');

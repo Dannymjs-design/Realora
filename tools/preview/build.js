@@ -281,9 +281,9 @@ V('icon-noroom', 'icn', '(1.81.0) A window too low for one more item: the folded
 // (1.81.0) the main screen (Tonight), on the made-up evening (evening.js): opened by the folded button on a page of Real's with no game
 V('home-tonight', 'hm', '(1.81.0) The main screen an hour before the first game: the day, the sports, the next games, what is different tonight, his saved lines, the lines.', true);
 V('home-lines', 'hm', '(1.81.0) The same, further down: the lines game by game, those on a long run folded to a count.', true);
-V('home-quick', 'hm', '(1.84.2; a short strict list since 1.84.26) Quick starts: the three who pass every gate, each with why.', true);
-V('home-quick-none', 'hm', '(1.84.26) A night on which nobody passes: one quiet line.', true);
-V('home-quick-gone', 'hm', '(1.84.26) The same night a quarter of an hour on: one of the three was listed questionable, and is off the list.', true);
+V('home-quick', 'hm', '(1.84.2; a short strict list since 1.84.28) Quick starts: the three who pass every gate, each with why.', true);
+V('home-quick-none', 'hm', '(1.84.28) A night on which nobody passes: one quiet line.', true);
+V('home-quick-gone', 'hm', '(1.84.28) The same night a quarter of an hour on: one of the three was listed questionable, and is off the list.', true);
 V('home-quick-live', 'hm', '(1.84.2) The same in play: what each has, whether the usual start was reached and what that was worth on finished games.', true);
 V('home-quick-wide', 'hm', '(1.84.2) The same at 780 px.', false);
 V('home-combo', 'hm', '(1.81.0) The same, further down: today\'s combo by plain counting, who is out, the teams.', true);
