@@ -126,7 +126,7 @@ function cut(s, m) {
 }
 
 /* ---- the panel in it */
-const NAMES = ['view', 'cur', 'settings', 'wrappedFetch', 'sxModel', 'sxDetailHtml', 'sxAct', 'sxBlank', 'sxUi', 'sxTonight', 'sxStats', 'sxStatBy', 'sxNwGo', 'sxNwM', 'sxOwnLine', 'sxEst', 'sxSvEst', 'sxInHtml', 'sxPjStrip', 'sxGoTo', 'liveOf', 'trackHtml', 'sxFacts', 'sxInRow', 'hmListLand', 'hmLiveLand', 'hmGames', 'hmDay', 'hmRow', 'hmPj', 'hmHas', 'hmLand', 'hmLineHtml', 'hmPjHtml', 'hmStat', 'hmNow', 'HM', '~cur', 'setUi(v) { ui = v; }', 'setRender(f) { render = f; }', 'setPhone(v) { phoneIs = v; }'];
+const NAMES = ['view', 'cur', 'settings', 'wrappedFetch', 'sxModel', 'sxDetailHtml', 'sxAct', 'sxBlank', 'sxUi', 'sxTonight', 'sxStats', 'sxStatBy', 'sxNwGo', 'sxNwM', 'sxOwnLine', 'hmOwn', 'hmBoard', 'sxEst', 'sxSvEst', 'sxInHtml', 'sxPjStrip', 'sxGoTo', 'liveOf', 'trackHtml', 'sxFacts', 'sxInRow', 'hmListLand', 'hmLiveLand', 'hmGames', 'hmDay', 'hmRow', 'hmPj', 'hmHas', 'hmLand', 'hmLineHtml', 'hmPjHtml', 'hmStat', 'hmNow', 'HM', '~cur', 'setUi(v) { ui = v; }', 'setRender(f) { render = f; }', 'setPhone(v) { phoneIs = v; }'];
 /** o: w (the width), store. at: { sp: cut } the games as Real has them now; no: a RegExp of the reads that fail; lag: path → how long Real takes over it, ms (none: at once). */
 async function world(o = {}) {
   Q = []; const LS = {}, doc = { hidden: false, readyState: 'interactive', addEventListener(t, f) { (LS[t] ||= []).push(f); } }, calls = [], W = { at: {}, calls, store: o.store || {}, no: null };

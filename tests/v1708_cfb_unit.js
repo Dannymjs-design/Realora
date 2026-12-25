@@ -73,15 +73,16 @@ const kick = (a, h) => {
 };
 T('B4 the Winner tile at kick-off: HOM projected 14 ahead (34–20) is 80–84% — the margin priced at the drives\' spread, about 15–16 (1.70.5: 78%, the Poisson\'s 18)', () => { const t = kick(20, 34); return [t && t.p > 0.8 && t.p < 0.84, `p ${t && t.p.toFixed(4)}`]; });
 T('B5 (guard) the Winner tile at kick-off: two even sides are an even chance', () => { const t = kick(27, 27); return [t && Math.abs(t.p - 0.5) < 0.005, `p ${t && t.p.toFixed(4)}`]; });
-T('B6 GRID_Q is college football\'s alone: the NFL, the NHL and soccer keep the Poisson', () => [S.GRID_Q && S.GRID_Q.ncaaf && !S.GRID_Q.nfl && !S.GRID_Q.nhl && !S.GRID_Q.soccer, JSON.stringify(S.GRID_Q)]);
+T('B6 GRID_Q is football\'s (college since 1.70.8, the NFL since football\'s own clock): the NHL and soccer keep the Poisson', () => [S.GRID_Q && S.GRID_Q.ncaaf && !S.GRID_Q.nhl && !S.GRID_Q.soccer, JSON.stringify(S.GRID_Q)]);
 
 // (guard) the NFL's numbers are 1.70.5's to the last digit
 const BASE = '9a55bde', bsrc = gitShow(BASE);
 if (!bsrc) noHistory(check, BASE, 'the NFL against 1.70.5');
 else {
   const B = load0(['sideDist', 'gridModel', 'GRID_MODEL'], { settings: { minConf: 60 } }, { src: bsrc });
-  T('B7 (guard) the NFL\'s points from here and its model are 1.70.5\'s, to the last digit', () => {
-    let mx = 0; for (const e of [0.4, 3, 10.5, 21, 24.7, 31, 45]) { const x = S.sideDist('nfl', e), y = B.sideDist('nfl', e); for (const k of new Set([...x.keys(), ...y.keys()])) mx = Math.max(mx, Math.abs((x.get(k) || 0) - (y.get(k) || 0))); }
+  T('B7 (guard) the NFL\'s points from here — football\'s own clock taken out — and its model are 1.70.5\'s, to the last digit', () => {
+    const N = load0(['sideDist'], { settings: { minConf: 60 } }, { src: require('./_fbc').noFb(SRC) });
+    let mx = 0; for (const e of [0.4, 3, 10.5, 21, 24.7, 31, 45]) { const x = N.sideDist('nfl', e), y = B.sideDist('nfl', e); for (const k of new Set([...x.keys(), ...y.keys()])) mx = Math.max(mx, Math.abs((x.get(k) || 0) - (y.get(k) || 0))); }
     const g = { ...game0(), sport: 'nfl', awayTeam: { id: 21, key: 'AWY', conference: 'AFC' }, homeTeam: { id: 22, key: 'HOM', conference: 'NFC' } }, d = { game: g, teamIds: [21, 22], flow: { sched: { 21: sched(9, 27, 20, 'NFC'), 22: sched(9, 20, 23, '') } }, teamFeeds: [null, null] };
     const a = S.gridModel(d, 'nfl'), b = B.gridModel(d, 'nfl');
     return [mx === 0 && JSON.stringify(a) === JSON.stringify(b), `sideDist max |diff| ${mx} · gridModel same ${JSON.stringify(a) === JSON.stringify(b)}`];
@@ -96,6 +97,6 @@ else {
   const pr = t => { try { P.bpMem.clear(); } catch { /* none */ } Object.assign(P.cur, { sport: 'ncaaf', key: 'ncaaf:24911', gameId: 24911, watch: { sport: 'ncaaf', id: 24911 }, game: g, gameAt: Date.now(), liveBox: [], boxAt: Date.now(), livePeriods: [], liveTeamBox: [], phase: 'done', preds: { pre: rec }, data: rec, finalBox: null }); const st = P.trackPick(t, false, rec, g, [], {}); return st ? st.p : NaN; };
   const ml = pr({ market: 'Moneyline', pick: 'HOM', team: 'HOM', counts: 'score' }), sp = pr({ market: 'Spread', pick: 'HOM +3.5', team: 'HOM', counts: 'score' }), ov = pr({ market: 'Total Points', pick: 'Over 55.5', team: 'game', counts: 'score' });
   T('(guard) B8 college football 24-24 "End 4th": the moneyline an even chance', () => [Math.abs(ml - 0.5) < 1e-9, ml]);
-  T('B8 …"HOM +3.5" 0.6817 and "Over 55.5" 0.7033 — the overtime by the drives (1.70.5: 0.6766, 0.6655)', () => [Math.abs(sp - 0.68175) < 5e-5 && Math.abs(ov - 0.70326) < 5e-5, [sp, ov]]);
+  T('B8 …"HOM +3.5" 0.6763 and "Over 55.5" 0.6842 — the overtime by the drives, at football\'s own mix of plays and q (0.6817 and 0.7033 before them; 1.70.5: 0.6766, 0.6655)', () => [Math.abs(sp - 0.67632) < 5e-5 && Math.abs(ov - 0.6842) < 5e-5, [sp, ov]]);
 }
 done();

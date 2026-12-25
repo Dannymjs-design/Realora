@@ -21,7 +21,7 @@ const ccFlat = b => {
   return b;
 };
 function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON object a stand-in Claude answers with (for tests of the two-step ask)
-  const src = (opts.noSoc ? require('./_soc').noSoc : x => x)(opts.src || fs.readFileSync(opts.file || FILE, 'utf8')); // (opts.noSoc: soccer's own clock taken out — tests/_soc.js —, for a test that is about something else and whose soccer game was made with the older numbers)
+  const src = (opts.noFb ? require('./_fbc').noFb : x => x)((opts.noSoc ? require('./_soc').noSoc : x => x)(opts.src || fs.readFileSync(opts.file || FILE, 'utf8'))); // (opts.noFb: football's own clock taken out, tests/_fbc.js; opts.noSoc: soccer's own clock taken out — tests/_soc.js —, for a test that is about something else and whose soccer game was made with the older numbers)
   // // (opts.file: another copy of the script — e.g. an older version, to compare a reading's text before and after a change; 1.28 opts.src: its text, e.g. from git show)
   const start = src.indexOf('(function () {'), end = src.lastIndexOf('})();');
   if (start < 0 || end < 0) throw new Error('the script is not shaped the way this loader expects');

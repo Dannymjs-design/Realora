@@ -39,8 +39,10 @@ part('soccer: Under 3.5 at 88%, a goal at 14\'', () => {
   const c1 = B1.show.find(x => /Under 3\.5/.test(txt(x)));
   // (1.58.3 — the user, on 1.58.1's hold: "back to switching to the safer line … it did the switching part right": a total you were shown is
   //  held to the totals bar again — under 85% after the goal it leaves the cards and waits, as 1.58.0 had it)
-  check('a goal at 14\' (1.58.3): the Under 3.5, in the 70s now, is no card — under the 85% a total needs, as 1.58.0 had it', !c1, { cards: cards(B1), waits: waits(B1) });
-  check('…it is off the picks', waits(B1).some(s => /Under 3\.5/.test(s)), waits(B1));
+  // (1.84.24 — the owner, Dec 25 2026, "Yes to all eight": "A named line stays until it breaks": it stays the card, with what it was named at, until it
+  //  is under an even chance; the switch to a safer line, his 1.58.3, is the next reading's — below)
+  check('a goal at 14\' (1.84.24): the Under 3.5, in the 70s now, is still the card, named before the game', !!c1 && c1.pct >= 70 && c1.pct < 85 && c1.nl && c1.nl.c === 88 && c1.nl.x === -1, { cards: cards(B1), waits: waits(B1) });
+  check('…and nothing of it waits', !waits(B1).some(s => /Under 3\.5/.test(s)), waits(B1));
   const r1 = rangeOf(X, rec.pred.team_picks[0], rec);
   check('its likely range after the goal is no wider, and its top has not gone up (0–4 → 1–4; 1.58.0: 1–5)', !!r0 && !!r1 && r1.w <= r0.w + 1e-9 && r1.hi <= r0.hi && r1.lo >= r1.have, { before: r0 && r0.txt, after: r1 && r1.txt });
 
@@ -114,7 +116,7 @@ part('the same in the other sports', () => {
     const B0 = look(X, 'nhl', g(15, 0, 0), { pre: rec }), r0 = rangeOf(X, rec.pred.team_picks[0], rec);
     let B1 = null, c1 = null, sc = null;
     for (const [a, h] of [[1, 0], [1, 1], [2, 1], [2, 2]]) { B1 = look(X, 'nhl', g(12, a, h), { pre: rec }); c1 = B1.show.find(x => /Under 6\.5/.test(txt(x))); sc = `${a}-${h}`; const w = B1.wait.find(x => /Under 6\.5/.test(txt(x))); if ((c1 && c1.pct < 85) || w || !c1) break; }
-    check(`hockey (1.58.3): an Under 6.5 at 88% inside its likely range is no card, and after early goals (${sc}) it waits`, !cards(B0).some(s => /Under 6\.5/.test(s)) && !c1 && waits(B1).some(s => /Under 6\.5/.test(s)), { before: cards(B0), cards: cards(B1), waits: waits(B1) });
+    check(`hockey (1.84.24): an Under 6.5 at 88% inside its likely range is the card, and after early goals (${sc}) it still is, under the bar`, cards(B0).some(s => /Under 6\.5/.test(s)) && !!c1 && c1.pct < 85 && !waits(B1).length, { before: cards(B0), cards: cards(B1), waits: waits(B1) });
     const r1 = rangeOf(X, rec.pred.team_picks[0], rec);
     check('…its range no wider than before the goals', !!r0 && !!r1 && r1.w <= r0.w + 1e-9, { before: r0 && r0.txt, after: r1 && r1.txt });
   }
@@ -122,13 +124,14 @@ part('the same in the other sports', () => {
     const X = start(60), tp = X.F.tp, rec = preOf(X, 'nba', null, [tp('Total Points', 'Over 213.5', 'game', 88)]);
     const g = (a, h) => ({ id: 7, sport: 'nba', status: 'inprogress', isClosed: false, period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'BOS' }, homeTeam: { key: 'DAL' }, seasonType: 'regular', awayTeamScore: a, homeTeamScore: h });
     let hit = null;
-    for (let s = 60; s >= 20 && !hit; s--) { const B = look(X, 'nba', g(s, s - 3), { pre: rec }), c = B.show.find(x => /Over 213\.5/.test(txt(x))), w = B.wait.find(x => /Over 213\.5/.test(txt(x))), p = (c || w || {}).pct; if (p != null && p < 85 && p >= 62) hit = { B, c, w, p, s }; }
-    check('basketball (1.58.3): an Over shown at 88% that a cold stretch takes into the 60s–70s waits in "Wait for the drop", as 1.58.0 had it', !!hit && !hit.c && !!hit.w, hit ? { cards: cards(hit.B), waits: waits(hit.B) } : 'no such moment in the fixture');
+    let key = null; // (1.84.24: the line is the call once named, so from the score where the reading's own line is the one named)
+    for (let s = 60; s >= 20 && !hit; s--) { const B = look(X, 'nba', g(s, s - 3), { pre: rec }, key || `nba:7${s}`); if (!key && B.show.some(x => /Over 213\.5/.test(txt(x)) && x.pct >= 85)) key = `nba:7${s}`; const c = B.show.find(x => /Over 213\.5/.test(txt(x))), w = B.wait.find(x => /Over 213\.5/.test(txt(x))), p = (c || w || {}).pct; if (p != null && p < 85 && p >= 62) hit = { B, c, w, p, s }; }
+    check('basketball (1.84.24): an Over shown at 88% that a cold stretch takes under the bar is still the card, in no "Wait for the drop" (1.58.3 had it wait)', !!key && !!hit && !!hit.c && !hit.w, hit ? { cards: cards(hit.B), waits: waits(hit.B) } : 'no such moment in the fixture');
   }
   { // …and under YOUR bar it leaves, as 1.42 has it
     const X = start(80), tp = X.F.tp, rec = preOf(X, 'soccer', { away: 1.05, home: 0.9 }, [tp('Total Goals', 'Under 3.5', 'game', 88)]);
     const B = look(X, 'soccer', soccerAt(14, 1, 0), { pre: rec });
-    check('with your bar at 80 the same Under 3.5 (in the 70s after the goal) leaves the cards, as a pick under your bar always has', !B.show.some(x => /Under 3\.5/.test(txt(x))), cards(B));
+    check('with your bar at 80 the same Under 3.5 (in the 70s after the goal) stays the card too: named, and not broken (1.84.24)', B.show.some(x => /Under 3\.5/.test(txt(x))), cards(B));
   }
   { // a total nobody was shown still needs the totals bar
     const X = start(60), tp = X.F.tp, rec = preOf(X, 'soccer', { away: 1.05, home: 0.9 }, [tp('Total Goals', 'Under 3.5', 'game', 78), tp('Double Chance', 'FUL or Draw', 'FUL', 70)]);
@@ -221,7 +224,9 @@ part('review 3 — a total of the panel\'s own lines is held too, in a tab that 
     res[drawnBefore ? 'open since the start' : 'opened now'] = { cards: B.show.filter(own).map(x => `${txt(x)} ${x.pct}%`), waits: B.wait.filter(own).map(x => `${txt(x)} ${x.pct}%`) };
   }
   const a = res['opened now'], z = res['open since the start'];
-  check('the panel\'s own totals read at 85%+ and under 85% now are no cards (1.58.3) — the same whether the tab drew them before or was opened (or reloaded) just now', a.cards.length === 0 && JSON.stringify(a) === JSON.stringify(z), res);
+  // (1.84.24: a line the list has shown stays until it breaks — "A named line stays until it breaks", the owner, Dec 25 2026 —, so what a tab has
+  //  drawn counts, kept across a reload in `lbseen`; with nothing shown yet, a line of the panel's own that is under its bar is none to start with)
+  check('the panel\'s own totals read at 85%+ and under 85% now: still the card where the list has shown it, no card where it hasn\'t', a.cards.length === 0 && z.cards.length === 1 && z.waits.length === 0 && a.waits.length === 1, res);
 });
 
 part('review 4 — a reading saved by 1.57.0–1.58.0 is recounted as it was shown', () => {

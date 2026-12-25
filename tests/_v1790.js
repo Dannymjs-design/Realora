@@ -38,6 +38,7 @@ const items13 = t => { const s = String(t); return { i1: (s.match(I1_RE) || []).
 const NUM = String.raw`\d+(?:\.\d+)?`;
 const IN_REVIEW = /"ref":"[A-Z]/; // (the review alone hands the picks with their refs: withRefs)
 const SOC_J = /(?=.*"projected_points":\{"away":\d(?:\.\d+)?,"home":\d(?:\.\d+)?\})(?=.*"period":"H1")/; // (a soccer reading's JSON: goals, in two halves)
+const FB_J = /"projected_points":\{"away":[1-5]\d(?:\.\d+)?,"home":[1-5]\d(?:\.\d+)?\}/, FB_R = new RegExp(`(?=.*"ref":"[A-Z])(?=.*${FB_J.source})`); // (a football reading's JSON by its score; the review's of it)
 const MASK = [
   // the earlier picks' chance now — run()'s `held` ("… — 70% pre-game → ~63% now (74 so far, needs 82 more with ~21 min left (expected
   // ~88.7 more))"), `moved` / `recheck` ("… — 70% when made → ~63% now (…)"): the chance and the rest the tracker expects (parts M1–M3, XS).
@@ -83,7 +84,15 @@ const MASK = [
   // price now (carryEarlier, priceCheck; only a line whose picks carry a ref — the review's own JSON), the line a safer total is aimed at (fillAlts, rangeCheck), the likely range it is judged against
   ['the review\'s JSON: a pick\'s confidence', /"confidence":(\d+)[,}]/g, IN_REVIEW],
   ['the review\'s JSON: a safer total\'s line', new RegExp(`"alt_pick":"(?:Over|Under) (${NUM})"`, 'g'), IN_REVIEW],
+  // (1.84.24, the owner, Dec 25 2026, "Yes to all eight", the first: "Drop 'past its likely range', keep 85 %": the safer line the script gives a total is
+  // the first at 85%, inside its range or not, so it stands nearer and its chance is that line's)
+  ['the review\'s JSON: a safer total\'s chance', new RegExp(`"alt_pick":"(?:Over|Under) ${NUM}","alt_confidence":(\\d+)`, 'g'), IN_REVIEW],
   ['the review\'s JSON: a total\'s likely range', new RegExp(`"(?:in|alt)_range":\\[(${NUM}),(${NUM})\\]`, 'g'), IN_REVIEW],
+  // (football's own clock — GRID_CLK, GRID_ST, the drives' spread —: in play the same numbers of a football reading's review, and the chance of
+  // an overtime the reading gave, held to the panel's own as every yes / no read is)
+  ['the reading\'s JSON: a yes / no read\'s chance (football in play)', new RegExp(`"ref":"M\\d+","market":"[^"]*","team":"[^"]*","probability":(${NUM})(?:,"basis":"[^"]*","held_from":(${NUM}))?`, 'g'), FB_J],
+  ['the review\'s JSON: a safer line and its chance (football in play)', new RegExp(`"alt_pick":"[^"]*?(${NUM})","alt_confidence":(\\d+)`, 'g'), FB_R],
+  ['check: the score as fixed (football in play)', new RegExp(`^projected_points are fixed at [^ ]+ (${NUM}) - [^ ]+ (${NUM})\\. `, 'g')],
   // the check step's own lines about the blended score
   ['check: the score as fixed', new RegExp(`^projected_points are fixed at [^ ]+ (${NUM}) - [^ ]+ (${NUM}) `, 'g')],
   ['check: the parts against the score', new RegExp(`^- period_points \\([^)]*\\) add up to [^ ]+ (${NUM}) - [^ ]+ (${NUM}), projected_points say [^ ]+ (${NUM}) - [^ ]+ (${NUM})`, 'g')],
@@ -91,6 +100,7 @@ const MASK = [
 const digits = t => t.replace(/\d+(?:\.\d+)?/g, '#');
 /** One line with the digits of the listed places masked → { t, by: [the entries that matched] }. */
 const maskLine = (l, list = MASK) => {
+  if (FB_R.test(l)) l = l.replace(/,"alt_range":\[[\d.]+,[\d.]+\]/g, ''); // (football in play: a safer total past its range has no range beside it to say so)
   const cut = [], by = [];
   for (const [nm, re, when] of list) { if (when && !when.test(l)) continue; let hit = false; for (const m of l.matchAll(new RegExp(re.source, 'dg'))) { hit = true; for (const p of m.indices.slice(1)) if (p) cut.push(p); } if (hit) by.push(nm); }
   if (!cut.length) return { t: l, by };
@@ -98,12 +108,18 @@ const maskLine = (l, list = MASK) => {
   for (const [a, b] of cut.sort((p, q) => p[0] - q[0] || q[1] - p[1])) { if (a < i) continue; out += l.slice(i, a) + digits(l.slice(a, b)); i = b; }
   return { t: out + l.slice(i), by };
 };
+/** (1.84.24) A total's own safer line at 85%+ is kept where 1.58.3 put one past the likely range in its place, stamped with the range it was made past:
+ *  the safer line's stamps (alt_range, alt_in_range) go from the review's picks — left out of both before they are compared, and never one more here than there. */
+const AR_RE = /,"alt_(?:in_)?range":\[[^\]]*\]/g, SA_RE = /("in_range":\[[^\]]*\]),"alt_pick":"(?:Over|Under) [\d.]+","alt_confidence":(?:8[5-9]|9\d)(?:\.\d+)?/g; // (…and a total at 85% inside its range is its own line now: the one past the range beside it is no longer made)
+const noAR = l => (IN_REVIEW.test(l) ? l.replace(AR_RE, '').replace(SA_RE, '$1') : l), nAR = t => (String(t).match(AR_RE) || []).length + (String(t).match(SA_RE) || []).length;
 /** Two user contents: byte for byte but for the listed numbers → { ok, masked: {name: n}, differed: {name: n}, … }. */
 const sameText = (u, v, list = MASK) => {
   const R = { ok: true, masked: {}, differed: {}, lines: 0, moved: 0 };
   if (u === v && !u.split('\n').some(l => maskLine(l, list).by.length)) return R;
   const a = u.split('\n'), b = v.split('\n');
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (a[i] != null && b[i] != null && nAR(a[i]) > nAR(b[i])) return { ...R, ok: false, why: 'a stamp more', here: a[i].slice(0, 200), there: b[i].slice(0, 200) };
+    if (a[i] != null) a[i] = noAR(a[i]); if (b[i] != null) b[i] = noAR(b[i]);
     if (a[i] == null || b[i] == null) return { ...R, ok: false, why: 'a line more or less', here: String(a[i]).slice(0, 200), there: String(b[i]).slice(0, 200) };
     const p = maskLine(a[i], list), q = maskLine(b[i], list);
     if (p.t !== q.t || p.by.join('|') !== q.by.join('|')) { let j = 0; while (j < p.t.length && p.t[j] === q.t[j]) j++; return { ...R, ok: false, why: p.by.length ? `the words, or a number not listed, of a masked line (${p.by.join(', ')})` : 'a line not listed', here: a[i].slice(Math.max(0, j - 80), j + 160), there: b[i].slice(Math.max(0, j - 80), j + 160) }; }

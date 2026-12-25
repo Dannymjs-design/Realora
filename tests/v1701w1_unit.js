@@ -53,7 +53,7 @@ const rec = { at: Date.now() - 3 * 3600e3, ver: 'test', kind: 'pre', sport: 'nca
   pred: { summary: 's', winner: { team: 'MD', win_probability: 95, projected_score: 'UMBC 55 - MD 81' }, projected_points: { away: 55, home: 81 },
     team_picks: [{ market: 'Moneyline', pick: 'MD', team: 'MD', counts: 'score', confidence: 95, reason: 'r', against: 'a' }], player_props: [], player_projections: [], poll_picks: [], period_points: [], team_stats: [], market_reads: [], key_factors: ['k'], risks: ['r'] } };
 
-const NAMES = ['cur', 'view', 'settings', 'tagBets', 'flrHtml', 'ftrHtml', 'sideNm', 'ladTot', 'ladHoldMem', 'mdlLineHtml', 'tickLeft', 'periodLeft', 'startTick', '~tickBase', 'tickAt', 'clockTxt', 'blowNoteOf', 'blowHeadHtml', 'multiNow', 'multiHtml'];
+const NAMES = ['cur', 'view', 'settings', 'tagBets', 'flrHtml', 'ftrHtml', 'sideNm', 'ladTot', 'mdlLineHtml', 'tickLeft', 'periodLeft', 'startTick', '~tickBase', 'tickAt', 'clockTxt', 'blowNoteOf', 'blowHeadHtml', 'multiNow', 'multiHtml'];
 const S = load(NAMES, { settings: { minConf: 60, totalsHigh: true, open: true } });
 const setGame = (g, box) => Object.assign(S.cur, { sport: 'ncaaw', key: `ncaaw:${GID}`, gameId: GID, watch: { sport: 'ncaaw', id: GID }, game: g, gameAt: Date.now(), liveBox: box || [...UMBC(new Set([1, 2, 4, 5, 6])), ...MD()], boxAt: Date.now(), livePeriods: [], liveTeamBox: [], liveInjuries: [], data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done' });
 if (S.tagBets) S.tagBets(rec.pred, NM, 'ncaaw');
@@ -87,19 +87,15 @@ if (S.tagBets) S.tagBets(rec.pred, NM, 'ncaaw');
 // ── 3. the Total tile's held line ──
 {
   setGame(game(3, 4, 30, 47, 73));
-  const draw = () => txt(S.ladTot(rec)?.html);
-  const h0 = draw(), m = /Over (\d+\.5) (\d+)% ← the line past the 85% bar now/.exec(h0);
-  T('(guard) the Total tile names its Over past the 85% bar', () => [!!m, h0.slice(0, 400)]);
-  // 1.84.16 (the owner, Dec 25 2026, "Yes to all eight", the first): the likely range is no gate — a held Over inside it stays the line and says
-  //   so in words; it leaves only when it breaks, 20 points under the bar, and the tile says that once.
-  let inR = null;
-  if (m && S.ladHoldMem) {
-    const L0 = +m[1];
-    for (let L = L0 + 1; L <= L0 + 12 && !inR; L++) { S.ladHoldMem.set(`ncaaw:${GID}|tO`, { k: L - 0.5, c0: 88, out: null, B: 85 }); const h = draw(); if (new RegExp(`Over ${L.toFixed(1)} `.replace('.', '\\.')).test(h) && /still the line — 88% when named/.test(h) && !/no longer|moved out|fell to/.test(h)) inR = h; }
-    if (!inR) { S.ladHoldMem.set(`ncaaw:${GID}|tO`, { k: L0 + 0.5, c0: 88, out: null, B: 85 }); inR = draw(); }
-  }
-  T('3. a held Over a point tighter than the first past the bar stays the line (1.84.16; it left for the range rule before)', () => [!!inR && /still the line — 88% when named/.test(inR) && !/moved out/.test(inR), inR && inR.slice(0, 300)]);
-  T('(guard) a held line well under the bar leaves, and says at what: "Over N no longer likely: N%"', () => { if (!m || !S.ladHoldMem) return [false, 'no tile']; S.ladHoldMem.set(`ncaaw:${GID}|tO`, { k: +m[1] + 29.5, c0: 86, out: null, B: 85 }); const h = draw(); return [/Over \d+\.5 no longer (?:likely|the line): ([1-5]?\d)%/.test(h) && !/moved out/.test(h), h.slice(0, 300)]; });
+  // (1.84.24: the line named is the call — the owner, Dec 25 2026, "Yes to all eight": "A named line stays until it breaks" —, its likely range words, no gate)
+  const draw = () => txt(S.ladTot(rec)?.html), re = /Over (\d+\.5) (\d+)%(?:(?! \d+% ).)*?Named at 4:30, (\d+)%/;
+  const h0 = draw(), m = re.exec(h0);
+  T('(guard) the Total tile names its Over past the 85% bar', () => [!!m && +m[2] >= 85 && m[2] === m[3], h0.slice(0, 400)]);
+  setGame(game(3, 2, 40, 47, 73)); const h1 = draw(), m1 = re.exec(h1);
+  T('3. two dry minutes later it is still the line, its chance now beside what it was named at — never "moved out", never "fell to"', () => [!!m && !!m1 && m1[1] === m[1] && +m1[2] < +m[2] && m1[3] === m[3] && !/moved out|fell to|no longer/.test(h1), h1.slice(0, 300)]);
+  setGame(game(4, 7, 0, 47, 73)); const h2 = draw();
+  T('(guard) it breaks when it is under an even chance, and says at what: "Over N broken at 7:00, no longer likely: N% after … with no point"', () => [!!m && new RegExp(`Over ${m[1].replace('.', '\\.')} broken at 7:00, no longer likely: [1-4]?\\d% after \\d+ minutes with no point`).test(h2) && !/moved out/.test(h2), h2.slice(0, 400)]);
+  setGame(game(3, 4, 30, 47, 73));
 }
 
 // ── 4. the model line from the side behind ──
@@ -226,26 +222,18 @@ if (S.tagBets) S.tagBets(rec.pred, NM, 'ncaaw');
   } else T('9d. lbAt: the board at this frame\'s clock (4:25), never at one a minute old', () => [false, 'lbAt not loaded']);
   if (L.lbShownSet) L.lbShownSet(null);
 }
-// C: the Spread tile's held line leaving with its chance still at your bar — it had become the Winner tile's line — said "fell to 90%"
+// C: the Spread tile's held line leaving with its chance still at your bar — it had become the Winner tile's line — said "fell to 90%". Since
+//    1.84.24 it never leaves for that: the line and its side are the call's, and the Winner tile takes another (winLive's cards leave it out)
 {
-  const L = load(['cur', 'view', 'settings', 'tagBets', 'ladSpread', 'ladHoldMem', 'sameBetKey', 'namesOf'], { settings: { minConf: 85, open: true } });
+  const L = load(['cur', 'view', 'settings', 'tagBets', 'ladSpread', '~nlMemo', 'lbBuild', 'predHtml'], { settings: { minConf: 85, open: true } });
   if (L.tagBets) L.tagBets(rec.pred, NM, 'ncaaw');
-  Object.assign(L.cur, { sport: 'ncaaw', key: `ncaaw:${GID}`, gameId: GID, watch: { sport: 'ncaaw', id: GID }, game: game(3, 4, 30, 47, 73), gameAt: Date.now(), liveBox: [], boxAt: Date.now(), livePeriods: [], liveTeamBox: [], liveInjuries: [], data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done' });
-  const draw = wlk => txt(L.ladSpread(rec, 'h', wlk)?.html);
-  const h0 = draw(null), m = /MD −(\d+\.5) (\d+)% ← the first line at your (\d+)% bar now/.exec(h0);
-  T('(guard) the Spread tile names MD\'s first line at your 85% bar', () => [!!m && +m[3] === 85, h0.slice(0, 400)]);
-  let h1 = '';
-  if (m) {
-    const v = -m[1], row = { market: 'Spread', pick: `MD -${m[1]}`, team: 'MD', counts: 'score', confidence: 50, reason: '' };
-    const wlk = L.sameBetKey(row, false, false, L.namesOf(rec), 'ncaaw', rec.at);
-    L.ladHoldMem.set(`ncaaw:${GID}|sh`, { k: v, c: null, out: null, B: 85 }); h1 = draw(wlk);
-  }
-  const o = /MD −\d+\.5 is the Winner tile's line now \( ?(\d+)% ?\)/.exec(h1);
-  T('10. (C) the line held at the bar now the Winner tile\'s: "MD −N is the Winner tile\'s line now (N%)", never "no longer likely" (1.84.16: no "moved out" after it)', () => [!!o && +o[1] >= 85 && !/no longer|moved out/.test(h1), o ? o[0] : h1.slice(0, 400)]);
-  let h2 = '';
-  if (m) { L.ladHoldMem.set(`ncaaw:${GID}|sh`, { k: -m[1] - 14, c: null, out: null, B: 85 }); h2 = draw(null); }
-  const o2 = /MD −\d+\.5 no longer (?:likely|the line): (\d+)%/.exec(h2);
-  T('(guard) a held line that breaks says "no longer likely: N%" (1.84.16: 10 points under a spread\'s bar)', () => [!!o2 && +o2[1] < 75, o2 ? o2[0] : h2.slice(0, 400)]);
+  const on = g => Object.assign(L.cur, { sport: 'ncaaw', key: `ncaaw:${GID}`, gameId: GID, watch: { sport: 'ncaaw', id: GID }, game: g, gameAt: Date.now(), liveBox: [], boxAt: Date.now(), livePeriods: [], liveTeamBox: [], liveInjuries: [], data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done' });
+  const draw = () => txt(L.ladSpread(rec, 'h')?.html); on(game(3, 4, 30, 47, 73));
+  const h0 = draw(), re = /MD −(\d+\.5) (\d+)% Named at 4:30, (\d+)%/, m = re.exec(h0);
+  T('(guard) the Spread tile names an MD line past your 85% bar', () => [!!m && +m[2] >= 85, h0.slice(0, 400)]);
+  T('10. (C) the Winner tile names no spread the Spread tile holds: the line is on the Spread tile and its list card, not on the Winner\'s', () => { L.view.tab = 'team'; L.view.userTab = true; L.view.open = true; const h = String(L.predHtml()), i = h.indexOf('<div class="k">Winner</div>'), w = txt(h.slice(i, h.indexOf('<div class="k">Spread</div>', i))); return [!!m && i > 0 && !w.includes(`−${m[1]}`) && L.lbBuild(false).show.some(x => x.nl && x.nl.d === 1 && x.nl.k === -m[1]), [m && m[0], w.slice(0, 200)]]; });
+  on(game(3, 1, 0, 64, 75)); const h2 = draw(), o2 = /MD −\d+\.5 broken at 1:00, no longer likely: (\d+)% after a 17-2 run/.exec(h2);
+  T('(guard) a held line that breaks says "no longer likely: N%", why, and until when no new one is named', () => [!!o2 && +o2[1] < 45 && /No new line until the 4th/.test(h2), h2.slice(0, 400)]);
 }
 // D: sideNm's fallback form — a row with a last name and no display name — against the others' own forms: "Williams" beside "A. Williams"
 //    and "A. Williams" was taken as a name of her own
