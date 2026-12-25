@@ -56,7 +56,10 @@ const NOW18442A = [['every = both(x => schedAll(x, sport))', 'every = list'], ['
   ['away = new Set(awayNow.map(p => p.id));', 'away = new Set();'], ['for (const p of [...hurt, ...awayNow])', 'for (const p of hurt)'], // with / without: who is out tonight first
   ['kP = known.reduce((q, r) => q + r.P, 0), raw = (100 * known.reduce((q, r) => q + r.pts - r.opts, 0)) / kP,', 'raw = (100 * (s.pts - s.opts)) / s.P,'], ['${known.length < n ? `the', '${false ? `the'], ['${known.filter(r => r.home).length} home games', '${rows.filter(r => r.home).length} home games']]; // the net before and after the schedule over the same games
 const V18442A = src => putBack(src, NOW18442A, 'part A');
-const PARTS18442 = [V18442A];
+/** (…and item 18, a commit of its own) a player's G League games back in his log: the block that takes them out, from its first line to its last. */
+const GL_A = '    const devGame = b => /development/i', GL_Z = '    if (whoIs) feeds.forEach(f => playerLog(f, whoIs));\n';
+const V18442G = src => { const i = src.indexOf(GL_A); if (i < 0) return src; const j = src.indexOf(GL_Z, i); if (j < 0 || src.indexOf(GL_A, i + 1) >= 0) throw new Error("_v1790.js: item 18's block is not there once"); return src.slice(0, i) + src.slice(j); };
+const PARTS18442 = [V18442A, V18442G];
 const V18435 = src => V18435T(PARTS18442.reduce((s, f) => f(s), src));
 /** The system prompt's put-back (item 4). */
 const V1790S = t => String(t).split(G_NEW).join(G_OLD);
@@ -182,4 +185,4 @@ const eq13 = (x, y, live) => {
 /** Is this request (its kind, 1.70.12-or-older's JSON text) of a reading made in play? Asked in the order they were sent: from the first in-play
  *  reading on, its check, its picks and its review with it. → a function to call once a request. */
 const liveGate = () => { let live = false; return (k, y) => { if (k === 'reading' && /(?:^|\\n|")# LIVE NOW — /.test(y)) live = true; return live; }; };
-module.exports = { V18435, V18435T, V18442A, V18435S, T_RULE, BETS_RE, NUM, MASK, digits, maskLine, sameText, LIVE_RE, eq13, liveGate, V1790, V1790S, V1790U, items13, G_NEW, G_OLD, HR2_NEW, HR_PTS, HR_NOPTS, I1_RE, I3_PTS, I3_NOPTS };
+module.exports = { V18435, V18435T, V18442A, V18442G, V18435S, T_RULE, BETS_RE, NUM, MASK, digits, maskLine, sameText, LIVE_RE, eq13, liveGate, V1790, V1790S, V1790U, items13, G_NEW, G_OLD, HR2_NEW, HR_PTS, HR_NOPTS, I1_RE, I3_PTS, I3_NOPTS };

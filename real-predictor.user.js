@@ -5902,6 +5902,15 @@
     // (1.64.5, the helper's STO @ LSU file: Real lists tonight's game, in play, as the newest of a player's games — "vs STO (bench) | min 5"
     //  in KEY PLAYERS, "last 3 19.0 vs previous 7 33.4", a hit rate off 3 points in 5 minutes. Tonight is no last game: left out, as golf's)
     for (const f of feeds) if (f && Array.isArray(f.playerBoxScores)) f.playerBoxScores = f.playerBoxScores.filter(b => !(b && b.gameId != null && String(b.gameId) === String(game.id)));
+    // (NEXT, item 18) Real's log of an NBA player holds his G League games too ("developmentleague": other sides, other men — 12 points a game there, 3 here),
+    // and its answer is his newest 10 rows of both. They are out of the log, so out of every count made from it, Claude's and the panel's own; who is left
+    // with fewer than ten has his longer log read once, for the newest ten games of the league itself
+    const devGame = b => /development/i.test(String(b?.seasonType || '')), short = [];
+    feeds.forEach((f, i) => { const L = f && Array.isArray(f.playerBoxScores) ? f.playerBoxScores : [], own = L.filter(b => !devGame(b)); if (own.length === L.length) return; f.playerBoxScores = own; if (own.length < 10) short.push(i); });
+    if (short.length) {
+      await pool(short.map(i => async () => { const j = await realGet(`/players/${keyPlayers[i].id}/sport/${sport}/seasonfeed?limit=40`), L = (Array.isArray(j?.playerBoxScores) ? j.playerBoxScores : []).filter(b => b && !devGame(b) && !/pre-?season|all-?star/i.test(String(b.seasonType || '')) && String(b.gameId) !== String(game.id)); if (L.length > feeds[i].playerBoxScores.length) feeds[i].playerBoxScores = L.slice(0, 10); }), 2);
+      stop();
+    }
     if (whoIs) feeds.forEach(f => playerLog(f, whoIs));
     if (sport === 'mlb') { // every batted ball this season: exit velocity, launch angle, expected average
       const batsStd = keyStd.filter(p => !/^(P|SP|RP)$/i.test(p.position || '')).slice(0, 14);
