@@ -168,6 +168,7 @@ for f in base build; do
   node tools/replay/run3.js --sport=nfl --set=tune --file=$WORK/$f.js --step=600 --pstep=600 --noprops --noteam --series=30 --tape --jobs=3 --out=$WORK/res/nfl_$f.json
 done
 node tools/replay/tape.js gate nfl $WORK/res/nfl_base.json $WORK/res/nfl_build.json
+node tools/replay/tape.js table nfl:$WORK/res/nfl_base.json:$WORK/res/nfl_build.json nba:…   # one row a league, over the whole game
 ```
 
 | page | what it says |

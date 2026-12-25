@@ -23,6 +23,7 @@ const f1 = v => String(+(+v).toFixed(Math.abs(v) < 1 ? 2 : 1));
 const KNOWN = {
   allowed: 'what a side allows is worked out from its own past games until the other side\'s are read, and is the other side\'s own number after that (points and goals always agree)',
   yards: 'our line for a quarter of a few rushing or receiving yards (the NFL: a game\'s line under 50; college: any, and the halves of the two together) stays the middle of the player\'s own: a share of the game\'s has far more unders',
+  goals: 'a hockey side\'s goals by period, its own and those it allows, keep their own lines (cut from the game\'s they were further from even)',
   bits: 'our lines for the stretches of a part (football\'s yards and passes, basketball\'s points with rebounds or assists) stay the middle of the player\'s own, for the same reason',
   sets: 'a set\'s line is its own middle: a third set may not be played',
   set3: 'the third set\'s number is what it would be if one is played, and the page doesn\'t say so yet'
@@ -107,7 +108,7 @@ function rules(o, L, T, at, X, sel) {
   /* H: the strip, the bar, the insight */
   for (const e of T.values()) hSaid(o, e, X);
   /* G: our lines, before the game and all through it */
-  for (const s of L) for (const [w, P] of EQ(sp)) { const a = at(s.key, w), Z = P.map(p => at(s.key, p)), f = at(s.key, 'full'); if (!a || !a.ours || a.line == null || Math.abs(a.line) === 0.5 /* (nothing smaller to cut it into) */ || Z.some(z => !z || !z.ours || z.line == null)) continue; seen('G'); const sum = Z.reduce((t, z) => t + z.line, 0), d = Math.abs(sum - a.line), few = F === 'grid' && /^(?:ruyds|reyds|rry)$/.test(s.key) && (sp === 'ncaaf' || (f && f.line < 50)) && (P.some(p => p[0] === 'q') || (sp === 'ncaaf' && s.key === 'rry')); if (d > 0.51) { bad('G', o, s.key, `${W(s)}, our lines: ${PW[w]} ${a.line}, ${Z.map((z, i) => `${PW[P[i]]} ${z.line}`).join(', ')}: ${f1(sum)}`, d, F === 'tennis' ? 'sets' : few && d <= 5 + 0.15 * a.line ? 'yards' : ''); break; } } // (1.84.27; the owner, Dec 25 2026: "Make them add up")
+  for (const s of L) for (const [w, P] of EQ(sp)) { const a = at(s.key, w), Z = P.map(p => at(s.key, p)), f = at(s.key, 'full'); if (!a || !a.ours || a.line == null || Math.abs(a.line) === 0.5 /* (nothing smaller to cut it into) */ || Z.some(z => !z || !z.ours || z.line == null)) continue; seen('G'); const sum = Z.reduce((t, z) => t + z.line, 0), d = Math.abs(sum - a.line), few = F === 'grid' && /^(?:ruyds|reyds|rry)$/.test(s.key) && (sp === 'ncaaf' || (f && f.line < 50)) && (P.some(p => p[0] === 'q') || (sp === 'ncaaf' && s.key === 'rry')); if (d > 0.51) { bad('G', o, s.key, `${W(s)}, our lines: ${PW[w]} ${a.line}, ${Z.map((z, i) => `${PW[P[i]]} ${z.line}`).join(', ')}: ${f1(sum)}`, d, F === 'tennis' ? 'sets' : team && sp === 'nhl' && s.key === 'g' && d <= 1.01 ? 'goals' : few && d <= 5 + 0.15 * a.line ? 'yards' : ''); break; } } // (1.84.29; the owner, Dec 25 2026: "Make them add up")
 }
 function hSaid(o, e, X) {
   if (e.v == null || e.kind === 'spread') return; const near = (a, b, t) => a != null && b != null && Math.abs(a - b) <= t + 1e-6, dec = t => (String(t).split('.')[1] || '').length, w = `${e.lab}, ${PW[e.part] || e.part}`;
