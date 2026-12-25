@@ -4,12 +4,12 @@
 // then RP_FILE=/tmp/b.js), but those marked (guard). Made-up games, every value checked against the test's own counts. The engine's parts this page asks for (sxOpps, the
 // finder's sxRoster) are stood in for here in the shapes the two sides agreed on; the engine's own test has them real. Its last review (A15–A17, F14, F15, H8, part I with the page's own engine): wrong on aee7aa9.
 const fs = require('fs'), path = require('path');
-const { load, check, done } = require('./_script');
+const { load, check, done, hasName } = require('./_script');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js');
 let SRC = fs.readFileSync(FILE, 'utf8');
 { const add = [['sxOpps', '(sel, q) { return []; }'], ['sxRoster', '(sp, tid) { return undefined; }'], ['sxOtIn', '(sp, part, k) { return part === \'h2\' || (part === \'q4\' && k === \'t\'); }']].filter(([n]) => !new RegExp(`function ${n}\\b|const ${n} = `).test(SRC)).map(([n, b]) => `  function ${n}${b}\n`).join(''), at = '\n  function sxDraw(scroll) {'; if (add && SRC.split(at).length === 2) SRC = SRC.replace(at, () => `\n${add}${at.slice(1)}`); }
 const T = (what, f) => { let r; try { r = f(); } catch (e) { r = [false, 'threw: ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e)]; } check(what, !!r[0], r[1]); };
-const has = n => /\(/.test(n) || new RegExp(`(?:const|let|var|function)\\s+${n.replace(/^~/, '')}\\b|, ${n.replace(/^~/, '')} = `).test(SRC);
+const has = n => /\(/.test(n) || hasName(SRC)(n.replace(/^~/, ''));
 const txt = h => String(h || '').replace(/<select[\s\S]*?<\/select>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#39;|&apos;/g, "'").replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
 const LOOK = /\bundefined\b|\bNaN\b|\[object Object\]|\bnull\b/, J = JSON.stringify;
 const st0 = () => ({ display: 'none' }), mkUi = () => ({ head: { innerHTML: '', querySelector: () => null }, body: { innerHTML: '', scrollTop: 0, style: {}, querySelector: () => null, querySelectorAll: () => [] }, gl: { style: st0() }, wbar: { style: st0() }, sxBar: { style: st0() }, sxIn: { value: '' }, find: null });
