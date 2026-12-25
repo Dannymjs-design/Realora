@@ -243,10 +243,10 @@ V('find-empty', 'fnd', '(1.81.0) 🔍 with nothing typed: examples from this tab
 V('find-typing', 'fnd', '(1.81.0) A name, a stat and an opponent typed: the chips, the first name as a card with its last ten, the other rows.', true);
 V('find-team', 'fnd', '(1.81.0) A side, a side of the line and the line: the game\'s total.', true);
 V('find-part', 'fnd', '(1.81.0) A typing slip, a line, a half and a venue at once; a word nothing fits underlined.', true);
-V('find-none', 'fnd', '(1.81.0) Nobody by that name: what was looked through, the button that asks Real, the closest names.', true);
-V('find-real', 'fnd', '(1.81.0) The same after that button: Real\'s rows under their own line.', true);
-V('find-own', 'fnd', '(1.81.0) A word of his own for a player, kept after he picked them for it on the screen that asked.', true);
-V('find-ask', 'fnd', '(1.81.0) Nobody by that name anywhere: the screen that asks whose word it is.', true);
+V('find-none', 'fnd', '(1.85.0) Nobody by that name in any sport: "Not found".', true);
+V('find-near', 'fnd', '(1.85.0) The same with a name close to it here: the closest names under it.', true);
+V('find-real', 'fnd', '(1.85.0) A last name several sports have, typed with nothing tapped: one list, each with its sport.', true);
+V('find-league', 'fnd', '(1.85.0) A sport and "players" typed: its sides, each a tap from its players, and its players.', true);
 V('find-game', 'fnd', '(1.81.0) Two sides and a line: tonight\'s total, their meetings under it.', true);
 V('find-left', 'fnd', '(1.81.0) Words that can\'t be had: each named with why.', true);
 V('find-wide', 'fnd', '(1.81.0) The same search on a panel 780 px wide: the chart of the row under the pointer at the right.', false);
@@ -458,10 +458,7 @@ async function fndScenario(B, device) {
     await toSearch(S); await steady(); await go('[data-act="sxTn"]');
     for (const [s, star] of [[`${last(a)} 3s`, 1], [`${last(b)} pts`, 1], [`${last(P[2])} reb`, 1], ['lakeport under 224.5', 1], [`${last(P[3])} ast`, 0]]) { await type(s); await go('[data-act="sxPick"][data-i="0"]'); if (star) { await go('[data-act="sxSvT"]'); await go('[data-act="sxSvP"]'); } await go('[data-act="sxClose"]'); await go('[data-act="sxFx"]'); }
     await H.inRoot(S.page, r => { const e = r.querySelector('[data-sx]'); e.blur(); return true; }); await capture(S, 'find-empty', { wait: 800 });
-    for (const [n, s] of [['find-typing', `${last(a)} 3s vs riv`], ['find-team', 'lakeport under 224.5'], ['find-part', `${last(b).slice(0, -2)}${last(b).slice(-1)} o24.5 1h home qqq`], ['find-game', 'riv vs lkp u220.5'], ['find-left', `${last(b)} double double 24.5 vs lkp`], ['find-none', 'zorvath reb']]) { await type(s); if (wanted(n, device)) await capture(S, n, { wait: 500 }); }
-    if (wanted('find-real', device)) { await type('barlow reb'); await go('[data-act="sxAll"]'); await capture(S, 'find-real', { wait: 500 }); }
-    if (wanted('find-ask', device)) { await type('the mayor'); await steady(); await capture(S, 'find-ask', { wait: 500 }); }
-    if (wanted('find-own', device)) { await type('the mayor'); await steady(); await go('[data-act="sxPick"][data-i="0"]'); await go('[data-act="sxClose"]'); await type('the mayor'); await capture(S, 'find-own', { wait: 500 }); }
+    for (const [n, s] of [['find-typing', `${last(a)} 3s vs riv`], ['find-team', 'lakeport under 224.5'], ['find-part', `${last(b).slice(0, -2)}${last(b).slice(-1)} o24.5 1h home qqq`], ['find-game', 'riv vs lkp u220.5'], ['find-left', `${last(b)} double double 24.5 vs lkp`], ['find-none', 'qellimar'], ['find-near', `${b.firstName.toLowerCase()} ${last(b).slice(0, -2)}yn`], ['find-real', 'barlow'], ['find-league', 'nba players']]) { if (!wanted(n, device)) continue; await type(s); await H.until(async () => { const t = await sxText(); return t && !/Searching Real/.test(t); }, 30000, 200); await capture(S, n, { wait: 500 }); }
     if (device === 'desktop' && wanted('find-wide', device)) { await H.inRoot(S.page, r => { r.querySelector('.wrap').style.width = '780px'; r.querySelector('.card').style.width = '780px'; return true; }); await type(`${last(a)}`); await H.sleep(500); await type(`${last(a)} 3s`); await capture(S, 'find-wide', { wait: 600 }); }
   } finally { await S.close(); }
 }
