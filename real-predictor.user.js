@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.8
+// @version      1.84.9
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -47298,7 +47298,7 @@ Answer with the JSON object described by the response format.`;
    *  o: tonight { has: what the player has, f: the share of regulation gone, el: its minutes, left: minutes still to play, per, ot, sc: [the side's points, the other's], m: the minutes played, use: the tries { patt, car, tgt | outs, pc }, side: the side's, lead: 1 threw last (is in goal, is pitching), -1 someone else, pf, on, off, out } (sxEnOf). Whole games only. q.pre: another number from before the game to go from (a reading's). It reads nothing and changes nothing. */
   function sxEstNow(sel, q, o) {
     q = q || {}; if (!sel || !o || !numOk(o.f) || sxTeamSel(sel) || SX_SOLO.has(sel.sp) || (q.part && q.part !== 'full')) return null; const e = sxEst(sel, { ...q, line: null }, 1); if (!e || e.v == null) return null; const sp = sel.sp, { s } = sxPjSt(sel, q); if (!s || s.sgn) return null; const line = s.kind === 'bin' ? 0.5 : numOk(q.line) ? +q.line : null, has = numOk(o.has) ? +o.has : 0;
-    const mu = k => { const z = k === s.key ? e : sxEst(sel, { stat: k }, 1); return z && !z.yn && z.v != null ? z.mu ?? z.v : 0; }, F = sxFam(sp), P = { n: e.n || e.nl || 6, pos: sel.pos || '', M: F === 'hoops' || F === 'soccer' ? sxEnMin(sel) : 0, U: {}, of: {} }, N = { ...o, has };
+    const mu = k => { const z = k === s.key ? e : sxEst(sel, { stat: k }, 1); return z && !z.yn && z.v != null ? z.mu ?? z.v : 0; }, F = sxFam(sp), P = { n: e.n || e.nl || 6, pos: sel.pos || '', M: F === 'hoops' || F === 'soccer' ? (e.nw && e.vk === 'min' && e.vol > 0 ? e.vol : sxEnMin(sel)) : 0, U: {}, of: {} }, N = { ...o, has }; // (the minutes the number was made with: tonight's where it is tonight's — with the season's under it, someone given more minutes tonight had them counted twice)
     const of = F === 'grid' ? SX_ENP[s.key] : null, kinds = F !== 'grid' ? [] : s.key === 'atd' ? ['car', 'tgt'] : [...new Set((of || [s.key]).map(k => (SX_ENU[k] || [])[0]).filter(Boolean))]; for (const k of kinds) P.U[k] = mu(k); if (of) for (const k of of) P.of[k] = mu(k); if (F === 'bb' && N.use && numOk(N.use.outs)) P.U = { outs: mu('outs'), pc: mu('pc') };
     const base = { by: 'est', n: e.n, ...(e.nl ? { nl: e.nl } : {}), ...(e.nf != null ? { nf: e.nf } : {}), live: 1, v0: e.v, has };
     if (s.kind === 'bin') { // (a yes: once is enough; else the chance before the game, over what is still to come)
