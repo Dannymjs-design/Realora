@@ -66,7 +66,7 @@ const phi = z => 0.5 * (1 + Math.tanh(0.7978845608 * (z + 0.044715 * z ** 3)));
   check('§2 a kept total that is the lead reading\'s other side (both can win) waits in "Wait for the drop" while the card is on the lead side', /const mw = lead && side && !mid (?:&& !C2 )?&& Tq > T \? xs\.find\(x => !x\.st\.done && !x\.gen && rdOk\(x\) && x\.d && x\.d !== side && x\.rec === lead\.rec && both\(x\)\) : null; if \(mw\) wait\.push\((?:okNow\(mw\) \? \{ \.\.\.mw, midOf: (?:pickNow \|\| )?lead \} : )?mw\);/.test(SRC)); // (1.64.5, NYR @ NJD: at the bar now it is said as a pick too — still listed; 1.84.24: C2, the game's own total with a call on both sides, is two cards)
   check('…and with a middle on the cards the question\'s other line still waits (no `!mid` gate)', /if \(Tq > T\) \{ const wq = x => !x\.st\.done && x !== mid && \(!mid \|\| same\(x\)\) && x\.c >= T, [^}]*?xs\.find\(x => wq\(x\) && !x\.gen\) \|\| xs\.find\(wq\); if \(wl\) wait\.push\(wl\); \}/.test(SRC) && !/if \(Tq > T && !mid\) \{/.test(SRC));
   // and in the drop strip, a line at the bar now says so ("85%+ now on its own line — nothing to wait for")
-  check('…"Wait for the drop" says when such a line is at the bar now', /atBar \? `<b>\$\{TB\}%\+ now on its own line<\/b> — nothing to wait for`/.test(SRC));
+  check('…"Wait for the drop" says when such a line is at the bar now', /atBar \? `<b>\$\{TB\}%\+ now on its own line<\/b>: nothing to wait for`/.test(SRC)); // (1.90.0: no long dash)
 }
 
 // ============ §3 football's yes / no, the anytime touchdown, the starting quarterback ============
@@ -122,12 +122,12 @@ const phi = z => 0.5 * (1 + Math.tanh(0.7978845608 * (z + 0.044715 * z ** 3)));
   check('§4 an Over 0.5 has no lower line: nothing to wait for (scalpTarget none, K 0)', !!tg && tg.none && !tg.K, tg);
   Object.assign(S.cur, { sport: 'nhl', key: 'nhl:9', data: rec, game: { id: 9, sport: 'nhl', status: 'scheduled', awayTeamId: 23, homeTeamId: 28 } });
   const html = tryV(() => S.scalpHtml(rec));
-  check('…the list below still names them', /1st Period SJS Team Total/.test(String(html)), String(html).slice(0, 160));
+  check('…and no list names them: a period\'s total waits for nothing (1.90.0, R-042: only the game\'s and a side\'s whole-game total wait; the list named them before)', html === '', String(html).slice(0, 160));
   const strip = tryV(() => S.scalpCallHtml(S.scalpSum));
   check('…the strip on top leaves them out (VAN @ SJ: three period team totals at Over 0.5 took the strip)', !/Over 0\.5/.test(String(strip)), String(strip).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 200));
   // (1.79.0 (R): the owner's ruling — "the pace so far points to N" is removed from Wait for the drop, its place the line's "Needs vs. Normal"
   //  readout (nvOf); 1.64.3's guard against "points to 0.0" / "-60.0" goes with it: the readout never says a 0 or a negative need — v1790r_unit)
-  check('§4 "the pace so far points to" is gone (1.79.0 (R): the readout in its place — nvOf, nvHtml)', !/the pace so far points to/.test(SRC) && !/PACE_FROM/.test(SRC) && /nvD \? ` — \$\{nvHtml\(nvD, n\)\}`/.test(SRC));
+  check('§4 "the pace so far points to" is gone (1.79.0 (R): the readout in its place — nvOf, nvHtml)', !/the pace so far points to/.test(SRC) && !/PACE_FROM/.test(SRC) && /nvD \? ` · \$\{nvHtml\(nvD, n\)\}`/.test(SRC)); // (1.90.0: no long dash)
   check('§4 hockey\'s coin flips are settled "before the midgame look", not "by the half"', /settled \$\{\[2, 4\]\.includes\(REG_PERIODS\[sp0\]\) \? 'by the half' : 'before the midgame look'\} or a race/.test(SRC) && !/· settled by the half or a race —/.test(SRC));
 }
 

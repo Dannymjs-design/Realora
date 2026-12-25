@@ -192,7 +192,7 @@ const ST = { settings: { minConf: 60, learn: true, totalsHigh: true } };
   const head = (/⏳ Wait for the drop · ([^·<]+) ·/.exec(html) || [])[1], sN = (/⏳ Wait for the drop · (\d+)/.exec(strip) || [])[1];
   const waitPart = html.split('class="scnot"')[0];
   T('10a. the list\'s heading counts what the strip on top counts (it said "· 3" under a strip of "· 2")', () => [Array.isArray(sum) && String(head).trim() === String(sum.length || 'none now') && (!sum.length || sN === String(sum.length)), { head, strip: strip.slice(0, 120), sum: (sum || []).map(x => x.pk) }]);
-  T('10b. a line at the bar now ("a pick now too", a side\'s Under 84.5) is never listed as waiting — it is listed apart, under "Not waiting"', () => [/a pick now too/.test(html) && !/a pick now too|now on its own line/.test(waitPart) && /Not waiting — at the 85% bar now/.test(txt(html)), txt(html).slice(0, 500)]);
+  T('10b. a line at the bar now ("a pick now too", a side\'s Under 84.5) is never listed as waiting — it is listed apart, under "Not waiting"', () => [/a pick now too/.test(html) && !/a pick now too|now on its own line/.test(waitPart) && /Not waiting: at the 85% bar now/ /* (1.90.0: no long dash) */.test(txt(html)), txt(html).slice(0, 500)]);
 }
 
 // ════ 11. the words: the thin schedule for the user; one clock form ════
