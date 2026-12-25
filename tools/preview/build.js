@@ -214,15 +214,15 @@ V('sx-now-1q', 'sxnow', '🔍 (1.84.6) The same with the 1st quarter picked, in 
 V('sx-now-4q', 'sxnow', '🔍 (1.84.6) …and the 4th, not begun: a dotted empty place with "to come" in it.', true);
 V('sx-now-h2h', 'sxnow', '🔍 (1.84.6) …and only the games against tonight\'s opponent: tonight\'s bar beside them.', true);
 V('sx-now-total', 'sxnow', '🔍 (1.84.6) A side\'s game total while it plays, the game not open on Real.', true);
-V('sx-proj-pra', 'sxproj', '🔍 (1.89.0) Points, rebounds and assists while their game is on: what is there now (blue) and beside it where it is on track to end (dashed), both in their parts.', true);
-V('sx-proj-pra20', 'sxproj', '🔍 (1.89.0) The same over twenty games: on his phone one bar, the rest of the way dashed over it.', true);
-V('sx-proj-tap', 'sxproj', '🔍 (1.89.0) …with tonight\'s bars tapped: both numbers with their parts.', true);
-V('sx-proj-1q', 'sxproj', '🔍 (1.89.0) Points in the 1st quarter while it is played.', true);
-V('sx-proj-4q', 'sxproj', '🔍 (1.89.0) …and in the 4th, still to come: its place, and the projected bar beside it.', true);
-V('sx-proj-total', 'sxproj', '🔍 (1.89.0) A side\'s game total: both sides so far, and where it is on track to end.', true);
-V('sx-proj-pre', 'sxproj', '🔍 (1.89.0) Before the start: the projection\'s own bar, in its parts.', true);
-V('sx-proj-pass', 'sxproj', '🔍 (1.89.0) A passer\'s yards in the 1st quarter while it is played.', true);
-V('sx-proj-passfull', 'sxproj', '🔍 (1.89.0) …and in the whole game, passing and rushing together.', true);
+V('sx-proj-pra', 'sxproj', '🔍 (1.84.11) Points, rebounds and assists while their game is on: what is there now (blue) and beside it where it is on track to end (dashed), both in their parts.', true);
+V('sx-proj-pra20', 'sxproj', '🔍 (1.84.11) The same over twenty games: on his phone one bar, the rest of the way dashed over it.', true);
+V('sx-proj-tap', 'sxproj', '🔍 (1.84.11) …with tonight\'s bars tapped: both numbers with their parts.', true);
+V('sx-proj-1q', 'sxproj', '🔍 (1.84.11) Points in the 1st quarter while it is played.', true);
+V('sx-proj-4q', 'sxproj', '🔍 (1.84.11) …and in the 4th, still to come: its place, and the projected bar beside it.', true);
+V('sx-proj-total', 'sxproj', '🔍 (1.84.11) A side\'s game total: both sides so far, and where it is on track to end.', true);
+V('sx-proj-pre', 'sxproj', '🔍 (1.84.11) Before the start: the projection\'s own bar, in its parts.', true);
+V('sx-proj-pass', 'sxproj', '🔍 (1.84.11) A passer\'s yards in the 1st quarter while it is played.', true);
+V('sx-proj-passfull', 'sxproj', '🔍 (1.84.11) …and in the whole game, passing and rushing together.', true);
 V('sx-saved', 'sxm', '🔍 (1.77.0) The first page with pages saved by the star: tonight\'s first.', true);
 V('sx-saved-page', 'sxm', '🔍 (1.77.0) A saved page opened again: the star says Saved.', true);
 V('sx-saved-pics', 'sxm', '🔍 (1.77.0) A saved Pictures page opened again, its chip with it: the head of that page, star and all.', true);
@@ -927,7 +927,7 @@ async function sxnowScenario(B, device) {
   } finally { await S.close(); }
   return S;
 }
-/** (1.89.0) Tonight's two bars at the right end: an NBA player and side whose game is in the 3rd, a passer's in the 1st quarter, and a player whose game hasn't begun. */
+/** (1.84.11) Tonight's two bars at the right end: an NBA player and side whose game is in the 3rd, a passer's in the 1st quarter, and a player whose game hasn't begun. */
 async function sxprojScenario(B, device) {
   const T = FX.TEAMS, nba = FX.makeGame({ sport: 'nba', id: 880431, away: T.nba[0], home: T.nba[1], T0: Math.round(Date.now() / MIN) * MIN - 85 * MIN, deep: true }), nfl = FX.makeGame({ sport: 'nfl', id: 880434, away: T.nfl[0], home: T.nfl[1], T0: Math.round(Date.now() / MIN) * MIN - 25 * MIN, deep: true, live: { period: 1, min: 6, sec: 20, a: 7, h: 3 } }), nba2 = FX.makeGame({ sport: 'nba', id: 880435, away: T.nba[2], home: T.nba[3], T0: Math.round(Date.now() / MIN) * MIN - 15 * MIN, deep: true, live: { period: 1, min: 4, sec: 40, a: 17, h: 21 } }), nhl = FX.makeGame({ sport: 'nhl', id: 880432, away: T.nhl[0], home: T.nhl[1], T0, deep: true }), at = Date.now() - 3600e3; nba.phase = 'live'; nba.nowPlays = 1; nfl.phase = nba2.phase = 'live';
   const pl = (g, pos, i = 0) => { const p = g.players.filter(x => x.teamId === g.h.id && x.position === pos)[i]; return { k: 'p', sp: g.sport, id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: g.h.key, tid: String(g.h.id), at }; }, side = g => ({ k: 't', sp: g.sport, id: String(g.h.id), n: g.h.name, key: g.h.key, tid: String(g.h.id), at }), who = { p: pl(nba, 'G'), t: side(nba), q: pl(nfl, 'QB'), h: pl(nhl, 'C'), e: pl(nba2, 'G') };
@@ -1190,7 +1190,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('sxq', device)) jobs.push([`the stat explorer's Pictures page (${device})`, () => sxqScenario(B, device)]); // (1.77.0)
     if (scenWanted('sxsum', device)) jobs.push([`the stat explorer's sums in their parts (${device})`, () => sxsumScenario(B, device)]); // (1.78.0)
     if (scenWanted('sxa', device)) jobs.push([`the stat explorer's moments, whole games, mouse and pictures (${device})`, () => sxaScenario(B, device)]); // (1.78.0)
-    if (scenWanted('sxproj', device)) jobs.push([`the stat explorer, tonight's two bars (${device})`, () => sxprojScenario(B, device)]); // (1.89.0)
+    if (scenWanted('sxproj', device)) jobs.push([`the stat explorer, tonight's two bars (${device})`, () => sxprojScenario(B, device)]); // (1.84.11)
     if (scenWanted('sxnow', device)) jobs.push([`the stat explorer, their game on (${device})`, () => sxnowScenario(B, device)]); // (1.84.6)
     if (scenWanted('sxm', device)) jobs.push([`the stat explorer's old lines, star, changes and clash (${device})`, () => sxmScenario(B, device)]); // (1.77.0)
   }
