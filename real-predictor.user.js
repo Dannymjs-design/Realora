@@ -22450,13 +22450,22 @@ Answer with the JSON object described by the response format.`;
       pboxSave(pboxKey(sport, game.id), n, pboxSlim(rows));
     } catch { /* a part prop then waits for tonight's play-by-play */ }
   }
+  /** (1.84.46; the owner, Dec 25 2026, asked of quarter and half picks graded with another man's numbers: "Fix that too") A player's row among a part's
+   *  rows, or null. Those rows hold whoever had something by then, so findBox gave a man with nothing yet the row of the only one of his last name. Who he
+   *  is comes from the game's whole box (the one on hand, by its ids the same game's: a review has the game on screen or another), so no row of his is
+   *  none; without that box, by the name as before. */
+  const manRow = (rows, name) => {
+    const box = Array.isArray(cur.liveBox) ? cur.liveBox : [], own = findBox(box, name), id = own ? pidOf(own) : null; if (id == null) return findBox(rows, name);
+    const hit = (rows || []).find(b => String(pidOf(b)) === String(id)); if (hit) return hit;
+    const here = new Set(box.map(b => String(pidOf(b)))); return (rows || []).some(b => pidOf(b) != null && here.has(String(pidOf(b)))) ? null : findBox(rows, name);
+  };
   /** A player's whole-game number after n regulation periods (a part prop's start or end), or null when the panel has none. */
   function partSnapVal(t, game, n, sport) {
     if (!game || game.id == null) return null;
     const k = pboxKey(sport, game.id), box = (pboxLoad(k) || {})[n], pq = !box && cur.partPq && cur.partPq.k === k ? cur.partPq.rows[n] : null, rows = box || pq;
     if (!rows) return null;
     if (pq && !pqCounts(t.market, sport)) return null; // (review: the play by play counts only some numbers — any other is unread, never 0)
-    const b = findBox(rows, t.player);
+    const b = manRow(rows, t.player);
     if (!b) return rows.length >= 4 || pq ? 0 : null; // (not in that box: he hadn't played yet; not in the play by play: nothing of his counted)
     return propValue(b, t.market); // (review: a column his row lacks is unread — never 0)
   }
@@ -26060,7 +26069,7 @@ Answer with the JSON object described by the response format.`;
     return oppRate(sport, t.market, pr, sum, n, ctx);
   }
   /** (M1) His minutes when regulation's part n began (Real's box at that break, kept — pboxLoad); 0 at the game's start; null unread. */
-  const oppPartMin = (t, game, n, sport) => { try { if (!(n > 0)) return 0; if (!game || game.id == null) return null; const rows = (pboxLoad(pboxKey(sport, game.id)) || {})[n]; if (!rows) return null; const b = findBox(rows, t.player); if (!b) return rows.length >= 4 ? 0 : null; const v = boxMin(b); return Number.isFinite(v) ? v : null; } catch { return null; } };
+  const oppPartMin = (t, game, n, sport) => { try { if (!(n > 0)) return 0; if (!game || game.id == null) return null; const rows = (pboxLoad(pboxKey(sport, game.id)) || {})[n]; if (!rows) return null; const b = manRow(rows, t.player); if (!b) return rows.length >= 4 ? 0 : null; const v = boxMin(b); return Number.isFinite(v) ? v : null; } catch { return null; } };
   /** (M1) The blowout's cut (bw: blowRest's factor) on a player's minutes left (plOpp's answer): none on hb nor mo, the rest cut by it. */
   const oppBlowOn = (bw, opp) => { if (!opp || opp.by !== 'min' || !(bw < 1) || !(opp.m > 0)) return bw; const mo = Math.min(opp.m, opp.mo || 0), h = Math.min(opp.m - mo, opp.hb || 0); return (mo + h + (opp.m - mo - h) * (1 - (1 - bw) * (opp.in2 ?? 1))) / opp.m; };
   /** (M1) A saved reading made before the panel priced props on minutes — it has no `om` mark (oppKeep), whatever its version says —: its counted
@@ -33236,7 +33245,7 @@ Answer with the JSON object described by the response format.`;
       const ns = Object.keys(E).map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= P && Array.isArray(E[n])).sort((a, b) => a - b); if (!ns.length) return '';
       const H = P === 2 ? 'H' : 'Q', lab = (a, b) => (a >= b ? `${H}${a}` : `${H}${a}–${b}`), per = +g.period || 1, fin = !!lv.final;
       const pn = String(g.periodName || '').trim(), brk = !fin && (/^end\b|half ?time|^half$|^ht$|intermission/i.test(pn) || /\bbreak\b/i.test(pn));
-      const snap = (n, lb) => { const rows = E[n], b = findBox(rows, pl.player); if (!b) return rows.length >= 4 ? 0 : null; const m = Object.fromEntries((b.statValues || []).map(q => [String(q.label || '').toLowerCase(), q.value])); if (!(lb in m)) return null; const v = parseStat(m[lb]); return v && Number.isFinite(v[0]) ? v[0] : null; };
+      const snap = (n, lb) => { const rows = E[n], b = manRow(rows, pl.player); if (!b) return rows.length >= 4 ? 0 : null; const m = Object.fromEntries((b.statValues || []).map(q => [String(q.label || '').toLowerCase(), q.value])); if (!(lb in m)) return null; const v = parseStat(m[lb]); return v && Number.isFinite(v[0]) ? v[0] : null; };
       const fmt = v => { const x = Math.round(Math.max(0, v) * 10) / 10; return Number.isInteger(x) ? String(x) : x.toFixed(1); };
       const out = [];
       for (const c of cols || []) {
