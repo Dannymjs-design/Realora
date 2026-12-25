@@ -100,6 +100,7 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `sx-part-nba`, `sx-part-ot`, `sx-part-side`, `sx-part-nhl`, `sx-part-nfl`, `sx-part-soccer` (1.78.0) | a part in front of its whole game: an NBA 1st quarter with a game tapped and the quarter's own supporting numbers; overtime over every game; a side's 1st-quarter margin; a skater's 1st period, a receiver's and a forward's 1st half |
 | `sx-split-nba`, `sx-split-nhl`, `sx-split-soccer`, `sx-split-part`, `sx-split-reb`, `sx-split-yds`, `sx-split-pts`, `sx-split-tb`, `sx-split-tennis` (1.78.0) | a sum drawn in its parts: a game's total by side in three sports, a 1st quarter's; a side's rebounds and yards, a scorer's points (twos, threes, free throws), a batter's total bases, a match's games |
 | `sx-hover` (1.78.0, desktop alone) | a bar under the mouse: the line over the chart says that game |
+| `sx-now-home`, `sx-now-1q`, `sx-now-4q`, `sx-now-h2h`, `sx-now-total` (1.84.6) | their game on while another is open on Real: opened from the main screen, the 1st quarter in the 3rd, a quarter not begun, one opponent, a side's total |
 | `sx-when-h2h`, `sx-part-h2h` (1.78.0) | the same two against one opponent: this season's games and last's, each by its day; a 1st quarter in front of its whole games with one of last season's tapped |
 | `sx-pics-hover` (1.78.0, desktop alone) | a candle under the mouse: the line under the card's name says that game |
 
