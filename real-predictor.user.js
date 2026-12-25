@@ -2916,8 +2916,7 @@
   }
   /** STRIKES & TAKEDOWNS PER MINUTE's text: each fighter's career rates (ufcRates; 3+ fights, "thin" at 2, left out under 2), tonight's
    *  significant strikes a minute for A = (A lands + B absorbs)/2, × the expected fight time (ufcDistance) and × the full time; takedowns:
-   *  A's tries a 15 × (A's accuracy + 1 − B's defence)/2 × minutes / 15 — Real's "TD Avg" read as tries: the captured page had 0.26 with
-   *  0% accuracy, which only tries can be. Real's labels it doesn't know → the problem log, no section. */
+   *  A's landed a 15 × minutes / 15 (Real's "TD Avg": landed, never tries — NEXT, told C). Real's labels it doesn't know → the problem log, no section. */
   function ufcStrikes(d, game, tk, dist) {
     const R = (dist && dist.R) || ufcRounds(game, d)?.R || 3, T = dist ? dist.T : null, full = 5 * R, P0 = v => `${Math.round(100 * v)}%`, f2 = v => (v == null ? '-' : v.toFixed(2));
     const S = [0, 1].map(i => ({ tid: d.teamIds?.[i], r: ufcRates(d.teamFeeds?.[i]) }));
@@ -2925,13 +2924,13 @@
     if (unk.length) { noteOnce('UFC fighter numbers not recognised', `Real's labels: ${unk[0].r.unknown.join(', ')}${unk[0].r.fields ? ` · fields: ${unk[0].r.fields.join(', ')}` : ''}`); if (unk.length === 2) return null; }
     const ok = x => x.r && !x.r.unknown && x.r.n >= 2 && x.r.slpm != null;
     const lines = S.map(x => (!x.r || x.r.unknown ? `${tk(x.tid)} — no UFC numbers on Real` : x.r.n < 2 ? `${tk(x.tid)} — Real counts ${x.r.n} UFC fight${x.r.n === 1 ? '' : 's'}: too few to read` :
-      `${tk(x.tid)} — ${x.r.n} fights${x.r.n < 3 ? ' (thin)' : ''}: lands ${f2(x.r.slpm)} significant strikes a minute, absorbs ${f2(x.r.sapm)}${x.r.acc != null ? `, accuracy ${P0(x.r.acc)}` : ''}${x.r.def != null ? `, defence ${P0(x.r.def)}` : ''}${x.r.kd != null ? `, knockdown avg ${f2(x.r.kd)}` : ''} · takedown tries ${f2(x.r.tda)} a 15 min${x.r.tdacc != null ? `, ${P0(x.r.tdacc)} landed` : ''}${x.r.tddef != null ? `, defends ${P0(x.r.tddef)}` : ''}${x.r.sub != null ? ` · submission tries ${f2(x.r.sub)} a 15 min` : ''}${x.r.ft != null ? ` · his fights last ${Math.floor(x.r.ft)}:${String(Math.round((x.r.ft % 1) * 60)).padStart(2, '0')} on average` : ''}`));
+      `${tk(x.tid)} — ${x.r.n} fights${x.r.n < 3 ? ' (thin)' : ''}: lands ${f2(x.r.slpm)} significant strikes a minute, absorbs ${f2(x.r.sapm)}${x.r.acc != null ? `, accuracy ${P0(x.r.acc)}` : ''}${x.r.def != null ? `, defence ${P0(x.r.def)}` : ''}${x.r.kd != null ? `, knockdown avg ${f2(x.r.kd)}` : ''} · takedowns ${f2(x.r.tda)} a 15 min${x.r.tddef != null ? `, defends ${P0(x.r.tddef)}` : ''}${x.r.sub != null ? ` · submission tries ${f2(x.r.sub)} a 15 min` : ''}${x.r.ft != null ? ` · his fights last ${Math.floor(x.r.ft)}:${String(Math.round((x.r.ft % 1) * 60)).padStart(2, '0')} on average` : ''}`));
     const [a, b] = S;
     if (ok(a) || ok(b)) {
-      const rate = (x, y) => (ok(y) && y.r.sapm != null ? (x.r.slpm + y.r.sapm) / 2 : x.r.slpm), td = (x, y) => { if (x.r.tda == null) return null; const a = x.r.tdacc, b = ok(y) && y.r.tddef != null ? 1 - y.r.tddef : null, m = a != null && b != null ? (a + b) / 2 : a ?? b; return m == null ? null : x.r.tda * m; };
+      const rate = (x, y) => (ok(y) && y.r.sapm != null ? (x.r.slpm + y.r.sapm) / 2 : x.r.slpm), td = x => x.r.tda; // (NEXT, told C: "TD Avg" is what he landed a 15 minutes — five fighters' every fight counted, 64 of them: 1.00, 0.82, 2.49, 0.42 and 0.29, Real's own to the digit —, not his tries; and Real's TD Acc is no fighter's: 0% beside 7 of 15)
       const parts = [a, b].map((x, k) => { if (!ok(x)) return null; const y = k ? a : b, r = rate(x, y), t = td(x, y);
         return `${tk(x.tid)} ~${f2(r)} a minute${ok(y) ? '' : ` (the other's absorbing unknown: his own rate)`}${T != null ? ` → ~${Math.round(r * T)} significant strikes in ~${T.toFixed(1)} expected minutes` : ''} (~${Math.round(r * full)} if it goes the ${full} minutes)${t != null ? ` · takedowns ~${((t * (T != null ? T : full)) / 15).toFixed(1)}${T != null ? ` (~${((t * full) / 15).toFixed(1)} over ${full})` : ''}` : ''}`; }).filter(Boolean);
-      lines.push(`→ tonight (each fighter's landing rate met with the other's absorbing; takedown tries met with the other's defence): ${parts.join(' · ')}${T == null ? ` — no distance line, so the full ${full} minutes only` : ''}`);
+      lines.push(`→ tonight (each fighter's landing rate met with the other's absorbing; takedowns at his own): ${parts.join(' · ')}${T == null ? ` — no distance line, so the full ${full} minutes only` : ''}`);
       // 1.69.0 (g): by how the fight ends, a round begun and each line as the minutes it needs (the distance line's finish chance a round)
       try { if (dist && dist.h > 0) lines.push(...ufcStrikesEnd(...[a, b].map((x, k) => (ok(x) ? { tid: x.tid, r: rate(x, k ? a : b), t: td(x, k ? a : b) } : null)), dist.h, R, tk)); } catch (e) { note('A reading section crashed', `STRIKES & TAKEDOWNS PER MINUTE (by how it ends): ${errLine(e)}`); }
     }
@@ -5160,6 +5159,72 @@
   const statMap = list => Object.fromEntries((list || []).map(q => [q.label, q.value]));
   const pidOf = b => b.playerId || b.player?.id;
   const appeared = b => !!b && !b.didNotPlay && b.played !== false && (b.minutes == null ? (b.statValues || []).length > 0 : +b.minutes > 0);
+  /* NEXT (told, C) — what a reading is told from Real's boxes, season lines and splits, counted right. The owner, Dec 25 2026, asked "I'm still asking
+   *  because this changes what Claude reads for your picks: can I fix these, and any others the check finds?", answered "Fix them all". For the
+   *  briefing alone: no model, tracker, learner, grading or explorer reads any of these, and Real's own numbers stay as they are for them. */
+  /** What a game's rate was counted from, for one side's box → [part, whole], null when the box doesn't say. Football's third downs and red zone are in
+   *  the value's own words ("2/3"; "0/0": no trip); the NFL's yards a pass are over throws and sacks taken, college's over throws; a hockey power
+   *  play's goals are its percentage of its chances; faceoffs, carries and throws are its players'. */
+  function rateOf(sport, lab, full, tid) {
+    const tb = full?.gameBoxScore?.teamBoxScores || [], t = tb.find(x => x.teamId === tid), q = (t?.statValues || []).find(x => x.label === lab); if (!q) return null;
+    const m = statMap(t.statValues), sum = (l, k) => (full.playerBoxScores || []).reduce((s, b) => { const v = b.teamId === tid ? parseStat(statMap(b.statValues)[l]) : null; return s + (v && v[k] != null ? v[k] : 0); }, 0), of = (a, b) => (a != null && b > 0 ? [a, b] : null);
+    if (lab === '3d%' || lab === 'rz%') { const x = /^(\d+)\/(\d+)$/.exec(String(q.displayValue ?? '').trim()); return x ? [+x[1], +x[2]] : null; }
+    if (lab === 'ruavg') return of(firstNum(m.ruyds), sum('car', 0));
+    if (lab === 'pavg') return of(firstNum(m.pyds), sum('c/att', 1) + (sport === 'nfl' ? firstNum(statMap(tb.find(x => x.teamId !== tid)?.statValues).sack) || 0 : 0));
+    if (lab === 'fo%') return of(sum('fo', 0), sum('fo', 1));
+    if (lab === 'pp%') { const n = firstNum(m.ppo), p = firstNum(q.value); return n == null || n < 0 || p == null ? null : [Math.round(((p <= 1 ? 100 * p : p) * n) / 100), n]; }
+    if (lab === 'avg') { const v = parseStat(m['h/ab']); return v && v.length === 2 ? of(v[0], v[1]) : null; }
+    return null;
+  }
+  /** That rate over several sides' boxes ([box, side's id] each): a 1-of-1 no longer weighs what a 2-of-6 does. null when one of them doesn't say. */
+  function rateOver(sport, lab, sides) {
+    let a = 0, b = 0;
+    for (const [full, tid] of sides) { const c = rateOf(sport, lab, full, tid); if (!c) return null; a += c[0]; b += c[1]; }
+    return b > 0 ? (/%$/.test(lab) ? 100 : 1) * (a / b) : null;
+  }
+  /** A rate over several of Real's player rows (statMaps), from what it is a rate of — never the rates added up or averaged. null: not one of these.
+   *  (Passer rating and college's efficiency by their formulas: each of Real's own 230 rows comes out as Real has it.) */
+  function rowsRate(lab, maps) {
+    const s = (l, k = 0) => maps.reduce((a, m) => { const v = parseStat(m[l]); return a + (v && v[k] != null ? v[k] : 0); }, 0), of = (a, b) => (b > 0 ? a / b : 0);
+    if (lab === 'reavg') return of(s('reyds'), s('rec'));
+    if (lab === 'ruavg') return of(s('ruyds'), s('car'));
+    if (lab === 'pavg') return of(s('pyds'), s('c/att', 1));
+    if (lab === 'avg') return maps.some(m => 'punt' in m) ? of(s('puyds'), s('punt')) : null;
+    if (lab === 'rtg' || lab === 'eff') {
+      const a = s('c/att', 1), y = s('pyds'), td = s('ptd'), it = s('int'), c = s('c/att'), cl = x => Math.max(0, Math.min(2.375, x)); if (!(a > 0)) return 0;
+      return lab === 'eff' ? (8.4 * y + 330 * td - 200 * it + 100 * c) / a : (100 * (cl((c / a - 0.3) * 5) + cl((y / a - 3) * 0.25) + cl((td / a) * 20) + cl(2.375 - (it / a) * 25))) / 6;
+    }
+    if (lab === 'era') { const o = maps.reduce((a, m) => a + (outsOf(m.ip) || 0), 0); return o > 0 ? (27 * s('er')) / o : null; }
+    return null;
+  }
+  /** Columns Real leaves out of a row when they are 0 (1,057 of its boxes read): soccer's chances created, football's fumbles recovered, baseball's
+   *  errors. A game without one is a game with none, never a game not counted. */
+  const NIL_COLS = { soccer: ['cc'], nfl: ['fr'], ncaaf: ['fr'], mlb: ['e'] };
+  /** College baseball's season line: what Real sends as 0 for every pitcher (".000" against, 77 innings pitched), and 1 for anyone's games. */
+  const NO_BB = /^(games played|batting average against|home runs allowed|on-base plus slugging against|strikeout to walk ratio|pitches per inning)$/i;
+  /** How many games Real's "last ten" is of: football's is its last five. */
+  const lastOf = (w, l, t, all) => ((+w || 0) + (+l || 0) + (+t || 0) === 5 && all > 5 ? 5 : 10);
+  /** A shoot-out's winner has one goal more in Real's final than it scored: no shot, no save. */
+  const soGoal = (full, us, them) => (us > them && (full?.gameBoxScore?.periods || []).some(p => SO_ROW.test(String(p?.label ?? '').trim())) ? 1 : 0);
+  /** A split of Real's (averageStats) → [[label, value]…] as Real prints it, but for what its own totals say is wrong: a side's chances and passes in
+   *  soccer (Real gives the split's total), a hockey player's faceoff % ("4951.0" for 36 of 73), a football player's yards a catch and a carry and his
+   *  completions (averages of his games'; a college passer's efficiency is the NFL's rating there). sides: the split's own games read in full, for a side's percentages (averages of its games' too): taken only
+   *  when those games are all there and their average is the number Real prints. */
+  function splitVals(j, sport, sides) {
+    const T = {}, n = +(/(\d+)\s+games?\b/.exec(String(j.firstSectionTitle || '')) || [])[1] || 0; for (const q of j.totalStats || []) if (!(q.label in T)) T[q.label] = q.value;
+    const tot = l => parseStat(T[l]) || [], r1 = v => v.toFixed(1), team = !!sides;
+    return j.averageStats.filter(q => q.value != null && !/^(-|NaN)$/.test(String(q.value))).map(q => {
+      const l = q.label, of = (a, b, k = 1) => (a != null && b > 0 ? r1((k * a) / b) : q.value);
+      if (sport === 'soccer' && team && n > 1 && (l === 'chance' || l === 'pass') && String(q.value) === String(T[l])) return [l, tot(l).map(v => r1(v / n)).join('/')];
+      if (sport === 'nhl' && !team && l === 'fo%' && T.fo != null) return tot('fo')[1] > 0 ? [l, of(tot('fo')[0], tot('fo')[1], 100)] : null; // (none taken: no rate, never 0%)
+      if ((sport === 'nfl' || sport === 'ncaaf') && !team) { if (l === 'reavg') return [l, of(tot('reyds')[0], tot('rec')[0])]; if (l === 'ruavg') return [l, of(tot('ruyds')[0], tot('car')[0])]; if (l === 'pc%') return [l, of(tot('c/att')[0], tot('c/att')[1], 100)]; if (l === 'eff' && tot('c/att')[1] > 0) return [l, r1(rowsRate('eff', [T]))]; }
+      if (team && n > 1 && sides.length >= n && /^(3d%|rz%|pp%|fo%|ruavg|pavg)$/.test(l)) {
+        const S = sides.slice(0, n), v = S.map(([f, t]) => firstNum(statMap((f?.gameBoxScore?.teamBoxScores || []).find(x => x.teamId === t)?.statValues)[l])), x = rateOver(sport, l, S);
+        if (x != null && v.every(y => y != null) && Math.abs(v.reduce((a, b) => a + b, 0) / n - firstNum(q.value)) <= 0.06) return [l, r1(x)];
+      }
+      return [l, q.value];
+    }).filter(Boolean);
+  }
 
   /* ---------- (1.26) hockey helpers shared by the readings (Grok's readings) — from the games collect() already read in full, no request */
   /** The league's shots on goal per team-game: every team box in the games read in full (both sides' recent games; tonight's left out),
@@ -6735,8 +6800,8 @@
       const lgSack = () => { if (LSK != null) return LSK; let s0 = 0, n0 = 0; for (const [id, full] of Object.entries(d.deep || {})) { if (+id === game.id) continue; for (const b of (full?.playerBoxScores || []).filter(isQB)) { const m = statMap(b.statValues), c = parseStat(m['c/att']), k = firstNum(m.sack) || 0; s0 += k; n0 += (c && c[1] != null ? c[1] : 0) + k; } } LSK = n0 >= 200 ? s0 / n0 : 0.065; return LSK; };
       for (const tid of d.teamIds) {
         const gs = G[tid].filter(g => v1(g.sm, 'yds') != null); if (gs.length < 2) continue;
-        const n = gs.length, a = (map, lab) => avg(gs.map(g => v1(g[map], lab) || 0)), l3 = gs.slice(0, 3), a3 = (map, lab) => avg(l3.map(g => v1(g[map], lab) || 0));
-        SF.push(`${tk(tid)} (last ${n}): third down ${f1(a('sm', '3d%'))}% (allows ${f1(a('so', '3d%'))}%; last 3: ${f1(a3('sm', '3d%'))}%) · red zone ${f1(a('sm', 'rz%'))}% (allows ${f1(a('so', 'rz%'))}%) · turnovers ${f1(a('sm', 'to'))} given away, ${f1(a('so', 'to'))} taken (margin ${(a('so', 'to') - a('sm', 'to') >= 0 ? '+' : '') + f1(a('so', 'to') - a('sm', 'to'))} a game) · sacks ${f1(a('sm', 'sack'))} made, ${f1(a('so', 'sack'))} allowed · QB hits ${f1(a('sm', 'qbh'))} made, ${f1(a('so', 'qbh'))} taken · penalties ${f1(a('sm', 'pty'))} for ${f1(a('sm', 'ptyyds'))} yards (opponents ${f1(a('so', 'pty'))}) · time of possession ${f1(a('sm', 'top'))} min · yards per rush ${f1(a('sm', 'ruavg'))} (allows ${f1(a('so', 'ruavg'))}), per pass ${f1(a('sm', 'pavg'))} (allows ${f1(a('so', 'pavg'))})`);
+        const n = gs.length, a = (map, lab) => avg(gs.map(g => v1(g[map], lab) || 0)), l3 = gs.slice(0, 3), a3 = (map, lab) => rt(map, lab, l3), rt = (map, lab, list = gs) => rateOver(sport, lab, list.map(g => [g.full, map === 'sm' ? tid : g.opp.teamId])) ?? avg(list.map(g => v1(g[map], lab) || 0)); // (NEXT, told C: conversions, trips and yards counted over the games — BUF allowed 16 touchdowns in 31 red-zone trips, 51.6%, and was given 40.7)
+        SF.push(`${tk(tid)} (last ${n}): third down ${f1(rt('sm', '3d%'))}% (allows ${f1(rt('so', '3d%'))}%; last 3: ${f1(a3('sm', '3d%'))}%) · red zone ${f1(rt('sm', 'rz%'))}% (allows ${f1(rt('so', 'rz%'))}%) · turnovers ${f1(a('sm', 'to'))} given away, ${f1(a('so', 'to'))} taken (margin ${(a('so', 'to') - a('sm', 'to') >= 0 ? '+' : '') + f1(a('so', 'to') - a('sm', 'to'))} a game) · sacks ${f1(a('sm', 'sack'))} made, ${f1(a('so', 'sack'))} allowed · QB hits ${f1(a('sm', 'qbh'))} made, ${f1(a('so', 'qbh'))} taken · penalties ${f1(a('sm', 'pty'))} for ${f1(a('sm', 'ptyyds'))} yards (opponents ${f1(a('so', 'pty'))}) · time of possession ${f1(a('sm', 'top'))} min · yards per rush ${f1(rt('sm', 'ruavg'))} (allows ${f1(rt('so', 'ruavg'))}), per pass ${f1(rt('sm', 'pavg'))} (allows ${f1(rt('so', 'pavg'))})`);
         // ---- (1.26) turnovers split: interceptions and fumbles, and the recoveries — a lost fumble is the box's turnovers less the
         // interceptions thrown; a side's `fr` counts every recovery it made, its own fumbles included; at an even split of loose balls
         // each side would keep half of every fumble. Box only.
@@ -6844,8 +6909,9 @@
           const P = new Map(), team = []; // per game: the team's targets, catches, carries
           gs.forEach((g, gi) => {
             const all = (g.full.playerBoxScores || []).filter(b => b.teamId === tid);
+            const snaps = all.some(b => firstNum(statMap(b.advancedStatValues).osnp) > 0);
             const D = sum(all.filter(b => posOf(b) === 'QB').map(b => { const m = statMap(b.statValues), c = parseStat(m['c/att']); return (c && c[1] != null ? c[1] : 0) + (firstNum(m.sack) || 0); })); // (1.26) the team's dropbacks: its quarterbacks' throws and sacks taken
-            const rows = all.map(b => { const m = statMap(b.statValues), a = statMap(b.advancedStatValues); return { b, tgt: firstNum(m.tgt), rec: firstNum(m.rec), car: firstNum(m.car), reyds: firstNum(m.reyds), ruyds: firstNum(m.ruyds), rout: firstNum(a.rout) }; }).filter(r => r.tgt || r.rec || r.car);
+            const rows = all.map(b => { const m = statMap(b.statValues), a = statMap(b.advancedStatValues); return { b, tgt: firstNum(m.tgt), rec: firstNum(m.rec), car: firstNum(m.car), reyds: firstNum(m.reyds), ruyds: firstNum(m.ruyds), rout: firstNum(a.rout), on: appeared(b) && (firstNum(a.osnp) > 0 || !snaps) }; }).filter(r => r.tgt || r.rec || r.car || r.on); // (NEXT, told C: "in the games he played" — a game with no touch is one of them: his snaps say so in the NFL, his row in college)
             const t = { tgt: sum(rows.map(r => r.tgt || 0)), rec: sum(rows.map(r => r.rec || 0)), car: sum(rows.map(r => r.car || 0)) }; team.push(t);
             for (const r of rows) {
               const id = pidOf(r.b), e = P.get(id) || { id, name: nameOf(r.b.player), pos: posOf(r.b), gp: 0, tgt: 0, rec: 0, car: 0, reyds: 0, ruyds: 0, reN: 0, ruN: 0, T: 0, R: 0, C: 0, t2: 0, T2: 0, rout: 0, Dp: 0, tR: 0 };
@@ -6858,6 +6924,7 @@
           });
           const T = sum(team.map(t => t.tgt)), R = sum(team.map(t => t.rec)), C = sum(team.map(t => t.car)), useT = T > 0;
           // (1.26) college (no targets in the box): the targets from the play-by-play of 3+ games — each game's `ply` on this side
+          const plyBox = new Map(useT ? [] : Object.entries(d.extra?.pbp || {}).filter(([, sm]) => sm?.x && (sm.a === tid || sm.h === tid)).map(([id, sm]) => [sm.x[sm.a === tid ? 'a' : 'h']?.ply, (d.deep?.[id]?.playerBoxScores || []).filter(b => b.teamId === tid && appeared(b))]));
           const plyG = useT ? [] : Object.values(d.extra?.pbp || {}).filter(sm => sm?.x && pbpV(sm) >= 1 && (sm.a === tid || sm.h === tid)).map(sm => sm.x[sm.a === tid ? 'a' : 'h']?.ply).filter(o => o && Object.keys(o).length);
           const usePly = plyG.length >= 3 && sum(plyG.map(o => sum(Object.values(o).map(u => +u[0] || 0)))) / plyG.length >= 10; // (a feed of Real's top plays only — a signed-out tab — holds a few targets a game: the catches then)
           let recv, shareOf, perG, recWord;
@@ -6865,6 +6932,7 @@
             const Q = new Map(); let TT = 0;
             for (const o of plyG) {
               const tg = sum(Object.values(o).map(u => +u[0] || 0)); TT += tg;
+              for (const b of plyBox.get(o) || []) { const id = String(pidOf(b)); if (+o[id]?.[0] > 0 || !plyG.some(z => +z[id]?.[0] > 0)) continue; const e = Q.get(id) || { id: +id || id, name: nmOf[id] || `player ${id}`, pos: psOf[id] || '', gp: 0, tgt: 0, rec: 0, yds: 0, T: 0 }; e.gp++; e.T += tg; Q.set(id, e); } // (NEXT, told C: a game he played without a target)
               for (const [id, u] of Object.entries(o)) { if (!(+u[0] > 0)) continue; const e = Q.get(id) || { id: +id || id, name: nmOf[id] || `player ${id}`, pos: psOf[id] || '', gp: 0, tgt: 0, rec: 0, yds: 0, T: 0 }; e.gp++; e.tgt += +u[0] || 0; e.rec += +u[1] || 0; e.yds += +u[2] || 0; e.T += tg; Q.set(id, e); }
             }
             recv = [...Q.values()].sort((x, y) => y.tgt / y.T - x.tgt / x.T).slice(0, 6); shareOf = e => e.tgt / e.T; perG = TT / plyG.length; recWord = 'targets';
@@ -7058,7 +7126,8 @@
       for (const tid of d.teamIds) {
         const gs = G[tid].filter(g => v1(g.sm, 'sog') != null); if (gs.length < 2) continue;
         const n = gs.length, a = (map, lab) => avg(gs.map(g => v1(g[map], lab) || 0)), sf = a('sm', 'sog'), sa = a('so', 'sog'), bf = a('sm', 'blks'), ba = a('so', 'blks');
-        HK.push(`${tk(tid)} (last ${n}): shots on goal ${f1(sf)} for, ${f1(sa)} against (${Math.round((100 * sf) / (sf + sa))}% of the shots) · attempts that got blocked ${f1(ba)} of its own, ${f1(bf)} of the opponents' (shot attempts incl. blocks: ${Math.round((100 * (sf + ba)) / (sf + ba + sa + bf))}%) · faceoffs ${f1(a('sm', 'fo%'))}% · power plays ${f1(a('sm', 'ppo'))} a game at ${f1(a('sm', 'pp%'))}%, short-handed ${f1(a('so', 'ppo'))} times a game, killing ${f1(100 - a('so', 'pp%'))}% · penalty minutes ${f1(a('sm', 'pim'))} (opponents ${f1(a('so', 'pim'))}) · hits ${f1(a('sm', 'hits'))} · giveaways ${f1(a('sm', 'gva'))}, takeaways ${f1(a('sm', 'tka'))} · goals per shot ${pct(avg(gs.map(g => g.us)), sf)} for, ${pct(avg(gs.map(g => g.them)), sa)} against`);
+        const rt = (map, lab) => rateOver(sport, lab, gs.map(g => [g.full, map === 'sm' ? tid : g.opp.teamId])) ?? a(map, lab); // (NEXT, told C: counted over the games, never the games' percentages averaged; and a shoot-out's goal is no goal on a shot)
+        HK.push(`${tk(tid)} (last ${n}): shots on goal ${f1(sf)} for, ${f1(sa)} against (${Math.round((100 * sf) / (sf + sa))}% of the shots) · attempts that got blocked ${f1(ba)} of its own, ${f1(bf)} of the opponents' (shot attempts incl. blocks: ${Math.round((100 * (sf + ba)) / (sf + ba + sa + bf))}%) · faceoffs ${f1(rt('sm', 'fo%'))}% · power plays ${f1(a('sm', 'ppo'))} a game at ${f1(rt('sm', 'pp%'))}%, short-handed ${f1(a('so', 'ppo'))} times a game, killing ${f1(100 - rt('so', 'pp%'))}% · penalty minutes ${f1(a('sm', 'pim'))} (opponents ${f1(a('so', 'pim'))}) · hits ${f1(a('sm', 'hits'))} · giveaways ${f1(a('sm', 'gva'))}, takeaways ${f1(a('sm', 'tka'))} · goals per shot ${pct(avg(gs.map(g => g.us - soGoal(g.full, g.us, g.them))), sf)} for, ${pct(avg(gs.map(g => g.them - soGoal(g.full, g.them, g.us))), sa)} against`);
         // ---- who has been in net, and how rested
         const starts = G[tid].filter(g => boxReal(g.full?.gameBoxScore?.teamBoxScores)).map(g => { const gl = startGoalie(g.full, tid); return gl ? { g, name: nameOf(gl.b.player), sv: gl.sv, most: nameOf(goalieRows(g.full, tid)[0]?.b?.player) || nameOf(gl.b.player) } : null; }).filter(Boolean); // (1.26: the shared picker — 1.50: the starter of a game two goalies played, never the one who relieved him; review: Real's all-zero box is no start, and the back-to-back hint names who played the most minutes that night — `most`: the rest question)
         if (starts.length) { const dy = s => Math.round((when - s.g.at) / 864e5), who = {}; for (const s of starts) (who[s.name] ||= []).push(s);
@@ -10854,7 +10923,7 @@
             const xi = new Set(xiIds(g));
             for (const b of g.full.playerBoxScores || []) {
               if (b.teamId !== tid || !appeared(b)) continue;
-              const m = statMap(b.statValues), cc = firstNum(m.cc), mins = minsOf(b, m), role = pRole(b); if (cc == null || !(mins > 0)) continue;
+              const m = statMap(b.statValues), mins = minsOf(b, m), role = pRole(b), cc = firstNum(m.cc) ?? (role === 'G' ? null : 0); if (cc == null || !(mins > 0)) continue; // (NEXT, told C: Real leaves the column out when he created none — the match counts)
               T += cc; if (R[role] != null) R[role] += cc;
               const id = String(pidOf(b)), e = P.get(id) || { id, p: b.player, role, st: { n: 0, M: 0, cc: 0, k1: 0, k2: 0 }, bn: { n: 0, M: 0, cc: 0 }, bcc: 0, xa: 0, M: 0, cc: 0 };
               const w = xi.has(id) ? e.st : e.bn; w.n++; w.M += Math.min(mins, 95); w.cc += cc; if (xi.has(id)) { if (cc >= 1) e.st.k1++; if (cc >= 2) e.st.k2++; }
@@ -10912,12 +10981,12 @@
           if (gs.length < 4) continue;
           const P = new Map();
           for (const g of gs) {
-            const xi = new Set(xiIds(g));
+            const xi = new Set(xiIds(g)), ccOn = (g.full.playerBoxScores || []).some(b => firstNum(statMap(b.statValues).cc) != null); // (NEXT, told C: a match whose box has the column — who has none of it created none)
             for (const b of g.full.playerBoxScores || []) {
               if (b.teamId !== tid || !appeared(b) || pRole(b) === 'G') continue;
               const m = statMap(b.statValues), mins = minsOf(b, m); if (!(mins > 0)) continue;
               const id = String(pidOf(b)), e = P.get(id) || { id, p: b.player, role: pRole(b), S: [], B: [] };
-              (xi.has(id) ? e.S : e.B).push({ m: Math.min(mins, 95), v: K.map(([l]) => firstNum(m[l])) }); P.set(id, e);
+              (xi.has(id) ? e.S : e.B).push({ m: Math.min(mins, 95), v: K.map(([l]) => firstNum(m[l]) ?? (l === 'cc' && ccOn ? 0 : null)) }); P.set(id, e);
             }
           }
           const top = [...P.values()].filter(e => e.S.length >= 3).sort((a, b) => sum(b.S.map(x => x.m)) - sum(a.S.map(x => x.m))).slice(0, 10);
@@ -10958,7 +11027,8 @@
       sec('RB SHARE WHEN TRAILING', () => {
         const out = [];
         for (const tid of d.teamIds) {
-          const gs = G[tid].slice(0, 10).map(g => { const rows = (g.full?.playerBoxScores || []).filter(b => b.teamId === tid && appeared(b)), car = new Map(); let tot = 0; for (const b of rows) { const c = firstNum(statMap(b.statValues).car) || 0; if (!c || /^QB$/i.test(String(b.position || b.player?.position || ''))) continue; car.set(String(pidOf(b)), { c, name: pname(b.player) }); tot += c; } return { g, car, tot, mg: g.us - g.them }; }).filter(x => x.tot > 0);
+          const gs = G[tid].slice(0, 10).map(g => { const rows = (g.full?.playerBoxScores || []).filter(b => b.teamId === tid && appeared(b)), snaps = rows.some(b => firstNum(statMap(b.advancedStatValues).osnp) > 0), car = new Map(); let tot = 0; for (const b of rows) { // (NEXT, told C: a game he played with no carry is one of his)
+            const c = firstNum(statMap(b.statValues).car) || 0; if ((!c && snaps && !(firstNum(statMap(b.advancedStatValues).osnp) > 0)) || /^QB$/i.test(String(b.position || b.player?.position || ''))) continue; car.set(String(pidOf(b)), { c, name: pname(b.player) }); tot += c; } return { g, car, tot, mg: g.us - g.them }; }).filter(x => x.tot > 0);
           if (gs.length < 4) continue;
           const by = new Map(); for (const x of gs) for (const [id, v] of x.car) { const e = by.get(id) || { name: v.name, n: 0, c: 0 }; e.n++; e.c += v.c; by.set(id, e); }
           const backs = [...by.entries()].sort((a, b) => b[1].c - a[1].c).slice(0, 2).filter(([, e]) => e.n >= 3);
@@ -11245,7 +11315,7 @@
     for (const f of d.feeds || []) for (const b of f?.playerBoxScores || []) { addTeam(b.homeTeam); addTeam(b.awayTeam); }
     const tk = id => (teams[id] ? (solo ? teams[id].name || teams[id].key : teams[id].key || teams[id].name) : `team ${id}`);
     const tn = id => (teams[id] ? `${teams[id].name || ''}${teams[id].key && !solo ? ` (${teams[id].key})` : ''}` : `team ${id}`);
-    const sv = list => (list || []).filter(s => s && s.value !== null && s.value !== undefined && s.value !== '').map(s => `${s.label} ${s.value}`).join(', ');
+    const noShots = list => sport === 'golf' && (list || []).some(q => q && q.label === 'gir%' && String(q.value) === 'NaN'), sv = list => { const no = noShots(list); return (list || []).filter(s => s && s.value !== null && s.value !== undefined && s.value !== '' && !(no && /%$|^(davg|fopm|maxd|sg)/.test(s.label))).map(s => `${s.label} ${s.value}`).join(', '); }; // (NEXT, told C: a golf event Real kept no shots for has NaN and 0 in every one of these)
     const periodsLine = (periods, a, h) => (periods || []).filter(p => p.awayTeamScore != null || p.homeTeamScore != null).map(p => `${partName(p.label, sport)} ${p.awayTeamScore ?? '-'}-${p.homeTeamScore ?? '-'}`).join(' · ') + (periods?.length ? ` (${tk(a)}-${tk(h)})` : '');
     const L = [];
     const when = new Date(game.dateTime);
@@ -11392,9 +11462,10 @@
         if (!s || (sport === 'golf')) continue;
         if (!((+s.wins || 0) + (+s.losses || 0) + (+s.ties || 0) > 0)) continue; // (1.63.4, an NBA Cup game watched: Real's comparison all zeros — "0-0 … streak undefined" beside records of 20-5 and 16-8: a row with no games is no record)
         const parts = [`${side} ${tk(s.teamId)}: ${s.wins}-${s.losses}${s.ties ? '-' + s.ties : ''}`], stk = s.streakDescription || s.streak;
-        if (!solo) parts.push(`home ${s.homeWins}-${s.homeLosses}`, `away ${s.awayWins}-${s.awayLosses}`, `last10 ${s.lastTenWins}-${s.lastTenLosses}`, ...(stk != null && stk !== '' ? [`streak ${stk}`] : []), ...(s.conferenceRank != null ? [`conf rank ${s.conferenceRank}${(cn => (cn ? ` (${cn})` : ''))(confName(s, side))}`] : []), ...(s.divisionRank != null ? [`div rank ${s.divisionRank}`] : []), ...(s.gamesBack != null && s.gamesBack !== '' ? [`GB ${s.gamesBack}`] : []));
+        const drw = t => (+t > 0 ? `-${t}` : ''); // (NEXT, told C: football's "last ten" is Real's last five; and soccer's draws, as its record has them)
+        if (!solo) parts.push(`home ${s.homeWins}-${s.homeLosses}${drw(s.homeTies)}`, `away ${s.awayWins}-${s.awayLosses}${drw(s.awayTies)}`, `last${lastOf(s.lastTenWins, s.lastTenLosses, s.lastTenTies, (+s.wins || 0) + (+s.losses || 0) + (+s.ties || 0))} ${s.lastTenWins}-${s.lastTenLosses}${drw(s.lastTenTies)}`, ...(stk != null && stk !== '' ? [`streak ${stk}`] : []), ...(s.conferenceRank != null ? [`conf rank ${s.conferenceRank}${(cn => (cn ? ` (${cn})` : ''))(confName(s, side))}`] : []), ...(s.divisionRank != null ? [`div rank ${s.divisionRank}`] : []), ...(s.gamesBack != null && s.gamesBack !== '' ? [`GB ${s.gamesBack}`] : []));
         if (s.pointsPerGameFor) parts.push(`PPG ${s.pointsPerGameFor} / allowed ${s.pointsPerGameAgainst}`);
-        if (s.statValues?.length) parts.push(sv(s.statValues));
+        if (s.statValues?.length) parts.push(sv(s.statValues.filter(q => !((sport === 'ncaaf' && q.label === 'orz%' && !(+q.value > 0)) || (sport === 'ncaam' && q.label === 'pf' && +q.value < 5))).map(q => (sport === 'ncaaf' && /^o[34]d%$/.test(q.label) && +q.value > 100 ? { ...q, value: (+q.value / 100).toFixed(1) } : q)))); // (NEXT, told C: Real sends college football's third and fourth downs allowed times a hundred — "3583.8" is 35.8% —, its red zone allowed as 0, always, and a men's college side's fouls as 1.0 a game — its boxes 16 to 20)
         L.push(parts.join(' | '));
       }
       if (L.length === head0 + 1) L.pop(); // (no row: no heading)
@@ -11463,23 +11534,34 @@
         const groups = (Array.isArray(cats) ? [['Season', cats]] : Object.entries(cats)).filter(([, l]) => (l || []).length); // (1.26: a UFC debutant's page has no numbers — no empty line)
         // (1.64.4, Stonehill @ LSU: "ofg% .0 (#1), o3fg% .0 (#1)" for both sides — a percentage Real has as 0 is one it doesn't keep: left out)
         const pct0 = q => /%|pct/i.test(String(q?.label || '')) && Number(String(q?.value ?? '').replace(/[^\d.\-]/g, '') || NaN) === 0;
-        if (groups.length) L.push(`${tk(tid)} ${groups.map(([c, l]) => `${c.toLowerCase()}: ` + (l || []).filter(q => !pct0(q)).map(q => `${q.label} ${q.value}${q.rank ? ` (#${q.rank})` : ''}`).join(', ')).join(' · ')}`);
+        if (groups.length) L.push(`${tk(tid)} ${groups.map(([c, l]) => `${c.toLowerCase()}: ` + (l || []).filter(q => !pct0(q) && !(sport === 'ufc' && q.label === 'TD Acc')).map(q => `${q.label} ${q.value}${q.rank ? ` (#${q.rank})` : ''}`).join(', ')).join(' · ')}`);
       }
       // (1.64.5, the helper's STO @ LSU file: "+10 vs STO" in play — tonight's margin so far among the recent differentials: Real's page of tonight's game, left out)
       const here = (() => { try { return realGamePath(`${sport}:${game.id}`); } catch { return null; } })(), diff = (f.diffData?.data?.[0]?.data || []).filter(x => !(here && x && x.path === here));
       if (diff?.length) L.push(`${tk(tid)} recent point differentials: ` + diff.map(x => `${x.displayValue ?? x.value} ${x.primaryLabel || ''} ${x.subLabel || ''}`.replace(/\s+/g, ' ').trim()).join(', '));
     });
-    const stretch = (j, t) => (j && j.averageStats && !/·\s*0 games/.test(j.firstSectionTitle || '') ? `${t} — ${String(j.firstSectionTitle || '').replace(/^Averages\s*·\s*/, '')}: ${j.averageStats.filter(q => q.value !== '-' && q.value != null).map(q => `${q.label} ${q.value}`).join(', ')}` : null);
+    const stretch = (j, t, sides = null) => (j && j.averageStats && !/·\s*0 games/.test(j.firstSectionTitle || '') ? `${t} — ${String(j.firstSectionTitle || '').replace(/^Averages\s*·\s*/, '')}: ${splitVals(j, sport, sides).map(([l, v]) => `${l} ${v}`).join(', ')}` : null);
     const ts = d.teamSplits || {};
-    const tsl = [stretch(ts.awayRoad, `${tk(A)} on the road`), stretch(ts.homeHome, `${tk(H)} at home`), stretch(ts.awayL10, `${tk(A)} last 10`), stretch(ts.homeL10, `${tk(H)} last 10`)].filter(Boolean);
+    const splitOf = (tid, home) => { const out = []; for (const x of (d.teamData?.[d.teamIds.indexOf(tid) * 3 + 1]?.games || []).filter(x => isEnded(x) && x.id !== game.id && (home == null || (x.homeTeamId === tid) === home)).sort((a, b) => new Date(b.dateTime) - new Date(a.dateTime))) { if (!d.deep?.[x.id]) break; out.push([d.deep[x.id], tid]); } return out; }; // (NEXT, told C: a side's newest games of a split, as far as they were read in full)
+    const tsl = [stretch(ts.awayRoad, `${tk(A)} on the road`, splitOf(A, false)), stretch(ts.homeHome, `${tk(H)} at home`, splitOf(H, true)), stretch(ts.awayL10, `${tk(A)} last 10`, splitOf(A)), stretch(ts.homeL10, `${tk(H)} last 10`, splitOf(H))].filter(Boolean);
     if (tsl.length) L.push('\n# TEAM SPLITS\n' + tsl.join('\n'));
 
     // ---------- defense vs position: what opponents' players at each position did against each team (recent games)
     yield;
     if (!solo) {
       const dvpLines = [];
+      // (NEXT, told C) what one position's rows say of a column, a game: a rate from what it is a rate of; the longest, the game's longest; innings in
+      // thirds and time in seconds; else the rows added up. College baseball's extra bases, total bases, steals and men left are no columns: always 0
+      const nilB = new Set(sport === 'ncaabb' ? ['xbh', 'lob', 'tb', 'sb'].filter(l => !Object.values(d.deep || {}).some(f => (f?.playerBoxScores || []).some(b => firstNum(statMap(b.statValues)[l]) > 0))) : []);
+      const posVal = (rows, l, v, n) => {
+        const maps = rows.map(([, b]) => statMap(b.statValues)), r = rowsRate(l, maps); if (r != null) return r.toFixed(l === 'era' ? 2 : 1);
+        if (l === 'lng' || l === 'lng 2') { const top = {}; for (const [g, b] of rows) { const x = firstNum((b.statValues || []).filter(q => q.label === 'lng')[l === 'lng' ? 0 : 1]?.value); if (x != null) top[g] = Math.max(top[g] ?? x, x); } return (Object.values(top).reduce((a, x) => a + x, 0) / n).toFixed(1); }
+        if (l === 'ip') return (maps.reduce((a, m) => a + (outsOf(m.ip) || 0), 0) / 3 / n).toFixed(1);
+        if (l === 'toi') return (maps.reduce((a, m) => a + (toMin(m.toi) || 0), 0) / n).toFixed(1);
+        return (v / n).toFixed(1);
+      };
       for (const tid of d.teamIds) {
-        const agg = {}; let n = 0;
+        const agg = {}, by = {}; let n = 0;
         for (const full of Object.values(d.deep || {})) {
           const rows = full.playerBoxScores || [];
           if (!rows.some(b => b.teamId === tid)) continue;
@@ -11488,18 +11570,19 @@
           n++;
           for (const b of opp) {
             const pos = String(b.player?.position || b.position || '?').toUpperCase().replace(/[^A-Z]/g, '') || '?';
-            const bucket = (agg[pos] ||= {});
+            const bucket = (agg[pos] ||= {}); (by[pos] ||= []).push([n, b]); let lg = 0; // (NEXT, told C: the rows kept, so a rate is counted from what it is a rate of — it was added up over them)
             for (const q of b.statValues || []) {
               if (/%|\+\/-|^min|pct|rating|value/i.test(q.label)) continue;
               let v = q.value;
               if (typeof v === 'string') v = v.includes('/') ? +v.split('/')[0] : parseFloat(v);
-              if (Number.isFinite(v)) bucket[q.label] = (bucket[q.label] || 0) + v;
+              const l = q.label === 'lng' && lg++ ? 'lng 2' : q.label; // (a back's second long is his longest catch)
+              if (Number.isFinite(v)) bucket[l] = (bucket[l] || 0) + v;
             }
           }
         }
         if (!n) continue;
         const parts = Object.entries(agg).sort((x, y) => Object.values(y[1]).reduce((s, v) => s + v, 0) - Object.values(x[1]).reduce((s, v) => s + v, 0)).slice(0, 8)
-          .map(([pos, st2]) => `${pos}: ` + Object.entries(st2).slice(0, sport === 'nfl' || sport === 'ncaaf' ? 14 : 9).map(([l, v]) => `${l} ${(v / n).toFixed(1)}`).join(', ')); // (1.26: football keeps 14 labels a position — 9 cut the QB's rushing TDs, sacks and lost fumbles, and the RB's targets)
+          .map(([pos, st2]) => `${sport === 'mlb' || sport === 'ncaabb' ? pos.replace(/^B$/, '1B/2B/3B') : pos}: ` + Object.entries(st2).filter(([l]) => !nilB.has(l)).slice(0, sport === 'nfl' || sport === 'ncaaf' ? ('lng 2' in st2 ? 15 : 14) : 9).map(([l, v]) => `${l} ${posVal(by[pos], l, v, n)}`).join(', ')); // (1.26: football keeps 14 labels a position — 9 cut the QB's rushing TDs, sacks and lost fumbles, and the RB's targets)
         dvpLines.push(`${tk(tid)} defense, last ${n} games — allowed per game to each opposing position (x/y stats count the made ones):\n  ` + parts.join('\n  '));
       }
       if (dvpLines.length) L.push('\n# DEFENSE VS POSITION\n' + dvpLines.join('\n'));
@@ -11528,19 +11611,19 @@
     // (1.64.5, the helper's CAMP @ DUKE file: "pot 0.0, pip 0.0, fbp 0.0, scp 0.0" — college boxes carry those columns as 0 in every game,
     //  and TEAM BOX AVERAGES' key told the reading "pip = points in the paint". A column of those four that is 0 in every box read, both
     //  sides', is left out — there, its key, and each game's team line under TEAM — LAST N)
-    const nil0 = new Set(/^(nba|wnba|ncaam|ncaaw)$/.test(sport) ? ['pot', 'pip', 'fbp', 'scp'].filter(l => { let seen = 0; for (const full of Object.values(d.deep || {})) for (const t of full?.gameBoxScore?.teamBoxScores || []) for (const q of t.statValues || []) if (q.label === l) { seen++; if (parseFloat(q.value) !== 0) return false; } return seen > 0; }) : []);
+    const nil0 = new Set(/^(nba|wnba|ncaam|ncaaw)$/.test(sport) ? ['pot', 'pip', 'fbp', 'scp'].filter(l => { let seen = 0; for (const full of Object.values(d.deep || {})) for (const t of full?.gameBoxScore?.teamBoxScores || []) for (const q of t.statValues || []) if (q.label === l) { seen++; if (parseFloat(q.value) !== 0) return false; } return seen > 0; }) : sport === 'ncaabb' && !Object.values(d.deep || {}).some(f => (f?.gameBoxScore?.teamBoxScores || []).some(t => firstNum(statMap(t.statValues).lob) > 0)) ? ['lob'] : []); // (NEXT, told C: college baseball's boxes send 0 left on base, always)
     // ---------- team box averages over the recent games read in full: what each side does and allows per game
     {
       const parseV = v => { const t = String(v ?? '').trim(); let m; if ((m = /^(-?[\d.]+)\s*\/\s*(-?[\d.]+)$/.exec(t))) return [+m[1], +m[2]]; if ((m = /^(\d+):(\d{2})$/.exec(t))) return [+m[1] * 60 + +m[2]]; const x = parseFloat(t); return Number.isFinite(x) ? [x] : null; };
       const fmtV = (lab, arr, n, clock) => (arr.length === 2 ? `${(arr[0] / n).toFixed(1)}/${(arr[1] / n).toFixed(1)}` : clock ? `${Math.floor(arr[0] / n / 60)}:${String(Math.round((arr[0] / n) % 60)).padStart(2, '0')}` : (arr[0] / n).toFixed(/%|pct|avg|xg|xa/i.test(lab) ? 2 : 1));
       const box = [];
       for (const tid of d.teamIds) {
-        const us = {}, them = {}; let n = 0; const clock = new Set(), tds = [0, 0, 0];
+        const us = {}, them = {}, sides = [[], []]; let n = 0; const clock = new Set(), tds = [0, 0, 0];
         for (const full of Object.values(d.deep || {})) {
           const tb = full?.gameBoxScore?.teamBoxScores || [];
           const mine = tb.find(t => t.teamId === tid), opp = tb.find(t => t.teamId !== tid);
           if (!mine || !mine.statValues?.length) continue;
-          n++;
+          n++; sides[0].push([full, tid]); sides[1].push([full, opp?.teamId]);
           if ((sport === 'nfl' || sport === 'ncaaf') && opp) { const f = footballTds(full.playerBoxScores, tb, mine.teamId), a = footballTds(full.playerBoxScores, tb, opp.teamId); if (f != null && a != null) { tds[0] += f; tds[1] += a; tds[2]++; } }
           for (const [src, acc] of [[mine, us], [opp, them]]) for (const q of src?.statValues || []) {
             const v = parseV(q.value); if (!v || nil0.has(q.label)) continue;
@@ -11549,7 +11632,7 @@
           }
         }
         if (n < 2) continue;
-        const line = (acc, k) => Object.entries(acc).map(([l, a]) => `${l} ${fmtV(l, a, n, clock.has(l))}`).concat(tds[2] >= 2 ? [`touchdowns ${(tds[k] / tds[2]).toFixed(1)}`] : []).join(', ');
+        const line = (acc, k) => Object.entries(acc).map(([l, a]) => `${l} ${(r => (r == null ? fmtV(l, a, n, clock.has(l)) : r.toFixed(2)))(rateOver(sport, l, sides[k]))}`) /* (NEXT, told C: a percentage counted over the games, never the games' own averaged) */.concat(tds[2] >= 2 ? [`touchdowns ${(tds[k] / tds[2]).toFixed(1)}`] : []).join(', ');
         box.push(`${tk(tid)} — avg over last ${n} games: ${line(us, 0)}\n  opponents vs ${tk(tid)}: ${line(them, 1)}`);
       }
       const KEY = { soccer: 'cor = corners, yellow/red = cards, sot = shots on target, xG = expected goals, tkl = tackles, pos = possession', nhl: 'sog = shots on goal, pim = penalty minutes, blks = blocked shots, gva/tka = giveaways/takeaways, fo% = faceoffs won', nfl: 'yds = total yards, ruyds/pyds = rushing/passing yards, fd = first downs, to = turnovers it gave away, pty = penalties, top = time of possession; sack / int / tfl / pd / qbh / ff / fr = what its DEFENCE did; td = DEFENSIVE touchdowns only — "touchdowns" at the end of each line is every touchdown the team scored', ncaaf: 'yds = total yards, ruyds/pyds = rushing/passing yards, fd = first downs, to = turnovers it gave away, pty = penalties; sack / int / tfl / pd / qbh / ff / fr = what its DEFENCE did; td = DEFENSIVE touchdowns only — "touchdowns" at the end of each line is every touchdown the team scored' };
@@ -11656,7 +11739,7 @@
         const soc = sport === 'soccer';
         const wlt = (w, l, t) => (soc ? `${w}-${t}-${l}` : `${w}-${l}${t ? '-' + t : ''}`); // soccer reads W-D-L
         const l10 = r => (Array.isArray(r.l10) ? wlt(...r.l10) : r.l10);
-        const rec = r => `${wlt(r.w, r.l, r.t)}${r.pts != null && (soc || sport === 'nhl') ? ` · ${r.pts} pts` : r.pct != null && +r.pct ? ` (${r.pct})` : ''}${r.gb != null && +r.gb ? ` · GB ${r.gb}` : ''}${r.l10 ? ` · L10 ${l10(r)}` : ''}${r.st ? ` · ${r.st}` : ''}${r.gd != null ? ` · GD ${r.gd}` : ''}`;
+        const rec = r => `${wlt(r.w, r.l, r.t)}${r.pts != null && (soc || sport === 'nhl') ? ` · ${r.pts} pts` : r.pct != null && +r.pct ? ` (${r.pct})` : ''}${r.gb != null && +r.gb ? ` · GB ${r.gb}` : ''}${r.l10 ? ` · L${Array.isArray(r.l10) ? lastOf(...r.l10, r.w + r.l + r.t) : 10} ${l10(r)}` : ''}${r.st ? ` · ${r.st}` : ''}${r.gd != null ? ` · GD ${r.gd}` : ''}`;
         const SL = [];
         for (const cid of order) {
           const t = ST.tables[cid], ours = t.rows.filter(r => d.teamIds.includes(r.id));
@@ -11927,7 +12010,7 @@
             if (r10.length < 5) return;
             const S10 = r10.reduce((a, r) => a + r.sog, 0), T10 = r10.reduce((a, r) => a + r.toi, 0), rate10 = (60 * S10) / T10;
             const stl = (st => (Array.isArray(st) ? st : Object.values(st || {}).flat()).filter(Boolean))(d.feeds?.[i]?.statsInfo?.stats), q = k => stl.find(x => String(x.label || '').toLowerCase() === k)?.value;
-            const sRate = (60 * (firstNum(q('sog')) || 0)) / (toMin(q('toi')) || NaN); // (Real's season line, unconfirmed for hockey: used only when it reads as a sane rate)
+            const sRate = (60 * (firstNum(q('sog')) || 0)) / ((toMin(q('toi')) || NaN) * (firstNum(q('g')) || NaN)); // (NEXT, told C: Real's season line gives his shots in all, his games and his ice time A GAME — divided by one game's minutes every rate came out past the sane bound and was thrown away)
             let rS, sw;
             if (Number.isFinite(sRate) && sRate >= 0.5 && sRate <= 25) { rS = sRate; sw = 'season'; }
             else if (rows.length > 10) { rS = (60 * rows.reduce((a, r) => a + r.sog, 0)) / rows.reduce((a, r) => a + r.toi, 0); sw = `his ${rows.length} logged games`; }
@@ -12017,7 +12100,7 @@
             if (me && op) {
               const mm = statMap(me.statValues), om = statMap(op.statValues), ppo = firstNum(mm.ppo) || 0, oppo = firstNum(om.ppo) || 0, r = resOf(x, tid);
               s.ppo += ppo; s.ppg += Math.round(((firstNum(mm['pp%']) || 0) * ppo) / 100); s.oppo += oppo; s.oppg += Math.round(((firstNum(om['pp%']) || 0) * oppo) / 100);
-              s.sog += firstNum(mm.sog) || 0; s.osog += firstNum(om.sog) || 0; s.gf += r.us; s.ga += r.them; n++;
+              s.sog += firstNum(mm.sog) || 0; s.osog += firstNum(om.sog) || 0; s.gf += r.us - soGoal(full, r.us, r.them); s.ga += r.them - soGoal(full, r.them, r.us); n++; // (NEXT, told C)
             }
           }
           const gl = Object.values(gz).sort((a, b) => b.starts - a.starts).map(r => `${r.name} ${r.starts} start${r.starts > 1 ? 's' : ''}, save ${r.sh ? (r.sv / r.sh).toFixed(3).replace(/^0/, '') : '-'}, ${((r.sh - r.sv) / r.starts).toFixed(2)} goals against/start${r.b2b ? `, ${r.b2b} on back-to-backs` : ''}, last start ${r.last}`);
@@ -12529,13 +12612,20 @@
           if (Math.abs(z) >= 1) line += ` · last game was ${z > 0 ? 'well above' : 'well below'} the norm → expect ${z > 0 ? 'some drop-off' : 'a bounce back'} toward ~${m.toFixed(1)}`;
         }
         const val = {}, att = {}, order = [];
-        for (const b of games) for (const q of b.statValues || []) {
+        const maps = games.map(b => statMap(b.statValues)), TRY = { reavg: 'rec', ruavg: 'car', pavg: 'c/att', rtg: 'c/att', eff: 'c/att', avg: 'punt' };
+        for (const b of games) { let lg = 0; for (const q of b.statValues || []) {
           if (/%|rating|value|\+\/-/i.test(q.label) || /:/.test(String(q.value))) continue;
-          const v = parseStat(q.value); if (!v) continue;
+          const v = parseStat(q.value); if (!v || q.label === 'era' || q.label === 'pip') continue; // (NEXT, told C: a pitcher's ERA on a game's row is his season's as it stood)
+          if (q.label === 'lng' && lg++) continue; // (a back's second long is his longest catch, another number)
+          if (q.label === 'p-st') { (att[q.label] ||= []).push(v[0]); continue; } // (pitches and strikes: the pitches)
           if (!val[q.label]) order.push(q.label);
           (val[q.label] ||= []).push(v[0]); if (v.length === 2) (att[q.label] ||= []).push(v[1]);
-        }
-        const rng = order.filter(l => avgOf(val[l]) >= 0.3).slice(0, 7).map(l => `${l}${att[l] ? ' made' : ''} ${Math.min(...val[l])}–${Math.max(...val[l])} (avg ${avgOf(val[l]).toFixed(1)})`);
+        } }
+        // (NEXT, told C) a rate: its low and high over the games he had a try in, its average from what it is a rate of; a column Real leaves out at 0: 0
+        const rate = {}; for (const [l, t] of Object.entries(TRY)) if (val[l]) { const on = maps.filter(m => l in m && (t === 'c/att' ? (parseStat(m[t]) || [])[1] : firstNum(m[t])) > 0).map(m => firstNum(m[l])).filter(v => v != null); if (on.length && (rate[l] = rowsRate(l, maps)) != null) val[l] = on; }
+        if (val.ip) rate.ip = maps.reduce((a, m) => a + (outsOf(m.ip) || 0), 0) / 3 / val.ip.length; // (5.2 is five and two thirds)
+        for (const l of NIL_COLS[sport] || []) if (val[l]) while (val[l].length < games.length) val[l].push(0);
+        const rng = order.filter(l => avgOf(val[l]) >= 0.3).slice(0, 7).map(l => `${l}${att[l] ? ' made' : ''} ${Math.min(...val[l])}–${Math.max(...val[l])} (avg ${(rate[l] ?? avgOf(val[l])).toFixed(1)})`);
         const at = Object.keys(att).filter(l => avgOf(att[l]) >= 0.5).map(l => `${l} ${avgOf(att[l]).toFixed(1)} (${Math.min(...att[l])}–${Math.max(...att[l])})`);
         line += `\n  last ${games.length} games, low–high (avg): ${rng.join(', ')}${at.length ? ` · attempts per game: ${at.join(', ')}` : ''}`;
         const bd = {}; let gp = 0;
@@ -12550,7 +12640,7 @@
     d.teamIds.forEach((tid, i) => {
       if (sport === 'golf') return;
       const rg = d.teamData[i * 3 + 1]?.games || [];
-      const done = rg.filter(x => isEnded(x) && x.id !== game.id).sort((a, b) => new Date(b.dateTime) - new Date(a.dateTime)).slice(0, solo ? 10 : 12);
+      const done = rg.filter(x => isEnded(x) && x.id !== game.id && !(sport === 'tennis' && x.homeTeamScore == null && x.awayTeamScore == null)).sort((a, b) => new Date(b.dateTime) - new Date(a.dateTime)).slice(0, solo ? 10 : 12); // (NEXT, told C: a match never played, "T null-null" with a box of 0s)
       if (!done.length) return;
       L.push(`\n# ${tk(tid)} — LAST ${done.length} (newest first)`);
       done.forEach((x, k) => {
@@ -12563,7 +12653,7 @@
         if (!full) return;
         const pl = periodsLine(full.gameBoxScore?.periods, x.awayTeamId, x.homeTeamId);
         if (pl) L.push(`   by period: ${pl}`);
-        for (const t of full.gameBoxScore?.teamBoxScores || []) if (t.statValues?.length) L.push(`   ${tk(t.teamId) || ''} team: ${sv(nil0.size ? t.statValues.filter(q => !nil0.has(q.label)) : t.statValues)}`);
+        for (const t of full.gameBoxScore?.teamBoxScores || []) if (t.statValues?.length) L.push(`   ${tk(t.teamId) || ''} team: ${sv((nil0.size ? t.statValues.filter(q => !nil0.has(q.label)) : t.statValues).map(q => (/%$/.test(q.label) && q.displayValue === '0/0' ? { ...q, value: '0/0' } : q)))}`); // (NEXT, told C: no trip to the red zone is no 0%)
         const ours = (full.playerBoxScores || []).filter(b => b.teamId === tid && b.played !== false).sort((a, b) => (+b.value || 0) - (+a.value || 0)).slice(0, 6);
         for (const b of ours) L.push(`   ${pname(b.player)}: ${sv(b.statValues)}`);
       });
@@ -12720,12 +12810,13 @@
     const logs = [];
     yield;
     if (d.key.some((p, i) => d.feeds[i])) { // (1.64.5: no log came — no empty heading)
-      logs.push('\n# KEY PLAYERS — LAST GAMES (newest first; date opp result | stats) + season averages with league rank');
+      const gLab = s => (!HOOPS.has(sport) && /\bper game\b/i.test(String(s.displayLabel || '')) && !/\/|%/.test(s.label) && !(sport === 'soccer' && s.label === 'min') ? `${s.label}/g` : s.label), perG = d.feeds.some(f => (Array.isArray(f?.statsInfo?.stats) ? f.statsInfo.stats : []).some(s => /\/g$/.test(gLab(s)))); // (soccer's "Minutes per game" is the season's minutes)
+      logs.push(`\n# KEY PLAYERS — LAST GAMES (newest first; date opp result | stats) + season ${HOOPS.has(sport) ? 'averages' : perG ? 'totals (/g: a game)' : 'totals and rates'} with league rank`); // (NEXT, told C: Real's own name of each says which it is — 180 of 311 of football's were a season's total under "averages")
       d.key.forEach((p, i) => {
         const f = d.feeds[i];
         if (!f) return;
-        const games = (f.playerBoxScores || []).filter(b => b.played !== false).slice(0, 10);
-        const season = (f.statsInfo?.stats || []).filter(s => s.value !== null && s.value !== undefined && !(Number(String(s.value).replace(/[^\d.\-]/g, '') || NaN) === 0 && +s.rank === 1)).slice(0, 20).map(s => `${s.label} ${s.value}${s.rank ? ' (#' + s.rank + ')' : ''}`).join(', '); // (1.64.5: "+/- 0.0 (#1), ts% .0 (#1)" — Real's placeholder, left out; a real 0 ranked otherwise stays)
+        const games = (f.playerBoxScores || []).filter(b => b.played !== false && !(sport === 'tennis' && b.homeTeamScore == null && b.awayTeamScore == null)).slice(0, 10).map(b => (sport === 'golf' ? { ...b, gameResultLabel: '' } : b)); // (NEXT, told C: a match never played is none of his; and Real's "D" on a golfer's every event is no draw)
+        const season = (f.statsInfo?.stats || []).filter(s => s.value !== null && s.value !== undefined && !(Number(String(s.value).replace(/[^\d.\-]/g, '') || NaN) === 0 && +s.rank === 1)).slice(0, 20).filter(s => HOOPS.has(sport) || !(/^(NaN|-|undefined)$/.test(String(s.value)) || (sport === 'ncaabb' && NO_BB.test(String(s.displayLabel || ''))))).map(s => `${gLab(s)} ${s.value}${s.rank ? ' (#' + s.rank + ')' : ''}`).join(', '); // (1.64.5: "+/- 0.0 (#1), ts% .0 (#1)" — Real's placeholder, left out; a real 0 ranked otherwise stays)
         logs.push(`## ${pname(p)} — ${tk(p.teamId)} ${p.position || ''}${p.injuryStatus && p.injuryStatus !== 'Active' ? ' [' + p.injuryStatus + ']' : ''}`);
         if (season) logs.push(`season: ${season}`);
         if (sport === 'golf') { try { const t = golfKeyFin(f, game); if (t) logs.push(t); } catch (e) { note('A reading section crashed', `KEY PLAYERS (golf finishes): ${errLine(e)}`); } } // (1.69.0 (g))
@@ -14971,7 +15062,10 @@ Answer with the JSON object described by the response format.`;
     const within = (a, b) => { let j = 0; for (const x of b) if (x === a[j]) j++; return j === a.length; }; // a's columns appear in b, in the same order
     list = list.filter((e, i) => !list.some((f, j) => j !== i && f.labs.length > e.labs.length && within(e.labs, f.labs))); // a shorter copy of a bigger line (e.g. a player who barely played)
     list = list.filter((e, i) => !list.some((f, j) => j < i && f.labs.length === e.labs.length && f.labs.filter((l, k) => l !== e.labs[k]).length <= 1)); // the same line with one column named differently
-    return list.slice(0, 8).map(e => ({ labs: e.labs.map(l => l.toUpperCase()), pos: [...e.pos].slice(0, 6), who: e.who, n: e.n }));
+    // (NEXT, told C) a position whose own line was left out as a shorter copy (a tackler's, beside the one back who also caught a ball) is named with the line that holds it
+    const top = list.slice(0, 8), named = new Set(top.flatMap(e => [...e.pos])), more = new Map();
+    for (const e of [...sigs.values()].sort((a, b) => b.n - a.n)) for (const p of e.pos) if (!named.has(p)) { const f = top.find(f => f !== e && f.labs.length >= e.labs.length && within(e.labs, f.labs)); if (f) { named.add(p); more.set(f, [...(more.get(f) || []), p]); } }
+    return top.map(e => ({ labs: e.labs.map(l => l.toUpperCase()), pos: [...[...e.pos].slice(0, 6), ...(more.get(e) || [])], who: e.who, n: e.n }));
   }
   /** Puts player projections in Real's own stat names (what its box score shows, in capitals) and in Real's order. */
   function realStatNames(pred, d, sport) {
