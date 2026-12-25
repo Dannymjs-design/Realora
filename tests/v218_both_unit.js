@@ -70,6 +70,6 @@ const ME = man('nba', 'F'), OPEN = { stat: 'pts', line: 14.5 };
     await T(`7a. ${P.length} meetings played and ${D.length} he was out for: the tile counts the ones played, no word of the other on it or in its title`, () => [D.length === 1 && h[1].includes(`${over(P, 'pts', 14.5)}/${P.length}`) && !SO.test(h[1]) && !SO.test(h[2]), h]);
     await w.act('sxWin', { v: 'h2h' }); r = await calm(w); await T('7b. the tile tapped: the games played are on the chart, and nothing is said of the other', () => [r.m.pool.length === P.length && !SO.test(words(r.part('an'))) && !SO.test(words(r.part('kp'))) && !SO.test(words(r.part('ch'))), [words(r.part('an')), tile(r, 'h2h')]]);
     await T('7c. (guard) nothing of an older season is read or said', () => [!w.calls.some(p => /season=2024/.test(p)) && !/older|before that|2024/.test(`${words(r.part('an'))} ${tile(r, 'h2h').join(' ')}`), w.calls.filter(p => /season=/.test(p))]);
-    await w.open(ME, { stat: 'pts', line: 14.5, pg: 'stats' }); r = await calm(w); await T('7d. nor on the Stats page', () => [/This season and last/.test(words(r.part('pf'))) && !SO.test(words(r.part('pf'))), words(r.part('pf')).slice(0, 200)]); }
+    await w.open(ME, { stat: 'pts', line: 14.5, pg: 'stats' }); r = await calm(w); await T('7d. nor on the Stats page', () => [/This season and last/.test(words(r.part('pf'))) && !SO.test(words(r.part('pf'))), words(r.part('pf')).match(/.{80}(?:missed \d|\d missed|sat out).{80}/)]); }
   done();
 })();
