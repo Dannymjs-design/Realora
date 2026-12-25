@@ -40,7 +40,9 @@ part('[1] the line first named in play is kept and shown with its chance now', (
   const b = show(0.4), ub = row(b.rows, /Total Goals Under 2\.5/);
   check('[1] at 1-1 later: the line to wait for is now Under 4.5 — and the row says the line it first named (Under 3.5), its chance then and now, the score then', /85%\+ at Under 4\.5 or higher/.test(ub) && /First named here: Under 3\.5 \(\d+% then, at 0-0, [^)]*\) — \d+% now/.test(ub), ub);
   check('[1] …and which way the game has run: against it (goals came) — the 85% line is further out', /The 85% line is now Under 4\.5 : the game has run against it since/.test(ub), ub);
-  const co = row(b.rows, /Total Corners Over 8\.5/);
+  // (1.84.19, soccer's own clock: with 63 minutes left the 85% line is Over 6.5 now, it was Over 5.5 — the corners are first looked at a few minutes later in play, where it is Over 5.5)
+  const cw = mk(), c0 = row(cw.show(0.65).rows, /Total Corners Over 8\.5/), co = row(cw.show(0.4).rows, /Total Corners Over 8\.5/);
+  check('[1] …the corners\' first line is Over 5.5', /85%\+ at Over 5\.5 or lower/.test(c0) && !/First named/.test(c0), c0);
   check('[1] an Over whose 85% line has moved toward it (corners came faster): "the game has run this bet\'s way since — Over 5.5 is still at 85%+"', /First named here: Over 5\.5[^.]*\. The 85% line is now Over 6\.5 : the game has run this bet's way since — Over 5\.5 is still at 85%\+/.test(co), co);
   const c = show(0.4), uc = row(c.rows, /Total Goals Under 2\.5/);
   check('[1] kept once: a second look names the same first line', /First named here: Under 3\.5/.test(uc) && store.dropmem['soccer:7'].q['total|score|game|game|under'].L === 3.5, uc);
