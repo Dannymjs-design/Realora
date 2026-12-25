@@ -159,7 +159,7 @@ const strip = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
   S.lbSeenOf(S.cur.key).clear();
   const B = S.lbBuild(false), show = B.show.map(x => (x.t.promoted ? x.t.alt_pick : x.t.pick)), mid = B.wait.find(x => x.midOf);
   const nmOf = x => (x.t.promoted ? x.t.alt_pick : x.t.pick);
-  // (2.0.3, the owner, Dec 25 2026, one line everywhere: the reading's two sides of the game's total are the tile's two calls, a card each, so neither waits "beside" the other)
+  // (1.84.24, the owner, Dec 25 2026, one line everywhere: the reading's two sides of the game's total are the tile's two calls, a card each, so neither waits "beside" the other)
   check('the Over and the Under of the game\'s total, a pick of the reading on both sides: the tile\'s two lines, a card each, none waiting', show.filter(x => /^Over \d/.test(x)).length === 1 && show.filter(x => /^Under \d/.test(x)).length === 1 && !mid && !B.wait.some(x => x.pct >= 85), { show, mid: mid && nmOf(mid.midOf) });
 }
 

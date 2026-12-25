@@ -83,7 +83,7 @@ const MASK = [
   // price now (carryEarlier, priceCheck; only a line whose picks carry a ref — the review's own JSON), the line a safer total is aimed at (fillAlts, rangeCheck), the likely range it is judged against
   ['the review\'s JSON: a pick\'s confidence', /"confidence":(\d+)[,}]/g, IN_REVIEW],
   ['the review\'s JSON: a safer total\'s line', new RegExp(`"alt_pick":"(?:Over|Under) (${NUM})"`, 'g'), IN_REVIEW],
-  // (2.0.3, the owner, Dec 25 2026, "Yes to all eight", the first: "Drop 'past its likely range', keep 85 %": the safer line the script gives a total is
+  // (1.84.24, the owner, Dec 25 2026, "Yes to all eight", the first: "Drop 'past its likely range', keep 85 %": the safer line the script gives a total is
   // the first at 85%, inside its range or not, so it stands nearer and its chance is that line's)
   ['the review\'s JSON: a safer total\'s chance', new RegExp(`"alt_pick":"(?:Over|Under) ${NUM}","alt_confidence":(\\d+)`, 'g'), IN_REVIEW],
   ['the review\'s JSON: a total\'s likely range', new RegExp(`"(?:in|alt)_range":\\[(${NUM}),(${NUM})\\]`, 'g'), IN_REVIEW],
@@ -101,7 +101,7 @@ const maskLine = (l, list = MASK) => {
   for (const [a, b] of cut.sort((p, q) => p[0] - q[0] || q[1] - p[1])) { if (a < i) continue; out += l.slice(i, a) + digits(l.slice(a, b)); i = b; }
   return { t: out + l.slice(i), by };
 };
-/** (2.0.3) A total's own safer line at 85%+ is kept where 1.58.3 put one past the likely range in its place, stamped with the range it was made past:
+/** (1.84.24) A total's own safer line at 85%+ is kept where 1.58.3 put one past the likely range in its place, stamped with the range it was made past:
  *  the safer line's stamps (alt_range, alt_in_range) go from the review's picks — left out of both before they are compared, and never one more here than there. */
 const AR_RE = /,"alt_(?:in_)?range":\[[^\]]*\]/g, SA_RE = /("in_range":\[[^\]]*\]),"alt_pick":"(?:Over|Under) [\d.]+","alt_confidence":(?:8[5-9]|9\d)(?:\.\d+)?/g; // (…and a total at 85% inside its range is its own line now: the one past the range beside it is no longer made)
 const noAR = l => (IN_REVIEW.test(l) ? l.replace(AR_RE, '').replace(SA_RE, '$1') : l), nAR = t => (String(t).match(AR_RE) || []).length + (String(t).match(SA_RE) || []).length;

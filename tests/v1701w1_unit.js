@@ -87,7 +87,7 @@ if (S.tagBets) S.tagBets(rec.pred, NM, 'ncaaw');
 // ── 3. the Total tile's held line ──
 {
   setGame(game(3, 4, 30, 47, 73));
-  // (2.0.3: the line named is the call — the owner, Dec 25 2026, "Yes to all eight": "A named line stays until it breaks" —, its likely range words, no gate)
+  // (1.84.24: the line named is the call — the owner, Dec 25 2026, "Yes to all eight": "A named line stays until it breaks" —, its likely range words, no gate)
   const draw = () => txt(S.ladTot(rec)?.html), re = /Over (\d+\.5) (\d+)%(?:(?! \d+% ).)*?Named at 4:30, (\d+)%/;
   const h0 = draw(), m = re.exec(h0);
   T('(guard) the Total tile names its Over past the 85% bar', () => [!!m && +m[2] >= 85 && m[2] === m[3], h0.slice(0, 400)]);
@@ -223,7 +223,7 @@ if (S.tagBets) S.tagBets(rec.pred, NM, 'ncaaw');
   if (L.lbShownSet) L.lbShownSet(null);
 }
 // C: the Spread tile's held line leaving with its chance still at your bar — it had become the Winner tile's line — said "fell to 90%". Since
-//    2.0.3 it never leaves for that: the line and its side are the call's, and the Winner tile takes another (winLive's cards leave it out)
+//    1.84.24 it never leaves for that: the line and its side are the call's, and the Winner tile takes another (winLive's cards leave it out)
 {
   const L = load(['cur', 'view', 'settings', 'tagBets', 'ladSpread', '~nlMemo', 'lbBuild', 'predHtml'], { settings: { minConf: 85, open: true } });
   if (L.tagBets) L.tagBets(rec.pred, NM, 'ncaaw');

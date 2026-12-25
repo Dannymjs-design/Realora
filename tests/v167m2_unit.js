@@ -82,7 +82,7 @@ const onScreen = (S, rec, g, x = {}) => Object.assign(S.cur, { data: rec, preds:
   T('(guard) D2. LAL 37-19 with 3:58 left in the 1st: Moneyline MIN (read at 61%) left the list with no line of it at the bar', () => [below.some(q => /^T\|moneyline\|game/.test(q)) && !/Moneyline/.test(h.replace(/^[^]*?Live ·[^.]*\./, '')), below]);
   T('D2. …the head says so: the question has no line at your bar now — since 2.0.4 it stays under the list, in grey, with its chance now (R-023; the owner, Dec 25 2026: "The line you were shown stays")', () => [/where its question has one \((?:one question has|\d+ questions have) none now, in grey under the list/.test(h) && /No line of these at your bar now .*Moneyline MIN \d+% now, \d+% when read/.test(h), h.slice(0, 500)]);
   // R2 (the review): with no MIN spread shown, the Spread tile follows the side on track — LAL's lines; MIN's moneyline is never sent to it
-  T('(guard) R2. …the Spread tile there follows LAL, the side on track (no MIN spread shown): "LAL −N … ← the first line at your 60% bar now"', () => [/^LAL up 18\b/.test(tile) && /LAL −\d+\.5 \d+% Named at 3:58, \d+%/ /* (2.0.3: the line says when it was named — the owner, Dec 25 2026: "'Named at 7:10: Under 254.5, 93%. Now 88%.'") */.test(tile) && !/MIN [+−]\d/.test(tile), tile.slice(0, 300)]);
+  T('(guard) R2. …the Spread tile there follows LAL, the side on track (no MIN spread shown): "LAL −N … ← the first line at your 60% bar now"', () => [/^LAL up 18\b/.test(tile) && /LAL −\d+\.5 \d+% Named at 3:58, \d+%/ /* (1.84.24: the line says when it was named — the owner, Dec 25 2026: "'Named at 7:10: Under 254.5, 93%. Now 88%.'") */.test(tile) && !/MIN [+−]\d/.test(tile), tile.slice(0, 300)]);
   T('R2. …so the head names the tile\'s side for a winner or spread of the whole game: "the first line at your bar for LAL, not MIN" (it sent MIN\'s moneyline to the tile: "names its first line at your bar")', () => [/a winner or spread of the whole game: the Spread tile names the first line at your bar for LAL, not MIN\)/.test(h) && !/the Spread tile names its first line at your bar/.test(h), h.slice(0, 520)]);
   onScreen(S, rec, game(1, 9, 0, 8, 16));
   let h0 = '', B0 = null; try { S.lbSeenOf(S.cur.key).clear(); h0 = txt(S.lbHtml(false)); B0 = S.lbBuild(false); } catch (e) { h0 = `threw ${e.message}`; }
@@ -90,7 +90,7 @@ const onScreen = (S, rec, g, x = {}) => Object.assign(S.cur, { data: rec, preds:
   // a MIN spread shown (MIN +24.5, read at 70%) — the tile follows MIN, so MIN's moneyline is sent to it (D2's own words; R2's guard: it
   //  passes on (m2) before the review, as the words came in with D2)
   const recS = preRec(S, [...PICKS(), TP('Spread', 'MIN +24.5', 70, { team: 'MIN', counts: 'score' })]);
-  onScreen(S, recS, game(1, 3, 58, 37, 19), { key: `nba:${GID}s` }); // (2.0.3: a game of its own — the side named above is the game's until it ends)
+  onScreen(S, recS, game(1, 3, 58, 37, 19), { key: `nba:${GID}s` }); // (1.84.24: a game of its own — the side named above is the game's until it ends)
   let hS = '', tS = ''; try { S.lbSeenOf(S.cur.key).clear(); hS = txt(S.lbHtml(false)); tS = txt(S.ladSpread(recS, 'h')?.html); } catch (e) { hS = `threw ${e.message}`; }
   T('R2. …predHtml0 hands the Live list the Spread tile it drew (its side, its line at the bar), its hint by the one rule (spreadHintOf)', () => [/lbHtml\(false, \(n, of\) => findLine\(n, of, 'line', 'lines', 'team'\), LS\)/.test(SRC) && /const spHint = ladOn \? spreadHintOf\(r, TP, inWin\) : null;/.test(SRC), 'source']);
   T('D2. …a MIN spread shown (MIN +24.5): the tile follows MIN — "MIN +N … ← the first line at your 60% bar now" — and the head sends Moneyline MIN to it', () => [/MIN \+\d+\.5 \d+% Named (?:at 3:58|before the game), \d+%/.test(tS) && /a winner or spread of the whole game: the Spread tile names its first line at your bar\)/.test(hS), [hS.slice(0, 520), tS.slice(0, 200)]]);
@@ -208,7 +208,7 @@ const onScreen = (S, rec, g, x = {}) => Object.assign(S.cur, { data: rec, preds:
     T('D9. …with its lost lines beside the won: "Lost · N … ✗ Moneyline MIN"', () => [/Lost · \d+/.test(h) && /✗[^✓✗]*Moneyline[^✓✗]*MIN/.test(h), (h.match(/Lost · [^]*?(?=Live|$)/) || [h.slice(0, 300)])[0].slice(0, 300)]);
     onScreen(S, rec, game(4, 0, 0, 118, 118, { periodName: 'End Q4' }));
     let hl = ''; try { S.lbSeenOf(S.cur.key).clear(); hl = txt(S.lbHtml(false)); } catch (e) { hl = `threw ${e.message}`; }
-    T('(guard) D9. level at "End Q4" (overtime next): the list stays live', () => [/(?:^|Got it )Live · every reading's picks/.test(hl) /* (2.0.3: the game's own total has its card here, so the chips' key stands over the list) */ && !/^Final/.test(hl), hl.slice(0, 200)]);
+    T('(guard) D9. level at "End Q4" (overtime next): the list stays live', () => [/(?:^|Got it )Live · every reading's picks/.test(hl) /* (1.84.24: the game's own total has its card here, so the chips' key stands over the list) */ && !/^Final/.test(hl), hl.slice(0, 200)]);
   }
 
   // ── D10. 📈's Stored line measured again once a review has landed ──

@@ -49,7 +49,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
   // ── the Live board ──
   const game = { id: 1, sport: 'soccer', status: 'inprogress', period: 1, timeRemainingMinutes: 20, timeRemainingSeconds: 0, awayTeamScore: 0, homeTeamScore: 0, awayTeamId: 11, homeTeamId: 22, awayTeam: { key: 'ATA' }, homeTeam: { key: 'LEC' } };
   const hl = show('team', game, 'live'), hs = strip(hl);
-  // (2.0.3, the owner, Dec 25 2026, one line everywhere: the question's card is the line the tile names, with room of 3 points, not the reading's own at 95%)
+  // (1.84.24, the owner, Dec 25 2026, one line everywhere: the question's card is the line the tile names, with room of 3 points, not the reading's own at 95%)
   check('4. the Live board: no "Rarely miss" section — the total question has one card, the line the tile names (Under 3.5)', !/Rarely miss/i.test(hl) && /Total Goals(?: \(alt\))? Under 3\.5 \d+%/.test(hs) && !/Total Goals Under 6\.5 \d+% ☆/.test(hs), hs.slice(0, 600));
 
   // ── the source ──

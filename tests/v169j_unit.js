@@ -1,7 +1,7 @@
 // 1.69.0 (j) — the line a tile names at your bar held steady. The user, Dec 17 2026, DSU @ WIS: "And lines under it still goes up and
 //   down. It went from under 150. To under 148 just back and forth making the user debating on what to choose. I don't like that". The
 //   watcher of DSU @ WIS saw the Total tile's Under past the bar go 147.5 → 149.5 → 150.5 → 151.5 → 150.5 → 148.5 → 146.5 in 25 minutes.
-//   Then the line named stayed while it was still at the bar (ladHold); 1.84.16 let it stay until 20 points under it; since 2.0.3 it is the
+//   Then the line named stayed while it was still at the bar (ladHold); 1.84.16 let it stay until 20 points under it; since 1.84.24 it is the
 //   call (the owner, Dec 25 2026, "Yes to all eight": "A named line stays until it breaks"), nlStep / nlNow, checked in
 //   tests/v203_call_unit.js. What 1.69.0 promised — no back and forth on the tiles — is checked here on the game he watched.
 //   The games are made up in Real's shapes.

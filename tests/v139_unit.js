@@ -98,7 +98,7 @@ const pre = show(null);
     { kind: 'half', at: Date.now() - 5 * 60000, live: { away: 3, home: 2, period: '2nd', pnum: 2, clock: '8:54' }, frac: 0.4817, fracRaw: 0.4817 });
   recL.pred.projected_points = { away: 4.6, home: 3.4 }; recL.pred.winner.projected_score = 'NJD 5 - PIT 3';
   const h = show(live, 'team', 'live', recL, { pre: null, live: null, half: recL, live2: null });
-  // (2.0.3, the owner, Dec 25 2026, one line everywhere: the Spread tile's line — NJD +1.5, no reading's own here — is on the list too, the moneyline
+  // (1.84.24, the owner, Dec 25 2026, one line everywhere: the Spread tile's line — NJD +1.5, no reading's own here — is on the list too, the moneyline
   //  folded under it: a sixth row, a second fold; the goals' fold is the one asked)
   const FH = (h.split(/(?=<div class="sfd)/).find(x => /plenty of goals/.test(x.slice(0, 700))) || '');
   const rows = [...h.matchAll(/<div class="row lbr e-\w" data-fl="([^"]*)" data-li="(\d+)">/g)].map(m => +m[2]), fold = (FH.match(/data-act="same" data-k="\[&quot;samelb\|[^"]*"[^>]*><b>Same call<\/b> · (\d+) more needs? ([^<]*?) too/) || []);
@@ -118,7 +118,7 @@ const pre = show(null);
   const keep = S.LB_SHOW.team; S.LB_SHOW.team = 1;
   let h = ''; try { h = show(live, 'team', 'live', recL, { pre: null, live: null, half: recL, live2: null }); } finally { S.LB_SHOW.team = keep; }
   const drawn = (h.match(/data-li="\d+"/g) || []).length, more = +(/and (\d+) more at your bar/.exec(h) || [])[1];
-  check('1.51 ("show everything"): the board is never cut — every line drawn, a head\'s folded lines too, no "and N more at your bar"', drawn === 5 /* (2.0.3: the Spread tile's line with them) */ && !Number.isFinite(more) && !/more at your bar/.test(h), { drawn, more });
+  check('1.51 ("show everything"): the board is never cut — every line drawn, a head\'s folded lines too, no "and N more at your bar"', drawn === 5 /* (1.84.24: the Spread tile's line with them) */ && !Number.isFinite(more) && !/more at your bar/.test(h), { drawn, more });
   check('a folded card that won keeps its own colours under a head that lost: the lost card\'s dim pick reaches only its own pick (.row.s-lost > .pick b), never the cards in its fold', /\.row\.s-lost > \.pick b \{ color: var\(--dim\); \}/.test(S.CSS) && !/\.row\.s-lost \.pick b/.test(S.CSS));
 }
 
