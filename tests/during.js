@@ -94,7 +94,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const fold = () => p.evaluate(() => { const b = [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.rkh')].find(x => /1st Half Spread/.test(x.dataset.k || '')); const k = b && b.parentElement.querySelector(':scope > .risk'); return k ? (getComputedStyle(k).display !== 'none' ? k.textContent : '') : 'no fold'; });
     const head = async () => (await p.evaluateHandle(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.rkh')].find(x => /1st Half Spread/.test(x.dataset.k || '')) || null)).asElement();
     // (a live re-draw can replace the head between finding it and the mouse reaching it — then it is found again)
-    const act = async how => { for (let i = 0; i < 4; i++) { const h = await head(); if (!h) return; try { await h[how](); return; } catch (e) { if (!/detached/i.test(String(e && e.message))) throw e; await sleep(100); } } };
+    const act = async how => { for (let i = 0; i < 4; i++) { const h = await head(); if (!h) return; try { await h[how](); return; } catch (e) { if (i === 3 || !/detached|not clickable/i.test(String(e && e.message))) throw e; await sleep(100); } } }; // ("not clickable" is the same: the head replaced between the look and the press; the fourth time it is said)
     await act('hover'); await sleep(200);
     check('1.24: hovering a pick no longer opens its risk', (await fold()) === '', await fold());
     await act('click'); await sleep(250);
