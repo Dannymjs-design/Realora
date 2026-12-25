@@ -180,7 +180,7 @@ function legsOf(X, m, b) {
     //  (an NHL goalie's goals against has none since 1.70.1 (n): the simulation's and the tracker's are one rest — the state walk's other
     //  side's goals on him, less those into his empty net, and a level end's overtime goal: nhlGaDist)
     const tol = (sport, r, fl) => {
-      if (r.leg.kind === 'score') return /^sc:[ah]:/.test(r.leg.v) && sport === 'nba' ? 5 : 1.5;
+      if (r.leg.kind === 'score') return /^sc:[ah]:/.test(r.leg.v) && sport === 'nba' ? 5 : sport === 'nfl' && /:0-2$/.test(r.leg.v) ? 2.2 : 1.5; // (football's 1st half: 1.3 to 1.9 apart by the draws alone — the seed moved with SGP_MV 2; the script before it gives the same with that seed)
       const proj = +(r.row.projection ?? NaN);
       if (r.ref.startsWith('gP') && /^pl:[^:]+:[^:]*\+/.test(r.leg.v)) return 4;
       if (/^ts:[^:]+:(sot|sog)$/.test(r.leg.v)) return 5;
