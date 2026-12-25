@@ -2079,12 +2079,12 @@
       if (foot) { const y = gridYd(p, sport), o = y && sideOf({ teamId: y[0] }); if (o) S[o][y[1]][k] += y[2]; } // (NEXT: gridYd)
       if (p.primaryPlayerId) { const q = ((pl[p.primaryPlayerId] ||= {})[t] ||= [0, 0]); q[0]++; q[1] = Math.round((q[1] + val) * 10) / 10; }
       if (hoops && p.primaryPlayerId && k < regP && (pts > 0 || t === 'FieldGoalMade' || t === 'FieldGoalMissed')) { const e = (ph[p.primaryPlayerId] ||= [s, 0, 0, 0, 0, 0, 0]), o = k < regP / 2 ? 1 : 4; e[o] += pts; if (t === 'FieldGoalMade') { e[o + 1]++; e[o + 2]++; } else if (t === 'FieldGoalMissed') e[o + 2]++; }
-      // (1.53) pq — each player's numbers by regulation period, for his part-of-game props (pqRows): basketball [points, threes made,
+      // (1.53) pq — each player's numbers by regulation period, for his part-of-game props (pqRows): basketball [points, threes made (NEXT: threeOf's),
       // assists — the secondary player on a made basket]; football [catches, receiving yards, carries, rushing yards, passing yards,
       // completions — on a pass the receiver is the primary player, the passer the secondary; a touchdown by its subType]
       if (k < regP && (hoops || foot)) {
         const add = (id, s2, i, v) => { if (!id || !v) return; const e = (pq[id] ||= [s2, Array.from({ length: regP }, () => (hoops ? [0, 0, 0] : [0, 0, 0, 0, 0, 0]))]); e[1][k][i] += v; };
-        if (hoops) { if (pts > 0) add(p.primaryPlayerId, s, 0, pts); if (t === 'FieldGoalMade') { if (pts === 3) add(p.primaryPlayerId, s, 1, 1); if (p.secondaryPlayerId && p.secondaryPlayerId !== p.primaryPlayerId) add(p.secondaryPlayerId, s, 2, 1); } }
+        if (hoops) { if (pts > 0) add(p.primaryPlayerId, s, 0, pts); if (t === 'FieldGoalMade') { if (threeOf(p)) add(p.primaryPlayerId, s, 1, 1); if (p.secondaryPlayerId && p.secondaryPlayerId !== p.primaryPlayerId) add(p.secondaryPlayerId, s, 2, 1); } }
         else {
           // (review: as pbpExtras reads them — a play a penalty wiped out counts nothing, and only the offence's own catch or run counts: a
           //  pick-six is the defence's — never a catch for its returner nor yards for the passer)
