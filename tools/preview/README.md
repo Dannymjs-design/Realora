@@ -45,6 +45,8 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `<sport>-live-tiles` | in play: the LIVE line and the Winner / Spread / Total tiles with the path chart |
 | `<sport>-live-drop` / `-live-board` / `-live-props` | in play: "Wait for the drop", the Live board, the prop cards with their live meters |
 | `<sport>-live-full`, `-live-shut`, `-live-more` (NBA, soccer; 1.83.3) | in play: the open tile tapped (all of it), the lit cell tapped again (no tile open), the tab row's "⋯" open (when the reading was made, Hold, Refresh, 📈 🔧 ⚙) |
+| `<sport>-live-cards` (NBA, NFL, NHL; 1.84.31) | in play, the switch on "Pre-game": its Top picks, the game's total and spread as the tiles name them |
+| `<sport>-live-second` (NBA, NFL, NHL, desktop; 1.84.31) | in play: ⧉ the second panel on the same game beside the main one |
 | `<sport>-live-mybets` (NBA, soccer) | in play: "Your bets on this game" after a ★ mark |
 | `<sport>-live-projections` (NBA, soccer on the phone too; NHL, NFL desktop) | in play: Projections — the live columns ("Now", the parts to come), running ahead / behind, every player |
 | `<sport>-final-results` | finished: Results |
