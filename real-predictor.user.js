@@ -53044,7 +53044,7 @@ Answer with the JSON object described by the response format.`;
   /** What moves on the page while a game is on — the projection as the strip shows it, tonight's number, the moment, the usual by now —, from the page as it stands: the engine is asked nothing. */
   function sxInMove(m, { s, G }) {
     const A = m.A, T = m.tonight || null, now = sxInNow(m.sp, T), pj = m.kind !== 'bin' && A && sxOk(A.v) && !A.yn && !A.win && /^(?:pre|old|live)$/.test(A.k) ? { v: +A.v, by: A.by, live: A.k === 'live', on: A.k === 'old', was: A.was } : null;
-    return { G, pj, T, now, gr: T && T.s === 'on' && now && !(m.gone && m.gone.sure) ? sxInGrow(m.sel, { s, part: m.part, cw: m.cw === 'full' ? null : m.cw, mn: m.qe.mn, lens: m.lens, games: G }, now) : null };
+    return { G, pj, T, now, gr: T && T.s === 'on' && T.off !== 'out' /* (1.88.0: ruled out: nothing more "from here") */ && now && !(m.gone && m.gone.sure) ? sxInGrow(m.sel, { s, part: m.part, cw: m.cw === 'full' ? null : m.cw, mn: m.qe.mn, lens: m.lens, games: G }, now) : null };
   }
   /** One number of the page, counted → the facts of it | null: too little of it here. o: { line, own } the page's own line for it. */
   function sxInStat(m, s, lens, part, cw, o = {}) {
@@ -53058,7 +53058,7 @@ Answer with the JSON object described by the response format.`;
     if (line != null && whole && kind !== 'bin') { try { const r = sxRealLn(sel, q); F.real = r != null && Math.abs(+r - line) < 1e-9; } catch { /* not known */ } }
     // the projection: the strip's own answer on screen, the same one asked for another
     if (on) Object.assign(F, sxInMove(m, { s, G })); else if (kind !== 'bin') { let E = null, e = null; try { e = sxEst(k === 'p' && !sel.tid && sxInTid(m) ? { ...sel, tid: sxInTid(m) } : sel, { ...q, line }); if (e && (e.on || (e.v == null && e.why !== 'sq'))) e = sxEstTn(k === 'p' && !sel.tid && sxInTid(m) ? { ...sel, tid: sxInTid(m) } : sel, { ...q, line }) || e; } catch { e = null; } if (e && e.v != null && !e.over && !e.yn && !e.win) E = { v: +e.v, by: e.by, live: !!e.live, on: !!e.on, was: e.v0 }; F.pj = E; }
-    if (!on) { let T = null; try { T = sxTonight(sel, q); } catch { T = null; } F.T = T; F.now = sxInNow(sp, T); if (T && T.s === 'on' && F.now) F.gr = sxInGrow(sel, { s, part, cw: cw === 'full' ? null : cw, mn: q.mn, lens, games: G }, F.now); }
+    if (!on) { let T = null; try { T = sxTonight(sel, q); } catch { T = null; } F.T = T; F.now = sxInNow(sp, T); if (T && T.s === 'on' && T.off !== 'out' && F.now) F.gr = sxInGrow(sel, { s, part, cw: cw === 'full' ? null : cw, mn: q.mn, lens, games: G }, F.now); }
     if (nx != null && !m.vs) { let r = null; if (on) r = m.h2h && m.h2h.r; else if (!cap) { try { const x = sxMeetQ(sel, q), S = x && sxSeries(sel, x); r = S && S.st === 'ok' && !(+S.busy > 0) ? sxCalc((S.games || []).filter(g => g && String(g.oppTid) === String(nx)), line, 'o', kind, nx).w.all : W.h2h; } catch { r = W.h2h; } } if (r && +r.n && sxOk(r.avg)) F.h = on && m.side === 'u' && kind !== 'spread' ? { ...r, h: r.m, m: r.h } : r; }
     if (kind === 'n') F.band = sxInBand(V);
     { const M = G.filter(g => sxOk(g.v) && sxInMn(g) > 0).map(sxInMn); if (k === 'p' && whole && M.length >= 8 && M.length >= G.length * 0.8) { const a = sxInAv(M.slice(0, 5)), b = sxInAv(M.slice(5)); F.min = { avg: sxInAv(M), l5: a, b, d: a - b }; } }
