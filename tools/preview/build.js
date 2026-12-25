@@ -25,6 +25,8 @@ const OUT = path.resolve(opt('out') || path.join(ROOT, 'preview'));
 const ONLY = opt('only') ? new Set(String(opt('only')).split(',').map(s => s.trim()).filter(Boolean)) : null;
 const JOBS = Math.max(1, +opt('jobs') || 4);
 const AUDIT = !!opt('audit');
+const TWICE = !!opt('twice'), twice = []; // (1.84.27) --twice: each view drawn again in the very same moment (the clock held still), then once more with the panel's own memories of what it drew emptied: every number the same → twice.md
+if (TWICE) process.env.PV_TWICE = '1';
 // (1.70.10) The games list's explainer folds for good once seen (exSeen's 'mxintro', 1.70.6's first-sight rule): the list views are built as
 // the owner sees them from his second list on — the mark seeded two hours old. --first-list leaves it out: the first list after 1.70.10, the
 // explainer open its 3 minutes.
@@ -398,6 +400,7 @@ async function capture(S, name, o = {}) {
     try { audits.push({ view: name, device, area: view.area, m: await page.evaluate(A.measure, { hostId: o.auditHost || 'real-predictor' }) }); }
     catch (e) { audits.push({ view: name, device, area: view.area, m: { missing: true, error: String(e.message).slice(0, 200) } }); }
   }
+  if (TWICE) { let m = null; try { m = await page.evaluate(() => (window.__rpTwice ? window.__rpTwice() : { err: 'no hook' })); } catch (e) { m = { err: String(e.message).slice(0, 300) }; } twice.push({ view: name, device, m }); const L = m.err ? [m.err] : [...m.again.map(x => `drawn again: ${x}`), ...m.fresh.map(x => `with nothing remembered: ${x}`)]; if (L.length) console.log(`   (${name}, ${device}) ${L.slice(0, 12).join('\n      ')}`); }
   manifest.push({ name, device, png, html, wrapClass: ser.wrapClass, textLen: ser.text.length, desc: view.desc });
   console.log(`   ✓ ${name} (${device}) — ${ser.text.length} characters of text`);
 }
@@ -470,7 +473,7 @@ async function fndScenario(B, device) {
   try {
     S.latency = 200; await S.open(nba, 0); await H.until(async () => !!S.store['pred:nba:880421'], 90000); await waitIdle(S); await H.sleep(1200);
     const P = nba.players.filter(p => p.teamId === T.nba[1].id), last = p => p.lastName.toLowerCase(), a = P[1], b = P[0];
-    await toSearch(S); await steady(); await go('[data-act="sxTn"]');
+    await toSearch(S); await steady();
     for (const [s, star] of [[`${last(a)} 3s`, 1], [`${last(b)} pts`, 1], [`${last(P[2])} reb`, 1], ['lakeport under 224.5', 1], [`${last(P[3])} ast`, 0]]) { await type(s); await go('[data-act="sxPick"][data-i="0"]'); if (star) { await go('[data-act="sxSvT"]'); await go('[data-act="sxSvP"]'); } await go('[data-act="sxClose"]'); await go('[data-act="sxFx"]'); }
     await H.inRoot(S.page, r => { const e = r.querySelector('[data-sx]'); e.blur(); return true; }); await capture(S, 'find-empty', { wait: 800 });
     for (const [n, s] of [['find-typing', `${last(a)} 3s vs riv`], ['find-team', 'lakeport under 224.5'], ['find-part', `${last(b).slice(0, -2)}${last(b).slice(-1)} o24.5 1h home qqq`], ['find-game', 'riv vs lkp u220.5'], ['find-left', `${last(b)} double double 24.5 vs lkp`], ['find-none', 'qellimar'], ['find-near', `${b.firstName.toLowerCase()} ${last(b).slice(0, -2)}yn`], ['find-real', 'barlow'], ['find-league', 'nba players']]) { if (!wanted(n, device)) continue; await type(s); await H.until(async () => { const t = await sxText(); return t && !/Searching Real/.test(t); }, 30000, 200); await capture(S, n, { wait: 500 }); }
@@ -1243,6 +1246,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     notCovered: VIEWS.flatMap(v => (DEVICES.filter(d => wanted(v.name, d)).filter(d => !manifest.some(m => m.name === v.name && m.device === d && !m.missing)).map(d => `${v.name} (${d})`))) };
   report.version = H.loadScript().version;
   fs.writeFileSync(path.join(OUT, 'preview.json'), JSON.stringify(report, null, 1));
+  if (TWICE) { const bad = twice.filter(x => x.m.err || x.m.again.length || x.m.fresh.length); fs.writeFileSync(path.join(OUT, 'twice.md'), [`${twice.length} views, each drawn again in the same moment and once with nothing remembered: ${bad.length} with a number that moved`, ...bad.map(x => `\n## ${x.view} (${x.device})\n${x.m.err ? x.m.err : [...x.m.again.map(l => `- drawn again: ${l}`), ...x.m.fresh.map(l => `- with nothing remembered: ${l}`)].join('\n')}`)].join('\n')); console.log(`drawn twice: ${twice.length} views, ${bad.length} with a number that moved (twice.md)`); }
   if (AUDIT) {
     const order = new Map(VIEWS.map((v, i) => [v.name, i]));
     const { json, md } = A.report(audits.sort((a, b) => order.get(a.view) - order.get(b.view) || a.device.localeCompare(b.device)), { mode: 'live pages', version: report.version, what: `Measured on the live page as the harness drew each view, right after its capture (a list scrolled to its part as in the screenshot), from version ${report.version}.` });
