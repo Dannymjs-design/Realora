@@ -25,7 +25,7 @@ const I3_PTS = ". These team totals already hold the league's home edge.", I3_NO
  *   3 the check — tableCheck's winner's chance before a basketball game at the card's margin width.
  *  1 and 3 are figures the script works out: a rounded miss and its rounded middle half, a chance and, with it, whether a check step is sent at all. A
  *  request's text can't give the old ones back exactly, and a mask would let any figure through. So the three are put back in the SCRIPT, here alone:
- *  V18435(src) is this build with the old three in it, each at its one place (it throws where a place isn't there once; an older copy, without any of
+ *  V18435(src) (V18435T: these three alone) is this build with the old three in it, each at its one place (it throws where a place isn't there once; an older copy, without any of
  *  them, comes back as it is), and THAT is held byte for byte against the older builds. What the three change, this build against V18435's, every word
  *  and every figure of it, is tests/v221_told_now_unit.js. V18435S: the rule alone, in a prompt's text. */
 const T_A = "never raise a total's own confidence to reach it.", T_Z = ' An earlier total (# KEEP THE EARLIER LINES) is held to the same 85%';
@@ -33,11 +33,31 @@ const T_RULE = " A total's line also clears the range you expect the number to f
 const V18435S = t => { const s = String(t), n = s.split(T_A + T_Z).length - 1; if (n > 1) throw new Error(`_v1790.js: the TOTALS rule ${n} times`); return s.replace(T_A + T_Z, () => T_A + T_RULE + T_Z); };
 const NOW18435 = [["const sdPre = P.sd * totSpreadK(sport, 'tot', 1, false, null, true);", 'const sdPre = P.sd;'], // 1
   [': pre ? marSpreadK(sport, 1, false, who, true) : 1);', ': 1);']]; // 3
-const V18435 = src => {
+const V18435T = src => {
   const has = [...NOW18435.map(([a]) => a), T_A + T_Z].map(a => src.split(a).length - 1); if (!has.some(n => n)) return src;
   if (has.some(n => n !== 1)) throw new Error(`_v1790.js: 1.84.39's three are not each there once: ${has.join(', ')}`);
   return V18435S(NOW18435.reduce((s, [a, b]) => s.replace(a, () => b), src));
 };
+/* NEXT — wrong facts in what Claude is told. Asked "can I fix these, and any others the check finds?" (named to him: meetings without play-offs, minutes of missed
+ *  games, a 3rd game in 4 nights, 15 games of 32), the owner said, Dec 25 2026: "Fix them all". Counts worked out from Real's rows, so again no request's text can give
+ *  the old ones back: each part's old counting is put back in the SCRIPT, here alone, one function a part, each place found exactly once. What each changes, this build
+ *  against the same build put back, is its own test (part A: tests/v224_told_games_unit.js). V18435, the door every comparison with an older build goes through,
+ *  puts the parts back first; V18435T is 1.84.39's three alone. */
+const putBack = (src, list, what) => { const n = list.map(([a]) => src.split(a).length - 1); if (!n.some(k => k)) return src; if (n.some(k => k !== 1)) throw new Error(`_v1790.js: ${what}: not each there once: ${n.join(', ')}`); return list.reduce((s, [a, b]) => s.replace(a, () => b), src); };
+const NOW18442A = [['every = both(x => schedAll(x, sport))', 'every = list'], [' last.splice(k, 0, x.id);', ' last.push(x.id);'], // the games of the schedule, a game Real's recent list adds at its own day
+  ['±${f1(sdSaid)}${hEdge}', '±${f1(sd)}${hEdge}'], // the margin's width after three quarters
+  ['const splitOf = (list, n) => { const [x, y] =', 'const splitOf = (list, n) => { return propsFirst(list).slice(0, solo ? 0 : n); const [x, y] ='], // players' splits, a turn each side
+  ['${nth(nights(4))} game in 4 nights and ${nth(nights(7))} in 7', '${nth(within(4) + 1)} game in 4 nights and ${nth(within(7) + 1)} in 7'], ['!S[i].last && nAll[i] > S[i].n ?', 'false ?'], // nights by the day; the last 15 of how many
+  ['mPl = (ms, id) => (inG(ms, id).length ? avg(inG(ms, id)) : 0);', 'mPl = (ms, id) => mAvg(ms, id);'], // a missed game is no game of 0 minutes: the rotation, the trend, the log
+  ["(the games he played): ${mv.map(x => `${nm.get(x.id)} ${x.a ? f1(x.a) : 'in none'} (${x.b ? f1(x.b) : 'in none'})`)", '(a game he missed counts 0): ${mv.map(x => `${nm.get(x.id)} ${f1(x.a)} (${f1(x.b)})`)'],
+  ['if (m >= 18 && u < 10) spk.push({ i, id, m, u, n: inG(ot, id).length });', 'if (!(m >= 18 && u < 10)) continue; const ap = ot.map(x => x.get(id)).filter(v => v != null); if (ap.length >= 3 && avg(ap) >= 20) continue; spk.push({ i, id, m, u, n: 1 });'],
+  [' && !b.didNotPlay && !(HOOPS.has(sport) && !(minOf(b) > 0)))', ')'], ['b.started === 0 && !b.didNotPlay && startKnown', 'b.started === 0 && startKnown'], ["(b.didNotPlay ? 'did not play' : `min ${b.minutes ?? '?'}`)", "`min ${b.minutes ?? '?'}`"],
+  ['.sort(([p], [q]) => playedAt(q) - playedAt(p))', ''], [' games, newest first: ${vals', ' games: ${vals'], // the ratings by the day
+  ['away = new Set(awayNow.map(p => p.id));', 'away = new Set();'], ['for (const p of [...hurt, ...awayNow])', 'for (const p of hurt)'], // with / without: who is out tonight first
+  ['kP = known.reduce((q, r) => q + r.P, 0), raw = (100 * known.reduce((q, r) => q + r.pts - r.opts, 0)) / kP,', 'raw = (100 * (s.pts - s.opts)) / s.P,'], ['${known.length < n ? `the', '${false ? `the'], ['${known.filter(r => r.home).length} home games', '${rows.filter(r => r.home).length} home games']]; // the net before and after the schedule over the same games
+const V18442A = src => putBack(src, NOW18442A, 'part A');
+const PARTS18442 = [V18442A];
+const V18435 = src => V18435T(PARTS18442.reduce((s, f) => f(s), src));
 /** The system prompt's put-back (item 4). */
 const V1790S = t => String(t).split(G_NEW).join(G_OLD);
 /** (the review's fix round, B-2) The review is handed the reading's JSON whole, the picks' own stamp in it: BETS_V, 9 since "4th Qtr" is the
@@ -162,4 +182,4 @@ const eq13 = (x, y, live) => {
 /** Is this request (its kind, 1.70.12-or-older's JSON text) of a reading made in play? Asked in the order they were sent: from the first in-play
  *  reading on, its check, its picks and its review with it. → a function to call once a request. */
 const liveGate = () => { let live = false; return (k, y) => { if (k === 'reading' && /(?:^|\\n|")# LIVE NOW — /.test(y)) live = true; return live; }; };
-module.exports = { V18435, V18435S, T_RULE, BETS_RE, NUM, MASK, digits, maskLine, sameText, LIVE_RE, eq13, liveGate, V1790, V1790S, V1790U, items13, G_NEW, G_OLD, HR2_NEW, HR_PTS, HR_NOPTS, I1_RE, I3_PTS, I3_NOPTS };
+module.exports = { V18435, V18435T, V18442A, V18435S, T_RULE, BETS_RE, NUM, MASK, digits, maskLine, sameText, LIVE_RE, eq13, liveGate, V1790, V1790S, V1790U, items13, G_NEW, G_OLD, HR2_NEW, HR_PTS, HR_NOPTS, I1_RE, I3_PTS, I3_NOPTS };
