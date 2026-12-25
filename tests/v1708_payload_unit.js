@@ -33,7 +33,7 @@ const { gitShow, noHistory } = require('./_git');
 const { M56 } = require('./_models'); // (1.80.0: the newest models — an older build's request with the new model's name, the level it had said, and the review's room; nothing else)
 const { V1790S, V1790U } = require('./_v1790'); // (1.79.0: the owner's four approved wording items put back — the review's system prompt, SCORING MODEL's two sentences, HOME & ROAD SCORING's no-model heading; tests/v1790_payload_unit.js asserts each)
 const FILE = process.env.RP_FILE || undefined;
-const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+const SRC = require('./_v1790').V18435(fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')); // (1.84.35, the owner's "Fix them": its three put back in the script — tests/_v1790.js; tests/v221_told_now_unit.js holds them)
 const BASE_REF = '9a55bde', BASE_SRC = gitShow(BASE_REF); // (1.70.5 on main)
 const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, false, `threw: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`); } check(what, !!r[0], r[1]); };
 

@@ -20,7 +20,7 @@ process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
-const SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+const SRC = require('./_v1790').V18435(fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')); // (1.84.35, the owner's "Fix them": its three put back in the script — tests/_v1790.js; tests/v221_told_now_unit.js holds them)
 const has = (src, n) => new RegExp(`(?:function\\*?|const|let|var)\\s+${n}\\b`).test(src);
 const NAMES = ['cur', 'brief', 'moreReadings', 'blowChance', 'blowFrom', 'BLOW_K', 'hbBlowHtml', 'liveBase', 'learnedSd', 'marOwn', 'marSpreadK', 'phi', 'sgpPrep', 'bpMem'];
 const OPT = { settings: { minConf: 60, totalsHigh: true, learn: true, open: true } };
