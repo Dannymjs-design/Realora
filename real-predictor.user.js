@@ -39700,11 +39700,11 @@ Answer with the JSON object described by the response format.`;
      starters cut in the one-sided draws). Each leg wins in the top c of the draws by its own value (c = its card's %), so a one-leg combo is
      its card and lines on one variable nest. No odds, no request, no Claude call; outside pred — never the review, learnBlock, calibration
      or Edge. */
-  const SGP_MV = 1, SGP_N = 32768, SGP_W = SGP_N >>> 5, SGP_SLICE = 1, SGP_EVALS = 3; // (1.61: SGP_SLICE — legs priced between two places the build may give the page back; 1.63.9 — the freeze when a reading lands, measured: one leg and SGP_EVALS combos priced between two such places — a whole search of the combos had run as one block)
+  const SGP_MV = 2, SGP_N = 32768, SGP_W = SGP_N >>> 5, SGP_SLICE = 1, SGP_EVALS = 3; // (1.61: SGP_SLICE — legs priced between two places the build may give the page back; 1.63.9 — the freeze when a reading lands, measured: one leg and SGP_EVALS combos priced between two such places — a whole search of the combos had run as one block)
   const SGP_MAX = 4, SGP_MINE_MAX = 6, SGP_CAND = 40, SGP_BEAM = 40;
   const SGP_SURE = 95, SGP_FLOOR = 35, SGP_TOGETHER = 1.1, SGP_PAD = 0.98, SGP_IMPLIED = 0.999, SGP_APART = 0.92;
   const SGP_NEAR = 6, SGP_NEAR_CAND = 10; // (1.57: a leg up to 6 under your bar — only where no combo of that size is made without one; the 10 strongest)
-  const SGP_AGREE = { score: 8, count: 15 }, SGP_KGRID = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5], SGP_KMIN = 30, SGP_LINK_K = 30, SGP_LOAD_MAX = 0.95;
+  const SGP_AGREE = { score: 8, count: 15 }, SGP_KGRID = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5], SGP_KMIN = 30, SGP_LINK_K = 200 /* (the table is measured on 500 to 900 games a sport now (R-065): this browser's own games weigh against that many, 30 while it was a guess) */, SGP_LOAD_MAX = 0.95;
   const SGP_BANDS = ['<40', '40-49', '50-59', '60-69', '70-79', '80+'];
   /* 1.36 — the demon combo (1.40 made it demon LINES — see below; ask 9: "Demon slip list for that game (high multi slip panel picked) Make the card animated fire if possible but
    * no emojis" — a high-multiplier slip): the most legs, DEMON_MIN to DEMON_MAX, whose together chance is still DEMON_FLOOR%+ — the
@@ -39724,19 +39724,66 @@ Answer with the JSON object described by the response format.`;
   const DEMON_MIN = 2, DEMON_MAX = 6, DEMON_FLOOR = 10, DEMON_TOP = 50, DEMON_BEAM = 16, DEMON_CUT = Math.ceil(((DEMON_FLOOR - 0.5) / 100) * SGP_N); // (the draws a combo shown as DEMON_FLOOR% needs)
   const DEMON_AIM = 45, DEMON_LEG_LO = 25, DEMON_LEG_HI = 55, DEMON_GAP = 5, DEMON_STEPS = 40, DEMON_CAND = 30, DEMON_TEAM = 2; // (DEMON_TEAM: team lines a demon combo holds at most — the rest players' lines, as a demon slip is; five ways of "a high-scoring game" is one call, 1.39)
   const isDemonRef = ref => /^d/.test(String(ref || ''));
-  // starting latent correlations with the player's own side's score still to come and the other side's ([own, opp]); same: one player's
-  // two numbers (labels upper-cased, sorted); t: a side's team numbers by COUNTS' word. Estimates — the learnt links replace them (κ scales them).
+  /* How the numbers of one game hang together (the remaster, R-065). The owner, Dec 25 2026: "a systematic, model-level improvement to make it
+     better, more accurate, and more reasonable". Until now these were estimates, and two team-mates were tied only through their side's score:
+     two team-mates' points Overs were said 1.03 to 1.26 times as likely together as apart, and come 0.99 times. Now every link is measured:
+     last season's public box scores (ESPN's and the NHL's: 707 NBA, 281 WNBA, 529 and 494 men's and women's college games, 816 NFL and 887
+     college football games, 775 NHL games, 908 matches of four soccer leagues, 542 MLB games), offline, once, kept as constants — the script
+     never asks anyone for them. A link is the correlation of two numbers against what each was expected to be (a player's own other games, a
+     side's by the two sides'; numbers that tie share one place), and the table is set so the simulation gives the measured links back.
+       p     a player's number with his own side's score and the other side's: [own, opp]
+       t     a side's own count (by COUNTS' word) with the two scores
+       same  one player's two numbers (labels upper-cased, sorted; not listed: SGP_SAME)
+       mate, foe   a player's number and a team-mate's, an opponent's (not listed: what the two scores give them and no more)
+       tm, tf      a side's count and a player of it, of the other side; tw a side's two counts; tt one count of the two sides
+     This browser's own graded games move them a little (SGP_LINK_K games' worth stands against them), κ scales them all.
+     Checked on games they were not measured on, Real's own of this season (tools/replay/pairs.js): docs/HISTORY.md. */
   const SGP_PRIOR = {
-    hoops: { p: { PTS: [0.45, 0.1], '3FG': [0.38, 0.05], AST: [0.35, 0.05], REB: [0.05, 0.1], STL: [0, 0.05], BLK: [0, 0.05], TO: [0.05, 0.1] },
-      same: { 'AST+PTS': 0.15, 'PTS+REB': 0.1, 'AST+REB': 0.1, '3FG+PTS': 0.55 }, t: { threes: [0.55, 0], 'free throws': [0.35, 0], turnovers: [-0.25, 0], rebounds: [0, -0.3] } },
-    football: { p: { PYDS: [0.45, 0.25], 'C/ATT#2': [0.2, 0.4], 'C/ATT': [0.3, 0.35], RUYDS: [0.3, -0.25], CAR: [0.25, -0.35], REYDS: [0.35, 0.15], REC: [0.25, 0.2] },
-      same: { 'C/ATT+PYDS': 0.6, 'CAR+RUYDS': 0.6, 'REC+REYDS': 0.6 }, t: { sacks: [0, -0.35] } },
-    nhl: { p: { SOG: [0.25, 0.1], AST: [0.55, 0], BLKS: [-0.1, 0.2] }, same: { 'PTS+SOG': 0.25 }, t: {} },
-    soccer: { p: { CHANCE: [0.3, 0.1], SOT: [0.35, 0.05], AST: [0.4, 0], TKL: [0, 0.1] }, same: { 'CHANCE+SOT': 0.6 }, t: { corners: [0.15, 0.15], shots: [0.35, 0.2] } },
-    baseball: { p: { 'H/AB': [0.35, 0], TB: [0.4, 0], HR: [0.3, 0], 'K (pitchers)': [0, -0.3], 'IP#OUTS (pitchers)': [0, -0.55], 'H (pitchers)': [0, 0.6], 'ER (pitchers)': [0, 0.85], 'R (pitchers)': [0, 0.85], 'BB (pitchers)': [0, 0.3] },
-      same: { 'H/AB+TB': 0.7 }, t: { hits: [0.7, 0], strikeouts: [0, -0.4], walks: [0.3, 0], 'home runs': [0.5, 0] } },
+    hoops: { p: { PTS: [0.17, 0.09], '3FG': [0.15, 0.04], AST: [0.17, 0.06], REB: [-0.04, -0.05], STL: [0.03, -0.05], BLK: [0.01, -0.04], TO: [-0.08, 0.06] },
+      t: { threes: [0.53, 0.11], 'free throws': [0.32, 0.2], turnovers: [-0.17, 0.05], rebounds: [0.07, -0.32], assists: [0.6, 0.08], steals: [0.08, -0.15], blocks: [0.01, -0.14] },
+      same: { 'AST+PTS': 0.1, 'PTS+REB': 0.24, 'AST+REB': 0.14, '3FG+PTS': 0.68, 'PTS+STL': 0.1, 'BLK+PTS': 0.07, 'PTS+TO': 0.05, '3FG+REB': 0.07, 'REB+STL': 0.07, 'BLK+REB': 0.18, 'REB+TO': 0.1, '3FG+STL': 0.04, '3FG+BLK': 0.05, '3FG+TO': 0.02, 'BLK+STL': 0.08, 'STL+TO': 0.04, 'BLK+TO': 0.05, '3FG+AST': 0.06, 'AST+STL': 0.1, 'AST+BLK': 0.05, 'AST+TO': 0.04 },
+      mate: { 'PTS+PTS': -0.14, '3FG+PTS': -0.12, 'REB+REB': -0.06, 'REB+STL': -0.04, '3FG+3FG': -0.05, 'BLK+BLK': -0.05, 'BLK+TO': 0.04, 'AST+PTS': 0.13, 'AST+AST': -0.06, '3FG+AST': 0.1, 'AST+TO': -0.05 },
+      foe: { 'REB+TO': -0.05, '3FG+TO': -0.02, 'STL+TO': 0.17, 'BLK+PTS': -0.04, 'AST+PTS': -0.01, 'AST+REB': -0.04, 'BLK+STL': 0.03 },
+      tm: { 'rebounds+REB': 0.44, 'threes+REB': -0.06, 'assists+REB': -0.06, 'steals+REB': -0.1, 'blocks+REB': 0.08, 'free throws+REB': 0.06, 'rebounds+3FG': -0.06, 'threes+3FG': 0.51, 'assists+3FG': 0.25, 'steals+3FG': -0.06, 'blocks+3FG': -0.03, 'free throws+3FG': -0.09, 'rebounds+STL': -0.09, 'threes+STL': -0.06, 'turnovers+STL': 0.05, 'steals+STL': 0.5, 'rebounds+BLK': 0.14, 'turnovers+BLK': 0.08, 'blocks+BLK': 0.65, 'rebounds+TO': 0.06, 'threes+TO': 0.01, 'turnovers+TO': 0.52, 'steals+TO': 0.05, 'blocks+TO': 0.03, 'threes+PTS': 0.14, 'turnovers+PTS': -0.11, 'free throws+PTS': 0.12, 'turnovers+REB': 0.06, 'steals+BLK': -0.04, 'rebounds+AST': -0.06, 'threes+AST': 0.26, 'assists+AST': 0.52, 'turnovers+AST': -0.1, 'free throws+AST': -0.09, 'assists+STL': -0.02, 'assists+TO': -0.11, 'blocks+AST': 0.03 },
+      tf: { 'rebounds+REB': 0.04, 'turnovers+REB': -0.13, 'blocks+REB': 0.09, 'rebounds+3FG': -0.01, 'turnovers+3FG': -0.07, 'rebounds+STL': 0.07, 'turnovers+STL': 0.38, 'steals+STL': 0.05, 'blocks+STL': 0.06, 'rebounds+BLK': 0.1, 'turnovers+BLK': -0.06, 'steals+BLK': 0.09, 'rebounds+TO': -0.12, 'threes+TO': -0.07, 'turnovers+TO': 0.08, 'steals+TO': 0.42, 'blocks+TO': -0.02, 'steals+PTS': -0.08, 'assists+REB': -0.1, 'steals+REB': 0.06, 'blocks+BLK': 0.04, 'rebounds+AST': -0.14, 'assists+AST': 0.07, 'blocks+AST': -0.08, 'free throws+AST': -0.01, 'assists+BLK': -0.13, 'assists+PTS': -0.02, 'assists+3FG': 0.05, 'steals+3FG': 0.02, 'assists+TO': 0.01, 'threes+PTS': 0, 'threes+AST': -0.01 },
+      tw: { 'rebounds+threes': -0.09, 'assists+rebounds': -0.04, 'rebounds+turnovers': 0.16, 'rebounds+steals': -0.18, 'blocks+rebounds': 0.27, 'free throws+rebounds': 0.16, 'assists+threes': 0.68, 'threes+turnovers': -0.02, 'steals+threes': -0.09, 'free throws+threes': -0.24, 'assists+free throws': -0.23, 'steals+turnovers': 0.12, 'blocks+turnovers': 0.11, 'blocks+steals': -0.04, 'assists+steals': 0, 'free throws+turnovers': 0.04, 'free throws+steals': 0.04, 'blocks+free throws': 0.05, 'blocks+threes': -0.02 }, tt: { 'rebounds+rebounds': 0.05, 'assists+assists': 0.18, 'turnovers+turnovers': 0.23, 'steals+steals': 0.1, 'blocks+blocks': 0.11, 'free throws+free throws': 0.24 } },
+    football: { p: { PYDS: [0.34, 0.12], 'C/ATT': [0.11, 0.13], 'C/ATT#2': [-0.05, 0.18], 'INT (passers)': [-0.22, 0.16], RUYDS: [0.22, -0.11], CAR: [0.17, -0.15], REYDS: [0.16, 0.06], REC: [0.06, 0.07], PTD: [0.57, 0.04], TD: [0.3, 0], RUTD: [0.26, 0], RETD: [0.26, 0] },
+      t: { sacks: [0.12, -0.31], 'total yards': [0.63, 0.03], 'first downs': [0.53, -0.01], turnovers: [-0.3, 0.27] },
+      same: { 'C/ATT+PYDS': 0.76, 'C/ATT#2+PYDS': 0.65, 'C/ATT+C/ATT#2': 0.86, 'PTD+PYDS': 0.58, 'C/ATT+PTD': 0.33, 'C/ATT#2+PTD': 0.19, 'INT (passers)+PYDS': 0.05, 'C/ATT#2+INT (passers)': 0.2, 'INT (passers)+PTD': -0.07, 'PYDS+RUYDS': 0.1, 'PTD+RUYDS': 0.04, 'C/ATT#2+RUYDS': 0.08, 'CAR+RUYDS': 0.73, 'REC+REYDS': 0.76, 'CAR+REC': 0.05, 'CAR+REYDS': 0, 'REC+RUYDS': -0.01, 'REYDS+RUYDS': -0.04, 'REYDS+TD': 0.48, 'REC+TD': 0.34, 'RUYDS+TD': 0.45, 'CAR+TD': 0.33, 'REC+RETD': 0.22, 'RETD+REYDS': 0.33, 'RUTD+RUYDS': 0.35, 'CAR+RUTD': 0.28, 'INT (passers)+RUYDS': 0.06 },
+      mate: { 'PYDS+REYDS': 0.39, 'PYDS+REC': 0.31, 'C/ATT+REC': 0.34, 'C/ATT+REYDS': 0.23, 'C/ATT#2+REC': 0.3, 'C/ATT#2+REYDS': 0.19, 'PTD+REYDS': 0.21, 'PTD+REC': 0.18, 'PTD+RETD': 0.24, 'PYDS+RETD': 0.12, 'PTD+RUYDS': 0.01, 'CAR+PTD': -0.01, 'PYDS+RUYDS': -0.06, 'CAR+PYDS': 0.01, 'C/ATT+RUYDS': -0.09, 'C/ATT#2+RUYDS': -0.12, 'C/ATT+CAR': -0.04, 'C/ATT#2+CAR': -0.07, 'INT (passers)+REC': 0.04, 'INT (passers)+REYDS': 0.02, 'REYDS+REYDS': 0.13, 'REC+REC': 0.1, 'REC+REYDS': 0.1, 'REYDS+TD': 0.09, 'REYDS+RUYDS': -0.01, 'REC+RUYDS': -0.04, 'RUYDS+RUYDS': 0.12, 'REC+TD': 0.05 },
+      foe: { 'PYDS+PYDS': 0.12, 'C/ATT+C/ATT': -0.03, 'PTD+PTD': 0.11, 'CAR+RUYDS': -0.09, 'CAR+CAR': -0.12, 'PTD+TD': 0.06, 'INT (passers)+PYDS': -0.03, 'INT (passers)+PTD': 0.01, 'INT (passers)+REC': -0.05, 'CAR+PTD': -0.04, 'INT (passers)+REYDS': -0.03, 'INT (passers)+TD': 0.02 },
+      tm: { 'total yards+PYDS': 0.9, 'first downs+PYDS': 0.52, 'turnovers+PYDS': 0, 'sacks+PTD': -0.03, 'turnovers+PTD': -0.09, 'sacks+INT (passers)': -0.03, 'total yards+INT (passers)': 0, 'first downs+INT (passers)': -0.02, 'turnovers+INT (passers)': 0.71, 'sacks+RUYDS': 0.02, 'total yards+RUYDS': 0.39, 'first downs+RUYDS': 0.25, 'total yards+CAR': 0.24, 'first downs+CAR': 0.23, 'total yards+REC': 0.3, 'first downs+REC': 0.24, 'total yards+REYDS': 0.42, 'first downs+REYDS': 0.23, 'turnovers+REYDS': 0, 'turnovers+TD': -0.05 },
+      tf: { 'sacks+PYDS': -0.06, 'first downs+PYDS': -0.02, 'turnovers+PYDS': -0.1, 'sacks+PTD': -0.11, 'total yards+PTD': 0.13, 'first downs+PTD': 0.1, 'turnovers+PTD': 0.02, 'sacks+INT (passers)': 0.01, 'total yards+INT (passers)': -0.02, 'first downs+INT (passers)': -0.04, 'sacks+RUYDS': -0.13, 'total yards+RUYDS': -0.15, 'first downs+RUYDS': -0.14, 'sacks+CAR': -0.17, 'total yards+CAR': -0.19, 'first downs+CAR': -0.2, 'total yards+REC': -0.02, 'first downs+REC': -0.02, 'turnovers+REC': -0.06, 'turnovers+REYDS': -0.03, 'turnovers+TD': 0.01, 'total yards+PYDS': 0.06 },
+      tw: { 'sacks+total yards': 0, 'first downs+sacks': -0.04, 'sacks+turnovers': -0.07, 'first downs+total yards': 0.97, 'total yards+turnovers': -0.01, 'first downs+turnovers': -0.04 }, tt: { 'total yards+total yards': -0.1, 'first downs+first downs': -0.27, 'turnovers+turnovers': -0.11 } },
+    nhl: { p: { SOG: [0.03, 0.04], AST: [0.41, 0.01], BLKS: [0.04, -0.05], PTS: [0.46, 0], HITS: [-0.03, 0.06] },
+      t: { 'shots on goal': [-0.84, 0.24], 'blocked shots': [0.12, -0.16], hits: [-0.12, 0.14] },
+      same: { 'PTS+SOG': 0.26, 'GOAL+SOG': 0.48, 'AST+SOG': 0.03, 'BLKS+SOG': -0.01, 'HITS+SOG': 0.03, 'AST+GOAL': -0.07, 'GOAL+PTS': 0.82, 'BLKS+GOAL': 0.02, 'GOAL+HITS': -0.03, 'AST+PTS': 0.97, 'AST+BLKS': 0, 'AST+HITS': 0, 'BLKS+PTS': -0.01, 'HITS+PTS': -0.05, 'BLKS+HITS': 0.05 },
+      mate: { 'GOAL+SOG': -0.06, 'SOG+SV/S (goalies)': -0.05, 'GOAL+PTS': 0.07, 'AST+AST': 0.05, 'AST+SV/S (goalies)': -0.04, 'BLKS+SV/S (goalies)': 0.1, 'AST+SOG': 0.08, 'AST+GOAL': 0.22, 'AST+HITS': -0.07, 'HITS+PTS': -0.07, 'PTS+SV/S (goalies)': -0.02, 'BLKS+GOAL': -0.03, 'AST+PTS': 0.13, 'PTS+PTS': 0.16, 'GOAL+HITS': -0.05 },
+      foe: { 'SOG+SV/S (goalies)': 0.27, 'AST+SV/S (goalies)': 0.01, 'BLKS+SV/S (goalies)': -0.05, 'SV/S (goalies)+SV/S (goalies)': -0.15, 'AST+GOAL': 0.04, 'AST+SOG': -0.04, 'AST+AST': -0.04, 'AST+BLKS': 0.04, 'BLKS+PTS': 0.02, 'PTS+SV/S (goalies)': -0.04, 'PTS+SOG': -0.02, 'PTS+PTS': -0.04 },
+      tm: { 'shots on goal+SOG': 0.42, 'blocked shots+SOG': -0.05, 'shots on goal+PTS': 0.02, 'shots on goal+BLKS': -0.1, 'blocked shots+BLKS': 0.35, 'hits+HITS': 0.32, 'shots on goal+SV/S (goalies)': -0.22, 'blocked shots+SV/S (goalies)': 0.2, 'shots on goal+AST': 0.03, 'hits+AST': 0, 'hits+PTS': 0, 'shots on goal+HITS': -0.02, 'blocked shots+HITS': 0.02, 'hits+GOAL': -0.04, 'blocked shots+AST': 0.08 },
+      tf: { 'shots on goal+SOG': -0.06, 'blocked shots+SOG': 0.05, 'blocked shots+BLKS': -0.07, 'shots on goal+SV/S (goalies)': 0.82, 'blocked shots+SV/S (goalies)': -0.15, 'blocked shots+AST': 0.01, 'hits+AST': 0.09, 'blocked shots+PTS': -0.01, 'shots on goal+GOAL': 0.07, 'shots on goal+PTS': -0.02, 'shots on goal+HITS': -0.01, 'shots on goal+AST': -0.03, 'shots on goal+BLKS': 0.02 },
+      tw: { 'blocked shots+shots on goal': -0.22, 'hits+shots on goal': 0, 'blocked shots+hits': 0.01 }, tt: { 'shots on goal+shots on goal': -0.2, 'blocked shots+blocked shots': -0.19, 'hits+hits': -0.13 } },
+    soccer: { p: { CHANCE: [0.08, 0], SOT: [0.25, -0.01], AST: [0.38, -0.03] },
+      t: { corners: [-0.09, 0.05], shots: [0.13, 0.07], 'shots on target': [0.46, 0.02] },
+      same: { 'CHANCE+SOT': 0.67, 'CHANCE+GOAL': 0.47, 'AST+CHANCE': 0.04, 'GOAL+SOT': 0.76, 'AST+SOT': 0.03, 'AST+GOAL': -0.02 },
+      mate: { 'CHANCE+CHANCE': 0.11, 'CHANCE+GOAL': -0.05, 'CHANCE+SAVE': -0.15, 'AST+SOT': 0.13, 'SAVE+SOT': -0.11, 'AST+GOAL': 0.11, 'CHANCE+SOT': 0.08, 'SOT+SOT': -0.03, 'GOAL+SOT': -0.06, 'GOAL+SAVE': -0.09, 'AST+AST': -0.01 },
+      foe: { 'CHANCE+CHANCE': -0.06, 'CHANCE+SAVE': 0.35, 'SAVE+SOT': 0.42, 'SAVE+SAVE': -0.2, 'GOAL+GOAL': -0.05, 'GOAL+SAVE': 0.05, 'AST+SAVE': 0.01, 'SOT+SOT': 0.04, 'GOAL+SOT': 0.03, 'AST+SOT': -0.05, 'AST+GOAL': -0.05 },
+      tm: { 'shots on target+AST': 0.1, 'shots on target+GOAL': 0.17, 'shots on target+CHANCE': 0.24, 'shots on target+SOT': 0.38, 'shots on target+SAVE': -0.1, 'shots+CHANCE': 0.54, 'corners+CHANCE': 0.22, 'shots+SOT': 0.33, 'corners+SOT': 0.11, 'shots+SAVE': -0.3, 'corners+SAVE': -0.28, 'corners+GOAL': -0.1, 'shots+AST': -0.02 },
+      tf: { 'shots on target+CHANCE': -0.06, 'shots on target+SAVE': 0.77, 'shots+CHANCE': -0.19, 'corners+CHANCE': -0.16, 'shots+SOT': -0.09, 'corners+SOT': -0.11, 'shots+SAVE': 0.79, 'corners+SAVE': 0.39, 'corners+GOAL': -0.03 },
+      tw: { 'corners+shots on target': 0.22, 'shots+shots on target': 0.59, 'corners+shots': 0.67 }, tt: { 'shots on target+shots on target': -0.04, 'shots+shots': -0.36, 'corners+corners': -0.22 } },
+    baseball: { p: { 'H/AB': [0.34, 0], TB: [0.36, 0], HR: [0.33, 0.02], 'K (pitchers)': [-0.06, -0.28], 'IP#OUTS (pitchers)': [-0.07, -0.48], 'H (pitchers)': [0, 0.48], 'ER (pitchers)': [-0.02, 0.71], 'R (pitchers)': [0, 0.78], 'BB (pitchers)': [0.09, 0.11], BB: [0.18, 0.01], K: [-0.06, 0.02] },
+      t: { hits: [0.78, -0.01], strikeouts: [0.09, -0.13], walks: [0.38, 0.04], 'home runs': [0.63, 0.03] },
+      same: { 'H/AB+TB': 0.78, 'H/AB+HR': 0.52, 'H/AB+RBI': 0.45, 'H/AB+R': 0.55, 'BB+H/AB': -0.09, 'H/AB+K': -0.31, 'HR+RBI': 0.92, 'HR+R': 0.73, 'BB+HR': 0.02, 'HR+K': -0.14, 'R+RBI': 0.39, 'BB+RBI': -0.03, 'K+RBI': -0.15, 'BB+R': 0.22, 'K+R': -0.26, 'BB+K': -0.2, 'H (pitchers)+K (pitchers)': -0.26, 'ER (pitchers)+K (pitchers)': -0.33, 'BB (pitchers)+K (pitchers)': -0.16, 'IP#OUTS (pitchers)+K (pitchers)': 0.6, 'ER (pitchers)+H (pitchers)': 0.65, 'BB (pitchers)+H (pitchers)': -0.12, 'H (pitchers)+IP#OUTS (pitchers)': -0.35, 'BB (pitchers)+ER (pitchers)': 0.13, 'ER (pitchers)+IP#OUTS (pitchers)': -0.59, 'BB (pitchers)+IP#OUTS (pitchers)': -0.45, 'HR+TB': 0.65, 'RBI+TB': 0.55, 'R+TB': 0.52, 'ER (pitchers)+R (pitchers)': 0.95, 'H (pitchers)+R (pitchers)': 0.6, 'IP#OUTS (pitchers)+R (pitchers)': -0.55, 'K (pitchers)+R (pitchers)': -0.3 },
+      mate: { 'H/AB+H/AB': 0.03, 'H/AB+HR': -0.02, 'H/AB+RBI': 0.04, 'H/AB+R': 0.08, 'H/AB+K': 0.03, 'H/AB+IP#OUTS (pitchers)': 0.04, 'HR+HR': -0.02, 'HR+K': 0.04, 'H (pitchers)+HR': -0.04, 'ER (pitchers)+HR': -0.04, 'BB (pitchers)+HR': 0.09, 'HR+IP#OUTS (pitchers)': 0.03, 'R+RBI': 0.12, 'BB+RBI': 0.05, 'R+R': 0.26, 'BB+R': 0.08, 'BB+BB': 0.1, 'BB+K': 0.04, 'BB+K (pitchers)': 0.04, 'BB+H (pitchers)': -0.04, 'ER (pitchers)+K': 0.07, 'IP#OUTS (pitchers)+K': -0.05 },
+      foe: { 'H/AB+K (pitchers)': -0.18, 'H (pitchers)+H/AB': 0.45, 'ER (pitchers)+H/AB': 0.31, 'BB (pitchers)+H/AB': -0.03, 'H/AB+IP#OUTS (pitchers)': -0.28, 'HR+K (pitchers)': 0, 'H (pitchers)+HR': 0.04, 'BB (pitchers)+HR': -0.03, 'HR+IP#OUTS (pitchers)': -0.03, 'K (pitchers)+RBI': -0.06, 'H (pitchers)+RBI': 0.14, 'ER (pitchers)+RBI': 0.23, 'IP#OUTS (pitchers)+RBI': -0.13, 'R+R': -0.05, 'K (pitchers)+R': -0.09, 'H (pitchers)+R': 0.22, 'ER (pitchers)+R': 0.36, 'BB (pitchers)+R': 0.08, 'IP#OUTS (pitchers)+R': -0.28, 'BB+K (pitchers)': -0.12, 'BB+H (pitchers)': -0.04, 'BB+BB (pitchers)': 0.42, 'BB+IP#OUTS (pitchers)': -0.28, 'K+K (pitchers)': 0.29, 'H (pitchers)+K': -0.09, 'ER (pitchers)+K': -0.12, 'BB (pitchers)+K (pitchers)': 0.05, 'IP#OUTS (pitchers)+K (pitchers)': 0.13, 'H (pitchers)+H (pitchers)': 0.05, 'BB (pitchers)+H (pitchers)': -0.01, 'H (pitchers)+IP#OUTS (pitchers)': 0.07, 'ER (pitchers)+ER (pitchers)': 0.09, 'BB (pitchers)+ER (pitchers)': 0.11, 'ER (pitchers)+IP#OUTS (pitchers)': -0.08, 'BB (pitchers)+BB (pitchers)': -0.02, 'BB (pitchers)+IP#OUTS (pitchers)': 0.01, 'IP#OUTS (pitchers)+IP#OUTS (pitchers)': 0.19 },
+      tm: { 'hits+H/AB': 0.57, 'walks+H/AB': 0.03, 'home runs+H/AB': 0.15, 'hits+HR': 0.11, 'walks+HR': 0.01, 'home runs+HR': 0.52, 'hits+RBI': 0.25, 'walks+RBI': 0.09, 'home runs+RBI': 0.18, 'hits+R': 0.33, 'walks+R': 0.14, 'home runs+R': 0.25, 'hits+BB': 0.06, 'walks+BB': 0.54, 'home runs+BB': 0.01, 'strikeouts+K (pitchers)': 0.75, 'walks+K (pitchers)': 0.02, 'hits+H (pitchers)': 0.05, 'strikeouts+H (pitchers)': -0.24, 'walks+H (pitchers)': -0.06, 'home runs+H (pitchers)': -0.08, 'strikeouts+ER (pitchers)': -0.31, 'hits+BB (pitchers)': 0.03, 'strikeouts+BB (pitchers)': -0.06, 'hits+IP#OUTS (pitchers)': 0.02, 'strikeouts+IP#OUTS (pitchers)': 0, 'walks+IP#OUTS (pitchers)': -0.14 },
+      tf: { 'strikeouts+H/AB': -0.1, 'home runs+H/AB': -0.03, 'hits+HR': -0.04, 'hits+RBI': -0.05, 'walks+RBI': -0.04, 'home runs+RBI': -0.05, 'hits+R': -0.06, 'strikeouts+R': -0.05, 'strikeouts+K': 0.4, 'hits+K (pitchers)': -0.33, 'walks+K (pitchers)': -0.23, 'hits+H (pitchers)': 0.97, 'walks+H (pitchers)': -0.02, 'home runs+H (pitchers)': 0.25, 'strikeouts+ER (pitchers)': 0.11, 'walks+ER (pitchers)': 0.17, 'home runs+ER (pitchers)': 0.53, 'hits+BB (pitchers)': -0.05, 'strikeouts+BB (pitchers)': 0.06, 'walks+BB (pitchers)': 0.82, 'home runs+BB (pitchers)': -0.02, 'hits+IP#OUTS (pitchers)': -0.63, 'strikeouts+IP#OUTS (pitchers)': -0.15, 'walks+IP#OUTS (pitchers)': -0.64, 'home runs+IP#OUTS (pitchers)': -0.18 },
+      tw: { 'hits+strikeouts': 0.03, 'hits+walks': 0.17, 'hits+home runs': 0.45, 'home runs+walks': 0.13 }, tt: { 'home runs+home runs': 0.08 } },
   };
-  const SGP_SAME = 0.15, SGP_REF = 0.55, SGP_SAVES = [0.15, 0.35];
+  const SGP_OWNX = { wnba: 1.35, ncaam: 1.35, ncaaw: 1.35 }; // (outside the NBA a player's points, threes and assists hang on his side's score that much more)
+  const sgpPri = (sport, LAB) => { const p = SGP_PRIOR[OWN_FAMILY[sport]]?.p?.[LAB] || [0, 0], x = SGP_OWNX[sport]; return x && p[0] > 0.1 ? [p[0] * x, p[1]] : p; };
+  const SGP_BLOWN = [1.09, 0.96]; // (basketball: a player's cut in a one-sided game, with his side ahead / behind)
+  const SGP_SAME = 0.15, SGP_REF = 0.43, SGP_SAVES = { nhl: [0.12, -0.2], soccer: [-0.02, -0.05] }; // (a goalie's / keeper's saves beyond the shots he sees)
   // a player's numbers counted one at a time (Poisson, as ownProj counts them); everything else is normal on its range
   const SGP_CNT = new Set('reb oreb dreb ast 3fg stl blk to ptd rutd retd td int rec sack solo goal sog sot blks hits sv/s save ga chance cc bcc bcm tkl h/ab h hr rbi r sb k so bb er pf fouls yellow red fo gva tka pim'.split(' '));
   // the numbers thinned from their side's scoring (never on the latent factor) — the EVENT_PTS sports
@@ -39904,7 +39951,7 @@ Answer with the JSON object described by the response format.`;
         const top = mine.slice().sort((x, y) => mins(y) - mins(x)).slice(0, 5);
         for (const x of mine) {
           const st = marked ? isStarter(findBox(sideBox, x.name)) : top.includes(x) && mins(x) > 0, pro = sport === 'nba' || sport === 'wnba';
-          const k0 = st ? (pro ? 0.8 : 0.85) : mins(x) >= 10 ? (pro ? 1.25 : 1.2) : 1;
+          const k0 = st ? (pro ? 0.87 : 0.9) : mins(x) >= 10 ? (sport === 'nba' ? 1 : pro ? 1.12 : 1.07) : 1; // (measured, not guessed (R-065): last season's games decided by 18 and more against each player's others)
           let kap = k0;
           if (k0 !== 1) { const k = (data?.key || []).findIndex(p => samePl(pname(p), x.name)); if (k >= 0) { let ld = null; try { ld = minLoad(data, k, { sport }); } catch { ld = null; } const ratio = ld && ld.close > 0 && Number.isFinite(ld.blow) ? ld.blow / ld.close : null; if (ratio != null && ld.blowN > 0) kap = (ratio * ld.blowN + 4 * k0) / (ld.blowN + 4); } }
           Object.assign(pl[x.canon], { st: st ? 1 : 0, kap: r6(kap) });
@@ -39928,7 +39975,7 @@ Answer with the JSON object described by the response format.`;
     for (const [canon, x] of P) {
       const ls = new Set(Object.keys(x.by)); for (const t of sgpPropsOf(rec, P, canon)) for (const l of sgpLabels(t.market, x.by) || []) ls.add(l);
       const toks = [...ls].filter(l => { const b = l.split('#')[0]; return !PROJ_SKIP.test(b) && !/^(min|toi|ip|pos)$/.test(b) && !sgpStruct(sport, l); }).sort();
-      for (const l of toks) { const L = l.toUpperCase() + sgpRole(sport, l, x.by), pr = pri.p[L] || [0, 0]; want(`p:${L}~own`, pr[0]); want(`p:${L}~opp`, pr[1]); }
+      for (const l of toks) { const L = l.toUpperCase() + sgpRole(sport, l, x.by), pr = sgpPri(sport, L); want(`p:${L}~own`, pr[0]); want(`p:${L}~opp`, pr[1]); }
       for (let i = 0; i < toks.length; i++) for (let j = i + 1; j < toks.length; j++) { const k = [toks[i].toUpperCase() + sgpRole(sport, toks[i], x.by), toks[j].toUpperCase() + sgpRole(sport, toks[j], x.by)].sort().join('+'), k0 = [toks[i].toUpperCase(), toks[j].toUpperCase()].sort().join('+'); want(`p:${k}~same`, pri.same[k] ?? pri.same[k0] ?? SGP_SAME); }
     }
     for (const x of seen) { const word = COUNTS.find(w => teamStatAlts(w) === x); if (!word) continue; const pr = pri.t[word] || [0, 0]; want(`t:${word}~own`, pr[0]); want(`t:${word}~opp`, pr[1]); }
@@ -40196,30 +40243,72 @@ Answer with the JSON object described by the response format.`;
     else for (let i = 0; i < N; i++) out[i] = lo * Go[i] + lp * Gp[i] + e * eps[i];
     return out;
   }
-  /** A player's residual normal for one of his labels: his labels drawn together (Cholesky of the same-player correlations — the learnt
-   *  links, else SGP_PRIOR's, else SGP_SAME — shrunk ×0.8 until it factors); a label outside them: its own stream. */
-  function sgpEps(sim, canon, token) {
-    const toks = sgpTokens(sim, canon), i = toks.indexOf(token);
-    if (i < 0) return sgpNormals(sim, `pl:${canon}:${token}`);
-    let E = sim.eps.get(canon);
-    if (!E) {
-      const n = toks.length, pri = SGP_PRIOR[OWN_FAMILY[sim.sport]] || { same: {} }, R = [], by = sim.P.get(canon)?.by || {}, U = t => t.toUpperCase() + sgpRole(sim.sport, t, by);
-      for (let a = 0; a < n; a++) { R.push([]); for (let b = 0; b < n; b++) { if (a === b) { R[a][b] = 1; continue; } const k = [U(toks[a]), U(toks[b])].sort().join('+'), k0 = [toks[a].toUpperCase(), toks[b].toUpperCase()].sort().join('+'); R[a][b] = sgpClampR(sim.prep.links?.[`p:${k}~same`] ?? pri.same?.[k] ?? pri.same?.[k0] ?? SGP_SAME); } }
-      let C = null;
-      for (let tries = 0; tries < 40 && !C; tries++) {
-        C = Array.from({ length: n }, () => new Float64Array(n));
-        for (let a = 0; a < n && C; a++) for (let b = 0; b <= a; b++) {
-          let s = R[a][b]; for (let k = 0; k < b; k++) s -= C[a][k] * C[b][k];
-          if (a === b) { if (!(s > 1e-9)) { C = null; break; } C[a][a] = Math.sqrt(s); } else C[a][b] = s / C[b][b];
-        }
-        if (!C) for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (a !== b) R[a][b] *= 0.8;
+  /** The labels whose draws hang together across the whole game: every number a prop here is on (sgpTokens), the ones thinned from the
+   *  side's scoring and a goalie's saves too. */
+  function sgpWebToks(sim, canon) {
+    const by = sim.P.get(canon)?.by || {}, set = new Set(sgpTokens(sim, canon));
+    for (const t of sgpPropsOf(sim.rec, sim.P, canon)) { if (sgpPartMk(t.market, sim.sport)) continue; const ls = sgpLabels(t.market, by); if (ls) for (const l of ls) { const b = l.split('#')[0]; if (sgpStruct(sim.sport, l) || SGP_KEEPER.includes(b)) set.add(l); } }
+    return [...set].sort();
+  }
+  /** How every player's own part hangs on every other's (the remaster, R-065): the measured link of each pair — the player's own two numbers (same),
+   *  a team-mate's (mate), an opponent's (foe) — less what the two sides' scores already give the two → the residual correlations' Cholesky
+   *  rows, sparse: { ix: 'canon|label' → row, rows: [[[column, weight], …], …], key: a column's stream }. A pair not listed adds nothing of its own. Built once a simulation. */
+  function sgpWeb(sim) {
+    if (sim.web) return sim.web;
+    const sport = sim.sport, pri = SGP_PRIOR[OWN_FAMILY[sport]] || { p: {}, same: {} }, links = sim.prep.links || {}, c = sim.L.c, T = [], ix = new Map();
+    for (const canon of new Set([...sim.P.keys(), ...Object.keys(sim.prep.pl || {})])) {
+      const x = sim.P.get(canon), by = x?.by || {}, side = sim.prep.pl?.[canon]?.s ?? x?.side ?? null;
+      for (const l of sgpWebToks(sim, canon)) {
+        const U = l.toUpperCase() + sgpRole(sport, l, by), kp = SGP_KEEPER.includes(l.split('#')[0]), p0 = kp ? SGP_SAVES[OWN_FAMILY[sport]] || [0, 0] : sgpPri(sport, U), fix = kp || sgpStruct(sport, l);
+        const { lo, lp, e } = sgpLoads(sim, side, fix ? p0[0] : links[`p:${U}~own`] ?? p0[0], fix ? p0[1] : links[`p:${U}~opp`] ?? p0[1], 1, true);
+        ix.set(`${canon}|${l}`, T.length); T.push({ canon, side, U, b: l.toUpperCase(), g: side === 'h' ? [lp, lo] : [lo, lp], e, key: `pl:${canon}:${l}` });
       }
-      if (!C) { C = Array.from({ length: n }, (_, a) => { const r = new Float64Array(n); r[a] = 1; return r; }); }
-      const Xi = toks.map(t => sgpNormals(sim, `pl:${canon}:${t}`));
-      E = toks.map((_, a) => { if (a === 0) return Xi[0]; const o = new Float64Array(SGP_N); for (let b = 0; b <= a; b++) { const w = C[a][b]; if (!w) continue; const x = Xi[b]; for (let q = 0; q < SGP_N; q++) o[q] += w * x[q]; } return o; });
-      sim.eps.set(canon, E);
     }
-    return E[i];
+    // the sides' own counts (rebounds, shots, first downs…): a line on one hangs on the numbers of the players who make it
+    for (const k of Object.keys(sim.prep.tat || {})) {
+      const [s, key] = [k[0], k.slice(2)], alts = sgpAltsOf(key); if (!alts || (alts === TD_ALTS && sim.L.td) || (sport === 'soccer' && alts.some(a => a.includes('yellow')))) continue;
+      const word = COUNTS.find(w => teamStatAlts(w) === alts); if (!word) continue; const p0 = pri.t?.[word] || [0, 0], { lo, lp, e } = sgpLoads(sim, s, links[`t:${word}~own`] ?? p0[0], links[`t:${word}~opp`] ?? p0[1], 1, true);
+      ix.set(`ts:${s}|${key}`, T.length); T.push({ canon: `ts:${s}`, side: s, U: word, b: word, ts: 1, g: s === 'h' ? [lp, lo] : [lo, lp], e, key: `ts:${s}:${key}` });
+    }
+    const n = T.length, pair = (M, a, b, dflt) => { if (!M) return dflt; const k = [a.U, b.U].sort().join('+'); return M[k] ?? M[[a.b, b.b].sort().join('+')] ?? dflt; };
+    const R = Array.from({ length: n }, () => new Float64Array(n)), own = Array.from({ length: n }, () => new Uint8Array(n));
+    for (let a = 0; a < n; a++) { R[a][a] = 1; for (let b = 0; b < a; b++) {
+      const A = T[a], B = T[b], mt = A.side === B.side, me = !A.ts && A.canon === B.canon, t = A.ts || B.ts ? (A.ts && B.ts ? pair(mt ? pri.tw : pri.tt, A, B, null) : A.side && B.side ? (mt ? pri.tm : pri.tf)?.[`${(A.ts ? A : B).U}+${(A.ts ? B : A).U}`] ?? null : null) : me ? links[`p:${[A.U, B.U].sort().join('+')}~same`] ?? pair(pri.same, A, B, SGP_SAME) : A.side && B.side ? pair(mt ? pri.mate : pri.foe, A, B, null) : null;
+      if (t == null) continue; const g = A.g[0] * B.g[0] + A.g[1] * B.g[1] + c * (A.g[0] * B.g[1] + A.g[1] * B.g[0]);
+      R[a][b] = R[b][a] = Math.max(-0.95, Math.min(0.95, (t - g) / Math.max(0.05, A.e * B.e))); own[a][b] = me ? 1 : 0;
+    } }
+    // the rows (Cholesky). Links that can't all be true at once are shrunk as far as they must be, and only where they clash: the numbers in
+    // the clash (z: the mix of them that would have less than no spread), what goes between players and sides first, then a player's own
+    const C = Array.from({ length: n }, () => new Float64Array(n)), D = new Float64Array(n).fill(1), H = new Float64Array(n).fill(1);
+    for (let k = 0; ; k++) {
+      let bad = -1;
+      for (let a = 0; a < n && bad < 0; a++) for (let b = 0; b <= a; b++) {
+        const ra = C[a], rb = C[b]; let q = a === b ? 1 : k > 400 ? 0 : R[a][b] * (own[a][b] ? H[a] * H[b] : D[a] * D[b]);
+        if (q || a === b || b) for (let j = 0; j < b; j++) { const w = rb[j]; if (w) q -= ra[j] * w; }
+        if (a !== b) ra[b] = q / rb[b]; else if (q > 0.03) ra[a] = Math.sqrt(q); else { bad = a; break; }
+      }
+      if (bad < 0) break;
+      const z = new Float64Array(bad + 1), ra = C[bad]; z[bad] = 1; let m = 1;
+      for (let b = bad - 1; b >= 0; b--) { let q = ra[b]; for (let j = b + 1; j < bad; j++) q -= C[j][b] * z[j]; z[b] = q / C[b][b]; m = Math.max(m, Math.abs(z[b])); }
+      const ts = z.some((v, b) => T[b].ts && D[b] > 0.85 && Math.abs(v) > 0.2 * m); // (the sides' own counts give way first: the players' links are what a combo is made of)
+      for (let b = 0; b <= bad; b++) { const w = Math.abs(z[b]) / m; if (w > 0.05 && (!ts || T[b].ts)) { D[b] *= 1 - 0.1 * w; if (D[b] < 0.25) H[b] *= 1 - 0.05 * w; } }
+    }
+    return (sim.web = { ix, T, rows: T.map((_, a) => { const r = []; for (let b = 0; b <= a; b++) { const w = C[a][b]; if (a === b || Math.abs(w) > 0.012) r.push([b, w]); } return r; }) });
+  }
+  /** A player's residual normal for one of his labels: his own stream and what it shares with his other numbers, his team-mates' and the other
+   *  side's (sgpWeb). kap under 1 (this browser's record says the links hold less): the shared part in that measure, the rest his own. A label outside them: its own stream. */
+  function sgpEps(sim, canon, token, kap = 1, e1 = 1, ek = 1) {
+    const W = sgpWeb(sim), i = W.ix.get(`${canon}|${token}`);
+    if (i === undefined) return sgpNormals(sim, canon.startsWith('ts:') ? `${canon}:${token}` : `pl:${canon}:${token}`);
+    let E = sim.eps.get(i);
+    if (!E) {
+      const row = W.rows[i]; if (row.length === 1) E = sgpNormals(sim, W.T[i].key);
+      else { E = new Float64Array(SGP_N); let v = 0; for (const [, w] of row) v += w * w; v = 1 / Math.sqrt(v); for (const [b, w0] of row) { const x = sgpNormals(sim, W.T[b].key), w = w0 * v; for (let q = 0; q < SGP_N; q++) E[q] += w * x[q]; } }
+      sim.eps.set(i, E);
+    }
+    const s = kap >= 1 ? 1 : Math.min(1, (Math.sqrt(Math.max(0, kap)) * e1) / Math.max(1e-6, ek)); if (s > 0.9995) return E;
+    const x = sgpNormals(sim, `${W.T[i].key}:own`), t = Math.sqrt(1 - s * s), o = new Float64Array(SGP_N); for (let q = 0; q < SGP_N; q++) o[q] = s * E[q] + t * x[q];
+    return o;
   }
   /** One label's source: Claude's prop on exactly that number, else the panel's own, else the projection (as ownProj reads it) → { proj,
    *  sd, at0, count } (props as propChance prices them: their own range, not widened; the projection's range × rangeFactor). */
@@ -40245,31 +40334,45 @@ Answer with the JSON object described by the response format.`;
    *  one-sided draws (κ_p) with the mean kept. */
   function sgpLatentPl(sim, canon, token, priLabel, src, kap) {
     const sport = sim.sport, x = sim.P.get(canon), by = x?.by || {}, plp = sim.prep.pl?.[canon] || {}, side = plp.s ?? x?.side ?? null, N = SGP_N;
-    const LAB = String(priLabel).toUpperCase() + sgpRole(sport, priLabel, by), pri = SGP_PRIOR[OWN_FAMILY[sport]]?.p?.[LAB] || [0, 0];
+    const LAB = String(priLabel).toUpperCase() + sgpRole(sport, priLabel, by), pri = sgpPri(sport, LAB);
     const ro = sim.prep.links?.[`p:${LAB}~own`] ?? pri[0], rp = sim.prep.links?.[`p:${LAB}~opp`] ?? pri[1];
-    const eps = sgpEps(sim, canon, token), { lo, lp, e, Go, Gp } = sgpLoads(sim, side, ro, rp, kap, true), G1 = Go || eps, G2 = Gp || eps; // (no side: ε alone — lo = lp = 0)
+    const { lo, lp, e, Go, Gp } = sgpLoads(sim, side, ro, rp, kap, true), eps = sgpEps(sim, canon, token, kap, kap < 1 ? sgpLoads(sim, side, ro, rp, 1, true).e : 1, e), G1 = Go || eps, G2 = Gp || eps; // (no side: ε alone — lo = lp = 0)
     const v = new Float32Array(N), tb = new Float32Array(N), at0 = src.at0, hurt = Number.isFinite(+plp.hurt) ? +plp.hurt : 1, kp = Number.isFinite(+plp.kap) ? +plp.kap : 1, bl = sim.L.blow, pB = sim.L.pB;
     // [a closer game, a one-sided one]. (1.57, the v1.56.0 report — ncaaw CHST @ ILL at 2-13: "Keona McGee Points Under 8.5 — simulated
     //  24.8%, the tracker 62.6%", her free throws Over 2.5 99% against 68%: when a rout is very likely (ILL 13-2 up early) the closer
     //  game's factor hits its 0.7 floor and a bench player's minutes boost in the one-sided draws was no longer paid back — her mean rose
     //  above her own projection. Both factors are scaled so the mean IS the projection, as the comment above promises.)
-    let mOf = bl && kp !== 1 && pB > 0 && pB < 1 ? [Math.max(0.7, Math.min(1.3, (1 - pB * kp) / (1 - pB))), kp] : null;
-    if (mOf) { const E = pB * mOf[1] + (1 - pB) * mOf[0]; mOf = E > 0 ? [mOf[0] / E, mOf[1] / E] : null; }
+    // (R-065: a one-sided draw is one side's: the starters ahead sit as long as the ones behind, but had scored more by then — SGP_BLOWN,
+    //  measured on last season's games decided by 18 and more: starters ahead 0.96 to 1.06 of their points, behind 0.77 — so three factors:
+    //  a closer game, a one-sided one with his side ahead, one with it behind)
+    const si = side === 'h' ? 1 : side === 'a' ? 0 : -1, k1 = si < 0 ? kp : kp * SGP_BLOWN[0], k2 = si < 0 ? kp : kp * SGP_BLOWN[1], F0 = si < 0 ? null : sim.L.fin[si], F1 = si < 0 ? null : sim.L.fin[1 - si];
+    let pA = 0, mOf = null;
+    if (bl && pB > 0 && pB < 1 && (kp !== 1 || si >= 0)) {
+      if (si >= 0) { for (let i = 0; i < N; i++) if (bl[i] && F0[i] > F1[i]) pA++; pA /= N; }
+      const pE = pB - pA, m0 = Math.max(0.7, Math.min(1.3, (1 - pA * k1 - pE * k2) / (1 - pB))), E = pA * k1 + pE * k2 + (1 - pB) * m0; mOf = E > 0 ? [m0 / E, k1 / E, k2 / E] : null;
+    }
+    const mAt = mOf ? i => (bl[i] ? (si < 0 || F0[i] > F1[i] ? 1 : 2) : 0) : null;
     if (plp.gone) { for (let i = 0; i < N; i++) tb[i] = sgpTb(lo * G1[i] + lp * G2[i] + e * eps[i]); v.fill(at0); return { v, tb, int: !!src.count, kd: true, at0 }; }
     if (src.count) {
-      const mu0 = Math.max(0, src.proj - at0) * hurt, T0 = sgpPoisT(Math.max(0.03, mu0 * (mOf ? mOf[0] : 1))), T1 = mOf ? sgpPoisT(Math.max(0.03, mu0 * mOf[1])) : T0;
-      if (mOf) for (let i = 0; i < N; i++) { const u = lo * G1[i] + lp * G2[i] + e * eps[i]; tb[i] = 0.5 + u / (2 * (1 + Math.abs(u))); v[i] = at0 + sgpPoisAt(bl[i] ? T1 : T0, u); }
+      const mu0 = Math.max(0, src.proj - at0) * hurt, T0 = sgpPoisT(Math.max(0.03, mu0 * (mOf ? mOf[0] : 1))), TT = mOf ? [T0, sgpPoisT(Math.max(0.03, mu0 * mOf[1])), sgpPoisT(Math.max(0.03, mu0 * mOf[2]))] : null;
+      if (mOf) for (let i = 0; i < N; i++) { const u = lo * G1[i] + lp * G2[i] + e * eps[i]; tb[i] = 0.5 + u / (2 * (1 + Math.abs(u))); v[i] = at0 + sgpPoisAt(TT[mAt(i)], u); }
       else for (let i = 0; i < N; i++) { const u = lo * G1[i] + lp * G2[i] + e * eps[i]; tb[i] = 0.5 + u / (2 * (1 + Math.abs(u))); v[i] = at0 + sgpPoisAt(T0, u); }
     } else {
-      const mu0 = (src.proj - at0) * hurt, m0 = mOf ? mOf[0] : 1, m1 = mOf ? mOf[1] : 1;
+      const mu0 = (src.proj - at0) * hurt, pE = pB - pA;
       // (the minutes cut is a part of his spread, not more of it: the spread inside each kind of game narrows so the whole keeps his range)
-      const Em = mOf ? pB * m1 + (1 - pB) * m0 : 1, Em2 = mOf ? pB * m1 * m1 + (1 - pB) * m0 * m0 : 1, sd = mOf ? Math.sqrt(Math.max(0.25 * src.sd * src.sd, (src.sd * src.sd - mu0 * mu0 * (Em2 - Em * Em)) / Em2)) : src.sd;
+      const pW = si < 0 ? pB : pA, pL = si < 0 ? 0 : pE, Em = mOf ? pW * mOf[1] + pL * mOf[2] + (1 - pB) * mOf[0] : 1, Em2 = mOf ? pW * mOf[1] ** 2 + pL * mOf[2] ** 2 + (1 - pB) * mOf[0] ** 2 : 1, sd = mOf ? Math.sqrt(Math.max(0.25 * src.sd * src.sd, (src.sd * src.sd - mu0 * mu0 * (Em2 - Em * Em)) / Em2)) : src.sd;
       // (a value on a continuous scale needs no tie-break: sgpBits and sgpScore read tb only for whole numbers — kept null)
-      if (mOf) for (let i = 0; i < N; i++) { const u = lo * G1[i] + lp * G2[i] + e * eps[i]; v[i] = at0 + (bl[i] ? m1 : m0) * (mu0 + sd * u); }
+      if (mOf) for (let i = 0; i < N; i++) { const u = lo * G1[i] + lp * G2[i] + e * eps[i]; v[i] = at0 + mOf[mAt(i)] * (mu0 + sd * u); }
       else for (let i = 0; i < N; i++) v[i] = at0 + mu0 + sd * (lo * G1[i] + lp * G2[i] + e * eps[i]);
       return { v, tb: null, int: false, kd: true, at0 };
     }
     return { v, tb, int: !!src.count, kd: true, at0 };
+  }
+  /** The players of a side with a line on this very number (a goal, a touchdown, a run), by name. */
+  function sgpKin(sim, side, label) {
+    const key = `${side}|${label}`, m = (sim.kin ||= new Map()); if (m.has(key)) return m.get(key);
+    const out = []; for (const canon of sim.P.keys()) { const x = sim.P.get(canon); if ((sim.prep.pl?.[canon]?.s ?? x?.side ?? null) !== side) continue; for (const t of sgpPropsOf(sim.rec, sim.P, canon)) { if (sgpPartMk(t.market, sim.sport)) continue; const ls = sgpLabels(t.market, x.by || {}); if (ls && ls.includes(label)) { out.push(canon); break; } } }
+    out.sort(); m.set(key, out); return out;
   }
   /** A player variable `pl:<name>:<labels>`: composites summed; scorers, touchdowns, runs and RBIs thinned from their side's scoring; a
    *  side's goalie's saves from the other side's shots (its own latent, not scaled by κ); goals against = the other side's goals. */
@@ -40294,12 +40397,15 @@ Answer with the JSON object described by the response format.`;
       for (let i = 0; i < N; i++) R[i] = fb ? L.td[si][i] : (P0of(sport) === 9 ? L.fin[si][i] : L.reg[si][i]) - [B.a, B.h][si];
       let E = 0; for (let i = 0; i < N; i++) E += R[i]; E /= N;
       const mu = Math.max(0, src.proj - src.at0) * hurt, q = plp.gone || !(E > 0) ? 0 : Math.min(fb || P0of(sport) === 9 ? 0.95 : 0.6, mu / E);
-      const r = sgpRng(sim, `pl:${canon}:${l}`), v = new Float32Array(N), tb = new Float32Array(N);
-      for (let i = 0; i < N; i++) { const z = binomInv(R[i], q, r()); v[i] = src.at0 + z.x; tb[i] = z.near; }
-      return { v, tb, int: true, kd: false, at0: src.at0 };
+      // (one goal, one touchdown, one run is one player's: of two of a side the second takes from what the first left. Its own mean stands. In the
+      //  order of their names, the ones with such a line here. A passer's touchdowns are his receivers' too, so they are counted apart.)
+      const kin = /^(?:ptd|rutd|retd)$/.test(b) ? [] : sgpKin(sim, side, l), at = kin.indexOf(canon), prev = at > 0 ? sgpVar(sim, `pl:${kin[at - 1]}:${l}`, kap) : null, before = prev?.left ? prev : null;
+      const q1 = before ? Math.min(0.95, q / Math.max(0.05, 1 - before.taken)) : q, ez = sgpEps(sim, canon, l), v = new Float32Array(N), tb = new Float32Array(N), left = new Float32Array(N); // (which of them are his: by the same normal his shots or his yards hang on)
+      for (let i = 0; i < N; i++) { const r = before ? before.left[i] : R[i], z = binomInv(r, q1, phi(ez[i])); v[i] = src.at0 + z.x; tb[i] = z.near; left[i] = r - z.x; }
+      return { v, tb, int: true, kd: false, at0: src.at0, left, taken: (before ? before.taken : 0) + q };
     }
     if (si >= 0 && SGP_KEEPER.includes(b) && sim.goalie?.[side]?.canon === canon) { // the side's goalie: saves on the latent of both sides' scoring (score effects), not κ
-      const u = sgpLatent(sim, side, SGP_SAVES[0], SGP_SAVES[1], 1, sgpNormals(sim, `pl:${canon}:${l}`), false), F = sgpPoisT(Math.max(0.03, plp.gone ? 0 : Math.max(0, src.proj - src.at0) * hurt));
+      const sv = SGP_SAVES[OWN_FAMILY[sport]] || [0, 0], u = sgpLatent(sim, side, sv[0], sv[1], 1, sgpEps(sim, canon, l), false), F = sgpPoisT(Math.max(0.03, plp.gone ? 0 : Math.max(0, src.proj - src.at0) * hurt));
       const v = new Float32Array(N), tb = new Float32Array(N);
       for (let i = 0; i < N; i++) { v[i] = src.at0 + (plp.gone ? 0 : sgpPoisAt(F, u[i])); tb[i] = sgpTb(u[i]); }
       return { v, tb, int: true, kd: false, at0: src.at0 };
@@ -40383,7 +40489,7 @@ Answer with the JSON object described by the response format.`;
     if (mu == null || !Number.isFinite(mu)) return null;
     const word = COUNTS.find(w => teamStatAlts(w) === alts) || '', pri = SGP_PRIOR[OWN_FAMILY[sport]]?.t?.[word] || [0, 0];
     const ro = sim.prep.links?.[`t:${word}~own`] ?? pri[0], rp = sim.prep.links?.[`t:${word}~opp`] ?? pri[1];
-    const cards = sport === 'soccer' && alts.some(a => a.includes('yellow')), u = sgpLatent(sim, s, ro, rp, kap, sgpNormals(sim, `ts:${s}:${key}`), true, cards ? { r: SGP_REF, z: sgpNormals(sim, 'ref') } : null);
+    const cards = sport === 'soccer' && alts.some(a => a.includes('yellow')), u = sgpLatent(sim, s, ro, rp, kap, cards ? sgpNormals(sim, `ts:${s}:${key}`) : sgpEps(sim, `ts:${s}`, key, kap, kap < 1 ? sgpLoads(sim, s, ro, rp, 1, true).e : 1, kap < 1 ? sgpLoads(sim, s, ro, rp, kap, true).e : 1), true, cards ? { r: SGP_REF, z: sgpNormals(sim, 'ref') } : null);
     const v = new Float32Array(N), tb = new Float32Array(N);
     if (yardsStat(alts)) { const m = Math.max(0, mu), sd = Math.max(1.2 * Math.sqrt(m), 0.3 * m) * Math.sqrt(ph); for (let i = 0; i < N; i++) { v[i] = at0 + m + sd * u[i]; tb[i] = sgpTb(u[i]); } return { v, tb, int: false, kd: true, at0 }; }
     const lump = lumpOf(alts), F = sgpPoisT(Math.max(0.05, mu) / lump, ph);

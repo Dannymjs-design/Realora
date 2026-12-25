@@ -61,6 +61,8 @@ const PROPS = {
   soccer: [['shots', 'Shots', ['chance'], 0.5], ['sot', 'Shots on Target', ['sot'], 0.3]],
   foot: [['pyds', 'Passing Yards', ['pyds'], 80], ['ruyds', 'Rushing Yards', ['ruyds'], 10], ['reyds', 'Receiving Yards', ['reyds'], 10], ['rec', 'Receptions', ['rec'], 1]],
 };
+// (--pairs: more kinds of a player's line, asked for the combos' links alone)
+if ('pairs' in A) { PROPS.nhl.push(['goal', 'Goals', ['goal'], 0.12], ['ast', 'Assists', ['ast'], 0.25], ['blk', 'Blocked Shots', ['blks'], 0.8]); PROPS.foot.push(['ptd', 'Passing Touchdowns', ['ptd'], 0.6], ['td', 'Touchdowns', ['td'], 0.15], ['car', 'Rush Attempts', ['car'], 4]); PROPS.soccer.push(['goal', 'Goals', ['goal'], 0.12], ['tkl', 'Tackles', ['tkl'], 0.8]); }
 const TEAMS = {
   hoops: [['reb', 'Rebounds', ['reb']], ['ast', 'Assists', ['ast']], ['3pm', 'Threes', ['3fg']], ['to', 'Turnovers', ['to']], ['ftm', 'Free Throws Made', ['fts']]],
   nhl: [['sog', 'Shots on Goal', ['sog']], ['hits', 'Hits', ['hits']]],
@@ -126,7 +128,7 @@ function finish(out, jobs = 1) {
 function main() {
   const { load } = require('../../tests/_script.js');
   const src = fs.readFileSync(fileArg, 'utf8');
-  const NAMES = ['cur', 'liveBase', 'trackPick', 'flSlim', 'flModel', 'fracLeftRaw', 'mdlKeep', 'mdlNow', 'isLive', 'nhlSee', 'FL_SPORTS', 'projLive', 'propChance', 'teamStatChance', 'propValue', 'sldRule', 'findBox', 'pidOf', 'blowKeep', 'bxFirst', 'bxLast', 'saMem', 'numsBand'].filter(n => new RegExp(`\\b(?:const|let|function)\\s+${n}\\b`).test(src)); // (an older copy lacks the newest: what needs it is then left out, never a crash)
+  const NAMES = ['cur', 'liveBase', 'trackPick', 'flSlim', 'flModel', 'fracLeftRaw', 'mdlKeep', 'mdlNow', 'isLive', 'nhlSee', 'FL_SPORTS', 'projLive', 'propChance', 'teamStatChance', 'propValue', 'sldRule', 'findBox', 'pidOf', 'blowKeep', 'bxFirst', 'bxLast', 'saMem', 'numsBand', ...('pairs' in A ? ['sgpPrep', 'sgpSim', 'sgpPlayers', 'sgpLeg', 'sgpJoint', 'betOf'] : [])].filter(n => new RegExp(`\\b(?:const|let|function)\\s+${n}\\b`).test(src)); // (an older copy lacks the newest: what needs it is then left out, never a crash)
   const S = load(NAMES, { settings: { minConf: 60, learn: true, totalsHigh: true, saver: true } }, { src, saver: true });
   const recon = require('./recon'), { asOf } = require('./asof'), { naivePrior } = require('./naive');
   const out = { file: path.relative(WORK, path.resolve(fileArg)), md5: require('crypto').createHash('md5').update(fs.readFileSync(fileArg)).digest('hex') /* (the script priced: gate.js checks that every sport's result is of one copy an arm) */, sport: A.sport || null, set: REC ? 'rec' : SET, src: REC ? `rec:${path.basename(REC)}` : 'backfill', priorMode: A.priorFrom ? `from ${path.basename(A.priorFrom)}` : 'script/naive', priorAs: 'margin' in A ? 'margin' : 'points', recon: REC ? null : `v${'noprops' in A && 'noteam' in A ? recon.RECON_V : recon.RECON_V_PB} strict`, rows3: true, step: +A.step || 60, pstep: REC ? null : +A.pstep || 60, eps: {}, games: [], skipped: {}, exceptions: {}, missing: {} };
@@ -334,8 +336,43 @@ function main() {
     const B = buildRows(sport, g2, rec, P, baseG, fbox); row.players = B.players; row.sides = B.sides;
     let rows = B.rows.filter(r => !(r.kind === 'prop' && 'noprops' in A) && !(r.kind === 'team' && 'noteam' in A));
     for (const r of rows) { r.fin = truthOf(r, fbox, ftb, g2); if (r.fin == null) miss(`${r.kind} left out: did not play, or no such column at the final`); }
+    if ('pairs' in A) { row.pk = tryIt('pairs', () => pairsOf(row, ctx, rec, rows.filter(r => r.fin != null), finalSc)); return row; }
     row.rows = priceRows(row, ctx, rec, rows.filter(r => r.fin != null)).map(({ X, ...r }) => r);
     return row;
+  }
+
+  /** (--pairs) Two lines of one game before it starts, as the combos price them together → { 'how|line A|line B': [pairs, both came, said together,
+   *  the two chances multiplied, A came, B came, A said, B said] } — how: same (one player), mate, foe, own / opp (a player and his own side's or
+   *  the other side's points), win / lose (a player and his side winning or losing), tm / tf (a side's count and a player). pairs.js reads it. */
+  function pairsOf(row, ctx, rec, rows, fin) {
+    const { sport, kA, kH, first } = ctx, K = { ...first, status: 'inprogress', isClosed: false, period: 1, awayTeamScore: 0, homeTeamScore: 0, fracKnown: 1, kickoff: true }, legs = [], out = {};
+    setCur(sport, ctx.id, K, { pb: [], tb: [], per: [] }, ctx.startMs, rec); Object.assign(S.cur, { liveBox: null, liveTeamBox: null, livePeriods: null, liveInjuries: null, game: null });
+    const prep = S.sgpPrep(rec, { recNow: rec, gameNow: K, data: { label: rec.label }, liveG: false }); if (!prep) return null;
+    const P = S.sgpPlayers(rec), add = (rw, isP, c, hit, m) => { if (!(c >= 0.5 && c <= 0.92) || hit == null) return; const l = S.sgpLeg(rw, isP, rec, { P, parts: prep.parts }); if (l) legs.push({ ref: `x${legs.length}`, l: { ...l, c: 100 * c }, c, hit: hit ? 1 : 0, ...m }); };
+    for (const r of rows) for (const [i, over] of [[0, r.cf[0] >= 50], [1, true], [2, false]]) {
+      const L = r.L[i], cf = r.cf[i]; if (L == null || cf == null) continue; const c = (over ? cf : 100 - cf) / 100, t = `${over ? 'Over' : 'Under'} ${L}`, b = r.X.at[i];
+      add(r.kind === 'prop' ? { ...b, promoted: true, alt_line: t, alt_confidence: 100 * c } : { ...b, pick: t, confidence: 100 * c }, r.kind === 'prop', c, over ? r.fin > L : r.fin < L, { k: r.kind === 'prop' ? 'p' : 't', f: r.fam, o: over ? 'o' : 'u', s: r.side, w: r.who });
+    }
+    const sc = (market, pick, team, hit, m) => { const t = { market, pick, team, counts: 'score', confidence: 50, reason: '' }; try { t.bet = S.betOf(t, false, false, rec.names, sport); } catch { /* */ } const x = tryIt('trackPick', () => S.trackPick(t, false, rec, K, [], {})); if (x && Number.isFinite(x.p)) add(t, false, x.p, hit, { k: 's', o: '', ...m }); };
+    for (const [k, s, w] of [[kA, 'a', fin.a > fin.h], [kH, 'h', fin.h > fin.a]]) if (sport !== 'soccer') sc('Moneyline', k, k, w, { f: 'win', s });
+    const T = Math.floor(row.prior.a + row.prior.h) + 0.5; sc('Total', `Over ${T}`, 'game', fin.T > T, { f: 'total', o: 'o', s: null }); sc('Total', `Under ${T}`, 'game', fin.T < T, { f: 'total', o: 'u', s: null });
+    for (const [k, s] of [[kA, 'a'], [kH, 'h']]) { const L = Math.floor(row.prior[s]) + 0.5; sc(`${k} Team Total`, `Over ${L}`, k, fin[s] > L, { f: 'pts', o: 'o', s }); sc(`${k} Team Total`, `Under ${L}`, k, fin[s] < L, { f: 'pts', o: 'u', s }); }
+    prep.seed = 4242; const sim = S.sgpSim(rec, prep); for (const x of legs) sim.legs.set(x.ref, x.l);
+    for (let i = 0; i < legs.length; i++) for (let j = i + 1; j < legs.length; j++) {
+      let a = legs[i], b = legs[j]; if (a.l.v === b.l.v || a.k === 's' && b.k === 's') continue;
+      if (a.k === 'p' && b.k !== 'p' || (a.k === b.k && `${a.f}${a.o}` > `${b.f}${b.o}`)) [a, b] = [b, a]; // (the side's line first, else by name)
+      const how = a.k === 'p' ? (a.w === b.w ? 'same' : a.s === b.s ? 'mate' : 'foe') : b.k === 't' ? (a.k === 's' ? null : a.s === b.s ? 'tw' : 'tt') : a.k === 't' ? (a.s === b.s ? 'tm' : 'tf') : a.f === 'total' ? 'game' : a.f === 'win' ? (a.s === b.s ? 'win' : 'lose') : a.s === b.s ? 'own' : 'opp';
+      if (!how) continue; const q = S.sgpJoint(sim, [a.ref, b.ref]); if (q == null) continue;
+      const k = `${how}|${a.f}${a.o ? ` ${a.o}` : ''}|${b.f}${b.o ? ` ${b.o}` : ''}`, e = out[k] || (out[k] = [0, 0, 0, 0, 0, 0, 0, 0]); const r = q / (a.c * b.c), kb = `${how}|lift ${r < 0.9 ? 'under .9' : r < 0.97 ? '.9-.97' : r < 1.03 ? 'none' : r < 1.1 ? '1.03-1.1' : r < 1.2 ? '1.1-1.2' : r < 1.35 ? '1.2-1.35' : 'over 1.35'}|`, eb = out[kb] || (out[kb] = [0, 0, 0, 0, 0, 0, 0, 0]);
+      [1, a.hit * b.hit, q, a.c * b.c, a.hit, b.hit, a.c, b.c].forEach((v, z) => { e[z] += v; eb[z] += v; });
+    }
+    // what the panel would show: of the lines at 60 % and up, one a player and none twice, the combos of 2, 3 and 4 it makes likeliest together
+    // against their chances multiplied (the ones a search goes for: where a link said too strong costs the most)
+    const L6 = legs.filter(x => x.c >= 0.6 && x.c <= 0.85), apart = (S0, x) => S0.every(y => y.l.v !== x.l.v && !(y.k === 'p' && x.k === 'p' && y.w === x.w) && !(y.k === 's' && x.k === 's')), J = S0 => { const q = S.sgpJoint(sim, S0.map(x => x.ref)), p = S0.reduce((z, x) => z * x.c, 1); return q == null ? null : { S: S0, q, p, r: q / p }; };
+    const put = (k, T) => { for (const c of T) { const e = out[k] || (out[k] = [0, 0, 0, 0, 0, 0, 0, 0]); [1, c.S.every(x => x.hit) ? 1 : 0, c.q, c.p, c.S.reduce((z, x) => z + x.hit, 0) / c.S.length, 1, c.S.reduce((z, x) => z + x.c, 0) / c.S.length, 1].forEach((v, z) => { e[z] += v; }); } }; let Q = [];
+    for (let i = 0; i < L6.length; i++) for (let j = i + 1; j < L6.length; j++) if (apart([L6[i]], L6[j])) { const c = J([L6[i], L6[j]]); if (c) Q.push(c); }
+    for (const n of [2, 3, 4]) { Q.sort((x, y) => y.r - x.r); Q = Q.slice(0, 15); put(`best|${n} legs|`, Q); if (n === 4) break; const seen = new Set(), U = []; for (const c of Q) for (const x of L6) { if (c.S.includes(x) || !apart(c.S, x)) continue; const S1 = [...c.S, x], id = S1.map(y => y.ref).sort().join(); if (seen.has(id)) continue; seen.add(id); const d = J(S1); if (d) U.push(d); } Q = U; }
+    for (const k in out) out[k] = out[k].map(v => +v.toFixed(4)); return out;
   }
 
   if (REC) runRec(); else runBackfill();
