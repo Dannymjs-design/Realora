@@ -246,6 +246,11 @@ Companion docs: `READINGS.md` (one table per sport: every reading and which proj
 - Learned in 1.84.0 (Dec 24 2026: finished games from before Dec 20, 400 live answers of Dec 19, and one signed-out look at one NFL side's splits, 2 GETs):
   - The NFL's team box: `yds` is before the sacks come off, `ruyds` and `pyds` are net (361 of 420 finished sides, 15.6 yards on the average); `/teamstretch/{id}/stats` is the same, and its averages list no rushing or passing yards. College's three agree. Real's season numbers (passing yards, yards per play) are net.
   - A kick, punt or fumble return touchdown is in no player's line and not always in the side's `td`. A kicker's line can be a stand-in of noughts. One final's period rows ran to 125 points for 77. In play, one `/stats` answer's rows, lines and kicks are of one moment.
+- Learned in NEXT (Dec 25 2026: the stat pages held against Real's own rows — 184 NHL, 62 NFL, 40 college football and 58 soccer games' plays, boxes and running lines):
+  - The NHL: a play Real looks at again is listed a second time under the same `nhlEventId` as another type (ShotOnGoal, then MissedShot or BlockedShot), the first left standing; a BlockedShot of a teammate's shot is in no box. The running line on the plays (`metadata[id]`: `11` shots on goal, `24` saves, `60` hits, `61` blocks, `62` / `63` giveaways / takeaways) ends on the box for 99.6 % of the players.
+  - Football: one play can be there twice under two `dedupeKey`s (same type, sequence, period and score); a touchdown taken back stays in the feed, but the man's running line (`3`, every touchdown of his) no longer has it at his next play — the line leaves out what is 0; a pick six names its returner alone, the passer's line (`32`) says it at his next snap; a punt or kick run back is a Touchdown of subType Punt / Kickoff.
+  - Soccer: sent off by a second yellow, the box has the red alone.
+  - A side Real covers only in part: its schedule and log hold a few of its games, its season feed's `statsInfo` counts them all (`sxPartial`).
 - Tennis: `game.awayTeam` is a flag (`{ key: 'USA', name: 'USA' }`), the player is `awayPlayerId` (+ `awayPlayer` on slate games); a player object's `teamId` is the flag's id; `overallRank` is Real's own ranking. Sets are in `additionalInfo.awayScoreInfo.setScores`.
 
 ## Testing
