@@ -90,20 +90,25 @@ const onScreen = (S, r, g, x = {}) => Object.assign(S.cur, { sport: g.sport, key
   const g0 = nbaGame(), r = nbaRec(); onScreen(S, r, g0);
   const w = { id: 'w1', at: r.at, isProp: false, row: { market: 'Total Points', pick: 'Over 200.5', team: 'game', counts: 'score' }, made: Date.now(), hist: [], rk: { risk: 'PACE: a slow 4th quarter', clear: 75, c: 64, dir: 'over' } };
   store['watchl:nba:5'] = { at: Date.now(), list: [w], gone: [] };
-  const tick = sc => { S.cur.game = { ...g0, awayTeamScore: sc[0], homeTeamScore: sc[1] }; safe(() => S.wxTick()); };
+  // (1.86.0, R-085 — his "Fewer false alarms", Dec 24 2026: a crossing is told once the line has been 5 points past the bar for 90 s, five of
+  //  the 18 s turns, either way; before it was told at the first turn 2 points under, or at the bar itself on the way back)
+  let clk = Date.now(); const ON = 6, turns = (X, sc, n) => { X.cur.game = { ...g0, awayTeamScore: sc[0], homeTeamScore: sc[1] }; for (let i = 0; i < n; i++) safe(() => X.wxTick(clk += 18000)); };
+  const tick = (sc, n = 1) => turns(S, sc, n);
   tick([90, 88]);
   T('4. (guard) the first look only learns which side of your bar it is on', () => [notes.length === 0, notes.length]);
-  tick([86, 84]);
+  tick([86, 84]); tick([90, 88]);
+  T('4. (1.86.0) one turn under it and back: no notice — a basket each way is no crossing', () => [notes.length === 0, notes.map(x => x.title)]);
+  tick([86, 84], ON);
   T('4. two baskets short of the pace: one alert — "a line you watch fell under your bar · Total Points Over 200.5 — 42% now (your bar 70%) · SAC @ OKC"', () => [notes.length === 1 && notes[0].title === 'Realora — a line you watch fell under your bar' && /^Total Points Over 200\.5 — \d+% now \(your bar 70%\) · SAC @ OKC$/.test(notes[0].text), notes.map(x => `${x.title} | ${x.text}`)]); // (1.81.0: the owner: "change panel name to Realora")
-  tick([90, 88]);
+  tick([94, 92], ON);
   T('4. …and back over it: "a line you watch is back at your bar" (each crossing once — its risk measured afresh from it, never a second alert the same turn)', () => [notes.length === 2 && /back at your bar/.test(notes[1].title) && /— \d+% now \(your bar 70%\)/.test(notes[1].text), notes.map(x => x.title)]);
-  T('4. (guard) a line just under your bar — within 2 points — is not a crossing', () => { store.settings = { ...store.settings, minConf: 79 }; tick([90, 88]); store.settings = { ...store.settings, minConf: 70 }; return [notes.length === 2, notes.length]; });
+  T('4. (guard) a line just under your bar — within 5 points (2 before 1.86.0) — is not a crossing', () => { store.settings = { ...store.settings, minConf: 79 }; tick([90, 88], ON); store.settings = { ...store.settings, minConf: 70 }; return [notes.length === 2, notes.length]; });
   const S2 = load(['cur', 'settings', 'wxTick'], store, { doc }); onScreen(S2, r, g0); const n0 = notes.length;
-  const tick2 = sc => { S2.cur.game = { ...g0, awayTeamScore: sc[0], homeTeamScore: sc[1] }; safe(() => S2.wxTick()); };
-  tick2([84, 82]); tick2([80, 78]);
-  T('4. the line stays under your bar while its main risk jumps 15+ points: "the main risk on a line you watch jumped — PACE: N% it happens now, was M%"', () => { const a = notes.slice(n0); return [a.length === 1 && /main risk on a line you watch jumped/.test(a[0].title) && /^Total Points Over 200\.5 — PACE: \d+% it happens now, was \d+% · the line \d+% · SAC @ OKC$/.test(a[0].text), a.map(x => `${x.title} | ${x.text}`)]; });
-  T('4. (guard) Real\'s tab in front: no notice (alertSend marks it — never sent later)', () => { const S3 = load(['cur', 'settings', 'wxTick'], { ...store, alerted: {}, 'watchl:nba:5': { at: Date.now(), list: [{ ...w, id: 'w3' }], gone: [] } }, { doc: { hidden: false, hasFocus: () => true } }); onScreen(S3, r, g0); const k = notes.length; S3.cur.game = { ...g0 }; S3.wxTick(); S3.cur.game = { ...g0, awayTeamScore: 86, homeTeamScore: 84 }; S3.wxTick(); return [notes.length === k && Object.keys(S3.store.alerted || {}).some(x => /^wx\|nba:5\|w3\|dn\|1$/.test(x)), Object.keys(S3.store.alerted || {})]; });
-  T('4. (guard) ⚙ "Desktop alerts" off: nothing', () => { const S4 = load(['cur', 'settings', 'wxTick'], { settings: { minConf: 70 }, 'watchl:nba:5': { at: Date.now(), list: [{ ...w, id: 'w4' }], gone: [] } }, { doc }); onScreen(S4, r, g0); const k = notes.length; S4.wxTick(); S4.cur.game = { ...g0, awayTeamScore: 86, homeTeamScore: 84 }; S4.wxTick(); return [notes.length === k, notes.length - k]; });
+  const tick2 = sc => turns(S2, sc, 1);
+  tick2([86, 84]); tick2([84, 82]); T('4. (1.86.0) an eighth of the game left: 20 points on the risk is a basket or two — no notice', () => [notes.length === n0, notes.slice(n0).map(x => x.text)]); tick2([78, 76]);
+  T('4. the line stays under your bar while its main risk jumps 15+ points (more, the less time is left — 1.86.0): "the main risk on a line you watch jumped — PACE: N% it happens now, was M%"', () => { const a = notes.slice(n0); return [a.length === 1 && /main risk on a line you watch jumped/.test(a[0].title) && /^Total Points Over 200\.5 — PACE: \d+% it happens now, was \d+% · the line \d+% · SAC @ OKC$/.test(a[0].text), a.map(x => `${x.title} | ${x.text}`)]; });
+  T('4. (guard) Real\'s tab in front: no notice (alertSend marks it — never sent later)', () => { const S3 = load(['cur', 'settings', 'wxTick'], { ...store, alerted: {}, 'watchl:nba:5': { at: Date.now(), list: [{ ...w, id: 'w3' }], gone: [] } }, { doc: { hidden: false, hasFocus: () => true } }); onScreen(S3, r, g0); const k = notes.length; turns(S3, [90, 88], 1); turns(S3, [86, 84], ON); return [notes.length === k && Object.keys(S3.store.alerted || {}).some(x => /^wx\|nba:5\|w3\|dn\|1$/.test(x)), Object.keys(S3.store.alerted || {})]; });
+  T('4. (guard) ⚙ "Desktop alerts" off: nothing', () => { const S4 = load(['cur', 'settings', 'wxTick'], { settings: { minConf: 70 }, 'watchl:nba:5': { at: Date.now(), list: [{ ...w, id: 'w4' }], gone: [] } }, { doc }); onScreen(S4, r, g0); const k = notes.length; turns(S4, [90, 88], 1); turns(S4, [86, 84], ON); return [notes.length === k, notes.length - k]; });
   T('4. (source) the 18 s turn runs it, and ⚙ says so', () => [/setInterval\(\(\) => \{ wxTick\(\); \}, 18000 \+ 13\);/.test(SRC) && /falls under an even chance, and when late news rules out a player a reading counted on — and when a line you watch \(◎\) crosses your bar either way, or its main risk jumps/.test(SRC), 'source']);
   delete global.GM_notification;
 }
@@ -245,11 +250,11 @@ const onScreen = (S, r, g, x = {}) => Object.assign(S.cur, { sport: g.sport, key
   const notes = []; global.GM_notification = o => notes.push(o);
   const store = { settings: { minConf: 70, alerts: true } }, doc = { hidden: true, hasFocus: () => false }, g0 = nbaGame(), r = nbaRec();
   store['watchl:nba:5'] = { at: Date.now(), list: [{ id: 'w1', at: r.at, isProp: false, row: { market: 'Total Points', pick: 'Over 200.5', team: 'game', counts: 'score' }, made: Date.now(), hist: [] }], gone: [] };
-  const tab = () => { const S = load(['cur', 'settings', 'wxTick'], store, { doc }); onScreen(S, r, g0); return sc => { S.cur.game = { ...g0, awayTeamScore: sc[0], homeTeamScore: sc[1] }; safe(() => S.wxTick()); }; };
+  const tab = () => { const S = load(['cur', 'settings', 'wxTick'], store, { doc }); onScreen(S, r, g0); return (sc, n = 6) => { S.cur.game = { ...g0, awayTeamScore: sc[0], homeTeamScore: sc[1] }; for (let i = 0; i < n; i++) safe(() => S.wxTick(clk += 18000)); }; }; let clk = Date.now(); // (1.86.0, R-085: a crossing stands 90 s before it is told — six turns)
   const t1 = tab(); t1([90, 88]); t1([86, 84]);
-  const t2 = tab(); t2([86, 84]); t2([90, 88]); // (the tab reloads: its memory empty, `alerted` in storage)
+  const t2 = tab(); t2([86, 84]); t2([94, 92]); // (the tab reloads: its memory empty, `alerted` in storage)
   T('R3. after a reload the line back over your bar is told ("back at your bar" — it was dropped as already sent)', () => [notes.length === 2 && /back at your bar/.test(notes[1].title) && store.alerted && !!store.alerted['wx|nba:5|w1|dn|1'] && !!store.alerted['wx|nba:5|w1|up|2'], [notes.map(x => x.title), Object.keys(store.alerted || {})]]);
-  const n3 = notes.length, t3 = tab(); t3([86, 84]); t3([90, 88]);
+  const n3 = notes.length, t3 = tab(); t3([86, 84]); t3([94, 92]);
   T('R3. (guard) another tab of the game seeing the same crossing back over: nothing told twice', () => [notes.length === n3, notes.length - n3]);
   delete global.GM_notification;
 }
