@@ -1,8 +1,0 @@
-// a player's first part as run3.js --parts rebuilds it (games[].first[].fin) against Real's own points by period in the feed (each play's metadata[player].periodPoints: his newest entry): node first_truth.js <sport> <result>
-const fs = require('fs'), zlib = require('zlib'), BF = '/tmp/claude-0/s/146292039528/scratchpad/r13/data/work/bf', [, , sp, f] = process.argv, J = JSON.parse(fs.readFileSync(f, 'utf8')), P1 = { ncaam: ['1'], soccer: ['1'] }[sp] || ['1'];
-let n = 0, ok = 0, off = []; const files = d => { try { return fs.readdirSync(d); } catch { return []; } };
-const feedOf = id => { for (const d of [`${BF}/${sp}`, `${BF}/feeds/${sp}`, `${BF}/feed/${sp}`, `${BF}/games/${sp}`]) for (const x of files(d)) if (x.startsWith(`${id}.`) || x.startsWith(`${id}_feed`) || x === `feed_${id}.json.gz`) { const b = fs.readFileSync(`${d}/${x}`); try { return JSON.parse((x.endsWith('.gz') ? zlib.gunzipSync(b) : b).toString()); } catch { /* another file */ } } return null; };
-for (const g of J.games) { const F = feedOf(g.id); if (!F) { console.log('no feed', g.id); continue; } const plays = (F.plays || (F.feed && F.feed.plays) || []), last = new Map(); // newest first
-  for (const p of plays) for (const [pid, m] of Object.entries(p.metadata || {})) if (m && typeof m === 'object' && m.periodPoints && !last.has(pid)) last.set(pid, m.periodPoints);
-  for (const r of g.first || []) if (r.fam === 'pts') { const q = last.get(String(r.who)); if (!q) continue; const t = P1.reduce((a, k) => a + (+q[k] || 0), 0); n++; if (t === r.fin) ok++; else off.push(`${g.id} ${r.name}: rebuilt ${r.fin}, Real ${t}`); } }
-console.log(sp, n, 'players,', ok, 'the same;', off.slice(0, 8).join(' | '));
