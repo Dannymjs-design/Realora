@@ -53913,7 +53913,7 @@ Answer with the JSON object described by the response format.`;
   function sxSeaN(m) {
     if (m.k !== 'p' || m.pf || (!m.seaP && sxSeaS(m) !== 'both') || !(m.games || []).length) return null; const c = Math.max(0, +(m.ent && m.ent.cur) || 0), a = m.games.filter(g => +g.sea === c).length, b = m.games.length - a, z = m.vs ? m.games.filter(g => +g.sea < c - 1).length : 0, u = n => sxGm(m.sp, n);
     const ls = sxLsN(m); if (ls !== 'last season' && !m.seaP && !(m.busy && !m.fill)) return [`${a} this, ${b} in ${ls}`, `${a} ${u(a)} this season, ${b} in ${ls}`];
-    return m.seaP ? [`${a} this, … last`, `Reading last season's ${u(2)}`] : m.busy && !m.fill ? null : z ? [`${a} this, ${b} before`, `${a} ${u(a)} this season, ${b - z} last season, ${z} in ${sxYrN(m.sel, Math.min(...m.games.map(g => +g.sea)), c)}`] : [`${a} this, ${b} last`, `${a} ${u(a)} this season, ${b} last season`];
+    return m.seaP ? [`${a} this, … last`, `Reading last season's ${u(2)}`] : m.busy && !m.fill ? null : z ? [`${a} this, ${b} old`, `${a} ${u(a)} this season, ${b - z} last season, ${z} in ${sxYrN(m.sel, Math.min(...m.games.map(g => +g.sea)), c)}`] : [`${a} this, ${b} last`, `${a} ${u(a)} this season, ${b} last season`];
   }
   /** …and a pick of it: a season (picked by hand it stays, empty or not), or one kind of game of the season on screen. */
   function sxSeaSet(q, v) {
