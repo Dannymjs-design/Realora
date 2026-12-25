@@ -19,7 +19,7 @@
 const fs = require('fs'), path = require('path');
 const { load, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
-const SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+const SRC = require('./_v1790').noTier(fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')); // (NEXT: college's margin by who each side played left out here — with a conference named, as in these games, women's points hold the home edge too and say so; the wording by league below is the one where nothing names a conference. tests/v231_tier_unit.js holds the other)
 const BASE_REF = '83a2b52', BASE_SRC = gitShow(BASE_REF); // (1.70.12 on main)
 const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, false, `threw: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`); } check(what, !!r[0], r[1]); };
 const has = (src, n) => new RegExp(`(?:function\\*?|const|let|var)\\s+${n}\\b`).test(src);

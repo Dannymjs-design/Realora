@@ -10,7 +10,7 @@ anything again on games that were scored. A candidate that fails comes out, and 
 |---|---|---|---|---|
 | 1.79.0, the confirmation | `PREREG.md` (md5 `c3cc35cb763544cfc18e5e781d889727`), `holdout.sh` | finals starting Dec 24 2026 – Jan 4 2027, Eastern | 1.70.12's script (`git show 83a2b52:real-predictor.user.js`) | it stays; a part that fails is taken out |
 | live team counts by their own clock | `p2_RULE.md` | the same | 1.79.0's script (`git show 13438ed:real-predictor.user.js`) | the owner's yes (numbers in lines Claude is sent in play), then a release |
-| college's pre-game margin by who each side played | `p1_RULE.md` | the same | the same | the owner's yes (SCORING MODEL's numbers and one sentence), then a release |
+| college's pre-game margin by who each side played | `p1_RULE.md` | the same | the same | live since NEXT (the owner's yes, Dec 25 2026: before its games are read); it stays, a league that fails loses its row of `HOOPS_TIER` |
 | the NBA's pre-game margin by games played | `p3b_RULE.md` | NBA finals of Feb 1–28 2027 | the main of that day with and without it | the same |
 | the remaster's four measured models (soccer, football, basketball, hockey), and the combos' links | `4a_RULE.md` | finals from Jan 5 2027 on, its own table | the same script with the one model taken out | it stays; one that fails comes out |
 
@@ -29,6 +29,6 @@ basketball player's minutes (tier B); without them his props are not judged. Foo
 `git show 7815165:pair/p2.patch` (script md5 `fad3f117ff06d06d9f4cfb3dcb3a3292`), `git show 7fe08dc:pair/p1.patch` (`61dc13d029cc44c0fe0efdbb1c4d53cb`),
 `git show d5b5e4a:pair/p3b.patch` (`fe7793e5278bfa9b7477acca4b3a8bd8`). Each is run by `run3.js` as its rule says, then read by `counts_cmp.js` (p2) or
 `margin_cmp.js` (p1, p3b: `OUT=<the results' folder> CN=p1 node margin_cmp.js ncaam,ncaaw,nba,wnba`; a result is `<sport>_main1790.json` / `<sport>_<name>.json`).
-For p1 the pre-game rows must carry the opponent's conference: in `asof.js` its `FOOT` set takes `'ncaam', 'ncaaw'` too (that line goes in with the idea).
+For p1 the pre-game rows must carry the opponent's conference: `asof.js` hands it over since NEXT (its `FOOT` set has `'ncaam', 'ncaaw'`); both scripts of the rule are run with it, as it says.
 
 When one is settled: write the outcome in `docs/HISTORY.md` and take its rule out of here.

@@ -102,7 +102,11 @@ const NOW18442C = [
   ['ns at his own', "n tries met with the other's defence"], // UFC: takedowns are landed
   ["noShots = list => sport === 'golf' && (list || []).some(q => q && q.label === 'gir%' && String(q.value) === 'NaN'), sv = list => { const no = noShots(list); return (list || []).filter(s => s && s.value !== null && s.value !== undefined && s.value !== '' && !(no && /%$|^(davg|fopm|maxd|sg)/.test(s.label))).map(s => `${s.label} ${s.value}`).join(', '); };", "sv = list => (list || []).filter(s => s && s.value !== null && s.value !== undefined && s.value !== '').map(s => `${s.label} ${s.value}`).join(', ');"]]; // golf: no shots kept
 const V18442C = src => putBack(src, NOW18442C, 'part C');
-const V18435 = src => V18435T([V18442A, V18442G, V18442B, V18442C].reduce((s, f) => f(s), src)); // (each part below or above: a const read when it is called)
+/* NEXT — college basketball's margin before a game that knows who each side has played (HOOPS_TIER). The owner's yes, Dec 25 2026: its numbers in what Claude reads and,
+ *  women's points now holding the home edge, the words men's college has for it. Numbers of the model's own again: the levels are taken out of the SCRIPT, here alone, and
+ *  THAT is held against the older builds (an older copy, without them, comes back as it is). What they change, every request of ten sports: tests/v231_tier_unit.js. */
+const noTier = src => { const n = src.split('\n  const HOOPS_TIER = {').length - 1; if (n > 1) throw new Error(`_v1790.js: HOOPS_TIER ${n} times`); return src.replace(/\n  const HOOPS_TIER = \{.*\};\n/, '\n  const HOOPS_TIER = {};\n'); };
+const V18435 = src => V18435T([noTier, V18442A, V18442G, V18442B, V18442C].reduce((s, f) => f(s), src)); // (each part below or above: a const read when it is called)
 /** The system prompt's put-back (item 4). */
 const V1790S = t => String(t).split(G_NEW).join(G_OLD);
 /** (the review's fix round, B-2) The review is handed the reading's JSON whole, the picks' own stamp in it: BETS_V, 9 since "4th Qtr" is the
@@ -256,4 +260,4 @@ const V18442B = src => {
   if (has.some(n => n !== 1)) throw new Error(`_v1790.js: the play-by-play's counts are not each there once: ${has.join(', ')}`);
   return NOW18442B.reduce((s, [a, b]) => s.replace(a, () => b), src);
 };
-module.exports = { V18435, V18435T, V18442A, V18442G, V18442B, V18442C, V18435S, T_RULE, BETS_RE, NUM, MASK, digits, maskLine, sameText, LIVE_RE, eq13, liveGate, V1790, V1790S, V1790U, items13, G_NEW, G_OLD, HR2_NEW, HR_PTS, HR_NOPTS, I1_RE, I3_PTS, I3_NOPTS };
+module.exports = { noTier, V18435, V18435T, V18442A, V18442G, V18442B, V18442C, V18435S, T_RULE, BETS_RE, NUM, MASK, digits, maskLine, sameText, LIVE_RE, eq13, liveGate, V1790, V1790S, V1790U, items13, G_NEW, G_OLD, HR2_NEW, HR_PTS, HR_NOPTS, I1_RE, I3_PTS, I3_NOPTS };
