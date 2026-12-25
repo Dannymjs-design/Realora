@@ -49,4 +49,4 @@ Order: step 1, then S1L, then 3b and 3a, 4, 5.
 
 ## Also
 - Another Claude session records games and checks live numbers against Real's (branch `claude/awesome-lovelace-q13xmr`; its `tools/watch/numbers.js`, commit `3926fcf`, is not on `main`). It records nothing without the owner's yes.
-- The old session has a restart set for Mon Dec 28 2026, 02:01 UTC. **Only one session should do this work**: ask the owner whether that restart has been turned off before starting.
+- The old session's restart (Mon Dec 28 2026, 02:01 UTC) is turned off, at the owner's word (Dec 25). **The work is the new session's now.**
