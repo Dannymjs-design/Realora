@@ -21,7 +21,7 @@ In the same folder: `tasks/S5.md`, `reports/`, `FIXLIST-open.md` (small open ite
 `RESUME.md` and the notes name folders like `S/r5` and `r13`: those were on the old machine. Use the commits below instead.
 
 ## The unfinished steps (code)
-All start from 1.84.51 (`d806878`). Merge `main` into each before going on. See one with `git diff d806878 <commit>`.
+All start from 1.84.52 (`bb9b746`). Merge `main` into each before going on. See one with `git diff bb9b746 <commit>` (the test in `e988e6d`: `git diff bfbd530 e988e6d`).
 
 | Step | Commit |
 |---|---|
