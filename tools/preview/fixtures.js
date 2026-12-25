@@ -770,7 +770,7 @@ function answer(games, full, unknown) {
   return {};
 }
 
-/** The players only Real's search knows, by sport (1.85.0: every sport's are searched). */
+/** The players only Real's search knows, by sport (1.84.14: every sport's are searched). */
 const FAR = { nba: [['Milo', 'Barlow', 9105, 'G'], ['Anders', 'Barlowe', 9111, 'F'], ['Tariq', 'Zorvat', 9106, 'C']], mlb: [['Dane', 'Barlow', 9621, 'OF'], ['Shin', 'Oharada', 9621, 'P']], nfl: [['Curtis', 'Barlow', 9401, 'WR']], ncaam: [['Jo', 'Barlowski', 9502, 'G']], golf: [['Barlow', 'Quade', null, '']], wnba: [['Tia', 'Barlow', 9802, 'F']] }, FAR_K = { 9621: 'HBR' };
 
 /** (1.78.0) The codes Real names a picture by (`avatar`), made up, on every player and side of an answer — a player in eight and a few small schools' sides have none (1.81.0: `avatar: null`, as Real writes it — NO_LOGO, one of them with Real's colour for it) — and the picture itself: a face or a badge drawn here, never one of Real's.

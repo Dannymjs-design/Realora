@@ -1,4 +1,4 @@
-/* 1.85.0 — the explorer's search (the owner, Dec 24 2026: "Delete the `nobody called "" here` box when a search returns no results. Replace it with simple text saying `Not found`. … Partial searches aren't popping up (for example, typing `wemb` doesn't return anything). Certain sports aren't
+/* 1.84.14 — the explorer's search (the owner, Dec 24 2026: "Delete the `nobody called "" here` box when a search returns no results. Replace it with simple text saying `Not found`. … Partial searches aren't popping up (for example, typing `wemb` doesn't return anything). Certain sports aren't
  * showing up (for example, typing MLB players doesn't pop up). Make sure I can search any player or team across all sports."). The whole script against a made-up Real whose lists hold made-up people of every sport; what is asked, and what the page says.
  * `RP_FILE=<another copy>`: on 1.84.10 every check but those marked (guard) is wrong. */
 const B = require('./_sx179'), { SRC, FAST, J, T, wait, has, words, done, tab } = B; // (FAST: the pool's gap cut; its pace is other tests' to check)

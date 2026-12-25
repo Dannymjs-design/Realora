@@ -243,10 +243,10 @@ V('find-empty', 'fnd', '(1.81.0) 🔍 with nothing typed: examples from this tab
 V('find-typing', 'fnd', '(1.81.0) A name, a stat and an opponent typed: the chips, the first name as a card with its last ten, the other rows.', true);
 V('find-team', 'fnd', '(1.81.0) A side, a side of the line and the line: the game\'s total.', true);
 V('find-part', 'fnd', '(1.81.0) A typing slip, a line, a half and a venue at once; a word nothing fits underlined.', true);
-V('find-none', 'fnd', '(1.85.0) Nobody by that name in any sport: "Not found".', true);
-V('find-near', 'fnd', '(1.85.0) The same with a name close to it here: the closest names under it.', true);
-V('find-real', 'fnd', '(1.85.0) A last name several sports have, typed with nothing tapped: one list, each with its sport.', true);
-V('find-league', 'fnd', '(1.85.0) A sport and "players" typed: its sides, each a tap from its players, and its players.', true);
+V('find-none', 'fnd', '(1.84.14) Nobody by that name in any sport: "Not found".', true);
+V('find-near', 'fnd', '(1.84.14) The same with a name close to it here: the closest names under it.', true);
+V('find-real', 'fnd', '(1.84.14) A last name several sports have, typed with nothing tapped: one list, each with its sport.', true);
+V('find-league', 'fnd', '(1.84.14) A sport and "players" typed: its sides, each a tap from its players, and its players.', true);
 V('find-game', 'fnd', '(1.81.0) Two sides and a line: tonight\'s total, their meetings under it.', true);
 V('find-left', 'fnd', '(1.81.0) Words that can\'t be had: each named with why.', true);
 V('find-wide', 'fnd', '(1.81.0) The same search on a panel 780 px wide: the chart of the row under the pointer at the right.', false);
