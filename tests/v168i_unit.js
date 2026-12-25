@@ -79,16 +79,18 @@ const DATA = () => ({ key: [kp(101, A, 'Dario', 'Acorn'), kp(102, H, 'Sami', 'Ga
 // ── 2. trusted markets (#71) ──
 const LEARN = (rec0, score = {}) => ({ games: 40, calibV: 2, rec: rec0, calib: {}, calibBy: {}, calibScript: {}, statErr: {}, playbook: [], risk: { misses: 0, yes: 0, partly: 0, no: 0 }, shown: { w: 0, l: 0 }, score, range: { n: 0, in: 0, below: 0, above: 0 } });
 {
-  const S = load(['cur', 'view', 'settings', 'tmBadge', 'tmCat', 'propRow', 'teamRow', 'lbRowHtml', 'tagBets'], { settings: { minConf: 60, open: true },
+  // (1.91.0, R-082: the badge reads the three numbers' record — each bet once a game — from 60 graded picks of 15 games; from 20 before)
+  const CT = ['', 'props over', 'props under', 'spread', 'halftime props over', 'total'], MF = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`nba:${i}`, [Date.now() - (i + 1) * 864e5, 1, [[1, 5, 76, 80], [2, 5, 74, 60], [3, 2, 70, 66], [4, 4, 75, 91], [5, 5, 74, 68]].map(([c, per, said, hit]) => Array.from({ length: per }, (_, j) => `p00${c}${said}${((i * per + j) * 37) % 100 < hit ? 1 : 0}`).join('')).join('')]]));
+  const S = load(['cur', 'view', 'settings', 'tmBadge', 'tmCat', 'propRow', 'teamRow', 'lbRowHtml', 'tagBets'], { settings: { minConf: 60, open: true }, mapfit: { v: 1, at: Date.now(), md: ['m'], ct: CT, g: MF, o: null, ot: 0 },
     'learn:nba': LEARN({ 'props over': { w: 24, l: 6, p: 0, s: 30 * 76, sn: 30, sw: 24 }, 'props under': { w: 15, l: 10, p: 0, s: 25 * 74, sn: 25, sw: 15 }, spread: { w: 8, l: 4, p: 0, s: 12 * 70, sn: 12, sw: 8 }, 'halftime props over': { w: 20, l: 2, p: 0, s: 22 * 75, sn: 22, sw: 20 }, total: { w: 15, l: 7, p: 0, s: 22 * 74, sn: 22, sw: 15 } }) });
   const r = rec(); onScreen(S, r, pre());
   const P = r.pred.player_props;
-  T('2. a prop over: its market\'s 30 graded picks said 76% and 80% came in — "✓ trusted"', () => { const h = S.tmBadge(P[0], true, r); return [/class="tmb ok"/.test(h) && txt(h) === '✓ trusted' && /props over in NBA: the 30 graded picks on record said 76% on average/.test(h) && /80% came in/.test(h), h]; });
-  T('2. a prop under: 25 said 74%, 60% came in — "runs high"', () => { const h = S.tmBadge(P[2], true, r); return [/class="tmb bad"/.test(h) && txt(h) === 'runs high', h]; });
-  T('2. (guard) under 20 graded (the spread\'s 12), or between the two (a total said 74%, came in 68%): nothing', () => [S.tmBadge(r.pred.team_picks[0], false, r) === '' && S.tmBadge({ market: 'Total Points', pick: 'Over 220.5', team: 'game' }, false, r) === '', 'none']);
+  T('2. a prop over: its market\'s 100 graded picks said 76% and 80% came in — "✓ trusted"', () => { const h = S.tmBadge(P[0], true, r); return [/class="tmb ok"/.test(h) && txt(h) === '✓ trusted' && /props over in NBA: the 100 graded picks of 20 games on record, each bet once a game, said 76% on average/.test(h) && /80% came in/.test(h), h]; });
+  T('2. a prop under: 100 said 74%, 60% came in — "runs high"', () => { const h = S.tmBadge(P[2], true, r); return [/class="tmb bad"/.test(h) && txt(h) === 'runs high', h]; });
+  T('2. (guard) under 60 graded (the spread\'s 40), or between the two (a total said 74%, came in 68%): nothing', () => [S.tmBadge(r.pred.team_picks[0], false, r) === '' && S.tmBadge({ market: 'Total Points', pick: 'Over 220.5', team: 'game' }, false, r) === '', 'none']);
   T('2. an in-game reading reads the in-game record ("in-game props over"); the panel\'s own line and a carried pick: none', () => {
     const live = { ...r, kind: 'live' }, h = S.tmBadge(P[0], true, live);
-    return [/in-game props over in NBA: the 22 graded picks/.test(h) && S.tmBadge({ ...P[0], gen: 1 }, true, r) === '' && S.tmBadge({ ...P[0], own: 'carry' }, true, r) === '' && S.tmCat({ ...P[0], promoted: true, alt_auto: true }, true, r) === 'safer lines (script)', h]; });
+    return [/in-game props over in NBA: the 80 graded picks of 20 games/.test(h) && S.tmBadge({ ...P[0], gen: 1 }, true, r) === '' && S.tmBadge({ ...P[0], own: 'carry' }, true, r) === '' && S.tmCat({ ...P[0], promoted: true, alt_auto: true }, true, r) === 'safer lines (script)', h]; });
   T('2. on the prop card beside its line, and on the Live board\'s card — the number unchanged', () => {
     try { S.tagBets(r.pred, NM, 'nba'); } catch { /* */ }
     const a = S.propRow(P[0]), b = S.lbRowHtml({ t: P[0], rec: r, isProp: true, pct: 66, c: 66, q: 'q', st: null }, 0, NM);

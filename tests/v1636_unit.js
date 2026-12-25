@@ -7,7 +7,7 @@ const { load } = require('./_script');
 const FILE = process.env.V1636_FILE || path.join(__dirname, '..', 'real-predictor.user.js');
 let n = 0, bad = 0;
 const check = (what, ok, got) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${ok || got === undefined ? '' : ` → ${typeof got === 'string' ? got : JSON.stringify(got)}`}`); };
-const L0 = (names, store = {}, opts = {}) => { try { return load(names, store, { file: FILE, ...opts }); } catch (e) { return { err: String(e).slice(0, 200) }; } };
+const L0 = (names, store = {}, opts = {}) => { try { return load(names, store, { file: FILE, mpOff: 1 /* (1.91.0: the bands' and the 90% line's words are those of the steps the three numbers stand in for) */, ...opts }); } catch (e) { return { err: String(e).slice(0, 200) }; } };
 // (1.70.0: the games list's late news runs every script timer within 3 ms but Real's give-up — READ_LIMIT, 25 s —, kept at its own time as
 //  v158_review_unit keeps it: at 3 ms it raced the stand-in Real's 1 ms answer and, on a busy machine — the unit tests side by side —,
 //  sometimes won: L2-07's second ask "given up", the elevens never read.)

@@ -104,8 +104,9 @@ const mk = (i, { slot = '', live = null, won = () => true, conf = [76, 66, 72], 
 
   // ── the reading step, the review, the pack ──────────────────────────────────────────────────────────────────────────────
   { const a = SRC.indexOf('async function readingSteps'), body = SRC.slice(a, SRC.indexOf('\n  }\n', SRC.indexOf('// 7) 1.29', a)));
+    // (1.91.0: behind MP_ON, for the three numbers stand in its place)
     const iPs = body.indexOf('psApply(res.pred)'), iRange = body.indexOf('rangeCheck(res.pred'), iFill = body.indexOf('fillAlts(res.pred'), iCal = body.indexOf('calibrate(res.pred');
-    check('a pre-game reading only (kind pre, the game not live): right after the track record, before the safer lines are made (review: a 61 brought under the bar after fillAlts had none) and the range check', iPs > 0 && iPs > iCal && iPs < iFill && iPs < iRange && /if \(kind === 'pre' && !liveG && settings\.learn\) \{ try \{ psApply\(res\.pred\); \}/.test(body), { iPs, iCal, iFill, iRange });
+    check('a pre-game reading only (kind pre, the game not live): right after the track record, before the safer lines are made (review: a 61 brought under the bar after fillAlts had none) and the range check', iPs > 0 && iPs > iCal && iPs < iFill && iPs < iRange && /if \((?:!MP_ON && )?kind === 'pre' && !liveG && settings\.learn\) \{ try \{ psApply\(res\.pred\); \}/.test(body), { iPs, iCal, iFill, iRange });
     check('(review) with ⚙ "Learn" off, no shrink — like the track record', /kind === 'pre' && !liveG && settings\.learn\) \{ try \{ psApply/.test(body));
     check('a review adds itself (psNote beside the scorecard\'s scNote)', /scNote\(key, fin\); psNote\(key, fin\);/.test(SRC));
     const S = L0(['btRow', 'tagBets', 'settings'], { settings: { minConf: 60, learn: true } });

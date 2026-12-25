@@ -304,7 +304,7 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
 
   // ================================================================ C2: a confidence check per kind of reading
   {
-    const S = load(NAMES, { settings: SET() });
+    const S = load(NAMES, { settings: SET() }, { mpOff: 1 });
     const L = { games: 50, calib: { '70-74': { n: 40, hit: 20, sum: 40 * 72 } }, calibBy: {}, calibKind: { pre: { '70-74': { n: 20, hit: 18, sum: 20 * 72 } }, live: { '70-74': { n: 10, hit: 2, sum: 720 } } } };
     const p = () => ({ team_picks: [{ market: 'Spread', pick: 'CLE -4.5', confidence: 72 }] }), c = (kind) => S.calibrate(p(), 'nba', L, null, kind).team_picks[0].confidence;
     const pre = c('pre'), live = c('live'), none = c(null);
@@ -377,20 +377,20 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     const band = (n, hit, said) => ({ n, hit, sum: n * said });
     const L = { games: 400, calib: { '65-69': band(60, 40, 67), '70-74': band(60, 42, 72) }, calibScript: {}, calibBy: { spread: { '65-69': band(30, 20, 67), '70-74': band(30, 21, 72) } },
       calibKind: { pre: { '65-69': band(30, 27, 67), '70-74': band(30, 28, 72) }, live: { '65-69': band(30, 10, 67), '70-74': band(30, 10, 72) } }, gamesBy: { pre: 100, live: 300 } };
-    const S = load(NAMES, { settings: SET() });
+    const S = load(NAMES, { settings: SET() }, { mpOff: 1 }); // (1.91.0: the old steps' own tests — in a reading the three numbers stand in their place)
     const conf = (kind, market) => S.calibrate({ team_picks: [{ market, pick: market === 'Spread' ? 'CLE -4.5' : 'CLE Over 110.5', confidence: 67 }] }, 'nba', L, null, kind).team_picks[0].confidence;
     const sp = [conf('pre', 'Spread'), conf('live', 'Spread'), conf(null, 'Spread')], tt = [conf('pre', 'Team Total'), conf('live', 'Team Total')];
     check('C2 with a market table of its own (Spread, 30 picks in the band, hit 67%): a pre-game pick still moves by the pre-game gap (67 → 79), an in-game one by the in-game gap (67 → 55); no kind: as before (67)',
       sp[0] === 79 && sp[1] === 55 && sp[2] === 67, sp);
     check('…a market without a table of its own as before (79 / 55)', tt[0] === 79 && tt[1] === 55, tt);
     const W = { games: 40, gamesBy: { pre: 20, live: 20 }, calibV: 2, rec: { spread: { w: 20, l: 20 } }, shown: { w: 20, l: 20 }, calib: { '70-74': band(40, 20, 72) }, calibKind: { pre: { '70-74': band(20, 18, 72) }, live: { '70-74': band(20, 2, 72) } } };
-    const S2 = load(NAMES, { settings: SET(), 'learn:nba': W }), line = (txt(S2.recordHtml()).match(/Confidence correction in use: [^—]*/) || [''])[0];
+    const S2 = load(NAMES, { settings: SET(), 'learn:nba': W }, { mpOff: 1 }), line = (txt(S2.recordHtml()).match(/Confidence correction in use: [^—]*/) || [''])[0];
     const p = { team_picks: [{ market: 'Spread', pick: 'CLE -4.5', confidence: 72 }] }; S2.calibrate(p, 'nba', undefined, null, 'pre');
     check('📈\'s "Confidence correction in use" gives each kind\'s correction (the pooled -12 alone is used by no reading): "70-74% +7 pre-game, -12 in-game" — a pre-game 72 becomes 79',
       /^Confidence correction in use: 70-74% \+7 pre-game, -12 in-game $/.test(line) && p.team_picks[0].confidence === 79, [line, p.team_picks[0].confidence]);
-    const S3 = load(NAMES, { settings: SET(), 'learn:nba': { ...W, calibBy: { spread: { '70-74': band(20, 10, 72) } } } }), l3 = (txt(S3.recordHtml()).match(/Confidence correction in use: [^—]*/) || [''])[0];
+    const S3 = load(NAMES, { settings: SET(), 'learn:nba': { ...W, calibBy: { spread: { '70-74': band(20, 10, 72) } } } }, { mpOff: 1 }), l3 = (txt(S3.recordHtml()).match(/Confidence correction in use: [^—]*/) || [''])[0];
     check('…a kind of market\'s own band too, with the kind\'s gap on top of it ("spread 70-74% +10 pre-game, -9 in-game": its own -9, +19 for pre-game picks)', /· spread 70-74% \+10 pre-game, -9 in-game $/.test(l3), l3);
-    const S4 = load(NAMES, { settings: SET(), 'learn:nba': { ...W, calibKind: {} } }), l4 = (txt(S4.recordHtml()).match(/Confidence correction in use: [^—]*/) || [''])[0];
+    const S4 = load(NAMES, { settings: SET(), 'learn:nba': { ...W, calibKind: {} } }, { mpOff: 1 }), l4 = (txt(S4.recordHtml()).match(/Confidence correction in use: [^—]*/) || [''])[0];
     check('…with no kind tables, one number as before ("70-74% -12")', /^Confidence correction in use: 70-74% -12 $/.test(l4), l4);
   }
   // S4: a read that fails during the once-per-version walk leaves the reading queued (it used to drop it until the next version)

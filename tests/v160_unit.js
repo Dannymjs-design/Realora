@@ -16,7 +16,7 @@ const check = (what, ok, info) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok
 const done = () => { console.log(`${n} checks, ${bad} wrong`); process.exit(bad ? 1 : 0); };
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const has = x => new RegExp(`(?:function |const |let )${x}\\b`).test(SRC);
-const L0 = (names, store = {}) => load(names, store, { file: FILE });
+const L0 = (names, store = {}) => load(names, store, { file: FILE, mpOff: 1 }); // (1.91.0: the old steps' own tests — in a reading the three numbers stand in their place)
 const DAY = 864e5, now = Date.now(), T = 60;
 if (!has('osRule')) { check('1.60: the off-script check exists (osRule)', false, 'none'); done(); }
 

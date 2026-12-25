@@ -19,6 +19,8 @@
 //      the script's own price of each line beside Claude's number, the lines the projection's check marked (it lowers none since 1.84.18),
 //      how far the line is from the reading's own projection (in spreads), the cost saver, the models, the earlier lines kept grey, and what the
 //      tracker said of each earlier reading's line as a new reading of the game landed.
+//   10. (1.91.0) the three numbers replayed in review order with the script's own mpFold / mpFit / mpAt: each reading's own picks said by the
+//      numbers the games reviewed before it give, beside Claude's number as it came and what the panel showed then; and the numbers at the end.
 // Nothing is sent anywhere; the script is loaded the way the unit tests load it (tests/_script.js: timers never fire, any request throws).
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -163,6 +165,7 @@ function bunch(rows) {
 function osReplay(rows, setList) {
   let src = fs.readFileSync(SCRIPT, 'utf8'); const done = [];
   for (const [name, val] of setList) { const re = new RegExp(`\\b${name} = -?\\d+(?:\\.\\d+)?\\b`); if (re.test(src)) { src = src.replace(re, `${name} = ${val}`); done.push(`${name}=${val}`); } }
+  src = src.replace("MP_ON = true", 'MP_ON = false'); // (the shift as it was before 1.91.0, which keeps it as a record only)
   let S = null; try { S = load(['osRule', 'osPut', 'osEmpty', 'osCame', 'osLeanOf', 'OS_SCR', 'OS_CAP', 'OS_SHARE'], { settings: { minConf: 60, learn: true } }, { src }); } catch { return null; } // (a script from before 1.60)
   const rec = S.osEmpty(), T = { n: 0, lean: tally(), leanShift: tally(), rest: tally(), came: { n: 0, w: 0 }, not: { n: 0, w: 0 }, shown: { w: 0, l: 0 }, open: { w: 0, l: 0 }, capped: { w: 0, l: 0 } };
   const marked = p => p.length >= 13 && Number.isFinite(p[10]) && Number.isFinite(p[11]) && S.OS_SCR[p[10]];
@@ -186,6 +189,31 @@ function osReplay(rows, setList) {
   }
   T.end = Object.keys(rec.s).sort().map(sp => { const R = S.osRule(sp, rec); return [sp, R ? { ready: R.ready, shift: R.shift, cap: R.cap } : null]; });
   return { sets: done, ...T };
+}
+
+/** 1.91.0 — the three numbers in review order: every reading's own picks of Claude's (his number as it came, 50%+; a line of the panel's, a
+ *  carried one, polls left out) said by the numbers fitted on the games reviewed before it, one entry a row and each bet once a game where the
+ *  pack knows the bet (`x`, 1.84.18 on). From the first MP_GAMES games on. → tallies with their log-loss, whole and the newest third of games. */
+function mpReplay(rows) {
+  let S = null; try { S = load(['mpFold', 'mpFit', 'mpAt', 'mpIn', 'mpPut', 'MP_GAMES'], { settings: { minConf: 60, learn: true } }, { src: fs.readFileSync(SCRIPT, 'utf8') }); } catch { return null; } // (a script from before 1.91.0)
+  const M = { v: 1, at: 0, md: [], ct: [], g: {}, o: null, ot: 0 }, games = new Map(), order = [...new Set(rows.map(r => r.k.split(':').slice(0, 2).join(':')))], late = new Set(order.slice(Math.floor(order.length * 2 / 3)));
+  const t2 = () => ({ claude: tally(), shown: tally(), three: tally() }), T = { all: t2(), late: t2(), pre: t2(), live: t2(), moved: 0, bar: { 60: t2(), 75: t2(), 85: t2() } };
+  const put = (t, c, won) => { add(t, c, won); const p = Math.max(0.015, Math.min(0.985, c / 100)); t.ll = (t.ll || 0) - Math.log(won ? p : 1 - p); };
+  for (const r of rows) {
+    const gk = r.k.split(':').slice(0, 2).join(':'), pre = r.kd === 'pre' && !r.lv, md = r.pm || r.md || '', F = S.mpFit(M), use = F.n >= S.MP_GAMES, by = new Map();
+    r.p.forEach((p, i) => {
+      const [ref, cat, fin, raw, , won, shown, flag] = p, c = raw; if (flag === 'c' || flag === 'w' || flag === 'g' || cat === 'polls' || !(c >= 50) || !Number.isFinite(fin)) return;
+      const who = cat === 'winner' || cat === 'moneyline', g = flag === 's' ? 's' : pre && !who ? 'p' : 'c';
+      if (g !== 's' && use) { const three = S.mpIn(S.mpAt(F, c, g === 'p', md)); if (three !== c) T.moved++; for (const t of [T.all, ...(late.has(gk) ? [T.late] : []), pre ? T.pre : T.live]) { put(t.claude, c, won); put(t.shown, Math.max(3, fin), won); put(t.three, three, won); }
+        for (const b of [60, 75, 85]) { if (c >= b) put(T.bar[b].claude, c, won); if (fin >= b) put(T.bar[b].shown, fin, won); if (three >= b) put(T.bar[b].three, three, won); } }
+      const base = String(ref || `?${i}`).toUpperCase().replace(/A$/, ''), alt = /A$/i.test(String(ref)), o = by.get(base); if (o && (o.sh || !(shown || o.alt))) return;
+      by.set(base, { k: (r.x && r.x[i] && r.x[i][0]) || `${base}|${r.k}`, c: Math.min(99, c), w: won, g, cat, sh: shown, alt });
+    });
+    if (!by.size) continue;
+    if (!games.has(gk)) games.set(gk, []); games.get(gk).push({ at: +r.at || 0, t: +r.st || +r.at || 0, md, rows: [...by.values()], gen: null });
+    S.mpPut(M, gk, S.mpFold(M, games.get(gk)));
+  }
+  T.end = S.mpFit(M); T.say = pre => [60, 70, 80, 90].map(c => `${c} → ${S.mpIn(S.mpAt(T.end, c, pre, ''))}`).join(' · '); T.games = order.length; return T;
 }
 
 /** (1.84.18) The fields a newer pack adds (rows with `x`): one entry a pick — [key, the script's own price, distance in spreads, marked] — and
@@ -221,7 +249,7 @@ const reads = sets.length ? { 5: replayReads(5), 6: replayReads(6), 8: replayRea
 const unread = sets.filter(([n]) => ![5, 6, 8].some(sec => reads[sec].includes(n))), tried = triedIn(5), tried6 = triedIn(6), tried8 = triedIn(8);
 for (const [n] of unread) console.error(`--set ${n}: what is replayed here never reads ${n} — not tried. Section 5 reads: ${reads[5].join(', ')}. Section 6: ${reads[6].join(', ')}. Section 8: ${reads[8].join(', ')}.`);
 const R = analyse(rows), base = replay(rows, []), alt = tried.length ? replay(rows, tried) : null, ps = psReplay(rows, []), psAlt = tried6.length ? psReplay(rows, tried6) : null, bu = bunch(rows), os = osReplay(rows, []), osAlt = tried8.length ? osReplay(rows, tried8) : null, FX = fieldsOf(rows);
-if (opt.json) { console.log(JSON.stringify({ ...R, replay: { base, alt }, preShrink: { base: ps, alt: psAlt }, bunching: bu, offScript: { base: os, alt: osAlt }, ...(FX ? { fields: FX } : {}) }, null, 1)); process.exit(0); }
+if (opt.json) { console.log(JSON.stringify({ ...R, replay: { base, alt }, preShrink: { base: ps, alt: psAlt }, bunching: bu, offScript: { base: os, alt: osAlt }, ...(FX ? { fields: FX } : {}), threeNumbers: mpReplay(rows) }, null, 1)); process.exit(0); }
 
 const day = t => (t ? new Date(t).toISOString().slice(0, 10) : '?');
 const out = [];
@@ -268,5 +296,13 @@ if (FX) {
     `   earlier props kept grey        ${line(FX.kept)}`,
     `   an earlier reading's lines, open as a new reading landed: the tracker ${line(FX.prev.tracker).trim()}`, `                         the number its card showed ${line(FX.prev.shown).trim()}`, `                         as the earlier reading said ${line(FX.prev.said).trim()}`, '',
     ...block('   THE PICKS SHOWN, BY HOW FAR THE PROJECTION IS PAST THE LINE (in spreads)', FX.dist, ord), ...block('   …player Overs before the game', FX.distPre, ord), ...block('   …BY THE COST SAVER', FX.saver), ...block('   …BY THE READING\'S MODEL', FX.model), ...block('   …BY THE MODEL OF THE PICKS', FX.picksModel));
+}
+const MP = mpReplay(rows);
+if (MP && MP.all.claude.n) {
+  const l3 = (name, t) => `   ${pad(name, 34)} ${line(t)} · log-loss ${(t.ll / t.n).toFixed(4)}`, set = (name, t) => (t.claude.n ? [`   ${name}`, l3('Claude\'s number as it came', t.claude), l3('what was shown at the time', t.shown), l3('the three numbers', t.three)] : []);
+  out.push('', `10. THE THREE NUMBERS, REPLAYED IN REVIEW ORDER (1.91.0: each reading by the numbers the games reviewed before it give; ${MP.moved} picks moved; a lower log-loss is truer)`,
+    ...set('every reading', MP.all), ...set('the newest third of the games', MP.late), ...set('before the game', MP.pre), ...set('in play', MP.live),
+    ...[60, 75, 85].flatMap(b => set(`every line at ${b}% or more`, MP.bar[b])),
+    `   the numbers now (${MP.end.n} games): level ${MP.end.a}, slope ${MP.end.b}, before the game ${MP.end.d}${MP.end.s ? `; the script's safer lines ${MP.end.s[0]} (${MP.end.s[1]} games)` : ''}`, `   in play ${MP.say(false)}`, `   before the game ${MP.say(true)}`);
 }
 console.log(out.join('\n'));

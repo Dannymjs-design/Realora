@@ -24,7 +24,7 @@ const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(
 const has = x => new RegExp(`(?:function |const |let )${x}\\b`).test(SRC);
 const T = 60, DAY = 864e5, now = Date.now();
 const NAMES = ['ownMark', 'osSim', 'osCuts', 'osLine', 'osStart', 'osFinish', 'osRule', 'osLean', 'osLeanOf', 'osRows', 'osPut', 'osEmpty', 'osState', 'osDiag', 'osTxt', 'osStripHtml', 'sorted', 'foldedHtml', 'shownOf', 'tagBets', 'priceCheck', 'gradedPick', 'refMap', 'psRows', 'btRow', 'fracLeftRaw', 'goalCurve', 'cur', 'settings', 'supportOf', 'trackPick', 'genLines', 'genPred', 'sgpBuild', 'sgpLines', 'SGP_N', 'OS_FRAG', 'OS_SCR', 'OS_CAP', 'lbBuild', ...(has('osOutHtml') ? ['osOutHtml'] : []), ...(has('osSaid') ? ['osSaid'] : [])];
-const L0 = (store = {}, settings = {}) => load(NAMES, { settings: { minConf: T, learn: true, totalsHigh: false, ...settings }, ...store }, { file: FILE }); // (totals at your bar, so a total is a row)
+const L0 = (store = {}, settings = {}) => load(NAMES, { settings: { minConf: T, learn: true, totalsHigh: false, ...settings }, ...store }, { file: FILE, mpOff: 1 }); // (1.91.0: the old steps' own tests — in a reading the three numbers stand in their place) // (totals at your bar, so a total is a row)
 const game = (S, sp) => { const { FX, moment, lend } = require('./_sgp_fx')(S, T), m = moment(FX[sp]()); lend(S, m); S.tagBets(m.pred, m.rec.names, m.sport);
   return { m, pred: m.pred, ctx: { sport: m.sport, names: m.rec.names, recNow: m.rec, gameNow: m.game, data: { label: m.rec.label }, label: m.rec.label, start: '2026-12-08T00:30:00Z' } }; };
 const tpk = (market, pick, team, c, more = {}) => ({ market, pick, team, counts: 'score', confidence: c, reason: 'r', against: 'a', ...more });
