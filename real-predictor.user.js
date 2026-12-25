@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.42
+// @version      1.84.43
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -44604,7 +44604,7 @@ Answer with the JSON object described by the response format.`;
    *  All-Star game — the World Baseball Classic is under it too —, an exhibition; and the NBA's Summer League, which Real files under
    *  "offseason" with last season's games (Boston's L5 was five July games, 87.8 a game for 113.3) — that word's December game is the Cup final,
    *  which stays. mo: the game's month, 0–11. */
-  const sxNoSea = (sp, kind, mo) => /pre-?season|all-?star|exhibition/i.test(String(kind || '')) || (sp === 'nba' && /off-?season/i.test(String(kind || '')) && mo >= 5 && mo <= 8);
+  const sxNoSea = (sp, kind, mo) => /pre-?season|all-?star|exhibition|development/i.test(String(kind || '')) /* (1.84.43: a G League game, 'developmentleague': Real lists it in an NBA player's log, beside sides of its own — Dalton Knecht stood at 12.2 points in 15 games, his NBA season is 9 at 2.9) */ || (sp === 'nba' && /off-?season/i.test(String(kind || '')) && mo >= 5 && mo <= 8);
   const sxFinal = st => /final|closed|complete/i.test(String(st || '')) && !/suspend|incomplete/i.test(String(st || ''));
   const sxOpen = st => !!st && !sxFinal(st) && /progress|live|half|period|inning|quarter|sched|upcoming|delay|suspend|postpon|cancel|abandon/i.test(String(st)); // (a word this doesn't know is left alone: the row has a result)
   /** (1.77.0) Who won a match, by its sets, where one side has the sets for it → 'W' | 'L' | '' (stopped before that: as Real has it). Real's own word goes by the side, a country: of two from one country it calls the winner's match lost. */
@@ -45106,7 +45106,7 @@ Answer with the JSON object described by the response format.`;
     for (const p of P) {
       if (String(p.primaryPlayerId) !== String(pid)) continue; const t = p.type, lb = String(p.label || ''), home = String(p.teamId) === String(p.homeTeamId); let how = '', pts = 1, more = 0;
       if (hp) { const ft = /^(\d+)\s*\/\s*\d+$/.exec(String(p.metadata?.fts || '')), n = ft ? +ft[1] : 0; if (t === 'FieldGoalMade') { const th = sxThree(p); how = th ? '3' : /dunk/i.test(lb) ? 'D' : /layup|\btip\b|tip-in/i.test(lb) ? 'L' : '2'; pts = (th ? 3 : 2) + n; more = n; } else if (t === 'FreeThrows' && ft) { if (!n) continue; how = 'F'; pts = n; more = n; } }
-      else if (sp === 'nhl') { if (t === 'Goal') how = `G${/power-play/i.test(lb) ? 'P' : /short-?handed/i.test(lb) ? 'S' : ''}${/empty-net/i.test(lb) ? 'E' : ''}${(/wrap-around/i.test(lb) && 'r') || (/deflect/i.test(lb) && 'd') || (/tip/i.test(lb) && 't') || (/backhand/i.test(lb) && 'b') || (/wrist/i.test(lb) && 'w') || (/snap/i.test(lb) && 'n') || (/slap/i.test(lb) && 's') || ''}`; }
+      else if (sp === 'nhl') { if (t === 'Goal') how = `G${/power-play/i.test(lb) ? 'P' : /short-?\s?hand/i.test(lb) ? 'S' /* (1.84.43: Real writes "shorthand goal") */ : ''}${/empty-net/i.test(lb) ? 'E' : ''}${(/wrap-around/i.test(lb) && 'r') || (/deflect/i.test(lb) && 'd') || (/tip/i.test(lb) && 't') || (/backhand/i.test(lb) && 'b') || (/wrist/i.test(lb) && 'w') || (/snap/i.test(lb) && 'n') || (/slap/i.test(lb) && 's') || ''}`; }
       else if (sp === 'soccer') { const k = `${/header/i.test(lb) ? 'H' : ''}${/penalty/i.test(lb) ? 'K' : ''}${/corner kick|set-piece/i.test(lb) ? 'C' : ''}`; if (t === 'Goal') { if (!/own goal/i.test(lb)) how = `G${k}`; } else if (t === 'ShotOnGoal' || t === 'ShotOffTarget') { out.push([`S${k}`]); continue; } }
       else if (grid && t === 'Touchdown' && !(p.additionalInfo || {}).noPlay && (p.subType === 'Rush' || p.subType === 'PassCompleted')) { how = p.subType === 'Rush' ? 'R' : 'C'; pts = numOk(p.points) ? +p.points : 6; more = numOk(p.distance) ? +p.distance : null; }
       if (!how) continue; const h = numOk(p.homeTeamScore) ? +p.homeTeamScore : null, a = numOk(p.awayTeamScore) ? +p.awayTeamScore : null; out.push([how, pts, more, home ? h : a, home ? a : h, +p.period || 0, sxClkOf(sp, p)]); if (src) src.add(p);
@@ -46431,7 +46431,7 @@ Answer with the JSON object described by the response format.`;
     if (!out.some(x => x.k === 'posted' || x.k === 'rd')) { let r = null, w = null; try { r = sxRealLn(sel, q); const said = r == null ? sxOlOf(sel, { ...q, stat: s.key, part, cw: q.cw }) : null; w = r != null ? null : said != null ? { line: said } : sxOlLn(sel, { ...sxBare(q), stat: s.key, part, sea: 'cur', card: null }); } catch { r = null; w = null; } if (r != null) out.push({ k: 'real', label: 'Real', v: +r }); else if (w) out.push({ k: 'own', label: 'Ours', v: w.line, ...(w.of != null ? { of: w.of, ...(w.rl ? { rl: 1 } : {}) } : {}) }); } // (1.83.4: Real's own line of tonight where the main screen has read it, else one of ours — of every game, whatever filter is on)
     const ok = g => g && g.v != null && Number.isFinite(+g.v), G = (games || []).filter(ok), l10 = sxWin(games, 10).filter(ok).map(g => +g.v), mean = a => a.reduce((x, y) => x + y, 0) / a.length;
     if (l10.length) out.push({ k: 'l10', label: l10.length < 10 ? `Avg last ${l10.length}` : 'Avg L10', v: fit(mean(l10)), x: mean(l10) });
-    const sea = Math.max(0, ...G.map(g => +g.sea || 0)), S = G.filter(g => !sea || +g.sea === sea).map(g => +g.v);
+    const sea = Math.max(0, ...G.map(g => +g.sea || 0)), S = G.filter(g => !sea || q.sea === 'both' /* (1.84.43: "Avg BOTH" is both seasons', as the tile beside it) */ || +g.sea === sea).map(g => +g.v);
     if (S.length > l10.length) out.push({ k: 'szn', label: 'Avg SZN', v: fit(mean(S)), x: mean(S) });
     const L = []; for (const c of out) { const b = L.find(x => Math.abs(x.v - c.v) < 1e-9 && c.k !== 'own' && x.k !== 'own'); if (b) (b.also ||= []).push(c.k); else L.push(c); } return L; // (#27: with the last ten's average on the projection's line its chip was gone, and the page took the season's)
   }
@@ -51988,10 +51988,10 @@ Answer with the JSON object described by the response format.`;
     //  whatever a filter left: 28.5 at home, 31.5 away, "0 of 1" in red against the one game's own number.)
     let wait = null, one = false, rdS = '';
     if (line == null && st && have && !plain && !lh) {
-      let H = P0.line.get(hk);
+      const lone = x => !!x && x.v == null && !x.hold && pool.filter(g => g && sxOk(g.v)).length > 1; /* (1.84.43: one game this season is no line, but last season's are on the page too) */ let H = P0.line.get(hk); if (lone(H)) H = null;
       if (!H && !fill) {
         const bare = sxBare(qe), L1 = S => (S && Array.isArray(S.games) ? S.games : []).filter(g => g && g.gid != null), pt = S => (S === ser && cutN > 0) || +S.busy > 0 /* (still being read: the newest ten make the line — the last 10's average is what it is made of with the season in too) */, ten = S => sxWin(L1(S).slice(0, +S.run || 0), 10), in1 = S => !!S && S.st !== 'load' && (!pt(S) || (!cwo && ten(S).length === 10)), G1 = S => (pt(S) ? ten(S) : +S.cap > 0 ? L1(S).slice(0, +S.cap) : L1(S));
-        for (const sea of ['cur', 'last']) { const S = !flt && q.sea === sea ? ser : ask({ ...bare, sea }); if (!in1(S)) { wait = (S === ser ? raw : S) || {}; break; } if (S.st === 'ok' && !pt(S)) P0.in.add(sk({ ...bare, sea })); H = sxLnOf(sel, { ...bare, sea }, kind, G1(S), hold); if (H && H.hold) { H = null; wait = +raw.busy > 0 ? raw : { hold: 1 }; break; } if (H) { P0.line.set(hk, H); break; } }
+        for (const sea of ['cur', 'last']) { const S = !flt && q.sea === sea ? ser : ask({ ...bare, sea }); if (!in1(S)) { wait = (S === ser ? raw : S) || {}; break; } if (S.st === 'ok' && !pt(S)) P0.in.add(sk({ ...bare, sea })); H = sxLnOf(sel, { ...bare, sea }, kind, G1(S), hold); if (lone(H)) H = null; if (H && H.hold) { H = null; wait = +raw.busy > 0 ? raw : { hold: 1 }; break; } if (H) { P0.line.set(hk, H); break; } }
         if (!H && !wait) { H = sxLnOf(sel, qe, kind, pool, hold); if (H && H.hold) { H = null; wait = +raw.busy > 0 ? raw : { hold: 1 }; } } // (neither season could be read: from the games here)
       }
       if (H) { line = H.v; one = H.n === 1; rdS = H.side || ''; } else if (wait) { busy = fill = true; }
@@ -52150,7 +52150,7 @@ Answer with the JSON object described by the response format.`;
   const sxGm = (sp, n) => { const w = { ufc: 'fight', tennis: 'match', golf: 'event' }[sp] || 'game'; return +n === 1 ? w : w === 'match' ? 'matches' : `${w}s`; };
   /** (F12 / F47) "@RIV", "vs RIV"; a golf event has no side, a tennis match no home: the name alone (the full one where there is room). */
   /** (1.78.0) A game's day, with its year where the page's games are of two seasons (one opponent's are this season's and last's). */
-  const sxDy = (m, g) => (g.d && g.y && g.sea != null && (m.cg || []).some(x => +x.sea > +g.sea) ? `${g.d}/${String(g.y).slice(-2)}` : g.d || ''); // (its year only where a newer season is on the page too)
+  const sxDy = (m, g) => (g.d && !/\/\d+\//.test(g.d) /* (1.84.43: it has its year already where the games span more than one: "10/22/25/25") */ && g.y && g.sea != null && (m.cg || []).some(x => +x.sea > +g.sea) ? `${g.d}/${String(g.y).slice(-2)}` : g.d || ''); // (its year only where a newer season is on the page too)
   const sxVs = (m, g, full) => `${/^(golf|tennis)$/.test(m.sp) ? '' : g.at === '@' && !SX_SOLO.has(m.sp) ? '@' : 'vs '}${(full && g.oppFull) || g.opp || ''}`;
   /** A game's result: "W 122-99"; a fight's is won or lost, "1-0" is no score. */
   const sxRes = (sp, g) => [g.wl, sp === 'ufc' && g.wl ? '' : g.sc].filter(Boolean).join(' ');
