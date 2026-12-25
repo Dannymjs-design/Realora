@@ -48,7 +48,7 @@ part('soccer: Under 3.5 at 88% beside a likely range of 0–4', () => {
   //  line he asked back in 1.58.3 comes with the reading made after the goal, below, and the card then says which line it was)
   check('a goal at 14\': the Under 3.5 (in the 70s now) is still the card', cards(B1).some(s => /Under 3\.5 7\d%/.test(s)) && !waits(B1).length, { cards: cards(B1), waits: waits(B1) });
   const B2 = look(X, 'soccer', soccerAt(30, 2, 0), { pre: rec });
-  check('two goals by 30\': still the card, in the 60s; a third by 40\' breaks it: no card, and why is said', cards(B2).some(s => /Under 3\.5 6\d%/.test(s)) && (B => !cards(B).some(s => /Under 3\.5/.test(s)) && B.shut.length === 1 && B.shut[0].C.k === 3.5)(look(X, 'soccer', soccerAt(40, 3, 0), { pre: rec })), { cards: cards(B2) });
+  check('two goals by 30\': still the card, near 60%; a third by 40\' breaks it: no card, and why is said', cards(B2).some(s => /Under 3\.5 (?:5[5-9]|6\d)%/.test(s)) /* (59% since 1.84.19's soccer clock) */ && (B => !cards(B).some(s => /Under 3\.5/.test(s)) && B.shut.length === 1 && B.shut[0].C.k === 3.5)(look(X, 'soccer', soccerAt(40, 3, 0), { pre: rec })), { cards: cards(B2) });
 });
 
 part('the in-game reading after the goal: the switch to the safer line', () => {
