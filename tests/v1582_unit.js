@@ -67,8 +67,8 @@ part('[3] [12] "Wait for the drop" in play and after the final', () => {
   check('[3] …the same on a reading already settled, and on one reviewed', set1.length > 0 && set2.length > 0 && [set1Txt, set2Txt].every(t => /not picks/.test(t) && !/wait for the/.test(t)), [set1.length, set2.length]);
   check('[3] before the game the list is as it was (each row names its line: "85%+ at … — wait for the line to …")', show('nba', null).length > 0 && show('nba', null).every(r => /85%\+ at (Over|Under) [\d.]+ or (lower|higher)|no line within \d+ of it|has no (lower|higher) line|can't price/.test(r)), show('nba', null).map(r => r.slice(0, 70)));
   // [12] the wording and the row chosen
-  const low = show('soccer', null, f => { f.team_picks = [F.tp('Total Goals', 'Over 0.5', 'game', 74)]; }); // (1.84.16: the totals at 75–84% wait for nothing — "about 4 in 5", v202_line_unit; those under 75% do)
-  check('[12] a total with no lower line ("Over 0.5" at 74%) never says "no line within 0 of it"', low.length === 1 && !/within 0 of it/.test(low[0]) && /it has no lower line to wait for/.test(low[0]), low);
+  const low = show('soccer', null, f => { f.team_picks = [F.tp('Total Goals', 'Over 0.5', 'game', 70)]; }); // (70: a total of this game listed at 75+ above keeps its place down to 72 — TIER_KEEP; 74 before 2.0.4) (1.84.16: the totals at 75–84% wait for nothing — "about 4 in 5", v202_line_unit; those under 75% do)
+  check('[12] a total with no lower line ("Over 0.5" at 70%) never says "no line within 0 of it"', low.length === 1 && !/within 0 of it/.test(low[0]) && /it has no lower line to wait for/.test(low[0]), low);
   const two = show('nba', null, f => { f.team_picks = [F.tp('Total Points', 'Over 222.5', 'game', 66), F.tp('Game Total', 'Over 222.5', 'game', 73)]; });
   check('[12] the same question listed twice (66% and 73%): one row — the strongest, not the first', two.length === 1 && / 73%/.test(two[0]), two.map(r => r.slice(0, 50)));
 });
