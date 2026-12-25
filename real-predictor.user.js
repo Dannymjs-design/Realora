@@ -35894,7 +35894,7 @@ Answer with the JSON object described by the response format.`;
         const st = nlPrice(x.t, x.isProp, x.rec); if (!st || st.done) continue; // (1.34 review: settled or unpriced at the shown clock only — Real's next numbers decide, and re-draw)
         const pct = lcAdj(Math.round(st.p * 100), cur.sport, at), c = el.querySelector('.lpct');
         if (c && !counting.has(c) && c.textContent !== `${pct}%`) { c.textContent = `${pct}%`; c.className = `conf lpct ${confClass(pct)}`; lkCh(c); el.className = el.className.replace(/\be-[a-f]\b/, `e-${confClass(pct).slice(2)}`); }
-        if (x.nl) for (const z of ui.body.querySelectorAll('.lad .lr.sf')) { const l = z.querySelector('.ll'), v = l && l.textContent === x.nl ? l.nextElementSibling : null; if (v && /^\d+%$/.test(v.textContent) && v.textContent !== `${pct}%`) { v.textContent = `${pct}%`; v.className = confClass(pct); } } // (2.0.3: the same line on its tile, the same number)
+        if (x.nl) for (const z of ui.body.querySelectorAll('.lad .lr.sf')) { const l = z.querySelector('.ll'), v = l && l.textContent === x.nl ? l.nextElementSibling : null; if (v && /^\d+%$/.test(v.textContent) && v.textContent !== `${pct}%`) { v.textContent = `${pct}%`; v.className = confClass(pct); lkCh(v); } } // (2.0.3: the same line on its tile, the same number, its ring with it)
         if ((pct >= T) !== (x.pct >= T)) cross = true;
       }
     } finally { cur.game = g0; }
