@@ -53148,7 +53148,7 @@ Answer with the JSON object described by the response format.`;
     if (view.multi) { const ae = root && root.activeElement, fe = ae && ae.dataset && ae.dataset.mren != null ? ae : null, fo = fe ? [fe.selectionStart, fe.selectionEnd] : null, h = multiHtml(); if (!(fe && multiKeepRow(fe, h))) { ui.body.innerHTML = h; if (fo) { const fi = ui.body.querySelector('[data-mren]'); if (fi) { try { fi.focus({ preventScroll: true }); fi.setSelectionRange(fo[0], fo[1]); } catch { /* as drawn */ } } } } footTop(); lookPage('multi'); ui.body.scrollTop = scroll; return; } // (1.33: a list's team picks and combos; 1.67.0 (a): "Your lists" too — and a name being typed keeps its place through a redraw)
     if (view.board) { ui.body.innerHTML = boardHtml(); footTop(); lookPage('board'); ui.body.scrollTop = scroll; return; } // (1.28: the games starting together)
     if (view.diag) { ui.body.innerHTML = diagHtml(); footTop(); lookPage('diag'); ui.body.scrollTop = scroll; return; }
-    if (phoneHomeNow()) { ui.body.innerHTML = phoneHomeHtml(); footTop(); lookPage('odd'); return; } // (1.62.1: the phone's button opened on a page with no game)
+    if (phoneHomeNow()) { icSgn = canRead(); ui.body.innerHTML = phoneHomeHtml(); footTop(); lookPage('odd'); return; } /* (1.84.13: as the draw saw the sign-in: icTick) */ // (1.62.1: the phone's button opened on a page with no game)
     if (cur.phase === 'nokey') { const nv = ui.body.querySelector(':scope > [data-view="nokey"]'); if (nv) { noKeyPatch(nv); return; } ui.body.innerHTML = noKeyHtml(); footTop(); lookPage('nokey'); return; } // (1.65.2: no key, ⚙ closed — the short view, drawn once and then patched as ⚙ is: a draw in the middle of a click would swallow it)
     // (1.34: the cards slide to their new places when the same tab of the same game is drawn again — a new tab or game just appears)
     const flK = `${cur.key}|${view.tab}|${view.lmode || ''}|${view.which || ''}`;
@@ -57662,7 +57662,7 @@ Answer with the JSON object described by the response format.`;
     try {
       if (document.hidden) return;
       if (!host) { if (icOn) icLook(); return; }
-      if (view.open && phoneHomeNow()) { const c = canRead(), w = icSgn; icSgn = c; if (c && w === false) render(); } else icSgn = null; // (1.84.10: the page with no game, opened before Real had signed the tab in: drawn again the moment it has — until then nothing drew it, and "Real hasn't signed this page in yet" stood there till the next tap)
+      if (view.open && phoneHomeNow()) { const c = canRead(), w = icSgn; icSgn = c; if (c && w === false) render(); } else icSgn = null; // (1.84.10: the page with no game, opened before Real had signed the tab in: drawn again the moment it has — until then nothing drew it, and "Real hasn't signed this page in yet" stood there till the next tap; 1.84.13: a sign-in between the draw and the next second was missed)
       const m = phoneIs ? null : document.getElementById('realmain'), row = m && m.parentElement;
       if (row && row !== icWatch && typeof MutationObserver === 'function') { if (icMo) icMo.disconnect(); icMo = new MutationObserver(() => icLook()); icMo.observe(row, { childList: true }); icWatch = row; }
       icLook();
