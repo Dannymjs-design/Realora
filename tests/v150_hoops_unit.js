@@ -122,10 +122,11 @@ const OUT_NOW = [{ id: 103, teamId: A, firstName: 'P', lastName: 'Big', injurySt
       /ATA — bench \(last 8 read in full; the bench is everyone but the five who started — Real's marks, else the top five by minutes\): its bench 12\.6 points a game in 34\.1 minutes, the other side's 15\.0 \(-2\.4\)/.test(sq) && clean(sq), sq);
 
     const rl = sec(pre, 'ROTATION LATELY');
-    // Deep: 20 min in g1, 3 in each of the 7 others · that game Fwd (usual (0 + 30 × 6) / 7 = 25.7) and Big ((0 + 22 + 22 + 30 × 4) / 7 = 23.4) were out ·
-    // Backup's 18 in g3 and g4 (Big's foul trouble) against (16 + 16 + 18) / 7 = 7.1 — spikes too; Big's 22 then is no fall against (0 + 0 + 22 + 120) / 7 = 20.3
-    check('ROTATION LATELY (deepened): deep-bench spikes in 3 of the last 5 — Deep 20 min in the last game (usual 3.0) — that game Fwd out (25.7), Big out (23.4) · Backup 18 min 3 and 4 games ago (usual 7.1)',
-      /a deep-bench spike in the last 5 \(a player usually under 10 minutes, then 18\+ — in 3 of them\): P Deep 20 min in the last game \(usual 3\.0\) — that game P Fwd out \(usual 25\.7\), P Big out \(usual 23\.4\) · P Backup 18 min 3 games ago \(usual 7\.1\) · P Backup 18 min 4 games ago \(usual 7\.1\)\n/.test(rl), rl);
+    // Deep: 20 min in g1, 3 in each of the 7 others · that game Fwd (usual 30 in the 6 he played) and Big ((22 + 22 + 30 × 4) / 6 = 27.3) were out ·
+    // (1.84.45, "Fix them all": usual = in the games he played. It was over all the games read, a missed one 0 minutes — so Backup, 16, 16, 18 and 18 in the
+    // four he played, was "usually 7.1" and his 18 a spike)
+    check('ROTATION LATELY (deepened): a deep-bench spike in 1 of the last 5 — Deep 20 min in the last game (usual 3.0) — that game Fwd out (30.0), Big out (27.3) · Backup, 16.7 in the games he played, is none',
+      /a deep-bench spike in the last 5 \(a player usually under 10 minutes, then 18\+ — in 1 of them\): P Deep 20 min in the last game \(usual 3\.0\) — that game P Fwd out \(usual 30\.0\), P Big out \(usual 27\.3\)\n/.test(rl) && !/P Backup 18 min/.test(rl), rl);
     check('…its heading says so', /a deep-bench player's sudden minutes in the last 5 and whose minutes he took/.test(rl) && clean(rl), rl.slice(0, 600));
 
     const fl = sec(pre, 'FOULS & FREE THROWS FOR AND AGAINST');

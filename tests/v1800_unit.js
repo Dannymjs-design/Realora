@@ -14,7 +14,7 @@ const fs = require('fs'), path = require('path');
 const { M56 } = require('./_models'); // (1.80.0, the models: an older build's request as the newest models are asked)
 const { load, check, done } = require('./_script'), { gitShow, noHistory } = require('./_git'), { anth, sse, marked, sysText, userText, billOf } = require('./_anth');
 const FX = require('../tools/preview/fixtures');
-const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = require('./_v1790').V18435(fs.readFileSync(FILE, 'utf8')); // (1.84.39, the owner's "Fix them": its three put back in the script — tests/_v1790.js; tests/v221_told_now_unit.js holds them)
+const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = require('./_v1790').V18435(fs.readFileSync(FILE, 'utf8')); // (1.84.45, "Fix them all": the play-by-play's old counts put back too, V18442B — tests/v225_told_plays_unit.js has what they change) (1.84.39, the owner's "Fix them": its three put back in the script — tests/_v1790.js; tests/v221_told_now_unit.js holds them)
 const hasName = (src, n) => new RegExp(`\\b(?:const|let|function|async function) (?:[\\w$]+ = [^;\\n]*, )*${n.replace('$', '\\$')}\\b`).test(src) || new RegExp(`[,\\s]${n} = `).test(src);
 const realNow = Date.now; let skew = 0, frozen = 0; Date.now = () => (frozen || realNow()) + skew;
 const noon = () => { frozen = 0; skew = new Date(realNow()).setHours(12, 0, 0, 0) - realNow(); }; // (each part begins at noon: a game two hours on is on the same day's list, whenever the test is run)
