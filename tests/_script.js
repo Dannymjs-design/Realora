@@ -54,6 +54,10 @@ function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON 
   return out;
 }
 
+/** (1.84.23) hasName(src)(name): whether that copy of the script declares it. The whole text read once a copy, not once a name (25 ms a name, sixty names a world). */
+const NAMED = new Map();
+const hasName = src => { let S = NAMED.get(src); if (!S) { S = new Set(); for (const m of src.matchAll(/(?:const|let|var|function\*?)\s+([\w$]+)|[,;] ([\w$]+) = /g)) S.add(m[1] || m[2]); NAMED.set(src, S); } return n => S.has(n); };
+
 let checks = 0, wrong = 0, finished = false;
 /* (1.28 final) A test that stops partway — an awaited step that never settles (a stand-in timer that never fires) lets Node exit 0 with the
  * rest of its checks never run, and run_all.js would call it passed. Checks made but done() never reached is a failure. */
@@ -66,4 +70,4 @@ function check(what, ok, got) {
 /** Prints the tally and makes the process fail when anything was wrong. */
 function done() { finished = true; console.log(`${checks} checks, ${wrong} wrong`); if (wrong) process.exitCode = 1; const t = setTimeout(() => process.exit(), 3000); if (t.unref) t.unref(); /* (1.84.10: a test that hands the script its own timers was kept alive for five minutes by the script's longest one: 310 s for v17010d_unit, 2 s of them its own) */ }
 
-module.exports = { ccFlat, load, check, done };
+module.exports = { ccFlat, load, check, done, hasName };

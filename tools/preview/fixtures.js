@@ -257,7 +257,15 @@ const deepOT = (fx, k, last) => (fx.sport === 'nba' && !last && k % 8 === 5 && !
 const deepSO = (fx, k, last) => fx.sport === 'nhl' && (last ? k === 6 || k === 11 : k % 8 === 1 || k === 13);
 /** a side's goals in play: the final's, less the one a shoot-out gave its winner */
 const deepGoals = (pg, home) => (home ? pg.homeTeamScore : pg.awayTeamScore) - +(!!pg.so && (pg.homeTeamScore > pg.awayTeamScore) === home);
+/** (1.84.23) the day a moment falls on in New York: one formatter for all (a new one for each past game was half of what the explorer's tests took) */
+const NY_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }), nyDay = t => NY_DAY.format(new Date(t));
+/** (1.84.23) a side's past games made once a game and side, handed out as copies: an answer changed on its way changes nobody else's */
+const DEEP_KEPT = new WeakMap();
 function deepPast(fx, team, last = false) {
+  let by = DEEP_KEPT.get(fx); if (!by) DEEP_KEPT.set(fx, (by = new Map())); const k = [team.id, last ? 1 : 0, fx.T0, fx.seed, fx.a.id, fx.h.id, fx.mls ? 1 : 0, fx.a.key, fx.h.key, fx.a.name, fx.h.name].join('|');
+  let L = by.get(k); if (!L) by.set(k, (L = deepPast0(fx, team, last))); return L.map(g => ({ ...g, awayTeam: { ...g.awayTeam }, homeTeam: { ...g.homeTeam } }));
+}
+function deepPast0(fx, team, last) {
   const other = team.id === fx.a.id ? fx.h : fx.a, opps = deepOpps(fx), [m, sd] = DEEP_SC[fx.sport] || [3, 1.5], S = fx.S, out = [];
   const sc = r => Math.max(0, Math.round(m + sd * (r() + r() + r() - 1.5) * 2));
   for (let k = 0; k < deepN(fx, last); k++) {
@@ -274,7 +282,7 @@ function deepPast(fx, team, last = false) {
       id = fx.id * 1000 + (team.id % 100) * 40 + (last ? 24 : 0) + k; // (1.73.0: 20 before — last season's first two games had the ids of this season's last two)
     }
     out.push({ id, sport: fx.sport, season: last ? 2025 : 2026, status: 'final', isClosed: true, dateTime: dt.toISOString(), gameEndDateTime: new Date(+dt + 150 * 60000).toISOString(),
-      day: dt.toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), awayTeamId: home ? opp.id : team.id, homeTeamId: home ? team.id : opp.id, awayTeam: T3(home ? opp : team), homeTeam: T3(home ? team : opp),
+      day: nyDay(dt), awayTeamId: home ? opp.id : team.id, homeTeamId: home ? team.id : opp.id, awayTeam: T3(home ? opp : team), homeTeam: T3(home ? team : opp),
       awayTeamScore: home ? them : us, homeTeamScore: home ? us : them, period: S.parts + (so ? 2 : ot ? 1 : 0), periodName: so ? 'Final/SO' : ot ? 'Final/OT' : 'Final', ...(ot ? { ot: 1 } : {}), ...(so ? { so: 1 } : {}), ...(last && deepPost(fx, k) ? { post: 1 } : {}) });
   }
   return out;
@@ -545,7 +553,7 @@ function deepRanks(rows, p, last) {
 /** a deep side's schedule (sections by month, the finals with their score, tonight's game and one after it to come) */
 function deepSchedule(fx, team, season) {
   const last = +season === 2025, list = deepPast(fx, team, last).slice().reverse(), by = new Map(), rec = { all: [0, 0, 0, 0], home: [0, 0, 0, 0], away: [0, 0, 0, 0] };
-  const ym = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }).slice(0, 7), lab = t => new Date(t).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' });
+  const ym = t => nyDay(t).slice(0, 7), lab = t => new Date(t).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' });
   const post = []; // (1.73.0: the playoffs' games, inside their series' item)
   const put = (t, it, po) => { if (po) { post.push(it); return; } const k = ym(t); if (!by.has(k)) by.set(k, []); by.get(k).push(it); };
   for (const pg of list) {
@@ -606,7 +614,7 @@ function deepStretch(fx, team, season) {
 /* ---- (1.71.3) three who play alone — a golfer, a tennis player, a fighter —, opened from the recent lookups: their card and season (a fighter: his
  *  fights, a career's), answered only beside a deep game. The tournaments' names are golf's own (the page shortens them); every result is made up. */
 const SOLO = { golf: { id: 9601, n: 'Anders Lindqvist', key: 'SWE' }, tennis: { id: 9602, n: 'Marek Holub', key: 'CZE' }, ufc: { id: 9603, n: 'Dario Fenwick', key: 'FEN' }, mlb: { id: 9604, n: 'Cole Barrett', key: 'HBR', tid: 9694 }, mlbP: { id: 9605, n: 'Reid Ansley', key: 'HBR', tid: 9694 }, mlbT: { id: 9694, n: 'Harbor Gulls', key: 'HBR', tid: 9694 } }; // (1.75.0: a batter, a pitcher and their side)
-const soloDay = (T0, days) => new Date(T0 - days * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+const soloDay = (T0, days) => nyDay(T0 - days * 864e5);
 /** (1.77.0) a tournament's card as Real gives it: each hole's strokes against par over the whole week, the eighteen of them adding up to his score */
 function golfCard(par, rounds, i) {
   const r = rng(700 + i * 13), ease = [0, 0.3, -0.4, 0.1, 0.5, 0, 0.6, -0.1, 0.1, 0.2, -0.7, 0, 0.6, -0.2, 0.1, 0.4, -0.3, 0.5], H = ease.map(e => -Math.round((e + (r() - 0.5) * 1.5) * rounds / 2.4)); let d = par - H.reduce((a, b) => a + b, 0);

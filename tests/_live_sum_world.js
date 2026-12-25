@@ -1,7 +1,7 @@
 // 1.88.0 — made-up evenings for tests/v210_live_sum_unit.js, the check of what the explorer's pages say of a game that is on. A past season for each league (tools/preview/fixtures.js' deep games: nothing of Real's), and tonight's game played out here, play by play, in the shapes Real sends:
 // every point, yard, shot, rebound, pass and foul is an event with its moment, so the box, the period rows, the score marks, the feed and a player's own plays at any moment all say the same game. The whole script runs on a clock of its own; nothing leaves the machine.
 const fs = require('fs'), path = require('path');
-const { load } = require('./_script'), FX = require('../tools/preview/fixtures.js');
+const { load, hasName } = require('./_script'), FX = require('../tools/preview/fixtures.js');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8');
 const J = JSON.stringify, RD = Date, RCT = clearTimeout, T00 = RD.parse('2026-12-20T00:40:00Z'), T0 = T00 - 100 * 60e3; let NOW = T00;
 class VD extends RD { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return NOW; } }
@@ -13,7 +13,7 @@ const tick = () => new Promise(r => setImmediate(r));
 /** the clock on by ms, every timer on the way fired in its turn */
 const run = async ms => { const end = NOW + ms; for (;;) { for (let i = 0; i < 3; i++) await tick(); Q.sort((a, b) => a.at - b.at || a.n - b.n); if (!Q.length || Q[0].at > end) break; const x = Q.shift(); NOW = Math.max(NOW, x.at); x.f(); } NOW = end; };
 const RJ = (status, body = {}) => ({ status, ok: status < 300, headers: { get: k => (k === 'content-type' ? 'application/json' : null) }, json: async () => (typeof body === 'string' ? JSON.parse(body) : JSON.parse(J(body))) });
-const has = n => /[({]/.test(n) || new RegExp(`(?:const|let|var|function\\*?)\\s+${n.replace('~', '')}\\b|, ${n.replace('~', '')} = `).test(SRC);
+const has = n => /[({]/.test(n) || hasName(SRC)(n.replace('~', ''));
 const words = h => String(h || '').replace(/<select[\s\S]*?<\/select>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&').replace(/\u00a0/g, ' ').replace(/−/g, '-').replace(/\s+/g, ' ').trim();
 
 /* ---- the leagues: n regulation periods of len seconds, OT's length; as: whose made-up season it is played with (the same rules, another name) */
