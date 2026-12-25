@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.38
+// @version      1.84.39
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -11257,7 +11257,7 @@
       if (mdl) {
         const A = game.awayTeamId, H = game.homeTeamId, f1 = v => (Number.isFinite(v) ? v.toFixed(1) : '-');
         const P = mdl.pre, [sa, sh] = mdl.sides, band = (c, sd) => `${Math.round(c - 0.674 * sd)}–${Math.round(c + 0.674 * sd)}`;
-        // (1.84.35, the owner, Dec 25 2026, to the outdated numbers Claude is still told: "Fix them") the typical miss of a total before the tip as the cards price it since the
+        // (1.84.39, the owner, Dec 25 2026, to the outdated numbers Claude is still told: "Fix them") the typical miss of a total before the tip as the cards price it since the
         // remaster (TOT_W: ±18.9 in the NBA, 17.9 in the WNBA, 16.3 in women's college; ±21, 17 and 15 were still said here). This line's words alone: the model's own sd is as it was.
         const sdPre = P.sd * totSpreadK(sport, 'tot', 1, false, null, true);
         const ML = [`Before tip: ${tk(A)} ${f1(P.a)} – ${tk(H)} ${f1(P.h)}, total ${f1(P.T)}${P.otPts >= 0.3 ? ` (+${f1(P.otPts)} for the chance of overtime → ${f1(P.final)})` : ''} · typical miss ±${f1(sdPre)}, so the middle half of outcomes is ${band(P.final, sdPre)}. ${HOOPS_PRE[sport] && HOOPS_PRE[sport].pts ? 'These team totals already hold the league\'s home edge.' : 'These team totals do not hold the league\'s home edge.'}`, // (1.79.0, the owner's approved wording: whether these points hold the home edge — HOOPS_PRE[sport].pts, men's college)
@@ -15836,7 +15836,7 @@ Answer with the JSON object described by the response format.`;
   const cupOf = (d, game, sport) => { if (sport !== 'soccer') return null; const stage = d?.stats?.metadata?.stageName, cx = String(game?.context || d?.game?.context || ''); return /agg/i.test(cx) ? 'agg' : stage && !/regular/i.test(stage) ? 'ko' : null; };
   /** The winner side's chance from a projected score (pa-ph), as the sport's own maths give it — soccer 3-way in 90 minutes, hockey
    *  regulation plus half the tie (overtime), the rest a normal margin with the learned spread (an in-game one over the time left), or null. */
-  function marginChance(side, pa, ph, sport, game, who = null, pre = false) { // (who: marWho's, a college game's own width in play, as its card is priced — 1.84.27; pre: before the game at the card's width too — tableCheck's alone, 1.84.35)
+  function marginChance(side, pa, ph, sport, game, who = null, pre = false) { // (who: marWho's, a college game's own width in play, as its card is priced — 1.84.27; pre: before the game at the card's width too — tableCheck's alone, 1.84.39)
     if (side !== 'a' && side !== 'h') return null;
     const live = !!game && isLive(game), a0 = live ? +game.awayTeamScore || 0 : 0, h0 = live ? +game.homeTeamScore || 0 : 0;
     if (POIS_SPORTS.has(sport)) {
@@ -15992,7 +15992,7 @@ Answer with the JSON object described by the response format.`;
     const w = reading.winner || {}, side = sideIn(String(w.team || ''), names), m = H - A;
     if (side && cup !== 'agg' && Math.abs(m) > tol && (side === 'h') !== (m > 0)) out.push({ k: 'winner', txt: `the winner is ${w.team}, but projected_points have ${m > 0 ? tkH : tkA} ahead (${tkA} ${nf(A)} - ${tkH} ${nf(H)})` });
     else if (side && !noMoment && !reg && !cup && Number.isFinite(+w.win_probability)) {
-      const q = marginChance(side, A, H, sport, game, HOOPS.has(sport) ? marWho(game ? { live: 1, mk: ctx.mk, pred: reading } : { pred: reading }, game || ctx.game, sport) : null, !game), given = +w.win_probability; // (1.84.35, the owner's "Fix them": before the game too a winner's chance is held against the margin's width its card has — it was 12 points in the NBA, the card's is 14.4)
+      const q = marginChance(side, A, H, sport, game, HOOPS.has(sport) ? marWho(game ? { live: 1, mk: ctx.mk, pred: reading } : { pred: reading }, game || ctx.game, sport) : null, !game), given = +w.win_probability; // (1.84.39, the owner's "Fix them": before the game too a winner's chance is held against the margin's width its card has — it was 12 points in the NBA, the card's is 14.4)
       const pr = x => zOf(Math.max(0.005, Math.min(0.995, x))); // (the probit itself — a rough one flattened 55–75%, where most winners sit)
       if (q != null && Number.isFinite(q) && Math.abs(given - 100 * q) >= 10 && Math.abs(pr(given / 100) - pr(q)) >= 0.3)
         out.push({ k: 'winner %', txt: `${w.team} to win at ${Math.round(given)}% — the projected score (${tkA} ${nf(A)} - ${tkH} ${nf(H)}) gives about ${Math.round(100 * q)}%${sport === 'soccer' ? ' (in 90 minutes, each side\'s goals independent)' : sport === 'nhl' ? ' (independent goals, half of a tie to each side for overtime)' : ''}` });

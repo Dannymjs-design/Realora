@@ -18,7 +18,7 @@ const HR_OLD = sport => (sport === 'ncaam' ? HR_PTS : HR_NOPTS); // (1.70.12's c
 const I1_RE = / — this margin holds the league's home edge, [^,()]+? (?:[+−-]?\d+(?:\.\d+)?|#), which the Before tip points leave out/g;
 const I3_RE = /\. These team totals (?:already hold|do not hold) the league's home edge\./g;
 const I3_PTS = ". These team totals already hold the league's home edge.", I3_NOPTS = ". These team totals do not hold the league's home edge.";
-/* 1.84.35 — three more, each the owner's. Asked "Can I fix the outdated numbers and the old rule Claude is still told?" (named to him: how much totals
+/* 1.84.39 — three more, each the owner's. Asked "Can I fix the outdated numbers and the old rule Claude is still told?" (named to him: how much totals
  *  usually miss by before a game, the likely-range rule for totals he dropped, the spread chance on deep readings), he said, Dec 25 2026: "Fix them".
  *   1 the width — SCORING MODEL's "Before tip" typical miss and its middle half at the width the cards have (the NBA, the WNBA, women's college);
  *   2 the rule  — PICKS_SYSTEM's TOTALS sentence about the range a total "clears", out;
@@ -35,7 +35,7 @@ const NOW18435 = [["const sdPre = P.sd * totSpreadK(sport, 'tot', 1, false, null
   [': pre ? marSpreadK(sport, 1, false, who, true) : 1);', ': 1);']]; // 3
 const V18435 = src => {
   const has = [...NOW18435.map(([a]) => a), T_A + T_Z].map(a => src.split(a).length - 1); if (!has.some(n => n)) return src;
-  if (has.some(n => n !== 1)) throw new Error(`_v1790.js: 1.84.35's three are not each there once: ${has.join(', ')}`);
+  if (has.some(n => n !== 1)) throw new Error(`_v1790.js: 1.84.39's three are not each there once: ${has.join(', ')}`);
   return V18435S(NOW18435.reduce((s, [a, b]) => s.replace(a, () => b), src));
 };
 /** The system prompt's put-back (item 4). */

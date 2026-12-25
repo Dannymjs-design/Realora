@@ -1,4 +1,4 @@
-// 1.84.35 — two outdated numbers and an old rule Claude was still told. The owner, asked "Can I fix the outdated numbers and the old rule Claude is still told?" (named to
+// 1.84.39 — two outdated numbers and an old rule Claude was still told. The owner, asked "Can I fix the outdated numbers and the old rule Claude is still told?" (named to
 // him: how much totals usually miss by before a game, the likely-range rule for totals he dropped, the spread chance on deep readings), Dec 25 2026: "Fix them".
 //   1 SCORING MODEL's "Before tip" typical miss and its middle half (basketball): the width the cards have — NBA ±18.9, WNBA ±17.9, women's college ±16.3, men's ±17.0 as it was;
 //   2 PICKS_SYSTEM's TOTALS line: the sentence about the range a total "clears" is out, the rest of the line word for word;

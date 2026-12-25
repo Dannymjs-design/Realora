@@ -67,7 +67,7 @@ part('the in-game reading after the goal: the switch to the safer line', () => {
   const S = X.sorted(pred2.team_picks, 60), row = S.show.find(t => /Total Goals/.test(t.market));
   check('Claude\'s Under 3.5 at 76% shows as its safer Under 5.5 (91%)', !!row && row.promoted && row.alt_pick === 'Under 5.5', row && (row.promoted ? row.alt_pick : row.pick));
   check('the picks step is told so: an earlier total is held to the same 85% — no exception for it', /An earlier total \(# KEEP THE EARLIER LINES\) is held to the same 85%/.test(X.PICKS_SYSTEM) && !/is the exception: still at the user's bar on ITS OWN line/.test(X.PICKS_SYSTEM));
-  check('…and no longer that a total\'s line clears its likely range (the owner, Dec 25 2026, dropped that rule — "Yes to all eight", the first "Drop \'past its likely range\', keep 85 %" — and had it taken out of what Claude is told: "Fix them", 1.84.35)', !/range you expect|9 games in 10|likely range/.test(X.PICKS_SYSTEM) && /is shown only at 85% or more/.test(X.PICKS_SYSTEM));
+  check('…and no longer that a total\'s line clears its likely range (the owner, Dec 25 2026, dropped that rule — "Yes to all eight", the first "Drop \'past its likely range\', keep 85 %" — and had it taken out of what Claude is told: "Fix them", 1.84.39)', !/range you expect|9 games in 10|likely range/.test(X.PICKS_SYSTEM) && /is shown only at 85% or more/.test(X.PICKS_SYSTEM));
 });
 
 // ── other sports, the other side, the switch ──────────────────────────────────────────────────────────────────────────────────────────────
