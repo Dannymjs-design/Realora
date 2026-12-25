@@ -35720,10 +35720,10 @@ Answer with the JSON object described by the response format.`;
       //  chasing has it, and lines that can't both win are never a middle)
       const bo = x => betObj(x.t, x.isProp, x.alt, namesOf(x.rec), x.rec.sport, x.rec.at, x.rec.live), both = x => { const r = betRelation(bo(lead), bo(x)); return !!r && !!r.mid && !againstRel(r); };
       const mid = lead && side && !pickNow && !K ? xs.find(x => !x.st.done && !x.gen && rdOk(x) && x.d && x.d !== side && x.rec === lead.rec && okNow(x) && !x.asRead && both(x)) : null;
-      // (1.84.24: the total's other call, the line the tile names there, is a card too where the same reading has a pick on both sides, both can win; and
-      //  where this side has no line open — broken, or none yet — or got its own only later: a line named on the tile is never missing here)
-      const oq = K === 'T' ? (cq === 'U' ? 'O' : 'U') : null, ag = c => (c.x != null ? +c.x : (+c.p || 0) * 1e5), pk2 = !!oq && !!lead && xs.some(x => !x.st.done && !x.gen && rdOk(x) && x.d && x.d !== side && x.rec === lead.rec && both(x));
-      const q2 = oq && NC[oq] && (pk2 || (!NC[oq].e && (!card || (!C.e && ag(NC[oq]) < ag(C))))) ? oq : null, C2 = q2 ? NC[q2] : null, c2 = C2 && (!C2.e || C2.e.w === NL_IN) ? nlCard(NC, q2, C2, xs, q) : null;
+      // (1.84.24: the total's other call, the line the tile names there, is a card too; 2.0.4: always, as the tile has both — it was only where one
+      //  reading had a pick on both sides, or this side had no line open or a later one: a third of the open lines the tile named were on no card,
+      //  and one that broke there was never said here. An Over under an Under: both can win)
+      const q2 = K === 'T' && NC[cq === 'U' ? 'O' : 'U'] ? (cq === 'U' ? 'O' : 'U') : null, C2 = q2 ? NC[q2] : null, c2 = C2 && (!C2.e || C2.e.w === NL_IN) ? nlCard(NC, q2, C2, xs, q) : null;
       if (c2) show.push({ ...c2, fl: `${q}|${c2.d}`, also: [] }); else if (C2 && C2.e) shut.push({ q: q2, C: C2 });
       if (mid) show.push({ ...mid, fl: `${q}|${mid.d}`, also: xs.filter(x => x !== mid && x.d === mid.d && !x.gen && okNow(x) && rdOk(x)) });
       { const mw = lead && side && !mid && !C2 && Tq > T ? xs.find(x => !x.st.done && !x.gen && rdOk(x) && x.d && x.d !== side && x.rec === lead.rec && both(x)) : null; if (mw) wait.push(okNow(mw) ? { ...mw, midOf: pickNow || lead } : mw); } // (review of 1.64.5: the card drawn — the lead's safer line when it moved there) // (NYR @ NJD: at the bar now and past its range it is a pick too — said so, never "waiting") // (1.64.3, STET @ CIN: a kept total — the same reading's other side, both can win — with its question's card on the lead side waits in "Wait for the drop", which says when it is at the bar now; it went into `held`, which nothing draws)
