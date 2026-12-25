@@ -55,7 +55,7 @@ part('Wait for the drop on top', () => {
   const NAMES = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'settings', 'tagBets', 'liveOf', 'isLive', 'totBar', 'bandOf', 'scalpOf', 'lineBar', 'genLines', 'genPred', 'sgpBuild', 'clearNow', 'totSide', 'clearsBand', 'totRow', 'scalpPlan', 'planTxt', 'rangeRule', 'asShown', 'supportOf', 'needsGoal', 'lbBuild', 'momentGame', 'rangeCheck', 'numsBand', 'scalpHtml', 'scalpCallHtml', 'sorted', 'calmOf',
     'clearMemo: () => { lbMemo = null; }'];
   const X = load0(NAMES, { settings: { minConf: 60, learn: true } }, { file: FILE }); X.F = require('./_sgp_fx')(X, 60); const tp = X.F.tp;
-  const f = X.F.FX.soccer(); f.ppts = { away: 1.05, home: 0.9 }; f.team_picks = [tp('Total Goals', 'Under 3.5', 'game', 88), tp('Double Chance', 'FUL or Draw', 'FUL', 70)]; f.props = [];
+  const f = X.F.FX.soccer(); f.ppts = { away: 1.05, home: 0.9 }; f.team_picks = [tp('Total Goals', 'Under 2.5', 'game', 70) /* (1.84.16: his Under 3.5 at 88% is a pick now — the range is no gate, the owner's "Yes to all eight"; a total that waits is one under 75%) */, tp('Double Chance', 'FUL or Draw', 'FUL', 70)]; f.props = [];
   const m = X.F.moment(f, null); X.tagBets(m.pred, m.rec.names, 'soccer');
   const rec = { ...m.rec, at: Date.now() - 2 * 3600e3, ver: '1.58.4', kind: 'pre', bar: 60, tb: 85, pred: { ...m.pred, summary: 's' } };
   const at = (min, a, h) => ({ id: 7, sport: 'soccer', status: min ? 'inprogress' : 'scheduled', isClosed: false, period: min < 45 ? 1 : 2, periodName: min < 45 ? '1st Half' : '2nd Half', timeRemainingMinutes: min, timeRemainingSeconds: 0, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'FUL' }, homeTeam: { key: 'TOT' }, seasonType: 'regular', awayTeamScore: a, homeTeamScore: h });
@@ -65,7 +65,7 @@ part('Wait for the drop on top', () => {
   const B = X.lbBuild(false), list = X.scalpHtml(rec, B), strip = X.scalpCallHtml();
   check('the list: amber, its heading with a count ("⏳ Wait for the drop · 1"), the rows before the explanation', /<div class="watch scalp"><div class="h">⏳ Wait for the drop · 1 ·/.test(list) && list.indexOf('class="wrow"') < list.indexOf('A total is a pick only at'), list.slice(0, 300));
   check('…the line to wait for picked out (wto) — or the scalp\'s next goal', /class="wto"|Scalp: /.test(list));
-  check('the strip on top: what waits, its chance now and the next goal\'s time — a tap goes to the list', /data-act="toScalp"/.test(strip) && /⏳ Wait for the drop · 1/.test(plain(strip)) && /Under 3\.5 \d+%/.test(plain(strip)) && /next goal ~\d+'/.test(plain(strip)) && /see why ↓/.test(plain(strip)), plain(strip));
+  check('the strip on top: what waits, its chance now and the next goal\'s time — a tap goes to the list', /data-act="toScalp"/.test(strip) && /⏳ Wait for the drop · 1/.test(plain(strip)) && /Under 2\.5 \d+%/.test(plain(strip)) && /next goal ~\d+'/.test(plain(strip)) && /see why ↓/.test(plain(strip)), plain(strip));
   const fin = { ...at(90, 3, 1), status: 'final', isClosed: true }; X.cur.game = fin; X.clearMemo();
   X.scalpHtml(rec, X.lbBuild(false));
   check('after the final: no strip (the totals that waited are listed as before, nothing to wait for)', X.scalpCallHtml() === '');

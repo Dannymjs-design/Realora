@@ -95,7 +95,7 @@ const feed = (S, pts, t0 = 0) => { const was = Date.now; try { pts.forEach(([sec
 
 // ════ 5. the words say the rest is learnt from the game ═══════════════════════════════════════════════════════════════════════════════
 {
-  const pick = { market: 'Total Points', pick: 'Under 128.5', team: 'game', counts: 'score', confidence: 75, reason: '' };
+  const pick = { market: 'Total Points', pick: 'Under 122.5', team: 'game', counts: 'score', confidence: 75, reason: '' }; // (1.84.16: 122.5, a line that waits — 128.5 is at 75 to 84% there now, and stands under "About 4 in 5", the owner's "Yes to all eight")
   const rec = reading('ncaaw', { away: 60, home: 74 }); rec.pred.team_picks = [pick];
   const S = load(); onScreen(S, 'ncaaw', game('ncaaw', 3, 5, 0, 20, 50), { pre: rec });
   const h = strip(tryV(() => S.scalpHtml(rec)));
