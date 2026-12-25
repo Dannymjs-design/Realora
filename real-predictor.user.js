@@ -35874,7 +35874,8 @@ Answer with the JSON object described by the response format.`;
    * RIV −2.5 → RIV +1.5. The game ran 8 under the pre-game reading"). Tab memory (lbJumpMem: the lines last drawn, by game); no chance reads any of it. */
   const lbLnTxt = x => (x.isProp ? (x.t.promoted ? String(x.t.alt_line) : `${x.t.pick === 'over' ? 'Over' : 'Under'} ${x.t.line}`) : lnMinus(ky(pickShown(x.t.market, x.t.promoted ? x.t.alt_pick : x.t.pick), x.rec)));
   const lbWasHtml = x => { try { const w = x.wasX, a = w && lbLnTxt(w); return !w || a === lbLnTxt(x) ? '' : `<div class="lbm dim small">Was ${esc(a)}, ${w.st.done === 'lost' ? 'lost' : w.pct != null ? `${w.pct}% now` : 'not priced now'}</div>`; } catch { return ''; } };
-  const lbGoneHtml = B => { const L = B.drop.filter(x => x.why === 'below'); return !L.length ? '' : `<div class="lbgone dim small"><div>No line of these at your bar now</div>${L.map(x => `<div>${esc(x.isProp ? `${x.t.player} ${x.t.market}` : ky(String(x.t.market || ''), x.rec))} <b>${esc(lbLnTxt(x))}</b> ${x.pct != null ? `${x.pct}% now, ` : ''}${x.c}% when read</div>`).join('')}</div>`; };
+  const lbGone = B => B.drop.filter(x => x.why === 'below' && !(B.wait || []).some(w => w.q === x.q)); // (a total that waits is named under "Wait for the drop", with the line to wait for)
+  const lbGoneHtml = B => { const L = lbGone(B); return !L.length ? '' : `<div class="lbgone dim small"><div>No line of these at your bar now</div>${L.map(x => `<div>${esc(x.isProp ? `${x.t.player} ${x.t.market}` : ky(String(x.t.market || ''), x.rec))} <b>${esc(lbLnTxt(x))}</b> ${x.pct != null ? `${x.pct}% now, ` : ''}${x.c}% when read</div>`).join('')}</div>`; };
   /** What a line is about where its own words don't say: "HOM Team Total", "1st Half Spread"; nothing for the game's total, spread and winner. */
   const lbQn = x => (/\|(?:total\|score\|game|spread\||moneyline)\|game(?:$|\|)/.test(`|${String(x.q).replace(/^T\|/, '')}`) ? '' : x.isProp ? `${x.t.player} ${x.t.market}` : ky(String(x.t.market || ''), x.rec));
   const lbJumpMem = new Map(), LB_JUMP_MS = 10 * 60e3; // game key → { at (the newest reading the lines were drawn with), L (question → [bet key, its words]), j (what the last new reading moved), t }
@@ -35932,7 +35933,7 @@ Answer with the JSON object described by the response format.`;
     // (its review, MIN's moneyline left at LAL 37-19: the Spread tile follows a shown spread's side, else the side on track — LAL's line, not
     //  MIN's: the tile is named for the question only where it follows that question's side and names a line at your bar now; on the other
     //  side, which side it follows)
-    const below = B.drop.filter(x => x.why === 'below'), wsD = isProp ? [] : below.filter(x => /^T\|(?:moneyline|spread\|[^|]*)\|game(?:@|$)/.test(String(x.q || ''))).map(x => x.d);
+    const below = lbGone(B), wsD = isProp ? [] : below.filter(x => /^T\|(?:moneyline|spread\|[^|]*)\|game(?:@|$)/.test(String(x.q || ''))).map(x => x.d);
     let bWs = '';
     if (wsD.length && !fin) {
       let L = ls; if (L === undefined) { try { L = ladSpread(cur.data, spreadHintOf(cur.data)); } catch { L = null; } }
