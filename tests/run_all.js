@@ -20,7 +20,7 @@ const want = f => !only.length || only.some(o => (o === 'unit' ? f.endsWith('_un
 /** A file's own time limit, in minutes, where one is named — every other file 30, 12 before 1.83.5 (1.70.12, fix round 6: preview_check.js builds every view
  *  of the panel, phone and desktop, and took 9–10 minutes alone on 1.70.11; side by side with others it passed 12 — its views are never cut to fit). */
 const LIMIT_MIN = { 'preview_check.js': 45, 'v1790_payload_unit.js': 40, 'v1800_unit.js': 40, 'v1800_models_unit.js': 40 };
-const limitOf = file => LIMIT_MIN[file] || 30; // (1.83.5: 12 before — with four agents' work on the machine v1292_kalshi_unit.js, two minutes alone, was cut off at 12 with nothing wrong in it)
+const limitOf = file => LIMIT_MIN[file] || 30; // (1.83.5: 12 before — with four agents' work on the machine v1292_kalshi_unit.js, five minutes alone, was cut off at 12 with nothing wrong in it)
 function run(file) {
   return new Promise(resolve => {
     const t0 = Date.now(), c = spawn(process.execPath, [path.join(__dirname, file)], { cwd: ROOT });
