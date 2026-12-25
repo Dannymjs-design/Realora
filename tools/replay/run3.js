@@ -12,12 +12,14 @@
 // usage:
 //   node tools/replay/run3.js --sport=<s> [--set=tune|hold|all] [--file=<script copy>] [--priorFrom=<run3 result>] [--lines=<run3 result>]
 //        [--step=60] [--pstep=60] [--out=<file>] [--jobs=1..3] [--only=id,id] [--limit=N] [--bf=<backfill folder>] [--boxes=<folder>,…]
-//        [--margin] [--noprops] [--noteam] [--nototals] [--series[=15]] [--sigma=<file>] [--check2=<run2 result>]
+//        [--margin] [--noprops] [--noteam] [--nototals] [--series[=15] [--tape]] [--sigma=<file>] [--check2=<run2 result>]
 //   node tools/replay/run3.js --rec=<snapsDir> [--sport=<s>] [--only=…] [--file=…] [--priorFrom=…] [--lines=…] [--jobs=N] …
 //   --bf     the backfill the games come from (else BF, else WORK/bf). --boxes: more backfill folders whose final boxes count as EARLIER
 //            games for the player / side priors (the fresh holdout's games: the season before them lives in another folder).
 //   --limit  N games spread evenly over the set, oldest to newest (run2's takes the first N).
 //   --priorFrom / --lines  the base result: both arms then share every prior (total, side, player), every spread and every line.
+//   --tape   with --series: our chance for a ladder of lines at every moment (series.ch) — what tape.js reads: said against came, two builds
+//            paired, the plain rival, how often a named line changes.
 //   --sigma  score3.js --sigma-out's file, written into the result, so the stability thresholds are the same in both arms.
 // THE STAND-IN READING (no Claude call): pred.projected_points = the totals prior (run2's); player_projections = each chosen player's as-of
 // means, minutes included; player_props = one Over a family at L = floor(mean) + 0.5, projection = the mean, range = mean ∓ 1.2816 σ (its
@@ -124,7 +126,7 @@ function finish(out, jobs = 1) {
 function main() {
   const { load } = require('../../tests/_script.js');
   const src = fs.readFileSync(fileArg, 'utf8');
-  const NAMES = ['cur', 'liveBase', 'trackPick', 'flSlim', 'flModel', 'fracLeftRaw', 'mdlKeep', 'mdlNow', 'isLive', 'nhlSee', 'FL_SPORTS', 'projLive', 'propChance', 'teamStatChance', 'propValue', 'sldRule', 'findBox', 'pidOf', 'blowKeep', 'bxFirst', 'bxLast', 'saMem'].filter(n => new RegExp(`\\b(?:const|let|function)\\s+${n}\\b`).test(src)); // (an older copy lacks the newest: what needs it is then left out, never a crash)
+  const NAMES = ['cur', 'liveBase', 'trackPick', 'flSlim', 'flModel', 'fracLeftRaw', 'mdlKeep', 'mdlNow', 'isLive', 'nhlSee', 'FL_SPORTS', 'projLive', 'propChance', 'teamStatChance', 'propValue', 'sldRule', 'findBox', 'pidOf', 'blowKeep', 'bxFirst', 'bxLast', 'saMem', 'numsBand'].filter(n => new RegExp(`\\b(?:const|let|function)\\s+${n}\\b`).test(src)); // (an older copy lacks the newest: what needs it is then left out, never a crash)
   const S = load(NAMES, { settings: { minConf: 60, learn: true, totalsHigh: true, saver: true } }, { src, saver: true });
   const recon = require('./recon'), { asOf } = require('./asof'), { naivePrior } = require('./naive');
   const out = { file: path.relative(WORK, path.resolve(fileArg)), md5: require('crypto').createHash('md5').update(fs.readFileSync(fileArg)).digest('hex') /* (the script priced: gate.js checks that every sport's result is of one copy an arm) */, sport: A.sport || null, set: REC ? 'rec' : SET, src: REC ? `rec:${path.basename(REC)}` : 'backfill', priorMode: A.priorFrom ? `from ${path.basename(A.priorFrom)}` : 'script/naive', priorAs: 'margin' in A ? 'margin' : 'points', recon: REC ? null : `v${'noprops' in A && 'noteam' in A ? recon.RECON_V : recon.RECON_V_PB} strict`, rows3: true, step: +A.step || 60, pstep: REC ? null : +A.pstep || 60, eps: {}, games: [], skipped: {}, exceptions: {}, missing: {} };
@@ -377,7 +379,7 @@ function main() {
   // ---- (--series, the backfill only) the tiles' raw heads on a fine grid (default 15 s of game clock, and every score), each state set at
   //      Real's real time by the plays' realCreatedAt (monotone from the end): what settled.js replays the Settled headline over
   function seriesOf(sport, id, st, row) {
-    const R0 = require('./recon'), R = R0.statesOf(sport, id, { step: +A.series || 15, noCache: true }); if (!R.ok) return null;
+    const R0 = require('./recon'), R = R0.statesOf(sport, id, { step: +A.series || 15, noCache: true, ...(sport === 'soccer' ? { pb: true } : {}) }); if (!R.ok) return null; // (soccer: its line-ups with it)
     const TM = (rdGz(path.join(BF, 'games', sport, `${id}.feed.json.gz`)).plays || []).filter(p => p && !p.deletedAt && p.period != null).map(p => ({ per: +p.period, e: R0.elapsedOf(sport, p), t: Date.parse(p.realCreatedAt) || null, seq: +p.sequence || 0, sc: [+p.awayTeamScore, +p.homeTeamScore] })).filter(p => p.e != null && p.t);
     TM.sort((x, y) => x.per - y.per || x.e - y.e || x.seq - y.seq); for (let i = TM.length - 2; i >= 0; i--) if (TM[i].t > TM[i + 1].t) TM[i].t = TM[i + 1].t;
     const useMap = TM.length > 20 && R.realOk && R.clock === 'real';
@@ -395,15 +397,29 @@ function main() {
     const rec = mkRec(row, { sport, startMs: Date.parse(st.dateTime), names, kA, kH }, null);
     const far = Math.floor(2 * (row.prior.a + row.prior.h) + 20) + 0.5, mk = (market, pick, team) => ({ market, pick, team, counts: 'score', confidence: 50, reason: '' });
     const totRow = mk('Total', `Under ${far}`, 'game'), sprRow = mk('Spread', `${kH} +${far}`, kH), uRow = mk('Total', `Under ${row.L}`, 'game');
-    const kp = n => (Number.isFinite(+(n && n.kp)) ? +n.kp : 0), r4 = v => Math.round(v * 1e4) / 1e4, fnum = v => (v != null && Number.isFinite(+v) ? +v : null), o = []; let lastT = -Infinity; newTab();
+    const kp = n => (Number.isFinite(+(n && n.kp)) ? +n.kp : 0), r4 = v => Math.round(v * 1e4) / 1e4, fnum = v => (v != null && Number.isFinite(+v) ? +v : null), o = [], ch = []; let lastT = -Infinity; newTab();
+    const ladder = ladderOf(sport, rec, kA, kH, mk), REALNOW = Date.now;
     for (const s of R.states) {
       const G = { ...st, ...s.g }; if (!(S.isLive(G) && !fin(s.g))) continue;
       let at = tOf(s); if (!(at >= lastT)) at = lastT; lastT = at;
       setCur(sport, id, G, { ...s, boxAt: null }, at, rec); nhlNote(sport, s, G, kA, kH);
       const [t, m, u] = [totRow, sprRow, uRow].map(x => tryIt('series', () => S.trackPick(x, false, rec, G, s.pb || [], {}))), tn = t && t.nums, mn = m && m.nums && m.nums.kind === 'margin' ? m.nums : null;
       if (!tn || !Number.isFinite(+tn.have) || !Number.isFinite(+tn.more)) continue;
+      if (A.tape != null) { Date.now = () => at; try { ch.push([at, +s.e.toFixed(1), +G.period, s.sc[0], s.sc[1], ...ladder(G, s, +tn.have + +tn.more, mn ? +mn.have + +mn.more : null), fnum(tn.secs)]); } finally { Date.now = REALNOW; } }
       o.push([at, s.e, +G.period, fnum(tn.secs), s.kind === 'score' ? 1 : s.kind === 'start' ? 2 : 0, s.sc[0], s.sc[1], r4(+tn.have + kp(tn)), r4(+tn.more - kp(tn)), tn.ticks ? 1 : 0, fnum(tn.secs), mn ? r4(+mn.have + kp(mn)) : null, mn ? r4(+mn.more - kp(mn)) : null, mn && mn.ticks ? 1 : 0, mn ? fnum(mn.secs) : null, u && Number.isFinite(u.p) ? +u.p.toFixed(2) : null, s.x && s.x.reds ? s.x.reds[0] + s.x.reds[1] : 0]);
     }
-    return { step: +A.series || 15, tsrc: useMap ? 'plays' : R.realOk ? 'recon' : 'scaled', st: o };
+    return { step: +A.series || 15, tsrc: useMap ? 'plays' : R.realOk ? 'recon' : 'scaled', st: o, ...(A.tape != null ? { ch } : {}) };
+  }
+  /** (--tape) Our chance for a ladder of lines round the projected total and margin at one moment → [the total, the margin, [line, P(under), …],
+   *  [home margin past, P, …], the total's likely range, the margin's, the home side's chance to win, (soccer) the away side's]. */
+  function ladderOf(sport, rec, kA, kH, mk) {
+    const fb = /^(?:nfl|ncaaf)$/.test(sport), big = fb || /^(?:nba|wnba|ncaam|ncaaw)$/.test(sport), K = fb ? 16 : 7, sg = x => (x > 0 ? `-${x}` : `+${-x}`);
+    return (G, s, T, M) => {
+      const ask = (mkt, pick, team) => S.trackPick(mk(mkt, pick, team), false, rec, G, s.pb || [], {}), P = (...a) => { const x = ask(...a); return x && !x.done && Number.isFinite(x.p) ? +x.p.toFixed(4) : null; }, band = x => { const b = S.numsBand ? S.numsBand(x) : null; return Array.isArray(b) ? [b[0], b[1]] : null; };
+      const step = b => { const sd = big ? Math.max(1, b ? (b[1] - b[0]) / 2.56 : 6) : 1; return big ? Math.max(1, Math.round(sd / (fb ? 5 : 2))) : 1; }, now = s.sc[0] + s.sc[1], tl = [], ml = [];
+      const e = Math.floor(T) + 0.5, bt = band(ask('Total', `Under ${e}`, 'game')), d = step(bt); for (let k = big ? -K : -8; k <= (big ? K : 9); k++) { const L = e + k * d; if (L < now) continue; const p = P('Total', `Under ${L}`, 'game'); if (p != null) tl.push(L, p); }
+      let bm = null; if (M != null) { const e2 = Math.floor(M) + 0.5; bm = band(ask('Spread', `${kH} ${sg(e2)}`, kH)); const d2 = step(bm); for (let k = big ? -K : -4; k <= (big ? K : 4); k++) { const x = e2 + k * d2, p = P('Spread', `${kH} ${sg(x)}`, kH); if (p != null) ml.push(x, p); } }
+      const soc = sport === 'soccer'; return [+T.toFixed(2), M == null ? null : +M.toFixed(2), tl, ml, bt, bm, P(soc ? 'Match Result' : 'Moneyline', kH, kH), soc ? P('Match Result', kA, kA) : null];
+    };
   }
 }
