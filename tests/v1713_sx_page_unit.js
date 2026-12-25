@@ -21,7 +21,7 @@ const mkBody = () => ({ innerHTML: '', scrollTop: 0, style: {}, querySelector: (
 const mkUi = () => ({ head: { innerHTML: '', querySelector: () => null }, body: mkBody(), gl: { style: st0() }, wbar: { style: st0() }, sxBar: { style: st0() }, sxIn: { value: '' }, find: null });
 const ENGN = ['sxResolve', 'sxStatOf', 'sxStats', 'sxQuick', 'sxSearch', 'sxEnt', 'sxSeries', 'sxCalc', 'sxSnaps', 'sxTeammates', 'sxMatch', 'sxRecentAdd', 'sxTonight', 'sxSup', 'sxAsk', 'sxCarry'].filter(n => new RegExp(`function ${n}\\b`).test(SRC));
 const said = rows => { for (const r of rows) if (S.sxRankSay) S.sxRankSay('nba', r); return rows; }; // (1.74.0: the ranks' words, as the engine puts them on its rows)
-const NAMES = ['~sxRankSay', 'view', 'cur', 'sxBarsSvg', 'sxSearchHtml', 'sxDetailHtml', 'sxModel', 'sxAns', 'sxAct', '~sxSel', 'sxStart', 'sxGo', 'sxBlank', 'confClass', 'setUi(v) { ui = v; }', 'setPh(v) { phoneIs = v; }', 'setRender(f) { render = f; }',
+const NAMES = ['~sxRankSay', 'sxSeaMem', 'view', 'cur', 'sxBarsSvg', 'sxSearchHtml', 'sxDetailHtml', 'sxModel', 'sxAns', 'sxAct', '~sxSel', 'sxStart', 'sxGo', 'sxBlank', 'confClass', 'setUi(v) { ui = v; }', 'setPh(v) { phoneIs = v; }', 'setRender(f) { render = f; }',
   ...ENGN.map(n => `real_${n}() { return ${n}; }`), `setEng(o) { ${ENGN.map(n => `if (o.${n}) ${n} = o.${n};`).join(' ')} }`];
 const S = load(NAMES.filter(has), {}, { file: FILE, win: { innerWidth: 1280 }, setTimeout: () => 1 });
 const REAL = Object.fromEntries(ENGN.map(n => [n, S[`real_${n}`]()]));
@@ -48,7 +48,7 @@ Object.assign(S.view, { open: true, tab: 'props', which: 'pre', sx: null });
 S.setUi(mkUi()); S.setRender(() => {});
 /** The page on made-up games: q over the blank state, eng over the stand-ins → { m, h: the page, t: its words, r: one region's html }. */
 function page(q = {}, games, eng = {}) {
-  if (games) GS = games; S.setEng({ ...BASE, ...eng });
+  if (S.sxSeaMem) S.sxSeaMem.clear(); /* (1.84.35: a season tapped is that player's for the tab — each page here starts with none) */ if (games) GS = games; S.setEng({ ...BASE, ...eng });
   S.view.sx = { ...S.sxBlank(), mode: (q.sel || SEL).k, sel: SEL, stat: 'pts', back: {}, ...q };
   const m = S.sxModel(), h = S.sxDetailHtml(m);
   return { m, h, t: txt(h), r: k => (h.split(/<div data-sxp="/).find(x => x.startsWith(`${k}">`)) || '').slice(k.length + 2) };
