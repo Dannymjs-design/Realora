@@ -73,7 +73,7 @@ const seriesOfGame = g => (g.series && g.series.st) || g.st || null;
 function gameSettled(S, g, sport, k, c, db) {
   const x = seriesC(seriesOfGame(g), c, sport); if (!x || !Number.isFinite(x[k][x.n - 1])) return null;
   const P = SPEC[sport].P, R = x[k], St = settleBuilt(S, x, k, sport);
-  const fr = flips(R), fs2 = flips(St), o = { n: x.n, fr: fr.fl, fs: fs2.fl, cr: fr.ch, cs: fs2.ch, sz: fs2.sz, frh: flips(R, 0, x.n, 0.5 * db).fl, fsh: flips(St, 0, x.n, 0.5 * db).fl, lag: [], l52: [], l2: [], gap: [], worst: 0, set: St };
+  const fr = flips(R), fs2 = flips(St), o = { n: x.n, fr: fr.fl, fs: fs2.fl, cr: fr.ch, cs: fs2.ch, sz: fs2.sz, calm: require('./calm').calmSeries(x, k, St), frh: flips(R, 0, x.n, 0.5 * db).fl, fsh: flips(St, 0, x.n, 0.5 * db).fl, lag: [], l52: [], l2: [], gap: [], worst: 0, set: St };
   for (let i = 0; i < x.n; i += 5) o.gap.push(Math.abs(St[i] - R[i]));
   for (const r of runsOf(R, db, x.n)) { let l = 900; for (let j = r.i; j < Math.min(x.n, r.i + 900); j++) if ((St[j] - (R[r.i] - r.dir * 0.5 * db)) * r.dir >= -1e-9) { l = j - r.i; break; }
     o.lag.push(l); const e = x.eL[r.i]; if (e < 0 || x.per[r.i] > P) o.l2.push(l); else if (e <= 120) o.l2.push(l); else if (e <= 300) o.l52.push(l); }

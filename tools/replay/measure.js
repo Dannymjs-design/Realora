@@ -23,7 +23,7 @@ function itemsOf(J, { thin, ser = false } = {}) { // (thin: undefined — rows o
     if (!g.final) continue;
     if (g.states && g.states.length && g.L != null && wantThin !== true) {
       const F = g.final, yO = F.T > g.L ? 1 : 0, yW = F.M > 0 ? 1 : F.M < 0 ? 0 : g.sport === 'soccer' ? 0 : 0.5, st = g.states.map((s, i) => ({ ...s, i })).filter(s => !s.err && Number.isFinite(s.T));
-      const mk = (id, fin, y, vOf, pOf, P0, sd = () => null) => { const m = st.map(s => ({ i: s.i, ph: phaseOf(s.k, s.f), f: s.f, per: s.per, grid: s.k !== 'score', T: vOf(s), p: [pOf(s)], s: sd(s) })).filter(x => x.T != null); if (m.length) put(g.sport, id, { g: g.key, id: `${g.key}|${id}`, P0: P0 ?? m[0].T, fin, L: g.L, sd: null, y: [y], extra: [], m, path: ser && (id === 'T' || id === 'M') ? pathOf(g, id) : null }); };
+      const mk = (id, fin, y, vOf, pOf, P0, sd = () => null) => { const m = st.map(s => ({ i: s.i, ph: phaseOf(s.k, s.f), f: s.f, per: s.per, grid: s.k !== 'score', ev: s.k !== 'grid', T: vOf(s), p: [pOf(s)], s: sd(s) })).filter(x => x.T != null); if (m.length) put(g.sport, id, { g: g.key, id: `${g.key}|${id}`, P0: P0 ?? m[0].T, fin, L: g.L, sd: null, y: [y], extra: [], m, path: ser && (id === 'T' || id === 'M') ? pathOf(g, id) : null }); };
       mk('T', F.T, yO, s => s.T, s => num(s.pO), null, s => num(s.sT)); mk('M', F.M, yW, s => num(s.M), s => num(s.pH), null, s => num(s.sM));
       if (st.some(s => s.mT != null) && g.prior) { mk('mT', F.T, yO, s => num(s.mT), () => null, g.prior.a + g.prior.h); mk('mM', F.M, yW, s => num(s.mM), () => null, g.prior.h - g.prior.a); }
     }
@@ -42,13 +42,13 @@ const sigmaOf = L => { const by = new Map(); for (const it of L) { const pre = i
 function sigmas(S) { const o = {}; for (const [sp, F] of S) { o[sp] = {}; for (const [fam, L] of F) { const v = sigmaOf(L); if (v > 0) o[sp][fam] = +v.toFixed(4); } if (o[sp].T) o[sp].mT = o[sp].T; if (o[sp].M) o[sp].mM = o[sp].M; } return o; }
 
 // ---------------------------------------------------------------- one item's numbers
-function accuracy(it, s = 1) { // → { phase: { ae, se, b, l, bS, lS, mom: [[p, y]], momS } } (errors divided by s)
+function accuracy(it, s = 1) { // → { phase: { ae, se, e (what we said less what it came to), b, l, bS, lS, mom: [[p, y]], momS } } (errors divided by s)
   const o = {};
   for (const ph of PHASES) {
     const L = it.m.filter(x => x.ph === ph); if (!L.length) continue;
     const at = i => { const P = L.filter(x => x.p[i] != null && it.y[i] != null).map(x => [x.p[i], it.y[i]]); return { b: mean(P.map(([p, y]) => (p - y) ** 2)), l: mean(P.map(([p, y]) => -(y * Math.log(clip(p)) + (1 - y) * Math.log(1 - clip(p))))), P }; };
     const M = at(0), E = it.extra.map(at), C = L.filter(x => x.s > 0), cov = z => (C.length ? C.filter(x => Math.abs(x.T - it.fin) <= z * x.s).length / C.length : NaN);
-    o[ph] = { n: L.length, ae: mean(L.map(x => Math.abs(x.T - it.fin))) / s, se: mean(L.map(x => (x.T - it.fin) ** 2)) / (s * s), b: M.b, l: M.l, bS: mean(E.map(x => x.b).filter(Number.isFinite)), lS: mean(E.map(x => x.l).filter(Number.isFinite)), mom: M.P, momS: E.flatMap(x => x.P), c80: cov(1.2816), c50: cov(0.6745) };
+    o[ph] = { n: L.length, ae: mean(L.map(x => Math.abs(x.T - it.fin))) / s, se: mean(L.map(x => (x.T - it.fin) ** 2)) / (s * s), e: mean(L.map(x => x.T - it.fin)) / s, b: M.b, l: M.l, bS: mean(E.map(x => x.b).filter(Number.isFinite)), lS: mean(E.map(x => x.l).filter(Number.isFinite)), mom: M.P, momS: E.flatMap(x => x.P), c80: cov(1.2816), c50: cov(0.6745) };
   }
   return o;
 }
@@ -65,8 +65,8 @@ function stintsOf(R, reg) {
   return o;
 }
 /** The stability of one number's path: sg its σ, ep its ε. */
-function stability(it, sg, ep) {
-  const R = it.path || it.m.filter(x => x.f != null && x.f < 1), P0 = it.path ? it.path[0].T : it.P0, o = {}; if (R.length < 3 || !(sg > 0)) return o;
+function stability(it, sg, ep) { // (its first two: what the owner sees move with nothing happening — calm.js)
+  const R = it.path || it.m.filter(x => x.f != null && x.f < 1), P0 = it.path ? it.path[0].T : it.P0, C = require('./calm').calmOf(it, sg), o = {}; for (const k of ['quiet', 'jump', 'cross', 'basket']) if (Number.isFinite(C[k])) o[k] = C[k]; if (R.length < 3 || !(sg > 0)) return o;
   const st = stintsOf(R, it.reg); if (st.length) { o.stintP = 100 * mean(st.map(([a, b]) => Math.abs(b.p[0] - a.p[0]))); o.stintT = mean(st.map(([a, b]) => Math.abs(b.T - a.T))) / sg; o.stintN = st.length; }
   const gap = to => { let last = 0, g = 0; for (const x of R) { if (x.f > to) break; g = Math.max(g, x.f - last); last = x.f; } return Math.max(g, to - last); }; // (a recording that came in late or stopped part-way holds no whole path: left out of what its gap would hide)
   if (gap(0.5) > GAP) return o;
@@ -91,6 +91,14 @@ function pairedOf(B, C) { // Map(game → value) each → score2.js's paired Δ 
   for (let t = 0; t < DRAWS; t++) { let s = 0; for (let i = 0; i < d.length; i++) s += d[Math.floor(R() * d.length)]; boots.push(s / d.length); }
   boots.sort((x, y) => x - y);
   return { n: keys.length, base: mb, cand: mb + md, d: md, dp: mb ? md / mb : NaN, lo: boots[Math.floor(0.05 * DRAWS)], hi: boots[Math.floor(0.95 * DRAWS) - 1] };
+}
+/** The same for a figure that is no plain mean of the games': of(the games' values) → the figure. root: √ of the mean (an RMSE from squared misses); lean: how
+ *  far from 0 the mean is (a one-way miss: said too high or too low). d and its range are the figure's own, over the same drawn games in both arms. */
+const FIG = { root: a => Math.sqrt(mean(a)), lean: a => Math.abs(mean(a)) };
+function pairedFig(B, C, kind) {
+  const keys = [...B.keys()].filter(k => C.has(k)); if (!keys.length) return null; const b = keys.map(k => B.get(k)), c = keys.map(k => C.get(k)), f = FIG[kind], at = f(c) - f(b), R = rng(SEED), boots = [], n = keys.length;
+  for (let t = 0; t < DRAWS; t++) { let x = 0, y = 0; for (let i = 0; i < n; i++) { const j = Math.floor(R() * n); x += b[j]; y += c[j]; } boots.push(f([y / n]) - f([x / n])); } boots.sort((x, y) => x - y);
+  return { n, base: kind === 'lean' ? mean(b) : f(b), cand: kind === 'lean' ? mean(c) : f(c), d: at, dp: f(b) ? at / f(b) : NaN, lo: boots[Math.floor(0.05 * DRAWS)], hi: boots[Math.floor(0.95 * DRAWS) - 1] };
 }
 
 // ---------------------------------------------------------------- two arms of one number
@@ -131,4 +139,4 @@ function lagPaired(L0, step = 60, draws = 400) {
   const R = rng(SEED), b = []; for (let t = 0; t < draws; t++) { const v = lagOf(L.map(() => L[Math.floor(R() * L.length)])); if (Number.isFinite(v)) b.push(v); } b.sort((x, y) => x - y); const r = v => { const z = Math.round(10 * step * v) / 10; return z === 0 ? 0 : z; };
   return b.length ? { s: r(at), lo: r(b[Math.floor(0.05 * b.length)]), hi: r(b[Math.ceil(0.95 * b.length) - 1]), n: L.length } : null;
 }
-module.exports = { LATE, ALONE, lagPaired, EPS_K, THETA, BOOM_W, TURN, TURN_P, STINT, GAP, GATE, PHASES, REG_MIN, REG_S, DRAWS, SEED, HOOPS, LAG_K, phaseOf, clip, mean, num, q, read, pathOf, itemsOf, sigmaOf, sigmas, accuracy, tabOf, turnsOf, stintsOf, stability, ece, byGame, rng, pairedOf, bothOf, lagSums, lagOf };
+module.exports = { LATE, ALONE, lagPaired, EPS_K, THETA, BOOM_W, TURN, TURN_P, STINT, GAP, GATE, PHASES, REG_MIN, REG_S, DRAWS, SEED, HOOPS, LAG_K, phaseOf, clip, mean, num, q, read, pathOf, itemsOf, sigmaOf, sigmas, accuracy, tabOf, turnsOf, stintsOf, stability, ece, byGame, rng, pairedOf, pairedFig, bothOf, lagSums, lagOf };

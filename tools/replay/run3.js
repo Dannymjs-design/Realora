@@ -12,7 +12,7 @@
 // usage:
 //   node tools/replay/run3.js --sport=<s> [--set=tune|hold|all] [--file=<script copy>] [--priorFrom=<run3 result>] [--lines=<run3 result>]
 //        [--step=60] [--pstep=60] [--out=<file>] [--jobs=1..3] [--only=id,id] [--limit=N] [--bf=<backfill folder>] [--boxes=<folder>,…]
-//        [--margin] [--noprops] [--noteam] [--nototals] [--series[=15] [--tape]] [--sigma=<file>] [--check2=<run2 result>] [--rule=<file>]
+//        [--margin] [--noprops] [--noteam] [--nototals] [--series[=15] [--tape]] [--parts] [--sigma=<file>] [--check2=<run2 result>] [--rule=<file>]
 //   node tools/replay/run3.js --rec=<snapsDir> [--sport=<s>] [--only=…] [--file=…] [--priorFrom=…] [--lines=…] [--jobs=N] …
 //   --bf     the backfill the games come from (else BF, else WORK/bf). --boxes: more backfill folders whose final boxes count as EARLIER
 //            games for the player / side priors (the fresh holdout's games: the season before them lives in another folder).
@@ -20,6 +20,10 @@
 //   --priorFrom / --lines  the base result: both arms then share every prior (total, side, player), every spread and every line.
 //   --tape   with --series: our chance for a ladder of lines at every moment (series.ch) — what tape.js reads: said against came, two builds
 //            paired, the plain rival, how often a named line changes.
+//   --parts  the quarters, halves and periods too (games[].parts): each before the game, as it begins and half way — its own total and margin as the
+//            tracker has them, and its chance on a ladder of lines round them (the base's own lines with --lines), against Real's period rows; and the
+//            players' first quarter, half or period (games[].first): the whole-game number times the part's share, as a reading that gives no range says
+//            it, priced before the game (the card's own price and the tracker's) and half way, against his line rebuilt from the plays at the part's end.
 //   --sigma  score3.js --sigma-out's file, written into the result, so the stability thresholds are the same in both arms.
 //   --rule   a written rule that opens shut games (held.js): it covers them and names this script's md5. Without one they are left out, or stop the run
 //            where --only names one; the result's `held` says how many, and the rule.
@@ -75,6 +79,9 @@ const OTHER_COUNT = { soccer: ['sot'] }; // (on the backfill only: Real's live t
 const TRIES = { hoops: [['3-Point Attempts', '3fg#2'], ['Field Goals Made', 'fg'], ['Field Goals Attempted', 'fg#2'], ['Free Throws Attempted', 'fts#2']], nhl: [['Power Plays', 'ppo']] }; // (rows a reading's team_stats also carries: a made count's tries, read by a volume × conversion price)
 const famOf = s => (HOOPS.has(s) ? 'hoops' : FOOT.has(s) ? 'foot' : s);
 const MIN_MIN = { hoops: 10, nhl: 8, soccer: 30, foot: 0 }, MIN_N = 2; // (a player's mean minutes — ice time — a game, and earlier boxes, to be chosen; under 5 boxes: `thin`, scored apart)
+// The parts of a game: [the panel's word, from, to] in its periods. SHARE1: a player's own points in the first part, as a share of his game (the script's
+// SX_EQ, 1.84.52: a stand-in's, so written here — it must not move with the script that is priced); every other count by the clock.
+const Q4 = [['1st Quarter', 0, 1], ['1st Half', 0, 2], ['2nd Half', 2, 4], ['4th Quarter', 3, 4]], H2 = [['1st Half', 0, 1], ['2nd Half', 1, 2]], PARTS = { nba: Q4, wnba: Q4, ncaaw: Q4, ncaam: H2, nfl: Q4, ncaaf: Q4, nhl: [['1st Period', 0, 1], ['2nd Period', 1, 2], ['3rd Period', 2, 3]], soccer: H2 }, SHARE1 = { nba: 0.266, wnba: 0.247, ncaaw: 0.247, ncaam: 0.476 };
 const FAR = 9999.5, REG_P = { nba: 4, wnba: 4, ncaaw: 4, ncaam: 2, nhl: 3, nfl: 4, ncaaf: 4, soccer: 2 };
 
 // ---------------------------------------------------------------- the game list
@@ -312,6 +319,39 @@ function main() {
       if (n < r.v.length / 2) { miss(`${k} rows left out: not priced at half their moments (no such column in the box)`); return false; } if (n < r.v.length) out.missing[`${k} moments not priced`] = (out.missing[`${k} moments not priced`] || 0) + r.v.length - n; return true; });
   }
 
+  // ---- (--parts) a quarter, a half, a period: the panel's own number and a ladder of lines round it, before the game, as it begins and half way
+  const PLAD = { hoops: ['Total Points', [-12, -8, -4, 0, 4, 8, 12], [-9, -6, -3, 0, 3, 6, 9]], foot: ['Total Points', [-10, -7, -3, 0, 3, 7, 10], [-7, -3, 0, 3, 7]], nhl: ['Total Goals', [-2, -1, 0, 1, 2], [-1, 0, 1]], soccer: ['Total Goals', [-2, -1, 0, 1, 2], [-1, 0, 1]] };
+  /** per: Real's period rows of the final box; base: the base result's parts, whose lines are taken. → [{ part, when, T, M, fT, fM, L: [[line, P(over)]], S: [[home margin, P(past it)]] }] or null. */
+  function priceParts(row, ctx, rec, per, base) {
+    const { sport, id, first, states, kH } = ctx, NP = REG_P[sport], [word, up, dn] = PLAD[famOf(sport)], P = (per || []).filter(r => /^(1st|2nd|3rd|4th|h1|h2|p?1|p?2|p?3|p?4|q[1-4])$/i.test(String(r.label ?? r.sequence))).slice(0, NP).map(r => [+r.awayTeamScore, +r.homeTeamScore]), F = row.final, sum = L => L.reduce((a, r) => [a[0] + r[0], a[1] + r[1]], [0, 0]), reg = sum(P);
+    if (P.length < NP || P.flat().some(x => !Number.isFinite(x))) { miss('parts left out: no period rows'); return null; } if (reg[0] > F.a || reg[1] > F.h) { miss('parts left out: the period rows are past the final'); return null; }
+    const old = base ? new Map(base.map(r => [`${r.part}|${r.when}`, r])) : null, out3 = []; newTab();
+    for (const [part, a, z] of PARTS[sport]) for (const [when, f] of [['before the game', 0], ...(a ? [['as it begins', a / NP]] : []), ['half way', (a + z) / 2 / NP]]) {
+      const b = old && old.get(`${part}|${when}`); if (old && !b) continue; const s = states.find(x => !fin(x.g) && (x.kick ? 0 : x.f) >= f - 1e-6); if (!s) { miss(`parts: ${part} ${when}, no such moment`); continue; }
+      const G = { ...first, ...s.g, ...(s.kick ? { kickoff: true, fracKnown: 1 } : {}) }; if (!S.isLive(G)) continue; setCur(sport, id, G, s, atOf(s), rec);
+      const ask = t => tryIt('trackPick part', () => S.trackPick({ team: 'game', counts: 'score', confidence: 50, reason: '', ...t }, false, rec, G, s.pb || [], {})), numT = x => (x && x.nums && Number.isFinite(+x.nums.have) && Number.isFinite(+x.nums.more) ? +x.nums.have + +x.nums.more : null), pT = x => (x && Number.isFinite(x.p) ? +x.p.toFixed(4) : null);
+      const T = numT(ask({ market: `${part} ${word}`, pick: 'Over 999.5' })), M = numT(ask({ market: `${part} Spread`, pick: `${kH} -0.5`, team: kH })), k = sum(P.slice(a, z)), ot = z === NP && 2 * (z - a) === NP && sport !== 'soccer' ? [F.a - reg[0], F.h - reg[1]] : [0, 0]; // (overtime counts in a 2nd half, as the panel settles it; not in a 4th quarter or a 3rd period)
+      if (T == null) { miss(`parts: ${part} ${when}, no number`); continue; } const r = { part, when, T, M, fT: k[0] + ot[0] + k[1] + ot[1], fM: k[1] + ot[1] - k[0] - ot[0], L: [], S: [] };
+      for (const L of b ? b.L.map(x => x[0]) : up.map(d => Math.floor(T) + 0.5 + d).filter(L => L >= 0.5)) { const p = pT(ask({ market: `${part} ${word}`, pick: `Over ${L}` })); if (p != null) r.L.push([L, p]); }
+      if (M != null) for (const x of b ? b.S.map(q => q[0]) : dn.map(d => Math.round(M) + d - 0.5)) { const p = pT(ask({ market: `${part} Spread`, pick: `${kH} ${-x > 0 ? '+' : ''}${-x}`, team: kH })); if (p != null) r.S.push([x, p]); }
+      out3.push(r);
+    }
+    return out3;
+  }
+  /** The players' first quarter (half, period): → [{ id, fam, mk, who, name, side, n, thin, mu, L: [main, lo, hi], cf: [the card's own price of each Over with no range, %], fin, v: [[have, T, p0, p1, p2] before the game, the same half way] }]. */
+  function priceFirst(row, ctx, rec, rows, base) {
+    const { sport, id, first, states } = ctx, NP = REG_P[sport], word = PARTS[sport][0][0], old = base ? new Map(base.map(r => [r.id, r])) : null, one = states.filter(s => !fin(s.g) && (+s.g.period || 1) === 1), done = states.find(s => (+s.g.period || 1) === 2 && Array.isArray(s.pb) && s.pb.length); newTab();
+    const AT = [states.find(s => !fin(s.g) && (s.kick || s.f === 0)), one.find(s => !s.kick && s.f >= 0.5 / NP - 1e-6)]; if (!done || AT.some(s => !s)) { miss('first part left out: its moments are not in the plays'); return null; } const r4 = v => +(+v).toFixed(4), out3 = [];
+    for (const r of rows) {
+      const share = r.fam === 'pts' && SHARE1[sport] ? SHARE1[sport] : 1 / NP, b = old && old.get(r.id); if (old && !b) continue; const mu = b ? b.mu : r4(r.mu * share), sd = r.sd * Math.sqrt(share), mk = `${word} ${r.mk}`, L = b ? b.L : [mu, mu - sd, mu + sd].map(lineOf), t = { player: r.name, team: rec.names[r.side][0], market: mk, pick: 'over', line: String(L[0]), projection: mu, confidence: 50, reason: '' };
+      const end = tryIt('findBox', () => S.findBox(done.pb, r.name)), y = end ? tryIt('propValue', () => S.propValue(end, r.mk)) : 0; if (!Number.isFinite(y) || (!/yds$/.test(r.fam) && y > r.fin + Math.max(1, 0.1 * r.fin))) { miss(`first part: ${r.fam} left out, no line of his at its end`); continue; } // (not in the plays yet: nothing so far)
+      const o = { id: r.id, fam: r.fam, mk, who: r.who, name: r.name, side: r.side, n: r.n, thin: r.thin, mu, L, cf: L.map(x => (x == null ? null : tryIt('propChance', () => S.propChance({ ...t, line: String(x) }, String(x), true, undefined, true)))).map(c => (Number.isFinite(c) ? +(100 * c).toFixed(3) : null)), fin: y, v: [] };
+      for (const s of AT) { const pb = s.pb || [], G = { ...first, ...s.g, ...(s.kick ? { kickoff: true, fracKnown: 1 } : {}) }; setCur(sport, id, G, s, atOf(s), rec); S.cur.boxAt = Date.now(); S.cur.boxMom.at = S.cur.boxAt; const ask = x => tryIt('trackPick first', () => S.trackPick({ ...t, promoted: true, alt_auto: true, alt_line: `Over ${x}`, alt_confidence: 1 }, true, rec, G, pb, {})), w = ask(FAR), nn = w && w.nums; o.v.push(nn && Number.isFinite(+nn.have) && Number.isFinite(+nn.more) ? [+nn.have, r4(+nn.have + Math.max(0, +nn.more)), ...L.map(x => { const q = x == null ? null : ask(x); return q && Number.isFinite(q.p) ? +q.p.toFixed(5) : null; })] : null); }
+      out3.push(o);
+    }
+    return out3;
+  }
+
   // ---- one game
   function priorTotals(sport, key, st, AS, gm, rows) { // → { prior, how, pre, mdl } — run2's backfill prior, word for word (the model itself in both arms: the reading keeps its rates)
     const G0 = { ...st, status: 'scheduled', awayTeamScore: 0, homeTeamScore: 0, period: 1 }, fl = t => AS.flRows(t, gm);
@@ -323,7 +363,7 @@ function main() {
     if (sm) return { prior: sm.prior, how: 'script', pre: sm.pre, mdl };
     const p = naivePrior(sport, { s: st.season }, rows); return p ? { prior: { a: p.a, h: p.h }, how: 'naive', pre: null, mdl } : { prior: null, how: null, pre: null, mdl };
   }
-  function oneGame(sport, id, st, states, finalSc, fbox, ftb, extra = {}) {
+  function oneGame(sport, id, st, states, finalSc, fbox, ftb, extra = {}, per = null) {
     const AS = asOf(sport), key = `${sport}_${id}`, startMs = Date.parse(st.dateTime), kA = (st.awayTeam && st.awayTeam.key) || st.awayTeamKey || 'AWY', kH = (st.homeTeam && st.homeTeam.key) || st.homeTeamKey || 'HOM';
     const gm = AS.game(id) || { id: st.id, at: startMs, a: st.awayTeamId, h: st.homeTeamId, s: st.season }, asRows = { a: AS.rows(st.awayTeamId, gm), h: AS.rows(st.homeTeamId, gm) };
     const row = { key, id: String(id), sport, set: REC ? 'rec' : SET, label: `${kA} @ ${kH}`, start: st.dateTime, ...extra, prior: null, how: null, pre: null, final: finalSc, asof: { a: asRows.a.length, h: asRows.h.length }, states: [] };
@@ -333,6 +373,7 @@ function main() {
     const names = { a: [kA, (st.awayTeam && st.awayTeam.name) || kA], h: [kH, (st.homeTeam && st.homeTeam.name) || kH] };
     const ctx = { sport, id: st.id, first: st, startMs, states, kA, kH, names, isRec: !!REC };
     if (!('nototals' in A)) priceTotals(row, ctx, mkRec(row, ctx, mdl));
+    if ('parts' in A) { const p = priceParts(row, ctx, mkRec(row, ctx, null), per, bl && bl.parts); if (p) row.parts = p; }
     if ('noprops' in A && 'noteam' in A) return row;
     const rec = mkRec(row, ctx, mdl), g2 = { sport, a: st.awayTeamId, h: st.homeTeamId }, baseG = [linesG, priorFrom].map(m => m && m.get(key)).find(g => g && g.rows) || null; rec.pred.player_projections = [];
     const P = baseG ? null : tryIt('priorFor', () => require('./asofp').priorFor(sport, { id: st.id, at: startMs, a: g2.a, h: g2.h, s: st.season, dateTime: st.dateTime }, { bf: BF, boxes: BOXES }));
@@ -340,6 +381,7 @@ function main() {
     const B = buildRows(sport, g2, rec, P, baseG, fbox); row.players = B.players; row.sides = B.sides;
     let rows = B.rows.filter(r => !(r.kind === 'prop' && 'noprops' in A) && !(r.kind === 'team' && 'noteam' in A));
     for (const r of rows) { r.fin = truthOf(r, fbox, ftb, g2); if (r.fin == null) miss(`${r.kind} left out: did not play, or no such column at the final`); }
+    if ('parts' in A && !('noprops' in A)) { const q = priceFirst(row, ctx, rec, rows.filter(r => r.kind === 'prop'), bl && bl.first); if (q) row.first = q; }
     if ('pairs' in A) { row.pk = tryIt('pairs', () => pairsOf(row, ctx, rec, rows.filter(r => r.fin != null), finalSc)); return row; }
     row.rows = priceRows(row, ctx, rec, rows.filter(r => r.fin != null)).map(({ X, ...r }) => r);
     return row;
@@ -383,7 +425,7 @@ function main() {
   finish(out);
 
   function runBackfill() {
-    const sport = A.sport, wantPb = !('noprops' in A && 'noteam' in A); out.eps = epsOf(sport);
+    const sport = A.sport, wantPb = !('noprops' in A && 'noteam' in A) || 'parts' in A; out.eps = epsOf(sport);
     for (const id of L) {
       let R; try { R = recon.statesOf(sport, id, { step: out.step, ...(wantPb ? { pb: true } : {}) }); } catch (e) { skip(`recon crash: ${String(e.message).slice(0, 60)}`); continue; }
       if (!R.ok) { skip(R.shut ? 'shut (held.js)' : R.reason.replace(/\d+-\d+/g, 'N-N')); continue; }
@@ -391,7 +433,7 @@ function main() {
       const st = R.static, F = sport === 'soccer' ? R.final.reg : R.final, Sx = tryIt('final box', () => rdGz(path.join(BF, 'games', sport, `${id}.stats.json.gz`)));
       if (!Sx) miss('no final box');
       const states = R.squad ? R.states.map(s => (Array.isArray(s.tb) ? { ...s, tb: s.tb.map(t => ({ ...t, ...(R.squad[String(t.teamId)] || {}) })) } : s)) : R.states; // (soccer's line-ups and benches, known at kick-off: a substitute is priced as one, as the panel does)
-      const row = oneGame(sport, id, st, states, { a: F.a, h: F.h, T: F.a + F.h, M: F.h - F.a, so: R.final.so || null }, Sx && Sx.playerBoxScores, Sx && (Sx.gameBoxScore || {}).teamBoxScores, { clock: R.clock });
+      const row = oneGame(sport, id, st, states, { a: F.a, h: F.h, T: F.a + F.h, M: F.h - F.a, so: R.final.so || null }, Sx && Sx.playerBoxScores, Sx && (Sx.gameBoxScore || {}).teamBoxScores, { clock: R.clock }, Sx && (Sx.gameBoxScore || {}).periods);
       if ('series' in A && row.prior) row.series = tryIt('series', () => seriesOf(sport, id, st, row));
       out.games.push(row);
     }
@@ -413,7 +455,7 @@ function main() {
       const said = s => JSON.stringify([s.game.period, s.game.timeRemainingMinutes, s.game.timeRemainingSeconds, s.game.awayTeamScore, s.game.homeTeamScore, s.boxRound ?? s.boxAt]), RN = RS.filter((s, i) => !fin(s.game) && !(i && said(s) === said(RS[i - 1]))); // (a round whose clock, score and box are the last one's says nothing new — an intermission read a dozen times over: one moment, not a dozen)
       const states = [kick, ...RN.map(s => ({ at: msOf(s.at), boxAt: s.boxAt ?? null, kind: 'rec', round: s.round, g: s.game, tb: s.tb, per: s.rows, pb: s.pb || [] }))];
       for (const s of states) if (s.f == null) s.f = tryIt('fracLeftRaw', () => ((+s.g.period || 1) > REG_P[sport] ? 1 : +(1 - S.fracLeftRaw({ ...st, ...s.g }, sport)).toFixed(5)));
-      out.games.push(oneGame(sport, id, st, states, { a: fa, h: fh, T: fa + fh, M: fh - fa }, F.pb || null, F.tb || null, { rec: path.basename(REC) }));
+      out.games.push(oneGame(sport, id, st, states, { a: fa, h: fh, T: fa + fh, M: fh - fa }, F.pb || null, F.tb || null, { rec: path.basename(REC) }, F.rows || null));
     }
   }
 
