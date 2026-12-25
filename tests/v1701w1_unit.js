@@ -53,7 +53,7 @@ const rec = { at: Date.now() - 3 * 3600e3, ver: 'test', kind: 'pre', sport: 'nca
   pred: { summary: 's', winner: { team: 'MD', win_probability: 95, projected_score: 'UMBC 55 - MD 81' }, projected_points: { away: 55, home: 81 },
     team_picks: [{ market: 'Moneyline', pick: 'MD', team: 'MD', counts: 'score', confidence: 95, reason: 'r', against: 'a' }], player_props: [], player_projections: [], poll_picks: [], period_points: [], team_stats: [], market_reads: [], key_factors: ['k'], risks: ['r'] } };
 
-const NAMES = ['cur', 'view', 'settings', 'tagBets', 'flrHtml', 'ftrHtml', 'sideNm', 'ladTot', 'ladHoldMem', 'mdlLineHtml', 'tickLeft', 'periodLeft', 'startTick', '~tickBase', 'tickAt', 'clockTxt', 'blowNoteOf', 'blowHeadHtml', 'multiNow', 'multiHtml'];
+const NAMES = ['cur', 'view', 'settings', 'tagBets', 'flrHtml', 'ftrHtml', 'sideNm', 'ladTot', 'mdlLineHtml', 'tickLeft', 'periodLeft', 'startTick', '~tickBase', 'tickAt', 'clockTxt', 'blowNoteOf', 'blowHeadHtml', 'multiNow', 'multiHtml'];
 const S = load(NAMES, { settings: { minConf: 60, totalsHigh: true, open: true } });
 const setGame = (g, box) => Object.assign(S.cur, { sport: 'ncaaw', key: `ncaaw:${GID}`, gameId: GID, watch: { sport: 'ncaaw', id: GID }, game: g, gameAt: Date.now(), liveBox: box || [...UMBC(new Set([1, 2, 4, 5, 6])), ...MD()], boxAt: Date.now(), livePeriods: [], liveTeamBox: [], liveInjuries: [], data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done' });
 if (S.tagBets) S.tagBets(rec.pred, NM, 'ncaaw');
