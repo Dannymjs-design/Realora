@@ -231,7 +231,7 @@ const paths = st => st.sent.map(x => x.p);
 
   // ============ §8 the wiring and the guards ============
   {
-    check('§8 the "ready" view draws the free look under its line (renderInner0)', /: cur\.step \|\| 'Ready\.'\)\}<\/div>\$\{flHtml\('ready'\)\}/.test(SRC));
+    check('§8 the "ready" view draws the free look under its line (renderInner0)', /: cur\.step \|\| 'Ready\.'\)\}<\/div>(?:\$\{tgCurHtml\(\)[^}]*\})?\$\{flHtml\('ready'\)\}/.test(SRC)); // (1.84.55: the time of the season's own line may stand between the two)
     check('…⚙ patches it in place (patchSettings) and a list row not read yet carries its line (multiHtml)', /put\('\[data-fl\]', flHtml\('set'\), true\)/.test(SRC) && /\(flLine\(g(?:, [^)]*\)?)?\)\)\}\$\{nws\}\$\{nop\}/.test(SRC));
     // hoopsModel with a scoring shape handed in gives what it gives without one (guard)
     let S; try { S = load0(['hoopsModel'], { settings: { minConf: 60 } }, FILE ? { file: FILE } : {}); } catch (e) { S = { err: String(e) }; }

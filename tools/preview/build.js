@@ -280,6 +280,16 @@ V('sched-err-coming', 'sch', '(1.81.0) The same on Coming: no number on the tab,
 V('sched-years', 'sch', '(1.81.0) A list over two years, last season\'s games under this one\'s: each month with its year.', true);
 V('sched-head', 'sch', '(1.81.0) A side\'s head with the calendar and the star beside the name and the switch under them, three wide keys.', true);
 V('sched-wide', 'sch', '(1.81.0) The schedule on a panel 780 px wide: the button with its word, the sheet at the right.', false);
+// 1.84.55: the time of the season in words: made-up games dated at such a time (fixtures.js's tg)
+V('season-player', 'tgs', '1.84.55 🔍 An NBA starter before the last game of a season: the chip, and what to look for, with his own last season\'s end beside it.', true);
+V('season-lit', 'tgs', '1.84.55 🔍 The chip tapped: the games of that time lit, last season\'s put beside this one\'s.', true);
+V('season-side', 'tgs', '1.84.55 🔍 An NFL side in week 17.', true);
+V('season-qb', 'tgs', '1.84.55 🔍 Its quarterback.', true);
+V('season-game', 'tgs', '1.84.55 The same game\'s own page, no reading of it yet.', true);
+V('season-read', 'tgs', '1.84.55 The same game\'s page with its reading.', true);
+V('season-home', 'tgs', '1.84.55 The main screen on such a day: a line under the sports, the times they are in.', true);
+V('season-foot', 'tgs', '1.84.55 …its foot: the sports without games now, and when each is back.', true);
+V('season-one', 'tgs', '1.84.55 …one game of it picked.', true);
 V('icon-idle', 'icn', '(1.81.0) The panel folded, nothing to say: on a computer one more item in Real\'s side bar, on a phone a round button.', true);
 V('icon-reading', 'icn', '(1.81.0) The same while a reading is made: a ring filled by its step.', true);
 V('icon-ready', 'icn', '(1.81.0) A reading is in: a blue dot until the panel is opened.', true);
@@ -1047,6 +1057,34 @@ async function sxmScenario(B, device) {
   return S;
 }
 
+/** 1.84.55: the time of the season in words, on made-up games dated at such a time: the last day of an NBA season, week 17 of the NFL, a Sunday between Christmas and New Year. */
+async function tgsScenario(B, device) {
+  const T = FX.TEAMS, D = s => Date.parse(s), mk = (sport, id, T0, tg) => FX.makeGame({ sport, id, away: T[sport][0], home: T[sport][1], T0, deep: true, tg }), at = Date.now() - 3600e3, W = n => ({ awayWins: n >> 1, awayLosses: n - (n >> 1), homeWins: (n >> 1) + 3, homeLosses: n - (n >> 1) - 3, seasonType: 'regularseason' });
+  const nba = mk('nba', 880501, D('2027-04-11T23:00:00Z'), { g: W(81), back: 51, last: 40 }), nfl = mk('nfl', 880502, D('2027-01-03T18:00:00Z'), { g: { ...W(15), week: 17 }, back: 57, last: 17 });
+  const P = (g, pos, i = 0) => { const p = g.players.filter(x => x.teamId === g.a.id && x.position === pos)[i]; return { k: 'p', sp: g.sport, id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: g.a.key, tid: String(g.a.id), at }; }, side = g => ({ k: 't', sp: g.sport, id: String(g.a.id), n: g.a.name, key: g.a.key, tid: String(g.a.id), at }), who = { p: P(nba, 'G'), t: side(nfl), q: P(nfl, 'QB') }, w = n => wanted(n, device);
+  const S = await H.session(B, { device, games: [nba, nfl], store: { settings: { ...SETTINGS, auto: false }, sxRecent: Object.values(who), exSeen: { agree: Date.now() - 2 * 3600e3 } } });
+  const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || ''), steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 1500; }, ms, 300); };
+  const go = async sel => { const ok = await H.click(S.page, sel); if (!ok) console.log(`   (the season: ${sel} not found)`); await H.sleep(250); await steady(); return ok; }, open = async (k, x) => { await toSearch(S); await steady(); if (!(await H.clickText(S.page, `[data-act="sxPick"][data-id="${x.id}"],[data-act="sxPick"]`, new RegExp(x.n)))) console.log(`   (the season: no recent lookup ${k})`); await H.sleep(300); await steady(); };
+  try {
+    if (w('season-player') || w('season-lit')) { await S.open(nba, nba.T0 - 4 * HOUR - Date.now()); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S); await open('p', who.p); await capture(S, 'season-player', { wait: 700 }); await go('[data-act="sxTg"]'); await capture(S, 'season-lit', { wait: 700 }); }
+    if (['season-side', 'season-qb', 'season-game', 'season-read'].some(w)) {
+      await S.open(nfl, nfl.T0 - 4 * HOUR - Date.now()); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S); await capture(S, 'season-game', { wait: 700 });
+      if (w('season-side')) { await open('t', who.t); await capture(S, 'season-side', { wait: 700 }); } if (w('season-qb')) { await open('q', who.q); await capture(S, 'season-qb', { wait: 700 }); }
+      if (w('season-read')) { S.store.settings = { ...S.store.settings, auto: true }; await S.open(nfl, nfl.T0 - 4 * HOUR - Date.now()); await H.until(async () => !!S.store[`pred:nfl:${nfl.id}`], 90000); await waitIdle(S); await H.sleep(1200); await unfold(S); await capture(S, 'season-read', { wait: 900 }); }
+    }
+  } finally { await S.close(); }
+  if (!['season-home', 'season-foot', 'season-one'].some(w)) return S;
+  const now = '2026-12-27T16:20:00Z', E = EV.evening({ T: '2026-12-27', now, sports: { nfl: { games: 6, start: -6, per: 6, days: 40, sides: 32 }, ncaaf: { games: 2, start: -4, per: 3, days: 40, sides: 24 } } }), A0 = E.answer;
+  E.answer = p => { const r = A0(p); if (/\/home\/(?:nfl|ncaaf)\//.test(p) && r.body && r.body.content) for (const g of r.body.content.games) { if (/nfl/.test(p)) { g.week = 16; g.seasonType = 'regularseason'; } else g.seasonType = 'postseason'; } return r; };
+  const fx = FX.makeGame({ sport: 'nba', id: 880503, away: T.nba[0], home: T.nba[1], T0: D(now) + HOUR }), Q = await H.session(B, { device, games: [fx], store: { settings: { ...SETTINGS, auto: false } } }); Q.evening = E; Q.home = true; if (device === 'desktop') Q.rail = 'dark';
+  try {
+    await Q.open(fx, D(now) - Date.now()); Q.unfold = () => H.until(() => (device === 'desktop' ? Q.page.evaluate(() => { const b = document.getElementById('real-predictor-button'), e = b && b.shadowRoot && b.shadowRoot.querySelector('.b'); if (e) e.click(); return !!e; }) : H.inRoot(Q.page, r => { const h = r.querySelector('.wrap.shut .head'); if (h) h.click(); return !!h; })), 20000); await Q.unfold();
+    if (!(await H.until(() => H.inRoot(Q.page, r => !!r.querySelector('[data-view="hm"]') && !r.querySelector('.hmp') && !r.querySelector('.hmr.sk')), 60000))) console.log('   (the season: the main screen not whole in 60 s)'); await H.sleep(1500); await capture(Q, 'season-home', { wait: 700 }); await capture(Q, 'season-foot', { wait: 500, scroll: /^Off now/ });
+    if (w('season-one')) { await H.click(Q.page, '[data-act="hmSp"][data-v="nfl"]'); await H.sleep(900); await H.click(Q.page, '.hmt'); await H.sleep(900); await capture(Q, 'season-one', { wait: 700 }); }
+  } finally { await Q.close(); }
+  return S;
+}
+
 async function multiScenario(B, device) {
   const T = FX.TEAMS.nba, games = [FX.makeGame({ sport: 'nba', id: 880101, away: T[0], home: T[1], T0 }), FX.makeGame({ sport: 'nba', id: 880102, away: T[2], home: T[3], T0: T0 + 30 * MIN, seed: 7 }),
     FX.makeGame({ sport: 'nba', id: 880103, away: T[4], home: T[5], T0: T0 + 60 * MIN, seed: 11 })];
@@ -1269,6 +1307,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('sxproj', device)) jobs.push([`the stat explorer, tonight's one bar (${device})`, () => sxprojScenario(B, device)]); // (1.84.11)
     if (scenWanted('sxask', device)) jobs.push([`questions in the search bar (${device})`, () => sxaskScenario(B, device)]); // (1.84.15)
     if (scenWanted('sxnow', device)) jobs.push([`the stat explorer, their game on (${device})`, () => sxnowScenario(B, device)]); // (1.84.6)
+    if (scenWanted('tgs', device)) jobs.push([`the time of the season (${device})`, () => tgsScenario(B, device)]); // (1.84.55)
     if (scenWanted('sxm', device)) jobs.push([`the stat explorer's old lines, star, changes and clash (${device})`, () => sxmScenario(B, device)]); // (1.77.0)
   }
   try { // (each scenario its own browser context, store and stand-in: JOBS of them side by side)

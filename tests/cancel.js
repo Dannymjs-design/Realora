@@ -88,7 +88,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('Cancel stops the reading: the Claude call in flight is aborted', (await p.evaluate(() => window.__aborts)) === 1, await p.evaluate(() => window.__aborts));
   check('…nothing is saved, and the panel says so (never "cancelled" as an error)', (await saved()).length === 0 && tA.includes(CANCELLED) && !(await q('.wait')) && !(await q('.err')), (await saved()).concat(tA.slice(0, 160)));
   const spA = await spent();
-  check('…what the aborted call had cost to send is counted (an estimate of its input, cents at most) — and shown at once', spA > 0 && spA < 0.05 && tA.includes(`Spent today $${spA.toFixed(2)} of`), [spA, (tA.match(/Spent today \$[\d.]+/) || [''])[0]]);
+  check('…what the aborted call had cost to send is counted (an estimate of its input, cents at most) — and shown at once', spA > 0 && spA < 0.1 /* (1.84.50: 2.4 characters a token, as Claude counts them; before, 4: 6 cents where 4 were said) */ && tA.includes(`Spent today $${spA.toFixed(2)} of`), [spA, (tA.match(/Spent today \$[\d.]+/) || [''])[0]]);
   await sleep(10000); // two live checks or more: a cancelled automatic reading is not started again
   const tA2 = await look();
   check('the live checks don\'t start the cancelled reading again', (await p.evaluate(() => window.__calls)) === callsA && !(await q('.wait')) && (await saved()).length === 0 && /cancel/i.test(tA2), { calls: await p.evaluate(() => window.__calls), text: tA2.slice(0, 160) });
@@ -110,7 +110,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const tB = await look(), recB2 = await p.evaluate(k => JSON.stringify(window.__store[k]), keyB);
   check('Cancel stops it: the call aborted, the reading on screen stays (no working line), and storage is untouched', (await p.evaluate(() => window.__aborts)) === 2 && !(await q('.working')) && /CLE [-−]7\.5/.test(tB) /* (1.69.0: one minus on one screen) */ && recB2 === recB && (await saved()).length === 1, { aborts: await p.evaluate(() => window.__aborts), same: recB2 === recB, saved: await saved() });
   const spC = await spent();
-  check('…only the aborted call\'s estimate is added — no reading cost counted for it', spC > spB && spC - spB < 0.05, spC - spB);
+  check('…only the aborted call\'s estimate is added — no reading cost counted for it', spC > spB && spC - spB < 0.1 /* (1.84.50, as above) */, spC - spB);
   const callsC = await p.evaluate(() => window.__calls);
   await sleep(9000);
   check('…and the live checks don\'t start it again', (await p.evaluate(() => window.__calls)) === callsC && !(await q('.working')), await p.evaluate(() => window.__calls));
