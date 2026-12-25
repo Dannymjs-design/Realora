@@ -35874,6 +35874,8 @@ Answer with the JSON object described by the response format.`;
   const lbLnTxt = x => (x.isProp ? (x.t.promoted ? String(x.t.alt_line) : `${x.t.pick === 'over' ? 'Over' : 'Under'} ${x.t.line}`) : lnMinus(ky(pickShown(x.t.market, x.t.promoted ? x.t.alt_pick : x.t.pick), x.rec)));
   const lbWasHtml = x => { try { const w = x.wasX, a = w && lbLnTxt(w); return !w || a === lbLnTxt(x) ? '' : `<div class="lbm dim small">Was ${esc(a)}, ${w.st.done === 'lost' ? 'lost' : w.pct != null ? `${w.pct}% now` : 'not priced now'}</div>`; } catch { return ''; } };
   const lbGoneHtml = B => { const L = B.drop.filter(x => x.why === 'below'); return !L.length ? '' : `<div class="lbgone dim small"><div>No line of these at your bar now</div>${L.map(x => `<div>${esc(x.isProp ? `${x.t.player} ${x.t.market}` : ky(String(x.t.market || ''), x.rec))} <b>${esc(lbLnTxt(x))}</b> ${x.pct != null ? `${x.pct}% now, ` : ''}${x.c}% when read</div>`).join('')}</div>`; };
+  /** What a line is about where its own words don't say: "HOM Team Total", "1st Half Spread"; nothing for the game's total, spread and winner. */
+  const lbQn = x => (/\|(?:total\|score\|game|spread\||moneyline)\|game(?:$|\|)/.test(`|${String(x.q).replace(/^T\|/, '')}`) ? '' : x.isProp ? `${x.t.player} ${x.t.market}` : ky(String(x.t.market || ''), x.rec));
   const lbJumpMem = new Map(), LB_JUMP_MS = 10 * 60e3; // game key → { at (the newest reading the lines were drawn with), L (question → [bet key, its words]), j (what the last new reading moved), t }
   /** How far the game ran from the reading before (o) when the new one (r) was made: the points scored since against what it had for them by the clock, or null. */
   function lbRan(o, r) {
@@ -35884,16 +35886,16 @@ Answer with the JSON object described by the response format.`;
     try {
       const key = cur.key; if (!key || !cur.game || !isLive(cur.game)) return '';
       const recs = Object.values(cur.preds || {}).filter(r => r?.pred && r.at != null).sort((a, b) => +b.at - +a.at), r = recs[0]; if (!r) return '';
-      const L = new Map(B.show.map(x => [String(x.fl || x.q), [x.k, lbLnTxt(x)]])), m = lbJumpMem.get(key);
+      const L = new Map(B.show.map(x => [String(x.fl || x.q), [x.k, lbLnTxt(x), lbQn(x)]])), on = new Set(B.show.map(x => x.k)), m = lbJumpMem.get(key);
       if (!m || +r.at > m.at) {
         let j = null, t = 0;
-        if (m && m.L.size) { const mv = [], both = [...m.L].filter(([q]) => L.has(q)); for (const [q, [k, w]] of both) { const n = L.get(q); if (n[0] !== k && n[1] !== w) mv.push([w, n[1]]); }
+        if (m && m.L.size) { const mv = [], both = [...m.L].filter(([q]) => L.has(q)); for (const [q, [k, w]] of both) { const n = L.get(q); if (n[0] !== k && n[1] !== w && !on.has(k)) mv.push([w, n[1], n[2]]); } // (a line that is still on a card has not moved: the game's total has one a side)
           const o = recs.find(x => +x.at === m.at) || r.earlier?.find?.(x => +x.at === m.at) || null, ran = lbRan(o, r), min = sport === 'soccer' || sport === 'nhl' ? 1 : /^(mlb|ncaabb)$/.test(sport) ? 2 : 3, nm = x => (x?.live && !x.atHalf ? `${x.live.away}-${x.live.home}` : x?.atHalf ? 'halftime' : 'pre-game');
           j = { nm: r.atHalf ? 'Halftime reading' : r.live ? `Reading at ${r.live.away}-${r.live.home}` : 'New reading', n: both.length, mv, ran: ran != null && Math.abs(ran) >= min ? Math.round(ran) : 0, o: nm(o) }; t = now; }
         lbJumpMem.delete(key); lbJumpMem.set(key, { at: +r.at, L, j, t }); if (lbJumpMem.size > 8) lbJumpMem.delete(lbJumpMem.keys().next().value);
       } else m.L = L;
       const z = lbJumpMem.get(key), j = z.j; if (!j || !j.n || now - z.t > LB_JUMP_MS) return '';
-      const mv = j.mv.slice(0, 3).map(([a, b]) => `${esc(a)} → ${esc(b)}`).join(', ');
+      const mv = j.mv.slice(0, 3).map(([a, b, n]) => `${n ? `${esc(n)} ` : ''}${esc(a)} → ${esc(b)}`).join(', ');
       return `<div class="dim small msg lbjump">${esc(j.nm)}: ${j.mv.length ? `${j.mv.length} of ${j.n} lines moved: ${mv}${j.mv.length > 3 ? ` and ${j.mv.length - 3} more` : ''}` : `all ${j.n} lines kept`}${j.ran ? `. The game ran ${Math.abs(j.ran)} ${j.ran > 0 ? 'over' : 'under'} the ${esc(j.o)} reading` : ''}.</div>`;
     } catch { return ''; }
   }
