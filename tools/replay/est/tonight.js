@@ -1,4 +1,4 @@
-// tools/replay/est/tonight.js — (1.87.0) the projection before a game (the script's sxVrOf: what a player should get tonight, times what comes of it) against the estimate it took the place of
+// tools/replay/est/tonight.js — (1.84.8) the projection before a game (the script's sxVrOf: what a player should get tonight, times what comes of it) against the estimate it took the place of
 // (sxEBase), on the same finished games, each from the games before it alone. By class, set before anything was looked at: the same role, a role up or down, a teammate out.
 //   WORK=/path/outside node tools/replay/est/tonight.js --sport=nba [old|new] [out|rows|st] [--stats=pts,reb] [--file=another copy of the script]
 // out: who sits out is known (what Real's injury notes say before a game); rows: only who missed the side's last game is; st: who starts is known too (soccer's elevens). It reads what fetch.js left there (the bulk lists of players' lines).

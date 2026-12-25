@@ -9,7 +9,7 @@ that number is worth: each finished game of a player's, against what the script 
 | `fetch.js <sport> <from> <to> <days a read>` | every player's box lines, from Real's bulk list (`/explore/sport/{s}/playerboxscores/top`, `limit=3000`). Signed out, GET only, one at a time, 1.8 s apart, stopped for good by a 403 or a 429, 130 reads at most (`--max=`); `--dry` lists them. Needs playwright. |
 | `pack.js <sport>` | those rows as each player's games, every number by the script's own `sxStatsAll` / `sxValP`. |
 | `score.js [old\|new]` | the estimate scored (`sxEBase`, `sxEMid`, `sxEOver`; `--file=` another copy of the script), about 6 seconds. `score.js usual --sport=nba` prints the sport's row of `SX_EK` from the older part. |
-| `tonight.js --sport=nba [old\|new] [out\|rows\|st]` | (1.87.0) the projection before a game (`sxVrOf`: what a player should get tonight, times what comes of it) against that estimate, on the same games, by class. From `fetch.js`'s answers alone, a few seconds. |
+| `tonight.js --sport=nba [old\|new] [out\|rows\|st]` | (1.84.8) the projection before a game (`sxVrOf`: what a player should get tonight, times what comes of it) against that estimate, on the same games, by class. From `fetch.js`'s answers alone, a few seconds. |
 
 ## What came out (Dec 24 2026: 118 GETs, games up to Dec 23; the constants chosen on the older part, the newest scored once)
 
@@ -47,7 +47,7 @@ So a lean is said from 55 % up, and under that the number is "on the line". When
 - Last season's games are worth about 6 of this one's: 10 % off the miss before a first game, 6.6 % after one or two, 2.3 % after three to five.
 - A part of a game was tested on basketball points alone (our line gone over 46–62 % of the time, the average's about 42 %), college by its own two leagues with the NBA's and the WNBA's constants (1,290 games: a lean of 55–65 came in 59 % and 63 %). Stretches by the clock, tennis, golf and fights: not tested. These, the sides and the filters were looked at with one-off scripts that are not kept here.
 
-## The projection from tonight's surroundings (1.87.0, Dec 25 2026)
+## The projection from tonight's surroundings (1.84.8, Dec 25 2026)
 The line of our own stands on the estimate above, as before. A player's **projection** no longer does: it is what they should get tonight (minutes, throws, carries, targets) times what comes of one, both learnt from their newest games most, moved by who is out, by what the
 other side allows, and in hockey, soccer and football by the margin to expect. Every constant was chosen on the older part; the classes were set before anything was looked at; the newest part was scored once, on the frozen build. Change of the miss, who sits out known, and how often a lean of 55 % and more came in:
 
