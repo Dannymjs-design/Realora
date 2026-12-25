@@ -97,10 +97,10 @@ if (B) {
     }
   }
   T(`3. (guard) the whole game — totals, spreads, the moneyline, a team's total — on ${grid.length} basketball states: 1.70.10's to the last digit`, () => [!bad.length && grid.length > 100, bad.slice(0, 5)]);
-  const bad2 = [], SN = L1(require('./_soc').noSoc(SRC)); // (soccer's own clock aside)
+  const bad2 = [], SN = L1(require('./_fbc').noFb(require('./_soc').noSoc(SRC))); // (soccer's and football's own clocks aside)
   for (const [sp, part, g] of [['nfl', '1st Half', live('nfl', { period: 2, timeRemainingMinutes: 6, awayTeamScore: 7, homeTeamScore: 3 })], ['ncaaf', '4th Quarter', live('ncaaf', { period: 3, timeRemainingMinutes: 2, awayTeamScore: 14, homeTeamScore: 17 })], ['nhl', '2nd Period', live('nhl', { period: 1, timeRemainingMinutes: 8, awayTeamScore: 1, homeTeamScore: 0 })], ['soccer', '1st Half', live('soccer', { period: 1, timeRemainingMinutes: 30 })]]) {
     const pts = sp === 'nhl' || sp === 'soccer' ? [1.3, 1.6] : [21, 24];
-    for (const t of [{ market: `${part} Total`, pick: 'Over 1.5' }, { market: `${part} Spread`, pick: 'DET -0.5', team: 'DET' }, { market: `${part} DET Team Total`, pick: 'Over 0.5', team: 'DET' }]) { const p1 = price(sp === 'soccer' ? SN : S, t, sp, g, pts), p0 = price(B, t, sp, g, pts); if (p1 !== p0 || p1 == null) bad2.push([sp, t.market, p1, p0]); }
+    for (const t of [{ market: `${part} Total`, pick: 'Over 1.5' }, { market: `${part} Spread`, pick: 'DET -0.5', team: 'DET' }, { market: `${part} DET Team Total`, pick: 'Over 0.5', team: 'DET' }]) { const p1 = price(sp === 'nhl' ? S : SN, t, sp, g, pts), p0 = price(B, t, sp, g, pts); if (p1 !== p0 || p1 == null) bad2.push([sp, t.market, p1, p0]); }
   }
   T('3. (guard) the NFL\'s, college football\'s, the NHL\'s and soccer\'s part prices: 1.70.10\'s to the last digit', () => [!bad2.length, bad2]);
 } else noHistory(check, BASE_REF, 'the part and whole-game prices against 1.70.10');

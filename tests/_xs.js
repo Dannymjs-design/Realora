@@ -5,8 +5,32 @@
 const XS_LINE = '  function marSpreadK(sport, fLeft, ot = false) {';
 const XS_PART = "const marW = !win || win.what === 'rest of the game' || (toEnd && !before);";
 const XS_OWN = '  function marOwn(sport, r) {';
-const noMarK = src => {
+// (the remaster) Basketball's own widths from the tip on — the margin's, the total's and a side's (marCome, totSpreadK), and the leagues' own
+// averages (TYPICAL_TOTAL: the WNBA, men's college) — go off with it: what they do is tests/hoops_width_unit.js's.
+const HW = [['  function marSpreadK(sport, fLeft, ot = false, who = null, pre = false) {', ' return 1;'], ['  function totSpreadK(sport, which, fLeft, ot = false, who = null, pre = false) {', ' return 1;'], ['  function ownK(sport, which, r, pre = false) {', ' return r;']];
+const HW_LV = [['nba: 228, wnba: 174, ncaam: 150,', 'nba: 228, wnba: 165, ncaam: 145,'], ['wnba: { r: 0.97 * 165 / 174,', 'wnba: { r: 0.97,'], ['ncaam: { r: 1.14 * 145 / 150,', 'ncaam: { r: 1.14,']];
+/** 1.79.0's own factor back in its place (the period picks' ratios, in play alone), the rest of the remaster's widths out: what
+ *  tests/v1790xs_unit.js checks is where that factor is read, whatever its figures. */
+const XS_WAS = `
+    if (pre) return 1;
+    const M = HOOPS.has(sport) && PRD[sport] ? PRD[sport].r.M : null, L = +fLeft;
+    if (!M || ot || !(L > 0) || !(L < 1)) return 1;
+    const h2 = +M.H2, q4 = +M.Q4 > 0 ? +M.Q4 : h2, secs = L * REG_PERIODS[sport] * PERIOD_MIN[sport] * 60;
+    const r = L >= 0.5 ? h2 : L <= 0.25 ? q4 : q4 + ((h2 - q4) * (L - 0.25)) / 0.25, late = Math.max(0, Math.min(1, (secs - MAR_FADE[1]) / (MAR_FADE[0] - MAR_FADE[1])));
+    return Math.min(marOwn(sport, 1 + (r - 1) * late), 1 / Math.sqrt(L));`;
+const xsAsWas = src => { if (!src.includes('  const MAR_W = {')) return src; let s = noHoopsW(noNhlT(src)); for (const [a, b] of [[`${HW[0][0]} return 1;`, `${HW[0][0]} { ${XS_WAS} }`], [`${HW[2][0]} return r;`, `${HW[2][0]} if (which !== 'mar') return r;`]]) { if (s.split(a).length !== 2) throw new Error(`not written the way tests/_xs.js reads it: ${a.trim()}`); s = s.replace(a, () => b); } return s; };
+const noHoopsW = src => {
+  if (!src.includes('  const MAR_W = {')) return src;
+  for (const [l, x] of [...HW.map(([l, r]) => [l, l + r]), ...HW_LV]) { if (HW_LV.some(z => z[0] === l) && !src.includes(l) && src.includes(x)) continue; if (src.split(l).length !== 2) throw new Error(`not written the way tests/_xs.js reads it: ${l.trim()}`); src = src.replace(l, () => x); }
+  return src;
+};
+// (the remaster) Hockey's totals spread as they do (nhlTight in the state walk: tests/nhl_width_unit.js) go off with it too.
+const NT_LINE = '  function nhlTight(J) {';
+const noNhlT = src => { if (!src.includes('  const NHL_TIGHT = ')) return src; if (src.split(NT_LINE).length !== 2) throw new Error(`not written the way tests/_xs.js reads it: ${NT_LINE.trim()}`); return src.replace(NT_LINE, `${NT_LINE} return J;`); };
+const noMarK = src0 => {
+  const src = noNhlT(src0);
   if (!/function marSpreadK\(/.test(src)) return src;
+  if (src.includes('  const MAR_W = {')) { if (src.split(XS_PART).length !== 2) throw new Error(`not written the way tests/_xs.js reads it: ${XS_PART}`); return noHoopsW(src).replace(XS_PART, "const marW = !win || win.what === 'rest of the game';"); }
   for (const l of [XS_LINE, XS_PART, XS_OWN]) if (src.split(l).length !== 2) throw new Error(`not written the way tests/_xs.js reads it: ${l.trim()}`);
   return src.replace(XS_LINE, `${XS_LINE} return 1;`).replace(XS_PART, "const marW = !win || win.what === 'rest of the game';").replace(XS_OWN, `${XS_OWN} return r;`);
 };
@@ -19,4 +43,4 @@ const noOtRamp = src => {
   for (const l of [RAMP_LINE, TAIL_LINE]) if (src.split(l).length !== 2) throw new Error(`not written the way tests/_xs.js reads it: ${l.trim()}`);
   return src.replace(RAMP_LINE, `${RAMP_LINE} return f <= OT_LATE ? 1 : 0;`).replace(TAIL_LINE, '    const LVL_TAIL = 9, LVL_NEAR = 0;');
 };
-module.exports = { noOtRamp, noMarK, XS_LINE, XS_PART, XS_OWN };
+module.exports = { noOtRamp, noMarK, noHoopsW, noNhlT, xsAsWas, XS_LINE, XS_PART, XS_OWN };

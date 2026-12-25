@@ -156,3 +156,28 @@ where it is worst isn't better. **Late:** over 1.70.12's moves that hold, how ma
 going; one that moves less, or leaves out the jumps that come back, is not late. A sport with nothing priced is said, and never exits 0.
 A kind of number with no spread in the results' own sigma (soccer's corners and shots on target: the tuning games have none) is left out of both arms and said.
 The sizes are chosen by `gate_sim.js` on TUNE and frozen with the text of the holdout, before a fresh game is scored; they are not moved afterwards.
+
+## What a chance was worth: the price tape (the remaster)
+
+`run3.js --series=30 --tape` keeps, for every 30 seconds of a finished game, the panel's own chance for a ladder of lines round the projected
+total and margin (`series.ch`). `tape.js` reads it. A change of a model is judged by these pages, not by one number:
+
+```bash
+export WORK=/path/to/replay-data
+for f in base build; do
+  node tools/replay/run3.js --sport=nfl --set=tune --file=$WORK/$f.js --step=600 --pstep=600 --noprops --noteam --series=30 --tape --jobs=3 --out=$WORK/res/nfl_$f.json
+done
+node tools/replay/tape.js gate nfl $WORK/res/nfl_base.json $WORK/res/nfl_build.json
+```
+
+| page | what it says |
+|---|---|
+| `said <sport> <tape>` | what we said at 60–70, 70–85, 85–95 and 95+ and how often it came, by the part of the game; how often the likely range held the final; the slope (1 is right, under 1 too sure). |
+| `pair <sport> <base> <build>` | two builds on the same games and moments: the likelihood of the final and the Brier of every line (thousandths, minus is better), the older and the newer half apart, and the bias of each. |
+| `rival <sport> <tape>` | our price against the plain rival: the score now and the number from before the game over the minutes left. A live term stays only where the build beats the rival with it. |
+| `lines <sport> <tape>` | the line named at the bar: how often it changes a game, how long one stands, how often the first one came. |
+| `gate <sport> <base> <build>` | `pair`, then `said` at 70–85 and 85–95 and `lines` for both. |
+
+A game counts once in every cell whatever its number of moments, and ± is 90 % by game. Tune on the older games, look at the newer ones once,
+and show a second source that shares no games with the first where there is one. `tests/v1850_tape_unit.js` holds the reader on made-up games
+whose answers are known: a price that is right, one that is too sure, one that is moved.
