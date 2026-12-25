@@ -61768,6 +61768,8 @@ Answer with the JSON object described by the response format.`;
       return !z || !z.put.length ? same : { rows: rows.flatMap((x, i) => (z.put[i] === undefined ? [x] : z.put[i] ? [z.put[i]] : [])), shut: z.shut };
     } catch (e) { noteOnce('The second panel\'s named lines could not be worked out', errLine(e)); return same; }
   }
+  /** A row's own words there as the list has them (1.84.37): what a score is still expected to add in whole points, goals and runs in halves; no long dash. */
+  const d2Say = x => { const sp = x.rec?.sport || cur.sport, t = String(x.st.txt).replace(/ — /g, ', '); return x.isProp || isTeamStatMarket(String(x.t.market || ''), sp) ? t : t.replace(/(expected ~)(\d+\.\d)(?= more)/g, (m, a, v) => a + lkWh(v, sp)); };
   function d2Html() { sxWays.b.clear(); sxWayIn = 'b'; try { return d2Html0(); } finally { sxWayIn = 'a'; } } // (1.74.0, #74: its names are taps — each draw's own)
   function d2Html0() {
     const key = d2S.key, tab = d2S.tab === 'props' ? 'props' : 'team', D = d2Data(key), rec = latestRec(D.preds), g = D.game, sp = key.split(':')[0];
@@ -61787,7 +61789,7 @@ Answer with the JSON object described by the response format.`;
       const val = x => (x.nl ? x.pct : x.st ? (x.st.done ? (x.st.done === 'won' ? 200 : x.st.done === 'lost' ? -1 : 100) : Math.round(x.st.p * 100)) : shownConf(x.t));
       rows.sort((a, b) => val(b) - val(a));
       body = rows.length ? rows.map(x => {
-        const txt = ky(shownOwn(x.t, x.isProp, x.rec), x.rec), c = shownConf(x.t), st = x.st;
+        const txt = ky(shownOwn(x.t, x.isProp, x.rec), x.rec), c = shownConf(x.t), st = x.st && x.st.txt ? { ...x.st, txt: d2Say(x) } : x.st;
         const now = x.nl ? x.pct : st && !st.done ? Math.max(1, Math.min(99, Math.round(st.p * 100))) : null;
         const mark = st && st.done ? `<span class="d2m ${st.done === 'won' ? 's-won' : st.done === 'lost' ? 's-lost' : ''}">${st.done === 'won' ? '✓' : st.done === 'lost' ? '✗' : '='}</span>` : '';
         const pct = now != null ? `<span class="conf ${confClass(now)}" title="Its chance now (${x.nl ? `named at ${x.nl.c}` : `read at ${c}`}%)">${now}%</span>` : `<span class="conf ${confClass(c)}" title="As read"${g && (isLive(g) || playedOut(g)) ? ' data-was' : ''}>${c}%</span>`;
