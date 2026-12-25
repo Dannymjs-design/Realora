@@ -3492,6 +3492,8 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
   - **Not better, so left as they were** (`SX_VRX`): NFL passing touchdowns, quarterback rushing yards; NHL goals; soccer goals, assists, xG, touches; some college basketball counts. Unchanged: baseball, tennis, golf, UFC, goalies, keepers, kickers, defenders, sides, yes / no. Rest, back to back and home did not earn a place.
   - **Limits.** A player whose role hasn't changed gains 0 to 2 %: most of a miss is the night itself. Basketball's gain needs Real's injury notes (0.3 % without). About six weeks of evenings held give the table's figures, three weeks half of them. College basketball uses the NBA's and WNBA's constants. Bowls are too few to judge. The words "said 80 of 100, came in 79" in play were measured on the old starting number.
   - `tools/replay/est/tonight.js` makes most figures again (not college); `score.js` ignored its `--file=`, it listens now.
+- **1.84.9 — in play, the rest of a game counts tonight's minutes once** (found measuring the joined build, Dec 25 2026)
+  - Since 1.84.8 a basketball or soccer number from before the game is made for tonight's expected minutes, but in play the rest was still spread over the season's: a player given more minutes tonight had them counted twice. A usual substitute who starts had twice too much still to come in the second half (a made-up case: 38 passes, now 18). One line in `sxEstNow`. A player on the usual minutes hardly moves: over all games NBA points go from 2.87 to 2.85 off, rebounds 1.12 to 1.11.
 
 ## Tests by version
 
@@ -4061,3 +4063,4 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
 - **1.84.6** — `v186_sx_now_unit.js` (33 checks; 26 of the 31 it then had wrong on the script before): every stat, period and stretch in six sports, each filter, and the reads counted over five minutes; `v186_insight_unit` 8o (the clock of a game not open on Real).
 - **1.84.7** — `tests/v187_live_proj_unit.js` (34 checks, all but its two guards wrong on 1.84.6): the clock, each sport's rest, who is off, how sure, and the row, the table, the page and the saved line at one number on made-up evenings of five sports, also after the page has read a newer box than the row had. Moved: `v185_home_proj_unit` 5a, `v185_home_table_unit` 6f (a row in play stood at the number from before the game), `v186_home_cards_unit` 3e ("on track for", as everywhere; it said "on path to").
 - **1.84.8** — `v187_est_unit.js` (22 checks, 18 wrong on 1.84.6): the factors one by one, the words, soccer's reads counted, and our own line against `c8eaaba`.
+- **1.84.9** — `v1849_mins_unit.js` (4 checks, 3 wrong on 1.84.8).
