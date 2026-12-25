@@ -37696,7 +37696,7 @@ Answer with the JSON object described by the response format.`;
    *  · kept: whatever the number does. Its chance now is on its row, with when it was named and at what.
    *  · closed: broken — its own chance under NL's floor —; as good as in — a total at NL's top —; or settled by the score. Then no new line
    *    until the next period or NL.pause of play, whichever comes first (baseball: the next inning), and only then the next one.
-   *  · a new reading: a line at the bar stays, whatever the reading would have named itself ("also", on the card). Under the bar, or closed, the
+   *  · a new reading: a line at the bar, or less than 5 under it, stays, whatever the reading would have named itself. Further under, or closed, the
    *    reading's own line at the bar takes its place at once, and the row says which line it was (his 1.58.3: "it did the switching part right").
    *  · the spread's side is the reading's (none: the side on track to lead) for the whole game. The other side comes only with a newer
    *    reading's own pick on it that passes the no-chasing rule (FLIP_MIN, 65%, and never one flipCheck holds back) and is likelier.
@@ -37712,6 +37712,7 @@ Answer with the JSON object described by the response format.`;
     T: { room: 3, floor: 50, top: 97 },   // a total
     S: { room: 5, floor: 45, top: null }, // a spread
     pause: 300,                           // seconds of play with no new line after one has closed
+    give: 5,                              // points under the bar from which a new reading's own line takes a line's place
   };
   const NL_KEY = 'linecalls', NL_GAMES = 12, NL_LIFE = 2 * 864e5;
   const NL_BROKE = 1, NL_IN = 2, NL_WON = 3, NL_LOST = 4; // why a call closed (e.w)
@@ -37786,7 +37787,7 @@ Answer with the JSON object described by the response format.`;
       //  first line with room, or the reading's own at the bar where that stands nearer than it)
       const pick = (L, C, R, B, pc, f) => { let z = null; for (const t of L) { const p = pc(t); if (p == null) continue; if (R.top != null && p >= R.top) { if (!C && t.c >= B) z = z || { ...t, x: x0 }; continue; } if (!C && t.c >= B && p >= R.floor) return { ...t, x: x0 }; if (p >= B && (!C || !f || p <= f.c)) return { ...t, c: p, x: undefined }; } return f || z; }; // (z: the reading's own, as good as in by the time the panel first looked, with no other line to name: said so)
       // (a new reading's own line in the place of one under the bar, or of a closed one)
-      const take = (L, C, p, R, B, pc) => { if (!C.e && !(p < B)) return null; for (const t of L) { const q = pc(t); if (q != null && q >= B && !(R.top != null && q >= R.top)) return { ...t, c: q, x: undefined }; } return null; };
+      const take = (L, C, p, R, B, pc) => { if (!C.e && !(p < B - NL.give)) return null; for (const t of L) { const q = pc(t); if (q != null && q >= B && !(R.top != null && q >= R.top)) return { ...t, c: q, x: undefined }; } return null; };
       const say = f => (f ? { k: f.k, c: Math.round(f.c), ...(f.x !== undefined ? { x: f.x } : {}), ...(f.d != null ? { d: f.d } : {}) } : null);
       if (T) for (const [q, side] of [['U', 'Under'], ['O', 'Over']]) {
         const pcL = L => T.one(side, L - 0.5).pc;
