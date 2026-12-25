@@ -13902,9 +13902,8 @@ Answer with the JSON object described by the response format.`;
     if (partMk(market, sport)) return null; // the logs hold whole games only
     const L = lineIn(shown);
     if (!Number.isFinite(L)) return null;
-    let n = 0, w = 0; const has = (b, l) => (b?.statValues || []).some(q => q && q.label === l), ip = b => has(b, 'ip'), bats = (logs || []).some(b => has(b, 'h/ab'));
-    if (bats && /strikeouts?/i.test(String(market || '')) && logs.some(ip)) logs = logs.filter(b => ip(b) === L >= 3); // (NEXT, O: one who throws and hits — a line of 3 or more is the strikeouts he throws, of the days he did)
-    for (const b of logs || []) { const v = propSeen(b, market, bats); if (v == null) continue; n++; if (over ? v > L : v < L) w++; }
+    let n = 0, w = 0;
+    for (const b of logs || []) { const v = propValue(b, market); if (v == null) continue; n++; if (over ? v > L : v < L) w++; }
     return n >= 3 ? `${w}/${n}` : null;
   }
   /** Every prop's hit rate (and its alt line's) recounted from Real's own game logs, so it always says how often THE PICK won —
@@ -20786,16 +20785,6 @@ Answer with the JSON object described by the response format.`;
     }
     return null;
   }
-  /** NEXT (O, #15 / #16 / #40) — a baseball player's number for his hit rate and for a card while the game is on (never the final's mark, a reading's own moment, a projection or anything told to Claude: those read propValue, as they did). A row of a day he threw
-   *  holds two lines: what he threw first (ip h r er k bb hr …), then h/ab and what he hit, rbi and hr only where he had one — so the homer he gave up read as his own, and the other side's runs as his. A market of what he hit reads from h/ab on (runs, walks and
-   *  total bases aren't there: unread); one of what he threw stops there. With no h/ab the row says nothing of his bat: unread for one who hits on other days (`bats`), a pitcher's as before. And a college batter's total bases, extra-base hits and steals are a 0 in
-   *  every row of Real's, whatever he hit: no column, so nothing is counted from them — not followed. */
-  const BB_THROWN = /strikeouts?|\bk'?s?\b|walks?|outs recorded|pitching outs|pitche?s?\b|pitching|allowed|earned|thrown|innings/i, BB_EMPTY = /^(?:tb|xbh|sb|lob)$/;
-  function propSeen(b, market, bats = false) {
-    const L = (b && b.statValues) || [], at = l => L.findIndex(q => q && q.label === l), cut = sv => propValue({ ...b, statValues: sv }, market);
-    if (at('ip') >= 0) { const i = at('h/ab'); if (BB_THROWN.test(String(market || ''))) return i < 0 ? propValue(b, market) : cut(L.slice(0, i)); if (i < 0) return bats ? null : propValue(b, market); return cut([{ label: 'rbi', value: 0 }, { label: 'hr', value: 0 }, ...L.slice(i)]); }
-    return b && b.sport === 'ncaabb' && at('h/ab') >= 0 ? cut(L.filter(q => !(q && BB_EMPTY.test(q.label)))) : propValue(b, market);
-  }
   // Points per scoring play in the low-scoring sports, so what's left is counted in touchdowns, field goals, goals and runs — not
   // as a smooth bell curve, which would give a touchdown in the last 9 seconds far too good a chance.
   const EVENT_PTS = { nfl: [[7, 0.5125], [3, 0.4015], [6, 0.0525], [8, 0.0265], [2, 0.007]], nhl: [[1, 1]], soccer: [[1, 1]], mlb: [[1, 0.55], [2, 0.25], [3, 0.12], [4, 0.08]] };
@@ -21802,7 +21791,6 @@ Answer with the JSON object described by the response format.`;
   const untrackedLive = (t, sport) => (sport === 'soccer' && /\b(penalt(?:y|ies)|pks?|spot[- ]kicks?)\b/i.test(`${t?.market || ''} ${t?.pick || ''} ${t?.alt_pick || ''}`))
     || (sport === 'nhl' && /\bempty[- ]?net(?:ter)?s?\b|\bEN ?goals?\b/i.test(`${t?.market || ''} ${t?.pick || ''} ${t?.alt_pick || ''}`)) // (NYR @ NJD: "Empty Net Goal Scored" — no box counts them, only the plays' tags: the review's, never "a pick the tracker can't read")
     || (sport === 'nhl' && !t?.player && /\bshort[- ]?handed\b|\bshg\b/i.test(`${t?.market || ''} ${t?.pick || ''} ${t?.alt_pick || ''}`)) // (1.69.0 (d): a short-handed goal — Real's team box has no column for it, only the plays' tags: the review's)
-    || (sport === 'ncaabb' && !!t?.player && /total bases|extra[- ]?base|stolen bases?|\bsteals?\b/i.test(t.market || '')) // (NEXT, O: Real's rows of college batters hold a 0 there whatever they hit — propSeen: not followed)
     || (!t?.player && minWin(partSay(t?.market || '', sport).toLowerCase(), sport)) // (1.84.0: "Last 5 Minutes Spread" — a stretch no box or row of Real's splits: the review's)
     || (!!t?.player && partMk(t.market, sport) && !/rest[\s-]+of|remaining|from[\s-]+now/i.test(String(t.market || ''))); // (1.53: a player's part-of-game line is followed only with Real's box at that part's break — not a pick the tracker can't read)
   /** 1.64.5 (NYR @ NJD) — an NHL final the shoot-out decided: Real's period name says so, a regular-season game reached a 5th period, or
@@ -26200,7 +26188,6 @@ Answer with the JSON object described by the response format.`;
       if (!settled && !o.noEn && !o.noNote && !o.noCs && !(nhlMute > 0)) { try { csPf = csPlayer(t.player, rec, game); } catch { csPf = null; } } // (1.66.0 (d): what 2+ people in the chat say of him — hurt, to the locker room, out — his rest cut, Real's injury list first)
       const benchF = (sq === 'bench' && !settled ? benchShare(fNow * (regMin || 90), t.player, rec) : 1) * (csPf && !csPf.off ? csPf.f : 1) * (B.cs && B.cs.kn ? B.cs.kn.f : 1), benchTxt = sq === 'bench' && !settled ? ' · on the bench' : '';
       let cur0 = propValue(bx, t.market);
-      if (cur0 != null && !settled && !oQ && !game.kickoff && game.fracKnown !== 1 && (sport === 'mlb' || sport === 'ncaabb')) { const v = propSeen(bx, t.market); if (v == null) return null; if (!restOf && !partMk(t.market, sport)) cur0 = v; } // (NEXT, O: in play — a column Real never fills isn't followed; what he hit, never what he gave up)
       if (cur0 == null && (!bx || !(bx.statValues || []).length) && (box || []).length >= 4 && PROP_STATS.some(([re]) => re.test(String(t.market || '')))) cur0 = 0; // not in the box yet (or an empty line) — he hasn't come on
       if (cur0 == null && (game.kickoff || game.fracKnown === 1) && PROP_STATS.some(([re]) => re.test(String(t.market || '')))) cur0 = 0; // a pre-game reading's moment
       if (cur0 == null && bx && fNow >= 0.995 && !restOf && COUNT_STAT.re.test(String(t.market || '')) && propCols(bx, t.market)) cur0 = 0; // (1.62.2, the v1.62.1 report: nhl "Hits (own line)" at 20:00 of the 1st — his row there, its counts blank: nothing has been played yet, so none)
@@ -48385,7 +48372,7 @@ Answer with the JSON object described by the response format.`;
     }
     // a fighter: Real's own career numbers beside what the fights it lists say
     const r0 = !flt && ent.card && ent.card.rec, how = (g, re) => !g.dist && re.test(String(g.wl === 'L' ? g.ow || '' : (g.sv.find(x => x[0] === 'RES') || [])[1] || '')), w = G.filter(g => g.wl === 'W'), l = G.filter(g => g.wl === 'L'), n = (t, L1, f, st, more) => { const k = L1.filter(f).length; return k || !more ? { l: t, v: String(k), sub: `of ${L1.length}`, ...(st ? { go: { st } } : {}), ...(more ? { more: 1 } : {}) } : null; }, lst = ent.card && ent.card.listed, tot = r0 ? String(r0).split('-').reduce((a, x) => a + (parseInt(x, 10) || 0), 0) : 0;
-    put('sum', title, [r0 ? { l: 'Won–lost', v: String(r0), sub: tot > lst ? (sxUfN(ent.card) ? `the newest ${lst} counted here` : `Real lists ${lst} of them`) : '' } : rec('Won–lost', G), ...part(L.sum)]); { const p = sxPathUfB(String(sel.id)), gt = sxPfGet(tap, 'tda', [['td', p, held => (held ? sxHeld(p) : sxGet(p, j => sxStretchParse(j, 'ufc'), SX_OLD))]]), h = gt.v.get('td'), B = (h && h.by ? (flt ? G.map(g => [g.gid, h.by[g.gid]]) : Object.entries(h.by)) : []).filter(x => Array.isArray(x[1])).map(([gid, sv]) => ({ gid, sv })), tk = () => { const r = B.length ? sxPfRow(D.tda, { ...X, G: B, R: B, si: null }, 0) : null; return r && { ...r, sub: `${r.sub}, in ${many(B.length)}` }; };
+    put('sum', title, [r0 ? { l: 'Won–lost', v: String(r0), sub: tot > lst ? (sxUfN(ent.card) ? 'whole career' : `Real lists ${lst} of them`) : '' } : rec('Won–lost', G), ...part(L.sum)]); { const p = sxPathUfB(String(sel.id)), gt = sxPfGet(tap, 'tda', [['td', p, held => (held ? sxHeld(p) : sxGet(p, j => sxStretchParse(j, 'ufc'), SX_OLD))]]), h = gt.v.get('td'), B = (h && h.by ? (flt ? G.map(g => [g.gid, h.by[g.gid]]) : Object.entries(h.by)) : []).filter(x => Array.isArray(x[1])).map(([gid, sv]) => ({ gid, sv })), tk = () => { const r = B.length ? sxPfRow(D.tda, { ...X, G: B, R: B, si: null }, 0) : null; return r && { ...r, sub: `${r.sub}, in ${many(B.length)}` }; };
       for (const [i, t, s] of L.x) put(i, t, s.split('|').flatMap((a, j) => a.trim().split(/\s+/).filter(Boolean).map(k => (k === 'tda' ? tk() : sxPfRow(D[k], X, j)))), i === 'sk' && L.x.some(x => /\btda\b/.test(x[2])) ? (z => (h ? undefined : z))(sxPfAsk(gt, 'tda', 'Count the takedowns that work')) : undefined); } // (on his tap, as everything this page reads: the boxes of all his fights in one answer, kept six hours)
     const ds = G.filter(g => g.dist != null), rd = G.map(g => g.rds).filter(x => x != null && Number.isFinite(+x)); put('how', 'How the fights end', [...(w.length ? [n('Won by KO', w, g => how(g, /ko/i), 'ko'), n('Won by sub', w, g => how(g, /sub/i), 'sub'), n('Won by decision', w, g => !!g.dist, 'dec')] : []), ...(l.length ? [n('Lost by KO', l, g => how(g, /ko/i), null, 1), n('Lost by sub', l, g => how(g, /sub/i), null, 1), n('Lost by decision', l, g => !!g.dist, null, 1)] : []), ds.length ? { l: 'Full distance', v: `${ds.filter(g => g.dist).length} of ${ds.length}`, sub: '', go: { st: 'dist' } } : null, rd.length ? { l: 'Rounds a fight', v: sxPfT(rd.reduce((a, x) => a + +x, 0) / rd.length), sub: '', go: { st: 'rds' }, ...(rd.length < G.length ? { n: rd.length } : {}) } : null, run('Won in a row', g => (g.wl ? g.wl === 'W' : null))], tot > lst || flt ? { note: flt || !sxUfN(ent.card) ? `Of the ${many(G.length)} ${flt ? 'shown' : 'Real lists'}` : `Of his newest ${many(G.length)}` } : {});
     put('last', 'Last fights', G.slice(0, 10).map((g, i) => { const v = k => String((g.sv.find(x => x[0] === k) || [])[1] || ''), c = [g.wl || 'NC', (g.wl === 'L' ? g.ow : v('RES')) || '–', v('RDS') ? `R${v('RDS')}${v('TIME') ? ` ${v('TIME')}` : ''}` : '–']; return { l: g.opp || g.on, v: c.join(' · '), sub: `${g.d}${g.y ? `/${String(g.y).slice(-2)}` : ''}`, c, go: { gid: g.gid }, ...(i > 4 ? { more: 1 } : {}) }; }), { cols: ['RESULT', 'HOW', 'ROUND'] });
