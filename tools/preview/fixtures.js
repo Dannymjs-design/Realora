@@ -534,7 +534,7 @@ function deepOwn(fx, p, q) {
 /** a deep player's card, and his season's game log (limit= asked: the explorer's read — the briefing's own read stays as it was) */
 function deepCard(fx, p) {
   const t = [fx.a, fx.h].find(x => x.id === p.teamId);
-  return { player: { id: p.id, firstName: p.firstName, lastName: p.lastName, position: p.position, teamId: p.teamId, injuryStatus: p.injuryStatus || null, rankings: { primaryRanking: p.primaryRanking } }, team: T3(t), seasonInfo: [{ id: 2026 }, { id: 2025 }, ...(fx.old ? [{ id: 2024 }] : [])], currentSeason: 2026 };
+  return { player: { id: p.id, firstName: p.firstName, lastName: p.lastName, position: p.position, teamId: p.teamId, injuryStatus: p.injuryStatus || null, rankings: { primaryRanking: p.primaryRanking } }, team: T3(t), seasonInfo: fx.old && /^(?:nba|nhl)$/.test(fx.sport) ? [2026, 2025, 2024].map(id => ({ id, label: `${id}-${String(id + 1).slice(2)}` })) /* (Real's own names) */ : [{ id: 2026 }, { id: 2025 }, ...(fx.old ? [{ id: 2024 }] : [])], currentSeason: 2026 };
 }
 function deepLog(fx, p, season) {
   const t = [fx.a, fx.h].find(x => x.id === p.teamId), last = deepAge(season), rows = [];
