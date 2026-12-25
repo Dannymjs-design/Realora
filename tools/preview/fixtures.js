@@ -78,7 +78,7 @@ function makePlayers(sport, team, side, rand) {
 /** One made-up game. o: { sport, id, away, home (team objects), T0 (its start, ms), seed } */
 function makeGame(o) {
   const S = SPORTS[o.sport], rand = rng(o.seed || o.id);
-  const fx = { sport: o.sport, id: o.id, a: o.away, h: o.home, T0: o.T0, S, phase: 'pre', seed: o.seed || o.id, deep: !!o.deep, ...(o.mls ? { mls: 1 } : {}), ...(o.clash ? { clash: 1 } : {}), ...(o.short ? { short: +o.short } : {}), ...(o.old ? { old: 1 } : {}) }; // (deep, 1.71.0: its sides' whole season — the stat explorer's preview)
+  const fx = { sport: o.sport, id: o.id, a: o.away, h: o.home, T0: o.T0, S, phase: 'pre', seed: o.seed || o.id, deep: !!o.deep, ...(o.mls ? { mls: 1 } : {}), ...(o.clash ? { clash: 1 } : {}), ...(o.short ? { short: +o.short } : {}), ...(o.old ? { old: 1 } : {}), ...(o.tg ? { tg: o.tg } : {}) }; // (deep, 1.71.0: its sides' whole season — the stat explorer's preview)
   fx.players = [...makePlayers(o.sport, o.away, 'a', rand), ...makePlayers(o.sport, o.home, 'h', rand)];
   fx.label = `${o.away.key} @ ${o.home.key}`;
   fx.live = o.live || S.live; fx.fin = o.fin || S.fin;
@@ -100,7 +100,7 @@ function playedShare(fx) {
 function gameOf(fx) {
   const S = fx.S, g = { id: fx.id, sport: fx.sport, season: 2026, awayTeamId: fx.a.id, homeTeamId: fx.h.id, awayTeam: { id: fx.a.id, key: fx.a.key, name: fx.a.name }, homeTeam: { id: fx.h.id, key: fx.h.key, name: fx.h.name },
     dateTime: new Date(fx.T0).toISOString(), day: new Date(fx.T0).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), overUnder: fx.sport === 'nba' ? 227.5 : fx.sport === 'nfl' ? 44.5 : undefined, pointSpread: fx.sport === 'nba' ? '-3.5' : undefined,
-    conference: fx.sport === 'soccer' ? 'Preview League' : null };
+    conference: fx.sport === 'soccer' ? 'Preview League' : null, ...(fx.tg ? fx.tg.g : {}) }; // (NEXT: tg — a game at a time of the season: g, Real's fields that say so (its kind of season, the week, both records); last, how many games last season holds; back, how many days further back it ended)
   if (fx.phase === 'pre') return { ...g, status: 'scheduled', isClosed: false, gameEndDateTime: null, period: null, periodName: '', timeRemainingMinutes: null, timeRemainingSeconds: 0, awayTeamScore: HOOP(fx.sport) ? 0 : null, homeTeamScore: HOOP(fx.sport) ? 0 : null };
   if (fx.phase === 'final') return { ...g, status: 'final', isClosed: true, gameEndDateTime: new Date(fx.T0 + (fx.sport === 'nfl' ? 200 : 140) * 60000).toISOString(), period: S.parts, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: fx.fin.a, homeTeamScore: fx.fin.h };
   const L = fx.live;
@@ -251,7 +251,7 @@ const DEEP_SC = { nba: [113, 12], ncaam: [74, 9], wnba: [82, 9], nhl: [3.1, 1.7]
 /** n units spread over k parts (seeded): → counts by part. */
 const spreadOver = (n, k, r, w) => { const out = new Array(k).fill(0); const W = w || out.map(() => 1), T = W.reduce((a, b) => a + b, 0); for (let i = 0; i < n; i++) { let x = r() * T, j = 0; while (j < k - 1 && x >= W[j]) { x -= W[j]; j++; } out[j]++; } return out; };
 /** a side's past games, this season (DEEP_N) or last (DEEP_LAST): Real's game objects, newest first */
-const deepN = (fx, last) => (fx.sport === 'nfl' ? (last ? 10 : 14) : last ? DEEP_LAST : fx.short || DEEP_N), deepGap = fx => (fx.sport === 'nfl' ? 7 : 2.6); // (1.71.3: football plays once a week)
+const deepN = (fx, last) => (fx.sport === 'nfl' ? (last ? (fx.tg && fx.tg.last) || 10 : 14) : last ? (fx.tg && fx.tg.last) || DEEP_LAST : fx.short || DEEP_N), deepGap = fx => (fx.sport === 'nfl' ? 7 : 2.6); // (1.71.3: football plays once a week)
 const deepPost = (fx, k) => k < DEEP_POST && (fx.sport === 'nba' || fx.sport === 'nhl'); // (1.73.0: last season's newest four are the playoffs, one side)
 /** (1.74.0) which of a deep NBA side's games this season went to overtime (never a meeting of tonight's two sides): three of 22, the score close, five minutes more, with Real's "OT" row, axis and word on the schedule */
 const deepOT = (fx, k, last) => (fx.sport === 'nba' && !last && k % 8 === 5 && !(k in DEEP_MEET)) || (fx.sport === 'nhl' && !last && k % 8 === 3);
@@ -272,7 +272,7 @@ function deepPast0(fx, team, last) {
   const other = team.id === fx.a.id ? fx.h : fx.a, opps = deepOpps(fx), [m, sd] = DEEP_SC[fx.sport] || [3, 1.5], S = fx.S, out = [];
   const sc = r => Math.max(0, Math.round(m + sd * (r() + r() + r() - 1.5) * 2));
   for (let k = 0; k < deepN(fx, last); k++) {
-    const dt = new Date(fx.T0 - (k + 1) * deepGap(fx) * 864e5 - (k % 3) * 3600e3 - last * 300 * 864e5);
+    const dt = new Date(fx.T0 - (k + 1) * deepGap(fx) * 864e5 - (k % 3) * 3600e3 - last * 300 * 864e5 - (last ? ((fx.tg && fx.tg.back) || 0) * 864e5 : 0));
     let id, home, us, them, opp; const ot = deepOT(fx, k, last), so = deepSO(fx, k, last);
     if (k in deepMeet(fx, last)) { // tonight's two sides met: one game, in both lists
       const j = deepMeet(fx, last)[k], r = rng(fx.id * 7 + j * 13 + 1); let hs = sc(r), as = sc(r); if (hs === as && fx.sport !== 'soccer') hs += 1; if (so) as = hs > 1 && j % 2 ? hs - 1 : hs + 1;
@@ -282,7 +282,7 @@ function deepPast0(fx, team, last) {
       if (us === them && fx.sport !== 'soccer') us += r() < 0.5 ? 1 : -1, us = Math.max(0, us), them = us === them ? them + 1 : them;
       if (fx.sport === 'nhl' && (ot || so)) them = us > 1 && r() < 0.6 ? us - 1 : us + 1;
       else if (ot) them = Math.max(80, us + (r() < 0.5 ? -1 : 1) * (1 + Math.floor(r() * 7)));
-      id = fx.id * 1000 + (team.id % 100) * 40 + (last ? 24 : 0) + k + (+last === 2 ? 5e8 : 0); // (1.73.0: 20 before — last season's first two games had the ids of this season's last two)
+      id = fx.id * 1000 + (team.id % 100) * 40 + (last ? 24 : 0) + k + (+last === 2 ? 5e8 : 0) + (last && fx.tg ? 400000 + (team.id % 100) * 60 : 0); // (1.73.0: 20 before — last season's first two games had the ids of this season's last two)
     }
     out.push({ id, sport: fx.sport, season: 2026 - last, status: 'final', isClosed: true, dateTime: dt.toISOString(), gameEndDateTime: new Date(+dt + 150 * 60000).toISOString(),
       day: nyDay(dt), awayTeamId: home ? opp.id : team.id, homeTeamId: home ? team.id : opp.id, awayTeam: T3(home ? opp : team), homeTeam: T3(home ? team : opp),
