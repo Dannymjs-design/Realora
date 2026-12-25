@@ -172,7 +172,7 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   let B = null; try { B = S.lbBuild(false); } catch { /* the checks below say so */ }
   const html = txt(S.scalpHtml(S.cur.data, B)), sum = S.scalpSum;
   check('an Over with no lower line at 85% (every one checked) is off the strip on top', (B.wait || []).some(x => /NYR Total Goals/.test(x.t.market)) && !(sum || []).some(x => /Over 1\.5/.test(x.pk)), sum);
-  check('…and the list doesn\'t hold it (1.90.0, R-042: under 50% now it is said as gone, once; it said "no lower line of it reaches 85% … nothing to wait for")', /Gone: NYR Total Goals Over 1\.5 \d+%/.test(html) && !/Over 1\.5 \d+% now/.test(html), html.slice(0, 400));
+  check('…and the list doesn\'t hold it (1.84.27, R-042: under 50% now it is said as gone, once; it said "no lower line of it reaches 85% … nothing to wait for")', /Gone: NYR Total Goals Over 1\.5 \d+%/.test(html) && !/Over 1\.5 \d+% now/.test(html), html.slice(0, 400));
 }
 { // D7: the spread tile in a level game late
   const pre = mk('pre', now - 3 * 3600e3, null, 1, { ...pp(2.6, 3.3), team_picks: [], winner: { team: 'NJD', confidence: 58 } });

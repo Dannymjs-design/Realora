@@ -56,7 +56,7 @@ T('c8. Running ahead / behind: a player a line, "now › on track for (read)" sa
 
 // c4 / c5 — "Wait for the drop": the explanation folds; Real's line said once when it is the same for every row
 T('c4. the explanation under the rows is an exFold ("How this works"), its words as they were', () => { const f = fnSrc('function scalpHtml('); return [/\$\{exFold\('drop', 'dim small msg', `A total is a pick only at/.test(f) && /No price, no odds\.`, 'How this works'\)/.test(f), '']; });
-T('c5a. "None of Real\'s lines …" the same on every row: once under the rows ("any of these totals"), out of each row', () => { const f = fnSrc('function scalpHtml('); return [/nones\.every\(x => x === nones\[0\]\)/.test(f) && /'on these totals'/ /* (1.90.0: "Real has no single line on this total right now." — its words, no read time) */.test(f) && /z\.h = z\.h\.replace\(NONE_RE, ''\)/.test(f) && /\$\{oneNone\}/.test(f), '']; });
+T('c5a. "None of Real\'s lines …" the same on every row: once under the rows ("any of these totals"), out of each row', () => { const f = fnSrc('function scalpHtml('); return [/nones\.every\(x => x === nones\[0\]\)/.test(f) && /'on these totals'/ /* (1.84.27: "Real has no single line on this total right now." — its words, no read time) */.test(f) && /z\.h = z\.h\.replace\(NONE_RE, ''\)/.test(f) && /\$\{oneNone\}/.test(f), '']; });
 T('c5b. …and only for two rows or more, each row its own otherwise; the sentence still drawn per row by dropLines', () => [/rows\.length > 1 && nones\[0\]/.test(fnSrc('function scalpHtml(')) && /Real has no single line on this total right now\./.test(fnSrc('function dropLines(')), '']);
 {
   // the regex scalpHtml uses, against dropLines' own sentence

@@ -102,7 +102,7 @@ const feed = (S, pts, t0 = 0) => { const was = Date.now; try { pts.forEach(([sec
   // (1.70.0 (a), B: 118.8 before the late game's scoring shape moved the women's college rest, 120.9 with it; 1.70.5 (hoops): 119.2 — a 30-point lead late in the 3rd is garbage time, gtHoops — pinned, and liveBase's own number the same; 1.79.0: 119.9 — learnt in the anchored form, points a possession at their own weight, glLearn)
   const B5 = tryV(() => S.liveBase(rec, S.cur.game, {})), own = B5 && Number.isFinite(B5.ra) && Number.isFinite(B5.rh) ? (20 + 50 + B5.ra + B5.rh).toFixed(1) : '?';
   check(`R5a: Wait for the drop in college: "On track for 119.9 at the reading's rate, learnt from the game so far, from here" — liveBase's own number (${own}) — (not the reading's rate alone; one decimal since 1.67.0 m2 — it said 119.0)`, own === '119.9' && /On track for 119\.9 at the reading's rate, learnt from the game so far and slowed for garbage time, from here/.test(h) /* (1.70.5 (hoops): the words name both moves — glLearn's and gtHoops' — GL_SAY) */ && !/at the reading's rate from here/.test(h), h.slice(0, 300));
-  const pickN = { market: 'Total Points', pick: 'Under 240.5' /* (1.90.0: 215.5 is at 6% by then, and a line under 50% has left the list) */, team: 'game', counts: 'score', confidence: 75, reason: '' };
+  const pickN = { market: 'Total Points', pick: 'Under 240.5' /* (1.84.27: 215.5 is at 6% by then, and a line under 50% has left the list) */, team: 'game', counts: 'score', confidence: 75, reason: '' };
   const recN = reading('nba', { away: 110, home: 118 }); recN.pred.team_picks = [pickN];
   const S2 = load(); onScreen(S2, 'nba', game('nba', 3, 6, 0, 60, 90), { pre: recN });
   const hN = strip(tryV(() => S2.scalpHtml(recN)));

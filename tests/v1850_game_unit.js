@@ -102,13 +102,13 @@ const seen = e => (e.nodeType === 3 ? e.data : e.classList.contains('lkoff') || 
 
 /* ---- F4. "Wait for the drop" names the line to wait for big, the present one small */
 {
-  const w = world({ r: rec([tp('OKC Team Total', 'Under 117.5', 66, { team: 'OKC' }), PICKS[1]]) }); w.draw(); const R = w.qa('.watch.scalp:not(.done) .wrow') /* (1.84.24: a side's total: the game's own is the call; 1.90.0: read under 85% and at 50% or more now) */.filter(r => r.querySelector('.wto')); // (1.90.0: two numbers, no "Wait for … or higher")
+  const w = world({ r: rec([tp('OKC Team Total', 'Under 117.5', 66, { team: 'OKC' }), PICKS[1]]) }); w.draw(); const R = w.qa('.watch.scalp:not(.done) .wrow') /* (1.84.24: a side's total: the game's own is the call; 1.84.27: read under 85% and at 50% or more now) */.filter(r => r.querySelector('.wto')); // (1.84.27: two numbers, no "Wait for … or higher")
   T('F4a. the row leads with the line at the bar, "Under 243.5 · 91% now"; its own stands after it, "Under 226.5 is 51%"', () => { const r = R[0], f = r.querySelector('.lkwf'), o = r.querySelector('.lkwo'); return [R.length >= 1 && /^(Over|Under) [\d.]+ · \d+% now$/.test(f.textContent) && /^(Over|Under) [\d.]+ is \d+%$/.test(o.textContent) && f.nextElementSibling === o && f.querySelector('b').textContent !== o.querySelector('b').textContent, r.innerHTML.slice(0, 900)]; });
   T('F4b. the big one is the 17 px white one, the present one 12.5 px and dim', () => { const css = w.S.CSS; return [/\.lkwf>b\{font-size:17px;font-weight:700;color:var\(--txt\)\}/.test(css) && /\.scalp \.lkwo\{font-size:12\.5px/.test(css) && /\.scalp \.lkwo>b\{font-weight:600;color:inherit\}/.test(css), 'css']; });
   T('F4c. no word dropped: the row\'s own "Under 243.5 is 91% now" is in the page, once in sight, never an order to wait, and "☆ I took" stays a button', () => { const r = R[0]; return [/(Over|Under) [\d.]+ is \d+% now/.test(r.textContent) && !/wait for/i.test(r.textContent) && !/ is \d+% now/.test(seen(r)) && !!r.querySelector('[data-act="dropTake"]'), seen(r)]; });
 }
 
-/* ---- F4d. (1.90.0) a wait a goal ended, and the next one: the strip on top shows both */
+/* ---- F4d. (1.84.27) a wait a goal ended, and the next one: the strip on top shows both */
 {
   const w = world({ r: rec([tp('OKC Team Total', 'Under 117.5', 66, { team: 'OKC' }), PICKS[1]]) }); w.draw(h => h.replace(/(<div class="scalpcall"[^]*?)<span class="scr">/, '$1<span class="scr wnd">A goal came first: the wait for <b>Under 6.5</b> is over.</span><span class="dim scs">·</span><span class="scr">'));
   T('F4d. the strip in play: how the last wait ended stands over the first line that waits, neither folded away', () => { const s = w.q('.scalpcall'), R = [...s.querySelectorAll('.scr')].filter(e => !e.classList.contains('lkoff')); return [s.classList.contains('lk1') && R.length === 2 && R[0].classList.contains('wnd') && !R[1].classList.contains('wnd'), s.outerHTML.slice(0, 600)]; });

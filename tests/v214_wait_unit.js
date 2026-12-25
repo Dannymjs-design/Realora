@@ -1,4 +1,4 @@
-// 1.90.0 — "Wait for the drop" as a condition with its chance (the owner, Dec 25 2026: "Yes to all eight"; the plan's R-040 to R-043).
+// 1.84.27 — "Wait for the drop" as a condition with its chance (the owner, Dec 25 2026: "Yes to all eight"; the plan's R-040 to R-043).
 //   [1] hockey and soccer: "If there is no goal by 49' (about 5 in 10), Under 2.5 is about 85%." — the row, the strip and the tile
 //   [2] none before the start, under 25%, in the last 3% of regulation, in overtime, beside a line of the total he holds (★)
 //   [3] held as first named; it came, a goal came first, a goal taken back; a reload and a second tab
@@ -189,7 +189,7 @@ part('[7] Real\'s line: one difference kept, the drop\'s words, its alert', () =
 
 // ── [8] ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 part('[8] nothing of it goes anywhere', () => {
-  const i = SRC.indexOf('/* 1.90.0 — a wait is a condition'), j = SRC.indexOf('const scalpNum = v =>', i), code = i < 0 ? '' : SRC.slice(i, j).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const i = SRC.indexOf('/* 1.84.27 — a wait is a condition'), j = SRC.indexOf('const scalpNum = v =>', i), code = i < 0 ? '' : SRC.slice(i, j).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   check('the waits\' block asks nothing of Real and sends nothing (no read, no Claude, no Edge)', !!code && !/realGet|bgGet|fetch\(|GM_xmlhttpRequest|askClaude|claudeJson|edgeSend|alertSend/.test(code), code.slice(0, 80));
   check('…and its only word to the problem log is an error\'s own line', (code.match(/note(Once)?\(/g) || []).length === 1);
   const fn = nm => { const a = SRC.indexOf(`\n  function ${nm}(`), b = SRC.indexOf('\n  }\n', a); return a < 0 ? '' : SRC.slice(a, b); }, no = ['learnBlock', 'brief', 'updateLearn', 'calibrate', 'gradeTables', 'btRow'].filter(nm => /WAIT_KEY|waitLoad|waitCount|dropSee/.test(fn(nm)));

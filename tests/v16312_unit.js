@@ -70,13 +70,13 @@ part('baseball: the next run, by innings', () => {
   const X = start(60), tp = X.F.tp, rec = preOf(X, 'mlb', { away: 4.2, home: 4.4 }, [tp('Total Runs', 'Under 10.5', 'game', 70)]);
   Object.assign(X.cur, { game: { id: 9, sport: 'mlb', status: 'inprogress', isClosed: false, period: 2, periodName: 'Top 2nd', awayTeamScore: 1, homeTeamScore: 0, awayTeamId: 1, homeTeamId: 2, seasonType: 'regular' }, sport: 'mlb', key: 'mlb:9', data: rec, preds: { pre: rec }, liveBox: null });
   const p = X.scalpPlan(rec.pred.team_picks[0], rec, true), t = plain(X.planTxt(p, 'mlb', true));
-  check('5: an MLB total under says when the next run is due, by inning', !!p && !p.none && /The next run is 1 in 2 by the \d+(st|nd|rd|th) inning/.test(t) /* (1.90.0's words) */, [p, t]);
+  check('5: an MLB total under says when the next run is due, by inning', !!p && !p.none && /The next run is 1 in 2 by the \d+(st|nd|rd|th) inning/.test(t) /* (1.84.27's words) */, [p, t]);
 });
 part('the Total tile carries it', () => {
   const X = start(60), tp = X.F.tp, rec = preOf(X, 'soccer', { away: 1.3, home: 1.2 }, [tp('Total Goals', U, 'game', 70)]);
   Object.assign(X.cur, { game: soccerAt(20, 0, 0), sport: 'soccer', key: 'soccer:7', data: rec, preds: { pre: rec }, liveBox: null });
   const L = X.ladTot(rec), h = L ? plain(L.html) : '';
-  check('6a: in play the Total tile says Wait for the drop (1.90.0: the condition and its chance)', /(?:Wait for the drop|Or wait) · Under \d\.5 is about 8\d% if no goal by \d+' \((about \d|more than 9) in 10\)/.test(h), h);
+  check('6a: in play the Total tile says Wait for the drop (1.84.27: the condition and its chance)', /(?:Wait for the drop|Or wait) · Under \d\.5 is about 8\d% if no goal by \d+' \((about \d|more than 9) in 10\)/.test(h), h);
   const Y = start(60), r2 = preOf(Y, 'nba', null, [Y.F.tp('Total Points', 'Under 230.5', 'game', 70)]);
   Object.assign(Y.cur, { game: { id: 3, sport: 'nba', status: 'inprogress', isClosed: false, period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamScore: 50, homeTeamScore: 48, awayTeamId: 1, homeTeamId: 2, seasonType: 'regular' }, sport: 'nba', key: 'nba:3', data: r2, preds: { pre: r2 }, liveBox: null });
   const L2 = Y.ladTot(r2);

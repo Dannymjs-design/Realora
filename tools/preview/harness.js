@@ -45,9 +45,26 @@ async function launch() {
  */
 const SPEED = [["attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })"], ['}, 36000);', '}, 2500);'], ['Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 2000'],
   ['Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 2000'], ['const CLOCK_READ_MS = 9000;', 'const CLOCK_READ_MS = 2000;']];
+/** (1.84.27) build.js --twice: the panel drawn again in one held moment, and once more with what it remembers of its own drawings emptied (a fresh tab's first draw) → { again, fresh }: each text with a figure in it that came out otherwise, "was -> is" with its row. */
+const TWICE = `
+  window.__rpTwice = () => {
+    const D = Date.now, P = performance.now, at = D(), pt = P.call(performance), RD = Date, R = () => ui.card.getRootNode();
+    const grab = () => { const L = []; const w = document.createTreeWalker(R(), 4); for (let n = w.nextNode(); n; n = w.nextNode()) { const e = n.parentElement; if (!e || e.closest('style,script') || !n.data.trim()) continue; L.push([n.data.replace(/\\s+/g, ' ').trim(), e]); } return L; };
+    const rowOf = e => { const r = e.closest('.lr, .row, .wrow, .pm, tr, .lw, .tile, .sxk, .best') || e; return (r.innerText || r.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 130); };
+    const diff = (A, B) => { const o = []; if (A.length === B.length) { A.forEach((x, i) => { if (x[0] !== B[i][0] && /\\d/.test(x[0] + B[i][0])) o.push(x[0].slice(0, 60) + ' -> ' + B[i][0].slice(0, 60) + '   [' + B[i][2] + ']'); }); return o; }
+      const c = new Map(); for (const x of A) c.set(x[0], (c.get(x[0]) || 0) + 1); for (const x of B) { const n = c.get(x[0]) || 0; if (n) c.set(x[0], n - 1); else if (/\\d/.test(x[0])) o.push('(new) ' + x[0].slice(0, 70) + '   [' + x[2] + ']'); } for (const [k, n] of c) if (n && /\\d/.test(k)) o.push('(gone) ' + k.slice(0, 70)); return o; };
+    const take = () => grab().map(([t, e]) => [t, e, rowOf(e)]);
+    try {
+      Date.now = () => at; performance.now = () => pt; renderNow0(); const a = take(); renderNow0(); const b = take(), again = diff(a, b); renderNow0(); for (const x of diff(b, take())) again.push('(third) ' + x);
+      const MEM = [/*MEM*/], kept = MEM.map(m => [m, [...m]]); let f; for (const m of MEM) m.clear(); try { renderNow0(); f = take(); } finally { for (const [m, L] of kept) { m.clear(); for (const x of L) if (m instanceof Map) m.set(x[0], x[1]); else m.add(x); } } renderNow0(); return { again, fresh: diff(a, f) };
+    } finally { Date.now = D; performance.now = P; }
+  };`;
+/** what the panel remembers of its own drawings, prices and look-ups (never Real's answers, a run under way, a simulation): the copies a fresh tab hasn't got */
+const MEMS = ['tnPsMemo', 'tnImMemo', 'tnSiMemo', 'tnmMem', 'poolMemo', 'lrnMemo', 'elMemo', 'ENW_MEMO', 'NHQ_MEMO', 'gridCumMemo', 'gridDrivesMemo', 'sdMemo', 'lvlMemo', 'otZMem', 'lvlTickMemo', 'lvlOtMemo', 'tsLenMemo', 'partTwoMemo', 'noOutMemo', 'noScMemo', 'foulGFMemo', 'oppMem', 'keyedPlans', 'holdMem', 'glideMem', 'otMem', 'bandMem', 'bandShown', 'hkProjMemo', 'hkLadMemo', 'tmMemo', 'prdHold', 'srMemo', 'lbLast', 'lbDoneMem', 'planMemo', 'tierMem', 'sldMem', 'mdlShown', 'nlFrom', 'sgpPropNow', 'flMemo', 'sxSerMemo', 'sxMdMem', 'sxCrMem', 'sxEkM', 'sxNbM', 'sxNuM', 'sxEnM', 'sxEnMnM', 'hmStM', 'hmMdlM', 'hmMdlNM', 'hmRdM', 'hmTrM', 'hmBoardM', 'hmDupM', 'spMemo', 'ndMem', 'ndMemo', 'multiOtMemo', 'mhMemo', 'mxMkMemo', 'mxHdMemo', 'mxHpMemo', 'mxHcMemo'];
 function loadScript(extra = []) {
   let s = fs.readFileSync(SCRIPT_FILE, 'utf8');
   for (const [a, b] of [...SPEED, ...extra]) { if (!s.includes(a)) throw new Error(`the script no longer has the string the preview replaces: ${a} (see tools/preview/README.md)`); s = s.replace(a, b); }
+  if (process.env.PV_TWICE) { const a = "  function render() { return slowTime('draw', renderNow); }"; if (!s.includes(a)) throw new Error('--twice: render() is not written as it was'); const on = MEMS.filter(n => new RegExp(`(?:const|let|,) ${n} = new (?:Map|Set)\\(\\)`).test(s)); s = s.replace(a, () => `${a}${TWICE.replace('/*MEM*/', on.join(', '))}\n`); }
   const v = (/^\/\/ @version\s+(\S+)/m.exec(s) || [])[1] || '0';
   return { script: s, version: v };
 }
