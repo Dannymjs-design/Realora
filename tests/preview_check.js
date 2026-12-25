@@ -65,7 +65,7 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
   const L = await H.launch(), b = L.browser;
   try {
     for (const [vp, file] of [[{ width: 1440, height: 900 }, 'nba-live-tiles.html'], [{ width: 390, height: 844 }, 'nba-live-tiles@phone.html']]) {
-      const asked = [], stopOrGo = (u, go, stop) => { if (u.startsWith('file:')) return go(); asked.push(u); return stop(); };
+      const asked = [], stopOrGo = (u, go, stop) => { if (/^(?:file|data):/.test(u)) return go(); /* (a data: picture — the made-up crests — is in the page itself: Puppeteer reports it, Playwright doesn't; as audit.js) */ asked.push(u); return stop(); };
       let p;
       if (L.kind === 'playwright') { p = await b.newPage({ viewport: vp }); await p.route('**/*', r => stopOrGo(r.request().url(), () => r.continue(), () => r.abort())); }
       else { p = await b.newPage(); await p.setViewport(vp); await p.setRequestInterception(true); p.on('request', r => stopOrGo(r.url(), () => r.continue(), () => r.abort())); }
