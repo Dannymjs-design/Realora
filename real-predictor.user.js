@@ -13543,7 +13543,7 @@ Answer with the JSON object described by the response format.`;
    *  brackets behind it ("First TD (own line)"). A stretch's count — "First Half Points", "First 5 Innings Strikeouts", "Shots on Goal" — is none. */
   const YES_NO_MK = /scorer\b|^\s*(?:player\s+)?to\s+[a-z]|\b(?:first|1st|last|next)\s+(?:(?:team|player)\s+)?(?:to|goal|touch\s?down|td|field\s+goal|basket|home\s+run|3-?\s?pointer|card|assist|rebound|point|hit|run|try)\b|\bboth\s+halves\b|\banytime\b|\b(?:goal|score)\s+or\s+assist\b|(?<!\bon[\s-])\b(?:goal|touch\s?down|td|home\s+run|card|penalty\s+save)\s*$/i;
   const yesNoMk = mk => YES_NO_MK.test(String(mk || '').replace(/(?:\s*\([^()]*\))+\s*$/, ''));
-  function fillAlts(p, sport, label, T, frac = 1, L = getLearn(sport), names = null, ot = false) { // (ot — 1.79.0 XS: regulation over at the reading's moment)
+  function fillAlts(p, sport, label, T, frac = 1, L = getLearn(sport), names = null, ot = false, rec = null, game = null) { // (ot — 1.79.0 XS: regulation over at the reading's moment; rec, game — 1.84.27: the reading as the tracker reads it and its game, for a college game's own width: marWho)
     if (!p) return p;
     const rf = rangeFactor(L);
     const has = t => (t.alt_pick || t.alt_line) && +t.alt_confidence >= T;
@@ -13566,7 +13566,7 @@ Answer with the JSON object described by the response format.`;
       const r = safer(main, mu, sd, over, T);
       if (r && (!over || r.L > 0 || main < 0)) Object.assign(freshAlt(t), { alt_line: `${over ? 'Over' : 'Under'} ${r.L}`, alt_confidence: r.c, alt_hit_rate: '', alt_auto: true }); // (no "Over -0.5" on a count — but a line already below 0, golf's score to par, goes further below: 1.28)
     }
-    const kW = HOOPS.has(sport) ? marWho({ pred: p }, cur.game, sport) : null, kP = frac >= 0.97, tsd = learnedSd(sport, 'tot', frac, L) * totSpreadK(sport, 'tot', frac, ot, kW, kP), msd = learnedSd(sport, 'mar', frac, L) * marSpreadK(sport, frac, ot, kW, kP) /* (1.79.0 XS: safer lines at the measured spread, as their cards are priced) */, teamSd = learnedSd(sport, 'team', frac, L) * totSpreadK(sport, 'team', frac, ot, kW, kP);
+    const kW = HOOPS.has(sport) ? marWho(rec || { pred: p }, game || cur.game, sport) : null, kP = frac >= 0.97, tsd = learnedSd(sport, 'tot', frac, L) * totSpreadK(sport, 'tot', frac, ot, kW, kP), msd = learnedSd(sport, 'mar', frac, L) * marSpreadK(sport, frac, ot, kW, kP) /* (1.79.0 XS: safer lines at the measured spread, as their cards are priced) */, teamSd = learnedSd(sport, 'team', frac, L) * totSpreadK(sport, 'team', frac, ot, kW, kP);
     if (!tsd) return p;
     for (const t of p.team_picks || []) {
       const TT = totRow(t) ? totBar(T) : T; // (1.57: a total needs the totals bar — its safer line is aimed there, and one under it is made again)
@@ -15833,7 +15833,7 @@ Answer with the JSON object described by the response format.`;
   const cupOf = (d, game, sport) => { if (sport !== 'soccer') return null; const stage = d?.stats?.metadata?.stageName, cx = String(game?.context || d?.game?.context || ''); return /agg/i.test(cx) ? 'agg' : stage && !/regular/i.test(stage) ? 'ko' : null; };
   /** The winner side's chance from a projected score (pa-ph), as the sport's own maths give it — soccer 3-way in 90 minutes, hockey
    *  regulation plus half the tie (overtime), the rest a normal margin with the learned spread (an in-game one over the time left), or null. */
-  function marginChance(side, pa, ph, sport, game) {
+  function marginChance(side, pa, ph, sport, game, who = null) { // (who: marWho's, a college game's own width in play, as its card is priced — 1.84.27)
     if (side !== 'a' && side !== 'h') return null;
     const live = !!game && isLive(game), a0 = live ? +game.awayTeamScore || 0 : 0, h0 = live ? +game.homeTeamScore || 0 : 0;
     if (POIS_SPORTS.has(sport)) {
@@ -15844,7 +15844,7 @@ Answer with the JSON object described by the response format.`;
     }
     let left = 1;
     if (live) { try { left = fracLeftRaw(game, sport); } catch { left = 1; } }
-    const sd = learnedSd(sport, 'mar', Math.max(0.03, left)) * (live ? marSpreadK(sport, left, regOver(game, sport)) : 1); // (1.79.0 XS: basketball's margin in play at its measured spread, as the tracker prices it)
+    const sd = learnedSd(sport, 'mar', Math.max(0.03, left)) * (live ? marSpreadK(sport, left, regOver(game, sport), who) : 1); // (1.79.0 XS: basketball's margin in play at its measured spread, as the tracker prices it)
     if (!(sd > 0)) return null;
     return phi((side === 'h' ? ph - pa : pa - ph) / sd);
   }
@@ -15989,7 +15989,7 @@ Answer with the JSON object described by the response format.`;
     const w = reading.winner || {}, side = sideIn(String(w.team || ''), names), m = H - A;
     if (side && cup !== 'agg' && Math.abs(m) > tol && (side === 'h') !== (m > 0)) out.push({ k: 'winner', txt: `the winner is ${w.team}, but projected_points have ${m > 0 ? tkH : tkA} ahead (${tkA} ${nf(A)} - ${tkH} ${nf(H)})` });
     else if (side && !noMoment && !reg && !cup && Number.isFinite(+w.win_probability)) {
-      const q = marginChance(side, A, H, sport, game), given = +w.win_probability;
+      const q = marginChance(side, A, H, sport, game, game && HOOPS.has(sport) ? marWho({ live: 1, mk: ctx.mk, pred: reading }, game, sport) : null), given = +w.win_probability;
       const pr = x => zOf(Math.max(0.005, Math.min(0.995, x))); // (the probit itself — a rough one flattened 55–75%, where most winners sit)
       if (q != null && Number.isFinite(q) && Math.abs(given - 100 * q) >= 10 && Math.abs(pr(given / 100) - pr(q)) >= 0.3)
         out.push({ k: 'winner %', txt: `${w.team} to win at ${Math.round(given)}% — the projected score (${tkA} ${nf(A)} - ${tkH} ${nf(H)}) gives about ${Math.round(100 * q)}%${sport === 'soccer' ? ' (in 90 minutes, each side\'s goals independent)' : sport === 'nhl' ? ' (independent goals, half of a tie to each side for overtime)' : ''}` });
@@ -16244,7 +16244,7 @@ Answer with the JSON object described by the response format.`;
         const w = reading.winner, ws = w && kA && kH ? sideIn(String(w.team || ''), plan.names) : null, lead = na > nh ? 'a' : nh > na ? 'h' : null;
         //  (1.43 re-review: only when the new leader is likelier than not to win — never soccer, whose winner is the 3-way result: a 0.05-goal
         //  lead at 1-1 is a draw ~78% of the time)
-        const q = w && ws && lead && ws !== lead && sport !== 'soccer' ? marginChance(lead, na, nh, sport, g0) : null;
+        const q = w && ws && lead && ws !== lead && sport !== 'soccer' ? marginChance(lead, na, nh, sport, g0, HOOPS.has(sport) ? marWho({ live: 1, mk: mdlKeep(model, sport), pred: reading }, g0, sport) : null) : null;
         if (Number.isFinite(q) && q >= 0.5) {
           reading.below_score.winner = { team: w.team, win_probability: w.win_probability };
           w.team = lead === 'a' ? kA : kH; w.win_probability = Math.max(50, Math.min(99, Math.round(100 * q)));
@@ -16252,7 +16252,7 @@ Answer with the JSON object described by the response format.`;
         if (w && kA && kH && sport !== 'soccer') w.projected_score = `${kA} ${Math.round(na)} - ${kH} ${Math.round(nh)}`;
       }
     }
-    const cctx = { sport, names: (plan && plan.names) || null, game: (plan && plan.game) || null, live: !!live, sc: (model && model.live && model.live.sc) || null, cup: (plan && plan.cup) || null };
+    const cctx = { sport, names: (plan && plan.names) || null, game: (plan && plan.game) || null, live: !!live, sc: (model && model.live && model.live.sc) || null, cup: (plan && plan.cup) || null, ...(live && HOOPS.has(sport) ? { mk: mdlKeep(model, sport) } : {}) }; // (mk — 1.84.27: whose margin it is, as the saved reading will hold it: marWho)
     const checks = { found: [], fixed: 0, left: [], step: deep ? 'none' : null };
     let ppBefore = null; // (1.70.12, fix round 1 (M I-1): the reading's own period rows before a check answer replaced them)
     try { saQuiet(() => blendCarry(reading, cctx)); /* (1.70.1 (w2) re-review: its moment — playedAt — as Claude was told it: no added-time board of Real's) */ } catch (e) { nw(() => noteOnce('Could not carry the blend into the reading\'s tables', errLine(e))); }
@@ -25060,7 +25060,7 @@ Answer with the JSON object described by the response format.`;
    *  A game with no date: day 60. The professional leagues need neither. */
   function marWho(rec, game, sport) {
     if (!MAR_W[sport] || !MAR_W[sport].c) return null;
-    const pp = (rec && rec.pred && rec.pred.projected_points) || {}, mk = rec && rec.kind && rec.kind !== 'pre' && rec.mk ? rec.mk : null, mu = mk ? +mk.h - +mk.a : +pp.home - +pp.away, at = (game && game.dateTime) || (cur.game && cur.game.dateTime) || '';
+    const pp = (rec && rec.pred && rec.pred.projected_points) || {}, mk = rec && rec.mk && (rec.live || (rec.kind && rec.kind !== 'pre')) ? rec.mk : null, mu = mk ? +mk.h - +mk.a : +pp.home - +pp.away, at = (game && game.dateTime) || (cur.game && cur.game.dateTime) || '';
     const t = new Date(at), y = t.getUTCMonth() >= 6 ? t.getUTCFullYear() : t.getUTCFullYear() - 1, day = Number.isFinite(+t) ? Math.max(0, (+t - Date.UTC(y, 10, 3)) / 864e5) : 60;
     return { mu: Number.isFinite(mu) ? Math.abs(mu) : 0, day };
   }
@@ -55734,6 +55734,7 @@ Answer with the JSON object described by the response format.`;
       const redOf = id => teamStatValue(data.stats?.gameBoxScore?.teamBoxScores, id, [['red']]) || 0, reds0 = liveG && sport === 'soccer' ? [redOf(now.awayTeamId), redOf(now.homeTeamId)] : null; // sendings-off already in when this was made
       const gameNow = liveG ? now : { ...now, status: 'inprogress', isClosed: false, gameEndDateTime: null, closedAt: null, period: 1, awayTeamScore: 0, homeTeamScore: 0, fracKnown: 1, kickoff: true }; // kick-off: the whole game still to play
       recNow.reds = reds0;
+      if (liveG && HOOPS.has(sport)) { try { const mk0 = mdlKeep(data.model, sport); if (mk0) recNow.mk = mk0; } catch { /* its own projected margin then */ } } // (1.84.27: what the saved reading keeps is there already while its own lines are priced: a college margin's width — marWho — is the card's own from the first)
       recNow.om = oppKeep(sport, res.pred, data.stats?.playerBoxScores, liveG); // (M1: the mark its props were priced on minutes, and each player's to the second at an in-game reading's moment — a field beside bk, never in pred)
       { let bk = null; try { bk = blowKeeps(data, sport); } catch { bk = null; } if (bk) recNow.bk = bk; } // (1.64.5: each key player's blowout keep and usual minutes — blowRest)
       try { const sh = shKeep(data, sport), sv = svKeep(data, sport), rn = rstKeep(data); if (sh) recNow.sh = sh; if (sv) recNow.sv = sv; if (rn) recNow.rn = rn; } catch { /* the tiles and cards show none of them */ } // (1.67.0 (c): each side's usual shooting, each key player's shots a minute, the rest nights — shlHtml, shvHtml, rstTagHtml)
@@ -55776,7 +55777,7 @@ Answer with the JSON object described by the response format.`;
       if (osOn) { try { const og = osStartGen(res.pred, osCtx), hg = gameHold(); for (;;) { const r = hg(() => lendMoment(() => og.next())); if (r.done) { osSt = r.value; break; } yield; } } catch (e) { osSt = null; noteOnce('The off-script shift could not be made', errLine(e)); } } // (1.63.16: in slices — the moment lent to each)
       yield;
       const hgA = gameHold(); // (1.63.16 review: the safer lines, props out, props held and the picks carried — one slice in 1.63.15 — read one game)
-      fillAlts(res.pred, sport, data.label, T, frac, undefined, names, regOver(gameNow, sport));
+      fillAlts(res.pred, sport, data.label, T, frac, undefined, names, regOver(gameNow, sport), recNow, gameNow);
       if (sport === 'soccer') soccerAlts(res.pred, T, support, needs, names);
       try { winAlts(res.pred, sport, T, support, needs, names); } catch (e) { noteOnce('The winner\'s safer line could not be made', errLine(e)); } // (1.28: the reading's winner in the red gets a winner-type line at your bar or above)
       calibrateScriptAlts(res.pred, sport, undefined, support);
