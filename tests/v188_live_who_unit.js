@@ -1,7 +1,7 @@
 /* 1.88.0 — whose night it still is: a passer's, a goalie's, a pitcher's number falls only once it is more than a play that another one is at it, and the page says who; and a filter over past games is no matter of tonight's number.
  * The check of the build found a passer's 235 at 29 for the backup's one incompletion, back at 193 a drive later, and 34.6 points at 34 with H2H on. `RP_FILE=<another copy>` runs it against that copy (there most of it is wrong). */
 const fs = require('fs'), path = require('path'), { load, check, done } = require('./_script'), HEAD = fs.readFileSync(path.join(__dirname, 'v186_sx_now_unit.js'), 'utf8').split('\nconst ME = man(')[0], { T, words, G, man, FULL, world, F, cut } = new Function('require', '__dirname', 'process', `${HEAD}\nreturn { T, words, G, man, FULL, world, F, cut };`)(require, __dirname, process);
-const S = load(['sxEnSee', '~sxEnSwW', 'sxEnOf', 'sxEnRest', 'sxPjOfW'], {}, {});
+const S = load(['sxEnSee', '~sxEnSwW', 'sxEnOf', 'sxEnRest', 'sxPjOfW'], {}, process.env.RP_FILE ? { file: process.env.RP_FILE } : {});
 /** One side's box: L of [player, throws (or pitches, or minutes in goal), out by Real's list]. */
 const box = (sp, L) => new Map(L.map(([p, n, out]) => [p, { tid: '1', nm: `Sam L${p}`, mins: sp === 'nhl' ? n : 0, sv: sp === 'nfl' ? [['c/att', `${Math.floor(n / 2)}/${n}`]] : sp === 'mlb' ? [['ip', '3.0'], ['p-st', `${n}-${Math.floor(n * 0.6)}`]] : [['sv/s', '20/22']], ...(out ? { out: 1 } : {}) }])), row = (sp, pn, mi, se = 0) => ({ id: 'g', sp, st: 1, pn, per: `${pn}`, mi, se, a: { id: '1', sc: 7 }, h: { id: '2', sc: 3 } });
 let gid = 0; /** The boxes of a game one after another → who is on after each, and what the page is told of A. */
