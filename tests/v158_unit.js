@@ -410,7 +410,8 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
     check('📈 leaves "they said" out until three of your bets are counted', !/They said/.test(strip(S.mbRecHtml())));
     store.mybets = { ...store.mybets, s: store.mybets.s + 70, sn: 3 };
     const rh = strip(S.mbRecHtml());
-    check('📈: your own record beside everything the panel showed, what they said, the last ones', /YOUR BETS the lines you marked ★ 1-1-1 \(50%\)/.test(rh) && /They said 75% on average when you took them\. Everything the panel showed: 60-40 \(60%\)\./.test(rh) && /SOCCER 1-1/.test(rh) && /✗ Total Goals: Over 2\.5 · 74%/.test(rh) && !odd(rh), rh);
+    // (1.84.21, R-083 — his "The record says what was expected", Dec 24 2026: "They said 75% …" is "Expected 1.5 — they said 75% …" now)
+    check('📈: your own record beside everything the panel showed, what they said, the last ones', /YOUR BETS the lines you marked ★ 1-1-1 \(50%\)/.test(rh) && /Expected 1\.5 — they said 75% on average when you took them\. Everything the panel showed: 60-40 \(60%\)\./.test(rh) && /SOCCER 1-1/.test(rh) && /✗ Total Goals: Over 2\.5 · 74%/.test(rh) && !odd(rh), rh);
     check('a mark is a note in this browser: no stake, no price — and the module makes no request', (() => { const a = SRC.indexOf('const MB_DAYS'), b = SRC.indexOf('// ---- the second panel'); const body = SRC.slice(a, b); return a > 0 && b > a && !/GM_xmlhttpRequest|fetch\(|realGet|askClaude|edgeSend|odds|price\b|stake\b/i.test(body.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '').replace(/as the Live board prices it/g, '')); })());
     check('results coming in settle your bets too, and the late news\'s turn (18 s since 1.66) marks the game on screen', /mbResolve\(sport, id, P\)/.test(SRC) && /setInterval\(\(\) => \{ lnTick\(\); mbTick\(\); \}, 18000 \+ 11\);/.test(SRC));
   }
