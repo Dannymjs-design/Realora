@@ -90,7 +90,7 @@ T('3a a part prop keeps its own part\'s number, and his minutes in it: a 2nd hal
 T('3b a double-double has no number of its own: it goes on from its card\'s chance', () => worst(keepAll('nba', [line('Double-Double', 0.5, 'under', 0, 1, { confidence: 60 })], 33, ROUTINE, { st: m => ({ ...LINE(m), reb: Math.round(0.15 * m) }) }), 0.1, 6));
 
 // ---------- 4. said no surer than 95%, and near its own number
-T('4a a card at 99% is said at 95% as every pick is, and its live chance goes on from the 99 — never up or down to the cap at the save', () => { const Z = keepAll('nba', [P.pts(37.5, 'under')], 33, ROUTINE), row = Z.L[0].row, a = parseFloat(Z.R[0].out[0]); return [row.confidence === 95 && a > 97 && worst(Z)[0], [row.confidence, worst(Z)[1]]]; });
+T('4a a card at 99% is said at 95% at most, and at most what its own reading said, and its live chance goes on from the 99 — never up or down to the cap at the save', () => { const Z = keepAll('nba', [P.pts(37.5, 'under')], 33, ROUTINE), row = Z.L[0].row, a = parseFloat(Z.R[0].out[0]); return [row.confidence === Math.min(95, row.carry.conf) && a > 97 && worst(Z)[0], [row.confidence, row.carry.conf, worst(Z)[1]]]; }); // (1.84.18, the owner's decision 5, "a carried prop is not a pick": and never surer than the reading that made it said — 95 alone before)
 T('4b a count within one of what he is on track for is not held to its projection a second time (nearCheck): the save leaves the card where it was', () => { const Z = keepAll('nba', [line('Steals', 1.5, 'under', 1.1, 1, { confidence: 80 }), P.reb(8.5, 'over')], 33, ROUTINE, { near: 1 }); return [worst(Z)[0] && Z.L.every(x => !x.row.cut), [worst(Z)[1], Z.L.map(x => x.row.cut)]]; });
 
 // ---------- 5. kept twice

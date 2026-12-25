@@ -145,7 +145,9 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   setCur(G({ period: 1, periodName: '1st', timeRemainingMinutes: 16, timeRemainingSeconds: 10, awayTeamScore: 0, homeTeamScore: 0 }), { pre, live, half: null, live2: null }, [row('1st', 0, 0, 1)]);
   let B = null; try { B = S.lbBuild(false); } catch { /* the checks below say so */ }
   const html = txt(S.scalpHtml(S.cur.data, B)), sum = S.scalpSum;
-  check('a total at 85%+ and past its range beside its question\'s card is "a pick now too", never "nothing to wait for"', /a pick now too/.test(html) && !/Under 9\.5[^]{0,300}nothing to wait for/.test(html), html.slice(0, 300));
+  // (2.0.3, the owner, Dec 25 2026, "Yes to all eight": the game's own total is the call, the line the tile names — where the reading has a pick on
+  //  both sides, both can win, both are cards; "a pick now too" is a side's total's, v169h1's 10b)
+  check('a total at 85%+ beside its question\'s card is a card of its own, never "nothing to wait for"', ['Over 2.5', 'Under 9.5'].every(p => (B.show || []).some(x => (x.t.promoted ? x.t.alt_pick : x.t.pick) === p && x.pct >= 85)) && !(B.wait || []).some(x => x.pct >= 85) && !/Under 9\.5[^]{0,300}nothing to wait for/.test(html), html.slice(0, 300));
   check('…and off the strip on top', !(sum || []).some(x => /Under 9\.5/.test(x.pk)), sum);
 }
 
@@ -159,7 +161,9 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   setCur(G({ period: 1, periodName: '1st', timeRemainingMinutes: 12, timeRemainingSeconds: 39, awayTeamScore: 0, homeTeamScore: 3 }), P, [row('1st', 0, 3, 1)]);
   let B = null; try { B = S.lbBuild(false); } catch { /* the checks below say so */ }
   const w = (B.wait || []).find(x => /NJD Total Goals/.test(x.t.market));
-  check('Wait for the drop leads a question with the line the board showed last (NJD Under 6.5), not a line never shown', /NJD Under 6\.5|Under 6\.5/.test(h1) && w && w.t.pick === 'Under 6.5', w && w.t.pick);
+  // (2.0.3: "The line you were shown stays" — three goals on, it is the card still, said with what it was named at; it waits for nothing until it breaks)
+  const kp = (B.show || []).find(x => /NJD Total Goals/.test(x.t.market));
+  check('the line the board showed last (NJD Under 6.5) leads its question, not a line never shown: still its card', /NJD Under 6\.5|Under 6\.5/.test(h1) && !w && kp && kp.t.pick === 'Under 6.5' && kp.pct < 85 && !!kp.kept, [w && w.t.pick, kp && [kp.t.pick, kp.pct, kp.kept]]);
 }
 
 { // D8: an Over whose every lower line is short is off the strip
@@ -177,7 +181,7 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   let r = null; try { r = S.ladSpread(pre, 'h', wlk); } catch { /* the checks below say so */ }
   const t = txt(r && (r.html || r.body || r));
   check('a level game\'s spread tile: the line near even is −1.5 (the nearest the margin of a tie in rounded chances), not "must win by 4+"', /−1\.5/.test(t) && !/−3\.5/.test(t), t.slice(0, 200));
-  check('…and the line at your bar after the Winner tile\'s is "the next line", never "the first line"', /the next line at your 60% bar/.test(t) && !/the first line at your/.test(t), t.slice(0, 200));
+  check('…and the line named on it says when (2.0.3), never "the first line"', /NJD \+1\.5 \d+% Named (?:at|before)/.test(t) && !/the (?:first|next) line at your/.test(t), t.slice(0, 200));
 }
 { // D2: "Game Decided by Shootout" followed and settled
   const rec = mk('pre', now - 3600e3, null, 1, { ...pp(2.6, 3.3), team_picks: [], market_reads: [{ market: 'overtime', team: 'game', probability: 16 }] });
