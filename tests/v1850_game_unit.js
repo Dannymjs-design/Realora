@@ -175,4 +175,18 @@ const seen = e => (e.nodeType === 3 ? e.data : e.classList.contains('lkoff') || 
   T('F21. a tile\'s fold says of what: "1 more note", "5 more notes"; "your 60% bar" is plain blue words, no outline that looks like a button', () => { const { S } = page('', ''), a = S.ladFoldHtml('tot', ['<div class="lw">x</div>']), b = S.ladFoldHtml('tot', ['<div class="lw">x</div>', '<div class="lw">y</div>']), t = /\.lktg::after\{([^}]*)\}/.exec(css)[1]; return [/▸ 1 more note</.test(a) && /▸ 2 more notes</.test(b) && !/border|padding/.test(t) && /color:var\(--acc\)/.test(t), [a.slice(0, 140), t]]; });
 }
 
-if (require.main === module) done();
+if (require.main === module) /* ---- 1.84.12, asked for by the readings' session (Dec 25 2026): does the page say without a hover that a call was made at another score; is the pause still clear to read */
+T('F24a. (1.84.12) basketball: a card of a reading made in play at another score says so in words, "read at 45-49" (it said "45-49" alone); one made at the score now, and one from before the game, says nothing of it', () => {
+  const at = (a, h) => { const w = world(), L = rec(PICKS, { kind: 'live', at: Date.now() - 20 * 60e3, frac: 0.6, fracRaw: 0.6, live: { away: a, home: h, period: 2 } }); w.S.cur.preds.live = L; w.S.cur.data = L; w.draw(); return w.qa('.row.pk .badge2').map(e => seen(e)); };
+  const a = at(45, 49), b = at(70, game().homeTeamScore), c = (() => { const w = world(); w.draw(); return w.qa('.row.pk .badge2').map(e => seen(e)); })();
+  return [a.length > 0 && a.every(t => t === 'read at 45-49') && !b.some(t => /\d-\d/.test(t)) && !c.some(t => /\d-\d/.test(t)), [a, b, c]]; });
+T('F24b. (1.84.12) beside a "kept" tag the score stands as it was (the words would take a line more at 390 px); Claude\'s words and the late news\' tags are left alone', () => {
+  const w = world(), L = rec(PICKS, { kind: 'live', at: Date.now() - 20 * 60e3, frac: 0.6, fracRaw: 0.6, live: { away: 45, home: 49, period: 2 } }); w.S.cur.preds.live = L; w.S.cur.data = L; w.draw(h => h.replace(/<span class="badge2" title="[^"]*">45-49<\/span>/, m => `<span class="badge2">kept · pre-game 76%</span>${m}<span class="badge2 newsb">1-2</span>`)); const x = w.qa('.row.pk')[0].querySelectorAll('.badge2').map(e => seen(e));
+  return [J(x) === '["kept · pre-game 76%","45-49","1-2"]', x]; });
+T('F25. (1.84.12) the pause: since when, that the score is from then, and last what wakes it; the time once, no long dash, under 230 letters (six lines on a phone, now four)', () => {
+  const w = world({ names: [...NAMES, 'setPause(v) { signedOutAt = v; appHeaders = null; }'] }); w.S.cur.gameAt = Date.now() - 4 * 60e3; w.S.setPause(Date.now() - 4 * 60e3); w.draw(); const e = w.qa('.warn').find(x => /^Live lines paused/.test(x.textContent)), t = e ? e.textContent : '';
+  return [/^Live lines paused since \d+:\d\d [AP]M: the score and lines below are from then\. Real hasn't renewed this page's sign-in\. Tap Real's Feed or Game tab, or leave this browser tab and come back, and they go on by themselves\.$/.test(t.replace(/\u202f/g, ' ')) && t.length < 230 && !/—/.test(t), t]; });
+T('F25b. (1.84.12) …and the head doesn\'t say LIVE over a score that stands still: "paused", no red dot; read again, LIVE is back', () => {
+  const w = world({ names: [...NAMES, 'headHtml', 'lkHead0', 'setPause(v) { signedOutAt = v; }'] }), S = w.S, see = () => { w.ui.head.innerHTML = S.headHtml(); S.lkHead0(); const v = w.ui.head.querySelector('.lklv'); return v ? `${seen(v)}|${[...v.children].filter(x => x.localName === 'i').length}` : 'none'; };
+  S.cur.gameAt = Date.now(); const a = see(); S.setPause(Date.now() - 4 * 60e3); S.cur.gameAt = Date.now() - 4 * 60e3; const b = see(); S.setPause(0); S.cur.gameAt = Date.now(); const c = see(); return [a === 'LIVE|1' && b === 'paused|0' && c === 'LIVE|1', [a, b, c]]; });
+done();

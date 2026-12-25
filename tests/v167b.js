@@ -86,9 +86,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('all six read and saved', all);
   await until(async () => /Best team picks/.test(await look()) && !/Reading \d at once/.test(await look()), 20000);
   await sleep(600);
-  // the strip under the games, the spend line
+  // the strip under the games, the spend line (1.84.10: a colon where a long dash was)
   const L0 = await look();
-  check('under the games: "Next — BOS @ DAL at … (in 2 h …)" and "This list\'s readings: $… for 6 · m:ss a game"', /Next — BOS @ DAL at [^(]+\(in (1 h \d+ min|2 h[^)]*)\)/.test(L0) && /This list's readings: \$\d+\.\d\d for 6 · \d+:\d\d a game/.test(L0), (L0.match(/Next — .{0,80}/) || [''])[0] + ' | ' + (L0.match(/This list's readings.{0,60}/) || [''])[0]);
+  check('under the games: "Next — BOS @ DAL at … (in 2 h …)" and "This list\'s readings: $… for 6 · m:ss a game"', /Next(?: —|:) BOS @ DAL at [^(]+\(in (1 h \d+ min|2 h[^)]*)\)/.test(L0) && /This list's readings: \$\d+\.\d\d for 6 · \d+:\d\d a game/.test(L0), (L0.match(/Next(?: —|:) .{0,80}/) || [''])[0] + ' | ' + (L0.match(/This list's readings.{0,60}/) || [''])[0]);
   // ⋯ on a row: Leave out of the combos
   check('each row has ⋯ (its own actions)', (await qa('[data-act="multiRow"]')).length === 6);
   await click(`[data-act="multiRow"][data-k="nba:${IDS[0]}"]`); await sleep(250);
@@ -112,7 +112,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const two = (await qa('.best.sgp .h')).map(txt);
   check('"2 legs": only 2-leg combos, the likeliest three', two.length >= 2 && two.length <= 3 && two.every(h => /^2 legs/.test(h.trim())), two);
   await click('[data-act="multiLegs"][data-k="0"]'); await sleep(300);
-  check('the longest combo at your bar named over the combos ("Longest at your bar — N legs · N%")', /Longest at your bar — \d legs · \d+%/.test(await look()), (await look()).match(/Longest at your bar.{0,40}/)?.[0]);
+  check('the longest combo at your bar named over the combos ("Longest at your bar — N legs · N%")', /Longest at your bar(?: —|:) \d legs · \d+%/.test(await look()), (await look()).match(/Longest at your bar.{0,40}/)?.[0]);
   await click('[data-act="multiOne"]'); await sleep(400);
   const one = await legsOf();
   check('"One leg a game": every combo one leg a game (kept on the list)', (await store('multi')).sets[0].one === 1 && one.length > 0 && one.every(c => { const ls = [...c.matchAll(/(\w{2,3} @ \w{2,3}) ·/g)].map(m => m[1]); return new Set(ls).size === ls.length; }), one.slice(0, 1));
