@@ -27400,7 +27400,7 @@ Answer with the JSON object described by the response format.`;
     return pjFmt(h0, +n.have + +n.more, n.kind, n.who, n.oth);
   }
   /** (1.69.0 (k)) The high / low / avg as the number's hover says it — no longer beside it on the card. */
-  const pjTip = t => (t ? `Where this tab has seen it on track for: ${t} — the live number moves with the game; this is where it has been, not a likely range.` : '');
+  const pjTip = t => (t ? `Has ranged tonight: ${t}. The live number moves with the game: this is where it has been in this tab, not where it may end.` : ''); // (2.0.4, R-030: "has ranged tonight" for what was, "likely" for what may come)
   /** pjTxt's words for a high / low / avg and the number on screen — the number always inside its own high and low (1.63.1: tickLive
    *  calls it as the number runs between renders — "on track for 49.802 · high 56.2 · low 50.6" when only the render widened them). */
   function pjFmt(h0, v, kind, who, oth = '') {
