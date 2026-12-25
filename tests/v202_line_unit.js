@@ -1,4 +1,4 @@
-// 2.0.2 — the exit moved: a named line stays the line until it breaks. The owner, Dec 25 2026, "Yes to all eight": 1. "Drop 'past its
+// 1.84.16 — the exit moved: a named line stays the line until it breaks. The owner, Dec 25 2026, "Yes to all eight": 1. "Drop 'past its
 //   likely range', keep 85 %"; 2. "Totals at 75-84 % shown as 'about 4 in 5'". Before it, the Total tile's named line changed about 44 times
 //   a recorded NBA game a side and was the same line four minutes later 14 times in 100; a total at 85% inside its likely range was no pick;
 //   and a total at 79% stood under "Wait for the drop" for a line that seldom came.
@@ -15,7 +15,7 @@ const load = (names, st = {}, o = {}) => load0(names.filter(n => has(n.replace(/
 const txt = h => String(h || '').replace(/<svg[^]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, false, `threw: ${e && e.message}`); } check(what, !!r[0], r[0] ? undefined : r[1]); };
 
-// (2.0.3: the rule itself — ladHold, lhFloor — is the call's now, nlStep: tests/v203_call_unit.js. What 2.0.2 promised is checked on the tiles below)
+// (2.0.3: the rule itself — ladHold, lhFloor — is the call's now, nlStep: tests/v203_call_unit.js. What 1.84.16 promised is checked on the tiles below)
 // ── §2 why, in a few words ──
 {
   const S = load(['ladBecause']); const sn = (a, h, s, r = 1, n = 'Pre-game') => ({ a, h, s, r, n }), B = (...x) => S.ladBecause(...x);

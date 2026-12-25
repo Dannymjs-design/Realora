@@ -1,12 +1,12 @@
 // 2.0.3 — the call: one line a question, named once, kept until it breaks, said in one place. The owner, Dec 25 2026, "Yes to all eight", to a
 //   page that said "'Named at 7:10: Under 254.5, 93%. Now 88%.' Then one clear ending: 'Broken at 8:02: 48% after a 14–2 run. No new line until
 //   the 4th.'", "Only the game changes a line", "The tile and the list name the same line". Before it the Total tile, the Live list and the strip
-//   each named the first line at the bar at that second (157 renamings a recorded NBA game before any hold, 4 after 2.0.2), the list put a nearer
+//   each named the first line at the bar at that second (157 renamings a recorded NBA game before any hold, 4 after 1.84.16), the list put a nearer
 //   91% line in the place of one at 98% (13.6 times an NBA game), the Spread tile changed sides, and a reload named everything afresh.
 //   §1 the rule (nlStep) · §2 its words · §3 a game walked in five sports: the tile's line is the list's, and changes only at an event ·
 //   §4 kept by game in this browser · §5 the spread's side · §6 the reading's own line stands still · §7 the list's other questions · §8 a new reading.
 //   Games made up in Real's shapes; nothing leaves the machine.
-// Run: node tests/v203_call_unit.js   (RP_FILE=<another copy of the script>: on 1.84.11 and 2.0.2 the checks fail)
+// Run: node tests/v203_call_unit.js   (RP_FILE=<another copy of the script>: on 1.84.11 and 1.84.16 the checks fail)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');

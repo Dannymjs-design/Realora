@@ -28,7 +28,7 @@ const mk = (store = { settings: { minConf: 60, learn: true } }) => {
   let X; try { X = L(NAMES, store); } catch (e) { X = null; }
   if (!X) return null;
   const F = require('./_sgp_fx')(X, 60);
-  // (2.0.2: the owner, Dec 25 2026, "Yes to all eight" — the likely range is no gate and a total at 75–84% waits for nothing: the waiting total of these checks is an Under 2.5, a goal under 1.61's Under 3.5, and every line of its row with it)
+  // (1.84.16: the owner, Dec 25 2026, "Yes to all eight" — the likely range is no gate and a total at 75–84% waits for nothing: the waiting total of these checks is an Under 2.5, a goal under 1.61's Under 3.5, and every line of its row with it)
   const FX2 = () => { const f = F.FX.soccer(); f.team_picks = f.team_picks.map(t => (t.pick === 'Under 3.5' ? { ...t, pick: 'Under 2.5', confidence: 60 } : t)); return f; };
   const show = (fl, opts = {}) => { const pre = F.moment(FX2(), null), m = F.moment(FX2(), fl); X.tagBets(pre.pred, pre.rec.names, pre.sport);
     const rec = { ...pre.rec, at: 1700000000000, kind: 'pre' }; F.lend(X, m);
