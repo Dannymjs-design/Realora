@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.22
+// @version      1.84.23
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -47856,7 +47856,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** What overtime still has to give, as a share of a regulation's: its clock; hockey's and football's end at a score, so less of it is played (plain rules, not measured: too few overtimes). Soccer's extra time is in no line of the match; baseball's extra innings have no clock. */
   const sxEnOt = (sp, N) => { const L = Math.max(0, +N.left || 0), F = sxFam(sp), REG = (REG_PERIODS[sp] || 1) * (PERIOD_MIN[sp] || 0); return !(REG > 0) || !(L > 0) || F === 'soccer' || F === 'bb' ? 0 : (F === 'nhl' ? (1 - Math.exp(-NHL_OT_RATE * L)) / NHL_OT_RATE : F === 'grid' ? 0.6 * L : L) / REG; };
-  /** (1.84.24) Hockey by the score: the side behind shoots more and more, the side ahead less, and blocks more; so a goalie ahead has more to stop. d: ahead by, f: of the game gone → what the rest of that count is times. Fitted on 77 games, scored on 130 others. */
+  /** (1.84.23) Hockey by the score: the side behind shoots more and more, the side ahead less, and blocks more; so a goalie ahead has more to stop. d: ahead by, f: of the game gone → what the rest of that count is times. Fitted on 77 games, scored on 130 others. */
   const sxEnHk = (k, d, f) => { const x = Math.max(-3, Math.min(3, d)), g = 0.06 + 0.03 * Math.min(4, 0.125 / Math.max(0.03, 1 - f)); return k === 'sog' ? Math.exp(-x * g) : k === 'blks' ? Math.exp(0.105 * x) : k === 'sv' || k === 'sa' ? Math.exp(x * g) : 1; };
   /** What is still to come of a number → its mean. P: the number before the game { mu, U: the tries a game by kind, M: the minutes a game, pos, of: the parts of a sum with their own mu }, N: tonight { f: the share of regulation gone, el: its minutes, left: minutes still to play (overtime's in overtime), has, m: the minutes played, use, side, lead, sc, pf, per, on, off, out, s: the share of the game's done by the measure its parts are cut by, T: what that measure has left (basketball's minutes: a rout and fouls in it) — 1.84.20: one clock for the whole and for its parts, or a part would jump as the one before it ends }. */
   function sxEnRest(sp, key, P, N) {

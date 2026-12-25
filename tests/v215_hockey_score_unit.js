@@ -1,4 +1,4 @@
-// 1.84.24 — hockey in play by the score (measured on finished games, Dec 25 2026): the side behind shoots more, the side ahead less and blocks more, so the goalie of the side ahead has more to stop.
+// 1.84.23 — hockey in play by the score (measured on finished games, Dec 25 2026): the side behind shoots more, the side ahead less and blocks more, so the goalie of the side ahead has more to stop.
 // Every check but those marked (guard) fails on 1.84.23: RP_FILE=<that copy>.
 const { check, done, load } = require('./_script'), { gitShow, noHistory } = require('./_git'), fs = require('fs'), os = require('os'), path = require('path');
 const T = (name, f) => { let ok = false, d; try { [ok, d] = f(); } catch (e) { d = String(e && e.stack || e).slice(0, 400); } check(name, !!ok, d); };
