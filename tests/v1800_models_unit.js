@@ -19,7 +19,7 @@ process.env.TZ = 'America/New_York';
 const fs = require('fs'), path = require('path');
 const { load, check, done } = require('./_script'), { gitShow, noHistory } = require('./_git'), { anth, sysText, userText } = require('./_anth'), { M56, S56, O56, H55, S55, O55, F52 } = require('./_models');
 const FX = require('../tools/preview/fixtures');
-const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8');
+const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = require('./_v1790').V18435(fs.readFileSync(FILE, 'utf8')); // (1.84.35, the owner's "Fix them": its three put back in the script — tests/_v1790.js; tests/v221_told_now_unit.js holds them)
 const hasName = (src, n) => new RegExp(`^ {2}(?:async function ${n}\\(|function ${n}\\(|(?:const|let) (?:[^\\n]*?[ ,])?${n}(?: = |[,;]))`, 'm').test(src); // (the script's own, two spaces in: never a name inside a function)
 const realNow = Date.now; let skew = 0, frozen = 0; Date.now = () => (frozen || realNow()) + skew;
 const noon = () => { frozen = 0; skew = new Date(realNow()).setHours(12, 0, 0, 0) - realNow(); };
