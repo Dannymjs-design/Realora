@@ -280,16 +280,16 @@ V('sched-err-coming', 'sch', '(1.81.0) The same on Coming: no number on the tab,
 V('sched-years', 'sch', '(1.81.0) A list over two years, last season\'s games under this one\'s: each month with its year.', true);
 V('sched-head', 'sch', '(1.81.0) A side\'s head with the calendar and the star beside the name and the switch under them, three wide keys.', true);
 V('sched-wide', 'sch', '(1.81.0) The schedule on a panel 780 px wide: the button with its word, the sheet at the right.', false);
-// NEXT: the time of the season in words: made-up games dated at such a time (fixtures.js's tg)
-V('season-player', 'tgs', 'NEXT 🔍 An NBA starter before the last game of a season: the chip, and what to look for, with his own last season\'s end beside it.', true);
-V('season-lit', 'tgs', 'NEXT 🔍 The chip tapped: the games of that time lit, last season\'s put beside this one\'s.', true);
-V('season-side', 'tgs', 'NEXT 🔍 An NFL side in week 17.', true);
-V('season-qb', 'tgs', 'NEXT 🔍 Its quarterback.', true);
-V('season-game', 'tgs', 'NEXT The same game\'s own page, no reading of it yet.', true);
-V('season-read', 'tgs', 'NEXT The same game\'s page with its reading.', true);
-V('season-home', 'tgs', 'NEXT The main screen on such a day: a line under the sports, the times they are in.', true);
-V('season-foot', 'tgs', 'NEXT …its foot: the sports without games now, and when each is back.', true);
-V('season-one', 'tgs', 'NEXT …one game of it picked.', true);
+// 1.84.55: the time of the season in words: made-up games dated at such a time (fixtures.js's tg)
+V('season-player', 'tgs', '1.84.55 🔍 An NBA starter before the last game of a season: the chip, and what to look for, with his own last season\'s end beside it.', true);
+V('season-lit', 'tgs', '1.84.55 🔍 The chip tapped: the games of that time lit, last season\'s put beside this one\'s.', true);
+V('season-side', 'tgs', '1.84.55 🔍 An NFL side in week 17.', true);
+V('season-qb', 'tgs', '1.84.55 🔍 Its quarterback.', true);
+V('season-game', 'tgs', '1.84.55 The same game\'s own page, no reading of it yet.', true);
+V('season-read', 'tgs', '1.84.55 The same game\'s page with its reading.', true);
+V('season-home', 'tgs', '1.84.55 The main screen on such a day: a line under the sports, the times they are in.', true);
+V('season-foot', 'tgs', '1.84.55 …its foot: the sports without games now, and when each is back.', true);
+V('season-one', 'tgs', '1.84.55 …one game of it picked.', true);
 V('icon-idle', 'icn', '(1.81.0) The panel folded, nothing to say: on a computer one more item in Real\'s side bar, on a phone a round button.', true);
 V('icon-reading', 'icn', '(1.81.0) The same while a reading is made: a ring filled by its step.', true);
 V('icon-ready', 'icn', '(1.81.0) A reading is in: a blue dot until the panel is opened.', true);
@@ -1057,7 +1057,7 @@ async function sxmScenario(B, device) {
   return S;
 }
 
-/** NEXT: the time of the season in words, on made-up games dated at such a time: the last day of an NBA season, week 17 of the NFL, a Sunday between Christmas and New Year. */
+/** 1.84.55: the time of the season in words, on made-up games dated at such a time: the last day of an NBA season, week 17 of the NFL, a Sunday between Christmas and New Year. */
 async function tgsScenario(B, device) {
   const T = FX.TEAMS, D = s => Date.parse(s), mk = (sport, id, T0, tg) => FX.makeGame({ sport, id, away: T[sport][0], home: T[sport][1], T0, deep: true, tg }), at = Date.now() - 3600e3, W = n => ({ awayWins: n >> 1, awayLosses: n - (n >> 1), homeWins: (n >> 1) + 3, homeLosses: n - (n >> 1) - 3, seasonType: 'regularseason' });
   const nba = mk('nba', 880501, D('2027-04-11T23:00:00Z'), { g: W(81), back: 51, last: 40 }), nfl = mk('nfl', 880502, D('2027-01-03T18:00:00Z'), { g: { ...W(15), week: 17 }, back: 57, last: 17 });
@@ -1307,7 +1307,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('sxproj', device)) jobs.push([`the stat explorer, tonight's one bar (${device})`, () => sxprojScenario(B, device)]); // (1.84.11)
     if (scenWanted('sxask', device)) jobs.push([`questions in the search bar (${device})`, () => sxaskScenario(B, device)]); // (1.84.15)
     if (scenWanted('sxnow', device)) jobs.push([`the stat explorer, their game on (${device})`, () => sxnowScenario(B, device)]); // (1.84.6)
-    if (scenWanted('tgs', device)) jobs.push([`the time of the season (${device})`, () => tgsScenario(B, device)]); // (NEXT)
+    if (scenWanted('tgs', device)) jobs.push([`the time of the season (${device})`, () => tgsScenario(B, device)]); // (1.84.55)
     if (scenWanted('sxm', device)) jobs.push([`the stat explorer's old lines, star, changes and clash (${device})`, () => sxmScenario(B, device)]); // (1.77.0)
   }
   try { // (each scenario its own browser context, store and stand-in: JOBS of them side by side)

@@ -100,7 +100,7 @@ function playedShare(fx) {
 function gameOf(fx) {
   const S = fx.S, g = { id: fx.id, sport: fx.sport, season: 2026, awayTeamId: fx.a.id, homeTeamId: fx.h.id, awayTeam: { id: fx.a.id, key: fx.a.key, name: fx.a.name }, homeTeam: { id: fx.h.id, key: fx.h.key, name: fx.h.name },
     dateTime: new Date(fx.T0).toISOString(), day: new Date(fx.T0).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), overUnder: fx.sport === 'nba' ? 227.5 : fx.sport === 'nfl' ? 44.5 : undefined, pointSpread: fx.sport === 'nba' ? '-3.5' : undefined,
-    conference: fx.sport === 'soccer' ? 'Preview League' : null, ...(fx.tg ? fx.tg.g : {}) }; // (NEXT: tg — a game at a time of the season: g, Real's fields that say so (its kind of season, the week, both records); last, how many games last season holds; back, how many days further back it ended)
+    conference: fx.sport === 'soccer' ? 'Preview League' : null, ...(fx.tg ? fx.tg.g : {}) }; // (1.84.55: tg — a game at a time of the season: g, Real's fields that say so (its kind of season, the week, both records); last, how many games last season holds; back, how many days further back it ended)
   if (fx.phase === 'pre') return { ...g, status: 'scheduled', isClosed: false, gameEndDateTime: null, period: null, periodName: '', timeRemainingMinutes: null, timeRemainingSeconds: 0, awayTeamScore: HOOP(fx.sport) ? 0 : null, homeTeamScore: HOOP(fx.sport) ? 0 : null };
   if (fx.phase === 'final') return { ...g, status: 'final', isClosed: true, gameEndDateTime: new Date(fx.T0 + (fx.sport === 'nfl' ? 200 : 140) * 60000).toISOString(), period: S.parts, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: fx.fin.a, homeTeamScore: fx.fin.h };
   const L = fx.live;
