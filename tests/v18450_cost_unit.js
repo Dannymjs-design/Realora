@@ -1,4 +1,4 @@
-/* 1.84.49 — the panel's own guess of what a call to Claude costs, where it can only guess (a call cut off, one more try within the day's budget, learning mode's
+/* 1.84.50 — the panel's own guess of what a call to Claude costs, where it can only guess (a call cut off, one more try within the day's budget, learning mode's
  * hold, what a wait for the cache is worth), counted 3.5 characters a token. Real saved calls (Sonnet 5.5): words 3.3, tables 1.7, a briefing of his 2.3, with the
  * instructions round it about 2.4. The picker's figure, and a call that ends (Claude's own count), are as they were.
  * RP_FILE=<another copy>: 1, 2 and 3 are wrong on 1.84.48. */
