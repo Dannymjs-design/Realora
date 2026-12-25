@@ -152,7 +152,7 @@ const log102 = old2new([...P_(8, 18, 0, '3/4'), ...M_(3, 'Illness'), lrow(15, 0,
 const log201 = old2new([...P_(10, 32, 1), ...M_(5, 'Right Knee')]);
 const log203 = old2new([...P_(6, 30, 1), ...M_(10, 'Left Foot'), lrow(20, 0), lrow(24, 1), lrow(27, 1), ...P_(2, 30, 1)]);
 const KEY = [{ id: 101, teamId: A, firstName: 'Ike', lastName: 'Knox' }, { id: 102, teamId: A, firstName: 'Jon', lastName: 'Webb' }, { id: 201, teamId: H, firstName: 'Kai', lastName: 'Starr' }, { id: 203, teamId: H, firstName: 'Ari', lastName: 'Reyes' }];
-const FEEDS = [{ playerBoxScores: log101.slice(0, 10).map(r => r) }, { playerBoxScores: log102 }, { playerBoxScores: log201 }, { playerBoxScores: log203 }];
+const FEEDS = [{ playerBoxScores: log101.slice(0, 10).map(r => r) }, { playerBoxScores: [...log102, ...P_(4, 18, 0, '10/10').map(b => ({ ...b, ls: 1 }))] /* (1.84.45: four games of last season, filled in by collect() early in a season — no part of "this season") */ }, { playerBoxScores: log201 }, { playerBoxScores: log203 }];
 FEEDS[0] = { playerBoxScores: log101 }; // (his whole log: the two returns)
 const PLAYERS = [{ id: 101, teamId: A, firstName: 'Ike', lastName: 'Knox', injuryStatus: null }, { id: 102, teamId: A, firstName: 'Jon', lastName: 'Webb' }, { id: 201, teamId: H, firstName: 'Kai', lastName: 'Starr', injuryStatus: 'Questionable' }, { id: 203, teamId: H, firstName: 'Ari', lastName: 'Reyes' }];
 

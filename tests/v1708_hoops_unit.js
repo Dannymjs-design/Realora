@@ -108,10 +108,10 @@ else {
 }
 
 // ── §5 nothing new to Claude ──
-const { V1790U } = require('./_v1790');
+const { V1790U, V18435 } = require('./_v1790'); // (V18435: the approved changes of 1.84.39 and later put back in the script itself — tests/v221_told_now_unit.js, v224_told_games_unit.js assert them)
 if (!O) noHistory(check, BASE_REF, '§5 the briefing against 1.70.5');
 else {
-  const B1 = load(['brief', 'cur'], { settings: { minConf: 60 } }), B0 = load0(['brief', 'cur'], { settings: { minConf: 60 } }, { src: OLD });
+  const B1 = load0(['brief', 'cur'], { settings: { minConf: 60 } }, { src: V18435(require('fs').readFileSync(FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) }), B0 = load0(['brief', 'cur'], { settings: { minConf: 60 } }, { src: OLD });
   const mask = t => String(t).replace(/[+−-]?\d+(?:\.\d+)?/g, '#');
   const sec = t => { const i = t.indexOf('# SCORING MODEL'); return i < 0 ? '' : t.slice(i, t.indexOf('\n#', i + 5) > 0 ? t.indexOf('\n#', i + 5) : undefined); };
   for (const sp of ['ncaam', 'nba']) for (const [nm, d] of [['pre-game', () => mkD(sp, 30, 6, { pa: [4, 1], ph: [-2, 3] })], ['in play', () => mkD(sp, 30, 6, { pa: [4, 1], ph: [-2, 3], live: true, game: LIVE[sp] })]]) {

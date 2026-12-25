@@ -70,7 +70,10 @@ const P2 = { pre: rec, live: null, half, live2: null };
 {
   const h = show(live, 'team', null, P2, half);
   // (1.42 — the user: no "other side" section on Live; the pre-game reading's own cards stay a tap on Pre-game away)
-  check('a pick a newer reading went against (the pre-game Under 4.5 / Under 3.5, the 2-0 reading took Over 2.5) is not on the Live list (1.42: no "other side" section)', !/The other side, picked earlier/.test(h) && !/Total Goals[^<]*<\/span><b>Under [34]\.5<\/b>/.test(h), (text(h).match(/The other side.{0,160}/) || ['(none)'])[0]);
+  // (1.84.24, the owner's decision of Dec 25 2026 — "One line everywhere": a total has one line a side, the tile's, and the list has a card of
+  //  each; an Under stands beside the reading's Over only as that line, never as the earlier reading's pick)
+  const und = S.lbBuild(false).show.filter(x => /^Total Goals$/.test(x.t.market) && /^Under/.test(String(x.t.promoted ? x.t.alt_pick : x.t.pick)));
+  check('a pick a newer reading went against (the pre-game Under 4.5 / Under 3.5, the 2-0 reading took Over 2.5) is not on the Live list as one (1.42: no "other side" section): an Under there is the total\'s own line, the one the tile names', !/The other side, picked earlier/.test(h) && und.length <= 1 && und.every(x => x.nl), (text(h).match(/The other side.{0,160}/) || ['(none)'])[0]);
 }
 
 // ---- hits and losses: only lines someone was shown

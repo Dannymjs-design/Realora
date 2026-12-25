@@ -91,7 +91,7 @@ const put = (S, r, g) => Object.assign(S.cur, { sport: 'ncaaw', key: 'ncaaw:77',
   Object.assign(R.cur, { key: `${sp}:${id}`, gameId: id, sport: sp, watch: { id, sport: sp }, preds: { pre: null, live: null, half: null, live2: null } }); R.view.open = true;
   await R.run(false); for (let i = 0; i < 400 && R.cur.phase === 'busy'; i++) await new Promise(r => setTimeout(r, 10));
   const s = st[`pred:${sp}:${id}`];
-  T('6a. a reading made now carries `nr: 1` beside its totals bar (made without the range rule)', () => [s && s.nr === 1 && s.tb === 85, s && [s.nr, s.tb]]);
+  T('6a. a reading made now carries `nr` beside its totals bar (1: made without the range rule; 2, since 1.84.45: also one row for one bet)', () => [s && s.nr >= 1 && s.tb === 85, s && [s.nr, s.tb]]);
   T('6b. …so a recount never applies the old rule to it, and does to one without it', () => [R.shownRng(s) === false && R.shownRng({ ...s, nr: undefined }) === true && R.shownRng({ ver: '1.56.0' }) === false, null]);
   done();
 })();
