@@ -55,15 +55,16 @@ const phi = z => 0.5 * (1 + Math.tanh(0.7978845608 * (z + 0.044715 * z ** 3)));
     at: pts => ({ support: t => { const p = pr(t); return p == null ? null : 100 * p; }, track: t => null }) };
   const out = tryV(() => R.genLines(pred, ctx));
   const parts = ((out && out.team) || []).filter(t => /Half|Quarter/.test(t.market) && /Total/.test(t.market) && t.alt_pick);
-  const inside = parts.filter(t => { const m = /^(Over|Under) ([\d.]+)$/.exec(t.alt_pick), b = band(t); return m && (m[1] === 'Under' ? +m[2] <= b.hi : +m[2] >= b.lo); });
-  check('§1 a half\'s or a quarter\'s safer total is past its own likely range (ouLine checks the range for every price)', parts.length > 0 && inside.length === 0, inside.map(t => `${t.market} ${t.pick} → ${t.alt_pick} (range ${band(t).lo.toFixed(1)}–${band(t).hi.toFixed(1)})`).join('; ') || (parts.length ? 'all past' : `no part lines: ${JSON.stringify(out).slice(0, 200)}`));
+  // (1.84.16, the owner, Dec 25 2026, "Yes to all eight": drop "past its likely range", keep 85 % — a safer total is the first line at 85 %, inside its range or not)
+  const inside = parts.filter(t => { const q = pr({ market: t.market, pick: t.alt_pick }); return !(100 * q >= 85) || !(100 * q <= 97); });
+  check('§1 a half\'s or a quarter\'s safer total is at 85% by its own price, its likely range no gate (ouLine asks every price)', parts.length > 0 && inside.length === 0, inside.map(t => `${t.market} ${t.pick} → ${t.alt_pick} (range ${band(t).lo.toFixed(1)}–${band(t).hi.toFixed(1)})`).join('; ') || (parts.length ? 'all at 85%' : `no part lines: ${JSON.stringify(out).slice(0, 200)}`));
 }
 
 // ============ §2 the Live board: a kept total stays in sight ============
 {
   // lbBuild's question loop, read from the script: with the question's card on the lead side and the same reading's other side kept (a
   // middle), that line waits in "Wait for the drop" — and with a middle on the cards the lead side's line still waits
-  check('§2 a kept total that is the lead reading\'s other side (both can win) waits in "Wait for the drop" while the card is on the lead side', /const mw = lead && side && !mid && Tq > T \? xs\.find\(x => !x\.st\.done && !x\.gen && rdOk\(x\) && x\.d && x\.d !== side && x\.rec === lead\.rec && both\(x\)\) : null; if \(mw\) wait\.push\((?:okNow\(mw\) \? \{ \.\.\.mw, midOf: (?:pickNow \|\| )?lead \} : )?mw\);/.test(SRC)); // (1.64.5, NYR @ NJD: at the bar now it is said as a pick too — still listed)
+  check('§2 a kept total that is the lead reading\'s other side (both can win) waits in "Wait for the drop" while the card is on the lead side', /const mw = lead && side && !mid (?:&& !C2 )?&& Tq > T \? xs\.find\(x => !x\.st\.done && !x\.gen && rdOk\(x\) && x\.d && x\.d !== side && x\.rec === lead\.rec && both\(x\)\) : null; if \(mw\) wait\.push\((?:okNow\(mw\) \? \{ \.\.\.mw, midOf: (?:pickNow \|\| )?lead \} : )?mw\);/.test(SRC)); // (1.64.5, NYR @ NJD: at the bar now it is said as a pick too — still listed; 2.0.3: C2, the game's own total with a call on both sides, is two cards)
   check('…and with a middle on the cards the question\'s other line still waits (no `!mid` gate)', /if \(Tq > T\) \{ const wq = x => !x\.st\.done && x !== mid && \(!mid \|\| same\(x\)\) && x\.c >= T, [^}]*?xs\.find\(x => wq\(x\) && !x\.gen\) \|\| xs\.find\(wq\); if \(wl\) wait\.push\(wl\); \}/.test(SRC) && !/if \(Tq > T && !mid\) \{/.test(SRC));
   // and in the drop strip, a line at the bar now says so ("85%+ now on its own line — nothing to wait for")
   check('…"Wait for the drop" says when such a line is at the bar now', /atBar \? `<b>\$\{TB\}%\+ now on its own line<\/b> — nothing to wait for`/.test(SRC));

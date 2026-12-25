@@ -193,7 +193,9 @@ const tp = (t, rec, g, box = [], prop = false, tb = []) => { if (T.err) return {
   const d1 = board(2, 1, 60, f => f.team_picks.push({ market: 'Double Chance', pick: 'FUL or TOT', team: 'game', counts: 'score', confidence: 72, reason: 'r', against: 'a' }));
   check('11: on the Live board "Double Chance FUL or TOT" is no card beside "FUL or Draw" at the bar (two cards that both win when FUL wins)', Array.isArray(d1) && d1.includes('Double Chance · FUL or Draw') && !d1.includes('Double Chance · FUL or TOT'), d1);
   const d2 = board(1, 1, 44, f => { const o = f.team_picks.find(t => t.market === 'Total Goals' && t.pick === 'Over 1.5'); o.pick = 'Over 2.5'; o.confidence = 72; f.team_picks.find(t => t.market === 'Total Goals' && t.pick === 'Under 3.5').pick = 'Under 4.5'; });
-  check('…nor Total Goals Under 4.5 beside Over 2.5 when both are at the bar (the Shots Over 0.5 / Under 1.5 pair the same way)', Array.isArray(d2) && d2.filter(x => /^Total Goals · /.test(x)).length === 1, d2);
+  // (2.0.3, the owner, Dec 25 2026, one line everywhere: the whole game's total has a call a side, both on the tile, so with a pick of the reading on
+  //  both sides both are cards; every other question — a side's total here — keeps one card)
+  check('…Total Goals: the reading\'s two sides are the tile\'s two calls, a card each, never a third; a side\'s total has one card', Array.isArray(d2) && d2.filter(x => /^Total Goals · Over /.test(x)).length === 1 && d2.filter(x => /^Total Goals · Under /.test(x)).length === 1 && d2.filter(x => /^TOT Team Total · /.test(x)).length <= 1, d2);
 }
 
 // ===================================================================== the review's findings (each fails on the build before its fix)
