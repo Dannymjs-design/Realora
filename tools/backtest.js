@@ -15,6 +15,10 @@
 //   7. (1.60) the losses by reading: do the misses of a reading's shown picks come in bunches?
 //   8. (1.60) the off-script check replayed in review order (osRule / osPut — --set OS_MIN=… tries another rule): the lines leaning on
 //      one game script against the rest, with and without the shift, and the rows shown with and without the cap.
+//   9. (1.85.0, R-003) what a pack of 1.85.0 or later adds — nothing is printed for an older one, whose sections 1–8 are as they always were:
+//      the script's own price of each line beside Claude's number, the lines the projection's check marked (it lowers none since 1.85.0),
+//      how far the line is from the reading's own projection (in spreads), the cost saver, the models, the earlier lines kept grey, and what the
+//      tracker said of each earlier reading's line as a new reading of the game landed.
 // Nothing is sent anywhere; the script is loaded the way the unit tests load it (tests/_script.js: timers never fire, any request throws).
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -184,14 +188,40 @@ function osReplay(rows, setList) {
   return { sets: done, ...T };
 }
 
+/** (1.85.0) The fields a newer pack adds (rows with `x`): one entry a pick — [key, the script's own price, distance in spreads, marked] — and
+ *  `prev`: [key, slot, said, the tracker's price, the number shown] of each earlier line as this reading landed. null when no row has them. */
+const SLOT_OF = ['', ':live', ':half', ':live2'];
+const DISTS = [['the other side of it', -Infinity, 0], ['0 – 0.5', 0, 0.5], ['0.5 – 1', 0.5, 1], ['1 – 1.5', 1, 1.5], ['1.5+', 1.5, Infinity]];
+function fieldsOf(rows) {
+  const has = rows.filter(r => Array.isArray(r.x)); if (!has.length) return null;
+  const F = { readings: has.length, priced: { said: tally(), own: tally() }, marked: { said: tally(), own: tally() }, dist: {}, distPre: {}, saver: {}, model: {}, picksModel: {}, kept: tally(), prev: { tracker: tally(), shown: tally(), said: tally() } };
+  const won = new Map(); for (const r of has) r.p.forEach((p, i) => { const e = r.x[i]; if (e && e[0]) won.set(`${r.k}|${e[0]}`, p[5]); });
+  for (const r of has) {
+    r.p.forEach((p, i) => {
+      const [, cat, fin, , , w, shown, flag] = p, e = r.x[i] || [null, null, null, null];
+      if (flag === 'c' && !shown && /^props/.test(String(cat)) && fin >= 50) add(F.kept, fin, w);
+      if (flag || !(fin >= 50)) return; // (Claude's own picks)
+      if (Number.isFinite(e[1])) { add(F.priced.said, fin, w); add(F.priced.own, e[1], w); if (e[3] === 1) { add(F.marked.said, fin, w); add(F.marked.own, e[1], w); } }
+      if (!shown) return;
+      const d = Number.isFinite(e[2]) ? DISTS.find(([, a, b]) => e[2] >= a && e[2] < b) : null; if (d) add((F.dist[d[0]] ||= tally()), fin, w);
+      if (d && r.kd === 'pre' && !r.lv && /^props over/.test(String(cat))) add((F.distPre[d[0]] ||= tally()), fin, w);
+      if (r.sv != null) add((F.saver[r.sv ? 'with the cost saver' : 'without it'] ||= tally()), fin, w);
+      add((F.model[r.md || '?'] ||= tally()), fin, w); add((F.picksModel[r.pm || r.md || '?'] ||= tally()), fin, w);
+    });
+    const game = r.k.split(':').slice(0, 2).join(':');
+    for (const q of Array.isArray(r.prev) ? r.prev : []) { const w = q[1] >= 0 ? won.get(`${game}${SLOT_OF[q[1]]}|${q[0]}`) : undefined; if (w == null || !(q[3] > 0 && q[3] < 100)) continue; add(F.prev.tracker, q[3], w); add(F.prev.shown, q[4], w); add(F.prev.said, q[2], w); } // (a line settled by then, or whose reading was not reviewed, says nothing)
+  }
+  return F;
+}
+
 const rows = readPacks(files);
 if (!rows.length) { console.log('No reviewed readings in the pack for that choice.'); process.exit(0); }
 // (--set tries a rule of the confidence check replayed below — a number that check never reads would print "no change" as if it had been tried)
 const reads = sets.length ? { 5: replayReads(5), 6: replayReads(6), 8: replayReads(8) } : { 5: [], 6: [], 8: [] }, triedIn = sec => sets.filter(([n]) => reads[sec].includes(n));
 const unread = sets.filter(([n]) => ![5, 6, 8].some(sec => reads[sec].includes(n))), tried = triedIn(5), tried6 = triedIn(6), tried8 = triedIn(8);
 for (const [n] of unread) console.error(`--set ${n}: what is replayed here never reads ${n} — not tried. Section 5 reads: ${reads[5].join(', ')}. Section 6: ${reads[6].join(', ')}. Section 8: ${reads[8].join(', ')}.`);
-const R = analyse(rows), base = replay(rows, []), alt = tried.length ? replay(rows, tried) : null, ps = psReplay(rows, []), psAlt = tried6.length ? psReplay(rows, tried6) : null, bu = bunch(rows), os = osReplay(rows, []), osAlt = tried8.length ? osReplay(rows, tried8) : null;
-if (opt.json) { console.log(JSON.stringify({ ...R, replay: { base, alt }, preShrink: { base: ps, alt: psAlt }, bunching: bu, offScript: { base: os, alt: osAlt } }, null, 1)); process.exit(0); }
+const R = analyse(rows), base = replay(rows, []), alt = tried.length ? replay(rows, tried) : null, ps = psReplay(rows, []), psAlt = tried6.length ? psReplay(rows, tried6) : null, bu = bunch(rows), os = osReplay(rows, []), osAlt = tried8.length ? osReplay(rows, tried8) : null, FX = fieldsOf(rows);
+if (opt.json) { console.log(JSON.stringify({ ...R, replay: { base, alt }, preShrink: { base: ps, alt: psAlt }, bunching: bu, offScript: { base: os, alt: osAlt }, ...(FX ? { fields: FX } : {}) }, null, 1)); process.exit(0); }
 
 const day = t => (t ? new Date(t).toISOString().slice(0, 10) : '?');
 const out = [];
@@ -230,4 +260,13 @@ if (os && os.n) { const wl = t => `${t.w}-${t.l}${t.w + t.l ? ` (${pc(t.w, t.w +
     `   what each sport's record switches on at the end: ${os.end.map(([sp, x]) => `${sp} ${!x ? '—' : !x.ready ? 'recording' : x.shift < 0 || x.cap ? [x.shift < 0 ? `shift ${x.shift}` : '', x.cap ? 'cap' : ''].filter(Boolean).join(' + ') : 'nothing'}`).join(' · ')}`,
     '   (the cap here keeps the strongest rows of a script among the rows shown or left out by the panel\'s own cap — the panel folds rows first, which numbers alone cannot redo)'); }
 else if (bu) out.push('8. THE OFF-SCRIPT CHECK: no reading in the pack carries its marks yet (pre-game readings made on 1.60 or later, once reviewed).');
+if (FX) {
+  const ord = DISTS.map(d => d[0]);
+  out.push('', `9. WHAT A PACK OF 1.85.0 ADDS (${FX.readings} readings)`,
+    `   Claude's own picks, as said    ${line(FX.priced.said)}`, `   the script's own price of them ${line(FX.priced.own)}`,
+    `   the projection's check marked  ${line(FX.marked.said)}`, ...(FX.marked.own.n ? [`   · the script's price of those  ${line(FX.marked.own)}`] : []),
+    `   earlier props kept grey        ${line(FX.kept)}`,
+    `   an earlier reading's lines, open as a new reading landed: the tracker ${line(FX.prev.tracker).trim()}`, `                         the number its card showed ${line(FX.prev.shown).trim()}`, `                         as the earlier reading said ${line(FX.prev.said).trim()}`, '',
+    ...block('   THE PICKS SHOWN, BY HOW FAR THE PROJECTION IS PAST THE LINE (in spreads)', FX.dist, ord), ...block('   …player Overs before the game', FX.distPre, ord), ...block('   …BY THE COST SAVER', FX.saver), ...block('   …BY THE READING\'S MODEL', FX.model), ...block('   …BY THE MODEL OF THE PICKS', FX.picksModel));
+}
 console.log(out.join('\n'));
