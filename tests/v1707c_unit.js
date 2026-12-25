@@ -65,9 +65,9 @@ T('F20. on a phone the "Same call" row leaves room on its right for ▸', () => 
   const long = 'Shai Gilgeous-Alexander Points + Rebounds + Assists';
   const h = S.scalpCallHtml ? S.scalpCallHtml([{ mk: long, pk: 'Over 41.5', pct: 72, to: 'Over 38.5' }, { mk: 'Total Points', pk: 'Under 230.5', pct: 88, rng: true }]) : '';
   T('F21a. a market\'s name whole, never cut to 30 letters with …', () => [h.includes(long) && !h.includes('…'), h.slice(0, 300)]);
-  T('F21b. what "→" means, said once on the strip', () => [/→ the line it reaches \d+% at/.test(h), '']);
+  T('F21b. what "→" means, said once on the strip', () => [/→ the line at \d+%/.test(h) /* (1.90.0: shorter) */, h.slice(0, 300)]);
   T('F21c. a line already at the totals bar says it is inside its range — no → to another line', () => [/Under 230\.5<\/b> <span class="g-[a-f]">88%<\/span> <span class="dim">· inside its likely range<\/span>/.test(h), h]);
-  T('F21d. scalpHtml names no line to go to for one at the totals bar', () => [/ok && !\(x\.pct >= TB\)/.test(fnSrc('function scalpHtml(')), '']);
+  T('F21d. scalpHtml names no line to go to for one at the totals bar', () => [/okT && !\(x\.pct >= TB\)/.test(fnSrc('function scalpHtml(')), '']);
 }
 
 // F22 — "Game scripts now" neutral unless a script rose against a pick
