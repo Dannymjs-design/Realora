@@ -92,7 +92,7 @@ part('review: before kick-off the line after the goal is priced at the due minut
   const p = X.scalpPlan(rec.pred.team_picks[0], rec, false);
   Object.assign(X.cur, { game: null }); X.cur.key = 'soccer:7x';
   const q = X.scalpPlan(rec.pred.team_picks[0], rec, false);
-  check('7a: before kick-off (the game known) the under to take after the goal is the one the game\'s clock prices — Under 5.5, not a line a goal at kick-off would need', !!p && p.pk === 'Under 5.5' && (!q || !q.pk || q.pk === p.pk), [p && p.pk, q && q.pk]);
+  check('7a: before kick-off (the game known) the under to take after the goal is the one the game\'s clock prices — Under 4.5 (1.84.16: the first at 85%, inside its likely range or not — Under 5.5 before), not a line a goal at kick-off would need', !!p && p.pk === 'Under 4.5' && (!q || !q.pk || q.pk === p.pk), [p && p.pk, q && q.pk]);
 });
 part('review: baseball — an inning is passed only once the next starts', () => {
   const X = start(60), rec = preOf(X, 'mlb', { away: 4.2, home: 4.4 }, [X.F.tp('Total Runs', 'Under 10.5', 'game', 70)]), bad = [];
@@ -125,7 +125,7 @@ part('review: soccer — a 1st half\'s added minute is passed at the break', () 
   check('7d: at half-time a minute of the 1st half\'s added time is passed, never still due', seen > 0 && !bad.length, { seen, bad });
 });
 part('review: the strip says "next run" for baseball', () => {
-  const X = start(60), rec = preOf(X, 'mlb', { away: 4.2, home: 4.4 }, [X.F.tp('Total Runs', 'Under 10.5', 'game', 70)]);
+  const X = start(60), rec = preOf(X, 'mlb', { away: 4.2, home: 4.4 }, [X.F.tp('Total Runs', 'Under 8.5', 'game', 70)]); // (1.84.16: a total at 75–84% waits for nothing — Under 10.5 is there in the 3rd —, so one under 75%)
   Object.assign(X.cur, { game: mlbAt(3, 'Top', 1, 0), sport: 'mlb', key: 'mlb:12', data: rec, preds: { pre: rec }, liveBox: null, phase: 'done' });
   X.scalpHtml(rec); const h = plain(X.scalpCallHtml());
   check('7e: Team picks\' strip names a run for baseball, never a goal', /next run in the \d+(st|nd|rd|th) inning/.test(h) && !/next goal/.test(h), h);

@@ -90,17 +90,16 @@ if (S.tagBets) S.tagBets(rec.pred, NM, 'ncaaw');
   const draw = () => txt(S.ladTot(rec)?.html);
   const h0 = draw(), m = /Over (\d+\.5) (\d+)% ← the line past the 85% bar now/.exec(h0);
   T('(guard) the Total tile names its Over past the 85% bar', () => [!!m, h0.slice(0, 400)]);
-  let inR = null, any = [];
+  // 1.84.16 (the owner, Dec 25 2026, "Yes to all eight", the first): the likely range is no gate — a held Over inside it stays the line and says
+  //   so in words; it leaves only when it breaks, 20 points under the bar, and the tile says that once.
+  let inR = null;
   if (m && S.ladHoldMem) {
     const L0 = +m[1];
-    for (let L = L0 + 1; L <= L0 + 12 && !inR; L++) { // (a line named a moment ago, tighter than the first past the bar now — still at the bar by its chance, inside the range)
-      S.ladHoldMem.set(`ncaaw:${GID}|tO`, { k: L - 0.5, c: null, out: null, B: 85 });
-      const h = draw(), o = /Over (\d+\.5) (fell to (\d+)%|is inside its likely range now \( ?(\d+)% ?\)) — the line past the bar moved out/.exec(h);
-      if (o) { any.push(o[0]); if (+(o[3] || o[4]) >= 85) inR = o; }
-    }
+    for (let L = L0 + 1; L <= L0 + 12 && !inR; L++) { S.ladHoldMem.set(`ncaaw:${GID}|tO`, { k: L - 0.5, c0: 88, out: null, B: 85 }); const h = draw(); if (new RegExp(`Over ${L.toFixed(1)} `.replace('.', '\\.')).test(h) && /still the line — 88% when named/.test(h) && !/no longer|moved out|fell to/.test(h)) inR = h; }
+    if (!inR) { S.ladHoldMem.set(`ncaaw:${GID}|tO`, { k: L0 + 0.5, c0: 88, out: null, B: 85 }); inR = draw(); }
   }
-  T('3. a held Over that left for the range rule at 85%+: "Over N is inside its likely range now (87%) — …", never "fell to 87%" at the 85% bar', () => [!!inR && /is inside its likely range now/.test(inR[0]) && !any.some(x => /fell to (8[5-9]|9\d)%/.test(x)), any]);
-  T('(guard) a held line under the bar still says "fell to N%"', () => { if (!m || !S.ladHoldMem) return [false, 'no tile']; S.ladHoldMem.set(`ncaaw:${GID}|tO`, { k: +m[1] + 29.5, c: null, out: null, B: 85 }); const h = draw(); return [/Over \d+\.5 fell to \d+% — the line past the bar moved out/.test(h) && !/fell to (8[5-9]|9\d)%/.test(h), (h.match(/Over \d+\.5 [^—]+— the line past the bar moved out/) || [h.slice(0, 300)])[0]]; });
+  T('3. a held Over a point tighter than the first past the bar stays the line (1.84.16; it left for the range rule before)', () => [!!inR && /still the line — 88% when named/.test(inR) && !/moved out/.test(inR), inR && inR.slice(0, 300)]);
+  T('(guard) a held line well under the bar leaves, and says at what: "Over N no longer likely: N%"', () => { if (!m || !S.ladHoldMem) return [false, 'no tile']; S.ladHoldMem.set(`ncaaw:${GID}|tO`, { k: +m[1] + 29.5, c0: 86, out: null, B: 85 }); const h = draw(); return [/Over \d+\.5 no longer (?:likely|the line): ([1-5]?\d)%/.test(h) && !/moved out/.test(h), h.slice(0, 300)]; });
 }
 
 // ── 4. the model line from the side behind ──
@@ -241,12 +240,12 @@ if (S.tagBets) S.tagBets(rec.pred, NM, 'ncaaw');
     const wlk = L.sameBetKey(row, false, false, L.namesOf(rec), 'ncaaw', rec.at);
     L.ladHoldMem.set(`ncaaw:${GID}|sh`, { k: v, c: null, out: null, B: 85 }); h1 = draw(wlk);
   }
-  const o = /MD −\d+\.5 (fell to (\d+)%|is the Winner tile's line now \( ?(\d+)% ?\)|left this tile's lines \( ?(\d+)% ?\)) — the line at your bar moved out/.exec(h1);
-  T('10. (C) the line held at the bar now the Winner tile\'s: "MD −N is the Winner tile\'s line now (N%) — …", never "fell to N%" at the 85% bar', () => [!!o && /is the Winner tile's line now/.test(o[0]) && +o[3] >= 85, o ? o[0] : h1.slice(0, 400)]);
+  const o = /MD −\d+\.5 is the Winner tile's line now \( ?(\d+)% ?\)/.exec(h1);
+  T('10. (C) the line held at the bar now the Winner tile\'s: "MD −N is the Winner tile\'s line now (N%)", never "no longer likely" (1.84.16: no "moved out" after it)', () => [!!o && +o[1] >= 85 && !/no longer|moved out/.test(h1), o ? o[0] : h1.slice(0, 400)]);
   let h2 = '';
   if (m) { L.ladHoldMem.set(`ncaaw:${GID}|sh`, { k: -m[1] - 14, c: null, out: null, B: 85 }); h2 = draw(null); }
-  const o2 = /MD −\d+\.5 fell to (\d+)% — the line at your bar moved out/.exec(h2);
-  T('(guard) a held line under the bar still says "fell to N%" (N under 85)', () => [!!o2 && +o2[1] < 85, o2 ? o2[0] : h2.slice(0, 400)]);
+  const o2 = /MD −\d+\.5 no longer (?:likely|the line): (\d+)%/.exec(h2);
+  T('(guard) a held line that breaks says "no longer likely: N%" (1.84.16: 10 points under a spread\'s bar)', () => [!!o2 && +o2[1] < 75, o2 ? o2[0] : h2.slice(0, 400)]);
 }
 // D: sideNm's fallback form — a row with a last name and no display name — against the others' own forms: "Williams" beside "A. Williams"
 //    and "A. Williams" was taken as a name of her own

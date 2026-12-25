@@ -33,14 +33,14 @@ part('soccer: Under 3.5 at 88%, a goal at 14\'', () => {
   const X = start(60), tp = X.F.tp;
   const rec = preOf(X, 'soccer', { away: 1.05, home: 0.9 }, [tp('Total Goals', 'Under 3.5', 'game', 88), tp('Double Chance', 'FUL or Draw', 'FUL', 70)]);
   const B0 = look(X, 'soccer', soccerAt(13, 0, 0), { pre: rec });
-  check('before the goal (1.58.3): the Under 3.5 at 88% sits inside its likely range (0–4) — no card; it waits', !cards(B0).some(s => /Under 3\.5/.test(s)) && waits(B0).some(s => /Under 3\.5/.test(s)), { cards: cards(B0), waits: waits(B0) });
+  check('before the goal: the Under 3.5 at 88% is the card, inside its likely range (0–4) or not (1.84.16: the owner, Dec 25 2026, "Yes to all eight" — the range is no gate; 1.58.3 made it wait)', cards(B0).some(s => /Under 3\.5/.test(s)) && !waits(B0).some(s => /Under 3\.5/.test(s)), { cards: cards(B0), waits: waits(B0) });
   const r0 = rangeOf(X, rec.pred.team_picks[0], rec);
   const B1 = look(X, 'soccer', soccerAt(14, 1, 0), { pre: rec });
   const c1 = B1.show.find(x => /Under 3\.5/.test(txt(x)));
   // (1.58.3 — the user, on 1.58.1's hold: "back to switching to the safer line … it did the switching part right": a total you were shown is
   //  held to the totals bar again — under 85% after the goal it leaves the cards and waits, as 1.58.0 had it)
   check('a goal at 14\' (1.58.3): the Under 3.5, in the 70s now, is no card — under the 85% a total needs, as 1.58.0 had it', !c1, { cards: cards(B1), waits: waits(B1) });
-  check('…it is in "Wait for the drop"', waits(B1).some(s => /Under 3\.5/.test(s)), waits(B1));
+  check('…it is off the picks', waits(B1).some(s => /Under 3\.5/.test(s)), waits(B1));
   const r1 = rangeOf(X, rec.pred.team_picks[0], rec);
   check('its likely range after the goal is no wider, and its top has not gone up (0–4 → 1–4; 1.58.0: 1–5)', !!r0 && !!r1 && r1.w <= r0.w + 1e-9 && r1.hi <= r0.hi && r1.lo >= r1.have, { before: r0 && r0.txt, after: r1 && r1.txt });
 
