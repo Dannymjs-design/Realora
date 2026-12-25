@@ -15,10 +15,10 @@ const act = (S, a, d = {}) => S.hmAct(a, { dataset: d, getBoundingClientRect: ()
 const COL = ['n', 'l', 'j', 'av', 'df', 'l5', 'l10', 'l15', 'h2h', 'mn'];
 const rows = (S, h) => [...String(h || '').matchAll(/<button class="hmr tb(?: rn)?" data-act="hmRow" data-r="([^"]+)"[^>]*>([\s\S]*?)<\/button>/g)].map(m => { const r = S.hmRowM.get(m[1]), A = []; let d = 0, i = 0, s = m[2]; const re = /<(\/?)span([^>]*)>/g; let k, a = 0; while ((k = re.exec(s))) { if (!k[1]) { if (!d) { a = re.lastIndex; A.push({ at: k[2], h: '' }); } d++; } else { d--; if (!d) A[A.length - 1].h = s.slice(a, k.index); } } const c = {}; A.forEach((x, n) => { c[COL[n]] = { t: txt(x.h), k: (/class="([^"]*)"/.exec(x.at) || [])[1] || '', a: +((/--a:(\d+)%/.exec(x.at) || [])[1] || 0), h: x.h }; }); return { r, c, h: m[0], g: S.hmG(r.gid) }; });
 const say = (V, lv) => { const o = V.filter(x => x.v > lv).length, u = V.filter(x => x.v < lv).length, of = o + u; return !of ? '–' : of < 5 ? `${o}/${of}` : `${Math.round((100 * o) / of)}%`; };
-const NIGHT = (o = {}, x = {}) => World({ sports: { nba: { games: 4, sides: 16, per: 6, days: 40, lined: 6, ...o }, ...x } }), avg = V => V.reduce((s, x) => s + x.v, 0) / V.length;
+const NIGHT = (o = {}, x = {}) => World({ sports: { nba: { squad: {}, games: 4, sides: 16, per: 6, days: 40, lined: 6, ...o }, ...x } }), avg = V => V.reduce((s, x) => s + x.v, 0) / V.length;
 const num = t => parseFloat(String(t).replace('−', '-').replace('+', ''));
 
-const mine = p => !/^\/players\/\d+\/sport\/\w+\/plays\/recent\?/.test(p); // (1.84.2: the quick starts ask for their players' own plays once all else is in, table or cards alike: not the table's)
+const mine = p => !/^\/players\/\d+\/sport\/\w+\/plays\/recent\?|^\/teams\/\d+\/sport\/\w+\/players\?season=/.test(p); // (1.84.2: the quick starts ask for their players' own plays once all else is in, table or cards alike: not the table's. NEXT: nor a side's own list, once a night for whoever is drawn: who is out)
 (async () => {
   const W = NIGHT({ games: 2, sides: 16, days: 40 }), S = await tab(W), cards = ln(S), calls = S.calls.length;
   /* ---- 1 */
