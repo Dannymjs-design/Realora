@@ -28,6 +28,16 @@ answers every request itself — nothing goes to Anthropic, Kalshi, Edge or an o
    it would use, and why it helps the picks. They are listed for the user to choose from; none is built unasked, and none may break a hard rule
    in CLAUDE.md.
 
+## Every live number against Real's own (`numbers.js`)
+
+`games.js` replays a recording into the panel and writes down each view; `numbers.js` then takes every number a player's row, the score, the parts and the
+threes show and says whether it is Real's at that moment, Real's a capture or two before, or neither (a score between two captures is neither, and right).
+Dec 25 2026, version 1.84.43: about 7,500 numbers of an NBA and an NFL game, none wrong.
+
+```bash
+WORK=<the recording> OUT=<games.js's folder> node tools/watch/numbers.js nba_23889 nfl_19680
+```
+
 ## Stand-ins by sport (`stand-ins/`)
 
 Each is `harness.js` with its stand-in Claude adapted to one sport, as the weekend watch of Dec 11–12 2026 used them. Run them like
