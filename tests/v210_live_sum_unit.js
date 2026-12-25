@@ -6,7 +6,7 @@
  *   C the sums add up (points + rebounds + assists, both sides' to the total, two one-side numbers to a margin)
  *   D nothing impossible: never under what they have, a part over is what it came to, made never past tried, nothing more from someone out
  *   E it moves for a reason: between two looks with no play of theirs it slides, a play moves it by about its worth, a break is no jump
- *   G our lines before a game are of one family
+ *   G our lines add up, within half a point, before the game and all through it
  *   H said once: the strip, the bar, the insight and the main screen's row say the same number
  * (F, whether it is reasonable, is measured on finished games outside the repository.) The rules know nothing of how the numbers are made.
  * By default a fixed sample (SAMPLE: every league, each kind of night in one or two of them); LIVE_FULL=1 every night in every league (four minutes of its own); LIVE_ALL=1 every night, moment, source and stat (about half an hour); LIVE_SP=nfl,nba some leagues; LIVE_T=1 its times; LIVE_OUT=file every line of it; RP_FILE another copy of the script
@@ -22,7 +22,10 @@ const f1 = v => String(+(+v).toFixed(Math.abs(v) < 1 ? 2 : 1));
 /* ---- what is known (Dec 25 2026): each with why it stands for now */
 const KNOWN = {
   allowed: 'what a side allows is worked out from its own past games until the other side\'s are read, and is the other side\'s own number after that (points and goals always agree)',
-  lines: 'our line for a part is the middle of his past games in that part, and the middles of the parts don\'t add up to the middle of the whole',
+  yards: 'our line for a quarter of a few rushing or receiving yards (the NFL: a game\'s line under 50; college: any, and the halves of the two together) stays the middle of the player\'s own: a share of the game\'s has far more unders',
+  goals: 'a hockey side\'s goals by period, its own and those it allows, keep their own lines (cut from the game\'s they were further from even)',
+  bits: 'our lines for the stretches of a part (football\'s yards and passes, basketball\'s points with rebounds or assists) stay the middle of the player\'s own, for the same reason',
+  sets: 'a set\'s line is its own middle: a third set may not be played',
   set3: 'the third set\'s number is what it would be if one is played, and the page doesn\'t say so yet'
 };
 /** A known kind only between two numbers of the same moment, never of points or goals, and only while they are about as far apart as when it was found. */
@@ -104,8 +107,8 @@ function rules(o, L, T, at, X, sel) {
   }
   /* H: the strip, the bar, the insight */
   for (const e of T.values()) hSaid(o, e, X);
-  /* G: our lines before the game */
-  if (X.pre) for (const s of L) for (const [w, P] of EQ(sp).slice(0, 4)) { const a = at(s.key, w), Z = P.map(p => at(s.key, p)); if (!a || !a.ours || a.line == null || Z.some(z => !z || !z.ours || z.line == null)) continue; seen('G'); const sum = Z.reduce((t, z) => t + z.line, 0), d = Math.abs(sum - a.line); if (d > 0.5 * (P.length + 1) + 0.01) { bad('G', o, s.key, `${W(s)}, our lines: ${PW[w]} ${a.line}, ${Z.map((z, i) => `${PW[P[i]]} ${z.line}`).join(', ')}: ${f1(sum)}`, d, d <= 5 + 0.15 * a.line ? 'lines' : ''); break; } }
+  /* G: our lines, before the game and all through it */
+  for (const s of L) for (const [w, P] of EQ(sp)) { const a = at(s.key, w), Z = P.map(p => at(s.key, p)), f = at(s.key, 'full'); if (!a || !a.ours || a.line == null || Math.abs(a.line) === 0.5 /* (nothing smaller to cut it into) */ || Z.some(z => !z || !z.ours || z.line == null)) continue; seen('G'); const sum = Z.reduce((t, z) => t + z.line, 0), d = Math.abs(sum - a.line), few = F === 'grid' && /^(?:ruyds|reyds|rry)$/.test(s.key) && (sp === 'ncaaf' || (f && f.line < 50)) && (P.some(p => p[0] === 'q') || (sp === 'ncaaf' && s.key === 'rry')); if (d > 0.51) { bad('G', o, s.key, `${W(s)}, our lines: ${PW[w]} ${a.line}, ${Z.map((z, i) => `${PW[P[i]]} ${z.line}`).join(', ')}: ${f1(sum)}`, d, F === 'tennis' ? 'sets' : team && sp === 'nhl' && s.key === 'g' && d <= 1.01 ? 'goals' : few && d <= 5 + 0.15 * a.line ? 'yards' : ''); break; } } // (1.84.29; the owner, Dec 25 2026: "Make them add up")
 }
 function hSaid(o, e, X) {
   if (e.v == null || e.kind === 'spread') return; const near = (a, b, t) => a != null && b != null && Math.abs(a - b) <= t + 1e-6, dec = t => (String(t).split('.')[1] || '').length, w = `${e.lab}, ${PW[e.part] || e.part}`;
@@ -130,6 +133,7 @@ async function stretches(W, o, sel, lens, stat, part, X) {
   const w = await read(W, sel, { stat, part, ...(lens ? { lens } : {}) }), Z = []; for (const cw of ['f', 'm', 'l']) { const e = await read(W, sel, { stat, part, cw, ...(lens ? { lens } : {}), ...(X.mnp ? { mnp: X.mnp } : {}) }); if (e.cw === cw && e.part === part && e.v != null) Z.push([e, (e.cwin || []).find(x => x.k === cw)]); }
   if (part === 'g' ? false : w.v == null) return; const live = !X.pre && !X.over, whole = part === 'g' ? await read(W, sel, { stat, part: 'full', ...(lens ? { lens } : {}) }) : w; if (whole.v == null || !Z.length) return; const nm = ([e, x]) => (x && x.lab ? String(x.lab).toLowerCase() : e.cw), pw = part === 'g' ? 'whole game' : PW[part]; seen('B stretch');
   if (live && Z.some(([e]) => e.k === 'old') && (whole.k === 'live' || Z.some(([e]) => e.k === 'live'))) bad('A', o, stat, `${whole.lab}: ${pw} ${say(whole)}, ${Z.map(z => `${nm(z)} ${say(z[0])}`).join(', ')}`, 1);
+  if (Z.length === 3 && whole.ours && whole.line > 0.5 && Z.every(z => z[0].ours && z[0].line != null)) { const s = Z.reduce((t, z) => t + z[0].line, 0), d = Math.abs(s - Math.max(1.5, whole.line)), F = LG[o.sp].f; seen('G stretch'); if (d > 0.51) bad('G', o, stat, `${whole.lab}, our lines: ${pw} ${whole.line}, ${Z.map(z => `${nm(z)} ${z[0].line}`).join(', ')}: ${f1(s)}`, d, (F === 'hoops' ? /^(?:pra|pr|pa)$/ : F === 'grid' ? /^(?:pyds|pry|cmp|patt|ruyds|reyds|rry)$/ : /$^/).test(stat) ? 'bits' : ''); }
   if (Z.length === 3) { const s = Z.reduce((t, z) => t + z[0].v, 0); if (Math.abs(s - whole.v) > tol(3)) bad('B stretch', o, stat, `${whole.lab}: ${pw} ${say(whole)}, ${Z.map(z => `${nm(z)} ${say(z[0])}`).join(', ')}: ${f1(s)}`, Math.abs(s - whole.v)); } else for (const z of Z) if (z[0].v > whole.v + 0.15 && !/yds|ry$|mar/.test(stat)) bad('B stretch', o, stat, `${whole.lab}: ${pw} ${say(whole)}, ${nm(z)} ${say(z[0])}`, z[0].v - whole.v);
 }
 
@@ -245,7 +249,7 @@ const SAMPLE = { nba: 'even cold overtime fouls open walk', wnba: 'hot nap', nca
   }
 
   /* ---- what came out: by rule, by league, the plainest lines first */
-  const RW = { A: 'A  one parent: no number from before the game beside one of now', B: 'B  the parts add up to the whole', 'B stretch': 'B  the stretches of a period add up to it', C: 'C  the sums add up', 'C both sides': 'C  both sides\' numbers and the total or the margin', G: 'G  our lines before a game are of one family' }, by = {}; for (const b of BAD) (by[b.r] ||= []).push(b); if (process.env.LIVE_OUT) fs.writeFileSync(process.env.LIVE_OUT, BAD.map(b => JSON.stringify(b)).join('\n'));
+  const RW = { A: 'A  one parent: no number from before the game beside one of now', B: 'B  the parts add up to the whole', 'B stretch': 'B  the stretches of a period add up to it', C: 'C  the sums add up', 'C both sides': 'C  both sides\' numbers and the total or the margin', G: 'G  our lines add up' }, by = {}; for (const b of BAD) (by[b.r] ||= []).push(b); if (process.env.LIVE_OUT) fs.writeFileSync(process.env.LIVE_OUT, BAD.map(b => JSON.stringify(b)).join('\n'));
   const RULES = ['A', 'B', 'B stretch', 'C', 'C both sides', 'D1 under what they have', 'D2 a part that is over', 'D3 more made than tried', 'D4 more minutes than the clock has', 'D5 nothing more from someone out', 'D6 a part past the whole', 'E a jump at the start', 'E a jump with no play of theirs', 'E a jump at a break', 'E more than a play is worth', 'E down on a play of theirs', 'G', 'H the bar and the strip', 'H the bar and its own parts', 'H the insight and the strip', 'H "from here" against the strip', 'H the main screen\'s row', 'H the saved page', 'H the prop\'s card and its page', 'H the same page looked at again', 'H a filter over the past games moves tonight\'s number', 'H the facts Claude is given', 'H one side\'s page and the other\'s'], line = b => `      ${b.sp}, ${b.who}, ${b.at} (${b.night}, ${b.src}): ${b.w}`;
   const show = (L, n) => { const S = {}; for (const b of L) (S[b.sp] ||= {})[b.st] = ((S[b.sp] || {})[b.st] || 0) + 1; for (const sp of Object.keys(S)) { const T = Object.entries(S[sp]).sort((a, b) => b[1] - a[1]); console.log(`    ${sp}: ${T.reduce((a, x) => a + x[1], 0)} (${T.slice(0, 9).map(x => x.join(' ')).join(', ')}${T.length > 9 ? ' …' : ''})`); const Z = L.filter(b => b.sp === sp), out = []; for (const st of T.map(x => x[0])) { const x = Z.filter(b => b.st === st).sort((a, b) => b.d - a.d)[0]; if (x && out.length < n) out.push(x); } for (const b of out) console.log(line(b)); } };
   for (const r of RULES) { const L = (by[r] || []).filter(b => !b.kn), K = (by[r] || []).filter(b => b.kn); if (L.length) show(L, 3); check(RW[r] || r, !L.length, `${L.length} wrong${K.length ? `, ${K.length} known` : ''}`); }

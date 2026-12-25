@@ -1,9 +1,9 @@
-// 1.84.30 — the chance of a long number (a player's points, points + rebounds + assists, passes, yards): three tenths of it from the even curve in place of the count's long tail. Asked by the lead after the count of Dec 25 2026: "Every projection, 'Over by', our line and the counts stay to the digit".
-//  1. the chance itself, by this test's own bell;  2. which numbers have it, and which don't;  3. against 1.84.28, every player, stat and line of made-up nights: nothing but the chance (and what is read off it) moves;  4. the line of our own;  5. in play: less of it, by what is behind.
-// On 1.84.28 (RP_FILE=<that copy>) every check but those marked (guard) is wrong.
+// 1.84.32 — the chance of a long number (a player's points, points + rebounds + assists, passes, yards): three tenths of it from the even curve in place of the count's long tail. Asked by the lead after the count of Dec 25 2026: "Every projection, 'Over by', our line and the counts stay to the digit".
+//  1. the chance itself, by this test's own bell;  2. which numbers have it, and which don't;  3. against 1.84.31, every player, stat and line of made-up nights: nothing but the chance (and what is read off it) moves;  4. the line of our own;  5. in play: less of it, by what is behind.
+// On 1.84.31 (RP_FILE=<that copy>) every check but those marked (guard) is wrong.
 'use strict';
 const { check, done, load } = require('./_script'), { World, run, clock } = require('./_hm_world'), { gitShow, noHistory } = require('./_git'), fs = require('fs'), path = require('path'), os = require('os');
-const J = JSON.stringify, FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8'), C = clock(Date.parse('2026-12-23T21:00:00Z')), BASE = 'f2406d5';
+const J = JSON.stringify, FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8'), C = clock(Date.parse('2026-12-23T21:00:00Z')), BASE = 'a843998';
 const T = async (name, f) => { let ok = false, d; try { [ok, d] = await f(); } catch (e) { d = String(e && e.stack || e).slice(0, 500); } check(name, !!ok, d); };
 const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
 /* the bell's share over z, summed by this test: no approximation of the script's */
@@ -22,7 +22,7 @@ const KEYS = { nba: ['pts', 'reb', 'ast', '3pm', 'pra', 'pr', 'pa', 'ra', 'min',
   await T('2b only our own estimate\'s: a reading\'s and the model\'s number keep the curve; in play as much of it as is still to come', () => [P.sxETl('nba', 'pts', 'reading') === 0 && P.sxETl('nba', 'pts', 'model') === 0 && near(P.sxETl('nba', 'pts', 'est', 0.5), 0.15) && P.sxETl('nba', 'pts', 'est', 0) === 0 && near(P.sxETl('nba', 'pts', 'est', 1.4), 0.3), '']);
 
   /* ---- 3–5 */
-  const old = gitShow(BASE); if (!old) { noHistory(check, BASE, '3a. against 1.84.28'); done(); return; }
+  const old = gitShow(BASE); if (!old) { noHistory(check, BASE, '3a. against 1.84.31'); done(); return; }
   const tmp = path.join(os.tmpdir(), `rp217-${process.pid}.js`); fs.writeFileSync(tmp, old);
   const NM = ['sxEst', 'sxEstNow', 'sxOwnLine', 'hmGames', 'hmBoard', 'hmPj', 'hmNight', 'hmB', 'sxBlank', '~sxEnVar', '~sxEOver'], SP = { nba: 1, wnba: 1, soccer: 1, nfl: 1, nhl: 1, ncaam: 1 };
   const strip = z => { if (!z) return J(z); const { p, lean, clear, ...o } = z; return J(o); }, one = (a, b) => J(a) === J(b);
@@ -45,9 +45,9 @@ const KEYS = { nba: ['pts', 'reb', 'ast', '3pm', 'pra', 'pr', 'pa', 'ra', 'min',
     for (const g of A.hmGames(sp)) { const h = B.hmGames(sp).find(x => x.id === g.id), R = A.hmBoard(g).rows, Q = B.hmBoard(h).rows; if (R.length !== Q.length) N.rowDiff.push([sp, 'rows', R.length, Q.length]); for (let i = 0; i < R.length; i++) { const a = A.hmPj(R[i], g), b = B.hmPj(Q[i], h); N.rows++; if (strip(a) !== strip(b) || R[i].line !== Q[i].line || R[i].lv !== Q[i].lv) N.rowDiff.push([sp, R[i].key, a, b]); if (!one(a, b) && !(R[i].k === 'p' && long(sp, R[i].key))) N.rowOther.push([sp, R[i].k, R[i].key, a, b]); } }
   }
   fs.unlinkSync(tmp); process.stdout.write(`  ${J({ asked: N.n, chance: N.moved, arrows: N.arrows, own: N.own, live: N.live, liveMoved: N.liveMoved, rows: N.rows, parts: N.part, near: N.near, up: N.up })}\n`);
-  await T('3a every projection, its mean, its spread, its games and its words are 1.84.28\'s to the digit, for every player, stat and line (guard) — while the chance of the long ones moved', () => [N.n > 4000 && N.moved > 400 && !N.diff.length, [N.n, N.moved, N.diff.slice(0, 2)]]);
+  await T('3a every projection, its mean, its spread, its games and its words are 1.84.31\'s to the digit, for every player, stat and line (guard) — while the chance of the long ones moved', () => [N.n > 4000 && N.moved > 400 && !N.diff.length, [N.n, N.moved, N.diff.slice(0, 2)]]);
   await T('3b the chance moved for those numbers over the whole game alone: every other stat, sport and a quarter\'s or a half\'s is wholly as it was', () => [N.moved > 400 && N.part > 200 && !N.other.length, N.other.slice(0, 4)]);
-  await T('3c …and to where the two curves put it, by this test\'s own count from 1.84.28\'s chance', () => [N.near > 100 && !N.mix.length, [N.near, N.mix.slice(0, 4)]]);
+  await T('3c …and to where the two curves put it, by this test\'s own count from 1.84.31\'s chance', () => [N.near > 100 && !N.mix.length, [N.near, N.mix.slice(0, 4)]]);
   await T('3d with the line at the number itself an Over is said higher than it was', () => [N.near > 100 && N.up === N.near, [N.up, N.near]]);
   await T('3e the board\'s rows: number, line and "Over by" the same (guard), no other row changed', () => [N.rows > 100 && !N.rowDiff.length && !N.rowOther.length, [N.rows, N.rowDiff.slice(0, 2), N.rowOther.slice(0, 2)]]);
   await T('3f (guard) an arrow still needs 55 in 100 and the number on its side, a clear one 65; the working isn\'t given out', () => [!N.odd.length && !N.given.length, [N.odd.slice(0, 3), N.given.slice(0, 2)]]);

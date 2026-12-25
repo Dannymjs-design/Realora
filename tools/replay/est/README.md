@@ -76,7 +76,7 @@ What it does not say:
 - It did not earn a place: rest, back to back, home and the margin in basketball, what a side allows by position. Bowl games are too few to say. Baseball was out of season.
 - A quarter or a half moves as the whole game does; that was not tested.
 
-## The chance of a long number (1.84.30)
+## The chance of a long number (1.84.32)
 
 How many more in 100 went over a line of our own than the estimate said (minus: fewer), on the same games; now with three tenths of the even curve (`SX_ETW`), chosen on the older games, looked at once on the newest.
 
