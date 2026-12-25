@@ -18,8 +18,8 @@ const part = (name, fn) => { console.log(`\n── ${name}`); try { return fn();
 const NAMES = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'settings', 'tagBets', 'supportOf', 'scalpOf', 'scalpTarget', 'scalpHtml', 'scalpCallHtml', 'liveOf', 'isLive', 'playedOut', 'bookLive', 'bookLinesOf', 'bookKeyOf', 'bookWanted', 'bookTick', '~scalpSeen', 'BOOK_EVERY'];
 const mk = (store = { settings: { minConf: 60, learn: true } }) => {
   const X = L(NAMES, store), F = require('./_sgp_fx')(X, 60);
-  // (1.84.16: the owner, Dec 25 2026, "Yes to all eight" — the likely range is no gate and a total at 75–84% waits for nothing: the waiting total of these checks is an Under 2.5, a goal under 1.61's Under 3.5, and every line of its row with it)
-  const FX2 = () => { const f = F.FX.soccer(); f.team_picks = f.team_picks.map(t => (t.pick === 'Under 3.5' ? { ...t, pick: 'Under 2.5', confidence: 60 } : t)); return f; };
+  // (1.84.16: a total at 75–84% waits for nothing; 1.90.0: in hockey and soccer a row waits on the clock — v214_wait_unit —, so the line first named and Real's line are checked on a basketball game: its total and a side's)
+  const FX2 = () => { const f = F.FX.nba(); f.team_picks = [F.tp('Total Points', 'Under 232.5', 'game', 62), F.tp('BOS Team Total', 'Over 112.5', 'BOS', 62)]; f.props = []; return f; };
   const show = (fl, opts = {}) => { const pre = F.moment(FX2(), null), m = F.moment(FX2(), fl); X.tagBets(pre.pred, pre.rec.names, pre.sport);
     const rec = { ...pre.rec, at: Date.now() - 3 * 3600e3, kind: 'pre' }; F.lend(X, m);
     if (opts.score) Object.assign(m.game, opts.score);
@@ -31,23 +31,22 @@ const row = (rows, re) => rows.find(r => re.test(r)) || '';
 
 // ── [1] the line first named ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 part('[1] the line first named in play is kept and shown with its chance now', () => {
-  const { X, show, store } = mk();
-  const a = show(0.7), ua = row(a.rows, /Total Goals Under 2\.5/);
-  check('[1] at 0-0 with 63 minutes left: Total Goals Under 2.5 waits for Under 3.5 — nothing earlier to show yet', /85%\+ at Under 3\.5 or higher/.test(ua) && !/First named/.test(ua), ua);
-  const mem = store.dropmem && store.dropmem['soccer:7'];
-  check('[1] …kept in storage by game and question: Under 3.5, its chance then and the score then (no name, no price)', !!(mem && mem.q && mem.q['total|score|game|game|under'] && mem.q['total|score|game|game|under'].L === 3.5 && mem.q['total|score|game|game|under'].sc === '0-0' && Number.isFinite(mem.q['total|score|game|game|under'].c)), mem);
+  const { X, show, store } = mk(), at = (a, h) => ({ score: { awayTeamScore: a, homeTeamScore: h } });
+  const a = show(0.7, at(34, 34)), ua = row(a.rows, /Total Points Under 232\.5/);
+  check('[1] at 34-34 with 34 minutes left: Under 232.5 at 64%, and Under 244.5 is 85% now — nothing earlier to show yet, no order to wait', /Under 232\.5 64% now/.test(ua) && /Under 244\.5 is 85% now/.test(ua) && !/First named|wait for/.test(ua), ua);
+  const mem = store.dropmem && store.dropmem['nba:7'];
+  check('[1] …kept in storage by game and question: Under 244.5, its chance then and the score then (no name, no price)', !!(mem && mem.q && mem.q['total|score|game|game|under'] && mem.q['total|score|game|game|under'].L === 244.5 && mem.q['total|score|game|game|under'].sc === '34-34' && Number.isFinite(mem.q['total|score|game|game|under'].c)), mem);
   check('[1] …nothing of a team, a player or a price in what is kept', !/odds|price|MCI|BAR|FUL|TOT|[A-Z][a-z]+ [A-Z][a-z]+/.test(JSON.stringify(store.dropmem)), store.dropmem);
-  const b = show(0.4), ub = row(b.rows, /Total Goals Under 2\.5/);
-  check('[1] at 1-1 later: the line to wait for is now Under 4.5 — and the row says the line it first named (Under 3.5), its chance then and now, the score then', /85%\+ at Under 4\.5 or higher/.test(ub) && /First named here: Under 3\.5 \(\d+% then, at 0-0, [^)]*\) — \d+% now/.test(ub), ub);
-  check('[1] …and which way the game has run: against it (goals came) — the 85% line is further out', /The 85% line is now Under 4\.5 : the game has run against it since/.test(ub), ub);
-  const co = row(b.rows, /Total Corners Over 8\.5/);
-  check('[1] an Over whose 85% line has moved toward it (corners came faster): "the game has run this bet\'s way since — Over 5.5 is still at 85%+"', /First named here: Over 5\.5[^.]*\. The 85% line is now Over 6\.5 : the game has run this bet's way since — Over 5\.5 is still at 85%\+/.test(co), co);
-  const c = show(0.4), uc = row(c.rows, /Total Goals Under 2\.5/);
-  check('[1] kept once: a second look names the same first line', /First named here: Under 3\.5/.test(uc) && store.dropmem['soccer:7'].q['total|score|game|game|under'].L === 3.5, uc);
+  const b = show(0.55, at(53, 53)), ub = row(b.rows, /Total Points Under 232\.5/);
+  check('[1] at 53-53 later: the line at 85% is another now — and the row says the line it first named (Under 244.5), its chance then and now, the score then, and which way the game has run', /Under 24\d\.5 is 8[5-9]% now/.test(ub) && !/Under 244\.5 is/.test(ub) && /First named here: Under 244\.5 \(85% then, at 34-34, [^)]*\), \d+% now : the game has run against it since\./.test(ub), ub);
+  const co = row(show(0.4, at(70, 66)).rows, /BOS Team Total Over 112\.5/);
+  check('[1] an Over whose 85% line has moved toward it: "the game has run this bet\'s way since"', /First named here: Over 102\.5 \(85% then, at 34-34, [^)]*\), 9\d% now : the game has run this bet's way since/.test(co), co);
+  const c = show(0.55, at(53, 53)), uc = row(c.rows, /Total Points Under 232\.5/);
+  check('[1] kept once: a second look names the same first line', /First named here: Under 244\.5/.test(uc) && store.dropmem['nba:7'].q['total|score|game|game|under'].L === 244.5, uc);
   // the same line now as first named: no extra line
   const { show: show2, store: st2 } = mk();
-  show2(0.4); const d = show2(0.4), ud = row(d.rows, /Total Goals Under 2\.5/);
-  check('[1] while the line to wait for is still the one first named, no extra line', !/First named/.test(ud) && st2.dropmem['soccer:7'].q['total|score|game|game|under'].L === 4.5, ud);
+  show2(0.7, at(34, 34)); const d = show2(0.7, at(34, 34)), ud = row(d.rows, /Total Points Under 232\.5/);
+  check('[1] while the line at the bar is still the one first named, no extra line', !!ud && !/First named/.test(ud) && st2.dropmem['nba:7'].q['total|score|game|game|under'].L === 244.5, ud);
   // before the game: nothing is kept
   const { X: X3, F: F3, store: st3 } = mk(); const pre = F3.moment(F3.FX.soccer(), null); X3.tagBets(pre.pred, pre.rec.names, 'soccer');
   const rec3 = { ...pre.rec, at: Date.now() - 3600e3, kind: 'pre' }; Object.assign(X3.cur, { data: rec3, preds: { pre: rec3 }, game: null, sport: 'soccer', key: 'soccer:7' });
@@ -73,29 +72,30 @@ part('[2] Real\'s lines: read as numbers only, matched to the waiting total, "th
   const got = Object.fromEntries([...M].map(([k, v]) => [k, v.L]));
   check('[2] the main total (4.5), a side\'s total (Fulham 1.5) and corners (9.5) — an "Alternate" list and a who-wins market name no line', got['total|score|game|game'] === 4.5 && got['total|score|a|game'] === 1.5 && got['total|stat cor|game|game'] === 9.5 && Object.keys(got).length === 3, got);
   check('[2] …and not one price-like field is read (odds, americanOdds, decimalOdds, price)', ![...read].some(k => /odd(?!sGroupId)|price/i.test(k)), [...read].filter(k => /odd(?!sGroupId)|price/i.test(k)));
-  // the waiting Under 2.5 at 1-1 later (its 85% line Under 4.5): Real at Under 3.5 — not yet; at Under 4.5 — the drop
-  show(0.7); // (the first line named)
-  X.bookLive.set('soccer:7', { at: Date.now() - 60000, linesAt: Date.now() - 60000, lines: new Map([['total|score|game|game', { L: 3.5 }]]) });
-  const a = show(0.4), ua = row(a.rows, /Total Goals Under 2\.5/);
-  check('[2] Real at Under 3.5 with the 85% line at Under 4.5: "Real\'s line now: Under 3.5 (read 1 min ago) — N% by the reading\'s numbers: not yet — the drop is Under 4.5 or higher"', /Real's line now: Under 3\.5 \(read 1 min ago\) — \d+% by the reading's numbers: not yet — the drop is Under 4\.5 or higher/.test(ua), ua);
-  X.bookLive.set('soccer:7', { at: Date.now() - 30000, linesAt: Date.now() - 30000, lines: new Map([['total|score|game|game', { L: 4.5 }]]) });
-  const b = show(0.4), ub = row(b.rows, /Total Goals Under 2\.5/);
-  check('[2] Real moves to Under 4.5: "the drop is here — at or past the 85% line (Under 4.5)"', /Real's line now: Under 4\.5 \(read just now\) — \d+% by the reading's numbers: the drop is here — at or past the 85% line \(Under 4\.5\)/.test(ub), ub);
-  const pc = +((/Real's line now: Under 4\.5 \(read just now\) — (\d+)%/.exec(ub) || [])[1]);
+  // the Under 232.5 at 53-53 (its 85% line some points higher): Real at Under 236.5 — its number alone; past the 85% line — the drop, with how far it stands from ours
+  const at = (a, h) => ({ score: { awayTeamScore: a, homeTeamScore: h } }), S1 = at(53, 53), KQ = 'total|score|game|game';
+  show(0.7, at(34, 34)); // (the first line named)
+  X.bookLive.set('nba:7', { at: Date.now() - 60000, linesAt: Date.now() - 60000, lines: new Map([[KQ, { L: 236.5 }]]) });
+  const a = show(0.55, S1), ua = row(a.rows, /Total Points Under 232\.5/);
+  check('[2] Real under the 85% line: "Real\'s line now: Under 236.5 (read 1 min ago), N% by the reading\'s numbers." — no drop, no order to wait', /Real's line now: Under 236\.5 \(read 1 min ago\) , \d+% by the reading's numbers\./.test(ua) && !/the drop is/.test(ua), ua);
+  X.bookLive.set('nba:7', { at: Date.now() - 30000, linesAt: Date.now() - 30000, lines: new Map([[KQ, { L: 250.5 }]]) });
+  const b = show(0.55, S1), ub = row(b.rows, /Total Points Under 232\.5/);
+  check('[2] Real moves past it: "the drop is here", never alone — how far Real\'s line stands from the panel\'s own even line, and that one of the two is off', /Real's line now: Under 250\.5 \(read just now\) , \d+% by the reading's numbers ?: the drop is here ?, \d+(\.\d)? points from the panel's own even line\. One of the two is off\./.test(ub), ub);
+  const pc = +((/Real's line now: Under 250\.5 \(read just now\) , (\d+)%/.exec(ub) || [])[1]);
   check('[2] …its chance is the reading\'s own number for that line (85%+)', pc >= 85, ub);
   const strip1 = strip(X.scalpCallHtml());
-  check('[2] the strip on top of Team picks says it too: "Real Under 4.5 — the drop is here"', /Real Under 4\.5 — the drop is here/.test(strip1), strip1);
-  X.bookLive.set('soccer:7', { at: Date.now(), linesAt: Date.now(), lines: new Map() });
-  const c = show(0.4), uc = row(c.rows, /Total Goals Under 2\.5/);
-  // (1.70.10 c: the sentence the same on every row is said once under the rows — "is any of these totals" —, a row's own otherwise)
-  check('[2] Real read but none of its lines is this total: said plainly', /None of Real's lines is this total as one line now \(read just now\)/.test(uc) || (/None of Real's lines is any of these totals as one line now \(read just now\)/.test(c.html) && !/is this total as one line/.test(c.html)), uc);
-  X.bookLive.set('soccer:7', { at: Date.now(), linesAt: null, lines: new Map(), failed: 1 });
-  const cf = show(0.4), ucf = row(cf.rows, /Total Goals Under 2\.5/);
+  check('[2] the strip on top of Team picks says it too: "Real Under 250.5: the drop is here, N points from ours"', /Real Under 250\.5: the drop is here, \d+(\.\d)? points from ours/.test(strip1), strip1);
+  X.bookLive.set('nba:7', { at: Date.now(), linesAt: Date.now(), lines: new Map([['total|score|a|game', { L: 110.5 }]]) });
+  const c = show(0.55, S1);
+  // (1.90.0, R-042: only where Real listed the question as one line at its last read)
+  check('[2] Real read but none of its lines is this total: its row is left out, the other stays', !row(c.rows, /Total Points Under 232\.5/) && !!row(c.rows, /BOS Team Total Over 112\.5/), c.rows);
+  X.bookLive.set('nba:7', { at: Date.now(), linesAt: null, lines: new Map(), failed: 1 });
+  const cf = show(0.55, S1), ucf = row(cf.rows, /Total Points Under 232\.5/);
   check('(review) [2] the first read failed: "Real\'s line couldn\'t be read just now" — never "none of its lines"', /Real's line couldn't be read just now/.test(ucf) && !/None of Real's lines/.test(ucf), ucf);
   X.bookLive.clear();
-  const d = show(0.4), ud = row(d.rows, /Total Goals Under 2\.5/);
-  check('[2] not read yet: no line about Real at all', !/Real/.test(ud), ud);
-  check('[2] the list\'s note says how it works (in play)', /each also keeps the line it first named and its chance now; and Real's own line is read again every 108 s \(the line only\)/.test(strip(d.html)), strip(d.html).slice(-500));
+  const d = show(0.55, S1), ud = row(d.rows, /Total Points Under 232\.5/);
+  check('[2] not read yet: no line about Real at all', !!ud && !/Real/.test(ud), ud);
+  check('[2] the list\'s note says how it works (in play)', /each says two numbers, never an order to wait/.test(strip(d.html)) && /Real's own line is read again every 108 s \(the line only\); at or past the 85% line, the drop is here\. No price, no odds/.test(strip(d.html)), strip(d.html).slice(-500));
 });
 
 // ── (review) [4] matching a market of Real's to the right question ───────────────────────────────────────────────────────────────────
@@ -159,9 +159,10 @@ part('[3] bookTick asks Real only while a total waits in play on screen, the pan
 part('(second look) a first line named, and no line at 85% now', () => {
   const X = L(['dropLines']);
   const fm = { L: 4.5, over: false, c: 86, at: Date.now() - 600000, sc: '0-0' };
-  for (const [tg, re, what] of [[{ none: true, over: false, K: 2 }, /No line reaches 85% by the reading's numbers now/, 'none reaches the bar'], [{ won: true, over: false, L: 3.5 }, /The nearest line at 85% is already won/, 'the nearest is won'], [null, /The reading's numbers can't price another line of it now/, 'cannot be priced']]) {
+  // (1.90.0: a row with no line at the bar isn't listed — R-042 —, so no reason is written; the first line alone, whatever tg is)
+  for (const [tg, what] of [[{ none: true, over: false, K: 2 }, 'none reaches the bar'], [{ won: true, over: false, L: 3.5 }, 'the nearest is won'], [null, 'cannot be priced']]) {
     let h = ''; try { h = strip(X.dropLines({ market: 'Total Goals', pick: 'Under 3.5' }, null, tg, fm, null, 85).html); } catch (e) { h = 'threw: ' + e.message; }
-    check(`(second look) ${what}: the row still says the line first named and why no line is at 85% (it threw before its reason was declared)`, /First named here: Under 4\.5/.test(h) && re.test(h), h);
+    check(`(second look) ${what}: the row still says the line first named (it threw before its reason was declared)`, /^First named here: Under 4\.5 \(86% then, at 0-0, 10 min ago\)\.$/.test(h), h);
   }
 });
 

@@ -46,7 +46,7 @@ part('soccer: Under 3.5 at 88% beside a likely range of 0–4', () => {
   const B1 = look(X, 'soccer', soccerAt(14, 1, 0), { pre: rec });
   check('a goal at 14\': the Under 3.5 (in the 70s now) is no card — it is off the picks (1.58.3: as 1.58.0 had it)', !cards(B1).some(s => /Under 3\.5/.test(s)) && waits(B1).some(s => /Under 3\.5/.test(s)), { cards: cards(B1), waits: waits(B1) });
   const B2 = look(X, 'soccer', soccerAt(30, 2, 0), { pre: rec });
-  check('two goals by 30\': no Under 3.5 card — the wait row names the line at 85%+', !cards(B2).some(s => /Under [34]\.5/.test(s)) && /85%\+ at Under 5\.5 or higher/.test(plain(X.scalpHtml(rec, B2))), { cards: cards(B2), wait: plain(X.scalpHtml(rec, B2)).slice(-300) });
+  check('two goals by 30\': no Under 3.5 card — (1.90.0: the wait is this very line on the clock, with its chance — it named Under 5.5, two lines away)', !cards(B2).some(s => /Under [34]\.5/.test(s)) && /If there is no goal by \d+' \((about \d|more than 9) in 10\), Under 3\.5 is about 85%/.test(plain(X.scalpHtml(rec, B2))), { cards: cards(B2), wait: plain(X.scalpHtml(rec, B2)).slice(0, 700) });
 });
 
 part('the in-game reading after the goal: the switch to the safer line', () => {
@@ -120,8 +120,8 @@ part('the scalp plan', () => {
   Object.assign(X.cur, { game: soccerAt(89, 0, 0) });
   const pz = X.scalpPlan(u, rec, true);
   check('at 89\' with little left to come: no goal expected — nothing is said (1.63.12, the user: "if it does expect that then it doesnt say anything")', !!pz && pz.none && X.planTxt(pz, 'soccer', true) === '', pz);
-  const hk = X.planTxt({ min: 24, P: 2, L: 7.5, c: 88, pk: 'Under 7.5' }, 'nhl', false);
-  check('hockey says the minute and the period', /about 24 minutes in \(the 2nd period\)/.test(hk) && /Under 7\.5 is 88%/.test(hk), hk);
+  const hk = X.planTxt({ min: 24, P: 2, L: 7.5, c: 88, pk: 'Under 7.5' }, 'nhl', true);
+  check('hockey says it on Real\'s own clock, with its chance (1.90.0: "about 24 minutes in (the 2nd period)" before; nothing before the start)', /The next goal is 1 in 2 by 16:00 left in the 2nd/.test(hk) && X.planTxt({ min: 24, P: 2, L: 7.5, c: 88, pk: 'Under 7.5' }, 'nhl', false) === '', hk);
   check('no price, no odds in the plan', !/odds|price|\$|value/i.test(plain(X.planTxt(p0, 'soccer', false)).replace(/no price, no odds/i, '')), X.planTxt(p0, 'soccer', false));
 });
 
@@ -177,7 +177,7 @@ part('the review of 1.58.3', () => {
   // [5] the plan naming the line itself
   { const Y = start(60), r5 = preOf(Y, 'soccer', { away: 1.05, home: 0.9 }, [Y.F.tp('Total Goals', 'Under 3.5', 'game', 88)]);
     const h = plain(Y.asShown(r5, () => { ranged(Y, r5, soccerAt(0, 0, 0)); return Y.scalpHtml(r5, look(Y, 'soccer', soccerAt(14, 0, 0), { pre: r5 })); })); // (under the range rule: a line at 85%+ waits only there)
-    check('[5] at 14\' 0-0 the plan\'s line after the goal is the Under 3.5 itself: it says so — never "the higher under" for the same line', /this line itself \(Under 3\.5\) is \d+%/.test(h) && !/right after it, Under 3\.5 is/.test(h), h.slice(-300)); }
+    check('[5] at 14\' 0-0 the row names one plan, never two (1.90.0: the goal\'s minute with its chance; "right after it, this line itself …" gone)', /The next goal is 1 in 2 by \d+'/.test(h) && !/right after it|Scalp:/.test(h), h.slice(-300)); }
   // [2] the panel's own lines (1.84.16: at the totals bar; past the range of their own row before)
   { const f = X.F.FX.nhl(), m = X.F.moment(f, null), b = X.F.build(X, m, {}), team = (b.gen && b.gen.team) || [];
     const alts = team.filter(t => t.alt_pick && X.totRow(t, true));

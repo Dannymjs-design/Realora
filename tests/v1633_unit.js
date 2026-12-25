@@ -216,11 +216,11 @@ const NG_FEED = { game: ngGame([[1], [4], [3, 5], [2]], [[4], [2], [4, 7], [4]],
   check('D12 the midgame look in a best of five comes with set 3, not set 2 (best of three: set 2, as before)', !!got && got.join() === 'false,true,true,false', got || T.err);
 }
 {
-  const T = L0(['tnUnit', 'scalpCold']);
+  const T = L0(['tnUnit']);
   const u = T.err ? null : [T.tnUnit('Total', 'Total Sets', 'Over 3.5', 'tennis'), T.tnUnit('Total', 'Match Total Games', 'Under 24.5', 'tennis'), T.tnUnit('Total', 'Total Points', 'Over 210.5', 'nba')];
   check('D13 the Total tile says what a tennis total counts ("Over 3.5 sets", "Under 24.5 games"; basketball\'s untouched)', !!u && u.join() === 'Over 3.5 sets,Under 24.5 games,Over 210.5', u || T.err);
   check('…the Total tile takes the match\'s total games before the total sets', /tile\('Total', \(tnGamesTotAny = /.test(SRC));
-  check('…"Wait for the drop" names a strikeout run for baseball only, and Real\'s line read in play only for sports it is read for', !T.err && /strikeout/.test(T.scalpCold('mlb')) && !/strikeout/.test(T.scalpCold('tennis')) && !/strikeout/.test(T.scalpCold('nba')) && /INDIVIDUAL\.has\(cur\.sport \|\| cur\.data\?\.sport \|\| ''\) \? ''/.test(SRC), T.err);
+  check('…"Wait for the drop" says Real\'s line is read in play only for sports it is read for (1.90.0: the "cold stretch" words are gone with the order to wait)', !T.err && /live && !INDIVIDUAL\.has\(cur\.sport \|\| cur\.data\?\.sport \|\| ''\)/.test(SRC), T.err);
   check('…the coin-flip watch says no "halftime" for tennis, and a one-on-one sport\'s recent results read "vs", never "@"', /\$\{hv \? 'Halftime' : 'Midgame'\} watch/.test(SRC) && /\$\{home \|\| solo \? 'vs' : '@'\}/.test(SRC));
 }
 {
