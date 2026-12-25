@@ -21761,7 +21761,7 @@ Answer with the JSON object described by the response format.`;
   const BENCH_ALTS = tsEntry('bench points'), TWO_ATT = tsEntry('2-point field goals attempted'), TWO_ALTS = tsEntry('2-point field goals made'), NIL_TEAM = new Set(['pot', 'pip', 'fbp', 'scp']);
   const PPG_RE = TEAM_STATS[0][0], PPG_ALTS = TEAM_STATS[0][1]; // (1.63.1: the entry ppGoals stands in for — the NHL's power-play goals, Real's pp% × ppo, as finalFacts reads them)
   const [HRE_RE, HRE_ALTS] = TEAM_STATS.find(([, a]) => a.length === 1 && a[0].length === 1 && a[0][0] === 'h+r+e'); // (1.69.0 (g): the entry hreCount stands in for — baseball's hits + runs + errors)
-  const PPO_ALTS = TEAM_STATS[1][1], HKFO_ALTS = TEAM_STATS[2][1]; // (1.69.0 (d): the entries ppoCount and hkTeamFo stand in for)
+  const PPO_ALTS = TEAM_STATS[1][1], HKFO_ALTS = TEAM_STATS[2][1], SOG_ALTS = TEAM_STATS.find(([re]) => re.test('shots on goal'))[1]; // (1.69.0 (d): the entries ppoCount and hkTeamFo stand in for)
   // both teams together, per game — used for what's left when a pick has no projection of its own
   const TEAM_TYPICAL = { soccer: { cor: 10, 'yellow+red': 4.2, red: 0.2, yellow: 4, sot: 8.5, chance: 24, tkl: 36, ast: 2 }, nhl: { sog: 58, hits: 44, pim: 14, blks: 28, gva: 18, ppg: 1.3, ppo: 6, fo: 58, tka: 14 }, nfl: { sfty: 0.07, sack: 4.8, td: 4.8, fd: 39, ruyds: 230, pyds: 440, yds: 670, to: 2.6, int: 1.5, pty: 12, fg: 3.3, qbh: 10, tfl: 10, ptyyds: 100 },
     mlb: { 'h/ab': 16.5, k: 16.5, bb: 6.3, hr: 2.3, sb: 1.2, 'h+r+e': 27 }, ncaabb: { 'h/ab': 18, k: 15, bb: 8.5, hr: 2, sb: 2.5, 'h+r+e': 32 }, // (h+r+e, 1.69.0 (g): hits + runs + about an error a side)
@@ -25692,6 +25692,8 @@ Answer with the JSON object described by the response format.`;
   /** Football's three kinds of try. T: a side's a game, k: how many games of the share before weigh as much as tonight's, z, b0 + b1 (1/8 : the time left) ^ p: how the score pulls (sg: the way of the side ahead). RO_U: the kind of try each number is made of, what the league has a try (NFL, college), and with how many tries' weight. */
   const RO_V = { patt: { T: [33, 30], k: 0.05, z: 0.96, b0: 0.1, b1: 0.42, p: 1.35, a: 1.15, w: 1.6, sg: -1 }, car: { T: [27, 31.5], k: 0.55, z: 0.97, b0: 0.12, b1: 0.28, p: 1.1, a: 0.31, w: 0, sg: 1 }, tgt: { T: [31, 29.5], k: 3.5, z: 0.963, b0: 0.13, b1: 0.41, p: 1.3, a: 1.25, w: 1.8, sg: -1 } };
   const RO_U = { pyds: ['patt', 7, 7.3, 20], cmp: ['patt', 0.65, 0.63, 20], ptd: ['patt', 0.045, 0.051, 90], int: ['patt', 0.022, 0.026, 140], patt: ['patt', 1, 1, 0], ruyds: ['car', 4.3, 4.9, 120], rutd: ['car', 0.03, 0.045, 90], car: ['car', 1, 1, 0], reyds: ['tgt', 7.4, 7.5, 45], rec: ['tgt', 0.67, 0.64, 50], retd: ['tgt', 0.045, 0.052, 90], tgt: ['tgt', 1, 1, 0] };
+  /** The tries of a kind by what a reading has of them, first come first taken. */
+  const GRID_U = { patt: ['patt', 'cmp', 'pyds', 'ptd', 'int'], car: ['car', 'ruyds', 'rutd'], tgt: ['tgt', 'rec', 'reyds', 'retd'] };
   /** The sums: each made of its parts. */
   const RO_P = { rry: ['ruyds', 'reyds'], pry: ['pyds', 'ruyds'], tds: ['rutd', 'retd'], rrtd: ['rutd', 'retd'], prtd: ['ptd', 'rutd'] };
   /** A starter's part of the 4th quarter by how far the side is ahead or behind as it begins (the readings' session, 1,450 sides). */
@@ -25769,70 +25771,49 @@ Answer with the JSON object described by the response format.`;
   }
   /** …and of a side's count (its shots, rebounds, yards, corners…), from its usual one mu: tonight's weighs as one game among five (two in college) → the mean between a and b. (1.84.23: a side's passing yards by the score as its passer's: a side 8 ahead or more was said to have half as many again to come as it had, one 8 behind a fifth less.) */
   function roSide(sp, key, mu, N, a, b) { const f = Math.max(0, Math.min(1, N.f)); a = Math.max(a, f); if (!(b > a + 1e-9) || !(mu > 0)) return 0; const kd = roKd(sp, key, 1), s = roCv(kd, sp, f), K = /^nc/.test(sp) ? 2 : 5, pl = roFam(sp) === 'grid' && key === 'pyds' && N.sc ? roPl('patt', N.sc[0] - N.sc[1], f, 1) * roLt('patt', N, sp) : sp === 'nhl' && N.sc ? roHk(key, N.sc[0] - N.sc[1], f) : 1; return (roCv(kd, sp, b) - roCv(kd, sp, a)) * (K * mu + (+N.has || 0)) / (K + s) * pl; }
+  /** Who of a side (t) throws, pitches or is in goal, from one box of a game to the next → { p: another one at it since, n: how much, nm, at, far: 1: five minutes since the first one's last } | null. L: those with any of it [player, how much, name], el: the minutes gone, e: what the boxes before said (c: how much each had, ld: side → who, on, sw: side → who took over from whom, el). o: K: how much is more than a play, grid: football, out: is that one out for good, at: the clock in words. It has changed only once it is more than a play (sxEnSee has the figures). */
+  function roWho(e, t, L0, el, { K, grid, out, at }) {
+    const L = L0.map(([p, n, nm]) => [p, n, Math.max(0, n - (e.c.get(p) || 0)), nm]), was = e.ld[t] || null, me = L.find(z => z[0] === was), up = L.filter(z => z[2] > 0), o = up.filter(z => z[0] !== was).sort((x, y) => y[2] - x[2])[0], mv = !!me && me[2] > 0, far = () => grid && el != null && e.el[t] != null && el - e.el[t] >= 5; let R = e.on[t] || null;
+    const go = (z, at) => { e.sw[t] = was ? { p: z[0], was, n: z[3], at } : null; e.ld[t] = z[0]; R = null; e.el[t] = el; };
+    if (!was) { const A = L.filter(z => z[1] >= K), z = L.length === 1 ? L[0] : A.length === 1 ? A[0] : e.c.size && up.length === 1 ? up[0] : null; if (z) go(z, ''); } /* (two of them at a first look: not known who came after whom until one of them moves) */
+    else if (me && me[1] < K) { const z = L.reduce((x, y) => (y[1] > x[1] ? y : x), me); if (z !== me) go(z, ''); else e.el[t] = el; } /* (hardly begun: whoever has more of it) */
+    else if (mv && !(o && o[2] >= K && o[2] >= me[2])) { R = null; e.el[t] = el; } /* (at it themselves) */
+    else if (o) { if (!R || R.p !== o[0]) R = { p: o[0], nm: o[3], n: 0, at: at() }; R = { ...R, n: R.n + o[2] }; if (R.n >= K || out(was) || (R.n >= 2 && far())) go(o, R.at); }
+    e.on[t] = R; for (const [p, n] of L) e.c.set(p, Math.max(n, e.c.get(p) || 0)); return R && { p: R.p, n: R.n, nm: R.nm, at: R.at, far: far() ? 1 : 0 };
+  }
+  /** What the first one keeps of the rest while another is at it (w: roWho's answer). */
+  const roStay = (w, f) => (w.far ? (f > 0.75 ? 0.5 : 0.85) : w.n >= 2 ? 0.8 : 0.9);
+  /** A player out of the game for good, by Real's own list of tonight's injuries (playerOut's rule: never one questionable, or back). */
+  const roHurt = (inj, r) => { try { const h = injRow(inj, `${bxFirst(r)} ${bxLast(r)}`, r), t = String((h && h.status) || ''); return !!h && !!t && !/returned|back|active|question|doubt|probable/i.test(t); } catch { return false; } };
   /* 1.79.0 (M1) — a player's own remaining opportunity (the owner, Dec 21 2026: "Project remaining player stats from expected remaining
-   * minutes / snaps / shifts / TOI, not total game clock, so a starter sitting their routine Q1/Q2 bench rotation does not crash their
-   * projection and snap back when they check in. Only cut remaining opportunity on real game-state evidence: foul trouble, blowout /
-   * garbage-time benching, injury/ejection, or a verified rotation drop. Where Real provides no pre-game player baseline/minutes prior, use
-   * an explicit conservative fallback and label it clearly—never silently fall back to raw actual / elapsed_clock"). Until 1.70.12 a
-   * player's rest was (projection − his count at the reading) × the game clock left now over the clock left at the reading: while he sat on
-   * a routine rest the clock ran, his rest fell with it and came back only as he scored (3 points and 20–34 chance points a rest, every
-   * starter, every game). Now his rest is the reading's rate a unit of HIS opportunity × his expected opportunity left: plOpp → { k: that
-   * over what the reading expected of him at its own moment (in the place of the clock's share), m, m0, by: 'min' | 'outs', … } or null.
-   *  · Basketball (plHoops): his minutes. The total he heads for is the reading's projected minutes, held while he stays within a routine
-   *    rotation of his share of the clock (OPP_BAND minutes either way: a rest or a run the usual pattern explains — a routine rest moves
-   *    nothing, a minute played is a minute off what is left), and moved past it by exactly the minutes the pattern doesn't explain: a rest
-   *    that runs on is a drop in his rotation, a run that goes on a longer night. Lost minutes are not made up. (Measured before it was
-   *    built, on the eight whole games recorded minute by minute on Dec 19 2026 — NBA, men's and women's college, 104 players with 15+
-   *    minutes a game —: "projected less played" as it stands missed the minutes still to come by 6.2 on the 48-minute scale against the
-   *    clock share's 4.4, and the final points by 3.87 against 3.66, because a player behind his minutes rarely gets them back; this, 4.9
-   *    and 3.71, and 4.4 and 3.65 with his share of the clock learnt from tonight — ANCH.prop.<sport>.min. Over the 94 real bench stints of
-   *    3+ minutes in them a card's chance moved 10.8 points by the clock and 2.6 now.) Where he stands in his rotation is kept per player
-   *    and reading (oppPhase: tab memory, and `oppmem` in storage across a reload — omPersist), so coming back on never snaps it back; a first
-   *    look mid-game starts from what the box says.
-   *    His minutes come from the box's own moment (oppBoxE: a side's minutes over five), so nothing slides between two box reads.
-   *    Cuts on evidence, on the minutes left — each comes in and goes out over minutes, never whole on one box's say (the review of the first
-   *    build: a second foul took 32 points off a card in one box and gave them back at his check-in). What moves them is two bench clocks and
-   *    one floor clock kept beside where he stands (oppPhase), a minute up for a minute sat or played and a minute down for the other; they
-   *    run on his own minutes, so a box whose floor can't be read changes nothing:
-   *     – foul trouble (foulRulesOf / foulShareOf — the badge's own rules, no deeper than OPP_FOUL's share; the rule that sat him holds until he
-   *       is back — oppFouls): in from OPP_FOUL's first to its second minute sat; a new period's rule over its first OPP_IN minutes. (On the ten
-   *       players of the recordings it touched, his minutes to come missed by 2.15 with it, 2.52 without.)
-   *     – out of his rotation (oppOut): from a sit longer than a routine one at this point of the game (OPP_S0) to a benching (OPP_S1), what is
-   *       left of him falls to OPP_OUT of the clock at most. (Of the recorded regulars who came back with 9–12 minutes left nine in ten had
-   *       sat under 6; 7 is left alone there — an NBA starter's own rest across the 3rd and the 4th —, later less.)
-   *       "Likely done" in a rout is this clock's too (OPP_DONE): in its last minutes no rest of a man the blowout cuts is a routine one — on
-   *       the recordings, 20 or more points in it and 3 to 6 minutes left, regulars a minute or more on the bench played 0.4 of a minute more
-   *       on the side ahead, none on the side behind.
-   *     – a blowout (blowRest — the lead's knots joined by straight lines for the price, blowAtP; oppBlowOn): never on the minutes before the
-   *       last OPP_ON[2] of the game (starters of a side 20–30 ahead at the half came out for the 3rd quarter at 0.85–0.95 of their rate, for
-   *       the 4th at 0.24–0.57), nor on the next OPP_ON[0] of a man this period has seen on the floor (whole once he has played OPP_ON[1] of it).
-   *       At a break nobody knows who comes back out: its depth is the measured mix of those who did and those who didn't (the 1,450 sides of
-   *       the tuning finals whose starters Real marks: the 4th quarter's share of their own rate 0.69 at 16–20 ahead, 0.51 at 20–25, 0.40 at
-   *       25–30, 0.26 past 30), and the quarter's first minutes ease it either way. No minutes owed him for having sat through one.
-   *     – the last OPP_LATE minutes: who is on the floor plays most of what is left (OPP_LATE's share), by the floor clock — a one-minute
-   *       defensive substitution is no benching.
-   *     – "likely done" (floorRest's words), an injury mark, a player gone and the chat as before.
-   *    Before the horn his line carries the chance regulation ends level (the tracker's own margin, as otcOf takes it) × a starter's share
-   *    of an overtime (OPP_OT — minutesFromHere's 0.9 / 0.2); in overtime his minutes are that share of the overtime's clock.
-   *  · Soccer: a starter on the pitch, his projected share of what is left of the match (measured on 1,549 starts in the tuning matches:
-   *    "projected less played" missed by 6.3 minutes at 70', the share by 4.9 — a man projected for 72 who is still on at 70' plays 16 of the last 20)
-   *    — the clock's arithmetic, in his minutes. A substitute once on: all that is left of the match, at his own rate; not on yet, his
-   *    projected minutes × what substitutes still on the bench at that minute went on to play (OPP_SUB, the same matches), never more than such a man plays once
-   *    on (OPP_SUB_ON) but where the clock's share of his projection still is. His minutes are
-   *    the match clock's since he came on (oppOnAt: Real's line-ups and substitution minutes), never his row's.
-   *  · The NHL: his projected ice time's share of the clock left (the same finding on five recorded games: 2.2 minutes against 1.5) — the
-   *    clock's arithmetic, in his ice time.
-   *  · A baseball starting pitcher (BB_PIT_MK markets on a row with innings — pitOpp): the outs to his usual exit (bbPitHtml's own row — the
-   *    kept leash bbk.lk, its pitches an inning shrunk by 6 outs —, else the reading's IP), never past nine innings; gone when a reliever
-   *    has thrown.
-   *  · Anything else — football (Real has no snap counts), a batter, a box with no minutes or minutes standing still while the clock runs, a
-   *    reading with no minutes for him or an in-game reading without his minutes then —: null, the game
-   *    clock as before (faded into over OPP_LAG's minutes as the box falls behind the clock; at a stop point's checkpoint his minutes moved on
-   *    at his own expected share), and the card's numbers say so (nums.mlBy 'clock').
-   * The rate itself is the reading's (ANCH.prop lists his share of the clock alone, `min`); a finite weight on a stat shrinks it toward tonight's (oppRate, anchRate), and the
-   * chance's spread widens with the rate's own uncertainty. A prop's nums gain ml, mlBy, nr, np, rc, aw and mw (oppNums) for the readout.
-   * The live chance and the panel's numbers only: the briefing's MINUTES FROM HERE is its own and unchanged; nothing new to Claude (the
-   * numbers inside the earlier picks' lines move; a blowout's words there stay blowRest's own rule's — o.told). No request. */
+   * minutes / snaps / shifts / TOI, not total game clock … Only cut remaining opportunity on real game-state evidence: foul trouble, blowout /
+   * garbage-time benching, injury/ejection, or a verified rotation drop"). plOpp → { k: the opportunity left over what the reading expected of
+   * the player at its own moment (in the place of the clock's share), m, m0, by: 'min' | 'outs', … } or null. What each rule was measured on:
+   * docs/HISTORY.md, NEXT.
+   *  · Basketball (plHoops): the minutes, from the box's own moment (oppBoxE). The total headed for is the reading's, held inside a routine
+   *    rotation (OPP_BAND minutes either way) and moved past it by the minutes the pattern doesn't explain; lost minutes are not made up.
+   *    Where a player stands is kept per player and reading (oppPhase: tab memory, and `oppmem` in storage — omPersist).
+   *    Cuts on evidence, each in and out over minutes and never whole on one box's say, by two bench clocks and one floor clock (oppPhase)
+   *    that run on the player's own minutes:
+   *     – foul trouble (foulRulesOf / foulShareOf, no deeper than OPP_FOUL's share; oppFouls): in from OPP_FOUL's first to its second minute
+   *       sat; a new period's rule over its first OPP_IN minutes;
+   *     – out of the rotation (oppOut): from a sit longer than a routine one (OPP_S0) to a benching (OPP_S1), to OPP_OUT of the clock at most;
+   *       "likely done" in a rout by the same clock (OPP_DONE);
+   *     – a blowout (blowRest, blowAtP; oppBlowOn): never on the minutes before the last OPP_ON[2] of the game, nor on the next OPP_ON[0] of a
+   *       player this period has seen on the floor (whole after OPP_ON[1] of it); at a break nobody knows who comes back out: the measured mix;
+   *     – the last OPP_LATE minutes: who is on the floor plays most of what is left; "likely done" (floorRest's words), an injury mark, a
+   *       player gone and the chat as before.
+   *    Before the horn the line carries the chance regulation ends level × a starter's share of an overtime (OPP_OT); in overtime that share
+   *    of its clock.
+   *  · Soccer: a starter on the pitch, the projected share of what is left of the match; a substitute once on, all of it at their own rate; not
+   *    on yet, the projected minutes × OPP_SUB, at most OPP_SUB_ON but where the clock's share still is. The match clock's minutes since they
+   *    came on (oppOnAt), never the row's.
+   *  · The NHL: the ice time's share of the clock left. A baseball starting pitcher (pitOpp): the outs to the usual exit (bbPitHtml's own row —
+   *    bbk.lk, else the reading's IP), never past nine innings; gone when a reliever has thrown.
+   *  · Anything else — football (gridPl's rule stands beside the clock), a batter, a box with no minutes or minutes standing still —: null, the
+   *    game clock (faded into over OPP_LAG's minutes as the box falls behind it), and the card's numbers say so (nums.mlBy 'clock').
+   * The rate is the reading's; a finite weight on a stat (ANCH.prop) shrinks it toward tonight's (oppRate, anchRate) and widens the chance's
+   * spread. The briefing's MINUTES FROM HERE is its own; a blowout's words there stay blowRest's own rule's (o.told). No request. */
   const OPP_CAP = 0.95, OPP_FLOOR = 0.5, OPP_BAND = 2, OPP_LAG = [1.5, 3], OPP_OUT = 0.2, OPP_DONE = [8, 4, 3, 0.03], OPP_LATE = [8, 3, 0.8], OPP_ON = [4, 2, 12], OPP_IN = 4, OPP_FOUL = [1, 6, 0.35], OPP_OT = [0.9, 0.2], OPP_REG = [0.5, 0.7], OPP_BACK = 3, OPP_REAL = [2.6, 17], OPP_MAX = 3000; // (minutes on the 48-minute scale)
   const OPP_S0 = [[3, 0.3], [9, 7], [20, 8]], OPP_S1 = [[3, 4], [9, 12], [20, 26]]; // (by the minutes left: how long a rest is still a routine one, and how long a sit is a benching — oppOut)
   const OPP_SUB = [[0, 1], [45, 0.96], [50, 0.87], [55, 0.85], [60, 0.75], [65, 0.6], [70, 0.42], [75, 0.28], [80, 0.11], [85, 0.04], [90, 0]], OPP_SUB_MIN = 10;
@@ -25851,7 +25832,7 @@ Answer with the JSON object described by the response format.`;
       if (pl) {
         const by = {}; for (const x of Array.isArray(pl.stats) ? pl.stats : Object.entries(pl.stats || {}).map(([stat, value]) => ({ stat, value }))) if (x && x.stat != null) by[String(x.stat).trim().toLowerCase()] = x.value;
         const lab = OPP_UNIT[sport] || 'min', mv = by[lab] ?? (lab === 'min' ? by.mins ?? by.minutes : null), at = isRec(pl.at) ? pl.at : null;
-        v = { mn: mv == null ? null : toMin(mv), at: at && at[lab] != null ? (m => { const x = rec.om?.at?.[pl.player]; return lab === 'min' && Number.isFinite(x) && Math.abs(x - m) <= 1.01 ? x : m; })(toMin(at[lab])) : null, pf: at ? firstNum(at.pf) : null, ip: by.ip != null ? outsOf(by.ip) : null, aIp: at ? outsOf(at.ip) : null, aPc: at ? firstNum(at['p-st']) : null, all: at };
+        v = { mn: mv == null ? null : toMin(mv), at: at && at[lab] != null ? (m => { const x = rec.om?.at?.[pl.player]; return lab === 'min' && Number.isFinite(x) && Math.abs(x - m) <= 1.01 ? x : m; })(toMin(at[lab])) : null, pf: at ? firstNum(at.pf) : null, ip: by.ip != null ? outsOf(by.ip) : null, aIp: at ? outsOf(at.ip) : null, aPc: at ? firstNum(at['p-st']) : null, all: at, ...(roFam(sport) === 'grid' ? { by: { ...by, 'c/att#2': (Array.isArray(pl.stats) ? pl.stats : []).find(x => /^c\/att$/i.test(String(x?.stat)))?.att }, tm: String(pl.team || '') } : {}) };
       }
     } catch { v = null; }
     M.set(key, v); if (M.size > 400) M.delete(M.keys().next().value);
@@ -25885,14 +25866,11 @@ Answer with the JSON object described by the response format.`;
     let p0 = oppLv0.get(rec); if (p0 === undefined) { const d = (+L.away || 0) - (+L.home || 0), pp = rec.pred?.projected_points || {}, mu = +pp.away - +pp.home; p0 = oppLvl(sport, d, f0, Number.isFinite(mu) ? mu : d, 0); oppLv0.set(rec, p0); }
     return p0 < 1 ? Math.max(0, (p1 - p0) / (1 - p0)) : 0;
   }
-  /* (M1) Where a player stands in his rotation, kept across a reload: one box says what he has played, never how he came to it — the same box
-   * priced a man's line 20 points apart in a tab that had followed the game and in one just reloaded. Per game in storage (`oppmem`): the
-   * bench clocks' own numbers under Real's player ids and nothing else; the last OM_GAMES games moved, OM_PER players and readings a game,
-   * OM_ALL in all, OM_LIFE. Written off the draw, only when a clock has moved: as the page goes or its tab is hidden, and at most every
-   * OM_SAVE for a page that never says it goes (on the recordings a copy 2 minutes old says what the tab that followed says: 0.0 points
-   * apart at the 95th of 4,772 prices, 0.9 at the 99th; none kept, 9.6 and 14.9). Two tabs on one game each run their own clocks and write
-   * into one record, a player's later box standing; a tab that comes back to a game after missing more than OM_GAP of it takes what the
-   * other one kept meanwhile. The panel's own: nothing of it is sent, learnt or logged. */
+  /* (M1) Where a player stands in his rotation, kept across a reload: one box says what they have played, never how they came to it. Per game in
+   * storage (`oppmem`): the bench clocks' own numbers under Real's player ids and nothing else; the last OM_GAMES games moved, OM_PER players
+   * and readings a game, OM_ALL in all, OM_LIFE. Written off the draw, only when a clock has moved: as the page goes or its tab is hidden, and
+   * at most every OM_SAVE. Two tabs on one game write into one record, a player's later box standing; a tab that comes back after missing more
+   * than OM_GAP takes what the other one kept. Nothing of it is sent, learnt or logged. */
   const OM_KEY = 'oppmem', OM_GAMES = 30, OM_LIFE = 864e5 / 2, OM_SAVE = 120000, OM_PER = 160, OM_ALL = 2400, OM_GAP = 2, OM_F = ['E', 'pl', 'phi', 'sum', 'sat', 'idle', 'run', 'per'];
   const omLoaded = new Map(), omDirty = new Map(), omGame = k => String(k || '').split('|')[0]; let omSaved = Date.now(); // (game → when its record was last looked at; game → when a clock of it last moved)
   /** A game's stored players into this tab's memory, looked at once and then every OM_SAVE at most: those it doesn't hold, and — E, the box's
@@ -26229,6 +26207,39 @@ Answer with the JSON object described by the response format.`;
       const pj = oppProjOf(p, t.player, sport), d = by === 'min' ? pj?.mn : by === 'outs' ? pj?.ip : regMin; return d > 0 ? q.projection / d : null;
     } catch { return null; }
   }
+  /* Football players in play, by the rule above (ro*). Real has no snap counts, so the clock alone said what was still to come of a passer, a runner, a receiver: a passer nine ahead from three quarters on was given 49 yards more, and 23 came (docs/HISTORY.md, NEXT). The reading's own number stays the base; the score, the time, who throws and tonight's throws, runs and targets say how much of it is still to come. At a reading's own moment nothing moves. */
+  const gridMem = new Map(), gridBoxes = new WeakMap(); // (game → what roWho keeps of it; box → gridBx's answer)
+  /** Tonight's throws, runs and targets out of Real's player box → { u: by player, sd: by side, ld, on, sw: who throws for a side (roWho) }, once a box (el: the minutes gone). What the boxes before said goes on only with the box the panel holds, never with one made up. */
+  function gridBx(game, box, el) {
+    let b = gridBoxes.get(box); if (b) return b; b = { u: {}, sd: {}, on: {} }; const by = {}, id = String(game.id), own = box === cur.liveBox && !game.madeUp, z = gridMem.get(id), e = z && own ? z : { c: new Map(z && z.c), ld: { ...z?.ld }, on: { ...z?.on }, sw: { ...z?.sw }, el: { ...z?.el } };
+    for (const r of box) { const p = String(pidOf(r) ?? ''), t = String(r.teamId ?? ''), m = statMap(r.statValues), n = (l, i) => Math.max(0, +(parseStat(m[l]) || [])[i] || 0), u = b.u[p] = { patt: n('c/att', 1), car: n('car', 0), tgt: n('tgt', 0) }, S = b.sd[t] || (b.sd[t] = { patt: 0, car: 0, tgt: 0 }); for (const k in u) S[k] += u[k]; if (u.patt > 0) (by[t] || (by[t] = [])).push([p, u.patt, '']); }
+    for (const [t, L] of Object.entries(by)) b.on[t] = roWho(e, t, L, el, { K: 3, grid: 1, out: p => roHurt(cur.liveInjuries, box.find(r => String(pidOf(r)) === p) || {}), at: () => el });
+    b.ld = { ...e.ld }; b.sw = { ...e.sw }; if (own) { gridMem.delete(id); gridMem.set(id, e); if (gridMem.size > 12) gridMem.delete(gridMem.keys().next().value); } gridBoxes.set(box, b); return b;
+  }
+  /** What is still to come of a football player's number (k: gridKey's, mu: where the reading ends it) by that rule, over what the clock leaves of it → [since the reading's moment, since the kick-off], each a factor on the clock's share ([1, 1]: the clock's own). */
+  function gridPl(rec, game, box, bx, sport, B, player, k, mu) {
+    const no = [1, 1]; if (!k || !(mu > 0) || roFam(sport) !== 'grid' || B.settled || B.inOT || B.otNow || B.otNext || !(B.k > 1e-6) || !Array.isArray(box)) return no;
+    const J = oppProjOf(rec, player, sport) || {}, lg = sport === 'ncaaf' ? 2 : 1, own = x => firstNum((J.by || {})[x === 'cmp' ? 'c/att' : x === 'patt' ? 'c/att#2' : x]) || (x === k ? mu : 0), U = {}, nm = namesOf(rec), sd = bx ? null : J.tm && nm ? sideIn(J.tm, nm) : null;
+    for (const [t, L] of Object.entries(GRID_U)) for (const x of L) if (!(U[t] > 0) && own(x) > 0) U[t] = own(x) / RO_U[x][lg]; // (the usual tries: the reading's own, else its yards or catches over the league's)
+    const ps = RO_P[k] ? RO_P[k].map(x => [x, own(x)]).filter(x => x[1] > 0) : [[k, mu]], T = ps.reduce((a, x) => a + x[1], 0), tid = bx ? String(bx.teamId ?? '') : sd === 'a' ? String(game.awayTeamId) : sd === 'h' ? String(game.homeTeamId) : '', h = tid === String(game.homeTeamId); if (!(T > 0) || (!h && tid !== String(game.awayTeamId))) return no;
+    const f = Math.max(0, 1 - B.fNow), f0 = rec.live ? Math.max(0, 1 - B.f0) : 0, X = gridBx(game, box, f * (B.regMin || 60)), id = String((bx && pidOf(bx)) ?? ''), use = X.u[id] || {}, side = X.sd[tid] || {}, ld = X.ld[tid], w = X.on[tid], sw = X.sw[tid], d = h ? B.h - B.a : B.a - B.h;
+    const qb = /^QB$/i.test(String(bx?.position || bx?.player?.position || '')) || use.patt > 4 || (!bx && U.patt > 9); if (/^(?:patt|cmp|pyds|ptd|int|pry|prtd)$/.test(k) && !qb) return no; // (a defender's interceptions, a receiver's one throw)
+    const N = { f, sc: [Math.max(0, d), Math.max(0, -d)], use, side, lead: qb && ld ? (ld === id ? 1 : -1) : null, ...(w && ld === id ? { stay: roStay(w, f) } : w && w.p === id && sw?.was === id ? { back: 1 } : {}) };
+    let N0 = null; if (f0 > 0.005) { const d0 = h ? (+rec.live.home || 0) - (+rec.live.away || 0) : (+rec.live.away || 0) - (+rec.live.home || 0), S = u => { const o = {}; for (const x of ['patt', 'car', 'tgt']) { const c = x === 'car' ? x : 'patt'; o[x] = (+u[x] || 0) * Math.min(1, roCv(c, sport, f0) / Math.max(1e-6, roCv(c, sport, f))); } return o; }; N0 = { f: f0, sc: [Math.max(0, d0), Math.max(0, -d0)], use: S(use), side: S(side), lead: N.lead === -1 && !(sw && sw.was === id && +sw.at <= f0 * (B.regMin || 60)) ? 1 : N.lead }; } // (an in-game reading knew its own moment: only what has changed since counts — tonight's tries by then as their share of the clock)
+    const R = (x, m, M) => roRest(sport, x, { mu: m, U, n: 6 }, { ...M, s: roCv(roKd(sport, x), sport, M.f) }), out = [0, 0];
+    for (const [x, m] of ps) { const now = R(x, m, N), was = N0 ? R(x, m, N0) : m, y = RO_U[x][0] === 'car' && d >= 9 ? Math.min(1, Math.max(0, (f - 0.5) / 0.25)) : 0, z = r => r + (1 - r) * y; out[0] += (m / T) * z(was > 0 ? now / was / B.k : 1); out[1] += (m / T) * z(f < 1 ? now / m / (1 - f) : 1); } // (y: a runner whose side is far ahead late keeps the clock's: the rule gives him a third more than came)
+    return out.map(v => Math.max(0, Math.min(30, v)));
+  }
+  /** Hockey's shots on goal, and a goalie's saves, by the score (roHk): what the rest of the count is times → [since the reading's moment, since the start]. k: 'sog' | 'sv', s: whose ('a', 'h'; null: both sides'). */
+  function hkPl(rec, game, B, k, s) {
+    if (rec?.sport !== 'nhl' || !k || B.settled || B.inOT || B.otNow || B.otNext) return [1, 1];
+    const at = (d, f) => (s ? roHk(k, s === 'a' ? d : -d, f) : (roHk(k, d, f) + roHk(k, -d, f)) / 2), now = at(B.a - B.h, 1 - B.fNow); return [now / (rec.live ? at((+rec.live.away || 0) - (+rec.live.home || 0), 1 - B.f0) : 1), now];
+  }
+  /** A player's number by the score and tonight's play, beside the clock: football's (gridPl), a goalie's saves (hkPl) — [1, 1] for any other. l: its column, or null (mk: the market's words). */
+  function scorePl(rec, game, box, bx, sport, B, player, l, mk, mu) {
+    if (sport === 'nhl') return (l || pnLab(mk)) === 'sv/s' && bx ? hkPl(rec, game, B, 'sv', String(bx.teamId) === String(game.awayTeamId) ? 'a' : 'h') : [1, 1];
+    return gridPl(rec, game, box, bx, sport, B, player, l ? gridKey(l) : gridMk(mk), mu);
+  }
   function trackPick0(t, isProp, rec, game, box, noMore, plain, o = {}) {
     if ((o.noNote || o.noEn) && !(saMute > 0) && (rec?.sport || cur.sport) === 'soccer') return saQuiet(() => trackPick0(t, isProp, rec, game, box, noMore, plain, o)); // (1.70.1 (w2) review: no added-time board of Real's at a reading's own moment or in the drift trigger's price)
     const rec1 = rec; rec = rowRec(t, isProp, rec);
@@ -26253,8 +26264,9 @@ Answer with the JSON object described by the response format.`;
     // the live check's drift trigger never starts a reading on a price only that maths moved
     let xo = P0 === 9 && otNow;
     let otNote = ''; // (1.63.1: otMix — said on the line it priced)
+    let grid = false; // (a rest by the score — scorePl, hkPl: never a price that starts a reading, as Real's empty net)
     let csPf = null; // (1.66.0 (d): the chat on a prop's player — csPlayer; `cs` on the result for its card, `en` for the drift trigger)
-    const res = (p, txt, nums = null) => ({ p: Math.max(0, Math.min(1, p)), txt: `${txt}${otNote}`, share: viewOver ? 0 : share, ...(nums ? { nums } : {}), ...(B.en || B.pp || B.cs || B.sb || (csPf && !csPf.off) ? { en: true } : {}), ...(csPf ? { cs: csPf } : {}), ...((B.cs && B.cs.ch) || (csPf && !csPf.off) ? { csm: true } : {}), ...(xo ? { xo: true } : {}), ...(B.gl ? { gl: B.gl.why || 'learn' } : {}) }); // nums: the live line's numbers (1.23 — see liveNumsHtml); en (1.29): priced with the pulled goalie's empty net — the live check's drift trigger measures it without (1.65.0 (e): and without a power play's minutes — never a reading started on a price only a power play moved)
+    const res = (p, txt, nums = null) => ({ p: Math.max(0, Math.min(1, p)), txt: `${txt}${otNote}`, share: viewOver ? 0 : share, ...(nums ? { nums } : {}), ...(B.en || B.pp || B.cs || B.sb || grid || (csPf && !csPf.off) ? { en: true } : {}), ...(csPf ? { cs: csPf } : {}), ...((B.cs && B.cs.ch) || (csPf && !csPf.off) ? { csm: true } : {}), ...(xo ? { xo: true } : {}), ...(B.gl ? { gl: B.gl.why || 'learn' } : {}) }); // nums: the live line's numbers (1.23 — see liveNumsHtml); en (1.29): priced with the pulled goalie's empty net — the live check's drift trigger measures it without (1.65.0 (e): and without a power play's minutes — never a reading started on a price only a power play moved)
     const vxOf = (which, s2) => { const v = B.vx; if (!v) return 0; const x = which === 'mar' ? v.mar : which === 'tot' ? v.tot : which === 'team' ? (s2 === 'a' ? v.a : s2 === 'h' ? v.h : 0) : 0; return Number.isFinite(+x) && +x > 0 ? +x : 0; }; // (1.70.0 (a): the foul game's extra variance of what is still to come — liveBase's vx)
     const otX = (otNow || otNext) && !settled && !(end === 'zero' && a !== h) ? otHoops(sport) : null, otK = which => (!otX ? 1 : which === 'mar' ? otX.m : which === 'tot' ? otX.t : otX.tm); // (1.70.3 (A): basketball's overtime — the clock's own spread × the measured factor, the margin's, the total's, a side's; its review: none at an overtime's bare 0:00 with a lead — the time has run out, priced as 1.70.2 priced it)
     let mK0 = null, tK0 = null, sK0 = null; const kOff = settled || inOT || otNow || otNext, kWho = HOOPS.has(sport) ? marWho(rec, game, sport) : null, mK = () => (mK0 ??= marSpreadK(sport, fNow, kOff, kWho)), tK = w => (w === 'team' ? (sK0 ??= totSpreadK(sport, 'team', fNow, kOff, kWho)) : (tK0 ??= totSpreadK(sport, 'tot', fNow, kOff, kWho))); // (1.79.0 XS: the margin's measured spread in play — of the whole game, and of a part begun that runs to its end)
@@ -26422,7 +26434,7 @@ Answer with the JSON object described by the response format.`;
         return res(over ? pYes : 1 - pYes, `${hv.slice(0, 3).join(' / ')} (pts / reb / ast) — ${tens} of ${need} at 10+ for a ${wd}, with ${left}` + nt);
       }
       if (/longest|\blng\b/i.test(String(t.market || '')) && !restOf) { // a longest catch / rush: only his best one counts, nothing adds up — the chance it comes shrinks with the time left
-        const c = Math.min(0.99, Math.max(0.01, shownConf(t) / 100)), p = over ? 1 - Math.pow(1 - c, k) : Math.pow(c, k);
+        const c = Math.min(0.99, Math.max(0.01, shownConf(t) / 100)), mk = String(t.market), kl = o.noEn ? k : k * gridPl(rec, game, box, bx, sport, B, t.player, /rush|carr|\brun\b/i.test(mk) ? 'car' : /rec|catch/i.test(mk) ? 'tgt' : 'patt', 1)[0], p = over ? 1 - Math.pow(1 - c, kl) : Math.pow(c, kl); grid = Math.abs(kl - k) > 1e-9; // (football: by their tries still to come — gridPl)
         return res(p, over ? `longest so far ${cur0}, needs one past ${L} with ${left}` : `longest so far ${cur0}, none may pass ${L} with ${left}`);
       }
       const proj = Number.isFinite(+t.projection) && t.projection !== '' && t.projection != null ? +t.projection : Number.isFinite(+t.range_low) && Number.isFinite(+t.range_high) && t.range_low !== '' && t.range_high !== '' && t.range_low != null && t.range_high != null ? (+t.range_low + +t.range_high) / 2 : NaN; // (1.27.1: no projection — the middle of its range, else it isn't priced: never "NaN%")
@@ -26431,7 +26443,8 @@ Answer with the JSON object described by the response format.`;
       // (1.79.0 (M1): his own opportunity — plOpp: his minutes, a pitcher's outs —, else the game clock as before (kp = k))
       let opp = upDown ? null : plOpp(rec, game, box, bx, sport, B, t.player, { quiet: oQ, bench: sq === 'bench', mk: t.market });
       if (regP && opp && opp.pL > 0) opp = { ...opp, k: opp.kN, m: opp.m0 * opp.kN, pL: 0 }; // (1.84.0: regulation's own minutes — no overtime's chance in them)
-      const kq = B.sq && !upDown ? socPl(B, t.market, opp) : 1, kp = (opp ? opp.k : k) * kq, fNp = opp || kq !== 1 ? kp * f0 : fNow; // (kq: soccer's own clock — the added time, and when shots, goals and cards come)
+      const gk = upDown || o.noEn ? null : scorePl(rec, game, box, bx, sport, B, t.player, null, t.market, proj), kq = B.sq && !upDown ? socPl(B, t.market, opp) : gk ? gk[0] : 1, kp = (opp ? opp.k : k) * kq, fNp = opp || kq !== 1 ? kp * f0 : fNow; // (kq: soccer's own clock — the added time, and when shots, goals and cards come; football's and a goalie's rest by the score — scorePl)
+      grid = !!gk && Math.abs(kq - 1) > 1e-9;
       // yards, points…: what's left of his projection (never quite nothing — a projection that includes what he already has can undershoot)
       let restExp = isCount ? Math.max(0, proj - c0) * kp : Math.max(Math.max(0, proj - c0) * kp, Number.isFinite(proj) && proj > Math.max(0, c0) && !(t.own === 'carry' && (t.cap0 ?? t.alt_cap0) != null) /* (1.79.0, A3-1: a kept line's number is what he was on track for — it undershoots nothing) */ ? 0.5 * (proj - Math.max(0, c0 * (1 - f0))) * fNp : 0);
       let rConf = false; // (1.79.0 (M1), defect 3: a count with a projection above what he had is priced from it — the card's "on track for" is the Projections tab's; the confidence only where there is none — said: nums.rc)
@@ -26501,7 +26514,7 @@ Answer with the JSON object described by the response format.`;
       if (upDown) { const sd0 = (+t.range_high - +t.range_low) / 2.563, sd = Math.max(1, (sd0 > 0 ? sd0 : 8) * Math.sqrt(fNow)), pu = phi((cur0 - L) / sd); return res(over ? pu : 1 - pu, `at ${cur0 > 0 ? '+' : ''}${cur0} now, the line is ${L}, with ${left}` + hurtTxt); } // no drift assumed: from here it's as likely to rise as to fall
       if (!Number.isFinite(p)) return null; // (1.27.1: no projection and no range, and the confidence can't stand in — never "NaN%")
       return res(p, (over ? `has ${cur0}, needs ${Math.floor(L - cur0) + 1} more with ${left} (expected ~${(exp - cur0).toFixed(1)} more)` : `has ${cur0}, must stay under ${L} with ${left} (expected ~${exp.toFixed(1)})`) + hurtTxt,
-        { kind: 'count', src: 'box', ...(gaD ? { ga: 1 } : {}), ...oppNums(opp, oU, rwF * hurtF * benchF, rConf, oR, oppPreRate(t, rec, sport, opp ? opp.by : 'clock', regMin), flR && flR.sat ? 'sat' : bwF < 0.95 ? 'blow' : ''), ...(kq !== 1 && kq > 0 ? { kq: opp4(kq) } : {}), have: cur0, more: Math.max(0, exp - cur0), secs, tot: regMin ? Math.round((restOf ? f0 : 1) * regMin * 60) : null, leftTxt: left, ticks: secs != null && !gone, haveTxt: `has ${has1(cur0)}`, needTxt: over ? `needs ${Math.floor(L - cur0) + 1} more` : `must stay under ${L}`, note: hurtTxt.replace(/^\s*·\s*/, ''), spread: gone || hurtF === 0 ? null : spread, line: L, dir: over ? 'over' : 'under', tick: tickTxt(L, (/(?:^|[^\d.+\-])(\d+(?:\.\d+)?)\s?\+(?!\s*\d)/.exec(shown) || [])[1]) }); // (note: subbed off / sent off / fouled out / hurt — said on the line; 1.29: spread / line / dir / tick — the calm band: none for a player who can add nothing more — gone, or out hurt (hurtF 0) — as his projection has nothing more; the tick names a rung as written, as lineIn reads it)
+        { kind: 'count', src: 'box', ...(gaD ? { ga: 1 } : {}), ...oppNums(opp, oU, rwF * hurtF * benchF, rConf, oR, oppPreRate(t, rec, sport, opp ? opp.by : 'clock', regMin), flR && flR.sat ? 'sat' : bwF < 0.95 ? 'blow' : ''), ...(kq !== 1 && kq > 0 ? { kq: opp4(gk ? gk[1] : kq) } : {}), have: cur0, more: Math.max(0, exp - cur0), secs, tot: regMin ? Math.round((restOf ? f0 : 1) * regMin * 60) : null, leftTxt: left, ticks: secs != null && !gone, haveTxt: `has ${has1(cur0)}`, needTxt: over ? `needs ${Math.floor(L - cur0) + 1} more` : `must stay under ${L}`, note: hurtTxt.replace(/^\s*·\s*/, ''), spread: gone || hurtF === 0 ? null : spread, line: L, dir: over ? 'over' : 'under', tick: tickTxt(L, (/(?:^|[^\d.+\-])(\d+(?:\.\d+)?)\s?\+(?!\s*\d)/.exec(shown) || [])[1]) }); // (note: subbed off / sent off / fouled out / hurt — said on the line; 1.29: spread / line / dir / tick — the calm band: none for a player who can add nothing more — gone, or out hurt (hurtF 0) — as his projection has nothing more; the tick names a rung as written, as lineIn reads it)
     }
     const shown = String((t.promoted ? t.alt_pick : t.pick) || '').replace(/\((?:live|own line|alt|safer)[^)]*\)/gi, '').trim(), mk = String(t.market || ''), both = `${mk} ${shown}`.toLowerCase();
     const names = namesOf(rec), side = txt => sideIn(txt, names);
@@ -27061,6 +27074,7 @@ Answer with the JSON object described by the response format.`;
       const wNow = part ? Math.max(0, wq.s1 - Math.max(eQ, wq.s0)) : fQ, wAt = part && !tRow ? Math.max(1e-6, wq.s1 - Math.max(e0, wq.s0)) : f0Q, tOut = {};
       let rest = teamRest({ pj, a0, v, typ, team, win: tRow ? null : wq, wNow, wAt, k: sq ? sq.k : k, e: eQ, e0, sport, alts: tsAlts, ot: B.inOT || B.otNext, vol: teamKs(sport, teamKey(tsAlts, sport))?.ve ? teamVolOf(rec, sport, tsAlts, team || null, game, box) : null, vo: () => (team ? teamCount(cur.liveTeamBox, box, team === 'a' ? game.homeTeamId : game.awayTeamId, tsAlts) : null), out: tOut }); // (1.28: shared with the Projections tab's live numbers)
       if (rest == null) return null;
+      const hq = o.noEn ? [1, 1] : hkPl(rec, game, B, tsAlts === SOG_ALTS ? 'sog' : null, team || null); if (hq[0] !== 1) { rest *= hq[0]; grid = true; }
       if (B.cs && B.cs.kn) rest *= B.cs.kn.f; // (1.67.0 (e) review: the side ahead kneeling it out — only kneels are left, so no more touchdowns, field goals, first downs or yards either: a team number cut as the score's rest is, never "Over 44.5" under 1% beside a touchdowns Over at 15%)
       const tsHit = TEAM_STATS.find(([re]) => re.test(mk) || re.test(shown)), label0 = tsAlts.length === 1 && tsAlts[0].length === 1 && tsAlts[0][0] === 'red' ? 'red cards' : tsAlts.length === 1 && tsAlts[0].length === 1 && tsAlts[0][0] === '3fg' ? 'threes' /* (the 1.69.0 review: "3-Point Field Goals Made" — "10 threes", never "10 3-point") */ : tsHit ? (mk.match(tsHit[0]) || shown.match(tsHit[0]) || [cnt || 'it'])[0].toLowerCase() : (cnt && cnt !== 'other' ? cnt : 'it'), /* (1.30: "sent off", "dismissals" — named as what is counted) */ /* (1.26.2: a pick that came in by its counts — "NYY Ks" — matches no market word: named by what it counts, never a crash) */ label = sofar === 1 && /^(corners|cards|hits|sacks|turnovers|rebounds|assists|steals|blocks|fouls|threes|interceptions|first downs)$/.test(label0) ? label0.replace(/s$/, '') : label0;
       const lab1 = n => { if (n !== 1) return label; const L0 = String(label), L1 = L0.replace(/ies$/, 'y').replace(/([^s])s$/, '$1'); return L1 !== L0 || !/\s/.test(L0) ? L1 : L0.replace(/^(\S+?)ies\b/, '$1y').replace(/^(\S*[^s\s])s\b/, '$1'); }; // "1 home run", "1 penalty", "1 corner" — 1.63.1: "1 shot on target" (it said "1 shots on target")
@@ -27074,7 +27088,7 @@ Answer with the JSON object described by the response format.`;
       const fSQ = sq ? sq.f0 : fS; share = Math.min(1, wNow / (win && win.what !== 'rest of the game' ? Math.max(1e-6, wq.s1 - Math.max(1 - fSQ, wq.s0)) : fSQ)); // how much of its own stretch is still to play
       const need = Math.floor(L - sofar) + 1;
       return res(p, isOver ? `${tag}${sofar} ${lab1(sofar)} so far, needs ${need} more with ${wLeft} (expected ~${rest.toFixed(1)} more)` : `${tag}${sofar} ${lab1(sofar)} so far, room for ${need - 1} more with ${wLeft} (expected ~${rest.toFixed(1)} more)`,
-        { kind: 'count', src: 'box', have: sofar, more: Math.max(0, rest), secs: win ? wSecs : secs, tot: regMin ? Math.round((win ? Math.max(0, s1 - s0) : 1) * regMin * 60) : null, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${sofar} ${lab1(sofar)} so far`, needTxt: isOver ? `needs ${need} more` : `room for ${need - 1} more`, spread: spreadT, line: L, dir: isOver ? 'over' : 'under', tick: tickTxt(L, rungLine(shown) != null ? String(rungLine(shown) + 0.5) : null), ...(tOut.fb ? { fb: tOut.fb } : {}), ...(tPh > 1 ? { ph: +tPh.toFixed(4) } : {}), ...(tOut.w > 0 ? { aw: +tOut.w.toFixed(4) } : {}) }); // (1.79.0 (M3): fb — no number in the reading: 'typ' the league's usual count, 'own' this game's own rate —, ph the count's spread over a Poisson's, aw tonight's weight: for the readout to say)
+        { kind: 'count', src: 'box', have: sofar, more: Math.max(0, rest), secs: win ? wSecs : secs, tot: regMin ? Math.round((win ? Math.max(0, s1 - s0) : 1) * regMin * 60) : null, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${sofar} ${lab1(sofar)} so far`, needTxt: isOver ? `needs ${need} more` : `room for ${need - 1} more`, spread: spreadT, line: L, dir: isOver ? 'over' : 'under', tick: tickTxt(L, rungLine(shown) != null ? String(rungLine(shown) + 0.5) : null), ...(tOut.fb ? { fb: tOut.fb } : {}), ...(tPh > 1 ? { ph: +tPh.toFixed(4) } : {}), ...(tOut.w > 0 ? { aw: +tOut.w.toFixed(4) } : {}), ...(hq[1] !== 1 ? { kq: opp4(hq[1]) } : {}) }); // (1.79.0 (M3): fb — no number in the reading: 'typ' the league's usual count, 'own' this game's own rate —, ph the count's spread over a Poisson's, aw tonight's weight: for the readout to say)
     }
     // 1.69.0 (e) — soccer: a handicap, "most …" or a match bet on a team count ("Corner Handicap" · TOT −1.5, "Most Corners" · TOT, "Most
     // Cards") is the two sides' counts in Real's live box and what each still has to come — it was priced as the goals' spread ("level with
@@ -27988,6 +28002,8 @@ Answer with the JSON object described by the response format.`;
    *  number ("Threes", "3-Point Field Goals Made") are one key. null: nothing the panel counts. */
   const pnMk = (M, f) => mk => { const m = String(mk || ''); let v = M.get(m); if (v === undefined) { v = f(m); M.set(m, v); if (M.size > 600) M.delete(M.keys().next().value); } return v; }; // (a market's words read once: the cards are priced at every draw)
   const pnKey = pnMk(new Map(), m => { const e = PROP_STATS.find(([re]) => re.test(m)); return e ? JSON.stringify(e[1]) + (TWO_PT.test(m) && /attempt|\batt\b|tried/i.test(m) ? '#a' : '') : null; });
+  /** Football: a market's number, or a column's (its label), as the rule names it (RO_U, RO_P) — null for any other. */
+  const GRID_K = { 'c/att': 'cmp', 'c/att#2': 'patt', yds: 'rry', td: 'tds', 'ruyds+reyds': 'rry', 'pyds+ruyds': 'pry', 'rutd+retd': 'tds', 'ptd+rutd': 'prtd' }, gridKey = l => { const k = GRID_K[l] || l; return RO_U[k] || RO_P[k] ? k : null; }, gridMk = pnMk(new Map(), m => { const e = PROP_STATS.find(([re]) => re.test(m)); return e ? gridKey(e[1][0].join('+')) : null; });
   /** The one number of his a market counts, by the first label set its entry reads ('blk' for "Blocks", '3fg#2' for "3-Point Attempts") —
    *  null for a sum, a two-pointer or nothing counted. */
   const pnLab = pnMk(new Map(), m => { if (TWO_PT.test(m)) return null; const e = PROP_STATS.find(([re]) => re.test(m)); return e && e[1][0].length === 1 ? e[1][0][0] : null; });
@@ -28739,33 +28755,17 @@ Answer with the JSON object described by the response format.`;
     return m ? `${esc(m[0])}${pmChipHtml(pm)}${esc(s.slice(m[0].length))}` : `${esc(s)}${pmChipHtml(pm)}`;
   }
   /* 1.79.0 (R) — "Needs vs. Normal" (the owner, Dec 21 2026: "Beside any live line or prop, show what is actually left to hit and how hard
-   * it is relative to the pre-game rate — e.g. `Needs 14 in ~22m · 1.15× normal` (player prop), `Needs 108 in 24m · 0.96× normal`
-   * (game/team total), `Needs 2 SOG in ~18m · 1.35× normal` (NHL)"; his rulings: "normal" is the PRE-GAME rate — it holds still while the
-   * projection moves —; a player's "~Xm" is his expected minutes left, not the game clock; on a prop card it replaces " · 17:10 left").
-   * One source, nvOf, from the tracker's own nums, so every surface says the same:
-   *  · need — what is left to hit the line. An Over: the next whole count past it ("needs N more"). An Under: the most it can still add and
-   *    win ("Room for N" — the ★ rows' and the gauge's own count: on a whole line the line itself is a push);
-   *  · left — by a player's own expected minutes where the tracker knows them (nums.ml / nums.mlBy 'min', part M1; a pitcher's outs: 'outs'),
-   *    else the time left of the line's stretch on the game clock, in the clock's own words and with no "~" (the title says there are no
-   *    minutes of his to go by); baseball by the innings left the tracker's words say;
-   *  · x — (need ÷ left) ÷ normal. Normal is the pre-game reading's own number of what the line counts over its whole opportunity: a player's
-   *    projection over his projected minutes (by the clock: over the game's); a side's or the game's count, its pick or team_stats row over
-   *    the stretch; the score, its projected points over regulation — a half's, a quarter's or a period's line by that part's own number.
-   *    No pre-game reading, or none of this number: the newest reading's own whole-game number, then the league's usual count — the title
-   *    says which. Never the live remainder (measured in the audit: 1.10× → 1.25× across a bench stint with nothing he did).
-   * None for a margin, a winner, a yes / no (nothing is counted), a settled line, a part not begun, a line with nothing left to come, no time
-   * left or no normal: the card keeps its own words. Display only: no request, nothing stored, and never in st.txt or needTxt — the words
-   * Claude is sent of a pick, a games list's leg and the alerts stay the tracker's text.
-   * Its review (adversarial, on the joined build): a readout never argues with the chance beside it —
-   *  · none on a score line of a level game late, where the likely range is hidden for the level end (C-1: the chance holds the overtime, the
-   *    clock doesn't — "51.6 % · Needs 13 in 0:30 · 5×+"; between two draws the ratio goes where the range does, nums.lvlCut's lvc);
-   *  · the count without its ratio where the two would point opposite ways (nvArgues, C-17: an Over likelier than not that needs faster than
-   *    normal, an Under likelier than not that needs slower, and the other side of each) — whole counts against a mean, mostly few to come, or
-   *    a price that has more in it than the pace; the gauge's card has the ratio and says in words which way is good (nvGood, C-16);
-   *  · normal from the league is the very number the price takes (teamUsual, C-2); none for minutes, ice time or outs — an opportunity is no
-   *    count over itself (C-10) —, nor a part not begun: "still to start" (C-9); half a sack is half a sack (C-13);
-   *  · minutes with an overtime's chance in them say so ("in ~3m, OT counted", nums.mo, C-4), a player with no minutes to go by "by the clock"
-   *    (A-14), and threes are "threes": "Needs 2 3PM" read as a time of day (C-15). */
+   * it is relative to the pre-game rate — e.g. `Needs 14 in ~22m · 1.15× normal`"; "normal" is the PRE-GAME rate, it holds still while the
+   * projection moves). One source, nvOf, from the tracker's own nums:
+   *  · need: an Over's next whole count past the line; an Under's most it can still add and win ("Room for N");
+   *  · left: a player's own expected minutes where the tracker knows them (nums.ml / nums.mlBy), a pitcher's outs, else the time left of the
+   *    line's stretch on the game clock ("by the clock", with no "~"); baseball by the innings left;
+   *  · x: (need ÷ left) ÷ normal, the pre-game reading's own number of what the line counts over its whole opportunity, else the newest
+   *    reading's, else the very number the price takes from the league (teamUsual) — the title says which. Never the live remainder. Where the
+   *    price goes by another clock (soccer's, football's points, nums.kq), so does x.
+   * None for a margin, a winner, a yes / no, minutes, ice time or outs, a settled line, a part not begun, nothing or no time left, no normal,
+   * or a level game late whose likely range is hidden (nums.lvlCut); the count without its ratio where the two would point opposite ways
+   * (nvArgues). Display only: no request, nothing stored, never in st.txt or needTxt — the words Claude is sent stay the tracker's. */
   const NV_UNIT = { reb: 'REB', ast: 'AST', '3fg': 'three', stl: 'STL', blk: 'BLK', to: 'TO', oreb: 'OREB', dreb: 'DREB', fts: 'FTM', fg: 'FGM', 'fg#2': 'FGA', 'fts#2': 'FTA', sog: 'SOG', sot: 'SOT', rec: 'REC', car: 'CAR', tgt: 'TGT', int: 'INT', sack: 'SACK', pyds: 'YDS', ruyds: 'YDS', reyds: 'YDS', 'c/att': 'CMP', 'c/att#2': 'ATT', tkl: 'TKL', fo: 'FO', pim: 'PIM', hits: 'HIT', chance: 'SHOT', cc: 'CC', pass: 'PASS' }, nvUnit = (u, n) => (n > 1 && /^(?:SACK|HIT|SHOT)$/.test(u) ? `${u}S` : n > 1 && u === 'three' ? 'threes' : n !== 1 && u === 'PASS' ? 'PASSES' : u);
   /** What a number is priced from when the reading has none of it (nums.fb, set by the props' and the team stats' pricing): the tag's words, why. */
   const NV_FB = { conf: ['est.', 'No projection of its own for this pick in the reading: its rate is backed out of the pick\'s own confidence'], typ: ['league', 'No number in the reading for this: the league\'s usual count over the time left'], own: ['game', 'No number in the reading for this, and no league usual: this game\'s own rate so far, priced wide'] }, nvFbOf = n => (n && NV_FB[n.fb || (n.rc ? 'conf' : '')] ? n.fb || 'conf' : ''); // (rc: the props' own mark of a count priced from the confidence)
@@ -28870,7 +28870,7 @@ Answer with the JSON object described by the response format.`;
     }
     if (W == null) return null;
     let rate = W / per, x = need / left / rate, sc = 0; if (!(x > 0) || !Number.isFinite(x)) return null;
-    if (sport === 'soccer' && by === 'min' && n.kq > 0) { x /= n.kq; rate *= n.kq; sc = 1; }
+    if ((sport !== 'soccer' || by === 'min') && n.kq > 0) { x /= n.kq; rate *= n.kq; sc = 1; }
     else if (sport === 'soccer' && by === 'clock' && cur.game) { try { const kd = box ? socKind(mk) : 'goal', c = v => socCurve(kd, v), f = 1 - socShare(kd, cur.game, 1, false).f, q = w ? (c(w.s1) - Math.max(f, c(w.s0))) / (c(w.s1) - c(w.s0)) : 1 - f, y = need / (W * q); if (y > 0 && Number.isFinite(y)) { x = y; rate = need / left / y; sc = 1; } } catch { /* by the minutes */ } }
     else if (GRID_CLK[sport] && by === 'clock' && !box && !isProp && cur.game && !(+cur.game.period > 4)) { try { const c = v => 1 - gridG(sport, 1 - v), f = 1 - fracLeftRaw(cur.game, sport), pt = w ? Math.max(0, c(w.s1) - c(Math.max(f, w.s0))) / (c(w.s1) - c(w.s0)) : 1 - c(f), y = need / (W * pt); if (y > 0 && Number.isFinite(y)) { x = y; rate = need / left / y; sc = 1; } } catch { /* by the minutes */ } } // (football's points on football's clock) // (against what is usually still to come by then on soccer's own clock — the added time, late goals and cards —, as the chance beside it is priced; W is the stretch's own number, rate what that is a minute from here: the ticker's and the gauge's)
     // tonight's own rate so far, for the gauge's card (C-8): the whole game's count over his minutes (a pitcher's outs) played, a side's or the game's over the game's
@@ -32660,7 +32660,7 @@ Answer with the JSON object described by the response format.`;
             //  of its own, the row is priced as that card is (teamPickOf: its projection, its at0, read as the tracker reads a pick's), so the
             //  tab and the card say one "on track for"; else from the row, as before. The card's own chance is untouched.)
             const pk = teamPickOf(p, names, sport, teamStatAlts(stat, sport) || alts /* (football's field goals: its own entry, as the card reads it) */, side), to = {}, un = !pk && a0 == null && B.f0 < 0.97, sq = B.sq ? B.sq(socKind(alts.flat().join(' '))) : { f: B.fNow, f0: B.f0, k: B.k }; // (soccer: the count's own clock, as the tracker's)
-            const more = un ? null : teamRest({ ...(pk ? { pj: +pk.projection, a0: num(pk.at0) } : { pj: +row.value, a0, row: true }), v, typ, team: side, win: null, wNow: sq.f, wAt: sq.f0, k: sq.k, e: 1 - sq.f, e0: 1 - sq.f0, sport, alts, ot: B.inOT || B.otNext, vol: teamKs(sport, teamKey(alts, sport))?.ve ? teamVolOf(rec, sport, alts, side, g, cur.liveBox) : null, vo: () => teamCount(cur.liveTeamBox, cur.liveBox, side === 'a' ? g.homeTeamId : g.awayTeamId, alts), out: to }) * knF; // (row: a whole-game number, never read as a rest-of-game one; 1.67.0 (e) review: a kneel-out's cut, as the tracker's)
+            const more = un ? null : teamRest({ ...(pk ? { pj: +pk.projection, a0: num(pk.at0) } : { pj: +row.value, a0, row: true }), v, typ, team: side, win: null, wNow: sq.f, wAt: sq.f0, k: sq.k, e: 1 - sq.f, e0: 1 - sq.f0, sport, alts, ot: B.inOT || B.otNext, vol: teamKs(sport, teamKey(alts, sport))?.ve ? teamVolOf(rec, sport, alts, side, g, cur.liveBox) : null, vo: () => teamCount(cur.liveTeamBox, cur.liveBox, side === 'a' ? g.homeTeamId : g.awayTeamId, alts), out: to }) * knF * hkPl(rec, g, B, alts === SOG_ALTS ? 'sog' : null, side || null)[0]; // (row: a whole-game number, never read as a rest-of-game one; 1.67.0 (e) review: a kneel-out's cut, as the tracker's)
             out = un ? { none: 'moment' } : { have: v, more: Number.isFinite(more) ? Math.max(0, more) : 0, secs: B.secs, ...(to.fb ? { fb: to.fb } : {}) };
           }
         }
@@ -32683,7 +32683,7 @@ Answer with the JSON object described by the response format.`;
         let op = null; try { op = final ? null : plOpp(rec, g, box, bx, sport, B, pl?.player, { bench: onB }); } catch { op = null; }
         let bw = 1; try { bw = final ? 1 : oppBlowOn(op?.bw ?? blowRest(rec, g, box, bx, sport), op); } catch { bw = 1; }
         let fr = null; try { fr = final ? null : floorRest(rec, g, box, bx, sport, bw); } catch { fr = null; } // (1.65.0 b: a starter sitting in a rout stops adding minutes; a bench player on the floor then is lifted — as the cards price them)
-        o = { m: Object.fromEntries((bx.statValues || []).map(q => [String(q.label).toLowerCase(), q.value])), empty: !(bx.statValues || []).length, gone: final ? null : goneFor(bx, sport, cur.liveTeamBox, g) || bbGone(bx, box, sport), hurtF: hurtF * bf * oppFloor(fr, bw, op), on: !!fr?.on, ...(op ? { kO: op.k, op } : {}) };
+        o = { m: Object.fromEntries((bx.statValues || []).map(q => [String(q.label).toLowerCase(), q.value])), empty: !(bx.statValues || []).length, bx, gone: final ? null : goneFor(bx, sport, cur.liveTeamBox, g) || bbGone(bx, box, sport), hurtF: hurtF * bf * oppFloor(fr, bw, op), on: !!fr?.on, ...(op ? { kO: op.k, op } : {}) };
       } else if (!final && box.length >= 4) { // (not in the box yet: he hasn't come on — 1.63.5: soccer's squad says whether he can: out of it, nothing to come; on the bench, a substitute's share)
         const sq = sport === 'soccer' ? squadOf(pl?.player, sport, cur.liveTeamBox, box) : null;
         const op = sq === 'bench' ? plOpp(rec, g, box, null, sport, B, pl?.player, { bench: true }) : null; // (1.79.0 (M1): a projected substitute not on yet, as his cards price him)
@@ -32702,7 +32702,7 @@ Answer with the JSON object described by the response format.`;
       const nowTxt = lab in L.m && MMSS.test(String(L.m[lab]).trim()) ? String(L.m[lab]).trim() : now.length > 1 && Number.isFinite(now[1]) ? `${now[0]}/${now[1]}` : String(now[0]);
       if (final) return { got: now[0], nowTxt };
       const at = player.at ? (lab === 'ga' && player.at.ga == null && gaAt(player.at) != null ? [gaAt(player.at)] : statNum(player.at[lab])) : null, c0 = at && Number.isFinite(at[0]) ? at[0] : B.f0 < 0.97 ? proj * (1 - B.f0) : 0; // (his number at the reading's moment, else his share of the projection by then)
-      const cut = L.gone || B.settled ? 0 : (L.kO != null && !(L.op?.by === 'outs' && OPP_BAT.test(lab)) ? L.kO : B.k) * (B.sq ? socPl(B, lab, L.op) : 1) * L.hurtF * knF, more0 = Math.max(0, proj - c0) * cut; // (1.67.0 (e) review: a kneel-out's cut, as the props' benchF) (1.79.0 (M1): his opportunity — L.kO — in place of the clock's share)
+      const kG = l => (B.sq || L.gone || B.settled ? 1 : scorePl(rec, g, box, L.bx || null, sport, B, player.player, l, null, proj)[0]), cut0 = L.gone || B.settled ? 0 : (L.kO != null && !(L.op?.by === 'outs' && OPP_BAT.test(lab)) ? L.kO : B.k) * (B.sq ? socPl(B, lab, L.op) : 1) * L.hurtF * knF, cut = cut0 * kG(lab), more0 = Math.max(0, proj - c0) * cut; // (1.67.0 (e) review: a kneel-out's cut, as the props' benchF) (1.79.0 (M1): his opportunity — L.kO — in place of the clock's share)
       // (1.69.0 h1, the watch of DSU @ WIS: Toure had played 13:47 with 12:26 left and the MIN cell said 33.0 — 26.2 at most) a player's
       //  minutes still to come (MIN, hockey's TOI) are never more than the game's time left, overtime as the legend counts it
       const ol = /^(min|mins|toi)$/.test(lab) && Number.isFinite(B.secs) ? (B.otNext && otLenOf(sport, g) ? (B.et ? 2 : 1) * otLenOf(sport, g) * 60 : 0) : null;
@@ -32715,7 +32715,7 @@ Answer with the JSON object described by the response format.`;
       //  players drawn "x/y")
       const a0 = num(x.att), atA = at && Number.isFinite(at[1]) ? at[1] : a0 != null && B.f0 < 0.97 ? a0 * (1 - B.f0) : 0;
       const nA = now.length > 1 && Number.isFinite(now[1]) ? now[1] : !(lab in L.m) && L.empty ? 0 : null;
-      const att = a0 != null && nA != null ? Math.max(nA + Math.max(0, a0 - atA) * cut, now[0] + (Number.isFinite(more) ? more : 0)) : null;
+      const att = a0 != null && nA != null ? Math.max(nA + Math.max(0, a0 - atA) * (lab === 'c/att' ? cut0 * kG('c/att#2') : cut), now[0] + (Number.isFinite(more) ? more : 0)) : null;
       return { have: now[0], more: Number.isFinite(more) ? more : 0, secs: B.secs, ticks: !L.gone, gone: L.gone, nowTxt, ...(att != null && Number.isFinite(att) ? { att } : {}) };
     };
     return { final, fbox, fresh, legend, part, fin, team, pl, ot, on: x => !final && fresh && !!lineOf(x)?.on, ...(nwOn ? { nw: flS ? 2 : 1 } : {}) }; // (1.65.0 b: on: the dot beside a player on the floor now) (1.70.1 (n), N2a: nw — the NHL's parts are the walk's own, so they add up to the Final)
@@ -46561,7 +46561,7 @@ Answer with the JSON object described by the response format.`;
   }
   function sxLend(sp, fn) {
     if (sxLent) return fn();
-    const deep = [partSeen, floorMem, rbMem, fdMem, saEv, ejMem, csMem, bpMem, lgsMem, otZMem], flat = [benchMem, otRegSeen, raceSeen, saBd, saMem, partBoxes, ENW_MEMO, NHQ_MEMO, foulGFMemo, gridDrivesMemo, lvlMemo, lvlOtMemo, lvlTickMemo, tsLenMemo, xiMemo, woMemo, xjMemo, xvMemo, lrnMemo, calibTried, diagOnce, flMemo, hoopsLast, omLoaded, omDirty, sdMemo];
+    const deep = [partSeen, gridMem, floorMem, rbMem, fdMem, saEv, ejMem, csMem, bpMem, lgsMem, otZMem], flat = [benchMem, otRegSeen, raceSeen, saBd, saMem, partBoxes, ENW_MEMO, NHQ_MEMO, foulGFMemo, gridDrivesMemo, lvlMemo, lvlOtMemo, lvlTickMemo, tsLenMemo, xiMemo, woMemo, xjMemo, xvMemo, lrnMemo, calibTried, diagOnce, flMemo, hoopsLast, omLoaded, omDirty, sdMemo];
     const was = [...deep, ...flat].map(M => [M, [...M]]), tally = { ...csTally }, cv = Object.keys(HOOPS_CV), let0 = [bpCutMemo, csLiftMemo, fdCutMemo, betIndex, whoMemo, csRecMemo, otZN, saStore, nhlSeen, omSaved, cvMemo, cvN], back = [];
     sxLent = true; diagMute++;
     try {
@@ -46569,7 +46569,7 @@ Answer with the JSON object described by the response format.`;
       csTally.usedIds = new Set(tally.usedIds); saStore = sxDeep(saStore); nhlSeen = sxDeep(nhlSeen); omSaved = Date.now(); // (1.79.0: an ask is never what puts the bench clocks in storage)
       { const now = Date.now(), m = lrnMemo.get(sp), ok = m && m.w === lrnVer() && now >= m.at && now - m.at < LRN_MS; lrnMemo.set(sp, { at: now, w: lrnVer(), L: ok ? m.L : sxLrnOf(sp) }); }
       const own = v => v, map = v => (v instanceof Map ? new Map(v) : v);
-      for (const [M, cp] of [[floorMemo, F => (F ? { ...F, bm: new Map(F.bm) } : F)], [rbMemo, map], [comboAlso, map], [pnMemo, map], [pnRowMemo, own], [keyedFor, own], [otZId, own], [oppPjMemo, map], [oppMemo, map], [oppSumMemo, own], [oppLv0, own], [hoopsSeenMemo, own], [partRowMemo, own], [blowMemo, own], [cvMemo, m => new Map([...m].map(([k, e]) => [k, { ...e }]))]]) back.push(sxVeil(M, cp));
+      for (const [M, cp] of [[floorMemo, F => (F ? { ...F, bm: new Map(F.bm) } : F)], [rbMemo, map], [comboAlso, map], [pnMemo, map], [pnRowMemo, own], [keyedFor, own], [otZId, own], [oppPjMemo, map], [gridBoxes, own], [oppMemo, map], [oppSumMemo, own], [oppLv0, own], [hoopsSeenMemo, own], [partRowMemo, own], [blowMemo, own], [cvMemo, m => new Map([...m].map(([k, e]) => [k, { ...e }]))]]) back.push(sxVeil(M, cp));
       for (const [M, cp] of [[oppMem, m => ({ ...m })], [oppKeys, own], [partSaid, own], [partTwoMemo, own], [noOutMemo, own], [noScMemo, own]]) back.push(sxVeilMap(M, cp)); // (1.79.0: a player's bench clocks, moved in place with each box, and the words read once)
       return fn();
     } finally {
@@ -49337,12 +49337,8 @@ Answer with the JSON object described by the response format.`;
     const d = line == null ? null : mar ? v + line : v - line; if (part === 'full') { const F = ((X.M && X.M.tb ? X.M.n < 8 && sp === 'soccer' ? [99, 99] : HM_EVT[sp] : HM_EV[sxFam(sp)]) || [1, 1])[+mar]; return { v: +v.toFixed(3), lean: beg || d == null || Math.abs(d) < F ? '' : d > 0 ? 'o' : 'u', by: Y.by, n: null, s: SX_ESD[sp] || 1, ...nx, ...on }; }
     const t = Math.max(0.01, W.b - W.a), sM = (SX_ESD[sp] || 10) * Math.sqrt(t), sT = (TOTAL_SD[sp] || 15) * Math.sqrt(t), sd = mar ? sM : s.key === 'tot' ? sT : Math.sqrt(sM * sM + sT * sT) / 2, z = sxEnLn(s, { v, by: Y.by, n: null, sd, va: sd * sd, ...nx, ...on }, line == null ? null : mar ? -line : line, line == null ? null : sxEPhi(d / sd)); return beg ? { ...z, lean: '' } : z;
   }
-  /* 1.84.7 — the projection in play (the owner, Dec 24 2026: "look at the difference from the has numbers and the pre game lines . there is major differences … the panel is expecting player to end at its avg but its mindset needs to get away from that and look at its enviorment"; a row in play stood at the number from
-   * before the game whatever had happened). Where a player is on track to end = what they have + what is still to come, and what is still to come goes by what they are given to do tonight, never by how well it is going: a hot or a cold hand said nothing of the rest in any sport. How fast tonight takes over is measured on finished games to Dec 23 2026
-   * (docs/HISTORY.md, 1.84.7), fitted on the older ones and scored once on the newest:
-   *  football: their part of the side's tries. Who throws tonight goes on throwing (the games before count for nothing), a runner's tries tonight weigh as much as SX_ENV's k games before, a receiver's hardly count; the side behind throws, the side ahead runs, most of all late; yards a try stay the player's own.
-   *  basketball: the share of the clock, the usual and tonight's (plOpp's own weights), less what a rout or fouls take off a starter; the numbers a minute stay the player's own. Hockey, soccer: the number from before over the time left, by who is on; a goalie's saves by the shots seen tonight. Baseball: a starter to the usual exit, nothing once another has thrown.
-   * A display number: no reading, prompt, learner, grading or tracker, no request to Edge and none of "Ask Claude" ever has it; the insights' one call has what the page's strip says, and in play that is this. */
+  /* 1.84.7 — the projection in play (the owner, Dec 24 2026: "the panel is expecting player to end at its avg but its mindset needs to get away from that and look at its enviorment"). Where a player is on track to end = what they have + what is still to come, and that goes by what they are given to do tonight, never by how
+   * well it is going: a hot or a cold hand said nothing of the rest in any sport (measured on finished games: docs/HISTORY.md, 1.84.7). What this block makes is for the page alone: no reading, prompt, learner or grading, no request to Edge and none of "Ask Claude" ever has it; the insights' one call has what the page's strip says. */
   /* The rest of a game is worked out by one rule for the whole panel now (ro*, before plOpp): the names this block has for it. */
   const sxEnS = roS, sxEnTs = roTs, sxEnTry = roTry, sxEnR = roR, sxEnOt = roOt, sxEnFl = roFl, sxEnRest = roRest, sxEnKd = roKd, sxEnCv = roCv, sxEnSide = roSide, SX_ENP = RO_P, SX_ENU = RO_U, SX_ENG = RO_G;
   /** The spread of what is still to come (R its mean), from the spread before the game: the part that goes with the count goes with what is left of it, the part that goes with the player's rate with its square. */
@@ -49366,25 +49362,18 @@ Answer with the JSON object described by the response format.`;
   const sxEnAt = (sp, g) => { const p = +(g && g.pn) || 0, R = REG_PERIODS[sp] || 0; return !p || !R ? '' : sxFam(sp) === 'bb' ? `the ${hmOrd(p)}` : g.mi == null ? '' : `${p > R ? 'OT' : `${sp === 'nhl' ? 'P' : 'Q'}${p}`} ${+g.mi}:${String(Math.floor(+g.se || 0)).padStart(2, '0')}`; };
   function sxEnSee(gid, sp, m, g) {
     let b = sxEnBx.get(m); if (b) return b; const F = sxFam(sp), e = sxEnM.get(gid) || { c: new Map(), ld: {}, on: {}, sw: {}, el: {} }, K = F === 'nhl' ? 2 : 3, C = g ? sxEnClk(sp, g) : null, el = C ? C.el : null, one = F === 'grid' ? x => sxEnV(sp, 'patt', x, 'QB') : F === 'bb' ? x => sxEnV(sp, 'pc', x, 'P') : F === 'nhl' ? x => (sxEnV(sp, 'sa', x, 'G') || x.sv.some(([l]) => /^(?:save|sv\/s)$/i.test(l)) ? +x.mins || 0 : 0) : null; b = { ld: {}, sd: {}, more: {}, on: {}, sw: {} };
-    const by = {}; for (const [pid, x] of m) { const S = b.sd[x.tid] || (b.sd[x.tid] = { patt: 0, car: 0, tgt: 0, mins: 0 }); S.mins += +x.mins || 0; if (F === 'grid') for (const k of ['patt', 'car', 'tgt']) S[k] += sxEnV(sp, k, x, k === 'patt' ? 'QB' : k === 'car' ? 'RB' : 'WR'); const n = one ? one(x) : 0; if (n > 0) (by[x.tid] || (by[x.tid] = [])).push([pid, n, Math.max(0, n - (e.c.get(pid) || 0)), x.nm || '']); }
-    for (const [t, L] of Object.entries(by)) { b.more[t] = L.length; const was = e.ld[t] || null, me = L.find(z => z[0] === was), up = L.filter(z => z[2] > 0), o = up.filter(z => z[0] !== was).sort((x, y) => y[2] - x[2])[0], mv = !!me && me[2] > 0; let R = e.on[t] || null;
-      const go = (z, at) => { e.sw[t] = was ? { p: z[0], was, n: z[3], at } : null; e.ld[t] = z[0]; R = null; e.el[t] = el; };
-      if (!was) { const A = L.filter(z => z[1] >= K), z = L.length === 1 ? L[0] : A.length === 1 ? A[0] : e.c.size && up.length === 1 ? up[0] : null; if (z) go(z, ''); } /* (two of them at a first look: not known who came after whom until one of them moves) */
-      else if (me && me[1] < K) { const z = L.reduce((x, y) => (y[1] > x[1] ? y : x), me); if (z !== me) go(z, ''); else e.el[t] = el; } /* (hardly begun: whoever has more of it) */
-      else if (mv && !(o && o[2] >= K && o[2] >= me[2])) { R = null; e.el[t] = el; } /* (he is at it himself) */
-      else if (o) { if (!R || R.p !== o[0]) R = { p: o[0], nm: o[3], n: 0, at: sxEnAt(sp, g) }; R.n += o[2]; const x = m.get(was); if (R.n >= K || (x && x.out) || (F === 'grid' && R.n >= 2 && el != null && e.el[t] != null && el - e.el[t] >= 5)) go(o, R.at); }
-      e.on[t] = R; for (const [pid, n] of L) e.c.set(pid, Math.max(n, e.c.get(pid) || 0)); if (R) b.on[t] = { p: R.p, n: R.n, nm: R.nm, at: R.at, far: F === 'grid' && el != null && e.el[t] != null && el - e.el[t] >= 5 ? 1 : 0 }; }
+    const by = {}; for (const [pid, x] of m) { const S = b.sd[x.tid] || (b.sd[x.tid] = { patt: 0, car: 0, tgt: 0, mins: 0 }); S.mins += +x.mins || 0; if (F === 'grid') for (const k of ['patt', 'car', 'tgt']) S[k] += sxEnV(sp, k, x, k === 'patt' ? 'QB' : k === 'car' ? 'RB' : 'WR'); const n = one ? one(x) : 0; if (n > 0) (by[x.tid] || (by[x.tid] = [])).push([pid, n, x.nm || '']); }
+    for (const [t, L] of Object.entries(by)) { b.more[t] = L.length; const R = roWho(e, t, L, el, { K, grid: F === 'grid', out: p => (m.get(p) || {}).out, at: () => sxEnAt(sp, g) }); if (R) b.on[t] = R; }
     b.ld = { ...e.ld }; b.sw = { ...e.sw }; sxEnM.delete(gid); sxEnM.set(gid, e); while (sxEnM.size > 40) sxEnM.delete(sxEnM.keys().next().value); sxEnBx.set(m, b); return b;
   }
   /** When each soccer player came on and went off, from Real's side boxes → Map of player → [minute on (0: in the eleven), minute off] | null. */
   function sxEnSubs(T) { const M = new Map(), mn = v => { const x = /(\d+)/.exec(String(v ?? '')); return x ? +x[1] : null; }; for (const t of (Array.isArray(T) ? T : []).filter(Boolean)) { for (const p of Object.values(t.lineup || {})) if (p && p.id != null && !M.has(String(p.id))) M.set(String(p.id), [0, null]); for (const [id, x] of Object.entries(t.subMinutes || {})) { const w = M.get(String(id)) || [null, null], on = mn(x && x.subOnMinute), off = mn(x && x.subOffMinute); if (on != null) w[0] = on; if (off != null) { w[1] = off; w[0] ??= 0; } M.set(String(id), w); } } return M.size ? M : null; }
-  /** A player out of the game for good, by Real's own list of tonight's injuries (playerOut's rule: never one questionable, or back). */
-  const sxEnHurt = (inj, r) => { try { const h = injRow(inj, `${bxFirst(r)} ${bxLast(r)}`, r), t = String((h && h.status) || ''); return !!h && !!t && !/returned|back|active|question|doubt|probable/i.test(t); } catch { return false; } };
+  const sxEnHurt = roHurt;
   /** Tonight for a player, out of what the panel holds: g the game's row (its score and clock), X its box ({ m, sb }), has: the number so far where the page has it → what sxEstNow takes | null: no clock, or nothing of the box yet. */
   function sxEnOf(sel, g, X, has) {
     const sp = sel.sp, C = sxEnClk(sp, g); if (!C || !X || !X.m || !X.m.size) return null; const id = String(sel.id), x = X.m.get(id) || null, B = sxEnSee(String(g.id), sp, X.m, g), tid = String((x && x.tid) || sel.tid || ''), h = tid === g.h.id, F = sxFam(sp); if (tid !== g.a.id && !h) return null; if (!x && F === 'soccer' && !sel.bn) return null; /* (on the bench or not in the squad: the box doesn't say; bn: the page knows it is the bench) */
     const o = { ...C, has: numOk(has) ? +has : 0, sc: numOk(g.a.sc) && numOk(g.h.sc) ? (h ? [+g.h.sc, +g.a.sc] : [+g.a.sc, +g.h.sc]) : null, m: null, use: {}, side: B.sd[tid] || {} }, ld = B.ld[tid], P = (F === 'bb' ? /P$/ : F === 'grid' ? /^QB$/ : /^G$/).test(String(sel.pos || '').toUpperCase());
-    { const w = B.on[tid], s = B.sw[tid]; if (w && ld === id) { o.stay = w.far ? (C.f > 0.75 ? 0.5 : 0.85) : w.n >= 2 ? 0.8 : 0.9; o.st = { n: w.nm, k: w.n, at: w.at }; } /* (another one's play or two: it stands, a little lower; less so in a 4th quarter with five minutes and none of the first one's: 46 in 100 of the rest were still his in the NFL, 2 in college) */ else if (w && w.p === id && s && s.was === id) o.back = 1; if (s && s.was === id && ld !== id && !o.back) o.sw = { p: s.p, n: s.n, at: s.at }; }
+    { const w = B.on[tid], s = B.sw[tid]; if (w && ld === id) { o.stay = roStay(w, C.f); o.st = { n: w.nm, k: w.n, at: w.at }; } /* (another one's play or two: it stands, a little lower; less so in a 4th quarter with five minutes and none of the first one's: 46 in 100 of the rest were still his in the NFL, 2 in college) */ else if (w && w.p === id && s && s.was === id) o.back = 1; if (s && s.was === id && ld !== id && !o.back) o.sw = { p: s.p, n: s.n, at: s.at }; }
     if (x) o.x = x; if (x && x.out) o.out = 1; if (F === 'bb') o.bf = sxEnBf(g, h);
     if (F === 'hoops') { const all = (B.sd[tid] || {}).mins || 0; if (C.ot || Math.abs(all / Math.max(1, 5 * C.el) - 1) < 0.25) o.m = x ? +x.mins || 0 : 0; if (x) { const f = sxEnV(sp, 'pf', x, sel.pos); if (f > 0) o.pf = f; if (o.m > 0 && x.s5 != null) { o.s5 = x.s5; if (x.fl != null) o.fl = x.fl; } } } // (1.84.26: s5: started, fl: on the floor now — not on yet: neither) (a college box whose minutes stand still says nothing of them)
     else if (F === 'grid') { if (x) o.use = { patt: sxEnV(sp, 'patt', x, 'QB'), car: sxEnV(sp, 'car', x, 'RB'), tgt: sxEnV(sp, 'tgt', x, 'WR') }; if (P || o.use.patt > 4) o.lead = ld ? (ld === id ? 1 : -1) : null; }
