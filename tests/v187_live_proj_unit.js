@@ -1,4 +1,4 @@
-// 1.87.0 — the projection in play: where a player's (and a side's) number is on track to end, once the game is on.
+// 1.84.7 — the projection in play: where a player's (and a side's) number is on track to end, once the game is on.
 // The owner, Dec 24 2026: "look at the difference from the has numbers and the pre game lines . there is major differences and there needs to be deeper readings . im sure this issue is with every sport . and i think the panel is expecting player to end at its avg but its mindset needs to get away from that and look at its enviorment",
 // "for the our line you can keep that the same its just the projection we are going to heavily deeply improve".
 //  1. the clock of the day's list;  2. football;  3. basketball, soccer, hockey, baseball;  4. how sure;  5. the rows, the table, the player's page and the saved line: one number;  6. what it never touches.
@@ -68,7 +68,7 @@ function mkUi() { const st = () => ({ display: 'none' }), b = { _h: '', scrollTo
   await T('5h the number before the game is grey and small under it, never under 12 px', () => { const css = (/const CSS = `([\s\S]*?)`;/.exec(SRC) || [])[1] || SRC; return [/\.hmr \.wa\{color:var\(--mute\)\}/.test(css) && /\.hmr \.now small\{line-height:15px\}/.test(css), '']; });
 
   /* ---- 6: what it never touches */
-  const at = SRC.indexOf('/* 1.87.0 — the projection in play'), B = at < 0 ? '' : SRC.slice(at, SRC.indexOf('/** A line of our own for that number: the .5 nearest it', at)), code = B.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/ .*$/gm, '');
+  const at = SRC.indexOf('/* 1.84.7 — the projection in play'), B = at < 0 ? '' : SRC.slice(at, SRC.indexOf('/** A line of our own for that number: the .5 nearest it', at)), code = B.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/ .*$/gm, '');
   await T('6a no read, no store, no request to Claude or Edge, no price in it', () => [code.length > 4000 && !/realGet|bgGet|fetch\(|GM_|\bgs\(|gsOk|askClaude|claudeJson|edgeSend|note\(|noteOnce\(|odds|price|moneyline/i.test(code), code.length]);
   await T('6b no reading, prompt, tracker, grading or learner names it; the request behind "Ask Claude" neither', () => { const bad = []; for (const f of ['collect', 'brief', 'briefGen', 'askClaude', 'calibrate', 'trackPick0', 'trackPick', 'liveBase', 'learnBlock', 'gradeOne0', 'updateLearn', 'genLines', 'edgeSummary', 'hmAskText']) { const m = new RegExp(`\\n  (?:async )?function\\*? ${f}\\([\\s\\S]*?\\n  }\\n`).exec(SRC); if (m && /sxEn[A-Z]|sxEstNow|sxEstTn|hmTrack|hmMdlNow/.test(m[0])) bad.push(f); } const own = /\n  function sxOwnLine\([\s\S]*?\n  }\n/.exec(SRC); return [at > 0 && !bad.length && !!own && !/sxEstNow|sxEstTn/.test(own[0]), bad]; });
   done();
