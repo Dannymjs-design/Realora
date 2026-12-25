@@ -38,6 +38,7 @@ const items13 = t => { const s = String(t); return { i1: (s.match(I1_RE) || []).
 const NUM = String.raw`\d+(?:\.\d+)?`;
 const IN_REVIEW = /"ref":"[A-Z]/; // (the review alone hands the picks with their refs: withRefs)
 const SOC_J = /(?=.*"projected_points":\{"away":\d(?:\.\d+)?,"home":\d(?:\.\d+)?\})(?=.*"period":"H1")/; // (a soccer reading's JSON: goals, in two halves)
+const FB_J = /"projected_points":\{"away":[1-5]\d(?:\.\d+)?,"home":[1-5]\d(?:\.\d+)?\}/, FB_R = new RegExp(`(?=.*"ref":"[A-Z])(?=.*${FB_J.source})`); // (a football reading's JSON by its score; the review's of it)
 const MASK = [
   // the earlier picks' chance now — run()'s `held` ("… — 70% pre-game → ~63% now (74 so far, needs 82 more with ~21 min left (expected
   // ~88.7 more))"), `moved` / `recheck` ("… — 70% when made → ~63% now (…)"): the chance and the rest the tracker expects (parts M1–M3, XS).
@@ -84,6 +85,11 @@ const MASK = [
   ['the review\'s JSON: a pick\'s confidence', /"confidence":(\d+)[,}]/g, IN_REVIEW],
   ['the review\'s JSON: a safer total\'s line', new RegExp(`"alt_pick":"(?:Over|Under) (${NUM})"`, 'g'), IN_REVIEW],
   ['the review\'s JSON: a total\'s likely range', new RegExp(`"(?:in|alt)_range":\\[(${NUM}),(${NUM})\\]`, 'g'), IN_REVIEW],
+  // (football's own clock — GRID_CLK, GRID_ST, the drives' spread —: in play the same numbers of a football reading's review, and the chance of
+  // an overtime the reading gave, held to the panel's own as every yes / no read is)
+  ['the reading\'s JSON: a yes / no read\'s chance (football in play)', new RegExp(`"ref":"M\\d+","market":"[^"]*","team":"[^"]*","probability":(${NUM})(?:,"basis":"[^"]*","held_from":(${NUM}))?`, 'g'), FB_J],
+  ['the review\'s JSON: a safer line and its chance (football in play)', new RegExp(`"alt_pick":"[^"]*?(${NUM})","alt_confidence":(\\d+)`, 'g'), FB_R],
+  ['check: the score as fixed (football in play)', new RegExp(`^projected_points are fixed at [^ ]+ (${NUM}) - [^ ]+ (${NUM})\\. `, 'g')],
   // the check step's own lines about the blended score
   ['check: the score as fixed', new RegExp(`^projected_points are fixed at [^ ]+ (${NUM}) - [^ ]+ (${NUM}) `, 'g')],
   ['check: the parts against the score', new RegExp(`^- period_points \\([^)]*\\) add up to [^ ]+ (${NUM}) - [^ ]+ (${NUM}), projected_points say [^ ]+ (${NUM}) - [^ ]+ (${NUM})`, 'g')],
@@ -91,6 +97,7 @@ const MASK = [
 const digits = t => t.replace(/\d+(?:\.\d+)?/g, '#');
 /** One line with the digits of the listed places masked → { t, by: [the entries that matched] }. */
 const maskLine = (l, list = MASK) => {
+  if (FB_R.test(l)) l = l.replace(/,"alt_range":\[[\d.]+,[\d.]+\]/g, ''); // (football in play: a safer total past its range has no range beside it to say so)
   const cut = [], by = [];
   for (const [nm, re, when] of list) { if (when && !when.test(l)) continue; let hit = false; for (const m of l.matchAll(new RegExp(re.source, 'dg'))) { hit = true; for (const p of m.indices.slice(1)) if (p) cut.push(p); } if (hit) by.push(nm); }
   if (!cut.length) return { t: l, by };
