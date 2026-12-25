@@ -36664,6 +36664,7 @@ Answer with the JSON object described by the response format.`;
     root.addEventListener('compositionend', e => rdTapped(() => { const el = e.target; if (el && el.dataset && el.dataset.find != null) findInput(el.value); if (el && el.dataset && el.dataset.sx != null) sxInput(el.value); if (el && el.dataset && el.dataset.gl != null) glInput(el.value); if (el && el.dataset && el.dataset.mren != null && view.mren) view.mren.v = String(el.value || '').slice(0, 40); })); // (1.49 review: the games list's search too; review of 1.67.0 (a): a list's name — a word being composed is kept once it is whole)
     // (1.48: the chips sit on one row that scrolls sideways — the mouse wheel over it scrolls it along, only while there is more to see)
     wheelOn(root.querySelector('.wrap')); // (1.84.3: every other row that runs past its edge; on the panel's own box, since a browser gives a shadow root's listeners no wheel of a real mouse)
+    tapsOn(root.querySelector('.wrap'));
     if (ui.fc && ui.fc.addEventListener) ui.fc.addEventListener('wheel', e => { const f = ui.fc, d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? 0 : e.deltaY; if (!d || f.scrollWidth <= f.clientWidth + 1) return; const was = f.scrollLeft; f.scrollLeft += d; if (f.scrollLeft !== was) e.preventDefault(); }, { passive: false });
     // (1.30: the panel's own fields keep their typing to themselves — Real's page hears none of it: "/" would jump to Real's search, Escape close Real's pane. Nothing acts on a key.)
     fieldKeysOn(root); // (1.30: the panel's own fields keep their keys from Real's page — 1.56: the second panel's too)
@@ -53354,6 +53355,8 @@ Answer with the JSON object described by the response format.`;
     rt.addEventListener('pointerup', v => { tapUp = v.timeStamp; off(false); }, o); rt.addEventListener('pointercancel', () => off(true), o); rt.addEventListener('scroll', () => off(true), o);
     return rt;
   }
+  /** (1.84.14) WebKit gives a finger's tap no click on words that are no button (a player's name, a market) while only the shadow root listens for one: the panel's own box listens too, and does nothing with it. */
+  const tapsOn = w => { if (w && typeof w.addEventListener === 'function') w.addEventListener('click', () => {}); };
   /** (1.84.3; the owner, Dec 24 2026: "next up list should scroll side ways when i hover over it and scroll with my mouse wheel i think i have this issue on the realora top selections too") A row that runs past its edge goes along with the mouse wheel while the mouse is over it: Next up, the days, the sports, the tabs, the chips, the search's shelves. Never the table, the charts or anything tall (the page scrolls there). A wheel already rolling the page goes on rolling it when a row comes under the mouse; a row at its end lets the next turn go to the page. */
   const WHL_H = 240, WHL_NOT = '.hmtw,.sxcw';
   const wheelRow = (t, rt) => { for (let e = t; e && e !== rt && e.nodeType === 1; e = e.parentNode) if (e.scrollWidth > e.clientWidth + 1 && e.clientHeight > 0 && e.clientHeight <= WHL_H && e.scrollHeight <= e.clientHeight + 2 && !(ui && e === ui.fc) && !(e.matches && e.matches(WHL_NOT)) && /auto|scroll/.test(getComputedStyle(e).overflowX)) return e; return null; };
@@ -59542,7 +59545,7 @@ Answer with the JSON object described by the response format.`;
     d2Host = document.createElement('div'); d2Host.id = 'real-predictor-2';
     d2Root = shadowOf(d2Host);
     d2Root.innerHTML = `<style>${CSS}</style><div class="wrap d2w"><div class="card"><div class="head lkti"></div><div class="body"><div class="d2g"><select data-d2="game" aria-label="The game in this panel"></select></div><div class="d2x"></div></div></div></div>`; // (1.56 review: its game list drawn once — never re-created under your finger)
-    const wrap = d2Root.querySelector('.wrap');
+    const wrap = d2Root.querySelector('.wrap'); tapsOn(wrap);
     panelPlace(wrap, settings.d2Pos);
     panelDrag(d2Root.querySelector('.head'), wrap, p => { settings.d2Pos = p; saveSettings(); d2Fit(); }, () => d2Fit());
     d2Root.addEventListener('click', e => {
