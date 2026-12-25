@@ -48,7 +48,7 @@ Object.assign(S.view, { open: true, tab: 'props', which: 'pre', sx: null });
 S.setUi(mkUi()); S.setRender(() => {});
 /** The page on made-up games: q over the blank state, eng over the stand-ins → { m, h: the page, t: its words, r: one region's html }. */
 function page(q = {}, games, eng = {}) {
-  if (S.sxSeaMem) S.sxSeaMem.clear(); /* (1.84.34: a season tapped is that player's for the tab — each page here starts with none) */ if (games) GS = games; S.setEng({ ...BASE, ...eng });
+  if (S.sxSeaMem) S.sxSeaMem.clear(); /* (1.84.35: a season tapped is that player's for the tab — each page here starts with none) */ if (games) GS = games; S.setEng({ ...BASE, ...eng });
   S.view.sx = { ...S.sxBlank(), mode: (q.sel || SEL).k, sel: SEL, stat: 'pts', back: {}, ...q };
   const m = S.sxModel(), h = S.sxDetailHtml(m);
   return { m, h, t: txt(h), r: k => (h.split(/<div data-sxp="/).find(x => x.startsWith(`${k}">`)) || '').slice(k.length + 2) };

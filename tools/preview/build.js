@@ -133,10 +133,10 @@ V('sx-team-for', 'sx', '🔍 An NHL side\'s own numbers (the For lens).', true);
 V('sx-soccer-team', 'sx', '🔍 A soccer side through the Game lens: both teams to score, game by game.', true);
 V('sx-team-win', 'sx', '🔍 The Game lens: a side\'s wins (NBA), Yes / No, game by game.', true); // (1.71.3)
 // (1.71.3) the other sports, in a session of their own: a football game read (its receiver and kicker), and three who play alone from the recent lookups
-V('sx-both', 'sxb', '🔍 (1.84.34) A player with 14 games this season: the page counts last season\'s too by itself, and says how many of each beside "Season"; three meetings last season, one of them missed, under the H2H tile.', true);
-V('sx-both-early', 'sxb', '🔍 (1.84.34) The same page while last season\'s list is still on its way: this season\'s bars, every tile in its place.', true);
-V('sx-both-h2h', 'sxb', '🔍 (1.84.34) The H2H tile tapped: the meetings played, the one missed said with its date.', true);
-V('sx-both-few', 'sxb', '🔍 (1.84.34) Four games into a season: L5 and L10 filled from last season.', true);
+V('sx-both', 'sxb', '🔍 (1.84.35) A player with 14 games this season: the page counts last season\'s too by itself, and says how many of each beside "Season"; three meetings last season, one of them missed, under the H2H tile.', true);
+V('sx-both-early', 'sxb', '🔍 (1.84.35) The same page while last season\'s list is still on its way: this season\'s bars, every tile in its place.', true);
+V('sx-both-h2h', 'sxb', '🔍 (1.84.35) The H2H tile tapped: the meetings played, the one missed said with its date.', true);
+V('sx-both-few', 'sxb', '🔍 (1.84.35) Four games into a season: L5 and L10 filled from last season.', true);
 V('sx-nfl-wr', 'sxs', '🔍 A receiver opened from his receiving-yards card (NFL): his own position\'s stats, the touchdown among the first.', true);
 V('sx-nfl-4q-late', 'sxs', '🔍 (1.72.0) An NFL side\'s 4th quarter by the clock: its last 7:30, and the games without Real\'s score at that moment.', true);
 V('sx-nfl-k', 'sxs', '🔍 A kicker (NFL): field goals, extra points, kicking points, his longest.', true);
@@ -785,7 +785,7 @@ async function sxScenario(B, device) {
   return S;
 }
 
-/** (1.84.34) Players early in a season, from the recent lookups: a season of 14 games and one of 4 (fixtures.js' short), three meetings with tonight's side last season, out of the oldest. Nothing read by Claude. */
+/** (1.84.35) Players early in a season, from the recent lookups: a season of 14 games and one of 4 (fixtures.js' short), three meetings with tonight's side last season, out of the oldest. Nothing read by Claude. */
 async function sxbScenario(B, device) {
   const T = FX.TEAMS.nba, at = Date.now() - 3600e3, mk = (id, short) => { const g = FX.makeGame({ sport: 'nba', id, away: T[short > 9 ? 0 : 2], home: T[short > 9 ? 1 : 3], T0, deep: true, short }); g.sat = g.players.filter(p => p.teamId === g.a.id)[1].id; return g; }, G = [mk(880461, 14), mk(880462, 4)];
   const who = g => { const p = g.players.find(x => x.id === g.sat); return { k: 'p', sp: 'nba', id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: g.a.key, tid: String(g.a.id), at }; }, S = await H.session(B, { device, games: G, store: { settings: { ...SETTINGS, auto: false }, sxRecent: G.map(who), exSeen: { agree: Date.now() - 2 * 3600e3 } } });
@@ -1245,7 +1245,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('icn', device)) jobs.push([`the folded panel's button (${device})`, () => icnScenario(B, device)]); // (1.81.0)
     if (scenWanted('mpick', device)) jobs.push([`the picker's free look (${device})`, () => mpickScenario(B, device)]);
     if (scenWanted('sx', device)) jobs.push([`the stat explorer (${device})`, () => sxScenario(B, device)]);
-    if (scenWanted('sxb', device)) jobs.push([`the stat explorer, both seasons by itself (${device})`, () => sxbScenario(B, device)]); // (1.84.34)
+    if (scenWanted('sxb', device)) jobs.push([`the stat explorer, both seasons by itself (${device})`, () => sxbScenario(B, device)]); // (1.84.35)
     if (scenWanted('sxs', device)) jobs.push([`the stat explorer, other sports (${device})`, () => sxsScenario(B, device)]); // (1.71.3)
     if (scenWanted('sxp', device)) jobs.push([`the stat explorer's Stats page (${device})`, () => sxpScenario(B, device)]); // (1.75.0)
     if (scenWanted('sxq', device)) jobs.push([`the stat explorer's Pictures page (${device})`, () => sxqScenario(B, device)]); // (1.77.0)

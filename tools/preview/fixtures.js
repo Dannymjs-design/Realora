@@ -227,7 +227,7 @@ function scheduleOf(fx, team, all) {
  * with what Real leaves out of it: a run for a loss, most faceoffs, others' plays), and last season's playoffs — the newest four games, one series, inside a series'
  * item of the schedule as Real has them. */
 const DEEP_N = 22, DEEP_LAST = 14, DEEP_POST = 4, DEEP_MEET = { 4: 0, 13: 1 };
-/** (1.84.34) short: a season that has only begun, so many games a side (football's stays its 14), and tonight's two sides met three times last season too; sat (a player's id): out of the oldest of those, as Real lists a man who was — a row of his with no minutes, "played" beside "did not play" */
+/** (1.84.35) short: a season that has only begun, so many games a side (football's stays its 14), and tonight's two sides met three times last season too; sat (a player's id): out of the oldest of those, as Real lists a man who was — a row of his with no minutes, "played" beside "did not play" */
 const DEEP_MEET_L = { 5: 2, 8: 3, 11: 4 }, deepMeet = (fx, last) => (last ? (fx.short ? DEEP_MEET_L : {}) : DEEP_MEET);
 const DEEP_TEAMS = {
   nhl: [['ICV', 'Icebreakers', 'Ice Valley'], ['NRP', 'Narwhals', 'North Point'], ['SLT', 'Stallions', 'Saltmarsh'], ['TMB', 'Timberwolves', 'Timberline'], ['CPR', 'Coppers', 'Copper Ridge'],
