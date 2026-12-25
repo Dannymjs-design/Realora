@@ -243,7 +243,7 @@ const one = (sport, X, Y, tally, pre = false) => {
       ['a confidence in any JSON but the review\'s own (picks with no refs)', rv.replace(/"ref":"[^"]*",?/g, ''), u => swap(u, /("confidence":)(\d+),/, (m, a, b) => `${a}${+b + 2},`), false],
       ['the review\'s pick on another side of its safer total', rv, u => swap(u, /"alt_pick":"Over /, () => '"alt_pick":"Under '), false],
       ['the review\'s pick on another line of its own', rv, u => swap(u, /("pick":"Over )(\d+)\.5"/, (m, a, b) => `${a}${+b + 1}.5"`), false],
-      ['a safer line\'s confidence', rv, u => swap(u, /("alt_confidence":)(\d+)/, (m, a, b) => `${a}${+b + 1}`), false],
+      ['a safer total\'s chance (2.0.3: the first line at 85%, its range no gate)', rv, u => swap(u, /("alt_pick":"(?:Over|Under) [\d.]+","alt_confidence":)(\d+)/, (m, a, b) => `${a}${+b + 1}`), true],
       ['a risk\'s number', rv, u => swap(u, /("risk_clear":)(\d+)/, (m, a, b) => `${a}${+b + 1}`), false],
       ['a field of a reviewed pick taken out', rv, u => swap(u, /,"in_range":\[[^\]]*\]/, () => ''), false],
       ['the score in the same line', nba, u => swap(u, /^(Right now \([^)]*?)(\d+)-(\d+)/m, (m, a, b, c) => `${a}${+b + 1}-${c}`), false],

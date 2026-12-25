@@ -102,8 +102,9 @@ const maskLine = (l, list = MASK) => {
   return { t: out + l.slice(i), by };
 };
 /** (2.0.3) A total's own safer line at 85%+ is kept where 1.58.3 put one past the likely range in its place, stamped with the range it was made past:
- *  that one stamp goes from the review's picks — left out of both before they are compared, and never one more here than there. */
-const AR_RE = /,"alt_range":\[[^\]]*\]/g, noAR = l => (IN_REVIEW.test(l) ? l.replace(AR_RE, '') : l), nAR = t => (String(t).match(AR_RE) || []).length;
+ *  the safer line's stamps (alt_range, alt_in_range) go from the review's picks — left out of both before they are compared, and never one more here than there. */
+const AR_RE = /,"alt_(?:in_)?range":\[[^\]]*\]/g, SA_RE = /("in_range":\[[^\]]*\]),"alt_pick":"(?:Over|Under) [\d.]+","alt_confidence":(?:8[5-9]|9\d)(?:\.\d+)?/g; // (…and a total at 85% inside its range is its own line now: the one past the range beside it is no longer made)
+const noAR = l => (IN_REVIEW.test(l) ? l.replace(AR_RE, '').replace(SA_RE, '$1') : l), nAR = t => (String(t).match(AR_RE) || []).length + (String(t).match(SA_RE) || []).length;
 /** Two user contents: byte for byte but for the listed numbers → { ok, masked: {name: n}, differed: {name: n}, … }. */
 const sameText = (u, v, list = MASK) => {
   const R = { ok: true, masked: {}, differed: {}, lines: 0, moved: 0 };
