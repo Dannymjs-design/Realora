@@ -229,7 +229,7 @@ const fn = n => (typeof n === 'function' ? n : () => null);
   const words = r.err ? '' : `${strip(r.cnt)} ${(r.cnt.match(/title="[^"]*"/g) || []).join(' ')}`;
   check('5d: the rows say no price, odds, value or edge', !r.err && rowsOf(r.cnt).length === 2 && !/\bodds\b|\bprices?\b|\bpriced\b|\bvalue\b|\bedge\b|\$/i.test(words), r.err || words);
   check('5e: (guard) the Total tile\'s goals lines are as they were — the tile without the corners column is the tile with it, less its row',
-    !r.err && r.w && r.wo && r.w.replace(/<div class="lw skct"[^>]*>.*?<\/div>/g, '').replace(/▸ \d+ more notes?/, '▸ N more') === r.wo.replace(/▸ \d+ more notes?/, '▸ N more') /* (1.70.10 (b): the fold's count says one row fewer) */ && JSON.stringify(r.ws) === JSON.stringify(r.wos), r.err || [r.w && r.w.length, r.wo && r.wo.length]);
+    !r.err && r.w && r.wo && r.w.replace(/<div class="lw skct"[^>]*>.*?<\/div>/g, '').replace(/▸ \d+ more notes?/, '▸ N more') === r.wo.replace(/▸ \d+ more notes?/, '▸ N more') /* (1.70.10 (b): the fold's count says one row fewer; 1.84.16: 2 notes or 1 here, the tile having one row of its own fewer) */ && JSON.stringify(r.ws) === JSON.stringify(r.wos), r.err || [r.w && r.w.length, r.wo && r.wo.length]);
 }
 // ── 6. (its review, 1) the row on the newest reading's card — the number every corners card on screen shows ──────────────────────────
 const lpOf = h => { const m = /<b class="lp[^"]*"[^>]*>([^<]*)<\/b>/.exec(String(h || '')); return m ? m[1] : null; };

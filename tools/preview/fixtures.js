@@ -758,7 +758,7 @@ function answer(games, full, unknown) {
   if ((m = /^\/(players|teams)\/sport\/(\w+)\/search$/.exec(pth))) {
     const w = decodeURIComponent((/[?&]query=([^&]*)/.exec(full) || [])[1] || '').toLowerCase(), hit = n => String(n).toLowerCase().split(' ').some(x => x.startsWith(w)), sp = m[2], T = [...allTeams(sp), ...(MORE[sp] || []), ...(DEEP_TEAMS[sp] || [])];
     if (m[1] === 'teams') return { teams: T.filter(t => hit(`${t.city} ${t.name} ${t.key}`)).map(t => ({ id: t.id, key: t.key, name: t.name, city: t.city })) };
-    const far = sp !== 'nba' ? [] : [['Milo', 'Barlow', 9105, 'G'], ['Anders', 'Barlowe', 9111, 'F'], ['Tariq', 'Zorvat', 9106, 'C']].map(([f, l, t, position], i) => ({ id: 990701 + i, firstName: f, lastName: l, position, teamId: t, team: { id: t, key: (T.find(x => x.id === t) || {}).key || '' } }));
+    const far = (FAR[sp] || []).map(([f, l, t, position], i) => ({ id: (sp === 'nba' ? 990701 : 990800 + 20 * Object.keys(FAR).indexOf(sp)) + i, firstName: f, lastName: l, position, ...(t ? { teamId: t, team: { id: t, key: (T.find(x => x.id === t) || {}).key || FAR_K[t] || '' } } : {}) }));
     return { players: [...games.filter(g => g.sport === sp).flatMap(g => g.players.map(p => ({ ...clean(p), team: { id: p.teamId, key: (p.teamId === g.a.id ? g.a : g.h).key } }))), ...far].filter(p => hit(`${p.firstName} ${p.lastName}`)).slice(0, 40) };
   }
   if (/^\/players\/\d+\/sport\/\w+\/seasonfeed$/.test(pth)) return { playerBoxScores: [] };
@@ -769,6 +769,9 @@ function answer(games, full, unknown) {
   const u = pth.replace(/\d+/g, '#'); if (unknown) unknown[u] = (unknown[u] || 0) + 1;
   return {};
 }
+
+/** The players only Real's search knows, by sport (1.84.14: every sport's are searched). */
+const FAR = { nba: [['Milo', 'Barlow', 9105, 'G'], ['Anders', 'Barlowe', 9111, 'F'], ['Tariq', 'Zorvat', 9106, 'C']], mlb: [['Dane', 'Barlow', 9621, 'OF'], ['Shin', 'Oharada', 9621, 'P']], nfl: [['Curtis', 'Barlow', 9401, 'WR']], ncaam: [['Jo', 'Barlowski', 9502, 'G']], golf: [['Barlow', 'Quade', null, '']], wnba: [['Tia', 'Barlow', 9802, 'F']] }, FAR_K = { 9621: 'HBR' };
 
 /** (1.78.0) The codes Real names a picture by (`avatar`), made up, on every player and side of an answer — a player in eight and a few small schools' sides have none (1.81.0: `avatar: null`, as Real writes it — NO_LOGO, one of them with Real's colour for it) — and the picture itself: a face or a badge drawn here, never one of Real's.
  *  who: the path asked — a fighter, a tennis player and a golfer are named as a side is, and are faces all the same (a code that begins "face": faceOf). */

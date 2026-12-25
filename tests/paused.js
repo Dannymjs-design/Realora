@@ -52,7 +52,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('a few seconds in: the panel keeps the last score it read, nothing is said yet', /USI 55-67 WGA/.test(o.live) && !/Live lines paused/.test(o.txt), o.live);
   await sleep(20000);
   o = await look();
-  check('from the first live check that can\'t read the game: an amber dot, and a line saying the live lines are paused, since when, and what wakes Real\'s page', o.dot === 'amber · Game: paused' && /Live lines paused since \d{1,2}:\d{2}/.test(o.txt) && /Real hasn't renewed this page's sign-in/.test(o.txt) && /clicking Real's Feed or Game tab, or switching to another browser tab and back, wakes it/.test(o.txt), { dot: o.dot, line: (o.txt.match(/Live lines paused[^.]*\./) || [''])[0] });
+  check('from the first live check that can\'t read the game: an amber dot, and a line saying the live lines are paused, since when, and what wakes Real\'s page', o.dot === 'amber · Game: paused' && /Live lines paused since \d{1,2}:\d{2}/.test(o.txt) && /Real hasn't renewed this page's sign-in/.test(o.txt) && /Tap Real's Feed or Game tab, or leave this browser tab and come back, and they go on by themselves/.test(o.txt), { dot: o.dot, line: (o.txt.match(/Live lines paused[^.]*\./) || [''])[0] });
   check('…and the score shown is still the last one read (55-67), not passed off as live', /USI 55-67 WGA/.test(o.live), o.live);
   // Real's page asks for something (you click its Game tab): the sign-in is back, and the panel catches up right away
   expired = false; const t0 = Date.now(), n0 = lights.length;

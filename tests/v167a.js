@@ -96,7 +96,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await click('[data-act="pickRead"]'); await sleep(400);
   if (!BASE) {
     check('"Read them": the draft is read — gone from storage', (await store('multiDraft')) === null);
-    const prog = await until(async () => { const t = await look(), m = /Reading (\d) at once — (\d) of 6 read/.exec(t); if (m) { seen.prog = m[0]; seen.maxAt = Math.max(seen.maxAt, +m[1]); } return seen.maxAt >= 2; }, 30000);
+    // (1.84.10: a comma or a colon where these lines had a long dash)
+    const prog = await until(async () => { const t = await look(), m = /Reading (\d) at once(?: —|,) (\d) of 6 read/.exec(t); if (m) { seen.prog = m[0]; seen.maxAt = Math.max(seen.maxAt, +m[1]); } return seen.maxAt >= 2; }, 30000);
     check('…the progress line: "Reading N at once — D of 6 read · …" (2 to 4 at once)', prog && seen.maxAt >= 2 && seen.maxAt <= 4, seen.prog);
     check('…the list\'s name and its Rename / Pin on top, "‹ Your lists" beside them', !!(await q('[data-act="multiHome"]')) && !!(await q('[data-act="multiRen"]')) && !!(await q('[data-act="multiPin"]')) && /NBA/.test(txt(await q('[data-act="multiRen"]')) + (await look())));
     // back out while it reads: the count beside Lists, which leads to that list; from the list, ‹ → "Your lists"
