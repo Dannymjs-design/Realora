@@ -25,19 +25,19 @@ function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON 
   // // (opts.file: another copy of the script — e.g. an older version, to compare a reading's text before and after a change; 1.28 opts.src: its text, e.g. from git show)
   const start = src.indexOf('(function () {'), end = src.lastIndexOf('})();');
   if (start < 0 || end < 0) throw new Error('the script is not shaped the way this loader expects');
-  const code = `return ${src.slice(start, end)}\n  return { ${names.map(n => (n.startsWith('~') ? `get ${n.slice(1)}() { return ${n.slice(1)}; }` : n)).join(', ')} };\n})();`; // ('~name': read live — a let the script changes later)
+  const code = `${opts.box ? 'with (__box) ' : ''}return ${src.slice(start, end)}\n  return { ${names.map(n => (n.startsWith('~') ? `get ${n.slice(1)}() { return ${n.slice(1)}; }` : n)).join(', ')} };\n})();`; // ('~name': read live — a let the script changes later)
   const nope = what => () => { throw new Error(`${what} was called in a unit test`); };
   const doc0 = { hidden: false, addEventListener() {}, createElement: () => ({ attachShadow: () => ({ querySelector: () => null, addEventListener() {} }), remove() {} }), documentElement: { contains: () => false, appendChild() {} }, body: null };
   const doc = opts.doc ? Object.assign(opts.doc, Object.fromEntries(Object.entries(doc0).filter(([k]) => !(k in opts.doc)))) : doc0; // opts.doc: e.g. { title } for a game page's title — the same object, so a test can change it later (hidden…)
   const win = { fetch: opts.fetch || nope('fetch'), Event: function () {}, dispatchEvent() {}, addEventListener() {}, removeEventListener() {}, document: doc, ...(opts.win || {}) }; // opts.fetch: a stand-in Real (GETs answered locally); opts.win: extra page objects (e.g. XMLHttpRequest)
   // (1.84.23: a window that can be listened to, as every page's. Without it the script's ten `window.addEventListener` at its top each threw "is not a function", and to word that error Node reads the whole script again, 150 ms a time: a load took 1.3 to 1.8 s, most of a test's time)
-  const fn = new Function('unsafeWindow', 'window', 'document', 'location', 'navigator', 'GM_getValue', 'GM_setValue', 'GM_listValues', 'GM_deleteValue', 'GM_setClipboard', 'GM_xmlhttpRequest', 'GM_info', 'setInterval', 'setTimeout', code);
+  const fn = new Function('__box', 'unsafeWindow', 'window', 'document', 'location', 'navigator', 'GM_getValue', 'GM_setValue', 'GM_listValues', 'GM_deleteValue', 'GM_setClipboard', 'GM_xmlhttpRequest', 'GM_info', 'setInterval', 'setTimeout', code); // (opts.box: the sandbox Tampermonkey runs a script in, "with (proxy)" round the whole of it — tests/v18444_names_unit.js)
   // (1.29) opts.gm(o): a stand-in for any GM_xmlhttpRequest — e.g. the outside scoreboards' GETs; it answers through o.onload / o.onerror
   // itself and returns a handle (undefined: the request goes on to the stand-in Claude, or fails as before)
   const gmBy = gmFn => (opts.gm ? o => { const h = opts.gm(o); return h === undefined ? gmFn(o) : h; } : gmFn);
   // (1.64) GM_getValue('settings'): a test's settings without `saver` — or none stored at all — run with the cost saver off, the behaviour
   // every test before 1.64 was written for; opts.saver: as the user gets it (no `saver`: on)
-  const out = fn(win, win, doc, opts.location || { pathname: '/' }, // (1.49: opts.location — a page address a test can move)
+  const out = fn(opts.box, win, win, doc, opts.location || { pathname: '/' }, // (1.49: opts.location — a page address a test can move)
     { userAgent: 'node', clipboard: {} },
     k => { const v = copy(store[k]); if (k === 'settings' && !opts.saver && (v === undefined || (v && typeof v === 'object' && !('saver' in v)))) return { ...(v || {}), saver: false }; return v; }, (k, v) => { store[k] = copy(v); }, () => Object.keys(store), k => { delete store[k]; }, opts.clipboard || (() => {}), // (values are copied both ways, as Tampermonkey stores them; 1.28: opts.clipboard(text) — GM_setClipboard)
     gmBy(opts.claude ? o => { const body = ccFlat(JSON.parse(o.data)); let aborted = false; Promise.resolve().then(() => { if (aborted) return; const ans = opts.claude(body, o); // { __networkError } / { __status } stand for a failed call (1.25: the request itself is the second argument, for Edge's)
