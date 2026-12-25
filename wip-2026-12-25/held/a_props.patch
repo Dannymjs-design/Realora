@@ -1,0 +1,74 @@
+diff --git a/real-predictor.user.js b/real-predictor.user.js
+index 4981be1..fb04130 100644
+--- a/real-predictor.user.js
++++ b/real-predictor.user.js
+@@ -13912,8 +13912,9 @@ Answer with the JSON object described by the response format.`;
+     if (partMk(market, sport)) return null; // the logs hold whole games only
+     const L = lineIn(shown);
+     if (!Number.isFinite(L)) return null;
+-    let n = 0, w = 0;
+-    for (const b of logs || []) { const v = propValue(b, market); if (v == null) continue; n++; if (over ? v > L : v < L) w++; }
++    let n = 0, w = 0; const has = (b, l) => (b?.statValues || []).some(q => q && q.label === l), ip = b => has(b, 'ip'), bats = (logs || []).some(b => has(b, 'h/ab'));
++    if (bats && /strikeouts?/i.test(String(market || '')) && logs.some(ip)) logs = logs.filter(b => ip(b) === L >= 3); // (NEXT, O: one who throws and hits — a line of 3 or more is the strikeouts he throws, of the days he did)
++    for (const b of logs || []) { const v = propSeen(b, market, bats); if (v == null) continue; n++; if (over ? v > L : v < L) w++; }
+     return n >= 3 ? `${w}/${n}` : null;
+   }
+   /** Every prop's hit rate (and its alt line's) recounted from Real's own game logs, so it always says how often THE PICK won —
+@@ -20816,6 +20817,16 @@ Answer with the JSON object described by the response format.`;
+     }
+     return null;
+   }
++  /** NEXT (O, #15 / #16 / #40) — a baseball player's number for his hit rate and for a card while the game is on (never the final's mark, a reading's own moment, a projection or anything told to Claude: those read propValue, as they did). A row of a day he threw
++   *  holds two lines: what he threw first (ip h r er k bb hr …), then h/ab and what he hit, rbi and hr only where he had one — so the homer he gave up read as his own, and the other side's runs as his. A market of what he hit reads from h/ab on (runs, walks and
++   *  total bases aren't there: unread); one of what he threw stops there. With no h/ab the row says nothing of his bat: unread for one who hits on other days (`bats`), a pitcher's as before. And a college batter's total bases, extra-base hits and steals are a 0 in
++   *  every row of Real's, whatever he hit: no column, so nothing is counted from them — not followed. */
++  const BB_THROWN = /strikeouts?|\bk'?s?\b|walks?|outs recorded|pitching outs|pitche?s?\b|pitching|allowed|earned|thrown|innings/i, BB_EMPTY = /^(?:tb|xbh|sb|lob)$/;
++  function propSeen(b, market, bats = false) {
++    const L = (b && b.statValues) || [], at = l => L.findIndex(q => q && q.label === l), cut = sv => propValue({ ...b, statValues: sv }, market);
++    if (at('ip') >= 0) { const i = at('h/ab'); if (BB_THROWN.test(String(market || ''))) return i < 0 ? propValue(b, market) : cut(L.slice(0, i)); if (i < 0) return bats ? null : propValue(b, market); return cut([{ label: 'rbi', value: 0 }, { label: 'hr', value: 0 }, ...L.slice(i)]); }
++    return b && b.sport === 'ncaabb' && at('h/ab') >= 0 ? cut(L.filter(q => !(q && BB_EMPTY.test(q.label)))) : propValue(b, market);
++  }
+   // Points per scoring play in the low-scoring sports, so what's left is counted in touchdowns, field goals, goals and runs — not
+   // as a smooth bell curve, which would give a touchdown in the last 9 seconds far too good a chance.
+   const EVENT_PTS = { nfl: [[7, 0.5125], [3, 0.4015], [6, 0.0525], [8, 0.0265], [2, 0.007]], nhl: [[1, 1]], soccer: [[1, 1]], mlb: [[1, 0.55], [2, 0.25], [3, 0.12], [4, 0.08]] };
+@@ -21822,6 +21833,7 @@ Answer with the JSON object described by the response format.`;
+   const untrackedLive = (t, sport) => (sport === 'soccer' && /\b(penalt(?:y|ies)|pks?|spot[- ]kicks?)\b/i.test(`${t?.market || ''} ${t?.pick || ''} ${t?.alt_pick || ''}`))
+     || (sport === 'nhl' && /\bempty[- ]?net(?:ter)?s?\b|\bEN ?goals?\b/i.test(`${t?.market || ''} ${t?.pick || ''} ${t?.alt_pick || ''}`)) // (NYR @ NJD: "Empty Net Goal Scored" — no box counts them, only the plays' tags: the review's, never "a pick the tracker can't read")
+     || (sport === 'nhl' && !t?.player && /\bshort[- ]?handed\b|\bshg\b/i.test(`${t?.market || ''} ${t?.pick || ''} ${t?.alt_pick || ''}`)) // (1.69.0 (d): a short-handed goal — Real's team box has no column for it, only the plays' tags: the review's)
++    || (sport === 'ncaabb' && !!t?.player && /total bases|extra[- ]?base|stolen bases?|\bsteals?\b/i.test(t.market || '')) // (NEXT, O: Real's rows of college batters hold a 0 there whatever they hit — propSeen: not followed)
+     || (!t?.player && minWin(partSay(t?.market || '', sport).toLowerCase(), sport)) // (1.84.0: "Last 5 Minutes Spread" — a stretch no box or row of Real's splits: the review's)
+     || (!!t?.player && partMk(t.market, sport) && !/rest[\s-]+of|remaining|from[\s-]+now/i.test(String(t.market || ''))); // (1.53: a player's part-of-game line is followed only with Real's box at that part's break — not a pick the tracker can't read)
+   /** 1.64.5 (NYR @ NJD) — an NHL final the shoot-out decided: Real's period name says so, a regular-season game reached a 5th period, or
+@@ -26219,6 +26231,7 @@ Answer with the JSON object described by the response format.`;
+       if (!settled && !o.noEn && !o.noNote && !o.noCs && !(nhlMute > 0)) { try { csPf = csPlayer(t.player, rec, game); } catch { csPf = null; } } // (1.66.0 (d): what 2+ people in the chat say of him — hurt, to the locker room, out — his rest cut, Real's injury list first)
+       const benchF = (sq === 'bench' && !settled ? benchShare(fNow * (regMin || 90), t.player, rec) : 1) * (csPf && !csPf.off ? csPf.f : 1) * (B.cs && B.cs.kn ? B.cs.kn.f : 1), benchTxt = sq === 'bench' && !settled ? ' · on the bench' : '';
+       let cur0 = propValue(bx, t.market);
++      if (cur0 != null && !settled && !oQ && !game.kickoff && game.fracKnown !== 1 && (sport === 'mlb' || sport === 'ncaabb')) { const v = propSeen(bx, t.market); if (v == null) return null; if (!restOf && !partMk(t.market, sport)) cur0 = v; } // (NEXT, O: in play — a column Real never fills isn't followed; what he hit, never what he gave up)
+       if (cur0 == null && (!bx || !(bx.statValues || []).length) && (box || []).length >= 4 && PROP_STATS.some(([re]) => re.test(String(t.market || '')))) cur0 = 0; // not in the box yet (or an empty line) — he hasn't come on
+       if (cur0 == null && (game.kickoff || game.fracKnown === 1) && PROP_STATS.some(([re]) => re.test(String(t.market || '')))) cur0 = 0; // a pre-game reading's moment
+       if (cur0 == null && bx && fNow >= 0.995 && !restOf && COUNT_STAT.re.test(String(t.market || '')) && propCols(bx, t.market)) cur0 = 0; // (1.62.2, the v1.62.1 report: nhl "Hits (own line)" at 20:00 of the 1st — his row there, its counts blank: nothing has been played yet, so none)
+diff --git a/tests/v227_other_pages_unit.js b/tests/v227_other_pages_unit.js
+index ebe50c6..c26b834 100644
+--- a/tests/v227_other_pages_unit.js
++++ b/tests/v227_other_pages_unit.js
+@@ -87,8 +87,17 @@ const MLB = solo('mlb'), PIT = { k: 'p', sp: 'mlb', id: String(FX.SOLO.mlbP.id),
+   /* ---- 6. golf (#47): a team cup */
+   { const GF = solo('golf'); let ROWS = null; const w = await W((p, a) => { if (!LOG(`${GF.id}/sport/golf`).test(p) || !a) return undefined; const r = a.playerBoxScores[2]; Object.assign(r, { position: '11', positionDisplay: '11', label: '11', tournamentName: 'Presidents Cup', roundScores: null, scoreCard: null, isGolfCup: true, statValues: sv([['pts', 2], ['match', 4], ['w', 2], ['l', 2], ['h', 0], ['thru', 18]]) }); ROWS = clone(a.playerBoxScores); return a; });
+     const pf = await page(w, GF); await T('32. a team cup is no tournament: his rank by points is no 11th place, no cut made and no event', () => { const e = row(pf, 'sum', /^Events$/), t = row(pf, 'sum', /^Top 25s$/), N = ROWS.length - 1, n25 = ROWS.filter((r, i) => i !== 2 && /^T?\d+$/.test(r.position) && parseInt(r.position.replace('T', ''), 10) <= 25).length; return [!!e && e.v === String(N) && !!t && t.v === String(n25), [e, t, N, n25]]; }); await T('39. (guard) his estimate of a made cut has the week among its games, as it had', () => { const e = est(w, GF, 'mc'); return [e.n === ROWS.length, [e.n, ROWS.length]]; }); }
+-  /* ---- 7. the page's own reading of a row is the page's alone: a prop's hit rate, its count in play, its mark at the final and what Claude is told read Real's row whole, as they did (whether they should is the owner's to say) */
+-  { const S = load(['propValue', 'pickHitRate', 'playedParts']), row1 = (sp, L) => ({ sport: sp, statValues: sv(L) }), day = row1('mlb', [['ip', '6.0'], ['h', 7], ['r', 3], ['er', 3], ['k', 9], ['bb', 2], ['hr', 1], ['p-st', '99-60'], ['h/ab', '1/3']]), col = row1('ncaabb', [['h/ab', '3/5'], ['rbi', 3], ['r', 2], ['so', 0], ['bb', 0], ['hr', 2], ['xbh', 0], ['lob', 0], ['tb', 0], ['sb', 0]]);
+-    await T('33. (guard) no number of a pick moves with the page: the props read a row as before', () => { const v = ['Home Runs', 'Hits', 'Runs', 'Strikeouts', 'Hits Allowed'].map(m => S.propValue(day, m)), a = [S.pickHitRate([day, day, day], 'Home Runs', '0.5', true, 'mlb'), S.pickHitRate([col, col, col], 'Total Bases', '1.5', true, 'ncaabb'), S.propValue(col, 'Total Bases')]; return [J(v) === J([1, 1, 3, 9, 7]) && J(a) === J(['3/3', '0/3', 0]), [v, a]]; }); }
++  /* ---- 7. a prop's hit rate and its live count (#15, #16, #40) — and nothing else: the final's mark, a reading's own moment, the projections and what Claude is told read propValue as before */
++  { const S = load(['propValue', 'pickHitRate', 'trackPick', '~untrackedLive', 'cur']), row1 = (L, o = {}) => ({ sport: 'mlb', teamId: 1, playerId: 71, player: { id: 71, firstName: 'Ty', lastName: 'Marlo' }, ...o, statValues: sv(L) }), day = row1([['ip', '6.0'], ['h', 7], ['r', 3], ['er', 3], ['k', 9], ['bb', 2], ['hr', 1], ['p-st', '99-60'], ['h/ab', '1/3']]), bat = (h, tb, k = 1) => row1([['h/ab', `${h}/4`], ['rbi', 0], ['r', 0], ['so', k], ['bb', 0], ['hr', 0], ['xbh', 0], ['tb', tb], ['sb', 0]]), mop = row1([['ip', '1.0'], ['h', 5], ['r', 5], ['er', 5], ['k', 0], ['bb', 2], ['hr', 1]]), col = row1([['h/ab', '3/5'], ['rbi', 3], ['r', 2], ['so', 0], ['bb', 0], ['hr', 2], ['xbh', 0], ['lob', 0], ['tb', 0], ['sb', 0]], { sport: 'ncaabb' });
++    const hr = (L, m, sh, sp = 'mlb') => S.pickHitRate(L, m, sh, true, sp), T0 = Date.parse('2026-06-20T18:00:00Z'), game = (sp, o) => ({ id: 77, sport: sp, awayTeamId: 1, homeTeamId: 2, awayTeam: { id: 1, key: 'AAA', name: 'Aces' }, homeTeam: { id: 2, key: 'BBB', name: 'Bears' }, dateTime: new Date(T0).toISOString(), status: 'inprogress', period: 5, periodName: 'Top 5th', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 3, homeTeamScore: 2, ...o });
++    const at = (sp, b, m, o = {}, op) => { const g = game(sp, o), rec = { v: 3, at: T0 - 36e5, kind: 'pre', sport: sp, label: 'AAA @ BBB', names: { a: { id: 1, key: 'AAA', name: 'Aces' }, h: { id: 2, key: 'BBB', name: 'Bears' } }, frac: 1, fracRaw: 1, pred: { projected_points: { away: 5, home: 5 }, team_picks: [], player_props: [] } }; S.cur.watch = { id: 77, sport: sp }; S.cur.sport = sp; S.cur.game = g; S.cur.liveBox = [b]; return S.trackPick({ player: 'Ty Marlo', market: m, line: '1.5', pick: 'over', projection: 1.8, range_low: 0, range_high: 4, confidence: 55 }, true, rec, g, [b], op); };
++    await T('43. a hit rate on a day he threw as well: the homers and hits are his own, never the ones he gave up', () => { const L = [day, day, bat(1, 1), day, bat(2, 3)], a = [hr(L, 'Home Runs', '0.5'), hr(L, 'Hits', '0.5'), hr(L, 'Hits Allowed', '5.5')]; return [J(a) === J(['0/5', '5/5', '3/3']), a]; });
++    await T('44. a day a batter only threw is no day he batted: the five hits he gave up are in no hit rate of his', () => { const a = hr([mop, bat(0, 0), bat(1, 1), bat(0, 0)], 'Hits', '0.5'); return [a === '1/3', a]; });
++    await T('45. a college batter\'s total bases and steals: no hit rate from columns Real never fills; his hits as before', () => { const L = Array.from({ length: 10 }, () => col), a = [hr(L, 'Total Bases', '1.5', 'ncaabb'), hr(L, 'Stolen Bases', '0.5', 'ncaabb'), hr(L, 'Hits', '1.5', 'ncaabb')]; return [a[0] == null && a[1] == null && a[2] === '10/10', a]; });
++    await T('46. "Strikeouts" over 6.5 of one who throws and hits counts the days he threw; over 1.5 the days he batted', () => { const L = [day, bat(1, 1, 2), bat(0, 0, 0), day, bat(2, 3, 3), day], a = [hr(L, 'Strikeouts', '6.5'), hr(L, 'Strikeouts', '1.5')]; return [J(a) === J(['3/3', '2/3']), a]; });
++    await T('47. in play, a college batter\'s total bases are not followed, and the problem log isn\'t told so each time; his hits are', () => { const a = at('ncaabb', col, 'Total Bases'), h = at('ncaabb', col, 'Hits'); return [a == null && !!S.untrackedLive && S.untrackedLive({ player: 'Ty Marlo', market: 'Total Bases' }, 'ncaabb') && !S.untrackedLive({ player: 'Ty Marlo', market: 'Total Bases' }, 'mlb') && !!h && h.done === 'won', [a && a.txt, h && h.txt]]; });
++    await T('48. in play, a homer he gave up is none of his', () => { const a = at('mlb', { ...day, statValues: sv([['ip', '4.0'], ['h', 4], ['r', 2], ['er', 2], ['k', 6], ['bb', 1], ['hr', 2], ['h/ab', '1/2']]) }, 'Home Runs'); return [!!a && !a.done && /has 0\b|\b0\b/.test(a.txt), a && [a.txt, a.done]]; });
++    await T('49. (guard) the final\'s mark, a reading\'s own moment and propValue itself read as they did', () => { const f = { status: 'final', period: 9, periodName: 'Final', timeRemainingMinutes: 0 }, a = at('ncaabb', col, 'Total Bases', f), b = at('ncaabb', col, 'Total Bases', {}, { noNote: true }), v = ['Home Runs', 'Hits', 'Runs', 'Strikeouts'].map(m => S.propValue(day, m)); return [!!a && a.done === 'lost' && !!b && J(v) === J([1, 1, 3, 9]) && S.propValue(col, 'Total Bases') === 0, [a && a.txt, b && b.txt, v]]; });
++    await T('50. (guard) a big-league batter and a pitcher read as they did', () => { const p = row1([['ip', '6.1'], ['h', 3], ['r', 1], ['er', 1], ['k', 8], ['bb', 2], ['hr', 1], ['p-st', '96-60']]), b = bat(2, 3), P = [p, p, p, p], B = [b, b, b, b], a = [hr(B, 'Total Bases', '1.5'), hr(B, 'Hits', '1.5'), hr(P, 'Strikeouts', '6.5'), hr(P, 'Outs Recorded', '17.5'), hr(P, 'Hits', '2.5')], l = at('mlb', b, 'Total Bases'); return [a.every(x => x === '4/4') && !!l && l.done === 'won', [a, l && l.txt]]; }); }
+   done();
+ })();

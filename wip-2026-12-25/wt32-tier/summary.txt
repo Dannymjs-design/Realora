@@ -1,0 +1,24 @@
+
+== ncaam priced: base 300 new 300 frozen 300 · in both 300
+  new against the frozen candidate, largest difference over 300 games: {'T': 0.0, 'M': 0.0, 'Mm': 0.0, 'pH': 0.1796000000000001, 'pA': 0.1796}
+  the total before → after, largest move 0.546 mean -0.107
+  margin as told (points): average miss 15.22 → 11.25 [-4.68, -3.25] · RMSE 19.02 → 14.20 · real points a point said 1.57 → 1.17
+  the model's own margin: average miss 15.22 → 11.25 [-4.68, -3.25] · RMSE 19.02 → 14.20 · real points a point said 1.57 → 1.17
+  the winner at the start (300): Brier 0.1349 → 0.1053 [-0.0374, -0.0221] · log-loss 0.4256 → 0.3367
+    base 50s: said 55 came 49 (51) · 60s: said 66 came 75 (63) · 70s: said 75 came 78 (74) · 80s: said 85 came 99 (79) · 90s: said 94 came 100 (33)
+    new 50s: said 55 came 49 (49) · 60s: said 65 came 63 (38) · 70s: said 76 came 84 (45) · 80s: said 85 came 94 (70) · 90s: said 96 came 100 (98)
+    base the favourite's margin · said 0–5: 2.5, came 1.7 (78) · said 5–10: 7.3, came 9.7 (70) · said 10–20: 15.0, came 25.4 (107) · said 20–99: 26.3, came 39.2 (45)
+    new the favourite's margin · said 0–5: 2.2, came -1.6 (66) · said 5–10: 7.0, came 5.3 (40) · said 10–20: 14.4, came 16.3 (60) · said 20–99: 29.3, came 34.8 (134)
+  total's average miss 13.15 → 13.13
+
+== ncaaw priced: base 243 new 243 frozen 243 · in both 243
+  new against the frozen candidate, largest difference over 243 games: {'T': 0.0, 'M': 0.0, 'Mm': 0.0, 'pH': 0.14029999999999998, 'pA': 0.14029999999999998}
+  the total before → after, largest move 0.299 mean -0.031
+  margin as told (points): average miss 15.38 → 12.77 [-3.38, -1.80] · RMSE 19.33 → 16.13 · real points a point said 1.27 → 1.12
+  the model's own margin: average miss 14.47 → 12.77 [-2.39, -0.98] · RMSE 18.26 → 16.13 · real points a point said 1.21 → 1.12
+  the winner at the start (243): Brier 0.0814 → 0.0586 [-0.0298, -0.0157] · log-loss 0.2737 → 0.2078
+    base 50s: said 55 came 68 (25) · 60s: said 66 came 81 (27) · 70s: said 75 came 78 (41) · 80s: said 86 came 98 (49) · 90s: said 96 came 100 (101)
+    new 50s: said 55 came 53 (15) · 60s: said 65 came 79 (24) · 70s: said 75 came 86 (28) · 80s: said 86 came 96 (48) · 90s: said 97 came 100 (128)
+    base the favourite's margin · said 0–5: 2.2, came 6.7 (32) · said 5–10: 7.6, came 16.8 (36) · said 10–20: 14.9, came 20.1 (50) · said 20–99: 34.4, came 44.7 (125)
+    new the favourite's margin · said 0–5: 2.5, came 1.1 (22) · said 5–10: 7.1, came 8.3 (28) · said 10–20: 14.4, came 18.6 (41) · said 20–99: 37.2, came 42.6 (152)
+  total's average miss 14.17 → 14.17

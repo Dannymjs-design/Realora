@@ -1,0 +1,5 @@
+// table 1 of BASELINE.md: the data worker's list of what the script's own model said before the start (data/pre_<sport>.json) in run3's shape, for the new scorer: <sport>.json the model, <sport>.plain.json the plain averages
+const fs = require('fs'), S = '/tmp/claude-0/s/146292039528/scratchpad', O = S + '/r13/build/wt30-tools/pre';
+for (const sp of process.argv.slice(2)) { const G = Object.entries(JSON.parse(fs.readFileSync(`${S}/r13/data/pre_${sp}.json`, 'utf8')).games);
+  const res = (nm, T, M) => fs.writeFileSync(`${O}/${sp}${nm}.json`, JSON.stringify({ file: 'pre', md5: 'pre', sport: sp, src: 'backfill', games: G.filter(([, g]) => g[T] != null).map(([id, g]) => ({ key: `${sp}_${id}`, id, sport: sp, start: g.t, final: { a: (g.fT - g.fM) / 2, h: (g.fT + g.fM) / 2, T: g.fT, M: g.fM }, prior: { a: 0, h: 0 }, L: 0.5, states: [{ k: 'kick', f: 0, T: g[T], M: g[M], ...(sp === 'soccer' ? { pH: g.hw, pA: 1 - g.hw } : { pH: g.pH, pA: g.pA ?? 1 - g.pH }), pU: 0.5, pO: 0.5 }] })) }));
+  res('', 'T', 'M'); res('.plain', 'nT', 'nM'); console.log(sp, G.length); }

@@ -1,0 +1,4 @@
+const S = '/tmp/claude-0/s/146292039528/scratchpad', T = S + '/r5/wt30-tools', fs = require('fs'), { load } = require(T + '/tests/_script.js'); let SRC = fs.readFileSync(T + '/tools/replay/twin.js', 'utf8');
+SRC = SRC.replace("Q.push({ q: w.key, L: +t.line,", "globalThis.__dbg && globalThis.__dbg(s, c, x, X, t); Q.push({ q: w.key, L: +t.line,").replace("require(path.join(ROOT, 'tests', '_script.js'))", `require('${T}/tests/_script.js')`).replace("ROOT = path.join(__dirname, '..', '..')", `ROOT = '${T}'`);
+const M = { exports: {} }; new Function('module', 'exports', 'require', '__dirname', SRC.replace('require.main === module', 'false'))(M, M.exports, require, T + '/tools/replay');
+globalThis.__dbg = (s, c, x) => { if (/NHL|Soccer/.test(s.nm)) console.log(s.nm, '\n   card', JSON.stringify(c && c.nums).slice(0, 400), c && c.txt, '\n   tile', JSON.stringify(x)); }; M.exports.run(null, { only: ['nhl', 'soccer'] });

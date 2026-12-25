@@ -1,0 +1,5 @@
+// honest.js's cells of the data worker's results against his own grade.js files (out/<sport>.grade.json): every figure, to the last digit it keeps
+const fs = require('fs'), S = '/tmp/claude-0/s/146292039528/scratchpad', H = require(S + '/r5/wt30-tools/tools/replay/honest.js'); let n = 0, bad = 0;
+for (const sp of process.argv.slice(2)) { const t = Date.now(), J = JSON.parse(fs.readFileSync(`${S}/r13/data/out/${sp}.json`, 'utf8')), W = JSON.parse(fs.readFileSync(`${S}/r13/data/out/${sp}.grade.json`, 'utf8')), O = JSON.parse(JSON.stringify(H.grade(H.cellsOf(J))));
+  const walk = (a, b, k) => { if (a && typeof a === 'object') { for (const x of new Set([...Object.keys(a), ...Object.keys(b || {})])) walk(a[x], (b || {})[x], `${k}.${x}`); return; } n++; if (a !== b) { bad++; if (bad < 12) console.log(k, a, b); } };
+  walk(W, O, sp); console.log(sp, Object.keys(W).length, 'cells', Object.keys(W).join() === Object.keys(O).join() ? 'in the same order' : 'ORDER DIFFERS', ((Date.now() - t) / 1000).toFixed(1), 's · so far', n, 'figures,', bad, 'differ'); }
