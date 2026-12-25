@@ -25,7 +25,7 @@ const I3_PTS = ". These team totals already hold the league's home edge.", I3_NO
  *   3 the check — tableCheck's winner's chance before a basketball game at the card's margin width.
  *  1 and 3 are figures the script works out: a rounded miss and its rounded middle half, a chance and, with it, whether a check step is sent at all. A
  *  request's text can't give the old ones back exactly, and a mask would let any figure through. So the three are put back in the SCRIPT, here alone:
- *  V18435(src) is this build with the old three in it, each at its one place (it throws where a place isn't there once; an older copy, without any of
+ *  V18435(src) (V18435T: these three alone) is this build with the old three in it, each at its one place (it throws where a place isn't there once; an older copy, without any of
  *  them, comes back as it is), and THAT is held byte for byte against the older builds. What the three change, this build against V18435's, every word
  *  and every figure of it, is tests/v221_told_now_unit.js. V18435S: the rule alone, in a prompt's text. */
 const T_A = "never raise a total's own confidence to reach it.", T_Z = ' An earlier total (# KEEP THE EARLIER LINES) is held to the same 85%';
@@ -33,11 +33,76 @@ const T_RULE = " A total's line also clears the range you expect the number to f
 const V18435S = t => { const s = String(t), n = s.split(T_A + T_Z).length - 1; if (n > 1) throw new Error(`_v1790.js: the TOTALS rule ${n} times`); return s.replace(T_A + T_Z, () => T_A + T_RULE + T_Z); };
 const NOW18435 = [["const sdPre = P.sd * totSpreadK(sport, 'tot', 1, false, null, true);", 'const sdPre = P.sd;'], // 1
   [': pre ? marSpreadK(sport, 1, false, who, true) : 1);', ': 1);']]; // 3
-const V18435 = src => {
+const V18435T = src => {
   const has = [...NOW18435.map(([a]) => a), T_A + T_Z].map(a => src.split(a).length - 1); if (!has.some(n => n)) return src;
   if (has.some(n => n !== 1)) throw new Error(`_v1790.js: 1.84.39's three are not each there once: ${has.join(', ')}`);
   return V18435S(NOW18435.reduce((s, [a, b]) => s.replace(a, () => b), src));
 };
+/* 1.84.45 — wrong facts in what Claude is told. Asked "can I fix these, and any others the check finds?" (named to him: meetings without play-offs, minutes of missed
+ *  games, a 3rd game in 4 nights, 15 games of 32), the owner said, Dec 25 2026: "Fix them all". Counts worked out from Real's rows, so again no request's text can give
+ *  the old ones back: each part's old counting is put back in the SCRIPT, here alone, one function a part, each place found exactly once. What each changes, this build
+ *  against the same build put back, is its own test (part A: tests/v224_told_games_unit.js). V18435, the door every comparison with an older build goes through,
+ *  puts the parts back first; V18435T is 1.84.39's three alone. */
+const putBack = (src, list, what) => { const n = list.map(([a]) => src.split(a).length - 1); if (!n.some(k => k)) return src; if (n.some(k => k !== 1)) throw new Error(`_v1790.js: ${what}: not each there once: ${n.join(', ')}`); return list.reduce((s, [a, b]) => s.replace(a, () => b), src); };
+const NOW18442A = [['every = both(x => schedAll(x, sport))', 'every = list'], [' last.splice(k, 0, x.id);', ' last.push(x.id);'], // the games of the schedule, a game Real's recent list adds at its own day
+  ['±${f1(sdSaid)}${hEdge}', '±${f1(sd)}${hEdge}'], // the margin's width after three quarters
+  ['const splitOf = (list, n) => { const [x, y] =', 'const splitOf = (list, n) => { return propsFirst(list).slice(0, solo ? 0 : n); const [x, y] ='], // players' splits, a turn each side
+  ['${nth(nights(4))} game in 4 nights and ${nth(nights(7))} in 7', '${nth(within(4) + 1)} game in 4 nights and ${nth(within(7) + 1)} in 7'], ['!S[i].last && nAll[i] > S[i].n ?', 'false ?'], // nights by the day; the last 15 of how many
+  ['mPl = (ms, id) => (inG(ms, id).length ? avg(inG(ms, id)) : 0);', 'mPl = (ms, id) => mAvg(ms, id);'], // a missed game is no game of 0 minutes: the rotation, the trend, the log
+  ["(the games he played): ${mv.map(x => `${nm.get(x.id)} ${x.a ? f1(x.a) : 'in none'} (${x.b ? f1(x.b) : 'in none'})`)", '(a game he missed counts 0): ${mv.map(x => `${nm.get(x.id)} ${f1(x.a)} (${f1(x.b)})`)'],
+  ['if (m >= 18 && u < 10) spk.push({ i, id, m, u, n: inG(ot, id).length });', 'if (!(m >= 18 && u < 10)) continue; const ap = ot.map(x => x.get(id)).filter(v => v != null); if (ap.length >= 3 && avg(ap) >= 20) continue; spk.push({ i, id, m, u, n: 1 });'],
+  [' && !b.didNotPlay && !(HOOPS.has(sport) && !(minOf(b) > 0)))', ')'], ['b.started === 0 && !b.didNotPlay && startKnown', 'b.started === 0 && startKnown'], ["(b.didNotPlay ? 'did not play' : `min ${b.minutes ?? '?'}`)", "`min ${b.minutes ?? '?'}`"],
+  ['.sort(([p], [q]) => playedAt(q) - playedAt(p))', ''], [' games, newest first: ${vals', ' games: ${vals'], // the ratings by the day
+  ['away = new Set(awayNow.map(p => p.id));', 'away = new Set();'], ['for (const p of [...hurt, ...awayNow])', 'for (const p of hurt)'], // with / without: who is out tonight first
+  ['kP = known.reduce((q, r) => q + r.P, 0), raw = (100 * known.reduce((q, r) => q + r.pts - r.opts, 0)) / kP,', 'raw = (100 * (s.pts - s.opts)) / s.P,'], ['${known.length < n ? `the', '${false ? `the'], ['${known.filter(r => r.home).length} home games', '${rows.filter(r => r.home).length} home games']]; // the net before and after the schedule over the same games
+const V18442A = src => putBack(src, NOW18442A, 'part A');
+/** (…and item 18, a commit of its own) a player's G League, pre-season and All-Star games back in his log: the block that takes them out, from its first line to its last. */
+const GL_A = '    const noSea = b => {', GL_Z = '    if (whoIs) feeds.forEach(f => playerLog(f, whoIs));\n';
+const V18442G = src => { const i = src.indexOf(GL_A); if (i < 0) return src; const j = src.indexOf(GL_Z, i); if (j < 0 || src.indexOf(GL_A, i + 1) >= 0) throw new Error("_v1790.js: item 18's block is not there once"); return src.slice(0, i) + src.slice(j); };
+/* 1.84.45 (C) — what is read from boxes, season lines and splits. The owner, Dec 25 2026, asked "can I fix these, and any others the check finds?": "Fix them all".
+ *  Figures the script counts again from Real's rows can't be taken back out of a request's text, so the old counts are put back in the SCRIPT, here alone, as
+ *  V18435 does: each at its one place (it throws where a place isn't there once; an older copy, without any of them, comes back as it is). On eleven real
+ *  games in ten leagues the briefing then came out byte for byte the older build's. What each changes: tests/v226_told_boxes_unit.js. V18435, the door every
+ *  comparison with an older build goes through, puts the parts back first; V18435T is 1.84.39's three alone. */
+const NOW18442C = [
+  ["const drw = t => (+t > 0 ? `-${t}` : ''); // (1.84.45, told C: football's \"last ten\" is Real's last five; and soccer's draws, as its record has them)\n        if (!solo) parts.push(`home ${s.homeWins}-${s.homeLosses}${drw(s.homeTies)}`, `away ${s.awayWins}-${s.awayLosses}${drw(s.awayTies)}`, `last${lastOf(s.lastTenWins, s.lastTenLosses, s.lastTenTies, (+s.wins || 0) + (+s.losses || 0) + (+s.ties || 0))} ${s.lastTenWins}-${s.lastTenLosses}${drw(s.lastTenTies)", 'if (!solo) parts.push(`home ${s.homeWins}-${s.homeLosses}`, `away ${s.awayWins}-${s.awayLosses}`, `last10 ${s.lastTenWins}-${s.lastTenLosses'],
+  ['${Array.isArray(r.l10) ? lastOf(...r.l10, r.w + r.l + r.t) : 10}', '10'], // 3 football's last ten is its last five; draws
+  ['splitVals(j, sport, sides).map(([l, v]) => `${l} ${v', "j.averageStats.filter(q => q.value !== '-' && q.value != null).map(q => `${q.label} ${q.value"], // 8 faceoffs and power plays over the games; the shoot-out's goal
+  ["const l = q.label === 'lng' && lg++ ? 'lng 2' : q.label; // (a back's second long is his longest catch)\n              if (Number.isFinite(v)) bucket[l] = (bucket[", 'if (Number.isFinite(v)) bucket[q.label] = (bucket[q.labe'],
+  ["sport === 'mlb' || sport === 'ncaabb' ? pos.replace(/^B$/, '1B/2B/3B') : pos}: ` + Object.entries(st2).filter(([l]) => !nilB.has(l)).slice(0, sport === 'nfl' || sport === 'ncaaf' ? ('lng 2' in st2 ? 15 : 14) : 9).map(([l, v]) => `${l} ${posVal(by[pos], l, v, n", "pos}: ` + Object.entries(st2).slice(0, sport === 'nfl' || sport === 'ncaaf' ? 14 : 9).map(([l, v]) => `${l} ${(v / n).toFixed(1"], // 4 defense vs position: a rate from what it is a rate of
+  ["(r => (r == null ? fmtV(l, a, n, clock.has(l)) : r.toFixed(2)))(rateOver(sport, l, sides[k]))}`) /* (1.84.45, told C: a percentage counted over the games, never the games' own averaged) */", 'fmtV(l, a, n, clock.has(l))}`)'], // 5 percentages, yards and shares over the games
+  ["sport === 'ncaabb' && !Object.values(d.deep || {}).some(f => (f?.gameBoxScore?.teamBoxScores || []).some(t => firstNum(statMap(t.statValues).lob) > 0)) ? ['lob'] : []);", '[]);'], // 9 a column left out at 0 is a 0; a back's two longs, a pitcher's season ERA
+  ["rt(map, lab, l3), rt = (map, lab, list = gs) => rateOver(sport, lab, list.map(g => [g.full, map === 'sm' ? tid : g.opp.teamId])) ?? avg(list.map(g => v1(g[map], lab) || 0));", 'avg(l3.map(g => v1(g[map], lab) || 0));'],
+  ["rt('sm', '3d%'))}% (allows ${f1(rt('so', '3d%'))}%; last 3: ${f1(a3('sm', '3d%'))}%) · red zone ${f1(rt('sm', 'rz%'))}% (allows ${f1(rt", "a('sm', '3d%'))}% (allows ${f1(a('so', '3d%'))}%; last 3: ${f1(a3('sm', '3d%'))}%) · red zone ${f1(a('sm', 'rz%'))}% (allows ${f1(a"],
+  ["rt('sm', 'ruavg'))} (allows ${f1(rt('so', 'ruavg'))}), per pass ${f1(rt('sm', 'pavg'))} (allows ${f1(rt", "a('sm', 'ruavg'))} (allows ${f1(a('so', 'ruavg'))}), per pass ${f1(a('sm', 'pavg'))} (allows ${f1(a"],
+  [', on: appeared(b) && (firstNum(a.osnp) > 0 || !snaps) }; }).filter(r => r.tgt || r.rec || r.car || r.on);', ' }; }).filter(r => r.tgt || r.rec || r.car);'],
+  ["snaps = all.some(b => firstNum(statMap(b.advancedStatValues).osnp) > 0);\n            const ", ''],
+  ["              for (const b of plyBox.get(o) || []) { const id = String(pidOf(b)); if (+o[id]?.[0] > 0 || !plyG.some(z => +z[id]?.[0] > 0)) continue; const e = Q.get(id) || { id: +id || id, name: nmOf[id] || `player ${id}`, pos: psOf[id] || '', gp: 0, tgt: 0, rec: 0, yds: 0, T: 0 }; e.gp++; e.T += tg; Q.set(id, e); } // (1.84.45, told C: a game he played without a target)\n", ''],
+  ["Box = new Map(useT ? [] : Object.entries(d.extra?.pbp || {}).filter(([, sm]) => sm?.x && (sm.a === tid || sm.h === tid)).map(([id, sm]) => [sm.x[sm.a === tid ? 'a' : 'h']?.ply, (d.deep?.[id]?.playerBoxScores || []).filter(b => b.teamId === tid && appeared(b))]));\n          const ply", ''],
+  ['(!c && snaps && !(firstNum(statMap(b.advancedStatValues).osnp) > 0))', '!c'],
+  ["snaps = rows.some(b => firstNum(statMap(b.advancedStatValues).osnp) > 0), car = new Map(); let tot = 0; for (const b of rows) { // (1.84.45, told C: a game he played with no carry is one of his)\n           ", 'car = new Map(); let tot = 0; for (const b of rows) {'], // 5 percentages, yards and shares over the games
+  ["`\\n# KEY PLAYERS — LAST GAMES (newest first; date opp result | stats) + season ${HOOPS.has(sport) ? 'averages' : perG ? 'totals (/g: a game)' : 'totals and rates'} with league rank`);", "'\\n# KEY PLAYERS — LAST GAMES (newest first; date opp result | stats) + season averages with league rank');"],
+  ["filter(s => HOOPS.has(sport) || !(/^(NaN|-|undefined)$/.test(String(s.value)) || (sport === 'ncaabb' && NO_BB.test(String(s.displayLabel || ''))))).map(s => `${gLab(s)", 'map(s => `${s.label'],
+  ["// (1.84.45, told C) a position whose own line was left out as a shorter copy (a tackler's, beside the one back who also caught a ball) is named with the line that holds it\n    const top = list.slice(0, 8), named = new Set(top.flatMap(e => [...e.pos])), more = new Map();\n    for (const e of [...sigs.values()].sort((a, b) => b.n - a.n)) for (const p of e.pos) if (!named.has(p)) { const f = top.find(f => f !== e && f.labs.length >= e.labs.length && within(e.labs, f.labs)); if (f) { named.add(p); more.set(f, [...(more.get(f) || []), p]); } }\n    return top.map(e => ({ labs: e.labs.map(l => l.toUpperCase()), pos: [...[...e.pos].slice(0, 6), ...(more.get(e) || [])]", 'return list.slice(0, 8).map(e => ({ labs: e.labs.map(l => l.toUpperCase()), pos: [...e.pos].slice(0, 6)'], // 6 season totals under their name; LB and DL
+  ["(toMin(q('toi')) || NaN) * (firstNum(q('g')) || NaN)); // (1.84.45, told C: Real's season line gives his shots in all, his games and his ice time A GAME — divided by one game's minutes every rate came out past the sane bound and was thrown away", "toMin(q('toi')) || NaN); // (Real's season line, unconfirmed for hockey: used only when it reads as a sane rate"], // 7 the season's shot rate
+  ["rt('sm', 'fo%'))}% · power plays ${f1(a('sm', 'ppo'))} a game at ${f1(rt('sm', 'pp%'))}%, short-handed ${f1(a('so', 'ppo'))} times a game, killing ${f1(100 - rt", "a('sm', 'fo%'))}% · power plays ${f1(a('sm', 'ppo'))} a game at ${f1(a('sm', 'pp%'))}%, short-handed ${f1(a('so', 'ppo'))} times a game, killing ${f1(100 - a"],
+  [' - soGoal(g.full, g.us, g.them))), sf)} for, ${pct(avg(gs.map(g => g.them - soGoal(g.full, g.them, g.us)', ')), sf)} for, ${pct(avg(gs.map(g => g.them'],
+  [' - soGoal(full, r.us, r.them); s.ga += r.them - soGoal(full, r.them, r.us); n++;', '; s.ga += r.them; n++;'], // 8 faceoffs and power plays over the games; the shoot-out's goal
+  ["mins = minsOf(b, m), role = pRole(b), cc = firstNum(m.cc) ?? (role === 'G' ? null : 0); if (cc == null || !(mins > 0)) continue;", 'cc = firstNum(m.cc), mins = minsOf(b, m), role = pRole(b); if (cc == null || !(mins > 0)) continue;'],
+  [" ?? (l === 'cc' && ccOn ? 0 : null)", ''],
+  ["const maps = games.map(b => statMap(b.statValues)), TRY = { reavg: 'rec', ruavg: 'car', pavg: 'c/att', rtg: 'c/att', eff: 'c/att', avg: 'punt' };\n        for (const b of games) { let lg = 0; for (const q of b.statValues || []) {\n          if (/%|rating|value|\\+\\/-/i.test(q.label) || /:/.test(String(q.value))) continue;\n          const v = parseStat(q.value); if (!v || q.label === 'era' || q.label === 'pip') continue; // (1.84.45, told C: a pitcher's ERA on a game's row is his season's as it stood)\n          if (q.label === 'lng' && lg++) continue; // (a back's second long is his longest catch, another number)\n          if (q.label === 'p-st') { (att[q.label] ||= []).push(v[0]); continue; } // (pitches and strikes: the pitches)\n          if (!val[q.label]) order.push(q.label);\n          (val[q.label] ||= []).push(v[0]); if (v.length === 2) (att[q.label] ||= []).push(v[1]);\n        } }\n        // (1.84.45, told C) a rate: its low and high over the games he had a try in, its average from what it is a rate of; a column Real leaves out at 0: 0\n        const rate = {}; for (const [l, t] of Object.entries(TRY)) if (val[l]) { const on = maps.filter(m => l in m && (t === 'c/att' ? (parseStat(m[t]) || [])[1] : firstNum(m[t])) > 0).map(m => firstNum(m[l])).filter(v => v != null); if (on.length && (rate[l] = rowsRate(l, maps)) != null) val[l] = on; }\n        if (val.ip) rate.ip = maps.reduce((a, m) => a + (outsOf(m.ip) || 0), 0) / 3 / val.ip.length; // (5.2 is five and two thirds)\n        for (const l of NIL_COLS[sport] || []) if (val[l]) while (val[l].length < games.length) val[l].push(0);", "for (const b of games) for (const q of b.statValues || []) {\n          if (/%|rating|value|\\+\\/-/i.test(q.label) || /:/.test(String(q.value))) continue;\n          const v = parseStat(q.value); if (!v) continue;\n          if (!val[q.label]) order.push(q.label);\n          (val[q.label] ||= []).push(v[0]); if (v.length === 2) (att[q.label] ||= []).push(v[1]);\n        }"],
+  ['(rate[l] ?? avgOf(val[l])', 'avgOf(val[l]'], // 9 a column left out at 0 is a 0; a back's two longs, a pitcher's season ERA
+  ["(nil0.size ? t.statValues.filter(q => !nil0.has(q.label)) : t.statValues).map(q => (/%$/.test(q.label) && q.displayValue === '0/0' ? { ...q, value: '0/0' } : q)))}`);", 'nil0.size ? t.statValues.filter(q => !nil0.has(q.label)) : t.statValues)}`);'],
+  [".filter(q => !((sport === 'ncaaf' && q.label === 'orz%' && !(+q.value > 0)) || (sport === 'ncaam' && q.label === 'pf' && +q.value < 5))).map(q => (sport === 'ncaaf' && /^o[34]d%$/.test(q.label) && +q.value > 100 ? { ...q, value: (+q.value / 100).toFixed(1) } : q))));", '));'], // 5 percentages, yards and shares over the games
+  [" && !(sport === 'tennis' && x.homeTeamScore == null && x.awayTeamScore == null)).sort((a, b) => new Date(b.dateTime) - new Date(a.dateTime)).slice(0, solo ? 10 : 12);", ').sort((a, b) => new Date(b.dateTime) - new Date(a.dateTime)).slice(0, solo ? 10 : 12);'],
+  [" && !(sport === 'tennis' && b.homeTeamScore == null && b.awayTeamScore == null)).slice(0, 10).map(b => (sport === 'golf' ? { ...b, gameResultLabel: '' } : b));", ').slice(0, 10);'], // tennis: a match never played
+  [" && !(sport === 'ufc' && q.label === 'TD Acc')", ''],
+  ['ns ${f2(x.r.tda)} a 15 min', "n tries ${f2(x.r.tda)} a 15 min${x.r.tdacc != null ? `, ${P0(x.r.tdacc)} landed` : ''}"],
+  ['x => x.r.tda;', '(x, y) => { if (x.r.tda == null) return null; const a = x.r.tdacc, b = ok(y) && y.r.tddef != null ? 1 - y.r.tddef : null, m = a != null && b != null ? (a + b) / 2 : a ?? b; return m == null ? null : x.r.tda * m; };'],
+  ['ns at his own', "n tries met with the other's defence"], // UFC: takedowns are landed
+  ["noShots = list => sport === 'golf' && (list || []).some(q => q && q.label === 'gir%' && String(q.value) === 'NaN'), sv = list => { const no = noShots(list); return (list || []).filter(s => s && s.value !== null && s.value !== undefined && s.value !== '' && !(no && /%$|^(davg|fopm|maxd|sg)/.test(s.label))).map(s => `${s.label} ${s.value}`).join(', '); };", "sv = list => (list || []).filter(s => s && s.value !== null && s.value !== undefined && s.value !== '').map(s => `${s.label} ${s.value}`).join(', ');"]]; // golf: no shots kept
+const V18442C = src => putBack(src, NOW18442C, 'part C');
+const V18435 = src => V18435T([V18442A, V18442G, V18442B, V18442C].reduce((s, f) => f(s), src)); // (each part below or above: a const read when it is called)
 /** The system prompt's put-back (item 4). */
 const V1790S = t => String(t).split(G_NEW).join(G_OLD);
 /** (the review's fix round, B-2) The review is handed the reading's JSON whole, the picks' own stamp in it: BETS_V, 9 since "4th Qtr" is the
@@ -162,4 +227,33 @@ const eq13 = (x, y, live) => {
 /** Is this request (its kind, 1.70.12-or-older's JSON text) of a reading made in play? Asked in the order they were sent: from the first in-play
  *  reading on, its check, its picks and its review with it. → a function to call once a request. */
 const liveGate = () => { let live = false; return (k, y) => { if (k === 'reading' && /(?:^|\\n|")# LIVE NOW — /.test(y)) live = true; return live; }; };
-module.exports = { V18435, V18435S, T_RULE, BETS_RE, NUM, MASK, digits, maskLine, sameText, LIVE_RE, eq13, liveGate, V1790, V1790S, V1790U, items13, G_NEW, G_OLD, HR2_NEW, HR_PTS, HR_NOPTS, I1_RE, I3_PTS, I3_NOPTS };
+/* 1.84.45 (B) — what is counted from the play-by-play, each count put right. The owner, Dec 25 2026, asked "You already told me to fix wrong stats. I'm still
+ *  asking because this changes what Claude reads for your picks: can I fix these, and any others the check finds?": "Fix them all". Figures the script
+ *  counts again from Real's rows can't be taken back out of a request's text, so the old counts are put back in the SCRIPT, here alone, as V18435 does:
+ *  each at its one place (it throws where a place isn't there once; an older copy, without any of them, comes back as it is).
+ *   1 a two with its free throw is a two, a long two is a two (threeOf) · points from the line with the and-1's free throw;
+ *   2 every yard gained (gridYd: a touchdown's, a lost fumble's, a college sack's), no run among the catches · 3 a fight's five minutes to each side;
+ *   4 soccer: a goal VAR took off, "Penalty awarded", the 1st half's added time, extra time's shots, a 0-0, a record from the whole season;
+ *   5 a kept summary of the old count (PBP_V) in no reading. What they change, word by word: tests/v225_told_plays_unit.js. */
+const NOW18442B = [["P = sport === 'soccer' ? socStood((j && j.plays) || [], g) : (j && j.plays) || [];", 'P = (j && j.plays) || [];'], // 4
+  ['if (tri) { x.tpm[k]++; x.tpa[k]++; }', 'if (pts === 3) { x.tpm[k]++; x.tpa[k]++; }'], ['if (tri) x.tpa[k]++;', 'if (+p.distance >= 22) x.tpa[k]++;'], // 1
+  ['if (tri) { c[2]++;', 'if (pts === 3 || (!made && +p.distance >= 22)) { c[2]++;'], ['? 0 : tri ? 4 : 2;', '? 0 : pts === 3 || +p.distance >= 22 ? 4 : 2;'],
+  ['(Array.isArray(x.pts) ? Math.max(0, (+x.pts[k] || 0) - 2 * (+x.fgm?.[k] || 0) - (+x.tpm?.[k] || 0)) : +x.ftp?.[k] || 0)', '(+x.ftp?.[k] || 0)'],
+  ['if (foot) { const y = gridYd(p, sport), o = y && sideOf({ teamId: y[0] }); if (o) S[o][y[1]][k] += y[2]; }', // 2
+    "if (foot && Number.isFinite(+p.distance)) { if (t === 'Rush') S[s].ryd[k] += +p.distance; else if (t === 'PassCompleted') S[s].pyd[k] += +p.distance; }"],
+  ["Number.isFinite(+ai.yac) && isPass && (t === 'PassCompleted'", "Number.isFinite(+ai.yac) && (t === 'PassCompleted'"],
+  ["if (t === 'Fight') for (const Y of [x.a, x.h])", 'if (false) for (const Y of [x.a, x.h])'], ["(sport === 'nhl' ? fightMend : x => x)(cacheGet(`pbp2:${sport}:${id}`))", 'cacheGet(`pbp2:${sport}:${id}`)'], // 3
+  ['per = +p.period || 1, mi = Math.max(0, Math.min(per === 1 ? 44.99 : 89,', 'per = 1, mi = Math.max(0, Math.min(89,'], // 4
+  ['(/penalt/i.test(type) && !/award/i.test(type))', '/penalt/i.test(type)'],
+  ["filter(g => sg0(g) || (g.us + g.them === 0 && boxReal(g.full?.gameBoxScore?.teamBoxScores)))", 'filter(g => sg0(g))'],
+  ['whole = sch.length >= gs.length;', 'whole = false;'],
+  ['const PBP_V = { soccer: 2, nhl: 1, nfl: 2, ncaaf: 2, nba: 1, wnba: 1, ncaam: 1, ncaaw: 1 };', 'const PBP_V = { soccer: 1, nhl: 1, nfl: 1, ncaaf: 1 };'], // 5
+  ["if (c && (!old || thinHold(c))) { if (!old || sport === 'nhl') pbp[id] = c; }", 'if (c && (!old || thinHold(c))) { pbp[id] = c; }'],
+  ["{ if (stale[id]) { if (sport === 'nhl') pbp[id] = stale[id]; if (gotP[i]) { cachePut(", '{ if (stale[id]) { pbp[id] = stale[id]; if (gotP[i]) { cachePut('],
+  ["if (v && v.st && (sport !== 'soccer' || pbpV(v) >= PBP_V.soccer))", 'if (v && v.st)'], ['if (test(v) && pbpV(v) >= pv)', 'if (test(v))']];
+const V18442B = src => {
+  const has = NOW18442B.map(([a]) => src.split(a).length - 1); if (!has.some(n => n)) return src;
+  if (has.some(n => n !== 1)) throw new Error(`_v1790.js: the play-by-play's counts are not each there once: ${has.join(', ')}`);
+  return NOW18442B.reduce((s, [a, b]) => s.replace(a, () => b), src);
+};
+module.exports = { V18435, V18435T, V18442A, V18442G, V18442B, V18442C, V18435S, T_RULE, BETS_RE, NUM, MASK, digits, maskLine, sameText, LIVE_RE, eq13, liveGate, V1790, V1790S, V1790U, items13, G_NEW, G_OLD, HR2_NEW, HR_PTS, HR_NOPTS, I1_RE, I3_PTS, I3_NOPTS };
