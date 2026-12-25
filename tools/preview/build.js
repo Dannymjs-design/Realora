@@ -214,6 +214,15 @@ V('sx-now-1q', 'sxnow', '🔍 (1.84.6) The same with the 1st quarter picked, in 
 V('sx-now-4q', 'sxnow', '🔍 (1.84.6) …and the 4th, not begun: a dotted empty place with "to come" in it.', true);
 V('sx-now-h2h', 'sxnow', '🔍 (1.84.6) …and only the games against tonight\'s opponent: tonight\'s bar beside them.', true);
 V('sx-now-total', 'sxnow', '🔍 (1.84.6) A side\'s game total while it plays, the game not open on Real.', true);
+V('sx-proj-pra', 'sxproj', '🔍 (1.84.11) Points, rebounds and assists while their game is on: what is there now (blue) and beside it where it is on track to end (dashed), both in their parts.', true);
+V('sx-proj-pra20', 'sxproj', '🔍 (1.84.11) The same over twenty games: on his phone one bar, the rest of the way dashed over it.', true);
+V('sx-proj-tap', 'sxproj', '🔍 (1.84.11) …with tonight\'s bars tapped: both numbers with their parts.', true);
+V('sx-proj-1q', 'sxproj', '🔍 (1.84.11) Points in the 1st quarter while it is played.', true);
+V('sx-proj-4q', 'sxproj', '🔍 (1.84.11) …and in the 4th, still to come: its place, and the projected bar beside it.', true);
+V('sx-proj-total', 'sxproj', '🔍 (1.84.11) A side\'s game total: both sides so far, and where it is on track to end.', true);
+V('sx-proj-pre', 'sxproj', '🔍 (1.84.11) Before the start: the projection\'s own bar, in its parts.', true);
+V('sx-proj-pass', 'sxproj', '🔍 (1.84.11) A passer\'s yards in the 1st quarter while it is played.', true);
+V('sx-proj-passfull', 'sxproj', '🔍 (1.84.11) …and in the whole game, passing and rushing together.', true);
 V('sx-saved', 'sxm', '🔍 (1.77.0) The first page with pages saved by the star: tonight\'s first.', true);
 V('sx-saved-page', 'sxm', '🔍 (1.77.0) A saved page opened again: the star says Saved.', true);
 V('sx-saved-pics', 'sxm', '🔍 (1.77.0) A saved Pictures page opened again, its chip with it: the head of that page, star and all.', true);
@@ -918,6 +927,26 @@ async function sxnowScenario(B, device) {
   } finally { await S.close(); }
   return S;
 }
+/** (1.84.11) Tonight's two bars at the right end: an NBA player and side whose game is in the 3rd, a passer's in the 1st quarter, and a player whose game hasn't begun. */
+async function sxprojScenario(B, device) {
+  const T = FX.TEAMS, nba = FX.makeGame({ sport: 'nba', id: 880431, away: T.nba[0], home: T.nba[1], T0: Math.round(Date.now() / MIN) * MIN - 85 * MIN, deep: true }), nfl = FX.makeGame({ sport: 'nfl', id: 880434, away: T.nfl[0], home: T.nfl[1], T0: Math.round(Date.now() / MIN) * MIN - 25 * MIN, deep: true, live: { period: 1, min: 6, sec: 20, a: 7, h: 3 } }), nba2 = FX.makeGame({ sport: 'nba', id: 880435, away: T.nba[2], home: T.nba[3], T0: Math.round(Date.now() / MIN) * MIN - 15 * MIN, deep: true, live: { period: 1, min: 4, sec: 40, a: 17, h: 21 } }), nhl = FX.makeGame({ sport: 'nhl', id: 880432, away: T.nhl[0], home: T.nhl[1], T0, deep: true }), at = Date.now() - 3600e3; nba.phase = 'live'; nba.nowPlays = 1; nfl.phase = nba2.phase = 'live';
+  const pl = (g, pos, i = 0) => { const p = g.players.filter(x => x.teamId === g.h.id && x.position === pos)[i]; return { k: 'p', sp: g.sport, id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: g.h.key, tid: String(g.h.id), at }; }, side = g => ({ k: 't', sp: g.sport, id: String(g.h.id), n: g.h.name, key: g.h.key, tid: String(g.h.id), at }), who = { p: pl(nba, 'G'), t: side(nba), q: pl(nfl, 'QB'), h: pl(nhl, 'C'), e: pl(nba2, 'G') };
+  const S = await H.session(B, { device, games: [nba, nfl, nba2, nhl], store: { settings: { ...SETTINGS, auto: false }, sxRecent: Object.values(who), exSeen: { agree: at, sx: at } } });
+  const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || ''), steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 1500; }, ms, 300); };
+  const go = async sel => { if (!(await H.click(S.page, sel))) console.log(`   (tonight's two: ${sel} not found)`); await H.sleep(250); await steady(); }, open = async w => { await toSearch(S); await steady(); if (!(await H.clickText(S.page, '[data-act="sxPick"]', w.k === 't' ? new RegExp(`^\\W*${w.key}\\b|${w.n}`) : new RegExp(w.n)))) console.log(`   (tonight's two: no recent lookup ${w.n})`); await H.sleep(300); await steady(); };
+  const list = async (k, v) => { if (!(await H.inRoot(S.page, (r, [k, v]) => { const e = r.querySelector(`select[data-sxf="${k}"]`); if (!e || ![...e.options].some(o => o.value === v)) return false; e.value = v; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); return true; }, [k, v]))) console.log(`   (tonight's two: no ${k} ${v})`); await H.sleep(300); await steady(); }, w = n => wanted(n, device);
+  const tap = async () => { await H.inRoot(S.page, r => { const e = r.querySelector('[data-sxp="ch"] .hit[data-g="~"]'); if (e) e.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); }); await H.sleep(300); await steady(); };
+  try {
+    await S.open(nhl, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S);
+    if (['pra', 'pra20', 'tap', '4q'].some(x => w(`sx-proj-${x}`))) { await open(who.p); await go('[data-act="sxStat"][data-v="pra"]'); if (w('sx-proj-pra')) await capture(S, 'sx-proj-pra', { wait: 900 }); if (w('sx-proj-tap')) { await tap(); await capture(S, 'sx-proj-tap', { wait: 500, ...(device === 'phone' ? {} : { scroll: /^Last 10/ }) }); await go('[data-act="sxBar"][data-g=""]'); } if (w('sx-proj-pra20')) { await go('[data-act="sxWin"][data-v="l20"]'); await capture(S, 'sx-proj-pra20', { wait: 900 }); await go('[data-act="sxWin"][data-v="l10"]'); }
+      await go('[data-act="sxStat"][data-v="pts"]'); if (w('sx-proj-4q')) { await list('part', 'q4'); await capture(S, 'sx-proj-4q', { wait: 900 }); } await list('part', 'full'); }
+    if (w('sx-proj-1q')) { await open(who.e); await go('[data-act="sxStat"][data-v="pts"]'); await list('part', 'q1'); await capture(S, 'sx-proj-1q', { wait: 1500 }); await list('part', 'full'); }
+    if (w('sx-proj-pass') || w('sx-proj-passfull')) { await open(who.q); if (w('sx-proj-pass')) { await list('part', 'q1'); await capture(S, 'sx-proj-pass', { wait: 1500 }); await list('part', 'full'); } if (w('sx-proj-passfull')) { await go('[data-act="sxStat"][data-v="pry"]'); await capture(S, 'sx-proj-passfull', { wait: 900 }); } }
+    if (w('sx-proj-pre')) { await open(who.h); await go('[data-act="sxStat"][data-v="pts"]'); await capture(S, 'sx-proj-pre', { wait: 900 }); }
+    if (w('sx-proj-total')) { await S.open(nba, 0); await H.sleep(2500); await unfold(S); await open(who.t); await go('[data-act="sxScope"][data-v="both"]'); await go('[data-act="sxStat"][data-v="tot"]'); await capture(S, 'sx-proj-total', { wait: 900 }); }
+  } finally { await S.close(); }
+  return S;
+}
 /** (1.77.0) The stat explorer's four: six sides and six players in the recent lookups, the sides' games made with `clash: true` (fixtures.js), a page or two of each. Nothing read by Claude. */
 async function sxmScenario(B, device) {
   const T = FX.TEAMS, mk = (sport, id) => FX.makeGame({ sport, id, away: T[sport][0], home: T[sport][1], T0, deep: true, clash: true }), G = { nba: mk('nba', 880411), nhl: mk('nhl', 880412), soccer: mk('soccer', 880413), nfl: mk('nfl', 880414), ncaam: mk('ncaam', 880415) }, at = Date.now() - 3600e3, X = FX.SOLO;
@@ -1161,6 +1190,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('sxq', device)) jobs.push([`the stat explorer's Pictures page (${device})`, () => sxqScenario(B, device)]); // (1.77.0)
     if (scenWanted('sxsum', device)) jobs.push([`the stat explorer's sums in their parts (${device})`, () => sxsumScenario(B, device)]); // (1.78.0)
     if (scenWanted('sxa', device)) jobs.push([`the stat explorer's moments, whole games, mouse and pictures (${device})`, () => sxaScenario(B, device)]); // (1.78.0)
+    if (scenWanted('sxproj', device)) jobs.push([`the stat explorer, tonight's two bars (${device})`, () => sxprojScenario(B, device)]); // (1.84.11)
     if (scenWanted('sxnow', device)) jobs.push([`the stat explorer, their game on (${device})`, () => sxnowScenario(B, device)]); // (1.84.6)
     if (scenWanted('sxm', device)) jobs.push([`the stat explorer's old lines, star, changes and clash (${device})`, () => sxmScenario(B, device)]); // (1.77.0)
   }
