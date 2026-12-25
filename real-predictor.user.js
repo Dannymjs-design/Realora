@@ -51309,7 +51309,7 @@ Answer with the JSON object described by the response format.`;
     let b = null; if (m.own && !f.miss && sxOk(f.conf)) b = { c: Math.round(+f.conf), side: f.side === 'u' ? 'u' : 'o', line: sxOk(f.line) ? +f.line : null, card: 1 }; else if (!cut && !m.lh && !m.plain) { let R = null; try { R = sxRdLine(sel, q); } catch { R = null; } if (R && R.conf != null) b = { c: Math.round(+R.conf), side: R.side === 'u' ? 'u' : 'o', line: R.line }; }
     if (b) b.hit = (bin || (b.line != null && line != null && Math.abs(b.line - line) < 1e-9)) && (m.kind === 'spread' || b.side === m.side);
     const src = j.pjSrc || 'reading', on = j.pl != null || (T ? T.s === 'on' : sxEOn(sel, tid)), C = b && b.card ? m.now : null, now = C && !C.done && C.p != null ? C.p : null, P = (v, live) => sxEOf(sel, st, { v, src, ...(live != null ? { live } : {}) }, line, b ? { line: b.line, side: b.side, conf: b.c } : null), L = c => (c >= 55 ? 'o' : c <= 45 ? 'u' : '');
-    let a = null; const was = j.pv != null ? j.pv : null, by = was != null ? src : '';
+    let a = null; const was0 = j.pv != null ? j.pv : null, wasE = was0 != null && !bin && sxNbOk(m.sp, st) ? ask(0) : null, was = wasE && sxOk(wasE.v0) ? wasE.v0 : was0, by = was0 != null ? src : ''; /* (1.88.0: what had been projected of a part that is over too: its share of the whole, as it stood before the game) */
     if (T && T.off === 'out') a = { k: 'no', why: 'out', v: null, lean: '', by: '' }; // (1.84.12)
     else if (T && T.s === 'done' && sxOk(T.v)) a = { k: T.fin ? 'end' : 'over', v: +T.v, was, by };
     else if (j.po != null) a = { k: 'over', v: j.po, was, by };
