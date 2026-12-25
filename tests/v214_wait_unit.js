@@ -48,9 +48,11 @@ part('[1] a wait is a condition with its chance', () => {
   check('…and the next goal\'s minute with its chance: "The next goal is 1 in 2 by 46\'" — no "due", no "wait for the line", no long dash in the rows', /The next goal is 1 in 2 by \d+'\./.test(a.list) && !/due|wait for the|—/.test(a.list + a.strip + a.tile), a.list.slice(0, 400));
   const w = W0(S, 'soccer', 7)[0];
   check('…kept in this browser: the line, the score, the minute and its chance when named', !!w && w.L === 2.5 && w.sc === '0-0' && w.m > 20 && w.o >= 25 && w.o <= 95 && w.s === 0, w);
-  // the chance is the panel's own: no goal from now to the end over no goal from that minute to the end (Under goals so far + 0.5, at both)
-  if (w) { const row = L => ({ market: 'Total Goals', pick: `Under ${L}`, team: 'game', counts: 'score', confidence: 50 }), p = g => S.X.trackPick(row(0.5), false, rec, g, null).p, o = p(S.at.soccer(20, 0, 0)) / p(S.at.soccer(w.m, 0, 0));
-    check('…its chance is Under 0.5 now over Under 0.5 at that minute, by the reading\'s numbers', Math.abs(o * 100 - w.o) <= 1.6, { o, said: w.o });
+  // the chance is the panel's own: no goal at the goals it expects between now and that minute. (Not the price of "no more goals" now over the same
+  //  price then: that price is wider than plain chance early on and narrows as time runs, so it said 56 in 100 where 52 came, 108 finished matches.)
+  if (w) { const row = L => ({ market: 'Total Goals', pick: `Under ${L}`, team: 'game', counts: 'score', confidence: 50 }), B = g => { S.X.cur.game = g; const b = S.X.liveBase(rec, g); return b.ra + b.rh; }, e = B(S.at.soccer(20, 0, 0)) - B(S.at.soccer(w.m, 0, 0)), o = Math.exp(-e),
+      p = g => S.X.trackPick(row(0.5), false, rec, g, null).p, old = p(S.at.soccer(20, 0, 0)) / p(S.at.soccer(w.m, 0, 0));
+    check('…its chance is no goal at the goals the reading\'s numbers expect between now and that minute, not one price over another', Math.abs(o * 100 - w.o) <= 1 && Math.abs(old * 100 - w.o) > 1.5, { o, said: w.o, old });
     const q = m => S.X.trackPick(row(2.5), false, rec, S.at.soccer(m, 0, 0), null).p; check('…and that minute is the first at which the line is at 85%: a few minutes before it is not', q(w.m) >= 0.84 && q(w.m - 4) < 0.85, [q(w.m - 4), q(w.m)]); }
   const N = tab(), rn = N.pre('nhl', { away: 3, home: 3 }, [N.tp('Total Goals', 'Under 6.5', 'game', 66)]), b = N.draw(N.at.nhl(25, 1, 1), rn);
   check('hockey, 5 minutes into the 2nd, 1-1: the minute is Real\'s own clock — "if no goal by 3:30 left in the 2nd"', new RegExp(`If there is no goal by (\\d+:\\d\\d left in the (2nd|3rd)|the end of the 2nd) ${ODD}, Under 6\\.5 is about 85%\\.`).test(b.list) && /if no goal by (\d+:\d\d left in the|the end of the)/.test(b.tile), [b.list.slice(0, 400), b.tile]);

@@ -36347,7 +36347,7 @@ Answer with the JSON object described by the response format.`;
    *  • WHAT (waitFind): the game's total, an Under still under the totals bar, in play. The minute is the first at which the SAME line at the SAME
    *    score is at the bar by the tracker (trackPick on the game as it would stand: scalpPlan's made-up game). Its chance: no goal from now to the
    *    end of regulation, over no goal from that minute to the end: hockey's from the walk's own joint (liveBase's J, the cell with no goal added;
-   *    never "Under now + 0.5", which a level score's overtime would lose), soccer's the chance of Under (goals so far + 0.5).
+   *    never "Under now + 0.5", which a level score's overtime would lose), soccer's no goal at the goals the tracker expects over that stretch.
    *  • MEASURED on 367 finished hockey games by those rules: said 47, came 46 in 100 (18 / 17, 36 / 36, 62 / 62, 87 / 84), after 6.6 minutes; the
    *    line then said 85 came in 88. A line at 75 to 84 now: said 75, came 74, after 3.1 minutes. So a total at 75 to 84% that has such a minute waits
    *    here, not under "About 4 in 5".
@@ -36384,7 +36384,7 @@ Answer with the JSON object described by the response format.`;
   const waitAt = (f, g = cur.game, sp = cur.sport) => ({ ...g, madeUp: true, status: 'inprogress', isClosed: false, gameEndDateTime: null, closedAt: null, kickoff: false, fracKnown: Math.max(0.0005, f), period: Math.min(REG_PERIODS[sp], 1 + Math.floor((1 - f) * REG_PERIODS[sp] + 1e-9)), ...(sp === 'nhl' ? { stw: 1 } : {}) });
   /** The chance of the game's Under L at a game, as its tile prices it (0–100), and of no more goal in regulation (0–1). */
   const waitPc = (rec, L, g) => { try { const st = trackPick(waitRow(L), false, rec, g, cur.liveBox); return !st ? null : st.done ? (st.done === 'won' ? 100 : 0) : ladPct(st); } catch { return null; } };
-  const waitNone = (rec, g, sp = cur.sport) => { try { if (sp === 'nhl') { const J = liveBase(rec, g)?.J, x = J && J.find(q => q[0] === 0 && q[1] === 0); return x ? +x[2] : null; } const st = trackPick(waitRow(waitSum(waitScore(g)) + 0.5), false, rec, g, cur.liveBox); return st && !st.done && Number.isFinite(st.p) ? st.p : null; } catch { return null; } };
+  const waitNone = (rec, g, sp = cur.sport) => { try { if (sp === 'nhl') { const J = liveBase(rec, g)?.J, x = J && J.find(q => q[0] === 0 && q[1] === 0); return x ? +x[2] : null; } const B = liveBase(rec, g), r = B ? B.ra + B.rh : NaN; return r >= 0 ? Math.exp(-r) : null; } catch { return null; } }; // (soccer: no goal at the goals the tracker itself expects. The price of "no more goals" is wider than that early on and narrows as time runs: over the same price at a later minute it said 56 where 52 came, 108 matches)
   /** The moments a wait may end at, the next first: soccer by Real's minute, hockey by half minutes → [{ txt, h, m | x, f }]. */
   function waitGrid(g, sp) {
     const out = [];
