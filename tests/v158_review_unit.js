@@ -147,8 +147,8 @@ async function tab(store, o = {}) {
     const store = { settings: { minConf: 60, alerts: true }, 'pred:soccer:1': rec }, S = load(['mbToggle', 'mbTick', 'tagBets', 'cur', 'settingsHtml'], store, { doc: { hidden: false, title: '', hasFocus: () => false } });
     S.tagBets(rec.pred, AL, 'soccer'); const pre = copy(rec);
     Object.assign(S.cur, { key: 'soccer:1', sport: 'soccer', phase: 'done', preds: { pre, live: null, half: null, live2: null }, data: pre, game: g('Scheduled', 0, 0, 0, 0), liveBox: [] });
-    S.mbToggle(pre.at, 'T1'); S.cur.game = g('inprogress', 1, 20, 1, 1); S.mbTick(); // 1-1 after 20': your Under 2.5 is well under an even chance
-    check('…and so is "one of your bets is slipping"', sent.length === 1 && /slipping/.test(sent[0]) && store['mine:soccer:1'].l[0].sl === 1, sent);
+    S.mbToggle(pre.at, 'T1'); S.cur.game = g('inprogress', 1, 20, 1, 1); S.mbTick(); const s0 = sent.length; S.cur.game = g('inprogress', 1, 22, 1, 1); S.mbTick(); // 1-1 after 20': your Under 2.5 is well under an even chance — (1.86.0, R-085, his "Fewer false alarms", Dec 24 2026) told once it has been so for a minute of play, not at the first look
+    check('…and so is "one of your bets is slipping" — once it has lasted a minute of play (1.86.0)', s0 === 0 && sent.length === 1 && /slipping/.test(sent[0]) && store['mine:soccer:1'].l[0].sl === 1, sent);
     const txt = strip(S.settingsHtml());
     check('⚙ says which alerts need Real\'s tab still showing in its window (a slipping bet, late news)', /Desktop alerts[^.]*its window is not the one you are in[^.]*\.[^.]*still the one showing in its window[^.]*: also when a bet of yours falls under an even chance, and when late news/.test(txt), (/Desktop alerts.{0,300}/.exec(txt) || [''])[0]);
   });
