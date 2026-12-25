@@ -66,7 +66,7 @@ const counted = (o = {}) => { const reads = {}; const st = new Proxy(o, { get(t,
     const sum = i => ({ a: 1 + (i % 20), h: 21 + (i % 9), t: new Date(t0 - i * 864e5).toISOString(), lab: ['1st', '2nd', '3rd', '4th'], cum: [0, 4, 8, 12, 16].map(k => tl(i)[k]), fin: tl(i)[16], tl: tl(i), fv: 1 });
     const o = { settings: { minConf: 60 } }, idx = [];
     for (let i = 0; i < 300; i++) { const k = `flow2:nba:${5000 + i}`, s = JSON.stringify(sum(i)); o[k] = s; idx.push([k, s.length]); }
-    for (let i = 0; i < 40; i++) { const k = `pbp2:soccer:${8000 + i}`, s = JSON.stringify({ st: [[0, 0, 0]], S: 1, run: { a: i % 3 } }); o[k] = s; idx.push([k, s.length]); }
+    for (let i = 0; i < 40; i++) { const k = `pbp2:soccer:${8000 + i}`, s = JSON.stringify({ pv: 2, st: [[0, 0, 0]], S: 1, run: { a: i % 3 } }); /* (1.84.45: soccer's pool takes its summaries of version 2 alone) */ o[k] = s; idx.push([k, s.length]); }
     o.flowidx2 = JSON.stringify(idx);
     const C = counted(o);
     const S = load(['flowPool', 'pbpPool', 'cachePut', 'cacheFlush', ...(has('poolPairs') ? ['poolPairs', 'POOL_MS'] : [])], C.st, { file: FILE });

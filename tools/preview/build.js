@@ -137,6 +137,9 @@ V('sx-both', 'sxb', '🔍 (1.84.35) A player with 14 games this season: the page
 V('sx-both-early', 'sxb', '🔍 (1.84.35) The same page while last season\'s list is still on its way: this season\'s bars, every tile in its place.', true);
 V('sx-both-h2h', 'sxb', '🔍 (1.84.35) The H2H tile tapped: the meetings played.', true);
 V('sx-both-few', 'sxb', '🔍 (1.84.35) Four games into a season: L5 and L10 filled from last season.', true);
+V('sx-old-in', 'sxold', '🔍 (1.84.46) H2H tapped: a player who is what he was two seasons back — the meetings of three seasons.');
+V('sx-old-out', 'sxold', '🔍 (1.84.46) The same tile of a player who had a third of the points then: that season isn\'t counted, and "What these mean" says why.');
+V('sx-old-season', 'sxold', '🔍 (1.84.46) Fourteen games this season and a last season of a third of the points: the page stays on this season.', true);
 V('sx-nfl-wr', 'sxs', '🔍 A receiver opened from his receiving-yards card (NFL): his own position\'s stats, the touchdown among the first.', true);
 V('sx-nfl-4q-late', 'sxs', '🔍 (1.72.0) An NFL side\'s 4th quarter by the clock: its last 7:30, and the games without Real\'s score at that moment.', true);
 V('sx-nfl-k', 'sxs', '🔍 A kicker (NFL): field goals, extra points, kicking points, his longest.', true);
@@ -801,6 +804,17 @@ async function sxbScenario(B, device) {
   } finally { await S.close(); }
   return S;
 }
+/** (1.84.46) An older season counted, and one left out: three players from the recent lookups, their season before last (fixtures.js' old) as this one, or a third of it (rise). Nothing read by Claude. */
+async function sxoldScenario(B, device) {
+  const T = FX.TEAMS.nba, at = Date.now() - 3600e3, mk = (id, o, i, up) => { const g = FX.makeGame({ sport: 'nba', id, away: T[o.x], home: T[o.x + 1], T0, deep: true, old: true, short: o.short }), p = g.players.filter(x => x.teamId === g.a.id)[i]; g.who = p; if (up) { g.rise = p.id; g.riseY = up; } return g; }, G = [mk(880471, { x: 0, short: 21 }, 2), mk(880472, { x: 2, short: 21 }, 1, 2024), mk(880473, { x: 4, short: 14 }, 1, 2025)];
+  const who = g => ({ k: 'p', sp: 'nba', id: String(g.who.id), n: `${g.who.firstName} ${g.who.lastName}`, key: g.a.key, tid: String(g.a.id), at }), S = await H.session(B, { device, games: G, store: { settings: { ...SETTINGS, auto: false }, sxRecent: G.map(who), exSeen: { agree: Date.now() - 2 * 3600e3 } } });
+  const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || ''), steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
+  try {
+    S.latency = 300; await S.open(G[0], 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S);
+    for (const [v, g] of [['sx-old-in', G[0]], ['sx-old-out', G[1]], ['sx-old-season', G[2]]]) { if (!wanted(v, device)) continue; await toSearch(S); await steady(); if (!(await pickName(S, new RegExp(who(g).n)))) console.log(`   (older seasons: no recent lookup ${who(g).n})`); await H.sleep(300); await steady(); if (v !== 'sx-old-season') { await H.click(S.page, '[data-act="sxWin"][data-v="h2h"]'); await H.sleep(300); await steady(); } await capture(S, v, { wait: 900 }); }
+  } finally { await S.close(); }
+  return S;
+}
 /** (1.71.3) The stat explorer in the other sports: a made-up NFL game read, its receiver opened from his receiving-yards card, its kicker and three
  *  who play alone (a golfer, a fighter, a tennis player — fixtures.js's SOLO) from the recent lookups, which this session starts with. The bar
  *  is 55% here: the stand-in says a receiver's yards at about 58%. */
@@ -1245,6 +1259,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('icn', device)) jobs.push([`the folded panel's button (${device})`, () => icnScenario(B, device)]); // (1.81.0)
     if (scenWanted('mpick', device)) jobs.push([`the picker's free look (${device})`, () => mpickScenario(B, device)]);
     if (scenWanted('sx', device)) jobs.push([`the stat explorer (${device})`, () => sxScenario(B, device)]);
+    if (scenWanted('sxold', device)) jobs.push([`the stat explorer, older seasons (${device})`, () => sxoldScenario(B, device)]); // (1.84.46)
     if (scenWanted('sxb', device)) jobs.push([`the stat explorer, both seasons by itself (${device})`, () => sxbScenario(B, device)]); // (1.84.35)
     if (scenWanted('sxs', device)) jobs.push([`the stat explorer, other sports (${device})`, () => sxsScenario(B, device)]); // (1.71.3)
     if (scenWanted('sxp', device)) jobs.push([`the stat explorer's Stats page (${device})`, () => sxpScenario(B, device)]); // (1.75.0)
