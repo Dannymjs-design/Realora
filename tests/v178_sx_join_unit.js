@@ -37,7 +37,7 @@ const pts = r => +r.statValues.find(v => v.label === 'pts').value, rec = (L, x) 
 
 (async () => {
   let hover = true; globalThis.matchMedia = q => ({ matches: /hover/.test(q) ? hover : false });
-  const ME = man('nba', 'F'), A = rows(ME, 2026), B = rows(ME, 2025), LN = 14.5, OPP = G.nba.h.key, w = await world(); if (w.S.setPhone) w.S.setPhone(false); const S = w.S, tap = r => w.act('sxWh', { v: (/data-act="sxWh" data-v="([^"]*)"/.exec(r.h) || [])[1] || '1' }), yy = r => { const d = new Date(r.dateTime || r.game?.dateTime || 0); return `/${String(d.getUTCFullYear()).slice(-2)}`; };
+  const ME = man('nba', 'G', 1) /* (1.84.NEXT: a player whose two seasons are alike: the forward's last season isn't counted any more) */, A = rows(ME, 2026), B = rows(ME, 2025), LN = 8.5, OPP = G.nba.h.key, w = await world(); if (w.S.setPhone) w.S.setPhone(false); const S = w.S, tap = r => w.act('sxWh', { v: (/data-act="sxWh" data-v="([^"]*)"/.exec(r.h) || [])[1] || '1' }), yy = r => { const d = new Date(r.dateTime || r.game?.dateTime || 0); return `/${String(d.getUTCFullYear()).slice(-2)}`; };
   let r = await w.open(ME, { stat: 'pts', line: LN }); r = await w.act('sxWin', { v: 'h2h' }); const all = [...A, ...B], over = all.filter(x => pts(x) > LN).length;
   await T('0 (guard) one opponent, no season named: the chart is of two seasons', () => [new Set(r.m.games.map(g => g.sea)).size === 2 && r.m.games.length === 4, r.m.games.map(g => [g.sea, g.v])]);
 
