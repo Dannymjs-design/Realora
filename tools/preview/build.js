@@ -473,7 +473,7 @@ async function fndScenario(B, device) {
   try {
     S.latency = 200; await S.open(nba, 0); await H.until(async () => !!S.store['pred:nba:880421'], 90000); await waitIdle(S); await H.sleep(1200);
     const P = nba.players.filter(p => p.teamId === T.nba[1].id), last = p => p.lastName.toLowerCase(), a = P[1], b = P[0];
-    await toSearch(S); await steady(); await go('[data-act="sxTn"]');
+    await toSearch(S); await steady();
     for (const [s, star] of [[`${last(a)} 3s`, 1], [`${last(b)} pts`, 1], [`${last(P[2])} reb`, 1], ['lakeport under 224.5', 1], [`${last(P[3])} ast`, 0]]) { await type(s); await go('[data-act="sxPick"][data-i="0"]'); if (star) { await go('[data-act="sxSvT"]'); await go('[data-act="sxSvP"]'); } await go('[data-act="sxClose"]'); await go('[data-act="sxFx"]'); }
     await H.inRoot(S.page, r => { const e = r.querySelector('[data-sx]'); e.blur(); return true; }); await capture(S, 'find-empty', { wait: 800 });
     for (const [n, s] of [['find-typing', `${last(a)} 3s vs riv`], ['find-team', 'lakeport under 224.5'], ['find-part', `${last(b).slice(0, -2)}${last(b).slice(-1)} o24.5 1h home qqq`], ['find-game', 'riv vs lkp u220.5'], ['find-left', `${last(b)} double double 24.5 vs lkp`], ['find-none', 'qellimar'], ['find-near', `${b.firstName.toLowerCase()} ${last(b).slice(0, -2)}yn`], ['find-real', 'barlow'], ['find-league', 'nba players']]) { if (!wanted(n, device)) continue; await type(s); await H.until(async () => { const t = await sxText(); return t && !/Searching Real/.test(t); }, 30000, 200); await capture(S, n, { wait: 500 }); }
