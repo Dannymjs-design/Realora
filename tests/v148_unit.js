@@ -40,7 +40,7 @@ function screen(X, sport, rec, fLeft = null) {
   if (fLeft == null) {
     game = { id: 7, sport, status: 'inprogress', isClosed: false, awayTeamId: 1, homeTeamId: 2, awayTeam: { id: 1, key: f.A }, homeTeam: { id: 2, key: f.H }, seasonType: 'regular', awayTeamScore: 0, homeTeamScore: 0, dateTime: new Date(Date.now() - 30e3).toISOString(), ...GAME[sport] };
     const zero = pl => ({ player: { displayName: pl.player }, teamId: f.names.a.includes(pl.team) ? 1 : 2, statValues: pl.stats.filter(s => s.stat !== 'min' && s.stat !== 'ip').map(s => ({ label: s.stat, value: s.stat === '3fg' ? '0/0' : '0' })).concat([{ label: 'min', value: '0' }]) });
-    box = rec.pred.player_projections.map(zero); tb = [{ teamId: 1, statValues: [] }, { teamId: 2, statValues: [] }]; per = [];
+    box = rec.pred.player_projections.map(zero); const z0 = sport === 'nba' ? ['reb', 'ast', 'to', 'stl', 'blk'].map(label => ({ label, value: '0' })).concat([{ label: '3fg', value: '0/0' }, { label: 'fts', value: '0/0' }]) : []; tb = [{ teamId: 1, statValues: z0 }, { teamId: 2, statValues: z0 }] /* (a side's counts at 0 too: since R-065 the demon of this reading holds two of them) */; per = [];
   } else {
     const m = moment(f, fLeft); game = { ...m.game, dateTime: new Date(Date.now() - 3600e3).toISOString() }; box = m.box; tb = m.tb; per = m.per;
   }
@@ -180,10 +180,10 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
       const X = load(NAMES, mkStore()), { rec } = preOf(X, 'nba'); screen(X, 'nba', rec, 0.375);
       // (1.69.0 (a): the fixture's box rows carry a display name only, which findBox could not read before 1.69.0 — the leg priced at 0 was
       //  a player "not in the box". Now the box is read, the long shot is made real: the first prop leg's player has nothing yet in the 3rd.)
-      { let pl = null; for (const ref of refsOf(rec.sgp.demon[0])) { const z = X.sgpRow(rec, ref); if (z && z[1]) { pl = z[0].player; break; } }
-        X.cur.liveBox = X.cur.liveBox.map(b => (b.player?.displayName === pl ? { ...b, statValues: b.statValues.map(v => (v.label === 'min' ? v : { ...v, value: v.label === '3fg' ? '0/0' : '0' })) } : b)); X.cur.boxAt = Date.now() + 5; }
-      const h = String(X.predHtml()), dc = cards(h).find(c => /class="fire"/.test(c)) || '';
-      const nw = X.sgpNow(rec, rec.sgp.demon[0]);
+      { const pl = new Set(); for (const d of rec.sgp.demon) for (const ref of refsOf(d)) { const z = X.sgpRow(rec, ref); if (z && z[1]) { pl.add(z[0].player); break; } } // (of each of its demons: since R-065 it has two, and the page shows the likelier)
+        X.cur.liveBox = X.cur.liveBox.map(b => (pl.has(b.player?.displayName) ? { ...b, statValues: b.statValues.map(v => (v.label === 'min' ? v : { ...v, value: v.label === '3fg' ? '0/0' : '0' })) } : b)); X.cur.boxAt = Date.now() + 5; }
+      const h = String(X.predHtml()), dc = cards(h).find(c => /class="fire"/.test(c) && /under 1%/.test(strip(c))) || cards(h).find(c => /class="fire"/.test(c)) || ''; // (the reading's demons can be two)
+      const nw = X.sgpNow(rec, rec.sgp.demon.find(d => new RegExp(`read at ${Math.round(d.c)}%`).test(headOf(dc))) || rec.sgp.demon[0]);
       check('a long shot still alive is "under 1%", never "0%" — the combo and each leg (only a leg lost makes it 0), no "about 1 in 10000" beside it', !!nw && nw.c > 0 && !nw.legs.some(l => l.p === 0) && /under 1%/.test(strip(dc)) && !/\b0% now|1 in 10000/.test(strip(dc)) && !/>0%</.test(dc), { c: nw && nw.c, head: headOf(dc) });
     }
   }

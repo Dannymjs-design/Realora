@@ -18,6 +18,26 @@ const HR_OLD = sport => (sport === 'ncaam' ? HR_PTS : HR_NOPTS); // (1.70.12's c
 const I1_RE = / — this margin holds the league's home edge, [^,()]+? (?:[+−-]?\d+(?:\.\d+)?|#), which the Before tip points leave out/g;
 const I3_RE = /\. These team totals (?:already hold|do not hold) the league's home edge\./g;
 const I3_PTS = ". These team totals already hold the league's home edge.", I3_NOPTS = ". These team totals do not hold the league's home edge.";
+/* 1.84.39 — three more, each the owner's. Asked "Can I fix the outdated numbers and the old rule Claude is still told?" (named to him: how much totals
+ *  usually miss by before a game, the likely-range rule for totals he dropped, the spread chance on deep readings), he said, Dec 25 2026: "Fix them".
+ *   1 the width — SCORING MODEL's "Before tip" typical miss and its middle half at the width the cards have (the NBA, the WNBA, women's college);
+ *   2 the rule  — PICKS_SYSTEM's TOTALS sentence about the range a total "clears", out;
+ *   3 the check — tableCheck's winner's chance before a basketball game at the card's margin width.
+ *  1 and 3 are figures the script works out: a rounded miss and its rounded middle half, a chance and, with it, whether a check step is sent at all. A
+ *  request's text can't give the old ones back exactly, and a mask would let any figure through. So the three are put back in the SCRIPT, here alone:
+ *  V18435(src) is this build with the old three in it, each at its one place (it throws where a place isn't there once; an older copy, without any of
+ *  them, comes back as it is), and THAT is held byte for byte against the older builds. What the three change, this build against V18435's, every word
+ *  and every figure of it, is tests/v221_told_now_unit.js. V18435S: the rule alone, in a prompt's text. */
+const T_A = "never raise a total's own confidence to reach it.", T_Z = ' An earlier total (# KEEP THE EARLIER LINES) is held to the same 85%';
+const T_RULE = " A total's line also clears the range you expect the number to finish in 9 games in 10: an under above its top, an over below its bottom — a line inside it is no pick (the panel checks every total against its own likely range and moves it past).";
+const V18435S = t => { const s = String(t), n = s.split(T_A + T_Z).length - 1; if (n > 1) throw new Error(`_v1790.js: the TOTALS rule ${n} times`); return s.replace(T_A + T_Z, () => T_A + T_RULE + T_Z); };
+const NOW18435 = [["const sdPre = P.sd * totSpreadK(sport, 'tot', 1, false, null, true);", 'const sdPre = P.sd;'], // 1
+  [': pre ? marSpreadK(sport, 1, false, who, true) : 1);', ': 1);']]; // 3
+const V18435 = src => {
+  const has = [...NOW18435.map(([a]) => a), T_A + T_Z].map(a => src.split(a).length - 1); if (!has.some(n => n)) return src;
+  if (has.some(n => n !== 1)) throw new Error(`_v1790.js: 1.84.39's three are not each there once: ${has.join(', ')}`);
+  return V18435S(NOW18435.reduce((s, [a, b]) => s.replace(a, () => b), src));
+};
 /** The system prompt's put-back (item 4). */
 const V1790S = t => String(t).split(G_NEW).join(G_OLD);
 /** (the review's fix round, B-2) The review is handed the reading's JSON whole, the picks' own stamp in it: BETS_V, 9 since "4th Qtr" is the
@@ -142,4 +162,4 @@ const eq13 = (x, y, live) => {
 /** Is this request (its kind, 1.70.12-or-older's JSON text) of a reading made in play? Asked in the order they were sent: from the first in-play
  *  reading on, its check, its picks and its review with it. → a function to call once a request. */
 const liveGate = () => { let live = false; return (k, y) => { if (k === 'reading' && /(?:^|\\n|")# LIVE NOW — /.test(y)) live = true; return live; }; };
-module.exports = { BETS_RE, NUM, MASK, digits, maskLine, sameText, LIVE_RE, eq13, liveGate, V1790, V1790S, V1790U, items13, G_NEW, G_OLD, HR2_NEW, HR_PTS, HR_NOPTS, I1_RE, I3_PTS, I3_NOPTS };
+module.exports = { V18435, V18435S, T_RULE, BETS_RE, NUM, MASK, digits, maskLine, sameText, LIVE_RE, eq13, liveGate, V1790, V1790S, V1790U, items13, G_NEW, G_OLD, HR2_NEW, HR_PTS, HR_NOPTS, I1_RE, I3_PTS, I3_NOPTS };
