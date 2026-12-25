@@ -41,7 +41,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.GM_setClipboard=()=>{}; window.GM_info={script:{version:'1.21.0'}}; window.__calls=0;
     window.GM_xmlhttpRequest=o=>{if(['api-web.nhle.com','site.api.espn.com','cdn.nba.com','sdataprod.ncaa.com'].some(h=>String(o.url).startsWith('https://'+h+'/'))){setTimeout(()=>o.onerror&&o.onerror({status:0}),5);return {abort(){}};} /* 1.29: the outside scoreboards (the live clock) answer nothing here (1.69.0: and NCAA.com's game feed, the one new host — the user, asked "Should I add NCAA.com's college feed and the NBA's play-by-play as clock sources in 1.69.0?": "Yes please") */ window.__calls++; setTimeout(()=>o.onload({status:200,responseText:'{"content":[{"type":"text","text":"{}"}]}'}),200)};`);
   await p.evaluateOnNewDocument(script);
-  const look = () => p.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; return r ? { dot: r.querySelector('.dot')?.className || (r.querySelector('.head .hsc i') ? 'done (the score\'s own live dot — 1.70.7 F8)' : undefined), live: (r.querySelector('.live .sc')?.textContent || '').trim(), txt: r.textContent.replace(/\s+/g, ' ') } : null; });
+  const look = () => p.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; return r ? { dot: r.querySelector('.dot')?.className || (r.querySelector('.head .lkpz') ? 'paused (the head\'s own word in place of LIVE, 1.83.9)' : '') || (r.querySelector('.head .hsc i') ? 'done (the score\'s own live dot — 1.70.7 F8)' : undefined), live: (r.querySelector('.live .sc')?.textContent || '').trim(), txt: r.textContent.replace(/\s+/g, ' ') } : null; });
   await p.goto('https://www.realapp.com/UsiWgaGame1'); await sleep(7000);
   let o = await look();
   check('to start with: live score 55-67, green dot', /USI 55-67 WGA/.test(o.live) && /done/.test(o.dot), o);
@@ -52,7 +52,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('a few seconds in: the panel keeps the last score it read, nothing is said yet', /USI 55-67 WGA/.test(o.live) && !/Live lines paused/.test(o.txt), o.live);
   await sleep(20000);
   o = await look();
-  check('from the first live check that can\'t read the game: an amber dot, and a line saying the live lines are paused, since when, and what wakes Real\'s page', /paused/.test(o.dot) && /Live lines paused since \d{1,2}:\d{2}/.test(o.txt) && /Real hasn't renewed this page's sign-in/.test(o.txt) && /clicking Real's Feed or Game tab, or switching to another browser tab and back, wakes it/.test(o.txt), { dot: o.dot, line: (o.txt.match(/Live lines paused[^.]*\./) || [''])[0] });
+  check('from the first live check that can\'t read the game: an amber dot, and a line saying the live lines are paused, since when, and what wakes Real\'s page', /paused/.test(o.dot) && /Live lines paused since \d{1,2}:\d{2}/.test(o.txt) && /Real hasn't renewed this page's sign-in/.test(o.txt) && /Tap Real's Feed or Game tab, or leave this browser tab and come back, and they go on by themselves/.test(o.txt), { dot: o.dot, line: (o.txt.match(/Live lines paused[^.]*\./) || [''])[0] });
   check('…and the score shown is still the last one read (55-67), not passed off as live', /USI 55-67 WGA/.test(o.live), o.live);
   // Real's page asks for something (you click its Game tab): the sign-in is back, and the panel catches up right away
   expired = false; const t0 = Date.now(), n0 = lights.length;
