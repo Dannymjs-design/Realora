@@ -14,6 +14,8 @@ anything again on games that were scored. A candidate that fails comes out, and 
 | the NBA's pre-game margin by games played | `p3b_RULE.md` | NBA finals of Feb 1–28 2027 | the main of that day with and without it | the same |
 | the remaster's four measured models (soccer, football, basketball, hockey), and the combos' links | `4a_RULE.md` | finals from Jan 5 2027 on, its own table | the same script with the one model taken out | it stays; one that fails comes out |
 
+`shorter_words_PRINT.md` is no rule: it says what the test of Claude's shorter instructions must print about the score, and that it needs the owner's yes to its cost.
+
 **The confirmation.** The frozen copy is 1.79.0's own script. Fetch, split, rebuild and check the window into its own folder first (`fetch.js days` / `all` from
 Dec 23, whose games are priors only; `split.js --all-hold`; `recon.js all all --pb`; `check_leak.js`; `check_pline.js`), then once:
 ```
