@@ -12,7 +12,9 @@ anything again on games that were scored. A candidate that fails comes out, and 
 | live team counts by their own clock | `p2_RULE.md` | the same | 1.79.0's script (`git show 13438ed:real-predictor.user.js`) | the owner's yes (numbers in lines Claude is sent in play), then a release |
 | college's pre-game margin by who each side played | `p1_RULE.md` | the same | the same | the owner's yes (SCORING MODEL's numbers and one sentence), then a release |
 | the NBA's pre-game margin by games played | `p3b_RULE.md` | NBA finals of Feb 1–28 2027 | the main of that day with and without it | the same |
-| the remaster's four measured models (soccer, football, basketball, hockey) | `4a_RULE.md` | finals from Jan 5 2027 on, its own table | the same script with the one model taken out | it stays; one that fails comes out |
+| the remaster's four measured models (soccer, football, basketball, hockey), and the combos' links | `4a_RULE.md` | finals from Jan 5 2027 on, its own table | the same script with the one model taken out | it stays; one that fails comes out |
+
+`shorter_words_PRINT.md` is no rule: it says what the test of Claude's shorter instructions must print about the score, and that it needs the owner's yes to its cost.
 
 **The confirmation.** The frozen copy is 1.79.0's own script. Fetch, split, rebuild and check the window into its own folder first (`fetch.js days` / `all` from
 Dec 23, whose games are priors only; `split.js --all-hold`; `recon.js all all --pb`; `check_leak.js`; `check_pline.js`), then once:

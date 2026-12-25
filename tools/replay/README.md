@@ -157,6 +157,19 @@ going; one that moves less, or leaves out the jumps that come back, is not late.
 A kind of number with no spread in the results' own sigma (soccer's corners and shots on target: the tuning games have none) is left out of both arms and said.
 The sizes are chosen by `gate_sim.js` on TUNE and frozen with the text of the holdout, before a fresh game is scored; they are not moved afterwards.
 
+## Two lines of one game together (the remaster, R-065)
+
+`run3.js --pairs` takes every two lines of a game before its start (a player's, a side's counts, the total, a side's points, who wins), as the
+combos price them together, and `pairs.js` sets what was said beside what came: by kind of pair, by the size of the link (`--by=lift`), and for
+the combos of 2, 3 and 4 legs each build would go for. The lines' own hit rates are taken out, so a line said too high is not a link.
+
+```bash
+node tools/replay/run3.js --sport=nba --set=all --nototals --pairs --file=<a script> --jobs=3 --out=$WORK/pairs/nba_base.json
+```
+```bash
+node tools/replay/pairs.js $WORK/pairs/nba_base.json $WORK/pairs/nba_build.json --how=mate,own
+```
+
 ## What a chance was worth: the price tape (the remaster)
 
 `run3.js --series=30 --tape` keeps, for every 30 seconds of a finished game, the panel's own chance for a ladder of lines round the projected

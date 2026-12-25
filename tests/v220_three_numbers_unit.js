@@ -83,7 +83,7 @@ const mk = (i, o = {}) => {
     return { 'learn:nhl': lr, offscript: os, preshrink: { r: 60, b: { 70: { n: 300, sum: 300 * 74, hit: 180 }, 80: { n: 100, sum: 8400, hit: 70 } } }, 'l2:nhl': { v: 3, f: { near: { n: 200, s: 200 * 93, w: 150, g: 60, b: { 9: { n: 200, s: 200 * 93, w: 150, g: 60 } } } } } }; })();
   let RL = null, RP = null;
   await part('[2] a whole reading: the old steps make every number', async () => {
-    const BASE = 'a843998', src = gitShow(BASE); if (!src) return noHistory(check, BASE, 'the numbers of a reading against 1.84.31');
+    const BASE = 'a843998', src0 = gitShow(BASE), cut = s => [s.indexOf('  const SGP_MV = '), s.indexOf('  function sgpBits(')], src = src0 && (() => { const [i, j] = cut(src0), [k, l] = cut(SRC); return i > 0 && j > i && k > 0 && l > k ? src0.slice(0, i) + SRC.slice(k, l) + src0.slice(j) : src0; })(); /* (the combos' simulation the build's own in both: how its numbers hang together is R-065's, tests/sgp_links_unit.js — the off-script mark reads it too) */ if (!src) return noHistory(check, BASE, 'the numbers of a reading against 1.84.31');
     const strip = r => { const x = JSON.parse(JSON.stringify(r || {})); for (const k of ['at', 'ver', 'cost', 'two', 'ms', 'readAt']) delete x[k]; delete x.nq; /* (R-066: the mark of a reading whose questionable players are no legs; no number) */ return JSON.stringify(x).replace(/"at":\d{13}/g, '"at":0'); };
     for (const live of [false, true]) {
       const w = live ? 'in play' : 'before the game', A = await whole(live, OLD, src), B = await whole(live, { ...OLD, mapfit: rec({ ...F0, n: 60, s: [-0.4, 40], g: [-0.5, 40], h: [0.5, 40] }) });
