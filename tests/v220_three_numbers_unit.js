@@ -1,4 +1,4 @@
-// 1.84.32 (R-080, R-082) — three numbers between Claude and the card, counted beside the old steps until they have earned it (the owner,
+// 1.84.33 (R-080, R-082) — three numbers between Claude and the card, counted beside the old steps until they have earned it (the owner,
 // Dec 25 2026: "Yes to all eight"; the sixth: "The adjusting steps replaced by three simple numbers"; the plan: beside the old steps first).
 //   [1] the fit: made-up records with a known level, slope and pre-game step give them back; few games hold it near nothing; both ways
 //   [2] a whole reading (run), the old steps' records full: every number of it is 1.84.31's to the digit, and Edge's; what the three numbers
@@ -40,7 +40,7 @@ const mk = (i, o = {}) => {
   if (o.pred) o.pred(pred);
   const R = (ref, type, x) => ({ ref, type, result: won(ref) ? 'win' : 'loss', confidence: x }), picks = [R('W', 'winner', 61), R('T1', 'team', c[0]), R('T1A', 'alt', 86), R('T2', 'team', c[1]), R('T2A', 'alt', 84), R('T3', 'team', 61), R('P1', 'prop', c[2])];
   if (o.picks) o.picks(picks);
-  return [`pred:nba:${1000 + i}${slot}`, { at, ver: '1.84.32', kind: slot ? 'live' : 'pre', sport: 'nba', names, bar: 60, live: slot ? { period: 2 } : null, start: new Date(at + 3600e3).toISOString(), model: 'claude-sonnet-5-5', pred, ...(o.two ? { two: o.two } : {}), ...(o.mp ? { mp: o.mp } : {}),
+  return [`pred:nba:${1000 + i}${slot}`, { at, ver: '1.84.33', kind: slot ? 'live' : 'pre', sport: 'nba', names, bar: 60, live: slot ? { period: 2 } : null, start: new Date(at + 3600e3).toISOString(), model: 'claude-sonnet-5-5', pred, ...(o.two ? { two: o.two } : {}), ...(o.mp ? { mp: o.mp } : {}),
     graded: { at: at + 5 * 3600e3, picks, learn: { kind: 'pre' }, learned: 1, ...(o.gen ? { gen: o.gen } : {}) } }];
 };
 
@@ -122,7 +122,7 @@ const mk = (i, o = {}) => {
     const p = mk(2, { c: [76, 81, 72] })[1].pred, W = S.twoTake(p); S.twoMark(p, W, 'o'); S.twoMark(p, W, 's'); S.twoMark(p, W, 't'); p.team_picks[1].confidence = 70; const two = S.twoKeep(p, W, { pre: true, md: 'm' });
     check('both numbers kept for every pick, beside the reading: Claude\'s 81 and the 70 on the card; the panel\'s own row has none of Claude\'s', JSON.stringify(two.T[1].slice(0, 4)) === '[81,70,84,84]' && JSON.stringify(two.T[0].slice(0, 4)) === '[76,76,86,86]' && two.T[2][0] === null && JSON.stringify(two.W.slice(0, 2)) === '[61,61]', two);
     const [k2, r2] = mk(2, { c: [76, 70, 72], two }); check('…and the record is Claude\'s 81, not the 70 a later cut left', S.mpRead(k2, r2).rows.some(e => e.c === 81) && !S.mpRead(k2, r2).rows.some(e => e.c === 70), S.mpRead(k2, r2).rows);
-    check('…a reading from before 1.84.32 (no such note) is read as before: its raw number', S.mpRead(...mk(3, { c: [76, 70, 72], pred: q => { q.team_picks[1].raw_confidence = 79; } })).rows.some(e => e.c === 79));
+    check('…a reading from before 1.84.33 (no such note) is read as before: its raw number', S.mpRead(...mk(3, { c: [76, 70, 72], pred: q => { q.team_picks[1].raw_confidence = 79; } })).rows.some(e => e.c === 79));
     const d = mk(4, { picks: L0 => { L0[3].result = 'win'; L0[3].disputed = { box: 'loss', review: 'win' }; } }); check('two verdicts: the final box\'s counts', S.mpRead(...d).rows.find(e => e.c === 66).w === 0, S.mpRead(...d).rows);
     check('a push or a void counts nothing', S.mpRead(...mk(5, { picks: L0 => { L0[1].result = 'push'; L0[2].result = 'void'; L0[6].result = 'void'; } })).rows.length === 2);
     check('a kept earlier pick is counted where it was picked', !S.mpRead(...mk(6, { pred: q => { q.player_props[0].own = 'carry'; } })).rows.some(e => e.c === 72));
@@ -229,7 +229,7 @@ const mk = (i, o = {}) => {
     check('…the old steps\' own lines stay as they were beside it', /\$\{mpOn\(\) \? '' : \(\(\) => \{ try \{ return psLine\(\); \}[^\n]*\$\{mpHtml\(\)\}/.test(SRC));
     check('no long dash, no "calibration" in it', !/—|calibrat/i.test(h + few), h);
     const lb = String(S.learnBlock); check('what Claude is told of the record, and Edge\'s summary, read none of it', !/\bmp[A-Z]|mapfit|twoOf|\.two\b/.test(lb) && !/\bmp[A-Z]|mapfit|\.two\b/.test(String(S.edgeSummary)));
-    const mod = SRC.slice(SRC.indexOf('/* 1.84.32 (R-080'), SRC.indexOf('/* 1.60 — THE OFF-SCRIPT CHECK')); check('the module asks nobody anything: no request, nothing in the problem log', mod.length > 4000 && !/realGet|bgGet|fetch\(|GM_xmlhttp|askClaude|claudeJson|edgeSend|\bnote\(|noteOnce\(/.test(mod));
+    const mod = SRC.slice(SRC.indexOf('/* 1.84.33 (R-080'), SRC.indexOf('/* 1.60 — THE OFF-SCRIPT CHECK')); check('the module asks nobody anything: no request, nothing in the problem log', mod.length > 4000 && !/realGet|bgGet|fetch\(|GM_xmlhttp|askClaude|claudeJson|edgeSend|\bnote\(|noteOnce\(/.test(mod));
   });
 
   console.log(`\n${n} checks, ${bad} wrong`); process.exit(bad ? 1 : 0);

@@ -19,7 +19,7 @@
 //      the script's own price of each line beside Claude's number, the lines the projection's check marked (it lowers none since 1.84.18),
 //      how far the line is from the reading's own projection (in spreads), the cost saver, the models, the earlier lines kept grey, and what the
 //      tracker said of each earlier reading's line as a new reading of the game landed.
-//   10. (1.84.32) the three numbers counted beside the old steps, replayed with the script's own mpFold / mpFit / mpCard: each reading's own picks
+//   10. (1.84.33) the three numbers counted beside the old steps, replayed with the script's own mpFold / mpFit / mpCard: each reading's own picks
 //      said by the numbers the other games reviewed before it was made give (95 at most, a total before the game never lifted), beside Claude's
 //      number as it came and what the panel showed then; the totals named at 85 before the game; the numbers now; and what the panel's own
 //      switch (mpLook) would have decided on these games.
@@ -192,14 +192,14 @@ function osReplay(rows, setList) {
   return { sets: done, ...T };
 }
 
-/** 1.84.32 — the three numbers in the order the readings were made: each reading's own picks of Claude's (his number as it came, 50%+; a line of
+/** 1.84.33 — the three numbers in the order the readings were made: each reading's own picks of Claude's (his number as it came, 50%+; a line of
  *  the panel's, a carried one, polls left out) and the script's safer lines, said by the numbers fitted on the OTHER games reviewed before it was
  *  made — as the card would say them (mpCard: 95 at most while there is game left, a total before the game never lifted; which later step cut a
  *  number the pack doesn't say) —, one entry a row and each bet once a game where the pack knows the bet (`x`, 1.84.18 on). From the first MP_GAMES games on.
  *  → tallies with their log-loss, whole, the newest third of games, before the game, in play; the totals before the game named at 85 (the main
  *  line, else its safer one); the script's safer lines; and what the panel's own rule (mpLook) would have decided on these games. */
 function mpReplay(rows) {
-  let S = null; try { S = load(['mpFold', 'mpFit', 'mpCard', 'mpPut', 'mpLook', 'mpSums', 'MP_GAMES'], { settings: { minConf: 60, learn: true } }, { src: fs.readFileSync(SCRIPT, 'utf8') }); } catch { return null; } // (a script from before 1.84.32)
+  let S = null; try { S = load(['mpFold', 'mpFit', 'mpCard', 'mpPut', 'mpLook', 'mpSums', 'MP_GAMES'], { settings: { minConf: 60, learn: true } }, { src: fs.readFileSync(SCRIPT, 'utf8') }); } catch { return null; } // (a script from before 1.84.33)
   const M = { v: 1, at: 0, md: [], ct: [], g: {}, o: null, ot: 0 }, gkOf = r => r.k.split(':').slice(0, 2).join(':'), games = new Map(), order = [...new Set(rows.map(gkOf))], late = new Set(order.slice(Math.floor(order.length * 2 / 3)));
   const t2 = () => ({ claude: tally(), shown: tally(), three: tally() }), T = { all: t2(), late: t2(), pre: t2(), live: t2(), script: t2(), totals: t2(), moved: 0, bar: { 60: t2(), 75: t2(), 85: t2() } };
   const put = (t, c, won) => { add(t, c, won); const p = Math.max(0.015, Math.min(0.985, c / 100)); t.ll = (t.ll || 0) - Math.log(won ? p : 1 - p); }, put3 = (t, c, f, n, won) => { put(t.claude, c, won); put(t.shown, f, won); put(t.three, n, won); };
@@ -311,7 +311,7 @@ if (FX) {
 const MP = mpReplay(rows);
 if (MP && MP.all.claude.n) {
   const l3 = (name, t) => `   ${pad(name, 34)} ${line(t)} · log-loss ${(t.ll / t.n).toFixed(4)}`, set = (name, t) => (t.claude.n ? [`   ${name}`, l3('Claude\'s number as it came', t.claude), l3('what was shown at the time', t.shown), l3('the three numbers', t.three)] : []);
-  out.push('', `10. THE THREE NUMBERS, REPLAYED (1.84.32: each reading by the numbers the other games reviewed before it give, 95 at most; ${MP.moved} picks moved; a lower log-loss is truer)`,
+  out.push('', `10. THE THREE NUMBERS, REPLAYED (1.84.33: each reading by the numbers the other games reviewed before it give, 95 at most; ${MP.moved} picks moved; a lower log-loss is truer)`,
     ...set('every reading', MP.all), ...set('the newest third of the games', MP.late), ...set('before the game', MP.pre), ...set('in play', MP.live),
     ...[60, 75, 85].flatMap(b => set(`every line at ${b}% or more`, MP.bar[b])), ...set('totals before the game named at 85 (the main line, else its safer one)', MP.totals), ...set('the script\'s safer lines', MP.script),
     `   the numbers now (${MP.end.n} games): level ${MP.end.a}, slope ${MP.end.b}, before the game ${MP.end.d}${MP.end.s ? `; the script's safer lines ${MP.end.s[0]} (${MP.end.s[1]} games)` : ''}`, `   in play ${MP.say(false)}`, `   before the game ${MP.say(true)}`,
