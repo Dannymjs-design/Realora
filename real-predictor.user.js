@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.35
+// @version      1.84.38
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -48823,7 +48823,7 @@ Answer with the JSON object described by the response format.`;
     const mu = U > 0 ? (S + 5 * U) / (n + 5) : S / n, va = Math.max(1e-6, (e ? e.a || 1.2 : 1.4) * mu * 1.3); return mu > 0 ? { v: mu, mu, va, s: Math.sqrt(va), n, lg: 1, ...(M ? { M } : {}) } : { v: 0, mu: 0, va: 1e-6, s: 0, n, lg: 1 };
   }
   /** What it was worth, and what the test didn't have: under "?" on the main screen, and among what the numbers of a page mean. */
-  const SX_ENW = 'On track, in a game that is on: what they have, and what is still to come in the time left, by how much a player is used tonight. Tested on finished games to Dec 23, players\' numbers and teams\' counts: where it said 80 of 100, the side came in 79, over a whole game and in a quarter, a half or a period alike. College football\'s chances are drawn in a little to come to that. No bowl game was among them, no overtime either, and what basketball\'s minutes, fouls and one-sided games do comes from another test.';
+  const SX_ENW = 'On track, in a game that is on: what they have, and what is still to come in the time left, by how much a player is used tonight. Tested on finished games to Dec 23: where it said 80 of 100, the side came in 79 for players\' numbers, over a whole game and in a quarter, a half or a period alike, and 81 for teams\' counts. College football\'s chances are drawn in a little to come to that. No bowl game was among them, no overtime either, and what basketball\'s minutes, fouls and one-sided games do comes from another test.';
   /** A line of our own for that number: the .5 nearest it → { line, own: 1 } | null (no number, a yes / no). A spread as the side's own (−3.5: it has to win by 4). From before the game, whatever is on now. Always said to be ours. (1.84.8: on the estimate as it was, q.old — "for the our line you can keep that the same", the owner, Dec 24 2026.) */
   function sxOwnLine(sel, q) {
     const e = sxEst(sel, { ...q, line: null, old: 1 }); if (!e || e.v == null || e.yn) return null; const v = numOk(e.v0) ? e.v0 : e.v, s = sxPjSt(sel, q || {}).s, x0 = Math.floor(v + 1e-6), at = l => { const z = sxEst(sel, { ...q, line: l, old: 1 }, 1); return z && z.p != null ? Math.abs(z.p - 0.5) : 1; }, x = x0 + (Math.abs(v - x0) < 1e-6 && v >= 1 && s.kind !== 'spread' && at(x0 - 0.5) < at(x0 + 0.5) ? -0.5 : 0.5); /* (a whole number lies as near to one as to the other: the evener) */ return { line: s.kind === 'spread' ? -x : s.sgn || v < 0 ? x : Math.max(0.5, x), own: 1 };
