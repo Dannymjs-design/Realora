@@ -37,7 +37,7 @@ const SETTINGS = { apiKey: 'sk-ant-preview-stand-in-not-a-key', auto: true, dail
     const cnt = await H.inRoot(page, () => new Promise(res => {
       const box = document.getElementById('real-predictor').shadowRoot; const c = { sv: 0, lp: 0, draws: 0 };
       const mo = new MutationObserver(ms => { for (const m of ms) { const t = m.target.nodeType === 3 ? m.target.parentNode : m.target; if (!t || !t.classList) continue; if (m.type === 'childList' && [...m.addedNodes].some(x => x.querySelector && x.querySelector('.sldv') && !t.classList.contains('sldv'))) { c.draws++; continue; } if (t.classList.contains('sldv')) { if (m.type !== 'attributes') c.sv++; } else if (t.classList.contains('lp') && t.closest('.sldr') && (m.type === 'attributes' || !t.dataset.rd)) c.lp++; } });
-      mo.observe(box, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['data-x'] }); // (1.84.37, his decision 8: whole points are what it says; the tenth is in data-x)
+      mo.observe(box, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['data-x'] }); // (1.84.42, his decision 8: whole points are what it says; the tenth is in data-x)
       setTimeout(() => { mo.disconnect(); res(c); }, 10000);
     }));
     check('1b. over 10 s the raw number beside it ticks (its .lp rewritten) while the big figure is written at most once a second (and only on a change)', cnt && cnt.lp >= 3 && cnt.sv <= 10, cnt);
