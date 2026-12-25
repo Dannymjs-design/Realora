@@ -1,4 +1,4 @@
-// NEXT — wrong and missing numbers on the stat pages, the second half (docs/HISTORY.md): basketball's free throws by period and its bars' parts, moments known only to the next play, a night of a few seconds, faceoffs of a
+// 1.84.49 — wrong and missing numbers on the stat pages, the second half (docs/HISTORY.md): basketball's free throws by period and its bars' parts, moments known only to the next play, a night of a few seconds, faceoffs of a
 // night nobody's were listed, a college passer's runs less his sacks, a lineman's page, a side's leads further back than Real's season page, and the words for a list cut short, a season Real doesn't have, whole college seasons.
 // Made-up games in Real's shapes. Each check but (guard) is wrong on the build before:
 // `git show 3375882:real-predictor.user.js > /tmp/b.js`, then RP_FILE=/tmp/b.js node tests/v225b_real_stats_unit.js

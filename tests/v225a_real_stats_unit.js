@@ -1,4 +1,4 @@
-// NEXT — wrong and missing numbers on the stat pages, the second round (docs/HISTORY.md): hockey's shots, blocks and saves by period, a goalie's save percentage over a window, football's touchdowns and interceptions by
+// 1.84.49 — wrong and missing numbers on the stat pages, the second round (docs/HISTORY.md): hockey's shots, blocks and saves by period, a goalie's save percentage over a window, football's touchdowns and interceptions by
 // quarter, a small college's half-listed season. The owner, Dec 25 2026: "Missing stat/ wrong stats are a huge issue so make sure you fix any issues with a addon of ultra code".
 // Made-up games in Real's shapes: the plays, the running line on each (metadata[his id]) and the box, as Real's own answers have them. Each check but (guard) is wrong on 1.84.43:
 // `git show ddb3a89:real-predictor.user.js > /tmp/b.js`, then RP_FILE=/tmp/b.js node tests/v225a_real_stats_unit.js
