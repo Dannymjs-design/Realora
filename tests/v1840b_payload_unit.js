@@ -34,7 +34,7 @@ const one = (sp, X, Y) => {
   const xu = userOf(X.body), yu = userOf(Y.body), at = (t, n) => t.split(`"betsV":${n}`).length - 1, old9 = at(yu, 9); // (c)
   if (at(xu, 10) !== old9 || at(xu, 9) || (old9 && X.k !== 'review')) return [false, { kind: X.k, why: 'betsV', n: [at(xu, 10), at(xu, 9), old9] }]; tot.bets += old9;
   const cf = [...yu.matchAll(/"confidence":(\d+)/g)].map(m => +m[1]); let ci = 0; const xc = X.k !== 'review' ? xu : xu.replace(/"confidence":(\d+)/g, (m, n) => { const w = cf[ci++]; if (w != null && +n > w) { tot.conf = (tot.conf || 0) + 1; return `"confidence":${w}`; } return m; }); // (since 1.84.18 the script marks a pick its own projection doesn't bear out and no longer lowers it — his "Yes to all eight": a review sees Claude's own number, higher than the cut one, never lower)
-  // (2.0.3, the owner, Dec 25 2026, "Yes to all eight", the first: "Drop 'past its likely range', keep 85 %": the safer line the script gives a total is the first at 85%, past its range
+  // (1.84.24, the owner, Dec 25 2026, "Yes to all eight", the first: "Drop 'past its likely range', keep 85 %": the safer line the script gives a total is the first at 85%, past its range
   //  or not, and a total already at 85% is its own line — so in a review that line stands nearer with its own chance, or is not there, never stamped with the range it was made past)
   const SA = /,"alt_pick":"(?:Over|Under) [\d.]+","alt_confidence":(?:8[5-9]|9\d)(?:\.\d+)?/g, AR = /,"alt_range":\[[^\]]*\]/g, nOf = (t, re) => (t.match(re) || []).length, safer = t => (X.k !== 'review' ? t : t.replace(SA, '').replace(AR, ''));
   if (nOf(xu, AR) > nOf(yu, AR) || nOf(xu, SA) > nOf(yu, SA)) return [false, { kind: X.k, why: 'a safer total line more than there was' }];

@@ -15,7 +15,7 @@ const load = (names, st = {}, o = {}) => load0(names.filter(n => has(n.replace(/
 const txt = h => String(h || '').replace(/<svg[^]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, false, `threw: ${e && e.message}`); } check(what, !!r[0], r[0] ? undefined : r[1]); };
 
-// (2.0.3: the rule itself — ladHold, lhFloor — is the call's now, nlStep: tests/v203_call_unit.js. What 1.84.16 promised is checked on the tiles below)
+// (1.84.24: the rule itself — ladHold, lhFloor — is the call's now, nlStep: tests/v203_call_unit.js. What 1.84.16 promised is checked on the tiles below)
 // ── §2 why, in a few words ──
 {
   const S = load(['ladBecause']); const sn = (a, h, s, r = 1, n = 'Pre-game') => ({ a, h, s, r, n }), B = (...x) => S.ladBecause(...x);
@@ -37,7 +37,7 @@ const recOf = (picks = [], more = {}) => ({ at: Date.now() - 2 * 3600e3, ver: 't
 const put = (S, r, g) => Object.assign(S.cur, { sport: 'ncaaw', key: 'ncaaw:77', gameId: 77, watch: { sport: 'ncaaw', id: 77 }, game: g, data: r, preds: { pre: r, live: null, half: null, live2: null }, liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: Date.now(), phase: 'done' });
 {
   const S = load(['cur', 'settings', 'ladTot', 'ladSpread', 'glide', '~nlMemo'], { settings: { minConf: 60, totalsHigh: true } }), r = recOf();
-  // (2.0.3, the owner's page: "Named at 7:10: Under 254.5, 93%. Now 88%." — the line's row says when it was named and at what —, and "Broken at 8:02: 48% after a 14-2 run. No new line until the 4th.")
+  // (1.84.24, the owner's page: "Named at 7:10: Under 254.5, 93%. Now 88%." — the line's row says when it was named and at what —, and "Broken at 8:02: 48% after a 14-2 run. No new line until the 4th.")
   const fresh = () => load(['cur', 'settings', 'ladTot', 'ladSpread', 'glide', '~nlMemo'], { settings: { minConf: 60, totalsHigh: true } });
   let S1 = S; const see = (g, k = 'ladTot') => { put(S1, r, g); const h = S1[k](r)?.html || ''; return { h, t: txt(h) }; }, un = t => /Under (\d+\.5) (\d+)% (?:Needs|Room)[^%]*Named at ([^,]+), (\d+)%/.exec(t);
   const a = see(gameAt(3, 5, 0, 38, 42)), u0 = un(a.t);
@@ -59,12 +59,12 @@ const put = (S, r, g) => Object.assign(S.cur, { sport: 'ncaaw', key: 'ncaaw:77',
   S.tagBets(old.pred, NM, 'ncaaw'); S.tagBets(now.pred, NM, 'ncaaw');
   T('4a. a total at 87% inside its likely range is a pick (its bar: 85)', () => [S.lineBar(now.pred.team_picks[0], false, 60) === 85 && S.sorted(now.pred.team_picks, 60).show.length === 1, S.lineBar(now.pred.team_picks[0], false, 60)]);
   T('4b. a reading made before this is counted as it was shown: inside its range it was no pick', () => [S.asShown(old, () => S.rangeRule() && S.sorted(old.pred.team_picks, 60).show.length === 0) && S.asShown(now, () => !S.rangeRule() && S.sorted(now.pred.team_picks, 60).show.length === 1), S.asShown(old, () => S.sorted(old.pred.team_picks, 60).show.length)]);
-  T('4c. a line at 85%+ inside its range is marked, is the pick, and gets no other line (2.0.3: until then it got the first line past the range as its safer one)', () => { const p = { team_picks: [tot('Under 140.5', 87)] }; S.tagBets(p, NM, 'ncaaw'); const o = S.rangeCheck(p, 60, () => [118, 143], () => 91, () => false), x = p.team_picks[0]; return [o.inside === 1 && o.made === 0 && Array.isArray(x.in_range) && !x.alt_pick && S.lineBar(x, false, 60) === 85, x]; });
-  T('4c2. (2.0.3) a line under 85% gets the first line at 85% as its safer one, inside its range or not — not the first past the range', () => { const p = { team_picks: [tot('Under 135.5', 76)] }; S.tagBets(p, NM, 'ncaaw'); const o = S.rangeCheck(p, 60, () => [118, 143], t => 74 + 4 * (+/([\d.]+)$/.exec(t.alt_pick)[1] - 135.5), () => false), x = p.team_picks[0]; return [o.made === 1 && x.alt_pick === 'Under 138.5' && x.alt_confidence === 86 && S.lineBar(x, true, 60) === 85, x]; });
+  T('4c. a line at 85%+ inside its range is marked, is the pick, and gets no other line (1.84.24: until then it got the first line past the range as its safer one)', () => { const p = { team_picks: [tot('Under 140.5', 87)] }; S.tagBets(p, NM, 'ncaaw'); const o = S.rangeCheck(p, 60, () => [118, 143], () => 91, () => false), x = p.team_picks[0]; return [o.inside === 1 && o.made === 0 && Array.isArray(x.in_range) && !x.alt_pick && S.lineBar(x, false, 60) === 85, x]; });
+  T('4c2. (1.84.24) a line under 85% gets the first line at 85% as its safer one, inside its range or not — not the first past the range', () => { const p = { team_picks: [tot('Under 135.5', 76)] }; S.tagBets(p, NM, 'ncaaw'); const o = S.rangeCheck(p, 60, () => [118, 143], t => 74 + 4 * (+/([\d.]+)$/.exec(t.alt_pick)[1] - 135.5), () => false), x = p.team_picks[0]; return [o.made === 1 && x.alt_pick === 'Under 138.5' && x.alt_confidence === 86 && S.lineBar(x, true, 60) === 85, x]; });
   T('4d. a safer line at 85%+ inside its range is a pick too: its mark is words', () => { const x = { ...tot('Under 135.5', 80), alt_pick: 'Under 138.5', alt_confidence: 86, in_range: [118, 143], alt_in_range: [118, 143] }; S.tagBets({ team_picks: [x] }, NM, 'ncaaw'); return [S.lineBar(x, true, 60) === 85 && S.sorted([x], 60).show.length === 1, x]; });
 
   // ── §5 the second tier ──
-  // (2.0.3: a side's total — the game's own has its call, named at the bar, so none of it stands here)
+  // (1.84.24: a side's total — the game's own has its call, named at the bar, so none of it stands here)
   const g = gameAt(3, 5, 0, 38, 42), pick = c => { for (let k = 45; k < 110; k++) { const row = { ...tot(`Under ${k}.5`, 60), market: 'WIS Team Total', team: 'WIS' }; S.tagBets({ team_picks: [row] }, NM, 'ncaaw'); const st = S.trackPick(row, false, now, g, []); if (st && Math.round(st.p * 100) >= c) return `Under ${k}.5`; } return ''; };
   put(S, now, g); const P79 = pick(79), P68 = pick(67);
   const r5 = recOf([{ ...tot(P79, 79), market: 'WIS Team Total', team: 'WIS' }, { ...tot(P68, 67), market: '2nd Half Total', pick: 'Under 80.5' }, { market: 'Moneyline', pick: 'WIS', team: 'WIS', counts: 'score', confidence: 72, alt_pick: '', alt_confidence: 0, reason: 'r', against: 'a' }], { nr: 1 }); S.tagBets(r5.pred, NM, 'ncaaw');
