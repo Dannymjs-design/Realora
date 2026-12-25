@@ -33,7 +33,7 @@ part('soccer: Under 3.5 at 88%, a goal at 14\'', () => {
   const X = start(60), tp = X.F.tp;
   const rec = preOf(X, 'soccer', { away: 1.05, home: 0.9 }, [tp('Total Goals', 'Under 3.5', 'game', 88), tp('Double Chance', 'FUL or Draw', 'FUL', 70)]);
   const B0 = look(X, 'soccer', soccerAt(13, 0, 0), { pre: rec });
-  check('before the goal: the Under 3.5 at 88% is the card, inside its likely range (0–4) or not (2.0.2: the owner, Dec 25 2026, "Yes to all eight" — the range is no gate; 1.58.3 made it wait)', cards(B0).some(s => /Under 3\.5/.test(s)) && !waits(B0).some(s => /Under 3\.5/.test(s)), { cards: cards(B0), waits: waits(B0) });
+  check('before the goal: the Under 3.5 at 88% is the card, inside its likely range (0–4) or not (1.84.16: the owner, Dec 25 2026, "Yes to all eight" — the range is no gate; 1.58.3 made it wait)', cards(B0).some(s => /Under 3\.5/.test(s)) && !waits(B0).some(s => /Under 3\.5/.test(s)), { cards: cards(B0), waits: waits(B0) });
   const r0 = rangeOf(X, rec.pred.team_picks[0], rec);
   const B1 = look(X, 'soccer', soccerAt(14, 1, 0), { pre: rec });
   const c1 = B1.show.find(x => /Under 3\.5/.test(txt(x)));

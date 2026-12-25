@@ -67,7 +67,7 @@ part('[3] [12] "Wait for the drop" in play and after the final', () => {
   check('[3] …the same on a reading already settled, and on one reviewed', set1.length > 0 && set2.length > 0 && [set1Txt, set2Txt].every(t => /not picks/.test(t) && !/wait for the/.test(t)), [set1.length, set2.length]);
   check('[3] before the game the list is as it was (each row names its line: "85%+ at … — wait for the line to …")', show('nba', null).length > 0 && show('nba', null).every(r => /85%\+ at (Over|Under) [\d.]+ or (lower|higher)|no line within \d+ of it|has no (lower|higher) line|can't price/.test(r)), show('nba', null).map(r => r.slice(0, 70)));
   // [12] the wording and the row chosen
-  const low = show('soccer', null, f => { f.team_picks = [F.tp('Total Goals', 'Over 0.5', 'game', 74)]; }); // (2.0.2: the totals at 75–84% wait for nothing — "about 4 in 5", v202_line_unit; those under 75% do)
+  const low = show('soccer', null, f => { f.team_picks = [F.tp('Total Goals', 'Over 0.5', 'game', 74)]; }); // (1.84.16: the totals at 75–84% wait for nothing — "about 4 in 5", v202_line_unit; those under 75% do)
   check('[12] a total with no lower line ("Over 0.5" at 74%) never says "no line within 0 of it"', low.length === 1 && !/within 0 of it/.test(low[0]) && /it has no lower line to wait for/.test(low[0]), low);
   const two = show('nba', null, f => { f.team_picks = [F.tp('Total Points', 'Over 222.5', 'game', 66), F.tp('Game Total', 'Over 222.5', 'game', 73)]; });
   check('[12] the same question listed twice (66% and 73%): one row — the strongest, not the first', two.length === 1 && / 73%/.test(two[0]), two.map(r => r.slice(0, 50)));
@@ -177,7 +177,7 @@ part('review B / C — a finished reading is drawn whole as it was shown', () =>
 part('review D / E — a yes / no total: its wait row names a line; a side\'s and a part\'s are totals, never a who-wins bet', () => {
   const X = L(['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'settings', 'tagBets', 'supportOf', 'scalpOf', 'scalpTarget', 'scalpHtml', 'liveOf', 'isLive', 'playedOut', 'sorted', 'totRow'], { settings: { minConf: 60, learn: true } });
   const F = require('./_sgp_fx')(X, 60), f = F.FX.nhl();
-  f.team_picks = [F.tp('Over 5.5 goals?', 'No', 'game', 74) /* (2.0.2: 78 is "about 4 in 5" and waits for nothing) */, F.tp('6+ goals', 'Yes', 'game', 62), F.tp('TOR over 2.5 goals?', 'No', 'TOR', 77), F.tp('Over 1.5 goals in the 1st period?', 'No', 'game', 76), F.tp('Moneyline', 'TOR', 'TOR', 70), F.tp('Game total over 5.5 and TOR win', 'No', 'game', 70)]; f.props = [];
+  f.team_picks = [F.tp('Over 5.5 goals?', 'No', 'game', 74) /* (1.84.16: 78 is "about 4 in 5" and waits for nothing) */, F.tp('6+ goals', 'Yes', 'game', 62), F.tp('TOR over 2.5 goals?', 'No', 'TOR', 77), F.tp('Over 1.5 goals in the 1st period?', 'No', 'game', 76), F.tp('Moneyline', 'TOR', 'TOR', 70), F.tp('Game total over 5.5 and TOR win', 'No', 'game', 70)]; f.props = [];
   const pre = F.moment(f, null); X.tagBets(pre.pred, pre.rec.names, 'nhl');
   const rec = { ...pre.rec, at: Date.now() - 3 * 3600e3, kind: 'pre', ver: '1.58.2', bar: 60, pred: { ...pre.pred, summary: 's' } }, P = rec.pred.team_picks;
   Object.assign(X.cur, { data: rec, preds: { pre: rec }, game: null, sport: 'nhl', phase: 'done', key: 'nhl:7' });

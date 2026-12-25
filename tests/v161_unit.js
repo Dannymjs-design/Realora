@@ -18,7 +18,7 @@ const part = (name, fn) => { console.log(`\n── ${name}`); try { return fn();
 const NAMES = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'settings', 'tagBets', 'supportOf', 'scalpOf', 'scalpTarget', 'scalpHtml', 'scalpCallHtml', 'liveOf', 'isLive', 'playedOut', 'bookLive', 'bookLinesOf', 'bookKeyOf', 'bookWanted', 'bookTick', '~scalpSeen', 'BOOK_EVERY'];
 const mk = (store = { settings: { minConf: 60, learn: true } }) => {
   const X = L(NAMES, store), F = require('./_sgp_fx')(X, 60);
-  // (2.0.2: the owner, Dec 25 2026, "Yes to all eight" — the likely range is no gate and a total at 75–84% waits for nothing: the waiting total of these checks is an Under 2.5, a goal under 1.61's Under 3.5, and every line of its row with it)
+  // (1.84.16: the owner, Dec 25 2026, "Yes to all eight" — the likely range is no gate and a total at 75–84% waits for nothing: the waiting total of these checks is an Under 2.5, a goal under 1.61's Under 3.5, and every line of its row with it)
   const FX2 = () => { const f = F.FX.soccer(); f.team_picks = f.team_picks.map(t => (t.pick === 'Under 3.5' ? { ...t, pick: 'Under 2.5', confidence: 60 } : t)); return f; };
   const show = (fl, opts = {}) => { const pre = F.moment(FX2(), null), m = F.moment(FX2(), fl); X.tagBets(pre.pred, pre.rec.names, pre.sport);
     const rec = { ...pre.rec, at: Date.now() - 3 * 3600e3, kind: 'pre' }; F.lend(X, m);

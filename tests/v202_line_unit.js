@@ -1,4 +1,4 @@
-// 2.0.2 — the exit moved: a named line stays the line until it breaks. The owner, Dec 25 2026, "Yes to all eight": 1. "Drop 'past its
+// 1.84.16 — the exit moved: a named line stays the line until it breaks. The owner, Dec 25 2026, "Yes to all eight": 1. "Drop 'past its
 //   likely range', keep 85 %"; 2. "Totals at 75-84 % shown as 'about 4 in 5'". Before it, the Total tile's named line changed about 44 times
 //   a recorded NBA game a side and was the same line four minutes later 14 times in 100; a total at 85% inside its likely range was no pick;
 //   and a total at 79% stood under "Wait for the drop" for a line that seldom came.
