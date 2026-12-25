@@ -147,7 +147,7 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const html = txt(S.scalpHtml(S.cur.data, B)), sum = S.scalpSum;
   // (1.84.24, the owner, Dec 25 2026, "Yes to all eight": the game's own total is the call, the line the tile names — where the reading has a pick on
   //  both sides, both can win, both are cards; "a pick now too" is a side's total's, v169h1's 10b)
-  check('a total at 85%+ beside its question\'s card is a card of its own, never "nothing to wait for"', ['Over 2.5', 'Under 9.5'].every(p => (B.show || []).some(x => (x.t.promoted ? x.t.alt_pick : x.t.pick) === p && x.pct >= 85)) && !(B.wait || []).some(x => x.pct >= 85) && !/Under 9\.5[^]{0,300}nothing to wait for/.test(html), html.slice(0, 300));
+  check('a total at 85%+ beside its question\'s card is a card of its own, never "nothing to wait for"', /* (1.84.25: hockey's totals spread as they do, less far than a Poisson: the nearest under at 85% is Under 8.5 there now, 88%; Under 9.5 before) */ ['Over 2.5', 'Under 8.5'].every(p => (B.show || []).some(x => (x.t.promoted ? x.t.alt_pick : x.t.pick) === p && x.pct >= 85)) && !(B.wait || []).some(x => x.pct >= 85) && !/Under [89]\.5[^]{0,300}nothing to wait for/.test(html), html.slice(0, 300));
   check('…and off the strip on top', !(sum || []).some(x => /Under 9\.5/.test(x.pk)), sum);
 }
 
