@@ -45,13 +45,13 @@ const prop = (player, market, pick, line, x = {}) => ({ player, team: 'ATL', mar
 
 // 2 — a prop its own projection points away from is not let stand 15 points over what that projection gives it
 {
-  const S = L0(['checkProps']);
+  const S = L0(['checkProps', 'ownMark']); // (1.85.0, R-011 of the remaster, his "Yes to all eight", Dec 24 2026: the script marks a number its own price doesn't back and cuts it no more)
   const P = [{ player: 'Toumani Camara', market: 'Points', line: '12.5', pick: 'under', projection: 13, range_low: 8, range_high: 18, confidence: 58 },
     { player: 'Ja Morant', market: 'Rebounds', line: '2.5', pick: 'under', projection: 3, confidence: 60 },
     { player: 'Z', market: 'Points', line: '12.5', pick: 'under', projection: 12.6, range_low: 8, range_high: 17, confidence: 62 },
     { player: 'Y', market: 'Points', line: '12.5', pick: 'under', projection: 10, range_low: 6, range_high: 14, confidence: 70 }];
-  const r = S.err ? { err: S.err } : tryV(() => { S.checkProps({ player_props: P }); return P.map(t => [t.confidence, t.against_own || null]); });
-  check('2: "Camara Points Under 12.5" (projected 13) at 58% and "Morant Rebounds Under 2.5" (projected 3) at 60% come down to what their own projections give — they were shown as read', !!r && !r.err && r[0][1] === 58 && r[0][0] < 55 && r[1][1] === 60 && r[1][0] < 55, r);
+  const r = S.err ? { err: S.err } : tryV(() => { S.checkProps({ player_props: P }); return P.map(t => [t.confidence, S.ownMark.get(t)?.m ?? null]); });
+  check('2: "Camara Points Under 12.5" (projected 13) at 58% and "Morant Rebounds Under 2.5" (projected 3) at 60% are marked with what their own projections give, under 55 — and keep Claude\'s number (they came down to it before 1.85.0)', !!r && !r.err && r[0][0] === 58 && r[0][1] < 55 && r[0][1] > 0 && r[1][0] === 60 && r[1][1] < 55 && r[1][1] > 0, r);
   check('…a whisker (12.6 against 12.5) and a projection on its own side are left alone (guards)', !!r && !r.err && r[2][0] === 62 && !r[2][1] && r[3][0] === 70 && !r[3][1], r);
 }
 

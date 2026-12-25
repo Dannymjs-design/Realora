@@ -23,7 +23,7 @@ const done = () => { console.log(`${n} checks, ${bad} wrong`); process.exit(bad 
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const has = x => new RegExp(`(?:function |const |let )${x}\\b`).test(SRC);
 const T = 60, DAY = 864e5, now = Date.now();
-const NAMES = ['osSim', 'osCuts', 'osLine', 'osStart', 'osFinish', 'osRule', 'osLean', 'osLeanOf', 'osRows', 'osPut', 'osEmpty', 'osState', 'osDiag', 'osTxt', 'osStripHtml', 'sorted', 'foldedHtml', 'shownOf', 'tagBets', 'priceCheck', 'gradedPick', 'refMap', 'psRows', 'btRow', 'fracLeftRaw', 'goalCurve', 'cur', 'settings', 'supportOf', 'trackPick', 'genLines', 'genPred', 'sgpBuild', 'sgpLines', 'SGP_N', 'OS_FRAG', 'OS_SCR', 'OS_CAP', 'lbBuild', ...(has('osOutHtml') ? ['osOutHtml'] : []), ...(has('osSaid') ? ['osSaid'] : [])];
+const NAMES = ['ownMark', 'osSim', 'osCuts', 'osLine', 'osStart', 'osFinish', 'osRule', 'osLean', 'osLeanOf', 'osRows', 'osPut', 'osEmpty', 'osState', 'osDiag', 'osTxt', 'osStripHtml', 'sorted', 'foldedHtml', 'shownOf', 'tagBets', 'priceCheck', 'gradedPick', 'refMap', 'psRows', 'btRow', 'fracLeftRaw', 'goalCurve', 'cur', 'settings', 'supportOf', 'trackPick', 'genLines', 'genPred', 'sgpBuild', 'sgpLines', 'SGP_N', 'OS_FRAG', 'OS_SCR', 'OS_CAP', 'lbBuild', ...(has('osOutHtml') ? ['osOutHtml'] : []), ...(has('osSaid') ? ['osSaid'] : [])];
 const L0 = (store = {}, settings = {}) => load(NAMES, { settings: { minConf: T, learn: true, totalsHigh: false, ...settings }, ...store }, { file: FILE }); // (totals at your bar, so a total is a row)
 const game = (S, sp) => { const { FX, moment, lend } = require('./_sgp_fx')(S, T), m = moment(FX[sp]()); lend(S, m); S.tagBets(m.pred, m.rec.names, m.sport);
   return { m, pred: m.pred, ctx: { sport: m.sport, names: m.rec.names, recNow: m.rec, gameNow: m.game, data: { label: m.rec.label }, label: m.rec.label, start: '2026-12-08T00:30:00Z' } }; };
@@ -47,13 +47,13 @@ const RULE = { shift: 0, cap: true, ready: true };
 
   // ── 2. the shift and the price check ────────────────────────────────────────────────────────────────────────────────────────────
   { const S = L0(), sup = () => 60, none = () => false;
-    const run = t => { const pred = { team_picks: [t], player_props: [] }; S.priceCheck(pred, 'nba', sup, none); return t.confidence; };
+    const run = t => { const pred = { team_picks: [t], player_props: [] }; S.priceCheck(pred, 'nba', sup, none); return [t.confidence, S.ownMark.get(t)?.m ?? null].join(); }; // (1.85.0, R-011 of the remaster, his "Yes to all eight", Dec 24 2026: the script marks a number its own price doesn't back and cuts it no more)
     const plain = run(tpk('Spread', 'BOS -4.5', 'BOS', 80)), shifted = run(tpk('Spread', 'BOS -4.5', 'BOS', 73, { os0: 80, os1: 73 })), shrunk = run(tpk('Spread', 'BOS -4.5', 'BOS', 74, { ps0: 80, ps1: 74 }));
-    check('2a. Claude 80, the script\'s own price 60: cut to 60 — and the same after the shift (73) or the shrink (74), never left above it', plain === 60 && shifted === 60 && shrunk === 60, { plain, shifted, shrunk });
+    check('2a. Claude 80, the script\'s own price 60: marked 60 — and the same after the shift (73) or the shrink (74); the number stands (cut to 60 before 1.85.0)', plain === '80,60' && shifted === '73,60' && shrunk === '74,60', { plain, shifted, shrunk });
     const low = run(tpk('Spread', 'BOS -4.5', 'BOS', 55, { os0: 80, os1: 68 }));
-    check('2a. …a line already under its price stays where it is (the cut never lifts)', low === 55, low);
+    check('2a. …a line already under its price stays where it is (the cut never lifts)', low === '55,', low);
     const inside = run(tpk('Spread', 'BOS -4.5', 'BOS', 66, { os0: 73, os1: 66 }));
-    check('2a. …and one that was inside the room before the shift is not cut (73 against 60 + 15)', inside === 66, inside);
+    check('2a. …and one that was inside the room before the shift is not cut (73 against 60 + 15)', inside === '66,', inside);
     // 2b: said — os0 72, the shift made 65, the price check 58: it said 58 (as it would have without the shift)
     const mk = (conf, more) => { const pred = { winner: { team: 'BOS', win_probability: 61 }, team_picks: [tpk('BOS Team Total', 'Over 110.5', 'BOS', conf, { os: ['lo', 10, 212.5, 0], ...more })], player_props: [] };
       return ['pred:nba:501', { at: now - DAY, ver: '1.60.0', kind: 'pre', sport: 'nba', names: { a: ['DAL', 'Mavericks'], h: ['BOS', 'Celtics'] }, bar: 60, start: new Date(now - DAY + 3600e3).toISOString(), pred, os: { v: 1, q: { lo: 212.5 }, p: { lo: 25 }, m: 1, n: { lo: 1 } }, graded: { at: now, final: { away: 100, home: 104 }, picks: [{ ref: 'T1', type: 'team', result: 'loss', confidence: conf }] } }]; };
