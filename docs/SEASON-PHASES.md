@@ -18,7 +18,7 @@ open), by the league's own marks in the NHL.
 | … its seed settled | standings | the usual quarterback | 6 tries in all, five teams of five (BAL 23, BUF 24, KC 24, HOU 24, GB 25) | 5 teams: few, but all the same way |
 | … out of it | standings | the usual quarterback under 60 % | 59 % of teams (45 to 72) | 34 teams |
 | … still playing for it | standings | the usual quarterback under 60 % | 37 % (26 to 49): still more than usual | 57 teams |
-| **NFL week 17** | `week` 17 | teams still in it | nothing measurable (quarterback 25 %, top back 101 %, total −0.4) | 48 games |
+| **NFL week 17** | `week` 17 | teams still in it | nothing measurable (quarterback 25 %, top back 101 %; all 48 games: total −0.4) | 48 games |
 | | | teams out of it: the usual quarterback under 60 % | 50 % (33 to 68) | 28 teams |
 | **College bowls** (not the play-off) | `postseason`, December and January | the team's top back has no touch | 29 % of teams (19 to 39); 9 % in the season | 36 games, 72 teams, 2025 only |
 | | | a top-three catcher has no catch · the quarterback no try | 22 % (17 to 28) for 13 · 21 % (13 to 29) for 14, not clear | |
