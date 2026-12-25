@@ -5902,13 +5902,21 @@
     // (1.64.5, the helper's STO @ LSU file: Real lists tonight's game, in play, as the newest of a player's games — "vs STO (bench) | min 5"
     //  in KEY PLAYERS, "last 3 19.0 vs previous 7 33.4", a hit rate off 3 points in 5 minutes. Tonight is no last game: left out, as golf's)
     for (const f of feeds) if (f && Array.isArray(f.playerBoxScores)) f.playerBoxScores = f.playerBoxScores.filter(b => !(b && b.gameId != null && String(b.gameId) === String(game.id)));
-    // (NEXT, item 18) Real's log of an NBA player holds his G League games too ("developmentleague": other sides, other men — 12 points a game there, 3 here),
-    // and its answer is his newest 10 rows of both. They are out of the log, so out of every count made from it, Claude's and the panel's own; who is left
-    // with fewer than ten has his longer log read once, for the newest ten games of the league itself
-    const devGame = b => /development/i.test(String(b?.seasonType || '')), short = [];
-    feeds.forEach((f, i) => { const L = f && Array.isArray(f.playerBoxScores) ? f.playerBoxScores : [], own = L.filter(b => !devGame(b)); if (own.length === L.length) return; f.playerBoxScores = own; if (own.length < 10) short.push(i); });
+    // (NEXT, item 18) Real's log of a player holds what is no game of his league's season too: an NBA player's G League games ("developmentleague": other
+    // sides, other men — 12 points a game there, 3 here), pre-season, the All-Star game, the Summer League (the explorer's rule, sxNoSea). An answer is his
+    // newest 10 rows, all of it together. They are out of the log, so out of every count made from it, Claude's and the panel's own. Who is left with fewer
+    // than ten has his longer log read once — not where the ten reached back into pre-season: that was his whole season —, and early in a
+    // season, his side with fewer than five games behind it, whoever has fewer than five too has last season's newest filled in to ten (the ones he
+    // played; `ls`: no count of "this season" takes them). Later on few rows are the fact: a man who hardly plays
+    const noSea = b => { const k = String(b?.seasonType || ''); if (/pre-?season|all-?star|exhibition|development/i.test(k)) return true; if (sport !== 'nba' || !/off-?season/i.test(k)) return false; const m = +String(b.day || b.dateTime || '').slice(5, 7); return m >= 6 && m <= 9; }; // (the NBA Cup final is "offseason" as well: December)
+    const inSea = j => (Array.isArray(j?.playerBoxScores) ? j.playerBoxScores : []).filter(b => b && !noSea(b) && String(b.gameId) !== String(game.id)), short = [];
+    feeds.forEach((f, i) => { const all = f && Array.isArray(f.playerBoxScores) ? f.playerBoxScores : [], own = inSea(f); if (own.length === all.length) return; f.playerBoxScores = own; if (own.length < 10) short.push([i, all.length >= 9 && !all.some(b => /pre-?season/i.test(String(b?.seasonType || '')))]); });
     if (short.length) {
-      await pool(short.map(i => async () => { const j = await realGet(`/players/${keyPlayers[i].id}/sport/${sport}/seasonfeed?limit=40`), L = (Array.isArray(j?.playerBoxScores) ? j.playerBoxScores : []).filter(b => b && !devGame(b) && !/pre-?season|all-?star/i.test(String(b.seasonType || '')) && String(b.gameId) !== String(game.id)); if (L.length > feeds[i].playerBoxScores.length) feeds[i].playerBoxScores = L.slice(0, 10); }), 2);
+      const logOf = async (i, q) => { try { return inSea(await realGet(`/players/${keyPlayers[i].id}/sport/${sport}/seasonfeed?${q}`)); } catch { return []; } }; // (Real refusing it: what he has stands)
+      await pool(short.map(([i, more]) => async () => {
+        const f = feeds[i]; if (more) { const L = await logOf(i, 'limit=40'); if (L.length > f.playerBoxScores.length) f.playerBoxScores = L.slice(0, 10); }
+        const n = f.playerBoxScores.length, sd = flow?.sched?.[keyPlayers[i].teamId]; if (n < 5 && sd && sd.filter(it => it.s === game.season).length < 5) f.playerBoxScores = f.playerBoxScores.concat((await logOf(i, `season=${game.season - 1}&limit=40`)).filter(b => b.played !== false && !b.didNotPlay).slice(0, 10 - n).map(b => ({ ...b, ls: 1 })));
+      }), 2);
       stop();
     }
     if (whoIs) feeds.forEach(f => playerLog(f, whoIs));
@@ -7846,7 +7854,7 @@
           const lines = list.map(([pid, e], k) => {
             const faced = e.sv + e.ga, prev = e.xg - e.gaX, l5 = e.last.filter(v => v != null);
             // his whole season, from his own game log when he is one of the key players (a placeholder 0 anywhere in it: every 0 is one)
-            const ki = (d.key || []).findIndex(p => p.id === +pid), log0 = ki >= 0 ? (d.feeds?.[ki]?.playerBoxScores || []).filter(b => b.played !== false && !b.didNotPlay).map(b => statMap(b.statValues)) : [];
+            const ki = (d.key || []).findIndex(p => p.id === +pid), log0 = ki >= 0 ? (d.feeds?.[ki]?.playerBoxScores || []).filter(b => !b.ls && b.played !== false && !b.didNotPlay).map(b => statMap(b.statValues)) : [];
             const ph = log0.some(noXgot), log = log0.filter(m => m.xGOTA != null && !(ph ? firstNum(m.xGOTA) === 0 : noXgot(m)));
             const sGa = sum(log.map(m => firstNum(m.ga))), sX = sum(log.map(m => firstNum(m.xGOTA))), sSv = sum(log.map(m => firstNum(m.save)));
             // goals prevented over the matches with xGOT only, with the goals of those same matches (never every match's against some's xGOT)
@@ -7934,7 +7942,7 @@
             for (const p of (d.players?.players || []).filter(p => String(p.teamId) === String(def) && /^G$/i.test(String(p.position || '')))) if (!st.has(String(p.id))) st.set(String(p.id), { id: p.id, name: nameOf(p) || 'goalie', n: 0, sv: 0, sh: 0 });
             const top = [...st.values()].filter(e => !gOut(e.id)).sort((x, y) => y.n - x.n).slice(0, 2); if (!top.length) continue;
             const parts = top.map((e, k) => {
-              const ki = (d.key || []).findIndex(p => String(p.id) === String(e.id)), log = ki >= 0 ? (d.feeds?.[ki]?.playerBoxScores || []).filter(b => b.played !== false && !b.didNotPlay).map(b => parseStat(statMap(b.statValues)['sv/s'])).filter(v => v && v[1] != null) : [];
+              const ki = (d.key || []).findIndex(p => String(p.id) === String(e.id)), log = ki >= 0 ? (d.feeds?.[ki]?.playerBoxScores || []).filter(b => !b.ls && b.played !== false && !b.didNotPlay).map(b => parseStat(statMap(b.statValues)['sv/s'])).filter(v => v && v[1] != null) : [];
               const lsv = sum(log.map(v => v[0])), lsh = sum(log.map(v => v[1])), useLog = lsh > e.sh, sv0 = useLog ? lsv : e.sv, sh0 = useLog ? lsh : e.sh;
               const LSV = e.n / games.length < 0.35 && sh0 < 300 ? 0.895 : 0.9; e.svS = (sv0 + 1000 * LSV) / (sh0 + 1000);
               return `${e.name} (${k ? e.n : `${e.n} of the last ${games.length} starts`}): ${e.sh ? `${f3(e.sv / e.sh)} on ${e.sh} shots` : 'no shots on file'}${lsh ? `, season ${f3(lsv / lsh)} on ${lsh}` : ''} → ${f3(e.svS)}${LSV < 0.9 ? ' (a backup\'s .895 prior)' : ''} → ${k ? '' : `faces ~${f1(xs[att])}: `}~${f1(xs[att] * e.svS)} saves, ~${f1(xs[att] * (1 - e.svS))} against`;
@@ -9324,7 +9332,7 @@
         const pct0 = (m, a) => (a > 0 ? `${Math.round((100 * m) / a)}%` : '-'), teamOfP = pid => (d.key || []).find(p => String(p.id) === String(pid))?.teamId ?? (d.players?.players || []).find(q => String(q.id) === String(pid))?.teamId;
         const season = pid => {
           const i = (d.key || []).findIndex(p => String(p.id) === String(pid)), rows = i >= 0 && d.feeds?.[i]?.playerBoxScores?.length ? d.feeds[i].playerBoxScores : Object.entries(d.deep || {}).filter(([id]) => +id !== +game.id).flatMap(([, f]) => (f?.playerBoxScores || []).filter(b => String(pidOf(b)) === String(pid)));
-          let m = 0, a = 0, n = 0; for (const b of rows) { if (!b || b.didNotPlay || b.played === false || !(boxMin(b) > 0)) continue; const t = parseStat(statMap(b.statValues).fts); if (t && t.length === 2 && t[1] > 0 && t[0] <= t[1]) { m += t[0]; a += t[1]; n++; } } // (a game he missed never counts, whatever its row holds)
+          let m = 0, a = 0, n = 0; for (const b of rows) { if (!b || b.ls || b.didNotPlay || b.played === false || !(boxMin(b) > 0)) continue; const t = parseStat(statMap(b.statValues).fts); if (t && t.length === 2 && t[1] > 0 && t[0] <= t[1]) { m += t[0]; a += t[1]; n++; } } // (a game he missed never counts, whatever its row holds)
           return a >= 10 ? `${pct0(m, a)} ${i >= 0 ? 'this season' : 'in the games read in full'} (${m}/${a} in ${n})` : null;
         };
         // (the review: how often it gets to the line in clutch time is CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE's — not said twice)

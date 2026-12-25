@@ -56,8 +56,8 @@ const NOW18442A = [['every = both(x => schedAll(x, sport))', 'every = list'], ['
   ['away = new Set(awayNow.map(p => p.id));', 'away = new Set();'], ['for (const p of [...hurt, ...awayNow])', 'for (const p of hurt)'], // with / without: who is out tonight first
   ['kP = known.reduce((q, r) => q + r.P, 0), raw = (100 * known.reduce((q, r) => q + r.pts - r.opts, 0)) / kP,', 'raw = (100 * (s.pts - s.opts)) / s.P,'], ['${known.length < n ? `the', '${false ? `the'], ['${known.filter(r => r.home).length} home games', '${rows.filter(r => r.home).length} home games']]; // the net before and after the schedule over the same games
 const V18442A = src => putBack(src, NOW18442A, 'part A');
-/** (…and item 18, a commit of its own) a player's G League games back in his log: the block that takes them out, from its first line to its last. */
-const GL_A = '    const devGame = b => /development/i', GL_Z = '    if (whoIs) feeds.forEach(f => playerLog(f, whoIs));\n';
+/** (…and item 18, a commit of its own) a player's G League, pre-season and All-Star games back in his log: the block that takes them out, from its first line to its last. */
+const GL_A = '    const noSea = b => {', GL_Z = '    if (whoIs) feeds.forEach(f => playerLog(f, whoIs));\n';
 const V18442G = src => { const i = src.indexOf(GL_A); if (i < 0) return src; const j = src.indexOf(GL_Z, i); if (j < 0 || src.indexOf(GL_A, i + 1) >= 0) throw new Error("_v1790.js: item 18's block is not there once"); return src.slice(0, i) + src.slice(j); };
 const PARTS18442 = [V18442A, V18442G];
 const V18435 = src => V18435T(PARTS18442.reduce((s, f) => f(s), src));
