@@ -5903,7 +5903,7 @@
     //  in KEY PLAYERS, "last 3 19.0 vs previous 7 33.4", a hit rate off 3 points in 5 minutes. Tonight is no last game: left out, as golf's)
     for (const f of feeds) if (f && Array.isArray(f.playerBoxScores)) f.playerBoxScores = f.playerBoxScores.filter(b => !(b && b.gameId != null && String(b.gameId) === String(game.id)));
     // (NEXT, item 18) Real's log of a player holds what is no game of his league's season too: an NBA player's G League games ("developmentleague": other
-    // sides, other men — 12 points a game there, 3 here), pre-season, the All-Star game, the Summer League (the explorer's rule, sxNoSea). An answer is his
+    // sides, other men — 12 points a game there, 3 here), pre-season, the All-Star game, the Summer League (as the stat pages have it). An answer is his
     // newest 10 rows, all of it together. They are out of the log, so out of every count made from it, Claude's and the panel's own. Who is left with fewer
     // than ten has his longer log read once — not where the ten reached back into pre-season: that was his whole season —, and early in a
     // season, his side with fewer than five games behind it, whoever has fewer than five too has last season's newest filled in to ten (the ones he
