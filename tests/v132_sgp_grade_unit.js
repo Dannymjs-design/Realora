@@ -156,7 +156,7 @@ const deep = x => JSON.parse(JSON.stringify(x));
     for (let i = 0; i < 12; i++) X.sgpLearn(L, { live: false, rows: [{ w: 'best', n: 2 + (i % 3), c: 64, ind: 55, kg: K.map(() => 64), done: i % 3 ? 'won' : 'lost' }, { w: 'under', n: 3, c: 44, ind: 30, kg: K.map(() => 44), done: 'lost' }] }, 'pre', null);
     X.sgpLearn(L, { live: false, rows: [{ w: 'mine', n: 2, c: 60, ind: 50, kg: null, done: 'won' }] }, 'pre', null);
     const line = X.sgpRecLine(L);
-    // (1.86.0, R-083 — his "The record says what was expected", Dec 24 2026: "8-4, expected 7.7")
+    // (1.84.21, R-083 — his "The record says what was expected", Dec 24 2026: "8-4, expected 7.7")
     check('📈: "Same-game combos the panel suggested (graded by the script …; never a price)": the record, what it said, multiplied out, by size, a band with 5+, Brier against multiplying, under your bar, yours kept apart',
       /^Same-game combos the panel suggested \(graded by the script on Real's final box; chances from the readings' own numbers, never a price\): before the game 8-4, expected 7\.7 \(67%\) · said 64% on average · the legs multiplied out: 55%/.test(line) && /2 legs \d+-\d+/.test(line) && /said 60–69% → came in \d+% \(\d+\)/.test(line) && /Brier \d\.\d\d against \d\.\d\d multiplying the legs/.test(line) && /under your bar 0-12, expected 5\.3 \(said 44%\)/.test(line) && /yours 1-0, expected 0\.6 \(kept apart: chosen with the game in view\)/.test(line) && !odd(line), line);
     check('…nothing before any combo was graded', X.sgpRecLine({}) === '' && X.sgpRecLine({ sgp: { v: 1 } }) === '');

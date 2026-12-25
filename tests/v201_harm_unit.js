@@ -1,4 +1,4 @@
-// 1.86.0 — "stop what harms", the second of two hand-overs (the owner, Dec 24 2026, of his record read through: "Yes to all eight"):
+// 1.84.21 — "stop what harms", the second of two hand-overs (the owner, Dec 24 2026, of his record read through: "Yes to all eight"):
 //   1 R-083  every record has beside it the wins its own numbers add up to ("18-0, expected 14"); 📈 opens on Claude's picks before the game, each
 //            bet once, the safer, in-game and 90 %+ ones apart; nothing left out unsaid
 //   2 R-014  a player's Over before the game: its number grey, in order by how far the projection is past the line; the bar filters as before
@@ -63,7 +63,7 @@ const review = (S, x) => { const [k, r, picks, o] = x, shown = { bar: 60, wins: 
 
 // ---------- 2. R-014: a player's Over before the game
 const PP = (player, market, pick, line, projection, confidence, o = {}) => ({ player, team: 'HOM', market, pick, line: String(line), projection, range_low: projection - 6, range_high: projection + 6, confidence, reason: 'his minutes hold', against: 'a quiet half', ...o });
-const PRE = (o = {}) => ({ ver: '1.86.0', sport: 'nba', kind: 'pre', label: 'AWY @ HOM', names: NM, at: NOW - 3e6, bar: 60, tb: 60, start: new Date(NOW + 3e6).toISOString(), live: null, own: { v: 1, T: [], P: [] },
+const PRE = (o = {}) => ({ ver: '1.84.21', sport: 'nba', kind: 'pre', label: 'AWY @ HOM', names: NM, at: NOW - 3e6, bar: 60, tb: 60, start: new Date(NOW + 3e6).toISOString(), live: null, own: { v: 1, T: [], P: [] },
   pred: { winner: { team: 'HOM', win_probability: 60 }, projected_points: { away: 108, home: 113 }, team_picks: [TP('Spread', 'HOM -2.5', 71)], player_projections: [], team_stats: [],
     player_props: [PP('Al Near', 'Points', 'over', 24.5, 25.2, 78), PP('Bo Far', 'Points', 'over', 15.5, 22, 62), PP('Cy Under', 'Points', 'under', 19.5, 15, 70), PP('Di Low', 'Points', 'over', 30.5, 33, 57, { alt_line: 'Over 24.5', alt_confidence: 76 })] }, ...o });
 {

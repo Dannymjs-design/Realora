@@ -1,5 +1,5 @@
 // 1.68.0 (c) — the games list followed through the night (the hand-over's ideas 5–11). One section a feature:
-//   §1 Legs in danger: the strip on top in play (the furthest fallen first, ⚠ — since 1.86.0 on one more likely lost than won —, its game's name opens it), the leg's own ⚠, the combo
+//   §1 Legs in danger: the strip on top in play (the furthest fallen first, ⚠ — since 1.84.21 on one more likely lost than won —, its game's name opens it), the leg's own ⚠, the combo
 //      card's "Pulling its now down most", the list's alert for a leg in danger (once a leg, ⚙ Desktop alerts only)
 //   §2 a game's legs under its row — "7 legs · 7 open 97 · 68 · 66% …" —, unfolded by a tap, kept through a redraw
 //   §3 Combos from here: the likeliest 2 and 3 legs of the legs still open at their chances now, a same-game pair at its joint as read moved
@@ -64,7 +64,7 @@ const night3 = (extra = {}) => [gOf('nba', NOW - HR), gOf('nhl', NOW - HR), gOf(
     Object.assign(S.view, { open: true, multi: 'mD' });
     const h = tryV(() => S.multiHtml(), ''), t = strip(h);
     const strp = (t.match(/Legs in danger .*?(?= Each game is read in full)/) || [''])[0];
-    // (1.86.0, R-085 — his "Fewer false alarms", Dec 24 2026: in danger is more likely lost than won, not 15 points down; the softer ones folded under it)
+    // (1.84.21, R-085 — his "Fewer false alarms", Dec 24 2026: in danger is more likely lost than won, not 15 points down; the softer ones folded under it)
     check('§1 on top of a list in play: "Legs in danger · 2 open legs more likely lost than won" — before the intro, under the name', /^Legs in danger · 2 open legs more likely lost than won/.test(strp) && t.indexOf('Legs in danger') < t.indexOf('Each game is read in full'), strp.slice(0, 200));
     check('…each with its game, the leg, where it stands and the time left, and its chance as read → now: "⚠ BOS @ DAL · Moneyline BOS · BOS down 18 with ~18 min left · 68% → 2%"', /⚠ BOS @ DAL · Moneyline BOS · BOS down 18 with ~\d+ min left · 68% → \d+%/.test(strp) && /⚠ BOS @ TOR · Puck Line BOS \+1\.5 · BOS down 2 with ~8 min left · 72% → \d+%/.test(strp), strp);
     const falls = [...strp.matchAll(/(\d+)% → (\d+)%/g)].map(x => +x[1] - +x[2]);
@@ -76,7 +76,7 @@ const night3 = (extra = {}) => [gOf('nba', NOW - HR), gOf('nhl', NOW - HR), gOf(
     S.view.multi = 'mD'; S.view.mlBack = null;
     const legs = tryV(() => S.multiLegs(st['pred:nba:7'], 0, T), []), ml = legs.find(l => l.t.market === 'Moneyline');
     const row = ml ? strip(tryV(() => S.multiLegHtml(ml, S.multiGames(S.multiGet('mD')), 0), '')) : '';
-    check('…the leg\'s own row carries the ⚠ once it is more likely lost than won (20+ points under its chance as read before 1.86.0): "68% 2% now ⚠"', /68% \d+% now ⚠/.test(row), row);
+    check('…the leg\'s own row carries the ⚠ once it is more likely lost than won (20+ points under its chance as read before 1.84.21): "68% 2% now ⚠"', /68% \d+% now ⚠/.test(row), row);
     // the combo card: its leg pulling its now down most
     const games = tryV(() => S.multiGames(S.multiGet('mD')), []), soc = tryV(() => S.multiLegs(st['pred:soccer:102'], 2, T), [])[0];
     const x = ml && soc ? { size: 2, c: Math.round(ml.c * soc.c / 100), p: ml.c * soc.c / 1e4, legs: [ml, soc], parts: [{ n: 1, p: ml.c / 100 }, { n: 1, p: soc.c / 100 }], games: 2, pairs: 0, under: false } : null;
@@ -90,10 +90,10 @@ const night3 = (extra = {}) => [gOf('nba', NOW - HR), gOf('nhl', NOW - HR), gOf(
     try {
       const st3 = storeOf({ settings: { alerts: true } }), S3 = L0(st3, { fetch: fetchNo, doc: { hidden: true, title: '' } }); mkList(S3, 'mA', night3(), { name: 'Tonight' }); night(S3);
       const s3 = S3.multiGet('mA'), g3 = S3.multiGames(s3), B = S3.multiBuilt(s3, g3, T), L = S3.mxLegsOf(S3.multiTop(B.singles), B.combos, g3);
-      const n0 = has(S3, 'mxDangerAlerts') ? S3.mxDangerAlerts(s3, g3, L) : -1; S3.cur.game = nbaGame(70, 88, { timeRemainingMinutes: 4, timeRemainingSeconds: 50 }); S3.bglSnap.set('nhl:101', { at: Date.now(), game: nhlGame({ timeRemainingMinutes: 6, timeRemainingSeconds: 50 }), stats: null, statsAt: 0 }); // (1.86.0, R-085: told once it has been so for a minute of play)
+      const n0 = has(S3, 'mxDangerAlerts') ? S3.mxDangerAlerts(s3, g3, L) : -1; S3.cur.game = nbaGame(70, 88, { timeRemainingMinutes: 4, timeRemainingSeconds: 50 }); S3.bglSnap.set('nhl:101', { at: Date.now(), game: nhlGame({ timeRemainingMinutes: 6, timeRemainingSeconds: 50 }), stats: null, statsAt: 0 }); // (1.84.21, R-085: told once it has been so for a minute of play)
       const n1 = has(S3, 'mxDangerAlerts') ? S3.mxDangerAlerts(s3, g3, L) : -1, n2 = has(S3, 'mxDangerAlerts') ? S3.mxDangerAlerts(s3, g3, L) : -1;
       const texts = sent.map(o => `${o.title} | ${o.text}`);
-      check('…⚙ Desktop alerts on, Real\'s tab behind: a leg more likely lost than won for a minute of play is an alert (never at the first look — 1.86.0) — "a leg falling | BOS @ DAL: Moneyline BOS — 68% → 2% now (BOS down 18 …) (Tonight)" —, once a leg', n0 === 0 && n1 === 2 && n2 === 0 && texts.some(t0 => /^Realora — a leg falling \| BOS @ DAL: Moneyline BOS — 68% → \d+% now \(BOS down 18 with ~\d+ min left\) \(Tonight\)$/.test(t0)) && texts.every(t0 => !/odds|price|\$/.test(t0)), texts); // (1.81.0: the owner: "change panel name to Realora")
+      check('…⚙ Desktop alerts on, Real\'s tab behind: a leg more likely lost than won for a minute of play is an alert (never at the first look — 1.84.21) — "a leg falling | BOS @ DAL: Moneyline BOS — 68% → 2% now (BOS down 18 …) (Tonight)" —, once a leg', n0 === 0 && n1 === 2 && n2 === 0 && texts.some(t0 => /^Realora — a leg falling \| BOS @ DAL: Moneyline BOS — 68% → \d+% now \(BOS down 18 with ~\d+ min left\) \(Tonight\)$/.test(t0)) && texts.every(t0 => !/odds|price|\$/.test(t0)), texts); // (1.81.0: the owner: "change panel name to Realora")
       const S4 = L0(storeOf(), { fetch: fetchNo, doc: { hidden: true, title: '' } }); mkList(S4, 'mA', night3()); night(S4);
       const s4 = S4.multiGet('mA'), g4 = S4.multiGames(s4), B4 = S4.multiBuilt(s4, g4, T);
       const k0 = sent.length; tryV(() => S4.mxDangerAlerts(s4, g4, S4.mxLegsOf(S4.multiTop(B4.singles), B4.combos, g4)));

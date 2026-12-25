@@ -65,7 +65,7 @@ const listSO = { v: 1, sets: [{ id: 'mG', made: NOW - 5 * H, games: [{ key: 'nba
     check('…provisional (Real hasn\'t post-processed it): the review comes 20 minutes on, the settle round makes it firm', r.settled && r.settled.firm === false && +r.gradeAfter > Date.now(), { firm: r.settled && r.settled.firm, gradeAfter: r.gradeAfter });
     const h = strip(tryV(() => S.multiHtml(), ''));
     check('…the list says it as settled: its best pick "✓ SAC @ OKC · Total Points Over 197.5 80%", no "in now" / "out now" beside "Final · SAC 102-113 OKC"', /Final · SAC 102-113 OKC/.test(h) && /✓ SAC @ OKC · Total Points Over 197\.5 80%/.test(h) && !/ (in|out) now/.test(h), (h.match(/Best team picks.{0,160}/) || [h.slice(0, 200)])[0]);
-    // (1.86.0, R-083 — his "The record says what was expected", Dec 24 2026: the wins those legs' own numbers add up to stand beside them)
+    // (1.84.21, R-083 — his "The record says what was expected", Dec 24 2026: the wins those legs' own numbers add up to stand beside them)
     check('the tally: "Final — legs: 1 in · 0 out (expected 0.8 in) · 0 open" once no game is left and nothing is open (it said "So far")', /Final — legs: 1 in · 0 out \(expected 0\.8 in\) · 0 open/.test(h) && !/So far/.test(h), (h.match(/(So far|Final)[^·]*·[^·]*·[^·]*/) || [''])[0]);
   }
   // ── G13: a leg its final decided, before any settlement (the game on screen's final box not read yet; a reading another tab is reviewing) ─
