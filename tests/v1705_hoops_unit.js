@@ -30,7 +30,7 @@ const rec0 = (sport, pa, ph, x = {}) => ({ at: Date.now() - 3 * 3600e3, ver: 'te
     period_points: [], team_stats: [], market_reads: [], key_factors: ['k'], risks: ['r'] }, ...x });
 const NAMES = ['cur', 'liveBase', 'hoopsModel', 'GT_HOOPS', 'HOOPS_PRE', 'gtHoops', 'ANCH', 'GL_SAY', 'trackPick', 'scalpHtml', 'tagBets'];
 const SET = { settings: { minConf: 60, totalsHigh: true, learn: true, open: true } };
-const S = load(NAMES, SET);
+const S = load(NAMES, SET), N = load(NAMES, SET, { noSoc: 1 }); // (N: soccer's own clock taken out — tests/_soc.js —, for §5's soccer guard)
 const O = OLD ? load(['cur', 'liveBase', 'hoopsModel', 'trackPick', 'tagBets'], SET, { src: OLD }) : null;
 const on = (X, sport, g, rec) => { Object.assign(X.cur, { sport, key: `${sport}:${g.id}`, gameId: g.id, watch: { sport, id: g.id }, game: g, gameAt: Date.now(), liveBox: [], boxAt: Date.now(), livePeriods: [], liveTeamBox: [], liveInjuries: [], phase: 'done', preds: { pre: rec }, data: rec }); };
 const rest = b => (b ? b.ra + b.rh : NaN);
@@ -105,7 +105,7 @@ if (!O) noHistory(check, '0833cce', '§5 the NHL, soccer and the NFL against 1.7
 else {
   const cases = [['nhl', game('nhl', 2, 8, 0, 1, 2), 2.8, 3.1], ['soccer', game('soccer', 2, 70, 0, 0, 1), 1.2, 1.4], ['nfl', game('nfl', 3, 7, 0, 14, 17), 21, 24]];
   for (const [sp, g, pa, ph] of cases) {
-    const r = rec0(sp, pa, ph), a = base(S, sp, g, r), b = base(O, sp, g, r);
+    const r = rec0(sp, pa, ph), a = base(sp === 'soccer' ? N : S, sp, g, r), b = base(O, sp, g, r);
     T(`(guard) §5 ${sp}: liveBase the same as 1.70.4`, () => [JSON.stringify(a) === JSON.stringify(b), [a && a.ra, b && b.ra]]);
   }
 }

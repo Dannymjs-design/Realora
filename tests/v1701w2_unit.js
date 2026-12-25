@@ -34,6 +34,7 @@ const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+const KEY = (/SA_KEY = '(\w+)'/.exec(SRC) || [])[1] || 'socadd2'; // (the league's measure: begun afresh with soccer's own clock, whose estimate is another)
 const has = n => new RegExp(`(?:(?:function\\*?|const|let|var)\\s+${n}\\b|,\\s*${n}\\s*=)`).test(SRC);
 const load = (names, store = {}, opts = {}) => load0(names.filter(n => has(n)), store, { ...opts, ...(FILE ? { file: FILE } : {}) });
 const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, false, `threw: ${e && e.message}`); } check(what, !!r[0], r[1]); };
@@ -118,13 +119,13 @@ T('4d. Wait for the drop\'s timeline keeps the same half minute past Real\'s boa
   const watch = (St, id, ctx, last, lg = 'Serie A', i = 1) => { const per = i ? 2 : 1, end = i ? 90 : 45; const g = gm(id, per, end, 0, 1, 1, { context: ctx, conference: lg }); Object.assign(St.cur, { sport: 'soccer', game: g, key: `soccer:${id}`, gameId: id, liveTeamBox: TB(), liveBox: [pb(A, 1), pb(H, 1)], livePeriods: [], liveInjuries: [], boxAt: Date.now() }); St.saObs(g, T0); St.saObs({ ...g, timeRemainingSeconds: last }, T0 + 30000);
     St.saObs(i ? { ...g, timeRemainingSeconds: last, status: 'closed', isClosed: true } : { ...g, period: 2, periodName: 'H2', timeRemainingMinutes: 45, timeRemainingSeconds: 0 }, T0 + 60000); };
   T('4e. a half watched past Real\'s board is kept: how far play ran past it (INT @ LEC: "+3", last shown 90+4\' → 1.5), in the new measure only — sums only', () => {
-    const store = {}, St = load(NAMES, store); watch(St, 71001, '+3', 4); const v = store.socadd2, ob = v && v.ob; return [!!ob && JSON.stringify(ob.all) === '[1.5,1]' && JSON.stringify(ob.lg['Serie A']) === '[1.5,1]' && store.socadd === undefined && Object.keys(ob).sort().join() === 'all,lg', { v, old: store.socadd }]; });
+    const store = {}, St = load(NAMES, store); watch(St, 71001, '+3', 4); const v = store[KEY], ob = v && v.ob; return [!!ob && JSON.stringify(ob.all) === '[1.5,1]' && JSON.stringify(ob.lg['Serie A']) === '[1.5,1]' && store.socadd === undefined && Object.keys(ob).sort().join() === 'all,lg', { v, old: store.socadd }]; });
   T('4f. …and a competition whose halves run long past the board is given more: six halves 3.5 past "+3" — its "+3" now well over 4.25', () => {
     const store = {}, St = load(NAMES, store); for (let k = 0; k < 6; k++) watch(St, 71100 + k, '+3', 6, 'Serie B');
     const g = gm(71200, 2, 90, 0, 1, 1, { context: '+3', conference: 'Serie B' }); St.cur.sport = 'soccer'; Object.assign(St.cur, { game: g, liveTeamBox: TB(), liveBox: [], boxAt: Date.now() }); const a = St.socAddOf(g, 1);
     const g2 = gm(71201, 2, 90, 0, 1, 1, { context: '+3', conference: 'Serie C' }); St.cur.game = g2; const b = St.socAddOf(g2, 1);
-    return [a > 5.3 && a < 6 && b > 4.25 && b < a, { a, b, ob: store.socadd2 && store.socadd2.ob }]; });
-  T('(guard) a half with no board measures nothing past one (the estimate\'s own measure as before)', () => { const store = {}, St = load(NAMES, store); watch(St, 71002, '', 4); const v = store.socadd2; return [!!v && !v.ob && v.all && v.all[2] === 1, v]; });
+    return [a > 5.3 && a < 6 && b > 4.25 && b < a, { a, b, ob: store[KEY] && store[KEY].ob }]; });
+  T('(guard) a half with no board measures nothing past one (the estimate\'s own measure as before)', () => { const store = {}, St = load(NAMES, store); watch(St, 71002, '', 4); const v = store[KEY]; return [!!v && !v.ob && v.all && v.all[2] === 1, v]; });
 }
 
 // ── 5. (review, IMPORTANT 2) the league's measure begun afresh: 'socadd' was fitted to the double-counted estimate ──
@@ -134,10 +135,10 @@ T('4d. Wait for the drop\'s timeline keeps the same half minute past Real\'s boa
   T('5b. …a half measured now is kept under socadd2, never the old key', () => {
     const store = JSON.parse(JSON.stringify(OLD)), St = load(NAMES, store); const g = gm(72001, 2, 90, 0, 1, 1); Object.assign(St.cur, { sport: 'soccer', game: g, key: 'soccer:72001', gameId: g.id, liveTeamBox: TB(), liveBox: [pb(A, 1), pb(H, 1)], livePeriods: [], liveInjuries: [], boxAt: Date.now() });
     St.saObs(g, 1.8e12); St.saObs({ ...g, timeRemainingSeconds: 4 }, 1.8e12 + 30000); St.saObs({ ...g, timeRemainingSeconds: 4, status: 'closed', isClosed: true }, 1.8e12 + 60000);
-    return [store.socadd2 && store.socadd2.all[2] === 1 && JSON.stringify(store.socadd) === JSON.stringify(OLD.socadd), { n: store.socadd2, old: store.socadd }]; });
+    return [store[KEY] && store[KEY].all[2] === 1 && JSON.stringify(store.socadd) === JSON.stringify(OLD.socadd), { n: store[KEY], old: store.socadd }]; });
   T('5c. 📈 shows none of the old key\'s halves', () => { const St = load(NAMES, JSON.parse(JSON.stringify({ socadd: { v: 1, all: [66, 55, 14], lg: { 'Premier League': [36, 30, 8] }, seen: [] } }))); const h = St.saRecHtml('soccer'); return [h === '', h]; });
   T('5d. …and the new measure\'s board line once three halves are kept: "past Real\'s board: 1.5\' on average (3 halves)"', () => {
-    const St = load(NAMES, { socadd2: { v: 1, all: [0, 0, 0], lg: {}, seen: [], ob: { all: [4.5, 3], lg: { 'Serie A': [4.5, 3] } } } }); const h = (St.saRecHtml('soccer') || '').replace(/<[^>]+>/g, ''); return [/past Real's board: 1\.5' on average \(3 halves\) — now adds 1\.3'/.test(h), h]; });
+    const St = load(NAMES, { [KEY]: { v: 1, all: [0, 0, 0], lg: {}, seen: [], ob: { all: [4.5, 3], lg: { 'Serie A': [4.5, 3] } } } }); const h = (St.saRecHtml('soccer') || '').replace(/<[^>]+>/g, ''); return [/past Real's board: 1\.5' on average \(3 halves\) — now adds 1\.3'/.test(h), h]; });
 }
 
 // ── 6. (review, nit 1) never at a reading's own moment, nor for what Claude is told, nor in the drift trigger's price ──
@@ -252,7 +253,7 @@ T('4d. Wait for the drop\'s timeline keeps the same half minute past Real\'s boa
     const store = {}, St = load(NAMES, store); const id = 76001;
     sees(St, id, [[88, 0, '+4'], [89, 30, '+4', tb89()], [90, 0, '+4', tb89()], [90, 5, '+4', tb89()], [90, 5, '+4', tb89(), { status: 'closed', isClosed: true }]]);
     const g = gm(id, 2, 90, 0, 1, 1); seat(St, g, tb89()); const e90 = St.socAddBase(g, 1, 90); const g88 = gm(id + 1, 2, 88, 0, 1, 1); seat(St, g88, TB()); const e88 = St.socAddBase(g88, 1, 90);
-    const v = store.socadd2; return [v && Math.abs(v.all[1] - e90) < 1e-9 && e90 > e88 && v.ob && JSON.stringify(v.ob.all) === '[1.5,1]', { est: v && v.all, e90, e88, ob: v && v.ob }]; });
+    const v = store[KEY]; return [v && Math.abs(v.all[1] - e90) < 1e-9 && e90 > e88 && v.ob && JSON.stringify(v.ob.all) === '[1.5,1]', { est: v && v.all, e90, e88, ob: v && v.ob }]; });
   T('14a. a board Real drops from `context` mid added time is remembered while the half lasts: "+5" seen at 90\'+1, none at 90\'+2 — still 6.25 added, and half a minute left at 90\'+7', () => {
     const St = load(NAMES, {}); const id = 76002; sees(St, id, [[90, 0, '+5'], [90, 1, '+5'], [90, 2, '']]);
     const g = gm(id, 2, 90, 2, 1, 1); seat(St, g, TB()); const a = St.socAddOf(g, 1); const g7 = gm(id, 2, 90, 7, 1, 1); seat(St, g7, TB()); const l = St.socLeft(g7); return [Math.abs(a - 6.25) < 1e-9 && Math.abs(l - 0.5) < 1e-9, { a, l }]; });
@@ -284,8 +285,8 @@ T('15a. askClaude\'s blendCarry (its playedAt) runs inside saQuiet', () => { con
   T('…and a 1st-half reading at 41\', "+6" up from 43\': priced at 45:00 and 45\'+2', () => {
     const rec = recAt(77002, 1, 41, 0, '', 1), ps = [[43, 0], [44, 0], [45, 0], [45, 2]].map(([mm, ss]) => px(rec, 77002, 1, mm, ss, '+6').p);
     return [ps.every(Number.isFinite), ps.map(p => p && +p.toFixed(4))]; });
-  T('(guard) a game before the reading on the estimate\'s ruler is still no price: a reading at 85\', the clock read back at 83\' with "+6" in `context`', () => {
-    const rec = recAt(77003, 2, 85, 0, '', 1), x = px(rec, 77003, 2, 83, 0, '+6'); return [x.p == null, x]; });
+  T('(guard) a game before the reading on the estimate\'s ruler is still no price: a reading at 85\', the clock read back at 79\' with "+6" in `context`', () => {
+    const rec = recAt(77003, 2, 85, 0, '', 1), x = px(rec, 77003, 2, 79, 0, '+6'); return [x.p == null, x]; });
   T('16b. (B) `context` empty at 86\', Real posts "+4" at 87\' and keeps it: from 88\' it is the board (4 and what play runs past it, 5.25) — never set aside as a stale one', () => {
     const St = load(NAMES, {}), id = 77004; let t = 1.9e12; const seat = g => Object.assign(St.cur, { sport: 'soccer', game: g, key: `soccer:${g.id}`, gameId: g.id, watch: { sport: 'soccer', id: g.id }, liveTeamBox: TB(), liveBox: [pb(A, 1), pb(H, 1)], livePeriods: [], liveInjuries: [], boxAt: Date.now() });
     for (const [mm, ctx] of [[60, ''], [86, ''], [87, '+4'], [88, '+4']]) { const g = gm(id, 2, mm, 0, 1, 1, { context: ctx }); seat(g); St.saObs(g, (t += 30000)); }

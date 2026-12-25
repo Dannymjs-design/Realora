@@ -25,7 +25,7 @@ const P = st => (st && Number.isFinite(st.p) ? Math.round(st.p * 100) : null);
 }
 {
   const T = at(25 / 90, 2, 2);
-  check('2-2 at 65\': "Game to Draw — No" falls under half (it was frozen at the reading\'s number)', P(T('Game to Draw', 'No')) != null && P(T('Game to Draw', 'No')) < 50, P(T('Game to Draw', 'No')));
+  check('2-2 at 65\': "Game to Draw — No" falls to about even (it was frozen at the reading\'s 80; under half until soccer\'s own clock gave the last 25 minutes their added time and late goals: 53)', P(T('Game to Draw', 'No')) != null && P(T('Game to Draw', 'No')) <= 55, P(T('Game to Draw', 'No')));
 }
 {
   const T = at(0, 2, 2, true), U = at(0, 2, 1, true);

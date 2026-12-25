@@ -161,7 +161,7 @@ const NS = { a: ['SAS', 'Spurs', 'San Antonio Spurs'], h: ['CLE', 'Cavaliers', '
   let rp = null; try { rp = S.rpollsOf({ pollsAt: at, posts: POSTS, polls: POLLS }); } catch { rp = null; }
   const P = id => (rp?.l || []).find(p => p.id === id);
   T('five polls kept (the deleted one left out), with the time Real was read', () => [rp && rp.l.length === 5 && !P(77) && rp.at === at, rp && rp.l.map(p => p.id)]);
-  T('no price of Real\'s kept: no moneyline, no odds, no multiplier, no wager', () => { const j = JSON.stringify(rp || {}); return [!!rp && !/moneyline|odds|multiplier|wager|\+170|-205|168/i.test(j), j.slice(0, 200)]; });
+  T('no price of Real\'s kept: no moneyline, no odds, no multiplier, no wager', () => { const j = JSON.stringify(rp || {}).replace(/"at":\d+/g, '') /* (the moment it was read: its digits held "168" for a quarter of an hour on Dec 25 2026) */; return [!!rp && !/moneyline|odds|multiplier|wager|\+170|-205|168/i.test(j), j.slice(0, 200)]; });
   T('the over / under: the post\'s question, options in Real\'s order (priority), votes', () => { const p = P(415600); return [p && p.q === 'Total points 227.5' && p.h === 'Over/under' && p.o.map(o => `${o.l}:${o.n}`).join(',') === 'Over:2375,Under:625', p]; });
   T('a line Real\'s post leaves out is added, as the briefing does ("Total rebounds 88.5")', () => { const p = P(501); return [p && p.q === 'Total rebounds 88.5', p && p.q]; });
   T('the spread poll: its options\' sides and Real\'s own line ("SAS by 5.5")', () => { const p = P(414641); return [p && p.sd === 'SAS by 5.5' && p.o[0].s === 'a' && p.o[1].s === 'h' && p.o[1].n === 1144, p]; });
