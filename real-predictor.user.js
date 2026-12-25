@@ -53743,7 +53743,7 @@ Answer with the JSON object described by the response format.`;
     if (view.multi) { const ae = root && root.activeElement, fe = ae && ae.dataset && ae.dataset.mren != null ? ae : null, fo = fe ? [fe.selectionStart, fe.selectionEnd] : null, h = multiHtml(); if (!(fe && multiKeepRow(fe, h))) { ui.body.innerHTML = h; if (fo) { const fi = ui.body.querySelector('[data-mren]'); if (fi) { try { fi.focus({ preventScroll: true }); fi.setSelectionRange(fo[0], fo[1]); } catch { /* as drawn */ } } } } footTop(); lookPage('multi'); ui.body.scrollTop = scroll; return; } // (1.33: a list's team picks and combos; 1.67.0 (a): "Your lists" too — and a name being typed keeps its place through a redraw)
     if (view.board) { ui.body.innerHTML = boardHtml(); footTop(); lookPage('board'); ui.body.scrollTop = scroll; return; } // (1.28: the games starting together)
     if (view.diag) { ui.body.innerHTML = diagHtml(); footTop(); lookPage('diag'); ui.body.scrollTop = scroll; return; }
-    if (phoneHomeNow()) { icSgn = canRead(); ui.body.innerHTML = phoneHomeHtml(); footTop(); lookPage('odd'); return; } /* (1.84.14: as the draw saw the sign-in: icTick) */ // (1.62.1: the phone's button opened on a page with no game)
+    if (phoneHomeNow()) { icSgn = canRead(); ui.body.innerHTML = phoneHomeHtml(); footTop(); lookPage('odd'); return; } /* (1.84.18: as the draw saw the sign-in: icTick) */ // (1.62.1: the phone's button opened on a page with no game)
     if (cur.phase === 'nokey') { const nv = ui.body.querySelector(':scope > [data-view="nokey"]'); if (nv) { noKeyPatch(nv); return; } ui.body.innerHTML = noKeyHtml(); footTop(); lookPage('nokey'); return; } // (1.65.2: no key, ⚙ closed — the short view, drawn once and then patched as ⚙ is: a draw in the middle of a click would swallow it)
     // (1.34: the cards slide to their new places when the same tab of the same game is drawn again — a new tab or game just appears)
     const flK = `${cur.key}|${view.tab}|${view.lmode || ''}|${view.which || ''}`;
@@ -53850,7 +53850,7 @@ Answer with the JSON object described by the response format.`;
     rt.addEventListener('pointerup', v => { tapUp = v.timeStamp; off(false); }, o); rt.addEventListener('pointercancel', () => off(true), o); rt.addEventListener('scroll', () => off(true), o);
     return rt;
   }
-  /** (1.84.14) WebKit gives a finger's tap no click on words that are no button (a player's name, a market) while only the shadow root listens for one: the panel's own box listens too, and does nothing with it. */
+  /** (1.84.18) WebKit gives a finger's tap no click on words that are no button (a player's name, a market) while only the shadow root listens for one: the panel's own box listens too, and does nothing with it. */
   const tapsOn = w => { if (w && typeof w.addEventListener === 'function') w.addEventListener('click', () => {}); };
   /** (1.84.3; the owner, Dec 24 2026: "next up list should scroll side ways when i hover over it and scroll with my mouse wheel i think i have this issue on the realora top selections too") A row that runs past its edge goes along with the mouse wheel while the mouse is over it: Next up, the days, the sports, the tabs, the chips, the search's shelves. Never the table, the charts or anything tall (the page scrolls there). A wheel already rolling the page goes on rolling it when a row comes under the mouse; a row at its end lets the next turn go to the page. */
   const WHL_H = 240, WHL_NOT = '.hmtw,.sxcw';
@@ -58263,7 +58263,7 @@ Answer with the JSON object described by the response format.`;
     try {
       if (document.hidden) return;
       if (!host) { if (icOn) icLook(); return; }
-      if (view.open && phoneHomeNow()) { const c = canRead(), w = icSgn; icSgn = c; if (c && w === false) render(); } else icSgn = null; // (1.84.10: the page with no game, opened before Real had signed the tab in: drawn again the moment it has — until then nothing drew it, and "Real hasn't signed this page in yet" stood there till the next tap; 1.84.14: a sign-in between the draw and the next second was missed)
+      if (view.open && phoneHomeNow()) { const c = canRead(), w = icSgn; icSgn = c; if (c && w === false) render(); } else icSgn = null; // (1.84.10: the page with no game, opened before Real had signed the tab in: drawn again the moment it has — until then nothing drew it, and "Real hasn't signed this page in yet" stood there till the next tap; 1.84.18: a sign-in between the draw and the next second was missed)
       const m = phoneIs ? null : document.getElementById('realmain'), row = m && m.parentElement;
       if (row && row !== icWatch && typeof MutationObserver === 'function') { if (icMo) icMo.disconnect(); icMo = new MutationObserver(() => icLook()); icMo.observe(row, { childList: true }); icWatch = row; }
       icLook();

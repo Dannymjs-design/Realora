@@ -37,7 +37,7 @@ const src = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.u
     const h = await run(60, 5);
     check('[1] the tab hidden: the slices run straight on — no turn given (its timers are slowed, nothing is on screen)', h.turns === 0 && h.out === 'the answer', h);
     doc.hidden = false;
-    let s, ms; for (let i = 0; i < 60; i++) { const c0 = Date.now(); s = await run(1, 5); ms = Date.now() - c0; if (ms < X.SLICE_MS) break; await new Promise(r => setTimeout(r, 50)); } // (1.84.14: a run that really stayed under it — on a busy machine five slices of 1 ms can take longer, and then the page is rightly given its turn)
+    let s, ms; for (let i = 0; i < 60; i++) { const c0 = Date.now(); s = await run(1, 5); ms = Date.now() - c0; if (ms < X.SLICE_MS) break; await new Promise(r => setTimeout(r, 50)); } // (1.84.18: a run that really stayed under it — on a busy machine five slices of 1 ms can take longer, and then the page is rightly given its turn)
     check(`[1] short slices (under ${X.SLICE_MS} ms together) run on with the next — no turn for nothing`, ms < X.SLICE_MS && s.turns === 0 && s.out === 'the answer', { ms, ...s });
     let thrown = null; try { await X.stepSlices(fn => fn(), function* () { yield; throw new Error('a step failed'); }); } catch (e) { thrown = e.message; }
     check('[1] a step that throws: the error comes out, as it did from one go', thrown === 'a step failed', thrown);
