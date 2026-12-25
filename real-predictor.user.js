@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.14
+// @version      1.84.15
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -53216,7 +53216,7 @@ Answer with the JSON object described by the response format.`;
   /** The 🔧 report's line (counts only: no name, no sentence). */
   function sxInReport() { const n = sxIns.n, e = Object.entries(sxIns.e).map(([k, v]) => `${k} ×${v}`).join(', '); return !n.ask && !n.budget ? '' : `Insights on a player's page (1.84.5 — this page since it opened, counts only): asked ${n.ask}, answered ${n.ok}, failed ${n.fail}${e ? ` (${e})` : ''}; sentences kept ${n.kept}, left out ${n.num + n.word} (a number that wasn't given ${n.num}, a word it doesn't use ${n.word}); not asked: the day's budget ${n.budget}, the same numbers ${n.same}, the page left first ${n.left}`; }
   /* ---- 1.84.5 — the stat explorer: insights (end) */
-  /* 1.90.0 — the stat explorer: questions in the search bar (the owner, Dec 24 2026: "Let me ask questions directly in the Stat Explorer search bar (while keeping normal player/team lookups fast and non-AI). Have the AI direct me to the right player/team page and guide me to my
+  /* 1.84.15 — the stat explorer: questions in the search bar (the owner, Dec 24 2026: "Let me ask questions directly in the Stat Explorer search bar (while keeping normal player/team lookups fast and non-AI). Have the AI direct me to the right player/team page and guide me to my
    * answer based on what's actually on the screen for that player. Pick the AI model based on how hard my question is from Haiku, Sonnet, and Opus, with Haiku and Sonnet as the priority (reserve Opus for genuinely hard questions)."). A name, a stat, a line are what they were: read
    * here, at once, no AI. Words that read as a question get one row over the names, "Ask: …"; a tap or Enter sends it, typing never does.
    *   1. The way there (sxqRead): the panel's own reader finds the people, the stat, the part, the window. Only where that leaves words over is Haiku asked, with a numbered list of who it may be; ids stay here. The page opens as for any tap and its numbers load by the same gates.
@@ -53497,7 +53497,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** The 🔧 report's line (counts only: no name, no question). */
   function sxqReport() { const n = sxqS.n, e = Object.entries(sxqS.e).map(([k, v]) => `${k} ×${v}`).join(', '); return !n.ask ? '' : `Questions in the search bar (this page since it opened, counts only): asked ${n.ask}; the page found by the panel itself ${n.code}, by Haiku ${n.way}; answered by Haiku ${n.by[0]}, Sonnet ${n.by[1]}, Opus ${n.by[2]}, kept answers shown again ${n.kept}; asked a second time over a number or a word ${n.again}, sentences left out ${n.cut}; no answer to give ${n.none}, failed ${n.fail}${e ? ` (${e})` : ''}, the day's budget ${n.budget}`; }
-  /* ---- 1.90.0 — the stat explorer: questions in the search bar (end) */
+  /* ---- 1.84.15 — the stat explorer: questions in the search bar (end) */
   function renderInner() {
     findDrew = findKeep = headDone = false;
     try { renderInner0(); } finally { glInRender = true; try { glDraw(); } finally { glInRender = false; } if (!findKeep) findBar(findDrew && !!cur.data && !!view.open && FIND_TABS.test(view.tab)); /* (1.82.0: after the row its chip stands on — before it, the box showed for one draw) */ if (!findKeep) lkBar(); /* (1.82.0: a draw that waits for a slide's end leaves the bar as it was too) */ try { watchBarShow(); } catch { /* the bar stays as it is */ } /* (1.71.0: the head's keys and 🔍's search bar; the deep links: renderInner0) */ if (!headDone) sxHeadDeco(); try { sxBarShow(); } catch { /* as it is */ } try { hmBar(); } catch { /* as it is */ } phoneApply(); sxHeadFit(); fitBody(); nvFit(); }

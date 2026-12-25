@@ -129,7 +129,7 @@ function insightOf(msg) {
   }
   return { lines: out, say: '' };
 }
-/** (1.90.0) The stand-in's answer to a question in the search bar: from the lines the panel sent with it, by hand. */
+/** (1.84.15) The stand-in's answer to a question in the search bar: from the lines the panel sent with it, by hand. */
 function askOf(msg) {
   const L = new Map(String(msg).split('\n').map(l => /^([A-Z]{1,2}\d{0,2}) (.+)$/.exec(l)).filter(Boolean).map(m => [m[1], m[2]])), q = (/^The question: «(.*)»$/m.exec(msg) || [])[1] || '', av = r => (/averages ([\d.]+) in (\d+) games?/.exec(L.get(r) || '') || []), me = (/^(?:Player|Side): ([^,(]+)/m.exec(msg) || [])[1].trim(), say = [], put = (text, ...at) => say.push({ text, at }), v1 = /last 10 (.+?) ([\d.]+) and (.+?) ([\d.]+) \(([\d.]+) more for (.+?)\)/.exec(L.get('V1') || '');
   if (v1) { put(`${v1[6]} has more, by ${v1[5]} a game over the last 10: ${v1[1]} averages ${v1[2]} and ${v1[3]} ${v1[4]}.`, 'V1', 'W10'); const s = /season (.+?) ([\d.]+) and (.+?) ([\d.]+) \(/.exec(L.get('V1')); if (s) put(`Over the season it is ${s[2]} against ${s[4]}.`, 'V1', 'B1'); return { say }; }
