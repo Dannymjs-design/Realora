@@ -20753,8 +20753,8 @@ Answer with the JSON object described by the response format.`;
   /* How unsure the scoring rate itself is, as a negative-binomial size (smaller = less sure). In play 4 until now: the goals still to come were
    * priced as if the rate were off by half, and every likely range held 90 to 96 finals in 100 for the 80 it says. On the 396 tuning matches the
    * goals to come miss as plain chance alone does (mean square miss over the mean 0.91 – 1.03 at every quarter-hour; 16 beats 4 by 20 – 36
-   * thousandths of likelihood a match in every phase, in the older and the newer half; past 16 next to nothing is left to gain): 16, a rate off
-   * by a quarter. Before the game as it was: there the reading's own total is what is unsure. */
+   * thousandths of likelihood a match in every phase, in the older and the newer half; past 16 next to nothing is left to gain), and so do 17,915 matches of
+   * ESPN's by the league's average and the score alone (0.92 at 60', 0.93 at 80'): 16, a rate off by a quarter. Before the game as it was: there the reading's own total is what is unsure. */
   const RATE_K = { soccer: { pre: 10, live: 16 } };
   const GOAL_CAP = 0.88; // soccer: a pick that still needs a goal to come is never surer than this
   /** Soccer: goals each side is still expected to add, from what the reading expected after its own moment (baseA / baseH), the
