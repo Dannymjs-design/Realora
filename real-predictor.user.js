@@ -47793,7 +47793,7 @@ Answer with the JSON object described by the response format.`;
   /** One side's numbers of a moment (i: 0 its own, 1 the other side's), as a player's are kept (sxNbOf). */
   function sxNsOf(sel, q, X, i, est) {
     const sp = sel.sp, C = X && X.C, h = X && X.h, home = X && (i ? !h : h); return { t: 1, i, sp, sel, id: String(sel.id), F: sxFam(sp), q, f: sxNbF(q), est, C: est ? null : sxNbC(q), N: est ? null : sxPjNow(sp), X, o: C ? { ...C } : null, f0: !C ? 0 : sxFam(sp) === 'bb' ? sxEnBf(X.g, home) : C.f, w0: X ? X.w[i] : 0, r: new Map(), n: new Map(), w: new Map(),
-      rest(k, m, r) { return C.ot ? m * sxEnOt(sp, C) : sxEnSide(sp, k, m, { ...C, has: r.h || 0 }, 0, 1); },
+      rest(k, m, r) { return C.ot ? m * sxEnOt(sp, C) : sxEnSide(sp, k, m, { ...C, has: r.h || 0, sc: [X.now[i], X.now[1 - i]] }, 0, 1); },
       rows() { const rl = X && X.scr && this.N && this.N.rl, O = {}; if (!rl || !rl.pred) return O; const P = rl.pred.period_points || [], G = (rl.gen && rl.gen.prd) || {}, v = x => (numOk(x) ? +x : null); for (const { key: p } of SX_PARTS[sp]) { const m = /^([hqpif])(\d)$/.exec(p), y = m && P.find(z => { const a = partOf(z && z.period); return a && a.kind === m[1] && a.k === +m[2]; }), z = G[p.toUpperCase()], n = y ? v(home ? y.home : y.away) : Array.isArray(z) ? v(z[home ? 1 : 0]) : null; if (m && n > 0) O[p] = n; } return O; } };
   }
   /** A side's number as its source has it (sxNbRaw's shape): its score from the game's own projection, a count of its box from the reading's team numbers, else its own usual; the other side's from that side's own games where they are held, else from what this one usually allows. */
@@ -47839,10 +47839,20 @@ Answer with the JSON object described by the response format.`;
   const SX_ENR = [[12, 1], [18, 0.69], [22.5, 0.51], [27.5, 0.4], [33, 0.26]], sxEnR = m => { let i = 1; const T = SX_ENR; if (m <= T[0][0]) return 1; while (i < T.length - 1 && m > T[i][0]) i++; const [a, x] = T[i - 1], [b, y] = T[i]; return x + (y - x) * (Math.min(b, m) - a) / (b - a); };
   /** The tries of a kind still to come. U: a game's before, N: tonight → number. */
   const sxEnTs = (kind, f, sp) => sxEnS(sp === 'ncaaf' && kind !== 'car' ? 'cpat' : kind, f); // (college throws more of its passes early)
+  /** (1.84.23) A passer's throws still to come → what the league's many are times. The rest went by the league's throws a game from the first drive on, whoever threw them: now by how the player's side mixes throws and runs — what the player usually throws, W of the way, and tonight's own mix beside K plays of it. */
+  const SX_EMX = { W: 0.4, K: 80 };
+  function sxEnMix(U, N, sp) {
+    const i = sp === 'ncaaf' ? 1 : 0, T = SX_ENV.patt.T[i], P = T + SX_ENV.car.T[i], { W, K } = SX_EMX, p = +(N.side || {}).patt || 0, c = +(N.side || {}).car || 0, xp = T * sxEnTs('patt', N.f, sp), xc = (P - T) * sxEnTs('car', N.f, sp), q = (1 - W) * T / P + W * Math.min(0.85, Math.max(0.15, U / P));
+    return Math.min(1.9, Math.max(0.4, (K * q + p) / (K + p + c) * (K + xp + xc) / (K * T / P + xp)));
+  }
+  /** (1.84.23) What the NFL's score does to throws late, over what sxEnTry says at any time: from 0.4 of the game on, whole at its end and at nine points, a side ahead throws 0.4 less. (Not so in college; the same for the runs of a side behind did not hold on last season's games.) */
+  const SX_ELT = 0.4, sxEnLt = (kind, N, sp) => { const d = N.sc ? N.sc[0] - N.sc[1] : 0; return sp !== 'nfl' || kind !== 'patt' || !(d > 0) ? 1 : 1 - SX_ELT * Math.min(1, d / 9) * Math.max(0, N.f - 0.4) / 0.6; };
+  /** How the score pulls at a kind of try (d: ahead by, f: of the game gone, w: how far tonight counts yet) → what the rest is times. */
+  function sxEnPl(kind, d, f, w) { const V = SX_ENV[kind], m = d > 0 ? V.a * Math.min(21, d) / 10 : -(Math.min(14, -d) - V.w * Math.max(0, Math.min(21, -d) - 14)) / 10, b = V.b0 + V.b1 * Math.min(4, 0.125 / Math.max(0.03, 1 - f)) ** V.p; return Math.max(0.15, Math.min(2.2, Math.exp(V.sg * m * b * w))); }
   function sxEnTry(kind, U, N, sp) {
-    const V = SX_ENV[kind], T = V.T[sp === 'ncaaf' ? 1 : 0], s = N.s ?? sxEnTs(kind, N.f, sp), u = +(N.use || {})[kind] || 0, ut = Math.max(u, +(N.side || {})[kind] || 0), ld = kind === 'patt' ? N.lead : null, d = N.sc ? N.sc[0] - N.sc[1] : 0, m = d > 0 ? V.a * Math.min(21, d) / 10 : -(Math.min(14, -d) - V.w * Math.max(0, Math.min(21, -d) - 14)) / 10;
-    const p = ld === 1 ? 0.89 + 0.09 * (u + 1) / (ut + 1) : ld === -1 ? (N.back ? 0.4 : 0.08) : Math.min(1, (V.k * U + u) / (V.k * T + ut || 1)), w = Math.min(1, s / 0.1), b = V.b0 + V.b1 * Math.min(4, 0.125 / Math.max(0.03, 1 - N.f)) ** V.p; // (w: from the number before the game to tonight's own over the first tenth of the tries)
-    return (1 - s) * ((1 - w) * U + w * V.z * T * p) * Math.max(0.15, Math.min(2.2, Math.exp(V.sg * m * b * w))) * (N.lead === 1 ? N.stay ?? 1 : kind === 'car' && N.lead === -1 && +(N.use || {}).patt > 4 ? 0.1 : 1); // (a passer another one has taken over from runs no more either)
+    const V = SX_ENV[kind], T = V.T[sp === 'ncaaf' ? 1 : 0], s = N.s ?? sxEnTs(kind, N.f, sp), u = +(N.use || {})[kind] || 0, ut = Math.max(u, +(N.side || {})[kind] || 0), ld = kind === 'patt' ? N.lead : null;
+    const p = ld === 1 ? 0.89 + 0.09 * (u + 1) / (ut + 1) : ld === -1 ? (N.back ? 0.4 : 0.08) : Math.min(1, (V.k * U + u) / (V.k * T + ut || 1)), w = Math.min(1, s / 0.1); // (w: from the number before the game to tonight's own over the first tenth of the tries)
+    return (1 - s) * ((1 - w) * U + w * V.z * T * p * (kind === 'patt' && ld !== -1 ? sxEnMix(U, N, sp) : 1)) * sxEnPl(kind, N.sc ? N.sc[0] - N.sc[1] : 0, N.f, w) * sxEnLt(kind, N, sp) * (N.lead === 1 ? N.stay ?? 1 : kind === 'car' && N.lead === -1 && +(N.use || {}).patt > 4 ? 0.1 : 1); // (a passer another one has taken over from runs no more either)
   }
   /** What overtime still has to give, as a share of a regulation's: its clock; hockey's and football's end at a score, so less of it is played (plain rules, not measured: too few overtimes). Soccer's extra time is in no line of the match; baseball's extra innings have no clock. */
   const sxEnOt = (sp, N) => { const L = Math.max(0, +N.left || 0), F = sxFam(sp), REG = (REG_PERIODS[sp] || 1) * (PERIOD_MIN[sp] || 0); return !(REG > 0) || !(L > 0) || F === 'soccer' || F === 'bb' ? 0 : (F === 'nhl' ? (1 - Math.exp(-NHL_OT_RATE * L)) / NHL_OT_RATE : F === 'grid' ? 0.6 * L : L) / REG; };
@@ -47886,8 +47896,8 @@ Answer with the JSON object described by the response format.`;
     const sc = SX_SOK[kd]; if (sc) { if (x >= 1) return 1; const i = x >= 0.5 ? 1 : 0, L = (i ? 1 : 0.5) - x; return 1 - socWt(sc, L > 1e-4 ? [i, Math.min(45, 90 * L - 0.009), SOC_ADD[i]] : [i, 0, SOC_ADD[i] * L * 1e4]) / socW0(sc); } // (soccer by its own clock, SOC_RT: a half's added time is the last ten-thousandth of it here — sxEnClk says how much of it is left)
     return sxEnS(kd, x);
   }
-  /** …and of a side's count (its shots, rebounds, yards, corners…), from its usual one mu: tonight's weighs as one game among five (two in college) → the mean between a and b. */
-  function sxEnSide(sp, key, mu, N, a, b) { const f = Math.max(0, Math.min(1, N.f)); a = Math.max(a, f); if (!(b > a + 1e-9) || !(mu > 0)) return 0; const kd = sxEnKd(sp, key, 1), s = sxEnCv(kd, sp, f), K = /^nc/.test(sp) ? 2 : 5; return (sxEnCv(kd, sp, b) - sxEnCv(kd, sp, a)) * (K * mu + (+N.has || 0)) / (K + s); }
+  /** …and of a side's count (its shots, rebounds, yards, corners…), from its usual one mu: tonight's weighs as one game among five (two in college) → the mean between a and b. (1.84.23: a side's passing yards by the score as its passer's: a side 8 ahead or more was said to have half as many again to come as it had, one 8 behind a fifth less.) */
+  function sxEnSide(sp, key, mu, N, a, b) { const f = Math.max(0, Math.min(1, N.f)); a = Math.max(a, f); if (!(b > a + 1e-9) || !(mu > 0)) return 0; const kd = sxEnKd(sp, key, 1), s = sxEnCv(kd, sp, f), K = /^nc/.test(sp) ? 2 : 5, pl = sxFam(sp) === 'grid' && key === 'pyds' && N.sc ? sxEnPl('patt', N.sc[0] - N.sc[1], f, 1) * sxEnLt('patt', N, sp) : 1; return (sxEnCv(kd, sp, b) - sxEnCv(kd, sp, a)) * (K * mu + (+N.has || 0)) / (K + s) * pl; }
   /** A game's clock as the day's list has it (g: its row there) → { f: the share of regulation gone, el: its minutes (baseball: innings), left: what is still to play (overtime: that one's), per, ot } | null: none known. */
   function sxEnClk(sp, g) {
     const R = REG_PERIODS[sp], p = +(g && g.pn) || 0, nm = String((g && g.per) || ''), t = (+(g && g.mi) || 0) + (+(g && g.se) || 0) / 60; if (!R || !(p > 0)) return null;
