@@ -1841,7 +1841,7 @@
     if (!o.force && spend() + heldElse(o.hold, o.key) + usd > (+setNow('dailyBudget') || 0) * (o.share ?? 1)) return std('budget');
     return { deep: true, mode: 'deep', why: 'far', lead, auto: !o.force, share: o.share ?? 1, usd, ...(o.key ? { key: o.key } : {}) }; // (auto / share: askClaude's room for the extra calls)
   }
-  const BRIEF_MAX = 600000;  // characters (~170k tokens; every model here reads 1M). Nothing is cut to save cost: only a briefing past this loses the tail of its player logs, and that is noted in the problem log
+  const BRIEF_MAX = 600000;  // characters (~250k tokens; every model here reads 1M). Nothing is cut to save cost: only a briefing past this loses the tail of its player logs, and that is noted in the problem log
 
   /* ---------- game flow from Real's momentum feed (score at every point of the game, who was pushing, scoring times) */
   const LOW_SCORING = new Set(['soccer', 'nhl', 'mlb', 'ncaabb', 'nfl', 'ncaaf']); // where "who scored first" matters
@@ -15678,9 +15678,12 @@ Answer with the JSON object described by the response format.`;
   }
   setTimeout(() => { edgeLinesTick(true); }, 4000); setInterval(() => { edgeLinesTick(); }, 15000 + 7);
 
-  /** (1.28) What a Claude call cut off in flight may still be billed: its input, at ~3.5 characters a token (BRIEF_MAX's "600000 chars
-   *  ≈ 170k tokens"), at the model's rate for a prompt that size. Nothing for its answer, which never came. */
-  const inputCostEst = (body, model) => { const m = priceOf(model), tok = JSON.stringify(body || {}).length / 3.5; return (tok * (m.bigAt && tok > m.bigAt ? m.bigIn : m.inUsd)) / 1e6; };
+  /** (1.84.49) Characters a token, for the panel's own guesses alone: what a call cut off may cost, whether one more try fits the day's budget, learning mode's hold, what waiting for the cache is worth. Measured on real
+   *  saved calls (Sonnet 5.5): plain words 3.3, tables of numbers 1.7, his briefings, one digit in eight, 2.3; with the instructions round them about 2.4. It was 3.5, a third too few. A call that ends is counted by Claude's own figures (usageCost), never by this. */
+  const CH_TOK = 2.4;
+  /** (1.28) What a Claude call cut off in flight may still be billed: its input, at CH_TOK characters a token, at the model's rate for a
+   *  prompt that size. Nothing for its answer, which never came. */
+  const inputCostEst = (body, model) => { const m = priceOf(model), tok = JSON.stringify(body || {}).length / CH_TOK; return (tok * (m.bigAt && tok > m.bigAt ? m.bigIn : m.inUsd)) / 1e6; };
   /** (1.28) The highest effort a deep reading asks of a model: its reading step's xhigh is high on Haiku (the docs list xhigh for Haiku 5.5
    *  too; high is the choice made for it). Sonnet and Opus take xhigh. (1.80.0: by kind) */
   const EFFORT_TOP = { haiku: 'high', fable: 'high' }; // (1.58: Fable 5.2 — Anthropic's guidance is to start at high: above it the gains are uneven and the turns much longer)
@@ -15774,7 +15777,7 @@ Answer with the JSON object described by the response format.`;
   const bstTells = () => (bstHeard ??= !!ccState().heard);
   function bstHear() { if (bstTells()) return; bstHeard = true; try { const c = ccState(); c.heard = 1; gs('cc', c); } catch { /* this tab knows */ } }
   const bstNeed = m => { const p = +m.inUsd, r = +(m.crUsd ?? p * 0.1); return p > r ? Math.floor(p / (p - r) + 1e-9) + 1 : Infinity; };
-  const bstWorth = (text, m) => (String(text || '').length / 3.5) * (+m.inUsd || 0) / 1e6 >= BST_MIN;
+  const bstWorth = (text, m) => (String(text || '').length / CH_TOK) * (+m.inUsd || 0) / 1e6 >= BST_MIN;
   /** the first bytes of an answer that streams: its first event — never an error's body, nor a progress event with nothing in it */
   const bstBegun = r => { const st = +(r && r.status) || 0, t = r && typeof r.responseText === 'string' ? r.responseText : ''; if (st && st !== 200) return false; return t ? /^\s*(?:event|data):(?!\s*error)/.test(t) && !/^\s*data:\s*\{\s*"type"\s*:\s*"error"/.test(t) : st === 200 && +(r && r.loaded) > 0; };
   const bstWake = x => { for (const f of [...x.wake]) f(); };
@@ -59202,7 +59205,7 @@ Answer with the JSON object described by the response format.`;
   const hplSkipped = (key, sure = false) => { try { const m = bgReadAll()[key]; if (m ? m.st === 'batch' : sure) bgMark(key, { st: 'skipped', why: 'batch', src: 'learn' }); } catch { /* learning mode looks at the entry too */ } };
   /** What a request costs at most, and usually, as a batch at a version's prices → { est, typ } ($). */
   function hplEst(body, model) {
-    const m = priceOf(model), inp = inputCostEst(body, model) / 2, big = m.bigAt && JSON.stringify(body).length / 3.5 > m.bigAt, out = n => (n * (big ? m.bigOut : m.outUsd)) / 2e6;
+    const m = priceOf(model), inp = inputCostEst(body, model) / 2, big = m.bigAt && JSON.stringify(body).length / CH_TOK > m.bigAt, out = n => (n * (big ? m.bigOut : m.outUsd)) / 2e6;
     return { est: +(inp + out(body.max_tokens)).toFixed(4), typ: +(inp + out(Math.min(body.max_tokens, HPL_OUT))).toFixed(4) };
   }
   /** One learning reading's first step, sent as a batch of one. body: the request claudeJson would have sent → the entry kept, or null: read

@@ -137,7 +137,7 @@ async function s1() {
     const R = await tab({ anth: { begin: 2500, end: 2520 } }), { S, A } = R; R.holdMs = 6000; R.list('m8', [501, 502, 503, 504]);
     const t = S.bgTick(); await until(() => [...S.BGQ.lr.values()].filter(r => r.step === S.BST_TXT).length === 3); const t0 = realNow(); S.multiStop('m8'); await t; const B = S.bgReadAll();
     check('S1 Stop: every game stops at once, the waiting ones too — nothing more sent, no lead left behind', realNow() - t0 < 1500 && A.reads().length === 1 && [501, 502, 503, 504].every(i => B[`nba:${i}`].st === 'skipped' && B[`nba:${i}`].why === 'stopped') && S.bstLead.size === 0, { calls: A.reads().length, B: Object.values(B).map(x => x.why) });
-    const est = A.reads()[0].body; check('…only the call that was out is counted (its input, as any call cut off)', R.spent() > 0.03 && near(R.spent(), JSON.stringify(est).length / 3.5 * 2 / 1e6, 1e-4), R.spent()); check('…every hold given back', near(S.heldElse(null), 0));
+    const est = A.reads()[0].body; check('…only the call that was out is counted (its input, as any call cut off)', R.spent() > 0.03 && near(R.spent(), JSON.stringify(est).length / 2.4 * 2 / 1e6, 1e-4) /* (1.84.49: 2.4 characters a token, as measured on real calls; it was 3.5) */, R.spent()); check('…every hold given back', near(S.heldElse(null), 0));
     A.begin = 10; A.end = 30; S.multiResume('m8'); skew += 60000; await turns(R, [501, 502, 503, 504]); check('…Resume: the four are read, one write', R.saved([501, 502, 503, 504]).length === 4 && writes(A) <= 2, { saved: R.saved([501, 502, 503, 504]).length, w: writes(A) });
   });
   await part('S1 when a game goes', async () => {
