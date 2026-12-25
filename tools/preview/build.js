@@ -51,6 +51,7 @@ for (const [sp, nm] of GAME_SPORTS) {
   V(`${sp}-live-tiles`, sp, `${nm}, in play: the LIVE line and the Winner / Spread / Total tiles with the path chart.`, true);
   if (main) for (const [k, w] of [['full', 'the open tile tapped: all of it'], ['shut', 'the lit cell tapped again: no tile open'], ['more', 'the tab row\'s "⋯" open: when the reading was made, Hold, Refresh, 📈 🔧 ⚙']]) V(`${sp}-live-${k}`, sp, `${nm}, in play, ${w} (1.83.3).`, true);
   V(`${sp}-live-drop`, sp, `${nm}, in play: "Wait for the drop" (scrolled to it).`, main);
+  if (sp !== 'soccer') { V(`${sp}-live-cards`, sp, `${nm}, in play: the switch on "Pre-game", its Top picks (1.84.31: the game's total and spread there are the line the tiles name).`, true); V(`${sp}-live-second`, sp, `${nm}, in play: ⧉ the second panel on the same game, beside the main one (1.84.31) — desktop only.`, false); }
   V(`${sp}-live-board`, sp, `${nm}, in play: the Live board — every reading's picks with their chance now (scrolled to it).`, main);
   V(`${sp}-live-props`, sp, `${nm}, in play: Props — each prop card with its live meter.`, main);
   V(`${sp}-live-projections`, sp, `${nm}, in play: Projections — the live columns ("Now", the parts still to come), running ahead / behind, every player.`, main);
@@ -612,6 +613,8 @@ async function gameScenario(B, device, sport, id) {
     await tab(S, 'team'); await capture(S, `${sport}-live-tiles`, { wait: 1500 });
     if (wanted(`${sport}-live-drop`, device)) { await H.inRoot(S.page, r => { const e = r.querySelector('.watch.scalp .lkwf') || r.querySelector('.watch.scalp'); if (e) e.scrollIntoView({ block: 'center' }); return !!e; }); await capture(S, `${sport}-live-drop`); } // (1.84.1: the list itself, its line to wait for in the middle — the strip on top says the same words)
     await capture(S, `${sport}-live-board`, { scroll: /^✓ \d+ won/ }); // (1.83.3: the list's explainer is behind its "?" — its count is where it begins)
+    if (wanted(`${sport}-live-cards`, device)) { if (!(await H.click(S.page, '[data-lm="pre"]'))) console.log(`   (${sport}, in play: no "Pre-game" to tap)`); await H.sleep(900); await H.inRoot(S.page, r => { const e = [...r.querySelectorAll('.best > .h')].find(x => /^Top picks/.test(x.textContent)); if (e) e.scrollIntoView({ block: 'start' }); return !!e; }); await capture(S, `${sport}-live-cards`, { wait: 900 }); await H.click(S.page, '[data-lm="live"]'); await H.sleep(700); }
+    if (device === 'desktop' && wanted(`${sport}-live-second`, device)) { if (!(await H.click(S.page, '[data-act="dup"]'))) console.log(`   (${sport}, in play: no ⧉ to tap)`); await H.sleep(3500); await capture(S, `${sport}-live-second`, { wait: 900, auditHost: 'real-predictor-2' }); await S.page.evaluate(() => { const h = document.getElementById('real-predictor-2'); const b = h && h.shadowRoot && h.shadowRoot.querySelector('[data-d2="close"]'); if (b) b.click(); }); await H.sleep(500); }
     await tab(S, 'props'); await capture(S, `${sport}-live-props`);
     if (wanted(`${sport}-live-projections`, device)) { await tab(S, 'players'); await capture(S, `${sport}-live-projections`, { wait: 1500 }); }
     if (wanted(`${sport}-live-mybets`, device)) {
