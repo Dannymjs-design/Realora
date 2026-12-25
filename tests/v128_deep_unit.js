@@ -604,8 +604,9 @@ const bodyOf = c => JSON.parse(c.req.data);
       if ((m = /^\/games\/(\d+)\/sport\/nba\/momentum$/.exec(p))) return { game: { id: +m[1], status: 'final', isClosed: true }, momentum: [] };
       return null; };
     const T = await tab({ game: preGame(931), settings: { deep, together: false, learn: false, learnAuto: false }, real, claude: () => READ });
-    await T.S.run(true); await sleep(300);
-    const mom = T.fetched.filter(p => /\/momentum$/.test(p) && !/\/games\/931\//.test(p)).length, days = T.fetched.filter(p => seedDay(p)).length, c0 = T.events.findIndex(e => /^claude/.test(e));
+    const moms = () => T.fetched.filter(p => /\/momentum$/.test(p) && !/\/games\/931\//.test(p)).length;
+    await T.S.run(true); await until(() => moms() >= 40, 15000); await sleep(300); // (1.84.50: until the 40 are in, then 300 ms for one too many; a busy machine had read 37 by then)
+    const mom = moms(), days = T.fetched.filter(p => seedDay(p)).length, c0 = T.events.findIndex(e => /^claude/.test(e));
     const before = T.events.slice(0, c0).filter(e => seedDay(e)).length;
     check(deep ? 'a deep reading seeds the league pool once, before Claude (40 games, 2 day lists) — not again 5 s after it is saved' : '…a standard one once, after it is saved (as before)', mom === 40 && days === 2 && before === (deep ? 2 : 0), { mom, days, before });
   }
