@@ -48799,6 +48799,7 @@ Answer with the JSON object described by the response format.`;
    *   last season   worth 6 games at the start of a new one (−10 % before its first game, −2 after three to five)
    * SX_EK: sport → the positions, then stat:spread/usual a position (a minute; a game in football and baseball). SX_ET: a side's stat:spread/usual a game. No bulk answer of Real's for college, tennis, golf and UFC: college goes by the NBA's, the WNBA's, the
    * NFL's and MLB's (men's and women's college looked at on 1,290 games: the same), the other three by a player's own games alone, untested. */
+  /* ==== shared: the player estimate — its own maths and tables, asked by the explorer, the main screen and the readings' side alike (ownNum). It reads nothing, writes nothing, names no price; tests/_sx.js leaves it in where it takes the explorer out. */
   const SX_EK = {
     nba: ['G F C', 'pts:2.8/.51/.46/.45 reb:1.2/.13/.19/.31 ast:1.2/.14/.092/.097 pra:2.7/.78/.74/.86 pr:2.7/.64/.65/.76 pa:2.6/.65/.55/.55 ra:1.4/.26/.28/.4 3pm:1.1/.071/.054/.026 stl:1.1/.037/.033/.03 blk:1.1/.012/.02/.044 sb:1.1/.049/.053/.074 to:.99/.064/.054/.062 3pa:.93/.19/.15/.072 fgm:1.1/.18/.17/.17 fga:1.1/.4/.36/.32 ftm:1.9/.087/.073/.081 fta:2.1/.1/.096/.11 min:.84/1/1/1 oreb:1.1/.029/.049/.098 dreb:1.1/.1/.14/.21 2pm:1.1/.11/.11/.15 pf:.8/.082/.084/.1 dd:/.0017/.0031/.0094 td:/.00008/.00015/.00058'],
     wnba: ['G F C', 'pts:2.7/.46/.44/.48 reb:1.2/.11/.19/.28 ast:1.1/.13/.082/.089 pra:2.5/.7/.7/.85 pr:2.6/.57/.62/.76 pa:2.6/.59/.52/.57 ra:1.3/.24/.27/.36 3pm:1.1/.053/.046/.02 stl:1/.038/.037/.035 blk:1/.011/.022/.038 sb:1/.048/.06/.072 to:.93/.069/.058/.069 3pa:.98/.15/.13/.058 fgm:1.1/.16/.15/.18 fga:1.1/.36/.34/.35 ftm:2/.087/.081/.092 fta:2.1/.1/.1/.13 min:.77/1/1/1 oreb:1.1/.022/.047/.081 dreb:1.1/.087/.14/.19 2pm:1.1/.11/.11/.16 pf:.79/.089/.094/.11 dd:/.0014/.0029/.0088 td:/.00005/.00006/.00027'],
@@ -48946,6 +48947,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** Why, in a few words. more: he gets more of it. */
   const sxTsW = (sp, z, u, more) => `${z.po ? 'play-offs' : sp === 'nfl' ? 'last week of the season' : z.left ? `${z.left + 1} games left in the season` : 'last game of the season'}: ${sp === 'nfl' ? (more ? 'more throws' : 'fewer throws') : u >= 24 ? `starters play ${more ? 'more' : 'less'}` : `the bench plays ${more ? 'more' : 'less'}`}`;
+  /* ==== shared: the player estimate (end) */
   /* …and what it reads in the panel: the box rows the main screen holds (hmB), Real's injury notes in its lists, and tonight's game */
   /** Which column a count stands in ('fg#2': the second number of "7/15"). */
   const SX_VRC = { hoops: { '3pm': '3fg', '3pa': '3fg#2', fgm: 'fg', fga: 'fg#2', ftm: 'fts', fta: 'fts#2' }, nhl: { g: 'goal', a: 'ast' }, soccer: { sh: 'chance', g: 'goal', a: 'ast', pata: 'pass#2', xg: 'xG' }, grid: { patt: 'c/att#2', cmp: 'c/att' } }, sxVrIx = new WeakMap();
@@ -48984,7 +48986,7 @@ Answer with the JSON object described by the response format.`;
       let p = W.ld, m = 0; if (!p) for (const [id, a] of W.T.U) { if (id === o.pid || a.u < SX_VRLO[sxFam(sp)]) continue; const c = (W.C.mq || 0) * (a.q === W.q ? 1 : 0) + (W.C.m || 0) + 1e-6, ms = sxVrEw(W.H.map(x => { const i = W.T.ix.get(x.gid); return i == null ? 0 : W.T.vol[i].has(id) ? 0 : 1; }), sxVrS(sp).v[z.vk].l), w = c * a.u * (W.gone(id) - ms) * (up ? 1 : -1); if (w > m) { m = w; p = id; } }
       const n = p && nm(p); if (!n) return null; const O = hmOutN(hmNote(sp, p)) || G.xi; t = !up ? (W.gone(p) < 0.5 ? `${n} back` : '') : hmSide(sp, p) !== o.tid ? `${n} gone` : W.ld ? (o.st === 1 ? `starts for ${n}` : `likely in for ${n}`) : `${n} ${O ? 'out' : 'out last game'}`; if (!t) return null;
     } else if (k === 'late') t = `${up ? 'more' : 'fewer'} ${V} lately`; else if (k === 'st') t = up ? 'starts tonight' : 'on the bench'; else if (k === 'opp') t = `${ok} allow ${up ? 'more' : 'less'}`; else if (k === 'mar') t = up ? 'the stronger side' : 'the weaker side'; else if (k === 'ts') t = (W.by.ts > 0) === up ? sxTsW(sp, W.ts.z, W.ar, up) : `play-offs: ${up ? 'more' : 'less'} of it a ${z.vk === 'min' ? 'minute' : 'throw'}`; else t = up ? 'at home' : 'away';
-    const L = [`${r(z.vol)} ${V} expected, usually ${r(z.av)}`, z.by.opp && Math.abs(z.by.opp) >= 0.02 ? `${ok} allow ${z.by.opp > 0 ? 'more (+' : 'less (−'}${Math.round(100 * Math.abs(z.by.opp))}%)` : '']; return { t, l: [k === 'opp' ? '' : t, ...L].filter(Boolean).join(', '), up: up ? 1 : 0 };
+    const L = [`${r(z.vol)} ${V} expected, usually ${r(z.av)}`, z.by.opp && Math.abs(z.by.opp) >= 0.02 ? `${ok} allow ${z.by.opp > 0 ? 'more (+' : 'less (−'}${Math.round(100 * Math.abs(z.by.opp))}%)` : '']; return { t, l: [k === 'opp' ? '' : t, ...L].filter(Boolean).join(', '), up: up ? 1 : 0, k };
   }
   /** The share of regulation a part, or a stretch of one, has → number | null (a set, a round). */
   function sxEShare(sp, part, cw, mn) {
@@ -49008,7 +49010,7 @@ Answer with the JSON object described by the response format.`;
   function sxTsOld(sel, q, s, G, b, pos) {
     const sp = sel.sp, T = SX_TS[sp]; if (!T || T.vk === 'patt' || !(b.mu > 0) || s.sgn || (T.s && !T.s.test(s.key))) return null; const pid = String(sel.id), B = hmB(sp), tid = hmSide(sp, pid) || String(sel.tid || ''), ts = tid ? sxTsO(sp, tid, sxVrGm(sp, tid, q.gm || (q.from && q.from.gid))) : null; if (!ts || (T.vk === 'min' && !ts.z.po)) return null; /* (the bench's last games: what they get is who is out, which this estimate can't see; the newest seasons didn't bear a factor out) */
     const M = G.map(x => x.m).filter(x => x > 0), u = M.length ? sxEAv(M) : 0; if (T.vk === 'min' && !(u > 0)) return null; const F = z => (z ? sxTsF(sp, s.key, u, z) : 1), of = g => F(ts.of.get(g.gid)), a = sxEBase(sp, s.key, G.map(x => x.v / of(x)), G.map(x => (T.vk === 'min' && ts.of.has(x.gid) ? x.m / sxTsF(sp, '', u, ts.of.get(x.gid)) : x.m)), { pos }), c = sxEBase(sp, s.key, G.map(x => x.v), G.map(x => x.m), { pos }); if (!a || !c || !(c.mu > 0)) return null;
-    const f = F(ts.z) * a.mu / c.mu, d = f - 1; return { f, ...(Math.abs(d) >= 0.08 && T.vk === 'min' ? { wy: (t => ({ t, l: `${t}, usually ${Math.round(u)} minutes`, up: d > 0 ? 1 : 0 }))(sxTsW(sp, ts.z, u, d > 0)) } : {}) };
+    const f = F(ts.z) * a.mu / c.mu, d = f - 1; return { f, ...(Math.abs(d) >= 0.08 && T.vk === 'min' ? { wy: (t => ({ t, l: `${t}, usually ${Math.round(u)} minutes`, up: d > 0 ? 1 : 0, k: 'ts' }))(sxTsW(sp, ts.z, u, d > 0)) } : {}) };
   }
   /** The estimate before any line: { v (the middle; a yes / no's: its chance), n, nf (the filter's own games), mu, va | own (the numbers alone: a sport not tested) | yn (+ yes, of) } | { v: null, why, n } | null: the games aren't here. */
   function sxEst0(sel, q, s, lens, part, cw) {
@@ -50128,6 +50130,14 @@ Answer with the JSON object described by the response format.`;
   function hmEst(sp, pid, key, line = null, gm = 0 /* (1.84.8: the row's own game, whose other side counts) */) {
     try { return sxEst(hmSel(sp, pid), { stat: key, line, gm }, 1); } catch { return null; }
   }
+  /** (NEXT) The door for the readings' side, which names nothing else of the explorer's or of this screen: our own number for a player's stat before a game (gm: its id) — what the pages show, from the box rows the panel holds, nothing asked of Real — → { key: the explorer's stat, v, s: how far it swings, n: games, k: what it stands off the average by (ownWhy), a: the season's plain average } | null: no rows held, no such count, too few games. stat: the explorer's key, or Real's own label. */
+  function ownNum(sp, pid, stat, gm) {
+    try { const sel = hmSel(sp, String(pid)), r = hmStat(sp, stat) ? { stat } : sxStatOf(sp, 'p', stat, { pos: sel.pos }), s = r && (r.part || 'full') === 'full' && r.line == null && !r.flip && !r.np && !r.cw ? hmStat(sp, r.stat) : null, e = s && sxNbOk(sp, s) ? sxEst(sel, { stat: s.key, line: null, gm }, 1) : null; return e && numOk(e.v) ? { key: s.key, v: e.v, s: e.s, n: e.n, k: ownWhy(e), a: ownAvg(sel, s) } : null; } catch { return null; }
+  }
+  /** Why a number stands where it does, as a short code: sxVrWhy's own ('out' a teammate, 'late' the last games' minutes, 'st' starts or not, 'opp', 'mar' the stronger side, 'ts' the time of the season, 'home'), 'few' games behind it, 'last' season's among them, '' nothing to say. */
+  const ownWhy = e => (e.wy && e.wy.k) || (e.by !== 'est' ? '' : e.lg || (e.n < 10 && !e.nl) ? 'few' : e.nl ? 'last' : '');
+  /** The plain average of the same games the estimate stands on (this season's, the part's own) → number | null. */
+  const ownAvg = (sel, s, lens = null, part = 'full', cw = null, mn = 0) => { const D = sxEData(sel, { mn }, s, lens, part, cw); return D && D.all.length ? sxEAv(D.all.map(x => x.v)) : null; };
   function hmOwn(sp, pid, key, all) { const S = hmStat(sp, key); if (!S || S.kind !== 'n') return null; try { const was = sxOlGet(sp, pid, key), w = was != null ? { line: was } : sxOwnLine(hmSel(sp, pid), { stat: key }), e = hmEst(sp, pid, key); if (!(w && e && e.v != null)) return null; if (all && was == null) sxOlPut(sp, pid, key, w.line); return w.line; } catch { return null; } }
   /** (1.84.7) Where a row's player is on track to end in a game that is on (sxEstTn: the page's own number) → hmPj's answer with now: 1 and was: the number from before the game | null: no box yet, no clock, no number before it. past: over the line already; off: he does no more tonight. */
   const hmTrM = new Map(); function hmTrack(r, g) {
