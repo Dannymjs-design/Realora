@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.49
+// @version      1.84.50
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -15678,7 +15678,7 @@ Answer with the JSON object described by the response format.`;
   }
   setTimeout(() => { edgeLinesTick(true); }, 4000); setInterval(() => { edgeLinesTick(); }, 15000 + 7);
 
-  /** (1.84.49) Characters a token, for the panel's own guesses alone: what a call cut off may cost, whether one more try fits the day's budget, learning mode's hold, what waiting for the cache is worth. Measured on real
+  /** (1.84.50) Characters a token, for the panel's own guesses alone: what a call cut off may cost, whether one more try fits the day's budget, learning mode's hold, what waiting for the cache is worth. Measured on real
    *  saved calls (Sonnet 5.5): plain words 3.3, tables of numbers 1.7, his briefings, one digit in eight, 2.3; with the instructions round them about 2.4. It was 3.5, a third too few. A call that ends is counted by Claude's own figures (usageCost), never by this. */
   const CH_TOK = 2.4;
   /** (1.28) What a Claude call cut off in flight may still be billed: its input, at CH_TOK characters a token, at the model's rate for a
@@ -44760,7 +44760,7 @@ Answer with the JSON object described by the response format.`;
     return r ? { stat: r.stat, part: r.part || 'full', ...(r.lens ? { lens: r.lens } : {}), ...(r.cw ? { cw: r.cw, mn: r.mn } : {}) } : null;
   }
   /* ---- tab memory, the gates, the reads */
-  let sxTk = 0; // (1.84.49: a draw a timer of the page's own asks for: nothing was read, so what is worked out stands — sxVer let go of all of it)
+  let sxTk = 0; // (1.84.50: a draw a timer of the page's own asks for: nothing was read, so what is worked out stands — sxVer let go of all of it)
   let sxVer = 0, sxBytes = 0, sxCtl = null, sxLookKey = '', sxSCtl = null, sxSearchOff = false, sxSearchTry = false, sxDrawAt = 0, sxDrawT = 0;
   const sxMem = new Map(), sxFly = new Map(), sxErr = new Map(), sxSeen = new Map(), sxSeason = new Map();
   /** (1.71.2, F24) The paths asked for since it was last set: sxSeries keeps its own beside its answer (`use`), so a page offers Try again
@@ -45453,7 +45453,7 @@ Answer with the JSON object described by the response format.`;
   let sxOwnOff = false; // (Real refused it once: not asked again in this tab)
   /** The read of a season's own plays → its path: as many plays as his box numbers of that season say he has, and a little more (its count: 1–4 a game off),
    *  up to Real's 1000; a season before this one from the day after its last game back. */
-  const sxOwP = new WeakMap(); // (1.84.49: once a season's list: it was counted over again for every game of it, eighty times a draw)
+  const sxOwP = new WeakMap(); // (1.84.50: once a season's list: it was counted over again for every game of it, eighty times a draw)
   function sxOwnPath(sp, id, lg, cs) {
     const k = `${sp}|${id}|${lg.sea}|${cs}|${lg.g.length}`, w = sxOwP.get(lg); if (w && w.k === k) return w.r;
     const fam = sxFam(sp), n = (m, l) => Math.max(0, +sxNum(m, l) || 0);
@@ -45638,7 +45638,7 @@ Answer with the JSON object described by the response format.`;
     if (W && sp === 'ncaaf') for (const q of pers) for (const k of Object.keys(out[q])) axAdd(q, k); // (college, by the clock: the plays run a play off Real's box at times — ≈; a whole period goes by Real's running line since 1.74.0)
     return { per: out, ax, bad };
   }
-  /** 1.84.49: what one game says of one stat (its number, its labels, whether it is a nought), once a game: a new stat asked it of eighty games for each of seven periods. The game is a row of a list this tab holds; read again, the list is made of new rows. */
+  /** 1.84.50: what one game says of one stat (its number, its labels, whether it is a nought), once a game: a new stat asked it of eighty games for each of seven periods. The game is a row of a list this tab holds; read again, the list is made of new rows. */
   const sxOnceM = new WeakMap(), sxOnce = (g, k, f) => { let m = sxOnceM.get(g); if (!m || m.sv !== g.sv) sxOnceM.set(g, m = { sv: g.sv, M: new Map() }); if (!m.M.has(k)) m.M.set(k, f()); return m.M.get(k); };
   const sxLabsG = (s, g) => sxOnce(g, `labs|${s.mk}`, () => sxLabs(s.mk, sxMap(g.sv)));
   /** The labels a market reads on a line (propValue's own choice of columns) → ['pts', 'reb', 'fg#2', …]. */
@@ -45881,7 +45881,7 @@ Answer with the JSON object described by the response format.`;
   /** (1.73.0's review: a season of 22 games stopped at 20 boxes and asked for a tap) How far back to read: n, or all of them where no more than `few` of the games
    *  past n still cost a read (costs(i)) — a handful is read with the rest, no tap. */
   const sxRest = (n, total, few, costs) => { let u = 0; for (let i = n; i < total && u <= few; i++) if (costs(i)) u++; return u <= few ? total : n; };
-  const sxSerMemo = new Map(); let sxSerV = -1; // (1.84.49: what a page asks between two reads, all of it: it held 18 and a page asks up to sixty, so every draw worked each of them out again; let go as an answer lands)
+  const sxSerMemo = new Map(); let sxSerV = -1; // (1.84.50: what a page asks between two reads, all of it: it held 18 and a page asks up to sixty, so every draw worked each of them out again; let go as an answer lands)
   /** The open player's or team's games for the page's stat, part and filters (newest first, after the filters, before the window) →
    *  { st, games, have, want, cap, busy, note, approx, unit, side, kind, part, stat, wo, use }. Kicks what the query needs: last season's log, a teammate's
    *  log, the parts' feeds or boxes, the team box. (1.71.2: busy — the games of `want` still being read, a failed one not among them; wo —
@@ -46780,7 +46780,7 @@ Answer with the JSON object described by the response format.`;
   function sxWhRd(sel, o) {
     if (!sel || !o || !o.s || o.line == null) return null; const sp = sel.sp, s = o.s, team = sxTeamSel(sel), sprd = s.kind === 'spread', part = o.part || 'full'; if (s.kind === 'bin' || sp === 'ufc' || sp === 'golf' || part === 'so' || (SX_WHNO.test(s.key) && !(sp === 'soccer' && s.key === 'gc'))) return null;
     const G = (o.games || []).filter(g => g && g.v != null && !g.pd && (o.line !== 'own' || g.ln != null)), pit = !team && s.pos !== 'P' && G.some(g => (g.box || []).some(b => b[0] === 'IP')), W = sxWhOf(sp, s, team, pit || s.pos === 'P'), U = sxWhU(sp, s.key, team), A = sxWhAx(sp, part, o.cw, o.mn, sp === 'tennis' ? Math.max(3, ...G.map(g => ((o.raw && o.raw(g.gid)) || {}).sets?.length || 0)) : 0, team), X = W && W.src === 'own' ? sxWhLists(sel, G) : null;
-    if (X) { X.day = new Map(); for (const l of X.L) for (const g of l.g) X.day.set(g.gid, g.dy); } const R = { times: W ? W.src : '', rows: [], n: 0, over: 0, push: 0, unk: 0, un: 0, nr: 0, busy: 0, U, A, lost: 0, sprd }, gk = o.mem ? [s.key, s.pos || '', o.lens, part, o.cw || '', o.mn || '', W ? W.src : ''].join('|') : '', once = (g, f) => { if (!o.mem) return f(); const k = `${gk}|${g.gid}`; if (!o.mem.has(k)) o.mem.set(k, f()); return o.mem.get(k); }; // (o.mem, 1.84.49: a game's growth is the same whatever the line)
+    if (X) { X.day = new Map(); for (const l of X.L) for (const g of l.g) X.day.set(g.gid, g.dy); } const R = { times: W ? W.src : '', rows: [], n: 0, over: 0, push: 0, unk: 0, un: 0, nr: 0, busy: 0, U, A, lost: 0, sprd }, gk = o.mem ? [s.key, s.pos || '', o.lens, part, o.cw || '', o.mn || '', W ? W.src : ''].join('|') : '', once = (g, f) => { if (!o.mem) return f(); const k = `${gk}|${g.gid}`; if (!o.mem.has(k)) o.mem.set(k, f()); return o.mem.get(k); }; // (o.mem, 1.84.50: a game's growth is the same whatever the line)
     for (const g of G) {
       const T = (sprd ? -1 : 1) * (o.line === 'own' ? g.ln : +o.line), v = +g.v, r = { g, v, T, hit: v > T, push: v === T && !g.nop, sh: v > T ? +(v - T).toFixed(2) : sxWhGap(T, v) }; R.rows.push(r); if (r.push) R.push++; else { R.n++; if (r.hit) R.over++; }
       r.nd = sxWhNd(sp, o, team, g); if (!W) continue; const D = W.src === 'sets' ? sxWhSet(o.raw && o.raw(g.gid), s) : once(g, () => (W.src === 'box' ? sxWhBx(sel, g, s, o.lens, part) : sxWhPl(sel, g, W, X, part === 'full' && !o.cw ? v : null)));
@@ -54557,7 +54557,7 @@ Answer with the JSON object described by the response format.`;
   function sxHvSet(g) { sxHv.g = g; try { sxHvPaint(ui && ui.body ? ui.body.querySelector(':scope > [data-view="sx"]') : null); } catch { /* at the next draw */ } }
   /** (1.84.2) The chart and the supporting one under it scroll as one: a game's grey bar stays under its own. */
   function sxPair(e) { const el = e && e.target; if (!el || !el.dataset || el.dataset.sxc == null) return; for (const y of ui.body.querySelectorAll('[data-sxc]')) if (y !== el && Math.abs(y.scrollWidth - el.scrollWidth) <= 2 && Math.abs(y.scrollLeft - el.scrollLeft) > 1) y.scrollLeft = el.scrollLeft; }
-  /** (from the panel's own pointer listeners) In and out in the very move (1.84.49: it waited 60 ms, so a pointer going along the bars lit none of them, and one that stopped was late). A finger never does. */
+  /** (from the panel's own pointer listeners) In and out in the very move (1.84.50: it waited 60 ms, so a pointer going along the bars lit none of them, and one that stopped was late). A finger never does. */
   function sxHvOn(e) {
     if (view.sx && view.sx.mode === 'search') { sxHrHov(e); return; }
     if (!view.sx || !sxUi.m) return; const t = e && e.type !== 'mouseleave' ? e.target : null, h = t && typeof t.closest === 'function' ? t.closest('[data-sxp="ch"] .hit') : null, g = h && sxHvOk() ? h.dataset.g : null;
@@ -56137,7 +56137,7 @@ Answer with the JSON object described by the response format.`;
   function onTap(e) {
     if (aimE !== undefined) { const a = aimE; aimE = undefined; if (aimIn(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); if (a && a.isConnected) a.click(); return; } } // (1.84.42: the button he saw there, or none)
     const up = tapUp && e.timeStamp - tapUp < 1000 ? tapUp : e.timeStamp, el = tapOf(e.target), d = (el && el.dataset) || {}; tapUp = 0;
-    try { rdTapped(() => slowTime('tap', () => onClick(e)), el); } finally { // (1.84.49: timed as a part of its own; it stood under "outside the parts timed")
+    try { rdTapped(() => slowTime('tap', () => onClick(e)), el); } finally { // (1.84.50: timed as a part of its own; it stood under "outside the parts timed")
       tapHold = Date.now() + 120;
       if (el && up > 0 && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(() => { const t = slowNow() - up; if (t > 100 && t < 5000) slowTap(d.act || (d.tab ? 'tab' : d.which ? 'reading' : 'other'), t); }, 0));
     }
@@ -56473,7 +56473,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** This reading against his earlier pick, on one line in play (1.84.10): "Disagrees: BAY +9.5 88% · you had RRK 60% ▸ Why" — three lines of it stood over the picks. The words as written stay in the page, the whole of it behind "Why". */
   function lkDisagree(B) {
-    const a = B.querySelector('.warn.agr'), b = a && a.firstElementChild, t = b && b.firstChild, m = t && t.nodeType === 3 && /^Disagrees( with your .+ pick):$/.exec(t.data), two = t && t.nodeType === 3 && /^Disagrees with (?:a pick|\d+ picks) from /.test(t.data) /* (1.84.49: more than one of them, the same line) */; if ((!m && !two) || b.tagName !== 'B') return;
+    const a = B.querySelector('.warn.agr'), b = a && a.firstElementChild, t = b && b.firstChild, m = t && t.nodeType === 3 && /^Disagrees( with your .+ pick):$/.exec(t.data), two = t && t.nodeType === 3 && /^Disagrees with (?:a pick|\d+ picks) from /.test(t.data) /* (1.84.50: more than one of them, the same line) */; if ((!m && !two) || b.tagName !== 'B') return;
     if (m) { const h = t.splitText(9); h.splitText(m[1].length); lkX(h); a.title = `This reading against your earlier pick:${m[1].replace(' with your', ' your')}`; }
     for (const n of [...a.childNodes]) { if (n.nodeType !== 3) continue; if (/^ this reading has $/.test(n.data)) { n.splitText(1); lkX(n.nextSibling); } else if (/^ — tracked below ↓ ?$/.test(n.data)) { const r = n.splitText(1); lkX(r); } }
     const x = a.querySelector('.exb'), w = x && x.firstChild, i = w && w.nodeType === 3 ? w.data.indexOf(' it doesn\'t switch') : -1; if (i > 0) lkX(w.splitText(i));

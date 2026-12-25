@@ -1,4 +1,4 @@
-/* 1.84.49 — what a press doesn't change is not worked out again. On a player's page one draw asked for every part of a stat (for the insight), and the
+/* 1.84.50 — what a press doesn't change is not worked out again. On a player's page one draw asked for every part of a stat (for the insight), and the
  * memory of those answers held 18 of the sixty a page asks; and for each game of the list the whole list was counted once more, only to know how many
  * plays to ask Real for. The script is run with a counter in it; the pages of four players and two sides must be those of a script that remembers nothing, letter for letter.
  * RP_FILE=<another copy>: 3b, 4, 6, 7 and 8 are wrong on 1.84.48. */
