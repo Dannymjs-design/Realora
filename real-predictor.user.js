@@ -23882,18 +23882,15 @@ Answer with the JSON object described by the response format.`;
   /** The reading's own rows from here on → { eNow, eAt, C, fgE, on, row(v, w, i), rest(v, w), of(w) }: rest — each side's points of a part still to
    *  come (v: its row, w: its stretch), the foul game's in the part that ends regulation; of — the same for a stretch the rows cover (its
    *  own row, else the quarters it is made of), null where they don't. */
-  function partRows(rec, B, game, p = rec?.pred) {
+  function partRows(rec, B, game, p = rec?.pred, told = false) { // (told: as Claude has always been told of it — an earlier pick's line in an update)
     const sport = rec?.sport, num = v => (v !== null && v !== '' && Number.isFinite(+v) ? +v : null), C = hoopsCv(B, sport), over = B.inOT || B.otNext || B.settled;
     const eNow = over ? 1 : 1 - B.fNow, eAt = 1 - B.f0, glMemo = new Map(), mv = !over && B.mv && MOVE_SECS[sport] ? B.mv : null; // (MOVE_SECS: baseball's situation is its inning's — no share of it is measured, so it goes on with the rest, by the clock)
-    // (1.79.0, review B-6) Where the game has moved the rest (liveBase's gl — college basketball's learning, garbage time), the reading's own
-    // rows for what is left are scaled to it, each side, so the parts add up to the Final beside them and say what their cards say: at 46-53,
-    // 18:00 left in a game running 1.2 times as fast, the 2nd half's card said 84.8 and its row here 77.3. A kind of part (halves, quarters)
-    // whose rows don't cover the rest of regulation takes its share of the rest by the clock, as soccer's do.
-    // (football's own clock too: its rest goes by when points come and by the score, never by the minutes the rows were written by — 5:00 left,
-    // the total had 5.9 points to come and the 4th quarter beside it 4.6 —; at the reading's own moment the rows are its word, as before)
-    const on = (!!B.gl || (!!B.gd && B.k < 1 - 1e-9)) && !B.wE && sport !== 'soccer' && !over;
+    // (NEXT, one rule: the Final stands, and what is still to come of it is shared out over the parts by the reading's own rows, each side's fitted to its rest — so the parts add up to the Final beside them and say what their cards say. Before, only where the game had moved the rest in college basketball or by
+    //  football's clock: the NBA and the WNBA kept the rows as read beside a Final that had moved. Rows of one length that cover the rest of regulation, else those that together do (baseball's F5 and L4); where none do, each row moved as the game has moved the whole)
+    const on = !B.wE && sport !== 'soccer' && !over && (!told || !!B.gl || (!!B.gd && B.k < 1 - 1e-9));
     const fgE = B.cs && B.cs.fg && !B.inOT ? (B.hs ? [+B.cs.fg.pa || 0, +B.cs.fg.ph || 0] : [+B.cs.fg.ea || 0, +B.cs.fg.eh || 0]) : [0, 0]; // (the foul game's points — of the part that ends regulation)
     const all = [0, 1].map(i => Math.max(0, (i ? B.rh : B.ra) - fgE[i] - (mv ? mv.d[i] * mv.f : 0))); // (each side's rest but for them and for the moment's moves)
+    const moved = [0, 1].map(i => { const u = Math.max(0, (i ? +p?.projected_points?.home : +p?.projected_points?.away) - (i ? B.h0 : B.a0)) * Math.max(0, 1 - C(eNow)) / Math.max(1e-6, 1 - C(eAt)); return u > 0.05 ? all[i] / u : null; }); // (how far the game has moved each side's rest from what the reading had for it: a row that isn't the reading's own, and rows that don't cover the game, go by it)
     const row = (v2, w, i) => { // (a row's own points still to come on side i, as the reading split them; null: no number)
       const v = num(v2[i]), [s0, s1] = w; if (v == null) return null; if (eNow < s0 + 1e-6) return Math.max(0, v);
       const Z = scoreAt(s0, sport, rec, game), inside = eAt > s0 + 1e-6 && eAt < s1 - 1e-6; if (inside && !Z) return null;
@@ -23907,9 +23904,8 @@ Answer with the JSON object described by the response format.`;
       if (!on) return [0, 1].map(i => { const r = row(v2, w, i), f = mv ? mv.f : 1; return r == null ? null : out(r * f, i, f); });
       const len = Math.round((w[1] - w[0]) * 1e4); let K = k ? { f: k } : glMemo.get(len);
       if (!K) {
-        const L = rows().filter(([, v]) => Math.round((v[1] - v[0]) * 1e4) === len && v[1] > eNow + 1e-6);
-        const cov = L.reduce((t, [, v]) => t + v[1] - Math.max(eNow, v[0]), 0), sum = [0, 1].map(i => { let t = 0; for (const [y, v] of L) { const r = row(y, v, i); if (r == null) return null; t += r; } return t; });
-        K = { f: Math.abs(cov - (1 - eNow)) < 1e-4 ? sum.map((t, i) => (t > 0 ? all[i] / t : null)) : [null, null] }; glMemo.set(len, K);
+        const Z = rows().filter(([, v]) => v[1] > eNow + 1e-6), l = v => v[1] - v[0], G = [Z.filter(([, v]) => Math.round(l(v) * 1e4) === len), ...(told ? [] : [Z.filter(([, v]) => !Z.some(([, u]) => l(u) > l(v) + 1e-6 && u[0] <= v[0] + 1e-6 && u[1] >= v[1] - 1e-6))])].find(L => Math.abs(L.reduce((t, [, v]) => t + v[1] - Math.max(eNow, v[0]), 0) - (1 - eNow)) < 1e-4);
+        K = { f: G || told ? [0, 1].map(i => { let t = 0; for (const [y, v] of G || []) { const r = row(y, v, i); if (r == null) return null; t += r; } return t > 0 ? all[i] / t : null; }) : moved }; glMemo.set(len, K);
       }
       const wSh = Math.max(0, C(w[1]) - C(from)) / Math.max(1e-6, 1 - C(eNow));
       return [0, 1].map(i => { const r = K.f[i] == null ? null : row(v2, w, i); return out(r == null ? all[i] * wSh : r * K.f[i], i, mv ? mv.f : 1); });
@@ -23920,7 +23916,7 @@ Answer with the JSON object described by the response format.`;
       if (!L.length || Math.abs(L.reduce((t, [, v]) => t + v[1] - v[0], 0) - (w[1] - w[0])) > 1e-4) return null;
       const o = [0, 0]; for (const [y, v] of L) { const r = rest(y, v); for (const i of [0, 1]) { if (r[i] == null) return null; o[i] += r[i]; } } return o;
     };
-    return { eNow, eAt, C, fgE, on, all, row, rest, of };
+    return { eNow, eAt, C, moved, rest, of, fgE };
   }
   /** What the tracker reads a stamped part line with in play: liveBase of the reading itself, the part's rest its own row's (`wr`) — null where
    *  the made-up score is still the way (rowRec): the sports above, a reading's own moment, no part, the part or regulation over. */
@@ -23929,11 +23925,11 @@ Answer with the JSON object described by the response format.`;
     const B = liveBase(rec, game, bO); if (!B || B.settled || B.inOT || B.otNow || B.otNext || (bO.noNote && B.k >= 1 - 1e-9)) return null;
     let w = null; try { w = gameWindow(partSay(t.market || '', sport).toLowerCase(), sport, rec, B.f0); } catch { w = null; }
     if (!w || w.what === 'rest of the game' || 1 - B.fNow >= w.s1 - 1e-6) return null;
-    const R = partRows(rec, B, game), W = [w.s0, w.s1]; let r = R.of(W);
+    const R = partRows(rec, B, game, rec.pred, bO.noNote), W = [w.s0, w.s1]; let r = R.of(W);
     if (!r) { // (no row of the reading's own for it — the panel's measured split, a saved reading without its rows: the row the made-up score stands for)
-      const q = t.rowpts, pp = rec.pred.projected_points || {}, from = Math.max(R.eAt, w.s0), had = [B.a0, B.h0], left = Math.max(1e-6, 1 - R.eAt), Z = R.eAt > w.s0 + 1e-6 ? scoreAt(w.s0, sport, rec, game) : null; if (R.eAt > w.s0 + 1e-6 && !Z) return null;
+      const q = t.rowpts, from = Math.max(R.eAt, w.s0), had = [B.a0, B.h0], left = Math.max(1e-6, 1 - R.eAt), Z = R.eAt > w.s0 + 1e-6 ? scoreAt(w.s0, sport, rec, game) : null; if (R.eAt > w.s0 + 1e-6 && !Z) return null;
       const v = [+q.away, +q.home].map((x, i) => Math.max(0, x - had[i]) * ((w.s1 - from) / left) + (Z ? had[i] - Z[i] : 0));
-      const s = Math.max(0, 1 - R.C(R.eNow)) / Math.max(1e-6, 1 - R.C(R.eAt)); r = R.rest(v, W, [+pp.away, +pp.home].map((x, i) => { const u = Math.max(0, x - had[i]) * s; return u > 0.05 ? R.all[i] / u : null; }));
+      r = R.rest(v, W, R.moved);
     }
     if (!r || r.some(x => x == null || !Number.isFinite(x))) return null;
     const run = w.s1 >= 1 - 1e-6 && 1 - B.fNow >= w.s0 - 1e-6; // (the part being played runs to the end: its rest is the game's)
@@ -32504,6 +32500,8 @@ Answer with the JSON object described by the response format.`;
       return B.wE(lo, s1).map(v => Math.max(0, +v || 0));
     };
     const PR = !final && B && sport !== 'soccer' ? partRows(rec, B, g, p) : null; // (1.84.0: the parts' own rows from here on, shared with their cards)
+    /** What is still to come of a part, each side's (x: its row, w: its stretch): the walk's own goals in it in the NHL, soccer's share of the Final's rest by its goal curve, else the row's share of that rest (partRows — the foul game, a drive's worth and a power play in it, as the part's card has them). */
+    const left = (x, w) => { if (nwOn) return nwPart(w[0], w[1]); if (PR) return PR.rest([x.away, x.home], w); const q = Math.max(0, C(w[1]) - C(Math.max(eNow, w[0]))) / Math.max(1e-6, 1 - C(eNow)); return [B.ra * q, B.rh * q]; };
     const part = x => {
       if (parts.has(x)) return parts.get(x);
       let out = null;
@@ -32511,23 +32509,12 @@ Answer with the JSON object described by the response format.`;
       if (w) {
         const [s0, s1] = w;
         if (eNow >= s1 - 1e-6) { const A = fresh && scoreAt(s1, sport, rec), Z = fresh && scoreAt(s0, sport, rec); if (A && Z) out = { state: 'done', got: [A[0] - Z[0], A[1] - Z[1]] }; } // (an old box's period rows are no "what it came to")
-        else if (eNow < s0 - 1e-6 || (brk && eNow < s0 + 1e-6)) { out = { state: 'next' }; if (nwOn) { try { const v = nwPart(s0, s1); out.proj = [x.away, x.home].map((r, i) => (num(r) == null ? null : v[i])); } catch { /* the reading's own number, as before */ } } else if (PR && (PR.on || B.mv || (s1 >= 1 - 1e-6 && (PR.fgE[0] || PR.fgE[1])))) { try { const v = PR.rest([x.away, x.home], w); if (PR.on || [x.away, x.home].some((r, i) => num(r) != null && Math.abs(v[i] - +r) >= 0.05)) { out.proj = [x.away, x.home].map((r, i) => (num(r) == null ? null : v[i])); if (!PR.on && B.mv) out.mv = 1; } } catch { /* the same */ } } } // (1.84.0: a move of the moment, the foul game to come — as the part's card has them)
+        else if (eNow < s0 - 1e-6 || (brk && eNow < s0 + 1e-6)) { out = { state: 'next' }; try { const v = left(x, w); out.proj = [x.away, x.home].map((r, i) => (num(r) == null ? null : v[i])); } catch { /* the reading's own number */ } }
         else if (!fresh) out = { state: 'live', more: [null, null] }; // (being played, its numbers as read until the next box)
         else {
           const Z = scoreAt(s0, sport, rec);
           if (Z) {
-            const inside = eAt > s0 + 1e-6 && eAt < s1 - 1e-6, had = inside ? [(+rec.live?.away || 0) - Z[0], (+rec.live?.home || 0) - Z[1]] : [0, 0]; // (a reading made inside this part: its projection is the whole part's)
-            const den = C(s1) - C(Math.max(eAt, s0)), sh = den > 1e-6 ? Math.min(1, Math.max(0, C(s1) - C(eNow)) / den) : 0;
-            // (1.29: the part being played follows the Final's own rest — soccer: the Final's [ra, rh] (game state, red cards, tempo) by the
-            //  part's share of what is left of regulation, as the tracker prices a window, so a part that ends regulation gets the Final's
-            //  exactly; elsewhere the reading's own split of the part as before, plus — the NHL's last minutes — what the pulled goalie's
-            //  empty net adds to the Final (liveBase's enD), by the same share)
-            const wSh = Math.max(0, C(s1) - C(Math.max(eNow, s0))) / Math.max(1e-6, 1 - C(eNow)), rr = [B.ra, B.rh];
-            let gv = null; if (PR && !nwOn) { try { gv = PR.rest([x.away, x.home], w); } catch { gv = null; } } // (1.79.0, review B-6) (1.84.0: every sport's but soccer's and the NHL's — partRows: the ball's worth, a kneel and the foul game in it, as the part's card has them)
-            let nv = null; if (nwOn) { try { nv = nwPart(s0, s1); } catch { nv = null; } } // (1.70.1 (n), N2: the walk's own goals in the part from now — the power play and the pull in them already)
-            const more = [x.away, x.home].map((v, i) => (num(v) == null ? null : nv ? nv[i] : gv && gv[i] != null ? gv[i] : sport === 'soccer' ? rr[i] * wSh : Math.max(0, Math.max(0, +v - had[i]) * sh + (B.enD ? B.enD[i] * wSh : 0) + (B.ppD ? B.ppD[i] * (ppIn(B, eNow, s0, s1) ?? 0) : 0)))); // (1.65.0 (e): a power play's minutes in the part they fall in)
-            const fg = B.cs && B.cs.fg && s1 >= 1 - 1e-6 && !B.inOT ? (B.hs ? [+B.cs.fg.pa || 0, +B.cs.fg.ph || 0] : [+B.cs.fg.ea || 0, +B.cs.fg.eh || 0]) : null; // (review of 1.70.0 (a): the foul game's points fall in the part that ends regulation — as the empty net's, so the parts add up to the Final) (B: the part's own rest by the shape — C —, and B's move beyond it)
-            if (fg) for (let i = 0; i < 2; i++) if (more[i] != null && !(gv && gv[i] != null)) more[i] = Math.max(0, more[i] + fg[i]);
+            let v = [null, null]; try { v = left(x, w); } catch { /* as read */ } const more = [x.away, x.home].map((r, i) => (num(r) == null ? null : v[i])), fg = PR && s1 >= 1 - 1e-6 && (PR.fgE[0] || PR.fgE[1]);
             out = { state: 'live', have: [B.a - Z[0], B.h - Z[1]], more, secs: B.regMin ? Math.round(Math.max(0, s1 - eNow) * B.regMin * 60) : null, ...(fg && B.fgk ? { kp: [B.fgk.a, B.fgk.h] } : {}) };
           }
         }
@@ -32633,7 +32620,7 @@ Answer with the JSON object described by the response format.`;
       const att = a0 != null && nA != null ? Math.max(nA + Math.max(0, a0 - atA) * cut, now[0] + (Number.isFinite(more) ? more : 0)) : null;
       return { have: now[0], more: Number.isFinite(more) ? more : 0, secs: B.secs, ticks: !L.gone, gone: L.gone, nowTxt, ...(att != null && Number.isFinite(att) ? { att } : {}) };
     };
-    return { final, fbox, fresh, legend, part, fin, team, pl, ot, on: x => !final && fresh && !!lineOf(x)?.on, ...(nwOn ? { nw: flS ? 2 : 1 } : {}) }; // (1.65.0 b: on: the dot beside a player on the floor now) (1.70.1 (n), N2a: nw — the NHL's parts are the walk's own, so they add up to the Final)
+    return { final, fbox, fresh, legend, part, fin, team, pl, ot, on: x => !final && fresh && !!lineOf(x)?.on, ...(!final && (nwOn || (fresh && partTiling(p.period_points, sport))) ? { nw: flS ? 2 : 1 } : {}) }; // (1.65.0 b: on: the dot beside a player on the floor now) (nw: the parts add up to the Final — NEXT: in every sport, where the reading's rows cover the game)
   }
   /** (1.63.8, the props watch — ATL @ POR: Corey Kispert, 20 minutes and 10 points, and Micah Potter had no row on the Projections tab; the
    *  NHL game had seven skaters a side) the players Real's box has on the floor, ice or pitch whom this reading did not project, named under
@@ -32805,7 +32792,7 @@ Answer with the JSON object described by the response format.`;
         const v = lv.part(x), read = r1(x[k]);
         if (v?.state === 'done') return `<td${read ? ` title="the reading: ${esc(read)}"` : ''}><b>${esc(r1(v.got[i]))}</b></td>`;
         if (v?.state === 'live' && v.more[i] != null) return nowTd(v.have[i], v.more[i], v.secs, `the reading: ${read}`, x[k], gk(`part|${x.period}|${k}`), false, v.kp ? v.kp[i] : 0);
-        if (v?.state === 'next' && v.proj && Number.isFinite(v.proj[i])) return `<td title="${esc(`the reading: ${read} — from here, ${v.mv ? 'with what may be left of the drive being played now' : "its share of the Final's rest"}`)}">${esc(r1(v.proj[i]))}</td>`; // (1.70.1 (n), N2: the NHL's part to come by its own walk)
+        if (v?.state === 'next' && v.proj && Number.isFinite(v.proj[i])) return `<td title="${esc(`the reading: ${read} — from here, its share of the Final's rest`)}">${esc(r1(v.proj[i]))}</td>`; // (1.70.1 (n), N2; NEXT: every sport's)
         return `<td>${esc(read)}</td>`;
       };
       const fin = (k, i) => {
