@@ -55,9 +55,8 @@ const phi = z => 0.5 * (1 + Math.tanh(0.7978845608 * (z + 0.044715 * z ** 3)));
     at: pts => ({ support: t => { const p = pr(t); return p == null ? null : 100 * p; }, track: t => null }) };
   const out = tryV(() => R.genLines(pred, ctx));
   const parts = ((out && out.team) || []).filter(t => /Half|Quarter/.test(t.market) && /Total/.test(t.market) && t.alt_pick);
-  // (1.84.16, the owner, Dec 25 2026, "Yes to all eight": drop "past its likely range", keep 85 % — a safer total is the first line at 85 %, inside its range or not)
-  const inside = parts.filter(t => { const q = pr({ market: t.market, pick: t.alt_pick }); return !(100 * q >= 85) || !(100 * q <= 97); });
-  check('§1 a half\'s or a quarter\'s safer total is at 85% by its own price, its likely range no gate (ouLine asks every price)', parts.length > 0 && inside.length === 0, inside.map(t => `${t.market} ${t.pick} → ${t.alt_pick} (range ${band(t).lo.toFixed(1)}–${band(t).hi.toFixed(1)})`).join('; ') || (parts.length ? 'all at 85%' : `no part lines: ${JSON.stringify(out).slice(0, 200)}`));
+  const low = parts.filter(t => { const p = pr({ market: t.market, pick: t.alt_pick }); return p == null || p < 0.85; }); // (1.84.16, his decision 1: the likely range is words, no gate — the line past it was the check here before; a total is a pick at 85 %, and that by the half's own price)
+  check('§1 a half\'s or a quarter\'s safer total is at 85 % by the half\'s own price (ouLine)', parts.length > 0 && low.length === 0, low.map(t => `${t.market} ${t.pick} → ${t.alt_pick} (range ${band(t).lo.toFixed(1)}–${band(t).hi.toFixed(1)})`).join('; ') || (parts.length ? 'all at 85' : `no part lines: ${JSON.stringify(out).slice(0, 200)}`));
 }
 
 // ============ §2 the Live board: a kept total stays in sight ============
