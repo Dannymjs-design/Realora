@@ -4,6 +4,9 @@
 //   since its range was like that, also previous games for today was all scoring games in the 4-6 goals, or it could've used the scalping
 //   feature we added to have me wait for a projected goal in the first to take a high line under which i think we should improve on that now."
 //   His game: an Under 3.5 at 88% beside a likely range of 0–4; a goal at 14'; the game ended with 4 goals (Under 3.5 lost, Under 5.5 won).
+// 2.0.2: the owner took the range out of the gate (Dec 25 2026, "Yes to all eight", the first: "Drop 'past its likely range', keep 85 %"):
+//   a total is a pick at 85% inside its likely range or not, the range is words. The checks of the old gate below say the new rule, and
+//   what a reading made before 2.0.2 showed is still counted with the gate it was shown under (asShown — no `nr` on it).
 // Run: node tests/v1583_unit.js   (V1583_FILE=<an older copy of the script> runs it on one)
 'use strict';
 const { load: load0 } = require('./_script');
@@ -35,19 +38,15 @@ part('soccer: Under 3.5 at 88% beside a likely range of 0–4', () => {
   const rec = preOf(X, 'soccer', { away: 1.05, home: 0.9 }, [tp('Total Goals', 'Under 3.5', 'game', 88), tp('Double Chance', 'FUL or Draw', 'FUL', 70)]), t = rec.pred.team_picks[0];
   const out = ranged(X, rec, soccerAt(0, 0, 0));
   check('the reading\'s Under 3.5 is marked inside its likely range (0–4)', Array.isArray(t.in_range) && t.in_range[0] === 0 && t.in_range[1] === 4 && out.inside === 1, t.in_range);
-  check('…and gets the first line past it at 85%+ as its safer line: Under 4.5 (the panel\'s own, priced by the script)', t.alt_pick === 'Under 4.5' && t.alt_confidence >= 85 && t.alt_auto && !t.alt_in_range, { alt: t.alt_pick, c: t.alt_confidence });
-  check('the reading shows Under 4.5, never the Under 3.5 inside the range', shownTxt(X.sorted(rec.pred.team_picks, 60)).some(s => /^Under 4\.5/.test(s)) && !shownTxt(X.sorted(rec.pred.team_picks, 60)).some(s => /^Under 3\.5/.test(s)), shownTxt(X.sorted(rec.pred.team_picks, 60)));
-  check('the inside line\'s bar is never reached (lineBar), the safer line\'s is the totals bar', X.lineBar(t, false, 60) === Infinity && X.lineBar(t, true, 60) === 85);
+  check('…and gets Under 4.5, the first line past the range, as its safer line (2.0.2: this step as it was — the review is handed it — but the 88% line is the pick)', t.alt_pick === 'Under 4.5' && t.alt_auto === true && out.made === 1, { alt: t.alt_pick, c: t.alt_confidence });
+  check('the reading shows the Under 3.5', shownTxt(X.sorted(rec.pred.team_picks, 60)).some(s => /^Under 3\.5/.test(s)), shownTxt(X.sorted(rec.pred.team_picks, 60)));
+  check('the line\'s bar is the totals bar, inside its range or not (lineBar); a reading made before 2.0.2 recounted: never reached', X.lineBar(t, false, 60) === 85 && X.asShown(rec, () => X.lineBar(t, false, 60)) === Infinity && X.asShown({ ...rec, nr: 1 }, () => X.lineBar(t, false, 60)) === 85);
   const B0 = drawn(X, look(X, 'soccer', soccerAt(5, 0, 0), { pre: rec }));
-  check('the Live list at 5\': Under 4.5 is the card', cards(B0).some(s => /Under 4\.5/.test(s)) && !cards(B0).some(s => /Under 3\.5/.test(s)), cards(B0));
-  check('…and the Under 3.5 waits beside it — the scalp', waits(B0).some(s => /Under 3\.5/.test(s)), waits(B0));
-  const h0 = plain(X.scalpHtml(rec, B0));
-  check('its row says it is inside its likely range and names the next goal and the higher under to take after it', /inside its likely range/.test(h0) && /Scalp: the next goal is due around \d+'/.test(h0) && /right after it, Under [45]\.5 is \d+%/.test(h0), h0.slice(-400));
+  check('the Live list at 5\': the Under 3.5 is the card, and nothing waits beside it', cards(B0).some(s => /Under 3\.5/.test(s)) && !waits(B0).some(s => /Under 3\.5/.test(s)), { cards: cards(B0), waits: waits(B0) });
   const B1 = look(X, 'soccer', soccerAt(14, 1, 0), { pre: rec });
-  check('a goal at 14\': Under 4.5 is still the card — past the range (1–4) and at 85%+', cards(B1).some(s => /Under 4\.5/.test(s)), { cards: cards(B1), waits: waits(B1) });
-  check('…the Under 3.5 (in the 70s now) is no card — it waits (1.58.3: the switch, as 1.58.0 had it)', !cards(B1).some(s => /Under 3\.5/.test(s)) && waits(B1).some(s => /Under 3\.5/.test(s)), { cards: cards(B1), waits: waits(B1) });
+  check('a goal at 14\': the Under 3.5 (in the 70s now) is no card — it is off the picks (1.58.3: as 1.58.0 had it)', !cards(B1).some(s => /Under 3\.5/.test(s)) && waits(B1).some(s => /Under 3\.5/.test(s)), { cards: cards(B1), waits: waits(B1) });
   const B2 = look(X, 'soccer', soccerAt(30, 2, 0), { pre: rec });
-  check('two goals by 30\': no Under 4.5 card any more (under 85% or inside the range) — the wait row names the line past it', !cards(B2).some(s => /Under [34]\.5/.test(s)) && /85%\+ at Under 5\.5 or higher/.test(plain(X.scalpHtml(rec, B2))), { cards: cards(B2), wait: plain(X.scalpHtml(rec, B2)).slice(-300) });
+  check('two goals by 30\': no Under 3.5 card — the wait row names the line at 85%+', !cards(B2).some(s => /Under [34]\.5/.test(s)) && /85%\+ at Under 5\.5 or higher/.test(plain(X.scalpHtml(rec, B2))), { cards: cards(B2), wait: plain(X.scalpHtml(rec, B2)).slice(-300) });
 });
 
 part('the in-game reading after the goal: the switch to the safer line', () => {
@@ -70,14 +69,14 @@ part('the in-game reading after the goal: the switch to the safer line', () => {
 
 // ── other sports, the other side, the switch ──────────────────────────────────────────────────────────────────────────────────────────────
 part('other sports and the over side', () => {
-  { const X = start(60), tp = X.F.tp, rec = preOf(X, 'nhl', { away: 2.4, home: 2.5 }, [tp('Total Goals', 'Under 6.5', 'game', 88)]), t = rec.pred.team_picks[0];
+  { const X = start(60), tp = X.F.tp, rec = preOf(X, 'nhl', { away: 2.4, home: 2.5 }, [tp('Total Goals', 'Under 6.5', 'game', 80)]), t = rec.pred.team_picks[0]; // (80: under the totals bar — at 88 it is the pick now, 2.0.2)
     ranged(X, rec, { id: 7, sport: 'nhl', status: 'scheduled', awayTeamId: 1, homeTeamId: 2, awayTeamScore: 0, homeTeamScore: 0 });
     const b = t.in_range, alt = X.totSide(t, true);
-    check('hockey: an Under 6.5 inside its range gets a safer line past the top of it', Array.isArray(b) && !!alt && !alt.over && alt.L > b[1] && t.alt_confidence >= 85, { b, alt: t.alt_pick, c: t.alt_confidence }); }
+    check('hockey: an Under 6.5 under 85% gets a line at 85%+ past the range as its safer line', Array.isArray(b) && !!alt && !alt.over && alt.L > 6.5 && t.alt_confidence >= 85 && !t.alt_in_range && X.lineBar(t, true, 60) === 85, { b, alt: t.alt_pick, c: t.alt_confidence, m: t.alt_in_range }); }
   { const X = start(60), tp = X.F.tp, rec = preOf(X, 'soccer', { away: 1.9, home: 1.6 }, [tp('Total Goals', 'Over 2.5', 'game', 86)]), t = rec.pred.team_picks[0];
     ranged(X, rec, soccerAt(0, 0, 0));
     const b = t.in_range, alt = t.alt_pick ? X.totSide(t, true) : null;
-    check('an Over above the bottom of its range is inside it; its safer line, if any, is below the bottom', Array.isArray(b) && 2.5 >= b[0] && (!alt || (alt.over && alt.L < b[0])), { b, alt: t.alt_pick }); }
+    check('an Over above the bottom of its range is inside it: marked, and the pick at 86% all the same (2.0.2)', Array.isArray(b) && 2.5 >= b[0] && (!alt || alt.over && alt.L < b[0]) && X.lineBar(t, false, 60) === 85, { b, alt: t.alt_pick }); }
   { const X = start(60), tp = X.F.tp, rec = preOf(X, 'soccer', { away: 1.05, home: 0.9 }, [tp('Total Goals', 'Under 5.5', 'game', 93)]), t = rec.pred.team_picks[0];
     ranged(X, rec, soccerAt(0, 0, 0));
     check('a line already past its range is left alone (no mark, no new line)', !t.in_range && !t.alt_pick && X.sorted(rec.pred.team_picks, 60).show.length === 1, { r: t.in_range, alt: t.alt_pick }); }
@@ -89,7 +88,7 @@ part('other sports and the over side', () => {
     check('a yes / no total inside its range is marked (1.63.5) but never given a line; a who-wins line is never marked or given one', out.inside === 1 && out.made === 0 && !dc.in_range && !dc.alt_range && Array.isArray(yn.in_range) && !yn.alt_pick && !yn.alt_range, { out, yn: [yn.in_range, yn.alt_pick] }); }
   { const X = start(60), tp = X.F.tp, rec = preOf(X, 'soccer', { away: 1.05, home: 0.9 }, [tp('Total Goals', 'Under 3.5', 'game', 88)]);
     const B0 = look(X, 'soccer', soccerAt(5, 0, 0), { pre: rec }), cn = B0.wait.find(x => /Under 3\.5/.test(txt(x)));
-    check('a reading made before 1.58.3 (no marks) is checked against the range drawn now on the Live list (clearNow)', !cards(B0).some(s => /Under 3\.5/.test(s)) && !!cn && !X.clearNow(cn.t, false, cn.st), cards(B0)); }
+    check('a line inside the range drawn now is the card on the Live list (clearNow: no gate since 2.0.2)', cards(B0).some(s => /Under 3\.5/.test(s)) && !cn, cards(B0)); }
 });
 
 part('⚙ "Totals need 85%" off, and a reading as it was shown', () => {
@@ -101,8 +100,8 @@ part('⚙ "Totals need 85%" off, and a reading as it was shown', () => {
   { const X = start(60), tp = X.F.tp, rec = preOf(X, 'soccer', { away: 1.05, home: 0.9 }, [tp('Total Goals', 'Under 3.5', 'game', 88)]), t = rec.pred.team_picks[0];
     ranged(X, rec, soccerAt(0, 0, 0));
     const old = { ...rec, ver: '1.56.0', tb: undefined };
-    check('a reading from before 1.57 is recounted with no totals bar and no range rule (asShown)', X.asShown(old, () => !X.rangeRule() && X.lineBar(t, false, 60) === 60) && X.rangeRule());
-    check('one made with the totals bar is recounted with the range rule too', X.asShown(rec, () => X.rangeRule() && X.lineBar(t, false, 60) === Infinity)); }
+    check('a reading from before 1.57 is recounted with no totals bar and no range rule (asShown)', X.asShown(old, () => !X.rangeRule() && X.lineBar(t, false, 60) === 60) && !X.rangeRule());
+    check('one made with the totals bar, before 2.0.2, is recounted with the range rule too', X.asShown(rec, () => X.rangeRule() && X.lineBar(t, false, 60) === Infinity)); }
 });
 
 // ── "Wait for the drop": the next goal ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -127,12 +126,12 @@ part('the scalp plan', () => {
 });
 
 // ── the panel's own lines ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-part('the panel\'s own total lines clear their range', () => {
+part('the panel\'s own total lines stand at the totals bar', () => { // (2.0.2: they cleared their range too, 1.58.3)
   const X = start(60), tp = X.F.tp, f = X.F.FX.soccer(); f.ppts = { away: 1.05, home: 0.9 }; f.team_picks = [tp('Moneyline', f.A, f.A, 68)]; f.props = [];
   const m = X.F.moment(f, null), b = X.F.build(X, m, {});
   const g0 = m.game || X.momentGame(m.rec, soccerAt(0, 0, 0)), rows = (b.gen && b.gen.team || []).filter(t => /corners|shots|total/i.test(String(t.market)) && /^(over|under) /i.test(String(t.alt_pick || '')));
-  const bad = rows.filter(t => { const sd = X.totSide(t, true), bd = X.numsBand(X.trackPick({ ...t, promoted: true }, false, m.rec, g0, null)); return !(sd && bd && (sd.over ? sd.L < bd[0] : sd.L > bd[1])); });
-  check('every safer line of the panel\'s own totals (goals, corners, shots — a side\'s and both) is past its likely range', rows.length > 0 && bad.length === 0, { rows: rows.map(t => t.alt_pick), bad: bad.map(t => t.alt_pick) });
+  const bad = rows.filter(t => !(+t.alt_confidence >= 85));
+  check('every safer line of the panel\'s own totals (goals, corners, shots — a side\'s and both) is at 85%+', rows.length > 0 && bad.length === 0, { rows: rows.map(t => [t.alt_pick, t.alt_confidence]), bad: bad.map(t => t.alt_pick) });
 });
 
 // ── today in this competition ────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -165,26 +164,26 @@ part('the review of 1.58.3', () => {
   const rec = preOf(X, 'soccer', { away: 1.05, home: 0.9 }, [tp('Total Goals', 'Under 3.5', 'game', 88)]);
   ranged(X, rec, soccerAt(0, 0, 0));
   drawn(X, look(X, 'soccer', soccerAt(5, 0, 0), { pre: rec }));
-  const B1 = look(X, 'soccer', soccerAt(14, 1, 0), { pre: rec }), u = B1.show.find(x => /Under 4\.5/.test(txt(x)));
-  check('[1] one range everywhere: the reading\'s check (numsBand) judges the range the card draws (held where it was shown — calmOf)', !!u && JSON.stringify(X.numsBand(u.st)) === JSON.stringify(X.calmOf(u.st.nums).b), u && { nums: X.numsBand(u.st), card: X.calmOf(u.st.nums).b });
+  const B1 = look(X, 'soccer', soccerAt(14, 1, 0), { pre: rec }), u = [...B1.show, ...B1.wait].find(x => /Under 3\.5/.test(txt(x))); // (2.0.2: the reading's own line — no safer one made past the range)
+  check('[1] one range everywhere: the reading\'s check (numsBand) reads the range the card draws (held where it was shown — calmOf)', !!u && JSON.stringify(X.numsBand(u.st)) === JSON.stringify(X.calmOf(u.st.nums).b), u && { nums: X.numsBand(u.st), card: X.calmOf(u.st.nums).b });
   // [3] a line read inside its likely range was never shown: no hit, no loss, never the question's lead
   for (const [a, h, list] of [[2, 1, 'hit'], [3, 1, 'drop']]) {
-    const Bf = look(X, 'soccer', { ...soccerAt(90, a, h), status: 'final', isClosed: true }, { pre: rec });
-    check(`[3] the final at ${a}-${h}: the Under 3.5 (inside its range, never shown) is in no ${list} list`, !Bf[list].some(x => /Under 3\.5/.test(txt(x))), Bf[list].map(txt));
+    const Bf = X.asShown(rec, () => look(X, 'soccer', { ...soccerAt(90, a, h), status: 'final', isClosed: true }, { pre: rec })); // (as predHtml draws a finished reading; made before 2.0.2)
+    check(`[3] the final at ${a}-${h}: the Under 3.5 of a reading made before 2.0.2 (inside its range, never shown) is in no ${list} list`, !Bf[list].some(x => /Under 3\.5/.test(txt(x))), Bf[list].map(txt));
   }
   // [4] after the final: a scalp beside a card is no total that waited, and the words say both reasons
-  { const fin = { ...soccerAt(90, 3, 1), status: 'final', isClosed: true }, Bf = look(X, 'soccer', fin, { pre: rec }), h = plain(X.scalpHtml(rec, Bf));
+  { const fin = { ...soccerAt(90, 3, 1), status: 'final', isClosed: true }, Bf = X.asShown(rec, () => look(X, 'soccer', fin, { pre: rec })), h = plain(X.asShown(rec, () => X.scalpHtml(rec, Bf)));
     check('[4] after the final the list never says only "under the 85%" — inside its likely range is the other reason', !h || (/under the 85% a total needs or inside its likely range/.test(h) && !/Scalp:/.test(h)), h.slice(0, 400)); }
   // [5] the plan naming the line itself
-  { const Y = start(60), r5 = preOf(Y, 'soccer', { away: 1.05, home: 0.9 }, [Y.F.tp('Total Goals', 'Under 3.5', 'game', 88)]); ranged(Y, r5, soccerAt(0, 0, 0));
-    const h = plain(Y.scalpHtml(r5, look(Y, 'soccer', soccerAt(14, 0, 0), { pre: r5 })));
+  { const Y = start(60), r5 = preOf(Y, 'soccer', { away: 1.05, home: 0.9 }, [Y.F.tp('Total Goals', 'Under 3.5', 'game', 88)]);
+    const h = plain(Y.asShown(r5, () => { ranged(Y, r5, soccerAt(0, 0, 0)); return Y.scalpHtml(r5, look(Y, 'soccer', soccerAt(14, 0, 0), { pre: r5 })); })); // (under the range rule: a line at 85%+ waits only there)
     check('[5] at 14\' 0-0 the plan\'s line after the goal is the Under 3.5 itself: it says so — never "the higher under" for the same line', /this line itself \(Under 3\.5\) is \d+%/.test(h) && !/right after it, Under 3\.5 is/.test(h), h.slice(-300)); }
-  // [2] the panel's own lines: a total's line clears the range of its own row (its projection), not of a bare line
+  // [2] the panel's own lines (2.0.2: at the totals bar; past the range of their own row before)
   { const f = X.F.FX.nhl(), m = X.F.moment(f, null), b = X.F.build(X, m, {}), team = (b.gen && b.gen.team) || [];
-    const bad = team.filter(t => t.alt_pick && +t.alt_confidence >= 85 && X.totRow(t, true)).filter(t => { const sd = X.totSide(t, true), bd = X.numsBand(X.trackPick({ ...t, promoted: true }, false, m.rec, m.game, m.box)); return !sd || !bd || !X.clearsBand(sd, bd); });
-    check('[2] nhl pre-game: every safer total line the panel makes at 85%+ clears its own row\'s likely range (BOS shots: Under 38.5, not 37.5 inside 24–38)', team.length > 0 && !bad.length, bad.map(t => [t.market, t.alt_pick, X.numsBand(X.trackPick({ ...t, promoted: true }, false, m.rec, m.game, m.box))]));
+    const alts = team.filter(t => t.alt_pick && X.totRow(t, true));
+    check('[2] nhl pre-game: every safer total line the panel makes is at 85%+', alts.length > 0 && alts.every(t => +t.alt_confidence >= 85), alts.map(t => [t.market, t.alt_pick, t.alt_confidence]));
     const tor = team.find(t => /TOR Shots On Goal/.test(t.market));
-    check('[2] …and a total whose first line past the range is at 85%+ gets it (TOR shots: Over 24.5)', !!tor && !!tor.alt_pick && +tor.alt_confidence >= 85, tor && [tor.pick, tor.alt_pick, tor.alt_confidence]); }
+    check('[2] …and a total with a line at 85%+ gets it (TOR shots)', !!tor && !!tor.alt_pick && +tor.alt_confidence >= 85, tor && [tor.pick, tor.alt_pick, tor.alt_confidence]); }
 });
 
 console.log(`\n${n} checks, ${bad} wrong`);
