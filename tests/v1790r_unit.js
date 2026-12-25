@@ -164,7 +164,7 @@ const BASE = gitShow(BASE_REF);
   T('8c. with no line at the bar, the one nearest on track carries it, its "needs a goal" said once', () => { const x = load(NAMES); const gs = G0('soccer', { period: 2, periodName: '2nd Half', timeRemainingMinutes: 80, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 2 }); let hit = null; for (const b of [60, 70, 80, 90]) { x.settings.minConf = b; x.settings.totalsHigh = false; onScreen(x, so, gs); const q = (x.ladTot(so) || {}).html || ''; if (/no line at the/.test(q)) { hit = q; break; } } const f = flat(hit || ''); return [!!hit && (hit.match(/class="nv(?: lt)?"/g) || []).length === 1 && /Over 3\.5 \d+% Needs 1 in 10m · \d\.\d\d× normal/.test(f) && !/needs a goal/.test(f), f.slice(0, 220)]; });
   if (!BASE) noHistory(check, BASE_REF, 'the tile against 1.70.12'); else {
     const B = load(NAMES, undefined, BASE), un = z => z.replace(new RegExp(` ${NV}`, 'g'), '');
-    T('8d. with the readout taken out the tile is 1.70.12\'s byte for byte: no row added, its lines, their chances and every other row as they were', () => { const b = tile(B), a = un(tile(S)); return [b.length > 500 && a === b && tile(S) !== b, [a.length, b.length]]; });
+    T('8d. with the readout taken out the tile is 1.70.12\'s byte for byte: no row added, its lines, their chances and every other row as they were', () => { const own = z => z.replace(/<div class="lr sf">.*?<\/div><\/div>/g, '<sf>') /* (since 1.84.16 the line at the bar is the one at 85%, no longer the first past the likely range: 8a and v202_line_unit read it) */, b = own(tile(B)), a = own(un(tile(S))); return [b.length > 300 && (b.match(/<sf>/g) || []).length === 2 && a === b && tile(S) !== b, [a.length, b.length]]; });
   }
 }
 
