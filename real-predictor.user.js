@@ -35992,11 +35992,12 @@ Answer with the JSON object described by the response format.`;
     };
     const p0 = price(L0); if (p0 == null) return null;
     let kMin = 1; if (rangeRule()) { try { const st0 = trackPick(at(L0), false, rec, live ? cur.game : momentGame(rec, cur.game), live ? cur.liveBox : null), b = numsBand(live ? bandKeyed(st0, at(L0), false, rec) : st0); if (b) kMin = Math.max(1, Math.floor((over ? L0 - b[0] : b[1] - L0) + 1e-9) + 1); } catch { /* the bar alone */ } } // (1.58.3: past its likely range too)
+    let kFar = 1; if (kMin === 1) { try { const b = numsBand(trackPick(at(L0), false, rec, live ? cur.game : momentGame(rec, cur.game), live ? cur.liveBox : null)); if (b) kFar = Math.max(1, Math.floor((over ? L0 - b[0] : b[1] - L0) + 1e-9) + 1); } catch { /* a quarter of the line, as ever */ } } // (2.0.3: how far to look, never which line — college football level in overtime, 27-27: nothing to wait for was found once the range was no gate, the first line at 85% being 11 points off)
     const z = Math.max(-1.5, Math.min(1.5, zOf(clampP(pctNow / 100)) - zOf(clampP(p0)))), goal = totBar() / 100;
     const cOf = k => { const p = price(over ? L0 - k : L0 + k); return p == null ? null : phi(zOf(clampP(p)) + z); };
     // (1.61) other lines of it priced the same way — the line first named, Real's line now: `px` { line: % }
     const done = o => { if (Array.isArray(also)) { o.px = {}; for (const L of also) if (L != null && Number.isFinite(+L)) { const c2 = cOf(over ? L0 - +L : +L - L0); o.px[+L] = c2 == null ? null : Math.round(c2 * 100); if (wonAt.has(+L)) (o.pd ||= {})[+L] = 'won'; else if (lostAt.has(+L)) (o.pd ||= {})[+L] = 'lost'; } } return o; }; // (1.63.1, a whole game watched by an agent: "First named here: Over 33.5 — 100% now" and "☆ I took Over 33.5" for a line the score had already won — `pd` { line: 'won' | 'lost' })
-    const K0 = Math.max(4, Math.ceil(Math.abs(L0) * 0.25), kMin), K = over ? Math.min(K0, Math.floor(L0 - 0.5 + 1e-9)) : K0;
+    const K0 = Math.max(4, Math.ceil(Math.abs(L0) * 0.25), kMin, kFar), K = over ? Math.min(K0, Math.floor(L0 - 0.5 + 1e-9)) : K0;
     if (K < 1) return done({ none: true, K: 0, over });
     const low = over && K === Math.floor(L0 - 0.5 + 1e-9); // (every lower line of an Over checked: its chance only falls as the clock runs)
     const cK = cOf(K); if (cK == null || cK < goal) return done({ none: true, K, over, low });
