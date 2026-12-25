@@ -6,7 +6,8 @@ const puppeteer = require('puppeteer');
 const fs = require('fs');
 const src = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }');
 const grab = name => { const i = src.indexOf(`  function ${name}(`); if (i < 0) throw new Error(`no ${name}`); let d = 0, j = src.indexOf('{', i); for (; j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}' && !--d) break; } return src.slice(i, j + 1); };
-const code = `${grab('flipBefore')}\n${grab('flipAfter')}`;
+const flipPrd = (src.match(/\n  const flipPrd = [^\n]*/) || [''])[0]; // (1.83.3: the Periods box's own growth, taken out of the cards under it — both read it)
+const code = `let rdLast = 0; ${flipPrd}\n${grab('flipBefore')}\n${grab('flipAfter')}`; // (rdLast, 1.84.4: when he last tapped — long ago here: for two seconds after a tap nothing slides)
 let checks = 0, wrong = 0;
 const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${got !== undefined ? ` → ${typeof got === 'string' ? got : JSON.stringify(got)}` : ''}`); };
 (async () => {
