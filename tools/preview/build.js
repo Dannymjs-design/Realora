@@ -133,9 +133,9 @@ V('sx-team-for', 'sx', '🔍 An NHL side\'s own numbers (the For lens).', true);
 V('sx-soccer-team', 'sx', '🔍 A soccer side through the Game lens: both teams to score, game by game.', true);
 V('sx-team-win', 'sx', '🔍 The Game lens: a side\'s wins (NBA), Yes / No, game by game.', true); // (1.71.3)
 // (1.71.3) the other sports, in a session of their own: a football game read (its receiver and kicker), and three who play alone from the recent lookups
-V('sx-both', 'sxb', '🔍 (1.84.35) A player with 14 games this season: the page counts last season\'s too by itself, and says how many of each beside "Season"; three meetings last season, one of them missed, under the H2H tile.', true);
+V('sx-both', 'sxb', '🔍 (1.84.35) A player with 14 games this season: the page counts last season\'s too by itself, and says how many of each beside "Season"; three meetings last season, one of them he was out for: the two he played count.', true);
 V('sx-both-early', 'sxb', '🔍 (1.84.35) The same page while last season\'s list is still on its way: this season\'s bars, every tile in its place.', true);
-V('sx-both-h2h', 'sxb', '🔍 (1.84.35) The H2H tile tapped: the meetings played, the one missed said with its date.', true);
+V('sx-both-h2h', 'sxb', '🔍 (1.84.35) The H2H tile tapped: the meetings played.', true);
 V('sx-both-few', 'sxb', '🔍 (1.84.35) Four games into a season: L5 and L10 filled from last season.', true);
 V('sx-nfl-wr', 'sxs', '🔍 A receiver opened from his receiving-yards card (NFL): his own position\'s stats, the touchdown among the first.', true);
 V('sx-nfl-4q-late', 'sxs', '🔍 (1.72.0) An NFL side\'s 4th quarter by the clock: its last 7:30, and the games without Real\'s score at that moment.', true);
