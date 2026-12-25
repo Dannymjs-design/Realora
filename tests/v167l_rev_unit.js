@@ -84,7 +84,7 @@ const sum = (reads, re) => Object.entries(reads).filter(([k]) => re.test(k)).red
     check('…a summary listed but gone (another tab\'s trim) is no refusal: the pool (200) still kept — 15 more asks read no summary', k0 === 200 && sum(E.reads, /^flow2:/) - e0 === 0, { k0, reads: sum(E.reads, /^flow2:/) - e0 });
     // pbpPool the same way
     at(t0 + 180000);
-    const po = { settings: { minConf: 60 } }, pidx = []; for (let i = 0; i < 40; i++) { const k = `pbp2:soccer:${8000 + i}`, s = JSON.stringify({ st: [[0, 0, 0]], S: 1 }); po[k] = s; pidx.push([k, s.length]); } po.flowidx2 = JSON.stringify(pidx);
+    const po = { settings: { minConf: 60 } }, pidx = []; for (let i = 0; i < 40; i++) { const k = `pbp2:soccer:${8000 + i}`, s = JSON.stringify({ pv: 2, st: [[0, 0, 0]], S: 1 }); /* (NEXT: soccer's pool takes its summaries of version 2 alone) */ po[k] = s; pidx.push([k, s.length]); } po.flowidx2 = JSON.stringify(pidx);
     const P = refusing(po), S4 = load(['pbpPool'], P.st, { file: FILE }); P.fail.flowidx2 = 1;
     const p0 = S4.pbpPool('soccer').length; at(t0 + 180050); const p1 = S4.pbpPool('soccer').length;
     check('…pbpPool the same: the index refused once, the next ask has its 40', p0 === 0 && p1 === 40, { p0, p1 });

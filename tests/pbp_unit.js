@@ -69,7 +69,7 @@ const play = (teamId, type, o = {}) => ({ id: ++seq, sequence: seq, teamId, type
   check('nfl ply: the tight end — an incompletion from the 5 and a touchdown catch from the 4 (subType "PassCompleted")', ply[TE].join() === '2,1,4,0,0,2,0,1,2,0,1,1', ply[TE]);
   check('nfl ply: nothing for the passer (the kneel, the wiped-out catch), the defender, the pick six or the two-point try; the defence\'s side has none',
     Object.keys(ply).sort().join() === [RB, WR, TE].map(String).sort().join() && !v.x.h.ply, { a: Object.keys(ply), h: v.x.h.ply });
-  check('nfl: the summary carries football\'s version (pv 1) — a summary saved before 1.26 is read once more', v.pv === 1, v.pv);
+  check('nfl: the summary carries football\'s version (pv 2 since NEXT: every yard gained) — a summary saved under an older one is read once more', v.pv === 2, v.pv);
   check('nfl: the run touchdown by subType counts as a rush in the red zone and by down (2nd down: the run TD + the incompletion)', v.x.a.dn[2][0] === 2 && v.x.a.dn[2][4] === 1 && v.x.a.rzp[2] === 2, { dn2: v.x.a.dn[2], rzp: v.x.a.rzp });
 }
 
