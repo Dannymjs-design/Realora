@@ -105,7 +105,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     //  2 runs in 3 on 1.71.1 too)
     for (let i = 0; i < 40; i++) { await sleep(500); const g = await grab(); if (g && +s0 - +g[2] >= 2) break; }
     let a = null, b2 = null;
-    for (let i = 0; i < 8; i++) { a = await grab(); await sleep(1300); /* (1.70.0: the clock in Real's form — whole seconds since 1.69.0 (h1) —, so 1.3 s apart as combos.js: 0.7 s can fall inside one second shown) */ b2 = await grab(); if (a && b2 && a[2] === b2[2] && a[0] !== b2[0]) break; /* (1.79.0: until a pair of one read has the clock moved — the panel's clock may wait a second or two under Real's number, 1.69.0 (L2) —; one that stands still fails all eight) */ }
+    // (1.70.0: the clock in Real's form — whole seconds since 1.69.0 (h1) —, so 1.3 s apart as combos.js. 1.79.0: until a pair of one read has the clock moved — the
+    //  panel's clock may wait a second or two under Real's number, 1.69.0 (L2) —; one that stands still fails all of them. 1.84.48: points are said whole since
+    //  1.84.36, and a second of clock moves the projection by a tenth: the pair is looked for over a minute at most, one end of a read to the other)
+    for (let i = 0, ok = false; i < 14 && !ok; i++) { a = await grab(); for (let k = 0; k < 4 && !ok; k++) { await sleep(1300); const g = await grab(); if (!g || !a || g[2] !== a[2]) break; b2 = g; ok = a[0] !== g[0] && (!!a[3] || a[1] !== g[1]); } }
     check('…their live lines\' clock and projection move on their own while Real\'s clock runs, as Claude\'s do (1.38: a count held from Real\'s box — data-hd — keeps its projection until the next box — only its clock is checked)', !!a && !!b2 && a[2] === b2[2] && a[0] !== b2[0] && (!!a[3] || a[1] !== b2[1]), { before: a, after: b2 });
     if (byMin) {
       await tab('props'); await sleep(400);
