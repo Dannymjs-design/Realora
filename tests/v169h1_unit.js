@@ -185,14 +185,14 @@ const ST = { settings: { minConf: 60, learn: true, totalsHigh: true } };
   const pre = rec({ pred: pred({ projected_points: { away: 60, home: 70 } }) });
   // the half reading: Over 117.5 at the bar (the card), and the same reading's Under 150.5 — both can win — at the bar now and past its range
   const half = rec({ at: now - 30 * 60000, kind: 'half', frac: 0.5, fracRaw: 0.5, live: { away: 25, home: 30, period: '2', pnum: 2, clock: '0:00' },
-    pred: pred({ projected_points: { away: 58, home: 70 }, team_picks: [tp('Total Points', 'Over 117.5', 88, { projection: 128 }), tp('Total Points', 'Under 150.5', 90, { projection: 128 })] }) });
+    pred: pred({ projected_points: { away: 58, home: 70 }, team_picks: [tp('WIS Team Total', 'Over 62.5', 88, { team: 'WIS', projection: 70 }), tp('WIS Team Total', 'Under 84.5', 90, { team: 'WIS', projection: 70 })] }) }); // (1.84.24: a side's total — the game's own is the call, both its sides cards of their own, nothing of it waits)
   try { S.tagBets(half.pred, NM, 'ncaaw'); } catch { /* the bets as betOf finds them */ }
   onScreen(S, half, g, { pre, live: null, half, live2: null });
   let html = '', strip = '', sum = null; try { const B = S.lbBuild(false); html = String(S.scalpHtml(half, B)); sum = S.scalpSum; strip = txt(S.scalpCallHtml(sum)); } catch (e) { html = `threw ${e.message}`; }
   const head = (/⏳ Wait for the drop · ([^·<]+) ·/.exec(html) || [])[1], sN = (/⏳ Wait for the drop · (\d+)/.exec(strip) || [])[1];
   const waitPart = html.split('class="scnot"')[0];
   T('10a. the list\'s heading counts what the strip on top counts (it said "· 3" under a strip of "· 2")', () => [Array.isArray(sum) && String(head).trim() === String(sum.length || 'none now') && (!sum.length || sN === String(sum.length)), { head, strip: strip.slice(0, 120), sum: (sum || []).map(x => x.pk) }]);
-  T('10b. a line at the bar now ("a pick now too", Under 150.5) is never listed as waiting — it is listed apart, under "Not waiting"', () => [/a pick now too/.test(html) && !/a pick now too|now on its own line/.test(waitPart) && /Not waiting — at the 85% bar now/.test(txt(html)), txt(html).slice(0, 500)]);
+  T('10b. a line at the bar now ("a pick now too", a side\'s Under 84.5) is never listed as waiting — it is listed apart, under "Not waiting"', () => [/a pick now too/.test(html) && !/a pick now too|now on its own line/.test(waitPart) && /Not waiting — at the 85% bar now/.test(txt(html)), txt(html).slice(0, 500)]);
 }
 
 // ════ 11. the words: the thin schedule for the user; one clock form ════
@@ -223,11 +223,12 @@ const ST = { settings: { minConf: 60, learn: true, totalsHigh: true } };
 }
 {
   // the Total tile: from the 3rd quarter's start (30-38) the game scores a point a minute against the reading's 3.2 — running cold
+  delete ST.linecalls; // (1.84.24: the lines named above are another game's)
   const S = load(['cur', 'settings', 'trdGameNums', 'ladTot'], ST), r = rec({ pred: pred({ projected_points: { away: 60, home: 68 } }) });
   const was = Date.now; let tile = null;
   try { for (let i = 0; i <= 10; i++) { Date.now = () => realNow() + i * 60000; onScreen(S, r, game({ period: 3, periodName: '3', timeRemainingMinutes: 10 - i, timeRemainingSeconds: 0, awayTeamScore: 30 + (i >> 1), homeTeamScore: 38 + (i - (i >> 1)) })); try { S.trdGameNums(); } catch { /* none */ } }
     tile = S.ladTot(r); } finally { Date.now = was; }
-  const rows = txt(tile && tile.html).split(/(?=(?:Over|Under) \d+\.5 \d+%)/).filter(x => /← the line past the 85% bar now/.test(x)).map(x => x.split(/ [↗↘] /)[0]); // (1.70.10 (b): the tile's trend row now follows its lines — each row's words are cut at it)
+  const rows = txt(tile && tile.html).split(/(?=(?:Over|Under) \d+\.5 \d+%)/).filter(x => /Named /.test(x)) /* (1.84.24: a named line says when it was named) */.map(x => x.split(/ [↗↘] /)[0]); // (1.70.10 (b): the tile's trend row now follows its lines — each row's words are cut at it)
   const oR = rows.find(x => /^Over/.test(x)) || '', uR = rows.find(x => /^Under/.test(x)) || '';
   T('12b. the Total tile names "the total running cold" on its Over past the bar only, never on its Under (both said it)', () => [!!oR && !!uR && /running cold/.test(oR) && !/running cold/.test(uR), rows]);
 }
