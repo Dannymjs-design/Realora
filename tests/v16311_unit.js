@@ -31,9 +31,9 @@ const onScreen = (S, g, box) => Object.assign(S.cur, { sport: 'soccer', game: g,
     const Q = S.socAddOf(quiet, 1, 80);
     return { k0, B, Q, base: S.SOC_ADD };
   });
-  check('1a: at kick-off each half\'s added time is the average half\'s (SOC_ADD: 2 and 4)', !r.err && Math.abs(r.k0[0] - 2) < 1e-9 && Math.abs(r.k0[1] - 4) < 1e-9, r);
+  check('1a: at kick-off each half\'s added time is the average half\'s (SOC_ADD: 3 and 6, as measured; 2 and 4 before soccer\'s own clock)', !r.err && Math.abs(r.k0[0] - 3) < 1e-9 && Math.abs(r.k0[1] - 6) < 1e-9, r);
   check('1b: a 2nd half with 3 goals, 7 substitution stops (the break\'s changes left out), 4 cards and a red, an injury — well over the average 4', !r.err && r.B > 6, r);
-  check('1c: a quiet 2nd half (no goal, one substitution stop, no card) — under the average 4', !r.err && r.Q < 3.5 && r.Q >= 1, r);
+  check('1c: a quiet 2nd half (no goal, one substitution stop, no card) — under the average 6', !r.err && r.Q < 5.25 && r.Q >= 1.5, r);
 }
 
 // 2 — the time left, every live chance and the "on track for" number count it: socLeft and fracLeft at 88'
@@ -106,7 +106,7 @@ const onScreen = (S, g, box) => Object.assign(S.cur, { sport: 'soccer', game: g,
   });
   check('5a: six halves that ran twice what was said — that league\'s measure well over 1 but under 2 (shrunk while there are few)', !r.err && r.f > 1.4 && r.f < 2, r);
   check('5b: a league with none takes every league\'s measure', !r.err && r.f0 > 1.2 && r.f0 <= r.f, r);
-  check('5c: and the estimate is scaled by it (a 1st half at kick-off: 2 × the measure)', !r.err && Math.abs(r.a - 2 * r.f) < 1e-6, r);
+  check('5c: and the estimate is scaled by it (a 1st half at kick-off: 3 × the measure)', !r.err && Math.abs(r.a - 3 * r.f) < 1e-6, r);
 }
 
 // 6 — the tiles say it once the half's last minutes are on, and never otherwise
@@ -152,10 +152,10 @@ const onScreen = (S, g, box) => Object.assign(S.cur, { sport: 'soccer', game: g,
     const cards = S.socAddOf(g6, 1, 50);
     return { a, two, none, firstHalfInj, cards };
   });
-  check('8a: Real\'s period rows (awayTeamScore / homeTeamScore) give the 1st half\'s goals — a 2nd half with none is under the average', !r.err && r.a < 3.8, r);
+  check('8a: Real\'s period rows (awayTeamScore / homeTeamScore) give the 1st half\'s goals — a 2nd half with none is under the average', !r.err && r.a < 5.7, r);
   check('8b: Real\'s injury entries ({ player, status, timeline }) are counted — two lift it over none', !r.err && r.two > r.none + 1, r);
   check('8b\': an injury its timeline puts in the 1st half is not the 2nd half\'s', !r.err && Math.abs(r.firstHalfInj - r.none) < 1e-9, r);
-  check('8c: a 1st-half sighting with no box keeps no card count — the 2nd half never takes the 1st half\'s cards', !r.err && r.cards < 4.5, r);
+  check('8c: a 1st-half sighting with no box keeps no card count — the 2nd half never takes the 1st half\'s cards', !r.err && r.cards < 6.75, r);
 }
 {
   const store = {}, S = mk(store);

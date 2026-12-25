@@ -33,7 +33,8 @@ const one = (sp, X, Y) => {
   if (restOf(X.body) !== restOf(Y.body)) return [false, { kind: X.k, why: 'model, room, schema or settings' }];
   const xu = userOf(X.body), yu = userOf(Y.body), at = (t, n) => t.split(`"betsV":${n}`).length - 1, old9 = at(yu, 9); // (c)
   if (at(xu, 10) !== old9 || at(xu, 9) || (old9 && X.k !== 'review')) return [false, { kind: X.k, why: 'betsV', n: [at(xu, 10), at(xu, 9), old9] }]; tot.bets += old9;
-  const ua = xu.split('"betsV":10').join('"betsV":9').split('\n'), ub = yu.split('\n'); if (ua.length !== ub.length) return [false, { kind: X.k, why: 'lines of the user text', n: [ua.length, ub.length] }];
+  const cf = [...yu.matchAll(/"confidence":(\d+)/g)].map(m => +m[1]); let ci = 0; const xc = X.k !== 'review' ? xu : xu.replace(/"confidence":(\d+)/g, (m, n) => { const w = cf[ci++]; if (w != null && +n > w) { tot.conf = (tot.conf || 0) + 1; return `"confidence":${w}`; } return m; }); // (since 1.84.18 the script marks a pick its own projection doesn't bear out and no longer lowers it — his "Yes to all eight": a review sees Claude's own number, higher than the cut one, never lower)
+  const ua = xc.split('"betsV":10').join('"betsV":9').split('\n'), ub = yu.split('\n'); if (ua.length !== ub.length) return [false, { kind: X.k, why: 'lines of the user text', n: [ua.length, ub.length] }];
   tot.n++; seen[X.k] = (seen[X.k] || 0) + 1;
   for (let i = 0; i < ua.length; i++) if (ua[i] !== ub[i]) { if (!HOOPS4.includes(sp) || maskLine(ua[i], TWO).t !== maskLine(ub[i], TWO).t) return [false, { kind: X.k, why: 'the user text', here: ua[i].slice(0, 260), there: ub[i].slice(0, 260) }]; tot.moved++; if (!/^\s*from here: /.test(ua[i]) && !/from-here/.test(ua[i])) return [false, { why: 'another line', here: ua[i] }]; }
   return [true, X.k];
@@ -41,7 +42,7 @@ const one = (sp, X, Y) => {
 (async () => {
   if (!OLD) { noHistory(check, BASE, 'the requests against 1.81.0'); done(); return; }
   const cmp = async (sp, nm, mk) => {
-    let X, Y; try { X = await mk(SRC); Y = await mk(OLD); } catch (e) { check(`${nm}: the requests could be made`, false, String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); return; }
+    let X, Y; try { X = await mk(sp === 'soccer' && !/pre-game/.test(nm) ? require('./_soc').noSoc(SRC) : SRC); /* (a soccer reading made in play holds its own clock's figures: tests/v1790_payload_unit.js lists them; one made before the match is compared with the clock on) */ Y = await mk(OLD); } catch (e) { check(`${nm}: the requests could be made`, false, String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); return; }
     T(`${nm}: ${X.sink.length} requests (${X.sink.map(x => x.k).join(', ')}) — 1.81.0's byte for byte but for the 13 sentences${HOOPS4.includes(sp) ? ' and, in play, the from-here chance' : ''}`, () => { if (X.sink.map(x => x.k).join() !== Y.sink.map(x => x.k).join() || !X.sink.length) return [false, [X.sink.map(x => x.k), Y.sink.map(x => x.k)]]; const m0 = tot.moved; for (let i = 0; i < X.sink.length; i++) { const r = one(sp, X.sink[i], Y.sink[i]); if (!r[0]) return r; } return [!/pre-game/.test(nm) || tot.moved === m0, tot.moved - m0]; });
   };
   for (const sp of ['ncaam', 'nba', 'wnba', 'ncaaw', 'soccer', 'nhl', 'ncaaf', 'nfl', 'mlb', 'ncaabb']) {
