@@ -1,4 +1,4 @@
-// 1.84.NEXT — an older season counts only where it is still the player they were. The owner, Dec 25 2026: "i think if they are still performing simular from older data it should be shown if they are dramastically worse or better then it shouldnt be shown
+// 1.84.46 — an older season counts only where it is still the player they were. The owner, Dec 25 2026: "i think if they are still performing simular from older data it should be shown if they are dramastically worse or better then it shouldnt be shown
 // cause it doesnt really help in my opinion. what do you think? this would be for all stats and sports".
 // Made-up games in Real's shapes (tools/preview/fixtures.js: `old` gives a third season with two meetings in it, `rise` a player who had a third of the ball in it); every count, average and verdict checked is worked out here from those answers, never by the script.
 // Each check is wrong on the script before it but those marked (guard): `git show b42909d:real-predictor.user.js > /tmp/b.js`, then RP_FILE=/tmp/b.js.
