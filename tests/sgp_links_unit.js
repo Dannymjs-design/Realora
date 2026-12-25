@@ -67,7 +67,7 @@ const P2 = (G, sp, legs) => { // legs: [player's place, market, Over / Under, li
   return S.sgpJoint(G.sim, L) / legs.reduce((a, x) => a * x[4] / 100, 1); };
 {
   const G = game('nba'), a = P2(G, 'nba', [[0, 'pts', 'over', 22.5, 66], [1, 'pts', 'over', 18.5, 66]]), b = P2(game('nba'), 'nba', [[0, 'pts', 'over', 22.5, 66], [6, 'pts', 'over', 22.5, 66]]);
-  check('two team-mates\' points Overs at 66%: no likelier together than apart (0.99 on 353 of Real\'s own games; 1.03 to 1.26 was said)', a > 0.96 && a < 1.02, r2(a));
+  check('two team-mates\' points Overs at 66%: no likelier together than apart (they come 0.99 times on Real\'s own games; 1.03 to 1.26 was said)', a > 0.96 && a < 1.02, r2(a));
   check('…and two opponents\' nearly so', b > 0.98 && b < 1.03, r2(b));
   const c = P2(game('nfl'), 'nfl', [[0, 'pyds', 'over', 212.5, 64], [2, 'reyds', 'over', 60.5, 64]]); check('a passer\'s yards and his first receiver\'s: likelier together, about 1.13 times', c > 1.08 && c < 1.2, r2(c));
   const d = P2(game('nhl'), 'nhl', [[0, 'pts', 'over', 0.5, 64], [1, 'pts', 'over', 0.5, 57]]); check('two skaters of a side with a point: likelier together (one\'s goal is the other\'s assist), about 1.08 times', d > 1.04 && d < 1.14, r2(d));

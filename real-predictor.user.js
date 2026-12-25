@@ -40646,7 +40646,7 @@ Answer with the JSON object described by the response format.`;
       const mu = Math.max(0, src.proj - src.at0) * hurt, q = plp.gone || !(E > 0) ? 0 : Math.min(fb || P0of(sport) === 9 ? 0.95 : 0.6, mu / E);
       // (one goal, one touchdown, one run is one player's: of two of a side the second takes from what the first left. Its own mean stands. In the
       //  order of their names, the ones with such a line here. A passer's touchdowns are his receivers' too, so they are counted apart.)
-      const kin = /^(?:ptd|rutd|retd)$/.test(b) ? [] : sgpKin(sim, side, l), at = kin.indexOf(canon), prev = at > 0 ? sgpVar(sim, `pl:${kin[at - 1]}:${l}`, kap) : null, before = prev?.left ? prev : null;
+      const kin = /^(?:ptd|rutd|retd)$/.test(b) ? [] : sgpKin(sim, side, l), at = kin.indexOf(canon); let before = null; for (let k = at - 1; k >= 0 && !before; k--) { const x1 = sgpVar(sim, `pl:${kin[k]}:${l}`, kap); if (x1?.left) before = x1; }
       const q1 = before ? Math.min(0.95, q / Math.max(0.05, 1 - before.taken)) : q, ez = sgpEps(sim, canon, l), v = new Float32Array(N), tb = new Float32Array(N), left = new Float32Array(N); // (which of them are his: by the same normal his shots or his yards hang on)
       for (let i = 0; i < N; i++) { const r = before ? before.left[i] : R[i], z = binomInv(r, q1, phi(ez[i])); v[i] = src.at0 + z.x; tb[i] = z.near; left[i] = r - z.x; }
       return { v, tb, int: true, kd: false, at0: src.at0, left, taken: (before ? before.taken : 0) + q };
