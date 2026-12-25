@@ -59967,7 +59967,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** Won and lost over the last days (1: today alone), by kind or all → [won, lost, said, how many of them had a number]. */
   const dnCnt = (s, days, k = '') => { const lo = hmAdd(s.day, 1 - days), c = [0, 0, 0, 0]; for (const [d, D] of Object.entries(s.R)) if (d >= lo && d <= s.day) for (const [q, x] of Object.entries(D)) if (!k || q === k) { c[0] += +x[0] || 0; c[1] += +x[1] || 0; c[2] += +x[4] || 0; c[3] += +x[5] || 0; } return c; };
-  const dnOf = c => `${c[0]} of ${c[0] + c[1]}`, dnXp = (c, a = ', ', z = '') => { const x = xpTxt(c[0] + c[1], c[2], c[3]); return x ? `${a}${x}${z}` : ''; }; // (1.90.0, R-083: "27 of 41, expected 29")
+  const dnOf = c => `${c[0]} of ${c[0] + c[1]}`, dnXp = (c, a = ', ', z = '') => { const x = xpTxt(c[0] + c[1], c[2], c[3]); return x ? `${a}${x}${z}` : ''; }; // (1.90.0, R-083: "31 of 45, expected 32")
   /** "Recommended today 3 of 4 · last 14 days 31 of 45, expected 32" — the expected said of the longer count, of today's where it stands alone. */
   function dnRecTxt(s = dnState()) { if (!s) return ''; const a = dnCnt(s, 1), b = dnCnt(s, 14), n = dnMine(s).length, long = b[0] + b[1] && (b[0] + b[1] > a[0] + a[1] || !n); return [a[0] + a[1] ? `Recommended today ${dnOf(a)}${long ? '' : dnXp(a)}` : n ? `Recommended today: ${n}, none over yet` : '', long ? `${a[0] + a[1] || n ? 'last' : 'Recommended, last'} 14 days ${dnOf(b)}${dnXp(b)}` : ''].filter(Boolean).join(' · '); }
   const dnKindTxt = s => [['r', 'from readings'], ['m', 'from the main screen']].map(([k, w]) => [dnCnt(s, 14, k), w]).filter(([c]) => c[0] + c[1]).map(([c, w]) => `${w} ${dnOf(c)}${dnXp(c, ' (', ')')}`).join(', ');
