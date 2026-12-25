@@ -52,7 +52,7 @@ const strip = r => words(r.part('pj')), css = X.SRC;
     const r2 = await w.open(me, { stat: 'pts', part: 'q1', cw: 'l' }), V2 = r2.m.pool.map(g => g.v).filter(v => v != null);
     await T('5b. a stretch by the clock: from the games that have it, ten or more, and the page\'s words say stretches weren\'t tested', () => { const z = r2.m.A; return [V2.length >= 10 && z && z.by === 'est' && near(z.v, av(V2), 2) && /last 6m of 1Q/.test(strip(r2)) && /Stretches by the clock weren't tested/.test(words(r2.part('ex')) + r2.part('pj')), [z, av(V2), strip(r2)]]; });
     const r3 = await w.open(me, { stat: 'pts', venue: 'home' }), H = logOf(me).filter(x => String(x.homeTeamId ?? '') ? String(x.homeTeamId) === me.tid : null).map(x => SV(x, 'pts')), h = r3.m.pool.map(g => g.v).filter(v => v != null), z = S.sxEst(me, { stat: 'pts', venue: 'home', line: null }, 1);
-    await T('5c. a filter moves it a little toward its own games — n ÷ (n + 40) of the way, as measured —, and line 1 says the filter and how many games it is of', () => { const n = h.length, way = n / (n + 40), mv = way * Math.abs(av(h) - f.v); return [n >= 8 && z.nf === n && Math.abs(z.v - f.v) <= mv + 0.6 && new RegExp(`at home, ${n} games`).test(strip(r3)), [z, f.v, av(h), n, strip(r3)]]; });
+    await T('5c. (1.88.0, moved: a filter took it n ÷ (n + 40) of the way to its own games) a filter over the past games doesn\'t move it: tonight is tonight. The strip says how many games it is from, all of them; the history under it is the filter\'s', () => [h.length >= 8 && Math.abs(av(h) - f.v) > 0.3 && Math.abs(z.v - f.v) < 1e-9 && z.nf == null && !/at home/.test(strip(r3)) && /from 22 games/.test(strip(r3)) && /those 10: \d+ of 10/.test(strip(r3)), [z, f.v, av(h), strip(r3)]]);
     const ot = await w.open(me, { stat: 'pts', part: 'ot' });
     await T('5d. overtime alone has no projection, and says why', () => [/No projection · Points, overtime/.test(strip(ot)) && /Too few games go to overtime to project it/.test(strip(ot)), strip(ot)]); }
 
@@ -80,7 +80,7 @@ const strip = r => words(r.part('pj')), css = X.SRC;
     await T('7a. where the reading has the number, it is the reading\'s — by name, on the strip and to whoever asks —, and our own only when asked for alone', () => [e && e.by === 'reading' && e.v === 21.3 && x.by === 'est' && x.v !== 21.3 && /◆ ?The reading · Points, whole game/.test(strip(r)) && /21\.3/.test(strip(r)), [e, x, strip(r)]]);
     await T('7b. (guard) …the page stands on the reading\'s own line, never on ours, and has no chip for ours', () => [r.m.line === 24.5 && !r.m.ours && !/>Ours /.test(r.part('sn')), [r.m.line, words(r.part('sn'))]]);
     const q = await w.open(me, { stat: 'pts', venue: 'home' });
-    await T('7c. a filter doesn\'t touch the reading\'s number: line 1 says what it is of, and our estimate for the filter stands under it', () => [/◆ ?The reading/.test(strip(q)) && /21\.3/.test(strip(q)) && /Our estimate at home \(\d+ games?\): \d/.test(strip(q)), strip(q)]);
+    await T('7c. a filter doesn\'t touch the reading\'s number: line 1 says what it is of (1.88.0, moved: no second number of ours for the filter under it)', () => [/◆ ?The reading/.test(strip(q)) && /21\.3/.test(strip(q)) && !/Our estimate/.test(strip(q)), strip(q)]);
     const o = await w.open(me, { stat: 'reb' });
     await T('7d. a stat the reading has no number for: our estimate, on a page with a reading too', () => [/^Our estimate · Rebounds/.test(strip(o)), strip(o)]); }
 
