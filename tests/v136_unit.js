@@ -72,7 +72,8 @@ function screen(store = mkStore(), o = {}) {
     const t = S0.sgpTally({ rows: [{ id: 'd:a+b+c+d', w: 'demon', n: 4, refs: ['T1', 'T2', 'T3', 'T4'], c: 14, ind: 6, kg: null, done: 'won', legs: ['won', 'won', 'won', 'won'] }, { id: 'a+b', w: 'best', n: 2, refs: ['T1', 'T2'], c: 64, ind: 60, kg: [64, 64, 64, 64, 64, 64, 64], done: 'lost', legs: ['won', 'lost'] }] });
     check('the tally keeps the demon apart: a hit, the panel\'s at your bar 0-1', t.demon.hit === 1 && t.sug.w === 0 && t.sug.l === 1, t);
     const h = strip(S0.sgpResHtml(t, PRE));
-    check('…Results: "demon slips: 1 hit (misses not counted)" beside the panel\'s record, its row headed Demon', /the panel's 0-1 at your bar .*· demon slips: 1 hit \(misses not counted\)/.test(h) && /✓ Demon · 4 legs · not in the record/.test(h), h);
+    // (1.86.0, R-083 — his "The record says what was expected", Dec 24 2026: "0-1, expected 0.6")
+    check('…Results: "demon slips: 1 hit (misses not counted)" beside the panel\'s record, its row headed Demon', /the panel's 0-1, expected 0\.6 at your bar .*· demon slips: 1 hit \(misses not counted\)/.test(h) && /✓ Demon · 4 legs · not in the record/.test(h), h);
     check('…a tally made before 1.36 (no demon) still draws', (() => { try { const o = deep(t); delete o.demon; return typeof S0.sgpResHtml(o, PRE) === 'string'; } catch { return false; } })());
     const Ld = {}; S0.sgpLearn(Ld, { rows: [{ id: 'd:x', w: 'demon', n: 6, refs: [], c: 12, ind: 3, kg: [12, 12, 12, 12, 12, 12, 12], done: 'lost', legs: [] }], live: false }, 'pre', null);
     check('the learner: a demon miss counted nowhere — never the panel\'s pre-game record, never the κ fit', !(Ld.sgp && Ld.sgp.demon && Ld.sgp.demon.hit) && !(Ld.sgp && Ld.sgp.pre) && !(Ld.sgp && Ld.sgp.kll && Ld.sgp.kll.pre), Ld.sgp);
