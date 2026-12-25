@@ -30,6 +30,17 @@
 (function () {
   'use strict';
 
+  /* 1.84.44: the names JavaScript itself gives (Math, String, Number, undefined), taken once here, before anything else. The owner, Dec 25 2026: "is
+   * it possible to make the panel less delayed/ more reactive when clicking around and hovering around? i can feel the delay not sure if its cause its
+   * loading the stats or not". It was not the stats. Tampermonkey runs a script inside its own sandbox, "with (proxy)": a name the script doesn't
+   * declare itself is asked of that proxy at every single use, and a dozen presses on a player's page asked it 14.7 million times. As Tampermonkey
+   * (5.5.1, its own code) runs it, the script's work a press was 632 ms; 87 with these lines; 83 with no sandbox, which is how every test runs it.
+   * Only what holds no state and nobody swaps is kept. What is the page's, or a page or a test may put another in the place of (document, location,
+   * fetch, Response, setTimeout, Date, performance, Promise), is asked at every use as before. A new name of the language used often goes on this
+   * list: tests/v18444_names_unit.js names it. */
+  const { Math, String, Number, Object, Array, Map, Set, Boolean, JSON, RegExp, WeakMap, WeakSet, Error, Float64Array, Float32Array, Int32Array, Uint32Array, Uint8Array,
+    parseFloat, parseInt, isFinite, encodeURIComponent, undefined, NaN, Infinity } = globalThis;
+
   const W = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
   const VER = (typeof GM_info !== 'undefined' && GM_info && GM_info.script && GM_info.script.version) || '';
   const API = 'https://web.realapp.com';
