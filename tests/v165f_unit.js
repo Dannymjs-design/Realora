@@ -156,7 +156,8 @@ const onScreen = (S, game, box, rec = recW, key = 'ncaaw:77') => Object.assign(S
     return { h, t, nb: nbaL.length, nh: nhlL.length };
   });
   const tl = !r.err ? (/So far — legs: [^]*?(?= Each game is read in full)/.exec(r.h) || [''])[0] : '';
-  check('the night\'s tally at the top of the list: "So far — legs: N in · N out · N void · N open · combos: …"', !r.err && /^So far — legs: [1-9]\d* in · [1-9]\d* out · [1-9]\d* void · \d+ open · combos: \d+ won · \d+ lost/.test(tl) && r.h.indexOf('So far — legs') < r.h.indexOf('Each game is read in full'), r.err || tl || r.h.slice(0, 300));
+  // (1.84.21, R-083 — his "The record says what was expected", Dec 24 2026: the wins those legs' own numbers add up to stand beside them)
+  check('the night\'s tally at the top of the list: "So far — legs: N in · N out · N void · N open · combos: …"', !r.err && /^So far — legs: [1-9]\d* in · [1-9]\d* out(?: \(expected [\d.]+ in\))? · [1-9]\d* void · \d+ open · combos: \d+ won · \d+ lost/.test(tl) && r.h.indexOf('So far — legs') < r.h.indexOf('Each game is read in full'), r.err || tl || r.h.slice(0, 300));
   check('…its numbers are the legs\' own marks (one in, one out, one void here) and every leg once', !r.err && r.t && r.t.legs.in === 1 && r.t.legs.out === 1 && r.t.legs.void === 1 && r.t.legs.in + r.t.legs.out + r.t.legs.void + r.t.legs.push + r.t.legs.open === r.t.n, r.err || r.t);
 }
 { // (review F1) the tally at the top and "These combos so far" under the combos: one rule — a combo with a leg out now (the NHL's Under 6.5 at
@@ -182,7 +183,7 @@ const onScreen = (S, game, box, rec = recW, key = 'ncaaw:77') => Object.assign(S
     return { h, nLost: lostNow.length, card: lostNow.length ? plain(S.multiCardHtml(lostNow[0], games, 0, 'mT')) : '' };
   });
   const tl = !r.err ? (/So far — [^]*?(?= Each game is read in full)/.exec(r.h) || [''])[0] : '', ol = !r.err ? (/These combos so far: [^]*? open/.exec(r.h) || [''])[0] : '';
-  const tn = /combos: (\d+) won · (\d+) lost(?: · (\d+) not whole)? · (\d+) open/.exec(tl), on = /These combos so far: (\d+) won · (\d+) lost(?: · (\d+) not whole)? · (\d+) open/.exec(ol);
+  const tn = /combos: (\d+) won · (\d+) lost(?: \(expected [\d.]+\))?(?: · (\d+) not whole)? · (\d+) open/.exec(tl), on = /These combos so far: (\d+) won · (\d+) lost(?: \(expected [\d.]+\))?(?: · (\d+) not whole)? · (\d+) open/.exec(ol); // (1.84.21, R-083: what they were expected to win, beside)
   check('(review) the tally at the top and "These combos so far" agree: a combo with a leg out now is lost in both (here: one won, ' + (r.nLost || 'N') + ' lost now)', !r.err && r.nLost > 0 && tn && on && tn[1] === on[1] && tn[2] === on[2] && (tn[3] || '0') === (on[3] || '0') && tn[4] === on[4] && +on[2] >= r.nLost, r.err || { tl, ol, nLost: r.nLost });
   check('…its card says "✗ a leg out now", not "now 0%"', !r.err && /✗ a leg out now/.test(r.card) && !/now 0%/.test(r.card), r.err || r.card);
 }

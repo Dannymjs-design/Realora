@@ -302,11 +302,12 @@ const PER1 = [['1st', 1, 1]], PER2 = [['1st', 1, 1], ['2nd', 0, 0]];
   T('…and the empty-net line sent to Claude never says "NYR\'s net is empty" (no price at a reading\'s moment)', () => { const e = S2.trackPick({ market: 'Empty Net Goal Scored', pick: 'Yes', team: 'game', counts: 'other', confidence: 40, reason: 'r' }, false, rec, { ...n2 }, [], { noNote: true }), e2 = S2.trackPick({ market: 'Empty Net Goal Scored', pick: 'Yes', team: 'game', counts: 'other', confidence: 40, reason: 'r' }, false, rec, { ...n2 }, []); return [!e && e2 && /net is empty/.test(e2.txt), [e, e2 && e2.txt]]; });
   // (moved by 1.79.0, D-10: the first and the third are priced inside lendHeld — with another game on screen, the read game's own box —, noNote as before)
   T('run(): the earlier picks\' lines (# SECOND LOOK, # KEEP THE EARLIER LINES, # PICKS FROM EARLIER READINGS) pass noNote; lend and lendMoment price the moment in nhlQuiet', () => {
+    // (1.84.18, R-010, his decision 5, Dec 24 2026: heldOf — the shown picks and the kept props, which are no picks any more)
     const ok = /const moved = lastRec \? heldOf\(lastRec\.pred\)\.map\(\(\[t, isProp\]\) => \{ const st = lendHeld\(\(\) => anchorLive\(trackPick\(t, isProp, lastRec, now, data\.stats\?\.playerBoxScores, \{ noNote: true \}\), t\)\);/.test(SRC)
       && /st = lendNow\(\(\) => trackPick\(e\.t, e\.isProp, e\.r, now, data\.stats\?\.playerBoxScores, \{ noNote: true \}\)\);/.test(SRC)
       && /const held = \[\.\.\.heldSeen\.values\(\)\]\.map\(\(\{ t, isProp, r \}\) => \{ let st = null; try \{ st = lendHeld\(\(\) => anchorLive\(trackPick\(t, isProp, r, now, data\.stats\?\.playerBoxScores, \{ noNote: true \}\), t\)\);/.test(SRC)
       && (SRC.match(/try \{ return nhlQuiet\(fn\); \} finally \{ Object\.assign\(cur, keep\); \} \};/g) || []).length === 2;
-    return [ok, '']; }); // (1.84.18: the held picks are heldOf's — a carried prop is none)
+    return [ok, '']; });
 }
 // E4 — a power play or Real's empty net begun or gone asks for a draw (stopSee true), so the cards drop its lift with the row
 {
