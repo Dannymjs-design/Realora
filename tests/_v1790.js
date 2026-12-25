@@ -59,8 +59,7 @@ const V18442A = src => putBack(src, NOW18442A, 'part A');
 /** (…and item 18, a commit of its own) a player's G League games back in his log: the block that takes them out, from its first line to its last. */
 const GL_A = '    const devGame = b => /development/i', GL_Z = '    if (whoIs) feeds.forEach(f => playerLog(f, whoIs));\n';
 const V18442G = src => { const i = src.indexOf(GL_A); if (i < 0) return src; const j = src.indexOf(GL_Z, i); if (j < 0 || src.indexOf(GL_A, i + 1) >= 0) throw new Error("_v1790.js: item 18's block is not there once"); return src.slice(0, i) + src.slice(j); };
-const PARTS18442 = [V18442A, V18442G];
-const V18435 = src => V18435T(PARTS18442.reduce((s, f) => f(s), src));
+const V18435 = src => V18435T([V18442A, V18442G, V18442B].reduce((s, f) => f(s), src)); // (each part below or above: a const read when it is called)
 /** The system prompt's put-back (item 4). */
 const V1790S = t => String(t).split(G_NEW).join(G_OLD);
 /** (the review's fix round, B-2) The review is handed the reading's JSON whole, the picks' own stamp in it: BETS_V, 9 since "4th Qtr" is the
@@ -185,4 +184,33 @@ const eq13 = (x, y, live) => {
 /** Is this request (its kind, 1.70.12-or-older's JSON text) of a reading made in play? Asked in the order they were sent: from the first in-play
  *  reading on, its check, its picks and its review with it. → a function to call once a request. */
 const liveGate = () => { let live = false; return (k, y) => { if (k === 'reading' && /(?:^|\\n|")# LIVE NOW — /.test(y)) live = true; return live; }; };
-module.exports = { V18435, V18435T, V18442A, V18442G, V18435S, T_RULE, BETS_RE, NUM, MASK, digits, maskLine, sameText, LIVE_RE, eq13, liveGate, V1790, V1790S, V1790U, items13, G_NEW, G_OLD, HR2_NEW, HR_PTS, HR_NOPTS, I1_RE, I3_PTS, I3_NOPTS };
+/* NEXT (B) — what is counted from the play-by-play, each count put right. The owner, Dec 25 2026, asked "You already told me to fix wrong stats. I'm still
+ *  asking because this changes what Claude reads for your picks: can I fix these, and any others the check finds?": "Fix them all". Figures the script
+ *  counts again from Real's rows can't be taken back out of a request's text, so the old counts are put back in the SCRIPT, here alone, as V18435 does:
+ *  each at its one place (it throws where a place isn't there once; an older copy, without any of them, comes back as it is).
+ *   1 a two with its free throw is a two, a long two is a two (threeOf) · points from the line with the and-1's free throw;
+ *   2 every yard gained (gridYd: a touchdown's, a lost fumble's, a college sack's), no run among the catches · 3 a fight's five minutes to each side;
+ *   4 soccer: a goal VAR took off, "Penalty awarded", the 1st half's added time, extra time's shots, a 0-0, a record from the whole season;
+ *   5 a kept summary of the old count (PBP_V) in no reading. What they change, word by word: tests/v225_told_plays_unit.js. */
+const NOW18442B = [["P = sport === 'soccer' ? socStood((j && j.plays) || [], g) : (j && j.plays) || [];", 'P = (j && j.plays) || [];'], // 4
+  ['if (tri) { x.tpm[k]++; x.tpa[k]++; }', 'if (pts === 3) { x.tpm[k]++; x.tpa[k]++; }'], ['if (tri) x.tpa[k]++;', 'if (+p.distance >= 22) x.tpa[k]++;'], // 1
+  ['if (tri) { c[2]++;', 'if (pts === 3 || (!made && +p.distance >= 22)) { c[2]++;'], ['? 0 : tri ? 4 : 2;', '? 0 : pts === 3 || +p.distance >= 22 ? 4 : 2;'],
+  ['(Array.isArray(x.pts) ? Math.max(0, (+x.pts[k] || 0) - 2 * (+x.fgm?.[k] || 0) - (+x.tpm?.[k] || 0)) : +x.ftp?.[k] || 0)', '(+x.ftp?.[k] || 0)'],
+  ['if (foot) { const y = gridYd(p, sport), o = y && sideOf({ teamId: y[0] }); if (o) S[o][y[1]][k] += y[2]; }', // 2
+    "if (foot && Number.isFinite(+p.distance)) { if (t === 'Rush') S[s].ryd[k] += +p.distance; else if (t === 'PassCompleted') S[s].pyd[k] += +p.distance; }"],
+  ["Number.isFinite(+ai.yac) && isPass && (t === 'PassCompleted'", "Number.isFinite(+ai.yac) && (t === 'PassCompleted'"],
+  ["if (t === 'Fight') for (const Y of [x.a, x.h])", 'if (false) for (const Y of [x.a, x.h])'], ["(sport === 'nhl' ? fightMend : x => x)(cacheGet(`pbp2:${sport}:${id}`))", 'cacheGet(`pbp2:${sport}:${id}`)'], // 3
+  ['per = +p.period || 1, mi = Math.max(0, Math.min(per === 1 ? 44.99 : 89,', 'per = 1, mi = Math.max(0, Math.min(89,'], // 4
+  ['(/penalt/i.test(type) && !/award/i.test(type))', '/penalt/i.test(type)'],
+  ["filter(g => sg0(g) || (g.us + g.them === 0 && boxReal(g.full?.gameBoxScore?.teamBoxScores)))", 'filter(g => sg0(g))'],
+  ['whole = sch.length >= gs.length;', 'whole = false;'],
+  ['const PBP_V = { soccer: 2, nhl: 1, nfl: 2, ncaaf: 2, nba: 1, wnba: 1, ncaam: 1, ncaaw: 1 };', 'const PBP_V = { soccer: 1, nhl: 1, nfl: 1, ncaaf: 1 };'], // 5
+  ["if (c && (!old || thinHold(c))) { if (!old || sport === 'nhl') pbp[id] = c; }", 'if (c && (!old || thinHold(c))) { pbp[id] = c; }'],
+  ["{ if (stale[id]) { if (sport === 'nhl') pbp[id] = stale[id]; if (gotP[i]) { cachePut(", '{ if (stale[id]) { pbp[id] = stale[id]; if (gotP[i]) { cachePut('],
+  ["if (v && v.st && (sport !== 'soccer' || pbpV(v) >= PBP_V.soccer))", 'if (v && v.st)'], ['if (test(v) && pbpV(v) >= pv)', 'if (test(v))']];
+const V18442B = src => {
+  const has = NOW18442B.map(([a]) => src.split(a).length - 1); if (!has.some(n => n)) return src;
+  if (has.some(n => n !== 1)) throw new Error(`_v1790.js: the play-by-play's counts are not each there once: ${has.join(', ')}`);
+  return NOW18442B.reduce((s, [a, b]) => s.replace(a, () => b), src);
+};
+module.exports = { V18435, V18435T, V18442A, V18442G, V18442B, V18435S, T_RULE, BETS_RE, NUM, MASK, digits, maskLine, sameText, LIVE_RE, eq13, liveGate, V1790, V1790S, V1790U, items13, G_NEW, G_OLD, HR2_NEW, HR_PTS, HR_NOPTS, I1_RE, I3_PTS, I3_NOPTS };
