@@ -78,7 +78,8 @@ const ladRows = h => [...String(h).matchAll(/<div class="lr( sf)?"><span class="
       const t = m.pred.team_picks.find(x => x.market === 'FUL Cards'), ch = fn(X, 'fitTeamPicks') ? X.fitTeamPicks(m.pred, m.rec.names, 'soccer') : null;
       check('pre-game: FUL Cards Over 2.5 projected 3.4 takes the reading\'s own 2.8 (proj_own keeps 3.4)', !!ch && ch.includes(t) && t.projection === 2.8 && t.proj_own === 3.4, { p: t.projection, own: t.proj_own });
       X.checkTeamStats(m.pred, T);
-      check('…and checkTeamStats brings its 75% down to what 2.8 cards support (~53%; Claude\'s 75 kept as against_own)', t.confidence <= 56 && t.confidence >= 50 && t.against_own === 75, { c: t.confidence, was: t.against_own }); }
+      // (1.85.0, R-011 of the remaster, his "Yes to all eight": the script no longer cuts Claude's number by the pick's own projection — it marks it)
+      check('…and checkTeamStats leaves its 75% as Claude said it (2.8 cards support ~53%: marked beside the reading, never cut since 1.85.0)', t.confidence === 75 && t.against_own == null, { c: t.confidence, was: t.against_own }); }
     // in-game, the report's moment: 1-0, the 1st half's 36th minute, FUL with 2 cards already
     { const X = mk(), f = mkF(); f.team_picks.push(ts('FUL Cards', 'Over 2.5', 'FUL', 'cards', 3.4, 75)); const m = moment(f, 0.6);
       const t = m.pred.team_picks.find(x => x.market === 'FUL Cards'), ref = `T${m.pred.team_picks.indexOf(t) + 1}`;
