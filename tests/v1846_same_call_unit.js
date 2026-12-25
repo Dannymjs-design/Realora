@@ -124,7 +124,7 @@ for (const sp of Object.keys(SP)) {
       const a = A && A[sp], b = B && B[sp], dif = (x, y) => { const X = String(x), Y = String(y); let i = 0; while (i < X.length && X[i] === Y[i]) i++; return [X.slice(Math.max(0, i - 60), i + 80), Y.slice(Math.max(0, i - 60), i + 80)]; };
       T(`5a. ${sp}: both readings byte for byte as saved after every page was drawn, and what the learner is given from their review the same`, () => [a && b && a.pre && a.half && a.I === b.I, A && (A.err || [a.pre, a.half])]);
       T(`5b. ${sp}: the learner's record and every saved reading after updateLearn, byte for byte 1.84.28's`, () => [a && b && a.learn === b.learn && a.learn.length > 800, a && b && dif(a.learn, b.learn)]);
-      // (1.84.42: the Live list has a card of the total's other line too, as its tile does: its count, and the Live tab's, may be one more. Every other count as it was)
+      // (1.84.44: the Live list has a card of the total's other line too, as its tile does: its count, and the Live tab's, may be one more. Every other count as it was)
       const live1 = W => W.map((x, i) => (i % 7 === 3 ? String(x).replace(/Team picks \(\d+\)/, 'Team picks') : i % 7 === 6 ? 0 : x)), more = a && b ? a.W.map((x, i) => (i % 7 === 6 ? x - b.W[i] : 0)) : [];
       T(`5c. ${sp}: the settled marks, what each reading showed, the tabs' counts, the games bar's and the list's: the same`, () => [a && b && a.se === b.se && JSON.stringify(live1(a.W)) === JSON.stringify(live1(b.W)) && more.every(d => d === 0 || d === 1) && a.W.some(x => /\(\d+\)/.test(x)), a && b && [dif(a.se, b.se), a.W.filter((x, i) => x !== b.W[i]).slice(0, 4)]]);
       T(`5d. ${sp}: nothing new in storage`, () => [a && b && a.keys === b.keys, a && b && [a.keys, b.keys]]);

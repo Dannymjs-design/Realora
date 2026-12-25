@@ -160,7 +160,7 @@ const sum = (reads, re) => Object.entries(reads).filter(([k]) => re.test(k)).red
     //  .pjr text is its title now, in pjTip's words —, and a margin is written as Results writes it — 1.66.0's "CLE +7.9" is "CLE by 7.9",
     //  "CLE −2.0" "BOS by 2.0" (BOS the game's other side), 0 "level". 1.66.0's writes are compared in that form.)
     const k169 = SRC.includes('const pjTip = ');
-    const TIP = t => `Has ranged tonight: ${t}. The live number moves with the game: this is where it has been in this tab, not where it may end.`; // (1.84.42, R-030: "has ranged tonight" for what was, "likely" for what may come; "Where this tab has seen it on track for: …" before)
+    const TIP = t => `Has ranged tonight: ${t}. The live number moves with the game: this is where it has been in this tab, not where it may end.`; // (1.84.44, R-030: "has ranged tonight" for what was, "likely" for what may come; "Where this tab has seen it on track for: …" before)
     const marW = v => { const m = /^(CLE|BOS) ([+−])(\d+\.\d)$/.exec(String(v)); if (!m) return v; if (+m[3] === 0) return 'level'; return m[2] === '+' ? `${m[1]} by ${m[3]}` : `${m[1] === 'CLE' ? 'BOS' : 'CLE'} by ${m[3]}`; };
     const as169 = w => (!k169 ? w : w.map(x => (/\.pjr$/.test(x[0]) && x[1] === 't' ? [x[0].replace(/\.pjr$/, '.lp'), 'title', TIP(x[2])] : x[0] === 'F.lp' && x[1] === 't' ? [x[0], 't', marW(x[2])] : x)));
     const a = tick(FILE), b = baseFile ? as169(asReal(tick(baseFile))) : null;
