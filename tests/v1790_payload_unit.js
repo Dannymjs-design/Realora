@@ -205,7 +205,7 @@ const one = (sport, X, Y, tally, pre = false) => {
   for (const [nm] of MASK) console.log(`    ${nm}: ${totals.masked[nm] || 0} masked, ${totals.differed[nm] || 0} differed`);
   // (the merge, stage 2: with a player's props priced on his own projection and minutes — part M1 —, a player's held line may differ in soccer and
   //  the NHL too: "Jo Starr Shots Over 1.5 — 78% pre-game → ~33% now (… (expected ~0.4 more))", ~38% and ~0.5 before; no other line of theirs)
-  T('d. …and only basketball\'s requests hold one of them, but for a player\'s own held line in soccer and the NHL, and football\'s prices in the 3rd quarter (6 lines: the overtime a level end brings comes in from half-time on — the review\'s fix round, B-3) (every other masked line of the other sports is 1.70.12\'s to the last digit)', () => [Object.entries(movedBy).every(([sp, k]) => HOOPS4.includes(sp) ? k > 0 : k === (movedPl[sp] || 0) + ({ nfl: 4, ncaaf: 2, mlb: 1, ncaabb: 1 /* (since 1.84.18 the review sees Claude's own number of a total the script used to cut: 70, was 47) */, soccer: 44 /* (soccer's own clock: every line of a reading made in play that holds a figure of its goals model) */ }[sp] || 0)) && movedPl.soccer === 1 && movedPl.nhl === 1 && !movedPl.nfl && !movedPl.mlb && [...movedFb].every(x => /^(?:held: |the review's JSON: |the reading's JSON: )/.test(x)), [movedBy, movedPl, [...movedFb]]]);
+  T('d. …and only basketball\'s requests hold one of them, but for a player\'s own held line in soccer and the NHL, and football\'s prices in play (its own clock; 6 lines before it: the overtime a level end brings comes in from half-time on — the review\'s fix round, B-3) (every other masked line of the other sports is 1.70.12\'s to the last digit)', () => [Object.entries(movedBy).every(([sp, k]) => HOOPS4.includes(sp) ? k > 0 : k === (movedPl[sp] || 0) + ({ nhl: 2 /* (the remaster: a held total's "now" and its review, the goals spread as they do) */, nfl: 21 /* (4 of them 1.79.0's; football's own clock: the readings made in play and their reviews, one of them with 1.84.24's safer total too) */, ncaaf: 2, mlb: 1, ncaabb: 1 /* (since 1.84.18 the review sees Claude's own number of a total the script used to cut: 70, was 47) */, soccer: 44 /* (soccer's own clock: every line of a reading made in play that holds a figure of its goals model) */ }[sp] || 0)) && movedPl.soccer === 1 && movedPl.nhl === 1 && !movedPl.nfl && !movedPl.mlb && [...movedFb].every(x => /^(?:held: |the review's JSON: |the reading's JSON: |check: )/.test(x)), [movedBy, movedPl, [...movedFb]]]);
   // (1.84.0: MINUTES BY GAME SCRIPT quotes the from-here chance only for players whose boxes were read in full — these made-up games have none;
   //  tests/v1840b_unit.js §4 meets that entry, on a whole briefing of both builds)
   const ELSEWHERE = new Set(['minutes at the from-here chance']);
@@ -214,7 +214,7 @@ const one = (sport, X, Y, tally, pre = false) => {
   // in-play model through the blend, its and XS's prices in the held lines and the review's picks); football and baseball 0; 149 with M1: a player's held line in soccer
   // and one in the NHL)
   // (the review's fix round: 155 — football's 6, above; basketball's 147 as they were)
-  const EXPECT_MOVED = 201; // (155 of 1.79.0's, soccer's own clock's 44, and 1.84.18's 2: a pick's number no longer cut, in baseball's reviews)
+  const EXPECT_MOVED = 220; // (hockey's totals 2, 155 of 1.79.0's, soccer's own clock's 44, 1.84.18's 2 — a pick's number no longer cut, in baseball's reviews — and football's own clock's 17)
   T(`d. ${EXPECT_MOVED == null ? 'the lines that differ are the mask\'s alone (above)' : `the lines that differ from 1.70.12's: ${EXPECT_MOVED}`}`, () => [EXPECT_MOVED == null || totals.moved === EXPECT_MOVED, totals.differed]);
   // ================= d2. the mask masks numbers in their listed places, nothing else — on a real in-play request of each kind
   {
@@ -243,7 +243,7 @@ const one = (sport, X, Y, tally, pre = false) => {
       ['a confidence in any JSON but the review\'s own (picks with no refs)', rv.replace(/"ref":"[^"]*",?/g, ''), u => swap(u, /("confidence":)(\d+),/, (m, a, b) => `${a}${+b + 2},`), false],
       ['the review\'s pick on another side of its safer total', rv, u => swap(u, /"alt_pick":"Over /, () => '"alt_pick":"Under '), false],
       ['the review\'s pick on another line of its own', rv, u => swap(u, /("pick":"Over )(\d+)\.5"/, (m, a, b) => `${a}${+b + 1}.5"`), false],
-      ['a safer line\'s confidence', rv, u => swap(u, /("alt_confidence":)(\d+)/, (m, a, b) => `${a}${+b + 1}`), false],
+      ['a safer total\'s chance (1.84.24: the first line at 85%, its range no gate)', rv, u => swap(u, /("alt_pick":"(?:Over|Under) [\d.]+","alt_confidence":)(\d+)/, (m, a, b) => `${a}${+b + 1}`), true],
       ['a risk\'s number', rv, u => swap(u, /("risk_clear":)(\d+)/, (m, a, b) => `${a}${+b + 1}`), false],
       ['a field of a reviewed pick taken out', rv, u => swap(u, /,"in_range":\[[^\]]*\]/, () => ''), false],
       ['the score in the same line', nba, u => swap(u, /^(Right now \([^)]*?)(\d+)-(\d+)/m, (m, a, b, c) => `${a}${+b + 1}-${c}`), false],
@@ -267,7 +267,7 @@ const one = (sport, X, Y, tally, pre = false) => {
       ['nba', { period: 4, periodName: '4th', timeRemainingMinutes: 0, timeRemainingSeconds: 20, awayTeamScore: 106, homeTeamScore: 106 }, [row(1, '1st', 26, 27), row(2, '2nd', 27, 26), row(3, '3rd', 25, 25), row(4, '4th', 28, 28)], [P4('4th Quarter Total', 'Under 60.5', 'game', 86), P4('2nd Half Total', 'Under 116.5', 'game', 86)]],
       ['nfl', { period: 4, periodName: '4th', timeRemainingMinutes: 1, timeRemainingSeconds: 0, awayTeamScore: 24, homeTeamScore: 24 }, [row(1, '1st', 7, 3), row(2, '2nd', 7, 7), row(3, '3rd', 3, 7), row(4, '4th', 7, 7)], [P4('4th Quarter Total', 'Under 16.5', 'game', 86), P4('2nd Half Total', 'Under 30.5', 'game', 86)]]]) {
       const o = { drift: true, g, stats: { playerBoxScores: [], gameBoxScore: { periods: rows, teamBoxScores: [] } }, picks: { team_picks: picks, player_props: [] } };
-      let X = null, Y = null; try { X = await stepsRun(SRC, sport, o); Y = await stepsRun(BASE_SRC, sport, o); } catch (e) { check(`d3. ${sport}: the requests could be made`, false, String(e && e.stack || e).slice(0, 300)); continue; }
+      let X = null, Y = null; try { X = await stepsRun(sport === 'nfl' ? require('./_fbc').noFb(SRC) : SRC, sport, o); /* (football's own clock taken out — tests/_fbc.js —: this is about the 4th-quarter rule) */ Y = await stepsRun(BASE_SRC, sport, o); } catch (e) { check(`d3. ${sport}: the requests could be made`, false, String(e && e.stack || e).slice(0, 300)); continue; }
       const last = R => userOf(R.sink.filter(x => x.k === 'picks').pop().body), x = last(X), y = last(Y), OT = ' · overtime if it ends level';
       const L = (u, re) => u.split('\n').filter(l => re.test(l) && /→/.test(l)), q4 = /4th Quarter Total/, h2 = /2nd Half Total/;
       T(`d3. ${sport}: the held 4th-quarter line's chance now is regulation's, and the tracker's note beside it is gone — nothing else of the line moves: "${(L(x, q4)[0] || '').slice(0, 190)}"`, () => {

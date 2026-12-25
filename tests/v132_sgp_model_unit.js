@@ -157,7 +157,7 @@ function legsOf(X, m, b) {
     const ga = S.sgpVar(sim, 'sc:a:game').g, gh = S.sgpVar(sim, 'sc:h:game').g, bad = [];
     for (const [la, lt] of [[110.5, 218.5], [116.5, 226.5], [120.5, 220.5], [105.5, 230.5]]) {
       let k = 0; for (let i = 0; i < N; i++) if (ga[i] > la && ga[i] + gh[i] > lt) k++;
-      const p = k / N, q = O.hoopsJoint({ mT: B0.ra + B0.rh, mD: B0.ra - B0.rh, sT: sd.tot, sD: sd.mar, a: la, t: lt }), z = Math.abs(p - q) / Math.sqrt(Math.max(q * (1 - q), 1 / N) / N);
+      const p = k / N, q = O.hoopsJoint({ mT: B0.ra + B0.rh, mD: B0.ra - B0.rh, sT: sd.tot * (B0.tk || 1), sD: sd.mar * (B0.mk || 1), a: la, t: lt }) /* (the remaster: at the league's own widths) */, z = Math.abs(p - q) / Math.sqrt(Math.max(q * (1 - q), 1 / N) / N);
       if (z > 3) bad.push(`BOS Over ${la} & Over ${lt}: ${(p * 100).toFixed(2)} vs ${(q * 100).toFixed(2)}`);
     }
     check('basketball: BOS team total Over & game total Over within 3 standard errors of the bivariate normal (4 line pairs)', !bad.length, bad);
@@ -186,6 +186,7 @@ function legsOf(X, m, b) {
       if (/^ts:[^:]+:(sot|sog)$/.test(r.leg.v)) return 5;
       if (/^ts:tot:/.test(r.leg.v)) return 4; // (1.38: a both-sides team number is the two sides' counts summed — as a composite — against the tracker's one count; held out before with every whole-number projection)
       if (/^pl:[^:]+:(r|rbi)$/.test(r.leg.v) && /^(mlb|ncaabb)$/.test(sport)) return 4.5;
+      if (/^(nfl|ncaaf)$/.test(sport) && /\bTouchdowns\b/.test(r.txt)) return 4; // (a side's touchdowns come out of its drives in the simulation — the scoring plays' own spread, tests/football_clock_unit.js —, while the card prices the count as a Poisson)
       return 3;
     };
     // (1.70.12 (p): a basketball half's or quarter's card is priced with its measured spread — prdRatio, tests/v17012p_unit.js —, while the

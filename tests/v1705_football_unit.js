@@ -67,9 +67,9 @@ const REC = (sp = 'nfl') => ({ sport: sp, at: Date.now() - 3600e3, kind: 'pre', 
   pred: { projected_points: { away: 24, home: 21 }, winner: { team: 'KC', win_probability: 58 }, team_picks: [], player_props: [] } });
 const live = (sp, per, m, s, a, h, ai = null) => game0(sp, { status: 'inprogress', isClosed: false, period: per, periodName: ['', '1st', '2nd', '3rd', '4th'][per], timeRemainingMinutes: m, timeRemainingSeconds: s, awayTeamScore: a, homeTeamScore: h, ...(ai ? { additionalInfo: ai, possessionTeamId: ai.possessionTeamId } : {}) });
 const onScreen = (g, rec) => { Object.assign(S.cur, { sport: g.sport, game: g, watch: { id: g.id, sport: g.sport }, preds: { pre: rec }, data: rec, liveBox: [], liveTeamBox: [], liveInjuries: [], livePeriods: [], boxAt: 0, boxMom: null }); return g; };
-T('2b liveBase: 5:00 left, level, no ball — each side\'s rest is its pre-game rate × the clock\'s share left (no hs), the NFL\'s and college\'s', () => {
-  const k = 300 / 3600, out = [];
-  for (const sp of ['nfl', 'ncaaf']) { const rec = REC(sp), g = onScreen(live(sp, 4, 5, 0, 17, 17), rec), B = S.liveBase(rec, g, {}); out.push(B && { sp, ra: B.ra, rh: B.rh, hs: B.hs }); if (!(B && !B.hs && Math.abs(B.ra - 24 * k) < 0.05 && Math.abs(B.rh - 21 * k) < 0.05)) return [false, JSON.stringify(out)]; }
+T('2b liveBase: 5:00 left, level, no ball — each side\'s rest is its pre-game rate × the share of a game\'s points football\'s own clock has left (11.8 in 100 in the NFL, 9.2 in college; 8.3 by the minutes before it) × a level score\'s factor, no hs', () => {
+  const out = [];
+  for (const sp of ['nfl', 'ncaaf']) { const k = sp === 'nfl' ? 0.118 * 1.26 : 0.0915 * 1.33, rec = REC(sp), g = onScreen(live(sp, 4, 5, 0, 17, 17), rec), B = S.liveBase(rec, g, {}); out.push(B && { sp, ra: B.ra, rh: B.rh, hs: B.hs }); if (!(B && !B.hs && Math.abs(B.ra - 24 * k) < 0.05 && Math.abs(B.rh - 21 * k) < 0.05)) return [false, JSON.stringify(out)]; }
   return [true, JSON.stringify(out)];
 });
 

@@ -70,9 +70,10 @@ const OLD_REF = '9a55bde', OLD = gitShow(OLD_REF); // (1.70.5 on main)
   const card = (sp, x) => { const D = S.sideDist(sp, x); let m = 0, v = 0; for (const [k, p] of D) m += k * p; for (const [k, p] of D) v += p * (k - m) ** 2; return [m, Math.sqrt(v)]; };
   const L = S.sgpScoreLayer(sim('ncaaf')), [m, sd] = ms(L.reg[0]), [cm, csd] = card('ncaaf', 28);
   T(`F6 college football, a side at 28: the combos' simulated spread ${sd.toFixed(2)} is the card's ${csd.toFixed(2)} (the drives; the Poisson's ~13.1 before)`, () => [Math.abs(sd - csd) < 0.25 && Math.abs(m - cm) < 0.3, { sim: [m, sd], card: [cm, csd] }]);
+  { const L2 = S.sgpScoreLayer(sim('nfl')), [m2, sd2] = ms(L2.reg[0]), [cm2, csd2] = card('nfl', 28); T(`F6 the NFL, a side at 28: the combos' simulated spread ${sd2.toFixed(2)} is the card's ${csd2.toFixed(2)} (its drives too, since football's own clock)`, () => [Math.abs(sd2 - csd2) < 0.25 && Math.abs(m2 - cm2) < 0.3, { sim: [m2, sd2], card: [cm2, csd2] }]); }
   if (!O) noHistory(check, OLD_REF, 'F6 the NFL\'s draws against 1.70.5');
   else {
-    const a = S.sgpScoreLayer(sim('nfl')), b = O.sgpScoreLayer(sim('nfl')), same = [0, 1].every(s => a.reg[s].every((v, i) => v === b.reg[s][i]) && a.fin[s].every((v, i) => v === b.fin[s][i]));
+    const a = load0(['sgpScoreLayer'], {}, { src: require('./_fbc').noFb(SRC) }).sgpScoreLayer(sim('nfl')) /* (football's own clock taken out: its drives and mix) */, b = O.sgpScoreLayer(sim('nfl')), same = [0, 1].every(s => a.reg[s].every((v, i) => v === b.reg[s][i]) && a.fin[s].every((v, i) => v === b.fin[s][i]));
     T('(guard) F6 the NFL\'s draws are 1.70.5\'s, draw for draw (the same seeds)', () => [same, [a.reg[0][0], b.reg[0][0]]]);
   }
 }

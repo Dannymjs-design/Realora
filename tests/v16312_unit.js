@@ -76,7 +76,7 @@ part('the Total tile carries it', () => {
   const X = start(60), tp = X.F.tp, rec = preOf(X, 'soccer', { away: 1.3, home: 1.2 }, [tp('Total Goals', U, 'game', 70)]);
   Object.assign(X.cur, { game: soccerAt(20, 0, 0), sport: 'soccer', key: 'soccer:7', data: rec, preds: { pre: rec }, liveBox: null });
   const L = X.ladTot(rec), h = L ? plain(L.html) : '';
-  check('6a: in play the Total tile says Wait for the drop (1.90.0: the condition and its chance)', /Wait for the drop · Under \d\.5 is about 8\d% if no goal by \d+' \((about \d|more than 9) in 10\)/.test(h), h);
+  check('6a: in play the Total tile says Wait for the drop (1.90.0: the condition and its chance)', /(?:Wait for the drop|Or wait) · Under \d\.5 is about 8\d% if no goal by \d+' \((about \d|more than 9) in 10\)/.test(h), h);
   const Y = start(60), r2 = preOf(Y, 'nba', null, [Y.F.tp('Total Points', 'Under 230.5', 'game', 70)]);
   Object.assign(Y.cur, { game: { id: 3, sport: 'nba', status: 'inprogress', isClosed: false, period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamScore: 50, homeTeamScore: 48, awayTeamId: 1, homeTeamId: 2, seasonType: 'regular' }, sport: 'nba', key: 'nba:3', data: r2, preds: { pre: r2 }, liveBox: null });
   const L2 = Y.ladTot(r2);

@@ -159,7 +159,8 @@ const strip = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
   S.lbSeenOf(S.cur.key).clear();
   const B = S.lbBuild(false), show = B.show.map(x => (x.t.promoted ? x.t.alt_pick : x.t.pick)), mid = B.wait.find(x => x.midOf);
   const nmOf = x => (x.t.promoted ? x.t.alt_pick : x.t.pick);
-  check('the Over 2.5 waiting beside the Under drawn as its safer line (Under 9.5) names Under 9.5', show.includes('Under 9.5') && mid && nmOf(mid.midOf) === 'Under 9.5', { show, mid: mid && nmOf(mid.midOf) });
+  // (1.84.24, the owner, Dec 25 2026, one line everywhere: the reading's two sides of the game's total are the tile's two calls, a card each, so neither waits "beside" the other)
+  check('the Over and the Under of the game\'s total, a pick of the reading on both sides: the tile\'s two lines, a card each, none waiting', show.filter(x => /^Over \d/.test(x)).length === 1 && show.filter(x => /^Under \d/.test(x)).length === 1 && !mid && !B.wait.some(x => x.pct >= 85), { show, mid: mid && nmOf(mid.midOf) });
 }
 
 { // late news: "not in net" is the NHL's goalies only — a college guard's "Confirmed starter" is no goalie

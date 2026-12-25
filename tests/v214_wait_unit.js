@@ -16,7 +16,7 @@ const check = (what, ok, got) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok 
 const part = (name, fn) => { console.log(`\n── ${name}`); try { return fn(); } catch (e) { check(`${name}: ran`, false, String(e && e.stack || e).slice(0, 600)); return null; } };
 const plain = h => String(h || '').replace(/<span class="[^"]*nolog[^"]*"[^>]*>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').replace(/ ([.,:;)])/g, '$1').trim();
 const NAMES = ['cur', 'view', 'settings', 'tagBets', 'goalCurve', 'trackPick', 'liveBase', 'liveFr', 'isLive', 'lbBuild', 'scalpHtml', 'scalpCallHtml', 'tierHtml', 'ladTot', 'planTxt', 'scalpPlan', 'bookLive', 'fracLeftRaw', 'settleGame', 'diag', 'clearMemo: () => { lbMemo = null; }',
-  '~waitOf', '~waitTile', '~waitEnd', '~waitCount', '~waitCntHtml', '~waitEnded', '~waitSee', '~waitGap', '~waitMemo', '~dropGone', '~dropMem2', '~WAIT_NEED', 'forget: () => { try { waitMem = null; waitMemAt = 0; } catch { /* the build before */ } }', '~alerted'];
+  '~waitOf', '~waitTile', '~waitEnd', '~waitCount', '~waitCntHtml', '~waitEnded', '~waitSee', '~waitGap', '~waitMemo', '~dropGone', '~dropMem2', '~WAIT_NEED', '~waitGapHtml', '~waitCall', '~nlNow', '~lkHas', 'forget: () => { try { waitMem = null; waitMemAt = 0; } catch { /* the build before */ } }', '~alerted'];
 /** One tab over a storage of its own (or another tab's). */
 function tab(store = { settings: { minConf: 60, learn: true, deep: false } }, opts = {}) {
   let X; try { X = load(NAMES, store, { file: FILE, ...opts }); } catch (e) { X = load(NAMES.filter(x => x !== 'diag'), store, { file: FILE, ...opts }); }
@@ -44,7 +44,7 @@ part('[1] a wait is a condition with its chance', () => {
   const a = S.draw(S.at.soccer(20, 0, 0), rec);
   check('soccer, 20\' 0-0, Under 2.5 at 66%: the row says the minute, its chance and the line then', new RegExp(`Under 2\\.5 6\\d% now.*If there is no goal by \\d+' ${ODD}, Under 2\\.5 is about 85%\\.`).test(a.list), a.list.slice(0, 500));
   check('…the strip says it short: "Under 2.5 66% → 85% if no goal by 49\' (about 5 in 10)"', new RegExp(`Under 2\\.5 6\\d% → 85% if no goal by \\d+' ${ODD}`).test(a.strip), a.strip);
-  check('…the tile the same wait, the same minute', new RegExp(`^Wait for the drop · Under 2\\.5 is about 85% if no goal by \\d+' ${ODD}$`).test(a.tile) && (/by (\d+')/.exec(a.tile) || [])[1] === (/no goal by (\d+')/.exec(a.list) || [])[1], a.tile);
+  check('…the tile the same wait, the same minute', new RegExp(`^(?:Wait for the drop|Or wait) · Under 2\\.5 is about 85% if no goal by \\d+' ${ODD}$`).test(a.tile) && (/by (\d+')/.exec(a.tile) || [])[1] === (/no goal by (\d+')/.exec(a.list) || [])[1], a.tile);
   check('…and the next goal\'s minute with its chance: "The next goal is 1 in 2 by 46\'" — no "due", no "wait for the line", no long dash in the rows', /The next goal is 1 in 2 by \d+'\./.test(a.list) && !/due|wait for the|—/.test(a.list + a.strip + a.tile), a.list.slice(0, 400));
   const w = W0(S, 'soccer', 7)[0];
   check('…kept in this browser: the line, the score, the minute and its chance when named', !!w && w.L === 2.5 && w.sc === '0-0' && w.m > 20 && w.o >= 25 && w.o <= 95 && w.s === 0, w);
@@ -86,7 +86,7 @@ part('[3] held as first named, and how it ends', () => {
   const m = W0(S, 'soccer', 7)[0]?.m || 49, d = S.draw(S.at.soccer(m, 0, 0), rec);
   check('the minute reached at the same score: "✓ It came: no goal by 49\', Under 2.5 is 85% now" on the strip, and no wait stays', new RegExp(`✓ It came: no goal by ${m}', Under 2\\.5 is \\d+% now`).test(d.strip) && !/if no goal by/.test(d.strip) && W0(S, 'soccer', 7)[0]?.s === 1, [d.strip, W0(S, 'soccer', 7)]);
   check('…and the tile says it too', /✓ It came: no goal by \d+', Under 2\.5 is \d+% now/.test(d.tile), d.tile);
-  check('…the line stands at 85% on its own: the card or a pick, not "waiting"', !/Under 2\.5 \d+% now On track/.test(d.list) || /85%\+ now on its own line/.test(d.list), d.list.slice(0, 200));
+  check('…the line stands at 85% now, never as waiting: a card, or its own row under "at the 85% bar now" with "It came" and its ☆', /none now/.test(d.list) && /Not waiting: at the 85% bar now Total Goals Under 2\.5 8[5-9]% now .*It came: no goal by \d+' ☆ I took Under 2\.5/.test(d.list) || d.B.show.some(x => x.t.pick === 'Under 2.5'), d.list.slice(0, 300));
   // a goal first
   const G = tab(), rg = G.pre('nhl', { away: 3, home: 3 }, [G.tp('Total Goals', 'Under 6.5', 'game', 66)]); G.draw(G.at.nhl(25, 1, 1), rg); const e = G.draw(G.at.nhl(28, 2, 1), rg);
   check('a goal before it: "A goal came first: the wait for Under 6.5 is over. It is N% now", and the next wait is named afresh', /A goal came first: the wait for Under 6\.5 is over\. It is \d+% now/.test(e.strip) && W0(G, 'nhl', 8).map(x => x.s).join() === '2,0' && W0(G, 'nhl', 8)[1].sc === '2-1', [e.strip, W0(G, 'nhl', 8)]);
@@ -114,7 +114,7 @@ part('[4] every wait is counted: came or not, won or not, by sport', () => {
   mk(6, [{}]); S.X.waitEnd('soccer', 6, fin(S.at.soccer(90, 0, 0), 0, 0), rows([], []));
   c = S.X.waitCount('soccer'); check('…no goal at all: it came, and won', c.n === 6 && c.came === 4 && c.won === 3, c);
   const h = plain(S.X.waitCntHtml('soccer'));
-  check('said under the strip in a few words, by sport, waits only once there are any', h === 'Soccer waits, last 30 days: 4 of 6 came, 3 of 4 won.' && S.X.waitCntHtml('nhl') === '' && S.X.waitCntHtml('nba') === '', h);
+  check('said under the strip in a few words, by sport, waits only once there are any', h === 'Soccer waits, 30 days: 4 of 6 came, 3 of 4 won' /* (one line on the phone) */ && S.X.waitCntHtml('nhl') === '' && S.X.waitCntHtml('nba') === '', h);
   check('the counts hold no team, player, line or price: numbers by sport and day', /^\{"soccer":\{"\d+":\[6,4,4,3,300\]\}\}$/.test(JSON.stringify(S.store.waits.d)), S.store.waits.d);
   S.store.waits.d.soccer[Math.floor(Date.now() / 864e5) - 45] = [9, 9, 9, 9, 900]; S.X.forget(); c = S.X.waitCount('soccer'); check('the last 30 days only', c.n === 6, c);
   // hockey by Real's frames; settleGame's own final box brings it
@@ -133,8 +133,8 @@ part('[5] basketball and football: two numbers, no order to wait', () => {
   const S = tab(), rec = S.pre('nba', { away: 114, home: 116 }, [S.tp('Total Points', 'Under 236.5', 'game', 66)]);
   const a = S.draw(S.at.nba(30, 74, 76), rec);
   check('under 75%: its line, and the line at 85% now', /Under 236\.5 \d+% now/.test(a.list) && /Under 2\d\d\.5 is 8\d% now/.test(a.list) && !/wait for the|or higher|due|no goal/.test(a.list), a.list.slice(0, 400));
-  const b = S.draw(S.at.nba(30, 70, 70), rec);
-  check('at 75 to 84% it stands under "About 4 in 5" with both: "Room for 96 in 18m · Under 239.5 is 85% now", and nothing waits', /Total Points Under 236\.5 (7[5-9]|8[0-4])% now/.test(b.tier) && /Room for \d+ in \d+m/.test(b.tier) && /Under 23\d\.5 is 8\d% now/.test(b.tier) && b.strip === '' && !/wait/i.test(b.tier), [b.tier, b.strip]);
+  const S2 = tab(), b = S2.draw(S2.at.nba(30, 70, 70), S2.pre('nba', { away: 114, home: 116 }, [S2.tp('Total Points', 'Under 236.5', 'game', 66)]));
+  check('at 75 to 84% it stands under "About 4 in 5" with both: "Room for 96 in 18m · Under 241.5 is 89% now" (the line the tile names), and nothing waits', /Total Points Under 236\.5 (7[5-9]|8[0-4])% now/.test(b.tier) && /Room for \d+ in \d+m/.test(b.tier) && /Under 24\d\.5 is 8\d% now/.test(b.tier) && b.strip === '' && !/wait/i.test(b.tier), [b.tier, b.strip]);
   check('no wait is kept or counted for it', !S.store.waits || !Object.keys(S.store.waits.g || {}).some(k => (S.store.waits.g[k].w || []).length), S.store.waits);
 });
 
@@ -165,10 +165,10 @@ part('[7] Real\'s line: one difference kept, the drop\'s words, its alert', () =
   check('kept: one number for the total, how far Real\'s line stood from the panel\'s own even line, its unit and the day', G.length === 1 && G[0].length === 3 && G[0][1] === 0 && Math.abs(G[0][2]) < 12 && G[0][2] !== 240.5, G);
   check('…never the line itself, never a price, in anything kept', !/240\.5/.test(JSON.stringify(S.store.waits)) && !/240\.5/.test(JSON.stringify(S.store.dropmem || {})) && !/price|odds/i.test(JSON.stringify(S.store.waits)), S.store.waits);
   put(244.5, 1000); dr(); check('…once a total: a second read adds none', ((S.store.waits || {}).gap || []).length === 1, (S.store.waits || {}).gap);
-  check('under 20 totals nothing is said of it', !/stood/.test(plain(S.X.waitCntHtml ? S.X.waitCntHtml('nba') : '')));
+  check('under 20 totals nothing is said of it', !/stood/.test(plain(S.X.waitGapHtml ? S.X.waitGapHtml('nba') : 'stood')));
   if (S.store.waits && S.X.forget) { S.store.waits.gap = Array.from({ length: 20 }, (_, i) => [Math.floor(Date.now() / 864e5), 0, i % 2 ? 2 : -3]); S.X.forget(); }
-  const h = S.X.waitCntHtml ? S.X.waitCntHtml('nba') : '';
-  check('from 20 on: "Real\'s line stood 2.5 points from ours on average (20 totals)." — inside .nolog', plain(h) === "Real's line stood 2.5 points from ours on average (20 totals)." && /class="nolog"/.test(h), h);
+  const h = S.X.waitGapHtml ? S.X.waitGapHtml('nba') : '', hw = dr();
+  check('from 20 on, under "How this works": "Real\'s line stood 2.5 points from ours on average (20 totals)." — inside .nolog, and never under the strip', plain(h) === "Real's line stood 2.5 points from ours on average (20 totals)." && /class="nolog"/.test(h) && /How this works.*Real's line stood 2\.5 points from ours/.test(hw.list) && !/stood/.test(hw.strip), [h, hw.list.slice(-400)]);
   sent.length = 0; S.X.dropMem2 && S.X.dropMem2.clear(); if (S.store.alerted) delete S.store.alerted;
   put(258.5, 20000); const b = dr();
   check('the drop: never alone — "the drop is here, 22 points from the panel\'s own even line. One of the two is off."', /Real's line now: Under 258\.5 \([^)]*\), \d+% by the reading's numbers: the drop is here, \d+(\.\d)? points from the panel's own even line\. One of the two is off\./.test(b.list), b.list.slice(0, 700));
@@ -193,6 +193,35 @@ part('[8] nothing of it goes anywhere', () => {
   const fn = nm => { const a = SRC.indexOf(`\n  function ${nm}(`), b = SRC.indexOf('\n  }\n', a); return a < 0 ? '' : SRC.slice(a, b); }, no = ['learnBlock', 'brief', 'updateLearn', 'calibrate', 'gradeTables', 'btRow'].filter(nm => /WAIT_KEY|waitLoad|waitCount|dropSee/.test(fn(nm)));
   check('no words to Claude, no learner and no pack read it', !no.length, no);
   check('its storage is one key, `waits`', !!code && /WAIT_KEY = 'waits'/.test(SRC) && (code.match(/\bgs\(/g) || []).length === 1);
+});
+
+// ── [9] ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// (with 1.84.24's call: the tile names one line of the game's Under and keeps it. The wait beside it is one thought with it, never a second line against it)
+part('[9] the line named and the wait are one thought', () => {
+  const S = tab(), rec = S.pre('soccer', { away: 1.3, home: 1.2 }, [S.tp('Total Goals', 'Under 2.5', 'game', 62)]), U = X => { const N = X.nlNow && X.nlNow(); return N && N.U; }, raw = () => S.X.ladTot(rec).html;
+  const a = S.draw(S.at.soccer(12, 0, 0), rec), c = U(S.X);
+  check('the line named is at the bar: the wait is for a lower one, and the tile says "Or wait"', !!c && !c.e && c.k > 2.5 && new RegExp(`Under ${c.k} (8[5-9]|9\\d)%`).test(plain(raw())) && new RegExp(`^Or wait · Under 2\\.5 is about 85% if no goal by \\d+' ${ODD}$`).test(a.tile), [c, a.tile]);
+  check('…the list the two in one breath: "Under 4.5 is 91% now. If there is no goal by 50\' (about 4 in 10), Under 2.5 is about 85%."', !!c && new RegExp(`Under ${c.k} is (8[5-9]|9\\d)% now\\. If there is no goal by \\d+' ${ODD}, Under 2\\.5 is about 85%\\.`).test(a.list), a.list.slice(0, 400));
+  let bad = []; for (const [m, x, y] of [[30, 0, 0], [38, 0, 0], [47, 0, 0], [60, 1, 0], [66, 1, 0]]) { const d = S.draw(S.at.soccer(m, x, y), rec), k = U(S.X), w = W0(S, 'soccer', 7).find(z => !z.s), tx = plain(raw()); if (w && k && !k.e && !(w.L < k.k)) bad.push([m, 'the wait is not lower', w.L, k.k]); if (w && new RegExp(`Under [\\d.]+ (is|was) as good as in[^.]*\\. No new line`).test(tx)) bad.push([m, '"No new line until" beside a wait', tx.slice(0, 300)]); if (!d) bad.push(m); }
+  check('…at every look of a game the wait is under the line named, and a closed line never says "No new line until …" beside a wait', !bad.length, bad);
+  const G = tab(), rg = G.pre('soccer', { away: 1.6, home: 1.5 }, [G.tp('Total Goals', 'Under 3.5', 'game', 66)]); G.draw(G.at.soccer(3, 0, 0), rg); G.draw(G.at.soccer(14, 1, 0), rg); const d = G.draw(G.at.soccer(30, 2, 0), rg), k = U(G.X), w = W0(G, 'soccer', 7).find(z => !z.s);
+  check('the line named has fallen under the bar: it waits for itself, "about 85% again", and no other line is named', !!k && !k.e && !!w && w.L === k.k && new RegExp(`^Wait for the drop · Under ${k.k} is about 85% again if no goal by`).test(d.tile) && new RegExp(`Under ${k.k} is about 85% again\\.`).test(d.list) && (d.list.match(/Under [\d.]+ is \d+% now/g) || []).length === 0, [k, w, d.tile, d.list.slice(0, 400)]);
+  // basketball: the row's second number is the tile's line, or there is none
+  const B = tab(), rb = B.pre('nba', { away: 114, home: 116 }, [B.tp('Total Points', 'Under 236.5', 'game', 66)]), e = B.draw(B.at.nba(30, 74, 76), rb), q = U(B.X), KQ = 'total|score|game|game';
+  check('basketball: beside the card of the line named the reading\'s own keeps its row, and the line in it is that very line', !!q && e.B.show.some(x => x.t.pick === `Under ${q.k}`) && new RegExp(`Total Points Under 236\\.5 \\d+% now .*Under ${q.k} is 8\\d% now`).test(e.list), [q, e.list.slice(0, 300)]);
+  const f1 = B.draw(B.at.nba(36, 97, 96), rb), q1 = U(B.X), pc = B.X.trackPick({ market: 'Total Points', pick: `Under ${q1.k}`, team: 'game', counts: 'score', confidence: 50 }, false, rb, B.at.nba(36, 97, 96), null);
+  check('…that line under the bar (73%), or closed: the row names no second one (none at all, or "Gone")', !!q1 && (q1.e || pc.p < 0.85) && !/is \d+% now/.test(f1.list + f1.tier) && !/→/.test(f1.strip), [q1, pc && pc.p, f1.list.slice(0, 300), f1.strip]);
+  const R = tab(), rr = R.pre('nba', { away: 114, home: 116 }, [R.tp('Total Points', 'Under 236.5', 'game', 66)]); R.draw(R.at.nba(30, 70, 70), rr); R.X.bookLive.set('nba:9', { at: Date.now() - 5000, linesAt: Date.now() - 5000, lines: new Map([[KQ, { L: 262.5 }]]) }); const z = R.draw(R.at.nba(30.5, 76, 76), rr), qz = U(R.X);
+  check('…but Real\'s own line past the bar is still told: the drop is here', /Real's line now: Under 262\.5 .*: the drop is here/.test(z.list) && !new RegExp(`Under (?!236|262)[\\d.]+ is \\d+% now`).test(qz && qz.e ? z.list : ''), [qz, z.list.slice(0, 500)]);
+  check('Real lists no one line: "Real has no single line on this total right now."', /Real has no single line on this total right now\.<\/div>/.test(SRC) && !/`<div class="why dim small nolog">None of Real's lines/.test(SRC));
+});
+
+// ── [10] ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+part('[10] the bar under a card says the number, never the word before "so far"', () => {
+  const { lkHas } = tab().X, has = ht => lkHas({ ht, h: 13 }, 0.4, null)[0];
+  const L = [['13 shots on goal so far', 'has 13'], ['1st period: 13 shots on goal so far', 'has 13'], ['4 shots on target so far', 'has 4'], ['2nd half: 4 shots on target so far', 'has 4'], ['2 corners so far', 'has 2'], ['12 3-pointers so far', 'has 12'], ['3rd quarter: 7 so far', 'has 7'], ['152 so far', 'has 152'], ['has 19', 'has 19'], ['has 4:32', 'has 4:32']], w = L.filter(([a, b]) => has(a) !== b).map(([a, b]) => [a, has(a), b]);
+  check('"13 shots on goal so far" is "has 13" (it said "has goal"), and so every count named on goal, on target or by a word', !w.length, w);
+  check('…read from the tracker\'s own words, its number first', /haveTxt: `\$\{tag\}\$\{sofar\} \$\{lab1\(sofar\)\} so far`/.test(SRC));
 });
 
 console.log(`\n${n} checks, ${bad} wrong`); process.exit(bad ? 1 : 0);

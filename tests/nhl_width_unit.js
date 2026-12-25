@@ -1,0 +1,25 @@
+// tests/nhl_width_unit.js — hockey's totals spread as they do (the remaster): NHL_TIGHT / nhlTight in the state walk. Over the NHL's last
+// three seasons (3,936 games) the two sides' goals to come spread less than the walk's (a mean square miss 0.94 – 0.96 of the walk's, 0.92
+// with ten minutes left), so the panel said 78 where 81 came. Their mean, who wins, a level end and every line on the margin stay as they were.
+//   node tests/nhl_width_unit.js   (RP_FILE=<an older copy>: §1 and §3 wrong, the rest guards)
+'use strict';
+const { load, check, done } = require('./_script'), { gitShow, noHistory } = require('./_git'), fs = require('fs'), path = require('path');
+const SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+const mk = src => load(['liveBase', 'trackPick', 'cur', '~cur'], { settings: { minConf: 60, totalsHigh: true, learn: true } }, { src });
+const OLD = gitShow('e82bf18'), S = mk(SRC), O = OLD ? mk(OLD) : null;
+const rec = (a, h, o = {}) => ({ sport: 'nhl', kind: 'pre', id: '7', at: Date.now() - 9e6, pred: { projected_points: { away: a, home: h }, winner: { team: 'HOM', win_probability: 55 }, team_picks: [], player_props: [] }, names: { a: ['AWY', 'Aways'], h: ['HOM', 'Homes'] }, ...o });
+const G = (per, m, a, h) => ({ id: 7, sport: 'nhl', status: 'inprogress', dateTime: new Date(Date.now() - 6e6).toISOString(), period: per, periodName: ['1st', '2nd', '3rd'][per - 1], timeRemainingMinutes: m, timeRemainingSeconds: 0, clock: `${m}:00`, awayTeamScore: a, homeTeamScore: h, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'AWY', name: 'Aways' }, homeTeam: { key: 'HOM', name: 'Homes' } });
+const on = (X, g, r) => Object.assign(X.cur, { sport: 'nhl', key: `nhl:${g.id}`, gameId: g.id, watch: { sport: 'nhl', id: g.id }, game: g, gameAt: Date.now(), data: r, preds: { pre: r }, liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: Date.now(), phase: 'done' });
+const ST = [[1, 20, 0, 0], [1, 5, 1, 0], [2, 20, 1, 1], [2, 8, 2, 1], [3, 20, 2, 2], [3, 20, 3, 1], [3, 10, 2, 3], [3, 3, 2, 3], [3, 2, 2, 2]];
+const read = (X, st) => { const g = G(...st), r = rec(2.9, 3.2); on(X, g, r); const B = X.liveBase(r, g, {}); let z = 0, m = 0, q = 0, away = 0; const M = new Map(); for (const [x, y, v] of B.J) { z += v; m += (x + y) * v; q += (x + y) ** 2 * v; away += x * v; M.set(x - y, (M.get(x - y) || 0) + v); } return { z, m, v: q - m * m, away, M, md: new Map(B.md) }; };
+if (!O) noHistory(check, 'e82bf18', 'hockey against the script before it');
+else {
+  const R = ST.map(st => [st, read(S, st), read(O, st)]);
+  { const f = R.filter(([st]) => st[0] < 3 || st[1] === 20).map(([st, a, b]) => [st.join(' '), +(a.v / b.v).toFixed(3)]); check('1. from the drop to the 3rd\'s start the total\'s spread is what 3,936 games had: 0.92 to 0.96 of the walk\'s (its variance)', f.every(([, x]) => x > 0.915 && x < 0.965), f); }
+  { const bad = R.filter(([, a, b]) => Math.abs(a.z - 1) > 1e-6 || Math.abs(a.m - b.m) > 0.002 || Math.abs(a.away - b.away) > 0.02).map(([st, a, b]) => [st.join(' '), a.z, a.m, b.m, a.away, b.away]); check('2. (guard) how many goals are still to come is as it was, and each side\'s to two hundredths of one', !bad.length, bad); }
+  { const say = X => { const g = G(2, 20, 1, 1), r = rec(2.9, 3.2); on(X, g, r); return [['Over 4.5'], ['Under 8.5'], ['Under 7.5']].map(([p]) => +(100 * X.trackPick({ market: 'Total Goals', pick: p, team: 'game', counts: 'score', confidence: 70 }, false, r, g, []).p).toFixed(1)); }, a = say(S), b = say(O); check('3. a total away from the middle is said a little surer: the Over 4.5, the Under 7.5 and 8.5 with two periods left at 1-1', a.every((x, i) => x > b[i] + 0.3 && x < b[i] + 3), [b, a]); }
+  { const bad = []; for (const [st, a, b] of R) for (const [k, v] of b.M) if (Math.abs((a.M.get(k) || 0) - v) > 1e-4) bad.push([st.join(' '), k, v, a.M.get(k)]); check('4. (guard) every margin\'s chance in the pairs is the walk\'s own to a hundredth of a point, a level end with it: who wins, overtime and the puck lines don\'t move', !bad.length, bad.slice(0, 5)); }
+  { const bad = []; let n = 0; for (const st of ST) for (const t of [{ market: 'Moneyline', pick: 'HOM', team: 'HOM' }, { market: 'Puck Line', pick: 'AWY +1.5', team: 'AWY' }, { market: 'Puck Line', pick: 'HOM -1.5', team: 'HOM' }]) { const p = [S, O].map(X => { const g = G(...st), r = rec(2.9, 3.2); on(X, g, r); const x = X.trackPick({ ...t, counts: 'score', confidence: 60 }, false, r, g, []); return x ? x.p : NaN; }); n++; if (!(Math.abs(p[0] - p[1]) <= 2e-4)) bad.push([st.join(' '), t.pick, ...p]); } check('5. (guard) the moneyline and the puck lines as they were', n > 20 && !bad.length, bad); }
+  { const P = [], g0 = rec(2.9, 3.2); for (let m = 19; m >= 1; m--) { const g = G(3, m, 2, 2); on(S, g, g0); P.push(S.trackPick({ market: 'Total Goals', pick: 'Under 6.5', team: 'game', counts: 'score', confidence: 70 }, false, g0, g, []).p); } check('6. (guard) level in the 3rd the Under only climbs as the clock runs', P.every((x, i) => !i || x >= P[i - 1] - 1e-9), P.map(x => +x.toFixed(3))); }
+}
+done();

@@ -16,10 +16,11 @@ const check = (what, ok, got) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok 
 const part = (name, fn) => { console.log(`\n── ${name}`); try { return fn(); } catch (e) { check(`${name}: ran`, false, String(e && e.stack || e).slice(0, 600)); return null; } };
 
 const NAMES = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'settings', 'tagBets', 'supportOf', 'scalpOf', 'scalpTarget', 'scalpHtml', 'scalpCallHtml', 'liveOf', 'isLive', 'playedOut', 'bookLive', 'bookLinesOf', 'bookKeyOf', 'bookWanted', 'bookTick', '~scalpSeen', 'BOOK_EVERY'];
-const mk = (store = { settings: { minConf: 60, learn: true } }) => {
+const mk = (store = null, picks = [['Total Points', 'Under 232.5', 'game'], ['BOS Team Total', 'Over 112.5', 'BOS']]) => {
+  store = store || { settings: { minConf: 60, learn: true } };
   const X = L(NAMES, store), F = require('./_sgp_fx')(X, 60);
   // (1.84.16: a total at 75–84% waits for nothing; 1.90.0: in hockey and soccer a row waits on the clock — v214_wait_unit —, so the line first named and Real's line are checked on a basketball game: its total and a side's)
-  const FX2 = () => { const f = F.FX.nba(); f.team_picks = [F.tp('Total Points', 'Under 232.5', 'game', 62), F.tp('BOS Team Total', 'Over 112.5', 'BOS', 62)]; f.props = []; return f; };
+  const FX2 = () => { const f = F.FX.nba(); f.team_picks = picks.map(([m, p, t]) => F.tp(m, p, t, 62)); f.props = []; return f; };
   const show = (fl, opts = {}) => { const pre = F.moment(FX2(), null), m = F.moment(FX2(), fl); X.tagBets(pre.pred, pre.rec.names, pre.sport);
     const rec = { ...pre.rec, at: Date.now() - 3 * 3600e3, kind: 'pre' }; F.lend(X, m);
     if (opts.score) Object.assign(m.game, opts.score);
@@ -33,20 +34,22 @@ const row = (rows, re) => rows.find(r => re.test(r)) || '';
 part('[1] the line first named in play is kept and shown with its chance now', () => {
   const { X, show, store } = mk(), at = (a, h) => ({ score: { awayTeamScore: a, homeTeamScore: h } });
   const a = show(0.7, at(34, 34)), ua = row(a.rows, /Total Points Under 232\.5/);
-  check('[1] at 34-34 with 34 minutes left: Under 232.5 at 64%, and Under 244.5 is 85% now — nothing earlier to show yet, no order to wait', /Under 232\.5 64% now/.test(ua) && /Under 244\.5 is 85% now/.test(ua) && !/First named|wait for/.test(ua), ua);
+  // (1.84.24 with 1.90.0: the line at the bar is the line the tile names for the game's total — Under 245.5, 3 points past the bar —, kept while it stands; the line first named, and which way the game has run, are checked on a side's totals)
+  check('[1] at 34-34 with 34 minutes left: Under 232.5 at 65%, and Under 245.5 is 89% now — nothing earlier to show yet, no order to wait', /Under 232\.5 65% now/.test(ua) && /Under 245\.5 is 89% now/.test(ua) && !/First named|wait for/.test(ua), ua);
   const mem = store.dropmem && store.dropmem['nba:7'];
-  check('[1] …kept in storage by game and question: Under 244.5, its chance then and the score then (no name, no price)', !!(mem && mem.q && mem.q['total|score|game|game|under'] && mem.q['total|score|game|game|under'].L === 244.5 && mem.q['total|score|game|game|under'].sc === '34-34' && Number.isFinite(mem.q['total|score|game|game|under'].c)), mem);
+  check('[1] …kept in storage by game and question: Under 245.5, its chance then and the score then (no name, no price)', !!(mem && mem.q && mem.q['total|score|game|game|under'] && mem.q['total|score|game|game|under'].L === 245.5 && mem.q['total|score|game|game|under'].sc === '34-34' && Number.isFinite(mem.q['total|score|game|game|under'].c)), mem);
   check('[1] …nothing of a team, a player or a price in what is kept', !/odds|price|MCI|BAR|FUL|TOT|[A-Z][a-z]+ [A-Z][a-z]+/.test(JSON.stringify(store.dropmem)), store.dropmem);
   const b = show(0.55, at(53, 53)), ub = row(b.rows, /Total Points Under 232\.5/);
-  check('[1] at 53-53 later: the line at 85% is another now — and the row says the line it first named (Under 244.5), its chance then and now, the score then, and which way the game has run', /Under 24\d\.5 is 8[5-9]% now/.test(ub) && !/Under 244\.5 is/.test(ub) && /First named here: Under 244\.5 \(85% then, at 34-34, [^)]*\), \d+% now : the game has run against it since\./.test(ub), ub);
+  check('[1] at 53-53 later: the same line still, its chance now — one line everywhere, and no "First named" beside it', /Under 245\.5 is 8[5-9]% now/.test(ub) && !/First named/.test(ub), ub);
+  { const m2 = mk(null, [['DAL Team Total', 'Under 113.5', 'DAL']]); m2.show(0.7, at(34, 34)); const bu = row(m2.show(0.55, at(53, 53)).rows, /DAL Team Total Under/); check('[1] a side\'s total whose 85% line is another now: the row says the line it first named, its chance then and now, the score then, and which way the game has run', /First named here: Under 1\d\d\.5 \(8\d% then, at 34-34, [^)]*\), \d+% now : the game has run (against it|this bet's way) since\./.test(bu), bu); }
   const co = row(show(0.4, at(70, 66)).rows, /BOS Team Total Over 112\.5/);
-  check('[1] an Over whose 85% line has moved toward it: "the game has run this bet\'s way since"', /First named here: Over 102\.5 \(85% then, at 34-34, [^)]*\), 9\d% now : the game has run this bet's way since/.test(co), co);
+  check('[1] an Over whose 85% line has moved toward it: "the game has run this bet\'s way since"', /First named here: Over 104\.5 \(85% then, at 34-34, [^)]*\), 9\d% now : the game has run this bet's way since/.test(co), co);
   const c = show(0.55, at(53, 53)), uc = row(c.rows, /Total Points Under 232\.5/);
-  check('[1] kept once: a second look names the same first line', /First named here: Under 244\.5/.test(uc) && store.dropmem['nba:7'].q['total|score|game|game|under'].L === 244.5, uc);
+  check('[1] kept once: a second look names the same line', /Under 245\.5 is/.test(uc) && store.dropmem['nba:7'].q['total|score|game|game|under'].L === 245.5, uc);
   // the same line now as first named: no extra line
   const { show: show2, store: st2 } = mk();
   show2(0.7, at(34, 34)); const d = show2(0.7, at(34, 34)), ud = row(d.rows, /Total Points Under 232\.5/);
-  check('[1] while the line at the bar is still the one first named, no extra line', !!ud && !/First named/.test(ud) && st2.dropmem['nba:7'].q['total|score|game|game|under'].L === 244.5, ud);
+  check('[1] while the line at the bar is still the one first named, no extra line', !!ud && !/First named/.test(ud) && st2.dropmem['nba:7'].q['total|score|game|game|under'].L === 245.5, ud);
   // before the game: nothing is kept
   const { X: X3, F: F3, store: st3 } = mk(); const pre = F3.moment(F3.FX.soccer(), null); X3.tagBets(pre.pred, pre.rec.names, 'soccer');
   const rec3 = { ...pre.rec, at: Date.now() - 3600e3, kind: 'pre' }; Object.assign(X3.cur, { data: rec3, preds: { pre: rec3 }, game: null, sport: 'soccer', key: 'soccer:7' });
@@ -91,7 +94,7 @@ part('[2] Real\'s lines: read as numbers only, matched to the waiting total, "th
   check('[2] Real read but none of its lines is this total: its row is left out, the other stays', !row(c.rows, /Total Points Under 232\.5/) && !!row(c.rows, /BOS Team Total Over 112\.5/), c.rows);
   X.bookLive.set('nba:7', { at: Date.now(), linesAt: null, lines: new Map(), failed: 1 });
   const cf = show(0.55, S1), ucf = row(cf.rows, /Total Points Under 232\.5/);
-  check('(review) [2] the first read failed: "Real\'s line couldn\'t be read just now" — never "none of its lines"', /Real's line couldn't be read just now/.test(ucf) && !/None of Real's lines/.test(ucf), ucf);
+  check('(review) [2] the first read failed: "Real\'s line couldn\'t be read just now" — never "none of its lines"', /Real's line couldn't be read just now/.test(ucf) && !/no single line/.test(ucf), ucf);
   X.bookLive.clear();
   const d = show(0.55, S1), ud = row(d.rows, /Total Points Under 232\.5/);
   check('[2] not read yet: no line about Real at all', !!ud && !/Real/.test(ud), ud);

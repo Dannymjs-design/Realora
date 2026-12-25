@@ -98,12 +98,15 @@ const pre = show(null);
     { kind: 'half', at: Date.now() - 5 * 60000, live: { away: 3, home: 2, period: '2nd', pnum: 2, clock: '8:54' }, frac: 0.4817, fracRaw: 0.4817 });
   recL.pred.projected_points = { away: 4.6, home: 3.4 }; recL.pred.winner.projected_score = 'NJD 5 - PIT 3';
   const h = show(live, 'team', 'live', recL, { pre: null, live: null, half: recL, live2: null });
-  const rows = [...h.matchAll(/<div class="row lbr e-\w" data-fl="([^"]*)" data-li="(\d+)">/g)].map(m => +m[2]), fold = (h.match(/data-act="same" data-k="\[&quot;samelb\|[^"]*"[^>]*><b>Same call<\/b> · (\d+) more needs? ([^<]*?) too/) || []);
-  const inFold = block(h, '<div class="sfb">').match(/data-li="(\d+)"/g) || [];
-  check('the Live board: NJD\'s total Over under the game total Over 5.5, the one with the best chance now — "Same call · 1 more needs plenty of goals too"; PIT\'s total Over its own (each side\'s total fits the game\'s, never the other side\'s — and every line in a fold fits every other); the moneyline and the shots on their own', fold[1] === '1' && fold[2] === 'plenty of goals' && (h.match(/data-act="same"/g) || []).length === 1, fold.slice(1));
-  check('…the folded line is a board row like the others (data-li): re-priced every second, its % and colour moving with the clock', inFold.length === 1 && rows.length === 5 && S.lbLive.length === 5 && new Set(rows).size === 5 && inFold.every(m => S.lbLive[+m.match(/\d+/)[0]]?.pct > 0), { rows, inFold, L: S.lbLive.map(x => x ? `${x.t.market} ${x.pct}` : null) });
+  // (1.84.24, the owner, Dec 25 2026, one line everywhere: the Spread tile's line — NJD +1.5, no reading's own here — is on the list too, the moneyline
+  //  folded under it: a sixth row, a second fold; the goals' fold is the one asked)
+  const FH = (h.split(/(?=<div class="sfd)/).find(x => /plenty of goals/.test(x.slice(0, 700))) || '');
+  const rows = [...h.matchAll(/<div class="row lbr e-\w" data-fl="([^"]*)" data-li="(\d+)">/g)].map(m => +m[2]), fold = (FH.match(/data-act="same" data-k="\[&quot;samelb\|[^"]*"[^>]*><b>Same call<\/b> · (\d+) more needs? ([^<]*?) too/) || []);
+  const inFold = block(FH, '<div class="sfb">').match(/data-li="(\d+)"/g) || [];
+  check('the Live board: NJD\'s total Over under the game total Over 5.5, the one with the best chance now — "Same call · 1 more needs plenty of goals too"; PIT\'s total Over its own (each side\'s total fits the game\'s, never the other side\'s — and every line in a fold fits every other); the moneyline and the shots on their own', fold[1] === '1' && fold[2] === 'plenty of goals' && (h.match(/data-act="same"/g) || []).length === 2 && /it wins or loses with this one|to come through/.test(h), [fold.slice(1), (h.match(/data-act="same"/g) || []).length]);
+  check('…the folded line is a board row like the others (data-li): re-priced every second, its % and colour moving with the clock', inFold.length === 1 && rows.length === 6 && S.lbLive.length === 6 && new Set(rows).size === 6 && inFold.every(m => S.lbLive[+m.match(/\d+/)[0]]?.pct > 0), { rows, inFold, L: S.lbLive.map(x => x ? `${x.t.market} ${x.pct}` : null) });
   const seen = S.lbSeen.get('nhl:1');
-  check('…and counted as shown on the board (a folded line that later wins is a hit, one that falls under your bar a drop)', !!seen && seen.size === 5, seen && seen.size);
+  check('…and counted as shown on the board (a folded line that later wins is a hit, one that falls under your bar a drop)', !!seen && seen.size === 6, seen && seen.size);
 }
 
 // ── 5b. (1.39 review) the board's "and N more" counts the lines left off, folds included; a folded card that won keeps its own colours ──
@@ -115,7 +118,7 @@ const pre = show(null);
   const keep = S.LB_SHOW.team; S.LB_SHOW.team = 1;
   let h = ''; try { h = show(live, 'team', 'live', recL, { pre: null, live: null, half: recL, live2: null }); } finally { S.LB_SHOW.team = keep; }
   const drawn = (h.match(/data-li="\d+"/g) || []).length, more = +(/and (\d+) more at your bar/.exec(h) || [])[1];
-  check('1.51 ("show everything"): the board is never cut — every line drawn, a head\'s folded lines too, no "and N more at your bar"', drawn === 4 && !Number.isFinite(more) && !/more at your bar/.test(h), { drawn, more });
+  check('1.51 ("show everything"): the board is never cut — every line drawn, a head\'s folded lines too, no "and N more at your bar"', drawn === 5 /* (1.84.24: the Spread tile's line with them) */ && !Number.isFinite(more) && !/more at your bar/.test(h), { drawn, more });
   check('a folded card that won keeps its own colours under a head that lost: the lost card\'s dim pick reaches only its own pick (.row.s-lost > .pick b), never the cards in its fold', /\.row\.s-lost > \.pick b \{ color: var\(--dim\); \}/.test(S.CSS) && !/\.row\.s-lost \.pick b/.test(S.CSS));
 }
 
