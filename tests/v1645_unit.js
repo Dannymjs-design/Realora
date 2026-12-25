@@ -21,7 +21,7 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value: Strin
 
 // ── D2/D3: the blowout's cut — on a starter's live props (the tracker), and at the halftime break (MINUTES FROM HERE) ──────────────────
 const gm = (per, m, a, h, status = 'inprogress') => ({ id: 401909570, sport: 'ncaam', season: 2027, status, period: per, periodName: String(per), timeRemainingMinutes: m, timeRemainingSeconds: 0, awayTeamScore: a, homeTeamScore: h, awayTeamId: 2097, homeTeamId: 150, awayTeam: { key: 'CAMP', name: 'Campbell' }, homeTeam: { key: 'DUKE', name: 'Duke' } });
-const brow = (id, last, tid, min, pts, started = 0) => ({ playerId: id, teamId: tid, started, player: { id, firstName: 'P', lastName: last }, statValues: sv({ min, pts, reb: 3, ast: 2, '3fg': '1/3', pf: 1 }) });
+const brow = (id, last, tid, min, pts, started = 0) => ({ playerId: id, teamId: tid, started, player: { id, firstName: { Blackwell: 'John' }[last] || 'P', lastName: last } /* (1.84.47: his own first name: another one is another man) */, statValues: sv({ min, pts, reb: 3, ast: 2, '3fg': '1/3', pf: 1 }) });
 {
   const box = [brow(1, 'Sarr', 150, 21, 9), brow(2, 'Blackwell', 150, 22, 10), brow(3, 'Boumtje', 150, 19, 9), brow(4, 'Boozer', 150, 20, 6), brow(5, 'Ngongba', 150, 18, 12), brow(6, 'Foster', 150, 10, 4), brow(7, 'Wilkins', 150, 8, 3), brow(8, 'Waddles', 2097, 22, 8)];
   const rec = { sport: 'ncaam', label: 'CAMP @ DUKE', kind: 'pre', at: Date.now() - 2 * 3600e3, frac: 1, fracRaw: 1, names, live: null, pred: { projected_points: { away: 58, home: 90 }, team_picks: [], player_props: [] } };
