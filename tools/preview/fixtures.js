@@ -78,7 +78,7 @@ function makePlayers(sport, team, side, rand) {
 /** One made-up game. o: { sport, id, away, home (team objects), T0 (its start, ms), seed } */
 function makeGame(o) {
   const S = SPORTS[o.sport], rand = rng(o.seed || o.id);
-  const fx = { sport: o.sport, id: o.id, a: o.away, h: o.home, T0: o.T0, S, phase: 'pre', seed: o.seed || o.id, deep: !!o.deep, ...(o.mls ? { mls: 1 } : {}), ...(o.clash ? { clash: 1 } : {}) }; // (deep, 1.71.0: its sides' whole season — the stat explorer's preview)
+  const fx = { sport: o.sport, id: o.id, a: o.away, h: o.home, T0: o.T0, S, phase: 'pre', seed: o.seed || o.id, deep: !!o.deep, ...(o.mls ? { mls: 1 } : {}), ...(o.clash ? { clash: 1 } : {}), ...(o.short ? { short: +o.short } : {}) }; // (deep, 1.71.0: its sides' whole season — the stat explorer's preview)
   fx.players = [...makePlayers(o.sport, o.away, 'a', rand), ...makePlayers(o.sport, o.home, 'h', rand)];
   fx.label = `${o.away.key} @ ${o.home.key}`;
   fx.live = o.live || S.live; fx.fin = o.fin || S.fin;
@@ -227,6 +227,8 @@ function scheduleOf(fx, team, all) {
  * with what Real leaves out of it: a run for a loss, most faceoffs, others' plays), and last season's playoffs — the newest four games, one series, inside a series'
  * item of the schedule as Real has them. */
 const DEEP_N = 22, DEEP_LAST = 14, DEEP_POST = 4, DEEP_MEET = { 4: 0, 13: 1 };
+/** (1.84.34) short: a season that has only begun, so many games a side (football's stays its 14), and tonight's two sides met three times last season too; sat (a player's id): out of the oldest of those, as Real lists a man who was — a row of his with no minutes, "played" beside "did not play" */
+const DEEP_MEET_L = { 5: 2, 8: 3, 11: 4 }, deepMeet = (fx, last) => (last ? (fx.short ? DEEP_MEET_L : {}) : DEEP_MEET);
 const DEEP_TEAMS = {
   nhl: [['ICV', 'Icebreakers', 'Ice Valley'], ['NRP', 'Narwhals', 'North Point'], ['SLT', 'Stallions', 'Saltmarsh'], ['TMB', 'Timberwolves', 'Timberline'], ['CPR', 'Coppers', 'Copper Ridge'],
     ['WHB', 'Whalers', 'Whitby'], ['BRN', 'Barons', 'Brennan'], ['KST', 'Kestrels', 'Kingston Bay']].map(([key, name, city], i) => ({ id: 9311 + i, key, name, city })),
@@ -248,7 +250,7 @@ const DEEP_SC = { nba: [113, 12], ncaam: [74, 9], wnba: [82, 9], nhl: [3.1, 1.7]
 /** n units spread over k parts (seeded): → counts by part. */
 const spreadOver = (n, k, r, w) => { const out = new Array(k).fill(0); const W = w || out.map(() => 1), T = W.reduce((a, b) => a + b, 0); for (let i = 0; i < n; i++) { let x = r() * T, j = 0; while (j < k - 1 && x >= W[j]) { x -= W[j]; j++; } out[j]++; } return out; };
 /** a side's past games, this season (DEEP_N) or last (DEEP_LAST): Real's game objects, newest first */
-const deepN = (fx, last) => (fx.sport === 'nfl' ? (last ? 10 : 14) : last ? DEEP_LAST : DEEP_N), deepGap = fx => (fx.sport === 'nfl' ? 7 : 2.6); // (1.71.3: football plays once a week)
+const deepN = (fx, last) => (fx.sport === 'nfl' ? (last ? 10 : 14) : last ? DEEP_LAST : fx.short || DEEP_N), deepGap = fx => (fx.sport === 'nfl' ? 7 : 2.6); // (1.71.3: football plays once a week)
 const deepPost = (fx, k) => k < DEEP_POST && (fx.sport === 'nba' || fx.sport === 'nhl'); // (1.73.0: last season's newest four are the playoffs, one side)
 /** (1.74.0) which of a deep NBA side's games this season went to overtime (never a meeting of tonight's two sides): three of 22, the score close, five minutes more, with Real's "OT" row, axis and word on the schedule */
 const deepOT = (fx, k, last) => (fx.sport === 'nba' && !last && k % 8 === 5 && !(k in DEEP_MEET)) || (fx.sport === 'nhl' && !last && k % 8 === 3);
@@ -262,7 +264,7 @@ const NY_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', 
 /** (1.84.23) a side's past games made once a game and side, handed out as copies: an answer changed on its way changes nobody else's */
 const DEEP_KEPT = new WeakMap();
 function deepPast(fx, team, last = false) {
-  let by = DEEP_KEPT.get(fx); if (!by) DEEP_KEPT.set(fx, (by = new Map())); const k = [team.id, last ? 1 : 0, fx.T0, fx.seed, fx.a.id, fx.h.id, fx.mls ? 1 : 0, fx.a.key, fx.h.key, fx.a.name, fx.h.name].join('|');
+  let by = DEEP_KEPT.get(fx); if (!by) DEEP_KEPT.set(fx, (by = new Map())); const k = [team.id, last ? 1 : 0, fx.T0, fx.seed, fx.a.id, fx.h.id, fx.mls ? 1 : 0, fx.short || 0, fx.a.key, fx.h.key, fx.a.name, fx.h.name].join('|');
   let L = by.get(k); if (!L) by.set(k, (L = deepPast0(fx, team, last))); return L.map(g => ({ ...g, awayTeam: { ...g.awayTeam }, homeTeam: { ...g.homeTeam } }));
 }
 function deepPast0(fx, team, last) {
@@ -271,9 +273,9 @@ function deepPast0(fx, team, last) {
   for (let k = 0; k < deepN(fx, last); k++) {
     const dt = new Date(fx.T0 - (k + 1) * deepGap(fx) * 864e5 - (k % 3) * 3600e3 - (last ? 300 * 864e5 : 0));
     let id, home, us, them, opp; const ot = deepOT(fx, k, last), so = deepSO(fx, k, last);
-    if (!last && k in DEEP_MEET) { // tonight's two sides met: one game, in both lists
-      const j = DEEP_MEET[k], r = rng(fx.id * 7 + j * 13 + 1); let hs = sc(r), as = sc(r); if (hs === as && fx.sport !== 'soccer') hs += 1; if (so) as = hs > 1 && j % 2 ? hs - 1 : hs + 1;
-      const hm = j === 0 ? fx.a : fx.h; home = hm.id === team.id; us = home ? hs : as; them = home ? as : hs; opp = other; id = fx.id * 1000 + 900 + j;
+    if (k in deepMeet(fx, last)) { // tonight's two sides met: one game, in both lists
+      const j = deepMeet(fx, last)[k], r = rng(fx.id * 7 + j * 13 + 1); let hs = sc(r), as = sc(r); if (hs === as && fx.sport !== 'soccer') hs += 1; if (so) as = hs > 1 && j % 2 ? hs - 1 : hs + 1;
+      const hm = j % 2 === 0 ? fx.a : fx.h; home = hm.id === team.id; us = home ? hs : as; them = home ? as : hs; opp = other; id = fx.id * 1000 + 900 + j;
     } else {
       const r = rng(team.id * 97 + k * 7 + fx.seed + (last ? 5000 : 0)); opp = opps[((last && deepPost(fx, k) ? 0 : k * 3) + team.id) % opps.length]; home = (k + team.id) % 2 === 0; us = sc(r); them = sc(r);
       if (us === them && fx.sport !== 'soccer') us += r() < 0.5 ? 1 : -1, us = Math.max(0, us), them = us === them ? them + 1 : them;
@@ -317,9 +319,9 @@ function deepLines(fx, pg, team, one = false) {
   const us = deepGoals(pg, home), them = deepGoals(pg, !home);
   const k = Math.floor((fx.T0 - Date.parse(pg.dateTime)) / (2.6 * 864e5)), out = [];
   if (HOOP(sp)) {
-    const dnp = i => i === mine.length - 1 && k % 7 === 3, live = mine.filter((p, i) => !dnp(i)), w = live.map(p => p._line[0] * (0.55 + 0.9 * r())), pts = spreadOver(us, live.length, r, w);
+    const out1 = i => !!fx.sat && pg.id === fx.id * 1000 + 904 && String(mine[i].id) === String(fx.sat), dnp = i => (i === mine.length - 1 && k % 7 === 3) || out1(i), live = mine.filter((p, i) => !dnp(i)), w = live.map(p => p._line[0] * (0.55 + 0.9 * r())), pts = spreadOver(us, live.length, r, w);
     mine.forEach((p, i) => {
-      if (dnp(i)) { out.push({ p, sv: [], min: 0, started: false, dnp: true }); return; }
+      if (dnp(i)) { out.push({ p, sv: [], min: 0, started: false, dnp: true, ...(out1(i) ? { sat: 1 } : {}) }); return; }
       const j = live.indexOf(p), P = pts[j], x = hoopShoot(P, r), min = Math.max(8, Math.round(36 - i * 3 + (r() - 0.5) * 8));
       const reb = Math.round(p._line[1] * (0.45 + 1.1 * r())), ast = Math.round(p._line[2] * (0.45 + 1.1 * r())), stl = r() < 0.4 ? 0 : r() < 0.8 ? 1 : 2, blk = p.position === 'C' ? Math.floor(r() * 3) : r() < 0.75 ? 0 : 1, to = Math.round(r() * (i < 4 ? 3.4 : 1.6));
       out.push({ p, x: { ...x, pts: P, ast }, min, started: roleNew(fx, pg, team) ? i < 4 || i === 5 : i < 5, dnp: false, sv: [['min', min], ['pts', P], ['reb', reb], ['ast', ast], ['fg', `${x.fgm}/${x.fga}`], ['3fg', `${x.t3}/${x.tpa}`], ['fts', `${x.ftm}/${x.fta}`], ['stl', stl], ['blk', blk], ['to', to], ['pf', Math.floor(r() * 4)], ['oreb', Math.round(reb * 0.22)], ['dreb', reb - Math.round(reb * 0.22)]] });
@@ -540,7 +542,7 @@ function deepLog(fx, p, season) {
     const home = pg.homeTeamId === t.id, us = home ? pg.homeTeamScore : pg.awayTeamScore, them = home ? pg.awayTeamScore : pg.homeTeamScore;
     rows.push({ playerId: p.id, gameId: pg.id, day: pg.day, dateTime: pg.dateTime, season: pg.season, seasonType: pg.post ? 'postseason' : 'regularseason', gameStatus: 'final', gameResultLabel: us > them ? 'W' : us < them ? 'L' : 'D',
       homeTeamScore: pg.homeTeamScore, awayTeamScore: pg.awayTeamScore, teamId: t.id, homeTeamId: pg.homeTeamId, awayTeamId: pg.awayTeamId, opponentTeamId: home ? pg.awayTeamId : pg.homeTeamId,
-      homeTeam: pg.homeTeam, awayTeam: pg.awayTeam, didNotPlay: x.dnp, minutes: x.min, seconds: 0, started: x.started, position: p.position, statValues: svOf(x.sv) });
+      homeTeam: pg.homeTeam, awayTeam: pg.awayTeam, didNotPlay: x.dnp, ...(x.sat ? { played: true, injuryStatus: 'Out' } : {}), minutes: x.min, seconds: 0, started: x.started, position: p.position, statValues: svOf(x.sv) });
   }
   return { playerBoxScores: rows, statsInfo: { season: last ? 2025 : 2026, ...(fx.sport === 'nba' ? deepRanks(rows, p, last) : {}) } };
 }

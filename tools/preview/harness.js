@@ -201,7 +201,7 @@ async function session(B, { device, games, store = {}, speed = [] }) {
       if (method !== 'GET') { S.realNonGet.push(`${method} ${full}`); return { fulfill: { status: 405, headers: cors, body: '{}' } }; }
       S.realGets++; if (S.fail && S.fail.test(full)) return { fulfill: { status: 500, contentType: 'application/json', headers: cors, body: '{}' } }; // (S.fail: the paths Real doesn't answer)
       let body = {}; try { const ev = S.evening && !/^\/livefeed/.test(full) ? S.evening.answer(full) : null; body = ev && ev.st === 200 ? ev.body : S.evening ? {} : FX.faces(FX.answer(games, full, S.unknown), full); } catch (e) { S.errs.push(`fixture ${full}: ${e.message}`); } // (1.81.0: S.evening — evening.js — answers for the whole of Real)
-      return { fulfill: { status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(body) } };
+      return { fulfill: { status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(body) }, ...(S.slow && S.slow(full) ? { wait: S.slow(full) } : {}) }; // (S.slow, 1.84.34: path → how many ms Real takes over it)
     }
     { const c = S.evening && method === 'GET' && /\/((?:av|tm)\d+)\.webp$/.exec(u), p = c && u.startsWith('https://media.realapp.com/assets/') ? S.evening.pic(c[1]) : null; if (p) return { fulfill: { status: 200, contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: p } }; }
     { const m = FX.FACE_RE.exec(u); if (m && m[0] === u && method === 'GET') { S.faces = (S.faces || 0) + 1; return { fulfill: { status: 200, contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: FX.faceOf(u) } }; } } // (1.78.0: the explorer's pictures — an address with a made-up code only: a grey face drawn here)
@@ -212,7 +212,7 @@ async function session(B, { device, games, store = {}, speed = [] }) {
   if (B.kind === 'playwright') {
     ctx = await B.browser.newContext({ viewport: { width: VIEW.width, height: VIEW.height }, deviceScaleFactor: 2, isMobile: VIEW.isMobile, hasTouch: VIEW.hasTouch, timezoneId: 'America/New_York', locale: 'en-US' });
     for (const [k, f] of Object.entries(fns)) await ctx.exposeFunction(k, f);
-    await ctx.route('**/*', route => { const r = route.request(), a = answerReq(r.method(), r.url()); return a.fulfill ? route.fulfill(a.fulfill) : a.pass ? route.continue() : route.abort(); });
+    await ctx.route('**/*', async route => { const r = route.request(), a = answerReq(r.method(), r.url()); if (a.wait) await new Promise(f => setTimeout(f, a.wait)); return a.fulfill ? route.fulfill(a.fulfill) : a.pass ? route.continue() : route.abort(); });
   } else ctx = await (B.browser.createBrowserContext ? B.browser.createBrowserContext() : B.browser.createIncognitoBrowserContext());
   S.ctx = ctx;
   /** A fresh page on a game, its clock `off` ms from now (the store carried over). */
@@ -228,7 +228,7 @@ async function session(B, { device, games, store = {}, speed = [] }) {
       await page.setViewport(VIEW); await page.emulateTimezone('America/New_York');
       for (const [k, f] of Object.entries(fns)) await page.exposeFunction(k, f);
       await page.setRequestInterception(true);
-      page.on('request', r => { const a = answerReq(r.method(), r.url()); const p = a.fulfill ? r.respond(a.fulfill) : a.pass ? r.continue() : r.abort(); Promise.resolve(p).catch(() => {}); });
+      page.on('request', async r => { const a = answerReq(r.method(), r.url()); if (a.wait) await new Promise(f => setTimeout(f, a.wait)); const p = a.fulfill ? r.respond(a.fulfill) : a.pass ? r.continue() : r.abort(); Promise.resolve(p).catch(() => {}); });
       await page.evaluateOnNewDocument(initJs({ off, store: S.store, version }));
       await page.evaluateOnNewDocument(script);
     }
