@@ -1080,7 +1080,9 @@ async function mlistScenario(B, device) {
     await capture(S, 'list-board', { wait: 1500 });
     if (await H.click(S.page, '[data-act="multiBoard"][data-k="0"]')) { await H.sleep(1500); await capture(S, 'list-live', { wait: 1500 }); }
     else console.log('   (list-live: no "Full view" to tap)');
-    if (wanted('second-panel', device)) { await H.click(S.page, '[data-act="dup"]'); await H.sleep(4000); await capture(S, 'second-panel', { wait: 1500, auditHost: 'real-predictor-2' }); }
+    if (wanted('second-panel', device)) { // (1.83.8: ⧉ stands in the game's own row — opened there, then back on the list)
+      await H.click(S.page, '[data-nv="game"]'); await H.sleep(1500); if (!(await H.click(S.page, '[data-act="dup"]'))) console.log('   (second-panel: no ⧉ to tap)'); await H.sleep(2500); if (listA) await openList(S, listA.id); await H.sleep(2500);
+      await capture(S, 'second-panel', { wait: 1500, auditHost: 'real-predictor-2' }); }
   } finally { await S.close(); }
   return S;
 }
