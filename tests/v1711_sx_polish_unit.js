@@ -6,11 +6,11 @@
 //   without a column of dashes, said plainly, with the opponent's rank badge only where Real lists a row of the stat's words.
 // (1.71.3: the page laid out anew — tests/v1713_sx_page_unit.js —, so the markup these checks read moved; each says where, what it checks as it was.)
 const fs = require('fs'), path = require('path');
-const { load, check, done } = require('./_script');
+const { load, check, done, hasName } = require('./_script');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js');
 const SRC = fs.readFileSync(FILE, 'utf8');
 const T = (what, f) => { let r; try { r = f(); } catch (e) { r = [false, 'threw: ' + (e && e.stack ? e.stack.split('\n').slice(0, 2).join(' | ') : e)]; } check(what, !!r[0], r[1]); };
-const has = n => /\(/.test(n) || new RegExp(`(?:const|let|var|function)\\s+${n.replace(/^~/, '')}\\b`).test(SRC);
+const has = n => /\(/.test(n) || hasName(SRC)(n.replace(/^~/, ''));
 const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const a0 = SRC.indexOf('const CSS = `'), CSS = a0 > 0 ? SRC.slice(a0, SRC.indexOf('\n  `;', a0)) : '';
 const rules = []; { const re = /([^{}]+)\{([^{}]*)\}/g; let m; while ((m = re.exec(CSS))) rules.push([m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim().replace(/\s+/g, ' '), m[2]]); }

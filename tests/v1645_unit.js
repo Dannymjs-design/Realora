@@ -147,7 +147,7 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const html = txt(S.scalpHtml(S.cur.data, B)), sum = S.scalpSum;
   // (1.84.24, the owner, Dec 25 2026, "Yes to all eight": the game's own total is the call, the line the tile names — where the reading has a pick on
   //  both sides, both can win, both are cards; "a pick now too" is a side's total's, v169h1's 10b)
-  check('a total at 85%+ beside its question\'s card is a card of its own, never "nothing to wait for"', ['Over 2.5', 'Under 9.5'].every(p => (B.show || []).some(x => (x.t.promoted ? x.t.alt_pick : x.t.pick) === p && x.pct >= 85)) && !(B.wait || []).some(x => x.pct >= 85) && !/Under 9\.5[^]{0,300}nothing to wait for/.test(html), html.slice(0, 300));
+  check('a total at 85%+ beside its question\'s card is a card of its own, never "nothing to wait for"', ['Over 2.5', 'Under 8.5' /* (9.5 before 1.84.25's hockey totals) */].every(p => (B.show || []).some(x => (x.t.promoted ? x.t.alt_pick : x.t.pick) === p && x.pct >= 85)) && !(B.wait || []).some(x => x.pct >= 85) && !/Under 8\.5[^]{0,300}nothing to wait for/.test(html), html.slice(0, 300));
   check('…and off the strip on top', !(sum || []).some(x => /Under 9\.5/.test(x.pk)), sum);
 }
 
@@ -172,7 +172,7 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   let B = null; try { B = S.lbBuild(false); } catch { /* the checks below say so */ }
   const html = txt(S.scalpHtml(S.cur.data, B)), sum = S.scalpSum;
   check('an Over with no lower line at 85% (every one checked) is off the strip on top', (B.wait || []).some(x => /NYR Total Goals/.test(x.t.market)) && !(sum || []).some(x => /Over 1\.5/.test(x.pk)), sum);
-  check('…and the list says there is nothing to wait for', /no lower line of it reaches 85%[^]{0,80}nothing to wait for/.test(html), html.slice(0, 400));
+  check('…and the list doesn\'t hold it (1.84.27, R-042: under 50% now it is said as gone, once; it said "no lower line of it reaches 85% … nothing to wait for")', /Gone: NYR Total Goals Over 1\.5 \d+%/.test(html) && !/Over 1\.5 \d+% now/.test(html), html.slice(0, 400));
 }
 { // D7: the spread tile in a level game late
   const pre = mk('pre', now - 3 * 3600e3, null, 1, { ...pp(2.6, 3.3), team_picks: [], winner: { team: 'NJD', confidence: 58 } });

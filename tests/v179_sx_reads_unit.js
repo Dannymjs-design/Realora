@@ -3,13 +3,13 @@
 // What each page may ask for is said here by the games' own order, from Real's answers (made up: tools/preview/fixtures.js, a last season of 30 games), and by what the same page asks when nothing is late.
 // Every check but those marked (guard) is wrong on the script before it: `git show cfa6506:real-predictor.user.js > /tmp/b.js`, then RP_FILE=/tmp/b.js. The late answers are a second late, and come only once the page has asked for all it means to.
 const fs = require('fs'), path = require('path'), Module = require('module');
-const { load, check, done } = require('./_script');
+const { load, check, done, hasName } = require('./_script');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8').replace('SX_WH_MS = 1200', 'SX_WH_MS = 1e7') /* (1.84.2: "When it came in" reads by itself once he has stayed on the page a moment; that moment held off: this file counts the page's own reads) */, FXF = path.join(__dirname, '..', 'tools', 'preview', 'fixtures.js');
 Object.defineProperty(globalThis, 'performance', { configurable: true, writable: true, value: { now: () => Number(process.hrtime.bigint()) / 1e6, timeOrigin: Date.now(), getEntriesByType: t => (t === 'navigation' ? [{ type: 'navigation' }] : []) } });
 const J = JSON.stringify, T = async (what, f) => { let r; try { r = await f(); } catch (e) { r = [false, 'threw: ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e)]; } check(what, !!r[0], r[1]); };
 const wait = ms => new Promise(r => setTimeout(r, ms)), ST = (f, ms, ...a) => { const t = setTimeout(f, ms > 400 ? ms : ms / 12, ...a); if (+ms >= 3000 && t && t.unref) t.unref(); return t; };
 const RJ = (status, body = {}) => ({ status, ok: status < 300, headers: { get: k => (k === 'content-type' ? 'application/json' : null) }, json: async () => JSON.parse(J(body)) });
-const has = n => new RegExp(`(?:const|let|var|function\\*?)\\s+${n}\\b|, ${n} = `).test(SRC) || /\(/.test(n);
+const has = n => hasName(SRC)(n) || /\(/.test(n);
 // the made-up games, with a last season of 30 games (the preview's has 14), each side's ids further apart for them
 const FX = (() => { let s = fs.readFileSync(FXF, 'utf8'); for (const [a, b] of [['DEEP_LAST = 14', 'DEEP_LAST = 30'], ['(team.id % 100) * 40', '(team.id % 100) * 90']]) { if (s.split(a).length !== 2) throw new Error(`fixtures.js: "${a}" is not there once`); s = s.replace(a, b); } const m = new Module(FXF, module); m.filename = FXF; m.paths = Module._nodeModulePaths(path.dirname(FXF)); m._compile(s, FXF); return m.exports; })();
 const T0 = Date.parse('2026-12-20T00:00:00Z'), G = Object.fromEntries(['nba', 'nhl', 'nfl'].map((s, i) => [s, FX.makeGame({ sport: s, id: 880000 + 50 * i, away: FX.TEAMS[s][0], home: FX.TEAMS[s][1], T0, deep: true })])), memo = new Map(), fx = p => { if (!memo.has(p)) memo.set(p, FX.answer(Object.values(G), p, {})); return memo.get(p); };
