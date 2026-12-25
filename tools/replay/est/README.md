@@ -1,6 +1,6 @@
 # tools/replay/est — the stat explorer's own estimate, measured (1.83.4)
 
-The explorer shows a number for every stat, and a line of our own where Real gives none (`sxEst`, `sxOwnLine` in the script). These three files say what
+The explorer shows a number for every stat, and a line of our own where Real gives none (`sxEst`, `sxOwnLine` in the script). These files say what
 that number is worth: each finished game of a player's, against what the script would have said from his earlier games alone. Like the rest of
 `tools/replay`, they work in a folder of your own (`WORK/est`); **no answer of Real's is ever kept in this repository.**
 
@@ -9,6 +9,7 @@ that number is worth: each finished game of a player's, against what the script 
 | `fetch.js <sport> <from> <to> <days a read>` | every player's box lines, from Real's bulk list (`/explore/sport/{s}/playerboxscores/top`, `limit=3000`). Signed out, GET only, one at a time, 1.8 s apart, stopped for good by a 403 or a 429, 130 reads at most (`--max=`); `--dry` lists them. Needs playwright. |
 | `pack.js <sport>` | those rows as each player's games, every number by the script's own `sxStatsAll` / `sxValP`. |
 | `score.js [old\|new]` | the estimate scored (`sxEBase`, `sxEMid`, `sxEOver`; `--file=` another copy of the script), about 6 seconds. `score.js usual --sport=nba` prints the sport's row of `SX_EK` from the older part. |
+| `tonight.js --sport=nba [old\|new] [out\|rows\|st]` | (1.87.0) the projection before a game (`sxVrOf`: what a player should get tonight, times what comes of it) against that estimate, on the same games, by class. From `fetch.js`'s answers alone, a few seconds. |
 
 ## What came out (Dec 24 2026: 118 GETs, games up to Dec 23; the constants chosen on the older part, the newest scored once)
 
@@ -45,3 +46,32 @@ So a lean is said from 55 % up, and under that the number is "on the line". When
 - A filter's own games say next to nothing: home or away 0 %, one opponent 0.05 %, a teammate out up to 0.4 % off the miss, and taken at face value 4 to 30 % more of it. So the number goes n ÷ (n + 40) of the way to them.
 - Last season's games are worth about 6 of this one's: 10 % off the miss before a first game, 6.6 % after one or two, 2.3 % after three to five.
 - A part of a game was tested on basketball points alone (our line gone over 46–62 % of the time, the average's about 42 %), college by its own two leagues with the NBA's and the WNBA's constants (1,290 games: a lean of 55–65 came in 59 % and 63 %). Stretches by the clock, tennis, golf and fights: not tested. These, the sides and the filters were looked at with one-off scripts that are not kept here.
+
+## The projection from tonight's surroundings (1.87.0, Dec 25 2026)
+The line of our own stands on the estimate above, as before. A player's **projection** no longer does: it is what they should get tonight (minutes, throws, carries, targets) times what comes of one, both learnt from their newest games most, moved by who is out, by what the
+other side allows, and in hockey, soccer and football by the margin to expect. Every constant was chosen on the older part; the classes were set before anything was looked at; the newest part was scored once, on the frozen build. Change of the miss, who sits out known, and how often a lean of 55 % and more came in:
+
+| | games | miss | the same role | a role up | a teammate out | a lean came in |
+|---|---|---|---|---|---|---|
+| NBA points | 2,883 | −1.8 % | −0.4 % | −10 % | −5 % | 57 → 60 % |
+| NBA points, rebounds, assists | 2,883 | −3.0 % | −1.2 % | −11 % | −8 % | 58 → 62 % |
+| WNBA points, rebounds, assists | 1,738 | −4.2 % | −1.8 % | −21 % | −12 % | 56 → 62 % |
+| NHL shots | 5,985 | −0.8 % | −0.7 % | +0.4 % | −1.6 % | 61 → 61 % |
+| NHL hits | 5,985 | −2.3 % | −2.4 % | −3.1 % | −2.6 % | 64 → 66 % |
+| Soccer passes | 5,890 | −4.9 % | −2.0 % | −22 % | −4.3 % | 56 → 63 % |
+| …the eleven known | 5,819 | −24 % | −17 % | −41 % | −15 % | 56 → 77 % |
+| Soccer shots, the eleven known | 5,819 | −8 % | −5 % | −15 % | −8 % | 63 → 69 % |
+| NFL passing yards | 101 | −9.9 % | +2 % | few | few | 59 → 62 % |
+| NFL carries | 303 | −5.9 % | +1 % | −14 % | −21 % | 52 → 64 % |
+| NFL receiving yards | 730 | −0.8 % | −0.8 % | −0.4 % | +1.9 % | 57 → 58 % |
+| College football passing yards | 166 | −12 % | +0.5 % | −32 % (13) | −28 % (20) | 60 → 65 % |
+
+Every count together, a lean of 55 % and more: NBA 60.8 → 62.5 %, WNBA 60.4 → 63.2 %, NHL 65.2 → 65.9 %, NFL 57.9 → 60.2 %, college football 57.8 → 62.3 %, soccer 66.4 → 67.5 %.
+
+What it does not say:
+- For a player whose role hasn't changed it is hardly better than an average (0 to 2 %): most of a miss is the night itself. The gain is in roles that changed and in who is out.
+- Basketball's gain needs Real's injury notes: knowing only who missed the last game, NBA points −0.3 %.
+- With three weeks of evenings held, which is what a panel new to it has, NBA points −0.8 % (+0.8 % in the same role); with six weeks, the figures above.
+- It did no better, so the old number stays (`SX_VRX`): NFL passing touchdowns, quarterback rushing yards, rushing and receiving touchdowns together; hockey and soccer goals, soccer assists, expected goals and touches; eleven counts of college basketball, whose constants are the NBA's and the WNBA's, not fitted.
+- It did not earn a place: rest, back to back, home and the margin in basketball, what a side allows by position. Bowl games are too few to say. Baseball was out of season.
+- A quarter or a half moves as the whole game does; that was not tested.
