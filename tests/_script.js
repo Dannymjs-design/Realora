@@ -29,7 +29,8 @@ function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON 
   const nope = what => () => { throw new Error(`${what} was called in a unit test`); };
   const doc0 = { hidden: false, addEventListener() {}, createElement: () => ({ attachShadow: () => ({ querySelector: () => null, addEventListener() {} }), remove() {} }), documentElement: { contains: () => false, appendChild() {} }, body: null };
   const doc = opts.doc ? Object.assign(opts.doc, Object.fromEntries(Object.entries(doc0).filter(([k]) => !(k in opts.doc)))) : doc0; // opts.doc: e.g. { title } for a game page's title — the same object, so a test can change it later (hidden…)
-  const win = { fetch: opts.fetch || nope('fetch'), Event: function () {}, dispatchEvent() {}, document: doc, ...(opts.win || {}) }; // opts.fetch: a stand-in Real (GETs answered locally); opts.win: extra page objects (e.g. XMLHttpRequest)
+  const win = { fetch: opts.fetch || nope('fetch'), Event: function () {}, dispatchEvent() {}, addEventListener() {}, removeEventListener() {}, document: doc, ...(opts.win || {}) }; // opts.fetch: a stand-in Real (GETs answered locally); opts.win: extra page objects (e.g. XMLHttpRequest)
+  // (1.84.23: a window that can be listened to, as every page's. Without it the script's ten `window.addEventListener` at its top each threw "is not a function", and to word that error Node reads the whole script again, 150 ms a time: a load took 1.3 to 1.8 s, most of a test's time)
   const fn = new Function('unsafeWindow', 'window', 'document', 'location', 'navigator', 'GM_getValue', 'GM_setValue', 'GM_listValues', 'GM_deleteValue', 'GM_setClipboard', 'GM_xmlhttpRequest', 'GM_info', 'setInterval', 'setTimeout', code);
   // (1.29) opts.gm(o): a stand-in for any GM_xmlhttpRequest — e.g. the outside scoreboards' GETs; it answers through o.onload / o.onerror
   // itself and returns a handle (undefined: the request goes on to the stand-in Claude, or fails as before)
