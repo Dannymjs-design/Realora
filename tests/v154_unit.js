@@ -31,7 +31,7 @@ const mkEl = () => { const el = { _h: '', kids: new Map(), style: {}, dataset: {
     'sgpBuild', 'sgpRow', 'tagBets', 'genLines', 'genPred', 'fracLeftRaw', 'goalCurve', 'predHtml', 'mount', 'render', 'onClick', '~ui', 'NEAR_SURE', 'WATCH_HIST'];
   const store = { settings: { totalsHigh: false, minConf: T, learn: true, open: true } };
   let fetched = [];
-  const X = load([...has(NM), '~ui'], store, { file: process.env.V154_FILE, mpOff: 1 /* (1.91.0: the 90% line's shift is a record only) */, doc: { title: '', createElement: () => ({ attachShadow: () => mkEl(), remove() {} }), documentElement: { contains: () => true, appendChild() {} } }, fetch: async (u, o) => { fetched.push([String(u), (o && o.method) || 'GET']); throw new Error('no-headers'); } });
+  const X = load([...has(NM), '~ui'], store, { file: process.env.V154_FILE, doc: { title: '', createElement: () => ({ attachShadow: () => mkEl(), remove() {} }), documentElement: { contains: () => true, appendChild() {} } }, fetch: async (u, o) => { fetched.push([String(u), (o && o.method) || 'GET']); throw new Error('no-headers'); } });
   const { FX, moment, build } = require('./_sgp_fx')(X, T);
   const m = moment(FX.nba()), b = build(X, m);
   const REC = { ...JSON.parse(JSON.stringify(b.saved)), kind: 'pre', bar: T, sport: 'nba', at: Date.now() - 600000 };

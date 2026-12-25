@@ -14,7 +14,7 @@
 const { load, check, done } = require('./_script');
 const fs = require('fs'), path = require('path');
 const FILE = process.env.FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8'), T = 60;
-const L = (names, store = {}, o = {}) => { try { return load(names, { settings: { minConf: T, learn: true, totalsHigh: false }, ...store }, { file: FILE, mpOff: 1 /* (1.91.0: the off-script shift is a record only; its slices are tested as they were) */, ...o }); } catch (e) { return { __err: String(e).slice(0, 200) }; } };
+const L = (names, store = {}, o = {}) => { try { return load(names, { settings: { minConf: T, learn: true, totalsHigh: false }, ...store }, { file: FILE, ...o }); } catch (e) { return { __err: String(e).slice(0, 200) }; } };
 const ok = S => S && !S.__err;
 const drive = (it, between = () => {}) => { let k = 0; for (;;) { const r = it.next(); if (r.done) return [r.value, k]; k++; between(k); } };
 const deep = x => JSON.parse(JSON.stringify(x));

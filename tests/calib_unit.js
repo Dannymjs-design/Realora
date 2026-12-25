@@ -28,7 +28,7 @@ for (let i = 0; i < 20; i++) {
 // the record as the old version left it: everything from 70 up in one band
 store['learn:soccer'] = { games: 20, rec: {}, calib: { '70+': { n: 90, hit: 85, sum: 90 * 76.8 } }, calibScript: {}, statErr: {}, playbook: [] };
 
-const S = load(['getLearn', 'calibrate', 'calShift', 'calibBucket', 'supportOf', 'updateLearn', 'CAL_BANDS', 'recordHtml', 'learnBlock'], store, { mpOff: 1 }); // (1.91.0: the old steps' own tests — in a reading the three numbers stand in their place)
+const S = load(['getLearn', 'calibrate', 'calShift', 'calibBucket', 'supportOf', 'updateLearn', 'CAL_BANDS', 'recordHtml', 'learnBlock'], store);
 
 // ---- the rebuild
 const L = S.getLearn('soccer');
