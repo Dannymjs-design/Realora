@@ -262,7 +262,7 @@ const NG_FEED = { game: ngGame([[1], [4], [3, 5], [2]], [[4], [2], [4, 7], [4]],
   check('…and a game Real marks "delayed" after it started stays where it was in the games list (never "Up next")', /const GL_NOT_YET = \/\^\(scheduled\|created\|not \?started\|pre\[- \]\?game\|pre\)\$\/i;/.test(SRC));
 }
 
-check('the games bar shown between renders fits the body at once (GitHub\'s run of gamelist.js: the body kept its old height until the next render)', /if \(b\.style\.display !== d\) \{ b\.style\.display = d; if \(!glInRender\) fitBody\(\); \}/.test(SRC));
+check('the games shown between renders leave the body\'s height alone (GitHub\'s run of gamelist.js: the body kept its old height until the next render; 1.83.8: they are a menu over the page, no bar under the head — nothing to fit)', /\n    [^\n]*\.gl\{position:absolute;z-index:\d+;top:48px;/.test(SRC) && !/ui\.gl\b/.test((SRC.match(/\n  function fitBody\(\) \{[^]*?\n  \}\n/) || ['ui.gl'])[0]));
 
 console.log(`${n} checks, ${bad} wrong`);
 process.exit(bad ? 1 : 0);
