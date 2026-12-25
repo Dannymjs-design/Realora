@@ -5170,6 +5170,9 @@
   const statMap = list => Object.fromEntries((list || []).map(q => [q.label, q.value]));
   const pidOf = b => b.playerId || b.player?.id;
   const appeared = b => !!b && !b.didNotPlay && b.played !== false && (b.minutes == null ? (b.statValues || []).length > 0 : +b.minutes > 0);
+  /** (1.84.53) He played in this game of his log, or this box: the rule his own page has (the explorer's, 1.84.49) — not a night Real says he sat out, nor a game still on, nor a box with no minutes and
+   *  nothing counted in it; a few seconds that Real rounds down to 0 minutes are a game once anything is counted. For the card's "won 5 of last 10" (ownHitRates). */
+  const wasIn = b => { if (!b || b.didNotPlay === true || b.played === false || isLive({ status: b.gameStatus })) return false; const m = statMap(b.statValues); return !('min' in m) || toMin(m.min) > 0 || Object.entries(m).some(([l, v]) => !/^(?:min|\+\/-|pm|fp|rat\w*)$|%/.test(l) && /^\d/.test(String(v ?? '').trim()) && String(v).split('/').some(x => +x > 0)); };
   /* 1.84.45 (told, C) — what a reading is told from Real's boxes, season lines and splits, counted right. The owner, Dec 25 2026, asked "I'm still asking
    *  because this changes what Claude reads for your picks: can I fix these, and any others the check finds?", answered "Fix them all". For the
    *  briefing alone: no model, tracker, learner, grading or explorer reads any of these, and Real's own numbers stay as they are for them. */
@@ -6012,9 +6015,15 @@
     const keyPlayers = dp ? [...keyStd, ...pickKey(per + dp.keyPlus, dp.golfKey, dp.keyMax).filter(p => !keyStd.includes(p))].slice(0, dp.keyMax) : keyStd;
     if (std) std.key = keyStd.length;
     onStep(`Reading ${keyPlayers.length} players' game logs`);
+    // (1.84.53) "Won 3 of last 6" stood on a card whose own page says 5 of 10: basketball's logs list the nights a player sat out too (28 rows of 100 in the NBA), and an answer is his newest
+    // ten rows, all of it together. Whoever sat out one of his side's last ten games — their boxes are in hand — is asked for with a longer list, in the same one read. The reading is made from
+    // the ten rows it always was; the last ten games he played are kept beside them, for the card's count alone (`ten`: ownHitRates)
+    const sat = new Set(), long = new Map(), ten = {};
+    if (HOOPS.has(sport)) teamIds.forEach((tid, i) => { for (const x of (teamData[i * 3 + 1]?.games || []).filter(x => isEnded(x) && x.id !== game.id).sort((p, q) => new Date(q.dateTime) - new Date(p.dateTime)).slice(0, 10)) { if (!deep[x.id]) continue; const on = new Set((deep[x.id].playerBoxScores || []).filter(wasIn).map(b => String(pidOf(b)))); for (const p of keyPlayers) if (p.teamId === tid && !on.has(String(p.id))) sat.add(p.id); } });
     // (1.26, golf: a golfer's log changes only after an event — kept GOLF_FEED_MS, slimmed; so the first reading of a day reads them, later ones none)
-    const feeds = await pool(keyPlayers.map(p => () => { if (sport !== 'golf') return realGet(`/players/${p.id}/sport/${sport}/seasonfeed`); const c = cacheGet(`gfeed:${p.id}`); if (c && c.v && Date.now() - c.at < GOLF_FEED_MS) return c.v; return realGet(`/players/${p.id}/sport/${sport}/seasonfeed`).then(j => { const v = j && golfSlim(j); if (v) cachePut(`gfeed:${p.id}`, { at: Date.now(), v }); return v || j; }); }), 2);
+    const feeds = await pool(keyPlayers.map(p => () => { if (sport !== 'golf') return realGet(`/players/${p.id}/sport/${sport}/seasonfeed${sat.has(p.id) ? '?limit=40' : ''}`); const c = cacheGet(`gfeed:${p.id}`); if (c && c.v && Date.now() - c.at < GOLF_FEED_MS) return c.v; return realGet(`/players/${p.id}/sport/${sport}/seasonfeed`).then(j => { const v = j && golfSlim(j); if (v) cachePut(`gfeed:${p.id}`, { at: Date.now(), v }); return v || j; }); }), 2);
     stop();
+    feeds.forEach((f, i) => { if (sat.has(keyPlayers[i].id) && Array.isArray(f?.playerBoxScores)) { long.set(i, f.playerBoxScores); f.playerBoxScores = f.playerBoxScores.slice(0, 10); } }); // (1.84.53)
     // (1.64.5, the helper's STO @ LSU file: Real lists tonight's game, in play, as the newest of a player's games — "vs STO (bench) | min 5"
     //  in KEY PLAYERS, "last 3 19.0 vs previous 7 33.4", a hit rate off 3 points in 5 minutes. Tonight is no last game: left out, as golf's)
     for (const f of feeds) if (f && Array.isArray(f.playerBoxScores)) f.playerBoxScores = f.playerBoxScores.filter(b => !(b && b.gameId != null && String(b.gameId) === String(game.id)));
@@ -6030,11 +6039,12 @@
     if (short.length) {
       const logOf = async (i, q) => { try { return inSea(await realGet(`/players/${keyPlayers[i].id}/sport/${sport}/seasonfeed?${q}`)); } catch { return []; } }; // (Real refusing it: what he has stands)
       await pool(short.map(([i, more]) => async () => {
-        const f = feeds[i]; if (more) { const L = await logOf(i, 'limit=40'); if (L.length > f.playerBoxScores.length) f.playerBoxScores = L.slice(0, 10); }
+        const f = feeds[i]; if (more) { const L = long.has(i) ? inSea({ playerBoxScores: long.get(i) }) /* (1.84.53: in hand) */ : await logOf(i, 'limit=40'); if (L.length > f.playerBoxScores.length) f.playerBoxScores = L.slice(0, 10); }
         const n = f.playerBoxScores.length, sd = flow?.sched?.[keyPlayers[i].teamId]; if (n < 5 && sd && sd.filter(it => it.s === game.season).length < 5) f.playerBoxScores = f.playerBoxScores.concat((await logOf(i, `season=${game.season - 1}&limit=40`)).filter(b => b.played !== false && !b.didNotPlay).slice(0, 10 - n).map(b => ({ ...b, ls: 1 })));
       }), 2);
       stop();
     }
+    long.forEach((R, i) => { const L = feeds[i].playerBoxScores; if (L.some(b => !wasIn(b))) ten[keyPlayers[i].id] = inSea({ playerBoxScores: R }).filter(wasIn).concat(L.filter(b => b.ls)).slice(0, 12); }); // (1.84.53)
     if (whoIs) feeds.forEach(f => playerLog(f, whoIs));
     if (sport === 'mlb') { // every batted ball this season: exit velocity, launch angle, expected average
       const batsStd = keyStd.filter(p => !/^(P|SP|RP)$/i.test(p.position || '')).slice(0, 14);
@@ -6083,7 +6093,7 @@
     splitFor.forEach((p, i) => { splits[p.id] = { venue: splitRaw[i * 3], vsNow: splitRaw[i * 3 + 1], vsLast: splitRaw[i * 3 + 2], home: p.teamId === h }; });
 
     const result = { game, live, stats, players, posts, markets, comments, postComments, lineup, plays, teamIds, teamData, polls, history, deep, key: keyPlayers, feeds, whoIs,
-      compare, teamFeeds: [awayFeed, homeFeed], teamSplits: { awayRoad, homeHome, awayL10, homeL10 }, predMarkets, splits, flow, extra, today, ...(std ? { std } : {}) };
+      compare, teamFeeds: [awayFeed, homeFeed], teamSplits: { awayRoad, homeHome, awayL10, homeL10 }, predMarkets, splits, flow, extra, today, ...(std ? { std } : {}), ...(Object.keys(ten).length ? { ten } : {}) };
     result.pollsAt = pollsAt; // (1.65.0 g)
     stop(); // (1.28: never a cancelled read kept as this game's full read)
     if (!bg) memoPut({ key: `${sport}:${gameId}`, at: Date.now(), data: result });
@@ -13947,7 +13957,7 @@ Answer with the JSON object described by the response format.`;
   function ownHitRates(pred, d) {
     const rows = (d?.key || []).map((p, i) => ({ player: p, i }));
     for (const t of pred?.player_props || []) {
-      t.hit_src = 'claude'; if (t.alt_line) t.alt_hit_src = 'claude';
+      t.hit_src = 'claude'; if (t.alt_line) t.alt_hit_src = 'claude'; for (const k of HIT_TEN) delete t[k];
       const row = findBox(rows, t.player);
       if (!row) continue;
       const logs = (d.feeds?.[row.i]?.playerBoxScores || []).filter(b => b.played !== false).slice(0, 10);
@@ -13958,12 +13968,20 @@ Answer with the JSON object described by the response format.`;
       const here = atHome == null ? [] : all.filter(b => b.homeTeamId != null && (b.homeTeamId === b.teamId) === atHome).slice(0, 10);
       const ven = here.length >= 3 ? pickHitRate(here, t.market, String(t.line || ''), t.pick !== 'under', d?.game?.sport) : null;
       if (ven) { t.hit_venue = ven; t.hit_at = atHome ? 'home' : 'away'; } else { delete t.hit_venue; delete t.hit_at; }
+      const aOver = /under/i.test(t.alt_line) ? false : /over|\+/i.test(t.alt_line) ? true : t.pick !== 'under'; let alt = null;
       if (t.alt_line) {
-        const aOver = /under/i.test(t.alt_line) ? false : /over|\+/i.test(t.alt_line) ? true : t.pick !== 'under', alt = pickHitRate(logs, t.market, String(t.alt_line), aOver, d?.game?.sport);
+        alt = pickHitRate(logs, t.market, String(t.alt_line), aOver, d?.game?.sport);
         if (alt) { t.alt_hit_rate = alt; t.alt_hit_src = 'logs'; }
       }
+      // (1.84.53) …and over the last ten games he played, where his ten rows hold nights he sat out (d.ten, collect): what the card says, as his own page counts it
+      const ten = ((d.ten || {})[row.player.id] || []).filter(b => propValue(b, t.market) != null).slice(0, 10); if (!ten.length) continue;
+      const say = (L, line, over) => pickHitRate(L, t.market, String(line || ''), over, d?.game?.sport), m10 = say(ten, t.line, t.pick !== 'under'), a10 = t.alt_line ? say(ten, t.alt_line, aOver) : null, h10 = atHome == null ? [] : ten.filter(b => b.homeTeamId != null && (b.homeTeamId === b.teamId) === atHome);
+      if (m10 && m10 !== main) { t.hit_ten = m10; const v10 = say(h10, t.line, t.pick !== 'under'); if (v10) { t.ten_venue = v10; t.ten_at = atHome ? 'home' : 'away'; } } if (a10 && a10 !== alt) t.alt_hit_ten = a10;
     }
   }
+  /** (1.84.53) The four marks of the count over the last ten games he played: the card's alone. The review is sent the count it was sent before (withRefs), and the day's notes are chosen by that
+   *  one too (dnOfRec, through hitOf). */
+  const HIT_TEN = ['hit_ten', 'alt_hit_ten', 'ten_venue', 'ten_at'];
   /** A hit rate as shown: { w, n } = the pick won w of the last n. Readings from before 1.18 hold Claude's own count, which for an
    *  under was sometimes the games that went OVER ("Under 2.5, 95%, hit 1/10") — there, the reading that fits the confidence is used. */
   function hitOf(t, alt) {
@@ -14252,7 +14270,7 @@ Answer with the JSON object described by the response format.`;
   /** A safer line the script puts in place of another drops what belonged to the old one — its number before the track record
    *  (raw_alt_confidence: calibrateScriptAlts would skip the new line, the card would say "Safer line was 58%", and the review would
    *  file the new line's result under the old line's number), its held-back mark, its lowered-from, its hit rate. */
-  function freshAlt(t) { for (const k of ['raw_alt_confidence', 'alt_cap0', 'alt_ps0', 'alt_ps1', 'alt_os', 'alt_os0', 'alt_os1', 'alt_cal_held', 'alt_against_own', 'alt_hit_rate', 'alt_hit_src', 'alt_cut', 'alt_flip', 'alt_bet', 'alt_live0', 'alt_line']) delete t[k]; return t; } // (fillAlts and soccerAlts too — 1.28 review)
+  function freshAlt(t) { for (const k of ['raw_alt_confidence', 'alt_cap0', 'alt_ps0', 'alt_ps1', 'alt_os', 'alt_os0', 'alt_os1', 'alt_cal_held', 'alt_against_own', 'alt_hit_rate', 'alt_hit_src', 'alt_hit_ten', 'alt_cut', 'alt_flip', 'alt_bet', 'alt_live0', 'alt_line']) delete t[k]; return t; } // (fillAlts and soccerAlts too — 1.28 review)
   const halfSteps = (a, b) => Array.from({ length: Math.round(b - a) + 1 }, (_, i) => a + i);
   const WIN_LADDER = { nba: halfSteps(1.5, 15.5), wnba: halfSteps(1.5, 13.5), ncaam: halfSteps(1.5, 17.5), ncaaw: halfSteps(1.5, 17.5), nfl: halfSteps(1.5, 14.5), ncaaf: halfSteps(1.5, 17.5),
     nhl: [1.5, 2.5], mlb: [1.5, 2.5, 3.5], ncaabb: [1.5, 2.5, 3.5, 4.5], soccer: ['dc', 1.5, 2.5] };
@@ -16975,7 +16993,7 @@ Answer with the JSON object described by the response format.`;
     const c = JSON.parse(JSON.stringify(pred || {}));
     for (const [ref, { it }] of Object.entries(refMap(c))) {
       it.ref = ref;
-      for (const k of ['yn_bet', 'raw_confidence', 'raw_alt_confidence', 'cap0', 'alt_cap0', 'ps0', 'ps1', 'alt_ps0', 'alt_ps1', 'os', 'alt_os', 'os0', 'os1', 'alt_os0', 'alt_os1', 'os_out', 'raw_win_probability', 'claude_win_probability', 'alt_auto', 'cal_held', 'alt_cal_held', 'hit_src', 'alt_hit_src', 'cut', 'alt_cut', 'flip', 'alt_flip', 'bet', 'alt_bet', 'closing', 'live0', 'alt_live0', 'own', 'alt_own', 'alt_win', 'read_settled', 'alt_read_settled', 'yn_np']) delete it[k];
+      for (const k of ['yn_bet', 'raw_confidence', 'raw_alt_confidence', 'cap0', 'alt_cap0', 'ps0', 'ps1', 'alt_ps0', 'alt_ps1', 'os', 'alt_os', 'os0', 'os1', 'alt_os0', 'alt_os1', 'os_out', 'raw_win_probability', 'claude_win_probability', 'alt_auto', 'cal_held', 'alt_cal_held', 'hit_src', 'alt_hit_src', ...HIT_TEN, 'cut', 'alt_cut', 'flip', 'alt_flip', 'bet', 'alt_bet', 'closing', 'live0', 'alt_live0', 'own', 'alt_own', 'alt_win', 'read_settled', 'alt_read_settled', 'yn_np']) delete it[k];
       for (const m of [it.carry, it.alt_carry]) if (m && typeof m === 'object') delete m.off; // (1.84.18, R-010: the panel's mark of a prop kept grey — the review is sent the row as before)
       // the panel's own bookkeeping: not part of what's graded (1.29 review: nor the panel's own won / lost for a line the score settled while the reading was made — the review grades it from the box)
     }
@@ -32434,8 +32452,9 @@ Answer with the JSON object described by the response format.`;
     const c = shownConf(t), lt = t.promoted ? String(t.alt_line || '') : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`;
     return `<div class="why miss"><span class="wl">Missed</span> ${a ? `projected ${esc(projSay(t, v => r1r(v) ?? '?'))} · ${esc(lt)} at ${c}% · finished <b>${esc(ddSays(t) ? (+a.have >= 1 ? 'with one' : 'without one') : a.have)}</b> — ${a.tags.map(x => `<span class="atg" data-atg="${x.k}">${esc(herWords(x.txt, (rec || cur.data)?.sport || cur.sport))}</span>`).join(' · ')}` : ''}${rv?.underestimated ? `<div class="dim">The review: ${esc(ky(rv.underestimated, rec || cur.data))}</div>` : ''}</div>`;
   }
-  /** "won 9 of last 10" — how often this pick itself won in the player's recent games (see hitOf). */
-  const hitTxt = (t, alt) => { const h = hitOf(t, alt), raw = String((alt ? t.alt_hit_rate : t.hit_rate) || '').trim(); return h ? `<span title="${herWords(h.logs ? 'Counted from his last games on Real: how often this exact pick would have won' : 'Claude\'s count of how often this pick would have won in his last games', cur.sport)}">won ${h.w} of last ${h.n}</span>${!alt && h.logs && /^\d+\/\d+$/.test(String(t.hit_venue || '')) ? ` · <span title="${herWords('The same count over his games', cur.sport)} ${t.hit_at === 'home' ? 'at home' : 'away'} — ${herWords('where he plays this game', cur.sport)}">${esc(String(t.hit_venue).replace('/', ' of '))} ${t.hit_at === 'home' ? 'at home' : 'away'}</span>` : ''}` : raw ? `hit ${esc(raw)}` : ''; };
+  /** "won 9 of last 10" — how often this pick itself won in the player's recent games (see hitOf); 1.84.53: over the last ten he played, where that is known (ownHitRates). */
+  const hitSaid = (t, alt) => { const m = /^(\d+)\/(\d+)$/.exec(String((alt ? t.alt_hit_ten : t.hit_ten) || '')); return m ? { w: +m[1], n: +m[2], logs: true } : hitOf(t, alt); };
+  const hitTxt = (t, alt) => { const h = hitSaid(t, alt), [vn, vw] = t.hit_ten ? [t.ten_venue, t.ten_at] : [t.hit_venue, t.hit_at], raw = String((alt ? t.alt_hit_rate : t.hit_rate) || '').trim(); return h ? `<span title="${herWords(h.logs ? 'Counted from his last games on Real: how often this exact pick would have won' : 'Claude\'s count of how often this pick would have won in his last games', cur.sport)}">won ${h.w} of last ${h.n}</span>${!alt && h.logs && /^\d+\/\d+$/.test(String(vn || '')) ? ` · <span title="${herWords('The same count over his games', cur.sport)} ${vw === 'home' ? 'at home' : 'away'} — ${herWords('where he plays this game', cur.sport)}">${esc(String(vn).replace('/', ' of '))} ${vw === 'home' ? 'at home' : 'away'}</span>` : ''}` : raw ? `hit ${esc(raw)}` : ''; };
   /* 1.28 — the Projections tab, live (the user: "i just saw a total tackles move from 30 to 29 to 38 — we might need something similar to
    * a live projection we have for the picks"). For the game on screen while it is on — or played out, with Real's final box — each number
    * shows what Real's box has now and where it is projected to end ("8 › 15.4"), from the same arithmetic as the picks' live lines
@@ -33052,7 +33071,7 @@ Answer with the JSON object described by the response format.`;
    *  logs read once (bookLineOf's own memo); plsKeep runs it whole, for the tests.) */
   function* plsKeepGen(d, pred, gen, sport, names) {
     if (!d || !pred || sport === 'golf') return null;
-    const book = bookLineOf(d), rows = (d.key || []).map((p, i) => ({ player: p, i })), m = {};
+    const TN = d.ten, book = bookLineOf(TN && Array.isArray(d.feeds) ? { ...d, feeds: d.feeds.map((f, i) => (TN[d.key?.[i]?.id] ? { ...f, playerBoxScores: TN[d.key[i].id] } : f)) } : d) /* (1.84.53: the last ten he played, as the card's "won 5 of last 10" beside it; the panel's own lines are made from the ten rows they were: genLines' own bookLineOf) */, rows = (d.key || []).map((p, i) => ({ player: p, i })), m = {};
     for (const t of [...(pred.player_props || []), ...(gen?.props || [])]) {
       if (Object.keys(m).length >= PLS_MAX) break;
       if (!t || !t.player || !t.market || partMk(t.market, sport)) continue;
