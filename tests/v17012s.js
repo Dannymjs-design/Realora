@@ -36,14 +36,15 @@ const SETTINGS = { apiKey: 'sk-ant-preview-stand-in-not-a-key', auto: true, dail
     // element, so each head's .sldv / .lp is observed through the tile's root and counted by what changed)
     const cnt = await H.inRoot(page, () => new Promise(res => {
       const box = document.getElementById('real-predictor').shadowRoot; const c = { sv: 0, lp: 0, draws: 0 };
-      const mo = new MutationObserver(ms => { for (const m of ms) { const t = m.target.nodeType === 3 ? m.target.parentNode : m.target; if (!t || !t.classList) continue; if (m.type === 'childList' && [...m.addedNodes].some(x => x.querySelector && x.querySelector('.sldv') && !t.classList.contains('sldv'))) { c.draws++; continue; } if (t.classList.contains('sldv')) c.sv++; else if (t.classList.contains('lp') && t.closest('.sldr')) c.lp++; } });
-      mo.observe(box, { subtree: true, childList: true, characterData: true }); setTimeout(() => { mo.disconnect(); res(c); }, 10000);
+      const mo = new MutationObserver(ms => { for (const m of ms) { const t = m.target.nodeType === 3 ? m.target.parentNode : m.target; if (!t || !t.classList) continue; if (m.type === 'childList' && [...m.addedNodes].some(x => x.querySelector && x.querySelector('.sldv') && !t.classList.contains('sldv'))) { c.draws++; continue; } if (t.classList.contains('sldv')) { if (m.type !== 'attributes') c.sv++; } else if (t.classList.contains('lp') && t.closest('.sldr') && (m.type === 'attributes' || !t.dataset.rd)) c.lp++; } });
+      mo.observe(box, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['data-x'] }); // (1.84.45, his decision 8: whole points are what it says; the tenth is in data-x)
+      setTimeout(() => { mo.disconnect(); res(c); }, 10000);
     }));
     check('1b. over 10 s the raw number beside it ticks (its .lp rewritten) while the big figure is written at most once a second (and only on a change)', cnt && cnt.lp >= 3 && cnt.sv <= 10, cnt);
     // 2: a raw move made by the game itself — the made-up game's score (read by the clock read every 2 s here); the clock held still first
     clearInterval(tick); await H.sleep(5000);
-    const sv = () => H.inRoot(page, r => { const e = r.querySelector('.lt[data-sld$="|T"] .sldv'); return e ? e.textContent : null; });
-    const rw = () => H.inRoot(page, r => { const e = r.querySelector('.lt[data-sld$="|T"] .sldr .lp'); return e ? +e.textContent : NaN; });
+    const sv = () => H.inRoot(page, r => { const e = r.querySelector('.lt[data-sld$="|T"] .sldv'); return e ? e.dataset.x || e.textContent : null; });
+    const rw = () => H.inRoot(page, r => { const e = r.querySelector('.lt[data-sld$="|T"] .sldr .lp'); return e ? +(e.dataset.x || e.textContent) : NaN; });
     const s0 = await sv(); g.live.h += 3; const t0 = Date.now();
     const ch = await H.until(async () => (await sv()) !== s0, 15000, 100);
     check('2a. a basket of 3 (the raw total up 3, past the 2-point deadband) reaches the big figure within a read and a second', ch && Date.now() - t0 <= 8000, { s0, now: await sv(), raw: await rw(), ms: Date.now() - t0 });

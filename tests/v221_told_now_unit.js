@@ -10,7 +10,7 @@
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path'), Module = require('module');
 const NEW = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), J = JSON.stringify;
-const { V18435, V18435S, T_RULE } = require('./_v1790'), OLD = V18435(NEW);
+const { V18435T: V18435, V18435S, T_RULE } = require('./_v1790'), OLD = V18435(NEW); // (V18435T: these three alone — the door V18435 puts later parts back too)
 // the games and the harness are tests/v1790_payload_unit.js's, read as written up to its own comparison (its clock stands still at 2026-12-02)
 const file = path.join(__dirname, 'v1790_payload_unit.js'), full = fs.readFileSync(file, 'utf8'), end = full.indexOf("// ---------- one request against 1.70.12's"), m = new Module(file, module);
 m.filename = file; m.paths = module.paths; const put = (s, a, b) => { if (s.split(a).length !== 2) throw new Error(`the harness moved: ${a}`); return s.replace(a, () => b); };

@@ -1,4 +1,4 @@
-// NEXT — the main screen says what Real's rows say: who is out, the games of nothing, chances created. The owner, Dec 25 2026: "Missing stat/ wrong stats are a huge issue so make sure you fix any issues with a addon of ultra code".
+// 1.84.47 — the main screen says what Real's rows say: who is out, the games of nothing, chances created. The owner, Dec 25 2026: "Missing stat/ wrong stats are a huge issue so make sure you fix any issues with a addon of ultra code".
 // Made-up nights in Real's shapes (tests/_hm_world.js: c.squad a side's own list of players, tweak → { nil: true } a row Real rates exactly 0, c.log a player's own list of games). Each check but (guard) is wrong on 1.84.43: `git show ddb3a89:real-predictor.user.js > /tmp/b.js`, then RP_FILE=/tmp/b.js node tests/v225_home_rows_unit.js
 //  1. who is out: Real's list of a side, once a night, only for sides on the page;  2. it stands after a reload, other days' too;  3. Real without such a list;  4. a game Real's list of everyone leaves out is not one he missed;  5. chances created;  6. a coming day opens like tonight
 'use strict'; process.env.TZ = 'America/New_York';
