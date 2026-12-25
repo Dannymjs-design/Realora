@@ -374,7 +374,7 @@ const held = (c, left) => !!c && c.stopped && Math.abs(c.left - left) < 0.6;
       for (let s = 0; s <= 8; s++) S.storeGame(P(600 - s), at(s));
       S.storeGame(P(591, notice), at(9)); if (s9) S.storeGame(P(590, notice), at(10)); // (then the whistle: Real's store goes quiet)
       const el = { title: '', textContent: '', classList: { contains: () => false, toggle() {} }, closest: () => null, hasAttribute() { return !!this.title; }, removeAttribute() { this.title = ''; }, setAttribute(k, v) { if (k === 'title') this.title = v; }, getAttribute(k) { return k === 'title' ? this.title : null; } };
-      S.setUi({ body: { querySelectorAll: s => (s === '.gclk' ? [el] : []), querySelector: () => null } }); S.setBase({ period: 2, left: 590 });
+      S.setUi({ body: { querySelectorAll: s => (/^\.gclk\b/.test(s) ? [el] : []), querySelector: () => null } }); S.setBase({ period: 2, left: 590 });
       S.tickLive();
       const c = S.clockNow(), sh = S.stopShow();
       return { title: el.title, stopped: !!(c && c.stopped), words: sh ? sh.label : '', clk: !!(sh && sh.clk) };

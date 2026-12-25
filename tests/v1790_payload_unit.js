@@ -205,7 +205,7 @@ const one = (sport, X, Y, tally, pre = false) => {
   for (const [nm] of MASK) console.log(`    ${nm}: ${totals.masked[nm] || 0} masked, ${totals.differed[nm] || 0} differed`);
   // (the merge, stage 2: with a player's props priced on his own projection and minutes — part M1 —, a player's held line may differ in soccer and
   //  the NHL too: "Jo Starr Shots Over 1.5 — 78% pre-game → ~33% now (… (expected ~0.4 more))", ~38% and ~0.5 before; no other line of theirs)
-  T('d. …and only basketball\'s requests hold one of them, but for a player\'s own held line in soccer and the NHL, and football\'s prices in the 3rd quarter (6 lines: the overtime a level end brings comes in from half-time on — the review\'s fix round, B-3) (every other masked line of the other sports is 1.70.12\'s to the last digit)', () => [Object.entries(movedBy).every(([sp, k]) => HOOPS4.includes(sp) ? k > 0 : k === (movedPl[sp] || 0) + ({ nfl: 4, ncaaf: 2 }[sp] || 0)) && movedPl.soccer === 1 && movedPl.nhl === 1 && !movedPl.nfl && !movedPl.mlb && [...movedFb].every(x => /^(?:held: |the review's JSON: |the reading's JSON: )/.test(x)), [movedBy, movedPl, [...movedFb]]]);
+  T('d. …and only basketball\'s requests hold one of them, but for a player\'s own held line in soccer and the NHL, and football\'s prices in the 3rd quarter (6 lines: the overtime a level end brings comes in from half-time on — the review\'s fix round, B-3) (every other masked line of the other sports is 1.70.12\'s to the last digit)', () => [Object.entries(movedBy).every(([sp, k]) => HOOPS4.includes(sp) ? k > 0 : k === (movedPl[sp] || 0) + ({ nfl: 4, ncaaf: 2, soccer: 44 /* (soccer's own clock: every line of a reading made in play that holds a figure of its goals model) */ }[sp] || 0)) && movedPl.soccer === 1 && movedPl.nhl === 1 && !movedPl.nfl && !movedPl.mlb && [...movedFb].every(x => /^(?:held: |the review's JSON: |the reading's JSON: )/.test(x)), [movedBy, movedPl, [...movedFb]]]);
   // (1.84.0: MINUTES BY GAME SCRIPT quotes the from-here chance only for players whose boxes were read in full — these made-up games have none;
   //  tests/v1840b_unit.js §4 meets that entry, on a whole briefing of both builds)
   const ELSEWHERE = new Set(['minutes at the from-here chance']);
@@ -214,7 +214,7 @@ const one = (sport, X, Y, tally, pre = false) => {
   // in-play model through the blend, its and XS's prices in the held lines and the review's picks); football and baseball 0; 149 with M1: a player's held line in soccer
   // and one in the NHL)
   // (the review's fix round: 155 — football's 6, above; basketball's 147 as they were)
-  const EXPECT_MOVED = 155;
+  const EXPECT_MOVED = 199; // (155 of 1.79.0's, and soccer's own clock's 44)
   T(`d. ${EXPECT_MOVED == null ? 'the lines that differ are the mask\'s alone (above)' : `the lines that differ from 1.70.12's: ${EXPECT_MOVED}`}`, () => [EXPECT_MOVED == null || totals.moved === EXPECT_MOVED, totals.differed]);
   // ================= d2. the mask masks numbers in their listed places, nothing else — on a real in-play request of each kind
   {

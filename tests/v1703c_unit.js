@@ -74,8 +74,8 @@ const fn = n => (typeof n === 'function' ? n : () => null);
   const X = load(WANT, SET);
   const r = T(() => {
     const { rec, tb, g } = live(X, 0.35);
-    X.cur.liveTeamBox = setBox(tb, { cor: 5 }, { cor: 2 }); // (62': FUL 5 · TOT 2)
-    const g2 = { ...g, timeRemainingMinutes: 62 }; X.cur.game = g2; X.cur.boxAt = Date.now();
+    X.cur.liveTeamBox = setBox(tb, { cor: 5 }, { cor: 2 }); // (64': FUL 5 · TOT 2)
+    const g2 = { ...g, timeRemainingMinutes: 64 }; X.cur.game = g2; X.cur.boxAt = Date.now();
     const s0 = JSON.stringify(X.store);
     const of = fn(X.socCntOf)(rec, g2) || [], html = fn(X.socCntHtml)(rec, g2) || '';
     const s1 = JSON.stringify(X.store);
@@ -85,11 +85,11 @@ const fn = n => (typeof n === 'function' ? n : () => null);
     return { of: of.map(x => ({ word: x.word, n: x.n, sa: x.sa, sh: x.sh, on: x.on, v: x.F && x.F.v })), rows: rowsOf(html), html, card: { pj: card.projection, at0: card.at0, pick: card.pick }, on: onOf(st), kind: st.nums.kind, cardTxt, tot, totS: strip(tot), stored: s0 !== s1, oddH: odd(html) };
   });
   const c = !r.err && r.of.find(x => x.word === 'corners');
-  check(`1a: the Total tile's corners row in play — "Corners: 7 in 62' (FUL 5 · TOT 2) — on track for ${r.err ? '?' : f1(r.on)} · the reading had 9.4 (FUL 4.8 · TOT 4.6)" (the reading's team_stats: 4.785 + 4.645 at 58:30)`,
-    !r.err && r.rows[0] === `Corners: 7 in 62' (FUL 5 · TOT 2) — on track for ${f1(r.on)} · the reading had 9.4 (FUL 4.8 · TOT 4.6)` && !r.oddH, r.err || r.rows);
+  check(`1a: the Total tile's corners row in play — "Corners: 7 in 64' (FUL 5 · TOT 2) — on track for ${r.err ? '?' : f1(r.on)} · the reading had 9.4 (FUL 4.8 · TOT 4.6)" (the reading's team_stats: 4.785 + 4.645 at 58:30)`,
+    !r.err && r.rows[0] === `Corners: 7 in 64' (FUL 5 · TOT 2) — on track for ${f1(r.on)} · the reading had 9.4 (FUL 4.8 · TOT 4.6)` && !r.oddH, r.err || r.rows);
   check('1b: …its "on track for" IS the "Total Corners" card\'s: the tracker\'s have + more for Claude\'s card (Over 8.5, at0 6, on 9.43) through liveOf, to 1e-9 — and the card draws the same figure',
     !r.err && c && r.kind === 'count' && Math.abs(c.on - r.on) < 1e-9 && r.card.pj === 9.43 && r.card.at0 === 6 && r.cardTxt.includes(`on track for ${f1(r.on)}`) && Math.abs(c.v - 9.43) < 1e-9, r.err || [c, r.on, r.card, r.cardTxt]);
-  const iS = r.totS ? r.totS.indexOf('Since the in-game reading') : -1, iC = r.totS ? r.totS.indexOf("Corners: 7 in 62'") : -1, iW = r.totS ? r.totS.indexOf('Wait for the drop') : -1;
+  const iS = r.totS ? r.totS.indexOf('Since the in-game reading') : -1, iC = r.totS ? r.totS.indexOf("Corners: 7 in 64'") : -1, iW = r.totS ? r.totS.indexOf('Wait for the drop') : -1;
   check('1c: …drawn on the Total tile (predHtml) under the goals\' rows ("Since the in-game reading…") and before "Wait for the drop", a row of the tile\'s own kind (lw) — never .nolog',
     !r.err && iS >= 0 && iC > iS && (iW < 0 || iC > iW) && /<div class="exw" hidden>(?:(?!<div class="exw").)*<div class="lw skct" title="/.test(r.tot) /* (1.70.10 (b): the context rows — the goals' and the corners' — in the tile's "▸ N more", after the lines and the plans (Wait for the drop first): the owner's "zero … buried primary numbers"; it was before Wait for the drop) */ && /<div class="lw skct" title="/.test(r.tot) && !/class="[^"]*nolog[^"]*"[^>]*>[^<]*Corners:/.test(r.tot), r.err || r.totS);
   check('1d: …and nothing is stored by drawing it (Tampermonkey\'s storage the same before and after)', !r.err && r.rows.length === 1 && !r.stored, r.err || [r.rows, r.stored]);
@@ -216,7 +216,7 @@ const fn = n => (typeof n === 'function' ? n : () => null);
   const X = load(WANT, SET);
   const r = T(() => {
     const { rec, tb, g } = live(X, 0.35);
-    const g2 = { ...g, timeRemainingMinutes: 62 }; X.cur.game = g2;
+    const g2 = { ...g, timeRemainingMinutes: 64 }; X.cur.game = g2;
     X.cur.liveTeamBox = setBox(tb, { cor: 5, yellow: 2, red: 1 }, { cor: 2, yellow: 1, red: 0 }); X.cur.boxAt = Date.now();
     const cnt = fn(X.socCntHtml)(rec, g2) || '';
     // (the cards stay as they are: a red card moves the goals model itself — RED_CARD —, so only the corners column comes and goes)
@@ -229,7 +229,7 @@ const fn = n => (typeof n === 'function' ? n : () => null);
   const words = r.err ? '' : `${strip(r.cnt)} ${(r.cnt.match(/title="[^"]*"/g) || []).join(' ')}`;
   check('5d: the rows say no price, odds, value or edge', !r.err && rowsOf(r.cnt).length === 2 && !/\bodds\b|\bprices?\b|\bpriced\b|\bvalue\b|\bedge\b|\$/i.test(words), r.err || words);
   check('5e: (guard) the Total tile\'s goals lines are as they were — the tile without the corners column is the tile with it, less its row',
-    !r.err && r.w && r.wo && r.w.replace(/<div class="lw skct"[^>]*>.*?<\/div>/g, '').replace(/▸ \d+ more/, '▸ N more') === r.wo.replace(/▸ \d+ more/, '▸ N more') /* (1.70.10 (b): the fold's count says one row fewer) */ && JSON.stringify(r.ws) === JSON.stringify(r.wos), r.err || [r.w && r.w.length, r.wo && r.wo.length]);
+    !r.err && r.w && r.wo && r.w.replace(/<div class="lw skct"[^>]*>.*?<\/div>/g, '').replace(/▸ \d+ more notes?/, '▸ N more') === r.wo.replace(/▸ \d+ more notes?/, '▸ N more') /* (1.70.10 (b): the fold's count says one row fewer) */ && JSON.stringify(r.ws) === JSON.stringify(r.wos), r.err || [r.w && r.w.length, r.wo && r.wo.length]);
 }
 // ── 6. (its review, 1) the row on the newest reading's card — the number every corners card on screen shows ──────────────────────────
 const lpOf = h => { const m = /<b class="lp[^"]*"[^>]*>([^<]*)<\/b>/.exec(String(h || '')); return m ? m[1] : null; };
@@ -349,7 +349,7 @@ const LEN_NOT = [['soccer', 'Corners (45 mins)'], ['soccer', 'Corners after 90 m
     nba: { Rebounds: 'Rebounds (48 min)', Threes: 'Threes in 48 minutes', Steals: 'Steals, 48 mins' }, nhl: { 'Shots on Goal': 'Shots on Goal (60 min)', Hits: 'Hits (60 minutes)', 'Blocked Shots': '60 Minute Blocked Shots' },
     nfl: { Touchdowns: 'Touchdowns (60 minutes)', Sacks: 'Sacks (60 min)', 'First Downs': 'First Downs in 60 minutes' }, mlb: { Hits: 'Hits (9 innings)', Strikeouts: 'Strikeouts (9 innings)', Walks: 'Walks (9 innings)' } };
   // (its fourth review: one load of each build for all 42 runs — the same lines to the digit as a load a run, in a tenth of the time)
-  const XS = new Map(), xOf = src => { if (!XS.has(src)) XS.set(src, load0(GW.filter(n => has(n)), { settings: { totalsHigh: false, minConf: 60, learn: true } }, { src })); return XS.get(src); };
+  const XS = new Map(), xOf = src => { if (!XS.has(src)) XS.set(src, load0(GW.filter(n => has(n)), { settings: { totalsHigh: false, minConf: 60, learn: true } }, { src: require('./_soc').noSoc(src) /* (soccer's own clock aside: a side's corners in play move by it) */ })); return XS.get(src); };
   const genTeam = (src, sport, left, add, ren) => {
     const X = xOf(src);
     const fx = require('./_sgp_fx')(X, 60), f = fx.FX[sport](); if (add) add(f);
