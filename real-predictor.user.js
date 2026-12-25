@@ -54817,6 +54817,16 @@ Answer with the JSON object described by the response format.`;
       const b = n.splitText(z.index); b.splitText(z[0].length); lkX(b); b.parentNode.after(lkE('lkdv', 'span', m ? ` · this drive: ${m[1]} ${f(m[2])}${m[3] ? `, ${m[3]} ${f(m[4])}` : ''} points` : ` · ${q[2]} ${f(`+${q[1]}`)} points`));
     }
   }
+  /* 2.0.4 (R-030) — a score is said at the precision it has. The owner, Dec 25 2026, "Yes to all eight", the last of them: whole points. The
+   * middle of a game misses its final by about 11 points in basketball, and "on track for 239.6 raw 239.5" moved in tenths. The number a tile, its
+   * cell and a card on the score show is whole points in basketball and football and halves in goals and runs (lkWh); the tenth is in its title
+   * and in every sum as before — the look alone: `rd` on the element, its tenth in `x`. A team number, a player's and a tennis count keep theirs. */
+  const lkWhK = sp => (HOOPS.has(sp) || sp === 'nfl' || sp === 'ncaaf' ? 1 : CALL_GOALS.has(sp) ? 2 : 0); // (1: whole points; 2: halves; 0: as given)
+  const lkWh = (t, sp = cur.sport) => { const k = lkWhK(sp); if (!k) return t; let z = false; const o = String(t).replace(/\d+\.\d\s*$/, m => { const v = Math.round(k * +m) / k; z = !v; return String(v); }); return z && / by 0$/.test(o) ? 'level' : o; };
+  /** The ticker's write of a live number: as given, or as lkWh says it where the look has marked it. */
+  const lkPut = (e, t) => { const D = e.dataset; if (!D || !D.rd) { e.textContent = t; return; } D.x = t; const w = lkWh(t); if (e.textContent !== w) e.textContent = w; };
+  const lkRd = e => { if (!e || !e.dataset || e.dataset.rd || !lkWhK(cur.sport)) return; const t = e.textContent; if (!/\d\.\d\s*$/.test(t) && t !== 'level') return; e.dataset.rd = 1; if (!e.title) e.title = `${t} now`; lkPut(e, t); };
+  const lkX1 = e => (e && e.dataset && e.dataset.x) || (e ? e.textContent : ''); // (the number to its tenth)
   function lkCell(k, t) {
     const b = lkE('lkbc', 'button'), v = lkE('lkbv'), s = lkE('lkbs'), p = lkE('', 'small'), f = lkE('', 'b'); b.dataset.act = 'tile'; b.dataset.k = k; v.append(p, f); b.append(lkE('lkbk', 'span', LK_CELL[k]), v, s);
     const src = t.querySelector('.lhd .lon .sldv') || t.querySelector('.lhd .lon .lp') || t.querySelector('.lhd .lon > b') /* (no clock running: baseball, a break, college football's overtime) */, raw = t.querySelector('.lhd .lon .sldr');
@@ -54846,16 +54856,6 @@ Answer with the JSON object described by the response format.`;
     const n = x => +(/[\d.]+$/.exec(x) || [0])[0], w = x => (/ by /.test(x) ? x.replace(/^raw /, '').split(' by ')[0] : ''), a = n(t), b = n(r), d = w(r) && w(t) && w(r) !== w(t) ? a + b : a > b ? a - b : b - a;
     return d >= (/^(nhl|soccer)$/.test(cur.sport) ? 0.2 : 1) - 1e-6;
   }
-  /* 2.0.4 (R-030) — a score is said at the precision it has. The owner, Dec 25 2026, "Yes to all eight", the last of them: whole points. The
-   * middle of a game misses its final by about 11 points in basketball, and "on track for 239.6 raw 239.5" moved in tenths. The number a tile, its
-   * cell and a card on the score show is whole points in basketball and football and halves in goals and runs (lkWh); the tenth is in its title
-   * and in every sum as before — the look alone: `rd` on the element, its tenth in `x`. A team number, a player's and a tennis count keep theirs. */
-  const lkWhK = sp => (HOOPS.has(sp) || sp === 'nfl' || sp === 'ncaaf' ? 1 : CALL_GOALS.has(sp) ? 2 : 0); // (1: whole points; 2: halves; 0: as given)
-  const lkWh = (t, sp = cur.sport) => { const k = lkWhK(sp); if (!k) return t; let z = false; const o = String(t).replace(/\d+\.\d\s*$/, m => { const v = Math.round(k * +m) / k; z = !v; return String(v); }); return z && / by 0$/.test(o) ? 'level' : o; };
-  /** The ticker's write of a live number: as given, or as lkWh says it where the look has marked it. */
-  const lkPut = (e, t) => { const D = e.dataset; if (!D || !D.rd) { e.textContent = t; return; } D.x = t; const w = lkWh(t); if (e.textContent !== w) e.textContent = w; };
-  const lkRd = e => { if (!e || !e.dataset || e.dataset.rd || !lkWhK(cur.sport)) return; const t = e.textContent; if (!/\d\.\d\s*$/.test(t) && t !== 'level') return; e.dataset.rd = 1; if (!e.title) e.title = `${t} now`; lkPut(e, t); };
-  const lkX1 = e => (e && e.dataset && e.dataset.x) || (e ? e.textContent : ''); // (the number to its tenth)
   /** The cell that shows this very number of a tile (who wins: its chance), or null. */
   const lkCellOf = e => { const t = e.closest && e.closest('.headline > .tile'), c = t && t.dataset.k && ui.body.querySelector(`.lkbd > [data-k="${t.dataset.k}"] b[class^="g-"]`); return c && c.textContent === e.textContent.trim() ? c : null; };
   /** The cells' figures: the tiles' own, read off the page as the ticker has just written them — one source, never worked out twice. */
