@@ -66,7 +66,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // 2) ⚙ opened mid-read: the working line with Cancel; a half-typed number stays through the step renders and the live checks
   await click('.foot.ftop [data-act="settings"]'); await sleep(300);
   const busy = await q('[data-view="settings"] [data-busy]');
-  check('⚙ opened mid-read: its working line says the reading carries on (a new key or model for the steps not started yet), with Cancel', /the reading carries on while you're here — a new key or model is used for its Claude steps that haven't started yet/.test(busy || '') && /data-act="cancelRead"/.test(busy || ''), (busy || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 200));
+  check('⚙ opened mid-read: its working line says the reading carries on (a new key or model for the steps not started yet), with Cancel', /the reading carries on while you're here(?: —|,) a new key or model is used for its Claude steps that haven't started yet/ /* (1.84.1, the look: a comma where a long dash stood in ⚙) */.test(busy || '') && /data-act="cancelRead"/.test(busy || ''), (busy || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 200));
   await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; r.querySelector('[data-view="settings"]').__mark = 'form'; r.querySelector('[data-set="minConf"]').__mark = 'field'; });
   const field = (await p.evaluateHandle(() => document.getElementById('real-predictor').shadowRoot.querySelector('[data-set="minConf"]'))).asElement();
   await field.click(); await field.evaluate(f => f.select()); await p.keyboard.type('7'); // half-typed: no Enter, the field never left
