@@ -37,7 +37,7 @@ const games = (sp, se) => { const p = `/teams/${G[sp].a.id}/sport/${sp}/schedule
 const pts = r => +r.statValues.find(v => v.label === 'pts').value, rec = (L, x) => `${L.filter(v => v > x).length}/${L.length}`, ids = L => J(L.map(x => String(x.gameId ?? x.gid)).sort());
 
 (async () => {
-  const ME = man('nba', 'F'), opp = G.nba.h.key, A = rows(ME, 2026), B = rows(ME, 2025), LN = 14.5; let w = await world(), P, n0;
+  const ME = man('nba', 'G', 1) /* (1.84.NEXT: a player whose two seasons are alike; the forward's last season, 27.7 points against 14.5 now, isn't counted any more — v224_older_unit) */, opp = G.nba.h.key, A = rows(ME, 2026), B = rows(ME, 2025), LN = 14.5; let w = await world(), P, n0;
   await T('0 (guard) the made-up games: two meetings this season and two last', () => [A.length === 2 && B.length === 2 && games('nba', 2025).length === 2, [A.length, B.length, games('nba', 2025).length]]);
 
   /* ---- 1. the tile, the chart it opens, the words */
