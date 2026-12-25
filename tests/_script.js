@@ -21,7 +21,7 @@ const ccFlat = b => {
   return b;
 };
 function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON object a stand-in Claude answers with (for tests of the two-step ask)
-  const src = (opts.noSoc ? require('./_soc').noSoc : x => x)(opts.src || fs.readFileSync(opts.file || FILE, 'utf8')); // (opts.noSoc: soccer's own clock taken out — tests/_soc.js —, for a test that is about something else and whose soccer game was made with the older numbers)
+  const src = (opts.noFb ? require('./_fbc').noFb : x => x)((opts.noSoc ? require('./_soc').noSoc : x => x)(opts.src || fs.readFileSync(opts.file || FILE, 'utf8'))); // (opts.noFb: football's own clock taken out, tests/_fbc.js; opts.noSoc: soccer's own clock taken out — tests/_soc.js —, for a test that is about something else and whose soccer game was made with the older numbers)
   // // (opts.file: another copy of the script — e.g. an older version, to compare a reading's text before and after a change; 1.28 opts.src: its text, e.g. from git show)
   const start = src.indexOf('(function () {'), end = src.lastIndexOf('})();');
   if (start < 0 || end < 0) throw new Error('the script is not shaped the way this loader expects');
@@ -29,7 +29,8 @@ function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON 
   const nope = what => () => { throw new Error(`${what} was called in a unit test`); };
   const doc0 = { hidden: false, addEventListener() {}, createElement: () => ({ attachShadow: () => ({ querySelector: () => null, addEventListener() {} }), remove() {} }), documentElement: { contains: () => false, appendChild() {} }, body: null };
   const doc = opts.doc ? Object.assign(opts.doc, Object.fromEntries(Object.entries(doc0).filter(([k]) => !(k in opts.doc)))) : doc0; // opts.doc: e.g. { title } for a game page's title — the same object, so a test can change it later (hidden…)
-  const win = { fetch: opts.fetch || nope('fetch'), Event: function () {}, dispatchEvent() {}, document: doc, ...(opts.win || {}) }; // opts.fetch: a stand-in Real (GETs answered locally); opts.win: extra page objects (e.g. XMLHttpRequest)
+  const win = { fetch: opts.fetch || nope('fetch'), Event: function () {}, dispatchEvent() {}, addEventListener() {}, removeEventListener() {}, document: doc, ...(opts.win || {}) }; // opts.fetch: a stand-in Real (GETs answered locally); opts.win: extra page objects (e.g. XMLHttpRequest)
+  // (1.84.23: a window that can be listened to, as every page's. Without it the script's ten `window.addEventListener` at its top each threw "is not a function", and to word that error Node reads the whole script again, 150 ms a time: a load took 1.3 to 1.8 s, most of a test's time)
   const fn = new Function('unsafeWindow', 'window', 'document', 'location', 'navigator', 'GM_getValue', 'GM_setValue', 'GM_listValues', 'GM_deleteValue', 'GM_setClipboard', 'GM_xmlhttpRequest', 'GM_info', 'setInterval', 'setTimeout', code);
   // (1.29) opts.gm(o): a stand-in for any GM_xmlhttpRequest — e.g. the outside scoreboards' GETs; it answers through o.onload / o.onerror
   // itself and returns a handle (undefined: the request goes on to the stand-in Claude, or fails as before)
@@ -53,6 +54,10 @@ function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON 
   return out;
 }
 
+/** (1.84.23) hasName(src)(name): whether that copy of the script declares it. The whole text read once a copy, not once a name (25 ms a name, sixty names a world). */
+const NAMED = new Map();
+const hasName = src => { let S = NAMED.get(src); if (!S) { S = new Set(); for (const m of src.matchAll(/(?:const|let|var|function\*?)\s+([\w$]+)|[,;] ([\w$]+) = /g)) S.add(m[1] || m[2]); NAMED.set(src, S); } return n => S.has(n); };
+
 let checks = 0, wrong = 0, finished = false;
 /* (1.28 final) A test that stops partway — an awaited step that never settles (a stand-in timer that never fires) lets Node exit 0 with the
  * rest of its checks never run, and run_all.js would call it passed. Checks made but done() never reached is a failure. */
@@ -65,4 +70,4 @@ function check(what, ok, got) {
 /** Prints the tally and makes the process fail when anything was wrong. */
 function done() { finished = true; console.log(`${checks} checks, ${wrong} wrong`); if (wrong) process.exitCode = 1; const t = setTimeout(() => process.exit(), 3000); if (t.unref) t.unref(); /* (1.84.10: a test that hands the script its own timers was kept alive for five minutes by the script's longest one: 310 s for v17010d_unit, 2 s of them its own) */ }
 
-module.exports = { ccFlat, load, check, done };
+module.exports = { ccFlat, load, check, done, hasName };

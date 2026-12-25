@@ -165,7 +165,7 @@ const same = (X, Y, raw, fix = t => t, gone = null) => {
     for (const live of [false, true]) for (const deep of [false, true]) {
       const o = { live, deep, review: !live && !deep }, nm = `${sport} ${live ? 'in play' : 'pre-game'} ${deep ? 'deep' : 'standard'}`;
       let X = null, Y = null;
-      try { X = await requests(SRC_NOW, sport, o); Y = await requests(BASE_SRC, sport, o); } catch (e) { check(`${nm}: the requests could be made`, false, String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); continue; }
+      try { X = await requests(live && /^(?:nfl|ncaaf)$/.test(sport) ? require('./_fbc').noFb(SRC_NOW) : SRC_NOW, sport, o); /* (football in play goes by its own clock now: tests/v1790_payload_unit.js lists the figures it moves) */ Y = await requests(BASE_SRC, sport, o); } catch (e) { check(`${nm}: the requests could be made`, false, String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); continue; }
       runs[nm] = [X, Y];
       T(`${nm}: ${X.sink.length} requests (${X.sink.map(x => x.k).join(', ')}) — ${raw ? 'byte for byte, numbers too' : 'system, schema and settings byte for byte, the words with numbers masked'} as 1.70.5's`, () => same(X.sink, Y.sink, raw));
       if (sport !== 'nfl' && sport !== 'ncaaf') T(`${nm} (guard): the briefing has its model section${sport === 'soccer' ? ' (SCORING MODEL, goals)' : ' (SCORING MODEL)'} on both`, () => [X.br.includes('# SCORING MODEL') && Y.br.includes('# SCORING MODEL'), [X.br.includes('# SCORING MODEL'), Y.br.includes('# SCORING MODEL')]]);

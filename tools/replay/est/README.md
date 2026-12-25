@@ -75,3 +75,22 @@ What it does not say:
 - It did no better, so the old number stays (`SX_VRX`): NFL passing touchdowns, quarterback rushing yards, rushing and receiving touchdowns together; hockey and soccer goals, soccer assists, expected goals and touches; eleven counts of college basketball, whose constants are the NBA's and the WNBA's, not fitted.
 - It did not earn a place: rest, back to back, home and the margin in basketball, what a side allows by position. Bowl games are too few to say. Baseball was out of season.
 - A quarter or a half moves as the whole game does; that was not tested.
+
+## The chance of a long number (1.84.32)
+
+How many more in 100 went over a line of our own than the estimate said (minus: fewer), on the same games; now with three tenths of the even curve (`SX_ETW`), chosen on the older games, looked at once on the newest.
+
+| | older games | before → after | newest | before → after |
+|---|---|---|---|---|
+| NBA points | 5,091 | 1.7 → −0.2 | 1,870 | 2.8 → 1.0 |
+| NBA points + rebounds + assists | 5,091 | 0.7 → −0.7 | 1,870 | 1.7 → 0.4 |
+| WNBA points | 3,715 | 1.6 → −0.3 | 1,372 | 0.7 → −1.2 |
+| WNBA points + rebounds + assists | 3,715 | 1.6 → 0.2 | 1,372 | 0.8 → −0.6 |
+| Soccer passes | 10,639 | 2.3 → 0.5 | 4,418 | 2.9 → 1.1 |
+| NFL receiving yards | 1,279 | 1.9 → −0.9 | 216 | 1.1 → −1.8 |
+| NFL rushing yards | 569 | 2.2 → −0.7 | 94 | 5.4 → 2.4 |
+| NFL rushing + receiving yards | 1,491 | 4.0 → 1.4 | 254 | 2.9 → 0.1 |
+| NFL passing yards | 202 | 4.8 → 3.5 | 31 | −2.1 → −3.2 |
+| NFL passing + rushing yards | 608 | 11.6 → 8.0 | 98 | 9.9 → 6.1 |
+
+The projection is the same number before and after. The misses squared are a hair smaller or the same. Points + rebounds and points + assists were no better with it and keep the count's curve.

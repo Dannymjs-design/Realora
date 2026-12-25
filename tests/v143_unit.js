@@ -93,8 +93,8 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
     const ot = { id: 79, sport: 'ncaam', status: 'inprogress', period: 3, periodName: 'OT', timeRemainingMinutes: 4, timeRemainingSeconds: 10, awayTeamScore: 75, homeTeamScore: 73, awayTeamId: 1, homeTeamId: 2 };
     const a = await run({ away: 71, home: 70 }, ot);
     const pa = +a.pred.projected_points.away, ph = +a.pred.projected_points.home;
-    check('the report\'s case: 75-73 in overtime with 4:10 left, Claude projecting 71-70 (a regulation number) — raised to the score plus what is left of the overtime at the usual rate (4:10 at ~72.5 a side over 40 minutes: ~7.6 a side): never below the score',
-      Math.abs(pa - 82.6) < 0.06 && Math.abs(ph - 80.6) < 0.06, a.pred.projected_points);
+    check('the report\'s case: 75-73 in overtime with 4:10 left, Claude projecting 71-70 (a regulation number) — raised to the score plus what is left of the overtime at the usual rate (4:10 at ~75 a side over 40 minutes: ~7.8 a side; 72.5 before the remaster): never below the score',
+      Math.abs(pa - 82.8) < 0.06 && Math.abs(ph - 80.8) < 0.06, a.pred.projected_points);
     check('…Claude\'s numbers kept (below_score), the winner\'s projected score follows, the problem log says it once', a.pred.below_score?.away === 71 && a.pred.below_score?.home === 70 && /^GONZ 83 - UCLA 81$/.test(a.pred.winner.projected_score)
       && a.items.some(x => x.kind === 'An in-game projection was below the score' && /\(in overtime\)/.test(x.detail)), [a.pred.winner.projected_score, a.items.map(x => x.kind)]);
     const m = await run({ away: 71, home: 70 }, ot, { live: { sc: [75, 73], a: 83.2, h: 80.9, final: 164.1 }, pre: { a: 70, h: 72, final: 142 }, keys: ['GONZ', 'UCLA'] });

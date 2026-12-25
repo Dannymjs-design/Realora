@@ -32,7 +32,7 @@ for (const n of NAMES) if (!(n in S)) S[n] = () => null; // (a copy without a pi
  * script with that one factor off (tests/_xs.js; its checks are tests/v1790xs_unit.js) —, college's learning step between readings — noLearn in
  * both builds (tests/v1790m2_unit.js) —, and a level 4th's measured level end in its last 2:00 — those spreads left out here, tests/v1790mg_unit.js. */
 const { noMarK, noOtRamp } = require('./_xs'); // (noOtRamp: the review's fix round, B-3 and B-7, off — tests/v1790m2_unit.js 7d, 7h)
-const S0 = L1(require('./_soc').noSoc(noOtRamp(noMarK(SRC)))) /* (soccer's own clock too) */, NL = sp => (/^ncaa[mw]$/.test(sp) ? { noLearn: true } : undefined);
+const S0 = L1(require('./_fbc').noFb(require('./_soc').noSoc(noOtRamp(noMarK(SRC))))) /* (soccer's and football's own clocks too) */, NL = sp => (/^ncaa[mw]$/.test(sp) ? { noLearn: true } : undefined);
 for (const n of NAMES) if (!(n in S0)) S0[n] = () => null;
 
 // ---------- fixtures
@@ -89,7 +89,7 @@ for (const X of [S, B]) if (X && X.pboxSave) { try { for (const [n, v] of [[2, 1
   const g4 = (sp, m, s, a, h, per = 4) => gameOf(sp, { period: per, periodName: LAB[per - 1], timeRemainingMinutes: m, timeRemainingSeconds: s, awayTeamScore: a, homeTeamScore: h });
   const g20 = g4('nba', 0, 20, 106, 106), rs = rowsOf(NBA.slice(0, 4));
   T('3. NBA 106–106 with 0:20 left, the 4th 28–28: "4th Quarter Under 60.5" is regulation\'s ~78 % (1.70.12: ~31 %, an overtime\'s points in it), BOS\'s over 29.5 ~52 % (~80 %), and no card says "overtime if it ends level"', () => { const u = track(S, 'nba', g20, rs, Q4('Total', 'Under 60.5')), b = track(S, 'nba', g20, rs, Q4('BOS Team Total', 'Over 29.5', 'BOS')), d = track(S, 'nba', g20, rs, Q4('Spread', 'DET -0.5', 'DET')); return [Math.abs(u.p - 0.782) < 0.02 && Math.abs(b.p - 0.52) < 0.03 && [u, b, d].every(x => !/overtime/.test(x.txt) && !x.done), [say(u), say(b), say(d)]]; });
-  T('3. NFL 24–24 with 1:00 left, the 4th 7–7: "4th Quarter Under 16.5" ~87 % (1.70.12: ~23 %), DET −0.5 ~7 % (~36 %)', () => { const g = g4('nfl', 1, 0, 24, 24), r = rowsOf(NFL.slice(0, 4)), u = track(S, 'nfl', g, r, Q4('Total', 'Under 16.5')), d = track(S, 'nfl', g, r, Q4('Spread', 'DET -0.5', 'DET')); return [Math.abs(u.p - 0.867) < 0.02 && Math.abs(d.p - 0.068) < 0.02 && !/overtime/.test(u.txt + d.txt), [say(u), say(d)]]; });
+  T('3. NFL 24–24 with 1:00 left, the 4th 7–7: "4th Quarter Under 16.5" ~43 % (1.70.12: ~23 %), DET −0.5 ~25 % (~36 %) (87 and 7 before football\'s own clock, 60 and 20 before the kind of the next score went by the lead: of 42 NFL games level with 1:00 left 8 saw no score again, and 33 had a winner in regulation)', () => { const g = g4('nfl', 1, 0, 24, 24), r = rowsOf(NFL.slice(0, 4)), u = track(S, 'nfl', g, r, Q4('Total', 'Under 16.5')), d = track(S, 'nfl', g, r, Q4('Spread', 'DET -0.5', 'DET')); return [Math.abs(u.p - 0.434) < 0.02 && Math.abs(d.p - 0.249) < 0.02 && !/overtime/.test(u.txt + d.txt), [say(u), say(d)]]; });
   T('3. at 0:01 of a level 4th and at "End 4th" the 4th-quarter line says the same thing (Under 60.5: ~100 % then won)', () => { const a = track(S, 'nba', g4('nba', 0, 1, 106, 106), rs, Q4('Total', 'Under 60.5')), b = track(S, 'nba', gameOf('nba', { period: 4, periodName: 'End 4th', awayTeamScore: 106, homeTeamScore: 106 }), rs, Q4('Total', 'Under 60.5')); return [a.p > 0.97 && b.done === 'won', [say(a), say(b)]]; });
   if (B) {
     // the grid: every league with quarters, the 4th late and level, close and apart, the breaks before it, an overtime; two readings

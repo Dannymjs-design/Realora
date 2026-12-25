@@ -65,7 +65,7 @@ part('Wait for the drop on top', () => {
   const B = X.lbBuild(false), list = X.scalpHtml(rec, B), strip = X.scalpCallHtml();
   check('the list: amber, its heading with a count ("⏳ Wait for the drop · 1"), the rows before the explanation', /<div class="watch scalp"><div class="h">⏳ Wait for the drop · 1 ·/.test(list) && list.indexOf('class="wrow"') < list.indexOf('A total is a pick only at'), list.slice(0, 300));
   check('…the line to wait for picked out (wto) — or the scalp\'s next goal', /class="wto"|Scalp: /.test(list));
-  check('the strip on top: what waits, its chance now and the next goal\'s time — a tap goes to the list', /data-act="toScalp"/.test(strip) && /⏳ Wait for the drop · 1/.test(plain(strip)) && /Under 2\.5 \d+%/.test(plain(strip)) && /next goal ~\d+'/.test(plain(strip)) && /see why ↓/.test(plain(strip)), plain(strip));
+  check('the strip on top: what waits, its chance now and the condition with its own (1.84.27) — a tap goes to the list', /data-act="toScalp"/.test(strip) && /⏳ Wait for the drop · 1/.test(plain(strip)) && /Under 2\.5 \d+%/.test(plain(strip)) && /Under 2\.5 \d+% → 85% if no goal by \d+' \(about \d in 10\)/.test(plain(strip)) && /see why ↓/.test(plain(strip)), plain(strip));
   const fin = { ...at(90, 3, 1), status: 'final', isClosed: true }; X.cur.game = fin; X.clearMemo();
   X.scalpHtml(rec, X.lbBuild(false));
   check('after the final: no strip (the totals that waited are listed as before, nothing to wait for)', X.scalpCallHtml() === '');

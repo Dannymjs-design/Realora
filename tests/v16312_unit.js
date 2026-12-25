@@ -61,7 +61,7 @@ part('the due minute follows when these sides\' goals come', () => {
   const at = (rec, key) => { Object.assign(X.cur, { game: soccerAt(10, 0, 0), sport: 'soccer', key, data: rec, preds: { pre: rec }, liveBox: null }); return X.scalpPlan(rec.pred.team_picks[0], rec, true); };
   const pl = at(late, 'soccer:7'), pe = at(early, 'soccer:8');
   const sh = X.planShares({ gt: { b: [0, 0, 0, 0, 0, 2], n: 2 } }), sh0 = X.planShares({});
-  check('4a: sides whose goals come late — the next goal is due later than for sides whose goals come early', !!pl && !!pe && +pl.min > +pe.min && pl.byMin && /these sides' goal minutes/.test(plain(X.planTxt(pl, 'soccer', true))), [pl && pl.txt, pe && pe.txt]);
+  check('4a: sides whose goals come late — the next goal is due later than for sides whose goals come early', !!pl && !!pe && +pl.min > +pe.min && pl.byMin && /these two sides' goals come at/.test(X.planTxt(pl, 'soccer', true)), [pl && pl.txt, pe && pe.txt]);
   check('4b: a few matches\' minutes move the timing only a little (shrunk to the league-wide curve)', Math.abs(sh.reduce((a, b) => a + b, 0) - 1) < 1e-9 && sh[5] > sh0[5] && sh[5] < 0.4 && sh[0] > 0.05, { sh, sh0 });
   const src = fs.readFileSync(FILE, 'utf8');
   check('4c: a soccer reading keeps both sides\' goal minutes by quarter-hour from GOALS: WHEN THEY COME (gt)', /if \(GTn\) d\.gt = \{ b: GT, n: GTn \};/.test(src) && /data\.gt && Array\.isArray\(data\.gt\.b\) \? \{ gt: \{ b: data\.gt\.b\.slice\(0, 6\)/.test(src));
@@ -70,13 +70,13 @@ part('baseball: the next run, by innings', () => {
   const X = start(60), tp = X.F.tp, rec = preOf(X, 'mlb', { away: 4.2, home: 4.4 }, [tp('Total Runs', 'Under 10.5', 'game', 70)]);
   Object.assign(X.cur, { game: { id: 9, sport: 'mlb', status: 'inprogress', isClosed: false, period: 2, periodName: 'Top 2nd', awayTeamScore: 1, homeTeamScore: 0, awayTeamId: 1, homeTeamId: 2, seasonType: 'regular' }, sport: 'mlb', key: 'mlb:9', data: rec, preds: { pre: rec }, liveBox: null });
   const p = X.scalpPlan(rec.pred.team_picks[0], rec, true), t = plain(X.planTxt(p, 'mlb', true));
-  check('5: an MLB total under says when the next run is due, by inning', !!p && !p.none && /the next run is due in the \d+(st|nd|rd|th) inning/.test(t), [p, t]);
+  check('5: an MLB total under says when the next run is due, by inning', !!p && !p.none && /The next run is 1 in 2 by the \d+(st|nd|rd|th) inning/.test(t) /* (1.84.27's words) */, [p, t]);
 });
 part('the Total tile carries it', () => {
   const X = start(60), tp = X.F.tp, rec = preOf(X, 'soccer', { away: 1.3, home: 1.2 }, [tp('Total Goals', U, 'game', 70)]);
   Object.assign(X.cur, { game: soccerAt(20, 0, 0), sport: 'soccer', key: 'soccer:7', data: rec, preds: { pre: rec }, liveBox: null });
   const L = X.ladTot(rec), h = L ? plain(L.html) : '';
-  check('6a: in play the Total tile says Wait for the drop — the next goal\'s minute and the under to take right after it', /Wait for the drop · next goal due around \d+'/.test(h), h);
+  check('6a: in play the Total tile says Wait for the drop (1.84.27: the condition and its chance)', /(?:Wait for the drop|Or wait) · Under \d\.5 is about 8\d% if no goal by \d+' \((about \d|more than 9) in 10\)/.test(h), h);
   const Y = start(60), r2 = preOf(Y, 'nba', null, [Y.F.tp('Total Points', 'Under 230.5', 'game', 70)]);
   Object.assign(Y.cur, { game: { id: 3, sport: 'nba', status: 'inprogress', isClosed: false, period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamScore: 50, homeTeamScore: 48, awayTeamId: 1, homeTeamId: 2, seasonType: 'regular' }, sport: 'nba', key: 'nba:3', data: r2, preds: { pre: r2 }, liveBox: null });
   const L2 = Y.ladTot(r2);
@@ -128,7 +128,7 @@ part('review: the strip says "next run" for baseball', () => {
   const X = start(60), rec = preOf(X, 'mlb', { away: 4.2, home: 4.4 }, [X.F.tp('Total Runs', 'Under 8.5', 'game', 70)]); // (1.84.16: a total at 75–84% waits for nothing — Under 10.5 is there in the 3rd —, so one under 75%)
   Object.assign(X.cur, { game: mlbAt(3, 'Top', 1, 0), sport: 'mlb', key: 'mlb:12', data: rec, preds: { pre: rec }, liveBox: null, phase: 'done' });
   X.scalpHtml(rec); const h = plain(X.scalpCallHtml());
-  check('7e: Team picks\' strip names a run for baseball, never a goal', /next run in the \d+(st|nd|rd|th) inning/.test(h) && !/next goal/.test(h), h);
+  check('7e: Team picks\' strip names a run for baseball, never a goal', /next run 1 in 2 by the \d+(st|nd|rd|th) inning/.test(h) && !/next goal/.test(h), h);
 });
 part('review: one tab\'s minute never wipes another\'s', () => {
   const store = { settings: { minConf: 60, learn: true } }, mk = () => { const X = load0(NAMES, store, { file: FILE }); X.F = require('./_sgp_fx')(X, 60); X.T = 60; return X; };

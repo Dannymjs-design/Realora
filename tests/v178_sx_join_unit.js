@@ -2,13 +2,13 @@
 // and the line under a mouse are of two seasons there, each read once; a rank said one way in the clash and the matchup under it; and the Pictures page's marks under a mouse as the bars are. Made-up games (tools/preview/fixtures.js), counted here from the same answers.
 // Every check but the guard is wrong on 1.77.0: `git show 8fe73ae:real-predictor.user.js > /tmp/b.js`, then RP_FILE=/tmp/b.js.
 const fs = require('fs'), path = require('path');
-const { load, check, done } = require('./_script'), FX = require('../tools/preview/fixtures.js');
+const { load, check, done, hasName } = require('./_script'), FX = require('../tools/preview/fixtures.js');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8').replace('SX_WH_MS = 1200', 'SX_WH_MS = 30') /* (1.84.2: "When it came in" reads by itself once he has stayed on the page a moment; that moment shortened) */;
 Object.defineProperty(globalThis, 'performance', { configurable: true, writable: true, value: { now: () => Number(process.hrtime.bigint()) / 1e6, timeOrigin: Date.now(), getEntriesByType: t => (t === 'navigation' ? [{ type: 'navigation' }] : []) } });
 const J = JSON.stringify, T = async (what, f) => { let r; try { r = await f(); } catch (e) { r = [false, 'threw: ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e)]; } check(what, !!r[0], r[1]); };
 const wait = ms => new Promise(r => setTimeout(r, ms)), ST = (f, ms, ...a) => { const t = setTimeout(f, ms > 400 ? ms : ms / 12, ...a); if (+ms >= 3000 && t && t.unref) t.unref(); return t; };
 const RJ = (status, body = {}) => ({ status, ok: status < 300, headers: { get: k => (k === 'content-type' ? 'application/json' : null) }, json: async () => JSON.parse(J(body)) });
-const has = n => /\(/.test(n) || new RegExp(`(?:const|let|var|function\\*?)\\s+${n}\\b|, ${n} = `).test(SRC);
+const has = n => /\(/.test(n) || hasName(SRC)(n);
 const words = h => String(h || '').replace(/<select[\s\S]*?<\/select>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&#39;|&apos;/g, "'").replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\u00a0/g, ' ').replace(/\u2011/g, '-').replace(/\s+/g, ' ').trim();
 
 /* ---- made-up games; last season's opponents OLD[0] and OLD[1] become the coming one */

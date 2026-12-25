@@ -25,6 +25,8 @@ const OUT = path.resolve(opt('out') || path.join(ROOT, 'preview'));
 const ONLY = opt('only') ? new Set(String(opt('only')).split(',').map(s => s.trim()).filter(Boolean)) : null;
 const JOBS = Math.max(1, +opt('jobs') || 4);
 const AUDIT = !!opt('audit');
+const TWICE = !!opt('twice'), twice = []; // (1.84.27) --twice: each view drawn again in the very same moment (the clock held still), then once more with the panel's own memories of what it drew emptied: every number the same → twice.md
+if (TWICE) process.env.PV_TWICE = '1';
 // (1.70.10) The games list's explainer folds for good once seen (exSeen's 'mxintro', 1.70.6's first-sight rule): the list views are built as
 // the owner sees them from his second list on — the mark seeded two hours old. --first-list leaves it out: the first list after 1.70.10, the
 // explainer open its 3 minutes.
@@ -49,6 +51,7 @@ for (const [sp, nm] of GAME_SPORTS) {
   V(`${sp}-live-tiles`, sp, `${nm}, in play: the LIVE line and the Winner / Spread / Total tiles with the path chart.`, true);
   if (main) for (const [k, w] of [['full', 'the open tile tapped: all of it'], ['shut', 'the lit cell tapped again: no tile open'], ['more', 'the tab row\'s "⋯" open: when the reading was made, Hold, Refresh, 📈 🔧 ⚙']]) V(`${sp}-live-${k}`, sp, `${nm}, in play, ${w} (1.83.3).`, true);
   V(`${sp}-live-drop`, sp, `${nm}, in play: "Wait for the drop" (scrolled to it).`, main);
+  if (sp !== 'soccer') { V(`${sp}-live-cards`, sp, `${nm}, in play: the switch on "Pre-game", its Top picks (1.84.31: the game's total and spread there are the line the tiles name).`, true); V(`${sp}-live-second`, sp, `${nm}, in play: ⧉ the second panel on the same game, beside the main one (1.84.31) — desktop only.`, false); }
   V(`${sp}-live-board`, sp, `${nm}, in play: the Live board — every reading's picks with their chance now (scrolled to it).`, main);
   V(`${sp}-live-props`, sp, `${nm}, in play: Props — each prop card with its live meter.`, main);
   V(`${sp}-live-projections`, sp, `${nm}, in play: Projections — the live columns ("Now", the parts still to come), running ahead / behind, every player.`, main);
@@ -281,7 +284,9 @@ V('icon-noroom', 'icn', '(1.81.0) A window too low for one more item: the folded
 // (1.81.0) the main screen (Tonight), on the made-up evening (evening.js): opened by the folded button on a page of Real's with no game
 V('home-tonight', 'hm', '(1.81.0) The main screen an hour before the first game: the day, the sports, the next games, what is different tonight, his saved lines, the lines.', true);
 V('home-lines', 'hm', '(1.81.0) The same, further down: the lines game by game, those on a long run folded to a count.', true);
-V('home-quick', 'hm', '(1.84.2) Quick starts, all of them: who usually has a big part of the line early, against the line and in what else speaks tonight.', true);
+V('home-quick', 'hm', '(1.84.2; a short strict list since 1.84.28) Quick starts: the three who pass every gate, each with why.', true);
+V('home-quick-none', 'hm', '(1.84.28) A night on which nobody passes: one quiet line.', true);
+V('home-quick-gone', 'hm', '(1.84.28) The same night a quarter of an hour on: one of the three was listed questionable, and is off the list.', true);
 V('home-quick-live', 'hm', '(1.84.2) The same in play: what each has, whether the usual start was reached and what that was worth on finished games.', true);
 V('home-quick-wide', 'hm', '(1.84.2) The same at 780 px.', false);
 V('home-combo', 'hm', '(1.81.0) The same, further down: today\'s combo by plain counting, who is out, the teams.', true);
@@ -396,6 +401,7 @@ async function capture(S, name, o = {}) {
     try { audits.push({ view: name, device, area: view.area, m: await page.evaluate(A.measure, { hostId: o.auditHost || 'real-predictor' }) }); }
     catch (e) { audits.push({ view: name, device, area: view.area, m: { missing: true, error: String(e.message).slice(0, 200) } }); }
   }
+  if (TWICE) { let m = null; try { m = await page.evaluate(() => (window.__rpTwice ? window.__rpTwice() : { err: 'no hook' })); } catch (e) { m = { err: String(e.message).slice(0, 300) }; } twice.push({ view: name, device, m }); const L = m.err ? [m.err] : [...m.again.map(x => `drawn again: ${x}`), ...m.fresh.map(x => `with nothing remembered: ${x}`)]; if (L.length) console.log(`   (${name}, ${device}) ${L.slice(0, 12).join('\n      ')}`); }
   manifest.push({ name, device, png, html, wrapClass: ser.wrapClass, textLen: ser.text.length, desc: view.desc });
   console.log(`   ✓ ${name} (${device}) — ${ser.text.length} characters of text`);
 }
@@ -468,7 +474,7 @@ async function fndScenario(B, device) {
   try {
     S.latency = 200; await S.open(nba, 0); await H.until(async () => !!S.store['pred:nba:880421'], 90000); await waitIdle(S); await H.sleep(1200);
     const P = nba.players.filter(p => p.teamId === T.nba[1].id), last = p => p.lastName.toLowerCase(), a = P[1], b = P[0];
-    await toSearch(S); await steady(); await go('[data-act="sxTn"]');
+    await toSearch(S); await steady();
     for (const [s, star] of [[`${last(a)} 3s`, 1], [`${last(b)} pts`, 1], [`${last(P[2])} reb`, 1], ['lakeport under 224.5', 1], [`${last(P[3])} ast`, 0]]) { await type(s); await go('[data-act="sxPick"][data-i="0"]'); if (star) { await go('[data-act="sxSvT"]'); await go('[data-act="sxSvP"]'); } await go('[data-act="sxClose"]'); await go('[data-act="sxFx"]'); }
     await H.inRoot(S.page, r => { const e = r.querySelector('[data-sx]'); e.blur(); return true; }); await capture(S, 'find-empty', { wait: 800 });
     for (const [n, s] of [['find-typing', `${last(a)} 3s vs riv`], ['find-team', 'lakeport under 224.5'], ['find-part', `${last(b).slice(0, -2)}${last(b).slice(-1)} o24.5 1h home qqq`], ['find-game', 'riv vs lkp u220.5'], ['find-left', `${last(b)} double double 24.5 vs lkp`], ['find-none', 'qellimar'], ['find-near', `${b.firstName.toLowerCase()} ${last(b).slice(0, -2)}yn`], ['find-real', 'barlow'], ['find-league', 'nba players']]) { if (!wanted(n, device)) continue; await type(s); await H.until(async () => { const t = await sxText(); return t && !/Searching Real/.test(t); }, 30000, 200); await capture(S, n, { wait: 500 }); }
@@ -490,13 +496,14 @@ async function hmScenario(B, device) {
   };
   await at(NOW, {}, [['home-tonight'], ['home-lines', null, /^Lines tonight/], ['home-combo', null, /^Today's combo/]]);
   await at(LIVE, {}, [['home-live'], ['sx-now-home', async (tap, S, q) => { await tap('[data-act="hmRow"][data-r$="|ast"]'); await H.until(() => q('[data-sxp="ch"] .bw, [data-sxp="ch"] .slt'), 30000); await H.sleep(2500); }]]);
-  const early = (tap, S, q) => H.until(() => q('.hmec'), 60000); // (the quick starts over the table are in)
+  const early = (tap, S, q) => H.until(() => H.inRoot(S.page, r => !!r.querySelector('.hmec') || /Nobody clears it/.test(r.textContent)), 60000); // (the quick starts over the table are in)
   await at(NOW, { store: { 'hm:o': { tb: 1 } } }, [['home-table', early, /^Lines tonight/], ['home-table-sorted', async (tap, S) => { await H.inRoot(S.page, r => { r.querySelector('.hmtw').scrollLeft = 999; return true; }); await H.sleep(500); await tap('[data-act="hmTs"][data-v="l10"]'); if (!(await H.inRoot(S.page, r => { const a = r.querySelector('.hmtw').scrollLeft, b = r.querySelector('.hmtk').scrollLeft; return a > 100 && a === b; }))) console.log('   (the main screen: the table went back to its left edge when it was sorted)'); }, /^Lines tonight/]]);
   if (desk) await at(NOW, { store: { 'hm:o': { wide: true, tb: 1 } } }, [['home-table-wide', async (tap, S, q) => { await early(tap, S, q); await tap('[data-act="hmTs"][data-v="df"]'); }, /^Lines tonight/]]);
   await at(LIVE, { store: { 'hm:o': { tb: 1 } } }, [['home-table-live', null, /^Lines in play/], ['home-table-live-l10', tap => tap('[data-act="hmTs"][data-v="l10"]'), /^Lines in play/]]);
   const quick = async (tap, S, q) => { await H.until(() => q('.hmec'), 60000); if (await q('[data-act="hmErA"]')) await tap('[data-act="hmErA"]'); };
-  const later = async (tap, S, q, W) => { await quick(tap, S, q); for (const t of ['2026-12-24T00:11:00Z', '2026-12-24T00:22:00Z'].map(x => Date.parse(x))) { W.when(t); await S.open(fx, t - Date.now()); await H.sleep(1500); await S.unfold(); await H.until(() => q('.hmec s.n'), 40000); await H.sleep(2500); } await quick(tap, S, q); }; // (in play: seen five minutes in, and again once the mark has passed)
-  await at(NOW, {}, [['home-quick', quick, /^Quick starts/]]); await at(NOW, {}, [['home-quick-live', later, /^Quick starts/]]); if (desk) await at(NOW, { store: { 'hm:o': { wide: true } } }, [['home-quick-wide', quick, /^Quick starts/]]);
+  const later = async (tap, S, q, W) => { await quick(tap, S, q); for (const t of ['2026-12-24T00:41:00Z', '2026-12-24T01:03:00Z', '2026-12-24T01:08:00Z'].map(x => Date.parse(x))) { W.when(t); await S.open(fx, t - Date.now()); await H.sleep(1500); await S.unfold(); await H.until(() => q('.hmec s.n'), 40000); await H.sleep(2500); } await quick(tap, S, q); }; // (in play: seen four minutes in, just before the end of the first quarter and just after it)
+  const nobody = (tap, S) => H.until(() => H.inRoot(S.page, r => /Nobody clears it/.test(r.querySelector('[data-view="hm"]').textContent)), 60000), gone = async (tap, S, q, W) => { await quick(tap, S, q); W.sp.nba.c.notes.push({ pid: 1000402, st: 'Questionable', body: 'Ankle' }); await S.open(fx, Date.parse(NOW) + 16 * 6e4 - Date.now()); await H.sleep(1500); await S.unfold(); await H.until(() => H.inRoot(S.page, r => r.querySelectorAll('.hmec').length === 2), 40000); };
+  await at(NOW, { quick: 1 }, [['home-quick', quick, /^Quick starts/], ['home-quick-gone', gone, /^Quick starts/]]); await at(NOW, {}, [['home-quick-none', nobody, /^Quick starts/]]); await at(NOW, { quick: 1 }, [['home-quick-live', later, /^Quick starts/]]); if (desk) await at(NOW, { quick: 1, store: { 'hm:o': { wide: true } } }, [['home-quick-wide', quick, /^Quick starts/]]);
   await at(NOW, {}, [['home-long', tap => tap('[data-act="hmQk"][data-v="long"]'), /what is behind each/]]);
   await at(NOW, {}, [['home-filter', tap => tap('.hmfb')], ['home-game', async tap => { await tap('.hmfb'); await tap('.hmt'); }]]);
   /* (1.84.8) */ await at(NOW, {}, [['home-why', async (tap, S, q, W) => { const g = W.sp.nba.G.filter(x => x.day === W.T)[4]; await H.inRoot(S.page, (r, id) => { const b = r.querySelector(`.hmt[data-v="${id}"], .hmt[data-g="${id}"]`); if (b) b.click(); return !!b; }, String(g.id)); await H.sleep(900); }], ['home-why-rows', null, /Quentin Darcroft/], ['sx-why', async (tap, S, q) => { await H.inRoot(S.page, r => { const R = [...r.querySelectorAll('.hmr')], e = R.find(x => / out\b/.test(x.innerText)) || R.find(x => / (?:lately|allow (?:more|less))\b/.test(x.innerText)); if (e) e.click(); return !!e; }); await H.until(() => q('[data-sxp="ch"] .bw, [data-sxp="ch"] svg'), 30000); await H.sleep(2500); }]]);
@@ -606,6 +613,8 @@ async function gameScenario(B, device, sport, id) {
     await tab(S, 'team'); await capture(S, `${sport}-live-tiles`, { wait: 1500 });
     if (wanted(`${sport}-live-drop`, device)) { await H.inRoot(S.page, r => { const e = r.querySelector('.watch.scalp .lkwf') || r.querySelector('.watch.scalp'); if (e) e.scrollIntoView({ block: 'center' }); return !!e; }); await capture(S, `${sport}-live-drop`); } // (1.84.1: the list itself, its line to wait for in the middle — the strip on top says the same words)
     await capture(S, `${sport}-live-board`, { scroll: /^✓ \d+ won/ }); // (1.83.3: the list's explainer is behind its "?" — its count is where it begins)
+    if (wanted(`${sport}-live-cards`, device)) { if (!(await H.click(S.page, '[data-lm="pre"]'))) console.log(`   (${sport}, in play: no "Pre-game" to tap)`); await H.sleep(900); await H.inRoot(S.page, r => { const e = [...r.querySelectorAll('.best > .h')].find(x => /^Top picks/.test(x.textContent)); if (e) e.scrollIntoView({ block: 'start' }); return !!e; }); await capture(S, `${sport}-live-cards`, { wait: 900 }); await H.click(S.page, '[data-lm="live"]'); await H.sleep(700); }
+    if (device === 'desktop' && wanted(`${sport}-live-second`, device)) { if (!(await H.click(S.page, '[data-act="dup"]'))) console.log(`   (${sport}, in play: no ⧉ to tap)`); await H.sleep(3500); await capture(S, `${sport}-live-second`, { wait: 900, auditHost: 'real-predictor-2' }); await S.page.evaluate(() => { const h = document.getElementById('real-predictor-2'); const b = h && h.shadowRoot && h.shadowRoot.querySelector('[data-d2="close"]'); if (b) b.click(); }); await H.sleep(500); }
     await tab(S, 'props'); await capture(S, `${sport}-live-props`);
     if (wanted(`${sport}-live-projections`, device)) { await tab(S, 'players'); await capture(S, `${sport}-live-projections`, { wait: 1500 }); }
     if (wanted(`${sport}-live-mybets`, device)) {
@@ -1240,6 +1249,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     notCovered: VIEWS.flatMap(v => (DEVICES.filter(d => wanted(v.name, d)).filter(d => !manifest.some(m => m.name === v.name && m.device === d && !m.missing)).map(d => `${v.name} (${d})`))) };
   report.version = H.loadScript().version;
   fs.writeFileSync(path.join(OUT, 'preview.json'), JSON.stringify(report, null, 1));
+  if (TWICE) { const bad = twice.filter(x => x.m.err || x.m.again.length || x.m.fresh.length); fs.writeFileSync(path.join(OUT, 'twice.md'), [`${twice.length} views, each drawn again in the same moment and once with nothing remembered: ${bad.length} with a number that moved`, ...bad.map(x => `\n## ${x.view} (${x.device})\n${x.m.err ? x.m.err : [...x.m.again.map(l => `- drawn again: ${l}`), ...x.m.fresh.map(l => `- with nothing remembered: ${l}`)].join('\n')}`)].join('\n')); console.log(`drawn twice: ${twice.length} views, ${bad.length} with a number that moved (twice.md)`); }
   if (AUDIT) {
     const order = new Map(VIEWS.map((v, i) => [v.name, i]));
     const { json, md } = A.report(audits.sort((a, b) => order.get(a.view) - order.get(b.view) || a.device.localeCompare(b.device)), { mode: 'live pages', version: report.version, what: `Measured on the live page as the harness drew each view, right after its capture (a list scrolled to its part as in the screenshot), from version ${report.version}.` });

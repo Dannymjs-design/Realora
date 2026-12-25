@@ -91,10 +91,14 @@ const headOf = html => { const m = /<div class="tpj lhd">([\s\S]*?)<\/div>/.exec
   // (1.69.0 (k): the model's figure and its distance from the head ride the clock — a margin .lt and a 'gap' .lt that takes the line away under 2.5)
   check('2d: the model\'s figure and its distance from the head ride the head\'s ticking clock (a .lt each, the head\'s seconds and score) — never a high / low / avg on a tile', (() => { const m = /<div class="lw lmdl"[\s\S]*?<\/div>/.exec(String(sp && sp.html)); const h = m ? m[0] : ''; const lts = [...h.matchAll(/<span class="lt" data-s="(\d+)" data-h="([-\d.]+)" data-m="([-\d.e]+)" data-k="margin" data-w="DUKE" data-t="1">/g)], gp = [...h.matchAll(/<span class="lt" data-s="(\d+)" data-h="([-\d.e]+)" data-m="([-\d.e]+)" data-k="gap" data-t="1" data-gh="[\d.]+"/g)]; return lts.length === 1 && gp.length === 1 && +lts[0][1] === 538 && +lts[0][2] === 7 && +gp[0][1] === 538 && !/high|low|avg/i.test(strip(h)); })(), sp && sp.html && (/<div class="lw lmdl"[\s\S]*?<\/div>/.exec(sp.html) || [''])[0]);
   // pricing is the reading's alone: the tile's lines and chances as without the model
+  // (1.84.25 moved this pin: how wide a college margin still is goes by how far apart the two sides were before the game, and an in-play reading holds that in the model's kept rates — marWho. That one look-up is taken out here for both draws; the line, the head and every chance else are the reading's alone)
+  const WHO = "rec.mk && (rec.live || (rec.kind && rec.kind !== 'pre')) ? rec.mk : null", Sg = SRC_ALL.includes(WHO) ? load0(NAMES, { settings: { minConf: 60, learn: true, totalsHigh: false } }, { src: SRC_ALL.replace(WHO, 'null') }) : S;
+  onScreen(Sg, g, { pre: null, live: rec, half: null, live2: null }); const spG = tryV(() => Sg.ladSpread(rec, null, null)), toG = tryV(() => Sg.ladTot(rec));
+  onScreen(Sg, g, { pre: null, live: old, half: null, live2: null }); const spO = tryV(() => Sg.ladSpread(old, null, null)), toO = tryV(() => Sg.ladTot(old));
   onScreen(S, g, { pre: null, live: old, half: null, live2: null });
   const sp0 = tryV(() => S.ladSpread(old, null, null)), to0 = tryV(() => S.ladTot(old));
   const rows = h => strip(String(h || '').replace(/<div class="lw lmdl"[\s\S]*?<\/div>/, ''));
-  check('2e: (guard) display only: every line and chance on both tiles is what it is with no model held', !!sp0 && !!sp && rows(sp.html) === rows(sp0.html) && rows(to.html) === rows(to0.html), [rows(sp && sp.html), rows(sp0 && sp0.html)]);
+  check('2e: (guard) display only: every line and chance on both tiles is what it is with no model held', !!spO && !!spG && rows(spG.html).length > 40 && rows(spG.html) === rows(spO.html) && rows(toG.html) === rows(toO.html), [rows(spG && spG.html), rows(spO && spO.html)]);
   check('2f: (guard) a reading made before 1.65.0 (no inputs kept): no model line on either tile', !/scoring model now/.test(String(sp0 && sp0.html) + String(to0 && to0.html)));
   // a newer reading without the inputs: the newest one that kept them is used
   onScreen(S, g, { pre: { ...rec, kind: 'pre', live: null, at: rec.at - 3600e3 }, live: old, half: null, live2: null });
