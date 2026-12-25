@@ -5,11 +5,11 @@
 // the engine (what it reads of Real, the stats each sport has, the sums) is v171_sx_engine_unit's. Where a check needs the engine's answer
 // it hands the page its own stand-ins (setEng, below: the engine's names are function bindings), so nothing here hangs on the engine's numbers.
 const fs = require('fs'), path = require('path');
-const { load, check, done } = require('./_script');
+const { load, check, done, hasName } = require('./_script');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js');
 const SRC = fs.readFileSync(FILE, 'utf8');
 const T = (what, f) => { let r; try { r = f(); } catch (e) { r = [false, 'threw: ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e)]; } check(what, !!r[0], r[1]); };
-const has = n => /\(/.test(n) || new RegExp(`(?:const|let|var|function)\\s+${n.replace(/^~/, '')}\\b`).test(SRC);
+const has = n => /\(/.test(n) || hasName(SRC)(n.replace(/^~/, ''));
 const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const LOOK = /\bundefined\b|\bNaN\b|\[object Object\]|\bnull%/; // (drawnLook's own words)
 const a0 = SRC.indexOf('const CSS = `'), CSS = a0 > 0 ? SRC.slice(a0, SRC.indexOf('\n  `;', a0)) : '';

@@ -46,9 +46,9 @@ part('[2] a total asked as a yes / no question is held to the totals bar', () =>
 });
 
 part('[3] [12] "Wait for the drop" in play and after the final', () => {
-  const T = 60, X = L(['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'settings', 'tagBets', 'supportOf', 'scalpOf', 'scalpTarget', 'scalpHtml', 'liveOf', 'isLive', 'playedOut'], { settings: { minConf: T, learn: true } });
+  const T = 60, X = L(['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'settings', 'tagBets', 'supportOf', 'scalpOf', 'scalpTarget', 'scalpHtml', 'liveOf', 'isLive', 'playedOut', '~tierMem'], { settings: { minConf: T, learn: true } });
   const F = require('./_sgp_fx')(X, T);
-  const show = (key, fl, edit, gameEdit, recEdit) => { const f = F.FX[key](); if (edit) edit(f);
+  const show = (key, fl, edit, gameEdit, recEdit) => { if (X.tierMem) X.tierMem.clear(); /* (1.84.23: each of these is a game of its own, whatever its made-up id: a total stays in "about 4 in 5" a little under 75% once it stood there, and this one never did) */ const f = F.FX[key](); if (edit) edit(f);
     const pre = F.moment(f, null), m = fl == null ? pre : F.moment(F.FX[key](), fl); X.tagBets(pre.pred, pre.rec.names, pre.sport);
     const rec = { ...pre.rec, at: Date.now() - 3 * 3600e3, kind: 'pre', ...(recEdit || {}) }; F.lend(X, m); const game = fl == null ? null : gameEdit ? gameEdit(m.game) : m.game; // (fl null: before the game — no game on screen)
     Object.assign(X.cur, { data: rec, preds: { pre: rec }, game, sport: m.sport, key: `${m.sport}:7` }); return rowsOf(X.scalpHtml(rec)); };

@@ -26,13 +26,14 @@ const read = { summary: 'CLE by 6.', winner: { team: 'CLE', win_probability: 70,
   period_points: [{ period: 'Q1', away: 27, home: 29 }, { period: 'Q2', away: 27.5, home: 28.5 }, { period: 'Q3', away: 27, home: 28.5 }, { period: 'Q4', away: 26.9, home: 28.2 }],
   team_stats: [{ team: 'IND', stat: 'threes', value: 12.4, low: 8, high: 17 }, { team: 'CLE', stat: 'threes', value: 13.1, low: 9, high: 18 }, { team: 'IND', stat: 'rebounds', value: 42, low: 35, high: 50 }, { team: 'CLE', stat: 'rebounds', value: 45.5, low: 38, high: 53 }],
   team_picks: [tp('Moneyline', 'CLE', 'CLE', 70), tp('Total Points', 'Over 214.5', 'game', 68), tp('CLE Team Total', 'Over 104.5', 'CLE', 84)],
-  player_props: [pp('Donovan Mitchell', 'CLE', 'Points', 19.5, 'over', 26.5, 18, 35, 82), pp('Myles Turner', 'IND', 'Points', 17.5, 'under', 15, 9, 21, 68), pp('Jarrett Allen', 'CLE', 'Rebounds', 8.5, 'over', 10.2, 6, 14, 66)],
+  // (1.84.23: Mitchell at 88%, 82% before: the best pair stood at 60% with your bar at 60%, and the draws, seeded by the reading's own time, took it under in a run of three)
+  player_props: [pp('Donovan Mitchell', 'CLE', 'Points', 19.5, 'over', 28, 20, 36, 88), pp('Myles Turner', 'IND', 'Points', 17.5, 'under', 15, 9, 21, 68), pp('Jarrett Allen', 'CLE', 'Rebounds', 8.5, 'over', 10.2, 6, 14, 66)],
   player_projections: players.map(([f, l, tm, pts, reb, ast]) => ({ player: `${f} ${l}`, team: tm === 1 ? 'IND' : 'CLE', stats: [{ stat: 'MIN', value: 32 }, { stat: 'PTS', value: pts, low: pts * 0.6, high: pts * 1.4 }, { stat: 'REB', value: reb, low: reb * 0.5, high: reb * 1.6 }, { stat: 'AST', value: ast, low: ast * 0.4, high: ast * 1.7 }] })),
   key_factors: ['k'], risks: ['r'], poll_picks: [], market_reads: [] };
 // the review: every pick as the final box has it (the script settles the combos from the box itself)
 const grade = { picks: [{ ref: 'W', type: 'winner', market: 'Winner', pick: 'CLE', confidence: 70, result: 'win', actual: 'CLE 118-109' }, { ref: 'T1', type: 'team', market: 'Moneyline', pick: 'CLE', confidence: 70, result: 'win', actual: '118-109' },
   { ref: 'T2', type: 'team', market: 'Total Points', pick: 'Over 214.5', confidence: 68, result: 'win', actual: '227' }, { ref: 'T3', type: 'team', market: 'CLE Team Total', pick: 'Over 104.5', confidence: 84, result: 'win', actual: '118' },
-  { ref: 'P1', type: 'prop', market: 'Points', pick: 'Donovan Mitchell Over 19.5', confidence: 82, result: 'win', actual: '28' }, { ref: 'P2', type: 'prop', market: 'Points', pick: 'Myles Turner Under 17.5', confidence: 68, result: 'loss', actual: '19' },
+  { ref: 'P1', type: 'prop', market: 'Points', pick: 'Donovan Mitchell Over 19.5', confidence: 88, result: 'win', actual: '28' }, { ref: 'P2', type: 'prop', market: 'Points', pick: 'Myles Turner Under 17.5', confidence: 68, result: 'loss', actual: '19' },
   { ref: 'P3', type: 'prop', market: 'Rebounds', pick: 'Jarrett Allen Over 8.5', confidence: 66, result: 'win', actual: '11' }],
   projections: [], misses: [{ ref: 'P2', pick: 'Myles Turner Under 17.5', flagged: 'no', underestimated: 'his shots', reading: '', add: '' }], reads: [], summary: '6-1.', playbook: [] };
 const START = Date.now() + 60 * 60000;
@@ -134,7 +135,7 @@ const claude = () => net.filter(x => x.u.startsWith('https://api.anthropic.com/'
   await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
   const best = C.filter(c => /^(Best \d|Moves together most)/.test(c.head));
   check('the Combos tab: 1–4 cards at your bar ("Best N" / "Moves together most"), its label counting them', best.length >= 1 && best.length <= 4 && tabsPre.includes(`Combos (${best.length})`), { heads: best.map(c => c.head.slice(0, 60)), tabs: tabsPre });
-  check('…each card\'s together % in its grade\'s colour (60%+), "alone, multiplied" beside it uncoloured', best.every(c => /· (?:<\/i>)?together /.test(c.html) && +(c.html.match(/<b class="g-[a-f] conf lkc"[^>]*>(\d+)<small[^>]*>%<\/small><\/b>/) || [])[1] >= 60 /* (1.82.0, the look: the chance at the right of the heading, a ring beside it) */ && /<span class="dim">· alone, multiplied: \d+% — they (move together|move about independently|pull apart)<\/span>/.test(c.html)), best.map(c => c.head));
+  check('…each card\'s together % in its grade\'s colour (60%+), "alone, multiplied" beside it uncoloured', best.every(c => /· (?:<\/i>)?together /.test(c.html) && +(c.html.match(/<b class="g-[a-f] conf lkc"[^>]*>(\d+)<small[^>]*>%<\/small><\/b>/) || [])[1] >= 60 /* (1.82.0, the look: the chance at the right of the heading, a ring beside it) */ && /<span class="dim">· alone, multiplied: \d+%(?:<i class="lkx">)? — they (move together|move about independently|pull apart)(?:<\/i>)?<\/span>/ /* (1.83, the look: those words stand aside, .lkx) */.test(c.html)), best.map(c => c.head));
   const legBad = best.flatMap(c => c.legs).filter(l => !l.length || !l.every(w => shown.includes(w)));
   check('…every leg is a line the Team picks or Props tab shows (its player, its line)', best.every(c => c.legs.length >= 2) && !legBad.length, legBad.slice(0, 4));
   let tabHtml = await inRoot(p, r => r.innerHTML);
@@ -248,7 +249,7 @@ const claude = () => net.filter(x => x.u.startsWith('https://api.anthropic.com/'
   check('the Combos tab after the final: your combo "✗ Lost — …", no ＋ left anywhere', C.some(c => /^Your combo · 2 legs/.test(c.head) && /✗ Lost — /.test(c.txt)) && !(await inRoot(p, r => !!r.querySelector('button.sgpadd'))), C.map(c => c.head.slice(0, 40)));
   await inRoot(p, r => r.querySelector('button[data-act="record"]')?.click()); await sleep(800);
   const rec = await inRoot(p, r => r.textContent.replace(/\s+/g, ' '));
-  check('📈: the combos\' record ("Same-game combos the panel suggested …", yours kept apart)', /Same-game combos the panel suggested \(graded by the script on Real's final box/.test(rec) && /yours 0-1 \(kept apart/.test(rec) && !/NaN|undefined/.test((rec.match(/Same-game combos the panel suggested.{0,400}/) || [''])[0]), (rec.match(/Same-game combos the panel suggested.{0,220}/) || [''])[0]);
+  check('📈: the combos\' record ("Same-game combos the panel suggested …", yours kept apart)', /Same-game combos the panel suggested \(graded by the script on Real's final box/.test(rec) && /yours 0-1(?:, expected 0\.\d)? \(kept apart/ /* (1.84.21: what was expected beside every record) */.test(rec) && !/NaN|undefined/.test((rec.match(/Same-game combos the panel suggested.{0,400}/) || [''])[0]), (rec.match(/Same-game combos the panel suggested.{0,220}/) || [''])[0]);
   await inRoot(p, r => r.querySelector('button[data-act="closeRecord"]')?.click());
 
   // ── 5. the network ─────────────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 const fs = require('fs'), path = require('path');
-const { load, check, done } = require('./_script'), FX = require('../tools/preview/fixtures.js');
+const { load, check, done, hasName } = require('./_script'), FX = require('../tools/preview/fixtures.js');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8');
 /* 1.84.6 — tonight's bar for whichever game is on. The owner, Dec 24 2026: "isnt there supposed to be a current stat bar when game is live? i dont see it . make sure it shows on all filters , stats when a game is currently going on , i seen it in one of the screenshots u sent but i dont see it on the panel".
  * The bar was the game on screen's alone, and only once a reading had the panel read its box. Everything here runs on a clock of its own (no real waiting): the pages are opened, the minutes run, and every GET is counted. Tonight's game is made of a past made-up one, cut at a moment: its plays up to then, the box and the score
@@ -14,7 +14,7 @@ const tick = () => new Promise(r => setImmediate(r));
 const run = async ms => { const end = NOW + ms; for (;;) { for (let i = 0; i < 3; i++) await tick(); Q.sort((a, b) => a.at - b.at || a.n - b.n); if (!Q.length || Q[0].at > end) break; const x = Q.shift(); NOW = Math.max(NOW, x.at); x.f(); } NOW = end; };
 const T = async (what, f) => { let r; try { r = await f(); } catch (e) { r = [false, 'threw: ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e)]; } check(what, !!r[0], r[1]); };
 const RJ = (status, body = {}) => ({ status, ok: status < 300, headers: { get: k => (k === 'content-type' ? 'application/json' : null) }, json: async () => JSON.parse(J(body)) });
-const has = n => /\(/.test(n) || new RegExp(`(?:const|let|var|function\\*?)\\s+${n}\\b|, ${n} = `).test(SRC);
+const has = n => /\(/.test(n) || hasName(SRC)(n);
 const words = h => String(h || '').replace(/<select[\s\S]*?<\/select>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\u00a0/g, ' ').replace(/−/g, '-').replace(/\s+/g, ' ').trim();
 
 /* ---- tonight's games */
