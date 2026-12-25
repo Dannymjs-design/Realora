@@ -53191,7 +53191,7 @@ Answer with the JSON object described by the response format.`;
   const sxInMn = g => { const z = /^(\d+)(?::(\d\d))?m?$/.exec(String((g && g.min) || '')); return z ? +z[1] + (+z[2] || 0) / 60 : 0; }; // (a game's minutes as the log writes them: "37m", "19:54")
   const sxInTid = m => String(m.k === 't' ? m.sel.id : (m.card && m.card.team && m.card.team.id) || m.sel.tid || '');
   /** The usual by now, and what is still to come: the projection's own rest wherever there is one (1.88.0: "on path to 24.1", "has 13" and "11 more" are one sum), else what usually came. */
-  const sxInMore = (g, pj, T) => (g && pj && pj.live && T && sxOk(T.v) ? { ...g, add: Math.max(0, pj.v - T.v), ex: 1 } : g);
+  const sxInMore = (g, pj, T) => (!g || !pj || !pj.live ? g : T && sxOk(T.v) ? { ...g, add: Math.max(0, pj.v - T.v), ex: 1 } : null); // (what stands isn't known: nothing said of what is still to come beside a live number)
   /** What moves on the page while a game is on — the projection as the strip shows it, tonight's number, the moment, the usual by now —, from the page as it stands: the engine is asked nothing. */
   function sxInMove(m, { s, G }) {
     const A = m.A, T = m.tonight || null, now = sxInNow(m.sp, T), pj = m.kind !== 'bin' && A && sxOk(A.v) && !A.yn && !A.win && /^(?:pre|old|live)$/.test(A.k) ? { v: +A.v, by: A.by, live: A.k === 'live', on: A.k === 'old', was: A.was } : null;
