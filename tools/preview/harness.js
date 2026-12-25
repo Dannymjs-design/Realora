@@ -129,6 +129,15 @@ function insightOf(msg) {
   }
   return { lines: out, say: '' };
 }
+/** (1.84.15) The stand-in's answer to a question in the search bar: from the lines the panel sent with it, by hand. */
+function askOf(msg) {
+  const L = new Map(String(msg).split('\n').map(l => /^([A-Z]{1,2}\d{0,2}) (.+)$/.exec(l)).filter(Boolean).map(m => [m[1], m[2]])), q = (/^The question: «(.*)»$/m.exec(msg) || [])[1] || '', av = r => (/averages ([\d.]+) in (\d+) games?/.exec(L.get(r) || '') || []), me = (/^(?:Player|Side): ([^,(]+)/m.exec(msg) || [])[1].trim(), say = [], put = (text, ...at) => say.push({ text, at }), v1 = /last 10 (.+?) ([\d.]+) and (.+?) ([\d.]+) \(([\d.]+) more for (.+?)\)/.exec(L.get('V1') || '');
+  if (v1) { put(`${v1[6]} has more, by ${v1[5]} a game over the last 10: ${v1[1]} averages ${v1[2]} and ${v1[3]} ${v1[4]}.`, 'V1', 'W10'); const s = /season (.+?) ([\d.]+) and (.+?) ([\d.]+) \(/.exec(L.get('V1')); if (s) put(`Over the season it is ${s[2]} against ${s[4]}.`, 'V1', 'B1'); return { say }; }
+  if (/back.?to.?back|b2b/i.test(q) && L.has('BB')) { const [, v, n] = av('BB'), rest = /; after a day off or more: averages ([\d.]+)/.exec(L.get('BB')); if (v) { put(`On back to backs ${me} averages ${v}${rest ? `, against ${rest[1]} after a day off or more` : ''}.`, 'BB'); put(`That is only ${n} ${n === '1' ? 'game' : 'games'}, so it says little.`, 'BB'); return { say }; } put('None of these games came the day after another one, so there is nothing to go by.', 'BB'); }
+  if (/\bhome\b|\baway\b/i.test(q) && L.has('HG')) { const [, a, n] = av('HG'), [, b] = av('AG'); put(`At home ${me} averages ${a} in ${n} games, and ${b} away.`, 'HG', 'AG'); }
+  if (/^why/i.test(q) && L.has('G1')) { const g = /: ([\d.]+)/.exec(L.get('G1')), b = /FG (\d+) of (\d+) \(usually ([\d.]+) of ([\d.]+)\)/.exec(L.get('BX') || ''); if (g) put(`The last game was ${g[1]}, against ${av('WS')[1]} on average this season.`, 'G1', 'WS'); if (b) put(`${b[1]} of ${b[2]} shots went in, where ${b[3]} of ${b[4]} is usual.`, 'BX'); return { say }; }
+  const [, v, n] = av('WS'), [, l] = av('W5'); put(`${me} averages ${v} in ${n} games this season${l ? `, and ${l} over the last 5` : ''}.`, 'WS', 'W5'); return { say };
+}
 async function session(B, { device, games, store = {}, speed = [] }) {
   const { script, version } = loadScript(speed); // (speed: a scenario's own replacements beside SPEED — build.js says which and why)
   const S = { device, games, store: JSON.parse(JSON.stringify(store)), blocked: [], realNonGet: [], realGets: 0, offHosts: {}, unknown: {}, errs: [], claude: [], latency: 300, stall: false, version, page: null, off: 0 };
@@ -143,7 +152,7 @@ async function session(B, { device, games, store = {}, speed = [] }) {
   expose('__offHost', u => { let h = '?'; try { h = new URL(u).host; } catch { /* kept as ? */ } S.offHosts[h] = (S.offHosts[h] || 0) + 1; });
   expose('__claudeAns', (sys, msg) => {
     let a = { what: String(sys).slice(0, 24), o: null };
-    try { a = /^You write the short insight/.test(String(sys)) ? { what: 'insight', o: insightOf(msg) } : si.answer(sys, msg, Date.now() + S.off); } catch (e) { S.errs.push(`stand-in: ${e.message}`); }
+    try { a = /^You write the short insight/.test(String(sys)) ? { what: 'insight', o: insightOf(msg) } : /^You answer one question a fan/.test(String(sys)) ? { what: 'question', o: askOf(msg) } : /^You read one question a fan/.test(String(sys)) ? { what: 'question', o: { who: [1], names: [], stat: '', part: '', window: '', venue: '', opponent: '', without: '', about: [], hard: 1, league: false } } : si.answer(sys, msg, Date.now() + S.off); } catch (e) { S.errs.push(`stand-in: ${e.message}`); }
     S.claude.push(a.what);
     const o = a.o || (a.what === 'picks' ? { team_picks: [], player_props: [] } : { picks: [], projections: [], misses: [], reads: [], summary: 'Stand-in review.', playbook: [] });
     return { txt: JSON.stringify(o), ms: S.stall ? 30 * 60000 : S.latency }; // (S.stall: the call waits until S.release — readings held in flight)

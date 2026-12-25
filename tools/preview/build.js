@@ -92,6 +92,14 @@ V('sx-insight', 'sx', '🔍 (1.84.5) Insights: the same page a few seconds on, H
 V('sx-insight-stat', 'sx', '🔍 (1.84.5) Another stat tapped: its own line of the same answer, nothing asked again.', true);
 V('sx-insight-live', 'sx', '🔍 (1.84.5) Insights in play: "On path to …" and what there is by Real\'s clock, the panel\'s own; Haiku\'s sentence after it, with the time it was written.', true);
 V('sx-insight-side', 'sx', '🔍 (1.84.5) A side\'s page: the same card.', true);
+V('sx-ask-row', 'sxask', '🔍 (1.84.15) A question typed in the search bar: one row to send it, the names found in it still under it.', true);
+V('sx-ask-answer', 'sxask', '🔍 (1.84.15) The page it opened, the answer where the insight stands, the places it rests on as links (the stand-in\'s words).', true);
+V('sx-ask-why', 'sxask', '🔍 (1.84.15) "Why did … miss": the game itself opened on the chart, answered by Sonnet.', true);
+V('sx-ask-compare', 'sxask', '🔍 (1.84.15) Two people compared: the first one\'s page, the other a tap away.', true);
+V('sx-ask-next', 'sxask', '🔍 (1.84.15) "Ask more" tapped, nothing typed yet.', true);
+V('sx-ask-more', 'sxask', '🔍 (1.84.15) The next question about the same page, typed after "Ask more".', true);
+V('sx-ask-side', 'sxask', '🔍 (1.84.15) A question about a team.', true);
+V('sx-ask-nokey', 'sxask', '🔍 (1.84.15) A question with no key: what it needs, and the names as ever.', true);
 V('sx-player-bar', 'sx', '🔍 The same with a bar tapped: that game\'s detail strip (date, opponent, score, minutes, his line).', true);
 V('sx-player-1q', 'sx', '🔍 The same player\'s 1st quarter, from Real\'s play-by-play of his last 10 games; the longer windows greyed, each with how many games it still needs (1.73.0).', true);
 V('sx-player-1q-szn', 'sx', '🔍 (1.73.0) The same after a tap on the greyed season tile: every game\'s 1st quarter read.', true);
@@ -908,6 +916,23 @@ async function sxqScenario(B, device, part) {
   return S;
 }
 
+/** (1.84.15) Questions in the search bar, the stand-in answering: typed, sent by Enter, on the page each opens. */
+async function sxaskScenario(B, device) {
+  const T = FX.TEAMS.nba, nba = FX.makeGame({ sport: 'nba', id: 880401, away: T[0], home: T[1], T0, deep: true }), P = nba.players.find(p => p.teamId === T[0].id) || nba.players[0], P2 = nba.players.find(p => p.teamId === T[1].id) || nba.players[1], ln = p => p.lastName.toLowerCase();
+  const run = async (key, views) => {
+    if (!views.some(([n]) => wanted(n, device))) return; const S = await H.session(B, { device, games: [nba], store: { settings: { ...SETTINGS, auto: false, ...(key ? {} : { apiKey: '' }) } } }), tx = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || ''), type = (w, go) => H.inRoot(S.page, (r, [w, go]) => { const e = r.querySelector('[data-sx]'); e.focus(); e.value = w; e.dispatchEvent(new Event('input', { bubbles: true, composed: true })); if (go) setTimeout(() => e.form.requestSubmit(), 500); return true; }, [w, go]);
+    const back = async () => { for (let i = 0; i < 6 && !(await H.has(S.page, '[data-view="hm"], [data-view="sx"].sxsr')); i++) { await H.click(S.page, (await H.has(S.page, '[data-view="sx"]')) ? '[data-act="sxClose"]' : '[data-act="sxOpen"]'); await H.sleep(700); } };
+    try {
+      S.latency = 300; await S.open(nba, 0); await H.sleep(2500); if (!key) { await H.click(S.page, '[data-act="closeSettings"]'); await H.sleep(700); } await toSearch(S); await H.sleep(1500);
+      for (const [n, w, go] of views) {
+        if (!wanted(n, device) && n !== 'sx-ask-answer') continue; if (n === 'sx-ask-next' || (n === 'sx-ask-more' && !wanted('sx-ask-next', device))) { await H.click(S.page, '[data-act="sxqMore"]'); await H.sleep(700); } else if (n === 'sx-ask-more') { /* the same field */ } else await back(); await type(w, go); await H.sleep(1500);
+        if (go) { if (!(await H.until(() => H.has(S.page, '.sxqa .ql'), 40000, 300))) console.log(`   (${n}: no answer) ${(await tx()).slice(0, 200)}`); await H.sleep(2500); } await capture(S, n, { wait: 900 });
+      }
+    } finally { await S.close(); }
+  };
+  await run(1, [['sx-ask-row', `how does ${ln(P)} do on back to backs?`], ['sx-ask-answer', `does ${ln(P)} score more at home?`, 1], ['sx-ask-next', ''], ['sx-ask-more', 'and in the 4th quarter?'], ['sx-ask-why', `why did ${ln(P)} miss his line last game`, 1], ['sx-ask-compare', `compare ${ln(P)} and ${ln(P2)} assists last 10`, 1], ['sx-ask-side', `how many rebounds do the ${T[1].name.toLowerCase()} allow at home`, 1]]);
+  await run(0, [['sx-ask-nokey', `how does ${ln(P)} do on back to backs?`]]);
+}
 /** (1.84.6) The game that is on, another open on Real: an NBA game in the 3rd quarter, a hockey game before its start on screen. */
 async function sxnowScenario(B, device) {
   const T = FX.TEAMS, nba = FX.makeGame({ sport: 'nba', id: 880431, away: T.nba[0], home: T.nba[1], T0: Math.round(Date.now() / MIN) * MIN - 85 * MIN, deep: true }), nhl = FX.makeGame({ sport: 'nhl', id: 880432, away: T.nhl[0], home: T.nhl[1], T0, deep: true }), at = Date.now() - 3600e3; nba.phase = 'live'; nba.nowPlays = 1;
@@ -1190,6 +1215,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('sxsum', device)) jobs.push([`the stat explorer's sums in their parts (${device})`, () => sxsumScenario(B, device)]); // (1.78.0)
     if (scenWanted('sxa', device)) jobs.push([`the stat explorer's moments, whole games, mouse and pictures (${device})`, () => sxaScenario(B, device)]); // (1.78.0)
     if (scenWanted('sxproj', device)) jobs.push([`the stat explorer, tonight's two bars (${device})`, () => sxprojScenario(B, device)]); // (1.84.11)
+    if (scenWanted('sxask', device)) jobs.push([`questions in the search bar (${device})`, () => sxaskScenario(B, device)]); // (1.84.15)
     if (scenWanted('sxnow', device)) jobs.push([`the stat explorer, their game on (${device})`, () => sxnowScenario(B, device)]); // (1.84.6)
     if (scenWanted('sxm', device)) jobs.push([`the stat explorer's old lines, star, changes and clash (${device})`, () => sxmScenario(B, device)]); // (1.77.0)
   }
