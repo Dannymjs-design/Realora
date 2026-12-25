@@ -1,4 +1,4 @@
-// 1.91.0 — the day's recommended picks in a few short notes (the block "the day's recommended picks"): what is chosen and what is left out, when each note goes, once each,
+// 1.84.13 — the day's recommended picks in a few short notes (the block "the day's recommended picks"): what is chosen and what is left out, when each note goes, once each,
 // taken back when a player is ruled out, the switch, the record, the words (no price), its reads of Real, and the plan sent to the owner's own Edge — nothing until that knows the way.
 // Everything is made up: sides, players and numbers are _hm_world's. Every count below is made again here from the world's own answers. On the build before, nothing of it is there.
 process.env.TZ = 'America/New_York';
@@ -100,7 +100,7 @@ const run0 = run, STUB = { dnState: () => ({ N: [], P: [], R: {}, E: {}, lk: {} 
   }
 
   console.log('— nothing else is touched');
-  { const i0 = SRC.indexOf("/* 1.91.0 — the day's recommended picks"), i1 = SRC.indexOf('/* 1.58 — my bets. The panel knew what it showed'), B = i0 > 0 ? SRC.slice(i0, i1).replace(/\/\*[^]*?\*\//g, '') : '', rest = SRC.slice(0, i0) + SRC.slice(i1);
+  { const i0 = SRC.indexOf("/* 1.84.13 — the day's recommended picks"), i1 = SRC.indexOf('/* 1.58 — my bets. The panel knew what it showed'), B = i0 > 0 ? SRC.slice(i0, i1).replace(/\/\*[^]*?\*\//g, '') : '', rest = SRC.slice(0, i0) + SRC.slice(i1);
     await check('9a no call to Claude, no learner, no grading, one storage key, and Real only through its own reader', () => [B.length > 5000 && !/askClaude|claudeJson|updateLearn|gradeOne|calibrate|GM_setValue|GM_xmlhttpRequest|\bfetch\(|unsafeWindow/.test(B) && (B.match(/gsOk\(|\bgs\(/g) || []).length === 1 && !/hm:dn/.test(rest), B.match(/gsOk\(|\bgs\(/g)]);
     await check('9b outside its block it is named in few places: the ⚙ box and its turn, the main screen\'s part, the record, the problem report', () => { const n = rest.split('\n').filter(l => /\bdn[A-Z]\w+\(|\bdnHtml\b|\bDN_[A-Z]+/.test(l)).length; return [n >= 4 && n <= 7, n]; });
   }

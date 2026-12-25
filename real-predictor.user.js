@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.12
+// @version      1.84.13
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -48524,7 +48524,7 @@ Answer with the JSON object described by the response format.`;
 
   /* ---- the page put together, and drawn part by part */
   const HM_ORD = ['hd', 'sp', 'fp', 'nx', 'th', 'er', 'he', 'sv', 'ln', 'wk', 'dn', 'cb', 'ot', 'lt', 'ft'], HM_WL = ['nx', 'th', 'er', 'he', 'dn', 'cb', 'ot', 'lt'], HM_WR = ['sv', 'ln', 'wk'];
-  const HM_RG = { hd: hmHdHtml, dy: hmDyHtml, sp: hmSpHtml, fp: hmFpHtml, nx: hmNxHtml, th: thHtml /* (1.83.1: a holiday's card) */, er: hmErHtml /* (1.84.2) */, he: hmHeHtml, sv: hmSvHtml, ln: hmLnHtml, wk: hmWkHtml, dn: dnHtml /* (1.91.0: the day's recommended picks) */, cb: thCb, ot: hmOtHtml, lt: hmLtHtml, ft: hmFtHtml };
+  const HM_RG = { hd: hmHdHtml, dy: hmDyHtml, sp: hmSpHtml, fp: hmFpHtml, nx: hmNxHtml, th: thHtml /* (1.83.1: a holiday's card) */, er: hmErHtml /* (1.84.2) */, he: hmHeHtml, sv: hmSvHtml, ln: hmLnHtml, wk: hmWkHtml, dn: dnHtml /* (1.84.13: the day's recommended picks) */, cb: thCb, ot: hmOtHtml, lt: hmLtHtml, ft: hmFtHtml };
   const hmDrew = (id, own) => { if (own || !HM.dr.has(id)) HM.dr.set(id, own ? 1 : 0); };
   function hmRegions() { HM.dr = new Map(); const v = hmView(), R = {}; try { hmDups(v); } catch { hmDupM = new Map(); } if (hmRowM.size > 1500) hmRowM.clear(); for (const k of [HM_TOP, ...HM_ORD]) { try { R[k] = HM_RG[k](v); } catch (e) { R[k] = ''; noteOnce('A part of the main screen could not be drawn', `${k} · ${errLine(e)}`); } } return R; }
   const hmHtml = R => { const p = k => `<section data-hmp="${k}" class="hmsc">${R[k]}</section>`, w = hmWideOn(), tw = w && hmTbOn(), te = tw && !!R.er, cl = (A, B) => `<div class="cols"><div>${A.map(p).join('')}</div><div>${B.map(p).join('')}</div></div>`; return `<div data-view="hm" class="hm${w ? ' wd' : ''}${tw ? te ? ' tw te' : ' tw' : ''}${hmNar() ? ' nr' : ''}">${tw ? `${['hd', 'sp', 'fp'].map(p).join('')}${te ? cl(['nx', 'th', 'er'], ['sv', 'he', 'dn', 'cb', 'wk']) /* (the two of them about as long) */ : cl(['nx', 'th', 'er', 'he'], ['sv', 'dn', 'cb', 'wk'])}${p('ln')}${cl(['ot'], ['lt'])}${p('ft')}` /* (the table asks for the whole width) */ : w ? `${['hd', 'sp', 'fp'].map(p).join('')}<div class="cols"><div>${HM_WL.map(p).join('')}</div><div>${HM_WR.map(p).join('')}</div></div>${p('ft')}` : HM_ORD.map(p).join('')}</div>`; };
@@ -49183,7 +49183,7 @@ Answer with the JSON object described by the response format.`;
         ${(fx => fx ? `<div class="why" style="margin-top:6px"><b>What would have helped</b> (from ${fx.misses} reviewed miss${fx.misses > 1 ? 'es' : ''})${fx.warned.length ? `<br>Readings that would have warned — weighed more from now on: ${fx.warned.map(([k, e]) => `${esc(k)} ×${e.n}`).join(' · ')}` : ''}${fx.add.length ? `<br>Readings to add or take deeper: ${fx.add.map(([k, e]) => `<span title="${esc(e.what)}${e.last ? ` — e.g. ${esc(e.last)}` : ''}">${esc(k)} ×${e.n}</span>`).join(' · ')} <span class="dim">(in the 🔧 report too — send it to have them built)</span>` : ''}</div>` : '')(fixTop(L))}
         ${L.playbook.length ? `<div style="margin-top:8px"><div class="sec" style="margin:0 0 2px">Playbook</div><ul>${L.playbook.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></div>` : ''}</div>`;
     }).filter(Boolean);
-    return `<div class="sec">Track record</div>${dnRecHtml() /* (1.91.0: the day's recommended picks) */}
+    return `<div class="sec">Track record</div>${dnRecHtml() /* (1.84.13: the day's recommended picks) */}
       ${blocks.join('') || '<div class="msg dim">Nothing graded yet — it starts once games you got predictions for are over.</div>'} <!-- (1.70.10 a: a10 — the record, or its empty line, before the explainer) -->
       ${exFold('record', 'small dim exrec', `Every finished game is graded against Real's final numbers. The picks, the winner and the poll picks: by the review. Every player's projection on the Projections tab — each player who played, each count the reading projected that Real's final box has (no % columns, plus-minus, averages or rates; innings pitched counted in outs; golf: the score to par and the finishing place), with a pitcher's and a goalie's numbers, and a passer's interceptions and sacks, kept apart from the others': by the script itself (the review checks a sample of them too). The projected final score and the reading's own tables (score by part, team numbers, yes / no chances): by the script — the yes / no chances by the box where it settles them, else by the review. The record, the confidence check, the projection biases and the playbook go into every new prediction for that sport — and the script itself corrects the picks' and the winner's confidences, leans the shown total on its scoring model (basketball, soccer) and sizes the ranges of the safer lines and the panel's own lines from it.`, 'How games are graded')}
       ${(() => { try { return psLine(); } catch { return ''; } })()}
@@ -54098,7 +54098,7 @@ Answer with the JSON object described by the response format.`;
     saveSettings();
     if (k === 'cheap') { bglKick(); d2Draw(true); } // (1.56)
     if (k === 'rail') { icOff = false; icLost = []; icLook(); }
-    if (k === 'dayNotes' || k === 'alerts') dnSoon(500); // (1.91.0)
+    if (k === 'dayNotes' || k === 'alerts') dnSoon(500); // (1.84.13)
     if (k === 'edgeLines') { edgeLinesTurn(); render(); } // (1.81.0: on — the open ★ lines go; off — one last empty list)
     if (k === 'model' || k === 'autoModel') { view.settingsRedraw = true; render(); } // (1.80.0: the menu's versions and the line under it)
     if (k === 'phone') { phoneApply(); fitBody(); } // (1.62: the phone layout, at once — 1.62.1: the button alone goes with it at the page's next look, once ⚙ is shut)
@@ -58495,7 +58495,7 @@ Answer with the JSON object described by the response format.`;
   /** Not looking at Real's tab: it is behind another tab, or its window is not the one in use (review: "hidden" alone left the two
    *  alerts that are found only while the tab is showing — late news, a bet slipping — with no way to be sent). */
   const alertAway = () => { try { return !!document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus()); } catch { return false; } };
-  function alertSend(id, title, text, hush = false, o = {} /* (1.91.0: long — its lines kept, up to 600 letters; click — what a tap opens) */) { // (1.81.0) hush: told, but not shown here — Edge tells this very line on the phone (edgeTells)
+  function alertSend(id, title, text, hush = false, o = {} /* (1.84.13: long — its lines kept, up to 600 letters; click — what a tap opens) */) { // (1.81.0) hush: told, but not shown here — Edge tells this very line on the phone (edgeTells)
     icHear(id, title, text); // (1.81.0: the folded panel's button says it too — whatever ⚙ says of the browser's notices)
     try {
       if (setNow('alerts') !== true || typeof GM_notification !== 'function' || !id) return false;
@@ -58508,7 +58508,7 @@ Answer with the JSON object described by the response format.`;
     } catch { return false; }
   }
 
-  /* 1.91.0 — the day's recommended picks, told in a few short notes (the owner, Dec 25 2026: "i know we only have notifications for stars but i want it to send reccomended picks throughout the day for anyone who is playing today and looks good").
+  /* 1.84.13 — the day's recommended picks, told in a few short notes (the owner, Dec 25 2026: "i know we only have notifications for stars but i want it to send reccomended picks throughout the day for anyone who is playing today and looks good").
    * WHAT IS PICKED (dnCands): only from numbers the panel has already made, and only of the kinds that have come in as said.
    *  • A game that was read before its start: the reading's own five best lines at your bar (sgpLines' main lines: never a line carried from an earlier reading, never one the panel made itself, never a safer line, never one read at 90 and up).
    *    A kind of market that has been running high in your own record (tmTable) is left out for as long as it does.
@@ -58727,7 +58727,7 @@ Answer with the JSON object described by the response format.`;
     } catch (e) { noteOnce('The day\'s notes stopped at an error', errLine(e)); return false; }
   }
   /** 🔧: counts only. */
-  function dnReport() { try { const s = dnState(); if (!s) return ''; const o = s.N.filter(n => n.out).length; if (!o && !s.N.length && !(s.lk.n > 0)) return ''; return `The day's notes (1.91.0): ${dnWant() ? 'on' : 'off'} · ${o} told, ${s.N.length - o} to come, ${dnMine(s).length} picks · ${s.lk.n || 0} reads today${s.E.took ? ' · Edge takes them' : ''}`; } catch { return ''; } }
+  function dnReport() { try { const s = dnState(); if (!s) return ''; const o = s.N.filter(n => n.out).length; if (!o && !s.N.length && !(s.lk.n > 0)) return ''; return `The day's notes (1.84.13): ${dnWant() ? 'on' : 'off'} · ${o} told, ${s.N.length - o} to come, ${dnMine(s).length} picks · ${s.lk.n || 0} reads today${s.E.took ? ' · Edge takes them' : ''}`; } catch { return ''; } }
   setTimeout(() => { dnTick(); }, 20000); setInterval(() => { dnTick(); }, 60000 + 23);
 
   /* 1.58 — my bets. The panel knew what it showed, never what you took: its record was of every pick at the bar, a line you had money
