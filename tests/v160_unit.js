@@ -130,7 +130,8 @@ const record = (S, sp, { reads = 12, lean = 4, said = 70, hitPct = 60, camePct =
     check('sorted() leaves a marked row off the cards and lists it as folded for that reason — never hidden without a word', F.length === out.length && F.every(f => f.into === null && f.t.os_out === 'lo') && !S.sorted(pred.team_picks, T).hidden.some(t => t.os_out));
     Object.assign(S.cur, { data: { sport: 'nba', names: ctx.names, pred, os: O }, sport: 'nba' });
     const html = strip(S.foldedHtml(S.sorted(pred.team_picks, T), false));
-    check('…under the picks, with its own heading and the script in words', /One game script · more rows leaning on it than this sport's record supports — left out, still saved and graded/.test(html) && /leans on the game not going one way \(212 points or fewer\), like stronger rows above/.test(html), html.slice(0, 400));
+    // (213 since the remaster: the NBA's totals spread by 18.9 points before the start, not 21)
+    check('…under the picks, with its own heading and the script in words', /One game script · more rows leaning on it than this sport's record supports — left out, still saved and graded/.test(html) && /leans on the game not going one way \(213 points or fewer\), like stronger rows above/.test(html), html.slice(0, 400));
     check('…so the shown tally the review counts has them out (shownOf)', S.shownOf(pred).length === shown.length && !S.shownOf(pred).some(([t]) => t.os_out));
     const refs = S.sgpLines({ sport: 'nba', pred, names: ctx.names }, T).map(x => x.t);
     check('…and no combo leg is made of one', refs.length > 0 && !refs.some(t => t.os_out));
@@ -216,11 +217,11 @@ const record = (S, sp, { reads = 12, lean = 4, said = 70, hitPct = 60, camePct =
     pred.team_picks.push({ market: 'DAL Team Total', pick: 'Over 104.5', team: 'DAL', counts: 'score', confidence: 75, reason: 'r', against: 'a' }, { market: '2nd Half Total', pick: 'Over 108.5', team: 'game', counts: 'score', confidence: 66, reason: 'r', against: 'a' });
     S.tagBets(pred, ctx.names, 'nba'); r.os = S.osFinish(pred, { ...ctx, T, st: { rule: null } });
     const strip1 = strip(S.osStripHtml(r));
-    check('with rows that all need the points to come: the strip names the script, how likely the reading makes it, and how many of the shown rows lean on it', new RegExp(`^⚠ One game script · ${r.os.n.lo} of the reading's ${r.os.m} picks If 212 points or fewer \\(about 25% by this reading\\) , those ${r.os.n.lo} are each under ${S.OS_FRAG}% to win\\.$`).test(strip1), strip1);
+    check('with rows that all need the points to come: the strip names the script, how likely the reading makes it, and how many of the shown rows lean on it', new RegExp(`^⚠ One game script · ${r.os.n.lo} of the reading's ${r.os.m} picks If 213 points or fewer \\(about 25% by this reading\\) , those ${r.os.n.lo} are each under ${S.OS_FRAG}% to win\\.$`).test(strip1), strip1);
     check('…after the final it says whether that script came', /It came\.$/.test(strip(S.osStripHtml({ ...r, graded: { at: 1, final: { away: 100, home: 104 }, picks: [] } }))) && /It did not come\.$/.test(strip(S.osStripHtml({ ...r, graded: { at: 1, final: { away: 120, home: 111 }, picks: [] } }))));
     check('…a reading with no marks (an in-game one, one from before 1.60): nothing', S.osStripHtml({ sport: 'nba', names: ctx.names, pred }) === '' && S.osStripHtml(null) === '');
     const card = strip(S.osTxt(pred.team_picks[3], r)), card0 = strip(S.osTxt({ ...pred.team_picks[3], os: ['lo', 0, 212.5, 0] }, r)), cardT = S.osTxt(pred.team_picks[2], r);
-    check('a leaning card says what it leans on and its chance there; one that loses outright says so', /^Leans on the game · if 212 points or fewer, this is about \d+%$/.test(card) && /^Leans on the game · if 212 points or fewer, this loses$/.test(card0), [card, card0]);
+    check('a leaning card says what it leans on and its chance there; one that loses outright says so', /^Leans on the game · if 213 points or fewer, this is about \d+%$/.test(card) && /^Leans on the game · if 212 points or fewer, this loses$/.test(card0), [card, card0]);
     check('…a line on the script\'s own number says nothing of it (an Over loses in the low-scoring games by its own wording) — it still counts in the strip', cardT === '' && S.osLean(pred.team_picks[2]) === 'lo', cardT);
     check('…a card that leans on nothing, and one of the panel\'s own lines: no line', S.osTxt(pred.player_props[0], r) === '' && S.osTxt({ ...pred.team_picks[2], gen: 1 }, r) === ''); }
 

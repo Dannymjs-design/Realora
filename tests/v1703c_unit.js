@@ -349,7 +349,7 @@ const LEN_NOT = [['soccer', 'Corners (45 mins)'], ['soccer', 'Corners after 90 m
     nba: { Rebounds: 'Rebounds (48 min)', Threes: 'Threes in 48 minutes', Steals: 'Steals, 48 mins' }, nhl: { 'Shots on Goal': 'Shots on Goal (60 min)', Hits: 'Hits (60 minutes)', 'Blocked Shots': '60 Minute Blocked Shots' },
     nfl: { Touchdowns: 'Touchdowns (60 minutes)', Sacks: 'Sacks (60 min)', 'First Downs': 'First Downs in 60 minutes' }, mlb: { Hits: 'Hits (9 innings)', Strikeouts: 'Strikeouts (9 innings)', Walks: 'Walks (9 innings)' } };
   // (its fourth review: one load of each build for all 42 runs — the same lines to the digit as a load a run, in a tenth of the time)
-  const XS = new Map(), xOf = src => { if (!XS.has(src)) XS.set(src, load0(GW.filter(n => has(n)), { settings: { totalsHigh: false, minConf: 60, learn: true } }, { src: require('./_fbc').noFb(require('./_soc').noSoc(src)) /* (soccer's own clock aside: a side's corners in play move by it; football's too: a side's points) */ })); return XS.get(src); };
+  const XS = new Map(), xOf = src => { if (!XS.has(src)) XS.set(src, load0(GW.filter(n => has(n)), { settings: { totalsHigh: false, minConf: 60, learn: true } }, { src: require('./_xs').noMarK(require('./_fbc').noFb(require('./_soc').noSoc(src))) /* (soccer's own clock aside: a side's corners in play move by it; football's too: a side's points) */ })); return XS.get(src); };
   const genTeam = (src, sport, left, add, ren) => {
     const X = xOf(src);
     const fx = require('./_sgp_fx')(X, 60), f = fx.FX[sport](); if (add) add(f);

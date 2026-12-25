@@ -81,7 +81,7 @@ const WX = [1, 2, 3, 5, 7, 9], TK = [9, 12, 15, 18, 20, 25], TTK = [4, 6, 8, 10,
 
 // ── §1 the measured figures ──
 T('§1 OT_HOOPS is the measured figures — r (the overtime\'s points against the plain rate), m (the margin\'s variance from the clock, pooled), t / tm (the total\'s and a side\'s own; the WNBA\'s the NBA\'s)', () => {
-  const want = { nba: { r: 0.91, m: 1.6, t: 0.72, tm: 0.7 }, wnba: { r: 0.97, m: 1.6, t: 0.72, tm: 0.7 }, ncaam: { r: 1.14, m: 1.6, t: 0.96, tm: 0.84 }, ncaaw: { r: 1.1, m: 1.6, t: 0.98, tm: 1.06 } };
+  const want = { nba: { r: 0.91, m: 1.6, t: 0.72, tm: 0.7 }, wnba: { r: 0.97 * 165 / 174 /* (the remaster: the WNBA's average 174 and men's college's 150 — an overtime's points as measured) */, m: 1.6, t: 0.72, tm: 0.7 }, ncaam: { r: 1.14 * 145 / 150, m: 1.6, t: 0.96, tm: 0.84 }, ncaaw: { r: 1.1, m: 1.6, t: 0.98, tm: 1.06 } };
   return [JSON.stringify(S.OT_HOOPS) === JSON.stringify(want), S.OT_HOOPS]; });
 T('…OT_LVL: the level end from the tip (T — 37 of 344 NBA and WNBA first overtimes, 379 of 2,524 college ones), the level score\'s own factor on regulation\'s LVL_END (f — from 1:00, regulation\'s own in the last 0:05, a straight line between: OT_LVL_FADE) and the ease from the tip (P), fitted on the overtimes\' own states; otHoops null for any other sport (its review, finding 1)', () => {
   const want = { nba: { T: 0.108, f: 0.6, P: 5 }, wnba: { T: 0.108, f: 0.6, P: 5 }, ncaam: { T: 0.15, f: 0.76, P: 0.75 }, ncaaw: { T: 0.15, f: 0.76, P: 0.75 } };
@@ -222,7 +222,7 @@ T('§10 an overtime\'s bare 0:00 with a lead (before Real says "End OT") prices 
   if (!OLD) return [false, 'no 5d23c56'];
   const bad = []; let n = 0; for (const sp of Object.keys(LG)) { const per = LG[sp][0] + 1;
     for (const [a, h] of [[100, 101], [100, 102], [100, 103], [101, 100], [102, 100], [103, 100]]) for (const t of [ML('HOM'), ML('AWY'), SP('HOM +1.5'), SP('HOM -1.5'), SP('AWY +3.5'), SP('AWY -3.5'), TOT(`Over ${a + h + 2.5}`)]) {
-      const p = pr(sp, per, 0, a, h, t), q = pr(sp, per, 0, a, h, t, {}, OLD); n++; if (!(p === q || (Number.isNaN(p) && Number.isNaN(q)))) bad.push([sp, a, h, t.pick, r3(p), r3(q)]); } }
+      const p = pr(sp, per, 0, a, h, t), q = pr(sp, per, 0, a, h, t, {}, OLD); n++; if (!(p === q || Math.abs(p - q) < 1e-4 /* (the last instant at the league's own average) */ || (Number.isNaN(p) && Number.isNaN(q)))) bad.push([sp, a, h, t.pick, r3(p), r3(q)]); } }
   return [!bad.length && n > 100, bad.slice(0, 6)]; });
 T('§10 …and level at a bare 0:00 still prices the overtime it brings, as aaef49a did: NBA "HOM +1.5" 63.3% (1.70.2: 100%)', () => {
   const p = pr('nba', 5, 0, 100, 100, SP('HOM +1.5')); return [Math.abs(p - 0.633) < 0.003, r3(p)]; });

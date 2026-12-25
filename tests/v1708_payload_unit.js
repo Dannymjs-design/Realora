@@ -232,7 +232,8 @@ const same = (X, Y, raw, fix = t => t, gone = null) => {
     // (1.79.0, M2: women's college's learning step reads this made-up game's total a point higher (likely range 124–146, was 123–145), so the
     // Over's safer line, 123.5 at 91 %, clears the range by itself; on 1.70.5 none did and rangeCheck made one, stamped with the range it was made
     // past — `alt_range`, 1.58.3's own field, there only on a line rangeCheck makes. The one field of a review that goes, by name)
-    const gone = sport === 'ncaaw' && o.review ? { k: 'review', text: ',"alt_range":[#,#]', n: 0 } : null;
+    // (the remaster: with women's college's total spread as measured the Over's safer line needs the range's own again, as on 1.70.5: nothing goes)
+    const gone = sport === 'ncaaw' && o.review && !SRC_NOW.includes('  const TOT_W = ') ? { k: 'review', text: ',"alt_range":[#,#]', n: 0 } : null;
     T(`${nm}: ${X.sink.length} requests (${X.sink.map(x => x.k).join(', ')}) — the words with numbers masked as 1.70.5's${gone ? ', but for one "alt_range" the review no longer carries' : ''}`, () => { const S = same(X.sink, Y.sink, false, t => t, gone); return [S[0] && (!gone || gone.n === 1), gone ? { gone: gone.n, r: S[1] } : S[1]]; });
     const rd = X.sink.map(x => userOf(x.body)).join('\n'); // (the held lines go to the picks step — # PICKS FROM EARLIER READINGS; the track record to both)
     if (o.seed) { // (round 2: enough graded readings that learnBlock prints the lines the changed models feed — the blend's mix line, the score projections, the score by part — before comparing; a quiet model — college football's — has no mix line, by 1.70.5's rule)

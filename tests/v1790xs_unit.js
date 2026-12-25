@@ -21,8 +21,10 @@ process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
-const { XS_LINE, XS_PART, XS_OWN, noMarK, noOtRamp } = require('./_xs');
-const SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+const { XS_LINE, XS_PART, XS_OWN, noMarK, noOtRamp, xsAsWas } = require('./_xs');
+// (the remaster: basketball's widths are measured from the tip on now — MAR_W, TOT_W: tests/hoops_width_unit.js holds their figures. What is
+//  checked here is where the margin's factor is read, so the script is loaded with 1.79.0's own figures put back in its place)
+const SRC0 = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), SRC = xsAsWas(SRC0);
 const has = (src, n) => new RegExp(`(?:function\\*?|const|let|var)\\s+${n}\\b`).test(src);
 const NAMES = ['cur', 'marSpreadK', 'MAR_FADE', 'PRD', 'trackPick', 'liveBase', 'supportOf', 'marginChance', 'fillAlts', 'tableCheck', 'sgpPrep', 'sgpScoreLayer', 'otcOf', 'learnedSd', 'bandOf', 'bandHold', 'bandMem', 'hbBlowHtml', 'bpMem', 'MARGIN_SD', 'momentGame'];
 const OPT = { settings: { minConf: 60, totalsHigh: true, learn: true, open: true } };
@@ -149,5 +151,5 @@ T('§6 a tab that followed the game from the tip shows the measured range at the
 }
 
 // ── §8 the source ──
-T('§8 constants only: the block writes where it was measured, asks nobody for anything and stores nothing; its three lines are written the way tests/_xs.js reads them', () => { const i = SRC.indexOf('/* 1.79.0 (XS) — the whole game\'s margin in play'), j = SRC.indexOf('\n  }\n', SRC.indexOf('function marSpreadK(')) /* (marOwn in it too) */, b = i > 0 && j > i ? SRC.slice(i, j) : ''; return [/Measured offline, once/.test(b) && SRC.split(XS_LINE).length === 2 && SRC.split(XS_PART).length === 2 && SRC.split(XS_OWN).length === 2 && !/realGet|bgGet|GM_\w+\(|askClaude|claudeJson|edgeSend|\bnote\(|noteOnce\(|\bgs\(|gsOk\(|fetch\(/.test(b), b.length]; });
+T('§8 constants only: the block writes where it was measured, asks nobody for anything and stores nothing; its lines are written the way tests/_xs.js reads them', () => { const Q = SRC0, W = Q.includes('  const MAR_W = {'), i = Q.indexOf('/* 1.79.0 (XS) — the whole game\'s margin in play'), j = Q.indexOf('\n  }\n', Q.indexOf(W ? 'function totSpreadK(' : 'function marSpreadK(')) /* (marOwn in it too) */, b = i > 0 && j > i ? Q.slice(i, j) : ''; return [/Measured offline, once/.test(b) && (W ? noMarK(Q) !== Q : Q.split(XS_LINE).length === 2 && Q.split(XS_OWN).length === 2) && Q.split(XS_PART).length === 2 && !/realGet|bgGet|GM_\w+\(|askClaude|claudeJson|edgeSend|\bnote\(|noteOnce\(|\bgs\(|gsOk\(|fetch\(/.test(b), b.length]; });
 done();

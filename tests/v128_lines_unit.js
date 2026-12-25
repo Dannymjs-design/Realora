@@ -32,7 +32,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
     return { pred, names, k, t: pred.team_picks[0] };
   };
   const proto = [ // map3-winner's prototype (candidate % after the probit step to the reading's own chance)
-    ['nba', 'MIL', 'CHI', 113, 118, 'h', 55, 'CHI +6.5', 75], ['nba', 'MIL', 'CHI', 115, 116, 'h', 52, 'CHI +7.5', 75], ['ncaam', 'DUK', 'UNC', 72, 74, 'h', 56, 'UNC +6.5', 77],
+    ['nba', 'MIL', 'CHI', 113, 118, 'h', 55, 'CHI +8.5', 76] /* (+6.5 at 75 before the remaster: the NBA's margins miss by 14.4 points, not 12) */, ['nba', 'MIL', 'CHI', 115, 116, 'h', 52, 'CHI +9.5', 76], ['ncaam', 'DUK', 'UNC', 72, 74, 'h', 56, 'UNC +6.5', 77],
     ['nfl', 'MIA', 'BUF', 23, 24.5, 'h', 54, 'BUF +8.5', 76] /* (+10.5 at 77 before football's own clock: the drives' spread is narrower than a Poisson of scoring plays) */, ['nhl', 'BOS', 'TOR', 2.9, 3.2, 'h', 54, 'TOR +1.5', 75], /* (77 before 1.70.1 (n)'s first build: the pull walk's margin at kick-off — the empty-netter makes two-goal games; a side's −1.5 said 28.8% / 28.6% before the drop over two seasons, 28.7% / 26.4% came) (73 in 1.70.1 (n)'s first build; 75 since 1.70.1 (n), the 3rd walked by the game's state — a level game colder late: the away side's −1.5 before the drop said 26.4% / 27.7% where 26.4% / 28.7% came, 2025-26 / 2026-27, each season's figures tested on the other's games) */ ['mlb', 'NYY', 'BOS', 4.6, 4.3, 'a', 53, 'NYY +1.5', 67],
     ['soccer', 'FUL', 'TOT', 1.5, 1.1, 'a', 45, 'FUL or Draw', 70], ['soccer', 'BOU', 'WOL', 1.2, 1.2, 'a', 36, 'BOU or Draw', 63]];
   for (const [sport, A, H, pa, ph, side, c, want, wc] of proto) {
@@ -44,7 +44,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
     const z = q => { let lo = -6, hi = 6; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (0.5 * (1 + erf(m / Math.SQRT2)) < q) lo = m; else hi = m; } return (lo + hi) / 2; };
     function erf(x) { const s = Math.sign(x), a = Math.abs(x), tt = 1 / (1 + 0.3275911 * a); return s * (1 - (((((1.061405429 * tt - 1.453152027) * tt) + 1.421413741) * tt - 0.284496736) * tt + 0.254829592) * tt * Math.exp(-a * a)); }
     const want = 100 * 0.5 * (1 + erf((z(raw) + z(0.55) - z(base)) / Math.SQRT2));
-    check('anchored to the reading\'s own chance: CHI +6.5 is the script\'s price (≈83%) moved by the step from the script\'s plain win (66%) to the reading\'s 55% — never the bare 83%', Math.abs(t.alt_confidence - want) <= 1.5 && t.alt_confidence < Math.round(raw * 100) - 4, { shown: t.alt_confidence, script: Math.round(raw * 100), plain: Math.round(base * 100), want: want.toFixed(1) });
+    check('anchored to the reading\'s own chance: CHI +8.5 is the script\'s price moved by the step from the script\'s plain win to the reading\'s 55% — never the bare one', Math.abs(t.alt_confidence - want) <= 1.5 && t.alt_confidence < Math.round(raw * 100) - 4, { shown: t.alt_confidence, script: Math.round(raw * 100), plain: Math.round(base * 100), want: want.toFixed(1) });
   }
   { // never a bet a Claude row the panel shows already holds
     const { t } = win('nba', 'MIL', 'CHI', 113, 118, 'h', 55, [{ market: 'Spread', pick: 'CHI +6.5', confidence: 76, team: 'CHI', counts: 'score', reason: 'r', against: 'a' }]);
@@ -52,7 +52,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
     const { t: o } = win('nba', 'MIL', 'CHI', 113, 118, 'h', 55, [{ market: 'Spread', pick: 'MIL +9.5', confidence: 70, team: 'MIL', counts: 'score', reason: 'r', against: 'a' }]);
     check('…the other side of it shown (Spread MIL +9.5 70%) is the same question too: no made line (it would fold into Claude\'s row)', !o.alt_pick, o.alt_pick);
     const { t: u } = win('nba', 'MIL', 'CHI', 113, 118, 'h', 55, [{ market: 'Spread', pick: 'CHI +6.5', confidence: 52, team: 'CHI', counts: 'score', reason: 'r', against: 'a' }]);
-    check('…a Claude row the panel doesn\'t show (a 52% coin flip) doesn\'t block it', u.alt_pick === 'CHI +6.5', u.alt_pick);
+    check('…a Claude row the panel doesn\'t show (a 52% coin flip) doesn\'t block it', u.alt_pick === 'CHI +8.5', u.alt_pick);
     const { t: hi } = win('nba', 'MIL', 'CHI', 108, 118, 'h', 72);
     check('a winner at the red line or above (72%) gets no winner line from winAlts', !hi.alt_pick && !hi.alt_win, hi.alt_pick);
     const { t: bar } = win('nba', 'MIL', 'CHI', 113, 118, 'h', 64, [], { T: 70 });
@@ -61,7 +61,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
   { // the picks step gave no who-wins pick: one is made from the reading's winner — only when it gets a line
     const { pred } = win('nba', 'MIL', 'CHI', 113, 118, 'h', 55, [{ market: 'Total Points', pick: 'Over 228.5', confidence: 61, team: 'game', counts: 'score', reason: 'r', against: 'a' }], { noPick: true });
     const made = pred.team_picks.find(t => t.own === 'winner');
-    check('no who-wins pick from the picks step: a "Moneyline" CHI is made from the reading\'s winner (55%), with its line CHI +6.5', !!made && made.market === 'Moneyline' && made.pick === 'CHI' && made.confidence === 55 && made.alt_pick === 'CHI +6.5' && /coin flip \(55%\)/.test(made.reason), made && `${made.market} ${made.pick} ${made.confidence} → ${made.alt_pick} ${made.alt_confidence}`);
+    check('no who-wins pick from the picks step: a "Moneyline" CHI is made from the reading\'s winner (55%), with its line CHI +8.5', !!made && made.market === 'Moneyline' && made.pick === 'CHI' && made.confidence === 55 && made.alt_pick === 'CHI +8.5' && /coin flip \(55%\)/.test(made.reason), made && `${made.market} ${made.pick} ${made.confidence} → ${made.alt_pick} ${made.alt_confidence}`);
     const taken = [{ market: 'Puck Line', pick: 'TOR +1.5', confidence: 77, team: 'TOR', counts: 'score', reason: 'r', against: 'a' }, { market: 'Puck Line (alt)', pick: 'TOR +2.5', confidence: 88, team: 'TOR', counts: 'score', reason: 'r', against: 'a' }];
     const { pred: p2 } = win('nhl', 'BOS', 'TOR', 2.9, 3.2, 'h', 54, taken, { noPick: true });
     check('…and none when no line can be had (hockey\'s +1.5 and +2.5 are both Claude\'s shown rows already)', !p2.team_picks.some(t => t.own === 'winner'), p2.team_picks.map(t => t.pick));
@@ -83,18 +83,18 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
   red.pred.winner.team = 'Chicago Bulls'; red.pred.summary = 's'; S.tagBets(red.pred, nbaNames, 'nba');
   const rRec = recOf({ ...red.pred, player_props: [], player_projections: [] });
   { const W = S.winnerShown(rRec), h = showRec(rRec), tl = tileOf(h), vOf = x => txtOf((x.split('<div class="v">')[1] || '') + '</div>');
-    check('winnerShown, pre-game, a 55% winner: the row closest to a plain win at the red line or above — the made line CHI +6.5 75%', W.kind === 'row' && W.txt === 'CHI +6.5' && W.c === 75, W);
+    check('winnerShown, pre-game, a 55% winner: the row closest to a plain win at the red line or above — the made line CHI +8.5 76%', W.kind === 'row' && W.txt === 'CHI +8.5' && W.c === 76, W);
     // (1.70.7 F5: the Winner tile led with a spread — "CHI +6.5 75%" big, "CHI to win: a coin flip" under it; it leads with who wins now —
     //  the coin flip and its lean, still no red number (1.28) — and the line at your bar is a second row in its own colour)
-    check('…the Winner tile leads with who wins — a coin flip leaning CHI (1.29: the winner "Chicago Bulls" by its key), no red number — and the line at your bar, CHI +6.5 75%, is a second row in its own colour', /^<span class="dim">coin flip<\/span><div class="ts">leans CHI<\/div><div class="ts wrow2"><span class="dim">The line at your bar:<\/span> <b>CHI \+6\.5<\/b> <span class="g-c">75%<\/span>/.test(tl.split('<div class="v">')[1] || '') && !/55%/.test(tl), vOf(tl));
+    check('…the Winner tile leads with who wins — a coin flip leaning CHI (1.29: the winner "Chicago Bulls" by its key), no red number — and the line at your bar, CHI +8.5 76%, is a second row in its own colour', /^<span class="dim">coin flip<\/span><div class="ts">leans CHI<\/div><div class="ts wrow2"><span class="dim">The line at your bar:<\/span> <b>CHI \+8\.5<\/b> <span class="g-c">76%<\/span>/.test(tl.split('<div class="v">')[1] || '') && !/55%/.test(tl), vOf(tl));
     S.view.open = true;
-    check('…the head reads "CHI +6.5 75% · <projected score>"', /<b>CHI \+6\.5 75% · (?:MIL 113 - CHI 118|<span class="psc">proj\. MIL 113–118 CHI<\/span>)<\/b>/ /* (1.70.7 F4: the projected score said as one — "proj.", dimmed) */.test(String(S.headHtml())), txtOf(S.headHtml())); }
+    check('…the head reads "CHI +8.5 76% · <projected score>"', /<b>CHI \+8\.5 76% · (?:MIL 113 - CHI 118|<span class="psc">proj\. MIL 113–118 CHI<\/span>)<\/b>/ /* (1.70.7 F4: the projected score said as one — "proj.", dimmed) */.test(String(S.headHtml())), txtOf(S.headHtml())); }
   { const liveG = { ...nbaGame, status: 'inprogress', period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamScore: 50, homeTeamScore: 47 }, tl = tileOf(showRec(rRec, liveG));
-    check('…live: the same row (no live % on it)', /<b>CHI \+6\.5<\/b> <span class="g-c">75%<\/span>/.test(tl) /* (1.70.7 F5: the line at your bar, a second row) */ && !/now|~/.test(txtOf(tl)), txtOf(tl)); }
+    check('…live: the same row (no live % on it)', /<b>CHI \+8\.5<\/b> <span class="g-c">76%<\/span>/.test(tl) /* (1.70.7 F5: the line at your bar, a second row) */ && !/now|~/.test(txtOf(tl)), txtOf(tl)); }
   for (const [fa, fh, mark] of [[110, 107, '✓'], [120, 108, '✗']]) {
     const fin = { ...nbaGame, status: 'closed', isClosed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: fa, homeTeamScore: fh, gameEndDateTime: new Date().toISOString() };
     const tl = tileOf(showRec(rRec, fin));
-    check(`…after the final (${fa}-${fh}): ${mark} from that row's own settlement (CHI +6.5 ${mark === '✓' ? 'covers losing by 3' : 'loses by 12'})`, tl.includes(mark) && /CHI \+6\.5/.test(tl), txtOf(tl));
+    check(`…after the final (${fa}-${fh}): ${mark} from that row's own settlement (CHI +8.5 ${mark === '✓' ? 'covers losing by 3' : 'loses by 12'})`, tl.includes(mark) && /CHI \+8\.5/.test(tl), txtOf(tl));
   }
   { const flipRec = recOf({ summary: 's', projected_points: { away: 113, home: 118 }, winner: { team: 'CHI', win_probability: 55, projected_score: 'MIL 113 - CHI 118' }, team_picks: [{ market: 'Spread', pick: 'MIL +7.5', confidence: 70, team: 'MIL', counts: 'score', reason: 'r', against: 'a' }], player_props: [], player_projections: [] });
     S.tagBets(flipRec.pred, nbaNames, 'nba');
@@ -322,7 +322,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
       R.winAlts(p, 'nba', 60, k.support, k.needs, NB);
       const made = t.alt_confidence, stale = 'raw_alt_confidence' in t || 'alt_cal_held' in t;
       R.calibrateScriptAlts(p, 'nba', L, k.support);
-      check('review: Claude\'s own CHI +2.5 (62 → lowered under the bar by the record) replaced by the made CHI +6.5 — the old line\'s raw 62 is dropped, so the script\'s record calibrates the new line from its own number', lowered && t.alt_pick === 'CHI +6.5' && !stale && t.raw_alt_confidence === made && t.alt_confidence < made, { lowered, made, now: t.alt_confidence, raw: t.raw_alt_confidence });
+      check('review: Claude\'s own CHI +2.5 (62 → lowered under the bar by the record) replaced by the made CHI +8.5 — the old line\'s raw 62 is dropped, so the script\'s record calibrates the new line from its own number', lowered && t.alt_pick === 'CHI +8.5' && !stale && t.raw_alt_confidence === made && t.alt_confidence < made, { lowered, made, now: t.alt_confidence, raw: t.raw_alt_confidence });
       R.tagBets(p, NB, 'nba'); Object.assign(R.cur, { sport: 'nba', game: null, data: { sport: 'nba', names: NB, pred: p, at: 1 }, preds: {} });
       const card = txtOf(R.teamRow(R.sorted(p.team_picks).show[0])), g = R.gradedPick(R.refMap(p), { ref: 'T1A' });
       check('…the card says "Safer line was <the made line\'s number>", never the old 62; the review files it under that number\'s band (script table), not 60-64', !/was 62%/.test(card) && new RegExp(`Safer line was ${made}%`).test(card) && g.conf === made && g.script && R.calibBucket(g.conf) === R.calibBucket(made), { card: card.slice(0, 120), conf: g.conf }); }
