@@ -177,9 +177,9 @@ const box = (m, a, h) => [{ teamId: 1, statValues: [...m.tb[0].statValues, ...sv
     const fin = X.srOf ? X.srOf(rec, { ...g2, status: 'final', isClosed: true }) : 'x';
     return { tot: strip(t.Total), tot0: strip(t0.Total), spr: strip(t0.Spread), s, B: { ra: B.ra, rh: B.rh }, back: back && { ra: back.ra, rh: back.rh }, behind, sp, preT, fin, oddH: odd(t.Total) || odd(t.Spread) };
   });
-  const due = (/Wait for the drop · next goal due ([^→]+?) →/.exec(r.tot0 || '') || [])[1];
-  check('4a: the Spread tile in play says the next goal — the Total tile\'s own held minute ("due around 90\'+2") — and what its line needs of it: "TOT +1.5 holds unless FUL outscore TOT by 3 from here" (TOT up 1)',
-    !r.err && !!due && r.spr.includes(`Next goal · due ${due.trim()} at the reading's rate — TOT +1.5 holds unless FUL outscore TOT by 3 from here`) && !r.oddH, r.err || [due, r.spr]);
+  const due = (/Next goal · (1 in 2 by [^ ]+)/.exec(r.tot0 || '') || [])[1]; // (1.84.27: the minute with its chance — "due around 90'+2" before)
+  check('4a: the Spread tile in play says the next goal — the Total tile\'s own held minute ("1 in 2 by 90\'+5") — and what its line needs of it: "TOT +1.5 holds unless FUL outscore TOT by 3 from here" (TOT up 1)',
+    !r.err && !!due && r.spr.includes(`Next goal · ${due.trim()}: TOT +1.5 holds unless FUL outscore TOT by 3 from here`) && !r.oddH, r.err || [due, r.spr]);
   check('5a: the Total tile explains the moving rest — "Since the in-game reading: FUL 0 goals — 0.06 expected → its rate ×1.00 · TOT 1 goal — 0.05 expected → its rate ×1.03" and that the reading kept no xG of its moment',
     !r.err && r.s && r.tot.includes(`Since the in-game reading: FUL 0 goals — ${r.s.eA.toFixed(2)} expected → its rate ×${r.s.tA.toFixed(2)} · TOT 1 goal — ${r.s.eH.toFixed(2)} expected → its rate ×${r.s.tH.toFixed(2)}`) && r.s.tH > 1 && /the reading kept no xG of its moment/.test(r.tot), r.err || r.tot);
   check('5b: …its numbers are liveBase\'s own: soccerRest with them gives liveBase\'s rest for each side (no drift)', !r.err && r.back && Math.abs(r.back.ra - r.B.ra) < 1e-9 && Math.abs(r.back.rh - r.B.rh) < 1e-9, r.err || [r.back, r.B]);
@@ -199,7 +199,7 @@ const box = (m, a, h) => [{ teamId: 1, statValues: [...m.tb[0].statValues, ...sv
     return { behind1: w('FUL', 'a', -1, 0.5), level2: w('FUL', 'a', 0, -1.5), ahead1: w('TOT', 'h', 1, -0.5), none: X.socDueHtml(rec, g2, 'TOT', 'h', 1, []) };
   });
   check('4b: "FUL +0.5 needs it to be FUL\'s" (behind by 1) · "FUL −1.5 needs 2 more FUL goals than TOT\'s from here" (level) · "TOT −0.5 goes if it is FUL\'s" (up 1); no line: nothing',
-    !r.err && /— FUL \+0\.5 needs it to be FUL's$/.test(r.behind1) && /— FUL −1\.5 needs 2 more FUL goals than TOT's from here$/.test(r.level2) && /— TOT −0\.5 goes if it is FUL's$/.test(r.ahead1) && r.none === '', r.err || r);
+    !r.err && /: FUL \+0\.5 needs it to be FUL's$/.test(r.behind1) && /: FUL −1\.5 needs 2 more FUL goals than TOT's from here$/.test(r.level2) && /: TOT −0\.5 goes if it is FUL's$/.test(r.ahead1) && r.none === '', r.err || r);
 }
 {
   // the card window by side: its chance split by each side's cards still to come in the reading's team numbers

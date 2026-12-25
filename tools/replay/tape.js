@@ -11,6 +11,10 @@
 //   node tools/replay/tape.js lines <sport> <tape>            the line named at 85 (a spread 60): how often it changes a game, how long one stands
 //   node tools/replay/tape.js gate  <sport> <base> <build>    said 70–85 and 85–95 for both, the pairing, and the named line's changes: the page a
 //                                                             change of a model is judged by
+//   node tools/replay/tape.js table <sport>:<base>:<build> …  one row a league: said against came over the whole game, base and build, and the
+//                                                             call's changes a game
+//   --call=<script copy>  (default the repository's) whose own call (nlStep, 1.84.24) names the lines: named, kept until it breaks, as good as
+//                         in, the pause after. Without one in it, only the first line at the bar at each look is counted.
 // A game counts once in every cell, whatever its number of moments; ± is 90 % by game. The bias is what came less what we said.
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -117,22 +121,70 @@ function lines(G, sport, bar = 0.85, spread = 0.6) {
   return ['under', 'over', 'spread'].map(one);
 }
 
+/** The call (1.84.24): the script's own nlStep walked over the tape's looks, one reading from before the game: the first line NL's room past the
+ *  bar, kept until it breaks, is as good as in or is settled; then none until the next period or NL's pause. → a row a side: lines named after the
+ *  first a game (changes), minutes one stood, broken and as good as in a game, the first one's chance and whether it came. S: { nlStep, NL,
+ *  nlNextPer } of the script. The spread's side is the reading's: the one projected to lead before the game. */
+function calls(G, sport, S, bar = 85, spread = 60) {
+  const reg = REG[sport], PER = { nba: 720, wnba: 600, ncaam: 1200, ncaaw: 600, nfl: 900, ncaaf: 900, nhl: 1200, soccer: 2700 }[sport], g0 = { sport, seasonType: 'regularseason' };
+  return ['under', 'over', 'spread'].map(side => {
+    const T = side !== 'spread', R = T ? S.NL.T : S.NL.S, B = T ? bar : spread, ch = [], st = [], br = [], as = [], first = [];
+    for (const g of G) {
+      const h = g.C.length ? g.C[0].M >= 0 : true; let C = null, open = null, n = 0, b = 0, i0 = 0, one = null;
+      for (const c of g.C) {
+        if (c.e > reg) break; if (!T && c.mz.length < 3) continue;
+        const pc = k => { const p = T ? (side === 'under' ? under(c, k) : 1 - under(c, k)) : h ? past(c, -k) : 1 - past(c, k); return p == null || !Number.isFinite(p) ? null : Math.round(100 * Math.min(0.99, Math.max(0.01, p))); };
+        const done = k => (T && c.now > k ? (side === 'under' ? 'lost' : 'won') : null);
+        // (every half-point line between the ladder's ends, the nearest first — a spread's the one that lays the most)
+        const z = T ? c.tz : c.mz, lo = Math.floor(z[0][0]) + 0.5, hi = z[z.length - 1][0], L = []; for (let x = lo; x <= hi + 1e-9; x++) if (!T || x >= c.now) L.push(T || !h ? x : -x); if (T ? side === 'over' : h) L.reverse();
+        const E = { R, B, now: { x: Math.max(0, c.e), p: Math.min(reg / PER, Math.floor(c.e / PER) + 1), a: 0, h: 0, r: 1 }, next: S.nlNextPer ? S.nlNextPer(Math.max(0, c.e), sport, g0) : (Math.floor(c.e / PER) + 1) * PER,
+          pc: C0 => pc(C0.k), done: C0 => done(C0.k), re: () => null, from: () => null, first: () => { for (const k of L) { const p = pc(k); if (p != null && p >= B + R.room && (R.top == null || p < R.top)) return { k, c: p }; } return null; } };
+        const D = S.nlStep(C, E); if (D === C) continue;
+        if (D && !D.e && (!C || C.e || D.k !== C.k)) { if (!one) one = [D.c / 100, D.k]; else if (!(C && C.e && C.k === D.k && D.n === C.n)) n++; open = c.e; }
+        else if (D && !D.e && C && C.e) open = c.e; // (as good as in, and under the bar again: the line it was)
+        if (D && D.e && !(C && C.e)) { if (open != null) st.push((c.e - open) / 60); open = null; if (D.e.w === 1) b++; if (D.e.w === 2) i0++; }
+        C = D;
+      }
+      ch.push(n); br.push(b); as.push(i0); if (one) { const F = T ? g.FT : h ? g.FM : -g.FM, k = one[1]; first.push([one[0], T ? ((side === 'under' ? F < k : F > k) ? 1 : 0) : F + k > 0 ? 1 : 0]); }
+    }
+    st.sort((a, b) => a - b); return { side, changes: mean(ch), stands: st.length ? st[Math.floor(st.length / 2)] : null, broken: mean(br), asIn: mean(as), first: first.length ? [mean(first.map(x => x[0])), mean(first.map(x => x[1])), first.length] : null };
+  });
+}
+/** Said against came over the whole game (its three thirds and before it, the last tenth too), a game once: [70–85, 85–95] of a kind. */
+function whole(G, sport, kind) {
+  const reg = REG[sport], cell = [[], []], B2 = [[0.7, 0.85], [0.85, 0.95]];
+  for (const g of G) { const acc = [[0, 0, 0], [0, 0, 0]], F = kind === 'total' ? g.FT : g.FM;
+    for (const ph of PHASE) for (const c of momentsOf(g, reg, ph, 6)) for (const [L] of kind === 'total' ? c.tz : c.mz) { if (kind === 'total' && L < c.now) continue; const p = kind === 'total' ? under(c, L) : 1 - past(c, L), w = F < L ? 1 : 0; for (const [q, v] of [[p, w], [1 - p, 1 - w]]) { const k = B2.findIndex(([x, y]) => q >= x && q < y); if (k >= 0) { acc[k][0] += q; acc[k][1] += v; acc[k][2]++; } } }
+    acc.forEach((x, k) => { if (x[2]) cell[k].push([x[0] / x[2], x[1] / x[2]]); }); }
+  return cell.map(v => ({ said: mean(v.map(x => x[0])), came: mean(v.map(x => x[1])), ci: ci(v.map(x => x[1] - x[0])), n: v.length }));
+}
+
 // ---------------------------------------------------------------- the pages
 const pc = x => (Number.isFinite(x) ? (100 * x).toFixed(1) : '–'), n1 = x => (Number.isFinite(x) ? x.toFixed(1) : '–');
 const saidRow = (r, ks) => `  ${r.phase.padEnd(11)}${ks.map(k => { const b = r.bands[k]; if (!b.n) return '–'.padEnd(26); const off = Math.abs(b.came - b.said) > b.ci; return `${pc(b.said)} → ${pc(b.came)} ±${pc(b.ci)}${off ? (b.came < b.said ? ' LOW' : ' high') : ''}`.padEnd(26); }).join('')} slope ${r.slope.toFixed(2)} · range holds ${pc(r.range)}`;
 const pairRow = r => `  ${r.kind.padEnd(7)}${r.phase.padEnd(11)} likelihood ${n1(r.ll).padStart(7)} ±${n1(r.llCi)} (${r.llHalf.map(n1).join(' | ')})`.padEnd(66) + ` Brier ${n1(r.br).padStart(6)} ±${n1(r.brCi)}`.padEnd(24) + ` came less said ${r.bias[0].toFixed(2)} → ${r.bias[1].toFixed(2)} (${r.n})`;
 const lineRow = r => `  ${r.side.padEnd(7)} changes a game ${n1(r.changes).padStart(5)} · one stands ${r.stands == null ? '–' : n1(r.stands)} min · the first one said ${r.first ? `${pc(r.first[0])}, came ${pc(r.first[1])} (${r.first[2]})` : '–'}`;
-module.exports = { read, said, pair, rival, lines, versus, under, past, mass, Phi, Inv, REG, PHASE, BAND };
+module.exports = { read, said, pair, rival, lines, calls, whole, versus, under, past, mass, Phi, Inv, REG, PHASE, BAND };
 if (require.main === module) {
-  const [cmd, sport, a, b] = process.argv.slice(2), bad = m => { console.error(m); process.exit(2); };
-  if (!REG[sport] || !a || !['said', 'pair', 'rival', 'lines', 'gate'].includes(cmd)) bad('usage: node tools/replay/tape.js said|rival|lines <sport> <tape> · pair|gate <sport> <base tape> <build tape>');
+  const [cmd, sport, a, b] = process.argv.slice(2).filter(x => !x.startsWith('--')), bad = m => { console.error(m); process.exit(2); };
+  const callOf = () => { const f = (process.argv.find(x => x.startsWith('--call=')) || '').slice(7) || path.join(__dirname, '..', '..', 'real-predictor.user.js'), src = fs.readFileSync(f, 'utf8'); return /function nlStep\(/.test(src) ? require('../../tests/_script').load(['nlStep', 'NL', 'nlNextPer'], {}, { src }) : null; };
+  const callRow = r => `  ${r.side.padEnd(7)} the call: other lines a game ${n1(r.changes).padStart(4)} · one stands ${r.stands == null ? '–' : n1(r.stands)} min · broken ${n1(r.broken)} · as good as in ${n1(r.asIn)} a game · the first one said ${r.first ? `${pc(r.first[0])}, came ${pc(r.first[1])} (${r.first[2]})` : '–'}`;
+  if (cmd === 'table') {
+    const S = callOf(), bd = b => `${pc(b.said)} → ${pc(b.came)}`.padEnd(15), rows = process.argv.slice(3).filter(x => !x.startsWith('--')).map(x => x.split(':'));
+    if (!rows.length || rows.some(r => !REG[r[0]] || !r[1] || !r[2])) bad('usage: node tools/replay/tape.js table <sport>:<base tape>:<build tape> …');
+    console.log('said → came over the whole game, a game once (± 90 % of the build)'.padEnd(20)); console.log(`${''.padEnd(16)}${['70–85 base', 'build', '±', '85–95 base', 'build', '±'].map((x, i) => x.padEnd(i % 3 === 2 ? 6 : 16)).join('')}`);
+    for (const [sp, x, y] of rows) { const A = read(x, sp), B = read(y, sp), keys = new Set(B.map(g => g.key)), A1 = A.filter(g => keys.has(g.key)); for (const kind of ['total', 'margin']) { const u = whole(A1, sp, kind), v = whole(B, sp, kind); console.log(`${sp.padEnd(7)} ${kind.padEnd(7)} ${[0, 1].map(k => `${bd(u[k])} ${bd(v[k])} ${pc(v[k].ci).padEnd(5)}`).join(' ')} (${v[1].n})`); } if (S) for (const [n, G] of [['base', A1], ['build', B]]) console.log(`        ${n.padEnd(6)}${calls(G, sp, S).map(r => `${r.side} ${n1(r.changes)} other lines a game, first said ${r.first ? pc(r.first[0]) : '–'} came ${r.first ? pc(r.first[1]) : '–'}`).join(' · ')}`); }
+    process.exit(0);
+  }
+  if (!REG[sport] || !a || !['said', 'pair', 'rival', 'lines', 'gate'].includes(cmd)) bad('usage: node tools/replay/tape.js said|rival|lines <sport> <tape> · pair|gate <sport> <base tape> <build tape> · table <sport>:<base>:<build> … [--call=<script>]');
   if ((cmd === 'pair' || cmd === 'gate') && !b) bad(`${cmd} needs two tapes: the base and the build`);
   const A = read(a, sport), B = b ? read(b, sport) : null; if (!A.length || (B && !B.length)) bad('no game with a price tape in it (run3.js --series=30 --tape)');
   const page = (G, ks) => { const R = said(G, sport); for (const k of ['total', 'margin']) { console.log(` ${k}`); for (const r of R[k]) console.log(saidRow(r, ks)); } };
   console.log(`${sport} · ${A.length} games${B ? ` against ${B.length}` : ''}`);
   if (cmd === 'said') page(A, [0, 1, 2, 3]);
   if (cmd === 'rival') { console.log(' ours less the plain rival (thousandths; minus is better for us)'); for (const r of rival(A, sport)) console.log(pairRow(r)); }
-  if (cmd === 'lines') for (const r of lines(A, sport)) console.log(lineRow(r));
+  const SC = cmd === 'lines' || cmd === 'gate' ? callOf() : null, lineRows = G => { for (const r of lines(G, sport)) console.log(lineRow(r)); if (SC) for (const r of calls(G, sport, SC)) console.log(callRow(r)); }; // (the first line at the bar at each look; and the call, kept until it breaks)
+  if (cmd === 'lines') lineRows(A);
   if (cmd === 'pair' || cmd === 'gate') { console.log(' the build less the base (thousandths; minus is better; older | newer half)'); for (const r of pair(A, B, sport)) console.log(pairRow(r)); }
-  if (cmd === 'gate') for (const [n, G] of [['the base', A], ['the build', B]]) { console.log(` ${n}: said 70–85, 85–95 against came`); page(G, [1, 2]); for (const r of lines(G, sport)) console.log(lineRow(r)); }
+  if (cmd === 'gate') for (const [n, G] of [['the base', A], ['the build', B]]) { console.log(` ${n}: said 70–85, 85–95 against came`); page(G, [1, 2]); lineRows(G); }
 }
