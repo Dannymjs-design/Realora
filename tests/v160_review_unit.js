@@ -47,9 +47,9 @@ const RULE = { shift: 0, cap: true, ready: true };
 
   // ── 2. the shift and the price check ────────────────────────────────────────────────────────────────────────────────────────────
   { const S = L0(), sup = () => 60, none = () => false;
-    const run = t => { const pred = { team_picks: [t], player_props: [] }; S.priceCheck(pred, 'nba', sup, none); return [t.confidence, S.ownMark.get(t)?.m ?? null].join(); }; // (1.85.0, R-011 of the remaster, his "Yes to all eight", Dec 24 2026: the script marks a number its own price doesn't back and cuts it no more)
+    const run = t => { const pred = { team_picks: [t], player_props: [] }; S.priceCheck(pred, 'nba', sup, none); return [t.confidence, S.ownMark.get(t)?.m ?? null].join(); }; // (1.84.18, R-011 of the remaster, his "Yes to all eight", Dec 24 2026: the script marks a number its own price doesn't back and cuts it no more)
     const plain = run(tpk('Spread', 'BOS -4.5', 'BOS', 80)), shifted = run(tpk('Spread', 'BOS -4.5', 'BOS', 73, { os0: 80, os1: 73 })), shrunk = run(tpk('Spread', 'BOS -4.5', 'BOS', 74, { ps0: 80, ps1: 74 }));
-    check('2a. Claude 80, the script\'s own price 60: marked 60 — and the same after the shift (73) or the shrink (74); the number stands (cut to 60 before 1.85.0)', plain === '80,60' && shifted === '73,60' && shrunk === '74,60', { plain, shifted, shrunk });
+    check('2a. Claude 80, the script\'s own price 60: marked 60 — and the same after the shift (73) or the shrink (74); the number stands (cut to 60 before 1.84.18)', plain === '80,60' && shifted === '73,60' && shrunk === '74,60', { plain, shifted, shrunk });
     const low = run(tpk('Spread', 'BOS -4.5', 'BOS', 55, { os0: 80, os1: 68 }));
     check('2a. …a line already under its price stays where it is (the cut never lifts)', low === '55,', low);
     const inside = run(tpk('Spread', 'BOS -4.5', 'BOS', 66, { os0: 73, os1: 66 }));

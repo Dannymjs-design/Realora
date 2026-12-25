@@ -76,8 +76,8 @@ const board = (S, r, key) => { Object.assign(S.cur, { data: r, sport: 'nba', key
     const a = run(tpk('Total Goals', 'Over 1.5', 'game', 92, { os0: 99, os1: 92 }), 95);
     check('4. a soccer line still needing a goal, said 92 (99 before the shift), its own price 95: held to 88 as a goal cap — the price is above it, no price cut', a.confidence === 88 && a.cut && a.cut.why === 'goal' && a.cut.from === 92, a.cut);
     const b = run(tpk('Total Goals', 'Over 1.5', 'game', 92, { os0: 99, os1: 92 }), 70);
-    // (1.85.0, R-011 of the remaster, his "Yes to all eight", Dec 24 2026: the script marks a number its own price doesn't back and cuts it no more)
-    check('4. …with its price at 70 it is marked 70 and held to the goal cap alone, 88 (a price cut to 70 before 1.85.0)', b.confidence === 88 && b.cut && b.cut.why === 'goal' && S.ownMark.get(b)?.m === 70, [b.confidence, b.cut, S.ownMark.get(b)]);
+    // (1.84.18, R-011 of the remaster, his "Yes to all eight", Dec 24 2026: the script marks a number its own price doesn't back and cuts it no more)
+    check('4. …with its price at 70 it is marked 70 and held to the goal cap alone, 88 (a price cut to 70 before 1.84.18)', b.confidence === 88 && b.cut && b.cut.why === 'goal' && S.ownMark.get(b)?.m === 70, [b.confidence, b.cut, S.ownMark.get(b)]);
     const c = run(tpk('Total Goals', 'Over 1.5', 'game', 84, { os0: 99, os1: 84 }), 90);
     check('4. …a line under both its price and the cap is left where it is', c.confidence === 84 && !c.cut, [c.confidence, c.cut]); }
 

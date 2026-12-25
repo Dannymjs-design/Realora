@@ -18,7 +18,7 @@ const tot = r => r.ra + r.rh;
 
 // ---- 1. the rate for the rest of the match
 const base = S.soccerRest(1.5, 1.0, 0, 0, 0, 0, 1, 1 - 9 / 90), up2 = S.soccerRest(1.5, 1.0, 0, 0, 2, 0, 1, 1 - 9 / 90), up1 = S.soccerRest(1.5, 1.0, 0, 0, 2, 1, 1, 1 - 9 / 90);
-check('a side two up slows right down: at 2-0 the leaders are expected to add about 18% less than at 0-0', up2.ra < base.ra * 0.85 && up2.ra > base.ra * 0.78, `${base.ra.toFixed(2)} → ${up2.ra.toFixed(2)}`);
+check('a side two up slows right down: at 2-0 the leaders are expected to add about a seventh less than at 0-0 (17,417 matches; 18% before soccer\'s own clock)', up2.ra < base.ra * 0.88 && up2.ra > base.ra * 0.82, `${base.ra.toFixed(2)} → ${up2.ra.toFixed(2)}`);
 check('…while the side behind pushes only a little', up2.rh > base.rh && up2.rh < base.rh * 1.06, `${base.rh.toFixed(2)} → ${up2.rh.toFixed(2)}`);
 check('three goals in nine minutes do not raise what\'s expected from here (2-1 after 9\': at most the pre-match rate)', tot(up1) <= tot(base) * 1.02, `0-0: ${tot(base).toFixed(2)} more · 2-1: ${tot(up1).toFixed(2)} more`);
 check('later minutes carry more goals: 45% of them by the half, so more than half of a match\'s goals are still to come', Math.abs(S.goalCurve(0.5) - 0.45) < 0.02 && S.soccerRest(1.5, 1, 0, 0, 0, 0, 1, 0.5).ra > 0.75);
@@ -28,16 +28,17 @@ check('luck (1.63.13, gameOpen): early chances move the rate a little — 0.9 xG
 const p2 = dist => { let q = 0; for (const [x, px] of dist) if (x >= 2) q += px; return q; };
 check('an unsure rate makes "two more goals" less certain than a fixed one (2.3 expected: about 60%, not 67%)', p2(S.sideDist('soccer', 2.3, 4)) < 0.61 && p2(S.sideDist('soccer', 2.3)) > 0.66, `${Math.round(100 * p2(S.sideDist('soccer', 2.3, 4)))}% vs ${Math.round(100 * p2(S.sideDist('soccer', 2.3)))}%`);
 
-// ---- the script's own goals model, pre-game and at 2-1 after 9'
+// ---- the script's own goals model, pre-game and at 2-1 after 15' (9' on the night: with soccer's own clock the numbers give Over 4.5 67% there
+// — of 55 matches with two goals by 25' 69% saw two more —, which is a clear margin; the rule is tested where they don't)
 const sched = (scores, home) => scores.map(([us, them], i) => ({ g: 100 + i, s: 2026, sc: `${Math.max(us, them)}-${Math.min(us, them)}`, o: us > them ? 'W' : us < them ? 'L' : 'D', opp: 50 + i, v: home(i) ? 'vs' : '@', d: 'x' }));
 const ataGames = [[2, 1], [1, 1], [3, 0], [1, 2], [2, 0], [1, 1], [2, 2], [0, 1], [3, 1], [2, 1], [1, 0], [1, 2]], lecGames = [[0, 1], [1, 1], [1, 2], [0, 2], [2, 1], [1, 1], [0, 0], [1, 3], [1, 2], [2, 2], [0, 1], [1, 1]];
 const dPre = { game: { id: 61698, sport: 'soccer', season: 2026, awayTeamId: 1, homeTeamId: 2, status: 'scheduled' }, teamIds: [1, 2], live: false, deep: {}, extra: {}, flow: { sched: { 1: sched(ataGames, i => i % 2 === 0), 2: sched(lecGames, i => i % 2 === 1) }, sums: {} } };
 const mPre = S.goalsModel(dPre);
 check('pre-game: the model gives each side\'s goals from its results against the league average, home and away', !!mPre && mPre.pre.a > 1.2 && mPre.pre.a < 1.7 && mPre.pre.h > 0.8 && mPre.pre.h < 1.2 && Math.abs(mPre.pre.hw + mPre.pre.dr + mPre.pre.aw - 1) < 0.01, mPre && `ATA ${mPre.pre.a.toFixed(2)} – LEC ${mPre.pre.h.toFixed(2)} · over 2.5 ${Math.round(mPre.pre.o25 * 100)}%`);
 const tb = (xa, xh, ra = 0, rh = 0) => [{ teamId: 1, statValues: [{ label: 'goal', value: 2 }, { label: 'xG', value: xa }, { label: 'red', value: ra }, { label: 'sot', value: 3 }, { label: 'chance', value: 4 }, { label: 'pos', value: 55 }, { label: 'cor', value: 1 }] }, { teamId: 2, statValues: [{ label: 'goal', value: 1 }, { label: 'xG', value: xh }, { label: 'red', value: rh }, { label: 'sot', value: 1 }, { label: 'chance', value: 2 }, { label: 'pos', value: 45 }, { label: 'cor', value: 1 }] }];
-const dLive = { ...dPre, live: true, game: { ...dPre.game, ...g(9, 2, 1) }, stats: { gameBoxScore: { teamBoxScores: tb(0.55, 0.12) } } };
+const dLive = { ...dPre, live: true, game: { ...dPre.game, ...g(15, 2, 1) }, stats: { gameBoxScore: { teamBoxScores: tb(0.55, 0.12) } } };
 const mLive = S.goalsModel(dLive).live;
-check('2-1 after 9\': the model expects about the pre-match rate for what\'s left — nowhere near "three more"', mLive.rest[0] + mLive.rest[1] > 1.8 && mLive.rest[0] + mLive.rest[1] < 2.45, `+${mLive.rest[0].toFixed(2)} / +${mLive.rest[1].toFixed(2)} → final ${mLive.final.toFixed(2)}`);
+check('2-1 after 15\': the model expects about the pre-match rate for what\'s left — nowhere near "three more"', mLive.rest[0] + mLive.rest[1] > 1.8 && mLive.rest[0] + mLive.rest[1] < 2.45, `+${mLive.rest[0].toFixed(2)} / +${mLive.rest[1].toFixed(2)} → final ${mLive.final.toFixed(2)}`);
 check('…and flags the luck: 3 goals from 0.67 xG', mLive.lucky === true && Math.abs(mLive.ahead - 2.33) < 0.01, `${mLive.ahead.toFixed(2)} goals ahead of the chances`);
 check('no xG in the live box: nothing is assumed about luck', S.goalsModel({ ...dLive, stats: { gameBoxScore: { teamBoxScores: [] } } }).live.lucky === false);
 
@@ -57,18 +58,18 @@ check('no xG in the live box: nothing is assumed about luck', S.goalsModel({ ...
     T('Asian Handicap', 'LEC +0.5', 52, 'LEC', { alt_pick: 'LEC +1.5', alt_confidence: 69, alt_auto: true })], // a safer line worked out by the script
     player_props: [{ player: 'Gianluca Scamacca', market: 'Anytime Goalscorer', line: '0.5', pick: 'over', projection: 0.9, confidence: 93, reason: 'r' },
       { player: 'Charles De Ketelaere', market: 'Shots on Target', line: '0.5', pick: 'over', projection: 2.2, confidence: 93, reason: 'r' }] });
-  const game = g(9, 2, 1), rec = { sport: 'soccer', frac: 0.9, fracRaw: 0.9, names, live: { away: 2, home: 1 }, reds: [0, 0] };
+  const game = g(15, 2, 1), rec = { sport: 'soccer', frac: 75 / 90, fracRaw: 75 / 90, names, live: { away: 2, home: 1 }, reds: [0, 0] };
   S.cur.liveTeamBox = tb(0.55, 0.12);
   const P = live(); rec.pred = P;
   const support = (t, isProp, alt) => S.supportOf(t, isProp, alt, rec, game, null), needs = (t, isProp, alt) => S.needsGoal({ ...t, promoted: !!alt }, isProp, rec, game, null);
   check('the track record would add about nine points to a 66% pick', Math.round(S.calShift(S.getLearn('soccer').calib, 66)) >= 8, S.calShift(S.getLearn('soccer').calib, 66).toFixed(1));
   S.calibrate(P, 'soccer', undefined, support); S.calibrateScriptAlts(P, 'soccer', undefined, support); S.priceCheck(P, 'soccer', support, needs);
   const [o45, btts, lec, ml, ah] = P.team_picks, [scam, dk] = P.player_props;
-  // (1.85.0, R-011 of the remaster, his "Yes to all eight": the script no longer cuts Claude's number by the pick's own projection — it marks it)
-  check('1. Over 4.5 at 2-1 after 9\': Claude\'s own 66%, not 75% — the record doesn\'t lift it past the script\'s price (62%), and since 1.85.0 nothing cuts it to that price either', o45.confidence === 66 && !o45.cut && o45.against_own == null, `${o45.cut ? o45.cut.from + '→' : ''}${o45.confidence}% (the script\'s price ${Math.round(support(o45, false, false))}%)`);
+  // (1.84.18, R-011 of the remaster, his "Yes to all eight": the script no longer cuts Claude's number by the pick's own projection — it marks it)
+  check('1. Over 4.5 at 2-1 after 9\': Claude\'s own 66%, not 75% — the record doesn\'t lift it past the script\'s price (62%), and since 1.84.18 nothing cuts it to that price either', o45.confidence === 66 && !o45.cut && o45.against_own == null, `${o45.cut ? o45.cut.from + '→' : ''}${o45.confidence}% (the script\'s price ${Math.round(support(o45, false, false))}%)`);
   check('2. …the track record did not lift it (Claude\'s 66% + 9 would be 75%)', o45.raw_confidence == null || o45.confidence <= 66);
   check('3. "Safer: Over 3.5" is 88% at most, not 95%', o45.alt_confidence <= 88 && o45.alt_confidence >= 75, o45.alt_confidence);
-  check('2. a 2nd look that needs a goal (LEC Over 1.5) isn\'t lifted either: its own 68% (1.85.0: no longer cut to its price)', lec.confidence === 68 && !lec.cut && lec.confidence <= 88, `${lec.confidence}% (price ${Math.round(support(lec, false, false))}%)`);
+  check('2. a 2nd look that needs a goal (LEC Over 1.5) isn\'t lifted either: its own 68% (1.84.18: no longer cut to its price)', lec.confidence === 68 && !lec.cut && lec.confidence <= 88, `${lec.confidence}% (price ${Math.round(support(lec, false, false))}%)`);
   check('2. the script\'s own safer line (LEC +1.5) is held to what the projection supports', ah.alt_confidence <= Math.max(69, Math.round(support(ah, false, true))), `${ah.alt_confidence}% (price ${Math.round(support(ah, false, true))}%)`);
   check('3. a player to score: 88% at most; shots on target don\'t need a goal, so 93% stands', scam.confidence === 88 && scam.cut.why === 'goal' && dk.confidence >= 93, `${scam.confidence}% / ${dk.confidence}%`);
   check('3. a side already ahead needs no goal: its pick isn\'t capped by the goal rule', !ml.cut || ml.cut.why !== 'goal', ml.confidence);
@@ -76,7 +77,7 @@ check('no xG in the live box: nothing is assumed about luck', S.goalsModel({ ...
   const pre0 = { status: 'inprogress', period: 1, awayTeamScore: 0, homeTeamScore: 0, fracKnown: 1, awayTeamId: 1, homeTeamId: 2 }, preRec = { sport: 'soccer', frac: 1, fracRaw: 1, names, live: null, pred: { projected_points: { away: 1.5, home: 1.0 } } };
   const early = { projected_points: preRec.pred.projected_points, team_picks: [T('Total Goals', 'Over 0.5', 94), T('Total Goals', 'Under 3.5', 92), T('Both Teams To Score', 'Yes', 91)], player_props: [] };
   S.priceCheck(early, 'soccer', (t, ip, alt) => S.supportOf(t, ip, alt, { ...preRec, pred: early }, pre0, null), (t, ip, alt) => S.needsGoal({ ...t, promoted: !!alt }, ip, { ...preRec, pred: early }, pre0, null));
-  check('3. before kick-off too: Over 0.5 and both-teams-to-score are 88% at most; an Under needs no goal (and 92% on a 2.5-goal projection stays as Claude said it since 1.85.0 — it came down to its price)', early.team_picks[0].confidence === 88 && early.team_picks[2].confidence <= 88 && !early.team_picks[1].cut && early.team_picks[1].confidence === 92, early.team_picks.map(t => t.confidence).join(' / '));
+  check('3. before kick-off too: Over 0.5 and both-teams-to-score are 88% at most; an Under needs no goal (and 92% on a 2.5-goal projection stays as Claude said it since 1.84.18 — it came down to its price)', early.team_picks[0].confidence === 88 && early.team_picks[2].confidence <= 88 && !early.team_picks[1].cut && early.team_picks[1].confidence === 92, early.team_picks.map(t => t.confidence).join(' / '));
 
   // ---- 4. no chasing
   const preShown = { at: 1, sport: 'soccer', names, frac: 1, fracRaw: 1, live: null, pred: { projected_points: { away: 1.5, home: 1.0 }, team_picks: [T('Total Goals', 'Under 3.5', 80), T('Moneyline (3-way)', 'ATA', 62, 'ATA'), T('LEC Team Total', 'Under 1.5', 78, 'LEC')], player_props: [{ player: 'Charles De Ketelaere', market: 'Shots on Target', line: '2.5', pick: 'under', projection: 1.1, confidence: 90 }] } };
