@@ -220,7 +220,7 @@ const NG_FEED = { game: ngGame([[1], [4], [3, 5], [2]], [[4], [2], [4, 7], [4]],
   const u = T.err ? null : [T.tnUnit('Total', 'Total Sets', 'Over 3.5', 'tennis'), T.tnUnit('Total', 'Match Total Games', 'Under 24.5', 'tennis'), T.tnUnit('Total', 'Total Points', 'Over 210.5', 'nba')];
   check('D13 the Total tile says what a tennis total counts ("Over 3.5 sets", "Under 24.5 games"; basketball\'s untouched)', !!u && u.join() === 'Over 3.5 sets,Under 24.5 games,Over 210.5', u || T.err);
   check('…the Total tile takes the match\'s total games before the total sets', /tile\('Total', \(tnGamesTotAny = /.test(SRC));
-  check('…"Wait for the drop" says Real\'s line is read in play only for sports it is read for (1.90.0: the "cold stretch" words are gone with the order to wait)', !T.err && /live && !INDIVIDUAL\.has\(cur\.sport \|\| cur\.data\?\.sport \|\| ''\)/.test(SRC), T.err);
+  check('…"Wait for the drop" says Real\'s line is read in play only for sports it is read for (1.84.27: the "cold stretch" words are gone with the order to wait)', !T.err && /live && !INDIVIDUAL\.has\(cur\.sport \|\| cur\.data\?\.sport \|\| ''\)/.test(SRC), T.err);
   check('…the coin-flip watch says no "halftime" for tennis, and a one-on-one sport\'s recent results read "vs", never "@"', /\$\{hv \? 'Halftime' : 'Midgame'\} watch/.test(SRC) && /\$\{home \|\| solo \? 'vs' : '@'\}/.test(SRC));
 }
 {

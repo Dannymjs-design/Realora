@@ -29,7 +29,7 @@ const mk = (store = { settings: { minConf: 60, learn: true } }) => {
   if (!X) return null;
   const F = require('./_sgp_fx')(X, 60);
   // (1.84.16: the owner, Dec 25 2026, "Yes to all eight" — the likely range is no gate and a total at 75–84% waits for nothing: the waiting total of these checks is an Under 2.5, a goal under 1.61's Under 3.5, and every line of its row with it)
-  // (1.90.0: in hockey and soccer a row waits on the clock — v214_wait_unit —, so "I took …" is checked on a basketball game's total)
+  // (1.84.27: in hockey and soccer a row waits on the clock — v214_wait_unit —, so "I took …" is checked on a basketball game's total)
   const FX2 = () => { const f = F.FX.nba(); f.team_picks = [F.tp('Total Points', 'Under 232.5', 'game', 62)]; f.props = []; return f; };
   const show = (fl, opts = {}) => { const pre = F.moment(FX2(), null), m = F.moment(FX2(), fl); X.tagBets(pre.pred, pre.rec.names, pre.sport);
     const rec = { ...pre.rec, at: 1700000000000, kind: 'pre' }; F.lend(X, m);

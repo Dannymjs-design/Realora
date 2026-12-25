@@ -177,7 +177,7 @@ const box = (m, a, h) => [{ teamId: 1, statValues: [...m.tb[0].statValues, ...sv
     const fin = X.srOf ? X.srOf(rec, { ...g2, status: 'final', isClosed: true }) : 'x';
     return { tot: strip(t.Total), tot0: strip(t0.Total), spr: strip(t0.Spread), s, B: { ra: B.ra, rh: B.rh }, back: back && { ra: back.ra, rh: back.rh }, behind, sp, preT, fin, oddH: odd(t.Total) || odd(t.Spread) };
   });
-  const due = (/Next goal · (1 in 2 by [^ ]+)/.exec(r.tot0 || '') || [])[1]; // (1.90.0: the minute with its chance — "due around 90'+2" before)
+  const due = (/Next goal · (1 in 2 by [^ ]+)/.exec(r.tot0 || '') || [])[1]; // (1.84.27: the minute with its chance — "due around 90'+2" before)
   check('4a: the Spread tile in play says the next goal — the Total tile\'s own held minute ("1 in 2 by 90\'+5") — and what its line needs of it: "TOT +1.5 holds unless FUL outscore TOT by 3 from here" (TOT up 1)',
     !r.err && !!due && r.spr.includes(`Next goal · ${due.trim()}: TOT +1.5 holds unless FUL outscore TOT by 3 from here`) && !r.oddH, r.err || [due, r.spr]);
   check('5a: the Total tile explains the moving rest — "Since the in-game reading: FUL 0 goals — 0.06 expected → its rate ×1.00 · TOT 1 goal — 0.05 expected → its rate ×1.03" and that the reading kept no xG of its moment',

@@ -218,7 +218,7 @@ T('A the state\'s own rates (NHL_ST): seven states — level, up and down 1, 2, 
 }
 
 // ─────────────────────────────── F. the words ───────────────────────────────
-// (1.90.0, R-042: a total whose next line can't lose now waits for nothing and isn't listed; the row said "the nearest line at 85%+ … can't lose now" before)
+// (1.84.27, R-042: a total whose next line can't lose now waits for nothing and isn't listed; the row said "the nearest line at 85%+ … can't lose now" before)
 T('F4 "Wait for the drop" for a line that can\'t lose: no row at all — never "no line still open reaches 85% … the nearest that does … can\'t lose now"',
   () => [!/no line still open reaches/.test(SRC) && /okT = !!tg && !tg\.none && !tg\.won/.test(SRC) && /if \(!atBar && !W && !okT && !next\) return null;/.test(SRC), '']);
 { // a line that can't lose is no line to wait for (1.58.2's rule for a line already won): the NHL's next Over at a level score

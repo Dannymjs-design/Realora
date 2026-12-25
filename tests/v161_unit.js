@@ -19,7 +19,7 @@ const NAMES = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'settings
 const mk = (store = null, picks = [['Total Points', 'Under 232.5', 'game'], ['BOS Team Total', 'Over 112.5', 'BOS']]) => {
   store = store || { settings: { minConf: 60, learn: true } };
   const X = L(NAMES, store), F = require('./_sgp_fx')(X, 60);
-  // (1.84.16: a total at 75–84% waits for nothing; 1.90.0: in hockey and soccer a row waits on the clock — v214_wait_unit —, so the line first named and Real's line are checked on a basketball game: its total and a side's)
+  // (1.84.16: a total at 75–84% waits for nothing; 1.84.27: in hockey and soccer a row waits on the clock — v214_wait_unit —, so the line first named and Real's line are checked on a basketball game: its total and a side's)
   const FX2 = () => { const f = F.FX.nba(); f.team_picks = picks.map(([m, p, t]) => F.tp(m, p, t, 62)); f.props = []; return f; };
   const show = (fl, opts = {}) => { const pre = F.moment(FX2(), null), m = F.moment(FX2(), fl); X.tagBets(pre.pred, pre.rec.names, pre.sport);
     const rec = { ...pre.rec, at: Date.now() - 3 * 3600e3, kind: 'pre' }; F.lend(X, m);
@@ -34,7 +34,7 @@ const row = (rows, re) => rows.find(r => re.test(r)) || '';
 part('[1] the line first named in play is kept and shown with its chance now', () => {
   const { X, show, store } = mk(), at = (a, h) => ({ score: { awayTeamScore: a, homeTeamScore: h } });
   const a = show(0.7, at(34, 34)), ua = row(a.rows, /Total Points Under 232\.5/);
-  // (1.84.24 with 1.90.0: the line at the bar is the line the tile names for the game's total — Under 245.5, 3 points past the bar —, kept while it stands; the line first named, and which way the game has run, are checked on a side's totals)
+  // (1.84.24 with 1.84.27: the line at the bar is the line the tile names for the game's total — Under 245.5, 3 points past the bar —, kept while it stands; the line first named, and which way the game has run, are checked on a side's totals)
   check('[1] at 34-34 with 34 minutes left: Under 232.5 at 65%, and Under 245.5 is 89% now — nothing earlier to show yet, no order to wait', /Under 232\.5 65% now/.test(ua) && /Under 245\.5 is 89% now/.test(ua) && !/First named|wait for/.test(ua), ua);
   const mem = store.dropmem && store.dropmem['nba:7'];
   check('[1] …kept in storage by game and question: Under 245.5, its chance then and the score then (no name, no price)', !!(mem && mem.q && mem.q['total|score|game|game|under'] && mem.q['total|score|game|game|under'].L === 245.5 && mem.q['total|score|game|game|under'].sc === '34-34' && Number.isFinite(mem.q['total|score|game|game|under'].c)), mem);
@@ -90,7 +90,7 @@ part('[2] Real\'s lines: read as numbers only, matched to the waiting total, "th
   check('[2] the strip on top of Team picks says it too: "Real Under 250.5: the drop is here, N points from ours"', /Real Under 250\.5: the drop is here, \d+(\.\d)? points from ours/.test(strip1), strip1);
   X.bookLive.set('nba:7', { at: Date.now(), linesAt: Date.now(), lines: new Map([['total|score|a|game', { L: 110.5 }]]) });
   const c = show(0.55, S1);
-  // (1.90.0, R-042: only where Real listed the question as one line at its last read)
+  // (1.84.27, R-042: only where Real listed the question as one line at its last read)
   check('[2] Real read but none of its lines is this total: its row is left out, the other stays', !row(c.rows, /Total Points Under 232\.5/) && !!row(c.rows, /BOS Team Total Over 112\.5/), c.rows);
   X.bookLive.set('nba:7', { at: Date.now(), linesAt: null, lines: new Map(), failed: 1 });
   const cf = show(0.55, S1), ucf = row(cf.rows, /Total Points Under 232\.5/);
@@ -162,7 +162,7 @@ part('[3] bookTick asks Real only while a total waits in play on screen, the pan
 part('(second look) a first line named, and no line at 85% now', () => {
   const X = L(['dropLines']);
   const fm = { L: 4.5, over: false, c: 86, at: Date.now() - 600000, sc: '0-0' };
-  // (1.90.0: a row with no line at the bar isn't listed — R-042 —, so no reason is written; the first line alone, whatever tg is)
+  // (1.84.27: a row with no line at the bar isn't listed — R-042 —, so no reason is written; the first line alone, whatever tg is)
   for (const [tg, what] of [[{ none: true, over: false, K: 2 }, 'none reaches the bar'], [{ won: true, over: false, L: 3.5 }, 'the nearest is won'], [null, 'cannot be priced']]) {
     let h = ''; try { h = strip(X.dropLines({ market: 'Total Goals', pick: 'Under 3.5' }, null, tg, fm, null, 85).html); } catch (e) { h = 'threw: ' + e.message; }
     check(`(second look) ${what}: the row still says the line first named (it threw before its reason was declared)`, /^First named here: Under 4\.5 \(86% then, at 0-0, 10 min ago\)\.$/.test(h), h);

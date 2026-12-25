@@ -2,7 +2,7 @@
 // totals bar of 85% on — "Wait for the drop" lists Total Goals Under 2.5:
 //   - Real's line is read (GET /odds/markets) only while the total waits on screen, never two reads closer than the gap (3 minutes,
 //     shortened here to 5 s), and the row says Real's line; when Real's line moves to one at the 85% bar: "the drop is here"
-// (1.90.0: the row's own words are a wait with its chance — "If there is no goal by 54' …" —, no "not yet — the drop is Under N or higher")
+// (1.84.27: the row's own words are a wait with its chance — "If there is no goal by 54' …" —, no "not yet — the drop is Under N or higher")
 //   - the panel shut: no more reads; the line first named is kept in storage
 //   - GET only to Real, nothing asked of Claude, no page error, no price shown
 const puppeteer = require('puppeteer');
@@ -56,7 +56,7 @@ let bookL = 2.5;
   { const t1 = Date.now(); while (!oddsAt.length && Date.now() - t1 < 15000) await sleep(300); }
   await sleep(1500);
   const b1 = await txt();
-  check('(1.90.0) the row says the wait as a condition with its chance: "If there is no goal by M\' (about N in 10), Under 2.5 is about 85%"', /If there is no goal by \d+'(?:\+\d+)? \(about \d+ in 10\), Under 2\.5 is about 85%/.test(b1) && !/not yet|or higher/.test(b1), (b1.match(/On track for[^]{0,300}/) || [''])[0]);
+  check('(1.84.27) the row says the wait as a condition with its chance: "If there is no goal by M\' (about N in 10), Under 2.5 is about 85%"', /If there is no goal by \d+'(?:\+\d+)? \(about \d+ in 10\), Under 2\.5 is about 85%/.test(b1) && !/not yet|or higher/.test(b1), (b1.match(/On track for[^]{0,300}/) || [''])[0]);
   check('Real\'s line is read and shown on the row: "Real\'s line now: Under 2.5 (read …), N% by the reading\'s numbers"', oddsAt.length >= 1 && /Real's line now: Under 2\.5 \(read [^)]*\), \d+% by the reading's numbers\./.test(b1), { reads: oddsAt.length, row: (b1.match(/Real's line now[^]{0,120}/) || [''])[0] });
   check('…and the strip on top says Real\'s line too', /Wait for the drop · \d+[^]*Real Under 2\.5/.test(b1));
   // the gap: over ~14 s with a 5 s gap, three reads at most, never two closer than the gap
@@ -68,10 +68,10 @@ let bookL = 2.5;
   const c1 = await txt();
   check('Real\'s line moves to Under 4.5: "the drop is here"', /Real's line now: Under 4\.5 \(read [^)]*\), (?:8[5-9]|9\d)% by the reading's numbers: the drop is here/.test(c1) && /Real Under 4\.5[^]{0,40}the drop is here/.test(c1), { row: (c1.match(/Real's line now[^]{0,160}/) || [''])[0], strip: (c1.match(/⏳ Wait for the drop[^]{0,260}/) || [''])[0] });
   check('no price on the panel (Real\'s odds were in the answer: -110 / -120)', !/-110|-120/.test(c1));
-  const mem = await pg.evaluate(() => window.__store.waits); // (1.90.0: a goals sport's wait is kept itself — its line, its score, its chance —, not 1.61's line first named)
-  check('(1.90.0) the wait is kept by game: its line, the score it began at, its chance', !!(mem && mem.g['soccer:555'] && mem.g['soccer:555'].w[0].L === 2.5 && mem.g['soccer:555'].w[0].sc === '0-0' && mem.g['soccer:555'].w[0].o > 0), mem && mem.g);
+  const mem = await pg.evaluate(() => window.__store.waits); // (1.84.27: a goals sport's wait is kept itself — its line, its score, its chance —, not 1.61's line first named)
+  check('(1.84.27) the wait is kept by game: its line, the score it began at, its chance', !!(mem && mem.g['soccer:555'] && mem.g['soccer:555'].w[0].L === 2.5 && mem.g['soccer:555'].w[0].sc === '0-0' && mem.g['soccer:555'].w[0].o > 0), mem && mem.g);
   const others = await pg.evaluate(() => Object.keys(window.__store).filter(k => !/^pred:/.test(k) && /\b4\.5\b/.test(JSON.stringify(window.__store[k])))); // (Under 4.5 is Real's line alone here)
-  check('(1.90.0) of Real\'s line only how far it stood from the panel\'s own even line is kept: one number a waiting total — the line itself (4.5) nowhere in storage', mem.gap.length === 1 && mem.gap[0].length === 3 && Math.abs(mem.gap[0][2]) < 10 && !others.length, { gap: mem.gap, others });
+  check('(1.84.27) of Real\'s line only how far it stood from the panel\'s own even line is kept: one number a waiting total — the line itself (4.5) nowhere in storage', mem.gap.length === 1 && mem.gap[0].length === 3 && Math.abs(mem.gap[0][2]) < 10 && !others.length, { gap: mem.gap, others });
   // the panel shut: no more reads
   await pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('.head').click()); // (a tap on the head folds the panel)
   await sleep(1000); const n1 = oddsAt.length; await sleep(11000);
