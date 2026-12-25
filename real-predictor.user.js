@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.41
+// @version      1.84.43
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -24664,7 +24664,7 @@ Answer with the JSON object described by the response format.`;
     try {
       const sp = cur.sport, g = cur.game; let sig = '';
       if (g && BP_LG[sp] && bpWin(g, sp)) { const x = bpFresh(sp, g); sig = x ? `${g.id}|${x.s}|${lgsSc(g)}|${Math.round(x.w * 4)}` : ''; }
-      if (sig !== bpLast) { bpLast = sig; setTimeout(() => { try { if (host && document.documentElement.contains(host) && !view.settings) render(); } catch { /* */ } }, 0); }
+      if (sig !== bpLast) { bpLast = sig; setTimeout(() => { try { if (host && document.documentElement.contains(host) && !view.settings) renderBy(); } catch { /* */ } }, 0); }
       if (sig && !bpKickT) bpKickT = setTimeout(() => { bpKickT = 0; bpKick(); }, 1000);
     } catch { /* */ }
   }
@@ -28664,6 +28664,7 @@ Answer with the JSON object described by the response format.`;
    *  (glideFrame: the offset is taken against what the ticker itself projects at its clock, which can stand a few seconds from the
    *  number the line is drawn from — taken against P, a re-draw jumped the number by those seconds and glided it back). */
   function glideStart(key, P, now = Date.now()) {
+    if (rdGl) rdGl.add(key); // (1.84.42: drawn a part ahead — renderBy starts its glide again as it is put up)
     if (!key || !Number.isFinite(P)) return P;
     const m = glideMem.get(key);
     if (!m || !m.seen || now - m.seen > GLIDE_GAP || !Number.isFinite(m.shown)) { glideMem.delete(key); glideMem.set(key, { off: 0, at: now, shown: P, seen: 0, pend: 0 }); if (glideMem.size > HOLD_MAX) glideMem.delete(glideMem.keys().next().value); return P; } // (seen: set by the ticker — a glide starts only from a number that was on screen)
@@ -29910,7 +29911,7 @@ Answer with the JSON object described by the response format.`;
     if (same) { // (1.58.1: only the notice or a timeout count changed — Real's clock said nothing new: never a sighting of it at this moment (a dense stream's repeat reads as a stoppage), never an older update; the counts taken, the notice heard)
       const was0 = cur.game, g0 = { ...cur.game }; for (const k of STOP_FIELDS) if (o[k] !== undefined) g0[k] = o[k];
       cur.game = g0;
-      if ((stopSee(was0, g0, at, 'store', o) || lgsBon(was0) !== lgsBon(g0)) && host && document.documentElement.contains(host) && !view.settings) render(); // (1.67.0 (c): a bonus flag moved — the LIVE line's lgsHtml)
+      if ((stopSee(was0, g0, at, 'store', o) || lgsBon(was0) !== lgsBon(g0)) && host && document.documentElement.contains(host) && !view.settings) renderBy(); // (1.67.0 (c): a bonus flag moved — the LIVE line's lgsHtml)
       return;
     }
     const was = cur.game; let g = { ...cur.game, ...o, additionalInfo: { ...(cur.game.additionalInfo || {}), ...(o.additionalInfo || {}) } }; delete g.liveNote; g = brkFix(g, cur.sport, was); // (1.66.1: a break sent as the period's start — brkFix) // (liveNote: the sighting's own — stopSee reads it there)
@@ -29931,7 +29932,7 @@ Answer with the JSON object described by the response format.`;
     const scored = ['awayTeamScore', 'homeTeamScore'].some(k => String(g[k]) !== String(was[k]));
     const moved = scored || ['period', 'periodName', 'status'].some(k => String(g[k]) !== String(was[k]));
     if (scored) boxSoon(at); // (1.29: the box the score's lines read follows the score — one read, brought forward)
-    if ((moved || signed) && host && document.documentElement.contains(host) && !view.settings) render(); // (a score, a new period, the end: shown at once — not over ⚙ being filled in; 1.57: a stoppage's words)
+    if ((moved || signed) && host && document.documentElement.contains(host) && !view.settings) renderBy(); // (a score, a new period, the end: shown at once — not over ⚙ being filled in; 1.57: a stoppage's words)
   }
   /** 1.29 — Real's store took a score back: its previous sighting (`p`) and this one (`o`) in the same period as the panel's game (`was`),
    *  one side lower than the store had it and the other not higher, with the panel still showing more on that side (the goal Real took
@@ -30959,7 +30960,7 @@ Answer with the JSON object described by the response format.`;
         const signed = stopSee(was, cur.game, askC, 'read', g); // (1.57; 1.58.1: the notice read from the answer itself — pickGame used to drop it, so this read never heard one)
         const moved = ['awayTeamScore', 'homeTeamScore', 'period', 'periodName', 'status'].some(k => String(cur.game[k]) !== String(was[k]));
         if (['awayTeamScore', 'homeTeamScore'].some(k => String(cur.game[k]) !== String(was[k]))) boxSoon(askC); // (1.66 (c): the box at once on a score, as the store's)
-        if ((moved || signed) && host && document.documentElement.contains(host) && !view.settings) render();
+        if ((moved || signed) && host && document.documentElement.contains(host) && !view.settings) renderBy();
       }).catch(() => { lastClockRead = Date.now() + CLOCK_REST - CLOCK_READ_MS; clockRestAt = Date.now() + CLOCK_REST; }).finally(() => { clockReading = false; }); // (Real not answering: a minute before the next try)
     } catch { /* only the clock */ }
   }, 300);
@@ -34435,7 +34436,7 @@ Answer with the JSON object described by the response format.`;
       chatLive.set(k, { at: Date.now(), list: m.list }); while (chatLive.size > 6) chatLive.delete(chatLive.keys().next().value);
       let moved = false; if (raw && m.fresh.length) { try { moved = csFeed(sp, g.id, m.fresh); } catch { moved = false; } }
       // (1.66.0 (d): a draw when the situations changed, or — as before — once a minute for the chat's own views)
-      if (raw && cur.game && cur.game.id === g.id && (moved || (chatWanted() && Date.now() - chatDrawAt >= CHAT_POLL_MS - 1000))) { chatDrawAt = Date.now(); render(); }
+      if (raw && cur.game && cur.game.id === g.id && (moved || (chatWanted() && Date.now() - chatDrawAt >= CHAT_POLL_MS - 1000))) { chatDrawAt = Date.now(); renderBy(); }
     } finally { chatBusy = false; }
   }
   let chatDrawAt = 0;
@@ -36339,7 +36340,7 @@ Answer with the JSON object described by the response format.`;
         if ((pct >= T) !== (x.pct >= T)) cross = true;
       }
     } finally { cur.game = g0; }
-    if (cross && now - lbRedrawAt > 4000) { lbRedrawAt = now; render(); }
+    if (cross && now - lbRedrawAt > 4000) { lbRedrawAt = now; renderBy(); }
   }
   /** The cards slide to their new places (FLIP): where each [data-fl] was before a re-draw, then from there to where it is now; a new one
    *  fades in. Web Animations only. (1.45: also with the system's "reduce motion" on — the user: "animation doesnt show cause i have reduce
@@ -38151,8 +38152,8 @@ Answer with the JSON object described by the response format.`;
   function sldTick(el, kid, pv, now, left) {
     const d = kid.d; if (!sldHere()) return;
     const m = sldOf(d.sld); if (now - m.tk < SLD_GAP) return; m.tk = now;
-    const k = /\|M$/.test(d.sld) ? 'M' : 'T', sg = +d.sg || 1, v = k === 'M' ? sg * pv : pv, rl = cur.preds ? latestRec(cur.preds) : null;
-    const s = sldStep(m, v, now, { sp: cur.sport, k, sig: sldSig(cur.game, cur.sport, rl?.at), left, ot: sldOt(cur.game, cur.sport), hid: sldHid(m) });
+    const k = /\|M$/.test(d.sld) ? 'M' : 'T', sg = +d.sg || 1, v = k === 'M' ? sg * pv : pv, rl = cur.preds ? latestRec(cur.preds) : null, s0 = m.s;
+    const s = sldStep(m, v, now, { sp: cur.sport, k, sig: sldSig(cur.game, cur.sport, rl?.at), left, ot: sldOt(cur.game, cur.sport), hid: sldHid(m) }); if (s !== s0) sldN++; // (1.84.42: a page half made with the figure before starts again — rdTok)
     if (kid.sv === undefined) { kid.sv = typeof el.querySelector === 'function' ? el.querySelector('.sldv') : null; kid.st = kid.sv ? kid.sv.textContent : undefined; } // (the text the draw wrote: no write until it changes)
     if (kid.sv) { const t = k === 'M' ? marWords(sg * s, d.w, kid.sv.dataset ? kid.sv.dataset.o : '') : s.toFixed(1); if (k === 'M') kid.ssv = sg * s; if (t !== kid.st) { kid.sv.textContent = t; kid.st = t; } } // (kid.ssv: the Settled margin's side, for the raw number's short form — sldRawTxt)
     if (now - m.rt >= SLD_READ) { m.rt = now; sldRead(m, k, v, now); if (kid.sb === undefined) { const box = typeof el.closest === 'function' ? el.closest('.ldr') : null; kid.sb = box && box.querySelector ? box.querySelector(`.sldb[data-sldb="${d.sld}"]`) : null; }
@@ -38206,7 +38207,7 @@ Answer with the JSON object described by the response format.`;
   /** (1.70.12, the merge) The tile's badge came on or went off at a 30-s read between draws while a ★ row stands on its line (m.sdup, set by
    *  the draw): one draw asked, so the ★ row's own badge goes or comes back at once (rare — the badge changes state ~16 times a game). */
   let sldDrawAsked = 0, sldDrawT = null;
-  function sldAskDraw() { sldDrawAsked++; if (!sldDrawT) sldDrawT = setTimeout(() => { sldDrawT = null; try { render(); } catch { /* the next draw */ } }, 0); }
+  function sldAskDraw() { sldDrawAsked++; if (!sldDrawT) sldDrawT = setTimeout(() => { sldDrawT = null; try { renderBy(); } catch { /* the next draw */ } }, 0); }
   /** A ★ row's badge: its line from the mark (the total's side and line; the spread's side and its line). */
   function sldStarOf(sk, e) {
     try {
@@ -42385,11 +42386,12 @@ Answer with the JSON object described by the response format.`;
   /** 1.30 — with a query in the find box (Team picks, Props, Projections) only the matching rows are drawn: findQ is set for the builders while
    *  the panel is drawn, and only then. With the box empty the panel is drawn exactly as before. */
   function predHtml() {
+    if (rdPre && rdPre.html != null) { sgpLive = rdPre.L; rkLive = rdPre.R; return rdPre.html; } // (1.84.42: made a moment ago — renderBy)
     const q = FIND_TABS.test(view.tab) ? String(view.find || '').trim() : '';
     findQ = q ? findQuery(q) : null; if (findQ && !findQ.words.length && findQ.min == null && !findQ.chat) findQ = null;
     try { sgpCtx = sgpCtxOf(sgpComboRec(cur.data)); } catch (e) { sgpCtx = null; noteOnce('Same-game combos could not be shown', errLine(e)); } // (1.32: the open combo, once a render — the ＋ chips read it)
     sgpLive = []; // (1.48: the combos whose chances run live, as this draw lists them)
-    lbMemo = {}; // (1.34 review: the board built once a render — the tab labels, the find box's counts and the tabs share it)
+    lbMemo = rdPre ? rdPre.M : {}; // (1.34 review: the board built once a render — the tab labels, the find box's counts and the tabs share it)
     try { const r0 = cur.data, h = r0 && (r0.graded || r0.settled) ? asShown(r0, predHtml0) : predHtml0(); view.findDrawn = findQ ? findQ.q : ''; return h; } finally { findQ = null; sgpCtx = null; lbMemo = null; } // (1.58.2: a finished reading is drawn whole — cards, Top picks, tiles, lists — with the totals bar it was shown with: asShown)
   }
   /** 1.38 — a tile shows the pick without its market, so a question answered Yes / No ("Over 5.5 goals?" · No — NJD @ PIT's Total tile read
@@ -44645,7 +44647,7 @@ Answer with the JSON object described by the response format.`;
    *  All-Star game — the World Baseball Classic is under it too —, an exhibition; and the NBA's Summer League, which Real files under
    *  "offseason" with last season's games (Boston's L5 was five July games, 87.8 a game for 113.3) — that word's December game is the Cup final,
    *  which stays. mo: the game's month, 0–11. */
-  const sxNoSea = (sp, kind, mo) => /pre-?season|all-?star|exhibition/i.test(String(kind || '')) || (sp === 'nba' && /off-?season/i.test(String(kind || '')) && mo >= 5 && mo <= 8);
+  const sxNoSea = (sp, kind, mo) => /pre-?season|all-?star|exhibition|development/i.test(String(kind || '')) /* (1.84.43: a G League game, 'developmentleague': Real lists it in an NBA player's log, beside sides of its own — Dalton Knecht stood at 12.2 points in 15 games, his NBA season is 9 at 2.9) */ || (sp === 'nba' && /off-?season/i.test(String(kind || '')) && mo >= 5 && mo <= 8);
   const sxFinal = st => /final|closed|complete/i.test(String(st || '')) && !/suspend|incomplete/i.test(String(st || ''));
   const sxOpen = st => !!st && !sxFinal(st) && /progress|live|half|period|inning|quarter|sched|upcoming|delay|suspend|postpon|cancel|abandon/i.test(String(st)); // (a word this doesn't know is left alone: the row has a result)
   /** (1.77.0) Who won a match, by its sets, where one side has the sets for it → 'W' | 'L' | '' (stopped before that: as Real has it). Real's own word goes by the side, a country: of two from one country it calls the winner's match lost. */
@@ -45147,7 +45149,7 @@ Answer with the JSON object described by the response format.`;
     for (const p of P) {
       if (String(p.primaryPlayerId) !== String(pid)) continue; const t = p.type, lb = String(p.label || ''), home = String(p.teamId) === String(p.homeTeamId); let how = '', pts = 1, more = 0;
       if (hp) { const ft = /^(\d+)\s*\/\s*\d+$/.exec(String(p.metadata?.fts || '')), n = ft ? +ft[1] : 0; if (t === 'FieldGoalMade') { const th = sxThree(p); how = th ? '3' : /dunk/i.test(lb) ? 'D' : /layup|\btip\b|tip-in/i.test(lb) ? 'L' : '2'; pts = (th ? 3 : 2) + n; more = n; } else if (t === 'FreeThrows' && ft) { if (!n) continue; how = 'F'; pts = n; more = n; } }
-      else if (sp === 'nhl') { if (t === 'Goal') how = `G${/power-play/i.test(lb) ? 'P' : /short-?handed/i.test(lb) ? 'S' : ''}${/empty-net/i.test(lb) ? 'E' : ''}${(/wrap-around/i.test(lb) && 'r') || (/deflect/i.test(lb) && 'd') || (/tip/i.test(lb) && 't') || (/backhand/i.test(lb) && 'b') || (/wrist/i.test(lb) && 'w') || (/snap/i.test(lb) && 'n') || (/slap/i.test(lb) && 's') || ''}`; }
+      else if (sp === 'nhl') { if (t === 'Goal') how = `G${/power-play/i.test(lb) ? 'P' : /short-?\s?hand/i.test(lb) ? 'S' /* (1.84.43: Real writes "shorthand goal") */ : ''}${/empty-net/i.test(lb) ? 'E' : ''}${(/wrap-around/i.test(lb) && 'r') || (/deflect/i.test(lb) && 'd') || (/tip/i.test(lb) && 't') || (/backhand/i.test(lb) && 'b') || (/wrist/i.test(lb) && 'w') || (/snap/i.test(lb) && 'n') || (/slap/i.test(lb) && 's') || ''}`; }
       else if (sp === 'soccer') { const k = `${/header/i.test(lb) ? 'H' : ''}${/penalty/i.test(lb) ? 'K' : ''}${/corner kick|set-piece/i.test(lb) ? 'C' : ''}`; if (t === 'Goal') { if (!/own goal/i.test(lb)) how = `G${k}`; } else if (t === 'ShotOnGoal' || t === 'ShotOffTarget') { out.push([`S${k}`]); continue; } }
       else if (grid && t === 'Touchdown' && !(p.additionalInfo || {}).noPlay && (p.subType === 'Rush' || p.subType === 'PassCompleted')) { how = p.subType === 'Rush' ? 'R' : 'C'; pts = numOk(p.points) ? +p.points : 6; more = numOk(p.distance) ? +p.distance : null; }
       if (!how) continue; const h = numOk(p.homeTeamScore) ? +p.homeTeamScore : null, a = numOk(p.awayTeamScore) ? +p.awayTeamScore : null; out.push([how, pts, more, home ? h : a, home ? a : h, +p.period || 0, sxClkOf(sp, p)]); if (src) src.add(p);
@@ -46472,7 +46474,7 @@ Answer with the JSON object described by the response format.`;
     if (!out.some(x => x.k === 'posted' || x.k === 'rd')) { let r = null, w = null; try { r = sxRealLn(sel, q); const said = r == null ? sxOlOf(sel, { ...q, stat: s.key, part, cw: q.cw }) : null; w = r != null ? null : said != null ? { line: said } : sxOlLn(sel, { ...sxBare(q), stat: s.key, part, sea: 'cur', card: null }); } catch { r = null; w = null; } if (r != null) out.push({ k: 'real', label: 'Real', v: +r }); else if (w) out.push({ k: 'own', label: 'Ours', v: w.line, ...(w.of != null ? { of: w.of, ...(w.rl ? { rl: 1 } : {}) } : {}) }); } // (1.83.4: Real's own line of tonight where the main screen has read it, else one of ours — of every game, whatever filter is on)
     const ok = g => g && g.v != null && Number.isFinite(+g.v), G = (games || []).filter(ok), l10 = sxWin(games, 10).filter(ok).map(g => +g.v), mean = a => a.reduce((x, y) => x + y, 0) / a.length;
     if (l10.length) out.push({ k: 'l10', label: l10.length < 10 ? `Avg last ${l10.length}` : 'Avg L10', v: fit(mean(l10)), x: mean(l10) });
-    const sea = Math.max(0, ...G.map(g => +g.sea || 0)), S = G.filter(g => !sea || +g.sea === sea).map(g => +g.v);
+    const sea = Math.max(0, ...G.map(g => +g.sea || 0)), S = G.filter(g => !sea || q.sea === 'both' /* (1.84.43: "Avg BOTH" is both seasons', as the tile beside it) */ || +g.sea === sea).map(g => +g.v);
     if (S.length > l10.length) out.push({ k: 'szn', label: 'Avg SZN', v: fit(mean(S)), x: mean(S) });
     const L = []; for (const c of out) { const b = L.find(x => Math.abs(x.v - c.v) < 1e-9 && c.k !== 'own' && x.k !== 'own'); if (b) (b.also ||= []).push(c.k); else L.push(c); } return L; // (#27: with the last ten's average on the projection's line its chip was gone, and the page took the season's)
   }
@@ -50832,7 +50834,7 @@ Answer with the JSON object described by the response format.`;
   /** The panel drawn again once a free look is in — only where it shows (the game on screen's view, the picker, a list). */
   function flDraw(key) {
     try { if (!ui || !view.open || !(host && document.documentElement.contains(host))) return;
-      if ((key === cur.key && !view.record && !view.diag && !view.board && !view.slip && !view.pick && !view.multi) || view.pick || view.multi) render(); } catch { /* the next draw */ }
+      if ((key === cur.key && !view.record && !view.diag && !view.board && !view.slip && !view.pick && !view.multi) || view.pick || view.multi) renderBy(); } catch { /* the next draw */ }
   }
   /** (review of 1.65.0 h) A later gathering's inputs over the ones kept, part by part: a gathering Real failed part of (collect makes a
    *  schedule it didn't answer an empty list, a season feed null) never takes away what an earlier one had — each side's results the longer
@@ -51350,12 +51352,39 @@ Answer with the JSON object described by the response format.`;
   function render() { return slowTime('draw', renderNow); } // (1.63.16: timed — slow moments)
   /** (1.83.7) A draw nobody tapped for (a score, a live check, a reading's step, the poll's box) waits while a finger is down on the panel, while the page still rolls under it, and for the tenth of a second in which a lifted finger's tap comes in; and once a tap has drawn, until that has been
    *  seen. So a press never waits behind more than the one draw that had begun. Held BD_BUSY_MAX at most, then drawn all the same; a tap's own draw is never held. */
+  /* 1.84.42 — a draw nobody tapped for, made a part at a time. On a slow phone a whole redraw of a live game holds the page for a fifth of a second, and a finger
+   * that landed in it saw nothing until it was over. What a score, a box or a live check asks for (renderBy) is made in parts where the last draw took long: the board's
+   * two lists, one after the other, then the page's words, then all of it put on the page at once. A press between two parts comes in there and shows at once; what was
+   * made so far is let go, and the draw is made again once the finger is up (rdHold) or holds what the tap drew. All of its parts are of one moment, the same game, box,
+   * reading, page and clock shown (rdTok), or it starts again, three times at most, then in one go. Nobody sees half a page, and no number is worked out otherwise. */
+  const RD_LONG = 24, RD_OLD = 450;
+  let rdPart = null, rdPre = null, rdGl = null, rdCost = 0, rdDone = 0, sldN = 0;
+  const rdTok = () => [cur.key, cur.game, cur.data, cur.preds, cur.phase, cur.step, cur.boxAt, cur.liveBox, cur.liveTeamBox, cur.livePeriods, boxSigNow, stopSign, sldN, view.tab, view.which, view.lmode, minConf(), lineMode()];
+  const rdCan = () => rdCost >= RD_LONG && Date.now() >= flowUntil && typeof MessageChannel === 'function' && !!ui && view.open && cur.phase === 'done' && !!cur.data && !!cur.game && isLive(cur.game) && nvPg() === 'game' && !String(view.find || '').trim() && !!ui.body.querySelector('.headline') && playSigOf() === playSig;
+  /** A draw that comes by itself. box: a box landing (one already in hand holds it, or starts again by rdTok). */
+  function renderBy(box = false) {
+    if (rdPart && Date.now() - rdPart.at < 5000) { if (!box) rdPart.again = true; return; } /* (one nothing came of in 5 s: let go) */ if (rdOwn || !rdCan()) { render(); return; } if (rdHold()) return;
+    const whole = () => slowTime('draw', () => renderNow(true)); if (bdBusy()) { whole(); return; } // (held as long as it may be: not in parts, which would wait again)
+    const P = rdPart = { n: 0 }, ch = new MessageChannel(), end = () => { if (rdPart === P) rdPart = null; rdPre = null; ch.port1.close(); }, next = () => ch.port2.postMessage(0), d0 = rdDone, team = view.tab !== 'props';
+    const start = () => { P.n++; P.i = 0; P.again = false; P.at = Date.now(); P.h = lbShownNow(); P.M = {}; P.html = null; P.ms = 0; P.tok = rdTok(); };
+    const parts = [() => { trdGameNums(); if (boardOn(cur.data)) lbBuild(!team); }, () => { if (boardOn(cur.data)) lbBuild(team); }, () => { const L = sgpLive, R = rkLive; rkLive = new Map(); rdPre = P; rdGl = P.G = new Set(); try { P.html = predHtml(); P.L = sgpLive; P.R = rkLive; } finally { rdPre = rdGl = null; sgpLive = L; rkLive = R; } }];
+    const one = f => { const h = lbHeld, t = slowNow(); lbHeld = P.h; try { slowTime('draw', () => glRoScope(() => { if (f !== parts[2]) lbMemo = P.M; f(); })); } finally { lbHeld = h; lbMemo = null; P.ms += slowNow() - t; } };
+    const go = () => {
+      if (rdPart !== P || rdDone !== d0) { end(); return; } // (a tap has drawn the page: it holds this too)
+      if (bdBusy() || Date.now() - rdUp <= 100 || !rdCan()) { end(); renderBy(); return; }
+      if (P.again || Date.now() - P.at > RD_OLD || rdTok().some((x, i) => x !== P.tok[i])) { if (P.n >= 3) { end(); whole(); return; } start(); }
+      if (P.i < parts.length) { one(parts[P.i++]); next(); return; }
+      end(); const h = lbHeld; rdPre = P; lbHeld = P.h; for (const k of P.G) { const m = glideMem.get(k); if (m && m.seen) { m.pend = 1; m.off = 0; } } /* (a number on its way goes on from where it stands on the screen now: the old line's frames meanwhile had taken its start) */ try { whole(); } finally { rdPre = null; lbHeld = h; }
+    };
+    ch.port1.onmessage = () => { try { go(); } catch { end(); lbMemo = null; render(); } };
+    start(); try { one(parts[P.i++]); next(); } catch { end(); lbMemo = null; render(); }
+  }
   let rdT = 0, rdAt = 0, rdOwn = 0, rdDrew = false, rdShow = 0, rdUp = 0, rdLast = 0, rdMv = 0, rdXy = '', rdSc = '';
   /** The score, the period and a stop as they stand: news of the game is drawn at once, a mouse on its way or not (1.66.0; the user: "There needs to be zero delay for this"). */
   const rdNews = () => { const g = cur.game; return g ? `${g.id}|${g.awayTeamScore}|${g.homeTeamScore}|${g.period}|${g.status}|${stopSign ? stopSign.at : ''}` : ''; };
   function rdHold() {
     const go = () => { rdSc = rdNews(); rdAt = 0; return false; }; if (rdOwn) { rdDrew = true; return go(); } const now = Date.now(); if (now >= rdShow && now - rdUp > 100 && !bdBusy() && (now - rdMv > 200 || (rdAt && now - rdAt > 1500) || rdNews() !== rdSc)) return go(); // (rdMv: a mouse on its way — a note that went away by itself, "The halftime reading … starts in a few seconds", moved the tabs 87 px from under it right before the press)
-    if (!rdAt) rdAt = now; if (now - rdAt >= BD_BUSY_MAX) return go(); if (!rdT) rdT = setTimeout(() => { rdT = 0; if (rdAt) render(); }, 40); return true;
+    if (!rdAt) rdAt = now; if (now - rdAt >= BD_BUSY_MAX) return go(); if (!rdT) rdT = setTimeout(() => { rdT = 0; if (rdAt) renderBy(); }, 40); return true;
   }
   /** What a tap, a choice in a list or a typed letter does (f): its draws never held; the others wait until what it drew is on the screen (200 ms at most). */
   function rdTapped(f, t) {
@@ -51453,7 +51482,7 @@ Answer with the JSON object described by the response format.`;
     } else if (a.y != null && b.y != null && a.y !== b.y) for (const e of c.querySelectorAll('.th,.thb,.tpt,.tpb')) mvGo(e, { transform: `translateY(${a.y - b.y}px)` }, 160, 0, MV_IO);
   }
   /** (1.70.2) One render is one frame: the clock shown as it began (lbHeld) holds for every card it draws — lbShownNow. */
-  function renderNow() { if (rdHold()) return; const h = lbHeld; if (!h) lbHeld = lbShownNow(); try { glRoScope(renderNow0); } finally { lbHeld = h; } if (mvWt && !rdOwn) mvLand(); } // (1.70.5: glRoScope — the games index read once a drawing)
+  function renderNow(held = false) { if (!held && rdHold()) return; const h = lbHeld, t = slowNow(); if (!h) lbHeld = lbShownNow(); if (rdOwn || !cur.game || !isLive(cur.game) || !view.open || typeof requestAnimationFrame !== 'function') aimP = []; else { try { aimWas(); } catch { aimP = []; } } try { glRoScope(renderNow0); } finally { lbHeld = h; rdDone++; rdCost = Math.max(slowNow() - t + (rdPre ? rdPre.ms : 0), rdCost * (Date.now() < flowUntil ? 1 : 0.7)); /* (a card on its way: nothing was drawn) */ } if (mvWt && !rdOwn) mvLand(); } // (1.70.5: glRoScope — the games index read once a drawing)
   function renderNow0() {
     try { bdLast = Date.now(); bdSig = boxSigNow; bdForce = false; bdOld = !!cur.boxAt && bdLast - cur.boxAt > BOX_OLD - 15000; } catch { /* (1.70.12 (l): what this draw shows of the box — boxDraw) */ }
     try { const w0 = root && typeof root.querySelector === 'function' ? root.querySelector('.wrap') : null; if (w0 && w0.classList) { w0.classList.toggle('nkb', nkLow()); w0.classList.toggle('inplay', !!(cur.game && isLive(cur.game))); } } catch { /* where it was */ }
@@ -52002,10 +52031,10 @@ Answer with the JSON object described by the response format.`;
     //  whatever a filter left: 28.5 at home, 31.5 away, "0 of 1" in red against the one game's own number.)
     let wait = null, one = false, rdS = '';
     if (line == null && st && have && !plain && !lh) {
-      let H = P0.line.get(hk);
+      const lone = x => !!x && x.v == null && !x.hold && pool.filter(g => g && sxOk(g.v)).length > 1; /* (1.84.43: one game this season is no line, but last season's are on the page too) */ let H = P0.line.get(hk); if (lone(H)) H = null;
       if (!H && !fill) {
         const bare = sxBare(qe), L1 = S => (S && Array.isArray(S.games) ? S.games : []).filter(g => g && g.gid != null), pt = S => (S === ser && cutN > 0) || +S.busy > 0 /* (still being read: the newest ten make the line — the last 10's average is what it is made of with the season in too) */, ten = S => sxWin(L1(S).slice(0, +S.run || 0), 10), in1 = S => !!S && S.st !== 'load' && (!pt(S) || (!cwo && ten(S).length === 10)), G1 = S => (pt(S) ? ten(S) : +S.cap > 0 ? L1(S).slice(0, +S.cap) : L1(S));
-        for (const sea of ['cur', 'last']) { const S = !flt && q.sea === sea ? ser : ask({ ...bare, sea }); if (!in1(S)) { wait = (S === ser ? raw : S) || {}; break; } if (S.st === 'ok' && !pt(S)) P0.in.add(sk({ ...bare, sea })); H = sxLnOf(sel, { ...bare, sea }, kind, G1(S), hold); if (H && H.hold) { H = null; wait = +raw.busy > 0 ? raw : { hold: 1 }; break; } if (H) { P0.line.set(hk, H); break; } }
+        for (const sea of ['cur', 'last']) { const S = !flt && q.sea === sea ? ser : ask({ ...bare, sea }); if (!in1(S)) { wait = (S === ser ? raw : S) || {}; break; } if (S.st === 'ok' && !pt(S)) P0.in.add(sk({ ...bare, sea })); H = sxLnOf(sel, { ...bare, sea }, kind, G1(S), hold); if (lone(H)) H = null; if (H && H.hold) { H = null; wait = +raw.busy > 0 ? raw : { hold: 1 }; break; } if (H) { P0.line.set(hk, H); break; } }
         if (!H && !wait) { H = sxLnOf(sel, qe, kind, pool, hold); if (H && H.hold) { H = null; wait = +raw.busy > 0 ? raw : { hold: 1 }; } } // (neither season could be read: from the games here)
       }
       if (H) { line = H.v; one = H.n === 1; rdS = H.side || ''; } else if (wait) { busy = fill = true; }
@@ -52164,7 +52193,7 @@ Answer with the JSON object described by the response format.`;
   const sxGm = (sp, n) => { const w = { ufc: 'fight', tennis: 'match', golf: 'event' }[sp] || 'game'; return +n === 1 ? w : w === 'match' ? 'matches' : `${w}s`; };
   /** (F12 / F47) "@RIV", "vs RIV"; a golf event has no side, a tennis match no home: the name alone (the full one where there is room). */
   /** (1.78.0) A game's day, with its year where the page's games are of two seasons (one opponent's are this season's and last's). */
-  const sxDy = (m, g) => (g.d && g.y && g.sea != null && (m.cg || []).some(x => +x.sea > +g.sea) ? `${g.d}/${String(g.y).slice(-2)}` : g.d || ''); // (its year only where a newer season is on the page too)
+  const sxDy = (m, g) => (g.d && !/\/\d+\//.test(g.d) /* (1.84.43: it has its year already where the games span more than one: "10/22/25/25") */ && g.y && g.sea != null && (m.cg || []).some(x => +x.sea > +g.sea) ? `${g.d}/${String(g.y).slice(-2)}` : g.d || ''); // (its year only where a newer season is on the page too)
   const sxVs = (m, g, full) => `${/^(golf|tennis)$/.test(m.sp) ? '' : g.at === '@' && !SX_SOLO.has(m.sp) ? '@' : 'vs '}${(full && g.oppFull) || g.opp || ''}`;
   /** A game's result: "W 122-99"; a fight's is won or lost, "1-0" is no score. */
   const sxRes = (sp, g) => [g.wl, sp === 'ufc' && g.wl ? '' : g.sc].filter(Boolean).join(' ');
@@ -55438,7 +55467,7 @@ Answer with the JSON object described by the response format.`;
     const flowS = `${flK}|${view.find || ''}|${Object.keys(SLOT_KEYS).map(sl => cur.preds?.[sl]?.at || 0).join(',')}|${minConf()}|${cur.phase}|${cur.game?.status || ''}|${view.workOpen || ''}`;
     if (flowS === flowSig && Date.now() < flowUntil && Date.now() - userAt > 400 && ui.body.querySelector('.headline')) {
       try { const sc = ui.body.querySelector('.live .sc'), g = cur.game; if (sc && g && isLive(g)) { const t = sc.textContent.replace(/\d+-\d+/, `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}`); if (t !== sc.textContent) sc.textContent = t; } } catch { /* drawn at the end */ }
-      if (!flowTimer) flowTimer = setTimeout(() => { flowTimer = 0; render(); }, Math.max(30, flowUntil - Date.now() + 30));
+      if (!flowTimer) flowTimer = setTimeout(() => { flowTimer = 0; renderBy(); }, Math.max(30, flowUntil - Date.now() + 30));
       findKeep = true; workDrawn = wd0; // (nothing drawn: the body is as it was)
       return;
     }
@@ -55460,7 +55489,7 @@ Answer with the JSON object described by the response format.`;
     try { if (winHeadDrawn && winHeadSay && winHeadSay.r === cur.data && winHeadSay.g === cur.game && winSayLead(winHeadSay) !== winHeadDrawn) ui.head.innerHTML = headHtml(); } catch { /* as drawn */ }
     footTop(); if (!findDrew) { if (cur.phase === 'busy') lkWait(); else lookPage('odd'); }
     if (findDrew) { lkBar(); sxAside = null; /* (1.74.0, #116: the game's own view shown — what 🎯 covered is not waited for) */ try { sxDeco(); } catch { /* the names as drawn */ } sxHeadDeco(); lkHead(); headDone = true; } // (1.82.0: all that is still put into the page goes in before it is first measured — the scroll, the slide —, so a draw is laid out once)
-    ui.body.scrollTop = scroll;
+    ui.body.scrollTop = scroll; if (!rdOwn) { try { aimStay(); } catch { /* where it was */ } }
     if (tblX.some(Boolean)) ui.body.querySelectorAll('.tbl').forEach((x, i) => { if (tblX[i]) x.scrollLeft = tblX[i]; });
     if (tabsX != null) { try { const t = ui.body.querySelector('.tabs'); if (t && t.classList) { t.scrollLeft = tabsX; cueRow(t, false); } } catch { /* the row as drawn */ } } // (L-1: kept where you scrolled it — seen, so tabsCue won't bring the tab back)
     { const end = playWas ? playAfter() : flipRects ? flipAfter() : 0; if (end > 0) { flowUntil = Date.now() + end; flowSig = flowS; } else flowUntil = 0; }
@@ -55508,6 +55537,32 @@ Answer with the JSON object described by the response format.`;
    * had landed (here); a page's work ran before anything was drawn; and what a mouse lights up stayed lit after a finger (each :hover rule is a
    * mouse's own now). Display only: nothing is read, priced, stored or sent, and no key is listened to. */
   const TAP_SEL = 'button,a[href],summary,[data-act],[data-tab],[data-which],[data-d2],[data-tact],[data-nact]';
+  /* 1.84.42 — a press lands on what he saw there. A draw nobody tapped for can put another button under a finger on its way: what stood where, right before it, is
+   * kept until the new page has been on the screen for AIM_MS (sooner than anyone sees it and moves). A press of before then is the old button's, wherever it stands now;
+   * where it is gone the press does nothing, never what took its place. And below its top the page stays where he reads: the cards in view keep their place when
+   * a line comes or goes above them. */
+  const AIM_MS = 120;
+  let aimP = [], aimE; // (the pictures of before the last draws, oldest first, each till it had left the screen; aimE: what the press under way is for, null nothing; undefined: what is under it)
+  /** What a button is, from one draw to the next: its own data, a name's words, a table's cell by its row and place. */
+  const aimKey = e => (!e ? '' : e.cellIndex >= 0 ? `${e.cellIndex}|${e.parentNode.cells[0].textContent}` : `${Object.values(e.dataset).join('|')}|${e.tagName === 'BUTTON' && e.dataset.act ? '' : String(e.textContent || '').trim().slice(0, 40)}`), aimIn = e => !!(ui && ui.body && e && ui.body.contains(e));
+  function aimWas() {
+    const now = slowNow(), l = aimP[aimP.length - 1]; if (l && l.at === Infinity && now - l.t < 1000) return; /* (never seen: what stood before it is still on the screen) */ aimP = aimP.filter(x => now < Math.min(x.at, x.t + 1000) + AIM_MS); const v = ui.body.getBoundingClientRect(), L = [], F = new Map(), X = { L, F, t: now, at: Infinity };
+    for (const e of ui.body.querySelectorAll(TAP_SEL)) { const r = e.getBoundingClientRect(); if (r.width && r.bottom > v.top && r.top < v.bottom && tapOf(e) === e) L.push([r, aimKey(e), e.dataset.act, (e.closest('[data-fl]') || { dataset: {} }).dataset.fl]); }
+    for (const e of ui.body.querySelectorAll('[data-fl]')) { const r = e.getBoundingClientRect(); if (r.height && r.bottom > v.top + 60 && r.top < v.bottom) F.set(e.dataset.fl, r.top); }
+    aimP.push(X); requestAnimationFrame(() => setTimeout(() => { X.at = slowNow(); X.F = null; }, 0));
+  }
+  /** Drawn: the cards that were in view where they were (what most of them say; one that slides to a new place says nothing). */
+  function aimStay() {
+    const X = aimP[aimP.length - 1]; if (!X || !X.F || !X.F.size || !(ui.body.scrollTop > 0)) return; const N = new Map(); let n = 0;
+    for (const e of ui.body.querySelectorAll('[data-fl]')) { const y = X.F.get(e.dataset.fl); if (y == null) continue; const r = e.getBoundingClientRect(); if (!r.height) continue; n++; const d = Math.round(r.top - y); N.set(d, (N.get(d) || 0) + 1); }
+    const [d, k] = [...N].sort((a, b) => b[1] - a[1])[0] || [0, 0]; if (d && k * 2 > n) ui.body.scrollTop += d;
+  }
+  /** What a press is for (tapOn marks it). */
+  function aimAt(v) {
+    const t = tapOf(v.target); aimE = undefined; const X = aimP.find(x => v.timeStamp < Math.min(x.at, x.t + 1000) + AIM_MS); if (!X || !aimIn(v.target)) return t;
+    const w = X.L.filter(([r]) => v.clientX >= r.left && v.clientX <= r.right && v.clientY >= r.top && v.clientY <= r.bottom).sort((a, b) => a[0].width * a[0].height - b[0].width * b[0].height)[0], k = w ? w[1] : ''; if (aimKey(t) === k) return t;
+    const at = e => { const r = e.getBoundingClientRect(); return Math.abs(r.top - w[0].top) + Math.abs(r.left - w[0].left); }; const all = w ? [...ui.body.querySelectorAll(TAP_SEL)] : [], one = f => all.filter(f).sort((a, b) => at(a) - at(b))[0]; aimE = one(e => aimKey(e) === k) || (w && w[2] && w[3] && one(e => e.dataset.act === w[2] && (e.closest('[data-fl]') || { dataset: {} }).dataset.fl === w[3])) || null; return aimE; // (the same data; else the same kind on the same card, whose words moved)
+  }
   /** What a finger or the mouse is down on, of the things that can be tapped: a table that is one tap answers by its cell. */
   function tapOf(t) {
     const e = t && t.closest ? t.closest(TAP_SEL) : null; if (!e || e.disabled || e.matches('.head,.lg')) return null;
@@ -55516,6 +55571,7 @@ Answer with the JSON object described by the response format.`;
   /** A tap's own work, and how long it took to show: from the finger's lift to the page drawn. Over 100 ms it is said in the 🔧 report's slow moments, a kind of tap each (its data-act and a time, nothing more). */
   let tapUp = 0, tapHold = 0;
   function onTap(e) {
+    if (aimE !== undefined) { const a = aimE; aimE = undefined; if (aimIn(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); if (a && a.isConnected) a.click(); return; } } // (1.84.42: the button he saw there, or none)
     const up = tapUp && e.timeStamp - tapUp < 1000 ? tapUp : e.timeStamp, el = tapOf(e.target), d = (el && el.dataset) || {}; tapUp = 0;
     try { rdTapped(() => onClick(e), el); } finally {
       tapHold = Date.now() + 120;
@@ -55527,9 +55583,9 @@ Answer with the JSON object described by the response format.`;
     if (!rt || typeof rt.addEventListener !== 'function') return rt;
     let e = null, at = 0, x = 0, y = 0; const o = { capture: true, passive: true };
     const off = now => { const p = e; if (!p) return; e = null; const go = () => { p.classList.remove('prs', 'prw'); p.classList.add('pro'); setTimeout(() => p.classList.remove('pro'), 100); }, w = 80 - (performance.now() - at); if (now || w <= 0) go(); else setTimeout(go, w); };
-    rt.addEventListener('pointerdown', v => { off(true); if (v.button > 0 || v.isPrimary === false) return; const p = tapOf(v.target); if (!p) return; e = p; at = performance.now(); x = v.clientX; y = v.clientY; const w = p.getBoundingClientRect().width; p.classList.remove('pro'); p.classList.add('prs'); if (w > 200) p.classList.add('prw'); }, o);
+    rt.addEventListener('pointerdown', v => { off(true); if (v.button > 0 || v.isPrimary === false) return; const p = aimAt(v); if (!p) return; e = p; at = performance.now(); x = v.clientX; y = v.clientY; const w = p.getBoundingClientRect().width; p.classList.remove('pro'); p.classList.add('prs'); if (w > 200) p.classList.add('prw'); }, o);
     rt.addEventListener('pointermove', v => { if (e && Math.abs(v.clientX - x) + Math.abs(v.clientY - y) > 8) off(true); }, o);
-    rt.addEventListener('pointerup', v => { tapUp = v.timeStamp; off(false); }, o); rt.addEventListener('pointercancel', () => off(true), o); rt.addEventListener('scroll', () => off(true), o);
+    rt.addEventListener('pointerup', v => { tapUp = v.timeStamp; off(false); }, o); rt.addEventListener('pointercancel', () => { aimE = undefined; off(true); }, o); rt.addEventListener('scroll', () => off(true), o);
     return rt;
   }
   /** (1.84.18) WebKit gives a finger's tap no click on words that are no button (a player's name, a market) while only the shadow root listens for one: the panel's own box listens too, and does nothing with it. */
@@ -57831,7 +57887,7 @@ Answer with the JSON object described by the response format.`;
       const now = Date.now(), wait = ms => { if (!bdT) bdT = setTimeout(() => { bdT = null; try { boxDraw(); } catch { /* the next box or draw */ } }, ms); };
       if (bdBusy()) { if (!bdBusyAt) bdBusyAt = now; if (now - bdBusyAt < BD_BUSY_MAX) { wait(BD_BUSY_LOOK); return; } } // (L-2: until the press ends or the selection goes — 5 s at most, then drawn all the same)
       const due = bdLast + (bdHover ? BD_HOVER_MS : BD_MS); // (L-3: with the mouse resting over the panel, a box is drawn every 4 s at most — so a title can be read; away from it, once a second)
-      if (now >= due) { if (bdBusyAt) rdAt = bdBusyAt; /* (it has waited already: never twice) */ bdBusyAt = 0; render(); return; }
+      if (now >= due) { if (bdBusyAt) rdAt = bdBusyAt; /* (it has waited already: never twice) */ bdBusyAt = 0; renderBy(true); return; }
       wait(due - now);
     } catch { /* the next draw shows it */ }
   }
@@ -57930,7 +57986,7 @@ Answer with the JSON object described by the response format.`;
       if (was && +was.id === +game.id) stopSee(was, game, askedAt, 'read'); // (1.57: Real's notice — drawn by the render below)
       if (was && +was.id === +game.id) rsReopen(scoreDown(was, game) && !storeAlive()); else rsReopen(); // (1.29 final review, round 3: a score gone down with no live store to say otherwise is Real's take-back — a mark it undid stays undone; rsRead's rule)
       settleOpen(cur.key, game); // (1.28 review: before anything automatic is decided)
-      if (was && isLive(game) && (+was.awayTeamScore || 0) + (+was.homeTeamScore || 0) !== (+game.awayTeamScore || 0) + (+game.homeTeamScore || 0)) render(); // a score: show it at once, before the box score is read
+      if (was && isLive(game) && (+was.awayTeamScore || 0) + (+was.homeTeamScore || 0) !== (+game.awayTeamScore || 0) + (+game.homeTeamScore || 0)) renderBy(); // a score: show it at once, before the box score is read
       if (isEnded(game)) { if (!busy && (playedOut(game) || !was || !isEnded(was))) run(false); render(); return; } // (still stopped: nothing new to do)
       if (game.timeRemainingMinutes != null && cur.watch.sport !== 'soccer' && PERIOD_MIN[cur.watch.sport]) {
         const sp = cur.watch.sport, secs = (+game.timeRemainingMinutes || 0) * 60 + (+game.timeRemainingSeconds || 0), pc = clockSeen;
@@ -57988,7 +58044,7 @@ Answer with the JSON object described by the response format.`;
           return;
         }
       }
-      render();
+      renderBy();
     } catch (e) {
       if (String(e?.message || e) === 'no-headers') { if (!cur.game || dueLive(cur.game)) signedOutAt ||= Date.now(); } // the round that found the sign-in gone: the pause starts here
       else note('Live check crashed', errLine(e));
