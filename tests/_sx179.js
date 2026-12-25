@@ -43,5 +43,7 @@ async function tab(o = {}) {
   const pick = async i => { S.sxAct('sxPick', { dataset: { i: String(i) }, getAttribute: () => null }); try { return await w.settle(); } catch { return { m: { st: {} }, part: () => '', h: '', t: '' }; } }, tap = (a, d = {}) => S.sxAct(a, { dataset: d, getAttribute: () => null });
   return { ...w, H, A, nm, show, pick, tap, q: () => S.view.sx };
 }
+/** 1.84.14: typed, and drawn until the search has ended (every sport is asked now: 23 reads for a name nobody has) → the page. FAST: the script with the pool's gap cut, for a test that waits for that. */
+const said = async (v, q, more) => { let r = v.show(q, more); for (let i = 0; i < 900 && /Searching Real|Reading the players/.test(r.t); i++) { await wait(12); r = v.show(q, more); } return r; }, FAST = SRC.replace(/gap = 120\b/g, 'gap = 6');
 const last = p => p.lastName.toLowerCase();
-module.exports = { tab, last, FX, SRC, J, T, wait, has, words, G, X, ALL, man, side, solo, world, done, check, LOOK: /\bundefined\b|\bNaN\b|\[object Object\]|\bnull\b|Infinity/ };
+module.exports = { tab, said, FAST, last, FX, SRC, J, T, wait, has, words, G, X, ALL, man, side, solo, world, done, check, LOOK: /\bundefined\b|\bNaN\b|\[object Object\]|\bnull\b|Infinity/ };
