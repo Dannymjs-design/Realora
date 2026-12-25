@@ -242,7 +242,7 @@ const nhlTab = (lightAt, more = {}) => tab({ id: 501, sport: 'nhl', reading: NHL
       //  play the head now says the chance now alone — no "now ·", no "as read" —, and the reading's call, as when it was read, and its projected
       //  score ("proj.", F4) are in the hover. The older form is still read for an older copy — RP_FILE.)
       ((/^BOS \d+% now · read at 1-1: TOR 66%/.test(moved) && /^TOR \d+% now · as read: TOR 66%/.test(same) && /now · pre-game: TOR 66%/.test(preMoved) && /projected BOS 2\.7 - TOR 3\.3/.test(hov))
-        || (/^BOS \d+% 🎯/.test(moved) && /^TOR \d+% 🎯/.test(same) && !/now|as read|read at|pre-game/.test(preMoved) && /read at 1-1\): TOR 66% · proj\. BOS 2\.7–3\.3 TOR/.test(hov))) && !/3-1/.test(moved) && !/read at/.test(same), { moved, same, preMoved, hov });
+        || (/^BOS \d+% (?:🎯|⧉)/ /* (1.83.8: 🎯 went to the row's own Lists — ⧉ stands first after it) */.test(moved) && /^TOR \d+% (?:🎯|⧉)/.test(same) && !/now|as read|read at|pre-game/.test(preMoved) && /read at 1-1\): TOR 66% · proj\. BOS 2\.7–3\.3 TOR/.test(hov))) && !/3-1/.test(moved) && !/read at/.test(same), { moved, same, preMoved, hov });
     check('…the same test as the body\'s "The score has moved since this reading was made"', !!R.movedSince(rec, nhl(3, 1, 2, 5)) && !R.movedSince(rec, nhl(1, 1, 2, 5)) && !R.movedSince(rec, { ...nhl(3, 1, 3, 0), status: 'closed', isClosed: true }), null);
   }
 

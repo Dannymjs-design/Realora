@@ -227,7 +227,8 @@ const NOW = Date.now(), HR = 3600e3, P3 = []; // (P3: part 3's checks that wait 
   const ix = { v: 1, g: { 'tennis:5': { l: 'A. Blanch vs D. Kumstat', st: NOW - 10 * 60000 }, 'soccer:9': { l: 'TRO @ BRE', st: NOW - 60000 }, 'nba:3': { l: 'BOS @ DAL', st: NOW - 26 * HR, f: [100, 98] } } };
   const r = S.err ? S.err : tryV(() => { const rows = S.glRows('', ix); return { secs: rows.map(x => `${x.k}:${x.sec}`).join(' '), head: plain(S.glHeadHtml(rows)) }; });
   check('L3-05: a tennis match past its start with no read saying it is on, and a soccer game the background\'s last read has at Pre-Match, are up next — never "live"', !!r && /tennis:5:next/.test(r.secs) && /soccer:9:next/.test(r.secs), r);
-  check('nit: the bar says "1 result" (it said "1 results")', !!r && /2 up next 1 result\b/.test(r.head) && !/1 results/.test(r.head), r && r.head);
+  const one = S.err ? null : tryV(() => plain(S.glHeadHtml(S.glRows('', { v: 1, g: { 'nba:3': ix.g['nba:3'] } }))));
+  check('nit: one is "1 game", three "3 games" (the bar said "1 results"; 1.83.8: the menu\'s foot counts the games alone)', !!r && /‹ 3 games ›/.test(r.head) && /‹ 1 game ›/.test(one || '') && !/\b1 (?:games|results)\b/.test(`${r.head} ${one}`), r && [r.head, one]);
 }
 
 // L2-05 — the Live board never forgets a line it showed: every key a question has shown, and nothing of a part written before the box
