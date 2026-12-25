@@ -96,7 +96,7 @@ function asOf(sport, opts0 = {}) {
     return L;
   }
   /** The free look's own row list for one side (flLite: { s, sc, o, v }), as-of. */
-  const FOOT = new Set(['nfl', 'ncaaf']); // (football's rows carry the opponent's conference, for a candidate's flSlim — REQUESTS football 1)
+  const FOOT = new Set(['nfl', 'ncaaf', 'ncaam', 'ncaaw']); // (football's and college basketball's rows carry the opponent's conference: gridModel's tier, HOOPS_TIER's level)
   const flRows = (tid, G) => rows(tid, G).filter(r => /^\d+-\d+$/.test(String(r.sc || ''))).map(r => (FOOT.has(sport) ? { s: r.s, sc: r.sc, o: r.o, v: r.v, oc: r.oc } : { s: r.s, sc: r.sc, o: r.o, v: r.v }));
   /** Season to date as of the start (the day lists' finals of this season): { G, ppg, oppg } — the as-of stand-in for the season feed's
    *  statsInfo (never read). Only Real's listed finals count. */

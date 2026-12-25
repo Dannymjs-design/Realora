@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.54
+// @version      1.84.55
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -4203,26 +4203,36 @@
      averaged with what the opponent allows); in-game, the rest of the game follows the pre-game rate far more than tonight's
      pace ("on pace for" missed by 12–18 at halftime vs 8–13 for this), and men's college second halves score more than first. */
   const HOOPS_MODEL = { nba: { ot: 22, reg: 48, home: 2.5 }, wnba: { ot: 18, reg: 40, home: 2.5 }, ncaam: { ot: 18, reg: 40, home: 3 }, ncaaw: { ot: 16, reg: 40, home: 3 } };
-  /* 1.70.5 (hoops) — the pre-game margin, measured offline, once, on each league's tuning set of this season's finals (the oldest 70%; forward
-   * folds by date): the margin as (the two sides' net ratings' difference) / 2 × bM, × n / (n + kM) with n the fewer games either side has this
-   * season, + home. The total is the model's own (regressing it to the league's level made every fold worse). Men's college: bM 1.25 —
-   * the finals ran 1.15–1.55 × the model's margin in every quarter of the tuning set (185 games), and 1.25 brought the pre-game margin's miss
-   * from 16.29 to 15.48 points, the first half's 13.61 to 13.20; the NBA (279 games: no scale or home edge held up from one fold to the next)
-   * and women's college (130: the live margin worse with it) are as before. */
-  /* 1.70.8 (nba, alt) — the NBA's home edge before the tip 1.5 (2.5 before), measured offline, once: the home sides' margin was 1.74 over last
-   * season's 1,230 games (2025-26, rebuilt from every side's own schedule on Real) and 1.35 this season so far; at 2.5 the home side's chance
-   * ran about 5 points high in every quarter of the tuning set (279 games). The NBA's scale as before (bM 1). Where the margin is used only —
-   * the overtime points and the one-sided-game chance: the NBA's points before the tip carry no home edge, as before (no `pts`). */
-  /* 1.70.8 (merge) — `pts`: the two sides' points before the tip carry the model's margin — pre.a = (T − m0) / 2, pre.h = (T + m0) / 2, with
-   * T the model's total as before and m0 the margin it already works out (the net ratings' difference × bM, + home). Before, the points were
-   * each side's (its scoring + the other's allowing) / 2: the margin's scale and the home edge reached only the overtime points and the
-   * one-sided-game chance, never SCORING MODEL's "Before tip" points, the free look's "X by N", the tiles' model line (mdlKeep's rates) or the
-   * split of the rest in play (hoopsRest, mdlHoops) — so 1.70.5's men's college "× 1.25", measured on the margin, never showed. Measured
-   * offline, once, on men's college's 84 games of the holdout (1.70.5's backfill, the newest 30% of its finals, and the Dec 19 slate): the
-   * points as they were against the margin carried, before the tip, the margin's miss 17.05 → 14.85 points and the winner's Brier .1308 →
-   * .1150, nothing worse in play. Men's college only: the NBA's home edge in the points was worse there, and women's college's margin late
-   * in the game. The total is the model's own (T) either way. */
+  /* The pre-game margin: half the two sides' net ratings' difference × bM + home (1.70.5, 1.70.8: measured offline, once — docs/HISTORY.md). Men's college bM 1.25, where nothing names a conference (HOOPS_TIER, below, is its
+   * margin else); the NBA's home edge 1.5, read where the margin alone is used (the overtime points, the one-sided-game chance). `pts`: the two sides' points before the tip carry that margin — pre.a = (T − m0) / 2, pre.h = (T + m0) / 2,
+   * T the model's own total either way —, and with them every screen; without it they are each side's scoring and the other's allowing, no home edge in them. In the NBA the points were worse with it. */
   const HOOPS_PRE = { ncaam: { bM: 1.25, pts: 1 }, nba: { bM: 1, home: 1.5 } };
+  /* 1.84.55 — college basketball's margin before a game, from each side's results WITH who they were against (docs/HISTORY.md has the games it was measured on and what was tried). The margin above is half the difference of the two sides'
+   * own scoring margins, far short in a mismatch: a power side's November is spent against the foot of the game, a small school's against sides above it. Where Real names a conference: a side's rating is the mean over its listed games
+   * of (its margin + the opponent's conference level `t`), pulled toward its own conference's level while it has few games — n / (n + k) —, and the margin is the WHOLE difference of the two + home (no half, no × 1.25). A side on Real's
+   * season numbers has no opponents to read: its own conference's level stands for its schedule. One whose conference has no level (Real names none for women's AAC and Summit sides) is its own games alone; a game where nothing names one
+   * has the margin above. The total is the model's own, the points carry the margin (hoopsPts). `t`: points against the D1 average; '' — no conference named — is the men's non-D1 opponent, the women's mostly an AAC or Summit side.
+   * Measured offline, once, on ESPN's public scoreboards; constants, no read the panel doesn't make. Frozen Dec 24 2026 before its first game (tools/replay/pending/p1_RULE.md): never tuned again, and a league that fails there loses its row. */
+  const HOOPS_TIER = { ncaam: { k: 5, t: { 'SEC': 14, 'Big 10': 13, 'Big 12': 13, 'ACC': 11, 'Big East': 11, 'Pac-12': 8, 'A 10': 4, 'MWC': 3, 'WCC': 2, 'AAC': 1, 'MVC': 1, 'CUSA': -1, 'Ivy': -1, 'MAC': -1, 'CAA': -2, 'Big West': -3, 'Southern': -3, 'Southland': -3, 'Sun Belt': -3, 'Big Sky': -4, 'Big South': -4, 'UAC': -4, 'ASUN': -5, 'Horizon': -5, 'OVC': -6, 'Summit': -6, 'Metro': -7, 'Patriot': -7, 'NEC': -8, 'Am. East': -9, 'SWAC': -12, 'MEAC': -13, '': -42 } }, ncaaw: { k: 5, t: { 'SEC': 23, 'Big 10': 20, 'ACC': 15, 'Big 12': 14, 'Big East': 10, 'Ivy': 4, 'Pac-12': 3, 'A 10': 2, 'Sun Belt': 0, 'WCC': 0, 'Big Sky': -1, 'Am. East': -2, 'CUSA': -2, 'MAC': -2, 'MWC': -2, 'UAC': -2, 'MVC': -3, 'CAA': -4, 'Horizon': -4, 'Big West': -5, 'Southern': -5, 'Patriot': -6, 'ASUN': -7, 'OVC': -7, 'Metro': -9, 'Southland': -9, 'Big South': -10, 'MEAC': -13, 'NEC': -15, 'SWAC': -17, '': -3 } } };
+  /** Whether a model's points before the tip carry its margin and its home edge: HOOPS_PRE's `pts`, and any margin made by HOOPS_TIER (pre.tier). */
+  const hoopsPts = (sport, pre) => !!((HOOPS_PRE[sport] && HOOPS_PRE[sport].pts) || (pre && pre.tier));
+  /** The two sides' ratings' difference, home − away, by HOOPS_TIER — or null where the league has none or nothing names a
+   *  conference (then the margin is HOOPS_PRE's, as before). sides: hoopsModel's [away, home], each with `rows` (its list's games as
+   *  [margin, opponent's conference | null] — only a list in which Real names a conference; none: Real's season numbers, or a list kept before conferences were) and `f` / `ag`;
+   *  confs: [away's, home's] own conference as Real names it. */
+  function hoopsTierDiff(sport, sides, confs) {
+    const HT = HOOPS_TIER[sport]; if (!HT) return null;
+    const lvl = c => (c == null || c === '' ? HT.t[''] : Object.prototype.hasOwnProperty.call(HT.t, c) ? HT.t[c] : 0); // (a word with no level: the D1 average)
+    let any = false;
+    const R = sides.map((s, i) => {
+      const c = confs[i], has = typeof c === 'string' && c !== '' && Object.prototype.hasOwnProperty.call(HT.t, c), own = has ? HT.t[c] : 0;
+      if (has || s.rows) any = true;
+      const adj = s.rows ? s.rows.reduce((a, x) => a + x[0] + lvl(x[1]), 0) / s.rows.length : s.f - s.ag + own;
+      if (!has) return adj;
+      const w = s.n / (s.n + HT.k); return w * adj + (1 - w) * own;
+    });
+    return any && R.every(Number.isFinite) ? R[1] - R[0] : null;
+  }
   /* 1.79.0 — the rest of a basketball game as the script's own model has it: what is left of the pre-game rate × shrunk pace × shrunk points
    * per possession (the owner, Dec 21 2026: "replacing it with an anchored **Actual + Shrunk Remaining Opportunity** model"). Before, the
    * level was tonight's raw points a minute (score ÷ the share played) at 40 / 50 / 60 minutes of the pre-game rate — 23% of the rest after
@@ -4237,12 +4247,8 @@
    *    the rest (absent: the pre-game split as it is — the NBA, the WNBA: tonight's says nothing of the rest's margin there).
    * No possessions — no team box, a column Real doesn't send or sends as 0, a box far from the score, or a reading saved before 1.79.0 (no
    * pace kept) — is the pre-game rate alone, never raw pace: how 'prior' (else 'poss'), w 0.
-   * Tuned on every final before Dec 20 2026 on file (398 NBA, 264 men's, 208 women's college; the WNBA's on its own 2026 season, 232 —
-   * not checked on fresh games), each game rebuilt every minute from Real's plays, the same pre-game prior before and after: the model's
-   * final over the first third of the game missed by 13.6 points (NBA; 14.2 before), 12.7 (men's; 13.0), 12.2 (women's; 12.4) and 14.3 (the
-   * WNBA; 14.3), no phase worse; the games whose number fell half a typical pre-game miss under where it started and was back over it
-   * within an eighth of the game (or the mirror) 63% → 29%, 35% → 22%, 25% → 12%, 24% → 18%. → { ra, rh, w (the weight tonight's pace
-   * gets), how }. */
+   * Tuned on every final before Dec 20 2026 on file, no phase of the game worse (the figures: docs/HISTORY.md, 1.84.55 and 1.79.0 M2; the
+   * WNBA's not checked on fresh games). → { ra, rh, w (the weight tonight's pace gets), how }. */
   const HOOPS_COLS = ['fg', '3fg', 'fts', 'oreb', 'to'], HOOPS_BOX_OFF = [10, 20]; // (the columns possessions and points are counted from; how far off the score the box may be, in points: its count whole to the first, none past the second — hoopsBoxW)
   /** (1.79.0, review B-5) How much a box's count of possessions says at a score `off` points from its own: all of it to 10 points, less and
    *  less to 20, nothing past that — the pace is then taken as expected. (It was all to 10 and nothing past it: women's 40–45 at 1.15 × the
@@ -4321,27 +4327,17 @@
   /** (1.84.45) The side's every finished game this season — the play-offs and the Cup final too, where Real lists any — as RESULTS PROFILE and SCORING BASELINE count them. */
   const seasonAll = (d, tid, game) => (d?.flow?.all?.[tid] || d?.flow?.sched?.[tid] || []).filter(it => it.s === game.season && schedScore(it));
   const seasonListed = (d, tid, game) => { const L = d?.flow?.sched?.[tid]; return Array.isArray(L) ? L.filter(it => (game?.season == null || it.s === game.season) && schedScore(it)).length : null; };
-  /** (1.70.8 ncaaw) A side Real's schedule lists NONE of this season (and none of last — Real serves no women's college season before
-   *  2027, signed out: every last-season schedule of the 1.70.5 backfill came back empty), while its season feed counts its games with
-   *  points for and against: the model on those season numbers, as SHORT_LIST's partial list already is. Before, SHORT_LIST's "one game
-   *  listed at least" left such a side — a small school whose games Real lists only against the sides it covers, on the night of its
-   *  first listed game — with no side at all, so the whole model (SCORING MODEL, the free look) went missing for the game. Only where the
-   *  side would otherwise have nothing: a side with any listed game, this season or last, is as before (men's college and the NBA never
-   *  reach it while Real lists their seasons). */
+  /** (1.70.8) A side Real's schedule lists NONE of, this season or last (Real serves no women's college season before 2027, signed out), while its season feed counts its games with points for and against: the model on
+   *  those season numbers, as SHORT_LIST's partial list already is — from 3 games in the feed, the side's own list's rule (`cur.length >= 3`); 1 or 2 are no model, and the free look says so by the side (flNoModelTxt). */
   const HOOPS_SEASON0 = true;
-  /** (1.70.8 review) …only from 3 games in the season feed (the side's own list needs 3 this season before it stands alone — `cur.length >= 3`):
-   *  1 or 2 games are no model, as before, and the free look says so by the side (flNoModelTxt). */
   const HOOPS_SEASON0_MIN = 3;
-  /** (1.70.8 ncaaw) SCORING MODEL says "topped up with last season" only where last season's games are in the side's numbers (n > cur):
-   *  a women's side with 1–2 games this season and none of last (Real serves none) was told to Claude as topped up — it isn't. The
-   *  words are 1.26's; only where they were false they are left out. Men's college and the NBA: the same unless a side has fewer than 3
-   *  games this season and none of last season on Real. */
+  /** (1.70.8) SCORING MODEL says "topped up with last season" only where last season's games are in the side's numbers (n > cur). */
   const HOOPS_TOPUP_SAID = true;
   function hoopsModel(d, sport) {
     const M = HOOPS_MODEL[sport], game = d.game;
     if (!M || !d.flow?.sched) return null;
     const side = tid => {
-      const all = (d.flow.sched[tid] || []).map(it => ({ ...schedScore(it), s: it.s })).filter(x => Number.isFinite(x.us));
+      const all = (d.flow.sched[tid] || []).map(it => ({ ...schedScore(it), s: it.s, ...('oc' in it ? { oc: it.oc } : {}) })).filter(x => Number.isFinite(x.us));
       const cur = all.filter(x => x.s === game.season);
       // (1.64.4) a season Real's list holds under half of, with its own points for and against: those, over its whole season
       let so = null; try { so = seasonOf(d, d.teamIds.indexOf(tid), game); } catch { so = null; }
@@ -4349,14 +4345,16 @@
       const list = cur.length >= 3 ? cur : all.filter(x => x.s !== game.season).slice(-Math.max(0, 6 - 2 * cur.length)).concat(cur);
       if (!list.length) return HOOPS_SEASON0 && so && so.ppg && so.oppg && so.G >= HOOPS_SEASON0_MIN ? { n: so.G, cur: so.G, listed: 0, season: true, f: so.ppg, ag: so.oppg } : null; // (1.70.8 ncaaw: none listed — see HOOPS_SEASON0)
       const n = list.length;
-      return { n, cur: cur.length, f: list.reduce((a, x) => a + x.us, 0) / n, ag: list.reduce((a, x) => a + x.them, 0) / n };
+      return { n, cur: cur.length, f: list.reduce((a, x) => a + x.us, 0) / n, ag: list.reduce((a, x) => a + x.them, 0) / n, ...(HOOPS_TIER[sport] && list.some(x => typeof x.oc === 'string' && x.oc !== '') ? { rows: list.map(x => [x.us - x.them, x.oc == null ? null : x.oc]) } : {}) }; // (rows: each game's margin with its opponent's conference — hoopsTierDiff)
     };
     const [sa, sh] = d.teamIds.map(side);
     if (!sa || !sh) return null;
     const HP = HOOPS_PRE[sport], nMin = Math.min(sa.cur, sh.cur), mS = HP ? HP.bM * (HP.kM ? nMin / (nMin + HP.kM) : 1) : 1; // (1.70.5 hoops: the margin's scale on the two sides' net ratings, shrunk while they have few games this season — HOOPS_PRE)
-    const eA = (sa.f + sh.ag) / 2, eH = (sh.f + sa.ag) / 2, T = eA + eH, msd = MARGIN_SD[sport], m0 = (eH - eA) * mS + (HP && HP.home != null ? HP.home : M.home);
-    const expA = HP && HP.pts ? (T - m0) / 2 : eA, expH = HP && HP.pts ? (T + m0) / 2 : eH; // (1.70.8: the points carry the margin where HOOPS_PRE says `pts` — men's college; the total T as before)
+    let tD = null; try { tD = hoopsTierDiff(sport, [sa, sh], [game.awayTeam, game.homeTeam].map(t => (t && typeof t.conference === 'string' ? t.conference : null))); } catch { tD = null; } // (college: the two ratings' whole difference where Real names a conference — HOOPS_TIER)
+    const eA = (sa.f + sh.ag) / 2, eH = (sh.f + sa.ag) / 2, T = eA + eH, msd = MARGIN_SD[sport], m0 = (tD != null ? tD : (eH - eA) * mS) + (HP && HP.home != null ? HP.home : M.home);
+    const pts = tD != null || !!(HP && HP.pts), expA = pts ? (T - m0) / 2 : eA, expH = pts ? (T + m0) / 2 : eH; // (the points carry the margin: hoopsPts; the total T as before)
     const out = { sides: [sa, sh], reg: M.reg, pre: { a: expA, h: expH, T, otPts: levelOdds(m0, msd) * M.ot, margin: m0, sd: learnedSd(sport, 'tot', 1) } };
+    if (tD != null) out.pre.tier = true; // (hoopsPts reads it)
     out.pre.final = T + out.pre.otPts;
     out.pre.pace = hoopsPace0(d, sport); // (1.79.0: the possessions a side the two are expected at — hoopsRest's prior in play, kept by mdlKeep)
     // (1.65.0 d) the scoring shape kept on the model, pre-game too — a reading keeps it (mdlKeep) for the tiles' model between readings
@@ -4385,29 +4383,16 @@
    * left) —, one sum for its readers: SCORING MODEL's "from here: N%" line (blowChance; MINUTES BY GAME SCRIPT and an in-game reading's combos
    * take their chance from it) and a starter's prop card in play (hbBlowHtml). The two start from different margins on purpose: the line speaks
    * for the SCORING MODEL's projected margin, the card for the reading's own (liveBase), so in one game they can differ.
-   * The line said too little: 25.7 % where 33.0 % happened (NBA), 19.1 / 26.7 (WNBA), 65.5 / 72.3 (women's college), 45.6 / 56.2 (men's) over
-   * the tuning games, every minute before the mark. Measured offline, once, on Real's own finals before Dec 20 2026, each rebuilt minute by
-   * minute: fitted on the oldest 70 % (279 NBA, 161 WNBA, 130 women's and 185 men's college games). What was checked, once, on the newest 30 %
-   * (119 / 71 / 78 / 79) had a factor in all four leagues; the colleges' form as it ships — the first point below and no factor — was not scored
-   * there. Constants: no request at run time.
-   *  · Every league: a lead of 15 counts (the cut at 14.5: at 15.0 a side up exactly 15 with a second to the mark read 50 %), and the spread
-   *    runs down to nothing at the mark: 1.80.0 kept 3 % of a game, ±2 points, to the last second; with that left in, in the last 15 seconds a
-   *    side up 13–14 reads 37–38 % (it happened in 4 of 30 tuning games) and one up 15–16 63–77 % (20 of 22). The chance ends on the score.
-   *  · BLOW_K, the NBA and the WNBA alone: the margin headed for is right there (its miss averages under a point); what was too small is the
-   *    spread around it: a margin swings 1.4–1.5 × its clock's share of the game's until the last period, at every time left (the halves pull
-   *    against each other — PRD.r.M's own 1st half). The log-loss optimum on the tuning games, rounded down. On the newest 30 %, said → now where
-   *    it happened, and the Brier score's change (90 %, by game): the WNBA 26.7 → 33.3 / 36.6, −.0128 [−.0248, −.0014]; the NBA 23.5 → 30.8 /
-   *    27.7, −.0026 [−.0114, +.0061] — the same way, not proved by its interval (on the tuning games −.0106 [−.0172, −.0043]).
-   *    The NBA starter's card, leads under 15, was nearer before on those newest 30 %: 19.5 → 23.6 where 20.5 happened, +.0006 [−.0044, +.0054].
-   *  · THE COLLEGES HAVE NO FACTOR, and none is to be put back: there the margin headed for is itself short of the favourite's (thin pre-game
-   *    priors early in the season), so a factor alone swallows that and pulls the sure games down. Men's at 1.45 was better on the average (43.7 →
-   *    47.9 / 58.2) and WORSE where the line matters: leads of 15+ on the newest 30 % 93.2 → 90.2 % where 99.0 % happened, Brier +.0065 [+.0052,
-   *    +.0077]. Women's at 1.15 showed nothing (−.0004 [−.0036, +.0026]). They wait for a college pre-game margin of their own.
-   *    Their starter's card keeps the factor 1.79.0 (XS) gave it, marSpreadK (`k0`), so for the same inputs a college card can read a little higher
-   *    than the line: without it the card, which says too little as it is, would have said less still (tuning games: women's 49.0 → 48.0 % where
-   *    57.0 % happened, men's 31.6 → 29.4 / 42.1, the Brier score worse in both).
-   *  · BLOW_IN: the factor comes in over the first eighth of the game, so nothing steps at the tip. Weighed as marSpreadK's is (marOwn: never the
-   *    same width twice in a browser whose graded readings hold it already); the whole game's margin keeps marSpreadK. */
+   * Measured offline, once, on Real's own finals before Dec 20 2026, each rebuilt minute by minute (fitted on the oldest 70 %: 279 NBA, 161 WNBA, 130 women's and 185 men's
+   * college games; the figures are in docs/HISTORY.md, 1.84.0). Constants: no request at run time.
+   *  · Every league: a lead of 15 counts (the cut at 14.5), and the spread runs down to nothing at the mark: the chance ends on the score.
+   *  · BLOW_K, the NBA and the WNBA alone: the margin headed for is right there; what was too small is the spread around it — a margin swings 1.4–1.5 × its clock's share
+   *    of the game's until the last period (the halves pull against each other — PRD.r.M's own 1st half). The log-loss optimum on the tuning games, rounded down.
+   *  · THE COLLEGES HAVE NO FACTOR, and none is to be put back: there the margin headed for was itself short of the favourite's, so a factor alone swallows that and pulls the
+   *    sure games down (men's at 1.45: leads of 15+ 93.2 → 90.2 % where 99.0 % happened). Their starter's card keeps marSpreadK (`k0`), so for the same inputs a college card
+   *    can read a little higher than the line: without it the card, which says too little as it is, would say less still.
+   *  · BLOW_IN: the factor comes in over the first eighth of the game, so nothing steps at the tip. Weighed as marSpreadK's is (marOwn: never the same width twice in a
+   *    browser whose graded readings hold it already); the whole game's margin keeps marSpreadK. */
   const BLOW_K = { nba: 1.4, wnba: 1.4 }, BLOW_IN = 0.125;
   /** mN the margin now (home − away), mF the final margin it is priced to end on, f the share of regulation played, k0 the reader's own factor
    *  where the league has none here (the colleges' card: marSpreadK, as 1.80.0 had it) → { m (headed for at the mark), s (its spread), pA, pH,
@@ -4442,10 +4427,10 @@
     const pH = w * mod.pH + (1 - w) * (eH ?? 0), pA = w * mod.pA + (1 - w) * (eA ?? 0), p = pH + pA;
     const blow = { p, pA, pH, model: mod.pH + mod.pA, emp: w < 1 ? eH + eA : null, nA: ra.n, nH: rh.n, w };
     const when = sport === 'ncaam' ? 'with 10 minutes left' : 'after the 3rd quarter', fav = P.margin >= 0 ? 1 : 0;
-    // (1.79.0, the owner's approved wording) where the league's points leave its home edge out (the NBA, the WNBA, women's college — never
-    // men's college, whose points carry it: HOOPS_PRE[sport].pts), the margin here holds that edge while SCORING MODEL's "Before tip" points
+    // (1.79.0, the owner's approved wording) where the league's points leave its home edge out (the NBA, the WNBA; a college game where nothing names a
+    // conference: hoopsPts), the margin here holds that edge while SCORING MODEL's "Before tip" points
     // don't: said beside the margin, with the edge as hoopsModel adds it ({1} is the home side's key)
-    const HPe = HOOPS_PRE[sport], hE = HPe && HPe.home != null ? HPe.home : HOOPS_MODEL[sport]?.home, hEdge = !(HPe && HPe.pts) && Number.isFinite(hE) ? ` — this margin holds the league's home edge, {1} ${sg(hE)}, which the Before tip points leave out` : '';
+    const HPe = HOOPS_PRE[sport], hE = HPe && HPe.home != null ? HPe.home : HOOPS_MODEL[sport]?.home, hEdge = !hoopsPts(sport, P) && Number.isFinite(hE) ? ` — this margin holds the league's home edge, {1} ${sg(hE)}, which the Before tip points leave out` : '';
     // (1.84.45) the margin's width at that point as the cards price it (marSpreadK); the chances beside it keep the width they had
     const sdSaid = sd * marSpreadK(sport, 1, false, marWho({ pred: { projected_points: { home: P.h, away: P.a } } }, game, sport), true);
     const lines = [`One-sided game: ${pc(p)} chance one side leads by ${B}+ ${when} ({0} ${pc(pA)}, {1} ${pc(pH)}) — the model's ${pc(blow.model)} (projected margin {${fav}} ${sg(Math.abs(P.margin))} → ${sg(Math.abs(mu))} at that point, ±${f1(sdSaid)}${hEdge})${w < 1 ? ` blended with the records' ${pc(blow.emp)} ({1} led by ${B}+ there in ${rh.led}/${rh.n} of its games and trailed by ${B}+ in ${rh.tr}/${rh.n}; {0} led in ${ra.led}/${ra.n}, trailed in ${ra.tr}/${ra.n})` : ` (too few timelines on file for the records: the model alone)`}. In such games the starters usually sit the rest — see MINUTES BY GAME SCRIPT.`];
@@ -5829,7 +5814,7 @@
         perTeam[tid] = last.slice(-nF); if (other(nF)) perModel[tid] = ids.slice(-nF);
         if (std) { (std.flow ||= {})[tid] = last.slice(-FLOW_GAMES); if (other(FLOW_GAMES)) (std.flowM ||= {})[tid] = ids.slice(-FLOW_GAMES); }
         for (const id of ids.slice(-nF)) mdlIds.add(id);
-        const slim = L => L.filter(it => it.scoreLabel).map(it => ({ g: it.gameId, s: it.season, sc: it.scoreLabel, o: it.outcome, opp: it.opponent?.id, v: it.venueLabel, d: it.dateLabel, ...(GRID_MODEL[sport] ? { oc: it.opponent?.conference || null } : {}), ...(sport === 'soccer' && it.competitionLabel ? { c: it.competitionLabel } : {}), ...kind(it) })); // (1.70.5 football: the opponent's conference — gridModel's tier)
+        const slim = L => L.filter(it => it.scoreLabel).map(it => ({ g: it.gameId, s: it.season, sc: it.scoreLabel, o: it.outcome, opp: it.opponent?.id, v: it.venueLabel, d: it.dateLabel, ...(GRID_MODEL[sport] || HOOPS_TIER[sport] ? { oc: it.opponent?.conference || null } : {}), ...(sport === 'soccer' && it.competitionLabel ? { c: it.competitionLabel } : {}), ...kind(it) })); // (the opponent's conference: gridModel's tier, hoopsTierDiff's level)
         schedOut[tid] = slim(list); if (every.length > list.length) all[tid] = slim(every);
       });
       for (const x of h2h) if (!x.po && !x.cup) mdlIds.add(x.id);
@@ -9103,7 +9088,7 @@
         // user: keep it only for men's college and correct it for the NBA and women's college (the WNBA with the NBA). The switch is `pts`.
         // (1.79.0, the owner's approved wording) with no SCORING MODEL built for the game (hoopsModel gave none: d.model null) the heading
         // names no model's totals: the edge is still to be counted
-        const hrEdge = !d.model ? `there is no SCORING MODEL for this game, so the league's home edge is still to be counted: beyond it, a side's own home / road gap, over 8+ games each way, is worth a nudge toward tonight's side of it` : HOOPS_PRE[sport] && HOOPS_PRE[sport].pts ? `the SCORING MODEL's totals already hold the league's home edge: a side's own home / road gap well beyond it, over 8+ games each way, is worth a nudge toward tonight's side of it` : `the SCORING MODEL's team totals do not hold the league's home edge in this league, so that edge is still to be counted: beyond it, a side's own home / road gap, over 8+ games each way, is worth a nudge toward tonight's side of it`;
+        const hrEdge = !d.model ? `there is no SCORING MODEL for this game, so the league's home edge is still to be counted: beyond it, a side's own home / road gap, over 8+ games each way, is worth a nudge toward tonight's side of it` : hoopsPts(sport, d.model.pre) ? `the SCORING MODEL's totals already hold the league's home edge: a side's own home / road gap well beyond it, over 8+ games each way, is worth a nudge toward tonight's side of it` : `the SCORING MODEL's team totals do not hold the league's home edge in this league, so that edge is still to be counted: beyond it, a side's own home / road gap, over 8+ games each way, is worth a nudge toward tonight's side of it`;
         return out.length ? `\n# HOME & ROAD SCORING (basketball, each side's last 20 results at home and away — record, points scored and allowed, the game's total and margin — tonight's venue matchup and the league's home edge; for team totals and the game total — ${hrEdge}; a few games is noise; a neutral site is listed as Real lists it)\n` + out.join('\n') : null;
       });
 
@@ -11430,7 +11415,7 @@
         // (1.84.39, the owner, Dec 25 2026, to the outdated numbers Claude is still told: "Fix them") the typical miss of a total before the tip as the cards price it since the
         // remaster (TOT_W: ±18.9 in the NBA, 17.9 in the WNBA, 16.3 in women's college; ±21, 17 and 15 were still said here). This line's words alone: the model's own sd is as it was.
         const sdPre = P.sd * totSpreadK(sport, 'tot', 1, false, null, true);
-        const ML = [`Before tip: ${tk(A)} ${f1(P.a)} – ${tk(H)} ${f1(P.h)}, total ${f1(P.T)}${P.otPts >= 0.3 ? ` (+${f1(P.otPts)} for the chance of overtime → ${f1(P.final)})` : ''} · typical miss ±${f1(sdPre)}, so the middle half of outcomes is ${band(P.final, sdPre)}. ${HOOPS_PRE[sport] && HOOPS_PRE[sport].pts ? 'These team totals already hold the league\'s home edge.' : 'These team totals do not hold the league\'s home edge.'}`, // (1.79.0, the owner's approved wording: whether these points hold the home edge — HOOPS_PRE[sport].pts, men's college)
+        const ML = [`Before tip: ${tk(A)} ${f1(P.a)} – ${tk(H)} ${f1(P.h)}, total ${f1(P.T)}${P.otPts >= 0.3 ? ` (+${f1(P.otPts)} for the chance of overtime → ${f1(P.final)})` : ''} · typical miss ±${f1(sdPre)}, so the middle half of outcomes is ${band(P.final, sdPre)}. ${hoopsPts(sport, P) ? 'These team totals already hold the league\'s home edge.' : 'These team totals do not hold the league\'s home edge.'}`, // (1.79.0, the owner's approved wording: whether these points hold the home edge — hoopsPts)
           `  from ${tk(A)} scoring ${f1(sa.f)} and allowing ${f1(sa.ag)} (${sa.n} games${sa.season ? `, Real's season numbers — its list holds ${sa.listed}` : sa.cur < 3 && (!HOOPS_TOPUP_SAID || sa.n > sa.cur) ? ', topped up with last season' : ''}) and ${tk(H)} scoring ${f1(sh.f)} and allowing ${f1(sh.ag)} (${sh.n} games${sh.season ? `, Real's season numbers — its list holds ${sh.listed}` : sh.cur < 3 && (!HOOPS_TOPUP_SAID || sh.n > sh.cur) ? ', topped up with last season' : ''}) · ${(P.T / mdl.reg).toFixed(2)} points per minute expected combined`];
         // (1.26) the one-sided-game chance: how likely one side leads by 15+ after three quarters (men's college: with 10 minutes left) —
         // when the starters usually sit the rest. The model's (its projected margin at that point, ±the learned margin spread) blended with
@@ -44161,12 +44146,12 @@ Answer with the JSON object described by the response format.`;
   function flSlim(d, sport) {
     const g = d && d.game, sch = d && d.flow && d.flow.sched;
     if (!g || !isRec(sch) || !FL_SPORTS.has(sport) || g.awayTeamId == null || g.homeTeamId == null) return null;
-    const tids = [g.awayTeamId, g.homeTeamId], fb = !!GRID_MODEL[sport], prev = sport === 'soccer' ? 10 : sport === 'nhl' ? NHL_PRE.np : fb ? 20 : 6, S = {}; // (1.70.5 nhl: the model reads NHL_PRE.np of last season's games) (1.70.5 football: last season whole — its level is the model's prior — and each row's opponent conference, its tier)
-    for (const tid of tids) { const L = (Array.isArray(sch[tid]) ? sch[tid] : []).filter(it => it && schedScore(it)); S[tid] = [...L.filter(it => it.s !== g.season).slice(-prev), ...L.filter(it => it.s === g.season)].map(it => (fb ? [it.s, String(it.sc), it.o || null, it.v || null, it.oc || null] : [it.s, String(it.sc), it.o || null, it.v || null])); }
+    const tids = [g.awayTeamId, g.homeTeamId], fb = !!GRID_MODEL[sport], ht = !!HOOPS_TIER[sport], prev = sport === 'soccer' ? 10 : sport === 'nhl' ? NHL_PRE.np : fb ? 20 : 6, S = {}; // (1.70.5 nhl: the model reads NHL_PRE.np of last season's games) (1.70.5 football: last season whole — its level is the model's prior) (football's and college basketball's rows: the opponent's conference too)
+    for (const tid of tids) { const L = (Array.isArray(sch[tid]) ? sch[tid] : []).filter(it => it && schedScore(it)); S[tid] = [...L.filter(it => it.s !== g.season).slice(-prev), ...L.filter(it => it.s === g.season)].map(it => (fb || ht ? [it.s, String(it.sc), it.o || null, it.v || null, it.oc || null] : [it.s, String(it.sc), it.o || null, it.v || null])); }
     const fd = HOOPS.has(sport) ? [0, 1].map(i => { let so = null; try { so = seasonOf(d, i, g); } catch { so = null; } return so ? [so.G, so.ppg, so.oppg] : null; }) : null;
     let tb = null;
     if (sport === 'soccer') for (const t of Object.values((d.extra && d.extra.standings && d.extra.standings.tables) || {})) { const rows = ((t && t.rows) || []).filter(r => r && r.gf != null && r.w + r.l + r.t > 0); if (rows.length < 6 || !rows.some(r => tids.includes(r.id))) continue; tb = rows.slice(0, 40).map(r => ({ id: r.id, w: +r.w || 0, l: +r.l || 0, t: +r.t || 0, gf: +r.gf, xg: r.xg ?? null, xgc: r.xgc ?? null })); break; }
-    const cf = sport === 'ncaaf' ? [(g.awayTeam && g.awayTeam.conference) || '', (g.homeTeam && g.homeTeam.conference) || ''].map(c => String(c).slice(0, 30)) : null; // (1.70.5 review, models 3: each side's own conference — its tier — for a list row's model, flLine)
+    const cf = sport === 'ncaaf' || ht ? [(g.awayTeam && g.awayTeam.conference) || '', (g.homeTeam && g.homeTeam.conference) || ''].map(c => String(c).slice(0, 30)) : null; // (1.70.5 review, models 3: each side's own conference, for a list row's model, flLine)
     return { v: 1, s: g.season, t: tids, k: [(g.awayTeam && g.awayTeam.key) || '', (g.homeTeam && g.homeTeam.key) || ''], sch: S, ...(fd ? { fd } : {}), ...(tb ? { tb } : {}), ...(cf && cf.some(Boolean) ? { c: cf } : {}) };
   }
   /* 1.71.0 — the stat explorer: engine (the 🔍 page's data; its page is drawn by the 1.71.0 block just before renderInner). The user, Dec 21
@@ -46432,7 +46417,7 @@ Answer with the JSON object described by the response format.`;
   function sxMdRec(sp) {
     const g = cur.game, key = cur.key; if (!g || !key || cur.sport !== sp || !FL_SPORTS.has(sp) || key !== `${sp}:${g.id}`) return null;
     const x = sxMdX(key, sp); if (!x) return null;
-    const hs = sxPer0 && sxPer0.key === key && sxPer0.cum.get((REG_PERIODS[sp] || 0) / 2) || null, k = [key, x, hs, g.awayTeamId, g.homeTeamId, sp === 'ncaaf' ? `${g.awayTeam?.conference || ''}/${g.homeTeam?.conference || ''}` : '', lrnVer()];
+    const hs = sxPer0 && sxPer0.key === key && sxPer0.cum.get((REG_PERIODS[sp] || 0) / 2) || null, k = [key, x, hs, g.awayTeamId, g.homeTeamId, sp === 'ncaaf' || HOOPS_TIER[sp] ? `${g.awayTeam?.conference || ''}/${g.homeTeam?.conference || ''}` : '', lrnVer()];
     if (sxMd0 && k.every((v, i) => v === sxMd0.k[i])) return sxMd0.rl;
     let rl = null; try {
       const m = sxLend(sp, () => flModel(sp, { x, ok: -1 }, { id: g.id, season: g.season ?? x.s, status: 'scheduled', awayTeamId: g.awayTeamId, homeTeamId: g.homeTeamId, awayTeam: g.awayTeam, homeTeam: g.homeTeam })), P = m && m.pre; // (ok −1: never an answer another look of the same inputs left)
@@ -51241,7 +51226,7 @@ Answer with the JSON object described by the response format.`;
   async function flOf(sport, game, tids, s, got) {
     if ([1, 3].some(i => !got[i] || !got[i].schedule)) return { game, fail: 'real' }; // (each side's schedule this season: what the model stands on)
     const sched = {};
-    tids.forEach((tid, i) => { sched[tid] = [...schedGames(got[i * 2]).map(it => ({ ...it, season: s - 1 })), ...schedGames(got[i * 2 + 1]).map(it => ({ ...it, season: s }))].filter(it => it.gameId !== game.id && it.scoreLabel).map(it => ({ s: it.season, sc: it.scoreLabel, o: it.outcome, v: it.venueLabel, ...(GRID_MODEL[sport] ? { oc: it.opponent?.conference || null } : {}) })); }); // (1.70.5 football: the opponent's conference)
+    tids.forEach((tid, i) => { sched[tid] = [...schedGames(got[i * 2]).map(it => ({ ...it, season: s - 1 })), ...schedGames(got[i * 2 + 1]).map(it => ({ ...it, season: s }))].filter(it => it.gameId !== game.id && it.scoreLabel).map(it => ({ s: it.season, sc: it.scoreLabel, o: it.outcome, v: it.venueLabel, ...(GRID_MODEL[sport] || HOOPS_TIER[sport] ? { oc: it.opponent?.conference || null } : {}) })); }); // (the opponent's conference: gridModel, hoopsTierDiff)
     const d = { game, teamIds: tids, flow: { sched }, teamFeeds: HOOPS.has(sport) ? [got[4] || null, got[5] || null] : [], extra: {} };
     if (sport === 'soccer') { try { d.extra.standings = await standingsFor(sport, s, [game.awayTeam, game.homeTeam].map(t => (t && t.conference) || game.conference || null), () => Promise.resolve(null)); } catch { /* the usual league level */ } } // (kept fresh by a reading already, or none: never a read of its own)
     return { game, x: flSlim(d, sport) };
@@ -51278,15 +51263,15 @@ Answer with the JSON object described by the response format.`;
     // (review of 1.65.0 h: basketball in regulation — hoopsModel is handed the clock's own share played as its position, as Real's flow would be:
     //  fracLeft's floor kept ~3% of a game's points to come with 5 seconds left; flowFresh takes it — it agrees with the clock by construction)
     const now = liveOk && HOOPS.has(sport) && played > 0 && +game.period <= (REG_PERIODS[sport] || 0) ? { xNow: played } : null;
-    // (1.70.5 review, models 3: college football's tiers — the game's own conferences, else the kept ones — in the memo's key and the model)
-    const cf = sport === 'ncaaf' ? [0, 1].map(i => String(((i ? game.homeTeam : game.awayTeam) || {}).conference || (Array.isArray(x.c) ? x.c[i] : '') || '')) : null;
+    // (1.70.5 review, models 3: a college game's own conferences, else the kept ones, in the memo's key and the model — gridModel, hoopsTierDiff. Basketball's kept before its rows named the opponents' (four long): read with none, here as on the main screen and in the list)
+    const old = !!HOOPS_TIER[sport] && x.t.some(t => ((x.sch && x.sch[t]) || []).some(r => r.length < 5)), cf = sport === 'ncaaf' || HOOPS_TIER[sport] ? [0, 1].map(i => (old ? '' : String(((i ? game.homeTeam : game.awayTeam) || {}).conference || (Array.isArray(x.c) ? x.c[i] : '') || ''))) : null;
     if (cf) game = { ...game, awayTeam: { ...(game.awayTeam || {}), conference: cf[0] || null }, homeTeam: { ...(game.homeTeam || {}), conference: cf[1] || null } };
     // (1.79.0: basketball in play — the team box of the game on screen, where something has read or heard one, for the possessions so far
     //  (hoopsRest); none, the usual case with no reading: the pre-game rate alone. No read of its own)
     const tb = liveOk && HOOPS.has(sport) && cur.game && String(cur.game.id) === String(game.id) && Array.isArray(cur.liveTeamBox) ? cur.liveTeamBox : null;
     const k = `${sport}|${game.id}|${+e.ok || 0}|${cf ? `${cf.join('/')}|` : ''}${liveOk ? `${game.status}|${game.period}|${+game.awayTeamScore || 0}-${+game.homeTeamScore || 0}|${q}|${shape ? shape.n : ''}${tb ? `|b${+cur.boxAt || 0}` : ''}` : 'pre'}`;
     if (flMemo.has(k)) return flMemo.get(k);
-    const sched = {}; for (const tid of x.t) sched[tid] = (Array.isArray(x.sch && x.sch[tid]) ? x.sch[tid] : []).map(r => ({ s: r[0], sc: r[1], o: r[2], v: r[3], ...(r[4] ? { oc: r[4] } : {}) })); // (1.70.5 football: r[4] the opponent's conference)
+    const sched = {}; for (const tid of x.t) sched[tid] = (Array.isArray(x.sch && x.sch[tid]) ? x.sch[tid] : []).map(r => ({ s: r[0], sc: r[1], o: r[2], v: r[3], ...(r[4] ? { oc: r[4] } : {}) })); // (r[4] the opponent's conference)
     const feeds = (Array.isArray(x.fd) ? x.fd : []).map(f => (Array.isArray(f) ? { statsInfo: { games: f[0], season: x.s, stats: [{ label: 'ppg', value: f[1] }, { label: 'oppg', value: f[2] }] } } : null));
     const d = { game: { ...game, season: game.season ?? x.s }, live: liveOk, teamIds: x.t, flow: { sched, sums: {}, now, ...(shape ? { shape } : { noShape: 1 }) }, teamFeeds: feeds, deep: {}, extra: Array.isArray(x.tb) ? { standings: { tables: { fl: { rows: x.tb } } } } : {}, stats: tb ? { gameBoxScore: { teamBoxScores: tb } } : null };
     let m = null; try { m = sport === 'soccer' ? goalsModel(d) : sport === 'nhl' ? nhlModel(d) : GRID_MODEL[sport] ? gridModel(d, sport) : hoopsModel(d, sport); } catch { m = null; } // (1.70.5 nhl, 1.70.5 football)
