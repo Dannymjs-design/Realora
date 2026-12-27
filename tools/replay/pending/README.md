@@ -6,6 +6,10 @@ folder is run by the panel or by the tests. The tools are one folder up (their R
 **Never:** open a game of a window before it is over, score a window twice, change a rule, a size or a candidate after a result is seen, or tune
 anything again on games that were scored. A candidate that fails comes out, and that is the end of it.
 
+**The way in.** These games are shut to every tool of the kit (`held.js`, one folder up); a rule here is known by its md5 and opens its own window: `--rule=tools/replay/pending/<file>` on `fetch.js`,
+`split.js`, `recon.js`, the two checks and `run3.js` (`holdout.sh` hands it on itself). `run3.js` also asks that the priced script is one the rule names; `4a_RULE.md`'s are only known on the day,
+so its runs take a short paper of that day: `Rule: 4a_RULE.md`, `Candidate: … md5 …`, `Base: … md5 …`. Changing a rule's text changes its md5, and it opens nothing any more.
+
 | what | rule | games | against | if it passes |
 |---|---|---|---|---|
 | 1.79.0, the confirmation | `PREREG.md` (md5 `c3cc35cb763544cfc18e5e781d889727`), `holdout.sh` | finals starting Dec 24 2026 – Jan 4 2027, Eastern | 1.70.12's script (`git show 83a2b52:real-predictor.user.js`) | it stays; a part that fails is taken out |

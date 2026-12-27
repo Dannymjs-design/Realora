@@ -6,9 +6,11 @@
 //             g (Real's live game object then), tb (the two team rows, Real's shape), per (period rows), x (sport extras), kind ('grid'|'score'|'start') }
 // Every state is what the panel would have seen at that moment from Real's own answers, rebuilt from the plays: see RECON.md for each field.
 // Cached as bf/states/<sport>/<id>.json.gz (RECON_V in it; a stale cache is rebuilt). usage: node recon.js <sport> [id|all] [--step=60] [--force]
+// A shut game (held.js) is not rebuilt: { ok: false, shut: true, reason }, never cached — unless --rule=<file> names a written rule that covers it.
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const { bf, outside } = require('./work'); // (WORK/bf — the data stays outside the repository)
+const HELD = require('./held').here();
 const { plineOf } = require('./pline'); // (1.79.0 TA: players' running lines — read only with { pb: true })
 const RECON_V = 11;
 const rdGz = f => { try { return JSON.parse(zlib.gunzipSync(fs.readFileSync(f)).toString('utf8')); } catch { return null; } };
@@ -77,12 +79,14 @@ function statesOf(sport, id, opts = {}) {
   return R;
 }
 function fail(sport, id, reason, extra = {}) { return { v: RECON_V, ok: false, reason, sport, id, ...extra }; }
+/** A shut game's answer, or null: by its id alone, or by its start too. */
+const shutOf = (sport, id, at) => { const w = HELD.no(sport, { id, at }); return w ? fail(sport, id, `shut: ${w}`, { shut: true }) : null; };
 function build(sport, id, step, given, pbOn = false) {
-  const S = SP[sport]; if (!S) return fail(sport, id, 'sport not handled');
+  const S = SP[sport]; if (!S) return fail(sport, id, 'sport not handled'); const no = shutOf(sport, id); if (no) return no;
   const F = given ? given.feed : rdGz(path.join(bf(), 'games', sport, `${id}.feed.json.gz`)), ST = given ? given.stats : rdGz(path.join(bf(), 'games', sport, `${id}.stats.json.gz`));
   if (!F) return fail(sport, id, 'missing: no feed file');
   if (!ST) return fail(sport, id, 'missing: no stats file');
-  const G0 = F.game; if (!G0) return fail(sport, id, 'Real: feed has no game');
+  const G0 = F.game; if (!G0) return fail(sport, id, 'Real: feed has no game'); const no2 = shutOf(sport, id, G0.dateTime); if (no2) return no2;
   const A = G0.awayTeamId, H = G0.homeTeamId, fa = +G0.awayTeamScore, fh = +G0.homeTeamScore;
   const fam = famOf(sport), finTb = ST.gameBoxScore && ST.gameBoxScore.teamBoxScores, finPer = (ST.gameBoxScore && ST.gameBoxScore.periods) || [];
   const stat = {}; for (const k of STATIC_G) if (G0[k] !== undefined) stat[k] = G0[k]; stat.awayTeam = slimTeam(G0.awayTeam); stat.homeTeam = slimTeam(G0.homeTeam);
@@ -419,9 +423,9 @@ function addSums(R, sport) {
 const PB_V = 3; // (bumped with any change of what is put on a pb state here)
 const pbKey = sport => JSON.stringify([PB_V, fKey(sport), BY_SUM[famOf(sport)] || [], REB_TEAM[sport] || 0, require('./pline').MAP[famOf(sport)] || {}, require('./pline').PLINE_V]); // (the pb cache is rebuilt when any of it changes)
 function buildPb(sport, id, step, given) { const R0 = _build(sport, id, step, given, true), want = R0.ok ? Object.fromEntries((BY_SUM[famOf(sport)] || []).map(l => [l, (R0.labels[l] || []).map(x => x[1])])) : null; const R = strict(R0, sport); if (want) R._want = want; if (!R.ok) { R.v = RECON_V_PB; return R; } addSums(R, sport); R.v = RECON_V_PB; R.pbk = pbKey(sport); R.mode = 'strict+pb'; return R; }
-const statesV11 = (sport, id, opts = {}) => { const step = +opts.step || 60, mode = opts.scaled ? 'scaled' : opts.raw ? 'raw' : 'strict', cf = path.join(bf(), 'states', sport, `${id}${mode === 'strict' ? '' : `.${mode}`}.json.gz`); if (!opts.force && !opts.noCache && fs.existsSync(cf)) { const c = rdGz(cf); if (c && c.v === RECON_V && (c.step === step || !c.ok) && (mode !== 'strict' || !c.ok || c.fk === fKey(sport))) return c; } const R = buildMode(sport, id, step, null, mode); if (!opts.noCache) { fs.mkdirSync(path.dirname(cf), { recursive: true }); fs.writeFileSync(cf, zlib.gzipSync(JSON.stringify(R))); } return R; };
+const statesV11 = (sport, id, opts = {}) => { const step = +opts.step || 60, mode = opts.scaled ? 'scaled' : opts.raw ? 'raw' : 'strict', cf = path.join(bf(), 'states', sport, `${id}${mode === 'strict' ? '' : `.${mode}`}.json.gz`); if (!opts.force && !opts.noCache && fs.existsSync(cf)) { const c = rdGz(cf); if (c && c.v === RECON_V && (c.step === step || !c.ok) && (mode !== 'strict' || !c.ok || c.fk === fKey(sport))) return shutOf(sport, id, c.ok ? c.static.dateTime : null) || c; } const R = buildMode(sport, id, step, null, mode); if (!opts.noCache && !R.shut) { fs.mkdirSync(path.dirname(cf), { recursive: true }); fs.writeFileSync(cf, zlib.gzipSync(JSON.stringify(R))); } return R; };
 // (1.79.0 TA) { pb: true } — strict only; its own cache folder (WORK/bf/states12/<sport>/<id>.json.gz), never the version-11 files
-const statesPb = (sport, id, opts = {}) => { if (opts.scaled || opts.raw) throw new Error('recon: { pb: true } is strict only'); const step = +opts.step || 60, cf = path.join(process.env.RECON_CACHE ? outside('RECON_CACHE', process.env.RECON_CACHE) : bf(), 'states12', sport, `${id}.json.gz`); /* (RECON_CACHE: the pb states cached somewhere else than the backfill) */ if (!opts.force && !opts.noCache && fs.existsSync(cf)) { const c = rdGz(cf); if (c && c.v === RECON_V_PB && (c.step === step || !c.ok) && (!c.ok || c.pbk === pbKey(sport))) return c; } const R = buildPb(sport, id, step, null); if (!opts.noCache) { fs.mkdirSync(path.dirname(cf), { recursive: true }); const tmp = `${cf}.${process.pid}.tmp`; fs.writeFileSync(tmp, zlib.gzipSync(JSON.stringify(R))); fs.renameSync(tmp, cf); /* (whole or not at all: another process may read the cache now) */ } return R; };
+const statesPb = (sport, id, opts = {}) => { if (opts.scaled || opts.raw) throw new Error('recon: { pb: true } is strict only'); const step = +opts.step || 60, cf = path.join(process.env.RECON_CACHE ? outside('RECON_CACHE', process.env.RECON_CACHE) : bf(), 'states12', sport, `${id}.json.gz`); /* (RECON_CACHE: the pb states cached somewhere else than the backfill) */ if (!opts.force && !opts.noCache && fs.existsSync(cf)) { const c = rdGz(cf); if (c && c.v === RECON_V_PB && (c.step === step || !c.ok) && (!c.ok || c.pbk === pbKey(sport))) return shutOf(sport, id, c.ok ? c.static.dateTime : null) || c; } const R = buildPb(sport, id, step, null); if (!opts.noCache && !R.shut) { fs.mkdirSync(path.dirname(cf), { recursive: true }); const tmp = `${cf}.${process.pid}.tmp`; fs.writeFileSync(tmp, zlib.gzipSync(JSON.stringify(R))); fs.renameSync(tmp, cf); /* (whole or not at all: another process may read the cache now) */ } return R; };
 module.exports = { RECON_V, RECON_V_PB, REB_TEAM, BY_SUM, teamReb, fromFiles: (sport, id, feed, stats, step = 60, opts = {}) => (opts.pb ? buildPb(sport, id, step, { feed, stats }) : buildMode(sport, id, step, { feed, stats }, opts.scaled ? 'scaled' : opts.raw ? 'raw' : 'strict')), statesOf: (sport, id, opts = {}) => (opts.pb ? statesPb(sport, id, opts) : statesV11(sport, id, opts)), PROXY, FACT, XG_PROXY_K, SP, elapsedOf, clockAt, periodName, BOXDEF };
 const FIT_LABELS = { hoops: ['to', 'stl', 'blk', 'oreb'], nhl: ['sog', 'hits', 'blks', 'tka', 'gva', 'pim'], soccer: ['sot', 'chance', 'ast'], foot: ['yds', 'ruyds', 'pyds', 'pty', 'ptyyds', 'sack', 'int', 'to'] };
 /** The ids a fit may use: a sport's TUNE; a sport with no split on disk (the WNBA's 2026 season: wholly tuning data) all it has. */
@@ -472,7 +476,7 @@ else if (require.main === module) {
   const tot = {};
   for (const sp of sports) {
     let C = []; try { C = JSON.parse(fs.readFileSync(path.join(bf(), 'games', sp, '_chosen.json'), 'utf8')); } catch { continue; }
-    let ids = which === 'all' ? C.filter(g => g.st !== 'offseason').map(g => g.id) : [which];
+    HELD.check(); let ids = (which === 'all' ? HELD.open(sp, C.filter(g => g.st !== 'offseason'), { quiet: !!A.part && !/^0\//.test(A.part), many: true }) : HELD.open(sp, [{ at: (C.find(g => String(g.id) === which) || {}).at, id: which }], { named: true })).map(g => g.id);
     if (A.part) { const [i, n] = A.part.split('/').map(Number); ids = ids.filter((_, k) => k % n === i); } // (--part=i/n: every n-th game from the i-th — --jobs runs n of these side by side)
     const T = { games: ids.length, ok: 0, reasons: {}, states: 0, lab: {} }, t0 = Date.now();
     for (const id of ids) {

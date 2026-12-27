@@ -97,7 +97,7 @@ const part = async f => { try { await f(); } catch (e) { check(`a part stopped: 
     T('28c …his alone: another player has none of it, and back on his page it is there', () => [g == null && String(w.q().sel.id) === '101' && w.q().line === 9.5, [g, w.q().line]]);
     w.act('sxClose'); await open(w, 0);
     T('28d (guard) a card tapped opens on the card\'s own line', () => [w.q().line === 32.5, w.q().line]);
-    T('28e (guard) nothing of it is stored', () => [!Object.keys(w.store).some(k => /sx/i.test(k) && k !== 'sxRecent' && k !== 'exSeen') && !/40\.5/.test(J({ ...w.store, sxRecent: 0 })) /* (1.81.0: but for the one number a recent page was left on, on its own row) */, Object.keys(w.store)]);
+    T('28e (guard) nothing of it is stored', () => [!Object.keys(w.store).some(k => /sx/i.test(k) && k !== 'sxRecent' && k !== 'exSeen' && k !== 'sxOln' /* (1.84.63: tonight's lines of ours) */) && !/40\.5/.test(J({ ...w.store, sxRecent: 0 })) /* (1.81.0: but for the one number a recent page was left on, on its own row) */, Object.keys(w.store)]);
   });
   /* ======== #29 — the next player keeps the page as it was set up: from a page to a page. From the search nothing is carried (1.81.0, the hands-on check: "p+r 2h home" typed for one name stood on the next one's page) */
   await part(async () => {

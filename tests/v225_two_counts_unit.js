@@ -37,6 +37,6 @@ const finals = (W, sp, s) => W.sp[sp].G.filter(g => g.st === 'final' && (g.a ===
     const a = await at(he), b = await at(mate), c = await at(few), says = x => (/(\d+) games?/.exec(`${x.t} ${x.html}`) || [])[1];
     await T('2a a game of 25 seconds is in the chart and not in the estimate: the strip doesn\'t say how many games it is made of beside the chart\'s own count', () => [a.read && a.n === old.length && /Our estimate/.test(a.t) && says(a) === undefined, [a.n, a.t]]);
     await T('2b five games with such a one among them: too few to say, and no "4 games" over five bars', () => [c.read && c.n === 5 && /Too few games to say/.test(c.t) && says(c) === undefined, [c.n, c.t]]);
-    await T('2c (guard) a team-mate with no such game: how many it is made of is still said', () => [b.read && b.n === old.length && /from \d+ games/.test(b.t), [b.n, b.t]]); }
+    await T('2c (guard) a team-mate with no such game: how many it is made of is still said', () => [b.read && b.n === old.length && /from (?:the newest )?\d+ games/.test(b.t) /* (1.84.63: "the newest", where the chart has more) */, [b.n, b.t]]); }
   done();
 })();

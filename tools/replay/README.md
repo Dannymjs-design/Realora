@@ -29,6 +29,30 @@ No tool here holds a key, a sign-in, a personal detail or anything of Kalshi's.
 | `check_pline.js` | (1.79.0) self-check: the rebuilt player lines and summed columns against Real's final box at the end, and against Real's LIVE box at every recorded round (`WORK/snaps`, or `--snaps=`); exits 2 when a column falls under its floor. |
 | `est/` | (1.83.4) the stat explorer's own estimate for every stat and the line of our own, measured on finished games: its own fetch, pack and score, and what came out (`est/README.md`). |
 | `work.js` | where the data is (`WORK`, `BF`) — neither may be the repository or inside it. |
+| `held.js`, `held.json` | (the model remaster) the games kept shut, and the one way to open them: a rule written before the run ("The games kept shut", below). |
+
+## The games kept shut
+A change is proved on games nobody has fitted, chosen or looked with. `held.json` names them — 4,567 of last season's, by id, sport and Eastern day, with what each
+may still judge (`node tools/replay/held.js` prints it) — and every game from Dec 24 2026 on is shut as well. No score, no line and no team stands in it.
+`fetch.js`, `split.js`, `recon.js`, `asof.js`, `run2.js` and `run3.js` ask `held.js` first: a shut game in a list is left out and said, one asked for by its id stops
+the tool (exit 2). By the stretch, not only by the list: any game of the sport that starts inside a shut stretch is shut. A shut game still stands in the past of a
+LATER, open game (`asof.js`): it was known then.
+
+The way in is `--rule=<file>`, written before the run. It covers the games asked for and names the priced script by its md5; else the tool stops:
+```
+Candidate: basketball's lead term md5 <32 hex digits>
+Base: the main it is built on md5 <32 hex digits>
+Games: nba 2026-01-01..2026-04-12
+Question: team numbers in play
+```
+```
+node tools/replay/held.js nba 2026-02-03                              # is that day shut?
+node tools/replay/held.js --rule=RULE.md --file=cand.js               # what it opens, whether it names the script, what those games may judge on its question
+node tools/replay/run3.js --sport=nba --set=hold --rule=RULE.md --file=cand.js …   # the base is run by the same paper: its Base line
+```
+The frozen rules of `pending/` are known by their own md5 and open their own windows (`--rule=tools/replay/pending/p2_RULE.md`); where a rule's scripts are only
+known on the day (`4a_RULE.md`), a short paper of the day says `Rule: 4a_RULE.md` in place of `Games:`. Each game answers a question once: the line of a scoring goes into
+`docs/HISTORY.md`, and from then on that question is spent for that sport.
 
 ## A run, start to end
 ```
@@ -69,7 +93,7 @@ node tools/replay/split.js --all-hold --from=<first day>                        
 node tools/replay/recon.js all all --pb --jobs=3
 node tools/replay/check_leak.js 40 && node tools/replay/check_pline.js end --set=hold --n=9999
 ```
-(`BF` stays set for the runners too.) The days are Eastern days, as Real's lists are.
+(`BF` stays set for the runners too.) The days are Eastern days, as Real's lists are. From Dec 24 2026 on every one of these lines takes `--rule=<file>` too.
 
 `--priorFrom` gives both arms the same prior and `--lines` the same O/U line; drop them to measure a candidate's own prior. `--limit=N`
 prices the first N games; `--jobs=N` splits them over processes (results identical for any N). `--patch=` reads text patches from
