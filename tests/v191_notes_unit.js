@@ -117,7 +117,7 @@ const run0 = run, STUB = { dnState: () => ({ N: [], P: [], R: {}, E: {}, lk: {} 
   }
 
   console.log('— nothing else is touched');
-  { const i0 = SRC.indexOf("/* 1.84.13 — the day's recommended picks"), i1 = SRC.indexOf('/* 1.58 — my bets. The panel knew what it showed'), B = i0 > 0 ? SRC.slice(i0, i1).replace(/\/\*[^]*?\*\//g, '') : '', rest = SRC.slice(0, i0) + SRC.slice(i1);
+  { const i0 = SRC.indexOf("/* 1.84.13 — the day's recommended picks"), i2 = SRC.indexOf('/* 1.84.57 — our numbers from before a game, kept'), i1 = i2 > 0 ? i2 : SRC.indexOf('/* 1.58 — my bets. The panel knew what it showed') /* (1.84.57: the numbers kept from before a game stand between the two) */, B = i0 > 0 ? SRC.slice(i0, i1).replace(/\/\*[^]*?\*\//g, '') : '', rest = SRC.slice(0, i0) + SRC.slice(i1);
     await check('9a no call to Claude, no learner, no grading, one storage key, and Real only through its own reader', () => [B.length > 5000 && !/askClaude|claudeJson|updateLearn|gradeOne|calibrate|GM_setValue|GM_xmlhttpRequest|\bfetch\(|unsafeWindow/.test(B) && (B.match(/gsOk\(|\bgs\(/g) || []).length === 1 && !/hm:dn/.test(rest), B.match(/gsOk\(|\bgs\(/g)]);
     await check('9b outside its block it is named in few places: the ⚙ box and its turn, the main screen\'s part, the record, the problem report', () => { const n = rest.split('\n').filter(l => /\bdn[A-Z]\w+\(|\bdnHtml\b|\bDN_[A-Z]+/.test(l)).length; return [n >= 4 && n <= 7, n]; });
   }
