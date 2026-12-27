@@ -4,6 +4,7 @@
 // reading's combo, Build from this, New combo, Remove, Copy legs) — kept in sgp:{sport}:{id}, a second tab sees it —, the in-game
 // words (asOf, "Live: w of n in", the leg to watch with its line and gauge) and the settled lines, and seven tabs on one row.
 //   node tests/v132_sgp_panel_unit.js
+require('./_script').always.noCnt = 1; // (1.84.62: the panel's own counted lines at their older chances, tests/_cnt.js — the spreads are tests/v237_spread_unit.js's; what this file checks is something else)
 const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n1790'), load = nrLoad(load17); // (1.79.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1790.js)
 
 const T = 60;

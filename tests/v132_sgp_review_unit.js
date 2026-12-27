@@ -14,6 +14,7 @@
 // 11. a pitcher's Runs Allowed moves with the other side's runs, not his own side's.
 //   node tests/v132_sgp_review_unit.js
 const fs = require('fs'), path = require('path');
+require('./_script').always.noCnt = 1; // (1.84.62: the panel's own counted lines at their older chances, tests/_cnt.js — the spreads are tests/v237_spread_unit.js's; what this file checks is something else)
 const { load, check, done } = require('./_script');
 
 const T = 60;

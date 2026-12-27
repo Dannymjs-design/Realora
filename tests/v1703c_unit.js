@@ -20,6 +20,7 @@
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
+require('./_script').always.noCnt = 1; // (1.84.62: a side's counts at their measured spread are tests/v237_spread_unit.js's; here what is compared with 1.70.2 is everything else)
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git'); // (its second review: 7d compares genLines with 1.70.2 on main)
 const FILE = process.env.RP_FILE || undefined;
