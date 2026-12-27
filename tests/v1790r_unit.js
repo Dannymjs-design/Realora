@@ -22,6 +22,7 @@
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
+require('./_script').always.noLead = 1; // (1.84.59: an NBA lead's own give-back and the 4th quarter's share are tests/v234_lead_back_unit.js's; here an NBA game stands for any)
 const { gitShow, noHistory } = require('./_git');
 const { NV } = require('./_n1790');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js');

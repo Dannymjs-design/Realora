@@ -4,6 +4,7 @@
 // 1.28's script priced it (p, words, numbers, scoreDecided, the Projections tab), compared with that script itself when git has it.
 //   node tests/v129_track_unit.js            (RP_FILE=<another copy of the script> runs it against that copy)
 const path = require('path');
+require('./_script').always.noLead = 1; // (1.84.59: an NBA lead's own give-back and the 4th quarter's share taken out — they are tests/v234_lead_back_unit.js's; what this file checks is something else)
 const { load, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git'); // (1.70.0: a commit this checkout lacks fails in a shallow clone — tests/_git.js)
 const { n135 } = require('./_n135'); // (1.35's colours left out — see tests/_n135.js)

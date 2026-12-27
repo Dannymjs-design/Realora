@@ -11,6 +11,7 @@
 //   node tests/v18453_last_ten_unit.js   (RP_FILE=<another copy>; RP_BASE=<the script to compare with> in place of 1.84.52, as it went out)
 'use strict';
 process.env.TZ = 'America/New_York';
+require('./_script').always.noLead = 1; // (1.84.59: an NBA lead's own give-back and the 4th quarter's share are tests/v234_lead_back_unit.js's, and what they do to a request in play tests/v234_lead_payload_unit.js's)
 const fs = require('fs'), path = require('path'), Module = require('module'), { load } = require('./_script'), { gitShow, noHistory } = require('./_git'), X = require('./_sx179'), { T, check, done, SRC, words, J, FX } = X, MAIN = 'd3b430e', MARKS = ['hit_ten', 'alt_hit_ten', 'ten_venue', 'ten_at'];
 // v224's game: two invented sides, every read answered there; here with other nights off, and in another league
 const made = sp => { const file = path.join(__dirname, 'v224_told_games_unit.js'), full = fs.readFileSync(file, 'utf8'), m = new Module(file, module); m.filename = file; m.paths = module.paths; m._compile(full.slice(0, full.indexOf('(async () => {')).replace(/nba/g, sp) + '\nmodule.exports = { world, roster, SAT, GL, A, H, SEA, GID, NEW, game, real, stats, playerRow, feedOf, of, isLast, minsOf, pts, nm, mine: t => of(t).filter(g => !isLast(g)).reverse() };', file); return m.exports; };

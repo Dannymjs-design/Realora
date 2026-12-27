@@ -20,8 +20,9 @@ const ccFlat = b => {
   Object.defineProperty(b, '__cc', { value: cc, enumerable: false });
   return b;
 };
+const always = {}; // (always.noLead = 1 at a file's top: every script it loads has the NBA's lead and its 4th quarter as before 1.84.59 — for a file whose NBA game in play is there for something else)
 function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON object a stand-in Claude answers with (for tests of the two-step ask)
-  const src = (opts.noFb ? require('./_fbc').noFb : x => x)((opts.noSoc ? require('./_soc').noSoc : x => x)(opts.src || fs.readFileSync(opts.file || FILE, 'utf8'))); // (opts.noFb: football's own clock taken out, tests/_fbc.js; opts.noSoc: soccer's own clock taken out — tests/_soc.js —, for a test that is about something else and whose soccer game was made with the older numbers)
+  const src = (opts.noLead || always.noLead ? require('./_lead').noLead : x => x)((opts.noFb ? require('./_fbc').noFb : x => x)((opts.noSoc ? require('./_soc').noSoc : x => x)(opts.src || fs.readFileSync(opts.file || FILE, 'utf8')))); // (opts.noFb: football's own clock taken out, tests/_fbc.js; opts.noSoc: soccer's own clock taken out — tests/_soc.js —, for a test that is about something else and whose soccer game was made with the older numbers; opts.noLead: the NBA's lead and its 4th quarter as before, tests/_lead.js)
   // // (opts.file: another copy of the script — e.g. an older version, to compare a reading's text before and after a change; 1.28 opts.src: its text, e.g. from git show)
   const start = src.indexOf('(function () {'), end = src.lastIndexOf('})();');
   if (start < 0 || end < 0) throw new Error('the script is not shaped the way this loader expects');
@@ -70,4 +71,4 @@ function check(what, ok, got) {
 /** Prints the tally and makes the process fail when anything was wrong. */
 function done() { finished = true; console.log(`${checks} checks, ${wrong} wrong`); if (wrong) process.exitCode = 1; const t = setTimeout(() => process.exit(), 3000); if (t.unref) t.unref(); /* (1.84.10: a test that hands the script its own timers was kept alive for five minutes by the script's longest one: 310 s for v17010d_unit, 2 s of them its own) */ }
 
-module.exports = { ccFlat, load, check, done, hasName };
+module.exports = { always, ccFlat, load, check, done, hasName };

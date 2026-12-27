@@ -6,6 +6,7 @@
 //   [3] bookTick's gate: the game on screen in play, a total waiting on screen, the panel open, the tab in front; 3 minutes apart
 // The fixtures are made up.   Run: node tests/v161_unit.js   (V161_FILE = an older copy runs it on one)
 'use strict';
+require('./_script').always.noLead = 1; // (1.84.59: an NBA lead's own give-back and the 4th quarter's share taken out — they are tests/v234_lead_back_unit.js's; what this file checks is something else)
 const { load: load0 } = require('./_script');
 const FILE = process.env.V161_FILE || undefined;
 const L = (names, store = {}, o = {}) => load0(names, store, { file: FILE, ...o });

@@ -11,6 +11,7 @@
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
+require('./_script').always.noLead = 1; // (1.84.59: an NBA lead's own give-back and the 4th quarter's share taken out — they are tests/v234_lead_back_unit.js's; what this file checks is something else)
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
 const FILE = process.env.RP_FILE || undefined;

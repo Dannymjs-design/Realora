@@ -9,6 +9,7 @@
 //   [8] nothing of it goes anywhere: no request, nothing in the problem log, nothing in Claude's words
 // The games are made up.   Run: node tests/v214_wait_unit.js   (RP_FILE = another copy of the script: 1.84.21's is wrong on most)
 'use strict';
+require('./_script').always.noLead = 1; // (1.84.59: an NBA lead's own give-back and the 4th quarter's share are tests/v234_lead_back_unit.js's, and what they do to a request in play tests/v234_lead_payload_unit.js's)
 const fs = require('fs'), path = require('path'), { load } = require('./_script');
 const FILE = process.env.RP_FILE || undefined, SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 let n = 0, bad = 0;
