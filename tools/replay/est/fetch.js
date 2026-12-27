@@ -11,6 +11,7 @@ const opt = (k, d) => { const a = process.argv.find(x => x.startsWith(`--${k}=`)
 const [sp, from, to, n] = process.argv.slice(2).filter(x => !x.startsWith('--')), day = d => d.toISOString().slice(0, 10), noon = x => new Date(`${x}T12:00:00Z`);
 if (!/^\w+$/.test(sp || '') || ![from, to].every(x => /^\d{4}-\d\d-\d\d$/.test(x || '')) || !(+n >= 1)) { console.error('fetch.js <sport> <from YYYY-MM-DD> <to YYYY-MM-DD> <days a read>'); process.exit(2); }
 if (to >= day(new Date(Date.now() - 6 * 36e5))) { console.error('only days that are over: a game still on is no finished one'); process.exit(2); }
+const HELD = require('../held').here().check(); for (let d = noon(from); d <= noon(to); d = new Date(+d + 864e5)) { const w = HELD.no(sp, { day: day(d) }); if (w) { console.error(`fetch.js: ${sp} ${day(d)}: ${w}`); process.exit(2); } } // (days whose games are kept shut)
 const list = []; for (let d = noon(from); d <= noon(to);) { const e = new Date(Math.min(+noon(to), +d + (n - 1) * 864e5)); list.push(`/explore/sport/${sp}/playerboxscores/top?viewFrame=custom&viewFrameInfo=${encodeURIComponent(JSON.stringify({ beforeDate: day(e), afterDate: day(d) }))}&limit=3000`); d = new Date(+e + 864e5); }
 const kept = new Set(fs.existsSync(IX) ? fs.readFileSync(IX, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(x => x.st === 200).map(x => x.p) : []), ask = list.filter(p => !kept.has(p));
 console.log(`${ask.length} to read, ${list.length - ask.length} kept`); if (DRY) { for (const p of ask) console.log(decodeURIComponent(p)); process.exit(0); }

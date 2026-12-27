@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.62
+// @version      1.84.63
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -28225,31 +28225,19 @@ Answer with the JSON object described by the response format.`;
   /** "won" / "lost" / "push (stake back)" for a settled pick. */
   const doneWord = d => (d === 'won' ? 'won' : d === 'lost' ? 'lost' : d === 'push' ? 'push (stake back)' : d === 'void' ? 'void' : '');
   const toneClass = tone => (tone === 'won' || tone === 'ok' ? 't-ok' : tone === 'mid' ? 't-mid' : 't-bad');
-  /* 1.68.0 (h) — the live panel, for every sport: ten things the watching agents asked for while they followed games (the user, Dec 17
-   * 2026: "see if u can do the leftover ideas"). Display only unless said: no request of its own (what is drawn comes from what the panel
-   * reads anyway — Real's store, the box, the clock read, the readings), no Claude call, nothing new to Claude, the review, the learners,
-   * the calibration, Edge, the problem log or the watch log; never a price. Tab memory only: nothing stored.
-   *  (1) the Total tile's head: the projected total over the last 10 game minutes as a small line beside "↗ running hot" (trdSpkOf /
-   *      trdSpkJoin — the trend's own looks, trdMem, the newest reading's);
-   *  (2) the Winner tile (the NHL): Real's momentum line over the last 20 minutes as a small line (moSpkHtml — pushMem's, from /stats);
-   *  (3) the LIVE line: the period's last three of Real's notices with their game time — "Q4 2:14 Timeout TEX · 1:58 Review · 1:30 Foul
-   *      on J. Doe" (stlSee — stopSee's own signs, Real's store and its /light only, never Kalshi's or an outside scoreboard's —, stlHtml);
-   *  (4) a line you watch (◎) crossing your bar either way, or its main risk jumping: a desktop alert (wxTick — ⚙ "Desktop alerts" on,
-   *      only while you are away, each once: alertSend);
-   *  (5) right after a goal, a score or a run (the event sports — BOX_EVENT), a chip on the scoring side's prop cards that the score can
-   *      move: Real's box credits the scorer a moment later (scdSee in boxSoon, scdChipHtml) — so a prop not credited yet is never read
-   *      as a miss;
-   *  (6) the trend warning (1.66.0 b) on the Live board's prop lines (the panel's own 40 and Claude's) and on a ★ line kept on an older
-   *      reading (trdOwn: its own record, keyed with its reading — never the newest reading's number);
-   *  (7) in play, the pre-game reading's four game scripts priced now by the newest reading as the tiles price a line, and the picks
-   *      that lean on them (osLiveHtml, osStripHtml's place: 1.60's strip says nothing in play, its numbers being the game's before the
-   *      start — osStale);
-   *  (8) a part's total asked as a yes / no ("Over 1.5 goals in the 1st period?" · No) named as its line — Under 1.5 — on the Total tile
-   *      in play and in "Wait for the drop", which now names the line it reaches 85% at (ynSaid, ynPartTotHtml; scalpTarget);
-   *  (10) the Winner tile's overtime / extra innings chance now in football and baseball, the tracker's own "Game goes to overtime" /
-   *      "Extra innings" question as a card prices it (xtWinHtml — basketball's is the Spread tile's, otcHtml; the NHL's hkOtHtml).
-   * (9: the Live board in the pinned view — 1.28's "not in the pinned view" was the board across games, which 1.43 found there; the
-   *  Live board shows in it whenever the last game you opened is in play: nothing to build.) */
+  /* 1.68.0 (h) — the live panel, for every sport (docs/HISTORY.md, 1.68.0 (h), has each in full). Display only unless said: no request of
+   * its own, no Claude call, nothing new to Claude, the review, the learners, the calibration, Edge, the problem log or the watch log; never
+   * a price. Tab memory only.
+   *  (1) the Total tile's head: the projected total over the last 10 game minutes as a small line (trdSpkOf / trdSpkJoin, from trdMem);
+   *  (2) the NHL's Winner tile: Real's momentum over the last 20 minutes (moSpkHtml, from pushMem);
+   *  (3) the LIVE line: the period's last three of Real's notices (stlSee / stlHtml — never Kalshi's or an outside scoreboard's);
+   *  (4) a line you watch (◎) crossing your bar either way, or its main risk jumping: a desktop alert (wxTick, by alertSend's rules);
+   *  (5) right after a score in the event sports, a chip on the scoring side's prop cards: Real's box credits the scorer a moment later
+   *      (scdSee in boxSoon, scdChipHtml);
+   *  (6) the trend warning on the Live board's prop lines and on a ★ line kept on an older reading (trdOwn: that reading's own record);
+   *  (7) in play, the pre-game scripts priced now by the newest reading, and the picks that lean on them (osLiveHtml);
+   *  (8) a part's total asked as a yes / no named as its line on the Total tile and in "Wait for the drop" (ynSaid, ynPartTotHtml);
+   *  (10) the Winner tile's overtime / extra innings chance now in football and baseball (xtWinHtml). */
   /** A small line of points [[x, y]…] as inline SVG: x across [x0, x1], y between lo and hi; `mid`: a y drawn as a dashed line (the
    *  momentum's even); its last point marked. '' with under 2 points. */
   function spkSvg(pts, o = {}) {
@@ -49289,11 +49277,11 @@ Answer with the JSON object described by the response format.`;
     const e = sxEst(sel, { ...q, line: null, old: 1 }); if (!e || e.v == null || e.yn) return null; const v = numOk(e.v0) ? e.v0 : e.v, s = sxPjSt(sel, q || {}).s, x0 = Math.floor(v + 1e-6), at = l => { const z = sxEst(sel, { ...q, line: l, old: 1 }, 1); return z && z.p != null ? Math.abs(z.p - 0.5) : 1; }, x = x0 + (Math.abs(v - x0) < 1e-6 && v >= 1 && s.kind !== 'spread' && at(x0 - 0.5) < at(x0 + 0.5) ? -0.5 : 0.5); /* (a whole number lies as near to one as to the other: the evener) */ return { line: s.kind === 'spread' ? -x : s.sgn || v < 0 ? x : Math.max(0.5, x), own: 1 };
   }
   /* (1.84.23) One line of ours for a player's number, whoever says it first: a row of the main screen (made of the games it holds) and the player's page (last season's list in it too) gave two, 48.5 and 58.5. On 2,000 finished numbers of players with both lists here neither
-   * was nearer or split the games more evenly. So the first one said stands in this tab, on the row, on the page and in its chip, until a game of the player's that was not here when it was said. A row's counts once the main screen has the games it wants; tab memory, no read. */
-  const SX_OLN = new Map();
+   * was nearer or split the games more evenly. So the first one said stands in this tab, on the row, on the page and in its chip, until a game of the player's that was not here when it was said. A row's counts once the main screen has the games it wants; no read. */
+  const SX_OLN = new Map(); let sxOlD = '', sxOlW = 0;
   const sxOlT = (sp, id) => { let t = 0; try { const y = sxSeaOf(sp), L = y ? sxMem.get(sxPathLog(sp, id, y)) : null, B = HM_BULK[sp] ? HM.B.get(sp) : HM.C.get(sp); t = Math.max(+((L && L.v && L.v.g && L.v.g.find(g => !(g.was && g.was.dnp != null ? g.was.dnp : g.dnp) && !g.ns && !g.sec)) || {}).t || 0, B && B.byP && B.byP.has(String(id)) ? +(hmPlays(sp, String(id))[0] || {}).t || 0 : 0); } catch { t = 0; } return t; };
-  function sxOlGet(sp, id, key) { const k = `${sp}|${id}|${key}`, e = SX_OLN.get(k); if (!e) return null; if (sxOlT(sp, id) > e.t) { SX_OLN.delete(k); return null; } return e.v; }
-  function sxOlPut(sp, id, key, v) { if (!numOk(v) || sxOlGet(sp, id, key) != null) return false; SX_OLN.set(`${sp}|${id}|${key}`, { v: +v, t: sxOlT(sp, id) }); while (SX_OLN.size > 4000) SX_OLN.delete(SX_OLN.keys().next().value); return true; }
+  function sxOlGet(sp, id, key) { sxOlLoad(); const k = `${sp}|${id}|${key}`, e = SX_OLN.get(k); if (!e) return null; if (sxOlT(sp, id) > e.t) { SX_OLN.delete(k); return null; } return e.v; }
+  function sxOlPut(sp, id, key, v) { if (!numOk(v) || sxOlGet(sp, id, key) != null) return false; SX_OLN.set(`${sp}|${id}|${key}`, { v: +v, t: sxOlT(sp, id) }); while (SX_OLN.size > 4000) SX_OLN.delete(SX_OLN.keys().next().value); sxOlW ||= setTimeout(sxOlSave, 2000); return true; }
   const sxOlOf = (sel, q) => (sel && sel.k !== 't' && (q.part || 'full') === 'full' && (!q.cw || q.cw === 'full') ? sxOlGet(sel.sp, sel.id, q.stat) : null);
   /** Real's own line of tonight for this very number, where the main screen has read it (a whole game's, before the start) → number | null. It reads nothing. */
   function sxRealLn(sel, q) {
@@ -49353,6 +49341,9 @@ Answer with the JSON object described by the response format.`;
     return false;
   }
   /* ---- 1.83.4 — the stat explorer: an estimate for every number (end) */
+  /** (1.84.63) Tonight's lines of ours as first said (SX_OLN) stand in this browser: a page loaded again worked them out anew, with who is out not read yet, and said another line. */
+  function sxOlLoad() { const d = hmDay(); if (sxOlD === d) return; sxOlD = d; const v = gv('sxOln', null); if (isRec(v) && v.d === d && isRec(v.m)) for (const [k, e] of Object.entries(v.m)) if (!SX_OLN.has(k) && Array.isArray(e) && numOk(e[0])) SX_OLN.set(k, { v: +e[0], t: +e[1] || 0 }); }
+  function sxOlSave() { sxOlW = 0; const d = hmDay(), v = gv('sxOln', null), m = isRec(v) && v.d === d && isRec(v.m) ? v.m : {}; let n = Object.keys(m).length; for (const [k, e] of SX_OLN) if (typeof e.v === 'number' && (m[k] ? e.t > m[k][1] : n++ < 2000)) m[k] = [e.v, e.t]; try { gs('sxOln', { d, m }); } catch { /* this tab's own */ } }
   /* ---- 1.71.0 — the stat explorer: engine (end) */
   /* 1.81.0 — the main screen ("Tonight"): engine.
    * The owner, Dec 23 2026: a main screen "that shows everything", and of its first drawing: "I usually dont look at lines that have high streaks cause i feel like they are bait … Anything in general like that unless i filter it like that … The rest
@@ -49365,7 +49356,7 @@ Answer with the JSON object described by the response format.`;
    * storage runs over: storeTrimGen), names (hm:n), the lines of the last nights as they stood before the start (hm:l), the picked combos (hm:c) and a tally of whether long runs hold (hm:t, counts only).
    * What it never does: no projection, reading, prompt, learner, grading or tracker reads any of it (tests/v180_home_guard_unit.js, v171_sx_guard_unit.js), and only his tap on "Ask Claude" sends anything (hmAsk: names, lines and the counted facts). */
   const HM_BULK = { nba: [4, 45, 8], wnba: [6, 60, 8], nhl: [2, 45, 14], soccer: [2, 60, 14], nfl: [7, 84, 14], mlb: [2, 24, 10] }; // sport → [the first window's days, how many days back at most, how many windows an evening reads unasked]
-  const HM_CAP = 1.3e6, HM_CAP_SP = 480e3, HM_LIM = 1000, HM_LIST_MS = 10 * 60e3, HM_LIVE_MS = 3 * 60e3, HM_LIST_GO = 60e3, HM_BOX_GO = 2 * 60e3, HM_BOX_N = 4, HM_LINE_MS = 45 * 60e3, HM_NOTE_MS = 30 * 60e3, HM_SOON = 6, HM_NIGHTS = 10, HM_RETRY = 60e3; // (HM_SOON: the games whose lines are read unasked, soonest first; the rest as he scrolls to them or taps)
+  const HM_CAP = 2.4e6, HM_CAP_SP = 480e3, HM_CAP_SOC = 1.25e6 /* (1.84.63: ten games of a soccer side are two months of every league's, and the names of three thousand players: in 480 KB it stood at three games a player for good) */, HM_LIM = 2000, HM_CUTS = 6, HM_LIST_MS = 10 * 60e3, HM_LIVE_MS = 3 * 60e3, HM_LIST_GO = 60e3, HM_BOX_GO = 2 * 60e3, HM_BOX_N = 4, HM_LINE_MS = 45 * 60e3, HM_NOTE_MS = 30 * 60e3, HM_SOON = 6, HM_NIGHTS = 10, HM_RETRY = 60e3; // (HM_SOON: the games whose lines are read unasked, soonest first; the rest as he scrolls to them or taps)
   const HM_NOPL = /^(?:wnba|ncaaw|ncaabb|tennis|golf|ufc)$/, HM_TAPPL = /^(?:ncaam|ncaaf)$/; // (Real lists no player lines for the first; for college nobody has seen them yet: asked only for a game he taps)
   const HM = { L: new Map(), E: new Map(), B: new Map(), O: new Map(), N: new Map(), X: new Map(), W: new Map(), C: new Map(), fly: new Map(), err: new Map(), want: new Set(), ctl: null, stop: '', open: false, ver: 0, at: 0, lnBad: 0, lnOk: false, deep: false, set: new Set(), sent: new Map(), dr: new Map(), rd: { at: 0, n: 0 }, fin: new Map(), o: 0, lv: 0, mt: new Map(), mv: 0, R: new Map(), rv: new Map(), rp: new Set(), rq: 0, ra: { d: '', a: {} }, dw: new Set(), re: new Set() /* (1.84.47: the sides' own lists, hmRo…) */, Z: new Map(), zp: new Set(), zl: new Map(), zq: new Set(), za: { d: '', n: 0 }, dp: new Set() /* (1.84.47: the games of nothing at all, hmZ…) */ }; // tab memory: day lists, the matches after midnight (hmPutL), box rows by sport, lines, notes, live boxes, windows, college games, what is on its way, what failed, what he asked for, when each was last asked, the games in play or over whose rows the page draws (1: a line he saved or a leg of the combo), the boxes asked in this minute, how often a final box was asked for that said nothing; (1.83.4) the day on screen (0 tonight, 1 tomorrow, 2 the day after), how many lists have landed, how often a table was asked for in vain tonight, and how many tables have landed
   const hmEach = (a, f) => { for (const x of Array.isArray(a) ? a : []) if (x && typeof x === 'object') f(x); };
@@ -49591,7 +49582,7 @@ Answer with the JSON object described by the response format.`;
   /** The next window of days to read of a sport, or null: yesterday (with the days before it that were read too early to hold Real's corrections), then further back until every side of tonight has ten games; four windows with no game in them (a break in the season) end it. On the way back a day is asked again: one Real didn't give whole, once on each later
    *  evening while a side is short of its ten — nothing behind it can be counted, so till it comes the sport goes on by his tap, a game at a time (s.tap) —; a side's short box, once, the next evening; an empty answer in mid-season, once, at the next opening; a day with a game still on when it was read, once, at the first opening three hours later (so the same evening). An answer that came back cut is asked again at half the length (hmLand: s.cut). goal: 0 a quiet day; below it yesterday alone. */
   function hmWin(sp, goal = 10, o = HM.o) {
-    const C = HM_BULK[sp]; if (!C) return null; const T = hmDay(), E = hmIxS(hmIx(), sp), D = E.d, s = HM.W.get(sp) || { w: C[0], n: Array.isArray(E.w) && E.w[0] === T ? +E.w[1] || 0 : 0, none: 0, cut: null, tap: false, cap: C[2] }; HM.W.set(sp, s); if (s.tap || s.n >= s.cap || (goal > 10 && s.n < 3)) return null; if (s.cut) return s.cut; // (goal > 10: deeper than ten games only on an evening that has been reading backwards anyway — the next one reads yesterday alone)
+    const C = HM_BULK[sp]; if (!C) return null; const T = hmDay(), E = hmIxS(hmIx(), sp), D = E.d, s = HM.W.get(sp) || { w: C[0], n: Array.isArray(E.w) && E.w[0] === T ? +E.w[1] || 0 : 0, q: Array.isArray(E.w) && E.w[0] === T ? +E.w[2] || 0 : 0, none: 0, cut: null, tap: false, cap: C[2] }; HM.W.set(sp, s); if (s.tap || s.n >= s.cap || (goal > 10 && s.n < 3)) return null; if (s.cut) return s.cut; // (goal > 10: deeper than ten games only on an evening that has been reading backwards anyway — the next one reads yesterday alone)
     const on = d => (D[d] ? hmDay(0, +D[d][0]) : ''), held = d => !!D[d] && on(d) > d, bad = d => !!D[d] && +D[d][1] < 0, firm = d => !!D[d] && on(d) >= hmAdd(d, 2), lo = hmAdd(T, -C[1]), y = hmAdd(T, -1), again = d => held(d) && (bad(d) ? on(d) < T : hmOwe(D, d) && (D[d][5] ? HM.at - D[d][0] > 3 * 3600e3 : D[d][3] ? on(d) < T : +D[d][0] < HM.at)), span = (f, to) => hmSpan(sp, f, to, held, s);
     if (!held(y)) { let f = y, n = 1; while (n < s.w && f > lo && !firm(hmAdd(f, -1)) && !bad(hmAdd(f, -1))) { f = hmAdd(f, -1); n++; } return span(f, y); } if (goal < 0) return again(y) ? span(y, y) : null; // (a day Real didn't give whole is asked on its own, not with yesterday)
     let to = y; while (to >= lo && held(to) && !bad(to) && !again(to)) to = hmAdd(to, -1); if (to < lo) return null; const b = bad(to), re = again(to); if (b && !re) { if (!hmEnough(sp, 10, o)) s.tap = true; return null; } if (b && hmEnough(sp, goal, o)) return null; let f = to, n = 1;
@@ -49616,19 +49607,19 @@ Answer with the JSON object described by the response format.`;
   const hmByTap = sp => HM_COL.test(sp) || !!(HM.W.get(sp) || {}).tap;
   /** A window's answer: kept by day, or thrown away — cut at the limit (halved and asked again), or not everybody's rows. */
   function hmLand(sp, w, j, now = Date.now()) {
-    const s = HM.W.get(sp), rows = j && Array.isArray(j.playerBoxScores) ? j.playerBoxScores : null; if (!rows) return false; const len = Math.round((Date.parse(w.to) - Date.parse(w.from)) / 864e5) + 1, hoops = HOOPS.has(sp); s.n++; s.cut = null;
-    if (rows.length >= HM_LIM) { // (cut: the newest half of it next, the rest of its days are simply not held yet)
+    const s = HM.W.get(sp), rows = j && Array.isArray(j.playerBoxScores) ? j.playerBoxScores : null; if (!rows) return false; const len = Math.round((Date.parse(w.to) - Date.parse(w.from)) / 864e5) + 1, hoops = HOOPS.has(sp), cut = rows.length >= HM_LIM || (rows.length > 0 && rows.length % 1000 === 0); /* (1.84.63: asked for 2,000, Real has given 1,000 flat where there were more) */ if (!cut || (s.q = (s.q || 0) + 1) > HM_CUTS) s.n++; /* (1.84.63: an answer thrown away is none of the evening's windows: soccer had spent 8 of its 14 so and ended with one game a player. Six an evening, those after them count) */ s.cut = null;
+    if (cut) { // (cut: the newest half of it next, the rest of its days are simply not held yet)
       if (sp === 'nfl') { const su = hmAdd(w.to, -hmDow(w.to)); if (su > w.from && su < w.to) { s.half = true; s.cut = { from: su, to: w.to }; } else hmMark(sp, [w.to], {}, now, -1); } else if (len > (hoops ? 2 : 1)) { s.w = Math.max(hoops ? 2 : 1, len >> 1); s.cut = { from: hmAdd(w.to, 1 - s.w), to: w.to }; } else hmMark(sp, [w.to], {}, now, -1); return true;
     }
     const K = hmPack(rows, sp); if ((len === 1 && hoops && rows.length <= 10) || K.bad > K.all / 3) { hmMark(sp, hmSpanDays(w), {}, now, -1); return true; } // (a list of the best few, not of everybody)
-    const re = !rows.length && (D => hmSpanDays(w).every(d => D[d]))(hmIxS(hmIx(), sp).d); /* (empty, and asked before: no new stretch of the break) */ if (!re) s.none = rows.length ? 0 : s.none + 1; if (sp !== 'nfl' && !re) s.w = rows.length ? Math.max(2, Math.min(7, Math.floor(780 * len / rows.length))) : Math.min(7, s.w * 2); // (nothing in it, a break in the season: longer steps back through it)
+    const re = !rows.length && (D => hmSpanDays(w).every(d => D[d]))(hmIxS(hmIx(), sp).d); /* (empty, and asked before: no new stretch of the break) */ if (!re) s.none = rows.length ? 0 : s.none + 1; if (sp !== 'nfl' && !re) s.w = rows.length ? Math.max(2, Math.min(sp === 'soccer' ? 3 : 7 /* (1.84.63: a week without its weekend says nothing of the weekend) */, Math.floor(780 * len / rows.length))) : Math.min(7, s.w * 2); // (nothing in it, a break in the season: longer steps back through it)
     try { sxFpPut(rows, K.d, sp, now); } catch { /* the page of the search without this day */ } hmMark(sp, hmSpanDays(w), K.d, now, 0, K.b, K.on); { let z = 0; for (const [gid, e] of K.z) if (hmZIn(hmZ(sp), gid, e)) z++; if (z) hmZKeep(sp); } const B = HM.B.get(sp) || hmLoad(sp); for (const day of hmSpanDays(w)) if (K.d[day]) hmTake(B, day, K.d[day], sp); hmNames(B, K.P, K.T); hmNamePut(sp, B); { const e = hmIxS(hmIx(), sp); for (const day of hmSpanDays(w)) if (!e.d[day]) B.days.add(day); /* (storage refused it: held in this tab) */ B.sig = hmSig(e); hmSolid(B, e.d); } hmSettle(sp); return true;
   }
   const hmSpanDays = w => { const L = []; for (let d = w.from; d <= w.to && L.length < 32; d = hmAdd(d, 1)) L.push(d); return L; };
   /** The days of a window written: a day's games under its own key, the index last (a day without games is one short line of the index). The index is read again right before: another tab may have added days. An answer that is bad or empty never takes away a day that has games; a short box, a game still on or an empty answer is owed one more look (hmOwe). */
   function hmMark(sp, days, d, now, bad, thin = {}, on = {}) {
     const size = {}; for (const day of days) { const D = d[day]; if (!D) { size[day] = 0; continue; } const k = hmKey.d(sp, day); try { gs(k, D); size[day] = sendLen(k, `o${JSON.stringify(D)}`); } catch { size[day] = -1; } }
-    const ix = hmIx(), e = hmIxS(ix, sp), any = days.some(x => d[x] || thin[x] || on[x]); e.u = now; e.w = [hmDay(), (HM.W.get(sp) || {}).n || 1]; for (const day of days) if (size[day] >= 0) { const was = e.d[day], owe = bad < 0 ? 0 : on[day] ? (was && was[5] ? 2 : 1) : any && !thin[day] ? 0 : was && was[4] && !was[5] && !!was[3] === !!thin[day] ? 2 : 1; if (was && !d[day] && +was[1] > 0) { if (bad < 0 || !any || on[day]) { if (was[4]) was[4] = 2; continue; } try { GM_deleteValue(hmKey.d(sp, day)); } catch { /* gone */ } } e.d[day] = [now, bad < 0 ? -1 : d[day] ? d[day].g.length : 0, size[day], ...(owe ? [(thin[day] || []).join(), owe, ...(on[day] ? [1] : [])] : [])]; }
+    const ix = hmIx(), e = hmIxS(ix, sp), any = days.some(x => d[x] || thin[x] || on[x]); e.u = now; e.w = [hmDay(), (HM.W.get(sp) || {}).n || 1, (HM.W.get(sp) || {}).q || 0]; for (const day of days) if (size[day] >= 0) { const was = e.d[day], owe = bad < 0 ? 0 : on[day] ? (was && was[5] ? 2 : 1) : any && !thin[day] ? 0 : was && was[4] && !was[5] && !!was[3] === !!thin[day] ? 2 : 1; if (was && !d[day] && +was[1] > 0) { if (bad < 0 || !any || on[day]) { if (was[4]) was[4] = 2; continue; } try { GM_deleteValue(hmKey.d(sp, day)); } catch { /* gone */ } } e.d[day] = [now, bad < 0 ? -1 : d[day] ? d[day].g.length : 0, size[day], ...(owe ? [(thin[day] || []).join(), owe, ...(on[day] ? [1] : [])] : [])]; }
     hmSweep(ix, sp); try { gs('hm:i', ix); } catch { /* the next look */ }
   }
   /** Names kept beside the rows, only of players in a kept game. */
@@ -49638,7 +49629,7 @@ Answer with the JSON object described by the response format.`;
   function hmSweep(ix, sp, cap = HM_CAP, all = false) {
     let out = 0; const cut = s => { const e = ix.s[s], ds = Object.keys(e.d).filter(d => +e.d[d][1] > 0).sort(); if (!ds.length || (!all && ds.length < 3)) return false; const d = ds[0]; out += +e.d[d][2] || 0; try { GM_deleteValue(hmKey.d(s, d)); } catch { /* gone */ } for (const x of Object.keys(e.d)) if (x <= d) delete e.d[x]; const w = HM.W.get(s); if (w) w.floor = d; const B = HM.B.get(s); if (B) B.sig = ''; return true; };
     for (const [s, C] of Object.entries(HM_BULK)) if (ix.s[s]) { const lo = hmAdd(hmDay(), -C[1] - 2); for (const d of Object.keys(ix.s[s].d)) if (d < lo) { out += Math.max(0, +ix.s[s].d[d][2] || 0); try { GM_deleteValue(hmKey.d(s, d)); } catch { /* gone */ } delete ix.s[s].d[d]; } }
-    if (sp) while (hmBytes(ix, sp) > HM_CAP_SP && cut(sp)) { /* the next oldest */ }
+    if (sp) while (hmBytes(ix, sp) > (sp === 'soccer' ? HM_CAP_SOC : HM_CAP_SP) && cut(sp)) { /* the next oldest */ }
     for (const s of Object.keys(ix.s).sort((a, b) => (+ix.s[a].u || 0) - (+ix.s[b].u || 0))) while (hmBytes(ix) > cap && cut(s)) { /* the next oldest */ }
     return out;
   }
@@ -53599,7 +53590,7 @@ Answer with the JSON object described by the response format.`;
   function sxPjOfW(m, a) {
     const who = sxWho(m), opp = m.k === 't' ? sxOppKey(m) || (sxRiv(m) || {}).key || '' : '', low = s => String(s || '').replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase()), side = m.k === 't' && !SX_SOLO.has(m.sp), z = s => (!side ? String(s) : m.kind === 'spread' ? `${who} margin` : a.win || m.kind === 'bin' ? `${who}, ${low(s)}` : m.scp === 'both' ? `${opp ? `${who} + ${opp}` : 'both sides\''} ${low(s).replace(/^total /, '')}` : m.scp === 'allow' ? `${sxAgW(m, low(s))} by ${who}`.replace(/^(opponent's .*) by .*/, '$1') : `${who} ${low(s)}`);
     const pt = m.cwl || (m.part === 'full' ? '' : m.part === 'g' ? 'the game' : sxPartW(m.sp, m.part).replace(/^the /, '')), G = n => `${n} ${sxGm(m.sp, n)}`, est = a.by === 'est', ft = m.flt && !est /* (1.84.20: our estimate is of all their games whatever is picked, and says how many) */ ? sxFltTxt(m) : '', t3 = m.sp === 'tennis' && m.part === 's3' && /^(?:pre|old|live)$/.test(a.k) && (a.k !== 'live' || a.nb) && !(cur.game && cur.sport === 'tennis' && sxInGm(m) && +cur.game.additionalInfo?.bestOf === 5) /* (1.84.20) */, whole = pt || (est || !a.by || a.win || a.nx || m.kind === 'bin' || SX_SOLO.has(m.sp) ? '' : 'whole game');
-    const from = t3 ? 'if there is one' : a.nb ? 'not begun' : est && a.live ? 'on track now' : est ? (ft && a.nf != null ? a.wn ? ft : `${ft}, ${G(a.nf)}` : a.wn ? '' : a.n > 0 ? `from ${G(a.n)}${a.nl ? ` and ${sxLsN(m)}` : ''}` : a.nl ? `from ${G(a.nl)} of ${sxLsN(m)}` : '') : a.nx ? `next game ${a.nx}` : ft && a.by && /^(?:pre|live|old|bet)$/.test(a.k) ? 'every opponent and place' : a.k === 'live' ? 'on track now' : '', by = a.k === 'live' && m.by ? `${from}, by the ${m.by} reading` : from, A = z(m.st.label || m.st.short || ''), B = m.st.short === 'TOTAL' ? A : z(m.st.short || m.st.label || ''), ps = m.cwl ? pt : pt ? sxPartLab(m.sp, m.part) : '', J = (...L) => sxUp([...new Set(L)].filter(Boolean).join(', ')), f1 = a.nx || (est && ft ? ft : ''); // (a reading's number is no filter's: line 1 says what it is of; the part and the filter are never what goes for want of room)
+    const from = t3 ? 'if there is one' : a.nb ? 'not begun' : est && a.live ? 'on track now' : est ? (ft && a.nf != null ? a.wn ? ft : `${ft}, ${G(a.nf)}` : a.wn ? '' : a.n > 0 ? `from ${a.n < (m.games || []).filter(g => g && g.v != null && !g.pd).length && !a.nl ? 'the newest ' : ''}${G(a.n)}${a.nl ? ` and ${sxLsN(m)}` : ''}` : a.nl ? `from ${G(a.nl)} of ${sxLsN(m)}` : '') : a.nx ? `next game ${a.nx}` : ft && a.by && /^(?:pre|live|old|bet)$/.test(a.k) ? 'every opponent and place' : a.k === 'live' ? 'on track now' : '', by = a.k === 'live' && m.by ? `${from}, by the ${m.by} reading` : from, A = z(m.st.label || m.st.short || ''), B = m.st.short === 'TOTAL' ? A : z(m.st.short || m.st.label || ''), ps = m.cwl ? pt : pt ? sxPartLab(m.sp, m.part) : '', J = (...L) => sxUp([...new Set(L)].filter(Boolean).join(', ')), f1 = a.nx || (est && ft ? ft : ''); // (a reading's number is no filter's: line 1 says what it is of; the part and the filter are never what goes for want of room)
     return [J(A, whole, by), J(A, whole, from), J(B, whole, from), ...(a.k === 'live' ? [J(A, ps, from), J(B, ps, from), ...(m.st.key === 'tot' ? [J('total', ps, from)] /* (that it is now matters more than whose points a total adds) */ : [])] : []), J(A, whole, f1), J(B, whole, f1), J(A, ps, f1), J(B, ps, f1)];
   }
   /** Why there is no number, in words that say what would bring one. */
@@ -56642,7 +56633,7 @@ Answer with the JSON object described by the response format.`;
     if (view.tab === 'results') part('The results', () => { lkRes(B); lkTables(B); }); if (view.tab === 'players') part('The tables', () => { lkTables(B); for (const c of B.querySelectorAll('.wit .conf')) lkCh(c); });
     if (view.tab === 'sgp') part('The combos', () => lkCombos(B)); if (view.tab === 'polls') part('The polls', () => lkPolls(B));
     if (view.tab === 'team' || view.tab === 'props') part('The cards', () => { for (const c of B.querySelectorAll(':scope > .wat > .wcard')) { const h = lkK(c, 'wh'), p = lkK(h, 'conf'), t = lkK(c, 'trk'); c.classList.add('pk'); if (view.tab === 'props') lkK(h, 'lbl').classList.add('nm'); if (p) lkCh(p); if (t) lkTrk(t); } if (view.tab === 'team') lkLead(B); const was = !!cur.game && (isLive(cur.game) || playedOut(cur.game)); for (const r of B.querySelectorAll('.row')) if (!r.closest('.sgp')) { if (was && !r.classList.contains('nlr') && (!r.classList.contains('lbr') || r.querySelector('.pick > .asr'))) lkAsRead(r); lkRow(r, view.tab === 'props'); } lkGroups(B); lkFirst(B); if (view.tab === 'team') lkWaits(B); }); for (const g of B.querySelectorAll('.lg[data-k="margin"]')) lkNl(g);
-    part('The plain words', () => { lkPaces(B); lkDrives(B); lkDash(B); if (lkWhK(cur.sport) === 1) for (const e of B.querySelectorAll(':scope > .prd > .prr > .dim:not(.small), :scope > .watch.wins > .wrow .dim')) lkWn(e); });
+    part('The plain words', () => { lkPaces(B); lkDrives(B); lkDash(B); if (view.tab === 'team') for (const e of B.querySelectorAll(':scope > .earlier > .wrow')) if (!isTeamStatMarket(lkK(e, 'dim')?.textContent || '', cur.sport)) for (const x of e.querySelectorAll('.trk .lt .lp')) lkRd(x); /* (1.84.63: an earlier reading's line on the score too) */ if (lkWhK(cur.sport) === 1) for (const e of B.querySelectorAll(':scope > .prd > .prr > .dim:not(.small), :scope > .watch.wins > .wrow .dim')) lkWn(e); });
     { const n = B.querySelector(':scope > .warn.note > [data-act="hold"]')?.parentNode; if (n) { n.classList.add('lkho'); B.append(n); const h = n.offsetHeight || 0; if (h) n.style.marginTop = `${-h}px`; } } // (1.84.10: "a reading starts in a few seconds" comes and goes by itself: over the tabs it moved them 87 px under a click; it lies over the foot of the panel now and takes no room there, so nothing moves, a page read to its end neither)
   }
   /** The Polls tab: a card a poll, the crowd's split as neutral bars; a chance the panel itself gives Real's line, with its ring. */
@@ -64065,28 +64056,18 @@ Answer with the JSON object described by the response format.`;
     const kinds = [R.tp[0] + R.tp[1] ? `team picks ${io(R.tp)}` : '', R.pp[0] + R.pp[1] ? `props ${io(R.pp)}` : ''].filter(Boolean).join(' · ');
     return `<div class="small msg mtly" title="Your lists whose games are all settled, the last 14 days — the legs each showed and its combos, as their summaries kept them"><b>Your lists, the last 14 days</b> — ${R.lists} list${R.lists === 1 ? '' : 's'} settled · legs ${io(R.legs)}${xp(R.legs, 0)}${kinds ? ` <span class="dim">(${esc(kinds)})</span>` : ''}${sp.length > 1 ? ` · ${sp.map(([k, a]) => `${esc(k)} ${a[0]} in · ${a[1]} out`).join(' · ')}` : ''} · combos ${R.c[0]} won · ${R.c[1]} lost${xp(R.c, 2)}${R.c[2] ? ` · ${R.c[2]} not whole` : ''}</div>`;
   }
-  /* 1.68.0 (c) — the games list followed through the night (the hand-over's ideas 5–11, the user's choice: "I like 1 , 2, 3, 4 what do u
-   * recommend and see if u can do the leftover ideas"). Display only, from what the list already draws — each leg's chance as read and now
-   * (multiLegLive: the cards' own number on the box the panel holds), the simulations its combos were made with, the ★ marks of 1.58 —:
-   * no request, no Claude call, nothing to Claude, the review, the learners, Edge or the problem log, never a price.
-   *  (1.84.21, R-085: in danger — the strip, the ⚠ and the alert alike — is now a leg more likely lost than won for a minute of play, or whose player is out: mxInDz; the ones below, under the bar or MX_DZ_FALL+ down, are folded under it.)
-   *  • Legs in danger (mxDangerHtml): on top of the list while a game is on, the open legs under the list's bar now or MX_DZ_FALL+ points
-   *    under their chance as read, the furthest fallen first — "MIA @ USC · USC -3.5 · USC down 1 with ~34 min left · 87% → 62%", ⚠ at
-   *    in danger (mxDzMark, on the leg's own row too); the game's name opens it (multiGo). A combo card names the leg that pulls its now
-   *    down most (mxDragHtml). With ⚙ "Desktop alerts" on, a leg in danger is one of the list's alerts
-   *    (mxDangerAlerts, from mxAlerts — its rules: once a leg, only while you are away).
-   *  • A game's legs (mxLgHtml): under each read row, "4 legs · 2 ✓ · 1 open 88% · 1 ✗"; a tap unfolds them (view.mlLg, this tab).
-   *  • Combos from here (mxHereHtml): the likeliest 2- and 3-leg combos of the legs still open, at their chances now — a same-game pair at
-   *    its joint as read moved by its legs' now (multiComboLive's rule), its joint from the simulations the list's combos were made with
-   *    (never one made for it), each pair worked out once and off the draw (mxHpKick).
-   *  • The night board (mxBoardOn): a list of MX_BOARD_N+ games once a game of it has begun is one line a game — its score and time left,
-   *    its legs as dots (✓ · 88 · ✗) —, the best picks and the combos behind one fold (view.mlFold), the intro folded once it has been
-   *    shown (`iv` on the list: when it first was — MX_IV_MS); "Full view" / "Night board" holds for the list (view.mlBoard), from 4 games.
-   *  • ★ a whole combo, or every open leg of the list, in one tap (mxStarHtml / mxStarSet): the marks a card's ☆ makes (mine:{sport}:{id}
-   *    — each with its row and what the tracker needs of its reading, as mbToggle keeps them), so the game's own strip, its stop point and
-   *    its trend warning follow it; inside .nolog, a note in this browser.
-   *  • A coin flip's lean at the final (mxFlipEnd): "coin flip · leans BOS · lean ✓".
-   *  • An NHL final the shoot-out decided (mxSoTxt): "Final · SJS 4-3 VGK (shoot-out)" — soEnded on the game as the panel holds it. */
+  /* 1.68.0 (c) — the games list followed through the night (docs/HISTORY.md, 1.68.0 (c), has each in full). Display only, from what the list
+   * already draws: no request, no Claude call, nothing to Claude, the review, the learners, Edge or the problem log, never a price.
+   *  • Legs in danger (mxDangerHtml, on top while a game is on; mxDzMark on the leg's row; mxDragHtml, the leg that pulls a combo down most;
+   *    mxDangerAlerts, once a leg). In danger is a leg more likely lost than won for a minute of play, or whose player is out (1.84.21:
+   *    mxInDz); those under the bar or MX_DZ_FALL+ down are folded under them.
+   *  • A game's legs (mxLgHtml) under each read row; a tap unfolds them (view.mlLg, this tab).
+   *  • Combos from here (mxHereHtml): the likeliest 2- and 3-leg combos of the legs still open at their chances now, a same-game pair at its
+   *    joint from the simulations the list's combos were made with (never one made for it), off the draw (mxHpKick).
+   *  • The night board (mxBoardOn): a list of MX_BOARD_N+ games once one has begun is one line a game, its legs as dots, the best picks and
+   *    the combos behind one fold (view.mlFold), the intro folded (`iv`, MX_IV_MS); "Full view" / "Night board" by hand (view.mlBoard).
+   *  • ★ a whole combo, or every open leg, in one tap (mxStarHtml / mxStarSet): the marks a card's ☆ makes; inside .nolog.
+   *  • A coin flip's lean at the final (mxFlipEnd); an NHL final the shoot-out decided (mxSoTxt). */
   const MX_DZ_FALL = 15, MX_DZ_N = 6, MX_BOARD_N = 8, MX_BOARD_MIN = 4, MX_IV_MS = 3 * 60000, MX_DOTS = 8, MX_HERE_PER = 6;
   /** An open leg's chance now against as read → { l, lv, pct, fall } — none for a leg settled, decided now, not followed live or with no number now. */
   function mxDzOf(l, games) {

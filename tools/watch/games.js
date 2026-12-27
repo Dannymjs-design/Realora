@@ -122,7 +122,7 @@ async function closeGame(tab, why) {
 const tabList = page => page.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; return r ? [...r.querySelectorAll('.tabs [data-tab]')].map(x => x.dataset.tab) : []; });
 const lmList = page => page.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; return r ? [...new Set([...r.querySelectorAll('[data-lm]')].map(x => x.dataset.lm))] : []; });
 const busyNow = page => page.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; return !!(r && (r.querySelector('.working') || /Working|Reading the game|Asking Claude|Reading both|left · ready|Waiting for/.test(r.textContent || ''))); });
-async function toMain(page) { for (let k = 0; k < 6; k++) { if ((await tabList(page)).length) return true; if (!(await PG.back(page))) await sleep(300); await sleep(900); } return false; }
+async function toMain(page) { for (let k = 0; k < 6; k++) { if ((await tabList(page)).length) return true; if (!(await PG.click(page, '.nvw[data-act="nvGame"]')) && !(await PG.back(page))) await sleep(300); await sleep(900); } return false; } // (since 1.83.8 the way back is the word Game in the panel's first row)
 /** The panel's text with its folds opened for the read (groups, risks, safer lines, details) and shut again: { full, head, body } —
  *  head: what sits above the tabs (the game row, working line, notices, LIVE line, tiles, your bets), body: what sits under them. */
 const grab = page => page.evaluate(() => {

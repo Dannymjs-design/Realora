@@ -4,7 +4,7 @@
 //  9. Real's own line of tonight, from the main screen;  10. it asks nothing and keeps nothing.
 'use strict';
 const X = require('./_sx179.js'), { FX, J, T, has, words, G, man, side, solo, done, LOOK, wait } = X, near = (a, b, d) => a != null && b != null && Math.abs(a - b) <= d, fs = require('fs'), path = require('path');
-const NM = ['sxEst', 'sxOwnLine', 'sxRealLn', 'sxRealNo', 'sxEBase', 'sxEMid', 'sxEOver', 'sxEChance', 'sxEUse', 'sxPjA', 'sxPjStrip', 'sxStats', 'sxSnaps', 'sxPjM', 'sxRing', 'hmOpen', 'hmPump', 'HM', '~hmNote', '~sxPjHist'];
+const NM = ['sxEst', 'sxOwnLine', 'sxRealLn', 'sxRealNo', 'sxEBase', 'sxEMid', 'sxEOver', 'sxEChance', 'sxEUse', 'sxPjA', 'sxPjStrip', 'sxStats', 'sxSnaps', 'sxPjM', 'sxRing', 'hmOpen', 'hmPump', 'HM', '~hmNote', '~sxPjHist', '~sxPjOfW'];
 const SV = (r, l) => parseFloat(((r.statValues || []).find(x => x.label === l) || {}).value), logOf = (sel, y = 2026) => FX.answer(Object.values(G), `/players/${sel.id}/sport/${sel.sp}/seasonfeed?season=${y}&limit=200`, {}).playerBoxScores.filter(r => !r.didNotPlay), av = L => L.reduce((s, x) => s + x, 0) / L.length;
 // (a copy of the script without these: each stands as one that knows nothing, so every check says its own wrong and none stops the file)
 const stand = w => { const real = w.S; w.S = new Proxy(real, { get: (t, k) => (t[k] !== undefined || !NM.includes(String(k)) ? t[k] : () => null) }); return w; }, world = async o => stand(await X.world(o)), tab = async o => stand(await X.tab(o));
@@ -37,6 +37,7 @@ const strip = r => words(r.part('pj')), css = X.SRC;
     const w2 = await world(cut(me.id, 3, 20)), r2 = await w2.open(me, { stat: 'reb', opp: 'h2h' }); void r2;
     await T('4b. three games and last season\'s held here: a number, and it says last season is in it', async () => { const q = await w2.open(me, { stat: 'reb' }), e2 = w2.S.sxEst(me, { stat: 'reb', line: null }); return [e2 && e2.v > 0 && e2.n === 3 && e2.nl === Math.min(20, logOf(me, 2025).length) && e2.nl >= 10 && /from 3 games and last season/.test(strip(q)), [e2, strip(q)]]; });
     const w3 = await world(cut(me.id, 7, 0)), r3 = await w3.open(me, { stat: 'reb' });
+    await T('4b2. (1.84.63) made of fewer games than the chart has: "from the newest 5 games", not a second count of the same games', () => { const f = n => String(w3.S.sxPjOfW(r3.m, { ...r3.m.A, n })[0]); return [/from the newest 5 games/i.test(f(5)) && /from 7 games/i.test(f(7)), [f(5), f(7)]]; });
     await T('4c. five to nine games: a number, and that it is a rough one', () => [/from 7 games/.test(strip(r3)) && /few games, so a rough number/.test(strip(r3)), strip(r3)]); }
 
   /* ---- 4b. Real's word on them tonight */

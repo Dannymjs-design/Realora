@@ -12,7 +12,7 @@
 // usage:
 //   node tools/replay/run3.js --sport=<s> [--set=tune|hold|all] [--file=<script copy>] [--priorFrom=<run3 result>] [--lines=<run3 result>]
 //        [--step=60] [--pstep=60] [--out=<file>] [--jobs=1..3] [--only=id,id] [--limit=N] [--bf=<backfill folder>] [--boxes=<folder>,…]
-//        [--margin] [--noprops] [--noteam] [--nototals] [--series[=15] [--tape]] [--sigma=<file>] [--check2=<run2 result>]
+//        [--margin] [--noprops] [--noteam] [--nototals] [--series[=15] [--tape]] [--sigma=<file>] [--check2=<run2 result>] [--rule=<file>]
 //   node tools/replay/run3.js --rec=<snapsDir> [--sport=<s>] [--only=…] [--file=…] [--priorFrom=…] [--lines=…] [--jobs=N] …
 //   --bf     the backfill the games come from (else BF, else WORK/bf). --boxes: more backfill folders whose final boxes count as EARLIER
 //            games for the player / side priors (the fresh holdout's games: the season before them lives in another folder).
@@ -21,6 +21,8 @@
 //   --tape   with --series: our chance for a ladder of lines at every moment (series.ch) — what tape.js reads: said against came, two builds
 //            paired, the plain rival, how often a named line changes.
 //   --sigma  score3.js --sigma-out's file, written into the result, so the stability thresholds are the same in both arms.
+//   --rule   a written rule that opens shut games (held.js): it covers them and names this script's md5. Without one they are left out, or stop the run
+//            where --only names one; the result's `held` says how many, and the rule.
 // THE STAND-IN READING (no Claude call): pred.projected_points = the totals prior (run2's); player_projections = each chosen player's as-of
 // means, minutes included; player_props = one Over a family at L = floor(mean) + 0.5, projection = the mean, range = mean ∓ 1.2816 σ (its
 // 10th / 90th) and confidence = THE PRIOR'S OWN CHANCE AT THE LINE (the script's propChance) — the tracker backs a counted prop's rate out
@@ -50,7 +52,7 @@ const SET = A.set || 'tune', REC = 'rec' in A ? path.resolve(A.rec || path.join(
 const SPORTS = ['nba', 'wnba', 'ncaam', 'ncaaw', 'nhl', 'nfl', 'ncaaf', 'soccer'];
 const fileArg = A.file || path.join(__dirname, '..', '..', 'real-predictor.user.js');
 const OUTF = A.out || path.join(WORK, 'res3', `${REC ? `rec_${path.basename(REC)}${A.sport ? `_${A.sport}` : ''}` : `${A.sport}_${SET}`}_${path.basename(fileArg, '.js')}.json`);
-const rdJ = f => JSON.parse(fs.readFileSync(f, 'utf8')), rdGz = f => JSON.parse(zlib.gunzipSync(fs.readFileSync(f)));
+const rdJ = f => JSON.parse(fs.readFileSync(f, 'utf8')), rdGz = f => JSON.parse(zlib.gunzipSync(fs.readFileSync(f))), HELD = require('./held').here().script(fileArg).check();
 
 // ---------------------------------------------------------------- the families (Real's market words as the panel reads them)
 // prop: [family, market, the prior's columns added, the least mean to be a line worth pricing]; team: [family, market, columns]
@@ -78,10 +80,10 @@ const FAR = 9999.5, REG_P = { nba: 4, wnba: 4, ncaaw: 4, ncaam: 2, nhl: 3, nfl: 
 // ---------------------------------------------------------------- the game list
 function gameList() {
   if (REC) {
-    let L = require('./rec').recGames(REC).filter(g => SPORTS.includes(g.sport)).map(g => `${g.sport}_${g.id}`).sort();
+    const at = new Map(require('./rec').recGames(REC).filter(g => SPORTS.includes(g.sport)).map(g => [`${g.sport}_${g.id}`, g])); let L = [...at.keys()].sort();
     if (A.sport) L = L.filter(k => k.startsWith(`${A.sport}_`));
     if (A.only) L = L.filter(k => A.only.split(',').some(o => k === o || k.endsWith(`_${o}`)));
-    return L;
+    return [...new Set(L.map(k => at.get(k).sport))].flatMap(s => HELD.open(s, L.filter(k => at.get(k).sport === s), { get: k => ({ id: at.get(k).id, at: at.get(k).start }), named: !!A.only, quiet: !!A.part, many: true })).sort();
   }
   if (!SPORTS.includes(A.sport)) throw new Error(`--sport=<${SPORTS.join('|')}>`);
   const sf = path.join(BF, 'split', `${A.sport}.json`), all = () => rdJ(path.join(BF, 'games', A.sport, '_chosen.json')).filter(g => g && g.id != null && g.st !== 'offseason').sort((x, y) => Date.parse(x.at) - Date.parse(y.at)).map(g => g.id);
@@ -90,6 +92,8 @@ function gameList() {
   let L = SET === 'all' ? [...sp.tune, ...sp.hold] : sp[SET]; if (!L) throw new Error('--set=tune|hold|all');
   L = L.map(String);
   if (A.only) L = L.filter(id => A.only.split(',').includes(id));
+  let at = new Map(); try { at = new Map(rdJ(path.join(BF, 'games', A.sport, '_chosen.json')).map(g => [String(g.id), g.at])); } catch { /* (no list: the start is known once the game is read, and asked about then) */ }
+  L = HELD.open(A.sport, L, { get: id => ({ id, at: at.get(id) }), named: !!A.only, quiet: !!A.part });
   if (A.limit && +A.limit < L.length) { const n = +A.limit, k = L.length / n; L = Array.from({ length: n }, (_, i) => L[Math.floor(i * k)]); }
   return L;
 }
@@ -139,7 +143,7 @@ function main() {
   const fin = g => !!g && (g.isClosed === true || /final|closed|complete/i.test(String(g.status || '')));
   const mapG = (f, ok) => new Map(rdJ(f).games.filter(ok).map(g => [String(g.key), g]));
   const priorFrom = A.priorFrom ? mapG(A.priorFrom, g => g.prior) : null, linesG = A.lines ? mapG(A.lines, g => g.L != null) : null;
-  let L = gameList();
+  let L = gameList(); if (HELD.note()) out.held = HELD.note();
   if (A.part) { const [i, n] = A.part.split('/').map(Number); L = L.filter((_, k) => k % n === i); }
   const epsOf = sp => tryIt('sldRule', () => { if (!S.sldRule) return { T: null, M: null }; const t = S.sldRule(sp, 'T'), m = S.sldRule(sp, 'M'); return { T: t ? t.db / 2 : null, M: m ? m.db / 2 : null }; }, { T: null, M: null }); // (half the script's own Settled deadband: the smallest move that counts as one, on the raw number)
 
@@ -382,7 +386,7 @@ function main() {
     const sport = A.sport, wantPb = !('noprops' in A && 'noteam' in A); out.eps = epsOf(sport);
     for (const id of L) {
       let R; try { R = recon.statesOf(sport, id, { step: out.step, ...(wantPb ? { pb: true } : {}) }); } catch (e) { skip(`recon crash: ${String(e.message).slice(0, 60)}`); continue; }
-      if (!R.ok) { skip(R.reason.replace(/\d+-\d+/g, 'N-N')); continue; }
+      if (!R.ok) { skip(R.shut ? 'shut (held.js)' : R.reason.replace(/\d+-\d+/g, 'N-N')); continue; }
       if (wantPb && !R.states.some(s => Array.isArray(s.pb) && s.pb.length)) miss('games whose states carry no player lines (pb)');
       const st = R.static, F = sport === 'soccer' ? R.final.reg : R.final, Sx = tryIt('final box', () => rdGz(path.join(BF, 'games', sport, `${id}.stats.json.gz`)));
       if (!Sx) miss('no final box');

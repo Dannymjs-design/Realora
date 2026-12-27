@@ -4,6 +4,8 @@
 'use strict';
 const { check, done, load } = require('./_script'), { World, run, clock } = require('./_hm_world'), { gitShow, noHistory } = require('./_git'), fs = require('fs'), path = require('path'), os = require('os');
 const J = x => JSON.stringify(x, (k, v) => (k === 'wy' && v ? { ...v, k: undefined } : v)) /* (1.84.57: the reason's own short code, `wy.k`, is new; its words are compared) */, FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8'), C = clock(Date.parse('2026-12-23T21:00:00Z')), BASE = 'a843998';
+/* (1.84.63: as many games held as then: soccer's and hockey's evenings go further back now — tests/_far.js) */
+const NEAR = path.join(os.tmpdir(), `near_${process.pid}.js`); fs.writeFileSync(NEAR, require('./_far').noFar(fs.readFileSync(FILE, 'utf8'))); process.on('exit', () => { try { fs.unlinkSync(NEAR); } catch { /* gone */ } });
 const T = async (name, f) => { let ok = false, d; try { [ok, d] = await f(); } catch (e) { d = String(e && e.stack || e).slice(0, 500); } check(name, !!ok, d); };
 const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
 /* the bell's share over z, summed by this test: no approximation of the script's */
@@ -28,7 +30,7 @@ const KEYS = { nba: ['pts', 'reb', 'ast', '3pm', 'pra', 'pr', 'pa', 'ra', 'min',
   const strip = z => { if (!z) return J(z); const { p, lean, clear, ...o } = z; return J(o); }, one = (a, b) => J(a) === J(b);
   const N = { n: 0, moved: 0, diff: [], other: [], odd: [], own: 0, ownBad: [], live: 0, liveMoved: 0, liveDiff: [], liveOther: [], part: 0, rows: 0, rowDiff: [], rowOther: [], arrows: 0, given: [], mix: [], up: 0, liveMix: [] };
   for (const sp of Object.keys(SP)) {
-    const mk = () => World({ sports: { [sp]: { games: 3, sides: 12, per: 4, days: sp === 'nfl' ? 60 : 40, lined: 6 } } }), W = mk(), A = await run(W, NM, { clock: C, file: FILE }), B = await run(mk(), NM, { clock: C, file: tmp }); for (const S of [A, B]) { S.show(); await S.rest(60000); S.hmNight(Date.now(), true); await S.rest(60000); }
+    const mk = () => World({ sports: { [sp]: { games: 3, sides: 12, per: 4, days: sp === 'nfl' ? 60 : 40, lined: 6 } } }), W = mk(), A = await run(W, NM, { clock: C, file: NEAR }), B = await run(mk(), NM, { clock: C, file: tmp }); for (const S of [A, B]) { S.show(); await S.rest(60000); S.hmNight(Date.now(), true); await S.rest(60000); }
     const men = W.sp[sp].G.filter(g => g.day === '2026-12-23').flatMap(g => [g.a, g.h]).flatMap(s => s.players.slice(0, 9));
     for (const p of men) for (const k of KEYS[sp]) { const sel = { k: 'p', sp, id: String(p.id), n: '' }, z0 = A.sxEst(sel, { stat: k, line: null }, 1); if (!z0 || z0.v == null) continue;
       { const a = A.sxOwnLine(sel, { stat: k }), b = B.sxOwnLine(sel, { stat: k }); N.own++; if (!one(a, b)) N.ownBad.push([sp, k, a, b]); }
