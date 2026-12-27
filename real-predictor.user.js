@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.57
+// @version      1.84.58
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -69,7 +69,7 @@
     return /^learn:/.test(k) ? 'learner' : /^learnbak:/.test(k) ? 'learner backup' : PRED_KEY_RE.test(k) ? 'saved readings'
       : /^(flow2|flow1|pbp2|pbp1|top1|cmt2|cmt1|h2hbox|tn2|tn1|gfeed|scorebook|shotchart):|^flowidx2?$/.test(k) ? 'Real summaries cache'
       : /^(stand|standinfo|rank|tags):/.test(k) ? 'standings, ratings & tags' : /^(diag|netx?|netk|netn|slow)$/.test(k) ? 'problem log'
-      : /^ra:/.test(k) ? 'Real\'s answers' : /^sgp:/.test(k) ? 'combos' : /^r1:|^r1keep$/.test(k) ? 'kept first steps' : /^wl:/.test(k) ? 'watch log' : /^pg:/.test(k) ? 'numbers before the game' : /^hm:/.test(k) ? 'main screen' : k === 'sxNames' ? 'names for the search' : /^mine:|^(mybets|edgeLines)$/.test(k) ? 'your bets' : /^(livec|ev):|^(scard|lnSt|offscript|recx|mapfit)$/.test(k) ? 'the checks\' own records' : /^(slate|bgGroup|hpl):|^(bgRead|bgLease|bgLearn|bgStopped|bgBackoff|bgRest|bgQueued|readBusy|hplOff)$/.test(k) ? 'background reader' : k === 'oppmem' ? 'live minutes' : 'settings & small';
+      : /^ra:/.test(k) ? 'Real\'s answers' : /^sgp:/.test(k) ? 'combos' : /^r1:|^r1keep$/.test(k) ? 'kept first steps' : /^wl:/.test(k) ? 'watch log' : /^(?:pg|mis):/.test(k) ? 'numbers before the game' : /^hm:/.test(k) ? 'main screen' : k === 'sxNames' ? 'names for the search' : /^mine:|^(mybets|edgeLines)$/.test(k) ? 'your bets' : /^(livec|ev):|^(scard|lnSt|offscript|recx|mapfit)$/.test(k) ? 'the checks\' own records' : /^(slate|bgGroup|hpl):|^(bgRead|bgLease|bgLearn|bgStopped|bgBackoff|bgRest|bgQueued|readBusy|hplOff)$/.test(k) ? 'background reader' : k === 'oppmem' ? 'live minutes' : 'settings & small';
   } catch { return 'settings & small'; } };
   /** (1.28) Writes; false when Tampermonkey throws (storage full, unavailable) — the old value is kept, and the problem log says so once a
    *  family per tab (the family and the error's name, never the value). Tampermonkey's GM_setValue returns nothing, so only a throw in the
@@ -494,8 +494,7 @@
   /** 1.63.16 — slow moments (the user: "im just having issues with lagging when its in use … on my computer, when a new reading comes in pre
    *  game and live is worst but happens also when i switch tabs for a long time and come back"). The panel's own work is timed where it runs
    *  (slowTime: the redraw, the live clocks' frame, the Live board's and the combos' ticks, a reading's steps, the games you left); a part
-   *  that held the page SLOW_MS or more is counted under the part that took most of it. Where the browser tells its own long tasks
-   *  (PerformanceObserver), one no part counted is counted too: under the parts inside it, or outside the parts timed. Each is also counted
+   *  that held the page SLOW_MS or more is counted under the part that took most of it. Each is also counted
    *  when it came within SLOW_BACK of the tab coming back after SLOW_AWAY or more away, and when a reading was being made or had just landed.
    *  Kept a version at a time (`slow`: this tab's share added at most once a minute), said in the 🔧 report, emptied by its Clear. Labels and
    *  times only — nothing of a game, a key or Real's; nothing of it changes what the panel does. */
@@ -1272,8 +1271,7 @@
   let nextSlot = 0;
   /** (1.27) Never more than READ_MAX of the panel's reads to Real in flight at once, anywhere — collect()'s pools (two at a time each, and
    *  it once ran two pools side by side: four in flight while Real took over ~400 ms to answer), the live check while a reading is being
-   *  gathered, the review, the slate look-up, the clock read. Each read takes a slot before its spacing (throttle — so starts stay ~200 ms
-   *  apart even when a slot frees) and gives it back once its answer's body is read or it is given up (READ_LIMIT). A wait for a sign-in
+   *  gathered, the review, the slate look-up, the clock read. A wait for a sign-in
    *  or a 429's backoff gives the slot back first and the retry takes one again, so reads waiting can never hold each other up. First come,
    *  first served; no timer of its own. */
   const READ_MAX = 2;
@@ -1372,8 +1370,7 @@
   /* 1.23.6 — Real's own reader. When the panel has no sign-in of Real's to read with (Tampermonkey started it after Real's page, so it
    * never heard one — the "still giving me issues" after 1.23.5 — or the one it heard has run out), it reads through the function Real's
    * own page reads with: Real's code puts Real's sign-in on each read itself (a fresh one every time), so the panel never sees, keeps or
-   * makes one. Found once in Real's own code (its webpack modules: the one that sends Real's request and session headers), GET only,
-   * spaced and pooled like every read. Falls back to waiting for Real's page (as before) when it can't be found or Real refuses it. */
+   * makes one. Falls back to waiting for Real's page (as before) when it can't be found or Real refuses it. */
   // (its state — realFn, clientOff, clientOk / clientNo, ownUrls — is declared with the late start's, which uses it from the script's start)
   function realClient() {
     if (realFn) return Date.now() - clientOff < 60000 ? null : realFn;
@@ -1532,9 +1529,7 @@
    * (each reader parses its own copy) — only an answer that has LANDED whole (fixWhole), the newest landing winning; a read under way is never
    * joined (joining was built, reviewed twice and removed: a joined read could hold a list game behind another reading's Pause, retry or
    * hold), so an ask that finds no kept answer reads exactly as 1.70.5 reads, and two asks of one path at once are two reads, as in 1.70.5.
-   * A read of a kept path without `fixed` replaces it when whole, else drops it (fixSeen). Tab memory only — nothing stored —, served FIX_MS
-   * at most (Real can correct a final box after the final: 1.70.1) and swept after (fixTrim, on mxAlertTick's 30-second turn and when a list's
-   * runs end), FIX_N answers and FIX_BYTES at most — real bytes, two a character for a text past Latin-1 —, the oldest let go first. A kept
+   * A read of a kept path without `fixed` replaces it when whole, else drops it (fixSeen). A kept
    * answer is no read: not counted, nothing kept again for Real's answers (raSee kept it when it was read); with ⚙ "Keep Real's answers" on,
    * fixMem is off (fixWant). FIX_ON false: as 1.70.5. */
   const FIX_ON = true, FIX_MS = 6 * 3600e3, FIX_N = 1500, FIX_BYTES = 24e6;
@@ -14306,9 +14301,7 @@ Answer with the JSON object described by the response format.`;
     return pred;
   }
   /* 1.46 — near lines (the user, after TOR @ GEN 2-2: "the close under team total lines shouldnt be high percentages unless it is backed by
-   * heavy info cause it can always be just 1 net goal and it loses it"). A line less than NEAR_GAP from its own projection, on a number counted
-   * one at a time and no higher than NEAR_MAX — a side's goals or runs, the game's, a player's goals, shots, hits, a team's cards — is
-   * decided by a single event either way. Its confidence is held to what its projection supports (supportOf, at the reading's moment —
+   * heavy info cause it can always be just 1 net goal and it loses it"). Its confidence is held to what its projection supports (supportOf, at the reading's moment —
    * priceCheck leaves a score pick 15 points of room), and that price first takes the projection's own measured bias where the learner has
    * one: how far that number has run above or below Real's final box on the graded games (L.projErr for a player's count, a side's score
    * from L.score; NEAR_N graded games at least, shrunk by NEAR_K) — only ever lowering. The reading's projection already holds whatever
@@ -14884,10 +14877,7 @@ Answer with the JSON object described by the response format.`;
     }
     return out;
   }
-  /* 1.69.0 (h2) — the watch of EIU @ DEP (W defect 8): "Props 26 → 12 … 24 questions have none now" after a score update. The panel's own
-   * lines (genLines) are made again around each new reading's numbers, a reading that lands in a slot replaces the one there, and
-   * carryEarlier carries Claude's rows alone (snapEarlier keeps no panel line) — so a panel prop the user was shown at the bar (Volker's
-   * Pts + Ast Over 9.5) went when its reading was replaced. The reading being replaced (prev) hands on its shown panel props as
+  /* 1.69.0 (h2) — the watch of EIU @ DEP (W defect 8): "Props 26 → 12 … 24 questions have none now" after a score update. The reading being replaced (prev) hands on its shown panel props as
    * carryEarlier keeps a pick: each row a line of which (its main or its safer line) was at the bar as read and on the board (genLead's,
    * either mode, or one it carried itself), the new reading has no row of that line (its picks' or its own lines', either line of a row),
    * it isn't settled and its player isn't out — priced by this reading at its moment (its own projection: its own line of the same market
@@ -15735,15 +15725,14 @@ Answer with the JSON object described by the response format.`;
   const ccUser = user => (Array.isArray(user) ? user.map(b => ({ type: 'text', text: String(b.text), ...(b.cache ? { cache_control: { type: 'ephemeral', ttl: CC_TTL } } : {}) })) : user);
 
   /* 1.80.0 S1 — a games list pays for its instructions once (the owner, Dec 23 2026, asked "Do you approve both savings?" of "Shared
-   * instructions for lists. When several games are read at once, you stop paying more than once for the same long instructions. It saves
+   * instructions for lists. It saves
    * about 20¢ a night, and the readings may start a few seconds later": "Yes"). Anthropic can read a kept prompt back only once the answer
    * of the call that wrote it has BEGUN: up to 4 list games asked at once each carried the marker, found nothing to read, and each paid the
    * write (twice the price) — six games' instructions cost about 7 plain ones. Now the first of them leads: it goes marked and streamed,
    * the others of its kind (the same step, model, effort, format and instructions: claudeJson's ccKind) wait until its answer has begun,
    * then go marked and read it (a twentieth). What Claude is told is the same, to the byte.
    *   When it pays: a write costs one plain price more than sending them plain, and each that reads it back saves in − read; so
-   * n (in − read) > in: 2 to follow (bstNeed — from the model's own prices). Fewer to come (`more`, the list's own count: multiMore): every
-   * one goes plain, which is cheaper than two writes. Instructions under BST_MIN (Haiku's) are never worth a wait: as before (ccMark).
+   * n (in − read) > in: 2 to follow (bstNeed — from the model's own prices). Instructions under BST_MIN (Haiku's) are never worth a wait: as before (ccMark).
    * Only the reading step of a list's games: the picks step goes to Haiku, and its instructions are a cent on any other model.
    *   What is waited for: the first bytes of the leader's answer (its stream's first event), or the answer itself. Never past BST_WAIT from
    * the leader's start — about three times what a long briefing's first event should take (an estimate), so a browser whose Tampermonkey tells nothing until the answer is whole
@@ -17389,10 +17378,8 @@ Answer with the JSON object described by the response format.`;
    *  decides where it can; otherwise the review's own grade (reads: M1, M2…) stands. Where the two disagree, the box is used and
    *  the problem log says so. */
   /** 1.29 — the moment's kept counts against the final box: a power-play goal, a home run, a red card — or a goal — Real counted at an
-   *  in-game reading's moment and took back afterwards (a review) isn't in the final. Each side's count is capped at the final's, so the
-   *  question is no longer "settled at its moment" and the box (or the review) grades it. Capped, never dropped: without the count
-   *  readSettledAt falls back on the moment's score (or calls a red card settled) and the read would still be left out. An event taken back
-   *  and later matched can't be told from the box — as before. The score only for sports whose score only goes up (not one-on-one). */
+   *  in-game reading's moment and took back afterwards (a review) isn't in the final. Capped, never dropped: without the count
+   *  readSettledAt falls back on the moment's score (or calls a red card settled) and the read would still be left out. The score only for sports whose score only goes up (not one-on-one). */
   function momentAtFinal(M, F, sport) {
     if (!M || !F) return M;
     const lo = (m, f) => (Array.isArray(m) && m.length === 2 && Array.isArray(f) && f.length === 2 && f.every(v => v != null && v !== '' && Number.isFinite(+v)) ? m.map((v, j) => Math.min(+v || 0, +f[j])) : m);
@@ -18115,8 +18102,7 @@ Answer with the JSON object described by the response format.`;
   }
   const crowdLine = L => { const C = L?.crowd, bs = C ? CROWD_BANDS.filter(b => C[b]?.n) : []; const n = bs.reduce((a, b) => a + C[b].n, 0);
     return n >= 5 ? bs.map(b => `${b}% crowds won ${C[b].w} of ${C[b].n} (${pct(C[b].w, C[b].n)}%)`).join(' · ') : ''; };
-  /** 1.22 — what would have helped. For every miss of a pick the panel showed (once per bet), the review names the reading that would
-   *  have warned of it (weighed more), or a reading to add or take deeper. Counted per sport: L.fix = { misses, warned: { NAME: { n, last,
+  /** 1.22 — what would have helped. Counted per sport: L.fix = { misses, warned: { NAME: { n, last,
    *  at } }, add: { NAME: { n, what, last, at } } }, at most 80 names each (the one just named is never the one trimmed); a "reading" that
    *  isn't one of that briefing's is counted as one to build. The most named go to the next readings (weigh them more; think the missing
    *  ones through), to 📈 and to the 🔧 report. 1.25: a reading asked for (or named but not in that briefing) that a built section covers
@@ -18348,10 +18334,7 @@ Answer with the JSON object described by the response format.`;
    * of pre-game and in-game readings and their own confidence tables are filled from the reviews made before 1.28 (`kindSeeded`). */
   const LW = { keys: null, i: 0, day: '', items: null };
   /* (1.58) Old readings slimmed. A saved reading holds, besides Claude's picks and projections, the panel's own lines (hundreds of rows since
-   * 1.38) and its combos (every leg's price, the lists) — most of its size, four readings a game. SLIM_DAYS after its review a reading
-   * lets go of those two (`gen`, `sgp`): by then no list, slip or board reads them, and what the learner took from them is in the review
-   * (`graded.gen`, `graded.sgp`, `graded.learn` — the daily walk needs nothing else). Everything else stays: the picks, every player's
-   * projection, the tables, the review, the earlier readings' copies. Only a reading the learner has counted (or a game not played), never
+   * 1.38) and its combos (every leg's price, the lists) — most of its size, four readings a game. Only a reading the learner has counted (or a game not played), never
    * one still waiting for its review; ⚙ "slim" off: nothing is touched. At most SLIM_STEP a walk step; the tally (`slimStat`: how many,
    * how much — numbers only) is on 📈's storage line. */
   const SLIM_DAYS = 30, SLIM_STEP = 12, SLIM_STAT = 'slimStat';
@@ -18390,14 +18373,11 @@ Answer with the JSON object described by the response format.`;
   }
   const learnWalkSoon = () => { if (!LW.keys) LW.day = ''; };
   const LW_SLICE = 120;
-  /* 1.58 — the evidence meter. Every reading keeps the names of the sections its briefing had (`sections`, since 1.22). Real doesn't
+  /* 1.58 — the evidence meter. Real doesn't
    * always answer in full — a team page that failed, a league with no play-by-play, a signed-in endpoint refused — and a reading made
    * from two thirds of its usual material looked exactly like any other. Each sport keeps what its briefings usually hold
    * (`ev:{sport}`: for pre-game and in-game readings apart, how often each section has been there lately — names of sections and
-   * counts, fading so a section added last week is "usual" soon and one retired stops being missed). A new reading is measured against
-   * it BEFORE it is added (evOf → `ev` on the reading: the share of its usual sections it had, which were missing, its briefing's
-   * size against the usual): shown at the foot of every reading, and as a notice on top when it had clearly less than usual
-   * (EV_THIN). The learner keeps how readings did by that level (L.byEv, a record only — nothing is corrected by it), so 📈 can say
+   * counts, fading so a section added last week is "usual" soon and one retired stops being missed). The learner keeps how readings did by that level (L.byEv, a record only — nothing is corrected by it), so 📈 can say
    * whether thin readings are in fact worse. No request, no Claude call. */
   const EV_FADE = 0.94, EV_USUAL = 0.75, EV_NEED = 6, EV_THIN = 80, EV_FULL = 95, EV_KEYS = 220;
   const evKey = sport => `ev:${sport}`;
@@ -19320,11 +19300,9 @@ Answer with the JSON object described by the response format.`;
    * panel is . can we find a way to make it alot more cheaper?" — and, asked, "As cheap as possible"). With the cost saver on, a finished
    * game's review is sent as a batch of one (the same request: model, the review's instructions, its schema — only not streamed and not
    * kept by the prompt cache) and the answer is fetched on a later round of gradePending (`rvb` on the saved reading: the batch's id, its
-   * custom id, the print of the key it went with — never a key —, the model, when). Anthropic answers most batches well inside an hour;
-   * a review waits for it, the panel doesn't. Every address is under RVB_URL; the key is the one the batch went with (found by its print),
+   * custom id, the print of the key it went with — never a key —, the model, when). Every address is under RVB_URL; the key is the one the batch went with (found by its print),
    * else the batch is let go and the review is made straight away, as before 1.64 — as it is when a batch can't be made, errs, expires
-   * or is older than RVB_MAX_MS (`rvbOff`: that reading's review goes straight from then on). A cut-off answer is asked again straight
-   * away with room, as before. Spend: the answer at half its price, under its kind ('review'); the half saved under 'batch'. */
+   * or is older than RVB_MAX_MS (`rvbOff`: that reading's review goes straight from then on). Spend: the answer at half its price, under its kind ('review'); the half saved under 'batch'. */
   const RVB_URL = 'https://api.anthropic.com/v1/messages/batches', RVB_MAX_MS = 26 * 3600000, RVB_KEEP_MS = 28 * 86400000, RVB_OLD_TAB = 3 * 3600000, RVB_POLL = 4 * 60000, RVB_ID = /^[A-Za-z0-9_-]{6,128}$/;
   /** one call to the batches endpoint, with the given key: POST (make a batch) or GET (its state, its results — `raw`: the text) */
   function rvbCall(method, sub, key, data = null, raw = false) {
@@ -20788,9 +20766,7 @@ Answer with the JSON object described by the response format.`;
    * game of 2025-26, 1,312, and of 2026-27 to Dec 17, 558; the net empty from each play's situation code). The figures below are that
    * measurement written down as constants: the script never reads the NHL's play-by-play for them, nor asks anyone for them, at any time.
    * - PULL_RS: the time left at a side's first pull, the median — down 1 99 s (2026-27, quartiles 64–122) and 100 s (2025-26, 70–125);
-   *   down 2 148 s (87–193) and 146 s (73–203). PULL_RAMP spreads it as before.
-   * - EN_M: the leader's goals a 60 of empty-net time — down 1 21.1 (2026-27) and 26.1 (2025-26), down 2 30.0 and 32.5; X_M: the side with
-   *   the extra attacker's — down 1 11.1 and 10.2, down 2 10.0 and 9.8. Both seasons together below (an empty net being the leader's to
+   *   down 2 148 s (87–193) and 146 s (73–203). Both seasons together below (an empty net being the leader's to
    *   shoot at: 24.6 and 31.8 a 60; the extra attacker's 10.5 and 9.9).
    * - PULL_AGAIN: after an empty-net goal makes it 2, the share of games where the goalie went out again, by the time left at that goal —
    *   0–30 s 8% (75 games), 30–60 s 32% (66), 1–2 min 76% (131), 2–10 min 97% (29): joined straight between those stretches' middles.
@@ -25230,8 +25206,7 @@ Answer with the JSON object described by the response format.`;
    *    by a tail of HS_P at the league's finishing (HK_LG_SH) from hkShotHtml's 10 shots; soccer's by skxg's own rule (SK_AHEAD: a goal off
    *    its chances) and a Poisson tail of HS_P at its xG.
    * Many shots, few in: "High vol · Cold" (a basketball side: "Fast · Cold"); few shots, many in: "Low vol · Hot" ("Slow · Hot"). The same
-   * way both is no trap: none. Measured on the games before Dec 20: up at some moment in 9% of NBA and men's college games, 13% of women's,
-   * 14% of NHL games, for 0.4–1% of the time. A tile's row carrying one leaves the fold (lpt — ladPart). Display only: no chance reads it. */
+   * way both is no trap: none. A tile's row carrying one leaves the fold (lpt — ladPart). Display only: no chance reads it. */
   const ptVol = (have, ex, sd = false) => { const h = Math.round(+have); if (!(ex >= 3) || !Number.isFinite(h)) return ''; return (sd ? h > ex : h >= SHV_HI * ex) && 1 - poisCdf(ex, h - 1) <= SHV_P ? 'hi' : (sd ? h < ex : h <= SHV_LO * ex) && poisCdf(ex, h) <= SHV_P ? 'lo' : ''; };
   /** The tag for the shots ('hi' | 'lo') and the makes ('hot' | 'cold') → HTML, '' where they don't go opposite ways. sd: a side's pace words. */
   const ptTagHtml = (vol, eff, sd = false) => { const t = vol === 'hi' && eff === 'cold' ? `${sd ? 'Fast' : 'High vol'} · Cold` : vol === 'lo' && eff === 'hot' ? `${sd ? 'Slow' : 'Low vol'} · Hot` : ''; return t ? `<b class="t-mid nwr" title="${esc(`${eff === 'cold' ? 'Far more shots than usual for the time played, and far fewer of them in' : 'Far fewer shots than usual for the time played, and far more of them in'} — the shots tend to hold, the finishing to come back toward its usual. Display only: no chance reads it.`)}">${t}</b>` : ''; };
@@ -27919,10 +27894,7 @@ Answer with the JSON object described by the response format.`;
   }
   /* 1.63 — the live projection's high, low and average (the user: "for live projections we are still having jumpy lines, that's fair,
    * expected when playing sports, but to make that easier on me for finding lines on that projection can we get a high low avg on the live
-   * projection?"). Every live number the panel follows — a card's, the Total tile's — keeps where it was on track for each time it was
-   * priced, at most every PJ_EVERY: its highest, its lowest and the average of those looks. Keyed as its likely range's width is (bandWide:
-   * the game and the number counted, whatever the line, the side or the reading — a margin by whose it is), so every line of one total
-   * shares one record. The same tracker's numbers, display only: never a price; kept in storage (`pjhist`, the last PJ_GAMES games, two
+   * projection?"). The same tracker's numbers, display only: never a price; kept in storage (`pjhist`, the last PJ_GAMES games, two
    * days) so a reload keeps it, and nothing of it goes to Claude, the review, the learners or Edge. Only while the panel prices the game
    * on screen in play, by its newest reading: the record is of what it watched. */
   const PJ_KEY = 'pjhist', PJ_EVERY = 12000, /* (20 s → 12 s: 1.66 (c)) */ PJ_GAMES = 12, PJ_LIFE = 2 * 864e5, PJ_SAVE = 60000, PJ_MIN = 3;
@@ -29161,9 +29133,7 @@ Answer with the JSON object described by the response format.`;
    * in the time left, at what pace beside the pace projected; for a spread, by how much the side must win or may lose), the projection
    * past or short of it, where it sits against the likely range (8 times in 10), and whether it is safer or harder than the pick's own
    * line — then, as before, where the line stands now, the time left and the clock. The card runs with the clock as the line does (the
-   * projection, the range and the time left move under a still pointer). Hovering the line's "likely …" words shows the line as a whole. A
-   * tap or click pins the card at that alt line (a touch screen has no hover: a finger drags along the bar), a click anywhere else lets it
-   * go; it follows its line across the live re-draws. Never a % — a ladder of lines priced live would be the "% to hit now" 1.22 took
+   * projection, the range and the time left move under a still pointer). Hovering the line's "likely …" words shows the line as a whole. Never a % — a ladder of lines priced live would be the "% to hit now" 1.22 took
    * away — and no colours of a grade or a tone. Display only: no alt line is saved, graded or sent anywhere. */
   const pop = { el: null, g: null, pin: false, sig: '', html: '', pos: '', cv: null, alt: null, prev: null, drag: false, dragId: null, touchAt: 0, tap: null, px: null, py: null, side: '' };
   let popClock = null, popDocOn = false; // (tickLive's clock this frame; the page's click listener added once)
@@ -29400,9 +29370,7 @@ Answer with the JSON object described by the response format.`;
    * clock runs at the real second only while running, for no longer than Real's own updates come (`hold`), and stays put when stopped,
    * unknown, in a break, paused or hidden. The projections move with it — what is still to come only shrinks with game time. */
   const clockObs = []; // { key, period, left, at, src: 'store' | 'read' }
-  /* 1.24.2 — between Real's updates (the user: "Real skips times — I want it as live and accurate as possible"). Real's own app shows only
-   * the clock it was last sent, so it jumps; how often it's sent varies — every second on some nights, every 10–30 s (a play at a time) on
-   * others. When the updates are dense, silence means Real's clock has stopped (as in 1.24). When they're sparse, silence means nothing:
+  /* 1.24.2 — between Real's updates (the user: "Real skips times — I want it as live and accurate as possible"). When the updates are dense, silence means Real's clock has stopped (as in 1.24). When they're sparse, silence means nothing:
    * after a sighting that showed the clock moving, it runs at the real second, then eases toward the share of the time this game's clock
    * has been seen running (RUN_SHARE is the sport's usual share to start from) the longer Real stays quiet; after a stopped one it stays
    * put for a typical stoppage, then eases up to that share — the clock's expected position, the smallest error between updates. What is
@@ -29732,11 +29700,11 @@ Answer with the JSON object described by the response format.`;
   /** A sighting's clock, score and state without the notice and the timeout counts (1.58.1): what makes it a sighting of Real's CLOCK. */
   const clockSig = o => { const c = { ...o }; delete c.liveNote; for (const k of STOP_FIELDS) delete c[k]; return JSON.stringify(c); };
   /* 1.66 (c) — the store's own updates heard as they come (the user, Dec 16 2026: "there is a delay when there is a score in the game or a
-   * pause. There needs to be zero delay for this"). The look every half second (300 ms from 1.66) found a pushed score up to that late. Now the
+   * pause. There needs to be zero delay for this"). Now the
    * store's game-update methods (AddGames / UpdateGame / SetGames… — STORE_HOOK_RE: never a handler, a Get or anything else) are wrapped once
    * found, as fetch is: Real's call goes through as it was and its answer is returned untouched — nothing is asked of Real — and each one looks
    * at the game on screen in the same task (a microtask, so the score, its lines and the clock's stop are drawn before the page is painted;
-   * storeHookLook). A store whose updates go round the wrap is still looked at every 300 ms. Beside the page, the listener does the same.
+   * storeHookLook). Beside the page, the listener does the same.
    * Its review: prototype methods only, shadowed on the instance — an own field (an arrow function Real may hand to a socket and take off
    * by its identity) is never touched; a look's own GetGame never kicks another (storeHookIn), and the due flag is let go only after the look
    * — breaking Real's page is the worst outcome: when unsure, the wrap does less and the 300 ms look carries it.
@@ -34627,9 +34595,7 @@ Answer with the JSON object described by the response format.`;
    *  regression's residual: the final less the score now and each side's pre-game rate over the share of regulation left; ridge 50).
    *  Straight between GRID_BALL_Y's yard knots, then 2nd / 3rd / 4th down's own step (the last three of each row). Measured offline, once,
    *  on ESPN's public play-by-play, a state a minute of regulation with more than a minute of the half left: the NFL's 2024 and 2025 seasons
-   *  (570 games, 30,276 states), college the 2025 season's games with a Power 4 side (520 games, 29,166). Fitted on one half of the games
-   *  and checked on the other, both ways (the NFL by season, college by halves), it lowered the margin's and the total's errors. The distance
-   *  to go was fitted beside them and left out (no gain out of fold). Faded to nothing over the half's last minute. Constants only: nothing
+   *  (570 games, 30,276 states), college the 2025 season's games with a Power 4 side (520 games, 29,166). Faded to nothing over the half's last minute. Constants only: nothing
    *  is asked of ESPN or anyone for them. */
   const GRID_BALL_Y = [1, 10, 25, 50, 75, 99];
   const GRID_BALL = {
@@ -35062,8 +35028,7 @@ Answer with the JSON object described by the response format.`;
     } catch { /* the next turn */ }
   }, 3000);
   /* 1.67.0 (e) — NFL and college football: the ball, the clock and the quarterback on screen (the user, Dec 17 2026: "have agents go
-   * through each sport and add features that benefit the user"). Real's /light carries the side with the ball, the down, the distance, the
-   * yards to the end zone and both sides' timeouts; only csRealF (1.66.0 d) read them, inside the 20, as a move on the rest. All of it is
+   * through each sport and add features that benefit the user"). All of it is
    * Real's own data the panel already reads (the live check's /light, the clock read's, the box) — no request of its own, no Claude call,
    * nothing new to Claude, the review, the learners, Edge or the problem log, never a price; this tab's memory only (fdMem, fdQbMem).
    *  - fdLook / fdFresh / fdNow: the ball as Real last said it, and whether that still stands. Real's store pushes the score and the clock
@@ -35074,8 +35039,7 @@ Answer with the JSON object described by the response format.`;
    *  - fdLiveHtml: the LIVE line's "KC ball · 3rd & 4 at the DEN 32 · red zone" and, late in each half, the timeouts and the two-minute
    *    warning to come (Real's own — never .nolog).
    *  - fdKneel / fdKneelNow / fdKneelCut: the clock-kill. The side ahead with the ball in the 4th kneels on every down; the other side calls
-   *    its timeouts; the two-minute warning stops the clock once (KN_SNAP, KN_GAP). It runs out → "KC can kneel it out"; else what it gives
-   *    back. The one better number: when it runs out even with KN_SAFE seconds more on the clock, liveBase cuts both sides' rest (and each
+   *    its timeouts; the two-minute warning stops the clock once (KN_SNAP, KN_GAP). The one better number: when it runs out even with KN_SAFE seconds more on the clock, liveBase cuts both sides' rest (and each
    *    prop's) to KN_REST — for the game on screen at this moment only (csNow), never a reading's own moment (noNote / nhlMute) or the
    *    drift trigger's price (noEn: `cs` marks the line `en`), said on the tiles ("the lines here are priced with it").
    *  - fdNeed / fdSpreadHtml: the Spread tile in the 4th's last FD_LATE seconds: what the side behind needs ("a field goal ties it, a
@@ -36298,8 +36262,7 @@ Answer with the JSON object described by the response format.`;
   }
   const lbLineTxt = x => (x.isProp ? `${x.t.player} ${x.t.market} ${x.t.promoted ? x.t.alt_line : `${x.t.pick === 'over' ? 'Over' : 'Under'} ${x.t.line}`}` : ky(`${String(x.t.market || '').replace(/\s*\(alt\)\s*$/i, '')} ${pickShown(x.t.market, x.t.promoted ? x.t.alt_pick : x.t.pick)}`, x.rec));
   /* 1.67.0 (k) — the board's night so far, at a glance (the readers' ideas, "all team sports": "A tally strip on top of the Live board: 'won 4
-   * · lost 1 · open 9 · waiting 3', so the night's board reads at a glance"). In play the board drew its won lines minimized on top and let
-   * a lost line go (listed only at the final), so what the board had done so far had to be counted by eye. Now, under its heading in play:
+   * · lost 1 · open 9 · waiting 3', so the night's board reads at a glance"). Now, under its heading in play:
    * "So far: ✓ 4 won · ✗ 1 lost · 9 at your bar now · 3 waiting for the drop" — lbBuild's own lists (hit; drop with why 'lost': the lines
    * shown that lost; the lines drawn; wait: the totals in "Wait for the drop"), only once a line has won or lost. Not while the find box
    * searches, nor at the final (its Won / Lost lists say it). The board's own counts: no request, nothing stored, display only. */
@@ -38176,8 +38139,7 @@ Answer with the JSON object described by the response format.`;
    * overtime everywhere; any score in football, the NHL and soccer; a red card in soccer; a new reading; the first sighting; a tab that was
    * hidden; SLD_STALE without a decision); (2) the raw number is a deadband (`db`) from it; (3) `w` real seconds have passed since it first
    * crossed SLD_FL of the deadband on one side, with no decision past the floor on the other side since — reads back inside the floor
-   * neither restart nor stop that window (counted from the first crossing: fix round 1, review M's n-3). Late in the game a smaller deadband and window (`late`:
-   * [regulation seconds left from, db, w], the last that applies wins; overtime takes the last). Decided once a second on the ticker's own
+   * neither restart nor stop that window (counted from the first crossing: fix round 1, review M's n-3). Decided once a second on the ticker's own
    * value (sldTick inside tickLiveNow) — a draw starts the hold afresh only (sldAtDraw; the merge) — so the headline is the same whether Real's reads come every 1, 5 or 12 s.
    * Basketball's total takes the graded late rule and the margins and football the 2:00 one (the three measured, the fewest flips whose run
    * lag from 5:00 to 2:00 is 30 s or less at the 95th percentile with the gap in the last 2:00 and overtime 1.0 or less). The NHL and soccer
@@ -38598,8 +38560,7 @@ Answer with the JSON object described by the response format.`;
   function ppStarsMar(tk, s, nm) { try { const M = mbLoad(); return M.l.filter(e => Array.isArray(e.b) && e.b[0] === tk && Number.isFinite(+e.b[2]) && e.b[2] != null && !e.res).slice(-2).map(e => { const own = e.b[1] === s, v = own ? -+e.b[2] : +e.b[2]; const S2 = e.b[1] === 'h' ? tkOf(nm, 'h') : tkOf(nm, 'a'); return { v, lab: `★ ${S2} ${+e.b[2] > 0 ? '+' : '−'}${Math.abs(+e.b[2])}`, cls: 'ps', star: 1 }; }); } catch { return []; } }
   /* 1.69.0 (L1) — the path chart from the start of the game (the user, Dec 17 2026, of 1.69.0 (i)'s chart: "For the path chart id also
    * like to see projections starting from the game and would go based off how the game has been going so i can see a semi full high low
-   * if i was late to the game"). The chart's own points (`pjpath`) are what this browser priced while it followed the game; a game opened
-   * in the 2nd half had only the 2nd half's path, and its high and low were that part's. The stretches with no point of this browser's —
+   * if i was late to the game"). The stretches with no point of this browser's —
    * before it began following, the tab away, a reload — are now worked out from what the panel already holds: Real's minute-by-minute
    * score of the game (liveFr's frames — basketball's differential, hockey's and football's momentum —; soccer's scorers' minutes, only
    * while they hold every goal of the score), a moment a frame, PP_FILL_STEP of game time apart at least, each priced as the tile's head
@@ -39595,9 +39556,7 @@ Answer with the JSON object described by the response format.`;
   const OWN_FAMILY = { nba: 'hoops', wnba: 'hoops', ncaam: 'hoops', ncaaw: 'hoops', nfl: 'football', ncaaf: 'football', nhl: 'nhl', soccer: 'soccer', mlb: 'baseball', ncaabb: 'baseball' };
   /** Two names for the same player: the same last name, the same first letter, and first names that don't differ (Jalen ≠ Jaylin). */
   const samePl = (a, b) => { const ta = twinSplit(a), tb = twinSplit(b); if (ta.tag && tb.tag && ta.tag !== tb.tag) return false; const x = normName(ta.base).split(' '), y = normName(tb.base).split(' '); return !!x.length && x[x.length - 1] === y[y.length - 1] && (x[0] || '')[0] === (y[0] || '')[0] && sameFirst(x[0], y[0]); }; // (1.64.1: "(C)" and "(D)" are two players)
-  /** 1.28 — the main line of the panel's own lines: the half-point line whose over and under are closest to an even chance. A market sets
-   *  its main line near the middle of what can happen, not at floor(projection) + .5, which put the under ahead on most counted markets
-   *  (threes projected 12.4: Over 11.5 55%, Over 12.5 44%). Never at or under what is already there in-game (`floor`: the number at the
+  /** 1.28 — the main line of the panel's own lines: the half-point line whose over and under are closest to an even chance. Never at or under what is already there in-game (`floor`: the number at the
    *  reading's moment) nor under `min` (0.5 on a count). A tie keeps floor(projection) + .5. price(L) = the over's chance (0–1) or null.
    *  → { L, q (the over's chance there) } or null. */
   function evenLine(price, proj, floor = null, min = 0.5) {
@@ -42419,10 +42378,7 @@ Answer with the JSON object described by the response format.`;
    *  confidence, live0, at0, place in the reading and the learner's count stay as made — never removed for what came after the moment).
    *  The panel's own lines (gen) it settled are marked the same way, never removed (1.29 final review): genView leaves out a row whose
    *  shown line is marked while the mark holds — a safer line alone under a shown main line: just that line; a hidden main line under an
-   *  open safer line keeps the row — and a score Real takes back gives them back; every marked line counted as gen.settledInRead. Only
-   *  when the tab's game is this one, live, and was read after the reading's moment (cur.gameAt > readAt: the live check or Real's store;
-   *  no request); the tab's newer box only when it is newer too (cur.boxAt > readAt), else the moment's (o.lend). A line already settled at
-   *  the moment itself is not one "settled while it was read". Returns how many picks and safer lines it marked. */
+   *  open safer line keeps the row — and a score Real takes back gives them back; every marked line counted as gen.settledInRead. Returns how many picks and safer lines it marked. */
   function readSettled(pred, gen, o) {
     const { recNow, gameNow, now, readAt, data, lend } = o, g1 = cur.game;
     for (const t of [...(pred?.team_picks || []), ...(pred?.player_props || [])]) { delete t.read_settled; delete t.alt_read_settled; }
@@ -44404,13 +44360,9 @@ Answer with the JSON object described by the response format.`;
     return { p: [...P][0] || '', t };
   }
   const sxPartIn = (mk, sp) => sxCutPart(mk, sp).p;
-  /* 1.71.3 (F1, F2, F6, F7, and their review) — a card's market words → the stat they ask, or none. Until now a market landed on the first stat
-   * whose words were in it: "Longest Completion over 35.5" opened Completions, "2+ Touchdowns" a yes / no on one, a team's "Moneyline" its
-   * points. A wrong number shown as the right one is the worst this page can do, so nothing is read by a word found in passing: the names of
+  /* 1.71.3 (F1, F2, F6, F7, and their review) — a card's market words → the stat they ask, or none. A wrong number shown as the right one is the worst this page can do, so nothing is read by a word found in passing: the names of
    * the two sides and the player come out first (sxNoNames), then the part of the game (sxCutPart), then the fillers (sxWords), and what is
-   * left must be, from its first word to its last, a phrase of the tables below (SX_WIN, SX_AKA, SX_ATOM's sums, SX_TM). One word over
-   * ("Comeback Win", "Regular Time Moneyline", "Total Goal Kicks", "Leadoff Home Run") and it is no stat of ours: null — the page says so
-   * (sxResolve's `miss`). The words tapped then decide (sxAsk): a who-wins card's safer line may be a spread. */
+   * left must be, from its first word to its last, a phrase of the tables below (SX_WIN, SX_AKA, SX_ATOM's sums, SX_TM). The words tapped then decide (sxAsk): a who-wins card's safer line may be a spread. */
   /** The words of a market made plain → { w — lower case, its fillers (player, alternate, over/under, incl. OT…) and its "N+" out, every joiner
    *  a " + " —, n: the N of "N+" / "N or more" / a hat trick, or null (NaN: more than one number, or a total or another question joined to it), one: asked as "to record
    *  an assist" (once is enough), v: the verb of such a question, ln / un: the number in the words themselves ("Over 2.5 Goals" as a yes / no) and whether they say
@@ -45146,8 +45098,7 @@ Answer with the JSON object described by the response format.`;
   const sxMnPut = (L, k, n) => { if (L.length && L[L.length - 2] === k) L[L.length - 1] += n; else L.push(k, n); }; // (1.74.0: a count n at the minute k, on a list [minute, count, …])
   const SX_SNAP = { reb: '3', ast: '2', stl: '4', blk: '5', to: '6', 'fg#2': '19', '3fg#2': '22' }; // (Real's running line on each play: 2 ast, 3 reb, 4 stl, 5 blk, 6 to, 19 FGA, 22 3PA)
   /* 1.78.0 — how a player's numbers grew through a game (the owner, Dec 23 2026: "it shows when they cashed that line this helps with what lines previously if i took before was i going to be nervous holding it"): from the plays a page
-   * reads for its periods anyway, each number after every play it moved on, with the game's clock. Real writes a player's whole running line on each play that names him (metadata[his id], by its own numbers: SX_TLK). What the play itself says he did
-   * is known to that second; what the line grew by besides was some time since his last listed play ("by"). Held against Real's boxes and whole feeds on Dec 23 2026: see the table by SX_WHL. */
+   * reads for its periods anyway, each number after every play it moved on, with the game's clock. Held against Real's boxes and whole feeds on Dec 23 2026: see the table by SX_WHL. */
   const SX_TLK = { hoops: { pts: '1', ast: '2', reb: '3', stl: '4', blk: '5', to: '6', pf: '7', fga: '19', fgm: '20', tpm: '21', tpa: '22' }, nhl: { pts: '1', goal: '2', ast: '3', sog: '11', sv: '24', hits: '60', blks: '61', gva: '62', tka: '63', fow: '66', fot: '74' }, soccer: { goal: '1', ast: '2', chance: '10', sot: '11', save: '17' },
     grid: { ruyds: '60', car: '61', reyds: '90', tgt: '91', rec: '92', pyds: '31', att: '33', cmp: '34', ptd: '30', int: '32', td: '3' }, bb: { hr: '2', rbi: '3', r: '5', h: '9', d2: '10', d3: '11', so: '14', ab: '16', tb: '21', xbh: '35', k: '70', er: '78', ha: '80', pc: '95', outs: '106' } };
   const SX_NOC = 9999, SX_OTL = 1200; // (a play with no clock: past every second of its period; overtime's clock counted down from this, whatever its length)
@@ -45311,8 +45262,7 @@ Answer with the JSON object described by the response format.`;
   function* sxBbGen(P, sp, only) { const TL = sxTlNew(sp), S = {}; let np = 0; for (let i = 0; i < P.length; i++) { np = Math.max(np, +P[i].period || 0); sxBbAdd(TL, P[i]); TL.play(P[i]); if (i % 250 === 249) yield; } const tl = TL.out(only); for (const id in tl) S[id] = { t: '', x: {} }; return { P: S, N: {}, np, cov: null, tl }; }
   /** (1.74.0; the owner, Dec 23 2026: "Lets also add shootout stats for teams and works with the other filters like h2h etc") A hockey game's shoot-out from its play feed → { T: [[the shooter's side, his id, the
    *  goalie's, 1 scored | 0 saved | 2 not scored, and no save], …] in order, n: { id: name } } | null. Real lists a try again when it corrects it, and the older one stays: of four games' 24 tries, two were there twice alike, one as a
-   *  goal and a save both, one under the next man's number. So who scored is the last try's own list of both sides' results (…TeamShootoutResults) that fits the final's winner; a play says who shot, on whom, and
-   *  whether a try that failed was a save. No such list: null (the goals are in the box's SO row). */
+   *  goal and a save both, one under the next man's number. No such list: null (the goals are in the box's SO row). */
   function sxSoParse(j) {
     const g = j && j.game, P = ((j && j.plays) || []).filter(p => p && !p.deletedAt && /^shoot-?out/i.test(String(p.type || '')) && +(p.additionalInfo || {}).shootoutIndex > 0); if (!g || !P.length) return null;
     const A = String(g.awayTeamId), H = String(g.homeTeamId), won = Math.sign((+g.homeTeamScore || 0) - (+g.awayTeamScore || 0)), L = x => (Array.isArray(x) ? x.map(r => +!!(r && r.scored)) : []), sum = a => a.reduce((x, y) => x + y, 0), ix = p => +p.additionalInfo.shootoutIndex;
@@ -46360,8 +46310,7 @@ Answer with the JSON object described by the response format.`;
   /* (1.72.0, its review) Full silence. The tracker, the Projections tab's arithmetic and liveSrc remember as they go — when this tab first saw a box
    * and who sat then, a quarter's count while it ran, where the ball was last told, how much was added, what a card's bet was found under —, and an ask of this
    * page was one more look: it dropped a stale "1st & goal" the panel would have dropped later (27% for 40%), and set the "on the bench 4 min" of
-   * the next in-game briefing. So each ask is lent copies of every memory they can reach (found by reading them, and by comparing all of
-   * this file's before and after: tests/v172_sx_silent_unit.js), and the originals are put back, whatever was thrown. The code that
+   * the next in-game briefing. The code that
    * prices is not touched. Not lent, since nothing they reach writes to them: Real's frames (liveFr), the trends (trdMem), a card's held number (holdMem),
    * ESPN's bases (extBase), what only a draw writes (1.79.0: nvOut, nvKept, nvMemo, nvWins, cutMemo, otMem); pjhist and the path chart are kept out by sxPjLive. */
   const sxDeep = v => (!v || typeof v !== 'object' ? v : Array.isArray(v) ? v.map(sxDeep) : v instanceof Map ? new Map([...v].map(([k, x]) => [k, sxDeep(x)])) : v instanceof Set ? new Set(v) : Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sxDeep(x)])) : v);
@@ -48751,7 +48700,7 @@ Answer with the JSON object described by the response format.`;
   const sxEPos = (sp, pos) => { const P = String(pos || '').toUpperCase(), f = sxFam(sp); return !P ? '' : f === 'hoops' ? (/^C/.test(P) ? 'C' : /F/.test(P[0]) ? 'F' : /[GPS]/.test(P[0]) ? 'G' : '') : f === 'grid' ? { QB: 'QB', K: 'K', P: 'P' }[sxGridPos(P)] || (/^(?:RB|FB|HB)$/.test(P) ? 'RB' : P === 'WR' || P === 'TE' ? P : /^(?:DL|DE|DT|NT|EDGE)$/.test(P) ? 'DL' : /LB$/.test(P) ? 'LB' : sxGridPos(P) === 'D' ? 'DB' : '') : f === 'nhl' ? (/W$|^F$/.test(P) ? 'W' : P[0]) : f === 'soccer' ? ({ A: 'F', S: 'F', W: 'F' }[P[0]] || P[0]) : f === 'bb' ? (/^(?:SP|P|RP)$/.test(P) ? 'P' : 'B') : ''; };
   /** What the position usually has a minute (or a game) → number | 0: not known. A pitcher's by the nearer of a starter's and a reliever's; with no position told, the nearest of them all — the least pull. */
   function sxEUse(sp, key, pos, S, mb) {
-    const M = sxEk(sp), e = M.get(key); if (!e) return 0; const g = sxEPos(sp, pos), at = x => { const u = e.u[M.P.indexOf(x)] || 0; return mb ? u * mb : u; }, far = u => Math.abs(Math.log(u / Math.max(S, 1e-3))), near = L => L.map(at).filter(u => u > 0).sort((a, b) => far(a) - far(b))[0] || 0;
+    const M = sxEk(sp), e = M.get(key); if (!e) return 0; const g = sxEPos(sp, pos), at = x => { const u = e.u[M.P.indexOf(x)] || 0; return mb ? u * mb : sp === 'soccer' ? u * 90 /* (1.84.58: Real gives a keeper's rows no minutes; the rate of a minute was taken for the match's, and their saves said at half) */ : SX_EMN.test(sp) ? 0 : u; }, far = u => Math.abs(Math.log(u / Math.max(S, 1e-3))), near = L => L.map(at).filter(u => u > 0).sort((a, b) => far(a) - far(b))[0] || 0;
     return g === 'P' && sxFam(sp) === 'bb' ? near(['SP', 'P']) : g ? at(g) : near(M.P);
   }
   const sxEPhi = z => { const x = Math.abs(z) / Math.SQRT2, t = 1 / (1 + 0.3275911 * x), y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return 0.5 * (1 + (z < 0 ? -y : y)); };
@@ -48958,6 +48907,7 @@ Answer with the JSON object described by the response format.`;
     { const x = !nw && b && !team && !q.old ? sxTsOld(sel, q, s, G, b, pos) : null; if (x) { nr = x.f; if (part === 'full') b = { ...b, mu: b.mu * nr, va: b.va * nr }; if (x.wy) nw = { ts: 1, old: 1, wy: x.wy }; } } // (1.84.45: the time of the season, where there is no rule of ours)
     if (part !== 'full') { const by = new Map((D.full || []).map(x => [x.gid, x.v])), H = A.filter(x => by.has(x.gid)), a = H.reduce((t, x) => t + x.v, 0), c = H.reduce((t, x) => t + by.get(x.gid), 0), m1 = b ? b.mu : 0, sh = h == null ? null : c + 10 * m1 > 0 ? (a + 10 * m1 * h) / (c + 10 * m1) : h, ea = (sxEk(sp, team).get(s.key) || { a: 1.2 }).a, m = sxEAv(V), v2 = sxEVar(V, m);
       if (sh == null || !b || !D.full) { if (n < SX_E_MIN) return no('few', n); b = { mu: m, va: (n * v2 + 20 * ea * m) / (n + 20), n }; } else { const mu = (n * m + 15 * b.mu * sh) / (n + 15) * nr; b = { ...b, mu, va: (n * v2 * nr + 20 * ea * mu) / (n + 20), n }; } }
+    const lf = team || q.old || !b ? 1 : misF(sp, s.key); if (lf !== 1) { b = { ...b, mu: b.mu * lf, va: b.va * lf }; if (!nw || !nw.wy) nw = { ...(nw || { old: 1 }), wy: (t => ({ t, l: t, up: lf > 1 ? 1 : 0, k: 'own' }))(`${misPct(lf)} from our own misses`) }; } // (1.84.58)
     if (!b) return no('few', n); const mu = Math.max(0, b.mu + mv()), va = Math.max(1e-6, b.va * (b.mu > 0 && mu > 0 ? mu / b.mu : 1)), ct = s.key === 'xg'; return out({ v: q.old ? sxEMid(mu, va, ct) : mu /* (1.84.20: the mean: means add up, a middle doesn't) */, mu, va, n: b.n, ...(b.nl ? { nl: b.nl } : {}), ...(ct ? { ct: 1 } : {}), ...(nw && nw.vol != null && part === 'full' ? { vol: +nw.vol.toFixed(2), vk: nw.vk, eff: mu / Math.max(nw.vol, 1e-9), sd1: Math.sqrt(va), ...(nw.old ? {} : { nw: 1 }) } : {}), ...(nw && nw.wy && !cw ? { wy: nw.wy } : {}) });
   }
   const sxE0 = new Map(); // (sport → { v: what its answers stand on, m: them })
@@ -51808,10 +51758,7 @@ Answer with the JSON object described by the response format.`;
   const workLineHtml = () => (cur.phase === 'busy' ? (deepNow() && !cur.waitSign ? deepWorkHtml(deepNow()) : `<div class="working${pausedCls()}"><i></i><span>${pausedTag()}${esc(stepTxt() || 'Working')}… <span class="dim">${(sn => (sn ? `step ${sn[0]} of ${sn[1]} · ` : ''))(workStepN()) /* (1.70.7 F16) */}${!cur.waitSign && runMine(curRun) && etaHtml(curRun) ? `${etaHtml(curRun)} · ` : ''}this reading stays up until the new one is ready</span></span>${cancelBtn()}</div>`) : '');
   /** 1.63.16 — a reading's step said in place (the user: "when a new reading comes in pre game and live is worst"). Every step of a
    *  reading — collect's reads, Claude's stages, the steps after it — drew the whole panel again to change one line: the reading on screen
-   *  with its Live board, combos and tiles, a tenth of a second and more each time on a busy game, measured. While the panel shows the
-   *  reading as it was last drawn (workSig: the same game, reading, tab, view, run, pause and bar), only the head's title and the working
-   *  line — or the quiet update's light — are put in place; anything else draws the whole panel, as before. What changes nothing but the
-   *  step's words is all that is drawn this way: everything else that moves calls render() itself. (Review: the game read again just before
+   *  with its Live board, combos and tiles, a tenth of a second and more each time on a busy game, measured. (Review: the game read again just before
    *  Claude — run()'s re-read, which draws nothing itself — was drawn by the next step's render: the re-read lets go of what was drawn
    *  (workDrawn), so that step draws the whole panel as before, and a score, period or status since the draw does the same (workSig) — never
    *  the game's read time alone: Real's store sends its clock every second, and the clock ticks on its own (second review); a slide under way waits for its end, as a render does
@@ -54323,9 +54270,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** The opponent's rank badge (1.71.1, the owner: "an Opponent Team Rank badge (honestly labeled as team offense/defense rank from Real—no
    *  fabricated DVP)"): Real's own row of the opponent for the stat on screen, in Real's words — "RIV · opponent points 111.3 · team rank
-   *  #1 on Real". For a player's or a side's own number the row of what the opponent allows, for a side's Against the opponent's own. A row
-   *  counts only when, the opponent words and "per game" taken off, what is left IS the stat (SX_NOUN: "Opp points in the paint", "Expected
-   *  goals against", "Power play goals" are other stats). The whole game only; no such row, a rank of 0 or below, the Game lens (two sides'
+   *  #1 on Real". For a player's or a side's own number the row of what the opponent allows, for a side's Against the opponent's own. The whole game only; no such row, a rank of 0 or below, the Game lens (two sides'
    *  sum): no badge. Steals, blocks, turnovers, sacks and strikeouts have none — whose they are reads backwards from the other side —, nor
    *  hockey's points (a player's goals and assists; a team's are the standings'). → { txt, tip, row } | null */
   const SX_NOUN = { points: ['points', 'pts'], rebounds: ['rebounds', 'reb', 'total rebounds'], assists: ['assists', 'ast'], 'threes made': ['threes', 'threes made', '3-pointers', '3-pointers made', '3 pointers', '3 pointers made', '3pm', '3fgm'],
@@ -58308,9 +58253,7 @@ Answer with the JSON object described by the response format.`;
   const BOX_EVENT = new Set(['nhl', 'soccer', 'nfl', 'ncaaf', 'mlb', 'ncaabb']);
   /* 1.35 — the end of the game, at once (the user: "make sure the live projection actually ends on the number when the game ends , if the
    * number is higer it should start lowering or low to high based off what is left , i saw live projections still showing wrong
-   * projections even after the game had 2 seconds left or was finished"). The projections run down to what Real's box last had as the
-   * time runs out — and the box on screen could be up to a minute old at the end; after the final the Projections tab went back to the
-   * reading's own numbers until the live check's next round read Real's final box (cur.finalBox). Now, seen however it comes (Real's
+   * projections even after the game had 2 seconds left or was finished"). Now, seen however it comes (Real's
    * store, a read — endWatch, at each draw): regulation's clock out with a winner (Real keeps the game "in progress" for a minute — "End
    * 4th") brings ONE box read forward, ~3 s later, once a game, every sport (endBoxFire — the box then holds the last seconds); the final
    * starts the live check's wrap-up ~2 s later (run()'s ended branch reads Real's final box once, as it did up to a minute later before —
@@ -60024,8 +59967,7 @@ Answer with the JSON object described by the response format.`;
   /* 1.70.5 — the index read once a drawing, not once a row. Tampermonkey hands back a fresh copy of a stored value at every read, and the
    * games list's rows, its shelf's cards and the games bar each read the index for one game (a games list of six games in play with 280
    * readings kept, the stress test of Dec 19 2026: the index — 64 KB — read about 6 times a second, its copies costing more than the
-   * panel's drawing). Inside one drawing (glRoScope — renderNow) glReadRO keeps the copy it read, and reads again at once after this tab
-   * writes the index (stVer); outside a drawing it is glRead. Only for those that read it: never written into (glUpdate and the seeding
+   * panel's drawing). Only for those that read it: never written into (glUpdate and the seeding
    * read their own, glRead). Nothing drawn changes: a drawing runs in one go, so no other tab can write the index during it. */
   let glRO = null, glRoN = 0;
   const glRoScope = fn => { glRoN++; try { return fn(); } finally { if (!--glRoN) glRO = null; } };
@@ -61434,12 +61376,11 @@ Answer with the JSON object described by the response format.`;
     return `Second opinions (${O.n} readings): ` + ([rec(O.hold, 'picks it left standing'), rec(O.weak, `picks it priced ${OP2_GAP}+ lower`), rec(O.wa, 'winner when both agreed'), rec(O.wd, 'winner when they differed')].filter(Boolean).join(' · ') || 'nothing graded yet');
   }
 
-  /* 1.58 — what if. A reading is one scenario: its projected score, its players as projected. "What if it runs lower than that",
-   * "what if the favourite wins big", "what if he doesn't play" had one answer — pay for another reading. The Projections tab of a
+  /* 1.58 — what if. The Projections tab of a
    * pre-game reading (before the start) now has a What-if box: shift the total (±5 / 10 / 15%), lean the margin towards a side, tap a
    * player out — and every line the panel shows at your bar is priced again by the script's own maths (supportOf: the tracker's price
    * of a score line from the projected score, propChance from a player's projection), as read against the scenario; a line's
-   * confidence moves by the change in that price. No Claude call, no request, nothing saved (the scenario lives in the tab). What it
+   * confidence moves by the change in that price. What it
    * does NOT do is said in the box: a player marked out takes his own lines off and half his projected points / goals off his side's
    * score — who picks up his share is a reading's call (Read again); a side's scoring props (points, assists, threes, shots, yards,
    * goals…) move with its score, the rest (rebounds, blocks, steals, saves, tackles) are left as read; team counts (corners, cards)
@@ -61880,14 +61821,57 @@ Answer with the JSON object described by the response format.`;
   /** 📈's folded table, a line a sport, stat and part from PG_SAY graded on | ''. */
   function pgHtml() {
     try {
-      const S = pgSums(), R = []; let few = 0; for (const [sp, D] of Object.entries(S.s)) { const M = new Map(); for (const [q, c] of Object.entries(D)) { const [st, pt] = q.split('|'), k = `${st}|${pt}`, m = M.get(k) || [0, 0, 0, 0, 0, 0, 0]; M.set(k, m.map((x, i) => x + (+c[i] || 0))); } for (const [k, c] of M) if (c[0] >= PG_SAY) R.push([sp, k, c]); else few += c[0]; } if (!R.length) return '';
+      const S = pgSums(), R = []; let few = 0; for (const [sp, D] of Object.entries(S.s)) { const M = new Map(); for (const [q, c] of Object.entries(D)) { const [st, pt] = q.split('|'), k = `${st}|${pt}`, m = M.get(k) || [0, 0, 0, 0, 0, 0, 0]; M.set(k, m.map((x, i) => x + (+c[i] || 0))); } for (const [k, c] of M) if (c[0] >= PG_SAY) R.push([sp, k, c]); else few += c[0]; } const lt = misTxt(); if (!R.length) return lt ? exShut('pg', 'nolog why pgt', esc(lt), 'Our numbers before the game') : '';
       const nm = (sp, k) => { const [w, st] = k.split('|')[0].split(':'), pt = k.split('|')[1], s = w === 'p' ? hmStat(sp, st) : sxStatBy(sp, 't', w === 'g' ? 'game' : 'for', st); return `${w === 'g' && st === 'tot' ? 'Game total' : w === 'g' && st === 'mar' ? 'Margin' : `${w === 't' ? 'A side\'s ' : ''}${(s && (w === 'p' ? s.short || s.label : String(s.label).toLowerCase())) || st}`}${pt === 'full' ? '' : `, ${sxPartLab(sp, pt)}`}`; }, f = x => x.toFixed(x < 1 ? 2 : 1), hl = (e, m) => (Math.abs(e) < 0.05 * m ? 'even' : `${f(Math.abs(e))} ${e > 0 ? 'high' : 'low'}`), order = Object.keys(SX_SPN);
       R.sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0]) || y[2][0] - x[2][0]); const N = Object.values(S.n).reduce((a, x) => a + (+x[0] || 0), 0);
-      return exShut('pg', 'nolog why pgt', `<div class="tbl"><table><tr><th>Number</th><th>Graded</th><th>Missed by</th><th>Runs</th><th>Average missed by</th></tr>${R.map(([sp, k, c]) => `<tr><td>${esc(SX_SPN[sp] || sp)} ${esc(nm(sp, k))}</td><td>${c[0]}</td><td>${f(c[3] / c[0])}</td><td>${hl(c[1] / c[0], c[3] / c[0])}</td><td>${c[4] >= PG_SAY ? f(c[6] / c[4]) : '–'}</td></tr>`).join('')}</table></div><div class="dim small">What your screen showed before each game, against what it came to. "Average missed by": how far the plain season average was off on the same numbers.${few ? ` ${few} more in lines with under ${PG_SAY} graded.` : ''}${N ? ` ${N} never got a result.` : ''}</div>`, 'Our numbers before the game');
+      return exShut('pg', 'nolog why pgt', `<div class="tbl"><table><tr><th>Number</th><th>Graded</th><th>Missed by</th><th>Runs</th><th>Average missed by</th></tr>${R.map(([sp, k, c]) => `<tr><td>${esc(SX_SPN[sp] || sp)} ${esc(nm(sp, k))}</td><td>${c[0]}</td><td>${f(c[3] / c[0])}</td><td>${hl(c[1] / c[0], c[3] / c[0])}</td><td>${c[4] >= PG_SAY ? f(c[6] / c[4]) : '–'}</td></tr>`).join('')}</table></div><div class="dim small">What your screen showed before each game, against what it came to. "Average missed by": how far the plain season average was off on the same numbers.${few ? ` ${few} more in lines with under ${PG_SAY} graded.` : ''}${N ? ` ${N} never got a result.` : ''}${lt ? ` ${esc(lt)}` : ''}</div>`, 'Our numbers before the game');
     } catch (e) { noteOnce('The numbers from before games could not be drawn', errLine(e)); return ''; }
   }
   try { const go = () => { if (pgQ.size) try { pgPut(true); } catch { /* shown again, kept again */ } }; window.addEventListener('pagehide', go); document.addEventListener('visibilitychange', () => { if (document.hidden) go(); }); } catch { /* no page */ }
   setTimeout(() => { pgTurn(); }, 30000); setInterval(() => { pgTurn(); }, 60000 + 29);
+
+  /* 1.84.58 — our own number learns from its misses. The owner, Dec 25 2026: "Learning system for Stat Explorer: Main Realora has a learning system … it should have one too, learning from the mistakes it made when its last projections were wrong."
+   * From every number of an evening, not the few that were opened: once a day is over and its rows are held, each player in it gets the number we would have said from the days before it alone (sxVrOf / sxEBase, as a row does), and what came is put beside it, by sport and stat. Off the draw, a day a minute, nothing asked of Real.
+   * What it does: said × (1 + (came / said − 1) × n / (n + 1500)), 10 % at most; none under 200 numbers or within two standard errors (a game's numbers taken together); a day weighs half after 60. It is used only while "with it" has missed by less than "without" on the days since: it switches itself, there is no setting. A number moved by a teammate who was out teaches nothing.
+   * Settled on 272,000 numbers of the NBA, the NHL, the NFL and soccer before Dec 16 2026 (docs/HISTORY.md): on the newest of them there was next to nothing left to put right, so it mostly stays off.
+   * `mis:est` = { v: 1, s: { sport: { d: the last day learned, n: numbers, c: { stat: [numbers, said, came, the games' errors squared, missed without, missed with] } } } }. For our own estimate alone: never a reading, a price, a line of ours, a learner of the readings, Claude, Edge or the problem log. */
+  const MIS = { H: 60, k: 1500, cap: 0.1, min: 200, z: 2, lag: 8 }, MIS_K = { nba: 'pts reb ast 3pm stl blk to min pra', wnba: 'pts reb ast 3pm stl blk to min pra', nhl: 'sog pts g a hits blks sv', soccer: 'sh sot pass tkl g a sv cc', nfl: 'pyds cmp ptd patt int car ruyds rec reyds tgt' };
+  let misM = null, misRun = null; const misGet = () => { const v = stVer('mis:'); if (!misM || misM.v !== v || Date.now() - misM.t > 6e4) { const x = gv('mis:est', null); misM = { v, t: Date.now(), x: isRec(x) && isRec(x.s) ? x : { v: 1, s: {} } }; } return misM.x; };
+  /** What the sums ask for, used or not → a factor. */
+  const misOf = c => { if (!Array.isArray(c) || c[0] < MIS.min || !(c[1] > 0)) return 1; const r = c[2] / c[1] - 1; return Math.abs(r) < MIS.z * Math.sqrt(c[3]) / c[1] ? 1 : 1 + Math.max(-MIS.cap, Math.min(MIS.cap, r * c[0] / (c[0] + MIS.k))); };
+  /** The factor on our estimate of a player's stat (sxEst0) → 1 while it isn't helping. */
+  const misF = (sp, k) => { const c = MIS_K[sp] ? ((misGet().s[sp] || {}).c || {})[k] : null, f = c ? misOf(c) : 1; return f !== 1 && c[5] < c[4] ? f : 1; };
+  /** One day learned, in slices → its sums added to e (the sport's), or null: no such day. */
+  function* misDay(sp, B, d, e) {
+    const G = [...B.G.values()].filter(g => g.dy === d), kept = new Set(`${SX_VRX[sp] || ''}`.split(' ')), A = {}, z = 0.5 ** (1 / MIS.H);
+    for (const y of G) { const src = sxVrSrc(sp, y.t); for (const [tid, opp, home] of [[y.hid, y.aid, 1], [y.aid, y.hid, -1]]) {
+      const last = src.tg(tid)[0], L = last && src.rows(last, tid); if (!L) continue; for (const [pid, r] of src.rows(y, tid)) {
+        const H = src.play(pid); if (H.length < SX_E_MIN || H[0].tid !== tid) continue; const pos = (B.P.get(pid) || [])[1] || '', o = { pid, tid, opp, home, q: sxVrPos(sp, pos), out: p => +!L.has(p) };
+        for (const k of MIS_K[sp].split(' ')) {
+          const st = hmStat(sp, k), net = k === 'sv'; if (!st || net !== (pos === 'G' && /^(?:nhl|soccer)$/.test(sp))) continue; const C = sxVrS(sp).c[k], own = z => { const p = hmPlayIn(sp, z, pid); return p ? sxValP(st, sp, p) : null; }, HV = net ? (B.byP.get(pid) || []).filter(z => z.t < y.t).map(own).filter(numOk) : null; if (net && HV.length < SX_E_MIN) continue; const val = x => (C ? C[0].reduce((s, q) => s + (x.v(q) || 0), 0) * C[1] : x.v(k) || 0), x = kept.has(k) || net ? null : sxVrOf(src, sp, k, o); if (x && Math.abs(x.by.out || 0) > 0.05) continue;
+          const b = x && x.n >= 8 ? x : sxEBase(sp, k, net ? HV : H.map(val), net ? HV.map((_, i) => (H[i] || {}).m) : H.map(q => q.m), { pos }), came = net ? own(y) : val(r); if (!b || !numOk(b.mu) || !numOk(came)) continue; const f = misOf(e.c[k]), a = A[k] || (A[k] = { n: 0, s: 0, c: 0, m0: 0, m1: 0, G: new Map() });
+          a.n++; a.s += b.mu; a.c += came; a.G.set(y.gid, (a.G.get(y.gid) || 0) + came - b.mu); if (f !== 1) { a.m0 += Math.abs(b.mu - came); a.m1 += Math.abs(b.mu * f - came); }
+        }
+        yield;
+      } } }
+    for (const k of Object.keys(e.c)) e.c[k] = e.c[k].map(v => v * z);
+    for (const [k, a] of Object.entries(A)) { const c = e.c[k] || (e.c[k] = [0, 0, 0, 0, 0, 0]), v = [...a.G.values()].reduce((t, x) => t + x * x, 0); [a.n, a.s, a.c, v, a.m0, a.m1].forEach((x, i) => { c[i] += x; }); e.n += a.n; } for (const k of Object.keys(e.c)) e.c[k] = e.c[k].map(v => Math.round(v * 1e3) / 1e3); e.d = d; return e;
+  }
+  /** The next day to learn from: the oldest one after the last, a week and a day of rows before it (whoever plays has their games) → { sp, B, d } | null. Only of a sport whose rows this tab holds already. */
+  function misNext() {
+    for (const sp of Object.keys(MIS_K)) { const B = HM.B.get(sp); if (!B || !B.lo) continue; const at = (misGet().s[sp] || {}).d || '', lo = hmAdd(B.lo, MIS.lag), to = hmDay(); let d = ''; for (const g of B.G.values()) if (g.dy > at && g.dy >= lo && g.dy < to && (!d || g.dy < d)) d = g.dy; if (d) return { sp, B, d }; } return null;
+  }
+  function misTurn() {
+    if (misRun || document.hidden || cur.phase === 'busy') return; let N = null; try { N = misNext(); } catch { N = null; } if (!N) return; const { sp, B, d } = N, was = misGet().s[sp], e = was ? JSON.parse(JSON.stringify(was)) : { d: '', n: 0, c: {} }, at = e.d, it = misDay(sp, B, d, e);
+    const step = () => { misRun = null; if (document.hidden || cur.phase === 'busy') { misRun = setTimeout(step, 5000); return; } const t0 = Date.now(); try { for (;;) { const r = it.next(); if (r.done) { const q = gvTry('mis:est'), v = q.ok && isRec(q.v) && isRec(q.v.s) ? q.v : { v: 1, s: {} }; if (q.ok && ((v.s[sp] || {}).d || '') === at) { v.s[sp] = r.value; gsOk('mis:est', v); } return; } if (Date.now() - t0 > SLICE_MS) break; } } catch (x) { noteOnce('Our own numbers could not learn from a day', errLine(x)); return; } misRun = setTimeout(step, 30); }; misRun = setTimeout(step, 0);
+  }
+  const misPct = f => `${f > 1 ? '+' : '−'}${Math.max(1, Math.round(Math.abs(f - 1) * 100))} %`;
+  /** 📈's sentence | ''. */
+  function misTxt() {
+    const S = misGet().s, on = [], n = Object.values(S).reduce((a, e) => a + (+e.n || 0), 0); if (!n) return ''; for (const [sp, e] of Object.entries(S)) for (const k of Object.keys(e.c || {})) { const f = misF(sp, k), s = f === 1 ? null : hmStat(sp, k); if (s) on.push(`${SX_SPN[sp] || sp} ${String(s.label).toLowerCase()} ${misPct(f)}`); }
+    return `Learned from ${n.toLocaleString('en-US')} of our own numbers since they began to count: ${on.length ? `${on.slice(0, 6).join(', ')}; the rest are right as they are` : 'none runs high or low by more than chance, so nothing is changed'}.`;
+  }
+  setInterval(() => { misTurn(); }, 60000 + 37);
 
   /* 1.58 — my bets. The panel knew what it showed, never what you took: its record was of every pick at the bar, a line you had money
    * on scrolled away with the next reading, and "no chasing" guarded Claude's earlier picks, not yours. A ★ on every card marks a line
@@ -61957,8 +61941,7 @@ Answer with the JSON object described by the response format.`;
    * was taken from, where the tile's own numbers put it near 13%; the user, Dec 17 2026, asked whether a ★ line on a tile should be priced
    * by the newest reading like the tile's other lines: "Price by newest reading"). A mark on a line about the score — a total, a spread, a
    * winner, a part's — is priced as the tile prices a line (ladSt): a newer reading's own row of the same bet (newerBet, as before), else
-   * the line itself against the newest reading's numbers (gen). One number for one mark wherever it is priced — the tiles, the strip, its
-   * stop point, Wait for the drop's "you took", the alerts (mbRow). Its words, "when you took it" and your record are as they were. A
+   * the line itself against the newest reading's numbers (gen). A
    * team's count (corners, cards…) keeps its reading — its numbers are the row's own —, as does a line about the rest of the game (it
    * depends on when it was made: newerBet's rule). A player's prop is passed on as it is: liveOf prices it by the newest reading's
    * projection of the player where that reading has one for its number (1.70.0 (b) — pnFor), as his cards are. x: [row, isProp, reading]
@@ -62038,13 +62021,10 @@ Answer with the JSON object described by the response format.`;
    * hockey 15:00 / 10:00 / 5:00 …, soccer 60' / 70' / 80' / 85'; a line on the 1st half / quarter / period by its own part's), the score —
    * or the player's count, the team's count — at which its chance falls under an even chance, and under your bar sooner: "Stop point (by
    * this reading's numbers): under an even chance if LSU leads by 38+ with 10:00 left · 41+ with 7:00 · 43+ with 5:00. Under your 60%
-   * sooner: 35+ with 10:00." Found by the tracker itself (trackPick, anchored as the card is — anchorLive — and said as the cards say a
-   * chance — lcAdj) on a copy of the game with its clock at the checkpoint and the number moved by halving until the chance crosses 50%
-   * and your bar — the tracker "Wait for the drop" runs too. The panel's own chance only: no price, no odds, no "value". Worked out a
+   * sooner: 35+ with 10:00." The panel's own chance only: no price, no odds, no "value". Worked out a
    * slice at a time after the panel is drawn (spRun: SLICE_MS, never inside a draw), kept per line by the reading, Real's box read, the
    * score and the minute of the game (spMemo) and shown as last worked out meanwhile. Drawn inside the ★ elements only (.nolog: never in
-   * the watch log); never sent to Claude, Edge, the review, the learners or the problem log. The alert for a ★ under an even chance
-   * (mbTick) stays as it is — this is the number ahead of it. Nothing when no checkpoint can turn it: settled, already under an even
+   * the watch log); never sent to Claude, Edge, the review, the learners or the problem log. Nothing when no checkpoint can turn it: settled, already under an even
    * chance, overtime or a break with no regulation left, a sport the tracker prices by innings or sets, a part prop (its count is kept
    * by part), or no number within reach that turns it. */
   const SP_CHECK = { nba: [10, 7, 5, 3, 2, 1], wnba: [10, 7, 5, 3, 2, 1], ncaam: [10, 7, 5, 3, 2, 1], ncaaw: [10, 7, 5, 3, 2, 1], nfl: [10, 7, 5, 3, 2], ncaaf: [10, 7, 5, 3, 2], nhl: [15, 10, 5, 3, 2], soccer: [30, 20, 10, 5], mlb: [3, 2, 1], ncaabb: [3, 2, 1] }, SP_N = 3, SP_GOALS = /^(soccer|nhl)$/;
@@ -64568,10 +64548,7 @@ Answer with the JSON object described by the response format.`;
   /** 1.70.6: a list row's state in one phrase — a game being read says its step ("Reading both teams…"), never "reading… · Reading both teams". */
   /** 1.70.6: the picker's sport chips by family — basketball, football, hockey, baseball, soccer, the rest — never SLATE_SPORTS' own order (the likeliest first, for the look-ups). */
   const PICK_ORDER = ['nba', 'wnba', 'ncaam', 'ncaaw', 'nfl', 'ncaaf', 'nhl', 'mlb', 'ncaabb', 'soccer', 'tennis'];
-  /* 1.70.7 F18 — the picker showed all 11 sports' chips (16 chips at once with the days and the windows). It shows the sports with games
-   * on the picker's day: a sport whose day list this browser holds (any age — no request is made for it) shows when it has a game that
-   * day and folds when it has none; a sport not looked up yet shows in its season (PICK_SEASON: first and last month, wrapping the new
-   * year; soccer every month). The sport chosen and the sports of the games picked always show; "＋ N more" shows the rest. Display only. */
+  /* 1.70.7 F18 — the picker showed all 11 sports' chips (16 chips at once with the days and the windows). The sport chosen and the sports of the games picked always show; "＋ N more" shows the rest. Display only. */
   const PICK_SEASON = { nba: [10, 6], wnba: [5, 10], ncaam: [11, 4], ncaaw: [11, 4], nfl: [9, 2], ncaaf: [8, 1], nhl: [10, 6], mlb: [3, 11], ncaabb: [2, 6], tennis: [1, 11] };
   const pickInSeason = (sp, m) => { const r = PICK_SEASON[sp]; return !r || (r[0] <= r[1] ? m >= r[0] && m <= r[1] : m >= r[0] || m <= r[1]); };
   /** Whether the day list this browser holds says the sport has games on the picker's day → true / false / null (not held for each of its Eastern days). */
