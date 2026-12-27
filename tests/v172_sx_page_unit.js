@@ -22,9 +22,11 @@ const rule = sel => rules.filter(([s]) => s === sel).map(([, b]) => b).join(';')
 const st0 = () => ({ display: 'none' });
 const mkBody = () => ({ innerHTML: '', scrollTop: 0, style: {}, querySelector: () => null, querySelectorAll: () => [] });
 const mkUi = () => ({ head: { innerHTML: '', querySelector: () => null }, body: mkBody(), gl: { style: st0() }, wbar: { style: st0() }, sxBar: { style: st0() }, sxIn: { value: '' }, find: null });
+// (1.84.61: a side's number in play is asked of the tracker by one door, sxTrkOn: where a page here has a stand-in for the projection, that door says the stand-in's own live total and margin)
+const TRK = /let sxTrkOn = /.test(SRC) ? " if (o.sxProjOf) { const F = sxProjOf, T0 = sxTrkOn.real || sxTrkOn; sxTrkOn = sp => { const f = st => { try { return F({ k: 't', sp, id: String(cur.game && cur.game.homeTeamId) }, { stat: st, lens: 'game', part: 'full' }); } catch { return null; } }, t = f('tot'), m = f('mar'); return t && m && t.live != null && m.live != null ? { a: (t.live - m.live) / 2, h: (t.live + m.live) / 2, by: t.src === 'model' ? 'model' : 'reading', p: () => null } : /=>/.test(String(F)) ? null : T0(sp); }; sxTrkOn.real = T0; }" : '';
 const ENGN = ['sxResolve', 'sxStatOf', 'sxStats', 'sxQuick', 'sxSearch', 'sxEnt', 'sxSeries', 'sxCalc', 'sxSnaps', 'sxTeammates', 'sxMatch', 'sxRecentAdd', 'sxTonight', 'sxSup', 'sxCwin', 'sxPace', 'sxProjOf', 'sxProjWhy', 'sxPjNow'].filter(n => new RegExp(`function ${n}\\b`).test(SRC));
 const NAMES = ['view', 'cur', 'sxTyped', 'sxSeaMem', '~sxNbM', 'sxGo', 'sxDetailHtml', 'sxModel', 'sxAct', 'sxSel', 'sxDraw', 'sxSig', 'sxBlank', 'sxLineKey', 'setUi(v) { ui = v; }', 'setRender(f) { render = f; }',
-  ...ENGN.map(n => `real_${n}() { return ${n}; }`), `setEng(o) { ${ENGN.map(n => `if (o.${n}) ${n} = o.${n};`).join(' ')} }`];
+  ...ENGN.map(n => `real_${n}() { return ${n}; }`), `setEng(o) { ${ENGN.map(n => `if (o.${n}) ${n} = o.${n};`).join(' ')}${TRK} }`];
 const S = load(NAMES.filter(has), {}, { file: FILE, win: { innerWidth: 390 }, setTimeout: () => 1 });
 const REAL = Object.fromEntries(ENGN.map(n => [n, S[`real_${n}`]()]));
 
