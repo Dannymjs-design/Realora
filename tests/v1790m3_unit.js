@@ -7,6 +7,7 @@
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load, check, done } = require('./_script');
+require('./_script').always.noRo = 1; // (1.84.60: the score's pull on a hockey side's shots is tests/v235_rest_unit.js's; here a side's count stays the clock's)
 const { gitShow, noHistory } = require('./_git');
 let SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const has = (src, n) => new RegExp(`(?:function\\*?|const|let|var)\\s+${n}\\b`).test(src);
