@@ -24959,7 +24959,15 @@ Answer with the JSON object described by the response format.`;
    *  straight between, from 1 (level) or 0 at 0:00; from 1:30 to 2:00 (LVL_END_TO) eased into the tracker's own normal, which holds
    *  from there. The moneyline isn't priced as this mixture: that draws the extra level ends from every end alike — where they come from
    *  the side behind's near misses —, and the leader's chance fell as the clock ran (women's college up 2, the reading HOM +2: 84.9% at
-   *  1:00, 84.3% at 0:30; measured, a lead of 2 won 81% at 1:00 and 91% at 0:30); it is held under the level end instead (LVL_ML_OT). Measured offline, once — Real's own score and clock: no request, nothing
+   *  1:00, 84.3% at 0:30; measured, a lead of 2 won 81% at 1:00 and 91% at 0:30); it is held under the level end instead (LVL_ML_OT). On the
+   *  same ESPN games as the table above (313 NBA, 281 WNBA, 715 men's and 616 women's college games), every league pooled: per league, each shrunk toward the pool, did no better out of sample at any weight (log-loss 0.4782 at the best against
+   *  0.4786 pooled; 0.4798 at 20 games' weight), the leagues' own estimates within their noise of the pool. The games behind each knot
+   *  (2 5 10 15 20 30 45 60 90 s), with the level ends among the weighted games: level — 90 78 68 65 68 69 81 80 107 games, 61 of 76,
+   *  46 of 72, 40 of 63, 38 of 58, 33 of 55, 27 of 53, 21 of 47, 18 of 48, 17 of 59 · up 1 — 52 68 79 95 106 118 125 132 147, 2 of 43,
+   *  4 of 54, 6 of 65, 7 of 72, 10 of 80, 16 of 90, 19 of 86, 18 of 86, 18 of 91 · up 2 — 77 76 98 120 130 132 150 165 171, 8 of 60,
+   *  15 of 58, 14 of 66, 15 of 81, 17 of 85, 16 of 87, 16 of 98, 16 of 96, 15 of 87 · up 3 — 85 102 128 148 140 144 153 153 175, 4 of
+   *  69, 10 of 77, 10 of 89, 10 of 92, 10 of 92, 9 of 93, 10 of 96, 12 of 93, 12 of 80. Who has the ball is not in it (the panel's bp
+   *  keeps its say in who wins when it doesn't end level). Measured offline, once — Real's own score and clock: no request, nothing
    *  stored, nothing to Claude, the review, the learners or Edge. */
   const LVL_END_K = [2, 5, 10, 15, 20, 30, 45, 60, 90], LVL_END_TO = 120;
   /** (round 5 of 1.70.1) Where the measured level end prices what. The moneyline: at a lead of 1–3 held to 1 − LVL_ML_OT × the most
