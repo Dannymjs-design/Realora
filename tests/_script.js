@@ -20,9 +20,9 @@ const ccFlat = b => {
   Object.defineProperty(b, '__cc', { value: cc, enumerable: false });
   return b;
 };
-const always = {}; // (always.noLead = 1 at a file's top: every script it loads has the NBA's lead and its 4th quarter as before 1.84.59 — for a file whose NBA game in play is there for something else)
+const always = {}; // (always.noLead = 1 at a file's top: every script it loads has the NBA's lead and its 4th quarter as before 1.84.59 — for a file whose NBA game in play is there for something else; always.noRo = 1: football's and hockey's live counts by the clock, without the score's pull of 1.84.60)
 function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON object a stand-in Claude answers with (for tests of the two-step ask)
-  const src = (opts.noLead || always.noLead ? require('./_lead').noLead : x => x)((opts.noFb ? require('./_fbc').noFb : x => x)((opts.noSoc ? require('./_soc').noSoc : x => x)(opts.src || fs.readFileSync(opts.file || FILE, 'utf8')))); // (opts.noFb: football's own clock taken out, tests/_fbc.js; opts.noSoc: soccer's own clock taken out — tests/_soc.js —, for a test that is about something else and whose soccer game was made with the older numbers; opts.noLead: the NBA's lead and its 4th quarter as before, tests/_lead.js)
+  const src = (always.noRo ? require('./_ro').noRo : x => x)((opts.noLead || always.noLead ? require('./_lead').noLead : x => x)((opts.noFb ? require('./_fbc').noFb : x => x)((opts.noSoc ? require('./_soc').noSoc : x => x)(opts.src || fs.readFileSync(opts.file || FILE, 'utf8'))))); // (opts.noFb: football's own clock taken out, tests/_fbc.js; opts.noSoc: soccer's own clock taken out — tests/_soc.js —, for a test that is about something else and whose soccer game was made with the older numbers; opts.noLead: the NBA's lead and its 4th quarter as before, tests/_lead.js)
   // // (opts.file: another copy of the script — e.g. an older version, to compare a reading's text before and after a change; 1.28 opts.src: its text, e.g. from git show)
   const start = src.indexOf('(function () {'), end = src.lastIndexOf('})();');
   if (start < 0 || end < 0) throw new Error('the script is not shaped the way this loader expects');

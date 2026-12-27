@@ -12,6 +12,7 @@ const code=[block('  const COUNTS = [','  const PICKS_SCHEMA'), "const clockUp={
   (s.includes('  function injRow(') ? line(/  const sameFirst = [^\n]*\n/) : ''), // (1.79.0's second fix round) a player's entry in Real's in-game injury list: the first names agree
   (s.includes('  const SO_INCL = ') ? line(/  const SO_INCL = [^\n]*\n/) : ''), // (1.64.5's second review) the shoot-out question's own qualifier
   (s.includes('  const NHL_SH_FROM = ') || s.includes('  const NHL_ST_C = ') ? line(/  const ordN = n => [^\n]*\n/) : ''), // (1.70.1 (n)'s first build R2; 1.70.1 (n): the state walk) otMix's level end at every point of an NHL game names the period ("End 2nd")
+  (s.includes('  const GRID_K = ') ? line(/  const firstNum = [^\n]*\n/) + line(/  const pnMk = [^\n]*\n/) + line(/  const GRID_K = [^\n]*\n/) : ''), // (1.84.60) a football player's market, by its column
   (s.includes('  const READ_INCL_OT = ') ? line(/  const READ_INCL_OT = [^\n]*\n/) : ''), // (1.64.5 review) the shoot-out question reads past "incl. OT and Shootout"
   'return {trackPick, gameWindow};'].join('');
 const TOT={nba:21,ncaaf:16,soccer:1.6,nhl:2.3}, MAR={nba:12,ncaaf:15,soccer:1.3,nhl:1.6};

@@ -12,6 +12,7 @@
 //   node tests/v1840b_payload_unit.js   (RP_FILE=<another copy> compares that copy with 1.81.0)
 'use strict';
 const fs = require('fs'), path = require('path'), Module = require('module');
+require('./_script').always.noRo = 1; // (1.84.60: a held line in play reads the score too — a number of a line already sent, tests/v235_rest_unit.js's; here football's stands by the clock, as in 1.81.0)
 const { gitShow, noHistory } = require('./_git');
 const { ITEMS, FROM1840 } = require('./_v1840');
 const { MASK, maskLine } = require('./_v1790');

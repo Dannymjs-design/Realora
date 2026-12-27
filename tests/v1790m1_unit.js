@@ -12,6 +12,7 @@
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
 const { load, check, done } = require('./_script');
+require('./_script').always.noRo = 1; // (1.84.60: the score's pull on football's tries is tests/v235_rest_unit.js's; here a card's rest is the clock's)
 const SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, false, `threw: ${e && e.stack ? e.stack.split('\n').slice(0, 2).join(' | ') : e}`); } check(what, !!r[0], r[1]); };
 const NAMES = ['cur', 'trackPick', 'projLive', 'anchorLive', 'stampLive0', 'plOpp', 'oppMem', 'oppRate', 'oppBoxE', 'oppSubK', 'oppOld', 'liveBase', 'bbPitHtml', 'pnFor', 'liveOf', 'OPP_SUB', 'SLIP_PTS', 'heldN', 'nbCdf', 'phi', 'spWhole', 'omPersist', 'oppKeep', 'storeFam', 'blowTxt', 'playerOut', 'biInjBack', 'sgpPrep', 'fdQbNote'];
