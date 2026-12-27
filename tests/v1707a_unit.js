@@ -5,6 +5,7 @@
 // chrome in play; F38 the phone's foot before the tiles before the start. Display only. Each check fails on 1.70.6 (RP_FILE=<its copy>, e.g.
 // `git show 63c0bf6:real-predictor.user.js`), but the guards.
 const fs = require('fs'), path = require('path');
+require('./_script').always.noLead = 1; // (1.84.59: an NBA lead's own give-back and the 4th quarter's share taken out — they are tests/v234_lead_back_unit.js's; what this file checks is something else)
 const { load, check, done } = require('./_script');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js');
 const SRC = fs.readFileSync(FILE, 'utf8');

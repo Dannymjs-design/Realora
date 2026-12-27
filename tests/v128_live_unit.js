@@ -6,6 +6,7 @@
 // the box for the Projections tab, team_stats rows stamped with the box at an in-game reading's moment. The fixture is made up but shaped
 // like Real's (an NBA game, IND @ CLE).
 // (1.69.0 h1, the watch of DSU @ WIS: the cards said "19:25.0 left" where the tiles said "19:25 left" — the old tenths on every card clock were the defect; every clock is now Real's form: whole seconds, tenths in the last minute)
+require('./_script').always.noLead = 1; // (1.84.59: an NBA lead's own give-back and the 4th quarter's share taken out — they are tests/v234_lead_back_unit.js's; what this file checks is something else)
 const { load, check, done } = require('./_script');
 const { n135 } = require('./_n135'); // (1.35's colours left out — see tests/_n135.js)
 const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();

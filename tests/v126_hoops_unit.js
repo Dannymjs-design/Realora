@@ -6,6 +6,7 @@
 //  SCORING BASELINE's conference rows (college). The boxes, logs, timelines and season-feed rows below are made up but shaped like Real's
 //  (field names from real ones: statValues labels, position, started, minutes + seconds, didNotPlay, injuryStatus, conference on the team
 //  objects of the season feed — whose lines are never read). Plain Node, no installs; the real script through tests/_script.js.
+require('./_script').always.noLead = 1; // (1.84.59: an NBA lead's own give-back and the 4th quarter's share taken out — they are tests/v234_lead_back_unit.js's; what this file checks is something else)
 const { load, check, done } = require('./_script');
 const S = load(['brief', 'moreReadings', 'blowChance', 'minutesFromHere', 'restNights', 'startersOf', 'minLoad', 'lgHoops', 'teamSums', 'wholeTl', 'phi', 'diag']);
 const A = 11, H = 22;

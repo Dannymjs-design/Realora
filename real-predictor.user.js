@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.58
+// @version      1.84.59
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -4362,8 +4362,8 @@
         const k = f * 16, lo = Math.floor(k), gPool = shape.g[lo] + (shape.g[Math.min(16, lo + 1)] - shape.g[lo]) * (k - lo);
         const share = Math.max(0.02, Math.min(0.999, (shape.n * gPool + 40 * f) / (shape.n + 40))); // shrunk toward an even spread while the pool is small
         const el = f * M.reg, { ra, rh, w, how } = hoopsRest(sc, expA, expH, share, el, M, sport, out.pre.pace, hoopsSeen(d.stats?.gameBoxScore?.teamBoxScores, game)); // (1.79.0: pace and points a possession, each shrunk toward the model's own — hoopsRest)
-        const mNow = sc[1] + rh - (sc[0] + ra);
-        out.live = { f, share, w, how, shapeN: shape.n, sc, a: sc[0] + ra, h: sc[1] + rh, T: tot + ra + rh, otPts: levelOdds(mNow, msd * Math.sqrt(1 - f)) * M.ot, sd: learnedSd(sport, 'tot', 1 - f), ppmNow: tot / Math.max(0.5, el) };
+        const mNow = sc[1] + rh - (sc[0] + ra), [xa, xh] = leadRest(ra, rh, leadBack(sport, 1 - f, sc[1] - sc[0]));
+        out.live = { f, share, w, how, shapeN: shape.n, sc, a: sc[0] + xa, h: sc[1] + xh, T: tot + ra + rh, otPts: levelOdds(mNow, msd * Math.sqrt(1 - f)) * M.ot, sd: learnedSd(sport, 'tot', 1 - f), ppmNow: tot / Math.max(0.5, el) };
       }
       out.live.final = out.live.T + out.live.otPts;
     }
@@ -4429,7 +4429,7 @@
     // into the 4th the line still spoke of the 3rd's end. The later of the two)
     const fClk = game.period != null ? 1 - fracLeftRaw(game, sport) : NaN, fLv = mdl.live ? (Number.isFinite(fClk) ? Math.max(mdl.live.f, fClk) : mdl.live.f) : NaN;
     if (mdl.live && !mdl.live.ot && Number.isFinite(fLv) && fLv < 0.75) {
-      const Lv = mdl.live, mN = Lv.sc[1] - Lv.sc[0], x = blowFrom(sport, mN, Lv.h - Lv.a, fLv); // (1.84.0: the measured spread, one sum with the starter's card)
+      const Lv = mdl.live, mN = Lv.sc[1] - Lv.sc[0], x = blowFrom(sport, mN, Lv.h - Lv.a + leadBack(sport, 1 - Lv.f, mN), fLv); // (1.84.0: the measured spread, one sum with the starter's card) (1.84.59: both round the margin with nothing given back, as measured)
       if (x) {
         blow.live = { p: x.p, pA: x.pA, pH: x.pH };
         lines.push(`  from here: ${pc(x.p)} ({0} ${pc(x.pA)}, {1} ${pc(x.pH)}) — the margin now ${mN ? `{${mN > 0 ? 1 : 0}} +${Math.abs(mN)}` : 'level'}, heading for {${x.m >= 0 ? 1 : 0}} ${sg(Math.abs(x.m))} ${when} (±${f1(x.s)})`);
@@ -4707,8 +4707,8 @@
     const f = Math.max(0.02, Math.min(1, 1 - fracLeftRaw(game, sport))), g = Array.isArray(mk.g) && mk.g.length === 17 ? mk.g : null, n = g ? Math.max(0, +mk.n || 0) : 0;
     const k = f * 16, lo = Math.floor(k), gPool = g ? +g[lo] + (+g[Math.min(16, lo + 1)] - +g[lo]) * (k - lo) : f;
     const share = Math.max(0.02, Math.min(0.999, (n * gPool + 40 * f) / (n + 40))), el = f * M.reg, { ra, rh, w, how } = hoopsRest(sc, expA, expH, share, el, M, sport, +mk.p || null, hoopsSeen(tb, game)); // (1.79.0: as hoopsModel's in-game step — tb: the team box on screen)
-    const otPts = levelOdds(sc[1] + rh - (sc[0] + ra), MARGIN_SD[sport] * Math.sqrt(Math.max(0.03, 1 - f))) * M.ot;
-    return { a: sc[0] + ra, h: sc[1] + rh, final: tot + ra + rh + otPts, ot: otPts, w, how };
+    const otPts = levelOdds(sc[1] + rh - (sc[0] + ra), MARGIN_SD[sport] * Math.sqrt(Math.max(0.03, 1 - f))) * M.ot, [xa, xh] = leadRest(ra, rh, leadBack(sport, 1 - f, sc[1] - sc[0]));
+    return { a: sc[0] + xa, h: sc[1] + xh, final: tot + ra + rh + otPts, ot: otPts, w, how };
   }
   /** Soccer: goalsModel's in-game step from the kept rates, the box on screen (xG, red cards) and the clock → { a, h, final }; none past 90'. */
   function mdlSoccer(mk, game, tb) {
@@ -22775,7 +22775,7 @@ Answer with the JSON object described by the response format.`;
     const fgOk = game.spAt ? !o.noEn : !o.noEn && !o.noNote && !o.noCs && !(nhlMute > 0); // (review of 1.70.0 (a): a checkpoint is the panel's own price at that moment — Real's score and clock alone, no notice or chat of Real's in it — so the stop point and the path chart's back-fill carry the term as the head did)
     const hsGate = game.spAt ? !o.noEn : !o.noEn && !o.noNote && !(nhlMute > 0);
     let hsOk = false; if (hsGate && HOOPS_G[sport] && FOULG[sport] && !settled && !end && !otNext && !otNow && !inOT && !(rec.live && late && !moved)) { try { hsOk = foulGOwn(game, sport); } catch { hsOk = false; } }
-    const sNow = hsOk ? fNow * hgReg(sport) : null, kR = hsOk ? hoopsK(sport, fNow, f0) : null, gdOk = !!GRID_CLK[sport] && !settled && !end && !otNext && !otNow, kG = gdOk ? Math.min(1, gridG(sport, fNow) / gridG(sport, f0)) : null, kS = kR != null ? kR : kG != null ? kG : k, gNow = kR != null ? hoopsG(sport, sNow) : kG != null ? gridG(sport, fNow) : fNow; // (kS / gNow: the share of the reading's rest left, and of a plain game's — the shape's, else the clock's)
+    const sNow = hsOk ? fNow * hgReg(sport) : null, kR = hsOk ? hoopsK(sport, fNow, f0) : null, gdOk = !!GRID_CLK[sport] && !settled && !end && !otNext && !otNow, kG = gdOk ? Math.min(1, gridG(sport, fNow) / gridG(sport, f0)) : null, kS = kR != null ? kR : kG != null ? kG : Q4_SHORT[sport] && !late && !end && !otNext && !otNow ? Math.min(1, q4Left(sport, fNow) / q4Left(sport, f0)) : k, gNow = kR != null ? hoopsG(sport, sNow) : kG != null ? gridG(sport, fNow) : fNow; // (kS / gNow: the share of the reading's rest left, and of a plain game's — the shape's, else the clock's)
     if (kR == null) hsOk = false;
     let cR = 1; if (hsOk && !(late && moved)) { const g0 = hoopsG(sport, Math.min(1, f0) * hgReg(sport)); if (g0 > 0 && f0 > 0) cR = g0 / Math.min(1, f0); } // (nit 1 of the review of ffad282: the straight line an in-game reading's rest is measured from — its own pace from its moment, G(its moment) / its share of the clock — so inside 2:00 the table goes on exactly where de1c891 had it)
     let ra, rh, dS = 0; // (dS: the shape's part of each side's rest — B)
@@ -22795,6 +22795,7 @@ Answer with the JSON object described by the response format.`;
     let rl = null; if (ANCH.tot[sport]?.rest && !HOOPS.has(sport) && sport !== 'soccer' && !late && !otNow && !otNext && !settled && !o.noMore && !o.noLearn && k < 1) { try { rl = restLearn(rec, game, sport, (ra * (1 - k)) / k, (rh * (1 - k)) / k, a - a0, h - h0, (f0 - fNow) * (regMin || 60)); } catch { rl = null; } if (rl) { ra *= rl[0]; rh *= rl[1]; gl = { why: 'learn' }; } } // (1.79.0: the NHL's and football's — off: no weight listed)
     let gt = null; // (1.70.5 hoops: garbage time — gtHoops: a rout's rest slower, and the side behind closing part of it)
     if (GT_HOOPS[sport] && !late && !otNow && !otNext && !settled && !o.noMore && !o.noLearn) { try { gt = gtHoops(sport, h - a, fNow, h0 - a0, f0); } catch { gt = null; } if (gt) { const R = (ra + rh) * gt.f, d = R * gt.dm, lead = h - a; ra *= gt.f; rh *= gt.f; if (lead > 0) { rh = Math.max(0, rh - d / 2); ra += d / 2; } else if (lead < 0) { ra = Math.max(0, ra - d / 2); rh += d / 2; } } }
+    let gb = 0; if (LEAD_BACK[sport] && !late && !otNow && !otNext && !settled && !o.noMore) { gb = rh - ra; [ra, rh] = leadRest(ra, rh, leadBack(sport, fNow, h - a, h0 - a0, k)); gb -= rh - ra; } // (1.84.59: a lead gives some of itself back; the total stays. gb: the points of margin gone)
     let fgx = null, fgT = false; // (1.70.0 (a): the foul game — basketball's last minutes: the extra points the clock alone doesn't give, as measured; a live game at its own score and clock — foulGCut: on screen, lent as of its read, or a stop point's checkpoint / the path chart's moment (spAt) —, never a reading made late at this very score: its rest is its own end game. fgT: the table applies — fgx null then is a lead past its last knot, nothing to add)
     if (FOULG[sport] && fgOk && !settled && !end && !otNext && !(rec.live && late && !moved)) { fgT = true; try { fgx = foulGCut(game, sport); } catch { fgx = null; } }
     else if (otNext && FOULG[sport] && fgOk && !settled && otHoops(sport) && !(rec.live && late && !moved) && foulGOwn(game, sport)) { fgT = true; try { fgx = foulGTip(sport); } catch { fgx = null; } } // (1.70.3 (A): level at "End 4th" — or at an overtime's end — priced as the next overtime's tip, the foul game's variance there with it: the price doesn't step when the overtime starts; its review: the game's own gate, foulGOwn, as foulGCut's)
@@ -22907,7 +22908,7 @@ Answer with the JSON object described by the response format.`;
     //  words say "with no clock", a card's time "overtime, no clock"; a line that may go to Claude — run()'s held and moved lines, noNote — says no time
     //  at all, trackPick takes it out: "level · must win by 4+", "needs 6 more (expected ~13.3 more)")
     const left = so ? 'a shoot-out to decide it' : cfOtBare(game, sport) ? NO_CLOCK : secs == null ? (/^(mlb|ncaabb)$/.test(rec?.sport || '') ? (P0 === 9 && inOT && !settled && !bs ? xiTxt() : innTxt()) : `${Math.round(fNow * 100)}% of the game left`) : secs < 300 ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} left` : `~${Math.round(secs / 60)} min left`;
-    return { sport, end, regMin, P0, inOT, et, settled, f0: f0K, otNext, otNow, fS, viewOver, fNow, k, a, h, a0, h0, ra, rh, szA, szH, secs, left, so, ...(sb ? { sb: 1 } : {}), en, enD, pp: ppx, ppD, nhw, ...(md && Number.isFinite(ra) && Number.isFinite(rh) ? { md } : {}), ...(enE && !o.noMore ? { enE } : {}), ...(rAt ? { rAt } : {}), ...(J && Number.isFinite(ra) && Number.isFinite(rh) ? { J, ...(jAt ? { jAt } : {}) } : {}), ...(wE ? { wE } : {}), ...(ox && !o.noMore ? { ox } : {}), ...(sport === 'soccer' && !settled ? { sq: kd => socShare(kd, game, f0K, !!rec.live) } : {}), ...(gdOk && Number.isFinite(ra) && Number.isFinite(rh) && !o.noMore ? { rAt: r => { const q = d => gridSt(sport, d, fNow * r) / gridSt(sport, d, fNow), g = gridG(sport, fNow * r) / gridG(sport, fNow); return [ra * g * q(a - h), rh * g * q(h - a)]; }, /* (the rest at r × the time left, by the same clock and state: a level line's range between two draws) */ gk: `${((rNB ? rNB[0] : ra) / (gNow * gridSt(sport, a - h, fNow))).toFixed(4)}|${((rNB ? rNB[1] : rh) / (gNow * gridSt(sport, h - a, fNow))).toFixed(4)}${rNB ? `|${JSON.stringify(csBallOf(game).ball)}` : ''}` } : {}), ...(gdOk ? { gd: 1 } : {}), ...(cs ? { cs } : {}), ...(mv ? { mv } : {}), ...(gl || gt ? { gl: { ...(gl || {}), ...(gt ? { gt } : {}), why: gl ? (gt ? 'both' : 'learn') : 'gt' } } : {}), ...(vx && !o.noMore ? { vx } : {}), ...(fgk && !o.noMore ? { fgk } : {}), ...(hsOk ? { hs: true } : {}) }; // (fgk — review of 1.70.0 (a): the part of each side's foul-game points the clock doesn't run down between two reads, for the tickers)
+    return { sport, end, regMin, P0, inOT, et, settled, f0: f0K, otNext, otNow, fS, viewOver, fNow, k, a, h, a0, h0, ra, rh, szA, szH, secs, left, so, ...(sb ? { sb: 1 } : {}), en, enD, pp: ppx, ppD, nhw, ...(md && Number.isFinite(ra) && Number.isFinite(rh) ? { md } : {}), ...(enE && !o.noMore ? { enE } : {}), ...(rAt ? { rAt } : {}), ...(J && Number.isFinite(ra) && Number.isFinite(rh) ? { J, ...(jAt ? { jAt } : {}) } : {}), ...(wE ? { wE } : {}), ...(ox && !o.noMore ? { ox } : {}), ...(sport === 'soccer' && !settled ? { sq: kd => socShare(kd, game, f0K, !!rec.live) } : {}), ...(gdOk && Number.isFinite(ra) && Number.isFinite(rh) && !o.noMore ? { rAt: r => { const q = d => gridSt(sport, d, fNow * r) / gridSt(sport, d, fNow), g = gridG(sport, fNow * r) / gridG(sport, fNow); return [ra * g * q(a - h), rh * g * q(h - a)]; }, /* (the rest at r × the time left, by the same clock and state: a level line's range between two draws) */ gk: `${((rNB ? rNB[0] : ra) / (gNow * gridSt(sport, a - h, fNow))).toFixed(4)}|${((rNB ? rNB[1] : rh) / (gNow * gridSt(sport, h - a, fNow))).toFixed(4)}${rNB ? `|${JSON.stringify(csBallOf(game).ball)}` : ''}` } : {}), ...(gdOk ? { gd: 1 } : {}), ...(cs ? { cs } : {}), ...(mv ? { mv } : {}), ...(gl || gt ? { gl: { ...(gl || {}), ...(gt ? { gt } : {}), why: gl ? (gt ? 'both' : 'learn') : 'gt' } } : {}), ...(vx && !o.noMore ? { vx } : {}), ...(fgk && !o.noMore ? { fgk } : {}), ...(hsOk ? { hs: true } : {}), ...(gb ? { gb } : {}) }; // (fgk — review of 1.70.0 (a): the part of each side's foul-game points the clock doesn't run down between two reads, for the tickers)
   }
   /* 1.66.0 (b) — the live projection learns from the game itself where the games watched show it should (the user, Dec 16 2026, after
    * LR @ TEX — the reading 133.4, the final 148: "I also watched the projected total line slowly climb from 128 up to 148 … This acts like
@@ -22939,6 +22940,22 @@ Answer with the JSON object described by the response format.`;
     const f = Math.max(0.5, (1 - G.t * x) / (1 - G.t * x0)), dm = G.m * Math.max(0, x - (Math.sign(lead) === Math.sign(lead0) ? x0 : 0));
     return f !== 1 || dm > 0 ? { f, dm, x } : null;
   }
+  /* 1.84.59 — a lead gives some of itself back (the owner's yes to the plan, Dec 25 2026). After each quarter the side ahead stood a point or two too
+   * far ahead in the live margin, season after season in the NBA. Measured offline on 2023-24 alone (1,216 public finals, this script's own
+   * pre-game margin as of each): the share of a lead that comes back is c × √(the share of regulation left) — 18 % after the 1st, 15 % at the half, 10.5 %
+   * after the 3rd. It goes out from 4:00 to 2:00, as the foul game's table comes in, which gives a late lead back itself (FOULG). The total never moves.
+   * A reading made in play gives its own moment's lead back in its own number, by the clock: what that leaves out counts (was × √k). The NBA alone: the
+   * WNBA's later games don't prove it, and in the colleges it runs the other way. Its scores: docs/HISTORY.md. */
+  const LEAD_BACK = { nba: 0.21 };
+  /** The points of margin that come off a lead (home's; signed) with L of regulation left; was, k: the lead a reading made in play was made at, and the share of its rest still to play. */
+  const leadBack = (sport, L, lead, was = 0, k = 1) => (LEAD_BACK[sport] && L > 0 ? LEAD_BACK[sport] * Math.sqrt(L) * gtRamp(L * hgReg(sport), FOULG_WHOLE, FOULG_IN) * (lead - was * Math.sqrt(k)) : 0);
+  /** Each side's rest with d points of margin gone from home to away: half a side, none under 0, the two together as they were. */
+  const leadRest = (ra, rh, d) => { const x = Math.max(-ra, Math.min(rh, d / 2)); return [ra + x, rh - x]; };
+  /* 1.84.59 — the NBA's 4th quarter scores under a flat quarter of regulation: 24.1–24.4 % of it in each of four seasons, close games too; 24.3 %, fitted on the
+   * three older ones (2,944 public finals). q4Left: the share of a reading's points still to come with L of the clock left — the 4th's lower share gone by
+   * 4:00, where the foul game's own points start. The total alone: a half goes to each side. */
+  const Q4_SHORT = { nba: 0.007 };
+  const q4Left = (sport, L) => L - Q4_SHORT[sport] * (L >= 0.25 ? (1 - L) / 0.75 : gtRamp(L * hgReg(sport), FOULG_IN, hgReg(sport) / 4));
   /** (1.79.0) Possessions a side by a game's moment — mins minutes of regulation played, tot points on the board —: Real's live team box of
    *  the game on screen (or lent), brought to the score at e0 points a possession (hoopsSeen, HOOPS_BOX_OFF); a moment made up from that
    *  game: later (a stop point's, Wait for the drop's), the count now carried there at the pace shrunk so far; before now (the path chart's),
@@ -24172,7 +24189,7 @@ Answer with the JSON object described by the response format.`;
       if (!(mn >= 0.55 * RM)) return '';
     }
     const v = hbMemoGet(['blow', cur.key, rl.at, live ? [g.period, g.timeRemainingMinutes, g.timeRemainingSeconds, g.awayTeamScore, g.homeTeamScore].join(':') : 'pre'].join('|'), () => {
-      if (live) { const L = liveBase(rl, g), x = !L || L.settled || L.end ? null : blowFrom(sp, L.h - L.a, L.h - L.a + L.rh - L.ra, 1 - L.fNow, marSpreadK(sp, L.fNow, false, marWho(rl, g, sp))); return x && { p15: x.p, p20: x.p20 }; } // (1.84.0: SCORING MODEL's own "from here" sum; the colleges keep 1.79.0 XS's factor: without it the card said less still)
+      if (live) { const L = liveBase(rl, g), x = !L || L.settled || L.end ? null : blowFrom(sp, L.h - L.a, L.h - L.a + L.rh - L.ra + (L.gb || 0), 1 - L.fNow, marSpreadK(sp, L.fNow, false, marWho(rl, g, sp))); return x && { p15: x.p, p20: x.p20 }; } // (1.84.0: SCORING MODEL's own "from here" sum; the colleges keep 1.79.0 XS's factor: without it the card said less still)
       const s5 = learnedSd(sp, 'mar', 0.5), pp = rl.pred.projected_points, mu = 0.75 * ((+pp.home || 0) - (+pp.away || 0)); if (!s5) return null;
       const sd = (s5 / Math.SQRT1_2) * Math.sqrt(0.75); if (!Number.isFinite(mu) || !(sd > 0)) return null;
       const pB = b => 1 - phi((b - 0.5 - mu) / sd) + phi((-b + 0.5 - mu) / sd);
@@ -60489,8 +60506,7 @@ Answer with the JSON object described by the response format.`;
    * nothing more: none of Real's nodes is changed, moved, wrapped or copied. Found by Real's own ids and its accessibility words, never by its
    * generated classes; no side bar, or no room under Settings (icFind's room) — the folded head on the page, as before; never both, never
    * neither. Real's page draws its bar again: put back, at once or within a second; taken out IC_LOST_N times in a minute: the folded head for
-   * the rest of the page's life. Its colours are read from Real's page (icInk), so it follows Real's themes. On a phone: a round button at the
-   * foot, above Real's own bar (.wrap.ph.shut). It says one thing, the first that holds: an alert (amber) · a game in play with a reading
+   * the rest of the page's life. It says one thing, the first that holds: an alert (amber) · a game in play with a reading
    * (green) · a reading being made (a ring, filled by its step) · one ready (blue) · nothing; on a computer the words are its label under the
    * pointer, on a phone the game in play shows one number, the top line's chance now. A tap opens or folds the panel. No request, nothing
    * stored; the words of a ★ line stay in .nolog elements. */

@@ -6,6 +6,7 @@
 // the dot moves with the projection. A range, never a chance: no % anywhere. Display only — the tracker prices every pick exactly as 1.28
 // did (checked against efdf6b7). Fixtures are shaped like Real's responses (NBA IND @ CLE as tests/v123_unit.js, NHL COL @ BOS as
 // tests/v122_unit.js, MLB NYY @ BOS, soccer ATA @ LEC as tests/look_unit.js).
+require('./_script').always.noLead = 1; // (1.84.59: an NBA lead's own give-back and the 4th quarter's share taken out — they are tests/v234_lead_back_unit.js's; what this file checks is something else)
 const { load: load17, check, done } = require('./_script'), { nrLoad } = require('./_n1790'), load = nrLoad(load17); // (1.79.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1790.js)
 const { gitShow, noHistory } = require('./_git'); // (1.70.0: a commit this checkout lacks fails in a shallow clone — tests/_git.js)
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));

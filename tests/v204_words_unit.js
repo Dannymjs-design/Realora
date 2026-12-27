@@ -10,6 +10,7 @@
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
+require('./_script').always.noLead = 1; // (1.84.59: an NBA lead's own give-back and the 4th quarter's share are tests/v234_lead_back_unit.js's, and what they do to a request in play tests/v234_lead_payload_unit.js's)
 const { load: load0, check, done } = require('./_script');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8');
 const has = n => new RegExp(`(?:(?:async )?function\\*?\\s+${n}\\b|(?:const|let|var)\\s+${n}\\b|[,{]\\s*${n}\\s*=)`).test(SRC);

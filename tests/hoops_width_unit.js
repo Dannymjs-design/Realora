@@ -2,6 +2,7 @@
 // time left and — in college — by how far the season has gone and how unlike the two sides are. 12 points had been said for the NBA's margin
 // where 14 to 15 came, and until a third of the game was gone the range stood still at them; college was surest in its first week.
 //   node tests/hoops_width_unit.js      RP_FILE=<an older copy>: the checks that show what changed fail there.
+require('./_script').always.noLead = 1; // (1.84.59: an NBA lead's own give-back and the 4th quarter's share taken out — they are tests/v234_lead_back_unit.js's; what this file checks is something else)
 const { load, check, done } = require('./_script'), { noMarK } = require('./_xs'), { gitShow, noHistory } = require('./_git'), fs = require('fs'), path = require('path');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8'), has = (s, n) => new RegExp(`(?:const|function) ${n}\\b|, ${n} = `).test(s);
 const NAMES = ['cur', 'liveBase', 'trackPick', 'fracLeftRaw', 'projLive', 'learnedSd', 'MARGIN_SD', 'TOTAL_SD', 'PRIOR_N', 'marSpreadK', 'totSpreadK', 'fillAlts', 'numsBand', 'sgpBuild', 'nvOf'], mk = (src, store = {}) => load(NAMES.filter(n => has(src, n)), { settings: { minConf: 60, totalsHigh: false }, ...store }, { src });

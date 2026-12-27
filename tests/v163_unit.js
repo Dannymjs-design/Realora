@@ -8,6 +8,7 @@
 //       on track for (pjhist), shown beside its "on track for"
 // The fixtures are made up.   Run: node tests/v163_unit.js   (V163_FILE = an older copy runs it on one)
 'use strict';
+require('./_script').always.noLead = 1; // (1.84.59: an NBA lead's own give-back and the 4th quarter's share taken out — they are tests/v234_lead_back_unit.js's; what this file checks is something else)
 const { load: load17 } = require('./_script'), { nrLoad } = require('./_n1790'), load0 = nrLoad(load17); // (1.79.0 (R): the live line's "Needs N in 17m · 1.15× normal" read back in 1.70.12's words — tests/_n1790.js)
 const FILE = process.env.V163_FILE || undefined;
 const L = (names, store = {}, o = {}) => load0(names, store, { file: FILE, ...o });

@@ -11,6 +11,7 @@
 //      end as the panel saw it, the first goal's timing before kick-off; display only, no request, never a pick.
 // Run: node tests/v153_unit.js   (V153_FILE=<an older copy> runs it on one)
 'use strict';
+require('./_script').always.noLead = 1; // (1.84.59: an NBA lead's own give-back and the 4th quarter's share taken out — they are tests/v234_lead_back_unit.js's; what this file checks is something else)
 const { load } = require('./_script');
 const SRC = require('fs').readFileSync(process.env.V153_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 let n = 0, bad = 0;

@@ -2,6 +2,7 @@
 // does to each side late, what having the ball is worth in the 4th quarter, and how far apart the finals lie (scoring plays by the drives,
 // at the values they really have). The older numbers spread a game's points evenly: with a quarter left 11.7 were said and 13.5 came.
 //   node tests/football_clock_unit.js      RP_FILE=<an older copy>: the checks that show what changed fail there.
+require('./_script').always.noLead = 1; // (1.84.59: an NBA lead's own give-back and the 4th quarter's share taken out — they are tests/v234_lead_back_unit.js's; what this file checks is something else)
 const { load, check, done } = require('./_script'), { noFb } = require('./_fbc'), { gitShow, noHistory } = require('./_git'), fs = require('fs'), path = require('path');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8'), has = (s, n) => new RegExp(`(?:const|function) ${n}\\b|, ${n} = `).test(s);
 const NAMES = ['cur', 'liveBase', 'trackPick', 'fracLeftRaw', 'nvOf', 'hoopsWin', 'sideDist', 'gridModel', 'gridLive', 'EVENT_PTS', 'GRID_Q', 'gridG', 'gridSt', 'projLive', 'winPart', 'gridNext', 'gridNeed', 'GRID_NEED', 'bandOf', 'convDist', 'sgpPrep', 'sgpScoreLayer', 'probOf'], mk = (src, more = []) => load(NAMES.filter(n => has(src, n)), { settings: { minConf: 60, totalsHigh: false } }, { src });

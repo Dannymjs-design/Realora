@@ -6,6 +6,7 @@
 // the copy lacks makes its checks wrong, never the file stop.
 'use strict';
 const fs = require('fs'), path = require('path');
+require('./_script').always.noLead = 1; // (1.84.59: an NBA lead's own give-back and the 4th quarter's share taken out — they are tests/v234_lead_back_unit.js's; what this file checks is something else)
 const { load, check, done } = require('./_script'), { gitShow, noHistory } = require('./_git');
 const { noMarK } = require('./_xs'); // (1.79.0 XS: the whole game's margin at its measured spread in play — its own checks are tests/v1790xs_unit.js)
 const FILE = process.env.RP_FILE || undefined, SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');

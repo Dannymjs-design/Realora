@@ -16,6 +16,7 @@
 //   node tests/v17012p_unit.js   (RP_FILE=<another copy> runs it against that copy)
 'use strict';
 const fs = require('fs'), path = require('path');
+require('./_script').always.noLead = 1; // (1.84.59: an NBA lead's own give-back and the 4th quarter's share taken out — they are tests/v234_lead_back_unit.js's; what this file checks is something else)
 const { load, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
 const SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
