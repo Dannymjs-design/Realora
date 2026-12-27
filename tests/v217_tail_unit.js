@@ -3,7 +3,7 @@
 // On 1.84.31 (RP_FILE=<that copy>) every check but those marked (guard) is wrong.
 'use strict';
 const { check, done, load } = require('./_script'), { World, run, clock } = require('./_hm_world'), { gitShow, noHistory } = require('./_git'), fs = require('fs'), path = require('path'), os = require('os');
-const J = JSON.stringify, FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8'), C = clock(Date.parse('2026-12-23T21:00:00Z')), BASE = 'a843998';
+const J = x => JSON.stringify(x, (k, v) => (k === 'wy' && v ? { ...v, k: undefined } : v)) /* (1.84.57: the reason's own short code, `wy.k`, is new; its words are compared) */, FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8'), C = clock(Date.parse('2026-12-23T21:00:00Z')), BASE = 'a843998';
 const T = async (name, f) => { let ok = false, d; try { [ok, d] = await f(); } catch (e) { d = String(e && e.stack || e).slice(0, 500); } check(name, !!ok, d); };
 const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
 /* the bell's share over z, summed by this test: no approximation of the script's */
