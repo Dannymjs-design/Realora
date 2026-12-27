@@ -5,6 +5,7 @@
 //    markets would create": a player's name opens his props (the reading's), or the panel's own market-style lines priced from his
 //    projection (labelled as such; no odds; not graded), marked reached / won / lost from Real's box;
 //  - the reads' and reviews' health (the "another" power-play goal, a key another tab changed, reviews given up on during a bad night).
+require('./_script').always.noCnt = 1; // (1.84.62: the panel's own counted lines at their older chances, tests/_cnt.js — the spreads are tests/v237_spread_unit.js's; what this file checks is something else)
 const { load, check, done } = require('./_script');
 const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));

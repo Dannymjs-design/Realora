@@ -194,8 +194,9 @@ function legsOf(X, m, b) {
     //  SGP_AGREE, still keeps out a leg whose simulation is far from its card). The simulation is held to the tracker here with the ratio
     //  taken out, as before; the ratio's own leg-by-leg gap is checked below)
     const SRC_P = require('fs').readFileSync(process.env.RP_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), KP = '  function prdRatio(sport, what, which, wl, toEnd) {';
-    const S1 = SRC_P.includes(KP) ? load(NAMES, STORE(), { src: SRC_P.replace(KP, `${KP} return 1;`) }) : S, prdGap = [];
+    const S1 = SRC_P.includes(KP) ? load(NAMES, STORE(), { src: require('./_cnt').noCnt(SRC_P.replace(KP, `${KP} return 1;`)) }) : S, prdGap = [], cntGap = []; // (1.84.62: a panel's own count is priced on its card at its measured spread, the simulation draws it as it did — the leg shows its card's chance —: held to each other without it, the gap with it checked below)
     for (const sport of Object.keys(FX)) for (const fl of [null, 0.75, 0.4, 0.1]) {
+      if (S1 !== S) { const m0 = moment(FX[sport](), fl), b0 = build(S, m0); for (const r of legsOf(S, m0, b0).rows) if (r.leg.kind !== 'score') cntGap.push([sport, fl, r.txt, +(r.sim - r.sup).toFixed(1)]); }
       if (S1 !== S && /^(nba|wnba|ncaam|ncaaw)$/.test(sport)) { const m0 = moment(FX[sport](), fl), b0 = build(S, m0); for (const r of legsOf(S, m0, b0).rows) if (/\b(1st|2nd|3rd|4th)[\s-]+(half|quarter)\b/i.test(r.txt) && r.leg.kind === 'score') prdGap.push([sport, fl, r.txt, +(r.sim - r.sup).toFixed(1)]); }
       const m = moment(FX[sport](), fl), b = build(S1, m), { rows } = legsOf(S1, m, b);
       const bad = rows.filter(r => { const t = tol(sport, r, fl); return t != null && Math.abs(r.sim - r.sup) > t; });
@@ -208,6 +209,7 @@ function legsOf(X, m, b) {
       check(`${sport} ${fl == null ? 'pre-game' : `${fl * 100}% left`}: the build's own guard dropped exactly the shown lines past SGP_AGREE (${over.length}) — none since 1.38`,
         b.out.drop.guard === over.length && over.length === 0 && over.every(r => !b.out.ok.includes(r.ref)), { drop: b.out.drop, over: over.map(r => `${r.ref} ${r.txt}: ${r.sim.toFixed(1)} vs ${r.sup.toFixed(1)}`) });
     }    if (S1 !== S) check(`(1.70.12 (p)) basketball's half and quarter legs compiled with the measured part spread on the card: each within the combos' guard (SGP_AGREE, 8) of its card — the simulation's own part spread kept (${prdGap.length} legs)`, prdGap.length > 0 && prdGap.every(x => Math.abs(x[3]) <= 8), prdGap.slice(0, 8));
+    if (S1 !== S) check(`(1.84.62) every count leg with the panel's own counts at their measured spread on the card: within the combos' guard (SGP_AGREE, 15), most of them well inside it (${cntGap.length} legs)`, cntGap.length > 100 && cntGap.every(x => Math.abs(x[3]) <= 9), cntGap.filter(x => Math.abs(x[3]) > 9).slice(0, 8));
 
     // NHL level at "End 3rd" and MLB level in the 9th
     const endStates = [

@@ -10,6 +10,7 @@
 //      lines under Top picks the same; none before the game or after it; a reading without its simulation multiplies, moved by its lift.
 //   node tests/v148_unit.js
 const { load, check, done } = require('./_script');
+require('./_script').always.noCnt = 1; // (1.84.62: the panel's own counts at their measured spread are tests/v237_spread_unit.js's; the demons here were laid out with the older chances)
 const { execFileSync } = require('child_process'), path = require('path'), fs = require('fs'), os = require('os');
 
 const T = 60;
