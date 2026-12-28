@@ -27,12 +27,12 @@ const tp = (t, rec, g, box = [], prop = false, tb = []) => { if (T.err) return {
   check('1: "Wirtz 2+ Shots on Target Under 1.5" and "Shots on Target · Under 1.5" (its safer line) are one bet — the rung that IS the line is no part of the question', Array.isArray(k) && !!k[0] && !!k[1] && k[0].k === k[1].k && k[0].d === k[1].d && k[0].l === k[1].l, k);
   const c = S.err ? null : S.betOf({ ...a, market: '3+ Shots on Target' }, true, false, null, 'soccer');
   check('…a rung that is another number than the line keeps its own key (a guard)', Array.isArray(k) && !!c && c.k !== k[1].k, [c, k[1]]);
-  const F = L0(['fillAlts', 'propChance'], { settings: { minConf: 60 } });
+  const F = L0(['fillAlts', 'propChance', '~altAs'], { settings: { minConf: 60 } }), as = t => (F.altAs ? F.altAs(t) : t); // (feedback batch, Dec 27 2026: the safer line at the count's measured spread, altAs)
   const p = { player_props: [
     { player: 'Florian Wirtz', market: 'Shots on Target', line: '0.5', pick: 'under', confidence: 55, projection: 0.6, range_low: 0, range_high: 2 },
     { player: 'Florian Wirtz', market: 'Shots', line: '1.5', pick: 'over', confidence: 50, projection: 1.68, range_low: 0, range_high: 4 } ], team_picks: [] };
-  const r = F.err ? F.err : tryV(() => { F.fillAlts(p, 'soccer', 'x', 60); return p.player_props.map(t => [t.alt_line, t.alt_confidence, Math.round(100 * F.propChance(t, t.alt_line, /over/i.test(t.alt_line || '')))]); });
-  check('1: a counted prop\'s safer line is priced as the tracker prices it (Poisson: SoT Under 1.5 at a 0.6 projection ≈ 88%, not a normal\'s number)', Array.isArray(r) && r.every(x => x[0] && Math.abs(x[1] - x[2]) <= 2) && r[0][0] === 'Under 1.5', r);
+  const r = F.err ? F.err : tryV(() => { F.fillAlts(p, 'soccer', 'x', 60); return p.player_props.map(t => [t.alt_line, t.alt_confidence, Math.round(100 * F.propChance(as(t), t.alt_line, /over/i.test(t.alt_line || '')))]); });
+  check('1: a counted prop\'s safer line is priced as the tracker prices it (a count: SoT Under 1.5 at a 0.6 projection ≈ 86 to 88%, not a normal\'s number)', Array.isArray(r) && r.every(x => x[0] && Math.abs(x[1] - x[2]) <= 2) && r[0][0] === 'Under 1.5', r);
 }
 
 // ===================================================================== 2 — a yes / no total folded with the same over / under

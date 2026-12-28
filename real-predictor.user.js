@@ -13670,12 +13670,12 @@ Answer with the JSON object described by the response format.`;
   /** (1.63.5) A counted prop's safer line (goals, shots, saves… — COUNT_STAT, as propChance and the tracker price it): the first whole line
    *  past the main one whose Poisson chance reaches fillAlts' aim, at the mean the projection gives or the one the main line's confidence
    *  backs out — whichever is less sure for the pick. → { L, c } | null (none) | undefined (not a count: the range's normal, as before). */
-  function countAlt(t, main, over, pr, T) {
+  function countAlt(t, main, over, pr, T, k = null) { // (k: the count's measured variance over its mean, altVar; none: a Poisson)
     // (1.63.5 review: an in-game reading stamps at0 — what he had when it was read — before fillAlts; the count still to come is priced as
     //  propChance prices it: the projection less at0, each line less at0 — it used to fall back to the range's normal in play, 79% against 88%)
     const v = Number.isFinite(+t.at0) ? Math.max(0, +t.at0) : 0;
     if (!COUNT_STAT.test(String(t.market || '')) || !(pr >= 0) || pr - v > 25 || !(main >= 0)) return undefined;
-    const cdf = (m, x) => { if (x < 0) return 0; let term = Math.exp(-m), sum = term; for (let i = 1; i <= x; i++) { term *= m / i; sum += term; } return Math.min(1, sum); };
+    const cdf = (m, x) => { if (x < 0) return 0; if (k > 1) return nbCdf(m, k, x); let term = Math.exp(-m), sum = term; for (let i = 1; i <= x; i++) { term *= m / i; sum += term; } return Math.min(1, sum); };
     const pAt = (m, L) => (over ? 1 - cdf(m, Math.floor(L - v)) : cdf(m, Math.ceil(L - v) - 1)); // (the line's chance at mean m of what is still to come)
     const c0 = +t.confidence / 100;
     let m = Math.max(0.03, pr - v);
@@ -13696,6 +13696,15 @@ Answer with the JSON object described by the response format.`;
    *  brackets behind it ("First TD (own line)"). A stretch's count — "First Half Points", "First 5 Innings Strikeouts", "Shots on Goal" — is none. */
   const YES_NO_MK = /scorer\b|^\s*(?:player\s+)?to\s+[a-z]|\b(?:first|1st|last|next)\s+(?:(?:team|player)\s+)?(?:to|goal|touch\s?down|td|field\s+goal|basket|home\s+run|3-?\s?pointer|card|assist|rebound|point|hit|run|try)\b|\bboth\s+halves\b|\banytime\b|\b(?:goal|score)\s+or\s+assist\b|(?<!\bon[\s-])\b(?:goal|touch\s?down|td|home\s+run|card|penalty\s+save)\s*$/i;
   const yesNoMk = mk => YES_NO_MK.test(String(mk || '').replace(/(?:\s*\([^()]*\))+\s*$/, ''));
+  /** The measured variance over the mean (1.84.62: cntVar, CNT_PART) of a prop of Claude's, for its safer line alone, at m still to come | null: none measured. */
+  function altVar(t, sport, m) {
+    const mk = String(t.market || ''), fam = OWN_FAMILY[sport]; if (!fam || !(m > 0) || yesNoMk(mk) || LEN_MK.test(mk) || /%|\brate\b|\bper\b|\brest\b|remaining|\b(?:first|last|next)\s+\d/i.test(mk)) return null;
+    const of = x => PROP_STATS.find(([re]) => re.test(x)), ps = of(mk), own = ps && OWN_MARKETS[fam].find(([n]) => of(n) === ps); if (!own) return null;
+    if (partMk(mk, sport)) { if (fam === 'hoops' && own[0] === 'Points') return /quarter|qtr|\bq\s?[1-4]\b|\b[1-4]\s?q\b/i.test(mk) ? CNT_PART.q : /half|\bh\s?[12]\b|\b[12]\s?h\b/i.test(mk) ? CNT_PART.h : null; if (own[2]) return null; }
+    return cntVar(sport, own[0], m) || null;
+  }
+  /** A pick whose safer line stands on that spread, as its safer line is priced (supportOf). */
+  const altMs = t => !!t && (t.alt_ph > 1 || t.alt_sd > 0), altAs = t => (t.alt_ph > 1 ? { ...t, ph: t.alt_ph } : t.alt_sd > 0 ? { ...t, range_low: '', range_high: '', sd0: t.alt_sd } : t);
   function fillAlts(p, sport, label, T, frac = 1, L = getLearn(sport), names = null, ot = false, rec = null, game = null) { // (ot — 1.79.0 XS: regulation over at the reading's moment; rec, game — 1.84.27: the reading as the tracker reads it and its game, for a college game's own width: marWho)
     if (!p) return p;
     const rf = rangeFactor(L);
@@ -13706,18 +13715,19 @@ Answer with the JSON object described by the response format.`;
       const over = t.pick === 'over', main = lineIn(t.line), pr = +t.projection, rg = rangeOf(t), [lo, hi] = rg || [NaN, NaN];
       if (!Number.isFinite(main) || t.projection === '' || t.projection == null || !Number.isFinite(pr) || (rg && !(lo < pr && pr < hi))) continue; // (1.84.0: no range — rangeOf — is no reason to leave a counted prop without a safer line: countAlt never reads it)
       if (!over && main < 1 && (!rg || yesNoMk(t.market))) continue; // (1.84.0, review A1: a "no" at Under 0.5 — with no range none at all, a plain count's too, as before)
+      const left = pr - (Number.isFinite(+t.at0) ? Math.max(0, +t.at0) : 0), vm = altVar(t, sport, left);
       { // (1.63.5, Leeds v Liverpool watched: Wirtz's Shots on Target safer Under 1.5 said 79% — a normal from the range — while propChance and
         //  the tracker price that line 88% on a Poisson, the panel's "2+ Shots on Target Under 1.5" beside it: a count's safer line on its Poisson,
         //  at the mean both its projection and its confidence support — the more doubtful of the two — a whole line at a time)
-        const pc = countAlt(t, main, over, pr, T);
-        if (pc !== undefined) { if (pc) Object.assign(freshAlt(t), { alt_line: `${over ? 'Over' : 'Under'} ${pc.L}`, alt_confidence: pc.c, alt_hit_rate: '', alt_auto: true }); continue; }
+        const pc = countAlt(t, main, over, pr, T, vm);
+        if (pc !== undefined) { if (pc) Object.assign(freshAlt(t), { alt_line: `${over ? 'Over' : 'Under'} ${pc.L}`, alt_confidence: pc.c, alt_hit_rate: '', alt_auto: true, ...(vm > 1 ? { alt_ph: +vm.toFixed(3) } : {}) }); continue; }
       }
       if (!rg) continue;
-      const sd = (rf * (over ? pr - lo : hi - pr)) / 1.2816;
+      const sr = (rf * (over ? pr - lo : hi - pr)) / 1.2816, sm = vm > 0 ? Math.sqrt(vm * left) : 0, sd = sr > 0 ? Math.max(sr, sm) : sr; // (never narrower than such a number was measured to land)
       if (!(sd > 0)) continue;
       const cc = center(main, +t.confidence, sd, over), mu = over ? Math.min(cc, pr) : Math.max(cc, pr); // safe by both its confidence and its projection
       const r = safer(main, mu, sd, over, T);
-      if (r && (!over || r.L > 0 || main < 0)) Object.assign(freshAlt(t), { alt_line: `${over ? 'Over' : 'Under'} ${r.L}`, alt_confidence: r.c, alt_hit_rate: '', alt_auto: true }); // (no "Over -0.5" on a count — but a line already below 0, golf's score to par, goes further below: 1.28)
+      if (r && (!over || r.L > 0 || main < 0)) Object.assign(freshAlt(t), { alt_line: `${over ? 'Over' : 'Under'} ${r.L}`, alt_confidence: r.c, alt_hit_rate: '', alt_auto: true, ...(sm > sr ? { alt_sd: +sm.toFixed(3) } : {}) }); // (no "Over -0.5" on a count — but a line already below 0, golf's score to par, goes further below: 1.28)
     }
     const kW = HOOPS.has(sport) ? marWho(rec || { pred: p }, game || cur.game, sport) : null, kP = frac >= 0.97, tsd = learnedSd(sport, 'tot', frac, L) * totSpreadK(sport, 'tot', frac, ot, kW, kP), msd = learnedSd(sport, 'mar', frac, L) * marSpreadK(sport, frac, ot, kW, kP) /* (1.79.0 XS: safer lines at the measured spread, as their cards are priced) */, teamSd = learnedSd(sport, 'team', frac, L) * totSpreadK(sport, 'team', frac, ot, kW, kP);
     if (!tsd) return p;
@@ -14026,7 +14036,7 @@ Answer with the JSON object described by the response format.`;
   function calibrateScriptAlts(p, sport, L = getLearn(sport), support = null) {
     if (!p || !settings.learn) return p;
     for (const [list, isProp] of [[p.team_picks || [], false], [p.player_props || [], true]]) for (const t of list) if (t.alt_auto) { const sup = support ? support(t, isProp, true) : undefined;
-      calibrateConf(t, 'alt_confidence', 'raw_alt_confidence', L.calibScript, null, sup === undefined ? null : sup == null ? +t.alt_confidence : sup); if (support && sup == null) delete t.alt_cal_held; }
+      if (altMs(t) && calShift(L.calibScript, +t.alt_confidence) < 0) continue; /* (at its measured spread already: 1.84.62's rule for the panel's own) */ calibrateConf(t, 'alt_confidence', 'raw_alt_confidence', L.calibScript, null, sup === undefined ? null : sup == null ? +t.alt_confidence : sup); if (support && sup == null) delete t.alt_cal_held; }
     return p;
   }
   /** The last word on every confidence — main lines, 2nd looks and safer lines alike — after the track record has had its say:
@@ -14223,7 +14233,7 @@ Answer with the JSON object described by the response format.`;
   /** A safer line the script puts in place of another drops what belonged to the old one — its number before the track record
    *  (raw_alt_confidence: calibrateScriptAlts would skip the new line, the card would say "Safer line was 58%", and the review would
    *  file the new line's result under the old line's number), its held-back mark, its lowered-from, its hit rate. */
-  function freshAlt(t) { for (const k of ['raw_alt_confidence', 'alt_cap0', 'alt_ps0', 'alt_ps1', 'alt_os', 'alt_os0', 'alt_os1', 'alt_cal_held', 'alt_against_own', 'alt_hit_rate', 'alt_hit_src', 'alt_hit_ten', 'alt_cut', 'alt_flip', 'alt_bet', 'alt_live0', 'alt_line']) delete t[k]; return t; } // (fillAlts and soccerAlts too — 1.28 review)
+  function freshAlt(t) { for (const k of ['raw_alt_confidence', 'alt_cap0', 'alt_ps0', 'alt_ps1', 'alt_os', 'alt_os0', 'alt_os1', 'alt_cal_held', 'alt_against_own', 'alt_hit_rate', 'alt_hit_src', 'alt_hit_ten', 'alt_cut', 'alt_flip', 'alt_bet', 'alt_live0', 'alt_line', 'alt_ph', 'alt_sd']) delete t[k]; return t; } // (fillAlts and soccerAlts too — 1.28 review)
   const halfSteps = (a, b) => Array.from({ length: Math.round(b - a) + 1 }, (_, i) => a + i);
   const WIN_LADDER = { nba: halfSteps(1.5, 15.5), wnba: halfSteps(1.5, 13.5), ncaam: halfSteps(1.5, 17.5), ncaaw: halfSteps(1.5, 17.5), nfl: halfSteps(1.5, 14.5), ncaaf: halfSteps(1.5, 17.5),
     nhl: [1.5, 2.5], mlb: [1.5, 2.5, 3.5], ncaabb: [1.5, 2.5, 3.5, 4.5], soccer: ['dc', 1.5, 2.5] };
@@ -16936,7 +16946,7 @@ Answer with the JSON object described by the response format.`;
     const c = JSON.parse(JSON.stringify(pred || {}));
     for (const [ref, { it }] of Object.entries(refMap(c))) {
       it.ref = ref;
-      for (const k of ['yn_bet', 'raw_confidence', 'raw_alt_confidence', 'cap0', 'alt_cap0', 'ps0', 'ps1', 'alt_ps0', 'alt_ps1', 'os', 'alt_os', 'os0', 'os1', 'alt_os0', 'alt_os1', 'os_out', 'raw_win_probability', 'claude_win_probability', 'alt_auto', 'cal_held', 'alt_cal_held', 'hit_src', 'alt_hit_src', ...HIT_TEN, 'cut', 'alt_cut', 'flip', 'alt_flip', 'bet', 'alt_bet', 'closing', 'live0', 'alt_live0', 'own', 'alt_own', 'alt_win', 'read_settled', 'alt_read_settled', 'yn_np']) delete it[k];
+      for (const k of ['yn_bet', 'raw_confidence', 'raw_alt_confidence', 'cap0', 'alt_cap0', 'ps0', 'ps1', 'alt_ps0', 'alt_ps1', 'os', 'alt_os', 'os0', 'os1', 'alt_os0', 'alt_os1', 'os_out', 'raw_win_probability', 'claude_win_probability', 'alt_auto', 'cal_held', 'alt_cal_held', 'hit_src', 'alt_hit_src', ...HIT_TEN, 'cut', 'alt_cut', 'flip', 'alt_flip', 'bet', 'alt_bet', 'closing', 'live0', 'alt_live0', 'own', 'alt_own', 'alt_win', 'read_settled', 'alt_read_settled', 'yn_np', 'alt_ph', 'alt_sd']) delete it[k];
       for (const m of [it.carry, it.alt_carry]) if (m && typeof m === 'object') delete m.off; // (1.84.18, R-010: the panel's mark of a prop kept grey — the review is sent the row as before)
       // the panel's own bookkeeping: not part of what's graded (1.29 review: nor the panel's own won / lost for a line the score settled while the reading was made — the review grades it from the box)
     }
@@ -18682,7 +18692,7 @@ Answer with the JSON object described by the response format.`;
   /** What the card would say of c % by the three numbers F. cx: { pre, late (hardly any game left: no 95 cap), md: the model }; k: { who: a who-wins
    *  pick, tot: a total, s: a safer line of the script's }. */
   function mpCard(F, c, cx = {}, k = {}) {
-    let p = k.s ? mpPc(mpLg(c) + (F.s ? +F.s[0] || 0 : 0)) : mpAt(F, c, cx.pre && !k.who, cx.md); if (cx.pre && k.tot) p = Math.min(p, +c);
+    let p = k.s ? mpPc(mpLg(c) + (F.s ? k.ms ? Math.max(0, +F.s[0] || 0) : +F.s[0] || 0 : 0)) : /* (ms: a safer line at its measured spread is never lowered a second time) */ mpAt(F, c, cx.pre && !k.who, cx.md); if (cx.pre && k.tot) p = Math.min(p, +c);
     p = mpIn(p); return k.s || cx.late ? p : Math.min(95, p);
   }
   /** Beside the reading: { v: 2, T / P: [[Claude's, shown, its safer line's as made, shown, by the three numbers, the safer line's by them]] by the
@@ -18692,7 +18702,7 @@ Answer with the JSON object described by the response format.`;
     if (!W) return null; const S = mpGet(), F0 = mpNow(), F = F0 && +F0.n >= MP_GAMES ? F0 : null, on = mpOn();
     const fin = (c, o, f, k) => { if (c == null || f == null || c < 50 || !F) return null; if (on) return f; const n = mpCard(F, c, cx, k); return o == null || f === o ? n : f < o ? Math.min(n, f) : f; };
     const row = (t, isProp) => { const x = (t && W.get(t)) || {}, al = twoAl(t), who = !isProp && psWho(t), f = twoNum(t?.confidence), fa = al ? twoNum(t.alt_confidence) : null, s = !!(t && t.alt_auto), a = !al ? null : s ? (x.sl === al ? twoNum(x.s) : null) : x.al === al ? twoNum(x.a) : null;
-      return [twoNum(x.c), f, a, fa, fin(twoNum(x.c), x.o, f, { who, tot: !isProp && totRow(t) }), fin(a, s ? x.so : x.oa, fa, { who, s, tot: !isProp && totRow(t, true) })]; };
+      return [twoNum(x.c), f, a, fa, fin(twoNum(x.c), x.o, f, { who, tot: !isProp && totRow(t) }), fin(a, s ? x.so : x.oa, fa, { who, s, ms: altMs(t), tot: !isProp && totRow(t, true) })]; };
     const T = (pred?.team_picks || []).map(t => row(t, false)), P = (pred?.player_props || []).map(t => row(t, true)), w = isRec(pred?.winner) ? W.get(pred.winner) || {} : null, wf = w ? twoNum(pred.winner.win_probability) : null;
     return T.length || P.length || w ? { v: 2, T, P, ...(w ? { W: [twoNum(w.c), wf, null, null, fin(twoNum(w.c), w.o, wf, { who: 1 }), null] } : {}), ...(F ? { f: { n: F.n, ...(F.g ? { g: F.g } : {}), ...(F.h ? { h: F.h } : {}) } } : {}), ...(on ? { on: 1 } : {}), ...(on && S.sw.own ? { own: 1 } : {}) } : null;
   }
@@ -18839,7 +18849,7 @@ Answer with the JSON object described by the response format.`;
   /** The safer lines the script made, by their own offset. */
   function mpAlts(pred, cx = {}) {
     const F = mpNow(); if (!F) return;
-    for (const [list, isProp] of [[pred?.team_picks, false], [pred?.player_props, true]]) for (const t of list || []) { const c = +t?.alt_confidence; if (!t || !t.alt_auto || !(c >= 50) || t.raw_alt_confidence != null) continue; const a = mpCard(F, c, cx, { s: 1, tot: !isProp && totRow(t, true) }); if (a !== Math.round(c)) { t.raw_alt_confidence = c; t.alt_confidence = a; } }
+    for (const [list, isProp] of [[pred?.team_picks, false], [pred?.player_props, true]]) for (const t of list || []) { const c = +t?.alt_confidence; if (!t || !t.alt_auto || !(c >= 50) || t.raw_alt_confidence != null) continue; const a = mpCard(F, c, cx, { s: 1, ms: altMs(t), tot: !isProp && totRow(t, true) }); if (a !== Math.round(c)) { t.raw_alt_confidence = c; t.alt_confidence = a; } }
   }
   /** 📈: one line while they are counted beside; what they do, in per cents, once they have taken over (HTML). */
   function mpHtml() {
@@ -27450,7 +27460,7 @@ Answer with the JSON object described by the response format.`;
           let st = null; try { st = trackPick({ ...t, promoted: !!alt }, true, rec, game, box); } catch { st = null; }
           if (st && !st.done && st.nums?.ga && Number.isFinite(st.p)) return st.p * 100;
         }
-        const pc = propChance(t, txt, over, undefined, plain);
+        const pc = propChance(alt ? altAs(t) : t, txt, over, undefined, plain);
         return pc == null ? null : pc * 100;
       }
       const pick = alt ? t.alt_pick : t.pick;
@@ -39575,7 +39585,7 @@ Answer with the JSON object described by the response format.`;
   /* 1.84.62 — how far a count really lands from its projection, for the panel's own lines alone (their chance and their safer line). As many one way
    * as the other a Poisson says a lead rebounder is over 85 % of the time by four and it came 82; a side's hits said 85 came 79. Per market
    * [a, b]: the variance is m × (a + b × m); none: a Poisson, or 0.35 of the projection, as before. Measured on finished games (docs/HISTORY.md, 1.84.62).
-   * CNT_PART: a player's points in a quarter and a half; CNT_TEAM: a side's counts. Never read for a pick of Claude's, nor by anything it is sent. */
+   * CNT_PART: a player's points in a quarter and a half; CNT_TEAM: a side's counts. Of a pick of Claude's, its safer line alone goes by it (altVar). */
   const CNT_VM = (() => {
     const nba = { Points: [4.01, -0.0559], Rebounds: [1.38, 0.0035], Assists: [1.2, 0.0291], 'Made Threes': [1.45, -0.116], Steals: [1.24, -0.126], Blocks: [1.08, 0.0915], Turnovers: [1.01, 0.0254], 'Made Field Goals': [1.5, -0.0432], 'Free Throws Made': [1.98, 0.0294], 'Offensive Rebounds': [1.17, 0.0723], 'Defensive Rebounds': [1.26, 0.0014], 'Pts + Reb + Ast': [4, -0.0388], 'Pts + Reb': [3.93, -0.0411], 'Pts + Ast': [3.79, -0.042], 'Reb + Ast': [1.79, -0.0214], 'Steals + Blocks': [1.08, 0.0681] };
     const wnba = { Points: [3.64, -0.0412], Rebounds: [1.42, -0.0084], Assists: [1.28, -0.015], 'Made Threes': [1.19, 0.0319], Steals: [1.12, -0.038], Blocks: [1.12, 0.0013], Turnovers: [1.15, -0.0917], 'Made Field Goals': [1.48, -0.0505], 'Free Throws Made': [1.96, 0.0974], 'Offensive Rebounds': [1.29, -0.0585], 'Defensive Rebounds': [1.25, 0.0061], 'Pts + Reb + Ast': [4.07, -0.0501], 'Pts + Reb': [3.97, -0.0524], 'Pts + Ast': [3.64, -0.0404], 'Reb + Ast': [1.65, -0.0185], 'Steals + Blocks': [1.07, 0.0279] };
