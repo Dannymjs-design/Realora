@@ -361,7 +361,7 @@ V('home-behind', 'hm', '(1.81.0) A line on a long run opened: the chart\'s page 
 V('more-home', 'hm', '(1.85.0) Soccer Real doesn\'t have: its strip on the main screen, under the games of the night (wide on a desktop).');
 V('more-list', 'hm', '(1.85.0) The day\'s list behind the strip, a league a card.');
 V('more-match', 'hm', '(1.85.0) A match on now: the head, the three cells, the open tile, what happened and the stats.');
-V('more-form', 'hm', '(1.85.0) The same match, its Form tab.');
+V('more-form', 'hm', '(1.85.0) The same match, its Chart tab.');
 V('more-before', 'hm', '(1.85.0) A match two hours before kick-off.');
 V('more-final', 'hm', '(1.85.0) A match that is over, in a league with no table and no stats.');
 V('home-wide', 'hm', '(1.81.0) The main screen at 780 px, in two columns.', false);
