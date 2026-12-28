@@ -344,6 +344,7 @@ V('save-three', 'svb', '(1.83.6) The box on a soccer win: three ways.', true);
 V('saved', 'svl', '(1.83.6) The Saved list with games on: on now, tonight, came out tonight, later, one with no game listed.', true);
 V('saved-edit', 'svl', '(1.83.6) The same with "Edit" tapped: a cross a row.', true);
 V('saved-none', 'svl', '(1.83.6) The Saved list with nothing kept.', true);
+V('saved-history', 'svl', '(Dec 27 2026) The Saved list with its History open: won, lost, push, did not play, and the count on top.', true);
 V('edge-settings', 'edg', '(1.81.0) ⚙: the ★ lines sent to the owner\'s own server for alerts on their phone — the switch, what is sent, where it stands.', true);
 V('edge-stars', 'edg', '(1.81.0) "Your bets on this game" with a line that server can\'t count, and how many are on the phone.', true);
 
@@ -552,19 +553,21 @@ async function svbScenario(B, device) {
     if (wanted('save-three', device)) { await open(who.s); await go('[data-act="sxStat"][data-v="win"]'); await go('[data-act="sxSvT"]'); await capture(S, 'save-three', { wait: 500 }); }
   } finally { await S.close(); }
 }
+/** Kept lines of the days before `now`, their games over (feedback batch, Dec 27 2026: History), made from one of the evening's. */
+const past = (e, now) => [[31, 1], [12, 0], [25, 'p'], [null, 'x'], [38, 1], [27, 1], [9, 0], [33, 1]].map(([v, r], i) => { const t = now - (i + 1.2) * 2 * 864e5, ln = r === 'p' ? 25 : 20.5 + i; return { ...e, at: t - HOUR, fs: t - HOUR, sd: v != null && v < ln ? (r === 1 ? 'u' : 'o') : 'o', kd: 'n', ln, sw: `Over ${ln}`, rw: `${v != null && v < ln && r === 1 ? 'Under' : 'Over'} ${ln} PTS`, our: undefined, q: { ...e.q, stat: 'pts', line: ln, part: 'full', side: v != null && v < ln && r === 1 ? 'u' : 'o' }, gm: { id: `99${i}`, t, me: 0, K: [e.key || 'AAA', 'BAN'], N: ['Aport', 'Bay'], I: [String(e.tid), '7001'], sc: [101 + i, 97], xt: null, f: t + 2.5 * HOUR, r, ...(v == null ? { dn: 1 } : { v }) } }; });
 /** (1.83.6) The Saved list, on the made-up evening (evening.js) with one game over early, two on and one to come. */
 async function svlScenario(B, device) {
   const desk = device === 'desktop', NOW = '2026-12-24T00:52:00Z', fx = FX.makeGame({ sport: 'nba', id: 880401, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0: Date.parse(NOW) + HOUR });
   const at = async (kept, views) => {
-    if (!views.some(([n]) => wanted(n, device))) return; const W = EV.evening({ now: NOW }); { const g = W.gOf('nba', 0); g.t -= 3 * HOUR; W.when(Date.parse(NOW)); } const S = await H.session(B, { device, games: [fx], store: { settings: { ...SETTINGS, auto: false }, sxSaved: EV.lines(W).slice(0, kept ? 60 : 1), ...EV.kept({}, ['2026-12-22T22:30:00Z', '2026-12-23T22:50:00Z']) } }); S.evening = W; S.home = true; if (desk) S.rail = 'dark';
+    if (!views.some(([n]) => wanted(n, device))) return; const W = EV.evening({ now: NOW }); { const g = W.gOf('nba', 0); g.t -= 3 * HOUR; W.when(Date.parse(NOW)); } const S = await H.session(B, { device, games: [fx], store: { settings: { ...SETTINGS, auto: false }, sxSaved: [...EV.lines(W).slice(0, kept ? 60 : 1), ...(kept ? past(EV.lines(W)[0], Date.parse(NOW)) : [])], ...EV.kept({}, ['2026-12-22T22:30:00Z', '2026-12-23T22:50:00Z']) } }); S.evening = W; S.home = true; if (desk) S.rail = 'dark';
     try {
       await S.open(fx, Date.parse(NOW) - Date.now()); await H.until(() => (desk ? S.page.evaluate(() => { const b = document.getElementById('real-predictor-button'), e = b && b.shadowRoot && b.shadowRoot.querySelector('.b'); if (e) e.click(); return !!e; }) : H.inRoot(S.page, r => { const h = r.querySelector('.wrap.shut .head'); if (h) h.click(); return !!h; })), 20000);
       if (!(await H.until(() => H.inRoot(S.page, r => !!r.querySelector('[data-view="hm"]') && !r.querySelector('.hmp') && !r.querySelector('.hmr.sk')), 40000))) console.log('   (the Saved list: the main screen is not whole in 40 s)'); await H.sleep(1000);
       if (kept) { if (!(await H.click(S.page, '[data-act="hmSv"]'))) console.log('   (the Saved list: no way in on the main screen)'); } else { await H.inRoot(S.page, r => { r.querySelector('[data-sx]').focus(); return true; }); await H.sleep(700); if (!(await H.click(S.page, '[data-act="sxSvL"]'))) console.log('   (the Saved list: no way in on the search)'); await H.sleep(500); await H.click(S.page, '[data-act="sxSvE"]'); await H.sleep(400); await H.click(S.page, '[data-act="sxSvD"]'); } // (nothing kept: the only one taken off)
-      await H.sleep(6000); for (const [n, f] of views) { if (f) { await H.click(S.page, f); await H.sleep(500); } await capture(S, n, { wait: 700 }); }
+      await H.sleep(6000); for (const [n, f] of views) { if (f) { await H.click(S.page, f); await H.sleep(500); } if (n === 'saved-history') await H.inRoot(S.page, r => { const h = r.querySelector('[data-sv="hi"]'); if (h) h.scrollIntoView({ block: 'start' }); return !!h; }); await capture(S, n, { wait: 700 }); }
     } finally { await S.close(); }
   };
-  await at(true, [['saved'], ['saved-edit', '[data-act="sxSvE"]']]); await at(false, [['saved-none']]);
+  await at(true, [['saved'], ['saved-history', '[data-act="sxSvH"]'], ['saved-edit', '[data-act="sxSvE"]']]); await at(false, [['saved-none']]);
 }
 /** (1.81.0) The ★ lines told on the phone: the owner's own server stood in for (harness.js, S.edgeCant: which lines it says it can't count) and never asked for real. */
 async function edgScenario(B, device) {
