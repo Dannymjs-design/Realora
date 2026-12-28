@@ -30,7 +30,7 @@ const tap = (S, a, d) => { S.hmAct(a, { dataset: d }); S.hmPump(); }, NIGHT = (o
     S.hide(true); const h0 = S.ui.body.cd[0].textContent, wr = S.ui.body.writes; await wait(150); const h1 = S.ui.body.writes; S.doc.hidden = false; S.hmCdTick();
     await T('1f a hidden tab ticks nothing; back in front it says the time that is', () => [h1 === wr && S.ui.body.cd[0].textContent !== h0 && S.ui.body.cd[0].textContent === S.hmCdTxt(t1), [wr, h1, h0, S.ui.body.cd[0].textContent]]);
     C.set(t1 + 500); S.hmCdTick(); const R3 = S.hmRegions();
-    await T('1g once it begins the words are gone and the tile says what a begun game\'s says', () => { const tile = (R3.nx.match(/<button class="hmt[\s\S]*?<\/button>/g) || []).find(x => /<strong>due</.test(x)); return [S.ui.body.cd[0].textContent === '' && !!tile && !/hmcd/.test(tile) && txt(tile).endsWith(`due since ${S.hmTm(t1)}`), [S.ui.body.cd[0].textContent, tile && txt(tile)]]; });
+    await T('1g once it begins the words are gone and the tile says what a begun game\'s says', () => { const tile = (R3.nx.match(/<button class="hmt[\s\S]*?<\/button>/g) || []).find(x => /<strong>starting</.test(x)); return [S.ui.body.cd[0].textContent === '' && !!tile && !/hmcd/.test(tile) && txt(tile).endsWith(`starting ${S.hmTm(t1)}`) /* (feedback batch, Dec 27 2026: "due" is "starting") */, [S.ui.body.cd[0].textContent, tile && txt(tile)]]; });
     C.set(t1 - 57 * M - 20e3); const hd = S.hmRegions().hd;
     await T('1h the head\'s "next in 58 min" is the same countdown', () => [/ · next <span class="hmcd" data-t="\d+"><\/span>/.test(hd) && hd.includes(`data-t="${t1}"`) && S.hmCdTxt(t1) === 'in 58 min', txt(hd)]); }
 

@@ -9,6 +9,7 @@ const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.u
 const SRC = fs.readFileSync(FILE, 'utf8');
 const T = (what, f) => { let r; try { r = f(); } catch (e) { r = [false, 'threw: ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e)]; } check(what, !!r[0], r[1]); };
 const has = n => /\(/.test(n) || hasName(SRC)(n.replace(/^~/, ''));
+const SPI = /<svg class="spi"[\s\S]*?<\/svg>/g; // (feedback batch, Dec 27 2026: a small drawing of the sport stands before these words)
 const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&#39;|&apos;/g, "'").replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const LOOK = /\bundefined\b|\bNaN\b|\[object Object\]|\bnull%/;
 const a0 = SRC.indexOf('const CSS = `'), CSS = a0 > 0 ? SRC.slice(a0, SRC.indexOf('\n  `;', a0)) : '';
@@ -151,7 +152,7 @@ const seq = (n, f, o) => Array.from({ length: n }, (_, i) => G(i, f(i), typeof o
   T('F21. Real failing is said, with Try again — never "No player matches"', () => { const h = sr('zzz', { sxSearch: () => ({ busy: false, items: [], note: '', remote: false, err: true }) }); return [/Real didn't answer\./.test(txt(h)) && /data-act="sxAgain"/.test(h) && !/matches/.test(txt(h)), txt(h).slice(-60)]; });
   T('F22. nothing typed: no sport chips, no Players | Teams (they changed nothing); nor while typing (1.74.0, #92: the Players | Teams switch is gone; 1.81.0: the sport is a word of the field)', () => { const a = sr('', {}), b = sr('ow', {}); return [!/data-act="sx(Sp|Ent)"/.test(a) && !/data-act="sx(Sp|Ent)"/.test(b) && /Owls/.test(b), '']; });
   T('F23. a way back beside the search field (1.81.0: "Cancel", after it)', () => [/<form class="sxbar" style="display:none"[^>]*>[^`]*?<input type="search" data-sx [^`]*?<button type="button" class="sxcn" data-act="sxClose">Cancel<\/button><\/form>/.test(SRC), '']);
-  T('F38. a result says its team once', () => { const h = sr('mer', { sxSearch: () => ({ busy: false, items: [{ k: 'p', sp: 'nba', id: '5', n: 'Elias Mercer', sub: 'G · RIV', key: 'RIV', tid: '901' }], note: '', remote: true }) }); return [(/<small>(RIV[^<]*)<\/small>/.exec(h) || ['', ''])[1].split('RIV').length === 2 /* (1.81.0: "RIV · tonight @ LKP 7:30") */, h.slice(-400)]; });
+  T('F38. a result says its team once', () => { const h = sr('mer', { sxSearch: () => ({ busy: false, items: [{ k: 'p', sp: 'nba', id: '5', n: 'Elias Mercer', sub: 'G · RIV', key: 'RIV', tid: '901' }], note: '', remote: true }) }).replace(SPI, ''); return [(/<small>(RIV[^<]*)<\/small>/.exec(h) || ['', ''])[1].split('RIV').length === 2 /* (1.81.0: "RIV · tonight @ LKP 7:30") */, h.slice(-400)]; });
 }
 // ======== the chart's surroundings, the filters
 {
