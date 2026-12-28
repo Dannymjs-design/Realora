@@ -17,7 +17,7 @@
 //   node tools/preview/build.js [--only=view,view…] [--out=dir] [--phone | --desktop] [--jobs=4] [--audit] [--first-list] [--long-start] [--list [--json]]
 'use strict';
 const fs = require('fs'), path = require('path');
-const H = require('./harness.js'), FX = require('./fixtures.js'), A = require('./audit.js'), EV = require('./evening.js');
+const H = require('./harness.js'), FX = require('./fixtures.js'), A = require('./audit.js'), MORE = require('./more.js'), EV = require('./evening.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const args = process.argv.slice(2), opt = k => { const a = args.find(x => x === `--${k}` || x.startsWith(`--${k}=`)); return a == null ? null : a.includes('=') ? a.slice(a.indexOf('=') + 1) : true; };
@@ -358,6 +358,12 @@ V('search-list', 'hm', '(1.83.6) …one section\'s whole list.', true);
 V('search-nhl', 'hm', '(1.83.6) …one sport alone.', true);
 V('search-narrow', 'hm', '(1.83.6) …on a computer in the narrow panel.', false);
 V('home-behind', 'hm', '(1.81.0) A line on a long run opened: the chart\'s page says it is one, and what was behind it.', true);
+V('more-home', 'hm', '(1.85.0) Soccer Real doesn\'t have: its strip on the main screen, under the games of the night (wide on a desktop).');
+V('more-list', 'hm', '(1.85.0) The day\'s list behind the strip, a league a card.');
+V('more-match', 'hm', '(1.85.0) A match on now: the head, the three cells, the open tile, what happened and the stats.');
+V('more-form', 'hm', '(1.85.0) The same match, its Form tab.');
+V('more-before', 'hm', '(1.85.0) A match two hours before kick-off.');
+V('more-final', 'hm', '(1.85.0) A match that is over, in a league with no table and no stats.');
 V('home-wide', 'hm', '(1.81.0) The main screen at 780 px, in two columns.', false);
 V('home-began', 'hm', '(1.81.0) Two games began while it stood open: nothing moved; a line in the head, "2 games on · show", is his to tap.', true);
 V('home-told', 'hm', '(1.81.0) What was told while the panel was folded, a line each at its top: a reading that is in, an alert; × puts one away.', true);
@@ -535,7 +541,7 @@ async function hmScenario(B, device) {
     if (!views.some(([n]) => wanted(n, device))) return; const W = EV.evening({ ...o, now }), S = await H.session(B, { device, games: [fx], store: { settings: { ...SETTINGS, auto: false }, sxSaved: EV.saved(W, { quiet: !!o.none }), ...EV.kept(o, ['2026-12-22T22:30:00Z', ...(Date.parse(now) >= Date.parse(LIVE) ? ['2026-12-23T22:50:00Z'] : [])]), ...(o.store || {}) }, ...(o.speed ? { speed: o.speed } : {}) }); S.evening = W; S.home = true; if (desk) S.rail = 'dark';
     const q = sel => H.has(S.page, sel), tap = async sel => { if (!(await H.click(S.page, sel))) console.log(`   (the main screen: ${sel} not found)`); await H.sleep(700); };
     try {
-      await S.open(fx, Date.parse(now) - Date.now()); const btn = () => S.page.evaluate(() => { const b = document.getElementById('real-predictor-button'); const e = b && b.shadowRoot && b.shadowRoot.querySelector('.b'); if (e) e.click(); return !!e; });
+      await S.open(fx, Date.parse(now) - Date.now()); if (o.soc) { const Y = MORE.world(Date.parse(now)); await S.page.exposeFunction('__espn', u => Y.get(u) || ''); await S.page.evaluate(() => { const g = window.GM_xmlhttpRequest; window.GM_xmlhttpRequest = x => (/site\.api\.espn/.test(x.url) ? (window.__espn(x.url).then(t => (t ? x.onload({ status: 200, responseText: t, responseHeaders: '', finalUrl: x.url }) : x.onerror({}))), { abort() {} }) : g(x)); }); } /* (1.85.0: the made-up day of soccer behind ESPN's address) */ const btn = () => S.page.evaluate(() => { const b = document.getElementById('real-predictor-button'); const e = b && b.shadowRoot && b.shadowRoot.querySelector('.b'); if (e) e.click(); return !!e; });
       S.unfold = () => H.until(() => (desk ? btn() : H.inRoot(S.page, r => { const h = r.querySelector('.wrap.shut .head'); if (h) h.click(); return !!h; })), 20000); if (!(await S.unfold())) console.log('   (the main screen: no button to open it by)');
       if (!(await H.until(() => H.inRoot(S.page, r => !!r.querySelector('[data-view="hm"]') && !r.querySelector('.hmp') && !r.querySelector('.hmr.sk')), 40000))) console.log('   (the main screen: not whole in 40 s)'); await H.sleep(1500);
       for (const [n, f, scroll] of views) { if (f) await f(tap, S, q, W); await capture(S, n, { wait: 700, ...(scroll ? { scroll } : {}) }); }
@@ -566,6 +572,9 @@ async function hmScenario(B, device) {
   await at('2026-12-23T23:59:45Z', { speed: [['HM_LIST_GO = 60e3', 'HM_LIST_GO = 8e3']] }, [['home-began', async (tap, S, q, W) => { W.when(Date.parse('2026-12-24T00:04:00Z')); if (!(await H.until(() => q('.hmon'), 60000))) console.log('   (the main screen: no word of the games that began)'); await H.sleep(800); }]]);
   await at(NOW, { speed: [['  function icSaid(title, text) {', '  window.__icHear = (...x) => icHear(...x);\n  function icSaid(title, text) {']] }, [['home-told', async (tap, S) => { const flip = () => (desk ? S.page.evaluate(() => { document.getElementById('real-predictor-button').shadowRoot.querySelector('.b').click(); }) : H.inRoot(S.page, r => { const h = r.querySelector('.wrap.shut .head') || r.querySelector('.head [data-act="toggle"]') || r.querySelector('.head'); h.click(); return true; })); await flip(); await H.sleep(500); await S.page.evaluate(() => { for (const x of [['wx|nba:880401|w1|dn|1', 'a line you watch fell under your bar', 'Isaac Jansen Total Points Over 24.5 — 57% now (your bar 60%) · RIV @ LKP'], ['ln|nba:880401|x', 'late news', 'RIV @ LKP: Mateo Barlow is now out'], ['rd|nba:880401|1', 'a reading is ready', 'RIV @ LKP: LKP 61% · 4 picks at your bar']]) window.__icHear(...x); }); await H.sleep(300); await flip(); await H.sleep(900); }]]);
   const all = (S, k) => H.until(() => H.inRoot(S.page, (r, k) => { const L = [...r.querySelectorAll(`[data-hmp="${k}"] ${k === 'cb' ? '.l small' : '.hmr'}`)]; return L.length > 0 && L.every(x => /it$|play$/.test(x.innerText.trim())); }, k), 90000);
+  const soc = (tap, S, q) => H.until(() => q('[data-hmp="mm"] .hmt'), 30000), match = async (tap, S, q, id) => { await tap(`.mmx [data-act="mmGo"][data-v="${id}"]`); await H.until(() => q('.mmx .lkbd'), 20000); await H.sleep(900); };
+  await at(LIVE, { soc: 1, ...(desk ? { store: { 'hm:o': { wide: true } } } : {}) }, [['more-home', soc, /^More soccer/]]);
+  await at(LIVE, { soc: 1 }, [['more-list', async (tap, S, q) => { await soc(tap, S, q); await tap('[data-act="mmOpen"]'); }], ['more-match', async (tap, S, q) => match(tap, S, q, '601')], ['more-form', tap => tap('[data-act="mmTb"][data-v="f"]')], ['more-before', async (tap, S, q) => { await tap('.mmbk'); await match(tap, S, q, '604'); }], ['more-final', async (tap, S, q) => { await tap('.mmbk'); await match(tap, S, q, '611'); }]]); // (1.85.0: soccer Real doesn't have)
   await at('2026-12-24T04:40:00Z', {}, [['home-results', (tap, S) => all(S, 'sv')], ['home-results-combo', (tap, S) => all(S, 'cb'), /^Today's combo/]]);
   await at('2026-12-24T15:05:00Z', {}, [['home-last', null, /^Last night/]]);
 }
