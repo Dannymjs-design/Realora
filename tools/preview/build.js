@@ -140,8 +140,10 @@ V('sx-team-win', 'sx', '🔍 The Game lens: a side\'s wins (NBA), Yes / No, game
 V('sx-both', 'sxb', '🔍 (1.84.35) A player with 14 games this season: the page counts last season\'s too by itself, and says how many of each beside "Season"; three meetings last season, one of them he was out for: the two he played count.', true);
 V('sx-both-early', 'sxb', '🔍 (1.84.35) The same page while last season\'s list is still on its way: this season\'s bars, every tile in its place.', true);
 V('sx-both-h2h', 'sxb', '🔍 (1.84.35) The H2H tile tapped: the meetings played.', true);
-V('sx-closest', 'sxcz', '🔍 (feedback batch) H2H tapped for a player who never met tonight\'s side: the closest side they have met in its place, why, and what is missing.', true);
-V('sx-closest-wait', 'sxcz', '🔍 (feedback batch) …while the sides\' season numbers are read.', true);
+V('sx-closest', 'sxcz', '🔍 (feedback batch) (Dec 28 2026) H2H tapped for a player who never met tonight\'s side: the games against the teams that play almost the same way, and the numbers that say so.', true);
+V('sx-closest-tile', 'sxcz', '🔍 (Dec 28 2026) …before the tap: the H2H tile holds them itself.', true);
+V('sx-closest-few', 'sxcz', '🔍 (Dec 28 2026) Two or three real meetings: H2H and, beside it, the similar teams\' own tile, open.', true);
+V('sx-closest-few-h2h', 'sxcz', '🔍 (Dec 28 2026) …and the real H2H open, theirs beside it.', true);
 V('sx-closest-down', 'sxcz', '🔍 (feedback batch) …further down the page: when it came in, game by game, the supporting numbers.', true);
 V('sx-closest-side', 'sxcz', '🔍 (feedback batch) …and for a side.', true);
 V('sx-both-few', 'sxb', '🔍 (1.84.35) Four games into a season: L5 and L10 filled from last season.', true);
@@ -837,18 +839,19 @@ async function sxScenario(B, device) {
 }
 
 /** (feedback batch, Dec 27 2026) Nobody met yet: an NBA game whose two sides never met. */
-async function sxczScenario(B, device) {
-  const T = FX.TEAMS.nba, at = Date.now() - 3600e3, g = FX.makeGame({ sport: 'nba', id: 880471, away: T[0], home: T[1], T0, deep: true, unmet: true }), p = g.players.find(x => x.teamId === g.a.id), who = [{ k: 'p', sp: 'nba', id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: g.a.key, tid: String(g.a.id), at }, { k: 't', sp: 'nba', id: String(g.a.id), n: g.a.name, key: g.a.key, tid: String(g.a.id), at }];
+async function sxczScenario(B, device, few) {
+  const T = FX.TEAMS.nba, at = Date.now() - 3600e3, g = FX.makeGame({ sport: 'nba', id: few ? 880501 : 880471, away: T[0], home: T[1], T0, deep: true, unmet: !few }), p = g.players.find(x => x.teamId === g.a.id), who = [{ k: 'p', sp: 'nba', id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: g.a.key, tid: String(g.a.id), at }, { k: 't', sp: 'nba', id: String(g.a.id), n: g.a.name, key: g.a.key, tid: String(g.a.id), at }];
   const S = await H.session(B, { device, games: [g], store: { settings: { ...SETTINGS, auto: false }, sxRecent: who, exSeen: { agree: at, sx: at } } });
   const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || ''), steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); }, w = n => wanted(n, device);
   const open = async x => { await toSearch(S); await steady(); if (!(await H.clickText(S.page, '[data-act="sxPick"]', new RegExp(x.n)))) console.log(`   (closest: no recent lookup ${x.n})`); await H.sleep(300); await steady(); }, h2h = () => H.click(S.page, '[data-act="sxWin"][data-v="h2h"]');
   try {
     S.latency = 200; await S.open(g, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S);
-    if (w('sx-closest') || w('sx-closest-wait') || w('sx-closest-down')) {
-      await open(who[0]); S.slow = x => (/^\/teams\/\d+\/sport\/nba\/seasonfeed/.test(x) ? 1500 : 0); await h2h(); if (w('sx-closest-wait')) { await H.sleep(2200); await capture(S, 'sx-closest-wait', { wait: 0 }); } S.slow = null; await H.until(async () => /Closest they have faced/.test(await sxText()), 30000); await steady();
+    if (few && ['', '-h2h'].some(x => w(`sx-closest-few${x}`))) { await open(who[0]); await H.until(async () => /≈ LKP/.test(await sxText()), 30000); await steady(); await h2h(); await steady(); if (w('sx-closest-few-h2h')) await capture(S, 'sx-closest-few-h2h', { wait: 900 }); await H.click(S.page, '[data-act="sxWin"][data-v="like"]'); await steady(); if (w('sx-closest-few')) await capture(S, 'sx-closest-few', { wait: 900 }); }
+    if (!few && ['', '-wait', '-down', '-tile'].some(x => w(`sx-closest${x}`))) {
+      if (w('sx-closest-tile')) { await open(who[0]); await H.until(async () => /≈ LKP/.test(await sxText()), 30000); await steady(); await capture(S, 'sx-closest-tile', { wait: 900 }); await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(400); } await open(who[0]); S.slow = x => (w('sx-closest-wait') && /^\/teams\/\d+\/sport\/nba\/seasonfeed/.test(x) ? 1500 : 0); await h2h(); if (w('sx-closest-wait')) { await H.sleep(2200); await capture(S, 'sx-closest-wait', { wait: 0 }); } S.slow = null; await H.until(async () => /almost the same way|close enough to stand in/.test(await sxText()), 30000); await steady();
       if (w('sx-closest')) await capture(S, 'sx-closest', { wait: 900 }); if (w('sx-closest-down')) { for (const k of ['g', 'l']) if (!(await H.has(S.page, `[data-act="sxWhF"][data-v="${k}"][aria-expanded="true"]`))) await H.click(S.page, `[data-act="sxWhF"][data-v="${k}"]`); await H.sleep(300); await capture(S, 'sx-closest-down', { wait: 900, scroll: /^When it came in|^How .* came in/ }); }
     }
-    if (w('sx-closest-side')) { await open(who[1]); await h2h(); await H.until(async () => /Closest they have faced/.test(await sxText()), 30000); await steady(); await capture(S, 'sx-closest-side', { wait: 900 }); }
+    if (!few && w('sx-closest-side')) { await open(who[1]); await h2h(); await H.until(async () => /almost the same way|close enough to stand in/.test(await sxText()), 30000); await steady(); await capture(S, 'sx-closest-side', { wait: 900 }); }
   } finally { await S.close(); }
   return S;
 }
@@ -1372,7 +1375,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('mpick', device)) jobs.push([`the picker's free look (${device})`, () => mpickScenario(B, device)]);
     if (scenWanted('sx', device)) jobs.push([`the stat explorer (${device})`, () => sxScenario(B, device)]);
     if (scenWanted('sxold', device)) jobs.push([`the stat explorer, older seasons (${device})`, () => sxoldScenario(B, device)]); // (1.84.46)
-    if (scenWanted('sxcz', device)) jobs.push([`the stat explorer, nobody met yet (${device})`, () => sxczScenario(B, device)]); // (feedback batch, Dec 27 2026)
+    if (scenWanted('sxcz', device)) jobs.push([`the stat explorer, nobody met yet (${device})`, () => sxczScenario(B, device, false)], [`the stat explorer, a short H2H (${device})`, () => sxczScenario(B, device, true)]); // (feedback batch, Dec 27 2026)
     if (scenWanted('sxb', device)) jobs.push([`the stat explorer, both seasons by itself (${device})`, () => sxbScenario(B, device)]); // (1.84.35)
     if (scenWanted('sxs', device)) jobs.push([`the stat explorer, other sports (${device})`, () => sxsScenario(B, device)]); // (1.71.3)
     if (scenWanted('sxp', device)) jobs.push([`the stat explorer's Stats page (${device})`, () => sxpScenario(B, device)]); // (1.75.0)
