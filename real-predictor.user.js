@@ -15736,7 +15736,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** 🔧: counts only. */
   const kptReport = () => { const M = kptAll(), st = edgeConf().key ? kptState() : null; return M && M.size ? `Saved list: ${[...M.values()].filter(r => !r.del).length} rows, ${[...M.values()].filter(r => r.del).length} taken off${st ? ` · sync ${setNow('edgeSaved') === false ? 'off' : 'on'}, ${Object.keys(st.h).length} at Edge${st.err ? `, now: ${st.err.k}${st.err.s ? ` ${st.err.s}` : ''}` : ''}` : ''}` : ''; };
-  setTimeout(() => { kptSync('load'); }, 5000);
+  setTimeout(() => { kptSync('load'); }, 5000 + 11);
 
   /** (1.84.50) Characters a token, for the panel's own guesses alone: what a call cut off may cost, whether one more try fits the day's budget, learning mode's hold, what waiting for the cache is worth. Measured on real
    *  saved calls (Sonnet 5.5): plain words 3.3, tables of numbers 1.7, his briefings, one digit in eight, 2.3; with the instructions round them about 2.4. It was 3.5, a third too few. A call that ends is counted by Claude's own figures (usageCost), never by this. */
