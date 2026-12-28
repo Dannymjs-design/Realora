@@ -78,7 +78,7 @@ function makePlayers(sport, team, side, rand) {
 /** One made-up game. o: { sport, id, away, home (team objects), T0 (its start, ms), seed } */
 function makeGame(o) {
   const S = SPORTS[o.sport], rand = rng(o.seed || o.id);
-  const fx = { sport: o.sport, id: o.id, a: o.away, h: o.home, T0: o.T0, S, phase: 'pre', seed: o.seed || o.id, deep: !!o.deep, ...(o.mls ? { mls: 1 } : {}), ...(o.clash ? { clash: 1 } : {}), ...(o.short ? { short: +o.short } : {}), ...(o.old ? { old: 1 } : {}), ...(o.whole ? { whole: 1 } : {}) /* (its whole feeds as full as Real's: deepWhole) */, ...(o.tg ? { tg: o.tg } : {}) }; // (deep, 1.71.0: its sides' whole season — the stat explorer's preview)
+  const fx = { sport: o.sport, id: o.id, a: o.away, h: o.home, T0: o.T0, S, phase: 'pre', seed: o.seed || o.id, deep: !!o.deep, ...(o.mls ? { mls: 1 } : {}), ...(o.clash ? { clash: 1 } : {}), ...(o.short ? { short: +o.short } : {}), ...(o.old ? { old: 1 } : {}), ...(o.whole ? { whole: 1 } : {}) /* (its whole feeds as full as Real's: deepWhole) */, ...(o.unmet ? { unmet: 1 } : {}) /* (feedback batch, Dec 27 2026: tonight's two sides never met) */, ...(o.tg ? { tg: o.tg } : {}) }; // (deep, 1.71.0: its sides' whole season — the stat explorer's preview)
   fx.players = [...makePlayers(o.sport, o.away, 'a', rand), ...makePlayers(o.sport, o.home, 'h', rand)];
   fx.label = `${o.away.key} @ ${o.home.key}`;
   fx.live = o.live || S.live; fx.fin = o.fin || S.fin;
@@ -229,7 +229,7 @@ function scheduleOf(fx, team, all) {
 const DEEP_N = 22, DEEP_LAST = 14, DEEP_POST = 4, DEEP_MEET = { 4: 0, 13: 1 };
 /** (1.84.35) short: a season that has only begun, so many games a side (football's stays its 14), and tonight's two sides met three times last season too; sat (a player's id): out of the oldest of those, as Real lists a man who was — a row of his with no minutes, "played" beside "did not play" */
 /** (1.84.46) last is how many seasons back: 0 this one, 1 last, 2 the one before that — a season of its own (before, Real's stand-in gave this season's games again for 2024). old: a player's card lists that season too and tonight's two sides met in it; rise (a player's id): in that season he had a third of the ball he has now; riseY 2025: last season too */
-const DEEP_MEET_L = { 5: 2, 8: 3, 11: 4 }, DEEP_MEET_O = { 5: 5, 9: 6 }, deepMeet = (fx, last) => (+last === 2 ? (fx.old ? DEEP_MEET_O : {}) : last ? (fx.short ? DEEP_MEET_L : {}) : DEEP_MEET), deepAge = season => (+season === 2025 ? 1 : +season === 2024 ? 2 : 0);
+const DEEP_MEET_L = { 5: 2, 8: 3, 11: 4 }, DEEP_MEET_O = { 5: 5, 9: 6 }, deepMeet = (fx, last) => (fx.unmet ? {} : +last === 2 ? (fx.old ? DEEP_MEET_O : {}) : last ? (fx.short ? DEEP_MEET_L : {}) : DEEP_MEET), deepAge = season => (+season === 2025 ? 1 : +season === 2024 ? 2 : 0);
 const DEEP_TEAMS = {
   nhl: [['ICV', 'Icebreakers', 'Ice Valley'], ['NRP', 'Narwhals', 'North Point'], ['SLT', 'Stallions', 'Saltmarsh'], ['TMB', 'Timberwolves', 'Timberline'], ['CPR', 'Coppers', 'Copper Ridge'],
     ['WHB', 'Whalers', 'Whitby'], ['BRN', 'Barons', 'Brennan'], ['KST', 'Kestrels', 'Kingston Bay']].map(([key, name, city], i) => ({ id: 9311 + i, key, name, city })),
@@ -265,7 +265,7 @@ const NY_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', 
 /** (1.84.23) a side's past games made once a game and side, handed out as copies: an answer changed on its way changes nobody else's */
 const DEEP_KEPT = new WeakMap();
 function deepPast(fx, team, last = false) {
-  let by = DEEP_KEPT.get(fx); if (!by) DEEP_KEPT.set(fx, (by = new Map())); const k = [team.id, +last, fx.old || 0, fx.T0, fx.seed, fx.a.id, fx.h.id, fx.mls ? 1 : 0, fx.short || 0, fx.a.key, fx.h.key, fx.a.name, fx.h.name].join('|');
+  let by = DEEP_KEPT.get(fx); if (!by) DEEP_KEPT.set(fx, (by = new Map())); const k = [team.id, +last, fx.old || 0, fx.T0, fx.seed, fx.a.id, fx.h.id, fx.mls ? 1 : 0, fx.short || 0, fx.unmet || 0, fx.a.key, fx.h.key, fx.a.name, fx.h.name].join('|');
   let L = by.get(k); if (!L) by.set(k, (L = deepPast0(fx, team, last))); return L.map(g => ({ ...g, awayTeam: { ...g.awayTeam }, homeTeam: { ...g.homeTeam } }));
 }
 function deepPast0(fx, team, last) {
