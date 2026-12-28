@@ -100,10 +100,10 @@ T('2e. a board seen in the 88th minute already counts (Real can post it before 9
 // ── 3. the learner's lines: a small negative mean is +0.0, never "-0.0" ──
 T('3a. 📈 and the next reading: "SOT +0.0 (±0.4, 24)", never "SOT -0.0"', () => {
   const L = { projErr: { pre: { SOT: { n: 24, sum: -0.5, abs: 9.6, rn: 24, in: 24 }, MIN: { n: 24, sum: 220.8, abs: 489.6, rn: 0, in: 0 } }, games: { pre: 1 } } };
-  const r = S.projLines(L, 1).pre; return [r && /SOT \+0\.0 \(±0\.4, 24\)/.test(r.short) && /SOT \+0\.0 \(miss by/.test(r.text) && !/-0\.0/.test(r.short + r.text) && /MIN \+9\.2/.test(r.short), r && r.short]; });
+  const r = S.projLines(L, 1).pre; return [r && /SOT \+0\.0 \(±0\.4, 24\)/.test(r.short) && !/-0\.0/.test(r.short + r.text) && !/SOT|MIN/.test(r.text) /* (feedback batch, Dec 28 2026: the next reading is told of a stat by learnBlock's own lines, past chance alone — v250_told_words_unit) */ && /MIN \+9\.2/.test(r.short), r && r.short]; });
 T('3b. "H1 total +0.0 (miss ±0.6, 4)", never "-0.0"; a real negative mean keeps its sign', () => {
   const L = { partErr: { pre: { H1: { n: 4, tot: -0.1, mar: 0.4, totA: 2.4, marA: 1 }, H2: { n: 4, tot: -4, mar: -0.1, totA: 6.4, marA: 1 } } } };
-  const r = S.tableLines(L).find(x => /Score by part/.test(x.short)); return [r && /H1 total \+0\.0 \(miss ±0\.6, 4\)/.test(r.short) && /H2 total -1\.0/.test(r.short) && !/-0\.0/.test(r.short + r.text), r && r.short]; });
+  const r = S.tableLines(L).find(x => /Score by part/.test(x.short)); return [r && /H1 total \+0\.0 \(miss ±0\.6, 4\)/.test(r.short) && /H2 total -1\.0/.test(r.short) && !/-0\.0/.test(r.short) && !r.text, r && r.short]; });
 
 // ── 4. (review, IMPORTANT 1) the board is the least the half adds: play goes on past it, and the time left never sits on the floor for it ──
 T('4a. INT @ LEC\'s 2nd half, "+3" at 90+3\' (Real ended it at 90+4\'): 1.25 minutes left — not the quarter-minute floor', () => { const g = gm(61668, 2, 90, 3, 5, 1, { context: '+3' }); onScreen(g, TB()); const l = S.socLeft(g); return [Math.abs(l - 1.25) < 1e-9, l]; });
@@ -173,7 +173,8 @@ T('4d. Wait for the drop\'s timeline keeps the same half minute past Real\'s boa
   const L0 = { games: 4, rec: { total: { w: 3, l: 1, p: 0 } }, calib: {}, calibScript: {}, risk: { misses: 0, yes: 0, partly: 0, no: 0 }, playbook: [], calibV: 2,
     statErr: { SOT: { n: 5, sum: -0.1, abs: 2 } }, score: { pre: { n: 4, totB: -0.1, tot: 4, marB: -0.12, mar: 4 } } };
   const X = load(['learnBlock', 'recordHtml'], { 'learn:soccer': L0, settings: { minConf: 60, learn: true } });
-  T('8a. learnBlock: "SOT +0.0 avg", "total off by +0.0", "home margin off by +0.0" — never "-0.0"', () => { const b = X.learnBlock('soccer'); return [/SOT \+0\.0 avg/.test(b) && /total off by \+0\.0/.test(b) && /home margin off by \+0\.0/.test(b) && !/-0\.0/.test(b), b.slice(0, 900)]; });
+  // (feedback batch, Dec 28 2026: a miss that small is no lean — nothing of it is told, and never as "0.0 too low" over many games either: tests/v250_told_words_unit.js)
+  T('8a. learnBlock: a miss of 0.0 is told as none at all, over 4 games and over 400 — never "-0.0", never "0.0 too low"', () => { const many = { ...L0, games: 400, statErr: { SOT: { n: 400, sum: -8, abs: 60 } }, score: { pre: { n: 400, totB: -8, tot: 20, marB: -9, mar: 20 } } }, b = X.learnBlock('soccer'), c = load(['learnBlock'], { 'learn:soccer': many, settings: { minConf: 60, learn: true } }).learnBlock('soccer'); return [[b, c].every(x => /Correct nothing for it\./.test(x) && !/-0\.0|0\.0 too|SOT/.test(x)), [b, c]]; });
   T('8b. 📈: "Score misses before the game (4): total +0.0 avg" and the bias "SOT +0.0" — never "-0.0"', () => { const h = X.recordHtml().replace(/<[^>]+>/g, ' '); return [/total \+0\.0 avg/.test(h) && /SOT \+0\.0/.test(h) && !/-0\.0/.test(h), (h.match(/Score misses[^·]*|Projection bias[^\n]{0,80}/g) || []).join(' | ')]; });
 }
 

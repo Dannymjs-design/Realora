@@ -73,22 +73,25 @@ const PROJ = [
   check('under 30 graded values for every stat: no line yet', !/Player projections before the game/.test(lb), (lb.match(/Player projections[^\n]*/) || ['(none)'])[0]);
   { const L2 = S.getLearn('nba'); L2.statErr = { pts: { n: 5, sum: 10, abs: 20 }, stl: { n: 4, sum: -2, abs: 4 } }; S.store['learn:nba'] = L2; }
   lb = S.learnBlock('nba');
-  check('…meanwhile the reviews\' "Projection bias" line names every stat it has, as before', /^Projection bias \(projected minus actual; \+ means you project too high\): pts \+2\.0 avg \(miss by 4\.0, n=5\), stl -0\.5 avg/m.test(lb), (lb.match(/Projection bias[^\n]*/) || ['(none)'])[0]);
+  check('…and five values of the reviews\' samples are no lean: told as none (feedback batch, Dec 28 2026: from 20 games on and past chance alone — tests/v250_told_words_unit.js)', /^None of your numbers has run high or low by more than chance would give\. Correct nothing for it\.$/m.test(lb) && !/Projection bias|\bpts\b|\bstl\b/.test(lb), lb);
   const prow = [{ stat: 'PTS', projected: 22, actual: 20, low: 15, high: 29 }, { stat: 'PTS', projected: 18, actual: 21, low: 16, high: 19 }, { stat: 'REB', projected: 7, actual: 6, low: 4, high: 9 }];
   for (let i = 0; i < 14; i++) S.updateLearn('nba', 'pre', { picks: [], projBox: { live: false, rows: prow.map(r => ({ player: 'X', ...r })) } }, saved);
   L = S.getLearn('nba');
   check('…31 PTS values graded (3 + 2 × 14), REB 17', L.projErr.pre.PTS.n === 31 && L.projErr.pre.REB.n === 17, { PTS: L.projErr.pre.PTS.n, REB: L.projErr.pre.REB.n });
+  // (feedback batch, Dec 28 2026: the next reading is told of a stat only from 20 games on and past chance, of the ranges from 100 of them, a band the panel doesn't correct not at all — tests/v250_told_words_unit.js)
   lb = S.learnBlock('nba');
-  const line = (lb.match(/Player projections before the game[^\n]*/) || [''])[0];
-  check('30+ values: the next reading is told PTS\'s bias, miss and n — graded on Real\'s final box for every player — and its ranges', /^Player projections before the game, graded on Real's final box for every player \(projected minus actual, \+ = too high\): PTS -0\.5 \(miss by 2\.5, n=31\) — their low–high ranges caught \d+% \(aim for 80%\)/.test(line) && !/REB/.test(line), line);
-  check('…ranges caught: the first game 5 of 6 (AST above), then 2 of 3 in each of 14 (a PTS above) → 33 of 48 = 69% → "widen them"', /ranges caught 69% \(aim for 80%\): 0% came in below the low, 31% above the high — widen them\./.test(line), line);
-  check('…the reviews\' line keeps only the stats without enough of the script\'s (stl, not pts)', /^Projection bias for the other stats \(the reviews' samples; projected minus actual; \+ means you project too high\): stl -0\.5 avg/m.test(lb) && !/Projection bias[^\n]*\bpts\b/.test(lb), (lb.match(/Projection bias[^\n]*/) || ['(none)'])[0]);
-  { const L3 = S.getLearn('nba'); L3.range = { n: 40, in: 20, below: 10, above: 10 }; S.store['learn:nba'] = L3; }
-  check('…and the reviews\' own range line gives way to the script\'s once that is quoted', !/Your low–high stat ranges caught/.test(S.learnBlock('nba')));
-  check('in-game: no line under 30 values', !/Player projections in in-game readings/.test(S.learnBlock('nba')));
+  check('fifteen games, 31 PTS values, 48 ranges: nothing told yet but that there is nothing', /\nNone of your numbers has run high or low by more than chance would give\. Correct nothing for it\./.test(lb) && !/Player projections|\bREB\b|\bPTS\b|ranges caught/.test(lb), lb);
+  const at15 = JSON.stringify(S.store['learn:nba']);
+  for (let i = 0; i < 30; i++) S.updateLearn('nba', 'pre', { picks: [], projBox: { live: false, rows: prow.map(r => ({ player: 'X', ...r })) } }, saved);
+  { const L2 = S.getLearn('nba'); L2.statErr = { pts: { n: 300, sum: 900, abs: 1200 }, stl: { n: 300, sum: -300, abs: 360 } }; L2.range = { n: 140, in: 70, below: 35, above: 35 }; S.store['learn:nba'] = L2; }
+  lb = S.learnBlock('nba');
+  check('45 games: REB, 1 high in nearly every one, is told with the part to correct (1.0 × 45 / 65); PTS, half a point low and missing by 2.5, is not', /^Your REB have run 0\.9 too high over 45 games, more than chance gives: take about 0\.6 off\.$|^Your REB have run 1\.0 too high over 45 games, more than chance gives: take about 0\.7 off\.$/m.test(lb) && !/\bPTS\b/.test(lb), lb);
+  check('…the ranges, 138 of them: 5 of 6, then 2 of 3 in each of 44 → 93 of 138 = 67% → "widen them"', /^Player projections before the game, graded on Real's final box for every player: their low–high ranges caught 67% \(aim for 80%\): 0% came in below the low, 33% above the high — widen them\.$/m.test(lb), (lb.match(/Player projections[^\n]*/) || ['(none)'])[0]);
+  check('…of the reviews\' own samples only the stat the script doesn\'t grade (stl, not pts), and their range line gives way to the script\'s', /^Your stl have run 1\.0 too low over \d+ games: add about 0\.\d\.$/m.test(lb) && !/Your pts/.test(lb) && !/Your low–high stat ranges caught/.test(lb), lb);
+  S.store['learn:nba'] = JSON.parse(at15);
+  check('in-game: no line under 100 ranges', !/Player projections in in-game readings/.test(S.learnBlock('nba')));
   for (let i = 0; i < 30; i++) S.updateLearn('nba', 'half', { picks: [], projBox: { live: true, rows: [{ player: 'X', stat: 'PTS', projected: 20, actual: 19, low: 17, high: 23 }] } }, saved);
-  const lline = (S.learnBlock('nba').match(/Player projections in in-game readings[^\n]*/) || [''])[0];
-  check('…then one short line of its own (n 31: −3.5 once, +1 thirty times → +0.9 a value; every range caught)', /^Player projections in in-game readings \(full-game numbers against Real's final box, \+ = too high\): PTS \+0\.9 \(miss by 1\.1, n=31\) — ranges caught 100%\./.test(lline), lline);
+  check('…31 in-game values: their ranges not yet, the lean (+1 thirty times, −3.5 once) told as in-game\'s own', !/Player projections in in-game readings/.test(S.learnBlock('nba')) && /^Your PTS in in-game readings have run 0\.9 too high over 31 games, more than chance gives: take about 0\.5 off\.$/m.test(S.learnBlock('nba')), S.learnBlock('nba'));
   check('no NaN, undefined or null anywhere in the track record text', !/NaN|undefined|null/.test(S.learnBlock('nba')));
 
   // ---- rangeFactor: the script's own pre-game range checks once there are 100
@@ -214,7 +217,7 @@ const PROJ = [
     const rh = txtOf(R.recordHtml());
     check('📈: PTS (12 of the script\'s) is on the script\'s line and not again in the reviews\' "other stats" — stl is', /Player projections before the game \(every player, from Real's final box, 12 games\): PTS \+0\.0/.test(rh) && /Projection bias, other stats \(the reviews' samples\): stl -0\.5/.test(rh) && !/Projection bias[^:]*: [^<]*\bpts\b/.test(rh), (rh.match(/Projection bias.{0,60}/) || ['(none)'])[0]);
     const lb = R.learnBlock('nba');
-    check('…while the next reading (30 needed) still gets PTS from the reviews\' line, as before', /^Projection bias \(projected minus actual; \+ means you project too high\): pts \+2\.0 avg/m.test(lb) && !/Player projections before the game/.test(lb), (lb.match(/Projection bias[^\n]*/) || ['(none)'])[0]);
+    check('…while the next reading is told of neither: twelve games are too few (feedback batch, Dec 28 2026)', /Correct nothing for it\./.test(lb) && !/Projection bias|Player projections|\bpts\b/i.test(lb), lb);
     Lr.statErr = { pts: { n: 5, sum: 10, abs: 10 } }; st['learn:nba'] = Lr;
     check('…with only PTS in the reviews\' sample, no reviews\' line on 📈 at all', !/Projection bias/.test(txtOf(R.recordHtml())));
     const Lk = R.getLearn('mlb'); for (let i = 0; i < 10; i++) R.updateLearn('mlb', 'pre', { picks: [], projBox: { live: false, rows: [{ player: 'Y', stat: 'K (pitchers)', projected: 6, actual: 7 }] } }, { ...sv0, sport: 'mlb' });
