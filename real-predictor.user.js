@@ -20404,6 +20404,18 @@ Answer with the JSON object described by the response format.`;
     .lkpk .btn{grid-area:1/4/2/6;width:36px;height:36px;padding:0;font-size:15px}.wrap.ph .lkpk .btn{width:44px;height:44px}.lkpk .btn.on{background:#2f6fe0;border-color:#2f6fe0;color:#fff}.row.lkpk.sel{box-shadow:none}.lkti~.body>.mxp{position:sticky;bottom:0;z-index:3;margin:10px 0 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 12px 0 var(--bg)}.mxp>.lkmore{padding:0;text-align:left}.mxp>.foot{margin:10px 0 0;padding:0;border:0}.mxp>.h{display:flex;flex-wrap:wrap;gap:0 8px;margin:0 0 4px;font-size:14px}.mxp>.h>span{margin-left:auto}
     .lkti~.body>.sec>.dim{display:block;font-size:12.5px;line-height:18px;font-weight:450;color:var(--dim)}.mxl~.best .sgpb{margin:8px 0 2px}.wrap.ph .sec>.lnk[data-act^=multi],.wrap.ph .sgpb .lnk[data-act^=multi]{display:inline;min-width:0;min-height:0;padding:0}
     /* the row under it */
+    /* 1.85.0 — More matches: the main screen's row to it, the day's list by league, a match's page */
+    .mmgo{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;margin:0 0 10px;padding:8px 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--txt);text-align:left;cursor:pointer}.mmgo :is(b,small){display:block}.mmgo b{font-size:14px}.mmgo small{margin-top:2px;font-size:12px;color:var(--dim)}.mmgo i{font-style:normal;font-size:20px;color:var(--acc)}
+    .mmx{padding-bottom:10px;font-size:13px}.mmx button{font-family:inherit;cursor:pointer}.mmh{display:flex;align-items:center;gap:8px;margin:0 0 12px}.mmh .sxbk{width:40px;height:40px}.mmh span{min-width:0}.mmh :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mmh b{font-size:16px}.mmh small{margin-top:1px;font-size:12.5px;color:var(--dim)}
+    .mmx :is(.mmh small,.mmgh,.mmsm small) i{display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--bad)}.mmch{display:flex;gap:6px;margin:0 0 12px}.mmch .hmch{min-height:40px;padding:0 14px;background:var(--card);border:1px solid var(--line);border-radius:99px;font-size:13px;color:var(--dim)}.mmch .hmch.on{background:rgba(91,157,255,.17);border-color:var(--acc);color:var(--txt)}
+    .mmg{margin:0 0 10px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}.mmgh{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:0 14px;background:var(--head);border:0;color:var(--txt);text-align:left}.mmgh b{font-size:13.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mmgh span{flex:none;font-size:12px;color:var(--dim)}
+    .mmr{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;width:100%;min-height:60px;padding:8px 14px 8px 0;background:none;border:0;border-top:1px solid var(--line2);color:var(--txt);text-align:left}.mmc{padding:0 4px;text-align:center;font-size:12px;color:var(--dim)}.mmr.on .mmc{color:var(--txt);font-weight:700}.mmt>span{display:flex;align-items:center;gap:8px;min-height:24px;font-size:14px}.mmt em{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:normal}.mmt .mmd{color:var(--dim)}.mmx svg{flex:none;display:block}
+    .mmn{padding:6px 2px;line-height:1.45;color:var(--dim)}.mmf{margin:8px 2px 0;font-size:12px;line-height:1.45;color:var(--mute)}.mmsc{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin:0 0 10px;padding:16px 10px;background:var(--card);border:1px solid var(--line);border-radius:14px;text-align:center}.mmsc>div:not(.mmsm){display:flex;flex-direction:column;align-items:center;gap:7px}.mmsc b{font-size:13.5px;line-height:1.25;overflow-wrap:anywhere}.mmsm b{display:block;font-size:26px;font-weight:800;white-space:nowrap}.mmsm small{display:block;margin-top:4px;font-size:12.5px;color:var(--dim)}
+    .mms{margin:0 0 10px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px}.mms h3{display:flex;justify-content:space-between;gap:8px;margin:0 0 10px;font-size:14px}.mms h3 small{font-size:12px;font-weight:400;color:var(--dim)}.mmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px;text-align:center}.mmp b{display:block;font-size:22px;font-weight:800}.mmp small{display:block;margin-top:2px;font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .mmw>div{display:grid;grid-template-columns:minmax(0,104px) 1fr 42px;align-items:center;gap:10px;min-height:26px}.mmw span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mmw b{text-align:right}.mmx u:not(.y,.r){display:block;height:6px;border-radius:3px;background:var(--card2);overflow:hidden;text-decoration:none}.mmx u s{display:block;height:100%;background:#aab3c2}.mmo,.mmft{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;color:var(--dim)}.mmo b,.mmft b{color:var(--txt)}
+    .mm2{display:grid;gap:16px}.mm2.xi{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.mmpl span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mmfh{display:flex;align-items:center;gap:8px;margin:0 0 6px}.mmfh b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mmfh span{color:var(--dim)}.mmft{margin:0 0 6px}.mmrs{display:flex;align-items:center;gap:9px;min-height:26px}.mmrs>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}.mmrs>span:first-child{text-align:right}.mmrs small{flex:none;font-size:12px;color:var(--mute)}.mmrs i{flex:none;width:20px;height:20px;border-radius:5px;background:var(--card2);font:700 12px/20px inherit;font-family:inherit;font-style:normal;text-align:center;color:var(--dim)}.mmrs i.w{color:var(--txt);background:#3a4150}
+    .mme{display:flex;align-items:baseline;gap:9px;min-height:26px}.mme small{flex:none;width:44px;font-size:12px;color:var(--dim);text-align:right}.mme i{flex:none;width:16px;font-style:normal;font-size:12px;text-align:center}.mme em{font-style:normal;color:var(--mute)}.mme u{display:inline-block;width:8px;height:11px;border-radius:2px}.mme u.y{background:#f2c94c}.mme u.r{background:var(--bad)}.mmst{display:grid;grid-template-columns:46px 1fr 46px;align-items:center;gap:8px;min-height:34px;text-align:center}.mmst span{font-size:12px;color:var(--dim)}.mmst u{margin-top:4px}
+    .mmpl{display:flex;gap:8px;min-height:24px;align-items:center}.mmpl small{flex:none;width:20px;font-size:12px;color:var(--mute);text-align:right}.mmpl i{font-style:normal;color:var(--dim)}.mmbn{margin:8px 0 4px;font-size:12px;color:var(--mute)}.mmx .mmbt{min-height:40px;margin-top:6px}.mmtb{display:grid;grid-template-columns:20px minmax(0,1fr) auto 34px 30px;gap:8px;align-items:center;min-height:28px;color:var(--dim)}.mmtb.on{color:var(--txt)}.mmtb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mmtb i{font-style:normal;font-size:12px;text-align:right}.mmtb b{text-align:right}
     /* 1.83.8 — Game · Stats · Lists: the panel's first row, the same on every page; the games' menu under Game; the page's own row under it */
     .card{position:relative}.nvrow{position:relative;z-index:12;display:flex;align-items:stretch;flex:none;height:44px;box-sizing:border-box;padding:0 6px 0 4px;background:var(--head);border-bottom:1px solid var(--line2);user-select:none;touch-action:none}.nvrow.off{display:none}.nvw{position:relative;flex:none;display:flex;align-items:center;gap:6px;min-width:56px;padding:0 12px;background:none;border:0;color:var(--dim);font:inherit;font-size:15px;font-weight:600;white-space:nowrap;cursor:pointer}.nvw b{display:inline-grid;font-weight:inherit}.nvw b::after{content:attr(data-t);height:0;overflow:hidden;visibility:hidden;font-weight:700}.nvw.on{color:var(--txt);font-weight:700}.nvw.on::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;border-radius:2px;background:var(--acc)}.nvw small{font-size:12px;font-weight:600;color:var(--dim);font-variant-numeric:tabular-nums}.nvw small:empty,.nvm:not([class*=" "]){display:none}.nvc{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.nvw:not(.on)>.nvc{visibility:hidden}.nvw[aria-expanded=true]>.nvc{transform:scaleY(-1)}
     .nvm{flex:none;width:7px;height:7px;border-radius:50%}.nvm.lv{background:#ff4d4a}.nvm.ok{background:var(--acc)}.nvm.am{background:var(--mid)}.nvm.lkrg{width:12px;height:12px}.nvo{display:flex;align-items:center}.nvo:not(:empty){margin-right:10px}.nvf{flex:none;display:grid;place-items:center;width:36px;padding:0;background:none;border:0;color:var(--dim);cursor:pointer}.nv1 .nvg{display:none}.nv2 .nvw{min-width:0;padding:0 9px}.nv2 .nvw.on::after{left:9px;right:9px}.nv3 .nvw :is(small,.nvc),.nv3 .nvw>small{display:none}.nvg{font-style:normal}.nvrow :is(.lksw,.sw){flex:none;white-space:nowrap}
@@ -43771,7 +43783,7 @@ Answer with the JSON object described by the response format.`;
   const wlLast = new Map(); // game|view → { at, t } (tab memory: what was kept last)
   const wlIx = () => { const x = gv(WL_IX, null); return isRec(x) ? x : {}; };
   const wlGames = () => Object.keys(wlIx());
-  function wlView() { return view.record ? 'record' : view.diag ? 'problems' : view.board ? 'live board' : view.pick || view.multi ? 'games list' : view.slip ? 'my slip' : String(view.tab || 'picks'); }
+  function wlView() { return view.mm ? 'more soccer' : view.record ? 'record' : view.diag ? 'problems' : view.board ? 'live board' : view.pick || view.multi ? 'games list' : view.slip ? 'my slip' : String(view.tab || 'picks'); }
   const wlRec = () => { try { return Object.values(cur.preds || {}).filter(r => isRec(r) && r.at).sort((a, b) => b.at - a.at)[0] || null; } catch { return null; } };
   const wlSide = (s0) => { const g = cur.game, r = wlRec(); return (g && (s0 === 'a' ? g.awayTeam : g.homeTeam)?.key) || r?.names?.[s0]?.[0] || (s0 === 'a' ? 'away' : 'home'); };
   function wlScore() {
@@ -51444,11 +51456,11 @@ Answer with the JSON object described by the response format.`;
   }
 
   /* ---- the page put together, and drawn part by part */
-  const HM_ORD = ['hd', 'sp', 'fp', 'nx', 'th', 'er', 'he', 'sv', 'ln', 'wk', 'dn', 'cb', 'ot', 'lt', 'ft'], HM_WL = ['nx', 'th', 'er', 'he', 'dn', 'cb', 'ot', 'lt'], HM_WR = ['sv', 'ln', 'wk'];
-  const HM_RG = { hd: hmHdHtml, dy: hmDyHtml, sp: hmSpHtml, fp: hmFpHtml, nx: hmNxHtml, th: thHtml /* (1.83.1: a holiday's card) */, er: hmErHtml /* (1.84.2) */, he: hmHeHtml, sv: hmSvHtml, ln: hmLnHtml, wk: hmWkHtml, dn: dnHtml /* (1.84.13: the day's recommended picks) */, cb: thCb, ot: hmOtHtml, lt: hmLtHtml, ft: hmFtHtml };
+  const HM_ORD = ['hd', 'sp', 'mm', 'fp', 'nx', 'th', 'er', 'he', 'sv', 'ln', 'wk', 'dn', 'cb', 'ot', 'lt', 'ft'], HM_WL = ['nx', 'th', 'er', 'he', 'dn', 'cb', 'ot', 'lt'], HM_WR = ['sv', 'ln', 'wk'];
+  const HM_RG = { hd: hmHdHtml, dy: hmDyHtml, sp: hmSpHtml, mm: v => mmLinkHtml(v) /* (1.85.0) */, fp: hmFpHtml, nx: hmNxHtml, th: thHtml /* (1.83.1: a holiday's card) */, er: hmErHtml /* (1.84.2) */, he: hmHeHtml, sv: hmSvHtml, ln: hmLnHtml, wk: hmWkHtml, dn: dnHtml /* (1.84.13: the day's recommended picks) */, cb: thCb, ot: hmOtHtml, lt: hmLtHtml, ft: hmFtHtml };
   const hmDrew = (id, own) => { if (own || !HM.dr.has(id)) HM.dr.set(id, own ? 1 : 0); };
   function hmRegions() { HM.dr = new Map(); HM.dw = new Set(); HM.dp = new Set(); const v = hmView(), R = {}; try { hmDups(v); } catch { hmDupM = new Map(); } if (hmRowM.size > 1500) hmRowM.clear(); for (const k of [HM_TOP, ...HM_ORD]) { try { R[k] = HM_RG[k](v); } catch (e) { R[k] = ''; noteOnce('A part of the main screen could not be drawn', `${k} · ${errLine(e)}`); } } return R; }
-  const hmHtml = R => { const p = k => `<section data-hmp="${k}" class="hmsc">${R[k]}</section>`, w = hmWideOn(), tw = w && hmTbOn(), te = tw && !!R.er, cl = (A, B) => `<div class="cols"><div>${A.map(p).join('')}</div><div>${B.map(p).join('')}</div></div>`; return `<div data-view="hm" class="hm${w ? ' wd' : ''}${tw ? te ? ' tw te' : ' tw' : ''}${hmNar() ? ' nr' : ''}">${tw ? `${['hd', 'sp', 'fp'].map(p).join('')}${te ? cl(['nx', 'th', 'er'], ['sv', 'he', 'dn', 'cb', 'wk']) /* (the two of them about as long) */ : cl(['nx', 'th', 'er', 'he'], ['sv', 'dn', 'cb', 'wk'])}${p('ln')}${cl(['ot'], ['lt'])}${p('ft')}` /* (the table asks for the whole width) */ : w ? `${['hd', 'sp', 'fp'].map(p).join('')}<div class="cols"><div>${HM_WL.map(p).join('')}</div><div>${HM_WR.map(p).join('')}</div></div>${p('ft')}` : HM_ORD.map(p).join('')}</div>`; };
+  const hmHtml = R => { const p = k => `<section data-hmp="${k}" class="hmsc">${R[k]}</section>`, w = hmWideOn(), tw = w && hmTbOn(), te = tw && !!R.er, cl = (A, B) => `<div class="cols"><div>${A.map(p).join('')}</div><div>${B.map(p).join('')}</div></div>`; return `<div data-view="hm" class="hm${w ? ' wd' : ''}${tw ? te ? ' tw te' : ' tw' : ''}${hmNar() ? ' nr' : ''}">${tw ? `${['hd', 'sp', 'mm', 'fp'].map(p).join('')}${te ? cl(['nx', 'th', 'er'], ['sv', 'he', 'dn', 'cb', 'wk']) /* (the two of them about as long) */ : cl(['nx', 'th', 'er', 'he'], ['sv', 'dn', 'cb', 'wk'])}${p('ln')}${cl(['ot'], ['lt'])}${p('ft')}` /* (the table asks for the whole width) */ : w ? `${['hd', 'sp', 'mm', 'fp'].map(p).join('')}<div class="cols"><div>${HM_WL.map(p).join('')}</div><div>${HM_WR.map(p).join('')}</div></div>${p('ft')}` : HM_ORD.map(p).join('')}</div>`; };
   const hmHt = new WeakMap(); let hmTickT = 0;
   /** Draws the main screen where 🔍 stands on its first page with nothing typed → true; false: another of 🔍's pages is up, or this one could not be drawn (sxDraw goes on: the search's own first page). */
   function hmDraw(scroll) { try { return hmDraw0(scroll); } catch (e) { note('The main screen could not be drawn', errLine(e)); if (view.sx) view.sx.hm = false; return false; } }
@@ -52301,7 +52313,7 @@ Answer with the JSON object described by the response format.`;
   function workPatch() {
     try {
       if (!ui || !ui.body || !ui.head || cur.phase !== 'busy' || !cur.data || !view.open || !workDrawn || workDrawn !== workSig() || Date.now() < flowUntil) return false;
-      if (view.settings || view.record || view.slip || view.pick || view.multi || view.board || view.diag || phoneHomeNow()) return false;
+      if (view.settings || view.mm || view.record || view.slip || view.pick || view.multi || view.board || view.diag || phoneHomeNow()) return false;
       const ws = ui.body.querySelectorAll(':scope > .working'), leds = [...ui.body.querySelectorAll('.led[data-act="workOpen"]'), ...(ui.lksw ? ui.lksw.querySelectorAll('.led[data-act="workOpen"]') : [])];
       if (ws.length + (leds.length ? 1 : 0) !== 1) return false; // (the line or the light — one of them, as predHtml drew it)
       if (ws.length) { const h = workLineHtml(); if (!h) return false; if (ws[0].rpWork !== h) { ws[0].outerHTML = h; const nw = ui.body.querySelector(':scope > .working'); if (nw) nw.rpWork = h; } }
@@ -52923,7 +52935,7 @@ Answer with the JSON object described by the response format.`;
   /** 🔍 opened: on o (a mode, a player or team, a deep link's line…) or on the search; what the panel showed is kept to go back to. */
   function sxStart(o = {}, last = null, lines = null) { // (last: the page left on another game, kept to come back to — sxOpen; lines: the lines a page had worked out, where it is one come back to — sxReopen)
     const back = view.sx ? view.sx.back : sxSnapNow(), b2 = view.sx && view.sx.back2;
-    if (!view.sx) { view.settings = false; view.record = false; view.diag = false; view.board = false; view.slip = false; view.pick = null; view.multi = null; }
+    view.mm = null; if (!view.sx) { view.settings = false; view.record = false; view.diag = false; view.board = false; view.slip = false; view.pick = null; view.multi = null; }
     view.open = true; sxLast = last; sxAside = null;
     view.sx = { ...sxBlank(), ...(b2 ? { back2: b2 } : {}), ...o, back }; if (lines) sxPg(view.sx).line = new Map(lines); /* (as it was left: a line typed once and let go since isn't put back) */ else sxTyOpen(view.sx); // (1.74.0, #28)
     if (view.sx.sp === 'cur' && !sxCurSp()) view.sx.sp = 'all';
@@ -56909,6 +56921,7 @@ Answer with the JSON object described by the response format.`;
       const nv = ui.body.querySelector(':scope > [data-view="settings"]'); if (nv) patchSettings(nv, true);
       return;
     }
+    if (view.mm) { mmDraw(scroll); return; } // (1.85.0: More matches, a page of Stats)
     if (view.sx) { sxDraw(scroll); return; } // (1.71.0: the stat explorer — ⚙ wins over it; it over every other view)
     if (view.record) { if (storeWant && cur.phase !== 'busy') { storeWant = false; storeMeasureMaybe(); } ui.body.innerHTML = recordHtml(); footTop(); lookPage('record'); ui.body.scrollTop = scroll; try { const fi = view.lrOpen ? ui.body.querySelector('[data-lr="file"]') : null; if (fi) fi.addEventListener('change', e => { e.stopPropagation(); lrFile(fi); }); } catch { /* the panel's own change listener takes it */ } return; } // (1.58: the file field hears its own change — a redraw while the browser's file window is open would leave it off the panel) // (1.28: 📈 opened during a reading — measured now it's done)
     if (view.slip) { ui.body.innerHTML = slipHtml(); footTop(); lookPage('slip'); ui.body.scrollTop = scroll; return; } // (1.36: my slip, across games)
@@ -57426,6 +57439,185 @@ Answer with the JSON object described by the response format.`;
   /** A first reading being made: what it is doing first, its buttons and the day's spend under it. */
   function lkWait(B = ui.body) { const w = typeof B.querySelector === 'function' && B.querySelector(':scope > .wait'), f = w && B.querySelector(':scope > .ftop'); if (f && f.before) f.before(w); }
   /* ================================================================== */
+  /* 1.85.0 — More matches: soccer Real doesn't have. The owner, Dec 28     */
+  /* 2026: "do you think we can add more soccer matches? theres more games  */
+  /* thats live right now that real doesnt have on their site" — asked      */
+  /* whether to build it on ESPN's free feed: "Build More matches".         */
+  /* ================================================================== */
+  /* A page of Stats (view.mm: { o: the day, 0 to 2, id: the match open or null, sh: the leagues unfolded or folded by hand }), opened by one row of the
+   * main screen. It reads ESPN's public scoreboard and nothing else, and only while it stands on screen: the panel open, the tab in front (mmOn).
+   *   · a day's list, one GET for every league: as it opens, once a minute while a match of it is on, else every ten minutes;
+   *   · an open match: its summary as it opens, every 20 s while it is on, every 3 minutes in the last 75 before it (the line-ups), once at its final;
+   *     its two sides' results of the season and its league's table once in six hours.
+   * One at a time, 300 ms apart, through extGet (GET, anonymous, no headers of ours, no redirect, 8 s); three addresses, checked before each (MM_URL); a day and an id is all
+   * that goes out. A failure waits 10, 30, then 60 s; after the fourth in a row the page asks no more until he taps. Tab memory only: nothing stored, nothing to Claude, Edge,
+   * the review, the learners or a record of the panel. ESPN's answers hold betting lines (odds, pickcenter): no field of them is named here, and none is read.
+   * The projection is the panel's own goals model (goalsModel) over ESPN's results. Measured once on 1,969 matches of four leagues Real doesn't have (English National League and League Two, Italy's
+   * Serie B, Scotland's Championship, Aug 2025 – Dec 26 2026), each from the results before it: its three chances were better than the leagues' own rates in all four (log-loss 0.997 against
+   * 1.060, 1.061 / 1.072, 1.056 / 1.069, 1.042 / 1.073), and its goals no better than the leagues' average as they came — so MM_T, a quarter of what it says above or below that average, is kept. */
+  const MM_T = 0.25, MM_MIN = 5, MM_DAY = 6 * 36e5, MM_URL = /^https:\/\/site\.api\.espn\.com\/apis\/(?:site\/v2\/sports\/soccer\/all\/(?:scoreboard\?dates=\d{8}|summary\?event=\d+|teams\/\d+\/schedule)|v2\/sports\/soccer\/[a-z0-9._-]+\/standings)$/;
+  const MM = { m: new Map(), er: new Map(), fly: '', last: 0, t: 0, h: '', stop: false }; // (m: an answer read, by its key: { at, v }; er: { n, at } of one that failed)
+  const mmSite = 'https://site.api.espn.com/apis/', mmOn = () => !!(view.mm && view.open && !view.settings && nvPlace() === 'stats' && typeof document !== 'undefined' && !document.hidden);
+  const mmDay = o => { const d = new Date(); if (d.getHours() < 5) d.setDate(d.getDate() - 1); d.setHours(12, 0, 0, 0); return easternDay(+d + o * 864e5); };
+  const mmV = k => { const e = MM.m.get(k); return e ? e.v : null; }, mmTxt = (s, n = 40) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n), mmN = x => (x === '' || x == null || !Number.isFinite(+x) ? null : +x);
+
+  /* ---- ESPN's shapes → ours, field by field */
+  /** Its status → { st: 0 to come, 1 on, 2 over, 3 off, pd, m: the minute, x: the added one, ht, xt: past the 90 minutes, w: its word } */
+  function mmStat(s) {
+    const t = (s && s.type) || {}, n = String(t.name || ''), c = /^(\d+)'(?:\s*\+\s*(\d+))?/.exec(String((s && s.displayClock) || '')), off = /POSTPONED|CANCEL|ABANDON|SUSPEND|FORFEIT|DELAY/i.test(n);
+    const st = off ? 3 : t.state === 'post' ? 2 : t.state === 'in' ? 1 : 0, pd = mmN(s && s.period) || 0, ht = /HALFTIME|HALF_TIME/i.test(n) && !/END|EXTRA/i.test(n), xt = pd > 2 || /EXTRA|OVERTIME|SHOOTOUT|PENALT|END_OF_REG/i.test(n) || /AET|PEN/i.test(String(t.shortDetail || ''));
+    return { st, pd, m: c ? +c[1] : null, x: c && c[2] ? +c[2] : 0, ht, xt, w: mmTxt(st === 3 ? t.description || 'Off' : t.shortDetail, 24) };
+  }
+  const mmShort = (a, b) => { const w = x => extNorm(x).split(' '), B = w(b); return a && (/'/.test(a) || w(a).every(q => B.some(z => z.startsWith(q) || q === 'utd'))) ? a : b || a; }; // (ESPN's short name where it is one of the full one's: "Hornchurh" isn't)
+  const mmSide = c => { const t = (c && c.team) || {}, f = t.displayName || t.name; return { id: String(t.id || c.id || ''), n: mmTxt(mmShort(t.shortDisplayName, f)), f: mmTxt(t.displayName || t.name), k: mmTxt(t.abbreviation, 6), c: /^[0-9a-f]{6}$/i.test(String(t.color || '')) ? t.color : '', sc: mmN(c.score && typeof c.score === 'object' ? c.score.value : c.score) }; };
+  const mmTwo = cs => { const L = Array.isArray(cs) ? cs : [], h = L.find(x => x && x.homeAway === 'home'), a = L.find(x => x && x.homeAway === 'away'); return h && a ? { h: mmSide(h), a: mmSide(a) } : null; };
+  /** A day's scoreboard → its matches by their start, or null when it isn't one. */
+  function mmList(j) {
+    if (!j || !Array.isArray(j.events)) return null; const L = [];
+    for (const e of j.events) { const c = e && e.competitions && e.competitions[0], s = c && mmTwo(c.competitors), id = String((e && e.id) || ''); if (!s || !/^\d+$/.test(id)) continue; L.push({ id, t: Date.parse(e.date || c.date) || 0, lg: mmTxt(c.altGameNote || String((e.season && e.season.slug) || '').replace(/^[\d-]+-/, '').replace(/-/g, ' '), 44) || 'Other', li: (/~l:(\d+)/.exec(String(e.uid || '')) || [])[1] || '', ...mmStat(c.status || e.status), ...s }); }
+    return L.sort((x, y) => x.t - y.t || x.lg.localeCompare(y.lg) || x.h.n.localeCompare(y.h.n));
+  }
+  /** One match's summary → what its page shows. */
+  function mmSum(j) {
+    const H = j && j.header, c = H && H.competitions && H.competitions[0], s = c && mmTwo(c.competitors); if (!s) return null;
+    const lg = H.league || {}, two = f => ['home', 'away'].map(w => f((j.rosters || []).find(r => r && r.homeAway === w), ((j.boxscore && j.boxscore.teams) || []).find(t => t && t.homeAway === w)));
+    const box = two((_, t) => { const o = {}; for (const x of (t && t.statistics) || []) if (x && MM_ST.some(q => q[0] === x.name)) o[x.name] = mmN(x.displayValue); return o; });
+    const xi = two(r => (r ? { fm: mmTxt(r.formation, 12), p: (r.roster || []).map(p => ({ id: String((p.athlete && p.athlete.id) || ''), n: mmTxt((p.athlete && (p.athlete.shortName || p.athlete.displayName)) || ''), no: mmTxt(p.jersey, 3), ps: mmTxt(p.position && p.position.abbreviation, 4), s: !!p.starter, on: !!p.subbedIn, off: !!p.subbedOut })).filter(p => p.n) } : null));
+    const ev = (j.keyEvents || []).map(k => { const y = String((k.type && k.type.type) || ''), P = (k.participants || []).map(p => mmTxt(p && p.athlete && p.athlete.displayName, 30)).filter(Boolean), w = /own-goal/.test(y) ? 'og' : /goal|penalty---scored|scored/.test(y) ? 'g' : /red/.test(y) ? 'r' : /yellow/.test(y) ? 'y' : /substitution/.test(y) ? 's' : /missed|saved/.test(y) && /penalt/.test(y) ? 'pm' : ''; return w ? { w, pen: /penalty/.test(y), m: mmTxt(k.clock && k.clock.displayValue, 8), sd: String((k.team && k.team.id) || '') === s.h.id ? 0 : 1, p: P[0] || '', o: P[1] || '' } : null; }).filter(Boolean);
+    const h2 = (((j.seasonseries || []).find(x => x && Array.isArray(x.events)) || {}).events || []).map(e => { const q = mmTwo(e.competitors); return q && e.status === 'post' ? { t: Date.parse(e.date) || 0, h: q.h, a: q.a } : null; }).filter(x => x && x.h.sc != null && x.a.sc != null);
+    const tb = []; for (const g of (j.standings && j.standings.groups) || []) for (const e of (g && g.standings && g.standings.entries) || []) { const v = q => { const x = (e.stats || []).find(y => y && y.name === q); return x ? mmN(x.value) : null; }; tb.push({ id: String(e.id || ''), n: mmTxt(e.team), r: v('rank'), gp: v('gamesPlayed'), pt: v('points'), gd: v('pointDifferential') }); }
+    return { ...s, ...mmStat(c.status), t: Date.parse(c.date) || 0, lg: mmTxt(lg.name, 44), li: String(lg.id || ''), slug: /^[a-z0-9._-]+$/.test(String(lg.slug || '')) ? lg.slug : '', ven: mmTxt(j.gameInfo && j.gameInfo.venue && j.gameInfo.venue.fullName), box, xi, ev, h2, tb };
+  }
+  /** A side's season → its finished matches, oldest first, as itself: { id, t, li, at: 'vs' | '@', us, th, o: who }. */
+  function mmRes(j, tid) {
+    if (!j || !Array.isArray(j.events)) return null; const L = [];
+    for (const e of j.events) { const c = e && e.competitions && e.competitions[0], s = c && mmTwo(c.competitors), q = mmStat(c && c.status); if (!s || q.st !== 2 || s.h.sc == null || s.a.sc == null) continue; const h = s.h.id === tid; if (!h && s.a.id !== tid) continue; L.push({ id: String(e.id), t: Date.parse(e.date) || 0, li: String((e.league && e.league.id) || ''), s: mmN(e.season && e.season.year), at: h ? 'vs' : '@', us: h ? s.h.sc : s.a.sc, th: h ? s.a.sc : s.h.sc, o: h ? s.a.n : s.h.n }); }
+    return L.sort((x, y) => x.t - y.t);
+  }
+  /** A league's table → [{ id, w, l, t, gf }], for the goals its sides score. */
+  function mmTab(j) { const T = []; for (const g of (j && j.children) || []) for (const e of (g && g.standings && g.standings.entries) || []) { const v = q => { const x = (e.stats || []).find(y => y && y.name === q); return x ? mmN(x.value) : null; }, id = String((e.team && e.team.id) || ''), gf = v('pointsFor'); if (id && gf != null) T.push({ id, w: v('wins') || 0, l: v('losses') || 0, t: v('ties') || 0, gf }); } return T.length ? T : null; }
+
+  /* ---- what is read, and when */
+  const mmKey = { l: o => `l|${mmDay(o)}`, g: id => `g|${id}`, r: id => `r|${id}`, s: x => `s|${x}` };
+  const mmUrl = k => { const [a, b] = k.split('|'); return a === 'l' ? `${mmSite}site/v2/sports/soccer/all/scoreboard?dates=${b.replace(/-/g, '')}` : a === 'g' ? `${mmSite}site/v2/sports/soccer/all/summary?event=${b}` : a === 'r' ? `${mmSite}site/v2/sports/soccer/all/teams/${b}/schedule` : `${mmSite}v2/sports/soccer/${b}/standings`; };
+  const mmGoing = (g, now) => g.st === 1 || (g.st === 0 && g.t > 0 && now > g.t - 6e4 && now < g.t + 3 * 36e5);
+  /** The next thing to ask for, or ''. */
+  function mmDue(now = Date.now()) {
+    const M = view.mm, late = (k, ms) => { const e = MM.m.get(k), x = MM.er.get(k); return x && (x.n > 3 || now - x.at < [0, 1e4, 3e4, 6e4][x.n]) ? false : !e || now - e.at >= ms; }; if (!M) return '';
+    if (M.id) {
+      const k = mmKey.g(M.id), g = mmV(k); if (late(k, !g ? 0 : mmGoing(g, now) ? 2e4 : g.st === 0 ? (g.t - now < 75 * 6e4 ? 18e4 : 6e5) : 36e5)) return k;
+      if (g) { for (const s of [g.h, g.a]) if (s.id && late(mmKey.r(s.id), MM_DAY)) return mmKey.r(s.id); if (g.slug && late(mmKey.s(g.slug), MM_DAY)) return mmKey.s(g.slug); } return '';
+    }
+    const k = mmKey.l(M.o), L = mmV(k); return late(k, L && L.some(g => mmGoing(g, now)) ? 6e4 : 6e5) ? k : '';
+  }
+  function mmPump() {
+    clearTimeout(MM.t); MM.t = 0; if (!mmOn()) return; const now = Date.now(), k = MM.fly ? '' : mmDue(now), w = k ? Math.max(0, MM.last + 300 - now) : 2000; if (!k || w) { MM.t = setTimeout(mmPump, w || 2000); mmTick(); return; }
+    const url = mmUrl(k), bad = () => { const x = MM.er.get(k) || { n: 0 }; MM.er.set(k, { n: x.n + 1, at: Date.now() }); }; if (!MM_URL.test(url)) { MM.er.set(k, { n: 9, at: now }); return; }
+    MM.fly = k; extGet(url, (ok, j) => {
+      MM.fly = ''; MM.last = Date.now(); let v = null; try { const [a, b] = k.split('|'); v = !ok ? null : a === 'l' ? mmList(j) : a === 'g' ? mmSum(j) : a === 'r' ? mmRes(j, b) : mmTab(j); } catch (e) { noteOnce('An answer of ESPN\'s could not be read', errLine(e)); }
+      if (v) { MM.er.delete(k); if (MM.m.size > 60) for (const q of [...MM.m.keys()].slice(0, 20)) MM.m.delete(q); MM.m.delete(k); MM.m.set(k, { at: Date.now(), v }); } else bad(); if (view.mm) renderBy(); mmPump();
+    });
+  }
+
+  /* ---- the projection: the panel's goals model over these results */
+  /** → { pre, live, n: matches each side, why } — pre / live: { h, a: goals, hw, dr, aw, over: goals line → chance, bt }; why: the reason there is none. */
+  const mmPm = new Map();
+  function mmModel(g) {
+    const R = [g.h, g.a].map(s => mmV(mmKey.r(s.id))), tb = g.slug ? mmV(mmKey.s(g.slug)) : null; if (R.some(x => !x)) return { why: R.some((x, i) => (MM.er.get(mmKey.r([g.h, g.a][i].id)) || {}).n > 3) ? 'ESPN didn\'t send both sides\' results.' : 'wait' };
+    const red = g.ev ? [0, 1].map(i => g.ev.filter(e => e.w === 'r' && e.sd === i).length) : [0, 0], k = [g.id, g.st, g.pd, g.m, g.x, g.ht, g.h.sc, g.a.sc, red, R.map(x => x.length), tb ? tb.length : 0].join('|'); if (mmPm.has(k)) return mmPm.get(k); if (mmPm.size > 30) mmPm.clear();
+    let v; try { v = saQuiet(() => mmModel0(g, R, tb, red)); } catch (e) { noteOnce('A projection of More matches could not be made', errLine(e)); v = { why: 'No projection for this match.' }; } mmPm.set(k, v); return v;
+  }
+  function mmModel0(g, R, tb, red) {
+    if (/friendl/i.test(g.lg)) return { why: 'A friendly: past results say too little for a projection.' };
+    // (each side's matches before this one in the one league both play in: a cup tie between two divisions has no common measure)
+    const past = R.map(L => L.filter(x => x.id !== g.id && x.t < g.t)), main = past.map(L => { const n = new Map(); for (const x of L) n.set(x.li, (n.get(x.li) || 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] || ''; }), li = past.every(L => L.filter(x => x.li === g.li).length >= MM_MIN) ? g.li : main[0] === main[1] ? main[0] : '';
+    if (!li) return { why: past.some(L => L.length < MM_MIN) ? `Too few results this season for a projection (${g.h.n} ${past[0].length}, ${g.a.n} ${past[1].length}).` : 'These sides play in different leagues, so their results can\'t be compared.' };
+    const rows = past.map(L => L.filter(x => x.li === li)); if (rows.some(L => L.length < MM_MIN)) return { why: `Too few results this season for a projection (${g.h.n} ${rows[0].length}, ${g.a.n} ${rows[1].length}).` };
+    let T = li === g.li && tb && tb.some(x => x.id === g.h.id) && tb.some(x => x.id === g.a.id) ? tb : null; if (!T) { const n = rows[0].length + rows[1].length, gf = rows.flat().reduce((s, x) => s + x.us + x.th, 0) / 2; T = [g.h.id, g.a.id, 'x1', 'x2', 'x3', 'x4'].map(id => ({ id, w: n, l: 0, t: 0, gf })); } // (no table of theirs held: the goals of the matches the two played)
+    const S = L => L.map(x => ({ s: 1, sc: `${x.us}-${x.th}`, o: x.us > x.th ? 'W' : x.us < x.th ? 'L' : 'D', v: x.at })), game = { id: `mm${g.id}`, sport: 'soccer', season: 1, status: 'scheduled', homeTeamId: g.h.id, awayTeamId: g.a.id };
+    const m = goalsModel({ game, live: false, teamIds: [g.a.id, g.h.id], flow: { sched: { [g.h.id]: S(rows[0]), [g.a.id]: S(rows[1]) } }, extra: { standings: { tables: { mm: { rows: T } } } }, deep: {} }); if (!m) return { why: 'No projection for this match.' };
+    const f = (2 * m.lg + MM_T * (m.pre.T - 2 * m.lg)) / m.pre.T, eh = m.pre.h * f, ea = m.pre.a * f, out = { n: rows.map(L => L.length), pre: mmOdds(eh, ea, 0, 0), lg: 2 * m.lg };
+    if (g.st !== 1 || g.h.sc == null || g.a.sc == null) return out; if (g.xt) return { ...out, over: 'Past the 90 minutes, which is as far as the projection goes.' };
+    Object.assign(game, { status: 'inprogress', period: Math.max(1, g.pd), periodName: g.ht ? 'Halftime' : g.pd > 1 ? '2nd Half' : '1st Half', timeRemainingMinutes: g.ht ? 45 : g.m || 0, timeRemainingSeconds: g.ht ? 0 : g.x || 0, homeTeamScore: g.h.sc, awayTeamScore: g.a.sc });
+    const p = Math.max(0, Math.min(1, 1 - fracLeft(game, 'soccer'))), w = goalCurve(p), r = soccerRest(ea, eh, 0, 0, g.a.sc, g.h.sc, 1, 1 - p, { redA: red[1], redH: red[0], tempoA: gameOpen(ea * w, g.a.sc, null), tempoH: gameOpen(eh * w, g.h.sc, null) }); // (as goalsModel's own step in play)
+    out.live = mmOdds(r.rh, r.ra, g.h.sc, g.a.sc); return out;
+  }
+  /** The chances from each side's goals still to come and the score now. (Not a price: nobody's odds are in it.) */
+  function mmOdds(rh, ra, h0, a0) {
+    const P = m => { const L = [Math.exp(-m)]; for (let i = 1; i <= 12; i++) L.push(L[i - 1] * m / i); return L; }, H = P(rh), A = P(ra), o = { h: h0 + rh, a: a0 + ra, hw: 0, dr: 0, aw: 0, bt: 0, tot: Array(40).fill(0) };
+    for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) { const q = H[i] * A[j], h = h0 + i, a = a0 + j; o[h > a ? 'hw' : h < a ? 'aw' : 'dr'] += q; if (h && a) o.bt += q; if (h + a < 40) o.tot[h + a] += q; } return o;
+  }
+  const mmOver = (o, L) => o.tot.reduce((s, q, i) => s + (i > L ? q : 0), 0), mmPc = p => (p < 0.005 ? '<1%' : p > 0.995 ? '>99%' : `${Math.round(100 * p)}%`);
+
+  /* ---- the page */
+  const MM_ST = [['possessionPct', 'Possession', '%'], ['totalShots', 'Shots'], ['shotsOnTarget', 'On target'], ['wonCorners', 'Corners'], ['foulsCommitted', 'Fouls'], ['saves', 'Saves'], ['offsides', 'Offsides']];
+  /** Whether Real has the match too: the night's own list, where the main screen holds it, by both names and the start. */
+  const mmReal = (g, o) => { const nm = x => new Set([x.k, x.n].map(extNorm).filter(Boolean)), t = s => ({ full: s.f, short: s.n, abbr: s.k }), wd = s => extNorm(s.f).split(' ').filter(w => w.length > 3), near = (s, x) => sideFit(t(s), nm(x)) > 0 || wd(s).some(w => extNorm(x.n).split(' ').includes(w)); return hmGames('soccer', o).some(r => r.a && r.h && Math.abs(r.t - g.t) < 9e5 && near(g.h, r.h) && near(g.a, r.a) && (sideFit(t(g.h), nm(r.h)) || sideFit(t(g.a), nm(r.a)))); };
+  const mmClk = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), mmMin = g => (g.st === 1 ? (g.ht ? 'HT' : g.xt && g.w ? g.w : g.m != null ? `${g.m}'${g.x ? `+${g.x}` : ''}` : g.w || 'on') : g.st === 2 ? g.w || 'FT' : g.st === 3 ? g.w || 'Off' : g.t ? mmClk(g.t) : '');
+  const mmAgo = at => { const s = Math.max(0, Math.round((Date.now() - at) / 1000)); return s < 60 ? `${s} s ago` : `${Math.round(s / 60)} min ago`; };
+  const mmCr = (s, z) => sxCrest(s.f || s.n, s.c ? `#${s.c}` : '', z), mmSec = (t, b, x = '') => (b ? `<section class="mms"><h3>${esc(t)}${x ? `<small>${esc(x)}</small>` : ''}</h3>${b}</section>` : '');
+  const mmFail = k => { const x = MM.er.get(k); return x ? `<div class="mmn">${x.n > 3 ? 'ESPN isn\'t answering. <button class="lnk" data-act="mmTry">Try again</button>' : 'ESPN didn\'t answer. Trying again…'}</div>` : ''; };
+  /** The main screen's row that opens it. */
+  const mmLinkHtml = v => (v && v.sp && v.sp !== 'soccer' ? '' : '<button class="mmgo" data-act="mmOpen"><span><b>More soccer</b><small>Matches Real doesn\'t have, from ESPN</small></span><i>›</i></button>');
+  function mmHtml() { const M = view.mm; return M.id ? mmMatchHtml(M.id) : mmListHtml(M); }
+  const mmTop = (t, s, act = 'mmBack') => `<div class="mmh"><button class="sxbk" data-act="${act}" aria-label="Back" title="Back">${NV_BK}</button><span><b>${esc(t)}</b><small>${s}</small></span></div>`;
+  function mmListHtml(M) {
+    const k = mmKey.l(M.o), e = MM.m.get(k), all = e ? e.v : [], L = all.filter(g => !mmReal(g, M.o)), on = L.filter(g => g.st === 1).length, day = o => (o === 0 ? 'Today' : o === 1 ? 'Tomorrow' : new Date(`${mmDay(o)}T12:00:00`).toLocaleDateString([], { weekday: 'long' }));
+    const G = new Map(); for (const g of L) { if (!G.has(g.lg)) G.set(g.lg, []); G.get(g.lg).push(g); } const rk = A => (A.some(g => g.st === 1) ? 0 : A.some(g => g.st === 0) ? 1 : 2), nl = A => A.filter(g => g.st === 1).length, O = [...G].sort((x, y) => rk(x[1]) - rk(y[1]) || nl(y[1]) - nl(x[1]) || x[1][0].t - y[1][0].t || x[0].localeCompare(y[0])); let room = 24;
+    const row = g => `<button class="mmr${g.st === 1 ? ' on' : ''}" data-act="mmGo" data-id="${g.id}"><span class="mmc">${esc(mmMin(g))}</span><span class="mmt">${[g.h, g.a].map((s, i) => { const o = i ? g.h : g.a; return `<span class="${g.st === 2 && s.sc < o.sc ? 'mmd' : ''}">${mmCr(s, 20)}<em>${esc(s.n)}</em>${g.st === 1 || g.st === 2 ? `<b>${s.sc ?? ''}</b>` : ''}</span>`; }).join('')}</span></button>`;
+    const body = O.map(([n, A]) => { const d = room > 0; room -= A.length; const op = M.sh && M.sh[n] != null ? M.sh[n] : d, l = A.filter(g => g.st === 1).length; return `<div class="mmg"><button class="mmgh" data-act="mmLg" data-v="${esc(n)}" data-on="${op ? 1 : 0}" aria-expanded="${op}"><b>${esc(n)}</b><span>${l ? `<i></i>${l} on now · ` : ''}${A.length} ${A.length === 1 ? 'match' : 'matches'} ${op ? '▾' : '▸'}</span></button>${op ? A.map(row).join('') : ''}</div>`; }).join('');
+    const hid = all.length - L.length;
+    return mmTop('More soccer', on ? `<i></i>${on} on now` : 'Matches Real doesn\'t have') + `<div class="mmch" role="group" aria-label="Day">${[0, 1, 2].map(o => `<button class="hmch${M.o === o ? ' on' : ''}" data-act="mmDay" data-v="${o}" aria-pressed="${M.o === o}">${esc(day(o))}</button>`).join('')}</div>${mmFail(k)}${body || (e ? `<div class="mmn">${all.length ? 'Every match ESPN has for this day is on Real too.' : 'ESPN has no matches for this day.'}</div>` : MM.er.has(k) ? '' : '<div class="mmn">Reading the day\'s matches…</div>')}${hid && L.length ? `<div class="mmf">${hid} more ${hid === 1 ? 'is' : 'are'} on Real, so not listed here.</div>` : ''}${e ? `<div class="mmf">From ESPN · read <span data-mma="${e.at}">${mmAgo(e.at)}</span></div>` : ''}`;
+  }
+  function mmProjHtml(g) {
+    const P = mmModel(g); if (P.why === 'wait') return mmSec('Projection', '<div class="mmn">Reading both sides\' results…</div>'); if (P.why) return mmSec('Projection', `<div class="mmn">${esc(P.why)}</div>`);
+    const O = P.live || P.pre, f1 = x => x.toFixed(1), bar = o => `<div class="mmw">${[[g.h.n, o.hw], ['Draw', o.dr], [g.a.n, o.aw]].map(([n, p]) => `<div><span>${esc(n)}</span><u><s style="width:${Math.round(100 * p)}%"></s></u><b>${mmPc(p)}</b></div>`).join('')}</div>`, now = (g.h.sc || 0) + (g.a.sc || 0);
+    const L = [1.5, 2.5, 3.5].map(l => l + (P.live ? Math.max(0, now - 1) : 0)).filter(l => !P.live || l > now), un = g.st === 1 && P.live ? 'from here' : g.st === 0 ? '' : 'before kick-off';
+    return mmSec('Projection', `<div class="mmp"><div><b>${f1(O.h)}</b><small>${esc(g.h.n)}</small></div><div><b>${f1(O.a)}</b><small>${esc(g.a.n)}</small></div><div><b>${f1(O.h + O.a)}</b><small>total goals</small></div></div>${bar(O)}<div class="mmo">${L.map(l => `<span>Over ${l} <b>${mmPc(mmOver(O, l))}</b></span>`).join('')}${P.live && g.h.sc > 0 && g.a.sc > 0 ? '' : `<span>Both score <b>${mmPc(O.bt)}</b></span>`}</div>${P.over ? `<div class="mmn">${esc(P.over)}</div>` : ''}${P.live ? `<div class="mmf">Before kick-off: ${esc(g.h.n)} ${mmPc(P.pre.hw)}, draw ${mmPc(P.pre.dr)}, ${esc(g.a.n)} ${mmPc(P.pre.aw)}, ${f1(P.pre.h + P.pre.a)} goals.</div>` : ''}<div class="mmf">The panel's own model, from ${P.n[0]} and ${P.n[1]} results this season. No odds. On past matches its winner chances held up better than its goals.</div>`, un);
+  }
+  function mmFormHtml(g) {
+    const one = s => { const L = mmV(mmKey.r(s.id)); if (!L) return ''; const P = L.filter(x => x.id !== g.id && x.t < g.t), T = P.slice(-10), n = T.length; if (!n) return ''; const w = T.filter(x => x.us > x.th).length, d = T.filter(x => x.us === x.th).length, av = q => (T.reduce((a, x) => a + q(x), 0) / n).toFixed(1), c = q => T.filter(q).length;
+      return `<div class="mmfm"><div class="mmfh">${mmCr(s, 20)}<b>${esc(s.n)}</b><span>${w}-${d}-${n - w - d}</span></div><div class="mmft"><span>Scored <b>${av(x => x.us)}</b></span><span>Let in <b>${av(x => x.th)}</b></span><span>Over 2.5 <b>${c(x => x.us + x.th > 2.5)} of ${n}</b></span><span>Both scored <b>${c(x => x.us && x.th)} of ${n}</b></span></div>${T.slice(-5).reverse().map(x => `<div class="mmrs"><i class="${x.us > x.th ? 'w' : x.us < x.th ? 'l' : ''}">${x.us > x.th ? 'W' : x.us < x.th ? 'L' : 'D'}</i><b>${x.us}-${x.th}</b><span>${x.at} ${esc(x.o)}</span><small>${esc(new Date(x.t).toLocaleDateString([], { month: 'short', day: 'numeric' }))}</small></div>`).join('')}</div>`; };
+    const h = one(g.h) + one(g.a); return mmSec('Last 10 matches', h && `<div class="mm2">${h}</div>`, 'won-drawn-lost');
+  }
+  const MM_EV = { g: '⚽', og: '⚽', y: '<u class="y"></u>', r: '<u class="r"></u>', s: '⇄', pm: '✗' };
+  const mmEvHtml = g => mmSec('What happened', g.ev.slice().reverse().map(e => `<div class="mme${e.sd ? ' a' : ''}"><small>${esc(e.m)}</small><i>${MM_EV[e.w]}</i><span><b>${esc(e.p || (e.sd ? g.a : g.h).n)}</b>${e.w === 'og' ? ' own goal' : e.w === 'pm' ? ' missed a penalty' : e.w === 'g' && e.pen ? ' penalty' : e.w === 's' && e.o ? ` for ${esc(e.o)}` : ''} <em>${esc((e.sd ? g.a : g.h).k || (e.sd ? g.a : g.h).n)}</em></span></div>`).join(''));
+  function mmStatHtml(g) { // (a league ESPN counts nothing in sends noughts: said, never shown as a match without a shot)
+    const [H, A] = g.box, R = MM_ST.filter(([k]) => H[k] != null && A[k] != null), any = R.some(([k]) => k !== 'foulsCommitted' && H[k] + A[k] > 0); if (g.st !== 1 && g.st !== 2) return ''; if (!any) return g.st === 2 || g.pd > 1 || g.m > 15 ? mmSec('Stats', '<div class="mmn">ESPN has no shots, corners or possession for this match.</div>') : '';
+    return mmSec('Stats', R.map(([k, n, u = '']) => { const t = H[k] + A[k], p = t ? Math.round((100 * H[k]) / t) : 50, x = v => `${k === 'possessionPct' ? Math.round(v) : v}${u}`; return `<div class="mmst"><b>${x(H[k])}</b><span>${n}<u><s style="width:${p}%"></s></u></span><b>${x(A[k])}</b></div>`; }).join(''));
+  }
+  function mmXiHtml(g) {
+    if (!g.xi.some(x => x && x.p.some(p => p.s))) return ''; const one = (x, s) => { if (!x) return '<div></div>'; const r = p => `<div class="mmpl"><small>${esc(p.no)}</small><span>${esc(p.n)}</span>${p.off ? '<i title="taken off">↓</i>' : p.on ? '<i class="u" title="came on">↑</i>' : ''}</div>`, S = x.p.filter(p => p.s), B = x.p.filter(p => !p.s); return `<div class="mmfm"><div class="mmfh">${mmCr(s, 20)}<b>${esc(s.n)}</b><span>${esc(x.fm)}</span></div>${S.map(r).join('')}${view.mm.bn && B.length ? `<div class="mmbn">Bench</div>${B.map(r).join('')}` : ''}</div>`; };
+    return mmSec('Line-ups', `<div class="mm2 xi">${one(g.xi[0], g.h)}${one(g.xi[1], g.a)}</div><button class="lnk mmbt" data-act="mmBench" aria-expanded="${!!view.mm.bn}">${view.mm.bn ? 'Hide' : 'Show'} the bench</button>`);
+  }
+  const mmH2Html = g => mmSec('Between them', g.h2.filter(x => x.t < g.t).slice(0, 5).map(x => `<div class="mmrs"><span>${esc(x.h.n)}</span><b>${x.h.sc}-${x.a.sc}</b><span>${esc(x.a.n)}</span><small>${esc(new Date(x.t).toLocaleDateString([], { month: 'short', year: 'numeric' }))}</small></div>`).join(''));
+  const mmTabHtml = g => { const T = g.tb.filter(x => x.r != null).sort((a, b) => a.r - b.r), I = [g.h.id, g.a.id]; return I.every(id => T.some(x => x.id === id)) ? mmSec('Table', T.filter((x, i) => I.includes(x.id) || i < 3).map(x => `<div class="mmtb${I.includes(x.id) ? ' on' : ''}"><small>${x.r}</small><span>${esc(x.n)}</span><i>${x.gp ?? ''} played</i><i>${x.gd > 0 ? '+' : ''}${x.gd ?? ''}</i><b>${x.pt ?? ''}</b></div>`).join(''), 'goal difference, points') : ''; };
+  function mmMatchHtml(id) {
+    const k = mmKey.g(id), e = MM.m.get(k); if (!e) return mmTop('More soccer', '') + (mmFail(k) || '<div class="mmn">Reading the match…</div>'); const g = e.v, on = g.st === 1, sc = on || g.st === 2, side = s => `<div>${mmCr(s, 44)}<b>${esc(s.n)}</b></div>`;
+    return mmTop(`${g.h.n} v ${g.a.n}`, esc(g.lg)) + `<div class="mmsc${on ? ' on' : ''}">${side(g.h)}<div class="mmsm"><b>${sc ? `${g.h.sc ?? 0} - ${g.a.sc ?? 0}` : esc(mmClk(g.t))}</b><small>${on ? '<i></i>' : ''}${esc(sc || g.st === 3 ? mmMin(g) : new Date(g.t).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }))}</small></div>${side(g.a)}</div>${mmFail(k)}`
+      + mmProjHtml(g) + mmEvHtml(g) + mmStatHtml(g) + mmFormHtml(g) + mmXiHtml(g) + mmH2Html(g) + mmTabHtml(g) + `<div class="mmf">From ESPN · read <span data-mma="${e.at}">${mmAgo(e.at)}</span>${g.ven ? ` · ${esc(g.ven)}` : ''}</div>`;
+  }
+  /** Drawn only where something changed; "read 12 s ago" ticks on its own (mmTick). */
+  function mmDraw(scroll) {
+    let h = ''; try { h = mmHtml(); } catch (e) { noteOnce('More matches could not be drawn', errLine(e)); h = mmTop('More soccer', '') + '<div class="mmn">This page could not be drawn.</div>'; }
+    const B = ui.body, s = h.replace(/(<span data-mma="\d+">)[^<]*/g, '$1'), box = typeof B.querySelector === 'function' ? B.querySelector(':scope > [data-view="mm"]') : null; if (!box || MM.h !== s) { MM.h = s; B.innerHTML = `<div class="mmx" data-view="mm">${h}</div>`; B.scrollTop = MM.scr != null ? MM.scr : scroll; MM.scr = null; } if (!MM.t && !MM.fly) mmPump();
+  }
+  function mmTick() { if (!ui || !ui.body || typeof ui.body.querySelectorAll !== 'function') return; for (const el of ui.body.querySelectorAll('[data-mma]')) { const t = mmAgo(+el.dataset.mma); if (el.textContent !== t) el.textContent = t; } }
+  function mmAct(a, t) {
+    const M = view.mm, d = t.dataset;
+    if (a === 'mmOpen') { nvLeave(); view.mm = { o: 0, id: null, sh: {} }; MM.scr = 0; }
+    else if (!M) return;
+    else if (a === 'mmBack') { if (M.id) { M.id = null; MM.scr = M.at || 0; } else { sxHome(); return; } }
+    else if (a === 'mmGo') { M.at = ui && ui.body ? ui.body.scrollTop : 0; M.id = d.id; M.bn = false; MM.scr = 0; }
+    else if (a === 'mmDay') { M.o = +d.v || 0; MM.scr = 0; }
+    else if (a === 'mmLg') (M.sh || (M.sh = {}))[d.v] = d.on !== '1';
+    else if (a === 'mmBench') M.bn = !M.bn;
+    else if (a === 'mmTry') MM.er.clear();
+    clearTimeout(MM.t); MM.t = 0; render(); mmPump();
+  }
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', () => { if (view.mm && !document.hidden) mmPump(); });
+  /* ---- 1.85.0 — More matches (end) */
+  /* ================================================================== */
   /*  1.83.8 — Game · Stats · Lists. The owner, Dec 24 2026: "I think we      */
   /*  should have naming instead of emojis to get to stat explorer and multi  */
   /*  game."                                                                  */
@@ -57442,8 +57634,8 @@ Answer with the JSON object described by the response format.`;
   const nvRowHtml = () => `<nav class="nvrow off" aria-label="Pages">${[['game', 'nvGame', 'Game', '<i class="nvm"></i>', NV_DN], ['stats', 'sxOpen', 'Stats', '', ''], ['lists', 'pickHead', 'Lists', '<i class="nvm"></i>', '<small></small>']].map(([k, a, t, m, x]) => `<button class="nvw" data-act="${a}" data-nv="${k}">${m}<b data-t="${t}">${t}</b>${x}</button>`).join('')}<span class="sp"></span><span class="nvo"></span><span class="lksw"></span><button class="nvf" data-act="nvFold" title="Fold the panel" aria-label="Fold the panel">${NV_DN}</button></nav>`;
   const nvOn = () => !!view.open && !(cur.phase === 'nokey' && !noKeyShortOn());
   /** The page in view, in renderInner0's own order, and the word it stands under. */
-  const nvPg = () => (view.settings ? 'set' : view.sx ? 'sx' : view.record ? 'rec' : view.slip ? 'slip' : view.pick ? 'pick' : view.multi ? `multi|${view.multi}` : view.board ? 'board' : view.diag ? 'diag' : 'game');
-  const nvPlace = () => { const p = nvPg(); return p === 'game' ? 'game' : p === 'sx' ? 'stats' : /^(pick|multi)/.test(p) ? 'lists' : ''; };
+  const nvPg = () => (view.settings ? 'set' : view.mm ? 'mm' : view.sx ? 'sx' : view.record ? 'rec' : view.slip ? 'slip' : view.pick ? 'pick' : view.multi ? `multi|${view.multi}` : view.board ? 'board' : view.diag ? 'diag' : 'game');
+  const nvPlace = () => { const p = nvPg(); return p === 'game' ? 'game' : p === 'sx' || p === 'mm' ? 'stats' : /^(pick|multi)/.test(p) ? 'lists' : ''; };
   /** Game's mark → [its class, its words, the ring's share]: being read, paused, on now, read — one at a time; null: nothing read. */
   function nvMark() {
     const g = cur.game; if (cur.phase === 'busy') { const n = workStepN(); return pausedCls() ? ['am', 'the reading is paused'] : ['lkrg', n ? `being read, step ${n[0]} of ${n[1]}` : 'being read', n ? (n[0] - 0.5) / n[1] : 0.1]; }
@@ -57466,7 +57658,7 @@ Answer with the JSON object described by the response format.`;
   function nvMenu() { if (!ui || !ui.gmx || !ui.gmx.style || !ui.nv) return; const at = nvOn() && nvPlace() === 'game', on = at && (view.gm || (view.slotsOpen && !!ui.lksw.querySelector('.rds'))), g = ui.nv.querySelector('[data-nv="game"]'); ui.gmx.style.display = on ? '' : 'none'; if (!g || typeof g.setAttribute !== 'function') return; if (at) g.setAttribute('aria-expanded', !!view.gm); else g.removeAttribute('aria-expanded'); }
   /** The page's own row: the game's and the lists' (headHtml), the main screen's day (hmTopPut writes it: kept through a draw, and while something is typed in the search under it); a player's or a side's page has its own. */
   function nvHead() {
-    const H = ui.head, st = nvOn() && nvPlace() === 'stats', top = st && view.sx.mode === 'search'; if (H.style) H.style.display = st && !top ? 'none' : '';
+    const H = ui.head, st = nvOn() && nvPlace() === 'stats', top = st && !!view.sx && !view.mm && view.sx.mode === 'search'; if (H.style) H.style.display = st && !top ? 'none' : '';
     if (top && typeof H.querySelector === 'function' && H.querySelector(':scope > [data-hmp]')) return; H.innerHTML = top ? '<section data-hmp="dy"></section>' : st ? '' : headHtml();
   }
   const nvFindOn = () => nvPlace() === 'game' && !!cur.data && (cur.phase === 'busy' || cur.phase === 'done' || cur.phase === 'ended') && FIND_TABS.test(view.tab);
@@ -57479,7 +57671,7 @@ Answer with the JSON object described by the response format.`;
     nvWas = p; nvWasK = k; return r;
   }
   /** Whatever stands over the game, put away — each as its own Done or ‹ does. */
-  function nvLeave() { if (view.settings) setShut(); view.record = view.lrOpen = view.slip = view.diag = view.board = false; if (view.sx) sxQuit(); sxAside = null; if (view.pick || view.multi) { view.pick = view.multi = view.mren = null; multiSims.clear(); multiLvOn = null; mhWant.clear(); } }
+  function nvLeave() { if (view.settings) setShut(); view.record = view.lrOpen = view.slip = view.diag = view.board = false; view.mm = null; if (view.sx) sxQuit(); sxAside = null; if (view.pick || view.multi) { view.pick = view.multi = view.mren = null; multiSims.clear(); multiLvOn = null; mhWant.clear(); } }
   const nvTop = () => { if (ui && ui.body) ui.body.scrollTop = 0; };
   /** Lists: the list the page on screen was opened from (a leg's player, #116; a game), else the one being read, else Your lists — with none kept, a new one. */
   function nvLists() {
@@ -57812,7 +58004,7 @@ Answer with the JSON object described by the response format.`;
     const a = t.dataset.act;
     if (a && /^sx/.test(a)) return sxAct(a, t, e); // (1.71.0: the stat explorer's own acts)
     if (a && /^nv[A-Z]/.test(a)) return nvAct(a); if (a === 'pickHead') return nvLists(); // (1.83.8: Game · Stats · Lists)
-    if (a && /^hm[A-Z]/.test(a)) return hmAct(a, t); if (a === 'icGo' || a === 'icX') return icTap(a, t); // (1.81.0: the main screen's; what was told while folded)
+    if (a && /^mm[A-Z]/.test(a)) return mmAct(a, t); if (a && /^hm[A-Z]/.test(a)) return hmAct(a, t); if (a === 'icGo' || a === 'icX') return icTap(a, t); // (1.81.0: the main screen's; what was told while folded)
     if (view.sx && a !== 'dup' && a !== 'settings' && t.closest && t.closest('.head')) sxCover(); // (the slip from the head: the explorer's page set aside — 1.74.0, #116)
     if (a && /^gl[A-Z]/.test(a)) { glAct(a, t); return; } // (1.49: the games list)
     if (a === 'tile') { const k = String(t.dataset.k || ''), hl = ui.body.querySelector('.headline.lkh'); if (hl && k) { const shut = !t.dataset.full && t.classList.contains('on'); lkOpenMem.set(cur.key || '', { ...(lkOpenMem.get(cur.key || '') || {}), tap: k, shut }); lkOpenSet(hl, shut ? '' : k); } return; } // (1.82.0: one of the three cells — its tile opens, nothing is drawn again; kept for the game, this tab; 1.83.3: the lit one shuts it)
@@ -60970,7 +61162,7 @@ Answer with the JSON object described by the response format.`;
       }
       if (tcNeed.size) { tcFillT = setTimeout(tcFill, 40) || 0; return; }
       tcMemo.sig = '';
-      if (ui && view.open && cur.data && !view.settings && !view.record && !view.diag && !view.board && !view.slip && !view.pick && !view.multi) render();
+      if (ui && view.open && cur.data && !view.settings && !view.mm && !view.record && !view.diag && !view.board && !view.slip && !view.pick && !view.multi) render();
     } catch { /* the next draw asks again */ }
   }
   /** The card (HTML; '' before TC_MIN finished games with a pre-game total, at the final, or for a one-on-one sport or golf). */
@@ -61332,7 +61524,7 @@ Answer with the JSON object described by the response format.`;
     if (typeof document === 'undefined' || !document.body || !homeOk()) { if (phoneHomeOn && view.settings) return true; if (phoneHomeOn) { phoneHomeOn = false; unmount(); } return false; } // (⚙ set to Never here: kept until ⚙ is shut)
     const was = phoneHomeOn, on = !!(host && document.documentElement.contains(host));
     if (cur.phase === 'nokey' && cur.offPage) cur.phase = 'idle'; // (1.62.1 review: a key typed in from the button never reads the game left — it reads when a game is opened)
-    if (!was) { phoneHomeOn = true; view.open = false; view.settings = view.record = view.diag = false; view.board = null; view.pick = view.multi = null; view.slip = false; }
+    if (!was) { phoneHomeOn = true; view.open = false; view.mm = null; view.settings = view.record = view.diag = false; view.board = null; view.pick = view.multi = null; view.slip = false; }
     if (!on) mount();
     if (!was || !on) render();
     return true;
@@ -61463,7 +61655,7 @@ Answer with the JSON object described by the response format.`;
   function icTap(a, t) { const x = icNews[+t.dataset.i]; if (!x) return; icNews = icNews.filter(y => y !== x); if (a === 'icGo') { try { icGo(x.id); } catch { render(); } } else icNewsDraw(); }
   /** Where an alert is about: a line he took or a leg of his list — its page —, the list, else the game it names. */
   function icGo(id) {
-    const p = String(id).split('|'), key = p[0] === 'ml' ? p[2] : /^drop:/.test(id) ? id.split(':').slice(1, 3).join(':') : p[1] || '', clear = () => { if (view.sx) sxQuit(); view.record = view.diag = view.board = view.slip = false; view.pick = view.multi = null; if (keyAny()) view.settings = false; };
+    const p = String(id).split('|'), key = p[0] === 'ml' ? p[2] : /^drop:/.test(id) ? id.split(':').slice(1, 3).join(':') : p[1] || '', clear = () => { if (view.sx) sxQuit(); view.mm = null; view.record = view.diag = view.board = view.slip = false; view.pick = view.multi = null; if (keyAny()) view.settings = false; };
     if (/^ml\|[r1]\|/.test(id)) { if (multiGet(p[2])) { nvList(p[2]); } else render(); return; }
     if (!/^[a-z]+:\d+$/.test(key || '')) return void render(); let c = null;
     if (/^(?:mb|sl)$/.test(p[0])) { const M = mbLoad(key), e = M.l.find(y => String(y.r) === p[2] && y.ref === p.slice(3).join('|')), x = e ? mbRow(M, e) : null; if (x) c = { t: x[0], rec: x[2], p: x[1] }; }
@@ -65914,7 +66106,7 @@ Answer with the JSON object described by the response format.`;
     phoneHomeOn = false; // (1.62.1: a game, no longer the button alone)
     cur.gameAt = 0; cur.key = `${hit.sport}:${hit.id}`; cur.gameId = hit.id; cur.sport = hit.sport; cur.path = path; cur.offPage = false;
     cur.watch = { id: hit.id, sport: hit.sport }; cur.game = null; cur.preds = emptyPreds(); cur.liveBox = cur.livePeriods = cur.liveTeamBox = cur.liveInjuries = null; cur.finalBoxFor = null; cur.boxAt = 0;
-    cur.data = null; cur.phase = 'idle'; view.settings = false; view.record = false; view.diag = false; view.board = false; view.pick = null; view.multi = null; view.slip = false; view.which = whichMem.get(cur.key) || null; view.userTab = false; view.tab = 'team'; view.riskOpen.clear(); view.plOpen.clear(); view.plShut = null; view.plAuto = null; view.genAll.clear(); view.lmode = null; view.lbAll.clear(); view.slotsOpen = view.gm = false; view.workOpen = null; view.sameOpen.clear(); if (view.glOpen) { view.glOpen = false; glSig = ''; } // (1.51 — the user: the games list folds by itself once another game is chosen)
+    cur.data = null; cur.phase = 'idle'; view.settings = false; view.mm = null; view.record = false; view.diag = false; view.board = false; view.pick = null; view.multi = null; view.slip = false; view.which = whichMem.get(cur.key) || null; view.userTab = false; view.tab = 'team'; view.riskOpen.clear(); view.plOpen.clear(); view.plShut = null; view.plAuto = null; view.genAll.clear(); view.lmode = null; view.lbAll.clear(); view.slotsOpen = view.gm = false; view.workOpen = null; view.sameOpen.clear(); if (view.glOpen) { view.glOpen = false; glSig = ''; } // (1.51 — the user: the games list folds by itself once another game is chosen)
     view.sgpMsg = null; view.sgpCopied = null; // (1.32: the combo builder's last message is the game's)
     view.find = ''; view.findDrawn = ''; clearTimeout(findT); if (ui && ui.findIn) ui.findIn.value = ''; // (1.30: the find box is per game)
     try { watchBarClose(); } catch { /* none */ } // (1.54: the watcher's bar is per game)
