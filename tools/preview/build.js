@@ -361,7 +361,10 @@ V('home-behind', 'hm', '(1.81.0) A line on a long run opened: the chart\'s page 
 V('more-home', 'hm', '(1.85.0) Soccer Real doesn\'t have: its strip on the main screen, under the games of the night (wide on a desktop).');
 V('more-list', 'hm', '(1.85.0) The day\'s list behind the strip, a league a card.');
 V('more-match', 'hm', '(1.85.0) A match on now: the head, the three cells, the open tile, what happened and the stats.');
-V('more-form', 'hm', '(1.85.0) The same match, its Chart tab.');
+V('more-form', 'hm', '(1.85.0) The same match, its Form tab.');
+V('more-side', 'hm', '(1.85.0) One of its sides, opened from the match: the Stats page\'s own chart, on its corners, with the match that is on.');
+V('more-side-stats', 'hm', '(1.85.0) The same side\'s Stats page.');
+V('more-player', 'hm', '(1.85.0) A player of the line-ups: his chart, on his shots.');
 V('more-before', 'hm', '(1.85.0) A match two hours before kick-off.');
 V('more-final', 'hm', '(1.85.0) A match that is over, in a league with no table and no stats.');
 V('home-wide', 'hm', '(1.81.0) The main screen at 780 px, in two columns.', false);
@@ -574,7 +577,7 @@ async function hmScenario(B, device) {
   const all = (S, k) => H.until(() => H.inRoot(S.page, (r, k) => { const L = [...r.querySelectorAll(`[data-hmp="${k}"] ${k === 'cb' ? '.l small' : '.hmr'}`)]; return L.length > 0 && L.every(x => /it$|play$/.test(x.innerText.trim())); }, k), 90000);
   const soc = (tap, S, q) => H.until(() => q('[data-hmp="mm"] .hmt'), 30000), match = async (tap, S, q, id) => { await tap(`.mmx [data-act="mmGo"][data-v="${id}"]`); await H.until(() => q('.mmx .lkbd'), 20000); await H.sleep(900); };
   await at(LIVE, { soc: 1, ...(desk ? { store: { 'hm:o': { wide: true } } } : {}) }, [['more-home', soc, /^More soccer/]]);
-  await at(LIVE, { soc: 1 }, [['more-list', async (tap, S, q) => { await soc(tap, S, q); await tap('[data-act="mmOpen"]'); }], ['more-match', async (tap, S, q) => match(tap, S, q, '601')], ['more-form', tap => tap('[data-act="mmTb"][data-v="f"]')], ['more-before', async (tap, S, q) => { await tap('.mmbk'); await match(tap, S, q, '604'); }], ['more-final', async (tap, S, q) => { await tap('.mmbk'); await match(tap, S, q, '611'); }]]); // (1.85.0: soccer Real doesn't have)
+  await at(LIVE, { soc: 1 }, [['more-list', async (tap, S, q) => { await soc(tap, S, q); await tap('[data-act="mmOpen"]'); }], ['more-match', async (tap, S, q) => match(tap, S, q, '601')], ['more-form', tap => tap('[data-act="mmTb"][data-v="f"]')], ['more-side', async (tap, S, q) => { await tap('.mmwy button:last-child'); await tap('[data-act="sxStat"][data-v="cor"]'); await H.sleep(4500); }], ['more-side-stats', async tap => { await tap('[data-act="sxPgV"][data-v="s"]'); await H.sleep(800); }], ['more-player', async tap => { await tap('[data-act="sxClose"]'); await tap('[data-act="mmTb"][data-v="x"]'); await tap('.mmxi>div:last-child .sxpr:nth-child(10)'); await H.sleep(3000); }], ['more-before', async (tap, S, q) => { await tap('[data-act="sxClose"]'); await tap('.mmbk'); await match(tap, S, q, '604'); }], ['more-final', async (tap, S, q) => { await tap('.mmbk'); await match(tap, S, q, '611'); }]]); // (1.85.0: soccer Real doesn't have)
   await at('2026-12-24T04:40:00Z', {}, [['home-results', (tap, S) => all(S, 'sv')], ['home-results-combo', (tap, S) => all(S, 'cb'), /^Today's combo/]]);
   await at('2026-12-24T15:05:00Z', {}, [['home-last', null, /^Last night/]]);
 }

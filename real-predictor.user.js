@@ -49894,7 +49894,7 @@ Answer with the JSON object described by the response format.`;
   /* ---- 1.83.4 — the stat explorer: an estimate for every number (end) */
   /** (1.84.63) Tonight's lines of ours as first said (SX_OLN) stand in this browser: a page loaded again worked them out anew, with who is out not read yet, and said another line. */
   function sxOlLoad() { const d = hmDay(); if (sxOlD === d) return; sxOlD = d; const v = gv('sxOln', null); if (isRec(v) && v.d === d && isRec(v.m)) for (const [k, e] of Object.entries(v.m)) if (!SX_OLN.has(k) && Array.isArray(e) && numOk(e[0])) SX_OLN.set(k, { v: +e[0], t: +e[1] || 0 }); }
-  function sxOlSave() { sxOlW = 0; const d = hmDay(), v = gv('sxOln', null), m = isRec(v) && v.d === d && isRec(v.m) ? v.m : {}; let n = Object.keys(m).length; for (const [k, e] of SX_OLN) if (typeof e.v === 'number' && (m[k] ? e.t > m[k][1] : n++ < 2000)) m[k] = [e.v, e.t]; try { gs('sxOln', { d, m }); } catch { /* this tab's own */ } }
+  function sxOlSave() { sxOlW = 0; const d = hmDay(), v = gv('sxOln', null), m = isRec(v) && v.d === d && isRec(v.m) ? v.m : {}; let n = Object.keys(m).length; for (const [k, e] of SX_OLN) if (typeof e.v === 'number' && !mmEs(k) && (m[k] ? e.t > m[k][1] : n++ < 2000)) m[k] = [e.v, e.t]; try { gs('sxOln', { d, m }); } catch { /* this tab's own */ } }
   /* ---- 1.71.0 — the stat explorer: engine (end) */
   /* 1.81.0 — the main screen ("Tonight"): engine.
    * The owner, Dec 23 2026: a main screen "that shows everything", and of its first drawing: "I usually dont look at lines that have high streaks cause i feel like they are bait … Anything in general like that unless i filter it like that … The rest
@@ -57445,8 +57445,9 @@ Answer with the JSON object described by the response format.`;
    *   · a day's list, one GET for every league: as it opens, once a minute while a match of it is on, else every ten minutes;
    *   · an open match: its summary as it opens, every 20 s while it is on, every 3 minutes in the last 75 before it (the line-ups), once at its final;
    *     its two sides' results of the season and its league's table once in six hours.
-   * One at a time, 300 ms apart, through extGet (GET, anonymous, no headers of ours, no redirect, 8 s); four paths, checked before each (MM_URL); a day and an id is all
-   * that goes out. A failure waits 10, 30, then 60 s; after the fourth in a row the page asks no more until he taps. Tab memory only: nothing stored, nothing to Claude, Edge,
+   *   · a side's or a player's Stats pages: its season's list and what is to come, its squad, and each finished match of the season once (they hold what was counted), two at a time, 150 ms apart; last season's the same where the page counts it.
+   * Else one at a time, 300 ms apart, all through extGet (GET, anonymous, no headers of ours, no redirect, 8 s); a few addresses, checked before each (MM_URL); a day and an id is all
+   * that goes out. A failure waits 10, 30, then 60 s; after the fourth in a row the page asks no more until he taps. Tab memory only: nothing stored but a page he looked at lately or saved, nothing to Claude, Edge,
    * the review, the learners or a record of the panel. ESPN's answers hold betting lines (odds, pickcenter): no field of them is named here, and none is read.
    * The projection is the panel's own goals model (goalsModel) over ESPN's results. Measured once on 1,969 matches of four leagues Real doesn't have (English National League and League Two, Italy's
    * Serie B, Scotland's Championship, Aug 2025 – Dec 26 2026), each from the results before it: its three chances were better than the leagues' own rates in all four (log-loss 0.997 against
@@ -57759,7 +57760,7 @@ Answer with the JSON object described by the response format.`;
   const mmWays = g => `<div class="mmwy">${[g.a, g.h].map(s => `<button data-act="mmPg" data-v="${esc(s.id)}" aria-label="${esc(`${s.n}: chart and stats`)}">${mmCr(s)}<span><b>${esc(s.n)}</b><small>Chart, stats, players</small></span><i aria-hidden="true">›</i></button>`).join('')}</div>`;
   function mmMatchHtml(id) {
     const k = mmKey.g(id), e = MM.m.get(k), z = e ? null : mmFind(id); if (!e) return mmFail(k) || `<div class="msg dim">Reading ${z ? esc(`${z.a.n} at ${z.h.n}`) : 'the match'}…</div>`; const g = e.v, st = g.st === 1 || g.st === 2;
-    const T = [...(st ? [['m', 'Match']] : []), ...(st ? [] : [['f', 'Form']]), ...(mmXiOn(g) ? [['x', 'Line-ups']] : []), ...(mmTabL(g).length ? [['t', 'Table']] : [])], on = T.some(x => x[0] === view.mm.tb) ? view.mm.tb : T[0][0], body = { m: () => mmEvHtml(g) + mmStatHtml(g), f: () => mmChartHtml(g) + mmFormHtml(g), x: () => mmXiHtml(g), t: () => mmTabHtml(g) }[on]();
+    const T = [...(st ? [['m', 'Match']] : []), ['f', 'Form'], ...(mmXiOn(g) ? [['x', 'Line-ups']] : []), ...(mmTabL(g).length ? [['t', 'Table']] : [])], on = T.some(x => x[0] === view.mm.tb) ? view.mm.tb : T[0][0], body = { m: () => mmEvHtml(g) + mmStatHtml(g), f: () => mmFormHtml(g), x: () => mmXiHtml(g), t: () => mmTabHtml(g) }[on]();
     const rl = mmOnReal(g); return `<div class="sxv">${mmFail(k)}${rl ? `<div class="hmfd mmrl"><span>This match is on Real now.</span><button class="go" data-act="mmRl" data-v="${esc(rl.id)}">Open it there ›</button></div>` : ''}<p class="hmn mmnm"><b>${esc(`${g.a.n} at ${g.h.n}`)}</b> · ${esc(g.lg)}</p>${mmTiles(g)}${mmWays(g)}<div class="tabs lkmt">${T.map(([v, t]) => `<button data-act="mmTb" data-v="${v}" class="${on === v ? 'on' : ''}"${sxPr(on === v)}>${t}</button>`).join('')}</div>${body || '<div class="msg dim">Nothing to show yet.</div>'}<p class="hmn">From ESPN${g.ven ? ` · ${esc(g.ven)}` : ''}</p></div>`;
   }
   /** Drawn only where something changed. */
@@ -62968,6 +62969,7 @@ Answer with the JSON object described by the response format.`;
   const pgOk = v => isRec(v) && isRec(v.r), pgR4 = y => (numOk(y) ? Math.round(y * 1e4) / 1e4 : null);
   /** A number of ours on the screen, its game still to begin: written off the draw, 3 s later. x() → [the precise number, its swing, why, the plain average]. */
   function pgNote(g, k, v, by, x) {
+    if (g && mmEs(g.id)) return; // (1.85.0: nothing of ESPN's is kept)
     if (!g || g.st !== 0 || hmBegun(g) || document.hidden || !numOk(v) || !/^[rme]/.test(by || '')) return; const id = `${pgKey(g.sp, g.id)}|${k}`, s = `${v}|${by}`; if (pgWas.get(id) === s) return; // (what stands is never written twice)
     if (pgWas.size > 4000) pgWas.clear(); pgWas.set(id, s); pgQ.set(id, { g, k, by: by[0], v: +v, x }); pgT ||= setTimeout(pgPut, 3000);
   }
