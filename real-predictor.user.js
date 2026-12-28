@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.75
+// @version      1.84.76
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -15552,6 +15552,18 @@ Answer with the JSON object described by the response format.`;
     if (!now && !elOpen(was.start)) { elPut(st); return false; } // (its 12 hours are over: it only leaves the list)
     elStar(st); if (st.err && st.err.k === 'shape') st.err = null; elPut(st); elSoon(EL_WAIT); return true;
   }
+  /* A line on the Saved list goes with the ★ lines (the owner, Dec 28 2026: "i saved a line and it did t show up as saved lines in edge"): the same fields and no other (sxSvEl builds them), while its game is to come or began under 12 hours ago. */
+  const elHook = { saved: null };
+  /** The Saved list changed: Edge is told where a line that can be followed came, moved or left. */
+  function edgeLinesSaved() {
+    try { if (!edgeLinesOn() || !elHook.saved) return false; const L = elHook.saved(), st = L && elState(); if (!st) return false; const k = L.length ? elSha(JSON.stringify(L.map(x => [x.key, x.start, x.line.id]).sort())).slice(0, 16) : ''; if (k === (st.sv || '')) return false;
+      st.sv = k; elStar(st); if (st.err && st.err.k === 'shape') st.err = null; elPut(st); elSoon(EL_WAIT); return true; } catch (e) { noteOnce('The saved lines could not be put in Edge\'s list', errLine(e)); return false; }
+  }
+  /** What the Saved list says of the phone: how many of its lines Edge follows, or why none. '' where there is nothing to say. */
+  function elSavedTxt() {
+    try { if (!edgeLinesOn() || !elHook.saved) return ''; const L = (elHook.saved() || []).filter(x => elOpen(x.start)), st = L.length ? elState() : null; if (!st) return ''; if (st.err && st.err.k !== 'down' && st.err.k !== 'rate') return 'Your phone does not follow these yet (⚙)'; if (!st.at || !st.ans) return ''; const off = elPhone(st.ans.phone); if (off) return `Not on your phone: ${off}`;
+      const n = L.filter(x => (st.ids[x.key] || []).includes(x.line.id) && !st.ans.cant[`${x.key}|${x.line.id}`]).length; return n ? `Your phone follows ${n} of these` : ''; } catch { return ''; }
+  }
   const elBytes = x => encodeURIComponent(JSON.stringify(x)).replace(/%[0-9A-F]{2}/g, '-').length; // (as sent: UTF-8)
   /** The whole list from the marks themselves, the game first starred first: every `mine:` of a game begun under 12 hours ago or to come (`s`: each one's start, so an old game's marks aren't read again). */
   function elAll(st) {
@@ -15559,6 +15571,7 @@ Answer with the JSON object described by the response format.`;
     for (const k of keys) { const m = /^mine:(.+)$/.exec(k); if (!m) continue; const key = m[1]; if (st.s[key] && !elOpen(st.s[key])) { S[key] = st.s[key]; continue; }
       const r = gvTry(k); if (!r.ok) { if (st.g[key]) out.push([0, key, st.g[key]]); continue; } const x = r.v && Array.isArray(r.v.l) ? elGame(key, r.v) : null; if (!x) continue;
       S[key] = x.start; if (elOpen(x.start)) out.push([Math.min(...r.v.l.map(e => +e.at || 0)), key, x]); }
+    const V = elHook.saved ? elHook.saved() : []; if (!V) return st.g; /* (storage refused the list: as it was) */ for (const v of V) { if (!elOpen(v.start)) continue; let o = out.find(x => x[1] === v.key); if (!o) { const [sport, gameId] = v.key.split(':'); out.push(o = [v.at, v.key, { sport, gameId, start: v.start, away: { names: v.a }, home: { names: v.h }, lines: [] }]); } const G = o[2]; if (G.lines.length < EL_LINES && !G.lines.some(l => l.id === v.line.id)) o[2] = { ...G, lines: [...G.lines, v.line] }; }
     st.s = S; let L = out.sort((p, q) => p[0] - q[0]), n = L.reduce((q, x) => q + x[2].lines.length, 0); while (L.length && (L.length > EL_GAMES || n > EL_ALL || elBytes(L.map(x => x[2])) > EL_BYTES)) { n -= L[0][2].lines.length; L = L.slice(1); } // (past the message's own limits: the oldest stars go first)
     return Object.fromEntries(L.map(x => [x[1], x[2]]));
   }
@@ -15632,14 +15645,20 @@ Answer with the JSON object described by the response format.`;
     try { if (!e || !rec || !edgeLinesOn()) return false; const st = elState(), c = edgeConf(); if (!st || !st.ans || st.ans.phone !== 'on' || st.kp !== keyPrint(`${c.url}|${c.key}`)) return false;
       const l = edgeLineOf(e, { ...rec, sport: rec.sport || String(key).split(':')[0] }).line, id = l ? elId(key, l) : ''; return !!id && Array.isArray(st.ids[key]) && st.ids[key].includes(id) && !st.ans.cant[`${key}|${id}`]; } catch { return false; }
   }
+  /** ⚙'s "Send a test": the whole way a note takes, this browser → Edge → the phone. Nothing goes but the message's version. */
+  const ELT_PATH = '/api/realora/test';
+  function edgeTest() {
+    const c = edgeConf(), say = t => { view.edgeTest = t; if (view.settings) render(); }; if (!c.key) return false; say('Sending…');
+    return elPost(c, { v: 1 }, (st, a) => say(st === 200 && a && a.ok === true ? (+a.sent > 0 ? 'Sent. It should be on your phone now.' : elPhone(a.phone) ? `Not sent: ${elPhone(a.phone)}.` : 'Edge tried, but your phone didn\'t take it. In Edge, Alerts, tap Enable on this phone again.') : st === 401 ? `${EDGE_WHY[401]}.` : st === 429 ? 'Wait a minute, then try again.' : st === 404 || st === 405 || st === 200 ? 'Your Edge needs its update for this.' : 'Edge could not be reached.'), ELT_PATH);
+  }
   const elTime = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), elPhone = p => (p === 'off' ? 'its phone alerts are off (Edge → Alerts)' : p === 'none' ? 'Edge has no phone signed up (Edge → Alerts)' : '');
   /** ⚙'s line under the switch. */
   function edgeLinesTxt() {
-    const conf = edgeConf(); if (!conf.key) return ''; const on = setNow('edgeLines') !== false, st = elState(), H = '★ lines: '; if (!st) return '';
+    const conf = edgeConf(); if (!conf.key) return ''; const on = setNow('edgeLines') !== false, st = elState(), H = '★ and saved lines: '; if (!st) return '';
     const er = st.err, again = st.next > Date.now() ? ` — asked again ${elTime(st.next)}` : '', bad = !er ? '' : er.k === 'key' ? EDGE_WHY[401] : er.k === 'route' ? `This Edge can't follow lines yet${again}` : er.k === 'version' ? `Edge needs its update${again}` : er.k === 'shape' ? "Edge refused the list's shape (🔧) — sent again when you change a star" : `${er.k === 'rate' ? 'Edge asked to slow down' : er.s ? `Edge couldn't take them (${er.s})` : 'Edge could not be reached'}${again}`;
     if (!on) return `${H}${st.open ? bad ? `off here, but not told to Edge yet: ${bad}` : 'off — telling Edge' : 'off — none are sent.'}`; if (bad) return H + bad;
-    const n = Object.values(st.g).reduce((q, x) => q + (elOpen(x.start) ? x.lines.length : 0), 0); if (st.star > st.done || !st.init) return n || st.open ? `${H}sending…` : `${H}none starred yet for a game that is on or to come`;
-    if (!st.open || !st.ans) return `${H}none starred for a game that is on or to come`;
+    const n = Object.values(st.g).reduce((q, x) => q + (elOpen(x.start) ? x.lines.length : 0), 0); if (st.star > st.done || !st.init) return n || st.open ? `${H}sending…` : `${H}none yet for a game that is on or to come`;
+    if (!st.open || !st.ans) return `${H}none for a game that is on or to come`;
     const c = Object.keys(st.ans.cant).length, m = st.ans.lines; return `${H}${m} at Edge${c ? ` (${c} it can't count)` : ''} · ${elPhone(st.ans.phone) || 'phone alerts on'} · ${elTime(st.at)}`;
   }
   const EL_SP = { wnba: 'the WNBA', mlb: 'baseball', ncaabb: 'college baseball' };
@@ -15730,7 +15749,7 @@ Answer with the JSON object described by the response format.`;
   const kptNoWay = () => { const st = kptOn() ? kptState() : null; return !!st && !!st.err && st.err.k === 'route' && st.kp === kptKp(edgeConf()); };
   /** How the list stands with Edge, in a few words. */
   function kptTxt() {
-    const conf = edgeConf(); if (!conf.key) return 'On this device only'; if (setNow('edgeSaved') === false) return 'Sync is off in ⚙'; const st = kptState(), now = Date.now(), e = st && st.kp === kptKp(conf) ? st.err : null; if (!st) return '';
+    const conf = edgeConf(); if (!conf.key) return 'On this device only: no Edge key here (⚙)'; if (setNow('edgeSaved') === false) return 'Sync is off in ⚙'; const st = kptState(), now = Date.now(), e = st && st.kp === kptKp(conf) ? st.err : null; if (!st) return '';
     if (e) return `Not synced: ${e.k === 'key' ? 'Edge refused the key (⚙)' : e.k === 'route' ? 'your Edge needs its update' : e.k === 'shape' ? 'Edge refused the list (🔧)' : e.k === 'rate' ? 'Edge asked to slow down' : 'Edge can\'t be reached'}`; if (!st.at || st.kp !== kptKp(conf)) return 'Syncing…';
     const m = Math.floor((now - st.at) / 6e4); return `Synced ${m < 1 ? 'just now' : m < 60 ? `${m} min ago` : now - st.at < 12 * 36e5 ? `at ${elTime(st.at)}` : new Date(st.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
   }
@@ -20438,6 +20457,7 @@ Answer with the JSON object described by the response format.`;
     .hmth{position:relative;margin-top:14px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}.hmth::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,var(--tt),#eceef2 50%,var(--tt))}.hmth .h{display:flex;align-items:center;gap:8px}.hmth .thorn.c{width:20px;height:20px}.hmth .h b{font-size:15px;font-weight:700}.hmth .h span{margin-left:auto;font-size:12px;color:var(--dim)}.hmth .r{display:block;margin:4px 0 8px;font-size:12.5px;text-wrap:balance}
     .hmth .l{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:0 10px;width:100%;min-height:50px;box-sizing:border-box;padding:5px 0;background:none;border:0;border-top:1px solid var(--line2);text-align:left}.hmth .w{min-width:0}.hmth .l :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hmth .l b{font-size:13.5px;font-weight:650}.hmth .l i{font-style:normal;font-weight:400}.hmth .o b{color:var(--dim)}.hmth .s{font-size:12.5px;font-weight:600;color:var(--dim);text-align:right;white-space:nowrap}.hmth .s small{font-weight:400}.hmth .s.w{color:var(--txt)}.hmth .s.y{color:var(--ok)}.hmth .s.n{color:var(--bad)}
     .hmth .sk :is(b,small){height:12px;border-radius:6px;background:var(--card2)}.hmth .sk b{width:58%}.hmth .sk small{width:76%;margin-top:6px}.hmth .z{display:flex;align-items:center;gap:14px;min-height:46px;padding-top:9px;border-top:1px solid var(--line2);font-size:13px}.hmth .z>span{display:flex;flex-wrap:wrap;gap:6px;flex:none;max-width:50%}.hmth .z>span:empty{display:none}.hmth .z small{display:block}
+    .hmny{margin:8px 4px 0;font-size:12.5px;color:var(--dim)}
     .hmtf,.hmtz{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;box-sizing:border-box;margin-top:10px;padding:6px 12px;background:var(--card);border:1px solid var(--line);border-radius:14px;text-align:left}:is(.hmtf,.hmtz) b{font-size:13.5px;font-weight:650}.hmtf>span{font-size:13px;color:var(--dim)}.hmtf small{margin-left:auto}.hmtz b,.hmtz small{display:block}.hmtz{gap:10px}.hmtf+.hmcb{margin-top:8px}.hmtf+.hmcb>.l:first-child{border:0;padding-top:0}.hmtf+.hmcb>.h:first-child{display:none}
     /* (1.81.0: the main screen's end) */
     /* (1.71.0; 1.71.3: the page laid out anew in the panel's own greys) the stat explorer (🔍) */
@@ -47384,7 +47404,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** The saved list in a few characters, for the page's signature: how many, and when each was kept (another tab's too). */
   const sxSvSig = () => sxSaved().map(e => `${e.at || 0}.${e.tid || ''}${e.sd != null ? `.${e.sd}.${e.ln ?? ''}` : ''}`).join();
-  let sxSvNo = false; const sxSvWr = (L, all, his, hi) => { const was = sxSavedAll(), now = all ? L : [...L, ...was.filter(x => x.x)]; if (sxSvNo || !gsOk(SX_SV_KEY, now)) return false; /* (a full store: the list as it was) */ let ok = true; try { ok = sxSvKSee(was, now, his, hi); } catch { /* the list itself is kept */ } if (!ok && his) { gsOk(SX_SV_KEY, was); return false; } /* (its copy refused: not said to be saved) */ return true; }; // (all: L holds last night's cleared ones too; his: his own tap; hi: the rows that leave it for History)
+  let sxSvNo = false; const sxSvWr = (L, all, his, hi) => { const was = sxSavedAll(), now = all ? L : [...L, ...was.filter(x => x.x)]; if (sxSvNo || !gsOk(SX_SV_KEY, now)) return false; /* (a full store: the list as it was) */ let ok = true; try { ok = sxSvKSee(was, now, his, hi); } catch { /* the list itself is kept */ } if (!ok && his) { gsOk(SX_SV_KEY, was); return false; } /* (its copy refused: not said to be saved) */ edgeLinesSaved(); return true; }; // (all: L holds last night's cleared ones too; his: his own tap; hi: the rows that leave it for History)
   /** A page kept, looked at again: his side as it is now put on it (a trade since), nothing else. */
   function sxSvRef(e) { const L = sxSaved(), F = sxSvFor(e, L), x = F.at || F.L[0]; if (!x || e.k !== 'p' || !e.tid || !e.key || (x.tid === e.tid && x.key === e.key)) return; x.tid = e.tid; x.key = e.key; delete x.nx; if (e.nx) x.nx = e.nx; sxSvWr(L); }
   /** When it was kept, which is its name too: never another row's. */
@@ -47525,8 +47545,22 @@ Answer with the JSON object described by the response format.`;
       if (!at || off || by.has(pk)) { kptDel(id, off ? b.u : at ? r.u + 1 : Math.max(kptNow(), r.u + 1)); continue; } by.set(pk, 1); /* (one row a line of a page that is still to come out: the one picked last) */
       if (at === 'hi') { H.push([d.gm.f, id, r]); if (sxSvNight(d.gm) !== hmAdd(T, -1)) continue; } const e = mine.get(id); R.push({ ...(e && !e.x && at === 'on' && sxSvKHard(sxKpD(e)) === sxSvKHard(d) ? e : d), ...(at === 'hi' ? { x: 1 } : {}) }); }
     for (const [, id, r] of H.sort((a, b) => b[0] - a[0]).slice(SX_SV_HIST)) kptDel(id, Math.max(kptNow(), r.u + 1)); const on = [], ix = new Map([...mine.keys()].map((id, i) => [id, i])), at0 = e => ix.get(sxSvKId(sxKpD(e))); R.filter(e => !e.x).sort((a, b) => (at0(a) ?? 1e9) - (at0(b) ?? 1e9) || (+b.at || 0) - (+a.at || 0)).forEach(e => { const i = at0(e) == null ? on.findIndex(o => (+o.at || 0) < (+e.at || 0)) : -1; if (i < 0) on.push(e); else on.splice(i, 0, e); }); /* (the list keeps its order, what is new goes in by its time) */ const seen = new Set(); for (const e of on) { if (!(+e.at > 0)) e.at = now; while (seen.has(+e.at)) e.at = +e.at + 1; seen.add(+e.at); }
-    const had = new Set(R.filter(e => e.x).map(e => sxSvKId(sxKpD(e)))), out = [...on, ...L.filter(e => e.x && !had.has(sxSvKId(sxKpD(e)))), ...R.filter(e => e.x)]; if (JSON.stringify(out) !== JSON.stringify(L)) gsOk(SX_SV_KEY, out); // (nothing taken off here: only the copies say so)
+    const had = new Set(R.filter(e => e.x).map(e => sxSvKId(sxKpD(e)))), out = [...on, ...L.filter(e => e.x && !had.has(sxSvKId(sxKpD(e)))), ...R.filter(e => e.x)]; if (JSON.stringify(out) !== JSON.stringify(L)) gsOk(SX_SV_KEY, out); /* (nothing taken off here: only the copies say so) */ edgeLinesSaved();
   }
+  /** A saved line as Edge's list of lines has it → { key: its game, start, at, a, h: the sides' names, line } | null: no side picked, no game known yet, or nothing Edge could follow (a stretch by the clock, a finish, a draw, a yes / no it has no count for). The filters are the page's own: the line is of the game to come. */
+  function sxSvEl(e) {
+    const q = e.q || {}, g = e.gm, sp = e.sp, T = e.k === 't', s = e.sd == null ? '' : String(e.sd), own = String(e.id), fam = sxFam(sp); if (!g || !(+g.t > 0) || !s || q.pg || q.lh || (q.cw && q.cw !== 'full') || !EDGE_SPORTS.has(sp) || !/^[0-9A-Za-z_-]{1,24}$/.test(String(g.id || ''))) return null;
+    const [a, h] = [0, 1].map(i => edgeNames([(g.K || [])[i], (g.N || [])[i]])), pt = q.part || 'full', S = sxStatBy(sp, T ? 't' : 'p', T ? q.lens || 'for' : null, q.stat, e.pos || ''); let part = EL_PART[pt]; if (!a.length || !h.length || !part || !S || S.key !== q.stat) return null;
+    const me = +g.me === 1 ? 'h' : 'a', ot = me === 'a' ? 'h' : 'a'; let l = null;
+    if (e.kd === 'win' || e.kd === 'win3') { if (s === 'd') return null; if (q.stat === 'wrg') part = 'reg'; l = { who: 'side', side: s === own ? me : ot, stat: 'win' }; }
+    else if (e.kd === 'spread') l = { who: 'side', side: s === own ? me : ot, stat: 'spread', line: +e.ln };
+    else if (e.kd === 'n' || e.kd === 'bin') {
+      const stat = ((T ? EL_T : EL_P)[fam] || {})[q.stat], x = e.kd === 'bin' ? { dir: s === 'y' ? 'over' : 'under', line: 0.5 } : { dir: s === 'u' ? 'under' : 'over', line: +e.ln }; if (!stat || (pt !== 'full' && (T ? S.src === 'box' : S.pn)) || (T && sp === 'ncaabb' && /^(?:t?hr|bb|sb)$/.test(q.stat))) return null;
+      l = T ? { who: q.lens === 'game' ? 'game' : 'side', side: q.lens === 'game' ? null : q.lens === 'against' ? ot : me, stat, ...x } : { who: 'player', player: edgeName(e.n), side: me, stat, ...x };
+    }
+    if (!l) return null; const key = `${sp}:${g.id}`, line = { who: l.who, player: l.player ?? null, tag: null, side: l.side ?? null, stat: l.stat, dir: l.dir ?? null, line: l.line ?? null, part }; return elFits(line) ? { key, start: Math.round(+g.t), at: +e.at || 0, a, h, line: { id: elId(key, line), ...line } } : null;
+  }
+  elHook.saved = () => { const L = sxSavedAll(); return sxSvNo ? null : L.map(e => { try { return sxSvEl(e); } catch { return null; } }).filter(Boolean); };
   kptHook.all = () => sxSvKIn(); kptHook.took = () => { sxSvKIn(); sxSvSn = ''; }; kptHook.clean = sxKpD;
   /** History, newest first: the kept lines whose games are over and gone from the list. */
   const sxSvKHist = (now = Date.now()) => { const M = kptAll(), T = hmDay(0, now); return M ? [...M].filter(([, r]) => !r.del && r.d.gm && r.d.gm.f && r.d.sd != null && sxSvKAt(r.d, now, T) === 'hi').map(([id, r]) => ({ ...r.d, kid: id })).sort((a, b) => (+b.gm.t || 0) - (+a.gm.t || 0) || (+b.at || 0) - (+a.at || 0)) : []; };
@@ -52331,7 +52365,7 @@ Answer with the JSON object described by the response format.`;
       <label class="chk"><input type="checkbox" data-set="second" ${settings.second === true ? 'checked' : ''}> Second opinion — ask Claude for each deep pre-game reading a second time (the same briefing, nothing of the first answer shown), and say where the two differ: who wins, the total, and which picks the second reading's numbers make less likely. About doubles what a deep reading costs, inside the same daily budget; the first reading is on screen meanwhile</label>
       <div class="sec sg">Alerts &amp; saved files</div>
       <label class="chk"><input type="checkbox" data-set="alerts" ${settings.alerts === true ? 'checked' : ''}> Desktop alerts — while you are not looking at Real's tab (it is behind another tab, or its window is not the one you are in), a browser notification when a reading is ready or its second opinion differs on who wins, and when one of your bets (★) settles. While Real's tab is still the one showing in its window (nothing is read from a hidden tab): also when a bet of yours falls under an even chance, and when late news rules out a player a reading counted on — and when a line you watch (◎) crosses your bar either way, or its main risk jumps. Each once (how a ★ line ended is left to your phone when Edge tells it there); nothing is sent anywhere</label>
-      <label class="chk"><input type="checkbox" data-set="dayNotes" ${settings.dayNotes !== false ? 'checked' : ''}> Recommended picks through the day — with the alerts above on: up to ${DN_MAX} short notes a day, one in the morning and one before each group of games, ${DN_PER} picks at most in each. They come from the day's readings and the main screen, never from a line on a long run, a player who is out or a player's Under at ${DN_TINY} or less. To have them it reads Real's lists, box scores, injury notes and lines (${DN_READS} pages a day at most), only with the panel open and this tab in front. No call to Claude. How they did is in 📈${dnSetTxt()}</label>
+      <label class="chk"><input type="checkbox" data-set="dayNotes" ${settings.dayNotes !== false ? 'checked' : ''}> Recommended picks through the day — with the alerts above on: up to ${DN_MAX} short notes a day, one in the morning and one before each group of games, ${DN_PER} picks at most in each. They come from the day's readings and the main screen, never from a line on a long run, a player who is out or a player's Under at ${DN_TINY} or less. To have them it reads Real's lists, box scores, injury notes and lines (${DN_READS} pages a day at most), only with the panel open and this tab in front. No call to Claude. How they did is in 📈${dnSetTxt()}</label><div class="small dim" data-dnst>${esc(dnWhyTxt())}</div>
       <label class="chk"><input type="checkbox" data-set="watchLog" ${settings.watchLog === true ? 'checked' : ''}> Watch log — the panel keeps what it shows you here (each tab you look at, about every ${Math.round(WL_EVERY / 60000)} minutes, the game's score with it — never ⚙), for ${WL_DAYS} days in this browser; 🔧 <b>Save the watch log</b> puts it in a file with the problem report, for Claude to read through your own view. Nothing is sent anywhere</label>
       <label class="chk"><input type="checkbox" data-set="keepAnswers" ${settings.keepAnswers === true ? 'checked' : ''}> Keep Real's answers — for a replay of the games you open: what Real answers the panel's reads of them (game data only — never its chat, an account page, a price or anything of your sign-in), kept ${RA_DAYS} days in this browser, the newest ${Math.round(RA_MAX / 1e6)} MB at most (less when the panel's other saved data leaves less room — the oldest go first, so save them after a night's games); 🔧 <b>Save Real's answers</b> puts them in a file for Claude Code to replay with agents in Claude's place. With no API key above, the game on screen is gathered as a reading would and followed in play — no reading, nothing spent</label>
       <div class="small dim" data-ra>${raLineHtml()}</div>
@@ -52378,7 +52412,7 @@ Answer with the JSON object described by the response format.`;
     put('[data-keyst]', keyStatusTxt(), false);
     put('[data-models]', modelLine(), false); // (1.80.0)
     put('[data-store]', storeTotalTxt(), false);
-    put('[data-edgest]', edgeStatusTxt(), false); put('[data-edgels]', edgeLinesTxt(), false); put('[data-edgesv]', kptTxt(), false);
+    put('[data-edgest]', edgeStatusTxt(), false); put('[data-edgels]', edgeLinesTxt(), false); put('[data-dnst]', dnWhyTxt(), false); put('[data-edgets]', view.edgeTest || '', false); put('[data-edgesv]', kptTxt(), false);
     put('[data-ra]', raLineHtml(), true); // (1.64.2: what is kept, and its button — ⚙ is all a panel with no key shows)
     put('[data-fl]', flHtml('set'), true); lookPage('nokey'); // (1.65.0 h: the free look above ⚙ with no key — in play, drawn again with the score; 1.82.0: laid out again)
   }
@@ -52393,8 +52427,9 @@ Answer with the JSON object described by the response format.`;
       <input type="password" data-edge="key" placeholder="${conf.key ? `saved (…${esc(hint)}) — paste a new one to replace it` : 'rk_…'}" value="" autocomplete="off">
       ${view.edgeBad ? `<div class="small loss">${esc(view.edgeBad)}</div>` : ''}
       <div class="small dim"><span data-edgest>${esc(edgeStatusTxt())}</span>${conf.key ? ' · <button class="btn" data-act="edgeForget">Remove the key</button>' : ''}</div>
-      ${conf.key ? `<label class="chk"><input type="checkbox" data-set="edgeLines" ${settings.edgeLines !== false ? 'checked' : ''}> Send my ★ lines to Edge, for alerts on my phone</label><div class="small dim">Sent: the player or team, the line, over or under, and the game with its start. Never a price, a bet amount or a chance.</div>
+      ${conf.key ? `<label class="chk"><input type="checkbox" data-set="edgeLines" ${settings.edgeLines !== false ? 'checked' : ''}> Send my ★ lines and the lines I save to Edge, for alerts on my phone</label><div class="small dim">Sent: the player or team, the line, over or under, and the game with its start. Never a price, a bet amount or a chance.</div>
       <div class="small dim" data-edgels>${esc(edgeLinesTxt())}</div>
+      <div class="small dim"><button class="btn" data-act="edgeTest">Send a test to my phone</button> <span data-edgets>${esc(view.edgeTest || '')}</span></div>
       <label class="chk"><input type="checkbox" data-set="edgeSaved" ${settings.edgeSaved !== false ? 'checked' : ''}> Keep my Saved list the same on all my devices, through Edge</label><div class="small dim">Sent: the player or team, stat, line, side and filters of each saved page, its game and how it came out. Never a price, a bet amount or a chance. Each device needs this Edge address and key.</div>
       <div class="small dim" data-edgesv>${esc(kptTxt())}</div>` : '' /* (1.81.0) */}
       ${conf.key ? `<div class="small dim"><button class="btn" data-act="edgeRecent">Send recent readings now</button> — the newest reading of each game from the last 12 hours and the week ahead (readings saved before the key was set weren't sent)${view.edgeRecent != null ? ` · ${view.edgeRecent ? `sending ${view.edgeRecent}` : 'none to send'}` : ''}</div>` : ''}`;
@@ -54155,7 +54190,7 @@ Answer with the JSON object described by the response format.`;
     return `<div class="svr${side ? '' : ' n'}"><button data-act="sxSvGo" data-i="${i}">${sxFace(e.n, T ? K : '', 's m', e.k, e.sp, e.id, e.tid)}<span class="w"><b><em>${esc(nm)}</em> <i>${esc(wd)}</i></b><small class="svd">${sub.filter(Boolean).map((x, i) => `<i>${i ? '<s> · </s>' : sxSpI(e.sp)}${esc(x)}</i>`).join('')}</small></span><span class="r${c ? ` ${c}` : ''}"><b>${esc(r)}</b>${r2 ? `<small>${esc(r2)}</small>` : ''}</span>${sxHxRow(hx)}</button>${ed ? `<button class="svx" data-act="sxSvD" data-at="${e.at}" aria-label="${esc(`Take ${nm} ${wd} off`)}">${SX_I.x}</button>` : ''}</div>`;
   }
   /** Over the list: how the saved lines came out lately, and how the list stands with his other devices. */
-  function sxSvKTop(C) { const n = C.w + C.l, w = kptNoWay() ? '' : kptTxt(); return !n && !w ? '' : `<div class="svt">${n ? `<span>Saved lines: <b>${C.w} won, ${C.l} lost</b>, last ${SX_SV_CNT} days</span>` : ''}<span class="q">${esc(w)}</span></div>`; }
+  function sxSvKTop(C) { const n = C.w + C.l, w = [kptNoWay() ? '' : kptTxt(), elSavedTxt()].filter(Boolean).join(' · '); return !n && !w ? '' : `<div class="svt">${n ? `<span>Saved lines: <b>${C.w} won, ${C.l} lost</b>, last ${SX_SV_CNT} days</span>` : ''}<span class="q">${esc(w)}</span></div>`; }
   /** History under the list: folded, newest first, forty at a time. */
   function sxSvKSec(H, n0, q, now) {
     if (!H.length) return ''; const L = !q.hi ? [] : q.hi > 1 ? H : H.slice(0, 40), row = (e, j) => sxSvLine('hi', { e, i: n0 + j, m: e.gm, g: null }, now, q.ed);
@@ -57841,6 +57876,7 @@ Answer with the JSON object described by the response format.`;
       if (on) try { rkTick(true); } catch { /* the next second */ } // (1.52: an opened fold's every line priced now)
     }
     else if (a === 'edgeRecent') { view.edgeRecent = edgeSendRecent(); view.settingsRedraw = true; render(); }
+    else if (a === 'edgeTest') edgeTest();
     else if (a === 'edgeForget') { const e = gv(EDGE_STORE, null) || {}; edgeLinesBye(edgeConf()); /* (1.81.0: Edge is told there are no ★ lines, before its key goes) */ gs(EDGE_STORE, { url: e.url || '' }); gs(EDGE_STATUS, null); view.edgeBad = ''; view.settingsRedraw = true; render(); }
     else if (a === 'closeRecord') { view.record = false; view.lrOpen = false; render(); }
     else if (a === 'learnFile') { if (learnerFile()) { view.learnFiled = Date.now(); render(); setTimeout(render, 4200); } else copyTxt(learnerCopyTxt(), () => { view.learnCopied = Date.now(); render(); setTimeout(render, 4200); }); } // (1.58: the learner as a file; a browser that won't download gets the copy)
@@ -62394,11 +62430,11 @@ Answer with the JSON object described by the response format.`;
   /* ---- the notes: which pick goes when */
   /** The day's notes out of its picks. N: what is planned so far — one that is out (`out`) stands as it was, the rest are made again —, told: the picks told today, back: those taken back and not yet said so. → the notes by time. */
   function dnPlan(C, N, told, back, now = Date.now()) {
-    const min = 6e4, lo = dnAt(DN_FROM, now), hi = dnAt(DN_TO, now), out = N.filter(n => n.out), who = new Set(told.map(dnWho)), per = new Map(), ov = new Set(), took = p => { who.add(dnWho(p)); per.set(p.gid, (per.get(p.gid) || 0) + 1); if (dnOver(p)) ov.add(p.gid); }; let left = DN_MAX - out.length, all = DN_ALL - told.length; for (const p of told) took(p);
+    const min = 6e4, lo = dnAt(DN_FROM, now), hi = dnAt(DN_TO, now), out = N.filter(n => n.out || n.pend), who = new Set(told.map(dnWho)), per = new Map(), ov = new Set(), took = p => { who.add(dnWho(p)); per.set(p.gid, (per.get(p.gid) || 0) + 1); if (dnOver(p)) ov.add(p.gid); }; let left = DN_MAX - out.length, all = DN_ALL - told.length; for (const p of told) took(p);
     const ok = p => !who.has(dnWho(p)) && (per.get(p.gid) || 0) < DN_GAME && !(dnOver(p) && ov.has(p.gid)), A = C.filter(p => p.t - now > (DN_LAST + 5) * min && !dnTiny(p) && ok(p)), W = [];
     for (const t of [...new Set(A.map(p => p.t))].sort((a, b) => a - b)) { const w = W[W.length - 1]; if (w && t - w.t <= DN_WAVE * min) w.to = t; else W.push({ t, to: t }); }
     for (const w of W) w.at = Math.min(hi, Math.max(lo, w.t - DN_LEAD * min)); let B = W.filter(w => w.at < w.t - DN_LAST * min); /* (one that starts before the quiet is over isn't told) */
-    const res = [], take = (at, L, k, id, n = DN_PER) => { const P = []; for (const lim of [1, n]) /* (players first: a second line about a side or a game only where no player's is left) */ for (const p of L) { if (P.length >= n || all <= 0) break; if (!ok(p) || p.t < at + (DN_LAST + 5) * min || (p.who !== 'player' && P.filter(x => x.who !== 'player').length >= lim)) continue; P.push(p); took(p); all--; } P.sort((a, b) => b.sc - a.sc); if (P.length) { res.push({ id, k, at, until: Math.max(at + 5 * min, Math.min(...P.map(p => p.t)) - DN_LAST * min), made: Math.min(...P.map(p => p.at || now)), P, back: [], out: 0 }); left--; } return P.length; };
+    const res = [], take = (at, L, k, id, n = DN_PER) => { const P = []; if (out.some(x => x.id === id) || res.some(x => x.id === id)) return 0; /* (one note a group: two of one name had the whole plan refused) */ for (const lim of [1, n]) /* (players first: a second line about a side or a game only where no player's is left) */ for (const p of L) { if (P.length >= n || all <= 0) break; if (!ok(p) || p.t < at + (DN_LAST + 5) * min || (p.who !== 'player' && P.filter(x => x.who !== 'player').length >= lim)) continue; P.push(p); took(p); all--; } P.sort((a, b) => b.sc - a.sc); if (P.length) { res.push({ id, k, at, until: Math.max(at + 5 * min, Math.min(...P.map(p => p.t)) - DN_LAST * min), made: Math.min(...P.map(p => p.at || now)), P, back: [], out: 0 }); left--; } return P.length; };
     if (left > 0 && A.length && !out.some(n => n.k === 'am') && now < dnAt(DN_AM_END, now)) { let at = dnAt(DN_AM, now); const f = B.find(w => Math.abs(w.at - at) < DN_NEAR * min || w.at < at); if (f && f.at < at) at = f.at; take(Math.max(at, now), A, 'am', `${hmDay(0, now)}|am`); }
     const am = res.concat(out).find(n => n.k === 'am'); B = B.filter(w => !(am && Math.abs(w.at - am.at) < DN_NEAR * min) && A.some(p => p.t >= w.t && p.t <= w.to && ok(p)));
     if (B.length > left) { const v = w => A.filter(p => p.t >= w.t && p.t <= w.to && ok(p)).slice(0, 2).reduce((s, p) => s + p.sc, 0), keep = new Set(B.slice().sort((x, y) => v(y) - v(x)).slice(0, Math.max(0, left))); B = B.filter(w => keep.has(w)); }
@@ -62429,7 +62465,8 @@ Answer with the JSON object described by the response format.`;
   function dnDue(s, now) {
     let ch = false; for (const n of s.N.slice()) {
       if (!n.out && n.at <= now) {
-        const ph = dnTells(s, n); if (!ph && dnHold(n, now)) continue; ch = true; if (!ph) { n.P = n.P.filter(p => p.t > now && !dnTiny(p) /* (planned before 1.84.34) */ && !(p.who === 'player' && dnHurt(p.sp, p.pid))); if (now > n.until || (!n.P.length && !n.back.length)) { s.N.splice(s.N.indexOf(n), 1); continue; } }
+        const ph = dnTells(s, n); if (!ph && dnHold(n, now)) continue;
+        if (!ph && dnPend(s, n, now)) { if (!n.pend) { ch = true; n.pend = now; n.P = n.P.filter(p => p.t > now && !dnTiny(p) && dnEdgePick(p) && !(p.who === 'player' && dnHurt(p.sp, p.pid))); if (!n.P.length && !n.back.length) s.N.splice(s.N.indexOf(n), 1); } continue; } ch = true; /* (Dec 28 2026: such a note went to the browser alone, and with its alerts off to nobody) */ if (!ph) { n.P = n.P.filter(p => p.t > now && !dnTiny(p) /* (planned before 1.84.34) */ && !(p.who === 'player' && dnHurt(p.sp, p.pid))); if (now > n.until || (!n.P.length && !n.back.length)) { s.N.splice(s.N.indexOf(n), 1); continue; } }
         n.out = ph ? n.at : now; /* (the phone has told it as it stood, this computer on or off) */ n.how = ph ? 'p' : 'b'; n.tell = n.how === 'b' ? 1 : 0; for (const p of n.P) s.P.push({ ...p, day: s.day, by: n.id }); for (const b of n.back) for (const p of s.P) if (p.day === s.day && dnPk(p) === dnPk(b)) p.said = 1; HM.ver++;
       }
       if (n.out && n.tell) { const P = n.P[0] || null, id = `dn|${n.id}`, x = [id, dnTitle(n), dnText(n, now)]; if (now > n.until || setNow('alerts') !== true) { n.tell = 0; ch = true; } else if (alertAway()) { n.tell = 0; ch = true; alertSend(...x, false, { long: true, click: () => dnOpen(P) }); } else icHear(...x); }
@@ -62465,10 +62502,10 @@ Answer with the JSON object described by the response format.`;
 
   /* ---- on the main screen: one line, its list behind a tap */
   function dnHtml(v) {
-    if (HM.o || hmV.sel || v.sp || hmV.f.run === 'only') return ''; const s = dnState(); if (!s) return ''; const L = dnMine(s), t = dnRecTxt(s); if (!t) return ''; const on = !!hmV.dn && L.length > 0, now = Date.now();
+    if (HM.o || hmV.sel || v.sp || hmV.f.run === 'only') return ''; const s = dnState(); if (!s) return ''; const L = dnMine(s), t = dnRecTxt(s), wy = dnWhyTxt(s), y = wy ? `<div class="hmny">${esc(wy)}</div>` : ''; if (!t) return y; const on = !!hmV.dn && L.length > 0, now = Date.now();
     const mark = p => (p.res === 0 ? '✓ ' : p.res === 1 ? '✗ ' : p.res === 2 ? 'on the number · ' : p.res === 3 ? 'didn\'t count · ' : p.gone ? `${p.gone} now, taken back · ` : ''), tie = t => t.replace(/ /g, '\u00a0') /* (never a game's words apart) */, gm = p => `${p.a} @ ${p.h}`, why = p => `${mark(p)}${[dnWhy(p), tie(`${p.nm ? gm(p) : ''}${p.t > now ? `${p.nm ? ' ' : ''}${dnTm(p.t)}` : ''}`)].filter(Boolean).join(' · ')}`;
     const row = p => { const P = p.who === 'player' && HM_BULK[p.sp] ? hmB(p.sp).P.get(p.pid) : null, g = hmG(p.gid), sd = g && (g.a.id === p.tid ? g.a : g.h); return `<button class="l" data-act="hmDnGo" data-v="${esc(dnPk(p))}">${p.who === 'player' ? hmFace('p', p.sp, p.pid, p.nm, '', P ? P[2] : '', p.tid, 's') : sd ? hmLogo(g, sd, 's') : ''}<span class="w"><b>${esc(p.nm ? hmNm(p.nm, 150) : gm(p))} <i>${esc(dnLine(p))}</i></b><small>${esc(why(p))}</small></span></button>`; };
-    return `<button class="hmtf" data-act="hmDn"${L.length ? ` aria-expanded="${on}"` : ' disabled'}><b>${esc(t)}</b>${L.length ? `<small>${on ? '▾' : '▸'}</small>` : ''}</button>${on ? `<div class="hmcb">${L.map(row).join('')}<small class="m">${esc([dnKindTxt(s) ? `Last 14 days: ${dnKindTxt(s)}.` : '', 'Told in today\'s notes. ⚙ turns them off.'].filter(Boolean).join(' '))}</small></div>` : ''}`;
+    return `<button class="hmtf" data-act="hmDn"${L.length ? ` aria-expanded="${on}"` : ' disabled'}><b>${esc(t)}</b>${L.length ? `<small>${on ? '▾' : '▸'}</small>` : ''}</button>${on ? `<div class="hmcb">${L.map(row).join('')}<small class="m">${esc([dnKindTxt(s) ? `Last 14 days: ${dnKindTxt(s)}.` : '', 'Told in today\'s notes. ⚙ turns them off.'].filter(Boolean).join(' '))}</small></div>` : ''}${y}`;
   }
   function dnAct(a, d) { if (a === 'hmDn') hmV.dn = !hmV.dn; else if (a === 'hmDnGo') { const s = dnState(), p = s && s.P.find(x => dnPk(x) === d.v); if (p) dnOpen(p); } }
 
@@ -62502,25 +62539,29 @@ Answer with the JSON object described by the response format.`;
   /* ---- your phone: the plan to your own Edge */
   /* The ★ lines' own bridge and rules (edgeLinesTick): only with an Edge key in ⚙, https, anonymous, no redirect, 20 s, the key never logged. Every message is the whole plan of what is still to be told, so a note changed or dropped is one message with other contents; `rev` only grows.
    * Until an Edge has answered that it takes these, it is asked once a day and nothing is said of it here. */
+  /** Counts Edge has no words for on the phone, so a note with one would not be told there: such a pick is left out of the plan. */
+  const DN_NO = { hoops: ['2pm', 'scp'], grid: ['fga', 'ast', 'tfl', 'pd', 'qbh', 'ff', 'punt', 'int'], soccer: ['pass', 'tkl', 'touch', 'cc'] }, dnSayable = (sp, k) => /^(?:win|spread)$/.test(k) || (sxFam(sp) !== 'bb' && !String(k).split('+').some(x => (DN_NO[sxFam(sp)] || []).includes(x))), DN_PEND = 10 * 60e3;
+  /** A note whose time is now and that Edge hasn't got yet (the panel was opened after its hour): it waits for Edge, which tells it as it lands. Ten minutes at most where the browser can tell it instead. */
+  const dnPend = (s, n, now) => { if (dnPhone(s) !== 'on' || now > n.until || /^(?:key|shape)$/.test(s.E.err || '') || (setNow('alerts') === true && n.pend && now - n.pend > DN_PEND)) return false; const x = dnEdgeNote(n); return !!x && !(s.E.no || []).includes(x.id); };
   const dnKp = c => keyPrint(`${c.url}|${c.key}|notes`);
   /** Whether Edge takes the notes and a phone can have them: 'on' | 'off' (its switch) | 'none' (no phone signed up) | '' (not known, or not this Edge). */
   function dnPhone(s) { const c = edgeConf(), E = (s && s.E) || {}; return c.key && E.took && E.kp === dnKp(c) && isRec(E.ans) ? E.ans.phone : ''; }
   const dnSig = n => elSha(JSON.stringify([n.id, n.at, n.P.map(dnPk), n.back.map(dnPk)])).slice(0, 12), dnTells = (s, n) => dnPhone(s) === 'on' && isRec(s.E.ids) && s.E.ids[n.id] === dnSig(n);
   /** A pick as Edge has it, field by field: who, the number, the game; the count, the projection and the reading's own chance as numbers. null: a line Edge has no words for. */
   function dnEdgePick(p) {
-    if (!p.es || !p.part || !EDGE_SPORTS.has(p.sp) || !p.an.length || !p.hn.length) return null; const l = { who: p.who, player: p.who === 'player' ? edgeName(p.nm) : null, tag: p.tag || null, side: p.sd || null, stat: p.es, dir: p.dir ? (p.dir === 'u' ? 'under' : 'over') : null, line: p.ln == null ? null : +p.ln, part: p.part }; if (l.who === 'game') l.side = null; if (!elFits(l)) return null; const key = `${p.sp}:${p.gid}`;
+    if (!p.es || !p.part || !EDGE_SPORTS.has(p.sp) || !p.an.length || !p.hn.length) return null; const l = { who: p.who, player: p.who === 'player' ? edgeName(p.nm) : null, tag: p.tag || null, side: p.sd || null, stat: p.es, dir: p.dir ? (p.dir === 'u' ? 'under' : 'over') : null, line: p.ln == null ? null : +p.ln, part: p.part }; if (l.who === 'game') l.side = null; if (!elFits(l) || !dnSayable(p.sp, l.stat)) return null; const key = `${p.sp}:${p.gid}`;
     return { id: elId(key, l), sport: p.sp, gameId: String(p.gid), start: p.t, away: { names: p.an }, home: { names: p.hn }, ...l, won: p.c ? p.c[0] : null, of: p.c ? p.c[1] : null, proj: p.pj == null ? null : +p.pj, chance: p.ch == null ? null : +p.ch };
   }
   function dnEdgeNote(n) { const P = n.P.map(dnEdgePick), b = n.back.map(p => ({ player: edgeName(p.nm), why: p.gone === 'doubtful' ? 'doubtful' : 'out' })).filter(x => x.player); if (P.some(p => !p)) return null; /* (one of its picks can't be said there: the browser tells the whole note) */ return P.length || b.length ? { id: elSha(n.id).slice(0, 12), kind: n.k === 'am' ? 'morning' : n.k === 'back' ? 'back' : 'wave', at: Math.round(n.at), until: Math.round(n.until), made: Math.round(n.made), picks: P, back: b } : null; }
   const dnBody = (s, now = Date.now()) => ({ v: 1, from: s.E.from, rev: s.E.rev, ver: /^[0-9A-Za-z.+-]{1,16}$/.test(VER) ? VER : 'unknown', off: -new Date(now).getTimezoneOffset(), notes: s.N.filter(n => n.until > now && (!n.out || n.how === 'p')).map(dnEdgeNote).filter(Boolean) });
   function dnSend(s, now = Date.now(), none = false) {
-    const c = edgeConf(), E = s.E; if (!c.key) return false; const kp = dnKp(c); if (E.kp !== kp) { E.kp = kp; E.took = 0; E.ans = null; E.ids = {}; E.err = ''; E.next = 0; E.sig = ''; } if (now < (E.next || 0)) return false; if (E.took && !none && s.N.some(n => dnHold(n, now))) return false; /* (1.84.47) */ if (!/^[0-9a-z]{12}$/.test(E.from || '')) E.from = elSha(`${Math.random()}|${now}|${TAB_ID}`).slice(0, 12);
+    const c = edgeConf(), E = s.E; if (!c.key) return false; const kp = dnKp(c); if (E.kp !== kp) { E.kp = kp; E.took = 0; E.ans = null; E.ids = {}; E.err = ''; E.next = 0; E.sig = ''; } if (now < (E.next || 0) && !(E.took && !E.err && now - (E.at || 0) > 20e3 && E.next - now < 100e3 && s.N.some(n => n.pend && !n.out && !E.ids[n.id])) /* (one that waits for Edge alone goes sooner) */) return false; if (E.took && !none && s.N.some(n => dnHold(n, now))) return false; /* (1.84.47) */ if (!/^[0-9a-z]{12}$/.test(E.from || '')) E.from = elSha(`${Math.random()}|${now}|${TAB_ID}`).slice(0, 12);
     const N = none || !E.took ? [] /* (the question alone, until it says yes) */ : dnBody(s, now).notes, sig = elSha(JSON.stringify(N)).slice(0, 16); if (E.took && E.sig === sig && now - (E.at || 0) < 6 * 3600e3) return false; if (none && !E.took) return false; E.rev = Math.max(now, (E.rev || 0) + 1); E.next = now + 2 * 60e3; const body = { ...dnBody(s, now), notes: N }, ids = Object.fromEntries(s.N.filter(n => N.some(x => x.id === elSha(n.id).slice(0, 12))).map(n => [n.id, dnSig(n)])); if (!dnPut(s)) return false;
     return elPost(c, body, (st, a) => dnAnswer({ rev: body.rev, sig, ids, kp }, st, a), DN_PATH);
   }
   function dnAnswer(q, st, a, now = Date.now()) {
     const s = dnState(now); if (!s || s.E.kp !== q.kp || s.E.rev !== q.rev) return; const E = s.E; if (st === 200 && a && a.ok === true && a.v === 1 && Number.isSafeInteger(a.notes)) { const old = a.stale === true, no = Array.isArray(a.cant) ? a.cant : []; if (old && Number.isSafeInteger(a.rev)) E.rev = Math.max(E.rev, a.rev); /* (an older copy of this storage put back: the plan again, past Edge's number) */
-      Object.assign(E, { took: 1, at: now, sig: old ? '' : q.sig, ids: old ? {} : Object.fromEntries(Object.entries(q.ids).filter(([k]) => !no.includes(elSha(k).slice(0, 12)))) /* (a note Edge has no words for is the browser's) */, err: '', next: now + 2 * 60e3, ans: { phone: ['on', 'off', 'none'].includes(a.phone) ? a.phone : 'none' } }); dnPut(s); return; }
+      Object.assign(E, { took: 1, at: now, sig: old ? '' : q.sig, ids: old ? {} : Object.fromEntries(Object.entries(q.ids).filter(([k]) => !no.includes(elSha(k).slice(0, 12)))) /* (a note Edge has no words for is the browser's) */, no, err: '', next: now + 2 * 60e3, ans: { phone: ['on', 'off', 'none'].includes(a.phone) ? a.phone : 'none' } }); dnPut(s); return; }
     const k = st === 401 ? 'key' : st === 404 || st === 405 || st === 200 ? 'route' : st === 400 || st === 413 ? 'shape' : 'down'; if (k === 'shape' && E.took) noteOnce('Edge refused the day\'s notes', String(st)); if (k === 'route') { E.took = 0; E.ans = null; E.ids = {}; } E.err = k; E.next = now + (k === 'down' ? DN_BACK : DN_ASK); dnPut(s);
   }
 
@@ -62529,7 +62570,16 @@ Answer with the JSON object described by the response format.`;
   /** What the plan was made from: nothing is worked out again while it stands, but every ten minutes for the clock's sake. */
   const dnSigOf = now => { const ix = glReadRO(), day = hmDay(0, now); return [day, Math.floor(now / 6e5), HM.lv, ...hmSports().filter(sp => HM_BULK[sp]).map(sp => `${hmNv(sp)}.${hmGames(sp).map(g => (HM.O.get(g.id) || {}).at || '').join('')}`), ...Object.values((ix && ix.g) || {}).filter(e => +e.st > now).map(e => e.at)].join('|'); };
   function dnStep() { const J = dnJob; if (!J) return; const t = Date.now(); try { for (;;) { const r = J.it.next(); if (r.done) { dnJob = null; dnWas = J.sig; dnMade(r.value); return; } if (Date.now() - t >= SLICE_MS) break; } } catch (e) { dnJob = null; dnWas = J.sig; noteOnce('The day\'s notes could not be worked out', errLine(e)); return; } setTimeout(dnStep, 20); }
-  function dnMade(C, now = Date.now()) { const s = dnState(now); if (!s) return; dnGone(s, now); s.N = dnPlan(C, s.N, dnMine(s), dnMine(s).filter(p => p.gone && !p.said), now); dnSides(s); dnDue(s, now); if (dnPut(s)) { hmKick(); dnSend(s, now); } }
+  function dnMade(C, now = Date.now()) { const s = dnState(now); if (!s) return; dnGone(s, now); if (dnPhone(s) === 'on') C = C.filter(p => dnEdgePick(p)); dnSeen = { t: now, c: C.length, ...dnLooked(now) }; s.N = dnPlan(C, s.N, [...dnMine(s), ...s.N.filter(n => n.pend && !n.out).flatMap(n => n.P)], dnMine(s).filter(p => p.gone && !p.said), now); dnSides(s); dnDue(s, now); if (dnPut(s)) { hmKick(); dnSend(s, now); } }
+  /** What the last look went through: today's games still to come, and those whose lines or reading were there to choose from. */
+  let dnSeen = null; const dnLooked = now => { let g = 0, l = 0; const ix = glReadRO(); for (const x of hmSports().filter(sp => HM_BULK[sp]).flatMap(sp => hmGames(sp))) { if (hmBegun(x, now) || x.st !== 0) continue; g++; const L = hmLines(x); if ((L && L.p.length) || (ix && ix.g && ix.g[`${x.sp}:${x.id}`])) l++; } return { g, l }; };
+  /** Why there is, or isn't, a note today, in one line. '' where there is nothing to say. */
+  function dnWhyTxt(s = dnState(), now = Date.now()) {
+    if (!s || !dnWant() || now < dnAt(DN_FROM, now)) return ''; const ph = dnPhone(s), al = setNow('alerts') === true, key = !!edgeConf().key; if (!al && ph !== 'on') return ph ? `No notes: ${elPhone(ph)}.` : key ? 'No notes yet: Edge hasn\'t answered that it takes them.' : 'No notes: this device has no Edge key (⚙), so your phone can\'t be told.';
+    const N = s.N.filter(n => !n.out && now < n.until), w = N.some(n => n.pend || n.at <= now), n = N.find(x => x.at > now), k = n ? n.P.length : 0; if (w) return ph === 'on' ? 'A note is on its way to your phone.' : 'A note is due now.'; if (n) return `Next note at ${dnTm(n.at)}${k ? `, ${k} pick${k === 1 ? '' : 's'}` : ''}.`;
+    if (dnMine(s).length) return 'No more notes today.'; if (now > dnAt(DN_TO, now)) return ''; const W = dnSeen; if (!W) return ''; const gm = x => `${x} game${x === 1 ? '' : 's'}`; if (!W.g) return 'No notes: no games left today.';
+    return !W.l ? `No picks for a note yet: the lines of today's ${gm(W.g)} aren't read. Keep Realora open here a few minutes.` : `No picks for a note yet: nothing in the ${gm(W.l)} looked at passed the rules${W.g > W.l ? `, ${W.g - W.l} not looked at` : ''}.`;
+  }
   /** One tab's turn at a time: the one in front takes it from one that is hidden. */
   function dnLease(s, now) { const L = s.lease, v = document.hidden ? 0 : 1; if (L && L.t !== TAB_ID && L.u > now && L.u <= now + DN_LEASE && !(v && !L.v)) return 0; if (L && L.t === TAB_ID && L.v === v && L.u - now > DN_LEASE / 2) return 1; s.lease = { t: TAB_ID, u: now + DN_LEASE, v }; return 2; }
   function dnTick(now = Date.now()) {
@@ -62542,7 +62592,7 @@ Answer with the JSON object described by the response format.`;
   /** ⚙'s last words, only once his Edge has them: who tells them then. */
   const dnSetTxt = () => { try { return dnPhone(dnState()) === 'on' ? '. Your Edge has the day\'s plan too (the picks and their times, no prices): your phone tells them, with this computer off as well, and the browser leaves those to it' : ''; } catch { return ''; } };
   /** 🔧: counts only. */
-  function dnReport() { try { const s = dnState(); if (!s) return ''; const o = s.N.filter(n => n.out).length; if (!o && !s.N.length && !(s.lk.n > 0)) return ''; return `The day's notes (1.84.13): ${dnWant() ? 'on' : 'off'} · ${o} told, ${s.N.length - o} to come, ${dnMine(s).length} picks · ${s.lk.n || 0} reads today${s.E.took ? ' · Edge takes them' : ''}`; } catch { return ''; } }
+  function dnReport() { try { const s = dnState(); if (!s) return ''; const o = s.N.filter(n => n.out).length; if (!o && !s.N.length && !(s.lk.n > 0)) return ''; return `The day's notes (1.84.13): ${dnWant() ? 'on' : 'off'} · ${o} told, ${s.N.length - o} to come, ${dnMine(s).length} picks · ${s.lk.n || 0} reads today${s.E.took ? ` · Edge takes them (phone ${dnPhone(s) || '?'}${s.E.err ? `, now: ${s.E.err}` : ''})` : ''}${dnSeen ? ` · last look: ${dnSeen.c} picks in ${dnSeen.l} of ${dnSeen.g} games` : ''}`; } catch { return ''; } }
   setTimeout(() => { dnTick(); }, 20000); setInterval(() => { dnTick(); }, 60000 + 23);
 
   /* 1.84.57 — our numbers from before a game, kept. Every number here is worked out again from what the panel holds now, so once a game had begun nothing could say what it had said before it. The owner, Dec 25 2026: "I want to still see the pre-game projections on the screen (if I looked at them pre-game) so I can track how accurate our panel is doing."
