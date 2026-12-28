@@ -121,6 +121,10 @@ V('sx-player-so', 'sx', '🔍 (1.74.0) A skater\'s shoot-outs, opened by his nam
 V('sx-team-1q-early', 'sx', '🔍 (1.72.0) A team\'s 1st quarter by the clock: its first 6 minutes only, from Real\'s score minute by minute.', true);
 V('sx-player-live', 'sx', '🔍 (1.72.0) A player while his game is on: the reading\'s projection and where the panel has him on track for now.', true);
 V('sx-player-foul', 'sx', '🔍 (1.73.0) The same game later: he has fouled out — what he ended with, and what that makes of the line.', true);
+V('miss-report', 'sx', '🔍 (feedback batch, Dec 27 2026) "Report this number" under the chart, tapped at the final whistle: copied, and kept under 🔧.', true);
+V('miss-list', 'sx', '🔧 (feedback batch, Dec 27 2026) "Numbers to review": the cases kept, Copy all and Clear.', true);
+V('miss-card', 'sx', 'NBA, finished: Props, a card far off its projection, in numbers, with "Report this number" (feedback batch, Dec 27 2026).', true);
+V('miss-card-live', 'sx', 'NBA, in play: a card running far off its projection (feedback batch, Dec 27 2026).', true);
 V('sx-player-final', 'sx', '🔍 (1.73.0) The final whistle: his number, the line won or lost, his bar solid.', true);
 V('sx-cbb-1h-live', 'sx', '🔍 (1.73.0; the owner\'s own case) Men\'s college basketball, a side\'s page, the game\'s total points in the 1st half while that half is on.', true);
 V('sx-team-players', 'sx', '🔍 (1.73.0) A team\'s players, opened under its head.', true);
@@ -779,12 +783,20 @@ async function sxScenario(B, device) {
       await sxGo('[data-act="sxScope"][data-v="own"]'); await sxGo('[data-act="sxStat"][data-v="pts"]'); await quarter();
       await sxGo('[data-act="sxCw"][data-v="f"]'); await capture(S, 'sx-team-1q-early', { wait: 1000 });
     }
-    if (['sx-player-live', 'sx-player-foul', 'sx-player-final', 'sx-insight-live'].some(v => wanted(v, device))) { // (1.72.0: the same game in play, read before its start — the page's clock 70 minutes past it)
+    const MISS = ['miss-report', 'miss-list', 'miss-card', 'miss-card-live'];
+    if (['sx-player-live', 'sx-player-foul', 'sx-player-final', 'sx-insight-live', ...MISS].some(v => wanted(v, device))) { // (1.72.0: the same game in play, read before its start — the page's clock 70 minutes past it)
       nba.phase = 'live'; await S.open(nba, T0 - Date.now() + 70 * MIN); await H.sleep(4000); await waitIdle(S); await unfold(S);
       await tab(S, 'props'); await H.until(() => H.has(S.page, '.sxn'), 30000); await H.click(S.page, '.sxn'); await H.sleep(300); await steady(); if (wanted('sx-player-live', device)) await capture(S, 'sx-player-live', { wait: 1200 }); await haiku('sx-insight-live');
       if (wanted('sx-player-foul', device)) { // (1.73.0: six fouls on him, late in the 4th)
         const n1 = await H.inRoot(S.page, r => (r.querySelector('.sxn1 b') || {}).innerText || ''), P = nba.players.find(p => n1.includes(p.firstName) && n1.includes(p.lastName)), l0 = nba.live; if (P) P._pf = 6; nba.live = { period: 4, min: 3, sec: 30, a: 88, h: 93 };
         await H.until(async () => /Fouled out/.test(await sxText()), 40000); await capture(S, 'sx-player-foul', { wait: 800 }); if (P) delete P._pf; nba.live = l0;
+      }
+      const toMiss = async (name, sel, o = {}) => { const ok = await H.until(() => H.has(S.page, sel), 60000); if (!ok) return console.log(`   (${name}: no ${sel} on the page)`); await H.inRoot(S.page, (r, s) => { r.querySelector(s).scrollIntoView({ block: 'center' }); return true; }, sel); await capture(S, name, { wait: 700, ...o }); };
+      if (MISS.some(v => wanted(v, device))) for (const p of nba.players) p._cold = 0.15;
+      if (wanted('miss-card-live', device)) { nba.live = { period: 3, min: 2, sec: 30, a: 78, h: 83 }; await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(500); await tab(S, 'props'); await toMiss('miss-card-live', '.rpnc'); await H.click(S.page, '.sxn'); await H.sleep(500); await steady(); }
+      if (['miss-report', 'miss-list', 'miss-card'].some(v => wanted(v, device))) {
+        nba.phase = 'final'; await H.until(async () => /Final:/.test(await sxText()), 90000); await H.sleep(1500); await H.click(S.page, '[data-act="rpnPage"]'); if (wanted('miss-report', device)) await toMiss('miss-report', '.rpnb');
+        await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(500); await tab(S, 'props'); if (wanted('miss-card', device)) await toMiss('miss-card', '.rpnc'); await H.click(S.page, '[data-act="diag"]'); await H.sleep(500); if (wanted('miss-list', device)) await toMiss('miss-list', '.rpnd');
       }
       if (wanted('sx-player-final', device)) { nba.phase = 'final'; await H.until(async () => /Final:/.test(await sxText()) && !/being read/.test(await sxText()), 90000); await capture(S, 'sx-player-final', { wait: 1500 }); } // (1.73.0)
       nba.phase = 'pre';

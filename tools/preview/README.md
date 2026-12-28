@@ -86,6 +86,7 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `sx-player-live` (1.72.0) | the player opened while his game is on: the reading's projection beside where the panel has him on track for |
 | `sx-player-1q-szn`, `sx-player-opp` (1.73.0) | his 1st quarter after a tap on the greyed season tile (every game read; `sx-player-1q` has the tiles greyed, each with how many games it needs); an opponent picked from the filters' own list (1.77.0: this season's games against that side and last's) |
 | `sx-player-foul`, `sx-player-final` (1.73.0) | the player's page with him fouled out, and at the final: his number, the line won or lost |
+| `miss-report`, `miss-list`, `miss-card`, `miss-card-live` | a number far off reported: under the chart, under 🔧, on a card at the final and in play |
 | `sx-cbb-1h-live` (1.73.0) | men's college basketball, a side's page: the game's total points in the 1st half while that half is on (the owner's own case) |
 | `sx-team-players` (1.73.0) | a team's players, opened under its head |
 | `sx-team-win` (1.71.3) | an NBA team's wins, Yes / No, game by game |
