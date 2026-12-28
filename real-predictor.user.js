@@ -49232,14 +49232,14 @@ Answer with the JSON object described by the response format.`;
     let e = mk(); if (!e || e.v == null) return on && w ? w.e : e; if (on && !cw && !e.yn && e.v > 0) { const R = pgRec(sp, g.id), x = R && !sxTeamSel(sel) ? R.r[`${id}|${s.key}|${part}`] : null; if (x && x[2] === 'e' && x[0] > 0 && x[0] < 2 * e.v && x[0] > e.v / 2 && g.t - x[5] * 6e4 < SX_FZ_OLD) e = { ...e, v: x[0], mu: x[0], ...(e.va != null ? { va: e.va * x[0] / e.v } : {}) }; } // (said before the start, in this tab or another)
     sxFz.delete(k); sxFz.set(k, { e, t, on: on ? 1 : 0, a: on && w && w.on ? w.a : t, xi }); while (sxFz.size > 3000) sxFz.delete(sxFz.keys().next().value); return e;
   }
-  /** How far the share of a game still to come may move before the number does: about a sixth of what a night usually swings, less as less is left; half of it once it has stood off for half a minute. */
+  /** How far the share of a game still to come may move before the number does: about a sixth of what a night usually swings, less as less is left; half of it once it has stood off for half a minute, any of it after a sixteenth of the game. */
   const SX_HD = 0.06, SX_HD_MS = 30e3, sxHdD = (a, b) => SX_HD * Math.sqrt(Math.max(0.01, Math.min(a, b))), sxHd = new Map(); let sxHdI = 0;
   const sxHdK = (F, pos) => (F === 'hoops' ? 'pts' : F === 'grid' ? (/^QB$/.test(pos) ? 'pyds' : /^(?:RB|FB|HB)$/.test(pos) ? 'ruyds' : 'reyds') : F === 'nhl' ? (/^G$/.test(pos) ? 'sv' : 'sog') : F === 'soccer' ? (/^G/.test(pos) ? 'sv' : 'sh') : /P$/.test(pos) ? 'outs' : 'h');
   function sxHdO(me, g, X, o, q) {
     if (!o || g.st !== 1 || (q.cw && q.cw !== 'full') || q.rw) return o; const t = Date.now(), k = `${g.sp}|${g.id}|${me.id}`, w = sxHd.get(k), sg = [o.per, o.ot, o.out, o.off, o.on, o.lead, o.stay, o.back, o.sw && o.sw.p, o.f >= 1, +o.pf >= (FOUL_LIMIT[g.sp] || 9), cur.gameId === g.id, !!hmRd(g)].join('|'), out = h => ({ ...h.o, x: o.x, has: o.has, sw: o.sw, st: o.st, hr: h.r, hi: h.i });
     if (w && w.X === X && w.f === o.f && w.g === sg) return out(w); let sh = null; const K = sxHdK(sxFam(g.sp), String(me.pos || '').toUpperCase());
     try { const s = sxStatBy(g.sp, 'p', null, K, me.pos), hv = s && o.x ? sxValP(s, g.sp, o.x) : 0, z = s ? sxEstNow(me, { stat: K, part: 'full', line: null, gm: g.id, gr: q.gr }, { ...o, has: +hv || 0, tot: +hv || 0, bx: X }) : null; if (z && z.v != null && z.v0 > 0) sh = Math.max(0, z.v - z.has) / z.v0; } catch { sh = null; }
-    if (sh == null) sh = 1 - o.f; if (w && w.g === sg) { const d = Math.abs(sh - w.sh), D = sxHdD(sh, w.sh); if (d < D / 2) w.t = 0; else w.t ||= t; if (d < D && !(w.t && t - w.t >= SX_HD_MS)) { w.X = X; w.f = o.f; return out(w); } }
+    if (sh == null) sh = 1 - o.f; if (w && w.g === sg) { const d = Math.abs(sh - w.sh), D = sxHdD(sh, w.sh); if (d < D / 2) w.t = 0; else w.t ||= t; if (d < D && o.f - w.o.f < 1 / 16 && !(w.t && t - w.t >= SX_HD_MS)) { w.X = X; w.f = o.f; return out(w); } }
     const h = { X, f: o.f, g: sg, sh, t: 0, o, r: new Map(), i: ++sxHdI }; sxHd.delete(k); sxHd.set(k, h); while (sxHd.size > 1500) sxHd.delete(sxHd.keys().next().value); return out(h);
   }
   /** …and a reading's own rest of a number, held the same way. */
