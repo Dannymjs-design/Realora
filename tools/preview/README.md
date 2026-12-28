@@ -111,7 +111,7 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `sx-old-in`, `sx-old-out`, `sx-old-season` (1.84.46; the last phone alone) | H2H tapped over three seasons; the same where the season before last is another level and is left out; a page that stays on this season because last season is |
 | `sx-both`, `sx-both-early`, `sx-both-h2h`, `sx-both-few` (1.84.35, phone alone) | a player 14 games into a season (`-few`: 4): both seasons by itself; while last season's list is on its way; the H2H tile tapped |
 | `sx-hover` (1.78.0, desktop alone) | a bar under the mouse: the line over the chart says that game |
-| `sx-now-home`, `sx-now-1q`, `sx-now-4q`, `sx-now-h2h`, `sx-now-total` (1.84.6) | their game on while another is open on Real: opened from the main screen, the 1st quarter in the 3rd, a quarter not begun, one opponent, a side's total |
+| `sx-now-home`, `sx-now-1q`, `sx-now-4q`, `sx-now-left`, `sx-now-h2h`, `sx-now-total` (1.84.6) | their game on while another is open on Real: opened from the main screen, the 1st quarter in the 3rd, a quarter not begun, one opponent, a side's total |
 | `sx-when-h2h`, `sx-part-h2h` (1.78.0) | the same two against one opponent: this season's games and last's, each by its day; a 1st quarter in front of its whole games with one of last season's tapped |
 | `sx-pics-hover` (1.78.0, desktop alone) | a candle under the mouse: the line under the card's name says that game |
 

@@ -230,6 +230,7 @@ V('sx-hover', 'sxa', '🔍 (1.78.0) A bar under the mouse: the line over the cha
 V('sx-now-home', 'hm', '🔍 (1.84.6) A player opened from the main screen while their game is on: the bar of tonight so far, the game not open on Real.', true);
 V('sx-now-1q', 'sxnow', '🔍 (1.84.6) The same with the 1st quarter picked, in the 3rd: tonight\'s own 1st quarter at the right end.', true);
 V('sx-now-4q', 'sxnow', '🔍 (1.84.6) …and the 4th, not begun: a dotted empty place with "to come" in it.', true);
+V('sx-now-left', 'sxnow', '🔍 (feedback batch, Dec 27 2026) …and the 2nd half, on now: how much of it is left, under the period row.', true);
 V('sx-now-h2h', 'sxnow', '🔍 (1.84.6) …and only the games against tonight\'s opponent: tonight\'s bar beside them.', true);
 V('sx-now-total', 'sxnow', '🔍 (1.84.6) A side\'s game total while it plays, the game not open on Real.', true);
 V('sx-proj-pra', 'sxproj', '🔍 (1.84.17) Points, rebounds and assists while their game is on: one bar, solid for what is there now, outlined for what is still to come, both in their parts.', true);
@@ -1001,7 +1002,7 @@ async function sxnowScenario(B, device) {
   const list = async (k, v) => { if (!(await H.inRoot(S.page, (r, [k, v]) => { const e = r.querySelector(`select[data-sxf="${k}"]`); if (!e || ![...e.options].some(o => o.value === v)) return false; e.value = v; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); return true; }, [k, v]))) console.log(`   (their game on: no ${k} ${v})`); await H.sleep(300); await steady(); }, w = n => wanted(n, device);
   try {
     await S.open(nhl, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S);
-    await open(who.p); if (w('sx-now-1q')) { await list('part', 'q1'); await capture(S, 'sx-now-1q', { wait: 1500 }); } if (w('sx-now-4q')) { await list('part', 'q4'); await capture(S, 'sx-now-4q', { wait: 900 }); } await list('part', 'full');
+    await open(who.p); if (w('sx-now-1q')) { await list('part', 'q1'); await capture(S, 'sx-now-1q', { wait: 1500 }); } if (w('sx-now-4q')) { await list('part', 'q4'); await capture(S, 'sx-now-4q', { wait: 900 }); } if (w('sx-now-left')) { await list('part', 'h2'); await capture(S, 'sx-now-left', { wait: 900 }); } await list('part', 'full');
     if (w('sx-now-h2h')) { await list('opp', 'h2h'); await capture(S, 'sx-now-h2h', { wait: 900 }); await list('opp', 'all'); }
     if (w('sx-now-total')) { await open(who.t); await go('[data-act="sxScope"][data-v="both"]'); await go('[data-act="sxStat"][data-v="tot"]'); await capture(S, 'sx-now-total', { wait: 900 }); }
   } finally { await S.close(); }
