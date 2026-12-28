@@ -56,7 +56,7 @@ async function tab(b, store, errs, methods) {
   const settings = { apiKey: 'sk-ant-test-NEVER-TO-EDGE', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, pinned: true, minConf: 60 };
   const p = await tab(b, { settings, edge: { key: KEY } }, errs, methods);
   const saved = await p.evaluate(() => window.__store['pred:nba:77:live'] || window.__store['pred:nba:77']);
-  const other = await p.evaluate(() => window.__other);
+  const other = await p.evaluate(() => window.__other.filter(o => !/\/api\/realora\/saved$/.test(o.url))); // (1.84.64: his Saved list goes there too — tests/v240_saved_sync_unit.js)
   check('the reading is made and saved as before', !!saved && saved.kind === 'live' && saved.pred?.projected_points?.home === 118, saved && saved.kind);
   check('then one request to the Edge address\'s Realora route, made after the reading was saved', other.length === 1 && other[0].method === 'POST' && other[0].url === 'https://edgehq.up.railway.app/api/realora/readings' && other[0].saved === true, other.map(o => `${o.method} ${o.url}`));
   const o = other[0] || {}, body = (() => { try { return JSON.parse(o.data); } catch { return {}; } })();

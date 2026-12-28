@@ -4,7 +4,7 @@
 // The measuring audit (tools/preview/audit.js) kept honest too: the build's --audit wrote audit.json and audit.md with every view measured,
 // each in the shape the design pass reads (counts, items with a selector path, the primary numbers, the DOM weight); and the audit of two
 // standalone pages, run twice, writes the same file both times and asks for nothing.
-// Run: node tests/preview_check.js   (Playwright with its Chromium — a cloud container has both; about 15 minutes: it runs the whole build)
+// Run: node tests/preview_check.js   (Playwright with its Chromium — a cloud container has both; about an hour: it runs the whole build)
 //      PREVIEW_OUT=<dir> node tests/preview_check.js   checks a build already made there (with --audit) instead of building again
 // Ends with "N checks, 0 wrong" and "errors []". It is not part of run_all.js's unit tests (it is a browser test, and slow).
 'use strict';
@@ -21,7 +21,7 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
   if (!out) {
     out = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-preview-'));
     const t0 = Date.now();
-    try { const log = execFileSync(process.execPath, [BUILD, `--out=${out}`, '--audit'], { encoding: 'utf8', maxBuffer: 64e6, timeout: 40 * 60000 }); console.log(log.split('\n').filter(l => /views written|network:|not built|page errors/.test(l)).join('\n')); }
+    try { const log = execFileSync(process.execPath, [BUILD, `--out=${out}`, '--audit'], { encoding: 'utf8', maxBuffer: 64e6, timeout: 80 * 60000 /* (40 before: 357 views no longer fit) */ }); console.log(log.split('\n').filter(l => /views written|network:|not built|page errors/.test(l)).join('\n')); }
     catch (e) { errs.push(`the build failed: ${String(e.stdout || e.message).split('\n').slice(-6).join(' | ')}`); }
     console.log(`(built in ${Math.round((Date.now() - t0) / 1000)} s)`);
   }

@@ -18,7 +18,7 @@ const queue = [], realSet = setTimeout, realClear = clearTimeout;
 const fakeSet = (fn, ms = 0) => { if (ms < 5000 && !/boxSoonFire|boxGap/.test(String(fn))) return realSet(fn, Math.min(ms, 3)); // (1.66 (c) review: a score's read held to 6 s after the last — boxGap — waits its time too)
   const t = { __fake: true, fn, ms, due: Date.now() + ms, cleared: false }; queue.push(t); return t; };
 global.clearTimeout = t => { if (t && t.__fake) t.cleared = true; else realClear(t); };
-const fireDue = () => { let n = 0; for (const t of queue.splice(0)) { if (t.cleared) continue; if (t.due <= Date.now()) { n++; t.fn(); } else queue.push(t); } return n; };
+const fireDue = () => { let n = 0; for (const t of queue.splice(0)) { if (t.cleared) continue; if (t.due <= Date.now()) { if (/boxSoonFire|boxGap/.test(String(t.fn))) n++; t.fn(); } else queue.push(t); } return n; }; // (how many box reads fired: the script's own timers that come due with them — the Saved list's at 5 s, 1.84.64 — run too, uncounted)
 const pending = () => queue.filter(t => !t.cleared && /boxSoonFire/.test(String(t.fn))); // (the box reads a score brought forward — the script's other long timers aside)
 const gapped = () => queue.filter(t => !t.cleared && /boxGap/.test(String(t.fn))); // (1.66 (c) review: a score's read set for 6 s after the game's last box read began)
 const tick = (ms = 30) => new Promise(r => realSet(r, ms));
