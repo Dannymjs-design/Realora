@@ -49781,7 +49781,15 @@ Answer with the JSON object described by the response format.`;
     if (bulk && !busy) { const z = hmZJob(free); if (z) return z; } // (1.84.47: and, with the evenings read, the boxes of the games it isn't known of who played)
     if (HM.fly.size) return null; for (const n of [0, ...HM_AHEAD]) if (n !== o) for (const sp of sps) { const k = `L|${sp}|${hmDay(n)}`; if (free(k) && (n ? hmFarDue(sp, n, now) : !hmList(sp))) return hmListJob(sp, hmDay(n), k); } // (1.83.4: the other days' games, a list at a time, nothing more of them)
     for (const n of [0, ...HM_AHEAD]) if (n !== o) for (const sp of sps) { const t = hmMtJob(sp, hmGames(sp, n), free); if (t) return t; } // (…and the tables of a sport that plays on those days alone)
-    const deep = order.includes('nba') ? boxes(20) : null; return deep || (HM.fly.size ? null : hmErJob(free, now) || hmXiJob(free, now) /* (1.84.8) */); // (1.84.2: and last of all, one at a time, the quick starts' players)
+    const deep = order.includes('nba') ? boxes(20) : null; return deep || (HM.fly.size ? null : hmErJob(free, now) || hmXiJob(free, now) /* (1.84.8) */ || hmLnJob(up, free, now)); // (1.84.2: and last of all, one at a time, the quick starts' players)
+  }
+  /** The lines of the games past the first six, by themselves and last of all: one at a time, the soonest game first, of the next HM_LN_H, half a minute after any
+   *  other game's lines at least, HM_LN_N an evening in all tabs together (hm:y: the day and how many). Not of a coming day, nor once Real asked to slow down. */
+  const HM_LN_N = 20, HM_LN_MS = 30e3, HM_LN_H = 6 * 3600e3;
+  function hmLnJob(up, free, now) {
+    if (HM.o || !hmShown() || !hmLineOk() || !HM.lnOk) return null; const g = hmLineOrd(up).filter(x => x.t - now <= HM_LN_H && !HM.O.has(x.id) && free(`O|${x.id}`) && !hmLineKept(x)).sort((a, b) => a.t - b.t)[0]; if (!g) return null;
+    for (const [k, t] of HM.sent) if (k[0] === 'O' && now - t < HM_LN_MS) return null; const d = hmDay(), v = gv('hm:y', null), n = isRec(v) && v.d === d ? +v.n || 0 : 0; if (n >= HM_LN_N || (n && now - (+v.t || 0) < HM_LN_MS)) return null;
+    return { ...hmLineJob(g), ask: () => { try { gs('hm:y', { d, n: n + 1, t: now }); } catch { /* counted in this tab's next look */ } } };
   }
   /** The sports with something to say of last night — lines kept, a combo, a saved line —, whether or not they play tonight: yesterday is read for them, one read each (hmWin's goal below 0). */
   function hmLastSp() {
