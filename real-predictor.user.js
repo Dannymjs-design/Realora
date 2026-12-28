@@ -47234,7 +47234,7 @@ Answer with the JSON object described by the response format.`;
       if (HM_BULK[sp]) { const g = hmB(sp).G.get(m.id), D = g && hmIxS(hmIx(), sp).d[g.dy]; if (g && g.hs != null && D && +D[0] > m.t + 2 * 3600e3) { const y = hmPlayIn(sp, g, id); if (y) return out(sxValP(S, sp, y)); if (+D[1] >= 0 && g.p.size >= 2 * (BOX_WHOLE_MIN[sp] || 5) && (g.p.has(id) || hmSat(sp, g))) return { dn: 1 }; } }
     }
     if (T || sxHeld(sxPathLog(sp, id, sxSeaOf(sp))) || sxHeld(sxPathLog(sp, id))) { let r = null; try { r = sxQuiet(() => sxSeries(sel, { ...sxBlank(), stat: q.stat, part: q.part || 'full', cw: q.cw || 'full', ...(q.mng ? { mng: q.mng } : {}), ...(q.mnp ? { mnp: q.mnp } : {}), lens: q.lens || 'for' })); } catch { r = null; } const g = r && (r.games || []).find(x => String(x.gid) === m.id); if (g) return g.dnp ? { dn: 1 } : out(g.v, g.lv); }
-    return null;
+    const y = !T && whole ? sxSvKLog(e, m.id) : null; if (y) return y.dnp ? { dn: 1 } : out(sxValP(S, sp, y)); /* (his list read for the result alone, no page of his open) */ return null;
   }
   /** The night a kept line's game was final in: it goes as that night turns, at 5 in the morning. */
   const sxSvNight = m => (m && m.f ? hmDay(0, Math.min(+m.f, (+m.t || +m.f) + SX_SV_LEN)) : '');
@@ -47307,8 +47307,8 @@ Answer with the JSON object described by the response format.`;
   function sxSvKTick(now) { for (const e of sxSvKHist(now)) if (e.gm.r === undefined) { const { kid, ...d } = e; try { if (sxSvBind(d, now) && d.gm && d.gm.r !== undefined) { const r = kptAll().get(kid), x = sxKpD(d); if (x) kptPut(kid, { u: r.u + 1, d: x }); } } catch { /* as it was */ } } }
   /** A row of History taken off, by his tap. */
   const sxSvKOff = at => { const x = sxSvKHist().find(e => +e.at === +at); return !!x && kptPut(x.kid, { u: Math.max(kptNow(), kptAll().get(x.kid).u + 1), del: 1 }); };
-  /** Whether a player's own list of games, held here, has this game. */
-  const sxSvKLog = (e, gid) => e.k === 'p' && [sxSeaOf(e.sp), 0].some(s => { const L = sxHeld(sxPathLog(e.sp, String(e.id), s)); return !!L && (L.g || L.games || []).some(g => g && String(g.gid) === String(gid)); });
+  /** This game's row in a player's own list of games, where that is held here. */
+  const sxSvKLog = (e, gid) => { if (e.k === 'p') for (const s of [sxSeaOf(e.sp), 0]) { const L = sxHeld(sxPathLog(e.sp, String(e.id), s)), g = L && (L.g || L.games || []).find(g => g && String(g.gid) === String(gid)); if (g) return g; } return null; };
   /** How the saved lines came out over the last SX_SV_CNT days → { w, l, p }: a side picked and a result, nothing else. */
   function sxSvKCount(now = Date.now()) { const C = { w: 0, l: 0, p: 0 }, one = m => { if (!m || !m.f || (now - (+m.t || +m.f)) / 864e5 > SX_SV_CNT) return; if (m.r === 1) C.w++; else if (m.r === 0) C.l++; else if (m.r === 'p') C.p++; }; for (const e of sxSaved()) if (e.sd != null) one(e.gm); for (const e of sxSvKHist(now)) one(e.gm); return C; }
   /** Results still missing, asked for as he opens the Saved list or History: a player's own list of games, a side's schedule, one GET a row, six rows at most, through 🔍's own reads (its gates, ten minutes kept). Tonight's are the main screen's to read. */
