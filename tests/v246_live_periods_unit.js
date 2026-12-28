@@ -2,7 +2,8 @@
 // (corners, shots on target…) have a live projection in a part too, and the page says how much of the part picked is left.
 // RP_FILE=<another copy of the script> runs it against that one.
 'use strict';
-const LS = require('./_script'), load0 = LS.load; LS.load = (names, ...a) => load0([...new Set([...names, 'tickLiveNow', 'clockNow', 'noteObs', '~sxLfOf'])], ...a);
+const LS = require('./_script'), load0 = LS.load; let HOOKED = false; // (4e hooks its own sxTmPart: the script's is put out of the way there, 1.84.70)
+LS.load = (names, st, o = {}) => load0([...new Set([...names, 'tickLiveNow', 'clockNow', 'noteObs', '~sxLfOf'])], st, HOOKED && o.src ? { ...o, src: o.src.replace('  function sxTmPart(', '  function sxTmPartOwn(') } : o);
 const { LG, G, sim, cut, world, words, selT, selP, clock } = require('./_live_sum_world');
 let n = 0, bad = 0; const ok = (c, w) => { n++; if (!c) { bad++; console.log('WRONG', w); } }, J = JSON.stringify;
 /** A game whose goals or points are these alone: [[the side (0 away, 1 home), the minute it was scored in]]. */
@@ -81,12 +82,12 @@ const T = r => r.m.tonight || {}, said = (W, r) => words(W.S.sxPjStrip(r.m));
     await tot(await mk('4d no rows of the halves', 60, ["3'"], ["50'"], c => { c.stats.gameBoxScore.periods = []; }), [['h1', 'f', 15, 1], ['h2', 'f', 15, 1], ['h1', '', 0, 1]]);
   }
   { // 4e: the past games' own count of a part (package E2's sxTmPart), once there: asked with no plays whether they carry it at all, then with them
-    const W = await world(), s = sim('soccer', { seed: 2 }), asked = []; W.at.soccer = cut(s, { per: 2, left: 300 }); W.list('soccer'); on(W, 'soccer'); const rd = () => W.calls.filter(x => x.p.startsWith(`/games/${s.id}/`) && /\/feed/.test(x.p)).length;
+    HOOKED = true; const W = await world(), s = sim('soccer', { seed: 2 }), asked = []; W.at.soccer = cut(s, { per: 2, left: 300 }); W.list('soccer'); on(W, 'soccer'); const rd = () => W.calls.filter(x => x.p.startsWith(`/games/${s.id}/`) && /\/feed/.test(x.p)).length;
     const hook = f => { globalThis.sxTmPart = f; }, S = selT('soccer', 0); try {
       hook(() => null); let r = await W.open(S, Q('h2', '', 0, 'for', 'cor'), 5); ok(T(r).v === null && !rd(), `4e the plays can't say it: ${J(T(r).v)}, ${rd()} read`);
-      hook((st, sp, f, tid, oid, lens, part, cw, mn, g) => { asked.push([st.key, sp, tid, oid, lens, part, cw]); return !f ? { v: null } : { v: part === 'full' ? 3 : 2 }; }); r = await W.open(S, Q('h2', '', 0, 'for', 'cor'), 5); const all = +W.at.soccer.stats.gameBoxScore.teamBoxScores[0].statValues.find(x => x.label === 'cor').value; ok(T(r).v === all - 1 && rd() === 1, `4e the 2nd half's: ${J(T(r).v)} of ${all}, ${rd()} read`); ok(asked.every(x => x[2] === String(s.A) && x[3] === String(s.H) && x[4] === 'for'), `4e asked with ${J(asked[0])}`);
+      hook((st, sp, f, tid, oid, lens, part, cw, mn, g) => { if (g && g.gid) asked.push([st.key, sp, tid, oid, lens, part, cw]); /* (the live game's asks: the past games' come without its id, 1.84.70) */ return !f ? { v: null } : { v: part === 'full' ? 3 : 2 }; }); r = await W.open(S, Q('h2', '', 0, 'for', 'cor'), 5); const all = +W.at.soccer.stats.gameBoxScore.teamBoxScores[0].statValues.find(x => x.label === 'cor').value; ok(T(r).v === all - 1 && rd() === 1, `4e the 2nd half's: ${J(T(r).v)} of ${all}, ${rd()} read`); ok(asked.length && asked.every(x => x[2] === String(s.A) && x[3] === String(s.H) && x[4] === 'for'), `4e asked with ${J(asked[0])}`);
       hook(() => { throw new Error('x'); }); r = await W.open(S, Q('h2', '', 0, 'for', 'cor'), 3); ok(T(r).v === null, '4e it throws: not known');
-    } finally { delete globalThis.sxTmPart; } }
+    } finally { delete globalThis.sxTmPart; HOOKED = false; } }
   for (const [cwP, w] of [['i1', 'finished'], ['f5', 'in the 4th inning']]) { const W = await world(); if (!W.S.sxLfOf) { ok(false, '4f'); continue; } Object.assign(W.S.cur, { sport: 'mlb', key: 'mlb:5', watch: { id: 5, sport: 'mlb' }, liveBox: [], boxAt: clock.now, game: { id: 5, sport: 'mlb', status: 'inprogress', period: 4, periodName: 'T4', awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'AAA' }, homeTeam: { key: 'BBB' }, awayTeamScore: 1, homeTeamScore: 0, dateTime: new Date(clock.now - 36e5).toISOString() } }); const o = W.S.sxLfOf({ sp: 'mlb', sel: { k: 't', sp: 'mlb', id: '1', key: 'AAA' }, part: cwP }); ok(o && o.w === w, `4f baseball ${cwP}: ${J(o)}`); }
   await require('./_script').done;
   console.log(`v246_live_periods: ${n} checks, ${bad} wrong`); process.exit(bad ? 1 : 0);
