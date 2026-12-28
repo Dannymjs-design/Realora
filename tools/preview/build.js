@@ -227,6 +227,10 @@ V('sx-split-reb', 'sxsum', '🔍 (1.78.0) A side\'s rebounds, defensive and offe
 V('sx-split-yds', 'sxsum', '🔍 (1.78.0) A side\'s yards: passing and rushing.', true);
 V('sx-split-pts', 'sxsum', '🔍 (1.78.0) A scorer\'s points: twos, threes, free throws.', true);
 V('sx-split-tb', 'sxsum', '🔍 (1.78.0) A batter\'s total bases by the hit they came off.', true);
+V('sx-split-shots', 'sxsum', '🔍 (feedback batch, Dec 27 2026) A soccer side\'s shots in the 1st half, from the plays, each match held to its box.', true);
+V('sx-split-sog1', 'sxsum', '🔍 (feedback batch) A hockey side\'s shots on goal in the 1st period.', true);
+V('sx-split-first', 'sxsum', '🔍 (feedback batch) A soccer side, who scored first: yes or no a match.', true);
+V('sx-split-tb5', 'sxsum', '🔍 (feedback batch) A batter\'s total bases in the first five innings.', true);
 V('sx-split-tennis', 'sxsum', '🔍 (1.78.0) A match\'s total games: his and the other player\'s.', true);
 V('sx-when-h2h', 'sxa', '🔍 (1.78.0) The same against one opponent: this season\'s games and last\'s, each named by its day.', true);
 V('sx-part-h2h', 'sxa', '🔍 (1.78.0) A 1st quarter against one opponent, the whole games of two seasons behind it, one of last season\'s tapped.', true);
@@ -975,7 +979,7 @@ async function sxsumScenario(B, device) {
   const top = async sel => { await H.inRoot(S.page, (r, sel) => { const b = r.querySelector('.body'), e = sel && r.querySelector(sel); b.scrollTop = e ? e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop - 60 : 0; }, sel || ''); await H.sleep(300); };
   try {
     await S.open(G.nba, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S);
-    for (const [v, k, lens, st, win, pt] of [['nba', 'nba', 'game', 'tot', 'l10'], ['part', 'nba', 'game', 'tot', 'l10', 'q1'], ['reb', 'nba', 'for', 'reb', 'l10'], ['nhl', 'nhl', 'game', 'tot', 'l20'], ['soccer', 'soccer', 'game', 'tot', 'l20'], ['yds', 'nfl', 'for', 'yds', 'l10'], ['pts', 'pts', '', 'pts', 'l20'], ['tb', 'mlb', '', 'tb', 'l20'], ['tennis', 'tennis', 'game', 'tg', '']]) {
+    for (const [v, k, lens, st, win, pt] of [['nba', 'nba', 'game', 'tot', 'l10'], ['part', 'nba', 'game', 'tot', 'l10', 'q1'], ['reb', 'nba', 'for', 'reb', 'l10'], ['nhl', 'nhl', 'game', 'tot', 'l20'], ['soccer', 'soccer', 'game', 'tot', 'l20'], ['yds', 'nfl', 'for', 'yds', 'l10'], ['pts', 'pts', '', 'pts', 'l20'], ['tb', 'mlb', '', 'tb', 'l20'], ['tb5', 'mlb', '', 'tb', 'l20', 'f5'], ['shots', 'soccer', 'for', 'sh', 'l10', 'h1'], ['sog1', 'nhl', 'for', 'sog', 'l10', 'p1'], ['first', 'soccer', 'for', 'fst', 'l10'], ['tennis', 'tennis', 'game', 'tg', '']]) {
       if (!wanted(`sx-split-${v}`, device)) continue; await toSearch(S); await steady(); if (!(await pickName(S, new RegExp(who[k].n)))) console.log(`   (the sums: no recent lookup ${who[k].n})`); await H.sleep(300); await steady();
       if (lens) await go(`[data-act="sxScope"][data-v="${lens === 'against' ? 'allow' : lens === 'game' && !/^(?:win|mar|wrg|gto|gso|cs)$/.test(st) ? 'both' : 'own'}"]`); if (!(await H.has(S.page, `[data-act="sxStat"][data-v="${st}"]`))) await go('[data-act="sxStat"][data-v="more"],[data-act="sxTabs"]'); await go(`[data-act="sxStat"][data-v="${st}"]`); if (win) await go(`[data-act="sxWin"][data-v="${win}"]`);
       if (pt) { await H.inRoot(S.page, (r, k) => { const e = r.querySelector('select[data-sxf="part"]'); if (e) { e.value = k; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } }, pt); await H.sleep(300); await steady(); }

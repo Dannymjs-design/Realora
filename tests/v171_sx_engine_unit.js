@@ -162,7 +162,7 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     };
     const G = svv => ({ sv: svv, wl: 'W', sets: [[6, 4], [3, 6], [6, 2]], fin: 'T7', rs: [70, 68, 71, 69], rds: 3 });
     for (const [sp, rows] of Object.entries(ROWS)) {
-      const L = S.sxStats(sp, 'p'), missing = L.filter(s => !rows.some(r => S.sxValP(s, sp, G(r)) != null)).map(s => s.key);
+      const L = S.sxStats(sp, 'p'), missing = L.filter(s => s.key !== 'fsc' /* (feedback batch, Dec 27 2026: who had the game's first goal, touchdown or basket is in its plays alone: v247_periods_first_unit) */ && !rows.some(r => S.sxValP(s, sp, G(r)) != null)).map(s => s.key);
       const back = L.filter(s => { const m = S.sxStatOf(sp, 'p', s.mk); return !m || m.stat !== s.key || m.part !== 'full'; }).map(s => s.key);
       check(`1a ${sp}: every player pill reads a number from a made-up line, and its own words land back on it (${L.length} pills)`, L.length >= 4 && !missing.length && !back.length, { missing, back });
     }
@@ -196,10 +196,10 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     check('1f teams: rebounds For 45 / Against 40 / Game 85; football touchdowns from the players\' lines (3, the defence\'s none); the NHL\'s power-play goals 50% × 4 = 2; soccer\'s cards yellow + red',
       tv('nba', 'reb', 'for') === 45 && tv('nba', 'reb', 'against') === 40 && tv('nba', 'treb', 'game') === 85 && tv('nfl', 'td', 'for') === 3 && tv('nhl', 'ppg', 'for') === 2
       && tv('soccer', 'crd', 'for') === 2 && tv('soccer', 'tcrd', 'game') === 4, { reb: tv('nba', 'reb', 'for'), td: tv('nfl', 'td', 'for'), ppg: tv('nhl', 'ppg', 'for'), crd: tv('soccer', 'tcrd', 'game') });
-    check('1g each sport\'s parts: NBA / football quarters and halves, men\'s college halves, the NHL\'s periods, those with overtime, soccer\'s halves, baseball\'s 1st inning and F5, tennis\'s 1st set; a baseball player has none',
+    check('1g each sport\'s parts: NBA / football quarters and halves, men\'s college halves, the NHL\'s periods, those with overtime, soccer\'s halves, baseball\'s 1st inning and F5, tennis\'s 1st set; a baseball player the 1st inning and F5 of what the plays time, steals none',
       S.SX_PARTS.nba.map(x => x.key).join() === 'full,q1,h1,q2,q3,q4,h2,ot,g' && S.SX_PARTS.ncaam.map(x => x.key).join() === 'full,h1,h2,ot,g' && S.SX_PARTS.nhl.map(x => x.label).join() === 'Full,1P,2P,3P,OT,the game' /* (1.74.0: a shoot-out is no period — the owner: "having its own period isnt needed" — but a view of its own: v174_sx_so_unit) */
       && S.SX_PARTS.soccer.map(x => x.key).join() === 'full,h1,h2,g' /* (1.74.0: overtime where the sport has it, and 'g' — the game by the clock, a part only with a stretch on —: never a list's own option) */ && S.SX_PARTS.mlb.map(x => x.key).join() === 'full,i1,f5' && S.SX_PARTS.tennis[1].key === 's1'
-      && S.sxStats('mlb', 'p').every(s => !s.parts.length) && S.sxStats('mlb', 't', 'game').find(s => s.key === 'tot').parts.join() === 'i1,f5');
+      && S.sxStats('mlb', 'p').every(s => s.parts.join() === (s.key === 'sb' ? '' : 'i1,f5')) /* (feedback batch, Dec 27 2026: their innings, from the same plays "When it came in" goes by; none before) */ && S.sxStats('mlb', 't', 'game').find(s => s.key === 'tot').parts.join() === 'i1,f5');
     const so = (sp, k, mk) => JSON.stringify(S.sxStatOf(sp, k, mk));
     check('1h a deep link\'s words: "1st Quarter Points" → points 1Q, "Points 1H" → 1H, "1st Period Shots on Goal" → SOG 1P, "PRA" and "Pts + Reb + Ast" alike, "2nd Half Rebounds"',
       so('nba', 'p', '1st Quarter Points') === '{"stat":"pts","part":"q1"}' && so('nba', 'p', 'Points 1H') === '{"stat":"pts","part":"h1"}' && so('nhl', 'p', '1st Period Shots on Goal') === '{"stat":"sog","part":"p1"}'
