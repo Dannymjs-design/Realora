@@ -1,0 +1,14 @@
+process.env.TZ='America/New_York';
+const L=require('/tmp/claude-0/s/761331749780/scratchpad/fb/c/tests/_live_sum_world.js');
+const {sim,cut,world,run,squad,selP,G,LG,clock}=L;
+const mode=process.argv[2]||'tab', real=process.argv[3]!=='plain', key=process.argv[4]||'pts', sp=process.argv[5]||'nba', stepS=+(process.argv[6]||15), lim=+(process.argv[7]||240);
+(async()=>{const W=await world({}),S=W.S,s=sim(sp,{seed:3}),P=squad(sp).filter(p=>p.tid===s.A),p=P[1];
+ const lab={pts:'PTS'}[key];
+ const at=t=>{const c=cut(s,{per:1,left:LG[sp].len-t}); if(real&&LG[sp].f==='hoops') for(const b of c.stats.playerBoxScores){ const q=s.P.find(z=>z.id===b.playerId), on=q.j<5; const m=on?t/60:0; b.minutes=Math.floor(m);b.seconds=Math.floor((m%1)*60);b.started=on?1:0;b.onCourtAt=on?new Date(clock.now).toISOString():null; for(const v of b.statValues) if(v.label==='min') v.value=String(Math.floor(m)); } return c;};
+ const rec={v:4,id:String(s.id),sport:sp,label:'A @ H',kind:'pre',at:clock.now-3600e3,ver:'1.84.63',start:new Date(clock.T0).toISOString(),names:{a:[s.g.a.key,s.g.a.name],h:[s.g.h.key,s.g.h.name]},frac:1,fracRaw:1,live:null,pred:{betsV:99,om:1,projected_points:{away:112,home:115},winner:{team:s.g.h.key,win_probability:58},period_points:[],team_picks:[],team_stats:[],market_reads:[],player_props:[],player_projections:[]}}; rec.om={v:1};
+ if(mode==='tab') rec.pred.player_projections=[{player:p.n,team:s.g.a.key,stats:[{stat:'MIN',value:31},{stat:'PTS',value:17.6},{stat:'REB',value:4},{stat:'AST',value:4}]}];
+ if(mode==='prop') rec.pred.player_props=[{player:p.n,team:s.g.a.key,market:'Points',pick:'Over 16.5',projection:17.6,confidence:56,reason:''}];
+ const sel=selP(sp,p); console.log(p.n,p.pos,mode,real?'real-shaped':'plain');
+ const o=[]; W.at[sp]=at(0); W.screen(sp,{pre:rec}); S.cur.game.status='scheduled';S.cur.game.period=0; await W.open(sel,{stat:key,opp:null},12); let m=W.page().m; console.log('before',m.A&&m.A.k,m.A&&m.A.v,m.A&&m.A.by);
+ for(let t=0;t<=lim;t+=stepS){ W.at[sp]=at(t); W.screen(sp,{pre:rec}); await run(1000*stepS); W.screen(sp,{pre:rec}); m=W.page().m; const a=m.A||{}; o.push(`${t}:${a.k}/${a.by} ${a.v!=null?(+a.v).toFixed(1):a.why}(${m.tonight&&m.tonight.v})`);} console.log(o.join('  ')); process.exit(0);
+})();

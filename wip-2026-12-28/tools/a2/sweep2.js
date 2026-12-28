@@ -1,0 +1,13 @@
+const {lines,REG}=require('./sweep.js');
+function step(m,p,t,o){ // m {w,t,x}
+ const p0=m.p0??(m.p0=p), c=Math.min(o.c,p0*o.r), back=Math.max(o.b*c/o.c,c+.05);
+ const low=p<c; m.x=low?(m.x??t):null; const deep=p<Math.min(o.d,c);
+ if(m.w==='E'){ if(p>=back) m.w=p<o.w2?'W':'H'; }
+ else { const f=!m.w; if(low&&(t-m.x>=o.T||deep)) m.w='E'; else if(f) m.w=p<.5?'W':'H'; else if(m.w==='H'){ const u=p<o.w1; m.y=u?(m.y??t):null; if(u&&t-m.y>=o.Tw){m.w='W';m.y=null;} } else { const u=p>=o.w2; m.y=u?(m.y??t):null; if(u&&t-m.y>=o.Tw){m.w='H';m.y=null;} } }
+ return m.w; }
+function run(l,o){const m={};let ch=0,back=0,first=null,w=null;const occ={H:[0,0],W:[0,0],E:[0,0]};let nE=0;for(const [e,q,d] of l.S){if(d)break;const n=step(m,q,e,o);occ[n][0]++;occ[n][1]+=l.won;if(w&&n!==w){ch++;if(w==='E')back++;}if(n==='E'&&!first)first=[e,q];w=n;}return{first,back,ch,occ}}
+if(require.main===module)for(const s of['nba','nfl'])for(const lean of[1,0]){const L=lines(s,lean);console.log('\n'+s,lean?'leaning':'both',L.length);
+for(const o of [{c:.2,T:120,b:.4,d:0,r:9},{c:.2,T:120,b:.4,d:0,r:.5},{c:.2,T:120,b:.4,d:.08,r:.5},{c:.2,T:120,b:.35,d:.08,r:.5},{c:.2,T:180,b:.4,d:.08,r:.5},{c:.25,T:120,b:.45,d:.1,r:.5},{c:.15,T:120,b:.35,d:.06,r:.5}]) for(const [w1,w2,Tw] of [[.45,.55,60]]){Object.assign(o,{w1,w2,Tw});let n=0,r=0,back=0,ch=0,lost=0,left=[],E0=0;const O={H:[0,0],W:[0,0],E:[0,0]};const wrongLate=[];for(const l of L){const z=run(l,o);lost+=!l.won;if(z.first){n++;r+=!l.won;if(!l.won)left.push((REG[s]-z.first[0])/60);else wrongLate.push(z.back)}back+=z.back;ch+=z.ch;for(const k in O){O[k][0]+=z.occ[k][0];O[k][1]+=z.occ[k][1]}}left.sort((a,b)=>a-b);console.log(JSON.stringify(o),`exits ${n} right ${(100*r/n).toFixed(1)} caught ${(100*r/lost).toFixed(0)}% left ${left[left.length>>1]} back/exit ${(back/n).toFixed(2)} ch/line ${(ch/L.length).toFixed(2)} won: H ${(100*O.H[1]/O.H[0]).toFixed(0)} W ${(100*O.W[1]/O.W[0]).toFixed(0)} E ${(100*O.E[1]/O.E[0]).toFixed(1)} share ${['H','W','E'].map(k=>(100*O[k][0]/(O.H[0]+O.W[0]+O.E[0])).toFixed(0))}`)}}
+// plain rules
+for(const s of['nba','nfl']){const L=lines(s,0).filter(l=>l.sd==='o');for(const [nm,f] of [['behind the clock: has/share played under the line, from half-time on',(e,h,ln)=>e>=REG[s]/2&&h/(e/REG[s])<ln],['the same, from three quarters on',(e,h,ln)=>e>=REG[s]*.75&&h/(e/REG[s])<ln],['the first look under an even chance',null]]){let n=0,r=0,left=[];for(const l of L){const z=l.x.P.find(([e,p,h])=>f?f(e,h,l.x.line):p<.5);if(z){n++;r+=!l.won;if(!l.won)left.push((REG[s]-z[0])/60)}}left.sort((a,b)=>a-b);console.log(s,nm,n,(100*r/n).toFixed(1)+'%',left[left.length>>1])}}
+module.exports={run}
