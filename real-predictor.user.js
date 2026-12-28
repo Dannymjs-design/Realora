@@ -3500,6 +3500,22 @@
   const gfLive = () => { if (cur.sport !== 'golf' || !Array.isArray(cur.liveBox) || !cur.liveBox.length) return null;
     const m = gfMemoOf(cur.liveBox), per = cur.game?.period ?? null; if (!m.rows) m.rows = gfRowsOf(cur.liveBox); if (m.rows.length < GF_MIN) return null;
     if (!('rnd' in m) || m.per !== per) { m.rnd = gfRoundOf(m.rows, cur.game); m.per = per; } return { rows: m.rows, rnd: m.rnd, at: +cur.boxAt || 0 }; };
+  /* ---- feedback batch, Dec 27 2026: a card's golfer below the first twenty, whom Real's board leaves out: his own newest row (the read and the pace of 1.84.55's page).
+   *   While the tournament is on screen with the panel open on the reading: each card's golfer once, then one read every two minutes for all of them
+   *   (GF_OWN_N at most), the one read longest ago first, ten minutes apart between his rounds; at the final once each. Tab memory. */
+  const GF_OWN_MS = 120e3, GF_OWN_N = 6, gfOwn = { g: '', m: new Map(), at: 0, fly: false, t: 0 };
+  function gfOwnRow(name) {
+    const g = String(cur.game?.id ?? ''), k = normName(name); if (!g || !k) return null; if (gfOwn.g !== g) { gfOwn.g = g; gfOwn.m.clear(); } let e = gfOwn.m.get(k);
+    if (!e && gfOwn.m.size < GF_OWN_N) gfOwn.m.set(k, e = { id: null, at: 0, bad: 0, row: null, fin: 0 }); if (!e) return null; if (e.id == null) e.id = nxIdOf('golf', name); if (!gfOwn.t && !gfOwn.fly) gfOwn.t = setTimeout(gfOwnGo, 300); return e.row;
+  }
+  function gfOwnGo() {
+    clearTimeout(gfOwn.t); gfOwn.t = 0; const G = cur.game, now = Date.now(), on = !!G && isLive(G), later = ms => { gfOwn.t = setTimeout(gfOwnGo, ms); }; if (gfOwn.fly || cur.sport !== 'golf' || !G || String(G.id) !== gfOwn.g || !(on || playedOut(G))) return;
+    const due = e => (!e.at ? 0 : e.at + GF_OWN_MS * (on && !(e.row && e.row.thru > 0 && e.row.thru < 18) ? 5 : 1) * Math.min(4, 2 ** e.bad)), L = [...gfOwn.m.values()].filter(e => e.id != null && !e.fin && e.bad < 4).sort((a, b) => due(a) - due(b)), e = L[0]; if (!e) return;
+    const wait = Math.max(due(e), gfOwn.at + (e.at ? GF_OWN_MS : 2000)) - now; if (wait > 0) { later(wait); return; }
+    if (!view.open || view.settings || view.sx || (typeof document !== 'undefined' && document.hidden) || !canRead() || pausedFor() > 0 || patBusy('/players/#/sport/golf/seasonfeed', now)) { later(15e3); return; }
+    gfOwn.fly = true; gfOwn.at = e.at = now; const g = gfOwn.g; realGetRaw(`/players/${e.id}/sport/golf/seasonfeed?${G.season ? `season=${G.season}&` : ''}limit=1`, { noKeep: true })
+      .then(j => { const b = ((j && j.playerBoxScores) || []).find(x => x && String(x.gameId) === g), r = b ? gfRowsOf([b])[0] : null; if (!r) { e.bad++; return; } e.bad = 0; e.row = r; if (!on) e.fin = 1; if (gfOwn.g === g) renderBy(); }, () => { e.bad++; }).finally(() => { gfOwn.fly = false; gfOwnGo(); });
+  }
   /** Where the golfer of a card stands (props: its player; team cards: the golfer its words name) — one line, Real's leaderboard. */
   function gfCardHtml(t, isProp) {
     try {
@@ -3507,7 +3523,7 @@
       const B = gfLive(); if (!B) return '';
       const words = isProp ? `${t.market || ''} ${t.promoted ? t.alt_line || '' : `${t.pick || ''} ${t.line ?? ''}`}` : `${t.market || ''} ${(t.promoted ? t.alt_pick : t.pick) || ''}`;
       const h2 = isProp ? '' : gfH2h(t, B.rows, playedOut(cur.game)); if (h2) return `<div class="trk"><span class="dim">Real's leaderboard:</span> ${esc(h2)}</div>`; // (1.69.0 (g): a head-to-head names both)
-      const x = isProp ? gfFind(B.rows, t.player) : gfWho(`${t.market || ''} ${t.pick || ''}`, B.rows), s = gfStand(x, words, B.rows, B.rnd, playedOut(cur.game));
+      const x0 = isProp ? gfFind(B.rows, t.player) : gfWho(`${t.market || ''} ${t.pick || ''}`, B.rows), nm = x0 ? '' : String((isProp ? t.player : t.team) || '').trim(), x = x0 || (nm && !/^game$/i.test(nm) ? gfOwnRow(nm) : null); if (!x && nm && !/^game$/i.test(nm)) return `<div class="trk"><span class="dim">Real's leaderboard: not among the golfers it lists here</span></div>`; const s = gfStand(x, words, B.rows, B.rnd, playedOut(cur.game));
       return s ? `<div class="trk"><span class="dim">Real's leaderboard:</span> ${esc(s)}</div>` : '';
     } catch { return ''; }
   }
@@ -46951,6 +46967,8 @@ Answer with the JSON object described by the response format.`;
   }
   const nxDue = gap => { try { if (nxM.dirty && Date.now() - nxM.at > gap) nxSave(); } catch { /* the names as they were */ } };
   setInterval(() => { nxDue(NX_SAVE); }, 60000 + 17); try { window.addEventListener('pagehide', () => { nxDue(5000); }); document.addEventListener('visibilitychange', () => { if (document.hidden) nxDue(60e3); }); } catch { /* at the next turn */ }
+  /** The one of that whole name this browser knows in a sport → Real's id | null: none, or two of them. */
+  function nxIdOf(sp, name) { nxLoad(); const n = normName(name), L = n ? [...sxSeen.values()].filter(e => e.k === 'p' && e.sp === sp && normName(e.n) === n) : []; return L.length === 1 ? L[0].id : null; }
   /** The players and sides an answer of Real's names, whoever asked for it (realGetRaw's listener; nothing is asked here). */
   const NX_PATH = /^\/(?:games\/\d+\/sport\/(\w+)\/(?:stats|players)|teams\/\d+\/sport\/(\w+)\/(?:players|schedule|seasonfeed)|home\/(\w+)\/day\/next)(?:\?|$)/;
   function nxHear(path, b) {
