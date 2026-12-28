@@ -106,7 +106,34 @@ const V18442C = src => putBack(src, NOW18442C, 'part C');
  *  women's points now holding the home edge, the words men's college has for it. Numbers of the model's own again: the levels are taken out of the SCRIPT, here alone, and
  *  THAT is held against the older builds (an older copy, without them, comes back as it is). What they change, every request of ten sports: tests/v231_tier_unit.js. */
 const noTier = src => { const n = src.split('\n  const HOOPS_TIER = {').length - 1; if (n > 1) throw new Error(`_v1790.js: HOOPS_TIER ${n} times`); return src.replace(/\n  const HOOPS_TIER = \{.*\};\n/, '\n  const HOOPS_TIER = {};\n'); };
-const V18435 = src => V18435T([require('./_lead').noLead /* (1.84.59: an NBA game in play, tests/v234_lead_payload_unit.js) */, noTier, V18442A, V18442G, V18442B, V18442C].reduce((s, f) => f(s), src)); // (each part below or above: a const read when it is called)
+/* The words approved on Dec 28 2026 ("Should I ship wording changes 1 to 6?": yes): what has run high or low only past chance, one place to start the score, the averages and
+ *  widths of one game the same, three sentences that said it wrong, the model's praise of itself, "better on neutral terms". VWORDS(src) is this build with the old six in
+ *  it: VWORDSS the three sentences of READING_SYSTEM (in a prompt's text or in the script), NOWVW the briefing's and the stat page's, and the track record's three functions
+ *  as main had them (1.84.63, e5f88f3). An older copy, without any of them, comes back as it is. What the six change: tests/v250_told_words_unit.js. */
+const WS = [["in basketball and soccer it's a cross-check on the SCORING MODEL (how each side scores against opponents like tonight's); in every other sport, or with no SCORING MODEL in the briefing, start", "in basketball it's a cross-check on the SCORING MODEL (how each side scores against opponents like tonight's); in every other sport start"], // 2
+  ['For the total in basketball and soccer, the SCORING MODEL comes first', 'For the total in basketball, the SCORING MODEL comes first'],
+  ["checked on Real's games (before the tip its total is about as good as the season's plain averages; in-game it beats", "backtested on Real's games (before tip it's as accurate as the best pre-game numbers; in-game it beats"]]; // 5
+const NOWVW = [["(${d.model && !d.model.quiet ? 'a cross-check: projected_points start from SCORING MODEL' : 'start projected_points here, then adjust'})", '(start projected_points here, then adjust)'], // 2
+  ['const TYPICAL = TYPICAL_TOTAL[sport];', 'const TYPICAL = { nba: 228, wnba: 165, ncaam: 145, ncaaw: 135, nfl: 44, ncaaf: 53, nhl: 6, mlb: 8.8, ncaabb: 11, soccer: 2.7 }[sport];'], // 3
+  ["const SPREAD = HOOPS.has(sport) ? f1(learnedSd(sport, 'tot', 1) * totSpreadK(sport, 'tot', 1, false, null, true)) : {", 'const SPREAD = { nba: 18, wnba: 16, ncaam: 18, ncaaw: 18,'],
+  ['${moreW(avg(bw.map(r => r.st)) - avg(cl.map(r => r.st)))} each in a blowout; the bench plays ${moreW(avg(bw.map(r => r.bench)) - avg(cl.map(r => r.bench)))} minutes`', '${f1(avg(cl.map(r => r.st)) - avg(bw.map(r => r.st)))} fewer each in a blowout; the bench plays ${f1(avg(bw.map(r => r.bench)) - avg(cl.map(r => r.bench)))} more minutes`'], // 4
+  ['L.push(`${((a, b) => (a === b ? a : `between ${a} and ${b}`))(sxInV(F, F.band.lo), sxInV(F, F.band.hi))} in ${F.band.h}', 'L.push(`between ${sxInV(F, F.band.lo)} and ${sxInV(F, F.band.hi)} in ${F.band.h}'],
+  ["${F.opp.tot ? `have ${F.opp.allow ? 'allowed ' : ''}${F.opp.v} this season` : `${F.opp.allow ? 'allow' : 'make'} ${F.opp.v}`}: ${F.opp.w} on Real`", "${F.opp.allow ? 'allow' : 'make'} ${F.opp.v}: ${F.opp.w} on Real`"],
+  ["Never project the rest of a game from tonight's pace alone.`);", 'Never project the rest of a game from tonight\'s pace alone. (Backtested on ~120 recent NBA and college games from Real: before tip it missed by 11–18 points on average, as good as the best pre-game numbers; at halftime it missed by 8–13 where "on pace for" missed by 12–18.)`);'], // 5
+  ['if (a.length >= 5 && b.length >= 5) { const ma', 'if (a.length >= 2 && b.length >= 2) { const ma'], // 6
+  [' (${b.length}g)`); break; }', ' (${b.length}g) → ${tk(ma >= mb ? A : H)} about ${f1(Math.abs(ma - mb))} better on neutral terms`); break; }']];
+const fnAt = (src, name) => { const a = `\n  function ${name}(`, i = src.indexOf(a), j = src.indexOf('\n  }\n', i); if (i < 0 || j < 0 || src.indexOf(a, i + 1) >= 0) throw new Error(`_v1790.js: ${name} is not there once`); return [i, j + 5]; };
+const VWORDSS = t => WS.reduce((s, [a, b]) => (String(s).split(a).length === 2 ? s.replace(a, () => b) : s), String(t));
+let was463 = null;
+const VWORDS = src => {
+  const has = [...WS, ...NOWVW].map(([a]) => src.split(a).length - 1).concat(src.split('\n  function biasLines(').length - 1); if (!has.some(n => n)) return src;
+  if (has.some(n => n !== 1)) throw new Error(`_v1790.js: the six wordings are not each there once: ${has.join(', ')}`);
+  was463 ||= require('./_git').gitShow('e5f88f3'); if (!was463) throw new Error('_v1790.js: e5f88f3 (1.84.63 on main) is not in this checkout: git fetch --unshallow');
+  let s = VWORDSS(putBack(src, NOWVW, 'the six wordings'));
+  for (const f of ['projLines', 'tableLines', 'learnBlock']) { const [i, j] = fnAt(s, f), [p, q] = fnAt(was463, f); s = s.slice(0, i) + was463.slice(p, q) + s.slice(j); }
+  return s;
+};
+const V18435 = src => V18435T([VWORDS, require('./_lead').noLead /* (1.84.59: an NBA game in play, tests/v234_lead_payload_unit.js) */, noTier, V18442A, V18442G, V18442B, V18442C].reduce((s, f) => f(s), src)); // (each part below or above: a const read when it is called)
 /** The system prompt's put-back (item 4). */
 const V1790S = t => String(t).split(G_NEW).join(G_OLD);
 /** (the review's fix round, B-2) The review is handed the reading's JSON whole, the picks' own stamp in it: BETS_V, 9 since "4th Qtr" is the
@@ -260,4 +287,4 @@ const V18442B = src => {
   if (has.some(n => n !== 1)) throw new Error(`_v1790.js: the play-by-play's counts are not each there once: ${has.join(', ')}`);
   return NOW18442B.reduce((s, [a, b]) => s.replace(a, () => b), src);
 };
-module.exports = { noTier, V18435, V18435T, V18442A, V18442G, V18442B, V18442C, V18435S, T_RULE, BETS_RE, NUM, MASK, digits, maskLine, sameText, LIVE_RE, eq13, liveGate, V1790, V1790S, V1790U, items13, G_NEW, G_OLD, HR2_NEW, HR_PTS, HR_NOPTS, I1_RE, I3_PTS, I3_NOPTS };
+module.exports = { VWORDS, VWORDSS, noTier, V18435, V18435T, V18442A, V18442G, V18442B, V18442C, V18435S, T_RULE, BETS_RE, NUM, MASK, digits, maskLine, sameText, LIVE_RE, eq13, liveGate, V1790, V1790S, V1790U, items13, G_NEW, G_OLD, HR2_NEW, HR_PTS, HR_NOPTS, I1_RE, I3_PTS, I3_NOPTS };

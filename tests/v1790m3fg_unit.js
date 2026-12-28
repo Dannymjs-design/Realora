@@ -106,8 +106,9 @@ const say = r => (r ? `${r.done || (Number.isFinite(r.p) ? Math.round(100 * r.p)
   }
   store['learn:nba'] = { ...rec0('nba'), teamErr: { pre: { 'field goals': E(6, 11) }, live: {} } }; const N = S.getLearn('nba');
   check('5e (guard) basketball\'s record keeps its field goals', !!N.teamErr.pre['field goals'] && !('fgV' in N), N.teamErr);
-  store['learn:nfl'] = rec0('nfl'); const says = String(tryV(() => S.learnBlock('nfl')));
-  check('5f so the next reading isn\'t told a false "field goals" run-high — the other numbers of the line stand', /sacks/.test(says) && !/field goals/i.test(says), (says.match(/Team numbers[^\n]*/g) || []).join(' | '));
+  // (feedback batch, Dec 28 2026: a lean is told from 20 games on and past chance — tests/v250_told_words_unit.js —, so the same record twenty times as long)
+  { const r = rec0('nfl'); r.games = 120; for (const b of Object.values(r.teamErr)) for (const e of Object.values(b)) for (const k of ['n', 'sum', 'abs']) e[k] *= 20; store['learn:nfl'] = r; } const says = String(tryV(() => S.learnBlock('nfl')));
+  check('5f so the next reading isn\'t told a false "field goals" run-high — the other numbers of the line stand', /Your team_stats sacks before the game have run 1\.0 too high over 60 games/.test(says) && !/field goals/i.test(says), (says.match(/Your [^\n]*/g) || []).join(' | '));
   // the same zeros under field goals' own keys: the panel's own lines' record (L.gen.cal, L.gen.byKind) and the combos' links (L.sgp.link)
   const bnd = (n, won, sum) => ({ '80-84': { n, won, sum } }), lk = g => ({ g, n: 2 * g, sx: 0.4, sy: -3.1, sxx: 5, syy: 9, sxy: 1.5 });
   const full = () => ({ ...rec0(), kindSeeded: 1, shown: { n: 4, hit: 3 }, partErr: { pre: { Q1: { n: 3, tot: 1, totA: 4, mar: 2, marA: 5 } } }, readRec: { x: { n: 2, yes: 1, sum: 120 } },

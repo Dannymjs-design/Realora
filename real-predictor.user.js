@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.84.73
+// @version      1.84.74
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -6601,7 +6601,7 @@
             const cl = rows.filter(r => Math.abs(r.mar) <= CLOSE), bw = rows.filter(r => Math.abs(r.mar) >= BLOW);
             const q3 = q3Line(rows.filter(r => r.q != null).map(r => ({ min: r.st, q: r.q })), ', each');
             if (!cl.length && !bw.length && !q3) continue;
-            MS.push(`${tk(tid)} starters (last ${rows.length} read in full${guessed ? `; ${guessed === rows.length ? 'Real marks none' : `Real marks none in ${guessed}`} — the top five by minutes taken as the starters` : ''}): ${cl.length ? `${f1(avg(cl.map(r => r.st)))} min each in games within ${CLOSE} at the end (${few(cl.length)})` : `no game within ${CLOSE}`} · ${bw.length ? `${f1(avg(bw.map(r => r.st)))} in games decided by ${BLOW}+ (${few(bw.length)})` : `no game decided by ${BLOW}+`}${cl.length && bw.length ? ` — ${f1(avg(cl.map(r => r.st)) - avg(bw.map(r => r.st)))} fewer each in a blowout; the bench plays ${f1(avg(bw.map(r => r.bench)) - avg(cl.map(r => r.bench)))} more minutes` : ''}${q3}`);
+            MS.push(`${tk(tid)} starters (last ${rows.length} read in full${guessed ? `; ${guessed === rows.length ? 'Real marks none' : `Real marks none in ${guessed}`} — the top five by minutes taken as the starters` : ''}): ${cl.length ? `${f1(avg(cl.map(r => r.st)))} min each in games within ${CLOSE} at the end (${few(cl.length)})` : `no game within ${CLOSE}`} · ${bw.length ? `${f1(avg(bw.map(r => r.st)))} in games decided by ${BLOW}+ (${few(bw.length)})` : `no game decided by ${BLOW}+`}${cl.length && bw.length ? ` — ${moreW(avg(bw.map(r => r.st)) - avg(cl.map(r => r.st)))} each in a blowout; the bench plays ${moreW(avg(bw.map(r => r.bench)) - avg(cl.map(r => r.bench)))} minutes` : ''}${q3}`);
           }
           d.key.forEach((p, i) => {
             if (p.teamId == null) return;
@@ -11419,7 +11419,7 @@
           ML.push(`Right now (${Lv.ot ? 'overtime' : Math.round(Lv.f * 100) + '% of regulation played'}, ${tk(A)} ${Lv.sc[0]}-${Lv.sc[1]} ${tk(H)}): projected final ${tk(A)} ${f1(Lv.a)} – ${tk(H)} ${f1(Lv.h)}, total ${f1(Lv.T)}${Lv.otPts >= 0.3 ? ` (+${f1(Lv.otPts)} for the chance of overtime → ${f1(Lv.final)})` : ''} · typical miss ±${f1(Lv.sd)} → middle half ${band(Lv.final, Lv.sd)}`);
           if (!Lv.ot) ML.push(`  how: the score so far, plus the rest of the game mostly at the pre-game rate — tonight's pace gets ${Math.round(Lv.w * 100)}% weight, because it barely predicts the rest — with ${Math.round((1 - Lv.share) * 100)}% of a game's scoring still to come from this point (${Lv.shapeN ? `measured on ${Lv.shapeN} games on file` : 'even spread until games are on file'}) · points per minute tonight ${Lv.ppmNow.toFixed(2)} vs ${(P.T / mdl.reg).toFixed(2)} expected`);
         }
-        ML.push(`RULE: use this for projected_points unless something specific moves it — a key player out that the season numbers don't already reflect, a lineup change, a blowout's garbage time — and then move it by a measured amount and say why in key_factors. Never project the rest of a game from tonight's pace alone. (Backtested on ~120 recent NBA and college games from Real: before tip it missed by 11–18 points on average, as good as the best pre-game numbers; at halftime it missed by 8–13 where "on pace for" missed by 12–18.)`);
+        ML.push(`RULE: use this for projected_points unless something specific moves it — a key player out that the season numbers don't already reflect, a lineup change, a blowout's garbage time — and then move it by a measured amount and say why in key_factors. Never project the rest of a game from tonight's pace alone.`);
         L.push(`\n# SCORING MODEL (the script's own numbers from Real's results)\n` + ML.join('\n'));
       }
     }
@@ -11794,8 +11794,8 @@
         const fmt = rs => (rs.length ? `${rs.length}g ${f1(avgOf(rs.map(r => r.us)))}-${f1(avgOf(rs.map(r => r.them)))} (total ${f1(avgOf(rs.map(r => r.us + r.them)))})` : '—');
         const nAll = d.teamIds.map(tid => seasonAll(d, tid, game).length); // (1.84.45: S holds the newest 15 at most)
         const BL = d.teamIds.map((tid, i) => `${tk(tid)} — ${!S[i].last && nAll[i] > S[i].n ? `the last ${S[i].n} of its ${nAll[i]}` : S[i].n} finished game${S[i].n === 1 ? '' : 's'} on Real ${S[i].last ? `(${S[i].n - S[i].last} this season, ${S[i].last} from last season)` : 'this season'}: vs strong opponents ${fmt(S[i].by.strong)} · vs ${college ? 'average' : '.500-or-worse'} ${fmt(S[i].by.mid)}${college ? ` · vs smaller programs ${fmt(S[i].by.small)}` : ''} · all ${fmt(S[i].all)}`);
-        const TYPICAL = { nba: 228, wnba: 165, ncaam: 145, ncaaw: 135, nfl: 44, ncaaf: 53, nhl: 6, mlb: 8.8, ncaabb: 11, soccer: 2.7 }[sport];
-        const SPREAD = { nba: 18, wnba: 16, ncaam: 18, ncaaw: 18, nfl: 13, ncaaf: 16, nhl: 2.3, mlb: 4.3, ncaabb: 6, soccer: 1.6 }[sport];
+        const TYPICAL = TYPICAL_TOTAL[sport]; // (the panel's own, and basketball's width as SCORING MODEL says it: one game, one set of numbers)
+        const SPREAD = HOOPS.has(sport) ? f1(learnedSd(sport, 'tot', 1) * totSpreadK(sport, 'tot', 1, false, null, true)) : { nfl: 13, ncaaf: 16, nhl: 2.3, mlb: 4.3, ncaabb: 6, soccer: 1.6 }[sport];
         // each side's expected score: what it scores vs opponents like tonight's and what tonight's opponent allows vs teams like it,
         // weighted by how many games back each up, plus a little of its overall scoring and the sport's typical score (so one game can't swing it)
         const exp = d.teamIds.map((tid, i) => {
@@ -11811,7 +11811,7 @@
         // relative strength on a common measure: both sides' average margin vs the same kind of opponent
         for (const tier of ['strong', 'mid', 'small']) {
           const a = S[0].by[tier], b = S[1].by[tier];
-          if (a.length >= 2 && b.length >= 2) { const ma = avgOf(a.map(r => r.us - r.them)), mb = avgOf(b.map(r => r.us - r.them)); BL.push(`Common measure — margin vs ${tier === 'strong' ? 'strong opponents' : tier === 'mid' ? (college ? 'average opponents' : '.500-or-worse opponents') : 'smaller programs'}: ${tk(A)} ${ma >= 0 ? '+' : ''}${f1(ma)} a game (${a.length}g), ${tk(H)} ${mb >= 0 ? '+' : ''}${f1(mb)} (${b.length}g) → ${tk(ma >= mb ? A : H)} about ${f1(Math.abs(ma - mb))} better on neutral terms`); break; }
+          if (a.length >= 5 && b.length >= 5) { const ma = avgOf(a.map(r => r.us - r.them)), mb = avgOf(b.map(r => r.us - r.them)); BL.push(`Common measure — margin vs ${tier === 'strong' ? 'strong opponents' : tier === 'mid' ? (college ? 'average opponents' : '.500-or-worse opponents') : 'smaller programs'}: ${tk(A)} ${ma >= 0 ? '+' : ''}${f1(ma)} a game (${a.length}g), ${tk(H)} ${mb >= 0 ? '+' : ''}${f1(mb)} (${b.length}g)`); break; }
         }
         // (1.26) college: conference and non-conference games apart (both team objects' conference, from Real's season-feed rows — read for
         // teams, ids, scores and days only, never the rows' lines), and which kind tonight is
@@ -11831,7 +11831,7 @@
         } catch (e) { note('A reading section crashed', `SCORING BASELINE & DATA COVERAGE (conference rows): ${errLine(e)}`); }
         d.teamIds.forEach((tid, i) => { let so = null; try { so = seasonOf(d, i, game); } catch { so = null; } const nL = seasonListed(d, tid, game); if (S[i].n > 2 && SHORT_LIST(nL, so)) BL.push(`⚠ DATA COVERAGE: Real lists only ${nL} of ${tk(tid)}'s ${so.G} games this season — the results above stand on those${so.ppg && so.oppg ? `; its season on Real: ${f1(so.ppg)} scored and ${f1(so.oppg)} allowed a game` : ''}. Lean on its season numbers over the ${nL} listed, keep ranges wide, and flag it in risks.`); }); // (1.64.4)
         d.teamIds.forEach((tid, i) => { if (S[i].n <= 2) BL.push(`⚠ DATA COVERAGE: Real has only ${S[i].n} finished game${S[i].n === 1 ? '' : 's'} for ${tk(tid)} this season${college ? ' — usually a smaller program Real barely tracks' : ''}. Lean on the opponent's results vs similar teams and the typical total, keep ranges wide, and flag it in risks.`); });
-        L.push(`\n# SCORING BASELINE & DATA COVERAGE (start projected_points here, then adjust)\n` + BL.join('\n'));
+        L.push(`\n# SCORING BASELINE & DATA COVERAGE (${d.model && !d.model.quiet ? 'a cross-check: projected_points start from SCORING MODEL' : 'start projected_points here, then adjust'})\n` + BL.join('\n')); // (the words approved Dec 28 2026: one place to start the score)
         try { const TD = todayLines(d, sport); if (TD) L.push(TD); } catch (e) { note('A reading section crashed', `TODAY IN THIS COMPETITION: ${errLine(e)}`); }
       }
 
@@ -12885,11 +12885,11 @@ On purpose, you see NO odds, prices, betting lines or betting markets. Build you
   · Golf — RECENT FORM (each contender's last events: finishes, cuts, top-10s, a weighted average finish): with the ranking, the base for the winner, top-N and finishing positions. Also (1.59): SCORING SWINGS how far each contender's rounds swing and, where Real lists a putting number, his finish in his better and worse putting weeks — a streaky putter's top-N lines are less sure than his average says; FIELD SCORE SPREAD how far the places finished behind last year's winner, for score-to-par lines. Also (1.67.0 j): ROUND CONDITIONS the field's scoring by round on Real's leaderboard (the average round against par, the low and high, the share under par, the round being played so far, the cut and the places' scores now) — for a round's score lines and how far a score to par still moves; COURSE HISTORY each contender at this event last year (his finish, score to par and rounds, and his rounds there against his rounds in his last events) — one edition only: a lean for top-N and finishing positions, never the base. Also (1.69.0 g): KEY PLAYERS' finishes counted (top 5 / 10 / 20, inside 10.5 / 20.5 / 30.5, cuts, the median finish) and his score to par where he made the cut — for a finishing-position line; LAST YEAR AT THIS EVENT read both ways (the score each place took, how many finished at or under each score, each key golfer's usual finish at that place's score) — for a score-to-par line, if the course plays as it did.
   · In-game, the "TONIGHT so far" lines inside these sections (tonight's shots and xG, pitch mix and velocity, shot range, foul trouble, substitutions, serve numbers) are the live evidence: project the rest from each side's usual numbers adjusted by them, never from the scoreboard's pace alone.
 - Also: INJURIES / STATUS is the official word on who plays (its "got hurt during a recent game" list flags players to double-check); LINEUP INFO is the confirmed lineup when there is one; REAL POLLS are crowd sentiment, not evidence (see the crowd rule below); REST & SCHEDULE is fatigue and travel; golf's CURRENT LEADERBOARD and LAST YEAR AT THIS EVENT are the tournament so far and course history.
-- SCORING MODEL (basketball): the script's own projection, backtested on Real's games (before tip it's as accurate as the best pre-game numbers; in-game it beats "on pace for" by a wide margin). projected_points starts there. Move away from it only for something specific the season numbers don't already include (a key player out, a lineup change, a likely blowout's garbage time), by a measured amount, and say why in key_factors. In-game, NEVER project the rest from tonight's pace — the rest of a game follows the pre-game rate far more than the pace so far, and hot or cold shooting fades.
+- SCORING MODEL (basketball): the script's own projection, checked on Real's games (before the tip its total is about as good as the season's plain averages; in-game it beats "on pace for" by a wide margin). projected_points starts there. Move away from it only for something specific the season numbers don't already include (a key player out, a lineup change, a likely blowout's garbage time), by a measured amount, and say why in key_factors. In-game, NEVER project the rest from tonight's pace — the rest of a game follows the pre-game rate far more than the pace so far, and hot or cold shooting fades.
 - SCORING MODEL (soccer): the script's own goals model from Real's results and xG — each side's attack and defence against the league, home and away. projected_points starts there, pre-game and in-game. In-game it gives "expected from here" for each side: the pre-match rates for the time left, slowed for a side in front (two up: right down), nudged by the chances created — never by the goals themselves — and cut for a side a player down. NEVER project the rest of a match from how fast the goals have come: three goals in ten minutes is not a nine-goal game. When its luck check says the goals are ahead of the xG, the rest of the match is priced at the model's rate or below, not above.
-- MINUTE BY MINUTE: in-game, GAMES IN THE SAME SPOT is your base rate for who wins from here — how games that stood exactly like this one at this point actually finished (did the leader hold on, how much more scoring came). For the total in basketball, the SCORING MODEL comes first and this is a cross-check; in other sports start the final projection here, then adjust with LIVE PACE VS NORMAL (each team's usual finish from here) and IS IT SUSTAINABLE (hot or cold shooting and lopsided numbers usually even out; foul trouble matters). SCORING BY STRETCH shows when each team usually scores and fades (slow starts, strong closes, third-quarter runs) — use it pre-game too.
+- MINUTE BY MINUTE: in-game, GAMES IN THE SAME SPOT is your base rate for who wins from here — how games that stood exactly like this one at this point actually finished (did the leader hold on, how much more scoring came). For the total in basketball and soccer, the SCORING MODEL comes first and this is a cross-check; in other sports start the final projection here, then adjust with LIVE PACE VS NORMAL (each team's usual finish from here) and IS IT SUSTAINABLE (hot or cold shooting and lopsided numbers usually even out; foul trouble matters). SCORING BY STRETCH shows when each team usually scores and fades (slow starts, strong closes, third-quarter runs) — use it pre-game too.
 - Think critically: before finalizing, argue against your own reading — what would make the projected winner or total wrong? Put the strongest counter-case in risks and let it move your numbers.
-- SCORING BASELINE: in basketball it's a cross-check on the SCORING MODEL (how each side scores against opponents like tonight's); in every other sport start projected_points from its baseline (each side's scoring vs opponents like tonight's, and what the other side allows vs teams like this one), then adjust for injuries, pace, matchup and venue. If DATA COVERAGE flags a side, lean on the opponent's results vs similar teams and the typical total, keep ranges wide and say so in risks. A projected total far from the baseline needs a specific reason.
+- SCORING BASELINE: in basketball and soccer it's a cross-check on the SCORING MODEL (how each side scores against opponents like tonight's); in every other sport, or with no SCORING MODEL in the briefing, start projected_points from its baseline (each side's scoring vs opponents like tonight's, and what the other side allows vs teams like this one), then adjust for injuries, pace, matchup and venue. If DATA COVERAGE flags a side, lean on the opponent's results vs similar teams and the typical total, keep ranges wide and say so in risks. A projected total far from the baseline needs a specific reason.
 - PLAY BY PLAY: every play of each side's recent games — attempts of every kind by period, makes and misses (FG, 3PT, free-throw trips), turnovers forced and committed, scoring droughts, runs, last-4-minute scoring, points per minute and per shot, Real's play ratings and top plays. Use it for period/quarter numbers, who starts fast or closes, which side goes cold (droughts) and how volume (attempts, shots, rushes, passes) is spread through a game. In-game, TONIGHT shows the current drought and makes/misses by period.
 - LIVE SITUATION (in-game readings): who has the ball and where (down, distance, yards to the end zone), Real's situational insights (personnel on the field, run/pass rate by down, success rate), Real's live notices, clutch time, bonus and timeouts, injuries in this game, Real's scoring runs and hot hands. A player hurt in this game (and not back) adds little or nothing more — project him that way and price his props that way; a drive deep in the other half makes the next score likelier; a hot hand and a run matter for the next few minutes, not the whole game.
 - REAL RATINGS, RANGES & ATTEMPTS: each player's Real rating per game (average, how much it swings, trend, how he does after a below-par or a big game, what makes up the rating), each stat's low/avg/high and attempts. A player far below his norm last game usually bounces back toward it; set low/high in player_projections from his real range; volume props live and die on attempts.
@@ -17893,16 +17893,17 @@ Answer with the JSON object described by the response format.`;
    *  the reading; 📈 shows them sooner). */
   /** A signed number to a tenth ("+1.2", "-0.4"): a small negative is "+0.0", never "-0.0" (1.70.1 (w2) — 📈 and the lines the next reading is told). */
   const signed1 = v => (t => (t === '-0.0' ? '+0.0' : `${+v >= 0 ? '+' : ''}${t}`))((+v).toFixed(1));
+  /** "1.4 more" / "6.5 fewer": never a minus sign beside the word. */
+  const moreW = v => `${Math.abs(v).toFixed(1)} ${v > 0 ? 'more' : 'fewer'}`;
   function projLines(L, min = 30) {
     const sg = v => (t => (t === '-0.0' ? '+0.0' : `${v >= 0 ? '+' : ''}${t}`))(v.toFixed(1)), out = { pre: null, live: null }; // (1.70.1: a small negative mean is +0.0, never "-0.0")
     for (const [lv, max] of [['pre', 12], ['live', 6]]) {
       const top = Object.entries(L?.projErr?.[lv] || {}).filter(([, e]) => +e?.n >= min).sort((a, b) => b[1].n - a[1].n).slice(0, max);
       if (!top.length) continue;
       const r = projRange(L, lv), rng = r.n >= min ? pct(r.in, r.n) : null, games = +L.projErr?.games?.[lv] || 0;
-      const each = top.map(([k, e]) => `${k} ${sg(e.sum / e.n)} (miss by ${(e.abs / e.n).toFixed(1)}, n=${e.n})`).join(', ');
       out[lv] = {
-        text: lv === 'pre' ? `Player projections before the game, graded on Real's final box for every player (projected minus actual, + = too high): ${each}${rng != null ? ` — their low–high ranges caught ${rng}% (aim for 80%): ${pct(r.below, r.n)}% came in below the low, ${pct(r.above, r.n)}% above the high — ${rng < 72 ? 'widen them' : rng > 88 ? 'tighten them' : 'about right'}.` : '.'}`
-          : `Player projections in in-game readings (full-game numbers against Real's final box, + = too high): ${each}${rng != null ? ` — ranges caught ${rng}%` : ''}.`,
+        text: r.n < BIAS_RN ? '' : lv === 'pre' ? `Player projections before the game, graded on Real's final box for every player: their low–high ranges caught ${rng}% (aim for 80%): ${pct(r.below, r.n)}% came in below the low, ${pct(r.above, r.n)}% above the high — ${rng < 72 ? 'widen them' : rng > 88 ? 'tighten them' : 'about right'}.`
+          : `Player projections in in-game readings (full-game numbers against Real's final box): ranges caught ${rng}%.`, // (how far each stat ran: biasLines)
         short: `Player projections ${lv === 'pre' ? 'before the game' : 'in-game'} (every player, from Real's final box${games ? `, ${games} ${lv === 'pre' ? 'game' : 'reading'}${games > 1 ? 's' : ''}` : ''}): ` + top.slice(0, 8).map(([k, e]) => `${k} ${sg(e.sum / e.n)} (±${(e.abs / e.n).toFixed(1)}, ${e.n})`).join(' · ') + (rng != null ? ` · ranges caught ${rng}% (n=${r.n})` : ''),
         keys: new Set(top.map(([k]) => projBase(k))), shortKeys: new Set(top.slice(0, 8).map(([k]) => projBase(k))) };
     }
@@ -17931,7 +17932,7 @@ Answer with the JSON object described by the response format.`;
     const fgOld = letGoOf(g, sport);
     const nearNotes = []; // (1.54 review: the second learner's 'near' notes — written once, with the review's key)
     const rowKey = (it, isAlt, kind) => { const list = kind === 'team' ? saved?.pred?.team_picks : saved?.pred?.player_props; return `${isAlt ? 'alt' : 'main'}:${(list || []).indexOf(it)}:${kind === 'team' ? 'T' : 'P'}`; };
-    calibFade(L);
+    const was = biasMark(L); calibFade(L);
     const calSeen = new Set(); // (1.58: each band counts this reading once — bandOk)
     for (const p of g.picks || []) {
       if (!['win', 'loss', 'push'].includes(p.result)) continue;
@@ -18065,6 +18066,7 @@ Answer with the JSON object described by the response format.`;
       }
     }
     if (Array.isArray(g.playbook) && g.playbook.length && !(at != null && +at < (+L.playbookAt || 0))) { L.playbook = g.playbook.map(x => clip(x, 220)).filter(Boolean).slice(0, 12); L.playbookAt = +at || Date.now(); } // (an older review put back later never replaces a newer playbook)
+    biasTally(L, was);
     if (nearNotes.length) { try { l2Batch(sport, nearNotes, ck); } catch { /* the second learner's own */ } } // (1.54 review: once a review — its own counted list, whatever the first learner's write did)
     L.updatedAt = Date.now();
     if (dup) return { L, shown, saved: true, dup: true }; // counted already: nothing written
@@ -18097,25 +18099,54 @@ Answer with the JSON object described by the response format.`;
     const one = (m, name) => `${name} (${m.n}): ` + ([m.ww + m.wl ? `winner right ${m.ww} of ${m.ww + m.wl}` : '', m.tn ? `total missed by ${(m.tot / m.tn).toFixed(1)} on average` : '', m.sw + m.sl ? `picks shown ${m.sw}-${m.sl} (${pct(m.sw, m.sw + m.sl)}%)` : ''].filter(Boolean).join(', ') || 'nothing graded yet');
     return `${one(d, 'Deep pre-game readings')} · ${one(s, 'standard')}`;
   }
-  /** How the reading's three tables have done, as lines for the track record (text: for the next reading; short: for the 📈 panel). */
+  /* What has run high or low, told to the next reading only when it is more than luck (the words approved Dec 28 2026): from BIAS_G graded games on, past two standard
+     errors, and then the part to correct: miss × games / (games + BIAS_G). Games are counted, never rows: the readings a number was in (`g`, with `gn` rows in them, kept
+     by updateLearn; before that the fewest its rows can be), a game read again in play once; the rows of one game weigh as moving together (BIAS_R,
+     about the most two team-mates' same number does in SGP_PRIOR), so sixteen of them are worth five. */
+  const BIAS_G = 20, BIAS_R = 0.15, BIAS_RN = 100; // (BIAS_RN: the ranges a line about ranges needs)
+  const biasMaps = L => [['score', 'pre', L.partErr?.pre], ['score', 'live', L.partErr?.live], ['player', 'pre', L.projErr?.pre], ['player', 'live', L.projErr?.live], ['other', 'all', L.statErr], ['team', 'pre', L.teamErr?.pre], ['team', 'live', L.teamErr?.live], ['read', 'all', L.readRec], ['band', 'all', L.readBands]].map(([k, lv, by]) => [k, lv, Object.entries(by || {}).filter(([, e]) => e && +e.n > 0)]);
+  const biasMark = L => new Map(biasMaps(L).flatMap(([, , es]) => es.map(([, e]) => [e, +e.n])));
+  function biasTally(L, was) { for (const [, , es] of biasMaps(L)) for (const [, e] of es) { const d = +e.n - (was.get(e) || 0); if (d > 0) { e.g = (+e.g || 0) + 1; e.gn = (+e.gn || 0) + d; } } }
+  /** The lines: one a number that ran high or low, or the one sentence that none did. pl: projLines' (a stat the script grades itself isn't told again from the reviews' samples). */
+  function biasLines(L, pl) {
+    const out = [], ids = { pre: [0, new Set()], live: [0, new Set()], all: [0, new Set()] };
+    for (const k of Object.keys(L.counted || {})) { const m = /^pred:([^|]+?)(:live2?|:half)?\|/.exec(k); if (m) for (const x of [ids[m[2] ? 'live' : 'pre'], ids.all]) { x[0]++; x[1].add(m[1]); } }
+    const once = lv => (lv !== 'pre' && ids[lv][0] ? ids[lv][1].size / ids[lv][0] : 1);
+    const say = (name, miss, sd, n, reads, lv, pts = '') => {
+      const G = reads * once(lv), k = Math.max(1, n / reads), se = sd / Math.sqrt((G * k) / (1 + (k - 1) * BIAS_R)), a = Math.abs(miss), c = (a * G) / (G + BIAS_G);
+      if (!(G >= BIAS_G - 1e-6) || !(a > 2 * se) || c < (pts ? 0.5 : 0.05)) return;
+      const by = v => (pts || v >= 3 ? String(Math.round(v)) : v.toFixed(1)) + pts;
+      out.push(`Your ${name} have run ${pts ? by(a) : a.toFixed(1)} too ${miss > 0 ? 'high' : 'low'} over ${Math.floor(G + 1e-6)} games${out.length ? '' : ', more than chance gives'}: ${miss > 0 ? `take about ${by(c)} off` : `add about ${by(c)}`}.`);
+    };
+    const s = L.score?.pre, sdOf = (sq, b, n) => Math.sqrt(Math.max(0, sq / n - (b / n) ** 2) * (n / Math.max(1, n - 1)));
+    if (s?.n > 0) for (const [name, b, sq] of [['totals', s.totB, s.tot], ['margins for the home side', s.marB, s.mar]]) say(`${name} before the game`, b / s.n, sdOf(sq, b, s.n), s.n, s.n, 'pre');
+    for (const [kd, lv, es] of biasMaps(L)) {
+      const R = Math.max(1, +(kd === 'player' ? L.projErr?.games?.[lv] : lv === 'all' ? L.games : L.gamesBy?.[lv] ?? L.games) || 0), most = Math.max(kd === 'team' ? 2 : 1, Math.max(0, ...es.map(([, e]) => +e.n)) / R), at = lv === 'live' ? ' in in-game readings' : kd === 'player' || lv === 'all' ? '' : ' before the game';
+      for (const [k, e] of es.sort((x, y) => (kd === 'score' ? x[0].localeCompare(y[0], 'en', { numeric: true }) : y[1].n - x[1].n))) {
+        const n = +e.n, reads = Math.min(R, e.g > 0 && e.gn > 0 ? (n * e.g) / e.gn : n / most);
+        if (kd === 'score') { say(`${k} totals${at}`, e.tot / n, (1.25 * e.totA) / n, n, reads, lv); say(`${k} margins for the home side${at}`, e.mar / n, (1.25 * e.marA) / n, n, reads, lv); }
+        else if (kd === 'read' || kd === 'band') { const p = e.sum / n / 100, y = e.yes / n; say(kd === 'read' ? `"${k}" yes/no chances` : `yes/no chances of ${k}%`, 100 * (p - y), 100 * Math.sqrt(Math.max(p * (1 - p), y * (1 - y))), n, reads, lv, ' points'); }
+        else if (kd !== 'other' || !pl?.pre?.keys.has(projBase(k))) say(`${kd === 'team' ? 'team_stats ' : ''}${k}${at}`, e.sum / n, (1.25 * e.abs) / n, n, reads, lv);
+      }
+    }
+    return out.length ? out : ['None of your numbers has run high or low by more than chance would give. Correct nothing for it.'];
+  }
+  /** How the reading's three tables have done, as lines for the track record (text: for the next reading, the ranges alone — what ran high or low is biasLines' —; short: for the 📈 panel). */
   function tableLines(L) {
     const out = [], sg = v => (t => (t === '-0.0' ? '+0.0' : `${v >= 0 ? '+' : ''}${t}`))(v.toFixed(1)), byN = (x, y) => y[1].n - x[1].n; // (1.70.1: a small negative mean is +0.0, never "-0.0")
     for (const [lv, when] of [['pre', 'before the game'], ['live', 'in-game']]) {
       const pe = Object.entries(L.partErr?.[lv] || {}).filter(([, e]) => e.n >= 3).sort((x, y) => x[0].localeCompare(y[0], 'en', { numeric: true }));
-      if (pe.length) out.push({ text: `Score by part, ${when}${lv === 'live' ? ' (parts that hadn\'t started)' : ''} — your period_points, projected minus actual (+ = too high): ` + pe.map(([k, e]) => `${k} total ${sg(e.tot / e.n)}, home margin ${sg(e.mar / e.n)} (typical total miss ${(e.totA / e.n).toFixed(1)}, n=${e.n})`).join('; '),
-        short: `Score by part ${when}: ` + pe.map(([k, e]) => `${k} total ${sg(e.tot / e.n)} (miss ±${(e.totA / e.n).toFixed(1)}, ${e.n})`).join(' · ') });
+      if (pe.length) out.push({ short: `Score by part ${when}: ` + pe.map(([k, e]) => `${k} total ${sg(e.tot / e.n)} (miss ±${(e.totA / e.n).toFixed(1)}, ${e.n})`).join(' · ') });
       const all = Object.entries(L.teamErr?.[lv] || {}), te = all.filter(([, e]) => e.n >= 4).sort(byN).slice(0, 14);
       if (te.length) {
         const rn = all.reduce((n, [, e]) => n + (e.rn || 0), 0), rin = all.reduce((n, [, e]) => n + (e.in || 0), 0), rng = rn >= 10 ? pct(rin, rn) : null;
-        out.push({ text: `Team numbers, ${when} — your team_stats, projected minus actual per team (+ = too high): ` + te.map(([k, e]) => `${k} ${sg(e.sum / e.n)} (miss by ${(e.abs / e.n).toFixed(1)}, n=${e.n})`).join(', ') + (rng != null ? `. Their low–high ranges caught ${rng}% (aim for 80%) — ${rng < 72 ? 'widen them' : rng > 88 ? 'tighten them' : 'about right'}.` : ''),
+        out.push({ text: rn < BIAS_RN ? '' : `Team numbers, ${when} — your team_stats: their low–high ranges caught ${rng}% (aim for 80%) — ${rng < 72 ? 'widen them' : rng > 88 ? 'tighten them' : 'about right'}.`,
           short: `Team numbers ${when}: ` + te.slice(0, 10).map(([k, e]) => `${k} ${sg(e.sum / e.n)} (${e.n})`).join(' · ') + (rng != null ? ` · ranges caught ${rng}%` : '') });
       }
     }
     const rr = Object.entries(L.readRec || {}).filter(([, e]) => e.n >= 5).sort(byN).slice(0, 12), rb = READ_BANDS.filter(b => L.readBands?.[b]?.n >= 8);
-    if (rr.length) out.push({ text: 'Yes/no chances — your market_reads, what you said on average → how often it happened: ' + rr.map(([k, e]) => `${k} ${Math.round(e.sum / e.n)}% → ${pct(e.yes, e.n)}% (n=${e.n})`).join('; '),
-      short: 'Yes / no chances, said → happened: ' + rr.slice(0, 8).map(([k, e]) => `${k} ${Math.round(e.sum / e.n)}% → ${pct(e.yes, e.n)}% (${e.n})`).join(' · ') });
-    if (rb.length) out.push({ text: 'Yes/no chances by how sure you were: ' + rb.map(b => `said ${b}% → happened ${pct(L.readBands[b].yes, L.readBands[b].n)}% (n=${L.readBands[b].n})`).join('; '),
-      short: 'Yes / no chances by band: ' + rb.map(b => `${b}% → ${pct(L.readBands[b].yes, L.readBands[b].n)}% (${L.readBands[b].n})`).join(' · ') });
+    if (rr.length) out.push({ short: 'Yes / no chances, said → happened: ' + rr.slice(0, 8).map(([k, e]) => `${k} ${Math.round(e.sum / e.n)}% → ${pct(e.yes, e.n)}% (${e.n})`).join(' · ') });
+    if (rb.length) out.push({ short: 'Yes / no chances by band: ' + rb.map(b => `${b}% → ${pct(L.readBands[b].yes, L.readBands[b].n)}% (${L.readBands[b].n})`).join(' · ') });
     return out;
   }
   /** The words that name this game's sides (keys, cities, nicknames, players' names) — a heading or a reading's name made generic with
@@ -18247,23 +18278,17 @@ Answer with the JSON object described by the response format.`;
     { const cl = crowdLine(L); if (cl) out.push(`Real's crowd on its polls (graded games — the side the crowd backed): ${cl}. A lopsided crowd is no lock: answer polls from your own numbers, never the crowd's.`); }
     const bands = CAL_BANDS.filter(b => L.calib[b]?.n >= 1);
     const auto = settings.learn ? bands.filter(b => bandOk(L.calib[b])) : [];
-    const cal = bands.filter(b => !auto.includes(b)).map(b => `rated ${b}% → hit ${pct(L.calib[b].hit, L.calib[b].n)}% (n=${Math.round(L.calib[b].n)})`);
-    if (cal.length) out.push('Calibration: ' + cal.join('; '));
     if (auto.length) out.push(`Confidence bands ${auto.join(', ')}%: the panel corrects these automatically from your graded results — give your honest, uncorrected probability and don't shade it yourself.`);
     const pl = projLines(L); // 1.28: every player's projection graded by the script on Real's final box — the review's sample below only for the stats it doesn't cover yet
-    if (pl.pre) out.push(pl.pre.text);
-    if (pl.live) out.push(pl.live.text);
-    const bias = Object.entries(L.statErr).filter(([k, e]) => e.n >= 3 && !pl.pre?.keys.has(projBase(k))).sort((a, b) => b[1].n - a[1].n).slice(0, 12) // (a stat the script's line names is left out — by its name, whatever its role)
-      .map(([k, e]) => `${k} ${signed1(e.sum / e.n)} avg (miss by ${(e.abs / e.n).toFixed(1)}, n=${e.n})`); // (1.70.1 (w2) review: never "-0.0")
-    if (bias.length) out.push((pl.pre ? 'Projection bias for the other stats (the reviews\' samples; projected minus actual; + means you project too high): ' : 'Projection bias (projected minus actual; + means you project too high): ') + bias.join(', '));
+    out.push(...biasLines(L, pl));
+    if (pl.pre?.text) out.push(pl.pre.text);
+    if (pl.live?.text) out.push(pl.live.text);
     if (L.shown?.w + L.shown?.l) out.push(`Picks the panel showed (main lines at the bar, and safer lines standing in for coin flips): ${L.shown.w}-${L.shown.l} (${pct(L.shown.w, L.shown.w + L.shown.l)}%)`);
     const mxp = L.mix?.pre;
     if (mxp?.n >= 3 && !mixQuiet(sport) /* (1.70.5 review, models 1: never a quiet sport's) */) out.push(`Totals, your reading vs the script's scoring model (pre-game, n=${mxp.n}): typical miss ±${Math.sqrt(mxp.c / mxp.n).toFixed(1)} vs ±${Math.sqrt(mxp.m / mxp.n).toFixed(1)} — the shown total now leans ${Math.round(100 * modelWeight(sport, false))}% on the model.`);
-    const sp = L.score?.pre;
-    if (sp?.n >= 3) out.push(`Pre-game score projections (n=${sp.n}): total off by ${signed1(sp.totB / sp.n)} on average (+ = too high), typical total miss ±${Math.sqrt(sp.tot / sp.n).toFixed(1)}; home margin off by ${signed1(sp.marB / sp.n)} (+ = home rated too high), typical margin miss ±${Math.sqrt(sp.mar / sp.n).toFixed(1)}.`);
     const rg = L.range;
-    if (rg?.n >= 10 && !(projRange(L, 'pre').n >= 30 && pl.pre)) { /* (the reviews' sample of the ranges — not once the script's own check is quoted above) */ const c = pct(rg.in, rg.n); out.push(`Your low–high stat ranges caught ${c}% of actual values (aim for 80%): ${pct(rg.below, rg.n)}% came in below the low, ${pct(rg.above, rg.n)}% above the high — ${c < 72 ? 'widen them' : c > 88 ? 'tighten them' : 'about right'}.`); }
-    out.push(...tableLines(L).map(x => x.text));
+    if (rg?.n >= BIAS_RN && !(projRange(L, 'pre').n >= BIAS_RN && pl.pre)) { /* (the reviews' sample of the ranges — not once the script's own check is quoted above) */ const c = pct(rg.in, rg.n); out.push(`Your low–high stat ranges caught ${c}% of actual values (aim for 80%): ${pct(rg.below, rg.n)}% came in below the low, ${pct(rg.above, rg.n)}% above the high — ${c < 72 ? 'widen them' : c > 88 ? 'tighten them' : 'about right'}.`); }
+    out.push(...tableLines(L).map(x => x.text).filter(Boolean));
     if (L.risk.misses) out.push(`Your misses: ${pct(L.risk.yes, L.risk.misses)}% had the cause flagged in your risks, ${pct(L.risk.partly, L.risk.misses)}% partly, ${pct(L.risk.no, L.risk.misses)}% not at all — when a risk is real, let it move the confidence.`);
     const fx = fixTop(L);
     if (fx?.warned.length) out.push(`Readings that would have warned of your misses (from the reviews of ${fx.misses} missed picks) — weigh these more: ${fx.warned.map(([k, e]) => `${k} ×${e.n}`).join(', ')}.`);
@@ -56385,9 +56410,9 @@ Answer with the JSON object described by the response format.`;
     const w = [['l5', 5], ['l10', 10], ['l20', 20], ['szn', 0], ['all', 0]].map(([k, n]) => [W[k], n && +(W[k] || {}).n === n ? `last ${n}` : n ? '' : k === 'szn' && !F.at ? (F.sea === 'last' ? F.ls || 'last season' : 'this season') : F.sea === 'both' ? (F.ls && F.ls !== 'last season' ? `this season and ${F.ls}` : 'this season and last') : 'in all', k]).filter(([r, n, k]) => r && n && +r.n && !seen.has(+r.n) && (k !== 'l20' || F.w === r || F.n > 25) && seen.add(+r.n)); // (five games of five are the season's: said once; the last 20 of 22 too, but where the page shows them)
     const of = k => (F.old && /^l\d/.test(k) && F.old(+k.slice(1)) ? ` (${F.old(+k.slice(1))} from ${F.ls})` : ''); /* (1.84.35: the facts say the seasons they come from) */
     if (F.kind !== 'bin') L.push(`averages ${w.map(([r, n, k]) => `${av(r.avg)} over ${/^l\d/.test(k) ? `the ${n}${of(k)}` : `${r.n} games ${n}`}`).join(', ')}`); if (F.line != null) L.push(`${F.kind === 'bin' ? '' : 'against the line: '}${w.map(([r, n, k]) => (/^l\d/.test(k) ? `${n} ${sxInRec(F, r)}` : `${r.n} games ${sxInRec(F, r)}`)).join('; ')}`);
-    if (F.h) L.push(`against ${F.oppK || 'this opponent'} ${F.kind === 'bin' ? sxInRec(F, F.h) : `${av(F.h.avg)} on average in ${F.h.n} ${sxGm(F.me.sp, F.h.n)}${F.line != null ? ` (${sxInRec(F, F.h)})` : ''}`}`); if (F.band) L.push(`between ${sxInV(F, F.band.lo)} and ${sxInV(F, F.band.hi)} in ${F.band.h} of the last ${F.band.n}`);
+    if (F.h) L.push(`against ${F.oppK || 'this opponent'} ${F.kind === 'bin' ? sxInRec(F, F.h) : `${av(F.h.avg)} on average in ${F.h.n} ${sxGm(F.me.sp, F.h.n)}${F.line != null ? ` (${sxInRec(F, F.h)})` : ''}`}`); if (F.band) L.push(`${((a, b) => (a === b ? a : `between ${a} and ${b}`))(sxInV(F, F.band.lo), sxInV(F, F.band.hi))} in ${F.band.h} of the last ${F.band.n}`);
     if (F.per && F.per.length) L.push(`usual by part: ${F.per.map(([w, v]) => `${w} ${av(v)}`).join(', ')}`); if (F.cwl && F.cwl.length) L.push(`usual by the clock there: ${F.cwl.map(([w, v]) => `${w} ${av(v)}`).join(', ')}`);
-    if (F.rm) L.push(`${F.rm.n}`); for (const x of F.out) if (x.g) L.push(`without ${x.nm} ${F.kind === 'bin' ? '' : `${av(x.g.avg)} on average `}in ${x.g.n} games`); if (F.opp) L.push(`${F.oppK || 'the opponent'} ${F.opp.allow ? 'allow' : 'make'} ${F.opp.v}: ${F.opp.w} on Real`); return L.join(' · ');
+    if (F.rm) L.push(`${F.rm.n}`); for (const x of F.out) if (x.g) L.push(`without ${x.nm} ${F.kind === 'bin' ? '' : `${av(x.g.avg)} on average `}in ${x.g.n} games`); if (F.opp) L.push(`${F.oppK || 'the opponent'} ${F.opp.tot ? `have ${F.opp.allow ? 'allowed ' : ''}${F.opp.v} this season` : `${F.opp.allow ? 'allow' : 'make'} ${F.opp.v}`}: ${F.opp.w} on Real`); return L.join(' · ');
   }
   function sxInTop(m, hd, rows) {
     const L = [], F = rows[0], x = F && F.min, z = F && F.out.find(y => y.g && y.g.min != null), lg = SX_SPN[m.sp] || m.sp; L.push(m.k === 't' ? `Side: ${hd.who} (${lg}), its own numbers` : `Player: ${hd.n || hd.who}${m.card && m.card.team && m.card.team.key ? `, ${m.card.team.key}` : ''} (${lg})`); if (hd.opp) L.push(`${hd.live ? 'Playing now' : 'Next game'}: against ${hd.opp}`);
