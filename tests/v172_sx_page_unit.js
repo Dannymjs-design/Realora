@@ -51,7 +51,7 @@ const SEL = { k: 'p', sp: 'nba', id: 101, n: 'Isaac Jansen', key: 'LKP', tid: 90
 Object.assign(S.cur, { game: GAME, sport: 'nba', key: 'nba:77', data: null, phase: 'done', preds: {} });
 Object.assign(S.view, { open: true, tab: 'props', which: 'pre', sx: null });
 S.setUi(mkUi()); S.setRender(() => {});
-const read = () => { const m = S.sxModel(), h = S.sxDetailHtml(m), r = k => (h.split(/<div data-sxp="/).find(x => x.startsWith(`${k}">`)) || '').slice(k.length + 2).replace(/<\/div>$/, ''); return { m, h, t: txt(h), q: S.view.sx, r, w: k => txt(r(k)) }; };
+const read = () => { const m = S.sxModel(), h = S.sxDetailHtml(m), r = K => (K === 'ch' ? ['ch', 'cp'] : [K]).map(k => (h.split(/<div data-sxp="/).find(x => x.startsWith(`${k}">`)) || '').slice(k.length + 2).replace(/<\/div>$/, '')).join('') /* (feedback batch, Dec 27 2026: the chart's caption is a part of its own, `cp`, after the supporting stats) */; return { m, h, t: txt(h), q: S.view.sx, r, w: k => txt(r(k)) }; };
 /** The page on q over the blank state, eng over the stand-ins. */
 function page(q = {}, eng = {}) { if (S.sxSeaMem) S.sxSeaMem.clear(); /* (1.84.35: a season tapped, the same) */ if (S.sxTyped) S.sxTyped.clear(); /* (1.74.0, #28: a line typed is kept for the tab — each page here starts with none) */ if (S.sxNbM) S.sxNbM.clear(); /* (1.84.20: a player's numbers of a moment are made once: another stand-in engine is another moment) */ S.setEng({ ...BASE, ...eng }); ASK = []; S.view.sx = { ...S.sxBlank(), mode: (q.sel || SEL).k, sel: SEL, stat: 'pts', back: {}, ...q }; return read(); }
 const tap = (a, v, o = {}) => { S.sxAct(a, { dataset: { v, ...o } }); return read(); }, pick = (k, v) => { S.sxSel(k, v); return read(); };

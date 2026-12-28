@@ -57,7 +57,7 @@ function page(q = {}, games, eng = {}) {
   if (games) GS = games; S.setEng({ ...BASE, ...eng });
   S.view.sx = { ...S.sxBlank(), mode: (q.sel || SEL).k, sel: SEL, stat: 'pts', back: {}, ...q };
   const m = S.sxModel(), h = S.sxDetailHtml(m);
-  return { m, h, t: txt(h), r: k => (h.split(/<div data-sxp="/).find(x => x.startsWith(`${k}">`)) || '').slice(k.length + 2) };
+  return { m, h, t: txt(h), r: K => (K === 'ch' ? ['ch', 'cp'] : [K]).map(k => (h.split(/<div data-sxp="/).find(x => x.startsWith(`${k}">`)) || '').slice(k.length + 2)).join('') /* (feedback batch, Dec 27 2026: the chart's caption is a part of its own, `cp`, after the supporting stats) */ };
 }
 const tile = (h, v) => { const m = new RegExp(`<button[^>]*data-v="${v}"[^>]*><i>([^<]*)</i><b(?: class="([^"]*)")?>([^<]*)</b>(?:<small>([^<]*)</small>)?`).exec(h); return m ? { lab: m[1], cls: m[2] || '', big: m[3], small: m[4] || '' } : null; }; // (1.74.0: under 5 decided the count alone, no per cent under it)
 // (1.71.3: a split's cell is a row — "Season", its average, its record, its rate as a bar —, named in plain case)
@@ -257,7 +257,7 @@ const seq = (n, f, o) => Array.from({ length: n }, (_, i) => G(i, f(i), typeof o
     let v = 16; const st = S.cur.game.status, NX = { txt: 'LKP vs RIV · Mon 10:52 PM', gid: 77, oppTid: 901, cur: 1 }, P1 = '/players/101/sport/nba/seasonfeed?season=2025';
     GS = seq(22, i => 20 + i % 9); S.setEng({ ...BASE, sxTonight: () => (v == null ? null : { v, home: true, opp: 'RIV' }), sxEnt: s => ({ st: 'ok', card: { n: s.n, key: s.key, team: { id: 902, key: 'LKP' }, pos: '', next: NX } }), sxSeries: () => ({ st: 'ok', games: GS, busy: 0, cap: 0, note: '', use: new Set([P1]) }) });
     S.view.sx = { ...S.sxBlank(), mode: 'p', sel: SEL, stat: 'pts', line: 24.5, back: {} }; S.errSet(P1, Date.now());
-    const els = ['hd', 'pj', 'ch', 'ex'].map(k => ({ dataset: { sxp: k }, innerHTML: '' })), bx = { querySelector: () => null, querySelectorAll: s => (s === '[data-sxp]' ? els : []), contains: () => false }, u = mkUi(); let on = false; u.body.querySelector = () => (on ? bx : null); S.setUi(u);
+    const els = ['hd', 'pj', 'cp' /* (feedback batch, Dec 27 2026: "Try again" stands in the caption's own part) */, 'ex'].map(k => ({ dataset: { sxp: k }, innerHTML: '' })), bx = { querySelector: () => null, querySelectorAll: s => (s === '[data-sxp]' ? els : []), contains: () => false }, u = mkUi(); let on = false; u.body.querySelector = () => (on ? bx : null); S.setUi(u);
     S.sxDraw(0); on = true; v = 20; S.errOld(P1); S.sxDraw(0); const h1 = els[0].innerHTML, a1 = /sxAgain/.test(els[2].innerHTML);
     S.cur.game.status = 'final'; v = null; S.sxDraw(0); const h2 = els[0].innerHTML; S.cur.game.status = st; S.errClear(); S.setUi(mkUi());
     return [/LKP vs RIV · live now/.test(txt(h1)) /* (1.73.0: the opponent is a link) */ && a1 && !/live now|10:52/.test(h2) && h2.length > 20, `${txt(h1)} | ${a1} | ${txt(h2)}`]; });
