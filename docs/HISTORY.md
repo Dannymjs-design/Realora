@@ -4163,6 +4163,7 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
   - A match Real lists too is left out, and a page of it that is open leads to Real's game ("since real doesn't have these games (at least not yet) wer won't have to worry about the main realora page but still code it just in case they might add the support").
   - Not built: a sign-in to SofaScore ("give me the option to login to sofascore"). Its terms forbid automated reading and copying of its content, it refuses such reads, and it has no public API; a password would never be taken anyway. An official data service with the owner's own key would be the way, if wanted.
   - Leagues ESPN counts nothing in (the English National League among them) say so in place of a table of noughts.
+  - ⚙ says where Realora's own phone notifications are turned on (Edge's `/realora/`, a small app with Realora's name and picture; the owner: "It looks weird seeing edge picture on a realora notification").
 
 ## Tests by version
 

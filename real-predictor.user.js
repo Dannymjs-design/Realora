@@ -15649,7 +15649,7 @@ Answer with the JSON object described by the response format.`;
   const ELT_PATH = '/api/realora/test';
   function edgeTest() {
     const c = edgeConf(), say = t => { view.edgeTest = t; if (view.settings) render(); }; if (!c.key) return false; say('Sending…');
-    return elPost(c, { v: 1 }, (st, a) => say(st === 200 && a && a.ok === true ? (+a.sent > 0 ? 'Sent. It should be on your phone now.' : elPhone(a.phone) ? `Not sent: ${elPhone(a.phone)}.` : 'Edge tried, but your phone didn\'t take it. In Edge, Alerts, tap Enable on this phone again.') : st === 401 ? `${EDGE_WHY[401]}.` : st === 429 ? 'Wait a minute, then try again.' : st === 404 || st === 405 || st === 200 ? 'Your Edge needs its update for this.' : 'Edge could not be reached.'), ELT_PATH);
+    return elPost(c, { v: 1 }, (st, a) => say(st === 200 && a && a.ok === true ? (+a.sent > 0 ? 'Sent. It should be on your phone now.' : elPhone(a.phone) ? `Not sent: ${elPhone(a.phone)}.` : 'Edge tried, but your phone didn\'t take it. Turn notifications on again: in the Realora app on your phone, or in Edge under Alerts.') : st === 401 ? `${EDGE_WHY[401]}.` : st === 429 ? 'Wait a minute, then try again.' : st === 404 || st === 405 || st === 200 ? 'Your Edge needs its update for this.' : 'Edge could not be reached.'), ELT_PATH);
   }
   const elTime = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), elPhone = p => (p === 'off' ? 'its phone alerts are off (Edge → Alerts)' : p === 'none' ? 'Edge has no phone signed up (Edge → Alerts)' : '');
   /** ⚙'s line under the switch. */
@@ -52436,6 +52436,7 @@ Answer with the JSON object described by the response format.`;
       ${conf.key ? `<label class="chk"><input type="checkbox" data-set="edgeLines" ${settings.edgeLines !== false ? 'checked' : ''}> Send my ★ lines and the lines I save to Edge, for alerts on my phone</label><div class="small dim">Sent: the player or team, the line, over or under, and the game with its start. Never a price, a bet amount or a chance.</div>
       <div class="small dim" data-edgels>${esc(edgeLinesTxt())}</div>
       <div class="small dim"><button class="btn" data-act="edgeTest">Send a test to my phone</button> <span data-edgets>${esc(view.edgeTest || '')}</span></div>
+      <div class="small dim">For alerts under Realora's own name and picture: in Safari on your phone open your Edge address with /realora/ after it, add it to your Home Screen, then turn notifications on there.</div>
       <label class="chk"><input type="checkbox" data-set="edgeSaved" ${settings.edgeSaved !== false ? 'checked' : ''}> Keep my Saved list the same on all my devices, through Edge</label><div class="small dim">Sent: the player or team, stat, line, side and filters of each saved page, its game and how it came out. Never a price, a bet amount or a chance. Each device needs this Edge address and key.</div>
       <div class="small dim" data-edgesv>${esc(kptTxt())}</div>` : '' /* (1.81.0) */}
       ${conf.key ? `<div class="small dim"><button class="btn" data-act="edgeRecent">Send recent readings now</button> — the newest reading of each game from the last 12 hours and the week ahead (readings saved before the key was set weren't sent)${view.edgeRecent != null ? ` · ${view.edgeRecent ? `sending ${view.edgeRecent}` : 'none to send'}` : ''}</div>` : ''}`;
