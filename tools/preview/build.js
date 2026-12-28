@@ -239,6 +239,8 @@ V('sx-now-first15', 'sxnow', '🔍 (feedback batch, Dec 27 2026) A match in the 
 V('sx-now-corners', 'sxnow', '🔍 (feedback batch, Dec 27 2026) …and the side\'s corners, on track now.', true);
 V('sx-now-h2h', 'sxnow', '🔍 (1.84.6) …and only the games against tonight\'s opponent: tonight\'s bar beside them.', true);
 V('sx-now-total', 'sxnow', '🔍 (1.84.6) A side\'s game total while it plays, the game not open on Real.', true);
+V('sx-now-saved', 'sxnow', '🔍 (Dec 27 2026) The page of a saved line while their game is on: Hold, Watch or Exit at the foot of its number, with the reason.', true);
+V('sx-now-saved-side', 'sxnow', '🔍 (Dec 27 2026) …and a side\'s, its spread saved.', true);
 V('sx-proj-pra', 'sxproj', '🔍 (1.84.17) Points, rebounds and assists while their game is on: one bar, solid for what is there now, outlined for what is still to come, both in their parts.', true);
 V('sx-proj-pts', 'sxproj', '🔍 (1.84.17) Points in the whole game while it is on.', true);
 V('sx-proj-over', 'sxproj', '🔍 (1.84.17) …with a line they have passed already.', true);
@@ -1024,6 +1026,7 @@ async function sxnowScenario(B, device) {
     if (w('sx-now-h2h')) { await list('opp', 'h2h'); await capture(S, 'sx-now-h2h', { wait: 900 }); await list('opp', 'all'); }
     if (w('sx-now-first15') || w('sx-now-corners')) { await open(who.s); if (w('sx-now-corners')) { await go('[data-act="sxStat"][data-v="cor"]'); await capture(S, 'sx-now-corners', { wait: 900 }); } if (w('sx-now-first15')) { await go('[data-act="sxScope"][data-v="both"]'); await go('[data-act="sxStat"][data-v="tot"]'); await list('part', 'h1'); await go('[data-act="sxCw"][data-v="f"]'); await capture(S, 'sx-now-first15', { wait: 900 }); } }
     if (w('sx-now-total')) { await open(who.t); await go('[data-act="sxScope"][data-v="both"]'); await go('[data-act="sxStat"][data-v="tot"]'); await capture(S, 'sx-now-total', { wait: 900 }); }
+    const keep = async (v, n) => { await go('[data-act="sxSvT"]'); await go(`[data-act="sxSvP"][data-v="${v}"]`); await capture(S, n, { wait: 2600 }); }; if (w('sx-now-saved')) { await open(who.p); await keep('o', 'sx-now-saved'); } if (w('sx-now-saved-side')) { await open(who.t); await go('[data-act="sxStat"][data-v="mar"]'); await keep(who.t.id, 'sx-now-saved-side'); }
   } finally { await S.close(); }
   return S;
 }
