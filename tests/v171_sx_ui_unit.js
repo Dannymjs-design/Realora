@@ -347,10 +347,10 @@ T('n8. a phone\'s taps 40 px: the pills, the switches, the hit-rate cells, the l
     return [(sn.match(/class="on"/g) || []).length === 1, sn];
   });
   // N6: no dead 🔍 while the no-key panel is ⚙ alone
-  T('rv9. N6: with no key before ⚙\'s first Done the row Game · Stats · Lists isn\'t there; with the short view it is', () => {
+  T('rv9. N6: the row Game · Stats · Lists is there with no key too, before ⚙\'s first Done as after it (1.87.1: Stats needs no key and is where the panel opens; before, ⚙ stood alone)', () => {
     if (!S.setNoKey) return [false, 'no setter'];
     S.cur.phase = 'nokey'; S.view.open = true; S.setNoKey(true); const a = S.nvOn(); S.setNoKey(false); const b = S.nvOn(); S.cur.phase = 'idle';
-    return [a === false && b === true, JSON.stringify([a, b])];
+    return [a === true && b === true, JSON.stringify([a, b])];
   });
 }
 // (the lead's look at the rebuilt previews) a margin's legend: a whole-number spread pushes at its number — never "a 2 margin covers −2"

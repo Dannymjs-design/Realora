@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.87.0
+// @version      1.87.1
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -44021,7 +44021,7 @@ Answer with the JSON object described by the response format.`;
    * instead, the panel kept no answers from then on — Real's answers have 45-, 20- and 20-minute holes — and a fold was undone at the next
    * look at the game). Done now leaves ⚙ for this short view, and the panel opens on it from then on (`noKeyShort`, a setting): the free
    * look, Real's answers kept, and ⚙ to add a key. A fold is kept, as with a key (run() never opens a folded panel for "no key"). */
-  const noKeyShortOn = () => settings.noKeyShort === true && !keyAny();
+  const noKeyShortOn = () => settings.noKeyShort === true && !keyAny(), nkSet = () => cur.phase === 'nokey' && !noKeyShortOn() && !view.sx; // (nkSet: with no key and ⚙ never closed, ⚙ where the game would be — never over Stats: 1.87.1)
   /* 1.66.1 — the helper browser's notes (Dec 16, v1.66.0): the short no-key view sat over the top of Real's right-hand feed and its Polls
    * header "on every visit"; the replay of its file's idea the user took ("Yes add those ideas"): the short view at the foot of the right
    * side, unless you dragged the panel somewhere (that place stands) or on a phone (its own layout). Layout only. */
@@ -51617,7 +51617,7 @@ Answer with the JSON object described by the response format.`;
   /** Draws the main screen where 🔍 stands on its first page with nothing typed → true; false: another of 🔍's pages is up, or this one could not be drawn (sxDraw goes on: the search's own first page). */
   function hmDraw(scroll) { try { return hmDraw0(scroll); } catch (e) { note('The main screen could not be drawn', errLine(e)); if (view.sx) view.sx.hm = false; return false; } }
   function hmDraw0(scroll) {
-    if (!hmShown()) { if (HM.open && !hmAwake()) hmClose(); try { if (view.sx) hmTopPut({ [HM_TOP]: hmDyHtml() }); } catch { /* as it stands */ } /* (1.86.1: the days' counts over the search too: "Today 3" beside four sports' games) */ return false; } if (hmV.bk !== view.sx.back) hmReset(view.sx.back); else if (hmV.fold) hmFrom0(); { const d0 = HM.day; hmOpen(); if (d0 && d0 !== HM.day) { hmV.spOn = false; hmFrom0(); } } hmPump(); if (!MM.t && !MM.fly) mmPump(); hmV.own = Date.now(); sxDrawn = ''; sxUi.m = null; sxUi.pk = '';
+    if (!hmShown()) { if (HM.open && !hmAwake()) hmClose(); try { if (view.sx) hmTopPut({ [HM_TOP]: hmDyHtml() }); } catch { /* as it stands */ } /* (1.86.1: the days' counts over the search too: "Today 3" beside four sports' games) */ return false; } if (hmV.bk !== view.sx.back) hmReset(view.sx.back); else if (hmV.fold) hmFrom0(); { const d0 = HM.day; hmOpen(); if (d0 && d0 !== HM.day) { hmV.spOn = false; hmFrom0(); } } hmPump(); if (!MM.t && !MM.fly) mmPump(); if (nvWant) nvPick(); hmV.own = Date.now(); sxDrawn = ''; sxUi.m = null; sxUi.pk = '';
     const R = hmRegions(); hmTopPut(R); const B = ui.body, box = typeof B.querySelector === 'function' ? B.querySelector(':scope > [data-view="hm"]') : null, wide = hmWideOn(), same = !!box && !!box.classList && box.classList.contains('wd') === wide && box.classList.contains('tw') === (wide && hmTbOn()) && box.classList.contains('te') === (wide && hmTbOn() && hmTe(R)) && box.classList.contains('nr') === hmNar(), sx = el => el.querySelectorAll('[data-hmx]'), Q = el => [...el.querySelectorAll('[data-hmp]')];
     if (!same) { try { sxBarShow(); hmBar(); fitBody(); } catch { /* as it stands */ } /* (the search bar over the list first: without it the list is 65 px taller, and a place near its foot is out of reach for the moment it is put back) */ B.innerHTML = hmHtml(R); for (const el of Q(B)) hmHt.set(el, R[el.dataset.hmp]); for (const y of sx(B)) if (hmV.sx[y.dataset.hmx] > 0) y.scrollLeft = hmV.sx[y.dataset.hmx]; /* (the strips where he left them, sideways too) */ B.scrollTop = sxUi.scr != null ? +sxUi.scr || 0 : box || nvBack ? scroll : 0; const A = hmV.anc; hmV.anc = null; if (A && sxUi.scr != null && Math.abs(A.scr - sxUi.scr) < 2) { const el = hmSame(B, A.k)[A.n]; if (el && el.getBoundingClientRect) { const d = el.getBoundingClientRect().top - B.getBoundingClientRect().top - A.top; if (Math.abs(d) >= 1) B.scrollTop = Math.max(0, B.scrollTop + d); } } /* (back from a page: the row he tapped stands where it stood, whatever came or went above it meanwhile) */ }
     else {
@@ -52643,7 +52643,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** What a tap, a choice in a list or a typed letter does (f): its draws never held; the others wait until what it drew is on the screen (200 ms at most). */
   function rdTapped(f, t) {
-    rdUp = 0; rdLast = Date.now(); const d = rdDrew, w = rdOwn ? null : mvWas(t); rdDrew = false; rdOwn++;
+    rdUp = 0; rdLast = Date.now(); nvWant = null; /* (1.87.1: his own tap: no game picked for him any more) */ const d = rdDrew, w = rdOwn ? null : mvWas(t); rdDrew = false; rdOwn++;
     try { return f(); } finally { rdOwn--; const ms = w ? mvPlay(w) : 0; if ((rdDrew || ms) && typeof requestAnimationFrame === 'function') { rdShow = Date.now() + Math.max(200, ms); if (!ms) requestAnimationFrame(() => setTimeout(() => { rdShow = 0; }, 0)); } rdDrew = rdDrew || d; }
   }
   /* ---- 1.84.1 — motion. The owner, Dec 24 2026: "For the main page on star …", "And making it animated when entering/switching".
@@ -53166,7 +53166,7 @@ Answer with the JSON object described by the response format.`;
     if (now) go(); else sxLnT = setTimeout(go, 300);
   }
   /** The static search bar shown only on the search page (⚙ wins over it, as over the page). */
-  const sxShown = () => !!view.sx && !view.mm && !!view.open && !view.settings && !(cur.phase === 'nokey' && !noKeyShortOn());
+  const sxShown = () => !!view.sx && !view.mm && !!view.open && !view.settings; // (1.87.1: with no API key too)
   const SX_PH = 'Search any player or team', SX_PH_SHORT = 'Player or team', sxPh = () => (view.sx && view.sx.abt ? `Ask about ${clip(view.sx.abt.n, 20)}` : phoneIs && winWH()[0] < 380 ? SX_PH_SHORT : SX_PH); // (1.83.5: under 380 px the field, beside Filter and the way back, has 136 to 195 px and the whole words need 198: their last letters were cut)
   function sxBarShow() {
     const b = ui && ui.sxBar; if (!b || !b.style) return;
@@ -57248,7 +57248,7 @@ Answer with the JSON object described by the response format.`;
     nvDraw(); nvHead();
     ui.body.style.display = view.open ? '' : 'none';
     if (!view.open) return;
-    if (view.settings || (cur.phase === 'nokey' && !noKeyShortOn())) { // (1.28: drawn once, then patched — see settingsHtml. 1.65.2: with no key, ⚙ until its first Done — then noKeyHtml)
+    if (view.settings || nkSet()) { // (1.28: drawn once, then patched — see settingsHtml. 1.65.2: with no key, ⚙ until its first Done — then noKeyHtml)
       const sv = ui.body.querySelector(':scope > [data-view="settings"]');
       if (sv && !view.settingsRedraw) { patchSettings(sv); return; }
       view.settingsRedraw = false; ui.body.innerHTML = settingsHtml(); footTop(ui.body.querySelector(':scope > [data-view="settings"]')); lookPage('set'); ui.body.scrollTop = scroll; /* (1.86.1: ⚙ opens at its top) */
@@ -58305,7 +58305,7 @@ Answer with the JSON object described by the response format.`;
   const [NV_BK, NV_FD] = ['M15 9H3m5-5L3 9l5 5', 'M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 1 0 0-11m4 9.5l4 4'].map((d, i) => `<svg class="sxic" width="${18 - 2 * i}" height="${18 - 2 * i}" viewBox="0 0 18 18" aria-hidden="true"><path d="${d}"/></svg>`); // (the explorer's own two, written here: it can be cut out whole — tests/_sx.js)
   /** (.nvo: a holiday theme's ornament, left of the switch and the fold button, where there is room for it — nvFit.) */
   const nvRowHtml = () => `<nav class="nvrow off" aria-label="Pages">${[['game', 'nvGame', 'Game', '<i class="nvm"></i>', NV_DN], ['stats', 'sxOpen', 'Stats', '', ''], ['lists', 'pickHead', 'Lists', '<i class="nvm"></i>', '<small></small>']].map(([k, a, t, m, x]) => `<button class="nvw" data-act="${a}" data-nv="${k}">${m}<b data-t="${t}">${t}</b>${x}</button>`).join('')}<span class="sp"></span><span class="nvo"></span><span class="lksw"></span><button class="nvf" data-act="nvFold" title="Fold the panel" aria-label="Fold the panel">${NV_DN}</button></nav>`;
-  const nvOn = () => !!view.open && !(cur.phase === 'nokey' && !noKeyShortOn());
+  const nvOn = () => !!view.open; // (1.87.1: with no API key too — ⚙ stands in the game's place alone)
   /** The page in view, in renderInner0's own order, and the word it stands under. */
   const nvPg = () => (view.settings ? 'set' : view.mm ? 'mm' : view.sx ? 'sx' : view.record ? 'rec' : view.slip ? 'slip' : view.pick ? 'pick' : view.multi ? `multi|${view.multi}` : view.board ? 'board' : view.diag ? 'diag' : 'game');
   const nvPlace = () => { const p = nvPg(); return p === 'game' ? 'game' : p === 'sx' || p === 'mm' ? 'stats' : /^(pick|multi)/.test(p) ? 'lists' : ''; };
@@ -58429,7 +58429,7 @@ Answer with the JSON object described by the response format.`;
   /** Which of them is up → [its name, what ‹ does (its own Done or Cancel; on a list, your lists), one line of how it stands]. */
   function lkPageNow() {
     if (!view.open) return null; const say = q => (ui.body.querySelector(q)?.textContent || '').trim(), t = mxHeadTitle(), i = t.lastIndexOf(' · '), money = `spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}`;
-    if (view.settings || (cur.phase === 'nokey' && !noKeyShortOn())) return ['Settings', 'closeSettings', cur.phase === 'nokey' ? 'Add your Claude API key' : money];
+    if (view.settings || nkSet()) return ['Settings', 'closeSettings', cur.phase === 'nokey' ? 'Add your Claude API key' : money];
     if (view.sx) return null; if (view.record) return ['Track record', 'closeRecord', ''];
     if (view.slip) return ['My slip', 'slipClose', say(':scope > .sec').replace(/^My slip( · )?/, '') || `spent $${spend().toFixed(2)} of $${+(+settings.dailyBudget || 0).toFixed(2)}`];
     if (view.pick) return [t, view.pick.set || view.pick.back || view.pick.from === 'home' ? 'pickClose' : '', say(':scope > .exf > span').replace(/^Pick games — |\.$/g, '')]; // (1.83.8: ‹ goes one page back inside Lists; its first page has none — another word leaves)
@@ -62231,7 +62231,7 @@ Answer with the JSON object described by the response format.`;
     svg{display:block}.r{position:absolute;left:50%;top:5px;margin-left:-17px}.d{position:absolute;top:9px;left:25px;width:8px;height:8px;border-radius:50%;background:var(--main);box-shadow:0 0 0 2px var(--gap)}.d.lv{background:#34d17a}.d.al{background:#f4c044}
     .l{display:none;position:absolute;left:48px;top:8px;box-sizing:border-box;height:28px;max-width:min(380px,calc(100vw - 130px));padding:0 10px;border-radius:6px;background:var(--ink);color:var(--bg);font:700 12px/28px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;z-index:2;box-shadow:0 2px 5px rgba(0,0,0,.3)}.b:focus-visible .l{display:block}@media(hover:hover){.b:hover .l{display:block}}`;
   /** Open ⇄ folded: the head's tap and the button's. */
-  function panelFlip() { rdTapped(() => { const on = !view.open, st = on && (cur.offPage || phoneHomeNow()) ? icState().st : '-'; view.open = on; settings.open = view.open; saveSettings(); if ((!st || (nvNew && settings.onStats !== false) /* (1.87.0) */) && !view.sx && !view.settings && canRead() && keyAny()) { nvNew = false; hmHomeAt = true; sxStart(); } else render(); projWake(); }); } // (1.81.0: no game on the page and nothing the button had to tell — the main screen; else as it was left)
+  function panelFlip() { rdTapped(() => { const on = !view.open, st = on && (cur.offPage || phoneHomeNow()) ? icState().st : '-'; view.open = on; settings.open = view.open; saveSettings(); if (on && nvStart(cur.offPage ? null : cur.watch)) { /* (1.87.1: on Stats, whatever stood here as it was folded) */ } else if (!st && !view.sx && !view.settings && canRead() && keyAny()) { hmHomeAt = true; sxStart(); } else render(); projWake(); }); } // (1.81.0: no game on the page and nothing the button had to tell — the main screen; else as it was left)
   /** Three solid bars and the line through them, in one colour; the gap round the line is the ground's (--gap). */
   const icGlyph = z => `<svg width="${z}" height="${z}" viewBox="0 0 22 22" aria-hidden="true"><g fill="currentColor"><rect x="2" y="9" width="5" height="11" rx="1.3"/><rect x="8.5" y="2.5" width="5" height="17.5" rx="1.3"/><rect x="15" y="6" width="5" height="14" rx="1.3"/></g><rect y="12.6" width="22" height="3.8" style="fill:var(--gap)"/><rect y="13.6" width="22" height="1.8" rx=".9" fill="currentColor"/></svg>`;
   const icRing = (z, r, w, share, back, front, cls) => { const L = 2 * Math.PI * r; return `<svg class="${cls}" width="${z}" height="${z}" viewBox="0 0 ${z} ${z}" aria-hidden="true"><circle cx="${z / 2}" cy="${z / 2}" r="${r}" fill="none" style="stroke:${back}" stroke-width="${w}"/>${share > 0 ? `<circle cx="${z / 2}" cy="${z / 2}" r="${r}" fill="none" style="stroke:${front}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${(L * Math.min(0.94, share)).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 ${z / 2} ${z / 2})"/>` : ''}</svg>`; }; // (never closed while it is still being made)
@@ -66772,14 +66772,24 @@ Answer with the JSON object described by the response format.`;
     const keys = Object.keys(pathMap); if (keys.length > PATHS_MAX) keys.slice(0, keys.length - PATHS_MAX).forEach(k => delete pathMap[k]); // (1.28: 2000 — 400 before)
     gs('paths', pathMap);
   };
-  /** (1.87.0; the owner, Dec 29 2026: "for Mobile and desktop the first page it should start at is stat explorer") The panel's first page in a tab: Stats, on whatever page of Real's it opens and folded or not as he last had it; from then on it stays where he is. Not with no key (⚙ first), nor where a tap of his leads to a game (browseTo). onStats has no box in ⚙: the browser tests open on the game with it. */
-  let nvNew = true; function nvFirst() { if (!nvNew) return; nvNew = false; if (settings.onStats === false || !keyAny() || view.sx || view.settings) return; const o = view.open; sxStart(); view.open = o; }
+  /** (1.87.0 / 1.87.1; the owner, Dec 29 2026: "for Mobile and desktop the first page it should start at is stat explorer", and of 1.87.0: "when opened it doesnt go to stat explorer page . Atleast not for mobile") Stats is where the panel opens, every time: a new tab,
+   *  the button or the head tapped (panelFlip), on a phone also a game tapped on Real, which opens the panel by itself, and a tab come back to after NV_AWAY. With an API key or without (Stats needs none: ⚙ is behind the word Game until its first Done), signed in yet or not. A page of Stats left
+   *  open (a player's, a saved line) stands as it was; Game is a tap away and keeps its place. hit: the game Real's page is of — picked there as soon as the days' lists hold it (nvPick), unless he has touched the page by then. → true: drawn. onStats has no box in ⚙: the browser tests open on the game with it. */
+  const NV_AWAY = 3 * 3600e3, NV_PICK = 45e3; let nvNew = true, nvWant = null;
+  function nvStart(hit = null, anew = false) {
+    if (settings.onStats === false) return false; nvNew = false; const o = view.open; if (!view.sx || view.mm || view.settings || (anew && !hmShown())) { nvLeave(); if (phoneHomeOn) hmHomeAt = true; sxStart(); }
+    nvWant = hit && hit.sport && !INDIVIDUAL.has(hit.sport) && hmShown() ? { sp: hit.sport, id: String(hit.id), at: Date.now() } : null; view.open = o; render(); return true;
+  }
+  function nvFirst(hit) { if (nvNew) nvStart(hit); }
+  /** The game of nvStart picked, at the draw that finds it on a day's list (hmDraw0): once, the page where it stands. */
+  function nvPick() { const w = nvWant; if (!w || !view.open) return; if (Date.now() - w.at > NV_PICK || hmV.sel) { nvWant = null; return; } const g = hmG(w.id); if (!g || g.sp !== w.sp) return; nvWant = null; hmPick(g); hmV.to = ''; }
+  try { document.addEventListener('visibilitychange', () => { try { if (!document.hidden && lastHiddenAt && Date.now() - lastHiddenAt > NV_AWAY && host) nvStart(cur.offPage ? null : cur.watch, true); } catch { /* as it was left */ } }); } catch { /* no page */ }
   function activate(hit, path) {
-    let stay = false; // (feedback batch: a game clicked while Stats shows is picked there; its reading is made behind it, as on its page)
+    const phNew = settings.onStats !== false && phoneNow() && (phoneHomeOn || cur.key !== `${hit.sport}:${hit.id}`); /* (1.87.1: on a phone a game tapped on Real opens the panel: on Stats) */ let stay = false; // (feedback batch: a game clicked while Stats shows is picked there; its reading is made behind it, as on its page)
     { const was = cur.key, now = `${hit.sport}:${hit.id}`; if (was && was !== now) bglLeave(was); if ((was !== now || phoneHomeOn) && phoneNow()) { view.open = true; if (settings.open === false) { settings.open = true; saveSettings(); } } } // (1.56: a game left with a reading is kept up to date in the background; 1.62: the phone layout opens on a game you go to — folded, it stays folded on the same one; 1.62 review: opened in the settings too, which the late-news check reads)
     try { stay = hmHoldGame(hit); } catch { /* its own page, as before */ } // (1.87.0: after the phone's panel has opened: a game tapped there is picked in Stats too, where he left it on Stats)
     signedOutAt = 0; cur.waitSign = false; // a pause belongs to the game it happened on
-    if (view.mm && view.sx) sxQuit(); try { if (!stay && (settings.onStats === false || hmList(hit.sport)) /* (1.87.0: one the days' lists don't hold; while they are still coming, Stats stays) */ && (hmHomeAt || (phoneNow() && (phoneHomeOn || cur.key !== `${hit.sport}:${hit.id}`))) && hmShown()) sxQuit(); } catch { /* 🔍 as it is */ } hmHomeAt = false; if (phoneHomeOn && !phoneNow()) view.open = settings.open !== false; // (1.81.0: a game gone to opens on its own view, not on the main screen left open — on a phone, where the panel is the whole screen, and wherever that screen was opened by the button on a page with no game; there the panel is open or folded as he last had it)
+    if (view.mm && view.sx) sxQuit(); try { if (!stay && !phNew && (settings.onStats === false || hmList(hit.sport)) /* (1.87.0: one the days' lists don't hold; while they are still coming, Stats stays) */ && (hmHomeAt || (phoneNow() && (phoneHomeOn || cur.key !== `${hit.sport}:${hit.id}`))) && hmShown()) sxQuit(); } catch { /* 🔍 as it is */ } hmHomeAt = false; if (phoneHomeOn && !phoneNow()) view.open = settings.open !== false; // (1.81.0: a game gone to opens on its own view, not on the main screen left open — on a phone, where the panel is the whole screen, and wherever that screen was opened by the button on a page with no game; there the panel is open or folded as he last had it)
     phoneHomeOn = false; // (1.62.1: a game, no longer the button alone)
     cur.gameAt = 0; cur.key = `${hit.sport}:${hit.id}`; cur.gameId = hit.id; cur.sport = hit.sport; cur.path = path; cur.offPage = false;
     cur.watch = { id: hit.id, sport: hit.sport }; cur.game = null; cur.preds = emptyPreds(); cur.liveBox = cur.livePeriods = cur.liveTeamBox = cur.liveInjuries = null; cur.finalBoxFor = null; cur.boxAt = 0;
@@ -66789,7 +66799,7 @@ Answer with the JSON object described by the response format.`;
     try { watchBarClose(); } catch { /* none */ } // (1.54: the watcher's bar is per game)
     view.overAtOpen = null; // (1.28: told by the saved readings at once — every one over — or by the first look at the game in run())
     gs('lastGame', { id: hit.id, sport: hit.sport });
-    nvFirst(); /* (1.87.0) */ try { bglSeed(cur.key); } catch { cur.bgSeed = null; } // (1.56: back on a game kept up to date — its box at once)
+    if (phNew && !stay) nvStart(hit, true); else nvFirst(hit); /* (1.87.0) */ try { bglSeed(cur.key); } catch { cur.bgSeed = null; } // (1.56: back on a game kept up to date — its box at once)
     lastAutoRun = Math.max(lastAutoRun, autoAt.get(cur.key) || 0); // (1.30: a reading of it saved off screen spaces its automatic updates as one saved here)
     mount(); render(); run(false); trayDraw();
   }
