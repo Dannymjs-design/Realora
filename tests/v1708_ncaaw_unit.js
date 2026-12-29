@@ -50,7 +50,7 @@ const S = load(NAMES, { settings: { minConf: 60, learn: true } }), S0 = S;
 // ── §2 the free look's words with no model ──
 {
   const x = S.flSlim ? S.flSlim(dOf('ncaaw', [], homeRows, [null, null]), 'ncaaw') : null;
-  T('§2 flNoModelTxt names the side and why: no finished game this season, none from last season', () => { const t = S.flNoModelTxt('ncaaw', { x }, ['AWY', 'HOM']); return [/^no model for this game — AWY has no finished game on Real this season yet, and Real lists none from last season\.$/.test(t), t]; });
+  T('§2 flNoModelTxt names the side and why: no finished game this season, none from last season', () => { const t = S.flNoModelTxt('ncaaw', { x }, ['AWY', 'HOM']); return [/^no model for this game: AWY has no finished game on Real this season yet, and Real lists none from last season\.$/.test(t), t]; });
   T('§2 both sides at their season opener: both named', () => { const x2 = S.flSlim(dOf('ncaaw', [], [], [null, null]), 'ncaaw'); const t = S.flNoModelTxt('ncaaw', { x: x2 }, ['AWY', 'HOM']); return [/AWY has no finished game[^;]*; HOM has no finished game/.test(t), t]; });
   T('§2 flHtml uses it (not 1.70.5\'s "Real lists too few of these sides\' results" alone)', () => [/Free look: \$\{esc\(flNoModelTxt\(cur\.sport, e, flKeys\(e\.x, cur\.game\)\)\)\}/.test(SRC), 'flHtml']);
 }

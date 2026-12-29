@@ -1,0 +1,34 @@
+/* 1.86.1 — the projection card at the top of a player's or side's page, as the picture testers of Dec 28 2026 saw it: a margin said one way only, "on the line" with no arrow, plain words where it said "had 22.8", "about even", "no Claude call",
+ * no "ours" under a moved line, no projection of a game that is over, no live dot on a part that is. `RP_FILE=<another copy>` runs it against that copy: on 1.85.0 all but the guards are wrong. */
+'use strict';
+const W0 = (() => { const M = require('module'), f = require.resolve('./_live_sum_world'), x = new M(f, module); x.filename = f; x.paths = module.paths; x._compile(require('fs').readFileSync(f, 'utf8').replace("'sxPjStrip',", "'sxPjStrip', 'sxPjHist', 'sxLnOwn',"), f); return x.exports; })(), { /* (that world, with two more names of the script) */ sim, cut, world, words, selT, selP } = W0; let n = 0, bad = 0; const ok = (what, c, d) => { n++; if (!c) { bad++; console.log('WRONG', what, '·', d); } };
+const lab = (b, l) => +String((b.statValues.find(v => v.label === l) || {}).value || 0).split('/')[0], neg = t => String(t).replace(/−/g, '-');
+(async () => {
+  const card = (W, r) => neg(words(W.S.sxPjStrip(r.m))), html = (W, r) => W.S.sxPjStrip(r.m);
+  // 1. a margin in words, the page's side's
+  { const W = await world(), s = sim('nba', { seed: 3 }); W.at.nba = cut(s, { per: 3, left: 300 }); W.list('nba'); W.screen('nba');
+    for (const i of [0, 1]) { const r = await W.open(selT('nba', i), { stat: 'mar', lens: 'game', part: 'full' }, 7), t = card(W, r), v = r.m.A && r.m.A.v, x = Math.round(Math.abs(v) * 10) / 10;
+      ok(`1a the margin on track, side ${i}`, v != null && t.includes(x < 0.05 ? 'level' : `${v > 0 ? 'win' : 'lose'} by ${x}`), `${v} / ${t}`); ok(`1b no margin with a sign as its big number, side ${i}`, !/<div class="p2[^"]*"><b>[−+]/.test(html(W, r)), t);
+      const w = await W.open(selT('nba', i), { stat: 'win', lens: 'game', part: 'full' }, 7), u = card(W, w); ok(`1c the same words on Win, side ${i}`, /(?:win|lose) by [\d.]+ leans|level/.test(u), u); }
+    const p = selP('nba', sim('nba', { seed: 3 }).P[0]), r = await W.open(p, { stat: 'pts', part: 'full' }, 7), t = card(W, r); ok('2a the number from before the game says so', /before(?: the game)? [\d.]+/.test(t) && !/\bhad\b/.test(t), t); ok('2b and that the other is on track now', /on track now/.test(t), t);
+    const q = await W.open(p, { stat: 'pts', part: 'h1' }, 7), h = html(W, q); ok('3a a part that is over has no live dot', q.m.tonight && q.m.tonight.s === 'done' && !/sxdot/.test(h), card(W, q)); ok('3b guard: a game that is on has', /sxdot/.test(html(W, r)), t); }
+  // 4. against the line
+  { const W = await world(), s = sim('nba', { seed: 3 }); W.at.nba = cut(s, { per: 3, left: 300 }); W.list('nba'); W.screen('nba'); const p = selP('nba', s.P[1]), r0 = await W.open(p, { stat: 'pts', part: 'full' }, 7), m = r0.m, S = W.S, mk = (v, line, o = {}) => ({ ...m, line, q: { ...m.q, from: null }, ours: true, lnOf: null, tonight: null, now: null, none: false, A: { k: 'pre', by: 'est', v, lean: '', n: 22, ...o } }), say = x => neg(words(S.sxPjStrip(x)));
+    let x = mk(12.51, 12.5, { lean: 'o' }); ok('4a 12.5 on a line of 12.5: on it, no arrow', /12\.5 on our line 12\.5/.test(say(x)) && !/▲|▼/.test(S.sxPjStrip(x)), say(x));
+    x = mk(9.8, 11.5); ok('4b no lean', /9\.8 no clear lean at our line 11\.5/.test(say(x)) && !/about even/.test(say(x)), say(x));
+    x = mk(1.65, 1.5, { lean: 'o' }); { const sh = /class="p2"><b>([\d.]+)/.exec(S.sxPjStrip(x))[1]; ok('4c how far, by the number shown', say(x).includes(`by ${+(sh - 1.5).toFixed(2)}`), say(x)); }
+    x = mk(8.2, 11.5, { lean: 'u' }); ok('4d guard: a lean keeps its arrow and its distance', /▼ Under our line 11\.5 by 3\.3/.test(say(x)), say(x));
+    const rec = (h, k) => { const c = mk(9.8, 11.5); return { ...c, calc: { ...c.calc, w: { ...c.calc.w, [c.W[0]]: { h, m: k - h, p: 0, n: k }, all: { h, m: k - h, p: 0, n: k } } } }; }, z = h => neg(words(S.sxPjHist(rec(h, 10), rec(h, 10).A)));
+    ok('5a 0 of 10 over: the line isn\'t near the middle', !/near the middle/.test(z(0)) && /0 of 10/.test(z(0)), z(0)); ok('5b guard: 5 of 10: it is', /near the middle/.test(z(5)), z(5));
+    x = mk(7, 6.5, {}); x.part = 'h1'; x.lnOf = { v: 14.5 }; ok('5c what a part\'s line is a share of', /1H share of our full-game 14\.5/.test(say(x)) && !/its share of/.test(say(x)), say(x)); x = mk(9.8, 11.5, { by: 'model' }); ok('5d no "Claude call"', !/Claude/.test(say(x)), say(x));
+    const y = { ...mk(0.375, 0.5, { yn: 1, yes: 3, of: 8, n: 8 }), kind: 'bin' }; ok('6a 3 of 8 isn\'t even', /No clear lean yes in 3 of 8/.test(say(y)), say(y)); const o = { ...mk(0.2, 0.5, { yn: 1, lean: 'u', n: 8 }), kind: 'bin' }; ok('6b "No" is said once', !/leans No/.test(say(o)) && /\bNo\b/.test(say(o)), say(o));
+    x = { ...mk(13, null), none: true, part: 'h2', calc: null }; ok('7 no game to count, and what the number is then', !/no game to count/.test(say(x)) && /share of the whole game/.test(say(x)), say(x)); }
+  // 8. "ours" in place
+  { const W = await world(), f = W.S.sxLnOwn; if (typeof f !== 'function') ok('8 "ours" goes with the line', false, 'no such step'); else { const C = new Set(['own']), kids = ['.sxso'], i = { classList: { toggle: (c, on) => { if (on) C.add(c); else C.delete(c); } }, removeAttribute() { this.title = null; }, title: 'x', parentNode: { querySelector: () => (kids.length ? { remove: () => kids.pop() } : null), insertAdjacentHTML: () => kids.push('.sxso') } };
+    f(i, { ours: false }); ok('8a a line moved off ours isn\'t "ours"', !C.has('own') && !kids.length && !i.title, `${[...C]} ${kids}`); f(i, { ours: true, kind: 'n', part: 'full', k: 'p', sp: 'nba' }); ok('8b back on it, it is again', C.has('own') && kids.length === 1, `${[...C]} ${kids}`); } }
+  // 9. the player's game is over and his number isn't here
+  { const W = await world(), s = sim('nba', { seed: 3 }), p = selP('nba', s.P[0]); W.at.nba = cut(s, { per: 4, left: 0, fin: 1 }); W.list('nba'); W.screen('nba'); const c = W.S.cur; if (c.game) { c.game = { ...c.game, status: 'final', isClosed: true }; c.liveBox = null; } const r = await W.open(p, { stat: 'pts', part: 'full' }, 7), t = card(W, r); ok('9a no projection of a game that is over', !/Our estimate|on track/.test(t) && /is over/.test(t), t); ok('9b nor a dotted line', r.m.proj == null, String(r.m.proj)); }
+  // 10. a team's combined count
+  { const W = await world(), s = sim('soccer', { seed: 2 }); W.at.soccer = cut(s, { per: 2, left: 1380 }); W.list('soccer'); W.screen('soccer'); const r = await W.open(selT('soccer', 0), { stat: 'tcrd', lens: 'game', part: 'full' }, 7); ok('10 the two sides\' cards have a number', !/No number/.test(card(W, r)), card(W, r)); }
+  console.log(`${n} checks, ${bad} wrong`); process.exit(bad ? 1 : 0);
+})();

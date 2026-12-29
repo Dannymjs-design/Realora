@@ -1,5 +1,5 @@
 const fs = require('fs'), path = require('path');
-/* 1.86.1 — what the swarm saw on Dec 28 2026 (sixteen live games in pictures; docs/HISTORY.md, 1.86.1): a page opened at once that never knew its game was on; both sides of one game each with a number of its own; half-time's countdown played as the 3rd quarter; the goalie on the bench given saves; a 0-0 quarter won by both.
+/* 1.86.2 — what the swarm saw on Dec 28 2026 (sixteen live games in pictures; docs/HISTORY.md, 1.86.2): a page opened at once that never knew its game was on; both sides of one game each with a number of its own; half-time's countdown played as the 3rd quarter; the goalie on the bench given saves; a 0-0 quarter won by both.
  * The world is tests/v186_sx_now_unit.js's own (a clock of its own, Real's shapes, every GET counted); the numbers are made up. `RP_FILE=<another copy>` runs it against that copy: on 1.86.0 every check but the ones marked "guard" is wrong. */
 const { load, check, done, hasName } = require('./_script'), FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8'), J = JSON.stringify;
 const F0 = fs.readFileSync(path.join(__dirname, 'v186_sx_now_unit.js'), 'utf8').split('\n(async () => {')[0].replace("'sxNwGo',", "'sxNwGo', 'sxPjA', 'sxPjStrip', 'sxPjHist', 'sxEstTn', 'sxAbHtml', 'hmTrack', 'hmPjHtml', 'hmClk', 'hmGh', 'hmHas', 'brkDoor', 'sxNwWait', 'sxStatBy', 'sxEst', 'sxTaOf', 'HM',");
@@ -20,7 +20,7 @@ const X = new Function('require', '__dirname', 'process', 'globalThis', `${F0}\n
 
   /* ---- 2. a page opened before the main screen has read its sport's list */
   { const W = await world(); let r = await W.open(ME, { stat: 'pts' }, 14); const n = W.nb(/^\/home\/nba\/day\/next/), pts = F.now.pts(ME.id);
-    await T('2a. a player\'s page opened at once, no list read by anybody: it asks its sport\'s day list itself, once, and knows the game is on', async () => [n.length === 1 && r.t.includes(`Tonight: ${pts} PTS so far`) && /on track now/.test(r.t), [n.length, r.t.slice(0, 260)]]);
+    await T('2a. a player\'s page opened at once, no list read by anybody: it asks its sport\'s day list itself, once, and knows the game is on', async () => [n.length === 1 && new RegExp(`Tonight: ${pts} (?:PTS|points) so far`).test(r.t) && /on track now/.test(r.t), [n.length, r.t.slice(0, 260)]]);
     await W.secs(60); await T('2b. …and not again a minute later', async () => [W.nb(/^\/home\/nba\/day\/next/).length === 1, W.nb(/^\/home/).map(c => c.p)]); }
   { const W = await world(), seen = []; W.S.view.sx = { ...W.S.sxBlank(), mode: 'p', sel: ME, stat: 'pts', back: {} }; for (let i = 0; i < 60; i++) { const r = W.page(); seen.push(words(r.part('pj'))); await X.run(150); } const early = seen.filter(t => /\d/.test(t.replace(/Tonight:.*/, '')) && !/on track now|loading|working/i.test(t));
     await T('2c. from the first moment on, the number from before the game never stands there as if it were now\'s: "working it out" until tonight\'s box is in', async () => [!early.length && seen.some(t => /on track now/.test(t)), [...new Set(seen)].slice(0, 6)]); }
