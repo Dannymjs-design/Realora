@@ -73,6 +73,7 @@ signed out), `/odds/…`, any moneyline or price field, a spread or a total of a
 
 1.73.0 (seen signed out, GET only):
 - `/players/{id}/sport/{s}/plays/recent?season=&limit=` (also `beforeDay`): a player's own plays of a season, newest first, 1,000 at most — 29 NBA games about 180 KB. It leaves out runs and catches for a loss and most faceoffs, hits and blocks.
+- /players/{id}/sport/{nfl|ncaaf}/plays/recent of a kicker lists every field goal made (type FieldGoal, the kicker named first, with the period; the NFL's with the clock, college's without) and neither the missed ones nor any extra point. A feed's missed one is a FieldGoal with no points and a label that begins "Missed"; an extra point is part of its Touchdown (additionalInfo.extraPointDetail, "Extra point is good"), the kicker named last. (1.86.2)
 - Football's `totalYardsGained` holds a loss twice (−4 for a loss of 2); the play's `distance` is right. College feeds don't double it.
 - Soccer's `additionalInfo.eventId` is counted a side: two plays of the two sides can share one.
 - A schedule nests play-off games in `{ type: 'series', items }`. `seasonType` is `preseason`, `regularseason`, `postseason`, `offseason` (Summer League — and the Cup final) or `allstar`.
