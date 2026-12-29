@@ -1,11 +1,8 @@
-# Where the work stands (saved to the branch every 10 minutes)
+# Where the work stands
 
-Asked for by the owner, Dec 28 2026: go through the Stat Explorer in pictures on every live game, find what is wrong with the live projections, fix it one by one. **Nothing is merged until the owner says so.** Work on the findings starts at 11:51 PM Eastern.
+Asked for by the owner, Dec 28 2026: the Stat Explorer gone through in pictures on every live game, what is wrong with the live projections found and fixed one by one. **Nothing is merged until the owner says so.**
 
-To go on from here in a new session: read this file, then the findings beside it, then `tools/watch/SWARM.md`.
-
-- Done: the swarm tool (`tools/watch/swarm.js`, `gate.js`, `swarm-report.js`, `SWARM.md`, `tests/swarm_unit.js`).
-- Found: `main.md` (17 findings, none checked yet). NBA, NHL, NFL and college: agents still looking.
-- Fixed in the panel: nothing yet.
-- Rules: no weight is fitted on tonight's games; each fix has a check that fails before it.
-- Recordings: one in the cloud session (lost with it), one on the owner's PC in `realora-swarm` in the home folder.
+- Done: the swarm tool (`tools/watch/swarm.js`, `gate.js`, `swarm-report.js`, `SWARM.md`, `tests/swarm_unit.js`); the fixes, as 1.86.2, joined with 1.86.1 (docs/HISTORY.md has each); `tests/v257_live_swarm_unit.js`.
+- `main.md`, `nhl.md`, `nfl.md`: what the pictures showed, as first written down. HISTORY says what each came to. The agents for the NBA and the colleges didn't finish; their pages were looked at by replay only.
+- For the owner to decide: how often the main screen may read the box of a game in play (four a minute for all of them now); more of the season behind a star's number before a hockey game.
+- The recording of the evening is lost with the cloud session; the owner's own is in `realora-swarm` in the home folder of the PC.
