@@ -90,14 +90,14 @@ function rules(o, L, T, at, X, sel) {
     /* D: nothing impossible */
     for (const e of E) { LAST = e.st0;
       const ps = persOf(sp, e.part), key = team ? null : (TR[F] || {})[s.key], n = key && c ? c.nOf(X.id, per => !ps || ps.includes(per) || (otIn(e) && per > LG[sp].n)) : null, has = n ? key.reduce((a, k) => a + (n[k] || 0), 0) : s.sgn || s.key === 'pm' || s.kind === 'spread' ? null : e.has; seen('D');
-      if (live && e.k !== 'over' && has != null && e.v < has - 0.051) bad('D1 under what they have', o, s.key, `${W(s)}, ${PW[e.part]}: ${say(e)}, with ${f1(has)} already`, has - e.v);
+      if (live && e.k !== 'over' && has != null && s.key !== 'svp' /* (1.87.1: a percentage goes down too) */ && e.v < has - 0.051) bad('D1 under what they have', o, s.key, `${W(s)}, ${PW[e.part]}: ${say(e)}, with ${f1(has)} already`, has - e.v);
       const don = c && !X.pre && (X.over || (ps && (c.m.pn ? ps[ps.length - 1] <= c.m.per : ps[ps.length - 1] < c.m.per) && !(c.m.per >= LG[sp].n && otIn(e))));
       if (don && has != null && n && Math.abs(e.v - has) > 0.051) bad('D2 a part that is over', o, s.key, `${W(s)}, ${PW[e.part]}, over: ${say(e)}; it came to ${f1(has)}`, Math.abs(e.v - has));
       if (don && e.k !== 'over') bad('D2 a part that is over', o, s.key, `${W(s)}, ${PW[e.part]} is over; the page still projects ${say(e)}`, 1);
       if (live && !don && X.off && !team && has != null && e.v > has + 0.051) bad('D5 nothing more from someone out', o, s.key, `${W(s)}, ${PW[e.part]}: ${say(e)}; ${X.off}, with ${f1(has)}`, e.v - has);
       if (live && s.key === 'min' && !team && e.k !== 'over' && has == null && e.has != null && c) { const R = LG[sp], lf = (c.m.per > R.n ? c.m.left : (R.n - c.m.per) * R.len + c.m.left) / 60; if (e.v > e.has + lf + 0.6) bad('D4 more minutes than the clock has', o, s.key, `Minutes ${say(e)}, with ${f1(e.has)} and ${f1(lf)} left`, e.v - e.has - lf); }
     }
-    LAST = ''; if (!team && live && full && full.v != null && full.k !== 'over') for (const e of E) if (e.part !== 'full' && !s.sgn && !/yds|ry$/.test(s.key) && e.v > full.v + 0.151) bad('D6 a part past the whole', o, s.key, `${W(s)}: ${PW[e.part]} ${say(e)}, whole game ${say(full)}`, e.v - full.v);
+    LAST = ''; if (!team && live && full && full.v != null && full.k !== 'over') for (const e of E) if (e.part !== 'full' && !s.sgn && !/yds|ry$|^svp$/.test(s.key) /* (svp, 1.87.1: a period's save % can be over the game's) */ && e.v > full.v + 0.151) bad('D6 a part past the whole', o, s.key, `${W(s)}: ${PW[e.part]} ${say(e)}, whole game ${say(full)}`, e.v - full.v);
   }
   if (!team) for (const p of new Set([...T.values()].map(e => e.part))) {
     /* C: the sums */
