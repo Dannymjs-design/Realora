@@ -178,7 +178,7 @@ const seq = (n, f, o) => Array.from({ length: n }, (_, i) => G(i, f(i), typeof o
   S.errSet('/games/1/sport/nba/feed', Date.now());
   const p = page({ part: 'q1', line: 5.5 }, seq(10, () => null), { sxSeries: () => ({ st: 'ok', games: GS, have: 0, want: 10, busy: 0, cap: 0, note: '', use: new Set(['/games/1/sport/nba/feed']) }) }); S.errClear();
   // (1.71.3, F21: it names what failed — the quarter, not the player — and the whole game is one tap away)
-  T('F33c. every game\'s read failed: said as that — never "Real gives no 1Q points"', () => [/Real didn't answer for the 1st quarter\./.test(p.t) && /data-act="sxAgain"/.test(p.r('ch')) && /data-act="sxPart" data-v="full"/.test(p.r('ch')) && !/gives no/.test(p.t), txt(p.r('ch'))]);
+  T('F33c. every game\'s read failed: said as that — never "Real gives no 1Q points"', () => [/(?:Real didn't answer|No answer) for the 1st quarter\./.test(p.t) /* (1.88.0: a part not Real's alone to say names nobody) */ && /data-act="sxAgain"/.test(p.r('ch')) && /data-act="sxPart" data-v="full"/.test(p.r('ch')) && !/gives no/.test(p.t), txt(p.r('ch'))]);
 }
 {
   const TM = [{ id: 7, n: 'Kofi Duarte', status: '', out: false, miss: 0, of: 22 }, { id: 8, n: 'Ruben Jansen', status: '', out: false, miss: 3, of: 22 }], P = page({ line: 24.5, wq: true }, seq(22, i => 20 + i % 9), { sxTeammates: () => ({ st: 'ok', list: TM }) }), f = P.r('tm');

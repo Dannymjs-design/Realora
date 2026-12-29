@@ -23,10 +23,12 @@ const MAP = {
     "blk": "Block | BLK | Blocked Shots | Shots Blocked",
     "pts": "Points (inc. OT) | Points inc. OT | Points Line | Points (Total) | Points - Alternate Lines | Total Points | PTS | Point | Points incl. overtime | Points (including overtime)",
     "pts @19.5": "Score 20+ Points | To Score 20+ | 20+ Points | Points 20+ | Points: 20+ | 20 or more points | At least 20 Points",
-    "miss": "Plus Minus | +/- | Goal Line | Kick Points | Make Points | Points (Goalie) | Head to Head | H2H | Any Other | Win and Score 20+ Points | Points Leader | Assists Leader | Points by Halftime | Halftime Points | First Basket Method | Half Points | Free Throw Points | Field Goal Points | "
+    "pm": "Plus Minus | +/-",
+    "min h1": "Minutes in 1st Half",
+    "miss": "Goal Line | Kick Points | Make Points | Points (Goalie) | Head to Head | H2H | Any Other | Win and Score 20+ Points | Points Leader | Assists Leader | Points by Halftime | Halftime Points | First Basket Method | Half Points | Free Throw Points | Field Goal Points | "
       + "Two Point Field Goals Attempted | 2-Point Attempts | Assist Points | Points + Free Throws | Team Points | Team Rebounds | Total Team Points | Double Digit Points | Points - Double Digits | Double Points | Triple Points | "
       + "To Score Double Digits | Games Played | Minutes per Game | Threes + Assists | Field Goals + Free Throws | Field Goals Total | Three Pointers Total | 3-Pointers Total | Fouls Drawn | Technical Foul | Charges Drawn | Shots Made | "
-      + "Shot Attempts | Shots | Time | Minutes in 1st Half | Points in 1st 5 Minutes | Points OT | Points in 2 Halves | Points in regulation | Points (excluding OT) | Points - Regulation Only | 20 Plus Points | 20 Points or More | "
+      + "Shot Attempts | Shots | Time | Points in 1st 5 Minutes | Points OT | Points in 2 Halves | Points in regulation | Points (excluding OT) | Points - Regulation Only | 20 Plus Points | 20 Points or More | "
       + "Milestone Points",
     "pra": "Pts. + Reb. + Ast. | Total Points + Rebounds + Assists | Points+Rebs+Asts | Points Rebounds Assists | Pts Reb Ast | Points Rebounds & Assists",
     "pa": "P+A | PA | Points + Assist",
@@ -199,8 +201,8 @@ const MAP = {
   "tennis|p|-": {
     "win": "Moneyline | Match Winner | Winner | To Win | To Win Match",
     "win s1": "To Win Set 1 | Set 1 Winner | 1st Set Winner | First Set Winner | Set Winner - Set 1",
-    "miss": "2nd Set Winner | To Win 2-0 | To Win in Straight Sets | Alcaraz Games Won | To Win at Least 1 Set | To Win 1+ Sets | Set Spread | Game Spread | Games Handicap | Handicap Games | Break Points Won | "
-      + "Breaks of Serve | Tie Break in Match | Total Tiebreaks | 1st Set Score | Correct Score | 1st Serve % | Service Games Won | Points Won | Total Points | Longest Set | Most Aces | To Lose 1st Set and Win | First to Win 3 Games | "
+    "miss": "2nd Set Winner | To Win 2-0 | To Win in Straight Sets | Alcaraz Games Won | To Win at Least 1 Set | To Win 1+ Sets | Set Spread | Game Spread | Games Handicap | Handicap Games | "
+      + "Tie Break in Match | Total Tiebreaks | 1st Set Score | Correct Score | 1st Serve % | Total Points | Longest Set | Most Aces | To Lose 1st Set and Win | First to Win 3 Games | "
       + "Match Goes 3 Sets | Will the match go to a deciding set? | Win From Behind",
     "tg": "Match Total Games | Total Games | Total Games Played",
     "gw": "Games Won | Player Total Games | Player Games | Total Games Won",
@@ -211,13 +213,15 @@ const MAP = {
     "df": "Double Faults",
     "tg s1": "1st Set Total Games | 1st Set Games | Total Games Set 1 | Set 1 Total Games",
     "gw s1": "Set 1 Games Won",
+    "brk": "Break Points Won | Breaks of Serve | Service Breaks", "hold": "Service Games Won | Service Games Held", "bph": "Break Points", "pw": "Points Won", "svw": "Service Points Won", "rtw": "Return Points Won", "tbw": "Tiebreaks Won", // (1.88.0)
+    "ace s1": "1st Set Aces | Aces Set 1", "df s2": "2nd Set Double Faults",
   },
   "golf|p|-": {
     "fin @1.5 flip": "Winner | To Win | Outright | Tournament Winner | To Win Outright",
     "fin @5.5 flip": "Top 5 | Top 5 Finish | Top 5 Finish (incl. ties) | Top 5 Finisher",
     "fin @10.5 flip": "Top 10 | To Finish Top 10 | Finish in Top 10",
-    "miss": "Top Ten | To Place | To Make Cut | Total Score | Score | Round 1 Leader | First Round Leader | Round 1 Total | Round 1 Score to Par | R1 Birdies | Birdies Round 1 | Birdies or Better | Birdies Made | Bogeys or Worse | "
-      + "Bogey Free Round | Hole in One | 2 Ball | 3 Ball | Tournament Matchup | Top American | Top European | Fairways Hit | Greens in Regulation | Strokes | Eagle | Winning Score | Pars | Top 10 After Round 1 | Top 5 and Win",
+    "miss": "Top Ten | To Place | To Make Cut | Total Score | Score | Round 1 Leader | First Round Leader | Round 1 Total | Round 1 Score to Par | Birdies or Better | Birdies Made | Bogeys or Worse | "
+      + "Bogey Free Round | Hole in One | 2 Ball | 3 Ball | Tournament Matchup | Top American | Top European | Fairways Hit | Greens in Regulation | Strokes | Winning Score | Top 10 After Round 1 | Top 5 and Win",
     "fin @20.5 flip": "Top 20 | Top-20 Finish | To Finish in the Top 20",
     "fin @30.5 flip": "Top 30 Finish",
     "fin @40.5 flip": "Top 40",
@@ -227,14 +231,16 @@ const MAP = {
     "tp": "Score to Par | To Par",
     "bird": "Birdies | Total Birdies",
     "bog": "Bogeys",
+    "bird r1": "R1 Birdies | Birdies Round 1 | Round 1 Birdies", "bog r2": "Round 2 Bogeys", "eag": "Eagle | Eagles | Eagles or Better", "par": "Pars", "par r3": "Round 3 Pars", "dbl": "Double Bogeys", // (1.88.0)
   },
   "ufc|p|-": {
     "win": "Winner | Moneyline | Fight Winner | To Win | To Win the Fight | Bout Winner",
     "rds": "Total Rounds | Rounds | Over/Under Rounds",
-    "miss": "Round Betting | Inside the Distance | To Win Inside the Distance | Method of Victory | To Win by KO/TKO | To Win by Submission | Win by Decision | Significant Strikes | Total Strikes | Takedowns | Knockdowns | Submission Attempts | "
-      + "Fight Starts Round 3 | Fight Starts Round 2 | Round 1 | To Win in Round 2 | Winning Round | Fight Ends in Round 1 | Control Time | Split Decision | Fight to End in KO | Fantasy Points | Win the Fight by Decision",
+    "miss": "Round Betting | Inside the Distance | To Win Inside the Distance | Method of Victory | To Win by KO/TKO | To Win by Submission | Win by Decision | Total Strikes | "
+      + "Fight Starts Round 3 | Fight Starts Round 2 | Round 1 | Winning Round | Fight Ends in Round 1 | Split Decision | Fight to End in KO | Fantasy Points | Win the Fight by Decision",
     "dist": "Fight to Go the Distance | Goes the Distance | Go The Distance | Will The Fight Go The Distance?",
     "dist flip": "Fight to Not Go the Distance | Fight Not to Go the Distance | Fight Doesn't Go the Distance",
+    "win r2": "To Win in Round 2 | Win in the 2nd Round", "str": "Significant Strikes | Total Significant Strikes", "str r1": "Round 1 Significant Strikes", "td": "Takedowns", "kd": "Knockdowns", "sba": "Submission Attempts", "ctl": "Control Time", // (1.88.0)
     "rds @2.5": "Over 2.5 Rounds",
     "rds @1.5 flip": "Under 1.5 Rounds",
   },
@@ -244,8 +250,8 @@ const MAP = {
     "miss": "1st Half & Full Game Winner | 1st Half/Full Game Winner | Winner - 1st Half and Match | 1st Half and Full-Time Result | Home and Away Points | Winner (3-way) | Moneyline 3-Way | Regulation Winner | Win in Regulation | To Win in Regulation | Half-Time/Full-Time | HT/FT | Race to 20 | Race to 10 Points | First to 20 Points | First to 15 Points | First Team to Score 20 | "
       + "Team to Score First | Team to Score Last | Last Team to Score | Winning Margin | Margin of Victory | Exact Winning Margin | To Win by 10+ | Win by 10+ Points | BOS to Win by 11+ | To Win by 1-5 | Highest Scoring Half | "
       + "Highest Scoring Quarter | Total Odd/Even | Odd or Even | Overtime | Will there be overtime? | Go to Overtime | Double Result | To Lead After 3 Quarters | Winner After 3 Quarters | Lead at Halftime | To Lead at Half | Wire-to-Wire | "
-      + "To Win Every Quarter | To Win All 4 Quarters | To Win Either Half | To Win Both Halves | Win at Least One Half | Biggest Lead | Largest Lead | Comeback Win | To Win from Behind | Moneyline & Total | Win and Over 220.5 | "
-      + "BOS & Over 220.5 | Most Rebounds | Bench Points | Points in the Paint | Fast Break Points | 2nd Chance Points | Both Teams 100+ Points | Both Teams to Score 110+ | Each Team Over 100.5 | Either Team to Score 120+ | "
+      + "To Win Every Quarter | To Win All 4 Quarters | To Win Either Half | To Win Both Halves | Win at Least One Half | Biggest Lead | Comeback Win | To Win from Behind | Moneyline & Total | Win and Over 220.5 | "
+      + "BOS & Over 220.5 | Most Rebounds | Points in the Paint | Fast Break Points | 2nd Chance Points | Both Teams 100+ Points | Both Teams to Score 110+ | Each Team Over 100.5 | Either Team to Score 120+ | "
       + "Rest of Game Total | Rest of Game Spread | Total Points From Here | Next 5 Minutes | Team to Reach 100 Points First | Double-Digit Win | Blowout | Total Fouls | Offensive Rebounds | Series Winner | To Win Game 3 | To Win Series | "
       + "Lead by 10+ | Spread + Total | Highest Scoring Team | Minimum Lead | Tie at Half | Will either team lead by 20+? | Half Time/Full Time | Halftime / Fulltime Result | Half Time / Full Time Result | 1st Half Winner & Match Winner | "
       + "1st Half Winner/Game Winner | Winner & Total | Winner/Total Points | Moneyline + Total | Moneyline/Total | Winner / Spread | Moneyline & Both Teams To Score | To Score First & Win | Home Win | Away Win | Road Win | Outright Win | "
@@ -267,6 +273,8 @@ const MAP = {
     "reb": "BOS Rebounds",
   },
   "nba|t|BOS": {
+    "lead": "Largest Lead",
+    "bench": "Bench Points",
     "pts": "Over/Under | O/U | Total | Total Points | Points Total | Total (Over/Under) | Alternate Total | Alt Total Points | Team Total | Team Total Points | Team Points | Points | Team Total (live line) | Points Scored | Total (Alt) | Total Under | Totals | "
       + "Pts Total | Number of Points",
     "pts h1": "Half-time Total | Halftime Total | 1st Half Total | 1H Total | First Half Total Points | Total Points 1st Half | Team Total - 1st Half | 1st Half Team Total | 1st Half Team Total Points",
@@ -290,7 +298,7 @@ const MAP = {
   "nba|t|game": {
     "tot game": "Over/Under | O/U | Total | Total Points | Points Total | Total (Over/Under) | Alternate Total | Alt Total Points | Points | Points Scored | Total (Alt) | Total Under | Totals | Pts Total | Number of Points",
     "tot game @220.5": "Over 220.5",
-    "miss": "Team Total | Team Total Points | Team Points | Team Total (live line) | Team Total - 1st Half | 1st Half Team Total | 1st Half Team Total Points | Points Allowed | Points Against | Opponent Points | Opponent Total | "
+    "miss": "Largest Lead | Bench Points | Team Total | Team Total Points | Team Points | Team Total (live line) | Team Total - 1st Half | 1st Half Team Total | 1st Half Team Total Points | Points Allowed | Points Against | Opponent Points | Opponent Total | "
       + "Opponent Team Total | Total Points Allowed | Team Threes | Team 3-Pointers Made | Team Rebounds | Total Assists | Team Assists | Total Steals | Total Blocks | Total Turnovers | Team Turnovers | Total Free Throws | Free Throws Made | "
       + "Total Field Goals | Over 110.5 Team Points | To Score 110+ Points",
     "tot h1 game": "Half-time Total | Halftime Total | 1st Half Total | 1H Total | First Half Total Points | Total Points 1st Half",
@@ -729,12 +737,12 @@ nfl t NO | Total Receptions | Over 20.5 | miss
 nfl t NO | Total Completions | Over 20.5 | miss
 nfl t NO | Total Pass Yds | Over 250.5 | NO pyds@250.5 o
 nfl t NO | Total Rushing Yds | Over 110.5 | NO ruyds@110.5 o
-nhl t VGK | Total Saves | Over 25.5 | miss
-soccer t ARS | Total Saves | Over 2.5 | miss
+nhl t VGK | Total Saves | Over 25.5 | VGK sv@25.5 o
+soccer t ARS | Total Saves | Over 2.5 | ARS sv@2.5 o
 soccer t ARS | Total Passes | Over 450.5 | miss
 soccer t ARS | Total Goal Kicks | Over 6.5 | miss
 mlb t NYY | Total Bases | Over 13.5 | miss
-mlb t NYY | Total RBIs | Over 4.5 | miss
+mlb t NYY | Total RBIs | Over 4.5 | NYY rbi@4.5 o
 mlb p SS | Total Bases | Over 1.5 | tb@1.5 o
 mlb p SS | Total RBIs | Over 0.5 | rbi@0.5 o
 soccer t game | Goals 2-3 | Yes | miss
@@ -953,5 +961,17 @@ const NEWE2 = [['nhl|p|C', 'fsc', 'First Goal Scorer'], ['nhl|p|C', 'pim p1', 'P
   ['mlb|p|SS', 'h i1', 'Hits 1st Inning | Hit in 1st Inning'], ['mlb|p|SS', 'h f5', 'F5 Hits | Hits 1st 5 Innings'], ['mlb|p|SS', 'hr i1', 'Home Run in 1st Inning'], ['mlb|p|SP', 'k i1', 'Strikeouts in 1st Inning'], ['mlb|p|SP', 'k f5', 'F5 Strikeouts'], ['golf|p|-', 'tp r1', 'Round 1 Score to Par'],
   ['nfl|t|NO', 'td h1', 'Total Touchdowns 1st Half | 1st Half Touchdowns'], ['nfl|t|game', 'ttd h1 game', 'Total Touchdowns 1st Half | 1st Half Touchdowns'], ['nba|p|G', 'fsc', 'First Basket | First Field Goal | First Basket Scorer'], ['nfl|p|WR', 'fsc', 'First TD Scorer | First TD | First Touchdown Scorer']];
 for (const [q, want, L] of NEWE2) for (const mk of L.split(' | ')) { for (const key of new Set([q, `${q.split('|').slice(0, 2).join('|')}|*`])) { const D = MAP[key]; if (D && D.miss) D.miss = D.miss.split(' | ').filter(x => x !== mk).join(' | '); } const D = (MAP[q] ||= {}); D[want] = D[want] ? `${D[want]} | ${mk}` : mk; }
+/* (1.88.0, soccer: fouls, fouls drawn, offsides, a side's saves and corners by the half are pages now) */
+const NEW188S = [['soccer|p|M', 'fls', 'Fouls | Fouls Committed'], ['soccer|p|M', 'fld', 'Fouls Won | To Be Fouled'], ['soccer|p|M', 'off', 'Offsides'], ['soccer|p|F', 'fls @0.5', '1+ Fouls'], ['soccer|p|F', 'shh', 'Headed Shots'], ['soccer|p|F', 'sho', 'Shots Outside the Box'],
+  ['soccer|t|ARS', 'cor h1', '1st Half Corners | Total Corners 1st Half | Corners 1H'], ['soccer|t|game', 'tcor h1 game', '1st Half Corners | Total Corners 1st Half | Corners 1H | HT Corners'], ['soccer|t|ARS', 'cor h2', '2nd Half Corners'], ['soccer|t|game', 'tcor h2 game', '2nd Half Corners'],
+  ['soccer|t|ARS', 'fls', 'Fouls | Total Fouls'], ['soccer|t|game', 'tfls game', 'Fouls | Total Fouls'], ['soccer|t|ARS', 'off', 'Offsides'], ['soccer|t|game', 'toff game', 'Offsides'], ['soccer|t|ARS', 'sv', 'Saves'], ['soccer|t|game', 'miss', 'Saves']];
+for (const [q, want, L] of NEW188S) for (const mk of L.split(' | ')) { if (want !== 'miss') for (const key of new Set([q, `${q.split('|').slice(0, 2).join('|')}|*`])) { const D = MAP[key]; if (D && D.miss) D.miss = D.miss.split(' | ').filter(x => x !== mk).join(' | '); } const D = (MAP[q] ||= {}); D[want] = D[want] ? `${D[want]} | ${mk}` : mk; }
+/* (1.88.0: football's downs, trips inside the 20, fouls' yards and what a defence does are a side's numbers now, and a passer's sacks taken his) */
+for (const [q, want, L] of [['nfl|t|NO', 'ptyyds', 'Penalty Yards'], ['nfl|t|NO', 'd3m', 'Third Down Conversions'], ['nfl|t|NO', 'tfl', 'Tackles for Loss'], ['nfl|t|NO', 'rzm', 'Red Zone TDs'], ['nfl|t|NO', 'top', 'Time of Possession'], ['nfl|t|game', 'tfd game', 'First Downs'], ['nfl|t|game', 'miss', 'Penalty Yards | Third Down Conversions | Tackles for Loss | Red Zone TDs | Time of Possession'], ['nfl|p|QB', 'skt', 'Sacks Taken']]) for (const mk of L.split(' | ')) { for (const key of new Set([q, `${q.split('|').slice(0, 2).join('|')}|*`])) { const D = MAP[key]; if (D && D.miss) D.miss = D.miss.split(' | ').filter(x => x !== mk).join(' | '); } const D = (MAP[q] ||= {}); D[want] = D[want] ? `${D[want]} | ${mk}` : mk; }
+/* (1.88.0, a period for every number: a man-up point, a goalie's and a side's counts, every inning, a time at bat: stats of ours now) */
+const NEW188 = [['nhl|p|C', 'ppp', 'PP Points | Powerplay Points | Power Play Points | Power Play Point'], ['nhl|p|C', 'shg', 'Shorthanded Goal'], ['nhl|t|VGK', 'fow', 'Faceoffs Won'], ['nhl|t|VGK', 'ppo', 'Power Plays | Power Play Opportunities'], ['nhl|t|VGK', 'sv', 'Saves | Total Saves'], ['nhl|t|VGK', 'tka', 'Takeaways'], ['nhl|t|VGK', 'gva', 'Giveaways'],
+  ['nhl|t|game', 'miss', 'Faceoffs Won | Power Plays | Power Play Opportunities | Saves | Total Saves | Takeaways | Giveaways'], ['mlb|p|SS', 'ab', 'At Bats'], ['mlb|p|SP', 'ra', 'Runs Allowed'], ['mlb|p|SP', 'bf', 'Batters Faced'], ['mlb|t|BOS', 'r i5', 'Runs in 5th Inning'], ['mlb|t|game', 'tot i5 game', 'Runs in 5th Inning'], ['mlb|t|BOS', 'r i2 @0.5', '2nd Inning Run | Run in 2nd Inning'], ['mlb|t|game', 'tot i2 game @0.5', '2nd Inning Run | Run in 2nd Inning'],
+  ['mlb|t|BOS', 'r i9', 'Runs in 9th Inning'], ['mlb|t|game', 'tot i9 game', 'Runs in 9th Inning'], ['mlb|t|BOS', 'rbi', 'Total RBIs'], ['mlb|t|BOS', 'lob', 'Left on Base'], ['mlb|t|game', 'miss', 'Total RBIs | Left on Base']];
+for (const [q, want, L] of NEW188) for (const mk of L.split(' | ')) { for (const key of new Set([q, `${q.split('|').slice(0, 2).join('|')}|*`])) { const D = MAP[key]; if (D && D.miss) D.miss = D.miss.split(' | ').filter(x => x !== mk).join(' | '); } const D = (MAP[q] ||= {}); D[want] = D[want] ? `${D[want]} | ${mk}` : mk; }
 for (const D of Object.values(MAP)) if (D.miss === '') delete D.miss;
 module.exports = { TEAMS, MAP, CARDS };

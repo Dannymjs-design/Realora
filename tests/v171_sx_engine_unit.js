@@ -151,18 +151,18 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     // (1.71.3, F1 / F4 / F6: the pills it added — a runner's two longest gains, a kicker's, a defender's and a punter's own, offensive and defensive
     //  rebounds, fouls, plus / minus and the rest, extra-base hits — each need a line of their own kind here)
     const ROWS = {
-      nba: [sv({ min: '36:00', pts: 30, reb: 9, ast: 7, stl: 2, blk: 1, fg: '11/22', '3fg': '4/9', fts: '4/5', to: 3, oreb: 2, dreb: 7, pf: 3 })],
-      ncaam: [sv({ min: 30, pts: 20, reb: 9, ast: 7, stl: 2, blk: 1, fg: '7/14', '3fg': '2/5', fts: '4/5', to: 3, oreb: 2, dreb: 7, pf: 3 })],
-      nhl: [sv({ pts: 2, goal: 1, ast: 1, '+/-': -2, pim: 2, sog: 4, hits: 3, blks: 2, gva: 1, tka: 1, fo: '9/15', toi: '19:40' }), sv({ 'sv/s': '27/29', toi: '60:00' })],
-      nfl: [sv({ 'c/att': '22/33', pyds: 250, ptd: 2, int: 1, car: 4, ruyds: 15, rutd: 0 }), sv({ car: 18, ruyds: 90, rutd: 1, rec: 4, reyds: 30, retd: 0, tgt: 5 }),
-        [['car', 18], ['ruyds', 90], ['rutd', 1], ['lng', 22], ['rec', 4], ['reyds', 30], ['retd', 0], ['lng', 14], ['tgt', 5]], sv({ 'fg%': '2/3', 'xp%': '4/4', lng: 47 }), sv({ solo: 5, ast: 3, tfl: 1, int: 1, sack: 1, qbh: 2, pd: 1, ff: 0 }), sv({ punt: 5, puyds: 220 })],
-      soccer: [sv({ min: 90, goal: 1, ast: 0, pass: '30/38', chance: 4, sot: 2, tkl: 2, yellow: 1, red: 0, touch: 41, cc: 2, xG: '0.42' }), sv({ save: 4, ga: 1 })],
-      mlb: [sv({ 'h/ab': '2/4', rbi: 1, r: 1, so: 1, bb: 1, hr: 1, xbh: 1, tb: 5, sb: 0 }), sv({ ip: '6.1', h: 5, r: 2, er: 2, k: 7, bb: 1, hr: 1, 'p-st': '98-64' })],
-      tennis: [sv({ aces: 6, df: 2 })], golf: [sv({ '+/-': '-5', bird: 6, bog: 1 })],
+      nba: [sv({ min: '36:00', pts: 30, reb: 9, ast: 7, stl: 2, blk: 1, fg: '11/22', '3fg': '4/9', fts: '4/5', to: 3, oreb: 2, dreb: 7, pf: 3, '+/-': 6 /* (1.88.0) */ })],
+      ncaam: [sv({ min: 30, pts: 20, reb: 9, ast: 7, stl: 2, blk: 1, fg: '7/14', '3fg': '2/5', fts: '4/5', to: 3, oreb: 2, dreb: 7, pf: 3, '+/-': 6 /* (1.88.0) */ })],
+      nhl: [sv({ pts: 2, goal: 1, ast: 1, '+/-': -2, pim: 2, sog: 4, hits: 3, blks: 2, gva: 1, tka: 1, fo: '9/15', toi: '19:40' }), sv({ 'sv/s': '27/29', 'pp/s': '4/5', 'sh/s': '1/1' /* (1.88.0) */, toi: '60:00' })],
+      nfl: [sv({ 'c/att': '22/33', pyds: 250, ptd: 2, int: 1, car: 4, ruyds: 15, rutd: 0, sack: 2 }), sv({ car: 18, ruyds: 90, rutd: 1, rec: 4, reyds: 30, yac: 21, retd: 0, tgt: 5 }),
+        [['car', 18], ['ruyds', 90], ['rutd', 1], ['lng', 22], ['rec', 4], ['reyds', 30], ['retd', 0], ['lng', 14], ['tgt', 5]], sv({ 'fg%': '2/3', 'xp%': '4/4', lng: 47 }), sv({ solo: 5, ast: 3, tfl: 1, int: 1, sack: 1, qbh: 2, pd: 1, ff: 0 }), sv({ punt: 5, puyds: 220, lng: 55 /* (1.88.0, with the sacks and the yards after the catch) */ })],
+      soccer: [sv({ min: 90, goal: 1, ast: 0, pass: '30/38', chance: 4, sot: 2, tkl: 2, yellow: 1, red: 0, touch: 41, cc: 2, xG: '0.42', disp: 1 }), sv({ save: 4, ga: 1 })],
+      mlb: [sv({ 'h/ab': '2/4', rbi: 1, r: 1, so: 1, bb: 1, hr: 1, xbh: 1, lob: 2 /* (1.88.0) */, tb: 5, sb: 0 }), sv({ ip: '6.1', h: 5, r: 2, er: 2, k: 7, bb: 1, hr: 1, 'p-st': '98-64' })],
+      tennis: [sv({ aces: 6, df: 2, SVGW: 9, bp: '3/7', SVPW: '40/61', ret: '22/60', pts: 62, tb: 1 })], golf: [sv({ '+/-': '-5', bird: 6, bog: 1, eag: 1, par: 40, dbl: 1 })], // (1.88.0: the columns of the new pills)
     };
     const G = svv => ({ sv: svv, wl: 'W', sets: [[6, 4], [3, 6], [6, 2]], fin: 'T7', rs: [70, 68, 71, 69], rds: 3 });
     for (const [sp, rows] of Object.entries(ROWS)) {
-      const L = S.sxStats(sp, 'p'), missing = L.filter(s => s.key !== 'fsc' /* (feedback batch, Dec 27 2026: who had the game's first goal, touchdown or basket is in its plays alone: v247_periods_first_unit) */ && !rows.some(r => S.sxValP(s, sp, G(r)) != null)).map(s => s.key);
+      const L = S.sxStats(sp, 'p'), missing = L.filter(s => !s.s3 /* (1.88.0: nor a count Real's box has nowhere: v262_soc_pieces_unit) */ && s.key !== 'fsc' /* (feedback batch, Dec 27 2026: who had the game's first goal, touchdown or basket is in its plays alone: v247_periods_first_unit) */ && !/^(?:nhl:(?:ppp|shg|shp)|mlb:(?:pa|hbp|bf))$/.test(`${sp}:${s.key}`) /* (1.88.0: no box has these, the plays do: v261_ice_ball_pieces_unit) */ && !rows.some(r => S.sxValP(s, sp, G(r)) != null)).map(s => s.key);
       const back = L.filter(s => { const m = S.sxStatOf(sp, 'p', s.mk); return !m || m.stat !== s.key || m.part !== 'full'; }).map(s => s.key);
       check(`1a ${sp}: every player pill reads a number from a made-up line, and its own words land back on it (${L.length} pills)`, L.length >= 4 && !missing.length && !back.length, { missing, back });
     }
@@ -180,26 +180,29 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
       && !S.sxStats('mlb', 'p', null, 'SS').some(s => s.pos === 'P') && S.sxStats('nfl', 'p', null, 'QB')[0].key === 'pyds' && S.sxStats('nfl', 'p', null, 'WR')[0].pos === 'WR');
     // teams: the box numbers
     const TB = {
-      nba: { tb: [{ teamId: 1, sv: sv({ reb: 45, ast: 25, '3fg': '12/30', fg: '40/85', fts: '15/20', stl: 8, blk: 5, to: 12, pip: 44, fbp: 12, scp: 14, pot: 18, oreb: 11, pf: 19 }) }, { teamId: 2, sv: sv({ reb: 40, ast: 22, '3fg': '10/28', fg: '38/80', fts: '14/18', stl: 6, blk: 4, to: 14, pip: 38, fbp: 9, scp: 10, pot: 13, oreb: 8, pf: 21 }) }] },
-      nfl: { tb: [{ teamId: 1, sv: sv({ yds: 380, ruyds: 120, pyds: 260, td: 0, sack: 3, to: 1, fd: 22, pty: 6, int: 1 }) }, { teamId: 2, sv: sv({ yds: 300, ruyds: 90, pyds: 210, td: 1, sack: 2, to: 2, fd: 17, pty: 5, int: 0 }) }],
+      nba: { tb: [{ teamId: 1, sv: sv({ reb: 45, ast: 25, '3fg': '12/30', fg: '40/85', fts: '15/20', stl: 8, blk: 5, to: 12, pip: 44, fbp: 12, scp: 14, pot: 18, oreb: 11, dreb: 34, pf: 19 }) }, { teamId: 2, sv: sv({ reb: 40, ast: 22, '3fg': '10/28', fg: '38/80', fts: '14/18', stl: 6, blk: 4, to: 14, pip: 38, fbp: 9, scp: 10, pot: 13, oreb: 8, dreb: 32, pf: 21 }) }], x: { b: { 1: 40, 2: 31 } } /* (1.88.0: the bench's points, as the box is read) */ },
+      nfl: { tb: [{ teamId: 1, sv: sv({ yds: 380, ruyds: 120, pyds: 260, td: 0, sack: 3, to: 1, fd: 22, pty: 6, int: 1, ptyyds: 48, tfl: 5, pd: 4, qbh: 6, ff: 1, top: 31.5 }), dn: ['5/12', '2/3'] /* (1.88.0: third downs and the trips inside the 20, as the box shows them) */ }, { teamId: 2, sv: sv({ yds: 300, ruyds: 90, pyds: 210, td: 1, sack: 2, to: 2, fd: 17, pty: 5, int: 0, ptyyds: 35, tfl: 3, pd: 2, qbh: 4, ff: 0, top: 28.5 }), dn: ['4/13', '1/2'] }],
         pb: [{ teamId: 1, playerId: 10, position: 'RB', sv: sv({ car: 10, ruyds: 60, rutd: 2 }) }, { teamId: 1, playerId: 11, position: 'WR', sv: sv({ rec: 5, reyds: 70, retd: 1 }) }, { teamId: 2, playerId: 20, position: 'RB', sv: sv({ car: 8, ruyds: 40, rutd: 1 }) }] },
-      nhl: { tb: [{ teamId: 1, sv: sv({ sog: 31, hits: 22, blks: 14, 'pp%': '50', ppo: 4, pim: 8 }) }, { teamId: 2, sv: sv({ sog: 27, hits: 18, blks: 11, 'pp%': '0', ppo: 3, pim: 10 }) }] },
-      soccer: { tb: [{ teamId: 1, sv: sv({ chance: 15, sot: 6, cor: 7, yellow: 2, red: 0, tkl: 15 }) }, { teamId: 2, sv: sv({ chance: 9, sot: 3, cor: 4, yellow: 1, red: 1, tkl: 18 }) }] },
-      mlb: { tb: [{ teamId: 1, sv: sv({ 'h/ab': '9/34', k: 11, so: 7, hr: 2, bb: 4, sb: 1 }) }, { teamId: 2, sv: sv({ 'h/ab': '6/31', k: 7, so: 11, hr: 0, bb: 2, sb: 0 }) }] },
+      nhl: { tb: [{ teamId: 1, sv: sv({ sog: 31, hits: 22, blks: 14, 'pp%': '50', ppo: 4, pim: 8, tka: 5, gva: 9 }) }, { teamId: 2, sv: sv({ sog: 27, hits: 18, blks: 11, 'pp%': '0', ppo: 3, pim: 10, tka: 3, gva: 4 }) }],
+        pb: [1, 2].flatMap(t => [{ teamId: t, playerId: t * 10, position: 'C', sv: sv({ fo: '9/15' }) }, { teamId: t, playerId: t * 10 + 1, position: 'G', sv: sv({ 'sv/s': '24/26' }) }]) /* (1.88.0) */ },
+      soccer: { tb: [{ teamId: 1, sv: sv({ chance: 15, sot: 6, cor: 7, yellow: 2, red: 0, tkl: 15 }) }, { teamId: 2, sv: sv({ chance: 9, sot: 3, cor: 4, yellow: 1, red: 1, tkl: 18 }) }], pb: [{ teamId: 1, playerId: 10, position: 'G', sv: sv({ save: 2 }) }, { teamId: 2, playerId: 20, position: 'G', sv: sv({ save: 4 }) }] /* (1.88.0: a side's saves are its keepers') */ },
+      mlb: { tb: [{ teamId: 1, sv: sv({ 'h/ab': '9/34', k: 11, so: 7, hr: 2, bb: 4, sb: 1, lob: 6 }) }, { teamId: 2, sv: sv({ 'h/ab': '6/31', k: 7, so: 11, hr: 0, bb: 2, sb: 0, lob: 5 }) }],
+        pb: [[1, '9/34', 13], [2, '6/31', 10]].map(([t, h, tb]) => ({ teamId: t, playerId: t * 10, position: 'CF', sv: sv({ 'h/ab': h, rbi: 3, xbh: 2, hr: 1, tb }) })), per: [{ label: 'H', awayTeamScore: 9, homeTeamScore: 6 }, { label: 'E', awayTeamScore: 1, homeTeamScore: 0 }] /* (1.88.0) */ },
     };
     for (const [sp, b] of Object.entries(TB)) {
       const bx = { ...b, pb: b.pb || [], real: true }, out = [];
-      for (const lens of ['for', 'against', 'game']) for (const s of S.sxStats(sp, 't', lens)) if (s.src === 'box') { const x = S.sxTeamBoxVal(s, sp, bx, 1, 2, lens); if (x == null) out.push(`${lens}:${s.key}`); }
+      for (const lens of ['for', 'against', 'game']) for (const s of S.sxStats(sp, 't', lens)) if (s.src === 'box') { const x = S.sxTeamBoxVal(s, sp, bx, 1, 2, lens, s.key === 'hre' ? { home: false, us: 5, them: 3 } : undefined /* (1.88.0: its runs are the game's own score) */); if (x == null) out.push(`${lens}:${s.key}`); }
       check(`1e ${sp}: every team box pill reads a number from a made-up box, For, Against and Game`, !out.length, out);
     }
     const tv = (sp, key, lens) => S.sxTeamBoxVal(S.sxStatBy(sp, 't', lens, key), sp, { ...TB[sp], pb: TB[sp].pb || [], real: true }, 1, 2, lens);
     check('1f teams: rebounds For 45 / Against 40 / Game 85; football touchdowns from the players\' lines (3, the defence\'s none); the NHL\'s power-play goals 50% × 4 = 2; soccer\'s cards yellow + red',
       tv('nba', 'reb', 'for') === 45 && tv('nba', 'reb', 'against') === 40 && tv('nba', 'treb', 'game') === 85 && tv('nfl', 'td', 'for') === 3 && tv('nhl', 'ppg', 'for') === 2
       && tv('soccer', 'crd', 'for') === 2 && tv('soccer', 'tcrd', 'game') === 4, { reb: tv('nba', 'reb', 'for'), td: tv('nfl', 'td', 'for'), ppg: tv('nhl', 'ppg', 'for'), crd: tv('soccer', 'tcrd', 'game') });
-    check('1g each sport\'s parts: NBA / football quarters and halves, men\'s college halves, the NHL\'s periods, those with overtime, soccer\'s halves, baseball\'s 1st inning and F5, tennis\'s 1st set; a baseball player the 1st inning and F5 of what the plays time, steals none',
+    const INN = 'i1,f5,l4,i2,i3,i4,i5,i6,i7,i8,i9,ot';
+    check('1g each sport\'s parts: NBA / football quarters and halves, men\'s college halves, the NHL\'s periods, those with overtime, soccer\'s halves, baseball\'s 1st inning, F5, the last four, every inning and the extra ones (1.88.0), tennis\'s 1st set; a baseball player the same of what the plays time',
       S.SX_PARTS.nba.map(x => x.key).join() === 'full,q1,h1,q2,q3,q4,h2,ot,g' && S.SX_PARTS.ncaam.map(x => x.key).join() === 'full,h1,h2,ot,g' && S.SX_PARTS.nhl.map(x => x.label).join() === 'Full,1P,2P,3P,OT,the game' /* (1.74.0: a shoot-out is no period — the owner: "having its own period isnt needed" — but a view of its own: v174_sx_so_unit) */
-      && S.SX_PARTS.soccer.map(x => x.key).join() === 'full,h1,h2,g' /* (1.74.0: overtime where the sport has it, and 'g' — the game by the clock, a part only with a stretch on —: never a list's own option) */ && S.SX_PARTS.mlb.map(x => x.key).join() === 'full,i1,f5' && S.SX_PARTS.tennis[1].key === 's1'
-      && S.sxStats('mlb', 'p').every(s => s.parts.join() === (s.key === 'sb' ? '' : 'i1,f5')) /* (feedback batch, Dec 27 2026: their innings, from the same plays "When it came in" goes by; none before) */ && S.sxStats('mlb', 't', 'game').find(s => s.key === 'tot').parts.join() === 'i1,f5');
+      && S.SX_PARTS.soccer.map(x => x.key).join() === 'full,h1,h2,g' /* (1.74.0: overtime where the sport has it, and 'g' — the game by the clock, a part only with a stretch on —: never a list's own option) */ && S.SX_PARTS.mlb.map(x => x.key).join() === `full,${INN}` && S.SX_PARTS.tennis[1].key === 's1'
+      && S.sxStats('mlb', 'p').every(s => s.parts.join() === INN) /* (feedback batch, Dec 27 2026: their innings, from the same plays "When it came in" goes by; none before) */ && S.sxStats('mlb', 't', 'game').find(s => s.key === 'tot').parts.join() === INN);
     const so = (sp, k, mk) => JSON.stringify(S.sxStatOf(sp, k, mk));
     check('1h a deep link\'s words: "1st Quarter Points" → points 1Q, "Points 1H" → 1H, "1st Period Shots on Goal" → SOG 1P, "PRA" and "Pts + Reb + Ast" alike, "2nd Half Rebounds"',
       so('nba', 'p', '1st Quarter Points') === '{"stat":"pts","part":"q1"}' && so('nba', 'p', 'Points 1H') === '{"stat":"pts","part":"h1"}' && so('nhl', 'p', '1st Period Shots on Goal') === '{"stat":"sog","part":"p1"}'
@@ -210,9 +213,9 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
       && S.sxStatOf('nba', 't', 'Point Spread').stat === 'mar' && so('soccer', 't', 'Total Corners') === '{"stat":"tcor","part":"full","lens":"game"}' && so('nba', 't', 'Rebounds') === '{"stat":"reb","part":"full"}'
       && S.sxStatOf('nfl', 't', 'Total Yards')?.stat === 'yds' && S.sxStatOf('soccer', 't', 'Both Teams To Score')?.stat === 'btts',
       [so('nba', 't', 'Total Points'), so('nba', 't', '1st Half Total Points'), so('soccer', 't', 'Total Corners'), so('nfl', 't', 'Total Yards')]);
-    check('1j words no pill reads: the rest of the game, a race, a part a stat isn\'t counted by (minutes 1Q), nonsense → none',
+    check('1j words no pill reads: the rest of the game, a race, a part a stat isn\'t counted by (a first basket\'s 1Q), nonsense → none',
       S.sxStatOf('nba', 'p', 'Points Rest of Game') === null && S.sxStatOf('nba', 't', 'Race to 20 Points') === null && S.sxStatOf('nba', 'p', 'Points (excluding OT)') === null /* (1.74.0: "Overtime Points" is one now) */
-      && S.sxStatOf('nba', 'p', '1st Quarter Minutes') === null && S.sxStatOf('nba', 'p', 'Banana Splits') === null && S.sxPartIn('Points') === '' && S.sxPartIn('First 5 Innings Runs') === 'f5');
+      && S.sxStatOf('nba', 'p', '1st Quarter Minutes')?.part === 'q1' /* (1.88.0: minutes have parts now) */ && S.sxStatOf('nba', 'p', '1st Quarter First Basket') === null && S.sxStatOf('nba', 'p', 'Banana Splits') === null && S.sxPartIn('Points') === '' && S.sxPartIn('First 5 Innings Runs') === 'f5');
   }
 
   /* ======== 2. the hit rates */
@@ -334,7 +337,7 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     const before = calls.length;
     let p1 = S.sxSeries(sel, { stat: 'pts', part: 'q1' });
     check('4k points 1Q: each of his last 10 games\' play feeds asked (3 here), the scoring-only view — it carries every point', p1.st === 'ok' && p1.want === 3 && /^1Q from Real's play-by-play \(0 of 3 games read so far\)/.test(p1.note) /* (1.73.0's review, moved: the source with no count of its own — "of the last 3 games" stood under a chart of others) */, p1.note);
-    await wait(300); S.sxSeries(sel, { stat: 'pts', part: 'q1' }); await wait(900); p1 = S.sxSeries(sel, { stat: 'pts', part: 'q1' }); // (the page draws again as an answer lands: 1.73.0's own-plays read refused, the feeds are asked at that draw)
+    await wait(300); S.sxSeries(sel, { stat: 'pts', part: 'q1' }); await wait(900); S.sxSeries(sel, { stat: 'pts', part: 'q1' }); await wait(900); p1 = S.sxSeries(sel, { stat: 'pts', part: 'q1' }); /* (1.88.0: a game whose feed doesn't say it is looked for in the other play-by-play once; nobody answers here) */ // (the page draws again as an answer lands: 1.73.0's own-plays read refused, the feeds are asked at that draw)
     // (1.73.0, #2: his season's own plays are asked first, one read — 404 in this stand-in Real, so the page goes on by each game's feed as before)
     const OWN = /\/plays\/recent\?/, feeds = calls.slice(before).map(c => c.p).filter(p => !OWN.test(p));
     check('4l …3 reads, all view=scoring; the 1Q points: 5 in game 9001; the two whose feeds don\'t name him are no number ("didn\'t add up")',
@@ -422,8 +425,8 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     check('5a a season with no games: said, with the way out (1.74.0, #84: last season\'s is looked at by itself, and with none there either both are said to be empty; "this season" picked by hand stays it)', /Reading last season/.test(e0.note) && e.st === 'ok' && !e.games.length && e.note === 'No games played this season or last' && e.seaNone === 'both' && eX.note === 'No games played this season', { e0: e0.note, eX: eX.note, e });
     const t = S.sxSeries({ k: 't', sp: 'tennis', id: '9' }, { stat: 'gw' });
     check('5b a tennis or golf "team": none — "look up a player"', /Tennis has no team numbers — look up a player/.test(t.note), t.note);
-    const m = S.sxSeries(sel, { stat: 'min', part: 'q1' });
-    check('5c a part a stat isn\'t counted by (minutes 1Q): the whole game, said', m.part === 'full' && /1Q isn't counted for minutes — the whole game is shown/.test(m.note) && m.games.length === 3, m.note);
+    const m = S.sxSeries(sel, { stat: 'fsc', part: 'q1' });
+    check('5c a part a stat isn\'t counted by (the first basket\'s 1Q): the whole game, said', m.part === 'full' && /1Q isn't counted for first basket of the game — the whole game is shown/.test(m.note), m.note);
     const nothing = S.sxEnt(null), ns = S.sxSeries(null, {});
     check('5d nothing to look up: said, never a crash', nothing.st === 'err' && ns.st === 'err' && ns.note === 'Nothing to look up');
     const all = [S.sxEnt(sel), S.sxSeries(sel, { stat: 'pts', part: 'q1' }), S.sxSeries(sel, { stat: 'reb', part: 'q4' }), S.sxSeries(sel, { stat: 'dd' }), S.sxSeries({ k: 't', sp: 'nba', id: '1' }, { stat: 'reb', lens: 'against', part: 'full' }),

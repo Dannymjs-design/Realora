@@ -15,9 +15,11 @@ const DN0 = "  /* 1.84.13 — the day's recommended picks", DN1 = '  /* 1.58 —
 const noDn = src => { const a = src.indexOf(DN0), b = src.indexOf(DN1, a); if (a < 0) return src; if (b < 0 || src.indexOf(DN0, a + 1) > 0) throw new Error('the day\'s notes were not found by their marks'); return src.slice(0, a) + DN + src.slice(b); };
 // 1.85.0: More matches (`mm*`) is a page of the same place, drawn with the main screen's and the explorer's own parts: its block goes out with them, the names the panel's draw and taps call put back as nothing.
 const MM0 = '  /* 1.85.0 — More matches: soccer Real', MM1 = '  /* ---- 1.85.0 — More matches (end) */\n', MMS = '  const mmDraw = () => {}, mmHead = () => {}, mmAct = () => {}, mmEs = () => false;\n';
-const noMm = src => { const a = src.indexOf(MM0), b = src.indexOf(MM1, a); if (a < 0) return src; if (b < 0 || src.indexOf(MM0, a + 1) > 0) throw new Error('More matches was not found by its marks'); return noS2(src.slice(0, a) + MMS + src.slice(b + MM1.length)); };
+const noMm = src => { const a = src.indexOf(MM0), b = src.indexOf(MM1, a); if (a < 0) return src; if (b < 0 || src.indexOf(MM0, a + 1) > 0) throw new Error('More matches was not found by its marks'); return noS3(noS2(src.slice(0, a) + MMS + src.slice(b + MM1.length))); };
 // 1.86.0: the second source of a college side's games (`s2*`) serves those two places alone, and goes out with them.
 const S20 = '  /* 1.86.0 — a second source for a college side', S21 = '  /* ---- 1.86.0 — a second source (end) */\n', noS2 = src => { const a = src.indexOf(S20), b = src.indexOf(S21, a); if (a < 0) return src; if (b < 0 || src.indexOf(S20, a + 1) > 0) throw new Error('the second source was not found by its marks'); return src.slice(0, a) + src.slice(b + S21.length); };
+/** (1.88.0) A period for every number: its block out, by its marks. */
+const S30 = '  /* 1.88.0 — a period for every number (', S31 = '  /* ---- 1.88.0 — a period for every number (end) */\n', noS3 = src => { const a = src.indexOf(S30), b = src.indexOf(S31, a); if (a < 0) return src; if (b < 0 || src.indexOf(S30, a + 1) > 0) throw new Error('the period block was not found by its marks'); return src.slice(0, a) + src.slice(b + S31.length); };
 /** The main screen's two blocks out → { src, cut: its lines, names } (a script without one: as it is). */
 const noHm = src0 => { const names = new Set(); let cut = 0, src = noMm(noDn(src0));
   for (const [A, E] of HMB) { const a = src.search(A), e = E.exec(src); if (a < 0 && !e) continue; if (a < 0 || !e || e.index < a) throw new Error('the main screen\'s blocks were not found by their marks'); const b = src.slice(a, e.index + e[0].length); cut += b.split('\n').length; for (const m of b.matchAll(/^ {2}(?:async )?(?:const|let|function\*?) +(.*)$/gm)) for (const n of m[1].matchAll(/\b(hm[A-Z]\w*|HM_\w+|HM)\b(?=\s*(?:=[^=>]|,|\(|;))/g)) names.add(n[1]); src = src.slice(0, a) + src.slice(e.index + e[0].length); }
@@ -41,4 +43,4 @@ const noSx = src0 => {
   const left = [...names].filter(n => !(n in all) && n !== 'SX_SOFT' && new RegExp(`\\b${n}\\b`).test(code.replace(/\/\/ .*$/gm, '')));
   return { src: rest, cut: eng.split('\n').length + page.split('\n').length + h.cut, left, neu };
 };
-module.exports = { noSx };
+module.exports = { noS3, noSx };

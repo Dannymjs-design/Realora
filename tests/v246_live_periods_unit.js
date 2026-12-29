@@ -3,7 +3,7 @@
 // RP_FILE=<another copy of the script> runs it against that one.
 'use strict';
 const LS = require('./_script'), load0 = LS.load; let HOOKED = false; // (4e hooks its own sxTmPart: the script's is put out of the way there, 1.84.70)
-LS.load = (names, st, o = {}) => load0([...new Set([...names, 'tickLiveNow', 'clockNow', 'noteObs', '~sxLfOf'])], st, HOOKED && o.src ? { ...o, src: o.src.replace('  function sxTmPart(', '  function sxTmPartOwn(') } : o);
+LS.load = (names, st, o = {}) => load0([...new Set([...names, 'tickLiveNow', 'clockNow', 'noteObs', '~sxLfOf'])], st, HOOKED && o.src ? { ...o, src: o.src.replace('  function sxTmPart(', '  function sxTmPartOwn(').replace('  const s3Of = (sp, key, team) => { ', '  const s3Of = (sp, key, team) => { return null; ') /* (1.88.0: Real\'s plays alone) */ } : o);
 const { LG, G, sim, cut, world, words, selT, selP, clock } = require('./_live_sum_world');
 let n = 0, bad = 0; const ok = (c, w) => { n++; if (!c) { bad++; console.log('WRONG', w); } }, J = JSON.stringify;
 /** A game whose goals or points are these alone: [[the side (0 away, 1 home), the minute it was scored in]]. */

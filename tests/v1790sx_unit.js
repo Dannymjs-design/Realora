@@ -58,21 +58,24 @@ const recOf = (sport, pred = {}) => ({ at: Date.now() - 3 * 3600e3, ver: 'test',
 {
   let n = 0; const seen = {};
   for (const sport of Object.keys(GAMES)) {
-    const { g } = put(sport), rec = recOf(sport), bad = [], none = [];
+    const { g } = put(sport), rec = recOf(sport), bad = [], none = [], noCard = [];
     for (const b of GAMES[sport].box) for (const s of S.sxStats(sport, 'p', null, b.position) || []) {
-      if (s.kind !== 'n') continue;
+      if (/^(?:ppsv|evsv)$/.test(s.key)) { noCard.push([s.key, (S.sxTonight({ k: 'p', sp: sport, id: b.playerId, pos: b.position, n: 'x', tid: b.teamId }, { stat: s.key, part: 'full' }) || {}).v]); continue; } // (1.88.0: a goalie's saves on power plays and at even strength: no card of the panel is of them — it would read "Saves" in the words —, and this box splits none: no number, never his 13)
+      if (s.kind !== 'n' || /^(?:tpp|ftp|fgp)$/.test(s.key) /* (1.88.0: a percentage, which no card of the panel has: v259_pieces_unit) */) continue;
       const t = S.sxTonight({ k: 'p', sp: sport, id: b.playerId, pos: b.position, n: 'x', tid: b.teamId }, { stat: s.key, part: 'full' });
       const pl = `${b.player.firstName} ${b.player.lastName}`, st = S.liveOf({ player: pl, team: b.teamId === 1 ? 'AAA' : 'HHH', market: s.mk, line: `${(t ? t.v : 0) + 40.5}`, pick: 'over', projection: (t ? t.v : 0) + 20, range_low: 0, range_high: 90, confidence: 60 }, true, rec), hv = st && st.nums && Number.isFinite(+st.nums.have) ? +st.nums.have : null;
       if (hv == null || !t) { if (t && st && st.nums) bad.push([pl, s.key, t.v, hv]); else none.push(`${b.position} ${s.key}`); continue; }
       n++; (seen[sport] ||= new Set()).add(s.key); if (Math.abs(hv - t.v) > 0.051) bad.push([pl, s.key, t.v, hv]);
     }
     for (const lens of ['for', 'game']) for (const id of [1, 2]) for (const s of S.sxStats(sport, 't', lens) || []) {
-      if (s.kind !== 'n') continue;
+      if (sport === 'nhl' && s.key === 'sv') { noCard.push(['sv', (S.sxTonight({ k: 't', sp: sport, id, n: 'x' }, { stat: s.key, part: 'full', lens }) || {}).v]); continue; } // (1.88.0: a side's saves, its goalie's own: no card of the panel is of them, "AAA Saves" is read as a team pick on the score)
+      if (s.kind !== 'n' || s.s3 /* (1.88.0: no card has it) */ || /^(?:d3[ma]|rz[am])$/.test(s.key) /* (1.88.0: football's third downs and trips inside the 20, which no card of the panel counts: v260_grid_pieces_unit) */) continue;
       const t = S.sxTonight({ k: 't', sp: sport, id, n: 'x' }, { stat: s.key, part: 'full', lens }), tm = lens === 'game' ? 'game' : id === 1 ? 'AAA' : 'HHH';
       const mk = lens === 'game' ? s.mk : s.src === 'sc' ? `${tm} Team Total` : `${tm} ${s.mk}`, st = S.liveOf({ market: mk, pick: `Over ${(t ? t.v : 0) + 60.5}`, team: tm, projection: (t ? t.v : 0) + 20, confidence: 60, ...(s.src === 'sc' ? { counts: 'score' } : {}) }, false, rec), hv = st && st.nums && Number.isFinite(+st.nums.have) ? +st.nums.have : null;
       if (hv == null || !t) { if (t && st && st.nums) bad.push([tm, s.key, t.v, hv]); else none.push(`${tm} ${s.key}`); continue; }
       n++; (seen[sport] ||= new Set()).add(`${lens}:${s.key}`); if (Math.abs(hv - t.v) > 0.051) bad.push([tm, s.key, t.v, hv]);
     }
+    if (sport === 'nhl') T('b. nhl, what no card of the panel is of: a side\'s saves tonight are its goalie\'s 13, his saves by strength no number where the box has no split', () => [noCard.length === 6 && noCard.every(([k, v]) => v === (k === 'sv' ? 13 : null)), noCard]);
     T(`b. ${sport}: every number of tonight on the explorer's page is the card's "has N" (a player's and a side's, for and both sides)`, () => [!bad.length && seen[sport] && seen[sport].size >= 8, { stats: seen[sport] && [...seen[sport]].join(' '), bad, unread: [...new Set(none)].join(', '), at: g.periodName }]);
   }
   // (moved with main's 1.73.0 / 1.74.0, whose page says where a part stands and how a yes / no does — until then it said nothing of either: still never a number the box can't give)
