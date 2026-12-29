@@ -10,7 +10,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const HOME = 'https://www.realapp.com/', HDR_EVERY = 10 * 60000;
+const HOME = 'https://www.realapp.com/', HDR_EVERY = 4 * 60000; // (the headers of a signed-out page stand five minutes: at ten every second five were refused, Dec 28 2026 — half the owner's evening)
 /** Never asked, whoever asks: posts, polls, accounts, prices, Real's AI. */
 const NEVER = /\/(?:comments|polls|predictions?|wagers|users?|intellisearch|odds|timesegments|livefeed)\b/i;
 /** The same question however it was written: its parameters in one order. */
@@ -52,7 +52,7 @@ function makeGate({ browser, REC, log = () => {}, LIVE = 30000, HDR_PAGE = HOME 
   const ready = async () => { if (hdr && Date.now() - hdrAt < HDR_EVERY) return; hdrP = hdrP || headers().finally(() => { hdrP = null; }); if (!hdr) await hdrP; else hdrP.catch(e => log(`headers: ${e.message}`)); };
   const see = g => { if (g && g.id != null && g.status) G.set(+g.id, { live: /progress|live|half|break/i.test(g.status) && !g.isClosed, fin: !!g.isClosed || /final|closed|complete/i.test(g.status) }); };
   function keep(k, body) { const t = JSON.stringify(body), h = hash(k), at = Date.now(), d = path.join(REC, h); const m = mem.get(k); if (m && textOf(m) === t) return t; try { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, `${at}.json.gz`), zlib.gzipSync(t, { level: 3 })); fs.appendFileSync(path.join(REC, 'index.jsonl'), JSON.stringify({ at, h, p: k }) + '\n'); } catch (e) { log(`not kept: ${e.message}`); } return t; }
-  async function read(k) {
+  async function read(k, again = false) {
     await ready();
     const me = { pr: firstOf(k), n: seq++ }; line.push(me); while (!over && (active >= 2 || Date.now() < holdTo || Date.now() - last < 200 || line.some(x => x.pr < me.pr || (x.pr === me.pr && x.n < me.n)))) await sleep(20);
     line.splice(line.indexOf(me), 1); if (over) return { st: 0, body: null };
@@ -60,6 +60,7 @@ function makeGate({ browser, REC, log = () => {}, LIVE = 30000, HDR_PAGE = HOME 
     try { r = await pg.evaluate(async (u, h) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 25000); try { const x = await fetch(u, { method: 'GET', headers: h, signal: c.signal }); return { st: x.status, t: await x.text() }; } catch (e) { return { st: 0, t: String(e) }; } finally { clearTimeout(t); } }, host + k, hdr); } catch (e) { r = { st: 0, t: String(e) }; hdr = null; }
     active--; const kd = kindOf(k), n = kinds[kd] = kinds[kd] || {}; n[r.st] = (n[r.st] || 0) + 1;
     if (r.st === 429) { stats.e429++; hold = Math.min(300000, hold ? hold * 2 : 15000); holdTo = Date.now() + hold; log(`Real asked to slow down: nothing for ${hold / 1000} s`); return { st: 429, body: null }; }
+    if ((r.st === 401 || r.st === 403) && n[200] && !again && Date.now() - hdrAt > 30000) { stats.bad++; hdrAt = 0; hdrP = hdrP || headers().finally(() => { hdrP = null; }); await hdrP.catch(e => log(`headers: ${e.message}`)); return read(k, true); } /* (it answered before: the headers ran out) */
     if (r.st !== 200) { stats.bad++; if ((r.st === 401 || r.st === 403) && n[r.st] >= 3 && !n[200]) refused.add(kd); return { st: r.st, body: null }; }
     hold = 0; stats.ok++; stats.bytes += r.t.length; let b; try { b = JSON.parse(r.t); } catch { return { st: 502, body: null }; }
     if (/^\/home\//.test(k)) { const walk = (o, d) => { if (!o || typeof o !== 'object' || d > 6) return; if (o.awayTeamId != null && o.status) see(o); for (const v of Array.isArray(o) ? o : Object.values(o)) walk(v, d + 1); }; walk(b, 0); } else if (b && b.game) see(b.game);

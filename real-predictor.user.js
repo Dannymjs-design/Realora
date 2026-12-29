@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.87.2
+// @version      1.87.3
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -44904,7 +44904,7 @@ Answer with the JSON object described by the response format.`;
   const sxAgain = () => { sxErr.clear(); if (view.sx && view.sx.mode === 'search') { sxSrAgain(); if (sxSearchOff) { sxSearchOff = false; sxSearchTry = true; } } sxVer++; };
   /** Where a path stands: 'ok' (kept), 'none' (1.73.0, #65: Real answered and has nothing there — a game with no play-by-play), 'load' (being read,
    *  or waiting for the gates), 'err' (failed a moment ago). */
-  const sxState = p => (sxMem.has(p) ? (sxMem.get(p).v || {}).none ? 'none' : 'ok' : sxFly.has(p) ? 'load' : Date.now() - (sxErr.get(p) || 0) < SX_RETRY ? 'err' : 'load');
+  const sxState = p => (sxMem.has(p) ? (sxMem.get(p).v || {}).none ? 'none' : 'ok' : sxFly.has(p) ? 'load' : sxErr.has(p) && Date.now() - sxErr.get(p) < SX_RETRY ? 'err' : 'load'); // (1.87.3: the clock is asked only where a read failed: 66 times a press on a season's page)
   /* 1.78.0 — the pictures (the owner, Dec 23 2026: "real has the players picture on their profile if we can add players picture? Just for the fun of it ?"): Real names one by a code (`avatar`) on every player and side in the answers a page reads anyway. The codes are kept in this tab's
    * memory alone, none is asked for, and the picture is an <img> the browser loads from Real's own image host as it does on Real's page — never one of the panel's requests (sxFace). */
   const sxAvU = (k, c, z) => `https://media.realapp.com/assets/${k === 't' ? 'teams' : 'players'}/default/${z}/${encodeURIComponent(c)}.webp`;

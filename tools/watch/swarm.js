@@ -93,7 +93,7 @@ if (require.main !== module) return;
 
 /* ------------------------------------------------------------------ the run */
 let pp; try { pp = require('puppeteer'); } catch { try { pp = require(path.join(ROOT, 'node_modules', 'puppeteer')); } catch { console.error('Puppeteer is missing. In the Realora folder run:  npm install --no-save puppeteer'); process.exit(1); } }
-const { report, sheetsOf } = require('./swarm-report.js');
+const { report, sheetsOf, lagOf } = require('./swarm-report.js');
 const EXE = process.env.PUPPETEER_EXECUTABLE_PATH || undefined, browsers = [];
 const newBrowser = async () => { const b = await pp.launch({ headless: !opt('show', false), executablePath: EXE, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false, /* (Ctrl+C is ours: Puppeteer's own way with it ends everything before the report) */ protocolTimeout: 120000, args: ['--no-sandbox', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-dev-shm-usage', '--mute-audio'] }); return b; };
 /** The i-th browser; one that went away (a crash, a computer short of memory) is started again. */
@@ -143,12 +143,12 @@ async function run({ gate, OUT, clock, nowMs, phoneShare = 0.34 }) {
   const boxTxt = (x, w) => { const b = w.k === 't' ? x.tb && x.tb.get(w.id) : x.box && x.box.get(w.id); return b ? `${w.k === 'p' && b.minutes != null ? `${b.minutes}:${two(+b.seconds || 0)} min  ` : ''}${colsOf(b)}`.slice(0, 260) : 'not in Real\'s box'; };
   /* the numbers */
   async function numberer(i) {
-    let T = null, born = 0; const logs = new Set();
+    let T = null, born = 0, slow = 0; const logs = new Set();
     while (!stop) {
       try { if (T && Date.now() - born > 40 * 60000) { await T.ctx.close().catch(() => {}); T = null; } if (!T) { born = Date.now(); T = await openPanel(await browserAt(i % NB), gate, P, { clock: clock && clock() }); logs.clear(); await sleep(8000); }
         const mine = [...G.values()].filter(x => on(x) || (fin(x) && x.seen && !x.done)).filter((x, n) => n % numbers === i); if (!mine.length) { await sleep(5000); continue; }
         const t0 = Date.now(); for (const x of mine) { if (stop) break; if (!(await people(x))) continue; const r = await T.page.evaluate(GRID, { gid: String(x.id), sp: x.sp, who: x.who, logs: !logs.has(x.id) }); if (!logs.has(x.id)) { logs.add(x.id); continue; } if (r.none) { x.none = (x.none || 0) + 1; continue; }
-          x.seen = 1; const f = gone(x.g); cells += r.out.length; line('moves.jsonl', { t: nowMs(), id: x.id, sp: x.sp, f: f == null ? null : +f.toFixed(4), c: clockOf(x.g), g: r.g, fin: fin(x) ? 1 : 0, r: r.out }); if (fin(x) && r.g.st === 2) { if ((x.finN = (x.finN || 0) + 1) >= 2) { x.done = 1; line('finals.jsonl', { id: x.id, sp: x.sp, c: clockOf(x.g), who: x.who, r: r.out, box: [...x.box].map(([k, b]) => [k, colsOf(b)]) }); log(`final: ${clockOf(x.g)}`); } } }
+          x.seen = 1; const f = gone(x.g); if (on(x) && lagOf({ sp: x.sp, c: clockOf(x.g), g: r.g }) > 150) { if (++slow >= 3) { slow = 0; log(`numbers ${i}: its panel had fallen behind the game, opened again`); await T.ctx.close().catch(() => {}); T = null; break; } } else slow = 0; cells += r.out.length; line('moves.jsonl', { t: nowMs(), id: x.id, sp: x.sp, f: f == null ? null : +f.toFixed(4), c: clockOf(x.g), g: r.g, fin: fin(x) ? 1 : 0, r: r.out }); if (fin(x) && r.g.st === 2) { if ((x.finN = (x.finN || 0) + 1) >= 2) { x.done = 1; line('finals.jsonl', { id: x.id, sp: x.sp, c: clockOf(x.g), who: x.who, r: r.out, box: [...x.box].map(([k, b]) => [k, colsOf(b)]) }); log(`final: ${clockOf(x.g)}`); } } }
         await sleep(Math.max(1000, 40000 - (Date.now() - t0)));
       } catch (e) { log(`numbers ${i}: ${String(e.message).slice(0, 160)}`); try { await T.ctx.close(); } catch { /* gone */ } T = null; await sleep(3000); }
     }
