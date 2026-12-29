@@ -100,7 +100,7 @@ T('3d no list yet: Lists opens the games to pick', () => { const w = world(); w.
 T('7a folded by its button; the folded panel has no such row, only itself; the game\'s row under it still folds by a tap, both rows move the panel', () => { const w = world(); w.tap('.nvf'); const a = [w.S.view.open, w.q('.nvrow').classList.contains('off'), w.head()]; return [!a[0] && a[1] && /SAC.*70.*72.*OKC/.test(a[2]) && /for \(const h of \[ui\.head, ui\.nv\]\) panelDrag\(h, w/.test(SRC), a]; });
 T('7b the row\'s own empty stretch does nothing (a thumb that misses a word never folds the panel)', () => { const w = world(); w.tap(w.q('.nvrow > .sp')); return [w.S.view.open === true, w.S.view.open]; });
 /* ---- 8: no key, no game */
-T('8a no key yet: ⚙ alone, no row over it — there is nowhere to go', () => { const w = world({ nokey: true, r: null, phase: 'nokey' }); return [w.q('.nvrow').classList.contains('off') && /Add your Claude API key/.test(w.body() + w.head()), [w.q('.nvrow').className, w.head()]]; });
+T('8a no key yet: ⚙ in the game\'s place, the row over it (1.87.2: Stats needs no key; before, ⚙ stood alone)', () => { const w = world({ nokey: true, r: null, phase: 'nokey' }); return [!w.q('.nvrow').classList.contains('off') && /Add your Claude API key/.test(w.body() + w.head()), [w.q('.nvrow').className, w.head()]]; });
 /* ---- 9: sizes and words */
 {
   const { S } = world(), css = S.CSS, rule = s => { const i = css.indexOf(`${s}{`); return i < 0 ? '' : css.slice(i + s.length + 1, css.indexOf('}', i)); }, nv = css.slice(css.indexOf('1.83.8 — Game · Stats · Lists'), css.indexOf('.lksw{display:flex'));
