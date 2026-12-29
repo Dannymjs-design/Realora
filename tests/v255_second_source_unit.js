@@ -58,7 +58,7 @@ function net(u) {
 }
 const gm = o => { asked.push(o.url); if (o.method !== 'GET' || o.data || o.headers || !o.anonymous || o.redirect !== 'error') throw new Error('not a plain GET'); const a = net(o.url); Promise.resolve().then(() => (a ? o.onload({ status: 200, responseText: J(a), responseHeaders: '', finalUrl: o.url }) : o.onerror({}))); return { abort() {} }; };
 const cut = '  async function realGetRaw(', at = src.indexOf(cut); if (at < 0) throw new Error('realGetRaw is not written as it was'); src = src.slice(0, at) + '  async function realGetRaw(p) { return globalThis.__real(p); }\n  async function realGetRawWas(' + src.slice(at + cut.length); globalThis.__real = p => Real(p);
-const NM = ['S2', 's2Url', 's2Fill', 's2Own', 's2Ans', 's2Of', 'sxSeaSee', 'sxSeen', 'sxMem', 'sxSchedParse', 'sxLogParse', 'sxStretchParse', 'sxBoxParse', 'sxFeedParse', 'sxOwnParse', 'sxHand', 'hmPack', 'view', 'sxInMay'];
+const NM = ['sxPtlHtml', 'S2', 's2Url', 's2Fill', 's2Own', 's2Ans', 's2Of', 'sxSeaSee', 'sxSeen', 'sxMem', 'sxSchedParse', 'sxLogParse', 'sxStretchParse', 'sxBoxParse', 'sxFeedParse', 'sxOwnParse', 'sxHand', 'hmPack', 'view', 'sxInMay'];
 const world = () => { const S = load(NM, { settings: { apiKey: 'k' } }, { src, gm, setTimeout: (f, ms) => setTimeout(f, ms / 40) }); S.sxSeaSee('ncaaw', 2027); S.sxSeaSee('ncaam', 2027); return S; };
 const sv = g => Object.fromEntries(g.sv);
 
@@ -95,5 +95,6 @@ const sv = g => Object.fromEntries(g.sv);
     S = world(); const far = sched('9101', [{ ...G[0], id: '401777777' }]); check('7b. no game in common with ESPN\'s side of that number: nothing is added', (await S.s2Fill(SW, far)) === far, true); }
   // 8: the owner: "Let Claude use them"
   { S = world(); S.view.sx = { sel: { k: 't', sp: 'ncaaw', id: '9101' } }; const was = S.sxInMay(); S.sxMem.set(SW, { at: NOW, ttl: 1e9, b: 1, v: { g: [], s2: [7, 'ESPN'] } }); check('8. an insight may be asked for with the second source\'s games on the page as without', [was, S.sxInMay(), J(S.s2Of(S.view.sx.sel))], [true, true, J([7, 'ESPN'])]); }
+  { S = world(); const sel = { k: 't', sp: 'ncaaw', id: '9101' }; S.sxMem.set(SW, { at: NOW, ttl: 1e9, b: 1, v: { g: [], s2: [7, 'ESPN'] } }); check('9. …and the page never says whose games they are (1.88.0, the owner: "do not label it")', [S.s2Of(sel), S.sxPtlHtml({ k: 't', sp: 'ncaaw', sel, q: { sea: 'cur' }, ent: { cur: 2027 }, ptl: null })], [[7, 'ESPN'], '']); }
   done();
 })().catch(e => { console.log(e); process.exit(1); });

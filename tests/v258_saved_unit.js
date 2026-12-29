@@ -37,7 +37,7 @@ const LINES = () => { at = 0; const nh = side('nba', true), na = side('nba'), sh
 const won = (e, v) => (v === '?' ? 'x' : +(e.sd === 'o' ? v > e.ln : v < e.ln));
 
 /* ---- a tab with those lines, its main screen drawn */
-const tab = async (rows, o = {}) => { const w = await world({ f: o.f || onIt, names: NAMES, store: o.store || { sxSaved: rows } }), S = w.S; S.view.sx = { ...S.sxBlank(), hm: true, mode: 'search', q: '', ask: '' }; return { ...w, V: 0,
+const tab = async (rows, o = {}) => { const w = await world({ f: o.f || onIt, names: NAMES, gm: x => { setTimeout(() => x.onload({ status: 200, responseText: '{}', responseHeaders: '', finalUrl: x.url }), 1); return { abort() {} }; } /* (1.88.0: a part Real's plays don't say is looked for in the other play-by-play, which has none of these games: v259_pieces_unit has the ones it tells) */, store: o.store || { sxSaved: rows } }), S = w.S; S.view.sx = { ...S.sxBlank(), hm: true, mode: 'search', q: '', ask: '' }; return { ...w, V: 0,
   main: () => { S.view.sx = { ...S.sxBlank(), hm: true, mode: 'search', q: '', ask: '' }; S.hmOpen(); return words(S.hmRegions().sv || ''); }, list: (q = {}) => { S.view.sx = { ...S.sxBlank(), mode: 'saved', ...q }; return S.sxSvPage(); },
   of: re => w.calls.filter(p => TON.test(p) && re.test(p)) }; };
 /** drawn and its queue turned until nothing of it is under way and nothing new was asked for a while; the most of the plays asked at one time */

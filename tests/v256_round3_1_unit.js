@@ -18,7 +18,7 @@ const NAMES = ['~sxDotN', '~sxWhAts', '~sxPjNoW', 'sxTw'];
 
   /* ---- 3. the caption */
   { const F = man('nba', 'F'), a = await page(F, { stat: 'pts' }), pj = a.m.proj, near = Math.floor(pj) + 0.5, far = Math.floor(pj) + 8.5, n = await page(F, { stat: 'pts', line: near }), d = await page(F, { stat: 'pts', line: far }), nw = cap(n), dw = cap(d), dot = r => /class="pj"/.test(r.part('ch'));
-    await T('3a the projection as good as on the line: nothing calls the dashed line the estimate; its number, and why no line of its own', () => [pj > 0 && !dot(n) && !/at the dashed line/.test(nw) && !/dotted/.test(nw) && /, \d+(?:\.\d+)?, (?:too close to the line to draw|right on the line)/.test(nw), [pj, near, nw]]);
+    await T('3a the projection as good as on the line: nothing calls the dashed line the estimate; and, since 1.88.0, no word of a line that isn\'t drawn beside the outlined bar that stands there with that number', () => [pj > 0 && !dot(n) && !/at the dashed line/.test(nw) && !/dotted|too close to the line|right on the line/.test(nw) && /our estimate, \d+(?:\.\d+)? /.test(nw) && /<path class="po"/.test(n.part('ch')) && new RegExp(`>${Math.round(pj)}(?:\\.\\d)?<`).test(n.part('ch')), [pj, near, nw]]);
     await T('3b (a guard) away from it the dotted line is there, and said', () => [dot(d) && /dotted: /.test(dw), dw]);
     await T('3c the words name their chart, as the supporting one stands between the two', () => [/^Points chart: /i.test(nw) && /class="sxsup|Supporting/.test(n.h), nw.slice(0, 60)]); }
 
