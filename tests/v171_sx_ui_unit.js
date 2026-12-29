@@ -334,10 +334,10 @@ T('n8. a phone\'s taps 40 px: the pills, the switches, the hit-rate cells, the l
   T('rv6. F7: the search reads 350 ms after the last letter (the spec\'s), not 200', () => { S.view.sx = { ...S.sxBlank(), mode: 'search', back: {} }; timers.length = 0; S.sxInput('Zzab'); const t = timers.find(([, ms]) => ms === 350); timers.length = 0; return [!!t, '']; });
   // N8: a window past the games read
   // (1.71.3's second review, 26: L15 and L20 were left out there; 1.73.0, #2 / #3: they say how many more games they need, and a tap reads them)
-  T('rv7. N8: a part read for the newest 10 of more games — L15, L20 and the season say how many more they need, never a rate over 10 under L15', () => {
+  T('rv7. N8: a part read for the newest 10 of more games — L15 and L20 say how many more they need, never a rate over 10 under L15; the season the rate of those ten, with a + (1.87.1)', () => {
     const k = S.sxKpiHtml(ENG.sxCalc(), { win: 'l10', kind: 'n', side: 'o', lnTxt: '5.5', tot: 22, got: 10, allLab: 'SZN' });
     const cell = lab => (k.match(new RegExp(`<button[^>]*><i>${lab}</i>[\\s\\S]*?</button>`)) || [''])[0];
-    return [/<b>＋5<\/b><small>games/.test(cell('L15')) && /<b>＋10<\/b><small>games/.test(cell('L20')) && /<b>＋12<\/b><small>games/.test(cell('SZN')) /* (1.73.0: words that say a tap adds them; "read 5 more" in grey looked switched off) */ && !/%/.test(cell('L15') + cell('L20') + cell('SZN')) && /%/.test(cell('L10')) && !/disabled/.test(k), cell('L15')];
+    return [/<b>＋5<\/b><small>games/.test(cell('L15')) && /<b>＋10<\/b><small>games/.test(cell('L20')) && /%/.test(cell('SZN')) && /<small>[^<]*\+<\/small>/.test(cell('SZN')) /* (1.73.0: words that say a tap adds them; "read 5 more" in grey looked switched off) */ && !/%/.test(cell('L15') + cell('L20')) && /%/.test(cell('L10')) && !/disabled/.test(k), [cell('L15'), cell('SZN'), cell('L10')]];
   });
   // N10: one snap lit
   T('rv8. N10: two snaps of the same number — only the first lit', () => {

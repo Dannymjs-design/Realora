@@ -31,7 +31,7 @@ const bOf = h => { const m = /<b(?: title="([^"]*)")?(?: class="([^"]*)")?>([\s\
 {
   const S = L({ settings: { apiKey: '' } });
   T('a2a. no key, a game in play: the head says Real\'s score and clock ("RIV 81-77 LKP · Q3 5:10") beside "Add your Claude API key"', () => { set(S, null, G(LIVE), 'nokey'); const h = S.headHtml(); return [/class="hsc"/.test(h) && /RIV 81-77 LKP · Q3/.test(txt(h)) && /Add your Claude API key/.test(txt(h)), txt(h)]; });
-  T('a2b. (guard) …its grey status dot kept (the score\'s own red one left out: one dot)', () => { set(S, null, G(LIVE), 'nokey'); const h = S.headHtml(); return [/class="dot off"/.test(h) && !/class="hsc"[^>]*><i><\/i>/.test(h), h.slice(0, 160)]; });
+  T('a2b. one dot, the live score\'s own red one: none beside the row Game · Stats · Lists, which has its own (1.87.1: that row stands with no key too)', () => { set(S, null, G(LIVE), 'nokey'); const h = S.headHtml(); return [!/class="dot/.test(h) && /class="hsc"[^>]*><i><\/i>/.test(h), h.slice(0, 160)]; });
   const P = L({ settings: { phone: 'on' } });
   T('a2c. the first reading of a game in play being made, on a phone: the score in the head, the step in the strip', () => { set(P, null, G(LIVE), 'busy'); P.cur.step = 'Reading both teams'; const h = P.headHtml(); return [/class="hsc"/.test(h) && /class="hpk"/.test(h), txt(h)]; });
   T('a2d. (guard) before the start and with no reading: no score', () => { set(S, null, G(), 'nokey'); return [!/RIV 0-0 LKP/.test(txt(S.headHtml())), txt(S.headHtml())]; });
