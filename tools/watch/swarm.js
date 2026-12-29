@@ -85,7 +85,8 @@ const IN = {
     return { fly: sxFly.size, sel: q.sel ? q.sel.id : null, stat: q.stat, part: q.part, hd: tx('hd').slice(0, 200), pj: tx('pj').slice(0, 300), an: tx('an').slice(0, 300), tx: (tx('ch') + ' ' + tx('in')).slice(0, 500), stats: all('[data-act="sxStat"]', 'data-v'), parts: [...r.querySelectorAll('select[data-sxf="part"] option')].map(o => o.value) }; })()`),
   box: () => { const e = document.getElementById('real-predictor').shadowRoot.querySelector('.wrap'), b = e.getBoundingClientRect(); return { x: Math.max(0, b.x), y: Math.max(0, b.y), width: Math.min(b.width, innerWidth), height: Math.min(b.height, innerHeight) }; },
 };
-async function settle(T, ms = 20000) { const t0 = Date.now(); let n = 0, L = null, was = ''; while (Date.now() - t0 < ms) { await sleep(250); L = await T.page.evaluate(IN.look); const k = L.pj + L.an; if (!L.fly && L.pj && !/working it out/i.test(L.pj + L.an) && k === was) { if (++n >= 2) break; } else n = 0; was = k; } return L; }
+/** Until the page stands still: nothing being read, nothing "working it out" and, live, tonight's own number there (its box comes a moment after the page). */
+async function settle(T, ms = 30000, live = false) { const t0 = Date.now(); let n = 0, L = null, was = ''; while (Date.now() - t0 < ms) { await sleep(250); L = await T.page.evaluate(IN.look); const k = L.pj + L.an; if (!L.fly && L.pj && !/working it out|loading the games|no number yet|reading \d+ of/i.test(L.pj + L.an) && k === was && (!live || Date.now() - t0 > 12000 || /tonight|on track|so far|ruled out/i.test(L.pj))) { if (++n >= 2) break; } else n = 0; was = k; } return L; }
 module.exports = { panelJs, openPanel, IN, settle, SETTINGS, PAGE_GB, sleep, stamp };
 if (require.main !== module) return;
 
@@ -155,8 +156,8 @@ async function run({ gate, OUT, clock, nowMs, phoneShare = 0.34 }) {
       try { if (T && ++used > 60) { await T.ctx.close(); T = null; } if (!T) { T = await openPanel(B, gate, P, { phone, clock: clock && clock() }); used = 0; }
         const d = path.join(OUT, 'pics', `${x.sp}_${x.id}`); fs.mkdirSync(d, { recursive: true });
         const lens = w.k === 't' ? ['for', 'game', 'against'][s.n % 3] : 'for'; let L = s.stats; s.at = nowMs();
-        await T.page.evaluate(IN.open, { sel: w, stat: L ? L[s.n % L.length] : null, lens }); let o = await settle(T); if (!L && o.stats.length) L = s.stats = o.stats; const st = o.stat || (L || [])[0] || null;
-        for (let n = 0; n < 2 && !stop; n++) { let part = 'full'; if (n) { const Ps = o.parts.filter(p => p !== 'full'); if (!Ps.length) break; part = Ps[Math.floor(s.n / 2) % Ps.length]; await T.page.evaluate(IN.open, { sel: w, stat: st, part, lens }); o = await settle(T); }
+        await T.page.evaluate(IN.open, { sel: w, stat: L ? L[s.n % L.length] : null, lens }); let o = await settle(T, 30000, true); if (!L && o.stats.length) L = s.stats = o.stats; const st = o.stat || (L || [])[0] || null;
+        for (let n = 0; n < 2 && !stop; n++) { let part = 'full'; if (n) { const Ps = o.parts.filter(p => p !== 'full'); if (!Ps.length) break; part = Ps[Math.floor(s.n / 2) % Ps.length]; await T.page.evaluate(IN.open, { sel: w, stat: st, part, lens }); o = await settle(T, 30000, true); }
           await people(x); const at = nowMs(), name = `${w.n.replace(/[^\w]+/g, '-')}_${lens === 'for' ? '' : `${lens}-`}${o.stat}_${String(part).replace(/\W/g, '')}_${Math.round((gone(x.g) || 0) * 100)}${phone ? '_phone' : ''}`; const f = path.join(d, `${name}.jpg`); await T.page.screenshot({ path: f, type: 'jpeg', quality: 78, clip: await T.page.evaluate(IN.box) });
           shots++; line('pics.jsonl', { t: at, f: path.relative(OUT, f).replace(/\\/g, '/'), id: x.id, sp: x.sp, who: w.n, k: w.k, wid: w.id, side: w.key, stat: st, part, lens, phone: phone ? 1 : 0, played: gone(x.g), clock: clockOf(x.g), box: boxTxt(x, w), pj: o.pj, an: o.an, tx: o.tx }); }
         s.n++; if (T.errs.length) for (const e of T.errs.splice(0)) line('errors.jsonl', { t: nowMs(), who: w.n, stat: o.stat, e }); if (T.notGet.length) log(`NOT A GET: ${T.notGet.splice(0).join(', ')}`);
