@@ -1,4 +1,4 @@
-// 1.87.1 — what five agents saw in pictures of 1.87.0 on the real evening of Dec 29 2026 (the owner: "I want you to take have agents take screenshots and go over if there's any bugs or issues"): ESPN's soccer among the night's games. The first page itself is in
+// 1.87.2 — what five agents saw in pictures of 1.87.0 on the real evening of Dec 29 2026 (the owner: "I want you to take have agents take screenshots and go over if there's any bugs or issues"): ESPN's soccer among the night's games. The first page itself is in
 // tests/v259_first_page.js. The made-up day is tools/preview/more.js. RP_FILE=<another copy>: 1.87.0 fails all of it.
 'use strict';
 const fs = require('fs'), path = require('path'), { check, done, load } = require('./_script'), { world } = require('../tools/preview/more.js'), SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), J = JSON.stringify;
