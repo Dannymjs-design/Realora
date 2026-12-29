@@ -97,7 +97,7 @@ const tabs = new Map(); // game key → tab
 async function openGame(g) {
   const rec = gs0(g), dir = dirOf(g); fs.mkdirSync(dir, { recursive: true });
   const sfile = path.join(dir, 'store.json');
-  const settings = { apiKey: 'sk-ant-standin-000', ...(E('BUDGET') ? { dailyBudget: +E('BUDGET') } : {}), ...(E('SETTINGS') ? JSON.parse(E('SETTINGS')) : {}) };
+  const settings = { apiKey: 'sk-ant-standin-000', onStats: false, ...(E('BUDGET') ? { dailyBudget: +E('BUDGET') } : {}), ...(E('SETTINGS') ? JSON.parse(E('SETTINGS')) : {}) };
   const store = fs.existsSync(sfile) ? JSON.parse(fs.readFileSync(sfile, 'utf8')) : { settings };
   const B = await browserFor(), ctx = await B.b.createBrowserContext(), page = await ctx.newPage();
   const tab = { g, key: gameKey(g), dir, store, B, ctx, page, off: ST.off, claude: [], errs: [], real: [], aborted: new Set(), unknown: {}, notes: [], offHosts: {}, alerts: [], gets: 0, busy: null };

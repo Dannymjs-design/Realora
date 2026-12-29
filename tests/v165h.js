@@ -9,7 +9,7 @@
 const puppeteer = require('puppeteer');
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
-const base = fs.readFileSync(process.env.RP_FILE || path.join(ROOT, 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })"); // (RP_FILE: another copy of the script)
+const base = fs.readFileSync(process.env.RP_FILE || path.join(ROOT, 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false, onStats: false }').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })"); // (RP_FILE: another copy of the script)
 const fast = base.replace('}, 36000);', '}, 2000);').replace('Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 1500').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000')
   .replace('setInterval(() => { flTick(); }, 9000 + 7);', 'setInterval(() => { flTick(); }, 1500);');
 const A = 11, H = 22, GID = 77, SEASON = 2027;

@@ -125,7 +125,7 @@ function fresh(o = {}) {
   // (1.71.2, F14: the pick cards' own colour steps, so 56% is no amber here and red there; F10: a rate is of the games won or lost, a push
   //  neither — 3 won, 7 lost, 1 pushed is 30%, written 3–7–1)
   const cc = v => (S.confClass ? S.confClass(v) : '');
-  T('k1. L5 80%, L10 56%, L15 30% — in the pick cards\' own colours, each over its record', () => [cell('l5') === `${cc(80)} 80% 4–1–0` && cell('l10') === 'mi 56% 5–4–0' /* (1.74.0, #94: 45 to 59 % is grey on this page — about a coin flip) */ && /* (1.71.2's review: one way of writing a record on a page with a push on it) */ cell('l15') === `${cc(30)} 30% 3–7–1`, `${cell('l5')} | ${cell('l10')} | ${cell('l15')}`]);
+  T('k1. L5 80%, L10 56%, L15 30% — in the pick cards\' own colours, each over its record', () => [cell('l5') === `${cc(80)} 80% 4–1–0` && cell('l10') === `g-d 56% 5–4–0` /* (1.87.0: every rate in the cards' colours; 45 to 59 % was grey from 1.74.0 on) */ && /* (1.71.2's review: one way of writing a record on a page with a push on it) */ cell('l15') === `${cc(30)} 30% 3–7–1`, `${cell('l5')} | ${cell('l10')} | ${cell('l15')}`]);
   T('k2. a window with no games says "—" and "none" in the muted colour (1.71.2, F42: "0/0" read as a result)', () => [cell('l20') === 'na — none', cell('l20')]);
   T('k3. the window shown lit (L10), H2H against MIN', () => [/class="on" data-act="sxWin" data-v="l10"/.test(k) && /Against MIN/.test(k) && !/data-v="h2h"[^>]*disabled/.test(k), '']);
   // (1.71.2, F15 / F28 / F37: the averages are their own strip under the chart, in plain words; a colour only for a gap of half the games' own

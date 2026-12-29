@@ -66,7 +66,7 @@ const DUMP_PAR = Math.max(1, +(E('DUMP_PAR') || 1)); // (lists dumped at once af
 const scriptRaw = fs.readFileSync(SCRIPT, 'utf8');
 const tabs = [];
 const firstStart = L => Math.min(...L.games.map(g => Date.parse(g.start)));
-const SETTINGS0 = { apiKey: 'sk-ant-standin-000', model: 'claude-sonnet-5-5', auto: false, together: false, learnAuto: false, deep: true, dailyBudget: 200, open: true, pinned: true, minConf: 60, learn: true, lateNews: true, alerts: false };
+const SETTINGS0 = { apiKey: 'sk-ant-standin-000', onStats: false, model: 'claude-sonnet-5-5', auto: false, together: false, learnAuto: false, deep: true, dailyBudget: 200, open: true, pinned: true, minConf: 60, learn: true, lateNews: true, alerts: false };
 async function openTab(L) {
   const dir = path.join(OUT, `list${L.n}`); fs.mkdirSync(dir, { recursive: true });
   const SF = path.join(dir, 'store.json');

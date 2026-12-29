@@ -61,7 +61,7 @@ const unknown = {};
 
 const script = fs.readFileSync(E.SCRIPT || path.join(__dirname, '..', '..', 'real-predictor.user.js'), 'utf8').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const VER = ((script.match(/^\/\/ @version\s+(\S+)/m) || [])[1]) || 'replay'; // (the panel says the version it is, as in the browser)
-const settings = { apiKey: CLAUDE === 'none' ? '' : 'sk-ant-replay-stand-in', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 40, minConf: 60, learn: true, together: false, learnAuto: false, deep: false, saver: true, open: true, ...(CLAUDE === 'none' ? { keepAnswers: true } : {}), ...(E.SETTINGS ? JSON.parse(E.SETTINGS) : {}) }; // (CLAUDE=none: the helper's own panel — no key, Real's answers kept, as it ran)
+const settings = { apiKey: CLAUDE === 'none' ? '' : 'sk-ant-replay-stand-in', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 40, minConf: 60, learn: true, together: false, learnAuto: false, deep: false, saver: true, onStats: false, open: true, ...(CLAUDE === 'none' ? { keepAnswers: true } : {}), ...(E.SETTINGS ? JSON.parse(E.SETTINGS) : {}) }; // (CLAUDE=none: the helper's own panel — no key, Real's answers kept, as it ran)
 const store = { settings };
 
 const CHROME0 = '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome';

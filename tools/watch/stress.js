@@ -114,7 +114,7 @@ function briefSee(msg) {
 // STORE_SEED=<a store.json>: storage the page starts with (stress.js's own store.json, or one made from it with many past readings),
 // so a redraw's cost can be seen with a store the size of a user's; the settings below are kept.
 const seedOf = () => { const f = E('STORE_SEED', ''); if (!f) return {}; const s = JSON.parse(fs.readFileSync(f, 'utf8')); delete s.settings; return s; };
-const tab = { store: { ...seedOf(), settings: { apiKey: 'sk-ant-standin-000', model: 'claude-sonnet-5-5', auto: false, together: false, learnAuto: false, deep: true, dailyBudget: 500, open: true, pinned: true, minConf: 60, learn: true, lateNews: true, alerts: false, ...JSON.parse(E('SETTINGS', '{}')) } }, claude: [], errs: [], real: [], notes: [], aborted: new Set(), unknown: {}, offHosts: {}, alerts: [] };
+const tab = { store: { ...seedOf(), settings: { apiKey: 'sk-ant-standin-000', onStats: false, model: 'claude-sonnet-5-5', auto: false, together: false, learnAuto: false, deep: true, dailyBudget: 500, open: true, pinned: true, minConf: 60, learn: true, lateNews: true, alerts: false, ...JSON.parse(E('SETTINGS', '{}')) } }, claude: [], errs: [], real: [], notes: [], aborted: new Set(), unknown: {}, offHosts: {}, alerts: [] };
 tab.off = OFF;
 let browser, page;
 const q = sel => PG.q(page, sel), click = sel => PG.click(page, sel), look = () => PG.look(page);

@@ -6,7 +6,7 @@
 // counts to its new number with a glow, and ends on it. The changes come one after another from the top, PLAY_STEP apart.
 const puppeteer = require('puppeteer');
 const fs = require('fs');
-const src = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }');
+const src = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false, onStats: false }');
 const grab = name => { const i = src.indexOf(`  function ${name}(`); if (i < 0) throw new Error(`no ${name}`); let d = 0, j = src.indexOf('{', i); for (; j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}' && !--d) break; } return src.slice(i, j + 1); };
 const line = name => { const i = src.indexOf(`  const ${name} = `); if (i < 0) throw new Error(`no ${name}`); return src.slice(i, src.indexOf('\n', i)); };
 // (1.82.0, the look: a number counting up draws its ring again at each step — lkCh, taken with it; a tile's cell counts with it — lkCellOf)
