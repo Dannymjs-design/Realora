@@ -1,0 +1,66 @@
+// 1.86.1, part H — the stat explorer's Pictures page, each thing testers saw wrong in pictures of it: a chip whose number its bars don't add up to, a dot in the period after its own, marks with no sign
+// in the key, words on one another, a page with nothing on it and no word why. Made-up games (tools/preview/fixtures.js), read as Real would answer them, on the world of tests/v177_sx_pics_unit.js.
+// Every check but those marked (guard) is wrong on 1.85.0: RP_FILE=<that script>.
+const fs = require('fs'), path = require('path');
+const HEAD = fs.readFileSync(path.join(__dirname, 'v177_sx_pics_unit.js'), 'utf8').split('\n(async () => {')[0].replace("'sxPxAt',", "'sxPxAt', 'sxPcLeg', 'sxPcTwo', 'sxPcBy', 'sxPxChips', 'sxPxCar', 'sxPgWhat', 'sxPxClkW', 'setPhone(v) { phoneIs = v; }',");
+const { T, words, world, man, side, solo, say, played, sum, plays, near, done, J, FX } = new Function('require', '__dirname', 'process', `${HEAD}\nreturn { T, words, world, man, side, solo, say, played, sum, plays, near, done, J, FX };`)(require, __dirname, process);
+
+(async () => {
+  const w = await world(), { S } = w, ME = man('nba', 'F'), LOG = played(ME), leg = (r, id) => words(((/<div class="sxpcl[\s\S]*?<\/div>/.exec(r.card(id)) || [''])[0]).replace(/<svg[\s\S]*?<\/svg>/g, ' ')), bars = r => r.c('when').Q.reduce((a, q) => a + q[2], 0);
+  const fts = sum(LOG, 'fts'), t3 = sum(LOG, '3fg'), fg = sum(LOG, 'fg'), pts = sum(LOG, 'pts'), ot = L => L.filter(p => p.period > 4);
+
+  /* ---- 1. the free throws */
+  let P = await w.pics(ME);
+  await T('1a the "Free throws" chip counts what he made, as his box has it: never his trips to the line', () => { const k = P.c('when').chips.find(x => x[0] === 'F'); return [!!k && k[2] === fts && /Free throws <em>\d+<\/em>/.test(P.card('when')), [k, fts]]; });
+  await T('1b threes, twos and free throws are all his points, and each chip\'s bars are its own', async () => {
+    const n = {}, O = plays(ME).filter(p => LOG.some(r => r.gameId === p.gameId)), late = f => ot(O).filter(f).reduce((a, p) => a + (p.type === 'FreeThrows' ? +/(\d+)\//.exec(p.label)[1] : /three/.test(p.label) ? 3 : 2), 0);
+    for (const k of ['3', '2', 'F']) n[k] = bars(await w.act('sxPcC', { v: 'when', i: k })); const c = Object.fromEntries(P.c('when').chips.map(x => [x[0], x[2]])); await w.act('sxPcC', { v: 'when', i: 'all' });
+    return [3 * c[3] + 2 * c[2] + c.F === pts && n[3] === 3 * t3 - late(p => /three/.test(p.label)) && n[2] === 2 * (fg - t3) - late(p => p.type === 'FieldGoalMade' && !/three/.test(p.label)) && n.F === fts - late(p => p.type === 'FreeThrows'), [n, c, pts, fts]]; });
+  await T('1c a basket with a free throw on it: the basket among the twos, the throw among the free throws', async () => {
+    const v = await world((p, a) => { if (!/plays\/recent/.test(p)) return null; const L = JSON.parse(J(a.plays)); for (const g of new Set(L.map(x => x.gameId))) { const f = L.find(x => x.gameId === g && x.type === 'FreeThrows'), b = L.find(x => x.gameId === g && x.type === 'FieldGoalMade' && !/three/.test(x.label) && x.period === (f && f.period)); if (!f || !b) continue; const n = +/(\d+)\//.exec(f.label)[1]; if (n !== 1) continue; b.metadata = { ...b.metadata, fts: '1/1' }; b.points = 3; b.homeTeamScore = Math.max(b.homeTeamScore, 0); L.splice(L.indexOf(f), 1); } return { plays: L }; });
+    const r = await v.pics(ME), c = Object.fromEntries(r.c('when').chips.map(x => [x[0], x[2]])), n = r.c('when').n, one = r.c('fp').rows.some(x => x.m.some(m => m[3][0] !== 'F' && m[3][2] === 1));
+    return [one && n === LOG.length && c.F === fts && c[2] === fg - t3, [one, n, c, fts, fg - t3]]; });
+
+  /* ---- 2. when the biggest lead came */
+  await T('2a a side\'s biggest leads: every dot stands in the period Real names, and as many in the last one and overtime as the sentence says', async () => {
+    const out = []; for (const sp of ['nba', 'nfl', 'soccer', 'nhl', 'wnba', 'ncaam']) { const r = await w.pics(side(sp)), c = r.c('peak'); if (!c.mk) continue; const per = c.nb / c.P, late = u => c.mk.filter(k => k[1] === u && k[0] >= c.nb - per).length, bad = c.mk.filter(k => (k[3].per > c.P ? k[0] !== c.nb : Math.floor(k[0] / per) !== k[3].per - 1)).length, m = /: (\d+) of its (\d+), (\d+) of the other/.exec(c.facts[0]); out.push([sp, bad, late(1), late(0), m && +m[1], m && +m[3]]); }
+    return [out.length >= 5 && out.every(x => !x[1] && x[2] === x[4] && x[3] === x[5]), out]; });
+  await T('2b "or overtime", in soccer "or extra time": never "or later"', async () => { const a = (await w.pics(side('nba'))).c('peak').facts[0], b = (await w.pics(side('soccer'))).c('peak').facts[0], c = (await w.pics(man('ncaam', 'F'))).c('press').facts[0]; return [/^In the 4th quarter or overtime: /.test(a) && /^In the 2nd half or extra time: /.test(b) && /in the last ten minutes or overtime\.$/.test(c), [a, b, c]]; });
+
+  /* ---- 3. a page with no picture says why */
+  await T('3a a side\'s last season: no candles, and a sentence that says so', async () => { const r = await w.pics(side('nba'), { sea: 'last' }); return [!r.ids.includes('cndl') && /No picture of how last season’s games went/.test(r.card('why')) && r.ids[0] === 'why', [r.ids, words(r.card('why'))]]; });
+  await T('3b (guard) this season\'s page has its candles and no such sentence', async () => { const r = await w.pics(side('nba')); return [r.ids.includes('cndl') && !r.ids.includes('why'), r.ids]; });
+
+  /* ---- 4. the key under a picture */
+  await T('4a won, lost and drawn have their sign wherever a row or a candle ends in one, and only where one does', async () => {
+    const a = leg(await w.pics(ME), 'fp'), b = leg(await w.pics(man('soccer', 'G')), 'night'), c = leg(await w.pics(side('soccer')), 'cndl'); await w.pics(ME); const z = await w.act('sxPcC', { v: 'fp', i: 'W' }), d = leg(z, 'fp'); await w.act('sxPcC', { v: 'fp', i: 'all' });
+    return [/won lost$/.test(a) && /won lost drawn$/.test(b) && /^won lost drawn\b/.test(c) && / won$/.test(d), [a, b, c, d]]; });
+  await T('4b a pitcher\'s are his team\'s: "team won", "team lost"; a tennis player\'s match, beside the sets', async () => { const a = leg(await w.pics(solo('mlbP', 'p', 'mlb')), 'night'), b = leg(await w.pics(solo('tennis')), 'sets'); return [/team won team lost$/.test(a) && /match won match lost$/.test(b), [a, b]]; });
+  await T('4c with threes alone on the fingerprint the key has no two and no free throw', async () => { await w.pics(ME); const r = await w.act('sxPcC', { v: 'fp', i: '3' }), t = leg(r, 'fp'); await w.act('sxPcC', { v: 'fp', i: 'all' }); return [/^three won/.test(t) && !/two|free/.test(t), t]; });
+  await T('4d the pressure map\'s twos are drawn as its key has them', async () => { const r = await w.pics(ME), h = r.card('press'), k = [...h.matchAll(/<path class="(k1[^"]*)"/g)].map(x => x[1]); return [k.length === 2 && k[0] === k[1] && !/o6/.test(k[0]), k]; });
+
+  /* ---- 5. words */
+  await T('5a a runner\'s box score: his runs and his yards there, beside the marks\' own', async () => { const sel = man('nfl', 'RB'), L = played(sel), r = await w.pics(sel), f = r.c('run').facts.join(' '), y = sum(L, 'ruyds').toLocaleString('en-US'); return [f.includes(`His box score has ${sum(L, 'car')} runs for ${y} yards: the other `), f]; });
+  await T('5b a fighter: "his whole career" where Real lists all of it, and nothing under it that says otherwise; with a longer record both say how many', async () => {
+    const F = solo('ufc', 't'), r = await w.pics(F), c = S.sxPxCar;
+    const a = S.sxPgWhat && S.sxPgWhat({ ...r.m, card: { ...r.m.card, rec: '20-4-0', listed: 8 } }).main, b = S.sxPgWhat && S.sxPgWhat(r.m).main;
+    return [/8 fights on Real, his whole career/.test(r.t) && !/not always/.test(r.t) && !!c && c({ rec: '20-4-0', listed: 8 }) === 24 && !c({ rec: '6-2-0', listed: 8 }) && !c(null) && a === '8 fights on Real, of his 24' && b === '8 fights on Real, his whole career', [r.left, a, b]]; });
+  await T('5c a golfer\'s rounds, one decimal each; a player\'s quarters all in one form', async () => { const r = await w.pics(solo('golf')), a = r.c('rnds').tiles.map(x => x[1]); await w.pics(ME); const z = await w.act('sxPcC', { v: 'when', i: 'F' }), b = z.c('when').tiles.map(x => x[1]); await w.act('sxPcC', { v: 'when', i: 'all' }); return [a.length === 4 && a.every(x => /^(?:0|[−+]?\d+\.\d)$/.test(x)) && new Set(b.map(x => (x.split('.')[1] || '').length)).size === 1, [a, b]]; });
+  await T('5d his hardest hit has its unit', async () => { const f = (await w.pics(solo('mlb'))).c('ev').facts[0]; return [/His hardest hit: [\d.]+ mph\.$/.test(f), f]; });
+
+  await T('5e where tonight stands, in words: "with 5:12 left in the 3rd", never "with Q3 5:12"', () => { const g = c => S.sxPxClkW('nba', c), L = ['Q3 5:12', '2H 4:31', 'OT 3:10', '2OT 0:42', 'HT', 'End Q1', 'End OT', ''].map(g); return [L.join('|') === 'with 5:12 left in the 3rd|with 4:31 left in the 2nd half|with 3:10 left in OT|with 0:42 left in 2OT|at half-time|after the 1st quarter|after overtime|with the game on', L]; });
+
+  /* ---- 6. the drawings */
+  await T('6a "most" and "least" never on one another nor past an edge, whatever their places and the phone', () => { if (!S.sxPcTwo) return [false, 'none']; const bad = []; for (const P of [260, 296, 342, 420]) for (let a = 4; a < P; a += 7) for (let b = 4; b < P; b += 7) { const [x, y] = S.sxPcTwo(a, b, 14, 15, P); if (Math.abs(x - y) < 38.8 || x < 13.9 || y < 14.9 || x > P - 13.9 || y > P - 14.9) bad.push([P, a, b, x, y]); } return [!bad.length, bad.slice(0, 3)]; });
+  const syn = n => ({ sp: 'nba', fam: 'hoops', F: Array.from({ length: 10 }, (_, g) => ({ g: { wl: 'W' }, ok: { t: true }, pl: Array.from({ length: n }, (_, i) => i).filter(i => i % 10 === g).map(i => ['2', 2, 0, 0, 0, 1 + (i % 4), i % 3 ? 30 + (i * 37) % 200 : (i * 53) % 720]) })), pch: {}, many: k => `${k} games`, some: k => `${k} games` });
+  await T('6b the bars of four minutes have their number on each, the line a line of its scale; "most" and "least" above both', () => {
+    const draw = n => { const c = S.sxPxWhenCard(syn(n), { t: 'x', what: 'Points', least: 'y', of: x => x.pl, chips: [] }), D = S.sxPcPic({ sp: 'nba', q: {} }, c), T0 = [...D.s.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]+)<\/text>/g)].map(x => [+x[1], +x[2], x[3]]); return { c, T0 }; }, a = draw(240), b = draw(600), nums = a.T0.filter(x => /^\d+\.\d$/.test(x[2])), wd = L => L.filter(x => /^(?:most|least)$/.test(x[2]));
+    return [a.c.form === 'bars' && nums.length === 12 && nums.every((x, i) => near(+x[2], a.c.Q[i][2] / a.c.n)) && b.c.form === 'line' && b.T0.some(x => /^[\d.]+ a minute$/.test(x[2])) && [a, b].every(d => !d.c.hi || (wd(d.T0).length === 2 && wd(d.T0).every(x => x[1] === 13) && Math.abs(wd(d.T0)[0][0] - wd(d.T0)[1][0]) > 30)) && !!a.c.hi && !!b.c.hi && nums.every(x => x[1] > 24), [a.c.form, a.T0.map(x => x.join(':')).join(' '), b.T0.map(x => x.join(':')).join(' ')]]; });
+  await T('6c a runner\'s arrows stay inside the field: also one that begins on its last yard line and gains nothing', async () => { const r = await w.pics(man('nfl', 'RB')), c = { ...r.c('run'), mk: [[40, 0, 0, 0, []], [40, 1, 0, 0, []], [12, 3, 0, 0, []], [5, 5, 2, 0, []]] }, D = S.sxPcPic(r.m, c), E = Math.max(...[...D.s.matchAll(/<rect class="fl"[^>]*y="([\d.]+)"[^>]*height="([\d.]+)"/g)].map(x => +x[1] + +x[2])), hd = [...D.s.matchAll(/M[\d.]+ ([\d.]+)L[\d.]+ ([\d.]+)L[\d.]+ ([\d.]+)/g)].map(x => Math.max(+x[1], +x[2], +x[3])), ez = +(/y="([\d.]+)"[^>]*>END ZONE/.exec(D.s) || [])[1], td = Math.min(...[...D.s.matchAll(/class="k2"[^>]*d="M[\d.]+ [\d.]+V([\d.]+)/g)].map(x => +x[1])); return [hd.length === 4 && Math.max(...hd) + 1 <= E && ez + 4 <= td, [Math.max(...hd), E, ez, td]]; });
+  await T('6d "400 ft" stands outside the line with the other two, clear of every hit', async () => { const r = await w.pics(solo('mlb')), D = S.sxPcPic(r.m, r.c('park')), t = [...D.s.matchAll(/<text x="([\d.]+)" y="([\d.]+)" class="e">(\d+) ft/g)].map(x => [+x[1], +x[2], +x[3]]), hx = D.P / 2; return [t.length === 3 && t.every(([x, y]) => x < hx - (D.h - 6 - y + 10) * 0.9) && r.c('park').mk.every((_, i) => { const m = /cx="([\d.]+)" cy="([\d.]+)"/.exec(D.on(i)); return t.every(([x, y]) => +m[1] > x + 3 || +m[2] < y - 14 || +m[2] > y + 5); }), t]; });
+  await T('6e two goals from one very spot are two dots, each its own to tap', () => { const mk = [[80, 5, 1, 0], [80, 5, 1, 1], [80, 5, 0, 2], [70, 1, 1, 3]], H = mk.map(q => [q[0], q[1], 5]), G = S.sxPcBy(mk, H); return [G[1].length === 3 && new Set(G[1].map(p => `${p[0]}|${p[1]}`)).size === 3 && H[1][0] - H[0][0] >= 3 && G[0][0][0] === 80, H]; });
+  await T('6f on a phone a row that opens its game is 24 px high or more; on a desktop as it was', async () => {
+    const step = (r, id) => { const D = S.sxPcPic(r.m, { ...r.c(id) }), on = i => +/ y="([-\d.]+)"/.exec(D.on(i))[1]; return on(2) - on(1); }, out = []; for (const [sel, id] of [[ME, 'fp'], [man('soccer', 'G'), 'night'], [solo('tennis'), 'sets'], [solo('golf'), 'quilt'], [solo('golf'), 'rnds']]) { const r = await w.pics(sel); S.setPhone(true); const a = step(r, id); S.setPhone(false); out.push([id, a, step(r, id)]); }
+    return [out.every(x => near(x[1], 24)) && out.every(x => x[2] < 24), out]; });
+  done();
+})();

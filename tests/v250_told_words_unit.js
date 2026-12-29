@@ -40,7 +40,7 @@ async function page() {
 }
 
 if (process.argv[2] === 'page') page().then(() => X.done(), e => { X.check('the page ran to its end', false, String(e && e.stack || e).slice(0, 900)); X.done(); }); else (async () => {
-  await T('0 (guard) with the six put back the script is main\'s in every line that says a word to Claude: its track record, its heading, its rule, its insight', () => { const main = gitShow('e5f88f3'); if (!main) return [false, 'e5f88f3 is not in this checkout']; const f = (s, a, z) => { const i = s.indexOf(a); return i < 0 ? a : s.slice(i, s.indexOf(z, i)); };
+  await T('0 (guard) with the six put back the script is main\'s in every line that says a word to Claude: its track record, its heading, its rule, its insight', () => { const main = gitShow('e5f88f3'); if (!main) return [false, 'e5f88f3 is not in this checkout']; const f = (s, a, z) => { const i = s.indexOf(a); return i < 0 ? a : s.slice(i, s.indexOf(z, i)).replaceAll('sxGm0(', 'sxGm('); }; // (1.86.1: the request's old word for a game has a name of its own; 4b holds the words)
     const bad = [['\n  function learnBlock(', '\n  }\n'], ['\n  function projLines(', '\n  }\n'], ['\n  function tableLines(', '\n  }\n'], ['\n  function sxInRow(', '\n  }\n'], ['const READING_SYSTEM = `', '`;'], ['const PICKS_SYSTEM = `', '`;'], ['const GRADE_SYSTEM = `', '`;'], ['ML.push(`RULE: use this for projected_points', '\n'], ['MS.push(`${tk(tid)} starters', '\n'], ['for (const tier of [\'strong\', \'mid\', \'small\']) {', '\n        }\n']].filter(([a, z]) => f(OLD, a, z) !== f(main, a, z) || !main.includes(a)); return [HAS && !bad.length, bad.map(x => x[0].trim())]; });
 
   /* ---- 1. what has run high or low */

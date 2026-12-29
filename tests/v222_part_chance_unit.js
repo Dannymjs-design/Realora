@@ -3,7 +3,9 @@
 // On 1.84.35 (RP_FILE=<that copy>) every check but those marked (guard) is wrong.
 'use strict';
 const { check, done, load } = require('./_script'), { World, run, clock } = require('./_hm_world'), { gitShow, noHistory } = require('./_git'), fs = require('fs'), path = require('path'), os = require('os');
-const J = x => JSON.stringify(x, (k, v) => (k === 'wy' && v ? { ...v, k: undefined } : v)) /* (1.84.57: the reason's own short code, `wy.k`, is new; its words are compared) */, FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), C = clock(Date.parse('2026-12-23T21:00:00Z')), BASE = 'c89bd5a';
+/* (1.86.1: three of its reasons say more now, "RIV allow more PTS", "RIV favored", "Oakley doubtful": read back in the older words; everything else to the letter) */
+const W0 = t => String(t).replace(/^(\S+ allow (?:more|less)) (?!\()\S.*$/, '$1').replace(/^[^,]+ favored(?=,|$)/, 'the stronger side').replace(/^[^,]+ the underdog(?=,|$)/, 'the weaker side').replace(/ doubtful(?=,|$)/, ' out');
+const J = x => JSON.stringify(x, (k, v) => (k === 'wy' && v ? { ...v, t: W0(v.t), l: W0(v.l), k: undefined } : v)) /* (1.84.57: the reason's own short code, `wy.k`, is new; its words are compared) */, FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), C = clock(Date.parse('2026-12-23T21:00:00Z')), BASE = 'c89bd5a';
 /* (1.84.63: as many games held as then: soccer's and hockey's evenings go further back now — tests/_far.js) */
 const NEAR = path.join(os.tmpdir(), `near_${process.pid}.js`); fs.writeFileSync(NEAR, require('./_far').noFar(fs.readFileSync(FILE, 'utf8'))); process.on('exit', () => { try { fs.unlinkSync(NEAR); } catch { /* gone */ } });
 const T = async (name, f) => { let ok = false, d; try { [ok, d] = await f(); } catch (e) { d = String(e && e.stack || e).slice(0, 500); } check(name, !!ok, d); };
@@ -75,6 +77,6 @@ const PARTS = { nba: ['q1', 'q3', 'q4', 'h1', 'h2'], nfl: ['q1', 'q2', 'q4', 'h1
   await T('5a (guard) the main screen: every row, its number, its line, its arrow and its chance are 1.84.35\'s', () => [N.rows > 100 && !N.rowBad.length, [N.rows, N.rowBad.slice(0, 2)]]);
   await T('5b (guard) its quick starts — who qualifies, by how much — and the day\'s notes stand on whole games: not one moved', () => [N.quick > 50 && N.notes > 6 && !N.quickBad.length && !N.noteBad.length, [N.quick, N.notes, N.quickBad.slice(0, 2), N.noteBad.slice(0, 2)]]);
   /* ---- 6 */
-  await T('6a what it was worth, as counted now: 79 for 80 over a whole game and in a part alike, 81 for teams\' counts', () => [/80 of 100, the side came in 79 for players' numbers, over a whole game and in a quarter, a half or a period alike, and 81 for teams' counts\./.test(P.SX_ENW) && !/78 in a quarter/.test(P.SX_ENW), P.SX_ENW]);
+  await T('6a what it was worth, as counted now: 79 for 80 over a whole game and in a part alike, 81 for teams\' counts', () => [/80 of 100, it came in 79 times for players, in a whole game and in a part of one alike, and 81 for teams\./.test(P.SX_ENW) /* (1.86.1: in plain words) */ && !/78 in a quarter/.test(P.SX_ENW), P.SX_ENW]);
   done();
 })();
