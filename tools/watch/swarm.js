@@ -44,7 +44,7 @@ function panelJs() {
   const i = s.lastIndexOf('})();'); s = `${s.slice(0, i)}\n  window.__rp = c => eval(c);\n${s.slice(i)}`;
   return { js: s, v: (/@version\s+(\S+)/.exec(s) || [])[1] || '?' };
 }
-const SETTINGS = { apiKey: 'sk-none', auto: false, together: false, learnAuto: false, learn: false, autoModel: false, lateNews: false, newsAuto: false, alerts: false, dayNotes: false, edgeLines: false, edgeSaved: false, themes: false, insights: true, open: true };
+const SETTINGS = { apiKey: 'sk-none', auto: false, together: false, learnAuto: false, learn: false, autoModel: false, lateNews: false, newsAuto: false, alerts: false, dayNotes: false, edgeLines: false, edgeSaved: false, themes: false, onStats: false, insights: true, open: true };
 const initJs = (clock, v) => `(() => {
   ${clock ? `{ const RD = Date, R0 = ${clock.r0}, T0 = ${clock.t0}, SPD = ${clock.speed}, vn = () => T0 + (RD.now() - R0) * SPD; class D extends RD { constructor(...a) { if (a.length) super(...a); else super(vn()); } static now() { return vn(); } } window.Date = D; }` : ''}
   try { Object.defineProperty(document, 'hidden', { get: () => false }); Object.defineProperty(document, 'visibilityState', { get: () => 'visible' }); document.hasFocus = () => true; } catch (e) {}
