@@ -1,5 +1,5 @@
 // The six wordings of what Claude is told, approved by the owner on Dec 28 2026 ("Should I ship wording changes 1 to 6?": "Ok continue"). Each: the exact words now, the old ones
-// gone; and nothing else of any request moves by a letter: this build against the same build with the six put back (tests/_v1790.js's VWORDS).
+// gone; and nothing else of any request moves by a letter: this build against the same build with the six (and the one of 1.86.2) put back (tests/_v1790.js's VWORDS).
 //   1 what has run high or low: from 20 graded games on and past two standard errors, as the part to correct, games counted and never rows; else the one sentence;
 //   2 one place to start the score;  3 the averages and widths of one game the same;  4 three sentences that said it wrong;  5 the model's praise of itself;  6 "better on neutral terms".
 // Every expected figure is worked out here by hand or by this file's own sums.   node tests/v250_told_words_unit.js   (RP_FILE=<another copy>)
@@ -40,7 +40,7 @@ async function page() {
 }
 
 if (process.argv[2] === 'page') page().then(() => X.done(), e => { X.check('the page ran to its end', false, String(e && e.stack || e).slice(0, 900)); X.done(); }); else (async () => {
-  await T('0 (guard) with the six put back the script is main\'s in every line that says a word to Claude: its track record, its heading, its rule, its insight', () => { const main = gitShow('e5f88f3'); if (!main) return [false, 'e5f88f3 is not in this checkout']; const f = (s, a, z) => { const i = s.indexOf(a); return i < 0 ? a : s.slice(i, s.indexOf(z, i)).replaceAll('sxGm0(', 'sxGm('); }; // (1.86.1: the request's old word for a game has a name of its own; 4b holds the words)
+  await T('0 (guard) with the six (and the one of 1.86.2) put back the script is main\'s in every line that says a word to Claude: its track record, its heading, its rule, its insight', () => { const main = gitShow('e5f88f3'); if (!main) return [false, 'e5f88f3 is not in this checkout']; const f = (s, a, z) => { const i = s.indexOf(a); return i < 0 ? a : s.slice(i, s.indexOf(z, i)).replaceAll('sxGm0(', 'sxGm('); }; // (1.86.1: the request's old word for a game has a name of its own; 4b holds the words)
     const bad = [['\n  function learnBlock(', '\n  }\n'], ['\n  function projLines(', '\n  }\n'], ['\n  function tableLines(', '\n  }\n'], ['\n  function sxInRow(', '\n  }\n'], ['const READING_SYSTEM = `', '`;'], ['const PICKS_SYSTEM = `', '`;'], ['const GRADE_SYSTEM = `', '`;'], ['ML.push(`RULE: use this for projected_points', '\n'], ['MS.push(`${tk(tid)} starters', '\n'], ['for (const tier of [\'strong\', \'mid\', \'small\']) {', '\n        }\n']].filter(([a, z]) => f(OLD, a, z) !== f(main, a, z) || !main.includes(a)); return [HAS && !bad.length, bad.map(x => x[0].trim())]; });
 
   /* ---- 1. what has run high or low */

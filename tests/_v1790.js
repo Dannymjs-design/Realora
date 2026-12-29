@@ -125,7 +125,10 @@ const NOWVW = [["(${d.model && !d.model.quiet ? 'a cross-check: projected_points
 const fnAt = (src, name) => { const a = `\n  function ${name}(`, i = src.indexOf(a), j = src.indexOf('\n  }\n', i); if (i < 0 || j < 0 || src.indexOf(a, i + 1) >= 0) throw new Error(`_v1790.js: ${name} is not there once`); return [i, j + 5]; };
 const VWORDSS = t => WS.reduce((s, [a, b]) => (String(s).split(a).length === 2 ? s.replace(a, () => b) : s), String(t));
 let was463 = null;
+/** (1.86.2) The insight's line about an opponent names the side its number is of (the owner, Dec 29 2026, asked "Can I make the five extra reads of Real and the insight fix?": "Do all six"). */
+const OPK = ["L.push(`${F.opp.k || F.oppK || 'the opponent'} ${F.opp.tot", "L.push(`${F.oppK || 'the opponent'} ${F.opp.tot"];
 const VWORDS = src => {
+  src = src.split(OPK[0]).join(OPK[1]);
   const has = [...WS, ...NOWVW].map(([a]) => src.split(a).length - 1).concat(src.split('\n  function biasLines(').length - 1); if (!has.some(n => n)) return src;
   if (has.some(n => n !== 1)) throw new Error(`_v1790.js: the six wordings are not each there once: ${has.join(', ')}`);
   was463 ||= require('./_git').gitShow('e5f88f3'); if (!was463) throw new Error('_v1790.js: e5f88f3 (1.84.63 on main) is not in this checkout: git fetch --unshallow');
