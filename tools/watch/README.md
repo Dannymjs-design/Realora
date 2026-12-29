@@ -1,5 +1,7 @@
 # Watching a whole game through the panel
 
+**Every live game at once, in pictures, on as much memory as the computer has: `swarm.js`, its steps in `SWARM.md` (Dec 28 2026).**
+
 The user asked (Dec 11 2026) for agents to watch real games through the panel — "detect all what i see when viewing a whole game" — and to fix
 every defect they find in the same version (CLAUDE.md: "Agents watching games fix what they find"). These are the tools the first run used
 (Nuggets @ Warriors). Everything is **GET only and signed out**: `snap.js` and `find.js` abort any non-GET request to Real, and `harness.js`
