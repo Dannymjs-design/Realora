@@ -405,7 +405,7 @@ const svOf = sv => sv.map(([label, value]) => ({ type: label, label, value }));
 function deepFrames(fx, pg) {
   const S = fx.S, per = deepPeriods(fx, pg), r = rng(+pg.id * 5 + 7), M = S.parts * S.len + (pg.ot ? 5 : 0), fr = [{ x: '0.000', awayScore: 0, homeScore: 0 }], c = [0, 0];
   per.forEach((p, q) => { const P = [p.awayTeamScore, p.homeTeamScore], k = P.map(() => 0.75 + 0.7 * r()); const len = q >= S.parts ? 5 : S.len; for (let m = 1; m <= len; m++) { const [a, h] = P.map((n, i) => c[i] + Math.round(n * (m / len) ** k[i])); fr.push({ x: ((q * S.len + m) / M).toFixed(3), awayScore: a, homeScore: h }); } c[0] += P[0]; c[1] += P[1]; });
-  return { scrubFrames: fr, momentumAxis: per.map((_, q) => ({ period: q >= S.parts ? 'OT' : String(q + 1), label: q >= S.parts ? 'OT' : S.pname(q), timeMax: q >= S.parts ? 5 : S.len, x: 100 * q * S.len / M })) };
+  return { scrubFrames: fr, momentumAxis: per.map((_, q) => ({ period: String(q + 1) /* (Real's overtime has its number too: "4", "P4") */, label: q >= S.parts ? 'OT' : S.pname(q), timeMax: q >= S.parts ? 5 : S.len, x: 100 * q * S.len / M })) };
 }
 /** …of an NHL or NFL game (stats.momentum: a frame a minute), and a soccer game's scorers with their minutes: each goal, and a football side's points of a
  *  quarter as one score, at a minute of its own. Football's 7:30 is between two frames: a game that scored in that minute has no score for it, as on Real. */
@@ -416,7 +416,7 @@ function deepScores(fx, pg) {
 }
 function deepMinutes(fx, pg) {
   const S = fx.S, ev = deepScores(fx, pg), xt = fx.sport === 'nhl' && (pg.ot || pg.so) ? 5 : 0, M = S.parts * S.len + xt, at = (i, t) => ev.filter(e => e.i === i && e.q * S.len + e.m <= t).reduce((a, e) => a + e.n, 0);
-  return { scrubFrames: Array.from({ length: M + 1 }, (_, t) => ({ x: (t / M).toFixed(3), awayScore: at(0, t), homeScore: at(1, t) })), momentumAxis: Array.from({ length: S.parts + +!!xt }, (_, q) => ({ period: q >= S.parts ? 'OT' : String(q + 1), label: q >= S.parts ? 'OT' : S.pname(q), timeMax: q >= S.parts ? xt : S.len, x: 100 * q * S.len / M })), momentumEvents: [] };
+  return { scrubFrames: Array.from({ length: M + 1 }, (_, t) => ({ x: (t / M).toFixed(3), awayScore: at(0, t), homeScore: at(1, t) })), momentumAxis: Array.from({ length: S.parts + +!!xt }, (_, q) => ({ period: String(q + 1) /* (Real's overtime has its number too: "4", "P4") */, label: q >= S.parts ? 'OT' : S.pname(q), timeMax: q >= S.parts ? xt : S.len, x: 100 * q * S.len / M })), momentumEvents: [] };
 }
 const deepScorers = (fx, pg) => { const L = deepScores(fx, pg), of = i => L.filter(e => e.i === i).map(e => ({ name: 'A. Scorer', minutes: [`${e.q * 45 + e.m}'`] })); return { goals: { away: of(0), home: of(1) } }; };
 /** a deep past game's /stats */

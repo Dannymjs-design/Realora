@@ -76,7 +76,7 @@ const paths = st => st.sent.map(x => x.p);
     check('§1 above ⚙: "Free look: the script\'s own scoring model, no Claude call"', /Free look · the script's own scoring model, no Claude call/.test(h), h);
     check('…the model\'s score, total and margin: AWY 52 – HOM 88 · total 140 · HOM by 36', /AWY 52 – HOM 88 · total 140 · HOM by 36/.test(h), h);
     check('…⚠ the side Real lists under half of: "AWY: Real lists 3 of its 10 games, so the model uses its season\'s numbers"', /⚠ AWY: Real lists 3 of its 10 games, so the model uses its season's numbers/.test(h) && !/⚠ HOM/.test(h), h);
-    check('…no lines, no picks — a reading with picks needs the API key', /No lines, no picks — a reading with picks needs your Claude API key/.test(h) && !/%/.test(h.replace(/no Claude call/, '')), h);
+    check('…no lines, no picks — a reading with picks needs the API key', /No lines, no picks\. A reading with picks needs your Claude API key/ /* (1.86.1: no long dash) */.test(h) && !/%/.test(h.replace(/no Claude call/, '')), h);
     check('…in ⚙ itself (the no-key panel: settingsHtml), on top', set.indexOf('Free look') >= 0 && set.indexOf('Free look') < set.indexOf('Settings'), set.slice(0, 160));
     state.sent.length = 0; await S.flTick(NOW + 60000);
     check('§1 read once: the next turn reads nothing', p1.length === 7 && state.sent.length === 0, paths(state));

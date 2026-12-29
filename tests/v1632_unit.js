@@ -195,7 +195,7 @@ const T = 60;
       check('§7 a list game Claude failed once is read again a minute later — not before, and not a third time', R.multiMay('nba', 5) === true && R.multiMay('nba', 8) === false && R.multiMay('nba', 6) === false);
       check('§7 the panel\'s reading: once, a minute later — never for Real\'s sign-in, a refused key, no credit, the budget, or a retry', R.RETRY_MS === 60000 && R.retryOk('Claude API error 529', {}) && R.retryOk('Claude did not return a prediction', {}) && !R.retryOk('Claude API error 529', { retried: true })
         && !R.retryOk('no-headers', {}) && !R.retryOk('invalid x-api-key', {}) && !R.retryOk('Your credit balance is too low', {}) && !R.retryOk("past today's budget", {}) && !R.retryOk('cancelled', {}));
-      check('§7 …the error says when, and run() is called again with retried', /trying again by itself at \$\{/.test(SRC) && /run\(force, \{ \.\.\.opts, retried: true \}\)/.test(SRC));
+      check('§7 …the error says when, and run() is called again with retried', /[Tt]rying again by itself at \$\{/.test(SRC) /* (1.86.1: a sentence of its own) */ && /run\(force, \{ \.\.\.opts, retried: true \}\)/.test(SRC));
       check('§7 a list game Claude failed once holds the list no longer than its own minute (no reader-wide pause)', /why === 'claude' && !\(\+\(was && was\.n\) > 0\)/.test(SRC));
     }
   }

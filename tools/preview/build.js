@@ -1092,7 +1092,7 @@ async function sxnowScenario(B, device) {
     if (w('sx-now-h2h')) { await list('opp', 'h2h'); await capture(S, 'sx-now-h2h', { wait: 900 }); await list('opp', 'all'); }
     if (w('sx-now-first15') || w('sx-now-corners')) { await open(who.s); if (w('sx-now-corners')) { await go('[data-act="sxStat"][data-v="cor"]'); await capture(S, 'sx-now-corners', { wait: 900 }); } if (w('sx-now-first15')) { await go('[data-act="sxScope"][data-v="both"]'); await go('[data-act="sxStat"][data-v="tot"]'); await list('part', 'h1'); await go('[data-act="sxCw"][data-v="f"]'); await capture(S, 'sx-now-first15', { wait: 900 }); } }
     if (w('sx-now-total')) { await open(who.t); await go('[data-act="sxScope"][data-v="both"]'); await go('[data-act="sxStat"][data-v="tot"]'); await capture(S, 'sx-now-total', { wait: 900 }); }
-    const keep = async (v, n) => { await go('[data-act="sxSvT"]'); await go(`[data-act="sxSvP"][data-v="${v}"]`); await capture(S, n, { wait: 2600 }); }; if (w('sx-now-saved')) { await open(who.p); await keep('o', 'sx-now-saved'); } if (w('sx-now-saved-side')) { await open(who.t); await go('[data-act="sxStat"][data-v="mar"]'); await keep(who.t.id, 'sx-now-saved-side'); }
+    const keep = async (v, n) => { await go('[data-act="sxSvT"]'); await go(`[data-act="sxSvP"][data-v="${v}"]`); await capture(S, n, { wait: 2600 }); }; if (w('sx-now-saved')) { await open(who.p); await keep('o', 'sx-now-saved'); } if (w('sx-now-saved-side')) { await open(who.t); /* (1.85.1: his side's own part first: it opens on the total, which has no spread) */ await go('[data-act="sxScope"][data-v="own"]'); await go('[data-act="sxStat"][data-v="mar"]'); await keep(who.t.id, 'sx-now-saved-side'); }
   } finally { await S.close(); }
   return S;
 }
