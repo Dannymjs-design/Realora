@@ -21,7 +21,7 @@ node tools/watch/swarm.js check
 node tools/watch/swarm.js
 ```
 
-`check` says how many panels this computer will open. It goes by the cores first (four panels a core); `--pages=200` asks for more whatever the cores, about 0.2 to 0.35 GB each.
+`check` says how many panels this computer will open. It goes by the cores first (four panels a core); `--pages=200` asks for more whatever the cores, about 0.35 GB each, as far as the free memory goes.
 `--show` puts the windows on screen, `--minutes=30` ends it early, Ctrl+C ends it and still makes the report. What it made is in `realora-swarm` in your home folder:
 open `report.html` there, and the `sheets` folder for the pictures. Later: `git pull`, then the last line again.
 

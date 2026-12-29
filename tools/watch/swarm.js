@@ -34,7 +34,8 @@ const PAGE_GB = 0.35, KEEP_GB = 6;
 /** On a Mac and on Linux os.freemem leaves out what the system would hand back at once. */
 function freeGb() { try { if (process.platform === 'linux') return +/MemAvailable:\s+(\d+)/.exec(fs.readFileSync('/proc/meminfo', 'utf8'))[1] / 1048576; } catch { /* below */ } return process.platform === 'darwin' ? os.totalmem() / GB * 0.7 : os.freemem() / GB; }
 const CORES = os.cpus().length, FREE = freeGb(), FILL = Math.min(0.95, Math.max(0.1, +opt('fill', 0.8)));
-const PAGES = Math.max(2, Math.round(+opt('pages', 0)) || Math.min(CORES * 4, Math.floor(Math.max(0, FREE - KEEP_GB) * FILL / PAGE_GB)));
+const ASKED = Math.round(+opt('pages', 0)), HOLDS = Math.max(2, Math.floor(Math.max(0, FREE - 3) * 0.95 / PAGE_GB)); // (more than the memory free would have the computer working from its disk: slow, and nothing gained)
+const PAGES = Math.max(2, ASKED ? (opt('force', false) ? ASKED : Math.min(ASKED, HOLDS)) : Math.min(CORES * 4, Math.floor(Math.max(0, FREE - KEEP_GB) * FILL / PAGE_GB)));
 
 /* ------------------------------------------------------------------ the panel in a page */
 function panelJs() {
@@ -122,6 +123,7 @@ async function run({ gate, OUT, clock, nowMs, phoneShare = 0.34 }) {
   process.on('SIGINT', () => { if (stop) process.exit(1); stop = true; log('ending: the report is being made (Ctrl+C again to leave at once)'); });
   const numbers = Math.max(1, Math.round(PAGES * 0.15)), PLAYERS = Math.max(2, +opt('players', Math.min(12, Math.max(4, Math.round(PAGES / 4)))));
   log(`Realora ${P.v} · ${CORES} cores, ${FREE.toFixed(0)} GB free of ${(os.totalmem() / GB).toFixed(0)} · ${PAGES} panels (${numbers} write down every number, ${PAGES - numbers} take pictures) · ${PLAYERS} players a side`);
+  if (ASKED > PAGES) log(`--pages=${ASKED} would need about ${(ASKED * PAGE_GB).toFixed(0)} GB and ${FREE.toFixed(0)} are free: ${PAGES} it is (--force: as asked)`);
   /* tonight's games, and who is in them */
   async function games() {
     const day = eDay(nowMs()), days = [day]; if (new Date(nowMs()).getUTCHours() < 9) days.push(eDay(nowMs() - 6 * 36e5));
