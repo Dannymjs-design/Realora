@@ -419,7 +419,7 @@ V('saved-history', 'svl', '(Dec 27 2026) The Saved list with its History open: w
 V('edge-settings', 'edg', '(1.81.0) ⚙: the ★ lines sent to the owner\'s own server for alerts on their phone — the switch, what is sent, where it stands.', true);
 V('edge-stars', 'edg', '(1.81.0) "Your bets on this game" with a line that server can\'t count, and how many are on the phone.', true);
 
-if (opt('list') && opt('json')) { console.log(JSON.stringify(VIEWS)); process.exit(0); }
+if (opt('list') && opt('json')) { require('fs').writeFileSync(1, JSON.stringify(VIEWS) + '\n'); process.exit(0); } // (1.91.0: written whole before the end: past 64 KB a pipe had only the first part of it)
 if (opt('list')) { for (const v of VIEWS) console.log(`${v.name.padEnd(22)} ${v.phone ? 'desktop + phone' : 'desktop        '}  ${v.desc}`); process.exit(0); }
 if (ONLY) { const bad = [...ONLY].filter(n => !VIEWS.some(v => v.name === n)); if (bad.length) { console.error(`unknown view(s): ${bad.join(', ')} — node tools/preview/build.js --list`); process.exit(2); } }
 const wanted = (name, device) => { const v = VIEWS.find(x => x.name === name); return !!v && (!ONLY || ONLY.has(name)) && (device === 'desktop' || v.phone); };
