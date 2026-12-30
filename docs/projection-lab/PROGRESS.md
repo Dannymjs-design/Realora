@@ -33,6 +33,7 @@ In `C:\Users\danny\realora-swarm`. The owner's rule: only to check that the grad
 
 ## Questions for the owner
 1. **Should a live number be the average or the middle?** The average adds up (points + rebounds = P+R, players = team) and is right about the big nights; the middle has a smaller typical miss for lopsided numbers such as free throws, but doesn't add up. SAFE CHOICE TAKEN: it stays the average, as it is now and as the rule that parts must add up needs; and an idea still has to pass on the average miss as written, so nothing is let through on the squared miss alone.
+   - **Now it matters (Dec 30, H10).** In close NBA 4th quarters the panel expects too little of the starters: with 3 to 6 minutes left it gives one on the floor 63% of the time left; they got 93%. Putting that right makes the chances about twice as honest (off by 1.5 points for 3.2) and the big misses about 1% smaller, but the typical miss only 0.8% smaller, and for small counts (assists, steals, blocks) 1 to 5% larger. Is that an upgrade you want? Safe choice until you say: no. (It also has to stop adding jumps first.)
 
 ## Phase 0, as measured (Dec 29)
 - **The bench on NBA** (`sxl_check.js nba --games=8 --from=2026-10-30`): the same build twice, 0 of 523,264 numbers differ; the final box filled with nonsense moves 0; a result let into the past, what is to come × 1.15, and a box five minutes old are each caught. Other sports wait on the download.
