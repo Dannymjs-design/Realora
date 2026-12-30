@@ -132,7 +132,7 @@ function partsOf(fx) {
 /** A player's box line at a share f of the game (each player its own share of his side's score). */
 function boxRow(fx, p, f, sideScore) {
   const sp = fx.sport, mine = fx.players.filter(x => x.teamId === p.teamId), i = mine.indexOf(p);
-  const base = { playerId: p.id, teamId: p.teamId, position: p.position, player: { id: p.id, firstName: p.firstName, lastName: p.lastName, position: p.position } };
+  const base = { playerId: p.id, teamId: p.teamId, position: p.position, ...(p._val != null ? { value: String(p._val) } : {}) /* (1.90.0: Real's rating of the game so far) */, player: { id: p.id, firstName: p.firstName, lastName: p.lastName, position: p.position } };
   if (HOOP(sp)) {
     const w = mine.map(x => x._line[0]), W = w.reduce((s, v) => s + v, 0), cold = p._cold ?? 1 /* (a build's own bad night for a player: far off the projection) */, pts = Math.round(cold * sideScore * w[i] / W), share = j => Math.max(10, 36 - j * 3);
     // (his minutes to the second, five a side at every moment as Real's are: a side's minutes that don't add up to the clock are set aside by the
