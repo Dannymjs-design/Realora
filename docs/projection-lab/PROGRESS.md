@@ -41,3 +41,20 @@ None yet. (The safe choice taken is written beside each question when there is o
 - Hockey and football are not compared yet (hockey's season rows aren't read; football's columns were only just named).
 - **Unit tests on untouched main**: still running. Failing alone as well so far: v174_sx_so_unit (12c), v1790_replay_unit (Windows won't make folder links), v257_home_reads_unit (4b). Browser tests on main: not started.
 - Next: `sxl.js price nba --tag=base --jobs=6`, then `sxl_score.js table|chance|moves|checks base nba`.
+
+## NBA, a first look at the baseline (141 games from Oct 30 on, untouched 1.89.0; to be done again when every game is down)
+Average miss of the whole-game number, against the best simple rival on the same moments (90% interval by game):
+
+| | first third | middle third | last third |
+|---|---|---|---|
+| Points | 4.72 (rival 4.68) | 3.57 (3.61) | 1.77 (1.99) |
+| Rebounds | 1.92 (1.93) | 1.43 (1.48) | 0.71 (0.81) |
+| Assists | 1.52 (1.54) | 1.12 (1.16) | 0.55 (0.63) |
+
+The rival is "what they have + their season average × the time left" for points, the same with our number before the game for the other two. We are about level early, 3-4% better in the middle for rebounds and assists, and 11-12% better late. (These figures were read before 15 of the games were graded again with their minutes put right.)
+- Before the game, points: our number misses by 5.25, the plain season average by 5.16: 1.6% worse [0.4, 2.8] with a pool picked by neither, and 0.36 too high on average. Early-season games only. FIRST THING TO LOOK INTO.
+- Team points, totals and margins: level with "score + our number before the game × time left" (within 1% in the first two thirds, about 2% better in the last).
+- Said against came, last third: players' 75 comes 71, 86 comes 82; sides' 95 in overtime far too sure (few moments).
+- Every consistency rule looked at (never under what they have, sums, halves, both sides = total) held on 9.9 million numbers.
+- A fault in the bench, repaired: two players written with another first name in ESPN had no minutes (15 games).
+- Unit tests on untouched main, finished: 510 of 513. v174_sx_so_unit passes with the clock on UTC (it fails in New York's time); v1790_replay_unit: Windows refuses folder links; v257_home_reads_unit: fails in both time zones, cause not known.
