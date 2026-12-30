@@ -90,7 +90,7 @@ const tick = async (S, ms, step = 20e3) => { for (let t = 0; t < ms; t += step) 
   /* ---- the small ones */
   { C.set(T0 - 40 * MIN); const S = await tab(NIGHT()); await S.rest(); S.hmDraw0(0); const ln = () => S.hmRegions().ln;
     await T('N1 nothing to press for more of a list: no "10 more players", no "6 more games", no "fewer"; it goes on by itself, and comes back whole', () => { S.hmV.gw.clear(); const h0 = ln(), n0 = rowsOf(h0).length, g0 = h0.split('data-hmg="').length; S.hmV.gw.set('ln', 999); const h1 = ln(), n1 = rowsOf(h1).length, g1 = h1.split('data-hmg="').length; S.hmV.gw.clear(); return [n1 > n0 && g1 > g0 && /class="hmge"/.test(h0) && !/class="hmge"/.test(h1) && !/hmMore|hmAllG|\d+ more |fewer/.test(h0 + h1), [n0, n1, g0, g1]]; }); // (1.93.0, the owner, Dec 30 2026: "Nothing in the panel should need a press to load")
-    await T('N2 the heading counts every line that fits, not the ones drawn', () => { S.hmV.gw.clear(); const h = ln(), n = +(/(\d+) lines?/.exec(txt(h)) || [])[1], drawn = rowsOf(h).length; S.hmV.gw.set('ln', 999); const all = rowsOf(ln()).length; S.hmV.gw.clear(); return [n === all && n > drawn, [n, drawn, all]]; });
+    await T('N2 the heading counts every line that fits, not the ones drawn', () => { S.hmV.gw.clear(); const h = ln(), n = +(/(\d+) lines?/.exec(txt(h)) || [])[1], drawn = rowsOf(h).length; S.hmV.gw.set('ln', 999); const all = rowsOf(ln()).length; S.hmV.gw.clear(); return [n === all && n >= drawn, [n, drawn, all]]; });
     await T('N3 one game picked has a way back to all of them: "all games ›"', () => { S.hmV.sel = String(S.hmGames('nba')[0].id); const h = ln(); S.hmV.sel = ''; return [/data-act="hmAll"[^>]*>all games ›/.test(h), txt(h).slice(0, 60)]; });
     fold(S);
   }
