@@ -44929,7 +44929,7 @@ Answer with the JSON object described by the response format.`;
   }
   /* ---- tab memory, the gates, the reads */
   let sxTk = 0; // (1.84.50: a draw a timer of the page's own asks for: nothing was read, so what is worked out stands — sxVer let go of all of it)
-  let sxVer = 0, sxBytes = 0, sxCtl = null, sxLookKey = '', sxSCtl = null, sxSearchOff = false, sxSearchTry = false, sxDrawAt = 0, sxDrawT = 0;
+  let sxVer = 0, sxAhN = 0, sxAhK = '' /* (1.93.0: whether something was read ahead since the page's numbers were worked out, or they were held to what the page had said: the next page is worked out afresh. A number made before it stood on the page he opened, then moved with the first read that landed) */, sxBytes = 0, sxCtl = null, sxLookKey = '', sxSCtl = null, sxSearchOff = false, sxSearchTry = false, sxDrawAt = 0, sxDrawT = 0;
   const sxMem = new Map(), sxFly = new Map(), sxErr = new Map(), sxSeen = new Map(), sxSeason = new Map();
   /** (1.71.2, F24) The paths asked for since it was last set: sxSeries keeps its own beside its answer (`use`), so a page offers Try again
    *  for its own failed reads only — never for another player's, or the search's, of a moment ago. */
@@ -44999,7 +44999,7 @@ Answer with the JSON object described by the response format.`;
       .then(b => { if (b == null || sig.aborted) return null; return slowTime('land', () => { try { sxAvSee(b, path); } catch { /* no picture */ } const x = parse(b, path); if (x && b.s2) x.s2 = [b.s2, b.s2w]; if (x && b.s2x) x.s2x = 1; return x; }); })
       .then(x => { if (sig.aborted) return; if (x == null || !sxPut(path, x, x.s2x ? 60e3 : typeof ttl === 'function' ? ttl(x) : ttl)) sxErr.set(path, Date.now()); else sxErr.delete(path); },
         e => { if (isCancel(e) || sig.aborted) return; if (e && e.refused && o.onRefused) o.onRefused(e); sxErr.set(path, Date.now()); })
-      .finally(() => { if (sxFly.get(path) === pr) sxFly.delete(path); if (preP.delete(path) && !sxUse.has(path)) return; /* (1.90.0: read ahead, and nobody waits for it: no draw) */ sxVer++; sxKick(); });
+      .finally(() => { if (sxFly.get(path) === pr) sxFly.delete(path); if (preP.delete(path) && !sxUse.has(path)) { sxAhN = 1; return; } /* (1.90.0: read ahead, and nobody waits for it: no draw) */ sxVer++; sxKick(); });
     sxFly.set(path, pr);
     return old;
   }
@@ -50151,7 +50151,7 @@ Answer with the JSON object described by the response format.`;
     if (sxNuM.size > 80) sxNuM.clear(); sxNuM.set(key, r); return r || w;
   }
   /** (1.88.0) On his tap for more supporting stats: the numbers the page has said stay weighed as they were; the plays read for those moved a batter's 6th inning from 0.14 to 0.08, a basketball player's 1st quarter by 0.2. They count from the next page on. */
-  const sxNuKeep = q => { const s = q.sel, P = sxPg(q), M = P.nu || (P.nu = new Map()); if (s && s.k !== 't') for (const [key, r] of sxNuM) { const [, sp, id, k] = key.split('|'); if (sp === s.sp && id === String(s.id) && !P.nuS) M.set(k, r); } P.nuS = 1; };
+  const sxNuKeep = q => { const s = q.sel, P = sxPg(q), M = P.nu || (P.nu = new Map()); if (s && s.k !== 't') for (const [key, r] of sxNuM) { const [, sp, id, k] = key.split('|'); if (sp === s.sp && id === String(s.id) && !P.nuS) M.set(k, r); } P.nuS = 1; sxAhN = 1; /* (1.93.0: what was worked out with them isn't the next page's) */ };
   /** The measure over the clock a number is cut by → { S(x): the share of a game's that is done at x of regulation, before the start; G(a, b): of what is still to come, the share that falls between a and b }. */
   function sxNbW(B, k) {
     const { sp, F, o } = B, R = REG_PERIODS[sp], hp = F === 'hoops' && !B.t, st = B.t && F === 'soccer' && k !== SX_FAMSC.soccer ? sxEnKd(sp, k, 1) : '' /* (1.88.0: a match's shots, cards, tackles and fouls each by when they come, as what is still to come of them is, never by when its goals do) */, fl0 = B.t && F === 'grid' && /^(?:top|d3m|d3a|tfl|qbh)$/.test(k) /* (1.88.0: these come with the clock, not with the points — 26 NFL games' quarters: 25, 25, 25, 25 of the time with the ball, 22, 28, 24, 27 of the third downs) */, oc = st || fl0 /* (a clock of its own) */, fk = fl0 ? 'clock' : B.t ? st || 'score' : !hp ? (F === 'nhl' ? (k === 'hits' ? 'hits' : 'sog') : sxEnKd(sp, k)) : /^(?:pts|[23]pm|3pa|f[gt][ma])$/.test(k) ? 'pts' : /reb$/.test(k) ? 'reb' : k; const p0 = oc ? {} : B.t ? B.rows() : F === 'grid' || F === 'nhl' || F === 'soccer' ? sxNbRp(B, k) : sxNbRp(B, fk), own = !B.t && !hp && Object.keys(p0).length ? `=${k}` : fk; /* (a stat the reading has a part of has a measure of its own) */ if (B.w.has(own)) return B.w.get(own); const kd = fl0 ? '' : st || (B.t ? sxEnKd(sp, 'score', 1) : hp ? '' : fk), c = x => sxEnCv(kd, sp, x), E = hp ? SX_EQ[sp] : null, bs = Array.from({ length: R }, (_, j) => (E ? E[j] : c((j + 1) / R) - c(j / R)));
@@ -54232,7 +54232,7 @@ Answer with the JSON object described by the response format.`;
   const sxAll0 = (G, ser, k, part, whole) => { if (k !== 'p' || part === 'full' || !ser || ser.st !== 'ok' || ser.kind === 'bin' || +ser.busy > 0) return G; const L = +ser.cap > 0 ? G.slice(0, +ser.cap) : G; if (!L.some(g => sxOk(g.v)) || L.some(g => sxOk(g.v) && +g.v !== 0) || L.every(g => sxOk(g.v))) return G; const W = new Map(((whole() || {}).games || []).map(g => [String(g.gid), +g.v || 0])), w = g => W.get(String(g.gid)) || 0; return !L.some(g => sxOk(g.v) && w(g) !== 0) && L.some(g => !sxOk(g.v) && w(g) > 0) ? G.map(g => (sxOk(g.v) ? { ...g, v: null, seg: undefined } : g)) : G; };
   function sxModel(q0) { // (q0: 1.83.4 — a copy of the page's own question, for the strip over the Stats and the Pictures page)
     { const z = mmBook(view.sx && view.sx.sel); if (z) return mmIn(z, () => sxModel(q0)); } // (1.87.0: a side or a man of ESPN's whose match was picked on the main screen: from the very matches its rows stand on, as a page of Real's has the evenings held)
-    const q = q0 || view.sx; if (!q || !q.sel) return null; if (q === view.sx) try { sxCzOn(q); } catch { /* the page as it was asked for */ } if (q.pg) return sxPgModel(q); // (1.75.0: the Stats page's own)
+    const q = q0 || view.sx; if (!q || !q.sel) return null; if (q === view.sx) { const k = [q.sel.k, q.sel.sp, q.sel.id, q.stat, q.part, q.cw, q.lens, q.pg, q.opp, q.sea].join('|'); if (k !== sxAhK) { sxAhK = k; if (sxAhN) { sxAhN = 0; sxVer++; } } } if (q === view.sx) try { sxCzOn(q); } catch { /* the page as it was asked for */ } if (q.pg) return sxPgModel(q); // (1.75.0: the Stats page's own)
     const sel = q.sel, sp = sel.sp, k = sel.k === 't' ? 't' : 'p', scp = sxScOf(sp, k, q.lens, q.stat);
     let ent = null, stats = [];
     try { ent = sxEnt(sel) || null; } catch { ent = null; }
