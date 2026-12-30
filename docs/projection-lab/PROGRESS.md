@@ -132,3 +132,8 @@ Minus is better than the rival. Men's college was no better than "what he has + 
 **Bundle 1** (men's college blowout curve, the repair, college's bench) holds as one build; numbers and weak spots in LEDGER. The breaker is at work on it.
 
 **The breaker has reported on bundle 1**: the men's college curve stands, the repair stands (its cause was wrong), the bench rule is dropped, men's and women's. Put right: the main screen's live player rows move too, not Stat Explorer alone; and the newest men's games were not fully unseen. **Open before the shut games**: the cliff at 20 minutes (H8, being graded), and late chances (men's 75 came about 72, untouched 75).
+
+## Dec 30: the final test of the men's college fix: FAILED by its own rule, dropped
+297 locked games. Late miss 2.7% smaller (7.4% on this season's games), big misses 0.2% smaller, six of seven marks held; the seventh, the honesty of late chances, came to 1.89 points off for the untouched build's 1.88. The rule said all seven.
+
+**Question 2 for the owner**: leave the men's college fix dropped, or give it one new test on men's games not yet played (a fresh rule, written before the first of them, with a margin for chance in the chances mark)? **Safe choice taken: dropped, nothing of it in the script.** Last season's games are spent for this question and will not be scored for it again.

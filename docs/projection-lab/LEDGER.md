@@ -83,3 +83,7 @@ Totals only, no Real data. Hypothesis, metric and pass mark are written before t
 
 ## FINAL TEST 1: men's college player numbers in play (rule: rules/ncaam_live_RULE.md, md5 feb2e93bef7fd70087ade07e3ddca518)
 - Written and committed before any of its games was read. Candidate H4b + H5 + H8, md5 8ed13de95d5ba01052c3d6653fb23963. Scorer tools/replay/sxl_final.js, dry-run on games already used: agrees with the main scorer (7.35% less late miss), fails the untouched build against itself and the unrepaired one on its sums.
+- **Result, scored once (Dec 30): THE RULE FAILS. H4b and H8 are DROPPED.** 299 games of Jan 2 to Apr 4 2026, 297 with players' numbers. Six marks of seven hold: late average miss 2.66% less [2.20, 3.15]; squared 0.19% less [0.08, 0.32]; squared 0.52% less than a plain cut of the same size [0.41, 0.63]; points, rebounds, assists, first and middle thirds not worse; 3.62% better than has + before × time left [3.14, 4.14]; every sum holds. **Mark 6 fails**: late chances situation by situation off by 1.89 points, the untouched build 1.88. The mark had no margin for chance in it; that was so when it was written, and it is not read more kindly now.
+- The gain is about a third of what this season's games said (2.7% for 7.4%): what the breaker warned of, or fewer routs in those months; not looked into.
+- **Spent**: "player props in play" for men's college, 2026-01-01..2026-04-10.
+- H5, the repair, stands apart from this: it is judged as a repair (a test that fails before, no harm).
