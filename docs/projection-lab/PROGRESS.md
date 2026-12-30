@@ -32,7 +32,7 @@ node tools/replay/check_leak.js 40 && node tools/replay/check_pline.js
 In `C:\Users\danny\realora-swarm`. The owner's rule: only to check that the grader says what the live panel showed, and to study jumps. Never tuned on, never uploaded, never deleted; nothing is written into its folder. Its games are in the shut window (from Dec 24), so they are not scored against finals either.
 
 ## Questions for the owner
-None yet. (The safe choice taken is written beside each question when there is one.)
+1. **Should a live number be the average or the middle?** The average adds up (points + rebounds = P+R, players = team) and is right about the big nights; the middle has a smaller typical miss for lopsided numbers such as free throws, but doesn't add up. SAFE CHOICE TAKEN: it stays the average, as it is now and as the rule that parts must add up needs; and an idea still has to pass on the average miss as written, so nothing is let through on the squared miss alone.
 
 ## Phase 0, as measured (Dec 29)
 - **The bench on NBA** (`sxl_check.js nba --games=8 --from=2026-10-30`): the same build twice, 0 of 523,264 numbers differ; the final box filled with nonsense moves 0; a result let into the past, what is to come × 1.15, and a box five minutes old are each caught. Other sports wait on the download.
