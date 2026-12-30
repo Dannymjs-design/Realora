@@ -124,3 +124,6 @@ Minus is better than the rival. Men's college was no better than "what he has + 
 **Weak spot of H4b**: late chances said 75 came 72, said 86 came 83; the untouched build was right there.
 **Still to do before any of them goes in**: a breaker's rerun, last season's shut men's and women's games once for the bundle, the whole test suite, Claude's words unchanged.
 **Seen, not yet worked on**: goals late in soccer (above); football's passing yards low early; NBA starters' last minutes about 1.5 low; college football's rushing + receiving when the rebuilt box goes back (7 players).
+
+**H6 failed** (women's college on the college curve: average miss 2.8% worse, squared miss 0.5% better, chances more honest; 99 games). Dropped.
+**More on question 1 (average or middle)**: this is the third idea in which the two part (H1's 4th-quarter table, H6, H7's table for regulars): each brings the number nearer the average result, makes the big misses smaller and the typical miss larger. The safe choice stands: judged by the typical miss, dropped where that gets worse.
