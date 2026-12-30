@@ -99,9 +99,9 @@ const onScreen = (S, r, g, x = {}) => Object.assign(S.cur, { sport: g.sport, key
   tick([86, 84]); tick([90, 88]);
   T('4. (1.84.21) one turn under it and back: no notice — a basket each way is no crossing', () => [notes.length === 0, notes.map(x => x.title)]);
   tick([86, 84], ON);
-  T('4. two baskets short of the pace: one alert — "a line you watch fell under your bar · Total Points Over 200.5 — 42% now (your bar 70%) · SAC @ OKC"', () => [notes.length === 1 && notes[0].title === 'Realora — a line you watch fell under your bar' && /^Total Points Over 200\.5 — \d+% now \(your bar 70%\) · SAC @ OKC$/.test(notes[0].text), notes.map(x => `${x.title} | ${x.text}`)]); // (1.81.0: the owner: "change panel name to Realora")
+  T('4. two baskets short of the pace: one alert — "a line you watch fell under your bar · Total Points Over 200.5 — 42% now (your bar 70%) · SAC @ OKC"', () => [notes.length === 1 && notes[0].title === '⚠️ Realora · A line you watch fell under your bar' && /^Total Points Over 200\.5 — \d+% now \(your bar 70%\) · SAC @ OKC$/.test(notes[0].text), notes.map(x => `${x.title} | ${x.text}`)]); // (1.93.0: the owner: "Add emojis to the notifications." The emoji of its kind, then Realora, then the news)
   tick([94, 92], ON);
-  T('4. …and back over it: "a line you watch is back at your bar" (each crossing once — its risk measured afresh from it, never a second alert the same turn)', () => [notes.length === 2 && /back at your bar/.test(notes[1].title) && /— \d+% now \(your bar 70%\)/.test(notes[1].text), notes.map(x => x.title)]);
+  T('4. …and back over it: "a line you watch is back at your bar" (each crossing once — its risk measured afresh from it, never a second alert the same turn)', () => [notes.length === 2 && notes[1].title === '⬆️ Realora · A line you watch is back at your bar' /* (1.93.0) */ && /— \d+% now \(your bar 70%\)/.test(notes[1].text), notes.map(x => x.title)]);
   T('4. (guard) a line just under your bar — within 5 points (2 before 1.84.21) — is not a crossing', () => { store.settings = { ...store.settings, minConf: 79 }; tick([90, 88], ON); store.settings = { ...store.settings, minConf: 70 }; return [notes.length === 2, notes.length]; });
   const S2 = load(['cur', 'settings', 'wxTick'], store, { doc }); onScreen(S2, r, g0); const n0 = notes.length;
   const tick2 = sc => turns(S2, sc, 1);

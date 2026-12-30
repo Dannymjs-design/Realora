@@ -15652,7 +15652,7 @@ Answer with the JSON object described by the response format.`;
   const ELT_PATH = '/api/realora/test';
   function edgeTest() {
     const c = edgeConf(), say = t => { view.edgeTest = t; if (view.settings) render(); }; if (!c.key) return false; say('Sending…');
-    return elPost(c, { v: 1 }, (st, a) => say(st === 200 && a && a.ok === true ? (+a.sent > 0 ? 'Sent. It should be on your phone now.' : elPhone(a.phone) ? `Not sent: ${elPhone(a.phone)}.` : 'Edge tried, but your phone didn\'t take it. Turn notifications on again: in the Realora app on your phone, or in Edge under Alerts.') : st === 401 ? `${EDGE_WHY[401]}.` : st === 429 ? 'Wait a minute, then try again.' : st === 404 || st === 405 || st === 200 ? 'Your Edge needs its update for this.' : 'Edge could not be reached.'), ELT_PATH);
+    return elPost(c, { v: 1 }, (st, a) => say(st === 200 && a && a.ok === true ? (+a.sent > 0 ? (a.app === 'realora' ? 'Sent with Realora\'s own picture. It should be on your phone now.' : a.app === 'edge' ? 'Sent, but with Edge\'s picture. How to get Realora\'s own is just below.' : 'Sent. It should be on your phone now.') /* (1.93.0: `app`, whose picture an iPhone gave it. Nothing of it: an Edge from before this, or a computer or an Android phone took it, which draw Realora's own anyway) */ : elPhone(a.phone) ? `Not sent: ${elPhone(a.phone)}.` : 'Edge tried, but your phone didn\'t take it. Turn notifications on again: in the Realora app on your phone, or in Edge under Alerts.') : st === 401 ? `${EDGE_WHY[401]}.` : st === 429 ? 'Wait a minute, then try again.' : st === 404 || st === 405 || st === 200 ? 'Your Edge needs its update for this.' : 'Edge could not be reached.'), ELT_PATH);
   }
   const elTime = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), elPhone = p => (p === 'off' ? 'its phone alerts are off (Edge → Alerts)' : p === 'none' ? 'Edge has no phone signed up (Edge → Alerts)' : '');
   /** ⚙'s line under the switch. */
@@ -53266,7 +53266,7 @@ Answer with the JSON object described by the response format.`;
       ${conf.key ? `<label class="chk"><input type="checkbox" data-set="edgeLines" ${settings.edgeLines !== false ? 'checked' : ''}> Send my ★ lines and the lines I save to Edge, for alerts on my phone</label><div class="small dim">Sent: the player or team, the line, over or under, and the game with its start. Never a price, a bet amount or a chance.</div>
       <div class="small dim" data-edgels>${esc(edgeLinesTxt())}</div>
       <div class="small dim"><button class="btn" data-act="edgeTest">Send a test to my phone</button> <span data-edgets>${esc(view.edgeTest || '')}</span></div>
-      <div class="small dim">For alerts under Realora's own name and picture: in Safari on your phone open your Edge address with /realora/ after it, add it to your Home Screen, then turn notifications on there.</div>
+      <div class="small dim">Alerts still have Edge's picture? On your iPhone, open <a class="lnk" style="padding:12px 4px;margin:0 -4px" href="${esc(conf.url)}/realora/" target="_blank" rel="noopener noreferrer">${esc(conf.url.replace(/^https:\/\//, ''))}/realora</a> in Safari once and do the three steps it shows. An iPhone gives an alert the picture of the app it was turned on in.</div>
       <label class="chk"><input type="checkbox" data-set="edgeSaved" ${settings.edgeSaved !== false ? 'checked' : ''}> Keep my Saved list the same on all my devices, through Edge</label><div class="small dim">Sent: the player or team, stat, line, side and filters of each saved page, its game and how it came out. Never a price, a bet amount or a chance. Each device needs this Edge address and key.</div>
       <div class="small dim" data-edgesv>${esc(kptTxt())}</div>
       <label class="chk"><input type="checkbox" data-set="edgeChanges" ${settings.edgeChanges !== false ? 'checked' : ''}> Show the stat changes Edge saw while Realora was closed</label><div class="small dim">Every NBA and NHL game, in yellow in "When it came in". Sent: only how many this browser has already.</div>
@@ -64642,6 +64642,11 @@ Answer with the JSON object described by the response format.`;
   /** Not looking at Real's tab: it is behind another tab, or its window is not the one in use (review: "hidden" alone left the two
    *  alerts that are found only while the tab is showing — late news, a bet slipping — with no way to be sent). */
   const alertAway = () => { try { return !!document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus()); } catch { return false; } };
+  /* 1.93.0 (the owner, Dec 30 2026: "Add emojis to the notifications."): one emoji leads a notice's title and says its kind, the same kind always the same one, here and in what Edge sends to his phone (tests/_emoji.json: one file on both sides).
+   * It stands in the browser's own title alone: never in an id (what was told stays told), in the words of the folded button, or in anything sent to Edge, which puts its own before its titles. */
+  const AL_EMO = [['won', '✅', /\bbet won$/], ['lost', '❌', /\blost$/], ['risk', '⚠️', /fell under your bar$|\bslipping$|\bfalling$|^the main risk\b/], ['up', '⬆️', /back at your bar$/], ['near', '🔥', /^one leg from winning$/], ['drop', '💧', /^the drop is here$/], ['change', '🔄', /^a stat was changed$/],
+    ['news', '📰', /^late news$/], ['ready', '📖', /^a reading is ready$/], ['list', '📋', /^games list read$/], ['second', '⚖️', /^the second opinion\b/], ['picks', '📌', /^picks\b/], ['back', '↩️', /^a pick taken back$/]];
+  const alertTitle = title => { const t = String(title || ''), e = AL_EMO.find(x => x[2].test(t.toLowerCase())); return `${e ? `${e[1]} ` : ''}Realora · ${t.slice(0, 1).toUpperCase()}${t.slice(1)}`; };
   function alertSend(id, title, text, hush = false, o = {} /* (1.84.13: long — its lines kept, up to 600 letters; click — what a tap opens) */) { // (1.81.0) hush: told, but not shown here — Edge tells this very line on the phone (edgeTells)
     icHear(id, title, text); // (1.81.0: the folded panel's button says it too — whatever ⚙ says of the browser's notices)
     try {
@@ -64650,7 +64655,7 @@ Answer with the JSON object described by the response format.`;
       for (const k of Object.keys(A)) if (!(now - +A[k] < AL_LIFE)) delete A[k];
       A[id] = now; gs(AL_KEY, A); // (marked whether shown or not: what the panel said on screen is never repeated as an alert later)
       if (hush || !alertAway()) return false;
-      GM_notification({ title: `Realora — ${title}`, image: IC_PNG, text: o.long ? String(text || '').slice(0, 600) : String(text || '').replace(/\s+/g, ' ').slice(0, 220), timeout: 20000, onclick: () => { try { window.focus(); } catch { /* the browser decides */ } if (o.click) o.click(); } });
+      GM_notification({ title: alertTitle(title), image: IC_PNG, text: o.long ? String(text || '').slice(0, 600) : String(text || '').replace(/\s+/g, ' ').slice(0, 220), timeout: 20000, onclick: () => { try { window.focus(); } catch { /* the browser decides */ } if (o.click) o.click(); } });
       return true;
     } catch { return false; }
   }
