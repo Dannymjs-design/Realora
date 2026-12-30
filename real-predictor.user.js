@@ -48882,6 +48882,8 @@ Answer with the JSON object described by the response format.`;
    *  The table's rows are the first 16; `all` is every row Real gives (1.71.1: the badge looks through them).
    *  The game on screen's comparison when it is these two sides ('memo'), else the opponent's season feed ('feed', one read) beside the
    *  side's own where it is held. */
+  /** (1.93.0) A percentage Real gives as ".0" for a side is one it doesn't have (what a college side allows from the field): it isn't there, never "lowest". */
+  const sxPctNil = R => R.map(r => (!/%|percentage/i.test(r.label) ? r : { ...r, ...(r.us !== '' && !(parseFloat(r.us) !== 0) ? { us: '', usRank: null } : {}), ...(r.them !== '' && !(parseFloat(r.them) !== 0) ? { them: '', themRank: null } : {}) })).filter(r => r.us !== '' || r.them !== '');
   function sxMatch(sel, oppTid) {
     if (!sel || oppTid == null || oppTid === '') return { st: 'err', rows: [], src: '' };
     const sp = sel.sp, team = sxTeamSel(sel), e = sxEnt(sel), tid = team ? String(sel.id) : e.card && e.card.team && e.card.team.id, o = String(oppTid);
@@ -48890,14 +48892,14 @@ Answer with the JSON object described by the response format.`;
       const ids = [String(g.awayTeamId), String(g.homeTeamId)], ui = ids.indexOf(String(tid)), oi = ids.indexOf(o);
       if (ui >= 0 && oi >= 0 && ui !== oi) {
         const A = cmp.firstTeamCompareStats || [], H = cmp.secondTeamCompareStats || [], by = (L, k) => L.find(x => x && x.stat === k) || {};
-        const rows = cmp.comparisonStats.filter(c => c && c.stat != null).map(c => { const a = by(A, c.stat), h = by(H, c.stat), us = ui === 0 ? a : h, th = ui === 0 ? h : a; return { label: String(c.displayLabel || c.label || '').slice(0, 40), us: us.value != null ? String(us.value) : '', them: th.value != null ? String(th.value) : '', usRank: numOk(us.rank) ? +us.rank : null, themRank: numOk(th.rank) ? +th.rank : null }; }).filter(r => r.label);
+        const rows0 = cmp.comparisonStats.filter(c => c && c.stat != null).map(c => { const a = by(A, c.stat), h = by(H, c.stat), us = ui === 0 ? a : h, th = ui === 0 ? h : a; return { label: String(c.displayLabel || c.label || '').slice(0, 40), us: us.value != null ? String(us.value) : '', them: th.value != null ? String(th.value) : '', usRank: numOk(us.rank) ? +us.rank : null, themRank: numOk(th.rank) ? +th.rank : null }; }).filter(r => r.label), rows = sxPctNil(rows0);
         for (const r of rows) sxRankSay(sp, r); if (rows.length) return { st: 'ok', rows: rows.slice(0, 16), src: 'memo', all: rows };
       }
     }
     const cs = e.cur, them = sxT2(sp, o, cs);
     if (!them) return { st: sxState(sxPathTFd(sp, o, cs)) === 'err' ? 'err' : 'load', rows: [], src: 'feed' };
     let us = null; if (tid != null) us = sxT2Held(sp, String(tid), cs) || (cs && sxHeld(sxPathTFd(sp, tid, cs))) || sxHeld(sxPathTFd(sp, tid, null)) || null; // (1.71.1: a player's own side from the game on screen's gathering too — held, never read; else its column is left out on the page)
-    const rows = them.st.map(([cat, label, value, rank]) => { const u = us && us.st.find(x => x[0] === cat && x[1] === label); return { label: `${/def/i.test(cat) ? 'Def · ' : ''}${label}`, us: u ? u[2] : '', them: value, usRank: u ? u[3] : null, themRank: rank }; });
+    const rows = sxPctNil(them.st.map(([cat, label, value, rank]) => { const u = us && us.st.find(x => x[0] === cat && x[1] === label); return { label: `${/def/i.test(cat) ? 'Def · ' : ''}${label}`, us: u ? u[2] : '', them: value, usRank: u ? u[3] : null, themRank: rank }; }));
     for (const r of rows) sxRankSay(sp, r);
     return { st: 'ok', rows: rows.slice(0, 16), src: 'feed', all: rows };
   }
