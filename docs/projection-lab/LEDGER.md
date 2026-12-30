@@ -189,6 +189,7 @@ Every move of a whole game's number, by what happened in between, and whether th
 - A player's own count: borne out in the NFL (0% [-3, 2]), soccer (-1%), hockey (+2%), NBA (+3% [2, 5]). In college basketball the number should move more: men +12% [10, 14], women +16% [13, 19].
 - A score early in a football game (first third): college football's players' moves come back by 52% [29, 76], the NFL's by 23% [8, 40]. To look into.
 - Caution: a "clock" move is small and differs from player to player, so its share says little by itself. The study lists places to look; it proves no repair.
+- **Soccer explained**: of 7,902 moves of 10%+ with nothing of the player's own (580 games), 5,286 are a player coming off (the number falls to what they have; not one of them added to it afterwards) and 2,560 a substitute coming on; 56 are neither.
 - **Found by it**: numbers saw back and forth with a player's minutes. See H18.
 
 ## H18. Minutes to the second (a repair; written Dec 30, before its test)
