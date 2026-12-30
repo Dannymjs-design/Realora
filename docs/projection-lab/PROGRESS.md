@@ -167,3 +167,9 @@ Minus is better than the rival. Men's college was no better than "what he has + 
 3. **Yes to taking overtime's double count out of basketball totals**, knowing that it changes a number Claude is told in readings (H21).
 
 **Question 4 for the owner (Dec 30)**: in college basketball, may the live numbers go by the exact minutes? Jumps with nothing behind them fall by about three quarters (men 0.64 → 0.18 a number, women 0.45 → 0.10) and the miss over a whole game is 0.06% smaller, but in the middle third it is 0.03 to 0.04% larger. My own rule said "in no third", so it is left out. **Safe choice taken: college stays as it is.** The change is kept in `frozen/h18b.user.js`.
+
+## Dec 30, midday
+- **In the script on the branch (main 1.91.0 joined; the version not raised)**: the sums repair (H5); chances for a side's points and totals in quarters and halves, NFL and soccer (H12/H13/H17); the NBA's and WNBA's minutes to the second (H18: 24% fewer jumps with nothing behind them, accuracy the same, 439 NBA games); the NBA's overtime counted once (H21, the owner's word: better before the game, a touch worse late).
+- **Dropped today**: hmCombo can't be graded (no old lines); football's early score (H19); college's exact minutes (H18b, calmer, fails by the letter: question 4); college's count tonight (H20, 0.8 to 0.9% where 1% was asked).
+- **Open for the owner**: question 4 alone. Questions 1 to 3 are answered.
+- **Next**: the suite on this script (logs unit-h22, browser-h22, preview-h22); a breaker on H18 and H21; parts for college basketball; combos too low before the game; downstream; a live night.
