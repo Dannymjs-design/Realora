@@ -111,3 +111,8 @@ Totals only, no Real data. Hypothesis, metric and pass mark are written before t
   - (8) better than asked: the late chances were off by 3.21 points, now 1.50.
   - So the minutes are wrong in the script as it is and right here; putting them right makes the big misses smaller and the chances far more honest, while the typical miss hardly moves, because a count's typical value lies under its average. That is question 1 for the owner, now with something hanging on it.
 - By the way: `v130_review_unit` fails when run in the first 40 minutes after midnight local time (its made-up game then began yesterday). The test's fault, not the panel's; it passes in UTC and New York time at the same moment.
+
+## The joined build (1.90.0 + the sums repair), whole suites, Dec 30
+- Browser 73 of 73. Unit 513 of 516; the three that fail are untouched main's own (v174_sx_so, v1790_replay, v257_home_reads).
+- NFL (224 games), soccer (580) and hockey (273) priced again as tag m190, margins' chances now right way round. Sides' chances, last third, said → came: NFL 65→69, 75→78, 85→87, 96→96; soccer 65→64, 75→75, 85→85, 95→96; hockey 65→66, 75→77, 85→86, 96→97. Every consistency check holds in the three.
+- To look into: the NFL's margins stand 1.6 points to the home side too high in the first two thirds (224 games; not yet known whether that is more than chance). Soccer sides' goals in the last third 8.3% behind has + before × time left on the average miss, 2.0% ahead on the squared one: question 1 again.
