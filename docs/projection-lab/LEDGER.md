@@ -160,3 +160,7 @@ Totals only, no Real data. Hypothesis, metric and pass mark are written before t
   - Hockey goals and total, 273 games: **fails** (Brier −0.99% [−2.03, 0.13], not clear of zero). Hockey margin: **fails** (log loss −0.20% [−0.91, 0.50]). Soccer margin, 531: **fails** (Brier −0.70% [−1.57, 0.14]; the newer half no better). Those three stay as they were.
   - Five kinds were tried and the two passes' Brier intervals only just clear zero: a breaker looks before either is accepted.
   - **Gap found in H12's and H13's scoring**: the scorer left out parts that had not begun, whose chances the repair also changes. And the winner of a part is not in the bench. Neither is measured yet.
+- **Before a part begins (the gap, measured after the fact)**: NFL points and totals −1.17% log loss [−1.76, −0.57], Brier −1.60% [−2.46, −0.74]. NFL margin −0.22% [−0.94, 0.51] and soccer goals −0.77% [−1.87, 0.31]: not proven, not worse. The repair runs all game, so no chance steps when a quarter starts.
+- **Overtime is left out of the repair** (not measured): those chances stay as they were.
+- **The NFL's winner of a part, mark written before its test**: it goes with the margin only if its log loss and Brier over the 224 games, parts under way, are both less with the 90% interval clear of zero. If not, neither the winner nor the margin is changed, since the two must agree.
+- Final build (h14): NFL points, totals, margins and winners of parts; soccer goals and totals of a half.
