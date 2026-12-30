@@ -94,3 +94,52 @@ How many more in 100 went over a line of our own than the estimate said (minus: 
 | NFL passing + rushing yards | 608 | 11.6 → 8.0 | 98 | 9.9 → 6.1 |
 
 The projection is the same number before and after. The misses squared are a hair smaller or the same. Points + rebounds and points + assists were no better with it and keep the count's curve.
+
+## A player with 0 to 4 games of their own (1.93.0, `sxLdP`)
+
+`few_fetch.js`, `few_pack.js`, `few.js` (their heads say how). Games before Dec 24 2026 alone. The miss as a share of the league's usual for the position (100), over all stats of the sport that the usual exists for, on the newer games, looked at once:
+
+| one game seen / two / three | the few games alone | (S + 5U) / (n + 5), the rule in play | men of the position who play and did alike |
+|---|---|---|---|
+| NBA | 139 / 111 / 98 | 94 / 89 / 84 | 92 / 87 / 84 |
+| WNBA | 139 / 109 / 94 | 95 / 90 / 85 | 94 / 91 / 86 |
+| NHL | 198 / 152 / 133 | 99 / 97 / 97 | 98 / 95 / 95 |
+| NFL | 169 / 120 / 102 | 97 / 92 / 90 | 93 / 90 / 87 |
+| men's college | 116 / 95 / 102 | 94 / 90 / 91 | 85 / 83 / 87 |
+
+So the few games alone are the worst there is, and men who play alike are worth it in men's college alone, where the NBA's usual stood in for the league's own. A usual made of the college's own games (`few_usual.js` prints it: `SX_LDP`), held the same way, is as good and needs no read. The miss again as a share of the pros' usual (100):
+
+| games seen: none / one / two / three / four | held to the pros' usual | held to the league's own (built) | the few games alone |
+|---|---|---|---|
+| men's college, newer games, looked at once | 100 / 95 / 91 / 87 / 78 | 98 / 88 / 85 / 83 / 77 | . / 121 / 101 / 91 / 78 |
+| women's college, older games | 100 / 93 / 87 / 84 / 82 | 95 / 87 / 83 / 81 / 78 | . / 127 / 104 / 93 / 86 |
+| women's college, newer | 100 / 94 / 89 / 84 / . | 97 / 89 / 86 / 81 / . | . / 117 / 97 / 83 / . |
+| college football, older | 100 / 94 / 91 / 91 / . | 90 / 88 / 89 / 88 / . | . / 140 / 117 / 106 / . |
+| college football, newer | 100 / 95 / 94 / . / . | 95 / 93 / 90 / . / . | . / 142 / 119 / . / . |
+
+**The first game somebody gets** (`few_first.js`: their side had played three and more, they none). Not the usual man's minutes: 9 in the NBA (the usual man 22), 10 in the WNBA (21), 8 in men's and women's college (15 to 21), hockey 11 forwards and 14.6 defence (15 and 19), soccer 30 midfield, 40 defence, 20 forwards (63, 71, 50). What they do a minute is about the usual (most of the counts 0.8 to 1.2 of it; a hockey centre's points half, their hits double). Football, as a share of the position's usual day: QB .25, RB .4, WR and TE .5, DL .65, LB .3, DB .4, K .45 (`SX_LDM`, `SX_LDF`).
+
+## A side's counts from 0 to 4 games (1.93.0, `sxLdC`)
+
+`few_sides.js`, on sides' boxes from before Dec 24 2026. The miss as a share of the league's own usual (100), games seen none / one / two / three / four; the newer games looked at once:
+
+| | the few alone | the pros' usual with five games' weight, as it was | the league's own with eight, moved by the conference's level | the same without the level | sides that score and allow alike, eight |
+|---|---|---|---|---|---|
+| men's college, older | . / 218 / 164 / 138 / 122 | 161 / 145 / 137 / 129 / 120 | **96 / 95 / 94 / 94 / 93** | 100 / 97 / 96 / 95 / 94 | 96 / 97 / 97 / 96 / 95 |
+| men's college, newer (4 games: 4 sides) | . / 168 / 136 / 125 / 116 | 146 / 124 / 118 / 119 / 136 | **98 / 96 / 96 / 97 / 87** | 100 / 97 / 96 / 97 / 88 | 98 / 95 / 96 / 95 / 86 |
+| women's college, older | . / 145 / 134 / 126 / 110 | 116 / 105 / 100 / 100 / 91 | **80 / 79 / 85 / 87 / 84** | 100 / 92 / 89 / 89 / 86 | 84 / 80 / 85 / 89 / 86 |
+| women's college, newer (3 games: 10 sides) | . / 152 / 119 / 91 / . | 126 / 115 / 103 / 91 / . | **91 / 91 / 88 / 79 / .** | 100 / 96 / 92 / 86 / . | 91 / 91 / 88 / 79 / . |
+| college football, older | . / 209 / 147 / 126 / 123 | 142 / 131 / 120 / 115 / 111 | 96 / 98 / 97 / 97 / 99 | **100 / 100 / 99 / 97 / 98** | 97 / 103 / 99 / 99 / 99 |
+| college football, newer (3 games: 26 sides) | . / 190 / 145 / 117 / . | 132 / 124 / 119 / 118 / . | 101 / 101 / 102 / 101 / . | **100 / 99 / 99 / 98 / .** | 102 / 102 / 102 / 100 / . |
+
+In bold what is built. College football's level helped by a hair on the older games and cost as much on the newer: it was left out, and that choice was made after the newer games were seen. The pros keep their own usual with eight games' weight, older games then newer: NBA 100 / 103 / 100 / 100 / 100 and 100 / 97 / 97 / 95 / 93, NHL 100 / 100 / 94 / 92 / 91 and 100 / 99 / 98 / 95 / 96, NFL 100 / 100 / 97 / 98 / 102 and 100 / 102 / 101 / 105 / 104: no better than the usual alone there, the few games shown as part of it.
+
+The owner's idea, sides that play alike and have more games, came out level with the conference's level (within two points in the hundred, and either way) and would want forty sides' boxes read for one page; so the level stands for them. The levels are `HOOPS_TIER`'s as they are (never refit); what a point of level is worth of each count is `SX_LDS`' second number. Sides of no first-division conference: 26 boxes of men's college gave 21 baskets, 7 threes and 28 rebounds, which is 30 under the average by that rule, not the 42 the margin has; it stops at 30.
+
+## The rest (1.93.0)
+
+- **The largest lead** (`sxLdMax`): the highest point of a walk that ends at the projected margin. A straight line through 524 NBA game-sides: 12.6 in an even game and 0.51 more for each point of margin; the walk says 11.9 and, 10 points up, 17.8. Men's college, 314: 10.1 and 0.79; the walk 10.6 and 16.5. A side's own average of its leads told no more than the margin did (the average miss after 5 games 7.71 against 7.42, after 10 7.45 against 7.50).
+- **Overtime alone** (`sxLdOt`): the whole game's number times overtime's share. Points in basketball as `OT_HOOPS`; hockey by its goals a minute; college football's points by `GRID_MODEL`'s 12 for the two sides (11 overtimes of 2026 had 13.3), its yards and plays 5 and 8 in 100 of regulation's by the plays of the same 11; baseball 1.24 extra innings and 2.8 runs by the two in 41 games. By the clock alone, not measured: soccer's half hour, the NFL's counts, a player's minutes in it.
+- **Fights** (`SX_LDU`): 52 of Nov 14 to Dec 12 2026, round by round as Real has them (104 fighters, 274 rounds): 46.5 significant strikes a fighter and fight, 17.6 a round. Fewer than five counted fights are held to that with the players' five.
+- **Not measured:** how far off the numbers of fights, tennis and golf are (their own record held to an even one, their own averages), and soccer's fouls, offsides and kinds of shot, whose usual is of 22 matches of Dec 19 and 20 2026.
+- `blanks.js` says of a page that is open which numbers its own estimate has none for, what `sxLd` gives there and what is left.

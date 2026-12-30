@@ -98,7 +98,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const one = await look();
   check('picking BOS @ DAL and LAL @ NOP: "Picked · 2", what reading them comes to, "Read them" still waits for… no — two is enough', /Picked · 2/.test(one) && /About \$\d+\.\d\d to read the 2 not read yet/.test(one) && !(await q('[data-act="pickRead"][disabled]')), one.match(/Picked.{0,160}/)?.[0]);
   // 2) the NHL's: a finished game can't be picked
-  if (!(await q('[data-act="pickSport"][data-s="nhl"]'))) { await click('[data-act="pickMore"]'); await sleep(200); } // (1.70.7 F18: a sport out of season or with no games that day is behind "＋ N more")
   await click('[data-act="pickSport"][data-s="nhl"]');
   check('NHL: its day list loads; the finished game says so and has no ＋', await until(async () => !!(await q('[data-act="pickTog"][data-k="nhl:701"]')), 20000) && !(await q('[data-act="pickTog"][data-k="nhl:702"]')) && /NYR @ \w?NJD\s*(?:\d{1,2}:\d\d [AP]M\s*)?final/.test(await look()) /* (1.82.0, the look: each side with its badge — the letter in it —, its start over "final") */, (await look()).match(/NYR @ NJD.{0,30}/)?.[0]);
   await click('[data-act="pickTog"][data-k="nhl:701"]'); await sleep(200);

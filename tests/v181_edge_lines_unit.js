@@ -183,7 +183,7 @@ const save = (T, key, rec, rows, o = {}) => { const M = marks(rec, rows, o); if 
   // ── §12 never the same thing told twice
   {
     const run = async (o = {}) => {
-      const sent = []; global.GM_notification = x => sent.push(x.title.replace('Realora — ', '')); try { // (1.81.0: the owner: "change panel name to Realora")
+      const sent = []; global.GM_notification = x => sent.push(x.title); try { // (1.93.0: the owner: "Add emojis to the notifications." The emoji of its kind, then Realora, then the news)
         W.setNow(T0 + HOUR); const E = edge(); E.phone = o.phone || 'on'; const store = setOf({ settings: { alerts: true, minConf: 60, ...(o.off ? { edgeLines: false } : {}) } }), T = tab(store, E, { load: { doc: { hidden: true, title: '' } }, names: ['mxAlerts'] }), rec = nba({ props: [NBA[0], NBA[4]], team: [NBA[2]] }); rec.pred.projected_points = { away: 110, home: 112 };
         store['pred:nba:30001'] = rec; const M = save(T, 'nba:30001', rec, [NBA[0], NBA[4], NBA[2]]); await go(2000);
         // won and lost, filed from the final
@@ -196,8 +196,8 @@ const save = (T, key, rec, rows, o = {}) => { const M = marks(rec, rows, o); if 
       } finally { delete global.GM_notification; closeAll(); }
     };
     const on = await run(), off = await run({ off: 1 }), none = await run({ phone: 'none' });
-    check('§12 a line Edge tells on the phone: its end is not told here too — won, lost in play, a list\'s leg lost —, and is marked as told; one it can\'t count is told here', () => [same(on.mb, ['your bet lost']) && on.sl.length === 0 && on.ml.length === 0 && on.told === 4, on]);
-    check('…with the switch off, or no phone signed up, the panel tells all of it as before', () => [[off, none].every(x => same(x.mb, ['your bet won', 'your bet lost']) && same(x.sl, ['one of your bets is lost']) && same(x.ml, ['a leg lost'])) && on.mb.length === 1, [off, none]]);
+    check('§12 a line Edge tells on the phone: its end is not told here too — won, lost in play, a list\'s leg lost —, and is marked as told; one it can\'t count is told here', () => [same(on.mb, ['❌ Realora · Your bet lost']) && on.sl.length === 0 && on.ml.length === 0 && on.told === 4, on]);
+    check('…with the switch off, or no phone signed up, the panel tells all of it as before', () => [[off, none].every(x => same(x.mb, ['✅ Realora · Your bet won', '❌ Realora · Your bet lost']) && same(x.sl, ['❌ Realora · One of your bets is lost']) && same(x.ml, ['❌ Realora · A leg lost'])) && on.mb.length === 1, [off, none]]);
   }
 
   // ── §13 a mark into a line: only what it surely is

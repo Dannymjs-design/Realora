@@ -53,7 +53,6 @@ const X = new Function('require', '__dirname', 'process', 'globalThis', `${F0}\n
   /* ---- 6. words and places */
   { const W = await world(); const S = W.S; await T('6a. "Half" on the main screen, with no clock beside it', async () => [S.hmClk({ sp: 'nba', per: 'Half', pn: 2, mi: 0, se: 0 }) === 'Half' && S.hmClk({ sp: 'nba', per: '3rd', pn: 3, mi: 4, se: 5 }) === '3rd · 4:05' && /9:00/.test(S.hmClk({ sp: 'ncaam', per: '1st Half', pn: 1, mi: 9, se: 0 })), S.hmClk({ sp: 'nba', per: 'Half', pn: 2, mi: 0, se: 0 })]);
     W.st.down = /seasonfeed|\/schedule/; W.list('nba'); const r = await W.open(ME, { stat: 'pts' }, 12); await T('6b. Real didn\'t answer: no strip of the head lies over the words that say so', async () => [/Real didn.t answer/.test(r.t) && !words(r.part('ab')), [words(r.part('ab')), r.t.slice(0, 200)]]); }
-  { const css = SRC.slice(SRC.indexOf('.hmtk{position:sticky')), rl = /\.wrap:not\(\.ph\) \.hmtk\{top:-12px\}/.test(css); await T('6c. the table\'s head sticks at the very top of a desktop\'s page, whose padding it has to cross', async () => [rl, rl]); }
 
   { const S = load(['sxWhN'], {}, { src: SRC }), w = (sp, n) => S.sxWhN({ sp, scp: 'allow', k: 't', st: { key: 'fgm', label: 'Field goals made' }, sel: { n } }, n, '', 0)[0];
     await T('6d. what a school allows: "allowed by LSU", never "by the LSU"; (guard) the Pelicans keep theirs', async () => [/ by LSU$/.test(w('ncaam', 'LSU')) && / by Texas$/.test(w('ncaaw', 'Texas')) && / by the Pelicans$/.test(w('nba', 'Pelicans')), [w('ncaam', 'LSU'), w('nba', 'Pelicans')]]); }

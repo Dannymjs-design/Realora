@@ -1,0 +1,13 @@
+// 1.93.0 (begun): Real's saved answers -> a row a player a game, for few.js. WORK/bulk/{sport}_{from}_{to}.json: evenings (few_fetch.js); REC=<dir,dir>: recordings with an index.jsonl ({at,h,p}, the body in h/at.json.gz). Nothing from Dec 24 2026 on is taken (tools/replay/pending).
+const WORK = process.env.WORK; if (!WORK) { console.error('WORK: a folder outside the repository'); process.exit(2); }
+const fs=require('fs'),zlib=require('zlib');const {load}=require(require('path').join(__dirname, '..', '..', '..', 'tests', '_script'));
+const S=load(['sxGameOf','sxValP','sxStatsAll','sxEk','sxEUse','sxEPos','REG_PERIODS','PERIOD_MIN']);
+const SP=['nba','wnba','nhl','soccer','nfl','ncaam','ncaaw','ncaaf'],R={},seen=new Set(),SL={};for(const s of SP)R[s]=[];
+function put(sp,r){const k=sp+r.gameId+'|'+r.playerId;if(seen.has(k))return;seen.add(k);const day=String(r.day||r.dateTime||'').slice(0,10);if(day>='2026-12-24')return;if(r.gameStatus&&r.gameStatus!=='final')return;if(/pre|star|develop/i.test(r.seasonType||''))return;r.gameResultLabel=r.gameResultLabel||'';let g=null;try{g=S.sxGameOf(r,sp,r.playerId)}catch{}const pos=r.position||'';if(!g||g.dnp)return;const v={};for(const s of SL[sp+pos]||=S.sxStatsAll(sp,'p',null,pos).filter(z=>z.kind==='n')){let y=null;try{y=S.sxValP(s,sp,g)}catch{}if(y!=null)v[s.key]=+(+y).toFixed(3);}
+R[sp].push([String(r.gameId),day,Date.parse(r.dateTime||'')||g.t||0,String(r.playerId),String(r.teamId),pos,+g.mins||0,v,r.homeTeamId!=null?String(r.homeTeamId):'',r.homeTeamScore??null,r.awayTeamScore??null]);}
+for(const f of fs.existsSync(WORK+'/bulk')?fs.readdirSync(WORK+'/bulk'):[]){const sp=f.split('_')[0];for(const r of JSON.parse(fs.readFileSync(WORK+'/bulk/'+f)).playerBoxScores)put(sp,r);}
+for(const d of (process.env.REC||'').split(',').filter(Boolean)){const L=fs.readFileSync(d+'/index.jsonl','utf8').split('\n');const last=new Map();for(const l of L){if(!l)continue;try{const e=JSON.parse(l);last.set(e.p,e)}catch{}}
+for(const [p,e] of last){let m=/^\/explore\/sport\/(\w+)\/playerboxscores\/top/.exec(p),j;if(m&&R[m[1]]){j=JSON.parse(zlib.gunzipSync(fs.readFileSync(`${d}/${e.h}/${e.at}.json.gz`)));for(const r of j.playerBoxScores||[])put(m[1],r);continue;}
+m=/^\/games\/(\d+)\/sport\/(ncaam|ncaaw|ncaaf)\/stats/.exec(p);if(m){try{j=JSON.parse(zlib.gunzipSync(fs.readFileSync(`${d}/${e.h}/${e.at}.json.gz`)))}catch{continue}const T=((j.gameBoxScore||{}).teamBoxScores||[]);for(const r of j.playerBoxScores||[])put(m[2],{...r,gameId:m[1]});}}}
+for(const sp of SP){fs.writeFileSync(`${WORK}/pk_${sp}.json`,JSON.stringify(R[sp]));console.log(sp,R[sp].length,new Set(R[sp].map(x=>x[0])).size,'games',R[sp].reduce((a,x)=>x[1]<a?x[1]:a,'9'),R[sp].reduce((a,x)=>x[1]>a?x[1]:a,'0'));}
+process.exit(0)

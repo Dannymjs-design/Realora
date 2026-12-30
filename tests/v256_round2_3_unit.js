@@ -30,7 +30,7 @@ const cap = r => words((r.part('cp') || '') + r.part('ch'));
   { const g = [5, null, 2, 0, null, 0, 0, 2, 3, 0], S1 = (W, avg, gq) => S.sxBarsSvg(g.map((v, i) => ({ gid: i, d: `12/${28 - i}`, v })), null, { sp: 'nba', grey: true, w: W, avg, gq });
     await T('9. a game the plays don\'t settle has its mark at any width, and not on the average\'s dots', () => { const bad = []; for (const W of [150, 286, 356]) for (const avg of [0.3, 0.6, 1, 1.4]) { const h = S1(W, avg, true), q = E(h, 'nv'), y = n(E(h, 'avl')[0], 'y1'); if (q.length !== 2 || q.some(e => e.t !== '?' || (y > n(e, 'y') - 10 && y < n(e, 'y') + 1))) bad.push(`${W} ${avg}: ${q.map(e => `${e.t}${e.a('y')}`)} ${y}`); } return [!bad.length, bad.slice(0, 3).join(' | ')]; });
     await T('9b. …and the words under the chart speak of that mark', () => [/\? means the plays don't say it for sure in that/.test(SRC) /* (1.88.0: not all of them Real's) */ && !/>– Real's plays don't say/.test(SRC), '']); }
-  await T('10. on a computer the grey line under "More in the 1st quarter" is under it, not through it', () => { const r = /\.sxsd \.lnk\+\.dim\{([^}]*)\}/.exec(S.CSS.replace(/\.wrap\.ph \.sxsd[^}]*\}/g, '')); return [r && !/margin-top:-/.test(r[1]) && /\.wrap\.ph \.sxsd \.lnk\+\.dim\{margin-top:-9px\}/.test(S.CSS), r && r[1]]; });
+  /* (10. the grey line under the button "More in the 1st quarter": gone with the button, 1.93.0; the owner: "Nothing in the panel should need a press to load") */
   await T('11. the two links under a chart ("7 went to overtime · 4 of them to a shoot-out") stand on one line of writing', () => [/\.sxjp \.sxps span\{[^}]*align-items:baseline/.test(S.CSS), '']);
   void side; void cap; done();
 })();
