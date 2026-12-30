@@ -1,6 +1,6 @@
 /* 1.93.0 (item 4) — no number, line, lean or word that was there moves by a digit for the new ones: every stat of the pages of six sides and players, whole game and first part, beside the same script with the new answer cut out (RP_OLD=<another copy>: beside that one too). A page that had "No projection" is the only one that says something else. */
 const fs = require('fs'), V = require('./_v271'), { G, T, world, answers, strip, words, side, man, done, SRC } = V;
-const CUTS = [["{ const z = sxLdA(m, sel, q, a, T, on); if (z) a = z; }", ''], ['ld = (!e || e.v == null) && sxLdAsk(sel, ent.card);', 'ld = false;']], cut = s => CUTS.reduce((t, [a, b]) => { if (t.split(a).length !== 2) throw new Error(`not once: ${a}`); return t.replace(a, () => b); }, s);
+const CUTS = [["{ const z = sxLdA(m, sel, q, a, T, on); if (z) a = z; }", ''], ['ld = (!e || e.v == null || on) && sxLdAsk(sel, ent.card);', 'ld = false;']], cut = s => CUTS.reduce((t, [a, b]) => { if (t.split(a).length !== 2) throw new Error(`not once: ${a}`); return t.replace(a, () => b); }, s);
 (async () => {
   const OLD = [['the same script without it', (() => { try { return cut(SRC); } catch (e) { return null; } })()], ...(process.env.RP_OLD ? [['the older copy', fs.readFileSync(process.env.RP_OLD, 'utf8')]] : [])];
   await T('0 the new answer is asked in one place, and the reads for it in one', () => [!!OLD[0][1], OLD[0][1] ? 'yes' : 'no']); if (!OLD[0][1]) return done();
