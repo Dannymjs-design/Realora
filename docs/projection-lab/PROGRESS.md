@@ -127,3 +127,6 @@ Minus is better than the rival. Men's college was no better than "what he has + 
 
 **H6 failed** (women's college on the college curve: average miss 2.8% worse, squared miss 0.5% better, chances more honest; 99 games). Dropped.
 **More on question 1 (average or middle)**: this is the third idea in which the two part (H1's 4th-quarter table, H6, H7's table for regulars): each brings the number nearer the average result, makes the big misses smaller and the typical miss larger. The safe choice stands: judged by the typical miss, dropped where that gets worse.
+
+**NFL passing yards, corrected**: "about 1 throw of it" was wrong. Oldest 149 games (116 with a passer of 120+ expected yards, to Nov 15): throws to come are right at every eighth of the game (21.6 expected, 21.9 came at a quarter). What runs low is the yards a throw: 7.2 said, 7.3 to 7.5 came. The shortfall is 4 to 9 yards and clear of zero only at a quarter of the way (9.0 ± 8.3) and in the last eighth (3.9 ± 3.5): two of eight looks, so it may be mostly chance. No change is proposed from it.
+**Bundle 1** (men's college blowout curve, the repair, college's bench) holds as one build; numbers and weak spots in LEDGER. The breaker is at work on it.
