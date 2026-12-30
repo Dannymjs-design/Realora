@@ -6,13 +6,13 @@
 const WORK = process.env.WORK; if (!WORK) { console.error('WORK: a folder outside the repository'); process.exit(2); }
 const fs=require('fs');const {load}=require(require('path').join(__dirname, '..', '..', '..', 'tests', '_script'));
 const S=load(['sxEk','sxEUse','sxEPos','REG_PERIODS','PERIOD_MIN','SX_EMN']);
-const part=process.argv[2]||'TUNE',SPS=(process.argv[3]||'nba,wnba,nhl,soccer,nfl,ncaam,ncaaf').split(','),CUT={nba:'2026-11-25',wnba:'2026-08-05',nhl:'2026-12-01',soccer:'2026-12-09',nfl:'2026-11-05',ncaam:'2026-12-05',ncaaf:'2026-10-20'};
+const part=process.argv[2]||'TUNE',SPS=(process.argv[3]||'nba,wnba,nhl,soccer,nfl,ncaam,ncaaf').split(','),CUT={nba:'2026-11-25',wnba:'2026-08-05',nhl:'2026-12-01',soccer:'2026-12-09',nfl:'2026-11-05',ncaam:'2026-12-05',ncaaw:'2026-12-05',ncaaf:'2026-10-20'};
 const av=a=>a.reduce((s,x)=>s+x,0)/a.length;
 for(const sp of SPS){const all=JSON.parse(fs.readFileSync(`${WORK}/pk_${sp}.json`)).sort((a,b)=>a[2]-b[2]),mn=S.SX_EMN.test(sp),cut=CUT[sp];
  const R=all.filter(r=>part==='TUNE'?r[1]<cut:r[1]>=cut),by=new Map();for(const r of R){if(mn&&!(r[6]>0)&&sp!=='soccer')continue;let L=by.get(r[3]);if(!L)by.set(r[3],L=[]);L.push(r);}
  // the pool of men to be like: in TUNE the others of the very time, in HOLD the older games
  const P0=part==='TUNE'?by:(()=>{const m=new Map();for(const r of all){if(r[1]>=cut)continue;if(mn&&!(r[6]>0)&&sp!=='soccer')continue;let L=m.get(r[3]);if(!L)m.set(r[3],L=[]);L.push(r);}return m})();
- const MINP=sp==='nfl'||sp==='ncaaf'?4:sp==='soccer'||sp==='ncaam'?3:6,keys=[...S.sxEk(sp,false).keys()].filter(k=>!['dd','td','atd','ags','cs','min','toi'].includes(k));
+ const MINP=sp==='nfl'||sp==='ncaaf'?4:sp==='soccer'||sp==='ncaam'||sp==='ncaaw'?3:6,keys=[...S.sxEk(sp,false).keys()].filter(k=>!['dd','td','atd','ags','cs','min','toi'].includes(k));
  const pool=[];for(const [id,L] of P0)if(L.length>=MINP){const o={id,pos:S.sxEPos(sp,L[0][5]),m:av(L.map(r=>r[6])),n:L.length,v:{}};for(const k of keys){const V=L.map(r=>r[7][k]).filter(x=>x!=null);if(V.length)o.v[k]=av(V);}pool.push(o);}
  const U2={};for(const p of pool)for(const k of keys)if(p.v[k]!=null){const z=(U2[p.pos+k]||=[0,0]);z[0]+=p.v[k]*p.n;z[1]+=(mn&&sp!=='soccer'?p.m:sp==='soccer'?(p.m||80):1)*p.n;}
  const u2=(P,k,mb)=>{const z=U2[P+k];return z&&z[1]?z[0]/z[1]*(mn?mb:1):null;};
