@@ -1,0 +1,13 @@
+{
+  "note": "The question and the answer of POST /api/realora/changes, version 1. Realora's tests hold this same file: change one only with the other. Made up.",
+  "question": { "v": 1, "ver": "1.92.0", "after": 0 },
+  "answer": {
+    "ok": true, "v": 1, "now": 1798700000000, "last": 14, "more": false,
+    "rows": [
+      [11, "nba", "401910901", 1798587600000, "RIV", "LKP", "Dorian Vale", "a", "reb", 3, 2, 4, 192, 0, 1798596000000],
+      [12, "nba", "401910901", 1798587600000, "RIV", "LKP", "Dorian Vale", "a", "dreb", 3, 2, 4, 192, 0, 1798596000000],
+      [13, "nhl", "401870601", 1798588800000, "HRB", "NOR", "Mats Lind", "h", "sog", 6, 5, null, null, 1, 1798604000000],
+      [14, "nba", "401910901", 1798587600000, "RIV", "LKP", "Kit Rowe", "h", "blk", 1, 0, 5, 30, 0, 1798597000000]
+    ]
+  }
+}
