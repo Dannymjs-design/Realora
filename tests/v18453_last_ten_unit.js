@@ -11,6 +11,7 @@
 //   node tests/v18453_last_ten_unit.js   (RP_FILE=<another copy>; RP_BASE=<the script to compare with> in place of 1.84.52, as it went out)
 'use strict';
 process.env.TZ = 'America/New_York';
+require('./_script').always.noOti = 1; // (the NBA's overtime counted once, the owner's yes of Dec 30 2026: its own test is tests/lab_ot_once_unit.js)
 require('./_script').always.noLead = 1; // (1.84.59: an NBA lead's own give-back and the 4th quarter's share are tests/v234_lead_back_unit.js's, and what they do to a request in play tests/v234_lead_payload_unit.js's)
 const fs = require('fs'), path = require('path'), Module = require('module'), { load } = require('./_script'), { gitShow, noHistory } = require('./_git'), X = require('./_sx179'), { T, check, done, words, J, FX } = X, SRC = require('./_v1790').VWORDS(X.SRC) /* (1.84.74, the owner's yes of Dec 28 2026: six wordings Claude is told, put back here for the comparison with d3b430e) */, MAIN = 'd3b430e', MARKS = ['hit_ten', 'alt_hit_ten', 'ten_venue', 'ten_at'];
 // v224's game: two invented sides, every read answered there; here with other nights off, and in another league
