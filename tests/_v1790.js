@@ -136,7 +136,7 @@ const VWORDS = src => {
   for (const f of ['projLines', 'tableLines', 'learnBlock']) { const [i, j] = fnAt(s, f), [p, q] = fnAt(was463, f); s = s.slice(0, i) + was463.slice(p, q) + s.slice(j); }
   return s;
 };
-const V18435 = src => V18435T([VWORDS, require('./_lead').noLead /* (1.84.59: an NBA game in play, tests/v234_lead_payload_unit.js) */, noTier, V18442A, V18442G, V18442B, V18442C].reduce((s, f) => f(s), src)); // (each part below or above: a const read when it is called)
+const V18435 = src => V18435T([VWORDS, require('./_lead').noLead /* (1.84.59: an NBA game in play, tests/v234_lead_payload_unit.js) */, require('./_oti').noOti /* (the NBA's overtime counted once: tests/lab_ot_once_unit.js) */, noTier, V18442A, V18442G, V18442B, V18442C].reduce((s, f) => f(s), src)); // (each part below or above: a const read when it is called)
 /** The system prompt's put-back (item 4). */
 const V1790S = t => String(t).split(G_NEW).join(G_OLD);
 /** (the review's fix round, B-2) The review is handed the reading's JSON whole, the picks' own stamp in it: BETS_V, 9 since "4th Qtr" is the

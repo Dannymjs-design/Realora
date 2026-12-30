@@ -160,3 +160,8 @@ Minus is better than the rival. Men's college was no better than "what he has + 
 - **Dropped**: hockey's parts, soccer's margins, NFL margins and winners of parts (H13); college passing by the quarter (H15).
 - **Not measured**: the first and last minutes of a part and overtime (left as they were), college football sides' parts, basketball sides' parts by the same eye.
 - **Next**: the whole suite on this script (`logs/unit-h17.txt`, `logs/browser-h17.txt`), then the main screen's own combo (hmCombo), the jump ledger, parts for college basketball.
+
+## The owner's answers (Dec 30)
+1. **Keep the average.** Live numbers stay the average. Ideas are still judged as before (the typical miss counts too): the owner was asked about that as well and didn't say, so nothing is loosened, and H10 stays dropped.
+2. **Yes to one new test of the men's college blowout curve**, on games not yet played: from Dec 31 2026, rule and both scripts frozen on Dec 30.
+3. **Yes to taking overtime's double count out of basketball totals**, knowing that it changes a number Claude is told in readings (H21).

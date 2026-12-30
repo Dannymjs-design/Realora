@@ -4336,6 +4336,8 @@
   const HOOPS_SEASON0_MIN = 3;
   /** (1.70.8) SCORING MODEL says "topped up with last season" only where last season's games are in the side's numbers (n > cur). */
   const HOOPS_TOPUP_SAID = true;
+  /** (The projection lab; the owner's yes, Dec 30 2026) The overtime points a game that are in the two sides' season averages already: what the model's own chance of overtime comes to on average (393 NBA games). They come out before that chance is added, or they counted twice. College and the WNBA: not measured, left. */
+  const HOOPS_OTIN = { nba: 0.66 };
   function hoopsModel(d, sport) {
     const M = HOOPS_MODEL[sport], game = d.game;
     if (!M || !d.flow?.sched) return null;
@@ -4354,7 +4356,7 @@
     if (!sa || !sh) return null;
     const HP = HOOPS_PRE[sport], nMin = Math.min(sa.cur, sh.cur), mS = HP ? HP.bM * (HP.kM ? nMin / (nMin + HP.kM) : 1) : 1; // (1.70.5 hoops: the margin's scale on the two sides' net ratings, shrunk while they have few games this season — HOOPS_PRE)
     let tD = null; try { tD = hoopsTierDiff(sport, [sa, sh], [game.awayTeam, game.homeTeam].map(t => (t && typeof t.conference === 'string' ? t.conference : null))); } catch { tD = null; } // (college: the two ratings' whole difference where Real names a conference — HOOPS_TIER)
-    const eA = (sa.f + sh.ag) / 2, eH = (sh.f + sa.ag) / 2, T = eA + eH, msd = MARGIN_SD[sport], m0 = (tD != null ? tD : (eH - eA) * mS) + (HP && HP.home != null ? HP.home : M.home);
+    const oi = (HOOPS_OTIN[sport] || 0) / 2, eA = (sa.f + sh.ag) / 2 - oi, eH = (sh.f + sa.ag) / 2 - oi, T = eA + eH, msd = MARGIN_SD[sport], m0 = (tD != null ? tD : (eH - eA) * mS) + (HP && HP.home != null ? HP.home : M.home);
     const pts = tD != null || !!(HP && HP.pts), expA = pts ? (T - m0) / 2 : eA, expH = pts ? (T + m0) / 2 : eH; // (the points carry the margin: hoopsPts; the total T as before)
     const out = { sides: [sa, sh], reg: M.reg, pre: { a: expA, h: expH, T, otPts: levelOdds(m0, msd) * M.ot, margin: m0, sd: learnedSd(sport, 'tot', 1) } };
     if (tD != null) out.pre.tier = true; // (hoopsPts reads it)
