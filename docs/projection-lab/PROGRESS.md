@@ -177,3 +177,6 @@ Minus is better than the rival. Men's college was no better than "what he has + 
 ## The owner's answers (Dec 30, afternoon)
 - **Question 4: yes, exact minutes in college too.** "The middle-of-game loss is too small to matter and it fixes jumps." In the script (H18b). The checker is to try to break it with the two NBA fixes, and to look hard at why the NBA's late totals got slightly worse (H21).
 - **How ideas are judged from now on**: live numbers show the average, so the **squared miss is the main test** (at least 1% less, the 90% interval by game clear of zero) and the **average miss a safety check: it may not get clearly worse**. **Not for anything already tested**: what failed or was dropped before this stays so. The NBA starters idea (H10) needs a new rule, written first, and games it hasn't used.
+
+## Question 5 for the owner (Dec 30, evening): exact minutes in the NBA?
+With the bench's mistake put right, exact minutes take away 17.0% [15.5, 19.2] of the NBA's jumps with nothing behind them (439 games), not the 24% said before; the rule asked for 20%. Accuracy level. **Safe choice taken**: out for the NBA and the WNBA; college keeps them. Recommended: put them in, there is no harm in it that we found.
