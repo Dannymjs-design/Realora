@@ -44,3 +44,9 @@ Totals only, no Real data. Hypothesis, metric and pass mark are written before t
 - **Repair**: always the minutes the points were made with, whatever is asked first.
 - **Pass** (a repair): the sums hold in men's and women's college; asked in another order the numbers are the same (a test that fails before and passes after); no basketball league's players clearly worse, last third or middle.
 - **Open, not counted against the script**: college football's rushing + receiving left a half out for 7 players in 264 games, each time as the rebuilt box went back (53 yards to 32). The rebuild is suspected; not proven.
+
+## H6. Women's college on the college blowout curve (written Dec 29, before its test)
+- **Seen**: women's college runs on the NBA's curve, which takes college regulars off too much. Oldest 196 games (to Dec 3), last ten minutes: regulars got 1.29 times what was expected 20 to 24 apart, 1.65 at 30 to 34, 2.17 at 40 to 44. Against no rule at all they kept 0.76 at 15 to 19, 0.70, 0.54, 0.47 at 30 to 34: men's college's curve (H4b: 0.86, 0.72, 0.58, 0.48) nearly to the digit, and it was made without a women's game.
+- **Idea**: H4b's curve as it stands, nothing fitted again, for women's college too; Stat Explorer alone.
+- **Judged** on the newest 99 women's games (from Dec 4). **Pass**: all player stats, last third: squared miss at least 1% less with the interval clear of zero, average miss not clearly worse, and the late chances nearer to what came. (The curve is about the size of a mean and the build is too low, so the average miss, which rewards a low number on small counts, may not move. That is why the squared miss is named here, before the test.)
+- **Also seen, for later (H7)**: players off the bench get 0.55 of what is expected of them when it is within 4 points, and 1.6 to 2.3 times it from 35 apart. No rule covers them.
