@@ -274,6 +274,26 @@ V('sx-proj-total', 'sxproj', '🔍 (1.84.11) A side\'s game total: both sides so
 V('sx-proj-pre', 'sxproj', '🔍 (1.84.17) Before the start: outlined alone, in its parts.', true);
 V('sx-proj-pass', 'sxproj', '🔍 (1.84.11) A passer\'s yards in the 1st quarter while it is played.', true);
 V('sx-proj-passfull', 'sxproj', '🔍 (1.84.17) …and in the whole game.', true);
+V('sx-in-h2h', 'sxin', '🔍 (1.89.0) A line passed already tonight, against tonight\'s opponent: tonight counts in H2H too, and stands on the clock.', true);
+V('sx-in-open', 'sxin', '🔍 (1.89.0) …a line not passed yet: tonight is in no tile, and a dashed line says where it is projected to pass it.', true);
+V('sx-in-under', 'sxin', '🔍 (1.89.0) …the Under of a line passed already: lost, and when.', true);
+V('sx-in-1q', 'sxin', '🔍 (1.89.0) …a quarter that is over: it counts like any other game.', true);
+V('sx-in-szn', 'sxin', '🔍 (1.89.0) …and the season\'s narrow bars.', true);
+V('sx-in-mar', 'sxin', '🔍 (1.89.0) A side\'s spread while it plays: counted as it stands.', true);
+V('sx-in-win', 'sxin', '🔍 (1.89.0) …and its Win.', true);
+V('sx-in-total', 'sxin', '🔍 (1.89.0) …and its own points, past a low line.', true);
+V('sx-in-reb', 'sxin', '🔍 (1.89.0) …and its rebounds, with the supporting stats of its boxes.', true);
+V('sx-in-shots', 'sxin', '🔍 (1.89.0) A hockey player\'s shots while the game is on.', true);
+V('sx-in-goalie', 'sxin', '🔍 (1.89.0) …a goalie\'s saves: the save percentage in its colour.', true);
+V('sx-in-goals', 'sxin', '🔍 (1.89.0) …and a hockey side\'s goals.', true);
+V('sx-in-pass', 'sxin', '🔍 (1.89.0) A passer\'s yards while it is played: completions in their colour.', true);
+V('sx-in-catch', 'sxin', '🔍 (1.89.0) …and a receiver\'s catches.', true);
+V('sx-in-soccer', 'sxin', '🔍 (1.89.0) A soccer player\'s shots while the match is on.', true);
+V('sx-in-goal', 'sxin', '🔍 (1.89.0) …and a side\'s goals.', true);
+V('sx-in-pre', 'sxin', '🔍 (1.89.0) Before the start: where the number is projected to pass its line.', true);
+V('sx-in-side', 'sxin', '🔍 (1.89.0) A side\'s margin opened first thing: its supporting stats are there.', true);
+V('sx-in-rows', 'sxin', '🔍 (1.89.0) Game by game and the lines around it open, tonight passed 12.5: its row on top, its own moment.', true);
+V('sx-in-rows-open', 'sxin', '🔍 (1.89.0) …and 30.5 not passed yet: tonight\'s row ends at now, a dash where it is projected.', true);
 V('sx-saved', 'sxm', '🔍 (1.77.0) The first page with pages saved by the star: tonight\'s first.', true);
 V('sx-saved-page', 'sxm', '🔍 (1.77.0) A saved page opened again: the star says Saved.', true);
 V('sx-saved-pics', 'sxm', '🔍 (1.77.0) A saved Pictures page opened again, its chip with it: the head of that page, star and all.', true);
@@ -1119,6 +1139,24 @@ async function sxprojScenario(B, device) {
   } finally { await S.close(); }
   return S;
 }
+/** (1.89.0) Tonight in the tiles and on the clock of "When it came in": four games that are on, a fifth before its start open on Real. */
+async function sxinScenario(B, device) {
+  const T = FX.TEAMS, t0 = m => Math.round(Date.now() / MIN) * MIN - m * MIN, at = Date.now() - 3600e3, mk = (sport, id, m, i = 0) => { const g = FX.makeGame({ sport, id, away: T[sport][i], home: T[sport][i + 1], T0: m ? t0(m) : T0, deep: true, whole: true }); if (m) { g.phase = 'live'; g.nowPlays = 1; g.axis = 1; } return g; };
+  const G = { nba: mk('nba', 880441, 85), nhl: mk('nhl', 880442, 60), nfl: mk('nfl', 880443, 100), soccer: mk('soccer', 880444, 80), pre: mk('nba', 880445, 0, 2) };
+  const P = (g, pos, i = 0) => { const p = g.players.filter(x => x.teamId === g.h.id && x.position === pos)[i]; return { k: 'p', sp: g.sport, id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: g.h.key, tid: String(g.h.id), at }; }, side = g => ({ k: 't', sp: g.sport, id: String(g.h.id), n: g.h.name, key: g.h.key, tid: String(g.h.id), at });
+  const who = { p: P(G.nba, 'G'), t: side(G.nba), nc: P(G.nhl, 'C'), ng: P(G.nhl, 'G'), nt: side(G.nhl), qb: P(G.nfl, 'QB'), wr: P(G.nfl, 'WR'), sf: P(G.soccer, 'F'), st: side(G.soccer), pp: P(G.pre, 'F'), pt: side(G.pre) };
+  const L = [['sx-in-open', 'p', 'pts'], ['sx-in-h2h', 'p', 'pts', { line: 9.5, win: 'h2h' }], ['sx-in-under', 'p', 'pts', { line: 9.5, side: 'u' }], ['sx-in-1q', 'p', 'pts', { part: 'q1' }], ['sx-in-szn', 'p', 'pts', { line: 12.5, win: 'szn' }], ['sx-in-mar', 't', 'mar', { scope: 'own' }], ['sx-in-win', 't', 'win', { scope: 'own' }], ['sx-in-total', 't', 'pts', { scope: 'own', line: 60.5 }], ['sx-in-reb', 't', 'reb', { scope: 'own' }], ['sx-in-shots', 'nc', 'sog'], ['sx-in-goalie', 'ng', 'sv'], ['sx-in-goals', 'nt', 'g', { scope: 'own' }], ['sx-in-pass', 'qb', 'pyds'], ['sx-in-catch', 'wr', 'rec'], ['sx-in-soccer', 'sf', 'sh'], ['sx-in-goal', 'st', 'g', { scope: 'own' }], ['sx-in-pre', 'pp', 'pts'], ['sx-in-side', 'pt', 'mar', { scope: 'own' }], ['sx-in-rows', 'p', 'pts', { line: 12.5, win: 'l10', fold: 1 }], ['sx-in-rows-open', 'p', 'pts', { line: 24.5, win: 'l10', fold: 1 }]].filter(x => wanted(x[0], device));
+  const S = await H.session(B, { device, games: Object.values(G), store: { settings: { ...SETTINGS, auto: false }, sxRecent: [...new Set(L.map(x => x[1]))].map(k => who[k]), exSeen: { agree: at, sx: at } } });
+  const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || ''), steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 1500; }, ms, 300); };
+  const go = async sel => { if (!(await H.click(S.page, sel))) console.log(`   (tonight counted: ${sel} not found)`); await H.sleep(250); await steady(); }, open = async w => { await toSearch(S); await steady(); if (!(await H.clickText(S.page, '[data-act="sxPick"]', w.k === 't' ? new RegExp(`^\\W*${w.key}\\b|${w.n}`) : new RegExp(w.n)))) console.log(`   (tonight counted: no recent lookup ${w.n})`); await H.sleep(300); await steady(); };
+  const list = async (k, v) => { if (!(await H.inRoot(S.page, (r, [k, v]) => { const e = r.querySelector(`select[data-sxf="${k}"]`); if (!e || ![...e.options].some(o => o.value === v)) return false; e.value = v; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); return true; }, [k, v]))) console.log(`   (tonight counted: no ${k} ${v})`); await H.sleep(300); await steady(); };
+  const line = async v => { await H.inRoot(S.page, (r, v) => { const e = r.querySelector('[data-sxl]'); if (!e) return; e.focus(); e.value = String(v); e.dispatchEvent(new Event('input', { bubbles: true, composed: true })); }, v); await H.sleep(900); await H.inRoot(S.page, r => { const e = r.querySelector('[data-sxl]'); if (e) e.blur(); }); await steady(); };
+  try {
+    await S.open(G.pre, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S);
+    for (const [n, w, st, o = {}] of L) { await open(who[w]); if (o.scope) await go(`[data-act="sxScope"][data-v="${o.scope}"]`); await go(`[data-act="sxStat"][data-v="${st}"]`); if (o.part) await list('part', o.part); if (o.line != null) await line(o.line); if (o.side) await go(`[data-act="sxSide"][data-v="${o.side}"]`); if (o.win) await go(`[data-act="sxWin"][data-v="${o.win}"]`); if (o.fold) for (const f of ['[data-act="sxWhF"][data-v="g"]', '[data-act="sxWhF"][data-v="l"]', '[data-act="exFold"][data-k="sx"]']) if (await H.inRoot(S.page, (r, f) => { const e = r.querySelector(f); return !!e && e.getAttribute('aria-expanded') !== 'true'; }, f)) await go(f); await H.sleep(1600); await steady(); await capture(S, n, { wait: 900 }); }
+  } finally { await S.close(); }
+  return S;
+}
 /** (1.77.0) The stat explorer's four: six sides and six players in the recent lookups, the sides' games made with `clash: true` (fixtures.js), a page or two of each. Nothing read by Claude. */
 async function sxmScenario(B, device) {
   const T = FX.TEAMS, mk = (sport, id) => FX.makeGame({ sport, id, away: T[sport][0], home: T[sport][1], T0, deep: true, clash: true }), G = { nba: mk('nba', 880411), nhl: mk('nhl', 880412), soccer: mk('soccer', 880413), nfl: mk('nfl', 880414), ncaam: mk('ncaam', 880415) }, at = Date.now() - 3600e3, X = FX.SOLO;
@@ -1396,6 +1434,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('sxsum', device)) jobs.push([`the stat explorer's sums in their parts (${device})`, () => sxsumScenario(B, device)]); // (1.78.0)
     if (scenWanted('sxsup', device)) jobs.push([`the stat explorer's supporting stats (${device})`, () => sxsupScenario(B, device)]);
     if (scenWanted('sxa', device)) jobs.push([`the stat explorer's moments, whole games, mouse and pictures (${device})`, () => sxaScenario(B, device)]); // (1.78.0)
+    if (scenWanted('sxin', device)) jobs.push([`the stat explorer, tonight counted (${device})`, () => sxinScenario(B, device)]); // (1.89.0)
     if (scenWanted('sxproj', device)) jobs.push([`the stat explorer, tonight's one bar (${device})`, () => sxprojScenario(B, device)]); // (1.84.11)
     if (scenWanted('sxask', device)) jobs.push([`questions in the search bar (${device})`, () => sxaskScenario(B, device)]); // (1.84.15)
     if (scenWanted('sxnow', device)) jobs.push([`the stat explorer, their game on (${device})`, () => sxnowScenario(B, device)]); // (1.84.6)
