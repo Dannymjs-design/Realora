@@ -229,3 +229,8 @@ Every move of a whole game's number, by what happened in between, and whether th
 
 ## The men's college curve, second test: frozen Dec 30
 - Rule `rules/ncaam_retest_RULE.md`: men's games of Jan 5 to Feb 10 2027, scored once, not before Feb 11. The curve's five edits alone on today's script. The seven marks of the first test; the sixth now leaves room for chance (at most half a point, and not clearly worse).
+
+## H21, result on real games (Dec 30): does what the owner asked; FAILS one of its marks; kept on the owner's word
+- 393 NBA games with a number. Before the game: the total 0.660 lower, too high by 2.65 → 1.99, squared miss -0.89% [-1.48, -0.34], average -0.39% [-0.69, -0.02]; sides' points squared -0.55%. Margins and all 22 million player numbers the same to the digit.
+- In play: first and middle thirds not clear either way. **Last third clearly worse on squared miss: total +0.24% [0.06, 0.44], sides' points +0.16% [0.04, 0.30]**; average miss level (+0.01%, +0.02%). The total late already stood 0.89 too low, and now 1.00.
+- The rule said "neither miss clearly worse, before or in play", so by the rule it fails. It is in the script because the owner said yes to taking the double count out, not because it passed. It is one constant (HOOPS_OTIN) and comes out as easily.
