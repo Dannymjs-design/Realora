@@ -163,7 +163,7 @@ Minus is better than the rival. Men's college was no better than "what he has + 
 
 ## The owner's answers (Dec 30)
 1. **Keep the average.** Live numbers stay the average. Ideas are still judged as before (the typical miss counts too): the owner was asked about that as well and didn't say, so nothing is loosened, and H10 stays dropped.
-2. **Yes to one new test of the men's college blowout curve**, on games not yet played: from Dec 31 2026, rule and both scripts frozen on Dec 30.
+2. **Yes to one new test of the men's college blowout curve**, on games not yet played: from Jan 5 to Feb 10 2027 (an older rule may use the days to Jan 4), rule and both scripts frozen on Dec 30. **To do from Feb 11 2027 on**: fetch, price and score them once, as `rules/ncaam_retest_RULE.md` says.
 3. **Yes to taking overtime's double count out of basketball totals**, knowing that it changes a number Claude is told in readings (H21).
 
 **Question 4 for the owner (Dec 30)**: in college basketball, may the live numbers go by the exact minutes? Jumps with nothing behind them fall by about three quarters (men 0.64 → 0.18 a number, women 0.45 → 0.10) and the miss over a whole game is 0.06% smaller, but in the middle third it is 0.03 to 0.04% larger. My own rule said "in no third", so it is left out. **Safe choice taken: college stays as it is.** The change is kept in `frozen/h18b.user.js`.
