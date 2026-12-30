@@ -1,0 +1,193 @@
+diff --git a/real-predictor.user.js b/real-predictor.user.js
+index 31593cc..2f0364b 100644
+--- a/real-predictor.user.js
++++ b/real-predictor.user.js
+@@ -47192,9 +47192,9 @@ Answer with the JSON object described by the response format.`;
+    * game only: soccer's corners, tackles and passes, basketball's offensive rebounds, fouls and points in the paint, football's first downs, and rebounds in college (the box counts the team's own, which no play names). */
+   const SX_TMP = { // (what adds up to each: words after a dot are the side's own plays, the others its players' lines; a bar: the next way, where the first misses the box)
+     hoops: { reb: 'reb', ast: 'ast', '3pm': 'tpm|.tpm', fgm: 'fgm|.fgm', ftm: 'ftm', stl: 'stl|.stl', blk: 'blk|.blk', to: 'to|.to', pip: '.pip', fbp: '.fbp', fta: 'fta' }, nhl: { sog: '.sog|sog', hits: '.hits|hits', blks: 'blks|.blks', ppg: '.ppg', pim: '.pim', ppo: '.ppo', fow: '.fow|fow', sv: '.sv', tka: '.tka|tka', gva: '.gva|gva' }, soccer: { sv: '.sv|save' /* (1.88.0) */, sh: '.sh|chance', sot: '.sot|sot', crd: '.crd|.crd .y2', yellow: '.yc|.yc .y2', red: '.rc' },
+-    grid: { yds: 'ruyds reyds .sky', ruyds: 'ruyds', pyds: 'reyds .sky', td: 'td|.td', sack: '.sack', to: '.to', pty: '.pty', intd: '.intd', fd: '.fd', d3m: '.d3m', d3a: '.d3a', rza: '.rza', rzm: '.rzm', ptyyds: '.ptyyds' }, bb: { h: '.h|h', k: '.k|k', hr: '.hr|hr', bb: '.bb|bb', sb: '.sb', tb: 'tb', rbi: 'rbi', '2b': 'd2', xbh: 'xbh', lob: '.lob', hre: '.h .r .e' }, // (k: the ones its pitchers threw, as the box has them)
++    grid: { yds: 'ruyds reyds .sky .tmr', ruyds: 'ruyds .tmr', pyds: 'reyds .sky', td: 'td|.td', sack: '.sack', to: '.to', pty: '.pty', intd: '.intd', fd: '.fd', d3m: '.d3m', d3a: '.d3a', rza: '.rza', rzm: '.rzm', ptyyds: '.ptyyds' }, bb: { h: '.h|h', k: '.k|k', hr: '.hr|hr', bb: '.bb|bb', sb: '.sb', tb: 'tb', rbi: 'rbi', '2b': 'd2', xbh: 'xbh', lob: '.lob', hre: '.h .r .e' }, // (k: the ones its pitchers threw, as the box has them)
+   };
+-  const sxTmTerms = (sp, k) => { const T = SX_TMP[sxFam(sp)] || {}, b = k in T ? k : k[0] === 't' && k.slice(1) in T ? k.slice(1) : null; return !b || (/reb$/.test(b) && /^ncaa/.test(sp)) || (/^(?:pip|fbp)$/.test(b) && !/^w?nba$/.test(sp)) || (b === 'fd' && sp === 'ncaaf') /* (1.88.0: college's boxes count more of them than its plays' gains say) */ ? null : sp === 'ncaaf' && b === 'ruyds' ? 'ruyds .sky' : sp === 'ncaaf' && b === 'pyds' ? 'reyds' : T[b]; };
++  const sxTmTerms = (sp, k) => { const T = SX_TMP[sxFam(sp)] || {}, b = k in T ? k : k[0] === 't' && k.slice(1) in T ? k.slice(1) : null; return !b || (/reb$/.test(b) && /^ncaa/.test(sp)) || (/^(?:pip|fbp)$/.test(b) && !/^w?nba$/.test(sp)) || (b === 'fd' && sp === 'ncaaf') /* (1.88.0: college's boxes count more of them than its plays' gains say) */ ? null : sp === 'ncaaf' && b === 'ruyds' ? 'ruyds .sky .tmr' : sp === 'ncaaf' && b === 'pyds' ? 'reyds' : T[b]; };
+   /** A whole feed's plays counted by side → { side: { what: [moment (sxTc), n, …] } }. */
+   function sxTmGen(P, sp) {
+     const D = {}, fam = sxFam(sp), T = [...new Set(P.map(p => p.teamId).filter(x => x != null).map(String))], oth = x => (T.length === 2 ? T.find(y => y !== String(x)) : null), red = new Set();
+@@ -47213,7 +47213,7 @@ Answer with the JSON object described by the response format.`;
+         for (const w of a.penalties || []) if (/\baccepted\b/i.test(w)) { const h = t === 'Penalty' ? x : /offensive|false start|ineligible|illegal (?:shift|formation|motion)|delay of game|intentional/i.test(w) ? o : d; add(h, 'pty'); add(h, 'ptyyds', +(/(\d+)-yd/.exec(w) || [])[1] || 0); }
+         { const td = t === 'Touchdown', fu = t === 'Fumble', rp = /^(?:Rush|PassCompleted)$/, k = /^(?:Kickoff|Punt|FieldGoal)$/.test(t) ? t : t === 'Penalty' ? 'pen' : t === 'PassIncomplete' ? 'inc' : t === 'PassIntercepted' || (td && /Intercept/.test(st)) ? 'int' : t === 'Sack' ? 'sack' : t === 'Safety' ? 'saf' : rp.test(t) || ((td || fu) && rp.test(st)) ? 'run' : fu ? (/^(?:Punt|Kickoff)$/.test(st) ? 'kf' : 'fum') : td ? 'ret' : t === 'TwoPointConversion' ? '2pt' : 'x', ac = (a.penalties || []).filter(w => /accepted/.test(w)).join(' '); // (1.88.0: as sxDowns takes them)
+           V.push({ c, o, dr: a.driveSequence, dn: +a.down || 0, ds: +a.distanceToGo || 0, y: +a.yardsToEndzone, g: k === 'run' && fu && a.preFumbleDistance != null ? +a.preFumbleDistance : /^(?:run|sack|fum)$/.test(k) ? +a.totalYardsGained || 0 : 0, k, no: !!a.noPlay, td: td && k === 'run', pn: ac || l, lost: (fu || (td && st === 'Fumble')) && String(x) !== String(o), w: null }); }
+-        if (a.noPlay) continue; const sf = t === 'Fumble' && !st && +a.totalYardsGained < 0 && String(x) !== String(o); if (t === 'Sack' || sf) { add(x, 'sack'); add(String(x) === String(o) ? d : o, 'sky', -Math.abs(+(sf ? a.totalYardsGained : p.distance) || 0)); } // (sf: a sack the ball came loose on)
++        if (a.noPlay) continue; if (p.primaryPlayerId == null && (t === 'Rush' || (t === 'Touchdown' && st === 'Rush'))) add(o, 'tmr', +p.distance || 0); /* (1.93.0: a knee, a snap over everybody's head: the side's own run, nobody's) */ const sf = t === 'Fumble' && !st && +a.totalYardsGained < 0 && String(x) !== String(o); if (t === 'Sack' || sf) { add(x, 'sack'); add(String(x) === String(o) ? d : o, 'sky', -Math.abs(+(sf ? a.totalYardsGained : p.distance) || 0)); } // (sf: a sack the ball came loose on)
+         if (t === 'PassIntercepted' || (run && st !== 'Fumble')) add(x, 'intd'); if ((/^(?:Fumble|PassIntercepted)$/.test(t) || run) && String(x) !== String(o)) add(o, 'to'); if (t === 'Touchdown') add(x, 'td');
+       } else if (fam === 'bb') { if (/^(?:Single|Double|Triple|HomeRun)$/.test(t)) add(x, 'h'); if (t === 'HomeRun') add(x, 'hr'); if (/^Strikeout/.test(t)) add(oth(x), 'k'); if (/Walk$/.test(t)) add(x, 'bb'); }
+     }
+diff --git a/tests/v270_when_pieces_unit.js b/tests/v270_when_pieces_unit.js
+new file mode 100644
+index 0000000..8dbe960
+--- /dev/null
++++ b/tests/v270_when_pieces_unit.js
+@@ -0,0 +1,21 @@
++// 1.93.0 (the owner, Dec 30 2026: "LOU + AUB game: the supporting stats show question marks. Try your best to piece them together"): a side's rushing yards by the part of the game.
++// A run nobody is named on (a knee, a snap over everybody's head) is the side's own in the box and was in no count of the plays, so the whole of them missed the box and every part of that game had no number.
++// Made-up game; every number is worked out here.   node tests/v270_when_pieces_unit.js   (RP_FILE: another copy of the script)
++const fs = require('fs'), { load, check, done, hasName } = require('./_script');
++const FILE = process.env.RP_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), has = hasName(fs.readFileSync(FILE, 'utf8'));
++const S = load(['sxFeedParse', 'sxTmPart', 'sxStatBy'].filter(has), { settings: { apiKey: 'x' } }, { file: FILE });
++let id = 0; const T1 = 501, T2 = 502;
++const pl = (per, team, who, type, y, x = {}) => ({ id: ++id, sequence: id, gameId: 1, period: per, type, subType: null, teamId: team, primaryPlayerId: who, secondaryPlayerId: x.b ?? null, tertiaryPlayerId: null, quaternaryPlayerId: null, distance: y, points: 0, label: x.l || `${y}-yd rush`, display: { clock: { period: `Q${per}`, time: '9:00' } }, awayTeamScore: 0, homeTeamScore: 0, homeTeamId: T2, awayTeamId: T1, tags: [], metadata: {}, additionalInfo: { possessionTeamId: x.o ?? team, driveSequence: per, down: 1, distanceToGo: 10, yardsToEndzone: 60, totalYardsGained: x.t ?? y, noPlay: false, penalties: [] } });
++// runs of 12 and 5 in the 1st quarter, a snap lost for 29 in the 2nd, 8 in the 3rd, two knees of 2 and 1 in the 4th; a catch of 20 in the 1st, 7 in the 4th
++const runs = [[1, 11, 12], [1, 12, 5], [2, null, -29], [3, 11, 8], [4, null, -2], [4, null, -1]], catches = [[1, 20], [4, 7]];
++const plays = [...runs.map(([q, w, y]) => pl(q, T1, w, 'Rush', y, { l: w == null && q === 4 ? 'Kneel' : undefined, t: w == null && q === 4 ? 2 * y : y })), ...catches.map(([q, y]) => pl(q, T1, 13, 'PassCompleted', y, { b: 14, l: `${y}-yd catch` })), pl(1, T2, 21, 'Rush', 4)];
++const ru = runs.reduce((t, r) => t + r[2], 0), py = catches.reduce((t, r) => t + r[1], 0), of = (L, q, i) => L.filter(r => r[0] === q).reduce((t, r) => t + r[i], 0);
++(async () => {
++  for (const sp of ['ncaaf', 'nfl']) {
++    const sum = await S.sxFeedParse({ game: { id: 1, awayTeamId: T1, homeTeamId: T2 }, plays }, sp, 'all'), box = n => ({ tb: [{ teamId: T1, sv: [['yds', n + py], ['ruyds', n], ['pyds', py]] }, { teamId: T2, sv: [['yds', 4], ['ruyds', 4], ['pyds', 0]] }], pb: [], per: [] }), at = (k, q, n = ru) => S.sxTmPart(S.sxStatBy(sp, 't', 'for', k), sp, sum, String(T1), String(T2), 'for', `q${q}`, 'full', 0, box(n));
++    check(`${sp}: the box's ${ru} rushing yards are the men's and the side's own runs together`, [1, 2, 3, 4].every(q => (at('ruyds', q) || {}).v === of(runs, q, 2)), [1, 2, 3, 4].map(q => (at('ruyds', q) || {}).v).join(' '));
++    check(`${sp}: and its total yards by the quarter`, [1, 2, 3, 4].every(q => (at('yds', q) || {}).v === of(runs, q, 2) + of(catches, q, 1)), [1, 2, 3, 4].map(q => (at('yds', q) || {}).v).join(' '));
++    check(`${sp}: a box the plays don't come to still has none`, (at('ruyds', 1, ru + 9) || {}).v == null);
++  }
++  done();
++})();
+diff --git a/tools/when/README.md b/tools/when/README.md
+new file mode 100644
+index 0000000..ca704aa
+--- /dev/null
++++ b/tools/when/README.md
+@@ -0,0 +1,8 @@
++# tools/when: what the stat pages leave blank, counted
++
++Written for the supporting stats and "When it came in" (1.93.0). They need a hub on `127.0.0.1:8793` in front of Real and ESPN (one signed-out visitor, GET only, kept: `/real?p=<Real's path>`, `/ext?u=<ESPN's address>`, the status in the header `x-st`; built on `tools/watch/gate.js`) and `WORK`, a folder outside the repository: captured answers never come in here.
++
++- `walk.js --script=<a copy of the script> --pages=<list>.json [--out=<prefix>] [--phone] [--lim=ms]`: one browser, many stat pages one after the other; a JSON line a page: reads (Real + ESPN), games with no number, each supporting stat's "?" count, the press-to-load words, "When it came in" (n, over, timed, no moment, unread), the tabs' averages, the lines with a blank in them. `node sum.js < out.jsonl` says it short. `node mk.js` writes the lists `p_*.json` here (don't commit them).
++- `WORK=… node collect.js <sport> <day,day> <max>`: finished games' boxes and whole feeds into WORK.
++- `WORK=… [RP_FILE=<old copy>] node ev.js <sport> <yds,ruyds,…> <part> [1]`: how many sides' numbers Real's plays give by the part (ok), about (ax), not (bad); 1 lists the ones missed.
++- `WORK=… node mis.js <sport> <game>:<side>:<ruyds|pyds> …`: where a miss lies: box against plays man by man, and the plays that can be wrong (lost balls, sacks, laterals, fouls), with the next play's yard line.
+diff --git a/tools/when/collect.js b/tools/when/collect.js
+new file mode 100644
+index 0000000..941ff86
+--- /dev/null
++++ b/tools/when/collect.js
+@@ -0,0 +1,6 @@
++const {real}=require('./dat');const fs=require('fs');
++(async()=>{const [,,sp,days,max]=process.argv;const co=/^ncaa/.test(sp)?777777777:0;const F=`${process.env.WORK}/games_${sp}.json`;const M=new Map((fs.existsSync(F)?JSON.parse(fs.readFileSync(F)):[]).map(g=>[g.id,g]));let n=0;
++for(const D of days.split(',')){let j;try{j=await real(`/home/${sp}/day/next?cohort=${co}&day=${D}`);}catch(e){console.log(D,e.message);continue;}const L=[];const walk=(o,d)=>{if(!o||typeof o!=='object'||d>7)return;if(o.awayTeamId!=null&&o.status&&o.id!=null){L.push(o);return;}for(const v of Array.isArray(o)?o:Object.values(o))walk(v,d+1);};walk(j,0);
++for(const g of L){if(n>=+max)break;if(!/final|closed|complete/i.test(g.status)||M.has(g.id))continue;try{await real(`/games/${g.id}/sport/${sp}/stats`);await real(`/games/${g.id}/sport/${sp}/feed?version=2&view=all&viewFrame=default`);n++;M.set(g.id,{id:g.id,sp,t:g.dateTime,a:g.awayTeamId,h:g.homeTeamId,ak:(g.awayTeam||{}).key,hk:(g.homeTeam||{}).key,as:g.awayTeamScore,hs:g.homeTeamScore});}catch(e){console.log(g.id,e.message);}}
++fs.writeFileSync(F,JSON.stringify([...M.values()]));}
++console.log(sp,M.size,'games');})();
+diff --git a/tools/when/dat.js b/tools/when/dat.js
+new file mode 100644
+index 0000000..30fc5f5
+--- /dev/null
++++ b/tools/when/dat.js
+@@ -0,0 +1,8 @@
++// answers through the lab's hub, kept here too
++const fs=require('fs'),path=require('path'),crypto=require('crypto'),zlib=require('zlib');const HUB='http://127.0.0.1:8793',K=path.join(process.env.WORK,'keep');fs.mkdirSync(K,{recursive:true});
++const f=k=>path.join(K,crypto.createHash('sha1').update(k).digest('hex').slice(0,20)+'.gz');
++async function real(p){const g=f('r'+p);if(fs.existsSync(g))return JSON.parse(zlib.gunzipSync(fs.readFileSync(g)));const r=await fetch(`${HUB}/real?p=${encodeURIComponent(p)}`),st=+r.headers.get('x-st');if(st!==200)throw new Error(st+' '+p);const t=await r.text();fs.writeFileSync(g,zlib.gzipSync(t));return JSON.parse(t);}
++async function ext(u){const g=f('e'+u);if(fs.existsSync(g))return JSON.parse(zlib.gunzipSync(fs.readFileSync(g)));const r=await fetch(`${HUB}/ext?u=${encodeURIComponent(u)}`),st=+r.headers.get('x-st');if(st!==200)throw new Error(st+' '+u);const t=await r.text();fs.writeFileSync(g,zlib.gzipSync(t));return JSON.parse(t);}
++const T=require(path.join(__dirname,'..','..','tests','_script.js'));
++const load=(names,o={})=>T.load(names,{settings:{apiKey:'x'}},{file:process.env.RP_FILE||path.join(__dirname,'..','..','real-predictor.user.js'),...o});
++module.exports={real,ext,load};
+diff --git a/tools/when/ev.js b/tools/when/ev.js
+new file mode 100644
+index 0000000..8955c54
+--- /dev/null
++++ b/tools/when/ev.js
+@@ -0,0 +1,11 @@
++// how many side-games Real's own plays say by the part, per stat. RP_FILE picks the script
++const {real,load}=require('./dat');const fs=require('fs');const F=process.env.RP_FILE||require('path').join(__dirname,'..','..','real-predictor.user.js'),src=fs.readFileSync(F,'utf8');
++const has=n=>new RegExp('(function\\*?|const|let|,) '+n+'\\b').test(src);
++const S=load(['sxFeedParse','sxBoxParse','sxStatBy','sxTmPart','sxTeamBoxVal','sxNum','sxMap'].filter(has));
++(async()=>{const [,,sp,stats,part='q1',show]=process.argv;const G=JSON.parse(fs.readFileSync(`${process.env.WORK}/games_${sp}.json`));const R={},miss=[];let nf=0;
++for(const g of G){let st,fd;try{st=await real(`/games/${g.id}/sport/${sp}/stats`);fd=await real(`/games/${g.id}/sport/${sp}/feed?version=2&view=all&viewFrame=default`);}catch(e){continue;}
++ const box=S.sxBoxParse(st,sp),sum=await S.sxFeedParse(fd,sp,'all');if(!box||!sum||sum.none){nf++;continue;}
++ for(const t of box.tb){const o=box.tb.find(x=>x!==t);for(const k of stats.split(',')){const s=S.sxStatBy(sp,'t','for',k);if(!s){R[k]={none:1};continue;}const z=(R[k]||={n:0,ok:0,ax:0,bad:0,nc:0,no:0});
++  const F0=S.sxTeamBoxVal(s,sp,{...box,real:true},t.teamId,o&&o.teamId,'for');if(F0==null){z.no++;continue;}z.n++;const r=S.sxTmPart(s,sp,sum,t.teamId,o.teamId,'for',part,'full',0,{tb:box.tb,pb:box.pb,per:box.per,x:box.x});
++  if(!r){z.no++;continue;}if(r.v!=null&&!r.ax)z.ok++;else if(r.v!=null)z.ax++;else if(r.nc)z.nc++;else{z.bad++;miss.push(`${g.id} ${t.teamId} ${k} F${F0}`);}}}}
++console.log(sp,'games',G.length,'no feed',nf);for(const k in R)console.log(k.padEnd(8),JSON.stringify(R[k]));if(show)console.log(miss.join('\n'));process.exit();})();
+diff --git a/tools/when/mis.js b/tools/when/mis.js
+new file mode 100644
+index 0000000..883cbf1
+--- /dev/null
++++ b/tools/when/mis.js
+@@ -0,0 +1,9 @@
++const {real,load}=require('./dat');const S=load(['sxFeedParse','sxBoxParse','sxNum','sxMap','sxWhGrow','sxTmList','sxTmTerms','sxStatBy','sxTeamBoxVal']);
++(async()=>{const [,,sp,...L]=process.argv;for(const x of L){const [gid,tid,k]=x.split(':');const st=await real(`/games/${gid}/sport/${sp}/stats`),fd=await real(`/games/${gid}/sport/${sp}/feed?version=2&view=all&viewFrame=default`);const box=S.sxBoxParse(st,sp),sum=await S.sxFeedParse(fd,sp,'all');const nm={};for(const b of st.playerBoxScores)nm[b.playerId]=(b.player||{}).lastName;
++ const lab={ruyds:'ruyds',pyds:'reyds'}[k];const ids=Object.keys(sum.tm).filter(id=>sum.tm[id]===tid);const F=S.sxTeamBoxVal(S.sxStatBy(sp,'t','for',k),sp,{...box,real:true},+tid,null,'for');const tot=S.sxTmList(sum,sum,ids,tid,S.sxTmTerms(sp,k)).reduce((a,b)=>a+b[1],0);
++ const bad=[];let sb=0;for(const b of box.pb.filter(b=>String(b.teamId)===tid)){const v=S.sxNum(S.sxMap(b.sv),lab)||0;sb+=v;const tl=sum.tl[b.playerId],G=tl?S.sxWhGrow(tl,[[lab,1]]):[],e=G.length?G[G.length-1][1]:0;const s2=k==='ruyds'&&sp==='ncaaf'&&tl?(z=>z.length?z[z.length-1][1]:0)(S.sxWhGrow(tl,[[lab,1],['sk',1]])):e;if(e!==v&&s2!==v)bad.push(`${nm[b.playerId]} box ${v} plays ${e}/${s2}${sum.tm[b.playerId]!==tid?' TM?'+sum.tm[b.playerId]:''}`);}
++ console.log(`== ${gid} ${tid} ${k} box ${F} plays ${tot} d ${tot-F} | Σbox players ${sb} | sky ${((sum.sd[tid]||{}).sky||[]).filter((_,i)=>i%2)} tmr ${((sum.sd[tid]||{}).tmr||[]).filter((_,i)=>i%2)} | ${bad.join('; ')}`);
++ const P=fd.plays.filter(p=>p&&!p.deletedAt).sort((a,b)=>(+a.sequence||0)-(+b.sequence||0)||a.id-b.id);
++ for(const p of P){const a=p.additionalInfo||{};const o=String(a.possessionTeamId??p.teamId);if(o!==tid)continue;if(!(/Fumble|Sack/.test(p.type)||/fumble|lateral/i.test(p.label||'')||(p.primaryPlayerId==null&&/Rush|Pass/.test(p.type))||(k==='ruyds'?/Rush/.test(p.type+p.subType):/Pass/.test(p.type+p.subType))&&((a.penalties||[]).some(x=>/accepted/.test(x))||(a.totalYardsGained!==p.distance&&!(p.distance<0)))))continue;const nx=P[P.indexOf(p)+1]||{},na=nx.additionalInfo||{};
++  console.log('  ',p.sequence,'Q'+p.period,p.type,p.subType||'','|',p.label||'','| dist',p.distance,'tot',a.totalYardsGained,'pf',a.preFumbleDistance,'yac',a.yac,'| own',p.teamId===+tid?'me':'them','who',[p.primaryPlayer,p.secondaryPlayer,p.tertiaryPlayer,p.quaternaryPlayer].map(q=>q?q.lastName:'-').join('/'),'| dn',a.down,a.distanceToGo,a.yardsToEndzone,'dr',a.driveSequence,a.noPlay?'NOPLAY':'',(a.penalties||[]).join(';'),'→',nx.type,na.yardsToEndzone,String(na.possessionTeamId)===tid?'me':'them');}
++}process.exit();})();
+diff --git a/tools/when/mk.js b/tools/when/mk.js
+new file mode 100644
+index 0000000..32d3364
+--- /dev/null
++++ b/tools/when/mk.js
+@@ -0,0 +1,12 @@
++const fs=require('fs');const E={
++cfp:[['p','ncaaf',495204,'Jeremiah Cobb','AUB',38,'RB',['ruyds:q1','ruyds:full','car:h1','rry:q1','atd:q1','atd:full']],['p','ncaaf',478428,'Treyshun Hurry','LOU',324,'WR',['reyds:q1','reyds:full','rec:h1','tgt:q1','atd:full']],['p','ncaaf',462556,'Byrum Brown','AUB',38,'QB',['pyds:q1','pyds:full','ptd:h1','cmp:q1','ruyds:q1']]],
++nflt:[['t','nfl',16,'Kansas City Chiefs','KC',16,'',['pts:q1','pts:full','yds:q1','td:h1','to:h1','mar:full','tot:full','win:full']]],
++nflp:[['p','nfl',18890,'Patrick Mahomes','KC',16,'QB',['pyds:q1','pyds:full','ptd:h1']],['p','nfl',23214,'Kenneth Walker','KC',16,'RB',['ruyds:q1','ruyds:full','atd:full','rec:h1']],['p','nfl',24120,'Rashee Rice','KC',16,'WR',['reyds:q1','reyds:full','tgt:h1']],['p','nfl',14688,'Justin Tucker','KC',16,'K',['fgm:full','kpts:h1']],['p','nfl',20968,'Drue Tranquill','KC',16,'LB',['solo:h1','tkl:full']]],
++nba:[['t','nba',9,'Boston Celtics','BOS',9,'',['pts:q1','pts:full','reb:q1','3pm:full','mar:full','win:full']],['p','nba',20001829,'Jayson Tatum','BOS',9,'F',['pts:q1','pts:full','reb:q1','ast:full','3pm:h1','min:q1','fgp:full','pra:q4']]],
++nhl:[['t','nhl',7,'Buffalo Sabres','BUF',7,'',['g:p1','g:full','sog:p1','sog:full','win:full','mar:full']]],
++soc:[['t','soccer',16,'Liverpool','LIV',16,'',['g:full','g:h1','sh:full','sot:h1','cor:full','win:full','tot:full']]],
++ncaam:[['t','ncaam',130,'Michigan','MICH',130,'',['pts:h1','pts:full','reb:h1','win:full']]],
++small:[['t','ncaam',2349,'x','x',2349,'',['pts:h1']]],
++ncaaw:[['t','ncaaw',120,'Maryland','MD',120,'',['pts:q1','pts:full','reb:h1']]],
++};
++for(const f in E)fs.writeFileSync(`p_${f}.json`,JSON.stringify(E[f].flatMap(([k,sp,id,n,key,tid,pos,L])=>L.map(x=>{const [stat,part,lens]=x.split(':');return{k,sp,id,n,key,tid,...(pos?{pos}:{}),stat,part,...(lens?{lens}:{})};}))));
+diff --git a/tools/when/sum.js b/tools/when/sum.js
+new file mode 100644
+index 0000000..b1d5df6
+--- /dev/null
++++ b/tools/when/sum.js
+@@ -0,0 +1 @@
++const L=require("fs").readFileSync(0,"utf8").split("\n").filter(Boolean);for(const l of L){if(l[0]!='{'){console.log(l);continue;}const x=JSON.parse(l);if(!x.p){console.log(l);continue;}console.log(x.p,"| ok",x.ok,"r",x.reads+"+"+x.ext,"| cg",x.cg,"v0",x.v0,"ax",x.ax,x.none?"NONE":"",x.busy?"BUSY":"","| sup",(x.sup||[]).join(" "),x.ask?"ASK "+x.ask:"","| wh",x.wh?`${x.wh.t} n${x.wh.n} over${x.wh.over} timed${x.wh.timed} no${x.wh.no} un${x.wh.un} by${x.wh.by}`:"-","|",(x.fl||[]).map(t=>t.slice(0,90)).join(" ; "),"| tabs",(x.tabs||[]).join(", "),x.x||"");}
+diff --git a/tools/when/walk.js b/tools/when/walk.js
+new file mode 100644
+index 0000000..1d39e84
+--- /dev/null
++++ b/tools/when/walk.js
+@@ -0,0 +1,38 @@
++// A real panel (the script of --script, default Realora's checkout) on real games, looked at. node look.js --sp=ncaaf --k=t --id=.. --n=.. [--stat= --part= --lens= --line= --opp= --win=] [--home [--hsp=nba]] [--phone] [--h=2600] [--out=x.png] [--wait=45000] [--do="js in the panel's own scope, run once settled"] [--then=ms] [--txt] [--store='{"settings":{…}}']
++const pp = require('puppeteer'), fs = require('fs'), path = require('path'), A = process.argv.slice(2), opt = (k, d) => { const x = A.find(a => a === `--${k}` || a.startsWith(`--${k}=`)); return !x ? d : x.includes('=') ? x.slice(x.indexOf('=') + 1) : true; }, sleep = ms => new Promise(r => setTimeout(r, ms));
++const HUB = 'http://127.0.0.1:8793', SCRIPT = String(opt('script', '/home/user/Realora/real-predictor.user.js'));
++let s = fs.readFileSync(SCRIPT, 'utf8'); const rep = (a, b) => { if (!s.includes(a)) throw new Error('missing: ' + a); s = s.replace(a, () => b); }; rep("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })"); const i0 = s.lastIndexOf('})();'); s = `${s.slice(0, i0)}\n  window.__rp = c => eval(c);\n${s.slice(i0)}`;
++const SET = { apiKey: 'sk-none', auto: false, together: false, learnAuto: false, learn: false, autoModel: false, lateNews: false, newsAuto: false, alerts: false, dayNotes: false, edgeLines: false, edgeSaved: false, themes: false, onStats: false, insights: false, open: true }, st0 = JSON.parse(String(opt('store', '{}'))), ST = { ...st0, settings: { ...SET, ...(st0.settings || {}) } };
++const init = `(() => { try { Object.defineProperty(document, 'hidden', { get: () => false }); Object.defineProperty(document, 'visibilityState', { get: () => 'visible' }); document.hasFocus = () => true; } catch (e) {}
++  const S = window.__store = ${JSON.stringify(ST)}, cp = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x)); window.GM_getValue = (k, d) => (k in S ? cp(S[k]) : d); window.GM_setValue = (k, x) => { S[k] = cp(x === undefined ? null : x); }; window.GM_deleteValue = k => { delete S[k]; }; window.GM_listValues = () => Object.keys(S);
++  window.unsafeWindow = window; window.GM_setClipboard = window.GM_notification = () => {}; window.GM_info = { script: { version: 'lab' } };
++  window.GM_xmlhttpRequest = o => { let dead = 0; (async () => { if ((o.method || 'GET') !== 'GET') return setTimeout(() => o.onerror && o.onerror({ status: 0 }), 20); const r = await window.__ext(o.url); if (dead) return; if (!r.st) return o.onerror && o.onerror({ status: 0 }); o.onload && o.onload({ status: r.st, responseText: r.t, finalUrl: o.url, responseHeaders: 'date: ' + new Date().toUTCString() + '\\r\\n' }); })(); return { abort() { dead = 1; } }; }; })();`;
++const HTML = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Real Sports App</title><style>html,body{margin:0;height:100%;background:#0b0c0f}</style></head><body><script>const f=window.fetch,H={'Content-Type':'application/json','real-request-token':'tok'},g=()=>f('https://web.realapp.com/livefeed/all/feed',{headers:H});setTimeout(g,200);setInterval(g,120000);</script></body></html>`;
++(async () => {
++  const B = await pp.launch({ headless: true, executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox', '--disable-background-timer-throttling'] }), page = await B.newPage(), errs = [], phone = !!opt('phone', false), H0 = +opt('h', 2400), fly = new Set(), ext = [];
++  await page.setViewport(phone ? { width: +opt('w', 390), height: H0, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true } : { width: +opt('w', 520), height: H0, deviceScaleFactor: 1.5 }); page.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 300)));
++  await page.exposeFunction('__ext', async u => { ext.push(u); fly.add(u); try { const r = await fetch(`${HUB}/ext?u=${encodeURIComponent(u)}`); return { st: +r.headers.get('x-st') || 0, t: await r.text() }; } catch { return { st: 0, t: '' }; } finally { fly.delete(u); } });
++  await page.setRequestInterception(true); const reads = [];
++  page.on('request', async r => { const u = r.url(), m = r.method(), H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,OPTIONS' }; try {
++    if (u.startsWith('https://www.realapp.com/')) return await r.respond({ status: 200, contentType: 'text/html', body: HTML });
++    if (u.startsWith('https://web.realapp.com/')) { if (m === 'OPTIONS') return await r.respond({ status: 204, headers: H, body: '' }); if (m !== 'GET') return await r.respond({ status: 405, headers: H, body: '{}' }); const p = u.slice(23); if (p.startsWith('/livefeed')) return await r.respond({ status: 200, contentType: 'application/json', headers: H, body: '{}' }); reads.push(p); fly.add(p); try { const a = await fetch(`${HUB}/real?p=${encodeURIComponent(p)}`), st = +a.headers.get('x-st') || 503; return await r.respond({ status: st, contentType: 'application/json', headers: H, body: await a.text() }); } finally { fly.delete(p); } }
++    if (/^(?:data|blob):/.test(u)) return await r.continue(); return await r.abort(); } catch { /* gone */ } });
++  await page.evaluateOnNewDocument(init); await page.evaluateOnNewDocument(s); await page.goto('https://www.realapp.com/home', { waitUntil: 'domcontentloaded' });
++  for (let i = 0; i < 80 && !(await page.evaluate(() => window.__rp('canRead()')).catch(() => false)); i++) await sleep(250);
++  await page.evaluate(() => window.__rp('phoneHomeOn = true; if (!root) mount(); view.open = true; hmHomeAt = true; sxStart(); 1'));
++  const run = c => page.evaluate(x => { try { const r = window.__rp(x); return r === undefined ? null : JSON.parse(JSON.stringify(r)); } catch (e) { return 'ERR ' + (e.stack || e).slice(0, 400); } }, c);
++  const still = async ms => { const t0 = Date.now(); let n = 0, was = ''; while (Date.now() - t0 < ms) { await sleep(400); const k = await run(`(() => { const r = document.getElementById('real-predictor').shadowRoot, b = r.querySelector('.body'); return [sxFly.size, b ? b.innerText.replace(/\\d+:\\d\\d|\\d+s/g, '').slice(0, 9000) : ''].join('|'); })()`); if (!fly.size && String(k).startsWith('0|') && k === was) { if (++n >= 6) return true; } else n = 0; was = k; } return false; };
++
++  const EX = `(() => { const m0 = sxUi.m; if (!m0) return { none: 1 }; const m = sxWhM(m0); const L = m0.st ? sxSupOf(m0) : [], R = (() => { try { return sxWhR(m); } catch (e) { return null; } })(), r = document.getElementById('real-predictor').shadowRoot, b = r.querySelector('.body'), tx = b ? b.innerText : '';
++    const tabs = [...r.querySelectorAll('[data-sxp="sn"] button, [data-sxp="st"] button')].filter(x => x.dataset.act === 'sxStat').map(x => x.innerText.replace(/\\n+/g, ' ').trim());
++    const fl = tx.split(/\\n+/).filter(x => /not timed|not known|no times|Show them|More in|Who the .* went|isn't known|plays don't|Read the|Read \\d|^\\?$|^—$|not read|No .* known|doesn't list|gives no|no number/i.test(x));
++    return { st: m0.st && m0.st.key, part: m0.part, cg: m0.cg.length, v0: m0.cg.filter(g => !sxOk(g.v)).length, ax: m0.cg.filter(g => g.ax).length, none: m0.none, busy: m0.busy,
++      sup: L.map(x => x.k + ':' + x.vals.filter((v, i) => sxOk(m0.cg[i].v) && !sxOk(v)).length + '?/' + x.vals.length), ask: (() => { try { return sxSupAsk(m0, L, 'P').replace(/<[^>]+>/g, '').slice(0, 90); } catch (e) { return 'E ' + e; } })(),
++      wh: R ? { t: R.times, n: R.n, over: R.over, timed: R.rows.filter(x => x.hit && !x.no && x.x != null).length, no: R.rows.filter(x => x.hit && x.no).length, un: R.un, by: R.rows.filter(x => x.hit && x.by).length } : null, tabs, fl: [...fl.reduce((M, x) => M.set(x, (M.get(x) || 0) + 1), new Map())].map(([k, n]) => k.slice(0, 160) + (n > 1 ? ' ×' + n : '')) }; })()`;
++  const PG = JSON.parse(fs.readFileSync(String(opt('pages')), 'utf8')), OUT = String(opt('out', '')); const T0 = Date.now(), LIM = +opt('lim', 105000);
++  for (const p of PG) { if (Date.now() - T0 > LIM) { console.log('STOP at', p.id, p.stat, p.part); break; } const n0 = reads.length, e0 = ext.length; const sel = { k: p.k, sp: p.sp, id: String(p.id), n: p.n || '', key: p.key || '', tid: String(p.tid || p.id), ...(p.pos ? { pos: p.pos } : {}) };
++    await run(`(s => { hmTo(s.sel, { stat: s.stat, nms: true, pg: s.pg, part: s.part, cw: s.cw || 'full', mng: s.mn, venue: 'all', opp: 'all', sea: s.sea || 'cur', win: s.win || 'l10', side: 'o', ...(s.lens ? { lens: s.lens } : {}), ...(s.line != null ? { line: s.line } : {}) }); render(); return 1; })(${JSON.stringify({ sel, stat: p.stat || null, part: p.part || 'full', lens: p.lens || '', pg: p.pg || null, win: p.win, line: p.line, sea: p.sea, cw: p.cw })})`);
++    const ok = await still(+opt('wait', 40000)); if (p.do) { await run(p.do); await still(20000); } const x = await run(EX); console.log(JSON.stringify({ p: [p.sp, p.key || p.n, p.stat, p.part || 'full', p.lens || ''].join(' '), ok, reads: reads.length - n0, ext: ext.length - e0, ...(typeof x === 'string' ? { x } : x) }));
++    if (OUT) { const bx = await page.evaluate(() => { const b = document.getElementById('real-predictor').shadowRoot.querySelector('.wrap').getBoundingClientRect(); return { x: Math.max(0, b.x), y: Math.max(0, b.y), width: Math.min(b.width, innerWidth), height: Math.min(b.height, innerHeight) }; }); await page.screenshot({ path: `${OUT}${[p.sp, p.key || p.id, p.k === 'p' ? p.id : '', p.stat || 'def', p.part || 'full', p.lens || ''].filter(Boolean).join('_')}${phone ? '_ph' : ''}.png`, clip: bx }); } }
++  console.log(JSON.stringify({ errs, reads: reads.length, ext: ext.length })); await B.close(); process.exit(0);
++})().catch(e => { console.log('FAIL', e.stack); process.exit(1); });
