@@ -1,6 +1,6 @@
-// The projection lab, Dec 30 2026 — football points come in threes and sevens, and soccer goals one by one. Late in a quarter or a half a side's points, the total, the margin and
-// the winner of that part were priced on a bell curve: NFL chances of 80 in 100 and more came in 8 in 100 less often than said (224 games). The projection is what it was; only
-// the chance beside a line is made from the ways a side can still score. Hockey, basketball, college football, soccer's margins, whole games and overtime are as they were.
+// The projection lab, Dec 30 2026 — football points come in threes and sevens, and soccer goals one by one. Late in a quarter or a half a side's points and the total of
+// that part were priced on a bell curve: NFL chances of 80 in 100 and more came in 8 in 100 less often than said (224 games). The projection is what it was; only
+// the chance beside a line is made from the ways a side can still score. Margins, winners, hockey, basketball, college football, whole games and overtime are as they were.
 //   node tests/lab_part_points_unit.js        RP_FILE=<another copy of the script> shows it failing on an older one
 const { load, check, done } = require('./_script'), fs = require('fs'), path = require('path');
 const T = (globalThis.__lab = { sc: { for: 0, against: 0 }, r: [1, 1], st: 'on', f: 0.24 }), file = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js');
@@ -20,17 +20,14 @@ const near = (nm, x, a, b) => check(`${nm}: ${r3(x)}, between ${a} and ${b}`, x 
   near('…over 5.5 takes a touchdown, and that is no rarity', p(5.5), 0.1, 0.2);
   check('…a harder line is never likelier', [0.5, 1.5, 2.5, 3.5, 6.5, 7.5, 9.5, 13.5].every((L, i, A) => !i || p(L) <= p(A[i - 1]) + 1e-9), true); }
 { const o = { r: [1.5, 1.5], sc: { for: 7, against: 3 } };
-  near('NFL total, 3 to come, 10 stand, over 10.5', ask('nfl', 'tot', 'q1', 10.5, o).p, 0.35, 0.55);
-  near('NFL margin, 4 ahead: to win the part by more than 3.5', ask('nfl', 'mar', 'q1', 3.5, o).p, 0.65, 0.82);
-  const w = ask('nfl', 'win', 'q1', null, o).p, m = ask('nfl', 'mar', 'q1', -0.5, o).p, m1 = ask('nfl', 'mar', 'q1', 0.5, o).p; check(`the winner's chance (${r3(w)}) lies between ahead by a point (${r3(m1)}) and not behind (${r3(m)})`, w >= m1 - 1e-3 && w <= m + 1e-3, true);
-  const a = ask('nfl', 'win', 'q1', null, { r: [2, 3], sc: { for: 3, against: 7 } }).p, b = ask('nfl', 'win', 'q1', null, { r: [3, 2], sc: { for: 7, against: 3 } }).p; check(`one side's ${r3(a)} and the other's ${r3(b)} make one`, Math.abs(a + b - 1) < 0.002, true); }
+  near('NFL total, 3 to come, 10 stand, over 10.5', ask('nfl', 'tot', 'q1', 10.5, o).p, 0.35, 0.55); }
 near('soccer, 0.2 of a goal to come, over 0.5: 1 − e^−0.2', ask('soccer', 'g', 'h1', 0.5, { r: [0.2, 0.3], f: 0.4 }).p, 0.175, 0.187);
 near('soccer total, 0.5 to come, over 1.5', ask('soccer', 'tot', 'h1', 1.5, { r: [0.2, 0.3], f: 0.4 }).p, 0.085, 0.095);
 check('what they have is over the line: certain', ask('nfl', 'pts', 'q1', 6.5, { sc: { for: 7, against: 0 } }).p, 1);
 { const z = ask('nfl', 'pts', 'q1', 6.5, { r: [2.25, 1], sc: { for: 3, against: 0 } }); check('the projection is what stands and what is to come', Math.abs(z.v - 5.25) < 1e-9, true); }
 // left alone, to the digit: these numbers are the script's before the change
-const OLD = [0.034, 0.091, 0.053, 0.976, 0.5, 0.5, 0.105, 0.187, 0.401, 0.83];
-const asIs = () => [['ncaaf', 'pts', 'q1', 3.5], ['ncaaf', 'mar', 'q1', 2.5], ['nba', 'pts', 'q1', 3.5], ['nhl', 'g', 'p1', 0.5], ['nhl', 'mar', 'p1', 0.5], ['soccer', 'mar', 'h1', 0.5], ['nfl', 'pts', 'ot', 3.5], ['nfl', 'mar', 'ot', 2.5], ['nfl', 'pts', 'full', 3.5], ['soccer', 'g', 'full', 0.5]].map(([sp, k, pt, L]) => [`${sp} ${k} ${pt} over ${L}`, r3((ask(sp, k, pt, L, { r: [1.5, 1], ot: pt === 'ot' ? 1 : 0 }) || {}).p ?? -1)]);
+const OLD = [0.034, 0.091, 0.053, 0.976, 0.5, 0.5, 0.105, 0.187, 0.401, 0.83, 0.062, 0.65];
+const asIs = () => [['ncaaf', 'pts', 'q1', 3.5], ['ncaaf', 'mar', 'q1', 2.5], ['nba', 'pts', 'q1', 3.5], ['nhl', 'g', 'p1', 0.5], ['nhl', 'mar', 'p1', 0.5], ['soccer', 'mar', 'h1', 0.5], ['nfl', 'pts', 'ot', 3.5], ['nfl', 'mar', 'ot', 2.5], ['nfl', 'pts', 'full', 3.5], ['soccer', 'g', 'full', 0.5], ['nfl', 'mar', 'q1', 2.5], ['nfl', 'win', 'q1', null]].map(([sp, k, pt, L]) => [`${sp} ${k} ${pt} over ${L}`, r3((ask(sp, k, pt, L, { r: [1.5, 1], ot: pt === 'ot' ? 1 : 0 }) || {}).p ?? -1)]);
 if (process.env.SHOW) console.log(JSON.stringify(asIs().map(x => x[1])));
 asIs().forEach(([nm, p], i) => check(`left as it was: ${nm}`, p, OLD[i]));
 done();
