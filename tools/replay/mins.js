@@ -6,7 +6,7 @@
 //   require('./mins').minsOf(sport, id, box) → { at(playerId, elapsedSeconds) → { sec, on } , ok, miss } | null
 // ESPN's answers hold betting lines. No such field is named, read or kept: a game's file has names, who started, the substitutions and who did something when. GET only, no cookies, a generic client name. Shut games are left out (held.js).
 'use strict';
-const fs = require('fs'), path = require('path'), zlib = require('zlib'), { work, bf } = require('./work'), HELD = require('./held');
+const fs = require('fs'), path = require('path'), zlib = require('zlib'), { work, bf } = require('./work'), HELD = require('./held').here();
 const LEN = { nba: 720, ncaam: 1200, ncaaw: 600, nhl: 1200 }, REG = { nba: 4, ncaam: 2, ncaaw: 4, nhl: 3 }, OT = { nba: 300, ncaam: 300, ncaaw: 300, nhl: 300 }, LG = { nba: 'nba', ncaam: 'mens-college-basketball', ncaaw: 'womens-college-basketball' };
 const dirOf = sp => path.join(work(), 'mins', sp), rd = f => { try { const b = fs.readFileSync(f); return JSON.parse(f.endsWith('.gz') ? zlib.gunzipSync(b) : b); } catch { return null; } }, sleep = ms => new Promise(r => setTimeout(r, ms));
 const secs = t => { const m = /^(\d+):(\d+)/.exec(String(t || '')); return m ? 60 * +m[1] + +m[2] : /^[\d.]+$/.test(String(t || '')) ? Math.floor(+t) : null; };
@@ -20,7 +20,7 @@ function slimEspn(j) {
   return { src: 'espn', A, ev };
 }
 async function fetchAll(sp) {
-  const max = +((process.argv.find(a => a.startsWith('--max=')) || '').slice(6)) || 1e9, dir = dirOf(sp); fs.mkdirSync(dir, { recursive: true }); const C = JSON.parse(fs.readFileSync(path.join(bf(), 'games', sp, '_chosen.json'), 'utf8')).filter(g => !HELD.shut(sp, { id: g.id, at: g.at }));
+  const max = +((process.argv.find(a => a.startsWith('--max=')) || '').slice(6)) || 1e9, dir = dirOf(sp); fs.mkdirSync(dir, { recursive: true }); const C = JSON.parse(fs.readFileSync(path.join(bf(), 'games', sp, '_chosen.json'), 'utf8')).filter(g => !HELD.no(sp, { id: g.id, at: g.at }));
   const get = async u => { await sleep(700); for (let t = 0; t < 3; t++) { let r; try { r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0' }, redirect: 'error', signal: AbortSignal.timeout(25000) }); } catch { await sleep(3000); continue; } if (r.status === 403 || r.status === 429) { console.log(`asked to stop (${r.status}): stopped`); process.exit(1); } if (r.ok) return r.json(); if (r.status === 404) return null; await sleep(3000); } return null; };
   const need = C.filter(g => !fs.existsSync(path.join(dir, `${g.id}.json`))).slice(0, max); console.log(`${sp}: ${need.length} to read, ${C.filter(g => fs.existsSync(path.join(dir, `${g.id}.json`))).length} kept`); const days = new Map(); let ok = 0, no = 0;
   for (const g of need) {
