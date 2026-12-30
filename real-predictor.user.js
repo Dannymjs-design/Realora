@@ -38652,8 +38652,8 @@ Answer with the JSON object described by the response format.`;
   /* 1.70.10 (b) — the tiles' rows sorted by use (the user, Dec 20 2026: "zero … buried primary numbers", the over / under chances
    * scannable at a glance). After the tile's head come its lines (and your ★ rows with them), then the rows that are about this moment
    * of the game — the tile's own warnings and plans first (the held line's words, the trend, Wait for the drop, the cover watch) —, then
-   * the path chart, and last the context and history rows (1.93.0: whole; until then behind one "▸ N more notes"; those rows stay
-   * in the page, hidden, and their tickers run as before — tickLiveNow writes text only). Nothing is removed: every row is one tap away.
+   * the path chart, and last the context and history rows (1.93.0: whole; until then behind one
+   * "▸ N more notes"). Nothing is removed.
    * LAD_FOLD: the context rows by their class — by quarter / inning against the reading (lbq, bbinn), shooting against its usual (lshl),
    * Games like this (lglk), the typical miss (tym), "So far" / the same spot / leads into the 4th / overtime from it (hbsf, hbsp, hbll,
    * hbot), the NHL's shots, goalies and special teams (hksh, hknet, hksp), soccer's rest explained and corners / cards against the
