@@ -89,7 +89,7 @@ const listOf = (id, games, extra = {}) => ({ id, made: NOW - 1000, games, ...ext
       const tick = ivs.filter(x => /mxAlertTick/.test(String(x.fn)));
       for (const x of tick) tryV(() => x.fn());
       const got = sent.map(o => `${o.title} | ${o.text}`);
-      check('b3 Real\'s tab behind another, a leg of a list settled lost: the alert comes from the list\'s own turn (a timer) — not only from a drawing of the list, which never happens while the tab is hidden', !!lost && tick.length === 1 && got.length === 1 && /a leg lost \| BOS @ DAL: .+ — lost \(Late\)/.test(got[0]), { lost: lost && lost.ref, timers: tick.length, got });
+      check('b3 Real\'s tab behind another, a leg of a list settled lost: the alert comes from the list\'s own turn (a timer) — not only from a drawing of the list, which never happens while the tab is hidden', !!lost && tick.length === 1 && got.length === 1 && /^❌ Realora · A leg lost \| BOS @ DAL: .+ — lost \(Late\)/.test(got[0]), { lost: lost && lost.ref, timers: tick.length, got }); // (1.93.0: the owner: "Add emojis to the notifications.")
       doc.hidden = false; tryV(() => { Object.assign(S.view, { open: true, multi: 'm3' }); S.multiHtml(); });
       for (const x of tick) tryV(() => x.fn());
       check('…back on the tab: the list drawn, nothing sent twice; its turn sends nothing while you look', sent.length === 1 && Object.keys(st.alerted || {}).some(k => /^ml\|x\|nba:7\|/.test(k)), { n: sent.length, ids: Object.keys(st.alerted || {}) });
