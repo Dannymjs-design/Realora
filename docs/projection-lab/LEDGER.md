@@ -18,3 +18,11 @@ Totals only, no Real data. Hypothesis, metric and pass mark are written before t
 - **Idea**: each player's expected share of the time left, moved together on the scale of odds until a side's shares add up to five. Nobody above the clock, nobody who is out given anything. No number in it is fitted.
 - **Metric**: the miss of the minutes, by game, over all four quarters; then points, rebounds, assists, shots and points+rebounds+assists with what is to come moved by the same factor.
 - **Pass, first look (outside the script)**: minutes at least 2% better with the interval clear of zero, and the five stats together at least 1%. Then it is built and graded with the real code on all 439 games against the frozen build and the best simple rival, and the final proof is a rule on games nobody has looked at.
+- **Result: FAILED as written.** 53 games: the five together 2.3% worse [1.4, 3.5], the minutes 2.1% worse [-0.2, 4.8]. The shortfall sits with the starters; adding up by odds lifts the bench as well, which already stood too high. Not built.
+
+## H3. How sure a player's chance is, in play (written Dec 29, before the test)
+- **Seen** (said against came, all games): NBA players in the last third 75 comes 71, 65 comes 61; NFL players in the first third 65 comes 71, 75 comes 78, in the middle 75 comes 79; NHL about right.
+- **Idea**: the log of the odds times one number a sport and third of the game, nothing else. The projection itself does not move.
+- **Look**: fitted on the older two thirds of the games by date, judged on the newest third; log loss and Brier, each game once.
+- **Pass, first look**: log loss at least 1% smaller with the 90% interval clear of zero, Brier no worse, in a sport and third; elsewhere left alone. Then built and proved on games nobody has looked at.
+- **Result: FAILED as written.** Best: NHL last third 0.29% less log loss [-0.64, 0.06] (91 games); NBA at most 0.09% (147), NFL 0.16% (75). The chances are about as honest as one number can make them. Not built.

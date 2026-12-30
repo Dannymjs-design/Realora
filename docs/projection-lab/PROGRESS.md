@@ -81,3 +81,24 @@ Average miss, ours against the best simple rival on the same moments [90% by gam
 - RETRACTED: "before the game our points are 1.6% worse than the season's average". It was the bench. Measured with the history in: points 2.0% better [1.1, 2.9], rebounds 2.7, assists 2.6, threes 1.6, shots 1.9 (425 games). Points still stand 0.44 too high.
 - Weak: team numbers hardly better than "score + our number before × time left"; players' chances late too sure (75 comes 71, 65 comes 61); players in overtime behind simple pace (18 games: few); points 0.30 and free throws tried 0.22 too low in the last third; a total jumps by about 23 as overtime begins (nothing before it says one is likely).
 - All consistency rules looked at held on 34.7 million numbers.
+
+## Football and hockey baselines, 1.89.0 (tag base1; whole-game numbers; average miss, ours against the best simple rival [90%])
+| | first third | middle | last third |
+|---|---|---|---|
+| NFL passing yards (203 games) | 54.5, -7.0% | 39.4, -15.4% | 23.2, -18.9% |
+| NFL throws (189) | 6.39, -10.9% | 4.41, -23.2% | 2.60, -22.0% |
+| NFL receiving yards (208) | 20.0, -0.4% | 14.8, -2.2% | 7.5, -3.5% |
+| NFL rushing yards (208) | 21.1, -3.0% | 15.3, -5.8% | 7.6, -0.4% [-3.0, 2.4] |
+| NFL team points (224) | 7.08, -0.3% | 5.68, -1.7% | 3.56, -2.3% |
+| NHL shots (261) | 1.06, +0.4% | 0.82, +0.6% | 0.45, +2.1% (squared miss level) |
+| NHL hits (261) | 0.98, -0.6% | 0.74, -1.5% | 0.34, -6.8% |
+| NHL saves (245) | 5.24, -2.3% [-5.1, 0.4] | 3.76, -6.4% | 1.96, -7.6% |
+| NHL total (273) | 1.53, -0.6% | 1.22, -1.4% | 0.74, -10.5% |
+
+- **A simple rival is level or better**: hockey skaters' shots, goals, assists, points and blocks ("has + our number before × time left": 0 to 5% less average miss, the squared miss level), hockey margins late, NFL margins late (simple pace, 2.1% [-0.4, 4.7]).
+- **NFL passing yards**: unbiased at the start (-0.5), then 9.7 yards too low [3.2, 16.1] at 12 in 100 of the game and 9.4 at 30. Not explained yet: about 1 throw of it.
+- RETRACTED: "sides' chances are far too sure". The bench asked about a spread with its sign turned round. Without margins sides are honest in all three (75 comes 76 to 80). Margins' chances have to be priced again.
+- Hockey: 284 of 557 games have no shift data, so 273 are graded. Its bench proof ran on 3 games only, too few for an interval (same twice 0, nonsense 0, all three plants moved the miss the right way): to do again on more.
+- Browser tests on untouched main: 73 of 73.
+- **NBA minutes** (55 games): what a side's players are expected to play adds up to 9.3 minutes less than the clock has with 8 to 12 left. Starters 1.5 low, on the floor or off it; bench about right. H1 and H2 failed to repair it. Being graded on all games now (tag min1): next idea is the rotation curve itself in a close 4th quarter (RO_G holds blowouts already, and the blowout rule takes them off again).
+- Next: `node <data>/minlook.js`; soccer and college football tables; bench proof for hockey on more games; college basketball.
