@@ -321,6 +321,8 @@ V('find-league', 'fnd', '(1.84.14) A sport and "players" typed: its sides, each 
 V('find-game', 'fnd', '(1.81.0) Two sides and a line: tonight\'s total, their meetings under it.', true);
 V('find-left', 'fnd', '(1.81.0) Words that can\'t be had: each named with why.', true);
 V('find-wide', 'fnd', '(1.81.0) The same search on a panel 780 px wide: the chart of the row under the pointer at the right.', false);
+V('sx-game-players', 'sx', '🔍 (1.90.0) Who plays, from the two sides\' added up: everybody of the game, A to Z.', true);
+V('sx-players-live', 'sx', '🔍 (1.90.0) Who plays, from a player\'s page while the game is on: their own side, by Real\'s rating so far.', true);
 V('sched-played', 'sch', '(1.81.0) The schedule over a player\'s page: every game played against the line in hand, what rest and home did to it, tonight\'s game on top.', true);
 V('sched-coming', 'sch', '(1.81.0) A side\'s schedule, what is to come: each opponent with what the earlier meetings came to.', true);
 V('sched-err', 'sch', '(1.81.0) The schedule where Real didn\'t give the side\'s list: Played.', true);
@@ -391,6 +393,13 @@ V('more-final', 'hm', '(1.85.0) A match that is over, in a league with no table 
 V('home-wide', 'hm', '(1.81.0) The main screen at 780 px, in two columns.', false);
 V('home-began', 'hm', '(1.81.0) Two games began while it stood open: nothing moved; a line in the head, "2 games on · show", is his to tap.', true);
 V('home-told', 'hm', '(1.81.0) What was told while the panel was folded, a line each at its top: a reading that is in, an alert; × puts one away.', true);
+V('home-stat', 'hm', '(1.90.0) Under Next up a stat\'s quick view: rebounds tapped, who is up for the most of them tonight.', true);
+V('home-stat-team', 'hm', '(1.90.0) The same for the sides\' own points.', true);
+V('home-stat-game', 'hm', '(1.90.0) One game picked, the stat names over its lines: assists.', true);
+V('home-stat-live', 'hm', '(1.90.0) The quick view with games on: points, what each has and where each is heading.', true);
+V('team-combo', 'hm', '(1.90.0) A side\'s page opened from its game, scrolled to its projected combo.', true);
+V('team-combo-live', 'hm', '(1.90.0) The same with the game on: what each leg has, and where it is heading.', true);
+V('home-next-all', 'hm', '(1.90.0) Next up opened in its place by its +N.', true);
 V('home-results', 'hm', '(1.81.0) The night over: the final tiles, his saved lines with what each came to and the side it fell.', true);
 V('home-results-combo', 'hm', '(1.81.0) The same, further down: the combo\'s legs with their numbers.', true);
 V('home-last', 'hm', '(1.81.0) The next morning: Last night, each saved line and each leg of the combo with its number and side.', true);
@@ -582,6 +591,11 @@ async function hmScenario(B, device) {
   const nobody = (tap, S) => H.until(() => H.inRoot(S.page, r => /Nobody clears it/.test(r.querySelector('[data-view="hm"]').textContent)), 60000), gone = async (tap, S, q, W) => { await quick(tap, S, q); W.sp.nba.c.notes.push({ pid: 1000402, st: 'Questionable', body: 'Ankle' }); await S.open(fx, Date.parse(NOW) + 16 * 6e4 - Date.now()); await H.sleep(1500); await S.unfold(); await H.until(() => H.inRoot(S.page, r => r.querySelectorAll('.hmec').length === 2), 40000); };
   await at(NOW, { quick: 1 }, [['home-quick', quick, /^Quick starts/], ['home-quick-gone', gone, /^Quick starts/]]); await at(NOW, {}, [['home-quick-none', nobody, /^Quick starts/]]); await at(NOW, { quick: 1 }, [['home-quick-live', later, /^Quick starts/]]); if (desk) await at(NOW, { quick: 1, store: { 'hm:o': { wide: true } } }, [['home-quick-wide', quick, /^Quick starts/]]);
   await at(NOW, {}, [['home-long', tap => tap('[data-act="hmQk"][data-v="long"]'), /what is behind each/]]);
+  await at(NOW, {}, [['home-stat', tap => tap('[data-act="hmQs"][data-v="nba|p|reb"]')], ['home-stat-team', async tap => { await tap('[data-act="hmQs"][data-v="nba|p|reb"]'); await tap('[data-act="hmSp"][data-v="nba"]'); await tap('[data-act="hmQs"][data-v="nba|t|pts"]'); }], ['home-stat-game', async tap => { await tap('.hmt'); await tap('[data-act="hmSt"][data-v="p|ast"]'); }]]);
+  await at(NOW, { speed: [['mmFew(G, wd ? 6 : 12)', 'mmFew(G, wd ? 6 : 5)']] /* (a night of eleven games is all on the strip) */ }, [['home-next-all', tap => tap('[data-act="hmNxT"]')]]);
+  const combo = async (tap, S) => { await tap('.hmt'); await H.sleep(500); await tap('.hmtm[data-act="hmTm"][data-v="h"]'); await H.until(() => H.inRoot(S.page, r => !!r.querySelector('.tcc .sqr')), 60000); await H.inRoot(S.page, r => { r.querySelector('.tcc').scrollIntoView({ block: 'end' }); return true; }); await H.sleep(500); };
+  await at(NOW, {}, [['team-combo', combo]]); await at(LIVE, {}, [['team-combo-live', combo]]);
+  await at(LIVE, {}, [['home-stat-live', tap => tap('[data-act="hmQs"][data-v="nba|p|pts"]')]]);
   await at(NOW, {}, [['home-filter', tap => tap('.hmfb')], ['home-game', async tap => { await tap('.hmfb'); await tap('.hmt'); }], ['home-pair', async (tap, S, q) => { await tap('.hmgh.pk'); await H.until(() => q('[data-sxp="ch"] svg'), 30000); await H.sleep(2500); }]]);
   /* (1.84.8) */ await at(NOW, {}, [['home-why', async (tap, S, q, W) => { const g = W.sp.nba.G.filter(x => x.day === W.T)[4]; await H.inRoot(S.page, (r, id) => { const b = r.querySelector(`.hmt[data-v="${id}"], .hmt[data-g="${id}"]`); if (b) b.click(); return !!b; }, String(g.id)); await H.sleep(900); }], ['home-why-rows', null, /Quentin Darcroft/], ['sx-why', async (tap, S, q) => { await H.inRoot(S.page, r => { const R = [...r.querySelectorAll('.hmr')], e = R.find(x => / out\b/.test(x.innerText)) || R.find(x => / (?:lately|allow (?:more|less))\b/.test(x.innerText)); if (e) e.click(); return !!e; }); await H.until(() => q('[data-sxp="ch"] .bw, [data-sxp="ch"] svg'), 30000); await H.sleep(2500); }]]);
   const field = async (tap, S) => { await H.inRoot(S.page, r => { r.querySelector('[data-sx]').focus(); return true; }); await H.sleep(900); }, fst = [['home-search', field], ['search-roles', null, /^Bigger role lately/], ['search-list', tap => tap('[data-act="sxFpL"][data-v="pop"]')], ['search-nhl', async tap => { await tap('[data-act="sxFpL"][data-v=""]'); await tap('[data-act="sxFpS"][data-v="nhl"]'); }]];
@@ -827,7 +841,8 @@ async function sxScenario(B, device) {
     }
     // ---- a team: Against, then the Game lens's margin
     await team(new RegExp(T.nba[1].name));
-    if (wanted('sx-team-players', device)) { if (await H.has(S.page, '[data-act="sxPl"]')) { await sxGo('[data-act="sxPl"]'); await capture(S, 'sx-team-players', { wait: 1000 }); await sxGo('[data-act="sxPl"]'); } } // (1.73.0)
+    if (wanted('sx-team-players', device)) { if (await H.has(S.page, '[data-act="sxPl"]')) { await sxGo('[data-act="sxPl"]'); await capture(S, 'sx-team-players', { wait: 1000 }); await sxGo('.sdq[data-act="sxCalX"]'); } } // (1.73.0; 1.90.0: in the sheet)
+    if (wanted('sx-game-players', device)) { await sxGo('[data-act="sxScope"][data-v="both"]'); await sxGo('[data-act="sxPl"]'); await capture(S, 'sx-game-players', { wait: 1000 }); await sxGo('.sdq[data-act="sxCalX"]'); } // (1.90.0)
     await sxGo('[data-act="sxScope"][data-v="allow"]'); await capture(S, 'sx-team-against', { wait: 1000 });
     await sxGo('[data-act="sxScope"][data-v="own"]'); await sxGo('[data-act="sxStat"][data-v="mar"]'); await capture(S, 'sx-team-margin', { wait: 1000 });
     if (wanted('sx-team-marks', device)) { await sxGo('[data-act="sxWin"][data-v="l15"]'); await H.inRoot(S.page, r => { const e = [...r.querySelectorAll('.sxlog tr')].find(x => x.querySelector('.sxmk')); const b = e && e.querySelector('button'); if (b) b.click(); }); await H.sleep(300); await steady(); await capture(S, 'sx-team-marks', { wait: 1000 }); await sxGo('[data-act="sxWin"][data-v="l10"]'); } // (1.74.0)
@@ -838,9 +853,10 @@ async function sxScenario(B, device) {
       await sxGo('[data-act="sxCw"][data-v="f"]'); await capture(S, 'sx-team-1q-early', { wait: 1000 });
     }
     const MISS = ['miss-report', 'miss-list', 'miss-card', 'miss-card-live'];
-    if (['sx-player-live', 'sx-player-foul', 'sx-player-final', 'sx-insight-live', ...MISS].some(v => wanted(v, device))) { // (1.72.0: the same game in play, read before its start — the page's clock 70 minutes past it)
+    if (['sx-player-live', 'sx-players-live', 'sx-player-foul', 'sx-player-final', 'sx-insight-live', ...MISS].some(v => wanted(v, device))) { // (1.72.0: the same game in play, read before its start — the page's clock 70 minutes past it)
       nba.phase = 'live'; await S.open(nba, T0 - Date.now() + 70 * MIN); await H.sleep(4000); await waitIdle(S); await unfold(S);
       await tab(S, 'props'); await H.until(() => H.has(S.page, '.sxn'), 30000); await H.click(S.page, '.sxn'); await H.sleep(300); await steady(); if (wanted('sx-player-live', device)) await capture(S, 'sx-player-live', { wait: 1200 }); await haiku('sx-insight-live');
+      if (wanted('sx-players-live', device)) { for (const [i, p] of nba.players.entries()) p._val = 3.4 - 0.3 * i; await sxGo('[data-act="sxPl"]'); await sxGo('[data-act="sxCalS"][data-v="r"]'); await capture(S, 'sx-players-live', { wait: 1000 }); await sxGo('.sdq[data-act="sxCalX"]'); } // (1.90.0)
       if (wanted('sx-player-foul', device)) { // (1.73.0: six fouls on him, late in the 4th)
         const n1 = await H.inRoot(S.page, r => (r.querySelector('.sxn1 b') || {}).innerText || ''), P = nba.players.find(p => n1.includes(p.firstName) && n1.includes(p.lastName)), l0 = nba.live; if (P) P._pf = 6; nba.live = { period: 4, min: 3, sec: 30, a: 88, h: 93 };
         await H.until(async () => /Fouled out/.test(await sxText()), 40000); await capture(S, 'sx-player-foul', { wait: 800 }); if (P) delete P._pf; nba.live = l0;
