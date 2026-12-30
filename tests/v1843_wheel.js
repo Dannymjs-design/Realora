@@ -18,7 +18,7 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
     let p = await box('.hmg'); check('0 the page: Next up runs past its edge (guard)', !!p && p.more > 100, p); await S.page.mouse.move(p.x, p.y); await H.sleep(500);
     let t0 = await top(); await roll(120); const a1 = await left('.hmg'), t1 = await top(); check('1a one turn of the wheel over Next up: the games go sideways, the page stays', a1 >= 60 && t1 === t0, [a1, t0, t1]);
     await roll(-120); const a2 = await left('.hmg'); check('1b …and back', a2 < 5, a2);
-    await roll(120, 30, 40); const end = await left('.hmg'), more = (await box('.hmg')).more, t2 = await top(); check('2 rolled on without a pause it stops at the last game, and the page doesn\'t jump away under it', Math.abs(end - more) <= 2 && t2 === t0, [end, more, t2]);
+    await roll(120, 40, 40); /* (1.90.0: the tiles are wider, with the projected scores: thirty turns stopped 28 px short) */ const end = await left('.hmg'), more = (await box('.hmg')).more, t2 = await top(); check('2 rolled on without a pause it stops at the last game, and the page doesn\'t jump away under it', Math.abs(end - more) <= 2 && t2 === t0, [end, more, t2]);
     await H.sleep(500); await roll(120, 2); check('3 at its end the next turn is the page\'s', (await top()) > t2, [t2, await top()]);
     await q(r => { r.querySelector('.body').scrollTop = 0; r.querySelector('.hmg').scrollLeft = 0; }); await H.sleep(700);
     // (1.84.10: the row of sports by name: the first .hmc of the page is the days', which has room for all three now)

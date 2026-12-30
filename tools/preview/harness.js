@@ -157,7 +157,7 @@ function askOf(msg) {
 }
 async function session(B, { device, games, store = {}, speed = [] }) {
   const { script, version } = loadScript(speed); // (speed: a scenario's own replacements beside SPEED — build.js says which and why)
-  const S = { device, games, store: JSON.parse(JSON.stringify(store.settings ? { ...store, settings: { onStats: false, ...store.settings } } : store)) /* (1.87.0: a scenario starts on the game; one with onStats: true as he gets it) */, blocked: [], realNonGet: [], realGets: 0, offHosts: {}, unknown: {}, errs: [], claude: [], latency: 300, stall: false, version, page: null, off: 0 };
+  const S = { device, games, store: JSON.parse(JSON.stringify(store.settings ? { ...store, settings: { onStats: false, preload: false, ...store.settings } } : store)) /* (1.87.0: a scenario starts on the game; one with onStats: true as he gets it) */, blocked: [], realNonGet: [], realGets: 0, offHosts: {}, unknown: {}, errs: [], claude: [], latency: 300, stall: false, version, page: null, off: 0 };
   const plan = () => games.map(g => ({ id: g.id, sport: g.sport, start: new Date(g.T0).toISOString(), label: g.label }));
   const gameAt = (sport, id) => { const fx = games.find(g => g.sport === sport && +g.id === +id); if (!fx) return null; const G = FX.gameOf(fx); return { G, feed: { game: G, players: FX.answer(games, `/games/${id}/sport/${sport}/players`).players, plays: [], posts: [] }, stats: FX.statsOf(fx), fin: fx.phase === 'final' }; };
   const si = makeStandIn({ gameAt, planGames: plan(), boxAware: true }); // (boxAware: an in-play reading's players from what each has in the box — with "30 minutes in all" for a man who has played 27, the cards' minutes left and "× normal" would be of a reading no one makes)

@@ -93,7 +93,7 @@ async function run(B, device) {
     // F28: the periods behind one button
     const pts = await q(r => { const e = r.querySelector('select[data-sxf="part"]'); return e ? e.options.length : 0; }); await pick('part', 'q1');
     // (1.73.0, #2: his points by quarter are one read of the whole season now — 22 games; it was the newest 10, "10 READ")
-    check(`${D} F28 / F11: the Period list; 1Q's answer over his whole season, no "10 READ"`, pts >= 5 && /1Q/.test(await q(r => (r.querySelector('.sxan') || {}).innerText || '')) && !/10 READ/.test(await tx()) && /\bSZN\b/.test(await tx()), `${pts}`);
+    check(`${D} F28 / F11: the Period list; 1Q's answer over his whole season, no "10 READ"`, pts >= 5 && /1Q/.test(await q(r => (r.querySelector('.sxan') || {}).innerText || '')) && !/10 READ/.test(await tx()) && /\b(?:SZN|BOTH)\b/.test(await tx()) /* (1.90.0: under 25 games this season, both seasons by itself) */, `${pts}`);
     // F36: a game of the log by keyboard
     const key = await q(r => { const b = r.querySelector('.sxlog tbody button'); if (!b) return null; b.focus(); return r.activeElement === b; }); if (key) { await S.page.keyboard.press('Enter'); await H.sleep(400); }
     check(`${D} F36: a game in the log takes the focus and opens with Enter`, key === true && await q(r => !!r.querySelector('.sxst,.sxdt'))); // (1.74.0, #44: on a phone under its own row)
