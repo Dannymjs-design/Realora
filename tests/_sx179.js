@@ -28,7 +28,9 @@ async function world(o = {}) {
   const settle = async () => { let k = '', r = null, n = 0, b = true; for (let i = 0; i < 900; i++) { const z = `${calls.length}|${came}|${drawn}`; if (b || z !== k || n >= 12) { try { S.sxEnt(S.view.sx.sel); } catch { /* as it is */ } r = look(); b = !!(r.m.busy || /Reading (?:\d+ more|the plays)/.test(r.h) || (r.m.pf && r.m.pf.secs.some(s => s.busy))); const y = `${calls.length}|${came}|${drawn}`; if (z !== k || y !== z) n = 0; k = y; } const calm = !b && !fl && noTimer(); if (!b && (n += calm ? 4 : 1) > 12) return r; if (b) n = 0; await (calm ? turn() : wait(5)); } return r; };
   const open = async (sel, q = {}) => { S.view.sx = { ...S.sxBlank(), mode: sel.k, sel, stat: null, back: {}, ...q }; return settle(); };
   const act = async (a, d = {}) => { S.sxAct(a, { dataset: d, getAttribute: () => null }); return S.view.sx && S.view.sx.mode !== 'search' ? settle() : null; };
-  return { S, calls, look, settle, open, act };
+  /** drawn again until f says so (1.93.0: what the page reads by itself once he has stayed a second) */
+  const till = async f => { let r = await settle(); for (let i = 0; i < 400 && !f(r); i++) { await wait(10); r = look(); } return r; };
+  return { S, calls, look, settle, open, act, till };
 }
 /* ---- the search's own tab (v179_sx_search_unit, v179_sx_use_unit) */
 const NM = ['CSS', 'sxHear', 'sxHrAsk', 'sxSee', 'sxInput', 'sxGoTop', 'sxOwAll', 'sxOwPut', 'sxRecent', 'sxSaved', 'sxSvPut', 'sxTnList', 'sxHrHov', 'sxSearch', 'sxStats', 'setCard(w) { ui.card = { clientWidth: w }; }', 'uiOf() { return ui; }', 'noSign() { appHeaders = null; }'];
