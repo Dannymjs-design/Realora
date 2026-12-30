@@ -77,8 +77,8 @@ async function s1() {
   });
   await part('S1 a list of 6', async () => {
     const R = await tab({ anth: { begin: 700, end: 750 } }), { S, A } = R; R.holdMs = 6000; R.list('m1', ids); let seen = null;
-    const t = S.bgTick(); await until(() => A.reads().length >= 1); await sleep(25);
-    seen = { sent: A.reads().length, rows: S.multiGames(S.multiGet('m1')).map(g => g.step).filter(x => /^Waiting for another game's answer to begin/.test(x || '')).length, runs: S.BGQ.lr.size }; A.begin = 40; A.end = 90; // (only the first one slow: a busy machine sees the others wait all the same)
+    const t = S.bgTick(); const wr = () => S.multiGames(S.multiGet('m1')).map(g => g.step).filter(x => /^Waiting for another game's answer to begin/.test(x || '')).length; await until(() => A.reads().length >= 1); await sleep(25); await until(() => wr() >= 3 || A.reads().length > 1, 600); /* (1.93.0: on a busy machine the third came a moment later) */
+    seen = { sent: A.reads().length, rows: wr(), runs: S.BGQ.lr.size }; A.begin = 40; A.end = 90; // (only the first one slow: a busy machine sees the others wait all the same)
     await t; await until(() => R.saved(ids).length === 6); await R.idle();
     const L = A.reads();
     check('S1 a list of 6, four at once: one reading goes to Claude first — the other three wait until its answer has begun', seen.sent === 1 && seen.runs === 4, seen);
