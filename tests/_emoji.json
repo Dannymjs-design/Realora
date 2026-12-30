@@ -1,0 +1,34 @@
+{
+ "about": "The emoji each of Realora's notifications leads with, by kind and by sport (2026-12-30). Edge holds it as server/__fixtures__/realoraEmoji.json, Realora as tests/_emoji.json: the same file on both sides. It is no message: nothing is sent with a field for it.",
+ "kinds": {
+  "won": "✅",
+  "lost": "❌",
+  "risk": "⚠️",
+  "near": "🔥",
+  "past": "📈",
+  "change": "🔄",
+  "final": "🏁",
+  "watch": "👀",
+  "off": "🚫",
+  "pause": "⏸️",
+  "resume": "▶️",
+  "picks": "📌",
+  "back": "↩️",
+  "test": "🔔"
+ },
+ "sports": {
+  "nba": "🏀",
+  "wnba": "🏀",
+  "ncaam": "🏀",
+  "ncaaw": "🏀",
+  "nfl": "🏈",
+  "ncaaf": "🏈",
+  "nhl": "🏒",
+  "mlb": "⚾",
+  "ncaabb": "⚾",
+  "soccer": "⚽",
+  "tennis": "🎾",
+  "ufc": "🥊",
+  "golf": "⛳"
+ }
+}
