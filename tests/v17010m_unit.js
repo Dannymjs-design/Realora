@@ -60,8 +60,8 @@ T('m5. the LIVE line at 13 px on every device (1.82.0, the look: the page\'s own
 // ── m7–m9: the merge's look at the audit ──
 T('m7. the head\'s start time at the head\'s own size (13.5 px; the phone\'s .hsc 15 px) — at 12 / 13 px the audit read the game\'s state smaller than the words beside it', () => [
   /\.hsc\.pre \{ font-weight: 600; font-size: 13\.5px; color: var\(--dim\); \}/.test(CSS) && !/\.wrap\.ph \.hsc\.pre \{/.test(CSS) && /\.wrap\.ph \.hsc \{ font-size: 15px; \}/.test(CSS), '']);
-T('m8. a tile\'s "▸ N more" a 44 px tap on a phone (1.82.0, the look: every link of the panel\'s pages reaches 13 px above and below its own line of 18; before, a 32 px button and 6 px), the tile no taller', () => [
-  /\.ldr \.lfx \.exb\{position:relative;[^}]*\}\.ldr \.lfx \.exb::after\{content:"";position:absolute;inset:-10px -12px\}/.test(CSS) && /\.wrap\.ph \.lnk:not\(\.sxv \*,\.hm \*,\.hmp \*\)\{position:relative\}\.wrap\.ph \.lnk:not\(\.sxv \*,\.hm \*,\.hmp \*\)::after\{content:"";position:absolute;inset:-13px -6px\}/.test(CSS), '']);
+T('m8. a link of the page a 44 px tap on a phone (1.82.0, the look: every link of the panel\'s pages reaches 13 px above and below its own line of 18; before, a 32 px button and 6 px), the tile no taller', () => [
+  /\.wrap\.ph \.lnk:not\(\.sxv \*,\.hm \*,\.hmp \*\)\{position:relative\}\.wrap\.ph \.lnk:not\(\.sxv \*,\.hm \*,\.hmp \*\)::after\{content:"";position:absolute;inset:-13px -6px\}/.test(CSS), '']);
 T('m9. the games list\'s progress sentence at 13 px, its count as before', () => [/\.mxpg\{font-size:13px\}/.test(CSS) && /\.mxpg b\{font-size:13px\}/.test(CSS), '']);
 
 // ── m6: the version ──

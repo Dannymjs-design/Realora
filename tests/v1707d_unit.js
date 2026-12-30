@@ -43,23 +43,21 @@ const g = (id, start) => ({ key: `nba:${id}`, sport: 'nba', id, label: `AWY${id}
 {
   const st = { settings: { ...SET } }, now = Date.now();
   let S = null; try { S = load(['pickHtml', 'pickOpen', 'pickSrc', 'view', 'cur', 'onClick', 'SLATE_SPORTS', '~pickSportsShown'], st, { file: FILE }); } catch (e) { S = { err: e.message }; }
-  let h = '', h2 = '';
+  let h = ''; // (1.93.0, the owner: "Remove the \"More\" button …, plus anything else I have to press to load more": every sport's chip stands, those with games that day first)
   try {
     const t = new Date(now), day = new Date(t.getFullYear(), t.getMonth(), t.getDate(), 12).toLocaleDateString('en-CA');
     for (const sp of S.SLATE_SPORTS) for (const ed of S.pickSrc(0, now)) st[`slate:${sp}:${ed}`] = { at: now, games: sp === 'nba' ? [{ id: 9, start: new Date(`${day}T19:00:00`).getTime(), awayTeam: { key: 'A' }, homeTeam: { key: 'B' } }] : [] };
     S.pickOpen(); S.view.pick.sport = 'nba'; h = S.pickHtml();
-    click(S, 'pickMore'); h2 = S.pickHtml();
   } catch (e) { h = h || 'threw ' + e.message; }
   const chips = x => [...x.matchAll(/data-act="pickSport" data-s="(\w+)"/g)].map(m => m[1]);
-  T('18a. every other sport\'s day list (held, no request) has no game that day: only NBA\'s chip, and "＋ 10 more"', () => [chips(h).join(',') === 'nba' && /data-act="pickMore"[^>]*>＋ 10 more</.test(h), `${chips(h).join(',')} · ${(/data-act="pickMore"[^>]*>[^<]*/.exec(h) || [''])[0]}`]);
-  T('18b. "＋ 10 more" tapped: all 11 sports, and "Fewer"', () => [chips(h2).length === 11 && /data-act="pickMore"[^>]*>Fewer</.test(h2), chips(h2).length]);
+  T('18a. every other sport\'s day list (held, no request) has no game that day: NBA\'s chip is the first, the others after it, all 11 of them and nothing to press for more', () => [chips(h)[0] === 'nba' && new Set(chips(h)).size === 11 && chips(h).length === 11 && !/pickMore|＋ \d+ more/.test(h), chips(h).join(',')]);
   const dec = new Date(2026, 11, 20, 12).getTime(), jul = new Date(2027, 6, 10, 12).getTime();
   try { S = load(['~pickSportsShown'], { settings: { ...SET } }, { file: FILE }); } catch (e) { S = { err: e.message }; } // (no day list held: the seasons alone)
-  T('18c. a sport not looked up shows in its season: December — no WNBA, MLB or college baseball; July — WNBA and MLB, no NFL or NBA', () => {
-    const P = { day: 0, sport: 'soccer', sel: [] }, sd = S.pickSportsShown(P, dec).shown, sj = S.pickSportsShown(P, jul).shown;
+  T('18c. a sport not looked up stands among the first in its season: December — no WNBA, MLB or college baseball; July — WNBA and MLB, no NFL or NBA', () => {
+    const P = { day: 0, sport: 'soccer', sel: [] }, on = d => (r => r.shown.slice(0, r.n))(S.pickSportsShown(P, d)), sd = on(dec), sj = on(jul);
     return [!sd.includes('wnba') && !sd.includes('mlb') && !sd.includes('ncaabb') && sd.includes('nhl') && sj.includes('wnba') && sj.includes('mlb') && !sj.includes('nfl') && !sj.includes('nba'), `${sd.join(',')} | ${sj.join(',')}`];
   });
-  T('18d. the sport chosen and a picked game\'s sport always show', () => { const r = S.pickSportsShown({ day: 0, sport: 'mlb', sel: [{ key: 'tennis:1', sport: 'tennis' }] }, dec).shown; return [r.includes('mlb') && r.includes('tennis'), r.join(',')]; });
+  T('18d. the sport chosen and a picked game\'s sport stand among the first', () => { const r = (x => x.shown.slice(0, x.n))(S.pickSportsShown({ day: 0, sport: 'mlb', sel: [{ key: 'tennis:1', sport: 'tennis' }] }, dec)); return [r.includes('mlb') && r.includes('tennis'), r.join(',')]; });
 }
 
 // ── F19 no results notice over the Results tab ───────────────────────────────────────────────────────────────────────────────────────
