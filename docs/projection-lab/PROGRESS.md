@@ -102,3 +102,25 @@ Average miss, ours against the best simple rival on the same moments [90% by gam
 - Browser tests on untouched main: 73 of 73.
 - **NBA minutes** (55 games): what a side's players are expected to play adds up to 9.3 minutes less than the clock has with 8 to 12 left. Starters 1.5 low, on the floor or off it; bench about right. H1 and H2 failed to repair it. Being graded on all games now (tag min1): next idea is the rotation curve itself in a close 4th quarter (RO_G holds blowouts already, and the blowout rule takes them off again).
 - Next: `node <data>/minlook.js`; soccer and college football tables; bench proof for hockey on more games; college basketball.
+
+## Dec 29, later: every sport with a play-by-play is graded; college basketball is where we were weakest
+**Bench**: the self-check passes for all seven (NBA, NFL, NHL, soccer, college football, men's college; women's college: same twice and blind pass, its three plant checks had too few games for an interval and are to be rerun).
+
+**Baselines, untouched 1.89.0**, average miss in the first / middle / last third, and against the best simple rival:
+| | games with a number | first | middle | last |
+|---|---|---|---|---|
+| Soccer shots | 447 | 1.00 (+0.3%) | 0.78 (−0.7%) | 0.40 (−4.3%) |
+| Soccer team goals | 531 | 0.92 (+0.6%) | 0.75 (0.0%) | 0.48 (**8.3% worse**; squared miss 2.0% better) |
+| College football passing yards | 215 | 55.2 (−4.3%) | 39.3 (−17.0%) | 19.1 (−29.1%) |
+| College football rushing yards | 237 | 25.0 (−2.7%) | 17.5 (−7.1%) | 7.9 (−2.9%, not clear) |
+| College football receiving yards | 237 | 21.5 (−0.9%) | 15.0 (−6.3%) | 6.5 (−15.1%) |
+| Men's college points | 272 | 4.37 (0.0%) | 3.30 (0.0%) | 1.71 (−0.6%) |
+| Women's college points | 188 | 4.12 (0.0%) | 3.00 (−3.5%) | 1.38 (−15.7%) |
+
+Minus is better than the rival. Men's college was no better than "what he has + our pre-game × time left" anywhere.
+**Why**: the blowout rule only ran in games of four periods; men's college plays halves. Women's college used the NBA's curve, too steep for college.
+
+**Candidates** (LEDGER: H4 to H7; none is in the script): H4b, men's college on its own curve, passed its mark on 98 unseen games (last third 7.4% less miss). H5 (a repair), H6 (women's college on the same curve) and H7 (college's bench) are being graded.
+**Weak spot of H4b**: late chances said 75 came 72, said 86 came 83; the untouched build was right there.
+**Still to do before any of them goes in**: a breaker's rerun, last season's shut men's and women's games once for the bundle, the whole test suite, Claude's words unchanged.
+**Seen, not yet worked on**: goals late in soccer (above); football's passing yards low early; NBA starters' last minutes about 1.5 low; college football's rushing + receiving when the rebuilt box goes back (7 players).
