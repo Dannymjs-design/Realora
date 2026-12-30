@@ -164,3 +164,9 @@ Totals only, no Real data. Hypothesis, metric and pass mark are written before t
 - **Overtime is left out of the repair** (not measured): those chances stay as they were.
 - **The NFL's winner of a part, mark written before its test**: it goes with the margin only if its log loss and Brier over the 224 games, parts under way, are both less with the 90% interval clear of zero. If not, neither the winner nor the margin is changed, since the two must agree.
 - Final build (h14): NFL points, totals, margins and winners of parts; soccer goals and totals of a half.
+
+## H15. College passers gain more in the 2nd quarter (written Dec 30, before its test)
+- **Seen**, 264 games, passers said 100 yards or more, before the game: 2nd quarter 66.4 said, 72.5 came (older half, 139 passers) and 59.3 → 68.0 (newer half, 226). 1st half 120.5 → 127.2 and 107.5 → 117.7.
+- **Cause**: a passer's yards are cut by the quarter with the split of the *throws* (RO_Q patt: 0.24, 0.535, 0.77 by the end of each quarter). More of the yards than of the throws come in the 2nd.
+- **Repair**: Stat Explorer alone (that split speaks in readings too, so it is not touched there): college passing yards are cut by a split of their own, fitted on the older half alone and drawn halfway to the old one: 0.2435, 0.5545, 0.7775. The whole game's number doesn't move; the parts still add up to it.
+- **Judged** on the newer half alone. The newer half's totals above were looked at before this was written, so a pass is weaker proof than usual. **Pass**: passing yards of the quarters and halves together, in play and before, average miss at least 1% less with the 90% interval by game clear of zero, squared miss less too; no quarter or half more than 1% worse; every other number to the digit.
