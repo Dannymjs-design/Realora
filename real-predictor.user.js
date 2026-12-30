@@ -51848,7 +51848,7 @@ Answer with the JSON object described by the response format.`;
     if (!g || g.st > 1 || r.wait || r.win) return null; const beg = hmBegun(g), r1 = x => Math.sign(x) * Math.round(Math.abs(x) * 10) / 10 || 0;
     try {
       if (r.k === 't') { const P = sxLdPre(g.sp, g.id, g.a.id, g.h.id, g.sn || sxSeaOf(g.sp)); if (!P) return null; const hm = r.pid === g.h.id, M = { tot: P[0] + P[1], mar: P[1] - P[0], by: 'model', n: 0, ...(P[2] > 0 ? { ot: P[2] } : {}) }, at = m => (r.key === 'mar' ? (hm ? m.mar : -m.mar) : HM_TSK.test(r.key) ? (m.tot + (hm ? m.mar : -m.mar)) / 2 : m.tot), W = beg ? hmMdlNow(g, M) : null; return { v: r1(at(W || M)), by: 'model', ld: 1, ...(W ? { now: 1, was: r1(at(M)) } : beg ? { pre: 1 } : {}) }; }
-      const z = sxLd(hmSel(r.sp, r.pid), { stat: r.key, gm: g.id }, null, null); return z && { ...z, v: z.yn ? z.v : r1(z.v), ...(beg ? { pre: 1 } : {}) };
+      const z = sxLd({ ...hmSel(r.sp, r.pid), ...(r.pos ? { pos: r.pos } : {}) }, { stat: r.key, gm: g.id }, null, null); return z && { ...z, v: z.yn ? z.v : r1(z.v), ...(beg ? { pre: 1 } : {}) };
     } catch (x) { sxNbErr(x); return null; }
   }
   /** …and its row, with a line of ours where Real gives none: the player's own average at a half, which their page opens on. */
@@ -55469,8 +55469,8 @@ Answer with the JSON object described by the response format.`;
   }
   /** (1.93.0) The strip's answer where there was none ("No projection. Open their next game"): sxLd's, once nothing of the page is still coming in. What a side's scores stand on is said once a page (sxPg), so nothing that lands later moves it. */
   function sxLdA(m, sel, q, a, T, on) {
-    if (!(a.k === 'no' ? !a.why || /^(?:few|none|mn|score|opp|fin|ot|lead|cut)$/.test(a.why) : a.k === 'wait' && !a.hold) || m.hold || m.busy || m.fill || m.plain || (m.ser && m.ser.st === 'err') || (m.ent && m.ent.st === 'err') || (T && (T.fin || T.wait || T.ov || T.s === 'done'))) return null;
-    const P = sxPg(m.q); let z = null; try { if (sxTeamSel(sel) && m.sp !== 'ufc') P.ld2 ??= sxLdTwo(sel, m.card); z = sxLd(sel, q, m.card, P.ld2); } catch (x) { sxNbErr(x); } return z && z.v != null ? { ...z, k: on ? 'old' : 'pre', lean: '' } : null;
+    if (!(a.k === 'no' ? !a.why || /^(?:few|none|mn|score|opp|fin|ot|lead|cut)$/.test(a.why) : a.k === 'wait' && !a.hold) || m.hold || m.busy || m.plain || (m.ser && m.ser.st === 'err') || (m.ent && m.ent.st === 'err') || (T && (T.fin || T.wait || T.ov || T.s === 'done'))) return null;
+    if (m.fill && !(sxTeamSel(sel) && SX_LDS2.test(m.st.key))) return a.k === 'no' ? { k: 'wait', by: '', hold: 1 } : null; const P = sxPg(m.q); let z = null; try { if (sxTeamSel(sel) && m.sp !== 'ufc') P.ld2 ??= sxLdTwo(sel, m.card); z = sxLd(sel, q, m.card, P.ld2); } catch (x) { sxNbErr(x); } return z && z.v != null ? { ...z, k: on ? 'old' : 'pre', lean: '' } : null;
   }
   /** The strip's own room: its card is as wide as the chart's once that is measured, 17 px under the first guess. (1.86.1: "PTS, whole ga…") */
   const sxPjWd = () => sxW() - (sxUi.w && sxUi.iw === sxIW() && !!phoneIs === !!sxUi.ph ? 0 : 17);
