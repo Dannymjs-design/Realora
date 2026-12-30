@@ -135,3 +135,15 @@ Totals only, no Real data. Hypothesis, metric and pass mark are written before t
 - What is left can't be mended in the link alone: a skater's goals, assists and points come with chances of their own that don't agree with each other, and the panel holds each leg to its own. Only matters for two lines on one skater; the suggested combos take one line a player in this count.
 - **Not graded here**: the main screen's and Stat Explorer's own combos (hmCombo, mxHereOf). This grader sees the readings' combo maths, without Claude's reading.
 - check_pline.js: one column under its floor: college football's second passer, completions and attempts, 79.1% exact on 86 rows (floor 80).
+
+## Parts of games, first grading (Dec 30; tag parts190; the newest 120 games each of the NBA, NFL, soccer and college football, 59 of hockey)
+- Beside the best simple rival, squared miss: level or better nearly everywhere; the average miss is behind on small counts late in a part (question 1 again).
+- A side's points in the NFL, last third of a quarter or half, sure ones (80 and up): 95 said, 85 came; the total 95 → 90; the margin 96 → 92. Whole games are honest (96 → 96).
+- College passers (143): 1st half 112 yards said, 124 came; 2nd quarter 61 for 72; 2nd half 97 for 93.
+- To look into: soccer's halves don't add up to the game after half-time (bench or panel, not known yet); NBA steals + blocks of a half against its two parts.
+
+## H12. NFL: a part's points come in threes and sevens (a repair; written Dec 30, before its test)
+- **Seen**, side's points in a quarter or half, 1 to 3 minutes left: 4 to 7 short of the line, said 0.057, came 0.165; 1 to 3 short, said 0.511, came 0.300.
+- **Cause**: sxEstNb prices a part's points with a smooth count curve. The script's own table of what a drive brings (gridDrives, EVENT_PTS, GRID_Q) is not asked there.
+- **Repair**: in play, a side's points and the total in a part: the chance from gridDrives with the rest that is already said. Nothing fitted; no projection moves, only that chance and its arrow.
+- **Judged** on the newest 120 games and, apart, on the older ones (not priced in parts until now). **Pass, in both**: log loss and Brier of those chances, parts in play, each at least 1% less with the 90% interval by game clear of zero; in the last third the sure ones (80 and up) at most half as far off; every projection and every other chance to the digit; a harder line never likelier.
