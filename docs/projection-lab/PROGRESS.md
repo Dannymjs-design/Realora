@@ -145,3 +145,9 @@ Minus is better than the rival. Men's college was no better than "what he has + 
 - Final test 1 failed by its own rule (LEDGER); the men's college curve is dropped. No accuracy upgrade has passed so far.
 - The sums repair (H5) is in the branch with its test; suites in LEDGER.
 - Next: main 1.90.0 joined in, suites again, the bench asked whether its numbers are the baseline's; then who finishes close NBA games.
+
+## Dec 30, later
+- Joined build (1.90.0 + sums repair): browser 73/73, unit 513/516, the three known ones. Phase 0's last checks done: split, recon, check_leak (0 leaks in 40 games), check_pline (one small column just under its floor).
+- Combos before a game graded in five sports: they come in MORE often than said (LEDGER). H11 (hockey points as goals + assists) better, but fails its marks.
+- H10 (close NBA finishes) waits on question 1.
+- Next: the combos of the main screen and Stat Explorer; parts and periods; the jump ledger; NBA after question 1.
