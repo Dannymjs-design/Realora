@@ -234,3 +234,8 @@ Every move of a whole game's number, by what happened in between, and whether th
 - 393 NBA games with a number. Before the game: the total 0.660 lower, too high by 2.65 → 1.99, squared miss -0.89% [-1.48, -0.34], average -0.39% [-0.69, -0.02]; sides' points squared -0.55%. Margins and all 22 million player numbers the same to the digit.
 - In play: first and middle thirds not clear either way. **Last third clearly worse on squared miss: total +0.24% [0.06, 0.44], sides' points +0.16% [0.04, 0.30]**; average miss level (+0.01%, +0.02%). The total late already stood 0.89 too low, and now 1.00.
 - The rule said "neither miss clearly worse, before or in play", so by the rule it fails. It is in the script because the owner said yes to taking the double count out, not because it passed. It is one constant (HOOPS_OTIN) and comes out as easily.
+
+## Judging, from Dec 30 2026 on (the owner's rule)
+Main test: squared miss at least 1% less, 90% interval by game clear of zero. Safety check: average miss not clearly worse. Every other mark (chances, jumps, sums, no harm elsewhere) as before. It passes nothing that was tested before it was written: H1, H6, H10, H20 and the others stay as they were judged.
+- **H18b is in the script by the owner's word** (Dec 30), told that the middle third is 0.03 to 0.04% worse on the average miss.
+- **The men's college retest was frozen again the same day**, before any of its games: both scripts now have college's exact minutes, as the script that would ship. The seven marks are the same words as before; the new way of judging does not touch them.

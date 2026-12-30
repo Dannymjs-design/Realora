@@ -173,3 +173,7 @@ Minus is better than the rival. Men's college was no better than "what he has + 
 - **Dropped today**: hmCombo can't be graded (no old lines); football's early score (H19); college's exact minutes (H18b, calmer, fails by the letter: question 4); college's count tonight (H20, 0.8 to 0.9% where 1% was asked).
 - **Open for the owner**: question 4 alone. Questions 1 to 3 are answered.
 - **Next**: the suite on this script (logs unit-h22, browser-h22, preview-h22); a breaker on H18 and H21; parts for college basketball; combos too low before the game; downstream; a live night.
+
+## The owner's answers (Dec 30, afternoon)
+- **Question 4: yes, exact minutes in college too.** "The middle-of-game loss is too small to matter and it fixes jumps." In the script (H18b). The checker is to try to break it with the two NBA fixes, and to look hard at why the NBA's late totals got slightly worse (H21).
+- **How ideas are judged from now on**: live numbers show the average, so the **squared miss is the main test** (at least 1% less, the 90% interval by game clear of zero) and the **average miss a safety check: it may not get clearly worse**. **Not for anything already tested**: what failed or was dropped before this stays so. The NBA starters idea (H10) needs a new rule, written first, and games it hasn't used.

@@ -1,7 +1,7 @@
 # Second test: men's college player numbers in play, the blowout curve (written Dec 30 2026; no game of these days had been played)
 
-Candidate: today's lab script with the men's college blowout curve md5 85fa0927c603d3270abc39160cb7e60a
-Base: today's lab script without it md5 104b61fbd5a7f8564c96245601e5ce90
+Candidate: today's lab script with the men's college blowout curve md5 d03fc0ced1b9b8dd2cf7447083c35136
+Base: today's lab script without it md5 29f61d0ad76ded1a6bfaf469b8baccab
 Games: ncaam 2027-01-05..2027-02-10
 Question: player props in play
 
@@ -22,3 +22,4 @@ Fewer than 40 games with a player's number: no verdict, a hint only.
 If it fails it is dropped for good. Whatever happens, this question is then spent for these games.
 The days begin on Jan 5 because an older written rule (PREREG.md) may read basketball's player numbers to Jan 4.
 Both scripts are kept in realora-lab-data/frozen (retest-base, retest-curve); ncaam_retest_port.js beside this file made the second from the first.
+Frozen a second time on Dec 30 2026, the same day and before any of its games, when the owner had college's exact minutes put into the script: both scripts have them. Nothing else of the rule was changed.
