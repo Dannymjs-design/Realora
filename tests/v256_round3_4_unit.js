@@ -16,7 +16,7 @@ const NM = ['hmRegions', 'hmV', 'hmBoard', 'hmGames', 'hmList', 'hmReset', 'hmOp
   /* words */
   await T('2 one game open: "this game"', () => { const was = S.hmBoard; S.setBoard(() => ({ rows: [], more: new Map(), long: [], teams: [], tlong: 0, lined: false, tot: null, spr: null, outs: [] })); S.hmV.sel = G()[0].id; const a = txt(S.hmRegions().ln); S.hmV.sel = ''; const b = txt(S.hmRegions().ln); S.setBoard(was); return [/No players to show for this game yet\./.test(a) && /for these games yet\./.test(b), [a.slice(0, 160), b.slice(0, 160)]]; });
   await T('3 all over tonight: the foot says where tomorrow\'s games are, not that Real has listed none', () => { const t = txt(S.hmFtHtml({ quiet: true, N: { games: [1] } })); return [/Tomorrow's games and lines are under Thu/.test(t) && !/appear when Real/.test(t), t.slice(-120)]; });
-  await T('4 a note of two lines has room above and below; the small line under a button stands clear of it', () => [/\.hmfd\.n\{padding-block:\d+px\}/.test(S.CSS) && /\.sxsd \.lnk\+\.dim\{display:block;margin-top:\d+px\}/.test(S.CSS), '']);
+  await T('4 a note of two lines has room above and below' /* (1.93.0: no button to show the supporting stats, so no small line under it) */, () => [/\.hmfd\.n\{padding-block:\d+px\}/.test(S.CSS), '']);
   /* 320 px */
   await T('5 at 320 px the days are "Today", "Thu", "Fri", with no dots of their own while their lists come', () => { S.setPhone(true, 320); const L = S.HM.L, was = new Map(L), key = [...L.keys()].find(k => k.startsWith('nba|') && k.endsWith('24')); if (key) L.delete(key); const d = txt(S.hmDyHtml()); if (key) L.set(key, was.get(key)); S.setPhone(false, 1400); return [!!key && /^Today \d+ Thu Fri \d/.test(d), [key, d]]; });
   /* the search */
