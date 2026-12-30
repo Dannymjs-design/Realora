@@ -20219,7 +20219,7 @@ Answer with the JSON object described by the response format.`;
     .ldr{font-size:13px;font-weight:450;line-height:1.4;font-variant-numeric:tabular-nums}.ldr :is(b,.ll){font-weight:650;color:var(--txt)}.ldr .lhd{font-size:12.5px;line-height:20px;text-align:right}.ldr .lhd>b,.lhd .lc{font-weight:inherit;color:inherit}.lhd .lsep{display:none}.lhd .lksa{display:block;clear:both;text-align:left}.lhd .lon{display:flex;flex-wrap:wrap;align-items:baseline;clear:both;gap:0 .3em;text-align:left}.lhd .lon .sldv,.lhd .lon:not(:has(.sldv))>:is(.lp,b){order:-1;margin-right:4px;font-size:28px;line-height:36px;letter-spacing:-.02em}.ldr .lhd .lon .sldr,.ldr .lhd .lon .sldr b{font-size:12px;font-weight:500;color:inherit;white-space:nowrap}.wrap.ph .ldr .lhd .lon .sldr,.wrap.ph .ldr .lhd .lon .sldr b{font-size:12.5px}.sldr::before{content:"· "}
     .sldb{font-size:12px;font-weight:500}.ldr .sldb{color:var(--dim)}.ldr>.sldb{min-height:17px;margin:0 0 6px}.ldr>.sldb:empty:not(.sldk){min-height:0;margin:0 0 8px}.ldr .lw.sldb.t-mid,.sldb.t-mid{color:var(--mid)}.sldbi{display:inline-block}.sldb.sldk:empty{display:block}.sldb.sldk:empty::before{content:" "}.sldh{visibility:hidden}.wrap.ph .ldr .lw.sldb{letter-spacing:0}.ldr .lmine .lw.sldb{font-size:inherit}.nwr{white-space:nowrap}.ldr .lr>.nv{color:var(--dim)}.nvx{color:var(--txt)}.nv .lc.stp{color:var(--dim)}.ldr b.t-mid{color:var(--mid)}
     .ldr .lr{position:relative;display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:0 8px;min-height:52px;box-sizing:border-box;padding:6px 108px 6px 0;border-top:1px solid var(--line2)}.lr>*{order:2}.lr>.ll{order:1;font-size:15px}.lr>.lkc{position:absolute;right:0;top:calc(50% - 15px)}.ldr .lr>:is(.lw,.nv){flex-basis:100%;color:var(--dim)}.lr>.lw::first-letter{text-transform:uppercase}
-    .ldr .lw,.ldr .lmine{font-size:12px;color:var(--mute)}.ldr>.lw:not(.sldb){margin-top:8px;color:var(--dim)}.ldr>.lr+.lw:not(.sldb){margin:0;padding-top:9px;border-top:1px solid var(--line2)}.ldr>.ldrop,.ldr>.lr+.ldrop{margin:8px 0 0;padding:7px 10px;border:1px solid #6b5a1e;border-radius:10px;background:#19160d}.ldr .lmine{margin:8px 0;padding:8px 10px;border:1px solid #4a3f1c;border-radius:10px;background:#1d190e}.ldr .lw.ldrop{color:var(--dim)}.ldr .lfx .exb{position:relative;font-size:12.5px;color:var(--acc)}.ldr .lfx .exb::after{content:"";position:absolute;inset:-10px -12px}
+    .ldr .lw,.ldr .lmine{font-size:12px;color:var(--mute)}.ldr>.lw:not(.sldb){margin-top:8px;color:var(--dim)}.ldr>.lr+.lw:not(.sldb){margin:0;padding-top:9px;border-top:1px solid var(--line2)}.ldr>.ldrop,.ldr>.lr+.ldrop{margin:8px 0 0;padding:7px 10px;border:1px solid #6b5a1e;border-radius:10px;background:#19160d}.ldr .lmine{margin:8px 0;padding:8px 10px;border:1px solid #4a3f1c;border-radius:10px;background:#1d190e}.ldr .lw.ldrop{color:var(--dim)}
     /* tabs */
     .tabs { display: flex; position: sticky; top: 0; z-index: 4; overflow-x: auto; box-shadow: 0 -12px 0 var(--bg);scrollbar-width:none;gap:6px;margin:12px 0 10px;padding:0 0 8px;background:var(--bg)}
     .tabs button{flex:1 0 auto;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--dim);font:inherit;font-size:13px;font-weight:550;cursor:pointer;white-space:nowrap}
@@ -38652,7 +38652,7 @@ Answer with the JSON object described by the response format.`;
   /* 1.70.10 (b) — the tiles' rows sorted by use (the user, Dec 20 2026: "zero … buried primary numbers", the over / under chances
    * scannable at a glance). After the tile's head come its lines (and your ★ rows with them), then the rows that are about this moment
    * of the game — the tile's own warnings and plans first (the held line's words, the trend, Wait for the drop, the cover watch) —, then
-   * the path chart, and last the context and history rows behind one "▸ N more" (exShut: tab memory, shut by default; folded rows stay
+   * the path chart, and last the context and history rows (1.93.0: whole; until then behind one "▸ N more notes"; those rows stay
    * in the page, hidden, and their tickers run as before — tickLiveNow writes text only). Nothing is removed: every row is one tap away.
    * LAD_FOLD: the context rows by their class — by quarter / inning against the reading (lbq, bbinn), shooting against its usual (lshl),
    * Games like this (lglk), the typical miss (tym), "So far" / the same spot / leads into the 4th / overtime from it (hbsf, hbsp, hbll,
@@ -38673,8 +38673,8 @@ Answer with the JSON object described by the response format.`;
     }
     return { keep: first.join('') + keep.join(''), fold };
   }
-  /** The fold at a tile's foot: "▸ 3 more" (k: 'tot' / 'spr' — one tap for every game's tile of that kind, this tab). */
-  const ladFoldHtml = (k, fold) => (fold.length ? exShut(`tile:${k}`, 'lfx', fold.join(''), `${fold.length} more note${fold.length === 1 ? '' : 's'}`) : ''); // (1.84.1, the critique's finding 21: "1 more" of what)
+  /** The notes at a tile's foot, whole (1.93.0; behind "▸ 3 more notes" before. The owner: "Remove the "More" button …, plus anything else I have to press to load more"). */
+  const ladFoldHtml = fold => (fold.length ? `<div class="lfx">${fold.join('')}</div>` : '');
   /** (1.64.3) The game total's lines the readings hold, each with its shift in the Over's terms: { L, dz, dp } (dz: the card's price against
    *  the game's numbers, as z; dp: how far it moved the chance). */
   function ladHeld(rl, sp, pr = ladSt) { // (pr, 1.84.45: how a line is priced — waitPc's, at a minute to come)
@@ -39490,7 +39490,7 @@ Answer with the JSON object described by the response format.`;
     const gt = gtTotHtml(g, sp) + bqHtml(g, sp) + shlHtml(rl, g, sp, namesOf(rl)); // (1.66.0 a: when garbage time began, and its points) (1.67.0 (c): the quarters against the reading, shooting against its usual)
     const glk = glkHtml(rl, g, sp, base.gl === 'learn' || base.gl === 'both'); // (1.70.1 (n) R4: what games this far off their pace did next — one line under the head)
     const rest = ladPart(`${tr}${glk}${mdl}${gt}${drop}`); // (1.70.10 b: the lines right under the head, your ★ rows with them; then this moment's rows, the chart, and the context rows behind "▸ N more")
-    return { html: `<div class="ldr">${head}${body}${none}${mine}${rest.keep}${pc}${ladFoldHtml('tot', rest.fold)}</div>`, safe: rows.find(x => x.safe)?.pc ?? null };
+    return { html: `<div class="ldr">${head}${body}${none}${mine}${rest.keep}${pc}${ladFoldHtml(rest.fold)}</div>`, safe: rows.find(x => x.safe)?.pc ?? null };
   }
   /** The Spread tile in play → { html } or null: one side's lines — the side of the tile's spread pick (hint 'a' / 'h'), else the side on
    *  track to lead — with their chance now, the first at your bar marked. Never a
@@ -39529,7 +39529,7 @@ Answer with the JSON object described by the response format.`;
     if (sp === 'soccer') mdl += socDueHtml(rl, g, S, sd0, lead, rows); // (1.68.0 (f): when the next goal is due, and what this line needs of it)
     const hbS = HOOPS.has(sp) ? hbSpreadHtml(rl, g, sp, nm) : ''; // (1.68.0 (b): the largest lead and lead changes so far, the same spot in each side's games, leads into the 4th — hbSpreadHtml)
     const rest = ladPart(`${tr}${mdl}${run}${hbS}${cw}${fdS}`); // (1.70.10 b: the model, the run, the late-game rows and the ball came before the lines — the lines now right under the head, then this moment's rows, the chart, and the context rows behind "▸ N more")
-    return { html: `<div class="ldr">${head}${body}${none}${mine}${rest.keep}${pc}${ladFoldHtml('spr', rest.fold)}</div>`, safe: rows.find(x => x.safe && x.pc >= T)?.pc ?? null, d: sd0, S }; // (1.67.0 m2 review: the side it follows — lbHtml's head names it)
+    return { html: `<div class="ldr">${head}${body}${none}${mine}${rest.keep}${pc}${ladFoldHtml(rest.fold)}</div>`, safe: rows.find(x => x.safe && x.pc >= T)?.pc ?? null, d: sd0, S }; // (1.67.0 m2 review: the side it follows — lbHtml's head names it)
   }
   /** (1.67.0 m2 review) the side the Spread tile in play follows when it isn't the side on track: a shown spread of the whole game's — as
    *  predHtml0 hands ladSpread its hint (TP: the reading's sorted team picks; inWin: the Winner tile's row, never the Spread's). */
