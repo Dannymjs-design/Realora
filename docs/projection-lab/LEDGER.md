@@ -251,3 +251,8 @@ About 450 slices were looked at, so some look bad by chance. Its report: realora
 
 ## H22 (idea, Dec 30): the chance of overtime in the NBA's live total and sides' points
 The script's own late chance of overtime, times an overtime's points, in the live number as it already is in the chances. Tried by the breaker on the 393 games above (last third, squared miss of the total -1.33% [-2.02, -0.51]; newer half alone not clear; the 377 games without overtime 0.77% worse, which is the price of showing the average). **Exploratory: those games can't judge it.** Next: build it, write the rule, then games it hasn't used.
+- **What the build must hold to (read in the code, Dec 30)**: sxTrk's live total is on purpose the number the Projections tab and the tiles show; a repair in Stat Explorer alone would have two screens say two numbers. So it goes where all of them read it, for show only: what Claude is told in a reading, the learner and grading stay as they are, each with its test. And the pre-game rest already carries a little overtime that runs down with the clock: that has to give way as the late chance comes in, or it is counted twice.
+
+## The whole suite on h23 (Dec 30)
+- Unit 518 of 522, browser 71 of 72, preview 1 of 1. v18453_last_ten: ours, put right (above). v174_sx_so, v1790_replay (no right to make links on this PC), v257_home_reads: fail on untouched main too. v1843_wheel (1a, a wheel turn's timing): run three times more on each with the PC busy, untouched main failed 3 of 3, this script 2 of 3; passed in the last full run.
+- After that run only a comment in the script and that one test changed.
