@@ -94,3 +94,17 @@ How many more in 100 went over a line of our own than the estimate said (minus: 
 | NFL passing + rushing yards | 608 | 11.6 → 8.0 | 98 | 9.9 → 6.1 |
 
 The projection is the same number before and after. The misses squared are a hair smaller or the same. Points + rebounds and points + assists were no better with it and keep the count's curve.
+
+## A player with 0 to 4 games of their own (begun for 1.93.0, not built into the script)
+
+`few_fetch.js`, `few_pack.js`, `few.js` (their heads say how). Games before Dec 24 2026 alone. The miss as a share of the league's usual for the position (100), over all stats of the sport that the usual exists for, on the newer games, looked at once:
+
+| one game seen / two / three | the few games alone | (S + 5U) / (n + 5), the rule in play | men of the position who play and did alike |
+|---|---|---|---|
+| NBA | 139 / 111 / 98 | 94 / 89 / 84 | 92 / 87 / 84 |
+| WNBA | 139 / 109 / 94 | 95 / 90 / 85 | 94 / 91 / 86 |
+| NHL | 198 / 152 / 133 | 99 / 97 / 97 | 98 / 95 / 95 |
+| NFL | 169 / 120 / 102 | 97 / 92 / 90 | 93 / 90 / 87 |
+| men's college | 116 / 95 / 102 | 94 / 90 / 91 | 85 / 83 / 87 |
+
+So the few games alone are the worst there is, and men who play alike are worth it in men's college alone, where the NBA's usual stands in for the league's own. On the older games a usual made of the college's own games, held the same way (E5), did as well as they did: 88 / 86 / 84 against their 88 / 88 / 87, and it needs no read. Still to run: E5, Ek and A2 on the newer games, once (`few.js HOLD ncaam`); every other column has been looked at there.
