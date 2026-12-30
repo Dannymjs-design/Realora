@@ -4336,7 +4336,7 @@
   const HOOPS_SEASON0_MIN = 3;
   /** (1.70.8) SCORING MODEL says "topped up with last season" only where last season's games are in the side's numbers (n > cur). */
   const HOOPS_TOPUP_SAID = true;
-  /** (The projection lab; the owner's yes, Dec 30 2026) The overtime points a game that are in the two sides' season averages already: what the model's own chance of overtime comes to on average (393 NBA games). They come out before that chance is added, or they counted twice. College and the WNBA: not measured, left. */
+  /** (The projection lab; the owner's yes, Dec 30 2026) The two sides' season averages hold their overtimes' points already (about 1.1 a game), and the model adds a chance of overtime on top: they counted twice. What comes out is what that chance adds on average (393 NBA games), so the total before the game is the averages' own. College and the WNBA: not measured, left. */
   const HOOPS_OTIN = { nba: 0.66 };
   function hoopsModel(d, sport) {
     const M = HOOPS_MODEL[sport], game = d.game;
