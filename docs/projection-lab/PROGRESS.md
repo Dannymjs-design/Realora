@@ -151,3 +151,12 @@ Minus is better than the rival. Men's college was no better than "what he has + 
 - Combos before a game graded in five sports: they come in MORE often than said (LEDGER). H11 (hockey points as goals + assists) better, but fails its marks.
 - H10 (close NBA finishes) waits on question 1.
 - Next: the combos of the main screen and Stat Explorer; parts and periods; the jump ledger; NBA after question 1.
+
+## Dec 30, evening: the first upgrade that passed
+- **In the script on the branch (1.90.0 + two changes; the version not raised yet)**: H5's sums repair, and H12/H13/H17: the chance for a side's points or goals, and for the total, in a quarter or half, made from scores instead of a bell curve. The NFL and soccer only; no projection moves. The breaker's verdict: NFL holds, soccer holds with limits (no gain shown for a 2nd half's total).
+  - NFL, parts under way, 224 games: log loss −4.4%, chances of 80 and up late in a part off by 7.5 points → 1.1. Soccer, 531 games: −1.7%, 3.1 → 1.0. Before the game: NFL −2.2% sides, −0.5% totals; soccer −1.7%, −0.7%.
+  - 79 games priced again with the final script: no projection and no chance differs from what was graded.
+  - It reaches the page's chance and arrow, and a saved line's Hold / Watch / Exit. By reading the code, no path to readings, the learner, grading or combos.
+- **Dropped**: hockey's parts, soccer's margins, NFL margins and winners of parts (H13); college passing by the quarter (H15).
+- **Not measured**: the first and last minutes of a part and overtime (left as they were), college football sides' parts, basketball sides' parts by the same eye.
+- **Next**: the whole suite on this script (`logs/unit-h17.txt`, `logs/browser-h17.txt`), then the main screen's own combo (hmCombo), the jump ledger, parts for college basketball.
