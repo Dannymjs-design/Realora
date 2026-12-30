@@ -65,3 +65,19 @@ The rival is "what they have + their season average × the time left" for points
 - Running: `est-chain2.sh` (season rows, after the main download), then `grade.sh` (each sport: the bench's proof, every game, the tables; tag `base1`). Both in the data folder; start again after a stop: `bash <data>/est-chain2.sh`, `bash <data>/grade.sh`. Logs: `logs/est.txt`, `logs/chk-<sport>.txt`, `logs/base1-<sport>-*.txt`.
 - Also missing from the bench, and repaired: who was ruled out. Basketball's kept boxes name them ("Out · …"; 254 of 329 such players play again in a later box, so the word is that night's), and the panel is told before a game. `--noout` prices without. Hockey's and football's boxes don't say: there the live panel knows more than the bench.
 - On 32 games (a hint only), before the game, ours against the season average: points 2.3% better with it, rebounds 4.0%, assists 2.3%. With the injured known, points stand 0.70 too high a player (0.28 without): TO LOOK INTO: do a side's expected minutes add up to more than the clock?
+
+## NBA baseline, 1.89.0, whole-game numbers (439 games to Dec 23; tag base1; the bench repaired and proved again on 6 games). REPLACES the 141-game table
+Average miss, ours against the best simple rival on the same moments [90% by game]:
+
+| | first third | middle | last third |
+|---|---|---|---|
+| Points (425 games) | 4.61, -0.5% [-0.7, -0.3] | 3.49, -2.4% [-3.1, -1.7] | 1.78, -8.6% [-9.8, -7.5] |
+| Rebounds | 1.92, -0.8% | 1.45, -3.3% | 0.72, -10.0% |
+| Assists | 1.52, -0.7% | 1.12, -2.7% | 0.56, -9.7% |
+| Team points (393) | 8.61, -0.5% | 6.83, -0.3% [-1.0, 0.5] | 4.11, -1.5% |
+| Total | 13.39, -0.1% | 10.46, -0.5% | 6.48, -1.4% |
+| Margin | 10.69, -1.2% | 8.47, -1.2% [-2.5, 0.1] | 4.88, -1.9% |
+
+- RETRACTED: "before the game our points are 1.6% worse than the season's average". It was the bench. Measured with the history in: points 2.0% better [1.1, 2.9], rebounds 2.7, assists 2.6, threes 1.6, shots 1.9 (425 games). Points still stand 0.44 too high.
+- Weak: team numbers hardly better than "score + our number before × time left"; players' chances late too sure (75 comes 71, 65 comes 61); players in overtime behind simple pace (18 games: few); points 0.30 and free throws tried 0.22 too low in the last third; a total jumps by about 23 as overtime begins (nothing before it says one is likely).
+- All consistency rules looked at held on 34.7 million numbers.
