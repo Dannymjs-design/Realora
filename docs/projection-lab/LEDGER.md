@@ -116,3 +116,8 @@ Totals only, no Real data. Hypothesis, metric and pass mark are written before t
 - Browser 73 of 73. Unit 513 of 516; the three that fail are untouched main's own (v174_sx_so, v1790_replay, v257_home_reads).
 - NFL (224 games), soccer (580) and hockey (273) priced again as tag m190, margins' chances now right way round. Sides' chances, last third, said → came: NFL 65→69, 75→78, 85→87, 96→96; soccer 65→64, 75→75, 85→85, 95→96; hockey 65→66, 75→77, 85→86, 96→97. Every consistency check holds in the three.
 - To look into: the NFL's margins stand 1.6 points to the home side too high in the first two thirds (224 games; not yet known whether that is more than chance). Soccer sides' goals in the last third 8.3% behind has + before × time left on the average miss, 2.0% ahead on the squared one: question 1 again.
+
+## Leans before the game, sides (Dec 30; said − came, 90% by game)
+- NFL home margin +1.47 [0.23, 2.85] on 224 games: 2.97 in the older half, −0.02 in the newer. Read as chance; nothing done.
+- NBA total +2.65 [1.22, 4.14] on 393 games, both halves alike. Two parts. (a) A side's season points already have overtime in them, and hoopsModel adds the chance of one again: 0.65 a game, a real double count. (b) The plain averages of the same sides stand 1.99 too high by themselves: not the formula. Taking (a) out would make the average miss at most 0.4% smaller: under the 1% bar. The same model speaks in the readings, whose numbers stay unless the owner says yes. Not done; question 3.
+- NBA home side: our margin has no home edge on average (−0.11), 0.97 came. The script says why (with it the points were worse, 1.70.8). Hockey and soccer: no lean.
