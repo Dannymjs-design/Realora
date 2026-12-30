@@ -175,7 +175,7 @@ function statsOf(fx) {
   if (sp === 'nba' || sp === 'nfl') { // Real's minute-by-minute score (scrub frames): x the share of regulation played
     const n = Math.round(f * S.parts * S.len), fr = []; let a = 0, h = 0;
     for (let m = 0; m <= n; m++) { const t = n ? m / n : 0; a = Math.round(sc.a * t); h = Math.round(sc.h * t + (m % 4 === 1 ? 1 : 0) * (t < 1 ? 1 : 0)); fr.push({ x: (m / (S.parts * S.len)).toFixed(3), awayScore: Math.min(a, sc.a), homeScore: Math.min(h, sc.h) }); }
-    out.stats.differential = { scrubFrames: fr };
+    out.stats.differential = { scrubFrames: fr, ...(fx.axis ? { momentumAxis: Array.from({ length: S.parts }, (_, q) => ({ period: String(q + 1), label: S.pname(q), timeMax: S.len, x: 100 * q / S.parts })) } : {}) }; // (axis, 1.89.0: as Real sends it, so the frames say when)
     if (sp === 'nba' && fx.phase === 'live') out.stats.activeRun = { away: 8, home: 2, timeElapsed: 142 };
   }
   if (sp === 'nhl') out.stats.momentum = { momentum: Array.from({ length: Math.round(f * 60) }, (_, m) => ({ x: m / 60, y: Math.sin(m / 6) * 0.5 })) };
