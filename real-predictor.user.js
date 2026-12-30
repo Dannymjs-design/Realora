@@ -56907,7 +56907,7 @@ Answer with the JSON object described by the response format.`;
       if (v === 'open') q.wq = !q.wq;
       else if (v === 'pick') { // (1.74.0, #31 / #33: on Without, whatever is known of him; a second beside the first, the newer pick in the second's place; one picked before, tapped: let go)
         const x = sxUi.tm[+d.i]; if (!x) return; const is = w => !!w && String(w.id) === String(x.id); q.pn = undefined;
-        if (is(q.wo)) { q.wo = q.wo2 || null; q.wo2 = null; } else if (is(q.wo2)) q.wo2 = null; else { q[q.wo ? 'wo2' : 'wo'] = { id: x.id, n: x.n || '', on: 'without' }; q.wq = false; }
+        if (is(q.wo)) { q.wo = q.wo2 || null; q.wo2 = null; } else if (is(q.wo2)) q.wo2 = null; else q[q.wo ? 'wo2' : 'wo'] = { id: x.id, n: x.n || '', on: 'without' }; q.wq = false; // (1.93.0: shut at a pick, one let go too)
       }
       else if (v === 'with' || v === 'without') { const k = d.i === '2' ? 'wo2' : 'wo'; if (q[k]) q[k] = { ...q[k], on: v }; }
       else { if (v !== 'x2') q.wo = q.wo2 || null; q.wo2 = null; q.wq = false; }
