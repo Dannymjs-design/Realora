@@ -26,3 +26,9 @@ Totals only, no Real data. Hypothesis, metric and pass mark are written before t
 - **Look**: fitted on the older two thirds of the games by date, judged on the newest third; log loss and Brier, each game once.
 - **Pass, first look**: log loss at least 1% smaller with the 90% interval clear of zero, Brier no worse, in a sport and third; elsewhere left alone. Then built and proved on games nobody has looked at.
 - **Result: FAILED as written.** Best: NHL last third 0.29% less log loss [-0.64, 0.06] (91 games); NBA at most 0.09% (147), NFL 0.16% (75). The chances are about as honest as one number can make them. Not built.
+
+## H4. Men's college basketball: the blowout rule it never had (written Dec 29, before the test)
+- **Seen**: the rule that takes starters off in a one-sided last quarter runs only where a game has four periods; men's college has two halves, so it never runs. At three quarters of the way with 20 or more between them (last 60 games), 3.1 points a player expected to come, 2.0 came; under 20 apart 3.1 and 3.0. Men's college is level with the best simple rival in every third, where women's college is 16% better late.
+- **Idea**: the same rule, the same curve (RO_R, untouched), over the last ten minutes. Stat Explorer alone: the readings' numbers must not move (the same function serves them), so it is asked for by a mark only Stat Explorer sets.
+- **Judged**: real code, frozen 1.89.0 against the candidate, every graded men's game (295), each game once; nothing in it is fitted. The newest third is shown apart.
+- **Pass**: points, rebounds, assists and the other player stats together at least 1% less average miss in the last third, 90% interval clear of zero; no third and no stat clearly worse; at least 1% better than the best simple rival late; the checks hold. Then a rule for last season's shut games ("player props in play: clean"), run once.
