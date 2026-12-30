@@ -657,7 +657,7 @@ async function edgScenario(B, device) {
     await tab(S, 'props'); await H.sleep(500); for (const re of ['Assists', 'Points']) { if (!(await star(re))) console.log(`   (the ★ lines: no ${re} card)`); await H.sleep(500); }
     await tab(S, 'team'); await H.sleep(500); if (!(await star('Quarter|Half|half'))) console.log('   (the ★ lines: no line of a part of the game)'); await H.sleep(500);
     await H.until(async () => !!(S.edgeSent && S.edgeSent.games.length && S.edgeSent.games[0].lines.length > 2), 12000); await H.sleep(1200); await tab(S, 'team'); await capture(S, 'edge-stars', { scroll: /Your bets on this game/ });
-    if (wanted('edge-settings', device)) { await H.click(S.page, '[data-act="settings"]'); await H.sleep(500); await capture(S, 'edge-settings', { scroll: /Send my ★ lines to Edge/ }); }
+    if (wanted('edge-settings', device)) { await H.click(S.page, '[data-act="settings"]'); await H.sleep(500); S.edgeApp = 'edge'; await H.click(S.page, '[data-act="edgeTest"]'); await H.sleep(700); /* (1.93.0: the test went out with Edge's picture) */ await capture(S, 'edge-settings', { scroll: /Send my ★ lines and the lines I save/ }); }
   } finally { await S.close(); }
 }
 /** (1.81.0) The schedule: a guard of tonight's NBA game with the search's words, his side's total, an NHL side with the widest letters for keys. */
