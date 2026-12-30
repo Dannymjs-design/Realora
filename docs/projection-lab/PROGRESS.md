@@ -137,3 +137,8 @@ Minus is better than the rival. Men's college was no better than "what he has + 
 297 locked games. Late miss 2.7% smaller (7.4% on this season's games), big misses 0.2% smaller, six of seven marks held; the seventh, the honesty of late chances, came to 1.89 points off for the untouched build's 1.88. The rule said all seven.
 
 **Question 2 for the owner**: leave the men's college fix dropped, or give it one new test on men's games not yet played (a fresh rule, written before the first of them, with a margin for chance in the chances mark)? **Safe choice taken: dropped, nothing of it in the script.** Last season's games are spent for this question and will not be scored for it again.
+
+## Dec 30
+- Final test 1 failed by its own rule (LEDGER); the men's college curve is dropped. No accuracy upgrade has passed so far.
+- The sums repair (H5) is in the branch with its test; suites in LEDGER.
+- Next: main 1.90.0 joined in, suites again, the bench asked whether its numbers are the baseline's; then who finishes close NBA games.

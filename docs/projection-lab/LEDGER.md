@@ -87,3 +87,8 @@ Totals only, no Real data. Hypothesis, metric and pass mark are written before t
 - The gain is about a third of what this season's games said (2.7% for 7.4%): what the breaker warned of, or fewer routs in those months; not looked into.
 - **Spent**: "player props in play" for men's college, 2026-01-01..2026-04-10.
 - H5, the repair, stands apart from this: it is judged as a repair (a test that fails before, no harm).
+
+## H5 taken into the branch (Dec 30)
+- One line in sxNbRest. Cause, as put right by the breaker: a player not in the box yet has each number worked out apart, each with its own minutes, on either side of the 20-minute line. All are now made with the minutes his points were made with.
+- `tests/lab_sum_minutes_unit.js`: 19 checks, 3 wrong on untouched 1.89.0, none on the repaired script. Harm: none (0.00% on average and squared miss; NBA 439 games, men's and women's college 295 each). It is a repair of sums, not a gain in accuracy.
+- Suites on 1.89.0 + repair: browser 73 of 73; unit 510 of 514. The four that fail: v174_sx_so, v1790_replay, v257_home_reads (all three fail on untouched main too, Dec 29) and v130_review, which passed on untouched main on Dec 29 and on Dec 30 fails on it alone as well, three times of three, with the same words. So not the repair; it seems to hang on the date or the hour, cause not known.
