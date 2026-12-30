@@ -44,6 +44,7 @@ Totals only, no Real data. Hypothesis, metric and pass mark are written before t
 - **Repair**: always the minutes the points were made with, whatever is asked first.
 - **Pass** (a repair): the sums hold in men's and women's college; asked in another order the numbers are the same (a test that fails before and passes after); no basketball league's players clearly worse, last third or middle.
 - **Open, not counted against the script**: college football's rushing + receiving left a half out for 7 players in 264 games, each time as the rebuilt box went back (53 yards to 32). The rebuild is suspected; not proven.
+- **Result**: every sum holds, men's college with H4b (295 games; 509 broken before), women's college (295; 53 before) and the NBA (439). Players' average and squared miss unmoved in all three (0.00%). H4b with it still passes: 7.40% less late miss on the newest 98 games [6.00, 8.89]. **Harm and sums: PASS. Still owed**: the test that asks in another order (fails before, passes after), written when it goes into the script.
 
 ## H6. Women's college on the college blowout curve (written Dec 29, before its test)
 - **Seen**: women's college runs on the NBA's curve, which takes college regulars off too much. Oldest 196 games (to Dec 3), last ten minutes: regulars got 1.29 times what was expected 20 to 24 apart, 1.65 at 30 to 34, 2.17 at 40 to 44. Against no rule at all they kept 0.76 at 15 to 19, 0.70, 0.54, 0.47 at 30 to 34: men's college's curve (H4b: 0.86, 0.72, 0.58, 0.48) nearly to the digit, and it was made without a women's game.
