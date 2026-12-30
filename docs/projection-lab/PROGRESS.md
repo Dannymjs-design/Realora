@@ -130,3 +130,5 @@ Minus is better than the rival. Men's college was no better than "what he has + 
 
 **NFL passing yards, corrected**: "about 1 throw of it" was wrong. Oldest 149 games (116 with a passer of 120+ expected yards, to Nov 15): throws to come are right at every eighth of the game (21.6 expected, 21.9 came at a quarter). What runs low is the yards a throw: 7.2 said, 7.3 to 7.5 came. The shortfall is 4 to 9 yards and clear of zero only at a quarter of the way (9.0 ± 8.3) and in the last eighth (3.9 ± 3.5): two of eight looks, so it may be mostly chance. No change is proposed from it.
 **Bundle 1** (men's college blowout curve, the repair, college's bench) holds as one build; numbers and weak spots in LEDGER. The breaker is at work on it.
+
+**The breaker has reported on bundle 1**: the men's college curve stands, the repair stands (its cause was wrong), the bench rule is dropped, men's and women's. Put right: the main screen's live player rows move too, not Stat Explorer alone; and the newest men's games were not fully unseen. **Open before the shut games**: the cliff at 20 minutes (H8, being graded), and late chances (men's 75 came about 72, untouched 75).
