@@ -44,7 +44,7 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
   { const S = L0(['recTone', 'recSaid']);
     check('📈: a market that said 70% and came in 69% is green; one that said 70% and came in 60% is not', S.recTone({ w: 69, l: 31, s: 7000, sn: 100, sw: 69 }) === 'over' && S.recTone({ w: 60, l: 40, s: 7000, sn: 100, sw: 60 }) === 'under');
     check('…a record from before 1.58 (no confidences kept): green when it won more than it lost', S.recTone({ w: 11, l: 10 }) === 'over' && S.recTone({ w: 10, l: 11 }) === 'under' && S.recSaid({ w: 1, l: 1 }) === null);
-    check('no 52.4 left in the script', !/52\.4/.test(SRC));
+    check('no 52.4 left in the script', !/52\.4(?!, ncaaw: 49\.5)/.test(SRC) /* (1.93.0: a league's usual of one of its stats, no percentage) */);
   }
   { // old reviewed readings slimmed
     const gen = { team: Array.from({ length: 30 }, (_, i) => ({ market: 'Total', pick: 'Over ' + i, confidence: 60 })), props: Array.from({ length: 200 }, (_, i) => ({ player: 'P' + i, market: 'Points', line: '10.5', pick: 'over', confidence: 61, reason: 'From the projection' })) };
