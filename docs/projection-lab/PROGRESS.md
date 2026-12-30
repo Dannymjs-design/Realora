@@ -6,7 +6,7 @@ Branch `claude/projection-lab`. Nothing merges to main until the owner says "mer
 - Baseline: main 1.89.0, commit 11d4122, script md5 `15446311e8a8ab5d3d9f6e7e1f90617b` (0 CR characters, autocrlf false). A frozen copy: `realora-lab-data/frozen/main-1.89.0.user.js`.
 - PC: 20 logical cores, 48 GB RAM fitted (16+16+8+8), about 24 GB free at the start. Node 24.19.0.
 - Data folder (never in the repo): `C:\Users\danny\realora-lab-data`; logs in `logs`.
-- The Dec 28 recording: `C:\Users\danny\realora-swarm` is there but empty. Until there is another recording, the replay can't be held against what a live panel showed.
+- The Dec 28 recording is back; its rules are below.
 - puppeteer and playwright both start Chrome on this PC.
 
 ## Phase 0
@@ -27,3 +27,9 @@ node tools/replay/fetch.js days --to=2026-12-23 && node tools/replay/fetch.js al
 node tools/replay/split.js && node tools/replay/recon.js all all --pb --jobs=3
 node tools/replay/check_leak.js 40 && node tools/replay/check_pline.js
 ```
+
+## The Dec 28 recording (back on Dec 29)
+In `C:\Users\danny\realora-swarm`. The owner's rule: only to check that the grader says what the live panel showed, and to study jumps. Never tuned on, never uploaded, never deleted; nothing is written into its folder. Its games are in the shut window (from Dec 24), so they are not scored against finals either.
+
+## Questions for the owner
+None yet. (The safe choice taken is written beside each question when there is one.)
