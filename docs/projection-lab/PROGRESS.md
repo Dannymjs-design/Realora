@@ -33,3 +33,11 @@ In `C:\Users\danny\realora-swarm`. The owner's rule: only to check that the grad
 
 ## Questions for the owner
 None yet. (The safe choice taken is written beside each question when there is one.)
+
+## Phase 0, as measured (Dec 29)
+- **The bench on NBA** (`sxl_check.js nba --games=8 --from=2026-10-30`): the same build twice, 0 of 523,264 numbers differ; the final box filled with nonsense moves 0; a result let into the past, what is to come × 1.15, and a box five minutes old are each caught. Other sports wait on the download.
+- **Against the Dec 28 panel** (`sxl_rec.js <recording> nba --file=<1.86.0>`; the recording was made on 1.86.0): 144 looks at 4 games. Where both started from the same number before the game, 93.3% of 2,779 numbers agree to 2 in 100 (the middle one 0.3 in 100 off). Over all 59,724, with only the number before the game put right, 78.8%. The gap between those two is not explained yet: mostly players whose number before the game differs (the panel read the player's own page, the bench the season's rows).
+- 294 more looks are left out: the panel's counts equal none of the last six boxes. In the one game looked at closely the panel had stopped following the game (its clock stood still). Whether that explains all 294 is not checked.
+- Hockey and football are not compared yet (hockey's season rows aren't read; football's columns were only just named).
+- **Unit tests on untouched main**: still running. Failing alone as well so far: v174_sx_so_unit (12c), v1790_replay_unit (Windows won't make folder links), v257_home_reads_unit (4b). Browser tests on main: not started.
+- Next: `sxl.js price nba --tag=base --jobs=6`, then `sxl_score.js table|chance|moves|checks base nba`.
