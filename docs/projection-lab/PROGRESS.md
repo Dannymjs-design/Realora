@@ -58,3 +58,8 @@ The rival is "what they have + their season average × the time left" for points
 - Every consistency rule looked at (never under what they have, sums, halves, both sides = total) held on 9.9 million numbers.
 - A fault in the bench, repaired: two players written with another first name in ESPN had no minutes (15 games).
 - Unit tests on untouched main, finished: 510 of 513. v174_sx_so_unit passes with the clock on UTC (it fails in New York's time); v1790_replay_unit: Windows refuses folder links; v257_home_reads_unit: fails in both time zones, cause not known.
+
+## The bench had too little history (found Dec 29; the first NBA table above is superseded)
+- The live panel holds each player's log of this season AND the last; the bench held this season's alone. In early season the estimate leans on last season's games (about 6 games' worth), so "1.6% worse than the season average before the game" may be the bench's fault. It is NOT to be quoted until it is measured again.
+- Repaired in `sxl.js`: last season's rows go in as the player's own log, open days only (held.js: October to December 2025 for the NBA), so still less than the panel has. Names, sides and positions are now those known on the morning of the game (at most 0.15 on one game).
+- Running: `est-chain2.sh` (season rows, after the main download), then `grade.sh` (each sport: the bench's proof, every game, the tables; tag `base1`). Both in the data folder; start again after a stop: `bash <data>/est-chain2.sh`, `bash <data>/grade.sh`. Logs: `logs/est.txt`, `logs/chk-<sport>.txt`, `logs/base1-<sport>-*.txt`.
