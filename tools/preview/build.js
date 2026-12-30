@@ -303,6 +303,9 @@ V('sx-role-soccer', 'sxm', '🔍 (1.77.0) A midfielder who came into the eleven.
 V('sx-role-mlb', 'sxm', '🔍 (1.77.0) A batter moved up the order, his season on the chart.', true);
 V('sx-role-nfl', 'sxm', '🔍 (1.77.0) A tight end back after three games missed.', true);
 V('sx-role-tennis', 'sxm', '🔍 (1.77.0) A tennis player\'s changes of surface.', true);
+V('sx-when-change', 'scg', '(1.91.0) 🔍 "When it came in" with two games a scorer changed, in yellow: one taken back in play (Real\'s own plays), one after the final.', true);
+V('sx-when-change-under', 'scg', '(1.91.0) 🔍 The same for the Under: the two it won.', true);
+V('sx-when-change-bar', 'scg', '(1.91.0) 🔍 One of them tapped, and the short answer under the headline.', true);
 V('sx-clash-nba', 'sxm', '🔍 (1.77.0) The clash on an NBA side\'s page: where the next game\'s two sides meet at the ends of Real\'s season ranks.', true);
 V('sx-clash-nhl', 'sxm', '🔍 (1.77.0) The same for an NHL side: a power play and a penalty kill.', true);
 V('sx-clash-nfl', 'sxm', '🔍 (1.77.0) The same for an NFL side.', true);
@@ -991,6 +994,20 @@ async function sxpScenario(B, device, part) { // (part: the panel keeps twelve l
   return S;
 }
 
+/** (1.91.0) Counts a scorer changed, in "When it came in". */
+async function scgScenario(B, device) {
+  const T = FX.TEAMS, g = FX.makeGame({ sport: 'nba', id: 880431, away: T.nba[0], home: T.nba[1], T0, deep: true }), p = g.players.filter(x => x.teamId === g.a.id && x.position === 'F')[0], d = FX.deepDips(g, p), who = { k: 'p', sp: 'nba', id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: g.a.key, tid: String(g.a.id), at: Date.now() - 3600e3, l: { stat: 'reb', line: d.line, side: 'o' } };
+  const S = await H.session(B, { device, games: [g], store: { settings: { ...SETTINGS, auto: false }, 'hm:sc': d.store, sxRecent: [who], exSeen: { agree: Date.now() - 2 * 3600e3, sx: Date.now() - 2 * 3600e3 } } }), w = n => wanted(n, device);
+  const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || ''), steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 1500; }, ms, 300); }, go = async sel => { if (!(await H.click(S.page, sel))) console.log(`   (the changed counts: ${sel} not found)`); await H.sleep(250); await steady(); };
+  const top = async sel => { await H.inRoot(S.page, (r, sel) => { const b = r.querySelector('.body'), e = sel && r.querySelector(sel); b.scrollTop = e ? e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop - 60 : 0; }, sel || ''); await H.sleep(300); };
+  try {
+    await S.open(g, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S); await toSearch(S); await steady(); if (!(await H.clickText(S.page, '[data-act="sxPick"]', new RegExp(who.n)))) console.log('   (the changed counts: nobody to open)'); await H.sleep(300); await steady();
+    await go('[data-act="sxStat"][data-v="reb"]'); await H.inRoot(S.page, (r, v) => { const e = r.querySelector('.sxln input'); if (!e) return false; e.focus(); e.value = String(v); e.dispatchEvent(new Event('input', { bubbles: true, composed: true })); e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); e.blur(); return true; }, d.line); await H.sleep(600); await steady();
+    await H.until(() => H.inRoot(S.page, r => { const h = r.querySelector('.sxwh h3'); return !!h && !/reading/i.test(h.textContent); }), 40000); await steady(); if (await H.inRoot(S.page, r => { const e = r.querySelector('[data-act="sxWhF"][data-v="g"]'); return !!e && e.getAttribute('aria-expanded') !== 'true'; })) await go('[data-act="sxWhF"][data-v="g"]');
+    if (w('sx-when-change')) { await top('.sxwh'); await capture(S, 'sx-when-change', { wait: 700 }); } if (w('sx-when-change-under')) { await go('[data-act="sxSide"][data-v="u"]'); await top('.sxwh'); await capture(S, 'sx-when-change-under', { wait: 700 }); await go('[data-act="sxSide"][data-v="o"]'); }
+    if (w('sx-when-change-bar')) { await H.inRoot(S.page, (r, id) => { const b = [...r.querySelectorAll('[data-sxp="ch"] rect.hit')].find(x => x.dataset.g === String(id)); if (b) b.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); return !!b; }, d.gids[0]); await H.sleep(300); await steady(); await top('.sxan'); await capture(S, 'sx-when-change-bar', { wait: 700 }); }
+  } finally { await S.close(); }
+}
 /** (1.78.0) The owner's five: when a line came in, a part in front of the whole game, the bars under a mouse, the pictures. */
 async function sxaScenario(B, device) {
   const T = FX.TEAMS, mk = (sport, id) => FX.makeGame({ sport, id, away: T[sport][0], home: T[sport][1], T0, deep: true }), G = { nba: mk('nba', 880421), nhl: mk('nhl', 880422), soccer: mk('soccer', 880423), nfl: mk('nfl', 880424) }, at = Date.now() - 3600e3, X = FX.SOLO;
@@ -1449,6 +1466,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('sxq', device)) jobs.push([`the stat explorer's Pictures page (${device})`, () => sxqScenario(B, device)]); // (1.77.0)
     if (scenWanted('sxsum', device)) jobs.push([`the stat explorer's sums in their parts (${device})`, () => sxsumScenario(B, device)]); // (1.78.0)
     if (scenWanted('sxsup', device)) jobs.push([`the stat explorer's supporting stats (${device})`, () => sxsupScenario(B, device)]);
+    if (scenWanted('scg', device)) jobs.push([`the counts a scorer changed (${device})`, () => scgScenario(B, device)]); // (1.91.0)
     if (scenWanted('sxa', device)) jobs.push([`the stat explorer's moments, whole games, mouse and pictures (${device})`, () => sxaScenario(B, device)]); // (1.78.0)
     if (scenWanted('sxin', device)) jobs.push([`the stat explorer, tonight counted (${device})`, () => sxinScenario(B, device)]); // (1.89.0)
     if (scenWanted('sxproj', device)) jobs.push([`the stat explorer, tonight's one bar (${device})`, () => sxprojScenario(B, device)]); // (1.84.11)
