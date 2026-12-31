@@ -20,6 +20,12 @@ Branch `claude/projection-lab`. Nothing merges to main until the owner says "mer
 
 **Lanes finished:** NFL (85 techniques), college football (55), NHL (about 95). Their stacks are with a separate checker; nothing is confirmed.
 
+**Merging in sections (the owner, Dec 31: "lets merge in sections not all in one").** Each section is its own version, with the whole suite run on it, and waits for the owner's word before it goes to main:
+1. Visual fixes.
+2. Repairs: stats forgotten and read as 0, sums that don't add up, chances too sure of themselves.
+3. Every stat gets a number.
+4. Confirmed winners, a sport at a time.
+
 **Queue for the one who edits the script (after the visual fixes):**
 1. A column left out of the kept rows reads as 0: hockey giveaways sink from 0.85 with no games held to 0.27 after 20, and 0.83 to 0.88 come (`HM_DROP`, `HM_DROP_FB`, `SxVrRw`). Football's `yac` and soccer's `disp` are on the same lists: check them too.
 2. The blanks and the sums of `lab_every_number_unit.js`.
