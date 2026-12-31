@@ -1,0 +1,5 @@
+// curve_port.js <base> <out>: the men's college blowout curve (h9's own edits, nothing else of it) on another script
+const fs=require('fs');const [,,B,O]=process.argv;const h9=fs.readFileSync('C:/Users/danny/realora-lab-data/frozen/h9.user.js','utf8').split('\n'),h5=fs.readFileSync('C:/Users/danny/realora-lab-data/frozen/h5.user.js','utf8').split('\n');let s=fs.readFileSync(B,'utf8');
+const rep=(a,b)=>{const n=s.split(a).length-1;if(n!==1)throw new Error(n+' times: '+a.slice(0,90));s=s.replace(a,()=>b)};let k=0;
+for(let i=0;i<h5.length;i++)if(h5[i]!==h9[i]){if(/if \(F === 'hoops'\) \{ const all =/.test(h5[i])){rep("if (F === 'hoops') { const all =","if (F === 'hoops') { if (sp === 'ncaam') o.cq = 10; /* (men's college plays halves: a one-sided game's last ten minutes, as the others' 4th quarter; the page's alone, never a reading's) */ const all =")}else rep(h5[i],h9[i]);k++}
+if(h5.length!==h9.length||k!==5)throw new Error('lines '+k);fs.writeFileSync(O,s);console.log('ported',k,'lines, CR',(s.match(/\r/g)||[]).length,require('crypto').createHash('md5').update(s).digest('hex'));
