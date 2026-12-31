@@ -63626,6 +63626,48 @@ Answer with the JSON object described by the response format.`;
     const st = { ...b.st, playerBoxScores: [...byId.values()], gameBoxScore: gb != null ? gb : b.st.gameBoxScore, stats: sp != null ? { ...(b.st.stats || {}), ...sp } : b.st.stats };
     boxHeardTake(st, at, 'ws', { pl: rows.length > 0, gb: gb != null, rows: new Set(rows) }); lp.wsKey = cur.key; lp.wsAt = at; boxDraw(); return true;
   }
+  /* ---- 1.96.0 — counts as a play has them (the owner, Dec 31 2026: "Count a point or stat as soon as play-by-play has it, then let Real's box confirm it").
+   * Real's box trails its own plays: each play carries what everyone it names has now, his running line (`metadata[his id]`), under the very codes the box's columns have
+   * (`statValues[].type`; made and tried by SX_TLK's 19 to 22). One door for every source, plSee, and one answer, plOf: what a player has by the plays, and since when. Tab memory, six games, numbers under
+   * Real's ids: nothing stored, sent, learnt or graded. The box stays the one that settles: who lays a play's count over it says so, and lets it go when the box doesn't confirm it. */
+  const PL_GAMES = 6, PL_MAX = 1200, PL_SRC = { push: 'real', page: 'real', nhl: 'nhl', nbap: 'nbap' }, PL_USE = ['real', 'nhl']; // (whose plays are one list: Real's pushed ones and those its own page read are the same plays; the NBA's own play-by-play is compared and counted alone, never handed on)
+  const plG = new Map(); // `${game id}|${sport}` → { gid, sport, at, F: { family: { P: Map(play id → { t, u, at, dl, men }), M: the men worked out, null when a play moved } } }
+  const plNum = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  /** Counts that come from plays, for one game. `list`: [{ id, t (ms, when its source made the play), u? (ms, when it was last changed), dl: 1 when taken back, men: [{ pid (Real's player id), c: { type code: his count after this play } }] }]; the newest version of a play by its id wins.
+   *  `src`: 'push' (Real's GameUpdated), 'page' (an answer Real's own page took), 'nhl', 'nbap'. → how many plays were new or changed. */
+  function plSee(gid, sport, list, src, at = Date.now()) {
+    const fam = PL_SRC[src]; if (gid == null || !sport || !fam || !Array.isArray(list) || !list.length) return 0;
+    const k = `${gid}|${sport}`; let G = plG.get(k), n = 0; if (!G) G = { gid: String(gid), sport: String(sport), at: 0, F: {} };
+    const F = G.F[fam] ||= { P: new Map(), M: null };
+    for (const p of list) {
+      if (!p || p.id == null || !Array.isArray(p.men)) continue; const id = String(p.id), t = +p.t || 0, u = +p.u || 0, was = F.P.get(id); if (!(t > 0)) continue;
+      if (was && (u < was.u || (u === was.u && was.src === 'push' && src === 'page' && at - was.v < 3000))) continue; /* (an older version of it: an answer asked before the push that changed it) */
+      const men = p.dl ? [] : p.men.filter(m => m && m.pid != null && m.c && typeof m.c === 'object').map(m => { const c = {}; for (const x in m.c) { const v = plNum(m.c[x]); if (v != null && /^\d{1,4}$/.test(x)) c[x] = v; } return { pid: String(m.pid), c }; });
+      const e = { t, u, at: was ? was.at : at, v: at, dl: p.dl ? 1 : 0, src, men }; if (was && was.dl === e.dl && was.t === t && JSON.stringify(was.men) === JSON.stringify(men)) { was.u = u; was.src = src; continue; }
+      F.P.set(id, e); F.M = null; n++;
+    }
+    if (F.P.size > PL_MAX) { const L = [...F.P].sort((a, b) => a[1].t - b[1].t); for (const [id] of L.slice(0, F.P.size - PL_MAX)) F.P.delete(id); F.M = null; }
+    if (!F.P.size) return 0; G.at = at; plG.delete(k); plG.set(k, G);
+    if (plG.size > PL_GAMES) { let here = ''; try { here = `${cur.watch?.id ?? cur.gameId ?? ''}|${cur.watch?.sport ?? cur.sport ?? ''}`; } catch { /* none */ } while (plG.size > PL_GAMES) { const old = [...plG.keys()].find(x => x !== here && x !== k); if (old == null) break; plG.delete(old); } }
+    if (n) { try { plMark(G, fam, at); } catch { /* the 🔧 line's figures only */ } }
+    return n;
+  }
+  /** One family's men: each man's newest play tells what he has (a line is whole: what it leaves out is not claimed), and each count since the play it has stood at that number from. */
+  function plMen(F) {
+    if (F.M) return F.M; const M = new Map();
+    for (const p of [...F.P.entries()].filter(([, p]) => !p.dl).sort((a, b) => a[1].t - b[1].t || (+a[0] || 0) - (+b[0] || 0)).map(x => x[1])) for (const m of p.men) {
+      const was = M.get(m.pid), e = { c: m.c, t: {}, at: {} }; for (const x in m.c) { const same = was && was.c[x] === m.c[x]; e.t[x] = same ? was.t[x] : p.t; e.at[x] = same ? was.at[x] : p.at; } M.set(m.pid, e); }
+    return F.M = M;
+  }
+  /** What a player has by the plays → { c: { type code: count }, t: { type code: ms, when the play was made that count has stood since }, at: { type code: ms, when it was heard here }, src: { type code: 'real' | 'nhl' } } | null: no play names him. The further of two sources; never the NBA's own play-by-play. */
+  function plOf(gid, pid, sport = null) {
+    if (gid == null || pid == null) return null; const g = String(gid), id = String(pid); let G = sport ? plG.get(`${g}|${sport}`) : null; if (!sport) for (const x of plG.values()) if (x.gid === g) G = x; if (!G) return null;
+    let o = null; for (const f of PL_USE) { const F = G.F[f], m = F && plMen(F).get(id); if (!m) continue; o ||= { c: {}, t: {}, at: {}, src: {} }; for (const x in m.c) if (!(x in o.c) || m.c[x] > o.c[x]) { o.c[x] = m.c[x]; o.t[x] = m.t[x]; o.at[x] = m.at[x]; o.src[x] = f; } }
+    return o;
+  }
+  /** Something heard for the game on screen: what the box is still short of (the 🔧 line's figures — plLine). */
+  function plMark() { /* below, with the 🔧 lines */ }
+  /* ---- 1.96.0 — counts as a play has them (end) */
   /** The 🔧 report's line (counts only — never a frame's content, an address or an id). */
   function liveStReport() {
     const s = liveSt, rd = s.rd, nRd = Object.values(rd).reduce((a, b) => a + b, 0);
