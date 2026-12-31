@@ -63939,7 +63939,7 @@ Answer with the JSON object described by the response format.`;
     if (heard && st?.playerBoxScores) { try { stcSee(watch.sport, watch.id, st.playerBoxScores, { clk: stcClk(watch.sport, watch.id) }); } catch { /* only listening (1.91.0) */ } }
     if (st) rsReopen(); // (1.29 final review, round 3: within a take-back's minutes, the box that follows it reopens a prop the goal had settled)
     let moved = false;
-    if (st) { boxLast = { key, at: boxAt, st }; const sig = boxSigOf(st); moved = sig !== boxSigNow; boxSigNow = sig; if (moved) boxCntNow = boxCntOf(st); if (heard && (!heard.part || heard.part.gb)) boxHeard = { key, at: boxAt }; if (heard) boxHeardAny = { key, at: boxAt }; liveStTook(how); try { plBox(key, st, Date.now()); } catch { /* the 🔧 line's figures (1.96.0) */ } try { pvLanded(st, boxAt); } catch { /* at the next box */ } } // (1.70.12 (l): the box held, for Real's socket's updates to be added to; what it shows — boxDraw, the poll's levels)
+    if (st) { boxLast = { key, at: boxAt, st }; const sig = boxSigOf(st); moved = sig !== boxSigNow; boxSigNow = sig; if (moved) boxCntNow = boxCntOf(st); if (heard && (!heard.part || heard.part.gb)) boxHeard = { key, at: boxAt }; if (heard) boxHeardAny = { key, at: boxAt }; liveStTook(how); try { plBoxIn(key, st, Date.now()); } catch { /* the 🔧 line's figures (1.96.0) */ } try { pvLanded(st, boxAt); } catch { /* at the next box */ } } // (1.70.12 (l): the box held, for Real's socket's updates to be added to; what it shows — boxDraw, the poll's levels)
     return { at: st ? boxAt : 0, moved, sc: st ? pushBoxSc(st) : null };
   }
   /* 1.29 — the box after a pushed score. Real's live store shows a goal the moment it is scored, but the lines that read the box (the
@@ -64379,7 +64379,7 @@ Answer with the JSON object described by the response format.`;
     const M = plMen(G.F[fam]); for (const r of cur.liveBox) { const pid = String((r && r.playerId) ?? ''), m = M.get(pid); if (!m) continue; for (const c of r.statValues || []) { const x = String(c && c.type), n = m.c[x], has = plNum(c && c.value); if (n == null || has == null || m.at[x] !== at) continue; const k = `${fam}|${pid}|${x}`, q = S.wait.get(k); if (n > has) { if (!q || q.n < n) S.wait.set(k, { n, at }); } else if (n === has && n > 0 && at - m.t[x] < 120000) S.box1++; } }
   }
   /** A box landed: the counts it was waited for, the ones a play gave and took back, the ones it never had in three minutes; and the score it is of. */
-  function plBox(key, st, now) {
+  function plBoxIn(key, st, now) {
     const S = plTly; if (S.wk === key && S.wait.size) { const G = cur.watch && plG.get(`${cur.watch.id}|${cur.watch.sport}`), by = new Map((st.playerBoxScores || []).map(r => [String((r && r.playerId) ?? ''), r]));
       for (const [k, q] of S.wait) { const [fam, pid, x] = k.split('|'), r = by.get(pid), c = r && (r.statValues || []).find(v => v && String(v.type) === x), has = plNum(c && c.value), m = G && G.F[fam] && plMen(G.F[fam]).get(pid); if (has != null && has >= q.n) { plKeep(S.lead[fam], Math.max(0, (now - q.at) / 1000)); S.wait.delete(k); } else if (!m || !(m.c[x] >= q.n)) { S.undone++; S.wait.delete(k); } else if (now - q.at > 180000) { S.never++; S.wait.delete(k); } } }
     const sc = S.sc.length ? pushBoxSc(st) : null; if (sc) S.sc = S.sc.filter(q => { if (q.key !== key || now - q.at > 180000) return false; if (sc[0] >= q.a && sc[1] >= q.h) { plKeep(S.score, Math.max(0, (now - q.at) / 1000)); return false; } return true; });
