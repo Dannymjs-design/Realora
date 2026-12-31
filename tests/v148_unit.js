@@ -296,12 +296,15 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
     const tk = () => { const g = B.cur.game; B.cur.game = { ...g, timeRemainingSeconds: (+g.timeRemainingSeconds + 59) % 60 }; };
     const n1 = (tk(), await step(0)), n2 = (tk(), await step(2000)), n3 = (tk(), await step(2500)), n4 = (tk(), await step(1000));
     check('in play (the 2nd quarter), the panel open: Real\'s box is read once its last read is 4 s old (1.70.12 (l); 20 s in 1.48) — then every 4 s, never sooner', n1 === 1 && n2 === 1 && n3 === 2 && n4 === 2, [n1, n2, n3, n4]);
+    // (Moved: the owner, Dec 31 2026: "Then find and fix other slow spots". A break has two box reads of its own, 3 s and 15 s after it was first seen, then none; tennis a box every 12 s, where only the live check's 36 s had it)
+    const brk = async (what, sport, g) => { put(sport, g); const a = reads.length; await step(0); for (let i = 0; i < 6; i++) await step(5000); const b = reads.length; await step(30000); await step(30000); return b - a === 2 && reads.length === b ? '' : [what, b - a, reads.length - b]; };
+    const br = [await brk('halftime', 'nba', G('nba', { period: 2, periodName: 'Halftime', timeRemainingMinutes: 0, timeRemainingSeconds: 0 })), await brk('End 3rd', 'nba', G('nba', { period: 3, periodName: 'End 3rd', timeRemainingMinutes: 0, timeRemainingSeconds: 0 })), await brk('soccer at half time', 'soccer', G('soccer', { period: 1, periodName: 'Half Time' })), await brk('between innings', 'mlb', G('mlb', { period: 5, periodName: 'Mid 5th' }))].filter(Boolean);
+    check('a break (halftime, "End 3rd", soccer\'s half time, between innings): two reads of the box in its first half minute, then none', !br.length, br);
+    { put('tennis', G('tennis', { period: 1, periodName: 'Set 1' })); const a = reads.length; await step(0); for (let i = 0; i < 12; i++) await step(3100); check('tennis in play: a box every 12 s', reads.length - a >= 3 && reads.length - a <= 4, reads.length - a); }
     let n = 0; const none = async (what, sport, g, o) => { put(sport, g, o); const a = reads.length; await step(30000); await step(30000); if (reads.length !== a) n++; return reads.length === a ? '' : what; };
-    const off = [await none('a break (halftime)', 'nba', G('nba', { period: 2, periodName: 'Halftime', timeRemainingMinutes: 0, timeRemainingSeconds: 0 })), await none('End 3rd', 'nba', G('nba', { period: 3, periodName: 'End 3rd', timeRemainingMinutes: 0, timeRemainingSeconds: 0 })),
-      await none('0:00', 'nba', G('nba', { period: 3, periodName: '3rd', timeRemainingMinutes: 0, timeRemainingSeconds: 0 })), await none('soccer at half time', 'soccer', G('soccer', { period: 1, periodName: 'Half Time' })),
-      await none('baseball between innings', 'mlb', G('mlb', { period: 5, periodName: 'Mid 5th' })), await none('the panel folded', 'nba', G('nba', { period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 10 }), { open: false }),
-      await none('tennis', 'tennis', G('tennis', { period: 1, periodName: 'Set 1' }))].filter(Boolean);
-    check('…never in a break (halftime, "End 3rd", 0:00, soccer\'s half time, between innings), with the panel folded, nor for one-on-one sports', !off.length, off);
+    const off = [await none('the panel folded', 'nba', G('nba', { period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 10 }), { open: false }),
+      await none('a fight', 'ufc', G('ufc', { period: 1, periodName: 'Round 1' })), await none('golf', 'golf', G('golf', { period: 1, periodName: 'Round 1' }))].filter(Boolean);
+    check('…never with the panel folded, nor for a fight or golf', !off.length, off);
     { // (1.70.12 (l): while a reading of the game is being gathered — none in 1.48 to 1.70.10, every 12 s now: LIVE_BUSY_MS)
       put('nba', G('nba', { period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 10 }), { phase: 'busy' }); const b0 = reads.length;
       const b1 = (await step(30000), reads.length), b2 = (await step(6000), reads.length), b3 = (await step(6500), reads.length);
@@ -311,8 +314,9 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
     put('mlb', G('mlb', { period: 5, periodName: 'Top 5th' })); const s2 = reads.length; await step(30000);
     check('…soccer\'s 2nd half and the top of an inning are play: read', reads.length === s2 + 1 && s2 === s1 + 1, [s1, s2, reads.length]);
     fail = true; put('nba', G('nba', { period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 10 })); const f0 = reads.length; await step(30000); const f1 = reads.length; fail = false;
-    await step(21000); await step(21000); const f2 = reads.length; await step(25000); const f3 = reads.length;
-    check('…Real not answering rests it a minute', f1 > f0 && f2 === f1 && f3 === f2 + 1, [f0, f1, f2, f3]);
+    // (Moved: the owner, Dec 31 2026: "Then find and fix other slow spots". One read Real didn't answer rests it 5 s, a second 20, only the third the minute)
+    await step(3000); const f2 = reads.length; await step(2500); const f3 = reads.length; fail = true; const F = []; for (let i = 0; i < 30; i++) { const a = reads.length; await step(5000); if (reads.length > a) F.push(i * 5); } fail = false;
+    check('…Real not answering rests it 5 s; again and again: 5 (the poll at rest: its own 12), then 20, then a minute each', f1 > f0 && f2 === f1 && f3 === f2 + 1 && F.length >= 4 && F[1] - F[0] <= 15 && F[2] - F[1] === 20 && F[3] - F[2] === 60, [f0, f1, f2, f3, F]);
     check('…GET only, /stats only', methods.every(m => m === 'GET') && reads.every(x => /\/stats$/.test(x)), [...new Set(methods)]);
     Date.now = realNow;
   }
