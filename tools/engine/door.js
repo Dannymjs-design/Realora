@@ -24,7 +24,7 @@ const fs = require('fs'), crypto = require('crypto');
 
 /** Every name of the script this door loads. tests/v303_engine_door_unit.js holds each against the script: a rename fails there. */
 const NAMES = ['HM', 'view', 'wrappedFetch', 'hmPump', 'hmOpen', 'hmReset', 'sxBlank', 'hmGames', 'hmNow', 'hmGame', 'hmSel', 'hmSide', 'hmB', 'hmLiveBox', 'hmLiveLand', 'hmHear', 'hmListPath', 'hmDay',
-  'sxEst', 'sxPathLog', 'sxLogParse', 'sxValP', 'sxPut', 'sxRmOf', 'sxStatBy', 'pnLab', 'hmValsA'];
+  'sxEst', 'sxPathLog', 'sxLogParse', 'sxValP', 'sxPut', 'sxRmOf', 'sxStatBy', 'hmValsA'];
 /** Loaded only where the script has them (the door runs on a script from before them too). plSt: "Is he playing?", one answer for every sport. */
 const MAYBE = ['plSt'];
 const RJ = (status, body) => ({ status, ok: status >= 200 && status < 300, headers: { get: k => (k === 'content-type' ? 'application/json' : null) }, json: async () => body || {} });
@@ -108,12 +108,14 @@ async function engine(o = {}) {
   }
 
   /** A paid reading's player projections, handed in (Edge has them from the panel: the bridge's `players`): kept as the script keeps a saved reading, so the script itself takes them as it takes a saved reading's (sxNbRaw's order of sources: before the start the reading's number, in play what he has and the reading's share still to come). No formula here.
-   *  players: [[full name, 'a' | 'h', { stat key: number }], …]; none: the reading is taken away. Whole-game numbers of one column alone (a sum is made of its parts by the script). → how many players were kept. */
-  function reading({ league: sp, gameId, at, players }) {
+   *  players: [[full name, 'a' | 'h', { stat key: number }], …], each number kept as the reading's own row of that stat (tries and made / tried with them; a sum is made of its parts by the script). score: [away, home], the reading's projected score: the game's total, spread and team totals are then the reading's too.
+   *  Neither: the reading is taken away. → how many players were kept. (The bridge's builder wrote and tested this version: scratchpad/bridge/DOOR-NEEDS.md.) */
+  function reading({ league: sp, gameId, at, players, score }) {
     if (!leagues.includes(sp) || gameId == null) return 0; const key = `pred:${sp}:${gameId}`, ix = copy(store.get('gamesIdx')) || { v: 1, g: {} }, k = `${sp}:${gameId}`; if (!ix.g) ix.g = {};
-    const P = []; for (const x of Array.isArray(players) ? players.slice(0, 60) : []) { const name = x && String(x[0] || '').trim(), st = {}; if (!name || !x[2] || typeof x[2] !== 'object') continue; for (const [sk, v] of Object.entries(x[2])) { if (!num(v) || v < 0) continue; let col = null; try { const Sx = S.sxStatBy(sp, 'p', null, sk, ''); col = Sx && Sx.key === sk && Sx.kind === 'n' ? S.pnLab(Sx.label) : null; } catch { col = null; } if (col && !/[#/]/.test(col)) st[col] = v; } if (Object.keys(st).length) P.push({ player: name, stats: st }); }
-    if (!P.length) { store.delete(key); delete ix.g[k]; store.set('gamesIdx', ix); S.HM.mv++; return 0; }
-    const t = num(at) && at > 0 ? at : Date.now(); store.set(key, { at: t, sport: sp, kind: 'pre', v: 'door', pred: { player_projections: P, player_props: [] } }); ix.g[k] = { ...(ix.g[k] || {}), at: t }; store.set('gamesIdx', ix); S.HM.mv++; return P.length;
+    const P = new Set(), rows = []; for (const x of Array.isArray(players) ? players.slice(0, 60) : []) { const name = x && String(x[0] || '').trim(); if (!name || !x[2] || typeof x[2] !== 'object') continue; for (const [sk, v] of Object.entries(x[2])) { if (!num(v) || v < 0) continue; let Sx = null; try { Sx = S.sxStatBy(sp, 'p', null, sk, ''); } catch { Sx = null; } if (Sx && Sx.key === sk && Sx.kind === 'n') { rows.push({ player: name, market: Sx.label, pick: 'over', line: '', projection: v }); P.add(name); } } }
+    const pp = Array.isArray(score) && score.length === 2 && score.every(num) ? score.slice() : null;
+    if (!P.size && !pp) { store.delete(key); delete ix.g[k]; store.set('gamesIdx', ix); S.HM.mv++; return 0; }
+    const t = num(at) && at > 0 ? at : Date.now(); store.set(key, { at: t, sport: sp, kind: 'pre', v: 'door', pred: { player_projections: [], player_props: rows, ...(pp ? { projected_points: { away: pp[0], home: pp[1] } } : {}) } }); const { pp: _was, ...e } = ix.g[k] || {}; ix.g[k] = { ...e, at: t, ...(pp ? { pp } : {}) }; store.set('gamesIdx', ix); S.HM.mv++; return P.size;
   }
   /** Is he playing? The script's own one answer (plSt), where the script has it → the seams' Status; a script from before it: null. */
   function status(sp, gameId, who) {
