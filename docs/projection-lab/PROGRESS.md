@@ -2,6 +2,24 @@
 
 Branch `claude/projection-lab`. Nothing merges to main until the owner says "merge".
 
+## The bigger lab (from December 31, 2026)
+
+**Starting point:** 1.95.0, joined into this branch. Base numbers: tag F195.
+
+**Built:** a table of moments and a fast judge (`tools/lab/`), agreeing with `sxl_cmp.js` on H18b and H20. The judge and the split were frozen before the first idea (24bebe6). It turned down five planted fakes, named the one that looked ahead, and passed a planted truth.
+- The judge was opened once afterwards (2f43dfa): an idea about the number before a game was judged on 0 games. Only that path changed; two planted ideas gave the same verdicts to the digit before and after.
+- Search = this season to Dec 23. Confirm = Oct to Dec 2025 (`WORK/w25`), only the lead opens it. Final = held.js. Women's college has no confirm games.
+
+**BALLDONTLIE:** being saved outside the repository since Dec 31, 4 requests a minute a league, until Jan 7. Of a day's injury lists only the first is kept (about 7 pm in New York): someone ruled out later that evening isn't in it.
+
+**Every stat gets a number:** `tests/lab_every_number_unit.js` walks 17 sports and FAILS today: about 9,500 blanks of 77,783. Nearly 7,950 are the first, middle and last minutes of a game; about 1,040 are esports players with little history. Sums that don't add up: 782 parts against the whole, 53 in overtime, 57 others. Repairs wait for the visual fixes (one editor at a time).
+
+**Visual:** 23 findings from using the panel, being fixed one by one. In-play findings come from made-up games; the light theme hasn't been looked at.
+
+**Hunting:** NBA (three lanes), NFL, NHL, soccer, college football, WNBA and MLB. Next: men's and women's college basketball; esports, fights, golf and tennis once their data is complete. A pass on the search is leave to be confirmed, nothing more.
+
+**For the owner to know:** the BALLDONTLIE check notes named in the request aren't in `docs/`; HISTORY's 1.95.0 block was used.
+
 ## The bench
 - Baseline: main 1.89.0, commit 11d4122, script md5 `15446311e8a8ab5d3d9f6e7e1f90617b` (0 CR characters, autocrlf false). A frozen copy: `realora-lab-data/frozen/main-1.89.0.user.js`.
 - PC: 20 logical cores, 48 GB RAM fitted (16+16+8+8), about 24 GB free at the start. Node 24.19.0.
