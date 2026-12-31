@@ -33,6 +33,7 @@
  "spent": [
   {"games": "every game before Dec 20 2026 of this season, all sports", "why": "tuning since 1.70.13's rule: the first backfill's newest 30 % was scored for 1.70.5, 1.70.8 and three times for 1.70.12, then looked at for 1.84.19 to .37"},
   {"games": "Dec 20 - Dec 23 2026, all sports", "why": "scored once on Dec 24 for 1.79.0"},
+  {"games": "NBA Jan 1 - Feb 28 2026, player props in play, for ideas about a player's own minutes pattern", "why": "scored once on Dec 31 2026 for H24 (docs/projection-lab/LEDGER.md), outside the script, from ESPN's public summaries; Mar 1 - Apr 12 2026 not fetched, still clean"},
   {"games": "the explorer's estimate: NBA after Dec 11, WNBA after Aug 18, soccer Dec 4-5, NFL Dec 13 2026", "why": "its newest part, scored for 1.83.4, 1.84.8, .28, .32 and .38"}
  ],
  "sports": {
