@@ -282,3 +282,8 @@ The script's own late chance of overtime, times an overtime's points, in the liv
 - **Not the way**: less of every link (κ) spoils the ordinary pairs, which are right; less for suggested combos only gives two chances for the same legs.
 - **The way**: the strong end of a player with their own side's score, by sport, NBA left alone. Fitted on the older 70% alone. The newer 30% has been looked at in the table above, so it can find a bad build and is weak proof; said so wherever its result is given. The waiting rule 4a compares today's links with older ones on games from Jan 5: it is not touched, and its games are not used.
 - **Claude is told none of these numbers.**
+
+## The release, 1.94.0 (Dec 30, evening; the owner: improvements only, the rest left behind)
+- In: H18 and H18b (minutes to the second), H12/H13/H17 (parts' points, NFL and soccer), H5 (sums).
+- **H21 is out again**: better before the game, clearly worse late. What Claude is told is main's to the byte. Its script is frozen/k193.user.js. H22's rule stands, on main's totals.
+- To be merged once the swarm and the whole suite have run on it.

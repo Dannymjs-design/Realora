@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.93.0
+// @version      1.94.0
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @icon         data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAkFBMVEUkU8dRi/MnWcYpWsdPi/FZmv4jUbkgTr1NivBMiO3+/v4mV8RVlPkxZtE6cttCfOQAAAAdTLq82f8gUL4+d+BVhN4gT73I2PVXmPxDbs1WlftVlvtrmuvk6vgcSrkkVcIpXMlVk/mnx/kbSbYcS7pPjPJNivFSl/nS4focS7geTrwdTLsbSrkiS7kjU74gUb6POtQUAAAAMHRSTlMeKUiQVM8WaJj+//7+////AP7//v////+3/0ho//+yrMwv/xJhrcgR/y1DnM8PL2jUlZ8iAAABhklEQVR42u2X626CQBBGx1tb5GprCwKiCN6tvv/bFQR2R+m67o4/GtOzMfKFmROWEMKAx1lHwcCSMgiiNWoCdhQG1t0EYUuQKrSfFemlILSUCbEgsjSIuECrvzaA3vXzXRSC1NImPQtW+oKgFHQMAp1CsKQIlh6sDRId6ItPxv7wjB+La/pwYwebYc1GXPMGK/HJIUNcswKDJjD+BSoCq3kqrgSua7iCHxeUmT0V/kVdIRCCBK3EeA7BuD4s/g12p8ssEVR9MMb47E6Xibe0EwOcMVqoSJLYAgfDi2SJ8dcEGtAFdo2j9jp3mr5GEL8rEl8JFqqCxaMF5C3Y9qcStt0SaPJgAX9cZempBKaNFiqSJLbAxPAiWWLAnCaY0wU9HPlrXZYaetDFcTKtaqYTWWrowrdJAsCbUfpnxbcyUATH8nN/RrmAUkC4C1CNPEfzQw9ohq6TXv+Jj32vo9GX8srx4LkbKbO7HH1f9mrt+6w1fG+T+9uT7S/Tu+dleXKQNx+SPENNPw+k0QUjIMXBAAAAAElFTkSuQmCC
 // @homepageURL  https://github.com/Dannymjs-design/Realora
@@ -4336,8 +4336,6 @@
   const HOOPS_SEASON0_MIN = 3;
   /** (1.70.8) SCORING MODEL says "topped up with last season" only where last season's games are in the side's numbers (n > cur). */
   const HOOPS_TOPUP_SAID = true;
-  /** (The projection lab; the owner's yes, Dec 30 2026) The two sides' season averages hold their overtimes' points already (about 1.1 a game), and the model adds a chance of overtime on top: they counted twice. What comes out is what that chance adds on average (393 NBA games), so the total before the game is the averages' own. College and the WNBA: not measured, left. */
-  const HOOPS_OTIN = { nba: 0.66 };
   function hoopsModel(d, sport) {
     const M = HOOPS_MODEL[sport], game = d.game;
     if (!M || !d.flow?.sched) return null;
@@ -4356,7 +4354,7 @@
     if (!sa || !sh) return null;
     const HP = HOOPS_PRE[sport], nMin = Math.min(sa.cur, sh.cur), mS = HP ? HP.bM * (HP.kM ? nMin / (nMin + HP.kM) : 1) : 1; // (1.70.5 hoops: the margin's scale on the two sides' net ratings, shrunk while they have few games this season — HOOPS_PRE)
     let tD = null; try { tD = hoopsTierDiff(sport, [sa, sh], [game.awayTeam, game.homeTeam].map(t => (t && typeof t.conference === 'string' ? t.conference : null))); } catch { tD = null; } // (college: the two ratings' whole difference where Real names a conference — HOOPS_TIER)
-    const oi = (HOOPS_OTIN[sport] || 0) / 2, eA = (sa.f + sh.ag) / 2 - oi, eH = (sh.f + sa.ag) / 2 - oi, T = eA + eH, msd = MARGIN_SD[sport], m0 = (tD != null ? tD : (eH - eA) * mS) + (HP && HP.home != null ? HP.home : M.home);
+    const eA = (sa.f + sh.ag) / 2, eH = (sh.f + sa.ag) / 2, T = eA + eH, msd = MARGIN_SD[sport], m0 = (tD != null ? tD : (eH - eA) * mS) + (HP && HP.home != null ? HP.home : M.home);
     const pts = tD != null || !!(HP && HP.pts), expA = pts ? (T - m0) / 2 : eA, expH = pts ? (T + m0) / 2 : eH; // (the points carry the margin: hoopsPts; the total T as before)
     const out = { sides: [sa, sh], reg: M.reg, pre: { a: expA, h: expH, T, otPts: levelOdds(m0, msd) * M.ot, margin: m0, sd: learnedSd(sport, 'tot', 1) } };
     if (tD != null) out.pre.tier = true; // (hoopsPts reads it)

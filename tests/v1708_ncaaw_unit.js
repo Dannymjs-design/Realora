@@ -13,7 +13,6 @@
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
-require('./_script').always.noOti = 1; // (the NBA's overtime counted once in its totals is tests/lab_ot_once_unit.js's; the NBA is a guard here)
 const { load: load0, check, done } = require('./_script');
 const { gitShow, noHistory } = require('./_git');
 const FILE = process.env.RP_FILE || undefined;
