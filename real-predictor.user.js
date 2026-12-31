@@ -454,7 +454,7 @@
     const out = [`REALORA PROBLEM REPORT · v${VER} · ${fresh.length ? `new since ${diag.lastCopy ? 'the last copy (' + new Date(diag.lastCopy).toLocaleString() + ')' : new Date(diag.since).toLocaleString()}` : 'nothing new since the last copy — this is everything again'} · ${items.length} kinds`,
       `Browser: ${navigator.userAgent.replace(/\s*\([^)]*KHTML[^)]*\)/, '').slice(0, 140)} · settings: ${modelNow()}, auto ${settings.auto}, bar ${settings.minConf}%, learn ${settings.learn}, budget $${settings.dailyBudget}, together ${settings.together}, learnAuto ${settings.learnAuto}, learnPerDay ${settings.learnPerDay}, deep ${settings.deep !== false}, saver ${settings.saver !== false}`,
       ...((t => (t ? [`Where the money went (1.64): ${t}`] : []))(spendKindTxt())), ...((t => (t ? [t] : []))(hplReport())), // (dollars by kind of reading only — never a key, a reading or a pick)
-      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS OR KALSHI\'S LIVE GAME DATA'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return awakeReport(); } catch { return []; } })(), ...(() => { try { return extReport(); } catch { return []; } })(), ...(() => { try { return kalshiReport(); } catch { return []; } })(), ...(() => { try { const t = stopReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = clkWaitReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = csReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = liveStReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = edgeLinesReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = kptReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = steReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = bdReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = sbyReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = dnReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = sxInReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = sxqReport(); return t ? [t] : []; } catch { return []; } })(), ...((p => (netKindLine(p.by) ? [`Real's reads by kind since ${new Date(p.since).toLocaleString()} (1.66.1 — the path's words only, no id): ${netKindLine(p.by)} (this page since it opened: ${netKindLine(net.sessionP) || 'none yet'})`] : []))(netpAll())), ...((t => (t ? [t] : []))(modelReport())), '']; // (1.80.0: which models — last of the head, the lines above it where they were)
+      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS OR KALSHI\'S LIVE GAME DATA'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return awakeReport(); } catch { return []; } })(), ...(() => { try { return extReport(); } catch { return []; } })(), ...(() => { try { return kalshiReport(); } catch { return []; } })(), ...(() => { try { const t = stopReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = clkWaitReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = csReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = liveStReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = edgeLinesReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = kptReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = steReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = parReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = bdReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = sbyReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = dnReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = sxInReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = sxqReport(); return t ? [t] : []; } catch { return []; } })(), ...((p => (netKindLine(p.by) ? [`Real's reads by kind since ${new Date(p.since).toLocaleString()} (1.66.1 — the path's words only, no id): ${netKindLine(p.by)} (this page since it opened: ${netKindLine(net.sessionP) || 'none yet'})`] : []))(netpAll())), ...((t => (t ? [t] : []))(modelReport())), '']; // (1.80.0: which models — last of the head, the lines above it where they were)
     try { // 1.22: what the reviews of missed picks asked for, per sport — readings to build or take deeper
       const learned = (GM_listValues() || []).filter(k => /^learn:/.test(k)).map(k => [k.slice(6), fixTop(getLearn(k.slice(6)), 8)]).filter(([, fx]) => fx);
       if (learned.length) out.push('READINGS THE MISSES ASKED FOR (from the reviews of missed picks, per sport)', ...learned.flatMap(([sp, fx]) => [
@@ -15296,6 +15296,21 @@ Answer with the JSON object described by the response format.`;
     const pc = x => Math.round((1000 * x) / t) / 10;
     return { away: pc(aw), draw: pc(dr), home: pc(hw) };
   }
+  /* 1.96.0 — a paid reading's player projections go with its summary (the owner, Dec 31 2026: "Approved, all 7", the last of them "Games with a paid reading: Realora sends Edge that reading's player projections, so the alert and the panel show the same number"). His Edge makes the numbers of its alerts with this very script; of a game he bought a
+   * reading of, the panel's number for a player is the reading's, which Edge could not have. What goes: the full name, the side, and the whole-game numbers the Projections tab shows, by the explorer's own stat keys — EDGE_PL players at most, EDGE_PLN numbers each. Never a chance, a pick, a line, a range or a word of the reading. Only of a reading made
+   * before the game: after one made in play nothing of Edge's asks for them. A sum whose parts are there is left out (the script adds them up); so is anyone whose numbers are unsure: no side, two of one name, an initial, no minutes. */
+  const EDGE_PL = 40, EDGE_PLN = 14, EDGE_BYTES = 15500 /* (an Edge from before this takes 16 KB) */, EDGE_LAST = /^(?:min|toi|pf|pim|gva|tka)$/;
+  function edgePlayers(rec, sport, names) {
+    const P = rec.live ? [] : Array.isArray(rec.pred.player_projections) ? rec.pred.player_projections.filter(x => x && typeof x.player === 'string' && x.player.trim()) : [], rl = rec.sport ? rec : { ...rec, sport }, out = [];
+    for (const pl of P) {
+      if (out.length >= EDGE_PL) break; const t = twinSplit(pl.player), name = edgeName(t.base), side = sideIn(String(pl.team || ''), names); if (t.tag || !side || !name || /^\p{L}\.?(?:\s|$)/u.test(name) || P.some(o => o !== pl && samePl(o.player, pl.player))) continue;
+      const L = new Set((Array.isArray(pl.stats) ? pl.stats.map(x => x && x.stat) : Object.keys(pl.stats || {})).map(x => String(x || '').trim().toLowerCase())), at = (...l) => l.some(x => L.has(x)); // (what his line has says what he plays: a passer's INT are thrown, a defender's made)
+      const pos = sport === 'nhl' ? (at('sv/s', 'sv%') ? 'G' : 'C') : sport === 'soccer' ? (at('save') ? 'GK' : 'M') : /^(?:mlb|ncaabb)$/.test(sport) ? (at('ip') ? 'SP' : 'CF') : /^(?:nfl|ncaaf)$/.test(sport) ? (at('c/att', 'pyds') ? 'QB' : at('solo') ? 'LB' : at('fg%', 'xp%') ? 'K' : at('punt') ? 'P' : '') : '';
+      const N = new Map(), seen = new Set(), all = sxWholeN(sport, pos); for (const s of [...all.filter(x => !x.sum.length), ...all.filter(x => x.sum.length)]) { if (s.sum.length && s.sum.every(k => N.has(k))) continue; const k = pnKey(s.label); if (k && seen.has(k)) continue; const p = pnProj({ player: pl.player, market: s.label }, rl), v = p && typeof p === 'object' && Number.isFinite(+p.projection) ? Math.round(+p.projection * 100) / 100 : null; if (v == null || v < 0 || v > 2000) continue; if (k) seen.add(k); N.set(s.key, v); }
+      const keys = all.map(s => s.key).filter(k => N.has(k)), K = [...keys.filter(k => !EDGE_LAST.test(k)), ...keys.filter(k => EDGE_LAST.test(k))].slice(0, EDGE_PLN); if (K.length) out.push([name, side, Object.fromEntries(K.map(k => [k, N.get(k)]))]);
+    }
+    return out;
+  }
   function edgeSummary(rec, key) {
     const m = PRED_KEY_RE.exec(String(key || ''));
     if (!m || !rec || !rec.pred || !EDGE_SPORTS.has(m[1])) return null;
@@ -15313,7 +15328,8 @@ Answer with the JSON object described by the response format.`;
     const recOf = inGame => { const c = cell((inGame ? 'halftime ' : '') + 'winner'); return c ? { winner: c } : {}; };
     const sc = L.score && L.score.pre, rms = (sq, n) => (n > 0 && Number.isFinite(+sq) ? edgeNum(Math.sqrt(+sq / n), 0, 1000) : null);
     const slot = rec.kind === 'live' || rec.kind === 'half' || rec.kind === 'live2' ? rec.kind : 'pre';
-    return {
+    let pls = []; try { pls = edgePlayers(rec, sport, names); } catch (e) { noteOnce('Edge summary failed', errLine(e)); } // (1.96.0: never in the summary's way)
+    const out = {
       v: 1, sport, league: null, gameId: m[2], slot, readAt: Math.round(+(rec.live && Number.isFinite(+rec.readAt) && +rec.readAt > 0 ? rec.readAt : rec.at)), start: Number.isFinite(start) ? start : null,
       away: { names: away, proj: a }, home: { names: home, proj: h },
       winner: side ? { side, chance } : null,
@@ -15326,6 +15342,8 @@ Answer with the JSON object described by the response format.`;
       record: { pre: recOf(false), live: recOf(true) },
       miss: sc && sc.n > 0 ? { n: Math.round(sc.n), total: rms(sc.tot, sc.n), margin: rms(sc.mar, sc.n) } : null,
     };
+    if (pls.length) { out.players = pls; while (pls.length && new TextEncoder().encode(JSON.stringify(out)).length > EDGE_BYTES) pls.pop(); if (!pls.length) delete out.players; }
+    return out;
   }
   const EDGE_WHY = { 400: "Edge refused the summary's shape", 401: 'Edge refused the key — make a new one in Edge (Settings → Realora) and paste it in ⚙', 404: 'no Edge at that address (check it in ⚙)',
     413: 'the summary was too large for Edge', 429: 'Edge asked to slow down', 503: "Edge couldn't store it just now" };
@@ -50956,6 +50974,8 @@ Answer with the JSON object described by the response format.`;
   const SX_NK = { hoops: 70 }; // (how many games of the league's quarters stand beside their own: 30 score best, by 0.2 in 100, but with 30 a 4th quarter expected at 4.7 stood at 5.5 by the 3rd with nothing done, the whole's rest going by the league's clock)
   /** Whether a number is one of these: a count of a player's in a team game, a side's score or margin, a count of its box. */
   const sxNbOk = (sp, s) => !!s && !SX_SOLO.has(sp) && (s.kind === 'n' || s.kind === 'spread') && !(s.sgn && s.kind === 'n') && !/^(?:svp|pm|lru|lre|lfg|lpu|fgp|tpp|ftp|lead)$/.test(s.key);
+  /** (1.96.0) What of a player's whole game can have a projection of a reading's, for its summary to Edge (edgePlayers) → [{ key, label, sum: the keys it adds up from }], the first ones first. (The two-pointers are the baskets less the threes: never one of their own; a defender's tackles, alone, helped with or for a loss, are all read off a reading's line as all of them.) */
+  const sxWholeN = (sp, pos) => sxStats(sp, 'p', null, pos).filter(s => sxNbOk(sp, s) && !/^(?:2pm|solo|tast|tfl)$/.test(s.key)).map(s => ({ key: s.key, label: s.label, sum: (SX_NS[`${sxFam(sp)}:${s.key}`] || []).map(x => x[0]) }));
   /** The side of a line a number is said to lean to: by its chance (55 in 100 and more), and only where the number itself lies on that side (gap: how far over the line it is). */
   const sxLnSd = (p, gap) => { const c = Math.max(p, 1 - p); return c < SX_E_LEAN || (gap != null && gap * (p - 0.5) < 0) ? '' : p > 0.5 ? 'o' : 'u'; };
   /** The game a player's or a side's number is for, as the day's lists have it: the row's own (q.gm), the one on screen, the one that is on, else the next of today or tomorrow → its row | null. */
@@ -51614,7 +51634,7 @@ Answer with the JSON object described by the response format.`;
   /** Someone who would be put forward — a quick start, a pick of the day — waits for his side's list: → true, and it is asked for. Once asked without an answer, he waits no longer. */
   const hmRoWait = (sp, tid, gid, S = HM.re) => { const k = `${sp}|${tid}`; if (!HM_BULK[sp] || !tid || !gid || !hmRoDue(k) || (hmRoA().a[k] && !HM.fly.has(`R|${k}`) && dnLk.k !== `R|${k}`)) return false; S.add(`${k}|${gid}`); return true; };
   /** A player's row is drawn: his side is one to ask for. */
-  const hmSeen = r => { if (r && r.k !== 't' && r.gid && r.tid && HM_BULK[r.sp]) { HM.dw.add(`${r.sp}|${r.tid}|${r.gid}`); HM.dp.add(`${r.sp}|${r.tid}|${r.pid}`); } return r; };
+  const hmSeen = r => { if (r && r.S) (HM.dq ||= new Set()).add(r); /* (1.96.0: the rows of the draw that stands, a side's too: parOf) */ if (r && r.k !== 't' && r.gid && r.tid && HM_BULK[r.sp]) { HM.dw.add(`${r.sp}|${r.tid}|${r.gid}`); HM.dp.add(`${r.sp}|${r.tid}|${r.pid}`); } return r; };
   function hmRoSet(sp, tid, at, L, ids) { HM.R.set(`${sp}|${tid}`, { at, ids: new Set([...ids.filter(Boolean), ...L.map(x => String(x[0]))]), m: new Map(L.map(([pid, nm, av, st, body]) => [String(pid), { pid: String(pid), tid, nm: String(nm || ''), av: String(av || ''), st: String(st), body: String(body || ''), at }])) }); HM.rp.add(sp); HM.rq++; }
   /** What another tab, or this page before it was loaded again, has read tonight. */
   function hmRoSync() {
@@ -53521,7 +53541,7 @@ Answer with the JSON object described by the response format.`;
   const HM_ORD = ['hd', 'sp', 'nx', 'qs', 'th', 'er', 'he', 'sv', 'dn', 'cb', 'wk', 'ot', 'lt', 'ln', 'ft'] /* (1.93.0: the lines last: that list grows by itself to its end, and what stood under it could no longer be reached; "All lines ›" over Next up leads there) */, HM_WL = ['nx', 'qs', 'th', 'er', 'he', 'dn', 'cb', 'ot', 'lt'], HM_WR = ['sv', 'wk', 'ln'];
   const HM_RG = { hd: hmHdHtml, dy: hmDyHtml, sp: hmSpHtml, nx: hmNxHtml, qs: hmQsHtml /* (1.90.0) */, th: thHtml /* (1.83.1: a holiday's card) */, er: hmErHtml /* (1.84.2) */, he: hmHeHtml, sv: hmSvHtml, ln: hmLnHtml, wk: hmWkHtml, dn: dnHtml /* (1.84.13: the day's recommended picks) */, cb: thCb, ot: hmOtHtml, lt: hmLtHtml, ft: hmFtHtml };
   const hmDrew = (id, own) => { if (own || !HM.dr.has(id)) HM.dr.set(id, Math.max(HM.dr.get(id) || 0, +own || 0)); } /* (1.86.2: 2, a saved row that says nothing without it) */;
-  function hmRegions() { HM.dr = new Map(); HM.dw = new Set(); HM.dp = new Set(); HM.ds = new Set(); const v = hmView(), R = {}; try { hmDups(v); } catch { hmDupM = new Map(); } if (hmRowM.size > 1500) hmRowM.clear(); for (const k of [HM_TOP, ...HM_ORD]) { try { const z = esBdR(k, v); R[k] = z == null ? HM_RG[k](v) : z.t ? z.t + HM_RG[k](v) : z; } catch (e) { R[k] = ''; noteOnce('A part of the main screen could not be drawn', `${k} · ${errLine(e)}`); } } return R; }
+  function hmRegions() { HM.dr = new Map(); HM.dw = new Set(); HM.dp = new Set(); HM.ds = new Set(); HM.dq = new Set(); const v = hmView(), R = {}; try { hmDups(v); } catch { hmDupM = new Map(); } if (hmRowM.size > 1500) hmRowM.clear(); for (const k of [HM_TOP, ...HM_ORD]) { try { const z = esBdR(k, v); R[k] = z == null ? HM_RG[k](v) : z.t ? z.t + HM_RG[k](v) : z; } catch (e) { R[k] = ''; noteOnce('A part of the main screen could not be drawn', `${k} · ${errLine(e)}`); } } return R; }
   const hmHtml = R => { const p = k => `<section data-hmp="${k}" class="hmsc">${R[k]}</section>`, w = hmWideOn(); return `<div data-view="hm" class="hm${w ? ' wd' : ''}${hmNar() ? ' nr' : ''}${hmXn() ? ' xn' : ''}">${w ? `${['hd', 'sp'].map(p).join('')}<div class="cols"><div>${HM_WL.map(p).join('')}</div><div>${HM_WR.map(p).join('')}</div></div>${p('ft')}` : HM_ORD.map(p).join('')}</div>`; };
   const hmHt = new WeakMap(); let hmTickT = 0;
   /** Draws the main screen where 🔍 stands on its first page with nothing typed → true; false: another of 🔍's pages is up, or this one could not be drawn (sxDraw goes on: the search's own first page). */
@@ -53944,6 +53964,52 @@ Answer with the JSON object described by the response format.`;
     return null;
   }
   /* ---- 1.91.0 — stat changes: engine (end) */
+  /* 1.96.0 — the two numbers compared (par*) (the owner, Dec 31 2026: "Edge makes the pre-game and live projections itself, with the same engine as the panel … so there's one number everywhere"; of the two routes this needs, "the other compares Edge's numbers with the panel's and only counts how often they match": "Approved, all 7"). His Edge runs this very script with other
+   * eyes: BALLDONTLIE's boxes, not Real's. Whether its number is still the panel's is counted here, for the 🔧 report alone: no page shows it and nothing else reads it. What goes to Edge (tests/_numbers.json, the contract, version 1): the names, the stat, the part, Real's line and the game of what is drawn on a page of Stats, PAR_N at most, once a minute at
+   * most, only while one shows, the panel open and the tab in front. Never the panel's own number, nor a line of its own making; no id, no price, no page of his. By elPost's rules. Two numbers of two moments are not compared: one of them in play and the other not, or their boxes PAR_BOX apart. Kept: a few counts a day (PAR_KEY), PAR_DAYS. */
+  const PAR_PATH = '/api/realora/numbers', PAR_KEY = 'parity', PAR_MS = 60e3, PAR_N = 40, PAR_BOX = 15e3, PAR_DAYS = 14, PAR_SP = /^(?:nfl|ncaaf|nba|wnba|ncaam|ncaaw|nhl|mlb|soccer)$/, PAR_PT = /^(?:full|ot|f5|l4|[qhpisr]\d)$/, PAR_GAME = /^(?:tot|mar)$/;
+  const PAR = { at: 0, next: 0, bad: '', kp: '', fly: 0, from: 0, eng: '' };
+  const parVer = () => (/^[0-9A-Za-z.+-]{1,16}$/.test(VER) ? VER : 'unknown');
+  /** What is drawn now, as a question has it, each with what this side asks itself for the same → [{ q, sel, x, g }]. */
+  function parOf() {
+    const L = [], had = new Set(), G = new Map(), gm = id => { if (!G.has(id)) G.set(id, hmG(id)); return G.get(id); }, pair = s => { const k = edgeName(s.k).slice(0, 14).trim(); return k ? [k, edgeName(s.n) || k] : null; };
+    const add = (g, sel, stat, part, line, nm) => {
+      if (!g || !(g.st < 2) || !(g.t > 0) || !PAR_SP.test(g.sp) || mmEs(g.id) || !PAR_PT.test(part) || !/^[a-z0-9]{1,8}$/.test(stat)) return; const a = pair(g.a), h = pair(g.h), T = sel.k === 't', side = String(T ? sel.id : sel.tid) === g.h.id ? 'h' : String(T ? sel.id : sel.tid) === g.a.id ? 'a' : ''; if (!a || !h || !side) return;
+      const s = sxStatBy(g.sp, T ? 't' : 'p', T ? (PAR_GAME.test(stat) ? 'game' : 'for') : null, stat, sel.pos || ''), n = T ? '' : edgeName(sel.n || nm); if (!s || s.key !== stat || !sxNbOk(g.sp, s) || (!T && !/\S\s\S/.test(n))) return;
+      const q = { sport: g.sp, away: a, home: h, start: Math.round(g.t), who: [n, stat === 'tot' && T ? 'g' : side], stat, part, line: numOk(line) ? +line : null }, k = JSON.stringify([g.id, q.who, stat, part]); if (had.has(k)) return; had.add(k); L.push({ q, sel, g: g.id, x: { stat, part, line: q.line, gm: g.id, ...(T ? { lens: PAR_GAME.test(stat) ? 'game' : 'for' } : {}) } });
+    };
+    if (hmShown()) { for (const r of HM.dq || []) if (!r.wait) add(gm(r.gid), r.k === 't' ? { k: 't', sp: r.sp, id: r.pid, tid: r.pid, key: r.tk || '', n: r.nm || '' } : hmSel(r.sp, r.pid), r.key, 'full', r.line, r.nm); } // (Real's own line: one of ours is this panel's number)
+    else if (view.sx.mode !== 'search') { const m0 = sxUi.m && sxUi.m.q === view.sx ? sxUi.m : null, m = m0 && m0.pf ? m0.sm : m0; if (m && m.st && m.sel && !SX_SOLO.has(m.sp) && !mmEs(m.sel.id) && m.lens !== 'against') { const sel = m.sel.k === 't' ? m.sel : { ...m.sel, tid: sxTidOf(m.sel) }, g = sxNbG(sel, sel.k === 't' ? sel.id : sel.tid, {}); for (const p of new Set(['full', !m.cw || m.cw === 'full' ? m.part || 'full' : 'full'])) add(g, sel, m.st.key, p, null); } }
+    return L;
+  }
+  /** Every quarter of a minute: whether there is something to ask. */
+  function parTick() {
+    const now = Date.now(); if (!view.sx || !view.open || view.settings || view.mm || (typeof document !== 'undefined' && document.hidden) || Math.abs(now - PAR.at) < PAR_MS || now < PAR.next || PAR.fly > now) return false; const conf = edgeConf(); if (!conf.key) return false; const kp = kptKp(conf); if (PAR.kp !== kp) Object.assign(PAR, { kp, bad: '', eng: '' }); if (PAR.bad === 'key') return false;
+    let L = []; try { L = sxQuiet(parOf); } catch (e) { noteOnce('Edge\'s numbers could not be asked for', errLine(e)); return false; } if (!L.length) return false; if (L.length > PAR_N) { PAR.from %= L.length; L = [...L.slice(PAR.from), ...L.slice(0, PAR.from)].slice(0, PAR_N); PAR.from += PAR_N; } // (a long page in turns)
+    Object.assign(PAR, { at: now, fly: now + 25e3 }); return elPost(conf, { v: 1, ver: parVer(), asks: L.map(x => x.q) }, (st, a) => parGot(L, kp, st, a), PAR_PATH);
+  }
+  function parGot(L, kp, st, a) {
+    PAR.fly = 0; if (PAR.kp !== kp) return; const now = Date.now();
+    if (st !== 200 || !a || a.v !== 1 || !Array.isArray(a.nums) || a.nums.length !== L.length || !numOk(a.at)) { if (st === 401) PAR.bad = 'key'; else { PAR.bad = st === 400 || st === 413 ? 'shape' : st === 404 || st === 405 || st === 200 ? 'route' : 'down'; PAR.next = now + (PAR.bad === 'down' ? 5 * 60e3 : EL_RARE); } return; }
+    PAR.bad = ''; PAR.eng = typeof a.engine === 'string' && /^[\w.+-]{1,16}$/.test(a.engine) ? a.engine : ''; if (a.nums.every(n => n && n.why === 'off')) { PAR.bad = 'off'; PAR.next = now + 10 * 60e3; return; }
+    const C = { a: L.length, b: [0, 0, 0], l: [0, 0, 0], x: 0, n: 0 }, skew = a.at - now; let i = 0; // (a few at a time: a number in play takes some ms the first time it is asked for)
+    const step = () => { const t0 = performance.now(); try { for (; i < L.length && performance.now() - t0 < 8; i++) parOne(L[i], a.nums[i], skew, C); } catch (e) { i++; C.n++; noteOnce('Edge\'s numbers could not be compared', errLine(e)); } if (i < L.length) setTimeout(step, 40); else parKeep(C); }; step();
+  }
+  /** One of the two beside the other: counted in C under what it is. */
+  function parOne(o, n, skew, C) {
+    const z = n && numOk(n.v) ? sxQuiet(() => sxEst(o.sel, o.x)) : null; if (!z || !numOk(z.v) || z.yn || z.over) { C.n++; return; } const lv = !!z.live; if (lv !== !!n.live) { C.x++; return; }
+    if (lv) { const g = hmG(o.g), at = g ? +(hmLiveBox(g) || {}).at || 0 : 0; if (!at || !numOk(n.boxAt) || Math.abs(+n.boxAt - skew - at) > PAR_BOX) { C.x++; return; } } const d = Math.abs(+z.v - +n.v), one = v => Math.round(v * 10); (lv ? C.l : C.b)[d <= 0.05 + 1e-9 || one(+z.v) === one(+n.v) ? 0 : d <= 0.5 ? 1 : 2]++;
+  }
+  /** The day's counts → { a: asked, b / l: [the same to a tenth, within half, further] before the start / in play, x: of two moments, n: one of the two had none }. */
+  const parDays = () => { const g = gvTry(PAR_KEY); return g.ok ? (isRec(g.v) && g.v.v === 1 && isRec(g.v.d) ? g.v.d : {}) : null; };
+  function parKeep(C) { const D = parDays(); if (!D) return; const k = hmDay(), o = isRec(D[k]) ? D[k] : {}, add = (x, y) => y.map((v, i) => (Array.isArray(x) && +x[i] || 0) + v); D[k] = { a: (+o.a || 0) + C.a, b: add(o.b, C.b), l: add(o.l, C.l), x: (+o.x || 0) + C.x, n: (+o.n || 0) + C.n }; gsOk(PAR_KEY, { v: 1, d: Object.fromEntries(Object.entries(D).sort(([p], [q]) => (p < q ? 1 : -1)).slice(0, PAR_DAYS)) }); }
+  /** 🔧: one line, counts only. */
+  function parReport() {
+    if (!edgeConf().key) return ''; const D = parDays() || {}, days = Object.values(D), say = ([s, h, f]) => `${s} of ${s + h + f} the same to a tenth${h ? `, ${h} within half` : ''}${f ? `, ${f} further` : ''}`, of = (w, L) => { const z = k => [0, 1, 2].map(i => L.reduce((t, x) => t + (+(x[k] || [])[i] || 0), 0)), b = z('b'), l = z('l'), n = k => L.reduce((t, x) => t + (+x[k] || 0), 0); return n('a') ? `${w} ${n('a')} asked: before the start ${say(b)}; in play ${say(l)}; ${n('x')} of two moments, ${n('n')} without one of the two` : ''; };
+    const T = [of('today', D[hmDay()] ? [D[hmDay()]] : []), days.length > 1 ? of(`the last ${days.length} days`, days) : ''].filter(Boolean); if (!T.length && !PAR.bad) return ''; return `Edge's numbers beside the panel's (1.96.0): ${T.join(' · ') || 'none yet'}${PAR.eng && PAR.eng !== VER ? ` · Edge's engine is ${PAR.eng}` : ''}${PAR.bad ? ` · now: ${PAR.bad}` : ''}`;
+  }
+  setInterval(() => { parTick(); }, 15000 + 19);
+  /* ---- 1.96.0 — the two numbers compared (end) */
   /** The free look's reads (→ { game, x } | { game, ended } | { fail }): the game's light, each side's schedule this season and last (the
    *  same answers and rows as collect's GAME FLOW read) and, in basketball, each side's season feed — GET only, through the read pool. */
   async function flLite(sport, id, o = {}) { // (1.73.0: o — the stat explorer's look at the game on screen, sxMdKick: { game: held already, so no /light; get: its reader; on(x): the inputs as soon as the model's number is whole })
@@ -54670,6 +54736,7 @@ Answer with the JSON object described by the response format.`;
       <input type="url" data-edge="url" placeholder="${esc(EDGE_DEFAULT)}" value="${esc(conf.custom ? conf.url : '')}" autocomplete="off">
       <div class="small dim">Edge key — from Edge: Settings → Realora → Create key</div>
       <input type="password" data-edge="key" placeholder="${conf.key ? `saved (…${esc(hint)}) — paste a new one to replace it` : 'rk_…'}" value="" autocomplete="off">
+      <div class="small dim">Also sent: each player's projected numbers from a reading made before the game, so an alert says the number you see here; and while Stats is open, the names and lines on the page once a minute, to count how often Edge's numbers match these.</div>
       ${view.edgeBad ? `<div class="small loss">${esc(view.edgeBad)}</div>` : ''}
       <div class="small dim"><span data-edgest>${esc(edgeStatusTxt())}</span>${conf.key ? ' · <button class="btn" data-act="edgeForget">Remove the key</button>' : ''}</div>
       ${conf.key ? `<label class="chk"><input type="checkbox" data-set="edgeLines" ${settings.edgeLines !== false ? 'checked' : ''}> Send my ★ lines and the lines I save to Edge, for alerts on my phone</label><div class="small dim">Sent: the player or team, the line, over or under, and the game with its start. Never a price, a bet amount or a chance.</div>
