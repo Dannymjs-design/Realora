@@ -115,7 +115,7 @@ async function job(sp) {
           const P = parts.map(p => at(w.lens, w.s.key, p)); if (P.some(p => !p)) continue;
           const ot = at(w.lens, w.s.key, 'ot'), add = () => P.reduce((a, p) => a + p.v, 0) + (whole === 'full' && st.over && ot && (parts[0] === 'q1' || parts[0] === 'p1' || (parts[0] === 'h1' && !/^(?:hoops|grid)$/.test(S.sxFam(sp)))) ? ot.v : 0);
           let sum = add();
-          const tol = Math.max(0.06, 0.002 * Math.abs(w.v)) + (/^(?:h1|f5)$/.test(parts[0]) && whole === 'full' && S.sxFam(sp) === 'bb' ? 0.15 * Math.abs(w.v) : 0);
+          const tol = Math.max(0.06, 0.002 * Math.abs(w.v)) + (/^(?:h1|f5)$/.test(parts[0]) && whole === 'full' && S.sxFam(sp) === 'bb' ? 0.15 * Math.abs(w.v) : 0) + (st.live && w.s.key === 'min' ? 1 : 0) /* (Real's box has a whole game's minutes in whole ones, and a quarter's are counted to the second: up to one apart) */;
           if (Math.abs(sum - w.v) > tol) { await again([w, ...P, ...(ot ? [ot] : [])]); sum = add(); }
           if (Math.abs(sum - w.v) > tol) note(out.bad, `${sel.k === 't' ? 'side' : label}${w.lens ? `.${w.lens}` : ''} ${w.s.key}: ${parts.join(' + ')} is ${sum.toFixed(2)}, ${whole} is ${w.v.toFixed(2)}${[w, ...P].some(p => p.ld) ? ' (last resort among them)' : ''}`, st.name);
         }
@@ -269,7 +269,8 @@ async function esH(sp, out) {
 }
 
 /* ================================================================ run ================================================================ */
-if (process.argv[2] === '--sport') {
+if (require.main !== module) module.exports = { harness, NEED, SUM, SPLITS }; // (tests/lab_sums_unit.js stands on these made-up moments)
+else if (process.argv[2] === '--sport') {
   const sp = process.argv[3];
   if (/^(?:nba|wnba|ncaam|ncaaw|nfl|ncaaf|nhl|soccer)$/.test(sp)) { // (the live world asks the script for a fixed list of names: this test's are added to it)
     const script = require('./_script'), load0 = script.load;
