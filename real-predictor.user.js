@@ -63545,13 +63545,21 @@ Answer with the JSON object described by the response format.`;
   }
   /** The poll's time at each interval (the 🔧 line), counted on the 300 ms turn while it is on. */
   function lpTime(tag, now) { if (lp.t && now - lp.t < 2000) liveSt.lvl[tag] = (liveSt.lvl[tag] || 0) + (now - lp.t); lp.t = now; }
+  /* (The owner, Dec 31 2026: "Then find and fix other slow spots") At a break the box was left to the live check, 36 s apart, and Real corrects it just then: on tonight's recorded games every count that took 22 to 47 s was one of a break. Now two reads of its own, 3 and
+   * 15 s after the break was first seen, behind every guard of the poll; the breaks themselves still have none. */
+  const BOX_BRK = [3000, 15000]; let boxBrk = { k: '', at: 0, n: 0 };
+  function boxBreak(watch, g, now) {
+    if (!isLive(g) || endState(g, watch.sport) === 'regulation' || document.hidden || !view.open) return; const k = `${cur.key}|${g.period}|${g.periodName || ''}`; if (boxBrk.k !== k) boxBrk = { k, at: now, n: 0 };
+    if (boxBrk.n >= BOX_BRK.length || now - boxBrk.at < BOX_BRK[boxBrk.n]) return; if (!latestRec(cur.preds) || !boxReaders(watch) || liveChecking || boxReadP || boxFlying.size || now < boxFastRest || !canRead() || now - clientOff < 60000 || pausedFor() > 0 || staleFor() > 0 || cur.phase === 'busy' || (now < lp.backUntil && !(lp.back < Infinity)) || patBusy(`/games/#/sport/${watch.sport}/stats`, now)) return;
+    boxBrk.n++; if (+cur.boxAt > boxBrk.at + BOX_BRK[boxBrk.n - 1] - 1000) return; /* (one of this moment is here) */ boxFastAt = now; const key = cur.key; boxReadP = readLiveBox(watch, () => cur.key === key, 'break').then(r => { if (r && !r.at) boxFailed(); else if (r) { boxBad = 0; boxDraw(); } }).catch(boxFailed).finally(() => { boxReadP = null; });
+  }
   function boxFastTick() {
     try {
       const watch = cur.watch, g = cur.game, now = Date.now();
       if (watch && !INDIVIDUAL.has(watch.sport)) lpSee429(watch.sport, now); // (1.70.12, fix round 2 — R-F1: Real's rate limit on the box seen whatever asked and whether or not the panel is open)
       if (!watch || !g || INDIVIDUAL.has(watch.sport) || document.hidden || !view.open) { lp.t = 0; return; }
       if (lp.key !== cur.key) { lp.key = cur.key; lpReset(); }
-      if (!boxFastPlay(g, watch.sport)) { lpReset(); lp.t = 0; return; } // (a break: 4 s again when play resumes)
+      if (!boxFastPlay(g, watch.sport)) { lpReset(); lp.t = 0; boxBreak(watch, g, now); return; } // (a break: 4 s again when play resumes)
       if (!latestRec(cur.preds) || !boxReaders(watch)) { lp.t = 0; return; }
       // (1.70.12, fix round 7 — the poll follows Real's own signs: the fast levels only while Real is showing something new for the game on
       //  screen — a change in its watched fields (the score, the clock, the period, the status, a new stoppage notice, timeouts, bonus,
@@ -63703,7 +63711,7 @@ Answer with the JSON object described by the response format.`;
     if (!nRd && !s.page && !s.ws.seen && !s.store && !s.e429) return '';
     const T = { ws: '12 s while Real\'s socket brought the box', 4: '4 s', 6: '6 s (Real\'s box lagging)', 9: '9 s (Real\'s box lagging)', 12: '12 s (Real\'s box lagging)', busy: '12 s while a reading was made', lease: '12 s (another tab polled it)', back12: '12 s after Real\'s rate limit', back36: 'the live check alone after Real\'s rate limit twice', rest: '12 s resting — nothing new from Real since its box', owe: '3 s, a score not in the box yet' }; // (fix round 7: rest)
     const lv = Object.keys(T).filter(k => (s.lvl[k] || 0) >= 1000).map(k => `${T[k]} ${Math.round(s.lvl[k] / 1000)} s`).join(' · ');
-    return `Live stats of the game on screen (1.70.12 (l) — this page since it opened, counts only): boxes read by the panel ${nRd} (the poll ${rd.poll || 0}, after a score ${rd.score || 0}, the live check ${rd.check || 0}, the end ${rd.end || 0}); heard from Real's page's own box ${s.page}; Real's socket: ${s.ws.seen} box update${s.ws.seen === 1 ? '' : 's'} seen, ${s.ws.took} taken, ${s.ws.off} set aside; reads set aside for a newer heard box ${s.drop}; Real's store: ${s.store} sighting${s.store === 1 ? '' : 's'}; the poll's time: ${lv || 'none'}; Real's rate limit on the box ${s.e429}× (stepped down ${s.steps}×)`;
+    return `Live stats of the game on screen (1.70.12 (l) — this page since it opened, counts only): boxes read by the panel ${nRd} (the poll ${rd.poll || 0}, after a score ${rd.score || 0}, the live check ${rd.check || 0}, a break ${rd.break || 0}, the end ${rd.end || 0}); heard from Real's page's own box ${s.page}; Real's socket: ${s.ws.seen} box update${s.ws.seen === 1 ? '' : 's'} seen, ${s.ws.took} taken, ${s.ws.off} set aside; reads set aside for a newer heard box ${s.drop}; Real's store: ${s.store} sighting${s.store === 1 ? '' : 's'}; the poll's time: ${lv || 'none'}; Real's rate limit on the box ${s.e429}× (stepped down ${s.steps}×)`;
   }
   async function liveCheck() {
     if (liveChecking && (Date.now() - liveCheckFrom < 180000 || document.hidden)) return;

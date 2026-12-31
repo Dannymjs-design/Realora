@@ -116,7 +116,7 @@ const NAMES = ['lpLeaseTake', 'cur', 'view', 'wrappedFetch', 'boxFastTick', 'rea
     const reads = []; let hold = null, pts = 4, change = true, bsc = [40, 38];
     const fetch = async url => { const p = new URL(url).pathname; reads.push({ p, at: Date.now() }); if (/\/stats$/.test(p) && hold) await hold; if (change) pts++; const body = /\/stats$/.test(p) ? BOX(pts, bsc[0], bsc[1]) : {}; return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body), clone() { return this; } }; };
     const store = { settings: { minConf: 60, apiKey: 'sk-ant-test', auto: false, learn: false, open: true } };
-    const S = L([...NAMES, 'boxSoon'], store, { fetch, win: XHR, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms || 0, 3)) });
+    const S = L([...NAMES, 'boxSoon'], store, { fetch, win: XHR, setTimeout: (fn, ms) => (+ms >= 20000 ? 0 : setTimeout(fn, Math.min(ms || 0, 3))) }); // (a give-up of 25 s never comes in a test of seconds: it had made every slow answer a failed one)
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
     const put = (o = {}) => { Object.assign(S.cur, { key: `nba:${o.id || ID}`, gameId: o.id || ID, sport: 'nba', watch: { id: o.id || ID, sport: 'nba' }, game: G({ id: o.id || ID, ...(o.g || {}) }), gameAt: Date.now(), data: recOf(), preds: o.noRec ? { pre: null, live: null, half: null, live2: null } : { pre: recOf(), live: null, half: null, live2: null }, liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: Date.now() - 30000, phase: o.phase || 'done' }); S.view.open = o.open !== false; };
     const n = () => reads.filter(x => /\/stats$/.test(x.p)).length;
@@ -154,12 +154,14 @@ const NAMES = ['lpLeaseTake', 'cur', 'view', 'wrappedFetch', 'boxFastTick', 'rea
     // the gates, one by one
     const none = async (what, o, extra) => { put(o); if (extra) extra(); const k = n(); await step(30000); await step(30000); return n() === k ? '' : what; };
     const realDoc = S.view; // (document.hidden is the loader's own)
-    const off = [await none('a break', { g: { periodName: 'Halftime', timeRemainingMinutes: 0, timeRemainingSeconds: 0 } }), await none('the panel folded', { open: false }), await none('no reading of the game', { noRec: true }),
+    // (Moved: the owner, Dec 31 2026: "Then find and fix other slow spots". A break has two reads of its own, 3 s and 15 s after it was first seen, and none after them)
+    { put({ g: { periodName: 'Halftime', timeRemainingMinutes: 0, timeRemainingSeconds: 0 } }); const k = n(), at = []; for (let i = 0; i < 40; i++) { const w = n(); skew += 1500; S.boxFastTick(); await sleep(12); if (n() > w) at.push(i * 1.5); } check('§3d0 at a break: two reads of the box, some 3 s and 15 s after it began, then none for the rest of a minute', n() - k === 2 && at[0] >= 3 && at[0] <= 4.6 && at[1] >= 15 && at[1] <= 17, at); }
+    const off = [await none('the panel folded', { open: false }), await none('no reading of the game', { noRec: true }),
       await none('a kind Real is holding', {}, () => { if (S.patHold) S.patHold.set('/games/#/sport/nba/stats', { until: Date.now() + 10 * 60000, ms: 15000, probes: 0 }); })].filter(Boolean);
     if (S.patHold) S.patHold.clear();
     if (S.lp) Object.assign(S.lp, { back: 0, backUntil: 0, stepAt: 0 }); // (the hold above was Real's refusal too: its step down undone for the checks below)
     const steps0 = S.liveSt ? S.liveSt.steps : 0;
-    check('§3d no poll at a break, folded, with no reading of the game, nor while Real holds the kind (it waits the hold out — the score read keeps noHold)', !off.length, off);
+    check('§3d no poll folded, with no reading of the game, nor while Real holds the kind (it waits the hold out — the score read keeps noHold)', !off.length, off);
     // a reading being made: 12 s
     put({ phase: 'busy' }); const b0 = n(); await step(30000); const b1 = n(); await step(6000); const b2 = n(); await step(6500); const b3 = n();
     check('§3e while a reading of the game is being made: every 12 s (1.70.10: none)', b1 === b0 + 1 && b2 === b1 && b3 === b2 + 1, [b0, b1, b2, b3]);
@@ -173,8 +175,8 @@ const NAMES = ['lpLeaseTake', 'cur', 'view', 'wrappedFetch', 'boxFastTick', 'rea
     { const w0 = []; const L0 = { ...store }; if (S.lp) S.lp.leaseAt = 0; const take = S.lpLeaseTake || (() => {}); const t = Date.now(); take(t); const a1 = JSON.stringify(store[S.LP_LEASE || 'livePollLease']); take(t + 10000); const a2 = JSON.stringify(store[S.LP_LEASE || 'livePollLease']); take(t + 21000); const a3 = JSON.stringify(store[S.LP_LEASE || 'livePollLease']);
       check('§3f2 this tab\'s lease written at once, not again 10 s on, again 21 s on (renewed every 20 s)', !!a1 && a1 === a2 && a3 !== a2, [a1, a2, a3]); delete store[S.LP_LEASE || 'livePollLease']; }
     // never two box reads at once: a read under way, the tick does nothing
-    put(); let free; hold = new Promise(r => { free = r; }); await step(30000); const h0 = n(); await step(8000); await step(8000); const h1 = n(); hold = null; free(); await sleep(20);
-    check('§3g (guard) never two box reads at once: a slow answer never queues a second', h1 === h0, [h0, h1]);
+    put(); let free; hold = new Promise(r => { free = r; }); const g0 = n(); for (let i = 0; i < 5 && n() === g0; i++) await step(30000); /* (Dec 31 2026: the rest after the read that failed above is over within them) */ const h0 = n(); await step(8000); await step(8000); const h1 = n(); hold = null; free(); await sleep(20);
+    check('§3g (guard) never two box reads at once: a slow answer never queues a second', h1 === h0 && h0 === g0 + 1, [g0, h0, h1]);
     // Real's rate limit on the box: 12 s for 5 minutes, a second inside them: the live check alone
     put(); if (S.lpReset) S.lpReset(); await step(30000);
     if (S.patHold) S.patHold.set('/games/#/sport/nba/stats', { until: Date.now() + 1500, ms: 0, probes: 0 });
