@@ -16221,7 +16221,7 @@ Answer with the JSON object described by the response format.`;
    *  - Nothing moves for it. Every place it stands has its room from the draw that made it (bkRoom), and is filled after each draw and each answer (bkPaint), so a price that moves writes a few words and no page is drawn again for it.
    * Its first and last comment lines are tests/_sx.js's (noBk): what it offers then answers ''. */
   const BK_PATH = '/api/realora/board', BK_LIVE = 5e3, BK_PRE = 60e3, BK_HOME = 30e3, BK_GAMES = 60, BK_MIN = 40, BK_DEAR = 96, BK_GAP = 0.03, BK_APP = { k: ['kalshi', 'Kalshi'], b: ['bovada', 'Bovada'], c: ['chalkboard', 'Chalkboard'] }, BK_SET = { k: 'boardK', b: 'boardB', c: 'boardC' }, BK_SP = /^(?:nba|wnba|ncaam|ncaaw|nfl|ncaaf|nhl|mlb|ncaabb|soccer|tennis|ufc)$/;
-  /** How often a line is looked for, in seconds [in play, before]: past twice that it is old, and says so in amber. */
+  /** Seconds a line may stand unread [in play, before a start]: past twice that it is old, and says so in amber. Limits of our own choosing, not a measure of any app or feed. */
   const BK_CAD = { k: [15, 120], b: [45, 180], c: [45, 180] };
   /** G: what is held by game (`nba:880401`) { rev, at: asked, got, R: its rows by id, mv: main lines that moved }; dr: the games of the page on screen; sl: what each place on it is about; hold: whose room is decided; past: a number's past. */
   const BK = { c: null, kp: '', G: new Map(), dr: new Map(), pg: '', sl: new Map(), hold: new Map(), was: new Map(), past: new Map(), pq: null, ap: null, sk: 0, at0: 0, fly: 0, n: 0, sent: [], err: null, next: 0, ok: 0, v: 0, tp: new Map(), cq: new Map(), cp: new Map(), ht: new WeakMap(), two: new Map(), sh: new Map(), shl: null, t: 0, rest: 0, pt: 0 };
