@@ -181,3 +181,8 @@ Minus is better than the rival. Men's college was no better than "what he has + 
 ## Question 5 for the owner (Dec 30, evening): exact minutes in the NBA?
 With the bench's mistake put right, exact minutes take away 17.0% [15.5, 19.2] of the NBA's jumps with nothing behind them (439 games), not the 24% said before; the rule asked for 20%. Accuracy level. **Safe choice taken**: out for the NBA and the WNBA; college keeps them. Recommended: put them in, there is no harm in it that we found.
 - **Answered (Dec 30): yes.** Exact minutes are in for the NBA and the WNBA, with college's. No question is open.
+
+## Dec 30, evening: finish everything, then one merge (the owner)
+- Everything that can be finished now goes into one release; the owner says "merge" at the end. The two dated tests (men's college from Feb 11, the NBA's overtime from Mar 1) can't be and follow by themselves.
+- Done: main 1.93.0 joined (no projection moved). Running: the whole suite on it.
+- Order from here: combos' strong links (H23); the overtime repair built and checked, left off; the starters idea calmed (H10's successor), its rule written; numbers the same on every screen and the consistency checks; a live night watched; version, HISTORY, CLAUDE.md, the whole suite.
