@@ -69,6 +69,7 @@ const recOf = (sport, pred = {}) => ({ at: Date.now() - 3 * 3600e3, ver: 'test',
     }
     for (const lens of ['for', 'game']) for (const id of [1, 2]) for (const s of S.sxStats(sport, 't', lens) || []) {
       if (sport === 'nhl' && s.key === 'sv') { noCard.push(['sv', (S.sxTonight({ k: 't', sp: sport, id, n: 'x' }, { stat: s.key, part: 'full', lens }) || {}).v]); continue; } // (1.88.0: a side's saves, its goalie's own: no card of the panel is of them, "AAA Saves" is read as a team pick on the score)
+      if (/^(?:rutd|retd)$/.test(s.key)) continue; // (1.96.0: a side's rushing and receiving touchdowns: the card of one counts every touchdown, the page its own: v301_stats_names_unit)
       if (s.kind !== 'n' || s.s3 /* (1.88.0: no card has it) */ || /^(?:d3[ma]|rz[am])$/.test(s.key) /* (1.88.0: football's third downs and trips inside the 20, which no card of the panel counts: v260_grid_pieces_unit) */) continue;
       const t = S.sxTonight({ k: 't', sp: sport, id, n: 'x' }, { stat: s.key, part: 'full', lens }), tm = lens === 'game' ? 'game' : id === 1 ? 'AAA' : 'HHH';
       const mk = lens === 'game' ? s.mk : s.src === 'sc' ? `${tm} Team Total` : `${tm} ${s.mk}`, st = S.liveOf({ market: mk, pick: `Over ${(t ? t.v : 0) + 60.5}`, team: tm, projection: (t ? t.v : 0) + 20, confidence: 60, ...(s.src === 'sc' ? { counts: 'score' } : {}) }, false, rec), hv = st && st.nums && Number.isFinite(+st.nums.have) ? +st.nums.have : null;
