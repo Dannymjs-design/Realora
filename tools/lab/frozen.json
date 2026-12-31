@@ -2,7 +2,7 @@
  "at": "2026-12-31T15:19:09.996Z",
  "what": "the judge and the split, as they were before the first idea",
  "md5": {
-  "score.js": "81d019299cee0f2947ec45426685e511",
+  "score.js": "ab1467b85a65f6527636d8149210b5b8",
   "split.json": "9bfa6cb150997cbb0d88d45e69d9b3d6",
   "table.js": "13d23dc9f79121d919439df7ae2b4dbe",
   "../replay/sxl_score.js": "0a49e1900c1493faa3fc2946752db11b",
@@ -13,6 +13,10 @@
   {
    "at": "2026-12-31",
    "why": "target.pre judged nobody (no count before the game was read as no look). Only target.pre is touched; found by the hunter of nba_b; every other verdict is the same to the digit"
+  },
+  {
+   "at": "2026-12-31",
+   "why": "stats the play-by-play can't count (NFL and college tkl, tast, tfl, pd, qbh, yac, puyd, ff; soccer pass, tkl, pata, cc, xg, disp, touch; NBA oreb, dreb) were graded only where the final was 0. They are no longer judged. Every pass of these sports is judged again"
   }
  ]
 }
