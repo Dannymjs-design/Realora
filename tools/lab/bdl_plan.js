@@ -8,7 +8,8 @@ const back = L => L.slice().reverse(), uniq = L => [...new Set(L)];
 const over = (R, at = 'date') => R.filter(g => (/final|post|complete|finish|ended|full/i.test(`${g.status} ${g.status_state} ${g.game_state} ${g.match_status}`) || g.winner || g.winner_id) && String(g[at] || g.date || g.start_time || g.scheduled_time || g.game_date || '') !== '').sort((a, b) => String(b[at] || b.date || b.start_time || b.scheduled_time || b.game_date).localeCompare(String(a[at] || a.date || a.start_time || a.scheduled_time || a.game_date)));
 const ids = R => uniq(R.map(x => x.id)).filter(x => x != null);
 function plan(yest) {
-  const snap = f => back(days('2026-11-02', yest)).map(d => ({ p: `${f}/injury_snapshots?date=${d}`, max: 60 })), S = {};
+  /* A day holds a snapshot every few minutes, oldest first: its FIRST one alone is kept (about 00:00 UTC, 7 in the evening in New York, as the evening's games begin). All of them would be hundreds of pages a day. */
+  const snap = f => back(days('2026-11-02', yest)).map(d => ({ p: `${f}/injury_snapshots?date=${d}`, max: 12, first: 1 })), S = {};
   /* ---- the NBA: whole seasons by the quarter; who was hurt and who was to start, as it was told on the day */
   S.nba = [{ p: '/nba/v1/teams?x=1' }, { p: `/nba/v1/projected_lineups?seasons[]=2026${P}`, max: 200 }, { p: `/nba/v1/games?seasons[]=2026${P}`, max: 20 }, { p: `/nba/v1/games?seasons[]=2025${P}`, max: 20 }, ...snap('/nba/v1'),
     ...[1, 2, 3, 4, 5].map(n => ({ p: `/nba/v1/stats?seasons[]=2026&period=${n}${P}`, max: 400 })), ...[1, 2, 3, 4, 5].map(n => ({ p: `/nba/v1/stats?seasons[]=2025&period=${n}${P}`, max: 400 })),
