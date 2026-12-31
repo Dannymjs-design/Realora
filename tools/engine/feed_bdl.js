@@ -36,10 +36,10 @@ const FOREVER = Infinity;
 const LG = {
   nba: { front: '/v1/', men: 'stats', live: 1, cross: 1, row: hoopsRow, lineups: 1, plays: 1, hurt: 1, squad: 1 },
   nhl: { front: '/nhl/v1/', men: 'box_scores', cross: 1, row: iceRow, hurt: 1, goals: 1 },
-  nfl: { front: '/nfl/v1/', men: 'stats', cross: 0, row: gridRow, hurt: 1, squad: 1 },
-  ncaam: { front: '/ncaab/v1/', men: 'player_stats', cross: 1, row: hoopsRow, squad: 1, half: 1 },
-  ncaaw: { front: '/ncaaw/v1/', men: 'player_stats', cross: 1, row: hoopsRow, squad: 1 },
-  ncaaf: { front: '/ncaaf/v1/', men: 'player_stats', cross: 0, row: gridRow, squad: 1 },
+  nfl: { utc: 1, front: '/nfl/v1/', men: 'stats', cross: 0, row: gridRow, hurt: 1, squad: 1 },
+  ncaam: { utc: 1, front: '/ncaab/v1/', men: 'player_stats', cross: 1, row: hoopsRow, squad: 1, half: 1 },
+  ncaaw: { utc: 1, front: '/ncaaw/v1/', men: 'player_stats', cross: 1, row: hoopsRow, squad: 1 },
+  ncaaf: { utc: 1, front: '/ncaaf/v1/', men: 'player_stats', cross: 0, row: gridRow, squad: 1 },
 };
 const LEAGUES = Object.keys(LG);
 
@@ -92,11 +92,12 @@ function gridRow(r) {
   else if (h('punts')) sv.push(['punt', n('punts')], ['puyds', n('punt_yards')]);
   return { played: sv.length > 0, minutes: sv.length ? 1 : 0, seconds: 0, sv };
 }
+const posOf = (sp, x) => (sp === 'nhl' && /^[LR]$/.test(x) ? `${x}W` : x).slice(0, 6); // (hockey's wings are LW and RW at Real)
 const manOf = (sp, p, tid) => ({ id: p.id, sport: sp, teamId: tid, firstName: p.first_name || '', lastName: p.last_name || '', displayName: `${String(p.first_name || '').slice(0, 1)}. ${p.last_name || ''}` });
 /** One player's row of one game, as Real's lists and boxes have it. G: the game in Real's shape; st: 'final' | 'inprogress'; x: { started, onCourtAt }. */
 function rowOf(sp, r, tid, G, st, x = {}) {
   const p = r.player || {}, c = LG[sp].row(r), home = String(tid) === String(G.homeTeamId), t = id => MEM.t.get(`${sp}|${id}`) || { id, sport: sp }; if (p.id == null || tid == null) return null;
-  return { id: `${G.id}-${p.id}`, sport: sp, season: G.season, gameId: G.id, playerId: p.id, teamId: tid, position: String(p.position_abbreviation || p.position_code || r.position || p.position || '').slice(0, 6), started: x.started || c.started ? 1 : 0, minutes: c.minutes, seconds: c.seconds, dateTime: G.dateTime, day: G.day, gameStatus: st, seasonType: G.seasonType,
+  return { id: `${G.id}-${p.id}`, sport: sp, season: G.season, gameId: G.id, playerId: p.id, teamId: tid, position: posOf(sp, String(p.position_abbreviation || p.position_code || r.position || p.position || '')), started: x.started || c.started ? 1 : 0, minutes: c.minutes, seconds: c.seconds, dateTime: G.dateTime, day: G.day, gameStatus: st, seasonType: G.seasonType,
     didNotPlay: st === 'final' ? !c.played : false, played: st === 'final' ? c.played : undefined, onCourtAt: x.onCourtAt || null, injuryStatus: null, homeTeamId: G.homeTeamId, awayTeamId: G.awayTeamId, opponentTeamId: home ? G.awayTeamId : G.homeTeamId, homeTeamScore: G.homeTeamScore, awayTeamScore: G.awayTeamScore,
     gameResultLabel: st !== 'final' || !num(G.homeTeamScore) || !num(G.awayTeamScore) ? null : (G.homeTeamScore > G.awayTeamScore) === home ? 'W' : 'L', statValues: c.played || st !== 'final' ? (c.played ? c.sv : []).map(([label, value], i) => ({ type: i, label, value })) : [],
     player: manOf(sp, p, tid), team: t(tid), homeTeam: G.homeTeam || t(G.homeTeamId), awayTeam: G.awayTeam || t(G.awayTeamId) };
@@ -104,9 +105,10 @@ function rowOf(sp, r, tid, G, st, x = {}) {
 
 // ---- the answers
 /** A day's games. Today's and yesterday's are looked at again; a day further back is over. */
-async function listOf(sp, day, bdl) {
-  const now = etDay(Date.now()), old = day < addDay(now, -1), L = await pages(bdl, `${LG[sp].front}games?per_page=100&dates[]=${day}`, old ? FOREVER : 20000); if (!L) return null;
-  return L.map(g => gameOf(sp, g)).filter(Boolean);
+async function listOf(sp, day, bdl, ttl) {
+  const now = etDay(Date.now()), old = day < addDay(now, -2), D = LG[sp].utc ? [day, addDay(day, 1)] : [day], out = []; // (utc: a league whose list goes by the day in London: an evening game in America is on the next one's)
+  for (const d of D) { const L = await pages(bdl, `${LG[sp].front}games?per_page=100&dates[]=${d}`, ttl ?? (old ? FOREVER : 20000)); if (!L) return null; for (const g of L) { const G = gameOf(sp, g); if (G && G.day === day && !out.some(x => x.id === G.id)) out.push(G); } }
+  return out;
 }
 /** Who started, by game (the NBA's line-ups) → Map game → Set of players; a game with none listed has no entry. null: not here yet. */
 async function startersOf(sp, gids, bdl, ttlMs) {
@@ -132,7 +134,7 @@ function floorOf(plays, starters, sides) {
 }
 /** A league whose box is its players' rows by game (filled in per league below). */
 async function otherBox(sp, id, bdl) {
-  const C = LG[sp], m = MEM.g.get(keyG(sp, id)); if (!m || !m.day) return { st: 404 }; const L = await pages(bdl, `${C.front}games?per_page=100&dates[]=${m.day}`, m.final ? FOREVER : 0); if (!L) return { st: 503 }; const g = L.find(x => String(x.id) === id), G = g && gameOf(sp, g); if (!G || G.status === 'scheduled' || G.status === 'postponed') return { st: 404 };
+  const C = LG[sp], m = MEM.g.get(keyG(sp, id)); if (!m || !m.day) return { st: 404 }; const L = await listOf(sp, m.day, bdl, m.final ? FOREVER : 0); if (!L) return { st: 503 }; const G = L.find(x => String(x.id) === id); if (!G || G.status === 'scheduled' || G.status === 'postponed') return { st: 404 };
   const st = G.status === 'final' ? 'final' : 'inprogress', R = await pages(bdl, `${C.front}${C.men}?per_page=100${ids('game_ids', [id])}`, st === 'final' ? FOREVER : 0); if (!R) return { st: 503 }; let S = new Map(); if (C.lineups && feed.opt.starters) { const x = await startersOf(sp, [id], bdl, st === 'final' ? FOREVER : 5 * 60000); if (x) S = x; } const five = S.get(id) || null, tidOf = r => (r.team && r.team.id) ?? r.team_id, pidOf = r => String(r.player && r.player.id);
   let F = null; if (st === 'inprogress' && C.plays && five && feed.opt.floor) { const P = await bdl(`${C.front}plays?game_id=${id}`, { ttlMs: 0 }); if (P && Array.isArray(P.data)) F = floorOf(P.data, five, [G.awayTeamId, G.homeTeamId].map(t => ({ id: t, start: R.filter(r => String(tidOf(r)) === String(t) && five.has(pidOf(r))).map(pidOf) }))); }
   const at = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString(), rows = R.map(r => { const fl = F ? F.get(String(tidOf(r))) : null; return rowOf(sp, r, tidOf(r), G, st, { started: !!(five && five.has(pidOf(r))), onCourtAt: fl && fl.has(pidOf(r)) ? at : null }); }).filter(Boolean);
