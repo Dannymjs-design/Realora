@@ -1,0 +1,12 @@
+{
+ "at": "2026-12-31T15:19:09.996Z",
+ "what": "the judge and the split, as they were before the first idea",
+ "md5": {
+  "score.js": "920dc3ec813d6bebe0520a1c0ae6e489",
+  "split.json": "9bfa6cb150997cbb0d88d45e69d9b3d6",
+  "table.js": "13d23dc9f79121d919439df7ae2b4dbe",
+  "../replay/sxl_score.js": "0a49e1900c1493faa3fc2946752db11b",
+  "../replay/held.js": "6f431116abe82045af04d57f5b99d888",
+  "../replay/held.json": "9f2a66b72180850c618169cc71d9dc03"
+ }
+}

@@ -2,7 +2,7 @@
 // What it measures is sxl_cmp.js's, to the digit: a miss is (number − final) in shares of the player's number before the game (a side's: of FIX, the usual spread of that number); the even 30-second grid alone; within a game all looks
 // weigh the same, then every GAME weighs one. Only numbers a line would be about (sxl_score.js inPool) whose rebuilt count ends on Real's final.
 // Four numbers are judged on the very same looks: today's (b), the technique's (c), a plain cut of the same size (k: what is still to come times one constant a stat, part and third), and the technique's own scrambled twin (s: the same changes,
-// handed to another player's path of the same stat, part, role and size in another game).
+// handed to somebody else of the same stat and part in another game, at another moment of the same third).
 // A SEARCH PASS (all): squared miss smaller than today's, z >= Z1 by game; smaller than the plain cut's and than the twin's, each with z >= Z2; the average miss not clearly worse (90%); no third clearly worse on squared miss (z < Z3);
 // log loss of the chances not clearly worse (90%); needless jumps (a move of 10% and more with nothing of the player's own) up by no more than JUMP.
 // A CONFIRM PASS: the same marks on games no idea was chosen on, the first with p <= 0.05 after Holm over every winner sent there in that sport.
