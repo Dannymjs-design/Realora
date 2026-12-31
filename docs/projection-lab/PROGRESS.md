@@ -180,3 +180,4 @@ Minus is better than the rival. Men's college was no better than "what he has + 
 
 ## Question 5 for the owner (Dec 30, evening): exact minutes in the NBA?
 With the bench's mistake put right, exact minutes take away 17.0% [15.5, 19.2] of the NBA's jumps with nothing behind them (439 games), not the 24% said before; the rule asked for 20%. Accuracy level. **Safe choice taken**: out for the NBA and the WNBA; college keeps them. Recommended: put them in, there is no harm in it that we found.
+- **Answered (Dec 30): yes.** Exact minutes are in for the NBA and the WNBA, with college's. No question is open.
