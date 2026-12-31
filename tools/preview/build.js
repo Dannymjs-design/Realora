@@ -325,6 +325,11 @@ V('find-game', 'fnd', '(1.81.0) Two sides and a line: tonight\'s total, their me
 V('find-left', 'fnd', '(1.81.0) Words that can\'t be had: each named with why.', true);
 V('find-wide', 'fnd', '(1.81.0) The same search on a panel 780 px wide: the chart of the row under the pointer at the right.', false);
 V('sx-game-players', 'sx', '🔍 (1.90.0) Who plays, from the two sides\' added up: everybody of the game, A to Z.', true);
+V('who-cards', 'who', '1.96.0: whether each player is playing, on the prop cards: on the floor, on the bench, and one the chat says has left, not confirmed.', true);
+V('who-table', 'who', '1.96.0: …the Projections tab\'s players, one of them borne out as gone.', true);
+V('who-page', 'who', '1.96.0: …the head of a player\'s page, in place of "live now".', true);
+V('who-sheet', 'who', '1.96.0: …and the sheet of who plays.', true);
+V('who-soccer', 'who', '1.96.0: a soccer match\'s prop cards: on the pitch, subbed off, on the bench.', true);
 V('sx-players-live', 'sx', '🔍 (1.90.0) Who plays, from a player\'s page while the game is on: their own side, by Real\'s rating so far.', true);
 V('sched-played', 'sch', '(1.81.0) The schedule over a player\'s page: every game played against the line in hand, what rest and home did to it, tonight\'s game on top.', true);
 V('sched-coming', 'sch', '(1.81.0) A side\'s schedule, what is to come: each opponent with what the earlier meetings came to.', true);
@@ -665,6 +670,25 @@ async function schScenario(B, device) {
     if (['sched-err', 'sched-err-coming'].some(v => wanted(v, device))) { S.fail = /^\/teams\/\d+\/sport\/nba\/schedule/; await S.open(nba, 0); await waitIdle(S); await H.sleep(1200); await find(`${p.lastName.toLowerCase()} pts`); await go('[data-act="sxCal"]'); await capture(S, 'sched-err', { wait: 800 }); await go('[data-act="sxCalP"][data-v="c"]'); await capture(S, 'sched-err-coming', { wait: 800 }); S.fail = null; }
     if (wanted('sched-head', device)) { if (await H.has(S.page, '[data-act="sxCalX"].sdq')) await go('[data-act="sxCalX"].sdq'); await S.open(nhl, 0); await H.until(async () => !!S.store['pred:nhl:880442'], 90000); await waitIdle(S); await H.sleep(1200); await find('glaciers'); await capture(S, 'sched-head', { wait: 800 }); }
   } finally { await S.close(); }
+}
+/** (1.96.0) Who is playing: an NBA game with five a side on the floor, one hurt, one the chat has seen leave; a soccer match with its line-ups. */
+async function whoScenario(B, device) {
+  const go = async (sport, id, dress, views) => {
+    const [a, h] = FX.TEAMS[sport], g = FX.makeGame({ sport, id, away: a, home: h, T0, deep: sport === 'nba' }), S = await H.session(B, { device, games: [g], store: { settings: SETTINGS, exSeen: { agree: Date.now() - 2 * 3600e3 } } });
+    try { S.latency = 300; await S.open(g, 0); await H.until(async () => !!S.store[`pred:${sport}:${id}`], 90000); await waitIdle(S); await H.sleep(1200); const skew = T0 - Date.now() + 70 * MIN; dress(g, () => Date.now() + skew); g.phase = 'live'; await S.open(g, skew); await H.until(async () => /LIVE/.test(await H.text(S.page)), 30000); await H.sleep(4000); await waitIdle(S, 90000); await H.sleep(14000); await views(S, g); } finally { await S.close(); }
+  };
+  if (['who-cards', 'who-table', 'who-page', 'who-sheet'].some(v => wanted(v, device))) await go('nba', 880481, (g, now) => {
+    const side = t => g.players.filter(p => p.teamId === t), off = new Set([side(g.a.id)[1], side(g.h.id)[0]].map(p => p.id)), left = side(g.h.id)[0], nm = `${left.firstName} ${left.lastName}`, t1 = now();
+    g.who = out => { const at = new Date(now() - 4000).toISOString(), was = new Date(now() - 6 * MIN).toISOString(); for (const r of out.playerBoxScores) { r.sport = 'nba'; r.gameStatus = 'inprogress'; r.dateTime = new Date(T0).toISOString(); const i = side(r.teamId).findIndex(p => p.id === r.playerId); r.started = i < 5 ? 1 : 0; r.onCourtAt = !off.has(r.playerId) && (i < 5 || i === 5) ? at : i < 7 ? was : null; } return out; };
+    g.chat = () => [[nm + ' heading to the locker room', 'u1', 40], [nm + ' limped off, back to the locker room', 'u2', 22], ['down the tunnel, ' + nm + ' is hurt', 'u3', 15]].map(([t, u, s], i) => ({ id: `w${i}`, plainText: t, createdAt: new Date(Math.max(t1, now() - 60000) - s * 1000).toISOString(), user: { id: u } }));
+  }, async (S, g) => {
+    const left = g.players.filter(p => p.teamId === g.h.id)[0]; await tab(S, 'props'); await H.sleep(600); await H.inRoot(S.page, (r, n) => { const e = [...r.querySelectorAll('.row.pk')].find(x => x.textContent.includes(n)); if (e) e.scrollIntoView({ block: 'start' }); const b = r.querySelector('.body'); if (b) b.scrollTop -= 70; return !!e; }, left.lastName); await capture(S, 'who-cards', { wait: 1200 });
+    if (wanted('who-table', device)) { await tab(S, 'players'); await capture(S, 'who-table', { wait: 1200, scroll: /^Players/ }); }
+    if (['who-page', 'who-sheet'].some(v => wanted(v, device))) { await tab(S, 'props'); await H.sleep(500); await H.click(S.page, '.row.pk .sxn'); await H.sleep(9000); await capture(S, 'who-page', { wait: 1200 }); if (wanted('who-sheet', device)) { await H.click(S.page, '[data-act="sxPl"]'); await H.sleep(2500); await capture(S, 'who-sheet', { wait: 1000 }); } }
+  });
+  if (wanted('who-soccer', device)) await go('soccer', 880482, g => {
+    const side = t => g.players.filter(p => p.teamId === t); g.who = out => { for (const [k, t] of [[0, g.a], [1, g.h]]) { const P = side(t.id), xi = P.slice(0, 11), bn = P.slice(11), more = Array.from({ length: Math.max(0, 11 - xi.length) }, (_, i) => ({ id: 990000 + k * 100 + i, firstName: 'Noel', lastName: `Reserve${i}` })), b = out.gameBoxScore.teamBoxScores[k], F = xi.filter(p => p.position === 'F'); b.lineup = Object.fromEntries([...xi, ...more].map((p, i) => [i + 1, { id: p.id, firstName: p.firstName, lastName: p.lastName, position: p.position }])); b.bench = (bn.length ? bn : [{ id: 990050 + k, firstName: 'Tom', lastName: 'Bankes' }]).map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName })); b.subMinutes = {}; if (F[0] && !k) b.subMinutes[F[0].id] = { subOffMinute: "58'" }; } for (const t of out.gameBoxScore.teamBoxScores) t.subMinutes = Object.assign({}, ...out.gameBoxScore.teamBoxScores.map(x => x.subMinutes)); return out; };
+  }, async S => { await tab(S, 'props'); await capture(S, 'who-soccer', { wait: 1200 }); });
 }
 async function gameScenario(B, device, sport, id) {
   const [a, h] = FX.TEAMS[sport];
@@ -1432,6 +1456,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
   const sessions = [], jobs = [];
   for (const device of DEVICES) {
     for (const [i, [sp]] of GAME_SPORTS.entries()) if (scenWanted(sp, device) || (sp === 'nba' && ['working', 'paused', 'folded', 'settings', 'record', 'problem-log'].some(n => wanted(n, device)))) jobs.push([`${sp} (${device})`, () => gameScenario(B, device, sp, 880001 + i)]);
+    if (scenWanted('who', device)) jobs.push([`who is playing (${device})`, () => whoScenario(B, device)]); // (1.96.0)
     if (scenWanted('periods', device)) { jobs.push([`periods, NBA (${device})`, () => periodsScenario(B, device, 'nba', 880201)]); jobs.push([`periods, men's college (${device})`, () => periodsScenario(B, device, 'ncaam', 880202)]); } // (1.70.12 (p))
     if (scenWanted('nokey', device)) jobs.push([`no key (${device})`, () => nokeyScenario(B, device)]);
     if (scenWanted('stab', device)) jobs.push([`the stability layer (${device})`, () => stabScenario(B, device)]);
