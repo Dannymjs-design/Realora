@@ -289,3 +289,26 @@ The script's own late chance of overtime, times an overtime's points, in the liv
 - To be merged once the swarm and the whole suite have run on it.
 - **Swarm, Dec 30 evening** (live, signed out, 24 panels, 40 minutes, 11 games): 1,588,031 numbers, no page error, nothing under what a player had, no read refused. Replayed on 1.93.0 and 1.94.0: 1,900 moments in both, the furthest 8% apart. Real's boxes of the evening: 22,464 of 22,474 player rows counted to the second, the shown minutes the same in all. Breakage only: nothing was tuned or graded on it. The swarm's number log holds college sides, few college players.
 - **Whole suite on 1.94.0**: unit 526 of 533, browser 71 of 73, preview 1 of 1. Each that failed was run on untouched 1.93.0 as well: v174, v1790_replay, v257, v262, v267 and v268 fail there too; v132, during and extclock pass on both with the PC quiet.
+
+---
+
+# The bigger lab (from Dec 31, 2026)
+
+Every idea is logged before its first run in `WORK/lab/log.jsonl` (outside the repository); this file keeps what was sent to the confirm games and what came of it. Search = this season to Dec 23. Confirm = Oct to Dec 2025, opened once an idea, by the lead alone. The marks are `tools/lab/score.js`'s.
+
+## Football, confirm games (opened Dec 31, 2026; one go each)
+
+| Idea | What it does | Search, squared miss | Confirm, squared miss | Games | |
+|---|---|---|---|---|---|
+| break_fb_off4 | NFL catches, targets, yards, carries: his newest games, his yield a look, seen in his side's last three, small share (4 weights) | -2.35% | **-2.42%** (z 6.7), average miss -2.3% | 239 | CONFIRMED |
+| break_fb_punt1 | NFL punts: the margin after half-time (1 weight) | -1.58% | **-1.64%** (z 5.3), last third -8.9% | 235 | CONFIRMED |
+| break_fb_catch3b_v2 | College catches and receiving yards: a constant, weeks missed, his part of tonight's catches (3 weights) | -3.14% | **-2.26%** (z 3.2) | 145 | CONFIRMED |
+| break_fb_td2 | NFL touchdowns from yards and one-look games (2 weights) | -1.40% | -1.00% (z 2.7; 3 asked) | 239 | failed |
+| cfb_run_stack | College carries and rushing yards (18 weights) | -2.41% | -1.57% (z 2.1), more jumps | 145 | failed |
+| break_fb_sack2_v2 | College sacks taken by the gap in strength and the lead | -2.85% | -0.87% (z 0.6) | 143 | failed |
+
+Written by the separate checker as simpler forms of the hunters' winners (nfl_offence_all's 55 weights became 4). Dropped by the checker before this: cfb_solo_stack (nothing without September), nfl_late_runs (0.1%, not worth its ten weights).
+
+Hockey, dropped or replaced by its checker: pr_decay, pr_mixpts, fow_all, g_all_sa_v2, g_score_v2 (simpler forms go forward), gone_quiet_v2 (0.02%), pr_long_gva (a fault of the script, to be repaired).
+
+Next for a confirmed idea: into the script, regraded with sxl.js, then the final games by a written rule.
