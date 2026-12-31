@@ -324,3 +324,14 @@ Next for a confirmed idea: into the script, regraded with sxl.js, then the final
 Failed on needless jumps, never sent: break_nhl_goalie (-9.8% on the search, five times the jumps: it went off and on as the goalie left the ice; _v2 above mends that), break_nhl_faceoff (-1.7%), break_nhl_season_pts (-0.5%).
 
 **Seen, not passed:** in the goalie rule's confirm games shots against (-7.3%, z 3.7) and saves (-7.4%, z 6.0) gained and goals against (-1.5%, z 1.1) did not. Picking the good half after the look is no confirmation. It may be tried again without goals against, under a rule written first, on games neither this lab's search nor its confirm games have used.
+
+## Baseball before the game, confirm events (Jul 19 to Aug 25, 2026; opened Dec 31, 2026)
+
+| Idea | What it does | Search, squared miss | Confirm, squared miss | Games | |
+|---|---|---|---|---|---|
+| break_mlb_bat | Batters: a pull to the league's rate times at-bats, by games played (3 constants and 14 league rates) | -0.77% | **-0.56%** (z 6.9), average miss -0.4%, chances better | 499 | CONFIRMED |
+| break_mlb_role | A pitcher's usual chosen once, by his outs, not stat by stat | -2.34% | -0.92% (z 2.6; 3 asked), average miss -0.5% | 499 | failed as an improvement; handed over as the repair of a fault |
+
+Dropped by the checker: mlb_boost_pit (z 0.7 once the fault is mended; the rest knew who would relieve), mlb_league_shrink and mlb_bat_all (the simpler form does it and keeps the sums), mlb_t_combo (z 1.8 without June).
+
+**A fault of the lab's own:** at 10:32 on Dec 31 a step of the pricing run wrote baseball's and the WNBA's history files anew, through October, over the ones that end with the search. The bench hands an idea only days before its game, and no hunter's script opened the files by itself, so no verdict leans on it. The baseball checker printed totals over those later games once and threw them away. Written again with the right end the same day. Baseball's final events count as looked at in totals; say so if they are ever used.

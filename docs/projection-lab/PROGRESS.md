@@ -20,6 +20,8 @@ Branch `claude/projection-lab`. Nothing merges to main until the owner says "mer
 
 **Lanes finished:** NFL (85 techniques), college football (55), NHL (about 95). Their stacks are with a separate checker; nothing is confirmed.
 
+**Handed over, Dec 31 (the owner's word):** another Claude builds in the script; this lab hunts, confirms and grades. `handoff/HANDOFF.md` is the agreement, `handoff/NEWS.md` the lab's news. The lab no longer edits the script. Visual fixes so far: branch `claude/lab-visual`.
+
 **Merging in sections (the owner, Dec 31: "lets merge in sections not all in one").** Each section is its own version, with the whole suite run on it, and waits for the owner's word before it goes to main:
 1. Visual fixes.
 2. Repairs: stats forgotten and read as 0, sums that don't add up, chances too sure of themselves.
