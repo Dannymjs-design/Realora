@@ -62,7 +62,7 @@
     'claude-fable-5-2': { inUsd: 8, outUsd: 40, crUsd: 0.20 },
     // (1.46) crUsd: a cache read's price per M tokens (a cache write costs 1.25× the input price for 5 minutes, 2× for an hour — usageCost)
   };
-  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true, alerts: false, second: false, totalsHigh: true, phone: 'auto', keepAnswers: false, watchLog: false, noKeyShort: false, autoModel: true, rail: true, edgeLines: true, edgeSaved: true, edgeChanges: true, edgeFeed: true, themes: true, insights: true, dayNotes: true, preload: true, onStats: true, saver: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
+  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true, alerts: false, second: false, totalsHigh: true, phone: 'auto', keepAnswers: false, watchLog: false, noKeyShort: false, autoModel: true, rail: true, edgeLines: true, edgeSaved: true, edgeChanges: true, edgeFeed: true, themes: true, insights: true, dayNotes: true, preload: true, realBoxSelf: true, onStats: true, saver: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
   const gv = (k, d) => { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch { return d; } };
   /** (1.28) The family a key belongs to — for the problem log and 📈's storage line; never a value. */
   const storeFam = k => { try {
@@ -454,7 +454,7 @@
     const out = [`REALORA PROBLEM REPORT · v${VER} · ${fresh.length ? `new since ${diag.lastCopy ? 'the last copy (' + new Date(diag.lastCopy).toLocaleString() + ')' : new Date(diag.since).toLocaleString()}` : 'nothing new since the last copy — this is everything again'} · ${items.length} kinds`,
       `Browser: ${navigator.userAgent.replace(/\s*\([^)]*KHTML[^)]*\)/, '').slice(0, 140)} · settings: ${modelNow()}, auto ${settings.auto}, bar ${settings.minConf}%, learn ${settings.learn}, budget $${settings.dailyBudget}, together ${settings.together}, learnAuto ${settings.learnAuto}, learnPerDay ${settings.learnPerDay}, deep ${settings.deep !== false}, saver ${settings.saver !== false}`,
       ...((t => (t ? [`Where the money went (1.64): ${t}`] : []))(spendKindTxt())), ...((t => (t ? [t] : []))(hplReport())), // (dollars by kind of reading only — never a key, a reading or a pick)
-      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS OR KALSHI\'S LIVE GAME DATA'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return awakeReport(); } catch { return []; } })(), ...(() => { try { return extReport(); } catch { return []; } })(), ...(() => { try { return kalshiReport(); } catch { return []; } })(), ...(() => { try { const t = stopReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = clkWaitReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = csReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = liveStReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = edgeLinesReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = kptReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = steReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = bdReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = sbyReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = dnReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = sxInReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = sxqReport(); return t ? [t] : []; } catch { return []; } })(), ...((p => (netKindLine(p.by) ? [`Real's reads by kind since ${new Date(p.since).toLocaleString()} (1.66.1 — the path's words only, no id): ${netKindLine(p.by)} (this page since it opened: ${netKindLine(net.sessionP) || 'none yet'})`] : []))(netpAll())), ...((t => (t ? [t] : []))(modelReport())), '']; // (1.80.0: which models — last of the head, the lines above it where they were)
+      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS OR KALSHI\'S LIVE GAME DATA'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return awakeReport(); } catch { return []; } })(), ...(() => { try { return extReport(); } catch { return []; } })(), ...(() => { try { return kalshiReport(); } catch { return []; } })(), ...(() => { try { const t = stopReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = clkWaitReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = csReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = liveStReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { return plReport(); } catch { return []; } })(), ...(() => { try { const t = edgeLinesReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = kptReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = steReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = bdReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = sbyReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = dnReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = sxInReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = sxqReport(); return t ? [t] : []; } catch { return []; } })(), ...((p => (netKindLine(p.by) ? [`Real's reads by kind since ${new Date(p.since).toLocaleString()} (1.66.1 — the path's words only, no id): ${netKindLine(p.by)} (this page since it opened: ${netKindLine(net.sessionP) || 'none yet'})`] : []))(netpAll())), ...((t => (t ? [t] : []))(modelReport())), '']; // (1.80.0: which models — last of the head, the lines above it where they were)
     try { // 1.22: what the reviews of missed picks asked for, per sport — readings to build or take deeper
       const learned = (GM_listValues() || []).filter(k => /^learn:/.test(k)).map(k => [k.slice(6), fixTop(getLearn(k.slice(6)), 8)]).filter(([, fx]) => fx);
       if (learned.length) out.push('READINGS THE MISSES ASKED FOR (from the reviews of missed picks, per sport)', ...learned.flatMap(([sp, fx]) => [
@@ -701,20 +701,20 @@
   /* 1.70.12 (l) — Real's live box heard on its own socket (the user, Dec 21 2026: "Zero-extra-GET tap first: Audit how Real's own live page
    * receives updates. Prioritize passively tapping Real's existing live stream (WebSocket/SSE or page fetch responses) … with zero extra
    * Real GETs"). Signed in, Real's game page opens a socket.io socket for the game's box (its "gamestats" socket — only once a stats tab of
-   * Real's game page has been opened) and its GameStatsUpdated messages carry the box's changed rows. Heard, never sent:
+   * Real's game page has been opened — since 1.96.0 opened by Real's page itself, realBoxTurn) and its GameStatsUpdated messages carry the box's changed rows. Heard, never sent:
    *  - `WebSocket` is wrapped once, at the script's start, in the page's world (beside the page: by the page agent, which runs this same
    *    function — pageAgent's third argument), by a construct trap that makes Real's socket with Real's own arguments, handed on as they
    *    came and never read, adds ONE passive "message" listener and returns Real's socket itself (its prototype, statics, instanceof and
    *    readyState constants as they were). A failure of ours leaves Real's socket as it would have been.
    *  - The listener looks only at a string frame whose first characters are socket.io's event packet naming an event on the allow-list —
-   *    GameStatsUpdated alone (WS_EVENT) — checked on the frame's prefix before anything is parsed, and parses that one frame on a later
-   *    turn (Real's own handlers first). Never read: the socket's address or the constructor's arguments, its protocols, the open packet,
+   *    GameStatsUpdated (WS_EVENT) and, 1.96.0, GameUpdated, of which the plays alone go on (WS_PLAYS, playPick) — checked on the frame's prefix before anything is parsed, and parses that one frame on a later
+   *    turn (Real's own handlers first; a GameUpdated with no play in it is counted and not parsed). Never read: the socket's address or the constructor's arguments, its protocols, the open packet,
    *    the connect packet, SocketInitialData (the account's own socket sends one too), any other event, any binary frame. Nothing of a frame
    *    is kept, stored or logged; its parsed data goes on to `take` (wsHeard: bound to the game on screen by its rows, or set aside).
    * No name in here but its own: pageAgent runs its source in Real's page. */
-  function wsTapInstall(win, take) {
+  function wsTapInstall(win, take, pick) {
     try {
-      const WS0 = win && win.WebSocket, WS_EVENT = 'GameStatsUpdated', PRE = /^42(?:\/[^,[\]"]{0,60},)?\d{0,16}\["GameStatsUpdated",/;
+      const WS0 = win && win.WebSocket, WS_EVENT = 'GameStatsUpdated', WS_PLAYS = 'GameUpdated', PRE = /^42(?:\/[^,[\]"]{0,60},)?\d{0,16}\["(GameStatsUpdated|GameUpdated)",/;
       if (typeof WS0 !== 'function' || typeof Proxy !== 'function' || typeof Reflect !== 'object') return false;
       const onMsg = ev => {
         try {
@@ -722,6 +722,10 @@
           if (typeof d !== 'string' || d.length < 24 || d.charCodeAt(0) !== 52 || d.charCodeAt(1) !== 50) return; // ("42": an event packet)
           const m = PRE.exec(d.slice(0, 100)); if (!m) return; // (the allow-list, on the prefix — before any parse)
           const at = Date.now(), i = m[0].lastIndexOf('[');
+          if (m[1] === WS_PLAYS) { // (1.96.0: its plays, each by its named fields — never the game beside them, whose lines are nobody's here)
+            if (typeof pick !== 'function') return; const has = /"plays"\s*:\s*\[\s*\{/.test(d);
+            setTimeout(() => { let L = []; if (has) { try { const a = JSON.parse(d.slice(i)), P = Array.isArray(a) && a[0] === WS_PLAYS && a[1] ? a[1].plays : null; L = Array.isArray(P) ? P.map(pick).filter(Boolean) : []; } catch (e) { L = []; } } try { take(L, at, 'plays'); } catch (e) { /* only listening */ } }, 0); return;
+          }
           setTimeout(() => { let a = null; try { a = JSON.parse(d.slice(i)); } catch (e) { a = null; } try { take(Array.isArray(a) && a[0] === WS_EVENT && a[1] && typeof a[1] === 'object' ? a[1] : null, at); } catch (e) { /* only listening */ } }, 0);
         } catch (e) { /* never in Real's way */ }
       };
@@ -730,10 +734,41 @@
       return true;
     } catch (e) { return false; }
   }
+  /** (1.96.0) What is handed on of one of Real's plays and nothing else of it: who, what kind, its own words, the clock, the scores, and each named player's running line (`metadata[his id]`, numbers by code). Never a comment, a reaction, a count of them or a price.
+   *  Self-contained: pageAgent runs its source in Real's page. → the play so cut, or null. */
+  function playPick(p) {
+    if (!p || typeof p !== 'object' || p.id == null) return null; const o = {}, plain = v => v !== undefined && (v === null || typeof v !== 'object');
+    for (const k of ['id', 'gameId', 'sport', 'type', 'subType', 'label', 'metricLabel', 'detail', 'description', 'points', 'distance', 'period', 'timeRemainingMinutes', 'timeRemainingSeconds', 'clockDecimal', 'sequence', 'awayTeamScore', 'homeTeamScore', 'teamId', 'opponentTeamId', 'primaryPlayerId', 'secondaryPlayerId', 'tertiaryPlayerId', 'quaternaryPlayerId', 'quinaryPlayerId', 'createdAt', 'realCreatedAt', 'updatedAt', 'deletedAt']) if (plain(p[k])) o[k] = p[k];
+    const M = p.metadata; if (M && typeof M === 'object') { o.metadata = {}; for (const k of Object.keys(M)) { const L = M[k]; if (!/^\d+$/.test(k) || !L || typeof L !== 'object') continue; const q = o.metadata[k] = {}; for (const c of Object.keys(L)) if (/^\d{1,4}$/.test(c) && typeof L[c] === 'number') q[c] = L[c]; } }
+    const A = p.additionalInfo; if (A && typeof A === 'object') { o.additionalInfo = {}; for (const k of ['penaltyMinutes', 'totalFreeThrows', 'down', 'distanceToGo', 'yardsToEndzone', 'driveSequence', 'possessionTeamId', 'isInProgress']) if (plain(A[k])) o.additionalInfo[k] = A[k]; }
+    return o;
+  }
+  /* 1.96.0 — Real's own game page, looked at and asked once (the owner, Dec 31 2026: "Real's push updates only start after a stats tab on Real's game page has been opened. See if they can start without me doing anything").
+   * Real's page mounts what reads the box and listens for its updates (its GameStatsManager, which draws nothing) the first time one of its stats tabs is about to open, by one function of its own, HandleTabWillChange, whose whole work is to note that:
+   * told so for "Stats", Real's page reads its box once and opens its own socket for it, with its own sign-in, and closes it itself as it always does (the game left, the tab hidden for a minute). The tab on screen doesn't change and nothing on the page does.
+   * Found by walking React's own tree from Real's root, by those names alone (a new build of Real's keeps names like these; its module numbers and short names it doesn't) and only where it is the very game asked for. The panel sends nothing and opens nothing. Not found: as before 1.96.0.
+   * Self-contained: pageAgent runs its source in Real's page. → { on(sport, id) → 'asked' (now) | 'waiting' (asked, not up yet) | 'on' (by us) | 'open' (his own tap) | why not; plays(sport, id) → the page's newest plays when they moved, by `pick`, else null }. */
+  function realTabsKit(doc, pick) {
+    let hit = null, key = '', why = '', next = 0, miss = 0, sig = ''; const asked = new WeakSet();
+    const up = i => { try { return i.updater && typeof i.updater.isMounted === 'function' ? !!i.updater.isMounted(i) : true; } catch (e) { return false; } };
+    const mine = (i, sport, id) => !!i && !!i.props && String(i.props.gameId) === String(id) && i.props.sport === sport;
+    const find = (sport, id) => {
+      const k = `${sport}:${id}`; if (k !== key) { key = k; hit = null; next = 0; miss = 0; sig = ''; } if (hit && mine(hit, sport, id) && up(hit)) return hit; if (hit) { hit = null; next = 0; miss = 0; sig = ''; }
+      if (Date.now() < next) return null; const no = w => { why = w; miss++; next = Date.now() + (miss < 6 ? 5000 : 60000); return null; }; // (six looks five seconds apart, then one a minute)
+      const el = doc.getElementById('realweb'), rk = el && Object.keys(el).find(x => x.indexOf('__reactContainer$') === 0), r = rk && el[rk], top = r && ((r.stateNode && r.stateNode.current) || r); if (!top) return no('no tree');
+      const st = [top]; for (let n = 0; st.length && n < 40000; n++) { const f = st.pop(), i = f.stateNode; if (f.tag === 1 && i && typeof i.HandleTabWillChange === 'function' && 'hasOpenedStatsManagerTab' in i && mine(i, sport, id)) { hit = i; miss = 0; why = ''; return i; } if (f.sibling) st.push(f.sibling); if (f.child) st.push(f.child); }
+      return no('not found');
+    };
+    return {
+      on(sport, id) { const i = find(sport, id); if (!i) return why || 'not found'; if (i.gameStatsManager) return asked.has(i) ? 'on' : 'open'; if (i.hasOpenedStatsManagerTab || asked.has(i)) return 'waiting'; asked.add(i); i.HandleTabWillChange('Stats'); return 'asked'; },
+      plays(sport, id) { const i = find(sport, id), P = i && i.props.plays; if (!P || typeof P.slice !== 'function') return null; const L = P.slice(0, sig ? 10 : 40).map(pick).filter(Boolean), g = JSON.stringify(L.slice(0, 10)); if (!L.length || g === sig) return null; sig = g; return L; },
+    };
+  }
   function pageAgent(NS, API) {
     // (no mark on the page's window: the event names stay known only to the panel and this listener)
     const send = o => { try { document.dispatchEvent(new CustomEvent(NS + ':s', { detail: JSON.stringify(o) })); } catch (e) { /* only a message */ } };
-    try { const wsTap = arguments[2]; if (typeof wsTap === 'function') wsTap(window, (d, at) => send({ t: 'ws', d, at })); } catch (e) { /* (1.70.12 (l): the socket's tap — its third argument, wsTapInstall; Real's socket as it was) */ }
+    let pushed = false; const pick = typeof arguments[3] === 'function' ? arguments[3] : null, tabs = pick && typeof arguments[4] === 'function' ? arguments[4](document, pick) : null; // (1.96.0: what of a play goes on — playPick —, and Real's own game page — realTabsKit)
+    try { const wsTap = arguments[2]; if (typeof wsTap === 'function') wsTap(window, (d, at, ev) => { if (ev === 'plays') { if (d.length) pushed = true; send({ t: 'plays', d, at, by: 'push' }); } else send({ t: 'ws', d, at }); }, arguments[3]); } catch (e) { /* (1.70.12 (l): the socket's tap — its third argument, wsTapInstall; Real's socket as it was) */ }
     const nf = window.fetch, nfb = nf.bind(window), ownRes = new WeakSet(), inFlight = new Map(), ctls = new Map();
     let hdrs = null, cookie = false, store = null, storeAt = 0, readerWhy = 'not looked for yet';
     const isApi = u => { try { return new URL(u).origin === API; } catch (e) { return false; } }; // (Real's data server exactly — never a look-alike address)
@@ -765,8 +800,8 @@
     try {
       const RP = Response.prototype;
       for (const fn of ['json', 'text']) { const f0 = RP[fn]; if (typeof f0 !== 'function') continue;
-        RP[fn] = function () { let bx = null; try { const u = String(this.url || ''); if (ownRes.has(this)) { /* the panel's own */ } else if (inFlight.get(u)) inFlight.set(u, Object.assign(inFlight.get(u), { st: this.status })); else if (/^https:\/\/(web|mobileweb)\.realapp\.com\//.test(u)) { send({ t: 'answer', url: u, status: this.status }); const b = fn === 'json' && this.status === 200 && watchId != null ? /^https:\/\/(?:web|mobileweb)\.realapp\.com\/games\/(\d+)\/sport\/([a-z]+)\/stats(?:\?([^#]*))?$/.exec(u) : null; if (b && String(b[1]) === String(watchId) && !/(?:^|&)playerBoxScoresBeforePosition=[^&]/.test(b[3] || '')) bx = { id: b[1], sport: b[2] }; } } catch (e) { /* */ }
-          const out = f0.apply(this, arguments); if (bx) { try { out.then(j => { if (j && typeof j === 'object') send({ t: 'pagebox', id: bx.id, sport: bx.sport, d: j, at: Date.now() }); }, () => {}); } catch (e) { /* */ } } return out; }; } // (1.70.12 (l): Real's page's own box of the game watched — its answer, handed to the panel)
+        RP[fn] = function () { let bx = null, pf = null; try { const u = String(this.url || ''); if (ownRes.has(this)) { /* the panel's own */ } else if (inFlight.get(u)) inFlight.set(u, Object.assign(inFlight.get(u), { st: this.status })); else if (/^https:\/\/(web|mobileweb)\.realapp\.com\//.test(u)) { send({ t: 'answer', url: u, status: this.status }); const b = fn === 'json' && this.status === 200 && watchId != null ? /^https:\/\/(?:web|mobileweb)\.realapp\.com\/games\/(\d+)\/sport\/([a-z]+)\/stats(?:\?([^#]*))?$/.exec(u) : null; if (b && String(b[1]) === String(watchId) && !/(?:^|&)playerBoxScoresBeforePosition=[^&]/.test(b[3] || '')) bx = { id: b[1], sport: b[2] }; const q = pick && fn === 'json' && this.status === 200 && watchId != null ? /\/games\/(\d+)\/sport\/([a-z]+)\/(?:feed|plays)\b/.exec(u) : null; if (q && String(q[1]) === String(watchId)) pf = { id: q[1], sport: q[2] }; } } catch (e) { /* */ }
+          const out = f0.apply(this, arguments); if (pf) { try { out.then(j => { const P = Array.isArray(j) ? j : j && Array.isArray(j.plays) ? j.plays : null; if (P) send({ t: 'plays', d: P.map(pick).filter(Boolean), at: Date.now(), by: 'page' }); }, () => {}); } catch (e) { /* */ } } /* (1.96.0: the plays Real's page reads itself) */ if (bx) { try { out.then(j => { if (j && typeof j === 'object') send({ t: 'pagebox', id: bx.id, sport: bx.sport, d: j, at: Date.now() }); }, () => {}); } catch (e) { /* */ } } return out; }; } // (1.70.12 (l): Real's page's own box of the game watched — its answer, handed to the panel)
     } catch (e) { /* never in Real's way */ }
     const findStore = () => { // Real's own reader: the store Real's page reads with (it adds Real's whole sign-in itself), found in Real's webpack modules
       if (store) return store;
@@ -822,7 +857,8 @@
       if (!m || typeof m !== 'object') return;
       if (m.t === 'find') { const st = findStore(); send({ t: 'found', ok: !!st, why: readerWhy, signed: !!(st && st.HasAuthInfo) }); return; }
       if (m.t === 'watch' && typeof m.sport === 'string') { clearInterval(watchT); lastG = ''; watchId = m.id;
-        const look = () => { try { const st = findGames(); if (!st) return; let g = null; inLook = true; try { g = st.GetGame({ sport: m.sport, gameId: m.id }); } finally { inLook = false; } if (!g) return; const o = {};
+        const look = () => { try { const L = tabs && !pushed ? tabs.plays(m.sport, m.id) : null; if (L) send({ t: 'plays', d: L, at: Date.now(), by: 'look' }); } catch (e) { /* only watching */ } // (1.96.0: where the socket isn't heard, a late start, the plays off Real's page itself)
+          try { const st = findGames(); if (!st) return; let g = null; inLook = true; try { g = st.GetGame({ sport: m.sport, gameId: m.id }); } finally { inLook = false; } if (!g) return; const o = {};
           for (const k of FIELDS) { const v = g[k]; if (v !== undefined && (v === null || typeof v !== 'object')) o[k] = v; }
           const ai = g.additionalInfo; if (ai && ai.displayMinutes != null) o.additionalInfo = { displayMinutes: ai.displayMinutes, displaySeconds: ai.displaySeconds };
           for (const k of ['awayTimeoutsLeft', 'homeTimeoutsLeft', 'context', 'awayInBonus', 'homeInBonus']) { const v = g[k]; if (v !== undefined && (v === null || typeof v !== 'object')) o[k] = v; } // (1.58.1: Real's live notice and the timeouts left — stopSee, as pickGame) (1.67.0 (c): and the bonus)
@@ -830,6 +866,7 @@
           if (ai && typeof ai === 'object') { const e = ai.ephemeralInfo, t = e == null ? '' : typeof e === 'string' ? e : e.display || e.text || e.label || e.title || e.message || ''; o.liveNote = typeof t === 'string' ? t.replace(/\s+/g, ' ').trim().slice(0, 140) : ''; }
           const sig = JSON.stringify(o); if (sig !== lastG) { lastG = sig; send({ t: 'game', g: o, at: Date.now() }); } } catch (e) { /* only watching */ } };
         watchLook = look; watchT = setInterval(look, 300); look(); return; } // (1.66 (c): 500 → 300 ms — the store's own updates heard at once, kick)
+      if (m.t === 'boxon') { let r = 'no tree'; try { if (tabs) r = tabs.on(m.sport, m.id); } catch (x) { r = 'error'; } send({ t: 'boxon', r }); return; } // (1.96.0: Real's own page asked to start its live box — realBoxTurn)
       if (m.t === 'unwatch') { clearInterval(watchT); watchT = 0; watchLook = null; watchId = null; return; }
       if (m.t === 'abort') { const c = ctls.get(m.id); if (c) { ctls.delete(m.id); try { c.abort(); } catch (x) { /* */ } } return; }
       if (typeof m.url !== 'string' || !isApi(m.url)) return; // (Real's data server only)
@@ -869,6 +906,8 @@
       else if (m.t === 'answer') heardAnswer(m.url, m.status);
       else if (m.t === 'game') storeGame(m.g, +m.at || Date.now()); // (Real's live store, read in the page)
       else if (m.t === 'ws') wsHeard(m.d, +m.at || Date.now()); // (1.70.12 (l): Real's socket's box update, heard in the page)
+      else if (m.t === 'plays') playsHeard(m.d, +m.at || Date.now(), m.by); // (1.96.0: Real's plays, heard in the page)
+      else if (m.t === 'boxon') realBoxSay(m.r);
       else if (m.t === 'pagebox') boxFromPage(m.id, m.sport, m.d, +m.at || Date.now()); // (1.70.12 (l): Real's page's own box)
     } catch { /* only listening */ }
   }
@@ -902,7 +941,7 @@
       bridge.NS = 'rp' + Math.random().toString(36).slice(2, 12);
       document.addEventListener(bridge.NS + ':s', e => { try { fromPage(JSON.parse(e.detail)); } catch { /* not ours */ } });
       const s = document.createElement('script');
-      s.textContent = `(${pageAgent.toString()})(${JSON.stringify(bridge.NS)}, ${JSON.stringify(API)}, ${wsTapInstall.toString()});`; // (1.70.12 (l): the socket's tap, the same function as in the page's world)
+      s.textContent = `(${pageAgent.toString()})(${JSON.stringify(bridge.NS)}, ${JSON.stringify(API)}, ${wsTapInstall.toString()}, ${playPick.toString()}, ${realTabsKit.toString()});`; // (1.70.12 (l): the socket's tap, the same function as in the page's world)
       (document.head || document.documentElement).appendChild(s); s.remove();
       bridge.on = true;
       if (bridge.ready) { pageStart.app = bridge.app; checkLate(); } // (set up after the script: Real's code may have run first)
@@ -989,7 +1028,7 @@
     return pageFetch(input, init); // (the world's own fetch, never the bridge: only the script's own reads go through that)
   }
   try { W.fetch = wrappedFetch; } catch { /* ignore */ }
-  try { wsTapInstall(W, (d, at) => wsHeard(d, at)); } catch { /* (1.70.12 (l): Real's socket as it was) */ }
+  try { wsTapInstall(W, (d, at, ev) => (ev === 'plays' ? playsHeard(d, at, 'push') : wsHeard(d, at)), playPick); } catch { /* (1.70.12 (l): Real's socket as it was) */ }
   // …and the same for anything the app sends with XMLHttpRequest. Only listened to: the request goes out exactly as the app made it.
   try {
     const XP = W.XMLHttpRequest && W.XMLHttpRequest.prototype, open0 = XP && XP.open, set0 = XP && XP.setRequestHeader, send0 = XP && XP.send;
@@ -1174,6 +1213,7 @@
       RP[fn] = function () {
         let fid = null, ejId = null, ejFeed = false, bx = null; try { if (!ownResp.has(this)) { const u = String(this.url || ''); heardAnswer(u, this.status); if (fn === 'json' && this.status === 200 && !ownUrls.has(u)) bx = pageBoxOf(u); /* (1.70.12, fix round 2 — R-F3: the panel's own read through Real's reader is never "heard from Real's page") */ const m = fn === 'json' && u.startsWith(API) ? /\/games\/(\d+)\/sport\/soccer\/feed\b|\/livefeed\/all\/feed\b/.exec(u) : null; if (m) fid = m[1] || '*'; const q = fn === 'json' && u.startsWith(API) ? /\/games\/(\d+)\/sport\/nhl\/(feed|plays)\b|\/livefeed\/all\/feed\b/.exec(u) : null; if (q) { ejId = q[1] || '*'; ejFeed = q[2] === 'feed'; } } } catch { /* only listening */ }
         const out = f0.apply(this, arguments);
+        if (fn === 'json') { try { const q = this.status === 200 && !ownResp.has(this) && !ownUrls.has(String(this.url || '')) ? /^https:\/\/(?:web|mobileweb)\.realapp\.com\/(?:games\/(\d+)\/sport\/([a-z]+)\/(?:feed|plays)|livefeed\/all\/feed)\b/.exec(String(this.url || '')) : null; if (q) out.then(j => { try { playsPage(q[1] || null, q[2] || null, j); } catch { /* only listening */ } }, () => {}); } catch { /* only listening */ } } // (1.96.0: every sport's plays in the answers Real's page takes itself — playsPage)
         if (bx) { try { out.then(j => { try { boxFromPage(bx.id, bx.sport, j); } catch { /* only listening */ } }, () => {}); } catch { /* only listening */ } } // (1.70.12 (l): Real's page's own box of the game on screen — boxFromPage)
         if (ejId) { try { out.then(j => { try { if (ejId !== '*') ejHear(ejId, j, 'nhl', ejFeed); else for (const gid of new Set((j?.plays || []).filter(x => x?.sport === 'nhl' && /penalt/i.test(String(x?.type || ''))).map(x => x.gameId))) ejHear(gid, (j.plays || []).filter(x => x?.gameId === gid)); } catch { /* only listening */ } }, () => {}); } catch { /* only listening */ } } // (1.70.0 (d) D1: an NHL ejection from the feeds Real's page reads itself — ejHear)
         if (fid) { try { out.then(j => { try { if (fid !== '*') cardsHeard(fid, j); else for (const gid of new Set((j?.plays || []).filter(x => x?.type === 'Card' && x.sport === 'soccer').map(x => x.gameId))) cardsHeard(gid, (j.plays || []).filter(x => x?.gameId === gid)); if (fid === '*') for (const gid of new Set((j?.plays || []).filter(x => /^(Goal|Substitution|VAR)$/.test(String(x?.type || '')) && x.sport === 'soccer').map(x => x.gameId))) saPlaysSee(gid, (j.plays || []).filter(x => x?.gameId === gid)); /* (1.63.11: soccer's added time — the card entries stay the card games') */ } catch { /* only listening */ } }, () => {}); } catch { /* only listening */ } } // (1.63.5: soccer's card plays from the feeds Real's page reads itself)
@@ -1477,7 +1517,7 @@
     else fixSeen(path, b); // (review of the reads, F2: a read of a kept path without `fixed` — the review, settleGame, a final read, the screen's box — replaces the kept copy when whole, else drops it)
     try { hmHear(path, b); } catch { /* only listening (1.81.0: a reading's lines of a game, a day list — the main screen doesn't ask for them again) */ }
     try { nxHear(path, b); } catch { /* only listening (1.84.14: the names in it, for the search) */ }
-    if (!o || o.noKeep !== true) raSee(path, raw); try { ejSee(path, b); } catch { /* only listening (1.70.0 (d) D1) */ } try { stcHear(path, b); } catch { /* only listening (1.91.0: a count a scorer took back) */ } return b;
+    if (!o || o.noKeep !== true) raSee(path, raw); try { ejSee(path, b); } catch { /* only listening (1.70.0 (d) D1) */ } try { playsPath(path, b); } catch { /* only listening (1.96.0) */ } try { stcHear(path, b); } catch { /* only listening (1.91.0: a count a scorer took back) */ } return b;
   }
   /* 1.84.0 — the NFL's total yards. Real's team box gives two yardages of one side that don't agree: `ruyds` and `pyds` are the official, net
    * ones (a sack's lost yards off the passing), `yds` ("Total yards") is their sum before the sacks come off — above it in 361 of 420 finished
@@ -30356,7 +30396,7 @@ Answer with the JSON object described by the response format.`;
   /* (1.29 re-check) when the panel first showed the score it shows now — the store's push, the live check's /light, the clock read; any
    * other way (run()'s reads) is marked at the next box read, later than it was (never a box called settled too soon). boxStill asks it. */
   let scoreMark = { key: '', sc: '', at: 0 };
-  function markScore(g, at = Date.now()) { if (!g) return; const sc = `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}`; if (scoreMark.key !== cur.key || scoreMark.sc !== sc) scoreMark = { key: cur.key, sc, at }; }
+  function markScore(g, at = Date.now()) { if (!g) return; const sc = `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}`; if (scoreMark.key !== cur.key || scoreMark.sc !== sc) { if (scoreMark.key === cur.key) { try { plScoreSaw(cur.key, sc, at); } catch { /* the 🔧 line's figures (1.96.0) */ } } scoreMark = { key: cur.key, sc, at }; } }
   const STORE_FIELDS = ['period', 'periodName', 'timeRemainingMinutes', 'timeRemainingSeconds', 'clockDecimal', 'status', 'awayTeamScore', 'homeTeamScore', 'isClosed', 'gameEndDateTime'];
   const pickGame = g => { if (!g) return null; const o = {}; for (const k of STORE_FIELDS) { try { const v = g[k]; if (v !== undefined && (v === null || typeof v !== 'object')) o[k] = v; } catch { /* a getter */ } } try { const ai = g.additionalInfo; if (ai && ai.displayMinutes != null) o.additionalInfo = { displayMinutes: ai.displayMinutes, displaySeconds: ai.displaySeconds }; } catch { /* */ }
     // 1.58.1 — Real's live notice (its words only, as liveNote: '' when the game has none now) and the two timeout counts go with every
@@ -31644,6 +31684,7 @@ Answer with the JSON object described by the response format.`;
       const wk = `${cur.watch.sport}:${cur.watch.id}`;
       if (bridge.on) { if (bridge.watching !== wk) { storeSeen.last = ''; bridge.watching = wk; toPage({ t: 'watch', sport: cur.watch.sport, id: cur.watch.id }); } else stopLook('store'); } // (1.66 (c) review: forgotten BEFORE the ask — the listener's first look now answers inside it) // (1.58.1: the listener sends only what changed — this look is a look all the same, stopLook)
       else { const fn = realGameStore(); if (fn) storeGame(fn(cur.watch.sport, cur.watch.id)); }
+      realBoxTurn(); // (1.96.0: Real's own page asked, once, to start its live box; its plays read off it where its socket isn't heard)
       boxFastTick(); // (1.48: Real's box every 12 s (20 s before 1.66) while you watch the game in play — a card, a tackle, a rebound sooner)
       const fold = !view.open; // (1.70.12 (l): folded, the head's clock — its score — is what the read keeps up)
       if (storeAlive() || periodLeft(cur.game, cur.sport) == null || !(fold ? ui?.head?.querySelector?.('.hgclk') : ui?.body?.querySelector('.lt[data-t="1"]'))) return;
@@ -54403,6 +54444,8 @@ Answer with the JSON object described by the response format.`;
       <label class="chk"><input type="checkbox" data-set="learn" ${settings.learn ? 'checked' : ''}> Learn from finished games (grades them, feeds the lessons back in, and corrects confidences and safer lines once there's enough data)</label>
       <label class="chk"><input type="checkbox" data-set="learnAuto" ${settings.learnAuto ? 'checked' : ''}> <span>Learning mode · <input type="number" min="0" max="24" step="1" data-set="learnPerDay" value="${esc(settings.learnPerDay)}" style="width:4.2em;display:inline-block;margin:0 3px;padding:2px 5px"> a day at most <span class="dim">(needs Learn on)</span>${((on) => `<span class="cxd"${on ? '' : ' hidden'}> — on its own, read a few games that start in the next hour or two (before they start only, never in-game; spread over the day's games, not the first ones) so the learner gets more finished games to grade</span> <button class="lnk exb" data-act="exFold" data-k="z:set:learnAuto" aria-expanded="${on}" title="More about this">${on ? '▾' : '▸'}</button>`)(!!(view.exOpen && view.exOpen['z:set:learnAuto']))}</span></label>
       <div class="small dim" data-learnsp>${esc(learnSpendTxt())}</div>
+      <label class="chk"><input type="checkbox" data-set="realBoxSelf" ${settings.realBoxSelf !== false ? 'checked' : ''}> Start Real's live box by itself</label>
+      <div class="small dim">On a live game's page, as if you had opened its Game tab. Nothing is sent or changed on your account.</div>
       <label class="chk"><input type="checkbox" data-set="kalshiClock" ${settings.kalshiClock === true ? 'checked' : ''}> Kalshi's live game clock <span class="dim">(NBA, WNBA, college basketball, NFL, college football, NHL — for the live lines' clock only)</span></label>
       <div class="small dim">${KALSHI_NOTE}${kalshiOffVer || gv('kalshiOff', null) === VER ? ' <b>Off for this version: Kalshi refused the panel\'s request (403) — it won\'t be asked again until the next version.</b>' : ''}</div>
       <div class="sec sg">Your bar &amp; budget</div>
@@ -63331,7 +63374,7 @@ Answer with the JSON object described by the response format.`;
     if (heard && st?.playerBoxScores) { try { stcSee(watch.sport, watch.id, st.playerBoxScores, { clk: stcClk(watch.sport, watch.id) }); } catch { /* only listening (1.91.0) */ } }
     if (st) rsReopen(); // (1.29 final review, round 3: within a take-back's minutes, the box that follows it reopens a prop the goal had settled)
     let moved = false;
-    if (st) { boxLast = { key, at: boxAt, st }; const sig = boxSigOf(st); moved = sig !== boxSigNow; boxSigNow = sig; if (moved) boxCntNow = boxCntOf(st); if (heard && (!heard.part || heard.part.gb)) boxHeard = { key, at: boxAt }; if (heard) boxHeardAny = { key, at: boxAt }; liveStTook(how); } // (1.70.12 (l): the box held, for Real's socket's updates to be added to; what it shows — boxDraw, the poll's levels)
+    if (st) { boxLast = { key, at: boxAt, st }; const sig = boxSigOf(st); moved = sig !== boxSigNow; boxSigNow = sig; if (moved) boxCntNow = boxCntOf(st); if (heard && (!heard.part || heard.part.gb)) boxHeard = { key, at: boxAt }; if (heard) boxHeardAny = { key, at: boxAt }; liveStTook(how); try { plBox(key, st, Date.now()); } catch { /* the 🔧 line's figures (1.96.0) */ } } // (1.70.12 (l): the box held, for Real's socket's updates to be added to; what it shows — boxDraw, the poll's levels)
     return { at: st ? boxAt : 0, moved, sc: st ? pushBoxSc(st) : null };
   }
   /* 1.29 — the box after a pushed score. Real's live store shows a goal the moment it is scored, but the lines that read the box (the
@@ -63658,7 +63701,7 @@ Answer with the JSON object described by the response format.`;
    *  box held when it binds to the game on screen — every row a row of that box (its id) or of one of the game's two sides (its teamId), the
    *  team boxes, when sent, naming both sides — rows by id, the game's box whole, its stats shallow. Else set aside, counted. */
   function wsHeard(p, at = Date.now()) {
-    liveSt.ws.seen++;
+    liveSt.ws.seen++; try { plBoxMsg(p, at); } catch { /* the 🔧 line's figures (1.96.0) */ }
     try { if (!boxFromWs(p, at)) liveSt.ws.off++; } catch { liveSt.ws.off++; }
   }
   function boxFromWs(p, at) {
@@ -63680,7 +63723,7 @@ Answer with the JSON object described by the response format.`;
    * (`statValues[].type`; made and tried by SX_TLK's 19 to 22). One door for every source, plSee, and one answer, plOf: what a player has by the plays, and since when. Tab memory, six games, numbers under
    * Real's ids: nothing stored, sent, learnt or graded. The box stays the one that settles: who lays a play's count over it says so, and lets it go when the box doesn't confirm it. */
   const PL_GAMES = 6, PL_MAX = 1200, PL_SRC = { push: 'real', page: 'real', nhl: 'nhl', nbap: 'nbap' }, PL_USE = ['real', 'nhl']; // (whose plays are one list: Real's pushed ones and those its own page read are the same plays; the NBA's own play-by-play is compared and counted alone, never handed on)
-  const plG = new Map(); // `${game id}|${sport}` → { gid, sport, at, F: { family: { P: Map(play id → { t, u, at, dl, men }), M: the men worked out, null when a play moved } } }
+  const plG = new Map(); // `${game id}|${sport}` → { gid, sport, at, F: { family: { P: Map(play id → { t, u, v (when this version was heard), dl, src, men }), M: the men worked out, null when a play moved } } }
   const plNum = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
   /** Counts that come from plays, for one game. `list`: [{ id, t (ms, when its source made the play), u? (ms, when it was last changed), dl: 1 when taken back, men: [{ pid (Real's player id), c: { type code: his count after this play } }] }]; the newest version of a play by its id wins.
    *  `src`: 'push' (Real's GameUpdated), 'page' (an answer Real's own page took), 'nhl', 'nbap'. → how many plays were new or changed. */
@@ -63692,8 +63735,9 @@ Answer with the JSON object described by the response format.`;
       if (!p || p.id == null || !Array.isArray(p.men)) continue; const id = String(p.id), t = +p.t || 0, u = +p.u || 0, was = F.P.get(id); if (!(t > 0)) continue;
       if (was && (u < was.u || (u === was.u && was.src === 'push' && src === 'page' && at - was.v < 3000))) continue; /* (an older version of it: an answer asked before the push that changed it) */
       const men = p.dl ? [] : p.men.filter(m => m && m.pid != null && m.c && typeof m.c === 'object').map(m => { const c = {}; for (const x in m.c) { const v = plNum(m.c[x]); if (v != null && /^\d{1,4}$/.test(x)) c[x] = v; } return { pid: String(m.pid), c }; });
-      const e = { t, u, at: was ? was.at : at, v: at, dl: p.dl ? 1 : 0, src, men }; if (was && was.dl === e.dl && was.t === t && JSON.stringify(was.men) === JSON.stringify(men)) { was.u = u; was.src = src; continue; }
-      F.P.set(id, e); F.M = null; n++;
+      const same = !!was && was.dl === (p.dl ? 1 : 0) && was.t === t && JSON.stringify(was.men.map(m => [m.pid, m.c])) === JSON.stringify(men.map(m => [m.pid, m.c])); if (same) { was.u = u; was.src = src; was.v = at; continue; }
+      for (const m of men) { const o = was && was.men.find(x => x.pid === m.pid); m.a = {}; for (const x in m.c) m.a[x] = o && o.c[x] === m.c[x] ? o.a[x] : at; } /* (when each count of his was first heard here) */
+      F.P.set(id, { t, u, v: at, dl: p.dl ? 1 : 0, src, men }); F.M = null; n++;
     }
     if (F.P.size > PL_MAX) { const L = [...F.P].sort((a, b) => a[1].t - b[1].t); for (const [id] of L.slice(0, F.P.size - PL_MAX)) F.P.delete(id); F.M = null; }
     if (!F.P.size) return 0; G.at = at; plG.delete(k); plG.set(k, G);
@@ -63705,7 +63749,7 @@ Answer with the JSON object described by the response format.`;
   function plMen(F) {
     if (F.M) return F.M; const M = new Map();
     for (const p of [...F.P.entries()].filter(([, p]) => !p.dl).sort((a, b) => a[1].t - b[1].t || (+a[0] || 0) - (+b[0] || 0)).map(x => x[1])) for (const m of p.men) {
-      const was = M.get(m.pid), e = { c: m.c, t: {}, at: {} }; for (const x in m.c) { const same = was && was.c[x] === m.c[x]; e.t[x] = same ? was.t[x] : p.t; e.at[x] = same ? was.at[x] : p.at; } M.set(m.pid, e); }
+      const was = M.get(m.pid), e = { c: m.c, t: {}, at: {} }; for (const x in m.c) { const same = was && was.c[x] === m.c[x]; e.t[x] = same ? was.t[x] : p.t; e.at[x] = same ? was.at[x] : m.a[x]; } M.set(m.pid, e); }
     return F.M = M;
   }
   /** What a player has by the plays → { c: { type code: count }, t: { type code: ms, when the play was made that count has stood since }, at: { type code: ms, when it was heard here }, src: { type code: 'real' | 'nhl' } } | null: no play names him. The further of two sources; never the NBA's own play-by-play. */
@@ -63714,8 +63758,76 @@ Answer with the JSON object described by the response format.`;
     let o = null; for (const f of PL_USE) { const F = G.F[f], m = F && plMen(F).get(id); if (!m) continue; o ||= { c: {}, t: {}, at: {}, src: {} }; for (const x in m.c) if (!(x in o.c) || m.c[x] > o.c[x]) { o.c[x] = m.c[x]; o.t[x] = m.t[x]; o.at[x] = m.at[x]; o.src[x] = f; } }
     return o;
   }
-  /** Something heard for the game on screen: what the box is still short of (the 🔧 line's figures — plLine). */
-  function plMark() { /* below, with the 🔧 lines */ }
+  /* Real's own plays → plSee's list: his line on each play, by its codes; basketball's fouls never (the plays have them half a minute late). */
+  const plTime = v => { if (typeof v !== 'string' || !v) return 0; const t = Date.parse(/[zZ]$|[+-]\d\d:?\d\d$/.test(v) ? v : `${v.replace(' ', 'T').slice(0, 23)}Z`); return Number.isFinite(t) ? t : 0; };
+  function plList(plays, sport) {
+    const no = HOOPS.has(sport) ? '7' : ''; return (plays || []).filter(p => p && p.id != null).map(p => ({ id: p.id, t: plTime(p.realCreatedAt) || plTime(p.createdAt), u: plTime(p.updatedAt), ...(p.deletedAt ? { dl: 1 } : {}),
+      men: Object.keys(p.metadata || {}).filter(k => /^\d+$/.test(k) && p.metadata[k] && typeof p.metadata[k] === 'object').map(pid => { const c = {}; for (const x of Object.keys(p.metadata[pid])) if (x !== no && /^\d{1,4}$/.test(x) && plNum(p.metadata[pid][x]) != null) c[x] = p.metadata[pid][x]; return { pid, c }; }) }));
+  }
+  /** Real's plays, each naming its game: pushed on its game socket ('push'), or read off its page where that isn't heard ('look'), or an answer its page took beside the script ('page'). Hockey's ejections and soccer's cards hear them too (1.70.0 (d), 1.63.5). */
+  function playsHeard(list, at = Date.now(), by = 'push') {
+    const push = by === 'push', S = plSt; if (push) S.msg++; if (!Array.isArray(list) || !list.length) return 0; const G = new Map(); let n = 0;
+    for (const p of list) { if (!p || p.gameId == null || !p.sport) continue; const k = `${p.gameId}|${p.sport}`; if (!G.has(k)) G.set(k, []); G.get(k).push(p); }
+    for (const [k, P] of G) { const [gid, sport] = k.split('|'), L = plList(P, sport), F = plG.get(k), here = !!cur.watch && String(cur.watch.id) === gid && cur.watch.sport === sport;
+      if (push) for (const p of L) { const was = F && F.F.real && F.F.real.P.has(String(p.id)); S.plays++; if (p.dl) S.back++; else if (was) S.chg++; else { S.neu++; if (p.t > 0 && at - p.t < 120000) plKeep(S.late, Math.max(0, (at - p.t) / 1000)); } if (p.men.some(m => Object.keys(m.c).length)) S.line++; if (here) S.here++; }
+      const m = plSee(gid, sport, L, push ? 'push' : 'page', at); if (by === 'look') S.look += m; n += m;
+      try { if (sport === 'nhl') ejHear(gid, P); else if (sport === 'soccer') cardsHeard(gid, P); } catch { /* only listening */ } }
+    return n;
+  }
+  /** The plays of an answer: a game in play's own /feed or /plays (Real's page's, or the panel's: playsPath), or the live feed's of the game on screen. A game that is over or to come is nobody's here. */
+  function playsPage(id, sport, j, at = Date.now()) {
+    const P = Array.isArray(j) ? j : j && Array.isArray(j.plays) ? j.plays : null; if (!P || !P.length) return 0; const w = cur.watch, here = w && cur.game && isLive(cur.game);
+    if (id == null) return here ? plSee(w.id, w.sport, plList(P.filter(p => p && String(p.gameId) === String(w.id) && p.sport === w.sport), w.sport), 'page', at) : 0;
+    const g = !Array.isArray(j) && j.game && typeof j.game === 'object' ? j.game : null; if (g ? !isLive(g) : !(here && String(w.id) === String(id) && w.sport === sport)) return 0;
+    const n = plSee(id, sport, plList(P, sport), 'page', at); plSt.page += n; return n;
+  }
+  function playsPath(path, b) { const m = /^\/games\/(\d+)\/sport\/([a-z]+)\/(?:feed|plays)\b/.exec(String(path || '')); if (m && b) playsPage(m[1], m[2], b); }
+  /* Real's own page asked to start its live box (realTabsKit), once for each time Real's page is there: only a game in play that is the page's own, the tab in front, Real signed in, never a fight, a match or a tournament (what they show comes another way), ⚙ "Start Real's live box by itself" on.
+   * The first look a second and a half after the game is there, then every five; three errors and it is left alone until the next version of the script. Never a tap made up on the page, never another way in. */
+  const RB = { key: '', next: 0, st: '', looks: 0, n: 0, at: 0, found: 0, first: 0, err: null, kit: null };
+  const RB_KEY = 'realBox', RB_ERR = 3;
+  function realBoxOff() { if (RB.err == null) { const e = gv(RB_KEY, null); RB.err = e && e.v === VER ? +e.n || 0 : 0; } return RB.err >= RB_ERR; }
+  function realBoxSay(r) {
+    if (r === 'error') { realBoxOff(); RB.err++; try { gs(RB_KEY, { v: VER, n: RB.err }); } catch { /* counted in this tab */ } } if (r === 'asked') { RB.n++; RB.at = Date.now(); RB.found = RB.looks; RB.first = 0; }
+    RB.st = String(r || 'not found');
+  }
+  function realBoxTurn(now = Date.now()) {
+    const w = cur.watch; if (!w || !cur.game || !isLive(cur.game) || INDIVIDUAL.has(w.sport) || document.hidden) return; const k = `${w.sport}:${w.id}|${location.pathname}`; if (RB.key !== k) Object.assign(RB, { key: k, next: now + 1500, looks: 0, st: '' });
+    if (!bridge.on) { RB.kit ||= realTabsKit(W.document || document, playPick); if (!plSt.plays) { try { const L = RB.kit.plays(w.sport, w.id); if (L) playsHeard(L, now, 'look'); } catch { /* only a look */ } } }
+    if (now < RB.next) return; RB.next = now + 5000;
+    if (settings.realBoxSelf === false) { RB.st = 'switched off'; return; } if (realBoxOff()) { RB.st = 'errors'; return; }
+    if (realSigned() == null) realClient(); if (realSigned() !== true) { RB.st = 'signed out'; return; }
+    RB.looks++; if (bridge.on) { toPage({ t: 'boxon', sport: w.sport, id: w.id }); return; } let r = 'error'; try { r = RB.kit.on(w.sport, w.id); } catch { r = 'error'; } realBoxSay(r);
+  }
+  /* The 🔧 lines' figures: counts and seconds, tab memory, nothing of a play's words, a name or a number of anybody's. wait: a count a play had before the box, of the game on screen. */
+  const plSt = { msg: 0, plays: 0, neu: 0, chg: 0, back: 0, line: 0, here: 0, late: [], look: 0, page: 0, wait: new Map(), wk: '', lead: { real: [], nhl: [], nbap: [] }, never: 0, undone: 0, box1: 0, score: [], sc: [], box: { n: 0, rows: 0, whole: 0, gap: [], at: 0, key: '' } };
+  const plKeep = (a, v) => { a.push(v); if (a.length > 600) a.splice(0, a.length - 600); };
+  /** A count heard on a play of the game on screen, set beside the box held: more than it has → waited for from this moment; as much already → the box was first. */
+  function plMark(G, fam, at) {
+    const w = cur.watch, S = plSt; if (!w || String(w.id) !== G.gid || w.sport !== G.sport || !Array.isArray(cur.liveBox) || !cur.liveBox.length) return; if (S.wk !== cur.key) { S.wk = cur.key; S.wait.clear(); }
+    const M = plMen(G.F[fam]); for (const r of cur.liveBox) { const pid = String((r && r.playerId) ?? ''), m = M.get(pid); if (!m) continue; for (const c of r.statValues || []) { const x = String(c && c.type), n = m.c[x], has = plNum(c && c.value); if (n == null || has == null || m.at[x] !== at) continue; const k = `${fam}|${pid}|${x}`, q = S.wait.get(k); if (n > has) { if (!q || q.n < n) S.wait.set(k, { n, at }); } else if (n === has && n > 0 && at - m.t[x] < 120000) S.box1++; } }
+  }
+  /** A box landed: the counts it was waited for, the ones a play gave and took back, the ones it never had in three minutes; and the score it is of. */
+  function plBox(key, st, now) {
+    const S = plSt; if (S.wk === key && S.wait.size) { const G = cur.watch && plG.get(`${cur.watch.id}|${cur.watch.sport}`), by = new Map((st.playerBoxScores || []).map(r => [String((r && r.playerId) ?? ''), r]));
+      for (const [k, q] of S.wait) { const [fam, pid, x] = k.split('|'), r = by.get(pid), c = r && (r.statValues || []).find(v => v && String(v.type) === x), has = plNum(c && c.value), m = G && G.F[fam] && plMen(G.F[fam]).get(pid); if (has != null && has >= q.n) { plKeep(S.lead[fam], Math.max(0, (now - q.at) / 1000)); S.wait.delete(k); } else if (!m || !(m.c[x] >= q.n)) { S.undone++; S.wait.delete(k); } else if (now - q.at > 180000) { S.never++; S.wait.delete(k); } } }
+    const sc = S.sc.length ? pushBoxSc(st) : null; if (sc) S.sc = S.sc.filter(q => { if (q.key !== key || now - q.at > 180000) return false; if (sc[0] >= q.a && sc[1] >= q.h) { plKeep(S.score, Math.max(0, (now - q.at) / 1000)); return false; } return true; });
+  }
+  /** A score first seen (Real's store, or a read): waited for in the box. */
+  function plScoreSaw(key, sc, at) { const [a, h] = String(sc).split('-').map(Number), S = plSt; if (!(a >= 0 && h >= 0)) return; S.sc = S.sc.filter(q => q.key === key && q.a <= a && q.h <= h); S.sc.push({ key, a, h, at }); if (S.sc.length > 40) S.sc.shift(); }
+  /** One of Real's box updates: how far from the last, how many rows, and how many as long as the row held. */
+  function plBoxMsg(p, at) {
+    const B = plSt.box, held = new Map((Array.isArray(cur.liveBox) ? cur.liveBox : []).map(r => [String(r && r.id), ((r && r.statValues) || []).length])); if (B.at && B.key === cur.key) plKeep(B.gap, (at - B.at) / 1000); B.at = at; B.key = cur.key; B.n++; if (RB.at && !RB.first) RB.first = at;
+    for (const r of (p && Array.isArray(p.playerBoxScores) ? p.playerBoxScores : [])) { B.rows++; const n = ((r && r.statValues) || []).length; if (n && n >= (held.get(String(r.id)) || 0)) B.whole++; }
+  }
+  const plMid = (a, unit = ' s') => { if (!a.length) return ''; const L = [...a].sort((x, y) => x - y), q = f => { const v = L[Math.min(L.length - 1, Math.floor(f * L.length))]; return v < 10 ? v.toFixed(1) : String(Math.round(v)); }; return `median ${q(0.5)}${unit}, worst ${q(1)}${unit} of ${L.length}`; };
+  /** The two 🔧 lines. */
+  function plReport() {
+    const S = plSt, out = [], B = S.box, w = RB.st && ({ on: 'on, started by the panel', open: 'on, opened by you', asked: 'just asked for', waiting: 'asked for, not up yet' }[RB.st] || `not started: ${RB.st}`);
+    if (S.msg || S.look || S.page || S.score.length) out.push(`Real's plays (1.96.0 — this page since it opened, counts only): pushed ${S.msg} message${S.msg === 1 ? '' : 's'}, ${S.plays} play${S.plays === 1 ? '' : 's'} (${S.neu} new, ${S.chg} changed, ${S.back} taken back; with a player's line ${S.line}; of the game on screen ${S.here})${S.late.length ? `; here after Real made them: ${plMid(S.late)}` : ''}; read off Real's page ${S.look}, in its answers ${S.page}; a play's count stood before the box had it: ${['real', 'nhl', 'nbap'].map(f => (S.lead[f].length ? `${{ real: "Real's", nhl: "the NHL's", nbap: "the NBA's" }[f]} ${plMid(S.lead[f])}` : '')).filter(Boolean).join(' · ') || 'none yet'}; the box had it first ${S.box1}×, never confirmed ${S.never}×, taken back ${S.undone}×; a score's first sighting to the box of it: ${plMid(S.score) || 'none yet'}`);
+    if (w || B.n) out.push(`Real's live box, pushed (1.96.0): ${w || 'not asked for'}${RB.n ? ` · asked ${RB.n}× (at look ${RB.found}${RB.first ? `; first update ${((RB.first - RB.at) / 1000).toFixed(1)} s later` : '; no update since'})` : ''} · ${B.n} update${B.n === 1 ? '' : 's'}${B.gap.length ? `, apart: ${plMid(B.gap)}` : ''} · whole rows ${B.whole} of ${B.rows}`);
+    return out;
+  }
   /* ---- 1.96.0 — counts as a play has them (end) */
   /** The 🔧 report's line (counts only — never a frame's content, an address or an id). */
   function liveStReport() {
