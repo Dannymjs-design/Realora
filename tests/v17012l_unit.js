@@ -219,13 +219,13 @@ const NAMES = ['lpLeaseTake', 'cur', 'view', 'wrappedFetch', 'boxFastTick', 'rea
     const S = L([...NAMES, 'boxSoon'], { settings: { minConf: 60, apiKey: 'sk-ant-test', auto: false, learn: false, open: true } }, { fetch, win: XHR, setTimeout: (fn, ms) => { if (/edgeLinesTick|kptSync|steSync/.test(String(fn))) return 0; /* (1.81.0, 1.84.64, 1.92.0: the page's first look for the phone's ★ lines, for the Saved list and for Edge's stat changes isn't the box's timer) */ if ((ms || 0) >= 1000 && ms < 20000) { const t = { fn, ms, at: Date.now() + ms }; queue.push(t); return t; } return ms >= 20000 ? 0 : setTimeout(fn, Math.min(ms || 0, 3)); } });
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
     Object.assign(S.cur, { key: `nba:${ID}`, gameId: ID, sport: 'nba', watch: { id: ID, sport: 'nba' }, game: G(), gameAt: Date.now(), data: recOf(), preds: { pre: recOf(), live: null, half: null, live2: null }, liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: 0, phase: 'done' });
-    if (S.readLiveBox0) await S.readLiveBox0(S.cur.watch, () => true, 'page', { st: BOX(4), at: Date.now() - 10000 });
+    if (S.readLiveBox0) await S.readLiveBox0(S.cur.watch, () => true, 'page', { st: BOX(4, 40, 38), at: Date.now() - 10000 }); // (the box of the score on the board: until 1.96.0 this check had fired another of the page's timers and passed by it)
     skew += 5000; if (S.wsHeard) S.wsHeard({ playerBoxScores: [row(1, A, 5)] }, Date.now()); skew += 5000; if (S.wsHeard) S.wsHeard({ playerBoxScores: [row(1, A, 6)] }, Date.now()); // (the socket alive for this game; 1.96.0: two updates within 20 s of each other, the newest under 15 s old, now that Real's page starts it for every game: one alone had stood for a minute)
-    const n = () => reads.filter(x => /\/stats$/.test(x)).length, fire = async () => { const t = queue.shift(); if (t) { skew = Math.max(skew, t.at - realNow()); t.fn(); } await sleep(20); };
+    const n = () => reads.filter(x => /\/stats$/.test(x)).length, fire = async () => { const i = queue.findIndex(t => /boxGap/.test(String(t.fn))), t = i < 0 ? null : queue.splice(i, 1)[0]; /* (the box's own timer, none of the page's others) */ if (t) { skew = Math.max(skew, t.at - realNow()); t.fn(); } await sleep(20); };
     skew += 4000; const at1 = Date.now(); if (S.boxSoon) S.boxSoon(at1); await sleep(20);
     const r0 = n(); skew += 800; if (S.wsHeard) S.wsHeard({ playerBoxScores: [row(1, A, 8)] }, Date.now()); queue.sort((x, y) => x.at - y.at); await fire();
     check('§4c a score while Real\'s socket brings the box: no read at once, and none once the socket\'s update for it came (1.70.10: a read at once)', r0 === 0 && n() === 0, { atOnce: r0, after: n() });
-    skew += 6000; const at2 = Date.now(); if (S.boxSoon) S.boxSoon(at2); await sleep(20); queue.sort((x, y) => x.at - y.at); await fire(); await sleep(20);
+    skew += 6000; S.cur.game = { ...S.cur.game, awayTeamScore: 42 }; const at2 = Date.now(); if (S.boxSoon) S.boxSoon(at2); await sleep(20); queue.sort((x, y) => x.at - y.at); await fire(); await sleep(20);
     check('…and when the socket\'s update doesn\'t come within the 2 s: the box is read', n() === 1, n());
     Date.now = realNow;
   }
