@@ -59,7 +59,7 @@ const NAMES = ['lpLeaseTake', 'cur', 'view', 'wrappedFetch', 'boxFastTick', 'rea
     check('§1d2 (fix round 2 — R-F7) the tap listens through EventTarget\'s own addEventListener: an override on Real\'s socket class is never called', ownAdd === 0, ownAdd);
     check('§1d (guard) the socket\'s address was never read (its url getter, the constructor\'s arguments — the handshake carries the sign-in)', urlReads.length === 0, urlReads.length);
     const leak = parsed.filter(x => /SID-SECRET|owner@example|SocketInitialData|"GameUpdated"|GameStatsUpdatedX|Leaderboard/.test(x));
-    check('§1e no decoy parsed — the open packet, the connect packet, SocketInitialData, another event, a near-name, a binary frame: the prefix check comes first', leak.length === 0 && parsed.some(x => /^\["GameStatsUpdated"/.test(x)), { leak: leak.length, parsed: parsed.length });
+    check('§1e no decoy parsed — the open packet, the connect packet, SocketInitialData, a GameUpdated with no play in it (1.96.0: one with plays is — v307_push_unit), a near-name, a binary frame: the prefix check comes first', leak.length === 0 && parsed.some(x => /^\["GameStatsUpdated"/.test(x)), { leak: leak.length, parsed: parsed.length });
     const r1 = (S.cur.liveBox || []).find(r => r.id === 1);
     check('§1f the game on screen\'s GameStatsUpdated is taken: its row added to the box held, through the one writer', !!r1 && r1.statValues[0].value === '9' && (S.cur.liveBox || []).length === 2, r1 && r1.statValues[0]);
     check('§1g …another game\'s (rows of neither side, ids not in the box held) set aside, counted', !!S.liveSt && S.liveSt.ws.seen === 2 && S.liveSt.ws.took === 1 && S.liveSt.ws.off === 1, S.liveSt && S.liveSt.ws);
@@ -72,7 +72,7 @@ const NAMES = ['lpLeaseTake', 'cur', 'view', 'wrappedFetch', 'boxFastTick', 'rea
     const pa = (/function pageAgent\(NS, API\) \{[\s\S]*?\n {2}\}\n/.exec(SRC) || [''])[0];
     check('§1j beside the page, the listener in Real\'s page runs the same tap (its third argument) and sends only the payload', /arguments\[2\]/.test(pa) && /t: 'ws', d, at/.test(pa) && /\$\{wsTapInstall\.toString\(\)\}/.test(SRC));
     const tapSrc = S.wsTapInstall ? Function.prototype.toString.call(S.wsTapInstall) : '';
-    check('§1k (source) the tap never touches .url, never keeps a frame (no store, no log), and its allow-list is GameStatsUpdated alone', !!tapSrc && !/\.url\b|args\[|args\.|String\(args|JSON\.stringify\(args|\$\{args|GM_|note\(|gs\(|console\./.test(tapSrc) /* (fix round 2, R-F7's note: args.at(0) and the like too) */ && (tapSrc.match(/GameStatsUpdated/g) || []).length === 2 && !/SocketInitialData|GameUpdated"/.test(tapSrc));
+    check('§1k (source) the tap never touches .url, never keeps a frame (no store, no log), and its allow-list is GameStatsUpdated and, 1.96.0, GameUpdated (its plays alone: v307_push_unit b)', !!tapSrc && !/\.url\b|args\[|args\.|String\(args|JSON\.stringify\(args|\$\{args|GM_|note\(|gs\(|console\./.test(tapSrc) /* (fix round 2, R-F7's note: args.at(0) and the like too) */ && (tapSrc.match(/GameStatsUpdated/g) || []).length === 2 && !/SocketInitialData/.test(tapSrc) && (tapSrc.match(/\bGame[A-Z][A-Za-z]*(?=[|')"])/g) || []).every(x => x === 'GameStatsUpdated' || x === 'GameUpdated'));
   }
   // ==================================================================================================================================
   // §2 Real's page's own /stats answer heard (Response.json) — the whole box only, the game on screen only; a read asked before it set aside
