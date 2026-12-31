@@ -35060,13 +35060,18 @@ Answer with the JSON object described by the response format.`;
   /** The game's players by name — the reading's projections and props (Claude's and its own lines) and Real's box: how many share each
    *  first and last name. Memoised per reading and box. */
   let chatRosterMemo = new Map(); // (1.55 review: one entry a reading — the Live board's rows come from several readings at once)
+  /** (1.96.0) A row's player by his whole name: Real's box writes "K. Sanders" beside it, and that one stood in the roster as a second Sanders, so that his last name alone, as people write it, was nobody's. */
+  const chatBoxName = pl => normName(pl.firstName && pl.lastName ? `${pl.firstName} ${pl.lastName}` : pl.displayName || pl.fullName || `${pl.firstName || ''} ${pl.lastName || ''}`);
+  /** One man, his first name written out or its letter alone ("k sanders", "kobe sanders"). */
+  const chatSame = (a, b) => a === b || (a[0] === b[0] && (a[1] === ' ' || b[1] === ' ') && a.slice(a.indexOf(' ')) === b.slice(b.indexOf(' ')));
   function chatRoster(rec, box = cur.liveBox) {
     const k = `${rec?.at ?? ''}|${(box || []).length}|${(rec?.gen?.props || []).length}`, hit = chatRosterMemo.get(k); if (hit) return hit;
     const names = new Set();
     for (const pl of rec?.pred?.player_projections || []) if (pl?.player) names.add(normName(twinSplit(pl.player).base)); // (1.64.1 review: a twin's tag is no word of his name)
     for (const t of rec?.pred?.player_props || []) if (t?.player) names.add(normName(twinSplit(t.player).base));
     for (const t of rec?.gen?.props || []) if (t?.player) names.add(normName(twinSplit(t.player).base));
-    for (const b of box || []) { const pl = b?.player || {}, n = normName(pl.displayName || pl.fullName || `${pl.firstName || ''} ${pl.lastName || ''}`); if (n.includes(' ')) names.add(n); }
+    for (const b of box || []) { const n = chatBoxName(b?.player || {}); if (n.includes(' ')) names.add(n); }
+    for (const n of [...names]) if (n[1] === ' ' && [...names].some(m => m !== n && chatSame(m, n))) names.delete(n);
     const first = new Map(), last = new Map();
     for (const n of names) { const ws = n.split(' '); if (ws.length < 2) continue; first.set(ws[0], (first.get(ws[0]) || 0) + 1); last.set(ws[ws.length - 1], (last.get(ws[ws.length - 1]) || 0) + 1); }
     const v = { names: [...names], first, last, re: new Map() };
@@ -35095,9 +35100,9 @@ Answer with the JSON object described by the response format.`;
   const CHAT_CLAUSE = /[.;!?\n]+|,|\s(?:but|while|whereas|guarding|against|after|before|than|unlike)\s/i;
   function chatOwnText(text, player, roster) {
     const me = chatNameRe(player, roster); if (!me) return '';
-    const others = roster ? roster.names.filter(n => n !== normName(player)).map(n => chatNameRe(n, roster)).filter(Boolean) : [];
+    const others = roster ? roster.names.filter(n => !chatSame(n, normName(player))).map(n => chatNameRe(n, roster)).filter(Boolean) : [];
     let owner = null; const mine = [];
-    for (const cl of String(text || '').split(CHAT_CLAUSE)) {
+    for (const cl of String(text || '').replace(/\b(jr|sr|st)\./gi, '$1').split(CHAT_CLAUSE)) { // (1.96.0: "Jr." ends no sentence)
       if (!cl || !cl.trim()) continue;
       const nt = normName(cl); let best = null, at = Infinity;
       const mm = me.exec(nt); if (mm) { best = 'me'; at = mm.index; }
@@ -35291,7 +35296,7 @@ Answer with the JSON object described by the response format.`;
     { k: 'out', st: ['left', 'out for the night'], re: /\b(?:done|finished) (?:for (?:the |his |her )?(?:night|day|game|match|evening|rest)|tonight|today)\b|\b(?:his|her|N s) (?:night|day|game|evening) (?:is|s) (?:done|over)\b|\bshut (?:him|her|N) down\b|\bout (?:for )?the (?:rest|remainder|game|night|match|half)\b|\bout for good\b|\bout indefinitely\b|\b(?:won ?t|wont|not|isn ?t|ain ?t|aint) (?:be )?(?:return(?:ing)?|coming back|come back|playing (?:again|tonight|any ?more|the rest))\b|\bknocked out of (?:the|this) (?:game|match)\b/ },
     { k: 'out', f: 'bfhs', st: ['left', 'out'], re: /\b(?:N|he|she)(?: s| is)?(?: officially| now| already)? out(?= (?:tonight|with|now|already|due|injured|hurt|of (?:the|this) (?:game|match|lineup))\b| *$)|\b(?:officially|declared|listed) out\b/, no: /\bout (?:with|of) (?:the|a) (?:ball|steal|lead|bang|win)\b|\b(?:took|takes|taking|taken|fouled|struck|knocked|blew|iced|boxed|waved|threw|got|had|has|found|called|drew|sat) (?:N|him|her) out\b/ },
     // off, and perhaps back
-    { k: 'locker', st: ['left', 'in the locker room'], re: /\b(?:locker|dressing) ?room\b|\bdown the tunnel\b|\b(?:went|goes|heads?|headed|heading|walks?|walked|walking|straight|ran|runs|running|jogs?|jogged) (?:back )?(?:to|into) the (?:back|tunnel)\b/, no: /\b(?:locker|dressing) ?room (?:guy|leader|talk|cancer|chemistry|speech|presence|material|problem|culture|energy|interview|issue|vibes)s?\b|\b(?:lost|losing|good|great|bad|in|for) (?:in |for )?the (?:locker|dressing) ?room (?:lately|again)?$|\b(?:from|out of|leaving|left) the (?:locker|dressing) ?room\b|\b(?:from|out of) the tunnel\b/, nob: 1 },
+    { k: 'locker', st: ['left', 'in the locker room'], re: /\b(?:locker|dressing) ?room\b|\bdown the tunnel\b|\b(?:went|goes|heads?|headed|heading|walks?|walked|walking|straight|ran|runs|running|jogs?|jogged) (?:back )?(?:to|into) the (?:back|tunnel)\b/, no: /\b(?:locker|dressing) ?room (?:guy|leader|talk|cancer|chemistry|speech|presence|material|problem|culture|energy|interview|issue|vibes)s?\b|\b(?:lost|losing|good|great|bad|big) (?:in |for )?the (?:locker|dressing) ?room\b|\b(?:from|out of|leaving|left) the (?:locker|dressing) ?room\b|\b(?:from|out of) the tunnel\b/, nob: 1 },
     { k: 'locker', f: 'f', st: ['left', 'in the medical tent'], re: /\b(?:in|to|into|inside|enter(?:s|ed|ing)?) the (?:blue |medical |injury )?tent\b/ },
     { k: 'locker', st: ['left', 'left hurt'], re: /\b(?:carted|stretchered|helped|carried) off\b|\bstretchered\b|\b(?:limp|hobbl)(?:s|es|ed|ing) off\b|\bwalk(?:s|ed|ing) off (?:with|under|limping|holding|injured|hurt|gingerly)\b|\b(?:left|leaves|leaving|exits|exited) with (?:an? |his |her )?(?:\w+ )?(?:injury|ankle|knee|hamstring|groin|back|shoulder|wrist|calf|concussion)\b/ },
     { k: 'locker', st: ['left', 'left the game'], re: /\b(?:left|leaves|leaving|exits|exited|exiting) (?:the|this) (?:game|match|contest|field|floor|court|ice|pitch)\b/, no: /\b(?:game|match|floor|court|field|ice|pitch) (?:tied|open|winner|winning|wide|hanging|on|to (?:shoot|dunk|block|score))\b/ },
@@ -35389,9 +35394,9 @@ Answer with the JSON object described by the response format.`;
     }
     let roster = null; try { roster = chatRoster(rec, box); } catch { roster = null; }
     const pl = new Map(); // normName → side, from Real's box
-    for (const b of box) { const id = b?.teamId ?? b?.player?.teamId, s2 = id == null ? '' : String(id) === String(g.awayTeamId) ? 'a' : String(id) === String(g.homeTeamId) ? 'h' : ''; const p = b?.player || {}, n = normName(p.displayName || p.fullName || `${p.firstName || ''} ${p.lastName || ''}`); if (s2 && n.includes(' ')) pl.set(n, s2); }
+    for (const b of box) { const id = b?.teamId ?? b?.player?.teamId, s2 = id == null ? '' : String(id) === String(g.awayTeamId) ? 'a' : String(id) === String(g.homeTeamId) ? 'h' : ''; const n = chatBoxName(b?.player || {}); if (s2 && n.includes(' ')) pl.set(n, s2); }
     const props = new Set(); for (const t of [...(rec?.pred?.player_props || []), ...(rec?.gen?.props || []), ...(rec?.pred?.player_projections || [])]) if (t?.player) props.add(normName(twinSplit(t.player).base));
-    const v = { sport, fam: STOP_FAM(sport), side, roster, pl, props: [...new Set([...props, ...pl.keys()])].filter(n => n.includes(' ')) }; // (1.96.0: everybody in Real's box, not the ones with a line alone: whether he is playing is said of all)
+    const v = { sport, fam: STOP_FAM(sport), side, roster, pl, props: [...props, ...[...pl.keys()].filter(n => ![...props].some(p => chatSame(p, n)))].filter(n => n.includes(' ')) }; // (1.96.0: everybody in Real's box, not the ones with a line alone: whether he is playing is said of all)
     csCtxMemo = { k, v }; return v;
   }
   const CS_KEY_WORD = new Set(['NO', 'OK', 'US', 'ME', 'IN', 'ON', 'AT', 'IT', 'IS', 'SO', 'GO', 'UP', 'DO', 'BE', 'MY', 'AN', 'AS', 'BY', 'HE', 'IF', 'OF', 'OR', 'TO', 'WE', 'AM', 'OH', 'HI', 'LOL', 'OMG', 'WOW', 'THE', 'AND', 'BUT', 'YES', 'FT', 'FG', 'PK', 'PP', 'TD', 'OT', 'VAR', 'MVP', 'GOAT', 'WTF', 'SMH', 'IMO']);
@@ -35821,7 +35826,7 @@ Answer with the JSON object described by the response format.`;
       const solo = INDIVIDUAL.has(sp); if (!solo && (!g || playedOut(g) || isEnded(g))) return null; if (!solo && !isLive(g)) return plPre(sp, id, name, g, Y); const L = Array.isArray(Y.liveBox) ? Y.liveBox : null; if (!L && !solo) return null;
       const k = L || g, sig = `${g.status}|${g.period}|${plBrk(g, sp) ? 1 : 0}|${scr ? csVer : ''}|${(Y.liveInjuries || []).length}|${Math.floor(Date.now() / 30000)}`; let M = plMemo.get(k); if (!M || M.s !== sig || M.t !== Y.liveTeamBox) plMemo.set(k, (M = { s: sig, t: Y.liveTeamBox, m: new Map() })); const mk = `${id}|${id ? '' : name}`; if (M.m.has(mk)) return M.m.get(mk);
       const row = (id && (L || []).find(b => b && String(pidOf(b)) === id)) || (!id && name ? findBox(L, name) : null) || null, rid = id || (row ? String(pidOf(row)) : ''); let s = solo ? plSolo(sp, Y, row, rid, name) : plBox(sp, Y, row, rid, name, scr, { pos: plHook.pos && rid ? plHook.pos(sp, rid) : '', note: !row && plHook.note && rid ? plHook.note(sp, rid) : '' });
-      if (scr) { const e = csLeftOf(sp, g.id, name || (row ? `${bxFirst(row)} ${bxLast(row)}` : '')); if (e && !(s && (/^(?:left|out)$/.test(s.k) || (!e.ok && s.S > e.t0 + PL_PLAY)))) /* (Real's box has him on the floor since: its word, the chat's on the card's line alone) */ s = { k: e.st[0], w: e.st[1], chat: 1, n: e.n, ...(e.ok ? { ok: 1, since: e.since } : {}) }; }
+      if (scr) { const e = csLeftOf(sp, g.id, name || (row ? `${bxFirst(row)} ${bxLast(row)}` : ''), rid); if (e && !(s && (/^(?:left|out)$/.test(s.k) || (!e.ok && s.S > e.t0 + PL_PLAY)))) /* (Real's box has him on the floor since: its word, the chat's on the card's line alone) */ s = { k: e.st[0], w: e.st[1], chat: 1, n: e.n, ...(e.ok ? { ok: 1, since: e.since } : {}) }; }
       s = s && { ...s, at: Y.boxAt }; M.m.set(mk, s); return s;
     } catch (e) { noteOnce('Whether a player is playing could not be told', errLine(e)); return null; }
   }
@@ -35876,19 +35881,19 @@ Answer with the JSON object described by the response format.`;
   const CS_ST = { locker: 'in the locker room', sub: 'subbed off', out: 'out for the night' };
   /** Two people have said it: kept for the game on screen until he plays again (this tab's memory: his name and numbers, never a word of theirs). "Back" takes it off. */
   function csLeftAdd(M, h, c, g, sport, n) {
-    const P = h.P, L = (M.left ||= new Map()); if (P.k === 'back') { if (L.delete(h.pl)) csVer++; return; } if (!/^(?:out|locker|sub|bench)$/.test(P.k)) return; const st = P.st || (P.k === 'bench' ? ['bench', 'benched'] : ['left', CS_ST[P.k]]), e = L.get(h.pl);
-    if (e) { e.n = Math.max(e.n, n); e.at = Math.max(e.at, c.last); if (P.cut > e.cut && !e.ok) { e.cut = P.cut; e.st = st; } return; } L.set(h.pl, { st, cut: P.cut, n, t0: Math.min(...c.who.values()), at: c.last, E: csElapsed(g, sport), b: null, ok: 0, since: '', asks: 0 }); csTally.left = (csTally.left || 0) + 1;
+    const P = h.P, L = (M.left ||= new Map()); if (!/^(?:out|locker|sub|bench|back)$/.test(P.k)) return; let id = ''; try { const b = findBox(Array.isArray(cur.liveBox) ? cur.liveBox : [], h.pl); id = b && pidOf(b) != null ? String(pidOf(b)) : ''; } catch { id = ''; } const ky = id || h.pl; /* (by Real's number of him: "K. Sanders" in its box is "Kobe Sanders" on a card) */ if (P.k === 'back') { if (L.delete(ky)) csVer++; return; } const st = P.st || (P.k === 'bench' ? ['bench', 'benched'] : ['left', CS_ST[P.k]]), e = L.get(ky);
+    if (e) { e.pl.add(h.pl); e.n = Math.max(e.n, n); e.at = Math.max(e.at, c.last); if (P.cut > e.cut && !e.ok) { e.cut = P.cut; e.st = st; } return; } L.set(ky, { id, pl: new Set([h.pl]), st, cut: P.cut, n, t0: Math.min(...c.who.values()), at: c.last, E: csElapsed(g, sport), b: null, ok: 0, since: '', asks: 0 }); csTally.left = (csTally.left || 0) + 1;
   }
-  const csLeftOf = (sport, gid, name) => { const W = cur.watch, M = W && W.sport === sport && String(W.id) === String(gid) ? csMem.get(`${sport}:${gid}`) : null; return (M && M.left && M.left.get(normName(twinSplit(name).base))) || null; };
+  const csLeftOf = (sport, gid, name, id = '') => { const W = cur.watch, M = W && W.sport === sport && String(W.id) === String(gid) ? csMem.get(`${sport}:${gid}`) : null; if (!M || !M.left || !M.left.size) return null; const e = id && M.left.get(id); if (e) return e; const n = normName(twinSplit(name).base); return (n && [...M.left.values()].find(x => x.pl.has(n) && (!id || !x.id))) || null; };
   /** What he has done that shows in a box with no minutes: his throws, runs and targets, shots, at-bats, pitches. */
   const plWork = b => { const m = statMap(b.statValues || []); let n = 0; for (const [l, v] of Object.entries(m)) if (/^(?:c\/att|car|tgt|rec|solo|ast|h\/ab|ab|bb|pc|ip|k|sot|chance|cc|tkl|pass|save)$/.test(l)) { const x = parseStat(v); if (x) n += Math.abs(+x[x.length - 1]) || 0; } return n; };
   /** Each of them against the box and the plays → null: nothing has changed, else the players who have played since. */
   function csLeftSweep(M, sport, g, now) {
-    if (!M.left || !M.left.size) return null; const no = new Set(), f = STOP_FAM(sport), box = Array.isArray(cur.liveBox) ? cur.liveBox : []; let ch = false; const drop = pl => { M.left.delete(pl); ch = true; };
+    if (!M.left || !M.left.size) return null; const no = new Set(), f = STOP_FAM(sport), box = Array.isArray(cur.liveBox) ? cur.liveBox : []; let ch = false; const drop = ky => { M.left.delete(ky); ch = true; };
     for (const [pl, e] of M.left) {
-      if (!isLive(g) || (!e.ok && now - e.at > CS_PL_MS)) { drop(pl); continue; } let b = null; try { b = findBox(box, pl); } catch { b = null; } if (!b) continue; const id = String(pidOf(b));
+      if (!isLive(g) || (!e.ok && now - e.at > CS_PL_MS)) { drop(pl); continue; } let b = null; try { b = e.id ? box.find(x => x && String(pidOf(x)) === e.id) : findBox(box, pl); } catch { b = null; } if (!b) continue; const id = String(pidOf(b));
       if (goneFor(b, sport, cur.liveTeamBox, g) || bbGone(b, box, sport) || plRuled(b) || roHurt(cur.liveInjuries, b)) { drop(pl); continue; } // (Real says it itself)
-      const back = () => { no.add(pl); drop(pl); csTally.leftNo = (csTally.leftNo || 0) + 1; }; if ((plPlays.get(String(g.id))?.m.get(id) || 0) > Math.max(e.t0, e.ok ? e.okAt : 0) + PL_PLAY) { back(); continue; }
+      const back = () => { for (const n of e.pl) no.add(n); drop(pl); csTally.leftNo = (csTally.leftNo || 0) + 1; }; if ((plPlays.get(String(g.id))?.m.get(id) || 0) > Math.max(e.t0, e.ok ? e.okAt : 0) + PL_PLAY) { back(); continue; }
       const at = +boxRowAt.get(b) || +cur.boxAt || 0, min = f === 'b' || f === 'h', v = { s: floorSecs(b), w: min ? 0 : plWork(b), E: csElapsed(g, sport), t: at }; if (!(at > e.t0 + (min ? PL_PLAY : 45000))) continue; if (!e.b) { e.b = v; if (f === 'f') { try { const S = gridBx(g, box, (v.E || 0) / 60).sd[String(b.teamId)]; e.b.S = S ? S.patt + S.car : null; } catch { e.b.S = null; } } continue; }
       if (v.s - e.b.s >= 45 || (!min && v.w > e.b.w)) { back(); continue; } if (e.ok || v.E == null || e.b.E == null) continue; let ok = min && v.s - e.b.s < 5 && v.E - e.b.E >= PL_SAT[f]; // (45 s: Real's box runs up to half a minute behind, so what he played before he went still comes in)
       if (f === 'f' && e.b.w > 0 && e.b.S != null) { try { const X = gridBx(g, box, v.E / 60), S = X.sd[String(b.teamId)], w = X.sw[String(b.teamId)]; ok = (!!w && String(w.was) === id) || (!!S && S.patt + S.car - e.b.S >= 15); } catch { ok = false; } }
@@ -68870,7 +68875,7 @@ Answer with the JSON object described by the response format.`;
     const g = games[l.gi], rec = g.rec, names = namesOf(rec), done = multiLegDone(rec, l.ref), lv = done ? null : multiLegLive(l, games); // (1.63.2: its chance now while its game is on)
     const now = lv && lv.done ? ` <span class="dim small">${lv.fin ? (lv.done === 'won' ? '✓ won' : lv.done === 'lost' ? '✗ lost' : esc(lv.done)) : `${lv.done === 'won' ? '✓ in' : lv.done === 'lost' ? '✗ out' : esc(lv.done)} now`}</span>` : lv && lv.rv ? ` <span class="dim small">· settled by the review</span>` : lv && lv.nf ? ` <span class="dim small">· not followed live — ${lv.byRv ? 'settled by the review' : 'marked once the score settles it'}</span>` : lv && lv.lv ? ` <span class="dim small">· hasn't played yet — likely void</span>` : lv && lv.pct != null ? ` <span class="small ${confClass(lv.pct)}">${lv.pct}%</span><span class="dim small"> now</span>` : ''; // (1.65.0 f: a leg heading for void says so — never a falling %)
     const cntH = lv && lv.cnt && lv.pct != null ? ` <span class="dim small">· ${esc(lv.cnt)}</span>` : ''; // (1.65.0 f: where it stands now)
-    const what = l.isProp ? `<span class="dim">${sxWayLeg(l.t.player, l.t, true, rec, l.alt, `${g.sport}:${g.id}`)}${done || (lv && lv.done) ? '' : plTag(plSt(g.sport, null, l.t.player, { id: g.id }), g.sport, { b: ' ' }) /* (1.96.0) */} · ${esc(l.t.market)}${l.alt ? ' · alt' : ''}</span><b>${esc(l.alt ? String(l.t.alt_line) : `${l.t.pick === 'over' ? 'Over' : 'Under'} ${l.t.line}`)}</b>`
+    const what = l.isProp ? `<span class="dim">${sxWayLeg(l.t.player, l.t, true, rec, l.alt, `${g.sport}:${g.id}`)}${done || (lv && (lv.done || lv.lv)) ? '' : plTag(plSt(g.sport, null, l.t.player, { id: g.id }), g.sport, { b: ' ' }) /* (1.96.0) */} · ${esc(l.t.market)}${l.alt ? ' · alt' : ''}</span><b>${esc(l.alt ? String(l.t.alt_line) : `${l.t.pick === 'over' ? 'Over' : 'Under'} ${l.t.line}`)}</b>`
       : `<span class="dim">${sxWayLeg(ky(l.t.market, rec), l.t, false, rec, l.alt, `${g.sport}:${g.id}`)}${l.alt ? ' · alt' : ''}</span><b>${esc(ky(teamPickTxt(l.t, l.alt, names), rec))}</b>`; // (1.74.0, #71: the name, or a team line's market, opens his game log)
     // (1.64.5, the games list watched: a void leg showed a bare "–" — it says why)
     const vWhy = () => { if (rec && rec.graded && rec.graded.void) return "the game wasn't played"; if (!l.isProp) return 'no bet'; const gd = rec && rec.graded, gp = gd && Array.isArray(gd.picks) ? gd.picks.find(p => String((p && p.ref) || '').toUpperCase().trim() === l.ref) : null; return gp ? 'no bet' : herWords("he didn't play", g.sport); }; // (review of 1.64.5: "he didn't play" only where the tracker's settle says so — a game called off, or the review's own void, says what it is)
