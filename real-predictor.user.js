@@ -53733,12 +53733,12 @@ Answer with the JSON object described by the response format.`;
   /** What is drawn now, as a question has it, each with what this side asks itself for the same → [{ q, sel, x, g }]. */
   function parOf() {
     const L = [], had = new Set(), G = new Map(), gm = id => { if (!G.has(id)) G.set(id, hmG(id)); return G.get(id); }, pair = s => { const k = edgeName(s.k).slice(0, 14).trim(); return k ? [k, edgeName(s.n) || k] : null; };
-    const add = (g, sel, stat, part, line) => {
+    const add = (g, sel, stat, part, line, nm) => {
       if (!g || !(g.st < 2) || !(g.t > 0) || !PAR_SP.test(g.sp) || mmEs(g.id) || !PAR_PT.test(part) || !/^[a-z0-9]{1,8}$/.test(stat)) return; const a = pair(g.a), h = pair(g.h), T = sel.k === 't', side = String(T ? sel.id : sel.tid) === g.h.id ? 'h' : String(T ? sel.id : sel.tid) === g.a.id ? 'a' : ''; if (!a || !h || !side) return;
-      const s = sxStatBy(g.sp, T ? 't' : 'p', T ? (PAR_GAME.test(stat) ? 'game' : 'for') : null, stat, sel.pos || ''), n = T ? '' : edgeName(sel.n); if (!s || s.key !== stat || !sxNbOk(g.sp, s) || (!T && !/\S\s\S/.test(n))) return;
+      const s = sxStatBy(g.sp, T ? 't' : 'p', T ? (PAR_GAME.test(stat) ? 'game' : 'for') : null, stat, sel.pos || ''), n = T ? '' : edgeName(sel.n || nm); if (!s || s.key !== stat || !sxNbOk(g.sp, s) || (!T && !/\S\s\S/.test(n))) return;
       const q = { sport: g.sp, away: a, home: h, start: Math.round(g.t), who: [n, stat === 'tot' && T ? 'g' : side], stat, part, line: numOk(line) ? +line : null }, k = JSON.stringify([g.id, q.who, stat, part]); if (had.has(k)) return; had.add(k); L.push({ q, sel, g: g.id, x: { stat, part, line: q.line, gm: g.id, ...(T ? { lens: PAR_GAME.test(stat) ? 'game' : 'for' } : {}) } });
     };
-    if (hmShown()) { for (const r of HM.dq || []) if (!r.wait) add(gm(r.gid), r.k === 't' ? { k: 't', sp: r.sp, id: r.pid, tid: r.pid, key: r.tk || '', n: r.nm || '' } : hmSel(r.sp, r.pid), r.key, 'full', r.line); } // (Real's own line: one of ours is this panel's number)
+    if (hmShown()) { for (const r of HM.dq || []) if (!r.wait) add(gm(r.gid), r.k === 't' ? { k: 't', sp: r.sp, id: r.pid, tid: r.pid, key: r.tk || '', n: r.nm || '' } : hmSel(r.sp, r.pid), r.key, 'full', r.line, r.nm); } // (Real's own line: one of ours is this panel's number)
     else if (view.sx.mode !== 'search') { const m0 = sxUi.m && sxUi.m.q === view.sx ? sxUi.m : null, m = m0 && m0.pf ? m0.sm : m0; if (m && m.st && m.sel && !SX_SOLO.has(m.sp) && !mmEs(m.sel.id) && m.lens !== 'against') { const sel = m.sel.k === 't' ? m.sel : { ...m.sel, tid: sxTidOf(m.sel) }, g = sxNbG(sel, sel.k === 't' ? sel.id : sel.tid, {}); for (const p of new Set(['full', !m.cw || m.cw === 'full' ? m.part || 'full' : 'full'])) add(g, sel, m.st.key, p, null); } }
     return L;
   }
