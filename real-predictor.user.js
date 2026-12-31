@@ -60526,7 +60526,7 @@ Answer with the JSON object described by the response format.`;
     const m = /^\s*(?:Live: |(Leg to watch) — )/.exec(n0.data); if (!m) return;
     let s = n0; if (n0.data.length > m[0].length) { s = n0.splitText(m[0].length); if (m[1]) n0.replaceWith(lkE('lklw', 'span', n0.data)); else lkX(n0); const k = s.data.search(/\s*(?:,| · )|\s+$/); if (k !== 0) { if (k > 0) s.splitText(k); const b = lkE('lkh', 'b'); s.replaceWith(b); b.append(s); } }
     if (!g) return;
-    { const d = g.dataset, P = v => gaugeAt(+v, +d.a, +d.z), dot = g.querySelector('.lgd'); if (d.k !== 'margin' && dot) { const e = lkE('lgh'), x = P(d.h), on = tl.querySelector('.lp'), ot = on && on.previousSibling && /on track for $/.test(on.previousSibling.data || '') ? [parseFloat(dot.style.getPropertyValue('--x')) || 0, `on track ${on.textContent}`] : null, [t, s, z] = lkHas(d, x, ot); e.style.setProperty('--x', gf(x)); e.dataset.n = t; if (s) e.style.setProperty('--s', `${gf(s / x * 100)}%`); if (z) tr.lkz = z; if (!ot && t) g.classList.add('lkup'); dot.before(e); } } // (from 0 to what he has)
+    { const d = g.dataset, P = v => gaugeAt(+v, +d.a, +d.z), dot = g.querySelector('.lgd'); if (d.k !== 'margin' && dot) { const e = lkE('lgh'), x = P(d.h), on = tl.querySelector('.lp'), ot = on && on.previousSibling && /on track for $/.test(on.previousSibling.data || '') ? [parseFloat(dot.style.getPropertyValue('--x')) || 0, `on track ${on.textContent}`] : null, [t, s, z] = lkHas(d, x, ot); e.style.setProperty('--x', gf(x)); e.dataset.n = lkK(tl, 'pv') ? '' : t /* (1.96.0: the line over it says what Real's box has and what a play adds) */; if (s) e.style.setProperty('--s', `${gf(s / x * 100)}%`); if (z) tr.lkz = z; if (!ot && t) g.classList.add('lkup'); dot.before(e); } } // (from 0 to what he has)
     const lt = lkK(tl, 'lt') || tl, lp = lkK(lt, 'lp'), pv = lp && lp.previousSibling, u = lkE('lku', 'div'); g.after(u);
     if (pv && pv.nodeType === 3 && /on track for $/.test(pv.data)) {
       const o = pv.splitText(pv.data.length - 13), on = lkE('lkt'); const bf = /\S/.test(pv.data) ? pv : lt !== tl ? lt.previousSibling : null; if (bf && bf.nodeType === 3 && / · $/.test(bf.data)) lkX(bf.splitText(bf.data.length - 3)); o.before(on); on.append(o); const f = o.splitText(9); on.append(f); lkX(f); on.append(' ', lp); for (let x = on.nextSibling; x && (lt !== tl || (x.nodeType === 3 ? x.data === ' ' : x.classList.contains('nwr'))); x = on.nextSibling) on.append(x); // ("on track", its number and "(est.)"; "for" kept, not shown)
@@ -63640,7 +63640,7 @@ Answer with the JSON object described by the response format.`;
       //  the store look and the /light reads leave it)
       const ws = lpWatchSig(g); if (ws !== lp.ws) { lp.ws = ws; lp.signAt = now; lp.signBox = boxSigNow; }
       let ev = lpEvery(now);
-      const owe = boxOwed(now); if (ten) ev = ev.ms < BOX_FAST_MS ? { ms: BOX_FAST_MS, tag: 'solo' } : ev; else if (owe && ev.ms < BOX_FAST_MS) ev = { ms: BOX_SCORE_GAP, tag: 'owe' };
+      const owe = boxOwed(now); if (ten) ev = ev.ms < BOX_FAST_MS ? { ms: BOX_FAST_MS, tag: 'solo' } : ev; else if (owe && (ev.ms < BOX_FAST_MS || ev.tag === 'ws')) ev = { ms: BOX_SCORE_GAP, tag: 'owe' };
       else if (ev.ms < BOX_FAST_MS && !(now - lp.signAt < LP_SIGN_MS && boxSigNow === lp.signBox)) ev = { ms: BOX_CALM.test(watch.sport) ? 6000 : BOX_FAST_MS, tag: 'rest' };
       lpTime(ev.tag, now);
       if (!(ev.ms < Infinity)) return;

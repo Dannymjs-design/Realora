@@ -62,7 +62,7 @@ const S6 = s => +(s / 1000).toFixed(2);
   // R-F6 — the score read's wait for Real's socket: no read only when the box held is of the score now
   // ================================================================================================================================
   {
-    const w = world({ seconds: 90, scoreEvery: 0, events: [[10000, 'ws', [40, 38]], [30000, 'ws', [40, 38]], [31000, 'score', [42, 38]], [50000, 'score', [44, 38]], [51000, 'ws', [44, 38]], [76000, 'ws', [46, 38]], [76500, 'score', [46, 38]]] }), st = statsOf(w);
+    const w = world({ seconds: 90, scoreEvery: 0, events: [[10000, 'ws', [40, 38]], [29000, 'ws', [40, 38]], [31000, 'score', [42, 38]], [45000, 'ws', [42, 38]], [50000, 'score', [44, 38]], [51000, 'ws', [44, 38]], [66000, 'ws', [44, 38]], [76000, 'ws', [46, 38]], /* (1.96.0: the socket at a steady pace, under 20 s apart: only then does it stand for a read — it is started for every live game now) */ [76500, 'score', [46, 38]]] }), st = statsOf(w);
     const inW = (a, b) => st.filter(r => r.at > a && r.at <= b).map(r => S6(r.at));
     check('R-F6a the socket\'s frame first (of the score before), then a score: the frame never cancels the score\'s read — one within 3.5 s', inW(31000, 34500).length === 1, { reads: st.map(r => S6(r.at)) });
     check('R-F6b the score first, then the socket\'s frame of it a second later: no read of the panel\'s (Real\'s box came)', inW(50000, 53500).length === 0, inW(50000, 53500));

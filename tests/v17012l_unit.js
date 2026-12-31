@@ -220,7 +220,7 @@ const NAMES = ['lpLeaseTake', 'cur', 'view', 'wrappedFetch', 'boxFastTick', 'rea
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
     Object.assign(S.cur, { key: `nba:${ID}`, gameId: ID, sport: 'nba', watch: { id: ID, sport: 'nba' }, game: G(), gameAt: Date.now(), data: recOf(), preds: { pre: recOf(), live: null, half: null, live2: null }, liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: 0, phase: 'done' });
     if (S.readLiveBox0) await S.readLiveBox0(S.cur.watch, () => true, 'page', { st: BOX(4), at: Date.now() - 10000 });
-    skew += 5000; if (S.wsHeard) S.wsHeard({ playerBoxScores: [row(1, A, 6)] }, Date.now()); // (the socket alive for this game)
+    skew += 5000; if (S.wsHeard) S.wsHeard({ playerBoxScores: [row(1, A, 5)] }, Date.now()); skew += 5000; if (S.wsHeard) S.wsHeard({ playerBoxScores: [row(1, A, 6)] }, Date.now()); // (the socket alive for this game; 1.96.0: two updates within 20 s of each other, the newest under 15 s old, now that Real's page starts it for every game: one alone had stood for a minute)
     const n = () => reads.filter(x => /\/stats$/.test(x)).length, fire = async () => { const t = queue.shift(); if (t) { skew = Math.max(skew, t.at - realNow()); t.fn(); } await sleep(20); };
     skew += 4000; const at1 = Date.now(); if (S.boxSoon) S.boxSoon(at1); await sleep(20);
     const r0 = n(); skew += 800; if (S.wsHeard) S.wsHeard({ playerBoxScores: [row(1, A, 8)] }, Date.now()); queue.sort((x, y) => x.at - y.at); await fire();
@@ -264,7 +264,7 @@ const NAMES = ['lpLeaseTake', 'cur', 'view', 'wrappedFetch', 'boxFastTick', 'rea
     check('§5b the store is looked at folded too (no view.open in the 300 ms turn\'s first gate), never in a hidden tab', /if \(!cur\.watch \|\| !cur\.game \|\| !isLive\(cur\.game\) \|\| document\.hidden\) \{/.test(tick));
     check('§5c0 (guard) the clock read only while Real\'s store is not trusted — 1.70.10\'s own rule, storeAlive (no /light through a timeout while the store is alive)', /if \(storeAlive\(\) \|\| periodLeft\(cur\.game, cur\.sport\) == null/.test(tick) && !/storeQuiet/.test(SRC));
     check('§5c the clock read while the store gives nothing: 5 s open, 9 s folded, one /light in 4 s', /CLOCK_FAST_MS = Math\.round\(CLOCK_READ_MS \* 5 \/ 9\)/.test(SRC) && /fold \? CLOCK_READ_MS : CLOCK_FAST_MS/.test(tick) && /lightAt < LIGHT_CAP_MS/.test(tick));
-    check('§5d (guard) the fast poll asks nothing in a hidden tab (boxFastTick\'s first gate)', /INDIVIDUAL\.has\(watch\.sport\) \|\| document\.hidden \|\| !view\.open\)/.test(SRC));
+    check('§5d (guard) the fast poll asks nothing in a hidden tab (boxFastTick\'s first gate)', /\(!ten && INDIVIDUAL\.has\(watch\.sport\)\) \|\| document\.hidden \|\| !view\.open\)/.test(SRC) /* (moved, 1.96.0: tennis has it too) */);
   }
   done();
 })();
