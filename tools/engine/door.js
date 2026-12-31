@@ -101,7 +101,9 @@ async function engine(o = {}) {
     let z = null; try { z = S.sxEst(sel, q); } catch (e) { st.err = String(e && e.message).slice(0, 120); }
     if (!z) return none(sp, g); if (z.v == null) return { ...none(sp, g, z.why === 'few' ? 'few' : z.why === 'out' ? 'out' : 'none'), ...(num(z.n) ? { n: z.n } : {}) };
     const sd = num(z.s) ? z.s : num(z.sd) ? z.sd : undefined;
-    return { v: +(+z.v).toFixed(3), p: z.over ? null : num(z.p) ? +z.p : null, live: !!z.live, ...(num(z.has) ? { has: z.has } : {}), ...(num(z.v0) ? { before: +(+z.v0).toFixed(3) } : {}), ...(sd !== undefined ? { sd: +sd.toFixed(3) } : {}), ...(num(z.n) ? { n: z.n } : {}),
+    // (wpl: what can come of the line, [over it / covers / wins, the stake back, under it]. A side's is the script's own (an unlisted getter on its answer, read straight off it); a player's count at a half line has no stake back.)
+    let wpl = null; try { const w = z.wpl; if (Array.isArray(w) && w.length === 3 && w.every(num)) wpl = w.map(x => +x.toFixed(3)); } catch { wpl = null; } const pz = z.over ? null : num(z.p) ? +z.p : null; if (!wpl && pz != null && a.who.kind === 'player' && q.line != null && Math.abs(q.line % 1) === 0.5) wpl = [pz, 0, +(1 - pz).toFixed(3)];
+    return { v: +(+z.v).toFixed(3), p: pz, ...(wpl && !z.over ? { wpl } : {}), live: !!z.live, ...(num(z.has) ? { has: z.has } : {}), ...(num(z.v0) ? { before: +(+z.v0).toFixed(3) } : {}), ...(sd !== undefined ? { sd: +sd.toFixed(3) } : {}), ...(num(z.n) ? { n: z.n } : {}),
       by: z.by === 'model' ? 'model' : z.by === 'reading' ? 'reading' : 'est', ...(z.over ? { why: 'over' } : {}), ...(z.past ? { past: true } : {}), asOf: asOf(sp, g) };
   }
 
