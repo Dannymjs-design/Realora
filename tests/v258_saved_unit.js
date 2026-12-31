@@ -93,10 +93,10 @@ const uniq = L => new Set(L).size === L.length, id = sp => String(G[sp].id), out
     off += 24 * HOUR; await run(w, () => w.list({ hi: 1 })); await T('7. the next evening the two left', async () => [w.of(/\/stats/).length === 8 && uniq(w.of(/\/stats/)) && [...res().values()].every(v => v != null), w.of(/./)]); off -= 24 * HOUR;
   }
   {
-    // in play: what the box says, and no read but that box every two minutes
+    // in play: what the box says, and no read but that box, three quarters of a minute apart (moved: the owner, Dec 31 2026: "Then find and fix other slow spots")
     phase('live', 70 * MIN); const e = LINES().map(x => x[0]).filter(x => x.sp === 'nba'), w = await tab(e); await run(w); const B = FX.answer(ALL, `/games/${G.nba.id}/sport/nba/stats`, {}).gameBoxScore, s = words(w.list()), reb = B.teamBoxScores.find(x => String(x.teamId) === e[0].id).statValues.find(v => v.label === 'reb').value, q1 = B.periods[0].awayTeamScore, n = w.of(/./).length; off += 90e3; await run(w); const n2 = w.of(/./).length; off += 31e3; await run(w);
     await T('8. in play a side\'s rebounds and its points of a quarter that is over are said out of the box', async () => [s.includes(`${reb} so far`) && new RegExp(`ended with ${q1}\\b`).test(s) && !/result in Saved/.test(w.main()), [reb, q1, s]]);
-    await T('8. …the box alone, once in two minutes, and no plays', async () => [n === 1 && n2 === 1 && w.of(/./).length === 2 && w.of(/\/feed/).length === 0, w.of(/./)]);
+    await T('8. …the box alone, three quarters of a minute apart at least, and no plays', async () => [n === 1 && n2 === 2 && w.of(/./).length === 2 && w.of(/\/feed/).length === 0, w.of(/./)]);
   }
   /* ---- 1.87.1, the last looks: a page and a kept line that say the same */
   const pg = async (w, e, q = {}) => { w.S.view.sx = { ...w.S.sxBlank(), mode: e.k, sel: { k: e.k, sp: e.sp, id: e.id, n: e.n, key: e.key, tid: e.tid, pos: e.pos }, back: {}, ...e.q, ...q }; let r = await w.settle(); for (let i = 0; i < 8 || (i < 200 && r.m && r.m.tonight && r.m.tonight.rd); i++) { if (w.S.sxNwGo) w.S.sxNwGo(); await wait(8); r = await w.settle(); } return r; }; // (as long as the page says its box is being read: never by the machine's speed)
