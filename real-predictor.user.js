@@ -59561,7 +59561,7 @@ Answer with the JSON object described by the response format.`;
     const flowS = `${flK}|${view.find || ''}|${Object.keys(SLOT_KEYS).map(sl => cur.preds?.[sl]?.at || 0).join(',')}|${minConf()}|${cur.phase}|${cur.game?.status || ''}|${view.workOpen || ''}`;
     if (flowS === flowSig && Date.now() < flowUntil && Date.now() - userAt > 400 && ui.body.querySelector('.headline')) {
       try { const sc = ui.body.querySelector('.live .sc'), g = cur.game; if (sc && g && isLive(g)) { const t = sc.textContent.replace(/\d+-\d+/, `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}`); if (t !== sc.textContent) sc.textContent = t; } } catch { /* drawn at the end */ }
-      if (!flowTimer) flowTimer = setTimeout(() => { flowTimer = 0; renderBy(); }, Math.max(30, flowUntil - Date.now() + 30));
+      flowPatch(); /* (Dec 31 2026) */ if (!flowTimer) flowTimer = setTimeout(() => { flowTimer = 0; renderBy(); }, Math.max(30, flowUntil - Date.now() + 30));
       findKeep = true; workDrawn = wd0; // (nothing drawn: the body is as it was)
       return;
     }
@@ -59592,6 +59592,18 @@ Answer with the JSON object described by the response format.`;
     if (cur.phase === 'busy') etaTick(); // (1.35: how long the reading has left)
   }
 
+  /** (The owner, Dec 31 2026: "Then find and fix other slow spots") While the cards slide to their places nothing is drawn, 3.9 s at the longest: a box that landed then was on no card until the last one stood. Now the live line and the chance of each card of the Live
+   *  list are written where the card is, on its way or not, once a change of the box, the score or a play's count; the slide is played out as he asked for it. A line that has settled waits for the draw. */
+  let flowPs = ''; function flowPatch() {
+    try {
+      const sig = `${flowUntil}|${boxSigNow === null ? '' : +cur.boxAt || 0}|${scoreSig(cur.game)}|${typeof plVer === 'number' ? plVer : ''}`; if (sig === flowPs || !cur.data || view.tab === 'players') return; flowPs = sig; const T = document.createElement('template');
+      for (const el of ui.body.querySelectorAll('.lbr[data-li]')) {
+        const x = lbLive[+el.dataset.li], tr = x && lkK(el, 'trk'); if (!tr) continue; const st = x.isProp ? liveOf(x.t, true, x.rec) : nlPrice(x.t, false, x.rec); if (!st || st.done) continue; T.innerHTML = trackHtml(x.t, x.isProp, x.rec, st).trim(); const n = T.content.firstElementChild; if (!n || !n.classList.contains('trk')) continue;
+        if (!x.isProp && !isTeamStatMarket(x.t.market, cur.sport)) for (const e of n.querySelectorAll('.lt .lp')) lkRd(e); lkTrk(n); tr.replaceWith(n);
+        const pct = Number.isFinite(st.p) ? lcAdj(Math.round(st.p * 100), cur.sport, cur.game) : null, c = pct == null ? null : lkK(lkK(el, 'pick'), 'lpct'); if (c && !counting.has(c) && c.textContent !== `${pct}%`) { c.textContent = `${pct}%`; c.className = `conf lpct ${confClass(pct)}`; lkCh(c); el.className = el.className.replace(/\be-[a-f]\b/, `e-${confClass(pct).slice(2)}`); }
+      }
+    } catch { /* drawn at the slide's end */ }
+  }
   /** 1.34 — the buttons on top (the user: "Put the buttons on top of the panel not on the bottom so you dont have to scroll for it"): a
    *  view's last row of buttons (its .foot) is moved to the top of the panel's body once drawn — the same buttons, the same data-act. */
   function footTop(box = ui && ui.body) {
