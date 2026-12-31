@@ -63813,7 +63813,7 @@ Answer with the JSON object described by the response format.`;
     if (!bridge.on) { RB.kit ||= realTabsKit(W.document || document, playPick); if (!plSt.plays) { try { const L = RB.kit.plays(w.sport, w.id); if (L) playsHeard(L, now, 'look'); } catch { /* only a look */ } } }
     if (now < RB.next) return; RB.next = now + 5000;
     if (settings.realBoxSelf === false) { RB.st = 'switched off'; return; } if (realBoxOff()) { RB.st = 'errors'; return; }
-    if (realSigned() == null) realClient(); if (realSigned() !== true) { RB.st = 'signed out'; return; }
+    if (realSigned() == null) realClient(); const sg = realSigned(); if (sg !== true) { RB.st = sg === false ? 'signed out' : 'sign-in not known yet'; return; }
     RB.looks++; if (bridge.on) { toPage({ t: 'boxon', sport: w.sport, id: w.id }); return; } let r = 'error'; try { r = RB.kit.on(w.sport, w.id); } catch { r = 'error'; } realBoxSay(r);
   }
   /* The 🔧 lines' figures: counts and seconds, tab memory, nothing of a play's words, a name or a number of anybody's. wait: a count a play had before the box, of the game on screen. */
