@@ -287,3 +287,5 @@ The script's own late chance of overtime, times an overtime's points, in the liv
 - In: H18 and H18b (minutes to the second), H12/H13/H17 (parts' points, NFL and soccer), H5 (sums).
 - **H21 is out again**: better before the game, clearly worse late. What Claude is told is main's to the byte. Its script is frozen/k193.user.js. H22's rule stands, on main's totals.
 - To be merged once the swarm and the whole suite have run on it.
+- **Swarm, Dec 30 evening** (live, signed out, 24 panels, 40 minutes, 11 games): 1,588,031 numbers, no page error, nothing under what a player had, no read refused. Replayed on 1.93.0 and 1.94.0: 1,900 moments in both, the furthest 8% apart. Real's boxes of the evening: 22,464 of 22,474 player rows counted to the second, the shown minutes the same in all. Breakage only: nothing was tuned or graded on it. The swarm's number log holds college sides, few college players.
+- **Whole suite on 1.94.0**: unit 526 of 533, browser 71 of 73, preview 1 of 1. Each that failed was run on untouched 1.93.0 as well: v174, v1790_replay, v257, v262, v267 and v268 fail there too; v132, during and extclock pass on both with the PC quiet.
