@@ -54403,7 +54403,7 @@ Answer with the JSON object described by the response format.`;
       <label class="chk"><input type="checkbox" data-set="cheap" ${settings.cheap !== false ? 'checked' : ''}> Keep the games I left up to date — the score and Real's box every 72 s for the last 3 games I left with a reading, or only the ones I mark ⟳ in the games list (no Claude call; ⏸ pauses one). Coming back shows them at once; Refresh reads one in full.</label>
       <label class="chk"><input type="checkbox" data-set="slim" ${settings.slim !== false ? 'checked' : ''}> Slim old readings — ${SLIM_DAYS} days after its review a saved reading lets go of the panel's own lines and its combos (most of its size); the picks, every projection, the review and everything the learner took from it stay. On or off, sooner when the panel's saved data nears what Tampermonkey can start it with (📈)</label>
       <div class="sec sg">The panel</div>
-      <div class="small dim">Phone layout: the panel fills the screen, Real's page behind it (tap its head to fold it to a button and back)</div>
+      <div class="small dim">Phone layout — the panel fills the screen, Real's page behind it (tap its head to fold it to a button and back)</div>
       <select data-set="phone">${[['auto', 'Automatic, on a phone'], ['on', 'Always'], ['off', 'Never']].map(([k, t]) => `<option value="${k}" ${phoneMode() === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <label class="chk"><input type="checkbox" data-set="rail" ${settings.rail !== false ? 'checked' : ''}> Show the panel's button in Real's side bar — on a computer, under Real's Settings; with no room there, or off, the folded panel is a small bar on the page as before</label>
       <label class="chk"><input type="checkbox" data-set="preload" ${settings.preload !== false ? 'checked' : ''}> Read ahead — while Stats is open and nothing else is being read, the players you are likely to tap next are read from Real already, so their pages open at once. This switch is for this device only: your phone and your computer each have their own. No Claude call</label>
@@ -54451,7 +54451,7 @@ Answer with the JSON object described by the response format.`;
       <div class="small dim">Sends each football, basketball, hockey, baseball and soccer reading's summary — the teams, the projected score, who wins and how likely, when it was read, and this panel's own record for winners, totals and spreads — to your Edge app, which shows it on Auto exits beside a matching Kalshi position. Real's sign-in and your API key never go there, and nothing is sent without a key.</div>
       <div class="small dim">Edge address</div>
       <input type="url" data-edge="url" placeholder="${esc(EDGE_DEFAULT)}" value="${esc(conf.custom ? conf.url : '')}" autocomplete="off">
-      <div class="small dim">Edge key, from Edge: Settings → Realora → Create key</div>
+      <div class="small dim">Edge key — from Edge: Settings → Realora → Create key</div>
       <input type="password" data-edge="key" placeholder="${conf.key ? `saved (…${esc(hint)}) — paste a new one to replace it` : 'rk_…'}" value="" autocomplete="off">
       ${view.edgeBad ? `<div class="small loss">${esc(view.edgeBad)}</div>` : ''}
       <div class="small dim"><span data-edgest>${esc(edgeStatusTxt())}</span>${conf.key ? ' · <button class="btn" data-act="edgeForget">Remove the key</button>' : ''}</div>

@@ -131,7 +131,7 @@ part('[10] [10b] nothing is on no list', () => {
   Object.assign(S.cur, { data: rec, preds: { pre: null, live: rec }, game: null, sport: 'nba', key: 'nba:9' });
   const TP = S.sorted(pred.team_picks), left = strip(S.leftOutHtml(pred.team_picks, false)), fold = strip(S.foldedHtml(TP, false));
   check('[10] a total at 78% whose 88% safer line is held back as chasing is said under "No chasing · left out"', /Over 205\.5/.test(left) && /88%/.test(left), left.slice(0, 200) || '(nothing)');
-  check('[10b] a total of a part nearly over when read, at your bar (78%), is listed with that reason — as the spread beside it is', /3rd Quarter Total\s+Over 52\.5\s+78% — the 3rd quarter was nearly over when this was read/.test(fold) && /BOS -2\.5/.test(fold), fold.slice(0, 260) || '(nothing)');
+  check('[10b] a total of a part nearly over when read, at your bar (78%), is listed with that reason — as the spread beside it is', /3rd Quarter Total\s+Over 52\.5\s+78%, the 3rd quarter was nearly over when this was read/.test(fold) && /BOS -2\.5/.test(fold), fold.slice(0, 260) || '(nothing)');
   check('[10b] …and is still no card', TP.show.length === 0, TP.show.map(t => t.pick));
 });
 
@@ -196,7 +196,7 @@ part('review F — a closing total is listed once', () => {
   const rec = { at: Date.now() - 600e3, sport: 'nba', label: 'BOS @ DAL', names, live: { away: 60, home: 55, period: '3rd', pnum: 3, clock: '1:00' }, frac: 0.3, fracRaw: 0.3, kind: 'live', pred };
   Object.assign(X.cur, { data: rec, preds: { pre: null, live: rec }, game: null, sport: 'nba', key: 'nba:9' });
   const S = X.sorted(picks, 60), fold = strip(X.foldedHtml(S, false)), watch = strip(X.watchHtml(picks, false, ''));
-  check('review F: its safer line at your bar (79%) is listed as nearly over when read — as the spread\'s beside it', /Over 22\.5\s+79% — the 3rd quarter was nearly over/.test(fold) && /BOS \+3\.5\s+79% — the 3rd quarter was nearly over/.test(fold), fold.slice(0, 300));
+  check('review F: its safer line at your bar (79%) is listed as nearly over when read — as the spread\'s beside it', /Over 22\.5\s+79%, the 3rd quarter was nearly over/.test(fold) && /BOS \+3\.5\s+79%, the 3rd quarter was nearly over/.test(fold), fold.slice(0, 300));
   check('review F: …and not a second time among the coin flips ("no confident version yet")', !/Over 26\.5/.test(watch) && !/BOS -0\.5/.test(watch), watch.slice(0, 200) || '(no watch list)');
 });
 

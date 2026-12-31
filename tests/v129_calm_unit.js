@@ -19,7 +19,7 @@ const BAND_RE = /<span class="lb"> · likely <span class="lbv">[^<]*<\/span><\/s
 const { n135 } = require('./_n135'); // (1.35's colours left out — see tests/_n135.js)
 const { clk169, mar169 } = require('./_n169'); // (1.69.0's clock in Real's form and a margin in words, mapped onto 1.28's line — see tests/_n169.js)
 const d1 = h => String(h).replace(/(<b class="lp">[^<\d]*)(\d+\.\d+)(<\/b>)/g, (m, a, v, c) => `${a}${(+v).toFixed(1)}${c}`); // (1.63.5: 1.28's projection to one decimal, as the panel writes it now)
-const strip = h => n135(String(h).replace(BAND_RE, '').replace(GAUGE_RE, '').replace(/ <span class="dim pfm">\([^<]*\)<\/span>/g, '').replace(/<span class="badge2 newsb(?: hard)? pfb">[^<]*<\/span> /g, '')).replace(/on track for /g, 'projected ').replace(/(<b class="lp">[^<\d]*)(\d+\.\d+)(<\/b>)/g, (m, a, v, c) => `${a}${(+v).toFixed(1)}${c}`); // (1.51: the live number says "on track for"; 1.63.5: to one decimal) // (the line as 1.28 drew it; 1.35's colours and their data left out; 1.65.0 (a): a prop's minutes / fouls chip and its badge too — tests/v165a_unit.js)
+const strip = h => n135(String(h).replace(/<span class="dim"> · (?:before|as read) [\d.]+<\/span>/g, '') /* (1.96.0: a card's live line ends with its number from before the game) */.replace(BAND_RE, '').replace(GAUGE_RE, '').replace(/ <span class="dim pfm">\([^<]*\)<\/span>/g, '').replace(/<span class="badge2 newsb(?: hard)? pfb">[^<]*<\/span> /g, '')).replace(/on track for /g, 'projected ').replace(/(<b class="lp">[^<\d]*)(\d+\.\d+)(<\/b>)/g, (m, a, v, c) => `${a}${(+v).toFixed(1)}${c}`); // (1.51: the live number says "on track for"; 1.63.5: to one decimal) // (the line as 1.28 drew it; 1.35's colours and their data left out; 1.65.0 (a): a prop's minutes / fouls chip and its badge too — tests/v165a_unit.js)
 const bandOfHtml = h => (String(h).match(/<span class="lbv">([^<]*)<\/span>/) || [])[1];
 const styleOf = (h, cls) => { const m = String(h).match(new RegExp(`<span class="${cls}" style="([^"]*)"`)); if (!m) return null; const o = {}; for (const [, k, v] of m[1].matchAll(/--(\w+):([^;]+)/g)) o[k] = +v; return o; };
 // (1.29.1: the card the pointer opens on a gauge — popHtml — read from the gauge the line drew; cv: the value under the pointer)
@@ -118,7 +118,7 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
 
   // ── 2. the band: the 10th to the 90th of the final number ──
   { const x = L('nba team rebounds over (a count, Poisson)'), n = x.n, b = S.bandOf(n), want = [n.have + poisK(n.spread.l, 0.1), n.have + poisK(n.spread.l, 0.9)];
-    check('a count\'s band: what it has + the 10th and 90th of Poisson(what is still expected) — " · likely 46–60"', !!b && b[0] === want[0] && b[1] === want[1] && bandOfHtml(x.h) === `${want[0]}–${want[1]}` && /· on track for \d+\.\d · likely \d+–\d+$/.test(txtOf(x.h)), { band: b, want, line: txtOf(x.h) }); }
+    check('a count\'s band: what it has + the 10th and 90th of Poisson(what is still expected) — " · likely 46–60"', !!b && b[0] === want[0] && b[1] === want[1] && bandOfHtml(x.h) === `${want[0]}–${want[1]}` && /· on track for \d+\.\d · likely \d+–\d+(?: · (?:before|as read) [\d.]+)?$/.test(txtOf(x.h)), { band: b, want, line: txtOf(x.h) }); }
   { const x = L('nhl penalty minutes (minors of 2)'), n = x.n, b = S.bandOf(n);
     check('penalty minutes: the band moves in minors — both ends are what it has + an even number of minutes', !!b && (b[0] - n.have) % 2 === 0 && (b[1] - n.have) % 2 === 0 && b[0] === n.have + 2 * poisK(n.spread.l, 0.1) && b[1] === n.have + 2 * poisK(n.spread.l, 0.9), { have: n.have, band: b, line: txtOf(x.h) }); }
   { const x = L('nba total (basketball points, the normal)'), n = x.n, b = S.bandOf(n), mean = n.have + n.more;
@@ -234,7 +234,7 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
     // (1.69.0 (k): in words — "CLE by 1 to 9" — the user's "Yes go with the recommendation"; it was "CLE +1 to +9")
     check('a margin\'s band narrows by its side too ("CLE by … to …")', /^(CLE by \d+|IND by \d+|level)( to ((CLE|IND) by )?(\d+|level))?$/.test(g.lbv.t) && g.lbv.t !== bandOfHtml(x.h), [bandOfHtml(x.h), g.lbv.t]); }
   { const x = L('mlb total runs (no clock)'), g = fakeGauge(x.h);
-    check('baseball (no clock): the band at the read ("~3.5 innings left · on track for 8.500 · likely 5–12"), and its gauge never ticks (data-t 0)', /innings left · on track for \d+\.\d · likely \d+–\d+$/.test(txtOf(x.h)) && !/class="lt"/.test(x.h) && g.el.dataset.t === '0', txtOf(x.h));
+    check('baseball (no clock): the band at the read ("~3.5 innings left · on track for 8.500 · likely 5–12"), and its gauge never ticks (data-t 0)', /innings left · on track for \d+\.\d · likely \d+–\d+(?: · (?:before|as read) [\d.]+)?$/.test(txtOf(x.h)) && !/class="lt"/.test(x.h) && g.el.dataset.t === '0', txtOf(x.h));
     asked.length = 0; const w0 = g.writes(); S.tickCalm(900, rootOf(g));
     check('…tickCalm moves only gauges that tick (it asks for .lg[data-t="1"]), so baseball\'s stays where it was read', asked.every(s => s === '.lg[data-t="1"]') && g.writes() === w0 && g.lbv.t === bandOfHtml(x.h), { asked, band: g.lbv.t }); }
 

@@ -101,8 +101,8 @@ const board = (S, r, key) => { Object.assign(S.cur, { data: r, sport: 'nba', key
     const X = S.sorted(g.pred.team_picks, 60), pre = strip(S.foldedHtml(X, false));
     S.cur.game = { status: 'inprogress', period: 2, awayTeamScore: 40, homeTeamScore: 44 };
     const live = strip(S.foldedHtml(X, false));
-    check('6. before the start the row left out says which script it leans on', /Over 218\.5 64% — leans on the game not going one way \(213 points or fewer\), like stronger rows above/.test(pre), pre);
-    check('6. …in play it names no pre-game script (the scripts are the game\'s before it started)', /Over 218\.5 64% — leans on the game not going one way, like stronger rows above/.test(live) && !/points or fewer/.test(live), live);
+    check('6. before the start the row left out says which script it leans on', /Over 218\.5 64%, leans on the game not going one way \(213 points or fewer\), like stronger rows above/.test(pre), pre);
+    check('6. …in play it names no pre-game script (the scripts are the game\'s before it started)', /Over 218\.5 64%, leans on the game not going one way, like stronger rows above/.test(live) && !/points or fewer/.test(live), live);
     check('6. the row folded into it says its row is itself left out — not "folded into a pick above" and no more', /Under 229\.5 61%, another line of the same market as Over 218\.5 \(64%\)\. The two can both win; one row per market, itself left out, below/.test(pre), pre); }
   // ── 7. the Live board once the line left out is decided ──────────────────────────────────────────────────────────────────────────
   { const S = L0(), g = game(S);
@@ -124,7 +124,7 @@ const board = (S, r, key) => { Object.assign(S.cur, { data: r, sport: 'nba', key
     S.tagBets(g.pred, g.ctx.names, 'nba');
     const r = { at: 10, sport: 'nba', names: g.ctx.names, pred: g.pred }; Object.assign(S.cur, { data: r, sport: 'nba', key: 'nba:10', preds: { pre: r }, game: null });
     const L = strip(S.osOutHtml(true)), C = strip(S.foldedHtml(S.lmSorted(S.sorted(pp, 60), 60, 'alt'), true));
-    check('8. alt lines only: the list under the board names the safer line the cards leave out (Doncic 5+), not the main line they no longer show (Tatum Over 24.5)', /Luka Doncic Assists 5\+ 84% — leans on the game/.test(L) && !/Jayson Tatum/.test(L), L);
+    check('8. alt lines only: the list under the board names the safer line the cards leave out (Doncic 5+), not the main line they no longer show (Tatum Over 24.5)', /Luka Doncic Assists 5\+ 84%, leans on the game/.test(L) && !/Jayson Tatum/.test(L), L);
     check('8. …the same list as under the cards', L === C, [L, C]); }
   else check('8. the list under the Props board (osOutHtml) exists', false);
   done();
