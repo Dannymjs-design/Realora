@@ -1,0 +1,91 @@
+{
+  "note": "The question and the answer of POST /api/realora/board, version 1: the lines of his apps for the games on his screen. Realora's tests (tests/_board.json) and Edge's (server/__fixtures__/realoraBoard.json) hold this same file byte for byte: change one only with the other. Made-up names and prices.",
+  "path": "/api/realora/board",
+  "header": "x-realora-key",
+  "limits": { "questionBytes": 32768, "aMinute": 60, "games": 60, "past": 400 },
+  "ask": {
+    "games": { "v": 1, "ver": "1.96.0", "games": [
+      { "sport": "nba", "away": ["RIV", "River City Rivets"], "home": ["LKP", "Lake Point Larks"], "start": 1798747200000, "rev": 0 },
+      { "sport": "nhl", "away": ["NOR", "Northmen"], "home": ["HBR", "Harbour"], "start": 1798750800000, "rev": 0 },
+      { "sport": "nfl", "away": ["DUN", "Dunes"], "home": ["MAR", "Mariners"], "start": 1798833600000, "rev": 0 }
+    ] },
+    "again": { "v": 1, "ver": "1.96.0", "games": [ { "sport": "nba", "away": ["RIV", "River City Rivets"], "home": ["LKP", "Lake Point Larks"], "start": 1798747200000, "rev": 412 } ] },
+    "past": { "v": 1, "ver": "1.96.0", "past": { "sport": "nba", "away": ["RIV", "River City Rivets"], "home": ["LKP", "Lake Point Larks"], "start": 1798747200000, "who": ["Dorian Vale", "a"], "stat": "pts", "part": "full" } }
+  },
+  "answer": {
+    "games": { "v": 1, "at": 1798752000000, "apps": { "kalshi": { "on": 1, "at": 1798751998000 }, "bovada": { "on": 1, "at": 1798751979000 }, "chalkboard": { "on": 0, "why": "key" } }, "games": [
+      { "i": 0, "rev": 412, "whole": 1,
+        "men": [["Dorian Vale", "a"], ["Emre Åström Jr.", "h"], ["", "a"], ["", "h"], ["", "g"]],
+        "rows": [
+          [0,"pts","full",0,24.5,"k",0,1,58,44,1798751991000,1798751998000],
+          [0,"pts","full",0,19.5,"k",1,1,81,21,1798751960000,1798751998000],
+          [0,"pts","full",0,29.5,"k",1,1,27,75,1798751985000,1798751998000],
+          [0,"pts","full",0,14.5,"k",1,1,98,4,1798751910000,1798751998000],
+          [0,"pts","full",0,20.5,"b",0,1,-115,-105,1798751820000,1798751979000],
+          [0,"pts","full",0,25.5,"b",1,1,145,null,1798751820000,1798751979000],
+          [0,"pts","q1",0,6.5,"b",0,0,null,null,1798749000000,1798749000000],
+          [0,"pts","q1",3,2.5,"b",0,0,110,-140,1798747000000,1798747000000],
+          [1,"pra","full",0,31.5,"k",0,1,null,47,1798751970000,1798751998000],
+          [2,"mar","full",0,4.5,"k",0,1,61,41,1798751992000,1798751998000],
+          [3,"mar","full",0,-4.5,"b",0,1,-110,-110,1798751940000,1798751979000],
+          [3,"win","full",0,0.5,"k",0,1,55,47,1798751992000,1798751998000],
+          [4,"tot","full",0,226.5,"k",0,1,52,50,1798751992000,1798751998000],
+          [4,"tot","full",0,227.5,"b",0,1,-108,-112,1798751940000,1798751979000]
+        ] },
+      { "i": 1, "rev": 9, "whole": 1, "men": [["Elias Holm", "h"]], "rows": [ [0,"g","full",0,0.5,"k",0,0,33,69,1798751400000,1798751970000] ] }
+    ] },
+    "again": { "v": 1, "at": 1798752005000, "apps": { "kalshi": { "on": 1, "at": 1798752004000 }, "bovada": { "on": 1, "at": 1798752001000 }, "chalkboard": { "on": 0, "why": "key" } }, "games": [
+      { "i": 0, "rev": 415, "whole": 0, "men": [["Dorian Vale", "a"]], "rows": [
+          [0,"pts","full",0,17.5,"b",0,1,-120,100,1798752001000,1798752001000],
+          [0,"pts","full",0,null,"b",1,1,null,null,1798752001000,1798752001000],
+          [0,"pts","full",0,19.5,"k",0,1,63,39,1798752003000,1798752004000],
+          [0,"pts","full",0,24.5,"k",1,1,38,64,1798752003000,1798752004000]
+      ] }
+    ] },
+    "past": { "v": 1, "past": [
+      [1798729200000,"k",24.5,50,"o"],
+      [1798729200000,"b",22.5,-110,"o"],
+      [1798743600000,"b",21.5,-115,"o"],
+      [1798751820000,"b",20.5,-115,"o"],
+      [1798751991000,"k",24.5,58,"o"],
+      [1798752001000,"b",17.5,-120,"o"]
+    ] }
+  },
+  "merge": {
+    "words": [
+      "A game asked for that is not in the answer has no lines: nothing is held of it.",
+      "whole 1: the rows are all there are, what was held goes. whole 0: only what changed since rev; a row left out stands as it was, read when its app was last read (apps).",
+      "A line is one row by man, stat, part, min, app and number. An app has one main line of a number: when another number comes as main, the one before is an alternate where the answer (or what was held) says so, else it is gone.",
+      "A row with no number (line null, both prices null): the app took its main line (alt 0), or every alternate not in this answer (alt 1), of that number off."
+    ],
+    "after": [
+      ["Dorian Vale","pts","b",17.5,0,-120,100],
+      ["Dorian Vale","pts","k",14.5,1,98,4],
+      ["Dorian Vale","pts","k",19.5,0,63,39],
+      ["Dorian Vale","pts","k",24.5,1,38,64],
+      ["Dorian Vale","pts","k",29.5,1,27,75]
+    ]
+  },
+  "breakEven": [
+    ["k",58,0.597052],
+    ["k",50,0.5175],
+    ["k",4,0.042688],
+    ["k",96,0.962688],
+    ["k",97,0.972037],
+    ["b",-115,0.534884],
+    ["b",-110,0.52381],
+    ["b",100,0.5],
+    ["b",145,0.408163],
+    ["b",-100,0.5],
+    ["c",1.83,0.546448],
+    ["c",2,0.5],
+    ["c",1.25,0.8]
+  ],
+  "refused": [
+    { "status": 401, "why": "no key, or not this Edge's" },
+    { "status": 400, "error": "schema", "body": { "v": 1, "ver": "1.96.0", "games": [], "extra": 1 } },
+    { "status": 400, "error": "schema", "body": { "v": 1, "ver": "1.96.0", "games": [ { "sport": "nba", "away": ["RIV", "River City Rivets"], "home": ["LKP", "Lake Point Larks"], "start": 1798747200000, "rev": 0, "line": 24.5 } ] } },
+    { "status": 400, "error": "version", "body": { "v": 2, "ver": "1.96.0", "games": [] } },
+    { "status": 429, "error": "rate" }
+  ]
+}

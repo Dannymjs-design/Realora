@@ -28,7 +28,10 @@ const BD0 = '  /* ---- 1.95.0 — BALLDONTLIE, through his Edge\n', BD1 = '  /* 
 const noBd = src => { const a = src.indexOf(BD0), b = src.indexOf(BD1, a); if (a < 0) return src; if (b < 0 || src.indexOf(BD0, a + 1) > 0) throw new Error('the feed was not found by its marks'); return src.slice(0, a) + BDS + src.slice(b + BD1.length); };
 /** 1.95.0 — the other source standing by (sby*): it lays their numbers over the main screen's and a page's, and goes out with them; what the outside clocks call is put back as nothing. */
 const SB0 = '  /* ---- 1.95.0 — the other source stands by (sby*) */\n', SB1 = '  /* ---- 1.95.0 — the other source stands by (end) */\n', noSby = src => { const a = src.indexOf(SB0), b = src.indexOf(SB1, a); if (a < 0) return src; if (b < 0 || src.indexOf(SB0, a + 1) > 0) throw new Error('the other source was not found by its marks'); return `${src.slice(0, a)}  const sbyClkTick = () => {}, sbyPull = c => c, sbyReport = () => '';\n${src.slice(b + SB1.length)}`; };
-const noHm = src0 => { const names = new Set(); let cut = 0, src = noStc(noMm(noDn(noSby(noBd(src0)))));
+/** 1.96.0 — the lines of his apps, through Edge (bk*): cut out by its first and last comment lines; its places on the pages then stand empty, as with no Edge key. */
+const BK0 = "  /* ---- 1.96.0 — the lines of his apps, through his Edge\n", BK1 = '  /* ---- 1.96.0 — the lines of his apps, through his Edge (end) */\n', BKS = "  const agoS = ms => `${Math.round(ms / 1000)} s`, bkStrip = () => '', bkRowTag = () => '', bkSvTag = () => '', bkCard = () => '', bkTile = () => '', bkPaint = () => {}, bkTurn = () => {}, bkSetHtml = () => '';\n";
+const noBk = src => { const a = src.indexOf(BK0), b = src.indexOf(BK1, a); if (a < 0) return src; if (b < 0 || src.indexOf(BK0, a + 1) > 0) throw new Error('the apps\' lines were not found by their marks'); return src.slice(0, a) + BKS + src.slice(b + BK1.length); };
+const noHm = src0 => { const names = new Set(); let cut = 0, src = noStc(noMm(noDn(noSby(noBd(noBk(src0))))));
   for (const [A, E] of HMB) { const a = src.search(A), e = E.exec(src); if (a < 0 && !e) continue; if (a < 0 || !e || e.index < a) throw new Error('the main screen\'s blocks were not found by their marks'); const b = src.slice(a, e.index + e[0].length); cut += b.split('\n').length; for (const m of b.matchAll(/^ {2}(?:async )?(?:const|let|function\*?) +(.*)$/gm)) for (const n of m[1].matchAll(/\b(hm[A-Z]\w*|HM_\w+|HM)\b(?=\s*(?:=[^=>]|,|\(|;))/g)) names.add(n[1]); src = src.slice(0, a) + src.slice(e.index + e[0].length); }
   return { src, cut, names }; };
 const A0 = '  /* 1.71.0 — the stat explorer: engine (', A1 = '  /* ---- 1.71.0 — the stat explorer: engine (end) */\n', B0 = '  /* 1.71.0 — the stat explorer: the page (', B1 = '  function renderInner() {\n';
@@ -50,4 +53,4 @@ const noSx = src0 => {
   const left = [...names].filter(n => !(n in all) && n !== 'SX_SOFT' && new RegExp(`\\b${n}\\b`).test(code.replace(/\/\/ .*$/gm, '')));
   return { src: rest, cut: eng.split('\n').length + page.split('\n').length + h.cut, left, neu };
 };
-module.exports = { noS3, noSx, noBd, noSby };
+module.exports = { noS3, noSx, noBd, noSby, noBk };

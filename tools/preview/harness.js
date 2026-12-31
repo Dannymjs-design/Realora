@@ -119,6 +119,7 @@ function initJs({ off, store, version }) {
       }
       if (/^https:\\/\\/edgehq\\.up\\.railway\\.app\\/api\\/realora\\/readings$/.test(url)) { setTimeout(() => o.onload({ status: 200, responseText: '{"ok":true}' }), 30); return { abort() {} }; }
       if (/^https:\\/\\/edgehq\\.up\\.railway\\.app\\/api\\/realora\\/(?:lines|test)$/.test(url) && window.__edge) { window.__edge(String(o.data || '')).then(t => setTimeout(() => o.onload({ status: 200, responseText: t }), 30)); return { abort() {} }; } // (1.81.0, S.edge: the owner's own server stood in for — every line taken but those named)
+      if (/^https:\\/\\/edgehq\\.up\\.railway\\.app\\/api\\/realora\\/board$/.test(url) && window.__board) { window.__board(String(o.data || '')).then(t => setTimeout(() => { const r = JSON.parse(t); o.onload({ status: r.status, responseText: JSON.stringify(r.json) }); }, 60)); return { abort() {} }; } // (1.96.0, S.board: the lines of the owner's apps, made up — board.js; with none set, an Edge that hasn't got them)
       if (!/^https:\\/\\/api\\.anthropic\\.com\\/v1\\/messages$/.test(url)) { try { window.__offHost(url); } catch (e) {} setTimeout(() => o.onerror && o.onerror({ status: 0, error: 'offline in the preview' }), 20); return { abort() {} }; }
       let body = {}; try { body = JSON.parse(o.data); } catch (e) {}
       const sys = String(Array.isArray(body.system) ? body.system.map(x => x.text || '').join(' ') : body.system || ''), msg = (body.messages || []).map(m => typeof m.content === 'string' ? m.content : (m.content || []).map(c => c.text || '').join(' ')).join(' ');
@@ -175,6 +176,7 @@ async function session(B, { device, games, store = {}, speed = [] }) {
     return { txt: JSON.stringify(o), ms: S.stall ? 30 * 60000 : S.latency }; // (S.stall: the call waits until S.release — readings held in flight)
   });
   expose('__edge', d => { const b = JSON.parse(d); if (Object.keys(b).join() === 'v') return JSON.stringify({ ok: true, v: 1, phone: 'on', sent: 1, ...(S.edgeApp ? { app: S.edgeApp } : {}) }); /* (1.93.0: ⚙'s test to the phone) */ S.edgeSent = b; const L = b.games.flatMap(g => g.lines.map(l => [g, l])); return JSON.stringify({ ok: true, v: 1, rev: b.rev, stale: false, lines: L.length, phone: 'on', cant: L.filter(([, l]) => S.edgeCant && S.edgeCant(l)).map(([g, l]) => ({ game: `${g.sport}:${g.gameId}`, id: l.id, why: 'part' })) }); });
+  expose('__board', d => { const b = JSON.parse(d); S.boardAsked = (S.boardAsked || 0) + 1; return JSON.stringify(S.board ? S.board(b, Date.now() + S.off) : { status: 404, json: { error: 'none' } }); }); // (1.96.0)
   const batches = new Map(); let bN = 0;
   expose('__batch', (method, sub, data) => {
     if (method === 'POST' && !sub) {
