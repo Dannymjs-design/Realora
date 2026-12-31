@@ -92,9 +92,9 @@ const NAMES = ['sxFeedParse', 'sxBoxParse', 'sxValPart', 'sxStatBy', 'sxStats', 
   await T('1b …a half made of quarters keeps the quarters\' length: the 1st half\'s first 6m is the 1st quarter\'s, its last 6m the 2nd quarter\'s', () => {
     const g = mk('nba', 71), sum = 0; return [keys('nba', 'h1', 'p') === 'Full 1H | First 6m | Middle 12m | Last 6m' && keys('wnba', 'h2', 't') === 'Full 2H | First 5m | Middle 10m | Last 5m' && keys('nfl', 'h1', 'p') === 'Full 1H | First 5m | Middle 20m | Last 5m' && !!g && !sum, keys('nba', 'h1', 'p')];
   });
-  await T('1c …none for the whole game, an inning, the first five innings, a set, a round; none for a college football team (Real\'s box has no score by the clock there), while its players have them', () => {
+  await T('1c …none for the whole game, an inning, the first five innings, a set, a round; a college football team has them as its players do (1.95.0: from its plays\' running score; Real\'s box has none by the clock there)', () => {
     const none = [['nba', 'full'], ['mlb', 'i1'], ['mlb', 'f5'], ['tennis', 's1'], ['ufc', 'full'], ['golf', 'full'], ['nba', undefined]].map(([sp, p]) => cwin(sp, p, 'p'));
-    return [none.every(x => Array.isArray(x) && !x.length) && J(cwin('ncaaf', 'q1', 't')) === '[]' && cwin('ncaaf', 'q1', 'p').length === 4, none];
+    return [none.every(x => Array.isArray(x) && !x.length) && cwin('ncaaf', 'q1', 't').length === 4 && cwin('ncaaf', 'q1', 'p').length === 4, none];
   });
 
   /* ======== 2. players */
@@ -152,11 +152,11 @@ const NAMES = ['sxFeedParse', 'sxBoxParse', 'sxValPart', 'sxStatBy', 'sxStats', 
 
   /* (its count's D1 and D3) a game that can't be timed has no number for anyone; a play with no clock is anywhere in its period */
   const noClk = p => { const { display, timeRemainingMinutes, timeRemainingSeconds, ...q } = p; void display; void timeRemainingMinutes; void timeRemainingSeconds; return { ...q, timeRemainingMinutes: 0, timeRemainingSeconds: 0 }; };
-  await T('2i a period with over a tenth of its plays without a clock gives no number to anyone in it, a nought too (a receiver with half his feeds clockless read 4.7 for 6.5: only his noughts were left); one play in sixteen without: the noughts stand', async () => {
-    const bad = []; let z = 0, z1 = 0;
+  await T('2i a period with over a tenth of its plays without a clock gives no number to anyone in a stretch those plays may lie on either side of, a nought too; the stretches they lie outside of for sure have theirs, right (1.95.0) (a receiver with half his feeds clockless read 4.7 for 6.5: only his noughts were left); one play in sixteen without: the noughts stand', async () => {
+    const bad = []; let z = 0, z1 = 0, z2 = 0;
     for (const seed of [61, 62, 63, 64, 65, 66]) { const g = mk('ncaaf', seed), q1 = g.feed.plays.filter(p => p.period === 1).map(p => p.id), cut = n => ({ plays: g.feed.plays.map(p => (q1.indexOf(p.id) >= 0 && q1.indexOf(p.id) < n ? noClk(p) : p)) }), many = await S.sxFeedParse(cut(4), 'ncaaf', 'all'), one = await S.sxFeedParse(cut(1), 'ncaaf', 'all'), all = await S.sxFeedParse({ plays: g.feed.plays.map(noClk) }, 'ncaaf', 'all'), s = S.sxStatBy('ncaaf', 'p', null, 'reyds');
-      for (const pid of Object.keys(PL)) for (const w of ['f', 'l', 'c']) { const has0 = !((g.truth[pid] || {})['1'] || {}).reyds, a = V(s, 'ncaaf', g, many, pid, 'q1', w), b = V(s, 'ncaaf', g, one, pid, 'q1', w), c = V(s, 'ncaaf', g, all, pid, 'q3', w), q2 = V(s, 'ncaaf', g, many, pid, 'q2', w); if (has0) { z++; if (b.v === 0) z1++; } if (a.v !== null || !a.nc || c.v !== null || !c.nc) bad.push([seed, pid, w, a, c]); if (q2.v !== (((g.truth[pid] || {})[`2${w}`] || {}).reyds || 0)) bad.push([seed, pid, w, 'q2', q2]); } }
-    return [z > 0 && z1 === z && !bad.length, { noughts: z, stand: z1, bad: bad.slice(0, 3), n: bad.length }]; });
+      for (const pid of Object.keys(PL)) for (const w of ['f', 'l', 'c']) { const has0 = !((g.truth[pid] || {})['1'] || {}).reyds, a = V(s, 'ncaaf', g, many, pid, 'q1', w), b = V(s, 'ncaaf', g, one, pid, 'q1', w), c = V(s, 'ncaaf', g, all, pid, 'q3', w), q2 = V(s, 'ncaaf', g, many, pid, 'q2', w); if (has0) { z++; if (b.v === 0) z1++; } if (!(a.v === (((g.truth[pid] || {})[`1${w}`] || {}).reyds || 0) || (w === 'f' && a.v === null && a.nc && ++z2)) || c.v !== null || !c.nc) bad.push([seed, pid, w, a, c]); if (q2.v !== (((g.truth[pid] || {})[`2${w}`] || {}).reyds || 0)) bad.push([seed, pid, w, 'q2', q2]); } }
+    return [z > 0 && z1 === z && z2 > 5 && !bad.length, { noughts: z, stand: z1, untold: z2, bad: bad.slice(0, 3), n: bad.length }]; });
   await T('2j …a period the feed has no play of anyone in goes by the whole game\'s: a nought where its plays have their clocks, none where they don\'t', async () => {
     const g = mk('ncaaf', 67), no3 = g.feed.plays.filter(p => p.period !== 3), s = S.sxStatBy('ncaaf', 'p', null, 'rec'), s1 = await S.sxFeedParse({ plays: no3 }, 'ncaaf', 'all'), s2 = await S.sxFeedParse({ plays: no3.map(noClk) }, 'ncaaf', 'all'), g3 = { ...g, line: { ...g.line, 101: { ...g.line[101], rec: Object.entries(g.truth[101]).filter(([k]) => /^[124]$/.test(k)).reduce((t, [, x]) => t + (x.rec || 0), 0) } } }, a = V(s, 'ncaaf', g3, s1, 101, 'q3', 'f'), b = V(s, 'ncaaf', g3, s2, 101, 'q3', 'f');
     return [a.v === 0 && b.v === null && b.nc === true, [a, b]]; });
