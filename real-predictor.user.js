@@ -54586,7 +54586,7 @@ Answer with the JSON object described by the response format.`;
   /** (1.70.2) One render is one frame: the clock shown as it began (lbHeld) holds for every card it draws — lbShownNow. */
   function renderNow(held = false) { if (!held && rdHold()) return; const h = lbHeld, t = slowNow(); if (!h) lbHeld = lbShownNow(); if (rdOwn || !cur.game || !isLive(cur.game) || !view.open || typeof requestAnimationFrame !== 'function') aimP = []; else { try { aimWas(); } catch { aimP = []; } } try { glRoScope(renderNow0); } finally { lbHeld = h; rdDone++; rdCost = Math.max(slowNow() - t + (rdPre ? rdPre.ms : 0), rdCost * (Date.now() < flowUntil ? 1 : 0.7)); /* (a card on its way: nothing was drawn) */ } if (mvWt && !rdOwn) mvLand(); } // (1.70.5: glRoScope — the games index read once a drawing)
   function renderNow0() {
-    try { bdLast = Date.now(); bdSig = boxSigNow; bdForce = false; bdOld = !!cur.boxAt && bdLast - cur.boxAt > BOX_OLD - 15000; } catch { /* (1.70.12 (l): what this draw shows of the box — boxDraw) */ }
+    try { bdLast = Date.now(); if (bdCnt !== boxCntNow) { bdCnt = boxCntNow; bdCntAt = bdLast; } bdSig = boxSigNow; bdForce = false; bdOld = !!cur.boxAt && bdLast - cur.boxAt > BOX_OLD - 15000; } catch { /* (1.70.12 (l): what this draw shows of the box — boxDraw) */ }
     try { const w0 = root && typeof root.querySelector === 'function' ? root.querySelector('.wrap') : null; if (w0 && w0.classList) { w0.classList.toggle('nkb', nkLow()); w0.classList.toggle('inplay', !!(cur.game && isLive(cur.game))); } } catch { /* where it was */ }
     try { if (ui && ui.find && ui.find.classList) ui.find.classList.toggle('has', !!String(view.find || '').trim()); } catch { /* display only (1.70.6: the phone's chips shown while the box has words) */ }
     try { endWatch(); } catch { /* only timers: the live check wraps the game up */ }
@@ -63306,7 +63306,7 @@ Answer with the JSON object described by the response format.`;
     if (heard && st?.playerBoxScores) { try { stcSee(watch.sport, watch.id, st.playerBoxScores, { clk: stcClk(watch.sport, watch.id) }); } catch { /* only listening (1.91.0) */ } }
     if (st) rsReopen(); // (1.29 final review, round 3: within a take-back's minutes, the box that follows it reopens a prop the goal had settled)
     let moved = false;
-    if (st) { boxLast = { key, at: boxAt, st }; const sig = boxSigOf(st); moved = sig !== boxSigNow; boxSigNow = sig; if (heard && (!heard.part || heard.part.gb)) boxHeard = { key, at: boxAt }; if (heard) boxHeardAny = { key, at: boxAt }; liveStTook(how); } // (1.70.12 (l): the box held, for Real's socket's updates to be added to; what it shows — boxDraw, the poll's levels)
+    if (st) { boxLast = { key, at: boxAt, st }; const sig = boxSigOf(st); moved = sig !== boxSigNow; boxSigNow = sig; if (moved) boxCntNow = boxCntOf(st); if (heard && (!heard.part || heard.part.gb)) boxHeard = { key, at: boxAt }; if (heard) boxHeardAny = { key, at: boxAt }; liveStTook(how); } // (1.70.12 (l): the box held, for Real's socket's updates to be added to; what it shows — boxDraw, the poll's levels)
     return { at: st ? boxAt : 0, moved, sc: st ? pushBoxSc(st) : null };
   }
   /* 1.29 — the box after a pushed score. Real's live store shows a goal the moment it is scored, but the lines that read the box (the
@@ -63552,9 +63552,11 @@ Answer with the JSON object described by the response format.`;
    * (one timer for the whole panel), and only when what the box shows moved since the last draw (boxSigNow against bdSig, which every
    * draw records — renderNow0) or the box drawn last was near BOX_OLD (its "as Real's box had it N min ago" words go). The clock and its
    * lines stay tickLiveNow's. */
-  let bdLast = 0, bdT = null, bdSig = null, bdOld = false, boxSigNow = null, boxLast = null, boxHeard = { key: '', at: 0 }, boxHeardAny = { key: '', at: 0 }, boxHeardRows = { key: '', m: new Map() }, boxPartial = { key: '', at: 0, whole: 0 }, bdForce = false; // (fix round 5 — M-N4: boxHeard, a heard box with its game box — what an in-flight read is set aside for; boxHeardAny, any; boxHeardRows, the rows frames carried, by id, with their time; S-1: boxPartial) // (bdForce: the end-of-regulation box drawn whatever its signature — fix round 4, M-N2)
+  let bdLast = 0, bdT = null, bdSig = null, bdOld = false, boxSigNow = null, boxLast = null, boxHeard = { key: '', at: 0 }, boxHeardAny = { key: '', at: 0 }, boxHeardRows = { key: '', m: new Map() }, boxPartial = { key: '', at: 0, whole: 0 }, bdForce = false, boxCntNow = null, bdCnt = null, bdCntAt = 0; // (fix round 5 — M-N4: boxHeard, a heard box with its game box — what an in-flight read is set aside for; boxHeardAny, any; boxHeardRows, the rows frames carried, by id, with their time; S-1: boxPartial) // (bdForce: the end-of-regulation box drawn whatever its signature — fix round 4, M-N2)
   const boxWholeAt = () => (boxPartial.key === cur.key && boxPartial.at === +cur.boxAt ? +boxPartial.whole || 0 : +cur.boxAt || 0); // (fix round 5 — S-1: the box's time unless a frame without the game box moved it — then the whole box's before it; any other path that puts a box on screen sets cur.boxAt itself and so is whole)
   let bdPress = 0, bdHover = false, bdBusyAt = 0, bdDocOn = false, bdSelAt = 0, bdTouch = 0, bdRoll = 0; // (1.70.12, fix round 1 — L-2 / L-3: a press in the panel, the mouse over it, since when a box's draw has waited)
+  /* (The owner, Dec 31 2026: "Then find and fix other slow spots") Now a count or a score that changed waits BD_MS from the last box that changed one, a mouse over the panel or not, and never for a draw that showed something else: the score's own draw, 0.3 s
+   * before the box with the scorer in it, had held that box back a second, and four under the mouse. The four seconds stand for a box with nothing new but minutes. */
   const BD_MS = 1000, BD_HOVER_MS = 4000, BD_BUSY_MAX = 5000, BD_BUSY_LOOK = 250;
   /** (1.70.12, fix round 1 — L-2) The owner is in the middle of something in the panel: a pointer down in it (a tap or a drag under way), or
    *  text selected in it. A box's draw waits for that to end, BD_BUSY_MAX at most — stats never freeze. One place, no listener per row. */
@@ -63574,11 +63576,13 @@ Answer with the JSON object described by the response format.`;
       if (bdSig === boxSigNow && !bdOld && !bdForce) return;
       const now = Date.now(), wait = ms => { if (!bdT) bdT = setTimeout(() => { bdT = null; try { boxDraw(); } catch { /* the next box or draw */ } }, ms); };
       if (bdBusy()) { if (!bdBusyAt) bdBusyAt = now; if (now - bdBusyAt < BD_BUSY_MAX) { wait(BD_BUSY_LOOK); return; } } // (L-2: until the press ends or the selection goes — 5 s at most, then drawn all the same)
-      const due = bdLast + (bdHover ? BD_HOVER_MS : BD_MS); // (L-3: with the mouse resting over the panel, a box is drawn every 4 s at most — so a title can be read; away from it, once a second)
+      const due = bdCnt !== boxCntNow ? bdCntAt + BD_MS : bdLast + (bdHover ? BD_HOVER_MS : BD_MS); // (L-3: with the mouse resting over the panel, a box is drawn every 4 s at most — so a title can be read; away from it, once a second)
       if (now >= due) { if (bdBusyAt) rdAt = bdBusyAt; /* (it has waited already: never twice) */ bdBusyAt = 0; renderBy(true); return; }
       wait(due - now);
     } catch { /* the next draw shows it */ }
   }
+  /** …and the counts alone, as one string: the players' and the sides' numbers but their minutes, and the periods. */
+  const boxCntOf = st => { try { const L = a => (a || []).map(r => r && `${r.playerId ?? r.teamId ?? r.id}:${(r.statValues || []).map(v => (v && !/^(?:min|toi|\+\/-)$/i.test(String(v.label)) ? v.value : '')).join()}`).join(';'), gb = st.gameBoxScore || {}; return `${L(st.playerBoxScores)}|${L(gb.teamBoxScores)}|${(gb.periods || []).map(p => p && `${p.awayTeamScore}-${p.homeTeamScore}`).join()}`; } catch { return `x${Date.now()}`; } };
   /** What a box shows, as one string: each player's line, minutes, floor and status; the team boxes; the period rows; the injuries, runs and leads. */
   const sigTail = x => { try { const t = a => [a.length, a[a.length - 1]]; if (Array.isArray(x)) return t(x); if (x && typeof x === 'object') return Object.keys(x).map(k => (Array.isArray(x[k]) ? [k, ...t(x[k])] : [k, x[k]])); return x == null ? null : x; } catch { return null; } }; // (fix round 2: a list's count and its last frame — Real's differential and momentum are objects holding their frames, scrubFrames)
   function boxSigOf(st) {
