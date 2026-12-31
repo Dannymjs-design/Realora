@@ -108,6 +108,7 @@ V('sx-player-1q', 'sx', '🔍 The same player\'s 1st quarter, from Real\'s play-
 V('sx-player-1q-szn', 'sx', '🔍 (1.73.0) The same after a tap on the greyed season tile: every game\'s 1st quarter read.', true);
 V('sx-player-opp', 'sx', '🔍 (1.73.0) An opponent picked from the filters\' own list: his games against that side only (1.77.0: this season\'s and last\'s), the line where it was.', true);
 V('sx-player-wo', 'sx', '🔍 (1.74.0) His games without a teammate, picked from the list the filter opens: how many each way, the line where it was.', true);
+V('sx-stretch-pick', 'sx', '🔍 (the stretch line) A stretch picked before the game: under the caption his average in it, his tries and the count of games.', true);
 V('sx-player-1q-late', 'sx', '🔍 (1.72.0) His 1st quarter by the clock: its last 6 minutes only.', true);
 V('sx-player-1q-3m', 'sx', '🔍 (1.74.0) His 1st quarter with 3 minutes at each end, the middle 6 between: each stretch\'s average and its share of the quarter; the first 3 minutes on.', true);
 V('sx-player-last5', 'sx', '🔍 (1.74.0) The last 5 minutes of the game, picked from the Period list.', true);
@@ -251,6 +252,7 @@ V('sx-sup-nhl', 'sxsup', '🔍 (feedback batch, Dec 27 2026) A skater\'s shots o
 V('sx-sup-nfl', 'sxsup', '🔍 (feedback batch, Dec 27 2026) A passer: completed and not, and who the completions went to.', true);
 V('sx-sup-soccer', 'sxsup', '🔍 (feedback batch, Dec 27 2026) A forward\'s shots in the 1st half: on target and off, his minutes of that half.', true);
 V('sx-now-home', 'hm', '🔍 (1.84.6) A player opened from the main screen while their game is on: the bar of tonight so far, the game not open on Real.', true);
+V('sx-now-stretch', 'sxnow', '🔍 (the stretch line) A player while his game is on: under the strip his own average in the stretch being played, under the chart\'s caption that and the next one, read by itself.', true);
 V('sx-now-1q', 'sxnow', '🔍 (1.84.6) The same with the 1st quarter picked, in the 3rd: tonight\'s own 1st quarter at the right end.', true);
 V('sx-now-4q', 'sxnow', '🔍 (1.84.6) …and the 4th, not begun: a dotted empty place with "to come" in it.', true);
 V('sx-now-left', 'sxnow', '🔍 (feedback batch, Dec 27 2026) …and the 2nd half, on now: how much of it is left, under the period row.', true);
@@ -834,7 +836,7 @@ async function sxScenario(B, device) {
     }
     await quarter();
     await capture(S, 'sx-player-1q', { wait: 1200 });
-    if (wanted('sx-player-1q-late', device)) { await sxGo('[data-act="sxCw"][data-v="l"]'); await capture(S, 'sx-player-1q-late', { wait: 1000 }); await sxGo('[data-act="sxCw"][data-v="full"]'); } // (1.72.0: the period by the clock)
+    if (wanted('sx-player-1q-late', device) || wanted('sx-stretch-pick', device)) { await sxGo('[data-act="sxCw"][data-v="l"]'); if (wanted('sx-player-1q-late', device)) await capture(S, 'sx-player-1q-late', { wait: 1000 }); if (wanted('sx-stretch-pick', device)) { await sxGo('[data-act="sxStat"][data-v="pts"]'); await H.until(() => H.has(S.page, '[data-sxp="cp"] .sxstl'), 20000).catch(() => {}); await capture(S, 'sx-stretch-pick', { wait: 2500 }); } await sxGo('[data-act="sxCw"][data-v="full"]'); } // (1.72.0: the period by the clock)
     if (wanted('sx-player-1q-3m', device)) { await minutes(3); await sxGo('[data-act="sxCw"][data-v="f"]'); await capture(S, 'sx-player-1q-3m', { wait: 1000 }); await sxGo('[data-act="sxCw"][data-v="full"]'); await minutes(6); } // (1.74.0)
     if (wanted('sx-player-1q-szn', device)) { await sxGo('[data-act="sxWin"][data-v="szn"]'); await capture(S, 'sx-player-1q-szn', { wait: 1000 }); await sxGo('[data-act="sxWin"][data-v="l10"]'); } // (1.73.0)
     if (wanted('sx-player-last5', device)) { await quarter('g:l'); await capture(S, 'sx-player-last5', { wait: 1000 }); await quarter(); } // (1.74.0)
@@ -1155,7 +1157,7 @@ async function sxnowScenario(B, device) {
   const list = async (k, v) => { if (!(await H.inRoot(S.page, (r, [k, v]) => { const e = r.querySelector(`select[data-sxf="${k}"]`); if (!e || ![...e.options].some(o => o.value === v)) return false; e.value = v; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); return true; }, [k, v]))) console.log(`   (their game on: no ${k} ${v})`); await H.sleep(300); await steady(); }, w = n => wanted(n, device);
   try {
     await S.open(nhl, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S);
-    await open(who.p); if (w('sx-now-1q')) { await list('part', 'q1'); await capture(S, 'sx-now-1q', { wait: 1500 }); } if (w('sx-now-4q')) { await list('part', 'q4'); await capture(S, 'sx-now-4q', { wait: 900 }); } if (w('sx-now-left')) { await list('part', 'h2'); await capture(S, 'sx-now-left', { wait: 900 }); } await list('part', 'full');
+    await open(who.p); if (w('sx-now-stretch')) { await go('[data-act="sxStat"][data-v="pts"]'); await H.until(() => H.has(S.page, '[data-sxp="sl"] .sxstl b'), 25000).catch(() => {}); await capture(S, 'sx-now-stretch', { wait: 2500 }); } if (w('sx-now-1q')) { await list('part', 'q1'); await capture(S, 'sx-now-1q', { wait: 1500 }); } if (w('sx-now-4q')) { await list('part', 'q4'); await capture(S, 'sx-now-4q', { wait: 900 }); } if (w('sx-now-left')) { await list('part', 'h2'); await capture(S, 'sx-now-left', { wait: 900 }); } await list('part', 'full');
     if (w('sx-now-h2h')) { await list('opp', 'h2h'); await capture(S, 'sx-now-h2h', { wait: 900 }); await list('opp', 'all'); }
     if (w('sx-now-first15') || w('sx-now-corners')) { await open(who.s); if (w('sx-now-corners')) { await go('[data-act="sxStat"][data-v="cor"]'); await capture(S, 'sx-now-corners', { wait: 900 }); } if (w('sx-now-first15')) { await go('[data-act="sxScope"][data-v="both"]'); await go('[data-act="sxStat"][data-v="tot"]'); await list('part', 'h1'); await go('[data-act="sxCw"][data-v="f"]'); await capture(S, 'sx-now-first15', { wait: 900 }); } }
     if (w('sx-now-total')) { await open(who.t); await go('[data-act="sxScope"][data-v="both"]'); await go('[data-act="sxStat"][data-v="tot"]'); await capture(S, 'sx-now-total', { wait: 900 }); }
