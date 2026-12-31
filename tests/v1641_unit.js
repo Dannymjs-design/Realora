@@ -106,7 +106,7 @@ check('loads', !S.err && !S.err0, S.err || S.err0);
   const M = [bx(31, 'Michael', 'Smith', 'G'), bx(32, 'Jalen', 'Smith', 'F')];
   check('…"Mike Smith": the one Smith with his initial, Michael', id(S6.findBox(M, 'Mike Smith')) === 31, id(S6.findBox(M, 'Mike Smith')));
   const W = [bx(1, 'Jalen', 'Williams', 'F'), bx(2, 'Jaylin', 'Williams', 'C')];
-  check('…and still "Jaylin Williams" is Jaylin, "J. Williams" one of them as before', id(S6.findBox(W, 'Jaylin Williams')) === 2 && id(S6.findBox(W, 'J. Williams')) === 1);
+  check('…and still "Jaylin Williams" is Jaylin; "J. Williams", an initial of both, is neither (1.96.0: he was the first listed)', id(S6.findBox(W, 'Jaylin Williams')) === 2 && S6.findBox(W, 'J. Williams') === null);
   // another game's twins, seen earlier in the tab: tonight's only Michael Smith is still found (1.64.1: no one — known by the name alone)
   tryV(() => S6.twinsSee([{ id: 501, firstName: 'Michael', lastName: 'Smith', position: 'C' }, { id: 502, firstName: 'Michael', lastName: 'Smith', position: 'D' }]));
   const M2 = [bx(777, 'Michael', 'Smith', 'G'), bx(32, 'Jalen', 'Smith', 'F')];
