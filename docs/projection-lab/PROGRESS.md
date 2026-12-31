@@ -18,6 +18,9 @@ Branch `claude/projection-lab`. Nothing merges to main until the owner says "mer
 
 **Hunting:** NBA (three lanes), NFL, NHL, soccer, college football, WNBA and MLB. Next: men's and women's college basketball; esports, fights, golf and tennis once their data is complete. A pass on the search is leave to be confirmed, nothing more.
 
+**Paused at a usage limit, Dec 31:** the hunters were stopped part way; every idea is in `WORK/lab/log.jsonl`, notes and plug-ins in `WORK/lab/ideas/<lane>`. The NFL lane is finished: 85 techniques, 5 survive stacking (`nfl_offence_all`, `nfl_td_all`, `nfl_solo_stack_v2`, `nfl_punt_late`, `nfl_late_runs`), none confirmed. NFL tkl, tast, tfl, pd, qbh, yac and puyd have a final of 0 in the table on every row: look at that before any idea touches all stats.
+Next, in order: resume the other lanes and the visual fixes (commits in the agent's worktree); start women's college; confirm the winners; repair blanks and sums.
+
 **For the owner to know:** the BALLDONTLIE check notes named in the request aren't in `docs/`; HISTORY's 1.95.0 block was used.
 
 ## The bench
