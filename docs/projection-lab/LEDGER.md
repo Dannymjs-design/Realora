@@ -306,9 +306,18 @@ Every idea is logged before its first run in `WORK/lab/log.jsonl` (outside the r
 | break_fb_td2 | NFL touchdowns from yards and one-look games (2 weights) | -1.40% | -1.00% (z 2.7; 3 asked) | 239 | failed |
 | cfb_run_stack | College carries and rushing yards (18 weights) | -2.41% | -1.57% (z 2.1), more jumps | 145 | failed |
 | break_fb_sack2_v2 | College sacks taken by the gap in strength and the lead | -2.85% | -0.87% (z 0.6) | 143 | failed |
+| break_fb_solo_true | NFL solo tackles: nfl_solo_stack_v2 with its weights learnt on every true final | -5.36% | -3.103% (z 6.38) | 239 | CONFIRMED |
 
 Written by the separate checker as simpler forms of the hunters' winners (nfl_offence_all's 55 weights became 4). Dropped by the checker before this: cfb_solo_stack (nothing without September), nfl_late_runs (0.1%, not worth its ten weights).
 
 Hockey, dropped or replaced by its checker: pr_decay, pr_mixpts, fow_all, g_all_sa_v2, g_score_v2 (simpler forms go forward), gone_quiet_v2 (0.02%), pr_long_gva (a fault of the script, to be repaired).
 
 Next for a confirmed idea: into the script, regraded with sxl.js, then the final games by a written rule.
+
+## Hockey, confirm games (opened Dec 31, 2026)
+
+| Idea | What it does | Search, squared miss | Confirm, squared miss | Games | |
+|---|---|---|---|---|---|
+| break_nhl_season_sog | A skater's shots: last season's games added to his rate at weight 0.25 (1 constant) | -1.00% | **-1.13%** (z 7.4), average miss -0.4% | 587 | CONFIRMED; needs last season's games, which a player's page has and the main screen doesn't |
+
+Failed on needless jumps, never sent: break_nhl_goalie (-9.8% on the search, five times the jumps; one calmer version is being made), break_nhl_faceoff (-1.7%), break_nhl_season_pts (-0.5%).
