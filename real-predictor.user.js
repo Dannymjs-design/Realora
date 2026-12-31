@@ -54491,11 +54491,12 @@ Answer with the JSON object described by the response format.`;
   function edgeSettingsHtml() {
     const conf = edgeConf(), hint = conf.key ? conf.key.slice(-4) : '';
     return `<div class="sec">Edge</div>
-      <div class="small dim">Sends each football, basketball, hockey, baseball and soccer reading's summary — the teams, the projected score, who wins and how likely, when it was read, and this panel's own record for winners, totals and spreads — to your Edge app, which shows it on Auto exits beside a matching Kalshi position. A reading made before a game also sends its own numbers for each player (name, stat, number), so an alert says the number you see here. While Stats is open, the names and lines on the page are sent once a minute, to count how often Edge's numbers are the same. Real's sign-in and your API key never go there, and nothing is sent without a key.</div>
+      <div class="small dim">Sends each football, basketball, hockey, baseball and soccer reading's summary — the teams, the projected score, who wins and how likely, when it was read, and this panel's own record for winners, totals and spreads — to your Edge app, which shows it on Auto exits beside a matching Kalshi position. Real's sign-in and your API key never go there, and nothing is sent without a key.</div>
       <div class="small dim">Edge address</div>
       <input type="url" data-edge="url" placeholder="${esc(EDGE_DEFAULT)}" value="${esc(conf.custom ? conf.url : '')}" autocomplete="off">
       <div class="small dim">Edge key — from Edge: Settings → Realora → Create key</div>
       <input type="password" data-edge="key" placeholder="${conf.key ? `saved (…${esc(hint)}) — paste a new one to replace it` : 'rk_…'}" value="" autocomplete="off">
+      <div class="small dim">Also sent: each player's projected numbers from a reading made before the game, so an alert says the number you see here; and while Stats is open, the names and lines on the page once a minute, to count how often Edge's numbers match these.</div>
       ${view.edgeBad ? `<div class="small loss">${esc(view.edgeBad)}</div>` : ''}
       <div class="small dim"><span data-edgest>${esc(edgeStatusTxt())}</span>${conf.key ? ' · <button class="btn" data-act="edgeForget">Remove the key</button>' : ''}</div>
       ${conf.key ? `<label class="chk"><input type="checkbox" data-set="edgeLines" ${settings.edgeLines !== false ? 'checked' : ''}> Send my ★ lines and the lines I save to Edge, for alerts on my phone</label><div class="small dim">Sent: the player or team, the line, over or under, and the game with its start. Never a price, a bet amount or a chance.</div>
