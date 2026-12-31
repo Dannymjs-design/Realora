@@ -1,3 +1,4 @@
+// (the visual review of 1.95.0, its 10: no long dash in the panel's own words: "Live: now", "Final: actual", a comma or a full stop elsewhere)
 // 1.41 — the reading's own chances connected to its projected score, followed live, and overtime as a part of its own (the user, COL @
 // NYR in overtime at 3-3: "it had a over 5.5 goal reading … that is a very high percentage for no overtime … 1 away from ot so make sure
 // every thing is connected there might be other stuff like this happening too, also are there sections for when ot happens? like live
@@ -142,7 +143,7 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
   const nRF = partsOf(show(S, nhlR, { status: 'final', period: 3, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 4, homeTeamScore: 2 }, P([1, 1], [2, 1], [1, 0]), { finalBox: 'nhl:9', finalBoxFor: 9 }));
   check('…in regulation, and after a final in regulation: no overtime column', nR && !/otc/.test(nR) && nRF && !/otc/.test(nRF));
   const nN = show(S, mkRec('nhl', nhlN, { away: 3.1, home: 3.4 }, []), { period: 4, periodName: 'OT', timeRemainingMinutes: 4, timeRemainingSeconds: 40, awayTeamScore: 3, homeTeamScore: 3 }, P([1, 1], [2, 1], [0, 1], [0, 0]));
-  check('…a reading with no score by part: in overtime the table opens anyway — OT and the Final, under the live legend', /<th>Score by part<\/th><th class="otc"[^>]*>● OT<\/th><th>Final<\/th>/.test(partsOf(nN)) && /Live — now › on track for/.test(legendOf(nN)), partsOf(nN).slice(0, 300));
+  check('…a reading with no score by part: in overtime the table opens anyway — OT and the Final, under the live legend', /<th>Score by part<\/th><th class="otc"[^>]*>● OT<\/th><th>Final<\/th>/.test(partsOf(nN)) && /Live: now › on track for/.test(legendOf(nN)), partsOf(nN).slice(0, 300));
   const nq = [{ period: 'Q1', away: 27, home: 28 }, { period: 'Q2', away: 28, home: 28 }, { period: 'Q3', away: 27, home: 28 }, { period: 'Q4', away: 28, home: 28 }];
   const nbaR = mkRec('nba', nbaN, { away: 110, home: 112 }, nq), Q = (...ot) => L([['1st', 25, 25], ['2nd', 25, 25], ['3rd', 25, 25], ['4th', 25, 25], ...ot]);
   const bO = show(S, nbaR, { period: 5, periodName: 'OT', timeRemainingMinutes: 3, timeRemainingSeconds: 0, awayTeamScore: 104, homeTeamScore: 104 }, Q(['OT', 4, 4])), bOp = partsOf(bO);

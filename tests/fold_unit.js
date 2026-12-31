@@ -1,3 +1,4 @@
+// (the visual review of 1.95.0, its 10: no long dash in the panel's own words: "Live: now", "Final: actual", a comma or a full stop elsewhere)
 // 1.19.1 — "more picks slip than before" (BOS @ DAL, a live reading made at 45-43 with 3:36 left in the 2nd quarter; about three
 // game-minutes and a 12-4 Boston run later the panel said "5 picks have slipped": DAL +8.5, Dallas Mavericks +8.5 (the same bet twice), a 1st-half
 // spread with the half all but over, and two props — while the same reading also held Boston Celtics +6.5 on the other side).
@@ -64,7 +65,7 @@ const text = rows => rows.map(([t, isProp]) => S.shownText(t, isProp));
   const top = S.topPicks(now).map(x => `${x.isProp ? x.t.player + ' ' : ''}${x.t.market}${x.alt ? ' alt ' + (x.t.alt_pick || x.t.alt_line) : ''} ${Math.round(x.c)}`);
   check('the top picks are unchanged but for the lines read at 90%+ (1.51: White points 91 and BOS +9.5 90 are in "Rarely miss" — Kyrie 88 twice, Over 199.5 85 lead) and none is a folded pick', top.length === 5 && /^Kyrie Irving .* 88$/.test(top[0]) && !top.some(x => / 9\d$/.test(x)) && top.some(x => x === 'Total Points (live) alt Over 199.5 85') && !top.some(x => /DAL|Dallas/.test(x)), top);
   const html = S.foldedHtml(TP, false), txt = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  check('the panel says what was folded and why', /One row per bet/.test(txt) && /Spread DAL \+8\.5 74% — another line of the same market as Boston Celtics \+6\.5 \(84%, safer BOS \+9\.5 90%\) — the two can both win; one row per market/.test(txt) && /1st Half Spread Dallas Mavericks \+3\.5 67% — the 1st half was nearly over when this was read/.test(txt), txt.slice(0, 260));
+  check('the panel says what was folded and why', /One row per bet/.test(txt) && /Spread DAL \+8\.5 74%, another line of the same market as Boston Celtics \+6\.5 \(84%, safer BOS \+9\.5 90%\)\. The two can both win; one row per market/.test(txt) && /1st Half Spread Dallas Mavericks \+3\.5 67%, the 1st half was nearly over when this was read/.test(txt), txt.slice(0, 260));
   check('with nothing folded the panel adds nothing', S.foldedHtml(S.sorted(now.player_props), true) === '');
 }
 

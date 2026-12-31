@@ -1,3 +1,4 @@
+// (the visual review of 1.95.0, its 10: no long dash in the panel's own words: "Live: now", "Final: actual", a comma or a full stop elsewhere)
 // 1.63.4 (a) — the Friday night watch, four US games followed through the panel by agents (NCAAW Michigan @ Maryland, NHL Rangers @
 // Red Wings, NBA Spurs @ Celtics, NCAAM Tennessee @ Purdue): each defect they found in the tracker, the settling and the reading of
 // markets, with a check that fails on 1.63.3. Plain Node: node tests/v1634a_unit.js (V1634A_FILE=<an older script> to run the checks
@@ -207,7 +208,7 @@ const tp = (t, rec, g, box = [], prop = false) => { if (T.err) return { err: T.e
   try { const p = S.tagBets({ team_picks: [T0('Puck Line', 'DET +1.5', 90, 'DET'), T0('Puck Line', 'NYR +1.5', 84, 'NYR'), T0('Total Goals', 'Over 2.5', 95, 'game'), T0('Total Goals', 'Under 9.5', 93, 'game'), T0('Moneyline', 'DET', 70, 'DET'), T0('Moneyline', 'NYR', 62, 'NYR')], player_props: [] }, NH, 'nhl'); r = S.sorted(p.team_picks); h = S.foldedHtml(r, false).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); } catch (e) { r = { err: String(e) }; }
   const w = r && r.folded ? Object.fromEntries(r.folded.map(f => [f.t.pick, f.why])) : r;
   check('NHL 10: "Puck Line NYR +1.5" and "Under 9.5" fold into DET +1.5 / Over 2.5 as lines that can both win, never "the other side" (the moneyline’s NYR still is)', w && w['NYR +1.5'] === 'mid' && w['Under 9.5'] === 'mid' && w.NYR === 'side', w);
-  check('…and the panel says so', /NYR \+1\.5 84% — another line of the same market as DET \+1\.5 \(90%\) — the two can both win/.test(h) && !/NYR \+1\.5 84% — the other side/.test(h), h.slice(0, 300));
+  check('…and the panel says so', /NYR \+1\.5 84%, another line of the same market as DET \+1\.5 \(90%\)\. The two can both win/.test(h) && !/NYR \+1\.5 84%(?: —|,) the other side/.test(h), h.slice(0, 300));
 }
 
 // ===================================================================== NHL 11 — a review that grades nothing throws away the box's results

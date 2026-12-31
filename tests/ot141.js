@@ -1,3 +1,4 @@
+// (the visual review of 1.95.0, its 10: no long dash in the panel's own words: "Live: now", "Final: actual", a comma or a full stop elsewhere)
 // 1.41, in a browser — overtime on the Projections tab (the user, COL @ NYR in overtime: "also another section should open up when ot
 // happens next to final … and start a projection from there … for all sports and ot"). A Real-like page whose stand-in socket pushes game
 // updates into Real's own live game store (as tests/projlive.js); a saved reading of an NBA game with the score by quarter and the reading's
@@ -73,7 +74,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const otCells = t ? [...t.querySelectorAll('td.otc')] : [];
     const line = td => { const lt = td?.querySelector('.lt'); if (!lt) return null; const d = lt.dataset; return { s: +d.s, h: +d.h, m: +d.m, shown: parseFloat(lt.querySelector('.lp').textContent) }; };
     const reads = [...r.querySelectorAll('table')].find(x => /The reading's own chances/.test(x.querySelector('th')?.textContent || ''));
-    const legend = [...r.querySelectorAll('.msg')].find(x => /Live — now › on track for/.test(x.textContent));
+    const legend = [...r.querySelectorAll('.msg')].find(x => /Live: now › on track for/.test(x.textContent));
     return { heads, rows, ot: otCells.map(line), otTitle: otCells[0]?.title || '', reads: reads ? [...reads.querySelectorAll('tr')].map(tr => [...tr.children].map(c => txt(c))) : [], legend: txt(legend), clock: txt(legend?.querySelector('.lc')),
       bad: /\bNaN\b|\bundefined\b|\bnull%/.test(r.textContent) };
   });

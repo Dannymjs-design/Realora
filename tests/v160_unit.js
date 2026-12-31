@@ -1,3 +1,4 @@
+// (the visual review of 1.95.0, its 10: no long dash in the panel's own words: "Live: now", "Final: actual", a comma or a full stop elsewhere)
 // 1.60 — the off-script check (the user, with the games list's won-lost figures in front of him: "come up with an idea of a feature that we
 // don't already have to make those numbers go down over time for the loss"; then "yes build it as 1.60 but i want it automatically
 // switched cause i don't like coming back to chat to check up on it"). A pre-game reading's game is simulated (the combos' own
@@ -131,7 +132,7 @@ const record = (S, sp, { reads = 12, lean = 4, said = 70, hitPct = 60, camePct =
     Object.assign(S.cur, { data: { sport: 'nba', names: ctx.names, pred, os: O }, sport: 'nba' });
     const html = strip(S.foldedHtml(S.sorted(pred.team_picks, T), false));
     // (213 since the remaster: the NBA's totals spread by 18.9 points before the start, not 21)
-    check('…under the picks, with its own heading and the script in words', /One game script · more rows leaning on it than this sport's record supports — left out, still saved and graded/.test(html) && /leans on the game not going one way \(213 points or fewer\), like stronger rows above/.test(html), html.slice(0, 400));
+    check('…under the picks, with its own heading and the script in words', /One game script · more rows leaning on it than this sport's record supports, left out, still saved and graded/.test(html) && /leans on the game not going one way \(213 points or fewer\), like stronger rows above/.test(html), html.slice(0, 400));
     check('…so the shown tally the review counts has them out (shownOf)', S.shownOf(pred).length === shown.length && !S.shownOf(pred).some(([t]) => t.os_out));
     const refs = S.sgpLines({ sport: 'nba', pred, names: ctx.names }, T).map(x => x.t);
     check('…and no combo leg is made of one', refs.length > 0 && !refs.some(t => t.os_out));

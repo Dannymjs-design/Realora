@@ -1,3 +1,4 @@
+// (the visual review of 1.95.0, its 10: no long dash in the panel's own words: "Live: now", "Final: actual", a comma or a full stop elsewhere)
 // 1.35 — the review's findings (four lenses — the end, the colours, the band, the estimate —, every finding checked by a skeptic). One
 // check (or a few) per finding; each fails on the build before the fixes. Fixtures are made up but shaped like Real's (NBA IND @ CLE).
 const fs = require('fs'), path = require('path');
@@ -64,7 +65,7 @@ const withHooks = src => {
     check('…a second failure: once more', nStats() === 2 && S.cur.finalBoxFor == null, { stats: nStats(), for: S.cur.finalBoxFor });
     lastLive(); await S.run(false); await tick();
     const h3 = String(S.predHtml());
-    check('…a third: given up — the read is no longer promised: the tab goes back to the reading\'s own numbers (as 1.34), never "its final box is read in a moment" for good', nStats() === 3 && S.cur.finalBoxFor === 77 && !/Final — actual/.test(h3) && !/read in a moment/.test(h3) && S.projLive(S.cur.data || st['pred:nba:77']) === null, { stats: nStats(), for: S.cur.finalBoxFor });
+    check('…a third: given up — the read is no longer promised: the tab goes back to the reading\'s own numbers (as 1.34), never "its final box is read in a moment" for good', nStats() === 3 && S.cur.finalBoxFor === 77 && !/Final: actual/.test(h3) && !/read in a moment/.test(h3) && S.projLive(S.cur.data || st['pred:nba:77']) === null, { stats: nStats(), for: S.cur.finalBoxFor });
     lastLive(); await S.run(false); await tick();
     check('…and no more reads of it (twice more a game)', nStats() === 3, nStats());
     S.cur.finalBoxWait = 'nba:77';
@@ -80,7 +81,7 @@ const withHooks = src => {
     check('a game suspended (finalBoxFor taken) and then on again: let go, so its real end is wrapped up and its final box read', forSusp === 77 && S.cur.finalBoxFor == null, { susp: forSusp, after: S.cur.finalBoxFor });
     R.light = fin; R.statsOk = true; const before = nStats(); lastLive(); await S.run(false); await tick();
     S.view.tab = 'players'; S.view.userTab = true; // (settled: the panel opens its Results tab unless you chose one)
-        check('…its final then: the final box read, the tab "Final — actual (projected)"', nStats() === before + 1 && S.cur.finalBox === 'nba:77' && /Final — actual \(projected\)<\/div>/.test(String(S.predHtml())), { stats: nStats() - before, fb: S.cur.finalBox });
+        check('…its final then: the final box read, the tab "Final: actual (projected)"', nStats() === before + 1 && S.cur.finalBox === 'nba:77' && /Final: actual \(projected\)<\/div>/.test(String(S.predHtml())), { stats: nStats() - before, fb: S.cur.finalBox });
     check('GET only to Real', [...R.methods].every(m => m === 'GET'), [...R.methods]); }
 
   // ── the colours ──
