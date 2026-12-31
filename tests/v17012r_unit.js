@@ -293,7 +293,8 @@ const S6 = s => +(s / 1000).toFixed(2);
       };
       const ok = await run(false), no = await run(true);
       check('R8-N1 (guard) resting and able to read: the box read every 12 s and the lease renewed at those reads (written again within 39 s)', ok.a0 > 0 && ok.n2 - ok.n1 >= 2 && ok.a1 > ok.a0, ok);
-      check('R8-N1 resting and not reading (Real didn\'t answer: the minute\'s rest): no box read — and the lease is not renewed, it lapses to a tab that can read (before: renewed all the same, 12 s for the other tab for as long as this one sat there)', no.a0 > 0 && no.n2 === no.n1 && no.a1 === no.a0, no);
+      // (Moved: the owner, Dec 31 2026: "Then find and fix other slow spots": a read Real didn't answer rests 5 s, then 20, then the minute)
+      check('R8-N1 Real not answering: asked again 5 s and 20 s on, then a minute\'s rest (two reads at most in the 39 s), and the lease is not renewed by a read that failed: it lapses to a tab that can read', no.a0 > 0 && no.n2 - no.n1 >= 1 && no.n2 - no.n1 <= 2 && no.a1 === no.a0, no);
     } finally { Date.now = realNow; }
   }
   console.log(`${checks} checks, ${wrong} wrong`);

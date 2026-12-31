@@ -49266,7 +49266,7 @@ Answer with the JSON object described by the response format.`;
   function sxUnW(g, sp, fin, Y) { if (Y && Y !== cur && !Y.own) return sxNwRd(Y); const p = sxPathBox(sp, String(g.id)), r = fin ? (sxFly.has(p) || cur.finalBoxWait === cur.key ? { rd: 1 } : sxHeld(p) !== undefined ? { bad: 1 } : sxState(p) === 'err' ? { nr: 1 } : {}) : sxPer0 && sxPer0.key === cur.key && sxPer0.fly ? { rd: 1 } : {}; return r; }
   /** (1.84.6) The game of the page as it was last answered: Real's own object (a tennis match by its players), its breaks kept. */
   function sxNwGame(W, raw, t) {
-    if (!raw || String(raw.id ?? '') !== W.id || t < W.gAt) return false; const g = brkFix(W.sport === 'tennis' ? playerSides(raw) : raw, W.sport, W.game, W.livePeriods), was = W.game ? (isLive(W.game) ? 1 : isEnded(W.game) ? 2 : 0) : -1, st = isLive(g) ? 1 : isEnded(g) ? 2 : 0;
+    if (!raw || String(raw.id ?? '') !== W.id || t < W.gAt) return false; const g = brkFix(W.sport === 'tennis' ? playerSides(raw) : raw, W.sport, W.game, W.livePeriods), was = W.game ? (isLive(W.game) ? 1 : isEnded(W.game) ? 2 : 0) : -1, st = isLive(g) ? 1 : isEnded(g) ? 2 : 0; if (was === 1 && scoreSig(W.game) !== scoreSig(g)) W.scAt = t;
     W.game = { ...g, sport: W.sport }; W.gAt = t; if (st === 2 && playedOut(g) && W.finalBox !== W.key) W.finalBoxWait = W.key; sxNwBrk(W); if (st !== was) sxVer++; return true;
   }
   /** …and its box: the players, the sides, the periods, the score marks. */
@@ -49294,6 +49294,9 @@ Answer with the JSON object described by the response format.`;
   /** What the page on screen needs next of its live game, read — one thing at a time —, and the timer for the one after it. Called at every draw of the page, as a read lands, by its timer and as the tab comes back; it never runs without the page on screen (sxOn). */
   /** Their lists of games, read before that game ended: asked for again at the next tap. */
   const sxNwStale = (sp, id, sel) => { for (const p of [sxPathLog(sp, id, sel.season || sxSeaOf(sp)), sxPathSch(sp, sxNwSide(sel), sel.season || sxSeaOf(sp))]) { const e = sxMem.get(p); if (e) e.at = -1e15; } };
+  /** (The owner, Dec 31 2026: "Then find and fix other slow spots") A box of the page's own that hasn't got the score yet is owed: SX_NW_OW apart until it has, SX_NW_OM from the score at most. Before the game on screen had a reading, a score Real's store showed at once stood on the page at the next 20th second. */
+  const SX_NW_OW = 3e3, SX_NW_OM = 20e3, sxNwOwe = (W, g, now) => { if (!g || !(now - (W.scAt || 0) < SX_NW_OM)) return false; const sc = Array.isArray(W.livePeriods) ? pushBoxSc({ gameBoxScore: { periods: W.livePeriods } }) : null, a = +g.awayTeamScore || 0, h = +g.homeTeamScore || 0; return !sc || (sc[0] <= a && sc[1] <= h && sc[0] + sc[1] < a + h); };
+  function sxNwScore(key, at = Date.now()) { const W = sxNwM.get(key); if (!W || !view.sx) return; W.scAt = at; if (!boxReaders()) sxNwGo(); }
   function sxNwGo() {
     if (sxNwT) { clearTimeout(sxNwT); sxNwT = 0; } const x = view.sx, sel = x && !/^(?:search|find|saved)$/.test(x.mode || '') ? x.sel : null; if (!sel || sel.id == null || sel.sp === 'ufc' || sxStill || !sxOn() || sxNwFly) return; const sp = sel.sp, now = Date.now(), later = ms => { sxNwT = setTimeout(() => { sxNwT = 0; try { sxNwGo(); } catch { /* at the next draw */ } }, Math.max(250, ms)); };
     if (pausedFor() > 0) { later(5000); return; } let nd0 = null; const a = sxNwAt(sel), day = hmDay(), Lp = hmListPath(sp, day), busy = p => !mmEs(p) && patBusy(p.split('?')[0].replace(/\d+/g, '#'), now), get = p => (s3Own(p) ? s3Now(nd0, sxLook().signal) : mmEs(p) ? mmAns(p, sxLook().signal) : realGetRaw(p, { signal: sxLook().signal, noKeep: true }));
@@ -49307,8 +49310,8 @@ Answer with the JSON object described by the response format.`;
       const W = sxNwNew(sp, a.gid); sxNwY(sel); const b = (W.liveBox || [])[0] || {}, p = `/players/${sel.id}/sport/golf/seasonfeed?${a.gf.sea ? `season=${a.gf.sea}&` : ''}limit=1`, due = Math.max(W.sAt, W.gAt) + SX_NW_GF * (/^\d/.test(String(b.thru ?? '').trim()) ? 1 : 5) * Math.min(4, 2 ** W.bad), fail = () => { W.bad = Math.min(4, W.bad + 1); }; if (due > now) { later(due - now); return; } if (busy(p)) { later(3000); return; }
       const jobs = [() => [p, j => { const x = sxGfRow((j && j.playerBoxScores) || [], a.gf.gid); if (!x) { fail(); return; } W.bad = 0; sxNwGf(W, x); if (isEnded(W.game)) { for (const y of [a.gf.sea, sel.season]) { const e = y ? sxMem.get(sxPathLog(sp, String(sel.id), y)) : null; if (e) e.at = -1e15; } sxVer++; } }, fail]]; W.was = [W.sAt, W.lAt]; W.sAt = now; jobs.W = W; run(jobs); return;
     }
-    const scr = !!a.cur, g0 = scr ? cur.game : null; if (scr && !isLive(g0) && !playedOut(g0)) return; const W = sxNwNew(sp, scr ? String(g0.id) : a.gid); if (!scr) sxNwY(sel); const g = scr ? g0 : W.game, live = !!g && isLive(g), done = !scr && !!g && isEnded(g), k = Math.min(4, 2 ** W.bad), step = (sp === 'golf' ? SX_NW_GF : SX_NW_MS) * k, mine = scr && boxReaders();
-    if (sel.k === 'p' && W.mAt > W.sAt) W.sAt = W.mAt; const sDue = mine ? Infinity : live ? W.sAt + step : done && W.finalBox !== W.key && W.fbad < 3 ? (W.fbad ? W.sAt + SX_NW_MS : 0) : Infinity, noL = now - sxNwNoL < 10 * 60e3 && sxNwNoL > 0, lDue = scr || done ? Infinity : W.lAt + (noL ? 60e3 : live ? step : 60e3);
+    const scr = !!a.cur, g0 = scr ? cur.game : null; if (scr && !isLive(g0) && !playedOut(g0)) return; const W = sxNwNew(sp, scr ? String(g0.id) : a.gid); if (!scr) sxNwY(sel); const g = scr ? g0 : W.game, live = !!g && isLive(g), done = !scr && !!g && isEnded(g), k = Math.min(4, 2 ** W.bad), owe = live && sp !== 'golf' && sxNwOwe(W, g, now), step = (sp === 'golf' ? SX_NW_GF : owe ? SX_NW_OW : SX_NW_MS) * k, lstep = (sp === 'golf' ? SX_NW_GF : SX_NW_MS) * k, mine = scr && boxReaders();
+    if (sel.k === 'p' && W.mAt > W.sAt) W.sAt = W.mAt; const sDue = mine ? Infinity : live ? W.sAt + step : done && W.finalBox !== W.key && W.fbad < 3 ? (W.fbad ? W.sAt + SX_NW_MS : 0) : Infinity, noL = now - sxNwNoL < 10 * 60e3 && sxNwNoL > 0, lDue = scr || done ? Infinity : W.lAt + (noL ? 60e3 : live ? lstep : 60e3);
     const pg = sxUi.m && sxUi.m.q === x ? (sxUi.m.pf ? sxUi.m.sm : sxUi.m) : null; const over = !!g && !live && playedOut(g); let T = null; if ((live || (over && !pg?.logged)) && pg && pg.qe) { try { T = sxTonight(sel, pg.qe); } catch { T = null; } } const nd = nd0 = T && T.nd ? T.nd : live && T && pg.lv ? (() => { try { return sxWhNeed(sxUi.m); } catch { return null; } })() /* (1.89.0: when it passed the line, once a line) */ : null, X = nd && W.pl.get(nd.p), pDue = !nd ? Infinity : !over ? (X ? X.ask + SX_NW_PL : 0) : !X || !(X.gm >= 1e4) ? 0 : (X.err || (T && (T.ax || T.v == null))) && X.n < 3 ? X.ask + SX_NW_PL : Infinity; // (1.86.2: over, the plays the part needs once: a failure asked again after a minute, three times at most; 1.90.0: and plays that hadn't come to its box yet)
     const next = Math.min(sDue, lDue, pDue); if (next === Infinity) { if (!done && !over) idle(0); return; } if (next > now) { idle(next - now); return; } const sNow = sDue <= now + 1500, lNow = lDue <= now + 1500; /* (the score and the box together, not a second apart) */ W.was = [W.sAt, W.lAt]; const id = String(sel.id), stP = `/games/${W.id}/sport/${sp}/stats`; if ([sNow ? stP : '', lNow ? (noL ? Lp : `/games/${W.id}/sport/${sp}/light`) : '', pDue <= now ? nd.p : ''].filter(Boolean).every(busy)) { later(3000); return; }
     const fail = () => { W.bad = Math.min(4, W.bad + 1); }, ok = () => { W.bad = 0; }, list = () => [Lp, (j, t) => { const raw = ((j && j.content && j.content.games) || []).find(y => y && String(y.id) === W.id); hmListLand(sp, day, j); if (raw) sxNwGame(W, raw, t); }, fail], jobs = []; let lf = 0, got = 0;
@@ -63407,7 +63410,7 @@ Answer with the JSON object described by the response format.`;
   function boxSoon(at = Date.now()) {
     try {
       if (!cur.watch || INDIVIDUAL.has(cur.watch.sport)) return;
-      const key = cur.key;
+      const key = cur.key; try { sxNwScore(key, at); } catch { /* at its own turn */ }
       boxSoonFor = boxSoonKey === key && (boxSoonT || boxSoonFor) ? Math.max(boxSoonFor, at) : at;
       scdSee(key, at); // (1.68.0 (h): the side that scored, for its prop cards' chip until the box credits the scorer — scdChipHtml)
       boxScoreFire(key, at); // (at once)
@@ -63421,13 +63424,13 @@ Answer with the JSON object described by the response format.`;
   /** 1.66 (c) — the box read for a score seen at `at`, now: nothing when a read began after it (the score's own is under way or done); one
    *  under way that began before it → the next one the moment it lands (boxAfter). Its review: with `floor`, at most one read in
    *  BOX_SCORE_GAP a game (boxGapSet — the 4.8 s second read of an event sport has none); a read made counts as boxFastTick's (it waits its
-   *  full interval from it); Real not answering rests it a minute, as boxFastTick (boxFastRest — the live check reads the box meanwhile). */
+   *  full interval from it); Real not answering rests it, as boxFastTick (boxFastRest — the live check reads the box meanwhile). */
   function boxScoreFire(key, at, floor = true) {
     try {
       const watch = cur.watch, now = Date.now();
       if (!boxScoreOk(watch, key)) return;
       if ([...boxFlying].some(f => f >= at) || (+cur.boxAt >= at && !(boxHeardAny.key === key && boxHeardAny.at === +cur.boxAt && !boxOfScore(key)))) return; // (a box read after the score: it has it) (fix round 2 — R-F6: a box heard from Real after the score has it only when it is of the score now)
-      if (now < boxFastRest) return; // (Real didn't answer the last: a minute's rest)
+      if (now < boxFastRest) { boxGapSet(key, at, boxFastRest); return; } // (Real didn't answer the last: read as its rest ends)
       if (now < lp.backUntil && !(lp.back < Infinity)) return; // (1.70.12 (l): Real's rate limit twice in 5 minutes — the live check's 36 s alone)
       if (boxFlying.size) { const was = boxAfter && boxAfter.key === key ? boxAfter : null; boxAfter = { key, at: Math.max(was ? was.at : 0, at), floor: !!floor && (!was || was.floor) }; return; } // (never two at once)
       const last = boxStart.key === key || boxSent.key === key ? boxMark() : 0, lease = lpLeaseOk(now), gap = now < lp.backUntil ? Math.max(BOX_SCORE_GAP, lp.back) : lease ? BOX_SCORE_GAP : BOX_SCORE_GAP_OLD; // (1.70.12 (l): stepped down after Real's rate limit — a score waits the step's 12 s too) (fix round 2 — R-F4: from the last read actually sent; R-F5: a tab without the game's lease keeps 1.70.10's one score read in 6 s)
@@ -63438,8 +63441,8 @@ Answer with the JSON object described by the response format.`;
         if (at > (+boxSoonWs || 0)) { boxSoonWs = at; boxGapSet(key, at, Math.max(last + gap, at + WS_WAIT_MS)); return; } // (else a frame that makes it so is waited for, WS_WAIT_MS from the score; none by then: read — a frame before the score that doesn't carry it never cancels the read)
       }
       boxSoonAt = now; boxFastAt = now;
-      boxReadP = readLiveBox(watch, () => cur.key === key, 'score').then(r => { if (r && !r.at) boxFastRest = Date.now() + 60000; else if (r?.at) { boxSoonGot = r.at; if (!r.drop && cur.key === key && lp.key === key) lpAdapt(r.sc, cur.game, Date.now()); } if (r) boxDraw(); }) // (2c: a score's read is a poll of the box too — its answer is evidence for the lag rule; the score's own reads otherwise reset the poll's turn and hid every lag in the harness's 10 s box)
-        .catch(() => { boxFastRest = Date.now() + 60000; }).finally(() => { boxReadP = null; });
+      boxReadP = readLiveBox(watch, () => cur.key === key, 'score').then(r => { if (r && !r.at) boxFailed(); else if (r?.at) { boxBad = 0; boxSoonGot = r.at; if (!r.drop && cur.key === key && lp.key === key) lpAdapt(r.sc, cur.game, Date.now()); } if (r) boxDraw(); }) // (2c: a score's read is a poll of the box too — its answer is evidence for the lag rule; the score's own reads otherwise reset the poll's turn and hid every lag in the harness's 10 s box)
+        .catch(boxFailed).finally(() => { boxReadP = null; });
     } catch { /* the live check reads the box */ }
   }
   /** The score read held to BOX_SCORE_GAP after the game's last read: one timer a game, later scores folded into it. */
@@ -63464,6 +63467,9 @@ Answer with the JSON object described by the response format.`;
    * under way; Real refusing or not answering rests it a minute. One small GET in 12 s (20 s before 1.66) — gentle. (Kalshi's live data has no player or team numbers — the clock, the
    * period and the score only — and its terms allow it only for the clock.) */
   const BOX_FAST_MS = 12000; // (20 s → 12 s: the user's 40%, 1.66 (c))
+  /* (The owner, Dec 31 2026: "Then find and fix other slow spots") A read of the box Real didn't answer had cost a minute without any, the one after a score too. Now 5 s, then 20, then the minute, from the first good answer on again; the minute at once where Real had asked to
+   * slow down (its kind held: patBusy). A tab whose last read failed renews no lease. */
+  const BOX_RESTS = [5000, 20000, 60000]; let boxBad = 0; const boxFailed = () => { const now = Date.now(), held = cur.watch && patBusy(`/games/#/sport/${cur.watch.sport}/stats`, now); boxFastRest = now + (held ? 60000 : BOX_RESTS[Math.min(2, boxBad)]); boxBad++; };
   let boxFastAt = 0, boxFastRest = 0, boxFastGot = 0; // (boxFastGot: the time of the box it brought — the live check takes it as its own)
   function boxFastPlay(g, sport) {
     if (!g || !isLive(g) || endState(g, sport)) return false;
@@ -63484,7 +63490,7 @@ Answer with the JSON object described by the response format.`;
    * waits its whole interval from it, so it stands down while Real's page brings it; while Real's socket has brought this game's box in the last minute (WS_ALIVE_MS) it asks at 1.70.10's 12 s at most, the socket's own box coming as Real sends it. 12 s while a reading of the game is being made
    * (LIVE_BUSY_MS — 1.70.10 read none), and in a second tab on the same game (one tab a game at the fast levels: the lease, LP_LEASE). Real's
    * rate limit on the box (a 429, seen as its kind's hold growing — patHold) steps it to 12 s for 5 minutes, a second inside them to the
-   * live check's 36 s alone for 10 (signs within 30 s of a step are the same refusal); no answer rests it a minute, as before (boxFastRest).
+   * live check's 36 s alone for 10 (signs within 30 s of a step are the same refusal); no answer rests it 5 s, 20, then a minute (boxFastRest).
    * Every other gate stays: the panel open, the game in play, not at a break, a reading on screen that reads the box, Real readable,
    * nothing paused or stale, never two box reads at once, the kind not held (it waits a hold out — the score's read and the clock read
    * keep 1.70.5's noHold), at most one /stats start in 3 s whatever asks (readLiveBox), through the same pool. Tab memory only. */
@@ -63561,10 +63567,10 @@ Answer with the JSON object described by the response format.`;
       if (now - Math.min(+cur.boxAt || 0, boxWholeAt()) < ev.ms || now - boxFastAt < ev.ms || now < boxFastRest || now - lastLiveCheck < 3000) return; // (fix round 4 — M-N1: a frame of player rows alone never stands for the whole box's turn)
       if (liveChecking || boxReadP || boxFlying.size || !canRead() || now - clientOff < 60000 || pausedFor() > 0 || staleFor() > 0) return;
       if (patBusy(`/games/#/sport/${watch.sport}/stats`, now)) return; // (1.70.12 (l): a kind Real is holding is waited out)
-      if (ev.ms < BOX_FAST_MS || (ev.tag === 'rest' && lp.leaseKey === cur.key && now - lp.leaseAt < LP_LEASE_MS)) lpLeaseTake(now); // (fix round 8 — F4: a resting poll keeps the lease it took, renewed as it reads at its rest — every other 12-s read, lpLeaseTake's 20 s —, so a second visible tab on the game stays at 1.70.10's cadences through a rest and the two never both start a fast read at the next sign; only at a read this tab really makes — past every gate above: a tab that can't read (signed out, paused, stale, resting after a failed read, its kind held) renews nothing and the lease lapses to the tab that can — and never by a tab that didn't take it or let it lapse)
+      if (!boxBad) if (ev.ms < BOX_FAST_MS || (ev.tag === 'rest' && lp.leaseKey === cur.key && now - lp.leaseAt < LP_LEASE_MS)) lpLeaseTake(now); // (fix round 8 — F4: a resting poll keeps the lease it took, renewed as it reads at its rest — every other 12-s read, lpLeaseTake's 20 s —, so a second visible tab on the game stays at 1.70.10's cadences through a rest and the two never both start a fast read at the next sign; only at a read this tab really makes — past every gate above: a tab that can't read (signed out, paused, stale, resting after a failed read, its kind held) renews nothing and the lease lapses to the tab that can — and never by a tab that didn't take it or let it lapse)
       boxFastAt = now; const key = cur.key;
-      boxReadP = readLiveBox(watch, () => cur.key === key, 'poll').then(r => { if (r && !r.at) boxFastRest = Date.now() + 60000; else if (r) { boxFastGot = r.at; if (!r.drop && cur.key === key) lpAdapt(r.sc, cur.game, Date.now()); boxDraw(); } }) // (null: another game came on screen meanwhile — nothing written, no rest)
-        .catch(() => { boxFastRest = Date.now() + 60000; }).finally(() => { boxReadP = null; });
+      boxReadP = readLiveBox(watch, () => cur.key === key, 'poll').then(r => { if (r && !r.at) boxFailed(); else if (r) { boxBad = 0; boxFastGot = r.at; if (!r.drop && cur.key === key) lpAdapt(r.sc, cur.game, Date.now()); boxDraw(); } }) // (null: another game came on screen meanwhile — nothing written, no rest)
+        .catch(boxFailed).finally(() => { boxReadP = null; });
     } catch { /* the live check reads the box */ }
   }
   /* 1.70.12 (l) — a box landing drawn: at once when nothing was drawn in the last second (the leading edge), else once when the second is up
