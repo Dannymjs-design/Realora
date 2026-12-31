@@ -5,7 +5,8 @@ const day = (t = Date.now()) => new Date(t).toISOString().slice(0, 10), days = (
 const P = '&per_page=100', q = (k, L) => L.map(x => `&${k}=${x}`).join(''), chunk = (L, n) => { const o = []; for (let i = 0; i < L.length; i += n) o.push(L.slice(i, i + n)); return o; };
 const back = L => L.slice().reverse(), uniq = L => [...new Set(L)];
 /** Finished rows of a list, newest first, before `to` (a day). */
-const over = (R, at = 'date') => R.filter(g => (/final|post|complete|finish|ended|full/i.test(`${g.status} ${g.status_state} ${g.game_state} ${g.match_status}`) || g.winner || g.winner_id) && String(g[at] || g.date || g.start_time || g.scheduled_time || g.game_date || '') !== '').sort((a, b) => String(b[at] || b.date || b.start_time || b.scheduled_time || b.game_date).localeCompare(String(a[at] || a.date || a.start_time || a.scheduled_time || a.game_date)));
+const when = g => String(g.date || g.start_time || g.start_date || g.start_at || g.kickoff || g.scheduled_time || g.game_date || g.end_date || g.end_at || '');
+const over = R => R.filter(g => { const t = `${g.status} ${g.status_state} ${g.game_state} ${g.match_status}`; return !/postpon|cancel|abandon|walkover|defwin|forfeit|schedul|upcoming/i.test(String(g.status)) && (/final|post|complete|finish|ended|full/i.test(t) || g.winner || g.winner_id) && when(g) !== ''; }).sort((a, b) => when(b).localeCompare(when(a)));
 const ids = R => uniq(R.map(x => x.id)).filter(x => x != null);
 function plan(yest) {
   /* A day holds a snapshot every few minutes, oldest first: its FIRST one alone is kept (about 00:00 UTC, 7 in the evening in New York, as the evening's games begin). All of them would be hundreds of pages a day. */
@@ -48,10 +49,10 @@ function plan(yest) {
   /* ---- esports: the newest days first, a map at a time */
   const wks = back(chunk(days('2025-07-01', yest), 7)), Q = l => wks.map(D => `/${l}/v1/matches?x=1${q('dates[]', D)}`);
   for (const l of ['cs', 'lol', 'dota', 'valorant']) {
-    const M = Q(l), one = l === 'cs' ? { each: M, wk: 1, by: R => chunk(ids(over(R, 'start_time')), 20).map(L => `/cs/v1/match_maps?x=1${q('match_ids[]', L)}${P}`), max: 6 } : { each: M, wk: 1, by: R => ids(over(R, 'start_time')).map(i => `/${l}/v1/match_maps?match_id=${i}`) };
+    const M = Q(l), one = m => l === 'cs' ? { each: [m], by: R => chunk(ids(over(R)), 20).map(L => `/cs/v1/match_maps?x=1${q('match_ids[]', L)}${P}`), max: 6 } : { each: [m], by: R => ids(over(R)).map(i => `/${l}/v1/match_maps?match_id=${i}`) };
     const maps = l === 'cs' ? '/cs/v1/match_maps?' : `/${l}/v1/match_maps?`, st = l === 'cs' ? ['player_match_map_stats', 'match_map_stats'] : l === 'valorant' ? ['player_match_map_stats', 'rounds'] : ['player_match_map_stats', 'team_match_map_stats'];
-    S[l] = [{ p: `/${l}/v1/teams?x=1${P}`, max: 40 }, ...(l === 'cs' ? back(days('2026-01-01', yest)).filter(d => new Date(d).getUTCDay() === 1).map(d => ({ p: `/cs/v1/rankings?date=${d}${P}`, max: 4 })) : []), ...M.map(p => ({ p: p + P, max: 20 })), one, { each: [maps], by: R => R.slice().sort((a, b) => b.id - a.id).flatMap(m => st.map(k => `/${l}/v1/${k}?match_map_id=${m.id}${l === 'lol' || l === 'dota' ? P : ''}`)), max: 3 },
-      ...(l === 'cs' ? [{ each: ['/cs/v1/teams?'], by: R => ids(R).slice(0, 300).map(i => `/cs/v1/team_map_pool?team_id=${i}`) }, { each: M, by: R => ids(over(R, 'start_time')).slice(0, 1500).map(i => `/cs/v1/match_vetoes?match_id=${i}${P}`) }] : []), ...(l === 'lol' ? [{ p: '/lol/v1/champion_stats' }] : l === 'dota' ? [{ p: '/dota/v1/hero_stats' }] : l === 'valorant' ? [{ p: '/valorant/v1/agent_stats' }, { p: '/valorant/v1/maps' }] : [])];
+    S[l] = [{ p: `/${l}/v1/teams?x=1${P}`, max: 40 }, ...(l === 'cs' ? back(days('2026-01-01', yest)).filter(d => new Date(d).getUTCDay() === 1).map(d => ({ p: `/cs/v1/rankings?date=${d}${P}`, max: 4 })) : []), ...M.map(p => ({ p: p + P, max: 20 })), /* week by week, newest first: a week's maps, then all that is known of them, so a stop leaves whole weeks */ ...M.flatMap(m => [one(m), { each: [maps], by: R => R.slice().sort((a, b) => b.id - a.id).flatMap(m => st.map(k => `/${l}/v1/${k}?match_map_id=${m.id}${l === 'lol' || l === 'dota' ? P : ''}`)), max: 3 }]),
+      ...(l === 'cs' ? [{ each: ['/cs/v1/teams?'], by: R => ids(R).slice(0, 300).map(i => `/cs/v1/team_map_pool?team_id=${i}`) }, { each: M, by: R => ids(over(R)).slice(0, 1500).map(i => `/cs/v1/match_vetoes?match_id=${i}${P}`) }] : []), ...(l === 'lol' ? [{ p: '/lol/v1/champion_stats' }] : l === 'dota' ? [{ p: '/dota/v1/hero_stats' }] : l === 'valorant' ? [{ p: '/valorant/v1/agent_stats' }, { p: '/valorant/v1/maps' }] : [])];
   }
   return S;
 }

@@ -40,7 +40,7 @@ async function league(lg, steps, tally) {
     }
   }
   async function all(p, max = 1, first = 0) { const kind = p.split('?')[0]; let c = '', snap1 = null; for (let i = 0; i < max; i++) { if ((bad.get(kind) || 0) > 1 || Date.now() > UNTIL) return; const x = S.has(p, c) || await ask(p, c); if (!x || !x.nx) return; if (first) { const b = S.body(x), R = b && Array.isArray(b.data) ? b.data : []; for (const y of R) if (y.snapshot_id != null) { if (snap1 == null) snap1 = y.snapshot_id; else if (y.snapshot_id !== snap1) return; } } c = x.nx; } if (c) say(`${lg} more than ${max} pages: ${p.slice(0, 100)}`); }
-  for (const s of steps) { if (Date.now() > UNTIL) break; if (s.p) { await all(s.p, s.max, s.first); continue; } for (const e of s.wk ? s.each : [s.each]) { const R = [].concat(e).flatMap(p => S.rows(p)); for (const p of s.by(R)) await all(p, s.max); } }
+  for (const s of steps) { if (Date.now() > UNTIL) break; if (s.p) { await all(s.p, s.max, s.first); continue; } for (const e of s.wk ? s.each : [s.each]) { const R = [].concat(e).flatMap(p => S.rows(p)); const Q = s.by(R); if (R.length > 20 && !Q.length) say(`${lg} NOTHING ASKED from ${R.length} rows of ${[].concat(e)[0].slice(0, 80)}`); for (const p of Q) await all(p, s.max); } }
   say(`${lg} done: ${[...S.m.values()].filter(x => x.f).length} answers, ${[...S.m.values()].reduce((a, x) => a + (x.n || 0), 0)} rows${bad.size ? `; refused: ${[...bad.keys()].join(', ')}` : ''}`);
 }
 (async () => {
