@@ -1,0 +1,1089 @@
+{
+ "note": "The packed answer of esports, version 1: /{cs|lol|dota|valorant}/v1/edge_es?days=90|200|90|180 or ?team=<id>, over POST /api/realora/feed. Realora's tests hold this same file: change one only with the other. Made up. `answer` is a whole one; `cases` are one match of each game, out of BALLDONTLIE's own rows (match, maps, rows by the map's number, whole, vetoes), as `packed`; `left`: maps known and not read; `men`: who is named by it. A map's rows: null not read yet, [] the source has none. kast in per cent in a map's and in the whole match's rows; hs a count; mk rounds with two kills or more; kp a share of 1; overtime: rounds past 24, by the score; acs a round.",
+ "cols": {
+  "cs": [
+   "k",
+   "d",
+   "a",
+   "hs",
+   "fk",
+   "fd",
+   "adr",
+   "kast",
+   "rt",
+   "mk"
+  ],
+  "lol": [
+   "k",
+   "d",
+   "a",
+   "cs",
+   "gold",
+   "dmg",
+   "kp"
+  ],
+  "dota": [
+   "k",
+   "d",
+   "a",
+   "lh",
+   "gpm",
+   "xpm",
+   "nw",
+   "hd"
+  ],
+  "valorant": [
+   "k",
+   "d",
+   "a",
+   "fk",
+   "fd",
+   "dmg",
+   "acs",
+   "rds",
+   "tk"
+  ]
+ },
+ "answer": {
+  "v": 1,
+  "game": "cs",
+  "at": 1798700000000,
+  "days": 90,
+  "left": 1,
+  "teams": {
+   "10": [
+    "Rivets",
+    "RIV",
+    7
+   ],
+   "11": [
+    "Larks",
+    null,
+    null
+   ]
+  },
+  "men": {
+   "501": [
+    "vale",
+    10,
+    null
+   ],
+   "502": [
+    "rowe",
+    11,
+    null
+   ]
+  },
+  "events": {
+   "41": [
+    "Lake Open 2026",
+    "a",
+    1
+   ]
+  },
+  "cols": [
+   "k",
+   "d",
+   "a",
+   "hs",
+   "fk",
+   "fd",
+   "adr",
+   "kast",
+   "rt",
+   "mk"
+  ],
+  "series": [
+   [
+    9001,
+    1797789600000,
+    41,
+    3,
+    10,
+    11,
+    2,
+    1,
+    [
+     [
+      700,
+      1,
+      "Inferno",
+      13,
+      7,
+      null,
+      0,
+      0,
+      [
+       [
+        501,
+        0,
+        null,
+        null,
+        20,
+        15,
+        4,
+        11,
+        3,
+        2,
+        88.4,
+        75,
+        1.21,
+        5
+       ],
+       [
+        502,
+        1,
+        null,
+        null,
+        11,
+        15,
+        4,
+        3,
+        0,
+        2,
+        61.27,
+        60,
+        0.9,
+        1
+       ]
+      ]
+     ],
+     [
+      701,
+      2,
+      "Nuke",
+      4,
+      13,
+      null,
+      0,
+      1,
+      []
+     ],
+     [
+      702,
+      3,
+      "Dust2",
+      16,
+      14,
+      3111,
+      6,
+      0,
+      null
+     ]
+    ],
+    [
+     [
+      0,
+      "ban",
+      "Mirage"
+     ],
+     [
+      1,
+      "pick",
+      "Inferno"
+     ],
+     [
+      null,
+      "left",
+      "Dust2"
+     ]
+    ],
+    [
+     [
+      501,
+      0,
+      null,
+      58,
+      41,
+      9,
+      29,
+      7,
+      5,
+      84.1,
+      72,
+      1.15,
+      null
+     ],
+     [
+      502,
+      1,
+      null,
+      40,
+      49,
+      12,
+      13,
+      2,
+      8,
+      70,
+      66.5,
+      0.93,
+      null
+     ]
+    ]
+   ]
+  ]
+ },
+ "cases": {
+  "cs": [
+   {
+    "match": {
+     "id": 9001,
+     "tournament": {
+      "id": 41,
+      "name": "Lake Open 2026",
+      "tier": "a",
+      "is_online": false
+     },
+     "team1": {
+      "id": 10,
+      "name": "Rivets",
+      "short_name": "RIV"
+     },
+     "team2": {
+      "id": 11,
+      "name": "Larks",
+      "short_name": null
+     },
+     "team1_score": 2,
+     "team2_score": 1,
+     "winner": {
+      "id": 10
+     },
+     "best_of": 3,
+     "status": "finished",
+     "status_state": "final",
+     "start_time": "2026-12-20T18:00:00.000Z"
+    },
+    "maps": {
+     "data": [
+      {
+       "id": 702,
+       "match_id": 9001,
+       "map_name": "de_dust2",
+       "map_number": 3,
+       "team1_score": 16,
+       "team2_score": 14,
+       "winner": {
+        "id": 10
+       },
+       "duration_seconds": 3111,
+       "overtime_rounds": 3
+      },
+      {
+       "id": 700,
+       "match_id": 9001,
+       "map_name": "de_inferno",
+       "map_number": 1,
+       "team1_score": 13,
+       "team2_score": 7,
+       "winner": {
+        "id": 10
+       },
+       "duration_seconds": null,
+       "overtime_rounds": null
+      },
+      {
+       "id": 701,
+       "match_id": 9001,
+       "map_name": "de_nuke",
+       "map_number": 2,
+       "team1_score": 4,
+       "team2_score": 13,
+       "winner": null,
+       "duration_seconds": null,
+       "overtime_rounds": null
+      }
+     ]
+    },
+    "rows": {
+     "700": {
+      "data": [
+       {
+        "player": {
+         "id": 501,
+         "nickname": "vale"
+        },
+        "match_map_id": 700,
+        "kills": 20,
+        "deaths": 15,
+        "assists": 4,
+        "flash_assists": 1,
+        "adr": 88.4,
+        "kast": 75,
+        "rating": 1.21,
+        "headshot_percentage": 55,
+        "first_kills": 3,
+        "first_deaths": 2,
+        "clutches_won": 0,
+        "multikill_2k": 4,
+        "multikill_3k": 1,
+        "multikill_4k": 0,
+        "multikill_5k": 0
+       },
+       {
+        "player": {
+         "id": 502,
+         "nickname": "rowe"
+        },
+        "match_map_id": 700,
+        "kills": 11,
+        "deaths": 15,
+        "assists": 4,
+        "flash_assists": 1,
+        "adr": 61.27,
+        "kast": 60,
+        "rating": 0.9,
+        "headshot_percentage": 27.27,
+        "first_kills": 0,
+        "first_deaths": 2,
+        "clutches_won": 0,
+        "multikill_2k": 1,
+        "multikill_3k": 0,
+        "multikill_4k": 0,
+        "multikill_5k": 0
+       }
+      ]
+     },
+     "701": {
+      "data": []
+     }
+    },
+    "whole": {
+     "data": [
+      {
+       "player": {
+        "id": 501,
+        "nickname": "vale"
+       },
+       "match_id": 9001,
+       "team_id": 10,
+       "kills": 58,
+       "deaths": 41,
+       "assists": 9,
+       "adr": 84.1,
+       "kast": 0.72,
+       "rating": 1.15,
+       "headshot_percentage": 50,
+       "first_kills": 7,
+       "first_deaths": 5
+      },
+      {
+       "player": {
+        "id": 502,
+        "nickname": "rowe"
+       },
+       "match_id": 9001,
+       "team_id": 11,
+       "kills": 40,
+       "deaths": 49,
+       "assists": 12,
+       "adr": 70,
+       "kast": 0.665,
+       "rating": 0.93,
+       "headshot_percentage": 32.5,
+       "first_kills": 2,
+       "first_deaths": 8
+      }
+     ]
+    },
+    "vetoes": {
+     "data": [
+      {
+       "id": 2,
+       "match_id": 9001,
+       "sequence": 2,
+       "map_name": "Inferno",
+       "action": "pick",
+       "team": {
+        "id": 11
+       }
+      },
+      {
+       "id": 1,
+       "match_id": 9001,
+       "sequence": 1,
+       "map_name": "Mirage",
+       "action": "ban",
+       "team": {
+        "id": 10
+       }
+      },
+      {
+       "id": 3,
+       "match_id": 9001,
+       "sequence": 3,
+       "map_name": "Dust2",
+       "action": "left",
+       "team": null
+      }
+     ]
+    },
+    "left": 1,
+    "men": {
+     "501": [
+      "vale",
+      10,
+      null
+     ],
+     "502": [
+      "rowe",
+      11,
+      null
+     ]
+    },
+    "packed": [
+     9001,
+     1797789600000,
+     41,
+     3,
+     10,
+     11,
+     2,
+     1,
+     [
+      [
+       700,
+       1,
+       "Inferno",
+       13,
+       7,
+       null,
+       0,
+       0,
+       [
+        [
+         501,
+         0,
+         null,
+         null,
+         20,
+         15,
+         4,
+         11,
+         3,
+         2,
+         88.4,
+         75,
+         1.21,
+         5
+        ],
+        [
+         502,
+         1,
+         null,
+         null,
+         11,
+         15,
+         4,
+         3,
+         0,
+         2,
+         61.27,
+         60,
+         0.9,
+         1
+        ]
+       ]
+      ],
+      [
+       701,
+       2,
+       "Nuke",
+       4,
+       13,
+       null,
+       0,
+       1,
+       []
+      ],
+      [
+       702,
+       3,
+       "Dust2",
+       16,
+       14,
+       3111,
+       6,
+       0,
+       null
+      ]
+     ],
+     [
+      [
+       0,
+       "ban",
+       "Mirage"
+      ],
+      [
+       1,
+       "pick",
+       "Inferno"
+      ],
+      [
+       null,
+       "left",
+       "Dust2"
+      ]
+     ],
+     [
+      [
+       501,
+       0,
+       null,
+       58,
+       41,
+       9,
+       29,
+       7,
+       5,
+       84.1,
+       72,
+       1.15,
+       null
+      ],
+      [
+       502,
+       1,
+       null,
+       40,
+       49,
+       12,
+       13,
+       2,
+       8,
+       70,
+       66.5,
+       0.93,
+       null
+      ]
+     ]
+    ]
+   }
+  ],
+  "lol": [
+   {
+    "match": {
+     "id": 9002,
+     "tournament": {
+      "id": 42,
+      "name": "Lake Winter",
+      "tier": "s"
+     },
+     "team1": {
+      "id": 20,
+      "name": "Rivets"
+     },
+     "team2": {
+      "id": 21,
+      "name": "Larks"
+     },
+     "winner": {
+      "id": 21
+     },
+     "team1_score": 0,
+     "team2_score": 1,
+     "bo_type": 1,
+     "status": "finished",
+     "status_state": "final",
+     "start_date": "2026-12-20T18:00:00.000Z"
+    },
+    "maps": {
+     "data": [
+      {
+       "id": 800,
+       "match_id": 9002,
+       "game_number": 1,
+       "winner": {
+        "id": 21
+       },
+       "loser": {
+        "id": 20
+       },
+       "duration": 2329,
+       "status": "finished",
+       "status_state": "final"
+      }
+     ]
+    },
+    "rows": {
+     "800": {
+      "data": [
+       {
+        "id": 1,
+        "match_map_id": 800,
+        "player": {
+         "id": 601,
+         "nickname": "heron"
+        },
+        "team": {
+         "id": 21,
+         "name": "x"
+        },
+        "champion": {
+         "id": 9,
+         "name": "Ashe"
+        },
+        "role": "adc",
+        "kills": 5,
+        "deaths": 2,
+        "assists": 7,
+        "kill_participation": 0.63,
+        "creep_score": 310,
+        "gold_earned": 16019,
+        "total_damage_dealt_to_champions": 16523
+       },
+       {
+        "id": 1,
+        "match_map_id": 800,
+        "player": {
+         "id": 602,
+         "nickname": "wren"
+        },
+        "team": {
+         "id": 20,
+         "name": "x"
+        },
+        "champion": {
+         "id": 3,
+         "name": "Ahri"
+        },
+        "role": "mid",
+        "kills": 1,
+        "deaths": 2,
+        "assists": 7,
+        "kill_participation": null,
+        "creep_score": 310,
+        "gold_earned": 16019,
+        "total_damage_dealt_to_champions": 16523
+       }
+      ]
+     }
+    },
+    "left": 0,
+    "men": {
+     "601": [
+      "heron",
+      21,
+      null
+     ],
+     "602": [
+      "wren",
+      20,
+      null
+     ]
+    },
+    "packed": [
+     9002,
+     1797789600000,
+     42,
+     1,
+     20,
+     21,
+     0,
+     1,
+     [
+      [
+       800,
+       1,
+       null,
+       null,
+       null,
+       2329,
+       null,
+       1,
+       [
+        [
+         601,
+         1,
+         "adc",
+         "Ashe",
+         5,
+         2,
+         7,
+         310,
+         16019,
+         16523,
+         0.63
+        ],
+        [
+         602,
+         0,
+         "mid",
+         "Ahri",
+         1,
+         2,
+         7,
+         310,
+         16019,
+         16523,
+         null
+        ]
+       ]
+      ]
+     ],
+     null,
+     null
+    ]
+   }
+  ],
+  "dota": [
+   {
+    "match": {
+     "id": 9003,
+     "tournament": {
+      "id": 43,
+      "name": "Dream Lake",
+      "tier": "b"
+     },
+     "stage": null,
+     "team1": {
+      "id": 30,
+      "name": "Rivets"
+     },
+     "team2": {
+      "id": 31,
+      "name": "Larks"
+     },
+     "winner": null,
+     "team1_score": 1,
+     "team2_score": 1,
+     "bo_type": 2,
+     "status": "finished",
+     "status_state": "final",
+     "start_date": "2026-12-20T18:00:00.000Z"
+    },
+    "maps": {
+     "data": [
+      {
+       "id": 901,
+       "match_id": 9003,
+       "game_number": 2,
+       "winner": {
+        "id": 31
+       },
+       "duration": 2560,
+       "status": "finished",
+       "status_state": "final"
+      },
+      {
+       "id": 900,
+       "match_id": 9003,
+       "game_number": 1,
+       "winner": {
+        "id": 30
+       },
+       "duration": 1800,
+       "status": "finished",
+       "status_state": "final"
+      },
+      {
+       "id": 902,
+       "match_id": 9003,
+       "game_number": 3,
+       "winner": null,
+       "duration": null,
+       "status": "upcoming",
+       "status_state": "scheduled"
+      }
+     ]
+    },
+    "rows": {
+     "900": {
+      "data": [
+       {
+        "player": {
+         "id": 701,
+         "nickname": "crane"
+        },
+        "team": {
+         "id": 30
+        },
+        "hero": {
+         "id": 5,
+         "name": "hoodwink",
+         "localized_name": "Hoodwink"
+        },
+        "role": 5,
+        "side": 0,
+        "kills": 6,
+        "deaths": 4,
+        "assists": 40,
+        "net_worth": 11870,
+        "gold_per_min": 374,
+        "xp_per_min": 674,
+        "hero_damage": 16278,
+        "last_hits": 60
+       }
+      ]
+     },
+     "901": {
+      "data": []
+     }
+    },
+    "left": 0,
+    "men": {
+     "701": [
+      "crane",
+      30,
+      null
+     ]
+    },
+    "packed": [
+     9003,
+     1797789600000,
+     43,
+     2,
+     30,
+     31,
+     1,
+     1,
+     [
+      [
+       900,
+       1,
+       null,
+       null,
+       null,
+       1800,
+       null,
+       0,
+       [
+        [
+         701,
+         0,
+         "5",
+         "Hoodwink",
+         6,
+         4,
+         40,
+         60,
+         374,
+         674,
+         11870,
+         16278
+        ]
+       ]
+      ],
+      [
+       901,
+       2,
+       null,
+       null,
+       null,
+       2560,
+       null,
+       1,
+       []
+      ]
+     ],
+     null,
+     null
+    ]
+   }
+  ],
+  "valorant": [
+   {
+    "match": {
+     "id": 9004,
+     "tournament": {
+      "id": 44,
+      "name": "VCT 2026: Lake Kickoff"
+     },
+     "stage": null,
+     "start_at": "2026-12-20T18:00:00.000Z",
+     "status": "finished",
+     "status_state": "final",
+     "team1": {
+      "id": 40,
+      "name": "Rivets\t",
+      "acronym": "RIV"
+     },
+     "team2": {
+      "id": 41,
+      "name": "Larks",
+      "acronym": "LRK"
+     },
+     "team1_score": 1,
+     "team2_score": 1
+    },
+    "maps": {
+     "data": [
+      {
+       "id": 950,
+       "match_id": 9004,
+       "map": {
+        "id": 1,
+        "name": "Haven"
+       },
+       "game_number": 1,
+       "status": "finished",
+       "status_state": "final",
+       "winner": {
+        "id": 41
+       },
+       "loser": {
+        "id": 40
+       },
+       "winner_score": 14,
+       "loser_score": 12,
+       "overtime_count": 1
+      },
+      {
+       "id": 951,
+       "match_id": 9004,
+       "map": {
+        "id": 2,
+        "name": "Bind"
+       },
+       "game_number": 2,
+       "status": "finished",
+       "status_state": "final",
+       "winner": {
+        "id": 40
+       },
+       "loser": {
+        "id": 41
+       },
+       "winner_score": 13,
+       "loser_score": 4,
+       "overtime_count": 0
+      }
+     ]
+    },
+    "rows": {
+     "950": {
+      "data": [
+       {
+        "player": {
+         "id": 801,
+         "nickname": "tern",
+         "first_name": "Mats",
+         "last_name": "Lind"
+        },
+        "agent": {
+         "id": 2,
+         "name": "fade"
+        },
+        "team": {
+         "id": 40
+        },
+        "rounds_count": 26,
+        "combat_score": 5203,
+        "kills": 19,
+        "deaths": 9,
+        "assists": 5,
+        "first_kills": 2,
+        "first_deaths": 3,
+        "trade_kills": 7,
+        "damage": 2698
+       }
+      ]
+     },
+     "951": {
+      "data": []
+     }
+    },
+    "whole": {
+     "data": [
+      {
+       "player": {
+        "id": 801,
+        "nickname": "tern",
+        "first_name": "Mats",
+        "last_name": "Lind"
+       },
+       "team": {
+        "id": 40
+       },
+       "maps_played": 2,
+       "rounds_count": 43,
+       "total_combat_score": 8600,
+       "total_kills": 33,
+       "total_deaths": 20,
+       "total_assists": 9,
+       "total_damage": 4700,
+       "total_first_kills": 4,
+       "total_first_deaths": 4,
+       "total_trade_kills": 9
+      }
+     ]
+    },
+    "left": 0,
+    "men": {
+     "801": [
+      "tern",
+      40,
+      "Mats Lind"
+     ]
+    },
+    "packed": [
+     9004,
+     1797789600000,
+     44,
+     null,
+     40,
+     41,
+     1,
+     1,
+     [
+      [
+       950,
+       1,
+       "Haven",
+       12,
+       14,
+       null,
+       2,
+       1,
+       [
+        [
+         801,
+         0,
+         null,
+         "fade",
+         19,
+         9,
+         5,
+         2,
+         3,
+         2698,
+         200.1,
+         26,
+         7
+        ]
+       ]
+      ],
+      [
+       951,
+       2,
+       "Bind",
+       13,
+       4,
+       null,
+       0,
+       0,
+       []
+      ]
+     ],
+     null,
+     [
+      [
+       801,
+       0,
+       2,
+       33,
+       20,
+       9,
+       4,
+       4,
+       4700,
+       200,
+       43,
+       9
+      ]
+     ]
+    ]
+   }
+  ]
+ }
+}

@@ -182,8 +182,9 @@ const MAP = {
     "ags h1": "To Score a goal in 1st half",
     "sot": "Shots on Goal | SOT",
     "miss": "Goal & Assist | GA | On Target | Shots Blocked | Assist or Goal | Score or Assist | To Score And Assist | To Score & Assist | Goal and Assist | To Score Exactly 1 | Corners | Corner Kicks | Corners Taken | Pass Completion | "
-      + "Passes (Completed) | Passes 1st Half | Tackles Attempted | Tackles + Interceptions | To Commit a Foul | 1+ Fouls | Fouls + Tackles | Booked | Carded | Yellow | To Be Booked First | Minutes | To Play 90 Minutes | Substituted | "
+      + "Passes (Completed) | Passes 1st Half | Tackles Attempted | Tackles + Interceptions | To Commit a Foul | 1+ Fouls | Fouls + Tackles | Booked | Carded | Yellow | To Be Booked First | To Play 90 Minutes | Substituted | "
       + "Goals + Shots",
+    "min": "Minutes",
     "sh": "Shots (incl. Blocked)",
     "a": "Assist",
     "gpa": "Goal + Assist | G+A | Goal/Assist | Goal Involvement",

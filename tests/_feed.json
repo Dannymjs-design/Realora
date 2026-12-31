@@ -1,0 +1,55 @@
+{
+  "note": "The question and the answer of POST /api/realora/feed, version 1: what Realora asks Edge to read from BALLDONTLIE for it. Realora's tests hold this same file: change one only with the other. Made up.",
+  "header": "x-realora-key",
+  "limits": { "wants": 12, "questionBytes": 65536, "answerMs": 3000, "pathChars": 1800, "ttlMaxSeconds": 31536000 },
+  "states": {
+    "ok": "read: `at` is when (ms), `body` is their answer as it came. Older than `ttl` only when nothing newer can be had: go by `at`",
+    "wait": "on its way: ask again in about `in` seconds. With `at` and `body` when an older answer is here",
+    "plan": "their plan has not got it (401 or 403). Not asked again for an hour",
+    "none": "there is no such thing (404)",
+    "down": "nothing comes from there just now, and nothing older is here: `in` seconds until it is tried again"
+  },
+  "question": {
+    "v": 1, "script": "1.95.0",
+    "want": [
+      { "p": "/nba/v1/plays?game_id=90000001&per_page=100", "ttl": 10 },
+      { "p": "/nhl/v1/box_scores?game_ids[]=90000002&game_ids[]=90000003&per_page=100", "ttl": 30 },
+      { "p": "/v1/box_scores/live", "ttl": 10 },
+      { "p": "/nfl/v1/stats?game_ids[]=90000004&per_page=100", "ttl": 60 },
+      { "p": "/nhl/v1/games?dates[]=2026-12-30", "ttl": 600 },
+      { "p": "/cs/v1/matches/90000005", "ttl": 60 }
+    ]
+  },
+  "answer": {
+    "v": 1,
+    "got": [
+      { "p": "/nba/v1/plays?game_id=90000001&per_page=100", "st": "ok", "at": 1798700000000, "body": { "data": [{ "game_id": 90000001, "order": 1, "type": "Jump Ball", "period": 1, "clock": "12:00" }], "meta": { "per_page": 100 } } },
+      { "p": "/nhl/v1/box_scores?game_ids[]=90000002&game_ids[]=90000003&per_page=100", "st": "wait", "in": 14 },
+      { "p": "/v1/box_scores/live", "st": "wait", "in": 3, "at": 1798699980000, "body": { "data": [] } },
+      { "p": "/nfl/v1/stats?game_ids[]=90000004&per_page=100", "st": "plan" },
+      { "p": "/nhl/v1/games?dates[]=2026-12-30", "st": "down", "in": 60 },
+      { "p": "/cs/v1/matches/90000005", "st": "none" }
+    ],
+    "lg": { "nba": { "lim": 5, "left": 3, "in": 12 }, "nhl": { "lim": 5, "left": 0, "in": 14 }, "nfl": { "lim": 5, "left": 5, "in": 0 }, "cs": { "lim": 60, "left": 58, "in": 41 } }
+  },
+  "refused": [
+    { "status": 400, "body": { "error": "schema" }, "why": "a field missing, or one too many, or more than 12 wants" },
+    { "status": 400, "body": { "error": "version", "v": [1] }, "why": "another version than 1" },
+    { "status": 400, "body": { "error": "path", "i": 2 }, "why": "the want at that place (from 0) is not an address that may be asked for: nothing of the question was asked" },
+    { "status": 400, "body": { "error": "json" }, "why": "not JSON" },
+    { "status": 413, "body": { "error": "size" }, "why": "over 64 KB" },
+    { "status": 401, "body": { "error": "key" }, "why": "no key of this Edge's, as on its other routes" },
+    { "status": 429, "body": { "error": "rate" }, "why": "more than 60 questions a minute" },
+    { "status": 503, "body": { "error": "off" }, "why": "this Edge has no key of BALLDONTLIE's" }
+  ],
+  "mayAsk": [
+    "/v1/games?dates[]=2026-12-30&per_page=100", "/v1/box_scores?date=2026-12-30", "/nba/v1/lineups?game_ids[]=90000001", "/nba/v2/stats/advanced?game_ids[]=90000001&period=1", "/v1/season_averages/shooting?season=2026&season_type=regular&type=by_zone&player_ids[]=1",
+    "/ncaab/v1/plays?game_id=90000006&per_page=100", "/nhl/v1/team_period_stats?game_ids[]=90000002", "/epl/v2/match_lineups?match_ids[]=90000007", "/fifa/worldcup/v1/matches?seasons[]=2026", "/mma/v1/fight_stats?fight_ids[]=90000008",
+    "/pga/v2/tee_times?tournament_id=90000009&round_number=2", "/pga/v1/player_scorecards?tournament_ids[]=90000009", "/lpga/v1/scorecards?tournament_id=90000010", "/f1/v1/lap_times?session_ids[]=90000011", "/atp/v1/matches?is_live=true",
+    "/valorant/v1/rounds?match_map_id=90000012", "/lol/v1/match_maps?match_id=90000013", "/euroleague/v1/scoring?game_ids[]=90000014", "/v1/players?search=Luka%20Don%C4%8Di%C4%87"
+  ],
+  "mayNotAsk": [
+    "/v1/odds", "/nba/v2/odds?dates[]=2026-12-30", "/nba/v2/odds/player_props?game_id=90000001", "/nfl/v1/fantasy/projections", "/nba/v1/dfs/slates", "/pga/v1/futures", "/lpga/v1/futures", "/v1/contracts/players", "/nba/v1/win_probabilities?game_id=90000001",
+    "/mma/v1/odds/markets", "/v1/games?vendors[]=x", "/v1/games?dates[]=yesterday", "/v1/games/../odds", "https://api.balldontlie.io/v1/games", "//elsewhere/v1/games", "/v3/games", "/chess/v1/games", "/v1/games#x", ""
+  ]
+}
