@@ -361,6 +361,7 @@ V('home-quick-live', 'hm', '(1.84.2) The same in play: what each has, whether th
 V('home-quick-wide', 'hm', '(1.84.2) The same at 780 px.', false);
 V('home-combo', 'hm', '(1.81.0) The same, further down: today\'s combo by plain counting, who is out, the teams.', true);
 V('home-live', 'hm', '(1.81.0) Games on: the scores, his saved lines in play with what each has and needs, the lines in play.', true);
+V('home-live-lines', 'hm', '(1.96.0) Games on, further down: beside each game\'s clock how old its players\' numbers are.', true);
 V('home-filter', 'hm', '(1.81.0) The filter open: who, the order, the stat; it shuts at a pick (1.93.0).', true);
 V('home-game', 'hm', '(1.81.0) One game picked: its two sides and all their lines.', true);
 V('home-pair', 'hm', '(feedback batch, Dec 27 2026) The picked game\'s header tapped: its first side\'s page, the meetings with the other one picked.', true);
@@ -579,6 +580,7 @@ async function hmScenario(B, device) {
   };
   await at(NOW, {}, [['home-tonight'], ['home-lines', null, /^Lines tonight/], ['home-combo', null, /^Today's combo/]]);
   await at(LIVE, {}, [['home-live'], ['sx-now-home', async (tap, S, q) => { await tap('[data-act="hmRow"][data-r$="|ast"]'); await H.until(() => q('[data-sxp="ch"] .bw, [data-sxp="ch"] .slt'), 30000); await H.sleep(2500); }]]);
+  await at(LIVE, {}, [['home-live-lines', async (tap, S) => { await H.until(() => H.inRoot(S.page, r => [...r.querySelectorAll('.hmgh .ag')].filter(e => e.textContent).length > 1), 40000); await H.sleep(4000); await H.inRoot(S.page, r => { const e = r.querySelector('.hmgh .ag'); if (e) e.scrollIntoView({ block: 'center' }); return true; }); }]]);
   const quick = async (tap, S, q) => { await H.until(() => q('.hmec'), 60000); if (await q('[data-act="hmErA"]')) await tap('[data-act="hmErA"]'); };
   const later = async (tap, S, q, W) => { await quick(tap, S, q); for (const t of ['2026-12-24T00:41:00Z', '2026-12-24T01:03:00Z', '2026-12-24T01:08:00Z'].map(x => Date.parse(x))) { W.when(t); await S.open(fx, t - Date.now()); await H.sleep(1500); await S.unfold(); await H.until(() => q('.hmec s.n'), 40000); await H.sleep(2500); } await quick(tap, S, q); }; // (in play: seen four minutes in, just before the end of the first quarter and just after it)
   const nobody = (tap, S) => H.until(() => H.inRoot(S.page, r => /Nobody clears it/.test(r.querySelector('[data-view="hm"]').textContent)), 60000), gone = async (tap, S, q, W) => { await quick(tap, S, q); W.sp.nba.c.notes.push({ pid: 1000402, st: 'Questionable', body: 'Ankle' }); await S.open(fx, Date.parse(NOW) + 16 * 6e4 - Date.now()); await H.sleep(1500); await S.unfold(); await H.until(() => H.inRoot(S.page, r => r.querySelectorAll('.hmec').length === 2), 40000); };
