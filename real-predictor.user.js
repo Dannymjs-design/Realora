@@ -63641,7 +63641,7 @@ Answer with the JSON object described by the response format.`;
       //  the store look and the /light reads leave it)
       const ws = lpWatchSig(g); if (ws !== lp.ws) { lp.ws = ws; lp.signAt = now; lp.signBox = boxSigNow; }
       let ev = lpEvery(now);
-      const owe = boxOwed(now); if (ten) ev = ev.ms < BOX_FAST_MS ? { ms: BOX_FAST_MS, tag: 'solo' } : ev; else if (owe && (ev.ms < BOX_FAST_MS || ev.tag === 'ws')) ev = { ms: BOX_SCORE_GAP, tag: 'owe' };
+      const owe = boxOwed(now); if (ten) ev = ev.ms < BOX_FAST_MS ? { ms: BOX_FAST_MS, tag: 'solo' } : ev; else if (owe && (ev.ms < BOX_FAST_MS || (ev.tag === 'ws' && now - scoreMark.at >= WS_WAIT_MS))) ev = { ms: BOX_SCORE_GAP, tag: 'owe' };
       else if (ev.ms < BOX_FAST_MS && !(now - lp.signAt < LP_SIGN_MS && boxSigNow === lp.signBox)) ev = { ms: BOX_CALM.test(watch.sport) ? 6000 : BOX_FAST_MS, tag: 'rest' };
       lpTime(ev.tag, now);
       if (!(ev.ms < Infinity)) return;
