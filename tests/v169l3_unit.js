@@ -291,7 +291,8 @@ const src = (S, name) => S.extState && S.cur && S.extState.get(S.cur.key)?.srcs?
     // only in the 4th quarter and overtime (the coordinator's review: a file of hundreds of KB read every 3.6 s from the tip is a heavy
     // load for a small gain in normal play): the 3rd quarter — the scoreboard matched and read, the play-by-play not; the 4th — read
     GM.reqs.length = 0; NOW = Date.parse('2026-12-18T01:30:00Z');
-    const S = L({}), GID = '0022600124';
+    // (1.96.0, moved: the owner, Dec 31 2026: "Count a point or stat as soon as play-by-play has it": until 30 baskets have been counted against Real's box it is read in every quarter, 6 s apart, on a computer; where they say it isn't ahead of the box, as here, the 4th and overtime alone again)
+    const S = L({ nbapLead: { n: 30, l: Array(30).fill(0.5) } }), GID = '0022600124';
     const Q = (o = {}) => ({ id: 882, sport: 'nba', status: 'inprogress', period: 3, periodName: '3rd', timeRemainingMinutes: 2, timeRemainingSeconds: 10, awayTeamScore: 80, homeTeamScore: 77, dateTime: '2026-12-18T00:30:00Z', awayTeam: { key: 'PHI', name: '76ers' }, homeTeam: { key: 'ATL', name: 'Hawks' }, ...o });
     const SB = per => ({ scoreboard: { games: [{ gameId: GID, gameStatus: 2, gameTimeUTC: '2026-12-18T00:30:00Z', period: per, gameClock: 'PT02M10.00S', awayTeam: { teamTricode: 'PHI', teamName: '76ers', teamCity: 'Philadelphia', score: 80 }, homeTeam: { teamTricode: 'ATL', teamName: 'Hawks', teamCity: 'Atlanta', score: 77 } }] } });
     let per = 3;
@@ -304,6 +305,7 @@ const src = (S, name) => S.extState && S.cur && S.extState.get(S.cur.key)?.srcs?
     check('…nor at the break before the 4th (Real\'s 3rd at 0:00)', pbpReqs().length === 0, pbpReqs().length);
     per = 4; S.cur.game = Q({ period: 4, periodName: '4th', timeRemainingMinutes: 12, timeRemainingSeconds: 0 }); S.cur.gameAt = NOW; tick(S, 20);
     check('…the 4th under way: read (at the scoreboard\'s cadence)', pbpReqs().length >= 2 && pbpReqs().length <= 4, pbpReqs().length);
+    { const S2 = L({}), n0 = pbpReqs().length; per = 3; setGame(S2, Q(), { a: ['PHI', '76ers', 'Philadelphia 76ers'], h: ['ATL', 'Hawks', 'Atlanta Hawks'] }); tick(S2, 60); const n = pbpReqs().length - n0; check('…with nothing counted yet: read in the 3rd too, some 6 s apart, and its clock not taken there', n >= 5 && n <= 11 && !(S2.extObs && S2.extObs.nbap && S2.extObs.nbap.length), n); per = 4; }
     check('…and the gate itself: Real\'s 1st–3rd no, the 4th and overtime (5, 6) yes, a game with no period no', T(() => [1, 2, 3, 4, 5, 6].map(p => S.nbapLate({ period: p }, 'nba')).join() + '|' + S.nbapLate({}, 'nba') + S.nbapLate(null, 'nba'), '') === 'false,false,false,true,true,true|falsefalse');
   }
   {
