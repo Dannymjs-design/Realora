@@ -19,7 +19,7 @@ const PLAYERS = { hoops: [['G', { MIN: 35, PTS: 27, REB: 9, AST: 7, '3FG': 3.2, 
   soccer: [['F', { MIN: 85, GOAL: 0.6, AST: 0.3, CHANCE: 3.4, SOT: 1.5, PASS: 32, TKL: 1.1, CC: 1.6, YELLOW: 0.2 }], ['GK', { SAVE: 3.2, GA: 1.2 }]] };
 // what each count is on the explorer: [a side's own, the game's]; null: no pill (1.74.0, #58–#62: fouls, first downs, penalties, interceptions, shots, home runs, walks, stolen bases and most of the two sides' sums have one now)
 const TEAM = { hoops: { threes: ['3pm', 't3pm'], rebounds: ['reb', 'treb'], assists: ['ast'], steals: ['stl'], blocks: ['blk'], turnovers: ['to'], 'free throws': ['ftm'], 'field goals': ['fgm'], fouls: ['pf'] },
-  grid: { touchdowns: ['td', 'ttd'], sacks: ['sack', 'tsack'], turnovers: ['to', 'tto'], 'rushing yards': ['ruyds'], 'passing yards': ['pyds'], 'total yards': ['yds'], 'first downs': ['fd'], 'field goals': [null], interceptions: ['intd'], penalties: ['pty'] },
+  grid: { touchdowns: ['td', 'ttd'], sacks: ['sack', 'tsack'], turnovers: ['to', 'tto'], 'rushing yards': ['ruyds'], 'passing yards': ['pyds'], 'total yards': ['yds'], 'first downs': ['fd'], 'field goals': ['fgm', 'tfgm'], interceptions: ['intd'], penalties: ['pty'] },
   nhl: { 'shots on goal': ['sog', 'tsog'], hits: ['hits', 'thits'], 'blocked shots': ['blks', 'tblks'], 'penalty minutes': ['pim', 'tpim'] }, soccer: { corners: ['cor', 'tcor'], cards: ['crd', 'tcrd'], shots: ['sh', 'tsh'], 'shots on target': ['sot', 'tsot'], tackles: ['tkl'] },
   mlb: { hits: ['h', 'th'], strikeouts: ['k', 'tk'], 'home runs': ['hr', 'thr'], walks: ['bb'], 'stolen bases': ['sb'] } }; // (1.84.54, #41: a college baseball side's home runs, walks and steals too — Real's box has them)
 const PLAYER = { hoops: { Points: 'pts', Rebounds: 'reb', Assists: 'ast', 'Made Threes': '3pm', Steals: 'stl', Blocks: 'blk', 'Pts + Reb + Ast': 'pra', 'Pts + Reb': 'pr', 'Pts + Ast': 'pa', 'Reb + Ast': 'ra', Turnovers: 'to', 'Steals + Blocks': 'sb', 'Free Throws Made': 'ftm', 'Made Field Goals': 'fgm', 'Offensive Rebounds': 'oreb', 'Defensive Rebounds': 'dreb' },
@@ -30,7 +30,7 @@ const PLAYER = { hoops: { Points: 'pts', Rebounds: 'reb', Assists: 'ast', 'Made 
 const OWN = { hoops: 'pts', grid: 'pts', nhl: 'g', soccer: 'g', mlb: 'r' }, PN = { Half: 'h', Quarter: 'q', Period: 'p' };
 /** A score line's own stat → [stat, part, whose]: whose — a side's key, or 'game'; null no pill. */
 const scoreOf = (sp, t) => { const m = /^(1st|2nd|3rd|4th) (Half|Quarter|Period) /.exec(t.market), part = m ? `${PN[m[2]]}${m[1][0]}` : 'full', w = m ? t.market.slice(m[0].length) : t.market;
-  if (w === 'Double Chance' || (w === 'Both Teams to Score' && sp === 'nhl')) return null; if (w === 'Both Teams to Score') return ['btts', part, 'game']; if (/^(?:Moneyline|Winner)$/.test(w)) return ['win', part, t.team];
+  if (w === 'Double Chance') return ['dc', part, 'game']; if (w === 'Both Teams to Score') return ['btts', part, 'game']; if (/^(?:Moneyline|Winner)$/.test(w)) return ['win', part, t.team];
   if (/^(?:Spread|Handicap|Puck Line|Run Line)$/.test(w)) return ['mar', part, t.team]; if (/Team Total$/.test(w)) return [OWN[FAM(sp)], part, t.team]; return /^Total(?: (?:Points|Goals|Runs))?$/.test(w) ? ['tot', part, 'game'] : ['?', w]; };
 
 const sv = o => Object.entries(o).map(([stat, value]) => ({ stat, value, low: value * 0.6, high: value * 1.4 })), none = new Set(), seen = new Set(), words = new Set();
@@ -55,7 +55,7 @@ for (const sp of Object.keys(SCORE)) {
         let sel = null, x = null, got = ''; try { sel = S.sxResolve(T, S.cur.data, prop ? 'p' : 't') || (t.team === 'game' ? S.sxResolve({ team: names.h[0] }, S.cur.data, 't') : null); x = S.sxAsk(sel, T, pk);
           if (x.so) { const st = S.sxStats(sp, sel.k, x.so.lens || 'for').find(z => z.key === x.so.stat), c = S.sxCarry(x.so, S.sxRowLine(pk, st && st.kind), pk); got = [x.so.stat, x.so.part, prop ? 'p' : x.so.lens === 'game' && !/^(?:win|mar)$/.test(x.so.stat) ? 'game' : `${sel.key}${x.so.lens === 'against' ? ' against' : ''}`, st && st.kind === 'bin' ? '' : c.line, c.side].join(' '); } else got = 'none'; } catch (e) { got = String(e && e.message); }
         if (!E) none.add(`${sp}: ${t.market.replace(/^(?:[A-Z]{2,4}) /, '')}`);
-        const want = !E ? 'none' : [...E, E[0] === 'win' || /^(?:btts|atd)$/.test(E[0]) ? '' : m ? +m[1] : null, /^Under|^No$/.test(pk) ? 'u' : 'o'].join(' ');
+        const want = !E ? 'none' : [...E, E[0] === 'win' || /^(?:btts|atd|dc)$/.test(E[0]) ? '' : m ? +m[1] : null, /^Under|^No$/.test(pk) ? 'u' : 'o'].join(' ');
         if (got !== want) bad.push(`${t.market} · ${pk} [${t.team}] → ${got}, not ${want}`); } }
   }
   check(`${sp}: each of the panel's own lines, main and safer, opens its own stat, side, part and line — or none, where the explorer has no pill for it`, !bad.length, `${bad.length} wrong: ${bad.slice(0, 5).join(' · ')}`);
@@ -64,6 +64,6 @@ check('…and the lines made cover what genLines writes: hundreds of them, every
 { const miss = Object.keys(PLAYER).flatMap(f => (S.OWN_MARKETS[f === 'grid' ? 'football' : f === 'mlb' ? 'baseball' : f] || []).map(x => (Array.isArray(x) ? x[0] : x)).filter(m => typeof m === 'string' && PLAYER[f][m] === undefined).map(m => `${f}: ${m}`));
   check('…every market the panel makes a player\'s line of is known to this test (a new one is to be given its stat, or put on the list of those with no pill)', !miss.length, miss); }
 // The counts with no pill here, whole: Real's team box has no season of them the explorer reads, or the game's two sides are not added on it.
-const NONE = ['nfl: Field Goals', 'ncaaf: Field Goals', 'nhl: Both Teams to Score', 'soccer: Double Chance'];
+const NONE = []; // (1.96.0: a side's field goals, both sides scoring in hockey and soccer's double chance have their pages)
 check(`the lines that open no stat are these ${NONE.length} and no other`, JSON.stringify([...none].sort()) === JSON.stringify([...NONE].sort()), { more: [...none].filter(x => !NONE.includes(x)), fewer: NONE.filter(x => !none.has(x)) });
 done();
