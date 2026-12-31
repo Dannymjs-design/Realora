@@ -63503,6 +63503,8 @@ Answer with the JSON object described by the response format.`;
   /* (The owner, Dec 31 2026: "A player scored and the live projection took 14 seconds to update"; "Then find and fix other slow spots") Now a score the box held hasn't got is a box owed: read at the 3 s mark until one that has it lands, LP_OWE_MS from the score and
    * LP_OWE_MAX from the first that was owed at most. Two things had slowed the poll just then: a box with nothing new but minutes used the sign up, and a box still behind the score was taken for one that lags and read every 6, 9, then 12 s. Real makes its box in steps of 10 to
    * 15 s in the NBA: on tonight's recorded games, its score 8 s ahead of its box, a point stood in the panel's box 10 s after Real's had it once in ten, now 3 s. Still slower where the box stays behind for longer than that, or where the last few came later than LP_OWE_SLOW (a league whose box comes every 30 s: reading it every 3 brings nothing). */
+  /* (…and two kinds of sport whose board says next to nothing between two scores: soccer's clock goes by the minute and baseball has none, so their poll rested at 12 s nearly all the time: 6 now; tennis had none, only the live check's 36 s: 12 now) */
+  const BOX_CALM = /^(?:soccer|mlb|ncaabb)$/;
   const LP_OWE_MS = 20000, LP_OWE_MAX = 45000, LP_OWE_SLOW = 16000;
   const boxOwed = now => { const g = cur.game, sc = boxLast && boxLast.key === cur.key && scoreMark.key === cur.key && g ? pushBoxSc(boxLast.st) : null, ka = g && +g.awayTeamScore || 0, kh = g && +g.homeTeamScore || 0; if (!sc || !(sc[0] <= ka && sc[1] <= kh && sc[0] + sc[1] < ka + kh)) { if (sc && lp.oweAt && lp.oweK === cur.key) { lp.owed.push(now - lp.oweAt); if (lp.owed.length > 4) lp.owed.shift(); } lp.oweAt = 0; return false; } if (!lp.oweAt || lp.oweK !== cur.key) { if (lp.oweK !== cur.key) lp.owed = []; lp.oweAt = now; lp.oweK = cur.key; }
     const L = lp.owed; if (L.length > 2 && [...L].sort((a, b) => a - b)[L.length >> 1] > LP_OWE_SLOW) return false; return now - scoreMark.at < LP_OWE_MS && now - lp.oweAt < LP_OWE_MAX; };
@@ -63557,8 +63559,8 @@ Answer with the JSON object described by the response format.`;
   function boxFastTick() {
     try {
       const watch = cur.watch, g = cur.game, now = Date.now();
-      if (watch && !INDIVIDUAL.has(watch.sport)) lpSee429(watch.sport, now); // (1.70.12, fix round 2 — R-F1: Real's rate limit on the box seen whatever asked and whether or not the panel is open)
-      if (!watch || !g || INDIVIDUAL.has(watch.sport) || document.hidden || !view.open) { lp.t = 0; return; }
+      const ten = !!watch && watch.sport === 'tennis'; if (watch && (ten || !INDIVIDUAL.has(watch.sport))) lpSee429(watch.sport, now); // (1.70.12, fix round 2 — R-F1: Real's rate limit on the box seen whatever asked and whether or not the panel is open)
+      if (!watch || !g || (!ten && INDIVIDUAL.has(watch.sport)) || document.hidden || !view.open) { lp.t = 0; return; }
       if (lp.key !== cur.key) { lp.key = cur.key; lpReset(); }
       if (!boxFastPlay(g, watch.sport)) { lpReset(); lp.t = 0; boxBreak(watch, g, now); return; } // (a break: 4 s again when play resumes)
       if (!latestRec(cur.preds) || !boxReaders(watch)) { lp.t = 0; return; }
@@ -63569,8 +63571,8 @@ Answer with the JSON object described by the response format.`;
       //  the store look and the /light reads leave it)
       const ws = lpWatchSig(g); if (ws !== lp.ws) { lp.ws = ws; lp.signAt = now; lp.signBox = boxSigNow; }
       let ev = lpEvery(now);
-      const owe = boxOwed(now); if (owe && ev.ms < BOX_FAST_MS) ev = { ms: BOX_SCORE_GAP, tag: 'owe' };
-      else if (ev.ms < BOX_FAST_MS && !(now - lp.signAt < LP_SIGN_MS && boxSigNow === lp.signBox)) ev = { ms: BOX_FAST_MS, tag: 'rest' };
+      const owe = boxOwed(now); if (ten) ev = ev.ms < BOX_FAST_MS ? { ms: BOX_FAST_MS, tag: 'solo' } : ev; else if (owe && ev.ms < BOX_FAST_MS) ev = { ms: BOX_SCORE_GAP, tag: 'owe' };
+      else if (ev.ms < BOX_FAST_MS && !(now - lp.signAt < LP_SIGN_MS && boxSigNow === lp.signBox)) ev = { ms: BOX_CALM.test(watch.sport) ? 6000 : BOX_FAST_MS, tag: 'rest' };
       lpTime(ev.tag, now);
       if (!(ev.ms < Infinity)) return;
       if (now - Math.min(+cur.boxAt || 0, boxWholeAt()) < ev.ms || now - boxFastAt < ev.ms || now < boxFastRest || now - lastLiveCheck < 3000) return; // (fix round 4 — M-N1: a frame of player rows alone never stands for the whole box's turn)
@@ -63710,7 +63712,7 @@ Answer with the JSON object described by the response format.`;
   function liveStReport() {
     const s = liveSt, rd = s.rd, nRd = Object.values(rd).reduce((a, b) => a + b, 0);
     if (!nRd && !s.page && !s.ws.seen && !s.store && !s.e429) return '';
-    const T = { ws: '12 s while Real\'s socket brought the box', 4: '4 s', 6: '6 s (Real\'s box lagging)', 9: '9 s (Real\'s box lagging)', 12: '12 s (Real\'s box lagging)', busy: '12 s while a reading was made', lease: '12 s (another tab polled it)', back12: '12 s after Real\'s rate limit', back36: 'the live check alone after Real\'s rate limit twice', rest: '12 s resting — nothing new from Real since its box', owe: '3 s, a score not in the box yet' }; // (fix round 7: rest)
+    const T = { ws: '12 s while Real\'s socket brought the box', 4: '4 s', 6: '6 s (Real\'s box lagging)', 9: '9 s (Real\'s box lagging)', 12: '12 s (Real\'s box lagging)', busy: '12 s while a reading was made', lease: '12 s (another tab polled it)', back12: '12 s after Real\'s rate limit', back36: 'the live check alone after Real\'s rate limit twice', rest: '12 s resting — nothing new from Real since its box', owe: '3 s, a score not in the box yet', solo: '12 s (tennis)' }; // (fix round 7: rest)
     const lv = Object.keys(T).filter(k => (s.lvl[k] || 0) >= 1000).map(k => `${T[k]} ${Math.round(s.lvl[k] / 1000)} s`).join(' · ');
     return `Live stats of the game on screen (1.70.12 (l) — this page since it opened, counts only): boxes read by the panel ${nRd} (the poll ${rd.poll || 0}, after a score ${rd.score || 0}, the live check ${rd.check || 0}, a break ${rd.break || 0}, the end ${rd.end || 0}); heard from Real's page's own box ${s.page}; Real's socket: ${s.ws.seen} box update${s.ws.seen === 1 ? '' : 's'} seen, ${s.ws.took} taken, ${s.ws.off} set aside; reads set aside for a newer heard box ${s.drop}; Real's store: ${s.store} sighting${s.store === 1 ? '' : 's'}; the poll's time: ${lv || 'none'}; Real's rate limit on the box ${s.e429}× (stepped down ${s.steps}×)`;
   }
