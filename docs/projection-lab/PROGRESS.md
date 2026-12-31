@@ -18,8 +18,16 @@ Branch `claude/projection-lab`. Nothing merges to main until the owner says "mer
 
 **Hunting:** NBA (three lanes), NFL, NHL, soccer, college football, WNBA and MLB. Next: men's and women's college basketball; esports, fights, golf and tennis once their data is complete. A pass on the search is leave to be confirmed, nothing more.
 
-**Paused at a usage limit, Dec 31:** the hunters were stopped part way; every idea is in `WORK/lab/log.jsonl`, notes and plug-ins in `WORK/lab/ideas/<lane>`. The NFL lane is finished: 85 techniques, 5 survive stacking (`nfl_offence_all`, `nfl_td_all`, `nfl_solo_stack_v2`, `nfl_punt_late`, `nfl_late_runs`), none confirmed. NFL tkl, tast, tfl, pd, qbh, yac and puyd have a final of 0 in the table on every row: look at that before any idea touches all stats.
-Next, in order: resume the other lanes and the visual fixes (barely begun: one uncommitted, unreviewed edit in the agent's worktree); start women's college; confirm the winners; repair blanks and sums.
+**Lanes finished:** NFL (85 techniques), college football (55), NHL (about 95). Their stacks are with a separate checker; nothing is confirmed.
+
+**Queue for the one who edits the script (after the visual fixes):**
+1. A column left out of the kept rows reads as 0: hockey giveaways sink from 0.85 with no games held to 0.27 after 20, and 0.83 to 0.88 come (`HM_DROP`, `HM_DROP_FB`, `SxVrRw`). Football's `yac` and soccer's `disp` are on the same lists: check them too.
+2. The blanks and the sums of `lab_every_number_unit.js`.
+3. Winners, one at a time, once confirmed.
+
+**Faults of the bench, found and kept in the open:**
+- Stats the play-by-play can't count were graded only where the final was 0: no longer judged (369e99b). The 23 passes of those sports came out the same.
+- College sides started every game level (27-27, 74-74, 66-66), because the bench never handed the script the two sides' schedules; the panel has them (`sxLdPre`). Being repaired. Until then no idea for college sides counts, and the "28% less" of one of them is mostly this gap.
 
 **For the owner to know:** the BALLDONTLIE check notes named in the request aren't in `docs/`; HISTORY's 1.95.0 block was used.
 
