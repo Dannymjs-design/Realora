@@ -1,3 +1,4 @@
+// (the visual review of 1.95.0, its 10: no long dash in the panel's own words: "Live: now", "Final: actual", a comma or a full stop elsewhere)
 // 1.28 — the Projections tab, live (the user: "i just saw a total tackles move from 30 to 29 to 38 — we might need something similar to a
 // live projection we have for the picks"). While the game on screen is on, each number there shows what Real's box has now and where it
 // is projected to end ("8 › 15.4"), from the picks' own live arithmetic (liveBase / teamRest), the projection running with Real's clock
@@ -61,12 +62,12 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
   const pre = show({ ...F.game, status: 'scheduled', period: 0, awayTeamScore: 0, homeTeamScore: 0, dateTime: new Date(Date.now() + 3600e3).toISOString() });
   check('before the game the score by part and the team numbers are byte for byte as 1.27.1 drew them', partsOf(pre) === PRE_PARTS, partsOf(pre).slice(0, 300));
   check('…and so are the player tables (no live cells, no "has … now")', playersOf(pre) === PRE_PLAYERS, playersOf(pre).slice(0, 300));
-  check('…no live legend, no running number, no "›", no words from Real\'s box', !/Live — now|Final — actual/.test(pre) && !lts(pre) && !/›/.test(pre) && !/from Real's (final )?box:/.test(pre));
+  check('…no live legend, no running number, no "›", no words from Real\'s box', !/Live: now|Final: actual/.test(pre) && !lts(pre) && !/›/.test(pre) && !/from Real's (final )?box:/.test(pre));
 
   // ── live: Q3 6:00 left, IND 80-78 (a pre-game reading)
   const live = show(F.game);
-  const legend = '<div class="dim small msg">Live — now › on track for · <span class="lt" data-s="1080" data-h="0" data-m="0" data-t="1"><span class="lc">18:00</span> left</span> · <span class="g-a">green</span> above the reading, <span class="g-f">red</span> below</div>'; // (1.70.10 c: the legend ends with the numbers' colours said)
-  check('live: one legend on top — "Live — now › on track for", with the game\'s time left running with Real\'s clock (18:00)', live.split(legend).length === 2 && live.indexOf(legend) < live.indexOf('<th>Score by part'), (live.match(/<div class="dim small msg">Live[^]*?<\/div>/) || [''])[0]);
+  const legend = '<div class="dim small msg">Live: now › on track for · <span class="lt" data-s="1080" data-h="0" data-m="0" data-t="1"><span class="lc">18:00</span> left</span> · <span class="g-a">green</span> above the reading, <span class="g-f">red</span> below</div>'; // (1.70.10 c: the legend ends with the numbers' colours said)
+  check('live: one legend on top — "Live: now › on track for", with the game\'s time left running with Real\'s clock (18:00)', live.split(legend).length === 2 && live.indexOf(legend) < live.indexOf('<th>Score by part'), (live.match(/<div class="dim small msg">Live[^]*?<\/div>/) || [''])[0]);
   const parts = partsOf(live);
   check('the part being played is marked (● Q3); the parts played and to come are not', /<th>Q1<\/th><th>Q2<\/th><th>● Q3<\/th><th>Q4<\/th><th>Final<\/th>/.test(parts), (parts.match(/<thead>[^]*?<\/thead>/) || [''])[0]);
   check('…a part played shows what it came to, in bold, the reading\'s number in its title (Q1 IND 25, CLE 30)', parts.includes('<td title="the reading: 27"><b>25</b></td>') && parts.includes('<td title="the reading: 28"><b>30</b></td>') && parts.includes('<td title="the reading: 28"><b>24</b></td>'));
@@ -107,7 +108,7 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
   { const g = { ...F.game, period: 2, periodName: 'Half', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 55, homeTeamScore: 54 };
     const h = show(g, { livePeriods: [F.periods[0], F.periods[1], { label: '3rd', awayTeamScore: null, homeTeamScore: null }, { label: '4th', awayTeamScore: null, homeTeamScore: null }] });
     const p = partsOf(h);
-    check('at a break the legend says so and its clock doesn\'t run ("Half · 24:00 left")', h.includes('<div class="dim small msg">Live — now › on track for · Half · 24:00 left · <span class="g-a">green</span> above the reading, <span class="g-f">red</span> below</div>') /* (1.70.10 c: the colours said) */, (h.match(/<div class="dim small msg">Live[^]*?<\/div>/) || [''])[0]);
+    check('at a break the legend says so and its clock doesn\'t run ("Half · 24:00 left")', h.includes('<div class="dim small msg">Live: now › on track for · Half · 24:00 left · <span class="g-a">green</span> above the reading, <span class="g-f">red</span> below</div>') /* (1.70.10 c: the colours said) */, (h.match(/<div class="dim small msg">Live[^]*?<\/div>/) || [''])[0]);
     check('…the part after it hasn\'t started: no ● and the reading\'s number (Q3 27), the halves played in bold', !/●/.test(p) && p.includes('<td title="the reading: 28"><b>30</b></td>' + AS(27, '27') + AS(28, '28')) && p.includes('55 › <span class="lt" data-s="1440" data-h="55" data-m="55"'), p.slice(0, 600)); }
 
   // overtime: every part of regulation played; what's left at the plain overtime rate, as the picks have it
@@ -118,27 +119,27 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
     const p = partsOf(h), ms = [...p.matchAll(/105 › <span class="lt" data-s="180" data-h="(105(?:\.\d+)?)" data-m="([\d.]+)"/g)].map(m => +(+m[1] - 105 + +m[2]).toFixed(4));
     check('in overtime every part of regulation shows what it came to (Q4 25 / 27), none marked as being played (1.41: overtime\'s own column is — ● OT)', (p.match(/●/g) || []).length === 1 && /● OT<\/th><th>Final<\/th>/.test(p) && p.includes('<td title="the reading: 28"><b>25</b></td>') && p.includes('<td title="the reading: 28"><b>27</b></td>'));
     check('…the final: 105 › more at the plain overtime rate (the same for both sides, a few points — the reading\'s 110 isn\'t chased)', ms.length === 2 && ms[0] === ms[1] && ms[0] > 2 && ms[0] < 15, ms);
-    check('…the legend runs the overtime\'s own clock (3:00)', /Live — now › on track for · <span class="lt" data-s="180"[^>]*><span class="lc">3:00<\/span> left/.test(h) && !odd(h) && attrsFinite(h)); }
+    check('…the legend runs the overtime\'s own clock (3:00)', /Live: now › on track for · <span class="lt" data-s="180"[^>]*><span class="lc">3:00<\/span> left/.test(h) && !odd(h) && attrsFinite(h)); }
 
   // a bare 0:00 (a free throw at the buzzer may still come): no live line for those seconds — the tab as before
   { const g = { ...F.game, period: 4, periodName: '4th', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 105, homeTeamScore: 103 };
     const h = show(g, { livePeriods: [F.periods[0], F.periods[1], F.periods[2], { label: '4th', awayTeamScore: 25, homeTeamScore: 25 }] });
-    check('a bare 0:00 (no "End"): no live lines for those seconds — the tab as before the game', partsOf(h) === PRE_PARTS && playersOf(h) === PRE_PLAYERS && !lts(h) && !/Live — now/.test(h)); }
+    check('a bare 0:00 (no "End"): no live lines for those seconds — the tab as before the game', partsOf(h) === PRE_PARTS && playersOf(h) === PRE_PLAYERS && !lts(h) && !/Live: now/.test(h)); }
 
   // regulation over with a winner ("End 4th"): settled — nothing more to come, nothing runs
   { const g = { ...F.game, period: 4, periodName: 'End 4th', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 105, homeTeamScore: 103 };
     const h = show(g, { livePeriods: [F.periods[0], F.periods[1], F.periods[2], { label: '4th', awayTeamScore: 25, homeTeamScore: 25 }] });
-    check('"End 4th" with a winner: the legend names it, every part shows what it came to, the final is the score (105 › 105.0), nothing runs', h.includes('<div class="dim small msg">Live — now › on track for · End 4th · <span class="g-a">green</span> above the reading, <span class="g-f">red</span> below</div>') /* (1.70.10 c) */ && partsOf(h).includes('105 › <b class="lp">105.0</b>') && !lts(partsOf(h)) && !odd(h), partsOf(h).slice(-400)); }
+    check('"End 4th" with a winner: the legend names it, every part shows what it came to, the final is the score (105 › 105.0), nothing runs', h.includes('<div class="dim small msg">Live: now › on track for · End 4th · <span class="g-a">green</span> above the reading, <span class="g-f">red</span> below</div>') /* (1.70.10 c) */ && partsOf(h).includes('105 › <b class="lp">105.0</b>') && !lts(partsOf(h)) && !odd(h), partsOf(h).slice(-400)); }
 
   // after the final, with Real's final box: the actual beside the projection
   { const g = { ...F.game, status: 'final', period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 108, homeTeamScore: 104 };
     const per = [F.periods[0], F.periods[1], F.periods[2], { label: '4th', awayTeamScore: 28, homeTeamScore: 26 }];
     const noBox = show(g, { livePeriods: per });
-    check('after the final without Real\'s final box read for this game (1.35): Real\'s last live box as the final numbers, said so — no longer the tab as before the game', /Final — actual \(projected\), from Real's last live box · its final box is read in a moment/.test(noBox) && partsOf(noBox) !== PRE_PARTS && !lts(noBox));
+    check('after the final without Real\'s final box read for this game (1.35): Real\'s last live box as the final numbers, said so — no longer the tab as before the game', /Final: actual \(projected\), from Real's last live box · its final box is read in a moment/.test(noBox) && partsOf(noBox) !== PRE_PARTS && !lts(noBox));
     const noLive = show(g, { livePeriods: per, liveBox: [], liveTeamBox: [] });
-    check('…and with no live box at all, the tab as before the game', partsOf(noLive) === PRE_PARTS && playersOf(noLive) === PRE_PLAYERS && !/Final — actual/.test(noLive));
+    check('…and with no live box at all, the tab as before the game', partsOf(noLive) === PRE_PARTS && playersOf(noLive) === PRE_PLAYERS && !/Final: actual/.test(noLive));
     const h = show(g, { livePeriods: per, finalBox: 'nba:77' });
-    check('after the final, with Real\'s final box: "Final — actual (projected)" on top, nothing runs', h.split('<div class="dim small msg">Final — actual (projected)</div>').length === 2 && !lts(h));
+    check('after the final, with Real\'s final box: "Final: actual (projected)" on top, nothing runs', h.split('<div class="dim small msg">Final: actual (projected)</div>').length === 2 && !lts(h));
     check('…the final score beside the reading\'s ("108 (110)"), each quarter what it came to', partsOf(h).includes('<td title="the reading: 110"><b>108</b> <span class="dim">(110)</span></td>') && partsOf(h).includes('<td title="the reading: 28"><b>28</b></td>'));
     check('…team numbers: the actual in bold, the projection beside it dimmed (threes 8 (12.4), both 17 (25.4))', h.includes('<td title="the reading: 12.4, likely 8–17"><b>8</b> <span class="dim">(12.4)</span></td>') && h.includes('<td title="the reading: 25.4"><b>17</b> <span class="dim">(25.4)</span></td>') && h.includes('<td class="dim" title="Real&#39;s final box doesn&#39;t count this">51</td>'));
     check('…players: the actual in bold, "projected X" in its title; the opened row in words', h.includes('<td title="projected 24, likely 16–32"><b>18</b></td>') && h.includes('<td title="projected 2.1/5.5"><b>2/4</b></td>') && /From Real's final box:<\/div><div class="pp"><span class="mk">PTS:<\/span><span>finished with 18 · projected 24<\/span>/.test(openedOf(h)) && !odd(h)); }
@@ -167,7 +168,7 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
     const per = [1, 2, 3, 4, 5].map(i => ({ label: String(i), awayTeamScore: i === 2 ? 2 : i === 4 ? 1 : 0, homeTeamScore: i === 3 ? 2 : 0 })).concat([{ label: '6', awayTeamScore: 0, homeTeamScore: null }, { label: 'H', awayTeamScore: 6, homeTeamScore: 4 }, { label: 'E', awayTeamScore: 0, homeTeamScore: 1 }]);
     Object.assign(S.cur, { sport: 'mlb', key: 'mlb:5', gameId: 5, watch: { id: 5, sport: 'mlb' }, game: g, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, liveTeamBox: [{ teamId: 1, statValues: sv({ 'h/ab': '6/22', k: 5 }) }, { teamId: 2, statValues: sv({ 'h/ab': '4/20', k: 7 }) }], liveBox: [], livePeriods: per, finalBox: undefined, boxAt: Date.now() });
     const h = n135(String(S.predHtml()));
-    check('baseball: the legend says how many innings are left (no clock to run), the first five shows what it came to (3–2, not the hits row), the inning being played is marked', /<div class="dim small msg">Live — now › on track for · ~\d(\.5)? innings left · <span class="g-a">green<\/span> above the reading, <span class="g-f">red<\/span> below<\/div>/ /* (1.70.10 c) */.test(h) && h.includes('<td title="the reading: 2.6"><b>3</b></td>') && h.includes('<td title="the reading: 2.2"><b>2</b></td>') && /<th>● I6<\/th>/.test(h), (h.match(/<div class="dim small msg">Live[^]*?<\/div>/) || [''])[0]);
+    check('baseball: the legend says how many innings are left (no clock to run), the first five shows what it came to (3–2, not the hits row), the inning being played is marked', /<div class="dim small msg">Live: now › on track for · ~\d(\.5)? innings left · <span class="g-a">green<\/span> above the reading, <span class="g-f">red<\/span> below<\/div>/ /* (1.70.10 c) */.test(h) && h.includes('<td title="the reading: 2.6"><b>3</b></td>') && h.includes('<td title="the reading: 2.2"><b>2</b></td>') && /<th>● I6<\/th>/.test(h), (h.match(/<div class="dim small msg">Live[^]*?<\/div>/) || [''])[0]);
     check('…team numbers as now › on track for (hits 6 › …), nothing running between reads, no NaN', /<td title="the reading: 8\.5">6 › <b class="lp">\d+\.\d<\/b><\/td>/.test(h) && !lts(h) && !odd(h)); }
 
   // one-on-one sports: unchanged
@@ -241,7 +242,7 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
   // ── 1.28 review fixes ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
   // an old box is never "now": the box an in-game reading was made from (or one read before the tab was left) can be an hour old
   { const old = show(F.game, { boxAt: Date.now() - 3600e3 }), p = partsOf(old);
-    check('review: a box an hour old — the legend says the box numbers wait for Real\'s next box', /<div class="dim small msg">Live — now › on track for · <span class="lt"[^]*?left<\/span> · the box numbers wait for Real's next box · <span class="g-a">green<\/span> above the reading, <span class="g-f">red<\/span> below<\/div>/ /* (1.70.10 c) */.test(old), (old.match(/<div class="dim small msg">Live[^]*?<\/div>/) || [''])[0]);
+    check('review: a box an hour old — the legend says the box numbers wait for Real\'s next box', /<div class="dim small msg">Live: now › on track for · <span class="lt"[^]*?left<\/span> · the box numbers wait for Real's next box · <span class="g-a">green<\/span> above the reading, <span class="g-f">red<\/span> below<\/div>/ /* (1.70.10 c) */.test(old), (old.match(/<div class="dim small msg">Live[^]*?<\/div>/) || [''])[0]);
     check('…team numbers and Both stay as read, dimmed, and say why (never 8 › 12.7 from that box)', old.includes('<td class="dim" title="waiting for Real&#39;s next box (the last one read is over two minutes old)">12.4</td>') && old.includes('<td class="dim">25.4</td>') && !/>(8|9|17) › <span class="lt"/.test(old), (old.match(/<td[^>]*>12\.4<\/td>|<td title="the reading: 12\.4[^]*?<\/td>/) || [''])[0]);
     check('…the parts played aren\'t read off its period rows (no bold "what it came to"); the part being played is marked, as read; the final runs from the game\'s own score', /<th>● Q3<\/th>/.test(p) && !/<b>(25|30|24)<\/b>/.test(p) && p.includes('<td>27</td><td>28</td><td>27</td>' + AS(28, '27.8') + '<td title="the reading: 110 — the parts may not add up to it exactly">80 › <span class="lt"'), p.slice(0, 600));
     check('…players\' numbers stay as read (no "has 18 now" from that box), no words from it in the opened row', !/has \d+ now/.test(old) && !/Live, from Real's box:/.test(old) && playersOf(old).includes('<td title="likely 16–32">24</td>') && !odd(old));

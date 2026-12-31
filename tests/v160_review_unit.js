@@ -1,3 +1,4 @@
+// (the visual review of 1.95.0, its 10: no long dash in the panel's own words: "Live: now", "Final: actual", a comma or a full stop elsewhere)
 // 1.60 — the review's findings, each a check that fails on the build before the fix (55c68df):
 //  1. a line's mark is read from the LINE (the draws it wins in), not from what it was said at — a moneyline said 80% read "about 19%" in
 //     the games the other side wins by 3+ (it loses in all of them), and a total said 88% leaned on nothing;
@@ -95,7 +96,7 @@ const RULE = { shift: 0, cap: true, ready: true };
     const st = strip(S.osStripHtml(r));
     check('5. the strip counts the rows listed as left out, and says where', O.cut === 2 && /2 more left out — listed under the picks$/.test(st), st);
     const lb = has('osOutHtml') ? strip(S.osOutHtml(false)) : '';
-    check('5. the Live board has the list too: the rows left out, with the reason', /One game script · more rows leaning on it than this sport's record supports — left out, still saved and graded/.test(lb) && (lb.match(/leans on the game not going one way/g) || []).length === 2 && S.osOutHtml(true) === '', lb.slice(0, 300));
+    check('5. the Live board has the list too: the rows left out, with the reason', /One game script · more rows leaning on it than this sport's record supports, left out, still saved and graded/.test(lb) && (lb.match(/leans on the game not going one way/g) || []).length === 2 && S.osOutHtml(true) === '', lb.slice(0, 300));
     check('5. …drawn under the board on both tabs', /lbHtml\(false, [^\n]*osOutHtml\(false\)/.test(SRC) && /lbHtml\(true, [^\n]*osOutHtml\(true\)/.test(SRC));
     // a prop left out is listed on Props — the strip says so
     const g2 = game(S, 'nba'), pp = g2.pred.player_props; pp.forEach(t => { t.os = ['lo', 20, 212.5, 0]; }); g2.pred.team_picks = [];

@@ -116,7 +116,8 @@ function hSaid(o, e, X) {
   if (!e.ins) return; const I = e.ins, z = r => { const m = r.exec(I); return m ? numOf(m[1]) : null; }, on = z(/\b[Oo]n path to ([\d.,]*\d)/), ex = z(/([\d.,]*\d) expected/), hs = z(/\bHas (?:allowed )?([\d.,]*\d)\b/) ?? z(/\b([\d.,]*\d) between them/), add = z(/([\d.,]*\d) more (?:from here|to come|expected)/); seen('H insight');
   for (const [v, t] of [[on, `On path to ${on}`], [ex, `${ex} expected`]]) if (v != null && !near(v, e.v, 0.06)) bad('H the insight and the strip', o, e.stat, `${w}: the strip says ${say(e)}, the insight "${t}"`, Math.abs(v - e.v));
   if (hs != null && e.has != null && e.kind === 'n' && !near(hs, e.has, 0.06)) bad('H the insight and the strip', o, e.stat, `${w}: the insight says "Has ${hs}", the page ${e.has}`, Math.abs(hs - e.has));
-  if (hs != null && add != null && !X.pre && /^(?:live|old)$/.test(e.k)) { const s = hs + add; seen('H from here'); if (Math.abs(s - e.v) > (add < 10 ? 0.16 : 0.61) + (Number.isInteger(add) && add ? 0.5 : 0)) bad('H "from here" against the strip', o, e.stat, `${w}: the strip says ${say(e)}, the insight under it "Has ${f1(hs)} … ${f1(add)} more": ${f1(s)}`, Math.abs(s - e.v)); }
+  const has = hs ?? (e.kind === 'n' && on != null ? e.has : null); // (1.96.0: what they have is said by the strip over the insight, no longer by both)
+  if (has != null && add != null && !X.pre && /^(?:live|old)$/.test(e.k)) { const s = has + add; seen('H from here'); if (Math.abs(s - e.v) > (add < 10 ? 0.16 : 0.61) + (Number.isInteger(add) && add ? 0.5 : 0)) bad('H "from here" against the strip', o, e.stat, `${w}: the strip says ${say(e)}, the insight under it, with ${f1(has)} there: "… ${f1(add)} more": ${f1(s)}`, Math.abs(s - e.v)); }
 }
 /** A side's own three ways of the same score and box, and the other side's page of it. */
 function sides(o, A, B, key) { // A, B: { for, against, game } → the tables of the away and the home side's pages

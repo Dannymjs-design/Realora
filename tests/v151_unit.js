@@ -1,3 +1,4 @@
+// (the visual review of 1.95.0, its 10: no long dash in the panel's own words: "Live: now", "Final: actual", a comma or a full stop elsewhere)
 // 1.51 — the quick items of the user's batch (the first 25 of 100) and the v1.49.0 report:
 //   §1 (item 5: "live projection numbers are really current pace/path and can swing ±15 in 20 minutes … don't label them projections")
 //      a live line's number says "on track for" — the cards, the tiles, the gauge's card, the Projections tab's live cells
@@ -34,7 +35,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
     // (1.65.0 (a): liveNumsHtml takes a second argument, a prop's minutes and fouls — tests/v165a_unit.js)
     // (1.79.0 (R): and a fourth, the card's "Needs vs. Normal" — tests/v1790r_unit.js)
     check('…the Spread / Total tiles\' small line is gone (1.63.5): liveNumsHtml draws the cards\' line only', /function liveNumsHtml\(n0(?:, pm = null)?(?:, warn = '')?(?:, nv = null)?\) \{/.test(SRC) && !/if \(tile\) return/.test(SRC));
-    check('…the gauge\'s card (Pace, the line as a whole, the dot) and the Projections tab\'s live legend and cells say it the same way', /\['On track for', `<b>\$\{esc\(vTxt\(proj\)\)\}<\/b>/.test(SRC) && /the dot: where it is on track to end/.test(SRC) && /Live — now › on track for/.test(SRC) && !/Live — now › projected/.test(SRC));
+    check('…the gauge\'s card (Pace, the line as a whole, the dot) and the Projections tab\'s live legend and cells say it the same way', /\['On track for', `<b>\$\{esc\(vTxt\(proj\)\)\}<\/b>/.test(SRC) && /the dot: where it is on track to end/.test(SRC) && /Live: now › on track for/.test(SRC) && !/Live: now › projected/.test(SRC));
   }
 
   // ============ 2. the likely range glides ============

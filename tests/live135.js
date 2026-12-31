@@ -1,3 +1,4 @@
+// (the visual review of 1.95.0, its 10: no long dash in the panel's own words: "Live: now", "Final: actual", a comma or a full stop elsewhere)
 // 1.35, in a browser — the live numbers. A Real-like page whose stand-in socket pushes game updates into Real's own live game store (as
 // tests/projlive.js), a saved pre-game reading of the game with a 2nd-quarter total pick (an Under, well under its line: the Live board keeps it) and the Projections tab's numbers, and a stand-in
 // Claude that never answers (a reading under way). With the panel open:
@@ -90,7 +91,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // ── the Projections tab: the legend's time left coloured ──
   await q(r => r.querySelector('[data-tab="players"]').click());
   await sleep(3000);
-  const leg = await q(r => { const m = [...r.querySelectorAll('.msg')].find(x => /Live — now › on track for/.test(x.textContent)); const lc = m && m.querySelector('.lc'); return m ? { txt: m.textContent, cls: lc ? [...lc.classList].join(' ') : null, o: m.querySelector('.lt')?.dataset.o } : null; });
+  const leg = await q(r => { const m = [...r.querySelectorAll('.msg')].find(x => /Live: now › on track for/.test(x.textContent)); const lc = m && m.querySelector('.lc'); return m ? { txt: m.textContent, cls: lc ? [...lc.classList].join(' ') : null, o: m.querySelector('.lt')?.dataset.o } : null; });
   check('the Projections tab: the legend\'s time left coloured by the game\'s share still to play (~27 of 48 minutes — green)', !!leg && /\bg-a\b/.test(leg.cls || '') && leg.o === '2880', leg);
 
   await q(r => r.querySelector('[data-tab="team"]').click());
@@ -124,12 +125,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const tFin = Date.now();
   await pg.evaluate(() => window.__push({ status: 'closed', isClosed: true, periodName: 'Final' }));
   await sleep(700);
-  const f1 = await q(r => { const m = [...r.querySelectorAll('.msg')].find(x => /Final — actual/.test(x.textContent)); return { legend: m ? m.textContent : null, lts: r.querySelectorAll('.lt').length, siakam: [...r.querySelectorAll('td')].find(td => /^projected 24/.test(td.title || ''))?.textContent }; });
+  const f1 = await q(r => { const m = [...r.querySelectorAll('.msg')].find(x => /Final: actual/.test(x.textContent)); return { legend: m ? m.textContent : null, lts: r.querySelectorAll('.lt').length, siakam: [...r.querySelectorAll('td')].find(td => /^projected 24/.test(td.title || ''))?.textContent }; });
   check('the final: at once the tab shows Real\'s last live box as the final numbers, said so — never the reading\'s own numbers again, nothing running', /from Real's last live box · its final box is read in a moment/.test(f1.legend || '') && f1.lts === 0 && f1.siakam === '27', f1);
   await sleep(7000);
-  const f2 = await q(r => { const m = [...r.querySelectorAll('.msg')].find(x => /Final — actual/.test(x.textContent)); return m ? m.textContent : null; });
+  const f2 = await q(r => { const m = [...r.querySelectorAll('.msg')].find(x => /Final: actual/.test(x.textContent)); return m ? m.textContent : null; });
   const after = reads.filter(x => x.at > tFin).map(x => [x.path, x.at - tFin]);
-  check('…and within a few seconds Real\'s final box (the live check\'s wrap-up, brought forward): "Final — actual (projected)"', /^Final — actual \(projected\)$/.test((f2 || '').trim()) && after.some(([p, dt]) => /\/stats$/.test(p) && dt < 7000) && after.some(([p, dt]) => /\/light$/.test(p) && dt < 6000), { f2, after });
+  check('…and within a few seconds Real\'s final box (the live check\'s wrap-up, brought forward): "Final: actual (projected)"', /^Final: actual \(projected\)$/.test((f2 || '').trim()) && after.some(([p, dt]) => /\/stats$/.test(p) && dt < 7000) && after.some(([p, dt]) => /\/light$/.test(p) && dt < 6000), { f2, after });
 
   check('nothing in the panel says NaN / undefined', !(await q(r => /\bNaN\b|\bundefined\b|null%/.test(r.textContent))));
   console.log('Real methods', JSON.stringify([...methods]));

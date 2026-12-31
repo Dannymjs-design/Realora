@@ -1,3 +1,4 @@
+// (the visual review of 1.95.0, its 10: no long dash in the panel's own words: "Live: now", "Final: actual", a comma or a full stop elsewhere)
 // 1.35 — the live numbers (the user's list after 1.33: "for projections page make sure the live projection actually ends on the number when the
 // game ends … i saw live projections still showing wrong projections even after the game had 2 seconds left or was finished" (13); "for live
 // projections and time left , have that color coded" (15); "for the likely numbers have that live but dont make the range get wide all of a
@@ -145,10 +146,10 @@ const bandOfHtml = h => (String(h).match(/<span class="lbv">([^<]*)<\/span>/) ||
       liveTeamBox: [{ teamId: 1, statValues: sv({ reb: 41, pts: 108 }) }, { teamId: 2, statValues: sv({ reb: 47, pts: 113 }) }], liveBox: [pl(1, 'Pascal', 'Siakam', { pts: 27, reb: 6 })], liveInjuries: null, finalBox: null, boxAt: Date.now() - 20e3 });
     S.view.tab = 'players';
     const h = String(S.predHtml());
-    check('after the final, before Real\'s final box is read: the tab shows the last live box as the final numbers (the score 108 beside the reading\'s 110, Siakam\'s 27 with his 24 in its title), said so — not the reading\'s numbers again', /Final — actual \(projected\), from Real's last live box · its final box is read in a moment/.test(h) && /<b>108<\/b> <span class="dim">\(110\)<\/span>/.test(h) && /<td title="projected 24[^"]*"><b>27<\/b><\/td>/.test(h), txtOf(h).slice(0, 400));
+    check('after the final, before Real\'s final box is read: the tab shows the last live box as the final numbers (the score 108 beside the reading\'s 110, Siakam\'s 27 with his 24 in its title), said so — not the reading\'s numbers again', /Final: actual \(projected\), from Real's last live box · its final box is read in a moment/.test(h) && /<b>108<\/b> <span class="dim">\(110\)<\/span>/.test(h) && /<td title="projected 24[^"]*"><b>27<\/b><\/td>/.test(h), txtOf(h).slice(0, 400));
     check('…nothing ticks after the final', !/class="lt"/.test(h));
     S.cur.finalBox = 'nba:77'; const h2 = String(S.predHtml());
-    check('…once Real\'s final box is in: "Final — actual (projected)"', /Final — actual \(projected\)<\/div>/.test(h2) && !/from Real's last live box/.test(h2));
+    check('…once Real\'s final box is in: "Final: actual (projected)"', /Final: actual \(projected\)<\/div>/.test(h2) && !/from Real's last live box/.test(h2));
     // the last seconds: the projection of the part being played runs down to what the box has
     Object.assign(S.cur, { game: Gm(105, 110, 4, 0, 2), finalBox: null, livePeriods: per.map((x, i) => (i === 3 ? { ...x, awayTeamScore: 25, homeTeamScore: 32 } : x)), boxAt: Date.now() });
     const h3 = String(S.predHtml()), lt = [...h3.matchAll(/<span class="lt" data-s="([^"]+)" data-h="([^"]+)" data-m="([^"]+)"/g)].map(m => ({ s: +m[1], h: +m[2], m: +m[3] }));
