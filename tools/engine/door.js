@@ -9,6 +9,7 @@
 //   const { engine } = require('./door');                       (load(scriptPath, { feed, tz }) is the same)
 //   const E = await engine({ file: '/path/to/real-predictor.user.js', leagues: ['nba'], feed });
 //   E.version · E.sha · E.look(league) · E.info() · E.night(league) · E.ask([…]) · E.history(league, who, stat, line, 30)
+//   E.reading({ league, gameId, at, players }) · E.status(league, gameId, who) · E.about(league, gameId) · E.final(league, gameId, asks)
 // The door has no timer of its own: whoever holds it calls look(league) (every 5 s while a game is near or on, else every minute).
 //
 // feed(path) → Promise<{ st: 200 | 404 | 503, body }>: one of Real's own paths, answered in Real's shapes (tools/engine/feed_bdl.js makes one
@@ -23,7 +24,9 @@ const fs = require('fs'), crypto = require('crypto');
 
 /** Every name of the script this door loads. tests/v303_engine_door_unit.js holds each against the script: a rename fails there. */
 const NAMES = ['HM', 'view', 'wrappedFetch', 'hmPump', 'hmOpen', 'hmReset', 'sxBlank', 'hmGames', 'hmNow', 'hmGame', 'hmSel', 'hmSide', 'hmB', 'hmLiveBox', 'hmLiveLand', 'hmHear', 'hmListPath', 'hmDay',
-  'sxEst', 'sxPathLog', 'sxLogParse', 'sxValP', 'sxPut', 'sxRmOf', 'sxStatBy'];
+  'sxEst', 'sxPathLog', 'sxLogParse', 'sxValP', 'sxPut', 'sxRmOf', 'sxStatBy', 'pnLab', 'hmValsA'];
+/** Loaded only where the script has them (the door runs on a script from before them too). plSt: "Is he playing?", one answer for every sport. */
+const MAYBE = ['plSt'];
 const RJ = (status, body) => ({ status, ok: status >= 200 && status < 300, headers: { get: k => (k === 'content-type' ? 'application/json' : null) }, json: async () => body || {} });
 const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const num = x => typeof x === 'number' && Number.isFinite(x);
@@ -37,7 +40,8 @@ function boot(src, names, fetch) {
   const later = (f, ms, ...x) => { const t = setTimeout(f, ms, ...x); if (t && t.unref) t.unref(); return t; };
   const gm = o => { later(() => { try { if (o && o.onerror) o.onerror({ status: 0, error: 'no network in the door' }); } catch { /* nobody waits */ } }, 0); return { abort() {} }; };
   const fn = new Function('unsafeWindow', 'window', 'document', 'location', 'navigator', 'GM_getValue', 'GM_setValue', 'GM_listValues', 'GM_deleteValue', 'GM_setClipboard', 'GM_xmlhttpRequest', 'GM_info', 'setInterval', 'setTimeout', code);
-  return fn(win, win, doc, { pathname: '/' }, { userAgent: 'node', clipboard: {} }, k => copy(store.get(k)), (k, v) => { store.set(k, copy(v)); }, () => [...store.keys()], k => { store.delete(k); }, () => {}, gm, { script: { version: 'door' } }, () => 0, later);
+  const S = fn(win, win, doc, { pathname: '/' }, { userAgent: 'node', clipboard: {} }, k => copy(store.get(k)), (k, v) => { store.set(k, copy(v)); }, () => [...store.keys()], k => { store.delete(k); }, () => {}, gm, { script: { version: 'door' } }, () => 0, later);
+  return [S, store];
 }
 
 /** A clock that starts at `at` and runs on from there (the fixture's). */
@@ -51,10 +55,10 @@ async function engine(o = {}) {
   if (num(o.at)) clockAt(o.at);
   const src = fs.readFileSync(o.file, 'utf8'), version = (/@version\s+(\S+)/.exec(src) || [])[1] || '', sha = crypto.createHash('sha256').update(src).digest('hex');
   const leagues = (o.leagues || ['nba']).slice(), liveMs = o.liveMs || 5000, inLg = p => leagues.some(s => new RegExp(`/${s}(?:/|\\?|$)`).test(p));
-  const st = { asked: 0, refused: 0, listAt: {}, boxAt: {}, soft: 0, err: '' };
+  const st = { asked: 0, refused: 0, listAt: {}, boxAt: {}, soft: 0, err: '', fd: new Map() };
   /** Real's path → the feed's answer. /odds/ never; another league's: not here. "Not here yet" (503) is remembered, so the next look asks again. */
   const feed = async p => { if (/\/odds\b/i.test(p)) { st.refused++; return { st: 404, body: null }; } if (!inLg(p)) return { st: 404, body: null }; st.asked++; let r = null; try { r = await o.feed(p); } catch (e) { st.err = String((e && e.message) || e).slice(0, 120); r = { st: 503 }; } if (r && r.st === 200 && r.body) return r; if (!r || r.st !== 404) st.soft++; return { st: 404, body: null }; };
-  const S = boot(src, NAMES, async url => { url = String(url); if (/livefeed/.test(url)) return RJ(200, {}); const p = url.replace(/^https:\/\/(?:mobile)?web\.realapp\.com/, ''), r = await feed(p), m = /^\/home\/(\w+)\/day\/next/.exec(p); if (r.st === 200 && m) st.listAt[m[1]] = Date.now(); return RJ(r.st, r.body); });
+  const has = n => new RegExp(`(?:function\\*? |const |let )${n}\\b`).test(src), [S, store] = boot(src, [...NAMES, ...MAYBE.filter(has)], async url => { url = String(url); if (/livefeed/.test(url)) return RJ(200, {}); const p = url.replace(/^https:\/\/(?:mobile)?web\.realapp\.com/, ''), r = await feed(p), m = /^\/home\/(\w+)\/day\/next/.exec(p); if (r.st === 200 && m) st.listAt[m[1]] = Date.now(); return RJ(r.st, r.body); });
   // The script reads only when it thinks its tab is signed in, in front and on its main screen: so it is told. Nothing of Real's is held: the "sign-in" is a word.
   await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'door' } });
   S.view.open = true; S.view.sx = { ...S.sxBlank(), back: { tab: 'team' } }; S.hmReset(S.view.sx.back);
@@ -66,10 +70,10 @@ async function engine(o = {}) {
   async function pump(max) { const t = Date.now(); for (let q = 0; Date.now() - t < max;) { S.hmPump(); if (!S.HM.fly.size) { if (++q > 12) break; } else q = 0; await wait(20); } }
   /** A game that is on: its box; where the feed's answer carries the game itself (`game`), its period, clock and score too. */
   async function live(sp) {
-    for (const g of games(sp)) { if (g.st === 2 || g.st === 3 || !(g.t > 0) || Date.now() < g.t - 60000 || Date.now() - g.t > 8 * 3600e3) continue; const k = `${sp}|${g.id}`; if (Date.now() - (st.boxAt[k] || 0) < liveMs - 500) continue; st.boxAt[k] = Date.now();
+    for (const g of games(sp)) { const X = S.HM.X.get(g.id), fin = g.st === 2 && !(X && X.f) && Date.now() - g.t < 30 * 3600e3, k = `${sp}|${g.id}${fin ? '|f' : ''}`; /* (a game that is over: its last box once, for what its numbers came to) */ if (g.st === 3 || !(g.t > 0) || Date.now() < g.t - 60000 || (g.st === 2 ? !fin : Date.now() - g.t > 8 * 3600e3)) continue; if (Date.now() - (st.boxAt[k] || 0) < (fin ? 30000 : liveMs - 500)) continue; st.boxAt[k] = Date.now();
       const r = await feed(`/games/${g.id}/sport/${sp}/stats`); if (r.st !== 200) continue; const b = r.body;
       if (b.game) { const y = S.hmGame(b.game, sp); if (y && y.id === g.id) for (const L of S.HM.L.values()) { const i = L && Array.isArray(L.g) ? L.g.findIndex(x => x.id === g.id && x.sp === sp) : -1; if (i >= 0) { L.g[i] = { ...L.g[i], st: y.st, per: y.per, pn: y.pn, mi: y.mi, se: y.se, a: { ...L.g[i].a, sc: y.a.sc }, h: { ...L.g[i].h, sc: y.h.sc } }; S.HM.lv++; } } }
-      const gg = gameOf(sp, g.id); if (gg && gg.st >= 1) { try { S.hmLiveLand(gg, b); } catch (e) { st.err = String(e && e.message).slice(0, 120); } } }
+      if (b.feed) st.fd.set(k, b.feed); const gg = gameOf(sp, g.id); if (gg && gg.st >= 1) { try { S.hmLiveLand(gg, b); } catch (e) { st.err = String(e && e.message).slice(0, 120); } } }
   }
   /** One look of a league: what was "not here yet" is asked again, tonight's list where a game is near or on, the queue, the boxes. */
   const looking = new Map(); function look(sp) { if (!leagues.includes(sp)) return Promise.resolve(); if (looking.has(sp)) return looking.get(sp); const p = look0(sp).catch(e => { st.err = String(e && e.message).slice(0, 120); }).then(() => { looking.delete(sp); }); looking.set(sp, p); return p; }
@@ -101,8 +105,43 @@ async function engine(o = {}) {
       by: z.by === 'model' ? 'model' : z.by === 'reading' ? 'reading' : 'est', ...(z.over ? { why: 'over' } : {}), ...(z.past ? { past: true } : {}), asOf: asOf(sp, g) };
   }
 
+  /** A paid reading's player projections, handed in (Edge has them from the panel: the bridge's `players`): kept as the script keeps a saved reading, so the script itself takes them as it takes a saved reading's (sxNbRaw's order of sources: before the start the reading's number, in play what he has and the reading's share still to come). No formula here.
+   *  players: [[full name, 'a' | 'h', { stat key: number }], …]; none: the reading is taken away. Whole-game numbers of one column alone (a sum is made of its parts by the script). → how many players were kept. */
+  function reading({ league: sp, gameId, at, players }) {
+    if (!leagues.includes(sp) || gameId == null) return 0; const key = `pred:${sp}:${gameId}`, ix = copy(store.get('gamesIdx')) || { v: 1, g: {} }, k = `${sp}:${gameId}`; if (!ix.g) ix.g = {};
+    const P = []; for (const x of Array.isArray(players) ? players.slice(0, 60) : []) { const name = x && String(x[0] || '').trim(), st = {}; if (!name || !x[2] || typeof x[2] !== 'object') continue; for (const [sk, v] of Object.entries(x[2])) { if (!num(v) || v < 0) continue; let col = null; try { const Sx = S.sxStatBy(sp, 'p', null, sk, ''); col = Sx && Sx.key === sk && Sx.kind === 'n' ? S.pnLab(Sx.label) : null; } catch { col = null; } if (col && !/[#/]/.test(col)) st[col] = v; } if (Object.keys(st).length) P.push({ player: name, stats: st }); }
+    if (!P.length) { store.delete(key); delete ix.g[k]; store.set('gamesIdx', ix); S.HM.mv++; return 0; }
+    const t = num(at) && at > 0 ? at : Date.now(); store.set(key, { at: t, sport: sp, kind: 'pre', v: 'door', pred: { player_projections: P, player_props: [] } }); ix.g[k] = { ...(ix.g[k] || {}), at: t }; store.set('gamesIdx', ix); S.HM.mv++; return P.length;
+  }
+  /** Is he playing? The script's own one answer (plSt), where the script has it → the seams' Status; a script from before it: null. */
+  function status(sp, gameId, who) {
+    if (!S.plSt || !leagues.includes(sp) || !who || who.kind !== 'player') return null; const g = gameOf(sp, gameId), id = String(who.id), sel = S.hmSel(sp, id); if (!g) return null;
+    let s = null; try { s = S.plSt(sp, id, sel.n || '', { id: g.id, status: g.st === 1 ? 'inprogress' : g.st === 2 ? 'final' : 'scheduled', dateTime: new Date(g.t).toISOString(), awayTeamId: g.a.id, homeTeamId: g.h.id }); } catch { s = null; }
+    const k = s && /^(?:wait|in|bench|left|out)$/.test(s.k) ? s.k : 'unknown'; return { league: sp, gameId: String(gameId), who, state: k, since: (s && +s.at) || 0, sure: !!s && (!s.chat || !!s.ok), from: !s ? '' : s.chat ? 'chat' : g.st === 1 ? 'box' : 'notes', words: (s && s.w) || '' };
+  }
+
+  /** A game's men and what is known of it: whether who began is known for both sides (in play: in the box held; before: in each side's newest evening held), whether who is on the floor is, and of every man the store or the box knows, the script's own "is he playing" (plSt; a script from before it: unknown). */
+  function about(sp, gameId) {
+    if (!leagues.includes(sp)) return null; const g = gameOf(sp, gameId); if (!g) return null; const X = S.hmLiveBox(g), B = (() => { try { return S.hmB(sp); } catch { return null; } })(), ids = new Set(), sides = [g.a.id, g.h.id];
+    if (B) for (const [pid] of B.P) { let t = ''; try { t = S.hmSide(sp, pid) || ''; } catch { t = ''; } if (sides.includes(t)) ids.add(String(pid)); } if (X) for (const pid of X.m.keys()) ids.add(String(pid));
+    const bySide = k => sides.every(t => { const L = X ? [...X.m.values()].filter(x => x.tid === t) : []; return L.length >= 5 && L.some(x => x[k] !== undefined); }), five = t => { const G = B && B.byT.get(t), n = G && G[0] ? [...G[0].p.values()].filter(y => y[0] === t && y[1]).length : 0; return n === 5; };
+    const men = [...ids].map(id => { const x = status(sp, gameId, { kind: 'player', id }); return x ? { id, state: x.state, sure: x.sure, since: x.since, words: x.words, from: x.from } : { id, state: 'unknown', sure: false, since: 0, words: '', from: '' }; });
+    return { starters: g.st === 1 && X ? bySide('s5') : sides.every(five), floor: g.st === 1 && !!X && bySide('fl'), men };
+  }
+  /** What the number of each ask came to, once its game is over: from its last box while it is on a list; a game of the days before from the evenings held (a whole game's count of a player, the sides' score). Open: not over, or not known here. */
+  function final(sp, gameId, asks) {
+    const A = Array.isArray(asks) ? asks : [], open = () => ({ state: 'open' }); if (!leagues.includes(sp)) return A.map(open); const g = gameOf(sp, gameId), id = String(gameId);
+    const side = (a, hid, aid, hs, as) => { const h = String(hid) === String(a.who.id), aw = String(aid) === String(a.who.id); if ((!h && !aw) || !num(hs) || !num(as)) return open(); const us = h ? hs : as, th = h ? as : hs, n = a.stat === 'tot' ? us + th : a.stat === 'mar' ? us - th : /^(?:pts|g|r)$/.test(a.stat) && (a.lens || 'for') !== 'game' ? (a.lens === 'against' ? th : us) : null; return n == null ? open() : { state: 'final', n }; };
+    const whole = a => !!a && !!a.who && (a.part || 'full') === 'full' && !a.min; // (a part of a finished game: not said here)
+    if (g) { if (g.st === 3) return A.map(() => ({ state: 'void', why: 'off' })); const X = S.HM.X.get(g.id); if (g.st !== 2 || !X || !X.f) return A.map(open);
+      return A.map(a => { try { if (!whole(a)) return open(); if (a.who.kind === 'side') return side(a, g.h.id, g.a.id, g.h.sc, g.a.sc); const pid = String(a.who.id), x = X.m.get(pid); if (!x) return { state: 'void', why: 'didnt-play' }; const Sx = S.sxStatBy(sp, 'p', null, a.stat, S.hmSel(sp, pid).pos || ''); if (!Sx || Sx.key !== a.stat) return open(); const v = S.sxValP(Sx, sp, x); return num(v) ? { state: 'final', n: v } : open(); } catch { return open(); } }); }
+    let G = null; try { const B = S.hmB(sp); G = B.G.get(id) || B.G.get(+id) || null; } catch { G = null; } if (!G) return A.map(open);
+    return A.map(a => { try { if (!whole(a)) return open(); if (a.who.kind === 'side') return side(a, G.hid, G.aid, G.hs, G.as);
+      const pid = String(a.who.id); if (![...G.p.keys()].some(k => String(k) === pid)) return { state: 'void', why: 'didnt-play' }; const x = S.hmValsA(sp, pid, a.stat).find(y => y.g === G || String(y.g.gid) === id); return x && num(x.v) ? { state: 'final', n: x.v } : open(); } catch { return open(); } });
+  }
+
   return {
-    version, sha, look,
+    version, sha, look, reading, status, about, final,
     info() { const L = {}; for (const sp of leagues) { let b = null; for (const g of games(sp)) { const X = S.hmLiveBox(g); if (X && X.at > (b || 0)) b = X.at; } L[sp] = { through: through(sp), games: held(sp), boxAt: b }; } return L; },
     night(league) {
       if (!leagues.includes(league)) return []; let P = null; try { P = S.hmB(league).P; } catch { P = new Map(); }

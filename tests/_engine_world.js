@@ -13,7 +13,7 @@ const ET = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year
 function world(o = {}) {
   const at = o.at || Date.parse('2027-01-15T01:40:00Z'), T = ET.format(at), n = o.sides || 6, days = o.days || 20;
   const L = Array.from({ length: n }, (_, i) => ({ id: 41 + i, key: KEYS[i], name: NAMES[i], conf: i % 2 ? 'West' : 'East', players: MINS.map((m, j) => ({ id: 7000 + i * 20 + j, first: FIRST[(i * 3 + j) % 10], last: LAST[(i * 5 + j * 3) % 16] + (j > 5 ? 'son' : ''), pos: POS[j], m, j, jersey: 2 + j * 3, r: hash(`r${i}|${j}`), a: hash(`a${i}|${j}`), b: hash(`b${i}|${j}`) })) })), G = [];
-  let id = 990100; const day = (d, k, st) => { for (let i = 0; i < n / 2; i++) { const a = L[(i + k) % n], h = L[(n - 1 - i + k * 2) % n]; if (a === h || G.some(g => g.day === d && [g.a, g.h].some(t => t === a || t === h))) continue; G.push({ id: ++id, day: d, t: Date.parse(`${add(d, 1)}T00:10:00Z`) + i * 3600e3, a, h, st }); } };
+  let id = 990100; const day = (d, k, st) => { for (let i = 0; i < n / 2; i++) { const a = L[(i + k) % n], h = L[(n - 1 - i + k * 2) % n]; if (a === h || G.some(g => g.day === d && [g.a, g.h].some(t => t === a || t === h))) continue; G.push({ id: ++id, day: d, t: Date.parse(`${add(d, 1)}T00:10:00Z`) + i * 2 * 3600e3, a, h, st }); } };
   for (let k = days; k >= 1; k--) day(add(T, -k), k, 'final'); day(T, 0, 'pre'); day(add(T, 1), 1, 'pre'); day(add(T, 2), 2, 'pre');
   const tonight = G.filter(g => g.day === T); if (tonight[0]) tonight[0].st = 'live'; // (the first of tonight is on: 3rd quarter, 6:40)
   /** A player's line of a game; `part`: how much of the game is played (a game in play). */
