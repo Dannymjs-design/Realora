@@ -47,5 +47,19 @@ const fixture = () => {
     await T('1h a card\'s live line says it too, beside the likely range', () => { show(F.game); const t = { player: 'Pascal Siakam', team: 'IND', market: 'Points', pick: 'over', line: 20.5, projection: 24, confidence: 70 }, h = S.trackHtml(t, true, F.rec); return [/<span class="dim"> · before 24<\/span>/.test(h), txt(h)]; });
   }
 
+  /* ---- 2, 3, 4: the main screen's biggest card, the order inside a game, and the side a row opens on (a made-up NBA night) */
+  {
+    const { World, run, clock } = require('./_hm_world'), C = clock(Date.parse('2026-12-23T21:00:00Z')), NM = ['hmBoard', 'hmTook', 'hmHero', 'hmPickRows', 'hmPj', 'hmRowGo', 'view'];
+    const W = World({ sports: { nba: { games: 8, sides: 16, per: 6, days: 40, lined: 7, tweak: ({ g, s, p, W: w }) => {
+      const i = w.sp.nba.L.indexOf(s), k = g.k; if (g.st !== 'final') return null;
+      if (i === 0 && p.j === 0 && k <= 11) return { out: true }; if (i === 0 && p.j === 1) return { m: k <= 11 ? 36 : 28, set: { reb: k <= 11 ? 12 + (k % 3) : 6 + (k % 3) } };
+      if (i === 6 && p.j === 0 && k <= 11) return { out: true }; if (i === 6 && p.j === 9) return k <= 11 ? { m: 18, set: { pts: 9, reb: 0, ast: 0 } } : { m: 4, set: { pts: 0, reb: 0, ast: 0 } }; // (the end of the bench: nothing in 4 minutes, then nine a night)
+      if (i === 8 && p.j === 1) return k <= 6 ? { m: 47 } : { out: true };
+      return null; }, notes: [{ pid: 1000001, st: 'Out', body: 'Knee' }, { pid: 1000601, st: 'Out', body: 'Knee' }] } } });
+    const S = await run(W, NM, { clock: C, settings: {}, opts: { file: FILE }, file: FILE }); S.show(); await S.rest(); const N = S.hmNight(Date.now(), true), h = N.hero, sid = i => String(W.sp.nba.L[i].id);
+    await T('2a the biggest card never tells of somebody whose usual number is 0.0, nor of the end of the bench: the next side\'s own story takes it', () => [h.kind === 'out' && +h.t.usual.toFixed(1) > 0 && h.s.id === sid(0), [h.kind, h.s && h.s.id, h.t && [h.t.pid, h.t.k, h.t.usual, h.t.now]]]);
+    await T('2b …while the combo still leaves alone the side it always left alone: no leg moves with the card', () => [h.cs && h.cs.s.id === sid(6), h.cs && h.cs.s && h.cs.s.id]);
+  }
+
   done();
 })();
