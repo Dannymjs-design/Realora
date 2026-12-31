@@ -31,7 +31,7 @@ T('c6. the first head balanced, the phone\'s other heads wrap', () => [/text-wra
 
 // c2 / c7 — what a player has now, reachable by a tap: the opened row in the tables' own form, with the reading's number and range;
 // before the game the reading's numbers and ranges; the phone's foot says tap, the desktop's hover
-T('c2a. the opened row in play: "PTS 20 › 29.5 · read 26.4, likely 13–42" — now › on track for, the reading and its range', () => { const s = SRC; return [/`\$\{esc\(v\.nowTxt\)\} › \$\{projNumHtml\(v\.have/.test(s) && /\$\{rdTxt\(st\[c\]\)\}/.test(s) && /Live, from Real\\'s box — now › on track for:/.test(s), '']; });
+T('c2a. the opened row in play: "PTS 20 › 29.5 · read 26.4, likely 13–42" — now › on track for, the reading and its range', () => { const s = SRC; return [/`\$\{esc\(v\.nowTxt\)\}(?:\$\{pvTxt\(v\.pv\)\})? › \$\{projNumHtml\(v\.have/.test(s) /* (1.96.0: what a play has more, beside it) */ && /\$\{rdTxt\(st\[c\]\)\}/.test(s) && /Live, from Real\\'s box — now › on track for:/.test(s), '']; });
 T('c2b. the cells keep the projection alone, "has N now" in their title (1.28)', () => [/<td title="has \$\{esc\(v\.nowTxt\)\} now/.test(SRC), '']);
 T('c7a. before the game the opened row gives the reading\'s numbers and their likely range', () => [/The reading's numbers and their likely range:/.test(SRC), '']);
 T('c7b. the foot: on a phone "tap … what he has now and each number\'s likely range", on the desktop "hover"', () => [/what he has now and each number\\'s likely range/.test(SRC) && /' · hover a number for its likely range'/.test(SRC), '']);
