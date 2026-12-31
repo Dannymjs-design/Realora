@@ -81,7 +81,7 @@ const T = 60;
     check('…on Props, "chat+": Tatum\'s Over (talked up) only — never Luka\'s (talked down)', /Jayson Tatum/.test(hp) && !/Luka Doncic Assists/.test(hp.replace(/What the chat[^]*$/, '')), hp.slice(0, 500));
     X.view.find = 'chat-';
     const hn = strip(X.predHtml());
-    check('…"chat-": Luka\'s Over (talked down) and Tatum\'s Unders (talked up) — never Tatum\'s Overs', /Luka Doncic Assists Over/.test(hn) && !/Jayson Tatum [^%]*Over \d/.test(hn.replace(/Main risk[^]*?(?=Jayson|Luka|$)/g, '')), hn.slice(0, 700));
+    check('…"chat-": Luka\'s Over (talked down) and Tatum\'s Unders (talked up) — never Tatum\'s Overs', /Luka Doncic (?:in the game )?Assists Over/.test(hn) /* (1.96.0: where he is, beside his name) */ && !/Jayson Tatum [^%]*Over \d/.test(hn.replace(/Main risk[^]*?(?=Jayson|Luka|$)/g, '')), hn.slice(0, 700));
     X.view.find = '';
     const chips = X.findChipsHtml();
     check('…its chips on Props: "Chat for" and "Chat against" (only those the rows have), data-q "chat+" / "chat-"', /data-q="chat\+" data-g="chat"[^>]*>Chat for</.test(chips) && /data-q="chat-" data-g="chat"[^>]*>Chat against</.test(chips) && !/Chat mixed/.test(chips), chips.match(/<button[^>]*data-g="chat"[^>]*>[^<]*/g));

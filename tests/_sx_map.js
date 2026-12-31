@@ -605,11 +605,11 @@ nfl t NO | Moneyline | NO +3.5 | NO mar@3.5 o np
 nhl t VGK | Moneyline | VGK +1.5 | VGK mar@1.5 o np
 mlb t NYY | Moneyline | NYY -1.5 | NYY mar@-1.5 o np
 soccer t ARS | Match Result | ARS | ARS win@0.5 o
-soccer t ARS | Match Result | ARS or Draw | miss
-soccer t ARS | Match Result | 1X | miss
-soccer t ARS | Match Result | X | miss
-soccer t ARS | Match Result | X2 | miss
-soccer t ARS | Match Result | Draw | miss
+soccer t ARS | Match Result | ARS or Draw | dc@0.5 o np
+soccer t ARS | Match Result | 1X | ARS win@0.5 u np
+soccer t ARS | Match Result | X | drw@0.5 o np
+soccer t ARS | Match Result | X2 | dc@0.5 o np
+soccer t ARS | Match Result | Draw | drw@0.5 o np
 soccer t ARS | Match Result | Not ARS | ARS win@0.5 u
 soccer t ARS | Match Result | ARS won't win | ARS win@0.5 u
 soccer t ARS | Match Result | ARS +0.5 | ARS mar@0.5 o np
@@ -617,7 +617,7 @@ soccer t ARS | Match Result | ARS -1 | ARS mar@-1 o np
 soccer t ARS | Match Result | ARS draw no bet | ARS mar@0 o np
 soccer t ARS | Draw No Bet | ARS | ARS mar@0 o
 soccer t ARS | Draw No Bet | ARS +0.5 | ARS mar@0.5 o
-soccer t ARS | Double Chance | ARS or Draw | miss
+soccer t ARS | Double Chance | ARS or Draw | dc@0.5 o np
 ufc t PER | Moneyline | PER | PER win@0.5 o
 ufc t PER | Moneyline | Not PER | PER win@0.5 u
 ufc t PER | Moneyline | PER by KO/TKO | PER ko@0.5 o
@@ -672,8 +672,8 @@ nba t BOS | Favorite to Win | BOS | miss
 nba t BOS | Underdog to Win | BOS | miss
 nhl t VGK | Shutout Win | VGK | miss
 soccer t ARS | Clean Sheet Win | ARS | miss
-mlb t NYY | F3 Moneyline | NYY | miss
-mlb t NYY | F7 Moneyline | NYY | miss
+mlb t NYY | F3 Moneyline | NYY | NYY win f3@0.5 o
+mlb t NYY | F7 Moneyline | NYY | NYY win f7@0.5 o
 mlb t NYY | F5 Moneyline | NYY | NYY win f5@0.5 o
 nhl t VGK | 1P Moneyline | VGK | VGK win p1@0.5 o
 nhl t VGK | Regular Time Moneyline | VGK | VGK wrg@0.5 o
@@ -724,7 +724,7 @@ nfl p WR | Touchdown Catches | Over 0.5 | retd@0.5 o
 nfl p WR | To Catch a TD | Yes | retd@0.5 o
 nfl p RB | Scrimmage TDs | Over 0.5 | rrtd@0.5 o
 nfl t NO | Passing Touchdowns | Over 1.5 | miss
-nfl t NO | Rushing Touchdowns | Over 1.5 | miss
+nfl t NO | Rushing Touchdowns | Over 1.5 | NO rutd@1.5 o
 # 9 threes
 nba p G | 3 Pointers | Over 2.5 | 3pm@2.5 o
 nba p G | 3 Pointers Made | Under 2.5 | 3pm@2.5 u
@@ -734,7 +734,7 @@ nfl p WR | Total Receptions | Over 5.5 | rec@5.5 o
 nfl p QB | Total Completions | Over 21.5 | cmp@21.5 o
 nfl p QB | Total Pass Yds | Over 250.5 | pyds@250.5 o
 nfl p RB | Total Rushing Yds | Over 60.5 | ruyds@60.5 o
-nfl t NO | Total Receptions | Over 20.5 | miss
+nfl t NO | Total Receptions | Over 20.5 | NO rec@20.5 o
 nfl t NO | Total Completions | Over 20.5 | miss
 nfl t NO | Total Pass Yds | Over 250.5 | NO pyds@250.5 o
 nfl t NO | Total Rushing Yds | Over 110.5 | NO ruyds@110.5 o
@@ -974,5 +974,14 @@ const NEW188 = [['nhl|p|C', 'ppp', 'PP Points | Powerplay Points | Power Play Po
   ['nhl|t|game', 'miss', 'Faceoffs Won | Power Plays | Power Play Opportunities | Saves | Total Saves | Takeaways | Giveaways'], ['mlb|p|SS', 'ab', 'At Bats'], ['mlb|p|SP', 'ra', 'Runs Allowed'], ['mlb|p|SP', 'bf', 'Batters Faced'], ['mlb|t|BOS', 'r i5', 'Runs in 5th Inning'], ['mlb|t|game', 'tot i5 game', 'Runs in 5th Inning'], ['mlb|t|BOS', 'r i2 @0.5', '2nd Inning Run | Run in 2nd Inning'], ['mlb|t|game', 'tot i2 game @0.5', '2nd Inning Run | Run in 2nd Inning'],
   ['mlb|t|BOS', 'r i9', 'Runs in 9th Inning'], ['mlb|t|game', 'tot i9 game', 'Runs in 9th Inning'], ['mlb|t|BOS', 'rbi', 'Total RBIs'], ['mlb|t|BOS', 'lob', 'Left on Base'], ['mlb|t|game', 'miss', 'Total RBIs | Left on Base']];
 for (const [q, want, L] of NEW188) for (const mk of L.split(' | ')) { for (const key of new Set([q, `${q.split('|').slice(0, 2).join('|')}|*`])) { const D = MAP[key]; if (D && D.miss) D.miss = D.miss.split(' | ').filter(x => x !== mk).join(' | '); } const D = (MAP[q] ||= {}); D[want] = D[want] ? `${D[want]} | ${mk}` : mk; }
+/* (1.96.0: what the apps ask, as they word it: who has the last one and a side's first, who is first to so many points, a win by so many, a double chance, a draw, the first three and seven innings, what a football side's men add up to. Where a wording has one page for a side and another for the game, or none for one of them, both are said) */
+const NEW196 = [['nba|p|G', '2pa', 'Two Point Field Goals Attempted | 2-Point Attempts'], ['nba|t|*', 'r20 game', 'Race to 20 | First to 20 Points | First Team to Score 20'], ['nba|t|*', 'rc10 game', 'Race to 10 Points'], ['nba|t|*', 'rc15 game', 'First to 15 Points'], ['nba|t|*', 'mar game @-9.5', 'To Win by 10+ | Win by 10+ Points'], ['nba|t|*', 'mar game @-10.5', 'BOS to Win by 11+'], ['nba|t|*', 'wm1-5 game', 'To Win by 1-5 | To Win by 1-5 Points'], ['nba|t|*', 'wm6-10 game', 'Win by 6-10'],
+  ['nhl|p|C', 'lsc', 'Last Goal Scorer'], ['nhl|p|C', 'fsc', '1st Goal'], ['nhl|t|*', 'btts game', 'Both Teams to Score'], ['nhl|t|*', 'btts p1 game', 'Both Teams to Score 1st Period'], ['nhl|t|*', 'fst game', 'First Goal | First Team to Score'],
+  ['mlb|p|SS', 'fhr', 'First Home Run | To Hit First Home Run'], ['mlb|t|BOS', 'r f3', 'First 3 Innings Total | F3 Total'], ['mlb|t|game', 'tot f3 game', 'First 3 Innings Total | F3 Total | First 3 Total'], ['mlb|t|BOS', 'r f7', 'First 7 Innings Total | F7 Total | Total Runs 7 Innings'], ['mlb|t|game', 'tot f7 game', 'First 7 Innings Total | F7 Total | Total Runs 7 Innings | First 7 Runs'], ['mlb|t|*', 'win f3 game', 'F3 Moneyline'], ['mlb|t|*', 'win f7 game', 'F7 Moneyline'], ['mlb|t|*', 'fst game', 'First to Score'],
+  ['soccer|p|M', 'fsc', '1st Goalscorer'], ['soccer|p|M', 'lsc', 'Last Goalscorer'], ['soccer|p|M', 'rdc', 'Red Card | To Be Sent Off'], ['soccer|p|F', 'gpa @0.5', 'Score or Assist'], ['soccer|t|*', 'dc game', 'Double Chance'], ['soccer|t|*', 'dc h1 game', '1st Half Double Chance'], ['soccer|t|*', 'drw game', 'Draw | Match to End in a Draw'], ['soccer|t|*', 'fst game', 'To Score First | First Goal | First Team to Score'], ['soccer|t|*', 'mar game @-1.5', 'Win by 2+ Goals'],
+  ['tennis|p|-', 'smar', 'Set Spread'], ['tennis|p|-', 'tbs', 'Total Tiebreaks'], ['golf|p|-', 'mc', 'To Make Cut'], ['golf|p|-', 'bob', 'Birdies or Better'], ['golf|p|-', 'bow', 'Bogeys or Worse'], ['golf|p|-', 'bird', 'Birdies Made'], ['ufc|p|-', 'itd', 'Inside the Distance | To Win Inside the Distance'], ['ufc|p|-', 'fin r1', 'Fight Ends in Round 1'],
+  ['nfl|p|QB', 'prrt', 'Passing + Rushing + Receiving TDs'], ['nfl|t|NO', 'fgm', 'Total Field Goals | Total Field Goals Made | Team Field Goals | Field Goals Made'], ['nfl|t|game', 'tfgm game', 'Total Field Goals | Total Field Goals Made | Field Goals Made'], ['nfl|t|*', 'fst game', 'First to Score'], ['nfl|t|*', 'rc10 game', 'Race to 10 Points'], ['nfl|t|NO', 'rutd', 'Rushing Touchdowns'], ['nfl|t|NO', 'rec', 'Total Receptions'], ['nfl|t|NO', 'to against', 'Turnovers Forced | Forced Turnovers'], ['nfl|t|NO', 'fd', 'Total 1st Downs'], ['nfl|t|game', 'tfd game', 'Total 1st Downs'],
+  ['nfl|t|game', 'miss', 'Team Field Goals | Rushing Touchdowns | Total Receptions | Turnovers Forced | Forced Turnovers']];
+for (const [q, want, L] of NEW196) for (const mk of L.split(' | ')) { if (want !== 'miss') for (const key of new Set([q, `${q.split('|').slice(0, 2).join('|')}|*`])) { const D = MAP[key]; if (D && D.miss) D.miss = D.miss.split(' | ').filter(x => x !== mk).join(' | '); } const D = (MAP[q] ||= {}); D[want] = D[want] ? `${D[want]} | ${mk}` : mk; }
 for (const D of Object.values(MAP)) if (D.miss === '') delete D.miss;
 module.exports = { TEAMS, MAP, CARDS };

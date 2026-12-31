@@ -81,6 +81,34 @@
     ["c",2,0.5],
     ["c",1.25,0.8]
   ],
+  "chance": {
+    "note": "Our chance of a side as it stands beside an app's line, and as an alert says it: pulled toward the market's by the log-odds. chance = 1 / (1 + exp(-((1 - w) * L(ours) + w * L(market)))), L(p) = ln(p / (1 - p)), both kept within 0.001 to 0.999. market: [app, this side's price, the other side's or null, the market's chance]: a price says cents / 100, American odds 100 / (a + 100) or -a / (-a + 100), 1 / multiplier, no fee; with both sides priced, this one's share of the two. w is share.of[sport][kind], else share.side for the kinds spread, total, side and win, else share.player (kind: the player's stat key). ours: of the times the bet is decided, over / (over + under) or under / (over + under). The projection never moves by it.",
+    "share": {"side":0.6666666666666666,"player":0.5,"of":{}},
+    "market": [
+      ["k",58,44,0.568627],
+      ["k",58,null,0.58],
+      ["k",40,63,0.38835],
+      ["b",-110,-110,0.5],
+      ["b",-140,115,0.556377],
+      ["b",145,-170,0.393299],
+      ["b",-115,null,0.534884],
+      ["c",1.83,1.83,0.5],
+      ["c",1.83,null,0.546448],
+      ["c",1.6,2.3,0.589744]
+    ],
+    "said": [
+      [0.7,0.5,"nba","pts",0.604356],
+      [0.7,0.5,"nba","total",0.570143],
+      [0.62,0.62,"nba","pts",0.62],
+      [0.3,0.5,"nba","pts",0.395644],
+      [0.78,0.568627,"nba","reb",0.683728],
+      [0.8,0.5,"nfl","spread",0.613512],
+      [0.8,0.45,"nhl","side",0.58135],
+      [0.66,0.4,"nba","win",0.487699],
+      [1,0.5,"nba","pts",0.969332],
+      [0,0.5,"nba","pts",0.030668]
+    ]
+  },
   "refused": [
     { "status": 401, "why": "no key, or not this Edge's" },
     { "status": 400, "error": "schema", "body": { "v": 1, "ver": "1.96.0", "games": [], "extra": 1 } },

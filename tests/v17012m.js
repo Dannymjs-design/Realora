@@ -18,7 +18,7 @@ const t0 = Date.now();
 const S = { a: 28, h: 33, left: 11 * 60 + 40, pts: 14, reb: 3, ast: 2, ver: 0, pf: 2 };
 const game = () => ({ id: ID, sport: 'nba', season: 2026, status: 'inprogress', awayTeamId: A, homeTeamId: H, awayTeam: T[A], homeTeam: T[H], dateTime: new Date(t0 - 50 * 60000).toISOString(), period: 2, periodName: '2nd', timeRemainingMinutes: Math.floor(S.left / 60), timeRemainingSeconds: S.left % 60, awayTeamScore: S.a, homeTeamScore: S.h });
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value: String(value) }));
-const rowsNow = () => [{ id: 501, teamId: A, playerId: 9001, minutes: 20, seconds: 0, player: { id: 9001, firstName: 'Pascal', lastName: 'Siakam' }, statValues: sv({ min: 20, pts: S.pts, reb: S.reb, ast: S.ast, pf: S.pf }) },
+const rowsNow = () => [{ id: 501, teamId: A, playerId: 9001, minutes: 20 + (S.mn || 0), seconds: 0, player: { id: 9001, firstName: 'Pascal', lastName: 'Siakam' }, statValues: sv({ min: 20 + (S.mn || 0), pts: S.pts, reb: S.reb, ast: S.ast, pf: S.pf }) },
   { id: 502, teamId: H, playerId: 9002, minutes: 18, seconds: 0, player: { id: 9002, firstName: 'Jarrett', lastName: 'Allen' }, statValues: sv({ min: 18, pts: 10, reb: 7, ast: 1, pf: 1 }) }];
 const boxNow = () => ({ playerBoxScores: rowsNow(), gameBoxScore: { periods: [{ sequence: 1, label: '1st', awayTeamScore: 20, homeTeamScore: 31 }, { sequence: 2, label: '2nd', awayTeamScore: S.a - 20, homeTeamScore: S.h - 31 }], teamBoxScores: [{ teamId: A, statValues: sv({ pf: S.pf + 3 }) }, { teamId: H, statValues: sv({ pf: 4 }) }] }, stats: { injuries: [] } });
 const REFRESH = 0;
@@ -101,6 +101,7 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
     return pg;
   };
   const bump = async pg => { S.reb += 1; await pg.evaluate(() => window.__pageBox()).catch(() => {}); }; // (a new box, heard from Real's page's own /stats answer)
+  const bumpMin = async pg => { S.mn = (S.mn || 0) + 1; await pg.evaluate(() => window.__pageBox()).catch(() => {}); }; // (…one with nothing new but his minutes)
   const draws = pg => pg.evaluate(() => window.__draws.length);
   const rebShown = pg => pg.evaluate(() => { const sr = document.getElementById('real-predictor').shadowRoot; for (const r of sr.querySelectorAll('.body .row')) { if (!/Siakam/.test(r.textContent) || !/Rebounds/.test(r.textContent)) continue; const lt = r.querySelector('.lt'); if (lt) return +lt.dataset.h; } return null; });
   const props = pg => pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('[data-tab="props"]')?.click());
@@ -166,10 +167,13 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
     const pg = await open(1400, 1100, false);
     const xy = await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot.querySelector('.body').getBoundingClientRect(); return { x: r.left + 40, y: r.top + 60 }; });
     await pg.mouse.move(5, 5); await sleep(1000);
-    let d0 = await draws(pg); for (let i = 0; i < 8; i++) { await bump(pg); await sleep(1000); } const away = (await draws(pg)) - d0;
+    // (Moved: the owner, Dec 31 2026: "Count a point or stat as soon as play-by-play has it", "Then find and fix other slow spots". The four seconds stand for a box with nothing new but minutes; a count that changed is drawn within a second, the mouse over the panel or not)
+    let d0 = await draws(pg); for (let i = 0; i < 8; i++) { await bumpMin(pg); await sleep(1000); } const away = (await draws(pg)) - d0;
     await pg.mouse.move(xy.x, xy.y); await sleep(1200);
-    d0 = await draws(pg); for (let i = 0; i < 8; i++) { await bump(pg); await sleep(1000); } const over = (await draws(pg)) - d0;
-    check('L-3. a box landing every second: away from the panel drawn about once a second (6+ in 8 s); with the mouse resting over it every 4 s at most (≤ 3 in 8 s)', away >= 6 && over >= 1 && over <= 3, { away, over });
+    d0 = await draws(pg); for (let i = 0; i < 8; i++) { await bumpMin(pg); await sleep(1000); } const over = (await draws(pg)) - d0;
+    check('L-3. a box landing every second with nothing new but minutes: away from the panel drawn about once a second (6+ in 8 s); with the mouse resting over it every 4 s at most (≤ 3 in 8 s)', away >= 6 && over >= 1 && over <= 3, { away, over });
+    d0 = await draws(pg); for (let i = 0; i < 8; i++) { await bump(pg); await sleep(1000); } const cnt = (await draws(pg)) - d0;
+    check('L-3b. …and with a rebound more in each: about once a second under the mouse too (6+ in 8 s; before: every 4 s)', cnt >= 6, { draws: cnt });
     await pg.close();
   }
   check('every read of Real\'s a GET', nonGet.length === 0, nonGet);

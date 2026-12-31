@@ -872,7 +872,7 @@ function answer(games, full, unknown) {
     }
     const G = gameOf(fx);
     if (m[3] === 'light') return { game: G };
-    if (m[3] === 'stats') return statsOf(fx);
+    if (m[3] === 'stats') return fx.who ? fx.who(statsOf(fx)) : statsOf(fx); // (1.96.0, who: a view's own word on who is on the floor, on the bench, hurt)
     if (m[3] === 'players') return { players: fx.players.map(clean) };
     if (m[3] === 'posts') return postsOf(fx);
     if (m[3] === 'feed') return /[?&]x=1/.test(full) ? { game: G } : { game: G, players: fx.players.map(clean), plays: [], posts: postsOf(fx).posts };
@@ -898,7 +898,7 @@ function answer(games, full, unknown) {
   }
   if (/^\/players\/\d+\/sport\/\w+\/seasonfeed$/.test(pth)) return { playerBoxScores: [] };
   if (/^\/odds\/markets$/.test(pth)) return { groups: [], markets: [] };
-  if (/^\/comments\//.test(pth)) return { comments: [] };
+  if (/^\/comments\//.test(pth)) { const fx = games.find(g => g.chat && pth.endsWith(`/${g.id}`)); return { comments: fx ? fx.chat() : [] }; }
   if (/^\/livefeed\//.test(pth)) return { plays: [] };
   if (/^\/tags\/(\d+)\/sport\/\w+\/info$/.test(pth)) return {};
   const u = pth.replace(/\d+/g, '#'); if (unknown) unknown[u] = (unknown[u] || 0) + 1;

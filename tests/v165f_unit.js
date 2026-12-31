@@ -40,7 +40,7 @@ const onScreen = (S, game, box, rec = recW, key = 'ncaaw:77') => Object.assign(S
     return { lv, h, bg };
   });
   check('a prop leg in play says where it stands: "3 so far, needs 2 more" beside its chance now', !r.err && r.lv && r.lv.cnt === '3 so far, needs 2 more' && Number.isFinite(r.lv.pct), r.err || r.lv);
-  check('…on its row: "Rebounds Over 4.5 · 3 so far, needs 2 more · … % now"', !r.err && /Jo Obiro · Rebounds Over 4\.5 · 3 so far, needs 2 more .*\d+% now/.test(r.h), r.err || r.h);
+  check('…on its row: "Rebounds Over 4.5 · 3 so far, needs 2 more · … % now"', !r.err && /Jo Obiro (?:in the game )?· Rebounds Over 4\.5 · 3 so far, needs 2 more .*\d+% now/.test(r.h) /* (1.96.0: where she is, beside her name) */, r.err || r.h);
   check('…a game the background keeps up to date (another game on screen): the same words from its box', !r.err && r.bg && r.bg.cnt === '3 so far, needs 2 more', r.err || r.bg);
 }
 { // a team number and a score leg, the NHL's — the tracker's own words

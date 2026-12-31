@@ -1,3 +1,4 @@
+// (1.96.0: the NHL's clock is read out of its play-by-play page, the plays with it, where /landing was: the owner, Dec 31 2026: "Count a point or stat as soon as play-by-play has it")
 // 1.29 — a better live clock from outside scoreboards (the user: "a better server or site it can pull from for even more accurate time
 // left that accounts for the stops, etc., for all the sports … try everything, test everything, and experiment with it"):
 //  - finding Real's game on the NHL's own day list and ESPN's (captured Dec 3 2026, slimmed: tests/_extclock_fixtures.json) — NHL, NBA,
@@ -73,7 +74,7 @@ const D = iso => Date.parse(iso);
   { const gm = o => {
       const u = o.url;
       if (u === 'https://api-web.nhle.com/v1/score/2026-12-03') return answer(o, FX.nhl_score, { age: 7 });
-      if (u === 'https://api-web.nhle.com/v1/gamecenter/2026020458/landing') return answer(o, { ...FX.nhl_landing, clock: { ...FX.nhl_landing.clock, secondsRemaining: 268, timeRemaining: '04:28' } }, { age: 0 }); // (fresh — the test runs both rounds within a second: the clock 7 s on from the day list's snapshot, 7 s old — 1.29 final review: a running clock where the last running one stood is a frozen feed, never news)
+      if (u === 'https://api-web.nhle.com/v1/gamecenter/2026020458/play-by-play') return answer(o, { ...FX.nhl_landing, clock: { ...FX.nhl_landing.clock, secondsRemaining: 268, timeRemaining: '04:28' } }, { age: 0 }); // (fresh — the test runs both rounds within a second: the clock 7 s on from the day list's snapshot, 7 s old — 1.29 final review: a running clock where the last running one stood is a frozen feed, never news)
       if (u === 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard?dates=20261203') return answer(o, FX.espn_nhl);
       if (u === 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard/401892853') return answer(o, FX.espn_nhl.events.find(e => e.id === '401892853'));
       reqs.push(o); o.onerror({ status: 0 }); return { abort() {} };
@@ -96,7 +97,7 @@ const D = iso => Date.parse(iso);
     S.extTick(t0 + 1000, () => true);
     check('…asked again only when due (ESPN every 6 s, the NHL just after its cache turns over)', reqs.length === 2);
     S.extTick(Date.now() + 20000, () => true);
-    check('…then each game\'s own page: the NHL\'s gamecenter landing and ESPN\'s event', reqs.slice(2).map(o => o.url).join(' | ') === 'https://api-web.nhle.com/v1/gamecenter/2026020458/landing | https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard/401892853', reqs.slice(2).map(o => o.url));
+    check('…then each game\'s own page: the NHL\'s play-by-play and ESPN\'s event', reqs.slice(2).map(o => o.url).join(' | ') === 'https://api-web.nhle.com/v1/gamecenter/2026020458/play-by-play | https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard/401892853', reqs.slice(2).map(o => o.url));
     const KEYS = 'anonymous,method,onabort,onerror,onload,ontimeout,redirect,timeout,url';
     check('every request: GET, anonymous (no cookies), no headers, no body, 8 s at most, never a redirect — the URL is all that goes out', reqs.every(o => Object.keys(o).sort().join(',') === KEYS && o.method === 'GET' && o.anonymous === true && o.redirect === 'error' && o.timeout === 8000), Object.keys(reqs[0]).sort().join(','));
     check('…to the three scoreboard hosts only, over https', reqs.every(o => /^https:\/\/(api-web\.nhle\.com|site\.api\.espn\.com|cdn\.nba\.com)\//.test(o.url)));
