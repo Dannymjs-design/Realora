@@ -70,7 +70,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const txt = el => (el ? el.textContent.replace(/\s+/g, ' ').trim() : null);
     const t = [...r.querySelectorAll('table')].find(x => /Score by part/.test(x.querySelector('th')?.textContent || ''));
     const heads = t ? [...t.querySelectorAll('th')].map(th => txt(th)) : [];
-    const rows = t ? [...t.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(td => txt(td))) : [];
+    const rows = t ? [...t.querySelectorAll('tbody tr:not(.b4r)' /* (1.96.0: the numbers from before the game stand in a line of their own under each) */)].map(tr => [...tr.children].map(td => txt(td))) : [];
     const otCells = t ? [...t.querySelectorAll('td.otc')] : [];
     const line = td => { const lt = td?.querySelector('.lt'); if (!lt) return null; const d = lt.dataset; return { s: +d.s, h: +d.h, m: +d.m, shown: parseFloat(lt.querySelector('.lp').textContent) }; };
     const reads = [...r.querySelectorAll('table')].find(x => /The reading's own chances/.test(x.querySelector('th')?.textContent || ''));
