@@ -188,7 +188,7 @@ const listOf = (id, games, extra = {}) => ({ id, made: NOW - 1000, games, ...ext
       const doc = { hidden: true, title: '' }, st = storeOf({ settings: { alerts: true } }), S = L0(st, { doc });
       tryV(() => S.multiPut(listOf('m8', [gOf('nba'), gOf('nhl')], { name: 'Late' })));
       const ok = has(S, 'mxReadDone') ? S.mxReadDone('multi:m8') : false;
-      check('§8 the list read (⚙ Desktop alerts on, Real\'s tab behind): "Late: 2 of 2 games read — best pick …", once', ok === true && sent.length === 1 && sent[0].title === 'Realora — games list read' && /^Late: 2 of 2 games read — best pick [^\n]+\(\d+%\)/.test(sent[0].text) && S.mxReadDone('multi:m8') === false && sent.length === 1, sent.map(x => x.text)); // (1.81.0: the owner: "change panel name to Realora")
+      check('§8 the list read (⚙ Desktop alerts on, Real\'s tab behind): "Late: 2 of 2 games read — best pick …", once', ok === true && sent.length === 1 && sent[0].title === '📋 Realora · Games list read' && /^Late: 2 of 2 games read — best pick [^\n]+\(\d+%\)/.test(sent[0].text) && S.mxReadDone('multi:m8') === false && sent.length === 1, sent.map(x => x.text)); // (1.93.0: the owner: "Add emojis to the notifications." The emoji of its kind, then Realora, then the news)
       // one leg from winning / a leg lost: the nba game final (settled), the nhl one not
       const s = S.multiGet('m8'), games = S.multiGames(s), legs0 = S.multiLegs(games[0].rec, 0, T), legs1 = S.multiLegs(games[1].rec, 1, T);
       const won = legs0[0], lost = legs0[1], open = legs1[0];
@@ -196,7 +196,7 @@ const listOf = (id, games, extra = {}) => ({ id, made: NOW - 1000, games, ...ext
       const games2 = S.multiGames(S.multiGet('m8')), x = { size: 2, c: 50, p: 0.5, legs: [won, open], parts: [{ n: 1, p: 0.7 }, { n: 1, p: 0.7 }], games: 2, pairs: 0 };
       const n = has(S, 'mxAlerts') ? S.mxAlerts(S.multiGet('m8'), games2, [won, lost, open], [x]) : 0;
       const texts = sent.slice(1).map(o => `${o.title} | ${o.text}`);
-      check('…a leg lost, and a combo one leg from winning — each once, the panel\'s own words, no price', n === 2 && texts.some(t => /a leg lost \| BOS @ DAL: .+ — lost \(Late\)/.test(t)) && texts.some(t => /one leg from winning \| Late: 2-leg combo — 1 in, .+ left/.test(t)) && S.mxAlerts(S.multiGet('m8'), games2, [won, lost, open], [x]) === 0, texts);
+      check('…a leg lost, and a combo one leg from winning — each once, the panel\'s own words, no price', n === 2 && texts.some(t => /^❌ Realora · A leg lost \| BOS @ DAL: .+ — lost \(Late\)/.test(t)) && texts.some(t => /^🔥 Realora · One leg from winning \| Late: 2-leg combo — 1 in, .+ left/.test(t)) && S.mxAlerts(S.multiGet('m8'), games2, [won, lost, open], [x]) === 0, texts);
       const st2 = storeOf(), S2 = L0(st2, { doc: { hidden: true, title: '' } }); tryV(() => S2.multiPut(listOf('m8', [gOf('nba'), gOf('nhl')])));
       check('…⚙ "Desktop alerts" off (the default): nothing', has(S2, 'mxReadDone') && S2.mxReadDone('multi:m8') === false && sent.length === 3);
     } finally { delete global.GM_notification; }

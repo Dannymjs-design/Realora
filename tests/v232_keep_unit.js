@@ -26,7 +26,7 @@ const NIGHT = '2026-12-23', tonight = (W, sp) => W.sp[sp].G.filter(g => g.day ==
     await T('1f. (guard) asking takes no read', () => [S.calls.length === n0, S.calls.slice(n0)]); }
   /* ---- 2: what is kept, and when */
   const cells = (V, h) => [...String(h || '').matchAll(/<button class="hmr[^"]*"[\s\S]*?<\/button>/g)].map(m => { const id = (/data-r="([^"]+)"/.exec(m[0]) || [])[1], j = /<span class="(j[^"]*)"[^>]*>((?:(?!<\/span>)[\s\S])*)<\/span>/.exec(m[0]) || []; return { r: V.hmRowM.get(id), h: m[0], jh: j[2] || '', jt: txt(j[2]) }; }).filter(x => x.r);
-  const all = V => { V.hmV.all = true; V.hmV.f.run = 'show'; return cells(V, V.hmRegions().ln); }, gOf = (V, r) => V.hmGames(r.sp).map(V.hmNow).find(g => g.id === r.gid), one = x => (+x).toFixed(1);
+  const all = V => { V.hmV.gw.set('ln', 999); return cells(V, V.hmRegions().ln); }, gOf = (V, r) => V.hmGames(r.sp).map(V.hmNow).find(g => g.id === r.gid), one = x => (+x).toFixed(1);
   const GP = store => Object.keys(store).filter(k => /^pg:nba:/.test(k)).sort(), who = r => `${r.k === 't' ? 'g' : r.pid}|${r.key}|full`, hs = (r, g) => (r.k === 't' && r.key === 'mar' && r.pid !== g.h.id ? -1 : 1);
   { C.set(T0); const W = World({ sports: { nba: { games: 3, sides: 12, per: 4, days: 40, lined: 6, notes: [], tweak: ({ g, p }) => (g.k === 0 && p.id === 1000001 ? { out: true } : {}) } } }), V = await tab(W), G = tonight(W, 'nba'), st = V.store, get = k => V.gv(k, null), had = has('pgPut'), n0 = V.calls.length;
     const L0 = all(V), shown = new Map(L0.map(x => [`${x.r.gid}|${x.r.pid}|${x.r.key}`, V.hmPj(x.r, gOf(V, x.r))])); const before = GP(st).length; await new Promise(r => setTimeout(r, 400)); if (had) V.pgPut(true);

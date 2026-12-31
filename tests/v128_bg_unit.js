@@ -100,6 +100,7 @@ async function tab(o = {}) {
   R.S = load(NAMES, st, { fetch: f, doc: o.doc, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: TIMERS,
     claude: (body, req) => { R.posts.push({ method: req.method, url: req.url });
       if (/\/api\/realora\/saved$/.test(String(req.url || ''))) return { ok: true }; // (1.84.64: the Saved list's own look at Edge, v240's to check)
+      if (/\/api\/realora\/changes$/.test(String(req.url || ''))) return {}; // (1.92.0: which stat changes Edge saw, asked at a page's load: tests/v268_edge_changes_unit.js)
       if (/\/api\/realora\//.test(String(req.url || ''))) { R.edge.push({ body, req }); return { ok: true }; }
       const step1 = /^You are a sharp/.test(body.system); R.claude.push({ body, req, step1 });
       return o.claude ? o.claude(step1, body, R) : READ; } });

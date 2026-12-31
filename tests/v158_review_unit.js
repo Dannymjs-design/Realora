@@ -138,7 +138,7 @@ async function tab(store, o = {}) {
   });
   // ---- 7. desktop alerts while Real's tab shows in a window that is not the one in use
   await part('desktop alerts', async () => {
-    const news = async focus => { sent.length = 0; const rec = lnRec(), store = { settings: { ...LNSET, newsAuto: false, alerts: true }, 'pred:nba:7': rec }, A = await tab(store, { doc: { hasFocus: () => focus } }); A.open(rec); await A.S.lnTick(); return { n: sent.filter(x => /late news/.test(x)).length, said: Object.keys(store.alerted || {}).length }; };
+    const news = async focus => { sent.length = 0; const rec = lnRec(), store = { settings: { ...LNSET, newsAuto: false, alerts: true }, 'pred:nba:7': rec }, A = await tab(store, { doc: { hasFocus: () => focus } }); A.open(rec); await A.S.lnTick(); return { n: sent.filter(x => x.startsWith('📰 Realora · Late news | ')).length /* (1.93.0: the owner: "Add emojis to the notifications.") */, said: Object.keys(store.alerted || {}).length }; };
     const inUse = await news(true), away = await news(false);
     check('desktop alerts: late news found while Real\'s tab shows in a window you are not in is sent; in the window you are in the panel says it, no alert', inUse.n === 0 && inUse.said === 1 && away.n === 1, { inUse, away });
     sent.length = 0;

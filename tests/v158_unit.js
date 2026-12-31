@@ -44,7 +44,7 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
   { const S = L0(['recTone', 'recSaid']);
     check('📈: a market that said 70% and came in 69% is green; one that said 70% and came in 60% is not', S.recTone({ w: 69, l: 31, s: 7000, sn: 100, sw: 69 }) === 'over' && S.recTone({ w: 60, l: 40, s: 7000, sn: 100, sw: 60 }) === 'under');
     check('…a record from before 1.58 (no confidences kept): green when it won more than it lost', S.recTone({ w: 11, l: 10 }) === 'over' && S.recTone({ w: 10, l: 11 }) === 'under' && S.recSaid({ w: 1, l: 1 }) === null);
-    check('no 52.4 left in the script', !/52\.4/.test(SRC));
+    check('no 52.4 left in the script', !/52\.4(?!, ncaaw: 49\.5)/.test(SRC) /* (1.93.0: a league's usual of one of its stats, no percentage) */);
   }
   { // old reviewed readings slimmed
     const gen = { team: Array.from({ length: 30 }, (_, i) => ({ market: 'Total', pick: 'Over ' + i, confidence: 60 })), props: Array.from({ length: 200 }, (_, i) => ({ player: 'P' + i, market: 'Points', line: '10.5', pick: 'over', confidence: 61, reason: 'From the projection' })) };
@@ -420,7 +420,7 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
     try {
       const doc = { hidden: true, title: '' }, store = { settings: { minConf: 60, alerts: true } };
       const S = L0(['alertSend', 'mbResolve', 'settings'], store, { doc });
-      check('with ⚙ Desktop alerts on and Real\'s tab behind another: a browser notification, the panel\'s own words', S.alertSend('a|1', 'your bet won', '✓ Total Goals: Under 3.5 · ATA @ LEC') === true && sent.length === 1 && sent[0].title === 'Realora — your bet won' && /Under 3\.5/.test(sent[0].text) && typeof sent[0].onclick === 'function', sent[0]); // (1.81.0: the owner: "change panel name to Realora")
+      check('with ⚙ Desktop alerts on and Real\'s tab behind another: a browser notification, the panel\'s own words', S.alertSend('a|1', 'your bet won', '✓ Total Goals: Under 3.5 · ATA @ LEC') === true && sent.length === 1 && sent[0].title === '✅ Realora · Your bet won' && /Under 3\.5/.test(sent[0].text) && typeof sent[0].onclick === 'function', sent[0]); // (1.93.0: the owner: "Add emojis to the notifications." The emoji of its kind, then Realora, then the news)
       check('…each alert once (whichever tab sees it first: the id is kept a day)', S.alertSend('a|1', 'your bet won', 'again') === false && sent.length === 1 && Object.keys(store.alerted).join() === 'a|1');
       doc.hidden = false;
       check('…in front the panel says it: no notification — and none later for the same thing', S.alertSend('a|2', 'late news', 'x') === false && sent.length === 1 && !!store.alerted['a|2'] && (doc.hidden = true) && S.alertSend('a|2', 'late news', 'x') === false && sent.length === 1);
@@ -430,7 +430,7 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
       const rec2 = { at: now - 3 * 3600000, sport: 'soccer', kind: 'pre', label: 'ATA @ LEC', pred: { team_picks: [], player_props: [] }, settled: { firm: true, picks: [{ ref: 'T1', done: 'lost' }, { ref: 'T2', done: 'push' }], lines: {} } };
       store['pred:soccer:2'] = rec2; store['mine:soccer:2'] = { at: Date.now(), sp: 'soccer', lab: 'ATA @ LEC', l: [{ r: rec2.at, ref: 'T1', p: 0, a: 0, t: {}, x: 'Total Goals: Over 2.5', c: 74, at: 1 }, { r: rec2.at, ref: 'T2', p: 0, a: 0, t: {}, x: 'Asian Handicap: LEC +1.5', c: 71, at: 1 }], rs: {} };
       S.mbResolve('soccer', 2); S.mbResolve('soccer', 2);
-      check('one of your bets settling is told once (a push is not news)', sent.length === 3 && sent[2].title === 'Realora — your bet lost' && /✗ Total Goals: Over 2\.5 · ATA @ LEC/.test(sent[2].text), sent.slice(2)); // (1.81.0: the owner: "change panel name to Realora")
+      check('one of your bets settling is told once (a push is not news)', sent.length === 3 && sent[2].title === '❌ Realora · Your bet lost' && /✗ Total Goals: Over 2\.5 · ATA @ LEC/.test(sent[2].text), sent.slice(2)); // (1.93.0: the owner: "Add emojis to the notifications." The emoji of its kind, then Realora, then the news)
       // off (the default): nothing
       const st2 = { settings: { minConf: 60 } }, S2 = L0(['alertSend'], st2, { doc: { hidden: true, title: '' } });
       check('off by default: nothing is sent and nothing kept', S2.alertSend('b|1', 't', 'x') === false && sent.length === 3 && !st2.alerted && /alerts: false[,} ]/.test(SRC));
