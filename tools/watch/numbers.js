@@ -45,7 +45,7 @@ for (const key of keys) {
     const head = tx.slice(tx.indexOf('PANEL (as shown)'), tx.indexOf('READING — HEAD')), s = new RegExp(`(?:^|[^A-Z])${ks[0]}\\s*(\\d+)\\s*[–-]\\s*(\\d+)\\s*${ks[1]}`).exec(head), pts = k => (g(k) ? [g(k).awayTeamScore, g(k).homeTeamScore] : null);
     if (s) judge('game', step, 'the score', `${s[1]}-${s[2]}`, k => (pts(k) ? pts(k).join('-') : null));
     const so = /(\d+)\npoints so far/.exec(tx); if (so) judge('game', step, 'points so far', so[1], k => (pts(k) ? pts(k)[0] + pts(k)[1] : null));
-    const j = tx.indexOf('Live — now › on track for'); if (j < 0) continue; const L = tx.slice(j, j + 900).split('\n'), cols = (L[1] || '').split('\t').map(x => x.replace(/[●\s]/g, ''));
+    const j = tx.search(/Live(?: —|:) now › on track for/); if (j < 0) continue; const L = tx.slice(j, j + 900).split('\n'), cols = (L[1] || '').split('\t').map(x => x.replace(/[●\s]/g, ''));
     for (const side of [0, 1]) {
       (L.find(x => x.startsWith(`${ks[side]}\t`)) || '').split('\t').forEach((c, q) => {
         const v = /^(\d+)(?: ›|$)/.exec(c.trim()); if (!q || !v || !cols[q] || cols[q] === 'Final' || q > (+G.period || 1)) return; if (!/›/.test(c) && q === +G.period) return; // (a part not begun shows its projection alone)
