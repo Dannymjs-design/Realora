@@ -319,5 +319,8 @@ Next for a confirmed idea: into the script, regraded with sxl.js, then the final
 | Idea | What it does | Search, squared miss | Confirm, squared miss | Games | |
 |---|---|---|---|---|---|
 | break_nhl_season_sog | A skater's shots: last season's games added to his rate at weight 0.25 (1 constant) | -1.00% | **-1.13%** (z 7.4), average miss -0.4% | 587 | CONFIRMED; needs last season's games, which a player's page has and the main screen doesn't |
+| break_nhl_goalie_v2 | The goalie in net: 35 parts today's number, 65 parts the league's, and the lead, eased in over five minutes | -8.98% | -3.01% (z 2.4; 3 asked), chances worse | 579 | failed |
 
-Failed on needless jumps, never sent: break_nhl_goalie (-9.8% on the search, five times the jumps; one calmer version is being made), break_nhl_faceoff (-1.7%), break_nhl_season_pts (-0.5%).
+Failed on needless jumps, never sent: break_nhl_goalie (-9.8% on the search, five times the jumps: it went off and on as the goalie left the ice; _v2 above mends that), break_nhl_faceoff (-1.7%), break_nhl_season_pts (-0.5%).
+
+**Seen, not passed:** in the goalie rule's confirm games shots against (-7.3%, z 3.7) and saves (-7.4%, z 6.0) gained and goals against (-1.5%, z 1.1) did not. Picking the good half after the look is no confirmation. It may be tried again without goals against, under a rule written first, on games neither this lab's search nor its confirm games have used.
