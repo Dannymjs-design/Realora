@@ -226,3 +226,5 @@ answering in Claude's place. The helper spends no credit (it has no key); the re
 ## Two sources, one evening (1.95.0)
 - `replay_both.js`: a recorded evening of Real's answers and of BALLDONTLIE's looks, played into the real script at their real times, with either of them cut at will (`--cut-real`, `--cut-bd`, `--tap`): what stands on the main screen at every look, counts at the end. The recordings are kept outside the repository.
 - `replay_plays.js`: a finished game's play-by-play, minute by minute.
+
+`pvback.js` (1.108.2) plays a recorded game back, opened at many minutes, and counts the numbers shown ahead of Real's box that the box never came to. No network.
