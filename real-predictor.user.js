@@ -48751,6 +48751,12 @@ Answer with the JSON object described by the response format.`;
   }
   /* ---- Feedback batch — a side's box numbers by the part (end) */
   /* ---- 1.78.0 — when it came in (end) */
+  /* ---- 1.98.0 — the race: engine (the owner, Dec 31 2026: ""Race against himself" is very underrated: I used it to hold a line when the live projection was wrong") */
+  /* ---- 1.98.0 — the race: engine (end) */
+  /* ---- 1.98.0 — the race: sports with no clock */
+  /* ---- 1.98.0 — the race: sports with no clock (end) */
+  /* ---- 1.98.0 — the race: minutes on the floor */
+  /* ---- 1.98.0 — the race: minutes on the floor (end) */
   /** The lines the page offers to snap to → [{ k: 'posted' | 'rd' | 'safer' | 'proj' | 'l10' | 'szn', label, v, x?, live?, txt?, side? / conf? (1.74.0, #26: the reading's), also? (#27: the chips it stands for too) }]: the card's own line and its reading's
    *  projection (for the same stat and part; 1.72.0: else the newest reading's own — sxProjOf —, live where he is on track for now), the last 10's average, the season's — each at the stat's half step (a spread's
    *  the line that would push at its number: −margin). A yes / no stat has its one line (none). A number's own value is kept as
@@ -59686,6 +59692,10 @@ Answer with the JSON object described by the response format.`;
     q.pco = { c: c.id, k: sxPcKey(c, i, D) }; return true;
   }
   /* ---- 1.77.0 — the stat explorer: the Pictures page (end) */
+  /* ---- 1.98.0 — the race: its page */
+  /* ---- 1.98.0 — the race: its page (end) */
+  /* ---- 1.98.0 — the race: small, in the Saved list */
+  /* ---- 1.98.0 — the race: small, in the Saved list (end) */
   /* 1.84.5 — the stat explorer: insights (the owner, Dec 24 2026: "Let Haiku read player/team stats when I'm on a player's card longer than usual (e.g., [X seconds] or switching through stats). Have it show insights on whatever stat I'm currently looking at—for example, "on path to [X]"
    * using period and minutes-in-period historical data (a mix of live projection and regular projection)."). One card joined to the foot of the projection strip, on all three pages: a sentence or two of the panel's own, made here from what the page already holds (sxInOwn), so the place is never
    * empty — and, after six seconds on the page or the third stat tapped, Haiku's words in its place, made from those same facts. Code counts, Claude only words: one call a player answers for every stat of the page, so going from stat to stat asks nothing more; in play again after three minutes at
