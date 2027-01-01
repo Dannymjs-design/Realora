@@ -14113,9 +14113,9 @@
       realBoxTurn(); // (1.96.0: Real's own page asked, once, to start its live box; its plays read off it where its socket isn't heard)
       sgTick(); boxFastTick(); // (1.48: Real's box every 12 s (20 s before 1.66) while you watch the game in play — a card, a tackle, a rebound sooner)
       const fold = !view.open; // (1.70.12 (l): folded, the head's clock — its score — is what the read keeps up)
-      if (storeAlive() || periodLeft(cur.game, cur.sport) == null || !(!fold && gmSeen())) return;
+      const ahead = periodLeft(cur.game, cur.sport) == null && boxAhead(); /* (1.106.3) */ if (storeAlive() || (periodLeft(cur.game, cur.sport) == null && !ahead) || !(!fold && gmSeen())) return;
       if ((clockReading || Date.now() - lastClockRead < (fold ? CLOCK_READ_MS : CLOCK_FAST_MS) || Date.now() - lightAt < LIGHT_CAP_MS || Date.now() < clockRestAt || Date.now() - lastLiveCheck < 6000 || !canRead() || Date.now() - clientOff < 60000) || staleFor() > 0 || pausedFor() > 0) return;
-      lastClockRead = Date.now(); lightAt = lastClockRead; clockReading = true;
+      lastClockRead = Date.now(); lightAt = lastClockRead; clockReading = true; if (ahead) boxFastAt = lastClockRead + 6000; // (in the place of the next turn of the box: not one read more)
       const watch = cur.watch, askC = Date.now();
       realGetRaw(`/games/${watch.id}/sport/${watch.sport}/light`, { noHold: true }).then(j => { // (1.70.5 review, F2: the clock read never waits on a kind's hold)
         const g = j?.game; if (!g) { lastClockRead = Date.now() + CLOCK_REST - CLOCK_READ_MS; clockRestAt = Date.now() + CLOCK_REST; return; } // (no answer: a minute before the next try — CLOCK_REST, a back-off kept by 1.66 (c))
@@ -14128,12 +14128,15 @@
         cur.gameAt = askC; noteObs(cur.game, askC, 'read'); markScore(cur.game, askC); // (dated when it was asked, as the live check's — run()'s newer0 compares with it; round 6: the sighting too, so a render's noteClock — noteObs(cur.game, cur.gameAt) — never notes it again with another date)
         const signed = stopSee(was, cur.game, askC, 'read', g); // (1.57; 1.58.1: the notice read from the answer itself — pickGame used to drop it, so this read never heard one)
         const moved = ['awayTeamScore', 'homeTeamScore', 'period', 'periodName', 'status'].some(k => String(cur.game[k]) !== String(was[k]));
-        if (['awayTeamScore', 'homeTeamScore'].some(k => String(cur.game[k]) !== String(was[k]))) boxSoon(askC); // (1.66 (c): the box at once on a score, as the store's)
+        if (!ahead && ['awayTeamScore', 'homeTeamScore'].some(k => String(cur.game[k]) !== String(was[k]))) boxSoon(askC); // (1.66 (c): the box at once on a score, as the store's; not where the box had it first)
         if ((moved || signed) && host && document.documentElement.contains(host) && !view.settings) renderBy();
       }).catch(() => { lastClockRead = Date.now() + CLOCK_REST - CLOCK_READ_MS; clockRestAt = Date.now() + CLOCK_REST; }).finally(() => { clockReading = false; }); // (Real not answering: a minute before the next try)
     } catch { /* only the clock */ }
   }, 300);
   let clockReading = false; // (a clock read in flight: never two at once)
+  /** (1.106.3) Whether the box held says more than the score the panel knows, where no clock has the score read (baseball, soccer's extra time): a run stood in Real's box, read every six seconds, and the page said the score of the last live check, 21 s old typically and 36 at worst, with "2 s ago" beside it.
+   *  The score is asked for at once then, once a box, and the box gives up its next turn for it (boxFastAt): not one read more than before. */
+  const boxAhead = () => { try { const b = boxLast, g = cur.game; if (!b || b.key !== cur.key || !g || !(+cur.boxAt > lastClockRead) || !boxFastPlay(g, cur.sport)) return false; const sc = pushBoxSc(b.st), a = +g.awayTeamScore || 0, h = +g.homeTeamScore || 0; return !!sc && sc[0] >= a && sc[1] >= h && sc[0] + sc[1] > a + h; } catch { return false; } };
   /* ================================================================== */
   /*  1.29 — the outside clocks (the user: "a better server or site it can pull from for even more accurate time left that accounts for  */
   /*  the stops, etc., for all the sports"): the NHL's own feed and ESPN's scoreboard for hockey; the NBA's own (where it answers — it   */

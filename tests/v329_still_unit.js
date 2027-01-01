@@ -1,0 +1,27 @@
+// 1.106.3 — live numbers that stood still while what is behind them had moved (the owner, Jan 1 2027: "another issue . data beign updated . fix this and im, pretty sure there is more stuff like this hiding").
+//  1. Baseball's score, where Real's own page isn't on the game: Real's box has a run at its next read, and the page said the score of the last live check (36 s apart) with "2 s ago" beside it. Now the score is asked for in the place of the box's next turn.
+//  2. The parts of tonight's bar (a shot that turns out to have been on target, 2 shots before and after): drawn again only once the number itself moved.
+//  3. A quarter that is over and then put right by Real: the strip said 32, the averages beside it still went by 34.
+//  4. The race: tonight's own line of the box and the clock in its bar stood while the number raced stood.
+// node tests/v329_still_unit.js; RP_FILE=<another copy> is the script tested.
+'use strict';
+const { execFile } = require('child_process'), path = require('path'), { world, T, J, FX, G, ALL, words, done, FAST } = require('./_sx179');
+const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), q = (L, p) => L[Math.min(L.length - 1, Math.floor(p * L.length))];
+const speed = sc => new Promise(r => execFile(process.execPath, [path.join(__dirname, '_speed_world.js'), J(sc)], { env: { ...process.env, RP_FILE: FILE }, maxBuffer: 5e7, timeout: 200000 }, (e, out) => { try { const x = JSON.parse(out); x.sd.sort((a, b) => a - b); r(x); } catch { r({ sd: [], err: String((e && e.message) || out).slice(0, 300) }); } }));
+G.nba.nowPlays = 1;
+/** a made-up game at a moment: Real's game and its box */
+const at = (sp, L, ph = 'live') => { const g = G[sp], was = [g.phase, g.live, g.T0]; g.phase = ph; g.live = { ...L }; g.T0 = Date.now() - 80 * 60000; const r = JSON.parse(J({ game: { ...FX.gameOf(g), sport: sp }, st: FX.statsOf(g) })); [g.phase, g.live, g.T0] = was; return r; };
+const put = (S, sp, x, t = Date.now()) => Object.assign(S.cur, { sport: sp, gameId: String(G[sp].id), key: `${sp}:${G[sp].id}`, watch: { id: G[sp].id, sport: sp }, game: x.game, gameAt: t, phase: 'done', preds: {}, data: null, liveBox: x.st.playerBoxScores, livePeriods: x.st.gameBoxScore.periods, liveTeamBox: x.st.gameBoxScore.teamBoxScores, liveInjuries: [], boxAt: t });
+const man = (sp, pos) => { const g = G[sp], p = g.players.find(x => x.teamId === g.a.id && x.position === pos); return { k: 'p', sp, id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: g.a.key, tid: String(g.a.id), pos }; }, side = sp => ({ k: 't', sp, id: String(G[sp].a.id), n: G[sp].a.name, key: G[sp].a.key });
+const cell = (x, id, l) => { const r = x.st.playerBoxScores.find(b => String(b.playerId) === id); return r.statValues.find(v => v.label === l); }, N = ['sxTn', 'sxLvK', 'lapPgTn', 'sxTonight', 'sxSig'];
+
+(async () => {
+  /* ---- 1 */
+  const o = { place: 'b', away: true, lead: 0, run: true, seconds: 600, g: [45000, 30000] }, [mlb, nba] = await Promise.all([speed({ ...o, sport: 'mlb' }), speed({ ...o, sport: 'nba' })]);
+  await T("1a baseball, Real's page elsewhere: a run Real's box has is the page's score within 8 s, 4 typically (before: 12 typically, 21 and more at worst)", async () => [mlb.sd.length > 8 && !mlb.left && q(mlb.sd, 0.5) <= 4 && q(mlb.sd, 1) <= 8, mlb]);
+  await T('1b …with not one read of Real more than before (20.5 a minute), GETs alone', async () => [mlb.all <= 20.6 && !mlb.bad, [mlb.all, mlb.box, mlb.light]]);
+  await T('1c a sport with a clock is read as it was: 12 looks at the score a minute, the box as often', async () => [nba.sd.length > 8 && nba.light <= 12 && nba.light >= 11 && nba.box <= 12.5, [nba.sd, nba.light, nba.box]]);
+
+  done();
+})();
+function S0(w) { return (+w.S.cur.boxAt || Date.now()) + 1000; }
