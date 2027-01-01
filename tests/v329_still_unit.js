@@ -22,6 +22,8 @@ const cell = (x, id, l) => { const r = x.st.playerBoxScores.find(b => String(b.p
   await T('1b …with not one read of Real more than before (20.5 a minute), GETs alone', async () => [mlb.all <= 20.6 && !mlb.bad, [mlb.all, mlb.box, mlb.light]]);
   await T('1c a sport with a clock is read as it was: 12 looks at the score a minute, the box as often', async () => [nba.sd.length > 8 && nba.light <= 12 && nba.light >= 11 && nba.box <= 12.5, [nba.sd, nba.light, nba.box]]);
 
+  const fl = await speed({ ...o, sport: 'nba', g: [25000, 30000], seconds: 420, failL: [100, 106] }); await T('1d one read of the score Real fails: the scores that come in the minute its reads rest stand within 7 s, the box telling when to ask (before: 9 s here, 24 on the real page)', async () => [fl.sd.length > 8 && !fl.left && q(fl.sd, 1) <= 7 && fl.all <= 31.3, [fl.sd, fl.all]]);
+
   /* ---- 2 */
   const F = man('soccer', 'F'), L2 = { period: 2, min: 67, sec: 0, a: 1, h: 1 };
   await T('2. a shot put down as on target after all: two shots before and after, and the parts of his bar are drawn again', async () => {
