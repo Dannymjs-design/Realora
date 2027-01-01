@@ -49086,6 +49086,8 @@ Answer with the JSON object described by the response format.`;
   const lapIn = (S, x, end) => !S || S.E == null || !!end || ((!S.kn || S.kn.some(k => Math.abs(k - x) < 1e-6)) && (x <= 0 || (S.ge ? S.E > x - 1e-9 : S.E > x + 1e-9)));
   /** Where such a game usually ends, by the ones still on at x: the middle one of them (a match has no regulation: "needs 3 more, usually about 9 games left") | null. */
   const lapEnds = (rows, x) => { const L = rows.filter(r => r && r.P && lapIn(r, x)).map(r => r.E).sort((a, b) => a - b), n = L.length; return n ? +((L[(n - 1) >> 1] + L[n >> 1]) / 2).toFixed(2) : null; };
+  /** Whether a number can fall again (a margin, a score against par): past the line it has won nothing yet, and under it lost nothing. */
+  const lapLoose = s => s.kind === 'spread' || /^(?:tp|mar|gmar|smar)$/.test(s.key);
   /** Less is ahead: a score against par, strokes. */
   const lapUp = (sel, s) => (sel.sp === 'golf' && /^(?:tp|st)$/.test(s.key) ? -1 : 1);
   /* ---- the axis */
