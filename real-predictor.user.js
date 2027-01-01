@@ -24970,6 +24970,7 @@
    * Late (the table still on its way from Edge, or his rows of the evenings, which prove him, not read yet: a cold tab), it comes in with the next basket or period, when every number moves anyway. Only in the first `wait` ms after his first live number in the tab may it still come in: a page just opened waits that long and says nothing (sxRtbWait).
    * One memory for the page, the row and the saved line, so the three are one number at every moment. Tab memory. → whether it counts now (on: it could). */
   function sxRtbLt(id, o, on) {
+    if (preIn) { const e = RTB.lt.get(id), w = e && e.g === o.gid ? e.S.get(`${o.per}|${o.sc}`) : undefined; return w === true || w === false ? w && on : on; } /* (1.109.0: a page read ahead has said no number yet: it settles nothing) */
     let e = RTB.lt.get(id); if (!e) { if (RTB.lt.size > 600) RTB.lt.clear(); e = { t: Date.now(), g: o.gid, S: new Map() }; RTB.lt.set(id, e); } if (e.g !== o.gid) { e.g = o.gid; e.S.clear(); }
     const k = `${o.per}|${o.sc}`, w = e.S.get(k), soon = Date.now() - e.t < SX_RTB.wait + 400; if (w === true || w === false) return w && on; if (w === 0 ? !soon : !on && !soon) on = false; /* (0: a number was made without it at this score; only while a page is still waiting may it come in) */ if (e.S.size > 40) e.S.clear(); e.S.set(k, on || !soon ? on : 0); return on;
   }
