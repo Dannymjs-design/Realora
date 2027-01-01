@@ -36499,7 +36499,7 @@ let trayRoot = null;
   }
   /** What the plays say more than a box of the game on screen → { m: Map of player → his row with it laid in, until } | null. */
   function pvMake(B, boxAt, sp, now) {
-    const gid = cur.game.id, ice = sp === 'nhl' ? PV_LACK_ICE : sp === 'soccer' ? PV_LACK_SOC : PV_LACK, fresh = sp === 'soccer' ? SG_UP : PV_NEW, MT = PV_MT[pvFam(sp)] || {}, m = new Map(); let until = Infinity;
+    const gid = cur.game.id, ice = sp === 'nhl' ? PV_LACK_ICE : sp === 'soccer' ? PV_LACK_SOC : PV_LACK, fresh = sp === 'soccer' ? 90e3 /* (1.107.0: its own, no longer the score's SG_UP: the box names a scorer some 36 s after the play) */ : PV_NEW, MT = PV_MT[pvFam(sp)] || {}, m = new Map(); let until = Infinity;
     for (const r of B) {
       const pid = String(pidOf(r) ?? ''), P = pid ? plOf(gid, pid, sp) : null; if (!P || !Array.isArray(r.statValues) || PV.no.get(pid) > now) continue; const more = new Map(), read = boxRowAt.get(r) || boxAt; let back = false;
       for (const c of r.statValues) for (const [x, has, yd] of pvCells(c, MT)) {

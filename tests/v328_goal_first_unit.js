@@ -8,12 +8,13 @@ const run = (file, goal, place = 'a') => new Promise(r => execFile(process.execP
 const first = (L, v) => (L.find(x => String(x[1]).replace('+', '') === v && x[0] > -50) || [])[0], REAL = { score: 17000, box: 24000, man: 36000 };
 (async () => {
   let old = null; try { old = gitShow('1905345', 'real-predictor.user.js'); } catch { old = null; } const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rp328-')), was = path.join(tmp, 'old.user.js'); if (old) fs.writeFileSync(was, old); else noHistory('v328: the waits before');
-  const ats = [60000, 61700, 63400, 65100], [N, O, [B]] = await Promise.all([Promise.all(ats.map(at => run(FILE, { at, ...REAL }))), old ? Promise.all(ats.slice(0, 2).map(at => run(was, { at, ...REAL }))) : [], Promise.all([run(FILE, { at: 60000, ...REAL, off: 12000 })])]);
+  const ats = [60000, 61700, 63400, 65100], [N, O, [B, LT]] = await Promise.all([Promise.all(ats.map(at => run(FILE, { at, ...REAL }))), old ? Promise.all(ats.slice(0, 2).map(at => run(was, { at, ...REAL }))) : [], Promise.all([run(FILE, { at: 60000, ...REAL, off: 12000 }), run(FILE, { at: 60000, ...REAL, man: 55000 })])]);
   const s = x => [first(x.goal, '41'), first(x.man, '11')]; console.log(`      a goal, seconds after Real's play of it: the score ${O.map(x => s(x)[0])} → ${N.map(x => s(x)[0])}; the scorer's own ${O.map(x => s(x)[1])} → ${N.map(x => s(x)[1])}`);
   await T('1a the score and the scorer\'s count stand within one read of the plays (6 s); before, only when Real\'s score and box had them (17 s, 36 s)', () => [N.every(x => s(x).every(v => v != null && v >= 0 && v <= 6.5)) && O.every(x => s(x)[0] >= 17 && s(x)[1] >= 36), [N.map(s), O.map(s)]]);
   await T('1b it says so until Real\'s own has it ("+"), then it is Real\'s number, never back and forth', () => [N.every(x => x.goal.map(y => y[1]).join() === '40,41+,41' && x.man.map(y => y[1]).join() === '10,11+,11'), N.map(x => [x.goal, x.man])]);
   await T('1c what it costs: ten small reads a minute of that one match while play is on, no more boxes than before, GETs alone', () => [N.every(x => x.feed > 5 && x.feed <= 10.5 && !x.bad && x.box <= 11.5) && O.every((x, i) => N[i].box <= x.box + 1), N.map(x => [x.feed, x.box, x.all]).concat(O.map(x => [x.feed, x.box, x.all]))]);
   await T('1d taken back in the plays (a review): gone with the next read, the scorer\'s too', () => [B.goal.map(y => y[1]).join() === '40,41+,40' && B.man.map(y => y[1]).join() === '10,11+,10' && B.goal[2][0] <= 18.5 && B.man[2][0] <= 18.5, [B.goal, B.man]]);
+  await T('1e (1.107.0) a box that names the scorer only after 55 s: his "+1" stands until then, it doesn\'t go and come back', () => [LT.man.map(y => y[1]).join() === '10,11+,11' && LT.goal.map(y => y[1]).join() === '40,41+,41', [LT.man, LT.goal]]);
   fs.rmSync(tmp, { recursive: true, force: true });
 
   /* ---- 2 */
