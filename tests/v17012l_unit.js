@@ -249,7 +249,7 @@ const NAMES = ['lpLeaseTake', 'cur', 'view', 'wrappedFetch', 'boxFastTick', 'rea
     const tick = (/const CLOCK_REST = 60000;[\s\S]*?\n {2}setInterval\(\(\) => \{\n[\s\S]*?\n {2}\}, 300\);/.exec(SRC) || [''])[0];
     check('§5b the store is looked at folded too (no view.open in the 300 ms turn\'s first gate), never in a hidden tab', /if \(!cur\.watch \|\| !cur\.game \|\| !isLive\(cur\.game\) \|\| document\.hidden\) \{/.test(tick));
     check('§5c0 (guard) the clock read only while Real\'s store is not trusted — 1.70.10\'s own rule, storeAlive (no /light through a timeout while the store is alive)', /if \(storeAlive\(\) \|\| periodLeft\(cur\.game, cur\.sport\) == null/.test(tick) && !/storeQuiet/.test(SRC));
-    check('§5c the clock read while the store gives nothing: 5 s open, 9 s folded, one /light in 4 s', /CLOCK_FAST_MS = Math\.round\(CLOCK_READ_MS \* 5 \/ 9\)/.test(SRC) && /fold \? CLOCK_READ_MS : CLOCK_FAST_MS/.test(tick) && /lightAt < LIGHT_CAP_MS/.test(tick));
+    check('§5c the clock read while the store gives nothing: 5 s open, 9 s folded, one /light in 4 s', /CLOCK_FAST_MS = Math\.round\(CLOCK_READ_MS \* 5 \/ 9\)/.test(SRC) && /fold \? CLOCK_READ_MS : CLOCK_FAST_MS/.test(tick) && /lightAt < \(slow \|\| LIGHT_CAP_MS\)/.test(tick));
     check('§5d (guard) the fast poll asks nothing in a hidden tab (boxFastTick\'s first gate)', /\(!ten && INDIVIDUAL\.has\(watch\.sport\)\) \|\| document\.hidden \|\| !view\.open\)/.test(SRC) /* (moved, 1.96.0: tennis has it too) */);
   }
   done();
