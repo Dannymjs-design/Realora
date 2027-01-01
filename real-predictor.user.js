@@ -18756,7 +18756,7 @@
       .then(b => { if (b == null || sig.aborted) return null; return slowTime('land', () => { try { sxAvSee(b, path); } catch { /* no picture */ } const x = parse(b, path); if (x && b.s2) x.s2 = [b.s2, b.s2w]; if (x && b.s2x) x.s2x = 1; return x; }); })
       .then(x => { if (sig.aborted) return; if (x == null || !sxPut(path, x, x.s2x ? 60e3 : typeof ttl === 'function' ? ttl(x) : ttl)) sxErr.set(path, Date.now()); else sxErr.delete(path); },
         e => { if (isCancel(e) || sig.aborted) return; if (e && e.refused && o.onRefused) o.onRefused(e); sxErr.set(path, Date.now()); })
-      .finally(() => { if (sxFly.get(path) === pr) sxFly.delete(path); if (preP.delete(path)) { PRE.got = 1; preSoon(); /* (1.109.0: what comes after it is asked for at once) */ if (!sxUse.has(path)) { sxAhN = 1; return; } } /* (1.90.0: read ahead, and nobody waits for it: no draw) */ sxVer++; sxKick(); });
+      .finally(() => { if (sxFly.get(path) === pr) sxFly.delete(path); if (preP.delete(path)) { PRE.got = 1; preSoon(); /* (1.109.0: what comes after it is asked for at once) */ if (!PRE.own.delete(path) && !sxUse.has(path)) { sxAhN = 1; return; } } /* (1.90.0: read ahead, and nobody waits for it: no draw) */ sxVer++; sxKick(); });
     sxFly.set(path, pr);
     return old;
   }
@@ -26056,7 +26056,7 @@
   /* ---- 1.90.0 — reading ahead (the owner, Dec 30 2026: "i also feel like more stuff can be pre loaded, i think my pc can handle it worse case scenario i can disable it in settings for both mobile and desktop"). ⚙ "Read ahead" (preload, on; each device its own). While 🔍 shows, the panel is open, the tab in front, and nothing else reads — not the page, not the
    * main screen, not a reading —, what he is likely to tap next is read, two answers at a time at most: on a player's page their plays of the season (every period) and the players of their game; on a side's page both sides' players; on the main screen the players of the game picked, else of the next games. Each the very read a tap would make, kept as that read is kept, so the tap
    * finds it here. PRE_N of them in ten minutes at most (half on a phone); a kind Real holds back, or any 429, and nothing more is read ahead for PRE_REST. Never for a number, a line or a reading: only sooner. ---- */
-  const PRE_MS = 10 * 60e3, PRE_N = 300, PRE_REST = 10 * 60e3, PRE_TICK = 600, PRE = { L: [], hold: 0, ctl: null, n: 0, key: '', mx: 2, hv: null, lead: null, T: [], tAt: 0, rest: 0, to: 0 }, PRE_SP = /^(?:nba|wnba|nhl|nfl|mlb|soccer|ncaam|ncaaw|ncaaf|ncaabb)$/;
+  const PRE_MS = 10 * 60e3, PRE_N = 300, PRE_REST = 10 * 60e3, PRE_TICK = 600, PRE = { L: [], hold: 0, ctl: null, n: 0, key: '', mx: 2, hv: null, lead: null, T: [], tAt: 0, rest: 0, to: 0, mine: false, own: new Set() /* (the page on screen's own: it is drawn as they land) */ }, PRE_SP = /^(?:nba|wnba|nhl|nfl|mlb|soccer|ncaam|ncaaw|ncaaf|ncaabb)$/;
   const preOn = () => settings.preload !== false, preMax = () => (phoneIs ? PRE_N * 0.4 : PRE_N);
   /** The main screen's own reads may go on behind a page of 🔍: with reading ahead on, or for the college side whose players he asked for there. */
   const hmAhead = () => !!(view.sx && !view.mm && /^[pt]$/.test(view.sx.mode || '') && !(view.sx.sel && mmEs(view.sx.sel.id)) && (preOn() || HM.far));
@@ -26093,7 +26093,7 @@
   /** One more read of it may go (sxGet asks, last of all): counted here. */
   function preMay(path) {
     const now = Date.now(); if (mmEs(path) || s3Own(path) || s2Own(path) || PRE.L.length >= preMax() || [...preP].filter(p => sxFly.has(p)).length >= PRE.mx) return false;
-    if (patBusy(path.split('?')[0].replace(/\d+/g, '#'), now)) { PRE.hold = now + PRE_REST; return false; } PRE.L.push(now); PRE.n++; preP.add(path); return true;
+    if (patBusy(path.split('?')[0].replace(/\d+/g, '#'), now)) { PRE.hold = now + PRE_REST; return false; } PRE.L.push(now); PRE.n++; preP.add(path); if (PRE.mine) PRE.own.add(path); return true;
   }
   /** The question of the page fn opens, and nothing of it opened → q | null. */
   function preSee(fn) {
@@ -26135,7 +26135,7 @@
   /** One look at the pages to read ahead → how many reads it asked for, −1: one is under way, and nothing else is to be read ahead; 0: none of them wants anything now. */
   function preDeep(now) {
     if (!preCan(now)) return 0; PRE.L = PRE.L.filter(t => now - t < PRE_MS); const me = PRE.lead && !PRE.lead.done ? null : preMe(), T = me && !me.done ? me : PRE.lead; if (now - preBackAt < PRE_BACK && !T) return 0; if (sxFlyO() || cur.phase === 'busy') return 0;
-    if (T && !T.done) return now < PRE.rest && T.n > 2 ? -1 : preRun(T, 4) || -1;
+    if (T && !T.done) { if (now < PRE.rest && T.n > 2) return -1; PRE.mine = T === me; try { return preRun(T, 4) || -1; } finally { PRE.mine = false; } }
     if (now - userAt < 700 || bgListGathering() || Date.now() - bdRoll < 600 || bdPress) return 0; const X = preSeen(now).find(x => !x.done); if ([...HM.fly.keys()].some(k => k[0] !== 'X') || now < PRE.rest || PRE.L.length >= preMax() * PRE_IDLE) return 0; /* (the main screen's own reads first, but for the turns of its live boxes) */ return X ? preRun(X, 2) || (X.done ? 0 : -1) : 0;
   }
   /** What it waited for is in: the next look now, not at the next turn. */
