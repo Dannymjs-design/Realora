@@ -374,3 +374,9 @@ Players' whole-game numbers, by eighths of the game, against the number before t
 - **The NBA's form** (20 games, the margin's likeness, 64 games' weight against it): -0.31%, **-0.41% [-0.51, -0.29]**. **Fails**: the bar was 0.5%, and its twin, which knows only the side's average goals in those 20 and no race, does better (-0.67%). What helps is how much they score lately, not where the line ran.
 - **A lead, not a rule**: that twin (64 games' weight), and the base saying 3.5 to 7% too few goals still to come. Known flaw of this test: ESPN dates a goal of the first half's added time 45', so it was counted as still to come at half-time, in base and forms alike. Needs its own rule and other matches.
 - **Spent**: soccer Jul 1 to Dec 31 2026 for a side's live goals.
+
+## Each side's home and away split in soccer's goals model (seen Jan 1 2027 beside one watched match; nothing changed)
+- **Seen**: `goalsModel` takes a fixed home edge (1.1 and 0.9) and each side's own home / away split besides. At Neom v Al Ahli it made the home side the favourite (43% to 33%; without the split 35% to 41%), on eight matches a side.
+- **Replayed** outside the script on 952 Saudi league matches (2022-23 to Jan 1 2027), the winner's three chances: squared miss 0.573 with it, 0.568 without; log loss 0.966 and 0.957; paired t 2.1, worse in 4 of 5 seasons.
+- **A lead, not a rule**: one league, looked at after the fact. Before a test: the split shrunk by its matches, chosen on other leagues, marks written first, judged once on matches not used here. **Spent**: the Saudi league to Jan 1 2027 for the winner before a match.
+- **Beside it**: a side a goal up at 90'+5' was given 99%: added time is six minutes whatever happened. Not measured.
