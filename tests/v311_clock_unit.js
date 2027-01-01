@@ -1,4 +1,4 @@
-// 1.98.0 — the clock of a page of Stats (the owner, Jan 1 2027: "Move the fast live path to Stats pages and saved lines, so nothing gets slower", and his "Go with your picks" to, among them, the outside clocks): for the game a page is of,
+// 1.99.0 — the clock of a page of Stats (the owner, Jan 1 2027: "Move the fast live path to Stats pages and saved lines, so nothing gets slower", and his "Go with your picks" to, among them, the outside clocks): for the game a page is of,
 // or the one picked on the main screen, the time runs on between Real's answers, by the clock the panel has always made (clockNow), written in place; on no other page is anything written or asked. A made-up game, time held by the test.
 // Run: node tests/v311_clock_unit.js
 const { load, check, done } = require('./_script'); const real = Date.now; let now = Date.parse('2026-12-24T00:30:00Z'); Date.now = () => now;

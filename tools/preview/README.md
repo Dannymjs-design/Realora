@@ -10,7 +10,7 @@ open preview/index.html                # the gallery
 ```
 
 Options: `--only=nba-live-tiles,settings` (some views), `--desktop` / `--phone` (one device), `--out=<dir>`, `--jobs=4` (scenarios side
-by side), `--audit` (the measuring audit, below), `--first-list` (the list views at the first list's first sight, below), `--long-start` (the games start the day after tomorrow at 11:51 PM — the head's longest start, "Tue 11:51 PM"), `--list` (the views; `--list --json` for a tool). Every view takes about 15 minutes (the
+by side), `--audit` (the measuring audit, below), `--long-start` (the games start the day after tomorrow at 11:51 PM — the head's longest start, "Tue 11:51 PM"), `--list` (the views; `--list --json` for a tool). Every view takes about 15 minutes (the
 13-game list's scenario is the long one: about 5–7 minutes a device). It needs Playwright with its Chromium (a cloud container has both: `chromium.launch()`
 needs nothing), else puppeteer (`npm i --no-save puppeteer`, as the CI's browser tests do; `PUPPETEER_EXECUTABLE_PATH` for a Chrome you have).
 Without either it stops with a message (exit 3). It never installs a browser.
@@ -37,42 +37,25 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 
 ## The views
 
-`node tools/preview/build.js --list` prints them. Game views for **NBA, soccer, NHL and NFL** (NBA and soccer on the phone too):
+`node tools/preview/build.js --list` prints them (1.99.0: the pages of Stats, the Saved list and what stands behind ⚙; the reading of whole games and its lists are gone).
 
 | view | the state |
 |---|---|
-| `<sport>-pre-team` / `-pre-props` / `-pre-projections` / `-pre-polls` (NBA, soccer) | before the start, with a reading: Team picks (tiles, picks), Props, Projections, Polls |
-| `<sport>-live-tiles` | in play: the LIVE line and the Winner / Spread / Total tiles with the path chart |
-| `<sport>-live-drop` / `-live-board` / `-live-props` | in play: "Wait for the drop", the Live board, the prop cards with their live meters |
-| `<sport>-live-full`, `-live-shut`, `-live-more` (NBA, soccer; 1.83.3) | in play: the open tile tapped (all of it), the lit cell tapped again (no tile open), the tab row's "⋯" open (when the reading was made, Hold, Refresh, 📈 🔧 ⚙) |
-| `<sport>-live-cards` (NBA, NFL, NHL; 1.84.31) | in play, the switch on "Pre-game": its Top picks, the game's total and spread as the tiles name them |
-| `<sport>-live-second` (NBA, NFL, NHL, desktop; 1.84.31) | in play: ⧉ the second panel on the same game beside the main one |
-| `<sport>-live-mybets` (NBA, soccer) | in play: "Your bets on this game" after a ★ mark |
-| `<sport>-live-projections` (NBA, soccer on the phone too; NHL, NFL desktop) | in play: Projections — the live columns ("Now", the parts to come), running ahead / behind, every player |
-| `<sport>-final-results` | finished: Results |
-| `working`, `paused` | a reading being made (its step, clock and Cancel), and paused part-way (Resume) |
+| `settings`, `record`, `problem-log`, `folded` | ⚙, 📈 and 🔧, and the panel folded |
+| `read-saved`, `read-player` (1.99.0) | a game with saved lines on and read by Claude: the Saved list, and the page of one of them with its card |
+| `game-pre`, `game-live`, `game-live-table`, `game-nhl` (1.99.0) | a game's own page: before the start; in play with who wins, the total and the margin; everybody's numbers under it; an NHL one |
 | `folded` | the panel folded to its head (a phone: to its round button) |
-| `icon-idle`, `icon-reading`, `icon-ready`, `icon-open`, `icon-live`, `icon-alert`, `icon-light`, `icon-noroom` (1.81.0) | the folded panel's button, state by state: in a stand-in for Real's side bar on a computer (`harness.js`, `S.rail` — its ids, words and measures, shapes of our own), round on a phone; `icon-noroom`: a window too low for one more item, the folded head as before |
+| `icon-idle`, `icon-open`, `icon-live`, `icon-alert`, `icon-light`, `icon-noroom` (1.81.0) | the folded panel's button, state by state: in a stand-in for Real's side bar on a computer (`harness.js`, `S.rail` — its ids, words and measures, shapes of our own), round on a phone; `icon-noroom`: a window too low for one more item, the folded head as before |
 | `settings`, `record`, `problem-log` | ⚙, 📈, 🔧 |
-| `nokey-freelook`, `nokey-freelook-live` | no API key: the short view with the free look — before the start, and in play ("Model from here") |
-| `list-picker`, `list-reading`, `list-read`, `list-home` | 🎯 the games list: the picker, a list being read, a list read (rows, best picks, combos), "Your lists" |
-| `list-queue` | a 13-game list being read: four in flight ("Reading 4 at once — …"), some read, the rest queued ("next in line", "reads about 5th — starts in …, may start first"), the head's 🎯 n/m |
-| `list-retry` | a list where Real failed games: waiting on its back-off (1st failure), its 3rd failure (Try again), due now, failed for good (Try again), beside read games |
-| `list-board`, `list-live` | the 13-game list in play: the night board (one line a game, legs as dots), and the full view (LIVE rows, "on track for", legs' chance now, "So far", combos from here) |
-| `second-panel` (desktop) | ⧉ the second panel beside the main one, over the list in play (the phone layout hides it) |
-| `list-home-many` | "Your lists" with eight kept: one being read in another tab, pinned, Today, Upcoming, Earlier by day with results, the rest waiting on a spent budget |
-| `list-picker-freelook` | the picker: picked games with the free look's line, and a draft offered ("Your picks from before") |
-| `nba-periods-pre` / `-open` / `-q1` / `-half` / `-q3`, `ncaam-periods-pre` / `-h1` / `-half` | (1.70.12 (p)) basketball's Periods box on Team picks by the game clock — before the tip (`-open`: the 2nd half's row tapped open, its lines as their cards), the 1st quarter (men's college: the 1st half) under way, halftime, after three; a four-quarter league and men's college (halves only) |
-| `nba-live-settled` (1.70.12 (s)) | in play: the Total and Spread heads' Settled figure with "raw …" beside it and their HOLDING badges against the reading's own lines (VOLATILE, a ★ row's badge and the drop row's badge are checked in `tests/v17012s_unit.js`: the made-up game doesn't reach them) |
 | `sx-search` | 🔍 the stat explorer's search, empty: tonight's games, the saved pages, the recent lookups, then the game on screen's players and teams |
 | `sched-played`, `sched-coming`, `sched-years`, `sched-err`, `sched-err-coming`, `sched-head`, `sched-wide` (desktop) (1.81.0) | the schedule over a page: a player's games played against the line in hand, a side's games to come; a side's head with the calendar and the star beside the name and the switch under them; last season's games under this one's; what stands when Real doesn't give the side's list; and the word and the drawer of a wide panel |
 | `home-tonight`, `home-lines`, `home-combo`, `home-live`, `home-live-lines` (1.96.0: how old each game's numbers are, beside its clock), `home-filter`, `home-game`, `home-pair`, `home-quiet`, `home-search`, `home-behind`, `home-wide` (desktop), `home-began`, `home-told`, `home-results`, `home-results-combo`, `home-last` (1.81.0) (desktop) (1.84.2) | the main screen, opened by the folded button on a page of Real's with no game: an hour before the first game (its top, its lines, its combo with who is out and the teams), with games on, the filter open, the lines on a long run with what stands behind each, one game, its header tapped (the first side's page, the other picked), a day with none, the field tapped (its own row below), a long run's own chart page, the two columns of a wide panel, two games that began while it stood open, what was told while the panel was folded, the night's results, and last night's the next morning. The lines as a table: by start time, by L10 dragged sideways, every column at 780 px, with games on. A made-up evening answers for the whole of Real (`evening.js`) |
 | `more-home`, `more-pick`, `more-match`, `more-form`, `more-side`, `more-side-stats`, `more-player`, `more-before`, `more-final` (1.85.0) | soccer Real doesn't have, from the made-up day in `more.js` (ESPN's shapes, nothing captured): the strip on the main screen (wide on a desktop), the list behind it, a match on now with its Form tab, one of its sides' chart (corners) and Stats page, a player's chart, one before kick-off, one that is over |
-| `season-player`, `season-lit`, `season-side`, `season-qb`, `season-game`, `season-read`, `season-home`, `season-foot`, `season-one` (NEXT) | the time of the season: an NBA player whose side has one game left, his page with the chip and what to look for (his own last games of last season counted), the same games lit in the chart; an NFL side and its quarterback in week 17; that NFL game's page before and after its reading; the main screen with the NFL's and college football's words under the sports, its foot with the sports that are off and when they are back, and a game picked there. The made-up games carry Real's kind of season, week and records (`fixtures.js`' `tg`) |
+| `season-player`, `season-lit`, `season-side`, `season-qb`, `season-game`, `season-home`, `season-foot`, `season-one` (NEXT) | the time of the season: an NBA player whose side has one game left, his page with the chip and what to look for (his own last games of last season counted), the same games lit in the chart; an NFL side and its quarterback in week 17; that NFL game's page before and after its reading; the main screen with the NFL's and college football's words under the sports, its foot with the sports that are off and when they are back, and a game picked there. The made-up games carry Real's kind of season, week and records (`fixtures.js`' `tg`) |
 | `home-why`, `home-why-rows`, `sx-why` (1.84.8) | A game with a starter doubtful: a few words under a name say why the projection stands well off that player's average ("Osmore out", "fewer minutes lately", "ORE allow more"); further down; and one of those lines opened, the same words in the page's strip. |
 | `home-quick`, `home-quick-gone`, `home-quick-none`, `home-quick-live`, `home-quick-wide` (desktop) (1.84.2; 1.84.28) | quick starts, the short strict list: three who pass every gate, each with why; the same night once one of them is listed questionable; a night with nobody; in play, seen four minutes in and again after, with what each has and what that was worth on finished games; in the wide panel |
-| `edge-stars`, `edge-settings` (1.81.0) | the ★ lines told on the phone: "Your bets on this game" with one line the owner's server can't count, and ⚙'s switch with where it stands (the server stood in for here: `harness.js`, `S.edgeCant`) |
-| `lines-page`, `lines-page-alt`, `lines-page-1q`, `lines-page-none`, `lines-page-one`, `lines-page-live`, `lines-side`, `lines-cards-pre`, `lines-cards`, `lines-tiles`, `lines-home`, `lines-home-live`, `lines-saved`, `lines-settings` (1.97.0) | the lines of the owner's apps, through his server: the strip under a player's and a side's projection (three apps, one app, another of their lines tapped, a quarter, none; in play with one app's line taken off and one not read for a while), the tag on the game's cards and tiles, under the main screen's rows and in the Saved list, and ⚙'s switch |
+| `edge-settings` (1.81.0) | the ★ lines told on the phone: "Your bets on this game" with one line the owner's server can't count, and ⚙'s switch with where it stands (the server stood in for here: `harness.js`, `S.edgeCant`) |
+| `lines-page`, `lines-page-alt`, `lines-page-1q`, `lines-page-none`, `lines-page-one`, `lines-page-live`, `lines-side`, `lines-home`, `lines-home-live`, `lines-saved`, `lines-settings` (1.97.0) | the lines of the owner's apps, through his server: the strip under a player's and a side's projection (three apps, one app, another of their lines tapped, a quarter, none; in play with one app's line taken off and one not read for a while), the tag on the game's cards and tiles, under the main screen's rows and in the Saved list, and ⚙'s switch |
 | `find-empty`, `find-typing`, `find-team`, `find-part`, `find-none`, `find-real`, `find-near`, `find-league`, `find-game`, `find-left`, `find-wide` (desktop) (1.81.0) | the search as it is typed: empty; a player, a stat and an opponent; a side with a line of his own; half a name; nobody by that name; what Real's list gave; names close to it; a league typed alone; two sides and a line; words that can't be had; and the two columns of a wide panel |
 | `sx-player`, `sx-player-bar`, `sx-player-1q` | a player opened from his prop card (Pts + Ast Under, the reading's line and projection preloaded): the line bar, the hit-rate strip, the bar chart, filters, splits, matchup and log; a bar tapped; the 1Q pill — each quarter rebuilt from the made-up plays |
 | `sx-team-for`, `sx-team-against`, `sx-team-margin` | a team, by the switch in its head (1.78.0; For, Against and Game before): an NHL side's own numbers, what an NBA side allows, its margin |
@@ -88,7 +71,7 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `sx-player-live` (1.72.0) | the player opened while his game is on: the reading's projection beside where the panel has him on track for |
 | `sx-player-1q-szn`, `sx-player-opp` (1.73.0) | his 1st quarter after a tap on the greyed season tile (every game read; `sx-player-1q` has the tiles greyed, each with how many games it needs); an opponent picked from the filters' own list (1.77.0: this season's games against that side and last's) |
 | `sx-player-foul`, `sx-player-final` (1.73.0) | the player's page with him fouled out, and at the final: his number, the line won or lost |
-| `miss-report`, `miss-list`, `miss-card`, `miss-card-live` | a number far off reported: under the chart, under 🔧, on a card at the final and in play |
+| `miss-report`, `miss-list` | a number far off reported: under the chart, under 🔧, on a card at the final and in play |
 | `sx-cbb-1h-live` (1.73.0) | men's college basketball, a side's page: the game's total points in the 1st half while that half is on (the owner's own case) |
 | `sx-team-players` (1.73.0) | a team's players, opened under its head |
 | `sx-team-win` (1.71.3) | an NBA team's wins, Yes / No, game by game |
@@ -120,7 +103,7 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `sx-hover` (1.78.0, desktop alone) | a bar under the mouse: the line over the chart says that game |
 | `home-next-all`, `home-stat`, `home-stat-team`, `home-stat-game`, `home-stat-live` (1.90.0) | the main screen: Next up opened in its place; a stat name tapped under it, a player's and a side's, inside a picked game, and with games on |
 | `team-combo`, `team-combo-live`, `home-combo-live` (1.94.1), `sx-game-players`, `sx-players-live` (1.90.0) | a side's page at its projected combo, before the game and in it; everybody of both sides from the total, and with Real's rating of the game so far |
-| `who-cards`, `who-table`, `who-page`, `who-sheet`, `who-soccer` (1.96.0) | whether each player is playing: an NBA game with five a side on the floor and one the chat has seen leave (the prop cards, the Projections, a player's page, the sheet of who plays), a soccer match with its line-ups |
+| `who-page`, `who-sheet` (1.96.0) | whether each player is playing: an NBA game with five a side on the floor and one the chat has seen leave (the prop cards, the Projections, a player's page, the sheet of who plays), a soccer match with its line-ups |
 | `sx-now-saved`, `sx-now-saved-side` (Dec 27 2026) | the page of a saved line while the game is on: Hold, Watch or Exit at the foot of its number, a player's and a side's |
 | `sx-in-open`, `sx-in-h2h`, `sx-in-under`, `sx-in-1q`, `sx-in-szn`, `sx-in-mar`, `sx-in-win`, `sx-in-total`, `sx-in-reb`, `sx-in-shots`, `sx-in-goalie`, `sx-in-goals`, `sx-in-pass`, `sx-in-catch`, `sx-in-soccer`, `sx-in-goal`, `sx-in-pre`, `sx-in-side`, `sx-in-rows`, `sx-in-rows-open` (1.89.0) | tonight in the tiles and on the clock of "When it came in": a line not passed, passed, an Under lost, a quarter over, a spread and a win as they stand, in four sports, before a game; game by game and the lines around it, open; the shares made in their colours; a side's supporting stats at first sight |
 | `sx-now-home`, `sx-now-1q`, `sx-now-4q`, `sx-now-left`, `sx-now-first15`, `sx-now-corners`, `sx-now-h2h`, `sx-now-total` (1.84.6) | their game on while another is open on Real: opened from the main screen, the 1st quarter in the 3rd, a quarter not begun, how much of a half is left, a match's first 15 minutes with no goal in them, a side's corners, one opponent, a side's total |
@@ -129,30 +112,11 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `sx-when-change`, `sx-when-change-under`, `sx-when-change-bar` (1.91.0) | "When it came in" with two games whose count a scorer changed, in yellow: one taken back in play (as Real's own plays keep it), one after the final (as this browser saw it); the Under, which won them; one of the two tapped |
 | `sx-pics-hover` (1.78.0, desktop alone) | a candle under the mouse: the line under the card's name says that game |
 
-How the games list's own states are reached — each one the script can really be in, none drawn by hand:
-- `list-queue`: the stand-in reads the list's first games, then its calls are held (`S.stall`, let go by `S.release`) so four stay in flight
-  (the list's own four at a time) and the rest wait. The queue's words time a turn by the list's own readings (`mxPerRead`: the median `ms`
-  on `bgRead`); the stand-in reads a game in seconds, so those `ms` are set to 25 minutes in storage — a slow reading — and the last games,
-  starting close together, are the ones whose turn may come after their start.
-- `list-retry`: a second list made in storage as 🎯 keeps one, with read games and four Real failed, each marked as `bgReadOne` marks a
-  failure on Real (`bgRead`: `st: 'failed'`, `why: 'real'`, `rf`, `n`, `at` — as `tests/v1708_multi_unit.js` does). The one due now stays
-  waiting because the four in flight hold every slot.
-- `list-board` / `list-live` / `second-panel`: every game read, then the page's clock 70 minutes past the first start. This scenario alone
-  also replaces `BGL_TICK = 18000` and `setInterval(() => { bglTick(); }, 18000 + 7);` with 3000 (the games you left read one a turn), so a
-  13-game list's rows are read in play in under a minute.
-- `list-home-many`: eight lists in storage (`multi`), one named in another tab's fresh lease (`bgLease`, as a tab leading the reading writes
-  it), three of past days with the summary a finished list keeps (`s.sum`); ⚙'s daily budget 0, so the reader's gate is shut ('budget').
-- every list scenario (1.70.10): the games list's explainer folds for good once seen (`exSeen`'s `mxintro`, 1.70.6's first-sight rule), so
-  the list views are built as the owner sees them from his second list on — the mark seeded two hours old; `--first-list` builds them
-  without it (the first list after 1.70.10: "How this list reads" open its first 3 minutes). The game scenarios likewise seed the disagreement banner's fold (`exSeen`'s `agree`, folded once seen); `--first-list` leaves it out too.
-- `nba-live-settled` (1.70.12 (s), the `stab` scenario): the game in play with a reading asked in play held (`S.stall`), so the badge
-  follows the pre-game reading's own lines; the scenario replaces `const SLD_READ = 30000` (the badge's read, 1.5 s here).
-- `list-picker-freelook`: three games picked with automatic readings off; the free look reads a picked game with no reading by itself
-  (`flListNext`); a draft in storage (`multiDraft`) is offered on top.
+How some of them are reached:
 - the `sx-*` views (1.71.0): four made-up games marked `deep` in `fixtures.js` (NBA 880401, NHL 880402, soccer 880403, men's college 880405) whose sides have a
   whole made-up season — 22 games, 2 of them against each other, each with its box, period rows, a play feed whose players' parts add up to
   their box lines, the players' season logs (only when asked with `limit=`, as the explorer asks), schedules, season feeds with ranks and
-  rosters. The scenario reads the NBA game, opens Props, taps the first player's name (the deep link), waits for the explorer's text to
+  rosters. The scenario opens a player by the search, waits for the explorer's text to
   stand 2.5 s, taps a bar, then picks the 1st quarter; ‹ closes it, 🔍 opens the search; a team is opened from the search and its lens and stat pills
   tapped as you would.
 - `sx-nfl-*`, `sx-golf`, `sx-ufc`, `sx-tennis` (1.71.3) come from a session of their own (`sxsScenario`): one deep NFL game (880404: 14 games a side, a
@@ -174,9 +138,7 @@ How the games list's own states are reached — each one the script can really b
   `fixtures.js`' (`faces`: made-up codes on every answer, one player in eight without; `FACE`: a grey face or a shield): the page's requests for Real's image host are
   answered from there, so no picture of Real's is ever fetched or kept
 
-**Not covered yet**: tennis, golf, UFC (but for the explorer's), baseball and the other leagues' own views (the stand-in Claude has no reading for golf or UFC, and
-baseball's watch was never built); the waiting-for-sign-in state (with no sign-in the panel doesn't draw yet); the
-desktop alerts (the browser's own notice); Combos and Why tabs as views of their own (they are in the tabs row of every game view).
+**Not covered yet**: the waiting-for-sign-in state (with no sign-in the panel doesn't draw yet); the desktop alerts (the browser's own notice); a game's page in the sports beside basketball and hockey.
 
 ## The measuring audit (`audit.js`)
 

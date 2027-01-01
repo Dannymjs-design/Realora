@@ -3,7 +3,7 @@
 // nothing ELSE changed. The clock itself is checked in its own file. A script without it is left alone.
 function noSoc(src) {
   if (!src.includes('  const SOC_RT = {')) return src;
-  const put = (a, b) => { const n = src.split(a).length - 1; if (!n) return; /* (1.98.0: a line of the game view, gone with it) */ if (n !== 1) throw new Error(`_soc.js: ${n} × ${a.slice(0, 90)}`); src = src.replace(a, () => b); };
+  const put = (a, b) => { const n = src.split(a).length - 1; if (!n) return; /* (1.99.0: a line of the game view, gone with it) */ if (n !== 1) throw new Error(`_soc.js: ${n} × ${a.slice(0, 90)}`); src = src.replace(a, () => b); };
   put('const SOC_ADD = [3, 6],', 'const SOC_ADD = [2, 4],');
   src = src.replace(/  const stateMult = \(mine, theirs, left = 99\) => \{[^\n]*\n/, '  const stateMult = (mine, theirs) => { const d = mine - theirs, st = [[1, 1], [0.9, 1.07], [0.8, 1.03]][Math.min(2, Math.abs(d))]; return d > 0 ? st[0] : d < 0 ? st[1] : 1; };\n');
   put("  const goalCurve = x => socCurve('goal', Math.max(0, Math.min(1, x)));", '  const goalCurve = x => Math.pow(Math.max(0, Math.min(1, x)), 1.15);');

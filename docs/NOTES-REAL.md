@@ -1,6 +1,6 @@
 # Real's data: what was learned the hard way
 
-Moved out of CLAUDE.md in 1.98.0, word for word. Every endpoint and field found is in `REAL-DATA.md`. A name here that the script no longer has belonged to the game view, gone since 1.98.0 (docs/HISTORY.md).
+Moved out of CLAUDE.md in 1.99.0, word for word. Every endpoint and field found is in `REAL-DATA.md`. A name here that the script no longer has belonged to the game view, gone since 1.99.0 (docs/HISTORY.md).
 
 - Soccer clock counts up (P2 is absolute minutes). Other sports count down; `clockUp` learns otherwise (needs 2 consistent observations).
 - `/games/{id}/sport/{s}/plays`: newest first, ~15 plays; the event text is in `label` ("26' three"), not `description`/`detail`.

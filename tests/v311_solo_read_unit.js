@@ -1,4 +1,4 @@
-// 1.98.0 — Claude's reading of a saved tennis line, where a number has its own making (no clock to share out): it moves the number and his chance by the same step (svrSolo), on tools/preview/solo.js's made-up matches. Run: node tests/v311_solo_read_unit.js
+// 1.99.0 — Claude's reading of a saved tennis line, where a number has its own making (no clock to share out): it moves the number and his chance by the same step (svrSolo), on tools/preview/solo.js's made-up matches. Run: node tests/v311_solo_read_unit.js
 'use strict';
 const X = require('./_sx179.js'), { T, world, done, wait, solo } = X, SO = require('../tools/preview/solo.js'), T0 = Date.now() - 5 * 864e5, TEN = solo('tennis');
 (async () => {

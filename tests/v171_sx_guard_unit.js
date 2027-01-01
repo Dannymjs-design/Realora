@@ -1,4 +1,4 @@
-// 1.71.0 — what the stat explorer (🔍) may send, and to whom; 1.98.0: and who in the whole script may ask Claude at all. Until then this guard held every request of a whole game's reading byte for byte against the script with the
+// 1.71.0 — what the stat explorer (🔍) may send, and to whom; 1.99.0: and who in the whole script may ask Claude at all. Until then this guard held every request of a whole game's reading byte for byte against the script with the
 // explorer cut out; those readings are gone (the owner, Jan 1 2027: "AI READER FOR SAVED LINES ONLY"), so what it holds now is:
 //   a. Claude is asked in five places and no other: a saved line's game (svrRead), the insight, the question bar's way and its answer, and "Ask Claude to choose"; nothing of a whole game's reading is in the script;
 //   d. (1.84.5; the owner, Dec 24 2026: "Let Haiku read player/team stats when I'm on a player's card longer than usual (e.g., [X seconds] or switching through stats). Have it show insights on whatever stat I'm currently looking at")

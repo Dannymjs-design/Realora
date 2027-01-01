@@ -107,7 +107,7 @@ async function engine(o = {}) {
       by: z.by === 'model' ? 'model' : z.by === 'reading' ? 'reading' : 'est', ...(z.over ? { why: 'over' } : {}), ...(z.past ? { past: true } : {}), asOf: asOf(sp, g) };
   }
 
-  /** …the same as the script keeps a reading since 1.98.0, when the panel's own are of its saved lines' games alone (`svr:{sport}:{game}`: each man's numbers by his id, the score): the script takes them from there, by the same order of sources. */
+  /** …the same as the script keeps a reading since 1.99.0, when the panel's own are of its saved lines' games alone (`svr:{sport}:{game}`: each man's numbers by his id, the score): the script takes them from there, by the same order of sources. */
   function svr(sp, gameId, at, players, pp) {
     const k = `${sp}:${gameId}`, g = gameOf(sp, gameId), t = num(at) && at > 0 ? at : Date.now(), R = { v: 1, t: (g && g.t) || t, at: t, lv: '', p: {}, L: [] }; let B = null; try { B = S.hmB(sp); } catch { B = null; }
     for (const x of Array.isArray(players) && g && B ? players.slice(0, 60) : []) { const nm = x && S.normName(String(x[0] || '')), tid = x && (x[1] === 'a' ? g.a.id : g.h.id); if (!nm || !x[2] || typeof x[2] !== 'object') continue; const F = [...B.P].filter(([id, v]) => S.normName(v[0]) === nm && S.hmSide(sp, id) === tid); if (F.length !== 1) continue; const s = {}; for (const [sk, v] of Object.entries(x[2])) { if (!num(v) || v < 0) continue; let q = null; try { q = S.sxStatBy(sp, 'p', null, sk, F[0][1][1] || ''); } catch { q = null; } if (q && q.key === sk && q.kind === 'n') s[sk] = { m: v, r: v }; } if (Object.keys(s).length) R.p[`p:${F[0][0]}`] = { n: x[0], k: 'p', tid, s, q: {} }; }

@@ -147,10 +147,10 @@ function page(m, s, B) {
   return r;
 }
 function row(m, s, B) { const G = X.hmNow(X.hmGames(s.sp).find(x => x.id === m.id)), o = (key, pid, lv) => tr(() => { const z = X.hmPj({ k: 't', sp: s.sp, gid: m.id, pid, tid: pid, key, S: { key, kind: 'n' }, lv, line: null }, G); return z ? { v: z.v, now: z.now ? 1 : 0, by: z.by, lean: z.lean } : null; }); return { tot: o('tot', G.h.id, null), mar: o('mar', G.h.id, null), lt: B.tot.map(L => (o('tot', G.h.id, L) || {}).lean), lm: B.mar.map(L => (o('mar', G.h.id, L) || {}).lean) }; }
-/** A game's own page (1.98.0). */
+/** A game's own page (1.99.0). */
 function gp(m, s) { return tr(() => { const N = X.gpNum(X.hmNow(X.hmGames(s.sp).find(x => x.id === m.id))); return N ? { tot: N.a + N.h, mar: N.h - N.a, on: N.on } : null; }); }
 const out = [];
-for (const s of st) { if (s.live || /^(?:mlb|ncaabb)$/.test(s.sp)) continue; s.mdl = 1; /* (1.98.0: no whole game is read: every one by the panel's own model) */
+for (const s of st) { if (s.live || /^(?:mlb|ncaabb)$/.test(s.sp)) continue; s.mdl = 1; /* (1.99.0: no whole game is read: every one by the panel's own model) */
   const m = made(s), { g, rec, tb } = m, day = X.hmDay(), g0 = GN[s.sp], slot = s.live ? 'live' : 'pre', P = rec ? { [slot]: rec } : {};
   const j = { playerBoxScores: [], gameBoxScore: { teamBoxScores: tb || [] } }; if (m.x) { X.flMem.clear(); X.flMem.set(m.key, { ask: Date.now(), ok: Date.now(), x: m.x }); } // (as the free look keeps them)
  

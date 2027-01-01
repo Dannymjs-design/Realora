@@ -1,4 +1,4 @@
-// 1.98.0 — the panel's own row: Stats · Saved, ⚙ and the fold (the owner, Jan 1 2027: "Remove the main Realora game view (click a game and the AI reads it) and make the whole panel Stats"; "Nothing needs a press to load").
+// 1.99.0 — the panel's own row: Stats · Saved, ⚙ and the fold (the owner, Jan 1 2027: "Remove the main Realora game view (click a game and the AI reads it) and make the whole panel Stats"; "Nothing needs a press to load").
 // The panel is mounted in a small page (tests/_dom.js) and used by its own taps, as he does. Made-up saved lines. Run: node tests/v311_nav_unit.js
 'use strict';
 process.env.TZ = 'UTC';

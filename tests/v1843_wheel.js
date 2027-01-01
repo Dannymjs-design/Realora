@@ -10,7 +10,7 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
   try {
     const fx = FX.makeGame({ sport: 'nba', id: 880401, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0: Date.parse(NOW) + HOUR }), W = EV.evening({ now: NOW });
     S = await H.session(B, { device: 'desktop', games: [fx], store: { settings: { apiKey: 'sk-ant-test-stand-in', auto: false, dailyBudget: 30, open: true }, sxSaved: EV.saved(W, {}), ...EV.kept({}, ['2026-12-22T22:30:00Z']) } }); S.evening = W; S.home = true; S.rail = 'dark';
-    await S.open(fx, Date.parse(NOW) - Date.now()); await H.sleep(2500); await H.unfold(S); /* (1.98.0: the panel opens on Stats) */
+    await S.open(fx, Date.parse(NOW) - Date.now()); await H.sleep(2500); await H.unfold(S); /* (1.99.0: the panel opens on Stats) */
     await H.until(() => H.inRoot(S.page, r => !!r.querySelector('.hmg') && !r.querySelector('.hmr.sk')), 60000); await H.sleep(1500);
     const q = (f, a) => H.inRoot(S.page, f, a), box = sel => q((r, s) => { const e = r.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left + Math.min(b.width / 2, 120), y: b.top + b.height / 2, more: e.scrollWidth - e.clientWidth }; }, sel), left = sel => q((r, s) => Math.round(r.querySelector(s).scrollLeft), sel), top = () => q(r => Math.round(r.querySelector('.body').scrollTop));
     const roll = async (dy, n = 1, gap = 60) => { for (let i = 0; i < n; i++) { if (S.page.mouse.wheel.length >= 2) await S.page.mouse.wheel(0, dy); else await S.page.mouse.wheel({ deltaY: dy }); await H.sleep(gap); } await H.sleep(600); };

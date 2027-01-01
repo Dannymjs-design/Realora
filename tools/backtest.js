@@ -1,3 +1,4 @@
+// (1.99.0: the panel no longer makes picks, so it saves no pack; this reads the ones saved before.)
 // Reads a backtest pack (🔧 "Save the backtest pack" in the panel) and says how the readings in it actually did:
 //   node tools/backtest.js <pack.json> [more packs…] [--sport nba] [--since 2026-11-01] [--set CAL_READS=4 --set CAL_MIN=20] [--json]
 // A pack is numbers only — for each reviewed reading its sport, slot, times, version, bar and evidence figure, and for each graded pick

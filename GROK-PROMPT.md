@@ -1,5 +1,7 @@
 # Prompt for Grok — find more readings (paste everything below the line)
 
+> **Of the past (1.99.0, Jan 1 2027).** This describes the reading of whole games, which the owner took out: Claude now reads only the games of his saved lines, from what the pages of Stats count (`CLAUDE.md`, "The reader"). The code it speaks of is in `git show 92b1042:real-predictor.user.js`. Kept for what it says of Real's data.
+
 ---
 
 You're helping me improve **Real Predictor**, a browser userscript for the Real Sports app (realapp.com). For one game it collects everything Real's app shows: box scores, play-by-play, schedules, player game logs, splits, injuries, Real's polls and comments. It turns that into a briefing made of **readings**: one section each, like "MINUTES WATCH", "THREES, FREE THROWS & WHERE POINTS COME FROM" or "GAME FLOW". Claude reads the briefing and projects the score, every player's stat line, the score by half/quarter and team stats. After the game a review checks what was missed and asks for readings that would have warned.

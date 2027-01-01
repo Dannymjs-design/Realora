@@ -320,7 +320,7 @@ const held = (c, left) => !!c && c.stopped && Math.abs(c.left - left) < 0.6;
     // the LIVE clock's title: "clock stopped (…)" only with words that stop the clock
     const title = (notice, s9) => {
       const TOR = { key: 'TOR', name: 'Maple Leafs' }, BRU = { key: 'BOS', name: 'Bruins' };
-      const S = load(['cur', 'view', 'storeGame', 'clockNow', 'tickLive', 'stopSee', 'stopShow', 'setUi: v => { ui = v; }', 'setBase: v => { tickBase = v; gmWhy = "page"; }' /* (1.98.0: on the page of Stats of the game itself) */], { settings: { minConf: 60 } }, { doc: { hidden: false, title: '' } });
+      const S = load(['cur', 'view', 'storeGame', 'clockNow', 'tickLive', 'stopSee', 'stopShow', 'setUi: v => { ui = v; }', 'setBase: v => { tickBase = v; gmWhy = "page"; }' /* (1.99.0: on the page of Stats of the game itself) */], { settings: { minConf: 60 } }, { doc: { hidden: false, title: '' } });
       const now = Date.now(), at = s => now - 20000 + s * 1000, P = (left, txt) => ({ ...PUSH(2, left, txt), awayTeamScore: 1, homeTeamScore: 1 });
       Object.assign(S.cur, { key: 'nhl:9', sport: 'nhl', watch: { sport: 'nhl', id: 9 }, data: null, game: RG('nhl', 2, 602, { awayTeamScore: 1, homeTeamScore: 1 }, TOR, BRU), gameAt: at(-2) }); S.view.open = true;
       S.stopSee(null, S.cur.game, at(-2), 'read'); S.storeGame(P(602), at(-2));

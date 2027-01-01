@@ -1,5 +1,7 @@
 # tools/replay — the projections measured on finished games (1.70.5)
 
+> 1.99.0: the readings of whole games are gone from the script. What measures a projection, a chance in play or the pages' own numbers runs as ever (`run2.js`, `sxl.js`, `rec.js`, `pline.js`, `tape.js`); `run3.js`, `settled.js`, `gate.js` and `gate_sim.js` price a reading's picks, combos and badges and need the script of before: `RP_FILE=<git show 92b1042:real-predictor.user.js>`.
+
 How 1.70.5's models were judged, kept so the method outlives the container it was built in: Real's own answers of past games are
 backfilled once (signed out, GET only), each game is rebuilt moment by moment from its feed, and the real script (loaded by
 `tests/_script.js`, the same loader the unit tests use) prices every moment — the pre-game projection and the live one every 60 s of

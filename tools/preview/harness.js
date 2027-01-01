@@ -145,7 +145,7 @@ function insightOf(msg) {
   }
   return { lines: out, say: '' };
 }
-/** (1.98.0) The stand-in's reading of a game with saved lines in it: each numbered row a little off the panel's own number, by hand here. */
+/** (1.99.0) The stand-in's reading of a game with saved lines in it: each numbered row a little off the panel's own number, by hand here. */
 function savedOf(msg) {
   const players = [], model = /scoring model, (?:on path to|before the game): (.+?) ([\d.]+), (.+?) ([\d.]+)(?:;|$)/m.exec(msg) || [], on = /; on path to: .+? ([\d.]+), .+? ([\d.]+)$/m.exec(msg); let p = null;
   const W = [['More of the offense runs through them with a starter out, and the minutes have held at 36.', 'Two early fouls would cut the second half short.'], ['The pace is a little quicker than usual and the shots are there.', 'A lead of 20 would end the night early.'], ['Nothing in the numbers speaks against the usual game.', 'The opponent allows the fewest of these in the league.']];
@@ -257,7 +257,7 @@ const clickText = (page, sel, re) => inRoot(page, (r, a) => { const rx = new Reg
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (f, ms = 30000, step = 300) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await f()) return true; } catch { /* the page between draws */ } await sleep(step); } return false; };
 
-/* ---------- ways to a page (1.98.0: the panel is Stats, so a page is opened as he opens it: by the search) ---------- */
+/* ---------- ways to a page (1.99.0: the panel is Stats, so a page is opened as he opens it: by the search) ---------- */
 /** On a phone a page with nothing to show keeps the panel folded to a button (phoneHome): a tap on its head opens it. */
 const unfold = S => inRoot(S.page, r => { const w = r.querySelector('.wrap'); if (w && w.classList.contains('shut')) { r.querySelector('.head').click(); return true; } return false; });
 const toSearch = async S => { for (let i = 0; i < 8 && !(await has(S.page, '[data-view="sx"] [data-act="sxPick"]')); i++) { if (await has(S.page, '[data-view="hm"]')) { await inRoot(S.page, r => { const f = r.querySelector('[data-sx]'); f.blur(); f.focus(); }); await sleep(700); continue; } /* (1.81.0: 🔍 opens on the main screen — a tap in the field, the search's own first page) */ await click(S.page, (await has(S.page, '[data-view="sx"]')) ? '[data-act="sxClose"]' : '[data-act="sxOpen"]'); await sleep(700); } };
@@ -268,7 +268,7 @@ const pickName = async (S, re) => {
   await inRoot(S.page, (r, w) => { const e = r.querySelector('[data-sx]'); e.focus(); e.value = w; e.dispatchEvent(new Event('input', { bubbles: true, composed: true })); }, re.source.replace(/\\/g, ''));
   await sleep(700); return until(() => hit('[data-act="sxPick"]', re), 6000, 300);
 };
-/** (1.98.0) Somebody's page, by the search: p of a made-up game's players. */
+/** (1.99.0) Somebody's page, by the search: p of a made-up game's players. */
 const toPlayer = async (S, p) => { await toSearch(S); await sleep(600); if (!(await pickName(S, new RegExp(`${p.firstName} ${p.lastName}`)))) console.log(`   (nobody called ${p.lastName} to open)`); await sleep(300); };
 
 module.exports = { toSearch, pickName, toPlayer, unfold, ALL, launch, session, loadScript, SPEED, BACKDROP_CSS, backdropHtml, esc, pagePath, inRoot, text, has, click, clickText, sleep, until };

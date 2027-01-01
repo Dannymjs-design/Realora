@@ -1,4 +1,4 @@
-// 1.98.0 — the panel is Stats alone, and Claude reads only the games of his saved lines (the owner, Jan 1 2027: "AI READER FOR SAVED LINES ONLY — When a game with a saved line starts, it runs by itself, for that player's stats
+// 1.99.0 — the panel is Stats alone, and Claude reads only the games of his saved lines (the owner, Jan 1 2027: "AI READER FOR SAVED LINES ONLY — When a game with a saved line starts, it runs by itself, for that player's stats
 // and the game's stats only, and drives all their live numbers … If Realora was closed then, run it when I next open it. Don't put my API key on a server without asking."). On made-up evenings (tests/_hm_world.js), a clock the test
 // holds and a stand-in Claude: when it asks, how often, what is sent, and what becomes of the answer. Run: node tests/v311_saved_read_unit.js
 const { check, done } = require('./_script'); const { World, run, clock, wait } = require('./_hm_world');

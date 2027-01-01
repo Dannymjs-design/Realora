@@ -43,12 +43,12 @@ V('record', 'set', '📈 The record (the learner, spend, storage).', true);
 V('problem-log', 'set', '🔧 The problem log.', true);
 // (1.70.12 (s)) the live projection's stability layer — the badge's reads every 1.5 s here instead of 30 s (SLD_READ)
 // (1.71.0) the stat explorer (🔍): three deep games (fixtures.js's deep: true — each side's whole season, game by game)
-V('read-saved', 'rd', '(1.98.0) The Saved list, its games on and read by Claude.', true);
-V('read-player', 'rd', '(1.98.0) The page of a saved line, on track for what Claude said, its card under the head.', true);
-V('game-live', 'rd', '(1.98.0) A game\'s own page in play: the score, who wins, the total and the margin with their path, the saved lines in it.', true);
-V('game-live-table', 'rd', '(1.98.0) …and the table of every player\'s number.', true);
-V('game-nhl', 'rd', '(1.98.0) A hockey game\'s.', true);
-V('game-pre', 'rd', '(1.98.0) …and before the start.', true);
+V('read-saved', 'rd', '(1.99.0) The Saved list, its games on and read by Claude.', true);
+V('read-player', 'rd', '(1.99.0) The page of a saved line, on track for what Claude said, its card under the head.', true);
+V('game-live', 'rd', '(1.99.0) A game\'s own page in play: the score, who wins, the total and the margin with their path, the saved lines in it.', true);
+V('game-live-table', 'rd', '(1.99.0) …and the table of every player\'s number.', true);
+V('game-nhl', 'rd', '(1.99.0) A hockey game\'s.', true);
+V('game-pre', 'rd', '(1.99.0) …and before the start.', true);
 V('sx-search', 'sx', '🔍 The stat explorer: the search page with nothing typed — this game\'s players and teams, and the recent lookups.', true);
 V('sx-player', 'sx', '🔍 A player opened from his prop card (NBA): the card\'s line, hit rates L5…SZN, his games as bars against the line, the filters, splits and his log.', true);
 V('sx-insight', 'sx', '🔍 (1.84.5) Insights: the same page a few seconds on, Haiku\'s sentence in the card under the projection strip (the stand-in\'s words).', true);
@@ -472,7 +472,7 @@ const waitIdle = async (S, ms = 90000) => {
     return Date.now() - since > 3000;
   }, ms, 400);
 };
-/** (1.98.0) The game's page of Real stands and the panel has come to it. */
+/** (1.99.0) The game's page of Real stands and the panel has come to it. */
 const ready = async S => { await H.sleep(1500); await unfold(S); await H.sleep(700); };
 // (1.70.10, the last look) --long-start: the games start the day after tomorrow at 11:51 PM — the head's longest start chip ("Tue 11:51 PM"),
 // which the default start three hours on rarely is; the game views before the start then show it (the head must stay one line on a desktop)
@@ -1133,7 +1133,7 @@ async function tgsScenario(B, device) {
 }
 
 
-/** (1.98.0) ⚙ and what opens from it, and the panel folded. */
+/** (1.99.0) ⚙ and what opens from it, and the panel folded. */
 async function setScenario(B, device) {
   const g = FX.makeGame({ sport: 'nba', id: 880101, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0 }), S = await H.session(B, { device, games: [g], store: { settings: SETTINGS } });
   try {
@@ -1143,7 +1143,7 @@ async function setScenario(B, device) {
     await H.click(S.page, '[data-act="diag"]'); await H.sleep(700); await capture(S, 'problem-log');
   } finally { await S.close(); }
 }
-/** (1.98.0) A saved line's game read as the panel opens while it is on, and the pages its numbers stand on; a game's own page before the start and in play. */
+/** (1.99.0) A saved line's game read as the panel opens while it is on, and the pages its numbers stand on; a game's own page before the start and in play. */
 async function rdScenario(B, device) {
   const LIVE = '2026-12-24T00:52:00Z', PRE = '2026-12-23T23:02:00Z', at = async (now, sp, f) => {
     const E = EV.evening({ now }), g = E.gOf(sp, 0), fx = FX.makeGame({ sport: 'nba', id: g.id, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0: g.t }); fx.sport = sp; // (the page of that very game, as Real has it open)
@@ -1183,8 +1183,8 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
   for (const f of fs.readdirSync(OUT)) if (/\.(html|png|json)$/.test(f)) fs.unlinkSync(path.join(OUT, f)); // (always fresh)
   const sessions = [], jobs = [];
   for (const device of DEVICES) {
-    if (scenWanted('set', device)) jobs.push([`the pages behind ⚙ (${device})`, () => setScenario(B, device)]); // (1.98.0)
-    if (scenWanted('rd', device)) jobs.push([`a saved line's game read, and a game's page (${device})`, () => rdScenario(B, device)]); // (1.98.0)
+    if (scenWanted('set', device)) jobs.push([`the pages behind ⚙ (${device})`, () => setScenario(B, device)]); // (1.99.0)
+    if (scenWanted('rd', device)) jobs.push([`a saved line's game read, and a game's page (${device})`, () => rdScenario(B, device)]); // (1.99.0)
     if (scenWanted('who', device)) jobs.push([`who is playing (${device})`, () => whoScenario(B, device)]); // (1.96.0)
     if (scenWanted('hm', device)) jobs.push([`the main screen (${device})`, () => hmScenario(B, device)]); // (1.81.0)
     if (scenWanted('lin', device)) jobs.push([`the apps' lines (${device})`, () => linScenario(B, device)]); // (1.97.0)

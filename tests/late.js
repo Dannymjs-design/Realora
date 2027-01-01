@@ -56,7 +56,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         if (!/\/(feed)$/.test(path)) reads.push({ path: path.replace('https://web.realapp.com', ''), token: !!r.headers()['real-request-token'], session: !!r.headers()['real-session-token'], auth: !!r.headers()['real-auth-info'], method: r.method() });
         if (/\/games\/77\/sport\/nba\/(light|feed)$/.test(path)) body = { game: ind };
         else if (/\/games\/88\/sport\/nba\/(light|feed)$/.test(path)) body = { game: cha };
-        else if (/\/home\/nba\/day\/next$/.test(path)) body = { content: { games: [ind] } }; // (1.98.0: the night's list, where the page's game is picked)
+        else if (/\/home\/nba\/day\/next$/.test(path)) body = { content: { games: [ind] } }; // (1.99.0: the night's list, where the page's game is picked)
         return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
       return r.continue(); });
     // the stand-in Tampermonkey: storage kept across reloads (as Tampermonkey's is); the script started at document start, or late

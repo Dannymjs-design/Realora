@@ -1,4 +1,4 @@
-// 1.98.0 — how a saved line is followed and told: its card, the alerts, the record beside our own numbers, the ★ lines moved over, a player who left by the chat, and what Edge is sent of tonight's games (the owner, Jan 1 2027: "Go with your picks").
+// 1.99.0 — how a saved line is followed and told: its card, the alerts, the record beside our own numbers, the ★ lines moved over, a player who left by the chat, and what Edge is sent of tonight's games (the owner, Jan 1 2027: "Go with your picks").
 // On made-up evenings (tests/_hm_world.js) and a clock the test holds. Run: node tests/v311_saved_told_unit.js
 const { check, done } = require('./_script'); const { World, run, clock, wait } = require('./_hm_world');
 const T = async (n, f) => { let r; try { r = await f(); } catch (e) { r = [false, e.stack.split('\n').slice(0, 3).join(' ')]; } check(n, Array.isArray(r) ? r[0] : r, Array.isArray(r) ? r[1] : undefined); };

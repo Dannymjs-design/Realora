@@ -1,4 +1,4 @@
-// 1.98.0 — the newest models, and the panel keeping them up to date by itself (the owner, Dec 24 2026, asked "Do you approve the switch to the 5.6
+// 1.99.0 — the newest models, and the panel keeping them up to date by itself (the owner, Dec 24 2026, asked "Do you approve the switch to the 5.6
 // models and the daily automatic check with your key?": "Yes"): what of it a saved line's reading goes by, now that no game is read whole.
 //   T — one resolver: ⚙ keeps a kind; its version now and its prices; nothing else in the script names a version.
 //   J — every schema sent holds JSON Schema's own words only.

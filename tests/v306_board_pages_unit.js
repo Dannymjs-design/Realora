@@ -48,7 +48,7 @@ const NM = ['BK', 'bkTick', 'bkPaint', 'bkAges', 'bkRows', 'bkShow', 'bkPagePf',
   await T('2f the Saved list: a kept line that is still open shows what an app has at that very number now, one that is over nothing', async () => { H3.view.sx = { mode: 'saved', sel: null, q: '' }; const h = H3.sxSvPage(), U = page(h); H3.setUi(U); for (let i = 0; i < 60; i++) { H3.BK.sent.length = 0; H3.bkTick(); await wait(8); if ([...H3.BK.dr.keys()].every(k => H3.BK.G.has(k))) break; } H3.bkPaint(); await wait(80); const L = U.body.querySelectorAll('.bkt[data-bkt]').map(e => words(e.innerHTML)); H3.setUi(U3); return [L.length > 0 && L.some(x => /we say|· \d+%/.test(x)), L, h.length]; });
   globalThis.Date = RD;
 
-  /* (3, the cards and the tiles of the reading's page, went with it: 1.98.0) */
+  /* (3, the cards and the tiles of the reading's page, went with it: 1.99.0) */
 
   /* ---- 4. marked lines and prices: a line of 177.5, odds of 7771 and 7.77 a pick are in every answer; past the page they may turn up nowhere */
   const MARK = /(?<!\d)(?:177\.5|777[12]|7\.77)(?!\d)/, plant = B => (b, now) => { const a = B(b, now); for (const x of a.json.games || []) { for (const r of x.rows) { if (r[5] === 'b') { r[4] = r[1] === 'mar' ? 177.5 : 177.5; r[8] = 7771; r[9] = -7772; } if (r[5] === 'c') { r[8] = 7.77; r[9] = 7.77; } } x.men.push(['Mark Mark', 'a']); } return a; };

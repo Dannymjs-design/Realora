@@ -1,5 +1,7 @@
 # Watching a whole game through the panel
 
+> 1.99.0: the panel is Stats alone. The harnesses that open a game's own tabs and lists (`games.js`, `gameslist.js`, `harness.js`, `stand-ins/*`) belong to the script of before (`git show 92b1042:real-predictor.user.js`); `swarm.js` walks the pages of Stats.
+
 **Every live game at once, in pictures, on as much memory as the computer has: `swarm.js`, its steps in `SWARM.md` (Dec 28 2026).**
 
 The user asked (Dec 11 2026) for agents to watch real games through the panel — "detect all what i see when viewing a whole game" — and to fix

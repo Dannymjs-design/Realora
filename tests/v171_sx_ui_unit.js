@@ -190,7 +190,7 @@ function fresh(o = {}) {
   const { S, ui } = fresh();
   ui.body.scrollTop = 345;
   S.sxAct('sxOpen', { dataset: {} });
-  T('r1. 🔍 opens the search, keeping where the panel was (its tab, its reading, its scroll)', () => [S.view.sx && S.view.sx.mode === 'search' && S.view.sx.back.tab === 'props' && S.view.sx.back.which === 'pre' && S.view.sx.back.scroll === 345 && ui.body.innerHTML.startsWith('<div data-view="hm"'), JSON.stringify(S.view.sx && S.view.sx.back)]); // (1.81.0: on the main screen; the field tapped brings the search's own first page, which these checks go on with)
+  T('r1. 🔍 opens the search, keeping where the panel was (its scroll, its game)', () => [S.view.sx && S.view.sx.mode === 'search' && S.view.sx.back.gid === 'nba:77' && S.view.sx.back.scroll === 345 && ui.body.innerHTML.startsWith('<div data-view="hm"'), JSON.stringify(S.view.sx && S.view.sx.back)]); // (1.81.0: on the main screen; the field tapped brings the search's own first page, which these checks go on with)
   S.view.sx.hm = false; S.render();
   T('r2. the word Stats lit while it is open, its search bar shown (1.83.8: 🔍 and 🎯 are the words Stats and Lists, in a row of their own over the head)', () => [S.nvPlace && S.nvPlace() === 'stats' && !/data-act="(?:sxOpen|pickHead)"/.test(S.headHtml()) && ui.sxBar.style.display === '', ui.sxBar.style.display]);
   const n0 = ui.body.sets; S.render(); S.render(); S.cur.game = { ...GAME, homeTeamScore: 80 }; S.render();
@@ -207,7 +207,7 @@ function fresh(o = {}) {
   T('r8. the search field\'s words become the search (at once, 1.81.0)', () => [S.view.sx.q === 'sa' && /class="sxh1" data-act="sxPick"/.test(ui.body.innerHTML), S.view.sx.q]);
   ui.body.scrollTop = 120;
   S.sxAct('sxPick', { dataset: { i: '0' } });
-  T('r9. a result opens his page, its way back the search', () => [S.view.sx.mode === 'p' && +S.view.sx.sel.id === 101 && S.view.sx.ret && S.view.sx.ret.q === 'sa' && S.view.sx.ret.scroll === 120 && S.view.sx.back.tab === 'props', JSON.stringify([S.view.sx.sel, S.view.sx.ret, S.view.sx.back])]);
+  T('r9. a result opens his page, its way back the search', () => [S.view.sx.mode === 'p' && +S.view.sx.sel.id === 101 && S.view.sx.ret && S.view.sx.ret.q === 'sa' && S.view.sx.ret.scroll === 120 && S.view.sx.back.scroll === 345, JSON.stringify([S.view.sx.sel, S.view.sx.ret, S.view.sx.back])]);
   T('r10. his page drawn from its top; the search bar hidden', () => [ui.body.scrollTop === 0 && ui.sxBar.style.display === 'none' && /data-sxp="kp"/.test(ui.body.innerHTML), `${ui.body.scrollTop}`]);
   S.sxAct('sxStat', { dataset: { v: 'reb' } });
   T('r11. a stat: its own line again (the default), the tapped game let go', () => [S.view.sx.stat === 'reb' && S.view.sx.line === null && S.view.sx.bar === null, '']);
@@ -249,7 +249,7 @@ function fresh(o = {}) {
 {
   const { S, ui } = fresh({ data: REC, phase: 'done' });
   S.sxGo({ t: REC.pred.player_props[1], rec: REC, kind: 'p', pk: 'Under 5.5' });
-  T('l1. a 1Q prop opens his page on Points · 1Q, its line and side, the reading\'s projection and tonight\'s opponent', () => { const q = S.view.sx; return [q.mode === 'p' && q.sel.id === 101 && q.stat === 'pts' && q.part === 'q1' && q.line === 5.5 && q.side === 'u' && q.from.proj === 4.9 && q.from.opp === 902 && q.from.mk === '1st Quarter Points' && q.back.tab === 'props', JSON.stringify({ stat: q.stat, part: q.part, line: q.line, side: q.side, from: q.from })]; });
+  T('l1. a 1Q prop opens his page on Points · 1Q, its line and side, the reading\'s projection and tonight\'s opponent', () => { const q = S.view.sx; return [q.mode === 'p' && q.sel.id === 101 && q.stat === 'pts' && q.part === 'q1' && q.line === 5.5 && q.side === 'u' && q.from.proj === 4.9 && q.from.opp === 902 && q.from.mk === '1st Quarter Points' && q.back.gid === 'nba:77', JSON.stringify({ stat: q.stat, part: q.part, line: q.line, side: q.side, from: q.from })]; });
   S.sxAct('sxClose', { dataset: {} });
   S.sxGo({ t: REC.pred.team_picks[1], rec: REC, kind: 't', pk: 'MIN -3.5' });
   T('l3. a spread pick opens the team on Game · the margin at −3.5', () => { const q = S.view.sx; return [q.mode === 't' && q.sel.id === 902 && q.lens === 'game' && q.stat === 'mar' && q.line === -3.5, JSON.stringify({ lens: q.lens, stat: q.stat, line: q.line })]; });

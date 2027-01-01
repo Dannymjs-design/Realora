@@ -1,4 +1,4 @@
-// The look's guard. 1.98.0: the panel is Stats alone, so what was here of a game's page (its cards, tiles, live lines and tabs) went with it; docs/HISTORY.md tells it version by version.
+// The look's guard. 1.99.0: the panel is Stats alone, so what was here of a game's page (its cards, tiles, live lines and tabs) went with it; docs/HISTORY.md tells it version by version.
 // It holds: the pages behind ⚙ keep their buttons, no keyboard shortcut, and the stylesheet stays plain, dark and small (no image or font to fetch), with the motion it is allowed.
 const { load, check, done } = require('./_script');
 const S = load(['recordHtml', 'diagHtml', 'settingsHtml', 'headHtml', 'CSS', 'cur', 'view'], { settings: { totalsHigh: false, minConf: 60, auto: true, learn: true, dailyBudget: 3 } });
@@ -14,7 +14,7 @@ check('the header has no pin (1.51: the panel always stays on screen)', !/data-a
 // ---- light
 check('the stylesheet is plain CSS: nothing to download, nothing that runs', !/url\(|@import|@font-face|https?:|expression\(/i.test(S.CSS));
 check('the browser\'s own controls are dark ones, as the panel is (1.84.18: in WebKit ⚙\'s list of models stood white on white, its number fields had white arrows)', /:host \{[^}]*color-scheme: ?dark/.test(S.CSS));
-// The budget: a new page raises it with a word on what for. 1.98.0: 213 000 → 166 000 (163 457 measured), the game view's rules gone with it.
+// The budget: a new page raises it with a word on what for. 1.99.0: 213 000 → 166 000 (163 457 measured), the game view's rules gone with it.
 check('…and small: 166 000 letters at most', S.CSS.length < 166000, S.CSS.length);
 check('animation is limited to three small pulses / a spinner and — 1.36 — the demon combo\'s flame, and — 1.45 — runs under "reduce motion" too (the user has it on and asked for the animations); 1.83.1 and 1.84.1: and a holiday theme\'s three, th…, once a night — two on a node that is then removed, one that lets the ornament settle (v185_theme_unit, v185_theme_more_unit)', count(S.CSS, /@keyframes/g) <= 6 && count(S.CSS, /@keyframes (?!th[A-Z])/g) <= 3 && !/prefers-reduced-motion/.test(S.CSS));
 done();

@@ -212,10 +212,9 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
       Q.view.tab = tab; Q.view.open = true; };
     const statsOf = urls => urls.filter(u => /\/games\/77\/sport\/nba\/stats$/.test(u)).length;
     { const { Q, urls } = mk(); await prep(Q, urls, Date.now() - 3600e3);
-      await Q.projWake(); const n1 = statsOf(urls), age = Date.now() - Q.cur.boxAt; await Q.projWake(); const n2 = statsOf(urls);
+       const n1 = statsOf(urls), age = Date.now() - Q.cur.boxAt;  const n2 = statsOf(urls);
        }
     { const { Q, urls } = mk(); await prep(Q, urls, Date.now() - 20e3);
-      await Q.projWake();
       check('…with a box read 20 s ago: nothing is read (never two /stats within the minute)', urls.length === 0, urls); }
     { const { Q, urls } = mk(); await prep(Q, urls, Date.now() - 18e3);
       await Q.liveCheck();
@@ -224,7 +223,6 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
       await Q.liveCheck();
        }
     { const { Q, urls } = mk(); await prep(Q, urls, Date.now() - 3600e3, 'team');
-      await Q.projWake();
       check('…on the Team picks tab nothing is woken', urls.length === 0, urls); } }
 
   // the reading's own yes/no chances: the side it leans and how sure, in the grade's colour

@@ -5,7 +5,7 @@
 const H = require('../tools/preview/harness.js'), FX = require('../tools/preview/fixtures.js');
 const MIN = 60e3, HOUR = 3600e3, T0 = Math.round((Date.now() + 3 * HOUR) / MIN) * MIN;
 let checks = 0, wrong = 0; const errs = [];
-const TB = { props: '.sxpv [data-v="s"]', team: '.sxpv [data-v="c"]' }; /* (1.98.0: the two words over a player's page, where the game's own tabs stood) */
+const TB = { props: '.sxpv [data-v="s"]', team: '.sxpv [data-v="c"]' }; /* (1.99.0: the two words over a player's page, where the game's own tabs stood) */
 const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${!ok && got !== undefined ? ` → ${JSON.stringify(got)}` : ''}`); };
 (async () => {
   const B = await H.launch(); let S;

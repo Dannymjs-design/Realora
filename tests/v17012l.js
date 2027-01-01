@@ -28,7 +28,7 @@ const boxNow = () => ({ playerBoxScores: rowsNow(), gameBoxScore: { periods: [{ 
 const REFRESH = 0;
 let served = boxNow(), servedAt = Date.now(); // (r10 / r30: Real's box as of its last refresh)
 const statsBody = () => { if (!REFRESH) return boxNow(); if (Date.now() - servedAt >= REFRESH) { served = boxNow(); servedAt = Date.now(); } return served; };
-// ---- his saved lines (1.98.0: what the numbers are read for): the same man's points, rebounds and assists, no key in this browser ----
+// ---- his saved lines (1.99.0: what the numbers are read for): the same man's points, rebounds and assists, no key in this browser ----
 const SV = (key, name, ln) => ({ k: 'p', sp: 'nba', id: '9001', n: 'Pascal Siakam', key: 'IND', tid: '1', w: 'x', at: t0 - 9e6, fs: t0 - 9e6, sd: 'o', ln, kd: 'n', sw: `Over ${ln}`, rw: `Over ${ln}`, tw: name, q: { stat: key, line: ln, side: 'o', part: 'full' }, gm: { id: '77', t: t0 - 50 * 60000, I: ['1', '2'] } });
 const store0 = { settings: { apiKey: '', dailyBudget: 30, open: true, pinned: true, minConf: 60, learn: false, preload: false, insights: false }, sxSaved: [SV('pts', 'PTS', 70.5), SV('reb', 'REB', 31.5), SV('ast', 'AST', 30.5)] };
 // ---- Real's socket: a loopback WebSocket server (Real's own is web.realsports.io; the tap never looks at the address) ----
