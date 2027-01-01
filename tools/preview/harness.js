@@ -100,7 +100,7 @@ const pagePath = fx => `/pv${fx.sport}${fx.id}`.replace(/[^A-Za-z0-9/]/g, '').pa
 function initJs({ off, store, version }) {
   return `(() => {
     ${off ? `const RD = Date, OFF = ${off}; class D extends RD { constructor(...a) { if (a.length === 0) super(RD.now() + OFF); else super(...a); } static now() { return RD.now() + OFF; } } D.UTC = RD.UTC; D.parse = RD.parse; window.Date = D;` : ''}
-    try { Object.defineProperty(document, 'hidden', { get: () => false }); Object.defineProperty(document, 'visibilityState', { get: () => 'visible' }); document.hasFocus = () => true; } catch (e) {}
+    try { Object.defineProperty(document, 'hidden', { get: () => !!window.__rpHid }); Object.defineProperty(document, 'visibilityState', { get: () => (window.__rpHid ? 'hidden' : 'visible') }); document.hasFocus = () => !window.__rpHid; } catch (e) {} // (always in front, but where a test hides the tab itself: window.__rpHid, tests/v324_race_hold.js)
     try { Object.defineProperty(navigator, 'clipboard', { get: () => ({ writeText: () => Promise.resolve() }) }); } catch (e) {}
     window.__store = ${JSON.stringify(store)};
     window.GM_getValue = (k, d) => (k in window.__store ? JSON.parse(JSON.stringify(window.__store[k])) : d);

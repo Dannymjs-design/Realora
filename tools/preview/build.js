@@ -41,6 +41,7 @@ V('folded', 'set', 'The panel folded to its head.', true);
 V('settings', 'set', '⚙ Settings.', true);
 V('record', 'set', '📈 The record (the learner, spend, storage).', true);
 V('problem-log', 'set', '🔧 The problem log.', true);
+V('problem-log-auto', 'set', '(1.106.0) 🔧 with "Clear it by itself" on, after a copy.', true);
 // (1.70.12 (s)) the live projection's stability layer — the badge's reads every 1.5 s here instead of 30 s (SLD_READ)
 // (1.71.0) the stat explorer (🔍): three deep games (fixtures.js's deep: true — each side's whole season, game by game)
 V('read-saved', 'rd', '(1.99.0) The Saved list, its games on and read by Claude.', true);
@@ -185,6 +186,19 @@ V('race-golf', 'lap', '🔍 (1.98.0) A golfer\'s score to par, hole by hole: it 
 V('race-tennis', 'lap', '🔍 (1.98.0) A tennis player\'s games, set by set.', true);
 V('race-wait', 'lap', '🔍 (1.98.0) While the games are read: the frame stands.', true);
 V('race-bad', 'lap', '🔍 (1.98.0) No answer, with Try again.', true);
+V('race-fix-plain', 'lapr', '🔍 (1.106.0) The race with no keys: the drawing on the first screen.', true);
+V('race-fix-saved', 'lapr', '🔍 (1.106.0) The race with a saved line opened: one line in the strip, its card under the drawing.', true);
+V('race-fix-saved-under', 'lapr', '🔍 (1.106.0) The same further down: the saved line\'s card under the drawing, no chance on it.', true);
+V('race-bar-tonight', 'lapr', '🔍 (1.106.0) The bar under the drawing: tonight\'s game named.', true);
+V('race-bar-past', 'lapr', '🔍 (1.106.0) The bar stepped to a past game: its line lit, what it was.', true);
+V('race-bar-drag', 'lapr', '🔍 (1.106.0) The bar after a drag: what that game had at the moment under the handle.', true);
+V('race-bar-team', 'lapr', '🔍 (1.106.0) The bar on a side\'s race.', true);
+V('race-bar-nhl', 'lapr', '🔍 (1.106.0) The bar on a skater\'s race.', true);
+V('race-bar-tennis', 'lapr', '🔍 (1.106.0) The bar on a tennis player\'s race.', true);
+V('race-fix-apps', 'lin', '(1.106.0) The race with his apps\' lines: the drawing on the first screen.', true);
+V('race-fix-apps-under', 'lin', '(1.106.0) The same further down: the apps\' strip right under the drawing.', true);
+V('race-fix-both', 'lin', '(1.106.0) The race with his apps\' lines, a saved line opened and Claude\'s reading.', true);
+V('race-fix-both-under', 'lin', '(1.106.0) The same further down: the strip, then the saved line\'s card, then the rest.', true);
 V('race-real-live', 'lapr', '🔍 (1.98.0) The race on its own engine: an NBA player whose game is on, from the made-up season\'s own plays.', true);
 V('race-real-down', 'lapr', '🔍 (1.98.0) The race on its own engine: the same further down.', true);
 V('race-real-mins', 'lapr', '🔍 (1.98.0) The race on its own engine: the same by his minutes on the floor.', true);
@@ -643,7 +657,7 @@ async function edgScenario(B, device) {
 }
 /** (1.97.0) The lines of his apps: a made-up game with whole seasons behind it, before the start and in play, and the made-up evening; the server's answers are board.js's. */
 async function linScenario(B, device) {
-  const T = FX.TEAMS, g = FX.makeGame({ sport: 'nba', id: 880471, away: T.nba[0], home: T.nba[1], T0, deep: true }), KEY = { key: `rk_${'made_up_'.repeat(4)}` }, W = n => wanted(n, device), G1 = ['lines-page', 'lines-page-alt', 'lines-page-1q', 'lines-page-none', 'lines-side', 'lines-page-one', 'lines-page-live', 'lines-race', 'lines-settings'];
+  const T = FX.TEAMS, g = FX.makeGame({ sport: 'nba', id: 880471, away: T.nba[0], home: T.nba[1], T0, deep: true }), KEY = { key: `rk_${'made_up_'.repeat(4)}` }, W = n => wanted(n, device), G1 = ['lines-page', 'lines-page-alt', 'lines-page-1q', 'lines-page-none', 'lines-side', 'lines-page-one', 'lines-page-live', 'lines-race', 'lines-settings', 'race-fix-apps', 'race-fix-apps-under', 'race-fix-both', 'race-fix-both-under'];
   if (G1.some(W)) {
     const S = await H.session(B, { device, games: [g], store: { settings: SETTINGS, edge: KEY, exSeen: { agree: Date.now() - 2 * HOUR, sx: Date.now() - 2 * HOUR } } }), sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || ''), steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = (await sxText()).replace(/\d+ (?:s|min)\b/g, ''); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
     let z = {}; const now = () => ({ [g.id]: z }), P = g.players.filter(p => p.teamId === g.h.id)[1], nm = p => `${p.firstName} ${p.lastName}`; const lines = o => { S.board = BD.board(BD.ofFixture([g], now), o); }, go = async sel => { await H.until(() => H.has(S.page, sel), 10000); if (!(await H.click(S.page, sel))) console.log(`   (the apps' lines: ${sel} not found)`); await H.sleep(300); await steady(); };
@@ -660,10 +674,13 @@ async function linScenario(B, device) {
         if (W('lines-page-one')) { lines({ apps: 'k', dear: true }); await H.sleep(62000); await go('[data-act="sxStat"][data-v="reb"]'); await go('[data-act="sxStat"][data-v="pts"]'); await capture(S, 'lines-page-one', { wait: 500 }); lines({}); }
         if (W('lines-side')) { await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(500); await toSearch(S); await steady(); await pickName(S, new RegExp(g.h.name)); await H.sleep(300); await steady(); await go('[data-act="sxStat"][data-v="tot"]').catch(() => {}); await capture(S, 'lines-side', { wait: 1500 }); }
       }
-      if (W('lines-page-live') || W('lines-race')) {
+      const FX2 = ['race-fix-apps', 'race-fix-apps-under', 'race-fix-both', 'race-fix-both-under'].some(W); if (W('lines-page-live') || W('lines-race') || FX2) {
         g.phase = 'live'; g.nowPlays = 1; const b = FX.statsOf(g), val = (r, l) => { const v = (r.statValues || []).find(x => x.label === l); return v ? +String(v.value).split('/')[0] || 0 : 0; }; z = { gone: 0.6, score: [(b.gameBoxScore || {}).awayTeamScore || 81, (b.gameBoxScore || {}).homeTeamScore || 77], has: Object.fromEntries((b.playerBoxScores || []).map(r => { const p = g.players.find(x => x.id === r.playerId) || {}, [a, c, d] = ['pts', 'reb', 'ast'].map(l => val(r, l)); return [nm(p), { pts: a, reb: c, ast: d, pra: a + c + d, pr: a + c, pa: a + d }]; })) };
         lines({ age: { c: 400 }, off: [nm(P), 'pts'] }); await S.open(g, T0 - Date.now() + 70 * MIN); await H.until(async () => /LIVE/.test(await H.text(S.page)), 30000); await H.sleep(4000); await waitIdle(S, 90000); await H.sleep(2500); await unfold(S);
-        await card(P); await go('[data-act="sxStat"][data-v="pts"]'); await capture(S, 'lines-page-live', { wait: 1500 }); if (W('lines-race')) { await go('[data-act="sxPgV"][data-v="r"]'); await capture(S, 'lines-race', { wait: 1500 }); }
+        await card(P); await go('[data-act="sxStat"][data-v="pts"]'); await capture(S, 'lines-page-live', { wait: 1500 }); if (W('lines-race') || FX2) { await go('[data-act="sxPgV"][data-v="r"]'); await capture(S, 'lines-race', { wait: 1500 }); }
+        if (FX2) { const top = async sel => { await H.inRoot(S.page, (r, sel) => { const b = r.querySelector('.body'), e = sel && r.querySelector(sel); b.scrollTop = e ? e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop - 8 : 0; }, sel || ''); await H.sleep(300); }; await lapTopPx(S, 'race-fix-apps'); await capture(S, 'race-fix-apps', { wait: 400 }); await top('.lapg'); await capture(S, 'race-fix-apps-under', { wait: 400 }); await top();
+          { const bk = () => H.inRoot(S.page, r => [((r.querySelector('.bks') || {}).innerText || '').replace(/\s+/g, ' ').slice(0, 60), (r.querySelector('[data-lk="pic"]') || {}).__k || ((r.querySelector('[data-lk="pic"]') || {}).__k = Math.random())]), a = await bk(); lines({ move: { n: nm(P), stat: 'pts', from: 25.5 } }); await H.sleep(9000); const b = await bk(); console.log(`   (race-fix-apps: a price moved ("${a[0]}" → "${b[0]}"): the drawing's card ${a[1] === b[1] ? 'is the same node, not drawn again' : 'WAS DRAWN AGAIN'})`); }
+          if (await lapSave(S)) { await H.sleep(9000); await steady(); await top(); await lapTopPx(S, 'race-fix-both'); await capture(S, 'race-fix-both', { wait: 600 }); await top('.lapg'); await capture(S, 'race-fix-both-under', { wait: 400 }); } }
       }
     } finally { await S.close(); }
   }
@@ -1043,6 +1060,9 @@ async function sxqScenario(B, device, part) {
 }
 
 /** (1.84.15) Questions in the search bar, the stand-in answering: typed, sent by Enter, on the page each opens. */
+/** (1.106.0) Where the race's drawing begins on the first screen, and what stands before it; on his phone (430 x 932) no further down than 575 px. */
+const lapTopPx = async (S, name) => { const x = await H.inRoot(S.page, r => { const b = r.querySelector('.body'); b.scrollTop = 0; const e = r.querySelector('.lapp'), v = r.querySelector('[data-view="sx"]'), pc = e ? [...v.querySelectorAll('*')].filter(n => !n.children.length && /\d\s*%/.test(n.textContent) && n.getBoundingClientRect().top < e.getBoundingClientRect().top && n.getBoundingClientRect().height > 0).map(n => n.textContent.trim()) : []; const g = r.querySelector('.lapg'); return e ? [Math.round(e.getBoundingClientRect().top), r.querySelectorAll('[data-bks]').length, pc.join(' | '), g ? Math.round(g.getBoundingClientRect().top) : '?', window.innerWidth, window.innerHeight] : null; }); console.log(`   (${name}: the drawing's top ${x ? x[0] : '?'} px${x && x[4] <= 500 && x[5] === 932 && x[0] > 575 ? ' — OVER 575' : ''} · the bar's top ${x ? x[3] : '?'} px of ${x ? x[5] : '?'} · the apps' strip ${x ? x[1] : '?'} time(s) · a per cent above the drawing: ${x && x[2] ? x[2] : 'none'})`); };
+const lapSave = async S => { await H.click(S.page, '[data-act="sxSvT"]'); await H.sleep(500); const ok = await H.click(S.page, '[data-act="sxSvP"]:not([data-v=""])'); await H.sleep(900); if (!ok) console.log('   (the race: no side to save)'); return ok; };
 /** (1.98.0) The race's answer block: a line that wraps into one lonely word is said (8 px of slack). */
 const lapLonely = async (S, name) => { const L = await H.inRoot(S.page, r => [...r.querySelectorAll('.lapa > *, .lapf > span')].map(e => { const g = document.createRange(); g.selectNodeContents(e); const R = [...g.getClientRects()].filter(x => x.width > 1), rows = []; for (const x of R) { const y = Math.round(x.top / 4); const o = rows.find(z => z.y === y); if (o) { o.l = Math.min(o.l, x.left); o.r = Math.max(o.r, x.right); } else rows.push({ y, l: x.left, r: x.right }); } const last = rows[rows.length - 1]; return rows.length > 1 && last.r - last.l < 0.16 * e.clientWidth ? `${rows.length} lines, the last ${Math.round(last.r - last.l)} px: "${e.textContent.slice(-40)}"` : ''; }).filter(Boolean)); if (L && L.length) console.log(`   (${name}: a lonely word — ${L.join(' | ')})`); };
 /** (1.98.0) The race's page. Its engine is put in by tools/preview/race.js (a stand-in until the real one is joined): which made-up race a page gets goes by its sport and its stat. */
@@ -1084,7 +1104,7 @@ const LAPR = [['race-real-live', 'p', 'pts'], ['race-real-down', 'p', 'pts'], ['
 async function laprScenario(B, device) {
   const T = FX.TEAMS, live = (sport, id, m, o = {}) => { const g = FX.makeGame({ sport, id, away: T[sport][0], home: T[sport][1], T0: Math.round(Date.now() / MIN) * MIN - m * MIN, deep: true, ...o }); g.phase = 'live'; return g; }, nba = live('nba', 880931, 85), nhl = live('nhl', 880932, 70), nfl = live('nfl', 880933, 100), soc = live('soccer', 880934, 36, { live: { period: 1, min: 36, sec: 0, a: 1, h: 0 } }), col = FX.makeGame({ sport: 'ncaam', id: 880935, away: T.ncaam[0], home: T.ncaam[1], T0, deep: true }), at = Date.now() - 3600e3; nba.nowPlays = 1;
   const P = (g, pos) => { const p = g.players.find(x => x.teamId === g.h.id && x.position === pos); return { k: 'p', sp: g.sport, id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: g.h.key, tid: String(g.h.id), at }; }, side = g => ({ k: 't', sp: g.sport, id: String(g.h.id), n: g.h.name, key: g.h.key, tid: String(g.h.id), at }), X = FX.SOLO, solo = (k, n, sp = n) => ({ k, sp, id: String(X[n].id), n: X[n].n, ...(k === 't' || X[n].tid ? { key: X[n].key } : {}), ...(X[n].tid ? { tid: String(X[n].tid) } : {}), at });
-  const who = { p: P(nba, 'G'), t: side(nba), c: P(nhl, 'C'), w: P(nfl, 'WR'), f: P(soc, 'F'), s: side(soc), u: P(col, 'F'), b: solo('p', 'mlb'), k: solo('p', 'mlbP', 'mlb'), n: solo('p', 'tennis'), g: solo('p', 'golf'), x: solo('t', 'ufc') }, w = n => wanted(n, device); if (!LAPR.some(v => w(v[0]))) return null;
+  const who = { p: P(nba, 'G'), t: side(nba), c: P(nhl, 'C'), w: P(nfl, 'WR'), f: P(soc, 'F'), s: side(soc), u: P(col, 'F'), b: solo('p', 'mlb'), k: solo('p', 'mlbP', 'mlb'), n: solo('p', 'tennis'), g: solo('p', 'golf'), x: solo('t', 'ufc') }, w = n => wanted(n, device), MORE = { 'race-real-live': ['race-fix-plain', 'race-fix-saved', 'race-fix-saved-under', 'race-bar-tonight', 'race-bar-past', 'race-bar-drag'], 'race-real-team': ['race-bar-team'], 'race-real-nhl': ['race-bar-nhl'], 'race-real-tennis': ['race-bar-tennis'] }, w0 = n => w(n) || (MORE[n] || []).some(w); if (!LAPR.some(v => w0(v[0]))) return null;
   const S = await H.session(B, { device, games: [nba, nhl, nfl, soc, col], store: { settings: { ...SETTINGS, auto: false }, sxRecent: Object.values(who).slice(0, 12), exSeen: { agree: at, sx: at } } });
   const sxText = () => H.inRoot(S.page, r => ((r.querySelector('[data-sxp="lp"]') || r.querySelector('[data-view="sx"]') || {}).innerText || '').replace(/\d+ s ago/g, '')), steady = async (ms = 40000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500 && !/Working it out|are being read|Reading (?:his|her|its)/.test(t); }, ms, 300).catch(() => {}); };
   const go = async sel => { const ok = await H.click(S.page, sel); if (!ok) console.log(`   (the race, real: ${sel} not found)`); await H.sleep(250); await steady(); return ok; }, open = async x => { await toSearch(S); await steady(8000); if (!(await pickName(S, new RegExp(x.k === 't' && x.key && !FX.SOLO[x.sp] ? `^\\W*${x.key}\\b|${x.n}` : x.n)))) console.log(`   (the race, real: nobody found for ${x.n})`); await H.sleep(300); await steady(8000); if (!(await H.has(S.page, '[data-act="sxPgV"][data-v="r"].on'))) await go('[data-act="sxPgV"][data-v="r"]'); };
@@ -1093,9 +1113,18 @@ async function laprScenario(B, device) {
   try {
     await S.open(nhl, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S); let on = '';
     for (const [name, k, st] of LAPR) {
-      if (!w(name)) continue; if (on !== k) { await open(who[k]); on = k; } if (st) await go(`[data-act="sxStat"][data-v="${st}"]`); await top();
+      if (!w0(name)) continue; if (on !== k) { await open(who[k]); on = k; } if (st) await go(`[data-act="sxStat"][data-v="${st}"]`); await top();
       if (name === 'race-real-down') await top('[data-lk="fh"]'); if (name === 'race-real-mins' && !(await go('[data-act="sxLapAx"][data-v="m"]'))) continue;
       await one(name); await capture(S, name, { wait: name === 'race-real-live' ? 1500 : 800 }); if (name === 'race-real-mins') await go('[data-act="sxLapAx"][data-v=""]');
+      const bar = async (v, n) => { if (!w(v)) return; await top('.lapsw, .lapg'); for (let i = 0; i < n; i++) await H.click(S.page, '.lapgb[data-v="1"]'); await H.sleep(400); const x = await H.inRoot(S.page, r => [r.querySelectorAll('.lapgi').length, [...r.querySelectorAll('.lapgi')].findIndex(e => e.classList.contains('on')), ((r.querySelector('.lapgi.on') || {}).innerText || '').replace(/\s+/g, ' ').slice(0, 200), ((r.querySelector('.lps') || { getAttribute: () => '' }).getAttribute('d') || '').length, Math.round((r.querySelector('.lapg') || { getBoundingClientRect: () => ({}) }).getBoundingClientRect().height)]); console.log(`   (${v}: ${n} quick taps on ‹ → game ${x[1]} of ${x[0]}, the lit line ${x[3] ? 'drawn' : 'none'}, the bar ${x[4]} px tall: "${x[2]}")`); await capture(S, v, { wait: 500 }); };
+      if (name === 'race-real-live') {
+        if (w('race-fix-plain')) { await lapTopPx(S, 'race-fix-plain'); await capture(S, 'race-fix-plain', { wait: 400 }); }
+        if (w('race-bar-tonight')) { await bar('race-bar-tonight', 0); }
+        await bar('race-bar-past', 3);
+        if (w('race-bar-drag')) { await top('[data-lk="pic"]'); const b = await H.inRoot(S.page, r => { const e = r.querySelector('.lapp svg').getBoundingClientRect(); return [e.x, e.y, e.width, e.height]; }); const cdp = device === 'phone' ? await S.page.context().newCDPSession(S.page) : null, pt = i => [Math.round(b[0] + b[2] * (0.55 - 0.2 * i / 8)), Math.round(b[1] + b[3] * 0.5)], tch = (type, q) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: q ? [{ x: q[0], y: q[1] }] : [] }); if (cdp) await tch('touchStart', pt(0)); else { await S.page.mouse.move(...pt(0)); await S.page.mouse.down(); } for (let i = 1; i <= 8; i++) { if (cdp) await tch('touchMove', pt(i)); else await S.page.mouse.move(...pt(i)); await H.sleep(30); } if (cdp) await tch('touchEnd'); else await S.page.mouse.up(); await H.sleep(600); await steady(8000); await bar('race-bar-drag', 0); await go('[data-act="sxLapNow"]'); }
+        if (w('race-fix-saved') || w('race-fix-saved-under')) { await top(); if (await lapSave(S)) { await steady(8000); await top(); await lapTopPx(S, 'race-fix-saved'); await capture(S, 'race-fix-saved', { wait: 600 }); await top('.lapg'); await capture(S, 'race-fix-saved-under', { wait: 400 }); } }
+      }
+      if (name === 'race-real-team') await bar('race-bar-team', 1); if (name === 'race-real-nhl') await bar('race-bar-nhl', 2); if (name === 'race-real-tennis') await bar('race-bar-tennis', 1);
     }
   } finally { await S.close(); }
   return S;
@@ -1238,6 +1267,7 @@ async function setScenario(B, device) {
     await H.click(S.page, '[data-act="nvSet"]'); await H.sleep(700); await capture(S, 'settings');
     await H.click(S.page, '[data-act="record"]'); await H.sleep(700); await capture(S, 'record'); await H.click(S.page, '[data-act="closeRecord"]'); await H.sleep(400);
     await H.click(S.page, '[data-act="diag"]'); await H.sleep(700); await capture(S, 'problem-log');
+    await H.click(S.page, '[data-set="diagAuto"]'); await H.sleep(400); await H.click(S.page, '[data-act="diagCopy"]'); await H.sleep(4600); await capture(S, 'problem-log-auto');
   } finally { await S.close(); }
 }
 /** (1.99.0) A saved line's game read as the panel opens while it is on, and the pages its numbers stand on; a game's own page before the start and in play. */
