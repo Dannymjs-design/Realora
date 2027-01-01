@@ -147,6 +147,13 @@ function insightOf(msg) {
   }
   return { lines: out, say: '' };
 }
+/** (1.98.0) The stand-in's reading of a game with saved lines in it: each numbered row a little off the panel's own number, by hand here. */
+function savedOf(msg) {
+  const players = [], model = /scoring model, (?:on path to|before the game): (.+?) ([\d.]+), (.+?) ([\d.]+)(?:;|$)/m.exec(msg) || [], on = /; on path to: .+? ([\d.]+), .+? ([\d.]+)$/m.exec(msg); let p = null;
+  const W = [['More of the offense runs through them with a starter out, and the minutes have held at 36.', 'Two early fouls would cut the second half short.'], ['The pace is a little quicker than usual and the shots are there.', 'A lead of 20 would end the night early.'], ['Nothing in the numbers speaks against the usual game.', 'The opponent allows the fewest of these in the league.']];
+  for (const l of String(msg).split('\n')) { const h = /^(P\d+), followed$/.exec(l); if (h) { players.push(p = { ref: h[1], stats: [], why: W[players.length % 3][0], risk: W[players.length % 3][1] }); continue; } if (/^(?:AWAY|HOME) SIDE$/.test(l)) p = null; const r = p && /^([ST]\d+) /.exec(l), v = r && (/on path to ([\d.]+)/.exec(l) || /projected ([\d.]+)/.exec(l) || /averages ([\d.]+)/.exec(l)); if (v) p.stats.push({ row: r[1], value: +(+v[1] * 1.08).toFixed(1) }); }
+  const a = on ? +on[1] : +model[2] || 100, b = on ? +on[2] : +model[4] || 100; return { game: { away: Math.round(a + 2), home: Math.round(b + 3), winner: b + 3 > a + 2 ? 'home' : 'away', why: 'Both sides score freely and the home side is the deeper one.' }, players };
+}
 /** (1.84.15) The stand-in's answer to a question in the search bar: from the lines the panel sent with it, by hand. */
 function askOf(msg) {
   const L = new Map(String(msg).split('\n').map(l => /^([A-Z]{1,2}\d{0,2}) (.+)$/.exec(l)).filter(Boolean).map(m => [m[1], m[2]])), q = (/^The question: «(.*)»$/m.exec(msg) || [])[1] || '', av = r => (/averages ([\d.]+) in (\d+) games?/.exec(L.get(r) || '') || []), me = (/^(?:Player|Side): ([^,(]+)/m.exec(msg) || [])[1].trim(), say = [], put = (text, ...at) => say.push({ text, at }), v1 = /last 10 (.+?) ([\d.]+) and (.+?) ([\d.]+) \(([\d.]+) more for (.+?)\)/.exec(L.get('V1') || '');
@@ -170,7 +177,7 @@ async function session(B, { device, games, store = {}, speed = [] }) {
   expose('__offHost', u => { let h = '?'; try { h = new URL(u).host; } catch { /* kept as ? */ } S.offHosts[h] = (S.offHosts[h] || 0) + 1; });
   expose('__claudeAns', (sys, msg) => {
     let a = { what: String(sys).slice(0, 24), o: null };
-    try { a = /^You write the short insight/.test(String(sys)) ? { what: 'insight', o: insightOf(msg) } : /^You answer one question a fan/.test(String(sys)) ? { what: 'question', o: askOf(msg) } : /^You read one question a fan/.test(String(sys)) ? { what: 'question', o: { who: [1], names: [], stat: '', part: '', window: '', venue: '', opponent: '', without: '', about: [], hard: 1, league: false } } : si.answer(sys, msg, Date.now() + S.off); } catch (e) { S.errs.push(`stand-in: ${e.message}`); }
+    try { a = /^You project one game for a fan/.test(String(sys)) ? { what: 'saved lines', o: (S.svText = msg, savedOf(msg)) } : /^You write the short insight/.test(String(sys)) ? { what: 'insight', o: insightOf(msg) } : /^You answer one question a fan/.test(String(sys)) ? { what: 'question', o: askOf(msg) } : /^You read one question a fan/.test(String(sys)) ? { what: 'question', o: { who: [1], names: [], stat: '', part: '', window: '', venue: '', opponent: '', without: '', about: [], hard: 1, league: false } } : si.answer(sys, msg, Date.now() + S.off); } catch (e) { S.errs.push(`stand-in: ${e.message}`); }
     S.claude.push(a.what);
     const o = a.o || (a.what === 'picks' ? { team_picks: [], player_props: [] } : { picks: [], projections: [], misses: [], reads: [], summary: 'Stand-in review.', playbook: [] });
     return { txt: JSON.stringify(o), ms: S.stall ? 30 * 60000 : S.latency }; // (S.stall: the call waits until S.release — readings held in flight)
