@@ -48910,7 +48910,7 @@ Answer with the JSON object described by the response format.`;
   function lapFrom(L, x, v, line = L.line, side = L.side) {
     const ax = L.ax, now = L.now, dead = !!(now && (now.over || now.gone) && x >= (now.x ?? 0) - 1e-9), en = ax.kind === 'step' ? lapEnds(L.past.map(g => g.S), x) : null, left = dead ? 0 : en != null ? Math.max(0, +(en - x).toFixed(2)) : x < ax.hi ? ax.hi - x : (ax.seg.find(s => x >= s[0] && x < s[1]) || [0, x])[1] - x, G = [], A = []; let k = 0, push = 0, ot = 0;
     const v0 = v; if (now && now.nv != null && Math.abs(x - now.x) < 1e-9) v = now.nv; // (what is needed goes by the number now; what the others added after x is put to what stood there)
-    const need = line == null ? null : side === 'u' ? (v > line + 1e-9 || (dead && lapWin(L, v, line, side) !== 1 && v >= line) ? -1 : Math.max(0, Math.ceil(+(line - v).toFixed(4)) - 1)) : Math.max(0, Math.floor(+(line - v).toFixed(4)) + 1), won = line != null && side !== 'u' && v > line + 1e-9;
+    const loose = !dead && lapLoose(L.st), need = line == null ? null : side === 'u' ? ((v > line + 1e-9 && !loose) || (dead && lapWin(L, v, line, side) !== 1 && v >= line) ? -1 : Math.max(0, Math.ceil(+(line - v).toFixed(4)) - 1)) : Math.max(0, Math.floor(+(line - v).toFixed(4)) + 1), won = line != null && side !== 'u' && v > line + 1e-9 && !loose;
     const on = new Set(lapOn(L, x)); if (!dead) L.past.forEach((g, i) => { if (!on.has(g)) return; const add = +(g.v - lapAt(g.P, x)).toFixed(2), end = +(v0 + add).toFixed(2), w = lapWin(L, end, line, side); A.push(add); if (g.ot) ot++; if (w === 'p') push++; else if (w) k++; G.push({ i, add, end, win: w === 1 ? 1 : 0, ...(w === 'p' ? { push: 1 } : {}) }); });
     const n = G.length - push; return { n, k, push, ot, need, left, pace: need > 0 && left > 0 ? +(left / need).toFixed(2) : null /* (what is left of the axis for each one more: the page says "one every 1:55") */, add: A.length ? lapMid(A) : null, G, ...(L.past.length > on.size ? { out: L.past.length - on.size, outw: lapOutW(L, L.past.length - on.size) } : {}), ...(won ? { won: 1 } : {}), ...(dead ? { end: 1, win: lapWin(L, v, line, side) } : {}), ...(G.length < LAP_MIN ? { few: 1 } : {}) };
   }
@@ -49086,6 +49086,8 @@ Answer with the JSON object described by the response format.`;
   const lapIn = (S, x, end) => !S || S.E == null || !!end || ((!S.kn || S.kn.some(k => Math.abs(k - x) < 1e-6)) && (x <= 0 || (S.ge ? S.E > x - 1e-9 : S.E > x + 1e-9)));
   /** Where such a game usually ends, by the ones still on at x: the middle one of them (a match has no regulation: "needs 3 more, usually about 9 games left") | null. */
   const lapEnds = (rows, x) => { const L = rows.filter(r => r && r.P && lapIn(r, x)).map(r => r.E).sort((a, b) => a - b), n = L.length; return n ? +((L[(n - 1) >> 1] + L[n >> 1]) / 2).toFixed(2) : null; };
+  /** Whether a number can fall again (a margin, a score against par): past the line it has won nothing yet, and under it lost nothing. */
+  const lapLoose = s => s.kind === 'spread' || /^(?:tp|mar|gmar|smar)$/.test(s.key);
   /** Less is ahead: a score against par, strokes. */
   const lapUp = (sel, s) => (sel.sp === 'golf' && /^(?:tp|st)$/.test(s.key) ? -1 : 1);
   /* ---- the axis */
