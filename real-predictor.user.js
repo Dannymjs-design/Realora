@@ -60230,20 +60230,21 @@ Answer with the JSON object described by the response format.`;
   /* ---- 1.98.0 — the race: small, in the Saved list */
   /* (the owner, Dec 31 2026: "Saved lines show their race by themselves when live") On a saved line with a side picked whose game is on, for a whole game's count a clock times (lapSvOn): a small drawing — his past games faint, tonight in blue, the line dashed across, its number at its end — and the words beside it,
    * "ahead of 12 of 15" and "from here: over in 9 of 15": lapQuote's and lapFrom's, over his last 20 whatever filter the row was kept with, by Real's box alone, nothing under 8 games. Before the start and after the final: nothing. Its room (34 px) stands from the first draw of such a row, so nothing jumps when the games arrive.
-   * It is drawn from what this tab holds (quiet: a draw reads nothing). What is missing is read by the main screen's own queue (lapSvJob, in hmNext behind everything else the Saved list reads: its pool of two, its gaps, its stop at the first 429), one read at a time, only for rows drawn in the last two minutes whose game is on,
+   * It is drawn from what this tab holds (quiet: a draw reads nothing). What is missing is read by the main screen's own queue (lapSvJob, last in that queue, behind everything else the Saved list reads: its pool of two, its gaps, its stop at the first 429), one read at a time, only for rows drawn in the last two minutes whose game is on,
    * each address once in the tab (LAP_SV.asked): his log (1 GET; his card before it where the season isn't known: 1), then his own plays of the season (1), or — a passer's, a goalie's, a side's count — the newest 10 games' plays, or a side's score the newest 10 boxes (LAP_SV_N). So a saved line costs 2 or 3 GETs, 12 at most.
    * Display only: nothing of it is stored, synced, sent to Edge, learnt, recorded or logged (.nolog). A tap on such a row opens its page on Race (sxSvGo). */
+  const lapSvS = e => ({ k: e.k, sp: e.sp, id: String(e.id), n: e.n, key: e.key, tid: e.tid, ...(e.pos ? { pos: e.pos } : {}) }), lapSvQ = q => ({ ...sxBlank(), ...q, mn: q.mng || q.mnp }); // (the row as a page's question)
   const LAP_SV_N = 10, LAP_SV_MS = 120e3, LAP_SV = { seen: new Map(), asked: new Set(), can: new Map() };
   /** Has this saved line a small race now? (g: its game as the day's list has it) */
   function lapSvOn(e, g) {
     const q = (e && e.q) || {}, m = e && e.gm; if (!e || e.sd == null || !m || m.f || q.pg || q.lh || q.stat == null || (q.part || 'full') !== 'full' || (q.cw || 'full') !== 'full' || !SX_CLEN[e.sp] || SX_SOLO.has(e.sp) || mmEs(e.id)) return false;
     g = g || hmG(String(m.id)) || (cur.game && cur.sport === e.sp && String(cur.game.id) === String(m.id) && isLive(cur.game) ? { st: 1 } : null); if (!g || g.st !== 1) return false; const k = `${e.k}|${e.sp}|${e.id}|${q.stat}|${q.lens || ''}|${e.pos || ''}`; if (LAP_SV.can.has(k)) return LAP_SV.can.get(k);
-    let ok = false; try { const T = e.k === 't', st = sxStatBy(e.sp, T ? 't' : 'p', T ? q.lens || 'for' : null, q.stat, e.pos || ''); ok = !!st && st.key === q.stat && !lapWhy(sxHxS(e), st, T, sxWhOf(e.sp, st, T, st.pos === 'P', 'full')); } catch { ok = false; } if (LAP_SV.can.size > 400) LAP_SV.can.clear(); LAP_SV.can.set(k, ok); return ok;
+    let ok = false; try { const T = e.k === 't', st = sxStatBy(e.sp, T ? 't' : 'p', T ? q.lens || 'for' : null, q.stat, e.pos || ''); ok = !!st && st.key === q.stat && !lapWhy(lapSvS(e), st, T, sxWhOf(e.sp, st, T, st.pos === 'P', 'full')); } catch { ok = false; } if (LAP_SV.can.size > 400) LAP_SV.can.clear(); LAP_SV.can.set(k, ok); return ok;
   }
   /** Its race from what this tab holds, its game lent as the list's own counters lend it → L | null. */
   function lapSvL(e) {
-    const q = sxHxQ(e.q || {}), was = sxNwLd; let Y = null; try { Y = sxSvW(e.sp, String(e.gm.id), e.gm); } catch { Y = null; } sxNwLd = Y || was;
-    try { return sxQuiet(() => lapOf(sxHxS(e), q, { line: sxOk(q.line) ? +q.line : null, side: q.side === 'u' ? 'u' : 'o', proj: null })); } catch { return null; } finally { sxNwLd = was; }
+    const q = lapSvQ(e.q || {}), was = sxNwLd; let Y = null; try { Y = sxSvW(e.sp, String(e.gm.id), e.gm); } catch { Y = null; } sxNwLd = Y || was;
+    try { return sxQuiet(() => lapOf(lapSvS(e), q, { line: sxOk(q.line) ? +q.line : null, side: q.side === 'u' ? 'u' : 'o', proj: null })); } catch { return null; } finally { sxNwLd = was; }
   }
   /** The drawing: 120 × 34, his past games faint, tonight in blue to where it stands, the line dashed across with its number. */
   function lapSvSvg(L) {
