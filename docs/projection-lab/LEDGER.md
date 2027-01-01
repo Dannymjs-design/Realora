@@ -300,3 +300,50 @@ The script's own late chance of overtime, times an overtime's points, in the liv
 - **Result: FAILS its rule (mark 2). Not built; no number moves.** The gain is real and repeats on a second season (clear of zero on every stat and moment), and it is under one in a hundred once the baseline is allowed its best constant. The same shape as H10: minutes much better (5%), counts hardly.
 - **Spent**: NBA "player props in play", Jan 1 to Feb 28 2026, for ideas about a player's own minutes pattern, outside the script (ESPN's summaries; Real's games of those days were not opened). Mar 1 to Apr 12 2026 was not fetched and is still clean.
 - **Built instead**: the stretch line (display only): on a player's page, his own average, tries and floor share in the stretch on now and the next one, with the count of games. `tests/v302_stretch_line_unit.js`.
+
+---
+
+# Why the live number can be worse than the one before the game (Jan 1 2027, outside the lab's own branch)
+
+The owner: "The live projection was very wrong while the pre-game one was closer, which makes no sense. Find out why, and use 'race against himself' to guide the live number." The case in the request was left blank, so finished games stood in. NBA unless said; this season = 439 games to Dec 23 2026; each miss a share of the number before the game, each game once, 90% by game. Nothing of a game from Jan 1 to Apr 12 2026 or after Dec 23 2026 was opened.
+
+- **On average live is never worse.** Points, rebounds, assists, shots tried and the three added up: squared miss 33% less than the number before the game standing still, and under "has + that number x time left" in every eighth of the game. The cards' own number with a paid reading (the tracker, asked at the same moments with the same number before the game and real minutes: 439 games): 41% and 1.0% less, no eighth worse.
+- **Single nights.** Of 13,142 numbers 541 stood within 10% before the game while live was 30% further off for three minutes and more. 529 of them by the count so far: he began cold (or hot) and it evened out. 12 by the minutes expected of him. A cold start has to pull the number down on average, so most of these no rule can take away; two faults made them worse, both in the 4th quarter and both downwards (H25).
+- **Tonight's rate**: the NBA's live number takes none of it, only the count. Slightly too little: a player ahead of his clock goes on 0.15 of a share faster at a quarter gone, 0.11 at the half, 0.06 at three quarters, each clear of zero; by itself worth 0.2% squared. Not built; the race holds it.
+- **A box behind the score**: 15 s (Real's usual) costs 0.2% squared, 30 s 1.6%, a minute 3.5%, two minutes 8.2%. 1.96.0 already lays his plays over a late box; nothing more was done.
+- **The chat's cut**: a card's rest went on being cut for up to eight minutes while Real's box had him back on the floor and his own tag said so. Mended (`csPlayer`). No chat of a finished game is kept, so what it is worth can't be measured.
+- **Players not in yet** look too low from the 2nd quarter on, but the kept games don't say who sat out all night: no fix can be judged here. Left.
+
+## H25. NBA: who plays the 4th quarter, and a share taken off twice (H10's successor; rules/nba_live_end_RULE.md, written before its games were looked at)
+- **Cause 1, H10's**: a starter on the floor with 3 to 6 minutes left and the sides within 3 was given 0.74 of what was left, 0.92 came; one of the bench's sitting 0.25, 0.08 came.
+- **Cause 2, new**: a 4th quarter holds 22 in 100 of a player's numbers BECAUSE he sits more in it. The live number took that share and then the minutes on top. From 6 to 12 minutes left 1.13 times what it still expected came, overtimes left out.
+- **Form**: `RO_END` (nine weights: a close game and a one-sided one, who started, who is on the floor, how far into the 4th) and `SX_EM` (what he does in a minute on the floor by the quarter). Made on this season's games.
+- **Result, scored once on 481 games of Oct 21 to Dec 31 2025 that neither had seen: PASSES.** 4th quarter squared **-2.82% [-3.26, -2.37]**, average **-4.38% [-4.66, -4.10]**; all five numbers better on both (points -2.8%, rebounds -2.9%, assists -1.1%, shots -4.1%, the sum -3.9%); against the plain constant that suits these very games best (x 1.11) -2.20% [-2.68, -1.71]; first two thirds unmoved, whole game -0.22% / -0.51%; never worse than the number before the game or has + pace in any eighth.
+- **Its checker had a fault**: it first called 9,646 sums broken, by allowing less than the rounding of the saved figures (0.001); the untouched script was "broken" in 9,644. With room for the rounding: none in either. No other mark was touched.
+- **Told beside it**: moves of 10% and more between two looks 0.18 to 0.27 a number, nearly all as he comes on or goes off late (0.07 to 0.15); with nothing of his own behind them 0.059 to 0.062. Free throws tried and turnovers early, 0.3% worse than has + pace on this season's games, were not on these (+0.07 and +0.09, not clear of zero): chance.
+- Base priced with a hook that only writes down the minutes handed to it (same numbers to the digit).
+
+## H26. NBA: the race against himself guides the live number (rules/nba_race_RULE.md, written before its games were looked at)
+- **Form**: what he added from this very point on in his newest twenty games, those that stood like tonight weighing most (the count, the margin, whether he started), 16 games' weight of the live number against it, fading out between 5 and 7 eighths of the game.
+- **Result, scored once on the same 481 games, on top of H25: marks 1 to 4 hold.** Whole game squared **-1.30% [-1.55, -1.04]**, average **-0.81% [-0.94, -0.68]**, better in every third; against its twin that knows his past finals but no race -0.67% [-0.82, -0.51]; points -1.4%, rebounds -0.8%, assists -0.7%, shots -2.0%, the sum -2.0%. By itself, without the live number, it is 5.6% worse: it guides, it can't replace.
+- **Mark 5 fails today: not in the number yet.** Only an opened player's page holds his plays. A row of the main screen, a saved line on another device and Edge's engine have box rows alone, so the page would say one number and they another. It stands beside the projection instead (`sxRcHtml`), and moves nothing.
+- **What it takes**: one small table a night made by Edge from BALLDONTLIE's plays (each finished game once: every player's counts and the margin by the half minute), read by every device and by Edge's own engine. No read of Real. The form above then goes into `sxEstNow` as scored.
+- **A lead for the lab**: the twin alone, his plain average of past finals, takes 0.63% off the live number and, mixed into the number before the game at 20 games' weight, 1.65% [0.93, 2.40] off that one on this season's games. Every screen holds what it needs. Needs its own rule and other games.
+- **Spent**: NBA Oct 21 to Dec 31 2025 for a player's number in play, both questions. Mar 1 to Apr 12 2026 is still clean.
+
+## Is live worse than the number before the game anywhere? All seven leagues (Jan 1 2027; untouched 1.96.0, this season to Dec 23 2026)
+Players' whole-game numbers, by eighths of the game, against the number before the game standing still and against "has + that number x time left". All of the league's stats together:
+
+| League | Games | Squared, before the game | Squared, has + pace | Average miss, has + pace | Says too much (ours / the simple sum) |
+|---|---|---|---|---|---|
+| NBA | 439 | -33% | -0.8% | -2.6% | -0.4 / |
+| NFL | 224 | -28% | -1.5% | -2.0% | +4.7 / +5.2 |
+| College football | 218 | -24% | -0.9% | -3.2% | +0.6 / +2.8 |
+| Men's college | 217 | -33% | -0.5% | -0.3% | +1.9 / +1.1 |
+| Women's college | 210 | -33% | -0.4% | -3.5% | -0.9 / +1.9 |
+| Hockey | 107 | -16% | -0.1% | **+0.7%** | -1.7 / -2.7 |
+| Soccer | 211 | -18% | -0.6% | **+2.2%** | +1.8 / -2.5 |
+
+- **Against the number before the game**: better in every eighth of every league on both misses.
+- **Against has + pace**: never clearly worse on the squared miss in any eighth. On the average miss the simple sum wins in hockey and soccer, in every eighth. It wins by saying too little: goals, shots and cards are rare counts, and whoever says less than comes is a little nearer on a usual night and much further off on the others (soccer's simple sum leaves the added time out: 3% too low late). Copying it would make every number and chance of those two leagues lean low. Not done; the owner's to say (question 1 again).
+- **Hockey's margin** looked 1.4% worse than its simple sum on the first 92 games; on all 220 it is +0.1% [-0.5, +0.7]. Chance.
