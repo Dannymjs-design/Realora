@@ -60278,7 +60278,8 @@ Answer with the JSON object described by the response format.`;
   function lapPgAns(m, L, V, Lf) {
     const W = lapPgW2(m, L), n = V.n, now = L.now, say = lapPgSay(L, V.x), S = V.pre || V.few || V.gap ? null : lapPgTry(() => lapStand(L, V.x, V.v)), cnt = s => (!s ? '' : W.un ? (s.b === s.n ? `behind all ${s.n}` : !s.b && s.a === s.n ? `ahead of all ${s.n}` : `behind ${s.b || 'none'} of ${s.n}`) : s.a === s.n ? `ahead of all ${s.n}` : !s.a && s.b === s.n ? `behind all ${s.n}` : `ahead of ${s.a || 'none'} of ${s.n}`), oth = s => (!s ? [] : [s.l ? `level with ${s.l}` : '', W.un ? (s.a && s.a < s.n ? `ahead of ${s.a}` : '') : s.b && s.b < s.n ? `behind ${s.b}` : ''].filter(Boolean));
     let main = '', sub = [];
-    if (!n) { main = `No ${W.gm(1)} to race against yet.`; sub = [now ? `Has ${W.N(now.v)} ${W.u(now.v)}` : '']; }
+    if (!n && (L.busy || L.pend)) { main = `Reading ${W.his} ${W.gm(2)}…`; sub = [now && !V.un ? `Has ${W.N(now.v)} ${W.u(now.v)}` : '']; }
+    else if (!n) { main = `No ${W.gm(1)} to race against yet.`; sub = [now ? `Has ${W.N(now.v)} ${W.u(now.v)}` : '']; }
     else if (V.un) { main = `${W.His} number isn't here yet.`; sub = [`the ${n === 1 ? 'line is' : 'lines are'} drawn`]; }
     else if (V.gap) { main = `${lapPgCap(/^\d/.test(say) ? `at ${say}` : say)}: what ${W.he} had then isn't known.`; sub = [`now ${W.N(now.v)}`]; }
     else if (S && S.few) { main = `${S.n} ${W.gm(S.n)} reach this point: too few to count.`; sub = [now ? `Has ${W.N(now.v)} ${W.u(now.v)}` : '', S.outw || '']; }
