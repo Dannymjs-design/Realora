@@ -30,50 +30,34 @@ const bOf = h => { const m = /<b(?: title="([^"]*)")?(?: class="([^"]*)")?>([\s\
 // a2 — in play with no reading: the score and the clock in the head
 {
   const S = L({ settings: { apiKey: '' } });
-  T('a2a. no key, a game in play: the head says Real\'s score and clock ("RIV 81-77 LKP · Q3 5:10") beside "Add your Claude API key"', () => { set(S, null, G(LIVE), 'nokey'); const h = S.headHtml(); return [/class="hsc"/.test(h) && /RIV 81-77 LKP · Q3/.test(txt(h)) && /Add your Claude API key/.test(txt(h)), txt(h)]; });
-  T('a2b. one dot, the live score\'s own red one: none beside the row Game · Stats · Lists, which has its own (1.87.2: that row stands with no key too)', () => { set(S, null, G(LIVE), 'nokey'); const h = S.headHtml(); return [!/class="dot/.test(h) && /class="hsc"[^>]*><i><\/i>/.test(h), h.slice(0, 160)]; });
   const P = L({ settings: { phone: 'on' } });
-  T('a2c. the first reading of a game in play being made, on a phone: the score in the head, the step in the strip', () => { set(P, null, G(LIVE), 'busy'); P.cur.step = 'Reading both teams'; const h = P.headHtml(); return [/class="hsc"/.test(h) && /class="hpk"/.test(h), txt(h)]; });
   T('a2d. (guard) before the start and with no reading: no score', () => { set(S, null, G(), 'nokey'); return [!/RIV 0-0 LKP/.test(txt(S.headHtml())), txt(S.headHtml())]; });
 }
 
 // a3 — the head while a reading is made: the state, the game, the step's number — the sentence in its hover
 {
   const S = L();
-  T('a3a. "Reading · RIV @ LKP · step 3 of 3" — not the step\'s whole sentence, which is the working line\'s and the hover\'s', () => { set(S, rec(), G(), 'busy'); S.cur.step = 'Picking against the lines — the reading itself is done'; const b = bOf(S.headHtml()); return [b && txt(b.html) === 'Reading · RIV @ LKP · step 3 of 3' && /Picking against the lines/.test(b.title), b]; });
-  T('a3a2. …beside a5\'s start time the game is left to the working line: "Reading · step 3 of 3" (one line on a desktop)', () => { const at = new Date(); at.setHours(19, 30, 0, 0); set(S, rec(), G({ dateTime: at.toISOString() }), 'busy'); S.cur.step = 'Picking against the lines — the reading itself is done'; const b = bOf(S.headHtml()); return [b && txt(b.html) === 'Reading · step 3 of 3', b]; });
-  T('a3b. …"Paused" when the run is paused (the same branch, its own word)', () => [/\$\{pausedCls\(\) \? 'Paused' : 'Reading'\}\$\{nm \? ` · \$\{esc\(nm\)\}` : ''\} · step \$\{sn\[0\]\} of \$\{sn\[1\]\}/.test(SRC), '']);
-  T('a3c. (guard) in play beside the score it stays 1.70.7\'s "Updating · step 1 of 3"', () => { set(S, rec(), G(LIVE), 'busy'); S.cur.step = 'Reading both teams'; const b = bOf(S.headHtml()); return [b && txt(b.html) === 'Updating · step 1 of 3', b]; });
   T('a3d. the working line\'s first line never leaves a word alone (text-wrap: pretty)', () => [/text-wrap:\s*pretty/.test(ruleOf('.wait > div > div:first-child')), ruleOf('.wait > div > div:first-child')]);
 }
 
 // a4 — the free look in play: the model from here first, its ± with its total
 {
   const f = fnSrc('flHtml');
-  T('a4a. "Model from here" drawn before the "Before tip:" line', () => { const i = f.indexOf('<b>Model from here:</b>'), j = f.indexOf('Before ${flStartWord'); return [i > 0 && j > 0 && i < j, [i, j]]; });
-  T('a4b. …"total 241 (±13)" kept on one line (.nwr), the words flWords\' own', () => [/replace\(\/total \[\^·\]\*\?\\\(±\[\^\)\]\*\\\)\/, m => `<span class="nwr">\$\{m\}<\/span>`\)/.test(f), '']);
-  T('a4c. (guard) the heading\'s words as 1.65.0 (h) wrote them', () => [/<b>Free look<\/b> · the script's own \$\{soc \? 'goals' : 'scoring'\} model, no Claude call/.test(f), '']);
 }
 
 // a5 — before the start: the start time, static, as a list row says it
 {
   const S = L(), at = new Date(); at.setHours(19, 30, 0, 0);
-  T('a5a. before the start the head leads with the start time ("7:30 PM", a .hsc.pre chip), the head\'s words beside it', () => { set(S, rec(), G({ dateTime: at.toISOString() })); const h = S.headHtml(), b = bOf(h); return [/<span class="hsc pre"[^>]*>7:30\s?PM<\/span>/.test(h) && b && /proj\. RIV 111–115 LKP/.test(b.html) && !/class="hpk"/.test(h), h.slice(0, 260)]; });
   T('a5b. (guard) …no timer: the chip has no clock class tickLiveNow reads', () => { set(S, rec(), G({ dateTime: at.toISOString() })); const h = S.headHtml(); return [!/hsc pre[^>]*>[^<]*<span class="hgclk/.test(h) && !/data-(go|cw|h)=/.test((/<span class="hsc pre"[^>]*>/.exec(h) || [''])[0]), '']; });
   const P = L({ settings: { phone: 'on' } });
-  T('a5c. on a phone the pick stays in the head\'s row (no strip) — the head\'s words may wrap to two lines, never cut sideways', () => { set(P, rec('soccer', { away: 1.24, home: 1.36 }, 'NBR @ CSU'), G({ dateTime: at.toISOString() })); const h = P.headHtml(); return [/hsc pre/.test(h) && !/class="hpk"/.test(h) && /-webkit-line-clamp:\s*2/.test(ruleOf('.head b:not(.hpk)')) && /white-space:\s*normal/.test(ruleOf('.head b:not(.hpk)')), txt(h)]; });
   T('a5d. (guard) none without a start from Real, in play or at the final', () => { set(S, rec(), G()); const a = S.headHtml(); set(S, rec(), G({ ...LIVE, dateTime: at.toISOString() })); const b = S.headHtml(); set(S, rec(), G({ ...FINAL, dateTime: at.toISOString() })); const c = S.headHtml(); return [![a, b, c].some(x => /hsc pre/.test(x)), '']; });
 }
 
 // b's NEEDS — the head's projected score never cut sideways
-T('b1. the head\'s projected score whole on one line (.psc nowrap inside a head that wraps to two lines at most; folded: one)', () => [/white-space:\s*nowrap/.test(ruleOf('.head b .psc')) && /-webkit-line-clamp:\s*1/.test(ruleOf('.wrap.ph.shut .head b:not(.hpk)')), '']);
 
 // a6 — a coin-flip call at a final: the Winner tile's own words
 {
   const S = L();
-  T('a6a. at a final a flip call says "leaned LKP" (1.70.7 F39\'s words), "Coin flip" in its hover', () => { set(S, rec('nba', undefined, 'RIV @ LKP', 52), G(FINAL)); const h = S.headHtml(), b = bOf(h); return [b && /^leaned LKP$/.test(txt(b.html)) && /coin flip/i.test(b.title), txt(h)]; });
-  T('a6b. (guard) a final with no winner the panel can read (level, not soccer) keeps "Coin flip" (1.70.7 review R2)', () => { set(S, rec('nba', undefined, 'RIV @ LKP', 52), G({ ...FINAL, awayTeamScore: 112, homeTeamScore: 112 })); const b = bOf(S.headHtml()); return [b && /Coin flip/.test(txt(b.html)), b]; });
-  T('a6c. (guard) a winner at the bar at a final as before ("LKP 62%")', () => { set(S, rec(), G(FINAL)); const b = bOf(S.headHtml()); return [b && /LKP 62%/.test(txt(b.html)), b]; });
 }
 
 // a8 — on a desktop in play: the foot under the tiles, the find box's chips folded until used
@@ -88,7 +72,6 @@ T('b1. the head\'s projected score whole on one line (.psc nowrap inside a head 
   T('a8a. a desktop in play: the foot under the tiles, still above the tabs', () => { const o = lay(G(LIVE)); return [o === 'headline,foot,tabs', o]; });
   // (1.82.0, the look: the three cells come first everywhere — a desktop before the start and at a final too)
   T('a8b. (guard) a desktop before the start and at a final: under the tiles too', () => { const a = lay(G()), f = lay(G(FINAL)); return [a === 'headline,foot,tabs' && f === 'headline,foot,tabs', `${a} | ${f}`]; });
-  T('a8c. the find box and its chips folded in play until they are asked for — on either device (1.82.0, the look: behind the "Find" chip, the box too)', () => [/const lkFindOn = \(\) => \(view\.lkFind != null \? !!view\.lkFind : !phoneIs && !\(cur\.game && \(isLive\(cur\.game\) \|\| playedOut\(cur\.game\)\)\)\) \|\| !!String\(view\.find \|\| ''\)\.trim\(\);/.test(SRC), '']);
 }
 
 // a1 / a9 — ⚙: the ▸ a 44 px tap on a phone without growing; the keys' lines lead with their names
@@ -110,14 +93,13 @@ T('b1. the head\'s projected score whole on one line (.psc nowrap inside a head 
 // a10 — 📈: the record (or its empty line) before "How games are graded"
 {
   const S = L({ settings: { learn: true } }); let h = ''; try { h = S.recordHtml(); } catch (e) { h = 'threw ' + e.message; }
-  T('a10. with nothing graded, "Nothing graded yet" comes before the explainer', () => { const i = h.indexOf('Nothing graded yet'), j = h.indexOf('How games are graded'); return [i > 0 && j > 0 && i < j, [i, j]]; });
 }
 
 // a11 — 🔧: the verdict and counts first, how they are counted in the report's fold; the copied report byte for byte
 {
   const S = L(); let h = ''; try { S.note('A test kind', 'a detail'); h = S.diagHtml(); } catch (e) { h = 'threw ' + e.message; }
   T('a11a. the requests line leads with its counts, "how they are counted" in "What this report is"', () => { const why = (/<div class="why">(?:(?!<div class="why">)[\s\S])*?Requests the script itself made[\s\S]*?<\/div>/.exec(h) || [''])[0]; const fold = (/What this report is[\s\S]*?<div class="exw"[^>]*>([\s\S]*?)<\/div>/.exec(h) || [])[1] || ''; return [/Requests the script itself made/.test(why) && !/OPTIONS line/.test(why) && /OPTIONS line in the browser's network log is the browser asking permission ahead of a read, not a write/.test(fold), why.slice(0, 200)]; });
-  T('a11b. (guard) 🔧 keeps every button (look_unit\'s and 1.70.6\'s list)', () => { const acts = [...h.matchAll(/data-act="([^"]+)"/g)].map(m => m[1]).sort().join(','); return [acts === 'btFile,closeDiag,diagClear,diagCopy,exFold', acts]; });
+  T('a11b. (guard) 🔧 keeps every button (look_unit\'s and 1.70.6\'s list)', () => { const acts = [...h.matchAll(/data-act="([^"]+)"/g)].map(m => m[1]).sort().join(','); return [acts === 'closeDiag,diagClear,diagCopy,exFold', acts]; });
   const base = process.env.RP_BASE || '';
   T('a11c. (guard) the report the owner copies — diagReport — is byte for byte what it was (compared with the copy in RP_BASE when given)', () => {
     const r = String(S.diagReport()); if (!base) return [/^REALORA PROBLEM REPORT · v/.test(r) && /^Requests the script itself made since /m.test(r) && /OPTIONS line/.test(r) === /OPTIONS line/.test(SRC.slice(SRC.indexOf('function diagReport('), SRC.indexOf('function diagReport(') + 8000)), 'no RP_BASE: its shape']; // (1.81.0: the owner: "change panel name to Realora")
@@ -135,9 +117,6 @@ T('b1. the head\'s projected score whole on one line (.psc nowrap inside a head 
   const pin = rules.filter(([s]) => s === '.pin').map(([, b]) => b).join(';'), op = +((/opacity:\s*([\d.]+)/.exec(pin) || [])[1] || 0);
   T('a12a. the head\'s ⧉ / 🎯 at 4.5:1 or more on the head (--dim at the pin\'s opacity on --head)', () => { const r = ratio(mix('#9ba2ae', '#111318', op), '#111318'); return [r >= 4.5, r.toFixed(2)]; });
   T('a12b. …24 px wide at least, the head no taller (its padding taken back by a margin)', () => [/min-width:\s*24px/.test(pin) && /padding:\s*3px 5px/.test(pin) && /margin:\s*-3px 0/.test(pin), pin]);
-  T('a13a. words inside the selected segment of a switch white on its blue (4.6:1), not dimmed (3.1–3.6:1)', () => { const r1 = ruleOf('.sw button.on .dim'), r2 = ruleOf('.sw button.on .lmn'); return [/opacity:\s*1\b/.test(r1) && /opacity:\s*1\b/.test(r2) && ratio('#ffffff', '#2f6fe0') >= 4.5, `${r1} | ${r2}`]; });
-  T('a13b. the Props switch\'s count on its own ground at 4.5:1 or more (c\'s NEEDS)', () => { const o = +((/opacity:\s*([\d.]+)/.exec(ruleOf('.lmsw .lmn')) || [])[1] || 0), r = ratio(mix('#9ba2ae', '#15171c', o), '#15171c'); return [r >= 4.5, r.toFixed(2)]; });
-  T('a14. the games\' menu\'s last row (its record, "All games") 13 px and the foot\'s words 12 px', () => [/font-size:\s*13px/.test(ruleOf('.glt')) /* (1.83.8: the counts went with the bar; what is left of its words is in the menu under Game) */ && /font-size:\s*12px/.test(ruleOf('.wrap.ph .ftop > .small')), '']);
 }
 
 done();

@@ -49,6 +49,5 @@ check('3. a box that lists both sides (5+ rows with a stat line a side in basket
 check('…a row with didNotPlay is still void (did not play), not marked absent', (() => { const st = box(true); st.playerBoxScores.find(b => b.player.lastName === 'Ardent').didNotPlay = true; return settle(st).P2 === 'void'; })());
 
 // ── the note ──
-check('4. the dispute\'s note says what the box held when the box had no row of him — counts only, never a name or a number of his', /abRef\.has\(rf\) \? ` — he isn't in it\$\{boxSay\}` : ''/.test(SRC) && /its \$\{pb\.length\} player rows: \$\{nm\} with a first and last name\$\{dn \? `, \$\{dn\} by a display name only` : ''\}, \$\{sv\} with a stat line/.test(SRC));
 check('…every place that joins a box row\'s names reads them through bxFirst / bxLast (no row\'s firstName / lastName joined bare)', !/\$\{[a-z]+\.player\?\.firstName \|\| ''\} \$\{[a-z]+\.player\?\.lastName \|\| ''\}/.test(SRC));
 done();

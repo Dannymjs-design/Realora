@@ -12,7 +12,7 @@ const check = (what, ok, got) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok 
 const tryV = f => { try { return f(); } catch (e) { return { err: String(e && e.stack || e).slice(0, 300) }; } };
 // (1.70.1 (w2) review: the measure's storage key as the script names it — 'socadd2' since it was begun afresh, 'socadd' before)
 const SAK = (fs.readFileSync(FILE, 'utf8').match(/SA_KEY = '([a-z0-9]+)'/) || [])[1] || 'socadd';
-const NAMES = ['socAddOf', 'socAddBase', 'socLeft', 'fracLeft', 'saObs', 'saFactor', 'cardsHeard', 'socAddTxt', 'cur', 'SOC_ADD', 'ladLeft'];
+const NAMES = ['socAddOf', 'socAddBase', 'socLeft', 'fracLeft', 'saObs', 'saFactor', 'cardsHeard', 'cur', 'SOC_ADD'];
 const mk = (store = {}) => { try { return load(NAMES, store, { file: FILE }); } catch (e) { return { err: String(e).slice(0, 200) }; } };
 const gm = (id, per, min, sec, a, h, more = {}) => ({ id, sport: 'soccer', status: 'inprogress', isClosed: false, period: per, periodName: per === 2 ? '2nd Half' : '1st Half', timeRemainingMinutes: min, timeRemainingSeconds: sec, awayTeamScore: a, homeTeamScore: h, awayTeamId: 1, homeTeamId: 2, conference: 'Premier League', ...more });
 const tb = (tid, mins) => ({ teamId: tid, lineup: { 1: { id: tid * 100 } }, subMinutes: {}, bench: mins.map((m, i) => ({ id: tid * 100 + i + 1, subOnMinute: m })) });
@@ -119,8 +119,6 @@ const onScreen = (S, g, box) => Object.assign(S.cur, { sport: 'soccer', game: g,
     const nba = (() => { S.cur.sport = 'nba'; return S.socAddTxt({ ...g, sport: 'nba' }); })();
     return { late, head, mid, nba };
   });
-  check('6a: at 87\' the tile head says the added time it counts ("about N\' added")', !r.err && /^about \d+' added$/.test(r.late) && r.head.includes(`· ${r.late.replace(/'/g, '&#39;')}`) || (!r.err && r.head.includes(r.late)), r);
-  check('6b: at 60\' and in other sports nothing', !r.err && r.mid === '' && r.nba === '', r);
 }
 
 // 7 — the measure is Real's own clock only: saObs is called from noteObs alone (Real's store and reads — never an outside scoreboard or Kalshi)

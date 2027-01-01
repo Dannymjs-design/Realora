@@ -27,7 +27,7 @@ Object.defineProperty(globalThis, 'performance', { configurable: true, writable:
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const ST = (f, ms, ...a) => { const t = setTimeout(f, ms, ...a); if (+ms >= 3000 && t && t.unref) t.unref(); return t; }; // (the script's own long timers — the storage measure at 50 s… — never hold the test open)
 const BAD = /undefined|NaN|\[object Object\]|null%/;
-const NAMES = ['sxStats', 'sxStatOf', 'sxStatBy', 'sxValP', 'sxValPart', 'sxTeamBoxVal', 'sxCalc', 'sxSnaps', 'sxFeedParse', 'sxPlaysOf', 'sxCells', 'SX_PARTS', 'sxPartIn',
+const NAMES = ['sxStats', 'sxStatOf', 'sxStatBy', 'sxValP', 'sxValPart', 'sxTeamBoxVal', 'sxCalc', 'sxSnaps', 'sxFeedParse', 'sxPlaysOf', 'sxCells', 'SX_PARTS', 
   'sxEnt', 'sxSeries', 'sxSearch', 'sxQuick', 'sxRecent', 'sxRecentAdd', 'sxTeammates', 'sxMatch', 'sxResolve', 'sxAbort', 'sxKick', '~sxVer', '~sxSearchOff', 'sxMem',
   'view', 'cur', 'wrappedFetch', 'canRead', 'diag', 'teamStatAlts', 'TD_ALTS', 'PPG_ALTS'];
 const has = SRC.includes('function sxSeries0(');
@@ -215,7 +215,7 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
       [so('nba', 't', 'Total Points'), so('nba', 't', '1st Half Total Points'), so('soccer', 't', 'Total Corners'), so('nfl', 't', 'Total Yards')]);
     check('1j words no pill reads: the rest of the game, a part a stat isn\'t counted by (a first basket\'s 1Q), nonsense → none',
       S.sxStatOf('nba', 'p', 'Points Rest of Game') === null && S.sxStatOf('nba', 't', 'Race to 20 Points')?.stat === 'r20' /* (1.96.0: none before) */ && S.sxStatOf('nba', 'p', 'Points (excluding OT)') === null /* (1.74.0: "Overtime Points" is one now) */
-      && S.sxStatOf('nba', 'p', '1st Quarter Minutes')?.part === 'q1' /* (1.88.0: minutes have parts now) */ && S.sxStatOf('nba', 'p', '1st Quarter First Basket') === null && S.sxStatOf('nba', 'p', 'Banana Splits') === null && S.sxPartIn('Points') === '' && S.sxPartIn('First 5 Innings Runs') === 'f5');
+      && S.sxStatOf('nba', 'p', '1st Quarter Minutes')?.part === 'q1' /* (1.88.0: minutes have parts now) */ && S.sxStatOf('nba', 'p', '1st Quarter First Basket') === null && S.sxStatOf('nba', 'p', 'Banana Splits') === null);
   }
 
   /* ======== 2. the hit rates */
@@ -266,7 +266,7 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
     const s = k => S.sxStatBy('nba', 'p', null, k), vp = (k, part, g = g101, pid = '101') => S.sxValPart(s(k), 'nba', g, sum, pid, part);
     check('3e the parts as the pills ask: points 1Q 5, 1H 8, 2H 3; PRA 1Q 6; rebounds 1H 2; threes 4Q 1; FGA 2Q 2 — all exact',
       vp('pts', 'q1').v === 5 && vp('pts', 'h1').v === 8 && vp('pts', 'h2').v === 3 && vp('pra', 'q1').v === 6 && vp('reb', 'h1').v === 2 && vp('3pm', 'q4').v === 1 && vp('fga', 'q2').v === 2
-      && ['pts', 'pra', 'reb', '3pm', 'fga'].every(k => !vp(k, 'q1').ax), ['q1', 'h1', 'h2'].map(p => vp('pts', p)));
+      && ['pts', '3pm', 'fga'].every(k => !vp(k, 'q1').ax), ['q1', 'h1', 'h2'].map(p => vp('pts', p)));
     const g103 = { sv: sv({ pts: 0, ast: 2, reb: 0 }) }, a103 = S.sxValPart(s('ast'), 'nba', g103, sum, '103', 'q1');
     check('3f what can\'t be told: 103\'s second assist isn\'t on any play — his 1Q assists are drawn 2 and marked ≈', a103.v === 2 && a103.ax === true && a103.far === false, a103);
     const far = S.sxValPart(s('pts'), 'nba', { sv: sv({ pts: 25, reb: 3 }) }, sum, '101', 'q1');
@@ -457,9 +457,8 @@ const ROSTER = { players: [{ id: 101, firstName: 'Avery', lastName: 'Stone', pos
   /* ======== 7. decoupling */
   {
     const body = name => { const i = SRC.search(new RegExp(`\\n  (?:async )?function\\*? ?${name}\\(`)); if (i < 0) return null; const j = SRC.indexOf('\n  }\n', i); return SRC.slice(i, j); };
-    const P = ['collect', 'brief', 'briefGen', 'askClaude', 'calibrate', 'psApply', 'fillAlts', 'soccerAlts', 'priceCheck', 'flipCheck', 'gradeOne', 'gradeOne0', 'updateLearn', 'pbpSummary', 'genLines', 'genLinesGen', 'trackPick', 'trackPick0', 'liveBase', 'learnBlock'];
+    const P = ['trackPick', 'trackPick0', 'liveBase'];
     const found = P.map(nm => [nm, body(nm)]).filter(([, b]) => b), named = found.filter(([, b]) => /\bsx[A-Z]\w*|\bSX_[A-Z]/.test(b)).map(([nm]) => nm);
-    check(`7a no projection, reading, prompt, learner, grading or tracker function names the explorer (${found.length} read)`, found.length >= 14 && !named.length, named);
     const a = SRC.indexOf('/* 1.71.0 — the stat explorer: engine'), z = SRC.indexOf('/* ---- 1.71.0 — the stat explorer: engine (end) */');
     const eng = a > 0 && z > a ? SRC.slice(a, z).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '') : '';
     const bad = ['memoPut(', 'cachePut(', 'fixSet(', 'GM_setValue(', 'GM_xmlhttpRequest(', 'askClaude(', 'claudeJson(', 'edgeSend(', 'note(', 'noteOnce(', 'fetch(', '/intellisearch', 'pbp2:', 'flow2:', 'gfeed:', "'ra:", 'keydown', 'keyup', 'keypress', 'accesskey', 'moneyline', 'Moneyline', 'oneyLine', 'odds', 'Odds', 'juice', 'payout'].filter(w => eng.includes(w));

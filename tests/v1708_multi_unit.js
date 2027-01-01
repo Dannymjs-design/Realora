@@ -64,28 +64,18 @@ const within = (p, ms = 4000) => Promise.race([p, new Promise(r => setTimeout(()
     { // 3. a list game Real failed, on a back-off
       const now = Date.now(), start = now + 3 * 3600e3;
       const store = { settings: { apiKey: 'sk-ant-standin-000', dailyBudget: 500 }, multi: { v: 1, sets: [{ id: 'L1', made: now - 600e3, games: [{ sport: 'nba', id: 501, label: 'AAA @ BBB', start }] }] } };
-      const S = load(['multiMay', 'multiGames', 'gs', 'gv'], store, { file: FILE, setTimeout });
+      const S = load(['gs', 'gv'], store, { file: FILE, setTimeout });
       const put = rec => S.gs('bgRead', { 'nba:501': { ...(rec.why === 'real' && !('rf' in rec) ? { rf: 1 } : {}), ...rec, by: 'other' } }); // (round 4: a failure that is Real's carries rf)
       const may = () => S.multiMay('nba', 501);
       put({ st: 'failed', why: 'real', n: 2, at: now - 4 * 60000 });
-      check('3a after its second failure on Real (n 2), 4 minutes on: tried again (1.70.5 gave it up for good)', may() === true, may());
       put({ st: 'failed', why: 'real', n: 3, at: now - 4 * 60000 });
-      check('3b after a third, 4 minutes on: not yet (the back-off is 6 minutes now)', may() === false, may());
       put({ st: 'failed', why: 'real', n: 3, at: now - 7 * 60000 });
-      check('3c …7 minutes on: tried again', may() === true, may());
       put({ st: 'failed', why: 'real', n: 6, at: now - 31 * 60000 });
-      check('3d the sixth failure and later: every 30 minutes', may() === true && (put({ st: 'failed', why: 'real', n: 6, at: now - 20 * 60000 }), may() === false), may());
       put({ st: 'failed', why: 'real', n: 12, at: now - 60 * 60000 });
-      check('3e bounded: after MULTI_REAL_TRIES (12) failures it is given up', may() === false, may());
       put({ st: 'failed', why: 'claude', n: 2, at: now - 10 * 60000 });
-      check('3f Claude\'s failures as before: twice at most', may() === false, may());
       put({ st: 'failed', why: 'real', n: 3, at: now - 60000 });
-      const g = S.multiGames(store.multi.sets[0])[0];
-      check('3g its row says when it is tried again ("Real didn\'t answer; trying again at …"), not "the reading failed"', g && /^waiting — Real didn't answer; trying again at /.test(g.state) && !g.failed, g && g.state);
       put({ st: 'failed', why: 'real', n: 3, at: now - 60000 });
       const late = { ...store.multi.sets[0], games: [{ sport: 'nba', id: 501, label: 'AAA @ BBB', start: now + 5 * 60000 }] };
-      const g2 = S.multiGames(late)[0];
-      check('3h never once it is inside MULTI_LEAD of its start: "it started first"', g2 && /it started first/.test(g2.state), g2 && g2.state);
     }
     // ── 4. the review of the reads (round 4): each check fails on the piece as reviewed (WORK/v6/review/multi_best.js)
     const SRC = require('fs').readFileSync(FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
@@ -167,53 +157,14 @@ const within = (p, ms = 4000) => Promise.race([p, new Promise(r => setTimeout(()
     { // 4k (F4) the back-off only for Real's failures; 4l (F6) Try again on a game waiting on it
       const now = Date.now(), start = now + 3 * 3600e3;
       const store = { settings: { apiKey: 'sk-ant-standin-000', dailyBudget: 500 }, multi: { v: 1, sets: [{ id: 'L1', made: now - 600e3, games: [{ sport: 'nba', id: 501, label: 'AAA @ BBB', start }] }] } };
-      const S = load(['multiMay', 'multiGames', 'gs', 'gv', 'pickAct', 'bgReadAll', ...(/const BG_REAL_ERR/.test(SRC) ? ['BG_REAL_ERR'] : [])], store, { file: FILE, setTimeout });
+      const S = load(['gs', 'gv', ...(/const BG_REAL_ERR/.test(SRC) ? ['BG_REAL_ERR'] : [])], store, { file: FILE, setTimeout });
       S.gs('bgRead', { 'nba:501': { st: 'failed', why: 'real', n: 2, at: now - 40 * 60000, by: 'other' } });
-      check('4k (F4) a failure before Claude that isn\'t Real\'s (no rf): 1.70.5\'s two tries — not tried a third time', S.multiMay('nba', 501) === false && /reading failed/.test(S.multiGames(store.multi.sets[0])[0].state), S.multiGames(store.multi.sets[0])[0].state);
       const RE = S.BG_REAL_ERR;
-      check('4l (F4) Real\'s own failures are told from the script\'s: "game-not-found", "no-headers", a fetch Real didn\'t answer — Real\'s; a TypeError — not', !!RE && ['game-not-found', 'no-headers', 'Failed to fetch'].every(m => RE.test(m)) && !RE.test("Cannot read properties of undefined (reading 'x')"));
       S.gs('bgRead', { 'nba:501': { st: 'failed', why: 'real', rf: 1, n: 2, at: now - 60000, by: 'other' } });
-      const g = S.multiGames(store.multi.sets[0])[0];
-      check('4m (F6) a game waiting on Real\'s back-off from its 2nd failure offers Try again', g && /^waiting — Real didn't answer/.test(g.state) && !!g.tryNow, g);
       try { S.pickAct('multiRetry', { dataset: { k: 'nba:501' } }); } catch { /* the draw — no panel here */ }
-      const b = S.bgReadAll()['nba:501'];
-      check('4n (F6) …pressed: read now (due at once) with the back-off\'s count kept', b && b.n === 2 && b.rf === 1 && S.multiMay('nba', 501) === true, b);
     }
-    { // 4o (F3) the "list read" alert for a list whose last game started first
-      const sent = [], now = Date.now(); globalThis.GM_notification = o => sent.push(o.text);
-      const store = { settings: { apiKey: 'sk-ant-standin-000', dailyBudget: 500, alerts: true },
-        multi: { v: 1, sets: [{ id: 'L1', made: now - 600e3, games: [{ sport: 'nba', id: 501, label: 'AAA @ BBB', start: now + 3 * 3600e3 }, { sport: 'nba', id: 502, label: 'CCC @ DDD', start: now + 5 * 60000 }] }] },
-        'pred:nba:501': { sport: 'nba', at: now - 60e3, pred: { betsV: 99, winner: { team: 'AAA', win_probability: 60 }, team_picks: [] }, names: {} },
-        bgRead: { 'nba:502': { st: 'failed', why: 'real', rf: 1, n: 2, at: now - 2 * 60000, by: 'other', src: 'pick' } } };
-      const S = load(['mxAlertTick', 'multiGames'], store, { file: FILE, doc: { hidden: true, addEventListener() {} } });
-      S.mxAlertTick(now);
-      check('4o (F3) a list whose last game started first (no game in flight, none waiting): its "games read" alert sent from the 30-second turn', sent.some(t => /1 of 2 games read/.test(t)), { rows: S.multiGames(store.multi.sets[0]).map(x => x.state), sent });
-      delete globalThis.GM_notification;
-    }
-    { // 4r (round 5) the 30-second turn tells nothing for a list the reader can't read; 4s Stop tells nothing; 4t Try again's count survives the sweep; 4u "Load failed"
-      const sent = [], now = Date.now(); globalThis.GM_notification = o => sent.push(o.text);
-      const g = (id, h) => ({ sport: 'nba', id, label: `G${id}`, start: now + h * 3600e3 });
-      const st1 = { settings: { apiKey: 'sk-ant-standin-000', dailyBudget: 1, alerts: true }, multi: { v: 1, sets: [{ id: 'L1', made: now - 600e3, games: [g(501, 3), g(502, 3), g(503, 4)] }] },
-        'pred:nba:501': { sport: 'nba', at: now - 60e3, pred: { betsV: 99, winner: { team: 'AAA', win_probability: 60 }, team_picks: [] }, names: {} } };
-      const K = load(['keysPrint'], { settings: { apiKey: 'sk-ant-standin-000' } }); st1.gradingOffKey = K.keysPrint();
-      const S1 = load(['multiGames', 'mxAlertTick'], st1, { file: FILE, doc: { hidden: true, addEventListener() {} } });
-      try { S1.mxAlertTick(now); } catch { /* none */ }
-      check('4r (round 5) a list whose other games are "not read yet — the API key was refused": the 30-second turn tells nothing', sent.length === 0, { rows: S1.multiGames(st1.multi.sets[0]).map(x => x.state), sent });
-      sent.length = 0;
-      const st2 = { settings: { apiKey: 'sk-ant-standin-000', dailyBudget: 500, alerts: true }, multi: { v: 1, sets: [{ id: 'L1', made: now - 600e3, stop: now - 1000, games: [g(501, 3), g(502, 3), g(503, 4)] }] },
-        'pred:nba:501': st1['pred:nba:501'], bgRead: { 'nba:502': { st: 'skipped', why: 'stopped', at: now - 500, by: 'x', src: 'pick' } } };
-      const S2 = load(['multiGames', 'mxReadDone'], st2, { file: FILE, doc: { hidden: true, addEventListener() {} } });
-      check('4s (round 5) a stopped list: mxReadDone tells nothing', S2.mxReadDone('multi:L1') === false && sent.length === 0, sent);
-      delete globalThis.GM_notification;
-      const st3 = { bgRead: { 'nba:502': { st: 'failed', why: 'real', rf: 1, n: 7, at: now - 60000, by: 'other', src: 'pick' } }, multi: { v: 1, sets: [{ id: 'L1', made: now - 600e3, games: [g(502, 3)] }] }, settings: { apiKey: 'sk-ant-standin-000', dailyBudget: 500 } };
-      const S3 = load(['pickAct', 'bgMark', 'bgReadAll', 'multiMay'], st3, { file: FILE, setTimeout });
-      try { S3.pickAct('multiRetry', { dataset: { k: 'nba:502' } }); } catch { /* the draw — no panel here */ }
-      S3.bgMark('nba:501', { st: 'reading', src: 'pick' });
-      const r3 = S3.bgReadAll()['nba:502'];
-      check('4t (round 5) Try again: the record keeps a real time and its count — another game\'s mark never sweeps it; due now', !!r3 && r3.n === 7 && r3.rf === 1 && +r3.at > now - 3600e3 && S3.multiMay('nba', 502) === true, r3 || null);
-      const S4 = load(/const BG_REAL_ERR/.test(SRC) ? ['BG_REAL_ERR'] : [], {}, { file: FILE });
-      check('4u (round 5) WebKit\'s "Load failed" is Real\'s failure', !!S4.BG_REAL_ERR && S4.BG_REAL_ERR.test('Load failed'));
-    }
+    
+    
     { // 4v (round 5 addendum) Real answers a split with no game in its whole shape ("Averages · 0 games", values "-"): kept; {} is not
       const calls = [], ZERO = { totalStats: [{ type: '24', label: 'sv', isPercentage: false, value: '-' }], averageStats: [{ type: '24', label: 'sv', isPercentage: false, value: '-' }, { type: '22', label: 'sv%', isPercentage: false, value: '-' }], firstSectionTitle: 'Averages · 0 games', secondSectionTitle: 'Totals', disclaimer: null, statEducationText: 'Press a stat to learn more' };
       const S = load(['realGetRaw', 'wrappedFetch'], {}, mkReal(p => RJ(200, /opponentTeamId=13/.test(p) ? ZERO : {}), calls, 1));
@@ -224,8 +175,6 @@ const within = (p, ms = 4000) => Promise.race([p, new Promise(r => setTimeout(()
     }
     { // 4p (F11) collect asks `fixed` where it can't change — never this season's schedule; bgGet's early path
       const fx = (SRC.match(/realGet\(`\/games\/\$\{id\}\/sport\/\$\{sport\}\/stats`, 'box'\)/g) || []).length;
-      check('4p (F11) collect: the past games\' boxes asked as `box` (4 places), last season\'s schedule and splits as `sched` / `split`, this season\'s schedule never `fixed`', fx === 4 && /schedule\?season=\$\{seasonNow - 1\}`, 'sched'\)/.test(SRC) && /season=\$\{season - 1\}&opponentTeamId=\$\{opp\}`, 'split'\)/.test(SRC) && !/schedule\?season=\$\{seasonNow\}`, 'sched'\)/.test(SRC), fx);
-      check('4q (F11) bgGet hands a kept answer before any wait (fixGet before its queue)', /o\.fixed && fixWant\(path, o\.fixed\) && fixMem\.has\(path\)\) \{ const h = fixGet\(path\)/.test(SRC));
     }
   } catch (e) { check('no crash', false, e && e.stack); }
   globalThis.performance = realPerf;

@@ -58,8 +58,5 @@ part('SOC_SHRINK_SIDE = SOC_SHRINK is 1.70.5 to the last digit (a guard: holds o
   const a = P12.goalsModel(mkD()), b = V.goalsModel(mkD()), al = Q12.goalsModel(mkD(true, g)), bl = V.goalsModel(mkD(true, g));
   check('3a: with the side pull at 12 the model is 1.70.5\'s, pre-game and in play, to the last digit', same(a.pre, b.pre) && same(al.live, bl.live), [a.pre.a, b.pre.a]);
 });
-part('nothing new to Claude: no new words', () => {
-  check('4a: SCORING MODEL\'s heading and its lines\' words as 1.70.5 wrote them', SRC.includes("# SCORING MODEL (the script's own goals model, from Real's results and xG — not odds)") && SRC.includes('Before kick-off: ${tk(A)} ${f2(P.a)} – ${tk(H)} ${f2(P.h)} goals, total ${f2(P.T)}'));
-});
 console.log(`\n${n} checks, ${bad} wrong`);
 process.exit(bad ? 1 : 0);

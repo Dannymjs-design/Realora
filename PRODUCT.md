@@ -14,16 +14,16 @@ built around one single job — deciding and watching are the two main ones.
 
 ## Product Purpose
 
-Real Predictor is a Tampermonkey userscript that adds a panel to Real's own game pages. It reads Real's game data, asks Claude (with the
-owner's own API key) for a reading of the game and for picks, and shows them: team picks, player props, full projections, polls, a live
-tracker that prices every shown pick as the game goes, a games list that reads several games at once, a learner that calibrates
-confidences from graded games, and a problem log he copies and sends back. Success is that he can decide quickly before a game and see at
-a glance, during it, whether each pick is on track.
+Realora (the script's `@name` is still Real Predictor) is a Tampermonkey userscript that adds a panel of stats to Real: a main screen with
+the night's games and lines, a page for every player, side and game with its past games against a line, projections before and in play,
+and his saved lines. Claude (with the owner's own API key) reads only the games his saved lines are of, once, as they begin. Since 1.99.0
+that is the whole panel: before it, Claude read whole games and made picks. Success is that he can decide on a line quickly before a game
+and see at a glance, during it, how his lines are doing.
 
 ## Positioning
 
-It lives inside the page he is already on (Real), prices everything from the reading's own numbers and Real's live data — never from odds
-or prices — and keeps its own track record to correct itself.
+It lives inside the page he is already on (Real), projects everything from Real's own numbers, never from odds
+or prices, and keeps the record of how its numbers did.
 
 ## Operating Context
 
@@ -39,30 +39,29 @@ or prices — and keeps its own track record to correct itself.
 - No keyboard shortcuts (confirmed, a standing rule).
 - Automatic behaviour is preferred over new buttons, commands or settings (confirmed, a standing rule).
 - Every screen must work in the phone layout as well as on desktop (confirmed).
-- Real is read-only (GET only); the reading never uses odds or prices; his own marks on lines (★) are private notes.
+- Real is read-only (GET only); no projection or reading uses odds or prices.
 - The project's working rules are in `CLAUDE.md` ("Hard rules"); they bind any design change.
 
 ## Brand Commitments
 
-- Name: Real Predictor.
-- The panel's tabs and tools are named with a small set of emoji he already knows (🎯 the games list, 📈 the record, 🔧 the problem
-  log, ⚙ settings, ★ his marks, ◎ a watched line).
+- Name on screen: Realora.
+- Two words lead everywhere, Stats and Saved, with ⚙ beside them; 📈 (the record) and 🔧 (the problem log) stand behind ⚙.
 
 ## Evidence on Hand
 
 - The panel itself, in `real-predictor.user.js` (the `CSS` constant and the `…Html` functions).
-- `READINGS.html` / `READINGS.md` and `REAL-DATA.md` (what the readings read); `docs/HISTORY.md` (why each piece exists, with the owner's
-  own words).
+- `docs/NOTES-STATS.md` (each feature of the pages), `REAL-DATA.md` (Real's data); `docs/HISTORY.md` (why each piece exists, with the
+  owner's own words).
 - No screenshots, brand assets or style guide are kept in the repository.
 - The panel itself can be seen: `node tools/preview/build.js` runs the real script on made-up games and a stand-in Claude and writes every
-  view — before the start, in play, finished, the games list, ⚙ 📈 🔧, no key — as standalone pages (the panel's markup and its own CSS)
+  view — the main screen, a player's, a side's and a game's page, the Saved list, before the start and in play, ⚙ 📈 🔧 — as standalone pages (the panel's markup and its own CSS)
   and desktop and phone screenshots into `preview/` (git-ignored; `preview/index.html` is the gallery). Critique those pages; change only
   the script, then build again (`tools/preview/README.md`).
 
 ## Product Principles
 
-- Decide fast, then watch: the pick and its chance first, the reasoning one tap away.
+- Decide fast, then watch: the number and its line first, the reasons one tap away.
 - The number on screen is always the truth as of now — and says so when it is not (an old box, a stopped clock).
 - Automatic over manual: the panel does the routine work; a control exists only where a choice is really his.
-- Never lose his work: readings, lists and marks survive leaving the page and coming back.
+- Never lose his work: his saved lines and settings survive leaving the page and coming back.
 - Desktop and phone are both first-class.

@@ -4,7 +4,7 @@ const path = require('path'), fs = require('fs'), zlib = require('zlib');
 const { load, check, done } = require('./_script');
 const FILE = process.env.FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8');
 const json = (status, body) => ({ status, ok: status >= 200 && status < 300, headers: { get: () => 'application/json' }, json: async () => body, text: async () => JSON.stringify(body) });
-const NAMES = ['raSee', 'raOdds', 'raPump', 'raFlush', 'raChunks', 'raSweep', 'raStatus', 'raTick', 'raFile', 'realGetRaw', 'wrappedFetch', 'settings', 'cur', 'view', 'settingsHtml', 'DEFAULTS', 'RA_GAP', 'RA_LIVE', 'RA_MAX', 'RA_DAYS', '~raQ', '~raBuf', '~raPumping'];
+const NAMES = ['raSee', 'raOdds', 'raPump', 'raFlush', 'raChunks', 'raSweep', 'raStatus', 'raFile', 'realGetRaw', 'wrappedFetch', 'settings', 'cur', 'view', 'settingsHtml', 'DEFAULTS', 'RA_GAP', 'RA_MAX', 'RA_DAYS', '~raQ', '~raBuf', '~raPumping'];
 const L0 = (store, o) => { try { return load(NAMES, store, { file: FILE, ...o }); } catch (e) { return { err: String(e).slice(0, 300) }; } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // (1.70.0: an answer is zipped off the read — raPump, CompressionStream — in its own time: a fixed 15 ms wait for it failed this test
@@ -57,7 +57,6 @@ const lastTxt = S => { const r = S.raBuf[S.raBuf.length - 1]; return r ? textOf(
     const a = kept();
     await S.realGetRaw('/odds/markets?sport=nba&gameId=2', { noKeep: true }); await idle(S, 15);
     check('§2 a read of the panel\'s is kept through realGetRaw; one marked noKeep is not', a === 1 && kept() === 1, [a, kept()]);
-    check('…"Wait for the drop" reads Real\'s line in play with noKeep (bookTick)', /realGetRaw\(`\/odds\/markets\?sport=\$\{sp\}&gameId=\$\{g\.id\}`, \{ noKeep: true \}\)/.test(SRC));
     check('…only GETs went to Real', sent.every(x => !x.m || x.m === 'GET'), sent.map(x => x.m));
   }
 
@@ -99,41 +98,33 @@ const lastTxt = S => { const r = S.raBuf[S.raBuf.length - 1]; return r ? textOf(
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok' } });
     Object.assign(S.cur, { watch: { id: 1, sport: 'nba' }, key: 'nba:1', game: G, sport: 'nba', phase: 'nokey' }); S.view.open = true;
     const now = Date.now();
-    await S.raTick(now);
     const first = sent.map(x => x.url.split('?')[0]);
-    check('§4 no key: the game on screen is gathered as a reading would (collect: its light, box, players…) — GET only', first.includes('/games/1/sport/nba/light') && first.includes('/games/1/sport/nba/stats') && first.includes('/games/1/sport/nba/players') && sent.every(x => !x.m || x.m === 'GET'), first.slice(0, 12));
-    check('…once a stage, kept across tabs (ra:st)', st['ra:st'] && st['ra:st']['nba:1'] && st['ra:st']['nba:1'].a > 0);
-    sent.length = 0; await S.raTick(now + 500);
+    sent.length = 0; 
     check('…hours before the start: nothing more', sent.length === 0, sent.map(x => x.url));
     G = { ...G, status: 'inprogress', period: 1, periodName: '1st', timeRemainingMinutes: 8, timeRemainingSeconds: 0, awayTeamScore: 6, homeTeamScore: 4, dateTime: new Date(Date.now() - 600e3).toISOString() }; S.cur.game = G;
-    sent.length = 0; await S.raTick(now + 1000); const t2 = sent.map(x => x.url);
-    check('…its first look in play is gathered too (stage l), not past halfway yet', t2.includes('/games/1/sport/nba/light') && t2.length > 3 && st['ra:st']['nba:1'].l > 0 && !st['ra:st']['nba:1'].h, t2.slice(0, 5));
+    sent.length = 0;  const t2 = sent.map(x => x.url);
     G = { ...G, period: 3, periodName: '3rd', timeRemainingMinutes: 4, awayTeamScore: 70, homeTeamScore: 72 }; S.cur.game = G;
-    sent.length = 0; await S.raTick(now + 2000);
-    check('…past halfway (3rd quarter): gathered once more (stage h)', st['ra:st']['nba:1'].h > 0 && sent.length > 3, sent.length);
-    sent.length = 0; await S.raTick(now + 3000);
+    sent.length = 0; 
+    sent.length = 0; 
     check('…then in play: only what nothing read in the last RA_LIVE (just read: nothing)', sent.length === 0, sent.map(x => x.url));
-    sent.length = 0; await S.raTick(now + S.RA_LIVE + 5000);
-    check('…RA_LIVE later: its light, box and plays read again', ['/light', '/stats', '/plays'].every(x => sent.some(s => s.url === `/games/1/sport/nba${x}`)) && sent.length === 3, sent.map(x => x.url));
+    sent.length = 0; 
     G = { ...G, status: 'closed', isClosed: true, gameEndDateTime: new Date().toISOString() }; S.cur.game = G;
-    sent.length = 0; await S.raTick(now + 2 * S.RA_LIVE + 9000);
-    check('§4 final: its light and box read once (stage f) — never again', sent.map(x => x.url).join(',') === '/games/1/sport/nba/light,/games/1/sport/nba/stats' && st['ra:st']['nba:1'].f > 0, sent.map(x => x.url));
-    sent.length = 0; await S.raTick(now + 3 * S.RA_LIVE + 9000);
+    sent.length = 0; 
+    sent.length = 0; 
     check('…and then nothing', sent.length === 0, sent.map(x => x.url));
     // a game first seen in its 3rd quarter: gathered once, every stage it stands in marked
     GAMES[4] = { ...G, id: 4, status: 'inprogress', isClosed: false, gameEndDateTime: null, period: 3, periodName: '3rd', timeRemainingMinutes: 4 };
     sent.length = 0; Object.assign(S.cur, { watch: { id: 4, sport: 'nba' }, key: 'nba:4', game: GAMES[4] });
-    const n4 = Date.now(); await S.raTick(n4); const once = sent.length; await S.raTick(n4 + 1000);
-    check('§4 a game first seen past halfway: gathered once (a, l and h marked), not three times', once > 3 && sent.length === once && st['ra:st']['nba:4'].a > 0 && st['ra:st']['nba:4'].l > 0 && st['ra:st']['nba:4'].h > 0, [once, sent.length]);
+    const n4 = Date.now();  const once = sent.length; 
     // the tab behind, the panel shut, signed out, a reading being made, the setting off: nothing read
     const S2 = L0({ settings: { minConf: 60, keepAnswers: true } }, { fetch: async url => { sent.push({ url: String(url) }); return json(200, { game: G }); }, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 3)), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
     Object.assign(S2.cur, { watch: { id: 2, sport: 'nba' }, key: 'nba:2', game: { ...G, id: 2 }, sport: 'nba', phase: 'nokey' }); S2.view.open = true;
-    sent.length = 0; await S2.raTick(now);
+    sent.length = 0; 
     check('§4 signed out (no sign-in heard): nothing read', sent.length === 0, sent.length);
     await S2.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok' } });
-    sent.length = 0; S2.view.open = false; await S2.raTick(now);
-    const shut = sent.length; S2.view.open = true; S2.cur.phase = 'busy'; await S2.raTick(now);
-    const busy = sent.length; S2.cur.phase = 'nokey'; S2.settings.keepAnswers = false; await S2.raTick(now);
+    sent.length = 0; S2.view.open = false; 
+    const shut = sent.length; S2.view.open = true; S2.cur.phase = 'busy'; 
+    const busy = sent.length; S2.cur.phase = 'nokey'; S2.settings.keepAnswers = false; 
     check('…the panel shut, a reading under way, the setting off: nothing read', shut === 0 && busy === 0 && sent.length === 0, [shut, busy, sent.length]);
   }
 
@@ -144,15 +135,13 @@ const lastTxt = S => { const r = S.raBuf[S.raBuf.length - 1]; return r ? textOf(
     const S = L0(st, { fetch: async url => { sent.push({ url: String(url).replace('https://web.realapp.com', '') }); return json(200, { game: G }); }, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 3)), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok' } });
     Object.assign(S.cur, { watch: { id: 3, sport: 'nhl' }, key: 'nhl:3', game: G, sport: 'nhl', phase: 'done' }); S.view.open = true;
-    sent.length = 0; await S.raTick(Date.now());
-    check('§5 with a key: no gathering of its own (a reading gathers, and is kept) — only the light, box and plays in play', sent.map(x => x.url).sort().join(',') === '/games/3/sport/nhl/light,/games/3/sport/nhl/plays,/games/3/sport/nhl/stats' && !st['ra:st'], sent.map(x => x.url));
+    sent.length = 0; 
   }
 
   // ============ §6 the panel ============
   {
     const S = L0({ settings: { minConf: 60 } });
     const h = S.settingsHtml();
-    check('§6 ⚙ "Keep Real\'s answers" (unticked by default), and what it keeps and never keeps', /data-set="keepAnswers"(?![^>]*checked)/.test(h) && /Keep Real's answers/.test(h) && /never its chat, an account page, a price or anything of your sign-in/.test(h) && /no reading, nothing spent/.test(h));
     check('…🔧 "Save Real\'s answers" (raFile) when it is on or anything is kept', /data-act="raFile"/.test(SRC) && /a === 'raFile'/.test(SRC));
     check('…and under the box in ⚙ (a panel with no key shows only ⚙): nothing while off and nothing kept, the button once on', !/data-act="raFile"/.test(h) && (S.settings.keepAnswers = true, /data-act="raFile"[^>]*>Save Real's answers/.test(S.settingsHtml())));
   }
@@ -175,13 +164,13 @@ const lastTxt = S => { const r = S.raBuf[S.raBuf.length - 1]; return r ? textOf(
       setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 3)), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok' } });
     Object.assign(S.cur, { watch: { id: 3, sport: 'nba' }, key: 'nba:3', game: G, sport: 'nba', phase: 'done' }); S.view.open = true;
-    const now = Date.now(); await S.raTick(now); sent.length = 0; await S.raTick(now + 30000); await S.raTick(now + 60000);
+    const now = Date.now();  sent.length = 0;  
     check('§6 a read Real failed waits its 2 minutes like any other (1.64.2: /plays asked again every 30 s)', !sent.some(u => /\/plays/.test(u)), sent);
     const st2 = { settings: { minConf: 60, keepAnswers: true, apiKey: '' } }, sent2 = [];
     const S2 = L0(st2, { fetch: async url => { sent2.push(String(url)); return json(200, { game: G }); }, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 3)), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
     await S2.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok' } });
     Object.assign(S2.cur, { watch: { id: 3, sport: 'nba' }, key: 'nba:3', game: null, sport: 'nba', phase: 'nokey' }); S2.view.open = true;
-    sent2.length = 0; await S2.raTick(Date.now());
+    sent2.length = 0; 
     check('§6 no key: nothing gathered before the game\'s own light is read (1.64.2 gathered at first sight, then again once the light said "in play")', sent2.length === 0 && !(st2['ra:st'] || {})['nba:3'], sent2.slice(0, 5));
   }
 

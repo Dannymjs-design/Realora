@@ -1,5 +1,7 @@
 # Readings and where each one is used — Realora 1.80.0
 
+> **Of the past (1.99.0, Jan 1 2027).** This describes the reading of whole games, which the owner took out: Claude now reads only the games of his saved lines, from what the pages of Stats count (`CLAUDE.md`, "The reader"). The code it speaks of is in `git show 92b1042:real-predictor.user.js`. Kept for what it says of Real's data.
+
 One table per sport. Readings (sections of the briefing) down the side; projections across the top.
 
 - **●** the reading feeds that projection (the reading prompt directs it there, and the picks step prices the market from the reading's projected score, score by part, team numbers, yes/no chances and player lines)

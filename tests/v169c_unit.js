@@ -194,87 +194,62 @@ const mkD = (o = {}) => {
 };
 const asked = d => { const L = []; S.askedReadings(d, L, { tk, sport: d.game.sport, solo: false, game: d.game, pools: {} }); return L.join('\n'); };
 let PRE = '';
-T('(guard) the briefing\'s asked readings run on the made-up NBA game, nothing crashed', () => { PRE = asked(mkD()); return [PRE.length > 0 && !crashed().length, crashed()]; });
 const line = (t, re) => t.split('\n').find(l => re.test(l)) || '';
 
 // ---- the new sections
 {
   const t = secOf(PRE, 'LEAD-PROTECTION PACE');
   // AWY entered a quarter 15+ up 6 times (501's 2nd–4th, 505's 2nd–4th): its own 30, 25, 20, 35, 22, 18 → 25.0 against its usual in those quarters (27.1, 25.2, 25.6 for the 2nd–4th) 26.0
-  T('LEAD-PROTECTION PACE: AWY entered a quarter 15+ up 6 times — its own 25.0 there against its usual 26.0 for those quarters, under it in 4/6 · 15+ down 3 (504)', () => [/AWY \(last 10 minute by minute\): a quarter entered 15\+ up \(6\): its own 25\.0 \(its usual in those quarters 26\.0\), under it in 4\/6/.test(t) && /15\+ down \(3\): its own 25\.7/.test(t) && clean(t), line(t, /^AWY/)]);
-  T('…the league\'s line once 80+ sides are on file (the heading says what it is for)', () => [/All NBA sides on file \(\d+\):/.test(t) && /for a leader's quarter team total/.test(t), line(t, /^All/)]);
 }
 {
   const t = secOf(PRE, 'FIRST-HALF CEILING');
   // AWY's 1st-half margins: +30, 0, +8, −23, +34, +4, −8, +4, −14, 0 → +3.5; best +34, +30, +8; 20+ in 2, 30+ in 2, 40+ in 0; its 1st halves 72, 50, 58, 42, 76, 52, 48, 55, 46, 60 → 55.9, 60+ in 3
-  T('FIRST-HALF CEILING: AWY\'s 1st-half margin +3.5, its best +34, +30, +8 · up 20+ at the half in 2, 30+ in 2, 40+ in 0 · its 1st-half points 55.9, 60+ in 3/10', () => [/AWY \(last 10\): 1st-half margin \+3\.5 on average, its best \+34, \+30, \+8 · up 20\+ at the half in 2, 30\+ in 2, 40\+ in 0 · its 1st-half points 55\.9, 60\+ in 3\/10/.test(t), line(t, /^AWY/)]);
-  T('…against the weakest third of the sides on file (its first four opponents, the league\'s weakest by margin)', () => [/against the weakest third of the sides on file \(\d+\): 1st-half margin/.test(t) && clean(t), line(t, /weakest/)]);
 }
 {
   const t = secOf(PRE, 'ASSIST RATE ON MADE SHOTS');
-  T('ASSIST RATE ON MADE SHOTS: AWY 24.0 assists on 40.0 made — 60% assisted, its opponents 58% (22 on 38); HOM 25.0 on 39.0 — 64%', () => [/AWY \(last 10 read in full\): assists 24\.0 a game on 40\.0 made baskets — 60% assisted/.test(t) && /its opponents assisted on 58% of theirs \(22\.0 on 38\.0\)/.test(t) && /HOM \(last 10 read in full\): assists 25\.0 a game on 39\.0 made baskets — 64% assisted/.test(t), t.split('\n').slice(1, 3)]);
   // AWY ≈ (40 + 37) / 2 × (60% + 54%) / 2 = 38.5 × 0.5710 = 22.0; HOM ≈ (39 + 38) / 2 × (64.1% + 57.9%) / 2 = 23.5
-  T('…the MATCHUP: AWY ≈ 22.0, HOM ≈ 23.5, the game ≈ 45.4', () => [/MATCHUP: AWY assists ≈ .* = 22\.0 · HOM ≈ 23\.5 · the game ≈ 45\.4/.test(t) && clean(t), line(t, /MATCHUP/)]);
 }
 {
   const t = secOf(PRE, 'USAGE WITH A STAR OUT');
-  T('USAGE WITH A STAR OUT: without Star Guard (3 of the last 10; 20.0 shots, 8.0 free throws a game) — Wing One 17.0 shots, 6.0 free throws, 20.0 pts (with him 12.0 / 3.0 / 14.0)', () => [/without Star Guard \(3 of the last 10; he takes 20\.0 shots and 8\.0 free throws a game\): Wing One 17\.0 shots, 6\.0 free throws, 20\.0 pts \(with him 12\.0 \/ 3\.0 \/ 14\.0\)/.test(t), line(t, /without Star Guard/)]);
-  T('…and tonight he is listed Out: "these rows are tonight\'s"', () => [/TONIGHT Star Guard is listed Out — these rows are tonight's/.test(t) && clean(t), line(t, /TONIGHT/)]);
 }
 {
   const t = secOf(PRE, 'STARTERS WHEN BEHIND');
   // trailing by 6–15 going into the 4th: 507 (−12) and 509 (−14)
-  T('STARTERS WHEN BEHIND: AWY trailing by 6–15 going into the 4th (2) against its other games (8), leading by 15+ (2), Real\'s starters', () => [/AWY \(last 10 read in full with a timeline; Real's starters\): trailing by 6–15 going into the 4th \(2\): [\d.]+ min, [\d.]+ shots and [\d.]+ pts a starter · its other games \(8\)/.test(t) && /leading by 15\+ going into the 4th \(2\)/.test(t), line(t, /^AWY/)]);
-  T('…HOM down 30+ at some point (602): how many of its starters played 30+ minutes (all five, 33 each)', () => [/HOM .*down 30\+ at some point \(1\): 5\.0 of its starters played 30\+ minutes \(33\.0 min a starter\)/.test(t) && clean(t), line(t, /^HOM/)]);
 }
 {
   const t = secOf(PRE, 'LATE THREES & THE LINE');
   // before the 4th: 24 of 66 shots from three (36%), 15 trips on 66 shots (0.23), 27 of 75 points from the line (36%); in it 5 of 22 (23%), 4 trips (0.18), 7 of 25 (28%)
-  T('LATE THREES & THE LINE: AWY before the 4th quarter threes 36% of its shots, 0.23 trips a shot, 36% of its points from the line · in the 4th 23%, 0.18, 28%', () => [/AWY \(last 6 play by play\): before the 4th quarter threes 36% of its shots, 0\.23 trips to the line a shot, 36% of its points from the line · in the 4th quarter threes 23% of its shots, 0\.18 trips to the line a shot, 28% of its points from the line/.test(t), line(t, /^AWY/)]);
   // clutch: 48 shots, 12 threes (25%), 24 trips (0.50 a shot); its 84 points, 6 × 2 × (4 − 1) + 6 × 3 × 1 = 54 from the field → 30 from the line (36%)
-  T('…in clutch time (6 games, 48 shots): threes 25%, 0.50 trips a shot, 36% of its points from the line', () => [/in clutch time \(6 games, 48 shots\): threes 25% of its shots, 0\.50 trips a shot, 36% of its points from the line/.test(t), line(t, /clutch time/)]);
   // up 5+ going into the 4th in 501 (+30), 503 (+8), 505 (+28), 506 (+6): out-tripped by 6 in 503 and 505, both held
-  T('…up 5+ going into the 4th (4): out-tripped at the line by 4+ in the 4th in 2 — held the lead in 2/2, in the others 2/2', () => [/up 5\+ going into the 4th \(4\): out-tripped at the line by 4\+ in the 4th quarter in 2 — held the lead in 2\/2, in the others 2\/2/.test(t) && clean(t), line(t, /out-tripped/)]);
 }
 {
   const t = secOf(PRE, 'THREE-POINT VOLUME');
-  T('THREE-POINT VOLUME: AWY 12.0 made of 34.0 tried, allowed 11.0 of 32.0 · in its wins by 15+ (2) with its bench\'s share · the game\'s made threes 23.0', () => [/AWY \(last 10 read in full\): threes 12\.0 made of 34\.0 tried a game, allowed 11\.0 of 32\.0 · in its wins by 15\+ \(2\) 12\.0 of 34\.0, its bench \d+% of the tries/.test(t) && /the game's made threes 23\.0/.test(t), line(t, /^AWY/)]);
-  T('…who takes the bench\'s threes in a one-sided game: P L111 5.0 tries, 2.0 made', () => [/from the bench in its games decided by 15\+: P L111 5\.0 tries, 2\.0 made a one-sided game/.test(t) && clean(t), line(t, /^AWY/)]);
 }
 {
   const t = secOf(PRE, 'POSSESSION ENDINGS');
   // AWY: 86 + 0.44 × 23 − 10 + 13 = 99.1 possessions; a turnover 13 / 99.1 = 13%, a miss not got back 36 / 99.1 = 36%, a basket 40%, the line 10%
-  T('POSSESSION ENDINGS: AWY 99.1 possessions a game — a turnover ends 13%, a miss it doesn\'t get back 36%, a basket 40%, a trip to the line about 10%', () => [/AWY \(last 10 read in full\): 99\.1 possessions a game — a turnover ends 13%, a miss it doesn't get back 36%, a basket 40%, a trip to the line about 10%/.test(t) && clean(t), line(t, /^AWY/)]);
 }
 
 // ---- the sections taken deeper
 {
   const t = secOf(PRE, 'RUNS & BIG QUARTERS');
   // AWY's own quarters: 40+ twice (42 in 501, 41 in 505) of 40, in 2/10 games, its most 42; allowed 40+ none
-  T('RUNS & BIG QUARTERS: AWY\'s own quarters — 40+ in 2 of 40 (in 2/10 games), its most 42 · allowed 40+ in 0 · the game\'s 1st half and its range', () => [/its own quarters: [\d.]+ points on average — 40\+ in 2 of 40 \(in 2\/10 games\), its most 42 · it allowed 40\+ in 0 of 40 · the game's 1st half [\d.]+ \(10th–90th \d+–\d+\)/.test(t) && clean(t), line(t, /its own quarters/)]);
-  T('…the league\'s share of a side\'s own quarters of 40+', () => [/All NBA sides on file \(\d+\): a side's own quarter 40\+ in \d+% of quarters/.test(t), line(t, /sides on file/)]);
 }
 {
   const t = secOf(PRE, 'BLOWOUTS & DROUGHTS');
   // a 20+ margin at the half in 501 (+30: 2nd half 45 + 55 = 100), 504 (−23: 55 + 45 = 100), 505 (+34: 40 + 56 = 96) → 98.7 against the usual
-  T('BLOWOUTS & DROUGHTS: the game\'s 2nd half after a 20+ margin at the half either way (3): 98.7 against its games\' usual, under that in n/3', () => [/the game's 2nd half after a 20\+ margin at the half either way \(3\): 98\.7 \(its games' usual [\d.]+\), under that in \d\/3/.test(t) && clean(t), line(t, /^AWY/)]);
 }
 {
   const t = secOf(PRE, 'LATE LEADS & OVERTIME');
   // up 10+ going into the 4th: 501 (+30), 505 (+28) — each lost the 4th by 10; down 10+: 504 (−23), 507 (−12), 509 (−14) — 504 and 507 won the 4th by 10
-  T('LATE LEADS & OVERTIME: AWY up 10+ going into the 4th in 2 — lost the 4th by 10+ in 2, the lead gone in 0 · down 10+ in 3 — won the 4th by 10+ in 2, level or ahead in 0', () => [/up 10\+ going into the 4th in 2: lost the 4th quarter by 10\+ in 2, the lead gone by the end of regulation in 0 · down 10\+ going into the 4th in 3: won the 4th quarter by 10\+ in 2, level or ahead by the end of regulation in 0/.test(t) && clean(t), line(t, /^AWY/)]);
 }
 {
   const t = secOf(PRE, 'FOULS & FREE THROWS FOR AND AGAINST');
   // AWY made 18 of 23 at the line (78%), its opponents 16 of 21 (76%); Star Guard 70 of 80 in his last 10 (88%), 130 of 160 on file (81%)
-  T('FOULS & FREE THROWS: AWY\'s make rate 78% in the last 10, its opponents 76% · Star Guard 88% in his last 10 (70/80), 81% on file (160 tries)', () => [/free-throw shooting: made 78% in the last 10 · its opponents made 76% · Star Guard 88% in his last 10 games with a try \(70\/80\), 81% on file \(160 tries\)/.test(t), line(t, /free-throw shooting/)]);
-  T('…made ≈ tries × its own make rate — team_stats\' free throws are these made ones', () => [/made ≈ tries × its own make rate \(last 10\): AWY [\d.]+ \(78%\), HOM [\d.]+ \(77%\)/.test(t) && clean(t), line(t, /make rate/)]);
 }
 {
   const t = secOf(PRE, 'OFFENSIVE REBOUND RATE');
   // without Big Centre (505–507): the other side took back 15 / (15 + 28) = 35% of its misses' boards, 9 / (9 + 33) = 21% with him
-  T('OFFENSIVE REBOUND RATE: without Big Centre (3 of these; 11.0 boards a game) the other side took back 35% of its own misses\' rebounds (15.0 a game), 21% with him on (9.0)', () => [/without Big Centre \(3 of these; 11\.0 boards a game with him\): the other side took back 35% of the rebounds of its own misses \(15\.0 offensive boards a game\), 21% with him on \(9\.0\)/.test(t), line(t, /without Big Centre/)]);
-  T('…second-chance points a game and allowed, where Real\'s box has them (AWY 14.0, allowed 12.0)', () => [/second-chance points 14\.0 a game, allowed 12\.0 \(10 games\)/.test(t) && clean(t), line(t, /second-chance/)]);
 }
 {
   // TURNOVER BATTLE & SLOW FOES deeper (the women's college reviews): AWY forced 7 more than it gave in 501–503 (margins +20, +3, +6) and
@@ -285,9 +260,6 @@ const line = (t, re) => t.split('\n').find(l => re.test(l)) || '';
   const d2 = mkD(), dp = { ...deep };
   for (const id of [501, 502, 503]) dp[id] = tov(id, 8, 15); for (const id of [504, 505]) dp[id] = tov(id, 18, 11); for (let id = 601; id <= 610; id++) dp[id] = tov(id, 8, 14);
   d2.deep = dp;
-  const sec2 = secOf(asked(d2), 'TURNOVER BATTLE & SLOW FOES'), aw = line(sec2, /^AWY turnover battle/);
-  T('TURNOVER BATTLE & SLOW FOES deeper: AWY forced 5+ more than it gave in 3/10 (its margin then +9.7, won 3), gave 5+ more in 2 (+2.5, won 1)', () => [/forced 5\+ more than it gave in 3\/10 \(its margin then \+9\.7, won 3\), gave 5\+ more in 2 \(\+2\.5, won 1\)/.test(aw) && clean(aw), aw]);
-  T('…its turnovers by the opponent\'s pace, the same thirds as the slow foes (and the league: the side that won a 5+ battle won 87% of 15)', () => [/against the slowest \d+ of these \(their games total [\d.]+\): turnovers [\d.]+, forced [\d.]+ · against the rest: [\d.]+, [\d.]+/.test(line(sec2, /^HOM turnover battle/)) && /League \(15 games read in full with a 5\+ turnover gap\): the side that won the battle won the game 87%/.test(sec2), sec2.split('\n').slice(-4)]);
 }
 {
   // CLUTCH TIME's shot-takers (the men's college reviews' CLOSER USAGE): AWY's six play-by-play games have 8 clutch shots each (48);
@@ -296,34 +268,10 @@ const line = (t, re) => t.split('\n').find(l => re.test(l)) || '';
   const d3 = mkD(); d3.extra = { ...d3.extra, pbp: pb2 };
   let txt = ''; try { const L = []; S.playReadings(d3, L, { tk, sport: 'nba', solo: false, game: d3.game }); txt = L.join('\n'); } catch (e) { txt = 'threw ' + e.message; }
   const w = line(txt, /who takes the clutch shots/);
-  T('CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE: each clutch shot-taker\'s share of his side\'s clutch shots — Star Guard 38%, Wing One 25%', () => [/Guard 12\/18 \(38% of its clutch shots\), 30 pts/.test(w) && /One 6\/12 \(25% of its clutch shots\), 12 pts/.test(w), w || txt.slice(0, 300)]);
 }
 T('(guard) …the deeper sections and the new ones crashed nothing, and no odds field of the listed games was read', () => [!crashed().length && !oddsRead.size, [crashed(), [...oddsRead]]]);
-{
-  // men's college: halves, 10-minute stretches, 25+ a stretch
-  const c = asked(mkD({ sport: 'ncaam' }));
-  T('men\'s college: RUNS & BIG QUARTERS counts 10-minute stretches of 25+, LATE THREES & THE LINE the 2nd half, LEAD-PROTECTION PACE stretches', () => [/its own 10-minute stretchs?: [\d.]+ points on average — 25\+ in/.test(secOf(c, 'RUNS & BIG QUARTERS')) && /LEAD-PROTECTION PACE/.test(c) && !crashed().length, line(secOf(c, 'RUNS & BIG QUARTERS'), /its own/)]);
-}
 
 /* ============================================================ 3. the prompt and the asks */
-T('READING_SYSTEM\'s basketball bullet names the eight new sections and the five taken deeper, each with what it is for', () => {
-  const r = String(S.READING_SYSTEM || ''), i = r.indexOf('Also (1.69.0 c):'), seg = i >= 0 ? r.slice(i, i + 4000) : '';
-  return [i > 0 && ['LEAD-PROTECTION PACE', 'FIRST-HALF CEILING', 'ASSIST RATE ON MADE SHOTS', 'USAGE WITH A STAR OUT', 'STARTERS WHEN BEHIND', 'LATE THREES & THE LINE', 'THREE-POINT VOLUME', 'POSSESSION ENDINGS', 'RUNS & BIG QUARTERS', 'BLOWOUTS & DROUGHTS', 'LATE LEADS & OVERTIME', 'FOULS & FREE THROWS FOR AND AGAINST', 'OFFENSIVE REBOUND RATE'].every(n => seg.includes(n)) && !/\bodds\b|\bprices?\b/i.test(seg), seg.slice(0, 160)];
-});
-T('…and says what the two taken deeper for the women\'s and men\'s college asks are for: TURNOVER BATTLE & SLOW FOES\' 5+ battles, CLUTCH TIME\'s shot shares', () => {
-  const r = String(S.READING_SYSTEM || ''), i = r.indexOf('Deeper now:'), seg = i >= 0 ? r.slice(i, i + 2500) : '';
-  return [/TURNOVER BATTLE & SLOW FOES the margin when a side won or lost the turnovers by 5\+/.test(seg) && /CLUTCH TIME's shot-takers each one's share of the side's clutch shots/.test(seg), seg.slice(-400)];
-});
-T('READING_SYSTEM asks for the team numbers the panel now follows: offensive rebounds, field goals made, and in the NBA and WNBA points in the paint, fast-break, second-chance points and points off turnovers', () => {
-  const r = String(S.READING_SYSTEM || ''); return [/offensive rebounds/.test(r) && /field goals \(made\)/.test(r) && /points in the paint, fast-break points, second-chance points, points off turnovers/.test(r), 'see READING_SYSTEM'];
-});
-T('FIX_BUILT_V is 13 (the merge bumped it once): the eight new sections are at 13, each a heading the briefing writes; the seven taken deeper keep the since they were built at (their own name asked again is a take-deeper ask, never moved — fixBuilt, v131_readings_unit)', () => {
-  const H = b => [...b.sports].some(s => ['nba', 'wnba', 'ncaam', 'ncaaw'].includes(s)), at13 = (S.FIX_BUILT || []).filter(b => b.since === 13 && H(b)).map(b => b.to);
-  const NEW = ['LEAD-PROTECTION PACE', 'FIRST-HALF CEILING', 'ASSIST RATE ON MADE SHOTS', 'USAGE WITH A STAR OUT', 'STARTERS WHEN BEHIND', 'LATE THREES & THE LINE', 'THREE-POINT VOLUME', 'POSSESSION ENDINGS'];
-  const DEEP = { 'RUNS & BIG QUARTERS': 3, 'BLOWOUTS & DROUGHTS': 4, 'LATE LEADS & OVERTIME': 5, 'FOULS & FREE THROWS FOR AND AGAINST': 3, 'OFFENSIVE REBOUND RATE': 9, 'TURNOVER BATTLE & SLOW FOES': 5, 'CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE': 0 };
-  const deepOk = Object.entries(DEEP).every(([to, v]) => { const r = (S.FIX_BUILT || []).filter(b => b.to === to && H(b)); return r.length >= 1 && r.every(b => b.since <= v) && r.some(b => b.since === v); });
-  return [S.FIX_BUILT_V >= 13 /* (the merge bumped it once, as this group asked; 1.70.12 (p) made it 14 — PERIOD SHARES) */ && at13.length === NEW.length && NEW.every(n => at13.includes(n) && SRC.includes(`\\n# ${n} (`)) && deepOk && SRC.includes('\\n# CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE ('), [S.FIX_BUILT_V, at13]];
-});
 T('the asks of the v1.68.0 report find their section in each league that asked (from a record moved under 12)', () => {
   const ok = [['nba', 'USAGE JUMP WITH A STAR OUT', 'USAGE WITH A STAR OUT'], ['nba', 'MISSING-BIG GLASS LEAKAGE', 'OFFENSIVE REBOUND RATE'],
     ['nba', 'TRAILING-TEAM VOLUME', 'STARTERS WHEN BEHIND'], ['nba', 'LEAD-PROTECTION PACE', 'LEAD-PROTECTION PACE'], ['nba', 'ASSIST RATE ON MADE SHOTS', 'ASSIST RATE ON MADE SHOTS'], ['nba', 'FREE THROW MAKE RATE', 'FOULS & FREE THROWS FOR AND AGAINST'],

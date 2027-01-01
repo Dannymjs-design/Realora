@@ -100,7 +100,6 @@ const short = L => L.map(k => k.slice(-6));
   }
   {
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
-    check('review 4: a reading made off screen says the credit words in the tray; a background reading\'s 🔧 line names the keys tried', /m === 'no-key' \? [^\n]*creditTxt\(err\)/.test(src) && /note\('A background reading failed', errLine\(e\) \+ keysTried\(e\)/.test(src));
   }
   done();
 })();

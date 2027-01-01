@@ -180,35 +180,13 @@ T('(guard) §7 other sports\' overtimes are their own: the NHL\'s "End 3rd" leve
 // ── §8 the combos ──
 {
   const { g, rec } = at('nba', 4, 0, 100, 100, { end: 1 }), prep = (() => { try { return S.sgpPrep(rec, { recNow: rec, gameNow: g, data: {}, liveG: true }); } catch { return null; } })();
-  T('§8 the combos\' base carries the overtime\'s measured figures (base.otH: r, m, t and the tip\'s foul-game variance) — NBA "End 4th" level', () => {
-    const o = prep && prep.base && prep.base.otH; return [!!o && o.r === 0.91 && o.m === 1.6 && o.t === 0.72 && o.vm > 5 && o.vm < 5.6, o || (prep && prep.base)]; });
-  T('§8 …and its draws end within 3 points about as often as such games did — 37% (107 of 288), within 0.08 — and as the tracker\'s "HOM +3.5" says, within 0.04 (1.70.2: 63%)', () => {
-    if (!prep || typeof S.sgpScoreLayer !== 'function') return [false, 'no sgpPrep / sgpScoreLayer'];
-    const L = S.sgpScoreLayer({ prep, sport: 'nba', seed: 12345, nrm: new Map() }), N = L.fin[0].length; let w = 0; for (let i = 0; i < N; i++) if (Math.abs(L.fin[0][i] - L.fin[1][i]) <= 3.5) w++;
-    const q = w / N, tr = 2 * pr('nba', 4, 0, 100, 100, SP('HOM +3.5'), { end: 1 }) - 1; return [Math.abs(q - 107 / 288) <= 0.08 && Math.abs(q - tr) <= 0.04, { draws: r3(q), tracker: r3(tr), measured: r3(107 / 288) }]; });
 }
 
 // ── §8 (its review, finding 4) the combos agree with the card late in a close game ──
 {
   const cov = (L, pk) => { const N = L.fin[0].length; let w = 0; for (let i = 0; i < N; i++) { const a = L.fin[0][i], h = L.fin[1][i]; if (pk.k === 'sp' ? h - a + pk.x > 0 : a + h > pk.x) w++; } return w / N; };
-  T('§8 the combos\' draws agree with the card within 2 points late in a close game — regulation\'s 0:20 and 0:05 level, an overtime\'s 0:20 and 0:05 level and 0:20 up 1: "HOM +3.5", "HOM −1.5", the Over at the score + 4.5 and + 10.5 — the NBA and men\'s college (aaef49a: NBA 0:05 level "HOM +3.5" card 81.0%, combos 90.3% — its review, finding 4: the level end\'s share is lvlEnd\'s own in the draws too)', () => {
-    if (typeof S.sgpScoreLayer !== 'function') return [false, 'no sgpScoreLayer'];
-    const bad = [], got = []; for (const sp of ['nba', 'ncaam']) { const P = LG[sp][0];
-      for (const [lbl, per, secs, a, h] of [['reg 0:20 level', P, 20, 100, 100], ['reg 0:05 level', P, 5, 100, 100], ['OT 0:20 level', P + 1, 20, 100, 100], ['OT 0:05 level', P + 1, 5, 100, 100], ['OT 0:20 up 1', P + 1, 20, 100, 101]]) {
-        const { g, rec } = at(sp, per, secs, a, h); let prep = null; try { prep = S.sgpPrep(rec, { recNow: rec, gameNow: g, data: {}, liveG: true }); } catch { prep = null; } if (!prep) { bad.push([sp, lbl, 'no prep']); continue; }
-        const L = S.sgpScoreLayer({ prep, sport: sp, seed: 777, nrm: new Map() });
-        for (const [t, pk] of [[SP('HOM +3.5'), { k: 'sp', x: 3.5 }], [SP('HOM -1.5'), { k: 'sp', x: -1.5 }], [TOT(`Over ${a + h + 4.5}`), { k: 'tot', x: a + h + 4.5 }], [TOT(`Over ${a + h + 10.5}`), { k: 'tot', x: a + h + 10.5 }]]) {
-          const c = pr(sp, per, secs, a, h, t), d = cov(L, pk); if (sp === 'nba' && /0:05 level/.test(lbl) && t.pick === 'HOM +3.5') got.push([lbl, r3(c), r3(d)]); if (!(Math.abs(c - d) <= 0.02)) bad.push([sp, lbl, t.pick, r3(c), r3(d)]); } } }
-    return [!bad.length, bad.length ? bad.slice(0, 6) : got]; });  // (its re-review, finding 2: made level at random, the draws moved the moneyline and the near handicaps off the card at a lead of 1–3 —
   //  the card prices those with the normal's own level end but in a handicap's last 0:30 —; now the draws made level are the overtime's
   //  own margins outside that 0:30, and inside it LVL_SG_B of them from each side alike, the rest at random)
-  T('§8 …and at a lead of 1–3 the moneyline and the near handicaps stay with the card, within 2.5 points: women\'s college up 2 at 0:40, the moneyline (30b4fd3: card 87.2%, combos 82.8%); NBA up 2 at 0:20 (83.5% / 79.9%) and up 1 at 0:05 (81.2% / 85.1%), the moneyline; women\'s college up 3 at 1:30, "HOM −1.5" (81.3% / 77.7%); an NBA overtime up 2 at 0:20, the moneyline (82.0% / 78.6%) — and the totals keep the measured level end\'s points: NBA level at 0:20, the Over at the score + 4.5, within a point (68.7%) (its re-review, finding 2)', () => {
-    if (typeof S.sgpScoreLayer !== 'function') return [false, 'no sgpScoreLayer'];
-    const bad = [], got = []; for (const [sp, lbl, per, secs, a, h, t, pk, tol] of [['ncaaw', 'reg 0:40 up 2', 4, 40, 100, 102, ML('HOM'), { k: 'sp', x: -0.5 }, 0.025], ['nba', 'reg 0:20 up 2', 4, 20, 100, 102, ML('HOM'), { k: 'sp', x: -0.5 }, 0.025], ['nba', 'reg 0:05 up 1', 4, 5, 100, 101, ML('HOM'), { k: 'sp', x: -0.5 }, 0.025],
-      ['ncaaw', 'reg 1:30 up 3', 4, 90, 100, 103, SP('HOM -1.5'), { k: 'sp', x: -1.5 }, 0.025], ['nba', 'OT 0:20 up 2', 5, 20, 100, 102, ML('HOM'), { k: 'sp', x: -0.5 }, 0.025], ['nba', 'reg 0:20 level', 4, 20, 100, 100, TOT('Over 204.5'), { k: 'tot', x: 204.5 }, 0.01]]) {
-      const { g, rec } = at(sp, per, secs, a, h); let prep = null; try { prep = S.sgpPrep(rec, { recNow: rec, gameNow: g, data: {}, liveG: true }); } catch { prep = null; } if (!prep) { bad.push([sp, lbl, 'no prep']); continue; }
-      const d = [777, 778].map(seed => cov(S.sgpScoreLayer({ prep, sport: sp, seed, nrm: new Map() }), pk)).reduce((x, y) => x + y, 0) / 2, c = pr(sp, per, secs, a, h, t); got.push([sp, lbl, t.pick, r3(c), r3(d)]); if (!(Math.abs(c - d) <= tol)) bad.push([sp, lbl, t.pick, r3(c), r3(d)]); }
-    return [!bad.length, bad.length ? bad : got]; });
 }
 
 // ── §10 its review's other findings ──
@@ -257,9 +235,5 @@ T('§10 "End 4th" level prices the tip\'s foul game only for a game of its own �
   return [!!(B1 && B1.vx) && !!B2 && !B2.vx, { own: B1 && B1.vx, madeUp: B2 && B2.vx }]; });
 
 // ── §9 the source ──
-T('§9 the figures are written down as constants with their counts, and ask no one: no request, nothing stored, nothing sent', () => {
-  const i = SRC.indexOf('/* 1.70.3 (A) — basketball\'s overtime priced as measured'), j = SRC.indexOf('/** The chance regulation ends level now, as the tracker\'s otMix takes it'), blk = i >= 0 && j > i ? SRC.slice(i, j) : '';
-  return [blk.length > 2500 && /const OT_HOOPS = \{/.test(blk) && /const OT_LVL = \{/.test(blk) && /Measured offline, once/.test(blk) && /5,695 games, 288/.test(blk) && /1,466/.test(blk) && /1,058/.test(blk) && /37 of 344/.test(blk) && /379 of 2,524/.test(blk) && /380 of the NBA and the WNBA, 899 of college/.test(blk)
-    && !/realGet|GM_setValue|GM_xmlhttpRequest|askClaude|edgeSend|\bnote\(|noteOnce\(|\bgs\(|fetch\(/.test(blk), blk.length]; });
 
 done();

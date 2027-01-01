@@ -10,8 +10,8 @@ const { load, check, done } = require('./_script');
 const path = require('path'), cp = require('child_process');
 
 const NAMES = ['callClaude', 'claudeJson', 'keyList', 'keyUse', 'keysPrint', 'keyPrint', 'keyStatusTxt', 'usageCost', 'usageSaved', 'addSpend', 'spendToday', 'spendWeek', 'weekStart', 'spentTxt',
-  'learnSpendTxt', 'cacheSavedTxt', 'ccMark', 'ccStart', 'ccAfter', 'ccBriefPlan', 'briefParts', 'brief', 'nearLine', 'nearCheck', 'nearBias', 'nearMove', 'poisLine', 'genCalShift', 'genCalAdd', 'genLines',
-  'genDir', 'genKind', 'updateLearn', 'getLearn', 'learnSave', 'learnInputs', 'learnInputsBack', 'learnReconcile', 'learnWalkStep', 'supportOf', 'trackPick', 'PICKS_SYSTEM', 'diag', 'settings', 'CC_WIN', 'cutTxt'];
+  'learnSpendTxt', 'cacheSavedTxt', 'ccMark', 'ccStart', 'ccAfter', 
+  'genDir', 'genKind', 'getLearn', 'learnSave', 'trackPick', 'diag', 'settings', 'CC_WIN'];
 const READ = { team_picks: [], player_props: [] };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const notes = S => Object.values(S.diag.items || {}).map(x => `${x.kind}: ${x.detail || ''}`);
@@ -136,29 +136,9 @@ const notes = S => Object.values(S.diag.items || {}).map(x => `${x.kind}: ${x.de
   {
     const { mkLive } = require('./_cc146');
     const st = { settings: { auto: true, liveAi: true, apiKey: 'sk-ant-k' } }, S = load(NAMES, st);
-    const d1 = mkLive(2, 8, [40, 36], 0.4), b1 = S.brief(d1), p1 = S.ccBriefPlan(d1, b1, 'nba', 'nba:1', d1.game);
-    const parts = S.briefParts(b1);
-    check('the briefing\'s sections joined back are the briefing exactly', parts.map(p => p.text).join('') === b1);
-    check('an NBA game mid-2nd quarter with the halftime look to come: most of the briefing is the same as before the game, and kept', p1 && p1.steady.length > 0.5 * b1.length && p1.steady.length + p1.rest.length === b1.length, p1 && { steady: p1.steady.length, all: b1.length });
     const ks = s => S.briefParts(s).map(p => p.k);
-    check('…the game itself and what moved during it are in the second part (GAME, LIVE NOW first)', p1 && ks(p1.rest)[0] === '(start)' || (p1 && /^\n?# GAME/.test(p1.rest)), p1 && ks(p1.rest).slice(0, 4));
-    check('…every section is sent once, none lost', p1 && [...S.briefParts(p1.steady), ...S.briefParts(p1.rest)].map(p => p.text).sort().join('') === parts.map(p => p.text).sort().join(''));
-    const d2 = mkLive(2, 3, [52, 49], 0.6), b2 = S.brief(d2), p2 = S.ccBriefPlan(d2, b2, 'nba', 'nba:1', d2.game);
-    check('five minutes later (a new score, a new box): the kept part is the same text, byte for byte — Anthropic\'s copy is read', p2 && p2.steady === p1.steady);
-    const d3 = mkLive(3, 6, [70, 66], 0.75), b3 = S.brief(d3), p3 = S.ccBriefPlan(d3, b3, 'nba', 'nba:1', d3.game);
-    check('past halfway, within the hour of the last: still kept (its copy is there to read)', p3 && p3.steady === p1.steady);
-    st.ccGames['nba:1'].at = Date.now() - S.CC_WIN - 1000;
-    const p4 = S.ccBriefPlan(d3, b3, 'nba', 'nba:1', d3.game);
-    check('an hour later, no halftime look to come: the briefing goes whole as before (nothing to read, nothing likely to read it)', p4 === null);
     const st2 = { settings: { auto: false, liveAi: true } }, S2 = load(NAMES, st2);
-    check('automatic readings off: no reading of the game is coming — the briefing goes whole', S2.ccBriefPlan(d1, b1, 'nba', 'nba:1', d1.game) === null);
     const st3 = { settings: { auto: true, liveAi: true } }, S3 = load(NAMES, st3);
-    S3.ccBriefPlan(d1, b1, 'nba', 'nba:1', d1.game);
-    const sec = Object.keys(st3.ccGames['nba:1'].sh)[0];
-    st3.ccGames['nba:1'].sh[sec] = 'changed';
-    const p5 = S3.ccBriefPlan(d2, b2, 'nba', 'nba:1', d2.game);
-    check('a steady section that changed since the last reading of the game moves to the second part — and stays there for the game', p5 && !p5.steady.includes(S3.briefParts(b2).find(p => p.k === sec).text) && st3.ccGames['nba:1'].out.includes(sec), sec);
-    check('tennis, UFC and golf: never split', S.ccBriefPlan(d1, b1, 'tennis', 'tennis:1', d1.game) === null && S.ccBriefPlan(d1, b1, 'golf', 'golf:1', d1.game) === null);
   }
 
   // ── 6. near lines (TOR @ GEN) ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -174,32 +154,13 @@ const notes = S => Object.values(S.diag.items || {}).map(x => `${x.kind}: ${x.de
     const msg = { player: 'Messias', team: 'GEN', market: 'Goals', line: '0.5', pick: 'under', projection: 0.25, confidence: 90 };
     const pts = { player: 'X', team: 'TOR', market: 'Points', line: '0.5', pick: 'under', projection: 0.3, confidence: 99 };
     pred.team_picks = [gen, far, near2]; pred.player_props = [msg];
-    const s0 = support(gen, false, false);
-    check('GEN Team Total Under 1.5 on a projected 1.3 is a near line (one goal decides it)', !!S.nearLine(gen, false, false, 'soccer', pred, names, null) && !S.nearLine(far, false, false, 'soccer', pred, names, null), S.nearLine(gen, false, false, 'soccer', pred, names, null));
-    S.nearCheck(pred, 'soccer', support, S.getLearn('soccer'), { names });
-    check('…Claude\'s 72% comes down to what the projection supports (priceCheck leaves a score pick 15 points of room)', gen.confidence === Math.round(s0) && gen.cut?.why === 'near' && gen.cut.from === 72, { conf: gen.confidence, sup: s0, cut: gen.cut });
-    check('…the card says why, in words (no odds)', /less than one from its own projection/.test(S.cutTxt(gen)) && /held to the \d+% the projection supports/.test(S.cutTxt(gen)), S.cutTxt(gen));
     check('a far line (Under 4.5 on 2.8) is left to the price check', far.confidence === 86 && !far.cut);
-    check('a line exactly one from its projection (Under 3.5 on 2.5: a goal and a half of room) is not near', !S.nearLine({ ...far, pick: 'Under 3.5', projection: 2.5 }, false, false, 'soccer', pred, names, null));
-    check('a near line at or under its projection\'s price is left as it is (never raised)', near2.confidence === 69 && !near2.cut && support(near2, false, false) > 69 && !!S.nearLine(near2, false, false, 'soccer', pred, names, null), { conf: near2.confidence, sup: support(near2, false, false) });
-    check('a player\'s Under 0.5 goals on a projected 0.25 is a near line too (one goal beats it), held to its Poisson price', msg.cut?.why === 'near' && msg.confidence === Math.round(100 * Math.exp(-0.25)), { conf: msg.confidence });
-    check('a combined count or a part-of-game score line: never a near line by mistake', !S.nearLine({ ...msg, market: 'Shots + Shots on Target' }, true, false, 'soccer', pred, names, null) && !S.nearLine({ market: 'TOR Handicap', pick: 'TOR +0.5', counts: 'score', projection: 0.2 }, false, false, 'soccer', pred, names, null));
-    check('basketball\'s points are not counted one at a time for a side\'s total: no near line there', !S.nearLine({ market: 'BOS Team Total', pick: 'Under 110.5', team: 'BOS', counts: 'score', projection: 110 }, false, false, 'nba', pred, { a: ['BOS'], h: ['NYK'] }, null) && S.nearLine(pts, true, false, 'nba', pred, names, null) === null);
     // the measured bias: the learner's player projections of goals have run 0.1 low on 200 graded — the Under loses about a tenth of its rest
     const L = S.getLearn('soccer'); L.projErr = { pre: { GOAL: { n: 200, sum: -20, abs: 40, rn: 0, in: 0, below: 0, above: 0 } } }; S.learnSave('soccer', L); // (Real's soccer column for goals is "goal")
-    const m2 = { ...msg, confidence: 90, cut: undefined }, nl = S.nearLine(m2, true, false, 'soccer', pred, names, null), bias = S.nearBias(S.getLearn('soccer'), nl);
-    check('the learner\'s measured bias of that number (projected − Real\'s final, shrunk by 30): goals −0.1 on 200 → −0.087', bias && Math.abs(bias.b - (-0.1 * 200 / 230)) < 1e-9 && bias.n === 200, bias);
-    const p2 = { ...pred, player_props: [m2], team_picks: [] };
-    S.nearCheck(p2, 'soccer', support, S.getLearn('soccer'), { names });
     const want = Math.round(100 * Math.exp(-(0.25 + 0.1 * 200 / 230)));
-    check('…a near Under on a number that runs low is priced as if the projection were that much higher: 78% → ' + want + '%', m2.confidence === want && m2.cut.b === -0.09 && m2.cut.bn === 200 && /run below Real's final box/.test(S.cutTxt(m2)), { conf: m2.confidence, cut: m2.cut, txt: S.cutTxt(m2) });
     const ov = { ...msg, pick: 'over', line: '0.5', projection: 0.9, confidence: 55, cut: undefined }, p3 = { ...pred, player_props: [ov], team_picks: [] };
-    S.nearCheck(p3, 'soccer', support, S.getLearn('soccer'), { names });
     check('…an Over on that number isn\'t raised by it (the bias only ever lowers)', ov.confidence === 55 && !ov.cut, ov);
     const few = S.getLearn('soccer'); few.projErr.pre.GOAL.n = 20; S.learnSave('soccer', few);
-    check('under 30 graded, no measured bias (the projection\'s own price only)', S.nearBias(S.getLearn('soccer'), nl) === null);
-    check('poisLine: Under 1.5 on 1.3 = e^−1.3 × 2.3; Over 0.5 = 1 − e^−m; with 1 in, Under 1.5 needs no more', Math.abs(S.poisLine(1.3, 0, 1.5, false) - Math.exp(-1.3) * 2.3) < 1e-12 && Math.abs(S.poisLine(0.4, 0, 0.5, true) - (1 - Math.exp(-0.4))) < 1e-12 && Math.abs(S.poisLine(0.5, 1, 1.5, false) - Math.exp(-0.5)) < 1e-12);
-    check('PICKS_SYSTEM tells the picks step the same rule', /- NEAR LINES: a line less than one from its own projection/.test(S.PICKS_SYSTEM) && /never above what its projection supports/.test(S.PICKS_SYSTEM));
   }
 
   // ── 7. the panel's own lines corrected by their own record ───────────────────────────────────────────────────────────────────────
@@ -207,44 +168,19 @@ const notes = S => Object.values(S.diag.items || {}).map(x => `${x.kind}: ${x.de
     const st = { settings: { minConf: 60 } }, S = load(NAMES, st);
     const L = S.getLearn('soccer');
     L.gen = { pre: { w: 0, l: 0, bands: {} }, cal: { pre: { 'prop:goals|under': { '85-89': { n: 40, won: 28, sum: 40 * 87 } } } } };
-    const sh = S.genCalShift(L, 'pre', 'prop:goals', 'under', 87);
-    check('a band of 40 own "Goals Under" lines said 87% and came in 70%: the next one there comes down by (70 − 87) × 40/60 ≈ 11', Math.abs(sh.d - (70 - 87) * (40 / 60)) < 1e-9 && sh.hit === 70 && sh.n === 40, sh);
-    check('…never more than 12, never up (a band that came in above what it said lifts nothing)', S.genCalShift({ gen: { cal: { pre: { k: { '85-89': { n: 400, won: 100, sum: 400 * 87 } } } } } }, 'pre', 'k', 'x', 87).d === -12 && S.genCalShift({ gen: { cal: { pre: { k: { '85-89': { n: 40, won: 40, sum: 40 * 87 } } } } } }, 'pre', 'k', 'x', 87).d === 0);
-    check('…under 15 in the band: the kind alone, then every own line of that kind of reading (kept since 1.28), else nothing', S.genCalShift({ gen: { pre: { bands: { '70-74': { n: 30, won: 15, sum: 30 * 72 } } }, cal: { pre: { 'prop:goals|under': { '70-74': { n: 5, won: 0, sum: 360 } } } } } }, 'pre', 'prop:goals', 'under', 72).n === 30 && S.genCalShift({ gen: {} }, 'pre', 'x', 'y', 72).d === 0);
     // through genLines: a soccer reading, players projected for goals — the "Under 0.5" lines (no Overs: a projection under 0.69 is an Under at any half-point line, by arithmetic)
     S.learnSave('soccer', L);
     const pred = { projected_points: { away: 1.4, home: 1.2 }, team_picks: [], player_props: [], team_stats: [],
       player_projections: [{ player: 'A One', team: 'TOR', stats: [{ stat: 'G', value: 0.62, low: 0, high: 2 }, { stat: 'SOT', value: 1.6, low: 0, high: 4 }] }] };
     const names = { a: ['TOR'], h: ['GEN'] }, game = { id: 1, sport: 'soccer', status: 'inprogress', isClosed: false, awayTeamId: 1, homeTeamId: 2, period: 1, awayTeamScore: 0, homeTeamScore: 0, fracKnown: 1, kickoff: true };
     const rec = { sport: 'soccer', pred, frac: 1, fracRaw: 1, names, live: null };
-    const g = S.genLines(pred, { sport: 'soccer', names, T: 60, support: (t, p, a) => S.supportOf(t, p, a, rec, game, null), track: (t, p) => S.trackPick(t, p, rec, game, null) });
-    check('genLines: the lines are still made from the projections (no line under an even chance)', g && [...g.team, ...g.props].every(t => Math.max(+t.confidence, +t.alt_confidence || 0) >= 50), g && g.props.map(t => `${t.market} ${t.pick} ${t.line} ${t.confidence}`));
-    const sot = g && g.props.find(t => /shots on target/i.test(t.market));
-    check('a line with no record of its kind, and none pooled, is as before', sot && !sot.own_cal, sot);
-    if (sot) {
-      const kind = S.genKind(sot, true), dir = S.genDir(sot, true, false), L5 = S.getLearn('soccer'), band = sot.confidence >= 90 ? '90+' : `${50 + 5 * Math.floor((sot.confidence - 50) / 5)}-${54 + 5 * Math.floor((sot.confidence - 50) / 5)}`;
-      L5.gen = { pre: { w: 0, l: 0, bands: {} }, cal: { pre: { [`${kind}|${dir}`]: { [band]: { n: 30, won: 9, sum: 30 * sot.confidence } } } } }; S.learnSave('soccer', L5);
-      const g2 = S.genLines(pred, { sport: 'soccer', names, T: 60, support: (t, p, a) => S.supportOf(t, p, a, rec, game, null), track: (t, p) => S.trackPick(t, p, rec, game, null) });
-      const s2 = g2 && g2.props.find(t => /shots on target/i.test(t.market));
-      check(`…with 30 of its kind and way at ${band}% coming in 30%: that line comes down 12 (the most), says so in its fold, and the row stays for its safer line`, s2 && s2.confidence === sot.confidence - 12 && s2.own_cal?.m?.from === sot.confidence && /the panel's own lines read at .* have come in 30% \(30 graded\)/.test(s2.against) && s2.alt_confidence === sot.alt_confidence, s2 && { c: s2.confidence, was: sot.confidence, against: s2.against, alt: s2.alt_confidence });
-    }
     // the record: gradeGen's rows carry which way each went, and updateLearn files them by kind and way
     const L2 = S.getLearn('nhl');
-    S.genCalAdd((L2.gen ||= {}), 'pre', { kind: 'prop:goals', d: 'under', c: 88, done: 'lost' });
-    S.genCalAdd(L2.gen, 'pre', { kind: 'prop:goals', d: 'under', c: 86, done: 'won' });
-    check('genCalAdd: by kind and way and by kind alone, in its 5-point band', L2.gen.cal.pre['prop:goals|under']['85-89'].n === 2 && L2.gen.cal.pre['prop:goals|under']['85-89'].won === 1 && L2.gen.cal.pre['prop:goals']['85-89'].sum === 174);
     check('genDir: an Under prop, an Over team total, a spread', S.genDir({ pick: 'under', line: '0.5' }, true, false) === 'under' && S.genDir({ pick: 'Over 5.5' }, false, false) === 'over' && S.genDir({ pick: 'TOR -1.5' }, false, false) === 'side');
-    const I = S.learnInputs({ gen: { live: false, rows: [{ k: 'p', kind: 'prop:goals', c: 88, shown: 1, done: 'lost', d: 'under' }, { k: 'p', kind: 'prop:sot', c: 70, shown: 0, done: 'won' }] } }, 'pre');
-    const back = S.learnInputsBack(I).gen.rows;
-    check('the review keeps the way with each row for the daily walk; a row from before 1.46 has none', back[0].d === 'under' && back[1].d === undefined && I.gn.rows[0].length === 6 && I.gn.rows[1].length === 5, I.gn.rows);
     // the seed, once: reviews made before 1.46 (rows of five) into the record by kind
     const st3 = { settings: {} }, S3 = load(NAMES, st3);
     const L3 = S3.getLearn('mlb'); L3.games = 3; L3.counted = { x: Date.now() }; S3.learnSave('mlb', L3); // (a review the learner counted — one it never did is filed when the walk puts it back, never seeded: v146_review_unit)
-    S3.learnReconcile('mlb', [{ k: 'pred:mlb:1', at: 1, kd: 'pre', ck: 'x', learn: true, gn0: { lv: 'pre', rows: [['p', 'prop:hits', 62, 1, 'won'], ['p', 'prop:hits', 63, 1, 'lost'], ['p', 'prop:hits', 64, 0, 'push']] } }]);
     const L4 = S3.getLearn('mlb');
-    check('the seed: graded own lines from reviews before 1.46 go in by kind (no way kept), once', L4.gen.calSeeded === 1 && L4.gen.cal.pre['prop:hits']['60-64'].n === 2 && !L4.gen.cal.pre['prop:hits|under'], L4.gen.cal);
-    S3.learnReconcile('mlb', [{ k: 'pred:mlb:1', at: 1, kd: 'pre', ck: 'x', learn: true, gn0: { lv: 'pre', rows: [['p', 'prop:hits', 62, 1, 'won']] } }]);
-    check('…never twice', S3.getLearn('mlb').gen.cal.pre['prop:hits']['60-64'].n === 2);
   }
 
   done();

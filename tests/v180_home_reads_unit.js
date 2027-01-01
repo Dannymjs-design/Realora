@@ -5,7 +5,7 @@
 const { check, done } = require('./_script'), { World, run, clock, wait, add } = require('./_hm_world');
 const J = JSON.stringify, T0 = Date.parse('2026-12-23T21:00:00Z') /* (4 PM in New York: tonight's first game at 6) */, C = clock(T0);
 const T = async (name, f) => { let ok = false, d; try { [ok, d] = await f(); } catch (e) { d = String(e && e.stack || e).slice(0, 400); } check(name, !!ok, d); };
-const NM = ['hmBoard', 'hmGames', 'hmIx', 'hmBytes', 'hmLines', 'hmB', 'hmDay', 'hmTrim', 'hmSweep', 'hmColLeft', 'hmColNeed', 'hmHear', 'hmLand', 'hmWin', 'hmPack', 'hmG', 'hmStrip', 'HM_CAP', 'HM_CAP_SP', 'storeFam', 'sendLen', 'patHold', 'patOk', 'bgGet', 'onClick'];
+const NM = ['hmBoard', 'hmGames', 'hmIx', 'hmBytes', 'hmLines', 'hmB', 'hmDay', 'hmTrim', 'hmSweep', 'hmColLeft', 'hmColNeed', 'hmHear', 'hmLand', 'hmWin', 'hmPack', 'hmG', 'hmStrip', 'HM_CAP', 'HM_CAP_SP', 'storeFam', 'sendLen', 'patHold', 'patOk', 'onClick'];
 const kind = p => (/^\/home\/(\w+)/.exec(p) ? `L:${RegExp.$1}` : /playerboxscores/.test(p) ? `B:${/sport\/(\w+)/.exec(p)[1]}` : /odds\/markets/.test(p) ? 'O' : /news\/recent/.test(p) ? 'N' : /schedule/.test(p) ? 'S' : /stats$/.test(p) ? 'X' : /^\/teamstandings\/sport\/\w+\/conference\/\w+\/division\/\w+\?season=\d+&expanded=true$/.test(p) ? 'T' /* (1.83.4: a league's table) */ : '?'), win = p => { const m = /viewFrameInfo=([^&]+)/.exec(p); const x = m && JSON.parse(decodeURIComponent(m[1])); return x && [x.afterDate, x.beforeDate]; };
 const len = w => Math.round((Date.parse(w[1]) - Date.parse(w[0])) / 864e5) + 1, cnt = (L, k) => L.filter(p => kind(p).startsWith(k)).length;
 const evening = (d, h = 21) => C.set(Date.parse(`${d}T${String(h).padStart(2, '0')}:00:00Z`));

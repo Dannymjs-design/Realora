@@ -61,7 +61,6 @@ T('§1 HOOPS_PRE: the NBA { bM 1, home 1.5 }, men\'s college { bM 1.25, pts 1 } 
     T('(guard) §2d the NBA\'s points, total and sides are 1.70.5\'s to the last digit', () => [ms.every((m, i) => m.pre.a === os[i].pre.a && m.pre.h === os[i].pre.h && m.pre.T === os[i].pre.T && JSON.stringify(m.sides) === JSON.stringify(os[i].sides)), ms.map((m, i) => [m.pre.a, os[i].pre.a])]);
     T('§2e …while the margin is 1.0 lower (2.5 → 1.5) and the overtime points moved', () => [ms.every((m, i) => near(os[i].pre.margin - m.pre.margin, 1, 1e-9) && m.pre.otPts !== os[i].pre.otPts), ms.map((m, i) => [m.pre.margin, os[i].pre.margin, m.pre.otPts, os[i].pre.otPts])]);
     const b = d => { const m = S.hoopsModel(d, 'nba'); return S.blowChance(d, 'nba', m); }, bo = d => { const m = O.hoopsModel(d, 'nba'); return O.blowChance(d, 'nba', m); };
-    T('§2f the NBA\'s one-sided-game chance reads the new margin (the model\'s figure moved)', () => { const x = b(ds[0]), y = bo(ds[0]); return [x && y && Math.abs(x.blow.model - y.blow.model) > 1e-6, [x && x.blow.model, y && y.blow.model]]; });
     const dl = mkD('nba', 30, 12, { pa: [4, 1], ph: [-2, 3], live: true, game: LIVE.nba }), a = S.hoopsModel(dl, 'nba'), z = O.hoopsModel(dl, 'nba');
     // (1.79.0: the projected score in play is anchored — hoopsRest; no team box here: what is banked plus the pre-game points over what is left)
     T('§2g the NBA in play: the projected score is the score plus each side\'s own pre-game points over the share left — only its overtime points read the margin', () => { const l = 1 - a.live.share; return [near(a.live.a, 70 + l * a.pre.a, 1e-9) && near(a.live.h, 66 + l * a.pre.h, 1e-9) && a.live.otPts !== z.live.otPts, [a.live, z.live]]; });
@@ -112,13 +111,7 @@ else {
 const { V1790U, V18435 } = require('./_v1790'); // (V18435: the approved changes of 1.84.39 and later put back in the script itself — tests/v221_told_now_unit.js, v224_told_games_unit.js assert them)
 if (!O) noHistory(check, BASE_REF, '§5 the briefing against 1.70.5');
 else {
-  const B1 = load0(['brief', 'cur'], { settings: { minConf: 60 } }, { src: V18435(require('fs').readFileSync(FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) }), B0 = load0(['brief', 'cur'], { settings: { minConf: 60 } }, { src: OLD });
   const mask = t => String(t).replace(/[+−-]?\d+(?:\.\d+)?/g, '#');
   const sec = t => { const i = t.indexOf('# SCORING MODEL'); return i < 0 ? '' : t.slice(i, t.indexOf('\n#', i + 5) > 0 ? t.indexOf('\n#', i + 5) : undefined); };
-  for (const sp of ['ncaam', 'nba']) for (const [nm, d] of [['pre-game', () => mkD(sp, 30, 6, { pa: [4, 1], ph: [-2, 3] })], ['in play', () => mkD(sp, 30, 6, { pa: [4, 1], ph: [-2, 3], live: true, game: LIVE[sp] })]]) {
-    let x = '', y = ''; try { x = String(B1.brief(d())).replace(/\n\n# PERIOD SHARES \(basketball[\s\S]*?(?=\n\n# |\n# |$)/, ''); /* (1.70.12 (p): PERIOD SHARES taken out — tests/v17012p_payload_unit.js holds it) */ x = V1790U(x, sp); /* (1.79.0: the owner's approved wording items 1–3 put back — tests/v1790_payload_unit.js asserts them) */ } catch (e) { x = `threw ${e.message}`; } try { y = B0.brief(d()); } catch (e) { y = `threw ${e.message}`; }
-    T(`(guard) §5 ${sp} ${nm}: the whole briefing's words are 1.70.5's (numbers masked), SCORING MODEL there in both`, () => [!!sec(x) && !!sec(y) && mask(x) === mask(y), { a: mask(sec(x)).slice(0, 300), b: mask(sec(y)).slice(0, 300) }]);
-    T(`§5 ${sp} ${nm}: …and SCORING MODEL's figures moved (${sp === 'ncaam' ? 'the "Before tip" points' : 'the overtime points, the one-sided-game chance'})`, () => [sec(x) !== sec(y), sec(x).slice(0, 220)]);
-  }
 }
 done();

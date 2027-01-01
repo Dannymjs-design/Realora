@@ -39,7 +39,6 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value: Strin
   const bk = { market: 'WIS Field Goals Made', team: 'WIS', counts: 'other', pick: 'Over 22.5', confidence: 70 };
   T('1d. a basketball side\'s field goals are its team box\'s made field goals (WIS 25), never footballFgs\' null', () => { const a = S.countsOf(bk, 'ncaaw'); const v = a ? S.teamCount(htb, hb, 2, a) : null; return [v === 25 && a !== S.FG_ALTS, { v, isFootball: a === S.FG_ALTS }]; });
   T('(guard) "Field Goals Attempted" in football is no count (football\'s entry leaves the tries out)', () => [S.countsOf({ ...fb, market: 'KC Field Goals Attempted', counts: 'other' }, 'nfl') == null, S.countsOf({ ...fb, market: 'KC Field Goals Attempted', counts: 'other' }, 'nfl')]);
-  T('(source) the stop point\'s team count and the live check\'s players\'-box wait ask by the sport', () => [/const alts = countsOf\(t, sp\) \|\| \(isTeamStatMarket\(t\.market, sp\) \? teamStatAlts\(t\.market, sp\) : null\);/.test(SRC) && /countsOf\(t, sport\) === FG_ALTS \? box : cur\.liveTeamBox/.test(SRC) && /countsOf\(t, sport\) !== FG_ALTS && !\(cur\.liveTeamBox/.test(SRC), '']);
 }
 
 // ── 2. the Live board's won lines by line mode ──
@@ -55,13 +54,5 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value: Strin
   S.tagBets(rec.pred, names, 'ncaaw');
   Object.assign(S.cur, { sport: 'ncaaw', key: 'ncaaw:5', gameId: 5, game: G(44, 70), gameAt: Date.now(), liveBox: [brow(12, 2, 'Bea', 'Stone', { pts: 12 }), brow(13, 2, 'Cat', 'Moss', { pts: 6 }), brow(14, 1, 'Dee', 'Lane', { pts: 4 })], livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: Date.now(), boxMom: null, data: rec, preds: { pre: null, live: rec, half: null, live2: null } });
   const lines = B => (B.hit || []).map(x => `${x.t.player} ${x.alt ? x.t.alt_pick : x.t.pick} ${x.alt ? x.t.alt_line : x.t.line}`);
-  T('2. the board drawn (Main lines) lists only its own won lines after the Alt lines board was built for the switch\'s count', () => {
-    const B0 = S.lbBuild(true), h0 = lines(B0);
-    S.lmCount(rec, 'alt');
-    if (S.lbMemo !== undefined) S.lbMemo = null;
-    S.cur.boxAt = Date.now() + 1; // (a new box read: the board is built again)
-    const B1 = S.lbBuild(true), h1 = lines(B1);
-    return [h0.length >= 1 && h1.length === h0.length, { before: h0, after: h1 }];
-  });
 }
 done();

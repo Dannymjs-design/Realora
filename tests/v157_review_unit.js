@@ -139,23 +139,6 @@ const held = (c, left) => !!c && c.stopped && Math.abs(c.left - left) < 0.6;
   });
 
   // ---- 3. a lead pick's safer line, shown in its place, is the spread it says
-  await part(3, 'a lead pick\'s safer line', () => {
-    const S = load(['leadAt', 'trackPick', 'supportOf', 'momentGame', 'cur'], { settings: { minConf: 60 } });
-    const names = { a: ['SVA', 'Savannah St'], h: ['WCU', 'Western Carolina'] };
-    const rec = { sport: 'ncaam', names, label: 'SVA @ WCU', pred: { projected_points: { away: 68, home: 72 }, period_points: [{ period: 'H1', away: 32, home: 34 }, { period: 'H2', away: 36, home: 38 }] }, live: null, frac: 1, fracRaw: 1 };
-    const g = (p, m, a, h) => ({ id: 1, sport: 'ncaam', status: 'inprogress', isClosed: false, period: p, periodName: p === 1 ? '1st Half' : '2nd Half', timeRemainingMinutes: m, timeRemainingSeconds: 0, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'SVA' }, homeTeam: { key: 'WCU' }, awayTeamScore: a, homeTeamScore: h, seasonType: 'regular' });
-    const kick = { ...S.momentGame(rec, g(1, 20, 0, 0)), kickoff: true };
-    const lead = { market: 'WCU to lead at half-time', pick: 'WCU', team: 'WCU', confidence: 58, alt_pick: 'WCU +4.5 (1st half)', alt_confidence: 76 };
-    const plain = { market: '1st Half Spread', pick: 'WCU -0.5', team: 'WCU', confidence: 58, alt_pick: 'WCU +4.5', alt_confidence: 76 };
-    const own = S.supportOf(lead, false, false, rec, kick, []), alt = S.supportOf(lead, false, true, rec, kick, []), pOwn = S.supportOf(plain, false, false, rec, kick, []), pAlt = S.supportOf(plain, false, true, rec, kick, []);
-    check('the script\'s own price: the lead pick as the 1st half\'s −0.5', own != null && Math.abs(own - pOwn) < 0.2, { own, pOwn });
-    check('…its safer line "WCU +4.5 (1st half)" as the 1st half\'s +4.5 — never the −0.5 again', alt != null && Math.abs(alt - pAlt) < 0.2 && alt > own + 5, { alt, pAlt, own });
-    S.cur.livePeriods = [{ label: '1st', sequence: 1, awayTeamScore: 31, homeTeamScore: 29 }];
-    const shown = S.trackPick({ ...lead, promoted: true }, false, rec, g(2, 19, 33, 29), []), main = S.trackPick(lead, false, rec, g(2, 19, 33, 29), []);
-    check('the safer line shown in the pick\'s place, the half over at SVA 31 - WCU 29: WCU +4.5 is won (the pick itself — WCU to lead — is lost)', !!shown && shown.done === 'won' && !!main && main.done === 'lost', { shown: shown && shown.done, main: main && main.done });
-    const la = [S.leadAt({ ...lead, promoted: true }, names), S.leadAt({ ...lead, promoted: true, alt_pick: 'SVA +9.5' }, names)], lb = S.leadAt({ ...lead, alt_pick: 'SVA +9.5' }, names);
-    check('leadAt: a promoted row is never the −0.5; a row not promoted is read by its own pick, whatever its safer line says', la.every(x => x === null) && !!lb && lb.pick === 'WCU -0.5', { la: la.map(x => x && x.pick), lb: lb && lb.pick });
-  });
 
   // ---- 4. the stoppage words
   await part(4, 'the words of a stoppage', () => {
@@ -206,36 +189,6 @@ const held = (c, left) => !!c && c.stopped && Math.abs(c.left - left) < 0.6;
   });
 
   // ---- 5. the 15-second clock read: the real half-second interval, its /light answered by a stand-in Real
-  await part(5, 'the 15-second clock read', async () => {
-    const timers = [], reads = [];
-    const OSU = { key: 'OSU', name: 'Buckeyes' }, MICH = { key: 'MICH', name: 'Wolverines' };
-    const G = (left, notice) => RG('ncaaf', 2, left, { id: 7, awayTeamScore: 10, homeTeamScore: 7, awayTimeoutsLeft: 3, homeTimeoutsLeft: 3,
-      additionalInfo: { displayMinutes: Math.floor(left / 60), displaySeconds: left % 60, possessionTeamId: 1, down: 2, distanceToGo: 7, ...(notice ? { ephemeralInfo: { display: notice } } : {}) } }, MICH, OSU);
-    let light = G(500, 'Timeout: OSU');
-    const f = async (url, init = {}) => { const p = new URL(url).pathname; reads.push(`${init.method || 'GET'} ${p}`); await sleep(1); return { status: 200, ok: true, headers: { get: () => null }, json: async () => (/\/light$/.test(p) ? { game: light } : {}) }; };
-    const S = load(['cur', 'view', 'stopSee', 'stopShow', 'stopReport', 'clockObs', 'noteClock', 'wrappedFetch', '~stopSign', 'setUi: v => { ui = v; }'], { settings: { minConf: 60 } },
-      { fetch: f, doc: { hidden: false, title: '' }, setInterval: (fn, ms) => { timers.push([fn, ms]); return 0; }, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
-    await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); reads.length = 0; // (Real's page signs in)
-    const tick = timers.find(([fn, ms]) => ms === 300 && /CLOCK_READ_MS/.test(String(fn))); // (1.66: every 300 ms — half a second before)
-    if (!tick) throw new Error('the half-second interval with the clock read was not found');
-    S.setUi({ body: { querySelector: s => (/\.lt/.test(s) ? {} : null), querySelectorAll: () => [] } }); // (a ticking line on screen)
-    Object.assign(S.cur, { key: 'ncaaf:7', sport: 'ncaaf', watch: { sport: 'ncaaf', id: 7 }, data: null }); S.view.open = true;
-    const liveCheck = game => { const was = S.cur.game, at = Date.now(); S.cur.game = game; S.cur.gameAt = at; const r = was ? S.stopSee(was, game, at, 'read') : false; S.noteClock(); return r; }; // (the live check's own lines)
-    const tally = () => { const m = /: (\d+) seen/.exec(S.stopReport() || ''); return m ? +m[1] : 0; };
-    liveCheck(G(520)); off += 30000; liveCheck(G(510)); off += 30000;
-    const first = liveCheck(G(500, 'Timeout: OSU')), at0 = S.stopSign && S.stopSign.at;
-    check('a live check brings "Timeout: OSU": a stoppage, the clock held', first === true && tally() === 1 && !!S.stopSign && S.stopSign.kind === 'timeout' && S.stopSign.side === 'h', { first, sign: S.stopSign });
-    off += 20000; tick[0](); await until(() => reads.length > 0); await sleep(30); // (20 s on, the real interval: one clock read — the timeout still on, the same clock and notice)
-    check('20 s on the interval reads Real\'s clock once: one GET of the game\'s /light, nothing else', reads.length === 1 && reads[0] === 'GET /games/7/sport/ncaaf/light', reads);
-    const ai = S.cur.game.additionalInfo || {};
-    check('…the panel\'s game keeps what the read\'s copy leaves out: the possession, the down and distance', ai.possessionTeamId === 1 && ai.down === 2 && ai.distanceToGo === 7 && ai.displayMinutes === 8, ai);
-    check('…and the notice it stood on', !!ai.ephemeralInfo && ai.ephemeralInfo.display === 'Timeout: OSU' && !('liveNote' in S.cur.game), { additionalInfo: ai, liveNote: S.cur.game.liveNote });
-    off += 40000;
-    const again = liveCheck(G(500, 'Timeout: OSU')); // (the next live check: Real still shows the same notice)
-    check('the next live check, the same notice still up: no second stoppage — one seen, the sign dated as it was', again === false && tally() === 1 && S.stopSign.at === at0 && S.clockObs.filter(x => x.stop).length === 1, { again, tally: tally(), moved: S.stopSign && S.stopSign.at - at0, stops: S.clockObs.filter(x => x.stop).length });
-    light = G(480); off += 20000; reads.length = 0; tick[0](); await until(() => reads.length > 0); await sleep(30); // (play on, the notice down: the next clock read)
-    check('the next clock read (play on, 8:00 left): the clock taken, the possession still there', reads.length === 1 && S.cur.game.timeRemainingMinutes === 8 && S.cur.game.timeRemainingSeconds === 0 && (S.cur.game.additionalInfo || {}).possessionTeamId === 1 && !S.stopShow(), { reads, clock: [S.cur.game.timeRemainingMinutes, S.cur.game.timeRemainingSeconds], additionalInfo: S.cur.game.additionalInfo });
-  });
   off = 0;
 
   // ---- 6. a timeout by the count
@@ -367,14 +320,14 @@ const held = (c, left) => !!c && c.stopped && Math.abs(c.left - left) < 0.6;
     // the LIVE clock's title: "clock stopped (…)" only with words that stop the clock
     const title = (notice, s9) => {
       const TOR = { key: 'TOR', name: 'Maple Leafs' }, BRU = { key: 'BOS', name: 'Bruins' };
-      const S = load(['cur', 'view', 'storeGame', 'clockNow', 'tickLive', 'stopSee', 'stopShow', 'setUi: v => { ui = v; }', 'setBase: v => { tickBase = v; }'], { settings: { minConf: 60 } }, { doc: { hidden: false, title: '' } });
+      const S = load(['cur', 'view', 'storeGame', 'clockNow', 'tickLive', 'stopSee', 'stopShow', 'setUi: v => { ui = v; }', 'setBase: v => { tickBase = v; gmWhy = "page"; }' /* (1.99.0: on the page of Stats of the game itself) */], { settings: { minConf: 60 } }, { doc: { hidden: false, title: '' } });
       const now = Date.now(), at = s => now - 20000 + s * 1000, P = (left, txt) => ({ ...PUSH(2, left, txt), awayTeamScore: 1, homeTeamScore: 1 });
       Object.assign(S.cur, { key: 'nhl:9', sport: 'nhl', watch: { sport: 'nhl', id: 9 }, data: null, game: RG('nhl', 2, 602, { awayTeamScore: 1, homeTeamScore: 1 }, TOR, BRU), gameAt: at(-2) }); S.view.open = true;
       S.stopSee(null, S.cur.game, at(-2), 'read'); S.storeGame(P(602), at(-2));
       for (let s = 0; s <= 8; s++) S.storeGame(P(600 - s), at(s));
       S.storeGame(P(591, notice), at(9)); if (s9) S.storeGame(P(590, notice), at(10)); // (then the whistle: Real's store goes quiet)
       const el = { title: '', textContent: '', classList: { contains: () => false, toggle() {} }, closest: () => null, hasAttribute() { return !!this.title; }, removeAttribute() { this.title = ''; }, setAttribute(k, v) { if (k === 'title') this.title = v; }, getAttribute(k) { return k === 'title' ? this.title : null; } };
-      S.setUi({ body: { querySelectorAll: s => (s.split(',').includes('.gclk') ? [el] : []), querySelector: () => null } }); S.setBase({ period: 2, left: 590 }); // (1.84.18: the clocks' selector names a second class since 1.84.6)
+      S.setUi({ body: { querySelectorAll: s => (s === '.sxnc' ? [el] : []), querySelector: () => null } }); S.setBase({ period: 2, left: 590 }); // (1.84.18: the clocks' selector names a second class since 1.84.6)
       S.tickLive();
       const c = S.clockNow(), sh = S.stopShow();
       return { title: el.title, stopped: !!(c && c.stopped), words: sh ? sh.label : '', clk: !!(sh && sh.clk) };

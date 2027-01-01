@@ -2,7 +2,7 @@
  * Made-up evenings in Real's shapes (_hm_world.js); nothing leaves the process. */
 if (!process.env.TZ) process.env.TZ = 'America/New_York';
 const { World, run, clock } = require('./_hm_world.js'), { SRC, J, T, wait, words, done } = require('./_sx179.js'), RD = Date;
-const NM = ['sxSvPage', 'sxSvAct', 'sxSaved', 'sxHrEx', 'sxHrOpen', 'sxLeft', 'sxChips', 'sxHear', 'sxFpPage', 'sxBlank', 'hmSvHtml', 'hmView', 'hmGames', 'mmPc3', 'dnWhyTxt', 'flHtml', 'gs', 'CSS', 'setUi(v) { ui = v; }', 'setRender(f) { render = f; }', 'setPhone(v) { phoneIs = v; }'];
+const NM = ['sxSvPage', 'sxSvAct', 'sxSaved', 'sxHrEx', 'sxHrOpen', 'sxLeft', 'sxChips', 'sxHear', 'sxFpPage', 'sxBlank', 'hmSvHtml', 'hmView', 'hmGames', 'mmPc3', 'dnWhyTxt', 'gs', 'CSS', 'setUi(v) { ui = v; }', 'setRender(f) { render = f; }', 'setPhone(v) { phoneIs = v; }'];
 const st = () => ({ display: 'none' }), ui0 = () => ({ head: { innerHTML: '', querySelector: () => null }, body: { innerHTML: '', scrollTop: 0, style: {}, querySelector: () => null, querySelectorAll: () => [] }, gl: { style: st() }, wbar: { style: st() }, sxBar: { style: st() }, sxIn: { value: '', blur() {}, focus() {} }, find: null });
 const D = '2026-12-23', T0 = RD.parse('2026-12-23T22:32:00Z');
 (async () => {
@@ -30,6 +30,5 @@ const D = '2026-12-23', T0 = RD.parse('2026-12-23T22:32:00Z');
   await T('6. a match\'s three chances: 100 together, and each side\'s own, so "HOL wins 12%" stands beside "BRA +0.5 88%"', () => { let bad = null; for (let i = 0; i < 100 && !bad; i++) for (let j = 0; i + j < 100 && !bad; j++) { const p = [(i + 0.37) / 101, 0, (j + 0.61) / 101]; p[1] = 1 - p[0] - p[2]; const n = S.mmPc3(p); if (n[0] + n[1] + n[2] !== 100 || n.some(x => x < 0) || (p[0] < 0.99 && n[0] !== 100 - Math.round(100 * (1 - p[0]))) || (p[2] < 0.99 && n[2] !== 100 - Math.round(100 * (1 - p[2])))) bad = [p, n]; } return [!bad, bad]; });
   /* ---- settings, the free look */
   await T('7. in ⚙ the line about phone alerts says where the key goes, not "⚙"; elsewhere it says ⚙', () => { S.view.settings = true; const a = S.dnWhyTxt(); S.view.settings = false; const b = S.dnWhyTxt(); return [/under Edge/.test(a) && !/⚙/.test(a) && /\(⚙\)/.test(b), [a, b]]; });
-  await T('8. the free look: no long dash; on a narrow phone ⚙ stays beside Predict', () => [/No lines, no picks\. \$\{/.test(SRC) && !/No lines, no picks —/.test(SRC) && /\.wrap\.ph \.lkod>\.foot>\.small:first-child\{flex:1 1 120px;min-width:0\}/.test(css), '']);
   globalThis.Date = RD; done();
 })().catch(e => { console.log(e); process.exit(1); });

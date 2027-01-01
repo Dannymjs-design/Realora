@@ -89,7 +89,7 @@ const save = (T, key, rec, rows, o = {}) => { const M = marks(rec, rows, o); if 
     W.setNow(R); const E = edge(), store = setOf({ key: null }), T = tab(store, E); save(T, 'nba:30001', nba(), NBA); await go(HOUR); const none = E.got.length, box0 = String(T.S.edgeSettingsHtml());
     T.S.edgeChange({ dataset: { edge: 'key' }, value: KEY }); await go(1999); const early = E.got.length; await go(1); const box = String(T.S.edgeSettingsHtml());
     check('§5 no key: a star sends nothing, not in an hour, and ⚙ has no switch for it; the key typed: the open lines go once, 2 seconds later', () => [none === 0 && early === 0 && !/data-set="edgeLines"/.test(box0) && E.got.length === 1 && E.last.body.games[0].lines.length === 5, [none, early, E.got.length]]);
-    check('…⚙ then has one switch, on, with one plain line on what is sent, and where it stands', () => [(box.match(/data-set="edgeLines"/g) || []).length === 1 && /data-set="edgeLines" checked>/.test(box) && /> Send my ★ lines and the lines I save to Edge, for alerts on my phone<\/label><div class="small dim">Sent: the player or team, the line, over or under, and the game with its start\. Never a price, a bet amount or a chance\.<\/div>/.test(box) && /5 at Edge \(1 it can't count\) · phone alerts on · \d/.test(plain(box)), plain(box).slice(-420)]);
+    check('…⚙ then has one switch, on, with one plain line on what is sent, and where it stands', () => [(box.match(/data-set="edgeLines"/g) || []).length === 1 && /data-set="edgeLines" checked>/.test(box) && /> Send the lines I save to Edge, for alerts on my phone<\/label><div class="small dim">Sent: the player or team, the line, over or under, and the game with its start\. Never a price, a bet amount or a chance\.<\/div>/.test(box) && /5 at Edge \(1 it can't count\) · phone alerts on · \d/.test(plain(box)), plain(box).slice(-420)]);
     const flip = on => T.S.onChange({ target: { dataset: { set: 'edgeLines' }, type: 'checkbox', checked: on } });
     flip(false); await go(2000); const off = E.last.body; await go(30 * HOUR / 10); check('§5 switched off: one last message, an empty list, and then nothing', () => [E.got.length === 2 && same(off.games, []) && off.rev > E.got[0].body.rev && /off — none are sent/.test(words(T)), [E.got.length, off, words(T)]]);
     save(T, 'nba:30001', nba(), NBA.slice(0, 2)); await go(HOUR); check('…a star tapped while it is off goes nowhere; on again: the whole list as it is now', () => E.got.length === 2); flip(true); await go(2000);
@@ -104,15 +104,11 @@ const save = (T, key, rec, rows, o = {}) => { const M = marks(rec, rows, o); if 
     check('…the key taken off: one empty list with it, and nothing after', () => [E.got.length === n0 + 3 && same(E.last.body.games, []) && store.edgeLines.open === 0 && !(store.edge || {}).key, E.got.length - n0]); closeAll();
   }
 
-  // ── §6 the card's own ☆: ten stars at once are one message
+  // ── §6 a result
   {
-    W.setNow(R); const E = edge(), rec = nba({ props: Array.from({ length: 9 }, (_, i) => prop(`Player ${'ABCDEFGHI'[i]} Moss`, 'Points', 10.5 + i)), team: [team('Spread', 'LKP -4.5', 'LKP', 'score', { alt_pick: 'LKP +1.5', alt_confidence: 90 })] }), store = setOf({ more: { 'pred:nba:30001': rec } }), T = tab(store, E);
-    Object.assign(T.S.cur, { key: 'nba:30001', sport: 'nba', gameId: '30001', data: rec, preds: { pre: rec }, game: null });
-    const taps = []; for (let i = 1; i <= 9; i++) { taps.push(T.S.mbToggle(rec.at, `P${i}`)); await go(150); } taps.push(T.S.mbToggle(rec.at, 'T1A')); await go(1900); const before = E.got.length; await go(200);
-    check('§6 ten ☆ tapped one after another on the cards: one message, 2 seconds after the last, with all ten — a safer line as the line it is', () => [taps.every(x => x === true) && before === 0 && E.got.length === 1 && shape(E.last.body) === null && E.last.body.games[0].lines.length === 10 && same(E.last.body.games[0].lines[9], { ...E.last.body.games[0].lines[9], who: 'side', side: 'h', stat: 'spread', line: 1.5 }), [before, E.got.length, E.last && E.last.body.games[0].lines.slice(-1)]]);
-    T.S.mbToggle(rec.at, 'P3'); T.S.mbToggle(rec.at, 'P3'); await go(3000); check('…a ★ off and on again: ten lines still, said once at most', () => [E.got.length <= 2 && E.last.body.games[0].lines.length === 10, E.got.length]);
-    const n = E.got.length, M = store['mine:nba:30001']; M.l[0].res = 'won'; M.l[1].res = 'lost'; T.S.mbSave('nba:30001', M); T.S.mbFile('nba:30001', T.S.mbLoad('nba:30001'), 'nba'); await go(5 * MIN);
-    check('§6 a result (✓ or ✗) kept with a mark sends nothing and takes no line off the list', () => [E.got.length === n && store.edgeLines.g['nba:30001'].lines.length === 10 && store.edgeLines.ans.lines === 10, E.got.length - n]); closeAll();
+    W.setNow(R); const E = edge(), store = setOf(), T = tab(store, E); save(T, 'nba:30001', nba(), NBA); await go(3000);
+    const n = E.got.length, M = store['mine:nba:30001']; M.l[0].res = 'won'; M.l[1].res = 'lost'; T.S.mbSave('nba:30001', M); T.S.mbFile('nba:30001', clone(M), 'nba'); await go(5 * MIN);
+    check('§6 a result (✓ or ✗) kept with a mark sends nothing and takes no line off the list', () => [E.got.length === n && store.edgeLines.g['nba:30001'].lines.length === 5 && store.edgeLines.ans.lines === 5, E.got.length - n]); closeAll();
   }
 
   // ── §7 12 hours, a new version
@@ -163,41 +159,20 @@ const save = (T, key, rec, rows, o = {}) => { const M = marks(rec, rows, o); if 
     { const { E, T } = await start({ status: 200, body: { ok: true }, finalUrl: 'https://elsewhere.example.com/' }); check('§10 an answer from another address is no answer', () => [E.got.length === 1 && /could not be reached/.test(words(T)) && !T.S.store.edgeLines.ans, words(T)]); closeAll(); }
   }
 
-  // ── §11 what "Your bets on this game" says, inside .nolog
-  {
-    W.setNow(R); const E = edge(), store = setOf(), T = tab(store, E), rec = nba(), rows = [...NBA, team('Moneyline & Total', 'LKP & Over 220.5', 'LKP'), prop('Dorian Vale', 'Minutes', 30.5)];
-    Object.assign(T.S.cur, { key: 'nba:30001', sport: 'nba', gameId: '30001', data: rec, preds: { pre: rec }, game: null }); const strip = () => String(T.S.mbHtml());
-    save(T, 'nba:30001', rec, rows.slice(0, 6)); const h0 = strip(); await go(2000); const h1 = strip(), t1 = plain(h1);
-    check('§11 before Edge has answered, not a word of it; after: the count, and on each line it can\'t follow, why', () => [/Your bets on this game/.test(h0) && !/Edge|phone/i.test(plain(h0)) && /On your phone: 4 of these 6/.test(t1) && /Edge can't count this one — ESPN has players' numbers by the whole game only/.test(t1) && /Edge can't count this one — it follows a number over or under, a spread or a winner/.test(t1) && (t1.match(/Edge can't count/g) || []).length === 2, t1]);
-    check('…all of it inside the ★ box, which is .nolog', () => [/^<div class="mbbox nolog">/.test(h1) && h1.indexOf('On your phone') > 0 && /<\/div><\/div>$/.test(h1), h1.slice(0, 60)]);
-    save(T, 'nba:30001', rec, rows.slice(0, 4)); const w = plain(strip()); await go(2000); check('…a line starred a moment ago or taken off: nothing wrong is said; all followed: "all 4"', () => [!/can't/.test(w) && /On your phone: all 4/.test(plain(strip())), [w, plain(strip())]]);
-    E.phone = 'none'; save(T, 'nba:30001', rec, rows.slice(0, 1)); await go(2000); const a = plain(strip()), b = words(T); E.phone = 'off'; save(T, 'nba:30001', rec, rows.slice(0, 2)); await go(2000); check('§11 no phone signed up, or its switch off: said here and in ⚙', () => [/Edge follows this line, but Edge has no phone signed up \(Edge → Alerts\)/.test(a) && /1 at Edge · Edge has no phone signed up/.test(b) && /Edge follows all 2, but its phone alerts are off/.test(plain(strip())) && /its phone alerts are off \(Edge → Alerts\)/.test(words(T)), [a, b, plain(strip())]]);
-    E.phone = 'on'; E.mode = { status: 404, body: {} }; T.S.onChange({ target: { dataset: { set: 'edgeLines' }, type: 'checkbox', checked: true } }); save(T, 'nba:30001', rec, rows.slice(0, 3)); await go(2000); check('…an Edge without the route: "not yet — this Edge can\'t follow lines"', () => [/On your phone: not yet — this Edge can't follow lines/.test(plain(strip())), plain(strip())]); closeAll();
-    for (const [w, mode] of [['Edge down from the first star on', { down: true }], ['a 502 from the first star on', { status: 502, raw: 'Bad gateway' }]]) { W.setNow(R); const E3 = edge(), s3 = setOf(), V = tab(s3, E3); E3.mode = mode; Object.assign(V.S.cur, { key: 'nba:30001', sport: 'nba', gameId: '30001', data: rec, preds: { pre: rec }, game: null }); save(V, 'nba:30001', rec, rows.slice(0, 2)); await go(2000); const x = plain(V.S.mbHtml()); E3.mode = 'ok'; await go(5 * 60e3); const y = plain(V.S.mbHtml()); check(`§11 ${w}: said, not silence — "On your phone: not yet — Edge can't be reached"; once it answers, the count`, () => [/On your phone: not yet — Edge can't be reached/.test(x) && /On your phone: all 2/.test(y), [x, y]]); closeAll(); }
-    // a quarter line, a sport Edge leaves for now
-    W.setNow(R); const E2 = edge(), s2 = setOf(), U = tab(s2, E2), rs = soc(), rb = mlb(); save(U, 'soccer:70001', rs, SOC); save(U, 'mlb:824001', rb, [team('Total Runs', 'Over 8.5', 'game')]); await go(2000); const at = (k, r) => { Object.assign(U.S.cur, { key: k, sport: r.sport, gameId: k.split(':')[1], data: r, preds: { pre: r }, game: null }); return plain(U.S.mbHtml()); };
-    check('§11 a quarter line, a count ESPN hasn\'t, a sport it leaves for now — each in plain words', () => { const x = at('soccer:70001', rs), y = at('mlb:824001', rb); return [/Edge can't count this one — a quarter line/.test(x) && /Edge can't count this one — ESPN has no such number/.test(x) && /On your phone: 1 of these 3/.test(x) && /Edge doesn't follow baseball yet/.test(y) && /On your phone: not this line/.test(y), [x, y]]; });
-    W.setNow(T0 + 9.9 * HOUR); const w1 = at('soccer:70001', rs); W.setNow(T0 + 10.1 * HOUR); check('…until 12 hours past the start; then nothing more is said of it', () => { const x = at('soccer:70001', rs); return [/On your phone: 1 of these 3/.test(w1) && /Your bets on this game/.test(x) && !/phone|Edge/.test(x), [w1, x]]; }); closeAll();
-  }
-
   // ── §12 never the same thing told twice
   {
     const run = async (o = {}) => {
       const sent = []; global.GM_notification = x => sent.push(x.title); try { // (1.93.0: the owner: "Add emojis to the notifications." The emoji of its kind, then Realora, then the news)
-        W.setNow(T0 + HOUR); const E = edge(); E.phone = o.phone || 'on'; const store = setOf({ settings: { alerts: true, minConf: 60, ...(o.off ? { edgeLines: false } : {}) } }), T = tab(store, E, { load: { doc: { hidden: true, title: '' } }, names: ['mxAlerts'] }), rec = nba({ props: [NBA[0], NBA[4]], team: [NBA[2]] }); rec.pred.projected_points = { away: 110, home: 112 };
+        W.setNow(T0 + HOUR); const E = edge(); E.phone = o.phone || 'on'; const store = setOf({ settings: { alerts: true, minConf: 60, ...(o.off ? { edgeLines: false } : {}) } }), T = tab(store, E, { load: { doc: { hidden: true, title: '' } } }), rec = nba({ props: [NBA[0], NBA[4]], team: [NBA[2]] }); rec.pred.projected_points = { away: 110, home: 112 };
         store['pred:nba:30001'] = rec; const M = save(T, 'nba:30001', rec, [NBA[0], NBA[4], NBA[2]]); await go(2000);
         // won and lost, filed from the final
         M.l[0].res = 'won'; M.l[1].res = 'lost'; store['mine:nba:30001'] = clone(M); T.S.mbFile('nba:30001', clone(M), 'nba'); const mb = sent.splice(0);
-        // a total lost in play
-        Object.assign(T.S.cur, { key: 'nba:30001', sport: 'nba', gameId: '30001', data: rec, preds: { pre: rec }, game: { id: 30001, sport: 'nba', status: 'inprogress', isClosed: false, awayTeamId: 30, homeTeamId: 18, period: 4, periodName: '4th', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamScore: 120, homeTeamScore: 118, awayTeam: { key: 'RIV' }, homeTeam: { key: 'LKP' } } }); T.S.mbTick(); const sl = sent.splice(0);
-        // a games list's leg lost, the same line
-        const lr = { ...rec, settled: { at: W.now(), picks: [{ ref: 'P1', done: 'lost' }] } }; T.S.mxAlerts({ id: 'm1', name: 'Late', games: [] }, [{ key: 'nba:30001', sport: 'nba', label: 'RIV @ LKP', rec: lr }], [{ gi: 0, ref: 'P1', c: 74, t: rec.pred.player_props[0], isProp: true }], [], W.now()); const ml = sent.splice(0);
-        return { mb, sl, ml, told: Object.keys(store.alerted || {}).length };
+        return { mb, told: Object.keys(store.alerted || {}).length };
       } finally { delete global.GM_notification; closeAll(); }
     };
     const on = await run(), off = await run({ off: 1 }), none = await run({ phone: 'none' });
-    check('§12 a line Edge tells on the phone: its end is not told here too — won, lost in play, a list\'s leg lost —, and is marked as told; one it can\'t count is told here', () => [same(on.mb, ['❌ Realora · Your bet lost']) && on.sl.length === 0 && on.ml.length === 0 && on.told === 4, on]);
-    check('…with the switch off, or no phone signed up, the panel tells all of it as before', () => [[off, none].every(x => same(x.mb, ['✅ Realora · Your bet won', '❌ Realora · Your bet lost']) && same(x.sl, ['❌ Realora · One of your bets is lost']) && same(x.ml, ['❌ Realora · A leg lost'])) && on.mb.length === 1, [off, none]]);
+    check('§12 a line Edge tells on the phone: its end is not told here too — won —, and is marked as told; one it can\'t count is told here', () => [same(on.mb, ['❌ Realora · Your bet lost']) && on.told === 2, on]);
+    check('…with the switch off, or no phone signed up, the panel tells all of it as before', () => [[off, none].every(x => same(x.mb, ['✅ Realora · Your bet won', '❌ Realora · Your bet lost'])) && on.mb.length === 1, [off, none]]);
   }
 
   // ── §13 a mark into a line: only what it surely is

@@ -29,10 +29,9 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
       'ZONE COVERAGE TARGETS': { n: 1, what: 'the top target against a top-10 pass defence', last: 'y', at: 330 },
     }),
   };
-  const S = load(['FIX_BUILT', 'FIX_BUILT_V', 'fixCover', 'fixBuilt', 'noteFix', 'getLearn', 'fixTop', 'learnBlock', 'recordHtml', 'diagReport', 'updateLearn', 'diag'], store);
+  const S = load(['FIX_BUILT', 'FIX_BUILT_V', 'fixCover', 'fixBuilt', 'getLearn', 'fixTop', 'recordHtml', 'diagReport', 'diag'], store);
 
   // ---- the map points at sections that exist
-  check('every section the map names is a "# " heading the briefing really writes', S.FIX_BUILT.length >= 13 && S.FIX_BUILT.every(b => src.includes(`\\n# ${b.to} (`) || src.includes(`\\n# ${b.to}\\n`)), S.FIX_BUILT.filter(b => !src.includes(`\\n# ${b.to} (`) && !src.includes(`\\n# ${b.to}\\n`)).map(b => b.to)); // (DEFENSE VS POSITION's heading has no parenthesis)
   check('…each only in the sports that section runs in (basketball\'s threes not in football, hockey\'s shot volume not in soccer)',
     S.fixCover('THREE-POINT VARIANCE', 'nba') === 'THREE-POINT VARIANCE & FREE THROWS' && S.fixCover('THREE-POINT VARIANCE', 'nfl') === null && S.fixCover('SHOT SUPPRESSION', 'nhl') === 'SHOT VOLUME & SCORE STATE' && S.fixCover('SHOT SUPPRESSION', 'soccer') === null
     && S.fixCover('LEAD DECAY', 'nfl') === 'HALVES & LEAD SWINGS' && S.fixCover('LEAD DECAY', 'nhl') === null);
@@ -99,10 +98,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
     check('…a full list (80 names) still takes the section moved in — at most 80 kept', Object.keys(big.fix.warned).length === 80 && big.fix.warned['MINUTES BY GAME SCRIPT']?.n === 1, Object.keys(big.fix.warned).length); }
 
   // ---- what the next readings, 📈 and the 🔧 report say now
-  const lb = S.learnBlock('nba'), lbAdd = (lb.match(/Readings your misses asked for[^\n]*/) || [''])[0];
-  check('the next readings are told to weigh the built sections more, and asked only for what isn\'t built', /weigh these more: [^\n]*THREE-POINT VARIANCE & FREE THROWS ×3/.test(lb) && /MINUTES BY GAME SCRIPT ×3/.test(lb) && /ZONE DEFENSE — lowest scoring/.test(lbAdd) && !/THREE-POINT VARIANCE|BLOWOUT MINUTES/.test(lbAdd), lbAdd);
   const rh = txtOf(S.recordHtml()), rhAdd = (rh.match(/Readings to add or take deeper:[^(]*/) || [''])[0];
-  check('…📈\'s "What would have helped" shows them as readings that would have warned, and asks only for the rest', /Readings that would have warned — weighed more from now on: [^\n]*THREE-POINT VARIANCE & FREE THROWS ×3 · MINUTES BY GAME SCRIPT ×3/.test(rh) && /ZONE DEFENSE ×2/.test(rhAdd) && !/THREE-POINT VARIANCE|BLOWOUT MINUTES/.test(rhAdd), rhAdd);
   const dr = S.diagReport();
   check('…and the 🔧 report stops asking for what is built (THREE-POINT VARIANCE, BLOWOUT MINUTES, TARGET SHARE in football) but still asks for the rest',
     !/add \/ take deeper: (THREE-POINT VARIANCE|TEAM THREE-POINT VARIANCE|BLOWOUT MINUTES) /.test(dr) && !/\[nfl\] add \/ take deeper: (TARGET SHARE|RUSH SHARE SPLIT|CATCH RATE) /.test(dr)
@@ -113,34 +109,11 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
   // (a reading made before 1.25: the briefing had none of the new sections)
   const PRE = ['GAME', 'MINUTES WATCH', 'GAME FLOW'], NOW = ['GAME', 'MINUTES WATCH', 'MINUTES BY GAME SCRIPT', 'THREE-POINT VARIANCE & FREE THROWS', 'GAME FLOW'];
   const N = {}, nba = (m, sections = PRE) => S.noteFix(N, { pick: 'p', flagged: 'no', underestimated: 'u', reading: '', add: '', ...m }, { sport: 'nba', names, sections });
-  nba({ add: "BLOWOUT MINUTES: starters' minutes when the game is decided by 20+" });
-  check('a new ask "BLOWOUT MINUTES: …" counts as "would have warned: MINUTES BY GAME SCRIPT", not as one to build', N.fix.warned['MINUTES BY GAME SCRIPT']?.n === 1 && !N.fix.add['BLOWOUT MINUTES'] && N.fix.v === S.FIX_BUILT_V, N.fix);
-  nba({ add: 'IND THREE-POINT VARIANCE — how often IND goes cold from three' }); nba({ add: '4th-quarter margin: how much a 10-point lead shrinks' }); nba({ reading: 'SECOND-HALF FADE' });
-  check('…the game\'s own team made generic ("IND THREE-POINT VARIANCE"), "4th" read as a number, and a "reading" named that wasn\'t in the briefing but is built now', N.fix.warned['THREE-POINT VARIANCE & FREE THROWS']?.n === 1 && N.fix.warned['HALVES & LEAD SWINGS']?.n === 2 && !Object.keys(N.fix.add).length, { warned: N.fix.warned, add: Object.keys(N.fix.add) });
-  nba({ reading: 'MINUTES BY GAME SCRIPT', add: 'BLOWOUT MINUTES: the same thing asked again' });
-  check('…one miss that names the section and asks for what it covers counts once', N.fix.warned['MINUTES BY GAME SCRIPT']?.n === 2 && !Object.keys(N.fix.add).length, N.fix.warned['MINUTES BY GAME SCRIPT']);
-  nba({ add: 'MINUTES BY GAME SCRIPT: split it by quarter' }, NOW);
-  check('…a section that was in that briefing and is asked for again stays an ask (take it deeper)', N.fix.add['MINUTES BY GAME SCRIPT']?.n === 1 && N.fix.add['MINUTES BY GAME SCRIPT'].what === 'split it by quarter' && N.fix.warned['MINUTES BY GAME SCRIPT']?.n === 2, N.fix.add);
-  nba({ reading: 'MINUTES BY GAME SCRIPT', add: 'BLOWOUT MINUTES: split by the opponent\'s strength' }, NOW);
-  check('…and so does one under another name the section answers to ("BLOWOUT MINUTES"), with the section in the briefing: filed under the section\'s name, its words kept; the reading named counts too',
-    N.fix.add['MINUTES BY GAME SCRIPT']?.n === 2 && N.fix.add['MINUTES BY GAME SCRIPT'].what === 'split by the opponent\'s strength' && N.fix.warned['MINUTES BY GAME SCRIPT']?.n === 3 && !N.fix.add['BLOWOUT MINUTES'], { add: N.fix.add, warned: N.fix.warned['MINUTES BY GAME SCRIPT'] });
-  nba({ reading: 'GAME', add: '3PT VARIANCE: by the opponent\'s three-point defence' }, NOW);
-  check('…(another reading named): "3PT VARIANCE" is THREE-POINT VARIANCE & FREE THROWS, in the briefing — a take-deeper ask, not a "would have warned"',
-    N.fix.add['THREE-POINT VARIANCE & FREE THROWS']?.what === 'by the opponent\'s three-point defence' && N.fix.warned['THREE-POINT VARIANCE & FREE THROWS']?.n === 1, { add: N.fix.add['THREE-POINT VARIANCE & FREE THROWS'], warned: N.fix.warned['THREE-POINT VARIANCE & FREE THROWS'] });
   { const moved = S.fixBuilt(N, 'nba');
-    check('…the next load leaves those take-deeper asks where they are (fixBuilt moves nothing in a record marked with this version)', !moved.length && N.fix.add['MINUTES BY GAME SCRIPT']?.n === 2 && !!N.fix.add['THREE-POINT VARIANCE & FREE THROWS'], moved); }
-  nba({ add: 'ZONE DEFENSE: lowest scoring against top-10 defences' });
-  check('…an ask nothing covers stays an ask', N.fix.add['ZONE DEFENSE']?.n === 1 && N.fix.add['ZONE DEFENSE'].what === 'lowest scoring against top-10 defences', N.fix.add['ZONE DEFENSE']);
+     }
   const So = {}, Ho = {};
-  S.noteFix(So, { pick: 'p', add: "SHOT SUPPRESSION: shots allowed against the opponent's usual" }, { sport: 'soccer', names, sections: ['GAME'] });
-  S.noteFix(Ho, { pick: 'p', add: "SHOT SUPPRESSION: shots allowed against the opponent's usual" }, { sport: 'nhl', names, sections: ['GAME'] });
-  check('…by sport: "SHOT SUPPRESSION" is hockey\'s SHOT VOLUME & SCORE STATE, but still an ask in soccer', Ho.fix.warned['SHOT VOLUME & SCORE STATE']?.n === 1 && So.fix.add['SHOT SUPPRESSION']?.n === 1 && !So.fix.warned['SHOT VOLUME & SCORE STATE']);
   const Od = {};
-  S.noteFix(Od, { pick: 'p', add: 'TARGET SHARE vs prop lines: how often he beats his line' }, { sport: 'nfl', names, sections: ['GAME'] });
-  check('…an ask built on betting lines is still never counted, built section or not', !Object.keys(Od.fix.warned).length && !Object.keys(Od.fix.add).length && Object.values(S.diag.items || {}).some(x => /built on odds/.test(x.kind)), Od.fix);
-  S.updateLearn('wnba', 'pre', { picks: [], misses: [{ pick: 'LV -4.5', flagged: 'no', underestimated: 'u', reading: '', add: 'LEAD DECAY: how much a halftime lead shrinks' }] }, { sport: 'wnba', names, sections: ['GAME'], pred: {} });
   const W = S.getLearn('wnba').fix;
-  check('…and through the review\'s own path (updateLearn, by its sport): "LEAD DECAY" is HALVES & LEAD SWINGS in a new record, already marked', W.warned['HALVES & LEAD SWINGS']?.n === 1 && !Object.keys(W.add).length && W.v === S.FIX_BUILT_V, W);
 
   // ---- 1.25 review: "EMPTY-NET( GOALS?| RATE)?" — the space inside the group is part of the name (only the top-level " | " separates
   // aliases), so "EMPTY-NET RATE" is LATE GOALS & EMPTY NETS — not a reading to build — and "EMPTY-NETRATE" is nothing
@@ -148,12 +121,9 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
     ['EMPTY-NET RATE', 'EMPTY NET RATE', 'TEAM EMPTY-NET RATE', 'EMPTY-NET', 'EMPTY NET GOALS'].every(n => S.fixCover(n, 'nhl') === 'LATE GOALS & EMPTY NETS') && S.fixCover('EMPTY-NETRATE', 'nhl') === null && S.fixCover('EMPTY-NET RATE', 'soccer') === null,
     ['EMPTY-NET RATE', 'EMPTY NET RATE', 'TEAM EMPTY-NET RATE', 'EMPTY-NETRATE'].map(n => `${n} → ${S.fixCover(n, 'nhl')}`));
   { const st2 = { settings: store.settings, 'learn:nhl': old({ 'EMPTY-NET RATE': { n: 3, what: 'how often the side ahead by one adds an empty-netter', last: 'BOS -1.5', at: 500 }, 'EMPTY-NET GOALS': { n: 1, what: 'empty-net goals for and against', last: 'NYR Over 5.5', at: 400 } }) };
-    const S2 = load(['getLearn', 'learnBlock', 'noteFix'], st2), F2 = S2.getLearn('nhl').fix;
-    check('…an NHL record from before 1.25 with "EMPTY-NET RATE" ×3 and "EMPTY-NET GOALS" ×1: both are "would have warned: LATE GOALS & EMPTY NETS ×4", neither still asked for (the newest example kept)',
-      F2.warned['LATE GOALS & EMPTY NETS']?.n === 4 && F2.warned['LATE GOALS & EMPTY NETS'].last === 'BOS -1.5' && !Object.keys(F2.add).length && /weigh these more: [^\n]*LATE GOALS & EMPTY NETS ×4/.test(S2.learnBlock('nhl')) && !/EMPTY-NET RATE/.test(S2.learnBlock('nhl')), { warned: F2.warned, add: F2.add });
+    const S2 = load(['getLearn'], st2), F2 = S2.getLearn('nhl').fix;
     const N2 = {};
-    S2.noteFix(N2, { pick: 'p', add: 'Empty-net rate: how often a one-goal lead becomes two late' }, { sport: 'nhl', names, sections: ['GAME', 'GAME FLOW'] });
-    check('…and a new review asking "Empty-net rate: …" counts as "would have warned: LATE GOALS & EMPTY NETS", not as a reading to build', N2.fix.warned['LATE GOALS & EMPTY NETS']?.n === 1 && !Object.keys(N2.fix.add).length, N2.fix); }
+     }
 
   // ---- 1.26 review: a section already in the briefing before 1.26 (SCORING MODEL, PACE & EFFICIENCY, WITH / WITHOUT — deepened, not new)
   // that 1.26 only gives new aliases keeps its own-name asks as take-deeper asks: a 1.25 record (v 1) keeps them in "add", only the

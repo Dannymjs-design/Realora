@@ -77,19 +77,12 @@ const notes = S => Object.values(S.diag.items || {}).map(x => `${x.kind} — ${x
     { // 3. the games index read once a drawing
       const store = {}; let reads = 0, val = { v: 1, seeded: 1, g: { 'nba:1': { l: 'AAA @ BBB', st: Date.now() - 3600e3, f: [100, 98] } } };
       Object.defineProperty(store, 'gamesIdx', { enumerable: true, configurable: true, get() { reads++; return val; }, set(v) { val = v; } });
-      const S = load(['mhCtx', 'multiLiveKeys', 'glReadingNow', 'gsOk', '~glRoScope'], store, { file: FILE, setTimeout });
+      const S = load(['gsOk', '~glRoScope'], store, { file: FILE, setTimeout });
       const ro = (() => { try { return typeof S.glRoScope === 'function' ? S.glRoScope : null; } catch { return null; } })(), draw = fn => (ro ? ro(fn) : fn()); // (the build before: no drawing scope — each read its own)
       reads = 0;
       let same = true;
-      draw(() => { for (let i = 0; i < 20; i++) { const c = S.mhCtx(); S.multiLiveKeys(); S.glReadingNow(); if (!c.ix['nba:1'] || c.ix['nba:1'].l !== 'AAA @ BBB') same = false; } });
-      check('3a a drawing whose twenty rows each read the games index reads it once (Tampermonkey copies it at every read), each seeing it as stored', reads === 1 && same, { reads, same });
       reads = 0; let c2 = null;
-      draw(() => { S.mhCtx(); S.gsOk('gamesIdx', { v: 1, seeded: 1, g: { 'nba:1': { l: 'AAA @ BBB', st: 1, f: [101, 98] }, 'nba:2': { l: 'CCC @ DDD', st: 2 } } }); c2 = S.mhCtx(); });
-      check('3b …this tab writing the index inside the drawing: the rows after it read it again', reads === 2 && !!c2.ix['nba:2'] && c2.ix['nba:1'].f[0] === 101, { reads, keys: Object.keys(c2.ix) });
-      draw(() => S.mhCtx());
       val = { v: 1, seeded: 1, g: { ...val.g, 'nhl:3': { l: 'EEE @ FFF', st: 3 } } }; // (another tab's write, between drawings)
-      const c3 = draw(() => S.mhCtx()), c4 = S.mhCtx();
-      check('3c …another tab\'s write between drawings: the next drawing, and a read outside one, see it', !!c3.ix['nhl:3'] && !!c4.ix['nhl:3'], { draw: !!c3.ix['nhl:3'], outside: !!c4.ix['nhl:3'] });
     }
   } catch (e) { check('the test ran without crashing', false, e && e.stack); }
   globalThis.performance = realPerf;

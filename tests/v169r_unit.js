@@ -122,15 +122,6 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     const v = S.propValue(fb[2], 'Pat Freiermuth Receiving Yards'), x = S.propValue(fb[0], 'PATs Made'), y = S.propValue(fb[0], 'Extra Points Made');
     return [v === 62 && x === 2 && y === 2, { v, x, y }];
   });
-  T('R2.5 PENALTY WON RATE reads the newest 20 on file (the pool is oldest first): 5 penalties in the newest 5 of 25 are said', () => {
-    const A = 11, H = 22, Tt = { [A]: { id: A, key: 'ATA', name: 'Atalanta' }, [H]: { id: H, key: 'LEC', name: 'Lecce' } }, tk = t => (t === A ? 'ATA' : t === H ? 'LEC' : 'T' + t);
-    const game = { id: 1, sport: 'soccer', season: 2027, status: 'scheduled', dateTime: new Date().toISOString(), awayTeamId: A, homeTeamId: H, awayTeam: Tt[A], homeTeam: Tt[H], period: 0, awayTeamScore: 0, homeTeamScore: 0 };
-    const d = { game, live: false, stats: null, teamIds: [A, H], deep: {}, key: [], feeds: [], players: { players: [] }, extra: { pastTalk: {} }, teamData: [{ team: Tt[A] }, { games: [] }, Tt[A], { team: Tt[H] }, { games: [] }, Tt[H]], teamFeeds: [{ games: [] }, { games: [] }], flow: { sched: {}, perTeam: {}, sums: {} }, posts: { posts: [] }, postComments: [] };
-    const pk = sm => ({ a: 990, h: A, P: 2, rf: [0, 0], pk: sm, gl: [] });
-    const L = []; S.stateReadings(d, L, { tk, sport: 'soccer', solo: false, game, pools: { pbp: [...Array.from({ length: 20 }, () => pk([])), ...Array.from({ length: 5 }, () => pk([['h', 709, 1, 30]]))] } });
-    const ln = (L.join('\n').match(/\nATA in its[^\n]*/) || [''])[0];
-    return [/given a penalty in 5 \(25%\)/.test(ln), ln.trim()];
-  });
 }
 
 // ── R3: a whole box, H+R+E in any order, set betting by a named player, H+R+E's runs ──
@@ -174,8 +165,6 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const NM = { a: ['J. Away', 'Joe Away'], h: ['C. Home', 'Carl Home'] };
   const fin = { id: 1, sport: 'tennis', status: 'final', isClosed: true, period: 3, awayTeamId: 1, homeTeamId: 2, awayTeamScore: 1, homeTeamScore: 2,
     additionalInfo: { bestOf: 3, awayScoreInfo: { setScores: [[6, 4], [4, 6], [3, 6]].map(q => ({ games: q[0], isWinner: q[0] > q[1], tiebreak: null })) }, homeScoreInfo: { setScores: [[6, 4], [4, 6], [3, 6]].map(q => ({ games: q[1], isWinner: q[1] > q[0], tiebreak: null })) } } };
-  T('R3.3 set betting with no player in the pick or the market ("Correct Score" · "1-2", team C. Home) is left to the review', () => { const a = S.tnDecided({ market: 'Correct Score', team: 'C. Home' }, '1-2', fin, NM), b = S.tnDecided({ market: 'Correct Score', team: 'C. Home' }, '2-1', fin, NM); return [a == null && b == null, [a, b]]; });
-  T('R3.3 (guard) "Carl Home 2-1" is settled: won', () => { const v = S.tnDecided({ market: 'Set Betting' }, 'Carl Home 2-1', fin, NM); return [v === 'won', v]; });
 }
 
 // ── R4.1: the line switch's count at "End 4th" with a winner, as the tab counts ──
@@ -190,10 +179,6 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   S.tagBets(rec.pred, names, 'ncaaw');
   Object.assign(S.cur, { sport: 'ncaaw', key: 'ncaaw:5', gameId: 5, game: G(44, 70), gameAt: Date.now(), liveBox: [brow(11, 2, 'Ann', 'Volker', { pts: 12 }), brow(12, 2, 'Bea', 'Stone', { pts: 12 }), brow(13, 2, 'Cat', 'Moss', { pts: 12 }), brow(14, 1, 'Dee', 'Lane', { pts: 4 })], livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: Date.now(), boxMom: null, data: rec, preds: { pre: null, live: rec, half: null, live2: null }, phase: 'done' });
   S.view.tab = 'props';
-  T('R4.1 at "End 4th" with a winner the switch\'s "Main lines" counts the board as the tab does (its won and lost lines with the open), never 0', () => {
-    const B = S.lbBuild(true), tab = S.lbFinNow('ncaaw') ? B.show.length + B.hit.length + B.drop.filter(x => x.why === 'lost').length : B.show.length, n = S.lmCount(rec, 'main');
-    return [tab > 0 && n === tab, { tab, n }];
-  });
 }
 
 // ── R4.2: the head's chance now only with the Live board on (the Winner tile's own rule) ──
@@ -206,8 +191,6 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   S.tagBets(rec.pred, names, 'ncaaw');
   Object.assign(S.cur, { sport: 'ncaaw', key: 'ncaaw:5', gameId: 5, game: G, gameAt: Date.now(), liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: Date.now(), boxMom: null, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done' });
   const head = () => txt(S.headHtml().replace(/<span class="sp">[\s\S]*$/, ''));
-  T('R4.2 with the Live board on, the head leads with the chance now (k2, unchanged)', () => { S.view.lmode = undefined; S.view.tab = 'team'; S.predHtml(); const h = head(), hv = (/<b title="([^"]*)"/.exec(S.headHtml()) || [])[1] || ''; return [/\d+% now/.test(h) || (/WIS \d+%\s*$/.test(h) && /The winner's chance now/.test(hv)), [h, hv]]; }); // (1.70.7 F1: on a desktop in play the short pick, "now" in its hover
-  T('R4.2 with a reading\'s own cards tapped (the board off), the head says the reading\'s call as the Winner tile does — no "now"', () => { S.view.lmode = 'pre'; S.view.tab = 'team'; const p = txt(S.predHtml()), h = head(); return [!/% now/.test(h) && /WIS 80%/.test(h) && !/WIS \d+% now/.test(p.slice(p.indexOf('Winner'), p.indexOf('Winner') + 80)), { h, tile: p.slice(p.indexOf('Winner'), p.indexOf('Winner') + 60) }]; });
   S.view.lmode = undefined;
 }
 
@@ -221,20 +204,10 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   S.tagBets(rec.pred, names, 'ncaaw');
   Object.assign(S.cur, { sport: 'ncaaw', key: 'ncaaw:5', gameId: 5, game: G, gameAt: Date.now(), liveBox: [], data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done' });
   S.view.tab = 'team';
-  T('R4.3 the pre-game Spread tile, Top picks and the card write the spread with one minus ("WIS −30.5" each time)', () => {
-    const all = txt(S.predHtml()).match(/WIS [-−]30\.5/g) || [];
-    return [all.length >= 3 && all.every(x => x.includes('−')), all];
-  });
   T('R4.3 (guard) the pick itself, which the keys read, keeps its own "-"', () => [rec.pred.team_picks[0].pick === 'WIS -30.5', rec.pred.team_picks[0].pick]);
 }
 
 // ── R4.4: your bar moved is no fall of the held line ──
-{
-  // (1.84.24: the held line is the call — nlStep; the owner's "Yes to all eight", Dec 25 2026)
-  const S = load(['nlStep', 'NL']), E = (B, pc, k) => ({ R: S.NL.T, B, now: { x: 900, p: 2, a: 40, h: 40, r: 1 }, next: 1440, pc: () => pc, done: () => null, first: () => ({ k, c: B + 1 }), from: () => null }), C = S.nlStep(null, E(80, 82, 148.5));
-  T('R4.4 the bar raised from 80 to 85 (the game unchanged): the line at the new bar named, nothing said of a fall', () => { const h = S.nlStep(C, E(85, 82, 150.5)); return [h.k === 150.5 && !h.e, h]; });
-  T('R4.4 (guard) at one bar a held line that breaks is still said', () => { const h = S.nlStep(C, E(80, 41, 151.5)); return [h.k === 148.5 && h.e && h.e.c === 41, h]; });
-}
 
 // ── R5.1: the path chart's worked-out NHL point keeps the pull walk, as the head prices it ──
 {

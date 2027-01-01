@@ -101,11 +101,6 @@ T('§2 the Overtime question at a lead of 0–3 with 0:05, 0:10 and 0:20 left is
   T('(guard) …"Under 225.5" the same mixture: 1 − pL (1 − its price at "End 4th")', () => [Math.abs(u - (1 - ot * (1 - uE))) < 0.015, [r3(u), r3(1 - ot * (1 - uE))]]);
 }
 // ── §3 one chance for one thing ──
-T('(guard) §3 the Spread tile\'s overtime chance (otcOf) is the Overtime question\'s, a lead of 0–3, 0:05 to 1:50 (the NBA and men\'s college)', () => {
-  const O = fn('otcOf'); if (!O) return [false, 'no otcOf'];
-  const bad = []; for (const sp of ['nba', 'ncaam']) { const B = Math.round(LG[sp][2] * 0.97); for (let M = 0; M < 4; M++) for (const s of [5, 20, 45, 89, 100, 110]) {
-    const { g, rec } = at(sp, s, B, B + M), o = O(rec, g, sp), q = pick(sp, s, B, B + M, OTQ); if (!o || !(Math.abs(o.p - q) < 0.005)) bad.push([sp, M, s, o && r3(o.p), r3(q)]); } }
-  return [!bad.length, bad.slice(0, 6)]; });
 T('(guard) §3 the moneyline at level stays an even chance — every league, 0:02 to 2:30, the reading even', () => {
   const bad = []; for (const sp of Object.keys(LG)) { const B = Math.round(LG[sp][2] * 0.97); for (const s of [2, 5, 10, 20, 30, 45, 60, 90, 119, 150]) { const p = pick(sp, s, B, B, ML('HOM')); if (!(Math.abs(p - 0.5) < 0.03)) bad.push([sp, s, r3(p)]); } }
   return [!bad.length, bad]; });

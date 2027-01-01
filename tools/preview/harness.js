@@ -40,11 +40,9 @@ async function launch() {
  * The script as the preview loads it. Only strings the browser tests already replace (CLAUDE.md "Testing"), so the script is never edited:
  *   attachShadow({ mode: 'closed' }) → open (the panel can be read and serialized)
  *   }, 36000);   the live check every 2.5 s (the game's phase changes are seen at once)
- *   Date.now() - lastLiveCheck < 69000 / Date.now() - lastAutoRun < 180000   their guards, shortened with it
  *   const CLOCK_READ_MS = 9000;   the clock read every 2 s
  */
-const SPEED = [["attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })"], ['}, 36000);', '}, 2500);'], ['Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 2000'],
-  ['Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 2000'], ['const CLOCK_READ_MS = 9000;', 'const CLOCK_READ_MS = 2000;']];
+const SPEED = [["attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })"], ['}, 36000);', '}, 2500);'], ['const CLOCK_READ_MS = 9000;', 'const CLOCK_READ_MS = 2000;']];
 /** (1.84.27) build.js --twice: the panel drawn again in one held moment, and once more with what it remembers of its own drawings emptied (a fresh tab's first draw) → { again, fresh }: each text with a figure in it that came out otherwise, "was -> is" with its row. */
 const TWICE = `
   window.__rpTwice = () => {
@@ -117,7 +115,7 @@ function initJs({ off, store, version }) {
         window.__batch(String(o.method || 'GET'), sub, String(o.data || '')).then(r => setTimeout(() => { if (!ab) o.onload({ status: r.status, responseText: r.text }); }, 30));
         return { abort() { ab = true; o.onabort && o.onabort(); } };
       }
-      if (/^https:\\/\\/edgehq\\.up\\.railway\\.app\\/api\\/realora\\/readings$/.test(url)) { setTimeout(() => o.onload({ status: 200, responseText: '{"ok":true}' }), 30); return { abort() {} }; }
+      if (/^https:\\/\\/edgehq\\.up\\.railway\\.app\\/api\\/realora\\/readings$/.test(url)) { (window.__edgeReads ||= []).push(String(o.data || '')); setTimeout(() => o.onload({ status: 200, responseText: '{"ok":true}' }), 30); return { abort() {} }; }
       if (/^https:\\/\\/edgehq\\.up\\.railway\\.app\\/api\\/realora\\/(?:lines|test)$/.test(url) && window.__edge) { window.__edge(String(o.data || '')).then(t => setTimeout(() => o.onload({ status: 200, responseText: t }), 30)); return { abort() {} }; } // (1.81.0, S.edge: the owner's own server stood in for — every line taken but those named)
       if (/^https:\\/\\/edgehq\\.up\\.railway\\.app\\/api\\/realora\\/board$/.test(url) && window.__board) { window.__board(String(o.data || '')).then(t => setTimeout(() => { const r = JSON.parse(t); o.onload({ status: r.status, responseText: JSON.stringify(r.json) }); }, 60)); return { abort() {} }; } // (1.97.0, S.board: the lines of the owner's apps, made up — board.js; with none set, an Edge that hasn't got them)
       if (!/^https:\\/\\/api\\.anthropic\\.com\\/v1\\/messages$/.test(url)) { try { window.__offHost(url); } catch (e) {} setTimeout(() => o.onerror && o.onerror({ status: 0, error: 'offline in the preview' }), 20); return { abort() {} }; }
@@ -147,6 +145,13 @@ function insightOf(msg) {
   }
   return { lines: out, say: '' };
 }
+/** (1.99.0) The stand-in's reading of a game with saved lines in it: each numbered row a little off the panel's own number, by hand here. */
+function savedOf(msg) {
+  const players = [], model = /scoring model, (?:on path to|before the game): (.+?) ([\d.]+), (.+?) ([\d.]+)(?:;|$)/m.exec(msg) || [], on = /; on path to: .+? ([\d.]+), .+? ([\d.]+)$/m.exec(msg); let p = null;
+  const W = [['More of the offense runs through them with a starter out, and the minutes have held at 36.', 'Two early fouls would cut the second half short.'], ['The pace is a little quicker than usual and the shots are there.', 'A lead of 20 would end the night early.'], ['Nothing in the numbers speaks against the usual game.', 'The opponent allows the fewest of these in the league.']];
+  for (const l of String(msg).split('\n')) { const h = /^(P\d+), followed$/.exec(l); if (h) { players.push(p = { ref: h[1], stats: [], why: W[players.length % 3][0], risk: W[players.length % 3][1] }); continue; } if (/^(?:AWAY|HOME) SIDE$/.test(l)) p = null; const r = p && /^([ST]\d+) /.exec(l), v = r && (/on path to ([\d.]+)/.exec(l) || /projected ([\d.]+)/.exec(l) || /averages ([\d.]+)/.exec(l)); if (v) p.stats.push({ row: r[1], value: +(+v[1] * 1.08).toFixed(1) }); }
+  const a = on ? +on[1] : +model[2] || 100, b = on ? +on[2] : +model[4] || 100; return { game: { away: Math.round(a + 2), home: Math.round(b + 3), winner: b + 3 > a + 2 ? 'home' : 'away', why: 'Both sides score freely and the home side is the deeper one.' }, players };
+}
 /** (1.84.15) The stand-in's answer to a question in the search bar: from the lines the panel sent with it, by hand. */
 function askOf(msg) {
   const L = new Map(String(msg).split('\n').map(l => /^([A-Z]{1,2}\d{0,2}) (.+)$/.exec(l)).filter(Boolean).map(m => [m[1], m[2]])), q = (/^The question: «(.*)»$/m.exec(msg) || [])[1] || '', av = r => (/averages ([\d.]+) in (\d+) games?/.exec(L.get(r) || '') || []), me = (/^(?:Player|Side): ([^,(]+)/m.exec(msg) || [])[1].trim(), say = [], put = (text, ...at) => say.push({ text, at }), v1 = /last 10 (.+?) ([\d.]+) and (.+?) ([\d.]+) \(([\d.]+) more for (.+?)\)/.exec(L.get('V1') || '');
@@ -170,7 +175,7 @@ async function session(B, { device, games, store = {}, speed = [] }) {
   expose('__offHost', u => { let h = '?'; try { h = new URL(u).host; } catch { /* kept as ? */ } S.offHosts[h] = (S.offHosts[h] || 0) + 1; });
   expose('__claudeAns', (sys, msg) => {
     let a = { what: String(sys).slice(0, 24), o: null };
-    try { a = /^You write the short insight/.test(String(sys)) ? { what: 'insight', o: insightOf(msg) } : /^You answer one question a fan/.test(String(sys)) ? { what: 'question', o: askOf(msg) } : /^You read one question a fan/.test(String(sys)) ? { what: 'question', o: { who: [1], names: [], stat: '', part: '', window: '', venue: '', opponent: '', without: '', about: [], hard: 1, league: false } } : si.answer(sys, msg, Date.now() + S.off); } catch (e) { S.errs.push(`stand-in: ${e.message}`); }
+    try { a = /^You project one game for a fan/.test(String(sys)) ? { what: 'saved lines', o: (S.svText = msg, savedOf(msg)) } : /^You write the short insight/.test(String(sys)) ? { what: 'insight', o: insightOf(msg) } : /^You answer one question a fan/.test(String(sys)) ? { what: 'question', o: askOf(msg) } : /^You read one question a fan/.test(String(sys)) ? { what: 'question', o: { who: [1], names: [], stat: '', part: '', window: '', venue: '', opponent: '', without: '', about: [], hard: 1, league: false } } : si.answer(sys, msg, Date.now() + S.off); } catch (e) { S.errs.push(`stand-in: ${e.message}`); }
     S.claude.push(a.what);
     const o = a.o || (a.what === 'picks' ? { team_picks: [], player_props: [] } : { picks: [], projections: [], misses: [], reads: [], summary: 'Stand-in review.', playbook: [] });
     return { txt: JSON.stringify(o), ms: S.stall ? 30 * 60000 : S.latency }; // (S.stall: the call waits until S.release — readings held in flight)
@@ -252,4 +257,18 @@ const clickText = (page, sel, re) => inRoot(page, (r, a) => { const rx = new Reg
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (f, ms = 30000, step = 300) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await f()) return true; } catch { /* the page between draws */ } await sleep(step); } return false; };
 
-module.exports = { ALL, launch, session, loadScript, SPEED, BACKDROP_CSS, backdropHtml, esc, pagePath, inRoot, text, has, click, clickText, sleep, until };
+/* ---------- ways to a page (1.99.0: the panel is Stats, so a page is opened as he opens it: by the search) ---------- */
+/** On a phone a page with nothing to show keeps the panel folded to a button (phoneHome): a tap on its head opens it. */
+const unfold = S => inRoot(S.page, r => { const w = r.querySelector('.wrap'); if (w && w.classList.contains('shut')) { r.querySelector('.head').click(); return true; } return false; });
+const toSearch = async S => { for (let i = 0; i < 8 && !(await has(S.page, '[data-view="sx"] [data-act="sxPick"]')); i++) { if (await has(S.page, '[data-view="hm"]')) { await inRoot(S.page, r => { const f = r.querySelector('[data-sx]'); f.blur(); f.focus(); }); await sleep(700); continue; } /* (1.81.0: 🔍 opens on the main screen — a tap in the field, the search's own first page) */ await click(S.page, (await has(S.page, '[data-view="sx"]')) ? '[data-act="sxClose"]' : '[data-act="sxOpen"]'); await sleep(700); } };
+/** (1.81.0) Somebody opened from the search's first page: among those looked at last (their "N more" too), else by the name typed — under the main screen's field that page lists tonight's games, the saved and the last alone. */
+const pickName = async (S, re) => {
+  const hit = (sel, re) => inRoot(S.page, (r, [sel, re]) => { const x = new RegExp(re), b = [...r.querySelectorAll(sel)].find(b => !b.classList.contains('sxgt') && x.test((b.innerText || b.textContent || '').replace(/\s+/g, ' '))); if (b) b.click(); return !!b; }, [sel, re.source]);
+  if (await hit('[data-act="sxPick"]', re)) return true;
+  await inRoot(S.page, (r, w) => { const e = r.querySelector('[data-sx]'); e.focus(); e.value = w; e.dispatchEvent(new Event('input', { bubbles: true, composed: true })); }, re.source.replace(/\\/g, ''));
+  await sleep(700); return until(() => hit('[data-act="sxPick"]', re), 6000, 300);
+};
+/** (1.99.0) Somebody's page, by the search: p of a made-up game's players. */
+const toPlayer = async (S, p) => { await toSearch(S); await sleep(600); if (!(await pickName(S, new RegExp(`${p.firstName} ${p.lastName}`)))) console.log(`   (nobody called ${p.lastName} to open)`); await sleep(300); };
+
+module.exports = { toSearch, pickName, toPlayer, unfold, ALL, launch, session, loadScript, SPEED, BACKDROP_CSS, backdropHtml, esc, pagePath, inRoot, text, has, click, clickText, sleep, until };

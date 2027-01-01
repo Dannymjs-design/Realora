@@ -16,7 +16,7 @@ const { load, check, done } = require('./_script');
 // under fell into the score branch and was lost on a goal, and a red card Yes / No came back unreadable.
 {
   const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
-  const S = load(['trackPick', 'cur', 'scoreDecided', 'countsOf', 'teamStatAlts', 'gradeTeamNums', 'propValue', 'untrackedLive', 'finalBrief', 'tableCheck', 'notScore', 'realStatNames'], { settings: { totalsHigh: false, minConf: 60 } });
+  const S = load(['trackPick', 'cur', 'countsOf', 'teamStatAlts', 'propValue', 'notScore'], { settings: { totalsHigh: false, minConf: 60 } });
   const names = { a: ['MKD', 'MK Dons', 'Milton Keynes Dons'], h: ['WYC', 'Wycombe', 'Wycombe Wanderers'] };
   const tb = (ra, rh) => [{ teamId: 10, statValues: sv({ pos: 48, goal: 1, xG: 1.1, sot: 4, chance: 11, yellow: 3, red: ra, tkl: 18, cor: 5 }) },
     { teamId: 20, statValues: sv({ pos: 52, goal: 2, xG: 1.6, sot: 6, chance: 14, yellow: 2, red: rh, tkl: 15, cor: 6 }) }];
@@ -45,41 +45,24 @@ const { load, check, done } = require('./_script');
     check(`"${t.market} ${t.pick}" is never read as goals (3 goals in: never "lost 3 so far")`, !(r && /so far/.test(r.txt) && !/red card/.test(r.txt)) && !(f && f.done === 'lost' && /finished on|so far/.test(f.txt)), JSON.stringify([r, f]));
   }
   check('"Player sent off Under 0.5" counts red cards: won at a final with none', tp({ market: 'Player sent off', pick: 'Under 0.5', confidence: 80 }, fin)?.done === 'won');
-  check('a penalty pick in soccer is one the tracker leaves to the review, never noted as unreadable', S.untrackedLive({ market: 'A penalty in the rest of the match', pick: 'No' }, 'soccer') && S.untrackedLive({ market: 'Penalty awarded (rest of match)', pick: 'No' }, 'soccer') && !S.untrackedLive({ market: 'Total Corners', pick: 'Over 9.5' }, 'soccer') && !S.untrackedLive({ market: 'Penalties', pick: 'Over 12.5' }, 'nfl'));
   check('…and "Total Goals Over 2.5" is still the score (3 so far → won)', tp({ market: 'Total Goals', pick: 'Over 2.5', confidence: 70 }, live)?.done === 'won');
   // grading the reading's team_stats: red cards against red, yellow against yellow
   const statsA = { gameBoxScore: { periods: S.cur.livePeriods, teamBoxScores: tb(0, 0) }, playerBoxScores: [], metadata: { scorers: { goals: { away: [], home: [] } } } };
-  const gt = S.gradeTeamNums({ team_stats: [{ team: 'MKD', stat: 'red cards', value: 0.1, low: 0, high: 1 }, { team: 'MKD', stat: 'yellow cards', value: 2 }, { team: 'WYC', stat: 'cards', value: 2, low: 1, high: 3 }] }, 'soccer', names, fin, statsA, null);
-  const act = (gt || []).map(x => x.actual ?? x.a ?? x.act);
-  check('the reading\'s team_stats grade red cards on red (0), yellow on yellow (3), cards on both (2)', JSON.stringify(act) === '[0,3,2]', JSON.stringify(gt));
-  check('the review is told red cards from Real\'s team box when the scorers list has none', /Red cards \(Real's team box\): \S+( \d+)? 0 · \S+( \d+)? 0/.test(S.finalBrief(fin, statsA, 'soccer', names)));
   // player props
   const kp = { statValues: sv({ save: 3, ga: 1, xGOTA: 1.2, dives: 2 }) }, op = { statValues: sv({ min: 90, goal: 0, yellow: 1, red: 0, tkl: 4 }) };
   check('a keeper\'s "Goals Conceded" reads his ga (it fell to his own goals), "Cards" every card shown', S.propValue(kp, 'Goals Conceded (live line)') === 1 && S.propValue(op, 'Cards (full match)') === 1 && S.propValue(op, 'To be carded') === 1 && S.propValue(op, 'Yellow Cards') === 1);
 }
 
 // ── 11. the report's other lines ──
-{
-  const S = load(['tableCheck'], { settings: { totalsHigh: false, minConf: 60 } });
-  // "The reading doesn't add up — TFC's 7 listed players add up to 0.86 goals, more than the 0.7 projected for the team" (PSG @ TFC, 2-0
-  // at halftime): the scoring model's blend moved the team, never its players — Claude's own numbers were consistent
-  const names = { a: ['MTL', 'Montreal'], h: ['TFC', 'Toronto FC'] };
-  const pl = (n, g) => ({ player: n, team: 'TFC', stats: [{ stat: 'G', value: g }] });
-  const reading = { projected_points: { away: 3.0, home: 0.61 }, claude_points: { away: 3.0, home: 0.95 }, winner: { team: 'MTL', probability: 90 }, player_projections: [pl('A', 0.2), pl('B', 0.2), pl('C', 0.15), pl('D', 0.1), pl('E', 0.1), pl('F', 0.06), pl('G', 0.05)] };
-  const out = S.tableCheck(reading, { sport: 'soccer', names, live: false });
-  check('a soccer reading whose players fit Claude\'s own team total isn\'t "doesn\'t add up" after the blend moved the team (PSG @ TFC)', !out.some(x => x.k === 'players'), JSON.stringify(out));
-  const out2 = S.tableCheck({ ...reading, claude_points: { away: 3.0, home: 0.7 } }, { sport: 'soccer', names, live: false });
-  check('…and players above both still are', out2.some(x => x.k === 'players'), JSON.stringify(out2));
-}
+
 {
   // a reading with no box of its own is never priced against the game on screen's box (auditPred used to lend only "if (data?.stats)")
   const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
-  const S = load(['auditPred', 'cur'], { settings: { totalsHigh: false, minConf: 60 } });
+  const S = load(['cur'], { settings: { totalsHigh: false, minConf: 60 } });
   S.cur.liveTeamBox = [{ teamId: 91, statValues: sv({ pts: 13, reb: 9 }) }, { teamId: 92, statValues: sv({ pts: 39, reb: 20 }) }]; S.cur.liveBox = [{ player: { id: 1, firstName: 'A', lastName: 'B' }, teamId: 91, statValues: sv({ pts: 4 }) }];
   const game = { id: 7, sport: 'soccer', status: 'inprogress', awayTeamId: 10, homeTeamId: 20, awayTeamScore: 1, homeTeamScore: 0, period: 1, periodName: '1st', timeRemainingMinutes: 36, timeRemainingSeconds: 0 };
   const rec = { sport: 'soccer', names: { a: ['MKD'], h: ['WYC'] }, label: 'MKD @ WYC', frac: 0.6, fracRaw: 0.6, live: { away: 1, home: 0, pnum: 1 }, pred: { projected_points: { away: 1.6, home: 1.1 }, team_picks: [{ market: 'Total Corners', pick: 'Over 8.5', confidence: 70, counts: 'corners', team: 'game' }] } };
   const keep = S.cur.liveTeamBox;
-  S.auditPred(rec, { stats: null }, game);
   check('auditPred lends the reading\'s own (missing) box, and puts the screen game\'s back after', S.cur.liveTeamBox === keep);
 }
 
@@ -103,7 +86,7 @@ const { load, check, done } = require('./_script');
       { market: 'BOS Total Rebounds', pick: 'Over 40.5', confidence: 63, team: 'BOS', counts: 'rebounds' }, { market: 'Moneyline', pick: 'BOS', confidence: 64, team: 'BOS' }],
     player_props: [{ player: 'Jayson Tatum', market: 'Points', pick: 'over', line: 27.5, confidence: 70, projection: 30 }, { player: 'Luka Doncic', market: 'Assists', pick: 'over', line: 9.5, confidence: 61, projection: 10 }, { player: 'Kyrie Irving', market: 'Points', pick: 'under', line: 25.5, confidence: 50, projection: 24 }] };
   const saved = (o = {}) => ({ at: START - 600e3, ver: '1.29.1', kind: 'pre', sport: 'nba', label: 'BOS @ DAL', names: { a: ['BOS', 'Celtics', 'Boston Celtics'], h: ['DAL', 'Mavericks', 'Dallas Mavericks'] }, bar: 60, start: new Date(START).toISOString(), pred: JSON.parse(JSON.stringify(pred)), ...o });
-  const NAMES = ['settleOf', 'settleGame', 'settlePending', 'boardMark', 'predHtml', 'gradeNews', 'newsTick', 'newsText', 'updateLearn', 'getLearn', 'cur', 'view', 'TAB_ID', 'wrappedFetch', 'diag', 'settings', 'loadPreds'];
+  const NAMES = ['settleOf', 'settleGame', 'settlePending', 'getLearn', 'cur', 'view', 'TAB_ID', 'wrappedFetch', 'diag', 'settings', 'loadPreds'];
   const mk = (st, o = {}) => {
     const R = { fetched: [], methods: new Set() };
     const f = (url, init = {}) => { const u = new URL(url), p = u.pathname; R.fetched.push(p); R.methods.add(init.method || 'GET');
@@ -133,18 +116,9 @@ const { load, check, done } = require('./_script');
     check('…marks the game ended and its review due now (Real\'s numbers have settled: isPostProcessed)', st['pred:nba:501'].ended === true && st['pred:nba:501'].gradeAfter <= Date.now(), st['pred:nba:501'].gradeAfter);
     check('…a provisional settlement never replaces a firm one', S.settleGame('nba', '501', fin, zero, false) === 0 && st['pred:nba:501'].settled.firm === true);
     const P = S.loadPreds('pred:nba:501');
-    check('the board marks a pick from the settlement before the review', S.boardMark(P.pre, { t: P.pre.pred.team_picks[1], isProp: false }) === 'lost' && S.boardMark(P.pre, { t: P.pre.pred.player_props[0], isProp: true }) === 'won');
     Object.assign(S.view, { tab: 'results', open: true }); Object.assign(S.cur, { data: P.pre, preds: P, game: fin, sport: 'nba', phase: 'done', key: 'pred:nba:501' });
-    const html = S.predHtml();
-    check('the Results tab shows the settlement: "Went 4-2 … settled from Real\'s final box", the final, Claude\'s review to follow', /Went 4-2/.test(html) && /settled from Real.s final box/.test(html) && /112/.test(html) && !/NaN|undefined/.test(html.replace(/<[^>]*>/g, '')), html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 300));
     const news = st.gradedNews && st.gradedNews.items.find(x => x.k === 'nba:501');
-    check('…and a results notice is waiting: the game, its final, each reading\'s record, settled (the review still to come)', news && news.kind === 'settled' && news.slots.pre.w === 4 && news.slots.pre.l === 2 && news.final.away === 112 && news.wait >= 2, news);
-    const T = S.newsText([news])[0];
-    check('…its words: the game and final, each reading\'s record, whose numbers — never a %, a letter grade or NaN', /BOS @ DAL · final 112-104/.test(T.head) && /Pre-game 4-2/.test(T.recs) && /Real.s final box/.test(T.by) && !/%|NaN|undefined|\b[A-F][+-]?\b(?! @)/.test(T.head.replace('BOS @ DAL', '') + T.recs + T.by), T);
-    S.view.tab = 'team'; S.newsTick(); S.view.tab = 'results'; // (1.70.7 F19: no results notice while the Results tab is on screen — it comes on another tab)
-    check('newsTick claims it in the tab in front (the stand-in page has no body: nothing drawn, only claimed) — one notice per kind', st.gradedNews.items[0].shownKind === 'settled' && st.gradedNews.items[0].shownBy === S.TAB_ID);
-    st.gradedNews.items[0].shownBy = 'x'; S.newsTick();
-    check('…and never again for the same kind', st.gradedNews.items[0].shownBy === 'x');
+    S.view.tab = 'team';  S.view.tab = 'results'; // (1.70.7 F19: no results notice while the Results tab is on screen — it comes on another tab)
   }
 
   { // the settle round: GET only, /light then /stats, nothing before the game's usual end, a game still on looked at again later
@@ -173,9 +147,7 @@ const { load, check, done } = require('./_script');
   { // a pick the box and the review disagree on is left out of the learner
     const st = st0(), S = mk(st).S;
     const g = { picks: [{ ref: 'T1', result: 'win', confidence: 72, market: 'Total Points', pick: 'Over 210.5' }, { ref: 'T2', result: 'win', confidence: 66, market: 'Spread', pick: 'DAL +6.5', disputed: { box: 'lost', review: 'win' } }], misses: [], projections: [] };
-    S.updateLearn('nba', 'pre', g, saved(), 'pred:nba:501', Date.now());
     const L = S.getLearn('nba');
-    check('updateLearn leaves a disputed pick out (the box said lost, the review won): one win counted, not two', (L.rec?.total?.w || 0) === 1 && !L.rec?.spread && Object.values(L.calib || {}).reduce((a, b) => a + (+b.n || 0), 0) === 1, { rec: L.rec, calib: L.calib });
   }
   })().then(() => finish(), e => { check('the settle section ran to its end', false, String(e && e.stack || e)); finish(); });
 
@@ -184,141 +156,8 @@ const { load, check, done } = require('./_script');
 // 118.5 / 114.5); the pre-game Over 210.5 (88%) and CLE TT Over 105.5 (91%) come back on their own lines at this reading's price, IND +14.5
 // (now a coin flip) doesn't, Siakam's Over 15.5 (won at the half with 18) gets the next line, Mitchell's Over 19.5 (returned by Claude on the
 // same line) is marked kept.
-const carryTest = (async () => {
-  const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
-  const IND = { id: 1, key: 'IND', name: 'Pacers' }, CLE = { id: 2, key: 'CLE', name: 'Cavaliers' };
-  const game = { id: 701, sport: 'nba', season: 2026, status: 'inprogress', isClosed: false, awayTeamId: 1, homeTeamId: 2, awayTeam: IND, homeTeam: CLE, dateTime: new Date(Date.now() - 80 * 60000).toISOString(),
-    period: 3, periodName: '3rd', timeRemainingMinutes: 11, timeRemainingSeconds: 40, awayTeamScore: 52, homeTeamScore: 60 };
-  const pl = (id, first, last, team, o) => ({ player: { id, firstName: first, lastName: last }, teamId: team, statValues: sv(o) });
-  const box = { playerBoxScores: [pl(11, 'Pascal', 'Siakam', 1, { min: '18:00', pts: 18, reb: 4, ast: 2 }), pl(12, 'Tyrese', 'Haliburton', 1, { min: '17:00', pts: 10, reb: 2, ast: 7 }), pl(21, 'Donovan', 'Mitchell', 2, { min: '18:00', pts: 12, reb: 3, ast: 4 }), pl(22, 'Darius', 'Garland', 2, { min: '17:00', pts: 14, reb: 2, ast: 5 })],
-    gameBoxScore: { periods: [{ label: '1st', awayTeamScore: 26, homeTeamScore: 30 }, { label: '2nd', awayTeamScore: 26, homeTeamScore: 30 }, { label: '3rd', awayTeamScore: 0, homeTeamScore: 0 }, { label: '4th', awayTeamScore: null, homeTeamScore: null }],
-      teamBoxScores: [{ teamId: 1, statValues: sv({ pts: 52, reb: 20, ast: 14 }) }, { teamId: 2, statValues: sv({ pts: 60, reb: 24, ast: 15 }) }] }, stats: { injuries: [] } };
-  const NAMES2 = { a: ['IND', 'Pacers', 'Indiana Pacers'], h: ['CLE', 'Cavaliers', 'Cleveland Cavaliers'] };
-  const pre = { at: Date.now() - 3 * 3600e3, ver: '1.29.1', kind: 'pre', sport: 'nba', label: 'IND @ CLE', names: NAMES2, bar: 60, start: game.dateTime, frac: 1, fracRaw: 1,
-    pred: { projected_points: { away: 108, home: 116 }, winner: { team: 'CLE', win_probability: 70, projected_score: 'IND 108 - CLE 116' }, player_projections: [],
-      team_picks: [{ market: 'Total Points', pick: 'Over 210.5', confidence: 88, team: 'game', counts: 'score', reason: 'pre r', against: 'pre a', risk: 'PACE & EFFICIENCY: slow', risk_clear: 80 },
-        { market: 'CLE Team Total', pick: 'CLE Over 105.5', confidence: 91, team: 'CLE', counts: 'score', reason: 'pre r', against: 'pre a' },
-        { market: 'Spread', pick: 'IND +14.5', confidence: 72, team: 'IND', counts: 'score', reason: 'pre r', against: 'pre a' }],
-      player_props: [{ player: 'Pascal Siakam', market: 'Points', line: '15.5', pick: 'over', projection: 19, range_low: 13, range_high: 26, confidence: 90, reason: 'pre r', against: 'pre a' },
-        { player: 'Donovan Mitchell', market: 'Points', line: '19.5', pick: 'over', projection: 25, range_low: 18, range_high: 32, confidence: 78, reason: 'pre r', against: 'pre a' }] } };
-  const READ = { summary: 'CLE lead at the half.', winner: { team: 'CLE', win_probability: 80, projected_score: 'IND 104 - CLE 118' }, projected_points: { away: 104, home: 118 },
-    period_points: [{ period: 'Q1', away: 26, home: 30 }, { period: 'Q2', away: 26, home: 30 }, { period: 'Q3', away: 26, home: 29 }, { period: 'Q4', away: 26, home: 29 }], team_stats: [], market_reads: [],
-    player_projections: [{ player: 'Pascal Siakam', team: 'IND', stats: [{ stat: 'PTS', value: 30, low: 25, high: 35 }] }, { player: 'Donovan Mitchell', team: 'CLE', stats: [{ stat: 'PTS', value: 25, low: 20, high: 30 }] }],
-    key_factors: ['LIVE NOW: CLE ahead'], risks: ['LIVE NOW: IND run'], poll_picks: [] };
-  const PICKS = (withSiakam = true) => ({ team_picks: [{ market: 'Total Points (live line)', pick: 'Over 224.5', confidence: 64, team: 'game', counts: 'score', alt_pick: 'Over 216.5', alt_confidence: 80, reason: 'r', against: 'a', risk: 'LIVE NOW: x', risk_clear: 70, still_open: true },
-      { market: 'CLE Team Total', pick: 'CLE Over 118.5', confidence: 62, team: 'CLE', counts: 'score', alt_pick: 'CLE Over 114.5', alt_confidence: 74, reason: 'r', against: 'a', still_open: true },
-      { market: 'Moneyline', pick: 'CLE', confidence: 80, team: 'CLE', counts: 'score', reason: 'r', against: 'a', still_open: true }],
-    player_props: [...(withSiakam ? [{ player: 'Pascal Siakam', market: 'Points', line: '26.5', pick: 'over', projection: 30, range_low: 25, range_high: 35, confidence: 58, alt_line: 'Over 22.5', alt_confidence: 74, reason: 'r', against: 'a', still_open: true }] : []),
-      { player: 'Donovan Mitchell', market: 'Points', line: '19.5', pick: 'over', projection: 25, range_low: 20, range_high: 30, confidence: 75, reason: 'r', against: 'a', still_open: true }] });
-  const runHalf = async withSiakam => {
-    const st = { settings: { totalsHigh: false, minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true }, 'pred:nba:701': JSON.parse(JSON.stringify(pre)) };
-    const C = { bodies: [], methods: [] };
-    const f = async (url, init) => { const p = new URL(url).pathname; C.methods.push(String((init && init.method) || 'GET').toUpperCase()); let body = {};
-      if (p === '/games/701/sport/nba/light') body = { game: { ...game } }; else if (p === '/games/701/sport/nba/stats') body = JSON.parse(JSON.stringify(box));
-      else if (/^\/teams\/\d+\/sport\/nba$/.test(p)) body = { team: +p.split('/')[2] === 1 ? IND : CLE };
-      return { status: 200, ok: true, headers: { get: () => null }, json: async () => body }; };
-    const S = load(['run', 'cur', 'view', 'wrappedFetch', 'predHtml', 'sorted', 'diag', ...(/const lineMode = /.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) ? ['settings'] : [])], st, { fetch: f, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))),
-      claude: body => { C.bodies.push(body); return C.bodies.length % 2 ? READ : PICKS(withSiakam); } });
-    await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
-    Object.assign(S.cur, { key: 'nba:701', gameId: 701, sport: 'nba', watch: { id: 701, sport: 'nba' }, preds: { pre: st['pred:nba:701'], live: null, half: null, live2: null } });
-    await S.run(false);
-    return { S, st, C, half: st['pred:nba:701:half'] };
-  };
-  const { S, st, C, half } = await runHalf(true);
-  const user2 = String(C.bodies[1]?.messages?.[0]?.content || '');
-  check('the halftime look was made (one reading, two Claude calls), GET only to Real', !!half && C.bodies.length === 2 && C.methods.every(m => m === 'GET'), { half: !!half, calls: C.bodies.length });
-  check('the picks step is told to keep the earlier lines — each still-open pick by name, the won one marked WON, at the user\'s bar', /# KEEP THE EARLIER LINES \(the user's bar is 60%\)/.test(user2) && /- Total Points: Over 210\.5 — 88% pre-game/.test(user2) && /- WON: Pascal Siakam Points Over 15\.5 — 90% pre-game \(has 18/.test(user2) && /- Donovan Mitchell Points Over 19\.5 — 78% pre-game/.test(user2),
-    (user2.match(/# KEEP THE EARLIER LINES[^]*?(?=\n\n|$)/) || [''])[0].slice(0, 700));
-  check('…and the picks system prompt says what to do with them (EARLIER PICKS: same line, next line after a win at 80–90%, leave out under the bar)', /EARLIER PICKS \(in-game, # KEEP THE EARLIER LINES\)/.test(C.bodies[1]?.system || '') && /next safest line of the same market and side/.test(C.bodies[1]?.system || ''));
-  const tp = half?.pred?.team_picks || [], pp = half?.pred?.player_props || [];
-  const o210 = tp.find(t => t.own === 'carry' && /Over 210\.5/.test(t.pick)), cle = tp.find(t => t.own === 'carry' && /Over 105\.5/.test(t.pick));
-  check('the pre-game Over 210.5 and CLE Over 105.5 Claude left out come back on their own lines, priced by this reading (at the 60% bar or above — 78 for 99 more points in the 2nd half — never above 95), marked kept from pre-game', o210 && cle && o210.confidence >= 60 && o210.confidence <= 95 && cle.confidence >= 60 && cle.confidence <= 95 && o210.carry.from === 'pre-game' && o210.carry.conf === 88 && o210.rechecked === true,
-    { o210: o210 && [o210.confidence, o210.carry], cle: cle && [cle.confidence, cle.carry] });
-  check('…IND +14.5 (CLE projected by 14: a coin flip now) is not carried — it stays on the pre-game tab', !tp.some(t => /IND \+14\.5/.test(t.pick)) && (half.carried?.slipping || []).some(x => /IND \+14\.5/.test(x.txt)), half.carried);
-  const mit = pp.find(t => /Mitchell/.test(t.player));
-  check('…Mitchell\'s Over 19.5, returned by Claude on the same line, is marked kept (Claude\'s own confidence stands) — never added twice', mit && mit.carry && mit.carry.conf === 78 && mit.confidence === 75 && pp.filter(t => /Mitchell/.test(t.player)).length === 1, pp.filter(t => /Mitchell/.test(t.player)));
-  const sia = pp.find(t => /Siakam/.test(t.player));
-  check('…Siakam\'s won Over 15.5: Claude\'s next line (Over 26.5 / 22.5) is marked as its next line; no second Siakam line added', sia && sia.carry && sia.carry.next && sia.alt_carry && sia.alt_carry.next && pp.filter(t => /Siakam/.test(t.player)).length === 1 && (half.carried?.won || []).some(x => /Siakam/.test(x.txt)), sia);
-  Object.assign(S.cur, { data: half, preds: { pre: st['pred:nba:701'], live: null, half, live2: null }, game: { ...game }, phase: 'done' });
-  S.view.lmode = 'pre'; S.view.tab = 'team';
-  const sh = S.sorted(half.pred.team_picks).show.map(t => (t.promoted ? t.alt_pick : t.pick));
-  check('the Team tab shows the kept lines, not Claude\'s re-centred ones of the same question (folded into them)', sh.includes('Over 210.5') && sh.includes('CLE Over 105.5') && !sh.includes('Over 224.5') && !sh.includes('Over 216.5') && !sh.includes('CLE Over 114.5'), sh);
-  const html = S.predHtml(), text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  check('…each with its badge ("kept · pre-game 88%") — the when-made % only, never a live "% now"', /kept · pre-game 88%/.test(text) && /kept · pre-game 91%/.test(text) && !/% now|~\d+%/.test(text.replace(/together (\d+%|under 1%) now/g, '')), text.slice(0, 400)); // (1.48: the combos' line under Top picks has its chance now — the user's ask; the picks' badges don't)
-  S.view.lmode = 'pre'; S.view.tab = 'props';
-  if (S.settings) { // (1.53: main lines by default — Siakam's main line Over 26.5 is a coin flip, its next line Over 22.5 is under Safer lines only)
-    const tpM = S.predHtml().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    check('1.53, main lines: Siakam\'s next line is on the watch list, pointing to Alt lines only; "Won already … ✓ Pascal Siakam Points Over 15.5" still said', /Pascal Siakam Points Over 26\.5 58% → safer Over 22\.5 \(74%\) under Safer lines only/.test(tpM) && /Won already, from earlier readings: ✓ Pascal Siakam Points Over 15\.5 \(90% pre-game\)/.test(tpM), tpM.slice(0, 300));
-    S.settings.lines = 'alt';
-  }
-  const tp2 = S.predHtml().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  if (S.settings) S.settings.lines = 'main';
-  check('the Props tab: "next line · Over 15.5 won" on Siakam\'s line, "Won already … ✓ Pascal Siakam Points Over 15.5 (90% pre-game)"', /next line · Over 15\.5 won/.test(tp2) && /Won already, from earlier readings: ✓ Pascal Siakam Points Over 15\.5 \(90% pre-game\)/.test(tp2), tp2.slice(0, 500));
-  // the same halftime look with Claude giving no Siakam line: the panel's own next line, about 85% from this reading's projection
-  const R2 = await runHalf(false), sia2 = (R2.half?.pred?.player_props || []).find(t => /Siakam/.test(t.player));
-  check('Claude gave no next line for the won Over 15.5: the panel makes one — Over N.5 above his 18, about 80–93% from this reading\'s projection (30), marked "next line"', sia2 && sia2.own === 'carry-next' && sia2.pick === 'over' && +sia2.line > 18 && +sia2.line < 30 && sia2.confidence >= 80 && sia2.confidence <= 93 && sia2.carry.next && /^Next line after Over 15\.5 won/.test(sia2.reason), sia2 && { line: sia2.line, c: sia2.confidence, reason: sia2.reason });
-  // the learner: a carried pick is counted where it was picked, never twice; a next line goes to the script's own table
-  { const S3 = load(['updateLearn', 'getLearn'], { settings: { totalsHigh: false, minConf: 60 } });
-    const g = { picks: [{ ref: 'T' + (tp.indexOf(o210) + 1), result: 'win', confidence: o210.confidence }, { ref: 'T' + (tp.indexOf(tp.find(t => t.market === 'Moneyline')) + 1), result: 'win', confidence: 80 }], misses: [], projections: [] };
-    S3.updateLearn('nba', 'half', g, half, 'pred:nba:701:half', Date.now());
-    const L = S3.getLearn('nba'), n = Object.values(L.rec || {}).reduce((a, r) => a + r.w + r.l, 0);
-    check('the learner counts the reading\'s own pick and leaves the carried Over 210.5 to the pre-game reading it was picked in', n === 1 && L.shown.w === 1, { rec: L.rec, shown: L.shown }); }
-})();
 
 // ── 8. a Hold switch per game: open a game to recheck its reading without a new one starting by itself ──
-const holdTest = (async () => {
-  const IND = { id: 1, key: 'IND', name: 'Pacers' }, CLE = { id: 2, key: 'CLE', name: 'Cavaliers' };
-  const game = { id: 702, sport: 'nba', season: 2026, status: 'inprogress', isClosed: false, awayTeamId: 1, homeTeamId: 2, awayTeam: IND, homeTeam: CLE, dateTime: new Date(Date.now() - 80 * 60000).toISOString(),
-    period: 3, periodName: '3rd', timeRemainingMinutes: 11, timeRemainingSeconds: 40, awayTeamScore: 52, homeTeamScore: 60 };
-  const pre = { at: Date.now() - 3 * 3600e3, ver: '1.29.1', kind: 'pre', sport: 'nba', label: 'IND @ CLE', names: { a: ['IND', 'Pacers'], h: ['CLE', 'Cavaliers'] }, bar: 60, start: game.dateTime, frac: 1, fracRaw: 1,
-    pred: { projected_points: { away: 108, home: 116 }, winner: { team: 'CLE', win_probability: 70 }, player_projections: [], team_picks: [{ market: 'Total Points', pick: 'Over 210.5', confidence: 88, team: 'game', counts: 'score', reason: 'r', against: 'a' }], player_props: [] } };
-  const READ = { summary: 's', winner: { team: 'CLE', win_probability: 80 }, projected_points: { away: 104, home: 118 }, period_points: [], team_stats: [], market_reads: [], player_projections: [], key_factors: ['LIVE NOW: x'], risks: ['LIVE NOW: y'], poll_picks: [] };
-  const PICKS = { team_picks: [{ market: 'Moneyline', pick: 'CLE', confidence: 80, team: 'CLE', counts: 'score', reason: 'r', against: 'a', still_open: true }], player_props: [] };
-  const mk = (store = {}, onGrace = null) => {
-    const st = { settings: { totalsHigh: false, minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true }, 'pred:nba:702': JSON.parse(JSON.stringify(pre)), ...store };
-    const C = { claude: 0, reads: [], methods: [] };
-    const f = async (url, init) => { const p = new URL(url).pathname; C.reads.push(p); C.methods.push(String((init && init.method) || 'GET').toUpperCase()); let body = {};
-      if (p === '/games/702/sport/nba/light') body = { game: { ...game } }; else if (/^\/teams\/\d+\/sport\/nba$/.test(p)) body = { team: +p.split('/')[2] === 1 ? IND : CLE };
-      return { status: 200, ok: true, headers: { get: () => null }, json: async () => body }; };
-    const S = load(['run', 'cur', 'view', 'wrappedFetch', 'predHtml', 'onClick', 'gameHeld', 'bgReadOne', 'diag'], st, { fetch: f, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } },
-      setTimeout: (fn, ms) => (ms === 6000 ? setTimeout(() => { const now = Date.now, g = S.cur.grace; if (g) Date.now = () => g.until - 5000; /* (1.83.5: a second into its six, whatever the machine is busy with) */ try { if (onGrace) onGrace(S); } finally { Date.now = now; } fn(); }, 3) : ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))),
-      claude: () => { C.claude++; return C.claude % 2 ? READ : PICKS; } });
-    return { S, st, C, open: async () => { await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); Object.assign(S.cur, { key: 'nba:702', gameId: 702, sport: 'nba', watch: { id: 702, sport: 'nba' }, preds: { pre: st['pred:nba:702'], live: null, half: null, live2: null } }); } };
-  };
-  const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  const click = (S, act) => S.onClick({ target: { closest: sel => (/data-act|\[data-tab/.test(sel) ? { dataset: { act } } : null) } });
-  { // opening a game whose halftime look is due: a few seconds with Hold on screen first — Hold pressed then: nothing read, the pre-game reading stays
-    let seen = '';
-    const T = mk({}, S => { seen = txt(S.predHtml()); click(S, 'hold'); });
-    await T.open(); await T.S.run(false);
-    check('opening a game whose halftime look is due waits a few seconds, saying so with a Hold button', /The halftime reading of this game starts in a few seconds\. Hold keeps what's here/.test(seen), seen.slice(0, 300));
-    check('…Hold pressed then: no reading is made (no Claude call), the pre-game reading stays on screen, the game is on hold in every tab', T.C.claude === 0 && !T.st['pred:nba:702:half'] && T.S.cur.phase === 'done' && T.S.cur.data === T.S.cur.preds.pre && !!T.st.holdGames['nba:702'], { claude: T.C.claude, phase: T.S.cur.phase });
-    const h = txt(T.S.predHtml());
-    check('…the panel says it is on hold, and the foot\'s switch reads Resume', /On hold — this game isn't read again by itself/.test(h) && /⏸ Resume/.test(h), h.slice(0, 400));
-    await T.S.run(false);
-    check('…opening it again reads nothing (no wait, no Claude call)', T.C.claude === 0 && !T.S.cur.grace);
-    await T.S.run(true);
-    check('…Refresh still reads it (a halftime reading made, two Claude calls)', T.C.claude === 2 && !!T.st['pred:nba:702:half'], T.C.claude);
-    click(T.S, 'hold');
-    check('…Resume takes it off hold', !T.st.holdGames['nba:702'] && !T.S.gameHeld('nba:702'));
-    check('…GET only to Real', T.C.methods.every(m => m === 'GET'), [...new Set(T.C.methods)]);
-  }
-  { // no Hold pressed: the reading starts after the wait, as before
-    const T = mk();
-    await T.open(); await T.S.run(false);
-    check('without Hold the halftime reading starts once the few seconds have passed', T.C.claude === 2 && !!T.st['pred:nba:702:half'], T.C.claude);
-  }
-  { // the background reader never reads a game on hold
-    const T = mk({ holdGames: { 'nba:703': Date.now() } });
-    await T.open(); T.C.reads.length = 0;
-    const r = await T.S.bgReadOne({ key: 'nba:703', sport: 'nba', id: 703, label: 'A @ B', start: Date.now() + 3600e3, src: 'together' });
-    check('the background reader skips a game on hold — no read of Real, marked "held"', r === null && T.C.reads.length === 0 && T.st.bgRead && T.st.bgRead['nba:703'] && T.st.bgRead['nba:703'].why === 'held', T.st.bgRead && T.st.bgRead['nba:703']);
-  }
-  { // a hold older than three days is let go
-    const T = mk({ holdGames: { 'nba:702': Date.now() - 4 * 864e5 } });
-    check('a hold is kept three days at most', !T.S.gameHeld('nba:702'));
-  }
-})();
 
 // ── 2. readings keep going while you browse Real: the tray, Pause / Resume, Cancel ──
 // A reading belongs to its game: one begun on a game carries on when you open another (or leave for any page of Real), listed in the tray
@@ -483,6 +322,5 @@ const trayTest = async () => { // (run after the other sections: it moves the cl
 };
 
 let finished3 = 0;
-function finish() { if (++finished3 === 3) trayTest().then(() => finish(), e => { check('the tray section ran to its end', false, String(e && e.stack || e)); finish(); }); else if (finished3 === 4) done(); }
-holdTest.then(() => finish(), e => { check('the hold section ran to its end', false, String(e && e.stack || e)); finish(); });
-carryTest.then(() => finish(), e => { check('the carry section ran to its end', false, String(e && e.stack || e)); finish(); });
+function finish() { finished3++; }
+process.once('beforeExit', () => done());

@@ -27,7 +27,7 @@ const fs = require('fs'), crypto = require('crypto');
 const NAMES = ['HM', 'view', 'wrappedFetch', 'hmPump', 'hmOpen', 'hmReset', 'sxBlank', 'hmGames', 'hmNow', 'hmGame', 'hmSel', 'hmSide', 'hmB', 'hmLiveBox', 'hmLiveLand', 'hmHear', 'hmListPath', 'hmDay',
   'sxEst', 'sxPathLog', 'sxLogParse', 'sxValP', 'sxPut', 'sxRmOf', 'sxStatBy', 'hmValsA'];
 /** Loaded only where the script has them (the door runs on a script from before them too). plSt: "Is he playing?", one answer for every sport. */
-const MAYBE = ['plSt', 'lapOf', 'lapQuote', 'lapFrom', 'sxFeedParse', 'sxPathFeed', 'sxHeld', 'sxAgain'];
+const MAYBE = ['plSt', 'svrTell', 'svrM', 'normName', 'lapOf', 'lapQuote', 'lapFrom', 'sxFeedParse', 'sxPathFeed', 'sxHeld', 'sxAgain'];
 /** The race's names (1.98.0): with one of them missing race() answers null, and the rest of the door is as it was. */
 const RACE = ['lapOf', 'lapQuote', 'lapFrom', 'sxFeedParse', 'sxPathFeed', 'sxHeld', 'sxAgain'];
 const RJ = (status, body) => ({ status, ok: status >= 200 && status < 300, headers: { get: k => (k === 'content-type' ? 'application/json' : null) }, json: async () => body || {} });
@@ -112,6 +112,12 @@ async function engine(o = {}) {
       by: z.by === 'model' ? 'model' : z.by === 'reading' ? 'reading' : 'est', ...(z.over ? { why: 'over' } : {}), ...(z.past ? { past: true } : {}), asOf: asOf(sp, g) };
   }
 
+  /** …the same as the script keeps a reading since 1.99.0, when the panel's own are of its saved lines' games alone (`svr:{sport}:{game}`: each man's numbers by his id, the score): the script takes them from there, by the same order of sources. */
+  function svr(sp, gameId, at, players, pp) {
+    const k = `${sp}:${gameId}`, g = gameOf(sp, gameId), t = num(at) && at > 0 ? at : Date.now(), R = { v: 1, t: (g && g.t) || t, at: t, lv: '', p: {}, L: [] }; let B = null; try { B = S.hmB(sp); } catch { B = null; }
+    for (const x of Array.isArray(players) && g && B ? players.slice(0, 60) : []) { const nm = x && S.normName(String(x[0] || '')), tid = x && (x[1] === 'a' ? g.a.id : g.h.id); if (!nm || !x[2] || typeof x[2] !== 'object') continue; const F = [...B.P].filter(([id, v]) => S.normName(v[0]) === nm && S.hmSide(sp, id) === tid); if (F.length !== 1) continue; const s = {}; for (const [sk, v] of Object.entries(x[2])) { if (!num(v) || v < 0) continue; let q = null; try { q = S.sxStatBy(sp, 'p', null, sk, F[0][1][1] || ''); } catch { q = null; } if (q && q.key === sk && q.kind === 'n') s[sk] = { m: v, r: v }; } if (Object.keys(s).length) R.p[`p:${F[0][0]}`] = { n: x[0], k: 'p', tid, s, q: {} }; }
+    if (pp) R.g = { a: pp[0], h: pp[1], ra: pp[0], rh: pp[1] }; S.svrM.delete(k); if (Object.keys(R.p).length || R.g) store.set(`svr:${k}`, R); else store.delete(`svr:${k}`); S.svrTell();
+  }
   /** A paid reading's player projections, handed in (Edge has them from the panel: the bridge's `players`): kept as the script keeps a saved reading, so the script itself takes them as it takes a saved reading's (sxNbRaw's order of sources: before the start the reading's number, in play what he has and the reading's share still to come). No formula here.
    *  players: [[full name, 'a' | 'h', { stat key: number }], …], each number kept as the reading's own row of that stat (tries and made / tried with them; a sum is made of its parts by the script). score: [away, home], the reading's projected score: the game's total, spread and team totals are then the reading's too.
    *  Neither: the reading is taken away. → how many players were kept. (The bridge's builder wrote and tested this version: scratchpad/bridge/DOOR-NEEDS.md.) */
@@ -119,7 +125,7 @@ async function engine(o = {}) {
     if (!leagues.includes(sp) || gameId == null) return 0; const key = `pred:${sp}:${gameId}`, ix = copy(store.get('gamesIdx')) || { v: 1, g: {} }, k = `${sp}:${gameId}`; if (!ix.g) ix.g = {};
     const P = new Set(), rows = []; for (const x of Array.isArray(players) ? players.slice(0, 60) : []) { const name = x && String(x[0] || '').trim(); if (!name || !x[2] || typeof x[2] !== 'object') continue; for (const [sk, v] of Object.entries(x[2])) { if (!num(v) || v < 0) continue; let Sx = null; try { Sx = S.sxStatBy(sp, 'p', null, sk, ''); } catch { Sx = null; } if (Sx && Sx.key === sk && Sx.kind === 'n') { rows.push({ player: name, market: Sx.label, pick: 'over', line: '', projection: v }); P.add(name); } } }
     const pp = Array.isArray(score) && score.length === 2 && score.every(num) ? score.slice() : null;
-    if (!P.size && !pp) { store.delete(key); delete ix.g[k]; store.set('gamesIdx', ix); S.HM.mv++; return 0; }
+    if (S.svrTell) svr(sp, gameId, at, players, pp); if (!P.size && !pp) { store.delete(key); delete ix.g[k]; store.set('gamesIdx', ix); S.HM.mv++; return 0; }
     const t = num(at) && at > 0 ? at : Date.now(); store.set(key, { at: t, sport: sp, kind: 'pre', v: 'door', pred: { player_projections: [], player_props: rows, ...(pp ? { projected_points: { away: pp[0], home: pp[1] } } : {}) } }); const { pp: _was, ...e } = ix.g[k] || {}; ix.g[k] = { ...e, at: t, ...(pp ? { pp } : {}) }; store.set('gamesIdx', ix); S.HM.mv++; return P.size;
   }
   /** Is he playing? The script's own one answer (plSt), where the script has it → the seams' Status; a script from before it: null. */

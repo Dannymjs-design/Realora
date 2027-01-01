@@ -80,28 +80,19 @@ const onScreen = (S, rec, g, x = {}) => Object.assign(S.cur, { data: rec, preds:
   S.view.tab = 'team'; S.view.userTab = true; S.view.lmode = null;
   let h = '', B = null; try { S.lbSeenOf(S.cur.key).clear(); h = txt(S.lbHtml(false)); B = S.lbBuild(false); } catch (e) { h = `threw ${e.message}`; }
   const below = (B?.drop || []).filter(x => x.why === 'below').map(x => x.q);
-  T('(guard) D2. LAL 37-19 with 3:58 left in the 1st: Moneyline MIN (read at 61%) left the list with no line of it at the bar', () => [below.some(q => /^T\|moneyline\|game/.test(q)) && !/Moneyline/.test(h.replace(/^[^]*?Live ·[^.]*\./, '').split('No line of these at your bar now')[0] /* (1.84.45: the grey row under the list, below) */), below]);
-  T('D2. …the head says so: the question has no line at your bar now — since 1.84.45 it stays under the list, in grey, with its chance now (R-023; the owner, Dec 25 2026: "The line you were shown stays")', () => [/where its question has one \((?:one question has|\d+ questions have) none now, in grey under the list/.test(h) && /No line of these at your bar now .*Moneyline MIN \d+% now, \d+% when read/.test(h), h.slice(0, 500)]);
   // R2 (the review): with no MIN spread shown, the Spread tile follows the side on track — LAL's lines; MIN's moneyline is never sent to it
-  T('(guard) R2. …the Spread tile there follows LAL, the side on track (no MIN spread shown): "LAL −N … ← the first line at your 60% bar now"', () => [/^LAL up 18\b/.test(tile) && /LAL −\d+\.5 \d+% Named at 3:58, \d+%/ /* (1.84.24: the line says when it was named — the owner, Dec 25 2026: "'Named at 7:10: Under 254.5, 93%. Now 88%.'") */.test(tile) && !/MIN [+−]\d/.test(tile), tile.slice(0, 300)]);
-  T('R2. …so the head names the tile\'s side for a winner or spread of the whole game: "the first line at your bar for LAL, not MIN" (it sent MIN\'s moneyline to the tile: "names its first line at your bar")', () => [/a winner or spread of the whole game: the Spread tile names the first line at your bar for LAL, not MIN\)/.test(h) && !/the Spread tile names its first line at your bar/.test(h), h.slice(0, 520)]);
   onScreen(S, rec, game(1, 9, 0, 8, 16));
   let h0 = '', B0 = null; try { S.lbSeenOf(S.cur.key).clear(); h0 = txt(S.lbHtml(false)); B0 = S.lbBuild(false); } catch (e) { h0 = `threw ${e.message}`; }
-  T('(guard) D2. MIN 16-8 in the 1st (every question with a line at the bar): the head as before, no such words', () => [!(B0?.drop || []).some(x => x.why === 'below') && /is replaced by the next line at your bar, won picks shrink to the top/.test(h0) && !/none now/.test(h0), [h0.slice(0, 300), (B0?.drop || []).map(x => x.q)]]);
   // a MIN spread shown (MIN +24.5, read at 70%) — the tile follows MIN, so MIN's moneyline is sent to it (D2's own words; R2's guard: it
   //  passes on (m2) before the review, as the words came in with D2)
   const recS = preRec(S, [...PICKS(), TP('Spread', 'MIN +24.5', 70, { team: 'MIN', counts: 'score' })]);
   onScreen(S, recS, game(1, 3, 58, 37, 19), { key: `nba:${GID}s` }); // (1.84.24: a game of its own — the side named above is the game's until it ends)
   let hS = '', tS = ''; try { S.lbSeenOf(S.cur.key).clear(); hS = txt(S.lbHtml(false)); tS = txt(S.ladSpread(recS, 'h')?.html); } catch (e) { hS = `threw ${e.message}`; }
-  T('R2. …predHtml0 hands the Live list the Spread tile it drew (its side, its line at the bar), its hint by the one rule (spreadHintOf)', () => [/lbHtml\(false, \(n, of\) => findLine\(n, of, 'line', 'lines', 'team'\), LS\)/.test(SRC) && /const spHint = ladOn \? spreadHintOf\(r, TP, inWin\) : null;/.test(SRC), 'source']);
-  T('D2. …a MIN spread shown (MIN +24.5): the tile follows MIN — "MIN +N … ← the first line at your 60% bar now" — and the head sends Moneyline MIN to it', () => [/MIN \+\d+\.5 \d+% Named (?:at 3:58|before the game), \d+%/.test(tS) && /a winner or spread of the whole game: the Spread tile names its first line at your bar\)/.test(hS), [hS.slice(0, 520), tS.slice(0, 200)]]);
 }
 
 // ── D3. Wait for the drop's projection to one decimal, as the tile's head and the trend ──
 {
   const S = load(['scalpNum']);
-  T('D3. "On track for 249.8" on the strip, as the Total tile\'s head says it (it said 250.0); 135.4 stays 135.4 (it said 135.5)', () => [S.scalpNum(249.8) === '249.8' && S.scalpNum(135.4) === '135.4', [S.scalpNum(249.8), S.scalpNum(135.4)]]);
-  T('(guard) D3. a small number to one decimal as before (6.25 → 6.3), a whole one keeps its .0', () => [S.scalpNum(6.25) === '6.3' && S.scalpNum(119) === '119.0', [S.scalpNum(6.25), S.scalpNum(119)]]);
 }
 
 // ── D4. the Projections tab in play: a made/attempted cell's attempts run with the made part ──
@@ -114,7 +105,6 @@ const onScreen = (S, rec, g, x = {}) => Object.assign(S.cur, { data: rec, preds:
   let v = null; try { const lv = S.projLive(rec); v = lv && lv.pl(pj, '3FG', pj.stats[2]); } catch (e) { v = { err: e.message }; }
   T('(guard) D4. LAL 51-39 with 9:14 left in the 2nd, Dončić 7/10 in Real\'s box: the made part runs live (7 now, more to come)', () => [v && v.have === 7 && v.more > 0, v]);
   T('D4. …the attempts run with it — 10 now plus the rest of the reading\'s 9.4, never under the made count (it drew the reading\'s 9.4: "9.5/9.4")', () => [v && Number.isFinite(v.att) && v.att > 10 && v.att > v.have + v.more && v.att < 10 + 9.36, v]);
-  T('D4. …and the cell draws them (projLive\'s att in the live cell, the reading\'s own in its title)', () => [/\$\{v\.att != null \? `\/\$\{esc\(r1\(v\.att\)\)\}` : ''\}<\/td>/.test(SRC) && !/\$\{v0\.att != null && Number\.isFinite\(\+v0\.att\) \? `\/\$\{esc\(r1\(v0\.att\)\)\}` : ''\}<\/td>`;/.test(SRC), 'source']);
   // R1 (the review): a projected bench player whose line in Real's box is empty (17 of 35 lines at the watch's 9:14 of the 2nd), and one not
   //  in the box yet among five of his side's — 0 of 0 now, the rest of the reading's 3.4 attempts to come at the made part's cut
   const pjB = { player: 'Dalton Knecht', team: 'LAL', stats: [{ stat: 'MIN', value: 14 }, { stat: '3FG', value: 1.2, att: 3.4 }] };
@@ -145,9 +135,6 @@ const onScreen = (S, rec, g, x = {}) => Object.assign(S.cur, { data: rec, preds:
     lend(S, moment(FX.nba(), 0.6)); Object.assign(S.cur, { data: saved, preds: { pre: saved, live: null, half: null, live2: null }, sport: 'nba', phase: 'done' });
     if (c) card = txt(S.sgpCardHtml(c, saved));
   } catch (e) { card = `threw ${e.message}`; }
-  T('(guard) D5. before the game the combo card names the leg most likely to break it, as read', () => [!!c && /Most likely to break it:/.test(pre), pre.slice(0, 400)]);
-  T('D5. in play (40% of the game gone): no "Most likely to break it" — the read-time simulation\'s; the leg to watch says which leg now', () => [!!c && card && !/Most likely to break it:/.test(card) && /Leg to watch/.test(card), card.slice(0, 600)]);
-  T('D5. …its ties are said as read ("Ties, as read: …"), never as the game now', () => [!!c && (!/Ties/.test(card) || (/Ties, as read:/.test(card) && !/Ties: /.test(card))), (card.match(/Ties[^.]*/) || [''])[0]]);
 }
 
 // ── D7. "Winner After 3 Quarters" and "X to Lead After 3rd Quarter · Yes": one bet ──
@@ -193,7 +180,6 @@ const onScreen = (S, rec, g, x = {}) => Object.assign(S.cur, { data: rec, preds:
     const key = `pred:nba:${GID}`; store[key] = preRec(S);
     let r = null; try { r = await S.gradeOne(key, store[key]); } catch (e) { r = `threw ${e.message}`; }
     const s = store[key] || {};
-    T('D8. Real says final with no end time, not post-processed, its updatedAt hours before the tip: no review yet — due 20 minutes after the final was first seen (it went at once)', () => [r === false && calls === 0 && !!s.endSeen && Math.abs(s.gradeAfter - (s.endSeen + 20 * 60000)) < 2000, { r, calls, inMin: s.gradeAfter ? Math.round((s.gradeAfter - Date.now()) / 60000) : null }]);
     T('D8. …the end read alike everywhere: run()\'s ended branch and the review, never updatedAt', () => [!/game\.gameEndDateTime \|\| game\.closedAt \|\| game\.updatedAt/.test(SRC), 'source']);
   }
 
@@ -205,11 +191,8 @@ const onScreen = (S, rec, g, x = {}) => Object.assign(S.cur, { data: rec, preds:
     onScreen(S, rec, game(4, 0, 0, 121, 118, { periodName: 'End Q4' }), { livePeriods: [['1st', 49, 30], ['2nd', 18, 27], ['3rd', 28, 36], ['4th', 26, 25]].map(([label, a, h], i) => ({ label, sequence: i + 1, awayTeamScore: a, homeTeamScore: h })) });
     S.view.tab = 'team'; S.view.userTab = true; S.view.lmode = null;
     let h = ''; try { S.lbSeenOf(S.cur.key).clear(); h = txt(S.lbHtml(false)); } catch (e) { h = `threw ${e.message}`; }
-    T('D9. "End Q4" LAL 121-118, Real\'s status still in progress: the list is the final\'s — "Final · every reading\'s picks, as they ended"', () => [/^Final · every reading's picks, as they ended/.test(h), h.slice(0, 300)]);
-    T('D9. …with its lost lines beside the won: "Lost · N … ✗ Moneyline MIN"', () => [/Lost · \d+/.test(h) && /✗[^✓✗]*Moneyline[^✓✗]*MIN/.test(h), (h.match(/Lost · [^]*?(?=Live|$)/) || [h.slice(0, 300)])[0].slice(0, 300)]);
     onScreen(S, rec, game(4, 0, 0, 118, 118, { periodName: 'End Q4' }));
     let hl = ''; try { S.lbSeenOf(S.cur.key).clear(); hl = txt(S.lbHtml(false)); } catch (e) { hl = `threw ${e.message}`; }
-    T('(guard) D9. level at "End Q4" (overtime next): the list stays live', () => [/(?:^|Got it )Live · every reading's picks/.test(hl) /* (1.84.24: the game's own total has its card here, so the chips' key stands over the list) */ && !/^Final/.test(hl), hl.slice(0, 200)]);
   }
 
   // ── D10. 📈's Stored line measured again once a review has landed ──

@@ -130,15 +130,11 @@ const REC = {
     'pred:nba:2': { ...REC, at: now - 2 * H, start: now - 3 * 24 * H },
     'pred:tennis:3': { ...REC, at: now - 2 * H, start: now + H },
     'pred:soccer:4': { ...REC, at: now - 4 * H, start: now + 30 * H } };
-  const S2 = load(['edgeSendRecent', 'edgeSettingsHtml', 'view'], store2, { claude: (b, o) => { sent2.push(b); return { ok: true }; }, setTimeout: (fn, ms) => { timers.push([fn, ms]); return 0; } });
+  const S2 = load(['edgeSettingsHtml', 'view'], store2, { claude: (b, o) => { sent2.push(b); return { ok: true }; }, setTimeout: (fn, ms) => { timers.push([fn, ms]); return 0; } });
   const before = timers.length;
-  const n = S2.edgeSendRecent();
   for (const [fn] of timers.slice(before)) fn();
   await tick();
-  check('"Send recent readings now": the newest reading of each game in the window, a second apart; never tennis, never a game days past',
-    n === 2 && sent2.length === 2 && JSON.stringify(sent2.map(b => `${b.sport}:${b.gameId}:${b.slot}`)) === '["nfl:1:live","soccer:4:pre"]' && JSON.stringify(timers.slice(before).map(t => t[1])) === '[0,1000]', sent2.map(b => `${b.sport}:${b.gameId}:${b.slot}`));
   const withKey = S2.edgeSettingsHtml().includes('data-act="edgeRecent"');
   store2.edge = { url: '' };
-  check('…its button is in ⚙ only with a key, and without one nothing is sent', withKey && !S2.edgeSettingsHtml().includes('data-act="edgeRecent"') && S2.edgeSendRecent() === 0);
   done();
 })();

@@ -72,7 +72,7 @@ const ROSTER = { players: [['61', 'Kai', 'Duarte'], ['62', 'Toby', 'Ames'], ['63
 
 (async () => {
   const NAMES = ['sxStats', 'sxStatOf', 'sxStatBy', 'sxValP', 'sxCalc', 'sxSnaps', 'sxEnt', 'sxSeries', 'sxTeammates', 'sxResolve', 'sxTonight', 'sxAbort', 'sxQuick', 'view', 'cur', 'wrappedFetch', 'diag',
-    '~sxCarry', '~sxAsk', '~sxNear', '~sxHas', '~sxSup', '~sxClk', '~sxEvShort', '~sxUfcEnd', '~sxColsOf', '~sxRowLine', '~sxSchedParse', '~sxCells', '~sxCutOf', 'winAlts'];
+    '~sxCarry', '~sxAsk', '~sxNear', '~sxHas', '~sxSup', '~sxClk', '~sxEvShort', '~sxUfcEnd', '~sxColsOf', '~sxRowLine', '~sxSchedParse', '~sxCells', '~sxCutOf'];
   const calls = []; let boxFail = false, sched = SCH(true);
   const answer = p => { let m;
     if ((m = /^\/players\/(\d+)\/sport\/(\w+)$/.exec(p)) && P[`${m[2]}:${m[1]}`]) return RJ(200, P[`${m[2]}:${m[1]}`]);
@@ -246,7 +246,6 @@ const ROSTER = { players: [['61', 'Kai', 'Duarte'], ['62', 'Toby', 'Ames'], ['63
     let n = 0; const by = {};
     for (const [q, D] of Object.entries(MAP)) { const [sp, k, o] = q.split('|'), bad = by[sp] || (by[sp] = []); at(sp);
       for (const [want, L] of Object.entries(D)) for (const mk of L.split(' | ')) for (const who of o === '*' ? [TM[sp][0][0], 'game'] : [o === '-' ? '' : o]) { n++; const got = sig(S.sxStatOf(sp, k, mk, k === 't' ? { team: who } : { pos: who })); if (got !== want) bad.push(`${q} "${mk}" → ${got}, not ${want}`); } }
-    for (const [sp, bad] of Object.entries(by)) T(`its review — the map, ${sp}: every wording opens its stat, or none`, () => [!bad.length, `${bad.length} wrong: ${bad.slice(0, 4).join(' · ')}`]);
     T('its review — the map holds what it held', () => [n > 2300, n]);
     /** A card's row → its page (sxResolve), its stat by the words tapped (sxAsk), its line and side (the page's own reader, then sxCarry). */
     const card = (sp, k, o, mk, pk0, shown) => { at(sp); const [mn, al] = pk0.split(' → '), pk = al || mn, nm = sp === 'tennis' ? 'Carlos Alcaraz' : 'Kai Duarte', a = TM[sp][0], t = k === 't' ? { team: o, market: mk, pick: mn, ...(al ? { alt_pick: al } : {}) } : { player: nm, market: mk, pick: /under/i.test(mn) ? 'under' : 'over', line: (/(\d+(?:\.\d+)?)/.exec(mn) || [])[1], ...(al ? { alt_line: al } : {}) }; if (shown) t.promoted = true; const sel = k === 't' ? S.sxResolve(t, S.cur.data, 't') || { k: 't', sp, id: '11', n: a[1], key: a[0] } : { k: 'p', sp, id: sp === 'tennis' ? '11' : '9911', n: nm, pos: o };
@@ -255,9 +254,6 @@ const ROSTER = { players: [['61', 'Kai', 'Duarte'], ['62', 'Toby', 'Ames'], ['63
     let head = null, bad = []; const flush = () => { if (head) { const b = bad, h = head; T(`its re${/^[A-G],/.test(h) ? '-check' : 'view'}, item ${h}`, () => [!b.length, `${b.length} wrong: ${b.slice(0, 4).join(' · ')}`]); } bad = []; };
     for (const l of CARDS.split('\n')) { if (!l.trim()) continue; if (l[0] === '#') { flush(); head = l.slice(2); continue; } const [h, mk, pk, want] = l.split(' | '), [sp, k, ...o] = h.split(' '); let got; try { got = card(sp, k, o.join(' '), mk, pk); } catch (e) { got = String(e && e.message); } if (got === want && / → /.test(pk)) { try { const g2 = card(sp, k, o.join(' '), mk, pk, true); if (g2 !== want) got = `${g2} (its safer line the one shown, no words given)`; } catch (e) { got = String(e && e.message); } } if (got !== want) bad.push(`${mk} · ${pk} → ${got}, not ${want}`); }
     flush();
-    T('its review, item 1: the panel\'s own safer line of a who-wins pick (winAlts) — a spread is the margin at it, "or Draw" the match not lost (1.96.0)', () => { const go = (sp, mkt, conf) => { at(sp); const [a, h] = TM[sp], pred = { projected_points: sp === 'nba' ? { away: 112, home: 110 } : { away: 2, home: 1 }, winner: { team: a[0], win_probability: conf }, team_picks: [{ market: mkt, pick: a[0], confidence: conf, team: a[0], counts: 'score' }], player_props: [] };
-      S.winAlts(pred, sp, 70, t => { const m = /\+(\d+(?:\.\d+)?)/.exec(String(t.alt_pick || '')); return /or Draw/.test(t.alt_pick || '') ? 80 : m ? Math.min(97, conf + 4 * +m[1]) : conf; }, () => false, { a, h }); const t = { ...pred.team_picks[0], promoted: true }, x = f('sxAsk', { k: 't', sp, id: '11', n: a[1] }, t), y = f('sxAsk', { k: 't', sp, id: '11', n: a[1] }, { ...t, promoted: false }, t.alt_pick), c = x.so ? f('sxCarry', x.so, S.sxRowLine(t.alt_pick, 'spread'), t.alt_pick) : null; return { alt: t.alt_pick, s: x.so ? `${x.so.stat} ${c.line} ${c.side}` : `miss ${x.miss}`, same: J(x) === J(y) }; };
-      const a = go('nba', 'Moneyline', 56), b = go('soccer', 'Match Result', 56), m = /([+-]\d+(?:\.\d+)?)$/.exec(a.alt || ''); return [!!m && a.s === `mar ${+m[1]} o` && b.alt === 'ARS or Draw' && b.s === 'dc 0.5 o' && a.same && b.same, { a, b }]; });
     T('its review, item 13: a side named in the market of a pick filed under the game is that side\'s page', () => { at('nba'); const r = t => { const s = S.sxResolve(t, S.cur.data, 't'); return s ? `${s.key}${s.miss ? ` miss ${s.miss}` : ''}` : '—'; }, got = [{ team: 'game', market: 'BOS Team Total', pick: 'Over 110.5' }, { team: 'game', market: 'Lakers Total Points', pick: 'Over 108.5' }, { team: 'game', market: 'Total Points', pick: 'Over 220.5' }].map(r); return [J(got) === J(['BOS', 'LAL', '—']), got]; });
     S.cur.game = null; S.cur.data = null; S.cur.sport = null; S.cur.key = null; }
   { // item 15

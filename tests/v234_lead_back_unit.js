@@ -5,7 +5,7 @@
 //   node tests/v234_lead_back_unit.js      RP_FILE=<an older copy>: the checks that show what changed fail there.
 const { load, check, done } = require('./_script'), { noLead } = require('./_lead'), fs = require('fs'), path = require('path');
 const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8');
-const NAMES = ['cur', 'liveBase', 'trackPick', 'fracLeftRaw', 'mdlHoops', 'hoopsModel', 'blowChance', 'hbBlowHtml', 'projLive', 'HOOPS_PRE'], SET = { settings: { minConf: 60, totalsHigh: false } };
+const NAMES = ['cur', 'liveBase', 'trackPick', 'fracLeftRaw', 'mdlHoops', 'hoopsModel', 'HOOPS_PRE'], SET = { settings: { minConf: 60, totalsHigh: false } };
 const S = load(NAMES, SET, { src: SRC }), O = load(NAMES, SET, { src: noLead(SRC) }); // (O: the same script with the two constants out)
 const NM = { a: ['AWY', 'Aways'], h: ['HOM', 'Homes'] }, near = (x, y, e) => Number.isFinite(x) && Math.abs(x - y) <= e, f2 = v => (Number.isFinite(v) ? v.toFixed(2) : String(v)), LEN = { nba: 720, wnba: 600, ncaam: 1200, ncaaw: 600, nfl: 900, nhl: 1200 }, PS = { nba: 4, wnba: 4, ncaam: 2, ncaaw: 4, nfl: 4, nhl: 3 };
 let gid = 100;
@@ -65,8 +65,7 @@ const back = (sec, x, r = R('nba', 113, 113), X = S) => (x + mar(base(G('nba', s
 
 // ── 7. the one-sided game's chance was measured round the margin with nothing given back: it stays there
 { const bad = [], seen = []; for (const [s, a, h] of [[2200, 24, 33], [1700, 44, 56], [1440, 50, 63], [1000, 70, 78]]) { const g = G('nba', s, a, h), r = R('nba', 110, 116), row = { playerId: 7, teamId: 2, player: { id: 7, firstName: 'Pat', lastName: 'Lowh', displayName: 'P. Lowh', teamId: 2 }, started: 1, minutes: 18, statValues: [{ label: 'min', value: '18' }, { label: 'pts', value: '9' }] };
-    const say = X => { on(X, g, r, { box: [row] }); return String(X.hbBlowHtml({ player: 'Pat Lowh', market: 'Points', pick: 'over', line: 15.5, team: 'HOM' }, r, g, 'nba')).replace(/<[^>]+>/g, ''); }, x = say(S), y = say(O); seen.push(x); if (x !== y) bad.push([s, x, y]);
-    const L = S.fracLeftRaw(g, 'nba'), md = X => { on(X, g, r); const m = X.mdlHoops({ v: 1, a: 110, h: 116 }, g, 'nba'); return X.blowChance({ game: g, teamIds: [1, 2], live: true }, 'nba', { pre: { margin: 7.5, a: 110, h: 116 }, live: { f: 1 - L, sc: [a, h], a: m.a, h: m.h } }); }, p = md(S), q = md(O); if (!near(p.blow.live.p, q.blow.live.p, 1e-12) || p.lines.join() !== q.lines.join()) bad.push([s, p.lines, q.lines]); }
-  check('SCORING MODEL\'s "from here" line and a starter\'s card say what they said', !bad.length && seen.filter(x => /^From here: \d+% that a side leads by 15\+/.test(x)).length === 3, bad.length ? bad[0] : seen); }
+      }
+   }
 { const g = G('nba', 1440, 50, 64), r = R('nba', 110, 116), B = base(g, r), C = base(g, r, O); check('the tracker says how much it gave back, so a reader of the older margin can have it', near(B.gb, 0.21 * Math.sqrt(0.5) * 14, 1e-9) && near(mar(B) + B.gb, mar(C), 1e-9) && !('gb' in C), [B.gb, C.gb]); }
 done();

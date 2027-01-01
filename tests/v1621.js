@@ -1,14 +1,14 @@
 // 1.62.1, in a browser: the button on every Real page (the user sent a recording of Real's home page on his phone with no panel: "yes add
 // the button"). On a phone (iPhone 13, emulated), nothing read yet in this browser:
 //   - Real's home page: the panel folded to its head in the corner, "Realora" — no game, no request of its own // (1.81.0: the owner: "change panel name to Realora")
-//   - tapped: how to get a reading, ⚙ for the API key (no key yet), 📈 🔧; ⚙ opens the settings with the key field
+//   - tapped: Stats; ⚙ opens the settings with the key field
 //   - folded again; then a game page: the game opens on the whole screen
 //   - back on the home page: the button again, folded
-//   - a desktop (a mouse, wide), the home page: no panel at all (as before)
+//   - a desktop (a mouse, wide), the home page: the panel with Stats, as he left it
 //   - GET only to Real, nothing asked of Claude, no page error
 const puppeteer = require('puppeteer');
 const fs = require('fs');
-const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false, onStats: false }').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
+const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const now = Date.now(), FUL = { id: 13, key: 'FUL', name: 'Fulham' }, TOT = { id: 11, key: 'TOT', name: 'Tottenham' };
 const game = { id: 555, sport: 'soccer', season: 2026, status: 'inprogress', awayTeamId: 13, homeTeamId: 11, awayTeam: FUL, homeTeam: TOT, dateTime: new Date(now - 32 * 60000).toISOString(), period: 1, periodName: '1st', timeRemainingMinutes: 30, timeRemainingSeconds: 0, awayTeamScore: 0, homeTeamScore: 0, isClosed: false, gameEndDateTime: null };
 const T = (market, pick, confidence, team = 'game', counts = 'score') => ({ market, pick, confidence, team, counts, reason: 'r '.repeat(40), against: 'a' });
@@ -58,6 +58,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const R = e => { const x = e.getBoundingClientRect(); return { l: Math.round(x.left), t: Math.round(x.top), w: Math.round(x.width), h: Math.round(x.height), b: Math.round(x.bottom), r: Math.round(x.right) }; };
     return { W: innerWidth, H: innerHeight, cls: w.className, wrap: R(w), bodyOn: bd.style.display !== 'none', head: (r.querySelector('.head .icb') ? r.querySelector('.head .icb').getAttribute('aria-label') + ' ' : '') + r.querySelector('.head').textContent.replace(/\s+/g, ' ') } /* (1.81.0: a picture, its name read out) */;
   }).catch(() => null);
+  const on = () => pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, n = r.querySelector('.nvw.on b'); return n ? n.textContent : ''; }).catch(() => '');
   const tapHead = () => pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('.head b').click());
   const waitFor = async (fn, ms = 15000) => { const t = Date.now(); for (;;) { const v = await fn(); if (v || Date.now() - t > ms) return v; await sleep(300); } };
   await pg.goto('https://www.realapp.com/');
@@ -68,9 +69,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('…still there a moment later (it no longer comes and goes)', !!(await geo()));
   await tapHead(); await sleep(500);
   g = await geo(); let t = await txt();
-  check('tapped: the whole screen, how to get a reading', g && /\bph\b/.test(g.cls) && !/\bshut\b/.test(g.cls) && g.wrap.t === 0 && g.wrap.w === g.W && /Open a game on Real/.test(t), { g, t: t.slice(0, 300) });
-  check('…the API key first (none yet), and ⚙ 📈 🔧', /your Claude API key: ⚙/.test(t) && /📈/.test(t) && /🔧/.test(t), t.slice(0, 400));
-  await pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('[data-act="settings"]').click()); await sleep(500);
+  check('tapped: the whole screen, Stats (1.99.0: how to get a reading, before)', g && /\bph\b/.test(g.cls) && !/\bshut\b/.test(g.cls) && g.wrap.t === 0 && g.wrap.w === g.W && (await on()) === 'Stats', { g, on: await on() });
+  await pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('[data-act="nvSet"]').click()); await sleep(500);
   const keyField = await pg.evaluate(() => !!document.getElementById('real-predictor').shadowRoot.querySelector('input[data-set="apiKey"]'));
   check('⚙ opens the settings with the API key field', keyField);
   await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; const i = r.querySelector('input[data-set="apiKey"]'); i.value = 'sk-ant-test'; i.dispatchEvent(new Event('change', { bubbles: true })); });
@@ -81,7 +81,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await waitFor(async () => /FUL|Fulham|TOT/.test(await txt()), 20000);
   await sleep(800);
   g = await geo(); t = await txt();
-  check('a game page: the game opens on the whole screen', g && /\bph\b/.test(g.cls) && !/\bshut\b/.test(g.cls) && g.bodyOn && g.wrap.t === 0 && !/Open a game on Real/.test(t), { g, t: t.slice(0, 300) });
+  check('a game page: the game opens on the whole screen', g && /\bph\b/.test(g.cls) && !/\bshut\b/.test(g.cls) && g.bodyOn && g.wrap.t === 0 && (await on()) === 'Stats', { g, on: await on() });
   await sleep(1500);
   // back on the home page, the game left (no reading made: the stand-in Claude never answers)
   await pg.goto('https://www.realapp.com/');
@@ -91,7 +91,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pg.setViewport({ width: 1300, height: 900, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
   await sleep(2500);
   g = await geo();
-  check('a desktop (a mouse, wide): no panel on a page with no game, as before', !g, g);
+  check('a desktop (a mouse, wide), a page with no game: Stats stands there as he left it (1.99.0: no panel, before)', g && !/\bph\b/.test(g.cls) && g.bodyOn && g.wrap.b <= g.H && (await on()) === 'Stats', g);
   check('nothing asked of Claude, GET only to Real, no page error', (await pg.evaluate(() => window.__claude)) === 0 && [...methods].every(m => m === 'GET') && !errs.length, { claude: await pg.evaluate(() => window.__claude), methods: [...methods], errs });
   console.log(`errors ${JSON.stringify(errs)} · Real methods ${JSON.stringify([...methods])}`);
   console.log(`${checks} checks, ${wrong} wrong`);

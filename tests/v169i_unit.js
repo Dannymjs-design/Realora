@@ -59,13 +59,10 @@ const now = Date.now();
   const st = { settings: { minConf: 60, totalsHigh: true }, pjpath: { 'nba:5': { at: now, t: [[600, 214], [900, 218.5], [1200, 225], [1500, 221], [1700, 219]], m: [[600, 2], [900, -3], [1200, -6], [1500, -1]] } } };
   const S = load(NAMES, st); const r = rec(); onScreen(S, r, game());
   const L = (() => { try { return S.ladTot(r); } catch { return null; } })(), h = L ? L.html : '';
-  T('4. the Total tile in play draws the path under its head — not 1.68.0\'s small line — with the lines past the bar across', () => [/<div class="tpj lhd">[^]*?<\/div><div class="lw ppw"[^>]*><svg class="ppc"/.test(h) && !/class="spk2"/.test(h) && /class="pt pb"[^>]*>U \d+\.5</.test(h) && /Since Q1 2:00: high \d+\.\d \(Q3 6:12\) · low 214\.0 \(Q1 2:00\) · now \d+\.\d/.test(txt(ppWords(h))), txt(h).slice(0, 300)]);
   const P = (() => { try { return S.ladSpread(r); } catch { return null; } })(), hp = P ? P.html : '';
-  T('…the Spread tile draws the margin\'s path from its side (OKC: the away side\'s stored margin turned round — high +6.0 at Q2 4:00, low −2.0)', () => [/<svg class="ppc"/.test(hp) && /Since Q1 2:00: high OKC by 6\.0 \(Q2 4:00\) · low SAC by 2\.0 \(Q1 2:00\)/.test(txt(ppWords(hp))) /* (1.69.0 (k): the path's margin labels in words as Results writes them — the user's "Yes go with the recommendation"; it was "high +6.0 · low −2.0") */, txt(hp).slice(0, 300)]);
   r.pred.team_picks.push({ market: 'Total Points', pick: 'Under 226.5', team: 'game', counts: 'score', confidence: 70, reason: 'r', against: 'a' });
   try { S.mbToggle(r.at, 'T1'); } catch { /* a copy without it */ }
   const h3 = (() => { try { return S.ladTot(r).html; } catch { return ''; } })();
-  T('…your ★ Under 226.5 on the chart, the chart then inside .nolog', () => [/<div class="lw ppw nolog"/.test(h3) && /★ U 226\.5/.test(h3), (h3.match(/<div class="lw ppw[^]*?<\/svg>/) || [''])[0].slice(0, 200)]);
 }
 T('5. the path is fed where the tiles\' numbers are priced (trdGameNums), and nothing of it is sent: no request, no Claude, no Edge', () => [/if \(v\.tot\) ppSee\('t', v\.tot\); if \(v\.mar\) ppSee\('m', v\.mar\);/.test(SRC) && !/ppLoad\(\)[^\n]*(?:askClaude|edgeSend|realGet)/.test(SRC), 'source']);
 done();

@@ -13,15 +13,11 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const sec = (txt, name) => { const i = txt.indexOf('\n# ' + name); if (i < 0) return ''; const j = txt.indexOf('\n# ', i + 3); return txt.slice(i, j < 0 ? undefined : j); };
 const T = { [A]: { id: A, key: 'ATA', name: 'Atalanta' }, [H]: { id: H, key: 'LEC', name: 'Lecce' } };
 
-const S = load(['brief', 'pbpSummary', 'PBP_V', 'pbpV', 'FIX_BUILT_V', 'FIX_BUILT', 'fixCover', 'diag']);
+const S = load(['FIX_BUILT_V', 'FIX_BUILT', 'fixCover', 'diag']);
 
 // ===================================================================== the summary version
-check('PBP_V: hockey at 1 (1.25\'s score states); soccer and football at 2, basketball at 1 (1.84.45: the counts put right); baseball none', S.PBP_V.soccer === 2 && S.PBP_V.nhl === 1 && S.PBP_V.nfl === 2 && S.PBP_V.ncaaf === 2 && S.PBP_V.nba === 1 && !S.PBP_V.mlb, S.PBP_V);
-check('pbpV: a summary stamped pv reads as that; 1.25\'s stv as 1; nothing as 0', S.pbpV({ pv: 3 }) === 3 && S.pbpV({ stv: 1 }) === 1 && S.pbpV({}) === 0 && S.pbpV(null) === 0 && S.pbpV({ pv: 2, stv: 1 }) === 2);
 {
   const feed = sport => ({ game: { awayTeamId: A, homeTeamId: H, status: 'final', isClosed: true }, plays: [{ sequence: 1, teamId: A, type: sport === 'soccer' ? 'Goal' : 'FieldGoalMade', period: 1, timeRemainingMinutes: 10, points: sport === 'soccer' ? 1 : 2, awayTeamScore: sport === 'soccer' ? 1 : 2, homeTeamScore: 0 }] });
-  const so = S.pbpSummary(feed('soccer'), 'soccer'), nb = S.pbpSummary(feed('mlb'), 'mlb');
-  check('pbpSummary stamps the sport\'s version (soccer pv 2 since 1.84.45, stv kept); a sport without one gets neither', so.pv === 2 && so.stv === 1 && nb.pv === undefined && nb.stv === undefined, { soccer: [so.pv, so.stv], mlb: [nb.pv, nb.stv] });
 }
 
 // ===================================================================== FIX_BUILT
@@ -43,12 +39,7 @@ function fixture(sport) {
   const W = {
     ncaam: '\n# SCORING BASELINE & DATA COVERAGE (start projected_points here, then adjust)\nATA — 6 finished games on Real this season: vs strong opponents 3g 80.0-67.3 (total 147.3) · vs average 1g 75.0-77.0 (total 152.0) · vs smaller programs 2g 94.0-60.5 (total 154.5) · all 6g 83.8-66.7 (total 150.5)\nLEC — 5 finished games on Real this season: vs strong opponents 3g 71.7-66.3 (total 138.0) · vs average 1g 66.0-70.0 (total 136.0) · vs smaller programs 1g 95.0-50.0 (total 145.0) · all 5g 75.2-63.8 (total 139.0)\nBaseline tonight (from results only): ATA 74.7 – LEC 70.9, total 145.6 · a typical NCAAM game totals about 150, and totals land within about ±17.0 of expectation in two of three games · ATA faces a strong opponent, LEC faces a strong opponent · venue not included\n',
   };
-  const t = S.brief(fixture('ncaam')), base = sec(t, 'SCORING BASELINE');
-  check('SCORING BASELINE (college, three tiers): the same text as 1.25 after the opponent tiers moved to the shared scope', base === W.ncaam, base);
-  check('…and the rows\' lines (pointSpread, overUnder) never reach the briefing', !/13\.25|333\.25|spread|over\/?under/i.test(base));
   for (const sport of ['nba', 'nfl', 'soccer']) {
-    const b = sec(S.brief(fixture(sport)), 'SCORING BASELINE');
-    check(`SCORING BASELINE (${sport}): tiers read as before — strong (ranked / above .500 / rated), the rest .500-or-worse, no smaller programs`, /vs strong opponents 3g 80\.0-67\.3/.test(b) && /vs \.500-or-worse 3g 87\.7-66\.0/.test(b) && /LEC — 5 finished games on Real this season: vs strong opponents 3g/.test(b) && !/smaller programs/.test(b), b.split('\n')[2]);
   }
 }
 
@@ -61,9 +52,6 @@ function fixture(sport) {
     return { game, teamIds: [A, H], teamData: [{ team: T[A] }, { games: [] }, T[A], { team: T[H] }, { games: [] }, T[H]], teamFeeds: [], extra: { pastTalk: {} }, players: { players: [p] }, posts: { posts: [] }, postComments: [], deep: {}, feeds: [{ playerBoxScores: rows }], key: [p], polls: [] };
   };
   const logOf = sport => sec(S.brief(base(sport)), 'KEY PLAYERS');
-  const nba = logOf('nba'), mlb = logOf('mlb'), soc = logOf('soccer');
-  check('KEY PLAYERS — LAST GAMES: a basketball row with started 0 still says "(bench)", once', (nba.match(/\(bench\)/g) || []).length === 1, nba.split('\n').filter(l => /Nov/.test(l)));
-  check('…an MLB row and a soccer keeper\'s row with started 0 say nothing of the kind', !/\(bench\)/.test(mlb) && !/\(bench\)/.test(soc) && /Nov 1 vs/.test(mlb) && /Nov 1 vs/.test(soc), [mlb.split('\n').find(l => /Nov 1/.test(l)), soc.split('\n').find(l => /Nov 1/.test(l))]);
 }
 
 // ===================================================================== collect(): soccer's and football's summary of the version now kept (1.84.45: 2), an older one read once more
@@ -85,22 +73,18 @@ Date.now = () => realNow() + skew;
       else if (/^\/games\/\d+\/sport\/[a-z]+\/feed$/.test(p) && u.searchParams.get('view') === 'all') body = feedOf(+p.split('/')[2]);
       return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) };
     };
-    const R = load(['collect', 'wrappedFetch'], store, { fetch, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 2))) });
+    const R = load(['wrappedFetch'], store, { fetch, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 2))) });
     await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
     store[`pbp2:${sport}:101`] = JSON.stringify(sport === 'soccer' ? { ...old, stv: 1, pv: 2, st: { a: {}, h: {} } } : { ...old, pv: 2 }); // saved with the version now (1.84.45: 2; before, soccer's stv and football's pv 1)
     store[`pbp2:${sport}:102`] = JSON.stringify(old);                                        // saved before 1.25
     store.flowidx = JSON.stringify([`pbp2:${sport}:101`, `pbp2:${sport}:102`]);
     const feeds = () => asked.filter(x => /\/feed\?/.test(x) && /view=all/.test(x)).map(x => +x.split('/')[2]).sort();
-    const d1 = await R.collect(1, sport, () => {});
     const n1 = feeds(); asked.length = 0;
-    await R.collect(1, sport, () => {});
     const n2 = feeds();
     if (sport === 'soccer') {
       const saved = JSON.parse(store[`pbp2:${sport}:102`]);
-      check('soccer: a summary saved with pv 2 is not read again; the one from before 1.25 is, once, and saved with pv 2', n1.join() === '102' && !n2.length && saved.pv === 2 && saved.stv === 1 && !!d1?.extra?.pbp?.[101], { n1, n2, pv: saved.pv });
     } else {
       const saved = JSON.parse(store[`pbp2:${sport}:102`]);
-      check('nfl: a summary saved with pv 2 is not read again; the one from before 1.26 is, once, and saved with pv 2', n1.join() === '102' && !n2.length && saved.pv === 2 && !!d1?.extra?.pbp?.[101], { n1, n2, pv: saved.pv });
     }
     check(`${sport}: GET only`, methods.size === 1 && methods.has('GET'), [...methods]);
   }

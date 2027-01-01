@@ -3,7 +3,7 @@
 // "N checks, 0 wrong" and "errors []").
 // The real script in headless Chromium against a stand-in Real whose game changes at known instants (a basket, a rebound, an assist every 7 s):
 //  1. Real's store and Real's socket (its GameStatsUpdated, with decoy frames — an open packet, a connect packet, an account's
-//     SocketInitialData, another event, a ping): a box change reaches the panel's prop card within 1.5 s, with no read of the panel's for it,
+//     SocketInitialData, another event, a ping): a box change reaches his Saved list within 1.5 s, with no read of the panel's for it,
 //     and Real's own handler gets every frame;
 //  2. nothing heard (no store pushes, no socket): the panel's reads alone — a box change within 6 s, the score within 7 s;
 //  2b. (1.96.0) no box socket until Real's own page is told a stats tab is about to open (a stand-in of React's tree with its GameTabs): the panel does, once, and
@@ -14,7 +14,7 @@ const fs = require('fs'), http = require('http'), crypto = require('crypto');
 const puppeteer = require('puppeteer');
 let WORLD = 'w1';
 const RAW = fs.readFileSync(process.env.RP_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
-const script = RAW.replace('saver: true }', 'saver: false, onStats: false }').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
+const script = RAW.replace('saver: true }', 'saver: false }').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ID = 77, A = 1, H = 2, T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' } };
 const t0 = Date.now();
@@ -28,12 +28,9 @@ const boxNow = () => ({ playerBoxScores: rowsNow(), gameBoxScore: { periods: [{ 
 const REFRESH = 0;
 let served = boxNow(), servedAt = Date.now(); // (r10 / r30: Real's box as of its last refresh)
 const statsBody = () => { if (!REFRESH) return boxNow(); if (Date.now() - servedAt >= REFRESH) { served = boxNow(); servedAt = Date.now(); } return served; };
-// ---- the panel's saved reading (a live one: props on Siakam's points, rebounds, assists) ----
-const prop = (market, line, projection) => ({ player: 'Pascal Siakam', market, line, pick: 'over', projection, confidence: 64, range_low: projection - 8, range_high: projection + 8, reason: 'r', at0: 0 });
-const rec = { at: t0 - 60000, ver: '1.70.10', start: game().dateTime, kind: 'live', label: 'IND @ CLE', sport: 'nba', names: { a: ['IND', 'Indiana', 'Pacers'], h: ['CLE', 'Cleveland', 'Cavaliers'] }, bar: 60, frac: 0.74, fracRaw: 0.74, live: { away: 26, home: 33, period: '2nd', pnum: 2 },
-  pred: { summary: 's', winner: { team: 'Cavaliers', win_probability: 72 }, projected_points: { away: 104, home: 118 }, team_picks: [{ market: 'Total Points', pick: 'Over 220.5', confidence: 62, team: 'game', counts: 'score', reason: 'r', against: 'a' }],
-    player_props: [prop('Points', '70.5', 60), prop('Rebounds', '30.5', 22), prop('Assists', '30.5', 20)] } };
-const store0 = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: false, dailyBudget: 30, open: true, pinned: true, minConf: 60, liveBoard: false, learn: false }, 'pred:nba:77:live': rec };
+// ---- his saved lines (1.99.0: what the numbers are read for): the same man's points, rebounds and assists, no key in this browser ----
+const SV = (key, name, ln) => ({ k: 'p', sp: 'nba', id: '9001', n: 'Pascal Siakam', key: 'IND', tid: '1', w: 'x', at: t0 - 9e6, fs: t0 - 9e6, sd: 'o', ln, kd: 'n', sw: `Over ${ln}`, rw: `Over ${ln}`, tw: name, q: { stat: key, line: ln, side: 'o', part: 'full' }, gm: { id: '77', t: t0 - 50 * 60000, I: ['1', '2'] } });
+const store0 = { settings: { apiKey: '', dailyBudget: 30, open: true, pinned: true, minConf: 60, learn: false, preload: false, insights: false }, sxSaved: [SV('pts', 'PTS', 70.5), SV('reb', 'REB', 31.5), SV('ast', 'AST', 30.5)] };
 // ---- Real's socket: a loopback WebSocket server (Real's own is web.realsports.io; the tap never looks at the address) ----
 const socks = new Set();
 const wsSrv = http.createServer((q, r) => { r.writeHead(404); r.end(); });
@@ -67,8 +64,8 @@ const probe = `(() => { window.__want = []; window.__seen = []; window.__lt = []
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.__hid }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (window.__hid ? 'hidden' : 'visible') });
   const look = () => { const sr = document.getElementById('real-predictor')?.shadowRoot; if (!sr) return; const now = Date.now();
     for (let i = window.__want.length - 1; i >= 0; i--) { const w = window.__want[i]; let ok = false;
-      if (/score$/.test(w.k)) { const t = [sr.querySelector('.hsc'), sr.querySelector('.live .sc')].filter(Boolean).map(x => x.textContent).join(' '); ok = new RegExp('\\\\b' + w.a + '\\\\D{1,4}' + w.h + '\\\\b').test(t); }
-      else { for (const r of sr.querySelectorAll('.body .row')) { const tx = r.textContent; if (!/Siakam/.test(tx) || !new RegExp(w.m).test(tx)) continue; const lt = r.querySelector('.lt'); if (lt && +lt.dataset.h === w.v) ok = true; } }
+      if (/score$/.test(w.k)) { const t = [...sr.querySelectorAll('.gp .gps em')].map(x => x.textContent).join('-'); ok = t === w.a + '-' + w.h; }
+      else { for (const r of sr.querySelectorAll('.body .svr')) { const tx = r.textContent.replace(/\\s+/g, ' '); if (tx.includes(w.m) && new RegExp('has ' + w.v + '(?!\\\\d)').test(tx)) ok = true; } }
       if (ok) { window.__seen.push({ k: w.k, ms: now - w.t }); window.__want.splice(i, 1); } } };
   const start = () => { const sr = document.getElementById('real-predictor')?.shadowRoot; if (!sr) return setTimeout(start, 300); new MutationObserver(look).observe(sr, { subtree: true, childList: true, characterData: true, attributes: true }); };
   start(); setInterval(look, 250); })();`;
@@ -83,7 +80,7 @@ const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length
   await new Promise(r => wsSrv.listen(0, '127.0.0.1', r)); const PORT = wsSrv.address().port;
   const b = await puppeteer.launch({ args: ['--no-sandbox', '--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessSendPreflights,BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessRespectPreflightResults'] });
   const errs = [], nonGet = [];
-  const run = async (world, secs) => {
+  const run = async (world, secs, main = false) => { // (main: the first page, the game of Real's page picked on it; else his Saved list)
     WORLD = world; const own = world === 'w2', push = world === 'w1' || own, port = push ? PORT : 0, reqs = [];
     const pg = await b.newPage(); await pg.setViewport({ width: 1400, height: 1100 });
     pg.on('pageerror', e => errs.push(String(e))); pg.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
@@ -95,13 +92,13 @@ const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length
         if (r.method() !== 'GET') nonGet.push(r.method());
         const path = u.split('?')[0]; if (!/\/livefeed\/|\/feed$/.test(path)) reqs.push({ at: Date.now(), p: path.replace(/^https:\/\/web\.realapp\.com/, '').replace(/\d+/g, '#') });
         let body = {};
-        if (/\/games\/77\/sport\/nba\/light$/.test(path)) body = { game: game() }; else if (/\/feed$/.test(path)) body = { game: game(), plays: [] }; else if (/\/games\/77\/sport\/nba\/stats$/.test(path)) body = statsBody();
+        if (/\/games\/77\/sport\/nba\/light$/.test(path)) body = { game: game() }; else if (/\/feed$/.test(path)) body = { game: game(), plays: [] }; else if (/\/games\/77\/sport\/nba\/stats$/.test(path)) body = statsBody(); else if (/\/home\/nba\/day\/next$/.test(path)) { const d = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); body = { day: d, content: { games: /day=([\d-]+)/.exec(u)[1] === d ? [game()] : [] } }; } /* (the night's list, as the main screen asks for it) */
         return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
       return r.continue(); });
     await pg.evaluateOnNewDocument(`window.__sent = []; (() => { const f0 = window.fetch; window.fetch = function (u, i) { try { const x = String(typeof u === 'string' ? u : u && u.url); if (/^https:\\/\\/web\\.realapp\\.com\\/games\\//.test(x) && !/\\/feed(\\?|$)/.test(x)) window.__sent.push(performance.now()); } catch (e) {} return f0.apply(this, arguments); }; })();`);
     await pg.evaluateOnNewDocument(stand + '\n' + script); await pg.evaluateOnNewDocument(probe);
     await pg.goto('https://www.realapp.com/IndCleGame' + world);
-    await sleep(6000); await pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('[data-tab="props"]')?.click()); await sleep(2000);
+    await sleep(6000); if (!main) await pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('.nvw[data-nv="saved"]')?.click()); await sleep(2000); if (process.env.SEE) console.log(await pg.evaluate(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.body .svr')].map(r => r.textContent.replace(/\s+/g, ' ')).join('\n') || document.getElementById('real-predictor').shadowRoot.querySelector('.body').innerText.slice(0, 900)));
     const clockT = setInterval(() => { S.left = Math.max(1, S.left - 1); if (push) pg.evaluate(o => window.__push && window.__push(o), { timeRemainingMinutes: Math.floor(S.left / 60), timeRemainingSeconds: S.left % 60 }).catch(() => {}); }, 1000);
     const cyc = ['pts', 'reb', 'ast']; let n = 0; const end = Date.now() + secs * 1000;
     while (Date.now() < end) {
@@ -109,8 +106,8 @@ const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length
       const k = cyc[n++ % 3]; if (k === 'pts') { S.a += 2; S.pts += 2; } else S[k] += 1;
       const t = Date.now();
       if (push) { await pg.evaluate(o => window.__push(o), { awayTeamScore: S.a, homeTeamScore: S.h }).catch(() => {}); wsSend(`42["GameStatsUpdated",${JSON.stringify({ playerBoxScores: [rowsNow()[0]], playerBoxScorePriority: [501, 502], gameBoxScore: boxNow().gameBoxScore })}]`); wsSend('42["GameUpdated",{"plays":[]}]'); wsSend('2'); }
-      await pg.evaluate((o, t1) => window.__want.push({ ...o, t: t1 }), { k: `open:${k}`, m: { pts: 'Points', reb: 'Rebounds', ast: 'Assists' }[k], v: S[k] }, t);
-      if (k === 'pts') await pg.evaluate((o, t1) => window.__want.push({ ...o, t: t1 }), { k: 'open:score', a: S.a, h: S.h }, t);
+      if (!main) await pg.evaluate((o, t1) => window.__want.push({ ...o, t: t1 }), { k: `open:${k}`, m: { pts: 'Over 70.5', reb: 'Over 31.5', ast: 'Over 30.5' }[k], v: S[k] }, t);
+      if (k === 'pts' && main) await pg.evaluate((o, t1) => window.__want.push({ ...o, t: t1 }), { k: 'open:score', a: S.a, h: S.h }, t);
     }
     await sleep(8000);
     // hidden: nothing read
@@ -122,13 +119,13 @@ const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length
     return { seen: pr.seen, miss: pr.miss, realGot: pr.realGot, told: pr.told, gs: pr.gs, minGap: gaps.length ? Math.min(...gaps) : null, hidden: h2 - h1, hidden0: h1 - h0, stats: reqs.filter(r => /stats$/.test(r.p)).length };
   };
   const w1 = await run('w1', 64), box1 = w1.seen.filter(x => !/score/.test(x.k)).map(x => x.ms);
-  check('1. Real\'s socket: each box change on the prop cards within 1.5 s, none missed (1.70.10: the next 12 s box read)', box1.length >= 6 && !w1.miss.some(k => !/score/.test(k)) && Math.max(...box1) <= 1500, { n: box1.length, median: q(box1, 0.5), worst: Math.max(...box1), missed: w1.miss });
+  check('1. Real\'s socket: each box change in his Saved list within 1.5 s, none missed', box1.length >= 6 && !w1.miss.some(k => !/score/.test(k)) && Math.max(...box1) <= 1500, { n: box1.length, median: q(box1, 0.5), worst: Math.max(...box1), missed: w1.miss });
   check('…Real\'s own handler got every frame the socket sent (the tap only listens)', w1.realGot >= 3 + 3 * Math.floor(box1.length), w1.realGot);
   const w2 = await run('w2', 40), box2 = w2.seen.filter(x => !/score/.test(x.k)).map(x => x.ms);
-  check('2b. (1.96.0) Real\'s page told once that its Game tab is about to open, by the panel alone: its box socket opens, and each box change is on the cards within 1.5 s, none missed', JSON.stringify(w2.told) === '["Stats"]' && w2.gs > 3 && box2.length >= 4 && !w2.miss.some(k => !/score/.test(k)) && Math.max(...box2) <= 1500, { told: w2.told, frames: w2.gs, n: box2.length, median: q(box2, 0.5), worst: Math.max(...box2), missed: w2.miss });
-  const w3 = await run('w3', 64), box3 = w3.seen.filter(x => !/score/.test(x.k)).map(x => x.ms), sc3 = w3.seen.filter(x => /score/.test(x.k)).map(x => x.ms);
+  check('2b. (1.96.0) Real\'s page told once that its Game tab is about to open, by the panel alone: its box socket opens, and each box change is in his Saved list within 1.5 s, none missed', JSON.stringify(w2.told) === '["Stats"]' && w2.gs > 3 && box2.length >= 4 && !w2.miss.some(k => !/score/.test(k)) && Math.max(...box2) <= 1500, { told: w2.told, frames: w2.gs, n: box2.length, median: q(box2, 0.5), worst: Math.max(...box2), missed: w2.miss });
+  const w3 = await run('w3', 64), box3 = w3.seen.filter(x => !/score/.test(x.k)).map(x => x.ms), w4 = await run('w3', 50, true), sc3 = w4.seen.map(x => x.ms);
   check('2. nothing heard: the panel\'s own reads — each box change within 6 s (the poll at 4 s; 1.70.10: 12 s), none missed', box3.length >= 6 && !w3.miss.some(k => !/score/.test(k)) && Math.max(...box3) <= 6000, { n: box3.length, median: q(box3, 0.5), worst: Math.max(...box3), missed: w3.miss });
-  check('…the score with no store pushes within 7.5 s (the clock read every 5 s while the store gives nothing; 1.70.10: 9 s)', sc3.length >= 2 && Math.max(...sc3) <= 7500, sc3);
+  check('…the score on the game\'s own page, with no store pushes, within 7.5 s, none missed', sc3.length >= 2 && !w4.miss.length && Math.max(...sc3) <= 7500, [sc3, w4.miss]);
   check('3. a hidden tab reads nothing (after the reads under way land)', w1.hidden === 0 && w2.hidden === 0 && w3.hidden === 0, { w1: w1.hidden, w2: w2.hidden, w3: w3.hidden });
   check('…two of the panel\'s reads never closer than 120 ms (the pool counts whole milliseconds by Date.now — the page\'s performance.now at the fetch can read 119.x on either build)', w1.minGap >= 118 && w3.minGap >= 118, { w1: w1.minGap, w3: w3.minGap });
   check('…every read of Real\'s a GET', nonGet.length === 0, nonGet);

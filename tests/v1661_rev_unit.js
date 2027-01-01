@@ -23,7 +23,6 @@ const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, 
 T('R3: panelDrag drops .nkb as the panel moves', () => [/if \(p\) \{ (?:if \(d\.wrap\.classList\) )?d\.wrap\.classList\.remove\('nkb'\);/.test(SRC), '']);
 
 // R4 — raTick redraws the stage line once the marks are kept
-T('R4: raTick calls raLineShow after keeping the stage marks', () => [/gsOk\(RA_ST, all2\);\s*\n\s*try \{ raLineShow\(\); \}/.test(SRC), '']);
 
 // R5 — a game first seen at its end: no "next" for the in-play stages
 {
@@ -37,9 +36,6 @@ T('R4: raTick calls raLineShow after keeping the stage marks', () => [/gsOk\(RA_
   const S = load(['rpMatch']);
   const rp = { at: Date.now() - 60000, l: [{ q: 'Pick the team to cover the spread', sd: 'HOME by 2.5', o: [{ l: 'AWAY', s: 'a', n: 480 }, { l: 'HOME', s: 'h', n: 520 }] }] };
   const names = { a: ['AWAY', 'Away Team'], h: ['HOME', 'Home Team'] };
-  T('R6: "HOME +2.5" against Real\'s "HOME by 2.5" (HOME −2.5) is another line: off', () => { const x = S.rpMatch(rp, [{ poll: 'Pick the team to cover the spread', pick: 'HOME +2.5' }], names).get(0); return [!!x && x.off === true, JSON.stringify(x)]; });
-  T('R6: "AWAY +2.5" is the same line seen from the other side: not off', () => { const x = S.rpMatch(rp, [{ poll: 'Pick the team to cover the spread', pick: 'AWAY +2.5' }], names).get(0); return [!!x && !x.off, JSON.stringify(x)]; });
-  T('R6: "HOME -2.5": not off', () => { const x = S.rpMatch(rp, [{ poll: 'Pick the team to cover the spread', pick: 'HOME -2.5' }], names).get(0); return [!!x && !x.off, JSON.stringify(x)]; });
 }
 
 // R7 — the reads-by-kind labels

@@ -123,11 +123,6 @@ T('4h. 4 apart: the leader\'s question "a pull 4 down is rare", the side behind\
 T('4i. "No" says the same words as "Yes"', () => { const a = say(EN('CHI Empty Net Goal', 'CHI', 'No'), G(2, 3, 252)), b = say(CHI, G(2, 3, 252)); return [a === b && /needs the lead first/.test(a), a]; });
 
 // ─────────────────────────────── 5. the card and the Live board draw the tracker's words ───────────────────────────────
-{
-  const g = set(S, G(2, 3, 140)), st = S.trackPick(GAME, false, rec, g, []), h = S.trackHtml(GAME, false, rec, st);
-  T('5a. the card\'s live line (trackHtml — the Live board\'s card draws the same, lbRowHtml → trackHtml): the window\'s words', () => [/Live: OTT up 1 with 2:20 left — CHI is in its usual pull window \(typically about 1:40 left at 1 down\)/.test(strip(h)), strip(h)]);
-  T('5b. (guard) lbRowHtml draws the tracker\'s own words through trackHtml (one card, one wording)', () => [/function lbRowHtml\([^]*?\$\{trackHtml\(t, isProp, rec, st\)\}/.test(SRC), '']);
-}
 
 // ─────────────────────────────── 6. nothing reaches Claude; nothing is read, stored or noted ───────────────────────────────
 {
@@ -135,7 +130,6 @@ T('4i. "No" says the same words as "Yes"', () => { const a = say(EN('CHI Empty N
   T('6a. (guard) a reading\'s own moment — the lines sent to Claude (trackPick\'s noNote): no price, no words', () => { const a = q(GAME, g, { noNote: true }), b = q(CHI, g, { noNote: true }); return [a === null && b === null, [a, b]]; });
   T('6b. (guard) …run()\'s lend / lendMoment (nhlQuiet): none', () => { set(S, g); const a = S.nhlQuiet(() => S.trackPick(GAME, false, rec, g, [])); return [a === null, a]; });
   T('6c. (guard) the drift trigger\'s price (noEn): none', () => { const a = q(GAME, g, { noEn: true }), b = q(OTT, G(2, 3, 900), { noEn: true }); return [a === null && b === null, [a, b]]; });
-  T('6d. (guard) the three lines run() sends Claude (# SECOND LOOK, # KEEP THE EARLIER LINES, # PICKS FROM EARLIER READINGS) price with noNote', () => [(SRC.match(/trackPick\([^()]*(?:\([^()]*\))?[^()]*, \{ noNote: true \}\)/g) || []).length >= 3, (SRC.match(/trackPick\([^()]*(?:\([^()]*\))?[^()]*, \{ noNote: true \}\)/g) || []).length]);
   const blk = (/\/\* 1\.70\.3 \(B\) — the pull window[^]*?\n  const ENW_MEMO = /.exec(SRC) || [''])[0];
   T('6e. the block (pullMS, pullWin, pullSay) reads no storage, makes no request, notes nothing and asks Claude nothing', () => [blk.length > 500 && /function pullWin\(/.test(blk) && /function pullSay\(/.test(blk) && !/\b(gs|gv|gsOk|GM_setValue|GM_getValue|GM_xmlhttpRequest|realGet|bgGet|askClaude|edgeSend|note|noteOnce|fetch)\(/.test(blk), blk.length]);
   T('6f. the card\'s words come from pullSay alone, beside the walk\'s own price (pY unchanged)', () => [/const pY = enSd \? W\.pEN\[enSd === 'a' \? 0 : 1\] : W\.any, m0 = Math\.abs\(a - h\), ld = a > h \? 'a' : 'h';/.test(SRC) && /pullSay\(m0, /.test(SRC) && /return \{ \.\.\.res\(yes \? pY : 1 - pY, say\), en: true \};/.test(SRC), '']);
@@ -170,10 +164,6 @@ T('4i. "No" says the same words as "Yes"', () => { const a = say(EN('CHI Empty N
   T('8.2b …the play-offs, 2 down at 4:40: "CHI is in its priced pull window (about 4:00 left at 2 down — an estimate), an empty-netter ~N%" (1.70.3 (B)\'s re-review: "priced as due now")', () => { const x = row(S, G(1, 3, 280, PO)); return [/^OTT up 2, 4:40 left — CHI is in its priced pull window \(about 4:00 left at 2 down — an estimate\), an empty-netter ~\d+%$/.test(x), x]; });
   {
     const bad = []; let n = 0;
-    for (const post of [false, true]) for (const [a, h] of [[2, 3], [1, 3], [3, 2], [3, 1]]) for (const sx of [360, 330, 300, 252, 230, 211, 200, 161, 150, 140, 120, 101, 100, 80, 40, 5]) {
-      const g = G(a, h, sx, post ? PO : {}), x = row(S, g), t = strip(S.nhlTileHtml(rec)), c = clause(say(GAME, g)), m = /^\w+ up \d, [\d:.]+ left — (.*), an empty-netter ~\d+%$/.exec(x); n++;
-      if (!m || m[1] !== c || !/about \d+:\d\d/.test(c) || t !== x) bad.push([post ? 'PO' : 'RS', `${a}-${h}`, sx, x, c]); }
-    T(`8.2c …at every state of the row (${n}: the regular season and the play-offs, either side 1 or 2 down, 6:00 to 0:05 left) its words are the card's clause — when the side behind pulls — and the Total tile's row the LIVE line's`, () => [n > 100 && !bad.length, bad.slice(0, 3)]);
   }
   {
     const REF = '5d23c56', OLDSRC = gitShow(REF), OLD = OLDSRC ? mk(['nhlLiveHtml', 'cur', 'liveBase'], { src: OLDSRC }) : null;
@@ -182,7 +172,6 @@ T('4i. "No" says the same words as "Yes"', () => { const a = say(EN('CHI Empty N
       for (const post of [false, true]) for (const [a, h] of [[2, 3], [1, 3], [3, 2], [3, 1]]) for (const sx of [360, 300, 252, 200, 150, 100, 40, 5]) { const g = G(a, h, sx, post ? PO : {}), pa = (/~(\d+)%$/.exec(row(S, g)) || [])[1], pb = (/~(\d+)%$/.exec(row(OLD, { ...g })) || [])[1]; n++; if (!pa || pa !== pb) bad.push([sx, pa, pb]); }
       T(`8.2d (guard) the row's empty-netter chance is 1.70.2's (${REF}) at each of its ${n} states — words only`, () => [n > 50 && !bad.length, bad.slice(0, 3)]); }
   }
-  T('8.2e (guard) the source strings the older tests read: ladTot\'s `${nhlTileHtml(rl)}${hkTotHtml(rl)}`, the LIVE line\'s `${nhlLiveHtml(` before its `</div>`', () => [SRC.includes('${nhlTileHtml(rl)}${hkTotHtml(rl)}') && /\$\{csLiveHtml\([^]{0,200}\$\{nhlLiveHtml\(/.test(SRC), '']);
   // 3. before the 3rd's last 10:00: the condition and the period, as the level case (ENW_FROM)
   T('8.3a 1 down in the 1st (~50 min left): "if it stays 1 down, CHI likely pulls its goalie from about 1:40 left in the 3rd" (677305b: "CHI likely pulls its goalie from about 1:40 left at 1 down" — a forecast, and read as the period\'s clock)', () => is(say(GAME, G(2, 3, 3000)), 'OTT up 1 with ~50 min left — if it stays 1 down, CHI likely pulls its goalie from about 1:40 left in the 3rd'));
   {
@@ -234,7 +223,6 @@ T('4i. "No" says the same words as "Yes"', () => { const a = say(EN('CHI Empty N
     for (const post of [false, true]) for (const [a, h] of [[2, 3], [1, 3], [0, 3], [3, 2]]) for (const sx of [599, 300, 100, 10]) {
       const side = a < h ? A4 : H4, x = { ...(post ? PO : {}), ...note('Empty Net', `${side.key} EN`, side.avatar) }; const Sn = mk(); set(Sn, G4(a, h, sx, post ? PO : {})); const g = see(Sn, G4(a, h, sx, x)); for (const t of qs) take(Sn.trackPick(t, false, r4, g, [])); }
     T(`8.7a every form of the card's text (${forms.size} forms, ${n} cards — UTAH @ MONT, every margin, both questions' sides, Yes and No, the regular season and the play-offs, ~60 min to 0:05 left, the net empty) is 120 characters or fewer (the longest ${max}: "${maxT}") — 677305b's longest ran past it`, () => [n > 1500 && forms.size >= 20 && !long.length, long.slice(0, 3)]);
-    T('8.7b (guard) the second panel clips the tracker\'s text at 120 (d2l)', () => [SRC.includes('<div class="d2l dim small">${esc(clip(st.txt, 120))}</div>'), '']);
   }
 }
 

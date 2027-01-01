@@ -28,7 +28,7 @@ function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON 
   // // (opts.file: another copy of the script — e.g. an older version, to compare a reading's text before and after a change; 1.28 opts.src: its text, e.g. from git show)
   const start = src.indexOf('(function () {'), end = src.lastIndexOf('})();');
   if (start < 0 || end < 0) throw new Error('the script is not shaped the way this loader expects');
-  const code = `${opts.box ? 'with (__box) ' : ''}return ${src.slice(start, end)}\n  return { ${names.map(n => (n.startsWith('~') ? `get ${n.slice(1)}() { return ${n.slice(1)}; }` : n)).join(', ')} };\n})();`; // ('~name': read live — a let the script changes later)
+  const code = `${opts.box ? 'with (__box) ' : ''}return ${src.slice(start, end)}\n  return { ${(process.env.RP_LENIENT ? names.filter(n => { const q = n.replace(/^~/, ''), k = !/^[\w$]+$/.test(q) || hasName(src)(q) || new RegExp(`(?:^|[\\s,;{(])${q.replace(/\$/g, '\\$')} ?=(?![=>])`).test(src); if (!k) GONE.add(n.replace(/^~/, '')); return k; }) : names).map(n => (n.startsWith('~') ? `get ${n.slice(1)}() { return ${n.slice(1)}; }` : n)).join(', ')} };\n})();`; // ('~name': read live — a let the script changes later)
   const nope = what => () => { throw new Error(`${what} was called in a unit test`); };
   const doc0 = { hidden: false, addEventListener() {}, createElement: () => ({ attachShadow: () => ({ querySelector: () => null, addEventListener() {} }), remove() {} }), documentElement: { contains: () => false, appendChild() {} }, body: null };
   const doc = opts.doc ? Object.assign(opts.doc, Object.fromEntries(Object.entries(doc0).filter(([k]) => !(k in opts.doc)))) : doc0; // opts.doc: e.g. { title } for a game page's title — the same object, so a test can change it later (hidden…)
@@ -61,13 +61,14 @@ function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON 
 const NAMED = new Map();
 const hasName = src => { let S = NAMED.get(src); if (!S) { S = new Set(); for (const m of src.matchAll(/(?:const|let|var|function\*?)\s+([\w$]+)|[,;] ([\w$]+) = /g)) S.add(m[1] || m[2]); NAMED.set(src, S); } return n => S.has(n); };
 
+const GONE = new Set(); if (process.env.RP_LENIENT) process.on('exit', () => { if (GONE.size) console.log(`GONE ${[...GONE].join(' ')}`); }); // (RP_LENIENT=1: a name the script no longer has is left out and listed)
 let checks = 0, wrong = 0, finished = false;
 /* (1.28 final) A test that stops partway — an awaited step that never settles (a stand-in timer that never fires) lets Node exit 0 with the
  * rest of its checks never run, and run_all.js would call it passed. Checks made but done() never reached is a failure. */
 process.on('exit', () => { if (checks && !finished) { console.log(`WRONG the test stopped after ${checks} checks without reaching its end (done() never ran — something awaited never settled)`); process.exitCode = 1; } });
 /** One line per check: "ok" or "WRONG", what it is, and what came out. */
 function check(what, ok, got) {
-  checks++; if (!ok) wrong++;
+  checks++; if (!ok) wrong++; if (!ok && process.env.RP_LENIENT) console.log(`@@ ${new Error().stack.split('\n').slice(2).map(l => (/([\w.-]+\.js):(\d+):(\d+)\)?$/.exec(l) || []).slice(1).join(':')).filter(Boolean).join(' ')}`);
   console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${got !== undefined ? ` → ${typeof got === 'string' ? got : JSON.stringify(got)}` : ''}`);
 }
 /** Prints the tally and makes the process fail when anything was wrong. */

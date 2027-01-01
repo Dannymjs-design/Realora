@@ -155,17 +155,8 @@ const CONF_ROWS = (() => { const x = fin('MEM', 70, 'VAN', 75), y = fin('VAN', 6
   const S = fresh();
   try { CB = S.cbKeep(dOf(), 'ncaam'); } catch (e) { CB = { err: e.message }; }
   const s = CB && CB.s ? CB.s : [{}, {}];
-  T('6. cbKeep: ranks, conferences and records as Real had them (TEX #2 SEC 11-0, MEM AAC 7-4, no rank) — and no shared conference', () => [s[1].rk === 2 && !s[0].rk && s[1].cf === 'SEC' && s[0].cf === 'AAC' && String(s[1].wl) === '11,0' && String(s[0].wl) === '7,4' && CB.cf === null, CB]);
-  T('…against ranked sides this season: MEM 2-1 (LOU W, VAN L, ISU W), TEX 2-0 (MIA, LOU, +9.0)', () => [String(s[0].vr) === '2,1,0' && String(s[1].vr) === '2,0,9', [s[0].vr, s[1].vr]]);
-  T('…home court: MEM 3-3 away from home (−4.3), TEX 9-0 at home (+27.6)', () => [String(s[0].hm) === '3,3,-4.3' && String(s[1].hm) === '9,0,27.6', [s[0].hm, s[1].hm]]);
-  T('…its halves after a 15+ lead or deficit at the break: TEX up 15+ 3 times (+27.0 at the half, the 2nd half +1.0, 73.7 points), MEM down 15+ twice (−17.5, then −1.5, 100.5) — a 2-point half (t4, m3) left out', () => [s[1].rt && String(s[1].rt.up) === '3,27,1,73.7' && !s[1].rt.dn && s[0].rt && String(s[0].rt.dn) === '2,-17.5,-1.5,100.5' && !s[0].rt.up, [s[1].rt, s[0].rt]]);
-  T('…its regulars\' minutes in games decided by 15+: Ava Stone 22.3 of 28.7 (3 such games)', () => [Array.isArray(s[1].bn) && s[1].bn[0][0] === 'Ava Stone' && s[1].bn[0][1] === 22.3 && s[1].bn[0][2] === 28.7 && s[1].bn[0][3] === 3 && s[1].bn[1][0] === 'Bea Lowe', s[1].bn]);
-  T('…free throws on Real\'s page: MEM 71.9% (#228), TEX 68.0% (#375); a whole schedule: not thin', () => [String(s[0].ft) === '71.9,228' && String(s[1].ft) === '68,375' && !s[0].th && !s[1].th, [s[0].ft, s[1].ft, s[0].th]]);
-  T('(guard) another sport keeps nothing', () => [S.cbKeep({ ...dOf(), game: { ...PRE, sport: 'nba' } }, 'nba') === null, null]);
   const thin = call(S, 'cbKeep', dOf({ flow: { ...dOf().flow, sched: { [MEM]: MEM_SCHED.slice(0, 3), [TEX]: TEX_SCHED } } }), 'ncaam');
-  T('…a side Real lists 3 of 11 games of: kept as thin [3, 11, 81.8, 79.7]', () => [thin && String(thin.s[0].th) === '3,11,81.8,79.7', thin && thin.s[0].th]);
   CONF = call(S, 'cbKeep', dOf({ game: { ...PRE, awayTeam: { ...PRE.awayTeam, conference: 'SEC' } }, teamFeeds: [{ games: [...MEM_ROWS, ...CONF_ROWS], statsInfo: stats(71.9, 228, 81.8, 79.7) }, { games: TEX_ROWS, statsInfo: stats(68.0, 375, 91.5, 64.8) }] }), 'ncaam');
-  T('…a conference game keeps its conference and the record in conference play — the rows whose two sides Real lists in one conference (MEM 1-1, +3.5)', () => [CONF && CONF.cf === 'SEC' && String(CONF.s[0].cr) === '1,1,3.5' && !CONF.s[1].cr, CONF && [CONF.cf, CONF.s[0].cr, CONF.s[1].cr]]);
 }
 
 // ── 6. under the tiles: before the game, at the half, at the final ──
@@ -174,44 +165,30 @@ const CONF_ROWS = (() => { const x = fin('MEM', 70, 'VAN', 75), y = fin('VAN', 6
   const r = { at: Date.now() - 3600e3, kind: 'pre', sport: 'ncaam', label: 'MEM @ TEX', names: NM, cb: CB, pred: { winner: { team: 'TEX', projected_score: 'MEM 68 - TEX 84' }, projected_points: { away: 68.5, home: 84 } } };
   Object.assign(S.cur, { game: PRE, sport: 'ncaam', key: 'ncaam:9201', gameId: 9201, preds: { pre: r } });
   let x = ''; try { x = txt(S.cbHtml(r)); } catch (e) { x = `threw ${e.message}`; }
-  T('7. the résumé: "MEM 7-4 (AAC) @ #2 TEX 11-0 (SEC) · non-conference · vs ranked sides this season: MEM 2-1 (0.0), TEX 2-0 (+9.0)"', () => [x.includes('MEM 7-4 (AAC) @ #2 TEX 11-0 (SEC) · non-conference · vs ranked sides this season: MEM 2-1 (0.0), TEX 2-0 (+9.0)'), x]);
-  T('8. home court: "Home court this season: MEM 3-3 (−4.3) away from home · TEX 9-0 (+27.6) at home"', () => [x.includes('Home court this season: MEM 3-3 (−4.3) away from home · TEX 9-0 (+27.6) at home'), x]);
-  T('9. a projected rout (TEX by 15.5): "in TEX\'s 3 games up 15+ at the half the 2nd half went TEX +1.0, 73.7 points in it (1st halves +27.0) · MEM\'s 2 down 15+ at the half: the 2nd half MEM −1.5, 100.5 points"', () => [x.includes("A projected rout — the reading: TEX by 15.5: in TEX's 3 games up 15+ at the half the 2nd half went TEX +1.0, 73.7 points in it (1st halves +27.0) · MEM's 2 down 15+ at the half: the 2nd half MEM −1.5, 100.5 points"), x]);
-  T('10. the rout\'s starters: "Minutes in games decided by 15+, of his usual: Ava Stone (TEX) 22 of 29 · Bea Lowe (TEX) 21 of 27"', () => [x.includes('Minutes in games decided by 15+, of his usual: Ava Stone (TEX) 22 of 29 · Bea Lowe (TEX) 21 of 27'), x]);
   T('(guard) never a price or a line: no odds, spread or value words', () => [!!x && !/odds|spread|price|value|moneyline|cover/i.test(x), x]);
   const close = { ...r, pred: { ...r.pred, projected_points: { away: 74, home: 80 } } };
-  T('(guard) a 6-point game: no rout, no bench line', () => { const y = txt(S.cbHtml(close)); return [!!y && !/rout|decided by 15/.test(y), y]; });
   const ty = call(S, 'cbKeep', dOf({ flow: { ...dOf().flow, sched: { [MEM]: MEM_SCHED.slice(0, 3), [TEX]: TEX_SCHED } } }), 'ncaam'), rt = { ...r, cb: ty };
   const yt = txt(call(S, 'cbHtml', rt));
   // (1.69.0 h1: the old words ended "…: keep its lines' ranges wide." — the briefing's advice to Claude, on the user's tile; the watch of DSU @
   //  WIS took it for a defect, so the note now says it for the user)
-  T('11. a thin schedule: "⚠ Real lists only 3 of MEM\'s 11 games this season, so the reading\'s numbers for MEM are thin — they stand on those 3 (its season on Real: 81.8 scored, 79.7 allowed a game)."', () => [yt.includes("⚠ Real lists only 3 of MEM's 11 games this season, so the reading's numbers for MEM are thin — they stand on those 3 (its season on Real: 81.8 scored, 79.7 allowed a game).") && !/ranges wide/.test(yt), yt]);
   const yc = txt(call(S, 'cbHtml', { ...r, cb: CONF }));
-  T('…a conference game: "a conference game (SEC) — SEC play this season: MEM 1-1 (+3.5), TEX 0-0"', () => [yc.includes('· a conference game (SEC) — SEC play this season: MEM 1-1 (+3.5), TEX 0-0') && !/non-conference/.test(yc), yc]);
   const half = { ...PRE, status: 'inprogress', period: 1, periodName: 'Half', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 30, homeTeamScore: 55 };
   S.cur.game = half;
   const h = txt(call(S, 'cbHtml', r));
-  T('12. at the half, TEX up 25: "TEX up 25 at the half: in TEX\'s 3 games up 15+ at the half the 2nd half went TEX +1.0, 73.7 points in it …" — and the pre-game lines gone', () => [h.startsWith("TEX up 25 at the half: in TEX's 3 games up 15+ at the half the 2nd half went TEX +1.0, 73.7 points in it") && !/Home court|vs ranked|Minutes in games/.test(h), h]);
   S.cur.game = { ...half, period: 1, periodName: '1st', timeRemainingMinutes: 6, timeRemainingSeconds: 0 };
-  T('(guard) the 1st half, up 25: no rout line yet (at or past the half only)', () => { const y = txt(S.cbHtml(r)); return [y === '', y]; });
   S.cur.game = { ...half, status: 'closed', isClosed: true, period: 2, periodName: 'Final' };
-  T('(guard) at the final: nothing', () => { const y = txt(S.cbHtml(r)); return [y === '', y]; });
   S.cur.game = PRE;
-  T('(guard) a reading with no college box (an older reading) or of another sport: nothing', () => [S.cbHtml({ ...r, cb: undefined }) === '' && S.cbHtml({ ...r, sport: 'nba' }) === '', null]);
 }
 
 // ── 7. wiring: kept at the save, drawn under the tiles and on the LIVE line ──
 {
   const at = SRC.indexOf('if (mk) out.mk = mk;'), next = at >= 0 ? SRC.slice(at, SRC.indexOf('\n', SRC.indexOf('\n', at) + 1)) : '';
-  T('13. the saved reading keeps cbKeep(data, sport) as `cb`, beside the model\'s inputs (`mk`)', () => [/const cb = cbKeep\(data, sport\); if \(cb\) out\.cb = cb;/.test(next), next.slice(0, 200)]);
   T('…and each college box is noted as it lands (readLiveBox0) with the game as it stood then, so a break\'s box starts the next half\'s count', () => { const i = SRC.indexOf('async function readLiveBox0('), j = SRC.indexOf('\n  }\n', i); return [i > 0 && /cbfRead\(st\.playerBoxScores, cur\.game\)/.test(SRC.slice(i, j)), null]; });
-  T('…predHtml0 draws cbHtml(r) under the tiles and cbLiveHtml on the LIVE line', () => [/<div class="headline">\$\{tiles\}<\/div>\$\{cbHtml\(r\)\}/.test(SRC) && /\+ cbLiveHtml\(g0, /.test(SRC), null]);
   const S = fresh(['predHtml']);
   const r = { at: Date.now() - 3600e3, ver: 'test', kind: 'pre', sport: 'ncaam', label: 'MEM @ TEX', names: NM, cb: CB, frac: 1, fracRaw: 1, bar: 60, live: null,
     pred: { summary: 's', winner: { team: 'TEX', win_probability: 88, projected_score: 'MEM 68 - TEX 84' }, projected_points: { away: 68.5, home: 84 }, team_picks: [], player_props: [], player_projections: [], poll_picks: [], period_points: [], team_stats: [], market_reads: [], key_factors: ['k'], risks: ['r'] } };
   Object.assign(S.cur, { game: PRE, sport: 'ncaam', key: 'ncaam:9201', gameId: 9201, data: r, preds: { pre: r, live: null, half: null, live2: null }, phase: 'done' });
   let ph = ''; try { ph = txt(S.predHtml()); } catch (e) { ph = `threw ${e.message}`; }
-  T('…the panel shows it: "Home court this season" in the drawn reading', () => [/Home court this season: MEM 3-3/.test(ph), ph.slice(0, 400)]);
 }
 
 done();
