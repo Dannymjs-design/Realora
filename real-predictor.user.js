@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.108.0
+// @version      1.109.0
 // @description  Stats for every game, team and player on realapp.com, every sport: hit rates against your line, live numbers, projections, tonight's lines. Save a line and Claude reads its game once as it starts, without any odds, for that player's numbers and the game's. Keeps your saved lines and their record.
 // @icon         data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAkFBMVEUkU8dRi/MnWcYpWsdPi/FZmv4jUbkgTr1NivBMiO3+/v4mV8RVlPkxZtE6cttCfOQAAAAdTLq82f8gUL4+d+BVhN4gT73I2PVXmPxDbs1WlftVlvtrmuvk6vgcSrkkVcIpXMlVk/mnx/kbSbYcS7pPjPJNivFSl/nS4focS7geTrwdTLsbSrkiS7kjU74gUb6POtQUAAAAMHRSTlMeKUiQVM8WaJj+//7+////AP7//v////+3/0ho//+yrMwv/xJhrcgR/y1DnM8PL2jUlZ8iAAABhklEQVR42u2X626CQBBGx1tb5GprCwKiCN6tvv/bFQR2R+m67o4/GtOzMfKFmROWEMKAx1lHwcCSMgiiNWoCdhQG1t0EYUuQKrSfFemlILSUCbEgsjSIuECrvzaA3vXzXRSC1NImPQtW+oKgFHQMAp1CsKQIlh6sDRId6ItPxv7wjB+La/pwYwebYc1GXPMGK/HJIUNcswKDJjD+BSoCq3kqrgSua7iCHxeUmT0V/kVdIRCCBK3EeA7BuD4s/g12p8ssEVR9MMb47E6Xibe0EwOcMVqoSJLYAgfDi2SJ8dcEGtAFdo2j9jp3mr5GEL8rEl8JFqqCxaMF5C3Y9qcStt0SaPJgAX9cZempBKaNFiqSJLbAxPAiWWLAnCaY0wU9HPlrXZYaetDFcTKtaqYTWWrowrdJAsCbUfpnxbcyUATH8nN/RrmAUkC4C1CNPEfzQw9ohq6TXv+Jj32vo9GX8srx4LkbKbO7HH1f9mrt+6w1fG+T+9uT7S/Tu+dleXKQNx+SPENNPw+k0QUjIMXBAAAAAElFTkSuQmCC
 // @homepageURL  https://github.com/Dannymjs-design/Realora
@@ -497,7 +497,7 @@
    *  Kept a version at a time (`slow`: this tab's share added at most once a minute), said in the 🔧 report, emptied by its Clear. Labels and
    *  times only — nothing of a game, a key or Real's; nothing of it changes what the panel does. */
   const SLOW_KEY = 'slow', SLOW_MS = 50, SLOW_BACK = 8000, SLOW_AWAY = 30000, SLOW_READ = 5000;
-  const SLOW_NAMES = { draw: 'the panel redrawn', tick: 'the live clocks', board: 'the Live board re-priced', sgp: 'the combos re-priced', step: "a reading's steps", bg: 'the games you left', walk: 'the saved readings looked through', tap: "a tap's own work", land: 'an answer read', other: 'outside the parts timed (Real\'s page, Tampermonkey, the panel\'s reads coming in)' };
+  const SLOW_NAMES = { draw: 'the panel redrawn', tick: 'the live clocks', board: 'the Live board re-priced', sgp: 'the combos re-priced', step: "a reading's steps", bg: 'the games you left', walk: 'the saved readings looked through', ahead: 'a page read ahead', tap: "a tap's own work", land: 'an answer read', other: 'outside the parts timed (Real\'s page, Tampermonkey, the panel\'s reads coming in)' };
   const slowNow = () => { try { return performance.now(); } catch { return Date.now(); } };
   const slowEmpty = () => ({ v: VER, since: Date.now(), n: {}, ms: {}, max: {}, back: { n: 0, max: 0 }, read: { n: 0, max: 0 } });
   let slowStack = [], slowSpans = [], slowAdd = null, slowKeptAt = 0, slowT = 0, slowHidAt = 0, slowBackAt = -1e12, slowReadAt = -1e12;
@@ -573,7 +573,9 @@
     } catch { return ''; }
   }
   try { if (typeof PerformanceObserver === 'function' && Array.isArray(PerformanceObserver.supportedEntryTypes) && PerformanceObserver.supportedEntryTypes.includes('longtask')) new PerformanceObserver(l => { try { for (const e of l.getEntries()) slowTask(e.startTime, e.duration); } catch { /* only a count */ } }).observe({ type: 'longtask' }); } catch { /* the parts' own counts only */ }
-  try { document.addEventListener('visibilitychange', () => { const t = slowNow(); if (document.hidden) slowHidAt = t; else if (slowHidAt && t - slowHidAt >= SLOW_AWAY) slowBackAt = t; }); } catch { /* no page */ }
+  /* (1.109.0) rdBack: the tab has just come back in front and has not been shown yet. Every draw that comes by itself waits for that (rdPaced): eight parts of the panel heard of the return and each drew, one after the other, before the browser could show the tab at all. */
+  let rdBack = false;
+  try { document.addEventListener('visibilitychange', () => { const t = slowNow(); if (document.hidden) { slowHidAt = t; rdBack = false; } else { if (slowHidAt && t - slowHidAt >= SLOW_AWAY) slowBackAt = t; rdBackOn(); } }); } catch { /* no page */ }
   try { window.addEventListener('pagehide', () => { if (slowAdd) slowKeep(); }); } catch { /* kept at the next minute */ }
   /** (1.83.2) A date in words, as `toLocaleDateString` / `toLocaleTimeString` write it — by a formatter made once: each of those calls makes its own, and one draw of the main screen made 230 (a quarter of what a tap on a sport waited for). `o` names the parts it wants; the zone of the computer, unless it names one. */
   const dtMem = new Map();
@@ -4382,7 +4384,7 @@
   }
   /** The kept answer's body if it is no older than o.ttl seconds (600), else undefined, and it is asked for. o.rank: 1 a page of his (else 2: ahead, only with ⚙ "Read ahead" on and nothing of the page's waiting); o.live: asked again by itself as it gets old, while the page is on screen; o.while: () => whether it is still wanted, where bdPg doesn't know the page. */
   function bdAsk(path, o = {}) {
-    const ttl = bdTtl(o), e = bdHeld(path), w = BDL.q.get(path); if (w && !sxStill) w.u = Date.now(); if (e && bdFresh(e, ttl)) { if (o.live && !w && !sxStill && bdMay(path) && bdOn(bdLgOf(path))) bdWant(path, ttl, o).due = e.at - BDL.sk + ttl * 1000 + 1200; return e.b; }
+    if (preIn && o.rank !== 2) o = { ...o, rank: 2 }; /* (1.109.0: a page read ahead is no page of his yet) */ const ttl = bdTtl(o), e = bdHeld(path), w = BDL.q.get(path); if (w && !sxStill) w.u = Date.now(); if (e && bdFresh(e, ttl)) { if (o.live && !w && !sxStill && bdMay(path) && bdOn(bdLgOf(path))) bdWant(path, ttl, o).due = e.at - BDL.sk + ttl * 1000 + 1200; return e.b; }
     if (sxStill || !bdMay(path)) return undefined; const lg = bdLgOf(path); if (!bdOn(lg)) { if (view.open) BDL.miss = 1; return undefined; } if ((o.rank === 2 && !o.behind && !preOn()) || bdNo(path)) return undefined; /* (o.behind: behind what a page waits for, like what is read ahead, but whether or not "Read ahead" is on: a look that stands in for nothing the page asked for) */ bdWant(path, ttl, o); return undefined;
   }
   /** What is kept of an address, however old (nothing is asked): what stood on the page goes on standing while a newer one is on its way. */
@@ -7478,6 +7480,8 @@
     return `past ${TR}'s usual pull time (about ${P} at ${m} down) — it can come any moment`;
   }
   const ENW_MEMO = new Map();
+  const ENW_LENT = new Map(), NHQ_LENT = new Map(); // (1.109.0: the walks a page of Stats asks for, kept by themselves. sxLend puts every memory back as it found it, so a page's walks were forgotten as soon as it had its number: the same few were walked again at every draw, a quarter of a second of it on a slow computer. They hang on their key and on constants alone; the tracker's own memory stays as its own sums left it)
+  const enwM = () => (sxLent ? ENW_LENT : ENW_MEMO), nhqM = () => (sxLent ? NHQ_LENT : NHQ_MEMO);
   /* 1.70.1 (n), N4b of its re-review — the walks are kept by the whole second they are walked from (ENW_MEMO, NHQ_MEMO), so they are
    * walked at that second: a made-up game's fractional moment (scalpPlan's bisect, a stop point's checkpoint) walked at 312.4 s and kept
    * under 312 moved the live card's price at 312 s by what had been asked before it (up to 1.2e-3). The time left and a power play's
@@ -7491,7 +7495,7 @@
     if (!(sx > 0) || !(eA >= 0) || !(eH >= 0)) return null;
     ({ sx, pp } = ENW_DOOR(sx, pp)); // (1.70.1 (n), N4b: walked at the whole second it is kept under)
     const key = [a, h, Math.round(sx), eA.toFixed(8), eH.toFixed(8), pp ? `${Math.round(pp.rem)}:${(+pp.r[0]).toFixed(8)}:${(+pp.r[1]).toFixed(8)}` : '', enSide || '', post ? 'p' : ''].join('|');
-    if (ENW_MEMO.has(key)) return ENW_MEMO.get(key);
+    const MM = enwM(); if (MM.has(key)) return MM.get(key);
     const ppEnd = pp ? sx - pp.rem : sx, rAt = (s, i) => (pp && s > ppEnd ? +pp.r[i] : i ? eH : eA);
     const mean = (i, lo, hi) => { const ov = pp ? Math.max(0, Math.min(hi, sx) - Math.max(lo, ppEnd)) : 0; return (i ? eH : eA) * (hi - lo - ov) + (pp ? +pp.r[i] : 0) * ov; };
     // (1.70.1 (n): the measured figures — PULL_POST's in the play-offs —, and a fourth flag: 4, the goalie of the side 2 down stays in after
@@ -7526,8 +7530,8 @@
     for (let i = 0; i < W * NF; i++) { const f = i % NF, q = P[i]; if (!(q > 0)) continue; const z = Math.floor(i / NF) - DM - m0; md.set(z, (md.get(z) || 0) + q); if (!(f & 3)) continue; any += q; if (f & 1) pa += q; if (f & 2) ph += q; }
     for (const [z, q] of md) if (q < 1e-12) md.delete(z);
     const out = { d: [E[0] - E0[0], E[1] - E0[1]], pEN: [pa, ph], any, md, en: EN }; // (md — 1.70.1 (n): the final margin of regulation, a − h, less the margin now → its chance)
-    if (ENW_MEMO.size > 120) ENW_MEMO.delete(ENW_MEMO.keys().next().value);
-    ENW_MEMO.set(key, out);
+    if (MM.size > 120) MM.delete(MM.keys().next().value);
+    MM.set(key, out);
     return out;
   }
   const NHL_ST_S = [900, 450, 240, 90]; // (the stretches' middles, seconds left — 20:00–10:00, 10:00–5:00, 5:00–3:00, 3:00–0:00 —, joined straight between them)
@@ -7546,7 +7550,7 @@
     if (!(sx > 0) || !(qA >= 0) || !(qH >= 0)) return null;
     ({ sx, pp } = ENW_DOOR(sx, pp)); // (1.70.1 (n), N4b: as nhlWalk)
     const key = ['s', a, h, Math.round(sx), qA.toExponential(7), qH.toExponential(7), pp ? `${Math.round(pp.rem)}:${(+pp.r[0]).toExponential(7)}:${(+pp.r[1]).toExponential(7)}` : '', enSide || '', post ? 'p' : '', noPull ? 'n' : ''].join('|');
-    if (ENW_MEMO.has(key)) return ENW_MEMO.get(key);
+    const MM = enwM(); if (MM.has(key)) return MM.get(key);
     const ppEnd = pp ? sx - pp.rem : sx, q = [qA, qH];
     const shM = (i, lo, hi) => (hi > lo ? q[i] * 3600 * Math.max(0, nhlSh(3600 - hi) - nhlSh(3600 - lo)) : 0); // (the shape's goals between hi and lo seconds left)
     const mean = (i, lo, hi) => { if (!pp) return shM(i, lo, hi); const o0 = Math.max(lo, ppEnd), o1 = Math.min(hi, sx); return o1 > o0 ? shM(i, lo, hi) - shM(i, o0, o1) + +pp.r[i] * (o1 - o0) : shM(i, lo, hi); };
@@ -7605,8 +7609,8 @@
     const cumAt = (i, s) => { if (!(s < sx)) return 0; if (s >= s1) return mean(i, s, sx); const C = i ? CH : CA; let k = 0; while (k < N - 1 && SG[k + 1] > s) k++; const r = (SG[k] - s) / Math.max(1e-9, SG[k] - SG[k + 1]); return C[k] + (C[k + 1] - C[k]) * Math.min(1, Math.max(0, r)); };
     const wE = (lo, hi) => [0, 1].map(i => Math.max(0, cumAt(i, Math.max(0, lo)) - cumAt(i, Math.min(sx, hi))) * sc[i]);
     const out = { E, Eb, en: EN, pEN: [pa, ph], any, md, J, wE, d: [0, 0] };
-    if (ENW_MEMO.size > 120) ENW_MEMO.delete(ENW_MEMO.keys().next().value);
-    ENW_MEMO.set(key, out);
+    if (MM.size > 120) MM.delete(MM.keys().next().value);
+    MM.set(key, out);
     return out;
   }
   /** The two sides' goals together spread less than the walk's (the remaster): over the NHL's last three seasons (3,936 games, its
@@ -7632,7 +7636,7 @@
     if (!(s0 > 0) || !(rA >= 0) || !(rH >= 0)) return null;
     s0 = ENW_DOOR(s0, null).sx; // (1.70.1 (n), N4b: as the walks)
     const key = [a0, h0, Math.round(s0), rA.toFixed(7), rH.toFixed(7), post ? 'p' : ''].join('|');
-    if (NHQ_MEMO.has(key)) return NHQ_MEMO.get(key);
+    const MM = nhqM(); if (MM.has(key)) return MM.get(key);
     const S = nhlSh(3600 - s0); if (!(S > 1e-6)) return null;
     const q0 = [rA / (3600 * S), rH / (3600 * S)], q = [...q0], want = [rA, rH];
     for (let it = 0; it < 4; it++) {
@@ -7641,8 +7645,8 @@
       for (let i = 0; i < 2; i++) { const b = w.Eb[i], x = Math.max(0, w.E[i] - b); if (!(b > 1e-9)) continue; const v = Math.max(0.25 * q0[i], Math.min(4 * q0[i], (q[i] * Math.max(0, want[i] - x)) / b)); if (Math.abs(v - q[i]) > 2e-4 * q[i]) moved = true; q[i] = v; } // (never under a quarter of the shape's own rate, nor over four times it: a late reading's rest under what the pull alone gives keeps a rate)
       if (!moved) break;
     }
-    if (NHQ_MEMO.size > 60) NHQ_MEMO.delete(NHQ_MEMO.keys().next().value);
-    NHQ_MEMO.set(key, q);
+    if (MM.size > 60) MM.delete(MM.keys().next().value);
+    MM.set(key, q);
     return q;
   }
   /* 1.65.0 (e), its review — a reading's own moment never takes Real's notice: what run() prices for the reading (the support the price
@@ -16883,7 +16887,7 @@
       if (e.target && typeof e.target.matches === 'function' && e.target.matches('input:not([type=checkbox],[type=radio]),textarea') && (bdPress || Date.now() - rdUp < 100)) { onChange(e); return; }
       bdPress = 0; /* (a list the browser opens itself may never tell of the lift) */ rdTapped(() => onChange(e), e.target); });
     if (ui.sxBar) ui.sxBar.addEventListener('submit', e => { e.preventDefault(); try { sxGoTop(); } catch (x) { note('A tap in the panel failed', x?.message || String(x)); } }); if (ui.sxIn) ui.sxIn.addEventListener('scroll', () => { try { ui.sxUl.scrollLeft = ui.sxIn.scrollLeft; } catch { /* as it stands */ } }, { passive: true }); // (1.81.0: the field's own form, sent by the phone keyboard's "go": no key is listened to)
-    root.addEventListener('mouseover', sxHvOn, { passive: true }); root.addEventListener('mousemove', sxPvOn, { passive: true }); root.addEventListener('scroll', sxPair, { passive: true, capture: true }); root.addEventListener('scroll', sxGrow, { passive: true, capture: true }); /* (1.93.0) */ /* (1.84.2) */ root.addEventListener('load', sxAvEv, true); root.addEventListener('error', sxAvEv, true); if (typeof host.addEventListener === 'function') host.addEventListener('mouseleave', sxHvOn, { passive: true }); // (1.78.0: the bar under the pointer; a picture that came, or didn't)
+    root.addEventListener('mouseover', sxHvOn, { passive: true }); root.addEventListener('mouseover', preHov, { passive: true }); /* (1.109.0) */ root.addEventListener('mousemove', sxPvOn, { passive: true }); root.addEventListener('scroll', sxPair, { passive: true, capture: true }); root.addEventListener('scroll', sxGrow, { passive: true, capture: true }); /* (1.93.0) */ /* (1.84.2) */ root.addEventListener('load', sxAvEv, true); root.addEventListener('error', sxAvEv, true); if (typeof host.addEventListener === 'function') host.addEventListener('mouseleave', sxHvOn, { passive: true }); // (1.78.0: the bar under the pointer; a picture that came, or didn't)
     // (1.70.12, fix round 1 — L-2 / L-3: a press in the panel and the mouse over it, for boxDraw — one pair of listeners on the panel, none per row)
     root.addEventListener('pointerdown', () => { bdPress = Date.now(); }, true); root.addEventListener('pointermove', e => { const p = `${e.clientX},${e.clientY}`; if (e.pointerType === 'mouse' && p !== rdXy) { rdXy = p; rdMv = Date.now(); } }, { capture: true, passive: true }); // (1.84.4: rdHold)
     root.addEventListener('pointerup', () => { rdUp = Date.now(); }, true); // (1.83.7: rdHold)
@@ -18716,6 +18720,7 @@
   const sxOn = () => !!(!sxStill && ((view.sx && view.open) || svrOn /* (1.99.0) */) && !(typeof document !== 'undefined' && document.hidden) && (canRead() || sxOnE()));
   /** The lookup's controller (one a lookup — a new player or team drops what the last one waits for); its reads wait behind the game on screen's. */
   function sxLook(key) {
+    if (preIn) return PRE.ctl; /* (1.109.0) */ if (key != null && !sxStill && key !== sxLookKey) { if (PRE.key && PRE.key !== key) preDrop(); PRE.lead = null; } /* (another page than the one read ahead is opened: its own reads go first) */
     if (sxStill) return sxCtl || (sxCtl = new AbortController()); // (1.81.0: looked at quietly, for a row of the search: nothing is let go for it)
     if (key != null && key !== sxLookKey) { try { sxCtl?.abort(); } catch { /* gone */ } sxCtl = null; sxLookKey = key; }
     if (!sxCtl || sxCtl.signal.aborted) { sxCtl = new AbortController(); RUN_GATES.set(sxCtl.signal, { onScreen: () => false }); }
@@ -18723,7 +18728,7 @@
   }
   /** 🔍 closed, a new search, the tab hidden: every read the explorer waits for is dropped (a read already on its way finishes unread). */
   function sxAbort() {
-    for (const c of [sxCtl, sxSCtl, PRE.ctl]) { try { c?.abort(); } catch { /* gone */ } }
+    for (const c of [sxCtl, sxSCtl, PRE.ctl]) { try { c?.abort(); } catch { /* gone */ } } PRE.hv = PRE.lead = null;
     sxCtl = null; sxSCtl = null; sxLookKey = '';
     try { clearTimeout(sxDrawT); } catch { /* none */ } sxDrawT = 0;
   }
@@ -18733,7 +18738,7 @@
     if (!view.sx) return;
     const wait = Math.min(250, sxDrawAt + 250 - Date.now()); // (1.87.0: a clock set back never leaves the page waiting)
     if (wait > 0) { if (!sxDrawT) sxDrawT = setTimeout(() => { sxDrawT = 0; sxKick(); }, wait); return; }
-    sxDrawAt = Date.now();
+    if (rdPaced()) return; sxDrawAt = Date.now(); // (1.109.0)
     try { if (ui && view.open && host && document.documentElement.contains(host)) render(); } catch { /* the next draw */ }
   }
   /** One of the explorer's reads: its kept form, or undefined while it is read (kicked when the gates allow and it hasn't just failed).
@@ -18744,14 +18749,14 @@
     sxUse.add(path); if (esEs(path)) return esGet(path, parse); // (1.95.0: esports: from what Edge has sent, never Real)
     const v = sxPeek(path); if (v !== undefined && !(mmEs(path) && mmThin(path))) return v;
     const old = sxHeld(path);
-    if (sxFly.has(path) || !sxOn() || (!mmEs(path) && !canRead()) || Date.now() - (sxErr.get(path) || 0) < SX_RETRY || (old !== undefined && !sxTapped()) || (SX_1G.test(path) && sxFull(o.deep))) return old;
+    if (sxFly.has(path) || !sxOn() || (!mmEs(path) && !canRead()) || Date.now() - (sxErr.get(path) || 0) < SX_RETRY || (old !== undefined && !sxTapped()) || (SX_1G.test(path) && sxFull(o.deep)) || (preIn && !preMay(path))) return old;
     const ctl = o.ctl || sxLook(), sig = ctl.signal; if (sig.aborted) return old;
     const fill = p => (S2_RE.test(path) ? p.then(b => (sig.aborted ? null : s2Fill(path, b, sig))) : p); // (1.86.0: and the games Real leaves out, for a college side it lists only in part: every other read is as it was)
     const pr = fill(sxHandGet(path, () => (mmEs(path) && !s3Own(path) /* (1.106.4: a match of ESPN's has its id in those addresses too: asked of mmAns, which has no such answer, every past match's fouls and offsides "didn't answer") */ ? mmAns(path, sig) /* (1.85.0: a side of ESPN's) */ : s2Own(path) ? s2Ans(s2Own(path), path, sig) /* (1.86.0: a game Real doesn't have) */ : s3Own(path) ? s3Ans(path, sig) /* (1.88.0) */ : realGetRaw(path, { signal: sig, noKeep: true, ...(o.fixed ? { fixed: o.fixed } : {}) })), sig)) // (1.73.0: a side's results the model's look is reading are this page's too)
       .then(b => { if (b == null || sig.aborted) return null; return slowTime('land', () => { try { sxAvSee(b, path); } catch { /* no picture */ } const x = parse(b, path); if (x && b.s2) x.s2 = [b.s2, b.s2w]; if (x && b.s2x) x.s2x = 1; return x; }); })
       .then(x => { if (sig.aborted) return; if (x == null || !sxPut(path, x, x.s2x ? 60e3 : typeof ttl === 'function' ? ttl(x) : ttl)) sxErr.set(path, Date.now()); else sxErr.delete(path); },
         e => { if (isCancel(e) || sig.aborted) return; if (e && e.refused && o.onRefused) o.onRefused(e); sxErr.set(path, Date.now()); })
-      .finally(() => { if (sxFly.get(path) === pr) sxFly.delete(path); if (preP.delete(path) && !sxUse.has(path)) { sxAhN = 1; return; } /* (1.90.0: read ahead, and nobody waits for it: no draw) */ sxVer++; sxKick(); });
+      .finally(() => { if (sxFly.get(path) === pr) sxFly.delete(path); if (preP.delete(path)) { PRE.got = 1; preSoon(); /* (1.109.0: what comes after it is asked for at once) */ if (!sxUse.has(path)) { sxAhN = 1; return; } } /* (1.90.0: read ahead, and nobody waits for it: no draw) */ sxVer++; sxKick(); });
     sxFly.set(path, pr);
     return old;
   }
@@ -20756,7 +20761,7 @@
   /** One look at the game's own box (/stats) for the score at a break this tab didn't see — a 2nd half needs the half's, a part that is over needs its own —: with 🔍 open, on a draw a tap made
    *  (sxMdKick), once for the parts over by then (a failure asked again after a minute). Kept as those scores alone. */
   function sxPerRead(g, sp, part) {
-    const w = partWin(partOf(String(part || '').toUpperCase()), sp), R = REG_PERIODS[sp] || 0; if (!w || !isLive(g)) return;
+    const w = partWin(partOf(String(part || '').toUpperCase()), sp), R = REG_PERIODS[sp] || 0; if (preIn || !w || !isLive(g)) return;
     const o = sxPerSee(g, sp), over = sxPerOver(g, sp), a = Math.round(w[0] * R), b = Math.round(w[1] * R), now = Date.now(); if (o.fly || ![a, b].some(n => n >= 1 && n <= over && !o.cum.has(n)) || (o.n === over && now - o.at < SX_RETRY)) return;
     const sig = sxLook().signal; o.fly = 1; o.n = over; o.at = now;
     realGetRaw(`/games/${g.id}/sport/${sp}/stats`, { signal: sig, noKeep: true }).then(s => { if (sxPer0 === o && s && s.gameBoxScore) sxPerRows(o, s.gameBoxScore.periods, over, sp); }, () => { if (sig.aborted) o.n = 0; }).finally(() => { o.fly = 0; sxKick(); });
@@ -21624,7 +21629,7 @@
   /** Its reads, by themselves: as "When it came in" asks for its own (sxWhAsk), every game of the twenty — the newest ten of a passer's, a goalie's or a side's count first, the rest once those are in. → { n, busy, err, more, wait } */
   function lapAsk(sel, B, all) { // (all: a dry look names the older ten's reads too: the Saved list's small race asks for them itself)
     const step = !B.clock && !B.mins && B.can; if ((!B.W && !step) || B.mins || !B.G.length) return null; const o = { s: B.st, part: 'full', lens: B.lens, line: -1e9 /* (every game's plays: a race has no line to pass) */, games: B.G2 || B.G, cs: 0 }, n3 = B.n32 || B.n3, nf = B.nf2 || B.nf, pend = B.pend2 ?? B.pend, Q = step ? { ...view.sx, stat: B.st.key, part: B.part || 'full' } : null, dry = () => { const a = step ? { more: 0, ...lapStepAsk(sel, Q, o.games, 1) } : sxWhAsk(sel, o, !!all, true, n3, nf); return { ...a, busy: 0 }; };
-    if (sxStill || !sxOn()) return dry(); const y = lapSt, k = JSON.stringify([sel.k, sel.sp, sel.id, B.st.key, B.lens, o.games.map(g => g.gid).join()]); if (y.k !== k) { y.k = k; y.t = 0; y.on = 0; y.all = 0; try { clearTimeout(y.T); } catch { /* none */ } y.T = 0; }
+    if (sxStill || !sxOn()) return dry(); const y = preIn ? preStay() : lapSt, k = JSON.stringify([sel.k, sel.sp, sel.id, B.st.key, B.lens, o.games.map(g => g.gid).join()]); if (y.k !== k) { y.k = k; y.t = 0; y.on = 0; y.all = 0; try { clearTimeout(y.T); } catch { /* none */ } y.T = 0; }
     if (!y.on && !pend && !step) return dry(); // (all held: nothing to ask; a fight or a match of esports that is on is looked at as its rounds and maps end)
     if (!y.on) { const own = !sxFlyO(); if (!own) y.t = 0; else if (!y.t) y.t = Date.now(); const w = own ? y.t + (view.sx && view.sx.pg === 'r' ? 0 : SX_WH_MS) /* (on the race's own page he asked for it: no stay) */ - Date.now() : 1; if (own && w > 0 && !y.T) y.T = setTimeout(() => { y.T = 0; if (y.k === k && !y.on && view.sx) { sxTk++; sxKick(); } }, w + 5); if (w > 0) return { ...dry(), wait: 1 }; y.on = 1; }
     if (step) { const a = { more: 0, ...lapStepAsk(sel, Q, o.games) }; for (const p of a.use || []) sxUse.add(p); return a; }
@@ -22110,7 +22115,10 @@
   const sxScope = sp => (sp === 'all' ? null : !sp || sp === 'cur' ? cur.sport || null : sp);
   /** (1.73.0, #19 / #69) Every sport the explorer knows, the likeliest first: the game on screen's, those with games today (the picker's day
    *  lists, as held), those in season, then the rest. */
-  function sxSpOrder() {
+  let sxSpOM = { k: '', L: [] }; function sxSpOrder() {
+    const now = Date.now(), k = `${cur.sport || ''}|${Math.floor(now / 6e4)}|${new Date(now).getTimezoneOffset()}|${stVer('slate:')}`; if (sxSpOM.k !== k) sxSpOM = { k, L: sxSpOrder0() }; return [...sxSpOM.L]; // (1.109.0: looked at once a minute and after every list kept: each look at a game by its id (hmG) asked it, twelve sports' lists out of storage a time, a tenth of every draw)
+  }
+  function sxSpOrder0() {
     const m = new Date().getMonth() + 1, at = new Map(SX_ALL.map((s, i) => { let h = null; try { h = pickHasGames(s, 0); } catch { h = null; } return [s, (s === cur.sport ? 0 : h ? 1 : !pickInSeason(s, m) ? 4 : h == null ? 2 : 3) * 100 + i]; }));
     return [...SX_ALL].sort((a, b) => at.get(a) - at.get(b));
   }
@@ -22335,7 +22343,7 @@
       .map(x => ({ k: x.k, sp: x.sp, id: String(x.id), n: String(x.n).slice(0, 60), sub: x.key ? String(x.key).slice(0, 12) : '', key: x.key ? String(x.key).slice(0, 12) : '', tid: x.tid != null ? String(x.tid) : '', at: +x.at || 0, ...(sxRcL(x.l) ? { l: sxRcL(x.l) } : {}), ...(Array.isArray(x.pc) ? { pc: x.pc.slice(0, 4) } : {}) })).map(x => { sxPcIn(x); return x; });
   }
   function sxRecentAdd(sel) {
-    if (!sel || (sel.k !== 'p' && sel.k !== 't') || !SX_SPN[sel.sp] || sel.id == null || !sel.n) return;
+    if (preNav || !sel || (sel.k !== 'p' && sel.k !== 't') || !SX_SPN[sel.sp] || sel.id == null || !sel.n) return;
     const e = { k: sel.k, sp: sel.sp, id: String(sel.id), n: String(sel.n).slice(0, 60), at: Date.now() };
     if (sel.key) e.key = String(sel.key).slice(0, 12); if (sel.tid != null && sel.tid !== '') e.tid = String(sel.tid); const was = sxRecent().find(x => x.k === e.k && x.sp === e.sp && x.id === e.id); if (was && was.l) e.l = was.l; { const c = sxPcOf(e) || (was && was.pc); if (c) e.pc = c; }
     const L = [e, ...sxRecent().filter(x => !(x.k === e.k && x.sp === e.sp && x.id === e.id)).map(x => { const o = { k: x.k, sp: x.sp, id: x.id, n: x.n, at: x.at }; if (x.key) o.key = x.key; if (x.tid) o.tid = x.tid; if (x.l) o.l = x.l; if (x.pc) o.pc = x.pc; return o; })].slice(0, SX_RECENT);
@@ -23289,7 +23297,7 @@
   let sxXiT = 0, sxXiOn = ''; // (sxXiOn, 1.84.22: the match whose elevens are being read for the page)
   /** → true: they are due, or on their way (1.84.22: the page's number waits for them). */
   function sxXiAsk(sel) {
-    if (sel.sp !== 'soccer' || sel.k === 't' || !sxOn()) return false; const free = !sxFly.size && !HM.fly.size, tid = hmSide('soccer', String(sel.id)) || String(sel.tid || ''); if (!tid || mmEs(tid)) return false; let G = sxVrGm('soccer', tid, 0); if (!G.gid) { const s = sxHeld(sxPathSch('soccer', tid, sel.season || sxSeaOf('soccer'))); G = s && s.next && s.next.gid ? { gid: String(s.next.gid), t: +s.next.t || 0 } : G; } const c = cur.game, path = `/games/${G.gid}/sport/soccer/stats`;
+    if (preIn || sel.sp !== 'soccer' || sel.k === 't' || !sxOn()) return false; const free = !sxFly.size && !HM.fly.size, tid = hmSide('soccer', String(sel.id)) || String(sel.tid || ''); if (!tid || mmEs(tid)) return false; let G = sxVrGm('soccer', tid, 0); if (!G.gid) { const s = sxHeld(sxPathSch('soccer', tid, sel.season || sxSeaOf('soccer'))); G = s && s.next && s.next.gid ? { gid: String(s.next.gid), t: +s.next.t || 0 } : G; } const c = cur.game, path = `/games/${G.gid}/sport/soccer/stats`;
     if (!G.gid || !Number.isFinite(G.t) || (c && String(c.id) === G.gid && isLive(c))) return false; if (sxXiOn === G.gid) return true; const now = Date.now(); if (!hmXiDue(G.gid, G.t, now)) { const e = hmXi(G.gid), nx = e && (e.x || e.n > 1) ? 0 : G.t - now > HM_XI_MS ? G.t - HM_XI_MS : e ? e.at + HM_XI_AGAIN : 0; if (!sxXiT && nx > now && nx < G.t) sxXiT = setTimeout(() => { sxXiT = 0; const x = view.sx; try { if (x && x.sel) sxXiAsk(x.sel); } catch { /* at the next draw */ } }, nx - now + 500); return false; } // (a page left open: looked at again when its turn comes)
     if (patBusy('/games/#/sport/soccer/stats', now)) return false; if (!free) return true; hmXiAsk(G.gid, G.t); sxXiOn = G.gid; const sig = sxLook().signal, end = () => { if (sxXiOn === G.gid) sxXiOn = ''; sxVer++; sxKick(); }; realGetRaw(path, { signal: sig, noKeep: true, tries: 3 }).then(end, end /* asked once more in twelve minutes, or not at all */); return true;
   }
@@ -25284,7 +25292,7 @@
   const SX_OLN = new Map(); let sxOlD = '', sxOlW = 0;
   const sxOlT = (sp, id) => { let t = 0; try { const y = sxSeaOf(sp), L = y ? sxMem.get(sxPathLog(sp, id, y)) : null, B = HM_BULK[sp] ? HM.B.get(sp) : HM.C.get(sp); t = Math.max(+((L && L.v && L.v.g && L.v.g.find(g => !(g.was && g.was.dnp != null ? g.was.dnp : g.dnp) && !g.ns && !g.sec)) || {}).t || 0, B && B.byP && B.byP.has(String(id)) ? +(hmPlays(sp, String(id))[0] || {}).t || 0 : 0); } catch { t = 0; } return t; };
   function sxOlGet(sp, id, key) { sxOlLoad(); const k = `${sp}|${id}|${key}`, e = SX_OLN.get(k); if (!e) return null; if (sxOlT(sp, id) > e.t) { SX_OLN.delete(k); return null; } return e.v; }
-  function sxOlPut(sp, id, key, v) { if (!numOk(v) || (esSp(sp) && esNw(sp, id, key)) || sxOlGet(sp, id, key) != null) return false; SX_OLN.set(`${sp}|${id}|${key}`, { v: +v, t: sxOlT(sp, id) }); while (SX_OLN.size > 4000) SX_OLN.delete(SX_OLN.keys().next().value); sxOlW ||= setTimeout(sxOlSave, 2000); return true; }
+  function sxOlPut(sp, id, key, v) { if (preIn /* (1.109.0: a page nobody has seen says no line) */ || !numOk(v) || (esSp(sp) && esNw(sp, id, key)) || sxOlGet(sp, id, key) != null) return false; SX_OLN.set(`${sp}|${id}|${key}`, { v: +v, t: sxOlT(sp, id) }); while (SX_OLN.size > 4000) SX_OLN.delete(SX_OLN.keys().next().value); sxOlW ||= setTimeout(sxOlSave, 2000); return true; }
   const sxOlOf = (sel, q) => (sel && sel.k !== 't' && (q.part || 'full') === 'full' && (!q.cw || q.cw === 'full') ? sxOlGet(sel.sp, sel.id, q.stat) : null);
   /** Real's own line of tonight for this very number, where the main screen has read it (a whole game's, before the start) → number | null. It reads nothing. */
   function sxRealLn(sel, q) {
@@ -25972,7 +25980,7 @@
     { const r = hmTlJob(free); if (r) return r; } // (1.93.0: the college tiles' two numbers)
     { const r = hmRoJob(free, now); if (r) return r; } // (1.84.47: the lists of the sides on the page)
     if (bulk && !busy) { const z = hmZJob(free); if (z) return z; } // (1.84.47: and, with the evenings read, the boxes of the games it isn't known of who played)
-    if (HM.fly.size) return null; for (const n of [0, ...HM_AHEAD]) if (n !== o) for (const sp of sps) { const k = `L|${sp}|${hmDay(n)}`; if (free(k) && (n ? hmFarDue(sp, n, now) : !hmList(sp))) return hmListJob(sp, hmDay(n), k); } // (1.83.4: the other days' games, a list at a time, nothing more of them)
+    if (HM.fly.size || preLeft(now) || (ah && sxFlyO())) return null; /* (1.109.0: what follows is for later, and waits for the page he is on, and for the pages of what he sees) */ for (const n of [0, ...HM_AHEAD]) if (n !== o) for (const sp of sps) { const k = `L|${sp}|${hmDay(n)}`; if (free(k) && (n ? hmFarDue(sp, n, now) : !hmList(sp))) return hmListJob(sp, hmDay(n), k); } // (1.83.4: the other days' games, a list at a time, nothing more of them)
     for (const n of [0, ...HM_AHEAD]) if (n !== o) for (const sp of sps) { const t = hmMtJob(sp, hmGames(sp, n), free); if (t) return t; } // (…and the tables of a sport that plays on those days alone)
     const deep = order.includes('nba') ? boxes(20) : null; return deep || (HM.fly.size ? null : hmErJob(free, now) || hmXiJob(free, now) /* (1.84.8) */ || stcWide(all, free, now) /* (1.91.0) */ || hmLnJob(up, free, now) || hmSvJob(free, now) /* (1.86.2) */ || lapSvJob(free, now) /* (1.98.0) */ || hmPreJob(up, free, now) /* (1.90.0) */); // (1.84.2: and last of all, one at a time, the quick starts' players)
   }
@@ -26046,8 +26054,8 @@
   /* ---- 1.90.0 — reading ahead (the owner, Dec 30 2026: "i also feel like more stuff can be pre loaded, i think my pc can handle it worse case scenario i can disable it in settings for both mobile and desktop"). ⚙ "Read ahead" (preload, on; each device its own). While 🔍 shows, the panel is open, the tab in front, and nothing else reads — not the page, not the
    * main screen, not a reading —, what he is likely to tap next is read, two answers at a time at most: on a player's page their plays of the season (every period) and the players of their game; on a side's page both sides' players; on the main screen the players of the game picked, else of the next games. Each the very read a tap would make, kept as that read is kept, so the tap
    * finds it here. PRE_N of them in ten minutes at most (half on a phone); a kind Real holds back, or any 429, and nothing more is read ahead for PRE_REST. Never for a number, a line or a reading: only sooner. ---- */
-  const PRE_MS = 10 * 60e3, PRE_N = 120, PRE_REST = 10 * 60e3, PRE_TICK = 600, PRE = { L: [], hold: 0, ctl: null, n: 0 }, PRE_SP = /^(?:nba|wnba|nhl|nfl|mlb|soccer|ncaam|ncaaw|ncaaf|ncaabb)$/;
-  const preOn = () => settings.preload !== false, preMax = () => (phoneIs ? PRE_N / 2 : PRE_N);
+  const PRE_MS = 10 * 60e3, PRE_N = 300, PRE_REST = 10 * 60e3, PRE_TICK = 600, PRE = { L: [], hold: 0, ctl: null, n: 0, key: '', mx: 2, hv: null, lead: null, T: [], tAt: 0, rest: 0, to: 0 }, PRE_SP = /^(?:nba|wnba|nhl|nfl|mlb|soccer|ncaam|ncaaw|ncaaf|ncaabb)$/;
+  const preOn = () => settings.preload !== false, preMax = () => (phoneIs ? PRE_N * 0.4 : PRE_N);
   /** The main screen's own reads may go on behind a page of 🔍: with reading ahead on, or for the college side whose players he asked for there. */
   const hmAhead = () => !!(view.sx && !view.mm && /^[pt]$/.test(view.sx.mode || '') && !(view.sx.sel && mmEs(view.sx.sel.id)) && (preOn() || HM.far));
   /** Who is likely opened next, the likeliest first → [[sport, player], …]. */
@@ -26063,12 +26071,79 @@
   }
   /** One look: nothing under way, room left → at most two reads. */
   function preTick(now = Date.now()) {
+    { const d = preDeep(now); if (d) return d > 0 ? d : 0; } /* (1.109.0) */
     if (!view.sx || !preOn() || !view.open || view.settings || now < PRE.hold || (typeof document !== 'undefined' && document.hidden) || HM.stop || !sxOn() || !canRead() || sxFly.size || HM.fly.size || sxElse() || now - userAt < 700 || bgListGathering()) return 0;
     PRE.L = PRE.L.filter(t => now - t < PRE_MS); if (PRE.L.length >= preMax()) return 0; const held = p => sxPeek(p) !== undefined || sxFly.has(p) || now - (sxErr.get(p) || 0) < SX_TTL, W = []; let own = null; try { own = preOwn(); } catch { own = null; } if (own && !held(own[0])) W.push(own);
     if (!W.length) { let L = []; try { L = preWho(); } catch (x) { noteOnce('What to read ahead could not be told', errLine(x)); } const seen = new Set(); for (const [sp, id] of L) { if (seen.has(id)) continue; seen.add(id); const cs = sxSeaOf(sp), a = sxPathCard(sp, id), b = cs ? sxPathLog(sp, id, cs) : ''; if (!held(a)) W.push([a, () => sxGet(a, j => sxCardParse(j, sp), SX_TTL)]); if (b && !held(b)) W.push([b, () => sxLogOf(sp, id, cs)]); if (W.length >= 2) break; } }
-    let n = 0; for (const [p, ask] of W.slice(0, 2)) { if (patBusy(p.split('?')[0].replace(/\d+/g, '#'), now)) { PRE.hold = now + PRE_REST; break; } if (!PRE.ctl || PRE.ctl.signal.aborted) { PRE.ctl = new AbortController(); RUN_GATES.set(PRE.ctl.signal, { onScreen: () => false }); } const c = sxCtl, u = sxUse, f = sxFly.size; sxCtl = PRE.ctl; sxUse = new Set(); try { ask(); } finally { sxCtl = c; sxUse = u; } if (sxFly.size > f) { PRE.L.push(now); PRE.n++; n++; preP.add(p); } }
+    let n = 0; for (const [p, ask] of W.slice(0, 2)) { if (patBusy(p.split('?')[0].replace(/\d+/g, '#'), now)) { PRE.hold = now + PRE_REST; break; } if (!PRE.ctl || PRE.ctl.signal.aborted) { PRE.ctl = new AbortController(); RUN_GATES.set(PRE.ctl.signal, { onScreen: () => false }); } PRE.key = ''; const c = sxCtl, u = sxUse, f = sxFly.size; sxCtl = PRE.ctl; sxUse = new Set(); try { ask(); } finally { sxCtl = c; sxUse = u; } if (sxFly.size > f) { PRE.L.push(now); PRE.n++; n++; preP.add(p); } }
     return n;
   }
+  /* ---- 1.109.0 — a page read before it is opened (the owner, Jan 1 2027: "i feel like it shouldve pre loaded/read it before i opened it like a predicted click so it can be instant for me"). What was read ahead until then was a player's card and their season's list; the rest of a page (last season, the plays of its games, the
+   * season with the next opponent) was first asked for once it stood on screen, five to seven seconds of "Reading…". Now the page itself is worked out behind the one on screen, by the very code that draws it (sxModel on the very question his tap would make: preSee), so it asks for exactly what it will need, the next thing as the last lands.
+   *  - Which: what the pointer rests on (PRE_HV ms: a row, a name, a side, a saved line, a game's tile), at once; else, while nothing else reads, what stands on screen: his saved lines, then the rows and tiles he can see (preSeen).
+   *  - How much: the same share of ten minutes for all of it (preMax; PRE_IDLE of it for what nobody points at), four answers under way at most for what he points at, else two; never while the page on screen still reads; the pool's own gaps, holds and refusals. Another page opened: what was still waiting is dropped (sxLook).
+   *  - Nothing of it is his: no look kept among the last ones, no line said, no setting, no drawing (preNav, preIn). Claude is never asked, nor another play-by-play than Real's. */
+  const PRE_HV = 90, PRE_IDLE = 0.7, PRE_RUNS = 20, PRE_AGE = 9 * 60e3, PRE_BACK = 4000, PRE_LOAD = 8, PRE_K = '[data-act="sxSvGo"],[data-act="hmRow"],[data-act="hmPl"],[data-act="hmTm"],[data-act="hmGame"],[data-act="sxLk"],[data-act="sxPick"]', preTg = new Map();
+  let preIn = false, preNav = false, preBackAt = -1e12;
+  /** A stay that is over, for a page nobody waits at: what comes after the first second of a page is asked for too. */
+  const preStay = () => ({ k: '', t: 1, T: 0, get on() { return true; }, set on(v) { /* as it is */ } });
+  const preDrop = () => { try { PRE.ctl?.abort(); } catch { /* gone */ } PRE.ctl = null; PRE.key = ''; PRE.lead = null; };
+  /** One more read of it may go (sxGet asks, last of all): counted here. */
+  function preMay(path) {
+    const now = Date.now(); if (mmEs(path) || s3Own(path) || s2Own(path) || PRE.L.length >= preMax() || [...preP].filter(p => sxFly.has(p)).length >= PRE.mx) return false;
+    if (patBusy(path.split('?')[0].replace(/\d+/g, '#'), now)) { PRE.hold = now + PRE_REST; return false; } PRE.L.push(now); PRE.n++; preP.add(path); return true;
+  }
+  /** The question of the page fn opens, and nothing of it opened → q | null. */
+  function preSee(fn) {
+    const v = view.sx, s = sxUi.scr, l = sxUi.lnSet, c = v ? { ...v } : null; let q = null; preNav = true; view.sx = c; try { fn(); q = view.sx === c ? null : view.sx; } catch { q = null; } finally { preNav = false; view.sx = v; sxUi.scr = s; sxUi.lnSet = l; }
+    if (!q || !q.sel || q.sel.id == null || !PRE_SP.test(q.sel.sp) || mmEs(q.sel.id) || esEs(String(q.sel.id)) || (q.pg && q.pg !== 'r')) return null; q.back2 = q.ret = q.back = null; return q;
+  }
+  /** What a tap on this would need → { k, q } a page, { k, g } a game's place on the main screen | null. */
+  function preOf(el) {
+    const d = el && el.dataset, a = d && d.act; if (!a) return null; let q = null;
+    if (a === 'hmGame') { const g = hmG(d.g); return g && gpOn(g) && PRE_SP.test(g.sp) && g.st < 2 && !SX_SOLO.has(g.sp) && hmV.sel !== g.id && g.a.id && g.h.id && sxSeaOf(g.sp) > 0 ? { k: `g|${g.id}`, g } : null; }
+    if (a === 'hmRow') { const r = hmRowM.get(d.r); q = r ? preSee(() => hmRowGo(r, d.s)) : null; } else if (a === 'hmPl') q = preSee(() => hmPlGo(d.v)); else if (a === 'hmTm') q = preSee(() => hmTmGo(d.g, d.v)); else if (a === 'sxSvGo') q = preSee(() => sxSvGo(d.i)); else if (a === 'sxLk') q = preSee(() => sxLkGo(view.sx, d));
+    else if (a === 'sxPick') { const it = sxUi.items && sxUi.items[+d.i]; if (it && it.id != null && !it.lo) q = preSee(() => { const k = it.k === 't' ? 't' : 'p'; view.sx = { ...sxBlank(), ...(it.hq ? it.hq.q : {}), mode: k, sel: { k, sp: it.sp || sxCurSp() || 'nba', id: it.id, n: it.n || '', ...(it.key ? { key: it.key } : {}), ...(it.tid != null ? { tid: it.tid } : {}), ...(it.pos ? { pos: it.pos } : {}) } }; }); }
+    if (!q) return null; const me = view.sx && view.sx.sel; if (me && me.k === q.sel.k && me.sp === q.sel.sp && String(me.id) === String(q.sel.id)) return null;
+    return { k: preK(q), q };
+  }
+  const preK = q => [q.sel.k, q.sel.sp, q.sel.id, q.stat, q.part, q.cw, q.lens, q.opp, q.sea, q.venue, q.pg].join('|');
+  /** The page he is on, as soon as its first reads are in: what it asks for after a stay of a second and more (the plays behind its moments, the supporting numbers) is asked for at once. */
+  function preMe() { const q = view.sx; if (!sxShown() || !q || !q.sel || !/^[pt]$/.test(q.mode || '') || (q.pg && q.pg !== 'r') || !PRE_SP.test(q.sel.sp) || mmEs(q.sel.id) || !(sxUi.m && sxUi.m.q === q && !sxUi.m.none)) return null; const k = preK(q); return preTg.get(k) || preT({ k, q: { ...q, back2: null, ret: null, back: null } }); }
+  /** …as it was begun, where it was. */
+  const preT = x => { if (!x) return null; const o = preTg.get(x.k), now = Date.now(); if (o && now - o.at < PRE_AGE) return o; const T = { ...x, at: now, n: 0, done: false }; preTg.delete(x.k); preTg.set(x.k, T); while (preTg.size > 80) preTg.delete(preTg.keys().next().value); return T; };
+  /** One of them worked out once: what it asks for goes, as far as preMay lets it → how many. Done when it asks nothing and nothing of it is on its way. */
+  function preRun(T, mx) {
+    if (T.w && T.w.filter(p => sxFly.has(p)).length > 1) return 0; /* (most of what it asked for is still on its way) */
+    if (!PRE.ctl || PRE.ctl.signal.aborted) { PRE.ctl = new AbortController(); RUN_GATES.set(PRE.ctl.signal, { onScreen: () => false }); } const S = T.q && T.q.sel, key = S ? `${sxTeamSel(S) ? 't' : 'p'}:${S.sp}:${S.id}` : `g:${T.g.id}`; PRE.key = key; PRE.mx = mx; if (PRE.got) { PRE.got = 0; sxVer++; } /* (what landed draws nothing, but what was made without it is made again) */
+    const w = { v: view.sx, mm: view.mm, c: sxCtl, u: sxUse, k: sxLookKey, e: sxEntWas, kp: sxKeep, n: PRE.n, fl: lapSt.fl }, t0 = slowNow(); let uses = null; preIn = true; sxCtl = PRE.ctl; sxUse = new Set(); sxLookKey = key;
+    try { if (S) { view.sx = T.q; view.mm = null; const m = slowTime('ahead', () => sxModel()); if (m && m.oppTid != null) sxMatch(S, m.oppTid); if (m && T.q.pg === 'r' && m.st && !m.busy) lapOf(S, { ...T.q, stat: m.st.key }, { pt: lapPgPt(m), line: m.line, side: m.side, proj: null }); /* (the race's own games) */ } else { const s = sxSeaOf(T.g.sp); for (const x of [T.g.a, T.g.h]) for (const y of [s, s - 1]) sxSchOf(T.g.sp, String(x.id), y); } } catch (x) { T.n = PRE_RUNS; noteOnce('A page could not be read ahead', errLine(x)); }
+    finally { uses = sxUse; preIn = false; view.sx = w.v; view.mm = w.mm; sxCtl = w.c; sxUse = w.u; sxLookKey = w.k; sxEntWas = w.e; sxKeep = w.kp; lapSt.fl = w.fl; }
+    const n = PRE.n - w.n; T.n++; T.w = [...uses].filter(p => sxFly.has(p)); T.done = T.n >= PRE_RUNS || (!n && !T.w.length && PRE.L.length < preMax()); PRE.rest = Date.now() + Math.min(4000, PRE_LOAD * (slowNow() - t0)); return n;
+  }
+  /** What stands on screen that a tap would open, the likeliest first: his saved lines, then the rows from the top, then the games; after them what comes next as he scrolls (half a screen of it). */
+  function preSeen(now) {
+    const q = view.sx, at = ui && ui.body ? +ui.body.scrollTop || 0 : 0; if (now - PRE.tAt < 4000 && now >= PRE.tAt && at === PRE.sc) return PRE.T; PRE.tAt = now; PRE.sc = at; PRE.T = []; if (!q || !ui || !ui.body || typeof ui.body.querySelectorAll !== 'function' || typeof ui.body.getBoundingClientRect !== 'function') return PRE.T; const B = ui.body.getBoundingClientRect(), L = [], most = phoneIs ? 5 : 12, H = (B.bottom - B.top) / 2;
+    for (const el of ui.body.querySelectorAll(PRE_K)) { const r = el.getBoundingClientRect(); if (r.height > 0 && r.bottom > B.top && r.top < B.bottom + H && r.right > B.left && r.left < B.right) L.push([({ sxSvGo: 0, hmRow: 1, sxPick: 1, hmGame: 2 }[el.dataset.act] ?? 3) + (r.top < B.bottom ? 0 : 4), el]); if (L.length >= 60) break; }
+    const seen = new Set(), N = Array(8).fill(0); for (const [w, el] of L.sort((a, b) => a[0] - b[0])) { if (PRE.T.length >= most || N[w] >= (w % 4 === 2 ? 2 : most)) continue; const T = preT(preOf(el)); if (!T || seen.has(T.k)) continue; seen.add(T.k); N[w]++; PRE.T.push(T); } return PRE.T;
+  }
+  const preCan = now => !!(view.sx && preOn() && view.open && !view.settings && now >= PRE.hold && !(typeof document !== 'undefined' && document.hidden) && !HM.stop && sxOn() && canRead() && !preIn);
+  /** Something he sees is still to be read ahead: what the main screen reads last of all, for later, waits (hmNext). */
+  const preLeft = now => preCan(now) && now - PRE.tAt < 5000 && PRE.L.length < preMax() * PRE_IDLE && PRE.T.some(T => !T.done);
+  /** One look at the pages to read ahead → how many reads it asked for, −1: one is under way, and nothing else is to be read ahead; 0: none of them wants anything now. */
+  function preDeep(now) {
+    if (!preCan(now)) return 0; PRE.L = PRE.L.filter(t => now - t < PRE_MS); const me = PRE.lead && !PRE.lead.done ? null : preMe(), T = me && !me.done ? me : PRE.lead; if (now - preBackAt < PRE_BACK && !T) return 0; if (sxFlyO() || cur.phase === 'busy') return 0;
+    if (T && !T.done) return now < PRE.rest && T.n > 2 ? -1 : preRun(T, 4) || -1;
+    if (now - userAt < 700 || bgListGathering() || Date.now() - bdRoll < 600 || bdPress) return 0; const X = preSeen(now).find(x => !x.done); if ([...HM.fly.keys()].some(k => k[0] !== 'X') || now < PRE.rest || PRE.L.length >= preMax() * PRE_IDLE) return 0; /* (the main screen's own reads first, but for the turns of its live boxes) */ return X ? preRun(X, 2) || (X.done ? 0 : -1) : 0;
+  }
+  /** What it waited for is in: the next look now, not at the next turn. */
+  function preSoon() { if (PRE.to) return; PRE.to = setTimeout(() => { PRE.to = 0; try { const now = Date.now(); if (preOn() && preCan(now)) preDeep(now); } catch (x) { noteOnce('Reading ahead stopped', errLine(x)); } }, 40) || 0; }
+  /** The pointer came to rest on something that opens a page: that page is what he is likely to tap next. Passing over it asks nothing. */
+  function preHov(e) {
+    try { const t = e && e.type === 'mouseover' ? e.target : null, el = t && typeof t.closest === 'function' ? t.closest(PRE_K) : null; if (el === PRE.hv) return; PRE.hv = el; clearTimeout(PRE.ht); if (!el || !preOn()) return;
+      PRE.ht = setTimeout(() => { try { const now = Date.now(); if (PRE.hv !== el || !preCan(now)) return; const T = preT(preOf(el)); if (!T || T.done) return; PRE.lead = T; preDeep(now); } catch { /* read when it is opened */ } }, PRE_HV); } catch { /* read when it is opened */ }
+  }
+  try { document.addEventListener('visibilitychange', () => { if (!document.hidden) preBackAt = Date.now(); }); } catch { /* no page */ }
   const preP = new Set(); // (the paths read ahead: one that lands and that the page on screen doesn't use draws nothing — sxGet)
   setInterval(() => { try { preTick(); } catch (x) { noteOnce('Reading ahead stopped', errLine(x)); } }, PRE_TICK);
   /** While the screen stands open: looked at every ten seconds, so a game that begins gets its score, a box its two minutes, a final its last numbers (hmNext says what is due; most looks ask nothing). Folded, hidden, in ⚙, on a player's page or in the search it isn't on (hmOn), and it ends; the next draw of the screen starts it. */
@@ -26080,7 +26155,7 @@
   function hmAbort() { try { HM.ctl?.abort(); } catch { /* gone */ } HM.ctl = null; HM.fly.clear(); }
   try { document.addEventListener('visibilitychange', () => { try { if (document.hidden) { hmAbort(); hmCdTick(); /* (the countdowns stand) */ } else if (hmAwake() && HM.open) hmKick(); } catch { /* next time */ } }); } catch { /* no page */ }
   let hmT = 0, hmDrawAt = 0;
-  function hmKick() { if (!hmAwake() || !view.open) return; if (!hmShown() && !sxHmOn() && !(view.sx.sel && view.sx.sel.k === 't')) return; /* (1.90.0: behind a player's page nothing is drawn for them) */ const w = hmDrawAt + 400 - Date.now(); if (w > 0) { if (!hmT) hmT = setTimeout(() => { hmT = 0; hmKick(); }, w); return; } hmDrawAt = Date.now(); try { if (ui && host && document.documentElement.contains(host)) render(); } catch { /* the next draw */ } }
+  function hmKick() { if (!hmAwake() || !view.open) return; if (!hmShown() && !sxHmOn() && !(view.sx.sel && view.sx.sel.k === 't')) return; /* (1.90.0: behind a player's page nothing is drawn for them) */ const w = hmDrawAt + 400 - Date.now(); if (w > 0) { if (!hmT) hmT = setTimeout(() => { hmT = 0; hmKick(); }, w); return; } if (rdPaced()) return; /* (1.109.0) */ hmDrawAt = Date.now(); try { if (ui && host && document.documentElement.contains(host)) render(); } catch { /* the next draw */ } }
   /** He opened the screen — by the button, from the fold — or came back to it: what is old may be read again. */
   function hmOpen() { const d = hmDay(); if (HM.day !== d) { HM.day = d; HM.W.clear(); HM.want.clear(); HM.sp = ''; HM.o = 0; HM.mt.clear(); } if (!HM.open) { hmMtM = null; HM.dt.clear(); /* (1.86.2) */ HM.mv++; HM.open = true; HM.stale = true; HM.at = Date.now(); hmKept(); for (const sp of Object.keys(HM_BULK)) try { hmSettle(sp); } catch { /* the next opening */ } } }
   const hmClose = () => { HM.open = false; HM.far = ''; };
@@ -27648,6 +27723,8 @@
     if (g.es) return ''; if (g.mm) return `<div class="hmrd"><small role="status">${esc('From ESPN')}</small><button data-act="mmGo" data-v="${esc(mmRd(g.id).t)}">Match page ›</button></div>`; // (1.87.0; 1.99.0: the one kind of game with a page apart from its place here)
     return '';
   }
+  /** A name tapped on this screen → 1: its row's page, 2: the player's own, 0: nobody. */
+  function hmPlGo(v) { const [sp, id, n0, key, gid] = String(v || '').split('|'), own = gid ? hmRowOf(sp, id, key, gid) : null; if (own) { hmRowGo({ ...own, nm: own.nm || n0 }); return 1; } const P = HM_BULK[sp] ? hmB(sp).P.get(id) : null, tid = P ? hmSide(sp, id) : '', T = sp === 'ufc'; if (!id) return 0; hmTo({ k: T ? 't' : 'p', sp, id, n: (P && P[0]) || n0 || '', ...(P && P[1] ? { pos: P[1] } : {}), ...(T ? { tid: id } : tid ? { tid } : {}) }); return 2; }
   function hmAct(a, t) {
     if (a !== 'hmWide' && !hmShown() && t && t.closest && t.closest('.head')) sxHome(); // (1.83.8: the day's row stands over what the search found too: a tap in it is the main screen's)
     if (/^hmTc/.test(a) && a !== 'hmTc') { hmTcAct(a, (t && t.dataset) || {}); return; } /* (1.90.0) */ hmV.act = Date.now(); hmV.wait = false;
@@ -27655,7 +27732,7 @@
     if (/^hm(?:Row|Pl|Er|Tm|EsP)$/.test(a)) hmSpot(t); if (/^hm(?:Sp|Qk|F|Fx|F0|Upd|List)$/.test(a)) hmSettleOn(); // (his own taps on the list: it is put in order again)
     if (/^hmEs[SOPT]?$/.test(a)) esBdAct(a, v); else if (/^hmDn/.test(a)) dnAct(a, d); else if (a === 'hmRow') { const r = hmRowM.get(d.r); if (!r) return; hmRowGo(r, d.s); }
     else if (a === 'hmEr') { const x = hmRowM.get(d.r); if (!x) return; hmErGo(x); } // (1.84.2)
-    else if (a === 'hmPl') { const [sp, id, n0, key, gid] = String(v || '').split('|'), own = gid ? hmRowOf(sp, id, key, gid) : null; if (own) { hmRowGo({ ...own, nm: own.nm || n0 }); render(); return; } const P = HM_BULK[sp] ? hmB(sp).P.get(id) : null, tid = P ? hmSide(sp, id) : '', T = sp === 'ufc'; if (!id) return; hmTo({ k: T ? 't' : 'p', sp, id, n: (P && P[0]) || n0 || '', ...(P && P[1] ? { pos: P[1] } : {}), ...(T ? { tid: id } : tid ? { tid } : {}) }); } // (Real names a fighter as a side)
+    else if (a === 'hmPl') { const o1 = hmPlGo(v); if (!o1) return; if (o1 === 1) { render(); return; } } // (Real names a fighter as a side)
     else if (a === 'hmDay') hmDayGo(v); else if (a === 'hmTm') { if (!hmTmGo(d.g, v)) return; }
     else if (a === 'hmGame' && mmEs(d.g)) { hmV.sel = hmV.sel === d.g ? '' : d.g; if (HM.sp && HM.sp !== (esSpOf(d.g) || 'soccer') && HM.sp !== 'live') HM.sp = ''; if (hmV.sel) hmV.to = 'ln'; } // (1.87.0)
     else if (a === 'hmGame' && !hmSports().some(sp => hmGames(sp, HM.o).some(g => g.id === d.g)) && hmG(d.g)) { hmDayGo([0, ...HM_AHEAD].find(o => hmSports().some(sp => hmGames(sp, o).some(g => g.id === d.g))), d.g); want(d.g); /* (1.84.3: a college game reads its players at once too — the owner: "when pressing a team automatically show the 'read these players last tens'") */ if (HM.sp && HM.sp !== hmG(d.g).sp) HM.sp = ''; bgTap(!HM.o ? hmG(d.g) : null); } // (1.83.4: a coming day's tile opens its day, on that game)
@@ -28490,8 +28567,17 @@
   let rdPre = null, rdCost = 0, rdDone = 0;
   /** A draw that comes by itself. box: a box landing (one already in hand holds it, or starts again by rdTok). */
   function renderBy(box = false) {
-    render(); return;
+    if (rdPaced()) return; render();
   }
+  /* 1.109.0 (the owner, Jan 1 2027: "im having a loading problem on my desktop everytime i switch off the site and come back it would freeze for a few seconds , this doesnt happen on mobile"): on the way back everything that had stood still is read again, and each answer drew the whole panel. A draw every
+   * quarter of a second, each longer than that on a slow moment: the page had no turn of its own for ten seconds. Now a draw that comes by itself leaves the page RD_REST times as long as the last one took, RD_REST_MAX at most; quick draws (under RD_FREE) go as they did. A tap's own draw never waits, nor does news of the game on
+   * screen (rdNews); for three seconds after a tap the rest is one draw long. What waited is one draw, of everything that came meanwhile. */
+  const RD_FREE = 40, RD_REST = 3, RD_REST_MAX = 900; let rdEnd = -1e12, rdPT = 0, rdNw = '';
+  const rdWait = () => (rdCost < RD_FREE ? 0 : Math.max(0, rdEnd + Math.min(RD_REST_MAX, rdCost * (Date.now() - userAt < 3000 ? 1 : RD_REST)) - slowNow()));
+  /** Whether a draw that comes by itself has to wait: it is made then, once. */
+  function rdPaced() { if (!rdBack && rdNews() !== rdNw) return false; const w = rdBack ? 300 : rdWait(); if (!(w > 0)) return false; if (!rdPT) rdPT = setTimeout(() => { rdPT = 0; renderBy(); }, w) || 0; return true; }
+  /** The tab in front again: shown as it stood, and drawn once right after. */
+  function rdBackOn() { rdBack = true; const go = () => { if (!rdBack) return; rdBack = false; if (rdPT) { clearTimeout(rdPT); rdPT = 0; renderBy(); } }; try { requestAnimationFrame(() => setTimeout(go, 0)); } catch { /* the timer alone */ } setTimeout(go, 250); }
   let rdT = 0, rdAt = 0, rdOwn = 0, rdDrew = false, rdShow = 0, rdUp = 0, rdLast = 0, rdMv = 0, rdXy = '', rdSc = '';
   /** The score, the period and a stop as they stand: news of the game is drawn at once, a mouse on its way or not (1.66.0; the user: "There needs to be zero delay for this"). */
   const rdNews = () => { const g = cur.game; return g ? `${g.id}|${g.awayTeamScore}|${g.homeTeamScore}|${g.period}|${g.status}|${stopSign ? stopSign.at : ''}` : ''; };
@@ -28602,7 +28688,7 @@
     } else if (a.y != null && b.y != null && a.y !== b.y) for (const e of c.querySelectorAll('.th,.thb,.tpt,.tpb')) mvGo(e, { transform: `translateY(${a.y - b.y}px)` }, 160, 0, MV_IO);
   }
   /** (1.70.2) One render is one frame: the clock shown as it began (lbHeld) holds for every card it draws — lbShownNow. */
-  function renderNow(held = false) { if (!held && rdHold()) return; const h = lbHeld, t = slowNow(); if (!h) lbHeld = lbShownNow(); if (rdOwn || !cur.game || !isLive(cur.game) || !view.open || typeof requestAnimationFrame !== 'function') aimP = []; else { try { aimWas(); } catch { aimP = []; } } try { glRoScope(renderNow0); } finally { lbHeld = h; rdDone++; rdCost = Math.max(slowNow() - t + (rdPre ? rdPre.ms : 0), rdCost * (Date.now() < flowUntil ? 1 : 0.7)); /* (a card on its way: nothing was drawn) */ } if (mvWt && !rdOwn) mvLand(); } // (1.70.5: glRoScope — the games index read once a drawing)
+  function renderNow(held = false) { if (!held && rdHold()) return; const h = lbHeld, t = slowNow(); if (!h) lbHeld = lbShownNow(); if (rdOwn || !cur.game || !isLive(cur.game) || !view.open || typeof requestAnimationFrame !== 'function') aimP = []; else { try { aimWas(); } catch { aimP = []; } } try { glRoScope(renderNow0); } finally { lbHeld = h; rdDone++; rdEnd = slowNow(); rdNw = rdNews(); if (rdPT && !rdBack) { clearTimeout(rdPT); rdPT = 0; } /* (1.109.0: what waited is in this one) */ rdCost = Math.max(slowNow() - t + (rdPre ? rdPre.ms : 0), rdCost * (Date.now() < flowUntil ? 1 : 0.7)); /* (a card on its way: nothing was drawn) */ } if (mvWt && !rdOwn) mvLand(); } // (1.70.5: glRoScope — the games index read once a drawing)
   function renderNow0() {
     try { bdLast = Date.now(); if (bdCnt !== boxCntNow) { bdCnt = boxCntNow; bdCntAt = bdLast; } bdSig = boxSigNow; bdForce = false; bdOld = !!cur.boxAt && bdLast - cur.boxAt > BOX_OLD - 15000; } catch { /* (1.70.12 (l): what this draw shows of the box — boxDraw) */ }
     try { endWatch(); } catch { /* only timers: the live check wraps the game up */ }
@@ -28782,7 +28868,7 @@
   /** The one he set for what q now shows, or null (the page's own, or the card's). Asked of the page only where he set any for this player or team. */
   function sxTyGet(q) { if (!q || !q.sel || q !== view.sx) return null; const w = sxTyWho(q.sel); if (![...sxTyped.keys()].some(k => k.startsWith(w))) return null; const m = sxModel(); return m && m.st && sxTyped.has(sxTyKey(m)) ? sxTyped.get(sxTyKey(m)) : null; }
   /** A page opened with no line takes the one he set there; opened on a card's own line, that is the newest he looked at. */
-  const sxTyOpen = q => { const x = sxTyGet(q); if (q.line == null) q.line = x; else if (x != null && q.from && +q.from.line === +q.line) sxTyped.delete(sxTyKey(sxModel())); };
+  const sxTyOpen = q => { if (preNav) return; const x = sxTyGet(q); if (q.line == null) q.line = x; else if (x != null && q.from && +q.from.line === +q.line) sxTyped.delete(sxTyKey(sxModel())); };
   /** (#29) How the last page of a sport was set up, players and teams apart: its stat, lens, side (picked by hand or not — sideX), part, stretch with its minutes, venue, season and window — never its
    *  line, opponent or teammate, which were about him. */
   const sxSeaP = q => (q.seaH ? (q.seaH === 'last' ? 'last' : 'cur') : q.sea); // (the season he picked: one opponent's games are of this season and last — sxVsSet —, the other tiles, and the page once the opponent is let go, of that one)
@@ -28810,7 +28896,7 @@
     }
     const h = sxHeld(sxPathLog(sp, id, ls)); if (h && !sxGamesOf(sp, [h]).length) { q.seaA = 0; set(vs ? 'both' : 'cur', vs ? 'cur' : 0); return 0; } if (h) { const C = sxSeries(sel, { ...sxBare(q), stat: st ?? q.stat, sea: 'both', seaH: 0, mn: q.part && q.part !== 'full' ? sxMnAt(q, q.part) : undefined, cnt: 1 }); if (C && C.so && C.so.length) { set(vs ? 'both' : 'cur', vs ? 'cur' : 0); return C.so; } } set(vs || h ? 'both' : 'cur', vs && !h ? 'cur' : 0); return h ? 1 : 2;
   }
-  const sxSets = new Map(), sxSetOf = q => ({ stat: q.stat, lens: q.lens, side: q.side, part: q.part, cw: q.cw, mng: q.mng, mnp: q.mnp, sideX: q.sideX, venue: q.venue, sea: sxSeaC(q), win: q.win, ...(q.lh ? { lh: true } : {}) }), sxSetKeep = q => { if (q && q.sel && (q.mode === 'p' || q.mode === 't')) { if (q.part !== 'so' /* (a look on the side) */) sxSets.set(`${q.sel.sp}|${q.sel.k}`, sxSetOf(q)); sxLp = sxPlace(q); try { const M = sxUi.m && sxUi.m.q === q && sxUi.m.st ? sxUi.m : null; if (q.part !== 'so') sxRecentSet(q.sel, q.pg ? { pg: q.pg } : M ? { stat: M.st.key, part: M.part, ...(q.mode === 't' && M.lens ? { lens: M.lens } : {}), ...(M.cw && M.cw !== 'full' ? { cw: M.cw, [sxMnK(M.part)]: M.mn } : {}), ...(sxOk(M.line) && M.kind !== 'bin' && !M.lh ? { line: +M.line } : {}), side: M.side } : null); } catch { /* as it was */ } } };
+  const sxSets = new Map(), sxSetOf = q => ({ stat: q.stat, lens: q.lens, side: q.side, part: q.part, cw: q.cw, mng: q.mng, mnp: q.mnp, sideX: q.sideX, venue: q.venue, sea: sxSeaC(q), win: q.win, ...(q.lh ? { lh: true } : {}) }), sxSetKeep = q => { if (!preNav && q && q.sel && (q.mode === 'p' || q.mode === 't')) { if (q.part !== 'so' /* (a look on the side) */) sxSets.set(`${q.sel.sp}|${q.sel.k}`, sxSetOf(q)); sxLp = sxPlace(q); try { const M = sxUi.m && sxUi.m.q === q && sxUi.m.st ? sxUi.m : null; if (q.part !== 'so') sxRecentSet(q.sel, q.pg ? { pg: q.pg } : M ? { stat: M.st.key, part: M.part, ...(q.mode === 't' && M.lens ? { lens: M.lens } : {}), ...(M.cw && M.cw !== 'full' ? { cw: M.cw, [sxMnK(M.part)]: M.mn } : {}), ...(sxOk(M.line) && M.kind !== 'bin' && !M.lh ? { line: +M.line } : {}), side: M.side } : null); } catch { /* as it was */ } } };
   /** …and what the next one opened from the search or a link takes of it: the stat only where he can have it (a goalie has no shots; a position not known yet says nothing). */
   function sxSetFor(sel, S0) {
     const S = S0 || sxSets.get(`${sel.sp}|${sel.k}`); if (!S) return sxPgOf(sel); const c = sxCan(sel), team = sel.k === 't', lens = team && c.lens ? S.lens || 'for' : null, pos = team ? '' : sel.pos || sxPosOf.get(`${sel.sp}:${sel.id}`) || '', o = { ...sxPgOf(sel), side: S.side, ...(S.sideX ? { sideX: true } : {}), part: S.part, cw: S.cw, ...(S.mng ? { mng: S.mng } : {}), ...(S.mnp ? { mnp: S.mnp } : {}), sea: S.sea, win: S.win, ...(S.lh ? { lh: true } : {}), ...(c.venue ? { venue: S.venue } : {}), ...(lens ? { lens } : {}) };
@@ -28833,7 +28919,7 @@
   /** Where the panel was, to go back to it: its view, its folds and its scroll (sxLeave). */
   const sxSnapNow = () => ({ open: !!view.open, settings: !!view.settings, record: !!view.record, diag: !!view.diag, exOpen: view.exOpen, scroll: ui && ui.body ? +ui.body.scrollTop || 0 : 0, gid: cur.key || null });
   /** 🔍 opened: on o (a mode, a player or team, a deep link's line…) or on the search; what the panel showed is kept to go back to. */
-  function sxStart(o = {}, last = null, lines = null) { // (last: the page left on another game, kept to come back to — sxOpen; lines: the lines a page had worked out, where it is one come back to — sxReopen)
+  function sxStart(o = {}, last = null, lines = null) { if (preNav) { view.sx = { ...sxBlank(), ...o }; return; } /* (1.109.0: preSee) */ // (last: the page left on another game, kept to come back to — sxOpen; lines: the lines a page had worked out, where it is one come back to — sxReopen)
     const back = view.sx ? view.sx.back : sxSnapNow(), b2 = view.sx && view.sx.back2;
     view.mm = null; if (!view.sx) { view.settings = false; view.record = false; view.diag = false;     }
     view.open = true; sxLast = last; sxAside = null;
@@ -29078,7 +29164,7 @@
    * kept as a tap's own read is. The chart, its line and the projection stand as they are meanwhile: only more games stand behind the counts. */
   const sxDpS = { k: '', t: 0, T: 0, n: 0 }, sxFlyO = () => [...sxFly.keys()].some(p => !preP.has(p)); // (sxFlyO: a read of the page's own is under way — what is read ahead, on and on and drawing nothing as it lands, isn't one: behind it a side's supporting numbers stood at "reading" for good)
   function sxDpGo(m, key, go) {
-    if (sxStill || m.q !== view.sx || !key) return; const y = sxDpS; if (y.k !== key) { y.k = key; y.t = y.n = 0; clearTimeout(y.T); y.T = 0; }
+    if (sxStill || preIn || m.q !== view.sx || !key) return; const y = sxDpS; if (y.k !== key) { y.k = key; y.t = y.n = 0; clearTimeout(y.T); y.T = 0; }
     if (m.busy || !sxOn() || sxFlyO()) { y.t = 0; return; } y.t ||= Date.now(); const w = y.t + (y.n ? 250 : SX_WH_MS) - Date.now();
     if (w > 0) { if (!y.T) y.T = setTimeout(() => { y.T = 0; if (y.k === key && view.sx) { sxTk++; sxKick(); } }, w + 5); return; } y.n++; y.t = 0; go(); setTimeout(() => { if (view.sx) { sxTk++; sxKick(); } }, 0);
   }
@@ -29096,7 +29182,7 @@
   const sxAll0 = (G, ser, k, part, whole) => { if (k !== 'p' || part === 'full' || !ser || ser.st !== 'ok' || ser.kind === 'bin' || +ser.busy > 0) return G; const L = +ser.cap > 0 ? G.slice(0, +ser.cap) : G; if (!L.some(g => sxOk(g.v)) || L.some(g => sxOk(g.v) && +g.v !== 0) || L.every(g => sxOk(g.v))) return G; const W = new Map(((whole() || {}).games || []).map(g => [String(g.gid), +g.v || 0])), w = g => W.get(String(g.gid)) || 0; return !L.some(g => sxOk(g.v) && w(g) !== 0) && L.some(g => !sxOk(g.v) && w(g) > 0) ? G.map(g => (sxOk(g.v) ? { ...g, v: null, seg: undefined } : g)) : G; };
   function sxModel(q0) { // (q0: 1.83.4 — a copy of the page's own question, for the strip over the Stats and the Pictures page)
     { const z = mmBook(view.sx && view.sx.sel); if (z) return mmIn(z, () => sxModel(q0)); } // (1.87.0: a side or a man of ESPN's whose match was picked on the main screen: from the very matches its rows stand on, as a page of Real's has the evenings held)
-    const q = q0 || view.sx; if (!q || !q.sel) return null; if (q === view.sx) { const k = [q.sel.k, q.sel.sp, q.sel.id, q.stat, q.part, q.cw, q.lens, q.pg, q.opp, q.sea].join('|'); if (k !== sxAhK) { sxAhK = k; if (sxAhN || (sxAhM && sxPg(q).nu !== sxAhM)) { sxAhN = 0; sxAhM = null; sxVer++; } } } if (q === view.sx) try { sxCzOn(q); } catch { /* the page as it was asked for */ } if (q.pg && q.pg !== 'r') return sxPgModel(q); // (1.75.0: the Stats page's own; 1.98.0: the race's page is the chart's own question, drawn otherwise)
+    const q = q0 || view.sx; if (!q || !q.sel) return null; if (q === view.sx && !preIn) { const k = [q.sel.k, q.sel.sp, q.sel.id, q.stat, q.part, q.cw, q.lens, q.pg, q.opp, q.sea].join('|'); if (k !== sxAhK) { sxAhK = k; if (sxAhN || (sxAhM && sxPg(q).nu !== sxAhM)) { sxAhN = 0; sxAhM = null; sxVer++; } } } if (q === view.sx) try { sxCzOn(q); } catch { /* the page as it was asked for */ } if (q.pg && q.pg !== 'r') return sxPgModel(q); // (1.75.0: the Stats page's own; 1.98.0: the race's page is the chart's own question, drawn otherwise)
     const sel = q.sel, sp = sel.sp, k = sel.k === 't' ? 't' : 'p', scp = sxScOf(sp, k, q.lens, q.stat);
     let ent = null, stats = [];
     try { ent = sxEnt(sel) || null; } catch { ent = null; }
@@ -29139,9 +29225,9 @@
     const cap = ser && +ser.cap > 0 ? +ser.cap : 0, pool = cap ? games.slice(0, cap) : games, total = Math.max(ser && +ser.total > 0 ? +ser.total : 0, games.length), have = pool.filter(g => sxOk(g.v)).length; let busy = !ser || +ser.busy > 0 || ser.st === 'load', fill = !!ser && (+ser.busy > 0 || (ser.st === 'load' && q.sea === 'both' && have > 0)); const none = !busy && !have; // (fill: some of the games are in, some still being read; total: every game the filters leave, read or not)
     const flt = sxFltOn(q), sk = x => JSON.stringify([x.stat, x.lens, x.part, x.cw === 'full' ? '' : `${x.cw}${x.mn}`, x.sea, x.venue, x.opp, ...[x.wo, x.wo2].map(w => (w ? [w.id, w.on] : 0)), x.comp || 0, x.now ? 1 : 0, x.bo || 0]); if (ser && ser.st === 'ok' && !busy && !cutN) P0.in.add(sk(qe));
     const card = ent && ent.card ? ent.card : null;
-    let hold = null; if (st && !plain && !P0.set.has(hk)) { // (1.84.22)
+    let hold = null, heldP = false; if (st && !plain && !P0.set.has(hk)) { // (1.84.22)
       const nx = q.from && q.from.opp != null ? q.from.opp : card && card.next && card.next.oppTid != null ? card.next.oppTid : null; try { hold = sxHoldOf(sel, qe, st, kind, ent, raw, have, nx, uses, C0); } catch { hold = null; }
-      if (hold && have) { const t = Date.now(), t0 = P0.hold.get(hk) || t; if (!P0.hold.has(hk)) { P0.hold.set(hk, t); setTimeout(() => { sxTk++; sxKick(); }, SX_HOLD_MS + 50); } if (t - t0 >= SX_HOLD_MS && !esYg(sel, st, lens, part)) hold = null; } if (!hold && have && !(raw && raw.st === 'load')) P0.set.add(hk);
+      if (hold && preIn) { hold = null; heldP = true; } /* (1.109.0: what it waits for is asked for; nobody reads the page yet) */ if (hold && have) { const t = Date.now(), t0 = P0.hold.get(hk) || t; if (!P0.hold.has(hk)) { P0.hold.set(hk, t); if (!preIn) setTimeout(() => { sxTk++; sxKick(); }, SX_HOLD_MS + 50); } if (t - t0 >= SX_HOLD_MS && !esYg(sel, st, lens, part)) hold = null; } if (!hold && !heldP && have && !(raw && raw.st === 'load')) P0.set.add(hk);
     }
     let snaps = []; try { snaps = st ? (sxSnaps(sel, qe, pool) || []).filter(s => s && sxOk(s.v) && !(hold && hold.l && s.k === 'own')) : []; } catch { snaps = []; }
     const lnO = q.lnO && st && q.lnO.st === st.key && part === 'full' && !cwo ? +q.lnO.v : null; // (1.84.22: opened from a row of the main screen that stood on our own line: that line is this page's)
@@ -29877,7 +29963,7 @@
     if (sxqEnter()) return; const q = view.sx; if (!q || q.mode !== 'search' || !ui || !ui.sxIn) return; const s = String(ui.sxIn.value || '').slice(0, SXQ_MAX); clearTimeout(sxT); sxT = 0; if (!s.trim()) return; q.q = s; q.ask = s; sxSearchHtml(); if (sxUi.go) { try { ui.sxIn.blur(); } catch { /* the field as it is */ } sxAct('sxPick', { dataset: { i: '0' } }); } else sxAct('sxAll', { dataset: {} });
   }
   /** The words nothing here fits, underlined in the field (its text again behind it, see-through). */
-  function sxUlDraw() { const u = ui && ui.sxUl; if (!u) return; const v = ui.sxIn ? String(ui.sxIn.value || '') : '', d = v.length - v.trimStart().length; let h = '', p = 0; for (const [a, b] of view.sx && view.sx.mode === 'search' && v.trim() === String(view.sx.q || '').trim() ? sxUi.lost || [] : []) { h += `${esc(v.slice(p, a + d))}<u>${esc(v.slice(a + d, b + d))}</u>`; p = b + d; } u.innerHTML = p ? h : ''; try { u.scrollLeft = ui.sxIn.scrollLeft; } catch { /* as it stands */ } }
+  function sxUlDraw() { const u = ui && ui.sxUl; if (!u) return; const v = ui.sxIn ? String(ui.sxIn.value || '') : '', d = v.length - v.trimStart().length; let h = '', p = 0; for (const [a, b] of view.sx && view.sx.mode === 'search' && v.trim() === String(view.sx.q || '').trim() ? sxUi.lost || [] : []) { h += `${esc(v.slice(p, a + d))}<u>${esc(v.slice(a + d, b + d))}</u>`; p = b + d; } if (!p && !u.firstChild) return; /* (1.109.0: nothing underlined, as nearly always: asking the field how far it is scrolled made the browser lay the whole panel out in the middle of a draw) */ u.innerHTML = p ? h : ''; try { u.scrollLeft = ui.sxIn.scrollLeft; } catch { /* as it stands */ } }
   const sxHdRm = () => Math.max(110, sxW() - (phoneIs ? 170 : 192)); // (what the disc, the calendar and the bookmark leave of the head's row)
   /** (1.100.0) What stands beside a side's name: the league, and when it plays or that it is on → [the league's mark, the words, 1: the words on a row of their own]. On a phone the record, the league's whole word and a long name left no room for the time, and it was cut away whole.
    *  In this order: all of it; the league by its sign alone (with M, W or C for a college, whose men, women and namesakes among the pros have one sign); a pro side's or a club's with no league; fewer words ("12:00 PM" today, "Sat" another day, "live"); and where the name leaves no room for any of it, the words under it. */
@@ -30833,7 +30919,7 @@
    *  the page's own reads: one that fails leaves the line out and the page as it is. */
   const sxStStay = { k: '', t: 0, on: false, T: 0 };
   function sxStLoad(m) {
-    if (sxStill || m.q !== view.sx || m.busy) return null; const W = sxStWant(m).L; if (!W.length) return null; const y = sxStStay, id = JSON.stringify([m.sp, m.sel.id, m.st.key, m.q.sea, m.q.opp, m.q.venue, m.q.wo, W.map(w => [w.part, w.cw, w.mn])]); if (y.k !== id) { y.k = id; y.t = 0; y.on = false; try { clearTimeout(y.T); } catch { /* none */ } y.T = 0; }
+    if (sxStill || m.q !== view.sx || m.busy) return null; const W = sxStWant(m).L; if (!W.length) return null; const y = preIn ? preStay() : sxStStay, id = JSON.stringify([m.sp, m.sel.id, m.st.key, m.q.sea, m.q.opp, m.q.venue, m.q.wo, W.map(w => [w.part, w.cw, w.mn])]); if (y.k !== id) { y.k = id; y.t = 0; y.on = false; try { clearTimeout(y.T); } catch { /* none */ } y.T = 0; }
     if (!y.on) { const own = !(m.wha && (m.wha.wait || m.wha.busy)) && !(m.sdp && (m.sdp.wait || m.sdp.busy)) && !sxFlyO() && sxOn(); if (!own) y.t = 0; else if (!y.t) y.t = Date.now(); const w = !own ? 1 : y.t + SX_WH_MS - Date.now(); if (own && w > 0 && !y.T) y.T = setTimeout(() => { y.T = 0; if (y.k === id && !y.on && view.sx) { sxTk++; sxKick(); } }, w + 5); if (w > 0) return { wait: 1 }; y.on = true; }
     for (const k of sxStKs(m)) { let busy = 0; for (const w of W) { let S = null; try { S = sxSeries(m.sel, sxStQ(m, w, k)); } catch { S = null; } if (S && S.st === 'ok' && S.busy) busy++; } if (busy) return { busy }; } return { busy: 0 };
   }
@@ -31281,7 +31367,7 @@
    *  page as long as those wait (SX_WH_MS): the newest ten games' plays, then the other games on the page, and the other play-by-play of the ones Real's leave a hole in. → { n: how many are missing, busy, err, wait: 1 before they start } | null: nothing is. */
   const sxSdStay = { k: '', t: 0, T: 0, on: false };
   function sxSdLoad(m, uses) {
-    if (sxStill || m.busy || m.part === 'so' || m.plain || m.fill || !m.st || !m.cg.length || !SX_SDP.test(sxFam(m.sp))) return null; const inP = m.part !== 'full', sp = m.sp, y = sxSdStay; if (!inP && !(m.k === 'p' && sxAsTo(m.sel, [], m.st.key))) return null;
+    if (sxStill || m.busy || m.part === 'so' || m.plain || m.fill || !m.st || !m.cg.length || !SX_SDP.test(sxFam(m.sp))) return null; const inP = m.part !== 'full', sp = m.sp, y = preIn ? preStay() : sxSdStay; if (!inP && !(m.k === 'p' && sxAsTo(m.sel, [], m.st.key))) return null;
     const G = m.cg.filter(g => sxOk(g.v)), cs = m.ent && m.ent.cur, S = m.k === 't' ? [...new Set(G.map(g => g.sea).filter(Boolean))].filter(se => sxHeld(sxPathStr(sp, m.sel.id, se)) === undefined) : [], N = sxSupMiss(m.sel, G, m.st.key, inP ? { part: m.part, cw: m.cw !== 'full' ? m.cw : null, mn: m.mn } : null), n = S.length + N.un.length + N.n3.length; if (!n) return null;
     const id = JSON.stringify([m.k, sp, m.sel.id, m.st.key, m.lens, m.part, m.cwk, m.W[0], m.q.opp, m.q.venue, m.q.sea, m.q.wo, m.q.wo2, m.q.comp, m.q.now, m.q.bo]); if (y.k !== id) { y.k = id; y.t = 0; y.on = false; try { clearTimeout(y.T); } catch { /* none */ } y.T = 0; }
     if (!y.on) { const own = !(m.ser && m.ser.hold) && !(m.wha && (m.wha.wait || m.wha.busy)) && !sxFlyO() && sxOn(); if (!own) y.t = 0; else if (!y.t) y.t = Date.now(); const w = !own ? 1 : m.wha && sxWhStay.on && sxWhStay.t ? 0 : y.t + SX_WH_MS - Date.now(); if (own && w > 0 && !y.T) y.T = setTimeout(() => { y.T = 0; if (y.k === id && !y.on && view.sx) { sxTk++; sxKick(); } }, w + 5); if (w > 0) return sxOn() ? { n, busy: 0, err: 0, wait: 1 } : null; y.on = true; } if (m.k === 'p' && !m.hold && !sxPg(m.q).nuS) sxNuKeep(m.q); /* (1.93.0: once the page has said its number, not while it is working it out: a quarter's assists stood at the usual share, and went by his own on the next page) */
@@ -31607,7 +31693,7 @@
    *  through the page's own controller: another player, a hidden tab or a closed page asks no more. What this tab holds shows at once, with no wait. The rest of the window once those and the supporting numbers are in (rest: 1.93.0; a tap before it). → sxWhAsk's, or { wait: 1, busy } before they start | null: nothing times it. */
   const SX_WH_MS = 1200, sxWhStay = { k: '', t: 0, T: 0, on: false };
   function sxWhLoad(m0, uses, rest) {
-    const m = sxWhM(m0), k = sxStill ? '' : sxWhKind(m); if (!k || k === 'sets') return null; const R = sxWhR(m), y = sxWhStay;
+    const m = sxWhM(m0), k = sxStill ? '' : sxWhKind(m); if (!k || k === 'sets' || (preIn && (m0.busy || m0.fill))) return null; const R = sxWhR(m), y = preIn ? preStay() : sxWhStay;
     const id = JSON.stringify([m.k, m.sp, m.sel.id, m.st.key, m.lens, m.part, m.cwk, m.W[0], sxWhLn(m), m.side, m.q.opp, m.q.venue, m.q.sea, m.q.wo, m.q.wo2, m.q.comp, m.q.now, m.q.bo]); if (y.k !== id) { y.k = id; y.t = 0; y.on = false; try { clearTimeout(y.T); } catch { /* none */ } y.T = 0; }
     if (!y.on && R && (R.un || R.rows.some(x => x.n3s))) {
       const own = !m0.busy && !m0.fill && !sxFlyO() && sxOn(); if (!own) y.t = 0; else if (!y.t) y.t = Date.now(); const w = own ? y.t + SX_WH_MS - Date.now() : 1;
@@ -32060,12 +32146,13 @@
   function sxCwKeep(q) { q.line = null; q.lnF = null; q.sideX = false; q.pn = undefined; if ((q.cw || 'full') !== 'full') { const m = sxModel(); if (!m || m.cw !== q.cw) q.cw = 'full'; } q.line = sxTyGet(q); }
   /** (1.83.8) The word Stats: the main screen, its first page; on it already, to its top. */
   function sxHome() { if (view.mm && view.sx) { mmShut(); return; } if (view.sx && !view.settings) { if (hmShown() || hmUnfind()) { nvTop(); return; } } nvLeave(); hmHomeAt = true; sxStart({}, sxLast); }
+  const sxLkGo = (q, d) => { if (q && d.id) { const k = d.v === 'p' ? 'p' : 't', sp = q.sel && q.sel.sp; sxTo({ k, sp, id: d.id, n: d.n || d.k || '', ...(d.k ? { key: d.k } : {}), ...(k === 't' ? { tid: d.id } : d.t ? { tid: d.t } : {}), ...(d.p ? { pos: d.p } : {}) }, { ...sxKeep1(k, sp, d.p), ...(d.so ? { stat: d.so, part: 'so', pg: null } : {}) }); } };
   function sxAct(a, t, e) {
     const d = (t && t.dataset) || {}, v = d.v; sxUi.act = Date.now(); sxUi.lnT = /^sx(?:Line|Snap|Side)$/.test(a) ? sxUi.act : 0; sxUi.lnK = sxUi.pk; // (his own tap: the page may move for it; 1.93.0: but for a step of the line, sxDraw's still)
     if (!/^sx(Line|Snap|Side)$/.test(a)) sxBlur(); sxLnEnd(a);
     const q = view.sx;
     if (a === 'sxOpen') { sxHome(); return; }
-    if (a === 'sxLk') { if (q && d.id) { const k = d.v === 'p' ? 'p' : 't', sp = q.sel && q.sel.sp; sxTo({ k, sp, id: d.id, n: d.n || d.k || '', ...(d.k ? { key: d.k } : {}), ...(k === 't' ? { tid: d.id } : d.t ? { tid: d.t } : {}), ...(d.p ? { pos: d.p } : {}) }, { ...sxKeep1(k, sp, d.p), ...(d.so ? { stat: d.so, part: 'so', pg: null } : {}) }); } return; } // (so: a name in the shoot-outs' own table)
+    if (a === 'sxLk') { sxLkGo(q, d); return; } // (so: a name in the shoot-outs' own table)
     if (a === 'sxFrom') { sxFromEl(t, e); return; }
     if (!q) return; if (sxqAct(a, d, q)) return;
     if (/^sxCal/.test(a)) { if (sxSkAct(a, d, q)) { sxSoEnd(); render(); } return; } // (1.81.0: the schedule)
@@ -36622,7 +36709,8 @@ let trayRoot = null;
   document.addEventListener('visibilitychange', e => { if (!document.hidden) { try { lpReset(); } catch { /* (1.70.12 (l): the poll from 4 s again) */ } } if (e.isTrusted && !document.hidden && cur.watch && Date.now() - lastLiveCheck > 12000) liveCheck(); });
 
 /** Real's US day of a moment (its day lists are by the US day): the date in the US East. */
-  const easternDay = ms => { try { return dtTxt(ms, DT_ET, 'en-CA'); } catch { return new Date(ms - 5 * 3600e3).toISOString().slice(0, 10); } };
+  const edM = new Map(), easternDay = ms => { const q = Math.floor(ms / 9e5); let d = edM.get(q); if (d === undefined) { if (edM.size > 3000) edM.clear(); edM.set(q, (d = easternDay0(ms))); } return d; }; // (1.109.0: kept by the quarter of an hour, in which no day turns anywhere: a draw of the main screen asked it eight hundred times)
+  const easternDay0 = ms => { try { return dtTxt(ms, DT_ET, 'en-CA'); } catch { return new Date(ms - 5 * 3600e3).toISOString().slice(0, 10); } };
   const bgTime = ms => dtTxt(ms, DT_HM);
 
   const bgRunOf = key => (!key ? null : BGQ.run && BGQ.run.key === key ? BGQ.run : (BGQ.lr && BGQ.lr.get(key)) || (BGQ.fin && BGQ.fin.key === key ? BGQ.fin : null));
@@ -38244,7 +38332,7 @@ let trayRoot = null;
       { const d = lightAt + LIGHT_CAP_MS - Date.now(); if (d > 0) { await sleep(d); if (!mine() || cur.key !== key || document.hidden) return; } } const at = lastLiveCheck = lightAt = Date.now(), j = await realGetRaw(`/games/${w.id}/sport/${w.sport}/light`, { noHold: true }); if (!mine() || cur.key !== key) return; const game = sgUp(brkFix(j?.game, w.sport, cur.game, cur.livePeriods), w.sport); if (!game || +game.id !== +w.id) { render(); return; } signedOutAt = 0;
       const was = cur.game; cur.game = game; cur.gameAt = at; markScore(game, at); pushLight(game, w.sport, at); lgsSee(game); if (was && +was.id === +game.id) stopSee(was, game, at, 'read');
       if (was && isLive(game) && (+was.awayTeamScore || 0) + (+was.homeTeamScore || 0) !== (+game.awayTeamScore || 0) + (+game.homeTeamScore || 0)) renderBy(); if (isEnded(game)) { if (playedOut(game)) await gmEnd(w, key, game); render(); return; } gmClock(w, game);
-      if (isLive(game) && (gmSeen() || sv) && Date.now() - Math.min(+cur.boxAt || 0, boxWholeAt()) >= (w.sport === 'golf' ? 110e3 /* (a whole board, 230 KB, and a hole takes a quarter of an hour: every two minutes, as a golfer's page always did) */ : view.open ? PROJ_GAP : 30000)) { if (boxReadP) { await boxReadP; if (!mine() || cur.key !== key) return; } else if (!(await readLiveBox(w, mine))) return; } renderBy(); if (view.sx) sxKick();
+      if (isLive(game) && (gmSeen() || sv) && Date.now() - Math.min(+cur.boxAt || 0, boxWholeAt()) >= (w.sport === 'golf' ? 110e3 /* (a whole board, 230 KB, and a hole takes a quarter of an hour: every two minutes, as a golfer's page always did) */ : view.open ? PROJ_GAP : 30000)) { if (boxReadP) { await boxReadP; if (!mine() || cur.key !== key) return; } else if (!(await readLiveBox(w, mine))) return; } renderBy();
     } catch (x) { if (String(x?.message || x) === 'no-headers') { if (!cur.game || dueLive(cur.game)) signedOutAt ||= Date.now(); } else note('Live check crashed', errLine(x)); render(); } finally { if (mine()) liveChecking = false; }
   }
   /** Which way a sport's clock runs, told by two looks that agree (a break's 0:00 never counts). */
