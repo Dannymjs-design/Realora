@@ -33,7 +33,10 @@ const SB0 = '  /* ---- 1.95.0 — the other source stands by (sby*) */\n', SB1 =
 /** 1.96.0 — a count shown before Real's box has it, and how old the numbers are (pv*, ag*): they lay the plays over the pages of 🔍 and the main screen too, and go out with them; what the game's own cards call answers as with nothing heard. */
 const PV0 = "  /* ---- 1.96.0 — a count shown before Real's box has it (the owner", PV1 = '  setInterval(agTick, 1000);\n', PVS = "  const PV = { sig: '' }, pvNow = () => null, sbyCur = () => cur.liveBox, pvRow = () => null, pvTxt = () => '', pvHeard = () => {}, pvLanded = () => {}, nbAhead = () => false, nbGo = () => false, nhlPlays = () => 0, nbapPlays = () => 0, NB_GAP = 6000, agHtml = () => '', agTick = () => {};\n";
 const noPv = src => { const a = src.indexOf(PV0), b = src.indexOf(PV1, a); if (a < 0) return src; if (b < 0 || src.indexOf(PV0, a + 1) > 0) throw new Error('the counts from plays were not found by their marks'); return src.slice(0, a) + PVS + src.slice(b + PV1.length); };
-const noHm = src0 => { const names = new Set(); let cut = 0, src = noPar(noStc(noMm(noDn(noSby(noBd(noPv(src0)))))));
+/** 1.97.0 — the lines of his apps, through Edge (bk*): cut out by its first and last comment lines; its places on the pages then stand empty, as with no Edge key. */
+const BK0 = "  /* ---- 1.97.0 — the lines of his apps, through his Edge\n", BK1 = '  /* ---- 1.97.0 — the lines of his apps, through his Edge (end) */\n', BKS = "  const agoS = ms => `${Math.round(ms / 1000)} s`, bkStrip = () => '', bkRowTag = () => '', bkSvTag = () => '', bkCard = () => '', bkTile = () => '', bkPaint = () => {}, bkTurn = () => {}, bkSetHtml = () => '', bkExW = () => '';\n";
+const noBk = src => { const a = src.indexOf(BK0), b = src.indexOf(BK1, a); if (a < 0) return src; if (b < 0 || src.indexOf(BK0, a + 1) > 0) throw new Error('the apps\' lines were not found by their marks'); return src.slice(0, a) + BKS + src.slice(b + BK1.length); };
+const noHm = src0 => { const names = new Set(); let cut = 0, src = noPar(noStc(noMm(noDn(noSby(noBd(noPv(noBk(src0))))))));
   for (const [A, E] of HMB) { const a = src.search(A), e = E.exec(src); if (a < 0 && !e) continue; if (a < 0 || !e || e.index < a) throw new Error('the main screen\'s blocks were not found by their marks'); const b = src.slice(a, e.index + e[0].length); cut += b.split('\n').length; for (const m of b.matchAll(/^ {2}(?:async )?(?:const|let|function\*?) +(.*)$/gm)) for (const n of m[1].matchAll(/\b(hm[A-Z]\w*|HM_\w+|HM)\b(?=\s*(?:=[^=>]|,|\(|;))/g)) names.add(n[1]); src = src.slice(0, a) + src.slice(e.index + e[0].length); }
   return { src, cut, names }; };
 const A0 = '  /* 1.71.0 — the stat explorer: engine (', A1 = '  /* ---- 1.71.0 — the stat explorer: engine (end) */\n', B0 = '  /* 1.71.0 — the stat explorer: the page (', B1 = '  function renderInner() {\n';
@@ -55,4 +58,4 @@ const noSx = src0 => {
   const left = [...names].filter(n => !(n in all) && n !== 'SX_SOFT' && new RegExp(`\\b${n}\\b`).test(code.replace(/\/\/ .*$/gm, '')));
   return { src: rest, cut: eng.split('\n').length + page.split('\n').length + h.cut, left, neu };
 };
-module.exports = { noS3, noSx, noBd, noSby, noPar, noPv };
+module.exports = { noS3, noSx, noBd, noSby, noPar, noPv, noBk };
