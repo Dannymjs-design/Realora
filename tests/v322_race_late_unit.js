@@ -1,5 +1,5 @@
 // 1.106.0 — the race's table never lands under a number already said (the owner's page of Booker in a fresh tab: 29.7, then 32, then 31.1 within 18 s while the game and its clock stood still).
-// A stand-in Edge whose table lands late, and evenings (the rows that prove a man) that land late. 1 the table late · 2 the proof late · 3 in the first seconds a page waits and says it once · 4 one number: page, row, saved line, at every step · 5 the one question "is the race in this number"
+// A stand-in Edge whose table lands late, and evenings (the rows that prove a man) that land late. 1 the table late · 2 the proof late · 3 in the first seconds a page waits and says it once · 4 one number: page, row, saved line, at every step · 5 the one question "is the race in this number" (sxRtbUsed, the page's)
 // v321 (the form that was scored, to the digit) stays as it is: nothing here changes what the table says once it counts.
 'use strict';
 const fs = require('fs'), path = require('path'), { check, done } = require('./_script'), J = JSON.stringify;
@@ -7,7 +7,7 @@ const T = async (name, f) => { let ok = false, d; try { [ok, d] = await f(); } c
 const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', mo = n => A[n >> 6] + A[n & 63], K = ['pts', 'reb', 'ast', 'fga'];
 (async () => {
   const r = (() => { let x = 777; return () => (x = (x * 1103515245 + 12345) % 2147483648) / 2147483648; })(), at = () => Math.ceil(r() * 2880), str = (n, w) => { const L = []; for (let c = n; c > 0;) { const q = w ? Math.min(c, 1 + Math.floor(r() * 3)) : 1; L.push([at(), q]); c -= q; } return L.sort((a, b) => a[0] - b[0]).map(([t, q]) => mo(t) + (w ? q : '')).join(''); };
-  const LS = require('./_script'), l0 = LS.load; LS.load = (names, st, o = {}) => l0([...new Set([...names, 'sxRtbPut', 'sxRtbIn', 'sxRtbR', 'sxRtbOf', 'sxRtbNo', 'sxRtbP', '~sxRtbOn', '~sxRtbLt', 'sxRtbWait', 'RTB', 'hmPlays', 'hmB', 'sxValP', 'BDL', 'bdSt', '~sxNbM', 'hmSel', 'hmNow', 'hmTG', 'HM'])], st, o);
+  const LS = require('./_script'), l0 = LS.load; LS.load = (names, st, o = {}) => l0([...new Set([...names, 'sxRtbPut', 'sxRtbIn', 'sxRtbR', 'sxRtbOf', 'sxRtbNo', 'sxRtbP', '~sxRtbUsed', '~sxRtbLt', 'sxRtbWait', 'RTB', 'hmPlays', 'hmB', 'sxValP', 'BDL', 'bdSt', '~sxNbM', 'hmSel', 'hmNow', 'hmTG', 'HM'])], st, o);
   const { sim, cut, world, squad, selP, bulk, clock, run } = require('./_live_sum_world'), sp = 'nba', s = sim(sp, { seed: 3 }), P = squad(sp);
   /** The evenings landed: windows j of six (all of them: everybody's season; [0]: the newest fortnight alone). */
   const land = (W, js = [0, 1, 2, 3, 4, 5], days = 14) => { const R = bulk(sp).playerBoxScores, D = k => new Date(clock.T00 - k * 864e5).toISOString().slice(0, 10); if (!W.S.HM.W.get(sp)) W.S.HM.W.set(sp, { w: 7, n: 0, none: 0, cut: null, tap: false, cap: 14 }); for (const j of js) { const i = 2 + 14 * j, w = { from: D(i + days - 1), to: D(i) }; W.S.hmLand(sp, w, { playerBoxScores: R.filter(x => { const d = String(x.dateTime).slice(0, 10); return d >= w.from && d <= w.to; }) }); } };
@@ -29,7 +29,7 @@ const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', mo
   await T('2a a fresh tab: the table in, the evenings still to come. Nobody is proven, so the numbers are made without it; the evenings land eight seconds later and the table still counts for nobody while the score stands, though every man is proven now', async () => {
     const W = await mkW({ cold: 1 }), S = W.S; land(W, [0], 3); S.sxRtbIn(TB); const sel = selP(sp, P[0]), p0 = S.sxRtbOf(sel), a = nums(S), a0 = diff(a, bare(S)); await run(8000); land(W); S.sxNbM && S.sxNbM.clear(); const p1 = S.sxRtbOf(sel), b = nums(S), n = diff(b, bare(S)), live = b.filter(x => x != null).length; return [!p0 && !!p1 && a0 === 0 && live > 20 && n === 0, [!!p0, !!p1, a0, live, n]]; });
   await T('2b …it comes in with the next score, and the page, asked the one question, says no before and yes after', async () => {
-    const W = await mkW({ cold: 1 }), S = W.S; land(W, [0], 3); S.sxRtbIn(TB); nums(S); await run(8000); land(W); const p = P.find(q => { const z = S.sxEst(selP(sp, q), { stat: 'pts', part: 'full', line: null }); return z && z.live && z.v0 >= 12; }), sel = S.hmSel(sp, String(p.id)), r0 = await W.open(sel, { stat: 'pts' }, 2), on0 = S.sxRtbOn(r0.m), A0 = r0.m.A; W.put(M2); const r1 = await W.open(sel, { stat: 'pts' }, 2), on1 = S.sxRtbOn(r1.m), A1 = r1.m.A, z = S.sxRtbNo(() => S.sxEst(sel, { stat: 'pts', part: 'full', line: null }));
+    const W = await mkW({ cold: 1 }), S = W.S; land(W, [0], 3); S.sxRtbIn(TB); nums(S); await run(8000); land(W); const p = P.find(q => { const z = S.sxEst(selP(sp, q), { stat: 'pts', part: 'full', line: null }); return z && z.live && z.v0 >= 12; }), sel = S.hmSel(sp, String(p.id)), r0 = await W.open(sel, { stat: 'pts' }, 2), on0 = S.sxRtbUsed(sel, 'pts'), A0 = r0.m.A; W.put(M2); const r1 = await W.open(sel, { stat: 'pts' }, 2), on1 = S.sxRtbUsed(sel, 'pts'), A1 = r1.m.A, z = S.sxRtbNo(() => S.sxEst(sel, { stat: 'pts', part: 'full', line: null }));
     return [!!A0 && !!A0.live && on0 === false && on1 === true && Math.abs(A1.v - z.v) > 1e-9, [on0, on1, A0 && A0.v, A1 && A1.v, z && z.v]]; });
 
   // ---- 3 the first seconds
@@ -45,8 +45,8 @@ const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', mo
     await three('before'); await run(4000); S.sxRtbIn(TB); await three('landed'); W.put(M2); await three('next score'); return [ps.length >= 3 && n >= 9 && !bad.length, [n, bad.slice(0, 3)]]; });
 
   // ---- 5 the one question
-  await T('5 sxRtbOn(page): no with no table, no for a side, no before a game, no for a stat the table has nothing of; yes where the strip\'s own number is another one without it', async () => {
+  await T('5 sxRtbUsed(player, stat): no with no table, no for a stat the table has nothing of; yes where the number just made is another one without it', async () => {
     const W = await mkW(), S = W.S; S.sxRtbIn(TB); const p = P.find(q => { const a = S.sxEst(selP(sp, q), { stat: 'pts', part: 'full', line: null }), b = S.sxRtbNo(() => S.sxEst(selP(sp, q), { stat: 'pts', part: 'full', line: null })); return a && b && a.live && Math.abs(a.v - b.v) > 1e-9; }), sel = S.hmSel(sp, String(p.id));
-    const yes = S.sxRtbOn((await W.open(sel, { stat: 'pts' }, 2)).m), stl = S.sxRtbOn((await W.open(sel, { stat: 'stl' }, 2)).m), T0 = S.RTB.T; S.RTB.T = null; const none = S.sxRtbOn((await W.open(sel, { stat: 'pts' }, 1)).m); S.RTB.T = T0; return [yes === true && stl === false && none === false && S.sxRtbOn(null) === false && S.sxRtbOn({}) === false, [yes, stl, none]]; });
+    S.sxEst(sel, { stat: 'pts', part: 'full', line: null }); const yes = S.sxRtbUsed(sel, 'pts'), stl = S.sxRtbUsed(sel, 'stl'), V = await mkW(), Z = V.S; Z.sxEst(sel, { stat: 'pts', part: 'full', line: null }); const none = Z.sxRtbUsed(sel, 'pts'); return [yes === true && stl === false && none === false, [yes, stl, none]]; });
   done();
 })();
