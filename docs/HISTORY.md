@@ -4563,12 +4563,19 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
   - **Real's rows of an evening needn't say who started** (where fewer than ten of a side are marked in a match): an hour on the pitch counts there, and the words say "an hour or more in 9 of 11".
   - **A missing man's own page** still had "on track now" for a match of ESPN's: no number now, and why not, as Real's matches have it (`mmNoSq` at `sxEst`'s door, `sxNwOff`).
   - It reads nothing new of Real. An ESPN match opened without having been picked first has both sides' matches read once (`mmMk`, the read a picked one always had).
+- **1.108.1 (Jan 1 2027) — college football's score on the race** (the owner: "another bug", with a picture of Iowa at Notre Dame at half-time: a straight dashed line from 0 to 35, "Reading the plays so far" for good, "Q1 0 Q2 35" under it, and an empty bar).
+  - **Nobody asked its plays.** Every other sport's box says when its scores came; college football's has none of it. The race asks for the plays now (`lapNd`: the game's whole list, once a minute at most, only while the race is on screen and only when there is a score they don't have yet).
+  - **Until they are in, and where they don't come, Real's own row of the quarters says what stood at each one's end** (14, then 35), dashed in between.
+  - **"Q1 0 Q2 35" was made up**: a part whose two ends aren't known says "–", or nothing (`lapPgParts`).
+  - **A play on a period's first second was the period before's**: a field goal on the first play of the 2nd quarter made the 1st 17 of 14. In every sport with a clock, past games too (`lapCv`).
+  - The bar names a side's own numbers of tonight (yards, first downs, turnovers …) as it does of its past games.
 
 ## Tests by version
 
 - **1.105.0** — new: `v321_race_table_unit` (12: the shared table, the scored form worked out again, to the digit as before elsewhere, one number, without it for a reading, no read of Real, Edge's engine). `v303_engine_door_unit` 6: the table's address.
 - **1.106.3** — new: `v330_corners_first_unit` (his picture; by the side's number; cards, never shots; unconfirmed; the projection; the words; what it asks).
 - **1.106.1** — new: `v327_closest_match_unit` (the match counted again second by second, on the page, its tap, and how long a goal of ESPN's takes), `v328_goal_first_unit` (a goal at the timing of Jan 1 2027, 1.106.0 against this; taken back; what it never does; ESPN's events). `_speed_world.js` has `goal`. `v253` 3b and 5c: the new paces. Preview `race-match`.
+- **1.108.1** — new: `v333_race_score_unit` (his picture; what is asked; the quarters with the plays and without; a play on a period's first second).
 - **1.107.0** — new: `v331_race_part_unit` (each period counted again from the plays; tonight's; the list; the bar's numbers; the lit line's, the row's; the way from the chart and back). `v312` 1b: the period is there now. Previews: `race-part-*`, `race-nums*`.
 - **1.108.0** — new: `v332_who_missing_unit` (the card counted again by hand on ESPN's match and on Real's; what it asks; that no chance moves; the missing man's page). Preview `more-gone` (`tools/preview/more.js`: `gone`, `sheets`).
 - **1.106.4** — new: `v329_match_watch_unit` (each of the above, wrong on 1.106.3). `tools/preview/more.js`: ids as long as ESPN's and its sides named in the box, so the other play-by-play can be asked of a made-up match too; `v254` 7 follows (a match is read once for its box and once more for its plays).
