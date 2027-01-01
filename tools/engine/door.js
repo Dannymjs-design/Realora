@@ -10,6 +10,7 @@
 //   const E = await engine({ file: '/path/to/real-predictor.user.js', leagues: ['nba'], feed });
 //   E.version · E.sha · E.look(league) · E.info() · E.night(league) · E.ask([…]) · E.history(league, who, stat, line, 30)
 //   E.reading({ league, gameId, at, players }) · E.status(league, gameId, who) · E.about(league, gameId) · E.final(league, gameId, asks)
+//   E.race({ league, player, stat, line, side, gameId })        where tonight's number stands among his last 20 games at this moment (1.98.0)
 // The door has no timer of its own: whoever holds it calls look(league) (every 5 s while a game is near or on, else every minute).
 //
 // feed(path) → Promise<{ st: 200 | 404 | 503, body }>: one of Real's own paths, answered in Real's shapes (tools/engine/feed_bdl.js makes one
@@ -26,7 +27,9 @@ const fs = require('fs'), crypto = require('crypto');
 const NAMES = ['HM', 'view', 'wrappedFetch', 'hmPump', 'hmOpen', 'hmReset', 'sxBlank', 'hmGames', 'hmNow', 'hmGame', 'hmSel', 'hmSide', 'hmB', 'hmLiveBox', 'hmLiveLand', 'hmHear', 'hmListPath', 'hmDay',
   'sxEst', 'sxPathLog', 'sxLogParse', 'sxValP', 'sxPut', 'sxRmOf', 'sxStatBy', 'hmValsA'];
 /** Loaded only where the script has them (the door runs on a script from before them too). plSt: "Is he playing?", one answer for every sport. */
-const MAYBE = ['plSt', 'svrTell', 'svrM', 'normName'];
+const MAYBE = ['plSt', 'svrTell', 'svrM', 'normName', 'lapOf', 'lapQuote', 'lapFrom', 'sxFeedParse', 'sxPathFeed', 'sxHeld', 'sxAgain'];
+/** The race's names (1.98.0): with one of them missing race() answers null, and the rest of the door is as it was. */
+const RACE = ['lapOf', 'lapQuote', 'lapFrom', 'sxFeedParse', 'sxPathFeed', 'sxHeld', 'sxAgain'];
 const RJ = (status, body) => ({ status, ok: status >= 200 && status < 300, headers: { get: k => (k === 'content-type' ? 'application/json' : null) }, json: async () => body || {} });
 const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const num = x => typeof x === 'number' && Number.isFinite(x);
@@ -55,7 +58,7 @@ async function engine(o = {}) {
   if (num(o.at)) clockAt(o.at);
   const src = fs.readFileSync(o.file, 'utf8'), version = (/@version\s+(\S+)/.exec(src) || [])[1] || '', sha = crypto.createHash('sha256').update(src).digest('hex');
   const leagues = (o.leagues || ['nba']).slice(), liveMs = o.liveMs || 5000, inLg = p => leagues.some(s => new RegExp(`/${s}(?:/|\\?|$)`).test(p));
-  const st = { asked: 0, refused: 0, listAt: {}, boxAt: {}, soft: 0, err: '', fd: new Map() };
+  const st = { asked: 0, refused: 0, listAt: {}, boxAt: {}, soft: 0, err: '', fd: new Map(), fly: new Map() };
   /** Real's path → the feed's answer. /odds/ never; another league's: not here. "Not here yet" (503) is remembered, so the next look asks again. */
   const feed = async p => { if (/\/odds\b/i.test(p)) { st.refused++; return { st: 404, body: null }; } if (!inLg(p)) return { st: 404, body: null }; st.asked++; let r = null; try { r = await o.feed(p); } catch (e) { st.err = String((e && e.message) || e).slice(0, 120); r = { st: 503 }; } if (r && r.st === 200 && r.body) return r; if (!r || r.st !== 404) st.soft++; return { st: 404, body: null }; };
   const has = n => new RegExp(`(?:function\\*? |const |let )${n}\\b`).test(src), [S, store] = boot(src, [...NAMES, ...MAYBE.filter(has)], async url => { url = String(url); if (/livefeed/.test(url)) return RJ(200, {}); const p = url.replace(/^https:\/\/(?:mobile)?web\.realapp\.com/, ''), r = await feed(p), m = /^\/home\/(\w+)\/day\/next/.exec(p); if (r.st === 200 && m) st.listAt[m[1]] = Date.now(); return RJ(r.st, r.body); });
@@ -80,6 +83,8 @@ async function engine(o = {}) {
   async function look0(sp, max) {
     if (st.soft) { st.soft = 0; S.HM.err.clear(); S.HM.mt.clear(); } if (S.HM.stop) S.HM.stop = ''; if (!S.HM.open) S.HM.stale = true; S.hmOpen();
     const G = games(sp), age = Date.now() - (st.listAt[sp] || 0); if (st.listAt[sp] && age > (G.some(near) ? 20000 : 10 * 60000)) { const p = S.hmListPath(sp, S.hmDay()), r = await feed(p); if (r.st === 200) { S.hmHear(p, r.body); st.listAt[sp] = Date.now(); } }
+    // (Who is hurt the script reads as its screen opens, and again only when it is opened anew; the door's stays open. So it is told its notes are old: every 5 minutes with a game near or on, else every 20.)
+    const nt = S.HM.N.get(sp); if (nt && Date.now() - nt.at > (G.some(near) ? 5 : 20) * 60000) { nt.at = 0; S.HM.stale = true; }
     await pump(max || o.pumpMs || 8000); await live(sp);
   }
   if (o.wait !== false) for (const sp of leagues) await look0(sp, o.fillMs || 120000);
@@ -150,8 +155,31 @@ async function engine(o = {}) {
       const pid = String(a.who.id); if (![...G.p.keys()].some(k => String(k) === pid)) return { state: 'void', why: 'didnt-play' }; const x = S.hmValsA(sp, pid, a.stat).find(y => y.g === G || String(y.g.gid) === id); return x && num(x.v) ? { state: 'final', n: x.v } : open(); } catch { return open(); } });
   }
 
+  /** "Race against himself", for a saved line and for an alert's last sentence: where tonight's number stands among his last 20 games at this same moment of the game, and in how many of them
+   *  he added enough from here on. Every count is the script's own (lapOf, lapQuote, lapFrom: nothing is worked out here), over "his last 20" with no filter, by the box's number alone.
+   *  A past game stands in it only where its plays come to his box (the script's rule); its plays are asked of the feed as Real's own game feed, one answer a game for every player of both
+   *  sides, each once (a finished game's never change).
+   *  NOTHING WAITS FOR A READ: the answer is made at once from the plays that are held, the games still missing are asked for behind it (one after the other; what the feed hasn't got
+   *  yet, 503, is asked again at the next call), and the next call has them. `wait: true` (the tests, the fixture) comes back only once they were all asked for.
+   *  → null: no race in this script, or he isn't known | { can: 0, no: why in words } | { can: 1, quote: { k, n, w: 'ahead of 12 of 15' } | null, from: { k, n, push } | null,
+   *      games: how many stand in it, of: how many were looked at, pend: how many of them have no plays here yet, out: how many are here and left out (the plays don't come to his box,
+   *      or a play has no clock), miss: [words], at: { x, v, clock } | null }
+   *  quote and from are null before his game is on, once it is over, and under 8 games (the study's rule, the script's LAP_MIN). from needs a line. */
+  const feedIn = (sp, p) => { let f = st.fly.get(p); if (!f) { f = (async () => { const r = await feed(p); if (r.st !== 200) return 0; let x = null; try { x = await S.sxFeedParse(r.body, sp, 'all'); } catch { x = null; } S.sxPut(p, x || { none: 1 }, 864e5); S.sxAgain(); return 1; })().catch(() => 0).finally(() => { st.fly.delete(p); }); st.fly.set(p, f); } return f; };
+  async function race(a) {
+    if (!a || RACE.some(k => typeof S[k] !== 'function')) return null; const sp = a.league; if (!leagues.includes(sp) || a.stat == null) return null;
+    const id = String(a.player && typeof a.player === 'object' ? a.player.id : a.player), g0 = gameOf(sp, a.gameId) || games(sp)[0], sea = (g0 && g0.sn) || null; let sel = null; try { sel = S.hmSel(sp, id); } catch { sel = null; } if (!sel || !sel.n || !sea) return null;
+    const line = num(a.line) ? a.line : null, side = /^u/i.test(String(a.side || '')) ? 'u' : 'o', q = { stat: a.stat, part: 'full', line, side, lap: {} }, ask = () => { try { return S.lapOf(sel, q, { plain: 1, line, side, proj: null }); } catch (e) { st.err = String(e && e.message).slice(0, 120); return null; } };
+    const lp = S.sxPathLog(sp, id, sea), la = st.fd.get(lp) || 0; if (Date.now() - la > 6e5 || S.sxHeld(lp) === undefined) { const r = await feed(lp); let lg = null; if (r.st === 200) { try { lg = S.sxLogParse(r.body, sp, id); } catch { lg = null; } } if (!lg || !Array.isArray(lg.g)) return null; S.sxPut(lp, lg, 36e5); if (st.fd.size > 4000) st.fd.clear(); st.fd.set(lp, Date.now()); S.sxAgain(); }
+    let L = ask(); if (!L) return null; if (!L.can) return { can: 0, no: L.no || '' };
+    const lack = () => (L.G || []).map(g => S.sxPathFeed(sp, g.gid, 'all')).filter(p => S.sxHeld(p) === undefined), need = lack();
+    if (need.length) { const work = (async () => { for (const p of need) await feedIn(sp, p); })(); if (a.wait) { await work; L = ask(); if (!L || !L.can) return null; } }
+    const pend = lack().length, now = L.now && !L.now.over && num(L.now.x) && num(L.now.v) && !L.now.un ? L.now : null; let Q = null, F = null; try { Q = S.lapQuote(L); if (now && line != null) F = S.lapFrom(L, now.x, now.v); } catch (e) { st.err = String(e && e.message).slice(0, 120); }
+    return { can: 1, quote: Q ? { k: Q.k, n: Q.n, w: Q.w } : null, from: F && !F.few && !F.end ? { k: F.k, n: F.n, push: F.push || 0 } : null, games: L.past.length, of: L.of, pend, out: Math.max(0, L.of - L.past.length - pend), miss: (L.miss || []).map(x => x[1]), at: now ? { x: now.x, v: now.v, clock: now.clk || null } : null };
+  }
+
   return {
-    version, sha, look, reading, status, about, final,
+    version, sha, look, reading, status, about, final, race,
     info() { const L = {}; for (const sp of leagues) { let b = null; for (const g of games(sp)) { const X = S.hmLiveBox(g); if (X && X.at > (b || 0)) b = X.at; } L[sp] = { through: through(sp), games: held(sp), boxAt: b }; } return L; },
     night(league) {
       if (!leagues.includes(league)) return []; let P = null; try { P = S.hmB(league).P; } catch { P = new Map(); }
