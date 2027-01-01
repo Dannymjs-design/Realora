@@ -64,6 +64,7 @@ const lp = r => r.part('lp'), W = r => words(lp(r));
       return [F.push > 0 && dots.split('class="lpdp"').length - 1 === F.push && dots.split('class="lpdw"').length - 1 === F.k && /lands on it/.test(a.t) && a.t.includes(`${F.k} of ${F.n} cleared ${hit}`) && a.t.includes(`${F.push} landed on it`), `line ${hit}: ${F.k} of ${F.n}, push ${F.push}`]; });
     await T('11e real, live: "Games like tonight" is the engine\'s list, a row a game', async () => { const K = E.lapLike(L0, L0.now.x, L0.now.v), rows = p0.h.split(/class="lapr[" ]/).length - 1; return [K ? rows === K.G.length && p0.t.includes(`Games like tonight ${K.k} of ${K.n}`) : /Too few of his games stood near/.test(p0.t), `${K ? K.G.length : 'none'} / ${rows}`]; });
     await T('11f real, live: not in Real\'s box yet: "His number isn\'t here yet.", the lines drawn, nothing counted', async () => { on(1); const a = await page({ line: 24.5 }); on(); return [!a.L.now || a.L.now.un ? /^His number isn't here yet\./.test(a.t) || !a.L.now : true, a.t.slice(0, 120) + ` | now ${a.L.now && JSON.stringify({ un: a.L.now.un, v: a.L.now.v })}`]; });
+    await T('11g real, live: a sum is said by its own short word ("Has 32 PRA"), never as points', async () => { const a = await page({ stat: 'pra', line: 40.5 }); return [/Has \d+ PRA\b/.test(a.t) && !/Has \d+ points/.test(a.t), a.t.slice(0, 140)]; });
   }
   done();
 })();
