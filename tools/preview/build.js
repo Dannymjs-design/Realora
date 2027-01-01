@@ -466,6 +466,7 @@ V('lines-page-one', 'lin', '(1.97.0) Kalshi alone (the other two have no key at 
 V('lines-cards-pre', 'lin', '(1.97.0) The prop cards before the start, each with what an app has at its foot.', true);
 V('lines-tiles', 'lin', '(1.97.0) In play: the Spread tile and the cards with an app\'s line.', true);
 V('lines-cards', 'lin', '(1.97.0) In play: the prop cards.', true);
+V('lines-race', 'lin', '(1.98.0) The race in play: the strip stands under the number as on the chart, and nowhere else on the page.', true);
 V('lines-page-live', 'lin', '(1.97.0) A player\'s page in play, Bovada\'s line taken off for now and Chalkboard not read for a while.', true);
 V('lines-settings', 'lin', '(1.97.0) ⚙: the switch, which apps, and how they stand.', true);
 V('lines-home', 'lin', '(1.97.0) The main screen\'s rows with a line of an app under each.', true);
@@ -713,7 +714,7 @@ async function edgScenario(B, device) {
 }
 /** (1.97.0) The lines of his apps: a made-up game with whole seasons behind it, before the start and in play, and the made-up evening; the server's answers are board.js's. */
 async function linScenario(B, device) {
-  const T = FX.TEAMS, g = FX.makeGame({ sport: 'nba', id: 880471, away: T.nba[0], home: T.nba[1], T0, deep: true }), KEY = { key: `rk_${'made_up_'.repeat(4)}` }, W = n => wanted(n, device), G1 = ['lines-page', 'lines-page-alt', 'lines-page-1q', 'lines-page-none', 'lines-side', 'lines-page-one', 'lines-cards-pre', 'lines-tiles', 'lines-cards', 'lines-page-live', 'lines-settings'];
+  const T = FX.TEAMS, g = FX.makeGame({ sport: 'nba', id: 880471, away: T.nba[0], home: T.nba[1], T0, deep: true }), KEY = { key: `rk_${'made_up_'.repeat(4)}` }, W = n => wanted(n, device), G1 = ['lines-page', 'lines-page-alt', 'lines-page-1q', 'lines-page-none', 'lines-side', 'lines-page-one', 'lines-cards-pre', 'lines-tiles', 'lines-cards', 'lines-page-live', 'lines-race', 'lines-settings'];
   if (G1.some(W)) {
     const S = await H.session(B, { device, games: [g], store: { settings: SETTINGS, edge: KEY, exSeen: { agree: Date.now() - 2 * HOUR, sx: Date.now() - 2 * HOUR } } }), sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || ''), steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = (await sxText()).replace(/\d+ (?:s|min)\b/g, ''); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
     let z = {}; const now = () => ({ [g.id]: z }), P = g.players.filter(p => p.teamId === g.h.id)[1], nm = p => `${p.firstName} ${p.lastName}`; const lines = o => { S.board = BD.board(BD.ofFixture([g], now), o); }, go = async sel => { await H.until(() => H.has(S.page, sel), 10000); if (!(await H.click(S.page, sel))) console.log(`   (the apps' lines: ${sel} not found)`); await H.sleep(300); await steady(); };
@@ -731,10 +732,10 @@ async function linScenario(B, device) {
         if (W('lines-page-one')) { lines({ apps: 'k', dear: true }); await H.sleep(62000); await go('[data-act="sxStat"][data-v="reb"]'); await go('[data-act="sxStat"][data-v="pts"]'); await capture(S, 'lines-page-one', { wait: 500 }); lines({}); }
         if (W('lines-side')) { await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(500); await toSearch(S); await steady(); await pickName(S, new RegExp(g.h.name)); await H.sleep(300); await steady(); await go('[data-act="sxStat"][data-v="tot"]').catch(() => {}); await capture(S, 'lines-side', { wait: 1500 }); }
       }
-      if (['lines-tiles', 'lines-cards', 'lines-page-live'].some(W)) {
-        g.phase = 'live'; const b = FX.statsOf(g), val = (r, l) => { const v = (r.statValues || []).find(x => x.label === l); return v ? +String(v.value).split('/')[0] || 0 : 0; }; z = { gone: 0.6, score: [(b.gameBoxScore || {}).awayTeamScore || 81, (b.gameBoxScore || {}).homeTeamScore || 77], has: Object.fromEntries((b.playerBoxScores || []).map(r => { const p = g.players.find(x => x.id === r.playerId) || {}, [a, c, d] = ['pts', 'reb', 'ast'].map(l => val(r, l)); return [nm(p), { pts: a, reb: c, ast: d, pra: a + c + d, pr: a + c, pa: a + d }]; })) };
+      if (['lines-tiles', 'lines-cards', 'lines-page-live', 'lines-race'].some(W)) {
+        g.phase = 'live'; g.nowPlays = 1; const b = FX.statsOf(g), val = (r, l) => { const v = (r.statValues || []).find(x => x.label === l); return v ? +String(v.value).split('/')[0] || 0 : 0; }; z = { gone: 0.6, score: [(b.gameBoxScore || {}).awayTeamScore || 81, (b.gameBoxScore || {}).homeTeamScore || 77], has: Object.fromEntries((b.playerBoxScores || []).map(r => { const p = g.players.find(x => x.id === r.playerId) || {}, [a, c, d] = ['pts', 'reb', 'ast'].map(l => val(r, l)); return [nm(p), { pts: a, reb: c, ast: d, pra: a + c + d, pr: a + c, pa: a + d }]; })) };
         lines({ age: { c: 400 }, off: [nm(P), 'pts'] }); await S.open(g, T0 - Date.now() + 70 * MIN); await H.until(async () => /LIVE/.test(await H.text(S.page)), 30000); await H.sleep(4000); await waitIdle(S, 90000); await H.sleep(2500); await unfold(S);
-        await tab(S, 'team'); await capture(S, 'lines-tiles', { wait: 2500 }); await tab(S, 'props'); await capture(S, 'lines-cards', { wait: 1500, scroll: /^▼\s*Rebounds|^Rebounds$/ }); if (W('lines-page-live')) { await card(new RegExp(nm(P))); await go('[data-act="sxStat"][data-v="pts"]'); await capture(S, 'lines-page-live', { wait: 1500 }); }
+        await tab(S, 'team'); await capture(S, 'lines-tiles', { wait: 2500 }); await tab(S, 'props'); await capture(S, 'lines-cards', { wait: 1500, scroll: /^▼\s*Rebounds|^Rebounds$/ }); if (W('lines-page-live') || W('lines-race')) { await card(new RegExp(nm(P))); await go('[data-act="sxStat"][data-v="pts"]'); await capture(S, 'lines-page-live', { wait: 1500 }); if (W('lines-race')) { await go('[data-act="sxPgV"][data-v="r"]'); await capture(S, 'lines-race', { wait: 1500 }); } }
       }
     } finally { await S.close(); }
   }
