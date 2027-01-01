@@ -17,6 +17,7 @@
 //   /games/{id}/sport/{s}/stats                           a game's box, in play or over ← the NBA: box_scores/live, box_scores?date=; others: rows by game
 //   /players/{id}/sport/{s}/seasonfeed?season=&limit=     a player's season, for L30    ← rows by player and season
 //   /games/{id}/sport/nba/feed?version=2&view=all&…       a game's plays, for the race  ← plays?game_id= (the NBA alone: see playsOf)
+//   /edge/sport/nba/race?season=                          the race's table: none of Real's, Edge's own ← /nba/v1/edge_race (server/bdlRace.ts), none yet: 404
 //   /explore/sport/{s}/news/recent?type=injury            who is hurt                   ← player_injuries
 //   /teams/{id}/sport/{s}/players?season=                 a side's players, each with how he stands ← players/active + player_injuries
 //   /teamstandings/sport/{s}/conference/{c}/division/{d}  games and points a game, for and against  ← the season's games, counted here
@@ -211,6 +212,7 @@ async function feed(realPath, bdl) {
     if ((m = /^\/games\/(\d+)\/sport\/(\w+)\/stats$/.exec(p)) && LG[m[2]]) { const r = await boxOf(m[2], m[1], bdl); return r.st === 200 ? r : { st: r.st, body: null }; }
     if ((m = /^\/players\/(\d+)\/sport\/(\w+)\/seasonfeed\?season=(\d{4})&limit=\d+$/.exec(p)) && LG[m[2]]) return ok(await logOf(m[2], m[1], +m[3], bdl));
     if ((m = /^\/games\/(\d+)\/sport\/(\w+)\/feed\?version=2&view=all&viewFrame=default$/.exec(p)) && LG[m[2]]) { const b = await feedOf(m[2], m[1], bdl); return b === undefined ? { st: 404, body: null } : ok(b); }
+    if ((m = /^\/edge\/sport\/nba\/race\?season=(20\d\d)$/.exec(p))) { const b = await bdl(`/nba/v1/edge_race?season=${m[1]}`, { ttlMs: 55 * 60e3 }); return b && Array.isArray(b.games) && b.games.length ? { st: 200, body: b } : { st: 404, body: null }; }
     if ((m = /^\/explore\/sport\/(\w+)\/news\/recent\?type=injury/.exec(p)) && LG[m[1]]) return ok(await newsOf(m[1], bdl));
     if ((m = /^\/teams\/(\d+)\/sport\/(\w+)\/players(?:\?season=\d+)?$/.exec(p)) && LG[m[2]]) { const b = await squadOf(m[2], m[1], bdl); return b === undefined ? { st: 404, body: null } : ok(b); }
     if ((m = /^\/teamstandings\/sport\/(\w+)\/conference\/(\w+)\/division\/(\w+)\?season=(\d{4})&expanded=true$/.exec(p)) && LG[m[1]]) return ok(await tableOf(m[1], m[2], m[3], +m[4], bdl));

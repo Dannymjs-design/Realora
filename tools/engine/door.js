@@ -27,7 +27,7 @@ const fs = require('fs'), crypto = require('crypto');
 const NAMES = ['HM', 'view', 'wrappedFetch', 'hmPump', 'hmOpen', 'hmReset', 'sxBlank', 'hmGames', 'hmNow', 'hmGame', 'hmSel', 'hmSide', 'hmB', 'hmLiveBox', 'hmLiveLand', 'hmHear', 'hmListPath', 'hmDay',
   'sxEst', 'sxPathLog', 'sxLogParse', 'sxValP', 'sxPut', 'sxRmOf', 'sxStatBy', 'hmValsA'];
 /** Loaded only where the script has them (the door runs on a script from before them too). plSt: "Is he playing?", one answer for every sport. */
-const MAYBE = ['plSt', 'svrTell', 'svrM', 'normName', 'lapOf', 'lapQuote', 'lapFrom', 'sxFeedParse', 'sxPathFeed', 'sxHeld', 'sxAgain'];
+const MAYBE = ['sxRtbIn', 'bdSea', 'plSt', 'svrTell', 'svrM', 'normName', 'lapOf', 'lapQuote', 'lapFrom', 'sxFeedParse', 'sxPathFeed', 'sxHeld', 'sxAgain'];
 /** The race's names (1.98.0): with one of them missing race() answers null, and the rest of the door is as it was. */
 const RACE = ['lapOf', 'lapQuote', 'lapFrom', 'sxFeedParse', 'sxPathFeed', 'sxHeld', 'sxAgain'];
 const RJ = (status, body) => ({ status, ok: status >= 200 && status < 300, headers: { get: k => (k === 'content-type' ? 'application/json' : null) }, json: async () => body || {} });
@@ -58,7 +58,7 @@ async function engine(o = {}) {
   if (num(o.at)) clockAt(o.at);
   const src = fs.readFileSync(o.file, 'utf8'), version = (/@version\s+(\S+)/.exec(src) || [])[1] || '', sha = crypto.createHash('sha256').update(src).digest('hex');
   const leagues = (o.leagues || ['nba']).slice(), liveMs = o.liveMs || 5000, inLg = p => leagues.some(s => new RegExp(`/${s}(?:/|\\?|$)`).test(p));
-  const st = { asked: 0, refused: 0, listAt: {}, boxAt: {}, soft: 0, err: '', fd: new Map(), fly: new Map() };
+  const st = { asked: 0, refused: 0, listAt: {}, boxAt: {}, soft: 0, err: '', fd: new Map(), fly: new Map(), race: 0, raceN: 0 };
   /** Real's path → the feed's answer. /odds/ never; another league's: not here. "Not here yet" (503) is remembered, so the next look asks again. */
   const feed = async p => { if (/\/odds\b/i.test(p)) { st.refused++; return { st: 404, body: null }; } if (!inLg(p)) return { st: 404, body: null }; st.asked++; let r = null; try { r = await o.feed(p); } catch (e) { st.err = String((e && e.message) || e).slice(0, 120); r = { st: 503 }; } if (r && r.st === 200 && r.body) return r; if (!r || r.st !== 404) st.soft++; return { st: 404, body: null }; };
   const has = n => new RegExp(`(?:function\\*? |const |let )${n}\\b`).test(src), [S, store] = boot(src, [...NAMES, ...MAYBE.filter(has)], async url => { url = String(url); if (/livefeed/.test(url)) return RJ(200, {}); const p = url.replace(/^https:\/\/(?:mobile)?web\.realapp\.com/, ''), r = await feed(p), m = /^\/home\/(\w+)\/day\/next/.exec(p); if (r.st === 200 && m) st.listAt[m[1]] = Date.now(); return RJ(r.st, r.body); });
@@ -85,8 +85,10 @@ async function engine(o = {}) {
     const G = games(sp), age = Date.now() - (st.listAt[sp] || 0); if (st.listAt[sp] && age > (G.some(near) ? 20000 : 10 * 60000)) { const p = S.hmListPath(sp, S.hmDay()), r = await feed(p); if (r.st === 200) { S.hmHear(p, r.body); st.listAt[sp] = Date.now(); } }
     // (Who is hurt the script reads as its screen opens, and again only when it is opened anew; the door's stays open. So it is told its notes are old: every 5 minutes with a game near or on, else every 20.)
     const nt = S.HM.N.get(sp); if (nt && Date.now() - nt.at > (G.some(near) ? 5 : 20) * 60000) { nt.at = 0; S.HM.stale = true; }
-    await pump(max || o.pumpMs || 8000); await live(sp);
+    await pump(max || o.pumpMs || 8000); await table(sp); await live(sp);
   }
+  /** The race's table (1.105.0: the script's numbers of an NBA game in play go by it): asked every five minutes until there is one, then every hour; what it means is the script's own to say (sxRtbIn). None: every number is as it was without it. */
+  async function table(sp) { if (sp !== 'nba' || !S.sxRtbIn || !S.bdSea || Date.now() - st.race < (st.raceN ? 60 : 5) * 60000) return; st.race = Date.now(); const r = await feed(`/edge/sport/nba/race?season=${S.bdSea('nba')}`); if (r.st === 200) { S.sxRtbIn(r.body); st.raceN = Array.isArray(r.body.games) ? r.body.games.length : 0; } }
   if (o.wait !== false) for (const sp of leagues) await look0(sp, o.fillMs || 120000);
 
   const through = sp => { let t = 0; try { for (const g of S.hmB(sp).G.values()) if (g.t > t) t = g.t; } catch { /* nothing held */ } return t ? new Date(t).toISOString().slice(0, 10) : ''; };
