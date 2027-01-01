@@ -33,7 +33,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
     // (1.63.5: the Spread / Total tiles no longer carry a small "on track for" line — they list their lines and each one's chance now: tests/v1635_tile_unit.js)
     // (1.65.0 (a): liveNumsHtml takes a second argument, a prop's minutes and fouls — tests/v165a_unit.js)
     // (1.79.0 (R): and a fourth, the card's "Needs vs. Normal" — tests/v1790r_unit.js)
-    check('…the Spread / Total tiles\' small line is gone (1.63.5): liveNumsHtml draws the cards\' line only', /function liveNumsHtml\(n0(?:, pm = null)?(?:, warn = '')?(?:, nv = null)?\) \{/.test(SRC) && !/if \(tile\) return/.test(SRC));
+    check('…the Spread / Total tiles\' small line is gone (1.63.5): liveNumsHtml draws the cards\' line only', /function liveNumsHtml\(n0(?:, pm = null)?(?:, warn = '')?(?:, nv = null)?\) \{/.test(SRC) && !/if \(tile\) return/.test((i => SRC.slice(i, SRC.indexOf('\n  }\n', i)))(SRC.indexOf('  function liveNumsHtml('))) /* (1.98.0: read in liveNumsHtml's own body — since 1.97.0 the prices' strip (bk*) has a variable named tile of its own, and this check had failed on it ever since) */);
     check('…the gauge\'s card (Pace, the line as a whole, the dot) and the Projections tab\'s live legend and cells say it the same way', /\['On track for', `<b>\$\{esc\(vTxt\(proj\)\)\}<\/b>/.test(SRC) && /the dot: where it is on track to end/.test(SRC) && /Live — now › on track for/.test(SRC) && !/Live — now › projected/.test(SRC));
   }
 
