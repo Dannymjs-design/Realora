@@ -9,4 +9,4 @@ function noFar(src) {
   put(/Math\.min\(sp === 'soccer' \? 3 : 7/, "Math.min(sp === 'soccer' ? 7 : 7");
   return src;
 }
-module.exports = { noFar };
+module.exports = { noFar: src => require('./_win').noWin(noFar(src)) }; // (1.99.0: the projection lab's own rules out too)
