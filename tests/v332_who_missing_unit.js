@@ -1,4 +1,4 @@
-// 1.107.0 — who isn't here (the owner, Jan 1 2027: "Build who isn't here"): on a match's page, of each side, the men who usually start or make a fifth of its goals and are on neither sheet, with what they did in its last matches. Counted again here by hand from the made-up season.
+// 1.108.0 — who isn't here (the owner, Jan 1 2027: "Build who isn't here"): on a match's page, of each side, the men who usually start or make a fifth of its goals and are on neither sheet, with what they did in its last matches. Counted again here by hand from the made-up season.
 //  1. ESPN's match (tools/preview/more.js: Ashby Town (0) at home to Fenwick City (5), 63');  2. Real's game (_who.js, before the start);  3. what it asks, and who reads it.
 'use strict';
 const fs = require('fs'), path = require('path'), { world, J, T, done, FILE } = require('./_sx179'), MO = require('../tools/preview/more.js'), SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
@@ -31,6 +31,6 @@ const pid = (i, k) => `7${String(900 + i).padStart(7, '0')}${String(1000 + 100 *
   await T('2d none of it asks anything', () => [R.F.asked.length === calls, R.F.asked.slice(calls)]);
 
   /* 3 */
-  await T('3 who reads the block: the two pages that show it, nobody else', () => { const i = SRC.indexOf('/* 1.107.0 — who isn\'t here'), e = SRC.indexOf('/* ---- a game\'s page: the picked game'), out = SRC.slice(0, i) + SRC.slice(e), n = out.match(/\b(?:whSheets|whSide|whHtml|whM|WH_[A-Z]+)\b/g) || []; return [i > 0 && e > i && J(n.sort()) === J(['whHtml', 'whHtml', 'whSheets']) && !/realGet|hmAsk|claude|fetch|GM_|gs\(/i.test(SRC.slice(i, e).replace(/\/\*[\s\S]*?\*\//g, '')), n]; });
+  await T('3 who reads the block: the two pages that show it, nobody else', () => { const i = SRC.indexOf('/* 1.108.0 — who isn\'t here'), e = SRC.indexOf('/* ---- a game\'s page: the picked game'), out = SRC.slice(0, i) + SRC.slice(e), n = out.match(/\b(?:whSheets|whSide|whHtml|whM|WH_[A-Z]+)\b/g) || []; return [i > 0 && e > i && J(n.sort()) === J(['whHtml', 'whHtml', 'whSheets']) && !/realGet|hmAsk|claude|fetch|GM_|gs\(/i.test(SRC.slice(i, e).replace(/\/\*[\s\S]*?\*\//g, '')), n]; });
   done();
 })();
