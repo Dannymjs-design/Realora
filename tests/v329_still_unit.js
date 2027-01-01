@@ -35,6 +35,14 @@ const cell = (x, id, l) => { const r = x.st.playerBoxScores.find(b => String(b.p
   await T('3b …one still being played is in no average: its number moves the tick alone, never the whole page', async () => {
     const w = await world({ names: N }), L = { period: 3, min: 2, sec: 0, a: 92, h: 86 }, on = n => { const x = q3(at('nba', L), n); x.game.periodName = '3rd'; return x; }; put(w.S, 'nba', on(32)); await w.open(t, { stat: 'pts', part: 'q3', line: 29.5 }); const a = w.S.sxLvK(), s = w.S.sxTn(); put(w.S, 'nba', on(34), S0(w)); return [a === w.S.sxLvK() && s !== w.S.sxTn(), [a, w.S.sxLvK()]]; });
 
+  /* ---- 4 */
+  const P = man('nba', 'G'), L3 = { period: 3, min: 5, sec: 12, a: 81, h: 77 };
+  await T("4a the race of his rebounds, and only an assist more in the box: the race page has his line of tonight again", async () => {
+    const w = await world({ names: N }), x = at('nba', L3); put(w.S, 'nba', x); await w.open(P, { stat: 'reb', pg: 'r' }); const a = w.S.sxTn(), y = JSON.parse(J(x)); cell(y, P.id, 'ast').value += 1; put(w.S, 'nba', y, S0(w)); const b = w.S.sxTn(); return [a !== b && !/\|/.test(b), [a, b]]; });
+  await T('4b …and the counts of this moment go on with the clock, by ten seconds of it', async () => {
+    const w = await world({ names: N }), x = at('nba', L3); put(w.S, 'nba', x); await w.open(P, { stat: 'reb', pg: 'r' }); const a = w.S.lapPgTn(w.S.view.sx), go = s => { put(w.S, 'nba', { ...x, game: { ...x.game, timeRemainingMinutes: 5, timeRemainingSeconds: s } }, S0(w)); return w.S.lapPgTn(w.S.view.sx); }; return [go(11) === a && go(9) !== a, [a, go(11), go(9)]]; });
+  await T("4c the clock in the race's bar runs with the one on the drawing (.sxnc), so the two never say two moments", async () => {
+    const w = await world({ names: N, src: FAST.replace('SX_WH_MS = 1200', 'SX_WH_MS = 0') }), x = at('nba', L3); put(w.S, 'nba', x); await w.open(P, { stat: 'pts', pg: 'r' }); const r = await w.till(r => /class="lapgn"/.test(r.h)), m = /so far, (<span class="sxnc">)?5:\d\d/.exec(r.h); return [!!m && !!m[1], (/<div class="lapgn">[\s\S]{0,160}/.exec(r.h) || [words(r.part('lp')).slice(0, 200)])[0]]; });
   done();
 })();
 function S0(w) { return (+w.S.cur.boxAt || Date.now()) + 1000; }
