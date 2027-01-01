@@ -14113,7 +14113,7 @@
       realBoxTurn(); // (1.96.0: Real's own page asked, once, to start its live box; its plays read off it where its socket isn't heard)
       sgTick(); boxFastTick(); // (1.48: Real's box every 12 s (20 s before 1.66) while you watch the game in play — a card, a tackle, a rebound sooner)
       const fold = !view.open; // (1.70.12 (l): folded, the head's clock — its score — is what the read keeps up)
-      const ahead = (periodLeft(cur.game, cur.sport) == null || Date.now() < clockRestAt) && boxAhead(); /* (1.106.3) */ if (storeAlive() || (periodLeft(cur.game, cur.sport) == null && !ahead) || !(!fold && gmSeen())) return;
+      const ahead = (periodLeft(cur.game, cur.sport) == null || Date.now() < clockRestAt) && boxAhead(); /* (1.106.3) */ if (storeAlive() || periodLeft(cur.game, cur.sport) == null && !ahead || !(!fold && gmSeen())) return;
       if ((clockReading || (!ahead && (Date.now() - lastClockRead < (fold ? CLOCK_READ_MS : CLOCK_FAST_MS) || Date.now() < clockRestAt)) || Date.now() - lightAt < LIGHT_CAP_MS || Date.now() - lastLiveCheck < 6000 || !canRead() || Date.now() - clientOff < 60000) || staleFor() > 0 || pausedFor() > 0) return;
       lastClockRead = Date.now(); lightAt = lastClockRead; clockReading = true; if (ahead) { aheadAt = lastClockRead; boxFastAt = lastClockRead + 6000; } // (in the place of the next turn of the box: not one read more)
       const watch = cur.watch, askC = Date.now();
