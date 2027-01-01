@@ -32821,7 +32821,7 @@
   }
   /** (1.106.1) The closest match at the moment under the handle → { m: lapMatch's } | { w: why there is none yet } | null: no place for it (before a game, under 8 games to race, his number not known there). */
   function lapPgMt(m, L, V) {
-    if (!L || !L.ax || !L.now || V.pre || V.few || V.un) return null; const W = lapPgW2(m, L), least = L.ax.kind === 'step' ? 1 : L.ax.hi / 16; if (V.gap) return { w: 'What stood then isn\'t known' }; if (V.x < least - 1e-9) return { w: L.ax.kind === 'step' ? `Once the first ${lapPgStepW(m, L)} is over` : V.at ? 'Too early in the game to say' : 'In a few minutes: too early to say' };
+    if (!L || !L.ax || !L.now || V.pre || V.few || V.un) return null; const W = lapPgW2(m, L), least = L.ax.kind === 'step' ? 1 : L.ax.hi / 16; if (L.busy || L.pend) return { w: `Reading ${W.his} ${W.gm(2)}` }; /* (a match named while half of them are on their way is another one a second later) */ if (V.gap) return { w: 'What stood then isn\'t known' }; if (V.x < least - 1e-9) return { w: L.ax.kind === 'step' ? `Once the first ${lapPgStepW(m, L)} is over` : V.at ? 'Too early in the game to say' : 'In a few minutes: too early to say' };
     const M = lapPgTry(() => lapMatch(L, V.x), null); return M ? { m: M } : { w: (L.now.gap || []).some(q => q && q[1] > q[0]) ? 'Reading the plays so far' : `None of ${W.his} ${W.gm(2)} went this far` };
   }
   const lapPgMn = (m, L, i) => { const g = (L.past[i] || {}).g; return lapPgTry(() => `${sxDy(m, g)} ${sxVs(m, g)}`.trim(), '') || `One ${sxGm(m.sp, 1)}`; };
