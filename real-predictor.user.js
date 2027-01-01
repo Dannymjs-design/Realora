@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.97.0
+// @version      1.98.0
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @icon         data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAkFBMVEUkU8dRi/MnWcYpWsdPi/FZmv4jUbkgTr1NivBMiO3+/v4mV8RVlPkxZtE6cttCfOQAAAAdTLq82f8gUL4+d+BVhN4gT73I2PVXmPxDbs1WlftVlvtrmuvk6vgcSrkkVcIpXMlVk/mnx/kbSbYcS7pPjPJNivFSl/nS4focS7geTrwdTLsbSrkiS7kjU74gUb6POtQUAAAAMHRSTlMeKUiQVM8WaJj+//7+////AP7//v////+3/0ho//+yrMwv/xJhrcgR/y1DnM8PL2jUlZ8iAAABhklEQVR42u2X626CQBBGx1tb5GprCwKiCN6tvv/bFQR2R+m67o4/GtOzMfKFmROWEMKAx1lHwcCSMgiiNWoCdhQG1t0EYUuQKrSfFemlILSUCbEgsjSIuECrvzaA3vXzXRSC1NImPQtW+oKgFHQMAp1CsKQIlh6sDRId6ItPxv7wjB+La/pwYwebYc1GXPMGK/HJIUNcswKDJjD+BSoCq3kqrgSua7iCHxeUmT0V/kVdIRCCBK3EeA7BuD4s/g12p8ssEVR9MMb47E6Xibe0EwOcMVqoSJLYAgfDi2SJ8dcEGtAFdo2j9jp3mr5GEL8rEl8JFqqCxaMF5C3Y9qcStt0SaPJgAX9cZempBKaNFiqSJLbAxPAiWWLAnCaY0wU9HPlrXZYaetDFcTKtaqYTWWrowrdJAsCbUfpnxbcyUATH8nN/RrmAUkC4C1CNPEfzQw9ohq6TXv+Jj32vo9GX8srx4LkbKbO7HH1f9mrt+6w1fG+T+9uT7S/Tu+dleXKQNx+SPENNPw+k0QUjIMXBAAAAAElFTkSuQmCC
 // @homepageURL  https://github.com/Dannymjs-design/Realora
