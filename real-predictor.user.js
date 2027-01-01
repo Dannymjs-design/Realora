@@ -24857,7 +24857,7 @@
    * Where the games by the second come from: one table a night, made by his Edge of BALLDONTLIE's plays (`edge_race`, tests/_race.json is both repositories'), the same for a page, a row, a saved line, his other devices and Edge's engine. Nothing is read of Real for it, and nothing of it is stored.
    * Nobody is moved by a table that isn't proven theirs: the man of that whole name, three games and ten counts at least held to Real's own rows, 95 in 100 the same. No table, no proof, fewer than three games, a side, overtime, another league: to the digit as before. What a saved line's reading tells Claude is worked out without it (sxRtbNo). */
   const SX_RTB = { n: 20, min: 3, K: 16, hc: 2, hm: 20, sf: 0.25, a: 0.625, b: 0.875, fl: { pts: 6, reb: 3, ast: 2, fga: 5 }, ttl: 2 * 3600, again: 600, wait: 2500 }, SX_RTL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-  const RTB = { T: null, b: null, of: new Map(), he: new Map(), no: 0, w: 0 }, sxRtbNo = f => { RTB.no++; try { return f(); } finally { RTB.no--; } };
+  const RTB = { T: null, b: null, of: new Map(), he: new Map(), lt: new Map(), onM: new WeakMap(), wp: new Map(), wt: new Set(), no: 0, w: 0 }, sxRtbNo = f => { RTB.no++; try { return f(); } finally { RTB.no--; } };
   const sxRtbAt = (s, i) => SX_RTL.indexOf(s[i]) * 64 + SX_RTL.indexOf(s[i + 1]), sxRtbP = () => `/nba/v1/edge_race?season=${bdSea('nba')}`;
   /** How many of a stat's moments were by that second of the game (w: each is told with its worth). */
   const sxRtbN = (s, w, sec) => { let n = 0; for (let i = 0; i < s.length; i += w ? 3 : 2) if (sxRtbAt(s, i) <= sec) n += w ? +s[i + 2] : 1; return n; };
@@ -24875,10 +24875,19 @@
     const name = (B.P.get(id) || [])[0] || sel.n, he = RTB.he.has(name) ? RTB.he.get(name) : name ? bdWho({ name }, T.men, { prove: 1 }) : null, G = he && T.by.get(he.id); RTB.he.set(name, he); if (G) { const D = new Map(G.map(x => [x.g.dy, x])); let g = 0, n = 0, ok = 0; for (const r of hmPlays('nba', id)) { const x = D.get(easternDay(r.t)); if (!x) continue; const S = sxMap(r.sv); let any = 0; for (const k of Object.keys(x.s)) { const s = sxStatBy('nba', 'p', null, k, ''), a = s ? sxValP(s, 'nba', r) : null; if (!numOk(a)) continue; any = 1; const b = sxRtbN(x.s[k], k === 'pts', 4095); if (+a || b) { n++; ok += +a === b; } } g += any; } if (g >= SX_RTB.min && n >= 10 && ok >= 0.95 * n) L = G; }
     if (RTB.of.size > 1500) RTB.of.clear(); RTB.of.set(id, { v: B.ver, L }); return L;
   }
+  /** (1.106.0) A number already said is not moved by the table landing under it. Whether the table counts for a man is settled once a score of his game (the period and both sides' points): as it stood when a number of his was first made at that score.
+   * Late (the table still on its way from Edge, or his rows of the evenings, which prove him, not read yet: a cold tab), it comes in with the next basket or period, when every number moves anyway. Only in the first `wait` ms after his first live number in the tab may it still come in: a page just opened waits that long and says nothing (sxRtbWait).
+   * One memory for the page, the row and the saved line, so the three are one number at every moment. Tab memory. → whether it counts now (on: it could). */
+  function sxRtbLt(id, o, on) {
+    let e = RTB.lt.get(id); if (!e) { if (RTB.lt.size > 600) RTB.lt.clear(); e = { t: Date.now(), g: o.gid, S: new Map() }; RTB.lt.set(id, e); } if (e.g !== o.gid) { e.g = o.gid; e.S.clear(); }
+    const k = `${o.per}|${o.sc}`, w = e.S.get(k), soon = Date.now() - e.t < SX_RTB.wait + 400; if (w === true || w === false) return w && on; if (w === 0 ? !soon : !on && !soon) on = false; /* (0: a number was made without it at this score; only while a page is still waiting may it come in) */ if (e.S.size > 40) e.S.clear(); e.S.set(k, on || !soon ? on : 0); return on;
+  }
+  /** Whether the race's table is in this page's number right now (m: the page as made; the chart's race line says it in words): the strip's own number is another one without it. */
+  function sxRtbOn(m) { const A = m && m.A; if (!A || !A.live || A.v == null || !RTB.T || !m.sel || m.sel.sp !== 'nba' || m.k !== 'p' || !m.st) return false; let w = RTB.onM.get(m); if (w == null) { try { const q = { ...sxEstQ(m.q), from: m.q.from, stat: m.st.key, part: m.part || 'full', cw: m.q.cw, line: null }, a = sxEst(m.sel, q), b = sxRtbNo(() => sxEst(m.sel, q)); w = !!(a && b && a.v != null && b.v != null && Math.abs(a.v - b.v) > 1e-9); } catch { w = false; } RTB.onM.set(m, w); } return w; }
   /** What is still to come of k, with the race in it: y our own count of it, m the number from before the game, has what stands. */
   function sxRtbR(B, k, m, y, has) {
-    const fl = SX_RTB.fl[k], o = B.o, T = RTB.T; if (!fl || B.sp !== 'nba' || B.t || !T || RTB.no || !(y > 0) || !(m >= fl) || o.ot || o.out || !numOk(o.f) || o.f >= SX_RTB.b || !o.sc) return y;
-    const g = sxNbG(B.sel, B.sel.tid || hmSide('nba', B.id), B.q), t0 = (g && +g.t) || Date.now(); if (T.sea !== bdSea('nba', t0)) return y; const G = sxRtbOf(B.sel); if (!G) return y;
+    const fl = SX_RTB.fl[k], o = B.o, T = RTB.T; if (!fl || B.sp !== 'nba' || B.t || RTB.no || !(y > 0) || !(m >= fl) || o.ot || o.out || !numOk(o.f) || o.f >= SX_RTB.b || !o.sc) return y; if (!T) { sxRtbLt(B.id, o, false); return y; }
+    const g = sxNbG(B.sel, B.sel.tid || hmSide('nba', B.id), B.q), t0 = (g && +g.t) || Date.now(); if (T.sea !== bdSea('nba', t0)) return y; const G = sxRtbOf(B.sel); if (!sxRtbLt(B.id, o, !!G) || !G) return y;
     const L = []; for (const x of G) if (x.g.t < t0 && x.s[k] != null) { L.push(x); if (L.length >= SX_RTB.n) break; } if (L.length < SX_RTB.min) return y;
     const sec = Math.round(Math.max(0, o.f) * 2880), d = o.sc[0] - o.sc[1], c = SX_RTB.hc * Math.sqrt(Math.max(1, m / 2)); let W = 0, A = 0; for (const x of L) { const n = sxRtbN(x.s[k], k === 'pts', sec), w = Math.exp(-0.5 * (((n - has) / c) ** 2 + ((x.h * sxRtbM(x.g, sec) - d) / SX_RTB.hm) ** 2)) * (numOk(o.s5) && x.st != null && +x.st !== +o.s5 ? SX_RTB.sf : 1); W += w; A += w * (sxRtbN(x.s[k], k === 'pts', 4095) - n); }
     return y + Math.min(1, (SX_RTB.b - o.f) / (SX_RTB.b - SX_RTB.a)) * ((SX_RTB.K * y + A) / (SX_RTB.K + W) - y);
@@ -24889,7 +24898,12 @@
   /** …and every number made with the last one made anew (Edge's engine hands its table in here). */
   function sxRtbIn(b) { if (!sxRtbPut(b)) return false; sxVer++; HM.ver++; setTimeout(() => { try { sxKick(); hmKick(); } catch { /* the next draw */ } }, 0); return true; }
   /** A page just opened on a game that is on waits for the table that is on its way, two and a half seconds at the most, so its number is said once. */
-  function sxRtbWait(sel) { if (sxStill || RTB.T || sel.sp !== 'nba' || sel.k === 't' || !bdOn('nba') || bdSt(sxRtbP()) !== 'wait') return false; const g = sxNbG(sel, sel.tid || hmSide('nba', String(sel.id)), null); if (!g || g.st !== 1) return false; if (!RTB.w) { RTB.w = Date.now(); setTimeout(() => { sxVer++; sxKick(); }, SX_RTB.wait + 100); } return Date.now() - RTB.w < SX_RTB.wait; }
+  function sxRtbWait(sel) {
+    if (sxStill || sel.sp !== 'nba' || sel.k === 't' || !bdOn('nba')) return false; const id = String(sel.id), way = !RTB.T && bdSt(sxRtbP()) === 'wait'; if (!way && (!RTB.T || sxRtbOf(sel) || !sxRtbShort(sel))) return false; const g = sxNbG(sel, sel.tid || hmSide('nba', id), null); if (!g || g.st !== 1) return false;
+    const e = RTB.lt.get(id), t = way ? RTB.w || (RTB.w = Date.now()) : e ? e.t : RTB.wp.get(id) || RTB.wp.set(id, Date.now()).get(id); if (!RTB.wt.has(`${id}|${t}`)) { if (RTB.wt.size > 300) RTB.wt.clear(); RTB.wt.add(`${id}|${t}`); setTimeout(() => { sxVer++; sxKick(); }, Math.max(0, t + SX_RTB.wait - Date.now()) + 100); } return Date.now() - t < SX_RTB.wait;
+  }
+  /** His side's evenings are still short of ten games and more can come: the rows that prove him may be on their way (a tab with nothing kept). */
+  function sxRtbShort(sel) { try { const tid = String(sel.tid || hmSide('nba', String(sel.id)) || ''), B = hmB('nba'); return !!tid && !HM.stop && hmTG('nba', tid).length < 10 && !(B.lo && B.thin.get(tid) >= B.lo) && (!!hmWin('nba') || [...HM.fly.keys()].some(k => k.startsWith('B|nba|'))); } catch { return false; } }
   { const f = () => { try { sxRtbGot(); } catch { /* the next look */ } }; f.all = true; BDL.hook.push(f); }
   /* ---- 1.105.0 — the race in the number (end) */
   /** What is still to come of it by our own count, from a mean m before the game. */
